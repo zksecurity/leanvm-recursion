@@ -7,6 +7,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import LeanVmSecurity.Arithmetization.Soundness
+public import Clean.Circuit.ExpressionPolynomial
+public import ArkLib.Data.MvPolynomial.Multilinear
+public import LeanVmSecurity.Protocol.Algebra.GrandProduct
 public import ArkLib.ProofSystem.Sumcheck.Interaction.Knowledge
 
 /-! The logical committed stack, executed-row witness, and current §5–§6 algebra. Virtual Keccak outputs are retained logical columns; their claims are discharged by Keccak GKR. Padding cells are arbitrary witness data, not assumed to be the honest padding row. -/
@@ -29,6 +32,13 @@ instance : SampleableType E := SampleableType.ofFintype E
 /-- An error numerator divided by the cardinality of the extension field. -/
 def overE (n : ℕ) : ENNReal := (n : ENNReal) / Fintype.card E
 
+/-- Error numerators add over the common challenge field. -/
+theorem overE_add (a b : ℕ) : overE (a + b) = overE a + overE b := by
+  simp only [overE, Nat.cast_add, ENNReal.add_div]
+
+/-- A zero error numerator contributes no probability. -/
+theorem overE_zero : overE 0 = 0 := by simp only [overE, Nat.cast_zero, ENNReal.zero_div]
+
 /-- The six instruction tables in specification order. -/
 def tableOpcode (t : Fin 6) : Opcode :=
   ![Opcode.xor, .mulNative, .setConstant, .deref, .jump, .keccak] t
@@ -47,7 +57,22 @@ def Layout.height (l : Layout) (t : Fin 6) : ℕ :=
 /-- The maximum table log-height. -/
 @[irreducible] def Layout.maxHeight (l : Layout) : ℕ := (List.ofFn l.height).foldl max 0
 
-/-- Verifier-enforced bounds on announced executed rows and memory. -/
+/-- Each table height is bounded by the maximum height of the six tables. -/
+theorem Layout.height_le_maxHeight (l : Layout) (t : Fin 6) : l.height t ≤ l.maxHeight := by
+  have bound (xs : List ℕ) (a x : ℕ) (h : x ≤ a ∨ x ∈ xs) : x ≤ xs.foldl max a := by
+    induction xs generalizing a with
+    | nil => exact h.resolve_right (List.not_mem_nil)
+    | cons b xs ih =>
+      apply ih
+      rcases h with h | h
+      · exact Or.inl (h.trans (le_max_left _ _))
+      · rcases List.mem_cons.mp h with rfl | h
+        · exact Or.inl (le_max_right _ _)
+        · exact Or.inr h
+  unfold Layout.maxHeight
+  exact bound _ _ _ (Or.inr (List.mem_ofFn.mpr ⟨t, rfl⟩))
+
+/-- Verifier-enforced bounds on announced executed rows and memory (specification §6.2, “Instance caps”; §8.5, “Setup”). -/
 def Layout.Valid (l : Layout) : Prop :=
   (∀ t, l.executed t ≤ 2 ^ maxLogRows) ∧ minLogMem ≤ l.memoryLog ∧ l.memoryLog ≤ maxLogMem
 
@@ -80,6 +105,104 @@ def bit (i k : ℕ) : E := if i.testBit k then 1 else 0
 def mle (n : ℕ) (values : ℕ → E) (z : List E) : E :=
   ∑ i : Fin (2 ^ n), values i.val * ∏ k : Fin n, eqFactor (z.getD k.val 0) (bit i.val k.val)
 
+/-- The list-point extension agrees with CompPoly's low-bit-first evaluator. -/
+theorem mle_eq_evalMle (n : ℕ) (values : ℕ → E) (z : List E) :
+    mle n values z = CompPoly.CMlPolynomialEval.evalMle
+      (Vector.ofFn fun i : Fin (2 ^ n) ↦ values i.val)
+      (Vector.ofFn fun k : Fin n ↦ z.getD k.val 0) := by
+  rw [mle, Algebra.evalMle_eq_sum]
+  apply Finset.sum_congr rfl
+  intro i _
+  simp only [Fin.getElem_fin, Vector.getElem_ofFn]
+  rw [Algebra.lagrangeBasis_getElem_nat]
+  apply congrArg (fun v : E ↦ values i.val * v)
+  apply Finset.prod_congr rfl
+  intro k _
+  dsimp only [eqFactor, bit]
+  split <;> simp only [Fin.getElem_fin, Vector.getElem_ofFn, sub_zero, sub_self,
+    mul_one, mul_zero, zero_add, add_zero]
+
+/-- Boolean evaluation reads the indexed committed value. -/
+theorem mle_bits (n : ℕ) (values : ℕ → E) (i : Fin (2 ^ n)) :
+    mle n values (List.ofFn fun k : Fin n ↦ bit i.val k.val) = values i.val := by
+  rw [mle_eq_evalMle]
+  have hp : (Vector.ofFn fun k : Fin n ↦
+      (List.ofFn fun j : Fin n ↦ bit i.val j.val).getD k.val 0) = Algebra.boolVec i := by
+    apply Vector.ext
+    intro k hk
+    simp only [Vector.getElem_ofFn, Algebra.boolVec]
+    erw [List.getD_eq_getElem _ 0 (by simpa only [List.length_ofFn] using hk), List.getElem_ofFn]
+    rfl
+  rw [hp, Algebra.evalMle_boolVec]
+  simp only [Fin.getElem_fin, Vector.getElem_ofFn]
+
+/-- Extension values depend only on the coordinates used by the table. -/
+theorem mle_congr (n : ℕ) (values : ℕ → E) (z z' : List E)
+    (h : ∀ k < n, z.getD k 0 = z'.getD k 0) : mle n values z = mle n values z' := by
+  apply Finset.sum_congr rfl
+  intro i _
+  apply congrArg (fun x : E ↦ values i.val * x)
+  exact Finset.prod_congr rfl fun k _ ↦ congrArg (fun x ↦ eqFactor x (bit i.val k.val)) (h k k.isLt)
+
+/-- List coordinates of a vector recover its multilinear evaluation. -/
+theorem mle_toList (n : ℕ) (values : ℕ → E) (z : Vector E n) :
+    mle n values z.toList = CompPoly.CMlPolynomialEval.evalMle
+      (Vector.ofFn fun i : Fin (2 ^ n) ↦ values i.val) z := by
+  rw [mle_eq_evalMle]
+  congr 1
+  apply Vector.ext
+  intro k hk
+  simp only [Vector.getElem_ofFn, List.getD, Vector.getElem_toList, List.getElem?_eq_getElem,
+    Vector.length_toList, hk, Option.getD_some]
+
+/-- Multilinear extension is affine in each used coordinate. -/
+theorem mle_set (n : ℕ) (values : ℕ → E) (z : List E) (hz : z.length = n)
+    (k : ℕ) (hk : k < n) (r : E) :
+    mle n values (z.set k r) =
+      (1 - r) * mle n values (z.set k 0) + r * mle n values (z.set k 1) := by
+  let v : Vector E n := ⟨z.toArray, by simpa only [List.size_toArray] using hz⟩
+  have hv : v.toList = z := by simp only [v, Vector.toList_mk]
+  have hs (a : E) : (v.set k a).toList = z.set k a := by
+    simp only [Vector.toList_set, hv]
+  rw [← hs r, ← hs 0, ← hs 1, mle_toList, mle_toList, mle_toList]
+  exact Algebra.evalMle_set _ v hk r
+
+/-- Appending one coordinate interpolates the two contiguous halves of the table. -/
+theorem mle_snoc (values : ℕ → E) (u : List E) (r : E) :
+    mle (u.length + 1) values (u ++ [r]) =
+      (1 - r) * mle u.length values u +
+        r * mle u.length (fun i ↦ values (i + 2 ^ u.length)) u := by
+  let v : Vector E u.length := ⟨u.toArray, by simp only [List.size_toArray]⟩
+  have hv : v.toList = u := by simp only [v, Vector.toList_mk]
+  have hpoint : (v ++ #v[r]).toList = u ++ [r] := by
+    simp only [Vector.toList_append, hv, Vector.toList_mk]
+  let T := Vector.ofFn fun i : Fin (2 ^ (u.length + 1)) ↦ values i.val
+  have hs (j : Fin (2 ^ 1)) : Algebra.slice T j =
+      Vector.ofFn (fun i : Fin (2 ^ u.length) ↦ values (i.val + 2 ^ u.length * j.val)) := by
+    apply Vector.ext
+    intro k hk
+    simp only [Algebra.slice, T, Fin.getElem_fin, Vector.getElem_ofFn, Algebra.cubeIndex]
+  have he (j : Fin (2 ^ 1)) : CompPoly.CMlPolynomialEval.evalMle (Algebra.slice T j) v =
+      mle u.length (fun i ↦ values (i + 2 ^ u.length * j.val)) u := by
+    rw [hs]
+    exact (mle_toList u.length (fun i ↦ values (i + 2 ^ u.length * j.val)) v).symm.trans
+      (congrArg (mle u.length _) hv)
+  have hw0 : (CompPoly.CMlPolynomialEval.lagrangeBasis #v[r])[(0 : Fin 2)] = 1 - r := by
+    simp only [Fin.getElem_fin]
+    rw [Algebra.lagrangeBasis_getElem_nat]
+    simp only [Fin.prod_univ_one]
+    rfl
+  have hw1 : (CompPoly.CMlPolynomialEval.lagrangeBasis #v[r])[(1 : Fin 2)] = r := by
+    simp only [Fin.getElem_fin]
+    rw [Algebra.lagrangeBasis_getElem_nat]
+    simp only [Fin.prod_univ_one]
+    rfl
+  rw [← hpoint, mle_toList, Algebra.evalMle_split]
+  change (∑ j : Fin 2, (CompPoly.CMlPolynomialEval.lagrangeBasis #v[r])[j] *
+    CompPoly.CMlPolynomialEval.evalMle (Algebra.slice T j) v) = _
+  rw [Fin.sum_univ_two, he, he, hw0, hw1]
+  simp only [Fin.val_zero, Fin.val_one, Nat.mul_zero, Nat.mul_one, Nat.add_zero]
+
 /-- Extension of a column of a logical padded table. -/
 def column {prog : Program} (q : Stack prog) (l : Layout) (t : Fin 6) (c : ℕ)
     (z : List E) : E :=
@@ -95,6 +218,47 @@ def rowPolynomial (t : Fin 6) : Expression K → MvPolynomial ℕ E
   | .const c => .C (ofK c)
   | .add a b => rowPolynomial t a + rowPolynomial t b
   | .mul a b => rowPolynomial t a * rowPolynomial t b
+
+/-- Symbolic residual evaluation agrees with the actual Clean row environment. -/
+theorem rowPolynomial_eval {prog : Program} (q : Stack prog) (t : Fin 6) (row : Array K)
+    (e : Expression K) :
+    MvPolynomial.eval (fun c ↦ ofK (row[c]?.getD 0)) (rowPolynomial t e) =
+      ofK ((q.execution.environment (tableOpcode t) row) e) := by
+  induction e with
+  | var v =>
+    simp only [rowPolynomial, MvPolynomial.eval_X]
+    fin_cases t <;> rfl
+  | const c => simp only [rowPolynomial, MvPolynomial.eval_C, Expression.eval]
+  | add a b ha hb =>
+    rw [rowPolynomial, MvPolynomial.eval_add, ha, hb, ← ofK_add]
+    rfl
+  | mul a b ha hb =>
+    rw [rowPolynomial, MvPolynomial.eval_mul, ha, hb, ← ofK_mul]
+    rfl
+
+/-- Substituting multilinear columns into a row expression preserves its syntactic degree bound in each variable. -/
+theorem rowPolynomial_substitute_degreeOf {σ : Type} (t : Fin 6) (e : Expression K)
+    (p : ℕ → MvPolynomial σ E) (j : σ) (hp : ∀ c, (p c).degreeOf j ≤ 1) :
+    (MvPolynomial.bind₁ p (rowPolynomial t e)).degreeOf j ≤ e.degreeBound := by
+  induction e with
+  | var v => simpa only [rowPolynomial, MvPolynomial.bind₁_X_right, Expression.degreeBound] using hp (physicalColumn t v.index)
+  | const c => simp only [rowPolynomial, MvPolynomial.bind₁_C_right, MvPolynomial.degreeOf_C, Expression.degreeBound, le_refl]
+  | add a b ha hb =>
+    simpa only [rowPolynomial, map_add, Expression.degreeBound] using
+      (MvPolynomial.degreeOf_add_le j _ _).trans (max_le_max ha hb)
+  | mul a b ha hb =>
+    simpa only [rowPolynomial, map_mul, Expression.degreeBound] using
+      (MvPolynomial.degreeOf_mul_le j _ _).trans (Nat.add_le_add ha hb)
+
+set_option maxRecDepth 4096 in
+set_option maxHeartbeats 1600000 in
+/-- Every AIR expression in the six instruction circuits has degree at most two. -/
+theorem constraint_expression_degree (t : Fin 6) :
+    ∀ e ∈ (opcodeOperations (tableOpcode t)).constraints, e.degreeBound ≤ 2 := by
+  fin_cases t <;> first
+  | decide
+  | simp [tableOpcode, opcodeOperations, operationsOf, jumpTable, instructionStep, memRead, bytecodeRead, circuit_norm,
+      explicit_provable_type, Expression.degreeBound]
 
 /-- Actual AIR residuals of a table, including JUMP's two local witnesses. -/
 def constraints (t : Fin 6) : List (MvPolynomial ℕ E) :=
@@ -115,6 +279,23 @@ def fingerprintE (α : Fin 4 → E) (tuple : Fin 16 → E) : E :=
 def fingerprint (α : Fin 4 → E) (tuple : Vector K 16) : E :=
   fingerprintE α (fun i ↦ ofK tuple[i])
 
+/-- The bus fingerprint is CompPoly's mixed-ring multilinear evaluation of the tuple. -/
+theorem fingerprint_eq_eval₂Mle (α : Fin 4 → E) (t : Vector K 16) :
+    fingerprint α t = CompPoly.CMlPolynomialEval.eval₂Mle t (algebraMap K E) (Vector.ofFn α) := by
+  rw [fingerprint, fingerprintE, CompPoly.CMlPolynomialEval.eval₂Mle, Algebra.evalMle_eq_sum]
+  apply Finset.sum_congr rfl
+  intro i _
+  simp only [Fin.getElem_fin]
+  rw [Algebra.lagrangeBasis_getElem_nat]
+  simp only [CompPoly.CMlPolynomialEval.map, Fin.getElem_fin, Vector.getElem_map,
+    CompPoly.Extension.Ext.algebraMap_eq_ofBase]
+  apply congrArg (fun v : E ↦ ofK t[i] * v)
+  apply Finset.prod_congr rfl
+  intro k _
+  dsimp only [eqFactor, bit]
+  split <;> simp only [Vector.getElem_ofFn, sub_zero, sub_self, mul_one, mul_zero,
+    zero_add, add_zero]
+
 /-- Grand product of a natural-multiplicity multiset of bus tuples. -/
 def sideProduct (α : Fin 4 → E) (β : E) (tuples : Multiset (Vector K 16)) : E :=
   (tuples.map fun t ↦ β - fingerprint α t).prod
@@ -127,13 +308,85 @@ def productPolynomial (tuples : Multiset (Vector K 16)) : MvPolynomial (Fin 5) K
         else 1 - MvPolynomial.X k.castSucc).prod
 
 /-- Unique factorization recovers the multiset rather than field-valued multiplicities. -/
-theorem productPolynomial_injective : Function.Injective productPolynomial := by sorry
+theorem productPolynomial_injective : Function.Injective productPolynomial := by
+  let e : Option (Fin 4) → Fin 5 := fun o ↦ o.elim 4 Fin.castSucc
+  have he : Function.Injective e := by
+    intro i j h
+    cases i with
+    | none =>
+      cases j with
+      | none => rfl
+      | some j => exact (by have := congrArg Fin.val h; dsimp [e] at this; omega : False).elim
+    | some i =>
+      cases j with
+      | none => exact (by have := congrArg Fin.val h; dsimp [e] at this; omega : False).elim
+      | some j => exact congrArg some (Fin.ext (congrArg (fun x : Fin 5 ↦ x.val) h))
+  have hp (M : Multiset (Vector K 16)) : productPolynomial M =
+      MvPolynomial.rename e (Algebra.grandProductPoly M) := by
+    simp only [productPolynomial, Algebra.grandProductPoly, map_multiset_prod,
+      Multiset.map_map, Function.comp_def, Algebra.fingerprintFactorPoly,
+      map_sub, MvPolynomial.rename_X,
+      Algebra.fingerprintPoly, map_sum, map_mul, map_prod, MvPolynomial.rename_C,
+      apply_ite, map_one]
+    rfl
+  intro P Q h
+  apply Algebra.grandProductPoly_injective (R := K) (n := 4)
+  apply MvPolynomial.rename_injective e he
+  simpa only [← hp] using h
 
 /-- Fixed multisets collide at at most the degree-over-field-size probability. -/
 theorem fingerprint_collision_le (P Q : Multiset (Vector K 16)) (μ : ℕ)
     (hne : P ≠ Q) (hP : P.card ≤ 2 ^ μ) (hQ : Q.card ≤ 2 ^ μ) :
     Pr{let ab ← ($ᵗ ((Fin 4 → E) × E))}[
-      sideProduct ab.1 ab.2 P = sideProduct ab.1 ab.2 Q] ≤ overE (4 * 2 ^ μ) := by sorry
+      sideProduct ab.1 ab.2 P = sideProduct ab.1 ab.2 Q] ≤ overE (4 * 2 ^ μ) := by
+  classical
+  let φ := algebraMap K E
+  let P' := P.map (CompPoly.CMlPolynomialEval.map (n := 4) φ)
+  let Q' := Q.map (CompPoly.CMlPolynomialEval.map (n := 4) φ)
+  have hne' : P' ≠ Q' := fun h ↦ hne (Algebra.map_tupleMultiset_injective φ φ.injective h)
+  let e : (Fin 4 → E) × E ≃ (Option (Fin 4) → E) := {
+    toFun := fun ab i ↦ i.elim ab.2 ab.1
+    invFun := fun x ↦ (fun i ↦ x (some i), x none)
+    left_inv := fun _ ↦ rfl
+    right_inv := fun x ↦ funext fun i ↦ by cases i <;> rfl }
+  have hval (ab : (Fin 4 → E) × E) (M : Multiset (Vector K 16)) :
+      sideProduct ab.1 ab.2 M = MvPolynomial.eval (e ab)
+        (Algebra.grandProductPoly (M.map (CompPoly.CMlPolynomialEval.map (n := 4) φ))) := by
+    rw [← Algebra.map_grandProductPoly, MvPolynomial.eval_map]
+    have h := Algebra.eval₂_grandProductPoly M φ (Vector.ofFn ab.1) ab.2
+    have heval : (fun i : Option (Fin 4) ↦ i.elim ab.2 (fun j ↦ (Vector.ofFn ab.1)[j])) =
+        e ab := by
+      funext i
+      cases i with
+      | none => rfl
+      | some i =>
+        change (Vector.ofFn ab.1)[i] = ab.1 i
+        simp only [Fin.getElem_fin, Vector.getElem_ofFn]
+    rw [heval] at h
+    rw [h, sideProduct]
+    exact congrArg Multiset.prod (Multiset.map_congr rfl fun t _ ↦ by
+      rw [fingerprint_eq_eval₂Mle])
+  have hcount : Nat.card {ab : (Fin 4 → E) × E //
+      sideProduct ab.1 ab.2 P = sideProduct ab.1 ab.2 Q} ≤
+      4 * 2 ^ μ * Fintype.card E ^ 4 := by
+    have hc := Algebra.card_grandProduct_collision_le P' Q' hne'
+      (cap := 2 ^ μ) (by simpa [P'] using hP) (by simpa [Q'] using hQ)
+    rw [Nat.card_congr (e.subtypeEquiv (q := fun x ↦
+        MvPolynomial.eval x (Algebra.grandProductPoly P') =
+          MvPolynomial.eval x (Algebra.grandProductPoly Q')) fun ab ↦ by
+            rw [hval, hval]), Nat.card_eq_fintype_card, Fintype.card_subtype]
+    exact hc
+  have hcard : Fintype.card ((Fin 4 → E) × E) = Fintype.card E * Fintype.card E ^ 4 := by
+    simp only [Fintype.card_prod, Fintype.card_fun, Fintype.card_fin, mul_comm]
+  have hdiv : overE (4 * 2 ^ μ) =
+      ((4 * 2 ^ μ * Fintype.card E ^ 4 : ℕ) : ENNReal) /
+        Fintype.card ((Fin 4 → E) × E) := by
+    rw [overE, hcard, Nat.cast_mul (4 * 2 ^ μ), Nat.cast_mul (Fintype.card E),
+      ENNReal.mul_div_mul_right _ _ (Nat.cast_ne_zero.mpr (pow_ne_zero _ Fintype.card_ne_zero))
+        (ENNReal.natCast_ne_top _)]
+  rw [hdiv, SampleableType.prEvent_uniformSample_le_div_iff, ← Fintype.card_subtype,
+    ← Nat.card_eq_fintype_card]
+  exact hcount
 
 /-- Padding row used only for the public leaf correction, including Keccak's zero-state output. -/
 def paddingRow (t : Fin 6) (c : ℕ) : E :=
@@ -260,7 +513,21 @@ def claimDestination (t : Fin 6) (c : Fin (opcodeWidth (tableOpcode t))) : Claim
 
 /-- The committed rows satisfy the public caps on executed rows, including the strict natural-number read cap. -/
 theorem Stack.caps {prog : Program} {q : Stack prog} {l : Layout} (hf : q.Fits l) :
-    Caps q.execution := by sorry
+    Caps q.execution := by
+  have ht (t : Fin 6) : (q.execution.rows (tableOpcode t)).length ≤ 2 ^ maxLogRows := by
+    rw [(hf.2.2.2 t).1]
+    exact hf.1.1 t
+  have heights : ∀ op, (q.execution.rows op).length ≤ 2 ^ maxLogRows := by
+    intro op
+    cases op with
+    | xor => exact ht 0
+    | mulNative => exact ht 1
+    | setConstant => exact ht 2
+    | deref => exact ht 3
+    | jump => exact ht 4
+    | keccak => exact ht 5
+  exact ⟨by rw [hf.2.2.1]; exact hf.1.2, hf.2.1, heights,
+    (instance_read_cap q.execution heights).2⟩
 
 end
 end LeanVmSecurity.Protocol

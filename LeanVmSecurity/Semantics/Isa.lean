@@ -57,7 +57,7 @@ def minLogMem : ℕ := 16
 /-- The greatest memory log-size, `2^32` cells (specification §2). -/
 def maxLogMem : ℕ := 32
 
-/-- The greatest log-height of an opcode table (specification §6.2). -/
+/-- The executed-row cap exponent: at most `2^32` rows per opcode table (specification §6.2, “Instance caps”; §8.5, “Setup”). -/
 def maxLogRows : ℕ := 32
 
 /-- The greatest bytecode log-size (specification §6.4). -/

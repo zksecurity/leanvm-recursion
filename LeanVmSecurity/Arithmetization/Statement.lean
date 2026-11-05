@@ -305,7 +305,7 @@ structure Caps {prog : Program} (w : Witness prog) : Prop where
   memory_size : minLogMem ≤ (imageOf w.data).1 ∧ (imageOf w.data).1 ≤ maxLogMem
   /-- No memory row is discarded by the data-to-image interface. -/
   memory_shape : WellShapedData w.data
-  /-- Each of the six tables contains at most `2^32` executed rows. Commitment padding is separate. -/
+  /-- Each table contains at most `2^32` executed rows (specification §6.2, “Instance caps”; §8.5, “Setup”). Commitment padding is separate. -/
   table_heights : ∀ op, (w.rows op).length ≤ 2 ^ maxLogRows
   /-- The strict read cap required by lookup correctness. -/
   read_cap : w.readCount < 2 ^ 64 - 1
