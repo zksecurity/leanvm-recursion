@@ -105,3 +105,9 @@ def restoreFrame : Program := ⟨0, by decide, fun _ ↦ .jump 1 1 1⟩
 
 end
 end LeanVmSecurityTests
+
+/--
+info: 'LeanVmSecurity.Keccak.Gkr.soundness' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms LeanVmSecurity.Keccak.Gkr.soundness
