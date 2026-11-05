@@ -64,6 +64,56 @@ theorem independentLanePowers : Keccak.Gkr.IndependentLanePowers (ofK g) := by
     rw [map_zero]
     exact vanishes z)
 
+/-- A scalar identity vanishes at every point compatible with a fixed partial assignment. -/
+def ZeroOn {F : Type} [Zero F] {n : ℕ} (value : (Fin n → F) → F)
+    (fixed : Fin n → Option F) : Prop :=
+  ∀ point, (∀ coordinate scalar, fixed coordinate = some scalar → point coordinate = scalar) →
+    value point = 0
+
+/-- Fixing one unused coordinate can hide a false affine identity at only one field element. -/
+theorem zeroOn_coordinate_le {F : Type} [Field F] [Fintype F] {n : ℕ}
+    (value : (Fin n → F) → F) (degree : Keccak.Gkr.CoordinateDegree value 1)
+    (fixed : Fin n → Option F) (coordinate : Fin n) :
+    Pr{let scalar ← Keccak.Gkr.uniformField F}[
+      ¬ ZeroOn value fixed ∧ ZeroOn value (Function.update fixed coordinate (some scalar))] ≤
+      (1 : ENNReal) / Fintype.card F := by
+  classical
+  by_cases known : ZeroOn value fixed
+  · exact (prEvent_mono _ _ (fun _ => False) (fun _ bad => bad.1 known)).trans
+      (by simp only [prEvent_false, zero_le])
+  · obtain ⟨point, agrees, nonzero⟩ : ∃ point,
+        (∀ index scalar, fixed index = some scalar → point index = scalar) ∧ value point ≠ 0 := by
+      by_contra absent
+      apply known
+      intro point agrees
+      by_contra nonzero
+      exact absent ⟨point, agrees, nonzero⟩
+    obtain ⟨polynomial, cap, evaluate⟩ := degree coordinate point
+    have nonzero_poly : polynomial ≠ 0 := by
+      intro zero
+      have equality := evaluate (point coordinate)
+      rw [zero, Polynomial.eval_zero, Function.update_eq_self] at equality
+      exact nonzero equality.symm
+    refine (prEvent_mono _ _ (fun scalar => polynomial.eval scalar = (0 : Polynomial F).eval scalar)
+      ?_).trans (by simpa only [Nat.cast_one] using
+        Keccak.Gkr.polynomial_collision_bound polynomial 0 nonzero_poly cap (by simp))
+    intro scalar event
+    rw [evaluate, Polynomial.eval_zero]
+    apply event.2
+    intro index other assigned
+    by_cases equal : index = coordinate
+    · subst index
+      rw [Function.update_self] at assigned ⊢
+      exact Option.some.inj assigned
+    · rw [Function.update_of_ne equal] at assigned ⊢
+      exact agrees index other assigned
+
+/-- Every table's height is bounded by the announced maximum. -/
+theorem height_le_maxHeight (layout : Layout) (table : Fin 6) : layout.height table ≤ layout.maxHeight := by
+  have member : layout.height table ∈ List.ofFn layout.height := List.mem_ofFn.mpr ⟨table, rfl⟩
+  rw [Layout.maxHeight, List.foldl_max_eq_max (List.ne_nil_of_mem member)]
+  exact (List.le_max_of_mem member).trans (le_max_right _ _)
+
 /-- The physical-stack interpretation owed by the stacking and Keccak-layout integration. The fourteen unused Keccak slots are included in the bit/packed agreement. -/
 structure StackLayout (prog : Program) (layout : Layout) (stackVars packs : ℕ) where
   /-- Logical rows and the execution assignment decoded from the physical stack. -/

@@ -585,6 +585,46 @@ theorem append_extractWitness {tree : Oracle.TypeTree} {state : KnowledgeState.{
   rw [cast_equal, extractWitness_cast_path _ _ _ joined.symm] at law
   exact law
 
+/-- A framed terminal witness exists exactly when its public gate and original terminal knowledge hold. -/
+theorem exists_frame_terminal_iff (gate : Prop) {tree : Oracle.TypeTree} {state : KnowledgeState.{w}}
+    (original : RoundExtractor tree state) (path : tree.ExecutionPath) :
+    (∃ witness, ((frameExtractor gate original).terminalState path).holds witness) ↔
+      gate ∧ ∃ witness, (original.terminalState path).holds witness := by
+  constructor
+  · rintro ⟨witness, good⟩
+    have known := (frame_terminal_holds gate original path witness).mp good
+    exact ⟨known.1, frameTerminalEquiv gate original path witness, known.2⟩
+  · rintro ⟨gate_holds, witness, good⟩
+    refine ⟨(frameTerminalEquiv gate original path).symm witness, ?_⟩
+    exact (frame_terminal_holds gate original path _).mpr
+      ⟨gate_holds, by simpa only [Equiv.apply_symm_apply] using good⟩
+
+/-- Rebasing a nonterminal root preserves existence of terminal knowledge. -/
+theorem exists_rebase_terminal_iff {tree : Oracle.TypeTree} {state target : KnowledgeState.{w}}
+    (nonempty : tree ≠ .done) (original : RoundExtractor tree state)
+    (backward : state.Witness → target.Witness) (path : tree.ExecutionPath) :
+    (∃ witness, ((rebaseExtractor nonempty original backward).terminalState path).holds witness) ↔
+      ∃ witness, (original.terminalState path).holds witness := by
+  constructor
+  · rintro ⟨witness, good⟩
+    exact ⟨rebaseTerminalEquiv nonempty original backward path witness,
+      (rebase_terminal_holds nonempty original backward path witness).mp good⟩
+  · rintro ⟨witness, good⟩
+    refine ⟨(rebaseTerminalEquiv nonempty original backward path).symm witness, ?_⟩
+    exact (rebase_terminal_holds nonempty original backward path _).mpr
+      (by simpa only [Equiv.apply_symm_apply] using good)
+
+/-- Appended terminal knowledge exists exactly at the actual suffix endpoint. -/
+theorem exists_append_terminal_iff {tree : Oracle.TypeTree} {state : KnowledgeState.{w}}
+    (first : RoundExtractor tree state) (suffix : tree.BranchPath → Oracle.TypeTree)
+    (second : (path : tree.ExecutionPath) → RoundExtractor (suffix path.toBranchPath)
+      (first.terminalState path))
+    (full : TypeTree.ExecutionPath (PFunctor.FreeM.append tree suffix)) :
+    (∃ witness, ((first.append suffix second).terminalState full).holds witness) ↔
+      ∃ witness, ((second (PathAlong.split TypeTree.runtimeLens tree suffix full).1).terminalState
+        (PathAlong.split TypeTree.runtimeLens tree suffix full).2).holds witness := by
+  rw [append_terminalState]
+
 /-- A fresh evaluation separates every pair in a prefix-fixed list only outside the pair-collision event. An answer chosen after the point does not single out a reference candidate. -/
 def PairCollision {W Point Value : Type} (candidates : Finset W)
     (evaluate : W → Point → Value) (point : Point) : Prop :=

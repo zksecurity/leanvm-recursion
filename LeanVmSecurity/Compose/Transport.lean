@@ -37,6 +37,89 @@ def falseLabels (W : Type) : (tree : Oracle.TypeTree) → ListLift.Labels W tree
   | .public _ next => ⟨fun _ => False, fun move => falseLabels W (next move)⟩
   | .oracle _ next => ⟨fun _ => False, fun _ => falseLabels W (next PUnit.unit)⟩
 
+/-- Rejected labels expose the false predicate at every root. -/
+theorem input_falseLabels (W : Type) (tree : Oracle.TypeTree) :
+    ListLift.input (falseLabels W tree) = fun _ => False := by
+  cases tree using Oracle.TypeTree.casesOn <;> rfl
+
+/-- A permanently rejected prefix cannot acquire knowledge at a prover move. -/
+theorem false_retained_preserving {W : Type} (fixed : W) :
+    (tree : Oracle.TypeTree) → (roles : tree.RoleDecoration) →
+    (ListLift.retained (ListLift.map (fun predicate witness => witness = fixed ∧ predicate witness)
+      (falseLabels W tree))).IsProverPreserving roles
+  | .done, _ => trivial
+  | .public _ next, roles => by
+      refine ⟨?_, fun move => false_retained_preserving fixed (next move) (roles.2 move)⟩
+      intro move _ witness good
+      change W at witness
+      change ListLift.input (ListLift.map (fun predicate witness => witness = fixed ∧ predicate witness)
+        (falseLabels W (next move))) witness at good
+      rw [ListLift.input_map] at good
+      rw [input_falseLabels] at good
+      exact good.2.elim
+  | .oracle _ next, roles => by
+      refine ⟨?_, fun _ => false_retained_preserving fixed (next PUnit.unit) (roles.2 PUnit.unit)⟩
+      intro message witness good
+      change W at witness
+      change ListLift.input (ListLift.map (fun predicate witness => witness = fixed ∧ predicate witness)
+        (falseLabels W (next PUnit.unit))) witness at good
+      rw [ListLift.input_map] at good
+      rw [input_falseLabels] at good
+      exact good.2.elim
+
+/-- Every challenge at a permanently rejected prefix has an empty bad event. -/
+theorem false_retained_bounded {W : Type} (fixed : W) :
+    (tree : Oracle.TypeTree) → (roles : tree.RoleDecoration) →
+    (schedule : RoundExtractor.ChallengeSchedule tree roles) →
+    (ListLift.retained (ListLift.map (fun predicate witness => witness = fixed ∧ predicate witness)
+      (falseLabels W tree))).IsLocallyBounded roles schedule
+  | .done, _, _ => trivial
+  | .public _ next, ⟨.sender, roles⟩, schedule =>
+      fun move => false_retained_bounded fixed (next move) (roles move) (schedule.2 move)
+  | .public _ next, ⟨.receiver, roles⟩, schedule => by
+      refine ⟨?_, fun move => false_retained_bounded fixed (next move) (roles move) (schedule.2 move)⟩
+      rw [_root_.RoundByRound.GameFamily.isBounded_iff]
+      intro _ _
+      refine (prEvent_mono _ _ (fun _ => False) ?_).trans (by
+        simp only [prEvent_false, zero_le])
+      rintro move ⟨witness, _, good⟩
+      change W at witness
+      change ListLift.input (ListLift.map (fun predicate witness => witness = fixed ∧ predicate witness)
+        (falseLabels W (next move))) witness at good
+      rw [ListLift.input_map] at good
+      rw [input_falseLabels] at good
+      exact good.2
+  | .oracle _ next, roles, schedule =>
+      fun message => false_retained_bounded fixed (next PUnit.unit) (roles.2 PUnit.unit) (schedule message)
+
+/-- Equality-bound rejection preserves knowledge at every prover move. -/
+theorem false_preserving {W : Type} (fixed : W) (tree : Oracle.TypeTree)
+    (roles : tree.RoleDecoration) :
+    (ListLift.boundExtractor fixed (falseLabels W tree)).IsProverPreserving roles :=
+  RoundExtractor.isProverPreserving_changeInputState
+    (ListLift.retained (ListLift.map (fun predicate witness => witness = fixed ∧ predicate witness)
+      (falseLabels W tree))) (ListLift.bound fixed (ListLift.input (falseLabels W tree))) (Equiv.refl W)
+    (fun witness => by rw [ListLift.input_map]; exact Iff.rfl) roles
+    (false_retained_preserving fixed tree roles)
+
+/-- Equality-bound rejection has no local challenge failure. -/
+theorem false_bounded {W : Type} (fixed : W) (tree : Oracle.TypeTree)
+    (roles : tree.RoleDecoration) (schedule : RoundExtractor.ChallengeSchedule tree roles) :
+    (ListLift.boundExtractor fixed (falseLabels W tree)).IsLocallyBounded roles schedule :=
+  RoundExtractor.isLocallyBounded_changeInputState
+    (ListLift.retained (ListLift.map (fun predicate witness => witness = fixed ∧ predicate witness)
+      (falseLabels W tree))) (ListLift.bound fixed (ListLift.input (falseLabels W tree))) (Equiv.refl W)
+    (fun witness => by rw [ListLift.input_map]; exact Iff.rfl) roles schedule
+    (false_retained_bounded fixed tree roles schedule)
+
+/-- Every complete rejected path retains the false predicate. -/
+theorem terminalPredicate_falseLabels (W : Type) :
+    (tree : Oracle.TypeTree) → (path : tree.ExecutionPath) →
+    ListLift.terminalPredicate (falseLabels W tree) path = fun _ => False
+  | .done, _ => rfl
+  | .public _ next, path => terminalPredicate_falseLabels W (next path.1) path.2
+  | .oracle _ next, path => terminalPredicate_falseLabels W (next PUnit.unit) path.2
+
 /-- Pulling back labels pulls back the root predicate and retains its frame. -/
 theorem input_pullLabels {V W : Type} (view : W → V) (frame : W → Prop)
     {tree : Oracle.TypeTree} (labels : Retained.Labels V tree) (witness : W) :

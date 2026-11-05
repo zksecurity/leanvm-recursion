@@ -8,6 +8,7 @@ public import LeanVmSecurity.Compose.ListLift
 public import LeanVmSecurity.Protocol.Retained
 
 set_option smartUnfolding false
+set_option backward.isDefEq.respectTransparency false
 
 /-! Retained-carrier reductions with explicit terminal problems and ArkLib sequential composition. -/
 
@@ -54,6 +55,9 @@ structure Reduction (protocol : Protocol) (W A : Type) where
   /-- The exact carrier and relation of every authored endpoint. -/
   terminal : (fixed : W) → TerminalRelation (certificate fixed).extractor
     (endpointProblem W A fixed relation) (fun _ => ()) output
+  /-- Complete extraction retains exactly the object identified at the endpoint. -/
+  extract_eq : ∀ fixed path witness, (certificate fixed).extractor.extractWitness path witness =
+    (terminal fixed).witnessEquiv path witness
   /-- Common authored samplers and errors. -/
   challenges : RoundExtractor.ChallengeSchedule protocol.tree protocol.roles
   /-- The common schedule is independent of the candidate. -/
@@ -95,6 +99,7 @@ def reduction {W A : Type} (protocol : Protocol) (labels : ListLift.Labels W pro
           labels)) (ListLift.bound fixed (ListLift.input labels)) (Equiv.refl W) path).trans
         (ListLift.retainedTerminalEquiv _ path)
     knowledge_iff := endpoint fixed }
+  extract_eq fixed := ListLift.bound_extractWitness fixed labels
   challenges := challenges
   schedule_eq := fun _ => rfl
 
@@ -161,6 +166,32 @@ def Reduction.then {P Q : Protocol} {W A B : Type} (first : Reduction P W A)
                   intro witness
                   exact and_congr_right (fun _ =>
                     (seam (first.output path) witness).symm))).knowledge_iff rest witness })
+    extract_eq := by
+      intro fixed full witness
+      let parts := PathAlong.split Oracle.TypeTree.runtimeLens P.tree suffix full
+      let after := KnowledgeCertificate.sequentialSuffix (first.certificate fixed) suffix
+        (fun _ => Q.roles) (endpointProblem W A fixed first.relation) (fun _ => ()) first.output
+        (first.terminal fixed) (secondCert fixed)
+      have extraction := ListLift.append_extractWitness (first.certificate fixed).extractor suffix
+        (fun path => (after path).extractor) full witness
+      refine extraction.trans ?_
+      rw [first.extract_eq]
+      change (first.terminal fixed).witnessEquiv parts.1
+        ((after parts.1).extractor.extractWitness parts.2 _) = _
+      let terminal := ListLift.appendTerminalEquiv (first.certificate fixed).extractor suffix
+        (fun path => (after path).extractor) full witness
+      have firstRoot := RoundExtractor.extractWitness_changeInputState
+        (secondCert fixed parts.1).extractor ((first.certificate fixed).extractor.terminalState parts.1)
+        ((first.terminal fixed).witnessEquiv parts.1) parts.2 terminal
+      refine firstRoot.trans ?_
+      have changeRoot := RoundExtractor.extractWitness_changeInputState
+        ((second (first.output parts.1)).certificate fixed).extractor
+        (KnowledgeState.ofProblem (endpointProblem W A fixed first.relation) () (first.output parts.1))
+        (Equiv.refl W) parts.2
+        (RoundExtractor.terminalWitnessEquiv (secondCert fixed parts.1).extractor
+          ((first.certificate fixed).extractor.terminalState parts.1)
+          ((first.terminal fixed).witnessEquiv parts.1) parts.2 terminal)
+      exact changeRoot.trans ((second (first.output parts.1)).extract_eq fixed parts.2 _)
     challenges := RoundExtractor.appendSchedule suffix P.roles (fun _ => Q.roles)
       first.challenges (fun path => (second (first.output path)).challenges)
     schedule_eq := by
