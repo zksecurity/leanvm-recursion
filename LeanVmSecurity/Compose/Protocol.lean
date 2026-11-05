@@ -5,7 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import LeanVmSecurity.Compose.PublicInput
-public import LeanVmSecurity.Compose.GkrTransport
+public import LeanVmSecurity.Compose.GkrEncoding
 
 set_option Elab.async false
 set_option smartUnfolding false
@@ -367,38 +367,40 @@ def publicReduction {prog : Program} {layout : Layout} {M p : ℕ}
         (publicInput_local_le (stack.interpret fixed) layout (stack.fits fixed) input))
     (endpoint_of_terminalPredicate _ _ _ _ (fun _ _ => Iff.rfl))
 
-/-- Read an actual coefficient/scalar position in a fixed-width GKR wire encoding. Shape and round-trip laws identify these total reads on typed paths. -/
-def wireValue (history : List (List E)) (message coordinate : ℕ) : E :=
-  (history.getD message []).getD coordinate 0
-
 /-- Parse Annex C's typed transcript from the actual suffix messages and the externally supplied instance point. -/
 def gkrTranscript (packs : ℕ) (out : TableOutput)
     (path : (gkrProtocol packs).tree.ExecutionPath) : Keccak.Gkr.Transcript E packs :=
   let history := (List.ofFn fun i => [instancePoint packs out i]) ++
     Keccak.Gkr.pathMessages (gkrSteps packs) path
-  let get := wireValue history
-  let opening := packs + 11 + 12 * (2 * packs + 28)
-  { instancePoint := instancePoint packs out
-    segment := get (packs + 4) 0
-    lanePoint := fun i => get (packs + 5 + i.val) 0
-    middleValue := get (packs + 10) 0
-    layers := fun d =>
-      let offset := packs + 11 + (2 * packs + 28) * d.val
-      { product := fun i => get offset i.val
-        point := get (offset + 1) 0
-        packPolys := fun i j => get (offset + 2 + 2 * i.val) j.val
-        packPoint := fun i => get (offset + 3 + 2 * i.val) 0
-        positionPolys := fun i j => get (offset + 2 * packs + 4 + 2 * i.val) j.val
-        positionPoint := fun i => get (offset + 2 * packs + 5 + 2 * i.val) 0
-        evaluations := fun i => get (offset + 2 * packs + 26) i.val
-        beta := get (offset + 2 * packs + 27) 0 }
-    openings := {
-      outputPolys := fun i j => get (opening + 2 * i.val) j.val
-      outputPoint := fun i => get (opening + 2 * i.val + 1) 0
-      outputValue := get (opening + 12) 0
-      inputPolys := fun i j => get (opening + 13 + 2 * i.val) j.val
-      inputPoint := fun i => get (opening + 14 + 2 * i.val) 0
-      slices := fun i => get (opening + 33) i.val } }
+  { decodeTranscript packs history with instancePoint := instancePoint packs out }
+
+/-- The parser's externally supplied instance coordinates equal the actual prefix wires. -/
+theorem gkrTranscript_decode (packs : ℕ) (out : TableOutput)
+    (path : (gkrProtocol packs).tree.ExecutionPath) :
+    gkrTranscript packs out path = decodeTranscript packs
+      ((List.ofFn fun i => [instancePoint packs out i]) ++
+        Keccak.Gkr.pathMessages (gkrSteps packs) path) := by
+  apply transcript_ext
+  · funext i
+    change instancePoint packs out i = wireValue _ i.val 0
+    symm
+    apply wireValue_scalar
+    rw [List.getElem?_append_left (by rw [List.length_ofFn]; exact i.isLt)]
+    simp only [List.getElem?_ofFn, i.isLt, dite_true, Fin.eta]
+  · rfl
+  · rfl
+  · rfl
+  · rfl
+  · rfl
+
+/-- The parsed GKR transcript encodes precisely the supplied instance prefix and the actual suffix path. -/
+theorem gkrTranscript_messages (packs : ℕ) (out : TableOutput)
+    (path : (gkrProtocol packs).tree.ExecutionPath) :
+    Keccak.Gkr.transcriptMessages (gkrTranscript packs out path) =
+      (List.ofFn fun i => [instancePoint packs out i]) ++
+        Keccak.Gkr.pathMessages (gkrSteps packs) path := by
+  rw [gkrTranscript_decode]
+  exact encode_decodeTranscript _ (instanceSuffix_widths (instancePoint packs out) path)
 
 /-- The committed-middle opening is an ordinary claim on the packed stack region. -/
 def wordClaim {prog : Program} {layout : Layout} {M p : ℕ}
@@ -471,7 +473,21 @@ def gkrReduction {prog : Program} {layout : Layout} {M p : ℕ}
             (List.ofFn fun i => [instancePoint p out i])) (publicEndpoint stack input out r)
           (fun q => gkr_input_from_prefix stack input out r q)
         exact wireSuffix_bounded _ _ _ _ _ List.length_ofFn)
-    (by sorry)
+    (endpoint_of_terminalPredicate _ _ _ _ (by
+      intro path q
+      change ListLift.terminalPredicate
+        (wirePullLabels stack.bits (pooled stack input out (some r)) (ofK g) (outputTable p out)
+          (gkrSteps p) (List.ofFn fun i => [instancePoint p out i])
+          (publicEndpoint stack input out r)) path q ↔ _
+      rw [wirePull_terminalPredicate]
+      have nonempty : (gkrSteps p).isEmpty = false := by
+        obtain ⟨rest, first⟩ := wireSuffix_first p
+        rw [gkrSteps, first]
+        rfl
+      rw [nonempty]
+      simp only [Bool.false_eq_true, ↓reduceIte, Keccak.Gkr.finishHistory_eq]
+      rw [← gkrTranscript_messages, endpointClaim_transcript]
+      exact Iff.rfl))
 
 /-- Ordinary claims appear after the ring-switched claim; the committed-middle word is pooled last. -/
 def openingClaims {prog : Program} {layout : Layout} {M p : ℕ}
