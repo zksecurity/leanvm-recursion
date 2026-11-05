@@ -7,6 +7,8 @@ module
 public import LeanVmSecurity.Compose.ListLift
 public import LeanVmSecurity.Protocol.Retained
 
+set_option smartUnfolding false
+
 /-! Retained-carrier reductions with explicit terminal problems and ArkLib sequential composition. -/
 
 @[expose] public section
@@ -36,7 +38,7 @@ def endpointProblem (W A : Type) (fixed : W) (relation : A → W → Prop) :
   Witness _ _ := W
   admissible _ _ := True
   rel _ claim witness := witness = fixed ∧ relation claim witness
-  rel_admissible := by sorry
+  rel_admissible := fun _ _ _ _ => trivial
 
 /-- An authored reduction together with its fixed-object certificate and named endpoint identification. Its output is read from the actual path, never supplied by an accepting-witness oracle. -/
 structure Reduction (protocol : Protocol) (W A : Type) where
@@ -101,7 +103,7 @@ def reduction {W A : Type} (protocol : Protocol) (labels : ListLift.Labels W pro
         (retainedEquiv _ path)
     knowledge_iff := endpoint fixed }
   challenges := challenges
-  schedule_eq := by sorry
+  schedule_eq := fun _ => rfl
 
 /-- Transfer the laws of an existing component certificate to its physical retained carrier, framing or restricting its prefixes as needed. The source certificate's actual proof fields discharge the transport premises. -/
 def componentReduction {W A : Type} (protocol : Protocol)
@@ -131,7 +133,9 @@ def Reduction.then {P Q : Protocol} {W A B : Type} (first : Reduction P W A)
   let secondCert := fun (fixed : W) (path : P.tree.ExecutionPath) =>
     ((second (first.output path)).certificate fixed).changeInputState
       (KnowledgeState.ofProblem (endpointProblem W A fixed first.relation) () (first.output path))
-      (Equiv.refl W) (by sorry)
+      (Equiv.refl W) (by
+        intro witness
+        exact and_congr_right (fun _ => (seam (first.output path) witness).symm))
   let cert := fun fixed => KnowledgeCertificate.sequential (first.certificate fixed) suffix
     (fun _ => Q.roles) (endpointProblem W A fixed first.relation) (fun _ => ()) first.output
     (first.terminal fixed) (secondCert fixed)
@@ -154,10 +158,23 @@ def Reduction.then {P Q : Protocol} {W A B : Type} (first : Reduction P W A)
           witnessEquiv :=
             (((second (first.output path)).terminal fixed).changeInputState
               (KnowledgeState.ofProblem (endpointProblem W A fixed first.relation) ()
-                (first.output path)) (Equiv.refl W) (by sorry)).witnessEquiv
-          knowledge_iff := by sorry })
+                (first.output path)) (Equiv.refl W) (by
+                intro witness
+                exact and_congr_right (fun _ => (seam (first.output path) witness).symm))).witnessEquiv
+          knowledge_iff := fun rest witness =>
+            (((second (first.output path)).terminal fixed).changeInputState
+              (KnowledgeState.ofProblem (endpointProblem W A fixed first.relation) ()
+                (first.output path)) (Equiv.refl W) (by
+                  intro witness
+                  exact and_congr_right (fun _ =>
+                    (seam (first.output path) witness).symm))).knowledge_iff rest witness })
     challenges := RoundExtractor.appendSchedule suffix P.roles (fun _ => Q.roles)
       first.challenges (fun path => (second (first.output path)).challenges)
-    schedule_eq := by sorry }
+    schedule_eq := by
+      intro fixed
+      change RoundExtractor.appendSchedule suffix P.roles (fun _ => Q.roles)
+        (first.certificate fixed).challenges
+        (fun path => ((second (first.output path)).certificate fixed).challenges) = _
+      simp only [Reduction.schedule_eq] }
 end
 end LeanVmSecurity.Compose

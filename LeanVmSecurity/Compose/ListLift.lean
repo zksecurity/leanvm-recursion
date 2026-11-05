@@ -6,6 +6,8 @@ module
 
 public import ArkLib.Interaction.Oracle.Security.KnowledgeComposition
 
+set_option smartUnfolding false
+
 /-! Finite unions of knowledge certificates. The candidate set is fixed before any challenge. A tagged backward map keeps the candidate's index, including when the candidate carriers differ. The common sampler is an explicit premise; its error is multiplied by the real list bound without integer rounding. -/
 
 @[expose] public section
@@ -56,11 +58,89 @@ theorem badChallenge_subset {I : Type w} (candidates : Finset I)
     {Moves : Type} {next : Moves → Oracle.TypeTree} {states : I → KnowledgeState.{w}}
     (family : (i : I) → RoundExtractor (.public Moves next) (states i)) (move : Moves) :
     RoundExtractor.badChallenge (extractor candidates family) move →
-      ∃ i ∈ candidates, RoundExtractor.badChallenge (family i) move := by sorry
+      ∃ i ∈ candidates, RoundExtractor.badChallenge (family i) move := by
+  rintro ⟨⟨i, witness⟩, bad, member, good⟩
+  exact ⟨i, member, witness, fun known => bad ⟨member, known⟩, good⟩
+
+/-- Candidate-preserving backward maps inherit every prover-message law. -/
+theorem extractor_preserving {I : Type w} (candidates : Finset I) :
+    {tree : Oracle.TypeTree} → {states : I → KnowledgeState.{w}} →
+    (family : (i : I) → RoundExtractor tree (states i)) →
+    (roles : tree.RoleDecoration) →
+    (∀ i, (family i).IsProverPreserving roles) →
+    (extractor candidates family).IsProverPreserving roles
+  | .done, _, _, _, _ => trivial
+  | .public _ _, _, family, roles, preserving =>
+      ⟨fun move sender witness good =>
+        ⟨good.1, (preserving witness.1).1 move sender witness.2 good.2⟩,
+        fun move => extractor_preserving candidates (fun i => (family i move).2.2)
+          (roles.2 move) (fun i => (preserving i).2 move)⟩
+  | .oracle _ _, _, family, roles, preserving =>
+      ⟨fun message witness good =>
+        ⟨good.1, (preserving witness.1).1 message witness.2 good.2⟩,
+        fun message => extractor_preserving candidates (fun i => (family i message).2.2)
+          (roles.2 PUnit.unit) (fun i => (preserving i).2 message)⟩
+
+/-- The finite union bound uses a small finite index type even when candidate carriers inhabit a larger universe. -/
+theorem local_union_bound {I : Type w} (candidates : Finset I) (L : ℝ)
+    (card_le : (candidates.card : ℝ) ≤ L)
+    {Moves : Type} {next : Moves → Oracle.TypeTree} {states : I → KnowledgeState.{w}}
+    (family : (i : I) → RoundExtractor (.public Moves next) (states i))
+    (sample : ProbComp Moves) (error : ENNReal)
+    (bounded : ∀ i, Pr{let move ← sample}[RoundExtractor.badChallenge (family i) move] ≤ error) :
+    Pr{let move ← sample}[RoundExtractor.badChallenge (extractor candidates family) move] ≤
+      ENNReal.ofReal L * error := by
+  classical
+  let index : Fin candidates.card → {i // i ∈ candidates} := candidates.equivFin.symm
+  have subset : ∀ move, RoundExtractor.badChallenge (extractor candidates family) move →
+      ∃ j : Fin candidates.card, RoundExtractor.badChallenge (family (index j).val) move := by
+    intro move bad
+    obtain ⟨i, member, bad⟩ := badChallenge_subset candidates family move bad
+    refine ⟨candidates.equivFin ⟨i, member⟩, ?_⟩
+    change RoundExtractor.badChallenge
+      (family ((candidates.equivFin.symm (candidates.equivFin ⟨i, member⟩)).val)) move
+    rw [candidates.equivFin.symm_apply_apply]
+    exact bad
+  have union := prEvent_exists_le_card_mul sample
+    (fun j : Fin candidates.card => RoundExtractor.badChallenge (family (index j).val))
+    (fun j => bounded (index j).val)
+  have count : (candidates.card : ENNReal) ≤ ENNReal.ofReal L := by
+    rw [← ENNReal.ofReal_natCast]
+    exact ENNReal.ofReal_le_ofReal card_le
+  have union_bound :
+      Pr{let move ← sample}[∃ j : Fin candidates.card,
+        RoundExtractor.badChallenge (family (index j).val) move] ≤ candidates.card * error := by
+    simpa only [Fintype.card_fin] using union
+  exact (prEvent_mono sample _ _ subset).trans
+    (union_bound.trans (mul_le_mul' count le_rfl))
+
+/-- Every authored verifier prefix inherits the same sampler and the finite-union local error. -/
+theorem extractor_bounded {I : Type w} (candidates : Finset I) (L : ℝ)
+    (card_le : (candidates.card : ℝ) ≤ L) :
+    {tree : Oracle.TypeTree} → {states : I → KnowledgeState.{w}} →
+    (family : (i : I) → RoundExtractor tree (states i)) →
+    (roles : tree.RoleDecoration) → (common : RoundExtractor.ChallengeSchedule tree roles) →
+    (∀ i, (family i).IsLocallyBounded roles common) →
+    (extractor candidates family).IsLocallyBounded roles (scale roles L common)
+  | .done, _, _, _, _, _ => trivial
+  | .public _ _, _, family, ⟨.sender, roles⟩, common, bounded =>
+      fun move => extractor_bounded candidates L card_le (fun i => (family i move).2.2)
+        (roles move) (common.2 move) (fun i => bounded i move)
+  | .public _ _, _, family, ⟨.receiver, roles⟩, common, bounded => by
+      refine ⟨?_, fun move => extractor_bounded candidates L card_le
+        (fun i => (family i move).2.2) (roles move) (common.2 move)
+        (fun i => (bounded i).2 move)⟩
+      rw [_root_.RoundByRound.GameFamily.isBounded_iff]
+      intro round context
+      exact local_union_bound candidates L card_le family common.1.1 common.1.2
+        (fun i => (_root_.RoundByRound.GameFamily.isBounded_iff _ _).mp (bounded i).1 round context)
+  | .oracle _ _, _, family, roles, common, bounded =>
+      fun message => extractor_bounded candidates L card_le (fun i => (family i message).2.2)
+        (roles.2 PUnit.unit) (common message) (fun i => bounded i message)
 
 /-- Generic finite-list composition over arbitrary knowledge certificates with the same authored schedule. Bounds and samplers must agree at every prefix, including unreachable prefixes. -/
 def certificate {I : Type w} (candidates : Finset I) (L : ℝ)
-    (card_le : (candidates.card : ℝ) ≤ L) (nonneg : 0 ≤ L)
+    (card_le : (candidates.card : ℝ) ≤ L)
     {tree : Oracle.TypeTree} {roles : tree.RoleDecoration} {states : I → KnowledgeState.{w}}
     (family : (i : I) → KnowledgeCertificate tree roles (states i))
     (common : RoundExtractor.ChallengeSchedule tree roles)
@@ -68,8 +148,9 @@ def certificate {I : Type w} (candidates : Finset I) (L : ℝ)
     KnowledgeCertificate tree roles (state candidates states) where
   extractor := extractor candidates (fun i => (family i).extractor)
   challenges := scale roles L common
-  prover_preserving := by sorry
-  local_bound := by sorry
+  prover_preserving := extractor_preserving candidates _ roles (fun i => (family i).prover_preserving)
+  local_bound := extractor_bounded candidates L card_le _ roles common
+    (fun i => same i ▸ (family i).local_bound)
 
 /-- Change a nonterminal root by a total backward map. Child states and their extractors are retained exactly. -/
 def rebaseExtractor {state target : KnowledgeState.{w}} :
@@ -90,8 +171,33 @@ def rebase {tree : Oracle.TypeTree} {roles : tree.RoleDecoration}
     KnowledgeCertificate tree roles target where
   extractor := rebaseExtractor nonempty original.extractor backward
   challenges := original.challenges
-  prover_preserving := by sorry
-  local_bound := by sorry
+  prover_preserving := by
+    cases tree using Oracle.TypeTree.casesOn with
+    | done => exact False.elim (nonempty rfl)
+    | «public» Moves next =>
+        exact ⟨fun move sender witness good => preserves _
+          (original.prover_preserving.1 move sender witness good), original.prover_preserving.2⟩
+    | «oracle» Messages next =>
+        exact ⟨fun message witness good => preserves _
+          (original.prover_preserving.1 message witness good), original.prover_preserving.2⟩
+  local_bound := by
+    cases tree using Oracle.TypeTree.casesOn with
+    | done => exact False.elim (nonempty rfl)
+    | «oracle» Messages next => exact original.local_bound
+    | «public» Moves next =>
+        rcases roles with ⟨role, roles⟩
+        cases role with
+        | sender => exact original.local_bound
+        | receiver =>
+            refine ⟨?_, original.local_bound.2⟩
+            rw [_root_.RoundByRound.GameFamily.isBounded_iff]
+            intro round context
+            refine (prEvent_mono original.challenges.1.1 _
+              (RoundExtractor.badChallenge original.extractor) ?_).trans
+                ((_root_.RoundByRound.GameFamily.isBounded_iff _ _).mp
+                  original.local_bound.1 round context)
+            rintro move ⟨witness, bad, good⟩
+            exact ⟨witness, fun known => bad (preserves _ known), good⟩
 
 /-- Rebasing a nonterminal root keeps the concrete terminal carrier. -/
 def rebaseTerminalEquiv {state target : KnowledgeState.{w}} :
@@ -116,6 +222,72 @@ def terminalEquiv {I : Type w} (candidates : Finset I) :
   | .oracle _ _, _, family, path => terminalEquiv candidates
       (fun i => (family i path.1).2.2) path.2
 
+/-- Terminal union knowledge is membership of the retained index together with that component's terminal knowledge. -/
+theorem terminal_holds {I : Type w} (candidates : Finset I) :
+    {tree : Oracle.TypeTree} → {states : I → KnowledgeState.{w}} →
+    (family : (i : I) → RoundExtractor tree (states i)) → (path : tree.ExecutionPath) →
+    (witness : ((extractor candidates family).terminalState path).Witness) →
+    ((extractor candidates family).terminalState path).holds witness ↔
+      (terminalEquiv candidates family path witness).1 ∈ candidates ∧
+        ((family (terminalEquiv candidates family path witness).1).terminalState path).holds
+          (terminalEquiv candidates family path witness).2
+  | .done, _, _, _, _ => Iff.rfl
+  | .public _ _, _, family, path, witness =>
+      terminal_holds candidates (fun i => (family i path.1).2.2) path.2 witness
+  | .oracle _ _, _, family, path, witness =>
+      terminal_holds candidates (fun i => (family i path.1).2.2) path.2 witness
+
+/-- Complete-path extraction keeps the original index and applies exactly its component's backward maps. -/
+theorem extractWitness_eq {I : Type w} (candidates : Finset I) :
+    {tree : Oracle.TypeTree} → {states : I → KnowledgeState.{w}} →
+    (family : (i : I) → RoundExtractor tree (states i)) → (path : tree.ExecutionPath) →
+    (witness : ((extractor candidates family).terminalState path).Witness) →
+    (extractor candidates family).extractWitness path witness =
+      ⟨(terminalEquiv candidates family path witness).1,
+        (family (terminalEquiv candidates family path witness).1).extractWitness path
+          (terminalEquiv candidates family path witness).2⟩
+  | .done, _, _, _, _ => rfl
+  | .public _ _, states, family, path, witness => by
+      change (fun (w : (i : I) × (family i path.1).1.Witness) =>
+        (⟨w.1, (family w.1 path.1).2.1 w.2⟩ : (state candidates states).Witness))
+        ((extractor candidates (fun i => (family i path.1).2.2)).extractWitness path.2 witness) = _
+      rw [extractWitness_eq candidates (fun i => (family i path.1).2.2) path.2 witness]
+      rfl
+  | .oracle _ _, states, family, path, witness => by
+      change (fun (w : (i : I) × (family i path.1).1.Witness) =>
+        (⟨w.1, (family w.1 path.1).2.1 w.2⟩ : (state candidates states).Witness))
+        ((extractor candidates (fun i => (family i path.1).2.2)).extractWitness path.2 witness) = _
+      rw [extractWitness_eq candidates (fun i => (family i path.1).2.2) path.2 witness]
+      rfl
+
+/-- Rebasing changes no terminal knowledge predicate. -/
+theorem rebase_terminal_holds {state target : KnowledgeState.{w}}
+    {tree : Oracle.TypeTree} (nonempty : tree ≠ .done)
+    (original : RoundExtractor tree state) (backward : state.Witness → target.Witness)
+    (path : tree.ExecutionPath)
+    (witness : ((rebaseExtractor nonempty original backward).terminalState path).Witness) :
+    ((rebaseExtractor nonempty original backward).terminalState path).holds witness ↔
+      (original.terminalState path).holds
+        (rebaseTerminalEquiv nonempty original backward path witness) := by
+  cases tree using Oracle.TypeTree.casesOn with
+  | done => exact False.elim (nonempty rfl)
+  | «public» => exact Iff.rfl
+  | «oracle» => exact Iff.rfl
+
+/-- Rebasing composes the complete backward extractor with its explicit root map. -/
+theorem rebase_extractWitness {state target : KnowledgeState.{w}}
+    {tree : Oracle.TypeTree} (nonempty : tree ≠ .done)
+    (original : RoundExtractor tree state) (backward : state.Witness → target.Witness)
+    (path : tree.ExecutionPath)
+    (witness : ((rebaseExtractor nonempty original backward).terminalState path).Witness) :
+    (rebaseExtractor nonempty original backward).extractWitness path witness =
+      backward (original.extractWitness path
+        (rebaseTerminalEquiv nonempty original backward path witness)) := by
+  cases tree using Oracle.TypeTree.casesOn with
+  | done => exact False.elim (nonempty rfl)
+  | «public» => rfl
+  | «oracle» => rfl
+
 /-- Conjoin a public prefix-fixed gate to a knowledge state without changing its carrier. -/
 def frameState (gate : Prop) (original : KnowledgeState.{w}) : KnowledgeState.{w} :=
   ⟨original.Witness, fun witness => gate ∧ original.holds witness⟩
@@ -131,14 +303,95 @@ def frameExtractor (gate : Prop) : {tree : Oracle.TypeTree} → {state : Knowled
       ⟨frameState gate (original message).1, (original message).2.1,
         frameExtractor gate (original message).2.2⟩
 
+/-- A fixed public gate preserves all prover-message implications. -/
+theorem frame_preserving (gate : Prop) :
+    {tree : Oracle.TypeTree} → {state : KnowledgeState.{w}} →
+    (original : RoundExtractor tree state) → (roles : tree.RoleDecoration) →
+    original.IsProverPreserving roles → (frameExtractor gate original).IsProverPreserving roles
+  | .done, _, _, _, _ => trivial
+  | .public _ _, _, original, roles, preserving =>
+      ⟨fun move sender witness good => ⟨good.1, preserving.1 move sender witness good.2⟩,
+        fun move => frame_preserving gate (original move).2.2 (roles.2 move) (preserving.2 move)⟩
+  | .oracle _ _, _, original, roles, preserving =>
+      ⟨fun message witness good => ⟨good.1, preserving.1 message witness good.2⟩,
+        fun message => frame_preserving gate (original message).2.2
+          (roles.2 PUnit.unit) (preserving.2 message)⟩
+
+/-- A framed bad challenge is already bad for the unframed certificate. -/
+theorem frame_bad_subset (gate : Prop) {Moves : Type} {next : Moves → Oracle.TypeTree}
+    {state : KnowledgeState.{w}} (original : RoundExtractor (.public Moves next) state)
+    (move : Moves) : RoundExtractor.badChallenge (frameExtractor gate original) move →
+      RoundExtractor.badChallenge original move := by
+  rintro ⟨witness, bad, gate_holds, good⟩
+  exact ⟨witness, fun known => bad ⟨gate_holds, known⟩, good⟩
+
+/-- Framing changes neither samplers nor local errors at any authored prefix. -/
+theorem frame_bounded (gate : Prop) :
+    {tree : Oracle.TypeTree} → {state : KnowledgeState.{w}} →
+    (original : RoundExtractor tree state) → (roles : tree.RoleDecoration) →
+    (schedule : RoundExtractor.ChallengeSchedule tree roles) →
+    original.IsLocallyBounded roles schedule →
+      (frameExtractor gate original).IsLocallyBounded roles schedule
+  | .done, _, _, _, _, _ => trivial
+  | .public _ _, _, original, ⟨.sender, roles⟩, schedule, bounded =>
+      fun move => frame_bounded gate (original move).2.2 (roles move) (schedule.2 move) (bounded move)
+  | .public _ _, _, original, ⟨.receiver, roles⟩, schedule, bounded => by
+      refine ⟨?_, fun move => frame_bounded gate (original move).2.2
+        (roles move) (schedule.2 move) (bounded.2 move)⟩
+      rw [_root_.RoundByRound.GameFamily.isBounded_iff]
+      intro round context
+      exact (prEvent_mono schedule.1.1 _ _ (frame_bad_subset gate original)).trans
+        ((_root_.RoundByRound.GameFamily.isBounded_iff _ _).mp bounded.1 round context)
+  | .oracle _ _, _, original, roles, schedule, bounded =>
+      fun message => frame_bounded gate (original message).2.2 (roles.2 PUnit.unit)
+        (schedule message) (bounded message)
+
 /-- A prefix-fixed public gate introduces no additional challenge error. -/
 def frame {tree : Oracle.TypeTree} {roles : tree.RoleDecoration} {state : KnowledgeState.{w}}
     (original : KnowledgeCertificate tree roles state) (gate : Prop) :
     KnowledgeCertificate tree roles (frameState gate state) where
   extractor := frameExtractor gate original.extractor
   challenges := original.challenges
-  prover_preserving := by sorry
-  local_bound := by sorry
+  prover_preserving := frame_preserving gate _ roles original.prover_preserving
+  local_bound := frame_bounded gate _ roles original.challenges original.local_bound
+
+/-- Framing identifies the actual terminal carrier with the original carrier by identity at every step. -/
+def frameTerminalEquiv (gate : Prop) :
+    {tree : Oracle.TypeTree} → {state : KnowledgeState.{w}} →
+    (original : RoundExtractor tree state) → (path : tree.ExecutionPath) →
+    ((frameExtractor gate original).terminalState path).Witness ≃
+      (original.terminalState path).Witness
+  | .done, _, _, _ => Equiv.refl _
+  | .public _ _, _, original, path => frameTerminalEquiv gate (original path.1).2.2 path.2
+  | .oracle _ _, _, original, path => frameTerminalEquiv gate (original path.1).2.2 path.2
+
+/-- The public frame remains a conjunct of the terminal knowledge predicate. -/
+theorem frame_terminal_holds (gate : Prop) :
+    {tree : Oracle.TypeTree} → {state : KnowledgeState.{w}} →
+    (original : RoundExtractor tree state) → (path : tree.ExecutionPath) →
+    (witness : ((frameExtractor gate original).terminalState path).Witness) →
+    ((frameExtractor gate original).terminalState path).holds witness ↔
+      gate ∧ (original.terminalState path).holds (frameTerminalEquiv gate original path witness)
+  | .done, _, _, _, _ => Iff.rfl
+  | .public _ _, _, original, path, witness =>
+      frame_terminal_holds gate (original path.1).2.2 path.2 witness
+  | .oracle _ _, _, original, path, witness =>
+      frame_terminal_holds gate (original path.1).2.2 path.2 witness
+
+/-- Framing preserves the complete backward witness map. -/
+theorem frame_extractWitness (gate : Prop) :
+    {tree : Oracle.TypeTree} → {state : KnowledgeState.{w}} →
+    (original : RoundExtractor tree state) → (path : tree.ExecutionPath) →
+    (witness : ((frameExtractor gate original).terminalState path).Witness) →
+    (frameExtractor gate original).extractWitness path witness =
+      original.extractWitness path (frameTerminalEquiv gate original path witness)
+  | .done, _, _, _, _ => rfl
+  | .public _ _, _, original, path, witness =>
+      congrArg (original path.1).2.1
+        (frame_extractWitness gate (original path.1).2.2 path.2 witness)
+  | .oracle _ _, _, original, path, witness =>
+      congrArg (original path.1).2.1
+        (frame_extractWitness gate (original path.1).2.2 path.2 witness)
 
 /-- Predicates on a common retained carrier at all authored public and oracle prefixes. -/
 def Labels (W : Type) : Oracle.TypeTree → Type
@@ -188,7 +441,10 @@ theorem atMostOne_of_no_pairCollision {W Point Value : Type} (candidates : Finse
     (evaluate : W → Point → Value) (point : Point) (value : Value)
     (separated : ¬ PairCollision candidates evaluate point) :
     ∀ f ∈ candidates, ∀ g ∈ candidates,
-      evaluate f point = value → evaluate g point = value → f = g := by sorry
+      evaluate f point = value → evaluate g point = value → f = g := by
+  intro f hf g hg hfv hgv
+  by_contra different
+  exact separated ⟨f, hf, g, hg, different, hfv.trans hgv.symm⟩
 
 end
 end Interaction.Oracle.Security.ListLift

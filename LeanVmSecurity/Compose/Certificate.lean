@@ -96,7 +96,6 @@ def taggedOuter {prog : Program} {input : PublicInput} {M p : ℕ}
   ListLift.certificate (candidates params.schedule params.decoder word)
     (initialListBound params.schedule params.security)
     (candidates_card_le params.schedule params.security params.decoder params.correct word)
-    (initialListBound_nonneg params.schedule params.security params.valid)
     (outerReduction params.stack input).certificate (outerReduction params.stack input).challenges
     (outerReduction params.stack input).schedule_eq
 
