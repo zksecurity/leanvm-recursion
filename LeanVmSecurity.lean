@@ -8,5 +8,6 @@ public import LeanVmSecurity.Commit.Merkle
 public import LeanVmSecurity.Transcript.Correspondence
 public import LeanVmSecurity.Protocol.RingSwitch
 public import LeanVmSecurity.Pcs.Decoder
+public import LeanVmSecurity.Pcs.ClassicalDecoder
 
 /-! Formal semantics and executable fixed-image checking for the binary-field, Keccak leanVM. -/
