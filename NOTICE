@@ -37,7 +37,9 @@ LeanVmSecurity/Protocol adapt the algebra and fixed-prefix security statements
 from Verified-zkEVM/leanerVM revision
 a9d42bfdae8081a4e16aef1cd8526cdaa2a8f4d6, under Apache License 2.0:
 LeanerVM/Protocol/Fingerprint.lean, Bus.lean, BusSecurity.lean,
-ToArkLib/GrandProduct.lean, GrandProductSecurity.lean, and TableSumcheck.lean.
+ToArkLib/GrandProduct.lean, GrandProductSecurity.lean, ToArkLib/GrandProductPoly.lean,
+TableSumcheck.lean, and ToCompPoly/Multilinear.lean, Fingerprint.lean,
+Stacking.lean, and AmbientStacking.lean.
 Their protocol layout follows leanEthereum/leanMultisig revision
 9d8bce818aa7c7e18e67026e522a9b1539d0a57d, sections 5, 6, and 8.5.
 
