@@ -5,7 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import LeanVmSecurity.Compose.PublicInput
-public import LeanVmSecurity.Compose.TableEndpoint
+public import LeanVmSecurity.Compose.TableTransport
 
 set_option Elab.async false
 set_option smartUnfolding false
@@ -44,12 +44,6 @@ where
     | .message _ :: rest => ⟨PUnit.unit, fun _ => noOracles rest⟩
     | .challenge _ :: rest => ⟨PUnit.unit, fun _ => noOracles rest⟩
 
-/-- The obligations framed through the bus while its own certificate reduces balance and AIR riders. -/
-def busFrame {prog : Program} {layout : Layout} {M p : ℕ}
-    (stack : StackLayout prog layout M p) (input : PublicInput) (q : Whir.Table K M) : Prop :=
-  (stack.interpret q).execution.PublicBoundary input ∧
-    Keccak.Gkr.InputRelation (ofK g) (stack.outputs q) (stack.bits q)
-
 /-- Adapt the bus certificate's logical stack and named identity maps to the physical candidate, framing public input and Keccak. -/
 def busReduction {prog : Program} {layout : Layout} {M p : ℕ}
     (stack : StackLayout prog layout M p) (input : PublicInput) :
@@ -80,37 +74,6 @@ def busReduction {prog : Program} {layout : Layout} {M p : ℕ}
       | none => exact and_iff_left_of_imp False.elim
       | some out => exact Iff.rfl)
 
-/-- Cubic round labels carry the extra multilinear Keccak rider on their actual shared coordinates. -/
-def tableRoundsLabels {prog : Program} {layout : Layout} {M p : ℕ}
-    (stack : StackLayout prog layout M p) (input : PublicInput) (bus : Bus.Output) (xi : E) :
-    (count : ℕ) → List E → E → Bool →
-      ListLift.Labels (Whir.Table K M) (TableSumcheck.roundsProtocol count).tree
-  | 0, draws, current, active =>
-      ⟨fun q => TableSumcheck.roundRelation layout bus xi draws current active (stack.interpret q) ∧
-        (stack.interpret q).execution.PublicBoundary input ∧ keccakRider stack draws q,
-        fun values => tableEndpoint stack input (some
-          ⟨bus, TableSumcheck.finalClaims layout draws.reverse values,
-            active && decide (TableSumcheck.formula prog layout bus xi draws.reverse values = current)⟩)⟩
-  | count + 1, draws, current, active =>
-      ⟨fun q => TableSumcheck.roundRelation layout bus xi draws current active (stack.interpret q) ∧
-        (stack.interpret q).execution.PublicBoundary input ∧ keccakRider stack draws q,
-        fun message =>
-          ⟨fun q => TableSumcheck.roundRelation layout bus xi draws current active (stack.interpret q) ∧
-            (stack.interpret q).execution.PublicBoundary input ∧ keccakRider stack draws q,
-            fun
-            | none => fun _ => False
-            | some r => tableRoundsLabels stack input bus xi count (draws ++ [r])
-                (TableSumcheck.messageOps.evaluate current message r)
-                (active && TableSumcheck.messageOps.accept current message)⟩⟩
-
-/-- Table samplers following a rejected bus prefix terminate at the first round challenge. -/
-def rejectedTableRounds : (count : ℕ) → RoundExtractor.ChallengeSchedule
-    (TableSumcheck.roundsProtocol count).tree (TableSumcheck.roundsProtocol count).roles
-  | 0 => ⟨PUnit.unit, fun _ => PUnit.unit⟩
-  | count + 1 => fun _ => ⟨⟨pure none, overE 3⟩, fun
-      | none => PUnit.unit
-      | some _ => rejectedTableRounds count⟩
-
 /-- The table adapter uses the existing cubic certificate and its schedule, with a same-coordinate Keccak rider. The local degree-three bound dominates the rider's degree one. -/
 def tableReduction {prog : Program} {layout : Layout} {M p : ℕ}
     (stack : StackLayout prog layout M p) (input : PublicInput) (bus : Option Bus.Output) :
@@ -128,13 +91,14 @@ def tableReduction {prog : Program} {layout : Layout} {M p : ℕ}
         rw [ListLift.bound_terminal_holds, terminalPredicate_falseLabels]
         simp only [tableEndpoint, pooled, false_and])
   | some bus => componentReduction (TableSumcheck.protocol layout)
-      ⟨fun q => Bus.Terminal layout bus (stack.interpret q) ∧ busFrame stack input q,
-        fun xi => tableRoundsLabels stack input bus xi layout.maxHeight []
-          (TableSumcheck.target bus xi) bus.active⟩
+      (tableLabels stack input bus)
       (TableSumcheck.outputClaim prog layout bus) (tableEndpoint stack input)
       (TableSumcheck.challenges layout bus)
       (fun fixed => TableSumcheck.certificate layout bus (stack.interpret fixed))
-      (by sorry) (by sorry)
+      (fun fixed _ _ => ⟨table_preserving stack input bus fixed, table_bounded stack input bus fixed⟩)
+      (endpoint_of_terminalPredicate _ _ _ _ (by
+        intro path q
+        exact tableRounds_endpoint stack input bus path.1 _ [] _ _ path.2 q))
 
 /-- After the public-input draw, the three verifier-derived limb claims replace the global boundary obligation. -/
 def publicEndpoint {prog : Program} {layout : Layout} {M p : ℕ}
