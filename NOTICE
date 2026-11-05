@@ -1,0 +1,10 @@
+LeanVmSecurity
+Copyright (c) 2026 zkSecurity.
+
+The field glue and pure VM semantics under LeanVmSecurity/Field and
+LeanVmSecurity/Semantics are adapted from Verified-zkEVM/leanerVM,
+https://github.com/Verified-zkEVM/leanerVM, revision
+a9d42bfdae8081a4e16aef1cd8526cdaa2a8f4d6, under Apache License 2.0.
+
+The VM specification is leanEthereum/leanMultisig revision
+9d8bce818aa7c7e18e67026e522a9b1539d0a57d, sections 2 and 9.

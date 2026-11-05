@@ -4,6 +4,7 @@ open Lake DSL
 
 package LeanVmSecurity where
   version := v!"0.1.0"
+  testDriver := "LeanVmSecurityTests"
 
 require CompStark from git "https://github.com/zksecurity/CompStark.git" @
   "f8c85cc08e6b3235a4edfcda4e190b8ffaf5d281"
@@ -21,3 +22,8 @@ require mathlib from git "https://github.com/leanprover-community/mathlib4" @ "v
 @[default_target]
 lean_lib LeanVmSecurity where
   platformIndependent := true
+  requiresModuleSystem := true
+
+lean_lib LeanVmSecurityTests where
+  srcDir := "tests"
+  requiresModuleSystem := true
