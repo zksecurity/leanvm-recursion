@@ -4,8 +4,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 
-public import LeanVmSecurity.Compose.Protocol
-public import LeanVmSecurity.Compose.Errors
+public import LeanVmSecurity.Compose.ClaimCount
+public import LeanVmSecurity.Compose.Accounting
 
 set_option smartUnfolding false
 set_option backward.isDefEq.respectTransparency false
@@ -300,15 +300,30 @@ def Accepts {prog : Program} {input : PublicInput} {M p : ℕ}
     Whir.accepts (algebraMap K E) params.schedule (fun x u => ofK (path.1 x u))
       (out.claims params.stack input) parts.2 = true
 
-/-- Five bus boundaries, all physical table columns, three public limbs, one GKR word, and the switched claim. Rejected endpoints can only shorten this list. -/
-def openingClaimBound : ℕ :=
-  (((List.finRange 6).map fun table => opcodeWidth (tableOpcode table)).sum - 25) + 10
-
 /-- Every actual claim pool is bounded by the fixed layout-independent logical column count. -/
 theorem openingClaims_length_le {prog : Program} {input : PublicInput} {M p : ℕ}
     (params : Parameters prog input M p) (path : (outerProtocol prog params.layout p).tree.ExecutionPath) :
     (((outerReduction params.stack input).output path).claims params.stack input).length ≤
-      openingClaimBound := by sorry
+      openingClaimBound :=
+  outer_openingClaims_length_le params.stack input path
+
+/-- The authored schedule spends the exact error-table budget on every adaptive continuation. -/
+theorem challenges_budget {prog : Program} {input : PublicInput} {M p : ℕ}
+    (params : Parameters prog input M p) :
+    Retained.Budget (protocol params).roles (challenges params)
+      (totalError prog params.layout p params.schedule params.security openingClaimBound) := by
+  intro word
+  rw [totalError_eq_budgets]
+  exact budget_append (outerProtocol prog params.layout p).roles
+    (fun _ => (Whir.opening E params.schedule).tree)
+    (fun _ => (Whir.opening E params.schedule).roles)
+    (ListLift.scale (outerProtocol prog params.layout p).roles
+      (initialListBound params.schedule params.security) (outerReduction params.stack input).challenges)
+    (fun path => Whir.challenges params.schedule params.security
+      (((outerReduction params.stack input).output path).claims params.stack input).length)
+    _ _ (budget_scale _ _ _ _ (outer_budget params.stack input))
+    (fun path => budget_mono _ _ (whir_budget params.schedule params.security _)
+      (whirBudget_mono params.schedule params.security (openingClaims_length_le params path)))
 
 /-- The authored challenge schedule realizes the full error table, with no second initial-list multiplier on WHIR's internal errors. -/
 theorem knowledgeSoundness {prog : Program} {input : PublicInput} {M p : ℕ}
@@ -316,7 +331,12 @@ theorem knowledgeSoundness {prog : Program} {input : PublicInput} {M p : ℕ}
     (prover : Retained.Strategy (protocol params).tree (protocol params).roles) :
     Pr{let path ← Retained.play (protocol params).roles (certificate params).challenges prover}[
       Retained.Failure (certificate params).extractor path] ≤
-      totalError prog params.layout p params.schedule params.security openingClaimBound := by sorry
+      totalError prog params.layout p params.schedule params.security openingClaimBound := by
+  apply Retained.failure_le (certificate params).extractor (protocol params).roles
+    (certificate params).challenges (certificate params).prover_preserving
+    (certificate params).local_bound _ _ prover
+  rw [certificate_challenges]
+  exact challenges_budget params
 
 /-- Acceptance supplies terminal knowledge through WHIR; it does not select a stack satisfying the earlier reductions. -/
 theorem accepts_terminal {prog : Program} {input : PublicInput} {M p : ℕ}

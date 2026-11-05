@@ -585,7 +585,7 @@ theorem gkr_ring_seam {prog : Program} {layout : Layout} {M p : ℕ}
   rw [slices]
   tauto
 
-/-- ArkLib sequential composition of bus, table, public input, the restricted GKR certificate, and ring switching. Each seam is an explicit phase-B proof obligation. -/
+/-- ArkLib sequential composition of bus, table, public input, the restricted GKR certificate, and ring switching. Named seam lemmas identify each terminal relation with the following input state. -/
 def outerReduction {prog : Program} {layout : Layout} {M p : ℕ}
     (stack : StackLayout prog layout M p) (input : PublicInput) :
     Reduction (outerProtocol prog layout p) (Whir.Table K M) (OuterOutput p) :=
