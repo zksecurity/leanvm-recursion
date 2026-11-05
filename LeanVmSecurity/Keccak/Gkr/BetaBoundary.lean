@@ -105,7 +105,7 @@ theorem beta_boundary_identity {E : Type*} [CommRing E] [CharP E 2] {p : Nat}
   rw [← linearAtPack_pairing q d t.point t.packPoint]
   simp only [polyEval, Fin.sum_univ_three, Fin.val_zero, Fin.val_one, Fin.val_two,
     pow_zero, pow_one, mul_one, shiftedEvaluation_sum, along_zero, add_mul, Finset.sum_add_distrib]
-  simp only [← Finset.mul_sum, mul_assoc, h0, h1, h2]
+  simp only [← Finset.mul_sum, mul_assoc, h1, h2]
   ring_nf
 
 end LeanVmSecurity.Keccak.Gkr

@@ -50,7 +50,7 @@ theorem mle_segment_lane {E : Type*} [CommRing E]
       apply Fin.ext; simp only [Fin.val_natAdd,Fin.val_succ]; omega
     rw [he,Fin.cons_succ]
   simp only [hlo,hhi,mle_one,pow_one] at h
-  convert h using 1 <;> rfl
+  convert h using 1
 
 /-- The flattened initial challenge point preserves the instance coordinate block. -/
 theorem initialPoint_instances {E : Type*} {p : Nat} (t : Transcript E p) :
@@ -68,7 +68,7 @@ theorem initialPoint_slots {E : Type*} {p : Nat} (t : Transcript E p) :
       dite_false,show ¬p+4+(j.val+1)=p+4 by omega,dite_false,Fin.cons_succ]
     congr 1
     apply Fin.ext
-    simp only [Fin.val_mk]
+    dsimp only
     omega
 
 /-- The initial discrepancy polynomial is exactly the weighted mismatch of the two segment tables. -/
@@ -92,7 +92,7 @@ theorem initial_table_identity {E : Type*} [CommRing E] [CharP E 2] {p : Nat}
       (fun slot => mle (fun b => initialError x output q b slot) t.instancePoint) := by
     funext slot
     have he : (⟨slot.val%2+2*(slot.val/2),by omega⟩ : Fin 64) = slot := by
-      apply Fin.ext; simp only [Fin.val_mk]; omega
+      apply Fin.ext; dsimp only; omega
     dsimp only [a]
     rw [he]
   have hstart := congrArg (fun f : Fin 64 → E => mle f (Fin.cons t.segment t.lanePoint)) ha

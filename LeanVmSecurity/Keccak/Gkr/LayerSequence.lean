@@ -61,7 +61,7 @@ theorem sequenceValid_cons {E : Type} [CommRing E] [CharP E 2] {p n : Nat}
   have he : i.succ.castSucc = i.castSucc.succ := rfl
   rw [he,sequenceClaim_cons_succ]
   have hd : (⟨start+(i.val+1),by omega⟩ : Fin 12) = ⟨start+1+i.val,by omega⟩ := by
-    apply Fin.ext; simp only [Fin.val_mk]; omega
+    apply Fin.ext; dsimp only; omega
   rw [hd]
 
 /-- Wire messages for a consecutive sequence of complete layer transcripts. -/
@@ -93,8 +93,8 @@ theorem runLayerSequence_bound {E : Type} [Field E] [Fintype E] [CharP E 2] {p :
       (n*(3*p+84) : ENNReal) / Fintype.card E := by
   induction n generalizing start history c with
   | zero =>
-    simp only [runLayerSequence,prEvent_pure,sequenceClaim,Fin.val_last,dite_true,Nat.add_zero]
-    simp only [wrong,and_false,ite_false,Nat.cast_zero,zero_mul,ENNReal.zero_div,prEvent_false,zero_le]
+    simp only [runLayerSequence,sequenceClaim,Fin.val_last,dite_true,Nat.add_zero]
+    simp only [wrong,and_false,Nat.cast_zero,zero_mul,ENNReal.zero_div,prEvent_false,zero_le]
   | succ n ih =>
     let event := fun t : LayerTranscript E p => layerValid ⟨start,by omega⟩ c t ∧
       ClaimHolds q ⟨start+1,by omega⟩ (nextClaim t)
@@ -110,7 +110,7 @@ theorem runLayerSequence_bound {E : Type} [Field E] [Fintype E] [CharP E 2] {p :
         · have hw : ¬ ClaimHolds q ⟨start+1,by omega⟩ (nextClaim t) := fun good => bad ⟨valid,good⟩
           have ht := ih (start+1) (by omega) (history ++ layerMessages t) (nextClaim t) hw
           have hn : (⟨start+(n+1),by omega⟩ : Fin 13) = ⟨start+1+n,by omega⟩ := by
-            apply Fin.ext; simp only [Fin.val_mk]; omega
+            apply Fin.ext; dsimp only; omega
           simpa only [sequenceValid_cons,valid,true_and,show Fin.last (n+1) = (Fin.last n).succ from rfl,
             sequenceClaim_cons_succ,hn] using ht
         · simp only [sequenceValid_cons,valid,false_and,prEvent_false,zero_le])

@@ -142,7 +142,6 @@ theorem runSumcheck_soundness {E : Type} [Field E] [Fintype E] (prover : Prover 
         simpa only [heval, eq_comm] using hfirst
       refine (hb.trans (add_le_add hfirst' le_rfl)).trans ?_
       rw [← ENNReal.add_div]
-      congr 1
       push_cast
       ring_nf
       exact le_rfl

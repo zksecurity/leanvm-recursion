@@ -113,3 +113,71 @@ info: 'LeanVmSecurity.Keccak.Gkr.soundness' depends on axioms: [propext, Classic
 -/
 #guard_msgs in
 #print axioms LeanVmSecurity.Keccak.Gkr.soundness
+
+/--
+info: 'LeanVmSecurity.Keccak.Gkr.roundExtractor_proverPreserving' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms LeanVmSecurity.Keccak.Gkr.roundExtractor_proverPreserving
+
+/--
+info: 'LeanVmSecurity.Keccak.Gkr.sumcheck_residual_certificate_bound' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+-/
+#guard_msgs in
+#print axioms LeanVmSecurity.Keccak.Gkr.sumcheck_residual_certificate_bound
+
+/--
+info: 'LeanVmSecurity.Keccak.Gkr.prefix_product_local_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms LeanVmSecurity.Keccak.Gkr.prefix_product_local_bound
+
+/--
+info: 'LeanVmSecurity.Keccak.Gkr.prefix_beta_local_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms LeanVmSecurity.Keccak.Gkr.prefix_beta_local_bound
+
+/--
+info: 'LeanVmSecurity.Keccak.Gkr.prefix_initial_local_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms LeanVmSecurity.Keccak.Gkr.prefix_initial_local_bound
+
+/--
+info: 'LeanVmSecurity.Keccak.Gkr.roundExtractor_locallyBounded' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms LeanVmSecurity.Keccak.Gkr.roundExtractor_locallyBounded
+
+/--
+info: 'LeanVmSecurity.Keccak.Gkr.certificate' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms LeanVmSecurity.Keccak.Gkr.certificate
+
+/--
+info: 'LeanVmSecurity.Keccak.Gkr.prefix_pack_local_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms LeanVmSecurity.Keccak.Gkr.prefix_pack_local_bound
+
+/--
+info: 'LeanVmSecurity.Keccak.Gkr.prefix_position_local_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms LeanVmSecurity.Keccak.Gkr.prefix_position_local_bound
+
+/--
+info: 'LeanVmSecurity.Keccak.Gkr.prefix_word_local_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms LeanVmSecurity.Keccak.Gkr.prefix_word_local_bound
+
+/--
+info: 'LeanVmSecurity.Keccak.Gkr.prefix_input_local_bound' depends on axioms: [propext, Classical.choice, Quot.sound]
+-/
+#guard_msgs in
+#print axioms LeanVmSecurity.Keccak.Gkr.prefix_input_local_bound

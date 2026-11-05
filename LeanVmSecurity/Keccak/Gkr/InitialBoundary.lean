@@ -134,7 +134,7 @@ theorem initialError_nonzero {E : Type*} [CommRing E] [CharP E 2] {p : Nat}
     ∃ b slot, initialError x output q b slot ≠ 0 := by
   classical
   by_contra h
-  push_neg at h
+  push Not at h
   apply wrong
   constructor
   · intro b j

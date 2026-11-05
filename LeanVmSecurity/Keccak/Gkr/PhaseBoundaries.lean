@@ -17,7 +17,7 @@ namespace LeanVmSecurity.Keccak.Gkr
 theorem along_zero (j : Fin 1600) : along j 0 = j := by
   apply Fin.ext
   simp only [along, Nat.add_zero, Nat.mod_mod]
-  have hq : j.val / 64 < 25 := (Nat.div_lt_iff_lt_mul (by decide)).mpr (by simpa using j.isLt)
+  have hq : j.val / 64 < 25 := (Nat.div_lt_iff_lt_mul (by decide)).mpr (by simp)
   omega
 
 /-- At an empty prefix a residual is the ordinary Boolean cube sum. -/
@@ -85,7 +85,7 @@ theorem position_start_identity {E : Type*} [CommRing E] [CharP E 2] {p : Nat}
   have hhigh (j : Fin 448) : ¬ (Fin.natAdd 1600 j).val < 1600 := by
     simp only [Fin.val_natAdd]; omega
   simp only [hlow, hhigh, dite_true, dite_false, mul_zero, add_zero, Finset.sum_const_zero,
-    zero_mul, packSummand, Finset.mul_sum]
+    packSummand, Finset.mul_sum]
   apply Finset.sum_congr rfl
   intro j _
   simp only [Fin.val_castAdd, Fin.eta, along_zero]
@@ -102,11 +102,11 @@ theorem word_start_identity {E : Type*} [CommRing E] [CharP E 2] {p : Nat}
   rw [Fin.sum_univ_add (a := 25) (b := 39)]
   have hlow (i : Fin 25) : ¬ (25 ≤ (Fin.castAdd 39 i).val ∧ (Fin.castAdd 39 i).val < 50) := by
     simp only [Fin.val_castAdd]; omega
-  simp only [hlow, ite_false, dite_false, zero_mul, Finset.sum_const_zero, zero_add]
+  simp only [hlow, dite_false, zero_mul, Finset.sum_const_zero, zero_add]
   rw [Fin.sum_univ_add (a := 25) (b := 14)]
   have hmid (i : Fin 25) : 25 ≤ 25+i.val ∧ 25+i.val < 50 := by omega
   have hhigh (i : Fin 14) : ¬ (25 ≤ 25+(25+i.val) ∧ 25+(25+i.val) < 50) := by omega
-  simp only [hmid, hhigh, true_and, ite_true, ite_false, dite_true, dite_false, zero_mul, Finset.sum_const_zero, add_zero,
+  simp only [hmid, hhigh, true_and, dite_true, dite_false, zero_mul, Finset.sum_const_zero, add_zero,
     Fin.val_natAdd, Fin.val_castAdd, Nat.add_sub_cancel_left, Finset.mul_sum]
   apply Finset.sum_congr rfl
   intro i _

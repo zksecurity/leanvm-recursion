@@ -151,10 +151,9 @@ theorem inputPolynomial_eval {E : Type*} [CommRing E] [CharP E 2] {p : Nat}
     (q : Witness p) (t : Transcript E p) (r : Fin 10 → E) :
     MvPolynomial.eval r (inputPolynomial q t) = inputSummand q t r := by
   simp only [inputPolynomial, map_sum, map_mul, mle_eq_eval, inputTensorWeight_eval,
-    inputTensorBits_eval, inputSummand, inputLowPoint, inputSlotPoint, inputInstancePoint, Nat.add_comm, Finset.mul_sum]
+    inputTensorBits_eval, inputSummand, Finset.mul_sum]
   apply Finset.sum_congr rfl
   intro z _
-  change _ * _ * _ = _ * (_ * _)
   exact mul_assoc _ _ _
 
 /-- Both factors of each input-opening term are multilinear, giving the quadratic cap. -/

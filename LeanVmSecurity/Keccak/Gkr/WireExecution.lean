@@ -24,14 +24,13 @@ theorem runWire_append {E : Type} [Fintype E] [Nonempty E] (prover : Prover E)
   | nil => simp only [List.nil_append, runWire, pure_bind, List.append_nil, bind_pure]
   | cons step rest ih =>
     cases step <;> simp only [List.cons_append, runWire, ih, bind_assoc, pure_bind,
-      List.append_assoc, List.singleton_append, List.nil_append]
+      List.append_assoc, List.nil_append]
 
 /-- The round-step block starts with one message and its challenge. -/
 theorem roundSteps_succ (n d : Nat) (kind : Nat → Challenge) :
     roundSteps (n+1) d kind = [.message (d+1),.challenge (kind 0)] ++
       roundSteps n d (fun i => kind (i+1)) := by
-  simp only [roundSteps, List.range_succ_eq_map, List.flatMap_cons, List.flatMap_map,
-    Function.comp_def]
+  simp only [roundSteps, List.range_succ_eq_map, List.flatMap_cons, List.flatMap_map]
 
 /-- Sumcheck trace encoding puts each coefficient vector before its challenge. -/
 theorem roundMessages_cons {E : Type} {n d : Nat} (sent : Fin (d+1) → E) (r : E)
@@ -59,7 +58,7 @@ theorem runSumcheck_encoding {E : Type} [Fintype E] [Nonempty E]
     simp only [map_eq_bind_pure_comp, Function.comp_def] at h
     simp only [List.append_assoc, List.singleton_append] at *
     rw [← h]
-    simp only [bind_assoc, pure_bind, List.append_assoc, List.singleton_append]
+    simp only [bind_assoc, pure_bind]
 
 /-- Sample a coordinate vector in the same order as a block of public challenges. -/
 noncomputable def runCoordinates (E : Type) [Fintype E] [Nonempty E] : (n : Nat) → ProbComp (Fin n → E)

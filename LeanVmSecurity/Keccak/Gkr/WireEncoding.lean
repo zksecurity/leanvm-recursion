@@ -104,7 +104,7 @@ theorem transcriptMessages_injective {E : Type} {p : Nat} :
   have hlen (t : Transcript E p) : ((List.ofFn fun d => layerMessages (t.layers d)).flatten).length =
       12*(2*p+28) := by
       simp only [List.length_flatten,List.map_ofFn,Function.comp_def,layerMessages_length,List.ofFn_const,List.sum_replicate]
-      simp only [smul_eq_mul,nsmul_eq_mul]
+      simp only [smul_eq_mul]
   have h4 := List.append_inj h3.2 (by rw [hlen,hlen])
   have hls := sequenceMessages_injective h4.1
   have h5 := List.append_inj h4.2 (by rw [roundMessages_length,roundMessages_length])
@@ -137,7 +137,7 @@ theorem runLayer_encoding {E : Type} [Fintype E] [Nonempty E] [Zero E] (p d : Na
   simp only [layerSteps,runWire_append,runWire,pure_bind]
   simp_rw [← runSumcheck_encoding]
   simp only [runLayer,runPack,runPosition,runBeta,layerMessages,map_eq_bind_pure_comp,
-    Function.comp_def,bind_assoc,pure_bind,List.append_assoc,List.singleton_append,List.nil_append]
+    Function.comp_def,bind_assoc,pure_bind,List.append_assoc]
 
 /-- A sequence sampler encodes the corresponding consecutive public layer blocks. -/
 theorem runLayerSequence_encoding {E : Type} [Fintype E] [Nonempty E] [Zero E]
@@ -148,7 +148,7 @@ theorem runLayerSequence_encoding {E : Type} [Fintype E] [Nonempty E] [Zero E]
   | zero => simp only [runLayerSequence,map_pure,sequenceMessages,List.ofFn_zero,List.flatten_nil,
       List.range_zero,List.flatMap_nil,runWire]
   | succ n ih =>
-    simp only [List.range_succ_eq_map,List.flatMap_cons,List.flatMap_map,Function.comp_def]
+    simp only [List.range_succ_eq_map,List.flatMap_cons,List.flatMap_map]
     rw [runWire_append,← runLayer_encoding]
     simp only [runLayerSequence,map_eq_bind_pure_comp,Function.comp_def,bind_assoc,pure_bind,
       sequenceMessages_cons]

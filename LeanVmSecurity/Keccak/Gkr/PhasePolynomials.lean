@@ -73,7 +73,7 @@ theorem packPolynomial_eval {E : Type*} [CommRing E] [CharP E 2] {p : Nat}
   have h (j : Fin 1600) : along j 0 = j := by
     apply Fin.ext
     simp only [along, Nat.add_zero, Nat.mod_mod]
-    have hq : j.val / 64 < 25 := (Nat.div_lt_iff_lt_mul (by decide)).mpr (by simpa using j.isLt)
+    have hq : j.val / 64 < 25 := (Nat.div_lt_iff_lt_mul (by decide)).mpr (by simp)
     omega
   simp only [Fin.val_zero, Fin.val_one, h]
   rfl

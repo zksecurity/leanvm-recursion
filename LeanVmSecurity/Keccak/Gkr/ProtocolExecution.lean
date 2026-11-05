@@ -42,7 +42,7 @@ theorem initialPoint_header {E : Type} [Zero E] {p : Nat} (r : Fin (p+10) → E)
     · change r ⟨p+5+(i.val-(p+5)),by omega⟩ = r i
       congr 1
       apply Fin.ext
-      simp only [Fin.val_mk]
+      dsimp only
       omega
 
 /-- The initial challenge kinds in their source order. -/
@@ -94,7 +94,7 @@ theorem runWire_rounds_tags {E : Type} [Fintype E] [Nonempty E] (prover : Prover
 /-- Splitting a sumcheck block preserves its ordered message/challenge schedule. -/
 theorem roundSteps_add (n m d : Nat) (kind : Nat → Challenge) :
     roundSteps (n+m) d kind = roundSteps n d kind ++ roundSteps m d (fun i => kind (n+i)) := by
-  simp only [roundSteps,List.range_add,List.flatMap_append,List.flatMap_map,Function.comp_def]
+  simp only [roundSteps,List.range_add,List.flatMap_append,List.flatMap_map]
 
 /-- Bit-slice opening messages, including the final vector of 64 values. -/
 def inputOpeningMessages {E : Type} (o : OpeningTranscript E) : List (List E) :=
@@ -115,7 +115,7 @@ theorem runInputOpening_encoding {E : Type} [Fintype E] [Nonempty E]
     congr 1
   rw [runWire_append,he,← runSumcheck_encoding]
   simp only [runInputOpening,inputOpeningMessages,map_eq_bind_pure_comp,Function.comp_def,
-    bind_assoc,pure_bind,runWire,List.append_assoc]
+    bind_assoc,pure_bind,runWire]
 
 /-- The typed opening sampler executes the exact word and bit-slice wire blocks. -/
 theorem runOpenings_encoding {E : Type} [Fintype E] [Nonempty E] [Zero E]
@@ -159,7 +159,7 @@ theorem completed_header_messages {E : Type} [Zero E] {p : Nat}
   have h := congrArg (fun messages : List (List E) =>
     messages ++ [[middle]] ++ sequenceMessages ts ++ openingMessages o) (header_messages r middle)
   simp only [transcriptMessages,sequenceMessages,openingMessages,inputOpeningMessages,List.append_assoc] at h ⊢
-  convert h using 1 <;> rfl
+  convert h using 1; rfl
 
 /-- Typed full execution and the original wire execution have exactly the same message distribution. -/
 theorem runProtocol_encoding {E : Type} [Fintype E] [Nonempty E] [Zero E] (p : Nat) (prover : Prover E) :
@@ -185,6 +185,6 @@ theorem runProtocol_encoding {E : Type} [Fintype E] [Nonempty E] [Zero E] (p : N
   simp only [List.append_assoc,List.cons_append,List.nil_append] at ho
   simp_rw [← ho]
   simp only [runAfterHeader,map_eq_bind_pure_comp,Function.comp_def,bind_assoc,pure_bind,
-    completed_header_messages,List.append_assoc,List.singleton_append,List.cons_append,List.nil_append,ofFn_one]
+    completed_header_messages,List.append_assoc,List.cons_append,List.nil_append,ofFn_one]
 
 end LeanVmSecurity.Keccak.Gkr

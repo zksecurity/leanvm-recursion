@@ -121,13 +121,31 @@ inductive Cut where
 def roundCuts (count : Nat) (cut : Nat → Cut) : List Cut :=
   (List.range count).flatMap fun i => [cut i, cut i]
 
+/-- Sumcheck wire moves paired with their pre-challenge semantic cuts. -/
+def roundNodes (count degree : Nat) (kind : Nat → Challenge) (cut : Nat → Cut) :
+    List (WireStep × Cut) :=
+  (List.range count).flatMap fun i => [(.message (degree+1), cut i), (.challenge (kind i), cut i)]
+
+/-- A layer's wire moves paired with its semantic cuts. -/
+def layerNodes (p : Nat) (d : Fin 12) : List (WireStep × Cut) :=
+  [(.message 47, .layer d), (.challenge (.productPoint d.val), .product d)] ++
+    roundNodes (p+1) 3 (.packSegment d.val) (.pack d) ++
+    roundNodes 11 3 (.position d.val) (.position d) ++
+    [(.message 3, .position d 11), (.challenge (.beta d.val), .batch d)]
+
+/-- The concrete wire schedule annotated by its fixed-table semantic claims. -/
+def scheduleNodes (p : Nat) : List (WireStep × Cut) :=
+  (List.range (p+4)).map (fun i => (.challenge (.initialInstance i), .start i)) ++
+  [(.challenge .segment, .start (p+4))] ++
+  (List.range 5).map (fun i => (.challenge (.lane i), .start (p+5+i))) ++
+  [(.message 1, .start (p+10))] ++
+  (List.ofFn fun d : Fin 12 => layerNodes p d).flatten ++
+  roundNodes 6 2 .outputSlot .word ++ [(.message 1, .wordEnd)] ++
+  roundNodes 4 2 .inputLow .input ++ roundNodes 6 2 .inputSlot (fun i => .input (4+i)) ++
+  [(.message 64, .inputEnd)]
+
 /-- Semantic cuts in exactly the order of the wire schedule. -/
-def cuts (p : Nat) : List Cut :=
-  (List.range (p+10)).map .start ++ [.start (p+10)] ++
-  (List.ofFn fun d : Fin 12 =>
-    [.layer d, .product d] ++ roundCuts (p+1) (.pack d) ++ roundCuts 11 (.position d) ++
-      [.position d 11, .batch d]).flatten ++
-  roundCuts 6 .word ++ [.wordEnd] ++ roundCuts 10 .input ++ [.inputEnd]
+def cuts (p : Nat) : List Cut := (scheduleNodes p).map Prod.snd
 
 /-- The honest residual claim at one cut, evaluated only on data already authored there.
 Compatible accepting completions supply the deterministic verifier checks. -/

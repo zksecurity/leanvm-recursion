@@ -97,7 +97,7 @@ theorem runPosition_bound {E : Type} [Field E] [Fintype E] [CharP E 2] {p : Nat}
           (history ++ roundMessages trace.1 trace.2)
           {base with positionPolys := trace.1, positionPoint := trace.2} hw
         simpa only [runBeta, prEvent_bind_eq_lintegral_of_discrete, prEvent_map, valid, true_and] using h
-      · simp only [runBeta, prEvent_bind_eq_lintegral_of_discrete, prEvent_map, valid, false_and, prEvent_false, MeasureTheory.lintegral_zero, zero_le])
+      · simp only [runBeta, prEvent_map, valid, false_and, prEvent_false, zero_le])
   change Pr{let t ← _ >>= _}[_] ≤ _
   refine (hb.trans (add_le_add hfirst le_rfl)).trans ?_
   rw [← ENNReal.add_div]
@@ -114,7 +114,7 @@ theorem runPack_bound {E : Type} [Field E] [Fintype E] [CharP E 2] {p : Nat}
       PositionPasses q d c
         (roundsEnd t.positionPolys t.positionPoint (roundsEnd t.packPolys t.packPoint (polyEval t.product t.point))) t] ≤
       (3*(p+1)+35 : ENNReal) / Fintype.card E := by
-  letI : MeasurableSpace (SumcheckTrace E 11 3) := ⊤
+  let : MeasurableSpace (SumcheckTrace E 11 3) := ⊤
   let target := polyEval base.product base.point
   let event := fun trace : SumcheckTrace E (p+1) 3 =>
     roundsValid trace.1 trace.2 target ∧ roundsEnd trace.1 trace.2 target = packSummand q d c base.point trace.2
@@ -149,8 +149,8 @@ theorem runLayer_bound {E : Type} [Field E] [Fintype E] [CharP E 2] {p : Nat}
     (prover : Prover E) (history : List (List E)) (wrong : ¬ ClaimHolds q d.castSucc c) :
     Pr{let t ← runLayer E p prover history}[layerValid d c t ∧ ClaimHolds q d.succ (nextClaim t)] ≤
       (3*p+84 : ENNReal) / Fintype.card E := by
-  letI : MeasurableSpace (SumcheckTrace E (p+1) 3) := ⊤
-  letI : MeasurableSpace (SumcheckTrace E 11 3) := ⊤
+  let : MeasurableSpace (SumcheckTrace E (p+1) 3) := ⊤
+  let : MeasurableSpace (SumcheckTrace E 11 3) := ⊤
   let sent := prover history 47
   by_cases check : (∑ i, c.mu i * projectMessage sent i) + constantContribution d c = c.value
   · have hfirst := product_evaluation_bound q d c sent wrong check
