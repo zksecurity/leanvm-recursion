@@ -24,12 +24,88 @@ def wordBytes (x : K) : List UInt8 :=
 /-- Serialize leaf limbs without a length prefix or domain tag. -/
 def leafBytes (xs : List K) : ByteArray := ⟨(xs.flatMap wordBytes).toArray⟩
 
+/-- A K limb always occupies eight bytes. -/
+theorem wordBytes_length (x : K) : (wordBytes x).length = 8 := by
+  simp only [wordBytes, List.length_map, List.length_range]
+
+/-- Equality of all eight byte projections determines a 64-bit word. -/
+theorem word_eq_of_bytes (a b : UInt64)
+    (h : ∀ j : Fin 8, ((a >>> (8*j.val).toUInt64) &&& 255).toUInt8 =
+      ((b >>> (8*j.val).toUInt64) &&& 255).toUInt8) : a = b := by
+  have hn (j : Fin 8) := congrArg UInt8.toNat (h j)
+  simp at hn
+  simp only [show (255 : ℕ) = 2 ^ 8 - 1 from rfl,
+    Nat.and_two_pow_sub_one_eq_mod, Nat.mod_mod, Nat.shiftRight_eq_div_pow] at hn
+  have h0 := hn 0
+  have h1 := hn 1
+  have h2 := hn 2
+  have h3 := hn 3
+  have h4 := hn 4
+  have h5 := hn 5
+  have h6 := hn 6
+  have h7 := hn 7
+  have ha := a.toNat_lt
+  have hb := b.toNat_lt
+  apply UInt64.toNat_inj.mp
+  norm_num at h0 h1 h2 h3 h4 h5 h6 h7
+  omega
+
+/-- Fixed little-endian byte encoding is injective on K limbs. -/
+theorem wordBytes_injective : Function.Injective wordBytes := by
+  intro a b h
+  have bits : laneWord a = laneWord b := word_eq_of_bytes _ _ fun j ↦ by
+    have byte := congrArg (fun xs : List UInt8 ↦ xs[j.val]?) h
+    simpa only [wordBytes, List.getElem?_map, List.getElem?_range j.isLt,
+      Option.map_some, Option.some.injEq] using byte
+  have := congrArg wordLane bits
+  simpa only [wordLane_laneWord] using this
+
 /-- Fixed eight-byte limb encoding uniquely determines the entire leaf word list. -/
-theorem leafBytes_injective : Function.Injective leafBytes := by sorry
+theorem leafBytes_injective : Function.Injective leafBytes := by
+  have injective : Function.Injective (List.flatMap wordBytes) := by
+    intro a
+    induction a with
+    | nil =>
+        intro b h
+        cases b with
+        | nil => rfl
+        | cons x xs =>
+            have lengths := congrArg List.length h
+            simp only [List.flatMap_nil, List.flatMap_cons, List.length_nil,
+              List.length_append, wordBytes_length] at lengths
+            omega
+    | cons x xs ih =>
+        intro b h
+        cases b with
+        | nil =>
+            have lengths := congrArg List.length h
+            simp only [List.flatMap_nil, List.flatMap_cons, List.length_nil,
+              List.length_append, wordBytes_length] at lengths
+            omega
+        | cons y ys =>
+            obtain ⟨head, tail⟩ := List.append_inj h
+              (by simp only [wordBytes_length])
+            have same := wordBytes_injective head
+            cases same
+            exact congrArg (List.cons x) (ih tail)
+  intro a b h
+  apply injective
+  have bytes := congrArg (fun bs : ByteArray ↦ bs.data.toList) h
+  simpa only [leafBytes, List.toList_toArray] using bytes
 
 /-- Read a little-endian word at byte offset `offset`. -/
 def readWord (bytes : ByteArray) (offset : ℕ) : UInt64 :=
   (List.range 8).foldl (fun w j ↦ w ||| (bytes[offset + j]!.toUInt64 <<< (8 * j).toUInt64)) 0
+
+/-- Extracting a byte from a decoded little-endian word recovers the corresponding input byte. -/
+theorem readWord_byte (bytes : ByteArray) (offset : ℕ) (b : Fin 8) :
+    ((readWord bytes offset >>> (8*b.val).toUInt64) &&& 255).toUInt8 = bytes[offset+b.val]! := by
+  apply UInt8.toBitVec_inj.mp
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi
+  interval_cases i <;> fin_cases b <;>
+    simp [readWord, show List.range 8 = [0,1,2,3,4,5,6,7] from rfl,
+      UInt64.toBitVec_or, UInt64.toBitVec_shiftRight, UInt64.toBitVec_shiftLeft]
 
 /-- Keccak-256 with Ethereum's `0x01 … 0x80` padding and a 136-byte rate. -/
 def hash (bytes : ByteArray) : Digest :=
@@ -62,7 +138,31 @@ def digestScalars (digest : Digest) : List E :=
    E.ofLimbs (wordLane (readWord bytes 16)) (wordLane (readWord bytes 24)) 0]
 
 /-- The fixed-width digest transport is injective; it does not distinguish roots from scalar pairs. -/
-theorem digestScalars_injective : Function.Injective digestScalars := by sorry
+theorem digestScalars_injective : Function.Injective digestScalars := by
+  intro a b h
+  have halves := List.cons.inj h
+  have low := halves.1
+  have high := (List.cons.inj halves.2).1
+  have words (w : Fin 4) : readWord ⟨a.toArray⟩ (8*w.val) = readWord ⟨b.toArray⟩ (8*w.val) := by
+    fin_cases w
+    · have eq := congrArg (fun x : E ↦ laneWord (x.limb 0)) low
+      simpa only [limb_ofLimbs, Matrix.cons_val_zero, laneWord_wordLane] using eq
+    · have eq := congrArg (fun x : E ↦ laneWord (x.limb 1)) low
+      simpa only [limb_ofLimbs, Matrix.cons_val_one, Matrix.cons_val_zero, laneWord_wordLane] using eq
+    · have eq := congrArg (fun x : E ↦ laneWord (x.limb 0)) high
+      simpa only [limb_ofLimbs, Matrix.cons_val_zero, laneWord_wordLane] using eq
+    · have eq := congrArg (fun x : E ↦ laneWord (x.limb 1)) high
+      simpa only [limb_ofLimbs, Matrix.cons_val_one, Matrix.cons_val_zero, laneWord_wordLane] using eq
+  apply Vector.ext
+  intro i hi
+  let w : Fin 4 := ⟨i / 8, by omega⟩
+  let j : Fin 8 := ⟨i % 8, by omega⟩
+  have eq := congrArg (fun word : UInt64 ↦ ((word >>> (8*j.val).toUInt64) &&& 255).toUInt8) (words w)
+  rw [readWord_byte, readWord_byte] at eq
+  have index : 8*w.val+j.val = i := by dsimp [w, j]; omega
+  rw [index, getElem!_pos _ i (by simpa only [ByteArray.size, Vector.size_toArray] using hi),
+    getElem!_pos _ i (by simpa only [ByteArray.size, Vector.size_toArray] using hi)] at eq
+  exact eq
 
 end
 end LeanVmSecurity.Commit

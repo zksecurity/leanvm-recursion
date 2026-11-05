@@ -48,13 +48,65 @@ def decodeRate : ℕ → List UInt64 → Option (List Item)
         let tail ← decodeRate n (xs.drop 4)
         pure (x :: tail)
 
+/-- Each tagged item occupies exactly four lanes. -/
+theorem Item.lanes_length (item : Item) : item.lanes.length = 4 := by
+  cases item <;> rfl
+
+/-- Decoding a tagged item recovers all three limbs and its scalar/nonce domain. -/
+theorem decodeSlot_lanes (item : Item) : decodeSlot item.lanes = some item := by
+  cases item <;> simp only [Item.lanes, decodeSlot, wordLane_laneWord, ofLimbs_limb]
+
+/-- A nonzero domain lane keeps an occupied slot distinct from rate padding. -/
+theorem Item.lanes_ne_zero (item : Item) : item.lanes ≠ [0, 0, 0, 0] := by
+  cases item <;> simp [Item.lanes]
+
+/-- An unoccupied rate consists entirely of zero slots. -/
+theorem decodeRate_zeros (slots : ℕ) :
+    decodeRate slots (List.replicate (4 * slots) 0) = some [] := by
+  cases slots with
+  | zero => rfl
+  | succ slots =>
+      have h : min 4 (4 * (slots + 1)) = 4 := by omega
+      simp only [decodeRate, List.take_replicate, h,
+        show List.replicate 4 (0 : UInt64) = [0,0,0,0] from rfl, ↓reduceIte]
+
+/-- Decoding any bounded list of tagged items ignores exactly its trailing zero slots. -/
+theorem decodeRate_padded (items : List Item) (slots : ℕ) (h : items.length ≤ slots) :
+    decodeRate slots (items.flatMap Item.lanes ++
+      List.replicate (4 * (slots - items.length)) 0) = some items := by
+  induction items generalizing slots with
+  | nil => simpa only [List.flatMap_nil, List.nil_append, List.length_nil, Nat.sub_zero]
+      using decodeRate_zeros slots
+  | cons item items ih =>
+      cases slots with
+      | zero => simp only [List.length_cons] at h; omega
+      | succ slots =>
+          have hitems : items.length ≤ slots := by simpa only [List.length_cons, Nat.add_le_add_iff_right] using h
+          have htail := ih slots hitems
+          simp only [List.flatMap_cons, List.length_cons, Nat.add_sub_add_right,
+            List.append_assoc]
+          rw [decodeRate]
+          have take : (item.lanes ++ (items.flatMap Item.lanes ++
+              List.replicate (4 * (slots - items.length)) 0)).take 4 = item.lanes := by
+            rw [← item.lanes_length, List.take_left]
+          have drop : (item.lanes ++ (items.flatMap Item.lanes ++
+              List.replicate (4 * (slots - items.length)) 0)).drop 4 =
+                items.flatMap Item.lanes ++ List.replicate (4 * (slots - items.length)) 0 := by
+            rw [← item.lanes_length, List.drop_left]
+          rw [take, ite_eq_right item.lanes_ne_zero, decodeSlot_lanes, drop, htail]
+          rfl
+
 /-- Tags and zero padding uniquely recover the occupied rate prefix, including sent zeros. -/
 theorem decodeRate_rateBlock (items : List Item) (h : items.length ≤ 4) :
-    decodeRate 4 (rateBlock items) = some items := by sorry
+    decodeRate 4 (rateBlock items) = some items := by
+  have size : 16 - 4 * items.length = 4 * (4 - items.length) := by omega
+  simpa only [rateBlock, size] using decodeRate_padded items 4 h
 
 /-- Padded rate encoding is injective on lists of at most four items, before hashing. -/
 theorem rateBlock_injective (a b : List Item) (ha : a.length ≤ 4) (hb : b.length ≤ 4)
-    (h : rateBlock a = rateBlock b) : a = b := by sorry
+    (h : rateBlock a = rateBlock b) : a = b := by
+  have decoded := congrArg (decodeRate 4) h
+  simpa only [decodeRate_rateBlock a ha, decodeRate_rateBlock b hb, Option.some.injEq] using decoded
 
 /-- Capacity lanes 16–24 and at most four pending tagged scalars. -/
 structure State where
@@ -129,7 +181,7 @@ def grindEvents (nonce : E) : List Event := [.absorb (.nonce nonce), .squeeze]
 
 /-- Grinding's state transition equals replay of its two deterministic events. -/
 theorem grindCheck_state (s : State) (bits : ℕ) (nonce : E) :
-    (grindCheck s bits nonce).2 = replay s (grindEvents nonce) := by sorry
+    (grindCheck s bits nonce).2 = replay s (grindEvents nonce) := by rfl
 
 end
 end LeanVmSecurity.Transcript
