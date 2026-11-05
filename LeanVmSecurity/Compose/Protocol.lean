@@ -5,7 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import LeanVmSecurity.Compose.PublicInput
-public import LeanVmSecurity.Compose.Transport
+public import LeanVmSecurity.Compose.GkrTransport
 
 set_option Elab.async false
 set_option smartUnfolding false
@@ -427,20 +427,24 @@ def gkrEndpoint {prog : Program} {layout : Layout} {M p : ℕ}
 
 /-- GKR prefix predicates from the existing fixed-table certificate, with all physical claims framed through the suffix. -/
 def gkrLabels {prog : Program} {layout : Layout} {M p : ℕ}
-    (stack : StackLayout prog layout M p) (input : PublicInput) (out : TableOutput) (r : E) :
-    (steps : List Keccak.Gkr.WireStep) → List (List E) → (Whir.Table K M → Prop) →
-      ListLift.Labels (Whir.Table K M) (Keccak.Gkr.wireTree E steps)
-  | [], _, current => current
-  | .message _ :: rest, history, current => ⟨current, fun message =>
-      gkrLabels stack input out r rest (history ++ [List.ofFn message])
-        (fun q => pooled stack input out (some r) q ∧
-          Keccak.Gkr.nextPrefixClaim (ofK g) (outputTable p out) rest
-            (history ++ [List.ofFn message]) (stack.bits q))⟩
-  | .challenge _ :: rest, history, current => ⟨current, fun challenge =>
-      gkrLabels stack input out r rest (history ++ [[challenge]])
-        (fun q => pooled stack input out (some r) q ∧
-          Keccak.Gkr.nextPrefixClaim (ofK g) (outputTable p out) rest
-            (history ++ [[challenge]]) (stack.bits q))⟩
+    (stack : StackLayout prog layout M p) (input : PublicInput) (out : TableOutput) (r : E)
+    (steps : List Keccak.Gkr.WireStep) (history : List (List E)) (current : Whir.Table K M → Prop) :
+    ListLift.Labels (Whir.Table K M) (Keccak.Gkr.wireTree E steps) :=
+  wirePullLabels stack.bits (pooled stack input out (some r)) (ofK g) (outputTable p out)
+    steps history current
+
+/-- The table-supplied instance prefix weakens the standalone accepting-completion predicate. -/
+theorem gkr_input_from_prefix {prog : Program} {layout : Layout} {M p : ℕ}
+    (stack : StackLayout prog layout M p) (input : PublicInput) (out : TableOutput) (r : E)
+    (q : Whir.Table K M) (pool : pooled stack input out (some r) q)
+    (known : Keccak.Gkr.nextPrefixClaim (ofK g) (outputTable p out) (gkrSteps p)
+      (List.ofFn fun i => [instancePoint p out i]) (stack.bits q)) :
+    publicEndpoint stack input out r q := by
+  refine ⟨pool, ?_⟩
+  intro rest
+  apply instancePrefix_identity (ofK g) (outputTable p out) (stack.bits q) (instancePoint p out) known
+  intro coordinate
+  simp only [initialPoint, coordinate.isLt, dite_true]
 
 /-- Restrict the Keccak certificate at the table-supplied instance prefix. The instance-coordinate tests are charged to the table rider, not sampled again. -/
 def gkrReduction {prog : Program} {layout : Layout} {M p : ℕ}
@@ -452,7 +456,22 @@ def gkrReduction {prog : Program} {layout : Layout} {M p : ℕ}
     (gkrTranscript p out) (gkrEndpoint stack input out r)
     (Keccak.Gkr.wireChallenges E (gkrSteps p))
     (fun fixed => Keccak.Gkr.certificate (stack.bits fixed) (ofK g) independentLanePowers (outputTable p out))
-    (by sorry) (by sorry)
+    (by
+      intro fixed _ _
+      constructor
+      · apply wirePull_preserving stack.bits (pooled stack input out (some r)) (ofK g)
+          (outputTable p out) fixed (gkrSteps p) (List.ofFn fun i => [instancePoint p out i])
+          (Keccak.Gkr.nextPrefixClaim (ofK g) (outputTable p out) (gkrSteps p)
+            (List.ofFn fun i => [instancePoint p out i])) (publicEndpoint stack input out r)
+          (fun q => gkr_input_from_prefix stack input out r q)
+        exact wireSuffix_preserving _ _ _ _ _ List.length_ofFn
+      · apply wirePull_bounded stack.bits (pooled stack input out (some r)) (ofK g)
+          (outputTable p out) fixed (gkrSteps p) (List.ofFn fun i => [instancePoint p out i])
+          (Keccak.Gkr.nextPrefixClaim (ofK g) (outputTable p out) (gkrSteps p)
+            (List.ofFn fun i => [instancePoint p out i])) (publicEndpoint stack input out r)
+          (fun q => gkr_input_from_prefix stack input out r q)
+        exact wireSuffix_bounded _ _ _ _ _ List.length_ofFn)
+    (by sorry)
 
 /-- Ordinary claims appear after the ring-switched claim; the committed-middle word is pooled last. -/
 def openingClaims {prog : Program} {layout : Layout} {M p : ℕ}
@@ -688,9 +707,8 @@ theorem input_gkrLabels {prog : Program} {layout : Layout} {M p : ℕ}
     (steps : List Keccak.Gkr.WireStep) (history : List (List E))
     (current : Whir.Table K M → Prop) :
     ListLift.input (gkrLabels stack input out r steps history current) = current := by
-  cases steps with
-  | nil => rfl
-  | cons step rest => cases step <;> rfl
+  exact input_wirePullLabels stack.bits (pooled stack input out (some r)) (ofK g)
+    (outputTable p out) steps history current
 
 /-- GKR consumes the table's recycled-point obligation after the public-input test. -/
 theorem public_gkr_seam {prog : Program} {layout : Layout} {M p : ℕ}
