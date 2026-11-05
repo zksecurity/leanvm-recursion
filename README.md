@@ -11,3 +11,5 @@ Build with `systemd-run --user --scope -p MemoryMax=12G -- lake build`. Dependen
 The stopping test compares the complete final register pair before fetching, including at step zero. A state at the final program counter with a different frame pointer may continue executing. Registers need not themselves index memory; every memory access must do so.
 
 Run regressions with `systemd-run --user --scope -p MemoryMax=12G -- lake test`. The tests cover Keccak’s zero-state answer and cell layouts, canonical padding, address bounds, and the complete halting pair.
+
+`LeanVmSecurity/Keccak/Embedding.lean` proves the exact sixteen-coordinate RMFE, its CRT correspondence, irreducibility and coprimality certificates, degree bounds, and characteristic-two coefficient extension. `LeanVmSecurity/Keccak/Gkr.lean` specifies the two-segment, twelve-layer public-coin reduction, its terminal word and bit-slice claims, and the knowledge-certificate and soundness theorem statements with the annex C bound `(37*kbatch+902)/|E|`.
