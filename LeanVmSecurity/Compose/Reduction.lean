@@ -75,6 +75,16 @@ def EndpointLaw {W A : Type} (protocol : Protocol) (labels : ListLift.Labels W p
               (ListLift.retained (ListLift.map (fun predicate witness => witness = fixed ∧ predicate witness)
                 labels)) (ListLift.bound fixed (ListLift.input labels)) (Equiv.refl W) path) witness))
 
+/-- An endpoint predicate law on the common carrier supplies the equality-bound terminal law. -/
+theorem endpoint_of_terminalPredicate {W A : Type} (protocol : Protocol)
+    (labels : ListLift.Labels W protocol.tree) (output : protocol.tree.ExecutionPath → A)
+    (relation : A → W → Prop)
+    (endpoint : ∀ path witness, ListLift.terminalPredicate labels path witness ↔
+      relation (output path) witness) : EndpointLaw protocol labels output relation := by
+  intro fixed path witness
+  exact (ListLift.bound_terminal_holds fixed labels path witness).trans
+    (and_congr_right fun _ => endpoint path _)
+
 /-- Author a reduction with concrete identity maps; its proof obligations are the prover laws, local bounds, and endpoint interpretation. -/
 def reduction {W A : Type} (protocol : Protocol) (labels : ListLift.Labels W protocol.tree)
     (output : protocol.tree.ExecutionPath → A) (relation : A → W → Prop)
