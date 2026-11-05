@@ -17,3 +17,12 @@ and crates/fiat_shamir, crates/verifier, and crates/pcs/src/merkle.rs.
 The upstream duplex credits Plonky3's challenger (MIT OR Apache-2.0).
 The upstream commitment implementation credits succinctlabs/flock
 (flock-core, MIT OR Apache-2.0).
+
+The Frobenius algebra and ring-switching protocol under LeanVmSecurity/Protocol
+and the flat-basis independence proof under LeanVmSecurity/Pcs/Basis.lean are
+adapted from Verified-zkEVM/leanerVM revision
+a9d42bfdae8081a4e16aef1cd8526cdaa2a8f4d6, under Apache License 2.0:
+LeanerVM/Protocol/ToArkLib/Flock/{FrobeniusMap,RingSwitch,Security}.lean,
+LeanerVM/Protocol/FlockFields.lean, and LeanerVM/Protocol/NovelBasis.lean.
+Their target specification is leanEthereum/leanMultisig revision
+9d8bce818aa7c7e18e67026e522a9b1539d0a57d, annexes A and D.
