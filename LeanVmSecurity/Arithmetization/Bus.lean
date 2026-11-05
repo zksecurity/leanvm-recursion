@@ -6,6 +6,9 @@ module
 
 public import LeanVmSecurity.Arithmetization.Channels
 public import LeanVmSecurity.Semantics.Execution
+public import LeanVmSecurity.Arithmetization.Walk
+public import Mathlib.Data.List.Perm.Subperm
+public import Mathlib.Data.List.FinRange
 
 /-! Natural-multiplicity bus balance and the counted lookup theorem of specification §6. No field-sum balance is used. -/
 
@@ -53,7 +56,7 @@ structure LookupRead (n : ℕ) where
 def LookupRead.advance {n : ℕ} (read : LookupRead n) : LookupRead n :=
   { read with count := g * read.count }
 
-/-- Seeds, read increments, and finalizations of one array; every occurrence contributes one natural multiplicity. -/
+/-- Counted lookup uses g-power counters and fewer reads than the order of g to bind each read to its seeded array entry. -/
 def lookupMessages {n κ : ℕ} (array : Fin (2 ^ κ) → Vector K n)
     (finalize : Fin (2 ^ κ) → K) (reads : List (LookupRead n)) :
     ChannelMessages (LookupRead n) where
@@ -69,7 +72,27 @@ theorem invariant_counts_zero (counts : List K)
     (hbalance : (counts.map (g * ·)).Perm counts)
     (hcap : counts.length < 2 ^ 64 - 1) :
     ∀ c ∈ counts, c = 0 := by
-  sorry
+  classical
+  intro c hc
+  by_contra hn
+  have closed : ∀ j : ℕ, g ^ j * c ∈ counts := by
+    intro j
+    induction j with
+    | zero => simpa only [pow_zero, one_mul] using hc
+    | succ j ih =>
+      apply hbalance.mem_iff.mp
+      exact List.mem_map.mpr ⟨g ^ j * c, ih, by rw [pow_succ', mul_assoc]⟩
+  have distinct : (List.ofFn fun j : Fin (2 ^ 64 - 1) ↦ g ^ j.val * c).Nodup := by
+    apply List.nodup_ofFn.mpr
+    intro i j hij
+    exact Fin.ext (gpow_injOn i.isLt j.isLt (mul_right_cancel₀ hn hij))
+  have subset : (List.ofFn fun j : Fin (2 ^ 64 - 1) ↦ g ^ j.val * c) ⊆ counts := by
+    intro x hx
+    obtain ⟨j, rfl⟩ := List.mem_ofFn.mp hx
+    exact closed j.val
+  have hlen := (distinct.subperm subset).length_le
+  simp only [List.length_ofFn] at hlen
+  omega
 
 /-- Counted lookup correctness, including out-of-range address rejection, with no restriction on finalize counters. -/
 theorem lookup_sound {n κ : ℕ} (array : Fin (2 ^ κ) → Vector K n)
@@ -77,7 +100,40 @@ theorem lookup_sound {n κ : ℕ} (array : Fin (2 ^ κ) → Vector K n)
     (hbalance : BalancedPair (lookupMessages array finalize reads))
     (hcounts : LookupConditions reads) :
     ∀ read ∈ reads, ∃ i : Fin (2 ^ κ), read.address = gpow i ∧ read.value = array i := by
-  sorry
+  classical
+  let bad : LookupRead n → Bool := fun r ↦ decide (¬ ∃ i : Fin (2 ^ κ),
+    r.address = gpow i ∧ r.value = array i)
+  have seeds : ((List.ofFn fun i : Fin (2 ^ κ) ↦
+      (⟨gpow i, 1, array i⟩ : LookupRead n)).filter bad) = [] := by
+    apply List.filter_eq_nil_iff.mpr
+    intro r hr
+    obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hr
+    simp only [bad, decide_eq_true_eq, not_not]
+    exact ⟨i, rfl, rfl⟩
+  have finals : ((List.ofFn fun i : Fin (2 ^ κ) ↦
+      (⟨gpow i, finalize i, array i⟩ : LookupRead n)).filter bad) = [] := by
+    apply List.filter_eq_nil_iff.mpr
+    intro r hr
+    obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hr
+    simp only [bad, decide_eq_true_eq, not_not]
+    exact ⟨i, rfl, rfl⟩
+  have filtered := hbalance.filter bad
+  change ((lookupMessages array finalize reads).pushes.filter bad).Perm
+    ((lookupMessages array finalize reads).pulls.filter bad) at filtered
+  simp only [lookupMessages, List.filter_append, seeds, finals, List.nil_append,
+    List.append_nil, List.filter_map] at filtered
+  have invariant : (((reads.filter bad).map LookupRead.count).map (g * ·)).Perm
+      ((reads.filter bad).map LookupRead.count) := by
+    simpa only [List.map_map, Function.comp_def, LookupRead.advance] using
+      filtered.map LookupRead.count
+  have zeros := invariant_counts_zero _ invariant (by
+    simp only [List.length_map]
+    exact lt_of_le_of_lt (List.length_filter_le _ _) hcounts.2)
+  intro r hr
+  by_contra hbad
+  have hm : r ∈ reads.filter bad := List.mem_filter.mpr ⟨hr, by simpa only [bad,
+    decide_eq_true_eq] using hbad⟩
+  exact hcounts.1 r hr (zeros r.count (List.mem_map.mpr ⟨r, hm, rfl⟩))
 
 /-- One directed edge per instruction-row occurrence. Distinct indices retain multiplicities even when the row contents coincide. -/
 structure StateEdge where
@@ -109,6 +165,26 @@ theorem state_walk_decomposition (edges : List StateEdge) (initial final : Regs 
       let remaining := (List.finRange edges.length).filter (· ∉ walk)
       (remaining.map fun i ↦ (edges[i]).target).Perm
         (remaining.map fun i ↦ (edges[i]).source) := by
-  sorry
+  classical
+  have hm (f : StateEdge → Regs K) :
+      (List.finRange edges.length).map (fun i ↦ f edges[i]) = edges.map f := by
+    rw [← List.ofFn_eq_map]
+    change List.ofFn (f ∘ fun i : Fin edges.length ↦ edges[i]) = _
+    rw [← List.map_ofFn]
+    simp only [Fin.getElem_fin, List.ofFn_getElem]
+  obtain ⟨walk, hw, hn, hs, _, hr⟩ := balanced_walk_decomposition
+    (fun i : Fin edges.length ↦ (edges[i]).source)
+    (fun i : Fin edges.length ↦ (edges[i]).target)
+    (List.finRange edges.length) (List.nodup_finRange _) initial final (by
+      simpa only [hm, BalancedPair, stateMessages] using hbalance)
+  refine ⟨walk, ⟨hn, walk.map (fun i ↦ (edges[i]).source) ++ [final], ?_, hs,
+    hw.coordinates.1, hw.coordinates.2.1, ?_⟩, ?_⟩
+  · simp only [List.length_append, List.length_map, List.length_singleton]
+  · intro j hj
+    refine ⟨(hw.coordinates.2.2 j hj).1, (hw.coordinates.2.2 j hj).2, ?_⟩
+    have hmem : (edges[walk[j]]).source ∈ walk.map (fun i ↦ (edges[i]).source) :=
+      List.mem_map.mpr ⟨walk[j], List.getElem_mem hj, rfl⟩
+    exact fun heq ↦ (List.nodup_append.mp hs).2.2 _ hmem _ (by simp) heq
+  · simpa using hr
 
 end LeanVmSecurity.Arithmetization

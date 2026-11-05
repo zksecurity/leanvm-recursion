@@ -6,6 +6,7 @@ module
 
 public import LeanVmSecurity.Arithmetization.Tables.Basic
 public import Clean.Circuit.Formal
+public import Clean.Utils.Tactics.CircuitProofStart
 
 /-! The 115-column Keccak table of specification §7.6. The last 25 coordinates are virtual output lanes. The permutation relation is supplied by the separate Keccak GKR component. -/
 
@@ -79,6 +80,99 @@ def KeccakRelation (r : KeccakRow K) : Prop :=
   keccakLaneState r.middle = keccakMiddle (keccakLaneState r.input) ∧
     keccakLaneState r.output = keccakState (keccakLaneState r.input)
 
+/-- Boolean polynomial packing agrees with the semantics' even/odd output-cell layout. -/
+theorem keccakCell_output (lanes : Vector K 25) (odd : Bool) (c : Fin 13) :
+    (let v := keccakCell lanes (if odd then 1 else 0) 0 c; E.ofLimbs v[0] v[1] v[2]) =
+      stateToCells odd (keccakLaneState lanes) c := by
+  cases odd <;> fin_cases c <;> simp [keccakCell, stateToCells, keccakLaneState,
+    CharTwo.add_self_eq_zero, ← add_assoc]
+
+/-- Input polynomial packing recovers every lane, independently of the unused half-cell. -/
+theorem keccakCell_input (lanes : Vector K 25) (odd : Bool) (free : K) :
+    cellsToState odd (fun c ↦ let v := keccakCell lanes (if odd then 1 else 0) free c;
+      E.ofLimbs v[0] v[1] v[2]) = keccakLaneState lanes := by
+  funext i
+  cases odd <;> fin_cases i <;> simp [cellsToState, keccakCell, keccakLaneState,
+    CharTwo.add_self_eq_zero, ← add_assoc]
+
+/-- Consecutive exponent-addressed reads succeed exactly when every indexed cell is present. -/
+theorem readCells_eq_some_iff (read : K → Option E) (fp base : K) (n : ℕ)
+    (values : Fin n → E) :
+    readCells read fp base n = some values ↔
+      ∀ i, read (gpow i.val * fp * base) = some (values i) := by
+  induction n generalizing base with
+  | zero => simp only [readCells, Option.some.injEq]; exact ⟨by intros; exact Fin.elim0 ‹_›,
+      fun _ ↦ Subsingleton.elim _ _⟩
+  | succ n ih =>
+    simp only [readCells, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
+      Option.some.injEq]
+    constructor
+    · rintro ⟨head, hh, tail, ht, rfl⟩ i
+      refine Fin.cases ?_ (fun j ↦ ?_) i
+      · simpa only [Fin.val_zero, pow_zero, one_mul, Fin.cases_zero] using hh
+      · simpa only [Fin.val_succ, pow_succ', mul_assoc, mul_left_comm, Fin.cases_succ] using
+          (ih (g * base) tail).mp ht j
+    · intro h
+      refine ⟨values 0, ?_, (fun i ↦ values i.succ), ?_, ?_⟩
+      · simpa only [Fin.val_zero, pow_zero, one_mul] using h 0
+      · apply (ih (g * base) _).mpr
+        intro i
+        simpa only [Fin.val_succ, pow_succ', mul_assoc, mul_left_comm] using h i.succ
+      · funext i
+        exact Fin.cases rfl (fun _ ↦ rfl) i
+
+set_option maxRecDepth 2048 in
+/-- The independent, tail, rate-end, and capacity reads agree with the thirteen table addresses. -/
+theorem readKeccakInputs_eq_some_iff (read : K → Option E) (r : KeccakRow K)
+    (values : Fin 13 → E) :
+    readKeccakInputs read r.fp (fun i ↦ r.om[i.val]) r.otail r.ob8 r.ocap = some values ↔
+      ∀ i, read (keccakInputAddress gpow r i) = some (values i) := by
+  simp only [readKeccakInputs, Option.bind_eq_bind, Option.bind_eq_some_iff,
+    Option.pure_def, Option.some.injEq]
+  constructor
+  · rintro ⟨m0, h0, m1, h1, m2, h2, m3, h3, tail, ht, b8, h8, cap, hc, rfl⟩ i
+    have htail := (readCells_eq_some_iff read r.fp r.otail 4 tail).mp ht
+    have hcap := (readCells_eq_some_iff read r.fp r.ocap 4 cap).mp hc
+    fin_cases i
+    · simpa [keccakInputAddress] using h0
+    · simpa [keccakInputAddress] using h1
+    · simpa [keccakInputAddress] using h2
+    · simpa [keccakInputAddress] using h3
+    · simpa [keccakInputAddress] using htail 0
+    · simpa [keccakInputAddress] using htail 1
+    · simpa [keccakInputAddress] using htail 2
+    · simpa [keccakInputAddress] using htail 3
+    · simpa [keccakInputAddress] using h8
+    · simpa [keccakInputAddress] using hcap 0
+    · simpa [keccakInputAddress] using hcap 1
+    · simpa [keccakInputAddress] using hcap 2
+    · simpa [keccakInputAddress] using hcap 3
+  · intro h
+    refine ⟨values 0, ?_, values 1, ?_, values 2, ?_, values 3, ?_,
+      (fun i : Fin 4 ↦ values ⟨i.val + 4, by omega⟩), ?_, values 8, ?_,
+      (fun i : Fin 4 ↦ values ⟨i.val + 9, by omega⟩), ?_, ?_⟩
+    · simpa [keccakInputAddress] using h 0
+    · simpa [keccakInputAddress] using h 1
+    · simpa [keccakInputAddress] using h 2
+    · simpa [keccakInputAddress] using h 3
+    · apply (readCells_eq_some_iff _ _ _ _ _).mpr
+      intro i
+      fin_cases i
+      · simpa [keccakInputAddress] using h 4
+      · simpa [keccakInputAddress] using h 5
+      · simpa [keccakInputAddress] using h 6
+      · simpa [keccakInputAddress] using h 7
+    · simpa [keccakInputAddress] using h 8
+    · apply (readCells_eq_some_iff _ _ _ _ _).mpr
+      intro i
+      fin_cases i
+      · simpa [keccakInputAddress] using h 9
+      · simpa [keccakInputAddress] using h 10
+      · simpa [keccakInputAddress] using h 11
+      · simpa [keccakInputAddress] using h 12
+    · funext i
+      fin_cases i <;> rfl
+
 /-- The row's input cells, operands, and flags agree with the image, and the current Keccak instruction executes to `next`. -/
 def KeccakRefines {κ : ℕ} (mem : MemImage κ) (r : KeccakRow K) (next : Regs K) : Prop :=
   ∃ oddIn oddOut : Bool,
@@ -92,6 +186,85 @@ def KeccakRefines {κ : ℕ} (mem : MemImage κ) (r : KeccakRow K) (next : Regs 
 def KeccakSpec (r : KeccakRow K) (next : Regs K) (data : ProverData K) : Prop :=
   KeccakRefines (imageOf data).2 r next
 
+/-- A canonically decoded Keccak entry has Boolean input and output layout flags. -/
+theorem decoded_keccak_flags (operands : Vector K 10)
+    (h : ∃ ins, decode (#v[Opcode.keccak.code] ++ operands) = some ins) :
+    (operands[8] = 0 ∨ operands[8] = 1) ∧ (operands[9] = 0 ∨ operands[9] = 1) := by
+  obtain ⟨ins, hi⟩ := h
+  have he := decode_eq_some_iff.mp hi
+  have hcode : ins.opcode = .keccak := by
+    apply Opcode.code_injective
+    have hc := congrArg (fun v : Vector K 11 ↦ v[0]) he
+    have hc' : (entry ins)[0] = ins.opcode.code := by cases ins <;> rfl
+    rw [hc', Vector.getElem_append] at hc
+    simpa using hc.symm
+  cases ins <;> try cases hcode
+  case keccak om otail ob8 ocap oout oi oo =>
+    have hi := congrArg (fun v : Vector K 11 ↦ v[9]) he
+    have ho := congrArg (fun v : Vector K 11 ↦ v[10]) he
+    rw [Vector.getElem_append] at hi ho
+    simp only [Nat.reduceLT, dite_false, Nat.reduceSub, entry, Vector.getElem_mk,
+      List.getElem_toArray, List.getElem_cons_zero, List.getElem_cons_succ] at hi ho
+    rw [hi, ho]
+    cases oi <;> cases oo <;> simp
+
+/-- The Keccak flush tuple is the canonical entry selected by its Boolean flags. -/
+theorem keccak_entry (r : KeccakRow K) (oi oo : Bool)
+    (hi : r.oddIn = if oi then 1 else 0) (ho : r.oddOut = if oo then 1 else 0) :
+    #v[Opcode.keccak.code] ++ #v[r.om[0], r.om[1], r.om[2], r.om[3], r.otail,
+      r.ob8, r.ocap, r.oout, r.oddIn, r.oddOut] =
+    entry (.keccak (fun i ↦ r.om[i.val]) r.otail r.ob8 r.ocap r.oout oi oo) := by
+  apply Vector.ext
+  intro i hi'
+  rw [Vector.getElem_append]
+  interval_cases i <;> simp [entry, hi, ho]
+
+/-- Under the separate permutation relation, Keccak execution is exactly the thirteen input/output lookups and fall-through state. -/
+theorem keccak_refines_iff {κ : ℕ} (mem : MemImage κ) (r : KeccakRow K)
+    (next : Regs K) (hrel : KeccakRelation r) :
+    KeccakRefines mem r next ↔ ∃ oddIn oddOut : Bool,
+      r.oddIn = (if oddIn then 1 else 0) ∧ r.oddOut = (if oddOut then 1 else 0) ∧
+      (∀ c : Fin 13, mem.read (keccakInputAddress gpow r c) =
+        some (let v := keccakCell r.input r.oddIn r.free c; E.ofLimbs v[0] v[1] v[2])) ∧
+      (∀ c : Fin 13, mem.read (gpow c.val * r.fp * r.oout) =
+        some (let v := keccakCell r.output r.oddOut 0 c; E.ofLimbs v[0] v[1] v[2])) ∧
+      next = Regs.next ⟨r.pc, r.fp⟩ := by
+  have packing (oi oo : Bool) (hi : r.oddIn = if oi then 1 else 0)
+      (ho : r.oddOut = if oo then 1 else 0) :
+      (fun c ↦ let v := keccakCell r.output r.oddOut 0 c; E.ofLimbs v[0] v[1] v[2]) =
+        stateToCells oo (keccakState (cellsToState oi (fun c ↦
+          let v := keccakCell r.input r.oddIn r.free c; E.ofLimbs v[0] v[1] v[2]))) := by
+    rw [hi, keccakCell_input, ← hrel.2, ho]
+    funext c
+    exact keccakCell_output _ _ _
+  constructor
+  · rintro ⟨oi, oo, hi, ho, hin, hexec⟩
+    refine ⟨oi, oo, hi, ho, hin, ?_⟩
+    simp only [execute, executeWith,
+      (readKeccakInputs_eq_some_iff _ r _).mpr hin, Option.bind_eq_bind,
+      Option.bind_some] at hexec
+    obtain ⟨outputs, hr, hexec⟩ := Option.bind_eq_some_iff.mp hexec
+    rw [guard_bind_eq_some_iff] at hexec
+    obtain ⟨hc, hn⟩ := hexec
+    simp only [Option.pure_def, Option.some.injEq] at hn
+    refine ⟨?_, hn.symm⟩
+    intro c
+    rw [(readCells_eq_some_iff _ _ _ _ _).mp hr c]
+    congr 1
+    exact (hc.2 c).trans (congrFun (packing oi oo hi ho).symm c)
+  · rintro ⟨oi, oo, hi, ho, hin, hout, rfl⟩
+    refine ⟨oi, oo, hi, ho, hin, ?_⟩
+    simp only [execute, executeWith,
+      (readKeccakInputs_eq_some_iff _ r _).mpr hin,
+      (readCells_eq_some_iff _ _ _ _ _).mpr hout, Option.bind_eq_bind,
+      Option.bind_some, guard_bind_eq_some_iff, Option.pure_def, and_true]
+    refine ⟨?_, ?_⟩
+    · intro c
+      simp only [IsCanonical128, keccakCell]
+      split <;> exact limb_ofLimbs _ _ _ 2
+    · exact fun c ↦ congrFun (packing oi oo hi ho) c
+
+set_option maxHeartbeats 1600000 in
 /-- Keccak's state and bytecode flushes and its thirteen input/thirteen output memory lookups. Outputs are virtual variables whose claims must be reduced by GKR to committed input/middle lanes. -/
 def keccakTable : GeneralFormalCircuit K KeccakRow Regs where
   name := "keccak"
@@ -154,23 +327,105 @@ def keccakTable : GeneralFormalCircuit K KeccakRow Regs where
       (keccakCell r.output r.oddOut 0 12)
     pure next
   channelsWithRequirements := [StatePush.toRaw, MemPush.toRaw, BytecodePush.toRaw]
-  requirementsChannelsLawful := by sorry
+  requirementsChannelsLawful input offset := by
+    simp only [circuit_norm, instructionStep, memRead, bytecodeRead, -BitVec.reduceNeg]
+    tauto
   Assumptions r _ := KeccakRelation r
   Spec := KeccakSpec
   ProverAssumptions r data _ := KeccakRelation r ∧ ∃ next, KeccakSpec r next data
-  soundness := by sorry
-  completeness := by sorry
+  soundness := by
+    circuit_proof_start [StatePull, StatePush, MemPull, MemPush, BytecodePull, BytecodePush,
+      instructionStep, memRead, bytecodeRead, keccakCell, keccakInputAddress]
+    obtain ⟨hpc, hfp, hvom, hotail, hob8, hocap, hoout, hoi, hoo, hfree, _, hvin, _, hvout⟩ := h_input
+    subst input_om input_input input_output
+    simp only [Nat.reduceMod, Nat.reduceLT, Nat.reduceSub, Nat.reduceMul,
+      Nat.reduceEqDiff, dite_true, dite_false, circuit_norm, hfp, hotail, hob8, hocap, hoi, hoo, hfree] at h_holds
+    obtain ⟨hbc, h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19, h20, h21, h22, h23, h24, h25⟩ := h_holds
+    have hflags := decoded_keccak_flags _ hbc
+    obtain ⟨oi, hi⟩ : ∃ b : Bool, input_oddIn = if b then 1 else 0 := by
+      rcases hflags.1 with h | h
+      · exact ⟨false, h⟩
+      · exact ⟨true, h⟩
+    obtain ⟨oo, ho⟩ : ∃ b : Bool, input_oddOut = if b then 1 else 0 := by
+      rcases hflags.2 with h | h
+      · exact ⟨false, h⟩
+      · exact ⟨true, h⟩
+    apply (keccak_refines_iff _ _ _ h_assumptions).mpr
+    refine ⟨oi, oo, hi, ho, ?_, ?_, rfl⟩
+    · intro c
+      fin_cases c
+      · simpa [keccakInputAddress, keccakCell] using h0
+      · simpa [keccakInputAddress, keccakCell] using h1
+      · simpa [keccakInputAddress, keccakCell] using h2
+      · simpa [keccakInputAddress, keccakCell] using h3
+      · simpa [keccakInputAddress, keccakCell] using h4
+      · simpa [keccakInputAddress, keccakCell] using h5
+      · simpa [keccakInputAddress, keccakCell] using h6
+      · simpa [keccakInputAddress, keccakCell] using h7
+      · simpa [keccakInputAddress, keccakCell] using h8
+      · simpa [keccakInputAddress, keccakCell] using h9
+      · simpa [keccakInputAddress, keccakCell] using h10
+      · simpa [keccakInputAddress, keccakCell] using h11
+      · simpa [keccakInputAddress, keccakCell] using h12
+    · intro c
+      fin_cases c
+      · simpa [keccakCell] using h13
+      · simpa [keccakCell] using h14
+      · simpa [keccakCell] using h15
+      · simpa [keccakCell] using h16
+      · simpa [keccakCell] using h17
+      · simpa [keccakCell] using h18
+      · simpa [keccakCell] using h19
+      · simpa [keccakCell] using h20
+      · simpa [keccakCell] using h21
+      · simpa [keccakCell] using h22
+      · simpa [keccakCell] using h23
+      · simpa [keccakCell] using h24
+      · simpa [keccakCell] using h25
+
+  completeness := by
+    circuit_proof_start [StatePull, StatePush, MemPull, MemPush, BytecodePull, BytecodePush,
+      instructionStep, memRead, bytecodeRead, keccakCell, keccakInputAddress]
+    obtain ⟨hrel, next, href⟩ := h_assumptions
+    obtain ⟨oi, oo, hi, ho, hin, hout, _⟩ := (keccak_refines_iff _ _ _ hrel).mp href
+    obtain ⟨hpc, hfp, hvom, hotail, hob8, hocap, hoout, hoi, hoo, hfree, _, hvin, _, hvout⟩ := h_input
+    subst input_om input_input input_output
+    simp only [Nat.reduceMod, Nat.reduceLT, Nat.reduceSub, Nat.reduceMul,
+      Nat.reduceEqDiff, dite_true, dite_false, circuit_norm, hfp, hotail, hob8, hocap, hoi, hoo, hfree]
+    refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    · exact ⟨_, (keccak_entry _ oi oo hi ho).symm ▸ decode_entry _⟩
+    · simpa [keccakInputAddress, keccakCell] using hin 0
+    · simpa [keccakInputAddress, keccakCell] using hin 1
+    · simpa [keccakInputAddress, keccakCell] using hin 2
+    · simpa [keccakInputAddress, keccakCell] using hin 3
+    · simpa [keccakInputAddress, keccakCell] using hin 4
+    · simpa [keccakInputAddress, keccakCell] using hin 5
+    · simpa [keccakInputAddress, keccakCell] using hin 6
+    · simpa [keccakInputAddress, keccakCell] using hin 7
+    · simpa [keccakInputAddress, keccakCell] using hin 8
+    · simpa [keccakInputAddress, keccakCell] using hin 9
+    · simpa [keccakInputAddress, keccakCell] using hin 10
+    · simpa [keccakInputAddress, keccakCell] using hin 11
+    · simpa [keccakInputAddress, keccakCell] using hin 12
+    · simpa [keccakCell] using hout 0
+    · simpa [keccakCell] using hout 1
+    · simpa [keccakCell] using hout 2
+    · simpa [keccakCell] using hout 3
+    · simpa [keccakCell] using hout 4
+    · simpa [keccakCell] using hout 5
+    · simpa [keccakCell] using hout 6
+    · simpa [keccakCell] using hout 7
+    · simpa [keccakCell] using hout 8
+    · simpa [keccakCell] using hout 9
+    · simpa [keccakCell] using hout 10
+    · simpa [keccakCell] using hout 11
+    · simpa [keccakCell] using hout 12
+
 
 /-- The full semantic row width, including virtual outputs, is 115. -/
 theorem keccakRow_width : size KeccakRow = 115 := by decide
 
 /-- The committed prefix excludes the 25 virtual output lanes. -/
 def keccakCommittedColumns : ℕ := 90
-
-/-- Boolean polynomial packing agrees with the semantics' even/odd output-cell layout. -/
-theorem keccakCell_output (lanes : Vector K 25) (odd : Bool) (c : Fin 13) :
-    (let v := keccakCell lanes (if odd then 1 else 0) 0 c; E.ofLimbs v[0] v[1] v[2]) =
-      stateToCells odd (keccakLaneState lanes) c := by
-  sorry
 
 end LeanVmSecurity.Arithmetization
