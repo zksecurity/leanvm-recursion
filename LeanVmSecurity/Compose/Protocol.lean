@@ -5,7 +5,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import LeanVmSecurity.Compose.Layout
+public import LeanVmSecurity.Compose.Transport
 
+set_option smartUnfolding false
+set_option backward.isDefEq.respectTransparency false
 set_option maxHeartbeats 1600000
 set_option maxRecDepth 8192
 
@@ -20,23 +23,6 @@ open LeanVmSecurity.Protocol
 open Interaction Interaction.Oracle Interaction.Oracle.Security OracleComp
 
 noncomputable section
-
-/-- Prefix predicates of an existing retained-object component, pulled back to the physical stack and framed by an unchanged obligation. -/
-def pullLabels {V W : Type} (view : W → V) (frame : W → Prop) :
-    {tree : Oracle.TypeTree} → Retained.Labels V tree → ListLift.Labels W tree
-  | .done, labels => fun witness => labels (view witness) ∧ frame witness
-  | .public _ _, labels =>
-      ⟨fun witness => labels.1 (view witness) ∧ frame witness,
-        fun move => pullLabels view frame (labels.2 move)⟩
-  | .oracle _ _, labels =>
-      ⟨fun witness => labels.1 (view witness) ∧ frame witness,
-        fun message => pullLabels view frame (labels.2 message)⟩
-
-/-- A rejecting prefix has no knowledge witness at any later authored node. -/
-def falseLabels (W : Type) : (tree : Oracle.TypeTree) → ListLift.Labels W tree
-  | .done => fun _ => False
-  | .public _ next => ⟨fun _ => False, fun move => falseLabels W (next move)⟩
-  | .oracle _ next => ⟨fun _ => False, fun _ => falseLabels W (next PUnit.unit)⟩
 
 /-- Public input contributes one fresh scalar, with no prover message. -/
 def publicInputProtocol : Protocol := .public .receiver E fun _ => .done
@@ -134,7 +120,24 @@ def busReduction {prog : Program} {layout : Layout} {M p : ℕ}
       | none => False
       | some out => Bus.Terminal layout out (stack.interpret q) ∧ busFrame stack input q)
     (Bus.challenges prog layout)
-    (fun fixed => Bus.certificate prog layout (stack.interpret fixed)) (by sorry) (by sorry)
+    (fun fixed => Bus.certificate prog layout (stack.interpret fixed))
+    (fun fixed preserving bounded =>
+      ⟨pull_preserving stack.interpret (busFrame stack input) fixed (Bus.labels prog layout)
+        _ preserving,
+       pull_bounded stack.interpret (busFrame stack input) fixed (Bus.labels prog layout)
+        _ _ bounded⟩)
+    (by
+      have endpoint := pull_endpoint (Bus.protocol prog layout) stack.interpret (busFrame stack input)
+        (Bus.labels prog layout) (Bus.outputClaim prog layout)
+        (fun out q => match out with | none => False | some out => Bus.Terminal layout out q)
+        (fun fixed => (Bus.terminalRelation prog layout fixed).knowledge_iff)
+      intro fixed path witness
+      refine (endpoint fixed path witness).trans ?_
+      apply and_congr_right
+      intro _
+      cases Bus.outputClaim prog layout path with
+      | none => exact and_iff_left_of_imp False.elim
+      | some out => exact Iff.rfl)
 
 /-- The table phase transfers both ordinary claims and the sampled Keccak discrepancy, while still owing the public-input line check. -/
 def tableEndpoint {prog : Program} {layout : Layout} {M p : ℕ}
@@ -291,7 +294,7 @@ def gkrReduction {prog : Program} {layout : Layout} {M p : ℕ}
       (publicEndpoint stack input out r))
     (gkrTranscript p out) (gkrEndpoint stack input out r)
     (Keccak.Gkr.wireChallenges E (gkrSteps p))
-    (fun fixed => Keccak.Gkr.certificate (stack.bits fixed) (ofK g) (by sorry) (outputTable p out))
+    (fun fixed => Keccak.Gkr.certificate (stack.bits fixed) (ofK g) independentLanePowers (outputTable p out))
     (by sorry) (by sorry)
 
 /-- Ordinary claims appear after the ring-switched claim; the committed-middle word is pooled last. -/
@@ -364,14 +367,52 @@ def outerProtocol (prog : Program) (layout : Layout) (packs : ℕ) : Protocol :=
 abbrev OuterOutput (packs : ℕ) :=
   ((((Option Bus.Output × TableOutput) × E) × Keccak.Gkr.Transcript E packs) × Vector E 6)
 
+/-- The table adapter starts at the actual bus terminal relation, including explicit rejection. -/
+theorem bus_table_seam {prog : Program} {layout : Layout} {M p : ℕ}
+    (stack : StackLayout prog layout M p) (input : PublicInput)
+    (claim : Option Bus.Output) (witness : Whir.Table K M) :
+    (tableReduction stack input claim).input witness ↔
+      (busReduction stack input).relation claim witness := by
+  cases claim <;> exact Iff.rfl
+
+/-- Public-input testing starts at the table endpoint on the same retained stack. -/
+theorem table_public_seam {prog : Program} {layout : Layout} {M p : ℕ}
+    (stack : StackLayout prog layout M p) (input : PublicInput)
+    (bus : Option Bus.Output) (claim : TableOutput) (witness : Whir.Table K M) :
+    (publicReduction stack input claim).input witness ↔
+      (tableReduction stack input bus).relation claim witness := by
+  cases bus <;> exact Iff.rfl
+
+/-- The first predicate of the restricted GKR wire suffix is its supplied input predicate. -/
+theorem input_gkrLabels {prog : Program} {layout : Layout} {M p : ℕ}
+    (stack : StackLayout prog layout M p) (input : PublicInput) (out : TableOutput) (r : E)
+    (steps : List Keccak.Gkr.WireStep) (history : List (List E))
+    (current : Whir.Table K M → Prop) :
+    ListLift.input (gkrLabels stack input out r steps history current) = current := by
+  cases steps with
+  | nil => rfl
+  | cons step rest => cases step <;> rfl
+
+/-- GKR consumes the table's recycled-point obligation after the public-input test. -/
+theorem public_gkr_seam {prog : Program} {layout : Layout} {M p : ℕ}
+    (stack : StackLayout prog layout M p) (input : PublicInput)
+    (out : TableOutput) (r : E) (witness : Whir.Table K M) :
+    (gkrReduction stack input out r).input witness ↔
+      (publicReduction stack input out).relation r witness := by
+  change ListLift.input (gkrLabels stack input out r _ _ _) witness ↔ _
+  rw [input_gkrLabels]
+  exact Iff.rfl
+
 /-- ArkLib sequential composition of bus, table, public input, the restricted GKR certificate, and ring switching. Each seam is an explicit phase-B proof obligation. -/
 def outerReduction {prog : Program} {layout : Layout} {M p : ℕ}
     (stack : StackLayout prog layout M p) (input : PublicInput) :
     Reduction (outerProtocol prog layout p) (Whir.Table K M) (OuterOutput p) :=
-  let busTable := (busReduction stack input).then (tableReduction stack input) (by sorry)
-  let publicStage := busTable.then (fun endpoint => publicReduction stack input endpoint.2) (by sorry)
+  let busTable := (busReduction stack input).then (tableReduction stack input) (bus_table_seam stack input)
+  let publicStage := busTable.then (fun endpoint => publicReduction stack input endpoint.2)
+    (fun endpoint => table_public_seam stack input endpoint.1 endpoint.2)
   let keccak := publicStage.then (fun endpoint =>
-    gkrReduction stack input endpoint.1.2 endpoint.2) (by sorry)
+    gkrReduction stack input endpoint.1.2 endpoint.2)
+    (fun endpoint => public_gkr_seam stack input endpoint.1.2 endpoint.2)
   keccak.then (fun endpoint =>
     ringReduction stack input endpoint.1.1.2 endpoint.1.2 endpoint.2) (by sorry)
 
@@ -387,7 +428,7 @@ theorem outer_endpoint_iff {prog : Program} {layout : Layout} {M p : ℕ}
     (q : Whir.Table K M) :
     (outerReduction stack input).relation out q ↔
       publicAccepted stack out.1.1.1.2 out.1.2 ∧
-        ∀ claim ∈ out.claims stack input, claim.Holds (fun u => ofK (q u)) := by sorry
+        ∀ claim ∈ out.claims stack input, claim.Holds (fun u => ofK (q u)) := Iff.rfl
 
 end
 end LeanVmSecurity.Compose

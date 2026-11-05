@@ -59,20 +59,13 @@ structure Reduction (protocol : Protocol) (W A : Type) where
   /-- The common schedule is independent of the candidate. -/
   schedule_eq : ∀ fixed, (certificate fixed).challenges = challenges
 
-/-- Canonical terminal-carrier identification for untagged identity maps. -/
-def retainedEquiv {W : Type} : {tree : Oracle.TypeTree} → (labels : ListLift.Labels W tree) →
-    (path : tree.ExecutionPath) → ((ListLift.retained labels).terminalState path).Witness ≃ W
-  | .done, _, _ => Equiv.refl W
-  | .public _ _, labels, path => retainedEquiv (labels.2 path.1) path.2
-  | .oracle _ _, labels, path => retainedEquiv (labels.2 path.1) path.2
-
 /-- The authored terminal predicate agrees with the parsed endpoint on the same retained object. -/
 def EndpointLaw {W A : Type} (protocol : Protocol) (labels : ListLift.Labels W protocol.tree)
     (output : protocol.tree.ExecutionPath → A) (relation : A → W → Prop) : Prop :=
   ∀ fixed path witness,
       ((ListLift.boundExtractor fixed labels).terminalState path).holds witness ↔
         (endpointProblem W A fixed relation).rel () (output path)
-          ((retainedEquiv
+          ((ListLift.retainedTerminalEquiv
             (ListLift.map (fun predicate witness => witness = fixed ∧ predicate witness) labels)
             path) ((RoundExtractor.terminalWitnessEquiv
               (ListLift.retained (ListLift.map (fun predicate witness => witness = fixed ∧ predicate witness)
@@ -100,7 +93,7 @@ def reduction {W A : Type} (protocol : Protocol) (labels : ListLift.Labels W pro
       (RoundExtractor.terminalWitnessEquiv
         (ListLift.retained (ListLift.map (fun predicate witness => witness = fixed ∧ predicate witness)
           labels)) (ListLift.bound fixed (ListLift.input labels)) (Equiv.refl W) path).trans
-        (retainedEquiv _ path)
+        (ListLift.retainedTerminalEquiv _ path)
     knowledge_iff := endpoint fixed }
   challenges := challenges
   schedule_eq := fun _ => rfl

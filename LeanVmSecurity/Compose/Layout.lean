@@ -9,6 +9,9 @@ public import LeanVmSecurity.Protocol.TableSumcheck
 public import LeanVmSecurity.Protocol.RingSwitch
 public import LeanVmSecurity.Keccak.Gkr.Knowledge
 
+set_option maxRecDepth 8192
+set_option backward.isDefEq.respectTransparency false
+
 /-! Structural interfaces between the physical PCS stack, logical VM rows, and the packed Keccak region. These are integration premises, rather than cryptographic assumptions. -/
 
 @[expose] public section
@@ -29,6 +32,37 @@ def virtualOutput (claim : ColumnClaim) : Prop :=
   match claim.column with
   | .table table column => table.val = 5 ∧ 90 ≤ column ∧ column < 115
   | .boundary _ => False
+
+/-- Polynomial-basis lane powers are independent after embedding into the extension field. -/
+theorem independentLanePowers : Keccak.Gkr.IndependentLanePowers (ofK g) := by
+  intro coefficients zero
+  have bits (z : Fin 64) : ZMod.castHom (dvd_refl 2) E (coefficients z) = 0 ∨
+      ZMod.castHom (dvd_refl 2) E (coefficients z) = 1 := by
+    have bit_cases (value : ZMod 2) : value = 0 ∨ value = 1 := by
+      fin_cases value
+      · exact Or.inl rfl
+      · exact Or.inr rfl
+    rcases bit_cases (coefficients z) with h | h
+    · exact Or.inl (h ▸ map_zero _)
+    · exact Or.inr (h ▸ map_one _)
+  have frobenius (z : Fin 64) (k : ℕ) :
+      ZMod.castHom (dvd_refl 2) E (coefficients z) ^ 2 ^ k =
+        ZMod.castHom (dvd_refl 2) E (coefficients z) := by
+    rcases bits z with h | h <;> rw [h]
+    · exact zero_pow (Nat.two_pow_pos _).ne'
+    · exact one_pow _
+  have vanishes := RingSwitch.ringSwitch_injective
+    (fun z => ZMod.castHom (dvd_refl 2) E (coefficients z)) (fun k _ => by
+      simp only [frobenius]
+      change (∑ i : Fin 64, (algebraMap K E) (g ^ i.val) *
+        ZMod.castHom (dvd_refl 2) E (coefficients i)) = 0
+      change (∑ i : Fin 64, ZMod.castHom (dvd_refl 2) E (coefficients i) *
+        (algebraMap K E) g ^ i.val) = 0 at zero
+      simpa only [map_pow, mul_comm] using zero)
+  intro z
+  exact (ZMod.castHom (dvd_refl 2) E).injective (by
+    rw [map_zero]
+    exact vanishes z)
 
 /-- The physical-stack interpretation owed by the stacking and Keccak-layout integration. The fourteen unused Keccak slots are included in the bit/packed agreement. -/
 structure StackLayout (prog : Program) (layout : Layout) (stackVars packs : ℕ) where
@@ -57,14 +91,20 @@ structure StackLayout (prog : Program) (layout : Layout) (stackVars packs : ℕ)
       Keccak.Gkr.mle (fun b : Fin (2 ^ (packs + 10)) =>
         ZMod.castHom (dvd_refl 2) E
           (bits q ⟨b.val % 2 ^ (packs + 4), Nat.mod_lt _ (Nat.two_pow_pos _)⟩
-            ⟨b.val / 2 ^ (packs + 4), by sorry⟩ z)) point
+            ⟨b.val / 2 ^ (packs + 4), by
+              apply (Nat.div_lt_iff_lt_mul (Nat.two_pow_pos _)).mpr
+              simpa only [show packs + 10 = packs + 4 + 6 by omega, pow_add,
+                show (2 ^ 6 : ℕ) = 64 by decide, Nat.mul_comm] using b.isLt⟩ z)) point
   /-- The packed word at every point is the lane packing of that same Boolean witness. -/
   packed_correct : ∀ q (point : Fin (packs + 10) → E),
     Whir.mle (fun u => ofK (ring.packed q u)) point =
       Keccak.Gkr.mle (fun b : Fin (2 ^ (packs + 10)) =>
         Keccak.Gkr.laneValue (ofK g)
           (bits q ⟨b.val % 2 ^ (packs + 4), Nat.mod_lt _ (Nat.two_pow_pos _)⟩
-            ⟨b.val / 2 ^ (packs + 4), by sorry⟩)) point
+            ⟨b.val / 2 ^ (packs + 4), by
+              apply (Nat.div_lt_iff_lt_mul (Nat.two_pow_pos _)).mpr
+              simpa only [show packs + 10 = packs + 4 + 6 by omega, pow_add,
+                show (2 ^ 6 : ℕ) = 64 by decide, Nat.mul_comm] using b.isLt⟩)) point
   /-- The two-segment permutation relation discharges the row-level semantic Keccak obligation. -/
   keccak_semantics : ∀ q,
     Keccak.Gkr.InputRelation (ofK g)
@@ -96,10 +136,71 @@ def StackValid {prog : Program} {layout : Layout} {M p : ℕ}
   Bus.Input layout (stack.interpret q) ∧ (stack.interpret q).execution.PublicBoundary input ∧
     Keccak.Gkr.InputRelation (ofK g) (stack.outputs q) (stack.bits q)
 
+/-- Evaluating an AIR polynomial uses the same physical columns as the row environment. -/
+theorem rowPolynomial_eval {prog : Program} (witness : Witness prog) (table : Fin 6)
+    (row : Array K) (expression : Expression K) :
+    MvPolynomial.eval (fun c => ofK (row[c]?.getD 0)) (rowPolynomial table expression) =
+      ofK ((witness.environment (tableOpcode table) row) expression) := by
+  induction expression with
+  | var v =>
+      rw [rowPolynomial, MvPolynomial.eval_X]
+      change ofK (row[physicalColumn table v.index]?.getD 0) =
+        ofK ((witness.environment (tableOpcode table) row).get v.index)
+      fin_cases table <;> rfl
+  | const value => exact MvPolynomial.eval_C _
+  | add left right left_ih right_ih =>
+      rw [rowPolynomial, MvPolynomial.eval_add, left_ih, right_ih]
+      exact (ofK_add _ _).symm
+  | mul left right left_ih right_ih =>
+      rw [rowPolynomial, MvPolynomial.eval_mul, left_ih, right_ih]
+      exact (ofK_mul _ _).symm
+
+/-- Instruction rows use explicit bus interactions and have no Clean lookup assumptions. -/
+theorem opcode_lookups_nil (opcode : Opcode) : (opcodeOperations opcode).lookups = [] := by
+  cases opcode <;> rfl
+
+/-- Boolean-row riders imply all executed row constraints with the physical column routing. -/
+theorem riders_tableConstraints {prog : Program} (layout : Layout) (q : Stack prog)
+    (fits : q.Fits layout) (riders : GrandProduct.RidersZero layout q) :
+    q.execution.TableConstraints := by
+  have rows (table : Fin 6) (row : Array K)
+      (member : row ∈ q.execution.rows (tableOpcode table)) :
+      row.size = opcodeWidth (tableOpcode table) ∧
+        (opcodeOperations (tableOpcode table)).ConstraintsHold
+          (q.execution.environment (tableOpcode table) row) := by
+    have padded : row ∈ q.rows table := List.mem_append_left _ member
+    refine ⟨(fits.2.2.2 table).2.2 row padded, ?_, ?_⟩
+    · intro expression member
+      obtain ⟨index, bound, equal⟩ := List.mem_iff_getElem.mp padded
+      have index_bound : index < 2 ^ layout.height table := by
+        rw [← (fits.2.2.2 table).2.1]
+        exact bound
+      have zero := riders table (rowPolynomial table expression)
+        (List.mem_map.mpr ⟨expression, member, rfl⟩) ⟨index, index_bound⟩
+      simp only [List.getElem?_eq_getElem bound, Option.getD_some, equal] at zero
+      rw [rowPolynomial_eval] at zero
+      exact ofK_injective (zero.trans (map_zero (algebraMap K E)).symm)
+    · rw [opcode_lookups_nil]
+      exact fun _ member => False.elim (List.not_mem_nil member)
+  intro opcode
+  cases opcode
+  · exact rows 0
+  · exact rows 1
+  · exact rows 2
+  · exact rows 3
+  · exact rows 4
+  · exact rows 5
+
 /-- The retained stack obligation supplies every field of the semantic arithmetization relation. -/
 theorem stackValid_satisfiedBy {prog : Program} {layout : Layout} {M p : ℕ}
     (stack : StackLayout prog layout M p) (input : PublicInput) (q : Whir.Table K M)
-    (valid : StackValid stack input q) : SatisfiedBy prog input (stack.interpret q).execution := by sorry
+    (valid : StackValid stack input q) : SatisfiedBy prog input (stack.interpret q).execution where
+  constraints := riders_tableConstraints layout (stack.interpret q) valid.1.1 valid.1.2.2.2
+  balanced := valid.1.2.1
+  counts := valid.1.2.2.1
+  caps := Stack.caps valid.1.1
+  keccak := stack.keccak_semantics q valid.2.2
+  boundary := valid.2.1
 
 end
 end LeanVmSecurity.Compose

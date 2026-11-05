@@ -431,6 +431,160 @@ def boundExtractor {W : Type} (fixed : W) {tree : Oracle.TypeTree} (labels : Lab
   (retained (map (fun predicate witness => witness = fixed ∧ predicate witness) labels)).changeInputState
     (bound fixed (input labels)) (Equiv.refl W)
 
+/-- The predicate reached by the actual public messages and oracle payloads. -/
+def terminalPredicate {W : Type} : {tree : Oracle.TypeTree} →
+    Labels W tree → tree.ExecutionPath → W → Prop
+  | .done, labels, _ => labels
+  | .public _ _, labels, path => terminalPredicate (labels.2 path.1) path.2
+  | .oracle _ _, labels, path => terminalPredicate (labels.2 path.1) path.2
+
+/-- Retained terminal carriers are identified by identity at every authored step. -/
+def retainedTerminalEquiv {W : Type} : {tree : Oracle.TypeTree} → (labels : Labels W tree) →
+    (path : tree.ExecutionPath) → ((retained labels).terminalState path).Witness ≃ W
+  | .done, _, _ => Equiv.refl W
+  | .public _ _, labels, path => retainedTerminalEquiv (labels.2 path.1) path.2
+  | .oracle _ _, labels, path => retainedTerminalEquiv (labels.2 path.1) path.2
+
+/-- The retained terminal predicate is the predicate selected by the actual path. -/
+theorem retained_terminal_holds {W : Type} : {tree : Oracle.TypeTree} →
+    (labels : Labels W tree) → (path : tree.ExecutionPath) →
+    (witness : ((retained labels).terminalState path).Witness) →
+    ((retained labels).terminalState path).holds witness ↔
+      terminalPredicate labels path (retainedTerminalEquiv labels path witness)
+  | .done, _, _, _ => Iff.rfl
+  | .public _ _, labels, path, witness => retained_terminal_holds (labels.2 path.1) path.2 witness
+  | .oracle _ _, labels, path, witness => retained_terminal_holds (labels.2 path.1) path.2 witness
+
+/-- All retained backward maps preserve the exact terminal object. -/
+theorem retained_extractWitness {W : Type} : {tree : Oracle.TypeTree} →
+    (labels : Labels W tree) → (path : tree.ExecutionPath) →
+    (witness : ((retained labels).terminalState path).Witness) →
+    (retained labels).extractWitness path witness = retainedTerminalEquiv labels path witness
+  | .done, _, _, _ => rfl
+  | .public _ _, labels, path, witness => retained_extractWitness (labels.2 path.1) path.2 witness
+  | .oracle _ _, labels, path, witness => retained_extractWitness (labels.2 path.1) path.2 witness
+
+/-- Mapping predicates commutes with selecting the root predicate. -/
+theorem input_map {W : Type} (f : (W → Prop) → W → Prop)
+    {tree : Oracle.TypeTree} (labels : Labels W tree) : input (map f labels) = f (input labels) := by
+  cases tree using Oracle.TypeTree.casesOn <;> rfl
+
+/-- Mapping predicates commutes with selecting the terminal predicate. -/
+theorem terminalPredicate_map {W : Type} (f : (W → Prop) → W → Prop) :
+    {tree : Oracle.TypeTree} → (labels : Labels W tree) → (path : tree.ExecutionPath) →
+    terminalPredicate (map f labels) path = f (terminalPredicate labels path)
+  | .done, _, _ => rfl
+  | .public _ _, labels, path => terminalPredicate_map f (labels.2 path.1) path.2
+  | .oracle _ _, labels, path => terminalPredicate_map f (labels.2 path.1) path.2
+
+/-- Canonical carrier identification for the equality-bound retained extractor. -/
+def boundTerminalEquiv {W : Type} (fixed : W) {tree : Oracle.TypeTree}
+    (labels : Labels W tree) (path : tree.ExecutionPath) :
+    ((boundExtractor fixed labels).terminalState path).Witness ≃ W :=
+  (RoundExtractor.terminalWitnessEquiv
+    (retained (map (fun predicate witness => witness = fixed ∧ predicate witness) labels))
+    (bound fixed (input labels)) (Equiv.refl W) path).trans (retainedTerminalEquiv _ path)
+
+/-- Equality binding remains conjoined to the actual terminal predicate. -/
+theorem bound_terminal_holds {W : Type} (fixed : W) {tree : Oracle.TypeTree}
+    (labels : Labels W tree) (path : tree.ExecutionPath)
+    (witness : ((boundExtractor fixed labels).terminalState path).Witness) :
+    ((boundExtractor fixed labels).terminalState path).holds witness ↔
+      boundTerminalEquiv fixed labels path witness = fixed ∧
+        terminalPredicate labels path (boundTerminalEquiv fixed labels path witness) := by
+  exact (RoundExtractor.terminalKnowledge_changeInputState
+    (retained (map (fun predicate witness => witness = fixed ∧ predicate witness) labels))
+    (bound fixed (input labels)) (Equiv.refl W)
+    (fun witness => by rw [input_map]; exact Iff.rfl) path witness).trans
+    ((retained_terminal_holds _ path _).trans (by rw [terminalPredicate_map]; exact Iff.rfl))
+
+/-- Equality binding changes no complete backward map. -/
+theorem bound_extractWitness {W : Type} (fixed : W) {tree : Oracle.TypeTree}
+    (labels : Labels W tree) (path : tree.ExecutionPath)
+    (witness : ((boundExtractor fixed labels).terminalState path).Witness) :
+    (boundExtractor fixed labels).extractWitness path witness =
+      boundTerminalEquiv fixed labels path witness :=
+  (RoundExtractor.extractWitness_changeInputState
+    (retained (map (fun predicate witness => witness = fixed ∧ predicate witness) labels))
+    (bound fixed (input labels)) (Equiv.refl W) path witness).trans
+    (retained_extractWitness _ path _)
+
+/-- The actual appended path ends in the suffix selected by its concrete split. -/
+theorem append_terminalState {tree : Oracle.TypeTree} {state : KnowledgeState.{w}}
+    (first : RoundExtractor tree state) (suffix : tree.BranchPath → Oracle.TypeTree)
+    (second : (path : tree.ExecutionPath) → RoundExtractor (suffix path.toBranchPath)
+      (first.terminalState path))
+    (full : TypeTree.ExecutionPath (PFunctor.FreeM.append tree suffix)) :
+    (first.append suffix second).terminalState full =
+      ((second (PathAlong.split TypeTree.runtimeLens tree suffix full).1).terminalState
+        (PathAlong.split TypeTree.runtimeLens tree suffix full).2) :=
+  (congrArg (first.append suffix second).terminalState
+    (PathAlong.append_split TypeTree.runtimeLens tree suffix full).symm).trans
+      (RoundExtractor.terminalState_append first suffix second _ _)
+
+/-- The appended terminal carrier is the concrete suffix terminal carrier, with its named transport. -/
+def appendTerminalEquiv {tree : Oracle.TypeTree} {state : KnowledgeState.{w}}
+    (first : RoundExtractor tree state) (suffix : tree.BranchPath → Oracle.TypeTree)
+    (second : (path : tree.ExecutionPath) → RoundExtractor (suffix path.toBranchPath)
+      (first.terminalState path))
+    (full : TypeTree.ExecutionPath (PFunctor.FreeM.append tree suffix)) :
+    ((first.append suffix second).terminalState full).Witness ≃
+      ((second (PathAlong.split TypeTree.runtimeLens tree suffix full).1).terminalState
+        (PathAlong.split TypeTree.runtimeLens tree suffix full).2).Witness :=
+  Equiv.cast (congrArg KnowledgeState.Witness (append_terminalState first suffix second full))
+
+/-- Appending keeps exactly the terminal knowledge of the actual suffix. -/
+theorem append_terminal_holds {tree : Oracle.TypeTree} {state : KnowledgeState.{w}}
+    (first : RoundExtractor tree state) (suffix : tree.BranchPath → Oracle.TypeTree)
+    (second : (path : tree.ExecutionPath) → RoundExtractor (suffix path.toBranchPath)
+      (first.terminalState path))
+    (full : TypeTree.ExecutionPath (PFunctor.FreeM.append tree suffix))
+    (witness : ((first.append suffix second).terminalState full).Witness) :
+    ((first.append suffix second).terminalState full).holds witness ↔
+      ((second (PathAlong.split TypeTree.runtimeLens tree suffix full).1).terminalState
+        (PathAlong.split TypeTree.runtimeLens tree suffix full).2).holds
+          (appendTerminalEquiv first suffix second full witness) := by
+  have law (a b : KnowledgeState.{w}) (equal : a = b) (value : a.Witness) :
+      a.holds value ↔ b.holds (cast (congrArg KnowledgeState.Witness equal) value) := by
+    cases equal
+    exact Iff.rfl
+  exact law _ _ (append_terminalState first suffix second full) witness
+
+/-- Reindexing an actual path transports its supplied witness without changing extraction. -/
+theorem extractWitness_cast_path {tree : Oracle.TypeTree} {state : KnowledgeState.{w}}
+    (extractor : RoundExtractor tree state) (path other : tree.ExecutionPath) (equal : path = other)
+    (witness : (extractor.terminalState path).Witness) :
+    extractor.extractWitness other
+      (cast (congrArg (fun p => (extractor.terminalState p).Witness) equal) witness) =
+        extractor.extractWitness path witness := by
+  cases equal
+  rfl
+
+/-- The complete extractor on a split appended path applies exactly the suffix and then the prefix maps. -/
+theorem append_extractWitness {tree : Oracle.TypeTree} {state : KnowledgeState.{w}}
+    (first : RoundExtractor tree state) (suffix : tree.BranchPath → Oracle.TypeTree)
+    (second : (path : tree.ExecutionPath) → RoundExtractor (suffix path.toBranchPath)
+      (first.terminalState path))
+    (full : TypeTree.ExecutionPath (PFunctor.FreeM.append tree suffix))
+    (witness : ((first.append suffix second).terminalState full).Witness) :
+    (first.append suffix second).extractWitness full witness =
+      first.extractWitness (PathAlong.split TypeTree.runtimeLens tree suffix full).1
+        ((second (PathAlong.split TypeTree.runtimeLens tree suffix full).1).extractWitness
+          (PathAlong.split TypeTree.runtimeLens tree suffix full).2
+          (appendTerminalEquiv first suffix second full witness)) := by
+  let parts := PathAlong.split TypeTree.runtimeLens tree suffix full
+  have joined := PathAlong.append_split TypeTree.runtimeLens tree suffix full
+  have law := RoundExtractor.extractWitness_append first suffix second parts.1 parts.2
+    (appendTerminalEquiv first suffix second full witness)
+  have cast_equal :
+      (RoundExtractor.terminalState_append first suffix second parts.1 parts.2).symm ▸
+        (appendTerminalEquiv first suffix second full witness) =
+      cast (congrArg (fun p => ((first.append suffix second).terminalState p).Witness)
+        joined.symm) witness := by
+    simp only [appendTerminalEquiv, Equiv.cast_apply, eqRec_eq_cast, cast_cast]
+  rw [cast_equal, extractWitness_cast_path _ _ _ joined.symm] at law
+  exact law
+
 /-- A fresh evaluation separates every pair in a prefix-fixed list only outside the pair-collision event. An answer chosen after the point does not single out a reference candidate. -/
 def PairCollision {W Point Value : Type} (candidates : Finset W)
     (evaluate : W → Point → Value) (point : Point) : Prop :=
