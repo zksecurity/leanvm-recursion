@@ -13,5 +13,6 @@ public import LeanVmSecurity.Pcs.Decoder
 public import LeanVmSecurity.Pcs.ClassicalDecoder
 public import LeanVmSecurity.Protocol.Bus
 public import LeanVmSecurity.Protocol.TableSumcheck
+public import LeanVmSecurity.Compose.Certificate
 
 /-! Formal semantics and executable fixed-image checking for the binary-field, Keccak leanVM. -/

@@ -40,3 +40,7 @@ LeanerVM/Protocol/Fingerprint.lean, Bus.lean, BusSecurity.lean,
 ToArkLib/GrandProduct.lean, GrandProductSecurity.lean, and TableSumcheck.lean.
 Their protocol layout follows leanEthereum/leanMultisig revision
 9d8bce818aa7c7e18e67026e522a9b1539d0a57d, sections 5, 6, and 8.5.
+
+The one-level protocol composition under LeanVmSecurity/Compose follows
+leanEthereum/leanMultisig revision 9d8bce818aa7c7e18e67026e522a9b1539d0a57d,
+sections 4 and 8.5 and annexes A, B, and C, under Apache License 2.0.

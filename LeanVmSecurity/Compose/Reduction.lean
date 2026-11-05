@@ -1,0 +1,163 @@
+/-
+Copyright (c) 2026 zkSecurity.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
+module
+
+public import LeanVmSecurity.Compose.ListLift
+public import LeanVmSecurity.Protocol.Retained
+
+/-! Retained-carrier reductions with explicit terminal problems and ArkLib sequential composition. -/
+
+@[expose] public section
+
+namespace LeanVmSecurity.Compose
+
+open Interaction Interaction.Oracle Interaction.Oracle.Security PFunctor.FreeM
+
+noncomputable section
+
+/-- Constant-shape dependent append retains both role and oracle-interface decorations. -/
+def appendProtocol (first second : Protocol) : Protocol :=
+  ⟨PFunctor.FreeM.append first.tree (fun _ => second.tree),
+    Displayed.Decoration.append first.roles (fun _ => second.roles),
+    Displayed.Decoration.append first.oracles (fun _ => second.oracles)⟩
+
+/-- Split an actual appended execution, retaining concrete oracle payloads. -/
+def splitPath (first second : Protocol)
+    (path : (appendProtocol first second).tree.ExecutionPath) :
+    first.tree.ExecutionPath × second.tree.ExecutionPath :=
+  let parts := PathAlong.split TypeTree.runtimeLens first.tree (fun _ => second.tree) path
+  (parts.1, parts.2)
+
+/-- A closed endpoint problem over the actual retained object. -/
+def endpointProblem (W A : Type) (fixed : W) (relation : A → W → Prop) :
+    Problem (⟨fun _ : Unit => A⟩ : ClaimFamily Unit) where
+  Witness _ _ := W
+  admissible _ _ := True
+  rel _ claim witness := witness = fixed ∧ relation claim witness
+  rel_admissible := by sorry
+
+/-- An authored reduction together with its fixed-object certificate and named endpoint identification. Its output is read from the actual path, never supplied by an accepting-witness oracle. -/
+structure Reduction (protocol : Protocol) (W A : Type) where
+  /-- Input predicate on the retained object. -/
+  input : W → Prop
+  /-- Concrete public endpoint parser. -/
+  output : protocol.tree.ExecutionPath → A
+  /-- Obligations transferred to the following reduction. -/
+  relation : A → W → Prop
+  /-- Fixed-object certificates for every candidate, including candidates outside the proximity list. -/
+  certificate : (fixed : W) → KnowledgeCertificate protocol.tree protocol.roles
+    (ListLift.bound fixed input)
+  /-- The exact carrier and relation of every authored endpoint. -/
+  terminal : (fixed : W) → TerminalRelation (certificate fixed).extractor
+    (endpointProblem W A fixed relation) (fun _ => ()) output
+  /-- Common authored samplers and errors. -/
+  challenges : RoundExtractor.ChallengeSchedule protocol.tree protocol.roles
+  /-- The common schedule is independent of the candidate. -/
+  schedule_eq : ∀ fixed, (certificate fixed).challenges = challenges
+
+/-- Canonical terminal-carrier identification for untagged identity maps. -/
+def retainedEquiv {W : Type} : {tree : Oracle.TypeTree} → (labels : ListLift.Labels W tree) →
+    (path : tree.ExecutionPath) → ((ListLift.retained labels).terminalState path).Witness ≃ W
+  | .done, _, _ => Equiv.refl W
+  | .public _ _, labels, path => retainedEquiv (labels.2 path.1) path.2
+  | .oracle _ _, labels, path => retainedEquiv (labels.2 path.1) path.2
+
+/-- The authored terminal predicate agrees with the parsed endpoint on the same retained object. -/
+def EndpointLaw {W A : Type} (protocol : Protocol) (labels : ListLift.Labels W protocol.tree)
+    (output : protocol.tree.ExecutionPath → A) (relation : A → W → Prop) : Prop :=
+  ∀ fixed path witness,
+      ((ListLift.boundExtractor fixed labels).terminalState path).holds witness ↔
+        (endpointProblem W A fixed relation).rel () (output path)
+          ((retainedEquiv
+            (ListLift.map (fun predicate witness => witness = fixed ∧ predicate witness) labels)
+            path) ((RoundExtractor.terminalWitnessEquiv
+              (ListLift.retained (ListLift.map (fun predicate witness => witness = fixed ∧ predicate witness)
+                labels)) (ListLift.bound fixed (ListLift.input labels)) (Equiv.refl W) path) witness))
+
+/-- Author a reduction with concrete identity maps; its proof obligations are the prover laws, local bounds, and endpoint interpretation. -/
+def reduction {W A : Type} (protocol : Protocol) (labels : ListLift.Labels W protocol.tree)
+    (output : protocol.tree.ExecutionPath → A) (relation : A → W → Prop)
+    (challenges : RoundExtractor.ChallengeSchedule protocol.tree protocol.roles)
+    (preserving : ∀ fixed, (ListLift.boundExtractor fixed labels).IsProverPreserving protocol.roles)
+    (bounded : ∀ fixed, (ListLift.boundExtractor fixed labels).IsLocallyBounded
+      protocol.roles challenges)
+    (endpoint : EndpointLaw protocol labels output relation) :
+    Reduction protocol W A where
+  input := ListLift.input labels
+  output := output
+  relation := relation
+  certificate fixed := {
+    extractor := ListLift.boundExtractor fixed labels
+    challenges := challenges
+    prover_preserving := preserving fixed
+    local_bound := bounded fixed }
+  terminal fixed := {
+    witnessEquiv := fun path =>
+      (RoundExtractor.terminalWitnessEquiv
+        (ListLift.retained (ListLift.map (fun predicate witness => witness = fixed ∧ predicate witness)
+          labels)) (ListLift.bound fixed (ListLift.input labels)) (Equiv.refl W) path).trans
+        (retainedEquiv _ path)
+    knowledge_iff := endpoint fixed }
+  challenges := challenges
+  schedule_eq := by sorry
+
+/-- Transfer the laws of an existing component certificate to its physical retained carrier, framing or restricting its prefixes as needed. The source certificate's actual proof fields discharge the transport premises. -/
+def componentReduction {W A : Type} (protocol : Protocol)
+    (labels : ListLift.Labels W protocol.tree)
+    (output : protocol.tree.ExecutionPath → A) (relation : A → W → Prop)
+    (challenges : RoundExtractor.ChallengeSchedule protocol.tree protocol.roles)
+    {sourceTree : Oracle.TypeTree} {sourceRoles : sourceTree.RoleDecoration}
+    {sourceStates : W → KnowledgeState}
+    (source : ∀ fixed, KnowledgeCertificate sourceTree sourceRoles (sourceStates fixed))
+    (transport : ∀ fixed,
+      (source fixed).extractor.IsProverPreserving sourceRoles →
+      (source fixed).extractor.IsLocallyBounded sourceRoles (source fixed).challenges →
+      (ListLift.boundExtractor fixed labels).IsProverPreserving protocol.roles ∧
+      (ListLift.boundExtractor fixed labels).IsLocallyBounded protocol.roles challenges)
+    (endpoint : EndpointLaw protocol labels output relation) : Reduction protocol W A :=
+  reduction protocol labels output relation challenges
+    (fun fixed => (transport fixed (source fixed).prover_preserving (source fixed).local_bound).1)
+    (fun fixed => (transport fixed (source fixed).prover_preserving (source fixed).local_bound).2)
+    endpoint
+
+/-- Sequentially compose at the actual first-stage endpoint. The suffix input law is required on every endpoint, even one that is false or rejected. -/
+def Reduction.then {P Q : Protocol} {W A B : Type} (first : Reduction P W A)
+    (second : A → Reduction Q W B)
+    (seam : ∀ claim witness, (second claim).input witness ↔ first.relation claim witness) :
+    Reduction (appendProtocol P Q) W (A × B) := by
+  let suffix := fun _ : P.tree.BranchPath => Q.tree
+  let secondCert := fun (fixed : W) (path : P.tree.ExecutionPath) =>
+    ((second (first.output path)).certificate fixed).changeInputState
+      (KnowledgeState.ofProblem (endpointProblem W A fixed first.relation) () (first.output path))
+      (Equiv.refl W) (by sorry)
+  let cert := fun fixed => KnowledgeCertificate.sequential (first.certificate fixed) suffix
+    (fun _ => Q.roles) (endpointProblem W A fixed first.relation) (fun _ => ()) first.output
+    (first.terminal fixed) (secondCert fixed)
+  let finalRel := fun (claim : A × B) (witness : W) =>
+    (second claim.1).relation claim.2 witness
+  exact {
+    input := first.input
+    output := fun path => let parts := splitPath P Q path
+                          (first.output parts.1, (second (first.output parts.1)).output parts.2)
+    relation := finalRel
+    certificate := cert
+    terminal := by
+      intro fixed
+      exact KnowledgeCertificate.sequentialTerminalRelation (first.certificate fixed) suffix
+        (fun _ => Q.roles) (endpointProblem W A fixed first.relation) (fun _ => ()) first.output
+        (first.terminal fixed) (secondCert fixed) (endpointProblem W (A × B) fixed finalRel)
+        (fun _ _ => ()) (fun path rest =>
+          (first.output path, (second (first.output path)).output rest))
+        (fun path => {
+          witnessEquiv :=
+            (((second (first.output path)).terminal fixed).changeInputState
+              (KnowledgeState.ofProblem (endpointProblem W A fixed first.relation) ()
+                (first.output path)) (Equiv.refl W) (by sorry)).witnessEquiv
+          knowledge_iff := by sorry })
+    challenges := RoundExtractor.appendSchedule suffix P.roles (fun _ => Q.roles)
+      first.challenges (fun path => (second (first.output path)).challenges)
+    schedule_eq := by sorry }
+end
+end LeanVmSecurity.Compose

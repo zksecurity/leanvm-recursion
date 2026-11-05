@@ -1,0 +1,280 @@
+/-
+Copyright (c) 2026 zkSecurity.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
+module
+
+public import LeanVmSecurity.Compose.Protocol
+public import LeanVmSecurity.Compose.Errors
+
+set_option smartUnfolding false
+set_option maxRecDepth 8192
+set_option maxHeartbeats 1600000
+set_option autoImplicit false
+
+/-! One-level ideal-oracle knowledge extraction. The first message fixes the received RS word and its proximity list. Every outer challenge pays the initial-list union bound. The actual WHIR certificate supplies the terminal witness and its own level-local list-lifting errors. -/
+
+@[expose] public section
+
+namespace LeanVmSecurity.Compose
+
+open LeanVmSecurity.Field LeanVmSecurity.Semantics LeanVmSecurity.Arithmetization
+open LeanVmSecurity.Protocol
+open Interaction Interaction.Oracle Interaction.Oracle.Security OracleComp
+
+attribute [local irreducible] outerReduction
+
+noncomputable section
+
+/-- The prefix-fixed initial list, read from exactly the decoder used by WHIR. -/
+def candidates : {vars : ℕ} → (schedule : Whir.Schedule K vars) → Whir.InitialDecoder schedule →
+    Whir.oracleMessage K schedule → Finset (Whir.Table K vars)
+  | _, .last _ _ _ _, decoder, word => (decoder.decode word).toFinset
+  | _, .more _ _ _ _, decoder, word => (decoder.decode word).toFinset
+
+/-- The initial inverse-rate exponent announced before commitment. -/
+def initialRate : {vars : ℕ} → Whir.Schedule K vars → ℕ
+  | _, .last _ _ encoding _ => encoding.rate
+  | _, .more _ encoding _ _ => encoding.rate
+
+/-- Decoder correctness bounds the finite candidate set by the exact real Johnson expression. -/
+theorem candidates_card_le {vars : ℕ} (schedule : Whir.Schedule K vars)
+    (security : Whir.SecurityParameters schedule) (decoder : Whir.InitialDecoder schedule)
+    (correct : Whir.InitialDecoder.Correct decoder security) (word : Whir.oracleMessage K schedule) :
+    ((candidates schedule decoder word).card : ℝ) ≤ initialListBound schedule security := by sorry
+
+/-- Decoder coverage identifies proximity without assuming a unique committed polynomial. -/
+theorem candidates_mem_iff {vars : ℕ} (schedule : Whir.Schedule K vars)
+    (security : Whir.SecurityParameters schedule) (decoder : Whir.InitialDecoder schedule)
+    (correct : Whir.InitialDecoder.Correct decoder security) (word : Whir.oracleMessage K schedule)
+    (claims : List (Whir.Claim E vars)) (q : Whir.Table K vars) :
+    (Whir.openingState (algebraMap K E) schedule security word claims).holds q ↔
+      q ∈ candidates schedule decoder word ∧
+        ∀ claim ∈ claims, claim.Holds (fun u => ofK (q u)) := by sorry
+
+/-- The initial Johnson bound is nonnegative for valid encoded schedules. -/
+theorem initialListBound_nonneg {vars : ℕ} (schedule : Whir.Schedule K vars)
+    (security : Whir.SecurityParameters schedule) (valid : schedule.Valid (algebraMap K E) security) :
+    0 ≤ initialListBound schedule security := by sorry
+
+/-- A genuinely fresh full-stack point separates an arbitrary list at the exact pair-union cost. The answer may be chosen after the point, so no distinguished reference candidate is available. -/
+theorem fullStack_pairCollision_le (vars : ℕ) (list : Finset (Whir.Table K vars)) :
+    Pr{let point ← ($ᵗ (Fin vars → E))}[
+      ListLift.PairCollision list (fun q point => Whir.mle (fun u => ofK (q u)) point) point] ≤
+      ((Nat.choose list.card 2 * vars : ℕ) : ENNReal) / Fintype.card E := by sorry
+
+/-- The outer protocol starts with the bus fingerprint draw. -/
+theorem outer_ne_done (prog : Program) (layout : Layout) (packs : ℕ) :
+    (outerProtocol prog layout packs).tree ≠ .done := by sorry
+
+/-- WHIR starts with the one batching draw of the outer claim pool. -/
+theorem opening_ne_done {vars : ℕ} (schedule : Whir.Schedule K vars) :
+    (Whir.opening E schedule).tree ≠ .done := by sorry
+
+/-- Parameters for one fixed public setup; rate/layout cap checks precede the commitment. Structural stack integration and decoder correctness are explicit premises. -/
+structure Parameters (prog : Program) (input : PublicInput) (vars packs : ℕ) where
+  /-- Announced and checked memory/row layout. -/
+  layout : Layout
+  /-- Physical stack and Keccak layout, including selector correctness. -/
+  stack : StackLayout prog layout vars packs
+  /-- The nonempty encoded-level schedule followed by plaintext closing rounds. -/
+  schedule : Whir.Schedule K vars
+  /-- Exact Johnson slacks, one per level. -/
+  security : Whir.SecurityParameters schedule
+  /-- Encoding contracts and positive folding dimensions for the actual field embedding. -/
+  valid : schedule.Valid (algebraMap K E) security
+  /-- The setup's initial inverse-rate exponent is at most four; positivity is included in `valid`. -/
+  initialRate_le : initialRate schedule ≤ 4
+  /-- The named initial decoder. Its complexity is not bounded by this interface. -/
+  decoder : Whir.InitialDecoder schedule
+  /-- Exact initial list coverage, no duplicates, and the real list bound. -/
+  correct : Whir.InitialDecoder.Correct decoder security
+
+/-- The union of the composed fixed-candidate certificates, preserving each candidate's backward maps. -/
+def taggedOuter {prog : Program} {input : PublicInput} {M p : ℕ}
+    (params : Parameters prog input M p) (word : Whir.oracleMessage K params.schedule) :=
+  ListLift.certificate (candidates params.schedule params.decoder word)
+    (initialListBound params.schedule params.security)
+    (candidates_card_le params.schedule params.security params.decoder params.correct word)
+    (initialListBound_nonneg params.schedule params.security params.valid)
+    (outerReduction params.stack input).certificate (outerReduction params.stack input).challenges
+    (outerReduction params.stack input).schedule_eq
+
+/-- After the commitment, the root asserts that this member of the fixed proximity list satisfies the entire stack obligation. -/
+def committedState {prog : Program} {input : PublicInput} {M p : ℕ}
+    (params : Parameters prog input M p) (word : Whir.oracleMessage K params.schedule) :
+    KnowledgeState :=
+  ⟨Whir.Table K M, fun q => q ∈ candidates params.schedule params.decoder word ∧
+    (outerReduction params.stack input).input q⟩
+
+/-- Erase only the redundant root tag; the candidate tag is retained inside the outer backward maps. -/
+def outerCertificate {prog : Program} {input : PublicInput} {M p : ℕ}
+    (params : Parameters prog input M p) (word : Whir.oracleMessage K params.schedule) :
+    KnowledgeCertificate (outerProtocol prog params.layout p).tree
+      (outerProtocol prog params.layout p).roles (committedState params word) :=
+  ListLift.rebase (taggedOuter params word) (outer_ne_done prog params.layout p)
+    (committedState params word) (fun witness => witness.2) (by sorry)
+
+/-- The tagged outer endpoint contains the candidate index and that same physical witness; no new witness is chosen after a challenge. -/
+def outerTerminalEquiv {prog : Program} {input : PublicInput} {M p : ℕ}
+    (params : Parameters prog input M p) (word : Whir.oracleMessage K params.schedule)
+    (path : (outerProtocol prog params.layout p).tree.ExecutionPath) :
+    ((outerCertificate params word).extractor.terminalState path).Witness ≃
+      (Whir.Table K M × Whir.Table K M) :=
+  (ListLift.rebaseTerminalEquiv (target := committedState params word)
+    (outer_ne_done prog params.layout p) (taggedOuter params word).extractor
+    (fun witness => witness.2) path).trans
+    ((ListLift.terminalEquiv (candidates params.schedule params.decoder word)
+      (fun fixed => ((outerReduction params.stack input).certificate fixed).extractor) path).trans
+      (Equiv.sigmaEquivProdOfEquiv fun fixed =>
+        ((outerReduction params.stack input).terminal fixed).witnessEquiv path))
+
+/-- The actual WHIR certificate, framed by the public outer verifier checks. Its own first lambda is the stacking batch. -/
+def framedWhir {prog : Program} {input : PublicInput} {M p : ℕ}
+    (params : Parameters prog input M p) (word : Whir.oracleMessage K params.schedule)
+    (out : OuterOutput p) :
+    KnowledgeCertificate (Whir.opening E params.schedule).tree (Whir.opening E params.schedule).roles
+      (ListLift.frameState (publicAccepted params.stack out.1.1.1.2 out.1.2)
+        (Whir.openingState (algebraMap K E) params.schedule params.security word
+          (out.claims params.stack input))) :=
+  ListLift.frame
+    (Whir.certificate (algebraMap K E) params.schedule params.security params.valid word
+      (out.claims params.stack input) params.decoder params.correct)
+    (publicAccepted params.stack out.1.1.1.2 out.1.2)
+
+
+/-- The extracted WHIR polynomial lifts to its own index in the same prefix-fixed outer list, including the empty-list/rejection cases through a total map. -/
+def openingCertificate {prog : Program} {input : PublicInput} {M p : ℕ}
+    (params : Parameters prog input M p) (word : Whir.oracleMessage K params.schedule)
+    (path : (outerProtocol prog params.layout p).tree.ExecutionPath) :
+    KnowledgeCertificate (Whir.opening E params.schedule).tree (Whir.opening E params.schedule).roles
+      ((outerCertificate params word).extractor.terminalState path) :=
+  ListLift.rebase
+    (framedWhir params word ((outerReduction params.stack input).output path))
+    (opening_ne_done params.schedule) ((outerCertificate params word).extractor.terminalState path)
+    (fun q => (outerTerminalEquiv params word path).symm (q, q)) (by sorry)
+
+
+/-- Real WHIR opening appended to the list-lifted outer certificate at its actual endpoint. -/
+def committedCertificate {prog : Program} {input : PublicInput} {M p : ℕ}
+    (params : Parameters prog input M p) (word : Whir.oracleMessage K params.schedule) :
+    KnowledgeCertificate
+      (appendProtocol (outerProtocol prog params.layout p) (Whir.opening E params.schedule)).tree
+      (appendProtocol (outerProtocol prog params.layout p) (Whir.opening E params.schedule)).roles
+      (committedState params word) :=
+  (outerCertificate params word).append (fun _ => (Whir.opening E params.schedule).tree)
+    (fun _ => (Whir.opening E params.schedule).roles) (openingCertificate params word)
+
+/-- The full §8 ideal-oracle protocol: initial base-field RS oracle, all outer reductions, then WHIR. The statement and setup are parameters fixed before this tree. -/
+def protocol {prog : Program} {input : PublicInput} {M p : ℕ}
+    (params : Parameters prog input M p) : Protocol :=
+  .oracle (Whir.oracleMessage K params.schedule)
+    (appendProtocol (outerProtocol prog params.layout p) (Whir.opening E params.schedule))
+
+/-- Before commitment, a witness is the physical stack whose interpreted assignment the reductions certify. -/
+def inputState {prog : Program} {input : PublicInput} {M p : ℕ}
+    (params : Parameters prog input M p) : KnowledgeState :=
+  ⟨Whir.Table K M, (outerReduction params.stack input).input⟩
+
+/-- The composed input predicate is the full semantic stack obligation, including the public boundary and both Keccak segments. -/
+theorem inputState_iff {prog : Program} {input : PublicInput} {M p : ℕ}
+    (params : Parameters prog input M p) (q : Whir.Table K M) :
+    (inputState params).holds q ↔ StackValid params.stack input q := by sorry
+
+/-- One named one-level certificate, with total backward maps and the actual public-coin schedule. All phase-A proof fields are deferred. -/
+def certificate {prog : Program} {input : PublicInput} {M p : ℕ}
+    (params : Parameters prog input M p) :
+    KnowledgeCertificate (protocol params).tree (protocol params).roles (inputState params) where
+  extractor word := ⟨committedState params word, id, (committedCertificate params word).extractor⟩
+  challenges word := (committedCertificate params word).challenges
+  prover_preserving := by sorry
+  local_bound := by sorry
+
+/-- The entire authored schedule, independently expanded into the scaled outer schedule and WHIR's own level-local schedule. -/
+def challenges {prog : Program} {input : PublicInput} {M p : ℕ}
+    (params : Parameters prog input M p) :
+    RoundExtractor.ChallengeSchedule (protocol params).tree (protocol params).roles :=
+  fun _word => RoundExtractor.appendSchedule
+    (fun _ => (Whir.opening E params.schedule).tree)
+    (outerProtocol prog params.layout p).roles (fun _ => (Whir.opening E params.schedule).roles)
+    (ListLift.scale (outerProtocol prog params.layout p).roles
+      (initialListBound params.schedule params.security) (outerReduction params.stack input).challenges)
+    (fun path => Whir.challenges (E := E) params.schedule params.security
+      (((outerReduction params.stack input).output path).claims params.stack input).length)
+
+/-- The named certificate samples exactly the explicit outer-plus-WHIR challenge schedule. -/
+theorem certificate_challenges {prog : Program} {input : PublicInput} {M p : ℕ}
+    (params : Parameters prog input M p) : (certificate params).challenges = challenges params := by sorry
+
+/-- Concrete path parser for the outer endpoint and the WHIR suffix, after the initial oracle word. -/
+def executionParts {prog : Program} {input : PublicInput} {M p : ℕ}
+    (params : Parameters prog input M p) (path : (protocol params).tree.ExecutionPath) :=
+  splitPath (outerProtocol prog params.layout p) (Whir.opening E params.schedule) path.2
+
+/-- Acceptance checks only the actual public verifier equations and the real oracle-opening predicate. -/
+def Accepts {prog : Program} {input : PublicInput} {M p : ℕ}
+    (params : Parameters prog input M p) (path : (protocol params).tree.ExecutionPath) : Prop :=
+  let parts := executionParts params path
+  let out := (outerReduction params.stack input).output parts.1
+  publicAccepted params.stack out.1.1.1.2 out.1.2 ∧
+    Whir.accepts (algebraMap K E) params.schedule (fun x u => ofK (path.1 x u))
+      (out.claims params.stack input) parts.2 = true
+
+/-- Five bus boundaries, all physical table columns, three public limbs, one GKR word, and the switched claim. Rejected endpoints can only shorten this list. -/
+def openingClaimBound : ℕ :=
+  (((List.finRange 6).map fun table => opcodeWidth (tableOpcode table)).sum - 25) + 10
+
+/-- Every actual claim pool is bounded by the fixed layout-independent logical column count. -/
+theorem openingClaims_length_le {prog : Program} {input : PublicInput} {M p : ℕ}
+    (params : Parameters prog input M p) (path : (outerProtocol prog params.layout p).tree.ExecutionPath) :
+    (((outerReduction params.stack input).output path).claims params.stack input).length ≤
+      openingClaimBound := by sorry
+
+/-- The authored challenge schedule realizes the full error table, with no second initial-list multiplier on WHIR's internal errors. -/
+theorem knowledgeSoundness {prog : Program} {input : PublicInput} {M p : ℕ}
+    (params : Parameters prog input M p)
+    (prover : Retained.Strategy (protocol params).tree (protocol params).roles) :
+    Pr{let path ← Retained.play (protocol params).roles (certificate params).challenges prover}[
+      Retained.Failure (certificate params).extractor path] ≤
+      totalError prog params.layout p params.schedule params.security openingClaimBound := by sorry
+
+/-- Acceptance supplies terminal knowledge through WHIR; it does not select a stack satisfying the earlier reductions. -/
+theorem accepts_terminal {prog : Program} {input : PublicInput} {M p : ℕ}
+    (params : Parameters prog input M p) (path : (protocol params).tree.ExecutionPath)
+    (accepted : Accepts params path) :
+    ∃ witness, ((certificate params).extractor.terminalState path).holds witness := by sorry
+
+/-- The complete backward extractor recovers exactly the physical polynomial selected by the WHIR opening, with its outer candidate tag erased. -/
+theorem extract_eq_whir {prog : Program} {input : PublicInput} {M p : ℕ}
+    (params : Parameters prog input M p) (path : (protocol params).tree.ExecutionPath)
+    (witness : ((certificate params).extractor.terminalState path).Witness) :
+    ∃ terminal : ((framedWhir params path.1
+      ((outerReduction params.stack input).output (executionParts params path).1)).extractor.terminalState
+        (executionParts params path).2).Witness,
+      (certificate params).extractor.extractWitness path witness =
+        (framedWhir params path.1
+          ((outerReduction params.stack input).output (executionParts params path).1)).extractor.extractWitness
+            (executionParts params path).2 terminal := by sorry
+
+/-- Known terminal witnesses with no extraction-path bad challenge yield the arithmetization relation on that exact extracted stack. -/
+theorem extracted_satisfiedBy {prog : Program} {input : PublicInput} {M p : ℕ}
+    (params : Parameters prog input M p) (path : (protocol params).tree.ExecutionPath)
+    (witness : ((certificate params).extractor.terminalState path).Witness)
+    (terminal : ((certificate params).extractor.terminalState path).holds witness)
+    (good : ¬ (certificate params).extractor.BadChallengeOnPath (protocol params).roles path witness) :
+    SatisfiedBy prog input
+      (params.stack.interpret ((certificate params).extractor.extractWitness path witness)).execution := by sorry
+
+/-- The semantic corollary uses the existing constraints-to-execution theorem on the same extracted assignment. It is an ideal-oracle statement; Merkle, duplex/CI compilation, recursion and extractor costs remain separate. -/
+theorem extracted_execution {prog : Program} {input : PublicInput} {M p : ℕ}
+    (params : Parameters prog input M p) (bytecode : WellFormedBytecode prog)
+    (path : (protocol params).tree.ExecutionPath)
+    (witness : ((certificate params).extractor.terminalState path).Witness)
+    (terminal : ((certificate params).extractor.terminalState path).holds witness)
+    (good : ¬ (certificate params).extractor.BadChallengeOnPath (protocol params).roles path witness) :
+    ∃ trace : Trace prog, ValidExecution prog input trace ∧
+      AssignmentRepresents
+        (params.stack.interpret ((certificate params).extractor.extractWitness path witness)).execution trace := by sorry
+
+end
+end LeanVmSecurity.Compose
