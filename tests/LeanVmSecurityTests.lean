@@ -6,6 +6,7 @@ module
 
 public import LeanVmSecurity
 public import LeanVmSecurityTests.Arithmetization
+public import LeanVmSecurityTests.Transcript
 meta import LeanVmSecurity
 
 /-!
