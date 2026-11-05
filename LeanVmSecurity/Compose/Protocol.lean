@@ -5,7 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import LeanVmSecurity.Compose.PublicInput
-public import LeanVmSecurity.Compose.GkrEncoding
+public import LeanVmSecurity.Compose.TableEndpoint
 
 set_option Elab.async false
 set_option smartUnfolding false
@@ -44,149 +44,6 @@ where
     | .message _ :: rest => ⟨PUnit.unit, fun _ => noOracles rest⟩
     | .challenge _ :: rest => ⟨PUnit.unit, fun _ => noOracles rest⟩
 
-/-- Bus and table aborts remain explicit in every subsequent predicate. -/
-abbrev TableOutput := Option TableSumcheck.Output
-
-/-- Locate the known Keccak column in the parsed table's fixed-width column list. The zero defaults only totalize rejected or malformed authored endpoints. -/
-def tableColumn (out : TableOutput) (column : ℕ) : Option ColumnClaim := do
-  let out ← out
-  out.columns.find? fun claim => match claim.column with
-    | .table table c => table.val == 5 && c == column
-    | .boundary _ => false
-
-/-- The table phase's existing Keccak point, without sampling a replacement. -/
-def instancePoint (packs : ℕ) (out : TableOutput) : Fin (packs + 4) → E :=
-  fun i => ((tableColumn out 0).map ColumnClaim.point).getD [] |>.getD i.val 0
-
-/-- The fixed public output-lane values are those sent by the table phase. -/
-def outputValues (out : TableOutput) (lane : Fin 25) : E :=
-  ((tableColumn out (90 + lane.val)).map ColumnClaim.value).getD 0
-
-/-- A constant table with the public output evaluations; GKR uses it only at the already-fixed instance point. -/
-def outputTable (packs : ℕ) (out : TableOutput) : Fin (2 ^ (packs + 4)) → Fin 25 → E :=
-  fun _ lane => outputValues out lane
-
-/-- The existing column claim pool, retaining source order and appending the public-input claims. -/
-def columnPool (prog : Program) (layout : Layout) (input : PublicInput)
-    (out : TableOutput) (publicPoint : Option E) : List ColumnClaim :=
-  match out with
-  | none => []
-  | some out => out.bus.claims prog layout ++ out.columns ++
-      match publicPoint with | none => [] | some r => publicInputClaims layout input r
-
-/-- Public shape/check flags and every actual committed-column claim. Virtual output values are consumed by GKR. -/
-def pooled {prog : Program} {layout : Layout} {M p : ℕ}
-    (stack : StackLayout prog layout M p) (input : PublicInput)
-    (out : TableOutput) (publicPoint : Option E) (q : Whir.Table K M) : Prop :=
-  match out with
-  | none => False
-  | some out => out.active = true ∧ (stack.interpret q).Fits layout ∧
-      out.bus.point.length = layout.busDepth prog ∧
-      (∀ claim ∈ columnPool prog layout input (some out) publicPoint,
-        ¬ virtualOutput claim → claim.Holds (stack.interpret q) layout)
-
-/-- The GKR residual before segment/lane batching, evaluated at the recycled instance point. -/
-def initialPoint {p : ℕ} (point : Fin (p + 4) → E) (rest : Fin 6 → E) : Fin (p + 10) → E :=
-  fun i => if h : i.val < p + 4 then point ⟨i.val, h⟩ else rest ⟨i.val - (p + 4), by omega⟩
-
-/-- The GKR residual before segment/lane batching, evaluated at the recycled instance point. -/
-def keccakStart {prog : Program} {layout : Layout} {M p : ℕ}
-    (stack : StackLayout prog layout M p) (out : TableOutput) (q : Whir.Table K M) : Prop :=
-  ∀ rest : Fin 6 → E, Keccak.Gkr.initialIdentity (ofK g) (outputTable p out)
-    (stack.bits q) (initialPoint (instancePoint p out) rest)
-
-/-- The Keccak discrepancy is restricted on the same descending-coordinate draws as the table sumcheck. Its individual degree is one; it is not tested at an independent point. -/
-def keccakRider {prog : Program} {layout : Layout} {M p : ℕ}
-    (stack : StackLayout prog layout M p) (draws : List E) (q : Whir.Table K M) : Prop :=
-  ∀ point : Fin (p + 4) → E,
-    (∀ i, layout.maxHeight - 1 - i.val < draws.length →
-      point i = draws.getD (layout.maxHeight - 1 - i.val) 0) →
-    ∀ rest : Fin 6 → E, Keccak.Gkr.initialIdentity (ofK g) (stack.outputs q)
-      (stack.bits q) (initialPoint point rest)
-
-/-- The table draws fix exactly their existing descending instance coordinates. -/
-def riderFixed (layout : Layout) (packs : ℕ) (draws : List E) : Fin (packs + 10) → Option E :=
-  fun coordinate => if coordinate.val < packs + 4 ∧
-    layout.maxHeight - 1 - coordinate.val < draws.length then
-      some (draws.getD (layout.maxHeight - 1 - coordinate.val) 0) else none
-
-/-- Every full GKR point decomposes into its instance and six segment/lane coordinates. -/
-theorem initialPoint_decompose {p : ℕ} (full : Fin (p + 10) → E) :
-    initialPoint (fun i => full ⟨i.val, by omega⟩)
-      (fun i => full ⟨p + 4 + i.val, by omega⟩) = full := by
-  funext i
-  simp only [initialPoint]
-  split
-  · rfl
-  · apply congrArg full
-    apply Fin.ext
-    dsimp only
-    omega
-
-/-- The Keccak rider is a restriction of the fixed multilinear discrepancy table. -/
-theorem keccakRider_iff_zeroOn {prog : Program} {layout : Layout} {M p : ℕ}
-    (stack : StackLayout prog layout M p) (draws : List E) (q : Whir.Table K M) :
-    keccakRider stack draws q ↔
-      ZeroOn (Keccak.Gkr.mle (Keccak.Gkr.initialTable (ofK g) (stack.outputs q) (stack.bits q)))
-        (riderFixed layout p draws) := by
-  constructor
-  · intro rider full agrees
-    apply (Keccak.Gkr.initialIdentity_iff_zero (ofK g) (stack.outputs q) (stack.bits q) full).mp
-    rw [← initialPoint_decompose full]
-    apply rider
-    intro coordinate bounded
-    exact agrees ⟨coordinate.val, by omega⟩ _ (by
-      simp only [riderFixed, coordinate.isLt, bounded, and_self, ite_true])
-  · intro known point agrees rest
-    apply (Keccak.Gkr.initialIdentity_iff_zero (ofK g) (stack.outputs q) (stack.bits q) _).mpr
-    apply known
-    intro coordinate scalar assigned
-    dsimp only [riderFixed] at assigned
-    split at assigned
-    · rename_i bounded
-      have scalar_eq := Option.some.inj assigned
-      change initialPoint point rest coordinate = scalar
-      simp only [initialPoint, bounded.1, dite_true]
-      exact (agrees ⟨coordinate.val, bounded.1⟩ bounded.2).trans scalar_eq
-    · contradiction
-
-/-- Physical weighted claims and their nonvirtual logical column claims are equivalent candidate by candidate. -/
-theorem physicalClaims_hold_iff {prog : Program} {layout : Layout} {M p : ℕ}
-    (stack : StackLayout prog layout M p) (claims : List ColumnClaim) (q : Whir.Table K M) :
-    (∀ claim ∈ physicalClaims stack claims, claim.Holds (fun u => ofK (q u))) ↔
-      ∀ claim ∈ claims, ¬ virtualOutput claim → claim.Holds (stack.interpret q) layout := by
-  classical
-  constructor
-  · intro holds claim member ordinary
-    apply (stack.column_correct q claim ordinary).mp
-    apply holds (stack.columnClaim claim)
-    exact List.mem_map.mpr ⟨claim, List.mem_filter.mpr ⟨member, decide_eq_true ordinary⟩, rfl⟩
-  · intro holds claim member
-    obtain ⟨logical, filtered, rfl⟩ := List.mem_map.mp member
-    obtain ⟨member, ordinary⟩ := List.mem_filter.mp filtered
-    exact (stack.column_correct q logical (of_decide_eq_true ordinary)).mpr
-      (holds logical member (of_decide_eq_true ordinary))
-
-/-- Public table checks together with the physical claims are exactly the pooled column obligation. -/
-theorem pooled_physical_iff {prog : Program} {layout : Layout} {M p : ℕ}
-    (stack : StackLayout prog layout M p) (input : PublicInput) (out : TableOutput)
-    (r : Option E) (q : Whir.Table K M) :
-    pooled stack input out r q ↔
-      (match out with
-        | none => False
-        | some out => out.active = true ∧ out.bus.point.length = layout.busDepth prog) ∧
-      ∀ claim ∈ physicalClaims stack (columnPool prog layout input out r),
-        claim.Holds (fun u => ofK (q u)) := by
-  rw [physicalClaims_hold_iff]
-  cases out with
-  | none => exact ⟨False.elim, And.left⟩
-  | some out =>
-      constructor
-      · rintro ⟨active, _, shape, claims⟩
-        exact ⟨⟨active, shape⟩, claims⟩
-      · rintro ⟨⟨active, shape⟩, claims⟩
-        exact ⟨active, stack.fits q, shape, claims⟩
-
 /-- The obligations framed through the bus while its own certificate reduces balance and AIR riders. -/
 def busFrame {prog : Program} {layout : Layout} {M p : ℕ}
     (stack : StackLayout prog layout M p) (input : PublicInput) (q : Whir.Table K M) : Prop :=
@@ -222,13 +79,6 @@ def busReduction {prog : Program} {layout : Layout} {M p : ℕ}
       cases Bus.outputClaim prog layout path with
       | none => exact and_iff_left_of_imp False.elim
       | some out => exact Iff.rfl)
-
-/-- The table phase transfers both ordinary claims and the sampled Keccak discrepancy, while still owing the public-input line check. -/
-def tableEndpoint {prog : Program} {layout : Layout} {M p : ℕ}
-    (stack : StackLayout prog layout M p) (input : PublicInput) (out : TableOutput)
-    (q : Whir.Table K M) : Prop :=
-  pooled stack input out none q ∧
-    (stack.interpret q).execution.PublicBoundary input ∧ keccakStart stack out q
 
 /-- Cubic round labels carry the extra multilinear Keccak rider on their actual shared coordinates. -/
 def tableRoundsLabels {prog : Program} {layout : Layout} {M p : ℕ}
