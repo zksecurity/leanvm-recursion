@@ -11,5 +11,7 @@ public import LeanVmSecurity.Transcript.Correspondence
 public import LeanVmSecurity.Protocol.RingSwitch
 public import LeanVmSecurity.Pcs.Decoder
 public import LeanVmSecurity.Pcs.ClassicalDecoder
+public import LeanVmSecurity.Protocol.Bus
+public import LeanVmSecurity.Protocol.TableSumcheck
 
 /-! Formal semantics and executable fixed-image checking for the binary-field, Keccak leanVM. -/

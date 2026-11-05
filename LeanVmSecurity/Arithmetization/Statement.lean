@@ -299,14 +299,14 @@ def Witness.CountsNonzero {prog : Program} (w : Witness prog) : Prop :=
 def Witness.readCount {prog : Program} (w : Witness prog) : ℕ :=
   (w.messages MemPull .pull).length + (w.messages BytecodePull .pull).length
 
-/-- Public size caps, exact power-of-two table heights, and a nontruncated memory data array. -/
+/-- Public size caps on executed rows and a nontruncated memory data array. -/
 structure Caps {prog : Program} (w : Witness prog) : Prop where
   /-- Memory contains between `2^16` and `2^32` cells. -/
   memory_size : minLogMem ≤ (imageOf w.data).1 ∧ (imageOf w.data).1 ≤ maxLogMem
   /-- No memory row is discarded by the data-to-image interface. -/
   memory_shape : WellShapedData w.data
-  /-- Each of the six tables has power-of-two height at most `2^32`. -/
-  table_heights : ∀ op, ∃ logHeight ≤ maxLogRows, (w.rows op).length = 2 ^ logHeight
+  /-- Each of the six tables contains at most `2^32` executed rows. Commitment padding is separate. -/
+  table_heights : ∀ op, (w.rows op).length ≤ 2 ^ maxLogRows
   /-- The strict read cap required by lookup correctness. -/
   read_cap : w.readCount < 2 ^ 64 - 1
 
