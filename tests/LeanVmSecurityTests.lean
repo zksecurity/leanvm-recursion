@@ -5,6 +5,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import LeanVmSecurity
+public import LeanVmSecurityTests.Arithmetization
+public import LeanVmSecurityTests.Transcript
 meta import LeanVmSecurity
 
 /-!
