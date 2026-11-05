@@ -8,6 +8,7 @@ public import LeanVmSecurity.Compose.Protocol
 public import LeanVmSecurity.Compose.Errors
 
 set_option smartUnfolding false
+set_option backward.isDefEq.respectTransparency false
 set_option maxRecDepth 8192
 set_option maxHeartbeats 1600000
 set_option autoImplicit false
@@ -178,6 +179,24 @@ theorem outer_terminal_iff {prog : Program} {input : PublicInput} {M p : ℕ}
           (and_congr_right fun _ =>
             ((outerReduction params.stack input).terminal _).knowledge_iff path _))
 
+/-- Outer extraction keeps the physical witness identified by the endpoint carrier. -/
+theorem outer_extractWitness {prog : Program} {input : PublicInput} {M p : ℕ}
+    (params : Parameters prog input M p) (word : Whir.oracleMessage K params.schedule)
+    (path : (outerProtocol prog params.layout p).tree.ExecutionPath)
+    (witness : ((outerCertificate params word).extractor.terminalState path).Witness) :
+    (outerCertificate params word).extractor.extractWitness path witness =
+      (outerTerminalEquiv params word path witness).2 := by
+  let tagged := ListLift.rebaseTerminalEquiv (target := committedState params word)
+    (outer_ne_done prog params.layout p) (taggedOuter params word).extractor
+    (fun witness => witness.2) path witness
+  have erase := ListLift.rebase_extractWitness (target := committedState params word)
+    (outer_ne_done prog params.layout p) (taggedOuter params word).extractor
+    (fun witness => witness.2) path witness
+  have union := ListLift.extractWitness_eq (candidates params.schedule params.decoder word)
+    (fun fixed => ((outerReduction params.stack input).certificate fixed).extractor) path tagged
+  exact erase.trans ((congrArg (fun witness => witness.2) union).trans
+    ((outerReduction params.stack input).extract_eq _ path _))
+
 /-- The actual WHIR certificate, framed by the public outer verifier checks. Its own first lambda is the stacking batch. -/
 def framedWhir {prog : Program} {input : PublicInput} {M p : ℕ}
     (params : Parameters prog input M p) (word : Whir.oracleMessage K params.schedule)
@@ -204,7 +223,7 @@ def openingCertificate {prog : Program} {input : PublicInput} {M p : ℕ}
     (fun q => (outerTerminalEquiv params word path).symm (q, q)) (by
       intro q known
       apply (outer_terminal_iff params word path _).mpr
-      simp only [Equiv.apply_symm_apply]
+      rw [Equiv.apply_symm_apply]
       exact ⟨((candidates_mem_iff params.schedule params.security params.decoder params.correct word
         _ q).mp known.2).1, rfl,
         (outer_endpoint_iff params.stack input _ q).mpr
@@ -303,7 +322,20 @@ theorem knowledgeSoundness {prog : Program} {input : PublicInput} {M p : ℕ}
 theorem accepts_terminal {prog : Program} {input : PublicInput} {M p : ℕ}
     (params : Parameters prog input M p) (path : (protocol params).tree.ExecutionPath)
     (accepted : Accepts params path) :
-    ∃ witness, ((certificate params).extractor.terminalState path).holds witness := by sorry
+    ∃ witness, ((certificate params).extractor.terminalState path).holds witness := by
+  change ∃ witness, ((committedCertificate params path.1).extractor.terminalState path.2).holds witness
+  apply (ListLift.exists_append_terminal_iff (outerCertificate params path.1).extractor
+    (fun _ => (Whir.opening E params.schedule).tree)
+    (fun outer => (openingCertificate params path.1 outer).extractor) path.2).mpr
+  change ∃ witness, ((openingCertificate params path.1 (executionParts params path).1).extractor.terminalState
+    (executionParts params path).2).holds witness
+  apply (ListLift.exists_rebase_terminal_iff (opening_ne_done params.schedule)
+    (framedWhir params path.1 ((outerReduction params.stack input).output (executionParts params path).1)).extractor
+    (fun q => (outerTerminalEquiv params path.1 (executionParts params path).1).symm (q, q))
+    (executionParts params path).2).mpr
+  apply (ListLift.exists_frame_terminal_iff _ _ (executionParts params path).2).mpr
+  exact ⟨accepted.1, Whir.accepts_terminal (algebraMap K E) params.schedule params.security params.valid
+    path.1 _ params.decoder params.correct (executionParts params path).2 accepted.2⟩
 
 /-- The complete backward extractor recovers exactly the physical polynomial selected by the WHIR opening, with its outer candidate tag erased. -/
 theorem extract_eq_whir {prog : Program} {input : PublicInput} {M p : ℕ}
@@ -315,7 +347,31 @@ theorem extract_eq_whir {prog : Program} {input : PublicInput} {M p : ℕ}
       (certificate params).extractor.extractWitness path witness =
         (framedWhir params path.1
           ((outerReduction params.stack input).output (executionParts params path).1)).extractor.extractWitness
-            (executionParts params path).2 terminal := by sorry
+            (executionParts params path).2 terminal := by
+  let parts := executionParts params path
+  let suffixWitness := ListLift.appendTerminalEquiv (outerCertificate params path.1).extractor
+    (fun _ => (Whir.opening E params.schedule).tree)
+    (fun outer => (openingCertificate params path.1 outer).extractor) path.2 witness
+  let terminal := ListLift.rebaseTerminalEquiv
+    (target := (outerCertificate params path.1).extractor.terminalState parts.1)
+    (opening_ne_done params.schedule)
+    (framedWhir params path.1 ((outerReduction params.stack input).output parts.1)).extractor
+    (fun q => (outerTerminalEquiv params path.1 parts.1).symm (q, q)) parts.2 suffixWitness
+  refine ⟨terminal, ?_⟩
+  have joined := ListLift.append_extractWitness (outerCertificate params path.1).extractor
+    (fun _ => (Whir.opening E params.schedule).tree)
+    (fun outer => (openingCertificate params path.1 outer).extractor) path.2 witness
+  refine joined.trans ?_
+  have suffix := ListLift.rebase_extractWitness
+    (target := (outerCertificate params path.1).extractor.terminalState parts.1)
+    (opening_ne_done params.schedule)
+    (framedWhir params path.1 ((outerReduction params.stack input).output parts.1)).extractor
+    (fun q => (outerTerminalEquiv params path.1 parts.1).symm (q, q)) parts.2 suffixWitness
+  change (outerCertificate params path.1).extractor.extractWitness parts.1
+    ((openingCertificate params path.1 parts.1).extractor.extractWitness parts.2 suffixWitness) = _
+  refine (congrArg ((outerCertificate params path.1).extractor.extractWitness parts.1) suffix).trans ?_
+  exact (outer_extractWitness params path.1 parts.1 _).trans
+    (congrArg Prod.snd ((outerTerminalEquiv params path.1 parts.1).apply_symm_apply _))
 
 /-- Known terminal witnesses with no extraction-path bad challenge yield the arithmetization relation on that exact extracted stack. -/
 theorem extracted_satisfiedBy {prog : Program} {input : PublicInput} {M p : ℕ}
