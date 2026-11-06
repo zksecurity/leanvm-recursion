@@ -5,7 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import LeanVmSecurity.Prover.Fast.NativeExecute
-public import LeanVmSecurity.Prover.Fast.WordBookRefinement
+public import LeanVmSecurity.Prover.Fast.WordBookTotality
 
 /-! Specification equations for the scalar executor's carrier specializations. -/
 
