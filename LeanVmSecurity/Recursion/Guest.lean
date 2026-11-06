@@ -5,6 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import LeanVmSecurity.Recursion.Batch
+public import LeanVmSecurity.Signatures.Verify
 
 /-! A single explicit guest-correctness hypothesis. Decoding is a fixed total function of the
 extracted stack, not an existential choice of accepting children or batching messages. -/
@@ -73,16 +74,22 @@ structure GuestData (setup : Setup) where
   /-- A direct DA claim, if this execution checks a blob matrix. -/
   directDa : Option DaClaim
 
-/-- Fixed memory decoding and abstract signature predicates for the aggregation guest. -/
+/-- Fixed memory decoding and the direct DA predicate for the aggregation guest. -/
 structure GuestInterface (setup : Setup) where
   /-- Total decoding of child records, signatures, coverage and sumcheck messages from the stack. -/
   read : Stack setup.program → GuestData setup
-  /-- leanXMSS signature validity, with leaf index interpreted from the raw bytes. -/
-  XmssValid : SignatureClaim → ByteArray → Prop
-  /-- leanSPHINCS signature validity on the raw bytes. -/
-  SphincsValid : SignatureClaim → ByteArray → Prop
   /-- The direct DA check exposed by the guest; DA soundness is a separate statement. -/
   DaChecked : Stack setup.program → DaClaim → Prop
+
+/-- Actual leanMultisig XMSS verification, including its raw signature's leaf index. -/
+def GuestInterface.XmssValid {setup : Setup} (_guest : GuestInterface setup)
+    (claim : SignatureClaim) (bytes : ByteArray) : Prop :=
+  Signatures.verifyXmss claim.publicKey claim.message bytes = true
+
+/-- Actual leanMultisig production SPHINCS verification on its raw signature bytes. -/
+def GuestInterface.SphincsValid {setup : Setup} (_guest : GuestInterface setup)
+    (claim : SignatureClaim) (bytes : ByteArray) : Prop :=
+  Signatures.verifySphincs claim.publicKey claim.message bytes = true
 
 /-- Exact batching input order, retaining each child's statement and both of its claims. -/
 def GuestData.batchInputs {setup : Setup} (data : GuestData setup) : List (Batch.Input setup) :=

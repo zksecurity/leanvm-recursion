@@ -68,3 +68,14 @@ LeanVmSecurity/Wire follow leanEthereum/leanMultisig revision
 9d8bce818aa7c7e18e67026e522a9b1539d0a57d,
 crates/fiat_shamir/src/transcript.rs, crates/verifier/src, and
 crates/rec_aggregation/src/aggregation.rs, under Apache License 2.0.
+
+The signature schemes and SUF-CMA game statements under LeanVmSecurity/Signatures
+are adapted from leanEthereum/leanMultisig revision
+9d8bce818aa7c7e18e67026e522a9b1539d0a57d,
+formal/lean_xmss/LeanXmss/{Scheme,Statement}.lean and
+formal/lean_sphincs/FORS/{Scheme,Statement}.lean, under Apache License 2.0.
+Copyright (c) 2026 leanEthereum.
+The byte parsers follow crates/signatures/src/{lean_xmss,lean_sphincs}/scheme.rs.
+The signature regression fixtures are copied from the same revision's
+crates/signatures/tests/signatures/ethlib/xmss/verify/verify_valid_known_answer/data.yaml
+and crates/signatures/src/lean_sphincs/known_answer.hex.
