@@ -335,6 +335,24 @@ def outerTerminalMap {prog : Program} {input : PublicInput} {M p : ℕ}
       (Equiv.sigmaEquivProdOfEquiv fun fixed =>
         ((outerMaps params.stack input).terminal fixed).witnessEquiv path))
 
+/-- Complete outer extraction is the second component of its exact terminal identification. -/
+theorem outerExtractor_extractWitness {prog : Program} {input : PublicInput} {M p : ℕ}
+    (params : Parameters prog input M p) (word : Whir.oracleMessage K params.schedule)
+    (path : (outerProtocol prog params.layout p).tree.ExecutionPath)
+    (witness : ((outerExtractor params word).terminalState path).Witness) :
+    (outerExtractor params word).extractWitness path witness =
+      (outerTerminalMap params word path witness).2 := by
+  let tagged := ListLift.rebaseTerminalEquiv (target := committedState params word)
+    (outer_ne_done prog params.layout p) (taggedOuterExtractor params word)
+    (fun witness => witness.2) path witness
+  have erase := ListLift.rebase_extractWitness (target := committedState params word)
+    (outer_ne_done prog params.layout p) (taggedOuterExtractor params word)
+    (fun witness => witness.2) path witness
+  have union := ListLift.extractWitness_eq (candidates params.schedule params.decoder word)
+    (outerMaps params.stack input).extractor path tagged
+  exact erase.trans ((congrArg (fun witness => witness.2) union).trans
+    ((outerMaps params.stack input).extract_eq _ path _))
+
 /-- WHIR backward maps framed by the public outer checks. -/
 def framedWhirExtractor {prog : Program} {input : PublicInput} {M p : ℕ}
     (params : Parameters prog input M p) (word : Whir.oracleMessage K params.schedule)

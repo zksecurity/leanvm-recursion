@@ -366,8 +366,65 @@ noncomputable def ciRel {S : Type} {prog : Semantics.Program} {input : Semantics
     (messages params (fun c => wireProof params (A c)) X)
     (statementTable params publicInput bytecode) rank
 
+/-- The framed WHIR suffix has the same singleton terminal carrier. -/
+theorem framed_terminal_witness {prog : Semantics.Program} {input : Semantics.PublicInput}
+    {M p : Nat} (params : Compose.Parameters prog input M p)
+    (word : Whir.oracleMessage K params.schedule) (out : Compose.OuterOutput p)
+    (path : (Whir.opening E params.schedule).tree.ExecutionPath) :
+    ((Compose.framedWhirExtractor params word out).terminalState path).Witness = PUnit.{1} :=
+  (ListLift.frame_terminal_witness _
+    (Whir.openingExtractor (algebraMap K E) params.schedule
+      (Whir.proximityFamily (algebraMap K E) params.schedule params.security)
+      (Whir.openingState (algebraMap K E) params.schedule params.security word
+        (out.claims params.stack input)).holds params.decoders word
+      (out.claims params.stack input) params.decoder) path).trans
+    ((congrArg KnowledgeState.Witness (Whir.openingExtractor_terminalState
+      (algebraMap K E) params.schedule params.security params.decoders word
+      (out.claims params.stack input) params.decoder path)).trans
+      (level_witness params.schedule
+        (Whir.proximityFamily (algebraMap K E) params.schedule params.security)
+        params.decoders _ _ true path))
+
+/-- Keep the recovered carrier opaque so compilation computes it before applying its consumer. -/
+@[noinline, nospecialize] def extractOriginalWith {Result : Type}
+    {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : Nat}
+    (params : Compose.Parameters prog input M p)
+    (path : (Compose.protocol params).tree.ExecutionPath) (finish : Whir.Table K M → Result) : Result :=
+  let parts := Compose.executionParts params path
+  let out := (Compose.outerMaps params.stack input).output parts.1
+  finish ((Compose.framedWhirExtractor params path.1 out).extractWitness parts.2
+    (cast (framed_terminal_witness params path.1 out parts.2).symm PUnit.unit))
+
+/-- Execute the suffix after cancelling the exact inverse outer carrier transports. -/
+def extractOriginal {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : Nat}
+    (params : Compose.Parameters prog input M p)
+    (path : (Compose.protocol params).tree.ExecutionPath) : Whir.Table K M :=
+  extractOriginalWith params path id
+
+/-- Outer backward maps cancel the carrier injection on every supplied terminal witness. -/
+theorem extractOriginal_eq {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : Nat}
+    (params : Compose.Parameters prog input M p)
+    (path : (Compose.protocol params).tree.ExecutionPath)
+    (witness : ((Compose.extractor params).terminalState path).Witness) :
+    (Compose.extractor params).extractWitness path witness = extractOriginal params path := by
+  rcases path with ⟨word, full⟩
+  let parts := Compose.splitPath (Compose.outerProtocol prog params.layout p)
+    (Whir.opening E params.schedule) full
+  let out := (Compose.outerMaps params.stack input).output parts.1
+  have : Subsingleton ((Compose.framedWhirExtractor params word out).terminalState parts.2).Witness := by
+    rw [framed_terminal_witness]
+    infer_instance
+  change ((Compose.outerExtractor params word).append
+    (fun _ => (Whir.opening E params.schedule).tree)
+    (Compose.openingRoundExtractor params word)).extractWitness full witness = _
+  rw [ListLift.append_extractWitness]
+  simp only [Compose.openingRoundExtractor, ListLift.rebase_extractWitness,
+    Compose.outerExtractor_extractWitness, Equiv.apply_symm_apply]
+  exact congrArg ((Compose.framedWhirExtractor params word out).extractWitness parts.2)
+    (Subsingleton.elim _ _)
+
 /-- Extract from shared messages and construct the terminal singleton on that same path. -/
-@[macro_inline] def extractMessages {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
+def extractMessages {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
     (params : Compose.Parameters prog input M p)
     (proofPath : (StandardBcs.compile Commit.Digest (coin params)).tree.ExecutionPath)
     (msgs : StandardBcs.ExtractedMessages (coin params) proofPath) : Whir.Table K M :=
@@ -375,6 +432,30 @@ noncomputable def ciRel {S : Type} {prog : Semantics.Program} {input : Semantics
   (extractor params).extractWitness path
     (cast (congrArg (fun ext => (ext.terminalState path).Witness)
       (certificate_extractor params)) (terminalForPath params path))
+
+/-- Compute the same compiled witness without replaying candidate-indexed outer maps. -/
+def extractMessagesFast {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : Nat}
+    (params : Compose.Parameters prog input M p)
+    (proofPath : (StandardBcs.compile Commit.Digest (coin params)).tree.ExecutionPath)
+    (msgs : StandardBcs.ExtractedMessages (coin params) proofPath) : Whir.Table K M :=
+  extractOriginal params ((presentation params).originalPath
+    (StandardBcs.extractedPath (coin params) proofPath msgs))
+
+/-- Apply a consumer once to the exact compiled witness while retaining an opaque result type. -/
+@[noinline, nospecialize] def extractMessagesWith {Result : Type}
+    {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : Nat}
+    (params : Compose.Parameters prog input M p)
+    (proofPath : (StandardBcs.compile Commit.Digest (coin params)).tree.ExecutionPath)
+    (msgs : StandardBcs.ExtractedMessages (coin params) proofPath)
+    (finish : Whir.Table K M → Result) : Result :=
+  extractOriginalWith params ((presentation params).originalPath
+    (StandardBcs.extractedPath (coin params) proofPath msgs)) finish
+
+/-- Cancelling inverse retained transports preserves the compiled theorem's exact extractor. -/
+@[csimp] theorem extractMessages_code : @extractMessages = @extractMessagesFast := by
+  funext prog input M p params proofPath msgs
+  exact ((presentation params).extractWitness_eq (Compose.extractor params) _ _).trans
+    (extractOriginal_eq params _ _)
 
 /-- The composite extractor retains the same physical stack for statement-varying adversaries. -/
 @[macro_inline] def compositeExtractor {S : Type} {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}

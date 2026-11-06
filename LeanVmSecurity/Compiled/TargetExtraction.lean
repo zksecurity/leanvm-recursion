@@ -155,6 +155,30 @@ theorem targetCompositeExtractor_eq {S : Type} {prog : Semantics.Program}
     Recursion.ExtractorFamily S (ProofBody params) (Whir.Table K M) :=
   fun A c => targetCompositeExtractor params publicInput A predict c
 
+/-- Share the entire extracted carrier before any function-valued witness coordinate is read. -/
+@[noinline, nospecialize] def targetRecursionExtractorsWith {Result : Type} {S : Type}
+    {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : Nat}
+    (params : Compose.Parameters prog input M p) (publicInput : S → Semantics.PublicInput)
+    (predict : Commit.Digest → Op (List K) Commit.Digest) (finish : Whir.Table K M → Result) :
+    Recursion.ExtractorFamily S (ProofBody params) Result :=
+  fun A c => extractMessagesWith (paramsFor params (publicInput (A c).1)) (A c).2.1
+    (targetMessages params (fun c => wireProof params (A c)) predict c) finish
+
+/-- The opaque-carrier family returns precisely the original theorem's physical witness. -/
+theorem targetRecursionExtractorsWith_id {S : Type} {prog : Semantics.Program}
+    {input : Semantics.PublicInput} {M p : Nat} (params : Compose.Parameters prog input M p)
+    (publicInput : S → Semantics.PublicInput) (predict : Commit.Digest → Op (List K) Commit.Digest) :
+    (targetRecursionExtractorsWith params publicInput predict id :
+      Recursion.ExtractorFamily S (ProofBody params) (Whir.Table K M)) =
+      (targetRecursionExtractors params publicInput predict :
+        Recursion.ExtractorFamily S (ProofBody params) (Whir.Table K M)) := by
+  funext Coins A c
+  change extractMessagesFast (paramsFor params (publicInput (A c).1)) (A c).2.1
+    (targetMessages params (fun c => wireProof params (A c)) predict c) =
+      extractMessages (paramsFor params (publicInput (A c).1)) (A c).2.1
+        (targetMessages params (fun c => wireProof params (A c)) predict c)
+  rw [extractMessages_code]
+
 /-- Target-only families are the original compiled family at the same node map. -/
 theorem targetRecursionExtractors_eq {S : Type} {prog : Semantics.Program}
     {input : Semantics.PublicInput} {M p : Nat} (params : Compose.Parameters prog input M p)
@@ -175,5 +199,15 @@ noncomputable def targetKnowledgeBound {S : Type} {prog : Semantics.Program}
       (targetRecursionExtractors params publicInput predict) :=
   (targetRecursionExtractors_eq params publicInput predict).symm ▸
     knowledgeBound params publicInput bytecode (targetMap predict)
+
+/-- The compiled soundness bound names the shared runtime family itself. -/
+noncomputable def targetKnowledgeBoundWith {S : Type} {prog : Semantics.Program}
+    {input : Semantics.PublicInput} {M p : Nat} (params : Compose.Parameters prog input M p)
+    (publicInput : S → Semantics.PublicInput) (bytecode : ByteArray)
+    (predict : Commit.Digest → Op (List K) Commit.Digest) :
+    Recursion.KnowledgeBound (argument params publicInput bytecode)
+      (targetRecursionExtractorsWith params publicInput predict id) :=
+  (targetRecursionExtractorsWith_id params publicInput predict).symm ▸
+    targetKnowledgeBound params publicInput bytecode predict
 
 end LeanVmSecurity.Compiled

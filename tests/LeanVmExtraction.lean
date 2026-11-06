@@ -128,7 +128,7 @@ def runWith {prog : Program} {input : PublicInput} {M p : Nat}
     let relation := Compiled.argument params Wire.statementInput bytecode
     let family : Interaction.Oracle.Security.Recursion.ExtractorFamily ByteArray
         (Compiled.ProofBody params) (Whir.Table K M) :=
-      Compiled.targetRecursionExtractors params Wire.statementInput (dictionaryPredict dict)
+      Compiled.targetRecursionExtractorsWith params Wire.statementInput (dictionaryPredict dict) id
     let tree := Interaction.Oracle.Security.Recursion.treeExtractor relation family
       (inputBytes, body) 1 adversary PUnit.unit
     let .node extracted children := tree
