@@ -17,6 +17,7 @@ public import LeanVmSecurityTests.Signatures
 public import LeanVmSecurityTests.Witness
 public import LeanVmSecurityTests.FastWitness
 public import LeanVmSecurityTests.KeccakProver
+public import LeanVmSecurityTests.Completeness
 meta import LeanVmSecurity
 
 /-!
