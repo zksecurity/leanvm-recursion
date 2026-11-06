@@ -190,7 +190,7 @@ def corruptionRegression : IO Unit := do
 
 #eval corruptionRegression
 
-/-- Outer terminal transports preserve the retained table on the complete production path. -/
+/-- Outer terminal transports and backward maps preserve the table on the production path. -/
 def retainedCarrierWith {prog : Program} {input : PublicInput} {M p : Nat}
     (params : Compose.Parameters prog input M p) : IO Unit := do
   let proofBytes ← IO.FS.readBinFile "tests/fixtures/wire/proof.bin"
@@ -208,6 +208,9 @@ def retainedCarrierWith {prog : Program} {input : PublicInput} {M p : Nat}
   let result := carrier (carrier.symm fixed)
   unless result (fun _ => false) == K.ofBits 7 do
     throw (IO.userError "retained outer carrier changed")
+  let extracted := (maps.extractor fixed).extractWitness parts.1 (carrier.symm fixed)
+  unless extracted (fun _ => false) == K.ofBits 7 do
+    throw (IO.userError "retained outer backward map changed")
 
 /-- Exercise the production fixture's retained transports without decoding its committed words. -/
 def retainedCarrierRegression : IO Unit := retainedCarrierWith params

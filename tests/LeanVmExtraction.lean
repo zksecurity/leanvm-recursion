@@ -100,7 +100,8 @@ def hex (digest : Commit.Digest) : String :=
 /-- Run the exact theorem extractor and compare every recovered artifact with the source run. -/
 def runWith {prog : Program} {input : PublicInput} {M p : Nat}
     (params : Compose.Parameters prog input M p) : IO Unit := do
-  timed "retained outer carrier transports" fun _ => retainedCarrierWith params
+  let totalStart ← IO.monoMsNow
+  timed "retained outer carrier and backward maps" fun _ => retainedCarrierWith params
   let (proofBytes, inputBytes, bytecode, body) ← timed "parse" fun _ => do
     let proofBytes ← IO.FS.readBinFile "tests/fixtures/wire/proof.bin"
     let inputBytes ← IO.FS.readBinFile "tests/fixtures/wire/public_input.bin"
@@ -200,6 +201,7 @@ def runWith {prog : Program} {input : PublicInput} {M p : Nat}
   let status ← IO.FS.readFile "/proc/self/status"
   for line in status.splitOn "\n" do
     if line.startsWith "VmHWM:" then IO.println s!"peak memory: {line}"
+  IO.println s!"total run: {((← IO.monoMsNow) - totalStart)} ms"
   IO.println "all comparisons passed"
 /-- Execute the pinned SET fixture with its certified production parameters. -/
 def run : IO Unit := runWith params

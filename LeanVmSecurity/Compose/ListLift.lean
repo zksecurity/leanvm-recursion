@@ -441,6 +441,43 @@ def retained {W : Type} : {tree : Oracle.TypeTree} → (labels : Labels W tree) 
   | .oracle _ _, labels => fun message =>
       ⟨⟨W, input (labels.2 message)⟩, id, retained (labels.2 message)⟩
 
+/-- Delay predicate decoration so erased labels are never traversed by the identity maps. -/
+def retainedDelayed {W : Type} : {tree : Oracle.TypeTree} →
+    (labels : Unit → Labels W tree) → RoundExtractor tree ⟨W, input (labels ())⟩
+  | .done, _ => PUnit.unit
+  | .public _ _, labels => fun move =>
+      ⟨⟨W, input ((labels ()).2 move)⟩, id,
+        retainedDelayed (fun _ => (labels ()).2 move)⟩
+  | .oracle _ _, labels => fun message =>
+      ⟨⟨W, input ((labels ()).2 message)⟩, id,
+        retainedDelayed (fun _ => (labels ()).2 message)⟩
+
+/-- Delayed predicate decoration preserves every retained state and backward map. -/
+theorem retainedDelayed_eq {W : Type} : {tree : Oracle.TypeTree} →
+    (labels : Unit → Labels W tree) → retainedDelayed labels = retained (labels ())
+  | .done, _ => rfl
+  | .public _ next, labels => by
+    funext move
+    exact congrArg (fun rest : RoundExtractor (next move) ⟨W, input ((labels ()).2 move)⟩ =>
+      (⟨⟨W, input ((labels ()).2 move)⟩, id, rest⟩ :
+        (after : KnowledgeState) × ((after.Witness → W) × RoundExtractor (next move) after)))
+      (retainedDelayed_eq (fun _ => (labels ()).2 move))
+  | .oracle _ next, labels => by
+    funext message
+    exact congrArg (fun rest : RoundExtractor (next PUnit.unit) ⟨W, input ((labels ()).2 message)⟩ =>
+      (⟨⟨W, input ((labels ()).2 message)⟩, id, rest⟩ :
+        (after : KnowledgeState) × ((after.Witness → W) × RoundExtractor (next PUnit.unit) after)))
+      (retainedDelayed_eq (fun _ => (labels ()).2 message))
+
+/-- Runtime retained maps do not evaluate their proof-only predicate decoration. -/
+def retainedCode {W : Type} {tree : Oracle.TypeTree} (labels : Labels W tree) :
+    RoundExtractor tree ⟨W, input labels⟩ := retainedDelayed (fun _ => labels)
+
+/-- The delayed implementation is the exact retained extractor. -/
+@[csimp] theorem retained_code : @retained = @retainedCode := by
+  funext W tree labels
+  exact (retainedDelayed_eq (fun _ => labels)).symm
+
 /-- An equality-bound retained state. -/
 def bound {W : Type} (fixed : W) (predicate : W → Prop) : KnowledgeState :=
   ⟨W, fun witness => witness = fixed ∧ predicate witness⟩
