@@ -28,7 +28,7 @@ theorem encodeArray_correct [Fintype S] [DecidableEq S] [Algebra (ZMod 2) S]
       (computableAdditiveNTT_eq_encode phi vars rate h f)) x
 
 /-- Materialize every encoded scalar row once and share it across column comparisons. -/
-def interleaveFast (phi : K →+* S) (vars rate lanes : ℕ) (h : vars + rate < 64)
+@[macro_inline] def interleaveFast (phi : K →+* S) (vars rate lanes : ℕ) (h : vars + rate < 64)
     (f : Whir.Table S (lanes + vars)) : Whir.Word S lanes (2 ^ (vars + rate)) :=
   let rows := Vector.ofFn fun i : Fin (2 ^ lanes) =>
     encodeArray phi vars rate h (fun v => f (Fin.addCases (mask lanes i) v))

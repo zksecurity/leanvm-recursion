@@ -332,7 +332,7 @@ noncomputable def ciRel {S : Type} {prog : Semantics.Program} {input : Semantics
     (statementTable params publicInput bytecode) rank
 
 /-- Extract from shared messages and construct the terminal singleton on that same path. -/
-def extractMessages {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
+@[macro_inline] def extractMessages {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
     (params : Compose.Parameters prog input M p)
     (proofPath : (StandardBcs.compile Commit.Digest (coin params)).tree.ExecutionPath)
     (msgs : StandardBcs.ExtractedMessages (coin params) proofPath) : Whir.Table K M :=
@@ -342,7 +342,7 @@ def extractMessages {prog : Semantics.Program} {input : Semantics.PublicInput} {
       (certificate_extractor params)) (terminalForPath params path))
 
 /-- The composite extractor retains the same physical stack for statement-varying adversaries. -/
-def compositeExtractor {S : Type} {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
+@[macro_inline] def compositeExtractor {S : Type} {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
     (params : Compose.Parameters prog input M p) (publicInput : S → Semantics.PublicInput)
     {Coins : Type} (A : Coins → S × ProofBody params)
     (X : ExtractorMap Coins (List K) Commit.Digest) (c : Coins) : Whir.Table K M :=
@@ -529,7 +529,7 @@ theorem recursionTerminalWitness_eq {S : Type} {prog : Semantics.Program}
   exact Subsingleton.elim _ _
 
 /-- Uniform ordinary extraction for the compiled relation with no declared children. -/
-def recursionExtractors {S : Type} {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
+@[macro_inline] def recursionExtractors {S : Type} {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
     (params : Compose.Parameters prog input M p) (publicInput : S → Semantics.PublicInput)
     (X : {Coins : Type} → ExtractorMap Coins (List K) Commit.Digest) :
     Recursion.ExtractorFamily S (ProofBody params) (Whir.Table K M) :=

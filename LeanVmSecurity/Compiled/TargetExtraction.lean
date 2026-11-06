@@ -52,7 +52,7 @@ termination_by v.rank
 decreasing_by exact Position.parent_rank_lt h inj _ _ _ hp
 
 /-- Share the full extracted image for a target-only node extractor. -/
-def targetLeaves {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : Nat}
+@[macro_inline] def targetLeaves {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : Nat}
     (params : Compose.Parameters prog input M p) {Coins : Type} (A : Coins → Proof params)
     (predict : Commit.Digest → Op (List K) Commit.Digest)
     (slot : Fin (treeShapes params.schedule params.initialRowWords).length) (c : Coins) : Nat → List K :=
@@ -82,13 +82,15 @@ theorem targetLeaves_eq {prog : Semantics.Program} {input : Semantics.PublicInpu
         ⟨shape.1, i, .leaf⟩ c)
 
 /-- The original presentation decodes the specialized exact leaf images. -/
-def targetMessages {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : Nat}
+@[macro_inline] def targetMessages {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : Nat}
     (params : Compose.Parameters prog input M p) {Coins : Type} (A : Coins → Proof params)
     (predict : Commit.Digest → Op (List K) Commit.Digest) (c : Coins) :
     StandardBcs.ExtractedMessages (coin params) (A c).2.1 :=
+  let images := Vector.ofFn fun slot : Fin (treeShapes params.schedule params.initialRowWords).length =>
+    targetLeaves params A predict slot c
   (presentation params).messages (A c).2.1 (fun index =>
     if bound : index < (treeShapes params.schedule params.initialRowWords).length then
-      targetLeaves params A predict ⟨index, bound⟩ c else fun _ => []) 0
+      images[index] else fun _ => []) 0
 
 /-- Target-only messages are precisely the original VCVio message extraction. -/
 theorem targetMessages_eq {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : Nat}
@@ -98,7 +100,7 @@ theorem targetMessages_eq {prog : Semantics.Program} {input : Semantics.PublicIn
   simp only [targetMessages, messages, targetLeaves_eq]
 
 /-- The compiled theorem extractor with exact target-only Merkle specialization. -/
-def targetCompositeExtractor {S : Type} {prog : Semantics.Program} {input : Semantics.PublicInput}
+@[macro_inline] def targetCompositeExtractor {S : Type} {prog : Semantics.Program} {input : Semantics.PublicInput}
     {M p : Nat} (params : Compose.Parameters prog input M p) (publicInput : S → Semantics.PublicInput)
     {Coins : Type} (A : Coins → S × ProofBody params)
     (predict : Commit.Digest → Op (List K) Commit.Digest) (c : Coins) : Whir.Table K M :=
@@ -116,7 +118,7 @@ theorem targetCompositeExtractor_eq {S : Type} {prog : Semantics.Program}
   rw [targetMessages_eq]
 
 /-- Uniform same-coins compiled extraction for maps depending only on the target digest. -/
-def targetRecursionExtractors {S : Type} {prog : Semantics.Program} {input : Semantics.PublicInput}
+@[macro_inline] def targetRecursionExtractors {S : Type} {prog : Semantics.Program} {input : Semantics.PublicInput}
     {M p : Nat} (params : Compose.Parameters prog input M p) (publicInput : S → Semantics.PublicInput)
     (predict : Commit.Digest → Op (List K) Commit.Digest) :
     Recursion.ExtractorFamily S (ProofBody params) (Whir.Table K M) :=

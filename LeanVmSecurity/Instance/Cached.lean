@@ -48,7 +48,7 @@ theorem slotWordShared_eq (prog : Program) (layout : Layout)
   simp only [slotWordShared, readCell_eq, slotWord, packedWords, Vector.getElem_cast]
 
 /-- Materialize each complete Keccak word state once per round. -/
-def wordRoundsShared (start count : ℕ) (_cap : start + count ≤ 24) (state : KeccakState) : KeccakState :=
+@[macro_inline] def wordRoundsShared (start count : ℕ) (_cap : start + count ≤ 24) (state : KeccakState) : KeccakState :=
   let output := (List.range count).foldl (fun words round =>
     VCVio.Algorithms.Keccak.round words VCVio.Algorithms.Keccak.roundConstants[start + round]!)
     (Array.ofFn state)
@@ -75,13 +75,14 @@ theorem slotStateShared_eq (prog : Program) (layout : Layout)
   simp only [slotStateShared, slotState, slotWordShared_eq, Fin.val_one, Nat.mul_one]
 
 /-- Compute a row's twenty-five virtual output words from its shared middle state. -/
-def virtualWords (prog : Program) (layout : Layout) (q : Whir.Table K (stackVars prog layout))
+@[macro_inline] def virtualWords (prog : Program) (layout : Layout) (q : Whir.Table K (stackVars prog layout))
     (table : Fin 6) (row : Fin (2 ^ layout.height table)) : Fin 25 → K :=
-  if h : table.val = 5 then
+  let values : Vector K 25 := if h : table.val = 5 then
     let state := wordRoundsShared 12 12 (by decide)
       (slotStateShared prog layout q (keccakIndex layout table row h))
-    fun lane => wordLane (state lane)
-  else fun _ => 0
+    Vector.ofFn fun lane => wordLane (state lane)
+  else Vector.replicate 25 0
+  fun lane => values[lane.val]
 
 /-- Virtual output words are exactly the twelve-round GKR segment output. -/
 theorem virtualWords_eq (prog : Program) (layout : Layout)
@@ -89,7 +90,8 @@ theorem virtualWords_eq (prog : Program) (layout : Layout)
     (row : Fin (2 ^ layout.height table)) (h : table.val = 5) (lane : Fin 25) :
     virtualWords prog layout q table row lane =
       Keccak.Gkr.segmentLane g (bits prog layout q) (keccakIndex layout table row h) 1 lane := by
-  simp only [virtualWords, h, ↓reduceDIte, wordRoundsShared_eq, slotStateShared_eq]
+  simp only [virtualWords, h, ↓reduceDIte, Vector.getElem_ofFn,
+    wordRoundsShared_eq, slotStateShared_eq]
   exact (segmentLane_word prog layout q _ 1 lane).symm
 
 /-- Read a logical row with shared virtual output words and direct committed coordinates. -/

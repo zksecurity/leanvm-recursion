@@ -62,7 +62,7 @@ theorem addressTable_eq_gLog {κ : ℕ} (hκ : κ < 64) (a : K) :
       rw [hit] at found
       cases found
 /-- Reuse one complete address dictionary for all reads from a fixed image. -/
-def readIndexed {κ : ℕ} (image : MemImage κ) : K → Option E :=
+@[macro_inline] def readIndexed {κ : ℕ} (image : MemImage κ) : K → Option E :=
   let addresses := addressTable κ
   fun a => (addresses[addressKey a]?).map image
 
@@ -73,7 +73,7 @@ theorem readIndexed_eq_read {κ : ℕ} (hκ : κ < 64) (image : MemImage κ) :
   exact congrArg (Option.map image) (addressTable_eq_gLog hκ a)
 
 /-- Build the program and image dictionaries once, then check each ordered transition. -/
-def stepIndexed {κ : ℕ} (prog : Program) (image : MemImage κ) : Regs K → Option (Regs K) :=
+@[macro_inline] def stepIndexed {κ : ℕ} (prog : Program) (image : MemImage κ) : Regs K → Option (Regs K) :=
   let read := readIndexed image
   let code := addressTable prog.logSize
   fun r => (code[addressKey r.pc]?).map prog.code >>= executeWith read r

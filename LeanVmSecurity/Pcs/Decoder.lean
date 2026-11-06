@@ -15,6 +15,7 @@ public import CompPoly.Bivariate.GuruswamiSudan.Root.RothRuckenstein.Correctness
 public import CompPoly.Univariate.ToPoly.Degree
 public import ArkLib.ProofSystem.Whir.Coding
 public import Mathlib.Data.List.Pi
+import all Init.Util
 
 /-!
 # Guruswami–Sudan input and interleaving adapter
@@ -54,7 +55,7 @@ def gsReceivedWord (phi : K →+* S) {vars lanes : ℕ} (enc : Whir.Encoding K v
   ⟨Array.ofFn fun x : enc.Columns => (phi (enc.domain x), word x row)⟩
 
 /-- Recover novel coefficients from canonical monomial coefficients after scalar extension. -/
-def polynomialMessage (phi : K →+* S) (vars : ℕ) (h : vars ≤ 64)
+@[macro_inline] def polynomialMessage (phi : K →+* S) (vars : ℕ) (h : vars ≤ 64)
     (p : CPolynomial S) : Whir.Table S vars :=
   let coefficients := AdditiveNTT.monomialToNovelArray (fun j => phi (basis j)) vars h p
   fun u => coefficients.getD ((cubeEquiv vars).symm u).val 0
@@ -78,9 +79,12 @@ def gsRowCandidates (phi : K →+* S) (vars rate : ℕ) (h : vars + rate ≤ 64)
     (ctx : GSFilteredCoreContext S) (cutoff : ℕ) {lanes : ℕ}
     (word : Whir.Word S lanes (2 ^ (vars + rate))) (row : Whir.Cube lanes) :
     List (Whir.Table S vars) :=
-  ((decode ctx finiteGSParamSelector (2 ^ vars) (2 ^ (vars + rate) - cutoff)
-    (gsReceivedWord phi (encoding vars rate h) word row)).toList).filterMap fun p =>
-    if degreeLtBool p (2 ^ vars) then some (polynomialMessage phi vars (by omega) p) else none
+  dbgTrace s!"GS scalar: vars={vars} rate={rate} lanes={lanes} row={((cubeEquiv lanes).symm row).val}: start" fun _ =>
+    let decoded := decode ctx finiteGSParamSelector (2 ^ vars) (2 ^ (vars + rate) - cutoff)
+      (gsReceivedWord phi (encoding vars rate h) word row)
+    dbgTrace s!"GS scalar: vars={vars} rate={rate} lanes={lanes} row={((cubeEquiv lanes).symm row).val} candidates={decoded.size}" fun _ =>
+      decoded.toList.filterMap fun p =>
+        if degreeLtBool p (2 ^ vars) then some (polynomialMessage phi vars (by omega) p) else none
 
 /-- The novel coefficient message in one fixed interleaved row. -/
 def rowMessage {vars lanes : ℕ} (f : Whir.Table S (lanes + vars))
@@ -108,9 +112,10 @@ def agreementCount {vars lanes : ℕ} (enc : Whir.Encoding K vars) (phi : K →+
 /-- Count simultaneous agreements using whole encoded rows within the butterfly domain. -/
 def candidateAgreementCount (phi : K →+* S) (vars rate lanes : ℕ) (h : vars + rate ≤ 64)
     (word : Whir.Word S lanes (2 ^ (vars + rate))) (f : Whir.Table S (lanes + vars)) : ℕ :=
-  let encoded := if fast : vars + rate < 64 then interleaveFast phi vars rate lanes fast f
-    else (encoding vars rate h).interleave phi f
-  (Finset.univ.filter fun x => word x = encoded x).card
+  if fast : vars + rate < 64 then
+    let encoded := interleaveFast phi vars rate lanes fast f
+    (Finset.univ.filter fun x => word x = encoded x).card
+  else agreementCount (encoding vars rate h) phi word f
 
 omit [BEq S] [LawfulBEq S] in
 /-- Whole-row comparison counts exactly the specification's agreeing columns. -/
@@ -126,8 +131,13 @@ theorem candidateAgreementCount_eq [Fintype S] [Algebra (ZMod 2) S]
 def gsListDecoder (phi : K →+* S) (vars rate lanes : ℕ) (h : vars + rate ≤ 64)
     (ctx : GSFilteredCoreContext S) (cutoff : ℕ) :
     Whir.ListDecoder (E := S) (encoding vars rate h) lanes :=
-  ⟨fun word => ((rowProduct (gsRowCandidates phi vars rate h ctx cutoff word)).filter
-    (fun f => decide (cutoff ≤ candidateAgreementCount phi vars rate lanes h word f))).dedup⟩
+  ⟨fun word =>
+    dbgTrace s!"GS interleaving: vars={vars} rate={rate} rows={2 ^ lanes}: start" fun _ =>
+      let product := rowProduct (gsRowCandidates phi vars rate h ctx cutoff word)
+      dbgTrace s!"GS interleaving: vars={vars} rate={rate} rows={2 ^ lanes} product={product.length}" fun _ =>
+        let result := (product.filter
+          (fun f => decide (cutoff ≤ candidateAgreementCount phi vars rate lanes h word f))).dedup
+        dbgTrace s!"GS interleaving: vars={vars} rate={rate} rows={2 ^ lanes} accepted={result.length}" fun _ => result⟩
 
 omit [Field S] [BEq S] [LawfulBEq S] [DecidableEq S] in
 /-- Every full message whose rows occur in their candidate lists occurs in the product. -/

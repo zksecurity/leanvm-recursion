@@ -59,10 +59,11 @@ def TreeOpening.accepts (tree : TreeOpening) : Prop :=
     tree.opening.batch tree.root = true
 
 /-- Reconstructed leaves, with absent or malformed paths interpreted as zero data. -/
-def TreeOpening.openedLeaves (tree : TreeOpening) (index : ℕ) : List K :=
+@[macro_inline] def TreeOpening.openedLeaves (tree : TreeOpening) : ℕ → List K :=
   match Commit.expand tree.height tree.rowWords tree.leafWords tree.opening.queries tree.opening.batch with
-  | none => []
-  | some (_, paths) => ((paths.find? fun path => path.index == index).map Commit.Path.leaf).getD []
+  | none => fun _ => []
+  | some (_, paths) => fun index =>
+      ((paths.find? fun path => path.index == index).map Commit.Path.leaf).getD []
 
 /-- Read the root and shape at every PCS commitment occurrence. -/
 def Presentation.trees : {original : Protocol} → (presentation : Presentation original) →
@@ -306,7 +307,7 @@ def nodeAdversary {prog : Semantics.Program} {input : Semantics.PublicInput} {M 
       (merkleAdversary params A position.1)) X position.2
 
 /-- Extract the complete leaf image for one explicit commitment occurrence. -/
-def merkleLeaves {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
+@[macro_inline] def merkleLeaves {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
     (params : Compose.Parameters prog input M p) {Coins : Type} (A : Coins → Proof params)
     (X : ExtractorMap Coins (List K) Commit.Digest)
     (slot : Fin (treeShapes params.schedule params.initialRowWords).length) (c : Coins) : ℕ → List K :=
@@ -347,13 +348,25 @@ def Presentation.messages : {original : Protocol} → (presentation : Presentati
   | _, @Presentation.challenge _ _ _ _ _ _ _ _ next, path, leaves, slot => next.messages path.2 leaves slot
 
 /-- The `StandardBcs` message extractor is exactly VCVio extraction through the leaf layouts. -/
-def messages {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
+@[macro_inline] def messages {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
     (params : Compose.Parameters prog input M p) {Coins : Type} (A : Coins → Proof params)
     (X : ExtractorMap Coins (List K) Commit.Digest) (c : Coins) :
     ExtractedMessages (coin params) (A c).2.1 :=
+  let images := Vector.ofFn fun slot : Fin (treeShapes params.schedule params.initialRowWords).length =>
+    merkleLeaves params A X slot c
   (presentation params).messages (A c).2.1 (fun index =>
     if bound : index < (treeShapes params.schedule params.initialRowWords).length then
-      merkleLeaves params A X ⟨index, bound⟩ c else fun _ => []) 0
+      images[index] else fun _ => []) 0
+
+/-- Sharing complete occurrence images preserves the original message map. -/
+theorem messages_eq {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
+    (params : Compose.Parameters prog input M p) {Coins : Type} (A : Coins → Proof params)
+    (X : ExtractorMap Coins (List K) Commit.Digest) (c : Coins) :
+    messages params A X c =
+      (presentation params).messages (A c).2.1 (fun index =>
+        if bound : index < (treeShapes params.schedule params.initialRowWords).length then
+          merkleLeaves params A X ⟨index, bound⟩ c else fun _ => []) 0 := by
+  simp only [messages, Vector.getElem_ofFn]
 
 /-- A verifying supplied Merkle leaf differs from the extractor at some commitment occurrence. -/
 def Disagree {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
