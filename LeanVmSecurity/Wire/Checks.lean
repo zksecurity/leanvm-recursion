@@ -35,21 +35,49 @@ def roundsDecidable {E M : Type} : {n : ℕ} → (ops : Fin n → Sumcheck.Messa
         inferInstance (roundsDecidable (fun i => ops i.succ) (fun i => polys i.succ)
           (fun i => challenges i.succ) ((ops 0).evaluate value (polys 0) (challenges 0)))
 
+/-- Cache every position weight of a verifier claim. -/
+def cacheClaim {p : Nat} (c : Keccak.Gkr.Claim E p) : Keccak.Gkr.Claim E p :=
+  let image := Vector.ofFn c.weights
+  { c with weights := fun i => image[i] }
+/-- Materializing a claim preserves its exact fields. -/
+theorem cacheClaim_eq {p : Nat} (c : Keccak.Gkr.Claim E p) : cacheClaim c = c := by
+  simp only [cacheClaim, Fin.getElem_fin, Vector.getElem_ofFn]
+/-- Decide finite sumcheck validity with its actual Boolean checks. -/
+local instance roundsInstance {S M : Type} {n : Nat}
+    (ops : Fin n → Sumcheck.MessageOps S M) (polys : Fin n → M)
+    (challenges : Fin n → S) (value : S) :
+    Decidable (Keccak.Gkr.roundsValid ops polys challenges value) :=
+  roundsDecidable ops polys challenges value
+/-- Decide a layer over a materialized claim. -/
+@[noinline] def layerDecidableRaw {p : Nat} (d : Fin 12) (c : Keccak.Gkr.Claim E p)
+    (t : Keccak.Gkr.LayerTranscript E p) : Decidable (Keccak.Gkr.layerValid d c t) := by
+  unfold Keccak.Gkr.layerValid
+  infer_instance
+/-- Decide a layer with its position weights shared between all checks. -/
+def layerDecidable {p : Nat} (d : Fin 12) (c : Keccak.Gkr.Claim E p)
+    (t : Keccak.Gkr.LayerTranscript E p) : Decidable (Keccak.Gkr.layerValid d c t) := by
+  letI := layerDecidableRaw d (cacheClaim c) t
+  exact decidable_of_iff (Keccak.Gkr.layerValid d (cacheClaim c) t) (by rw [cacheClaim_eq])
+/-- Decide terminal opening equations over a materialized claim. -/
+@[noinline] def openingsDecidableRaw {p : Nat} (c : Keccak.Gkr.Claim E p)
+    (t : Keccak.Gkr.Transcript E p) : Decidable (Keccak.Gkr.openingsValid c t) := by
+  unfold Keccak.Gkr.openingsValid Keccak.Gkr.inputWeight
+  infer_instance
+/-- Decide terminal openings with shared position weights. -/
+def openingsDecidable {p : Nat} (c : Keccak.Gkr.Claim E p)
+    (t : Keccak.Gkr.Transcript E p) : Decidable (Keccak.Gkr.openingsValid c t) := by
+  letI := openingsDecidableRaw (cacheClaim c) t
+  exact decidable_of_iff (Keccak.Gkr.openingsValid (cacheClaim c) t) (by rw [cacheClaim_eq])
+
 /-- Decide all twelve GKR layers and terminal openings with constant public output lanes. -/
 def gkrDecidable {p : ℕ} (x : E) (out : Compose.TableOutput)
     (transcript : Keccak.Gkr.Transcript E p) :
     Decidable (Keccak.Gkr.Accepts x (Compose.outputTable p out) transcript) := by
-  letI := fun {n : ℕ} (ops : Fin n → Sumcheck.MessageOps E (Keccak.Gkr.CofactorMessage E))
-    (polys : Fin n → Keccak.Gkr.CofactorMessage E) (challenges : Fin n → E) (value : E) =>
-      roundsDecidable ops polys challenges value
-  letI := fun {n : ℕ} (ops : Fin n → Sumcheck.MessageOps E (Sumcheck.CompressedMessage E 2))
-    (polys : Fin n → Sumcheck.CompressedMessage E 2) (challenges : Fin n → E) (value : E) =>
-      roundsDecidable ops polys challenges value
-  letI := fun {n : ℕ} (ops : Fin n → Sumcheck.MessageOps E (Sumcheck.CompressedMessage E 1))
-    (polys : Fin n → Sumcheck.CompressedMessage E 1) (challenges : Fin n → E) (value : E) =>
-      roundsDecidable ops polys challenges value
-  unfold Keccak.Gkr.Accepts Keccak.Gkr.layerValid Keccak.Gkr.openingsValid
-    Keccak.Gkr.claimAt Keccak.Gkr.nextClaim Keccak.Gkr.inputWeight
+  letI := fun (d : Fin 12) (c : Keccak.Gkr.Claim E p) (t : Keccak.Gkr.LayerTranscript E p) =>
+    layerDecidable d c t
+  letI := fun (c : Keccak.Gkr.Claim E p) (t : Keccak.Gkr.Transcript E p) =>
+    openingsDecidable c t
+  unfold Keccak.Gkr.Accepts Keccak.Gkr.claimAt Keccak.Gkr.nextClaim
   simp only [Keccak.Gkr.firstClaim, Keccak.Gkr.outputClaimAt, Compose.outputTable_mle]
   infer_instance
 
