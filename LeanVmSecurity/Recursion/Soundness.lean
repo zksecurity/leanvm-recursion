@@ -27,14 +27,13 @@ open scoped ENNReal
 
 namespace Generic
 export Interaction.Oracle.Security.Recursion
-  (KnowledgeBound WitnessTree Deep paths derivedAdversary treeExtractor)
+  (ExtractorFamily KnowledgeBound WitnessTree Deep paths derivedAdversary treeExtractor)
 end Generic
 
-noncomputable section
 
 /-- ArkLib's uniform extractor interface must be available for every explicit coin carrier. -/
 abbrev Extractors :=
-  {Coins : Type} → [SampleableType Coins] → ExtractorMap Coins (List K) Commit.Digest
+  {Coins : Type} → ExtractorMap Coins (List K) Commit.Digest
 
 /-- Public-input-dependent input relation for the uniform compiled certificate. -/
 def inputState (setup : Setup) (statement : NodeStatement setup) : KnowledgeState :=
@@ -44,7 +43,7 @@ def inputState (setup : Setup) (statement : NodeStatement setup) : KnowledgeStat
 def coin (setup : Setup) (_statement : NodeStatement setup) := Compiled.coin setup.base
 
 /-- The composed compiled certificate retains the exact physical stack at each statement. -/
-def certificate (setup : Setup) (statement : NodeStatement setup) :=
+noncomputable def certificate (setup : Setup) (statement : NodeStatement setup) :=
   Compiled.certificate (setup.params statement.public.publicInput)
 
 /-- Uniform Fiat–Shamir table, seeded separately by each statement's public-input digest. -/
@@ -68,8 +67,8 @@ def terminalWitness (setup : Setup) {Coins : Type} (A : Coins → NodeStatement 
     (X : ExtractorMap Coins (List K) Commit.Digest) (c : Coins) :
     ((certificate setup (A c).1).extractor.terminalState
       (StandardBcs.extractedPath (coin setup (A c).1) (A c).2.body.1 (messages setup A X c))).Witness :=
-  Classical.choice (Compiled.terminal_nonempty (setup.params (A c).1.public.publicInput)
-    (StandardBcs.extractedPath (coin setup (A c).1) (A c).2.body.1 (messages setup A X c)))
+  Compiled.terminalWitness (setup.params (A c).1.public.publicInput)
+    (fun c => (A c).2.compiled) X c
 
 /-- Same-coins statement and wire-body adversary for the uniform compiled theorem. -/
 def compiledAdversary (setup : Setup) {Coins : Type}
@@ -85,20 +84,20 @@ def compositeExtractor (setup : Setup) {Coins : Type}
     (compiledAdversary setup A) X c
 
 /-- The compiled Merkle error at the explicit wire-body adversary. -/
-def merkleError (setup : Setup) {Coins : Type} [SampleableType Coins]
+noncomputable def merkleError (setup : Setup) {Coins : Type} [SampleableType Coins]
     (A : Coins → NodeStatement setup × Proof setup)
     (X : ExtractorMap Coins (List K) Commit.Digest) : ℝ≥0∞ :=
   Compiled.merkleError setup.base (fun c => (A c).2.compiled) X
 
 /-- Exact rank-local compiled CI with the statement-dependent relation and statement-seeded table. -/
-def ciRel (setup : Setup) {Coins : Type} [SampleableType Coins]
+noncomputable def ciRel (setup : Setup) {Coins : Type} [SampleableType Coins]
     (A : Coins → NodeStatement setup × Proof setup)
     (X : ExtractorMap Coins (List K) Commit.Digest) (rank : ℕ) : ℝ≥0∞ :=
   Compiled.ciRel setup.base (fun statement => statement.public.publicInput) setup.bytecode
     (compiledAdversary setup A) X rank
 
 /-- The one-level extraction budget; every summand names the actual proof-body adversary. -/
-def oneLevelError (setup : Setup) {Coins : Type} [SampleableType Coins]
+noncomputable def oneLevelError (setup : Setup) {Coins : Type} [SampleableType Coins]
     (A : Coins → NodeStatement setup × Proof setup)
     (X : ExtractorMap Coins (List K) Commit.Digest) : ℝ≥0∞ :=
   merkleError setup A X + ∑ r ∈ Finset.range (Compiled.count setup.base), ciRel setup A X r
@@ -106,9 +105,13 @@ def oneLevelError (setup : Setup) {Coins : Type} [SampleableType Coins]
 /-- Keep the physical stack, stopping the abstract traversal precisely when its emitted debt is false. -/
 def extractWitness (setup : Setup) {Coins : Type}
     (A : Coins → NodeStatement setup × Proof setup)
-    (X : ExtractorMap Coins (List K) Commit.Digest) (c : Coins) : Witness setup := by
-  classical
-  exact ⟨compositeExtractor setup A X c, decide (¬ (A c).1.emitted.True)⟩
+    (X : ExtractorMap Coins (List K) Commit.Digest) (c : Coins) : Witness setup :=
+  ⟨compositeExtractor setup A X c, decide (¬ (A c).1.emitted.True)⟩
+
+/-- Uniform executable same-coins witness extraction for every coin carrier. -/
+def extractorFamily (setup : Setup) (X : Extractors) :
+    Generic.ExtractorFamily (NodeStatement setup) (Proof setup) (Witness setup) :=
+  fun A c => extractWitness setup A X c
 
 /-- Valid knowledge of the physical stack exposes the guest's exact decoded checks. -/
 theorem stack_guestChecks (setup : Setup) (guest : GuestInterface setup)
@@ -162,9 +165,8 @@ theorem oneLevelSoundness (setup : Setup) (guest : GuestInterface setup)
       exact fun _ member => (List.not_mem_nil member).elim
 
 /-- The concrete uniform bound supplied to ArkLib's generic recursion theorem. -/
-def knowledgeBound (setup : Setup) (guest : GuestInterface setup) (correct : GuestCorrect guest)
-    (X : Extractors) : Generic.KnowledgeBound (argument setup guest) where
-  ext A := extractWitness setup A X
+noncomputable def knowledgeBound (setup : Setup) (guest : GuestInterface setup) (correct : GuestCorrect guest)
+    (X : Extractors) : Generic.KnowledgeBound (argument setup guest) (extractorFamily setup X) where
   err A := oneLevelError setup A X
   sound A := oneLevelSoundness setup guest correct A X
 
@@ -289,13 +291,13 @@ theorem batchEscape_bound (setup : Setup) {Coins : Type} [SampleableType Coins]
   rw [CorrelationIntractable.reductionAdversary_winProb, prEvent_map]
 
 /-- Every bounded derived adversary avoids its batching escape at these same explicit coins. -/
-def NoBatchEscape (setup : Setup) (guest : GuestInterface setup) (correct : GuestCorrect guest)
+def NoBatchEscape (setup : Setup) (guest : GuestInterface setup)
     (X : Extractors) (fallback : NodeStatement setup × Proof setup) {Coins : Type}
     [SampleableType Coins] (A : Coins → NodeStatement setup × Proof setup)
     (depth fanout : ℕ) (c : Coins) : Prop :=
   ∀ path ∈ Generic.paths fanout depth,
     ¬ BatchEscape setup (batchAdversary setup guest
-      (Generic.derivedAdversary (knowledgeBound setup guest correct X) fallback A path) X c)
+      (Generic.derivedAdversary (argument setup guest) (extractorFamily setup X) fallback A path) X c)
 
 /-- Generic recursion yields a tree of deferred witnesses with explicit debt leaves. -/
 theorem deferredTreeSoundness (setup : Setup) (guest : GuestInterface setup)
@@ -307,12 +309,12 @@ theorem deferredTreeSoundness (setup : Setup) (guest : GuestInterface setup)
     Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[
       (argument setup guest).verify (A c).1 (A c).2 ∧
         ¬ Generic.Deep (argument setup guest) depth (A c).1
-          (Generic.treeExtractor (knowledgeBound setup guest correct X) fallback depth A c)] ≤
+          (Generic.treeExtractor (argument setup guest) (extractorFamily setup X) fallback depth A c)] ≤
       ∑ path ∈ Generic.paths fanout depth,
         oneLevelError setup
-          (Generic.derivedAdversary (knowledgeBound setup guest correct X) fallback A path) X := by
+          (Generic.derivedAdversary (argument setup guest) (extractorFamily setup X) fallback A path) X := by
   exact Interaction.Oracle.Security.Recursion.knowledgeSoundness
-    (knowledgeBound setup guest correct X) fallback A depth fanout fanoutBound
+    (extractorFamily setup X) (knowledgeBound setup guest correct X) fallback A depth fanout fanoutBound
 
 set_option smartUnfolding true
 
@@ -328,48 +330,48 @@ theorem forall₂_zipIdx_map {α β : Type} (relation : α → β → Prop) (xs 
 /-- True root claims discharge a deferred extracted tree using only its one-level relations and
 absence of batching escapes at the actual derived witnesses. -/
 theorem accumulation_deep (setup : Setup) (guest : GuestInterface setup)
-    (bound : Generic.KnowledgeBound (argument setup guest))
+    (ext : Generic.ExtractorFamily (NodeStatement setup) (Proof setup) (Witness setup))
     (fallback : NodeStatement setup × Proof setup) {Coins : Type} [SampleableType Coins]
     (A : Coins → NodeStatement setup × Proof setup) (depth fanout : ℕ) (c : Coins)
     (fanoutBound : ∀ s w, (argument setup guest).Relation s w →
       ((argument setup guest).children w).length ≤ fanout)
     (deep : Generic.Deep (argument setup guest) depth (A c).1
-      (Generic.treeExtractor bound fallback depth A c))
+      (Generic.treeExtractor (argument setup guest) ext fallback depth A c))
     (fresh : (A c).1.emitted.True) (carried : (A c).1.public.carried.True)
     (noEscape : ∀ path ∈ Generic.paths fanout depth,
-      let witness := bound.ext (Generic.derivedAdversary bound fallback A path) c
+      let witness := ext (Generic.derivedAdversary (argument setup guest) ext fallback A path) c
       ¬ BatchEscape setup ⟨(guest.read (setup.base.stack.interpret witness.stack)).batchInputs,
         (guest.read (setup.base.stack.interpret witness.stack)).batch⟩) :
     Generic.Deep (fullArgument setup guest) depth (A c).1
-      (Generic.treeExtractor bound fallback depth A c) := by
+      (Generic.treeExtractor (argument setup guest) ext fallback depth A c) := by
   classical
   induction depth generalizing A with
   | zero =>
-      change (argument setup guest).Relation (A c).1 (bound.ext A c) at deep
-      change (fullArgument setup guest).Relation (A c).1 (bound.ext A c)
-      exact full_relation setup guest (A c).1 (bound.ext A c) deep fresh carried
+      change (argument setup guest).Relation (A c).1 (ext A c) at deep
+      change (fullArgument setup guest).Relation (A c).1 (ext A c)
+      exact full_relation setup guest (A c).1 (ext A c) deep fresh carried
         (noEscape [] (Interaction.Oracle.Security.Recursion.nil_mem_paths fanout 0))
   | succ depth ih =>
       obtain ⟨known, childrenDeep⟩ :=
-        (Interaction.Oracle.Security.Recursion.deep_succ_treeExtractor bound fallback depth A c).mp deep
-      have full := full_relation setup guest (A c).1 (bound.ext A c) known fresh carried
+        (Interaction.Oracle.Security.Recursion.deep_succ_treeExtractor (argument := argument setup guest) ext fallback depth A c).mp deep
+      have full := full_relation setup guest (A c).1 (ext A c) known fresh carried
         (noEscape [] (Interaction.Oracle.Security.Recursion.nil_mem_paths fanout (depth + 1)))
-      have sameChildren : (fullArgument setup guest).children (bound.ext A c) =
-          (argument setup guest).children (bound.ext A c) := by
-        change _ = if (bound.ext A c).debt then [] else _
+      have sameChildren : (fullArgument setup guest).children (ext A c) =
+          (argument setup guest).children (ext A c) := by
+        change _ = if (ext A c).debt then [] else _
         rw [full.1.2.2.1]
         rfl
-      change (fullArgument setup guest).Relation (A c).1 (bound.ext A c) ∧ _
+      change (fullArgument setup guest).Relation (A c).1 (ext A c) ∧ _
       refine ⟨full, ?_⟩
       rw [sameChildren]
       apply (forall₂_zipIdx_map _ _ _).mpr
       intro child member
       refine ⟨rfl, ?_⟩
       have selected := Interaction.Oracle.Security.Recursion.childAdversary_of_mem_zipIdx
-        bound fallback A c child member
+        (argument := argument setup guest) ext fallback A c child member
       have childFull := full.2 child.1 (sameChildren.symm ▸ List.fst_mem_of_mem_zipIdx member)
       rw [← selected] at childFull ⊢
-      apply ih (Interaction.Oracle.Security.Recursion.childAdversary bound fallback A child.2)
+      apply ih (Interaction.Oracle.Security.Recursion.childAdversary (argument setup guest) ext fallback A child.2)
         (by simpa only [selected] using childrenDeep child member) childFull.2.1 childFull.2.2
       intro path pathMember
       have index : child.2 < fanout := (List.snd_lt_of_mem_zipIdx member).trans_le
@@ -382,22 +384,21 @@ set_option smartUnfolding false
 
 /-- Root truth and the absence of batching escapes discharge every live node's carried and fresh
 claims, remove all debt stops, and give full child verification, including at depth-zero leaves. -/
-theorem accumulation_tree (setup : Setup) (guest : GuestInterface setup)
-    (correct : GuestCorrect guest) (X : Extractors)
+theorem accumulation_tree (setup : Setup) (guest : GuestInterface setup) (X : Extractors)
     (fallback : NodeStatement setup × Proof setup) {Coins : Type} [SampleableType Coins]
     (A : Coins → NodeStatement setup × Proof setup) (depth fanout : ℕ) (c : Coins)
     (fanoutBound : ∀ s w, (argument setup guest).Relation s w →
       ((argument setup guest).children w).length ≤ fanout)
     (deep : Generic.Deep (argument setup guest) depth (A c).1
-      (Generic.treeExtractor (knowledgeBound setup guest correct X) fallback depth A c))
+      (Generic.treeExtractor (argument setup guest) (extractorFamily setup X) fallback depth A c))
     (fresh : (A c).1.emitted.True) (carried : (A c).1.public.carried.True)
-    (noEscape : NoBatchEscape setup guest correct X fallback A depth fanout c) :
+    (noEscape : NoBatchEscape setup guest X fallback A depth fanout c) :
     Generic.Deep (fullArgument setup guest) depth (A c).1
-      (Generic.treeExtractor (knowledgeBound setup guest correct X) fallback depth A c) := by
-  refine accumulation_deep setup guest (knowledgeBound setup guest correct X) fallback A
+      (Generic.treeExtractor (argument setup guest) (extractorFamily setup X) fallback depth A c) := by
+  refine accumulation_deep setup guest (extractorFamily setup X) fallback A
     depth fanout c fanoutBound deep fresh carried ?_
   intro path member
-  simpa only [knowledgeBound, extractWitness, batchAdversary] using noEscape path member
+  simpa only [extractorFamily, extractWitness, batchAdversary] using noEscape path member
 
 set_option smartUnfolding false
 
@@ -595,39 +596,40 @@ theorem executionTreeSoundness (setup : Setup) (guest : GuestInterface setup)
     Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[
       rootAccepted setup (A c).1 (A c).2 ∧
       ¬ Generic.Deep (fullArgument setup guest) depth (rootAdversary setup A c).1
-        (Generic.treeExtractor (knowledgeBound setup guest correct X) fallback depth
+        (Generic.treeExtractor (argument setup guest) (extractorFamily setup X) fallback depth
           (rootAdversary setup A) c)] ≤
     (∑ path ∈ Generic.paths fanout depth,
-      oneLevelError setup (Generic.derivedAdversary (knowledgeBound setup guest correct X)
+      oneLevelError setup (Generic.derivedAdversary (argument setup guest) (extractorFamily setup X)
         fallback (rootAdversary setup A) path) X) +
     ∑ path ∈ Generic.paths fanout depth,
       Batch.ciError setup (batchAdversary setup guest
-        (Generic.derivedAdversary (knowledgeBound setup guest correct X)
+        (Generic.derivedAdversary (argument setup guest) (extractorFamily setup X)
           fallback (rootAdversary setup A) path) X) := by
   classical
   let root := rootAdversary setup A
-  let bound := knowledgeBound setup guest correct X
+  let ext : Generic.ExtractorFamily (NodeStatement setup) (Proof setup) (Witness setup) :=
+    extractorFamily setup X
   let deferredBad := fun c => (argument setup guest).verify (root c).1 (root c).2 ∧
     ¬ Generic.Deep (argument setup guest) depth (root c).1
-      (Generic.treeExtractor bound fallback depth root c)
+      (Generic.treeExtractor (argument setup guest) ext fallback depth root c)
   let batchBad := fun c => ∃ path ∈ Generic.paths fanout depth,
     BatchEscape setup (batchAdversary setup guest
-      (Generic.derivedAdversary bound fallback root path) X c)
+      (Generic.derivedAdversary (argument setup guest) ext fallback root path) X c)
   refine (prEvent_mono ($ᵗ Coins : ProbComp Coins) _ (fun c => deferredBad c ∨ batchBad c) ?_).trans
     ((prEvent_or_le _ _ _).trans (add_le_add
       (deferredTreeSoundness setup guest correct X fallback root depth fanout fanoutBound) ?_))
   · intro c bad
     obtain ⟨verified, fresh, carried⟩ := rootAdversary_verifies setup guest A c bad.1
     by_cases deep : Generic.Deep (argument setup guest) depth (root c).1
-        (Generic.treeExtractor bound fallback depth root c)
+        (Generic.treeExtractor (argument setup guest) ext fallback depth root c)
     · right
       by_contra noBatch
-      exact bad.2 (accumulation_tree setup guest correct X fallback root depth fanout c
+      exact bad.2 (accumulation_tree setup guest X fallback root depth fanout c
         fanoutBound deep fresh carried (fun path member escape => noBatch ⟨path, member, escape⟩))
     · exact Or.inl ⟨verified, deep⟩
   · exact (prEvent_exists_finset_le (Generic.paths fanout depth) ($ᵗ Coins : ProbComp Coins) _).trans
       (Finset.sum_le_sum fun path _ => batchEscape_bound setup
-        (batchAdversary setup guest (Generic.derivedAdversary bound fallback root path) X))
+        (batchAdversary setup guest (Generic.derivedAdversary (argument setup guest) ext fallback root path) X))
 
 /-- Unconditional recursive aggregation bound at explicitly derived adversaries. Closed-frontier
 coverage is needed because an arbitrary truncation may omit a legitimate deeper signature check. -/
@@ -640,20 +642,20 @@ theorem knowledgeSoundness (setup : Setup) (guest : GuestInterface setup)
     Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[
       rootAccepted setup (A c).1 (A c).2 ∧
       ¬ (Generic.Deep (fullArgument setup guest) depth (rootAdversary setup A c).1
-        (Generic.treeExtractor (knowledgeBound setup guest correct X) fallback depth
+        (Generic.treeExtractor (argument setup guest) (extractorFamily setup X) fallback depth
           (rootAdversary setup A) c) ∧
         (FrontierClosed setup guest depth (rootAdversary setup A c).1
-          (Generic.treeExtractor (knowledgeBound setup guest correct X) fallback depth
+          (Generic.treeExtractor (argument setup guest) (extractorFamily setup X) fallback depth
             (rootAdversary setup A) c) →
           PublicationsCovered setup guest depth (rootAdversary setup A c).1
-            (Generic.treeExtractor (knowledgeBound setup guest correct X) fallback depth
+            (Generic.treeExtractor (argument setup guest) (extractorFamily setup X) fallback depth
               (rootAdversary setup A) c)))] ≤
     (∑ path ∈ Generic.paths fanout depth,
-      oneLevelError setup (Generic.derivedAdversary (knowledgeBound setup guest correct X)
+      oneLevelError setup (Generic.derivedAdversary (argument setup guest) (extractorFamily setup X)
         fallback (rootAdversary setup A) path) X) +
     ∑ path ∈ Generic.paths fanout depth,
       Batch.ciError setup (batchAdversary setup guest
-        (Generic.derivedAdversary (knowledgeBound setup guest correct X)
+        (Generic.derivedAdversary (argument setup guest) (extractorFamily setup X)
           fallback (rootAdversary setup A) path) X) := by
   refine (prEvent_mono ($ᵗ Coins : ProbComp Coins) _ _ ?_).trans
     (executionTreeSoundness setup guest correct X fallback A depth fanout fanoutBound)
@@ -678,23 +680,23 @@ theorem knowledgeSoundness_of_assumptions (setup : Setup) (guest : GuestInterfac
     Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[
       rootAccepted setup (A c).1 (A c).2 ∧
       ¬ (Generic.Deep (fullArgument setup guest) depth (rootAdversary setup A c).1
-        (Generic.treeExtractor (knowledgeBound setup guest correct X) fallback depth
+        (Generic.treeExtractor (argument setup guest) (extractorFamily setup X) fallback depth
           (rootAdversary setup A) c) ∧
         (FrontierClosed setup guest depth (rootAdversary setup A c).1
-          (Generic.treeExtractor (knowledgeBound setup guest correct X) fallback depth
+          (Generic.treeExtractor (argument setup guest) (extractorFamily setup X) fallback depth
             (rootAdversary setup A) c) →
           PublicationsCovered setup guest depth (rootAdversary setup A c).1
-            (Generic.treeExtractor (knowledgeBound setup guest correct X) fallback depth
+            (Generic.treeExtractor (argument setup guest) (extractorFamily setup X) fallback depth
               (rootAdversary setup A) c)))] ≤
     (∑ path ∈ Generic.paths fanout depth,
-      let Ap := Generic.derivedAdversary (knowledgeBound setup guest correct X)
+      let Ap := Generic.derivedAdversary (argument setup guest) (extractorFamily setup X)
         fallback (rootAdversary setup A) path
       (∑ position ∈ Compiled.merklePositions setup.base.schedule setup.base.initialRowWords,
         ε (Compiled.nodeAdversary setup.base (fun c => (Ap c).2.compiled) X position)) +
       ∑ rank ∈ Finset.range (Compiled.count setup.base), εr Ap rank) +
     ∑ path ∈ Generic.paths fanout depth,
       εb (batchAdversary setup guest
-        (Generic.derivedAdversary (knowledgeBound setup guest correct X)
+        (Generic.derivedAdversary (argument setup guest) (extractorFamily setup X)
           fallback (rootAdversary setup A) path) X) := by
   refine (knowledgeSoundness setup guest correct X fallback A depth fanout fanoutBound).trans
     (add_le_add (Finset.sum_le_sum fun path _ => ?_) (Finset.sum_le_sum fun path _ => batch _))
@@ -702,5 +704,4 @@ theorem knowledgeSoundness_of_assumptions (setup : Setup) (guest : GuestInterfac
   · exact Finset.sum_le_sum fun position _ => nodes _
   · exact Finset.sum_le_sum fun rank member => ci _ rank (Finset.mem_range.mp member)
 
-end
 end LeanVmSecurity.Recursion

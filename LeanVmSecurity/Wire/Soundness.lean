@@ -21,7 +21,6 @@ open Interaction Interaction.Oracle Interaction.Oracle.Security OracleComp
 open MixedMerkleTree.Knowledge (ExtractorMap NodeAdversary)
 open scoped ENNReal
 
-noncomputable section
 
 /-- The typed proof for a parsed byte output; the fixed fallback only totalizes rejected parses. -/
 def parsedBody {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
@@ -99,5 +98,4 @@ theorem knowledgeSoundness_of_assumptions {prog : Semantics.Program}
   intro c bad
   exact ⟨parsedAdversary_verifies params fallback setup bytecode A c bad.1, bad.2⟩
 
-end
 end LeanVmSecurity.Wire

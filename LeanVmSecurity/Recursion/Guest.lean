@@ -23,7 +23,6 @@ namespace LeanVmSecurity.Recursion
 open LeanVmSecurity.Field LeanVmSecurity.Semantics LeanVmSecurity.Protocol
 open Interaction Interaction.Oracle Interaction.Oracle.Security
 
-noncomputable section
 
 /-- A raw signature and exactly the claim it is asserted to justify. -/
 structure RawSignature where
@@ -176,5 +175,4 @@ def fullArgument (setup : Setup) (guest : GuestInterface setup) :
     GuestChecks guest statement.public (setup.base.stack.interpret witness.stack)
   children witness := childPairs (guest.read (setup.base.stack.interpret witness.stack))
 
-end
 end LeanVmSecurity.Recursion

@@ -105,7 +105,7 @@ theorem schedule_eq : (productionSchedule standardChoices 19 1 (by decide) (by d
   rfl
 
 /-- Certified parameters at the fixture's concrete dimensions and production ladder. -/
-noncomputable def params : Compose.Parameters program ⟨fun _ => 0⟩ 19 5 := by
+def params : Compose.Parameters program ⟨fun _ => 0⟩ 19 5 := by
   let certified := productionSchedule standardChoices 19 1 (by decide) (by decide)
   have heq : certified.schedule = schedule := schedule_eq
   let stack : Compose.StackLayout program layout 19 5 :=
@@ -116,13 +116,18 @@ noncomputable def params : Compose.Parameters program ⟨fun _ => 0⟩ 19 5 := b
     placed := 308293
     placed_le := by decide
     schedule := schedule
-    security := heq ▸ certified.security
+    johnson := heq ▸ certified.johnson
     valid := Eq.rec (motive := fun target h =>
-      target.Valid (algebraMap K E) (h ▸ certified.security)) certified.valid heq
+      target.Valid (algebraMap K E) (Pcs.johnsonSecurity target (h ▸ certified.johnson))) certified.valid heq
     initialRate_le := by decide
     decoder := heq ▸ certified.decoder
     correct := Eq.rec (motive := fun target h =>
-      (h ▸ certified.decoder).Correct (h ▸ certified.security)) certified.correct heq }
+      (h ▸ certified.decoder).Correct (Pcs.johnsonSecurity target (h ▸ certified.johnson)))
+        certified.correct heq
+    decoders := heq ▸ certified.decoders
+    familyCorrect := Eq.rec (motive := fun target h =>
+      Whir.DecoderFamily.Correct (algebraMap K E) target (h ▸ certified.decoders)
+        (Pcs.johnsonSecurity target (h ▸ certified.johnson))) certified.familyCorrect heq }
 
 /-- Physical column weights, at the fixture's concrete stack width. -/
 def fixtureColumns : ColumnClaim → Whir.Claim E 19 := by
