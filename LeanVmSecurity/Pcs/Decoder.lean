@@ -6,7 +6,8 @@ module
 
 public import LeanVmSecurity.Pcs.Encoding
 public import CompPoly.Bivariate.GuruswamiSudan.Executable
-public import CompPoly.Bivariate.GuruswamiSudan.Interpolation.Dense.Correctness
+public import CompPoly.Fields.Binary.BF64.GuruswamiSudan
+public import CompPoly.Fields.Binary.AdditiveNTT.BasisConversion
 public import CompPoly.Bivariate.GuruswamiSudan.Root.FieldRoots
 public import CompPoly.Bivariate.GuruswamiSudan.Root.RothRuckenstein.Correctness
 public import CompPoly.Univariate.ToPoly.Degree
@@ -28,16 +29,15 @@ and the coverage proof at WHIR's real Johnson radius are separate obligations.
 open LeanVmSecurity.Field CompPoly CompPoly.GuruswamiSudan Polynomial Module
 namespace LeanVmSecurity.Pcs
 
-/-- A certified K backend using dense interpolation and exhaustive field-root enumeration.
-The enumeration of all `2^64` elements is a mathematical instantiation, not a practical decoder. -/
-noncomputable def baseGsContext : GSFilteredCoreContext K := by
-  classical
-  let elements : Array K := (Finset.univ : Finset K).toList.toArray
-  have complete : ContainsAllFieldElements elements := by
-    intro a
-    simpa only [elements, List.toList_toArray, Finset.mem_toList] using (Finset.mem_univ a)
-  exact filteredCoreContextOfInterpRootContexts (denseInterpContext K)
-    (rothRuckensteinRootContext K (enumeratingFieldRootContext K elements complete))
+/-- Certified structured interpolation and deterministic binary-trace roots over K. -/
+def baseGsContext : GSFilteredCoreContext K :=
+  filteredCoreContextOfInterpRootContexts (BF64.structuredInterpolationContext K)
+    (rothRuckensteinRootContext K BF64.fieldRootContext)
+
+/-- Certified structured interpolation and deterministic binary-trace roots over E. -/
+def extensionGsContext : GSFilteredCoreContext E :=
+  filteredCoreContextOfInterpRootContexts (BF64.structuredInterpolationContext E)
+    (rothRuckensteinRootContext E BF64.ext3FieldRootContext)
 
 /-- A scalar row on the actual additive domain, in numeric column order. -/
 def gsReceivedWord {vars lanes : ℕ} (enc : Whir.Encoding K vars)
@@ -45,29 +45,31 @@ def gsReceivedWord {vars lanes : ℕ} (enc : Whir.Encoding K vars)
     GSReceivedWord K :=
   ⟨Array.ofFn fun x : enc.Columns => (enc.domain x, word x row)⟩
 
-/-- Recover novel coefficients from a degree-bounded univariate polynomial. -/
-noncomputable def polynomialMessage (vars : ℕ) (h : vars ≤ 64)
-    (p : degreeLT K (2 ^ vars)) : Whir.Table K vars := fun u =>
-  (novelBasis (RingHom.id K) vars h).equivFun p ((cubeEquiv vars).symm u)
+/-- Recover novel coefficients from canonical monomial coefficients. -/
+def polynomialMessage (vars : ℕ) (h : vars ≤ 64)
+    (p : CPolynomial K) : Whir.Table K vars :=
+  let coefficients := AdditiveNTT.monomialToNovelArray basis vars h p
+  fun u => coefficients.getD ((cubeEquiv vars).symm u).val 0
 
-/-- Recovering coefficients and interpreting them in the novel basis returns the polynomial. -/
+/-- The executable coefficient conversion reconstructs every degree-bounded polynomial. -/
 theorem coefficientPolynomial_polynomialMessage (vars : ℕ) (h : vars ≤ 64)
-    (p : degreeLT K (2 ^ vars)) :
-    coefficientPolynomial (RingHom.id K) vars h (polynomialMessage vars h p) = p := by
+    (p : CPolynomial K) (hp : p.toPoly.degree < ((2 ^ vars : ℕ) : WithBot ℕ)) :
+    coefficientPolynomial (RingHom.id K) vars h (polynomialMessage vars h p) =
+      ⟨p.toPoly, mem_degreeLT.mpr hp⟩ := by
   unfold coefficientPolynomial polynomialMessage
-  change (novelBasis (RingHom.id K) vars h).equivFun.symm
-    (fun j => (novelBasis (RingHom.id K) vars h).equivFun p
-      ((cubeEquiv vars).symm (cubeEquiv vars j))) = p
-  simp only [Equiv.symm_apply_apply, LinearEquiv.symm_apply_apply]
+  have convert := AdditiveNTT.monomialToNovelArray_eq_equivFun (ZMod 2) basis vars h p hp
+  simp only [← cubeEquiv_apply, Equiv.symm_apply_apply]
+  change (novelBasis (RingHom.id K) vars h).equivFun.symm _ = _
+  rw [convert]
+  exact LinearEquiv.symm_apply_apply _ _
 
 /-- Scalar GS outputs converted to novel coefficients, retaining only the message degree. -/
-noncomputable def gsRowCandidates (vars rate : ℕ) (h : vars + rate ≤ 64)
+def gsRowCandidates (vars rate : ℕ) (h : vars + rate ≤ 64)
     (ctx : GSFilteredCoreContext K) (params : GSExecParams) {lanes : ℕ}
     (word : Whir.Word K lanes (2 ^ (vars + rate))) (row : Whir.Cube lanes) :
-    List (Whir.Table K vars) := by
-  classical
-  exact ((decodeWithParams ctx params (gsReceivedWord (encoding vars rate h) word row)).toList).filterMap fun p => if hp : p.toPoly.degree < ((2 ^ vars : ℕ) : WithBot ℕ) then
-      some (polynomialMessage vars (by omega) ⟨p.toPoly, mem_degreeLT.mpr hp⟩) else none
+    List (Whir.Table K vars) :=
+  ((decodeWithParams ctx params (gsReceivedWord (encoding vars rate h) word row)).toList).filterMap fun p =>
+    if degreeLtBool p (2 ^ vars) then some (polynomialMessage vars (by omega) p) else none
 
 /-- The novel coefficient message in one fixed interleaved row. -/
 def rowMessage {vars lanes : ℕ} (f : Whir.Table K (lanes + vars))
@@ -75,13 +77,13 @@ def rowMessage {vars lanes : ℕ} (f : Whir.Table K (lanes + vars))
   fun v => f (Fin.addCases row v)
 
 /-- Reassemble an interleaved message from a candidate for every numeric row index. -/
-noncomputable def joinRows {vars lanes : ℕ} (rows : Fin (2 ^ lanes) → Whir.Table K vars) :
+def joinRows {vars lanes : ℕ} (rows : Fin (2 ^ lanes) → Whir.Table K vars) :
     Whir.Table K (lanes + vars) := fun u =>
   rows ((cubeEquiv lanes).symm (fun i => u (Fin.castAdd vars i)))
     (fun i => u (Fin.natAdd lanes i))
 
 /-- Cartesian products allow independent scalar backends to supply all interleaved candidates. -/
-noncomputable def rowProduct {vars lanes : ℕ}
+def rowProduct {vars lanes : ℕ}
     (rows : Whir.Cube lanes → List (Whir.Table K vars)) :
     List (Whir.Table K (lanes + vars)) :=
   (List.pi (List.finRange (2 ^ lanes)) (fun i => rows (mask lanes i))).map fun tuple =>
@@ -273,7 +275,7 @@ theorem gsInitialDecoderMore_correct (vars rate lanes queries : ℕ) (h : vars +
   gsListDecoder_correct vars rate lanes h ctx params sec valid coverage
 
 
-/-- The concrete exhaustive K backend meets WHIR's contract once scalar parameters cover the radius. -/
+/-- The concrete deterministic K backend meets WHIR's contract once scalar parameters cover the radius. -/
 theorem baseGsInitialDecoderLast_correct (vars rate lanes queries : ℕ) (h : vars + rate ≤ 64)
     (params : GSExecParams) (sec : Whir.LevelSecurity)
     (valid : sec.Valid (encoding vars rate h))

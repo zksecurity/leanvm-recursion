@@ -86,9 +86,9 @@ theorem normalizedSubspaceValue_eq_eval (i : Fin 64) (x : S) :
     congr 1
     apply Finset.sum_congr rfl
     intro j _
-    simp only [cubeEquiv, Equiv.ofBijective_apply, mask,
+    simp only [cubeEquiv_apply, mask,
       Nat.getBit_eq_testBit]
-    cases a.val.testBit j.val <;> rfl
+    by_cases bit : a.val.testBit j.val = true <;> simp only [bit, ↓reduceIte] <;> rfl
   simpa only [Whir.normalizedSubspaceValue, Function.comp_apply, div_eq_mul_inv] using
     congrArg₂ (fun a b : S => a / b) (product x) (product (phi (basis i)))
 
@@ -157,7 +157,7 @@ theorem encode_eq_eval (vars rate : ℕ) (h : vars + rate ≤ 64) (f : Whir.Tabl
   intro j _
   rw [Polynomial.eval_mul, Polynomial.eval_C, AdditiveNTT.Xⱼ, Polynomial.eval_prod]
   simp only [encoding, map_prod, eval_pow,
-    Nat.getBit_eq_testBit, cubeEquiv, Equiv.ofBijective_apply]
+    Nat.getBit_eq_testBit, cubeEquiv_apply]
   rw [mul_comm]
   congr 1
   apply Finset.prod_congr rfl
