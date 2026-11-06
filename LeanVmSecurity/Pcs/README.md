@@ -21,3 +21,5 @@ The ring-switching endpoint is `Protocol.RingSwitch.outputClaim`, an E-valued `W
 `Extraction.lean` uses sparse numeric inner products for the initial decoded-candidate search. `openingExtractorCached_eq` preserves the original ordered selection, zero fallback and every suffix backward map, and the composed certificate names this equal implementation.
 
 `ExtractorCache.lean` materializes virtual folded words and claim restrictions and uses reflected numeric validity checks throughout the WHIR suffix. `levelExtractorCached_eq` proves equality of every knowledge state and backward map with ArkLib’s complete extractor, including ordered preimage preference, collision witnesses and zero defaults.
+
+`imageInnerProduct_ofFn` and `imageClaimsCheck_ofFn` certify numeric table images shared across retained claims. The initial selector stores each decoded K table together with its E-valued numeric image, and the extraction driver shares the recovered image when checking every retained opening claim.

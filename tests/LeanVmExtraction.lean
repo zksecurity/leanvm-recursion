@@ -147,8 +147,9 @@ def runWith {prog : Program} {input : PublicInput} {M p : Nat}
       (Whir.opening E params.schedule) path.2
     let out := Wire.outerOutput prog params.layout p parts.1
     let claims := Wire.openingClaims (Wire.setupData params) input out
+    let image := Vector.ofFn fun i : Fin (2 ^ M) => ofK (physical (Pcs.mask M i))
     for (claim, index) in claims.zipIdx do
-      check s!"retained opening claim {index}" (Pcs.innerProduct claim.weight (fun u => ofK (physical u)) == claim.value)
+      check s!"retained opening claim {index}" (Pcs.imageInnerProduct claim.weight image == claim.value)
       IO.println s!"retained claim {index}: {claim.value}"
   timed "honest byte verifier" fun _ => do
     check "honest verifier" (Wire.verifyBytes (Wire.setupData params)

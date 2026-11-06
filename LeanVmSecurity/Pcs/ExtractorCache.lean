@@ -19,6 +19,27 @@ namespace LeanVmSecurity.Pcs
 open LeanVmSecurity.Field Whir
 open Interaction Interaction.Oracle Interaction.Oracle.Security OracleComp OracleSpec
 
+/-- Numeric inner product with a complete scalar image shared across retained claims. -/
+def imageInnerProduct {n : Nat} (weight : Table E n) (image : Vector E (2 ^ n)) : E :=
+  sparseSum ((List.finRange (2 ^ n)).map fun i => sparseMul (weight (mask n i)) image[i])
+
+/-- Materializing the scalar table preserves its exact weighted sum. -/
+theorem imageInnerProduct_ofFn {n : Nat} (weight f : Table E n) :
+    imageInnerProduct weight (Vector.ofFn fun i : Fin (2 ^ n) => f (mask n i)) =
+      innerProduct weight f := by
+  simp only [imageInnerProduct, innerProduct, Fin.getElem_fin, Vector.getElem_ofFn]
+
+/-- Check every claim against one shared numeric table image. -/
+def imageClaimsCheck {n : Nat} (claims : List (Claim E n))
+    (image : Vector E (2 ^ n)) : Bool :=
+  claims.all fun claim => decide (imageInnerProduct claim.weight image = claim.value)
+
+/-- Shared-image validation agrees with the original finite retained-claim checks. -/
+theorem imageClaimsCheck_ofFn {n : Nat} (claims : List (Claim E n)) (f : Table E n) :
+    imageClaimsCheck claims (Vector.ofFn fun i : Fin (2 ^ n) => f (mask n i)) =
+      (claims.all fun claim => decide (innerProduct claim.weight f = claim.value)) := by
+  simp only [imageClaimsCheck, imageInnerProduct_ofFn]
+
 /-- Check a retained claim using the certified numeric inner product. -/
 def claimCheck {n : Nat} (claim : Claim E n) (f : Table E n) : Bool :=
   decide (innerProduct claim.weight f = claim.value)
