@@ -150,3 +150,5 @@ The [report](../bench/bus-native-prepared-forms.json) contains three interleaved
 | N=50,000 | Prove constraints | 4,711,953,508 | 124,251,462 | 37.92× |
 
 Relative to shared terminal-opening preparation, N=50,000 bus instructions fall 28.1% and constraint instructions 28.0%. Both workloads remain above the five-times target.
+
+The [prepared-row marked replay](../bench/bus-profile-prepared-forms.json) measures 259.8M instructions for fingerprint setup, 2.920B for fingerprinting, 5.861B for GKR messages, 2.658B for GKR folds, 840.4M for table joins, 1.624B for table summands, 510.4M for table folds, 143.0M for terminal-opening preparation and 1.133B for terminal-opening evaluation. Every replay checks the complete Rust stream, leaf prefixes, challenges and table openings.
