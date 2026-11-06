@@ -77,8 +77,9 @@ def gkrDecidable {p : ℕ} (x : E) (out : Compose.TableOutput)
     layerDecidable d c t
   letI := fun (c : Keccak.Gkr.Claim E p) (t : Keccak.Gkr.Transcript E p) =>
     openingsDecidable c t
-  unfold Keccak.Gkr.Accepts Keccak.Gkr.claimAt Keccak.Gkr.nextClaim
-  simp only [Keccak.Gkr.firstClaim, Keccak.Gkr.outputClaimAt, Compose.outputTable_mle]
+  unfold Keccak.Gkr.Accepts Keccak.Gkr.claimAt
+  simp only [Keccak.Gkr.firstClaim, Keccak.Gkr.outputClaimAt, Compose.outputTable_mle,
+    KeccakRuntime.nextClaim_code]
   infer_instance
 
 /-- All public equations, independent of an extracted candidate. -/
