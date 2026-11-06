@@ -388,4 +388,14 @@ theorem preparePieces_size (prog : Program) (machine : Machine n) (layout : Layo
   | nil => rfl
   | cons piece ordered ih => rw [List.foldl_cons, ih, preparePiece_size]
 
+/-- The complete pure builder transition with an explicit committed capacity and the reference layout. -/
+def fullBuffer (memoryLog capacity : Nat) (prog : Program) (machine : Machine n)
+    (fits : (ByteArray.zeros (8 * capacity)).size < USize.size) : Bytes :=
+  let w := (machine.view memoryLog).witness prog
+  let layout := witnessLayout w
+  let counts := tableCountsFrom machine.steps.toList (Array.replicate 6 0)
+  let prepared := (pieces prog layout).foldl (preparePiece prog machine layout counts)
+    (⟨ByteArray.zeros (8 * capacity), fits⟩, 0, initialRoutes)
+  (machine.steps.toList.foldl (emitStep machine prepared.2.2) (prepared.1, Array.replicate 6 0)).1
+
 end LeanVmSecurity.Prover.Fast.Native

@@ -158,4 +158,46 @@ theorem emitSteps_wordAt {prog : Program} (w : Witness prog) (shape : WellShaped
       simp only [List.length_map]
     · simp only [List.filter_singleton, same, decide_false, Bool.cond_false, false_and, ↓reduceIte, List.append_nil]
 
+/-- The entire chronological pass preserves memory pieces, finalization pieces and PCS tail coordinates. -/
+theorem emitSteps_unrouted {prog : Program} (w : Witness prog) (shape : WellShapedData w.data)
+    (machine : Machine n) (routes : Array (Array USize))
+    (routed : ∀ (t : Fin 6) c (physical : c < physicalWidth t),
+      (routes[t.val]!)[c]! = (8 * routeAddress w t c physical 0).toUSize)
+    (capacityBound : (liveWords w).size ≤ capacity) (bytes : Bytes) (size : bytes.data.size = 8 * capacity)
+    (query : Fin capacity)
+    (outside : ∀ (t : Fin 6) c (physical : c < physicalWidth t)
+      (i : Fin (2 ^ (witnessLayout w).height t)), routeAddress w t c physical i.val ≠ query.val)
+    (steps : List WordStep)
+    (heights : ∀ t : Fin 6, (steps.filter (fun step => table step.instruction = t.val)).length ≤
+      2 ^ (witnessLayout w).height t) :
+    wordAt ((steps.foldl (emitStep machine routes) (bytes, Array.replicate 6 0)).1) query.val =
+      wordAt bytes query.val := by
+  revert heights
+  induction steps using List.reverseRecOn with
+  | nil => intro heights; rfl
+  | append_singleton steps step ih =>
+    intro heights
+    let t : Fin 6 := ⟨table step.instruction, table_bound _⟩
+    have prefixHeights : ∀ t : Fin 6, (steps.filter (fun step => table step.instruction = t.val)).length ≤
+        2 ^ (witnessLayout w).height t := by
+      intro t
+      have bound := heights t
+      rw [List.filter_append, List.length_append] at bound
+      omega
+    have ownBound : (steps.filter (fun s => table s.instruction = t.val)).length <
+        2 ^ (witnessLayout w).height t := by
+      have bound := heights t
+      simp only [List.filter_append, List.filter_singleton, show table step.instruction = t.val from rfl,
+        decide_true, Bool.cond_true, List.length_append, List.length_singleton] at bound
+      omega
+    let state := steps.foldl (emitStep machine routes) (bytes, Array.replicate 6 0)
+    have position : state.2[t.val]! = (steps.filter (fun s => table s.instruction = t.val)).length := by
+      rw [emitSteps_positions machine routes steps _ (Array.size_replicate ..), tableCounts_get!]
+    rw [List.foldl_append]
+    change wordAt (emitRow machine step routes[t.val]! state.2[t.val]!.toUSize state.1) query.val = _
+    rw [position, emitRow_unrouted w shape machine step routes[t.val]!
+      (steps.filter (fun s => table s.instruction = t.val)).length ownBound (routed t)
+      capacityBound state.1 (by exact (emitSteps_size ..).trans size) query
+      (fun c physical => outside t c physical ⟨_, ownBound⟩), ih prefixHeights]
+
 end LeanVmSecurity.Prover.Fast.Native

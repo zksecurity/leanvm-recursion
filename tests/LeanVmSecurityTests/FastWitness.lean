@@ -10,13 +10,13 @@ public import LeanVmSecurity.Prover.Fast.NativeInitializationRefinement
 public import LeanVmSecurity.Prover.Fast.NativeRecordRefinement
 public import LeanVmSecurity.Prover.Fast.NativePieceRefinement
 public import LeanVmSecurity.Prover.Fast.NativePackedExt
-public import LeanVmSecurity.Prover.Fast.NativeTraceEmissionRefinement
+public import LeanVmSecurity.Prover.Fast.NativeStackEquality
 meta import LeanVmSecurity.Prover.Fast.NativeStackRefinement
 meta import LeanVmSecurity.Prover.Fast.NativeInitializationRefinement
 meta import LeanVmSecurity.Prover.Fast.NativeRecordRefinement
 meta import LeanVmSecurity.Prover.Fast.NativePieceRefinement
 meta import LeanVmSecurity.Prover.Fast.NativePackedExt
-meta import LeanVmSecurity.Prover.Fast.NativeTraceEmissionRefinement
+meta import LeanVmSecurity.Prover.Fast.NativeStackEquality
 meta import LeanVmSecurityTests.Witness
 meta import Lean.Util.CollectAxioms
 meta import Lean.Elab.Command

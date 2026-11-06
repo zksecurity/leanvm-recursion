@@ -425,4 +425,79 @@ theorem routeAddress_row {prog : Program} (w : Witness prog) (table : Fin 6)
   unfold routeAddress routeLocal
   split <;> omega
 
+/-- A routed logical coordinate cannot enter any distinct physical piece. -/
+theorem routeAddress_ne_piece {prog : Program} (w : Witness prog) (table : Fin 6)
+    (column : Nat) (physical : column < physicalWidth table)
+    (row : Fin (2 ^ (witnessLayout w).height table)) (piece : Piece)
+    (index : Fin (2 ^ piece.height prog (witnessLayout w)))
+    (different : routePiece table column physical ≠ piece) :
+    routeAddress w table column physical row.val ≠ (placement w piece).offset + index.val := by
+  intro equal
+  have left := routeAddress_window w table column physical row
+  have right : (blocks prog (witnessLayout w)).InWindow
+      (pieceIndex prog (witnessLayout w) piece) ((placement w piece).offset + index.val) := by
+    simp only [Algebra.Blocks.InWindow, placement_offset, block_size]
+    constructor
+    · omega
+    · have bound := index.isLt
+      omega
+  rw [← equal] at right
+  have same := (blocks prog (witnessLayout w)).inWindow_unique left right
+  apply different
+  have hit := congrArg (pieceEquiv prog (witnessLayout w)) same
+  simpa only [pieceIndex, Equiv.apply_symm_apply] using hit
+
+/-- An independently committed column's semantic coordinate lies in the native physical prefix. -/
+theorem committedColumn_physical (table : Fin 6) (column : Fin (committedWidth table)) :
+    (if table.val = 5 then column.val + 14 else column.val) < physicalWidth table := by
+  have bound := column.isLt
+  unfold committedWidth at bound
+  unfold physicalWidth
+  split_ifs <;> simp_all only [↓reduceIte]
+  omega
+
+/-- Ordinary committed columns recover their own physical piece and have no packed-slot displacement. -/
+theorem route_committedColumn (table : Fin 6) (column : Fin (committedWidth table)) (layout : Layout) (row : Nat) :
+    routePiece table (if table.val = 5 then column.val + 14 else column.val)
+        (committedColumn_physical table column) = .column table column ∧
+      routeLocal layout table (if table.val = 5 then column.val + 14 else column.val) row = row := by
+  by_cases ht : table.val = 5
+  · have bound : column.val < 26 := by simpa only [committedWidth, ht, ↓reduceIte] using column.isLt
+    have ordinary : ¬ (column.val + 14 < 14 ∨ 40 ≤ column.val + 14) := by omega
+    have notPacked : ¬ packedColumn table (column.val + 14) := by unfold packedColumn; omega
+    simp only [routePiece, ht, ↓reduceDIte, ordinary, Nat.add_sub_cancel,
+      routeLocal, notPacked, ↓reduceIte, and_self]
+  · have notPacked : ¬ packedColumn table column.val := fun h => ht h.1
+    simp only [routePiece, ht, ↓reduceDIte, routeLocal, notPacked, ↓reduceIte, and_self]
+
+/-- The direct route of each independently committed column has precisely its named placement origin. -/
+theorem routeAddress_committedColumn {prog : Program} (w : Witness prog) (table : Fin 6)
+    (column : Fin (committedWidth table)) (row : Nat) :
+    routeAddress w table (if table.val = 5 then column.val + 14 else column.val)
+        (committedColumn_physical table column) row = (placement w (.column table column)).offset + row := by
+  simp only [routeAddress, (route_committedColumn table column (witnessLayout w) row).1,
+    (route_committedColumn table column (witnessLayout w) row).2]
+
+/-- Each native packed slot corresponds to an emitted physical semantic coordinate. -/
+theorem slotColumn_physical (slot : Nat) (bound : slot < 64) : slotColumn slot < physicalWidth 5 := by
+  change slotColumn slot < 90
+  unfold slotColumn
+  split <;> omega
+
+/-- A packed slot's semantic coordinate recovers exactly the packed Keccak piece and its local row. -/
+theorem route_slotColumn (slot : Nat) (bound : slot < 64) (layout : Layout) (row : Nat) :
+    routePiece 5 (slotColumn slot) (slotColumn_physical slot bound) = .keccak ∧
+      routeLocal layout 5 (slotColumn slot) row = slot * 2 ^ layout.height 5 + row := by
+  have packed := slotColumn_packed slot bound
+  have selected : slotColumn slot < 14 ∨ 40 ≤ slotColumn slot := by have h := packed.2; omega
+  simp only [routePiece, show (5 : Fin 6).val = 5 from rfl, ↓reduceDIte, selected,
+    routeLocal, packed, ↓reduceIte, keccakSlot_slotColumn slot bound, and_self]
+
+/-- Every packed slot row has its exact placement in the extractor's Keccak region. -/
+theorem routeAddress_slotColumn {prog : Program} (w : Witness prog) (slot : Nat) (bound : slot < 64) (row : Nat) :
+    routeAddress w 5 (slotColumn slot) (slotColumn_physical slot bound) row =
+      (placement w .keccak).offset + (slot * 2 ^ (witnessLayout w).height 5 + row) := by
+  simp only [routeAddress, (route_slotColumn slot bound (witnessLayout w) row).1,
+    (route_slotColumn slot bound (witnessLayout w) row).2]
+
 end LeanVmSecurity.Prover.Fast.Native

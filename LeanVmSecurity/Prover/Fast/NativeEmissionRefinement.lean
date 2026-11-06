@@ -149,4 +149,39 @@ theorem emitRow_wordAt {prog : Program} (w : Witness prog) (shape : WellShapedDa
       exact ⟨same, List.mem_range.mpr (by rw [tables]; exact queryPhysical)⟩
   simpa only [selected] using result
 
+/-- Complete row emission preserves every physical coordinate outside that row's routed destinations. -/
+theorem emitRow_unrouted {prog : Program} (w : Witness prog) (shape : WellShapedData w.data)
+    (machine : Machine n) (step : WordStep) (offsets : Array USize) (index : Nat)
+    (indexBound : index < 2 ^ (witnessLayout w).height ⟨table step.instruction, table_bound _⟩)
+    (routed : ∀ c (physical : c < physicalWidth ⟨table step.instruction, table_bound _⟩),
+      offsets[c]! = (8 * routeAddress w ⟨table step.instruction, table_bound _⟩ c physical 0).toUSize)
+    (capacityBound : (liveWords w).size ≤ capacity) (bytes : Bytes) (size : bytes.data.size = 8 * capacity)
+    (query : Fin capacity)
+    (outside : ∀ c (physical : c < physicalWidth ⟨table step.instruction, table_bound _⟩),
+      routeAddress w ⟨table step.instruction, table_bound _⟩ c physical index ≠ query.val) :
+    wordAt (emitRow machine step offsets index.toUSize bytes) query.val = wordAt bytes query.val := by
+  let t : Fin 6 := ⟨table step.instruction, table_bound _⟩
+  let locations := fun c => if physical : c < physicalWidth t then routeAddress w t c physical 0 else 0
+  have routes : ∀ c ∈ List.range (physicalWidth t), offsets[c]! = (8 * locations c).toUSize := by
+    intro c member
+    have bound := List.mem_range.mp member
+    simp only [locations, bound, ↓reduceDIte]
+    exact routed c bound
+  have inside : ∀ c ∈ List.range (physicalWidth t), locations c + index < capacity := by
+    intro c member
+    have bound := List.mem_range.mp member
+    simp only [locations, bound, ↓reduceDIte]
+    rw [← routeAddress_row]
+    exact (routeAddress_live w shape t c bound ⟨index, indexBound⟩).trans_le capacityBound
+  have unrelated : ∀ c ∈ List.range (physicalWidth t), locations c + index = query.val ↔ False ∧ c = 0 := by
+    intro c member
+    have bound := List.mem_range.mp member
+    simp only [locations, bound, ↓reduceDIte, false_and, iff_false]
+    rw [← routeAddress_row]
+    exact outside c bound
+  rw [emitRow_columns, emittedWidth_eq]
+  have result := emitColumns_wordAt offsets index (row machine step) (List.range (physicalWidth t))
+    locations routes inside query False 0 unrelated bytes size
+  simpa only [false_and, ↓reduceIte] using result
+
 end LeanVmSecurity.Prover.Fast.Native

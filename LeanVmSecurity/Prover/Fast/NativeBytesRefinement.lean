@@ -65,4 +65,14 @@ theorem wordAt_emit (bytes : Bytes) (size : bytes.data.size = 8 * n)
 theorem emit_size (offsets : Array USize) (index : USize) (bytes : Bytes) (column : Nat) (value : Word) :
     (emit offsets index bytes column value).data.size = bytes.data.size := store_size _ _ _
 
+/-- The preallocated committed buffer starts with the canonical zero word at every coordinate. -/
+theorem wordAt_zeros (capacity : Nat) (fits : (ByteArray.zeros (8 * capacity)).size < USize.size)
+    (index : Nat) : wordAt ⟨ByteArray.zeros (8 * capacity), fits⟩ index = ⟨0⟩ := by
+  have defaultByte : (default : UInt8) = 0 := rfl
+  have zeroRead (p : Prop) [Decidable p] : (if p then some (0 : UInt8) else none).getD 0 = 0 := by
+    split <;> rfl
+  unfold wordAt
+  simp [ByteArray.zeros_eq, ByteArray.getUInt32LE!, ByteArray.get!, ByteArray.size, Array.getElem!_eq_getD,
+    Array.getD_eq_getD_getElem?, Array.getElem?_replicate, defaultByte, zeroRead]
+
 end LeanVmSecurity.Prover.Fast.Native
