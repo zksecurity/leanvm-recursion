@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 
-public import LeanVmSecurity.Prover.Fast.NativeInstructionRefinement
+public import LeanVmSecurity.Prover.Fast.NativeKeccakRefinement
 public import LeanVmSecurity.Prover.Fast.NativeStack
 
 /-! Scalar Keccak agreement and the direct emitter's logical-row specification. -/
