@@ -156,14 +156,20 @@ def profileLeaves (prog : Program) (input : Input prog) (weights : Array Scalar)
     (side : Fin 3) (counter : Counter) : IO (Array Scalar) := do
   let mut leaves := #[]
   for source in sortedSources input.layout prog side do
-    let form ← counter.run "fingerprint-setup" fun _ => (normalize (sourceForm weights beta source)).map (prepareBaseTerm (2 ^ source.height input.layout prog))
+    let form ← counter.run "fingerprint-setup" fun _ =>
+      let sparse := match source with
+        | .table _ _ | .count _ _ => normalize (sourceForm weights beta source)
+        | _ => fingerprintForm weights beta (boundaryTuple prog input source 0).size
+      sparse.map (prepareBaseTerm (2 ^ source.height input.layout prog))
     let block ← counter.run "fingerprinting" fun _ =>
       Array.ofFn fun i : Fin (2 ^ source.height input.layout prog) =>
         match source with
         | .table t _ | .count t _ =>
           if i.val < input.layout.executed t then evalPreparedBase form (fun c => ((input.rows[t])[i.val]!)[c]!)
           else one
-        | _ => fingerprint weights beta (boundaryTuple prog input source i.val)
+        | _ =>
+          let tuple := boundaryTuple prog input source i.val
+          evalPreparedBase form (fun c => tuple[c]!)
     leaves ← counter.run "leaf-build" fun _ => leaves ++ block
   return leaves
 

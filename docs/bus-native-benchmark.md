@@ -152,3 +152,16 @@ The [report](../bench/bus-native-prepared-forms.json) contains three interleaved
 Relative to shared terminal-opening preparation, N=50,000 bus instructions fall 28.1% and constraint instructions 28.0%. Both workloads remain above the five-times target.
 
 The [prepared-row marked replay](../bench/bus-profile-prepared-forms.json) measures 259.8M instructions for fingerprint setup, 2.920B for fingerprinting, 5.861B for GKR messages, 2.658B for GKR folds, 840.4M for table joins, 1.624B for table summands, 510.4M for table folds, 143.0M for terminal-opening preparation and 1.133B for terminal-opening evaluation. Every replay checks the complete Rust stream, leaf prefixes, challenges and table openings.
+
+## Prepared boundary fingerprints
+
+Memory and bytecode boundary tuples use the same prepared affine evaluator as table sources. `fingerprintForm_eq` proves equality to the complete ordered fingerprint accumulator, `boundaryTuple_size` fixes each source width across rows, and `preparedBoundary_eq` proves every resulting boundary fingerprint. The [single-worker report](../bench/bus-native-prepared-boundaries.json) checks all SET and Fibonacci bytes and retains three interleaved repetitions.
+
+| Workload | Span | Lean instructions | Rust instructions | Ratio |
+| --- | --- | ---: | ---: | ---: |
+| N=1,000 | Prove bus | 4,499,883,668 | 94,161,821 | 47.79× |
+| N=1,000 | Bus GKR | 3,070,054,022 | 50,686,230 | 60.57× |
+| N=1,000 | Prove constraints | 409,349,804 | 8,224,081 | 49.77× |
+| N=50,000 | Prove bus | 18,612,124,818 | 556,381,956 | 33.45× |
+| N=50,000 | Bus GKR | 11,752,009,778 | 279,579,963 | 42.03× |
+| N=50,000 | Prove constraints | 4,711,952,578 | 124,255,083 | 37.92× |

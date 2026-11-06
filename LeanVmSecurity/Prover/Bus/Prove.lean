@@ -114,19 +114,63 @@ def fingerprint (weights : Array Scalar) (beta : Scalar) (tuple : Array Word) : 
     result := add result (WordExt3.mulScalar weights[i]! tuple[i]!)
   return result
 
+/-- Sparse affine form of a fixed-width boundary fingerprint. -/
+def fingerprintForm (weights : Array Scalar) (beta : Scalar) (width : Nat) : Form :=
+  (beta, []) :: (List.range width).map (fun i => (weights[i]!, [i]))
+/-- The affine form equals the ordered production fingerprint accumulator. -/
+theorem fingerprintForm_eq (weights : Array Scalar) (beta : Scalar) (tuple : Array Word) :
+    evalBase (fingerprintForm weights beta tuple.size) (fun c => tuple[c]!) =
+      fingerprint weights beta tuple := by
+  apply WordExt3.toField_injective
+  have h (indices : List Nat) (start : Scalar) :
+      (indices.foldl (fun acc i => add acc (WordExt3.mulScalar weights[i]! tuple[i]!)) start).toField =
+        start.toField + (evalBase (indices.map (fun i => (weights[i]!, [i]))) (fun c => tuple[c]!)).toField := by
+    induction indices generalizing start with
+    | nil => simp only [List.foldl_nil, List.map_nil, evalBase, zero_toField, add_zero]
+    | cons i rest ih =>
+      simp only [List.foldl_cons, List.map_cons, evalBase, List.isEmpty_cons,
+        Bool.false_eq_true, ↓reduceIte, baseMonomial, add_toField]
+      rw [ih, add_toField]
+      ring
+  simp only [fingerprint, Std.Legacy.Range.forIn_eq_forIn_range', Std.Legacy.Range.size,
+    Nat.sub_zero, Nat.add_sub_cancel, Nat.div_one, List.forIn_pure_yield_eq_foldl,
+    pure_bind, Id.run_pure, ← List.range_eq_range']
+  rw [h]
+  simp only [fingerprintForm, evalBase, List.isEmpty_nil, ↓reduceIte, add_toField]
+/-- A boundary source has the same fixed tuple width at every row. -/
+theorem boundaryTuple_size (prog : LeanVmSecurity.Semantics.Program) (input : Input prog)
+    (source : LeanVmSecurity.Protocol.Source) (i : Nat) :
+    (boundaryTuple prog input source i).size = (boundaryTuple prog input source 0).size := by
+  cases source <;> simp only [boundaryTuple, List.size_toArray, Array.size_append,
+    Array.size_map, Vector.size_toArray, List.length_cons, List.length_nil]
+
+/-- Shared boundary maps preserve the exact fingerprint at every source row. -/
+theorem preparedBoundary_eq (prog : Program) (input : Input prog) (source : Source)
+    (weights : Array Scalar) (beta : Scalar) (count i : Nat) :
+    evalPreparedBase
+      ((fingerprintForm weights beta (boundaryTuple prog input source 0).size).map (prepareBaseTerm count))
+      (fun c => (boundaryTuple prog input source i)[c]!) =
+        fingerprint weights beta (boundaryTuple prog input source i) := by
+  rw [evalPreparedBase_eq, ← boundaryTuple_size prog input source i, fingerprintForm_eq]
+
 /-- Stack explicit source prefixes in stable descending-height order. -/
 def buildLeaves (prog : Program) (input : Input prog) (weights : Array Scalar) (beta : Scalar)
     (side : Fin 3) : Array Scalar := Id.run do
   let mut leaves := #[]
   for source in sortedSources input.layout prog side do
-    let form := (normalize (sourceForm weights beta source)).map (prepareBaseTerm (2 ^ source.height input.layout prog))
+    let sparse := match source with
+      | .table _ _ | .count _ _ => normalize (sourceForm weights beta source)
+      | _ => fingerprintForm weights beta (boundaryTuple prog input source 0).size
+    let form := sparse.map (prepareBaseTerm (2 ^ source.height input.layout prog))
     let block := Array.ofFn fun i : Fin (2 ^ source.height input.layout prog) =>
       match source with
       | .table t _ | .count t _ =>
         if i.val < input.layout.executed t then
           evalPreparedBase form (fun c => ((input.rows[t])[i.val]!)[c]!)
         else one
-      | _ => fingerprint weights beta (boundaryTuple prog input source i.val)
+      | _ =>
+        let tuple := boundaryTuple prog input source i.val
+        evalPreparedBase form (fun c => tuple[c]!)
     leaves := leaves ++ block
   return leaves
 
