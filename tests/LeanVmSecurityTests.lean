@@ -13,6 +13,7 @@ public import LeanVmSecurityTests.WhirAlignment
 public import LeanVmSecurityTests.GkrAlignment
 public import LeanVmSecurityTests.Axioms
 public import LeanVmSecurityTests.Wire
+public import LeanVmSecurityTests.Signatures
 meta import LeanVmSecurity
 
 /-!
