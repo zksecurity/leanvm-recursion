@@ -9,7 +9,7 @@ package LeanVmSecurity where
 require CompStark from git "https://github.com/zksecurity/CompStark.git" @
   "f8c85cc08e6b3235a4edfcda4e190b8ffaf5d281"
 require Arklib from git "https://github.com/mitschabaude-bot/ArkLib.git" @
-  "062ed2ecf36bd67b90c71007a73834411fd588a7"
+  "ee40a93e46f05625451755a464d6432610510b2d"
 require VCVio from git "https://github.com/mitschabaude-bot/VCVio.git" @
   "e2d2cd052b2860fbc3f70814bd41993d0c69fb91"
 require CompPoly from git "https://github.com/mitschabaude-bot/CompPoly.git" @

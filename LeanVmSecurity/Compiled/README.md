@@ -1,6 +1,8 @@
 # Typed Merkle compilation
 
-`Presentation` adapts the composed oracle certificate to ArkLib's `PublicCoin` interface. Short bus/table coefficient oracles are revealed as public messages. Bus rounds absorb the positive-degree cofactor tail in coefficient order; the known equality coordinate and running claim determine its constant. Binary and radix-four rounds absorb two and four scalars, respectively. Rejection-valued rounds retain their live scalar branch, with rejection checked by the accumulated acceptance predicate. Only the initial base-field RS word and WHIR's later extension-field words receive Keccak roots. Public setup and program bytes are fixed before the proof. The wire specialization uses `PUnit`; the soundness interface retains the adversary’s chosen statement and derives its public input.
+`Presentation` adapts the composed oracle certificate to ArkLib's `PublicCoin` interface. Short bus/table coefficient oracles are revealed as public messages. Bus rounds absorb the positive-degree cofactor tail in coefficient order; the known equality coordinate and running claim determine its constant. Binary and radix-four rounds absorb two and four scalars, respectively. Rejection-valued rounds retain their live scalar branch, with rejection checked by the accumulated acceptance predicate. Only the initial base-field RS word and WHIR's later extension-field words receive Keccak roots. A checked announcement absorbs the memory log-size, six executed-row counts and rate before the initial root. Program bytes are the canonical sixteen-column stacked instruction table, and acceptance binds them to the indexed `Program`. Public setup and program bytes are fixed before the proof. The wire specialization uses `PUnit`; the soundness interface retains the adversary’s chosen statement and derives its public input.
+
+`Projection` retains extra prover reads and maps transmitted senders causally to ideal moves. `Whir` observes compressed `(c0,c2)` pairs, retains the residual lookahead and OOD intro, and maps the post-batching query intro to `R + λ O + λ² J`, or `R + λ J` at the last boundary. Its source protocol has challenge-independent continuation shapes. `Terminal.whir_projection_acceptance` identifies the ideal final equation with the accumulated production glued weight; `WeightEvolution.accumulated` preserves every older glue at its original scalar and evaluates it on its remaining coordinate suffix. The initial physical stack uses `Compose.initialPermutation` to move the high lane coordinates first in ideal WHIR.
 
 `Protocol` defines the proof path and pruned authentication batches, checks every batch against its root, checks its query list against the WHIR transcript, and runs composed acceptance on words reconstructed from those rows. `messages` decodes VCVio's `extractedLeaves` through the base-field reversed-row layout or the extension-field three-limb layout. `merklePositions` pairs each commitment occurrence with its mixed-tree position. `nodeAdversary`, `Disagree` and `merkleError` name every term in the node-knowledge reduction.
 
@@ -16,12 +18,11 @@ The node bound depends on its node adversary, and the CI bound depends on both i
 
 ## Wire and recursion integration
 
-The production-wire refinements remain separate obligations:
+`Compose.Parameters.placed` and `placed_le` determine `initialRowWords`, the ceiling of the live stack prefix divided by the initial message size. `baseLayout`, `treeShapes` and `merklePositions` take that live-row count explicitly; restored leaves retain their full width and reverse-index into the live values followed by zeros. `baseLayout_decode_restored` proves agreement.
 
-- Compressed coefficients: relate Keccak GKR and WHIR coefficient vectors to their production encodings.
-- Omitted zero prefixes: connect the physical live-row count and opening codec to the full initial leaf image.
-- Setup announcements: connect the fixed checked parameters to the verifier's announced setup.
-- Program-byte decoding: connect the bytes used to seed the transcript to the semantic `Program`.
+`Commit.programBytes` serializes all sixteen coordinate-major columns as little-endian words. `decodeProgram_eq_some_iff` characterizes canonical decoding exactly, including the program dimension, unused slots and instruction flags. `accept_program` binds every accepting transcript seed to that same semantic program.
+
+The remaining production-wire differences are the Keccak GKR pack cofactors, position cubics and opening quadratics. The Rust replay reports `keccak.layer0.pack0` as the first mismatching row. Its 113 preceding squeezes agree numerically in the aligned prefix replay; later corresponding operations are checked against production values independently of the divergent GKR encoding.
 
 `Compose`'s rejection-valued bus/table challenges and coefficient oracle nodes cannot be supplied directly to `StandardBcs.compile`. The presentation handles those differences before compilation. The scalar-only `Transcript.Observer` cannot express a grouped vector draw, so this layer uses its explicit multi-squeeze extension. The WHIR validity contract in `Compose.Parameters` does not require positive query counts, so key-framing is not asserted for every such parameter bundle; the exact CI probabilities remain defined even for a zero-width vector draw.
 

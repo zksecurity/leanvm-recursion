@@ -38,6 +38,8 @@ def Setup.params (setup : Setup) (input : PublicInput) :
   layout := setup.base.layout
   stack := setup.base.stack
   schedule := setup.base.schedule
+  placed := setup.base.placed
+  placed_le := setup.base.placed_le
   security := setup.base.security
   valid := setup.base.valid
   initialRate_le := setup.base.initialRate_le
@@ -56,6 +58,34 @@ def Setup.bytecodeTable (setup : Setup) (index : ℕ) : K :=
 /-- Serialized public bytecode; the transcript IV binds the same table as the deferred claim. -/
 def Setup.bytecode (setup : Setup) : ByteArray :=
   Commit.leafBytes (List.ofFn fun i : Fin (2 ^ setup.variables) => setup.bytecodeTable i.val)
+
+/-- The deferred table's serialized words are exactly the canonical program seed. -/
+theorem Setup.bytecode_eq_programBytes (setup : Setup) :
+    setup.bytecode = Commit.programBytes setup.program := by
+  unfold Setup.bytecode Commit.programBytes
+  apply congrArg Commit.leafBytes
+  have size : 2 ^ setup.variables = 16 * 2 ^ setup.program.logSize := by
+    change 2 ^ (setup.program.logSize + 4) = _
+    rw [pow_add]
+    exact Nat.mul_comm _ _
+  apply List.ext_getElem
+  · simpa only [List.length_ofFn, Commit.programWords_length] using size
+  · intro i leftBound rightBound
+    have bounded : i < 16 * 2 ^ setup.program.logSize := by
+      simpa only [List.length_ofFn, size] using leftBound
+    have quotient : i / 2 ^ setup.program.logSize < 16 :=
+      (Nat.div_lt_iff_lt_mul (Nat.two_pow_pos _)).mpr bounded
+    let slot : Fin 16 := ⟨i / 2 ^ setup.program.logSize, quotient⟩
+    let row : Fin (2 ^ setup.program.logSize) :=
+      ⟨i % 2 ^ setup.program.logSize, Nat.mod_lt _ (Nat.two_pow_pos _)⟩
+    have word := Commit.programWords_getD setup.program slot row
+    have index : slot.val * 2 ^ setup.program.logSize + row.val = i := by
+      exact Nat.div_add_mod' i (2 ^ setup.program.logSize)
+    rw [index] at word
+    simp only [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem rightBound,
+      Option.getD_some] at word
+    simp only [List.getElem_ofFn, Setup.bytecodeTable, Nat.mod_eq_of_lt quotient]
+    exact word.symm
 
 /-- Evaluation of the fixed public bytecode multilinear at an exact-width point. -/
 def Setup.bytecodeMle (setup : Setup) (point : Fin setup.variables → E) : E :=

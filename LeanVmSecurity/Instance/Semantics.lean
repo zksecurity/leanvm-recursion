@@ -167,11 +167,10 @@ theorem logicalCell_slot (prog : Program) (layout : Layout) (q : Whir.Table K (s
     (row : Fin (2 ^ layout.height 5)) (slot : Fin 50) :
     logicalCell prog layout q 5 row (40 + slot.val) =
       slotWord prog layout q (keccakIndex layout 5 row rfl) ⟨slot.val, by omega⟩ := by
-  have h : (5 : Fin 6).val = 5 ∧ 40 ≤ 40 + slot.val ∧ 40 + slot.val < 90 := by
-    change 5 = 5 ∧ _ ∧ _
-    omega
+  have h : packedColumn 5 (40 + slot.val) :=
+    ⟨rfl, Or.inr ⟨by omega, by omega⟩⟩
   rw [logicalCell, dite_eq_left h]
-  simp only [Nat.add_sub_cancel_left]
+  simp only [keccakSlot, show ¬40 + slot.val < 14 by omega, ↓reduceIte, Nat.add_sub_cancel_left]
 
 /-- The decoded input state is the first physical twenty-five-slot state. -/
 theorem keccakRow_input (prog : Program) (layout : Layout) (q : Whir.Table K (stackVars prog layout))
@@ -210,7 +209,8 @@ theorem keccakRow_output (prog : Program) (layout : Layout) (q : Whir.Table K (s
   rw [decoded_output]
   have hc : 90 + lane.val < 115 := by omega
   simp only [Array.getElem?_ofFn, hc, ↓reduceDIte, Option.getD_some]
-  have hs : ¬ ((5 : Fin 6).val = 5 ∧ 40 ≤ 90 + lane.val ∧ 90 + lane.val < 90) := by omega
+  have hs : ¬ packedColumn 5 (90 + lane.val) := by
+    dsimp [packedColumn]; omega
   have hv : (5 : Fin 6).val = 5 ∧ 90 ≤ 90 + lane.val ∧ 90 + lane.val < 115 := by
     change 5 = 5 ∧ _ ∧ _
     omega

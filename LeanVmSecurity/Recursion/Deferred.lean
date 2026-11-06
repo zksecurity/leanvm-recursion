@@ -342,12 +342,12 @@ theorem deferredChecks_iff (setup : Setup) (statement : Statement setup) (proof 
     (Compose.executionParts setup.base (openedPath setup proof)).1 truth
   unfold deferredChecks Compiled.verify StandardBcs.verify Compiled.accept
     Compiled.openingAccept Compose.Accepts
-  change (_ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _) ↔ (_ ∧ (_ ∧ _ ∧ _ ∧ _) ∧ _)
+  change (_ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _) ↔ (_ ∧ (_ ∧ _ ∧ _ ∧ _) ∧ _ ∧ _)
   erw [outer]
   constructor
   · rintro ⟨consistent, publicOk, whir, queries, length, trees, grinding⟩
-    exact ⟨consistent, ⟨⟨publicOk, whir⟩, queries, length, trees⟩, grinding⟩
-  · rintro ⟨consistent, ⟨⟨publicOk, whir⟩, queries, length, trees⟩, grinding⟩
+    exact ⟨consistent, ⟨⟨publicOk, whir⟩, queries, length, trees⟩, grinding, setup.bytecode_eq_programBytes⟩
+  · rintro ⟨consistent, ⟨⟨publicOk, whir⟩, queries, length, trees⟩, grinding, _⟩
     exact ⟨consistent, publicOk, whir, queries, length, trees, grinding⟩
 
 /-- For a hinted proof, full compiled acceptance is deferred acceptance plus truth of that hint.

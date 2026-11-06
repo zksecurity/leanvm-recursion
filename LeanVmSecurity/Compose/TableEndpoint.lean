@@ -133,8 +133,8 @@ theorem find?_unique {A : Type} (predicate : A → Bool) (list : List A) (value 
 
 /-- Every table/column position occurs in the final value message's logical claim list. -/
 theorem finalClaim_mem (layout : Layout) (point : List E) (values : TableSumcheck.Values)
-    (table : Fin 6) (column : Fin (opcodeWidth (tableOpcode table))) :
-    (⟨.table table column.val, point.take (layout.height table), values table column⟩ : ColumnClaim) ∈
+    (table : Fin 6) (column : Fin (tableValueWidth table)) :
+    (⟨.table table (tableValueColumn table column), point.take (layout.height table), values table column⟩ : ColumnClaim) ∈
       TableSumcheck.finalClaims layout point values := by
   exact List.mem_flatMap.mpr ⟨table, List.mem_finRange table,
     List.mem_map.mpr ⟨column, List.mem_finRange column, rfl⟩⟩
@@ -142,11 +142,11 @@ theorem finalClaim_mem (layout : Layout) (point : List E) (values : TableSumchec
 /-- Searching the final column message recovers its actual Keccak column, point and value. -/
 theorem tableColumn_final (layout : Layout) (bus : Bus.Output) (point : List E)
     (values : TableSumcheck.Values) (active : Bool)
-    (column : Fin (opcodeWidth (tableOpcode 5))) :
-    tableColumn (some ⟨bus, TableSumcheck.finalClaims layout point values, active⟩) column.val =
-      some ⟨.table 5 column.val, point.take (layout.height 5), values 5 column⟩ := by
+    (column : Fin (tableValueWidth 5)) :
+    tableColumn (some ⟨bus, TableSumcheck.finalClaims layout point values, active⟩) (tableValueColumn 5 column) =
+      some ⟨.table 5 (tableValueColumn 5 column), point.take (layout.height 5), values 5 column⟩ := by
   change (TableSumcheck.finalClaims layout point values).find? (fun claim => match claim.column with
-    | .table table c => table.val == 5 && c == column.val
+    | .table table c => table.val == 5 && c == tableValueColumn 5 column
     | .boundary _ => false) = _
   apply find?_unique
   · exact finalClaim_mem layout point values 5 column
@@ -154,11 +154,11 @@ theorem tableColumn_final (layout : Layout) (bus : Bus.Output) (point : List E)
   · intro other member matching
     obtain ⟨table, _, member⟩ := List.mem_flatMap.mp member
     obtain ⟨col, _, rfl⟩ := List.mem_map.mp member
-    have matched : table.val = 5 ∧ col.val = column.val := by
+    have matched : table.val = 5 ∧ tableValueColumn table col = tableValueColumn 5 column := by
       exact Bool.and_eq_true_iff.mp matching |>.imp (fun h => beq_iff_eq.mp h) (fun h => beq_iff_eq.mp h)
     have ht : table = 5 := Fin.ext matched.1
     subst table
-    have hc : col = column := Fin.ext matched.2
+    have hc : col = column := tableValueColumn_injective 5 matched.2
     subst col
     rfl
 
@@ -169,7 +169,10 @@ theorem instancePoint_final {prog : Program} {layout : Layout} {M p : ℕ}
     instancePoint p (some ⟨bus, TableSumcheck.finalClaims layout point values, active⟩) =
       fun i => point.getD i.val 0 := by
   funext i
-  rw [instancePoint, tableColumn_final layout bus point values active (⟨0, by decide⟩ : Fin (opcodeWidth (tableOpcode 5)))]
+  have first := tableColumn_final layout bus point values active
+    (⟨0, by decide⟩ : Fin (tableValueWidth 5))
+  change tableColumn _ 0 = _ at first
+  rw [instancePoint, first]
   change (point.take (layout.height 5)).getD i.val 0 = point.getD i.val 0
   rw [List.getD_eq_getElem?_getD, List.getElem?_take]
   simp only [stack.keccakHeight, i.isLt, ↓reduceIte, List.getD_eq_getElem?_getD]
@@ -178,8 +181,9 @@ theorem instancePoint_final {prog : Program} {layout : Layout} {M p : ℕ}
 theorem outputValues_final (layout : Layout) (bus : Bus.Output) (point : List E)
     (values : TableSumcheck.Values) (active : Bool) (lane : Fin 25) :
     outputValues (some ⟨bus, TableSumcheck.finalClaims layout point values, active⟩) lane =
-      values 5 ⟨90 + lane.val, by change 90 + lane.val < 115; omega⟩ := by
-  rw [outputValues, tableColumn_final layout bus point values active ⟨90 + lane.val, by change 90 + lane.val < 115; omega⟩]
+      values 5 ⟨38 + lane.val, by change 38 + lane.val < 90; omega⟩ := by
+  have mapped := tableValueColumn_output lane
+  rw [outputValues, ← mapped, tableColumn_final]
   rfl
 
 /-- A constant output table evaluates to its transmitted lane scalar. -/
@@ -206,35 +210,40 @@ theorem finalClaims_partition {prog : Program} {layout : Layout} {M p : ℕ}
     (∀ claim ∈ TableSumcheck.finalClaims layout point values, claim.Holds (stack.interpret q) layout) ↔
       (∀ claim ∈ TableSumcheck.finalClaims layout point values,
         ¬ virtualOutput claim → claim.Holds (stack.interpret q) layout) ∧
-      ∀ lane : Fin 25, values 5 ⟨90 + lane.val, by change 90 + lane.val < 115; omega⟩ =
+      ∀ lane : Fin 25, values 5 ⟨38 + lane.val, by change 38 + lane.val < 90; omega⟩ =
         Keccak.Gkr.mle (fun b => stack.outputs q b lane) (fun i => point.getD i.val 0) := by
   constructor
   · intro known
     refine ⟨fun claim member _ => known claim member, ?_⟩
     intro lane
+    have mapped := tableValueColumn_output lane
     exact (known _ (finalClaim_mem layout point values 5
-      ⟨90 + lane.val, by change 90 + lane.val < 115; omega⟩)).trans
-        (outputColumn_eq stack q point lane)
+      ⟨38 + lane.val, by change 38 + lane.val < 90; omega⟩)).trans
+        (by simpa only [mapped] using outputColumn_eq stack q point lane)
   · rintro ⟨ordinary, outputs⟩ claim member
     by_cases physical : ¬ virtualOutput claim
     · exact ordinary claim member physical
     · obtain ⟨table, _, member⟩ := List.mem_flatMap.mp member
       obtain ⟨col, _, rfl⟩ := List.mem_map.mp member
-      have virtual : table.val = 5 ∧ 90 ≤ col.val ∧ col.val < 115 := Classical.not_not.mp physical
+      have virtual : table.val = 5 ∧ 90 ≤ tableValueColumn table col ∧ tableValueColumn table col < 115 := Classical.not_not.mp physical
       have table_eq : table = 5 := Fin.ext virtual.1
       subst table
-      let lane : Fin 25 := ⟨col.val - 90, by omega⟩
-      have col_eq : col = (⟨90 + lane.val, by change 90 + lane.val < 115; omega⟩ :
-          Fin (opcodeWidth (tableOpcode 5))) := Fin.ext (by dsimp only [lane]; omega)
-      change values 5 col = column (stack.interpret q) layout 5 col.val _
+      have range : 38 ≤ col.val ∧ col.val < 63 := by
+        have hc : col.val < 90 := col.isLt
+        simp only [tableValueColumn, show (5 : Fin 6).val = 5 from rfl, ↓reduceIte] at virtual
+        split_ifs at virtual <;> omega
+      let lane : Fin 25 := ⟨col.val - 38, by omega⟩
+      have col_eq : col = (⟨38 + lane.val, by change 38 + lane.val < 90; omega⟩ :
+          Fin (tableValueWidth 5)) := Fin.ext (by dsimp only [lane]; omega)
+      change values 5 col = column (stack.interpret q) layout 5 (tableValueColumn 5 col) _
       calc
-        values 5 col = values 5 ⟨90 + lane.val, by change 90 + lane.val < 115; omega⟩ :=
+        values 5 col = values 5 ⟨38 + lane.val, by change 38 + lane.val < 90; omega⟩ :=
           congrArg (values 5) col_eq
         _ = column (stack.interpret q) layout 5 (90 + lane.val) _ :=
           (outputs lane).trans (outputColumn_eq stack q point lane).symm
-        _ = column (stack.interpret q) layout 5 col.val _ :=
-          congrArg (fun c => column (stack.interpret q) layout 5 c (point.take (layout.height 5)))
-            (congrArg Fin.val col_eq).symm
+        _ = column (stack.interpret q) layout 5 (tableValueColumn 5 col) _ := by
+          rw [col_eq, tableValueColumn_output]
+
 
 /-- The table's public flags and ordinary claims are the physical part of its terminal relation. -/
 theorem finalTerminal_iff_pool {prog : Program} {layout : Layout} {M p : ℕ}
@@ -242,7 +251,7 @@ theorem finalTerminal_iff_pool {prog : Program} {layout : Layout} {M p : ℕ}
     (point : List E) (values : TableSumcheck.Values) (active : Bool) (q : Whir.Table K M) :
     TableSumcheck.Terminal layout ⟨bus, TableSumcheck.finalClaims layout point values, active⟩ (stack.interpret q) ↔
       pooled stack input (some ⟨bus, TableSumcheck.finalClaims layout point values, active⟩) none q ∧
-      ∀ lane : Fin 25, values 5 ⟨90 + lane.val, by change 90 + lane.val < 115; omega⟩ =
+      ∀ lane : Fin 25, values 5 ⟨38 + lane.val, by change 38 + lane.val < 90; omega⟩ =
         Keccak.Gkr.mle (fun b => stack.outputs q b lane) (fun i => point.getD i.val 0) := by
   rw [TableSumcheck.Terminal, finalClaims_partition]
   constructor
@@ -271,7 +280,7 @@ theorem keccakStart_final_iff {prog : Program} {layout : Layout} {M p : ℕ}
     keccakStart stack (some ⟨bus, TableSumcheck.finalClaims layout point values, active⟩) q ↔
       (∀ rest : Fin 6 → E, Keccak.Gkr.initialIdentity (ofK g) (stack.outputs q) (stack.bits q)
         (initialPoint (fun i => point.getD i.val 0) rest)) ∧
-      ∀ lane : Fin 25, values 5 ⟨90 + lane.val, by change 90 + lane.val < 115; omega⟩ =
+      ∀ lane : Fin 25, values 5 ⟨38 + lane.val, by change 38 + lane.val < 90; omega⟩ =
         Keccak.Gkr.mle (fun b => stack.outputs q b lane) (fun i => point.getD i.val 0) := by
   let out : TableOutput := some ⟨bus, TableSumcheck.finalClaims layout point values, active⟩
   let atPoint : Fin (p + 4) → E := fun i => point.getD i.val 0
@@ -282,13 +291,13 @@ theorem keccakStart_final_iff {prog : Program} {layout : Layout} {M p : ℕ}
     exact funext fun b => stack.virtual_correct q b lane
   have supplied (lane : Fin 25) :
       Keccak.Gkr.mle (fun b => outputTable p out b lane) atPoint =
-        values 5 ⟨90 + lane.val, by change 90 + lane.val < 115; omega⟩ :=
+        values 5 ⟨38 + lane.val, by change 38 + lane.val < 90; omega⟩ :=
     (outputTable_mle p out atPoint lane).trans (outputValues_final layout bus point values active lane)
   unfold keccakStart
   rw [instancePoint_final stack]
   constructor
   · intro known
-    have outputs (lane : Fin 25) : values 5 ⟨90 + lane.val, by change 90 + lane.val < 115; omega⟩ =
+    have outputs (lane : Fin 25) : values 5 ⟨38 + lane.val, by change 38 + lane.val < 90; omega⟩ =
         Keccak.Gkr.mle (fun b => stack.outputs q b lane) atPoint := by
       exact (supplied lane).symm.trans
         ((initialSuffix_output (ofK g) (outputTable p out) (stack.bits q) atPoint known lane).trans

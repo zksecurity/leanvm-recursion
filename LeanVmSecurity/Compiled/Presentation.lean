@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 
-public import LeanVmSecurity.Compose.Certificate
+public import LeanVmSecurity.Compiled.Projection
 public import LeanVmSecurity.Commit.Merkle
 public import LeanVmSecurity.Transcript.Correspondence
 
@@ -89,11 +89,11 @@ def cubeIndex {n : ℕ} (row : Whir.Cube n) : ℕ :=
   ∑ i : Fin n, if row i then 2 ^ i.val else 0
 
 /-- The initial base-field word uses reversed interleaving inside each full leaf. -/
-def baseLayout {n : ℕ} (schedule : Whir.Schedule K n) : LeafLayout (Whir.oracleMessage K schedule) :=
+def baseLayout {n : ℕ} (schedule : Whir.Schedule K n) (liveRows : ℕ) : LeafLayout (Whir.oracleMessage K schedule) :=
   { height := match schedule with
       | .last _ tail encoding _ => tail + encoding.rate
       | @Whir.Schedule.more _ tail _ encoding _ _ => tail + encoding.rate
-    rowWords := 2 ^ schedule.lanes
+    rowWords := liveRows
     leafWords := 2 ^ schedule.lanes
     decode := fun leaves column row =>
       (leaves column.val).getD (2 ^ schedule.lanes - 1 - cubeIndex row) 0 }
@@ -101,7 +101,7 @@ def baseLayout {n : ℕ} (schedule : Whir.Schedule K n) : LeafLayout (Whir.oracl
 /-- Later extension-field words store forward rows, each as its three polynomial-basis limbs. -/
 def extensionLayout {n : ℕ} (schedule : Whir.Schedule K n) :
     LeafLayout (Whir.oracleMessage E schedule) :=
-  { height := (baseLayout schedule).height
+  { height := (baseLayout schedule (2 ^ schedule.lanes)).height
     rowWords := 3 * 2 ^ schedule.lanes
     leafWords := 3 * 2 ^ schedule.lanes
     decode := fun leaves column row =>
@@ -113,6 +113,9 @@ def extensionLayout {n : ℕ} (schedule : Whir.Schedule K n) :
 /-- A concrete refinement of an authored protocol: reveal short coefficient oracles, retain
 Merkle word oracles, and replace rejection-valued challenges by their live uniform branch. -/
 inductive Presentation : Protocol → Type 1
+  /-- A richer wire protocol is projected causally to the ideal protocol. -/
+  | refine {source target : Protocol} (wire : Presentation source)
+      (projection : Projection source target) : Presentation target
   /-- The empty continuation. -/
   | done : Presentation .done
   /-- Public prover data retain their typed carrier and event encoding. -/
@@ -127,6 +130,10 @@ inductive Presentation : Protocol → Type 1
   | merkle {Messages : Type} [DecidableEq Messages] {interface : OracleInterface Messages}
       {rest : Protocol} (layout : LeafLayout Messages) (next : Presentation rest) :
       Presentation (.oracleWith Messages interface rest)
+  /-- Checked prover data are observed and retained by the presentation, then projected away. -/
+  | announce {Moves : Type} [DecidableEq Moves] {original : Protocol}
+      (encode : Moves → List Transcript.Event) (valid : Moves → Prop)
+      (next : Moves → Presentation original) : Presentation original
   /-- A tagged nonce and discarded squeeze precede the next authored move. -/
   | grind {original : Protocol} (bits : ℕ) (next : Presentation original) : Presentation original
   /-- A uniform typed challenge selects the live continuation of the authored protocol. -/
@@ -137,6 +144,7 @@ inductive Presentation : Protocol → Type 1
 
 /-- The normalized IOP keeps only PCS words as oracle moves. -/
 def Presentation.protocol : {original : Protocol} → Presentation original → Protocol
+  | _, .refine wire _ => wire.protocol
   | _, .done => .done
   | _, @Presentation.sender Moves _ _ _ next =>
       .public .sender Moves fun move => (next move).protocol
@@ -144,6 +152,8 @@ def Presentation.protocol : {original : Protocol} → Presentation original → 
       .public .sender Messages fun _ => next.protocol
   | _, @Presentation.merkle Messages _ interface _ _ next =>
       .oracleWith Messages interface next.protocol
+  | _, @Presentation.announce Moves _ _ _ _ next =>
+      .public .sender Moves fun move => (next move).protocol
   | _, .grind _ next => .public .sender E fun _ => next.protocol
   | _, @Presentation.challenge Challenge _ _ _ _ _ _ _ next =>
       .public .receiver Challenge fun _ => next.protocol
@@ -151,20 +161,24 @@ def Presentation.protocol : {original : Protocol} → Presentation original → 
 /-- The normalized tree has a public-coin presentation with challenge-independent shapes. -/
 def Presentation.coin : {original : Protocol} → (presentation : Presentation original) →
     PublicCoin presentation.protocol
+  | _, .refine wire _ => wire.coin
   | _, .done => .done
   | _, @Presentation.sender _ _ _ _ next => .sender fun move => (next move).coin
   | _, @Presentation.reveal _ _ _ _ _ next => .sender fun _ => next.coin
   | _, @Presentation.merkle _ _ _ _ _ next => .oracle next.coin
+  | _, @Presentation.announce _ _ _ _ _ next => .sender fun move => (next move).coin
   | _, .grind _ next => .sender fun _ => next.coin
   | _, @Presentation.challenge _ _ _ _ _ _ _ _ next => .challenge next.coin
 
 /-- Parse a normalized ideal execution back into the authored composed IOP. -/
 def Presentation.originalPath : {original : Protocol} → (presentation : Presentation original) →
     presentation.protocol.tree.ExecutionPath → original.tree.ExecutionPath
+  | _, .refine wire projection, path => projection.path (wire.originalPath path)
   | _, .done, _ => PUnit.unit
   | _, @Presentation.sender _ _ _ _ next, path => ⟨path.1, (next path.1).originalPath path.2⟩
   | _, @Presentation.reveal _ _ _ _ _ next, path => ⟨path.1, next.originalPath path.2⟩
   | _, @Presentation.merkle _ _ _ _ _ next, path => ⟨path.1, next.originalPath path.2⟩
+  | _, @Presentation.announce _ _ _ _ _ next, path => (next path.1).originalPath path.2
   | _, .grind _ next, path => next.originalPath path.2
   | _, @Presentation.challenge _ _ _ _ _ move shape _ next, path =>
       ⟨move path.1, cast (congrArg (fun protocol : Protocol => protocol.tree.ExecutionPath)
@@ -174,6 +188,7 @@ def Presentation.originalPath : {original : Protocol} → (presentation : Presen
 def Presentation.extractor : {original : Protocol} → (presentation : Presentation original) →
     {state : KnowledgeState} → RoundExtractor original.tree state →
     RoundExtractor presentation.protocol.tree state
+  | _, .refine wire projection, _, extractor => wire.extractor (projection.extractor extractor)
   | _, .done, _, _ => PUnit.unit
   | _, @Presentation.sender _ _ _ _ next, _, extractor => fun move =>
       ⟨(extractor move).1, (extractor move).2.1, (next move).extractor (extractor move).2.2⟩
@@ -181,6 +196,8 @@ def Presentation.extractor : {original : Protocol} → (presentation : Presentat
       ⟨(extractor message).1, (extractor message).2.1, next.extractor (extractor message).2.2⟩
   | _, @Presentation.merkle _ _ _ _ _ next, _, extractor => fun message =>
       ⟨(extractor message).1, (extractor message).2.1, next.extractor (extractor message).2.2⟩
+  | _, @Presentation.announce _ _ _ _ _ next, state, extractor => fun move =>
+      ⟨state, id, (next move).extractor extractor⟩
   | _, .grind _ next, state, extractor => fun _ => ⟨state, id, next.extractor extractor⟩
   | _, @Presentation.challenge _ _ _ _ _ move shape _ next, _, extractor => fun challenge =>
       ⟨(extractor (move challenge)).1, (extractor (move challenge)).2.1,
@@ -221,10 +238,13 @@ theorem Presentation.terminalState_eq {original : Protocol} (presentation : Pres
     (presentation.extractor extractor).terminalState path =
       extractor.terminalState (presentation.originalPath path) := by
   induction presentation generalizing state with
+  | refine wire projection ih =>
+      exact (ih (projection.extractor extractor) path).trans (projection.terminalState_eq extractor _)
   | done => rfl
   | sender encode next ih => exact ih path.1 (extractor path.1).2.2 path.2
   | reveal encode next ih => exact ih (extractor path.1).2.2 path.2
   | merkle layout next ih => exact ih (extractor path.1).2.2 path.2
+  | announce encode valid next ih => exact ih path.1 extractor path.2
   | grind bits next ih => exact ih extractor path.2
   | challenge move shape draw next ih =>
       exact (ih _ path.2).trans
@@ -239,6 +259,15 @@ theorem Presentation.extractWitness_eq {original : Protocol} (presentation : Pre
       extractor.extractWitness (presentation.originalPath path)
         (presentation.terminalState_eq extractor path ▸ witness) := by
   induction presentation generalizing state with
+  | refine wire projection ih =>
+      have first := ih (projection.extractor extractor) path witness
+      have second := projection.extractWitness_eq extractor (wire.originalPath path)
+        (wire.terminalState_eq (projection.extractor extractor) path ▸ witness)
+      convert first.trans second using 1
+      · rfl
+      · apply congrArg (extractor.extractWitness (projection.path (wire.originalPath path)))
+        exact eq_of_heq ((eqRec_heq _ _).trans
+          ((eqRec_heq _ _).trans (eqRec_heq _ _)).symm)
   | done => rfl
   | sender encode next ih =>
       exact congrArg (extractor path.1).2.1 (ih path.1 (extractor path.1).2.2 path.2 witness)
@@ -246,6 +275,7 @@ theorem Presentation.extractWitness_eq {original : Protocol} (presentation : Pre
       exact congrArg (extractor path.1).2.1 (ih (extractor path.1).2.2 path.2 witness)
   | merkle layout next ih =>
       exact congrArg (extractor path.1).2.1 (ih (extractor path.1).2.2 path.2 witness)
+  | announce encode valid next ih => exact ih path.1 extractor path.2 witness
   | grind bits next ih => exact ih extractor path.2 witness
   | challenge move shape draw next ih =>
       have first := ih _ path.2 witness
@@ -275,6 +305,8 @@ theorem Presentation.prover_preserving : {original : Protocol} →
     (extractor : RoundExtractor original.tree state) →
     extractor.IsProverPreserving original.roles →
     (presentation.extractor extractor).IsProverPreserving presentation.protocol.roles
+  | _, .refine wire projection, _, extractor, preserving =>
+      wire.prover_preserving _ (projection.prover_preserving extractor preserving)
   | _, .done, _, _, _ => trivial
   | _, @Presentation.sender _ _ _ _ next, _, extractor, preserving =>
       ⟨preserving.1, fun move => (next move).prover_preserving _ (preserving.2 move)⟩
@@ -283,6 +315,8 @@ theorem Presentation.prover_preserving : {original : Protocol} →
         next.prover_preserving _ (preserving.2 message)⟩
   | _, @Presentation.merkle _ _ _ _ _ next, _, extractor, preserving =>
       ⟨preserving.1, fun message => next.prover_preserving _ (preserving.2 message)⟩
+  | _, @Presentation.announce _ _ _ _ _ next, _, extractor, preserving =>
+      ⟨fun _ _ _ known => known, fun move => (next move).prover_preserving extractor preserving⟩
   | _, .grind _ next, _, extractor, preserving =>
       ⟨fun _ _ _ known => known, fun _ => next.prover_preserving extractor preserving⟩
   | _, @Presentation.challenge _ _ _ _ _ move shape _ next, _, extractor, preserving => by
@@ -321,11 +355,14 @@ def Presentation.certificate {original : Protocol} (presentation : Presentation 
 def Presentation.append {first second : Protocol} (presentation : Presentation first)
     (suffix : Presentation second) : Presentation (Compose.appendProtocol first second) :=
   match presentation with
+  | .refine wire projection => .refine (wire.append suffix) (projection.append second)
   | .done => suffix
   | @Presentation.sender Moves _ _ encode next =>
       @Presentation.sender Moves _ _ encode fun move => (next move).append suffix
   | @Presentation.reveal Messages _ interface _ encode next => .reveal encode (next.append suffix)
   | @Presentation.merkle Messages _ interface _ layout next => .merkle layout (next.append suffix)
+  | @Presentation.announce Moves _ _ encode valid next =>
+      @Presentation.announce Moves _ _ encode valid fun move => (next move).append suffix
   | .grind bits next => .grind bits (next.append suffix)
   | @Presentation.challenge Challenge Moves _ rest tail move shape draw next =>
       @Presentation.challenge Challenge Moves _
@@ -413,35 +450,12 @@ def outerPresentation (prog : Semantics.Program) (layout : Layout) (packs : ℕ)
     (.challenge id (fun _ => rfl) scalarDraw .done)).append
       (gkrPresentation (Compose.gkrSteps packs))).append (ringPresentation 6)
 
-/-- WHIR scalar sumcheck rounds retain the full mathematical quadratic coefficients. -/
+/-- WHIR scalar sumcheck rounds transmit the constant and quadratic coefficients. -/
 def whirRounds {tail : Protocol} (suffix : Presentation tail) :
     (count : ℕ) → Presentation (Whir.scalarRounds E count tail)
   | 0 => suffix
-  | count + 1 => .sender fieldEvents fun _ =>
+  | count + 1 => .sender (fun message => fieldEvents ![message.1, message.2 0]) fun _ =>
       .challenge id (fun _ => rfl) scalarDraw (whirRounds suffix count)
-
-/-- WHIR's word commitments use concrete limb layouts and its public queries name columns. -/
-def whirPresentation : {n : ℕ} → (schedule : Whir.Schedule K n) →
-    Presentation (Whir.opening E schedule)
-  | _, .last lanes tail encoding queries => .challenge id (fun _ => rfl) scalarDraw
-      (whirRounds (.sender (fun table =>
-        fieldEvents fun i : Fin (2 ^ tail) => table (fun bit => i.val.testBit bit.val)) (fun _ =>
-          .grind 17 (.challenge id (fun _ => rfl) (queryDraw queries (tail + encoding.rate))
-            (.challenge id (fun _ => rfl) scalarDraw (whirRounds .done tail))))) lanes)
-  | _, @Whir.Schedule.more _ tail lanes encoding queries rest =>
-      .challenge id (fun _ => rfl) scalarDraw
-        (whirRounds (.merkle (extensionLayout rest)
-          (.challenge id (fun _ => rfl) (vectorDraw tail)
-            (.sender (fun value => fieldEvents ![value]) (fun _ =>
-              .grind 17 (.challenge id (fun _ => rfl) (queryDraw queries (tail + encoding.rate))
-                (whirPresentation rest)))))) lanes)
-
-/-- The composed IOP presentation commits the initial RS word, then follows the outer and WHIR
-message order. Rejection remains in the parsed composed acceptance predicate. -/
-def presentation {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
-    (params : Compose.Parameters prog input M p) : Presentation (Compose.protocol params) :=
-  .merkle (baseLayout params.schedule)
-    ((outerPresentation prog params.layout p).append (whirPresentation params.schedule))
 
 end
 end LeanVmSecurity.Compiled

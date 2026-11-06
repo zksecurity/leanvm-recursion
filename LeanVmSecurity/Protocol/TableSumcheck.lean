@@ -21,8 +21,8 @@ open Sumcheck.Interaction.MultivariateRound
 
 noncomputable section
 
-/-- One evaluation per logical column of every table, in specification column order. -/
-abbrev Values := (t : Fin 6) → Fin (opcodeWidth (tableOpcode t)) → E
+/-- Production table evaluations, excluding committed Keccak middle-state lanes. -/
+abbrev Values := (t : Fin 6) → Fin (tableValueWidth t) → E
 
 /-- Three transmitted coefficients: constant, quadratic, and cubic. -/
 abbrev Message := Sumcheck.CompressedMessage E 2
@@ -63,9 +63,9 @@ def messageModel : Sumcheck.MessageModel (Finset.univ.map booleanDomain) message
 /-- A table joins when the descending-variable sumcheck reaches its highest used variable. -/
 def joinRound (l : Layout) (t : Fin 6) : ℕ := l.maxHeight - l.height t
 
-/-- Physical column values supplied for a table; outside its width the expression evaluator sees zero. -/
+/-- Semantic evaluations from the production carrier; omitted middle lanes and out-of-width coordinates read zero. -/
 def valuesAt (vals : Values) (t : Fin 6) (c : ℕ) : E :=
-  if h : c < opcodeWidth (tableOpcode t) then vals t ⟨c, h⟩ else 0
+  if h : tableValueUsed t c then vals t (tableValueIndex t c h) else 0
 
 /-- Logical columns beyond a table's declared width vanish at every point. -/
 theorem column_eq_zero_of_width_le {prog : Program} (l : Layout) (q : Stack prog)
@@ -97,7 +97,7 @@ def tableWeight (l : Layout) (o : Bus.Output) (t : Fin 6) (z : List E) : E :=
   (∏ k : Fin (l.height t), eqFactor (o.point.getD k.val 0) (z.getD k.val 0)) *
     ∏ k : Fin (l.maxHeight - l.height t), z.getD (l.height t + k.val) 0
 
-/-- The verifier's terminal formula, rebuilt entirely from one supplied value per column. -/
+/-- The verifier's terminal formula, rebuilt entirely from the supplied evaluations on used columns. -/
 def formula (prog : Program) (l : Layout) (o : Bus.Output) (ξ : E)
     (z : List E) (vals : Values) : E :=
   ∑ t : Fin 6, tableWeight l o t z * rowValue prog l o ξ t (valuesAt vals t)
@@ -354,36 +354,52 @@ def coreCertificate {prog : Program} (l : Layout) (o : Bus.Output) (ξ : E) (q�
 /-- Each column claim is evaluated at the final sumcheck point's low coordinates. -/
 def finalClaims (l : Layout) (r : List E) (vals : Values) : List ColumnClaim :=
   (List.finRange 6).flatMap fun t ↦
-    (List.finRange (opcodeWidth (tableOpcode t))).map fun c ↦
-      ⟨.table t c.val, r.take (l.height t), vals t c⟩
+    (List.finRange (tableValueWidth t)).map fun c ↦
+      ⟨.table t (tableValueColumn t c), r.take (l.height t), vals t c⟩
 
 /-- Every exported table column claim is true exactly when all supplied values match the retained stack. -/
 theorem finalClaims_holds_iff {prog : Program} (l : Layout) (r : List E) (vals : Values) (q : Stack prog) :
     (∀ c ∈ finalClaims l r vals, c.Holds q l) ↔
-      ∀ t c, vals t c = column q l t c.val (r.take (l.height t)) := by
+      ∀ t c, vals t c = column q l t (tableValueColumn t c) (r.take (l.height t)) := by
   simp only [finalClaims, List.forall_mem_flatMap, List.forall_mem_map, List.mem_finRange,
     forall_const, ColumnClaim.Holds]
 
-/-- The finite column message and zero outside its width recover the full logical column evaluator. -/
-theorem valuesAt_eq_column {prog : Program} (l : Layout) (q : Stack prog) (hf : q.Fits l)
+/-- True transmitted values recover every semantic coordinate used by AIR and bus formulas. -/
+theorem valuesAt_eq_column {prog : Program} (l : Layout) (q : Stack prog)
     (r : List E) (vals : Values)
-    (hvals : ∀ t c, vals t c = column q l t c.val (r.take (l.height t))) (t : Fin 6) :
-    valuesAt vals t = fun c ↦ column q l t c (r.take (l.height t)) := by
-  funext c
-  unfold valuesAt
-  split_ifs with hc
-  · exact hvals t ⟨c, hc⟩
-  · exact (column_eq_zero_of_width_le l q hf t c (Nat.le_of_not_gt hc) _).symm
+    (hvals : ∀ t c, vals t c = column q l t (tableValueColumn t c) (r.take (l.height t)))
+    (t : Fin 6) (c : ℕ) (hc : tableValueUsed t c) :
+    valuesAt vals t c = column q l t c (r.take (l.height t)) := by
+  rw [valuesAt, dite_eq_left hc, hvals, tableValueColumn_index]
 
-/-- True exported column claims make the verifier's final formula the retained stack's summand. -/
-theorem formula_eq_summandValue {prog : Program} (l : Layout) (q : Stack prog) (hf : q.Fits l)
+set_option backward.isDefEq.respectTransparency false in
+set_option maxHeartbeats 1600000 in
+/-- The batched row formula only depends on transmitted semantic coordinates. -/
+theorem rowValue_congr (prog : Program) (l : Layout) (o : Bus.Output) (ξ : E)
+    (t : Fin 6) (v w : ℕ → E) (agree : ∀ c, tableValueUsed t c → v c = w c) :
+    rowValue prog l o ξ t v = rowValue prog l o ξ t w := by
+  unfold rowValue
+  apply congrArg₂ (fun a b : E => a + b)
+  · apply Finset.sum_congr rfl
+    intro i _
+    apply congrArg (fun value : E => ξ ^ (constraintOffset t + i.val) * value)
+    obtain ⟨e, he, eq⟩ := List.mem_map.mp (List.getElem_mem i.isLt : (constraints t)[i] ∈ constraints t)
+    simp only [Fin.getElem_fin, ← eq]
+    exact rowPolynomial_eval_congr t e (constraint_expression_transmitted t e he) v w agree
+  · apply Finset.sum_congr rfl
+    intro s _
+    rw [Bus.tableForm_congr prog l o.alpha o.beta o.point s t v w agree]
+
+/-- True exported claims make the verifier formula the retained stack's summand without middle-lane messages. -/
+theorem formula_eq_summandValue {prog : Program} (l : Layout) (q : Stack prog)
     (o : Bus.Output) (ξ : E) (r : List E) (vals : Values)
     (hvals : ∀ c ∈ finalClaims l r vals, c.Holds q l) :
     formula prog l o ξ r vals = summandValue l o ξ q r := by
   unfold formula summandValue
   apply Finset.sum_congr rfl
   intro t _
-  rw [valuesAt_eq_column l q hf r vals ((finalClaims_holds_iff l r vals q).mp hvals) t]
+  rw [rowValue_congr prog l o ξ t (valuesAt vals t) _
+    (valuesAt_eq_column l q r vals ((finalClaims_holds_iff l r vals q).mp hvals) t)]
 
 /-- The table output extends the claim pool after reducing the bus endpoint's riders and debts. -/
 structure Output where
@@ -1011,7 +1027,7 @@ theorem rounds_prover_preserving {prog : Program} (l : Layout) (o : Bus.Output) 
     have hr : l.maxHeight - χ.length = 0 := by omega
     rw [remaining_cube_zero _ hr (fun z ↦ summandValue l o ξ q z.reverse) χ]
     exact (of_decide_eq_true hc).symm.trans
-      (formula_eq_summandValue l q fits o ξ χ.reverse vals columns)
+      (formula_eq_summandValue l q o ξ χ.reverse vals columns)
   | succ n ih =>
     refine ⟨fun _ _ known ↦ known, fun message ↦ ⟨?_, ?_⟩⟩
     · intro choice impossible

@@ -25,10 +25,12 @@ noncomputable section
 
 /-- The number of challenge moves is fixed along all normalized public branches. -/
 def Presentation.Counted : {original : Protocol} → Presentation original → ℕ → Prop
+  | _, .refine wire _, count => wire.Counted count
   | _, .done, count => count = 0
   | _, @Presentation.sender _ _ _ _ next, count => ∀ move, (next move).Counted count
   | _, @Presentation.reveal _ _ _ _ _ next, count => next.Counted count
   | _, @Presentation.merkle _ _ _ _ _ next, count => next.Counted count
+  | _, @Presentation.announce _ _ _ _ _ next, count => ∀ move, (next move).Counted count
   | _, .grind _ next, count => next.Counted count
   | _, @Presentation.challenge _ _ _ _ _ _ _ _ next, count =>
       ∃ rest, count = rest + 1 ∧ next.Counted rest
@@ -38,6 +40,7 @@ theorem Presentation.Counted.append {first second : Protocol} (presentation : Pr
     (suffix : Presentation second) {before after : ℕ} (head : presentation.Counted before)
     (tail : suffix.Counted after) : (presentation.append suffix).Counted (before + after) := by
   induction presentation generalizing before with
+  | refine wire projection ih => exact ih head
   | done =>
       subst before
       change suffix.Counted (0 + after)
@@ -46,6 +49,7 @@ theorem Presentation.Counted.append {first second : Protocol} (presentation : Pr
   | sender encode next ih => exact fun move => ih move (head move)
   | reveal encode next ih => exact ih head
   | merkle layout next ih => exact ih head
+  | announce encode valid next ih => exact fun move => ih move (head move)
   | grind bits next ih => exact ih head
   | challenge move shape draw next ih =>
       obtain ⟨rest, rfl, counted⟩ := head
@@ -58,6 +62,7 @@ theorem Presentation.Counted.keys {original : Protocol} (presentation : Presenta
     (prefixKeys (StandardBcs.compiledCoin Commit.Digest presentation.coin)
       (erasePath (StandardBcs.compiledCoin Commit.Digest presentation.coin) path)).length = count := by
   induction presentation generalizing count with
+  | refine wire projection ih => exact ih counted path
   | done => exact counted.symm
   | sender encode next ih =>
       change (List.map _ (prefixKeys _ (erasePath _ path.2))).length = _
@@ -71,6 +76,10 @@ theorem Presentation.Counted.keys {original : Protocol} (presentation : Presenta
       change (List.map _ (prefixKeys _ (erasePath _ path.2))).length = _
       rw [List.length_map]
       exact ih counted path.2
+  | announce encode valid next ih =>
+      change (List.map _ (prefixKeys _ (erasePath _ path.2))).length = _
+      rw [List.length_map]
+      exact ih path.1 (counted path.1) path.2
   | grind bits next ih =>
       change (List.map _ (prefixKeys _ (erasePath _ path.2))).length = _
       rw [List.length_map]
@@ -185,6 +194,7 @@ theorem outerPresentation_counted (prog : Semantics.Program) (layout : Layout) (
 theorem whirPresentation_counted {n : ℕ} (schedule : Whir.Schedule K n)
     (security : Whir.SecurityParameters schedule) (claims level : ℕ) :
     (whirPresentation schedule).Counted (Compose.whirErrorRows schedule security claims level).length := by
+  change (whirWirePresentation schedule).Counted _
   induction schedule generalizing claims level with
   | last lanes tail encoding queries =>
       have close : (whirRounds .done tail).Counted tail := by
@@ -195,7 +205,7 @@ theorem whirPresentation_counted {n : ℕ} (schedule : Whir.Schedule K n)
           List.length_map, List.length_range]
         omega
       · apply whirRounds_counted
-        exact fun _ => ⟨tail + 1, rfl, ⟨tail, rfl, close⟩⟩
+        exact fun _ _ => ⟨tail + 1, rfl, ⟨tail, rfl, close⟩⟩
   | more lanes encoding queries rest ih =>
       have suffix := ih security.2 (queries + 2) (level + 1)
       refine ⟨(Compose.whirErrorRows rest security.2 (queries + 2) (level + 1)).length + 2 + lanes, ?_, ?_⟩
@@ -204,13 +214,14 @@ theorem whirPresentation_counted {n : ℕ} (schedule : Whir.Schedule K n)
           List.length_map, List.length_range]
         omega
       · apply whirRounds_counted
-        exact ⟨_, rfl, fun _ => ⟨_, rfl, suffix⟩⟩
+        exact fun _ => ⟨_, rfl, fun _ _ => ⟨_, rfl, suffix⟩⟩
 
 /-- The full normalized presentation realizes the ordered error table's challenge count. -/
 theorem presentation_counted {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
     (params : Compose.Parameters prog input M p) :
     (presentation params).Counted
       (Compose.errorTable prog params.layout p params.schedule params.security Compose.openingClaimBound).length := by
+  intro _
   change ((outerPresentation prog params.layout p).append (whirPresentation params.schedule)).Counted _
   rw [Compose.errorTable, List.length_append]
   exact Presentation.Counted.append _ _

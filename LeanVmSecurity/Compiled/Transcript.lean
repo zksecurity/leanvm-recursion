@@ -5,6 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import LeanVmSecurity.Compiled.Protocol
+public import LeanVmSecurity.Commit.Program
 
 /-! Statement-seeded overwrite-duplex challenges for the compiled typed protocol. Unlike a
 scalar-only observer, a grouped bus, OOD or query move records every squeeze it consumes. -/
@@ -64,10 +65,12 @@ def WireObserver.decode : {protocol : Protocol} → (coin : PublicCoin protocol)
 /-- Every compiled move is observed once; only Merkle roots, never authentication hints, are absorbed. -/
 def Presentation.observer : {original : Protocol} → (presentation : Presentation original) →
     WireObserver (StandardBcs.compiledCoin Commit.Digest presentation.coin)
+  | _, .refine wire _ => wire.observer
   | _, .done => PUnit.unit
   | _, @Presentation.sender _ _ _ encode next => ⟨encode, fun move => (next move).observer⟩
   | _, @Presentation.reveal _ _ _ _ encode next => ⟨encode, fun _ => next.observer⟩
   | _, @Presentation.merkle _ _ _ _ _ next => ⟨Transcript.digestEvents, fun _ => next.observer⟩
+  | _, @Presentation.announce _ _ _ encode _ next => ⟨encode, fun move => (next move).observer⟩
   | _, .grind _ next => ⟨Transcript.grindEvents, fun _ => next.observer⟩
   | _, @Presentation.challenge _ _ _ _ _ _ _ draw next => ⟨draw, next.observer⟩
 
@@ -89,10 +92,11 @@ def challengeTable {prog : Semantics.Program} {input : Semantics.PublicInput} {M
   WireObserver.decode _ observer key.2
     (Transcript.replay (initialState bytecode input) (WireObserver.encode (fun _ => observer) key).2)
 
-/-- Check every inserted grinding move at its actual prefix state. Its discarded squeeze
-advances the transcript but contributes no verifier challenge rank. -/
+/-- Check every setup announcement and grinding move at its actual prefix state. A grinding
+squeeze advances the transcript without contributing a verifier challenge rank. -/
 def Presentation.grindingChecks : {original : Protocol} → (presentation : Presentation original) →
     (StandardBcs.compile Commit.Digest presentation.coin).tree.ExecutionPath → Transcript.State → Prop
+  | _, .refine wire _, path, state => wire.grindingChecks path state
   | _, .done, _, _ => True
   | _, @Presentation.sender _ _ _ encode next, path, state =>
       (next path.1).grindingChecks path.2 (Transcript.replay state (encode path.1))
@@ -100,16 +104,31 @@ def Presentation.grindingChecks : {original : Protocol} → (presentation : Pres
       next.grindingChecks path.2 (Transcript.replay state (encode path.1))
   | _, @Presentation.merkle _ _ _ _ _ next, path, state =>
       next.grindingChecks path.2 (Transcript.replay state (Transcript.digestEvents path.1))
+  | _, @Presentation.announce _ _ _ encode valid next, path, state =>
+      valid path.1 ∧ (next path.1).grindingChecks path.2 (Transcript.replay state (encode path.1))
   | _, .grind bits next, path, state =>
       (Transcript.grindCheck state bits path.1).1 = true ∧
         next.grindingChecks path.2 (Transcript.grindCheck state bits path.1).2
   | _, @Presentation.challenge _ _ _ _ _ _ _ draw next, path, state => next.grindingChecks path.2 (draw.run state).2
 
-/-- Compiled acceptance checks the opening-based IOP predicate and every grinding nonce. -/
+/-- Compiled acceptance checks the IOP, setup and grinding, and binds seed bytes to the indexed program. -/
 def accept {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
     (params : Compose.Parameters prog input M p) (bytecode : ByteArray) (proof : Proof params) : Prop :=
   openingAccept params proof ∧
-    (presentation params).grindingChecks proof.2.1 (initialState bytecode input)
+    (presentation params).grindingChecks proof.2.1 (initialState bytecode input) ∧
+    bytecode = Commit.programBytes prog
+
+/-- Every accepting proof announces exactly its indexed, capped setup before the initial root. -/
+theorem accept_setup {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
+    (params : Compose.Parameters prog input M p) (bytecode : ByteArray) (proof : Proof params)
+    (accepted : accept params bytecode proof) : setupValid params proof.2.1.1 :=
+  accepted.2.1.1
+
+/-- Every accepting proof uses the canonical bytes of its indexed semantic program. -/
+theorem accept_program {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
+    (params : Compose.Parameters prog input M p) (bytecode : ByteArray) (proof : Proof params)
+    (accepted : accept params bytecode proof) : Commit.decodeProgram bytecode = some prog :=
+  (Commit.decodeProgram_eq_some_iff bytecode prog).mpr accepted.2.2
 
 /-- Actual replay derives the challenges in their typed blocks and consumes all their squeezes. -/
 def WireObserver.execute : {protocol : Protocol} → (coin : PublicCoin protocol) →
@@ -185,10 +204,12 @@ def positiveQueries : {n : ℕ} → Whir.Schedule K n → Prop
 
 /-- Presentation framing records each public encoding and each positive draw width. -/
 def Presentation.Framed : {original : Protocol} → Presentation original → Prop
+  | _, .refine wire _ => wire.Framed
   | _, .done => True
   | _, @Presentation.sender _ _ _ encode next => HashChain.PrefixFree encode ∧ ∀ move, (next move).Framed
   | _, @Presentation.reveal _ _ _ _ encode next => HashChain.PrefixFree encode ∧ next.Framed
   | _, @Presentation.merkle _ _ _ _ _ next => next.Framed
+  | _, @Presentation.announce _ _ _ encode _ next => HashChain.PrefixFree encode ∧ ∀ move, (next move).Framed
   | _, .grind _ next => next.Framed
   | _, @Presentation.challenge _ _ _ _ _ _ _ draw next => 0 < draw.width ∧ next.Framed
 
@@ -197,10 +218,12 @@ theorem Presentation.Framed.observer {original : Protocol} (presentation : Prese
     (framed : presentation.Framed) : WireObserver.Framed
       (StandardBcs.compiledCoin Commit.Digest presentation.coin) presentation.observer := by
   induction presentation with
+  | refine wire projection ih => exact ih framed
   | done => trivial
   | sender encode next ih => exact ⟨framed.1, fun move => ih move (framed.2 move)⟩
   | reveal encode next ih => exact ⟨framed.1, fun _ => ih framed.2⟩
   | merkle layout next ih => exact ⟨Transcript.digestEvents_framing.1, fun _ => ih framed⟩
+  | announce encode valid next ih => exact ⟨framed.1, fun move => ih move (framed.2 move)⟩
   | grind bits next ih => exact ⟨Transcript.grindEvents_framing.1, fun _ => ih framed⟩
   | challenge move shape draw next ih => exact ⟨framed.1, ih framed.2⟩
 
@@ -209,10 +232,12 @@ theorem Presentation.Framed.append {first second : Protocol} (presentation : Pre
     (suffix : Presentation second) (head : presentation.Framed) (tail : suffix.Framed) :
     (presentation.append suffix).Framed := by
   induction presentation with
+  | refine wire projection ih => exact ih head
   | done => exact tail
   | sender encode next ih => exact ⟨head.1, fun move => ih move (head.2 move)⟩
   | reveal encode next ih => exact ⟨head.1, ih head.2⟩
   | merkle layout next ih => exact ih head
+  | announce encode valid next ih => exact ⟨head.1, fun move => ih move (head.2 move)⟩
   | grind bits next ih => exact ih head
   | challenge move shape draw next ih => exact ⟨head.1, ih head.2⟩
 
@@ -363,7 +388,13 @@ theorem whirRounds_framed {tail : Protocol} (suffix : Presentation tail) (h : su
     (count : ℕ) : (whirRounds suffix count).Framed := by
   induction count with
   | zero => exact h
-  | succ count ih => exact ⟨fieldEvents_framed id Function.injective_id, fun _ => by exact ⟨by decide, ih⟩⟩
+  | succ count ih =>
+      refine ⟨fieldEvents_framed _ ?_, fun _ => ⟨by decide, ih⟩⟩
+      intro a b equal
+      apply Prod.ext (congrFun equal 0)
+      funext i
+      fin_cases i
+      exact congrFun equal 1
 
 /-- Positive queries in valid encoded dimensions consume a positive number of squeezes. -/
 theorem queryDraw_positive (queries columns : ℕ) (positive : 0 < queries)
@@ -379,15 +410,23 @@ theorem whirPresentation_framed {n : ℕ} (schedule : Whir.Schedule K n)
     (security : Whir.SecurityParameters schedule)
     (valid : schedule.Valid (algebraMap K E) security) (queries : positiveQueries schedule) :
     (whirPresentation schedule).Framed := by
+  have quadratic : HashChain.PrefixFree quadraticEvents := by
+    apply fieldEvents_framed
+    intro a b equal
+    apply Prod.ext (congrFun equal 0)
+    funext i
+    fin_cases i
+    exact congrFun equal 1
+  change (whirWirePresentation schedule).Framed
   induction schedule with
   | last lanes tail encoding count =>
       refine ⟨by decide, whirRounds_framed _ ?_ lanes⟩
-      refine ⟨plaintextEvents_framed _, fun _ => ?_⟩
+      refine ⟨quadratic, fun _ => ⟨plaintextEvents_framed _, fun _ => ?_⟩⟩
       exact ⟨queryDraw_positive count _ queries (by have := valid.2.2.1.rate_pos; omega)
         valid.2.2.1.dimension_le, by decide, whirRounds_framed .done trivial tail⟩
   | more lanes encoding count rest ih =>
       refine ⟨by decide, whirRounds_framed _ ?_ lanes⟩
-      refine ⟨?_, ?_, fun _ => ?_⟩
+      refine ⟨quadratic, fun _ => ⟨?_, ?_, fun _ => ⟨quadratic, fun _ => ?_⟩⟩⟩
       · exact valid.2.1.1
       · apply fieldEvents_framed
         intro a b equal
@@ -402,6 +441,7 @@ theorem observer_framed {prog : Semantics.Program} {input : Semantics.PublicInpu
     WireObserver.Framed (StandardBcs.compiledCoin Commit.Digest (coin params))
       (presentation params).observer := by
   apply Presentation.Framed.observer
+  refine ⟨fieldEvents_framed id Function.injective_id, fun _ => ?_⟩
   exact Presentation.Framed.append _ _ (outerPresentation_framed prog params.layout p)
     (whirPresentation_framed params.schedule params.security params.valid queries)
 

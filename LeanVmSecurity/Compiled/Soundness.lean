@@ -171,6 +171,12 @@ def verify {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ
     (params : Compose.Parameters prog input M p) (bytecode : ByteArray) (proof : Proof params) : Prop :=
   StandardBcs.verify (fun _ => coin params) (challengeTable params bytecode) (accept params bytecode) proof
 
+/-- A verified transcript seeds the sponge with the unique canonical bytes of its semantic program. -/
+theorem verify_program {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
+    (params : Compose.Parameters prog input M p) (bytecode : ByteArray) (proof : Proof params)
+    (verified : verify params bytecode proof) : Commit.decodeProgram bytecode = some prog :=
+  accept_program params bytecode proof verified.2
+
 /-- The acceptance-transfer hypothesis required by StandardBcs, with its supplied terminal witness. -/
 theorem transfer {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
     (params : Compose.Parameters prog input M p) (bytecode : ByteArray) {Coins : Type}
@@ -201,6 +207,8 @@ def paramsFor {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : 
   layout := params.layout
   stack := params.stack
   schedule := params.schedule
+  placed := params.placed
+  placed_le := params.placed_le
   security := params.security
   valid := params.valid
   initialRate_le := params.initialRate_le
@@ -323,7 +331,7 @@ theorem knowledgeSoundness_of_assumptions {S : Type} {prog : Semantics.Program}
       verify (paramsFor params (publicInput (A c).1)) bytecode (wireProof params (A c)) ∧
         ¬ (Compose.inputState (paramsFor params (publicInput (A c).1))).holds
           (compositeExtractor params publicInput A X c)] ≤
-      (∑ position ∈ merklePositions params.schedule,
+      (∑ position ∈ merklePositions params.schedule params.initialRowWords,
         ε (nodeAdversary params (fun c => wireProof params (A c)) X position)) +
         ∑ rank ∈ Finset.range (count params), εr A rank := by
   refine (knowledgeSoundness params publicInput bytecode A X).trans (add_le_add ?_ ?_)

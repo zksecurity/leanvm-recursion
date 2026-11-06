@@ -689,7 +689,7 @@ theorem knowledgeSoundness_of_assumptions (setup : Setup) (guest : GuestInterfac
     (∑ path ∈ Generic.paths fanout depth,
       let Ap := Generic.derivedAdversary (knowledgeBound setup guest correct X)
         fallback (rootAdversary setup A) path
-      (∑ position ∈ Compiled.merklePositions setup.base.schedule,
+      (∑ position ∈ Compiled.merklePositions setup.base.schedule setup.base.initialRowWords,
         ε (Compiled.nodeAdversary setup.base (fun c => (Ap c).2.compiled) X position)) +
       ∑ rank ∈ Finset.range (Compiled.count setup.base), εr Ap rank) +
     ∑ path ∈ Generic.paths fanout depth,
