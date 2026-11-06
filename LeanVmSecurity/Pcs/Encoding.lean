@@ -19,7 +19,7 @@ open LeanVmSecurity.Field Polynomial Module
 namespace LeanVmSecurity.Pcs
 
 /-- The exact normalized-basis weights and little-endian additive domain of Annex D. -/
-def encoding (vars rate : ℕ) (h : vars + rate ≤ 64) : Whir.Encoding K vars where
+abbrev encoding (vars rate : ℕ) (h : vars + rate ≤ 64) : Whir.Encoding K vars where
   rate := rate
   domain := domain h
   weight x u := ∏ i : Fin vars, if u i then
@@ -156,7 +156,7 @@ theorem encode_eq_eval (vars rate : ℕ) (h : vars + rate ≤ 64) (f : Whir.Tabl
   apply Finset.sum_congr rfl
   intro j _
   rw [Polynomial.eval_mul, Polynomial.eval_C, AdditiveNTT.Xⱼ, Polynomial.eval_prod]
-  simp only [encoding, map_prod, eval_pow,
+  simp only [map_prod, eval_pow,
     Nat.getBit_eq_testBit, cubeEquiv_apply]
   rw [mul_comm]
   congr 1

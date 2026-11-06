@@ -28,9 +28,20 @@ open LeanVmSecurity.Field LeanVmSecurity.Pcs CompPoly
   decide (johnsonAgreement 32 4096 3 476)
 
 /-- A linear polynomial whose normalized novel coefficients are one and one. -/
-def linearMessage : Whir.Table K 2 := polynomialMessage 2 (by decide)
+def linearMessage : Whir.Table K 2 := polynomialMessage (RingHom.id K) 2 (by decide)
   (CPolynomial.C 1 + CPolynomial.X)
 
 #guard (List.finRange 4).map (fun i => linearMessage (mask 2 i)) = [1, 1, 0, 0]
+
+/-- Constant scalar word on the eight-point base-field domain. -/
+def constantWordK : Whir.Word K 0 8 := fun _ _ => 1
+
+/-- Constant scalar word on the same domain embedded into the cubic extension. -/
+def constantWordE : Whir.Word E 0 8 := fun _ _ => 1
+
+#guard ((gsListDecoder (RingHom.id K) 2 1 0 (by decide) baseGsContext 7).decode
+  constantWordK).map (fun f => (List.finRange 4).map (fun i => f (mask 2 i))) = [[1, 0, 0, 0]]
+#guard ((gsListDecoder (algebraMap K E) 2 1 0 (by decide) extensionGsContext 7).decode
+  constantWordE).map (fun f => (List.finRange 4).map (fun i => f (mask 2 i))) = [[1, 0, 0, 0]]
 
 end LeanVmSecurityTests.Pcs
