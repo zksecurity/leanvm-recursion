@@ -152,12 +152,24 @@ theorem programEntry_programBytes (prog : Program) (row : Fin (2 ^ prog.logSize)
 /-- Decode every instruction at a fixed bytecode dimension; invalid opcodes and flags reject. -/
 def programCandidate (bytes : ByteArray) (logSize : ℕ) (cap : logSize ≤ maxLogBytecode) :
     Option Program :=
-  let instructions := fun row : Fin (2 ^ logSize) => decode (programEntry bytes logSize row)
   if bytes.size = 128 * 2 ^ logSize then
+    let parsed := Vector.ofFn fun row : Fin (2 ^ logSize) => decode (programEntry bytes logSize row)
+    let instructions := fun row : Fin (2 ^ logSize) => parsed[row.val]
     if valid : ∀ row, (instructions row).isSome then
       some ⟨logSize, cap, fun row => (instructions row).get (valid row)⟩
     else none
   else none
+
+/-- Materializing decoded entries preserves the direct parser for every accepted or rejected byte array. -/
+theorem programCandidate_eq_direct (bytes : ByteArray) (logSize : ℕ) (cap : logSize ≤ maxLogBytecode) :
+    programCandidate bytes logSize cap =
+      (let instructions := fun row : Fin (2 ^ logSize) => decode (programEntry bytes logSize row)
+       if bytes.size = 128 * 2 ^ logSize then
+         if valid : ∀ row, (instructions row).isSome then
+           some ⟨logSize, cap, fun row => (instructions row).get (valid row)⟩
+         else none
+       else none) := by
+  simp only [programCandidate, Vector.getElem_ofFn]
 
 /-- Parsing the stacked entries of an encoded program recovers that program. -/
 theorem programCandidate_programBytes (prog : Program) :
@@ -165,7 +177,7 @@ theorem programCandidate_programBytes (prog : Program) :
   have instructions (row : Fin (2 ^ prog.logSize)) :
       decode (programEntry (programBytes prog) prog.logSize row) = some (prog.code row) := by
     rw [programEntry_programBytes, decode_entry]
-  simp only [programCandidate, programBytes_size, ↓reduceIte, instructions, Option.isSome_some, implies_true, dite_true, Option.get_some]
+  simp only [programCandidate, Vector.getElem_ofFn, programBytes_size, ↓reduceIte, instructions, Option.isSome_some, implies_true, dite_true, Option.get_some]
 
 /-- Canonical semantic decoding derives the dimension from the byte length, checks the cap,
 parses all instructions, and rejects any noncanonical byte or spare coordinate. -/
