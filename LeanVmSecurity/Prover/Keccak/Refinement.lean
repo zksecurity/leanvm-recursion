@@ -289,4 +289,13 @@ theorem fold_column_mle {F : Type*} [CommRing F] [CharP F 2] [Inhabited F] {n wi
   simp only [fold_column_get table shape]
   exact foldCube_mle _ _ _
 
+/-- Native row-major folding preserves the protocol's multilinear evaluation in every retained column. -/
+theorem foldPacked_column_mle {n width : Nat} (table : PackedE)
+    (shape : table.size = 2^(n+1)*width) (r : W) (point : Fin n → W) (c : Fin width) :
+    Gkr.mle (fun i : Fin (2^n) => (foldPacked table width r).toArray[i.val*width+c.val]!) point =
+      Gkr.mle (fun i : Fin (2^(n+1)) => table.toArray[i.val*width+c.val]!) (Fin.cons r point) := by
+  rw [foldPacked_toArray]
+  apply fold_column_mle
+  simpa only [PackedE.toArray, Array.size_ofFn] using shape
+
 end LeanVmSecurity.Prover.Keccak

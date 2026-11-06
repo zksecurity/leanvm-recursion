@@ -199,19 +199,20 @@ theorem mul_prepare (a b : WordExt3) : (prepare a).mul b = WordExt3.mul a b := b
 
 end ExtensionMap
 
-/-- Fold a row-major table by one challenge, preparing that multiplier once. -/
-def foldPacked (table : PackedE) (width : Nat) (r : WordExt3) : PackedE := Id.run do
+/-- One row-major coordinate interpolated with a prepared extension multiplier. -/
+@[inline] def foldPackedCell (table : PackedE) (width : Nat) (map : ExtensionMap) (i : Nat) : WordExt3 :=
+  let offset := 2*(i/width)*width+i%width
+  let a := table.get offset
+  WordExt3.add a (map.mul (WordExt3.add a (table.get (offset+width))))
+
+/-- Fill the result in descending coordinate order with scalar loop state. -/
+def foldPackedLoop (table : PackedE) (width : Nat) (map : ExtensionMap) : Nat → PackedE → PackedE
+  | 0, out => out
+  | n+1, out => foldPackedLoop table width map n (out.set n (foldPackedCell table width map n))
+
+/-- Fold a row-major table by one challenge, preparing its multiplier once. -/
+def foldPacked (table : PackedE) (width : Nat) (r : WordExt3) : PackedE :=
   let count := table.size/(2*width)*width
-  let mut out := PackedE.zeros count
-  let map := ExtensionMap.prepare r
-  let mut i : USize := 0
-  while i.toNat < count do
-    let j := i.toNat
-    let offset := 2*(j/width)*width+j%width
-    let a := table.get offset
-    let b := table.get (offset+width)
-    out := out.set j (WordExt3.add a (map.mul (WordExt3.add a b)))
-    i := i+1
-  return out
+  foldPackedLoop table width (ExtensionMap.prepare r) count (PackedE.zeros count)
 
 end LeanVmSecurity.Prover.Keccak

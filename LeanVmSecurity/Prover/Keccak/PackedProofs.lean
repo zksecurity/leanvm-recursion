@@ -5,6 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import LeanVmSecurity.Prover.Keccak.Packed
+public import LeanVmSecurity.Prover.Keccak.Kernels
 import all CompPoly.Fields.Binary.BF64.WordExt3Dot
 
 /-! Exact coordinate semantics of the native extension buffers. -/
@@ -60,5 +61,90 @@ theorem PackedE.get_set (a : PackedE) (i j : Nat) (hi : i < a.size) (hj : j < a.
 theorem PackedE.get_ofArray (a : Array WordExt3) (i : Nat) (hi : i < a.size) :
     (PackedE.ofArray a).get i = a[i] := by
   simp only [PackedE.ofArray, PackedE.get, hi, ↓reduceDIte, WordExt3.read_ofFn]
+/-- Updating an in-bounds extension coordinate preserves the element count. -/
+theorem PackedE.size_set (a : PackedE) (i : Nat) (v : WordExt3) (hi : i < a.size) :
+    (a.set i v).size = a.size := by
+  simp only [PackedE.set, hi, ↓reduceDIte]
+
+/-- The folding loop retains the exact result-buffer length. -/
+theorem foldPackedLoop_size (table : PackedE) (width : Nat) (map : ExtensionMap)
+    (n : Nat) (out : PackedE) (hn : n ≤ out.size) :
+    (foldPackedLoop table width map n out).size = out.size := by
+  induction n generalizing out with
+  | zero => rfl
+  | succ n ih =>
+    rw [foldPackedLoop, ih _ (by rw [PackedE.size_set _ _ _ (by omega)]; omega),
+      PackedE.size_set _ _ _ (by omega)]
+
+/-- The folding loop computes each selected coordinate and preserves the suffix. -/
+theorem foldPackedLoop_get (table : PackedE) (width : Nat) (map : ExtensionMap)
+    (n : Nat) (out : PackedE) (hn : n ≤ out.size) (i : Nat) (hi : i < out.size) :
+    (foldPackedLoop table width map n out).get i =
+      if i < n then foldPackedCell table width map i else out.get i := by
+  induction n generalizing out with
+  | zero => simp only [foldPackedLoop, Nat.not_lt_zero, ite_false]
+  | succ n ih =>
+    have hn' : n < out.size := by omega
+    rw [foldPackedLoop, ih _ (by rw [PackedE.size_set _ _ _ hn']; omega)
+      (by rw [PackedE.size_set _ _ _ hn']; exact hi)]
+    by_cases h : i < n
+    · rw [ite_eq_left h, ite_eq_left (by omega)]
+    · rw [ite_eq_right h, PackedE.get_set _ _ _ hn' hi]
+      by_cases he : i=n
+      · subst i
+        rw [ite_eq_left rfl, ite_eq_left (by omega)]
+      · rw [ite_eq_right (Ne.symm he), ite_eq_right (by omega)]
+
+/-- The packed fold has the same row-major shape as the specification fold. -/
+theorem foldPacked_size (table : PackedE) (width : Nat) (r : WordExt3) :
+    (foldPacked table width r).size = table.size/(2*width)*width :=
+  foldPackedLoop_size _ _ _ _ _ (Nat.le_refl _)
+
+/-- Every native fold coordinate is the exact multilinear affine interpolation. -/
+theorem foldPacked_get (table : PackedE) (width : Nat) (r : WordExt3)
+    (i : Nat) (hi : i < table.size/(2*width)*width) :
+    (foldPacked table width r).get i =
+      line (table.get (2*(i/width)*width+i%width))
+        (table.get (2*(i/width)*width+i%width+width)) r := by
+  rw [foldPacked, foldPackedLoop_get table width (ExtensionMap.prepare r) _ _ (by rfl) i hi, ite_eq_left hi]
+  simp only [foldPackedCell, ExtensionMap.mul_prepare, line]
+  rfl
+
+/-- Materializing a packed table preserves its in-bounds element values. -/
+theorem PackedE.get_toArray (a : PackedE) (i : Nat) (hi : i < a.size) :
+    a.toArray[i]! = a.get i := by
+  rw [getElem!_pos _ _ (by simpa only [PackedE.toArray, Array.size_ofFn] using hi)]
+  exact Array.getElem_ofFn _
+
+/-- Both endpoints of a retained row-major fold coordinate lie in the source table. -/
+theorem fold_indices {size width i : Nat} (hi : i < size/(2*width)*width) :
+    2*(i/width)*width+i%width+width < size := by
+  have hw : 0 < width := by
+    by_contra h
+    have hz : width=0 := by omega
+    simp only [hz, Nat.mul_zero, Nat.not_lt_zero] at hi
+  have hr : i/width < size/(2*width) := (Nat.div_lt_iff_lt_mul hw).mpr hi
+  have hm := Nat.mul_le_mul_right (2*width) (Nat.succ_le_of_lt hr)
+  have hb := Nat.div_mul_le_self size (2*width)
+  have hrem := Nat.mod_lt i hw
+  nlinarith
+
+/-- The complete packed folding kernel equals the specification array fold. -/
+theorem foldPacked_toArray (table : PackedE) (width : Nat) (r : WordExt3) :
+    (foldPacked table width r).toArray = fold table.toArray width r := by
+  apply Array.ext
+  · simp only [PackedE.toArray, Array.size_ofFn, foldPacked_size, fold]
+  · intro i hi hj
+    have hcount : i < table.size/(2*width)*width := by
+      simpa only [PackedE.toArray, Array.size_ofFn, foldPacked_size] using hi
+    have high := fold_indices hcount
+    have low : 2*(i/width)*width+i%width < table.size := by omega
+    simp only [PackedE.toArray, fold, Array.getElem_ofFn]
+    change (foldPacked table width r).get i =
+      line table.toArray[2*(i/width)*width+i%width]!
+        table.toArray[(2*(i/width)+1)*width+i%width]! r
+    rw [foldPacked_get table width r i hcount]
+    have index : (2*(i/width)+1)*width+i%width = 2*(i/width)*width+i%width+width := by ring
+    rw [index, PackedE.get_toArray _ _ low, PackedE.get_toArray _ _ high]
 
 end LeanVmSecurity.Prover.Keccak
