@@ -1,0 +1,173 @@
+/-
+Copyright (c) 2026 zkSecurity.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
+module
+
+public import LeanVmSecurity.Recursion.Batch
+
+/-! A single explicit guest-correctness hypothesis. Decoding is a fixed total function of the
+extracted stack, not an existential choice of accepting children or batching messages. -/
+
+set_option Elab.async false
+set_option autoImplicit false
+set_option smartUnfolding false
+set_option backward.isDefEq.respectTransparency false
+set_option maxRecDepth 8192
+set_option maxHeartbeats 800000
+
+@[expose] public section
+namespace LeanVmSecurity.Recursion
+
+open LeanVmSecurity.Field LeanVmSecurity.Semantics LeanVmSecurity.Protocol
+open Interaction Interaction.Oracle Interaction.Oracle.Security
+
+noncomputable section
+
+/-- A raw signature and exactly the claim it is asserted to justify. -/
+structure RawSignature where
+  /-- Public key and message; an XMSS index remains in the signature bytes. -/
+  claim : SignatureClaim
+  /-- The raw signature encoding consumed by the guest. -/
+  bytes : ByteArray
+
+/-- A child record read from the execution, including the exact emitted value it used. -/
+structure Child (setup : Setup) where
+  /-- The child's complete published statement. -/
+  statement : Statement setup
+  /-- Its deferred proof and auxiliary bytecode value. -/
+  proof : Proof setup
+  /-- The evaluation claim returned by checking that proof. -/
+  emitted : Claim setup
+
+/-- Coverage slots and occurrence assignments, separately for each signature scheme. -/
+structure CoverageTable where
+  /-- Duplicate or omitted claims after the parent's published prefix. -/
+  extras : List SignatureClaim
+  /-- One slot number per supporting occurrence, in support-list order. -/
+  assignment : List ℕ
+
+/-- Every support occurrence occupies one matching, distinct slot and every slot is filled. -/
+def CoverageTable.Valid (table : CoverageTable) (published support : List SignatureClaim) : Prop :=
+  table.assignment.length = support.length ∧
+    table.assignment.Pairwise (fun a b => a ≠ b) ∧
+    (∀ i, i < support.length → ∃ slot,
+      table.assignment[i]? = some slot ∧
+      (published ++ table.extras)[slot]? = support[i]?) ∧
+    (∀ slot, slot < (published ++ table.extras).length → slot ∈ table.assignment)
+
+/-- All aggregation data decoded from one stack, including explicit batching protocol moves. -/
+structure GuestData (setup : Setup) where
+  /-- Ordered child statements, proofs, and the emitted claims used by this execution. -/
+  children : List (Child setup)
+  /-- Every raw leanXMSS signature checked here, including omitted claims. -/
+  xmss : List RawSignature
+  /-- Every raw leanSPHINCS signature checked here, including omitted claims. -/
+  sphincs : List RawSignature
+  /-- The leanXMSS occurrence/slot table. -/
+  xmssCoverage : CoverageTable
+  /-- The leanSPHINCS occurrence/slot table. -/
+  sphincsCoverage : CoverageTable
+  /-- The explicit batching transcript; unused for a node without children. -/
+  batch : (Batch.protocol setup).tree.ExecutionPath
+  /-- A direct DA claim, if this execution checks a blob matrix. -/
+  directDa : Option DaClaim
+
+/-- Fixed memory decoding and abstract signature predicates for the aggregation guest. -/
+structure GuestInterface (setup : Setup) where
+  /-- Total decoding of child records, signatures, coverage and sumcheck messages from the stack. -/
+  read : Stack setup.program → GuestData setup
+  /-- leanXMSS signature validity, with leaf index interpreted from the raw bytes. -/
+  XmssValid : SignatureClaim → ByteArray → Prop
+  /-- leanSPHINCS signature validity on the raw bytes. -/
+  SphincsValid : SignatureClaim → ByteArray → Prop
+  /-- The direct DA check exposed by the guest; DA soundness is a separate statement. -/
+  DaChecked : Stack setup.program → DaClaim → Prop
+
+/-- Exact batching input order, retaining each child's statement and both of its claims. -/
+def GuestData.batchInputs {setup : Setup} (data : GuestData setup) : List (Batch.Input setup) :=
+  data.children.map fun child => ⟨child.statement, child.emitted⟩
+
+/-- All leanXMSS supporting occurrences: raw signatures first, then the ordered child lists. -/
+def GuestData.xmssSupport {setup : Setup} (data : GuestData setup) : List SignatureClaim :=
+  data.xmss.map RawSignature.claim ++ data.children.flatMap (fun child => child.statement.xmss)
+
+/-- All leanSPHINCS supporting occurrences, with the same occurrence convention. -/
+def GuestData.sphincsSupport {setup : Setup} (data : GuestData setup) : List SignatureClaim :=
+  data.sphincs.map RawSignature.claim ++ data.children.flatMap (fun child => child.statement.sphincs)
+
+/-- Conditions exposed by a correct aggregation execution, without asserting deferred-claim truth. -/
+def GuestChecks {setup : Setup} (guest : GuestInterface setup) (statement : Statement setup)
+    (stack : Stack setup.program) : Prop :=
+  let data := guest.read stack
+  (∀ child ∈ data.children,
+      verifyDeferred setup child.statement child.proof = some child.emitted) ∧
+    (∀ signature ∈ data.xmss, guest.XmssValid signature.claim signature.bytes) ∧
+    (∀ signature ∈ data.sphincs, guest.SphincsValid signature.claim signature.bytes) ∧
+    data.xmssCoverage.Valid statement.xmss data.xmssSupport ∧
+    data.sphincsCoverage.Valid statement.sphincs data.sphincsSupport ∧
+    (if data.children.isEmpty then statement.carried.point = fun _ => 0
+     else CorrelationIntractable.verify (Batch.coin setup) (Batch.challengeTable setup)
+       Batch.accepts ⟨data.batchInputs, data.batch⟩ ∧
+       statement.carried = Batch.outputClaim data.batchInputs data.batch) ∧
+    (∀ claim, data.directDa = some claim → guest.DaChecked stack claim) ∧
+    (∀ claim, statement.da = some claim →
+      data.directDa = some claim ∨ ∃ child ∈ data.children,
+        daDigest child.statement.da = daDigest (some claim))
+
+/-- Guest correctness for the fixed program and §10.1.1 public-input encoding. Every represented
+valid execution exposes these exact decoded records; the hypothesis assumes neither true
+deferred claims, full child verification, recursive extraction, nor a depth bound. Quantification
+over the public claim lists also includes their binding through the statement digest. -/
+def GuestCorrect {setup : Setup} (guest : GuestInterface setup) : Prop :=
+  ∀ (statement : Statement setup) (stack : Stack setup.program) (trace : Trace setup.program),
+    ValidExecution setup.program statement.publicInput trace →
+    Arithmetization.AssignmentRepresents stack.execution trace → GuestChecks guest statement stack
+
+/-- The recursive statement includes the fresh verification debt as well as its public statement. -/
+structure NodeStatement (setup : Setup) where
+  /-- The actual statement hashed into the VM's public input. -/
+  «public» : Statement setup
+  /-- A proof-local debt, not an additional public-input field. -/
+  emitted : Claim setup
+
+/-- A physical stack plus an explicit debt-stop bit for the generic recursion adapter. -/
+structure Witness (setup : Setup) where
+  /-- The exact physical stack selected by compiled extraction. -/
+  stack : Whir.Table K setup.stackLog
+  /-- True only for an unresolved false emitted claim, where no execution can be promised. -/
+  debt : Bool
+
+/-- The guest's actual child records projected to ArkLib's statement/proof interface. -/
+def childPairs {setup : Setup} (data : GuestData setup) : List (NodeStatement setup × Proof setup) :=
+  data.children.map fun child => (⟨child.statement, child.emitted⟩, child.proof)
+
+/-- One-level extraction relation, with false emitted claims represented by explicit debt leaves.
+At a live node the same physical stack is valid and every actual child passes deferred checking. -/
+def argument (setup : Setup) (guest : GuestInterface setup) :
+    Interaction.Oracle.Security.Recursion.RecursiveRelation
+      (NodeStatement setup) (Proof setup) (Witness setup) where
+  verify statement proof := verifyDeferred setup statement.public proof = some statement.emitted
+  localCheck statement witness :=
+    if witness.debt then ¬ statement.emitted.True else
+      (Compose.inputState (setup.params statement.public.publicInput)).holds witness.stack ∧
+        GuestChecks guest statement.public (setup.base.stack.interpret witness.stack)
+  children witness :=
+    if witness.debt then [] else childPairs (guest.read (setup.base.stack.interpret witness.stack))
+
+/-- The relation obtained after all emitted debts have been discharged: valid guest execution
+with every child passing full verification, using its exact emitted hint. -/
+def fullArgument (setup : Setup) (guest : GuestInterface setup) :
+    Interaction.Oracle.Security.Recursion.RecursiveRelation
+      (NodeStatement setup) (Proof setup) (Witness setup) where
+  verify statement proof :=
+    verifyDeferred setup statement.public proof = some statement.emitted ∧
+      statement.emitted.True ∧ statement.public.carried.True
+  localCheck statement witness := statement.emitted.True ∧ statement.public.carried.True ∧
+    witness.debt = false ∧
+    (Compose.inputState (setup.params statement.public.publicInput)).holds witness.stack ∧
+    GuestChecks guest statement.public (setup.base.stack.interpret witness.stack)
+  children witness := childPairs (guest.read (setup.base.stack.interpret witness.stack))
+
+end
+end LeanVmSecurity.Recursion

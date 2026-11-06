@@ -200,36 +200,109 @@ theorem challenge_bound {prog : Semantics.Program} {input : Semantics.PublicInpu
   intro statement path
   exact (Presentation.Counted.keys (presentation params) (presentation_counted params) path).le
 
-/-- The exact rank-local CI probability for the fixed duplex table and Merkle message extractor. -/
-def ciRel {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
-    (params : Compose.Parameters prog input M p) (bytecode : ByteArray) {Coins : Type}
-    [SampleableType Coins] (A : Coins → Proof params)
-    (X : ExtractorMap Coins (List K) Commit.Digest) (rank : ℕ) : ℝ≥0∞ :=
-  StandardBcs.ciRel (fun _ => coin params) (fun _ => Compose.inputState params)
-    (fun _ => certificate params) A (messages params A X) (challengeTable params bytecode) rank
+/-- Reuse the fixed physical/proximity setup at any public input. -/
+def paramsFor {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
+    (params : Compose.Parameters prog input M p) (publicInput : Semantics.PublicInput) :
+    Compose.Parameters prog publicInput M p where
+  layout := params.layout
+  stack := params.stack
+  schedule := params.schedule
+  placed := params.placed
+  placed_le := params.placed_le
+  security := params.security
+  valid := params.valid
+  initialRate_le := params.initialRate_le
+  decoder := params.decoder
+  correct := params.correct
 
-/-- The composite extractor decodes Merkle words and runs the composed certificate backward. -/
-def compositeExtractor {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
-    (params : Compose.Parameters prog input M p) {Coins : Type} (A : Coins → Proof params)
+/-- The wire body has a fixed shape while the statement and public input vary. -/
+abbrev ProofBody {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
+    (params : Compose.Parameters prog input M p) :=
+  (StandardBcs.compile Commit.Digest (coin params)).tree.ExecutionPath × Openings
+
+/-- Retain the chosen statement in the StandardBcs statement family. -/
+def toProof {S : Type} {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
+    (params : Compose.Parameters prog input M p) (pair : S × ProofBody params) :
+    StandardBcs.FSProof S Commit.Digest Openings (fun _ => coin params) :=
+  ⟨pair.1, pair.2⟩
+
+/-- Forget only the statement when invoking the fixed-shape Merkle extractor. -/
+def wireProof {S : Type} {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
+    (params : Compose.Parameters prog input M p) (pair : S × ProofBody params) : Proof params :=
+  ⟨PUnit.unit, pair.2⟩
+
+/-- Each statement seeds the duplex with its own public input. -/
+def statementTable {S : Type} {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
+    (params : Compose.Parameters prog input M p) (publicInput : S → Semantics.PublicInput)
+    (bytecode : ByteArray) : StateRestoration.Table S PUnit
+      (fun _ => StandardBcs.compiledCoin Commit.Digest (coin params)) :=
+  fun key => challengeTable (paramsFor params (publicInput key.1)) bytecode ⟨PUnit.unit, key.2⟩
+
+/-- Authenticated opening and grinding checks at the adversary's chosen public input. -/
+def statementAccept {S : Type} {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
+    (params : Compose.Parameters prog input M p) (publicInput : S → Semantics.PublicInput)
+    (bytecode : ByteArray)
+    (proof : StandardBcs.FSProof S Commit.Digest Openings (fun _ => coin params)) : Prop :=
+  accept (paramsFor params (publicInput proof.1)) bytecode ⟨PUnit.unit, proof.2⟩
+
+/-- Statement-family verification agrees with the original verifier at the selected input. -/
+theorem statement_verify_iff {S : Type} {prog : Semantics.Program} {input : Semantics.PublicInput}
+    {M p : ℕ} (params : Compose.Parameters prog input M p)
+    (publicInput : S → Semantics.PublicInput) (bytecode : ByteArray) (pair : S × ProofBody params) :
+    StandardBcs.verify (fun _ : S => coin params) (statementTable params publicInput bytecode)
+      (statementAccept params publicInput bytecode) (toProof params pair) ↔
+      verify (paramsFor params (publicInput pair.1)) bytecode (wireProof params pair) := by
+  rfl
+
+/-- Exact rank-local CI for an adversary choosing both a statement and its wire proof. -/
+def ciRel {S : Type} {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
+    (params : Compose.Parameters prog input M p) (publicInput : S → Semantics.PublicInput)
+    (bytecode : ByteArray) {Coins : Type} [SampleableType Coins]
+    (A : Coins → S × ProofBody params) (X : ExtractorMap Coins (List K) Commit.Digest)
+    (rank : ℕ) : ℝ≥0∞ :=
+  StandardBcs.ciRel (fun _ : S => coin params)
+    (fun s => Compose.inputState (paramsFor params (publicInput s)))
+    (fun s => certificate (paramsFor params (publicInput s))) (fun c => toProof params (A c))
+    (messages params (fun c => wireProof params (A c)) X)
+    (statementTable params publicInput bytecode) rank
+
+/-- The composite extractor retains the same physical stack for statement-varying adversaries. -/
+def compositeExtractor {S : Type} {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
+    (params : Compose.Parameters prog input M p) (publicInput : S → Semantics.PublicInput)
+    {Coins : Type} (A : Coins → S × ProofBody params)
     (X : ExtractorMap Coins (List K) Commit.Digest) (c : Coins) : Whir.Table K M :=
-  StandardBcs.compositeExtractor (fun _ => coin params) (fun _ => Compose.inputState params)
-    (fun _ => certificate params) A (messages params A X) (terminalWitness params A X) c
+  StandardBcs.compositeExtractor (fun _ : S => coin params)
+    (fun s => Compose.inputState (paramsFor params (publicInput s)))
+    (fun s => certificate (paramsFor params (publicInput s))) (fun c => toProof params (A c))
+    (messages params (fun c => wireProof params (A c)) X)
+    (fun c => terminalWitness (paramsFor params (publicInput (A c).1))
+      (fun c => wireProof params (A c)) X c) c
 
-/-- The unconditional compiled knowledge bound: exact Keccak node failures plus exact
-extractor-relative CI escape probabilities. No node-extractability or CI premise is assumed. -/
-theorem knowledgeSoundness {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
-    (params : Compose.Parameters prog input M p) (bytecode : ByteArray) {Coins : Type}
-    [SampleableType Coins] (A : Coins → Proof params)
+/-- Unconditional statement-uniform knowledge bound, with every exact error evaluated at the
+same adversary choosing the statement and proof and with a fixed setup shape. -/
+theorem knowledgeSoundness {S : Type} {prog : Semantics.Program} {input : Semantics.PublicInput}
+    {M p : ℕ} (params : Compose.Parameters prog input M p)
+    (publicInput : S → Semantics.PublicInput) (bytecode : ByteArray) {Coins : Type}
+    [SampleableType Coins] (A : Coins → S × ProofBody params)
     (X : ExtractorMap Coins (List K) Commit.Digest) :
     Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[
-      verify params bytecode (A c) ∧
-        ¬ (Compose.inputState params).holds (compositeExtractor params A X c)] ≤
-      merkleError params A X + ∑ rank ∈ Finset.range (count params), ciRel params bytecode A X rank := by
-  exact (StandardBcs.knowledgeSoundness (fun _ => coin params)
-    (fun _ => Compose.inputState params) (fun _ => certificate params) A (messages params A X)
-    (challengeTable params bytecode) (accept params bytecode) (terminalWitness params A X)
-    (Disagree params A X) (transfer params bytecode A X) (count params) (challenge_bound params)).trans
-      (add_le_add (disagreement_bound params A X) le_rfl)
+      verify (paramsFor params (publicInput (A c).1)) bytecode (wireProof params (A c)) ∧
+        ¬ (Compose.inputState (paramsFor params (publicInput (A c).1))).holds
+          (compositeExtractor params publicInput A X c)] ≤
+      merkleError params (fun c => wireProof params (A c)) X +
+        ∑ rank ∈ Finset.range (count params), ciRel params publicInput bytecode A X rank := by
+  exact (StandardBcs.knowledgeSoundness (fun _ : S => coin params)
+    (fun s => Compose.inputState (paramsFor params (publicInput s)))
+    (fun s => certificate (paramsFor params (publicInput s))) (fun c => toProof params (A c))
+    (messages params (fun c => wireProof params (A c)) X)
+    (statementTable params publicInput bytecode) (statementAccept params publicInput bytecode)
+    (fun c => terminalWitness (paramsFor params (publicInput (A c).1))
+      (fun c => wireProof params (A c)) X c)
+    (Disagree params (fun c => wireProof params (A c)) X)
+    (fun c accepted agreement => transfer (paramsFor params (publicInput (A c).1)) bytecode
+      (fun c => wireProof params (A c)) X c accepted agreement)
+    (count params) (fun _ path => challenge_bound params PUnit.unit path)).trans
+      (add_le_add (disagreement_bound params (fun c => wireProof params (A c)) X) le_rfl)
 
 /-- The bound is small for efficient adversaries; the formal statement does not restrict which adversaries count as efficient. -/
 def KeccakNodeExtractable {Coins : Type} [SampleableType Coins]
@@ -237,119 +310,129 @@ def KeccakNodeExtractable {Coins : Type} [SampleableType Coins]
     (ε : NodeAdversary Coins (List K) Commit.Digest → ℝ≥0∞) : Prop :=
   ∀ B, nodeFail Commit.answer B (X B) ≤ ε B
 
-/-- The bound is small for efficient adversaries; the formal statement does not restrict which adversaries count as efficient. -/
-def LeanVmCIRel {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
-    (params : Compose.Parameters prog input M p) (bytecode : ByteArray) {Coins : Type}
-    [SampleableType Coins] (X : ExtractorMap Coins (List K) Commit.Digest) (εr : (Coins → Proof params) → ℕ → ℝ≥0∞) : Prop :=
-  ∀ (A : Coins → Proof params) rank, rank < count params → ciRel params bytecode A X rank ≤ εr A rank
+/-- Compiled CI is uniform over adversaries choosing their statement and proof. -/
+def LeanVmCIRel {S : Type} {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
+    (params : Compose.Parameters prog input M p) (publicInput : S → Semantics.PublicInput)
+    (bytecode : ByteArray) {Coins : Type} [SampleableType Coins]
+    (X : ExtractorMap Coins (List K) Commit.Digest)
+    (εr : (Coins → S × ProofBody params) → ℕ → ℝ≥0∞) : Prop :=
+  ∀ A rank, rank < count params → ciRel params publicInput bytecode A X rank ≤ εr A rank
 
-/-- The assumed node and CI bounds yield the sum of their explicit error budgets. -/
-theorem knowledgeSoundness_of_assumptions {prog : Semantics.Program} {input : Semantics.PublicInput}
-    {M p : ℕ} (params : Compose.Parameters prog input M p) (bytecode : ByteArray) {Coins : Type}
-    [SampleableType Coins] (A : Coins → Proof params) (X : ExtractorMap Coins (List K) Commit.Digest)
-    (ε : NodeAdversary Coins (List K) Commit.Digest → ℝ≥0∞) (εr : (Coins → Proof params) → ℕ → ℝ≥0∞)
-    (nodes : KeccakNodeExtractable X ε) (ci : LeanVmCIRel params bytecode X εr) :
+/-- The named assumptions bound the exact statement-uniform node and CI errors. -/
+theorem knowledgeSoundness_of_assumptions {S : Type} {prog : Semantics.Program}
+    {input : Semantics.PublicInput} {M p : ℕ} (params : Compose.Parameters prog input M p)
+    (publicInput : S → Semantics.PublicInput) (bytecode : ByteArray) {Coins : Type}
+    [SampleableType Coins] (A : Coins → S × ProofBody params)
+    (X : ExtractorMap Coins (List K) Commit.Digest)
+    (ε : NodeAdversary Coins (List K) Commit.Digest → ℝ≥0∞)
+    (εr : (Coins → S × ProofBody params) → ℕ → ℝ≥0∞)
+    (nodes : KeccakNodeExtractable X ε) (ci : LeanVmCIRel params publicInput bytecode X εr) :
     Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[
-      verify params bytecode (A c) ∧
-        ¬ (Compose.inputState params).holds (compositeExtractor params A X c)] ≤
-      (∑ position ∈ merklePositions params.schedule params.initialRowWords, ε (nodeAdversary params A X position)) +
+      verify (paramsFor params (publicInput (A c).1)) bytecode (wireProof params (A c)) ∧
+        ¬ (Compose.inputState (paramsFor params (publicInput (A c).1))).holds
+          (compositeExtractor params publicInput A X c)] ≤
+      (∑ position ∈ merklePositions params.schedule params.initialRowWords,
+        ε (nodeAdversary params (fun c => wireProof params (A c)) X position)) +
         ∑ rank ∈ Finset.range (count params), εr A rank := by
-  refine (knowledgeSoundness params bytecode A X).trans (add_le_add ?_ ?_)
-  · exact Finset.sum_le_sum fun position _ => nodes (nodeAdversary params A X position)
+  refine (knowledgeSoundness params publicInput bytecode A X).trans (add_le_add ?_ ?_)
+  · exact Finset.sum_le_sum fun position _ => nodes _
   · exact Finset.sum_le_sum fun rank member => ci A rank (Finset.mem_range.mp member)
 
-/-- Valid knowledge of the composite-extracted physical stack yields a valid execution
-represented by the interpretation of that identical stack. -/
-theorem extracted_execution {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
-    (params : Compose.Parameters prog input M p) (wellFormed : WellFormedBytecode prog)
-    {Coins : Type} (A : Coins → Proof params) (X : ExtractorMap Coins (List K) Commit.Digest) (c : Coins)
-    (known : (Compose.inputState params).holds (compositeExtractor params A X c)) :
-    ∃ trace : Semantics.Trace prog, Semantics.ValidExecution prog input trace ∧
-      AssignmentRepresents (params.stack.interpret (compositeExtractor params A X c)).execution trace := by
-  exact constraints_to_execution wellFormed (Compose.stackValid_satisfiedBy params.stack input _
-    ((Compose.inputState_iff params _).mp known))
+/-- Valid extracted stack knowledge represents an execution at the chosen statement's input. -/
+theorem extracted_execution {S : Type} {prog : Semantics.Program} {input : Semantics.PublicInput}
+    {M p : ℕ} (params : Compose.Parameters prog input M p)
+    (publicInput : S → Semantics.PublicInput) (wellFormed : WellFormedBytecode prog)
+    {Coins : Type} (A : Coins → S × ProofBody params)
+    (X : ExtractorMap Coins (List K) Commit.Digest) (c : Coins)
+    (known : (Compose.inputState (paramsFor params (publicInput (A c).1))).holds
+      (compositeExtractor params publicInput A X c)) :
+    ∃ trace : Semantics.Trace prog, Semantics.ValidExecution prog (publicInput (A c).1) trace ∧
+      AssignmentRepresents (params.stack.interpret
+        (compositeExtractor params publicInput A X c)).execution trace := by
+  exact constraints_to_execution wellFormed (Compose.stackValid_satisfiedBy params.stack _ _
+    ((Compose.inputState_iff (paramsFor params (publicInput (A c).1)) _).mp known))
 
-/-- Acceptance without a represented valid execution has the same unconditional error bound. -/
-theorem executionSoundness {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
-    (params : Compose.Parameters prog input M p) (bytecode : ByteArray)
+/-- Accepted statements without represented executions have the same statement-uniform bound. -/
+theorem executionSoundness {S : Type} {prog : Semantics.Program} {input : Semantics.PublicInput}
+    {M p : ℕ} (params : Compose.Parameters prog input M p)
+    (publicInput : S → Semantics.PublicInput) (bytecode : ByteArray)
     (wellFormed : WellFormedBytecode prog) {Coins : Type} [SampleableType Coins]
-    (A : Coins → Proof params) (X : ExtractorMap Coins (List K) Commit.Digest) :
+    (A : Coins → S × ProofBody params) (X : ExtractorMap Coins (List K) Commit.Digest) :
     Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[
-      verify params bytecode (A c) ∧ ¬ ∃ trace : Semantics.Trace prog,
-        Semantics.ValidExecution prog input trace ∧
-          AssignmentRepresents (params.stack.interpret (compositeExtractor params A X c)).execution trace] ≤
-      merkleError params A X + ∑ rank ∈ Finset.range (count params), ciRel params bytecode A X rank := by
+      verify (paramsFor params (publicInput (A c).1)) bytecode (wireProof params (A c)) ∧
+        ¬ ∃ trace : Semantics.Trace prog, Semantics.ValidExecution prog (publicInput (A c).1) trace ∧
+          AssignmentRepresents (params.stack.interpret
+            (compositeExtractor params publicInput A X c)).execution trace] ≤
+      merkleError params (fun c => wireProof params (A c)) X +
+        ∑ rank ∈ Finset.range (count params), ciRel params publicInput bytecode A X rank := by
   refine (prEvent_mono ($ᵗ Coins : ProbComp Coins) _ _ ?_).trans
-    (knowledgeSoundness params bytecode A X)
+    (knowledgeSoundness params publicInput bytecode A X)
   intro c bad
-  exact ⟨bad.1, fun known => bad.2 (extracted_execution params wellFormed A X c known)⟩
+  exact ⟨bad.1, fun known => bad.2 (extracted_execution params publicInput wellFormed A X c known)⟩
 
-/-- A single statement's proof body, separated from the unit statement for Recursion's product interface. -/
-abbrev ProofBody {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
-    (params : Compose.Parameters prog input M p) :=
-  (StandardBcs.compile Commit.Digest (coin params)).tree.ExecutionPath × Openings
-
-/-- Attach the fixed statement to its compiled proof body. -/
-def toProof {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
-    (params : Compose.Parameters prog input M p) (pair : PUnit × ProofBody params) : Proof params :=
-  ⟨pair.1, pair.2⟩
-
-/-- The base argument's relation is valid extracted stack knowledge; it has no declared child
-proofs. An aggregation guest must supply its own child-reading semantic refinement. -/
-def argument {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
-    (params : Compose.Parameters prog input M p) (bytecode : ByteArray) :
-    Recursion.RecursiveRelation PUnit (ProofBody params) (Whir.Table K M) where
-  verify statement body := verify params bytecode ⟨statement, body⟩
-  localCheck _ := (Compose.inputState params).holds
+/-- The base recursive relation checks the chosen statement's stack and declares no children. -/
+def argument {S : Type} {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
+    (params : Compose.Parameters prog input M p) (publicInput : S → Semantics.PublicInput)
+    (bytecode : ByteArray) : Recursion.RecursiveRelation S (ProofBody params) (Whir.Table K M) where
+  verify statement body := verify (paramsFor params (publicInput statement)) bytecode ⟨PUnit.unit, body⟩
+  localCheck statement := (Compose.inputState (paramsFor params (publicInput statement))).holds
   children _ := []
 
-/-- With no declared children, recursive knowledge is exactly the compiled input predicate. -/
-theorem argument_knowledge_iff {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
-    (params : Compose.Parameters prog input M p) (bytecode : ByteArray) (statement : PUnit)
+/-- With no declared children, the relation is exactly the statement's stack predicate. -/
+theorem argument_knowledge_iff {S : Type} {prog : Semantics.Program}
+    {input : Semantics.PublicInput} {M p : ℕ} (params : Compose.Parameters prog input M p)
+    (publicInput : S → Semantics.PublicInput) (bytecode : ByteArray) (statement : S)
     (witness : Whir.Table K M) :
-    ((argument params bytecode).knowledgeState statement).holds witness ↔
-      (Compose.inputState params).holds witness := by
-  change (_ ∧ ∀ child ∈ ([] : List (PUnit × ProofBody params)),
-    (argument params bytecode).verify child.1 child.2) ↔ _
+    ((argument params publicInput bytecode).knowledgeState statement).holds witness ↔
+      (Compose.inputState (paramsFor params (publicInput statement))).holds witness := by
+  change (_ ∧ ∀ child ∈ ([] : List (S × ProofBody params)),
+    (argument params publicInput bytecode).verify child.1 child.2) ↔ _
   simp only [List.not_mem_nil, false_implies, implies_true, and_true]
   rfl
 
-/-- The normalized certificate expressed on the base recursive relation's exact input state. -/
-def recursionCertificate {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
-    (params : Compose.Parameters prog input M p) (bytecode : ByteArray) (statement : PUnit) :=
-  (certificate params).changeInputState ((argument params bytecode).knowledgeState statement)
-    (Equiv.refl _) (argument_knowledge_iff params bytecode statement)
+/-- The certificate expressed on the recursive relation at the chosen statement's input. -/
+def recursionCertificate {S : Type} {prog : Semantics.Program} {input : Semantics.PublicInput}
+    {M p : ℕ} (params : Compose.Parameters prog input M p)
+    (publicInput : S → Semantics.PublicInput) (bytecode : ByteArray) (statement : S) :=
+  (certificate (paramsFor params (publicInput statement))).changeInputState
+    ((argument params publicInput bytecode).knowledgeState statement)
+    (Equiv.refl _) (argument_knowledge_iff params publicInput bytecode statement)
 
-/-- Transport the same terminal witness across the recursive input-state identification. -/
-def recursionTerminalWitness {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
-    (params : Compose.Parameters prog input M p) (bytecode : ByteArray) {Coins : Type}
-    (A : Coins → PUnit × ProofBody params) (X : ExtractorMap Coins (List K) Commit.Digest) (c : Coins) :
-    ((recursionCertificate params bytecode (A c).1).extractor.terminalState
-      (extractedPath params (fun c => toProof params (A c)) X c)).Witness :=
-  ((certificate params).extractor.terminalWitnessEquiv
-    ((argument params bytecode).knowledgeState (A c).1) (Equiv.refl _)
-      (extractedPath params (fun c => toProof params (A c)) X c)).symm
-        (terminalWitness params (fun c => toProof params (A c)) X c)
+/-- Transport the same terminal witness across the statement's recursive input-state identification. -/
+def recursionTerminalWitness {S : Type} {prog : Semantics.Program} {input : Semantics.PublicInput}
+    {M p : ℕ} (params : Compose.Parameters prog input M p)
+    (publicInput : S → Semantics.PublicInput) (bytecode : ByteArray) {Coins : Type}
+    (A : Coins → S × ProofBody params) (X : ExtractorMap Coins (List K) Commit.Digest) (c : Coins) :
+    ((recursionCertificate params publicInput bytecode (A c).1).extractor.terminalState
+      (extractedPath params (fun c => wireProof params (A c)) X c)).Witness :=
+  ((certificate (paramsFor params (publicInput (A c).1))).extractor.terminalWitnessEquiv
+    ((argument params publicInput bytecode).knowledgeState (A c).1) (Equiv.refl _)
+      (extractedPath params (fun c => wireProof params (A c)) X c)).symm
+        (terminalWitness (paramsFor params (publicInput (A c).1))
+          (fun c => wireProof params (A c)) X c)
 
-/-- Uniform node extractor assignments provide a one-level KnowledgeBound through ArkLib's
-StandardBcs adapter. Its error is disagreement probability plus the exact rank-local CI sum. -/
-def knowledgeBound {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
-    (params : Compose.Parameters prog input M p) (bytecode : ByteArray)
+/-- Uniform compiled extraction supplies a bound at every statement/proof adversary and coin
+carrier. Its error is disagreement probability plus the statement-uniform rank-local CI sum. -/
+def knowledgeBound {S : Type} {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
+    (params : Compose.Parameters prog input M p) (publicInput : S → Semantics.PublicInput)
+    (bytecode : ByteArray)
     (X : {Coins : Type} → [SampleableType Coins] → ExtractorMap Coins (List K) Commit.Digest) :
-    Recursion.KnowledgeBound (argument params bytecode) :=
-  Recursion.KnowledgeBound.of_standardBcs (argument params bytecode) (fun _ => coin params)
-    (recursionCertificate params bytecode) (challengeTable params bytecode) (accept params bytecode)
+    Recursion.KnowledgeBound (argument params publicInput bytecode) :=
+  Recursion.KnowledgeBound.of_standardBcs (argument params publicInput bytecode)
+    (fun _ : S => coin params) (recursionCertificate params publicInput bytecode)
+    (statementTable params publicInput bytecode) (statementAccept params publicInput bytecode)
     (toProof params) (fun _ => rfl) (fun _ => Iff.rfl)
-    (fun A c => messages params (fun c => toProof params (A c)) X c)
-    (fun A c => recursionTerminalWitness params bytecode A X c)
-    (fun A c => Disagree params (fun c => toProof params (A c)) X c)
+    (fun A c => messages params (fun c => wireProof params (A c)) X c)
+    (fun A c => recursionTerminalWitness params publicInput bytecode A X c)
+    (fun A c => Disagree params (fun c => wireProof params (A c)) X c)
     (by
       intro Coins _ A c accepted agreement
-      exact ((certificate params).extractor.terminalKnowledge_changeInputState
-        ((argument params bytecode).knowledgeState (A c).1) (Equiv.refl _)
-        (argument_knowledge_iff params bytecode (A c).1) _ _).mpr
-            (transfer params bytecode (fun c => toProof params (A c)) X c accepted agreement))
-    (count params) (challenge_bound params)
+      exact ((certificate (paramsFor params (publicInput (A c).1))).extractor.terminalKnowledge_changeInputState
+        ((argument params publicInput bytecode).knowledgeState (A c).1) (Equiv.refl _)
+        (argument_knowledge_iff params publicInput bytecode (A c).1) _ _).mpr
+          (transfer (paramsFor params (publicInput (A c).1)) bytecode
+            (fun c => wireProof params (A c)) X c accepted agreement))
+    (count params) (fun _ path => challenge_bound params PUnit.unit path)
 
 end
 end LeanVmSecurity.Compiled
