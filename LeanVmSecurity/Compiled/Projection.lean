@@ -17,7 +17,6 @@ set_option maxRecDepth 8192
 namespace LeanVmSecurity.Compiled
 open Interaction Interaction.Oracle Interaction.Oracle.Security
 
-noncomputable section
 
 /-- A causal simulation of an ideal protocol by a richer public wire protocol. -/
 inductive Projection : Protocol → Protocol → Type 1
@@ -144,5 +143,4 @@ theorem Projection.splitPath_append {source target : Protocol} (projection : Pro
         ((Sigma.mk path.1 pair.1 : (Protocol.oracleWith Messages interface target).tree.ExecutionPath), pair.2))
         (ih path.2)
 
-end
 end LeanVmSecurity.Compiled

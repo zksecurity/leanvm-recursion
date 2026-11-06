@@ -23,7 +23,6 @@ open LeanVmSecurity.Field LeanVmSecurity.Protocol
 open Interaction Interaction.Oracle Interaction.Oracle.Security
 open StateRestoration
 
-noncomputable section
 
 /-- Typed wire observations with a concrete multi-squeeze decoder at each verifier move. -/
 @[reducible] def WireObserver : {protocol : Protocol} → PublicCoin protocol → Type :=
@@ -490,5 +489,4 @@ theorem WireObserver.encode_injective {Statement : Type} {protocol : Statement �
   cases same
   rfl
 
-end
 end LeanVmSecurity.Compiled

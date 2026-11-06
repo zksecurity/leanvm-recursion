@@ -25,8 +25,7 @@ open LeanVmSecurity.Field LeanVmSecurity.Protocol
 open Interaction Interaction.Oracle Interaction.Oracle.Security OracleComp
 open scoped ENNReal
 
-noncomputable section
-
+section
 attribute [local instance 3000] RingSwitch.sampleableE RingSwitch.sampleableK
 
 /-- A fixed number of scalar squeezes and the typed challenge decoded from them. -/
@@ -35,6 +34,8 @@ structure Draw (Challenge : Type) where
   width : ℕ
   /-- Typed interpretation of the squeezed extension-field scalars. -/
   decode : Vector E width → Challenge
+  /-- Executable equality for checking the transmitted challenge against the duplex. -/
+  equal : DecidableEq Challenge
 
 /-- Consecutive squeezes, retaining their scalar outputs and final state. -/
 def squeezeMany : (count : ℕ) → Transcript.State → Vector E count × Transcript.State
@@ -51,10 +52,10 @@ def Draw.run {Challenge : Type} (draw : Draw Challenge) (state : Transcript.Stat
   (draw.decode result.1, result.2)
 
 /-- A scalar challenge consumes exactly one squeeze. -/
-def scalarDraw : Draw E := ⟨1, fun scalars => scalars[0]⟩
+def scalarDraw : Draw E := ⟨1, fun scalars => scalars[0], inferInstance⟩
 
 /-- An extension-field vector consumes one squeeze per coordinate in coordinate order. -/
-def vectorDraw (width : ℕ) : Draw (Fin width → E) := ⟨width, fun scalars i => scalars[i]⟩
+def vectorDraw (width : ℕ) : Draw (Fin width → E) := ⟨width, fun scalars i => scalars[i], inferInstance⟩
 
 /-- The polynomial-basis bit pattern of a squeezed extension-field scalar. -/
 def scalarBits (value : E) : ℕ :=
@@ -69,7 +70,8 @@ def queryDraw (queries logColumns : ℕ) : Draw (Fin queries → Fin (2 ^ logCol
     decode := fun scalars i =>
       let sample := scalars.toArray[i.val / perSqueeze]?.getD 0
       ⟨(scalarBits sample / 2 ^ ((i.val % perSqueeze) * logColumns)) % 2 ^ logColumns,
-        Nat.mod_lt _ (Nat.two_pow_pos _)⟩ }
+        Nat.mod_lt _ (Nat.two_pow_pos _)⟩
+    equal := inferInstance }
 
 /-- Fixed-width extension-field messages in their authored coordinate order. -/
 def fieldEvents {n : ℕ} (values : Fin n → E) : List Transcript.Event :=
@@ -179,7 +181,6 @@ def Presentation.coin : {original : Protocol} → (presentation : Presentation o
   | _, @Presentation.challenge _ _ _ _ _ _ _ _ next => .challenge next.coin
 
 end
-noncomputable section
 
 /-- Parse a normalized ideal execution back into the authored composed IOP. -/
 def Presentation.originalPath : {original : Protocol} → (presentation : Presentation original) →
@@ -302,7 +303,7 @@ theorem Presentation.extractWitness_eq {original : Protocol} (presentation : Pre
 
 /-- A normalized certificate uses uniform public challenges and the unit upper bound for each
 local escape. Standard-model soundness uses the exact CI events rather than these budgets. -/
-def uniformChallenges : {protocol : Protocol} → (coin : PublicCoin protocol) →
+noncomputable def uniformChallenges : {protocol : Protocol} → (coin : PublicCoin protocol) →
     RoundExtractor.ChallengeSchedule protocol.tree protocol.roles
   | _, .done => PUnit.unit
   | _, @PublicCoin.sender _ _ _ next => ⟨PUnit.unit, fun move => uniformChallenges (next move)⟩
@@ -354,7 +355,7 @@ theorem uniformChallenges_bound : {protocol : Protocol} → (coin : PublicCoin p
       exact prEvent_le_one _
 
 /-- Normalization preserves prover knowledge and bounds every uniform local escape by one. -/
-def Presentation.certificate {original : Protocol} (presentation : Presentation original)
+noncomputable def Presentation.certificate {original : Protocol} (presentation : Presentation original)
     {state : KnowledgeState} (certificate : KnowledgeCertificate original.tree original.roles state) :
     KnowledgeCertificate presentation.protocol.tree presentation.protocol.roles state where
   extractor := presentation.extractor certificate.extractor
@@ -382,7 +383,6 @@ def Presentation.append {first second : Protocol} (presentation : Presentation f
           congrArg (fun first => Compose.appendProtocol first second) (shape challenge))
         draw (next.append suffix)
 
-end
 section
 set_option smartUnfolding true
 set_option backward.isDefEq.respectTransparency true
@@ -422,7 +422,7 @@ def grandProduct {tail : Protocol} (suffix : Presentation tail) :
 def busPresentation (prog : Semantics.Program) (layout : Layout) :
     Presentation (Bus.protocol prog layout) :=
   .challenge id (fun _ => rfl)
-    ⟨5, fun values => ((fun i => values[i]), values[4])⟩
+    ⟨5, (fun values => ((fun i => values[i]), values[4])), inferInstance⟩
     (.sender (fun roots => fieldEvents ![roots.1, roots.2]) (fun _ =>
       grandProduct (.sender (fun values => fieldEvents fun i : Fin 5 =>
         values (![BoundaryColumn.memory 0, .memory 1, .memory 2, .memoryFinalize,

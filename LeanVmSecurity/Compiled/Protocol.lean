@@ -25,7 +25,6 @@ open StandardBcs StateRestoration
 open MixedMerkleTree.Knowledge (ExtractorMap extractedLeaves nodeFail derivedAdversary)
 open scoped ENNReal
 
-noncomputable section
 
 /-- One pruned opening batch with the column list the verifier must reproduce. -/
 structure OpeningBatch where
@@ -290,7 +289,7 @@ def merkleAdversary {prog : Semantics.Program} {input : Semantics.PublicInput} {
   (tree.root, tree.opening.queries, tree.opening.batch)
 
 /-- Merkle positions include both the commitment occurrence and its mixed-tree position. -/
-def merklePositions {n : ℕ} (schedule : Whir.Schedule K n) (liveRows : ℕ) :
+noncomputable def merklePositions {n : ℕ} (schedule : Whir.Schedule K n) (liveRows : ℕ) :
     Finset (Fin (treeShapes schedule liveRows).length × MixedMerkleTree.Knowledge.Position) :=
   (Finset.univ : Finset (Fin (treeShapes schedule liveRows).length)).biUnion fun slot =>
     (MixedMerkleTree.Knowledge.positions ((treeShapes schedule liveRows)[slot]).1 0 (fun _ => false)).image
@@ -350,7 +349,7 @@ def Disagree {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : �
     Commit.Disagree shape.1 shape.2.1 shape.2.2 (merkleAdversary params A slot) X c
 
 /-- The total binding error is the finite sum of Keccak node-failure probabilities. -/
-def merkleError {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
+noncomputable def merkleError {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
     (params : Compose.Parameters prog input M p) {Coins : Type} [SampleableType Coins]
     (A : Coins → Proof params) (X : ExtractorMap Coins (List K) Commit.Digest) : ℝ≥0∞ :=
   ∑ position ∈ merklePositions params.schedule params.initialRowWords,
@@ -397,5 +396,4 @@ theorem disagreement_bound {prog : Semantics.Program} {input : Semantics.PublicI
         obtain ⟨vb, _, equal⟩ := Finset.mem_image.mp hb
         exact different (Prod.mk.inj equal).1.symm
 
-end
 end LeanVmSecurity.Compiled
