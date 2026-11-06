@@ -62,3 +62,13 @@ Three shared 65,536-word tables hold low/low, low/high and high/high products of
 `prepareRmfeProducts_mul` and `prepareRmfeProducts_ones` prove exact equality to the word polynomial kernel. `embeddingRaw_poly` identifies the native raw embedding with the certified RMFE polynomial, `prepareRmfeProducts_mul_poly` proves the corresponding polynomial product, and `prepareRmfeProducts_mul_project` proves the pointwise input product after projection. `prepareRmfeProducts_chi_poly` gives the precise affine chi polynomial computed by the native payload kernel. These theorems cover the product lookup arithmetic; the full native transcript refinement and acceptance transfer remain open.
 
 The [bounds-refined comparison](keccak-gkr-benchmark-bounds.json) and [phase counters](keccak-gkr-phases-bounds.json) retain the preceding checkpoint. Byte-pair products and contiguous machine-indexed ternary tensors reduce repeated instructions by 15.19% on active and 25.09% on heavy Keccak.
+
+
+The profiler also marks four subsets of the pack phase: position-map preparation, raw ternary tensor construction and accumulation, cofactor coefficient generation, and shared-challenge folding. These marks are nested inside `pack`; add only the disjoint top-level phases when computing a total. The [pack subphase counters](keccak-gkr-phases-pack.json) retain one checked run per fixture and subphase. Counter control calls add 0.04% active and 0.08% heavy instructions to the diagnostic total compared with the repeated checkpoint.
+
+| Pack subset | Active instructions | Heavy instructions |
+| --- | ---: | ---: |
+| Position-map preparation | 2,765,824,820 | 2,765,915,509 |
+| Ternary tensor | 699,428,835 | 2,797,288,047 |
+| Cofactor coefficients | 502,660,028 | 2,486,432,014 |
+| Shared-challenge folds | 263,714,920 | 727,362,977 |

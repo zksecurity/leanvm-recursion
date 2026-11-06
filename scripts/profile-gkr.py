@@ -12,7 +12,8 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-PHASES = ['total', 'setup', 'rmfe', 'product', 'pack', 'position', 'batch', 'openings']
+PHASES = ['total', 'setup', 'rmfe', 'product', 'pack', 'position', 'batch', 'openings',
+          'pack-maps', 'pack-tensor', 'pack-coefficients', 'pack-folds']
 
 
 def main():

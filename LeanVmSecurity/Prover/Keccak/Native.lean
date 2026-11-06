@@ -592,11 +592,10 @@ decreasing_by
   omega
 
 /-- The first four pack variables' quadratic tensor through shared position evaluation maps. -/
-def earlyValues (w : SlicedWitness) (d : Nat) (claim : Claim) (s : W)
-    (products : RmfeProducts) : Array W := Id.run do
+def earlyValues (w : SlicedWitness) (d : Nat) (claim : Claim)
+    (maps : FixedWords (1600*6*256*3)) (products : RmfeProducts) : Array W := Id.run do
   let packs := 2^(w.nLog-4)
   let groups := 2^w.nLog/64
-  let maps := prepareWeightMaps claim.weights s
   let eq := eqTable (claim.point.extract 4 claim.point.size)
   let mut values := Array.replicate 81 (lane 0)
   for m in [:2] do
@@ -773,12 +772,15 @@ structure Layer where
 /-- Counter boundaries around complete production phases. -/
 inductive Phase where
   | total | setup | rmfe | product | pack | position | batch | openings
+  | packMaps | packTensor | packCoefficients | packFolds
   deriving BEq, Repr
 
 /-- Stable labels used by the phase benchmark. -/
 def Phase.label : Phase → String
   | .total => "total" | .setup => "setup" | .rmfe => "rmfe" | .product => "product"
   | .pack => "pack" | .position => "position" | .batch => "batch" | .openings => "openings"
+  | .packMaps => "pack-maps" | .packTensor => "pack-tensor"
+  | .packCoefficients => "pack-coefficients" | .packFolds => "pack-folds"
 
 /-- Prove one backwards layer and return its batched input claim. -/
 def proveLayerM {M : Type → Type} [Monad M] (mark : Phase → Bool → M Unit) (writer : Writer) (w : SlicedWitness) (d : Nat) (claim : Claim)
@@ -795,15 +797,22 @@ def proveLayerM {M : Type → Type} [Monad M] (mark : Phase → Bool → M Unit)
   mark .rmfe false
   mark .pack true
   let constants := packConstants claim.weights kappa
-  let early := earlyValues w d claim s products
+  mark .packMaps true
+  let maps := prepareWeightMaps claim.weights s
+  mark .packMaps false
+  mark .packTensor true
+  let early := earlyValues w d claim maps products
+  mark .packTensor false
 
   let mut scale := lane 1
   let mut point := #[]
   let mut packMessages := #[]
   for i in [:claim.point.size] do
     let later := eqTable (claim.point.extract (i+1) claim.point.size)
+    mark .packCoefficients true
     let coeffs := (if i < 4 then earlyRound early claim.point point
       else packRound table claim.weights constants later).map (scale*·)
+    mark .packCoefficients false
     let message := #[coeffs[1]!, coeffs[2]!]
     let (r, next) := (writer.writeAll message).sample
     writer := next
@@ -816,7 +825,10 @@ def proveLayerM {M : Type → Type} [Monad M] (mark : Phase → Bool → M Unit)
       table := packedTable w d mu point
       mark .rmfe false
       mark .pack true
-    else if 4 ≤ i then table := foldPacked table 1600 r
+    else if 4 ≤ i then
+      mark .packFolds true
+      table := foldPacked table 1600 r
+      mark .packFolds false
   mark .pack false
   mark .position true
   let mut t := Array.ofFn fun k : Fin 3 => Array.ofFn fun j : Fin 2048 =>
