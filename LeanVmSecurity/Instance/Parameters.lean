@@ -9,6 +9,7 @@ public import LeanVmSecurity.Instance.Ring
 public import LeanVmSecurity.Instance.Semantics
 public import LeanVmSecurity.Instance.Schedule
 public import LeanVmSecurity.Compose.Certificate
+public import LeanVmSecurity.Compose.Coordinates
 
 set_option autoImplicit false
 set_option backward.isDefEq.respectTransparency false
@@ -54,7 +55,9 @@ def parameters (layout : Layout) (prog : Program) (input : PublicInput)
   let certified := productionSchedule choices (stackVars prog layout) rate hstack hrate
   refine
     { layout := layout
-      stack := stackLayout prog layout valid
+      stack := (stackLayout prog layout valid).permute (Compose.initialPermutation certified.schedule)
+      placed := (blocks prog layout).total
+      placed_le := blocks_fit prog layout
       schedule := certified.schedule
       security := certified.security
       valid := certified.valid
@@ -103,7 +106,7 @@ theorem extracted_execution (layout : Layout) (prog : Program) (input : PublicIn
       (Compose.protocol (parameters layout prog input valid rate hrate hstack choices)).roles path witness) :
     ∃ trace : Trace prog, ValidExecution prog input trace ∧
       Arithmetization.AssignmentRepresents
-        (interpret prog layout ((Compose.certificate (parameters layout prog input valid rate hrate hstack choices)).extractor.extractWitness
+        ((parameters layout prog input valid rate hrate hstack choices).stack.interpret ((Compose.certificate (parameters layout prog input valid rate hrate hstack choices)).extractor.extractWitness
           path witness)).execution trace :=
   Compose.extracted_execution (parameters layout prog input valid rate hrate hstack choices) bytecode path witness terminal good
 

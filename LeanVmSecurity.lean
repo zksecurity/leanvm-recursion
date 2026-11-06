@@ -16,5 +16,7 @@ public import LeanVmSecurity.Protocol.TableSumcheck
 public import LeanVmSecurity.Compose.Certificate
 public import LeanVmSecurity.Instance.Parameters
 public import LeanVmSecurity.Compiled.Soundness
+public import LeanVmSecurity.Compiled.Leaves
+public import LeanVmSecurity.Compiled.Terminal
 
 /-! Formal semantics and executable fixed-image checking for the binary-field, Keccak leanVM. -/

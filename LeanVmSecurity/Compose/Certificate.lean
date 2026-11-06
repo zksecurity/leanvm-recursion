@@ -111,6 +111,10 @@ structure Parameters (prog : Program) (input : PublicInput) (vars packs : ℕ) w
   stack : StackLayout prog layout vars packs
   /-- The nonempty encoded-level schedule followed by plaintext closing rounds. -/
   schedule : Whir.Schedule K vars
+  /-- Number of live base-field words placed in the initial stacked table. -/
+  placed : ℕ
+  /-- Every live word fits in the indexed stack dimension. -/
+  placed_le : placed ≤ 2 ^ vars
   /-- Exact Johnson slacks, one per level. -/
   security : Whir.SecurityParameters schedule
   /-- Encoding contracts and positive folding dimensions for the actual field embedding. -/
@@ -121,6 +125,26 @@ structure Parameters (prog : Program) (input : PublicInput) (vars packs : ℕ) w
   decoder : Whir.InitialDecoder schedule
   /-- Exact initial list coverage, no duplicates, and the real list bound. -/
   correct : Whir.InitialDecoder.Correct decoder security
+
+/-- The initial interleaved leaf transmits only rows intersecting the live stack prefix. -/
+def Parameters.initialRowWords {prog : Program} {input : PublicInput} {vars packs : ℕ}
+    (params : Parameters prog input vars packs) : ℕ :=
+  (params.placed + 2 ^ (vars - params.schedule.lanes) - 1) /
+    2 ^ (vars - params.schedule.lanes)
+
+/-- The checked live prefix requires at most the full folding row width. -/
+theorem Parameters.initialRowWords_le {prog : Program} {input : PublicInput} {vars packs : ℕ}
+    (params : Parameters prog input vars packs) :
+    params.initialRowWords ≤ 2 ^ params.schedule.lanes := by
+  have lanes : params.schedule.lanes ≤ vars := by cases params.schedule <;> dsimp [Whir.Schedule.lanes] <;> omega
+  have bound := params.placed_le
+  have factor : 2 ^ vars = 2 ^ params.schedule.lanes * 2 ^ (vars - params.schedule.lanes) := by
+    rw [← pow_add, Nat.add_sub_of_le lanes]
+  rw [factor] at bound
+  have positive := Nat.two_pow_pos (vars - params.schedule.lanes)
+  unfold Parameters.initialRowWords
+  apply (Nat.div_le_iff_le_mul positive).mpr
+  exact Nat.sub_le_sub_right (Nat.add_le_add_right bound _) 1
 
 /-- The union of the composed fixed-candidate certificates, preserving each candidate's backward maps. -/
 def taggedOuter {prog : Program} {input : PublicInput} {M p : ℕ}

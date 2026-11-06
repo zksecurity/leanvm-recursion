@@ -27,19 +27,20 @@ def compare(metadata, records):
     def squeeze(row, count=1, typed='same draw shape'):
         return take(row, 'squeeze', count, typed, count)
 
-    def polynomial(row, degree, kind='plain', typed=None):
+    def polynomial(row, degree, kind='plain', typed=None, typed_count=None):
         if typed is None:
             typed = f'different encoding: full {degree + 1}-coefficient vector'
-        sent = absorb(row, degree, typed, degree + 1)
+        sent = absorb(row, degree, typed, degree + 1 if typed_count is None else typed_count)
         expanded = take(row + '.decoded', 'polynomial', 1, 'derived; not absorbed', 0)[0]['coefficients']
         assert len(expanded) == degree + 1
         assert [event['value'] for event in sent] == [v for i, v in enumerate(expanded) if i != (0 if kind == 'cofactor' else 1)], row
         return expanded
 
-    take('seed', 'seed', 1, 'same seed layout; program byte decoding unproved', 1)
-    absorb('setup.memory', 1, 'missing', 0)
-    absorb('setup.rows', 6, 'missing', 0)
-    absorb('setup.rate', 1, 'missing setup announcement; Instance checks rate 1..4', 0)
+    take('seed', 'seed', 1, 'same canonical 16-column program bytes and seed layout', 1)
+    absorb('setup.memory', 1)
+    absorb('setup.rows', 6)
+    absorb('setup.rate', 1)
+    assert [event['value'] for event in records[1:9]] == [[value, 0, 0] for value in [metadata['memory_log']] + metadata['table_rows'] + [metadata['rate']]]
     absorb('initial.root', 2)
     squeeze('bus.alpha', 4)
     squeeze('bus.beta')
@@ -51,7 +52,8 @@ def compare(metadata, records):
         step = 1 if remaining % 2 else 2
         squeeze(f'bus.layer{layer}.lambda')
         for i in range(used):
-            polynomial(f'bus.layer{layer}.round{i}', 2 ** step, 'cofactor')
+            polynomial(f'bus.layer{layer}.round{i}', 2 ** step, 'cofactor',
+                       'same cofactor tail; constant decoded with equality coordinate', 2 ** step)
             squeeze(f'bus.layer{layer}.round{i}.challenge')
         absorb(f'bus.layer{layer}.children', 3 * 2 ** step)
         squeeze(f'bus.layer{layer}.interpolation', step)
@@ -94,7 +96,7 @@ def compare(metadata, records):
     absorb('keccak.slices', 64)
     squeeze('ring_switch', 6)
     squeeze('stack.batch')
-    polynomial('whir.initial', 2)
+    polynomial('whir.initial', 2, typed='same compressed quadratic (c0,c2)', typed_count=2)
     n = metadata['stack_log']
     for level, (fold, rate, queries) in enumerate(zip(metadata['folds'], metadata['rates'], metadata['queries'])):
         n -= fold
@@ -102,22 +104,21 @@ def compare(metadata, records):
         for i in range(fold):
             squeeze(f'whir.level{level}.fold{i}.challenge')
             polynomial(f'whir.level{level}.after_fold{i}', 2,
-                       typed='different timing: residual lookahead; typed next polynomial is batched after boundary' if i + 1 == fold else None)
+                       typed='same residual lookahead; retained by causal projection' if i + 1 == fold else 'same compressed quadratic (c0,c2)', typed_count=2)
         if last:
             absorb(f'whir.level{level}.residual', 2 ** n)
         else:
             absorb(f'whir.level{level}.root', 2)
             squeeze(f'whir.level{level}.ood_point', n)
             absorb(f'whir.level{level}.ood_value', 1)
-            polynomial(f'whir.level{level}.ood_intro', 2, typed='missing separate OOD intro before grinding')
-            rows[-2]['typed_count'] = 0
+            polynomial(f'whir.level{level}.ood_intro', 2, typed='same separate OOD intro before grinding', typed_count=2)
         absorb(f'whir.level{level}.nonce', 1, tag=4)
         squeeze(f'whir.level{level}.grinding', typed='same discarded squeeze; not a challenge rank')
         depth = n + rate
         samples = squeeze(f'whir.level{level}.queries', (queries + 192 // depth - 1) // (192 // depth))
         squeeze(f'whir.level{level}.lambda')
         opening = take(f'whir.level{level}.merkle', 'merkle', 1,
-                       'different row width: full lanes in Compiled' if level == 0 else 'same shape', 0)[0]
+                       'same restored initial leaf with checked live-row width' if level == 0 else 'same shape', 0)[0]
         bits = [sum(limb << (64 * j) for j, limb in enumerate(event['value'])) for event in samples]
         decoded = [(value >> (i * depth)) % 2 ** depth for value in bits for i in range(192 // depth)][:queries]
         assert decoded == opening['queries'], level
@@ -125,13 +126,12 @@ def compare(metadata, records):
         assert opening['height'] == depth and len(opening['queries']) == queries
         assert opening['leaf_words'] == (1 if level == 0 else 3) * 2 ** fold
         assert opening['row_words'] == ((metadata['placed'] + 2 ** n - 1) // 2 ** n if level == 0 else opening['leaf_words'])
-        polynomial(f'whir.level{level}.query_intro', 2, typed='missing separate query intro after lambda; typed sends combined quadratic')
-        rows[-2]['typed_count'] = 0
+        polynomial(f'whir.level{level}.query_intro', 2, typed='same query intro after lambda; combined pair projected without absorption', typed_count=2)
         if last:
             for i in range(n):
                 squeeze(f'whir.closing{i}.challenge')
                 if i + 1 < n:
-                    polynomial(f'whir.closing{i + 1}', 2)
+                    polynomial(f'whir.closing{i + 1}', 2, typed='same compressed quadratic (c0,c2)', typed_count=2)
     assert cursor == len(records), (cursor, len(records))
     counts = Counter(event['op'] for event in records)
     assert counts['absorb'] == 1886, counts

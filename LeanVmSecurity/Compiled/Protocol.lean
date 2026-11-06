@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 
-public import LeanVmSecurity.Compiled.Presentation
+public import LeanVmSecurity.Compiled.Whir
 
 /-! Concrete commitment paths, Merkle extraction and the verifier's opened-word view. The
 announced query lists are checked against the WHIR path, and authentication hints are not
@@ -68,6 +68,7 @@ def TreeOpening.openedLeaves (tree : TreeOpening) (index : ℕ) : List K :=
 /-- Read the root and shape at every PCS commitment occurrence. -/
 def Presentation.trees : {original : Protocol} → (presentation : Presentation original) →
     (compile Commit.Digest presentation.coin).tree.ExecutionPath → Openings → ℕ → List TreeOpening
+  | _, .refine wire _, path, openings, index => wire.trees path openings index
   | _, .done, _, _, _ => []
   | _, @Presentation.sender _ _ _ _ next, path, openings, index =>
       (next path.1).trees path.2 openings index
@@ -75,6 +76,7 @@ def Presentation.trees : {original : Protocol} → (presentation : Presentation 
   | _, @Presentation.merkle _ _ _ _ layout next, path, openings, index =>
       ⟨path.1, layout.height, layout.rowWords, layout.leafWords, openingAt openings index⟩ ::
         next.trees path.2 openings (index + 1)
+  | _, @Presentation.announce _ _ _ _ _ next, path, openings, index => (next path.1).trees path.2 openings index
   | _, .grind _ next, path, openings, index => next.trees path.2 openings index
   | _, @Presentation.challenge _ _ _ _ _ _ _ _ next, path, openings, index => next.trees path.2 openings index
 
@@ -82,6 +84,7 @@ def Presentation.trees : {original : Protocol} → (presentation : Presentation 
 def Presentation.openedMessages : {original : Protocol} → (presentation : Presentation original) →
     (path : (compile Commit.Digest presentation.coin).tree.ExecutionPath) →
     Openings → ℕ → ExtractedMessages presentation.coin path
+  | _, .refine wire _, path, openings, index => wire.openedMessages path openings index
   | _, .done, _, _, _ => fun index => nomatch index
   | _, @Presentation.sender _ _ _ _ next, path, openings, index =>
       (next path.1).openedMessages path.2 openings index
@@ -92,6 +95,7 @@ def Presentation.openedMessages : {original : Protocol} → (presentation : Pres
           (TreeOpening.openedLeaves
             ⟨path.1, layout.height, layout.rowWords, layout.leafWords, openingAt openings index⟩)
       | .inr occurrence => next.openedMessages path.2 openings (index + 1) occurrence
+  | _, @Presentation.announce _ _ _ _ _ next, path, openings, index => (next path.1).openedMessages path.2 openings index
   | _, .grind _ next, path, openings, index => next.openedMessages path.2 openings index
   | _, @Presentation.challenge _ _ _ _ _ _ _ _ next, path, openings, index => next.openedMessages path.2 openings index
 
@@ -142,8 +146,8 @@ def openingAccept {prog : Semantics.Program} {input : Semantics.PublicInput} {M 
     ∀ tree ∈ trees params proof, tree.accepts
 
 /-- Fixed public height and widths at each commitment occurrence. -/
-def treeShapes {n : ℕ} (schedule : Whir.Schedule K n) : List (ℕ × ℕ × ℕ) :=
-  ((baseLayout schedule).height, (baseLayout schedule).rowWords, (baseLayout schedule).leafWords) ::
+def treeShapes {n : ℕ} (schedule : Whir.Schedule K n) (liveRows : ℕ) : List (ℕ × ℕ × ℕ) :=
+  ((baseLayout schedule liveRows).height, (baseLayout schedule liveRows).rowWords, (baseLayout schedule liveRows).leafWords) ::
     later schedule
 where
   /-- Later encoded levels have three limbs per extension-field row. -/
@@ -156,11 +160,13 @@ where
 /-- A presentation has a fixed list of Merkle shapes along every public branch. -/
 def Presentation.HasShapes : {original : Protocol} → Presentation original →
     List (ℕ × ℕ × ℕ) → Prop
+  | _, .refine wire _, shapes => wire.HasShapes shapes
   | _, .done, shapes => shapes = []
   | _, @Presentation.sender _ _ _ _ next, shapes => ∀ move, (next move).HasShapes shapes
   | _, @Presentation.reveal _ _ _ _ _ next, shapes => next.HasShapes shapes
   | _, @Presentation.merkle _ _ _ _ layout next, shapes =>
       ∃ tail, shapes = (layout.height, layout.rowWords, layout.leafWords) :: tail ∧ next.HasShapes tail
+  | _, @Presentation.announce _ _ _ _ _ next, shapes => ∀ move, (next move).HasShapes shapes
   | _, .grind _ next, shapes => next.HasShapes shapes
   | _, @Presentation.challenge _ _ _ _ _ _ _ _ next, shapes => next.HasShapes shapes
 
@@ -170,12 +176,14 @@ theorem Presentation.HasShapes.append {first second : Protocol}
     {before after : List (ℕ × ℕ × ℕ)} (head : presentation.HasShapes before)
     (tail : suffix.HasShapes after) : (presentation.append suffix).HasShapes (before ++ after) := by
   induction presentation generalizing before with
+  | refine wire projection ih => exact ih head
   | done => exact head ▸ tail
   | sender encode next ih => exact fun move => ih move (head move)
   | reveal encode next ih => exact ih head
   | merkle layout next ih =>
       obtain ⟨rest, rfl, shapes⟩ := head
       exact ⟨rest ++ after, rfl, ih shapes⟩
+  | announce encode valid next ih => exact fun move => ih move (head move)
   | grind bits next ih => exact ih head
   | challenge move shape draw next ih => exact ih head
 
@@ -187,6 +195,7 @@ theorem Presentation.HasShapes.trees {original : Protocol} (presentation : Prese
     ((presentation.trees path openings offset).map
       (fun tree => (tree.height, tree.rowWords, tree.leafWords))) = shapes := by
   induction presentation generalizing shapes offset with
+  | refine wire projection ih => exact ih fixed path offset
   | done => exact fixed.symm
   | sender encode next ih => exact ih path.1 (fixed path.1) path.2 offset
   | reveal encode next ih => exact ih fixed path.2 offset
@@ -194,6 +203,7 @@ theorem Presentation.HasShapes.trees {original : Protocol} (presentation : Prese
       obtain ⟨rest, rfl, shapes⟩ := fixed
       exact congrArg (List.cons (layout.height, layout.rowWords, layout.leafWords))
         (ih shapes path.2 (offset + 1))
+  | announce encode valid next ih => exact ih path.1 (fixed path.1) path.2 offset
   | grind bits next ih => exact ih fixed path.2 offset
   | challenge move shape draw next ih => exact ih fixed path.2 offset
 
@@ -253,44 +263,45 @@ theorem outerPresentation_shapes (prog : Semantics.Program) (layout : LeanVmSecu
 /-- WHIR commits precisely its successor encoded words, in schedule order. -/
 theorem whirPresentation_shapes {n : ℕ} (schedule : Whir.Schedule K n) :
     (whirPresentation schedule).HasShapes (treeShapes.later schedule) := by
+  change (whirWirePresentation schedule).HasShapes _
   induction schedule with
   | last lanes tail encoding queries =>
       apply whirRounds_shapes
-      exact fun _ => whirRounds_shapes .done rfl tail
+      exact fun _ _ => whirRounds_shapes .done rfl tail
   | more lanes encoding queries rest ih =>
       apply whirRounds_shapes
-      exact ⟨_, rfl, fun _ => ih⟩
+      exact fun _ => ⟨_, rfl, fun _ _ => ih⟩
 
 /-- Commitment occurrences on every path have exactly the fixed schedule's tree shapes. -/
 theorem trees_shapes {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
     (params : Compose.Parameters prog input M p) (proof : Proof params) :
     (trees params proof).map (fun tree => (tree.height, tree.rowWords, tree.leafWords)) =
-      treeShapes params.schedule := by
+      treeShapes params.schedule params.initialRowWords := by
   apply Presentation.HasShapes.trees
-  exact ⟨_, rfl, (outerPresentation_shapes prog params.layout p).append _ _
+  exact fun _ => ⟨_, rfl, (outerPresentation_shapes prog params.layout p).append _ _
     (whirPresentation_shapes params.schedule)⟩
 
 /-- One same-coins wire adversary for an explicitly indexed commitment occurrence. -/
 def merkleAdversary {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
     (params : Compose.Parameters prog input M p) {Coins : Type} (A : Coins → Proof params)
-    (slot : Fin (treeShapes params.schedule).length) : Commit.Adversary Coins := fun c =>
+    (slot : Fin (treeShapes params.schedule params.initialRowWords).length) : Commit.Adversary Coins := fun c =>
   let tree := (trees params (A c))[slot.val]?.getD
     ⟨Vector.replicate 32 0, 0, 0, 0, ⟨[], ⟨[], []⟩⟩⟩
   (tree.root, tree.opening.queries, tree.opening.batch)
 
 /-- Merkle positions include both the commitment occurrence and its mixed-tree position. -/
-def merklePositions {n : ℕ} (schedule : Whir.Schedule K n) :
-    Finset (Fin (treeShapes schedule).length × MixedMerkleTree.Knowledge.Position) :=
-  (Finset.univ : Finset (Fin (treeShapes schedule).length)).biUnion fun slot =>
-    (MixedMerkleTree.Knowledge.positions ((treeShapes schedule)[slot]).1 0 (fun _ => false)).image
+def merklePositions {n : ℕ} (schedule : Whir.Schedule K n) (liveRows : ℕ) :
+    Finset (Fin (treeShapes schedule liveRows).length × MixedMerkleTree.Knowledge.Position) :=
+  (Finset.univ : Finset (Fin (treeShapes schedule liveRows).length)).biUnion fun slot =>
+    (MixedMerkleTree.Knowledge.positions ((treeShapes schedule liveRows)[slot]).1 0 (fun _ => false)).image
       (fun position => (slot, position))
 
 /-- The derived Keccak node adversary at a concrete commitment and tree position. -/
 def nodeAdversary {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
     (params : Compose.Parameters prog input M p) {Coins : Type} (A : Coins → Proof params)
     (X : ExtractorMap Coins (List K) Commit.Digest)
-    (position : Fin (treeShapes params.schedule).length × MixedMerkleTree.Knowledge.Position) :=
-  let shape := (treeShapes params.schedule)[position.1]
+    (position : Fin (treeShapes params.schedule params.initialRowWords).length × MixedMerkleTree.Knowledge.Position) :=
+  let shape := (treeShapes params.schedule params.initialRowWords)[position.1]
   derivedAdversary Commit.hashLeaf Commit.compress [] shape.1 0 (fun _ => false)
     (Commit.mixedAdversary shape.1 shape.2.1 shape.2.2
       (merkleAdversary params A position.1)) X position.2
@@ -299,8 +310,8 @@ def nodeAdversary {prog : Semantics.Program} {input : Semantics.PublicInput} {M 
 def merkleLeaves {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
     (params : Compose.Parameters prog input M p) {Coins : Type} (A : Coins → Proof params)
     (X : ExtractorMap Coins (List K) Commit.Digest)
-    (slot : Fin (treeShapes params.schedule).length) (c : Coins) : ℕ → List K :=
-  let shape := (treeShapes params.schedule)[slot]
+    (slot : Fin (treeShapes params.schedule params.initialRowWords).length) (c : Coins) : ℕ → List K :=
+  let shape := (treeShapes params.schedule params.initialRowWords)[slot]
   extractedLeaves Commit.hashLeaf Commit.compress [] shape.1 0 (fun _ => false)
     (Commit.mixedAdversary shape.1 shape.2.1 shape.2.2 (merkleAdversary params A slot)) X c
 
@@ -309,6 +320,7 @@ index and its base-field or extension-field leaf layout. -/
 def Presentation.messages : {original : Protocol} → (presentation : Presentation original) →
     (path : (compile Commit.Digest presentation.coin).tree.ExecutionPath) →
     (ℕ → ℕ → List K) → ℕ → ExtractedMessages presentation.coin path
+  | _, .refine wire _, path, leaves, slot => wire.messages path leaves slot
   | _, .done, _, _, _ => fun index => nomatch index
   | _, @Presentation.sender _ _ _ _ next, path, leaves, slot => (next path.1).messages path.2 leaves slot
   | _, @Presentation.reveal _ _ _ _ _ next, path, leaves, slot => next.messages path.2 leaves slot
@@ -316,6 +328,7 @@ def Presentation.messages : {original : Protocol} → (presentation : Presentati
       match occurrence with
       | .inl _ => layout.decode (leaves slot)
       | .inr occurrence => next.messages path.2 leaves (slot + 1) occurrence
+  | _, @Presentation.announce _ _ _ _ _ next, path, leaves, slot => (next path.1).messages path.2 leaves slot
   | _, .grind _ next, path, leaves, slot => next.messages path.2 leaves slot
   | _, @Presentation.challenge _ _ _ _ _ _ _ _ next, path, leaves, slot => next.messages path.2 leaves slot
 
@@ -325,22 +338,22 @@ def messages {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : �
     (X : ExtractorMap Coins (List K) Commit.Digest) (c : Coins) :
     ExtractedMessages (coin params) (A c).2.1 :=
   (presentation params).messages (A c).2.1 (fun index =>
-    if bound : index < (treeShapes params.schedule).length then
+    if bound : index < (treeShapes params.schedule params.initialRowWords).length then
       merkleLeaves params A X ⟨index, bound⟩ c else fun _ => []) 0
 
 /-- A verifying supplied Merkle leaf differs from the extractor at some commitment occurrence. -/
 def Disagree {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
     (params : Compose.Parameters prog input M p) {Coins : Type} (A : Coins → Proof params)
     (X : ExtractorMap Coins (List K) Commit.Digest) (c : Coins) : Prop :=
-  ∃ slot : Fin (treeShapes params.schedule).length,
-    let shape := (treeShapes params.schedule)[slot]
+  ∃ slot : Fin (treeShapes params.schedule params.initialRowWords).length,
+    let shape := (treeShapes params.schedule params.initialRowWords)[slot]
     Commit.Disagree shape.1 shape.2.1 shape.2.2 (merkleAdversary params A slot) X c
 
 /-- The total binding error is the finite sum of Keccak node-failure probabilities. -/
 def merkleError {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
     (params : Compose.Parameters prog input M p) {Coins : Type} [SampleableType Coins]
     (A : Coins → Proof params) (X : ExtractorMap Coins (List K) Commit.Digest) : ℝ≥0∞ :=
-  ∑ position ∈ merklePositions params.schedule,
+  ∑ position ∈ merklePositions params.schedule params.initialRowWords,
     nodeFail Commit.answer (nodeAdversary params A X position) (X (nodeAdversary params A X position))
 
 /-- The pruned-opening transfer lemmas and VCVio's mixed-tree knowledge bound bound disagreement
@@ -350,25 +363,25 @@ theorem disagreement_bound {prog : Semantics.Program} {input : Semantics.PublicI
     (A : Coins → Proof params) (X : ExtractorMap Coins (List K) Commit.Digest) :
     Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[Disagree params A X c] ≤ merkleError params A X := by
   classical
-  let slots := Finset.univ (α := Fin (treeShapes params.schedule).length)
+  let slots := Finset.univ (α := Fin (treeShapes params.schedule params.initialRowWords).length)
   calc
     _ ≤ ∑ slot ∈ slots, Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[
-        let shape := (treeShapes params.schedule)[slot]
+        let shape := (treeShapes params.schedule params.initialRowWords)[slot]
         Commit.Disagree shape.1 shape.2.1 shape.2.2 (merkleAdversary params A slot) X c] := by
       refine (prEvent_mono ($ᵗ Coins : ProbComp Coins) _ _ ?_).trans
         (prEvent_exists_finset_le slots ($ᵗ Coins : ProbComp Coins)
-          (fun slot c => let shape := (treeShapes params.schedule)[slot]
+          (fun slot c => let shape := (treeShapes params.schedule params.initialRowWords)[slot]
             Commit.Disagree shape.1 shape.2.1 shape.2.2 (merkleAdversary params A slot) X c))
       intro c disagree
       obtain ⟨slot, failure⟩ := disagree
       exact ⟨slot, Finset.mem_univ slot, failure⟩
     _ ≤ ∑ slot ∈ slots, ∑ v ∈ MixedMerkleTree.Knowledge.positions
-        ((treeShapes params.schedule)[slot]).1 0 (fun _ => false),
+        ((treeShapes params.schedule params.initialRowWords)[slot]).1 0 (fun _ => false),
         nodeFail Commit.answer (nodeAdversary params A X (slot, v))
           (X (nodeAdversary params A X (slot, v))) :=
       Finset.sum_le_sum fun slot _ => Commit.disagreement_bound
-        ((treeShapes params.schedule)[slot]).1 ((treeShapes params.schedule)[slot]).2.1
-        ((treeShapes params.schedule)[slot]).2.2 (merkleAdversary params A slot) X
+        ((treeShapes params.schedule params.initialRowWords)[slot]).1 ((treeShapes params.schedule params.initialRowWords)[slot]).2.1
+        ((treeShapes params.schedule params.initialRowWords)[slot]).2.2 (merkleAdversary params A slot) X
     _ = merkleError params A X := by
       unfold merkleError merklePositions
       rw [Finset.sum_biUnion]

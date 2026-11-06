@@ -73,17 +73,21 @@ fn main() {
         (verifier / 'transcript.rs').write_text(text)
         whir = (verifier / 'whir.rs').read_text()
         whir = replace_once(whir, 'let levels = config.folds.len();', 'println!("CONFIG {{\\\"folds\\\":{:?},\\\"rates\\\":{:?},\\\"queries\\\":{:?}}}",config.folds,config.log_inv_rates,config.queries);\n    let levels = config.folds.len();')
+        whir = replace_once(whir, 'let mut scalar = ONE;', 'let before = running_quad.clone();\n        let introductions:Vec<_> = pending.iter().map(|(p,_)|p.clone()).collect();\n        let mut scalar = ONE;')
+        whir = replace_once(whir, 'if final_level {\n            // Finish', 'println!("BOUNDARY {{\\\"lambda\\\":[{},{},{}],\\\"residual\\\":{:?},\\\"introductions\\\":{:?},\\\"combined\\\":{:?}}}",lam.c0,lam.c1,lam.c2,before.iter().map(|e|[e.c0,e.c1,e.c2]).collect::<Vec<_>>(),introductions.iter().map(|p|p.iter().map(|e|[e.c0,e.c1,e.c2]).collect::<Vec<_>>()).collect::<Vec<_>>(),running_quad.iter().map(|e|[e.c0,e.c1,e.c2]).collect::<Vec<_>>());\n        if final_level {\n            // Finish')
         (verifier / 'whir.rs').write_text(whir)
         subprocess.run(args, check=True)
         traced = subprocess.check_output([str(temp / 'verifier-run'), str(fixture)], text=True)
         assert '\n'.join(line for line in traced.splitlines() if line.startswith(('META ', 'OK '))) + '\n' == baseline
         records = []
-        metadata = {}
+        metadata = {'boundary_combinations':[]}
         for line in traced.splitlines():
             if line.startswith('META '):
                 metadata.update(json.loads(line[5:]))
             elif line.startswith('CONFIG '):
                 metadata.update(json.loads(line[7:]))
+            elif line.startswith('BOUNDARY '):
+                metadata['boundary_combinations'].append(json.loads(line[9:]))
             elif line.startswith('EVENT '):
                 records.append(json.loads(line[6:]))
             elif line.startswith('MERKLE '):
@@ -97,16 +101,38 @@ fn main() {
         spec.loader.exec_module(schedule)
         rows, counts = schedule.compare(metadata, records)
         events_file = temp / 'events.csv'
-        events_file.write_text('\n'.join(
-            ','.join(map(str, event['iv'] + event['public_input'])) if event['op'] == 'seed' else
-            ','.join(map(str, ['A', event['tag']] + event['value'])) if event['op'] == 'absorb' else
-            ','.join(map(str, ['S'] + event['value']))
-            for event in records if event['op'] in ['seed','absorb','squeeze']) + '\n')
+        csv = []
+        first_mismatch = next(row for row in rows if row['typed'].startswith('different'))
+        for index, event in enumerate(records):
+            if index == first_mismatch['record_start']:
+                csv.append('M')
+            if event['op'] == 'seed':
+                csv.append(','.join(map(str, event['iv'] + event['public_input'])))
+            elif event['op'] == 'absorb':
+                csv.append(','.join(map(str, ['A', event['tag']] + event['value'])))
+            elif event['op'] == 'squeeze':
+                csv.append(','.join(map(str, ['S'] + event['value'])))
+        events_file.write_text('\n'.join(csv) + '\n')
+        with events_file.open('a') as events:
+            for boundary in metadata['boundary_combinations']:
+                values = [boundary['lambda']] + boundary['residual'] + [c for intro in boundary['introductions'] for c in intro] + boundary['combined']
+                events.write('B,' + ','.join(str(limb) for value in values for limb in value) + '\n')
         replay = subprocess.run(['cargo', 'run', '--release', '--manifest-path', str(cargo / 'Cargo.toml'), '--bin', 'replay', '--', str(events_file)], check=True, capture_output=True, text=True)
         metadata['independent_replay'] = json.loads(replay.stdout)
         metadata['counts'] = counts
         production_fingerprint = [event['value'] for event in records if event['op'] == 'squeeze'][:5]
-        assert all(a != b for a, b in zip(production_fingerprint, metadata['independent_replay']['typed_first_fingerprint']))
+        assert production_fingerprint == metadata['independent_replay']['typed_first_fingerprint']
+        metadata['first_mismatching_row'] = next(row['row'] for row in rows if row['typed'].startswith('different'))
+        assert metadata['first_mismatching_row'] == 'keccak.layer0.pack0'
+        assert metadata['independent_replay']['checked_boundary_combinations'] == len(metadata['folds'])
+        for level, boundary in enumerate(metadata['boundary_combinations']):
+            def recorded(row, op):
+                return next(event for event in records if event['row'] == row and event['op'] == op)
+            assert boundary['lambda'] == recorded(f'whir.level{level}.lambda', 'squeeze')['value']
+            assert boundary['residual'] == recorded(f'whir.level{level}.after_fold{metadata["folds"][level]-1}.decoded', 'polynomial')['coefficients']
+            intros = ([recorded(f'whir.level{level}.ood_intro.decoded', 'polynomial')['coefficients']] if level + 1 < len(metadata['folds']) else [])
+            intros.append(recorded(f'whir.level{level}.query_intro.decoded', 'polynomial')['coefficients'])
+            assert boundary['introductions'] == intros
         expected_hashes = {
             'bytecode.bin':'1a07fff1ea644776045601ccb1d8c5ff52d25385170166e8b8ec6327ec2bf190',
             'public_input.bin':'66687aadf862bd776c8fc18b8e9f8e20089714856ee233b3902a591d0d5f2925',

@@ -171,6 +171,12 @@ def verify {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ
     (params : Compose.Parameters prog input M p) (bytecode : ByteArray) (proof : Proof params) : Prop :=
   StandardBcs.verify (fun _ => coin params) (challengeTable params bytecode) (accept params bytecode) proof
 
+/-- A verified transcript seeds the sponge with the unique canonical bytes of its semantic program. -/
+theorem verify_program {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
+    (params : Compose.Parameters prog input M p) (bytecode : ByteArray) (proof : Proof params)
+    (verified : verify params bytecode proof) : Commit.decodeProgram bytecode = some prog :=
+  accept_program params bytecode proof verified.2
+
 /-- The acceptance-transfer hypothesis required by StandardBcs, with its supplied terminal witness. -/
 theorem transfer {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
     (params : Compose.Parameters prog input M p) (bytecode : ByteArray) {Coins : Type}
@@ -246,7 +252,7 @@ theorem knowledgeSoundness_of_assumptions {prog : Semantics.Program} {input : Se
     Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[
       verify params bytecode (A c) ∧
         ¬ (Compose.inputState params).holds (compositeExtractor params A X c)] ≤
-      (∑ position ∈ merklePositions params.schedule, ε (nodeAdversary params A X position)) +
+      (∑ position ∈ merklePositions params.schedule params.initialRowWords, ε (nodeAdversary params A X position)) +
         ∑ rank ∈ Finset.range (count params), εr A rank := by
   refine (knowledgeSoundness params bytecode A X).trans (add_le_add ?_ ?_)
   · exact Finset.sum_le_sum fun position _ => nodes (nodeAdversary params A X position)
