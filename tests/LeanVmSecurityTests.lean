@@ -7,6 +7,7 @@ module
 public import LeanVmSecurity
 public import LeanVmSecurityTests.Arithmetization
 public import LeanVmSecurityTests.Transcript
+public import LeanVmSecurityTests.Instance
 public import LeanVmSecurityTests.Axioms
 meta import LeanVmSecurity
 

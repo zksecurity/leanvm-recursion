@@ -46,3 +46,12 @@ Their protocol layout follows leanEthereum/leanMultisig revision
 The one-level protocol composition under LeanVmSecurity/Compose follows
 leanEthereum/leanMultisig revision 9d8bce818aa7c7e18e67026e522a9b1539d0a57d,
 sections 4 and 8.5 and annexes A, B, and C, under Apache License 2.0.
+
+The concrete stack and WHIR parameter construction under LeanVmSecurity/Instance
+follows leanEthereum/leanMultisig revision
+9d8bce818aa7c7e18e67026e522a9b1539d0a57d, sections 4, 7.6 and 8.5,
+annex C and crates/pcs/src/whir_config.rs, under Apache License 2.0.
+The WHIR configuration credits succinctlabs/flock (MIT OR Apache-2.0) and
+bcc-research/bolt-rs (MIT); copyright 2026 Bain Capital Crypto, LP and
+Ron Rothblum, with modifications copyright 2026 Succinct Labs, Benedikt Bunz
+and William Wang.
