@@ -84,3 +84,9 @@ The shared WHIR extractor under LeanVmSecurity/Pcs/ExtractorCache.lean adapts
 ArkLib/ProofSystem/Whir/Extractor.lean from ArkLib revision
 14ea6fcb3e725af9f2bdb8deda3ec7b0e97d760e, under Apache License 2.0.
 Copyright (c) 2026 ArkLib Contributors. Author: Gregor Mitscha-Baude.
+
+The shared WHIR verifier and boundary claim construction under
+LeanVmSecurity/Pcs/Verifier.lean adapt ArkLib/ProofSystem/Whir/Protocol.lean
+from ArkLib revision 14ea6fcb3e725af9f2bdb8deda3ec7b0e97d760e, under
+Apache License 2.0. Copyright (c) 2026 ArkLib Contributors.
+Author: Gregor Mitscha-Baude.
