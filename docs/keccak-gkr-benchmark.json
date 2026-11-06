@@ -1,22 +1,22 @@
 {
   "metadata": {
     "platform": "Linux-6.8.0-142-generic-x86_64-with-glibc2.39",
-    "cpu": "Architecture:                            x86_64\nCPU op-mode(s):                          32-bit, 64-bit\nAddress sizes:                           43 bits physical, 48 bits virtual\nByte Order:                              Little Endian\nCPU(s):                                  16\nOn-line CPU(s) list:                     0-15\nVendor ID:                               AuthenticAMD\nModel name:                              AMD Ryzen 7 3700X 8-Core Processor\nCPU family:                              23\nModel:                                   113\nThread(s) per core:                      2\nCore(s) per socket:                      8\nSocket(s):                               1\nStepping:                                0\nFrequency boost:                         enabled\nCPU(s) scaling MHz:                      89%\nCPU max MHz:                             4426.1709\nCPU min MHz:                             2200.0000\nBogoMIPS:                                7199.83\nFlags:                                   fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 ht syscall nx mmxext fxsr_opt pdpe1gb rdtscp lm constant_tsc rep_good nopl nonstop_tsc cpuid extd_apicid aperfmperf rapl pni pclmulqdq monitor ssse3 fma cx16 sse4_1 sse4_2 x2apic movbe popcnt aes xsave avx f16c rdrand lahf_lm cmp_legacy svm extapic cr8_legacy abm sse4a misalignsse 3dnowprefetch osvw ibs skinit wdt tce topoext perfctr_core perfctr_nb bpext perfctr_llc mwaitx cpb cat_l3 cdp_l3 hw_pstate ssbd mba ibpb stibp vmmcall fsgsbase bmi1 avx2 smep bmi2 cqm rdt_a rdseed adx smap clflushopt clwb sha_ni xsaveopt xsavec xgetbv1 cqm_llc cqm_occup_llc cqm_mbm_total cqm_mbm_local clzero irperf xsaveerptr rdpru wbnoinvd arat npt lbrv svm_lock nrip_save tsc_scale vmcb_clean flushbyasid decodeassists pausefilter pfthreshold avic v_vmsave_vmload vgif v_spec_ctrl umip rdpid overflow_recov succor smca sev sev_es ibpb_exit_to_user\nVirtualization:                          AMD-V\nL1d cache:                               256 KiB (8 instances)\nL1i cache:                               256 KiB (8 instances)\nL2 cache:                                4 MiB (8 instances)\nL3 cache:                                32 MiB (2 instances)\nNUMA node(s):                            1\nNUMA node0 CPU(s):                       0-15\nVulnerability Gather data sampling:      Not affected\nVulnerability Indirect target selection: Not affected\nVulnerability Itlb multihit:             Not affected\nVulnerability L1tf:                      Not affected\nVulnerability Mds:                       Not affected\nVulnerability Meltdown:                  Not affected\nVulnerability Mmio stale data:           Not affected\nVulnerability Reg file data sampling:    Not affected\nVulnerability Retbleed:                  Mitigation; untrained return thunk; SMT enabled with STIBP protection\nVulnerability Spec rstack overflow:      Mitigation; Safe RET\nVulnerability Spec store bypass:         Mitigation; Speculative Store Bypass disabled via prctl\nVulnerability Spectre v1:                Mitigation; usercopy/swapgs barriers and __user pointer sanitization\nVulnerability Spectre v2:                Mitigation; Retpolines; IBPB conditional; STIBP always-on; RSB filling; PBRSB-eIBRS Not affected; BHI Not affected\nVulnerability Srbds:                     Not affected\nVulnerability Tsa:                       Not affected\nVulnerability Tsx async abort:           Not affected\nVulnerability Vmscape:                   Mitigation; IBPB before exit to userspace\n",
+    "cpu": "Architecture:                            x86_64\nCPU op-mode(s):                          32-bit, 64-bit\nAddress sizes:                           43 bits physical, 48 bits virtual\nByte Order:                              Little Endian\nCPU(s):                                  16\nOn-line CPU(s) list:                     0-15\nVendor ID:                               AuthenticAMD\nModel name:                              AMD Ryzen 7 3700X 8-Core Processor\nCPU family:                              23\nModel:                                   113\nThread(s) per core:                      2\nCore(s) per socket:                      8\nSocket(s):                               1\nStepping:                                0\nFrequency boost:                         enabled\nCPU(s) scaling MHz:                      90%\nCPU max MHz:                             4426.1709\nCPU min MHz:                             2200.0000\nBogoMIPS:                                7199.83\nFlags:                                   fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 ht syscall nx mmxext fxsr_opt pdpe1gb rdtscp lm constant_tsc rep_good nopl nonstop_tsc cpuid extd_apicid aperfmperf rapl pni pclmulqdq monitor ssse3 fma cx16 sse4_1 sse4_2 x2apic movbe popcnt aes xsave avx f16c rdrand lahf_lm cmp_legacy svm extapic cr8_legacy abm sse4a misalignsse 3dnowprefetch osvw ibs skinit wdt tce topoext perfctr_core perfctr_nb bpext perfctr_llc mwaitx cpb cat_l3 cdp_l3 hw_pstate ssbd mba ibpb stibp vmmcall fsgsbase bmi1 avx2 smep bmi2 cqm rdt_a rdseed adx smap clflushopt clwb sha_ni xsaveopt xsavec xgetbv1 cqm_llc cqm_occup_llc cqm_mbm_total cqm_mbm_local clzero irperf xsaveerptr rdpru wbnoinvd arat npt lbrv svm_lock nrip_save tsc_scale vmcb_clean flushbyasid decodeassists pausefilter pfthreshold avic v_vmsave_vmload vgif v_spec_ctrl umip rdpid overflow_recov succor smca sev sev_es ibpb_exit_to_user\nVirtualization:                          AMD-V\nL1d cache:                               256 KiB (8 instances)\nL1i cache:                               256 KiB (8 instances)\nL2 cache:                                4 MiB (8 instances)\nL3 cache:                                32 MiB (2 instances)\nNUMA node(s):                            1\nNUMA node0 CPU(s):                       0-15\nVulnerability Gather data sampling:      Not affected\nVulnerability Indirect target selection: Not affected\nVulnerability Itlb multihit:             Not affected\nVulnerability L1tf:                      Not affected\nVulnerability Mds:                       Not affected\nVulnerability Meltdown:                  Not affected\nVulnerability Mmio stale data:           Not affected\nVulnerability Reg file data sampling:    Not affected\nVulnerability Retbleed:                  Mitigation; untrained return thunk; SMT enabled with STIBP protection\nVulnerability Spec rstack overflow:      Mitigation; Safe RET\nVulnerability Spec store bypass:         Mitigation; Speculative Store Bypass disabled via prctl\nVulnerability Spectre v1:                Mitigation; usercopy/swapgs barriers and __user pointer sanitization\nVulnerability Spectre v2:                Mitigation; Retpolines; IBPB conditional; STIBP always-on; RSB filling; PBRSB-eIBRS Not affected; BHI Not affected\nVulnerability Srbds:                     Not affected\nVulnerability Tsa:                       Not affected\nVulnerability Tsx async abort:           Not affected\nVulnerability Vmscape:                   Mitigation; IBPB before exit to userspace\n",
     "lean": "Lean (version 4.35.0, x86_64-unknown-linux-gnu, commit eb6cafb7290e8bd5f2937522d8d804f58f02bafc, Release)",
     "rust": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
-    "head": "0dab5a27d9aa1fac8de500889271441ee9589286",
+    "head": "19f2bbe5b3f386fc3bb6dc7592897804f198ac4d",
     "source_sha256": {
       "LeanVmSecurity/Prover/Keccak/Cofactor.lean": "e609887b08f2d983cab5e38f3a56631e2bf932545c4ab7322029fd2665d63c06",
       "LeanVmSecurity/Prover/Keccak/Completeness.lean": "2c6426b162852dbbb6dbd46afa79d8d8e0bb5eb2d3a366948ba3b8ab1f18e1e1",
       "LeanVmSecurity/Prover/Keccak/Honest.lean": "50c5fa9af63d75d8b61277ef502cf29db8afdee69fe8e1b9d76dbcbb9290c692",
       "LeanVmSecurity/Prover/Keccak/Kernels.lean": "4a5cbedbd70a3ee53bad565213ec3c4590ab6dd21f3ce86077541ff22a75b27a",
-      "LeanVmSecurity/Prover/Keccak/Native.lean": "145bec231f85b9de10f31eb3495de5c2c01915220458e52b28b1e41bcb1cadfe",
-      "LeanVmSecurity/Prover/Keccak/Packed.lean": "9bb5f56af5f3a79243206ab5a2b34940105bbd1078a38f7cb258cc28bab55c07",
+      "LeanVmSecurity/Prover/Keccak/Native.lean": "1af435cee2fb06678bc4f701d2b361533b9f3b99b002face37a0bba1de561d82",
+      "LeanVmSecurity/Prover/Keccak/Packed.lean": "933297d2b52838d698cbe40cf21a472b498c7e94133caf98f373843b835e6141",
       "LeanVmSecurity/Prover/Keccak/PackedProofs.lean": "f675a7f3f5609fbf8bcc6487db9fcaf4c16adf79bf5be6239b3475ac3d7d7809",
-      "LeanVmSecurity/Prover/Keccak/Refinement.lean": "d30f062f1c5ac1aaea528a96b51c77ac857d079fa8b5f3ccfd4d3d109a1beb57"
+      "LeanVmSecurity/Prover/Keccak/Refinement.lean": "6872ef6ac74fda453814a6c71ade24cb154bbadca2fe3721263c6b5ae392bfbf"
     },
     "binary_sha256": {
-      ".lake/build/bin/keccakGkrTests": "1ffb5072d89920999f2ee71905c1c8ea2b57c3464949c42532863a97478dc924",
+      ".lake/build/bin/keccakGkrTests": "f4d7fb8f4e4741e10ed8dc2fe98a741e6ea2c9ae14856cc784dde7dd8ccd0e1f",
       "/home/agent/code/leanvm-wt/prover-gkr/.lake/gkr-reference": "42315dfa0f7cc5d374fc13899fe5015769431a4eedf08c12aa0c2e6052da56ab"
     },
     "fixture_manifest": {
@@ -403,23 +403,23 @@
       "fixture": "active",
       "repetition": 0,
       "warmup": true,
-      "elapsed_ns": 4417646216,
+      "elapsed_ns": 4108896019,
       "load_before": [
-        "18.11",
-        "12.47",
-        "11.49"
+        "7.54",
+        "7.83",
+        "8.97"
       ],
       "load_after": [
-        "17.78",
-        "12.49",
-        "11.51"
+        "7.58",
+        "7.83",
+        "8.96"
       ],
-      "peak_rss_kib": 223928,
+      "peak_rss_kib": 220300,
       "counters": {
-        "instructions:u": 8011626326,
-        "cycles:u": 4675880682
+        "instructions:u": 7608733120,
+        "cycles:u": 3148933392
       },
-      "output": "active: reduction_ns=1557583549 scalars=1263 challenges=259; all witness layers, scalars, batch claims, challenges and openings match Rust\nphase=total phase_ns=1557586269"
+      "output": "active: reduction_ns=1349937026 scalars=1263 challenges=259; all witness layers, scalars, batch claims, challenges and openings match Rust\nphase=total phase_ns=1349938596"
     },
     {
       "engine": "rust",
@@ -427,23 +427,23 @@
       "fixture": "active",
       "repetition": 0,
       "warmup": true,
-      "elapsed_ns": 260239328,
+      "elapsed_ns": 115298663,
       "load_before": [
-        "17.78",
-        "12.49",
-        "11.51"
+        "7.58",
+        "7.83",
+        "8.96"
       ],
       "load_after": [
-        "17.78",
-        "12.49",
-        "11.51"
+        "7.58",
+        "7.83",
+        "8.96"
       ],
       "peak_rss_kib": 12288,
       "counters": {
-        "instructions:u": 291409368,
-        "cycles:u": 227591785
+        "instructions:u": 291409482,
+        "cycles:u": 149243911
       },
-      "output": "{\"n_log\":9,\"reduction_ns\":63451248,\"scalars\":1263,\"challenges\":259}"
+      "output": "{\"n_log\":9,\"reduction_ns\":40720124,\"scalars\":1263,\"challenges\":259}"
     },
     {
       "engine": "rust",
@@ -451,23 +451,23 @@
       "fixture": "active",
       "repetition": 0,
       "warmup": true,
-      "elapsed_ns": 282140909,
+      "elapsed_ns": 143943923,
       "load_before": [
-        "17.78",
-        "12.49",
-        "11.51"
+        "7.58",
+        "7.83",
+        "8.96"
       ],
       "load_after": [
-        "17.78",
-        "12.49",
-        "11.51"
+        "7.58",
+        "7.83",
+        "8.96"
       ],
-      "peak_rss_kib": 13204,
+      "peak_rss_kib": 12808,
       "counters": {
-        "instructions:u": 320025177,
-        "cycles:u": 580595433
+        "instructions:u": 317980687,
+        "cycles:u": 498408057
       },
-      "output": "{\"n_log\":9,\"reduction_ns\":108326158,\"scalars\":1263,\"challenges\":259}"
+      "output": "{\"n_log\":9,\"reduction_ns\":67593611,\"scalars\":1263,\"challenges\":259}"
     },
     {
       "engine": "lean",
@@ -475,23 +475,23 @@
       "fixture": "heavy",
       "repetition": 0,
       "warmup": true,
-      "elapsed_ns": 8319167015,
+      "elapsed_ns": 6579593973,
       "load_before": [
-        "17.78",
-        "12.49",
-        "11.51"
+        "7.58",
+        "7.83",
+        "8.96"
       ],
       "load_after": [
-        "16.58",
-        "12.41",
-        "11.49"
+        "7.71",
+        "7.85",
+        "8.96"
       ],
-      "peak_rss_kib": 274884,
+      "peak_rss_kib": 225844,
       "counters": {
-        "instructions:u": 20035684505,
-        "cycles:u": 19975588632
+        "instructions:u": 18423799088,
+        "cycles:u": 14219217749
       },
-      "output": "heavy: reduction_ns=5590913527 scalars=1311 challenges=285; all witness layers, scalars, batch claims, challenges and openings match Rust\nphase=total phase_ns=5590915397"
+      "output": "heavy: reduction_ns=4166473930 scalars=1311 challenges=285; all witness layers, scalars, batch claims, challenges and openings match Rust\nphase=total phase_ns=4166476430"
     },
     {
       "engine": "rust",
@@ -499,23 +499,23 @@
       "fixture": "heavy",
       "repetition": 0,
       "warmup": true,
-      "elapsed_ns": 294261153,
+      "elapsed_ns": 314588712,
       "load_before": [
-        "16.58",
-        "12.41",
-        "11.49"
+        "7.71",
+        "7.85",
+        "8.96"
       ],
       "load_after": [
-        "16.58",
-        "12.41",
-        "11.49"
+        "7.71",
+        "7.85",
+        "8.96"
       ],
       "peak_rss_kib": 20880,
       "counters": {
-        "instructions:u": 796301328,
-        "cycles:u": 446912386
+        "instructions:u": 796304430,
+        "cycles:u": 436488327
       },
-      "output": "{\"n_log\":11,\"reduction_ns\":116933748,\"scalars\":1311,\"challenges\":285}"
+      "output": "{\"n_log\":11,\"reduction_ns\":112766246,\"scalars\":1311,\"challenges\":285}"
     },
     {
       "engine": "rust",
@@ -523,23 +523,23 @@
       "fixture": "heavy",
       "repetition": 0,
       "warmup": true,
-      "elapsed_ns": 243512052,
+      "elapsed_ns": 207311674,
       "load_before": [
-        "16.58",
-        "12.41",
-        "11.49"
+        "7.71",
+        "7.85",
+        "8.96"
       ],
       "load_after": [
-        "16.58",
-        "12.41",
-        "11.49"
+        "7.71",
+        "7.85",
+        "8.96"
       ],
-      "peak_rss_kib": 27724,
+      "peak_rss_kib": 26860,
       "counters": {
-        "instructions:u": 837562864,
-        "cycles:u": 1093667546
+        "instructions:u": 834647117,
+        "cycles:u": 1068565148
       },
-      "output": "{\"n_log\":11,\"reduction_ns\":98546981,\"scalars\":1311,\"challenges\":285}"
+      "output": "{\"n_log\":11,\"reduction_ns\":71608869,\"scalars\":1311,\"challenges\":285}"
     },
     {
       "engine": "lean",
@@ -547,23 +547,23 @@
       "fixture": "active",
       "repetition": 1,
       "warmup": false,
-      "elapsed_ns": 3269420970,
+      "elapsed_ns": 3116044591,
       "load_before": [
-        "16.58",
-        "12.41",
-        "11.49"
+        "7.71",
+        "7.85",
+        "8.96"
       ],
       "load_after": [
-        "16.58",
-        "12.41",
-        "11.49"
+        "7.71",
+        "7.85",
+        "8.96"
       ],
-      "peak_rss_kib": 225448,
+      "peak_rss_kib": 220036,
       "counters": {
-        "instructions:u": 8011630921,
-        "cycles:u": 3365497471
+        "instructions:u": 7608739613,
+        "cycles:u": 2913633314
       },
-      "output": "active: reduction_ns=1236059670 scalars=1263 challenges=259; all witness layers, scalars, batch claims, challenges and openings match Rust\nphase=total phase_ns=1236061340"
+      "output": "active: reduction_ns=1196884530 scalars=1263 challenges=259; all witness layers, scalars, batch claims, challenges and openings match Rust\nphase=total phase_ns=1196885380"
     },
     {
       "engine": "rust",
@@ -571,191 +571,191 @@
       "fixture": "active",
       "repetition": 1,
       "warmup": false,
-      "elapsed_ns": 133129869,
+      "elapsed_ns": 108439355,
       "load_before": [
-        "16.58",
-        "12.41",
-        "11.49"
+        "7.71",
+        "7.85",
+        "8.96"
       ],
       "load_after": [
-        "16.58",
-        "12.41",
-        "11.49"
+        "7.71",
+        "7.85",
+        "8.96"
+      ],
+      "peak_rss_kib": 12416,
+      "counters": {
+        "instructions:u": 291409843,
+        "cycles:u": 148057976
+      },
+      "output": "{\"n_log\":9,\"reduction_ns\":39705106,\"scalars\":1263,\"challenges\":259}"
+    },
+    {
+      "engine": "rust",
+      "threads": 16,
+      "fixture": "active",
+      "repetition": 1,
+      "warmup": false,
+      "elapsed_ns": 109345342,
+      "load_before": [
+        "7.71",
+        "7.85",
+        "8.96"
+      ],
+      "load_after": [
+        "7.71",
+        "7.85",
+        "8.96"
+      ],
+      "peak_rss_kib": 12416,
+      "counters": {
+        "instructions:u": 312679129,
+        "cycles:u": 382699337
+      },
+      "output": "{\"n_log\":9,\"reduction_ns\":33105921,\"scalars\":1263,\"challenges\":259}"
+    },
+    {
+      "engine": "lean",
+      "threads": 1,
+      "fixture": "heavy",
+      "repetition": 1,
+      "warmup": false,
+      "elapsed_ns": 7056574168,
+      "load_before": [
+        "7.71",
+        "7.85",
+        "8.96"
+      ],
+      "load_after": [
+        "7.70",
+        "7.84",
+        "8.94"
+      ],
+      "peak_rss_kib": 265696,
+      "counters": {
+        "instructions:u": 18423812575,
+        "cycles:u": 14212622901
+      },
+      "output": "heavy: reduction_ns=4797528668 scalars=1311 challenges=285; all witness layers, scalars, batch claims, challenges and openings match Rust\nphase=total phase_ns=4797530728"
+    },
+    {
+      "engine": "rust",
+      "threads": 1,
+      "fixture": "heavy",
+      "repetition": 1,
+      "warmup": false,
+      "elapsed_ns": 338285507,
+      "load_before": [
+        "7.70",
+        "7.84",
+        "8.94"
+      ],
+      "load_after": [
+        "7.70",
+        "7.84",
+        "8.94"
+      ],
+      "peak_rss_kib": 20748,
+      "counters": {
+        "instructions:u": 796304353,
+        "cycles:u": 488838110
+      },
+      "output": "{\"n_log\":11,\"reduction_ns\":126394831,\"scalars\":1311,\"challenges\":285}"
+    },
+    {
+      "engine": "rust",
+      "threads": 16,
+      "fixture": "heavy",
+      "repetition": 1,
+      "warmup": false,
+      "elapsed_ns": 247132312,
+      "load_before": [
+        "7.70",
+        "7.84",
+        "8.94"
+      ],
+      "load_after": [
+        "7.70",
+        "7.84",
+        "8.94"
+      ],
+      "peak_rss_kib": 27164,
+      "counters": {
+        "instructions:u": 839784010,
+        "cycles:u": 1104767528
+      },
+      "output": "{\"n_log\":11,\"reduction_ns\":93559392,\"scalars\":1311,\"challenges\":285}"
+    },
+    {
+      "engine": "lean",
+      "threads": 1,
+      "fixture": "active",
+      "repetition": 2,
+      "warmup": false,
+      "elapsed_ns": 4521792617,
+      "load_before": [
+        "7.70",
+        "7.84",
+        "8.94"
+      ],
+      "load_after": [
+        "7.56",
+        "7.81",
+        "8.92"
+      ],
+      "peak_rss_kib": 217968,
+      "counters": {
+        "instructions:u": 7608593354,
+        "cycles:u": 4097354319
+      },
+      "output": "active: reduction_ns=1466756180 scalars=1263 challenges=259; all witness layers, scalars, batch claims, challenges and openings match Rust\nphase=total phase_ns=1466757010"
+    },
+    {
+      "engine": "rust",
+      "threads": 1,
+      "fixture": "active",
+      "repetition": 2,
+      "warmup": false,
+      "elapsed_ns": 153628990,
+      "load_before": [
+        "7.56",
+        "7.81",
+        "8.92"
+      ],
+      "load_after": [
+        "7.56",
+        "7.81",
+        "8.92"
+      ],
+      "peak_rss_kib": 12416,
+      "counters": {
+        "instructions:u": 291409725,
+        "cycles:u": 221746240
+      },
+      "output": "{\"n_log\":9,\"reduction_ns\":58814019,\"scalars\":1263,\"challenges\":259}"
+    },
+    {
+      "engine": "rust",
+      "threads": 16,
+      "fixture": "active",
+      "repetition": 2,
+      "warmup": false,
+      "elapsed_ns": 110535530,
+      "load_before": [
+        "7.56",
+        "7.81",
+        "8.92"
+      ],
+      "load_after": [
+        "7.56",
+        "7.81",
+        "8.92"
       ],
       "peak_rss_kib": 12288,
       "counters": {
-        "instructions:u": 291409927,
-        "cycles:u": 150994969
+        "instructions:u": 313441112,
+        "cycles:u": 417537225
       },
-      "output": "{\"n_log\":9,\"reduction_ns\":41608677,\"scalars\":1263,\"challenges\":259}"
-    },
-    {
-      "engine": "rust",
-      "threads": 16,
-      "fixture": "active",
-      "repetition": 1,
-      "warmup": false,
-      "elapsed_ns": 131671969,
-      "load_before": [
-        "16.58",
-        "12.41",
-        "11.49"
-      ],
-      "load_after": [
-        "16.58",
-        "12.41",
-        "11.49"
-      ],
-      "peak_rss_kib": 12288,
-      "counters": {
-        "instructions:u": 315744660,
-        "cycles:u": 485378558
-      },
-      "output": "{\"n_log\":9,\"reduction_ns\":58850427,\"scalars\":1263,\"challenges\":259}"
-    },
-    {
-      "engine": "lean",
-      "threads": 1,
-      "fixture": "heavy",
-      "repetition": 1,
-      "warmup": false,
-      "elapsed_ns": 10026695967,
-      "load_before": [
-        "16.58",
-        "12.41",
-        "11.49"
-      ],
-      "load_after": [
-        "15.48",
-        "12.31",
-        "11.47"
-      ],
-      "peak_rss_kib": 257912,
-      "counters": {
-        "instructions:u": 20035881288,
-        "cycles:u": 22677130839
-      },
-      "output": "heavy: reduction_ns=7078825558 scalars=1311 challenges=285; all witness layers, scalars, batch claims, challenges and openings match Rust\nphase=total phase_ns=7078827648"
-    },
-    {
-      "engine": "rust",
-      "threads": 1,
-      "fixture": "heavy",
-      "repetition": 1,
-      "warmup": false,
-      "elapsed_ns": 652144756,
-      "load_before": [
-        "15.48",
-        "12.31",
-        "11.47"
-      ],
-      "load_after": [
-        "15.69",
-        "12.41",
-        "11.50"
-      ],
-      "peak_rss_kib": 20876,
-      "counters": {
-        "instructions:u": 796304062,
-        "cycles:u": 532395269
-      },
-      "output": "{\"n_log\":11,\"reduction_ns\":141017745,\"scalars\":1311,\"challenges\":285}"
-    },
-    {
-      "engine": "rust",
-      "threads": 16,
-      "fixture": "heavy",
-      "repetition": 1,
-      "warmup": false,
-      "elapsed_ns": 2719697507,
-      "load_before": [
-        "15.69",
-        "12.41",
-        "11.50"
-      ],
-      "load_after": [
-        "15.69",
-        "12.41",
-        "11.50"
-      ],
-      "peak_rss_kib": 26380,
-      "counters": {
-        "instructions:u": 1043325243,
-        "cycles:u": 4636906609
-      },
-      "output": "{\"n_log\":11,\"reduction_ns\":1689229545,\"scalars\":1311,\"challenges\":285}"
-    },
-    {
-      "engine": "lean",
-      "threads": 1,
-      "fixture": "active",
-      "repetition": 2,
-      "warmup": false,
-      "elapsed_ns": 6948009303,
-      "load_before": [
-        "15.69",
-        "12.41",
-        "11.50"
-      ],
-      "load_after": [
-        "16.51",
-        "12.63",
-        "11.58"
-      ],
-      "peak_rss_kib": 222764,
-      "counters": {
-        "instructions:u": 8011630841,
-        "cycles:u": 4469027989
-      },
-      "output": "active: reduction_ns=1674939378 scalars=1263 challenges=259; all witness layers, scalars, batch claims, challenges and openings match Rust\nphase=total phase_ns=1674940808"
-    },
-    {
-      "engine": "rust",
-      "threads": 1,
-      "fixture": "active",
-      "repetition": 2,
-      "warmup": false,
-      "elapsed_ns": 143667213,
-      "load_before": [
-        "16.51",
-        "12.63",
-        "11.58"
-      ],
-      "load_after": [
-        "16.51",
-        "12.63",
-        "11.58"
-      ],
-      "peak_rss_kib": 12160,
-      "counters": {
-        "instructions:u": 291409975,
-        "cycles:u": 189950588
-      },
-      "output": "{\"n_log\":9,\"reduction_ns\":52620894,\"scalars\":1263,\"challenges\":259}"
-    },
-    {
-      "engine": "rust",
-      "threads": 16,
-      "fixture": "active",
-      "repetition": 2,
-      "warmup": false,
-      "elapsed_ns": 526904392,
-      "load_before": [
-        "16.51",
-        "12.63",
-        "11.58"
-      ],
-      "load_after": [
-        "16.55",
-        "12.71",
-        "11.61"
-      ],
-      "peak_rss_kib": 12368,
-      "counters": {
-        "instructions:u": 328670351,
-        "cycles:u": 734518633
-      },
-      "output": "{\"n_log\":9,\"reduction_ns\":169353561,\"scalars\":1263,\"challenges\":259}"
+      "output": "{\"n_log\":9,\"reduction_ns\":36341573,\"scalars\":1263,\"challenges\":259}"
     },
     {
       "engine": "lean",
@@ -763,23 +763,23 @@
       "fixture": "heavy",
       "repetition": 2,
       "warmup": false,
-      "elapsed_ns": 9685941187,
+      "elapsed_ns": 8378319358,
       "load_before": [
-        "16.55",
-        "12.71",
-        "11.61"
+        "7.56",
+        "7.81",
+        "8.92"
       ],
       "load_after": [
-        "16.62",
-        "12.85",
-        "11.67"
+        "7.17",
+        "7.72",
+        "8.88"
       ],
-      "peak_rss_kib": 293960,
+      "peak_rss_kib": 250732,
       "counters": {
-        "instructions:u": 20035696578,
-        "cycles:u": 21188189216
+        "instructions:u": 18423982688,
+        "cycles:u": 18149032844
       },
-      "output": "heavy: reduction_ns=6495204212 scalars=1311 challenges=285; all witness layers, scalars, batch claims, challenges and openings match Rust\nphase=total phase_ns=6495206602"
+      "output": "heavy: reduction_ns=5118325674 scalars=1311 challenges=285; all witness layers, scalars, batch claims, challenges and openings match Rust\nphase=total phase_ns=5118327754"
     },
     {
       "engine": "rust",
@@ -787,23 +787,23 @@
       "fixture": "heavy",
       "repetition": 2,
       "warmup": false,
-      "elapsed_ns": 463944737,
+      "elapsed_ns": 434539718,
       "load_before": [
-        "16.62",
-        "12.85",
-        "11.67"
+        "7.17",
+        "7.72",
+        "8.88"
       ],
       "load_after": [
-        "16.62",
-        "12.85",
-        "11.67"
+        "7.17",
+        "7.72",
+        "8.88"
       ],
       "peak_rss_kib": 20880,
       "counters": {
-        "instructions:u": 796304367,
-        "cycles:u": 583341016
+        "instructions:u": 796301840,
+        "cycles:u": 667157576
       },
-      "output": "{\"n_log\":11,\"reduction_ns\":158845298,\"scalars\":1311,\"challenges\":285}"
+      "output": "{\"n_log\":11,\"reduction_ns\":168284812,\"scalars\":1311,\"challenges\":285}"
     },
     {
       "engine": "rust",
@@ -811,23 +811,23 @@
       "fixture": "heavy",
       "repetition": 2,
       "warmup": false,
-      "elapsed_ns": 1144783754,
+      "elapsed_ns": 191598125,
       "load_before": [
-        "16.62",
-        "12.85",
-        "11.67"
+        "7.17",
+        "7.72",
+        "8.88"
       ],
       "load_after": [
-        "16.62",
-        "12.85",
-        "11.67"
+        "7.17",
+        "7.72",
+        "8.88"
       ],
-      "peak_rss_kib": 25880,
+      "peak_rss_kib": 26560,
       "counters": {
-        "instructions:u": 919512935,
-        "cycles:u": 2570519438
+        "instructions:u": 833055402,
+        "cycles:u": 968231040
       },
-      "output": "{\"n_log\":11,\"reduction_ns\":567147932,\"scalars\":1311,\"challenges\":285}"
+      "output": "{\"n_log\":11,\"reduction_ns\":61017585,\"scalars\":1311,\"challenges\":285}"
     },
     {
       "engine": "lean",
@@ -835,23 +835,23 @@
       "fixture": "active",
       "repetition": 3,
       "warmup": false,
-      "elapsed_ns": 4126371049,
+      "elapsed_ns": 4255908565,
       "load_before": [
-        "16.62",
-        "12.85",
-        "11.67"
+        "7.17",
+        "7.72",
+        "8.88"
       ],
       "load_after": [
-        "16.57",
-        "12.90",
-        "11.69"
+        "6.99",
+        "7.67",
+        "8.86"
       ],
-      "peak_rss_kib": 225680,
+      "peak_rss_kib": 220532,
       "counters": {
-        "instructions:u": 8011628611,
-        "cycles:u": 4641588238
+        "instructions:u": 7608598134,
+        "cycles:u": 4053514162
       },
-      "output": "active: reduction_ns=1693726790 scalars=1263 challenges=259; all witness layers, scalars, batch claims, challenges and openings match Rust\nphase=total phase_ns=1693729590"
+      "output": "active: reduction_ns=1498445931 scalars=1263 challenges=259; all witness layers, scalars, batch claims, challenges and openings match Rust\nphase=total phase_ns=1498447261"
     },
     {
       "engine": "rust",
@@ -859,23 +859,23 @@
       "fixture": "active",
       "repetition": 3,
       "warmup": false,
-      "elapsed_ns": 176508511,
+      "elapsed_ns": 153105937,
       "load_before": [
-        "16.57",
-        "12.90",
-        "11.69"
+        "6.99",
+        "7.67",
+        "8.86"
       ],
       "load_after": [
-        "16.57",
-        "12.90",
-        "11.69"
+        "6.99",
+        "7.67",
+        "8.86"
       ],
       "peak_rss_kib": 12288,
       "counters": {
-        "instructions:u": 291411783,
-        "cycles:u": 232474541
+        "instructions:u": 291409863,
+        "cycles:u": 220864347
       },
-      "output": "{\"n_log\":9,\"reduction_ns\":63415719,\"scalars\":1263,\"challenges\":259}"
+      "output": "{\"n_log\":9,\"reduction_ns\":58153206,\"scalars\":1263,\"challenges\":259}"
     },
     {
       "engine": "rust",
@@ -883,23 +883,23 @@
       "fixture": "active",
       "repetition": 3,
       "warmup": false,
-      "elapsed_ns": 712340426,
+      "elapsed_ns": 107270048,
       "load_before": [
-        "16.57",
-        "12.90",
-        "11.69"
+        "6.99",
+        "7.67",
+        "8.86"
       ],
       "load_after": [
-        "16.57",
-        "12.90",
-        "11.69"
+        "6.99",
+        "7.67",
+        "8.86"
       ],
-      "peak_rss_kib": 13932,
+      "peak_rss_kib": 12416,
       "counters": {
-        "instructions:u": 368119040,
-        "cycles:u": 1420805429
+        "instructions:u": 313658254,
+        "cycles:u": 411225719
       },
-      "output": "{\"n_log\":9,\"reduction_ns\":377910193,\"scalars\":1263,\"challenges\":259}"
+      "output": "{\"n_log\":9,\"reduction_ns\":40031469,\"scalars\":1263,\"challenges\":259}"
     },
     {
       "engine": "lean",
@@ -907,23 +907,23 @@
       "fixture": "heavy",
       "repetition": 3,
       "warmup": false,
-      "elapsed_ns": 9596190905,
+      "elapsed_ns": 8299714052,
       "load_before": [
-        "16.57",
-        "12.90",
-        "11.69"
+        "6.99",
+        "7.67",
+        "8.86"
       ],
       "load_after": [
-        "15.95",
-        "12.89",
-        "11.70"
+        "6.83",
+        "7.63",
+        "8.84"
       ],
-      "peak_rss_kib": 229940,
+      "peak_rss_kib": 226156,
       "counters": {
-        "instructions:u": 20035689784,
-        "cycles:u": 21828005778
+        "instructions:u": 18423973725,
+        "cycles:u": 18087487184
       },
-      "output": "heavy: reduction_ns=6392346282 scalars=1311 challenges=285; all witness layers, scalars, batch claims, challenges and openings match Rust\nphase=total phase_ns=6392347932"
+      "output": "heavy: reduction_ns=5097329378 scalars=1311 challenges=285; all witness layers, scalars, batch claims, challenges and openings match Rust\nphase=total phase_ns=5097330668"
     },
     {
       "engine": "rust",
@@ -931,23 +931,23 @@
       "fixture": "heavy",
       "repetition": 3,
       "warmup": false,
-      "elapsed_ns": 383533332,
+      "elapsed_ns": 443439489,
       "load_before": [
-        "15.95",
-        "12.89",
-        "11.70"
+        "6.83",
+        "7.63",
+        "8.84"
       ],
       "load_after": [
-        "15.95",
-        "12.89",
-        "11.70"
+        "6.83",
+        "7.63",
+        "8.84"
       ],
       "peak_rss_kib": 20880,
       "counters": {
-        "instructions:u": 796303510,
-        "cycles:u": 496472749
+        "instructions:u": 796304018,
+        "cycles:u": 667077965
       },
-      "output": "{\"n_log\":11,\"reduction_ns\":130584703,\"scalars\":1311,\"challenges\":285}"
+      "output": "{\"n_log\":11,\"reduction_ns\":169371390,\"scalars\":1311,\"challenges\":285}"
     },
     {
       "engine": "rust",
@@ -955,23 +955,23 @@
       "fixture": "heavy",
       "repetition": 3,
       "warmup": false,
-      "elapsed_ns": 350310622,
+      "elapsed_ns": 190091344,
       "load_before": [
-        "15.95",
-        "12.89",
-        "11.70"
+        "6.83",
+        "7.63",
+        "8.84"
       ],
       "load_after": [
-        "15.95",
-        "12.89",
-        "11.70"
+        "6.83",
+        "7.63",
+        "8.84"
       ],
-      "peak_rss_kib": 27536,
+      "peak_rss_kib": 25988,
       "counters": {
-        "instructions:u": 839070014,
-        "cycles:u": 1103391304
+        "instructions:u": 831926631,
+        "cycles:u": 939425474
       },
-      "output": "{\"n_log\":11,\"reduction_ns\":127010079,\"scalars\":1311,\"challenges\":285}"
+      "output": "{\"n_log\":11,\"reduction_ns\":55345905,\"scalars\":1311,\"challenges\":285}"
     }
   ]
 }
