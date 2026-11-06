@@ -46,6 +46,25 @@ def wordCoeffs (n word : Nat) : List Nat :=
 /-- The coefficient data of each CRT embedding column. -/
 def basisCoeffs (i : Fin 16) : List Nat := wordCoeffs 24 (embeddingWords i)
 
+/-- Horner evaluation of little-endian natural coefficient data. -/
+def evaluateCoeffs {R : Type*} [Semiring R] (point : R) : List ℕ → R
+  | [] => 0
+  | coefficient :: rest => (coefficient : R) + point * evaluateCoeffs point rest
+
+set_option smartUnfolding true in
+/-- Direct coefficient evaluation agrees with the mapped binary polynomial certificate. -/
+theorem evaluateCoeffs_eq {R : Type*} [CommRing R] [CharP R 2]
+    (point : R) (coefficients : List ℕ) :
+    evaluateCoeffs point coefficients =
+      ((RabinCert.toPoly 2 coefficients).map
+        (ZMod.castHom (dvd_refl 2) R)).eval point := by
+  induction coefficients with
+  | nil => simp only [evaluateCoeffs, RabinCert.toPoly, Polynomial.map_zero, Polynomial.eval_zero]
+  | cons coefficient rest ih =>
+      simp only [evaluateCoeffs, RabinCert.toPoly, Polynomial.map_add, Polynomial.map_natCast,
+        Polynomial.map_mul, Polynomial.map_X, Polynomial.eval_add, Polynomial.eval_natCast,
+        Polynomial.eval_mul, Polynomial.eval_X, map_natCast, ih]
+
 /-- The binary polynomial embedding one coordinate. -/
 noncomputable def basis (i : Fin 16) : (ZMod 2)[X] := RabinCert.toPoly 2 (basisCoeffs i)
 

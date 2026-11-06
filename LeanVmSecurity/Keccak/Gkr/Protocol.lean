@@ -272,8 +272,13 @@ structure LayerTranscript (E : Type) (p : Nat) where
   beta : E
 
 /-- In-pack weights after evaluating the sixteen embedding columns. -/
-noncomputable def muAt {E : Type*} [CommRing E] [CharP E 2] (s : E) (i : Fin 16) : E :=
-  ((Embedding.basis i).map (ZMod.castHom (dvd_refl 2) E)).eval s
+def muAt {E : Type*} [CommRing E] (s : E) (i : Fin 16) : E :=
+  Embedding.evaluateCoeffs s (Embedding.basisCoeffs i)
+
+/-- The computed mask weight is the evaluation of the RMFE basis polynomial. -/
+theorem muAt_eq_eval {E : Type*} [CommRing E] [CharP E 2] (s : E) (i : Fin 16) :
+    muAt s i = ((Embedding.basis i).map (ZMod.castHom (dvd_refl 2) E)).eval s :=
+  Embedding.evaluateCoeffs_eq s (Embedding.basisCoeffs i)
 
 /-- Project a 47-coefficient message using the exact RMFE masks. -/
 def projectMessage {E : Type*} [CommRing E] (a : Fin 47 → E) (i : Fin 16) : E :=
@@ -287,7 +292,7 @@ def constantContribution {E : Type*} [CommRing E] (d : Fin 12) {p : Nat} (c : Cl
         then c.weights ⟨z.val, by omega⟩ else 0
 
 /-- Batch the three shifted position claims and transpose the linear map onto their weights. -/
-noncomputable def nextClaim {E : Type} [CommRing E] [CharP E 2] {p : Nat}
+def nextClaim {E : Type} [CommRing E] [CharP E 2] {p : Nat}
     (t : LayerTranscript E p) : Claim E p where
   value := t.evaluations 0 + t.beta*t.evaluations 1 + t.beta^2*t.evaluations 2
   mu := muAt t.point
@@ -364,13 +369,13 @@ def firstClaim {E : Type} [CommRing E] {p : Nat} (x : E)
   weights := fun j => eqWeight t.lanePoint (j.val/64) * x^(j.val%64)
 
 /-- The claim before layer zero, or after the indicated layer. -/
-noncomputable def claimAt {E : Type} [CommRing E] [CharP E 2] {p : Nat}
+def claimAt {E : Type} [CommRing E] [CharP E 2] {p : Nat}
     (x : E) (output : Fin (2^(p+4)) → Fin 25 → E) (t : Transcript E p) (d : Fin 13) : Claim E p :=
   if h : d.val = 0 then firstClaim x output t
   else nextClaim (t.layers ⟨d.val-1, by omega⟩)
 
 /-- The final input claim's weight on one committed slot and slice. -/
-noncomputable def inputWeight {E : Type*} [CommRing E] [CharP E 2] {p : Nat}
+def inputWeight {E : Type*} [CommRing E] [CharP E 2] {p : Nat}
     (c : Claim E p) (slot z : Fin 64) : E :=
   if h : slot.val < 50 then
     (if slot.val < 25 then 1-c.point (Fin.last p) else c.point (Fin.last p)) *

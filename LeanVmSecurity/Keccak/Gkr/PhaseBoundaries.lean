@@ -39,7 +39,7 @@ theorem eqEval_cubePoint {E : Type*} [CommRing E] {n : Nat}
 theorem kemb_eval {E : Type*} [CommRing E] [CharP E 2]
     (a : Fin 16 → E) (s : E) : (Embedding.kemb a).eval s = ∑ i, muAt s i * a i := by
   simp only [Embedding.kemb, LinearMap.coe_mk, AddHom.coe_mk, eval_finsetSum,
-    eval_smul, smul_eq_mul, muAt, mul_comm]
+    eval_smul, smul_eq_mul, muAt_eq_eval, mul_comm]
 
 /-- The joint pack cube selects its exact committed segment and pack. -/
 theorem packTable_encode {E : Type*} [CommRing E] [CharP E 2] {p : Nat}
