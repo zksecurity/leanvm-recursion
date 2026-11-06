@@ -17,7 +17,7 @@ public import LeanVmSecurity.Protocol.Retained
 namespace LeanVmSecurity.Protocol.GrandProduct
 
 open LeanVmSecurity.Field LeanVmSecurity.Semantics LeanVmSecurity.Arithmetization
-open Interaction Interaction.Oracle Interaction.Oracle.Security OracleComp
+open Interaction Interaction.Oracle Interaction.Oracle.Security OracleComp OracleSpec Polynomial
 
 noncomputable section
 
@@ -58,32 +58,35 @@ def weightedPartial (m : ℕ) (f : List E → E) (point χ : List E) : E :=
     f (χ ++ List.ofFn (fun k : Fin (m - χ.length) ↦ bit i.val k.val)) *
       ∏ k : Fin (m - χ.length), eqFactor (point.getD (χ.length + k.val) 0) (bit i.val k.val)
 
-/-- Coefficients of the bounded cofactor polynomial, constant term first. -/
-abbrev Message (d : ℕ) := Fin (d + 1) → E
+/-- Full coefficients of a degree-bounded polynomial, constant term first. -/
+abbrev Coefficients (d : ℕ) := Fin (d + 1) → E
+
+/-- Transmitted cofactor coefficients of degrees one through `d`. -/
+abbrev Message (d : ℕ) := Fin d → E
 
 /-- Evaluate a degree-bounded coefficient message. -/
-def evaluate (d : ℕ) (q : Message d) (x : E) : E :=
+def evaluateCoefficients (d : ℕ) (q : Coefficients d) (x : E) : E :=
   ∑ i : Fin (d + 1), q i * x ^ i.val
 
-/-- The univariate polynomial represented by a cofactor coefficient message. -/
-def messagePolynomial (d : ℕ) (q : Message d) : Polynomial E :=
+/-- The univariate polynomial represented by a full coefficient vector. -/
+def messagePolynomial (d : ℕ) (q : Coefficients d) : Polynomial E :=
   ∑ i : Fin (d + 1), Polynomial.C (q i) * Polynomial.X ^ i.val
 
 /-- Message evaluation is evaluation of its represented polynomial. -/
-theorem messagePolynomial_eval (d : ℕ) (q : Message d) (x : E) :
-    (messagePolynomial d q).eval x = evaluate d q x := by
-  simp only [messagePolynomial, evaluate, Polynomial.eval_finsetSum, Polynomial.eval_mul,
+theorem messagePolynomial_eval (d : ℕ) (q : Coefficients d) (x : E) :
+    (messagePolynomial d q).eval x = evaluateCoefficients d q x := by
+  simp only [messagePolynomial, evaluateCoefficients, Polynomial.eval_finsetSum, Polynomial.eval_mul,
     Polynomial.eval_C, Polynomial.eval_pow, Polynomial.eval_X]
 
 /-- The explicit coefficient range bounds the represented polynomial's degree. -/
-theorem messagePolynomial_degree (d : ℕ) (q : Message d) :
+theorem messagePolynomial_degree (d : ℕ) (q : Coefficients d) :
     (messagePolynomial d q).natDegree ≤ d := by
   apply Polynomial.natDegree_sum_le_of_forall_le
   intro i _
   exact (Polynomial.natDegree_C_mul_X_pow_le _ _).trans (by omega)
 
-/-- Reading a represented polynomial recovers each transmitted coefficient. -/
-theorem messagePolynomial_coeff (d : ℕ) (q : Message d) (j : Fin (d + 1)) :
+/-- Reading a represented polynomial recovers each coefficient. -/
+theorem messagePolynomial_coeff (d : ℕ) (q : Coefficients d) (j : Fin (d + 1)) :
     (messagePolynomial d q).coeff j.val = q j := by
   simp only [messagePolynomial, Polynomial.finsetSum_coeff, Polynomial.coeff_C_mul_X_pow]
   rw [Finset.sum_eq_single j]
@@ -94,21 +97,141 @@ theorem messagePolynomial_coeff (d : ℕ) (q : Message d) (j : Fin (d + 1)) :
     exact (hij (Fin.ext h.symm)).elim
   · simp only [Finset.mem_univ, not_true_eq_false, false_implies]
 
-/-- Distinct coefficient messages represent distinct formal polynomials. -/
+/-- Distinct full coefficient vectors represent distinct formal polynomials. -/
 theorem messagePolynomial_injective (d : ℕ) : Function.Injective (messagePolynomial d) := by
   intro p q h
   funext j
   have hc := congrArg (fun f : Polynomial E ↦ f.coeff j.val) h
   simpa only [messagePolynomial_coeff] using hc
 
-/-- Known-equality-factor round check, retaining a degree-four rather than degree-five cofactor. -/
-def check (d : ℕ) (r current : E) (q : Message d) : Bool :=
-  decide ((1 - r) * evaluate d q 0 + r * evaluate d q 1 = current)
+/-- Reconstruct the constant coefficient from the equality coordinate and running claim. -/
+def decode (d : ℕ) (r current : E) (q : Message d) : Coefficients d :=
+  Fin.cons (current - r * ∑ j, q j) q
 
-/-- Evaluation oracle for cofactor coefficient messages. -/
-@[reducible] def messageInterface (d : ℕ) : OracleInterface (Message d) :=
-  Sumcheck.Interaction.Knowledge.messageInterface
-    { evaluate := fun _ q x ↦ evaluate d q x, accept := fun _ _ ↦ true }
+/-- Evaluate the cofactor reconstructed at the verifier's current state. -/
+def evaluate (d : ℕ) (r current : E) (q : Message d) (x : E) : E :=
+  evaluateCoefficients d (decode d r current q) x
+
+/-- The full cofactor polynomial decoded from a transmitted tail. -/
+def cofactorModel (d : ℕ) (r current : E) (q : Message d) : E⦃≤ d⦄[X] :=
+  ⟨messagePolynomial d (decode d r current q),
+    Polynomial.mem_degreeLE.mpr
+      (Polynomial.natDegree_le_iff_degree_le.mp (messagePolynomial_degree _ _))⟩
+
+/-- Claim-aware runtime operations for a fixed equality coordinate. -/
+def cofactorOps (d : ℕ) (r : E) : Sumcheck.MessageOps E (Message d) where
+  evaluate := evaluate d r
+  accept _ _ := true
+
+/-- The cofactor operations evaluate exactly their degree-bounded polynomial model. -/
+theorem cofactorModel_evaluate_eq (d : ℕ) (r current : E) (q : Message d) (x : E) :
+    (cofactorOps d r).evaluate current q x = (cofactorModel d r current q).val.eval x :=
+  (messagePolynomial_eval d (decode d r current q) x).symm
+
+/-- Reading the decoded constant recovers the verifier's reconstruction formula. -/
+theorem decode_zero (d : ℕ) (r current : E) (q : Message d) :
+    decode d r current q 0 = current - r * ∑ j, q j := rfl
+
+/-- Every transmitted positive-degree coefficient survives reconstruction. -/
+theorem decode_succ (d : ℕ) (r current : E) (q : Message d) (j : Fin d) :
+    decode d r current q j.succ = q j := rfl
+
+/-- Production's characteristic-two constant is the claim plus the weighted tail sum. -/
+theorem decode_zero_eq_add (d : ℕ) (r current : E) (q : Message d) :
+    decode d r current q 0 = current + r * ∑ j, q j := by
+  rw [decode_zero, CharTwo.sub_eq_add]
+
+/-- Decoding preserves the cofactor degree used by the weighted local bound. -/
+theorem cofactorModel_degree (d : ℕ) (r current : E) (q : Message d) :
+    (cofactorModel d r current q).val.natDegree ≤ d :=
+  messagePolynomial_degree _ _
+
+/-- Full coefficient evaluation at zero is the constant coefficient. -/
+theorem evaluateCoefficients_zero (d : ℕ) (q : Coefficients d) :
+    evaluateCoefficients d q 0 = q 0 := by
+  rw [evaluateCoefficients, Fin.sum_univ_succ]
+  simp only [Fin.val_zero, pow_zero, mul_one, Fin.val_succ, pow_succ, mul_zero,
+    Finset.sum_const_zero, add_zero]
+
+/-- Full coefficient evaluation at one is the sum of all coefficients. -/
+theorem evaluateCoefficients_one (d : ℕ) (q : Coefficients d) :
+    evaluateCoefficients d q 1 = q 0 + ∑ j : Fin d, q j.succ := by
+  simp only [evaluateCoefficients, one_pow, mul_one, Fin.sum_univ_succ]
+
+/-- Encode a bounded cofactor by omitting its constant coefficient. -/
+def encode (d : ℕ) (p : E⦃≤ d⦄[X]) : Message d :=
+  fun j ↦ p.val.coeff j.succ.val
+
+/-- A bounded polynomial is determined by its complete coefficient vector. -/
+theorem messagePolynomial_coefficients (d : ℕ) (p : E⦃≤ d⦄[X]) :
+    messagePolynomial d (fun j ↦ p.val.coeff j.val) = p.val := by
+  have hd : p.val.natDegree ≤ d :=
+    Polynomial.natDegree_le_iff_degree_le.mpr (Polynomial.mem_degreeLE.mp p.property)
+  have h := p.val.as_sum_range_C_mul_X_pow' (n := d + 1) (by omega)
+  rw [← Fin.sum_univ_eq_sum_range] at h
+  exact h.symm
+
+/-- The weighted claim determines precisely the omitted constant coefficient. -/
+theorem decode_encode (d : ℕ) (r current : E) (p : E⦃≤ d⦄[X])
+    (hsum : (1 - r) * p.val.eval 0 + r * p.val.eval 1 = current) :
+    decode d r current (encode d p) = fun j ↦ p.val.coeff j.val := by
+  have he (x : E) : evaluateCoefficients d (fun j ↦ p.val.coeff j.val) x = p.val.eval x := by
+    rw [← messagePolynomial_eval, messagePolynomial_coefficients]
+  rw [← he 0, ← he 1, evaluateCoefficients_zero, evaluateCoefficients_one] at hsum
+  simp only [Fin.val_zero] at hsum
+  have hc : current = p.val.coeff 0 + r * ∑ j : Fin d, p.val.coeff j.succ.val := by
+    rw [← hsum]
+    ring
+  funext j
+  refine Fin.cases ?_ (fun k ↦ ?_) j
+  · rw [decode_zero, hc]
+    simp only [encode, Fin.val_zero]
+    ring
+  · exact decode_succ d r current (encode d p) k
+
+/-- Encoding and decoding an honest weighted cofactor recovers its formal polynomial. -/
+theorem cofactorModel_encode (d : ℕ) (r current : E) (p : E⦃≤ d⦄[X])
+    (hsum : (1 - r) * p.val.eval 0 + r * p.val.eval 1 = current) :
+    cofactorModel d r current (encode d p) = p := by
+  apply Subtype.ext
+  change messagePolynomial d (decode d r current (encode d p)) = p.val
+  rw [decode_encode d r current p hsum, messagePolynomial_coefficients]
+
+/-- Encoding a decoded cofactor returns exactly the transmitted tail. -/
+theorem encode_cofactorModel (d : ℕ) (r current : E) (q : Message d) :
+    encode d (cofactorModel d r current q) = q := by
+  funext j
+  exact (messagePolynomial_coeff d (decode d r current q) j.succ).trans
+    (decode_succ d r current q j)
+
+/-- Reconstructed cofactors satisfy the weighted check at every verifier state. -/
+theorem cofactor_weighted_sum (d : ℕ) (r current : E) (q : Message d) :
+    (1 - r) * evaluate d r current q 0 + r * evaluate d r current q 1 = current := by
+  simp only [evaluate, evaluateCoefficients_zero, evaluateCoefficients_one,
+    decode_zero, decode_succ]
+  ring
+
+/-- Cofactor acceptance is the weighted equality check, rather than the Boolean sum. -/
+theorem cofactorModel_accept_iff (d : ℕ) (r current : E) (q : Message d) :
+    (cofactorOps d r).accept current q = true ↔
+      (1 - r) * (cofactorModel d r current q).val.eval 0 +
+        r * (cofactorModel d r current q).val.eval 1 = current := by
+  rw [← cofactorModel_evaluate_eq, ← cofactorModel_evaluate_eq]
+  exact iff_of_true rfl (cofactor_weighted_sum d r current q)
+
+/-- Known-equality-factor check for the reconstructed degree-bounded cofactor. -/
+def check (d : ℕ) (r current : E) (q : Message d) : Bool :=
+  (cofactorOps d r).accept current q
+
+/-- Every transmitted cofactor tail reconstructs to a passing weighted check. -/
+theorem check_eq_true (d : ℕ) (r current : E) (q : Message d) :
+    check d r current q = true := rfl
+
+/-- Evaluation access supplies both the equality coordinate and running claim. -/
+@[reducible] def messageInterface (d : ℕ) : OracleInterface (Message d) where
+  Query := E × E × E
+  toOC.spec := (E × E × E) →ₒ E
+  toOC.impl query := do return (cofactorOps d query.1).evaluate query.2.1 (← read) query.2.2
 
 /-- Normalized sumcheck with public rejection; no rejected branch exports leaf claims. -/
 def roundsProtocol (d : ℕ) (tail : Protocol) : ℕ → Protocol
@@ -276,7 +399,7 @@ def roundsLabels {prog : Program} (l : Layout) (μ m ρ : ℕ)
       ⟨roundRelation l μ m ρ leaves last point lam current χ active, fun
         | none => fun _ ↦ False
         | some r => roundsLabels l μ m ρ leaves last point lam tail out n (χ ++ [r])
-            (evaluate (2 ^ ρ) message r)
+            (evaluate (2 ^ ρ) (point.getD χ.length 0) current message r)
             (active && check (2 ^ ρ) (point.getD χ.length 0) current message)⟩⟩
 
 /-- The scalar claim remains the input predicate when the normalized rounds reach their child-value message. -/
@@ -326,7 +449,7 @@ def roundsSchedule (d : ℕ) (point : List E) (tail : Protocol)
   | n + 1, χ, current => fun message ↦
     ⟨⟨roundSample d (point.getD χ.length 0) current message, overE d⟩, fun
       | none => PUnit.unit
-      | some r => roundsSchedule d point tail next n (χ ++ [r]) (evaluate d message r)⟩
+      | some r => roundsSchedule d point tail next n (χ ++ [r]) (evaluate d (point.getD χ.length 0) current message r)⟩
 
 /-- Complete GKR challenge schedule; batching three trees costs two roots per combiner. -/
 def challenges (tail : Protocol) (next : RoundExtractor.ChallengeSchedule tail.tree tail.roles) :
@@ -355,7 +478,7 @@ def roundsResult (d : ℕ) (point : List E) (tail : Protocol) : (n : ℕ) → Li
   | 0, χ, current, active, path => some (χ, current, active, path)
   | n + 1, χ, current, active, path => match path with
     | ⟨_, none, _⟩ => none
-    | ⟨message, some r, rest⟩ => roundsResult d point tail n (χ ++ [r]) (evaluate d message r)
+    | ⟨message, some r, rest⟩ => roundsResult d point tail n (χ ++ [r]) (evaluate d (point.getD χ.length 0) current message r)
         (active && check d (point.getD χ.length 0) current message) rest
 
 /-- Parse the actual shared leaf point and retain all check results. -/
@@ -660,12 +783,16 @@ theorem interpolation_local_le (n : ℕ) (P Q : ℕ → E) (u : List E)
     simpa only [B, hidx] using hB
 
 /-- Distinct normalized degree-four (or binary degree-two) messages coincide at at most their degree many fresh challenges. -/
-theorem round_local_le (d : ℕ) (p q : Message d) (hne : p ≠ q) :
-    Pr{let r ← ($ᵗ E)}[evaluate d p r = evaluate d q r] ≤ overE d := by
-  simp only [← messagePolynomial_eval]
-  exact sumcheck_polynomial_eval_eq_le _ _ _
-    (fun h ↦ hne (messagePolynomial_injective d h))
-    (messagePolynomial_degree d p) (messagePolynomial_degree d q)
+theorem round_local_le (d : ℕ) (equality current : E) (p q : Message d) (hne : p ≠ q) :
+    Pr{let r ← ($ᵗ E)}[evaluate d equality current p r = evaluate d equality current q r] ≤ overE d := by
+  simp only [evaluate, ← messagePolynomial_eval]
+  apply sumcheck_polynomial_eval_eq_le _ _ _ _ (messagePolynomial_degree _ _)
+    (messagePolynomial_degree _ _)
+  intro h
+  have hd := messagePolynomial_injective d h
+  apply hne
+  funext j
+  exact congrFun hd j.succ
 
 set_option maxHeartbeats 1600000 in
 /-- The three-tree combiner's actual existential bad-witness event, at one fixed layer prefix. -/
@@ -1064,6 +1191,39 @@ theorem partialPolynomial_eval (μ m ρ : ℕ) (leaves : Fin 3 → ℕ → E) (l
   simp only [List.length_append, List.length_singleton]
   rw [List.append_assoc, mul_comm]
 
+/-- The honest transmitted tail of the weighted partial cofactor at a fixed prefix. -/
+def partialMessage (μ m ρ : ℕ) (leaves : Fin 3 → ℕ → E) (lam : E)
+    (point χ : List E) : Message (2 ^ ρ) :=
+  encode (2 ^ ρ) ⟨partialPolynomial μ m ρ leaves lam point χ,
+    Polynomial.mem_degreeLE.mpr
+      (Polynomial.natDegree_le_iff_degree_le.mp
+        (partialPolynomial_degree μ m ρ leaves lam point χ))⟩
+
+/-- An honest tail decoded at the true running claim recovers the partial cofactor. -/
+theorem partialMessage_model (μ m ρ n : ℕ) (leaves : Fin 3 → ℕ → E) (lam : E)
+    (point χ : List E) (hχ : χ.length + (n + 1) = m) :
+    (cofactorModel (2 ^ ρ) (point.getD χ.length 0)
+      (weightedPartial m (cofactor μ m ρ leaves lam) point χ)
+      (partialMessage μ m ρ leaves lam point χ)).val =
+        partialPolynomial μ m ρ leaves lam point χ := by
+  apply congrArg Subtype.val (cofactorModel_encode _ _ _ _ ?_)
+  change (1 - point.getD χ.length 0) * (partialPolynomial μ m ρ leaves lam point χ).eval 0 +
+    point.getD χ.length 0 * (partialPolynomial μ m ρ leaves lam point χ).eval 1 = _
+  rw [partialPolynomial_eval μ m ρ leaves lam point χ (by omega) 0,
+    partialPolynomial_eval μ m ρ leaves lam point χ (by omega) 1,
+    ← weightedPartial_snoc m n _ point χ hχ]
+
+/-- Honest transmitted cofactor messages update to the next weighted partial sum. -/
+theorem partialMessage_evaluate (μ m ρ n : ℕ) (leaves : Fin 3 → ℕ → E) (lam : E)
+    (point χ : List E) (hχ : χ.length + (n + 1) = m) (x : E) :
+    evaluate (2 ^ ρ) (point.getD χ.length 0)
+      (weightedPartial m (cofactor μ m ρ leaves lam) point χ)
+      (partialMessage μ m ρ leaves lam point χ) x =
+        weightedPartial m (cofactor μ m ρ leaves lam) point (χ ++ [x]) := by
+  rw [show evaluate _ _ _ _ x = _ from cofactorModel_evaluate_eq _ _ _ _ x,
+    partialMessage_model μ m ρ n leaves lam point χ hχ,
+    partialPolynomial_eval μ m ρ leaves lam point χ (by omega) x]
+
 set_option maxHeartbeats 1600000 in
 /-- A normalized round's actual bad-witness event, including riders restricted on this same challenge. -/
 theorem normalized_round_badChallenge_le {prog : Program} (l : Layout) (q₀ : Stack prog)
@@ -1080,11 +1240,11 @@ theorem normalized_round_badChallenge_le {prog : Program} (l : Layout) (q₀ : S
       ((Retained.extractor q₀ (roundsLabels l μ m ρ leaves last point lam tail out
         (n + 1) χ current active) message).2.2) (some r)) :
       ¬ roundRelation l μ m ρ leaves last point lam current χ active q₀ ∧
-        roundRelation l μ m ρ leaves last point lam (evaluate (2 ^ ρ) message r) (χ ++ [r])
+        roundRelation l μ m ρ leaves last point lam (evaluate (2 ^ ρ) (point.getD χ.length 0) current message r) (χ ++ [r])
           (active && check (2 ^ ρ) (point.getD χ.length 0) current message) q₀ := by
     change ∃ q, ¬ (q = q₀ ∧ roundRelation l μ m ρ leaves last point lam current χ active q) ∧
       q = q₀ ∧ Retained.input (roundsLabels l μ m ρ leaves last point lam tail out n (χ ++ [r])
-        (evaluate (2 ^ ρ) message r) (active && check (2 ^ ρ) (point.getD χ.length 0) current message)) q at bad
+        (evaluate (2 ^ ρ) (point.getD χ.length 0) current message r) (active && check (2 ^ ρ) (point.getD χ.length 0) current message)) q at bad
     obtain ⟨q, bad, same, good⟩ := bad
     subst q
     rw [roundsLabels_input] at good
@@ -1102,25 +1262,24 @@ theorem normalized_round_badChallenge_le {prog : Program} (l : Layout) (q₀ : S
         · simp only [prEvent_false, zero_le]
         · obtain ⟨wrong, good⟩ := next r bad
           exact wrong ⟨(Bool.and_eq_true_iff.mp good.1).1, good.2.1, hc, hr, hscalar⟩
-      · let P := messagePolynomial (2 ^ ρ) message
+      · let P := (cofactorModel (2 ^ ρ) (point.getD χ.length 0) current message).val
         let Q := partialPolynomial μ m ρ (leaves q₀) lam point χ
         have hne : P ≠ Q := by
           intro heq
-          have he (r : E) : evaluate (2 ^ ρ) message r =
+          have he (r : E) : evaluate (2 ^ ρ) (point.getD χ.length 0) current message r =
               weightedPartial m (cofactor μ m ρ (leaves q₀) lam) point (χ ++ [r]) := by
-            rw [← messagePolynomial_eval, show messagePolynomial (2 ^ ρ) message = Q from heq]
+            rw [show evaluate (2 ^ ρ) (point.getD χ.length 0) current message r = P.eval r from
+              cofactorModel_evaluate_eq _ _ _ _ _, heq]
             exact partialPolynomial_eval μ m ρ (leaves q₀) lam point χ (by omega) r
-          have hpass := of_decide_eq_true hcheck
-          change (1 - point.getD χ.length 0) * evaluate (2 ^ ρ) message 0 +
-            point.getD χ.length 0 * evaluate (2 ^ ρ) message 1 = current at hpass
+          have hpass := cofactor_weighted_sum (2 ^ ρ) (point.getD χ.length 0) current message
           rw [he 0, he 1, ← weightedPartial_snoc m n _ point χ hχ] at hpass
           exact hscalar hpass.symm
         apply le_trans (prEvent_mono _ _ _ ?_)
-          (sumcheck_polynomial_eval_eq_le _ _ _ hne (messagePolynomial_degree _ message)
+          (sumcheck_polynomial_eval_eq_le _ _ _ hne (cofactorModel_degree _ _ _ message)
             (partialPolynomial_degree μ m ρ (leaves q₀) lam point χ))
         intro r bad
         have hg := (next r bad).2.2.2.2.2
-        exact (messagePolynomial_eval (2 ^ ρ) message r).trans
+        exact (cofactorModel_evaluate_eq (2 ^ ρ) (point.getD χ.length 0) current message r).symm.trans
           (hg.trans (partialPolynomial_eval μ m ρ (leaves q₀) lam point χ (by omega) r).symm)
     · apply le_trans (prEvent_mono _ _ _ fun r bad ↦ (next r bad).2.2.2.2.1)
         ((rider_sumcheck_local_le l q₀ last ρ χ hr).trans ?_)
