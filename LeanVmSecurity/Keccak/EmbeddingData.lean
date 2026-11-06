@@ -32,12 +32,34 @@ def embeddingWords : Fin 16 → Nat :=
   ![4244747,8354290,4935178,7500812,5461978,1907870,310894,7885382,
     621788,1089150,2036820,2178300,5045448,7821168,1602438,8489494]
 
+/-- Unit-vector embedding masks through a bounded array lookup. -/
+def embeddingWordsFast (i : Fin 16) : Nat :=
+  (#[4244747,8354290,4935178,7500812,5461978,1907870,310894,7885382,
+    621788,1089150,2036820,2178300,5045448,7821168,1602438,8489494] : Array Nat)[i.val]'i.isLt
+
+/-- Array lookup preserves every pinned mask. -/
+@[csimp] theorem embeddingWords_code : embeddingWords = embeddingWordsFast := by
+  have checked : ∀ i : Fin 16, embeddingWords i = embeddingWordsFast i := by decide
+  exact funext checked
+
 /-- Coefficient-selection masks, in Rust's `RMFE.proj` order. -/
 def projectionWords : Fin 16 → Nat :=
   ![1,140737488355327,43218598786281,32136906789799,111925089164473,
     101951566367639,112771593653537,102871349771039,126754541004432,
     60819261648545,20682647020959,30409630824272,11891857888673,
     6939470531743,76314673122000,70368744177664]
+
+/-- Projection masks through a bounded array lookup. -/
+def projectionWordsFast (i : Fin 16) : Nat :=
+  (#[1,140737488355327,43218598786281,32136906789799,111925089164473,
+    101951566367639,112771593653537,102871349771039,126754541004432,
+    60819261648545,20682647020959,30409630824272,11891857888673,
+    6939470531743,76314673122000,70368744177664] : Array Nat)[i.val]'i.isLt
+
+/-- Array lookup preserves every pinned mask. -/
+@[csimp] theorem projectionWords_code : projectionWords = projectionWordsFast := by
+  have checked : ∀ i : Fin 16, projectionWords i = projectionWordsFast i := by decide
+  exact funext checked
 
 /-- Decode the low `n` coefficients of a binary word as structural natural-number data. -/
 def wordCoeffs (n word : Nat) : List Nat :=

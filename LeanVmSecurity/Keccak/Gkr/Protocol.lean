@@ -49,6 +49,14 @@ def along (j : Fin 1600) (k : Nat) : Fin 1600 :=
 def rho : Fin 25 → Nat :=
   ![0,1,62,28,27,36,44,6,55,20,3,10,43,25,39,41,45,15,21,8,18,2,61,56,14]
 
+/-- Constant-time lane rotation lookup. -/
+def rhoFast (i : Fin 25) : Nat :=
+  (#[0,1,62,28,27,36,44,6,55,20,3,10,43,25,39,41,45,15,21,8,18,2,61,56,14] : Array Nat)[i.val]'i.isLt
+/-- The array lookup agrees with the FIPS lane table. -/
+@[csimp] theorem rho_code : rho = rhoFast := by
+  have checked : ∀ i : Fin 25, rho i = rhoFast i := by decide
+  exact funext checked
+
 /-- The inverse pi lane map. -/
 def inversePi (lane : Nat) : Fin 25 :=
   ⟨(lane % 5 + 3 * (lane / 5)) % 5 + 5 * (lane % 5), by omega⟩
@@ -93,6 +101,20 @@ def roundConstants : Fin 24 → Nat :=
     0x000000008000808B,0x800000000000008B,0x8000000000008089,0x8000000000008003,
     0x8000000000008002,0x8000000000000080,0x000000000000800A,0x800000008000000A,
     0x8000000080008081,0x8000000000008080,0x0000000080000001,0x8000000080008008]
+
+/-- Bounded array lookup of the pinned iota words. -/
+def roundConstantsFast (i : Fin 24) : Nat :=
+  (#[0x0000000000000001,0x0000000000008082,0x800000000000808A,0x8000000080008000,
+    0x000000000000808B,0x0000000080000001,0x8000000080008081,0x8000000000008009,
+    0x000000000000008A,0x0000000000000088,0x0000000080008009,0x000000008000000A,
+    0x000000008000808B,0x800000000000008B,0x8000000000008089,0x8000000000008003,
+    0x8000000000008002,0x8000000000000080,0x000000000000800A,0x800000008000000A,
+    0x8000000080008081,0x8000000000008080,0x0000000080000001,0x8000000080008008] : Array Nat)[i.val]'i.isLt
+
+/-- Array lookup agrees with all twenty-four pinned iota words. -/
+@[csimp] theorem roundConstants_code : roundConstants = roundConstantsFast := by
+  have checked : ∀ i : Fin 24, roundConstants i = roundConstantsFast i := by decide
+  exact funext checked
 
 /-- One zero-indexed Keccak round, including its public round constant. -/
 def round (r : Fin 24) (a : Fin 1600 → ZMod 2) (j : Fin 1600) : ZMod 2 :=

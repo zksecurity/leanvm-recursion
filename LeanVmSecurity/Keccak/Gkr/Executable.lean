@@ -12,13 +12,6 @@ set_option backward.isDefEq.respectTransparency false
 @[expose] public section
 namespace LeanVmSecurity.Keccak.Gkr
 
-/-- Constant-time lane rotation lookup. -/
-def rhoFast (i : Fin 25) : Nat :=
-  (#[0,1,62,28,27,36,44,6,55,20,3,10,43,25,39,41,45,15,21,8,18,2,61,56,14] : Array Nat)[i.val]'i.isLt
-/-- The array lookup agrees with the FIPS lane table. -/
-@[csimp] theorem rho_code : rho = rhoFast := by
-  have checked : ∀ i : Fin 25, rho i = rhoFast i := by decide
-  exact funext checked
 /-- Theta, rho and pi with array rotation lookup. -/
 def linearFast {R : Type*} [CommRing R] (a : Fin 1600 → R) (j : Fin 1600) : R :=
   let l := inversePi (j.val / 64)
