@@ -6,6 +6,7 @@ module
 
 public import LeanVmSecurity.Wire.Algebra
 public import LeanVmSecurity.Wire.Proof
+public import LeanVmSecurity.Pcs.Verifier
 public import LeanVmSecurity.Compiled.Soundness
 meta import Mathlib.Tactic.DSimpPercent
 
@@ -134,7 +135,7 @@ def openingAccepted {prog : Semantics.Program} {M p : ℕ}
     (Whir.opening E setup.schedule) path.2
   let out := outerOutput prog setup.layout p parts.1
   publicAccepted prog setup.layout out.1.1.1.2 out.1.2 ∧
-    Whir.accepts (algebraMap K E) setup.schedule (fun x u => ofK (path.1 x u))
+    Pcs.acceptsCached (algebraMap K E) setup.schedule (fun x u => ofK (path.1 x u))
       (openingClaims setup input out) parts.2 = true ∧
     proof.2.2.map OpeningBatch.queries = whirQueries setup.schedule parts.2 ∧
     proof.2.2.length = (setup.presentation.trees proof.2.1 proof.2.2 0).length ∧
@@ -159,7 +160,7 @@ theorem openingAccepted_iff {prog : Semantics.Program} {input : Semantics.Public
     openingAccepted (setupData params) input proof ↔ openingAccept params proof := by
   unfold openingAccepted openingAccept Compose.Accepts
   dsimp only
-  rw [openingClaims_eq]
+  rw [openingClaims_eq, Pcs.acceptsCached_eq]
   simp only [setupData, ← outerOutput_eq, Compose.publicAccepted, publicAccepted]
   tauto
 
