@@ -6,10 +6,10 @@ module
 
 public import LeanVmSecurity.Pcs.Decoder
 public import LeanVmSecurity.Pcs.Radius
-public import ArkLib.ProofSystem.Whir.Knowledge
+public import LeanVmSecurity.Pcs.Extraction
 meta import LeanVmSecurity.Pcs.Decoder
 meta import LeanVmSecurity.Pcs.Radius
-meta import ArkLib.ProofSystem.Whir.Knowledge
+meta import LeanVmSecurity.Pcs.Extraction
 
 /-! Executable regressions for numeric cube indexing, discrete radii and basis conversion. -/
 
@@ -51,7 +51,7 @@ def initialExtractionSmoke (claimed : E) : List K :=
   let decoder := gsListDecoder (RingHom.id K) 2 1 0 (by decide) baseGsContext 7
   let claim : Whir.Claim E 2 :=
     ⟨fun u => if u 0 || u 1 then 0 else 1, claimed⟩
-  let selected := Whir.initialExtractor decoder (algebraMap K E) constantWordK [claim]
+  let selected := initialExtractorCached decoder (algebraMap K E) constantWordK [claim]
   (List.finRange 4).map fun i => selected (mask 2 i)
 
 #guard initialExtractionSmoke 1 = [1, 0, 0, 0]

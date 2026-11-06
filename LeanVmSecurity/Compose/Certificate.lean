@@ -7,6 +7,7 @@ module
 public import LeanVmSecurity.Compose.ClaimCount
 public import LeanVmSecurity.Compose.Accounting
 public import LeanVmSecurity.Pcs.Parameters
+public import LeanVmSecurity.Pcs.Extraction
 public import LeanVmSecurity.Arithmetization.Recovery
 
 set_option smartUnfolding false
@@ -339,7 +340,7 @@ def framedWhirExtractor {prog : Program} {input : PublicInput} {M p : ℕ}
     (params : Parameters prog input M p) (word : Whir.oracleMessage K params.schedule)
     (out : OuterOutput p) :=
   ListLift.frameExtractor (publicAccepted params.stack out.1.1.1.2 out.1.2)
-    (Whir.openingExtractor (algebraMap K E) params.schedule
+    (Pcs.openingExtractorCached (algebraMap K E) params.schedule
       (Whir.proximityFamily (algebraMap K E) params.schedule params.security)
       (Whir.openingState (algebraMap K E) params.schedule params.security word
         (out.claims params.stack input)).holds
@@ -371,6 +372,7 @@ theorem certificate_extractor {prog : Program} {input : PublicInput} {M p : ℕ}
     (params : Parameters prog input M p) : (certificate params).extractor = extractor params := by
   unfold extractor committedExtractor openingRoundExtractor framedWhirExtractor
     outerTerminalMap outerExtractor taggedOuterExtractor
+  simp only [Pcs.openingExtractorCached_eq]
   rw [outerMaps_eq]
   rfl
 

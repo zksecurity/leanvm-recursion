@@ -17,3 +17,5 @@ The ring-switching endpoint is `Protocol.RingSwitch.outputClaim`, an E-valued `W
 `Weights.lean` certifies shared sparse equality tensors and their linear combinations. `Verifier.lean` gives exact cached refinements of WHIR inner products, multilinear evaluation, prefix restriction, batching and transcript acceptance. Batching powers are computed once, prefix restrictions materialize one array, and zero products retain shared values; the wire verifier uses `acceptsCached_eq` to preserve its typed predicate.
 
 `normalizedValueFast_eq` identifies CompPoly’s cached squaring recurrence with WHIR’s normalized subspace product. `encoding_code` installs these exact evaluations in compiled query weights. `mulLimbs_eq` certifies direct cubic extension multiplication for sparse tensor construction.
+
+`Extraction.lean` uses sparse numeric inner products for the initial decoded-candidate search. `openingExtractorCached_eq` preserves the original ordered selection, zero fallback and every suffix backward map, and the composed certificate names this equal implementation.

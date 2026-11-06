@@ -108,14 +108,6 @@ def runWith {prog : Program} {input : PublicInput} {M p : Nat}
       throw (IO.userError "honest proof parse failed")
     let body := (Wire.compiled (Wire.setupData params) bytecode (Wire.statementInput inputBytes) proof).2
     return (proofBytes, inputBytes, bytecode, body)
-  timed "honest byte verifier" fun _ => do
-    check "honest verifier" (Wire.verifyBytes (Wire.setupData params)
-      (Wire.setupBytes (Wire.setupData params)) inputBytes bytecode proofBytes)
-  timed "malformed proof rejection" fun _ => do
-    check "empty proof rejected" ((Wire.parse (Wire.setupData params) ByteArray.empty).isNone)
-    let corrupt ← IO.FS.readBinFile "tests/fixtures/wire/merkle-sibling.bin"
-    check "corrupt Merkle root rejected" (!Wire.verifyBytes (Wire.setupData params)
-      (Wire.setupBytes (Wire.setupData params)) inputBytes bytecode corrupt)
   let (dict, roots) ← timed "honest dictionary" fun _ => do
     let mut dict : Dictionary := {}
     let mut roots := #[]
@@ -156,8 +148,16 @@ def runWith {prog : Program} {input : PublicInput} {M p : Nat}
     let out := Wire.outerOutput prog params.layout p parts.1
     let claims := Wire.openingClaims (Wire.setupData params) input out
     for (claim, index) in claims.zipIdx do
-      check s!"retained opening claim {index}" (decide (claim.Holds (fun u => ofK (physical u))))
+      check s!"retained opening claim {index}" (Pcs.innerProduct claim.weight (fun u => ofK (physical u)) == claim.value)
       IO.println s!"retained claim {index}: {claim.value}"
+  timed "honest byte verifier" fun _ => do
+    check "honest verifier" (Wire.verifyBytes (Wire.setupData params)
+      (Wire.setupBytes (Wire.setupData params)) inputBytes bytecode proofBytes)
+  timed "malformed proof rejection" fun _ => do
+    check "empty proof rejected" ((Wire.parse (Wire.setupData params) ByteArray.empty).isNone)
+    let corrupt ← IO.FS.readBinFile "tests/fixtures/wire/merkle-sibling.bin"
+    check "corrupt Merkle root rejected" (!Wire.verifyBytes (Wire.setupData params)
+      (Wire.setupBytes (Wire.setupData params)) inputBytes bytecode corrupt)
   let assignment ← timed "stack interpretation" fun _ => do
     let assignment := (params.stack.interpret physical).execution
     -- Force the complete memory and executed row materialization in this phase.
