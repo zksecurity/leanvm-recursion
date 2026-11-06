@@ -204,3 +204,16 @@ GKR children remain in three packed word planes throughout each layer. Machine-i
 | N=50,000 | Prove bus | 16,455,198,050 | 556,410,996 | 29.57× |
 | N=50,000 | Bus GKR | 9,883,732,175 | 279,573,329 | 35.35× |
 | N=50,000 | Prove constraints | 4,504,865,440 | 124,253,045 | 36.26× |
+
+## Native-indexed shared challenge preparation
+
+The CompStark pin is `9dd2738e90f68d11a50556e3a73ad7a639ba70f2`, accepted through its performance gate. Byte-map construction uses a specialized native fill loop and shares the polynomial basis shifts. Its preparation workload costs 2.38M instructions. The [single-worker comparison](../bench/bus-native-indexed-preparation.json) retains three interleaved repetitions and complete SET/N=1,000/N=50,000 Rust byte checks.
+
+| Workload | Span | Lean instructions | Rust instructions | Ratio |
+| --- | --- | ---: | ---: | ---: |
+| N=1,000 | Prove bus | 3,671,640,632 | 94,155,652 | 39.00× |
+| N=1,000 | Bus GKR | 2,280,813,851 | 50,676,436 | 45.01× |
+| N=1,000 | Prove constraints | 277,815,529 | 8,224,781 | 33.78× |
+| N=50,000 | Prove bus | 16,169,461,864 | 556,340,736 | 29.06× |
+| N=50,000 | Bus GKR | 9,722,994,417 | 279,604,864 | 34.77× |
+| N=50,000 | Prove constraints | 4,414,664,311 | 124,252,415 | 35.53× |
