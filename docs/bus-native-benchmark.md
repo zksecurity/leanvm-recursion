@@ -217,3 +217,36 @@ The CompStark pin is `9dd2738e90f68d11a50556e3a73ad7a639ba70f2`, accepted throug
 | N=50,000 | Prove bus | 16,169,461,864 | 556,340,736 | 29.06× |
 | N=50,000 | Bus GKR | 9,722,994,417 | 279,604,864 | 34.77× |
 | N=50,000 | Prove constraints | 4,414,664,311 | 124,252,415 | 35.53× |
+
+## Packed GKR marked replay
+
+The [N=50,000 marked replay](../bench/bus-profile-packed-gkr.json) checks complete Rust leaves, coefficients, challenges and terminal openings after each counter-selected replay. Counter boundaries surround eager production kernel calls; sub-phase counts include boundary overhead and are diagnostic rather than an additive replacement for the whole-phase comparison.
+
+| Sub-phase | Instructions | Calls |
+| --- | ---: | ---: |
+| fingerprint-setup | 90,410,321 | 153 |
+| fingerprinting | 2,447,621,848 | 153 |
+| leaf-build | 45,843,326 | 153 |
+| tree-2 | 1,355,154,454 | 3 |
+| tree-4 | 338,881,700 | 3 |
+| tree-6 | 84,748,517 | 3 |
+| tree-8 | 21,205,648 | 3 |
+| tree-10 | 5,326,286 | 3 |
+| tree-12 | 1,353,211 | 3 |
+| tree-14 | 364,039 | 3 |
+| tree-16 | 119,427 | 3 |
+| tree-18 | 50,589 | 3 |
+| tree-binary | 26,724 | 3 |
+| gkr-equality | 565,381,525 | 81 |
+| gkr-pack | 469,915,799 | 90 |
+| gkr-messages | 5,538,201,932 | 81 |
+| gkr-prepare | 191,763,933 | 81 |
+| gkr-folds | 1,015,163,729 | 81 |
+| xi-batching | 9,609,986 | 1 |
+| table-equality | 211,818,840 | 16 |
+| table-join | 751,575,514 | 6 |
+| table-summands | 1,624,407,215 | 53 |
+| table-prepare | 37,924,549 | 16 |
+| table-folds | 510,689,762 | 53 |
+| table-opening-prepare | 37,801,651 | 1 |
+| table-openings | 1,134,806,895 | 1 |
