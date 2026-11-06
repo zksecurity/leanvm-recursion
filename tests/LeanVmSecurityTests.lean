@@ -14,6 +14,7 @@ public import LeanVmSecurityTests.GkrAlignment
 public import LeanVmSecurityTests.Axioms
 public import LeanVmSecurityTests.Wire
 public import LeanVmSecurityTests.Signatures
+public import LeanVmSecurityTests.Witness
 meta import LeanVmSecurity
 
 /-!

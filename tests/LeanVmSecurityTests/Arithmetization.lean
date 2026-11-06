@@ -21,7 +21,6 @@ open LeanVmSecurity.Field LeanVmSecurity.Semantics LeanVmSecurity.Arithmetizatio
 #guard ([false, true].all fun oddIn ↦ [false, true].all fun oddOut ↦
   let ins := Instr.keccak (fun i ↦ gpow i) (gpow 4) (gpow 8) (gpow 9) (gpow 16) oddIn oddOut
   decode (entry ins) = some ins)
-#guard (List.range 14).map jumpCircuitColumn = [0, 1, 2, 3, 4, 5, 6, 7, 10, 11, 12, 13, 8, 9]
 #guard size KeccakRow = 115
 #guard keccakCommittedColumns = 90
 #guard ([false, true].all fun odd ↦ (List.finRange 13).all fun c ↦

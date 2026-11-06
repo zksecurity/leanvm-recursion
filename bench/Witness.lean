@@ -1,0 +1,41 @@
+/-
+Copyright (c) 2026 zkSecurity.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
+import LeanVmSecurityTests.Witness
+
+open LeanVmSecurity LeanVmSecurity.Field LeanVmSecurity.Semantics LeanVmSecurity.Prover
+open LeanVmSecurityTests.Witness
+
+/-- Send one synchronized phase boundary to perf's control FIFO. -/
+def mark (controlPath acknowledgmentPath : String) (command : String) : IO Unit := do
+  let control ← IO.FS.Handle.mk controlPath .write
+  let acknowledgment ← IO.FS.Handle.mk acknowledgmentPath .read
+  control.putStr (command ++ "\n")
+  control.flush
+  let response ← acknowledgment.getLine
+  unless response.trimAscii.toString == "ack" do throw (IO.userError s!"perf acknowledgment failed: {repr response}")
+
+/-- Measure one actual witness phase after loading its fixed compiled program and public input. -/
+def main (args : List String) : IO Unit := do
+  let [name, phase, controlPath, acknowledgmentPath] := args
+    | throw (IO.userError "expected FIXTURE PHASE CONTROL_FIFO ACK_FIFO")
+  unless phase == "execute" || phase == "build" do throw (IO.userError "unknown phase")
+  let directory := s!"tests/fixtures/witness/{name}"
+  let bytecode ← IO.FS.readBinFile s!"{directory}/bytecode.bin"
+  let some prog := Commit.decodeProgram bytecode | throw (IO.userError "invalid bytecode")
+  let input ← fixtureInput directory
+  let code ← fixtureExecutable directory prog
+  if phase == "execute" then mark controlPath acknowledgmentPath "enable"
+  let start ← IO.monoNanosNow
+  let machine ← IO.ofExcept ((execute code input 16 2000).mapError (fun e => s!"{repr e}"))
+  let executed ← IO.monoNanosNow
+  if phase == "execute" then mark controlPath acknowledgmentPath "disable"
+  if phase == "build" then mark controlPath acknowledgmentPath "enable"
+  let buildStart ← IO.monoNanosNow
+  let words := packedStack (machine.witness prog)
+  let retained ← IO.mkRef words
+  let built ← IO.monoNanosNow
+  if phase == "build" then mark controlPath acknowledgmentPath "disable"
+  let words ← retained.get
+  IO.println s!"{name}: execute_ns={executed - start} build_ns={built - buildStart} steps={machine.steps.size} words={words.size}"

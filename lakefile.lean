@@ -4,7 +4,7 @@ open Lake DSL
 
 package LeanVmSecurity where
   version := v!"0.1.0"
-  testDriver := "LeanVmSecurityTests"
+  testDriver := "testLocal"
 
 require CompStark from git "https://github.com/zksecurity/CompStark.git" @
   "f8c85cc08e6b3235a4edfcda4e190b8ffaf5d281"
@@ -27,3 +27,10 @@ lean_lib LeanVmSecurity where
 lean_lib LeanVmSecurityTests where
   srcDir := "tests"
   requiresModuleSystem := true
+
+/-- Check repository modules using prebuilt dependencies, rejecting missing dependency artifacts. -/
+script testLocal do
+  let child ← IO.Process.spawn {
+    cmd := "lake"
+    args := #["env", "python3", "scripts/build-local.py"] }
+  child.wait

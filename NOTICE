@@ -79,3 +79,10 @@ The byte parsers follow crates/signatures/src/{lean_xmss,lean_sphincs}/scheme.rs
 The signature regression fixtures are copied from the same revision's
 crates/signatures/tests/signatures/ethlib/xmss/verify/verify_valid_known_answer/data.yaml
 and crates/signatures/src/lean_sphincs/known_answer.hex.
+
+The executable VM memory, row construction and physical stacking under
+LeanVmSecurity/Prover, and tests/rust/witness-fixture.rs, follow
+leanEthereum/leanMultisig revision
+9d8bce818aa7c7e18e67026e522a9b1539d0a57d,
+crates/leanvm_core/src/cpu/{execute,layout}.rs, crates/leanvm_core/src/witness.rs,
+and bins/leanvm/src/fibonacci.rs, under Apache License 2.0.
