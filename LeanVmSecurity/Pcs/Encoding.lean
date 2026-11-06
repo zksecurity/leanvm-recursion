@@ -5,6 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import LeanVmSecurity.Pcs.Basis
+public import CompPoly.Fields.Binary.BF64.WordField
 
 /-!
 # Additive novel-basis encoding for WHIR
@@ -135,8 +136,8 @@ def encodingFast (vars rate : Nat) (h : vars + rate ≤ 64) : Whir.Encoding K va
   domain := domain h
   weight := prepareQuery
     (fun x => Vector.ofFn fun i : Fin vars =>
-      normalizedValueFast ⟨i.val, by omega⟩ (domain h x))
-    (fun values u => ∏ i : Fin vars, if u i then values[i] else 1)
+      BF64.Word.ringEquiv.symm (normalizedValueFast ⟨i.val, by omega⟩ (domain h x)))
+    (fun values u => BF64.Word.ringEquiv (∏ i : Fin vars, if u i then values[i] else 1))
 
 /-- Cached normalized factors preserve every encoding weight and its ordered domain. -/
 @[csimp] theorem encoding_code : @encoding = @encodingFast := by
@@ -144,7 +145,10 @@ def encodingFast (vars rate : Nat) (h : vars + rate ≤ 64) : Whir.Encoding K va
   unfold encoding encodingFast
   congr 1
   funext x u
-  simp only [prepareQuery, Fin.getElem_fin, Vector.getElem_ofFn, normalizedValueFast_eq]
+  simp only [prepareQuery, map_prod, Fin.getElem_fin, Vector.getElem_ofFn]
+  apply Finset.prod_congr rfl
+  intro i _
+  split_ifs <;> simp only [map_one, RingEquiv.apply_symm_apply, normalizedValueFast_eq]
 
 end LeanVmSecurity.Pcs
 
