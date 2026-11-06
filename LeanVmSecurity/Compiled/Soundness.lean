@@ -198,15 +198,21 @@ theorem terminal_holds_iff {prog : Semantics.Program} {input : Semantics.PublicI
         (originalTerminalEquiv params _ (equal ▸ witness)))
     exact same ▸ known
 
+/-- Construct the singleton terminal inhabitant on a supplied compiled path. -/
+def terminalForPath {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
+    (params : Compose.Parameters prog input M p)
+    (path : (presentation params).protocol.tree.ExecutionPath) :
+    ((certificate params).extractor.terminalState path).Witness :=
+  cast (congrArg KnowledgeState.Witness
+    ((presentation params).terminalState_eq (Compose.certificate params).extractor path).symm)
+    ((originalTerminalEquiv params _).symm PUnit.unit)
+
 /-- Construct the singleton terminal inhabitant independently of its knowledge predicate. -/
 def terminalWitness {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
     (params : Compose.Parameters prog input M p) {Coins : Type} (A : Coins → Proof params)
     (X : ExtractorMap Coins (List K) Commit.Digest) (c : Coins) :
     ((certificate params).extractor.terminalState (extractedPath params A X c)).Witness :=
-  cast (congrArg KnowledgeState.Witness
-    ((presentation params).terminalState_eq (Compose.certificate params).extractor
-      (extractedPath params A X c)).symm)
-    ((originalTerminalEquiv params _).symm PUnit.unit)
+  terminalForPath params (extractedPath params A X c)
 
 /-- Without Merkle disagreement, the openings give exactly the extracted word's answers at
 all WHIR queried columns, so its parsed composed execution accepts. -/
@@ -325,19 +331,23 @@ noncomputable def ciRel {S : Type} {prog : Semantics.Program} {input : Semantics
     (messages params (fun c => wireProof params (A c)) X)
     (statementTable params publicInput bytecode) rank
 
+/-- Extract from shared messages and construct the terminal singleton on that same path. -/
+def extractMessages {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
+    (params : Compose.Parameters prog input M p)
+    (proofPath : (StandardBcs.compile Commit.Digest (coin params)).tree.ExecutionPath)
+    (msgs : StandardBcs.ExtractedMessages (coin params) proofPath) : Whir.Table K M :=
+  let path := StandardBcs.extractedPath (coin params) proofPath msgs
+  (extractor params).extractWitness path
+    (cast (congrArg (fun ext => (ext.terminalState path).Witness)
+      (certificate_extractor params)) (terminalForPath params path))
+
 /-- The composite extractor retains the same physical stack for statement-varying adversaries. -/
 def compositeExtractor {S : Type} {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
     (params : Compose.Parameters prog input M p) (publicInput : S → Semantics.PublicInput)
     {Coins : Type} (A : Coins → S × ProofBody params)
     (X : ExtractorMap Coins (List K) Commit.Digest) (c : Coins) : Whir.Table K M :=
-  let proof := A c
-  let msgs := messages params (fun c => wireProof params (A c)) X c
-  let path := StandardBcs.extractedPath (coin params) proof.2.1 msgs
-  (extractor (paramsFor params (publicInput proof.1))).extractWitness path
-    (cast (congrArg (fun ext => (ext.terminalState path).Witness)
-      (certificate_extractor (paramsFor params (publicInput proof.1))))
-      (terminalWitness (paramsFor params (publicInput proof.1))
-        (fun c => wireProof params (A c)) X c))
+  extractMessages (paramsFor params (publicInput (A c).1)) (A c).2.1
+    (messages params (fun c => wireProof params (A c)) X c)
 
 /-- Transporting a terminal witness along extractor equality preserves its extracted value. -/
 theorem extractWitness_cast {tree : Interaction.Oracle.TypeTree} {state : KnowledgeState}

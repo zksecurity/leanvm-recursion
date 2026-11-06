@@ -1,0 +1,146 @@
+/-
+Copyright (c) 2026 zkSecurity.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
+module
+
+public import LeanVmSecurity.Compiled.Soundness
+
+/-! Exact specialization of same-coins extraction to node maps depending only on their target.
+The honest private-tree dictionary is one such map. No opening or candidate is manufactured. -/
+
+set_option backward.isDefEq.respectTransparency false
+set_option Elab.async false
+set_option smartUnfolding false
+set_option maxRecDepth 8192
+set_option maxHeartbeats 400000
+@[expose] public section
+namespace LeanVmSecurity.Compiled
+open LeanVmSecurity.Field
+open Interaction Interaction.Oracle Interaction.Oracle.Security
+open MixedMerkleTree.Knowledge
+
+/-- A node extractor that looks up only the same-coins target digest. -/
+def targetMap (predict : Commit.Digest → Op (List K) Commit.Digest) {Coins : Type} :
+    ExtractorMap Coins (List K) Commit.Digest := fun A c => predict (A c).1
+
+/-- Follow the exact VCVio ancestor targets without computing unused revealed operations. -/
+def targetAt (predict : Commit.Digest → Op (List K) Commit.Digest)
+    (cap : List Commit.Digest) (h : Nat) (inj : Nat → Bool) (v : MixedMerkleTree.Knowledge.Position) : Commit.Digest :=
+  match _hp : v.parent h inj with
+  | none => cap.getD v.index (Commit.hashLeaf [])
+  | some (u, right) =>
+    let children := opChildren (Commit.hashLeaf []) (predict (targetAt predict cap h inj u))
+    if right then children.2 else children.1
+termination_by v.rank
+decreasing_by exact Position.parent_rank_lt h inj _ _ _ _hp
+
+/-- Target-only traversal computes the original derived adversary's target on identical coins. -/
+theorem targetAt_eq_derived {Coins : Type}
+    (predict : Commit.Digest → Op (List K) Commit.Digest) (height h : Nat) (inj : Nat → Bool)
+    (A : MerkleAdversary Coins (List K) Commit.Digest) (v : MixedMerkleTree.Knowledge.Position) (c : Coins) :
+    targetAt predict (A c).1 h inj v =
+      (derivedAdversary Commit.hashLeaf Commit.compress [] height h inj A (targetMap predict) v c).1 := by
+  rw [targetAt, derivedAdversary]
+  cases hp : v.parent h inj with
+  | none => rfl
+  | some pair =>
+    rcases pair with ⟨u, right⟩
+    simp only [targetMap]
+    rw [targetAt_eq_derived predict height h inj A u c]
+termination_by v.rank
+decreasing_by exact Position.parent_rank_lt h inj _ _ _ hp
+
+/-- Share the full extracted image for a target-only node extractor. -/
+def targetLeaves {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : Nat}
+    (params : Compose.Parameters prog input M p) {Coins : Type} (A : Coins → Proof params)
+    (predict : Commit.Digest → Op (List K) Commit.Digest)
+    (slot : Fin (treeShapes params.schedule params.initialRowWords).length) (c : Coins) : Nat → List K :=
+  let shape := (treeShapes params.schedule params.initialRowWords)[slot]
+  let cap := [(merkleAdversary params A slot c).1]
+  let extracted := fun i => opPayload [] (predict
+    (targetAt predict cap 0 (fun _ => false) ⟨shape.1, i, .leaf⟩))
+  let image := Array.ofFn fun i : Fin (2 ^ shape.1) => extracted i.val
+  fun i => if h : i < 2 ^ shape.1 then image[i]'(by simpa only [image, Array.size_ofFn] using h)
+    else extracted i
+
+/-- Sharing and omission of unused opening computations preserve every extracted leaf. -/
+theorem targetLeaves_eq {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : Nat}
+    (params : Compose.Parameters prog input M p) {Coins : Type} (A : Coins → Proof params)
+    (predict : Commit.Digest → Op (List K) Commit.Digest)
+    (slot : Fin (treeShapes params.schedule params.initialRowWords).length) (c : Coins) :
+    targetLeaves params A predict slot c = merkleLeaves params A (targetMap predict) slot c := by
+  rw [merkleLeaves_eq]
+  funext i
+  simp only [targetLeaves]
+  split_ifs <;> try simp only [Array.getElem_ofFn]
+  all_goals
+    let shape := (treeShapes params.schedule params.initialRowWords)[slot]
+    exact congrArg (fun digest => opPayload [] (predict digest))
+      (targetAt_eq_derived predict shape.1 0 (fun _ => false)
+        (Commit.mixedAdversary shape.1 shape.2.1 shape.2.2 (merkleAdversary params A slot))
+        ⟨shape.1, i, .leaf⟩ c)
+
+/-- The original presentation decodes the specialized exact leaf images. -/
+def targetMessages {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : Nat}
+    (params : Compose.Parameters prog input M p) {Coins : Type} (A : Coins → Proof params)
+    (predict : Commit.Digest → Op (List K) Commit.Digest) (c : Coins) :
+    StandardBcs.ExtractedMessages (coin params) (A c).2.1 :=
+  (presentation params).messages (A c).2.1 (fun index =>
+    if bound : index < (treeShapes params.schedule params.initialRowWords).length then
+      targetLeaves params A predict ⟨index, bound⟩ c else fun _ => []) 0
+
+/-- Target-only messages are precisely the original VCVio message extraction. -/
+theorem targetMessages_eq {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : Nat}
+    (params : Compose.Parameters prog input M p) {Coins : Type} (A : Coins → Proof params)
+    (predict : Commit.Digest → Op (List K) Commit.Digest) (c : Coins) :
+    targetMessages params A predict c = messages params A (targetMap predict) c := by
+  simp only [targetMessages, messages, targetLeaves_eq]
+
+/-- The compiled theorem extractor with exact target-only Merkle specialization. -/
+def targetCompositeExtractor {S : Type} {prog : Semantics.Program} {input : Semantics.PublicInput}
+    {M p : Nat} (params : Compose.Parameters prog input M p) (publicInput : S → Semantics.PublicInput)
+    {Coins : Type} (A : Coins → S × ProofBody params)
+    (predict : Commit.Digest → Op (List K) Commit.Digest) (c : Coins) : Whir.Table K M :=
+  extractMessages (paramsFor params (publicInput (A c).1)) (A c).2.1
+    (targetMessages params (fun c => wireProof params (A c)) predict c)
+
+/-- The specialized computation returns exactly the existing knowledge theorem's witness. -/
+theorem targetCompositeExtractor_eq {S : Type} {prog : Semantics.Program}
+    {input : Semantics.PublicInput} {M p : Nat} (params : Compose.Parameters prog input M p)
+    (publicInput : S → Semantics.PublicInput) {Coins : Type} (A : Coins → S × ProofBody params)
+    (predict : Commit.Digest → Op (List K) Commit.Digest) (c : Coins) :
+    targetCompositeExtractor params publicInput A predict c =
+      compositeExtractor params publicInput A (targetMap predict) c := by
+  unfold targetCompositeExtractor compositeExtractor
+  rw [targetMessages_eq]
+
+/-- Uniform same-coins compiled extraction for maps depending only on the target digest. -/
+def targetRecursionExtractors {S : Type} {prog : Semantics.Program} {input : Semantics.PublicInput}
+    {M p : Nat} (params : Compose.Parameters prog input M p) (publicInput : S → Semantics.PublicInput)
+    (predict : Commit.Digest → Op (List K) Commit.Digest) :
+    Recursion.ExtractorFamily S (ProofBody params) (Whir.Table K M) :=
+  fun A c => targetCompositeExtractor params publicInput A predict c
+
+/-- Target-only families are the original compiled family at the same node map. -/
+theorem targetRecursionExtractors_eq {S : Type} {prog : Semantics.Program}
+    {input : Semantics.PublicInput} {M p : Nat} (params : Compose.Parameters prog input M p)
+    (publicInput : S → Semantics.PublicInput) (predict : Commit.Digest → Op (List K) Commit.Digest) :
+    (targetRecursionExtractors params publicInput predict :
+      Recursion.ExtractorFamily S (ProofBody params) (Whir.Table K M)) =
+      (recursionExtractors params publicInput (targetMap predict) :
+        Recursion.ExtractorFamily S (ProofBody params) (Whir.Table K M)) := by
+  funext Coins A c
+  exact targetCompositeExtractor_eq params publicInput A predict c
+
+/-- The existing compiled soundness bound certifies the exact specialized family. -/
+noncomputable def targetKnowledgeBound {S : Type} {prog : Semantics.Program}
+    {input : Semantics.PublicInput} {M p : Nat} (params : Compose.Parameters prog input M p)
+    (publicInput : S → Semantics.PublicInput) (bytecode : ByteArray)
+    (predict : Commit.Digest → Op (List K) Commit.Digest) :
+    Recursion.KnowledgeBound (argument params publicInput bytecode)
+      (targetRecursionExtractors params publicInput predict) :=
+  (targetRecursionExtractors_eq params publicInput predict).symm ▸
+    knowledgeBound params publicInput bytecode (targetMap predict)
+
+end LeanVmSecurity.Compiled

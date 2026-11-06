@@ -20,6 +20,7 @@ public import LeanVmSecurity.Instance.Parameters
 public import LeanVmSecurity.Compiled.Soundness
 public import LeanVmSecurity.Compiled.Leaves
 public import LeanVmSecurity.Compiled.Terminal
+public import LeanVmSecurity.Compiled.TargetExtraction
 public import LeanVmSecurity.Recursion.Soundness
 public import LeanVmSecurity.Wire.Recursion
 public import LeanVmSecurity.Application
