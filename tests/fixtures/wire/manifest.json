@@ -26,6 +26,34 @@
       "bytes": 203128,
       "sha256": "1ce9bc9f2ad348ec129dbc486ca0c0011ff474d9a8edc4fdf03482a8baf9ac90"
     },
+    "extraction/memory.bin": {
+      "bytes": 1572864,
+      "sha256": "3301b9b947f7b8b5971426327cf5b04ea0507dddadf3c52625b70fb62431abc8"
+    },
+    "extraction/stack.bin": {
+      "bytes": 2490368,
+      "sha256": "c9618f786780a47ad946c9a4913dbad6a4d7d5e11cd05cca4109fcb08c54683a"
+    },
+    "extraction/states.bin": {
+      "bytes": 32,
+      "sha256": "8f143a07e2aa249ca2ccc4edfef8fef302e45fec910324f648e57874feaeaddc"
+    },
+    "extraction/steps.bin": {
+      "bytes": 8,
+      "sha256": "7c9fa136d4413fa6173637e883b6998d32e1d675f88cddff9dcbcf331820f4b8"
+    },
+    "extraction/tree-0.bin": {
+      "bytes": 8388656,
+      "sha256": "3362461c71ccb1989962d4f8ed7518ebd5ad875487d1398591c85cdce2639d0d"
+    },
+    "extraction/tree-1.bin": {
+      "bytes": 3145776,
+      "sha256": "5fa5cf7722d289f8dfc23b0217ca010bafcc5ac9e29c04c9669449fc09c1f3a2"
+    },
+    "extraction/tree-2.bin": {
+      "bytes": 1572912,
+      "sha256": "784056afb8b085cf77693f7cbe5f94f7dd6990134a85542a25ae79358ec22098"
+    },
     "inverse-rate.bin": {
       "bytes": 203128,
       "sha256": "a4680c1e251ad3a1fe08b33ef3c2048a76d7291c98d9648f005b61b0db53ec4b"
