@@ -8,15 +8,20 @@
 
 `Soundness.knowledgeSoundness` states the unconditional bound by `merkleError + ∑ r < count, ciRel r`. `KeccakNodeExtractable` and `LeanVmCIRel` are separate assumptions used only by `knowledgeSoundness_of_assumptions`. `compositeExtractor` runs the pulled-back composed backward maps on the Merkle-extracted path. `extracted_execution` and `executionSoundness` concern that identical physical stack. `knowledgeBound` calls `Recursion.KnowledgeBound.of_standardBcs` for the fixed-statement base relation, whose child list is empty.
 
-The declarations are phase-A statements: theorem proofs and certificate law proofs are admitted. Definitions specify all paths, encodings, predicates, extractors and probability terms. The project axiom-audit test therefore does not certify this layer.
+The node bound depends on its node adversary, and the CI bound depends on both its proof adversary and challenge rank. Their intended cryptographic content is small bounds for efficient adversaries; the formal predicates do not define or restrict efficiency.
 
-## Transfer obligations
+## Acceptance transfer
 
-`acceptance_transfer` first obtains each expanded path's original query position and verifying VCVio opening from `Commit.accepted_openings_verify`. The negation of `Disagree` equates each opened leaf image with `extractedLeaves` at that position. The two leaf decoders then equate complete column answers, including every interleaved row. WHIR's `foldWord` reads only those rows at the sampled columns; its residual and sampled-claim values therefore agree in the verifier's opened-word view and the extracted-word view. Induction over the WHIR schedule propagates acceptance. The outer public messages and verifier challenges coincide, so the parsed outer claims and public checks coincide as well. `terminal_holds_iff` supplies the pulled-back composed certificate's terminal relation for the arbitrary singleton terminal witness. `transfer` is precisely the resulting StandardBcs hypothesis.
+`acceptance_transfer` first obtains each expanded path's original query position and verifying VCVio opening from `Commit.accepted_openings_verify`. The negation of `Disagree` equates each opened leaf image with `extractedLeaves` at that position. The two leaf decoders then equate complete column answers, including every interleaved row. WHIR's `foldWord` reads only those rows at the sampled columns; its residual and sampled-claim values therefore agree in the verifier's opened-word view and the extracted-word view. Induction over the WHIR schedule propagates acceptance. The outer public messages and verifier challenges coincide, so the parsed outer claims and public checks coincide as well. `Count` identifies the normalized challenge ranks with the authored error table. `terminal_holds_iff` supplies the pulled-back composed certificate's terminal relation for the arbitrary singleton terminal witness. `transfer` is precisely the resulting StandardBcs hypothesis.
 
 ## Wire and recursion integration
 
-The GKR and WHIR coefficient carriers are their complete mathematical vectors. Their production compressed coefficient formats, setup announcements, and program-byte decoding are not defined by `Compose`; a refinement to the deployed Rust verifier is required. The initial leaf layout here transmits all interleaved rows, including zero rows; production's omission of its public zero prefix requires the concrete physical layout's live-row count and a corresponding opening codec refinement. The externally supplied program bytes seed the transcript; a bytecode codec must connect them to the semantic `Program`.
+The production-wire refinements remain separate obligations:
+
+- Compressed coefficients: relate the complete mathematical coefficient vectors to their production encodings.
+- Omitted zero prefixes: connect the physical live-row count and opening codec to the full initial leaf image.
+- Setup announcements: connect the fixed checked parameters to the verifier's announced setup.
+- Program-byte decoding: connect the bytes used to seed the transcript to the semantic `Program`.
 
 `Compose`'s rejection-valued bus/table challenges and coefficient oracle nodes cannot be supplied directly to `StandardBcs.compile`. The presentation handles those differences before compilation. The scalar-only `Transcript.Observer` cannot express a grouped vector draw, so this layer uses its explicit multi-squeeze extension. The WHIR validity contract in `Compose.Parameters` does not require positive query counts, so key-framing is not asserted for every such parameter bundle; the exact CI probabilities remain defined even for a zero-width vector draw.
 

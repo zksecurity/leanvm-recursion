@@ -9,6 +9,7 @@ public import LeanVmSecurity.Compiled.Protocol
 /-! Statement-seeded overwrite-duplex challenges for the compiled typed protocol. Unlike a
 scalar-only observer, a grouped bus, OOD or query move records every squeeze it consumes. -/
 
+set_option Elab.async false
 set_option smartUnfolding false
 set_option backward.isDefEq.respectTransparency false
 set_option maxRecDepth 8192
@@ -17,7 +18,7 @@ set_option maxHeartbeats 1600000
 @[expose] public section
 namespace LeanVmSecurity.Compiled
 
-open LeanVmSecurity.Field
+open LeanVmSecurity.Field LeanVmSecurity.Protocol
 open Interaction Interaction.Oracle Interaction.Oracle.Security
 open StateRestoration
 
@@ -124,6 +125,40 @@ def WireObserver.execute : {protocol : Protocol} → (coin : PublicCoin protocol
       let result := observer.1.run state
       ⟨result.1, execute next observer.2 result.2 messages.2⟩
 
+/-- Replaying a block of squeeze events advances exactly the block runner's state. -/
+theorem squeezeMany_state (count : ℕ) (state : Transcript.State) :
+    (squeezeMany count state).2 =
+      Transcript.replay state (List.replicate count Transcript.Event.squeeze) := by
+  induction count generalizing state with
+  | zero => rfl
+  | succ count ih =>
+      simpa only [squeezeMany, List.replicate_succ, Transcript.replay, List.foldl_cons] using ih (Transcript.squeeze state).2
+
+/-- Any typed observer execution agrees with replay of every challenge-erased prefix. -/
+theorem WireObserver.execute_consistent : {protocol : Protocol} → (coin : PublicCoin protocol) →
+    (observer : WireObserver coin) → (state : Transcript.State) →
+    (messages : Messages PUnit coin) → CorrelationIntractable.Consistent coin
+      (fun pre => decode coin observer pre (Transcript.replay state (encodeFrom coin observer pre)))
+      (execute coin observer state messages)
+  | _, .done, _, _, _ => trivial
+  | _, @PublicCoin.sender _ _ _ next, observer, state, ⟨move, messages⟩ => by
+      simpa only [execute, CorrelationIntractable.Consistent, decode, encodeFrom,
+        Transcript.replay_append] using execute_consistent (next move) (observer.2 move)
+          (Transcript.replay state (observer.1 move)) messages
+  | _, @PublicCoin.oracle _ _ _ _ next, observer, state, messages => by
+      simpa only [execute, CorrelationIntractable.Consistent, decode, encodeFrom,
+        Transcript.replay_append] using execute_consistent next observer.2
+          (Transcript.replay state (observer.1 messages.1)) messages.2
+  | _, @PublicCoin.challenge _ _ _ next, observer, state, messages => by
+      constructor
+      · rfl
+      · change CorrelationIntractable.Consistent next
+          (fun pre => decode next observer.2 pre (Transcript.replay state
+            (List.replicate observer.1.width .squeeze ++ encodeFrom next observer.2 pre)))
+          (execute next observer.2 (observer.1.run state).2 messages.2)
+        simp only [Transcript.replay_append, ← squeezeMany_state]
+        exact execute_consistent next observer.2 (observer.1.run state).2 messages.2
+
 /-- Compiled duplex replay is consistent with the same deterministic table used by verification. -/
 theorem duplex_consistent {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
     (params : Compose.Parameters prog input M p) (bytecode : ByteArray)
@@ -132,7 +167,7 @@ theorem duplex_consistent {prog : Semantics.Program} {input : Semantics.PublicIn
       (Table.fibre (challengeTable params bytecode) PUnit.unit)
       (WireObserver.execute _ (presentation params).observer
         (initialState bytecode input) messages) := by
-  sorry
+  exact WireObserver.execute_consistent _ _ _ _
 
 /-- Prefix-free message encodings and nonempty challenge blocks make erased keys recoverable. -/
 def WireObserver.Framed : {protocol : Protocol} → (coin : PublicCoin protocol) →
@@ -148,13 +183,260 @@ def positiveQueries : {n : ℕ} → Whir.Schedule K n → Prop
   | _, .last _ _ _ queries => 0 < queries
   | _, .more _ _ queries rest => 0 < queries ∧ positiveQueries rest
 
+/-- Presentation framing records each public encoding and each positive draw width. -/
+def Presentation.Framed : {original : Protocol} → Presentation original → Prop
+  | _, .done => True
+  | _, @Presentation.sender _ _ _ encode next => HashChain.PrefixFree encode ∧ ∀ move, (next move).Framed
+  | _, @Presentation.reveal _ _ _ _ encode next => HashChain.PrefixFree encode ∧ next.Framed
+  | _, @Presentation.merkle _ _ _ _ _ next => next.Framed
+  | _, .grind _ next => next.Framed
+  | _, @Presentation.challenge _ _ _ _ _ _ _ draw next => 0 < draw.width ∧ next.Framed
+
+/-- Presentation framing implies framing of its compiled transcript observer. -/
+theorem Presentation.Framed.observer {original : Protocol} (presentation : Presentation original)
+    (framed : presentation.Framed) : WireObserver.Framed
+      (StandardBcs.compiledCoin Commit.Digest presentation.coin) presentation.observer := by
+  induction presentation with
+  | done => trivial
+  | sender encode next ih => exact ⟨framed.1, fun move => ih move (framed.2 move)⟩
+  | reveal encode next ih => exact ⟨framed.1, fun _ => ih framed.2⟩
+  | merkle layout next ih => exact ⟨Transcript.digestEvents_framing.1, fun _ => ih framed⟩
+  | grind bits next ih => exact ⟨Transcript.grindEvents_framing.1, fun _ => ih framed⟩
+  | challenge move shape draw next ih => exact ⟨framed.1, ih framed.2⟩
+
+/-- Appending framed presentations preserves the event framing. -/
+theorem Presentation.Framed.append {first second : Protocol} (presentation : Presentation first)
+    (suffix : Presentation second) (head : presentation.Framed) (tail : suffix.Framed) :
+    (presentation.append suffix).Framed := by
+  induction presentation with
+  | done => exact tail
+  | sender encode next ih => exact ⟨head.1, fun move => ih move (head.2 move)⟩
+  | reveal encode next ih => exact ⟨head.1, ih head.2⟩
+  | merkle layout next ih => exact ih head
+  | grind bits next ih => exact ih head
+  | challenge move shape draw next ih => exact ⟨head.1, ih head.2⟩
+
+/-- Injective fixed-length field coordinates inherit scalar-event framing. -/
+theorem fieldEvents_framed {Message : Type} {n : ℕ} (coordinates : Message → Fin n → E)
+    (injective : Function.Injective coordinates) :
+    HashChain.PrefixFree (fun message => fieldEvents (coordinates message)) := by
+  intro a b rest rest' equal
+  obtain ⟨same, rest⟩ := (Transcript.scalarEvents_framing n).1
+    (Vector.ofFn (coordinates a)) (Vector.ofFn (coordinates b)) rest rest' equal
+  refine ⟨injective ?_, rest⟩
+  apply List.ofFn_injective
+  simpa only [Vector.toList_ofFn] using congrArg Vector.toList same
+
+/-- Boolean coordinates are enumerated by the low bits of the fixed-width indices. -/
+theorem cubeEnumeration_surjective (n : ℕ) :
+    Function.Surjective (fun i : Fin (2 ^ n) => fun bit : Fin n => i.val.testBit bit.val) := by
+  intro row
+  let bits := BitVec.ofBoolListLE (List.ofFn row)
+  refine ⟨⟨bits.toNat, ?_⟩, ?_⟩
+  · simpa only [bits, List.length_ofFn] using bits.isLt
+  · funext bit
+    simp only [BitVec.testBit_toNat, bits, BitVec.getLsbD_ofBoolListLE,
+      List.getD_eq_getElem?_getD, List.getElem?_ofFn, bit.isLt, ↓reduceDIte,
+      Option.getD_some, Fin.eta]
+
+/-- The full plaintext table encoding retains each Boolean-coordinate value. -/
+theorem plaintextEvents_framed (n : ℕ) : HashChain.PrefixFree
+    (fun table : Whir.Table E n => fieldEvents fun i : Fin (2 ^ n) =>
+      table (fun bit => i.val.testBit bit.val)) := by
+  apply fieldEvents_framed
+  intro a b equal
+  funext row
+  obtain ⟨i, rfl⟩ := cubeEnumeration_surjective n row
+  exact congrFun equal i
+
+/-- Flattening fixed-width dependent table rows retains their boundaries. -/
+theorem dependentEvents_framed {n : ℕ} (width : Fin n → ℕ) : HashChain.PrefixFree
+    (fun values : (i : Fin n) → Fin (width i) → E =>
+      ((List.finRange n).flatMap fun i => List.ofFn (values i)).map
+        (fun value => Transcript.Event.absorb (.scalar value))) := by
+  induction n with
+  | zero =>
+      intro a b rest rest' equal
+      exact ⟨Subsingleton.elim _ _, equal⟩
+  | succ n ih =>
+      intro a b rest rest' equal
+      simp only [List.finRange_succ, List.flatMap_cons, List.flatMap_map,
+        List.map_append] at equal
+      have split := fieldEvents_framed (n := width 0) id Function.injective_id
+      simp only [fieldEvents, Transcript.scalarEvents, Vector.toList_ofFn, id_eq] at split
+      rw [List.append_assoc, List.append_assoc] at equal
+      obtain ⟨head, equal⟩ := split (a 0) (b 0) _ _ equal
+      obtain ⟨tail, equal⟩ := ih (fun i => width i.succ) (fun i => a i.succ)
+        (fun i => b i.succ) rest rest' equal
+      refine ⟨?_, equal⟩
+      funext i
+      exact Fin.cases head (fun j => congrFun tail j) i
+
+/-- All public outer messages have fixed, injective event encodings. -/
+theorem outerPresentation_framed (prog : Semantics.Program) (layout : LeanVmSecurity.Protocol.Layout)
+    (packs : ℕ) : (outerPresentation prog layout packs).Framed := by
+  have fields {n : ℕ} : HashChain.PrefixFree (fieldEvents (n := n)) :=
+    fieldEvents_framed id Function.injective_id
+  have scalar : (scalarDraw : Draw E).width > 0 := by decide
+  have rounds {tail : Protocol} (suffix : Presentation tail) (h : suffix.Framed)
+      (degree count : ℕ) : (grandRounds degree suffix count).Framed := by
+    induction count with
+    | zero => exact h
+    | succ count ih => exact ⟨fields, scalar, ih⟩
+  have interpolate {tail : Protocol} (suffix : Presentation tail) (h : suffix.Framed)
+      (count : ℕ) : (interpolation suffix count).Framed := by
+    induction count with
+    | zero => exact h
+    | succ count ih => exact ⟨scalar, ih⟩
+  have product {tail : Protocol} (suffix : Presentation tail) (h : suffix.Framed)
+      (layers : List ℕ) (used : ℕ) : (grandProduct suffix layers used).Framed := by
+    induction layers generalizing used with
+    | nil => exact h
+    | cons lanes rest ih =>
+        refine ⟨scalar, ?_⟩
+        apply rounds
+        refine ⟨?_, fun _ => interpolate _ (ih _) lanes⟩
+        apply fieldEvents_framed
+        intro a b equal
+        funext i j
+        have value := congrFun equal (finProdFinEquiv (i, j))
+        have index := finProdFinEquiv.symm_apply_apply (i, j)
+        exact (congrArg (fun pair : Fin 3 × Fin (2 ^ lanes) => a pair.1 pair.2) index).symm.trans
+          (value.trans (congrArg (fun pair : Fin 3 × Fin (2 ^ lanes) => b pair.1 pair.2) index))
+  have boundary : HashChain.PrefixFree (fun values : BoundaryColumn → E => fieldEvents fun i : Fin 5 =>
+      values (![BoundaryColumn.memory 0, .memory 1, .memory 2, .memoryFinalize, .bytecodeFinalize] i)) := by
+    apply fieldEvents_framed
+    intro a b equal
+    funext column
+    cases column with
+    | memory i =>
+        fin_cases i
+        · exact congrFun equal 0
+        · exact congrFun equal 1
+        · exact congrFun equal 2
+    | memoryFinalize => exact congrFun equal 3
+    | bytecodeFinalize => exact congrFun equal 4
+  have pair : HashChain.PrefixFree (fun roots : E × E => fieldEvents ![roots.1, roots.2]) := by
+    apply fieldEvents_framed
+    intro a b equal
+    exact Prod.ext (congrFun equal 0) (congrFun equal 1)
+  have bus : (busPresentation prog layout).Framed := by
+    refine ⟨by decide, pair, fun _ => ?_⟩
+    apply product
+    exact ⟨boundary, fun _ => trivial⟩
+  have table (count : ℕ) : (tableRounds count).Framed := by
+    induction count with
+    | zero => exact ⟨dependentEvents_framed _, fun _ => trivial⟩
+    | succ count ih =>
+        refine ⟨?_, scalar, ih⟩
+        apply fieldEvents_framed
+        intro a b equal
+        apply Prod.ext (congrFun equal 0)
+        funext i
+        fin_cases i
+        · exact congrFun equal 1
+        · exact congrFun equal 2
+  have gkr (steps : List Keccak.Gkr.WireStep) : (gkrPresentation steps).Framed := by
+    induction steps with
+    | nil => trivial
+    | cons step rest ih => cases step with
+      | message _ => exact ⟨fields, fun _ => ih⟩
+      | challenge _ => exact ⟨scalar, ih⟩
+  have ring (count : ℕ) : (ringPresentation count).Framed := by
+    induction count with
+    | zero => trivial
+    | succ count ih => exact ⟨scalar, ih⟩
+  have first := Presentation.Framed.append (busPresentation prog layout) (tablePresentation layout)
+    bus ⟨scalar, table _⟩
+  have second := Presentation.Framed.append
+    ((busPresentation prog layout).append (tablePresentation layout))
+    (.challenge (rest := fun _ : E => Protocol.done) id (fun _ => rfl) scalarDraw .done)
+    first ⟨scalar, trivial⟩
+  have third := Presentation.Framed.append
+    (((busPresentation prog layout).append (tablePresentation layout)).append
+      (.challenge (rest := fun _ : E => Protocol.done) id (fun _ => rfl) scalarDraw .done))
+    (gkrPresentation (Compose.gkrSteps packs)) second (gkr _)
+  exact Presentation.Framed.append _ (ringPresentation 6) third (ring 6)
+
+/-- Scalar sumcheck messages and draws preserve framing of their suffix. -/
+theorem whirRounds_framed {tail : Protocol} (suffix : Presentation tail) (h : suffix.Framed)
+    (count : ℕ) : (whirRounds suffix count).Framed := by
+  induction count with
+  | zero => exact h
+  | succ count ih => exact ⟨fieldEvents_framed id Function.injective_id, fun _ => by exact ⟨by decide, ih⟩⟩
+
+/-- Positive queries in valid encoded dimensions consume a positive number of squeezes. -/
+theorem queryDraw_positive (queries columns : ℕ) (positive : 0 < queries)
+    (columns_pos : 0 < columns) (columns_le : columns ≤ 64) :
+    0 < (queryDraw queries columns).width := by
+  change 0 < (queries + 192 / columns - 1) / (192 / columns)
+  have per : 0 < 192 / columns := Nat.div_pos (by omega) columns_pos
+  apply Nat.div_pos _ per
+  omega
+
+/-- Valid WHIR schedules with positive queries have framed typed messages and draws. -/
+theorem whirPresentation_framed {n : ℕ} (schedule : Whir.Schedule K n)
+    (security : Whir.SecurityParameters schedule)
+    (valid : schedule.Valid (algebraMap K E) security) (queries : positiveQueries schedule) :
+    (whirPresentation schedule).Framed := by
+  induction schedule with
+  | last lanes tail encoding count =>
+      refine ⟨by decide, whirRounds_framed _ ?_ lanes⟩
+      refine ⟨plaintextEvents_framed _, fun _ => ?_⟩
+      exact ⟨queryDraw_positive count _ queries (by have := valid.2.2.1.rate_pos; omega)
+        valid.2.2.1.dimension_le, by decide, whirRounds_framed .done trivial tail⟩
+  | more lanes encoding count rest ih =>
+      refine ⟨by decide, whirRounds_framed _ ?_ lanes⟩
+      refine ⟨?_, ?_, fun _ => ?_⟩
+      · exact valid.2.1.1
+      · apply fieldEvents_framed
+        intro a b equal
+        exact congrFun equal 0
+      · exact ⟨queryDraw_positive count _ queries.1 (by have := valid.2.2.1.rate_pos; omega)
+          valid.2.2.1.dimension_le, ih security.2 valid.2.2.2.2 queries.2⟩
+
 /-- Valid encoding dimensions and positive query counts give nonempty squeeze blocks and
 prefix-free move encodings for the concrete compiled observer. -/
 theorem observer_framed {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
     (params : Compose.Parameters prog input M p) (queries : positiveQueries params.schedule) :
     WireObserver.Framed (StandardBcs.compiledCoin Commit.Digest (coin params))
       (presentation params).observer := by
-  sorry
+  apply Presentation.Framed.observer
+  exact Presentation.Framed.append _ _ (outerPresentation_framed prog params.layout p)
+    (whirPresentation_framed params.schedule params.security params.valid queries)
+
+/-- Framed typed observers recover each challenge-erased prefix from its events. -/
+theorem WireObserver.encodeFrom_injective : {protocol : Protocol} →
+    (coin : PublicCoin protocol) → (observer : WireObserver coin) → Framed coin observer →
+    Function.Injective (encodeFrom coin observer)
+  | _, .done, _, _, pre, _, _ => nomatch pre
+  | _, @PublicCoin.sender _ _ _ next, observer, framed, ⟨a, pre⟩, ⟨b, pre'⟩, equal => by
+      obtain ⟨rfl, rest⟩ := framed.1 a b _ _ equal
+      have same := encodeFrom_injective (next a) (observer.2 a) (framed.2 a) rest
+      cases same
+      rfl
+  | _, @PublicCoin.oracle _ _ _ _ next, observer, framed, ⟨a, pre⟩, ⟨b, pre'⟩, equal => by
+      obtain ⟨rfl, rest⟩ := framed.1 a b _ _ equal
+      have same := encodeFrom_injective next observer.2 framed.2 rest
+      cases same
+      rfl
+  | _, @PublicCoin.challenge _ _ _ next, observer, framed, pre, pre', equal => by
+      rcases pre with ⟨⟩ | ⟨⟨⟩, pre⟩ <;> rcases pre' with ⟨⟩ | ⟨⟨⟩, pre'⟩
+      · rfl
+      · change [] = List.replicate observer.1.width .squeeze ++ encodeFrom next observer.2 pre' at equal
+        have lengths := congrArg List.length equal
+        simp only [List.length_nil, List.length_append, List.length_replicate] at lengths
+        have := framed.1
+        omega
+      · change List.replicate observer.1.width .squeeze ++ encodeFrom next observer.2 pre = [] at equal
+        have lengths := congrArg List.length equal
+        simp only [List.length_nil, List.length_append, List.length_replicate] at lengths
+        have := framed.1
+        omega
+      · have rest := List.append_cancel_left (by exact equal)
+        have same := encodeFrom_injective next observer.2 framed.2 rest
+        cases same
+        rfl
 
 /-- Framing establishes injectivity before permutation, without any claim of hash injectivity. -/
 theorem WireObserver.encode_injective {Statement : Type} {protocol : Statement → Protocol}
@@ -162,7 +444,11 @@ theorem WireObserver.encode_injective {Statement : Type} {protocol : Statement �
     (observer : (statement : Statement) → WireObserver (coin statement))
     (framed : ∀ statement, Framed (coin statement) (observer statement)) :
     Function.Injective (WireObserver.encode observer) := by
-  sorry
+  rintro ⟨statement, pre⟩ ⟨statement', pre'⟩ equal
+  obtain ⟨rfl, equal⟩ := Prod.mk.inj equal
+  have same := encodeFrom_injective (coin statement) (observer statement) (framed statement) equal
+  cases same
+  rfl
 
 end
 end LeanVmSecurity.Compiled

@@ -186,13 +186,49 @@ def Presentation.extractor : {original : Protocol} → (presentation : Presentat
       ⟨(extractor (move challenge)).1, (extractor (move challenge)).2.1,
         next.extractor (shape challenge ▸ (extractor (move challenge)).2.2)⟩
 
+/-- Protocol equality transports the terminal state along its path cast. -/
+theorem terminalState_transport {first second : Protocol} (equal : first = second)
+    {state : KnowledgeState} (extractor : RoundExtractor first.tree state)
+    (path : second.tree.ExecutionPath) :
+    (equal ▸ extractor).terminalState path = extractor.terminalState
+      (cast (congrArg (fun p : Protocol => p.tree.ExecutionPath) equal.symm) path) := by
+  subst second
+  rfl
+
+/-- Protocol equality transports extraction and the corresponding terminal witness together. -/
+theorem extractWitness_transport {first second : Protocol} (equal : first = second)
+    {state : KnowledgeState} (extractor : RoundExtractor first.tree state)
+    (path : second.tree.ExecutionPath)
+    (witness : ((equal ▸ extractor).terminalState path).Witness) :
+    (equal ▸ extractor).extractWitness path witness = extractor.extractWitness
+      (cast (congrArg (fun p : Protocol => p.tree.ExecutionPath) equal.symm) path)
+      (terminalState_transport equal extractor path ▸ witness) := by
+  subst second
+  rfl
+
+/-- Protocol equality preserves the prover implications. -/
+theorem prover_preserving_transport {first second : Protocol} (equal : first = second)
+    {state : KnowledgeState} (extractor : RoundExtractor first.tree state)
+    (preserving : extractor.IsProverPreserving first.roles) :
+    (equal ▸ extractor).IsProverPreserving second.roles := by
+  subst second
+  exact preserving
+
 /-- Pulled-back terminal states are the authored states on the parsed execution. -/
 theorem Presentation.terminalState_eq {original : Protocol} (presentation : Presentation original)
     {state : KnowledgeState} (extractor : RoundExtractor original.tree state)
     (path : presentation.protocol.tree.ExecutionPath) :
     (presentation.extractor extractor).terminalState path =
       extractor.terminalState (presentation.originalPath path) := by
-  sorry
+  induction presentation generalizing state with
+  | done => rfl
+  | sender encode next ih => exact ih path.1 (extractor path.1).2.2 path.2
+  | reveal encode next ih => exact ih (extractor path.1).2.2 path.2
+  | merkle layout next ih => exact ih (extractor path.1).2.2 path.2
+  | grind bits next ih => exact ih extractor path.2
+  | challenge move shape draw next ih =>
+      exact (ih _ path.2).trans
+        (terminalState_transport (shape path.1) (extractor (move path.1)).2.2 _)
 
 /-- Complete pullback extraction uses exactly the composed certificate's backward maps. -/
 theorem Presentation.extractWitness_eq {original : Protocol} (presentation : Presentation original)
@@ -202,7 +238,26 @@ theorem Presentation.extractWitness_eq {original : Protocol} (presentation : Pre
     (presentation.extractor extractor).extractWitness path witness =
       extractor.extractWitness (presentation.originalPath path)
         (presentation.terminalState_eq extractor path ▸ witness) := by
-  sorry
+  induction presentation generalizing state with
+  | done => rfl
+  | sender encode next ih =>
+      exact congrArg (extractor path.1).2.1 (ih path.1 (extractor path.1).2.2 path.2 witness)
+  | reveal encode next ih =>
+      exact congrArg (extractor path.1).2.1 (ih (extractor path.1).2.2 path.2 witness)
+  | merkle layout next ih =>
+      exact congrArg (extractor path.1).2.1 (ih (extractor path.1).2.2 path.2 witness)
+  | grind bits next ih => exact ih extractor path.2 witness
+  | challenge move shape draw next ih =>
+      have first := ih _ path.2 witness
+      have second := extractWitness_transport (shape path.1) (extractor (move path.1)).2.2
+        (next.originalPath path.2) ((next.terminalState_eq _ path.2) ▸ witness)
+      have joined := congrArg (extractor (move path.1)).2.1 (first.trans second)
+      convert joined using 1
+      · rfl
+      · apply congrArg (extractor (move path.1)).2.1
+        apply congrArg (RoundExtractor.extractWitness (extractor (move path.1)).2.2 _)
+        exact eq_of_heq ((eqRec_heq _ _).trans
+          ((eqRec_heq _ _).trans (eqRec_heq _ _)).symm)
 
 /-- A normalized certificate uses uniform public challenges and the unit upper bound for each
 local escape. Standard-model soundness uses the exact CI events rather than these budgets. -/
@@ -214,14 +269,53 @@ def uniformChallenges : {protocol : Protocol} → (coin : PublicCoin protocol) �
   | _, @PublicCoin.challenge Challenge _ _ next =>
       ⟨⟨$ᵗ Challenge, 1⟩, fun _ => uniformChallenges next⟩
 
+/-- Pulling back a presentation preserves each prover knowledge implication. -/
+theorem Presentation.prover_preserving : {original : Protocol} →
+    (presentation : Presentation original) → {state : KnowledgeState} →
+    (extractor : RoundExtractor original.tree state) →
+    extractor.IsProverPreserving original.roles →
+    (presentation.extractor extractor).IsProverPreserving presentation.protocol.roles
+  | _, .done, _, _, _ => trivial
+  | _, @Presentation.sender _ _ _ _ next, _, extractor, preserving =>
+      ⟨preserving.1, fun move => (next move).prover_preserving _ (preserving.2 move)⟩
+  | _, @Presentation.reveal _ _ _ _ _ next, _, extractor, preserving =>
+      ⟨fun message _ => preserving.1 message, fun message =>
+        next.prover_preserving _ (preserving.2 message)⟩
+  | _, @Presentation.merkle _ _ _ _ _ next, _, extractor, preserving =>
+      ⟨preserving.1, fun message => next.prover_preserving _ (preserving.2 message)⟩
+  | _, .grind _ next, _, extractor, preserving =>
+      ⟨fun _ _ _ known => known, fun _ => next.prover_preserving extractor preserving⟩
+  | _, @Presentation.challenge _ _ _ _ _ move shape _ next, _, extractor, preserving => by
+      constructor
+      · intro challenge impossible
+        cases impossible
+      · intro challenge
+        exact next.prover_preserving _
+          (prover_preserving_transport (shape challenge) _ (preserving.2 (move challenge)))
+
+/-- The probability of each uniform local escape is at most one. -/
+theorem uniformChallenges_bound : {protocol : Protocol} → (coin : PublicCoin protocol) →
+    {state : KnowledgeState} → (extractor : RoundExtractor protocol.tree state) →
+    extractor.IsLocallyBounded protocol.roles (uniformChallenges coin)
+  | _, .done, _, _ => trivial
+  | _, @PublicCoin.sender _ _ _ next, _, extractor => fun move =>
+      uniformChallenges_bound (next move) (extractor move).2.2
+  | _, @PublicCoin.oracle _ _ _ _ next, _, extractor => fun message =>
+      uniformChallenges_bound next (extractor message).2.2
+  | _, @PublicCoin.challenge _ _ _ next, _, extractor => by
+      refine ⟨?_, fun challenge => uniformChallenges_bound next (extractor challenge).2.2⟩
+      rw [_root_.RoundByRound.GameFamily.isBounded_iff]
+      intro round context
+      exact prEvent_le_one _
+
 /-- Normalization preserves prover knowledge and bounds every uniform local escape by one. -/
 def Presentation.certificate {original : Protocol} (presentation : Presentation original)
     {state : KnowledgeState} (certificate : KnowledgeCertificate original.tree original.roles state) :
     KnowledgeCertificate presentation.protocol.tree presentation.protocol.roles state where
   extractor := presentation.extractor certificate.extractor
   challenges := uniformChallenges presentation.coin
-  prover_preserving := by sorry
-  local_bound := by sorry
+  prover_preserving := presentation.prover_preserving _ certificate.prover_preserving
+  local_bound := uniformChallenges_bound presentation.coin _
 
 /-- Presentations compose along the same constant-shape append as the authored certificates. -/
 def Presentation.append {first second : Protocol} (presentation : Presentation first)

@@ -10,10 +10,11 @@ public import LeanVmSecurity.Compiled.Presentation
 announced query lists are checked against the WHIR path, and authentication hints are not
 absorbed into the challenge table. Public setup and the statement are fixed before a proof. -/
 
+set_option Elab.async false
 set_option smartUnfolding false
 set_option backward.isDefEq.respectTransparency false
 set_option maxRecDepth 8192
-set_option maxHeartbeats 1600000
+set_option maxHeartbeats 200000
 
 @[expose] public section
 namespace LeanVmSecurity.Compiled
@@ -152,12 +153,122 @@ where
       ((extensionLayout rest).height, (extensionLayout rest).rowWords,
         (extensionLayout rest).leafWords) :: later rest
 
+/-- A presentation has a fixed list of Merkle shapes along every public branch. -/
+def Presentation.HasShapes : {original : Protocol} → Presentation original →
+    List (ℕ × ℕ × ℕ) → Prop
+  | _, .done, shapes => shapes = []
+  | _, @Presentation.sender _ _ _ _ next, shapes => ∀ move, (next move).HasShapes shapes
+  | _, @Presentation.reveal _ _ _ _ _ next, shapes => next.HasShapes shapes
+  | _, @Presentation.merkle _ _ _ _ layout next, shapes =>
+      ∃ tail, shapes = (layout.height, layout.rowWords, layout.leafWords) :: tail ∧ next.HasShapes tail
+  | _, .grind _ next, shapes => next.HasShapes shapes
+  | _, @Presentation.challenge _ _ _ _ _ _ _ _ next, shapes => next.HasShapes shapes
+
+/-- A fixed shape profile is preserved when presentations are appended. -/
+theorem Presentation.HasShapes.append {first second : Protocol}
+    (presentation : Presentation first) (suffix : Presentation second)
+    {before after : List (ℕ × ℕ × ℕ)} (head : presentation.HasShapes before)
+    (tail : suffix.HasShapes after) : (presentation.append suffix).HasShapes (before ++ after) := by
+  induction presentation generalizing before with
+  | done => exact head ▸ tail
+  | sender encode next ih => exact fun move => ih move (head move)
+  | reveal encode next ih => exact ih head
+  | merkle layout next ih =>
+      obtain ⟨rest, rfl, shapes⟩ := head
+      exact ⟨rest ++ after, rfl, ih shapes⟩
+  | grind bits next ih => exact ih head
+  | challenge move shape draw next ih => exact ih head
+
+/-- Reading commitments realizes a presentation's fixed shape profile. -/
+theorem Presentation.HasShapes.trees {original : Protocol} (presentation : Presentation original)
+    {shapes : List (ℕ × ℕ × ℕ)} (fixed : presentation.HasShapes shapes)
+    (path : (compile Commit.Digest presentation.coin).tree.ExecutionPath)
+    (openings : Openings) (offset : ℕ) :
+    ((presentation.trees path openings offset).map
+      (fun tree => (tree.height, tree.rowWords, tree.leafWords))) = shapes := by
+  induction presentation generalizing shapes offset with
+  | done => exact fixed.symm
+  | sender encode next ih => exact ih path.1 (fixed path.1) path.2 offset
+  | reveal encode next ih => exact ih fixed path.2 offset
+  | merkle layout next ih =>
+      obtain ⟨rest, rfl, shapes⟩ := fixed
+      exact congrArg (List.cons (layout.height, layout.rowWords, layout.leafWords))
+        (ih shapes path.2 (offset + 1))
+  | grind bits next ih => exact ih fixed path.2 offset
+  | challenge move shape draw next ih => exact ih fixed path.2 offset
+
+/-- Public scalar-round blocks introduce no additional commitments. -/
+theorem whirRounds_shapes {tail : Protocol} (suffix : Presentation tail)
+    {shapes : List (ℕ × ℕ × ℕ)} (fixed : suffix.HasShapes shapes) (rounds : ℕ) :
+    (whirRounds suffix rounds).HasShapes shapes := by
+  induction rounds with
+  | zero => exact fixed
+  | succ rounds ih => exact fun _ => ih
+
+/-- The outer proof reveals coefficients and introduces no Merkle word. -/
+theorem outerPresentation_shapes (prog : Semantics.Program) (layout : LeanVmSecurity.Protocol.Layout)
+    (packs : ℕ) : (outerPresentation prog layout packs).HasShapes [] := by
+  have rounds {tail : Protocol} (suffix : Presentation tail) (h : suffix.HasShapes [])
+      (degree count : ℕ) : (grandRounds degree suffix count).HasShapes [] := by
+    induction count with
+    | zero => exact h
+    | succ count ih => exact ih
+  have interpolate {tail : Protocol} (suffix : Presentation tail) (h : suffix.HasShapes [])
+      (count : ℕ) : (interpolation suffix count).HasShapes [] := by
+    induction count with
+    | zero => exact h
+    | succ count ih => exact ih
+  have product {tail : Protocol} (suffix : Presentation tail) (h : suffix.HasShapes [])
+      (layers : List ℕ) (used : ℕ) : (grandProduct suffix layers used).HasShapes [] := by
+    induction layers generalizing used with
+    | nil => exact h
+    | cons lanes rest ih => exact rounds _ (fun _ => interpolate _ (ih _) lanes) _ _
+  have bus : (busPresentation prog layout).HasShapes [] :=
+    fun _ => product _ (fun _ => rfl) _ _
+  have tableRounds (count : ℕ) : (tableRounds count).HasShapes [] := by
+    induction count with
+    | zero => exact fun _ => rfl
+    | succ count ih => exact ih
+  have gkr (steps : List Keccak.Gkr.WireStep) : (gkrPresentation steps).HasShapes [] := by
+    induction steps with
+    | nil => rfl
+    | cons step rest ih => cases step with
+      | message _ => exact fun _ => ih
+      | challenge _ => exact ih
+  have ring (count : ℕ) : (ringPresentation count).HasShapes [] := by
+    induction count with
+    | zero => rfl
+    | succ count ih => exact ih
+  have first := Presentation.HasShapes.append (busPresentation prog layout)
+    (tablePresentation layout) bus (tableRounds layout.maxHeight)
+  have second := Presentation.HasShapes.append
+    ((busPresentation prog layout).append (tablePresentation layout))
+    (.challenge (rest := fun _ : E => Protocol.done) id (fun _ => rfl) scalarDraw .done) first rfl
+  have third := Presentation.HasShapes.append
+    (((busPresentation prog layout).append (tablePresentation layout)).append
+      (.challenge (rest := fun _ : E => Protocol.done) id (fun _ => rfl) scalarDraw .done))
+    (gkrPresentation (Compose.gkrSteps packs)) second (gkr _)
+  exact Presentation.HasShapes.append _ (ringPresentation 6) third (ring 6)
+
+/-- WHIR commits precisely its successor encoded words, in schedule order. -/
+theorem whirPresentation_shapes {n : ℕ} (schedule : Whir.Schedule K n) :
+    (whirPresentation schedule).HasShapes (treeShapes.later schedule) := by
+  induction schedule with
+  | last lanes tail encoding queries =>
+      apply whirRounds_shapes
+      exact fun _ => whirRounds_shapes .done rfl tail
+  | more lanes encoding queries rest ih =>
+      apply whirRounds_shapes
+      exact ⟨_, rfl, fun _ => ih⟩
+
 /-- Commitment occurrences on every path have exactly the fixed schedule's tree shapes. -/
 theorem trees_shapes {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
     (params : Compose.Parameters prog input M p) (proof : Proof params) :
     (trees params proof).map (fun tree => (tree.height, tree.rowWords, tree.leafWords)) =
       treeShapes params.schedule := by
-  sorry
+  apply Presentation.HasShapes.trees
+  exact ⟨_, rfl, (outerPresentation_shapes prog params.layout p).append _ _
+    (whirPresentation_shapes params.schedule)⟩
 
 /-- One same-coins wire adversary for an explicitly indexed commitment occurrence. -/
 def merkleAdversary {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
@@ -238,7 +349,40 @@ theorem disagreement_bound {prog : Semantics.Program} {input : Semantics.PublicI
     (params : Compose.Parameters prog input M p) {Coins : Type} [SampleableType Coins]
     (A : Coins → Proof params) (X : ExtractorMap Coins (List K) Commit.Digest) :
     Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[Disagree params A X c] ≤ merkleError params A X := by
-  sorry
+  classical
+  let slots := Finset.univ (α := Fin (treeShapes params.schedule).length)
+  calc
+    _ ≤ ∑ slot ∈ slots, Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[
+        let shape := (treeShapes params.schedule)[slot]
+        Commit.Disagree shape.1 shape.2.1 shape.2.2 (merkleAdversary params A slot) X c] := by
+      refine (prEvent_mono ($ᵗ Coins : ProbComp Coins) _ _ ?_).trans
+        (prEvent_exists_finset_le slots ($ᵗ Coins : ProbComp Coins)
+          (fun slot c => let shape := (treeShapes params.schedule)[slot]
+            Commit.Disagree shape.1 shape.2.1 shape.2.2 (merkleAdversary params A slot) X c))
+      intro c disagree
+      obtain ⟨slot, failure⟩ := disagree
+      exact ⟨slot, Finset.mem_univ slot, failure⟩
+    _ ≤ ∑ slot ∈ slots, ∑ v ∈ MixedMerkleTree.Knowledge.positions
+        ((treeShapes params.schedule)[slot]).1 0 (fun _ => false),
+        nodeFail Commit.answer (nodeAdversary params A X (slot, v))
+          (X (nodeAdversary params A X (slot, v))) :=
+      Finset.sum_le_sum fun slot _ => Commit.disagreement_bound
+        ((treeShapes params.schedule)[slot]).1 ((treeShapes params.schedule)[slot]).2.1
+        ((treeShapes params.schedule)[slot]).2.2 (merkleAdversary params A slot) X
+    _ = merkleError params A X := by
+      unfold merkleError merklePositions
+      rw [Finset.sum_biUnion]
+      · apply Finset.sum_congr rfl
+        intro slot _
+        rw [Finset.sum_image]
+        intro a _ b _ equal
+        exact (Prod.mk.inj equal).2
+      · intro a _ b _ different
+        apply Finset.disjoint_left.mpr
+        intro position ha hb
+        obtain ⟨va, _, rfl⟩ := Finset.mem_image.mp ha
+        obtain ⟨vb, _, equal⟩ := Finset.mem_image.mp hb
+        exact different (Prod.mk.inj equal).1.symm
 
 end
 end LeanVmSecurity.Compiled

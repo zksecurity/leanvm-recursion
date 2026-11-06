@@ -1,0 +1,479 @@
+/-
+Copyright (c) 2026 zkSecurity.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
+module
+
+public import LeanVmSecurity.Compiled.Protocol
+
+/-! Authentication preserves the exact sampled-column observations of the composed verifier. -/
+
+set_option Elab.async false
+set_option smartUnfolding false
+set_option backward.isDefEq.respectTransparency false
+set_option maxRecDepth 8192
+set_option maxHeartbeats 200000
+
+@[expose] public section
+namespace LeanVmSecurity.Compiled
+
+open LeanVmSecurity.Field LeanVmSecurity.Protocol
+open Interaction Interaction.Oracle Interaction.Oracle.Security
+open StandardBcs
+
+noncomputable section
+
+/-- Parse the typed compiled path with a chosen complete leaf image at each commitment. -/
+def Presentation.reconstruct : {original : Protocol} → (presentation : Presentation original) →
+    (compile Commit.Digest presentation.coin).tree.ExecutionPath → Openings →
+    (ℕ → TreeOpening → ℕ → List K) → ℕ → original.tree.ExecutionPath
+  | _, .done, _, _, _, _ => PUnit.unit
+  | _, @Presentation.sender _ _ _ _ next, path, openings, leaves, slot =>
+      ⟨path.1, (next path.1).reconstruct path.2 openings leaves slot⟩
+  | _, @Presentation.reveal _ _ _ _ _ next, path, openings, leaves, slot =>
+      ⟨path.1, next.reconstruct path.2 openings leaves slot⟩
+  | _, @Presentation.merkle _ _ _ _ layout next, path, openings, leaves, slot =>
+      ⟨layout.decode (leaves slot
+        ⟨path.1, layout.height, layout.rowWords, layout.leafWords, openingAt openings slot⟩),
+        next.reconstruct path.2 openings leaves (slot + 1)⟩
+  | _, .grind _ next, path, openings, leaves, slot => next.reconstruct path.2 openings leaves slot
+  | _, @Presentation.challenge _ _ _ _ _ move shape _ next, path, openings, leaves, slot =>
+      ⟨move path.1, cast (congrArg (fun p : Protocol => p.tree.ExecutionPath)
+        (shape path.1).symm) (next.reconstruct path.2 openings leaves slot)⟩
+
+/-- The Merkle message extractor's parsed path is leaf-image reconstruction. -/
+theorem Presentation.reconstruct_messages {original : Protocol} (presentation : Presentation original)
+    (path : (compile Commit.Digest presentation.coin).tree.ExecutionPath) (openings : Openings)
+    (leaves : ℕ → ℕ → List K) (slot : ℕ) :
+    presentation.originalPath (StandardBcs.extractedPath presentation.coin path
+      (presentation.messages path leaves slot)) =
+      presentation.reconstruct path openings (fun index _ => leaves index) slot := by
+  induction presentation generalizing slot with
+  | done => rfl
+  | sender encode next ih =>
+      exact congrArg (Sigma.mk path.1) (ih path.1 path.2 slot)
+  | reveal encode next ih =>
+      exact congrArg (Sigma.mk path.1) (ih path.2 slot)
+  | merkle layout next ih =>
+      exact congrArg (Sigma.mk _) (ih path.2 (slot + 1))
+  | grind bits next ih => exact ih path.2 slot
+  | challenge move shape draw next ih =>
+      exact congrArg (Sigma.mk (move path.1)) (congrArg
+        (cast (congrArg (fun p : Protocol => p.tree.ExecutionPath) (shape path.1).symm))
+        (ih path.2 slot))
+
+/-- The opening-based parsed path is reconstruction from the expanded authentication batches. -/
+theorem Presentation.reconstruct_opened {original : Protocol} (presentation : Presentation original)
+    (path : (compile Commit.Digest presentation.coin).tree.ExecutionPath) (openings : Openings)
+    (slot : ℕ) :
+    presentation.originalPath (StandardBcs.extractedPath presentation.coin path
+      (presentation.openedMessages path openings slot)) =
+      presentation.reconstruct path openings (fun _ tree => tree.openedLeaves) slot := by
+  induction presentation generalizing slot with
+  | done => rfl
+  | sender encode next ih =>
+      exact congrArg (Sigma.mk path.1) (ih path.1 path.2 slot)
+  | reveal encode next ih =>
+      exact congrArg (Sigma.mk path.1) (ih path.2 slot)
+  | merkle layout next ih =>
+      exact congrArg (Sigma.mk _) (ih path.2 (slot + 1))
+  | grind bits next ih => exact ih path.2 slot
+  | challenge move shape draw next ih =>
+      exact congrArg (Sigma.mk (move path.1)) (congrArg
+        (cast (congrArg (fun p : Protocol => p.tree.ExecutionPath) (shape path.1).symm))
+        (ih path.2 slot))
+
+/-- Splitting an appended path commutes with protocol equality on its prefix. -/
+theorem splitPath_transport {first next : Protocol} (equal : first = next) (second : Protocol)
+    (path : (Compose.appendProtocol next second).tree.ExecutionPath) :
+    Compose.splitPath first second (cast (congrArg (fun p : Protocol => p.tree.ExecutionPath)
+      (congrArg (fun p => Compose.appendProtocol p second) equal).symm) path) =
+      (cast (congrArg (fun p : Protocol => p.tree.ExecutionPath) equal.symm)
+        (Compose.splitPath next second path).1, (Compose.splitPath next second path).2) := by
+  subst next
+  rfl
+
+/-- A prefix without Merkle words has the same public parse for every choice of leaf images. -/
+theorem Presentation.append_split {first second : Protocol} (presentation : Presentation first)
+    (suffix : Presentation second) (empty : presentation.HasShapes [])
+    (path : (compile Commit.Digest (presentation.append suffix).coin).tree.ExecutionPath)
+    (openings : Openings) (slot : ℕ) :
+    ∃ head : first.tree.ExecutionPath,
+      ∃ tail : (compile Commit.Digest suffix.coin).tree.ExecutionPath,
+        (presentation.append suffix).trees path openings slot = suffix.trees tail openings slot ∧
+        ∀ leaves, Compose.splitPath first second
+          ((presentation.append suffix).reconstruct path openings leaves slot) =
+            (head, suffix.reconstruct tail openings leaves slot) := by
+  induction presentation generalizing slot with
+  | done => exact ⟨PUnit.unit, path, rfl, fun _ => rfl⟩
+  | @sender Moves inst rest encode next ih =>
+      obtain ⟨head, tail, trees, parsed⟩ := ih path.1 (empty path.1) path.2 slot
+      refine ⟨⟨path.1, head⟩, tail, trees, fun leaves => ?_⟩
+      exact congrArg (fun pair : (rest path.1).tree.ExecutionPath × second.tree.ExecutionPath =>
+        ((Sigma.mk path.1 pair.1 : (Protocol.public .sender Moves rest).tree.ExecutionPath), pair.2)) (parsed leaves)
+  | @reveal Messages inst interface rest encode next ih =>
+      obtain ⟨head, tail, trees, parsed⟩ := ih empty path.2 slot
+      refine ⟨⟨path.1, head⟩, tail, trees, fun leaves => ?_⟩
+      exact congrArg (fun pair : rest.tree.ExecutionPath × second.tree.ExecutionPath =>
+        ((Sigma.mk path.1 pair.1 : (Protocol.oracleWith Messages interface rest).tree.ExecutionPath), pair.2))
+        (parsed leaves)
+  | merkle layout next ih => obtain ⟨rest, impossible, _⟩ := empty; cases impossible
+  | grind bits next ih => exact ih empty path.2 slot
+  | @challenge Challenge Moves inst rest tailProtocol move shape draw next ih =>
+      obtain ⟨head, tail, trees, parsed⟩ := ih empty path.2 slot
+      refine ⟨⟨move path.1, cast (congrArg (fun p : Protocol => p.tree.ExecutionPath)
+        (shape path.1).symm) head⟩, tail, trees, fun leaves => ?_⟩
+      have transported := splitPath_transport (shape path.1) second
+        ((next.append suffix).reconstruct path.2 openings leaves slot)
+      have same := transported.trans (congrArg (fun pair =>
+        (cast (congrArg (fun p : Protocol => p.tree.ExecutionPath) (shape path.1).symm)
+          pair.1, pair.2)) (parsed leaves))
+      exact congrArg (fun pair : (rest (move path.1)).tree.ExecutionPath × second.tree.ExecutionPath =>
+        ((Sigma.mk (move path.1) pair.1 : (Protocol.public .receiver Moves rest).tree.ExecutionPath), pair.2)) same
+
+
+/-- A presentation without Merkle words is independent of the reconstructed leaf images. -/
+theorem Presentation.reconstruct_eq_of_no_merkle {original : Protocol}
+    (presentation : Presentation original) (empty : presentation.HasShapes [])
+    (path : (compile Commit.Digest presentation.coin).tree.ExecutionPath) (openings : Openings)
+    (first second : ℕ → TreeOpening → ℕ → List K) (slot : ℕ) :
+    presentation.reconstruct path openings first slot =
+      presentation.reconstruct path openings second slot := by
+  induction presentation generalizing slot with
+  | done => rfl
+  | sender encode next ih => exact congrArg (Sigma.mk path.1) (ih path.1 (empty path.1) path.2 slot)
+  | reveal encode next ih => exact congrArg (Sigma.mk path.1) (ih empty path.2 slot)
+  | merkle layout next ih => obtain ⟨rest, impossible, _⟩ := empty; cases impossible
+  | grind bits next ih => exact ih empty path.2 slot
+  | challenge move shape draw next ih =>
+      exact congrArg (Sigma.mk (move path.1))
+        (congrArg (cast (congrArg (fun p : Protocol => p.tree.ExecutionPath) (shape path.1).symm))
+        (ih empty path.2 slot))
+
+/-- Parsing scalar rounds exposes a leaf-independent prefix and the compiled suffix. -/
+theorem whirRounds_split {rest : Protocol} (suffix : Presentation rest) (rounds : ℕ)
+    (path : (compile Commit.Digest (whirRounds suffix rounds).coin).tree.ExecutionPath)
+    (openings : Openings) (slot : ℕ) :
+    ∃ tail : (compile Commit.Digest suffix.coin).tree.ExecutionPath,
+      ∃ prepare : E → E × (Fin rounds → E) × Bool,
+        (whirRounds suffix rounds).trees path openings slot = suffix.trees tail openings slot ∧
+        ∀ leaves current, Whir.readRounds rest rounds current
+          ((whirRounds suffix rounds).reconstruct path openings leaves slot) =
+            ((prepare current).1, (prepare current).2.1, (prepare current).2.2,
+              suffix.reconstruct tail openings leaves slot) := by
+  induction rounds with
+  | zero => exact ⟨path, fun current => (current, Fin.elim0, true), rfl, fun _ _ => rfl⟩
+  | succ rounds ih =>
+      obtain ⟨tail, prepare, trees, parsed⟩ := ih path.2.2
+      refine ⟨tail, (fun current =>
+        let result := prepare (Whir.evalQuadratic path.1 path.2.1)
+        (result.1, Fin.cons (α := fun _ => E) path.2.1 result.2.1,
+          decide (Whir.evalQuadratic path.1 0 + Whir.evalQuadratic path.1 1 = current) && result.2.2)),
+        trees, ?_⟩
+      intro leaves current
+      exact congrArg (fun result : E × (Fin rounds → E) × Bool × rest.tree.ExecutionPath =>
+        (result.1, Fin.cons (α := fun _ => E) path.2.1 result.2.1,
+          decide (Whir.evalQuadratic path.1 0 + Whir.evalQuadratic path.1 1 = current) && result.2.2.1,
+          result.2.2.2)) (parsed leaves (Whir.evalQuadratic path.1 path.2.1))
+
+
+/-- The sumcheck parser's challenges and suffix do not depend on its initial running value. -/
+theorem readRounds_public (rest : Protocol) (rounds : ℕ) (first second : E)
+    (path : (Whir.scalarRounds E rounds rest).tree.ExecutionPath) :
+    (Whir.readRounds rest rounds first path).2.1 = (Whir.readRounds rest rounds second path).2.1 ∧
+      (Whir.readRounds rest rounds first path).2.2.2 =
+        (Whir.readRounds rest rounds second path).2.2.2 := by
+  cases rounds <;> exact ⟨rfl, rfl⟩
+
+/-- A folded oracle value at one column depends only on the complete rows of that column. -/
+theorem foldWord_congr {lanes columns : ℕ} (first second : Whir.Word E lanes columns)
+    (point : Fin lanes → E) (column : Fin columns)
+    (same : ∀ row, first column row = second column row) :
+    Whir.foldWord first point column = Whir.foldWord second point column := by
+  exact congrArg (fun rows => Whir.mle rows point) (funext same)
+
+/-- The base-field leaf decoder preserves equality of the entire sampled leaf image. -/
+theorem baseLayout_congr {n : ℕ} (schedule : Whir.Schedule K n)
+    (first second : ℕ → List K) (column : Fin schedule.columns)
+    (same : first column.val = second column.val) (row : Whir.Cube schedule.lanes) :
+    (baseLayout schedule).decode first column row = (baseLayout schedule).decode second column row := by
+  change (first column.val).getD _ 0 = (second column.val).getD _ 0
+  rw [same]
+
+/-- The extension-field leaf decoder preserves equality of all three limbs of every row. -/
+theorem extensionLayout_congr {n : ℕ} (schedule : Whir.Schedule K n)
+    (first second : ℕ → List K) (column : Fin schedule.columns)
+    (same : first column.val = second column.val) (row : Whir.Cube schedule.lanes) :
+    (extensionLayout schedule).decode first column row =
+      (extensionLayout schedule).decode second column row := by
+  change E.ofLimbs ((first column.val).getD _ 0) ((first column.val).getD _ 0)
+    ((first column.val).getD _ 0) = _
+  rw [same]
+  rfl
+
+/-- An accepted batch without disagreement returns the extractor's leaf at every named query. -/
+theorem TreeOpening.openedLeaves_eq_extracted {Coins : Type} (A : Commit.Adversary Coins)
+    (X : MixedMerkleTree.Knowledge.ExtractorMap Coins (List K) Commit.Digest)
+    (tree : TreeOpening) (c : Coins)
+    (output : A c = (tree.root, tree.opening.queries, tree.opening.batch))
+    (accepted : tree.accepts)
+    (agreement : ¬ Commit.Disagree tree.height tree.rowWords tree.leafWords A X c)
+    (index : ℕ) (queried : index ∈ tree.opening.queries) :
+    tree.openedLeaves index = MixedMerkleTree.Knowledge.extractedLeaves Commit.hashLeaf
+      Commit.compress [] tree.height 0 (fun _ => false)
+      (Commit.mixedAdversary tree.height tree.rowWords tree.leafWords A) X c index := by
+  change Commit.accepts tree.height tree.rowWords tree.leafWords tree.opening.queries
+    tree.opening.batch tree.root = true at accepted
+  cases expanded : Commit.expand tree.height tree.rowWords tree.leafWords
+      tree.opening.queries tree.opening.batch with
+  | none =>
+      simp only [Commit.accepts, expanded] at accepted
+      cases accepted
+  | some pair =>
+      obtain ⟨digest, paths⟩ := pair
+      have same : digest = tree.root := by
+        simpa only [Commit.accepts, expanded, beq_iff_eq] using accepted
+      subst digest
+      have indices := (Commit.accepted_openings_verify _ _ _ _ _ _ paths expanded).1
+      obtain ⟨path, member, position⟩ := List.mem_map.mp (indices.symm ▸ queried)
+      have found : (paths.find? (fun p => p.index == index)).isSome :=
+        List.find?_isSome.mpr ⟨path, member, beq_iff_eq.mpr position⟩
+      obtain ⟨selected, selected_eq⟩ := Option.isSome_iff_exists.mp found
+      have selected_mem := List.mem_of_find?_eq_some selected_eq
+      have selected_pred : (selected.index == index) = true := List.find?_some (p := fun p : Commit.Path => p.index == index) (a := selected) selected_eq
+      have selected_index : selected.index = index := beq_iff_eq.mp selected_pred
+      have leaf : selected.leaf = MixedMerkleTree.Knowledge.extractedLeaves Commit.hashLeaf
+          Commit.compress [] tree.height 0 (fun _ => false)
+          (Commit.mixedAdversary tree.height tree.rowWords tree.leafWords A) X c selected.index := by
+        by_contra different
+        apply agreement
+        refine ⟨?_, selected.toMixed, ?_, different⟩
+        · simpa only [output] using accepted
+        · simpa only [Commit.mixedAdversary, output, expanded] using
+            List.mem_map.mpr ⟨selected, selected_mem, rfl⟩
+      simpa only [TreeOpening.openedLeaves, expanded, selected_eq, Option.map_some,
+        Option.getD_some, selected_index] using leaf
+
+/-- Each commitment reads the authentication batch at its exact sequential offset. -/
+theorem Presentation.trees_openingAt {original : Protocol} (presentation : Presentation original)
+    (path : (compile Commit.Digest presentation.coin).tree.ExecutionPath) (openings : Openings)
+    (offset index : ℕ) (bound : index < (presentation.trees path openings offset).length) :
+    ((presentation.trees path openings offset)[index]).opening = openingAt openings (offset + index) := by
+  induction presentation generalizing offset index with
+  | done => cases bound
+  | sender encode next ih => exact ih path.1 path.2 offset index bound
+  | reveal encode next ih => exact ih path.2 offset index bound
+  | merkle layout next ih =>
+      cases index with
+      | zero => rfl
+      | succ index =>
+          have tailBound : index < (next.trees path.2 openings (offset + 1)).length :=
+            Nat.lt_of_succ_lt_succ bound
+          have tail := ih path.2 (offset + 1) index tailBound
+          change ((next.trees path.2 openings (offset + 1))[index]'tailBound).opening =
+            openingAt openings (offset + (index + 1))
+          rw [show offset + (index + 1) = offset + 1 + index by omega]
+          exact tail
+  | grind bits next ih => exact ih path.2 offset index bound
+  | challenge move shape draw next ih => exact ih path.2 offset index bound
+
+/-- An exact batch count identifies the supplied batches with the commitment list's batches. -/
+theorem trees_openings {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
+    (params : Compose.Parameters prog input M p) (proof : Proof params)
+    (length : proof.2.2.length = (trees params proof).length) :
+    (trees params proof).map TreeOpening.opening = proof.2.2 := by
+  apply List.ext_getElem
+  · exact (List.length_map _).trans length.symm
+  · intro index left right
+    rw [List.getElem_map]
+    have indexBound : index < (trees params proof).length := by
+      simpa only [List.length_map] using left
+    have actual := (presentation params).trees_openingAt proof.2.1 proof.2.2 0 index indexBound
+    change ((presentation params).trees proof.2.1 proof.2.2 0)[index].opening = _
+    rw [actual]
+    simp only [openingAt, Nat.zero_add, List.getElem?_eq_getElem right, Option.getD_some]
+
+/-- Each listed tree's sampled columns agree under two complete leaf-image assignments. -/
+def LeafAgreement (first second : ℕ → TreeOpening → ℕ → List K) : ℕ → List TreeOpening → Prop
+  | _, [] => True
+  | slot, tree :: rest =>
+      (∀ index ∈ tree.opening.queries, first slot tree index = second slot tree index) ∧
+        LeafAgreement first second (slot + 1) rest
+
+/-- Pointwise agreement at sequential tree indices gives the recursive agreement invariant. -/
+theorem LeafAgreement.of_forall (first second : ℕ → TreeOpening → ℕ → List K)
+    (trees : List TreeOpening) (offset : ℕ)
+    (agree : ∀ index (bound : index < trees.length), ∀ query ∈ trees[index].opening.queries,
+      first (offset + index) trees[index] query = second (offset + index) trees[index] query) :
+    LeafAgreement first second offset trees := by
+  induction trees generalizing offset with
+  | nil => trivial
+  | cons tree rest ih =>
+      refine ⟨agree 0 (Nat.zero_lt_succ _), ih (offset + 1) ?_⟩
+      intro index bound query member
+      have result := agree (index + 1) (Nat.succ_lt_succ bound) query member
+      simpa only [List.getElem_cons_succ, Nat.add_assoc, Nat.add_left_comm, Nat.add_comm] using result
+
+/-- Accepted non-disagreeing batches agree with the Merkle extractor at every supplied column. -/
+theorem leafAgreement {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
+    (params : Compose.Parameters prog input M p) {Coins : Type} (A : Coins → Proof params)
+    (X : MixedMerkleTree.Knowledge.ExtractorMap Coins (List K) Commit.Digest) (c : Coins)
+    (accepted : openingAccept params (A c)) (agreement : ¬ Disagree params A X c) :
+    LeafAgreement (fun _ tree => tree.openedLeaves)
+      (fun index _ => if bound : index < (treeShapes params.schedule).length then
+        merkleLeaves params A X ⟨index, bound⟩ c else fun _ => []) 0 (trees params (A c)) := by
+  apply LeafAgreement.of_forall
+  intro index bound query queried
+  have shapes := trees_shapes params (A c)
+  have lengths := congrArg List.length shapes
+  simp only [List.length_map] at lengths
+  have shapeBound : index < (treeShapes params.schedule).length := lengths ▸ bound
+  let slot : Fin (treeShapes params.schedule).length := ⟨index, shapeBound⟩
+  let tree := (trees params (A c))[index]
+  have shape : (tree.height, tree.rowWords, tree.leafWords) = (treeShapes params.schedule)[slot] := by
+    have eq := congrArg (fun xs : List (ℕ × ℕ × ℕ) => xs[index]?.getD (0, 0, 0)) shapes
+    simp only [List.getElem?_map, List.getElem?_eq_getElem bound,
+      List.getElem?_eq_getElem shapeBound, Option.map_some, Option.getD_some] at eq
+    exact eq
+  have height := congrArg Prod.fst shape
+  have row := congrArg (fun s => s.2.1) shape
+  have leaf := congrArg (fun s => s.2.2) shape
+  have output : merkleAdversary params A slot c = (tree.root, tree.opening.queries, tree.opening.batch) := by
+    simp only [merkleAdversary, slot, List.getElem?_eq_getElem bound, Option.getD_some, tree]
+  have per := tree.openedLeaves_eq_extracted (merkleAdversary params A slot) X c output
+    (accepted.2.2.2 tree (List.getElem_mem bound)) (fun bad => agreement ⟨slot, by
+      simpa only [← height, ← row, ← leaf] using bad⟩) query queried
+  simp only [Nat.zero_add]
+  change tree.openedLeaves query = (if h : index < (treeShapes params.schedule).length then
+    merkleLeaves params A X ⟨index, h⟩ c else fun _ => []) query
+  rw [dite_eq_left shapeBound]
+  change tree.openedLeaves query = merkleLeaves params A X slot c query
+  unfold merkleLeaves
+  rw [← height, ← row, ← leaf]
+  exact per
+
+set_option maxHeartbeats 1600000
+
+/-- WHIR acceptance depends on complete rows only at the authenticated sampled columns. -/
+theorem whir_accepts_congr {n : ℕ} (schedule : Whir.Schedule K n)
+    (path : (compile Commit.Digest (whirPresentation schedule).coin).tree.ExecutionPath)
+    (openings : Openings) (first second : ℕ → TreeOpening → ℕ → List K) (slot : ℕ)
+    (word₁ word₂ : Whir.oracleMessage E schedule) (claims : List (Whir.Claim E n))
+    (headQueries : List ℕ)
+    (queryLists : headQueries :: ((whirPresentation schedule).trees path openings slot).map
+      (fun tree => tree.opening.queries) = whirQueries schedule
+        ((whirPresentation schedule).reconstruct path openings first slot))
+    (headAgreement : ∀ column : Fin schedule.columns, column.val ∈ headQueries →
+      ∀ row, word₁ column row = word₂ column row)
+    (agreement : LeafAgreement first second slot
+      ((whirPresentation schedule).trees path openings slot)) :
+    Whir.accepts (algebraMap K E) schedule word₁ claims
+      ((whirPresentation schedule).reconstruct path openings first slot) =
+    Whir.accepts (algebraMap K E) schedule word₂ claims
+      ((whirPresentation schedule).reconstruct path openings second slot) := by
+  induction schedule generalizing slot headQueries with
+  | last lanes tail encoding queries =>
+      let suffix : Presentation (Whir.transition E (.last lanes tail encoding queries)) :=
+        .sender (fun table => fieldEvents fun i : Fin (2 ^ tail) =>
+          table (fun bit => i.val.testBit bit.val)) (fun _ =>
+            .grind 17 (.challenge id (fun _ => rfl) (queryDraw queries (tail + encoding.rate))
+              (.challenge id (fun _ => rfl) scalarDraw (whirRounds .done tail))))
+      obtain ⟨after, prepare, _, parsed⟩ := whirRounds_split suffix lanes path.2 openings slot
+      let current := (Whir.batch claims path.1).value
+      let round := prepare current
+      let xs : Fin queries → encoding.Columns := after.2.2.1
+      have queries_eq : headQueries = List.ofFn (fun i : Fin queries => (xs i).val) := by
+        change headQueries :: _ = [List.ofFn (fun i : Fin queries =>
+          ((Whir.readRounds _ lanes 0 ((whirRounds suffix lanes).reconstruct path.2 openings first slot)).2.2.2.2.1 i).val)]
+          at queryLists
+        rw [parsed] at queryLists
+        exact (List.cons.inj queryLists).1
+      have samples : (List.ofFn (fun i : Fin queries =>
+          (⟨fun u => (algebraMap K E) (encoding.weight (xs i) u),
+            Whir.foldWord word₁ round.2.1 (xs i)⟩ : Whir.Claim E tail))) =
+          List.ofFn (fun i : Fin queries =>
+          (⟨fun u => (algebraMap K E) (encoding.weight (xs i) u),
+            Whir.foldWord word₂ round.2.1 (xs i)⟩ : Whir.Claim E tail)) := by
+        apply congrArg List.ofFn
+        funext i
+        apply congrArg (fun value => (⟨fun u => (algebraMap K E) (encoding.weight (xs i) u), value⟩ : Whir.Claim E tail))
+        exact foldWord_congr _ _ _ _ (headAgreement (xs i)
+          (queries_eq ▸ List.mem_ofFn.mpr ⟨i, rfl⟩))
+      have suffix_eq := suffix.reconstruct_eq_of_no_merkle
+        (fun _ => whirRounds_shapes .done rfl tail) after openings first second slot
+      simp only [Whir.accepts.eq_1]
+      erw [parsed first current, parsed second current]
+      rw [← suffix_eq]
+      exact congrArg (fun sampled : List (Whir.Claim E tail) =>
+        let finalBatch := Whir.batch
+          ((⟨Whir.restrict (Whir.batch claims path.1).weight round.2.1, round.1⟩ : Whir.Claim E tail) :: sampled)
+          after.2.2.2.1
+        let closing := Whir.readRounds .done tail finalBatch.value
+          ((whirRounds .done tail).reconstruct after.2.2.2.2 openings first slot)
+        round.2.2 && closing.2.2.1 &&
+          decide (Whir.mle finalBatch.weight closing.2.1 * Whir.mle after.1 closing.2.1 = closing.1)) samples
+  | @more tail lanes encoding queries rest ih =>
+      let suffix : Presentation (Whir.transition E (.more lanes encoding queries rest)) :=
+        .merkle (extensionLayout rest)
+          (.challenge id (fun _ => rfl) (vectorDraw tail)
+            (.sender (fun value => fieldEvents ![value]) (fun _ =>
+              .grind 17 (.challenge id (fun _ => rfl) (queryDraw queries (tail + encoding.rate))
+                (whirPresentation rest)))))
+      obtain ⟨after, prepare, tree_eq, parsed⟩ := whirRounds_split suffix lanes path.2 openings slot
+      let nextTree : TreeOpening := ⟨after.1, (extensionLayout rest).height,
+        (extensionLayout rest).rowWords, (extensionLayout rest).leafWords, openingAt openings slot⟩
+      let nextPath := after.2.2.2.2.2
+      let current := (Whir.batch claims path.1).value
+      let round := prepare current
+      let xs : Fin queries → encoding.Columns := after.2.2.2.2.1
+      let residual : Whir.Claim E tail := ⟨Whir.restrict (Whir.batch claims path.1).weight round.2.1, round.1⟩
+      let newClaims₁ := Whir.nextClaims encoding (algebraMap K E) residual after.2.1 after.2.2.1 xs
+        (Whir.foldWord word₁ round.2.1)
+      let newClaims₂ := Whir.nextClaims encoding (algebraMap K E) residual after.2.1 after.2.2.1 xs
+        (Whir.foldWord word₂ round.2.1)
+      change headQueries :: ((whirRounds suffix lanes).trees path.2 openings slot).map _ = _ at queryLists
+      rw [tree_eq] at queryLists
+      change headQueries :: nextTree.opening.queries ::
+        ((whirPresentation rest).trees nextPath openings (slot + 1)).map (fun tree => tree.opening.queries) =
+        List.ofFn (fun i : Fin queries =>
+          ((Whir.readRounds _ lanes 0 ((whirRounds suffix lanes).reconstruct path.2 openings first slot)).2.2.2.2.2.2.1 i).val) ::
+          whirQueries rest
+            (Whir.readRounds _ lanes 0 ((whirRounds suffix lanes).reconstruct path.2 openings first slot)).2.2.2.2.2.2.2
+        at queryLists
+      rw [parsed] at queryLists
+      have queries_eq : headQueries = List.ofFn (fun i : Fin queries => (xs i).val) :=
+        (List.cons.inj queryLists).1
+      have tailQueries : nextTree.opening.queries ::
+          ((whirPresentation rest).trees nextPath openings (slot + 1)).map (fun tree => tree.opening.queries) =
+          whirQueries rest ((whirPresentation rest).reconstruct nextPath openings first (slot + 1)) :=
+        (List.cons.inj queryLists).2
+      have columns (i : Fin queries) : Whir.foldWord word₁ round.2.1 (xs i) =
+          Whir.foldWord word₂ round.2.1 (xs i) := foldWord_congr _ _ _ _
+            (headAgreement (xs i) (queries_eq ▸ List.mem_ofFn.mpr ⟨i, rfl⟩))
+      have sameClaims : newClaims₁ = newClaims₂ := by
+        apply congrArg (fun sampled : List (Whir.Claim E tail) =>
+          residual :: (⟨Whir.eqWeight after.2.1, after.2.2.1⟩ : Whir.Claim E tail) :: sampled)
+        apply congrArg List.ofFn
+        funext i
+        exact congrArg (fun value => (⟨fun u => (algebraMap K E) (encoding.weight (xs i) u), value⟩ : Whir.Claim E tail))
+          (columns i)
+      change LeafAgreement first second slot ((whirRounds suffix lanes).trees path.2 openings slot) at agreement
+      have agreement := (congrArg (LeafAgreement first second slot) tree_eq).mp agreement
+      change (∀ index ∈ nextTree.opening.queries, first slot nextTree index = second slot nextTree index) ∧
+        LeafAgreement first second (slot + 1) ((whirPresentation rest).trees nextPath openings (slot + 1)) at agreement
+      have rest_eq := ih nextPath (slot + 1)
+        ((extensionLayout rest).decode (first slot nextTree))
+        ((extensionLayout rest).decode (second slot nextTree)) newClaims₂ nextTree.opening.queries
+        tailQueries (fun column member row => extensionLayout_congr rest _ _ column
+          (agreement.1 column.val member) row) agreement.2
+      simp only [Whir.accepts.eq_2]
+      erw [parsed first current, parsed second current]
+      change (round.2.2 && Whir.accepts (algebraMap K E) rest
+        ((extensionLayout rest).decode (first slot nextTree)) newClaims₁
+        ((whirPresentation rest).reconstruct nextPath openings first (slot + 1))) = _
+      rw [sameClaims]
+      exact congrArg (Bool.and round.2.2) rest_eq
+
+
+end
+end LeanVmSecurity.Compiled
