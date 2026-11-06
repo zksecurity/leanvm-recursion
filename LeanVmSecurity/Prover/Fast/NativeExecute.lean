@@ -103,7 +103,7 @@ structure Machine (n : Nat) where
 
 /-- Reference interpretation, constructing the specification's complete address index for diagnostics. -/
 def Machine.view (memoryLog : Nat) (machine : Machine n) : Prover.Machine :=
-  ⟨{machine.memory.view with addresses := buildAddresses memoryLog},
+  ⟨{machine.memory.view with addresses := Addresses.build memoryLog},
     ⟨machine.pc.toField, machine.fp.toField⟩, machine.bytecodeCounts,
     machine.steps.map WordStep.view, machine.nextFree⟩
 
@@ -246,31 +246,46 @@ def wordStateToCell (odd : Bool) (lanes : Array UInt64) (c : Nat) : WordExt3 :=
       memory ← memory.write outputs[c.val]! (wordStateToCell oddOut output c.val)
     return (memory, inputs ++ outputs, ⟨⟨Word.xtime r.pc.val⟩, r.fp⟩)
 
+/-- Resolve the optional allocation requested by one compiled hint. -/
+@[inline] def hintAllocation (book : WordBook n) (frame : Nat) (hint : WordHint) (machine : Machine n) : Except Error (Option (Nat × Nat)) := do
+  match hint with
+  | .frameAddress offset =>
+    if frame + offset < n then pure none else throw .address
+  | .alloc pointer size => pure (some (pointer, size))
+  | .allocDyn pointer sizeCell => do
+    let value ← requireWord (← machine.memory.read (frame + sizeCell))
+    let some count := book.lookup value | throw .address
+    pure (some (pointer, count))
+  | .allocFrames pointer size endCell startInverse tail => do
+    let value ← requireWord (← machine.memory.read (frame + endCell))
+    let some count := book.lookup (Word.mulMasked value startInverse) | throw .address
+    pure (some (pointer, size * count + tail))
+
+/-- Reserve one region and initialize its pointer if it is unwritten. -/
+@[inline] def allocateAt (book : WordBook n) (frame pointer size : Nat) (machine : Machine n) : Except Error (Machine n) := do
+  let mut machine := machine
+  let i := frame + pointer
+  if i ≥ n then throw .address
+  if (machine.memory.peek i).isNone then
+    let endIndex := machine.nextFree + size
+    if endIndex ≥ n then throw .address
+    let memory ← machine.memory.write i (base (book.power machine.nextFree))
+    machine := {machine with memory := memory, nextFree := endIndex}
+  return machine
+
+/-- Apply one allocation hint at a resolved frame index. -/
+@[inline] def applyHintAt (book : WordBook n) (frame : Nat) (hint : WordHint) (machine : Machine n) : Except Error (Machine n) := do
+  let allocation ← hintAllocation book frame hint machine
+  match allocation with
+  | none => pure machine
+  | some (pointer, size) => allocateAt book frame pointer size machine
+
 /-- Apply the compiled allocation schedule without emitting memory-bus reads for advice. -/
 @[inline] def applyHints (book : WordBook n) (frame : Nat) (hints : List WordHint) (machine : Machine n) : Except Error (Machine n) := do
   if frame ≥ n then throw .address
   let mut machine := machine
   for hint in hints do
-    let allocation ← match hint with
-      | .frameAddress offset =>
-        if frame + offset < n then pure none else throw .address
-      | .alloc pointer size => pure (some (pointer, size))
-      | .allocDyn pointer sizeCell => do
-        let value ← requireWord (← machine.memory.read (frame + sizeCell))
-        let some count := book.lookup value | throw .address
-        pure (some (pointer, count))
-      | .allocFrames pointer size endCell startInverse tail => do
-        let value ← requireWord (← machine.memory.read (frame + endCell))
-        let some count := book.lookup (Word.mulMasked value startInverse) | throw .address
-        pure (some (pointer, size * count + tail))
-    if let some (pointer, size) := allocation then
-      let i := frame + pointer
-      if i ≥ n then throw .address
-      if (machine.memory.peek i).isNone then
-        let endIndex := machine.nextFree + size
-        if endIndex ≥ n then throw .address
-        let memory ← machine.memory.write i (base (book.power machine.nextFree))
-        machine := {machine with memory := memory, nextFree := endIndex}
+    machine ← applyHintAt book frame hint machine
   return machine
 
 /-- Execute one decoded instruction at the retained PC and frame indices and append its record. -/

@@ -6,7 +6,9 @@ module
 
 public import LeanVmSecurityTests.Witness
 public import LeanVmSecurity.Prover.Fast.NativeStackRefinement
+public import LeanVmSecurity.Prover.Fast.NativeInitializationRefinement
 meta import LeanVmSecurity.Prover.Fast.NativeStackRefinement
+meta import LeanVmSecurity.Prover.Fast.NativeInitializationRefinement
 meta import LeanVmSecurityTests.Witness
 meta import Lean.Util.CollectAxioms
 meta import Lean.Elab.Command

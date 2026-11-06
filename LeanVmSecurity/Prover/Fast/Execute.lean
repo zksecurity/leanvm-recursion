@@ -141,31 +141,46 @@ def perform (cache : Powers) (memory : Memory) (r : Regs K) : Instr →
       memory ← memory.write outputs[c.val]! (output c)
     return (memory, inputs ++ outputs, ⟨nextPower r.pc, r.fp⟩)
 
+/-- Resolve the optional allocation requested by one compiled hint. -/
+def hintAllocation (cache : Powers) (frame : Nat) (hint : Hint) (machine : Machine) : Except Error (Option (Nat × Nat)) := do
+  match hint with
+  | .frameAddress offset =>
+    if frame + offset < machine.memory.cells.size then pure none else throw .address
+  | .alloc pointer size => pure (some (pointer, size))
+  | .allocDyn pointer sizeCell => do
+    let value ← requireK (← machine.memory.read (frame + sizeCell))
+    let some count := lookup cache machine.memory.addresses value | throw .address
+    pure (some (pointer, count.val))
+  | .allocFrames pointer size endCell startInverse tail => do
+    let value ← requireK (← machine.memory.read (frame + endCell))
+    let some count := lookup cache machine.memory.addresses (mulK value startInverse) | throw .address
+    pure (some (pointer, size * count.val + tail))
+
+/-- Reserve one region and initialize its pointer if it is unwritten. -/
+def allocateAt (cache : Powers) (frame pointer size : Nat) (machine : Machine) : Except Error (Machine) := do
+  let mut machine := machine
+  let i := frame + pointer
+  let some cell := machine.memory.cells[i]? | throw .address
+  if cell.value.isNone then
+    let endIndex := machine.nextFree + size
+    if endIndex ≥ machine.memory.cells.size then throw .address
+    let memory ← machine.memory.write i (ofK (cache.get machine.nextFree))
+    machine := {machine with memory := memory, nextFree := endIndex}
+  return machine
+
+/-- Apply one allocation hint at a resolved frame index. -/
+def applyHintAt (cache : Powers) (frame : Nat) (hint : Hint) (machine : Machine) : Except Error (Machine) := do
+  let allocation ← hintAllocation cache frame hint machine
+  match allocation with
+  | none => pure machine
+  | some (pointer, size) => allocateAt cache frame pointer size machine
+
 /-- Apply the compiled allocation schedule without emitting memory-bus reads for advice. -/
 def applyHints (cache : Powers) (hints : List Hint) (machine : Machine) : Except Error Machine := do
   let some frame := lookup cache machine.memory.addresses machine.regs.fp | throw .address
   let mut machine := machine
   for hint in hints do
-    let allocation ← match hint with
-      | .frameAddress offset =>
-        if frame.val + offset < machine.memory.cells.size then pure none else throw .address
-      | .alloc pointer size => pure (some (pointer, size))
-      | .allocDyn pointer sizeCell => do
-        let value ← requireK (← machine.memory.read (frame.val + sizeCell))
-        let some count := lookup cache machine.memory.addresses value | throw .address
-        pure (some (pointer, count.val))
-      | .allocFrames pointer size endCell startInverse tail => do
-        let value ← requireK (← machine.memory.read (frame.val + endCell))
-        let some count := lookup cache machine.memory.addresses (mulK value startInverse) | throw .address
-        pure (some (pointer, size * count.val + tail))
-    if let some (pointer, size) := allocation then
-      let i := frame.val + pointer
-      let some cell := machine.memory.cells[i]? | throw .address
-      if cell.value.isNone then
-        let endIndex := machine.nextFree + size
-        if endIndex ≥ machine.memory.cells.size then throw .address
-        let memory ← machine.memory.write i (ofK (cache.get machine.nextFree))
-        machine := {machine with memory := memory, nextFree := endIndex}
+    machine ← applyHintAt cache frame.val hint machine
   return machine
 
 /-- Fetch one instruction through the checked shared index, execute it, and append its record. -/
@@ -295,7 +310,8 @@ def row (cache : Powers) (memory : Memory) (step : Step) : Array K := Id.run do
 /-- Allocation advice preserves the reference state and failure modes. -/
 @[simp] theorem applyHints_eq (cache : Powers) (hints : List Hint) (machine : Machine) :
     applyHints cache hints machine = Prover.applyHints hints machine := by
-  simp only [applyHints, Prover.applyHints, lookup_eq, mulK_eq, Powers.get_eq]
+  simp only [applyHints, Prover.applyHints, applyHintAt, Prover.applyHintAt,
+    hintAllocation, Prover.hintAllocation, allocateAt, Prover.allocateAt, lookup_eq, mulK_eq, Powers.get_eq]
   rfl
 
 /-- One accelerated fetch and step is exactly its reference counterpart. -/

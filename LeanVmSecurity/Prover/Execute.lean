@@ -136,31 +136,46 @@ def perform (memory : Memory) (r : Regs K) : Instr →
       memory ← memory.write outputs[c.val]! (output c)
     return (memory, inputs ++ outputs, r.next)
 
+/-- Resolve the optional allocation requested by one compiled hint. -/
+def hintAllocation (frame : Nat) (hint : Hint) (machine : Machine) : Except Error (Option (Nat × Nat)) := do
+  match hint with
+  | .frameAddress offset =>
+    if frame + offset < machine.memory.cells.size then pure none else throw .address
+  | .alloc pointer size => pure (some (pointer, size))
+  | .allocDyn pointer sizeCell => do
+    let value ← requireK (← machine.memory.read (frame + sizeCell))
+    let some count := machine.memory.addresses.lookup value | throw .address
+    pure (some (pointer, count.val))
+  | .allocFrames pointer size endCell startInverse tail => do
+    let value ← requireK (← machine.memory.read (frame + endCell))
+    let some count := machine.memory.addresses.lookup (value * startInverse) | throw .address
+    pure (some (pointer, size * count.val + tail))
+
+/-- Reserve one region and initialize its pointer if it is unwritten. -/
+def allocateAt (frame pointer size : Nat) (machine : Machine) : Except Error (Machine) := do
+  let mut machine := machine
+  let i := frame + pointer
+  let some cell := machine.memory.cells[i]? | throw .address
+  if cell.value.isNone then
+    let endIndex := machine.nextFree + size
+    if endIndex ≥ machine.memory.cells.size then throw .address
+    let memory ← machine.memory.write i (ofK (gpow machine.nextFree))
+    machine := {machine with memory := memory, nextFree := endIndex}
+  return machine
+
+/-- Apply one allocation hint at a resolved frame index. -/
+def applyHintAt (frame : Nat) (hint : Hint) (machine : Machine) : Except Error (Machine) := do
+  let allocation ← hintAllocation frame hint machine
+  match allocation with
+  | none => pure machine
+  | some (pointer, size) => allocateAt frame pointer size machine
+
 /-- Apply the compiled allocation schedule without emitting memory-bus reads for advice. -/
 def applyHints (hints : List Hint) (machine : Machine) : Except Error Machine := do
   let some frame := machine.memory.addresses.lookup machine.regs.fp | throw .address
   let mut machine := machine
   for hint in hints do
-    let allocation ← match hint with
-      | .frameAddress offset =>
-        if frame.val + offset < machine.memory.cells.size then pure none else throw .address
-      | .alloc pointer size => pure (some (pointer, size))
-      | .allocDyn pointer sizeCell => do
-        let value ← requireK (← machine.memory.read (frame.val + sizeCell))
-        let some count := machine.memory.addresses.lookup value | throw .address
-        pure (some (pointer, count.val))
-      | .allocFrames pointer size endCell startInverse tail => do
-        let value ← requireK (← machine.memory.read (frame.val + endCell))
-        let some count := machine.memory.addresses.lookup (value * startInverse) | throw .address
-        pure (some (pointer, size * count.val + tail))
-    if let some (pointer, size) := allocation then
-      let i := frame.val + pointer
-      let some cell := machine.memory.cells[i]? | throw .address
-      if cell.value.isNone then
-        let endIndex := machine.nextFree + size
-        if endIndex ≥ machine.memory.cells.size then throw .address
-        let memory ← machine.memory.write i (ofK (gpow machine.nextFree))
-        machine := {machine with memory := memory, nextFree := endIndex}
+    machine ← applyHintAt frame.val hint machine
   return machine
 
 /-- Fetch one instruction through the checked shared index, execute it, and append its record. -/
