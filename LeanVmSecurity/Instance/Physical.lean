@@ -13,7 +13,7 @@ public import Mathlib.Data.List.Sort
 set_option backward.isDefEq.respectTransparency false
 
 /-! The physical pieces of the PCS stack, sorted largest first. Keccak's input
-and middle lanes share one 64-slot region; its output lanes have no physical piece. -/
+and middle lanes share one 64-slot region; fourteen metadata/count columns occupy its remaining slots; output lanes have no physical piece. -/
 
 @[expose] public section
 
@@ -27,7 +27,30 @@ noncomputable section
 
 /-- The number of independent physical columns of a table. -/
 def committedWidth (table : Fin 6) : ℕ :=
-  if table.val = 5 then 40 else opcodeWidth (tableOpcode table)
+  if table.val = 5 then 26 else opcodeWidth (tableOpcode table)
+
+/-- Independent Keccak count columns start at semantic column fourteen. -/
+def committedColumn (table : Fin 6) (column : ℕ) : ℕ :=
+  if table.val = 5 then column - 14 else column
+
+/-- Physical packed slot of a semantic Keccak column: input, middle, then fourteen metadata aliases. -/
+def keccakSlot (column : ℕ) : ℕ :=
+  if column < 14 then 50 + column else column - 40
+
+/-- Semantic columns carried by the packed Keccak region. -/
+def packedColumn (table : Fin 6) (column : ℕ) : Prop :=
+  table.val = 5 ∧ (column < 14 ∨ 40 ≤ column ∧ column < 90)
+
+/-- Packed-column membership is decidable from the semantic index. -/
+instance (table : Fin 6) (column : ℕ) : Decidable (packedColumn table column) :=
+  inferInstanceAs (Decidable (table.val = 5 ∧ (column < 14 ∨ 40 ≤ column ∧ column < 90)))
+
+/-- Every packed semantic column selects one of the sixty-four committed slots. -/
+theorem keccakSlot_lt {table : Fin 6} {column : ℕ} (h : packedColumn table column) :
+    keccakSlot column < 64 := by
+  unfold keccakSlot
+  dsimp [packedColumn] at h
+  split_ifs <;> omega
 
 /-- Each independently stacked piece, including the whole packed Keccak region. -/
 inductive Piece where
@@ -39,7 +62,7 @@ inductive Piece where
   | memoryFinalize
   /-- Public-bytecode finalization counts. -/
   | bytecodeFinalize
-  /-- All input and middle states, with fourteen additional slots per permutation. -/
+  /-- All input and middle states, with fourteen metadata/count slots per permutation. -/
   | keccak
   deriving DecidableEq, Fintype
 
@@ -50,22 +73,39 @@ def Piece.height (prog : Program) (layout : Layout) : Piece → ℕ
   | .bytecodeFinalize => prog.logSize
   | .keccak => layout.height 5 + 6
 
+/-- Production's global-column order: boundary globals, packed Keccak, then independent table columns. -/
+def pieceOrder : List Piece :=
+  [.memory 0, .memory 1, .memory 2, .memoryFinalize, .bytecodeFinalize, .keccak] ++
+    (List.finRange 6).flatMap fun table =>
+      (List.finRange (committedWidth table)).map (Piece.column table)
+
+/-- The production enumeration includes every physical piece. -/
+theorem mem_pieceOrder (piece : Piece) : piece ∈ pieceOrder := by
+  cases piece with
+  | column table column =>
+    exact List.mem_append_right _ (List.mem_flatMap.mpr ⟨table, List.mem_finRange table,
+      List.mem_map.mpr ⟨column, List.mem_finRange column, rfl⟩⟩)
+  | memory limb => fin_cases limb <;> decide +kernel
+  | memoryFinalize | bytecodeFinalize | keccak => decide +kernel
+
+/-- Independent pieces occur exactly once in the production enumeration. -/
+theorem pieceOrder_nodup : pieceOrder.Nodup := by decide +kernel
+
 /-- The physical piece order is the stable largest-first sort of the finite piece enumeration. -/
 def pieces (prog : Program) (layout : Layout) : List Piece :=
-  (List.ofFn (Fintype.equivFin Piece).symm).mergeSort
+  pieceOrder.mergeSort
     (fun a b => decide (b.height prog layout ≤ a.height prog layout))
 
 /-- Every physical piece occurs in the order. -/
 theorem mem_pieces (prog : Program) (layout : Layout) (piece : Piece) :
     piece ∈ pieces prog layout := by
   rw [pieces, List.mem_mergeSort]
-  exact List.mem_ofFn.mpr ⟨(Fintype.equivFin Piece) piece,
-    (Fintype.equivFin Piece).symm_apply_apply piece⟩
+  exact mem_pieceOrder piece
 
 /-- Physical pieces are not duplicated. -/
 theorem pieces_nodup (prog : Program) (layout : Layout) : (pieces prog layout).Nodup := by
   rw [pieces, List.nodup_mergeSort]
-  exact List.nodup_ofFn.mpr (Fintype.equivFin Piece).symm.injective
+  exact pieceOrder_nodup
 
 /-- The sorted index and the logical piece identity are equivalent. -/
 def pieceEquiv (prog : Program) (layout : Layout) : Fin (pieces prog layout).length ≃ Piece :=
@@ -81,7 +121,7 @@ theorem pieces_descending (prog : Program) (layout : Layout) :
         (le := fun a b : Piece => decide (b.height prog layout ≤ a.height prog layout))
         (by intros; simp_all only [decide_eq_true_eq]; omega)
         (by intros; simp only [Bool.or_eq_true, decide_eq_true_eq]; omega)
-        (List.ofFn (Fintype.equivFin Piece).symm))
+        pieceOrder)
   intro i j hij
   rcases lt_or_eq_of_le hij with hij | rfl
   · exact sorted.rel_get_of_lt hij

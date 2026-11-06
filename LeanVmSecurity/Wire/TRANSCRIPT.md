@@ -10,7 +10,7 @@ The seed is `Keccak-f(iv_words[0..4] ++ public_input_words[0..4] ++ zeros[0..17]
 
 Let `h_t = max(floor_t, ceil(log₂(max(1,rows_t))))`, with `floor = [0,0,0,0,0,9]`; `H = max_t h_t`; `p = h_5 − 4`; `D` is the push-bus stacked leaf depth; `n` is the committed stack log-size; and `r` is the announced inverse-rate exponent. The production table widths are `W = [15,15,8,15,14,90]`, in XOR, MUL_NATIVE, SET_CONSTANT, DEREF, JUMP, KECCAK order. The bytecode table has `16 * 2^k_bc` words, including its zero coordinates.
 
-The WHIR schedule has `f_0 = 6`, then `f_l = 4`, until the remaining dimension is at most five. Write `m_l = n − Σ_{j≤l} f_j`, `r_l = r + 3l`, `d_l = m_l + r_l`, and `q_l = WHIR_QUERIES[r−1][n−15][l]`. Its query block consumes `u_l = ceil(q_l / floor(192/d_l))` squeezes. Each squeeze supplies consecutive disjoint `d_l`-bit windows of the little-endian 192-bit scalar, including windows crossing limb boundaries; unused windows are discarded. Production checks `15 ≤ n ≤ 28`, `1 ≤ r ≤ 4`, and that the tabulated query ladder has the derived length. The existing `Instance` constructor fixes `r = 1` and leaves query counts to `JohnsonChoices`.
+The WHIR schedule has `f_0 = 6`, then `f_l = 4`, until the remaining dimension is at most five. Write `m_l = n − Σ_{j≤l} f_j`, `r_l = r + 3l`, `d_l = m_l + r_l`, and `q_l = WHIR_QUERIES[r−1][n−15][l]`. Its query block consumes `u_l = ceil(q_l / floor(192/d_l))` squeezes. Each squeeze supplies consecutive disjoint `d_l`-bit windows of the little-endian 192-bit scalar, including windows crossing limb boundaries; unused windows are discarded. Production checks `15 ≤ n ≤ 28`, `1 ≤ r ≤ 4`, and that the tabulated query ladder has the derived length. `Instance.productionSchedule` checks these rate and dimension ranges and uses the exact production query table; Johnson choices supply only the analysis slack.
 
 Read the main table top to bottom. A block's loop repeats all its rows before continuing: bus layers descend from `remaining = D` with `used = 0`; each layer chooses `s = 1` if `remaining` is odd and `s = 2` otherwise, runs its rounds `i = 0..used−1` and its remaining rows, then sets `remaining -= s`, `used += s`. The first bus layer therefore has no sumcheck rounds. Keccak layers run `a = 0..11`, each executing its complete pack loop and position loop. WHIR levels run `l = 0..L−1`, each executing its fold loop, its branch, and its boundary before the next level. Closing runs only at the last level. Counts are per occurrence, not totals over their enclosing loops.
 
@@ -27,7 +27,7 @@ Independent prover-side cross-checks: [FiatShamirState](https://github.com/leanE
 | Seed | IV words, then public-input words, then 17 zero lanes | Seed permutation | 1 | None | Same layout in `initialState` / `Transcript.seed`; semantic program-byte decoding remains unproved. |
 | Setup | Memory log-size as `(log_memory,0,0) : E` | A | 1 | 1 | **Missing** before the initial root. |
 | Setup | Six executed-row counts as `(rows_t,0,0) : E`, `t = 0..5` | A | 6 | 1 | **Missing**. |
-| Setup | Inverse-rate exponent `(r,0,0) : E` | A | 1 | 1 | **Missing**; `Instance.productionSchedule` fixes 1. |
+| Setup | Inverse-rate exponent `(r,0,0) : E` | A | 1 | 1 | **Missing** setup announcement; `Instance.productionSchedule` checks the indexed exponent in 1–4. |
 | Commitment | Initial base-field word's root, low digest half then high | A | 2 | 1 | Same `merkle` / `digestEvents`. |
 | Bus | Fingerprint coordinates `alpha_0..alpha_3 : E` | S | 4 | None | Same; first four outputs of the grouped five-squeeze bus draw. |
 | Bus | Fingerprint shift `beta : E` | S | 1 | None | Same; fifth output of that draw. |
@@ -43,7 +43,7 @@ Independent prover-side cross-checks: [FiatShamirState](https://github.com/leanE
 | Table entry | AIR/bus batching challenge `xi : E` | S | 1 | None | Same `tablePresentation` draw. |
 | Each table round `j = 0..H−1` | Cubic coefficients `(c0,c2,c3) : E³` | A | 3 | 1 | **Same compressed message already:** `TableSumcheck.Message = Sumcheck.CompressedMessage E 2`, `compressedOps 2`. |
 | Each table round `j` | Descending-coordinate challenge `z_(H−1−j) : E` | S | 1 | None | Same; both reverse the challenges into physical-coordinate order. |
-| Each table `t = 0..5` | Values of its logical columns in production local-column order | A | `W_t` | 1 | Same for `t < 5`. **Different encoding for Keccak:** 90 values versus 115; production order is metadata13, input25, output25, counts27; typed order is metadata/count40, input25, middle25, output25. |
+| Each table `t = 0..5` | Values of its logical columns in production local-column order | A | `W_t` | 1 | Same `tableValueWidth` / `tableValueColumn` encoding: metadata13, input25, output25, counts27 for Keccak; middle lanes belong to GKR’s committed-state opening. |
 | Public input | Public-memory boundary challenge `eta : E` | S | 1 | None | Same; no public-input re-absorption here. |
 | Keccak entry | Segment coordinate `sigma : E` | S | 1 | None | Same two-segment specialization. The `h_5` instance coordinates come from the table point and cause no extra squeezes. |
 | Keccak entry | Lane coordinates `v_0..v_4 : E` | S | 5 | None | Same five scalar draws. |
@@ -86,7 +86,7 @@ Independent prover-side cross-checks: [FiatShamirState](https://github.com/leanE
 
 For a plain degree-`d` sumcheck message, production transmits `(c0,c2,...,cd)` and reconstructs `c1 = claim + Σ_{j≥2} cj`. For an equality-factored cofactor, it transmits `(c1,...,cd)` and reconstructs `c0 = claim + r * Σ_{j≥1} cj`. All additions are in characteristic two. The latter is not the ordinary Boolean compressed encoding: its check is `(1+r)q(0) + r q(1) = claim`. Keccak pack rounds additionally multiply the decoded quadratic by `1+r+X` to obtain the typed full cubic. Merely inserting one omitted coefficient does not recover that cubic.
 
-The physical Keccak layout also differs beyond transmission: production stores the 25 input lanes and 25 middle lanes in slots 0..49 of `q_keccak`, then stores 14 metadata/count columns in slots 50..63. The typed [Instance.Physical](../Instance/Physical.lean) stacks all 40 metadata/count columns independently and uses those spare slots as no logical table columns. Its [claimDestination](../Protocol/Model.lean) and Keccak flattening lemmas use the 115-column indexing. These differences change the committed polynomial, public layout offsets, WHIR initial basis, and live-row count; omitting 25 transmitted values alone does not align the statement.
+The physical Keccak layout stores the 25 input lanes and 25 middle lanes in slots 0..49 of `q_keccak`, then aliases semantic columns 0..13 into slots 50..63. Only semantic count columns 14..39 receive independent physical pieces. [Instance.Physical](../Instance/Physical.lean) enumerates the production global-column order and sorts it stably by descending size, fixing the stack offsets and live-word count. [claimDestination](../Protocol/Model.lean) distinguishes the metadata aliases, input/middle slots and virtual outputs while retaining the 115-coordinate semantic row. `TableSumcheck.Values` has the 90-coordinate production carrier, whose injective coordinate map excludes middle lanes.
 
 ## Honest-proof trace and row-by-row check
 
@@ -98,13 +98,13 @@ The unmodified prover and `cpu::verify` accept the pruned proof. The fixture exp
 
 An independent replay uses the unmodified prover-side `fiat_shamir::FiatShamirState`, rather than the verifier sponge: all 431 nondiscarded squeeze values agree exactly, all 1,886 absorbed scalars are replayed in order, and all three nonces equal the prover's independently recomputed smallest valid 17-bit nonce. The verifier's three recorded discarded challenges independently satisfy the low-bit check; their exact outputs are logged, while the prover's public grinding API exposes the nonce and resulting state rather than the discarded value. The five first typed fingerprint squeezes are evaluated from the identical seed and root with setup omitted, exactly as `Compiled`'s observer does.
 
-The typed comparison for the complete proof is an operation/encoding comparison, not an execution of a Lean parser that does not exist. There is no canonical complete typed path for this proof until the missing Keccak values and separate WHIR messages have a specified interpretation. The first fingerprint provides a numerical comparison before that ambiguity: production's first `alpha` is `[227899457718910270,4154147069909557396,13046701115235394523]`, while the typed root-only prefix gives `[1437171890487965490,18057282074731439927,4763788483642370812]`. All five fingerprint outputs differ. Later “same” rows identify corresponding operations, not equality of outputs from already-divergent states.
+The typed comparison for the complete proof is an operation/encoding comparison, not an execution of a Lean parser that does not exist. There is no canonical complete typed path for this proof until the remaining compressed message carriers and separate WHIR messages have a specified interpretation. The first fingerprint provides a numerical comparison before that ambiguity: production's first `alpha` is `[227899457718910270,4154147069909557396,13046701115235394523]`, while the typed root-only prefix gives `[1437171890487965490,18057282074731439927,4763788483642370812]`. All five fingerprint outputs differ. Later “same” rows identify corresponding operations, not equality of outputs from already-divergent states.
 
 | Honest proof phase | Absorbed scalars | Squeezes, including discarded | Checked correspondence |
 | --- | --- | --- | --- |
 | Setup and initial root | 10 | 0 | Eight missing setup values; root encoding agrees. |
 | Bus | 365 | 95 | 64 cofactor rounds; full-vector mismatch. |
-| Table phase | 184 | 10 | Nine matching compressed cubic rounds; Keccak value width/order differs. |
+| Table phase | 184 | 10 | Nine matching compressed cubic rounds; all six table-value widths and coordinate orders agree. |
 | Public-input boundary | 0 | 1 | Matching draw shape. |
 | Keccak | 1,238 | 250 | Twelve layers, 72 pack-cofactor rounds, 132 position rounds, 16 quadratic opening rounds. |
 | Ring switch | 0 | 6 | Matching draw shape. |
@@ -112,7 +112,7 @@ The typed comparison for the complete proof is an operation/encoding comparison,
 | WHIR | 89 | 71 | Three levels, five separate intro polynomials, three tagged grinding squeezes. |
 | Total after seed | 1,886 | 434 | All production events consumed and independently replayed as described above. |
 
-The proof's setup is `rows = [0,0,1,0,0,0]`, table heights `[0,0,0,0,0,9]`, bus depth 17, stack log-size 19, and `placed = 308293`. WHIR folds are `[6,4,4]`, rate exponents `[1,4,7]`, queries `[223,56,32]`, and query-squeeze counts `[18,4,2]`. The 311 authenticated query paths have initial/later shapes `(height,row_words,leaf_words) = (14,38,64), (13,48,48), (12,48,48)`. The initial leaf's omitted zero prefix is 26 words. The typed independent-piece layout would place 315461 words for this setup, 7168 more words because its 14 spare metadata columns each occupy a separate 512-word block.
+The proof's setup is `rows = [0,0,1,0,0,0]`, table heights `[0,0,0,0,0,9]`, bus depth 17, stack log-size 19, and `placed = 308293`. WHIR folds are `[6,4,4]`, rate exponents `[1,4,7]`, queries `[223,56,32]`, and query-squeeze counts `[18,4,2]`. The 311 authenticated query paths have initial/later shapes `(height,row_words,leaf_words) = (14,38,64), (13,48,48), (12,48,48)`. The initial leaf's omitted zero prefix is 26 words. The typed physical layout also places 308293 words for this setup, including all fourteen metadata aliases in the packed Keccak region.
 
 | Fixture file | SHA-256 |
 | --- | --- |

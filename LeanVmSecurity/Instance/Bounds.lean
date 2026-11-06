@@ -24,6 +24,19 @@ theorem piece_height_le (prog : Program) (layout : Layout) (piece : Piece) :
   apply (Nat.pow_le_pow_iff_right (by decide : 1 < 2)).mp
   exact (Nat.le_add_left _ _).trans (h.trans (blocks_fit prog layout))
 
+/-- The live-word count is the sum of the explicit physical pieces, independent of their size sort. -/
+theorem blocks_total (prog : Program) (layout : Layout) :
+    (blocks prog layout).total = (pieceOrder.map fun piece => 2 ^ piece.height prog layout).sum := by
+  calc
+    _ = ((pieces prog layout).map fun piece => 2 ^ piece.height prog layout).sum := by
+      rw [LeanVmSecurity.Protocol.Algebra.Blocks.total_eq_sum]
+      change (∑ i : Fin (pieces prog layout).length,
+        2 ^ ((pieces prog layout).get i).height prog layout) = _
+      rw [← List.sum_ofFn]
+      rw [List.ofFn_comp' (List.get (pieces prog layout)) (fun piece => 2 ^ piece.height prog layout),
+        List.ofFn_get]
+    _ = _ := List.Perm.sum_eq (List.Perm.map _ (List.mergeSort_perm _ _))
+
 /-- The mandatory memory size supplies more than the twelve initial schedule variables. -/
 theorem stackVars_min (prog : Program) (layout : Layout) (valid : layout.Valid) :
     12 ≤ stackVars prog layout := by
@@ -32,6 +45,24 @@ theorem stackVars_min (prog : Program) (layout : Layout) (valid : layout.Valid) 
   have hm := valid.2.1
   change 16 ≤ layout.memoryLog at hm
   omega
+
+/-- A uniform piece-height cap bounds the aligned stack using its at-most-256 pieces. -/
+theorem stackVars_le_of_piece_height (prog : Program) (layout : Layout) (height : ℕ)
+    (cap : ∀ piece : Piece, piece.height prog layout ≤ height)
+    (card : Fintype.card Piece ≤ 256) : stackVars prog layout ≤ height + 8 := by
+  apply (Nat.clog_le_iff_le_pow (by decide : 1 < 2)).mpr
+  rw [Algebra.Blocks.total_eq_sum]
+  calc
+    _ ≤ ∑ _ : Fin (blocks prog layout).n, (2 : ℕ) ^ height := by
+      apply Finset.sum_le_sum
+      intro i _
+      exact Nat.pow_le_pow_right (by decide) (cap ((pieceEquiv prog layout) i))
+    _ = Fintype.card Piece * 2 ^ height := by
+      simp only [Finset.sum_const, Finset.card_univ, Fintype.card_fin, smul_eq_mul]
+      exact congrArg (· * 2 ^ height) ((Fintype.card_fin _).symm.trans
+        (Fintype.card_congr (pieceEquiv prog layout)))
+    _ ≤ 256 * 2 ^ height := Nat.mul_le_mul_right _ card
+    _ = 2 ^ (height + 8) := by rw [pow_add]; ring
 
 /-- A table's rounded height respects the executed-row cap. -/
 theorem table_height_max (layout : Layout) (valid : layout.Valid) (table : Fin 6) :

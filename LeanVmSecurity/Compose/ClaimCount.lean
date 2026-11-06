@@ -24,13 +24,13 @@ noncomputable section
 
 /-- Five bus boundaries, all physical table columns, three public limbs, one GKR word, and the switched claim. -/
 def openingClaimBound : ℕ :=
-  (((List.finRange 6).map fun table => opcodeWidth (tableOpcode table)).sum - 25) + 10
+  (((List.finRange 6).map fun table => tableValueWidth table).sum - 25) + 10
 
-/-- The final table message exports every physical column and omits exactly the 25 virtual outputs. -/
+/-- The physical table claim pool excludes middle lanes and virtual outputs. -/
 theorem physical_finalClaims_length {prog : Program} {layout : Layout} {M p : ℕ}
     (stack : StackLayout prog layout M p) (point : List E) (values : TableSumcheck.Values) :
     (physicalClaims stack (TableSumcheck.finalClaims layout point values)).length =
-      ((List.finRange 6).map fun table => opcodeWidth (tableOpcode table)).sum - 25 := by
+      ((List.finRange 6).map fun table => tableValueWidth table).sum - 25 := by
   simp only [physicalClaims, List.length_map, ← List.countP_eq_length_filter,
     TableSumcheck.finalClaims, List.countP_flatMap, List.countP_map, Function.comp_def, virtualOutput]
   simp only [decide_not, Bool.decide_and]

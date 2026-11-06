@@ -33,7 +33,7 @@ theorem keccak_height (layout : Layout) : layout.height 5 = packs layout + 4 := 
   dsimp [packs]
   omega
 
-/-- The packed region has six high slot bits, including its fourteen unconstrained slots. -/
+/-- The packed region has six high slot bits, including its fourteen metadata aliases. -/
 def packedWords (prog : Program) (layout : Layout)
     (q : Whir.Table K (stackVars prog layout)) : Vector K (2 ^ (packs layout + 10)) :=
   Vector.cast (congrArg (2 ^ ·) (by
@@ -71,15 +71,24 @@ def keccakIndex (layout : Layout) (table : Fin 6) (row : Fin (2 ^ layout.height 
 def logicalCell (prog : Program) (layout : Layout)
     (q : Whir.Table K (stackVars prog layout))
     (table : Fin 6) (row : Fin (2 ^ layout.height table)) (column : ℕ) : K :=
-  if h : table.val = 5 ∧ 40 ≤ column ∧ column < 90 then
-    slotWord prog layout q (keccakIndex layout table row h.1) ⟨column - 40, by omega⟩
+  if h : packedColumn table column then
+    slotWord prog layout q (keccakIndex layout table row h.1) ⟨keccakSlot column, keccakSlot_lt h⟩
   else if h : table.val = 5 ∧ 90 ≤ column ∧ column < 115 then
     Keccak.Gkr.laneValue g (fun bit =>
       Keccak.Gkr.segmentState (bits prog layout q) (keccakIndex layout table row h.1) 1 12
         (by decide) ⟨64 * (column - 90) + bit.val, by omega⟩)
-  else if h : column < committedWidth table then
-    (readPiece prog layout q (.column table ⟨column, h⟩))[row.val]
+  else if h : committedColumn table column < committedWidth table then
+    (readPiece prog layout q (.column table ⟨committedColumn table column, h⟩))[row.val]
   else 0
+
+/-- The thirteen metadata fields and first read count share the packed region's final fourteen slots. -/
+theorem logicalCell_metadata (prog : Program) (layout : Layout)
+    (q : Whir.Table K (stackVars prog layout)) (row : Fin (2 ^ layout.height 5)) (column : Fin 14) :
+    logicalCell prog layout q 5 row column.val =
+      slotWord prog layout q (keccakIndex layout 5 row rfl) ⟨50 + column.val, by omega⟩ := by
+  have packed : packedColumn 5 column.val := ⟨rfl, Or.inl column.isLt⟩
+  rw [logicalCell, dite_eq_left packed]
+  simp only [keccakSlot, column.isLt, ↓reduceIte]
 
 /-- The complete logical padded table, including the 25 virtual Keccak columns. -/
 def logicalRows (prog : Program) (layout : Layout)
