@@ -118,10 +118,10 @@ theorem stack_guestChecks (setup : Setup) (guest : GuestInterface setup)
     (correct : GuestCorrect guest) (statement : Statement setup) (stack : Whir.Table K setup.stackLog)
     (known : (Compose.inputState (setup.params statement.publicInput)).holds stack) :
     GuestChecks guest statement (setup.base.stack.interpret stack) := by
-  obtain ⟨trace, valid, represents⟩ := Arithmetization.constraints_to_execution setup.wellFormed
+  obtain ⟨result, _, correctResult⟩ := Arithmetization.recoverExecution_complete setup.wellFormed
     (Compose.stackValid_satisfiedBy setup.base.stack statement.publicInput _
       ((Compose.inputState_iff (setup.params statement.publicInput) _).mp known))
-  exact correct statement _ trace valid represents
+  exact correct statement _ result.trace correctResult.valid correctResult.represents
 
 /-- Single-level deferred extraction either exposes a false emitted debt or yields the valid guest
 stack and its checked children; the debt branch contributes no fabricated child witnesses. -/

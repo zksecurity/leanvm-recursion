@@ -137,4 +137,66 @@ theorem EdgeWalk.coordinates {ι α : Type*} {source target : ι → α} {a b : 
       | succ j => simpa only [List.map_cons, List.cons_append, List.getElem?_cons_succ,
           List.getElem_cons_succ] using hc j (by simpa using hj)
 
+/-- Follow the first unused matching edge, stopping at the full target vertex. -/
+def recoverWalk {ι α : Type} [DecidableEq ι] [DecidableEq α]
+    (source target : ι → α) (finish : α) : ℕ → List ι → α → Option (List ι)
+  | fuel, edges, current =>
+      if current = finish then some [] else
+        match fuel with
+        | 0 => none
+        | fuel + 1 => do
+            let edge ← edges.find? (fun edge => source edge == current)
+            let tail ← recoverWalk source target finish fuel (edges.erase edge) (target edge)
+            return edge :: tail
+
+/-- Natural multiplicity balance guarantees successful recovery with distinct edge occurrences. -/
+theorem recoverWalk_complete {ι α : Type} [DecidableEq ι] [DecidableEq α]
+    (source target : ι → α) (finish : α) (fuel : ℕ) (edges : List ι) (current : α)
+    (budget : edges.length ≤ fuel) (distinct : edges.Nodup)
+    (balance : (current :: edges.map target).Perm (finish :: edges.map source)) :
+    ∃ path, recoverWalk source target finish fuel edges current = some path ∧
+      EdgeWalk source target current finish path ∧ path.Nodup ∧ ∀ e ∈ path, e ∈ edges := by
+  induction fuel generalizing edges current with
+  | zero =>
+      have empty : edges = [] := List.eq_nil_of_length_eq_zero (by omega)
+      subst edges
+      have same : current = finish := by simpa only [List.map_nil, List.perm_singleton, List.cons.injEq, and_true] using balance
+      exact ⟨[], by simp only [recoverWalk, same, ↓reduceIte], same, List.nodup_nil, by simp⟩
+  | succ fuel ih =>
+      by_cases same : current = finish
+      · exact ⟨[], by simp only [recoverWalk, same, ↓reduceIte], same, List.nodup_nil, by simp⟩
+      have available : ∃ e ∈ edges, source e = current := by
+        have := balance.mem_iff.mp (List.mem_cons_self : current ∈ current :: edges.map target)
+        simpa only [List.mem_cons, List.mem_map, same, false_or] using this
+      obtain ⟨edge, found⟩ : ∃ edge, edges.find? (fun e => source e == current) = some edge := by
+        cases hfind : edges.find? (fun e => source e == current) with
+        | some edge => exact ⟨edge, rfl⟩
+        | none =>
+            obtain ⟨e, member, equal⟩ := available
+            have := List.find?_eq_none.mp hfind e member
+            exact (this (by simp only [equal, beq_self_eq_true])).elim
+      have member := List.mem_of_find?_eq_some found
+      have equal : source edge = current := by
+        exact eq_of_beq (List.find?_some (p := fun e => source e == current) found)
+      have perm := List.perm_cons_erase member
+      have residual : (target edge :: (edges.erase edge).map target).Perm
+          (finish :: (edges.erase edge).map source) := by
+        apply List.perm_iff_count.mpr
+        intro x
+        have h₁ := balance.count_eq x
+        have h₂ := (perm.map target).count_eq x
+        have h₃ := (perm.map source).count_eq x
+        simp only [List.count_cons, List.map_cons, equal] at h₁ h₂ h₃ ⊢
+        omega
+      obtain ⟨path, recovered, walk, nodup, subset⟩ := ih (edges.erase edge) (target edge)
+        (by rw [List.length_erase_of_mem member]; omega) (distinct.erase edge) residual
+      refine ⟨edge :: path, ?_, ⟨equal, walk⟩, ?_, ?_⟩
+      · simp only [recoverWalk, same, ↓reduceIte, found, Option.bind_eq_bind, Option.bind_some, recovered,
+          Option.pure_def]
+      · exact List.nodup_cons.mpr ⟨fun h => distinct.not_mem_erase (subset edge h), nodup⟩
+      · intro e he
+        rcases List.mem_cons.mp he with rfl | he
+        · exact member
+        · exact List.mem_of_mem_erase (subset e he)
+
 end LeanVmSecurity.Arithmetization

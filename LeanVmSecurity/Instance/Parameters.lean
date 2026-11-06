@@ -105,10 +105,11 @@ theorem extracted_execution (layout : Layout) (prog : Program) (input : PublicIn
     (terminal : ((Compose.certificate (parameters layout prog input valid rate hrate hstack choices)).extractor.terminalState path).holds witness)
     (good : ¬ (Compose.certificate (parameters layout prog input valid rate hrate hstack choices)).extractor.BadChallengeOnPath
       (Compose.protocol (parameters layout prog input valid rate hrate hstack choices)).roles path witness) :
-    ∃ trace : Trace prog, ValidExecution prog input trace ∧
-      Arithmetization.AssignmentRepresents
-        ((parameters layout prog input valid rate hrate hstack choices).stack.interpret ((Compose.certificate (parameters layout prog input valid rate hrate hstack choices)).extractor.extractWitness
-          path witness)).execution trace :=
+    let assignment := ((parameters layout prog input valid rate hrate hstack choices).stack.interpret
+      ((Compose.certificate (parameters layout prog input valid rate hrate hstack choices)).extractor.extractWitness
+        path witness)).execution
+    ∃ result : Arithmetization.RecoveredExecution assignment,
+      Arithmetization.recoverExecution assignment = some result ∧ result.Correct input :=
   Compose.extracted_execution (parameters layout prog input valid rate hrate hstack choices) bytecode path witness terminal good
 
 end LeanVmSecurity.Instance

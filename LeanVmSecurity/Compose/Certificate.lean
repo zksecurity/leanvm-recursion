@@ -7,6 +7,7 @@ module
 public import LeanVmSecurity.Compose.ClaimCount
 public import LeanVmSecurity.Compose.Accounting
 public import LeanVmSecurity.Pcs.Parameters
+public import LeanVmSecurity.Arithmetization.Recovery
 
 set_option smartUnfolding false
 set_option backward.isDefEq.respectTransparency false
@@ -511,16 +512,17 @@ theorem extracted_satisfiedBy {prog : Program} {input : PublicInput} {M p : ℕ}
       (protocol params).roles (certificate params).prover_preserving path witness terminal unknown)
   exact stackValid_satisfiedBy params.stack input _ ((inputState_iff params _).mp known)
 
-/-- The semantic corollary uses the existing constraints-to-execution theorem on the same extracted assignment. It is an ideal-oracle statement; Merkle, duplex/CI compilation, recursion and extractor costs remain separate. -/
+/-- The ideal-oracle extraction recovers the concrete trace, ordered registers, and occurrence map of the same assignment. -/
 theorem extracted_execution {prog : Program} {input : PublicInput} {M p : ℕ}
     (params : Parameters prog input M p) (bytecode : WellFormedBytecode prog)
     (path : (protocol params).tree.ExecutionPath)
     (witness : ((certificate params).extractor.terminalState path).Witness)
     (terminal : ((certificate params).extractor.terminalState path).holds witness)
     (good : ¬ (certificate params).extractor.BadChallengeOnPath (protocol params).roles path witness) :
-    ∃ trace : Trace prog, ValidExecution prog input trace ∧
-      AssignmentRepresents
-        (params.stack.interpret ((certificate params).extractor.extractWitness path witness)).execution trace :=
-  constraints_to_execution bytecode (extracted_satisfiedBy params path witness terminal good)
+    let assignment := (params.stack.interpret
+      ((certificate params).extractor.extractWitness path witness)).execution
+    ∃ result : RecoveredExecution assignment,
+      recoverExecution assignment = some result ∧ result.Correct input :=
+  recoverExecution_complete bytecode (extracted_satisfiedBy params path witness terminal good)
 
 end LeanVmSecurity.Compose

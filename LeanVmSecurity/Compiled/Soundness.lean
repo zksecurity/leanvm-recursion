@@ -431,10 +431,10 @@ theorem extracted_execution {S : Type} {prog : Semantics.Program} {input : Seman
     (X : ExtractorMap Coins (List K) Commit.Digest) (c : Coins)
     (known : (Compose.inputState (paramsFor params (publicInput (A c).1))).holds
       (compositeExtractor params publicInput A X c)) :
-    ∃ trace : Semantics.Trace prog, Semantics.ValidExecution prog (publicInput (A c).1) trace ∧
-      AssignmentRepresents (params.stack.interpret
-        (compositeExtractor params publicInput A X c)).execution trace := by
-  exact constraints_to_execution wellFormed (Compose.stackValid_satisfiedBy params.stack _ _
+    let assignment := (params.stack.interpret (compositeExtractor params publicInput A X c)).execution
+    ∃ result : RecoveredExecution assignment,
+      recoverExecution assignment = some result ∧ result.Correct (publicInput (A c).1) := by
+  exact recoverExecution_complete wellFormed (Compose.stackValid_satisfiedBy params.stack _ _
     ((Compose.inputState_iff (paramsFor params (publicInput (A c).1)) _).mp known))
 
 /-- Accepted statements without represented executions have the same statement-uniform bound. -/
@@ -445,9 +445,10 @@ theorem executionSoundness {S : Type} {prog : Semantics.Program} {input : Semant
     (A : Coins → S × ProofBody params) (X : ExtractorMap Coins (List K) Commit.Digest) :
     Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[
       verify (paramsFor params (publicInput (A c).1)) bytecode (wireProof params (A c)) ∧
-        ¬ ∃ trace : Semantics.Trace prog, Semantics.ValidExecution prog (publicInput (A c).1) trace ∧
-          AssignmentRepresents (params.stack.interpret
-            (compositeExtractor params publicInput A X c)).execution trace] ≤
+        ¬ (let assignment := (params.stack.interpret
+              (compositeExtractor params publicInput A X c)).execution
+           ∃ result : RecoveredExecution assignment,
+             recoverExecution assignment = some result ∧ result.Correct (publicInput (A c).1))] ≤
       merkleError params (fun c => wireProof params (A c)) X +
         ∑ rank ∈ Finset.range (count params), ciRel params publicInput bytecode A X rank := by
   refine (prEvent_mono ($ᵗ Coins : ProbComp Coins) _ _ ?_).trans
