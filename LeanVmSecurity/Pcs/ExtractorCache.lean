@@ -240,7 +240,7 @@ def lastExtractorCached
       let claims : List (Claim E tail) :=
         ⟨castTable (Nat.zero_add tail) claim.weight, claim.value⟩ ::
           List.ofFn (fun q : Fin queries =>
-            ⟨fun u => ι (enc.weight (xs q) u), word (xs q) Fin.elim0⟩)
+            ⟨queryWeightCached enc ι (xs q), word (xs q) Fin.elim0⟩)
       ⟨plaintextState candidate claims active, (fun _ => PUnit.unit),
         finalBatchExtractor candidate claims active⟩⟩
 
@@ -270,7 +270,7 @@ def boundaryExtractorCached {tail : ℕ} (lanes queries : ℕ) (enc : Encoding K
         ⟨separatedState, id, fun xs =>
           let residual : Claim E tail :=
             ⟨castTable (Nat.zero_add tail) claim.weight, claim.value⟩
-          let claims := nextClaims enc ι residual z answer xs (fun x => word x Fin.elim0)
+          let claims := nextClaimsCached enc ι residual z answer xs (fun x => word x Fin.elim0)
           ⟨relationLevelState rest nextNearby nextWord claims active,
             boundaryLiftChecked oldList
               (castTable (Nat.zero_add tail)) claim.Holds (claimCheck claim) (claimCheck_eq claim) newList z,
@@ -317,7 +317,7 @@ theorem foldExtractorCached_eq : @foldExtractorCached = @Whir.foldExtractor K E 
 /-- Cached final preimage checks preserve the original last-level extractor. -/
 theorem lastExtractorCached_eq : @lastExtractorCached = @Whir.lastExtractor K E _ _ _ := by
   funext tail lanes queries enc ι nearby decoder word claim active
-  simp only [lastExtractorCached, Whir.lastExtractor, checkedLift_eq]
+  simp only [lastExtractorCached, Whir.lastExtractor, checkedLift_eq, queryWeightCached_eq]
 
 /-- Cached boundary checks preserve old-list, collision and zero-default behavior. -/
 theorem boundaryExtractorCached_eq :

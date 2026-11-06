@@ -114,14 +114,29 @@ theorem normalizedValueFast_eq (i : Fin 64) (x : K) :
     div_eq_mul_inv, one_mul]
   exact mul_comm _ _
 
+/-- Build a query image before returning its generic lookup result to coordinate readers. -/
+@[noinline, nospecialize] def prepareQuery {A B C : Type}
+    (build : A → B) (read : B → C) (query : A) : C :=
+  read (build query)
+
+/-- Share the encoding's query image before embedding its coordinate values. -/
+@[macro_inline] def queryWeightCached {F S : Type} [Semiring F] [Semiring S] {n : Nat}
+    (enc : Whir.Encoding F n) (ι : F →+* S) (query : enc.Columns) : Whir.Table S n :=
+  prepareQuery enc.weight (fun weight u => ι (weight u)) query
+
+/-- Preparing the query once preserves its exact embedded weight table. -/
+theorem queryWeightCached_eq {F S : Type} [Semiring F] [Semiring S] {n : Nat}
+    (enc : Whir.Encoding F n) (ι : F →+* S) (query : enc.Columns) :
+    queryWeightCached enc ι query = (fun u => ι (enc.weight query u)) := rfl
+
 /-- Cache the normalized factors for one additive-domain query before coefficient lookup. -/
 def encodingFast (vars rate : Nat) (h : vars + rate ≤ 64) : Whir.Encoding K vars where
   rate := rate
   domain := domain h
-  weight x :=
-    let values := Vector.ofFn fun i : Fin vars =>
-      normalizedValueFast ⟨i.val, by omega⟩ (domain h x)
-    fun u => ∏ i : Fin vars, if u i then values[i] else 1
+  weight := prepareQuery
+    (fun x => Vector.ofFn fun i : Fin vars =>
+      normalizedValueFast ⟨i.val, by omega⟩ (domain h x))
+    (fun values u => ∏ i : Fin vars, if u i then values[i] else 1)
 
 /-- Cached normalized factors preserve every encoding weight and its ordered domain. -/
 @[csimp] theorem encoding_code : @encoding = @encodingFast := by
@@ -129,7 +144,7 @@ def encodingFast (vars rate : Nat) (h : vars + rate ≤ 64) : Whir.Encoding K va
   unfold encoding encodingFast
   congr 1
   funext x u
-  simp only [Fin.getElem_fin, Vector.getElem_ofFn, normalizedValueFast_eq]
+  simp only [prepareQuery, Fin.getElem_fin, Vector.getElem_ofFn, normalizedValueFast_eq]
 
 end LeanVmSecurity.Pcs
 
