@@ -8,13 +8,13 @@ package LeanVmSecurity where
   moreLeanArgs := #["-DwarningAsError=true"]
 
 require CompStark from git "https://github.com/zksecurity/CompStark.git" @
-  "65428244651b4129ebebdc60cce2bb52c9e7ec0e"
+  "5b5c3f9a006fbbb725375a444d8c44e6276c40fe"
 require Arklib from git "https://github.com/mitschabaude-bot/ArkLib.git" @
   "ee40a93e46f05625451755a464d6432610510b2d"
 require VCVio from git "https://github.com/mitschabaude-bot/VCVio.git" @
   "e2d2cd052b2860fbc3f70814bd41993d0c69fb91"
 require CompPoly from git "https://github.com/mitschabaude-bot/CompPoly.git" @
-  "42eceff17dd6d4b9be2858c07d17fb812acec06b"
+  "44b78471072cb5cec397feafc5d3c0cb19c2c0ef"
 require Clean from git "https://github.com/Verified-zkEVM/clean.git" @ "2ca265f5c402d71911e4a2c865ea29c8e03fbef2"
 
 -- Mathlib is last so that its shared dependencies take precedence.
@@ -41,8 +41,19 @@ lean_exe fastWitnessTests where
 script testLocal do
   let child ← IO.Process.spawn {
     cmd := "lake"
-    args := #["build", "LeanVmSecurityTests", "fastWitnessTests"] }
+    args := #["build", "LeanVmSecurityTests", "fastWitnessTests", "busTests"] }
   let status ← child.wait
   if status != 0 then return status
   let native ← IO.Process.spawn { cmd := ".lake/build/bin/fastWitnessTests" }
-  native.wait
+  let nativeStatus ← native.wait
+  if nativeStatus != 0 then return nativeStatus
+  let bus ← IO.Process.spawn { cmd := ".lake/build/bin/busTests" }
+  bus.wait
+
+/-- Exact compiled bus and table proof-stream regressions. -/
+lean_exe busTests where
+  root := `bench.BusTest
+
+/-- Native bus, product-tree GKR and six-table sumcheck measurements. -/
+lean_exe busBench where
+  root := `bench.Bus

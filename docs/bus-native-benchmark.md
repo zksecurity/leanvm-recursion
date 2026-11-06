@@ -1,0 +1,56 @@
+# Native bus and table prover measurements
+
+The compiled Lean bus/table prover and the unchanged leanMultisig prover at `9d8bce818aa7c7e18e67026e522a9b1539d0a57d` consume the same bytecode, public input, advice, statement seed and initial PCS commitment prefix. Fibonacci N=1,000 executes 1,035 cycles at bus depth 17. Fibonacci N=50,000 executes 51,016 cycles at bus depth 19; this is the largest workload exported by this harness. The Lean path constructs its own execution and logical witness; Rust private leaves are used only by the separate isolated conformance regression.
+
+Every measured run checks the complete bus/table coefficient stream after timing. The native conformance gate additionally checks all three leaf prefixes, private bus shares, recycled and table points, every sampled challenge, xi and terminal column evaluations. SET and Fibonacci fixtures are versioned under `tests/fixtures/bus/` with SHA-256 manifests; N=50,000 buffers are generated under `.lake/`. Negative regressions cover oversized prefixes, unbalanced roots and empty implicit-identity trees at even and odd depths.
+
+## Method
+
+`scripts/bench-bus.py` takes the shared `/tmp/compstark-bench.lock`, runs three interleaved repetitions for each workload/phase/worker setting, and uses acknowledged FIFO marks around actual work to enable `perf stat` user-space instruction and cycle counters. It rejects missing or multiplexed counters. One-worker runs use CPU 5; sixteen-worker runs use the host scheduler. Lean uses `LEAN_NUM_THREADS` and Rust uses `LEANVM_NUM_THREADS`; the Lean bus/table algorithms are serial. Rust is built with native CPU targeting. The host is an AMD Ryzen 7 3700X, with Lean 4.35.0 and Rust 1.99.1.
+
+Execution, logical-row setup, statement seeding and the initial commitment prefix lie outside the phase spans. `Prove bus` includes the product-tree GKR; the separately replayed `Bus GKR` measurement isolates that subset and must not be added to it. `Prove constraints` includes sampling xi, preparing the six batched forms, the compressed sumcheck and terminal openings. Output checks and diagnostic dumps lie outside the counted spans.
+
+All values below are medians of three runs. Host loads started at `16.81/25.55/40.98` and ended at `8.98/17.57/34.62`; the JSON retains each run’s before/after load, exact counters, toolchains, affinity, timed stdout and process RSS. Wall times are loaded-host diagnostics. The performance gap does not meet the survey’s proposed comparability target.
+
+## 1 worker
+
+| Workload | Rust span | Lean ms | Rust ms | Lean instructions | Rust instructions | Instruction ratio |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| N=1,000 | Prove bus | 961.100 | 18.701 | 8,614,863,660 | 94,150,027 | 91.50× |
+| N=1,000 | Bus GKR | 826.258 | 9.230 | 6,569,763,619 | 50,684,667 | 129.62× |
+| N=1,000 | Prove constraints | 116.823 | 1.147 | 1,335,502,325 | 8,222,240 | 162.43× |
+| N=50,000 | Prove bus | 3,479.891 | 93.624 | 38,444,283,981 | 556,406,303 | 69.09× |
+| N=50,000 | Bus GKR | 3,119.067 | 57.621 | 24,202,101,421 | 279,547,045 | 86.58× |
+| N=50,000 | Prove constraints | 2,742.818 | 27.885 | 23,750,243,535 | 124,251,537 | 191.15× |
+
+## 16 workers
+
+| Workload | Rust span | Lean ms | Rust ms | Lean instructions | Rust instructions | Instruction ratio |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| N=1,000 | Prove bus | 740.011 | 14.781 | 8,614,759,206 | 104,005,528 | 82.83× |
+| N=1,000 | Bus GKR | 573.629 | 10.844 | 6,569,610,591 | 58,189,070 | 112.90× |
+| N=1,000 | Prove constraints | 107.800 | 4.540 | 1,335,502,390 | 11,161,251 | 119.66× |
+| N=50,000 | Prove bus | 3,557.475 | 33.656 | 38,444,280,967 | 577,866,298 | 66.53× |
+| N=50,000 | Bus GKR | 2,391.710 | 37.164 | 24,202,046,998 | 300,203,926 | 80.62× |
+| N=50,000 | Prove constraints | 1,924.708 | 8.043 | 23,750,145,065 | 131,956,036 | 179.99× |
+
+## Memory and retained data
+
+`/usr/bin/time` records process peak RSS, including module startup, execution/setup, retained buffers, diagnostics and checks. These are driver totals rather than per-phase allocation measurements; the Rust driver also computes the initial PCS commitment. The table shows the range of median process peaks across the three phase drivers. Allocated-byte counts are not instrumented.
+
+| Workload | Workers | Lean peak RSS MiB | Rust peak RSS MiB |
+| --- | ---: | ---: | ---: |
+| N=1,000 | 1 | 93.6–96.2 | 24.6–24.7 |
+| N=1,000 | 16 | 93.9–94.9 | 27.4–28.6 |
+| N=50,000 | 1 | 168.7–184.8 | 85.2–85.3 |
+| N=50,000 | 16 | 166.9–183.1 | 95.6–95.9 |
+
+## Proof contracts
+
+`LeanVmSecurity/Prover/Bus/Tree.lean` proves the mutable level-construction loop, every populated even level and the even/odd root against `Protocol.GrandProduct.level`, with implicit identity padding. `LeanVmSecurity/Prover/Bus/Honest.lean` proves the equality-table loop’s Boolean basis weights, row-local fingerprint compilation and normalization, the coordinatewise prepared child/table restrictions, the entire weighted quartic-tail accumulator’s agreement with `Protocol.GrandProduct.encode`, the complete MLE evaluator and base-column openings against `Protocol.mle`, the quadratic sparse-form restriction and complete weighted table-round accumulator, compressed cubic coefficients and updates through `Protocol.TableSumcheck.messageOps`, and restriction of zero Boolean riders. The writer’s scalar, block absorption and challenge transitions agree with the production duplex. CompStark’s generic fold has a coordinatewise affine refinement and passes its own library/native/performance gates at pinned commit `5b5c3f9a006fbbb725375a444d8c44e6276c40fe`.
+
+These contracts do not establish full prover completeness. Invariants connecting the complete GKR descent and the late-joining six-table loop to the retained protocol’s honest-message strategy are required, together with the logical-input/witness bridge. Exact Rust bytes and local algebraic identities do not discharge those invariants.
+
+## Reproduction
+
+Build the pinned, clean, read-only Rust source with `python3 tests/rust/generate-witness.py /path/to/leanMultisig` and `python3 tests/rust/generate-bus.py /path/to/leanMultisig`. The generators use disposable harness crates, leave production Rust sources unchanged, and retain `.lake/witness-reference` and `.lake/bus-reference`. Then run `python3 scripts/bench-bus.py`; it builds the native executables under the 12 GiB memory cap, generates the large workload, runs conformance before measuring, and writes [the raw report](../bench/bus-native.json). Delete the temporary source clone after reproduction. Routine validation is `systemd-run --user --scope -p MemoryMax=12G -- lake test`.
