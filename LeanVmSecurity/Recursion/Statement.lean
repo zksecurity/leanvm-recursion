@@ -1,0 +1,159 @@
+/-
+Copyright (c) 2026 zkSecurity.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
+module
+
+public import LeanVmSecurity.Compiled.Soundness
+
+/-! Aggregation statements from leanMultisig §10.1.1. The bytecode table has its instruction
+variables first and its four tuple-slot variables last. Digests are bindings, not injective maps. -/
+
+set_option autoImplicit false
+
+@[expose] public section
+namespace LeanVmSecurity.Recursion
+
+open LeanVmSecurity.Field LeanVmSecurity.Semantics LeanVmSecurity.Protocol
+open Interaction Interaction.Oracle Interaction.Oracle.Security
+
+noncomputable section
+
+/-- One fixed aggregation program and one checked physical/proximity setup for all public inputs. -/
+structure Setup where
+  /-- The aggregation guest's semantic program. -/
+  program : Program
+  /-- The physical stack log-size. -/
+  stackLog : ℕ
+  /-- The Keccak pack log-size. -/
+  packs : ℕ
+  /-- Checked setup; the public input is a phantom parameter of this record. -/
+  base : Compose.Parameters program ⟨fun _ => 0⟩ stackLog packs
+  /-- Semantic well-formedness needed to recover an execution from stack constraints. -/
+  wellFormed : Arithmetization.WellFormedBytecode program
+
+/-- Specialize the identical setup to the statement digest's four public limbs. -/
+def Setup.params (setup : Setup) (input : PublicInput) :
+    Compose.Parameters setup.program input setup.stackLog setup.packs where
+  layout := setup.base.layout
+  stack := setup.base.stack
+  schedule := setup.base.schedule
+  security := setup.base.security
+  valid := setup.base.valid
+  initialRate_le := setup.base.initialRate_le
+  decoder := setup.base.decoder
+  correct := setup.base.correct
+
+/-- The number of variables of the one fixed bytecode multilinear. -/
+def Setup.variables (setup : Setup) : ℕ := setup.program.logSize + 4
+
+/-- Bytecode entries in slot-major order; only slots 3 through 13 are populated. -/
+def Setup.bytecodeTable (setup : Setup) (index : ℕ) : K :=
+  (Arithmetization.encodeSlots (setup.program.code
+    ⟨index % 2 ^ setup.program.logSize, Nat.mod_lt _ (Nat.two_pow_pos _)⟩)).get
+      ⟨index / 2 ^ setup.program.logSize % 16, Nat.mod_lt _ (by decide)⟩
+
+/-- Serialized public bytecode; the transcript IV binds the same table as the deferred claim. -/
+def Setup.bytecode (setup : Setup) : ByteArray :=
+  Commit.leafBytes (List.ofFn fun i : Fin (2 ^ setup.variables) => setup.bytecodeTable i.val)
+
+/-- Evaluation of the fixed public bytecode multilinear at an exact-width point. -/
+def Setup.bytecodeMle (setup : Setup) (point : Fin setup.variables → E) : E :=
+  mle setup.variables (fun i => ofK (setup.bytecodeTable i)) (List.ofFn point)
+
+/-- One deferred bytecode evaluation, with no implicit padding coordinates. -/
+structure Claim (setup : Setup) where
+  /-- The low instruction coordinates followed by four slot coordinates. -/
+  point : Fin setup.variables → E
+  /-- The claimed bytecode value. -/
+  value : E
+
+/-- Native truth of a deferred bytecode claim. -/
+def Claim.True {setup : Setup} (claim : Claim setup) : Prop :=
+  setup.bytecodeMle claim.point = claim.value
+
+/-- Point coordinates followed by the value, each encoded as a full 192-bit scalar. -/
+def Claim.words {setup : Setup} (claim : Claim setup) : List E :=
+  List.ofFn claim.point ++ [claim.value]
+
+/-- One signature assertion; the XMSS leaf index is part of its raw signature, not its claim. -/
+structure SignatureClaim where
+  /-- The 32-byte public key. -/
+  publicKey : Commit.Digest
+  /-- The 32-byte signed message. -/
+  message : Commit.Digest
+  deriving DecidableEq
+
+/-- The fixed 64-byte public-key/message encoding. -/
+def SignatureClaim.bytes (claim : SignatureClaim) : List UInt8 :=
+  claim.publicKey.toList ++ claim.message.toList
+
+/-- Big-endian ordering key for fixed-width signature claims. -/
+def SignatureClaim.orderKey (claim : SignatureClaim) : ℕ :=
+  claim.bytes.foldl (fun value byte => 256 * value + byte.toNat) 0
+
+/-- Claims in lexicographic byte order, retaining their multiplicities. -/
+def sortedClaims (claims : List SignatureClaim) : List SignatureClaim :=
+  claims.mergeSort (fun a b => decide (a.orderKey ≤ b.orderKey))
+
+/-- The digest of the sorted, fixed-width claim list. -/
+def claimListDigest (claims : List SignatureClaim) : Commit.Digest :=
+  Commit.hash ⟨((sortedClaims claims).flatMap SignatureClaim.bytes).toArray⟩
+
+/-- Optional DA statement whose digest may be passed through from a child. -/
+structure DaClaim where
+  /-- The encoded blob matrix's root. -/
+  root : Commit.Digest
+  /-- The external membership-test challenge. -/
+  challenge : E
+
+/-- Native DA binding: root and three challenge limbs followed by one zero limb. -/
+def daDigest : Option DaClaim → Commit.Digest
+  | none => Vector.replicate 32 0
+  | some claim => Commit.hash (⟨claim.root.toArray⟩ ++
+      Commit.leafBytes [claim.challenge.limb 0, claim.challenge.limb 1,
+        claim.challenge.limb 2, 0])
+
+/-- A node's published claims and its single carried evaluation claim. -/
+structure Statement (setup : Setup) where
+  /-- Published leanXMSS assertions. -/
+  xmss : List SignatureClaim
+  /-- Published leanSPHINCS assertions. -/
+  sphincs : List SignatureClaim
+  /-- At most one DA claim. -/
+  da : Option DaClaim
+  /-- The claim discharged by the parent, or natively at the root. -/
+  carried : Claim setup
+
+/-- Exact §10.1.1 preimage order: IV, XMSS, SPHINCS, DA, deferred point and value. -/
+def Statement.preimage {setup : Setup} (statement : Statement setup) : ByteArray :=
+  ⟨(Transcript.programIV setup.bytecode).toArray ++
+    (claimListDigest statement.xmss).toArray ++ (claimListDigest statement.sphincs).toArray ++
+    (daDigest statement.da).toArray⟩ ++
+      Commit.leafBytes (Commit.extensionLeaf statement.carried.words)
+
+/-- The VM public input is Keccak of the entire ordered aggregation statement. -/
+def Statement.digest {setup : Setup} (statement : Statement setup) : Commit.Digest :=
+  Commit.hash statement.preimage
+
+/-- Decode the digest to exactly the VM's four little-endian public-input words. -/
+def Statement.publicInput {setup : Setup} (statement : Statement setup) : PublicInput :=
+  ⟨fun i => wordLane (Commit.readWord ⟨statement.digest.toArray⟩ (8 * i.val))⟩
+
+/-- Both published lists use the order bound by their digests. -/
+def Statement.Canonical {setup : Setup} (statement : Statement setup) : Prop :=
+  statement.xmss = sortedClaims statement.xmss ∧
+    statement.sphincs = sortedClaims statement.sphincs
+
+/-- The statement has four digest fields and exactly `kbc + 5` full field elements. -/
+theorem statement_preimage_size {setup : Setup} (statement : Statement setup) :
+    statement.preimage.size = 128 + (setup.program.logSize + 5) * 24 := by
+  sorry
+
+/-- The four-limb public input round-trips to the same digest used by the compiled transcript. -/
+theorem publicInput_digest {setup : Setup} (statement : Statement setup) :
+    Compiled.publicInputDigest statement.publicInput = statement.digest := by
+  sorry
+
+end
+end LeanVmSecurity.Recursion

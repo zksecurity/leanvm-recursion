@@ -55,3 +55,9 @@ The WHIR configuration credits succinctlabs/flock (MIT OR Apache-2.0) and
 bcc-research/bolt-rs (MIT); copyright 2026 Bain Capital Crypto, LP and
 Ron Rothblum, with modifications copyright 2026 Succinct Labs, Benedikt Bunz
 and William Wang.
+
+The recursive aggregation statements, deferred-bytecode verifier and batching transcript
+under LeanVmSecurity/Recursion follow leanEthereum/leanMultisig revision
+9d8bce818aa7c7e18e67026e522a9b1539d0a57d, section 10.1,
+crates/rec_aggregation/src/aggregation.rs and
+crates/rec_aggregation/guests/lean_ethereum.py, under Apache License 2.0.
