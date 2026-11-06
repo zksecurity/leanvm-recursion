@@ -9,6 +9,10 @@ module
 public import LeanVmSecurity.Protocol.Bus
 public import LeanVmSecurity.Protocol.Algebra.Mle
 
+set_option Elab.async false
+set_option maxRecDepth 8192
+set_option maxHeartbeats 1600000
+
 /-! Back-loaded cubic sumcheck for the six current tables. Xi batches all AIR residuals and the three bus debts, at the bus point without sampling a new zerocheck point. Columns are logical: Keccak outputs go to Keccak GKR, input/middle lanes to packed committed-state claims. -/
 
 @[expose] public section
@@ -19,7 +23,6 @@ open LeanVmSecurity.Field LeanVmSecurity.Semantics LeanVmSecurity.Arithmetizatio
 open Interaction Interaction.Oracle Interaction.Oracle.Security OracleComp MvPolynomial
 open Sumcheck.Interaction.MultivariateRound
 
-noncomputable section
 
 /-- Production table evaluations, excluding committed Keccak middle-state lanes. -/
 abbrev Values := (t : Fin 6) → Fin (tableValueWidth t) → E
@@ -40,7 +43,7 @@ def booleanDomain : Fin 2 ↪ E := ⟨![0, 1], by
   · rfl⟩
 
 /-- The compressed cubic message model on that exact Boolean domain. -/
-def messageModel : Sumcheck.MessageModel (Finset.univ.map booleanDomain) messageOps 3 where
+noncomputable def messageModel : Sumcheck.MessageModel (Finset.univ.map booleanDomain) messageOps 3 where
   interpret := Sumcheck.compressed
   evaluate_eq := Sumcheck.compressed_evaluate_eq
   accept_iff c m := by
@@ -85,15 +88,13 @@ theorem column_eq_zero_of_width_le {prog : Program} (l : Layout) (q : Stack prog
   exact mul_eq_zero_of_left (map_zero (algebraMap K E)) _
 
 /-- Batched quadratic row formula for one table. -/
-def rowValue (prog : Program) (l : Layout) (o : Bus.Output) (ξ : E)
+noncomputable def rowValue (prog : Program) (l : Layout) (o : Bus.Output) (ξ : E)
     (t : Fin 6) (v : ℕ → E) : E :=
   (∑ i : Fin (constraints t).length,
     ξ ^ (constraintOffset t + i.val) * MvPolynomial.eval v (constraints t)[i]) +
       ∑ s : Fin 3, ξ ^ (constraintCount + s.val) *
         Bus.tableForm prog l o.alpha o.beta o.point s t v
 
-end
-section
 
 /-- The terminal row formula computed from executable AIR syntax. -/
 def rowValueExec (prog : Program) (l : Layout) (o : Bus.Output) (ξ : E)
@@ -121,8 +122,6 @@ set_option backward.isDefEq.respectTransparency false in
   · simp only [constraintCount_code]
 
 
-end
-noncomputable section
 
 /-- Equality weights below a table's height, and the monomial in all unused high coordinates. -/
 def tableWeight (l : Layout) (o : Bus.Output) (t : Fin 6) (z : List E) : E :=
@@ -175,7 +174,7 @@ theorem basis_degree {σ : Type} [DecidableEq σ] (j k : σ) (b : Bool) :
   · simp only [↓reduceIte, degreeOf_X, le_refl]
 
 /-- Polynomial extension of a logical column, reversed so the first sumcheck variable is the highest physical coordinate. -/
-def columnPolynomial {prog : Program} (l : Layout) (q : Stack prog) (t : Fin 6)
+noncomputable def columnPolynomial {prog : Program} (l : Layout) (q : Stack prog) (t : Fin 6)
     (c : ℕ) : MvPolynomial (Fin l.maxHeight) E :=
   ∑ i : Fin (2 ^ l.height t),
     MvPolynomial.C (ofK (((q.rows t)[i.val]?.getD #[])[c]?.getD 0)) *
@@ -222,7 +221,7 @@ theorem columnPolynomial_eval {prog : Program} (l : Layout) (q : Stack prog) (t 
     sub_zero, sub_self, mul_one, mul_zero, zero_add, add_zero]
 
 /-- Formal equality weights and high-coordinate back-loading monomial. -/
-def weightPolynomial (l : Layout) (o : Bus.Output) (t : Fin 6) :
+noncomputable def weightPolynomial (l : Layout) (o : Bus.Output) (t : Fin 6) :
     MvPolynomial (Fin l.maxHeight) E :=
   ((∏ k : Fin (l.height t),
       let X : MvPolynomial (Fin l.maxHeight) E := .X ⟨l.maxHeight - 1 - k.val, by have := l.height_le_maxHeight t; omega⟩
@@ -285,7 +284,7 @@ theorem weightPolynomial_degree (l : Layout) (o : Bus.Output) (t : Fin 6)
     weightPolynomial, singleEqPolynomial] using h
 
 /-- The actual cubic summand polynomial, including the back-loading monomial in unused high variables. -/
-def polynomial {prog : Program} (l : Layout) (o : Bus.Output) (ξ : E)
+noncomputable def polynomial {prog : Program} (l : Layout) (o : Bus.Output) (ξ : E)
     (q : Stack prog) : MvPolynomial (Fin l.maxHeight) E :=
   ∑ t : Fin 6, weightPolynomial l o t *
       ((∑ i : Fin (constraints t).length,
@@ -328,7 +327,7 @@ theorem polynomial_degree {prog : Program} (l : Layout) (o : Bus.Output) (ξ : E
 
 
 /-- ArkLib's bounded polynomial determined by the retained stack. -/
-def summand {prog : Program} (l : Layout) (o : Bus.Output) (ξ : E)
+noncomputable def summand {prog : Program} (l : Layout) (o : Bus.Output) (ξ : E)
     (q : Stack prog) : Sumcheck.Spec.OracleStatement E l.maxHeight 3 () :=
   ⟨polynomial l o ξ q, polynomial_degree l o ξ q⟩
 
@@ -378,7 +377,7 @@ def initialStatement (l : Layout) (o : Bus.Output) (ξ : E) :
   ⟨target o ξ, Fin.elim0⟩
 
 /-- The actual ArkLib sumcheck knowledge certificate, with the logical stack retained and `BindsSummand` discharged. -/
-def coreCertificate {prog : Program} (l : Layout) (o : Bus.Output) (ξ : E) (q₀ : Stack prog) :=
+noncomputable def coreCertificate {prog : Program} (l : Layout) (o : Bus.Output) (ξ : E) (q₀ : Stack prog) :=
   Sumcheck.Interaction.Knowledge.certificate messageOps booleanDomain messageModel
     (fun q ↦ q = q₀) (summand l o ξ) (summand l o ξ q₀) (bindsSummand l o ξ q₀)
     l.maxHeight 0 (by omega) (initialStatement l o ξ) o.active
@@ -405,6 +404,8 @@ theorem valuesAt_eq_column {prog : Program} (l : Layout) (q : Stack prog)
   rw [valuesAt, dite_eq_left hc, hvals, tableValueColumn_index]
 
 set_option backward.isDefEq.respectTransparency false in
+set_option Elab.async false
+set_option maxRecDepth 8192
 set_option maxHeartbeats 1600000 in
 /-- The batched row formula only depends on transmitted semantic coordinates. -/
 theorem rowValue_congr (prog : Program) (l : Layout) (o : Bus.Output) (ξ : E)
@@ -500,7 +501,7 @@ def extractor {prog : Program} (l : Layout) (o : Bus.Output) (q₀ : Stack prog)
   Retained.extractor q₀ (labels l o)
 
 /-- Cubic round samplers are exactly those of the ArkLib certificate. -/
-def roundsChallenges : (n : ℕ) → E → RoundExtractor.ChallengeSchedule
+noncomputable def roundsChallenges : (n : ℕ) → E → RoundExtractor.ChallengeSchedule
     (roundsProtocol n).tree (roundsProtocol n).roles
   | 0, _ => ⟨PUnit.unit, fun _ ↦ PUnit.unit⟩
   | n + 1, current => fun message ↦
@@ -509,7 +510,7 @@ def roundsChallenges : (n : ℕ) → E → RoundExtractor.ChallengeSchedule
         | some r => roundsChallenges n (messageOps.evaluate current message r)⟩
 
 /-- Degree `B + 2` for `B + 3` claims: the `B` constraints use exponents `0,…,B-1` and the push, pull, and count forms use `B,B+1,B+2` (specification §5.5; §8.5, “Table sumcheck”). The rounds have degree three. -/
-def challenges (l : Layout) (o : Bus.Output) :
+noncomputable def challenges (l : Layout) (o : Bus.Output) :
     RoundExtractor.ChallengeSchedule (protocol l).tree (protocol l).roles :=
   ⟨⟨$ᵗ E, overE (constraintCount + 2)⟩, fun ξ ↦ roundsChallenges l.maxHeight (target o ξ)⟩
 
@@ -615,6 +616,8 @@ theorem behavior_eval (n d : ℕ) (p : Sumcheck.Spec.OracleStatement E n d ()) (
     (polynomialFamily E n d).behaviorOfRealizations (fun _ ↦ p) ⟨(), r⟩ =
       MvPolynomial.eval r p.val := by rfl
 set_option backward.isDefEq.respectTransparency false in
+set_option Elab.async false
+set_option maxRecDepth 8192
 set_option maxHeartbeats 1600000 in
 /-- The retained scalar reduction is ArkLib's closed polynomial claim. -/
 theorem reduced_core_iff {prog : Program} (l : Layout) (o : Bus.Output) (ξ : E)
@@ -812,7 +815,7 @@ theorem constraintOffset_sum (t : Fin 6) :
       rfl
   rw [h, List.sum_ofFn]
 /-- Consecutive constraint powers enumerate every table's residuals exactly once. -/
-def constraintPosition : (Σ t : Fin 6, Fin (constraints t).length) ≃ Fin constraintCount :=
+noncomputable def constraintPosition : (Σ t : Fin 6, Fin (constraints t).length) ≃ Fin constraintCount :=
   finSigmaFinEquiv.trans (finCongr constraintCount_sum)
 /-- The batch enumeration has exactly the specification's offset-plus-index exponent. -/
 theorem constraintPosition_val (p : Σ t : Fin 6, Fin (constraints t).length) :
@@ -821,16 +824,16 @@ theorem constraintPosition_val (p : Σ t : Fin 6, Fin (constraints t).length) :
     constraintOffset_sum]
 
 /-- A constraint debt at its table-and-index position. -/
-def constraintDebt {prog : Program} (l : Layout) (o : Bus.Output) (q : Stack prog)
+noncomputable def constraintDebt {prog : Program} (l : Layout) (o : Bus.Output) (q : Stack prog)
     (p : Σ t : Fin 6, Fin (constraints t).length) : E :=
   GrandProduct.rider l q p.1 (constraints p.1)[p.2] (o.point.take (l.height p.1))
 /-- All constraint and bus debts in their consecutive xi-power order. -/
-def debtValues {prog : Program} (l : Layout) (o : Bus.Output) (q : Stack prog) : Fin (constraintCount + 3) → E :=
+noncomputable def debtValues {prog : Program} (l : Layout) (o : Bus.Output) (q : Stack prog) : Fin (constraintCount + 3) → E :=
   Fin.append (fun j ↦ constraintDebt l o q (constraintPosition.symm j))
     (fun side ↦ (∑ t : Fin 6, mle (l.height t) (fun i ↦ Bus.tableForm prog l o.alpha o.beta o.point side t
       (fun c ↦ ofK (((q.rows t)[i]?.getD #[])[c]?.getD 0))) (o.point.take (l.height t))) - o.remainders side)
 /-- The fixed polynomial whose roots are false xi batches. -/
-def debtPolynomial {prog : Program} (l : Layout) (o : Bus.Output) (q : Stack prog) : Polynomial E :=
+noncomputable def debtPolynomial {prog : Program} (l : Layout) (o : Bus.Output) (q : Stack prog) : Polynomial E :=
   GrandProduct.messagePolynomial (constraintCount + 2) (debtValues l o q)
 /-- The xi polynomial has degree at most the largest transmitted power. -/
 theorem debtPolynomial_degree {prog : Program} (l : Layout) (o : Bus.Output) (q : Stack prog) :
@@ -1111,7 +1114,7 @@ theorem locally_bounded {prog : Program} (l : Layout) (o : Bus.Output) (q₀ : S
       (by simp only [List.length_nil, Nat.zero_add])
 
 /-- Named six-table certificate with an equality-bound committed-stack witness. -/
-def certificate {prog : Program} (l : Layout) (o : Bus.Output) (q₀ : Stack prog) :
+noncomputable def certificate {prog : Program} (l : Layout) (o : Bus.Output) (q₀ : Stack prog) :
     KnowledgeCertificate (protocol l).tree (protocol l).roles
       (Retained.state q₀ (Bus.Terminal l o)) where
   extractor := extractor l o q₀
@@ -1120,7 +1123,7 @@ def certificate {prog : Program} (l : Layout) (o : Bus.Output) (q₀ : Stack pro
   local_bound := locally_bounded l o q₀
 
 /-- Total table error: xi batching plus one degree-three error per maximum-height round. -/
-def error (l : Layout) : ENNReal := overE (constraintCount + 2 + 3 * l.maxHeight)
+noncomputable def error (l : Layout) : ENNReal := overE (constraintCount + 2 + 3 * l.maxHeight)
 
 /-- Each compressed cubic round consumes three units of the field-size denominator. -/
 theorem rounds_budget (n : ℕ) (current : E) :
@@ -1153,7 +1156,7 @@ theorem knowledgeSoundness {prog : Program} (l : Layout) (o : Bus.Output) (q₀ 
     (challenges_budget l o) prover
 
 /-- Execute the two public-coin phases in order, using the actual bus output to seed the table phase. -/
-def combinedPlay (prog : Program) (l : Layout)
+noncomputable def combinedPlay (prog : Program) (l : Layout)
     (busProver : Retained.Strategy (Bus.protocol prog l).tree (Bus.protocol prog l).roles)
     (tableProver : Bus.Output → Retained.Strategy (protocol l).tree (protocol l).roles) :
     ProbComp (Option ((Bus.protocol prog l).tree.ExecutionPath × (protocol l).tree.ExecutionPath)) := do
@@ -1280,5 +1283,4 @@ theorem paths_to_execution_or_bad {prog : Program} {input : PublicInput} (l : La
   rw [hb₀.1] at hb₀
   exact Or.inl (inputs_to_execution l q₀ q₀ o hwf hb₀ ht₀ hk hb)
 
-end
 end LeanVmSecurity.Protocol.TableSumcheck
