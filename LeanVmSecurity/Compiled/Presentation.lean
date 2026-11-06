@@ -1,0 +1,348 @@
+/-
+Copyright (c) 2026 zkSecurity.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
+module
+
+public import LeanVmSecurity.Compose.Certificate
+public import LeanVmSecurity.Commit.Merkle
+public import LeanVmSecurity.Transcript.Correspondence
+
+/-! Public-coin presentation of the composed certificate. Coefficient oracles become public
+messages, and public rejection is checked by the terminal predicate. Only PCS words remain
+oracle messages. A vector challenge consumes its specified sequence of duplex squeezes. -/
+
+set_option smartUnfolding false
+set_option backward.isDefEq.respectTransparency false
+set_option maxRecDepth 8192
+set_option maxHeartbeats 1600000
+
+@[expose] public section
+
+namespace LeanVmSecurity.Compiled
+
+open LeanVmSecurity.Field LeanVmSecurity.Protocol
+open Interaction Interaction.Oracle Interaction.Oracle.Security OracleComp
+open scoped ENNReal
+
+noncomputable section
+
+/-- A fixed number of scalar squeezes and the typed challenge decoded from them. -/
+structure Draw (Challenge : Type) where
+  /-- Number of consecutive duplex squeezes. -/
+  width : ℕ
+  /-- Typed interpretation of the squeezed extension-field scalars. -/
+  decode : Vector E width → Challenge
+
+/-- Consecutive squeezes, retaining their scalar outputs and final state. -/
+def squeezeMany : (count : ℕ) → Transcript.State → Vector E count × Transcript.State
+  | 0, state => (#v[], state)
+  | count + 1, state =>
+      let first := Transcript.squeeze state
+      let rest := squeezeMany count first.2
+      (Vector.ofFn (Fin.cons first.1 (fun i => rest.1[i])), rest.2)
+
+/-- Run the concrete duplex draw for a typed verifier move. -/
+def Draw.run {Challenge : Type} (draw : Draw Challenge) (state : Transcript.State) :
+    Challenge × Transcript.State :=
+  let result := squeezeMany draw.width state
+  (draw.decode result.1, result.2)
+
+/-- A scalar challenge consumes exactly one squeeze. -/
+def scalarDraw : Draw E := ⟨1, fun scalars => scalars[0]⟩
+
+/-- An extension-field vector consumes one squeeze per coordinate in coordinate order. -/
+def vectorDraw (width : ℕ) : Draw (Fin width → E) := ⟨width, fun scalars i => scalars[i]⟩
+
+/-- The polynomial-basis bit pattern of a squeezed extension-field scalar. -/
+def scalarBits (value : E) : ℕ :=
+  (value.limb 0).toBitVec.toNat + 2 ^ 64 * (value.limb 1).toBitVec.toNat +
+    2 ^ 128 * (value.limb 2).toBitVec.toNat
+
+/-- Merkle query positions are consecutive disjoint bit windows of each 192-bit squeeze,
+including windows that cross limb boundaries. Valid setups have column depth between 1 and 64. -/
+def queryDraw (queries logColumns : ℕ) : Draw (Fin queries → Fin (2 ^ logColumns)) :=
+  let perSqueeze := 192 / logColumns
+  { width := (queries + perSqueeze - 1) / perSqueeze
+    decode := fun scalars i =>
+      let sample := scalars.toArray[i.val / perSqueeze]?.getD 0
+      ⟨(scalarBits sample / 2 ^ ((i.val % perSqueeze) * logColumns)) % 2 ^ logColumns,
+        Nat.mod_lt _ (Nat.two_pow_pos _)⟩ }
+
+/-- Fixed-width extension-field messages in their authored coordinate order. -/
+def fieldEvents {n : ℕ} (values : Fin n → E) : List Transcript.Event :=
+  Transcript.scalarEvents (Vector.ofFn values)
+
+/-- A Merkle leaf layout decodes a complete leaf image into its original oracle word. -/
+structure LeafLayout (Messages : Type) where
+  /-- Binary tree height. -/
+  height : ℕ
+  /-- Transmitted base-field words per row. -/
+  rowWords : ℕ
+  /-- Hashed base-field words per leaf, including the zero prefix. -/
+  leafWords : ℕ
+  /-- Total decoding of the leaf image, with zero for absent words. -/
+  decode : (ℕ → List K) → Messages
+
+/-- Low-coordinate-first enumeration of a Boolean row. -/
+def cubeIndex {n : ℕ} (row : Whir.Cube n) : ℕ :=
+  ∑ i : Fin n, if row i then 2 ^ i.val else 0
+
+/-- The initial base-field word uses reversed interleaving inside each full leaf. -/
+def baseLayout {n : ℕ} (schedule : Whir.Schedule K n) : LeafLayout (Whir.oracleMessage K schedule) :=
+  { height := match schedule with
+      | .last _ tail encoding _ => tail + encoding.rate
+      | @Whir.Schedule.more _ tail _ encoding _ _ => tail + encoding.rate
+    rowWords := 2 ^ schedule.lanes
+    leafWords := 2 ^ schedule.lanes
+    decode := fun leaves column row =>
+      (leaves column.val).getD (2 ^ schedule.lanes - 1 - cubeIndex row) 0 }
+
+/-- Later extension-field words store forward rows, each as its three polynomial-basis limbs. -/
+def extensionLayout {n : ℕ} (schedule : Whir.Schedule K n) :
+    LeafLayout (Whir.oracleMessage E schedule) :=
+  { height := (baseLayout schedule).height
+    rowWords := 3 * 2 ^ schedule.lanes
+    leafWords := 3 * 2 ^ schedule.lanes
+    decode := fun leaves column row =>
+      let offset := 3 * cubeIndex row
+      E.ofLimbs ((leaves column.val).getD offset 0)
+        ((leaves column.val).getD (offset + 1) 0)
+        ((leaves column.val).getD (offset + 2) 0) }
+
+/-- A concrete refinement of an authored protocol: reveal short coefficient oracles, retain
+Merkle word oracles, and replace rejection-valued challenges by their live uniform branch. -/
+inductive Presentation : Protocol → Type 1
+  /-- The empty continuation. -/
+  | done : Presentation .done
+  /-- Public prover data retain their typed carrier and event encoding. -/
+  | sender {Moves : Type} [DecidableEq Moves] {rest : Moves → Protocol}
+      (encode : Moves → List Transcript.Event) (next : (move : Moves) → Presentation (rest move)) :
+      Presentation (.public .sender Moves rest)
+  /-- A short coefficient oracle is transmitted in full. -/
+  | reveal {Messages : Type} [DecidableEq Messages] {interface : OracleInterface Messages}
+      {rest : Protocol} (encode : Messages → List Transcript.Event) (next : Presentation rest) :
+      Presentation (.oracleWith Messages interface rest)
+  /-- A PCS word is replaced by its Keccak root. -/
+  | merkle {Messages : Type} [DecidableEq Messages] {interface : OracleInterface Messages}
+      {rest : Protocol} (layout : LeafLayout Messages) (next : Presentation rest) :
+      Presentation (.oracleWith Messages interface rest)
+  /-- A tagged nonce and discarded squeeze precede the next authored move. -/
+  | grind {original : Protocol} (bits : ℕ) (next : Presentation original) : Presentation original
+  /-- A uniform typed challenge selects the live continuation of the authored protocol. -/
+  | challenge {Challenge Moves : Type} [SampleableType Challenge] {rest : Moves → Protocol}
+      {tail : Protocol} (move : Challenge → Moves) (shape : ∀ challenge, rest (move challenge) = tail)
+      (draw : Draw Challenge) (next : Presentation tail) :
+      Presentation (.public .receiver Moves rest)
+
+/-- The normalized IOP keeps only PCS words as oracle moves. -/
+def Presentation.protocol : {original : Protocol} → Presentation original → Protocol
+  | _, .done => .done
+  | _, @Presentation.sender Moves _ _ _ next =>
+      .public .sender Moves fun move => (next move).protocol
+  | _, @Presentation.reveal Messages _ _ _ _ next =>
+      .public .sender Messages fun _ => next.protocol
+  | _, @Presentation.merkle Messages _ interface _ _ next =>
+      .oracleWith Messages interface next.protocol
+  | _, .grind _ next => .public .sender E fun _ => next.protocol
+  | _, @Presentation.challenge Challenge _ _ _ _ _ _ _ next =>
+      .public .receiver Challenge fun _ => next.protocol
+
+/-- The normalized tree has a public-coin presentation with challenge-independent shapes. -/
+def Presentation.coin : {original : Protocol} → (presentation : Presentation original) →
+    PublicCoin presentation.protocol
+  | _, .done => .done
+  | _, @Presentation.sender _ _ _ _ next => .sender fun move => (next move).coin
+  | _, @Presentation.reveal _ _ _ _ _ next => .sender fun _ => next.coin
+  | _, @Presentation.merkle _ _ _ _ _ next => .oracle next.coin
+  | _, .grind _ next => .sender fun _ => next.coin
+  | _, @Presentation.challenge _ _ _ _ _ _ _ _ next => .challenge next.coin
+
+/-- Parse a normalized ideal execution back into the authored composed IOP. -/
+def Presentation.originalPath : {original : Protocol} → (presentation : Presentation original) →
+    presentation.protocol.tree.ExecutionPath → original.tree.ExecutionPath
+  | _, .done, _ => PUnit.unit
+  | _, @Presentation.sender _ _ _ _ next, path => ⟨path.1, (next path.1).originalPath path.2⟩
+  | _, @Presentation.reveal _ _ _ _ _ next, path => ⟨path.1, next.originalPath path.2⟩
+  | _, @Presentation.merkle _ _ _ _ _ next, path => ⟨path.1, next.originalPath path.2⟩
+  | _, .grind _ next, path => next.originalPath path.2
+  | _, @Presentation.challenge _ _ _ _ _ move shape _ next, path =>
+      ⟨move path.1, cast (congrArg (fun protocol : Protocol => protocol.tree.ExecutionPath)
+        (shape path.1).symm) (next.originalPath path.2)⟩
+
+/-- Pull back every authored state and backward map along the concrete presentation. -/
+def Presentation.extractor : {original : Protocol} → (presentation : Presentation original) →
+    {state : KnowledgeState} → RoundExtractor original.tree state →
+    RoundExtractor presentation.protocol.tree state
+  | _, .done, _, _ => PUnit.unit
+  | _, @Presentation.sender _ _ _ _ next, _, extractor => fun move =>
+      ⟨(extractor move).1, (extractor move).2.1, (next move).extractor (extractor move).2.2⟩
+  | _, @Presentation.reveal _ _ _ _ _ next, _, extractor => fun message =>
+      ⟨(extractor message).1, (extractor message).2.1, next.extractor (extractor message).2.2⟩
+  | _, @Presentation.merkle _ _ _ _ _ next, _, extractor => fun message =>
+      ⟨(extractor message).1, (extractor message).2.1, next.extractor (extractor message).2.2⟩
+  | _, .grind _ next, state, extractor => fun _ => ⟨state, id, next.extractor extractor⟩
+  | _, @Presentation.challenge _ _ _ _ _ move shape _ next, _, extractor => fun challenge =>
+      ⟨(extractor (move challenge)).1, (extractor (move challenge)).2.1,
+        next.extractor (shape challenge ▸ (extractor (move challenge)).2.2)⟩
+
+/-- Pulled-back terminal states are the authored states on the parsed execution. -/
+theorem Presentation.terminalState_eq {original : Protocol} (presentation : Presentation original)
+    {state : KnowledgeState} (extractor : RoundExtractor original.tree state)
+    (path : presentation.protocol.tree.ExecutionPath) :
+    (presentation.extractor extractor).terminalState path =
+      extractor.terminalState (presentation.originalPath path) := by
+  sorry
+
+/-- Complete pullback extraction uses exactly the composed certificate's backward maps. -/
+theorem Presentation.extractWitness_eq {original : Protocol} (presentation : Presentation original)
+    {state : KnowledgeState} (extractor : RoundExtractor original.tree state)
+    (path : presentation.protocol.tree.ExecutionPath)
+    (witness : ((presentation.extractor extractor).terminalState path).Witness) :
+    (presentation.extractor extractor).extractWitness path witness =
+      extractor.extractWitness (presentation.originalPath path)
+        (presentation.terminalState_eq extractor path ▸ witness) := by
+  sorry
+
+/-- A normalized certificate uses uniform public challenges and the unit upper bound for each
+local escape. Standard-model soundness uses the exact CI events rather than these budgets. -/
+def uniformChallenges : {protocol : Protocol} → (coin : PublicCoin protocol) →
+    RoundExtractor.ChallengeSchedule protocol.tree protocol.roles
+  | _, .done => PUnit.unit
+  | _, @PublicCoin.sender _ _ _ next => ⟨PUnit.unit, fun move => uniformChallenges (next move)⟩
+  | _, @PublicCoin.oracle _ _ _ _ next => fun _ => uniformChallenges next
+  | _, @PublicCoin.challenge Challenge _ _ next =>
+      ⟨⟨$ᵗ Challenge, 1⟩, fun _ => uniformChallenges next⟩
+
+/-- Normalization preserves prover knowledge and bounds every uniform local escape by one. -/
+def Presentation.certificate {original : Protocol} (presentation : Presentation original)
+    {state : KnowledgeState} (certificate : KnowledgeCertificate original.tree original.roles state) :
+    KnowledgeCertificate presentation.protocol.tree presentation.protocol.roles state where
+  extractor := presentation.extractor certificate.extractor
+  challenges := uniformChallenges presentation.coin
+  prover_preserving := by sorry
+  local_bound := by sorry
+
+/-- Presentations compose along the same constant-shape append as the authored certificates. -/
+def Presentation.append {first second : Protocol} (presentation : Presentation first)
+    (suffix : Presentation second) : Presentation (Compose.appendProtocol first second) :=
+  match presentation with
+  | .done => suffix
+  | @Presentation.sender Moves _ _ encode next =>
+      @Presentation.sender Moves _ _ encode fun move => (next move).append suffix
+  | @Presentation.reveal Messages _ interface _ encode next => .reveal encode (next.append suffix)
+  | @Presentation.merkle Messages _ interface _ layout next => .merkle layout (next.append suffix)
+  | .grind bits next => .grind bits (next.append suffix)
+  | @Presentation.challenge Challenge Moves _ rest tail move shape draw next =>
+      @Presentation.challenge Challenge Moves _
+        (fun move => Compose.appendProtocol (rest move) second) (Compose.appendProtocol tail second)
+        move (fun challenge =>
+          congrArg (fun first => Compose.appendProtocol first second) (shape challenge))
+        draw (next.append suffix)
+
+/-- Reveal cofactor coefficients and replace explicit rejection by a scalar draw. -/
+def grandRounds (degree : ℕ) {tail : Protocol} (suffix : Presentation tail) :
+    (count : ℕ) → Presentation (GrandProduct.roundsProtocol degree tail count)
+  | 0 => suffix
+  | count + 1 => .reveal fieldEvents
+      (.challenge some (fun _ => rfl) scalarDraw (grandRounds degree suffix count))
+
+/-- Child interpolation uses one scalar per coordinate. -/
+def interpolation {tail : Protocol} (suffix : Presentation tail) :
+    (count : ℕ) → Presentation (GrandProduct.interpolationProtocol tail count)
+  | 0 => suffix
+  | count + 1 => .challenge id (fun _ => rfl) scalarDraw (interpolation suffix count)
+
+/-- The product-tree presentation reveals all short coefficient and child-value messages. -/
+def grandProduct {tail : Protocol} (suffix : Presentation tail) :
+    (layers : List ℕ) → (used : ℕ) → Presentation (GrandProduct.protocol tail layers used)
+  | [], _ => suffix
+  | lanes :: rest, used => .challenge id (fun _ => rfl) scalarDraw
+      (grandRounds (2 ^ lanes)
+        (.sender (fun values => fieldEvents fun i : Fin (3 * 2 ^ lanes) =>
+          values ⟨i.val / 2 ^ lanes, (Nat.div_lt_iff_lt_mul (Nat.two_pow_pos _)).mpr i.isLt⟩
+            ⟨i.val % 2 ^ lanes, Nat.mod_lt _ (Nat.two_pow_pos _)⟩)
+          (fun _ => interpolation (grandProduct suffix rest (used + lanes)) lanes)) used)
+
+/-- The bus fingerprint consists of five sequential scalar squeezes. -/
+def busPresentation (prog : Semantics.Program) (layout : Layout) :
+    Presentation (Bus.protocol prog layout) :=
+  .challenge id (fun _ => rfl)
+    ⟨5, fun values => ((fun i => values[i]), values[4])⟩
+    (.sender (fun roots => fieldEvents ![roots.1, roots.2]) (fun _ =>
+      grandProduct (.sender (fun values => fieldEvents fun i : Fin 5 =>
+        values (![BoundaryColumn.memory 0, .memory 1, .memory 2, .memoryFinalize,
+          .bytecodeFinalize] i)) (fun _ => .done))
+        (GrandProduct.layers (layout.busDepth prog)) 0))
+
+/-- The final table values are flattened by table number, then column number. -/
+def tableValuesEvents (values : TableSumcheck.Values) : List Transcript.Event :=
+  ((List.finRange 6).flatMap fun table =>
+    List.ofFn fun column => values table column).map fun value => .absorb (.scalar value)
+
+/-- Compressed cubic messages are public data, followed by a live scalar challenge. -/
+def tableRounds : (count : ℕ) → Presentation (TableSumcheck.roundsProtocol count)
+  | 0 => .sender tableValuesEvents fun _ => .done
+  | count + 1 => .reveal (fun message => fieldEvents ![message.1, message.2 0, message.2 1])
+      (.challenge some (fun _ => rfl) scalarDraw (tableRounds count))
+
+/-- Xi batching and the normalized descending-coordinate cubic rounds. -/
+def tablePresentation (layout : Layout) : Presentation (TableSumcheck.protocol layout) :=
+  .challenge id (fun _ => rfl) scalarDraw (tableRounds layout.maxHeight)
+
+/-- The public GKR wire keeps its fixed-width mathematical coefficient messages. -/
+def gkrPresentation : (steps : List Keccak.Gkr.WireStep) →
+    Presentation ⟨Keccak.Gkr.wireTree E steps, Keccak.Gkr.wireRoles E steps,
+      Compose.gkrProtocol.noOracles steps⟩
+  | [] => .done
+  | .message _ :: rest => .sender fieldEvents fun _ => gkrPresentation rest
+  | .challenge _ :: rest =>
+      .challenge (rest := fun _ : E =>
+        ⟨Keccak.Gkr.wireTree E rest, Keccak.Gkr.wireRoles E rest,
+          Compose.gkrProtocol.noOracles rest⟩)
+        id (fun _ => rfl) scalarDraw (gkrPresentation rest)
+
+/-- The scalar-only ring switch has no prover messages. -/
+def ringPresentation : (count : ℕ) → Presentation (RingSwitch.draws count)
+  | 0 => .done
+  | count + 1 => .challenge id (fun _ => rfl) scalarDraw (ringPresentation count)
+
+/-- The outer public-coin presentation has no Merkle commitments. -/
+def outerPresentation (prog : Semantics.Program) (layout : Layout) (packs : ℕ) :
+    Presentation (Compose.outerProtocol prog layout packs) :=
+  ((((busPresentation prog layout).append (tablePresentation layout)).append
+    (.challenge id (fun _ => rfl) scalarDraw .done)).append
+      (gkrPresentation (Compose.gkrSteps packs))).append (ringPresentation 6)
+
+/-- WHIR scalar sumcheck rounds retain the full mathematical quadratic coefficients. -/
+def whirRounds {tail : Protocol} (suffix : Presentation tail) :
+    (count : ℕ) → Presentation (Whir.scalarRounds E count tail)
+  | 0 => suffix
+  | count + 1 => .sender fieldEvents fun _ =>
+      .challenge id (fun _ => rfl) scalarDraw (whirRounds suffix count)
+
+/-- WHIR's word commitments use concrete limb layouts and its public queries name columns. -/
+def whirPresentation : {n : ℕ} → (schedule : Whir.Schedule K n) →
+    Presentation (Whir.opening E schedule)
+  | _, .last lanes tail encoding queries => .challenge id (fun _ => rfl) scalarDraw
+      (whirRounds (.sender (fun table =>
+        fieldEvents fun i : Fin (2 ^ tail) => table (fun bit => i.val.testBit bit.val)) (fun _ =>
+          .grind 17 (.challenge id (fun _ => rfl) (queryDraw queries (tail + encoding.rate))
+            (.challenge id (fun _ => rfl) scalarDraw (whirRounds .done tail))))) lanes)
+  | _, @Whir.Schedule.more _ tail lanes encoding queries rest =>
+      .challenge id (fun _ => rfl) scalarDraw
+        (whirRounds (.merkle (extensionLayout rest)
+          (.challenge id (fun _ => rfl) (vectorDraw tail)
+            (.sender (fun value => fieldEvents ![value]) (fun _ =>
+              .grind 17 (.challenge id (fun _ => rfl) (queryDraw queries (tail + encoding.rate))
+                (whirPresentation rest)))))) lanes)
+
+/-- The composed IOP presentation commits the initial RS word, then follows the outer and WHIR
+message order. Rejection remains in the parsed composed acceptance predicate. -/
+def presentation {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
+    (params : Compose.Parameters prog input M p) : Presentation (Compose.protocol params) :=
+  .merkle (baseLayout params.schedule)
+    ((outerPresentation prog params.layout p).append (whirPresentation params.schedule))
+
+end
+end LeanVmSecurity.Compiled
