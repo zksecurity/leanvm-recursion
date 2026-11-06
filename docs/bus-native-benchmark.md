@@ -178,3 +178,16 @@ The CompStark pin is `1c464489e2e5ff114e8695f1952bedc565d8e443`. Nibble products
 | N=50,000 | Prove bus | 17,950,029,008 | 556,350,648 | 32.26× |
 | N=50,000 | Bus GKR | 11,379,695,122 | 279,555,031 | 40.71× |
 | N=50,000 | Prove constraints | 4,502,746,642 | 124,266,205 | 36.23× |
+
+## Scalar quartic inlining
+
+The word equality, weighted quartic and constant-pair dispatch kernels inline into the row accumulator. The [single-worker report](../bench/bus-native-inline-quartics.json) retains three repetitions and all fixture bytes. The N=50,000 GKR instruction reduction is 0.5%, so representation changes remain the main performance work.
+
+| Workload | Span | Lean instructions | Rust instructions | Ratio |
+| --- | --- | ---: | ---: | ---: |
+| N=1,000 | Prove bus | 4,166,930,445 | 94,180,590 | 44.24× |
+| N=1,000 | Bus GKR | 2,764,842,566 | 50,694,075 | 54.54× |
+| N=1,000 | Prove constraints | 317,501,817 | 8,223,347 | 38.61× |
+| N=50,000 | Prove bus | 17,893,894,851 | 556,413,740 | 32.16× |
+| N=50,000 | Bus GKR | 11,323,428,383 | 279,570,376 | 40.50× |
+| N=50,000 | Prove constraints | 4,502,741,911 | 124,257,893 | 36.24× |

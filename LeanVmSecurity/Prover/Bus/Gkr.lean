@@ -53,7 +53,7 @@ def quarticTail (a da b db c dc d dd : Scalar) : Vector Scalar 4 :=
     add (mul l1 r2) (mul l2 r1), mul l2 r2]
 
 /-- Weighted quartic coefficients using endpoint reconstruction and fourteen products. -/
-def weightedQuarticTail (w a da b db c dc d dd : Scalar) : Vector Scalar 4 :=
+@[inline] def weightedQuarticTail (w a da b db c dc d dd : Scalar) : Vector Scalar 4 :=
   let a := mul w a
   let da := mul w da
   let l0 := mul a b
@@ -85,7 +85,7 @@ theorem weightedQuarticTail_eq (w a da b db c dc d dd : Scalar) (i : Fin 4) :
     simp only [CharTwo.ofNat_eq_mod (R := LeanVmSecurity.Field.E)] <;> norm_num
 
 /-- Constant child pairs have zero positive-degree coefficients and need no products. -/
-def pairTail (w a ah b bh c ch d dh : Scalar) : Vector Scalar 4 :=
+@[inline] def pairTail (w a ah b bh c ch d dh : Scalar) : Vector Scalar 4 :=
   if equal a ah && equal b bh && equal c ch && equal d dh then #v[zero, zero, zero, zero]
   else weightedQuarticTail w a (add a ah) b (add b bh) c (add c ch) d (add d dh)
 

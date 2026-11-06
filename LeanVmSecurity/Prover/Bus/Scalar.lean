@@ -39,7 +39,7 @@ instance : Inhabited Scalar := ⟨zero⟩
 @[inline] def interpolate (a b r : Scalar) : Scalar := add a (mul r (add a b))
 
 /-- Scalar equality compares the three complete words. -/
-def equal (a b : Scalar) : Bool := decide (a = b)
+@[inline] def equal (a b : Scalar) : Bool := decide (a = b)
 
 /-- Scalar equality is faithful to the specification carrier. -/
 theorem equal_iff (a b : Scalar) : equal a b = true ↔ a.toField = b.toField := by
