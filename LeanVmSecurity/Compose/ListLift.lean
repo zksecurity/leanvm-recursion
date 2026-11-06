@@ -18,7 +18,6 @@ open Interaction.Oracle PFunctor.FreeM OracleComp
 
 universe w
 
-noncomputable section
 
 /-- A finite union with a total carrier, even when the candidate set is empty. Only the predicate restricts the index to the prefix-fixed finite set. -/
 def state {I : Type w} (candidates : Finset I) (states : I → KnowledgeState.{w}) :
@@ -41,7 +40,7 @@ def extractor {I : Type w} (candidates : Finset I) :
         extractor candidates (fun i => (family i message).2.2)⟩
 
 /-- Keep every sampler and multiply every verifier-node error by the same nonnegative real factor. -/
-def scale : {tree : Oracle.TypeTree} → (roles : tree.RoleDecoration) →
+noncomputable def scale : {tree : Oracle.TypeTree} → (roles : tree.RoleDecoration) →
     ℝ → RoundExtractor.ChallengeSchedule tree roles →
     RoundExtractor.ChallengeSchedule tree roles
   | .done, _, _, _ => PUnit.unit
@@ -139,7 +138,7 @@ theorem extractor_bounded {I : Type w} (candidates : Finset I) (L : ℝ)
         (roles.2 PUnit.unit) (common message) (fun i => bounded i message)
 
 /-- Generic finite-list composition over arbitrary knowledge certificates with the same authored schedule. Bounds and samplers must agree at every prefix, including unreachable prefixes. -/
-def certificate {I : Type w} (candidates : Finset I) (L : ℝ)
+noncomputable def certificate {I : Type w} (candidates : Finset I) (L : ℝ)
     (card_le : (candidates.card : ℝ) ≤ L)
     {tree : Oracle.TypeTree} {roles : tree.RoleDecoration} {states : I → KnowledgeState.{w}}
     (family : (i : I) → KnowledgeCertificate tree roles (states i))
@@ -640,5 +639,4 @@ theorem atMostOne_of_no_pairCollision {W Point Value : Type} (candidates : Finse
   by_contra different
   exact separated ⟨f, hf, g, hg, different, hfv.trans hgv.symm⟩
 
-end
 end Interaction.Oracle.Security.ListLift

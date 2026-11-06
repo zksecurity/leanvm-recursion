@@ -19,7 +19,6 @@ namespace LeanVmSecurity.Compose
 
 open Interaction Interaction.Oracle Interaction.Oracle.Security OracleComp
 
-noncomputable section
 
 /-- Pull a Keccak wire suffix onto a physical carrier, retaining the same public-claim frame. -/
 def wirePullLabels {W F : Type} [CommRing F] [CharP F 2] {p : â„•}
@@ -286,5 +285,4 @@ theorem wirePull_terminalPredicate {W F : Type} [CommRing F] [CharP F 2] {p : â„
               (history ++ [[(show F from path.1)]]) (view q)) path.2
           cases rest <;> exact law
 
-end
 end LeanVmSecurity.Compose
