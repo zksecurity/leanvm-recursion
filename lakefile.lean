@@ -57,3 +57,7 @@ lean_exe busTests where
 /-- Native bus, product-tree GKR and six-table sumcheck measurements. -/
 lean_exe busBench where
   root := `bench.Bus
+
+/-- Counter-marked native bus and table kernel replay. -/
+lean_exe busProfile where
+  root := `bench.BusProfile

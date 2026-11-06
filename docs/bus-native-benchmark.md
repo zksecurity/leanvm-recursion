@@ -54,3 +54,36 @@ These contracts do not establish full prover completeness. Invariants connecting
 ## Reproduction
 
 Build the pinned, clean, read-only Rust source with `python3 tests/rust/generate-witness.py /path/to/leanMultisig` and `python3 tests/rust/generate-bus.py /path/to/leanMultisig`. The generators use disposable harness crates, leave production Rust sources unchanged, and retain `.lake/witness-reference` and `.lake/bus-reference`. Then run `python3 scripts/bench-bus.py`; it builds the native executables under the 12 GiB memory cap, generates the large workload, runs conformance before measuring, and writes [the raw report](../bench/bus-native.json). Delete the temporary source clone after reproduction. Routine validation is `systemd-run --user --scope -p MemoryMax=12G -- lake test`.
+
+## Counter-marked kernel profile
+
+`python3 scripts/profile-bus.py fibonacci-50000 bench/bus-profile-baseline.json` replays the native source, GKR and table schedules using the production arithmetic kernels. Every replay checks the complete leaf prefixes, stream, challenges and table openings against Rust. The driver marks one selected kernel across all its calls, with acknowledged FIFO boundaries, one worker pinned to CPU 5, nonmultiplexed counters and the shared benchmark lock. Each row below is one diagnostic replay; boundary overhead is included and dominates the smallest upper-tree layers. The raw file records the source hash, call counts and host load.
+
+| Kernel | Instructions | Calls |
+| --- | ---: | ---: |
+| fingerprint-setup | 8,897,005 | 153 |
+| fingerprinting | 6,360,136,521 | 153 |
+| leaf-build | 45,842,869 | 153 |
+| tree-2 | 1,391,846,843 | 3 |
+| tree-4 | 348,050,125 | 3 |
+| tree-6 | 87,044,131 | 3 |
+| tree-8 | 21,779,672 | 3 |
+| tree-10 | 5,470,756 | 3 |
+| tree-12 | 1,392,112 | 3 |
+| tree-14 | 373,324 | 3 |
+| tree-16 | 122,021 | 3 |
+| tree-18 | 56,556 | 3 |
+| tree-binary | 28,011 | 3 |
+| gkr-equality | 573,239,329 | 81 |
+| gkr-messages | 17,717,082,378 | 81 |
+| gkr-prepare | 1,202,793,582 | 81 |
+| gkr-folds | 2,716,760,719 | 81 |
+| xi-batching | 7,734,739 | 1 |
+| table-equality | 214,638,635 | 16 |
+| table-join | 97,010,752 | 6 |
+| table-summands | 19,981,737,710 | 53 |
+| table-prepare | 237,598,824 | 16 |
+| table-folds | 899,569,172 | 53 |
+| table-openings | 2,155,468,967 | 1 |
+
+The summand counters dominate their phases: GKR messages use 17.72 billion instructions and table messages 19.98 billion. Leaf assembly and xi batching are small. Fingerprinting includes row-local form evaluation and public-boundary tuple construction; leaf assembly measures appending the evaluated blocks. These kernel counters omit bus boundary-opening evaluation, private bus-share accumulation and transcript/control work outside the selected calls.
