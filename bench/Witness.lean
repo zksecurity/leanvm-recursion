@@ -5,6 +5,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import LeanVmSecurityTests.Witness
+public import LeanVmSecurity.Prover.Fast.NativeStack
+public import LeanVmSecurity.Prover.Fast.NativeExecute
 
 @[expose] public section
 
@@ -33,16 +35,16 @@ def main (args : List String) : IO Unit := do
   let code ← fixtureExecutable directory prog
   if phase == "execute" then mark controlPath acknowledgmentPath "enable"
   let start ← IO.monoNanosNow
-  let machine ← IO.ofExcept ((execute code input 16 (2 ^ 32)).mapError (fun e => s!"{repr e}"))
+  let machine ← IO.ofExcept ((Fast.Native.execute code input 16 (2 ^ 32)).mapError (fun e => s!"{repr e}"))
   let executed ← IO.monoNanosNow
   if phase == "execute" then mark controlPath acknowledgmentPath "disable"
   if phase == "build" then mark controlPath acknowledgmentPath "enable"
   let buildStart ← IO.monoNanosNow
-  let words := packedStack (machine.witness prog)
+  let words ← IO.ofExcept ((Fast.Native.stack 16 prog machine).mapError (fun e => s!"{repr e}"))
   let retained ← IO.mkRef words
   let built ← IO.monoNanosNow
   if phase == "build" then mark controlPath acknowledgmentPath "disable"
   let words ← retained.get
-  compareBytes s!"{directory}/memory.bin" (bytes (machine.memory.words.flatMap fun value => (limbs value).toArray))
-  compareBytes s!"{directory}/stack.bin" (bytes words)
-  IO.println s!"{name}: execute_ns={executed - start} build_ns={built - buildStart} steps={machine.steps.size} words={words.size}"
+  compareBytes s!"{directory}/memory.bin" machine.memory.values.val.bytes
+  compareBytes s!"{directory}/stack.bin" words
+  IO.println s!"{name}: execute_ns={executed - start} build_ns={built - buildStart} steps={machine.steps.size} words={words.size / 8}"

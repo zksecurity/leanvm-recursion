@@ -19,6 +19,13 @@ def main():
     subprocess.run(['lake', 'build', 'witnessBench'], check=True)
     subprocess.run(['.lake/witness-reference', '.lake/witness-workloads', 'fibonacci-50000'], check=True,
                    env=dict(os.environ, LEANVM_NUM_THREADS='1'))
+    sources = sorted([*Path('LeanVmSecurity').rglob('*.lean'),
+        Path('tests/LeanVmSecurityTests/Witness.lean'), Path('bench/Witness.lean'),
+        Path('lakefile.lean'), Path('lake-manifest.json'), Path('scripts/bench-witness.py')])
+    digest = hashlib.sha256()
+    for source in sources:
+        digest.update(str(source).encode() + b'\0' + source.read_bytes() + b'\0')
+    source_sha256 = digest.hexdigest()
     records = []
     with open('/tmp/compstark-bench.lock', 'w') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
@@ -74,7 +81,8 @@ def main():
                                     events[fields[2]] = int(fields[0])
                             if len(events) != 2:
                                 raise SystemExit(f'Missing counters: {counts.read_text()}')
-                            record = dict(engine=engine, threads=threads, fixture=name, phase=phase,
+                            record = dict(source_sha256=source_sha256,
+                                engine=engine, threads=threads, fixture=name, phase=phase,
                                 repetition=repetition, warmup=repetition == 0, elapsed_ns=elapsed,
                                 load_before=before, load_after=Path('/proc/loadavg').read_text().split()[:3],
                                 counters=events, output=result.stdout.strip())
