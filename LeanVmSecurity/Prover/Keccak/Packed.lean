@@ -5,7 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import CompPoly.Fields.Binary.BF64.WordField
-public import CompPoly.Fields.Binary.BF64.FixedMapProofs
+public import CompStark.Sumcheck.Fold
 public import CompPoly.Fields.Binary.BF64.WordExt3Dot
 import Init.Data.ByteArray.Lemmas
 
@@ -140,79 +140,20 @@ def toArray (a : PackedE) : Array WordExt3 := Array.ofFn fun i : Fin a.size => a
 
 end PackedE
 
-/-- Prepare the certified byte-map format using the masked word product. -/
-def prepareByteMap (a : Word) : Word.ByteMap :=
-  ⟨Packed.ofFn 2048 fun i => Word.mulMasked a
-    ⟨UInt64.ofNat (i.val%256) <<< UInt64.ofNat (8*(i.val/256))⟩⟩
-
-/-- Masked preparation builds exactly the certified scalar map. -/
-theorem prepareByteMap_eq (a : Word) : prepareByteMap a = Word.ByteMap.ofScalar a := by
-  unfold prepareByteMap Word.ByteMap.ofScalar
-  congr 2
-  funext i
-  apply Word.toField_injective
-  rw [Word.toField_mulMasked, Word.toField_mul]
-
-/-- A prepared lookup computes the masked word multiplication. -/
-theorem prepareByteMap_mul (a b : Word) :
-    (prepareByteMap a).mul b = Word.mulMasked a b := by
-  apply Word.toField_injective
-  rw [prepareByteMap_eq, Word.ByteMap.toField_mul, Word.toField_mulMasked]
-
-/-- Six prepared base-field maps for a shared cubic-extension multiplier. -/
-structure ExtensionMap where
-  /-- Constant-coefficient multiplier. -/
-  c0 : Word.ByteMap
-  /-- Linear-coefficient multiplier. -/
-  c1 : Word.ByteMap
-  /-- Quadratic-coefficient multiplier. -/
-  c2 : Word.ByteMap
-  /-- Sum of constant and linear coefficients. -/
-  c01 : Word.ByteMap
-  /-- Sum of constant and quadratic coefficients. -/
-  c02 : Word.ByteMap
-  /-- Sum of linear and quadratic coefficients. -/
-  c12 : Word.ByteMap
-
-namespace ExtensionMap
-
-/-- Prepare one multiplier outside its table traversal. -/
-def prepare (a : WordExt3) : ExtensionMap :=
-  ⟨prepareByteMap a.c0, prepareByteMap a.c1, prepareByteMap a.c2,
-    prepareByteMap (Word.add a.c0 a.c1), prepareByteMap (Word.add a.c0 a.c2),
-    prepareByteMap (Word.add a.c1 a.c2)⟩
-
-/-- Apply the six-product extension formula using only prepared byte lookups. -/
-@[inline] def mul (m : ExtensionMap) (b : WordExt3) : WordExt3 :=
-  let p0 := m.c0.mul b.c0
-  let p1 := m.c1.mul b.c1
-  let p2 := m.c2.mul b.c2
-  let p01 := Word.add (Word.add (m.c01.mul (Word.add b.c0 b.c1)) p0) p1
-  let p02 := Word.add (Word.add (m.c02.mul (Word.add b.c0 b.c2)) p0) p2
-  let p12 := Word.add (Word.add (m.c12.mul (Word.add b.c1 b.c2)) p1) p2
-  ⟨Word.add p0 p12, Word.add (Word.add p01 p12) p2,
-    Word.add (Word.add p02 p1) p2⟩
-
-/-- The six prepared maps implement the certified extension product exactly. -/
-theorem mul_prepare (a b : WordExt3) : (prepare a).mul b = WordExt3.mul a b := by
-  simp only [prepare, mul, prepareByteMap_mul, WordExt3.mul]
-
-end ExtensionMap
-
 /-- One row-major coordinate interpolated with a prepared extension multiplier. -/
-@[inline] def foldPackedCell (table : PackedE) (width : Nat) (map : ExtensionMap) (i : Nat) : WordExt3 :=
+@[inline] def foldPackedCell (table : PackedE) (width : Nat) (map : CompStark.Sumcheck.Prepared) (i : Nat) : WordExt3 :=
   let offset := 2*(i/width)*width+i%width
   let a := table.get offset
   WordExt3.add a (map.mul (WordExt3.add a (table.get (offset+width))))
 
 /-- Fill the result in descending coordinate order with scalar loop state. -/
-def foldPackedLoop (table : PackedE) (width : Nat) (map : ExtensionMap) : Nat → PackedE → PackedE
+def foldPackedLoop (table : PackedE) (width : Nat) (map : CompStark.Sumcheck.Prepared) : Nat → PackedE → PackedE
   | 0, out => out
   | n+1, out => foldPackedLoop table width map n (out.set n (foldPackedCell table width map n))
 
 /-- Fold a row-major table by one challenge, preparing its multiplier once. -/
 def foldPacked (table : PackedE) (width : Nat) (r : WordExt3) : PackedE :=
   let count := table.size/(2*width)*width
-  foldPackedLoop table width (ExtensionMap.prepare r) count (PackedE.zeros count)
+  foldPackedLoop table width (CompStark.Sumcheck.prepare r) count (PackedE.zeros count)
 
 end LeanVmSecurity.Prover.Keccak

@@ -424,12 +424,33 @@ def extendWeightByte : Nat → USize → USize → UInt64 → UInt64 → UInt64 
     let out := writeUWord out (target+offset+2) (readUWord out (source+offset+2) ^^^ c2)
     extendWeightByte n source target c0 c1 c2 out
 
+/-- Position-weighted powers formed with one shared prepared challenge. -/
+def successiveWeights (map : CompStark.Sumcheck.Prepared) : Nat → W → List W
+  | 0, _ => []
+  | n+1, a => a :: successiveWeights map n (map.mul a)
+
+/-- Every prepared recurrence entry is the exact weighted field power. -/
+theorem successiveWeights_eq (s a : W) (n : Nat) :
+    successiveWeights (CompStark.Sumcheck.prepare s) n a = List.ofFn (fun i : Fin n => a*s^i.val) := by
+  induction n generalizing a with
+  | zero => simp only [successiveWeights, List.ofFn_zero]
+  | succ n ih =>
+    rw [successiveWeights, ih, List.ofFn_succ]
+    apply congrArg₂ List.cons
+    · simp only [Fin.val_zero, pow_zero, mul_one]
+    · apply congrArg (fun f : Fin n → W => List.ofFn f)
+      funext i
+      rw [CompStark.Sumcheck.prepared_mul_eq]
+      change s*a*s^i.val = a*s^(i.val+1)
+      rw [pow_succ']
+      exact (mul_assoc s a _).trans (mul_left_comm s a _)
+
 /-- Linear maps from a 48-bit binary polynomial to its position-weighted evaluation at `s`. -/
 def prepareWeightMaps (weights : Array W) (s : W) : FixedWords (1600*6*256*3) := Id.run do
-  let powers := Array.ofFn fun c : Fin 48 => wordPower s c.val
+  let challenge := CompStark.Sumcheck.prepare s
   let mut out := zeroWords (1600*6*256*3)
   for j in [:1600] do
-    let basis := Array.ofFn fun c : Fin 48 => WordExt3.mul weights[j]! powers[c.val]!
+    let basis := (successiveWeights challenge 48 weights[j]!).toArray
     for byte in [:6] do
       let mut width := 1
       for bit in [:8] do

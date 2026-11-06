@@ -67,7 +67,7 @@ theorem PackedE.size_set (a : PackedE) (i : Nat) (v : WordExt3) (hi : i < a.size
   simp only [PackedE.set, hi, ↓reduceDIte]
 
 /-- The folding loop retains the exact result-buffer length. -/
-theorem foldPackedLoop_size (table : PackedE) (width : Nat) (map : ExtensionMap)
+theorem foldPackedLoop_size (table : PackedE) (width : Nat) (map : CompStark.Sumcheck.Prepared)
     (n : Nat) (out : PackedE) (hn : n ≤ out.size) :
     (foldPackedLoop table width map n out).size = out.size := by
   induction n generalizing out with
@@ -77,7 +77,7 @@ theorem foldPackedLoop_size (table : PackedE) (width : Nat) (map : ExtensionMap)
       PackedE.size_set _ _ _ (by omega)]
 
 /-- The folding loop computes each selected coordinate and preserves the suffix. -/
-theorem foldPackedLoop_get (table : PackedE) (width : Nat) (map : ExtensionMap)
+theorem foldPackedLoop_get (table : PackedE) (width : Nat) (map : CompStark.Sumcheck.Prepared)
     (n : Nat) (out : PackedE) (hn : n ≤ out.size) (i : Nat) (hi : i < out.size) :
     (foldPackedLoop table width map n out).get i =
       if i < n then foldPackedCell table width map i else out.get i := by
@@ -106,8 +106,8 @@ theorem foldPacked_get (table : PackedE) (width : Nat) (r : WordExt3)
     (foldPacked table width r).get i =
       line (table.get (2*(i/width)*width+i%width))
         (table.get (2*(i/width)*width+i%width+width)) r := by
-  rw [foldPacked, foldPackedLoop_get table width (ExtensionMap.prepare r) _ _ (by rfl) i hi, ite_eq_left hi]
-  simp only [foldPackedCell, ExtensionMap.mul_prepare, line]
+  rw [foldPacked, foldPackedLoop_get table width (CompStark.Sumcheck.prepare r) _ _ (by rfl) i hi, ite_eq_left hi]
+  simp only [foldPackedCell, CompStark.Sumcheck.prepared_mul_eq, line]
   rfl
 
 /-- Materializing a packed table preserves its in-bounds element values. -/
