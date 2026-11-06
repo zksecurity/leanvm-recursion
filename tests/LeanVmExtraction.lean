@@ -1,0 +1,208 @@
+/-
+Copyright (c) 2026 zkSecurity.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
+module
+
+public import LeanVmSecurityTests.Wire
+public import LeanVmSecurity.Wire.Soundness
+public import LeanVmSecurity.Compiled.TargetExtraction
+public import LeanVmSecurity.Semantics.AddressLookup
+public import LeanVmSecurity.Instance.Cached
+public import Std.Data.HashMap
+
+/-! Compiled byte-to-stack-to-execution extraction on the pinned honest SET fixture. -/
+
+set_option smartUnfolding false
+set_option maxRecDepth 8192
+set_option maxHeartbeats 1600000
+set_option backward.isDefEq.respectTransparency false
+@[expose] public section
+namespace LeanVmExtraction
+open LeanVmSecurity LeanVmSecurity.Field LeanVmSecurity.Semantics LeanVmSecurity.Arithmetization
+open MixedMerkleTree.Knowledge
+open LeanVmSecurityTests.Wire
+
+/-- The honest node dictionary contains only actual leaf images and compression inputs. -/
+abbrev Dictionary := Std.HashMap (List UInt8) (Op (List K) Commit.Digest)
+
+/-- Read an already length-checked little-endian 64-bit fixture word. -/
+def wordAt (bytes : ByteArray) (offset : Nat) : UInt64 :=
+  (List.range 8).foldl (fun n j => n ||| (bytes[offset + j]!.toUInt64 <<< (8 * j).toUInt64)) 0
+
+/-- Exact polynomial-basis fixture words. -/
+def words (bytes : ByteArray) : IO (Array K) := do
+  unless bytes.size % 8 == 0 do throw (IO.userError "unaligned fixture words")
+  return (Array.range (bytes.size / 8)).map fun i => wordLane (wordAt bytes (8 * i))
+
+/-- Serialize a complete materialized word array in numeric order. -/
+def wordArrayBytes (values : Array K) : ByteArray := Commit.leafBytes values.toList
+
+/-- Insert one honest hash operation, rejecting an ambiguous fixture dictionary. -/
+def insert (dict : Dictionary) (digest : Commit.Digest) (op : Op (List K) Commit.Digest) : IO Dictionary := do
+  if let some prior := dict[digest.toList]? then
+    unless prior == op do throw (IO.userError "fixture hash collision")
+  return dict.insert digest.toList op
+
+/-- Parse and hash a full private commitment image, checking its exported root. -/
+def readTree (slot expectedCount expectedWidth : Nat) (dict : Dictionary) : IO (Dictionary × Commit.Digest) := do
+  let bytes ← IO.FS.readBinFile s!"tests/fixtures/wire/extraction/tree-{slot}.bin"
+  unless bytes.size ≥ 48 do throw (IO.userError "truncated tree header")
+  let count := (wordAt bytes 0).toNat
+  let width := (wordAt bytes 8).toNat
+  unless count == expectedCount && width == expectedWidth && count > 0 &&
+      count &&& (count - 1) == 0 && bytes.size == 48 + count * width * 8 do
+    throw (IO.userError "invalid tree shape")
+  let root : Commit.Digest := Vector.ofFn fun i => bytes[16 + i.val]!
+  let image ← words (bytes.extract 48 bytes.size)
+  let mut dict := dict
+  let mut level := #[]
+  for i in [:count] do
+    let leaf := (image.extract (i * width) ((i + 1) * width)).toList
+    let digest := Commit.hashLeaf leaf
+    dict ← insert dict digest (.inl leaf)
+    level := level.push digest
+  while level.size > 1 do
+    let mut next := #[]
+    for i in [:level.size / 2] do
+      let left := level[2 * i]!
+      let right := level[2 * i + 1]!
+      let digest := Commit.compress left right
+      dict ← insert dict digest (.inr (left, right))
+      next := next.push digest
+    level := next
+  unless level[0]! == root do throw (IO.userError s!"tree {slot}: exported root mismatch")
+  IO.println s!"tree {slot}: leaves={count} words={width} dictionary={dict.size}"
+  return (dict, root)
+
+/-- The same-coins honest dictionary extractor passed to the compiled theorem. -/
+def dictionaryPredict (dict : Dictionary) (target : Commit.Digest) : Op (List K) Commit.Digest :=
+  (dict[target.toList]?).getD (.inl [])
+
+/-- Report one measured phase in milliseconds. -/
+def timed (label : String) (action : Unit → IO α) : IO α := do
+  let start ← IO.monoMsNow
+  IO.println s!"{label}: start"
+  let result ← action ()
+  IO.println s!"{label}: {((← IO.monoMsNow) - start)} ms"
+  return result
+
+/-- Check equality with an explicit phase label and fail the executable on mismatch. -/
+def check (label : String) (condition : Bool) : IO Unit := do
+  unless condition do throw (IO.userError s!"mismatch: {label}")
+
+/-- Print a canonical lowercase hexadecimal output digest. -/
+def hex (digest : Commit.Digest) : String :=
+  String.join (digest.toList.map fun byte =>
+    let digits := String.ofList (Nat.toDigits 16 byte.toNat)
+    if digits.length = 1 then "0" ++ digits else digits)
+
+/-- Run the exact theorem extractor and compare every recovered artifact with the source run. -/
+def runWith {prog : Program} {input : PublicInput} {M p : Nat}
+    (params : Compose.Parameters prog input M p) : IO Unit := do
+  let (proofBytes, inputBytes, bytecode, body) ← timed "parse" fun _ => do
+    let proofBytes ← IO.FS.readBinFile "tests/fixtures/wire/proof.bin"
+    let inputBytes ← IO.FS.readBinFile "tests/fixtures/wire/public_input.bin"
+    let bytecode ← IO.FS.readBinFile "tests/fixtures/wire/bytecode.bin"
+    let some proof := Wire.parse (Wire.setupData params) proofBytes |
+      throw (IO.userError "honest proof parse failed")
+    let body := (Wire.compiled (Wire.setupData params) bytecode (Wire.statementInput inputBytes) proof).2
+    return (proofBytes, inputBytes, bytecode, body)
+  timed "honest byte verifier" fun _ => do
+    check "honest verifier" (Wire.verifyBytes (Wire.setupData params)
+      (Wire.setupBytes (Wire.setupData params)) inputBytes bytecode proofBytes)
+  timed "malformed proof rejection" fun _ => do
+    check "empty proof rejected" ((Wire.parse (Wire.setupData params) ByteArray.empty).isNone)
+    let corrupt ← IO.FS.readBinFile "tests/fixtures/wire/merkle-sibling.bin"
+    check "corrupt Merkle root rejected" (!Wire.verifyBytes (Wire.setupData params)
+      (Wire.setupBytes (Wire.setupData params)) inputBytes bytecode corrupt)
+  let (dict, roots) ← timed "honest dictionary" fun _ => do
+    let mut dict : Dictionary := {}
+    let mut roots := #[]
+    let shapes := Compiled.treeShapes params.schedule params.initialRowWords
+    for slot in [:shapes.length] do
+      let some shape := shapes[slot]? | throw (IO.userError "missing commitment shape")
+      let (next, root) ← readTree slot (2 ^ shape.1) shape.2.2 dict
+      dict := next
+      roots := roots.push root
+    return (dict, roots)
+  let parsed := Wire.parsedAdversary params body bytecode (fun _ : PUnit => (inputBytes, proofBytes)) PUnit.unit
+  let adversary := fun _ : PUnit => parsed
+  let typed := Compiled.wireProof params (adversary PUnit.unit)
+  check "commitment roots" ((Compiled.trees params typed).map (·.root) == roots.toList)
+  let stack ← timed "compiled extractor (Merkle + GS + backward maps)" fun _ => do
+    let relation := Compiled.argument params Wire.statementInput bytecode
+    let family : Interaction.Oracle.Security.Recursion.ExtractorFamily ByteArray
+        (Compiled.ProofBody params) (Whir.Table K M) :=
+      Compiled.targetRecursionExtractors params Wire.statementInput (dictionaryPredict dict)
+    let tree := Interaction.Oracle.Security.Recursion.treeExtractor relation family
+      (inputBytes, body) 1 adversary PUnit.unit
+    let .node extracted children := tree
+    check "empty-child relation" children.isEmpty
+    return Array.ofFn fun i : Fin (2 ^ M) => extracted (Pcs.mask M i)
+  let sourceStack ← IO.FS.readBinFile "tests/fixtures/wire/extraction/stack.bin"
+  let physical ← timed "physical stack and source comparison" fun _ => do
+    let table : Whir.Table K M := fun u => stack[((Pcs.cubeEquiv M).symm u).val]!
+    let rotated : Whir.Table K M := fun u => table (u ∘ Compose.initialPermutation params.schedule)
+    let values := Array.ofFn fun i : Fin (2 ^ M) => rotated (Pcs.mask M i)
+    let source ← words sourceStack
+    check "live physical stack" (values.extract 0 source.size == source)
+    check "physical zero tail" ((values.extract source.size values.size).all (· == 0))
+    return table
+  timed "retained opening claims" fun _ => do
+    let path := (Compiled.presentation params).openedPath typed.2.1 typed.2.2
+    let parts := Compose.splitPath (Compose.outerProtocol prog params.layout p)
+      (Whir.opening E params.schedule) path.2
+    let out := Wire.outerOutput prog params.layout p parts.1
+    let claims := Wire.openingClaims (Wire.setupData params) input out
+    for (claim, index) in claims.zipIdx do
+      check s!"retained opening claim {index}" (decide (claim.Holds (fun u => ofK (physical u))))
+      IO.println s!"retained claim {index}: {claim.value}"
+  let assignment ← timed "stack interpretation" fun _ => do
+    let assignment := (params.stack.interpret physical).execution
+    -- Force the complete memory and executed row materialization in this phase.
+    let rows := assignment.occurrences.length
+    check "executed row count" (rows == 1)
+    check "memory shape" ((memRows assignment.data).size == 2 ^ 16)
+    return assignment
+  let result ← timed "recoverExecution" fun _ => do
+    let some result := recoverExecution assignment | throw (IO.userError "execution recovery failed")
+    return result
+  let output ← timed "execution and publication comparison" fun _ => do
+    let sourceMemory ← IO.FS.readBinFile "tests/fixtures/wire/extraction/memory.bin"
+    let sourceStates ← IO.FS.readBinFile "tests/fixtures/wire/extraction/states.bin"
+    let sourceSteps ← IO.FS.readBinFile "tests/fixtures/wire/extraction/steps.bin"
+    let memory := (Array.ofFn fun i : Fin (2 ^ result.trace.κ) => result.trace.image i).flatMap
+      (fun value => #[value.limb 0, value.limb 1, value.limb 2])
+    let states := result.states.flatMap fun state => #[state.pc, state.fp]
+    check "memory" (wordArrayBytes memory == sourceMemory)
+    check "ordered registers" (wordArrayBytes states == sourceStates)
+    check "step count" (result.trace.steps == (wordAt sourceSteps 0).toNat)
+    check "occurrence count" (result.rows.size == result.trace.steps)
+    check "occurrence map" (result.rows.toList.map (fun row =>
+      ((Instance.opcodeTable row.1).val, row.2.val)) == [(2, 0)])
+    let step := stepIndexed prog result.trace.image
+    for i in [:result.rows.size] do
+      check "checked transition" (step (result.states[i]?.getD Regs.initial) == some (result.states[i + 1]?.getD Regs.initial))
+    check "initial state" ((result.states[0]?.getD Regs.initial) == Regs.initial)
+    check "full final pair" ((result.states[result.states.size - 1]?.getD Regs.initial) == Regs.final prog)
+    check "first hit" ((result.states.extract 0 (result.states.size - 1)).all (· != Regs.final prog))
+    let published := Commit.leafBytes [memory[0]!, memory[1]!, memory[3]!, memory[4]!]
+    check "published input" (published == inputBytes)
+    check "SET output" (#[memory[6]!, memory[7]!, memory[8]!] == #[K.ofBits 7, 0, 0])
+    IO.println s!"execution: steps={result.trace.steps} states={result.states.size} rows={result.rows.size}"
+    IO.println s!"publication: input limbs={[memory[0]!, memory[1]!, memory[3]!, memory[4]!].map (·.toBitVec.toNat)} SET=7"
+    IO.println "relation: compiled empty-child; SET one-level extraction; Wire.Recursive is a separate fixture"
+    return wordArrayBytes stack ++ wordArrayBytes memory ++ wordArrayBytes states ++ published
+  IO.println s!"output keccak256: {hex (Commit.hash output)}"
+  let status ← IO.FS.readFile "/proc/self/status"
+  for line in status.splitOn "\n" do
+    if line.startsWith "VmHWM:" then IO.println s!"peak memory: {line}"
+  IO.println "all comparisons passed"
+/-- Execute the pinned SET fixture with its certified production parameters. -/
+def run : IO Unit := runWith params
+
+end LeanVmExtraction
+
+/-- Command-line extraction regression; any parse, hash, extraction or source mismatch fails. -/
+def main : IO Unit := LeanVmExtraction.run

@@ -27,3 +27,7 @@ lean_lib LeanVmSecurity where
 lean_lib LeanVmSecurityTests where
   srcDir := "tests"
   requiresModuleSystem := true
+
+lean_exe LeanVmExtraction where
+  srcDir := "tests"
+  root := `LeanVmExtraction
