@@ -82,4 +82,19 @@ def denseConversionMessage : Whir.Table E 3 :=
 #guard extensionGsContext.encode (algebraMap K E) 3 1 (by decide) denseConversionMessage =
   encodeArray (algebraMap K E) 3 1 (by decide) denseConversionMessage
 
+/-- Two distinct preimages of the zero restriction test validity preference and fallback. -/
+def liftCandidate (value : Nat) : Whir.Table E 1 :=
+  fun u => if u 0 then ofK (K.ofBits value) else 0
+
+/-- Observe an ordered backward selection with an explicitly checked retained claim. -/
+def foldLiftSmoke (claimed : Nat) (successor : Nat) : List E :=
+  let claim : Whir.Claim E 1 := ⟨fun u => if u 0 then 1 else 0, ofK (K.ofBits claimed)⟩
+  let selected := foldLiftCached (vars := 0) [liftCandidate 1, liftCandidate 2]
+    0 claim (fun _ => ofK (K.ofBits successor))
+  (List.finRange 2).map fun i => selected (mask 1 i)
+
+#guard foldLiftSmoke 2 0 = [0, ofK (K.ofBits 2)]
+#guard foldLiftSmoke 3 0 = [0, 1]
+#guard foldLiftSmoke 2 1 = [0, 0]
+
 end LeanVmSecurityTests.Pcs

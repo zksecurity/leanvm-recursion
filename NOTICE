@@ -79,3 +79,8 @@ The byte parsers follow crates/signatures/src/{lean_xmss,lean_sphincs}/scheme.rs
 The signature regression fixtures are copied from the same revision's
 crates/signatures/tests/signatures/ethlib/xmss/verify/verify_valid_known_answer/data.yaml
 and crates/signatures/src/lean_sphincs/known_answer.hex.
+
+The shared WHIR extractor under LeanVmSecurity/Pcs/ExtractorCache.lean adapts
+ArkLib/ProofSystem/Whir/Extractor.lean from ArkLib revision
+14ea6fcb3e725af9f2bdb8deda3ec7b0e97d760e, under Apache License 2.0.
+Copyright (c) 2026 ArkLib Contributors. Author: Gregor Mitscha-Baude.
