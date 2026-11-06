@@ -65,4 +65,14 @@ def initialExtractionSmoke (claimed : E) : List K :=
 #guard initialExtractionSmoke 1 = [1, 0, 0, 0]
 #guard initialExtractionSmoke 0 = [0, 0, 0, 0]
 
+/-- A dense extension polynomial exercising all three limbs during carrier conversion. -/
+def denseConversionPolynomial : CPolynomial E := CPolynomial.ofArray
+  ((Array.range 8).map fun i => E.ofLimbs (K.ofBits (2 ^ (i + 48) + i))
+    (K.ofBits (i + 7)) (K.ofBits (2 ^ (i + 32))))
+
+#guard extensionGsContext.convert (fun i => ofK (basis i)) 3 (by decide) denseConversionPolynomial =
+  AdditiveNTT.monomialToNovelArray (fun i : Fin 64 => ofK (basis i)) 3 (by decide)
+    denseConversionPolynomial
+#guard extensionGsContext.convert (fun i => ofK (basis i)) 3 (by decide) 0 = Array.replicate 8 0
+
 end LeanVmSecurityTests.Pcs

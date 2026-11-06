@@ -6,6 +6,7 @@ module
 
 public import LeanVmSecurity.Pcs.Radius
 public import LeanVmSecurity.Pcs.FastEncoding
+public import LeanVmSecurity.Pcs.Conversion
 public import CompPoly.Bivariate.GuruswamiSudan.Executable
 public import CompPoly.Fields.Binary.BF64.GuruswamiSudan
 public import CompPoly.Bivariate.GuruswamiSudan.Parameters.Production
@@ -46,14 +47,21 @@ structure GsScalarDecoder (S : Type) [Field S] [BEq S] [LawfulBEq S] where
     DistinctXCoordinates word.points → ∀ p : CPolynomial S,
       p ∈ (decode k radius word).toList ↔
         degreeLt p k ∧ candidateMismatchCount word.points p ≤ radius
+  /-- Convert returned monomial polynomials on the same certified executable carrier. -/
+  convert : {r : Nat} → (Fin r → S) → (vars : Nat) → vars ≤ r → CPolynomial S → Array S
+  /-- Executable carrier conversion preserves the original novel coefficient array. -/
+  convert_eq : ∀ {r : Nat} (basis : Fin r → S) (vars : Nat) (h : vars ≤ r) (p : CPolynomial S),
+    convert basis vars h p = AdditiveNTT.monomialToNovelArray basis vars h p
 
-/-- Certified scalar decoding through the isomorphic base-field word carrier. -/
+/-- Certified scalar decoding and coefficient conversion through the base word carrier. -/
 def baseGsContext : GsScalarDecoder K :=
-  ⟨BF64.decodeScalar, BF64.mem_decodeScalar_iff⟩
+  ⟨BF64.decodeScalar, BF64.mem_decodeScalar_iff,
+    mappedNovel BF64.Word.ringEquiv.symm, mappedNovel_eq BF64.Word.ringEquiv.symm⟩
 
-/-- Certified scalar decoding through the isomorphic cubic word carrier. -/
+/-- Certified decoding and coefficient conversion through the cubic word carrier. -/
 def extensionGsContext : GsScalarDecoder E :=
-  ⟨BF64.decodeExt3Scalar, BF64.mem_decodeExt3Scalar_iff⟩
+  ⟨BF64.decodeExt3Scalar, BF64.mem_decodeExt3Scalar_iff,
+    mappedNovel BF64.WordExt3.ringEquiv.symm, mappedNovel_eq BF64.WordExt3.ringEquiv.symm⟩
 
 variable {S : Type} [Field S] [BEq S] [LawfulBEq S] [DecidableEq S]
 
@@ -83,6 +91,19 @@ theorem coefficientPolynomial_polynomialMessage [Fintype S] [Algebra (ZMod 2) S]
   rw [convert]
   exact LinearEquiv.symm_apply_apply _ _
 
+/-- A row message materialized by the scalar context's certified carrier conversion. -/
+@[macro_inline] def scalarMessage (phi : K →+* S) (vars : Nat) (h : vars ≤ 64)
+    (ctx : GsScalarDecoder S) (p : CPolynomial S) : Whir.Table S vars :=
+  let coefficients := ctx.convert (fun j => phi (basis j)) vars h p
+  fun u => coefficients.getD ((cubeEquiv vars).symm u).val 0
+
+omit [DecidableEq S] in
+/-- The carrier implementation returns the exact specification row message. -/
+theorem scalarMessage_eq (phi : K →+* S) (vars : Nat) (h : vars ≤ 64)
+    (ctx : GsScalarDecoder S) (p : CPolynomial S) :
+    scalarMessage phi vars h ctx p = polynomialMessage phi vars h p := by
+  simp only [scalarMessage, polynomialMessage, ctx.convert_eq]
+
 /-- Scalar GS outputs converted to novel coefficients with an executable degree check. -/
 def gsRowCandidates (phi : K →+* S) (vars rate : ℕ) (h : vars + rate ≤ 64)
     (ctx : GsScalarDecoder S) (cutoff : ℕ) {lanes : ℕ}
@@ -93,7 +114,7 @@ def gsRowCandidates (phi : K →+* S) (vars rate : ℕ) (h : vars + rate ≤ 64)
       (gsReceivedWord phi (encoding vars rate h) word row)
     dbgTrace s!"GS scalar: vars={vars} rate={rate} lanes={lanes} row={((cubeEquiv lanes).symm row).val} candidates={decoded.size}" fun _ =>
       decoded.toList.filterMap fun p =>
-        if degreeLtBool p (2 ^ vars) then some (polynomialMessage phi vars (by omega) p) else none
+        if degreeLtBool p (2 ^ vars) then some (scalarMessage phi vars (by omega) ctx p) else none
 
 /-- The novel coefficient message in one fixed interleaved row. -/
 def rowMessage {vars lanes : ℕ} (f : Whir.Table S (lanes + vars))
@@ -316,7 +337,7 @@ theorem gsRowCoverage_of_selection [Fintype S] [Algebra (ZMod 2) S]
       omega
   apply List.mem_filterMap.mpr
   refine ⟨p, decoded, ?_⟩
-  simp only [(degreeLtBool_iff p _).mpr degree, ↓reduceIte, represents]
+  simp only [(degreeLtBool_iff p _).mpr degree, ↓reduceIte, scalarMessage_eq, represents]
 
 omit [BEq S] [LawfulBEq S] in
 /-- Every simultaneous agreeing column agrees in each scalar row. -/
