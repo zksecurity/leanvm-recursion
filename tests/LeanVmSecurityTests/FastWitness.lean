@@ -7,8 +7,14 @@ module
 public import LeanVmSecurityTests.Witness
 public import LeanVmSecurity.Prover.Fast.NativeStackRefinement
 public import LeanVmSecurity.Prover.Fast.NativeInitializationRefinement
+public import LeanVmSecurity.Prover.Fast.NativeRecordRefinement
+public import LeanVmSecurity.Prover.Fast.NativePieceRefinement
+public import LeanVmSecurity.Prover.Fast.NativePackedExt
 meta import LeanVmSecurity.Prover.Fast.NativeStackRefinement
 meta import LeanVmSecurity.Prover.Fast.NativeInitializationRefinement
+meta import LeanVmSecurity.Prover.Fast.NativeRecordRefinement
+meta import LeanVmSecurity.Prover.Fast.NativePieceRefinement
+meta import LeanVmSecurity.Prover.Fast.NativePackedExt
 meta import LeanVmSecurityTests.Witness
 meta import Lean.Util.CollectAxioms
 meta import Lean.Elab.Command
