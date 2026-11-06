@@ -48,12 +48,15 @@ theorem prefix_pack_local_bound {E : Type} [Field E] [Fintype E] [CharP E 2] {p 
     (boundary : ∀ t, cutHolds x output q t after → cutHolds x output q t (.pack d (i.val+1))) :
     Pr{let r ← uniformField E}[¬ prefixClaim x output history q ∧
       prefixClaim x output (history ++ [[r]]) q] ≤ (3 : ENNReal) / Fintype.card E := by
+  classical
   have eval (t : Transcript E p) :
       (fun r => MvPolynomial.eval r (packPolynomial q d (claimAt x output t d.castSucc) (t.layers d).point)) =
         packSummand q d (claimAt x output t d.castSucc) (t.layers d).point :=
     funext (packPolynomial_eval _ _ _ _)
   apply prefix_encoded_sumcheck_bound x output q history (.pack d i.val) after source target
     (fun t => packPolynomial q d (claimAt x output t d.castSucc) (t.layers d).point)
+    (fun t => packOps (claimAt x output t d.castSucc).point)
+    (fun t i => cofactorModel ((claimAt x output t d.castSucc).point i))
     (fun t => (t.layers d).packPolys) (fun t => (t.layers d).packPoint)
     (fun t => polyEval (t.layers d).product (t.layers d).point) (MiddleHolds x q)
     i (layerOffset p d+2) hlen (pack_round_reads d)
@@ -72,7 +75,7 @@ theorem prefix_pack_local_bound {E : Type} [Field E] [Fintype E] [CharP E 2] {p 
     have hp := prefix_product_fixed t u history ht hu d (by omega)
     exact ⟨prefix_MiddleHolds_fixed x q t u history ht hu (by
       have : p+11 ≤ layerOffset p d := by unfold layerOffset; omega
-      omega), by rw [hc, hs], by rw [hp, hs]⟩
+      omega), by rw [hc, hs], by rw [hp, hs], by rw [hc]⟩
 
 /-- A position challenge can repair a false retained-table residual only within its cubic bound. -/
 theorem prefix_position_local_bound {E : Type} [Field E] [Fintype E] [CharP E 2] {p : Nat}
@@ -83,14 +86,16 @@ theorem prefix_position_local_bound {E : Type} [Field E] [Fintype E] [CharP E 2]
     (target : (cuts p)[history.length+1]? = some (.position d (i.val+1))) :
     Pr{let r ← uniformField E}[¬ prefixClaim x output history q ∧
       prefixClaim x output (history ++ [[r]]) q] ≤ (3 : ENNReal) / Fintype.card E := by
+  classical
   have eval (t : Transcript E p) :
       (fun r => MvPolynomial.eval r (positionPolynomial q d (claimAt x output t d.castSucc) (t.layers d))) =
         positionSummand q d (claimAt x output t d.castSucc) (t.layers d) :=
     funext (positionPolynomial_eval _ _ _ _)
   apply prefix_encoded_sumcheck_bound x output q history (.position d i.val) (.position d (i.val+1))
     source target (fun t => positionPolynomial q d (claimAt x output t d.castSucc) (t.layers d))
+    (fun _ _ => Sumcheck.compressedOps 2) (fun _ _ => Sumcheck.compressedModel 2)
     (fun t => (t.layers d).positionPolys) (fun t => (t.layers d).positionPoint)
-    (fun t => roundsEnd (t.layers d).packPolys (t.layers d).packPoint
+    (fun t => roundsEnd (packOps (claimAt x output t d.castSucc).point) (t.layers d).packPolys (t.layers d).packPoint
       (polyEval (t.layers d).product (t.layers d).point)) (MiddleHolds x q)
     i (layerOffset p d+(2*p+4)) hlen (position_round_reads d)
   · intro t j
@@ -109,9 +114,9 @@ theorem prefix_position_local_bound {E : Type} [Field E] [Fintype E] [CharP E 2]
     obtain ⟨hpolys, hpoint⟩ := prefix_pack_data_fixed t u history ht hu d (by omega)
     refine ⟨prefix_MiddleHolds_fixed x q t u history ht hu (by
       have : p+11 ≤ layerOffset p d := by unfold layerOffset; omega
-      omega), ?_, ?_⟩
+      omega), ?_, ?_, rfl⟩
     · simp only [positionPolynomial, hc, hs, hpoint]
-    · rw [hpolys, hpoint, hp, hs]
+    · rw [hpolys, hpoint, hp, hs, hc]
 
 /-- A middle-opening challenge can repair a false residual only within its quadratic bound. -/
 theorem prefix_word_local_bound {E : Type} [Field E] [Fintype E] [CharP E 2] {p : Nat}
@@ -123,11 +128,13 @@ theorem prefix_word_local_bound {E : Type} [Field E] [Fintype E] [CharP E 2] {p 
     (boundary : ∀ t, cutHolds x output q t after → cutHolds x output q t (.word (i.val+1))) :
     Pr{let r ← uniformField E}[¬ prefixClaim x output history q ∧
       prefixClaim x output (history ++ [[r]]) q] ≤ (2 : ENNReal) / Fintype.card E := by
+  classical
   have eval (t : Transcript E p) :
       (fun r => MvPolynomial.eval r (wordPolynomial x q t)) = wordSummand x q t :=
     funext (wordPolynomial_eval _ _ _)
   apply prefix_encoded_sumcheck_bound x output q history (.word i.val) after source target
-    (wordPolynomial x q) (fun t => t.openings.outputPolys) (fun t => t.openings.outputPoint)
+    (wordPolynomial x q) (fun _ _ => Sumcheck.compressedOps 1)
+    (fun _ _ => Sumcheck.compressedModel 1) (fun t => t.openings.outputPolys) (fun t => t.openings.outputPoint)
     Transcript.middleValue (fun t => ClaimHolds q (Fin.last 12) (claimAt x output t (Fin.last 12)))
     i (wordOffset p) hlen word_round_reads
   · exact wordPolynomial_degree x q
@@ -143,7 +150,7 @@ theorem prefix_word_local_bound {E : Type} [Field E] [Fintype E] [CharP E 2] {p 
     obtain ⟨hi, hs, hl, hm⟩ := prefix_header_fixed t u history ht hu (by
       have : p+11 ≤ wordOffset p := by unfold wordOffset; omega
       omega)
-    refine ⟨by rw [hc], ?_, hm⟩
+    refine ⟨by rw [hc], ?_, hm, rfl⟩
     have hw : middleWord x q t = middleWord x q u := by
       funext slot
       change mle _ t.instancePoint = mle _ u.instancePoint
@@ -182,11 +189,13 @@ theorem prefix_input_local_bound {E : Type} [Field E] [Fintype E] [CharP E 2] {p
     (boundary : ∀ t, cutHolds x output q t after → cutHolds x output q t (.input (i.val+1))) :
     Pr{let r ← uniformField E}[¬ prefixClaim x output history q ∧
       prefixClaim x output (history ++ [[r]]) q] ≤ (2 : ENNReal) / Fintype.card E := by
+  classical
   have eval (t : Transcript E p) :
       (fun r => MvPolynomial.eval r (inputPolynomial q t)) = inputSummand q t :=
     funext (inputPolynomial_eval _ _)
   apply prefix_encoded_sumcheck_bound x output q history (.input i.val) after source target
-    (inputPolynomial q) (fun t => t.openings.inputPolys) (fun t => t.openings.inputPoint)
+    (inputPolynomial q) (fun _ _ => Sumcheck.compressedOps 1)
+    (fun _ _ => Sumcheck.compressedModel 1) (fun t => t.openings.inputPolys) (fun t => t.openings.inputPoint)
     (fun t => (claimAt x output t (Fin.last 12)).value)
     (fun t => t.openings.outputValue = mle (middleWord x q t) t.openings.outputPoint)
     i (inputOffset p) hlen input_round_reads
@@ -204,7 +213,7 @@ theorem prefix_input_local_bound {E : Type} [Field E] [Fintype E] [CharP E 2] {p
       dsimp only [layerOffset, inputOffset, wordOffset, Fin.val_last] at *
       omega)
     exact ⟨prefix_word_opening_fixed x q t u history ht hu (by omega),
-      by simp only [inputPolynomial, hl], by rw [hc]⟩
+      by simp only [inputPolynomial, hl], by rw [hc], rfl⟩
 
 /-- The complete pack residual is the initial position residual. -/
 theorem pack_end_preserving {E : Type} [CommRing E] [CharP E 2] {p : Nat}
@@ -214,7 +223,7 @@ theorem pack_end_preserving {E : Type} [CommRing E] [CharP E 2] {p : Nat}
   rintro ⟨middle, good⟩
   refine ⟨middle, ?_⟩
   rw [runningValue_last, residualSum_last]
-  simpa only [runningValue, ite_true, position_start_identity] using good
+  simpa only [runningValue, position_start_identity] using good
 
 /-- A layer's beta challenge leaves either the next layer or the middle opening. -/
 def betaNextCut (d : Fin 12) : Cut :=
@@ -239,7 +248,7 @@ theorem beta_next_preserving {E : Type} [CommRing E] [CharP E 2] {p : Nat}
     have hd : d = Fin.last 11 := Fin.ext (by simp only [Fin.val_last]; omega)
     subst d
     refine ⟨?_, good.1⟩
-    simpa only [MiddleHolds, runningValue, ite_true, word_start_identity] using good.2
+    simpa only [MiddleHolds, runningValue, word_start_identity] using good.2
 
 /-- Beta's fixed-prefix bound includes the boundary into the next layer or opening. -/
 theorem prefix_beta_next_local_bound {E : Type} [Field E] [Fintype E] [CharP E 2] {p : Nat}

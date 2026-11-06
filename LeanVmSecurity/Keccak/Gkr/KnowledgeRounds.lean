@@ -27,75 +27,68 @@ theorem residualSum_prefix {E : Type} [CommRing E] {n : Nat}
   · exact same j ‹_›
   · rfl
 
-/-- The running value immediately after a round is its sampled polynomial evaluation. -/
-theorem runningValue_succ {E : Type} [CommRing E] {n degree : Nat}
-    (polys : Fin n → Fin (degree+1) → E) (point : Fin n → E) (value : E) (i : Fin n) :
-    runningValue polys point value (i.val+1) = polyEval (polys i) (point i) := by
-  classical
-  simp only [runningValue, Nat.add_one_ne_zero, ite_false, Nat.add_right_cancel_iff,
-    ← Fin.ext_iff, Finset.sum_ite_eq', Finset.mem_univ, ite_true]
+/-- The running value immediately after a round is its claim-aware sampled evaluation. -/
+theorem runningValue_succ {E M : Type} {n : Nat}
+    (ops : Fin n → Sumcheck.MessageOps E M) (polys : Fin n → M)
+    (point : Fin n → E) (value : E) (i : Fin n) :
+    runningValue ops polys point value (i.val+1) =
+      (ops i).evaluate (runningValue ops polys point value i.val) (polys i) (point i) := by
+  simp only [runningValue, i.isLt, dite_true, Fin.eta]
 
-/-- Valid sumcheck messages satisfy the Boolean sum check at every authored round. -/
-theorem roundsValid_at {E : Type} [CommRing E] {n degree : Nat}
-    (polys : Fin n → Fin (degree+1) → E) (point : Fin n → E) (value : E)
-    (valid : roundsValid polys point value) (i : Fin n) :
-    polyEval (polys i) 0 + polyEval (polys i) 1 = runningValue polys point value i.val := by
+/-- Valid sumcheck messages satisfy their Boolean acceptance check at every authored round. -/
+theorem roundsValid_at {E M : Type} {n : Nat}
+    (ops : Fin n → Sumcheck.MessageOps E M) (polys : Fin n → M)
+    (point : Fin n → E) (value : E) (valid : roundsValid ops polys point value) (i : Fin n) :
+    (ops i).accept (runningValue ops polys point value i.val) (polys i) = true := by
   induction n generalizing value with
   | zero => exact i.elim0
   | succ n ih =>
     refine Fin.cases ?_ (fun j => ?_) i
     · exact valid.1
-    · change _ = runningValue polys point value (j.val+1)
-      rw [runningValue_succ _ _ _ ⟨j.val, by omega⟩]
-      have h := ih (fun j => polys j.succ) (fun j => point j.succ)
-        (polyEval (polys 0) (point 0)) valid.2 j
-      by_cases hz : j.val = 0
-      · have he : (⟨j.val, by omega⟩ : Fin (n+1)) = 0 := Fin.ext hz
-        rw [he]
-        simpa only [runningValue, hz, ite_true] using h
-      · let prev : Fin n := ⟨j.val-1, by omega⟩
-        have hj : j.val = prev.val+1 := by dsimp only [prev]; omega
-        rw [hj, runningValue_succ] at h
-        have he : prev.succ = (⟨j.val, by omega⟩ : Fin (n+1)) := Fin.ext hj.symm
-        simpa only [he] using h
+    · rw [show j.succ.val = j.val+1 from rfl, runningValue_tail _ _ _ _ j.val (by omega)]
+      exact ih (fun i => ops i.succ) (fun i => polys i.succ) (fun i => point i.succ)
+        ((ops 0).evaluate value (polys 0) (point 0)) valid.2 j
 
-/-- Authored polynomial and challenge messages fix the running target at the next round. -/
-theorem runningValue_prefix {E : Type} [CommRing E] {n degree : Nat}
-    (a b : Fin n → Fin (degree+1) → E) (r s : Fin n → E) (v w : E) (used : Nat)
-    (initial : v = w) (same : ∀ j, j.val < used → a j = b j ∧ r j = s j) :
-    runningValue a r v used = runningValue b s w used := by
-  unfold runningValue
-  split
-  · exact initial
-  · apply Finset.sum_congr rfl
-    intro j _
+/-- Authored messages, round operations and challenges fix the running target at the next round. -/
+theorem runningValue_prefix {E M : Type} {n : Nat}
+    (ops other : Fin n → Sumcheck.MessageOps E M) (a b : Fin n → M)
+    (r s : Fin n → E) (v w : E) (used : Nat)
+    (initial : v = w) (same : ∀ j, j.val < used → ops j = other j ∧ a j = b j ∧ r j = s j) :
+    runningValue ops a r v used = runningValue other b s w used := by
+  induction used with
+  | zero => exact initial
+  | succ used ih =>
+    simp only [runningValue]
     split
-    · obtain ⟨hp, hr⟩ := same j (by omega)
-      rw [hp, hr]
-    · rfl
+    · rename_i h
+      obtain ⟨ho, hp, hr⟩ := same ⟨used,h⟩ (by change used < used+1; omega)
+      rw [ho, hp, hr, ih (fun j hj => same j (by omega))]
+    · exact ih (fun j hj => same j (by omega))
 
 /-- One fixed-prefix sumcheck residual inherits the bound from the sumcheck knowledge certificate. -/
-theorem prefix_sumcheck_local_bound {E : Type} [Field E] [Fintype E] [CharP E 2]
-    {p n degree : Nat} (x : E) (output : Fin (2^(p+4)) → Fin 25 → E)
+theorem prefix_sumcheck_local_bound {E : Type} [Field E] [Fintype E] [DecidableEq E] [CharP E 2]
+    {p n degree width : Nat} (x : E) (output : Fin (2^(p+4)) → Fin 25 → E)
     (q : Witness p) (history : List (List E)) (before after : Cut)
     (source : (cuts p)[history.length]? = some before)
     (target : (cuts p)[history.length+1]? = some after)
     (H : Transcript E p → MvPolynomial (Fin n) E)
-    (polys : Transcript E p → Fin n → Fin (degree+1) → E)
+    (ops : Transcript E p → Fin n → Sumcheck.MessageOps E (Sumcheck.CompressedMessage E width))
+    (model : ∀ t i, Sumcheck.MessageModel ({0,1} : Finset E) (ops t i) degree)
+    (polys : Transcript E p → Fin n → Sumcheck.CompressedMessage E width)
     (point : Transcript E p → Fin n → E) (value : Transcript E p → E)
     (invariant : Transcript E p → Prop) (i : Fin n)
     (cap : ∀ t j, (H t).degreeOf j ≤ degree)
     (pre : ∀ t, cutHolds x output q t before ↔ invariant t ∧
-      runningValue (polys t) (point t) (value t) i.val =
+      runningValue (ops t) (polys t) (point t) (value t) i.val =
         residualSum (fun z => MvPolynomial.eval z (H t)) (point t) i.val)
     (post : ∀ t, cutHolds x output q t after → invariant t ∧
-      runningValue (polys t) (point t) (value t) (i.val+1) =
+      runningValue (ops t) (polys t) (point t) (value t) (i.val+1) =
         residualSum (fun z => MvPolynomial.eval z (H t)) (point t) (i.val+1))
-    (checks : ∀ t, Accepts x output t → roundsValid (polys t) (point t) (value t))
+    (checks : ∀ t, Accepts x output t → roundsValid (ops t) (polys t) (point t) (value t))
     (fixed : ∀ t u, history <+: transcriptMessages t → history <+: transcriptMessages u →
-      (invariant t ↔ invariant u) ∧ H t = H u ∧ polys t i = polys u i ∧
-      runningValue (polys t) (point t) (value t) i.val =
-        runningValue (polys u) (point u) (value u) i.val ∧
+      (invariant t ↔ invariant u) ∧ H t = H u ∧ ops t i = ops u i ∧ polys t i = polys u i ∧
+      runningValue (ops t) (polys t) (point t) (value t) i.val =
+        runningValue (ops u) (polys u) (point u) (value u) i.val ∧
       ∀ j, j.val < i.val → point t j = point u j)
     (sampled : ∀ r t, history ++ [[r]] <+: transcriptMessages t → point t i = r) :
     Pr{let r ← uniformField E}[¬ prefixClaim x output history q ∧
@@ -109,20 +102,21 @@ theorem prefix_sumcheck_local_bound {E : Type} [Field E] [Fintype E] [CharP E 2]
       obtain ⟨t, ht, accepted, htgood⟩ := (prefixClaim_at x output _ q _ (cutAt r₀)).mp good₀
       have ht' : history <+: transcriptMessages t := (List.prefix_append history _).trans ht
       have inv := (post t htgood).1
-      have wrongResidual : runningValue (polys t) (point t) (value t) i.val ≠
+      have wrongResidual : runningValue (ops t) (polys t) (point t) (value t) i.val ≠
           residualSum (fun z => MvPolynomial.eval z (H t)) (point t) i.val := by
         intro he
         exact wrong ((prefixClaim_at x output history q _ source).mpr
           ⟨t, ht', accepted, (pre t).mpr ⟨inv, he⟩⟩)
       have bound := sumcheck_residual_certificate_bound q (H t) (cap t) i (point t)
-        (polys t i) _ wrongResidual (roundsValid_at _ _ _ (checks t accepted) i)
+        (ops t i) (model t i) (polys t i) _ wrongResidual
+          (roundsValid_at _ _ _ _ (checks t accepted) i)
       refine (prEvent_mono (uniformField E) _ _ ?_).trans bound
       intro r event
       obtain ⟨u, hu, _, hugood⟩ := (prefixClaim_at x output _ q _ (cutAt r)).mp event.2
       have hu' : history <+: transcriptMessages u := (List.prefix_append history _).trans hu
-      obtain ⟨_, hH, hp, _, hr⟩ := fixed t u ht' hu'
+      obtain ⟨_, hH, ho, hp, hv, hr⟩ := fixed t u ht' hu'
       have good := (post u hugood).2
-      rw [runningValue_succ, sampled r u hu, ← hp, ← hH] at good
+      rw [runningValue_succ, sampled r u hu, ← hp, ← ho, ← hv, ← hH] at good
       rw [good]
       apply residualSum_prefix
       intro j hj
@@ -137,15 +131,15 @@ theorem prefix_sumcheck_local_bound {E : Type} [Field E] [Fintype E] [CharP E 2]
     simp only [prEvent_false, zero_le]
 
 /-- Transcript reads that locate a sumcheck's polynomial and scalar at every round. -/
-def RoundReads {E : Type} {p n degree : Nat} (offset : Nat)
-    (polys : Transcript E p → Fin n → Fin (degree+1) → E)
+def RoundReads {E : Type} {p n width : Nat} (offset : Nat)
+    (polys : Transcript E p → Fin n → Sumcheck.CompressedMessage E width)
     (point : Transcript E p → Fin n → E) : Prop :=
-  ∀ t i, (transcriptMessages t)[offset+2*i.val]? = some (List.ofFn (polys t i)) ∧
+  ∀ t i, (transcriptMessages t)[offset+2*i.val]? = some (List.ofFn (messageVector (polys t i))) ∧
     (transcriptMessages t)[offset+2*i.val+1]? = some [point t i]
 
 /-- Authored round messages fix the sent vector and every previously sampled coordinate. -/
-theorem RoundReads.fixed {E : Type} {p n degree : Nat} {offset : Nat}
-    {polys : Transcript E p → Fin n → Fin (degree+1) → E}
+theorem RoundReads.fixed {E : Type} {p n width : Nat} {offset : Nat}
+    {polys : Transcript E p → Fin n → Sumcheck.CompressedMessage E width}
     {point : Transcript E p → Fin n → E} (reads : RoundReads offset polys point)
     (t u : Transcript E p) (history : List (List E))
     (ht : history <+: transcriptMessages t) (hu : history <+: transcriptMessages u) :
@@ -155,43 +149,46 @@ theorem RoundReads.fixed {E : Type} {p n degree : Nat} {offset : Nat}
   · intro j hj
     have h := authored_getElem_eq history _ _ ht hu _ hj
     rw [(reads t j).1, (reads u j).1] at h
-    exact List.ofFn_injective (Option.some.inj h)
+    exact messageVector_injective (List.ofFn_injective (Option.some.inj h))
   · intro j hj
     have h := authored_getElem_eq history _ _ ht hu _ hj
     rw [(reads t j).2, (reads u j).2] at h
     exact List.singleton_inj.mp (Option.some.inj h)
 
 /-- A fixed static phase header and authored round prefix suffice for the certificate bound. -/
-theorem prefix_encoded_sumcheck_bound {E : Type} [Field E] [Fintype E] [CharP E 2]
-    {p n degree : Nat} (x : E) (output : Fin (2^(p+4)) → Fin 25 → E)
+theorem prefix_encoded_sumcheck_bound {E : Type} [Field E] [Fintype E] [DecidableEq E] [CharP E 2]
+    {p n degree width : Nat} (x : E) (output : Fin (2^(p+4)) → Fin 25 → E)
     (q : Witness p) (history : List (List E)) (before after : Cut)
     (source : (cuts p)[history.length]? = some before)
     (target : (cuts p)[history.length+1]? = some after)
     (H : Transcript E p → MvPolynomial (Fin n) E)
-    (polys : Transcript E p → Fin n → Fin (degree+1) → E)
+    (ops : Transcript E p → Fin n → Sumcheck.MessageOps E (Sumcheck.CompressedMessage E width))
+    (model : ∀ t i, Sumcheck.MessageModel ({0,1} : Finset E) (ops t i) degree)
+    (polys : Transcript E p → Fin n → Sumcheck.CompressedMessage E width)
     (point : Transcript E p → Fin n → E) (value : Transcript E p → E)
     (invariant : Transcript E p → Prop) (i : Fin n) (offset : Nat)
     (hlen : history.length = offset+2*i.val+1)
     (reads : RoundReads offset polys point)
     (cap : ∀ t j, (H t).degreeOf j ≤ degree)
     (pre : ∀ t, cutHolds x output q t before ↔ invariant t ∧
-      runningValue (polys t) (point t) (value t) i.val =
+      runningValue (ops t) (polys t) (point t) (value t) i.val =
         residualSum (fun z => MvPolynomial.eval z (H t)) (point t) i.val)
     (post : ∀ t, cutHolds x output q t after → invariant t ∧
-      runningValue (polys t) (point t) (value t) (i.val+1) =
+      runningValue (ops t) (polys t) (point t) (value t) (i.val+1) =
         residualSum (fun z => MvPolynomial.eval z (H t)) (point t) (i.val+1))
-    (checks : ∀ t, Accepts x output t → roundsValid (polys t) (point t) (value t))
+    (checks : ∀ t, Accepts x output t → roundsValid (ops t) (polys t) (point t) (value t))
     (static : ∀ t u, history <+: transcriptMessages t → history <+: transcriptMessages u →
-      (invariant t ↔ invariant u) ∧ H t = H u ∧ value t = value u) :
+      (invariant t ↔ invariant u) ∧ H t = H u ∧ value t = value u ∧ ops t = ops u) :
     Pr{let r ← uniformField E}[¬ prefixClaim x output history q ∧
       prefixClaim x output (history ++ [[r]]) q] ≤ (degree : ENNReal) / Fintype.card E := by
-  apply prefix_sumcheck_local_bound x output q history before after source target H polys point value
+  apply prefix_sumcheck_local_bound x output q history before after source target H ops model polys point value
     invariant i cap pre post checks
   · intro t u ht hu
-    obtain ⟨inv, hp, hv⟩ := static t u ht hu
+    obtain ⟨inv, hp, hv, ho⟩ := static t u ht hu
     obtain ⟨hs, hr⟩ := reads.fixed t u history ht hu
-    refine ⟨inv, hp, hs i (by omega), ?_, fun j hj => hr j (by omega)⟩
-    exact runningValue_prefix _ _ _ _ _ _ _ hv (fun j hj => ⟨hs j (by omega), hr j (by omega)⟩)
+    refine ⟨inv, hp, congrFun ho i, hs i (by omega), ?_, fun j hj => hr j (by omega)⟩
+    exact runningValue_prefix _ _ _ _ _ _ _ _ _ hv
+      (fun j hj => ⟨congrFun ho j, hs j (by omega), hr j (by omega)⟩)
   · intro r t ht
     have h := authored_next_scalar history r t ht
     rw [hlen, (reads t i).2] at h

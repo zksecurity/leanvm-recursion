@@ -30,19 +30,19 @@ theorem flatten_ofFn_injective {α β : Type} (encode : α → List β) (len : N
 
 /-- A sumcheck block uses exactly two wire moves per round. -/
 theorem roundMessages_length {E : Type} {n d : Nat}
-    (polys : Fin n → Fin (d+1) → E) (point : Fin n → E) :
+    (polys : Fin n → Sumcheck.CompressedMessage E d) (point : Fin n → E) :
     (roundMessages polys point).length = 2*n := by
   simp [roundMessages,List.length_flatten,List.sum_ofFn,Nat.mul_comm]
 
 /-- A sumcheck encoding determines every coefficient and challenge. -/
 theorem roundMessages_injective {E : Type} {n d : Nat}
-    {a b : Fin n → Fin (d+1) → E} {r s : Fin n → E}
+    {a b : Fin n → Sumcheck.CompressedMessage E d} {r s : Fin n → E}
     (h : roundMessages a r = roundMessages b s) : a = b ∧ r = s := by
-  let encode := fun pair : (Fin (d+1) → E) × E => [List.ofFn pair.1,[pair.2]]
+  let encode := fun pair : Sumcheck.CompressedMessage E d × E => [List.ofFn (messageVector pair.1),[pair.2]]
   have hinj : Function.Injective encode := by
     intro x y h
     have hh := List.cons.inj h
-    have he := List.ofFn_injective hh.1
+    have he := messageVector_injective (List.ofFn_injective hh.1)
     have hr : x.2 = y.2 := by simpa only [List.cons.injEq,List.nil_eq, and_true] using hh.2
     exact Prod.ext he hr
   have he := flatten_ofFn_injective encode 2 (fun _ => rfl) hinj n

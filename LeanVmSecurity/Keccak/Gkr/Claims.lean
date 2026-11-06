@@ -19,10 +19,13 @@ def residualSum {E : Type*} [CommRing E] {n : Nat}
   ∑ b : Fin (2^(n-used)), summand fun i =>
     if i.val < used then point i else if b.val.testBit (i.val-used) then 1 else 0
 
-/-- A running sumcheck target is the last sampled message evaluation, or the initial target. -/
-def runningValue {E : Type*} [CommRing E] {n degree : Nat}
-    (polys : Fin n → Fin (degree+1) → E) (point : Fin n → E) (value : E) (used : Nat) : E :=
-  if used = 0 then value else ∑ i, if i.val+1 = used then polyEval (polys i) (point i) else 0
+/-- The running target decodes each authored message against its preceding target. -/
+def runningValue {E M : Type} {n : Nat} (ops : Fin n → Sumcheck.MessageOps E M)
+    (polys : Fin n → M) (point : Fin n → E) (value : E) : Nat → E
+  | 0 => value
+  | used+1 => if h : used < n then
+      (ops ⟨used,h⟩).evaluate (runningValue ops polys point value used) (polys ⟨used,h⟩) (point ⟨used,h⟩)
+    else runningValue ops polys point value used
 
 /-- The pack-and-segment multilinear extension of one packed linear-layer position. -/
 noncomputable def linearAtPack {E : Type*} [CommRing E] [CharP E 2] {p : Nat}
@@ -45,7 +48,7 @@ noncomputable def shiftedEvaluation {E : Type*} [CommRing E] [CharP E 2] {p : Na
     linearAtPack q d s r (along ⟨j.val,h⟩ shift) else 0) z
 
 /-- The cubic position summand, with the pack-and-segment coordinates fixed. -/
-noncomputable def positionSummand {E : Type*} [CommRing E] [CharP E 2] {p : Nat}
+noncomputable def positionSummand {E : Type} [CommRing E] [CharP E 2] {p : Nat}
     (q : Witness p) (d : Fin 12) (c : Claim E p) (t : LayerTranscript E p)
     (z : Fin 11 → E) : E :=
   let one := ∑ i, muAt t.point i
@@ -55,25 +58,25 @@ noncomputable def positionSummand {E : Type*} [CommRing E] [CharP E 2] {p : Nat}
       (one*a 0 + (one+a 1)*a 2)
 
 /-- The exact middle-word table at the initial batch point. -/
-def middleWord {E : Type*} [CommRing E] [CharP E 2] {p : Nat}
+def middleWord {E : Type} [CommRing E] [CharP E 2] {p : Nat}
     (x : E) (q : Witness p) (t : Transcript E p) (slot : Fin 64) : E :=
   mle (fun b => laneValue x (q b slot)) t.instancePoint
 
 /-- The middle claim is weighted by the segment and lane challenges before the first layer. -/
-def MiddleHolds {E : Type*} [CommRing E] [CharP E 2] {p : Nat}
+def MiddleHolds {E : Type} [CommRing E] [CharP E 2] {p : Nat}
     (x : E) (q : Witness p) (t : Transcript E p) : Prop :=
   t.middleValue = (1-t.segment) *
     ∑ l : Fin 25, eqWeight t.lanePoint l.val * middleWord x q t ⟨25+l.val,by omega⟩
 
 /-- The true quadratic summand in the six committed-middle opening rounds. -/
-def wordSummand {E : Type*} [CommRing E] [CharP E 2] {p : Nat}
+def wordSummand {E : Type} [CommRing E] [CharP E 2] {p : Nat}
     (x : E) (q : Witness p) (t : Transcript E p) (r : Fin 6 → E) : E :=
   mle (fun slot : Fin 64 => if _h : 25 ≤ slot.val ∧ slot.val < 50 then
     (1-t.segment)*eqWeight t.lanePoint (slot.val-25) else 0) r *
       mle (middleWord x q t) r
 
 /-- The true quadratic input-opening summand, for a fixed committed table. -/
-noncomputable def inputSummand {E : Type*} [CommRing E] [CharP E 2] {p : Nat}
+noncomputable def inputSummand {E : Type} [CommRing E] [CharP E 2] {p : Nat}
     (q : Witness p) (t : Transcript E p) (r : Fin 10 → E) : E :=
   let c := nextClaim (t.layers (Fin.last 11))
   let low : Fin 4 → E := fun i => r ⟨i.val,by omega⟩
@@ -85,7 +88,7 @@ noncomputable def inputSummand {E : Type*} [CommRing E] [CharP E 2] {p : Nat}
       mle (fun s => mle (fun b => ZMod.castHom (dvd_refl 2) E (q b s z)) inst) slot
 
 /-- The scalar identity tested by the initial point, with the middle value fixed honestly. -/
-noncomputable def initialIdentity {E : Type*} [CommRing E] [CharP E 2] {p : Nat}
+noncomputable def initialIdentity {E : Type} [CommRing E] [CharP E 2] {p : Nat}
     (x : E) (output : Fin (2^(p+4)) → Fin 25 → E) (q : Witness p)
     (r : Fin (p+10) → E) : Prop :=
   let t : Transcript E p := {
@@ -100,7 +103,7 @@ noncomputable def initialIdentity {E : Type*} [CommRing E] [CharP E 2] {p : Nat}
   ClaimHolds q 0 (firstClaim x output { t with middleValue := middle })
 
 /-- Flatten the initial instance, segment, and lane challenges in wire order. -/
-def initialPoint {E : Type*} {p : Nat} (t : Transcript E p) (i : Fin (p+10)) : E :=
+def initialPoint {E : Type} {p : Nat} (t : Transcript E p) (i : Fin (p+10)) : E :=
   if h : i.val < p+4 then t.instancePoint ⟨i.val,h⟩
   else if h' : i.val = p+4 then t.segment else t.lanePoint ⟨i.val-(p+5),by omega⟩
 
@@ -129,8 +132,8 @@ def roundNodes (count degree : Nat) (kind : Nat → Challenge) (cut : Nat → Cu
 /-- A layer's wire moves paired with its semantic cuts. -/
 def layerNodes (p : Nat) (d : Fin 12) : List (WireStep × Cut) :=
   [(.message 47, .layer d), (.challenge (.productPoint d.val), .product d)] ++
-    roundNodes (p+1) 3 (.packSegment d.val) (.pack d) ++
-    roundNodes 11 3 (.position d.val) (.position d) ++
+    roundNodes (p+1) 1 (.packSegment d.val) (.pack d) ++
+    roundNodes 11 2 (.position d.val) (.position d) ++
     [(.message 3, .position d 11), (.challenge (.beta d.val), .batch d)]
 
 /-- The concrete wire schedule annotated by its fixed-table semantic claims. -/
@@ -140,8 +143,8 @@ def scheduleNodes (p : Nat) : List (WireStep × Cut) :=
   (List.range 5).map (fun i => (.challenge (.lane i), .start (p+5+i))) ++
   [(.message 1, .start (p+10))] ++
   (List.ofFn fun d : Fin 12 => layerNodes p d).flatten ++
-  roundNodes 6 2 .outputSlot .word ++ [(.message 1, .wordEnd)] ++
-  roundNodes 4 2 .inputLow .input ++ roundNodes 6 2 .inputSlot (fun i => .input (4+i)) ++
+  roundNodes 6 1 .outputSlot .word ++ [(.message 1, .wordEnd)] ++
+  roundNodes 4 1 .inputLow .input ++ roundNodes 6 1 .inputSlot (fun i => .input (4+i)) ++
   [(.message 64, .inputEnd)]
 
 /-- Semantic cuts in exactly the order of the wire schedule. -/
@@ -156,13 +159,13 @@ noncomputable def cutHolds {E : Type} [CommRing E] [CharP E 2] {p : Nat}
       (∀ i, i.val < used → r i = initialPoint t i) → initialIdentity x output q r
   | .layer d | .product d => MiddleHolds x q t ∧ ClaimHolds q d.castSucc (claimAt x output t d.castSucc)
   | .pack d used => MiddleHolds x q t ∧
-      runningValue (t.layers d).packPolys (t.layers d).packPoint
+      runningValue (packOps (claimAt x output t d.castSucc).point) (t.layers d).packPolys (t.layers d).packPoint
         (polyEval (t.layers d).product (t.layers d).point) used =
       residualSum (packSummand q d (claimAt x output t d.castSucc) (t.layers d).point)
         (t.layers d).packPoint used
   | .position d used => MiddleHolds x q t ∧
-      runningValue (t.layers d).positionPolys (t.layers d).positionPoint
-        (roundsEnd (t.layers d).packPolys (t.layers d).packPoint
+      runningValue (fun _ => Sumcheck.compressedOps 2) (t.layers d).positionPolys (t.layers d).positionPoint
+        (roundsEnd (packOps (claimAt x output t d.castSucc).point) (t.layers d).packPolys (t.layers d).packPoint
           (polyEval (t.layers d).product (t.layers d).point)) used =
       residualSum (positionSummand q d (claimAt x output t d.castSucc) (t.layers d))
         (t.layers d).positionPoint used
@@ -170,17 +173,17 @@ noncomputable def cutHolds {E : Type} [CommRing E] [CharP E 2] {p : Nat}
       (t.layers d).evaluations k = shiftedEvaluation q d (t.layers d).point
         (t.layers d).packPoint (t.layers d).positionPoint k.val
   | .word used => ClaimHolds q (Fin.last 12) (claimAt x output t (Fin.last 12)) ∧
-      runningValue t.openings.outputPolys t.openings.outputPoint t.middleValue used =
+      runningValue (fun _ => Sumcheck.compressedOps 1) t.openings.outputPolys t.openings.outputPoint t.middleValue used =
         residualSum (wordSummand x q t) t.openings.outputPoint used
   | .wordEnd => ClaimHolds q (Fin.last 12) (claimAt x output t (Fin.last 12)) ∧
-      runningValue t.openings.outputPolys t.openings.outputPoint t.middleValue 6 =
+      runningValue (fun _ => Sumcheck.compressedOps 1) t.openings.outputPolys t.openings.outputPoint t.middleValue 6 =
         residualSum (wordSummand x q t) t.openings.outputPoint 6
   | .input used => t.openings.outputValue = mle (middleWord x q t) t.openings.outputPoint ∧
-      runningValue t.openings.inputPolys t.openings.inputPoint
+      runningValue (fun _ => Sumcheck.compressedOps 1) t.openings.inputPolys t.openings.inputPoint
         (claimAt x output t (Fin.last 12)).value used =
         residualSum (inputSummand q t) t.openings.inputPoint used
   | .inputEnd => t.openings.outputValue = mle (middleWord x q t) t.openings.outputPoint ∧
-      runningValue t.openings.inputPolys t.openings.inputPoint
+      runningValue (fun _ => Sumcheck.compressedOps 1) t.openings.inputPolys t.openings.inputPoint
         (claimAt x output t (Fin.last 12)).value 10 =
         residualSum (inputSummand q t) t.openings.inputPoint 10
 

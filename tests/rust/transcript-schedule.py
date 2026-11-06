@@ -29,8 +29,8 @@ def compare(metadata, records):
 
     def polynomial(row, degree, kind='plain', typed=None, typed_count=None):
         if typed is None:
-            typed = f'different encoding: full {degree + 1}-coefficient vector'
-        sent = absorb(row, degree, typed, degree + 1 if typed_count is None else typed_count)
+            typed = f'same compressed degree-{degree} message'
+        sent = absorb(row, degree, typed, degree if typed_count is None else typed_count)
         expanded = take(row + '.decoded', 'polynomial', 1, 'derived; not absorbed', 0)[0]['coefficients']
         assert len(expanded) == degree + 1
         assert [event['value'] for event in sent] == [v for i, v in enumerate(expanded) if i != (0 if kind == 'cofactor' else 1)], row
@@ -79,8 +79,8 @@ def compare(metadata, records):
         squeeze(f'keccak.layer{layer}.product_point')
         for i in range(metadata['keccak_p'] + 1):
             polynomial(f'keccak.layer{layer}.pack{i}', 2, 'cofactor',
-                       'different encoding: 2 cofactor scalars versus 4 full cubic coefficients including equality factor')
-            rows[-2]['typed_count'] = 4
+                       'same two-scalar cofactor tail; decoded cubic includes equality factor')
+            rows[-2]['typed_count'] = 2
             squeeze(f'keccak.layer{layer}.pack{i}.challenge')
         for i in range(11):
             polynomial(f'keccak.layer{layer}.position{i}', 3)

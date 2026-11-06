@@ -40,7 +40,7 @@ theorem inputWeight_sum {E : Type*} [CommRing E] [CharP E 2] {p : Nat}
   congr 1
 
 /-- The Boolean input-opening sum equals the last weighted GKR claim. -/
-theorem input_start_identity {E : Type*} [CommRing E] [CharP E 2] {p : Nat}
+theorem input_start_identity {E : Type} [CommRing E] [CharP E 2] {p : Nat}
     (q : Witness p) (t : Transcript E p) (r : Fin 10 → E) :
     ClaimHolds q (Fin.last 12) (nextClaim (t.layers (Fin.last 11))) ↔
       (nextClaim (t.layers (Fin.last 11))).value = residualSum (inputSummand q t) r 0 := by
@@ -120,7 +120,7 @@ theorem mle_appendSlot {E : Type*} [CommRing E] {p : Nat}
   exact h
 
 /-- Terminal PCS statements supply the exact committed word and bit-slice evaluations. -/
-theorem terminal_opening_identities {E : Type*} [CommRing E] [CharP E 2] {p : Nat}
+theorem terminal_opening_identities {E : Type} [CommRing E] [CharP E 2] {p : Nat}
     (x : E) (q : Witness p) (t : Transcript E p) (h : TerminalRelation x q t) :
     t.openings.outputValue = mle (middleWord x q t) t.openings.outputPoint ∧
       ∀ z, t.openings.slices z =

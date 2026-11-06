@@ -72,22 +72,23 @@ theorem complete_repeat {F A : Type} {widths : List ℕ} {encode : A → List (L
       refine ⟨Fin.cons head tail, ?_⟩
       simpa only [List.ofFn_succ, Fin.cons_zero, Fin.cons_succ, List.flatten_cons] using equal
 
-/-- The wire shape of one full sumcheck block. -/
+/-- The wire shape of one transmitted sumcheck block. -/
 def roundWidths (n degree : ℕ) : List ℕ := (List.replicate n [degree + 1, 1]).flatten
 
-/-- Full sumcheck coefficient/challenge records realize exactly their fixed wire shape. -/
+/-- Transmitted sumcheck messages and challenges realize exactly their fixed wire shape. -/
 theorem complete_roundMessages (F : Type) (n degree : ℕ) :
     CompleteEncoding (roundWidths n degree)
-      (fun data : (Fin n → Fin (degree + 1) → F) × (Fin n → F) =>
+      (fun data : (Fin n → Sumcheck.CompressedMessage F degree) × (Fin n → F) =>
         roundMessages data.1 data.2) := by
   intro history shape
   obtain ⟨data, equal⟩ := complete_repeat
     (complete_append (complete_vectorMessage F (degree + 1)) (complete_scalarMessage F)) n history shape
-  exact ⟨(fun i => (data i).1, fun i => (data i).2), equal⟩
+  refine ⟨(fun i => vectorMessage (data i).1, fun i => (data i).2), ?_⟩
+  simpa only [roundMessages, messageVector_vectorMessage, List.singleton_append] using equal
 
 /-- The fixed shape of a layer's product, cubic rounds, shifted values and beta. -/
 def layerWidths (p : ℕ) : List ℕ :=
-  [47, 1] ++ roundWidths (p + 1) 3 ++ roundWidths 11 3 ++ [3, 1]
+  [47, 1] ++ roundWidths (p + 1) 1 ++ roundWidths 11 2 ++ [3, 1]
 
 /-- Every history with a layer's wire shape has a typed layer transcript. -/
 theorem complete_layerMessages (F : Type) (p : ℕ) :
@@ -98,8 +99,8 @@ theorem complete_layerMessages (F : Type) (p : ℕ) :
       (complete_append
         (complete_append
           (complete_append (complete_vectorMessage F 47) (complete_scalarMessage F))
-          (complete_roundMessages F (p + 1) 3))
-        (complete_roundMessages F 11 3))
+          (complete_roundMessages F (p + 1) 1))
+        (complete_roundMessages F 11 2))
       (complete_append (complete_vectorMessage F 3) (complete_scalarMessage F)) history shape
   exact ⟨⟨product, point, pack.1, pack.2, position.1, position.2, evaluations, beta⟩, equal⟩
 
@@ -116,7 +117,7 @@ def transcriptWidths (p : ℕ) : List ℕ :=
   (List.replicate (p + 4) [1]).flatten ++ [1] ++
     (List.replicate 5 [1]).flatten ++ [1] ++
     (List.replicate 12 (layerWidths p)).flatten ++
-    roundWidths 6 2 ++ [1] ++ roundWidths 10 2 ++ [64]
+    roundWidths 6 1 ++ [1] ++ roundWidths 10 1 ++ [64]
 
 /-- Every correctly shaped complete history has a typed transcript with precisely those messages. -/
 theorem complete_transcriptMessages (F : Type) (p : ℕ) :
@@ -135,9 +136,9 @@ theorem complete_transcriptMessages (F : Type) (p : ℕ) :
                   (complete_repeat (complete_scalarMessage F) 5))
                 (complete_scalarMessage F))
               (complete_repeat (complete_layerMessages F p) 12))
-            (complete_roundMessages F 6 2))
+            (complete_roundMessages F 6 1))
           (complete_scalarMessage F))
-        (complete_roundMessages F 10 2))
+        (complete_roundMessages F 10 1))
       (complete_vectorMessage F 64) history shape
   refine ⟨⟨instances, segment, lanes, middle, layers,
     ⟨output.1, output.2, value, input.1, input.2, slices⟩⟩, ?_⟩
@@ -198,17 +199,17 @@ def decodeTranscript {E : Type} [Zero E] (packs : ℕ) (history : List (List E))
       let offset := packs + 11 + (2 * packs + 28) * d.val
       { product := fun i => get offset i.val
         point := get (offset + 1) 0
-        packPolys := fun i j => get (offset + 2 + 2 * i.val) j.val
+        packPolys := fun i => vectorMessage fun j => get (offset + 2 + 2 * i.val) j.val
         packPoint := fun i => get (offset + 3 + 2 * i.val) 0
-        positionPolys := fun i j => get (offset + 2 * packs + 4 + 2 * i.val) j.val
+        positionPolys := fun i => vectorMessage fun j => get (offset + 2 * packs + 4 + 2 * i.val) j.val
         positionPoint := fun i => get (offset + 2 * packs + 5 + 2 * i.val) 0
         evaluations := fun i => get (offset + 2 * packs + 26) i.val
         beta := get (offset + 2 * packs + 27) 0 }
     openings := {
-      outputPolys := fun i j => get (opening + 2 * i.val) j.val
+      outputPolys := fun i => vectorMessage fun j => get (opening + 2 * i.val) j.val
       outputPoint := fun i => get (opening + 2 * i.val + 1) 0
       outputValue := get (opening + 12) 0
-      inputPolys := fun i j => get (opening + 13 + 2 * i.val) j.val
+      inputPolys := fun i => vectorMessage fun j => get (opening + 13 + 2 * i.val) j.val
       inputPoint := fun i => get (opening + 14 + 2 * i.val) 0
       slices := fun i => get (opening + 33) i.val } }
 
@@ -291,8 +292,12 @@ theorem decodeTranscript_layer {F : Type} [CommRing F] {p : ℕ}
       (read 0 (by omega)).trans (layerMessages_get_product (t.layers d))
   · apply wireValue_scalar (t.layers d).point
     exact (read 1 (by omega)).trans (layerMessages_get_point (t.layers d))
-  · funext i j
-    apply wireValue_vector ((t.layers d).packPolys i)
+  · funext i
+    apply messageVector_injective
+    funext j
+    dsimp only [decodeTranscript]
+    rw [messageVector_vectorMessage]
+    apply wireValue_vector (messageVector ((t.layers d).packPolys i))
     simpa only [layerOffset, Nat.add_assoc] using
       (read (2 + 2 * i.val) (by omega)).trans
         ((layerMessages_get_pack (t.layers d) (2 * i.val) (by omega)).trans
@@ -305,8 +310,12 @@ theorem decodeTranscript_layer {F : Type} [CommRing F] {p : ℕ}
     congr 1
     dsimp only [layerOffset]
     omega
-  · funext i j
-    apply wireValue_vector ((t.layers d).positionPolys i)
+  · funext i
+    apply messageVector_injective
+    funext j
+    dsimp only [decodeTranscript]
+    rw [messageVector_vectorMessage]
+    apply wireValue_vector (messageVector ((t.layers d).positionPolys i))
     simpa only [layerOffset, Nat.add_assoc] using
       (read ((2 * p + 4) + 2 * i.val) (by omega)).trans
         ((layerMessages_get_position (t.layers d) (2 * i.val) (by omega)).trans
@@ -331,8 +340,12 @@ theorem decodeTranscript_layer {F : Type} [CommRing F] {p : ℕ}
 theorem decodeTranscript_openings {F : Type} [CommRing F] {p : ℕ} (t : Transcript F p) :
     (decodeTranscript p (transcriptMessages t)).openings = t.openings := by
   apply openingTranscript_ext
-  · funext i j
-    apply wireValue_vector (t.openings.outputPolys i)
+  · funext i
+    apply messageVector_injective
+    funext j
+    dsimp only [decodeTranscript]
+    rw [messageVector_vectorMessage]
+    apply wireValue_vector (messageVector (t.openings.outputPolys i))
     exact (transcriptMessages_get_word t (2 * i.val) (by omega)).trans
       (roundMessages_get_polynomial _ _ i)
   · funext i
@@ -341,8 +354,12 @@ theorem decodeTranscript_openings {F : Type} [CommRing F] {p : ℕ} (t : Transcr
       (transcriptMessages_get_word t (2 * i.val + 1) (by omega)).trans
         (roundMessages_get_challenge _ _ i)
   · exact wireValue_scalar _ (transcriptMessages_get_wordValue t)
-  · funext i j
-    apply wireValue_vector (t.openings.inputPolys i)
+  · funext i
+    apply messageVector_injective
+    funext j
+    dsimp only [decodeTranscript]
+    rw [messageVector_vectorMessage]
+    apply wireValue_vector (messageVector (t.openings.inputPolys i))
     simpa only [inputOffset, wordOffset, Nat.add_assoc] using
       (transcriptMessages_get_input t (2 * i.val) (by omega)).trans
         (roundMessages_get_polynomial _ _ i)

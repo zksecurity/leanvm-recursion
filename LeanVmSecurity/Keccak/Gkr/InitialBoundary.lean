@@ -48,7 +48,7 @@ def segmentLane {E : Type*} [CommRing E] [CharP E 2] {p : Nat}
   laneValue x (fun z => segmentState q b m 12 (by omega) ⟨64*l.val+z.val,by omega⟩)
 
 /-- The unsegmented first-claim sum is the multilinear batch of actual segment output lanes. -/
-theorem first_segment_pairing {E : Type*} [CommRing E] [CharP E 2] {p : Nat}
+theorem first_segment_pairing {E : Type} [CommRing E] [CharP E 2] {p : Nat}
     (x : E) (q : Witness p) (t : Transcript E p) (m : Fin 2) :
     (∑ b : Fin (2^p), ∑ low : Fin 16, ∑ j : Fin 1600,
       eqWeight (fun i : Fin p => t.instancePoint ⟨i.val+4,by omega⟩) b.val *
@@ -74,7 +74,7 @@ theorem first_segment_pairing {E : Type*} [CommRing E] [CharP E 2] {p : Nat}
   ring
 
 /-- The first layer claim is the weighted pair of true segment outputs. -/
-theorem first_claim_identity {E : Type*} [CommRing E] [CharP E 2] {p : Nat}
+theorem first_claim_identity {E : Type} [CommRing E] [CharP E 2] {p : Nat}
     (x : E) (output : Fin (2^(p+4)) → Fin 25 → E) (q : Witness p) (t : Transcript E p) :
     ClaimHolds q 0 (firstClaim x output t) ↔
       (firstClaim x output t).value =

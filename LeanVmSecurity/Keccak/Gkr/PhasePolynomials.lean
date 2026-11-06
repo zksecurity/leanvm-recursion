@@ -90,7 +90,7 @@ theorem packPolynomial_degree {E : Type*} [CommRing E] [CharP E 2] {p : Nat}
     (chiPolynomial_degree _ _ i (fun _ => tablePolynomial_degree _ i))
 
 /-- Position interpolation uses the actual zero-padded shifted tables. -/
-noncomputable def positionPolynomial {E : Type*} [CommRing E] [CharP E 2] {p : Nat}
+noncomputable def positionPolynomial {E : Type} [CommRing E] [CharP E 2] {p : Nat}
     (q : Witness p) (d : Fin 12) (c : Claim E p) (t : LayerTranscript E p) : MvPolynomial (Fin 11) E :=
   C (eqEval c.point t.packPoint) *
     MLE' (fun j : Fin 2048 => if h : j.val < 1600 then c.weights ⟨j.val,h⟩ else 0) *
@@ -98,7 +98,7 @@ noncomputable def positionPolynomial {E : Type*} [CommRing E] [CharP E 2] {p : N
       if h : j.val < 1600 then linearAtPack q d t.point t.packPoint (along ⟨j.val,h⟩ k.val) else 0))
 
 /-- The position polynomial evaluates to the concrete position summand. -/
-theorem positionPolynomial_eval {E : Type*} [CommRing E] [CharP E 2] {p : Nat}
+theorem positionPolynomial_eval {E : Type} [CommRing E] [CharP E 2] {p : Nat}
     (q : Witness p) (d : Fin 12) (c : Claim E p) (t : LayerTranscript E p) (r : Fin 11 → E) :
     MvPolynomial.eval r (positionPolynomial q d c t) = positionSummand q d c t r := by
   simp only [positionPolynomial, chiPolynomial, map_mul, map_add, eval_C, mle_eq_eval,
@@ -106,7 +106,7 @@ theorem positionPolynomial_eval {E : Type*} [CommRing E] [CharP E 2] {p : Nat}
   rfl
 
 /-- One multilinear weight and a quadratic chi gate give the position cubic cap. -/
-theorem positionPolynomial_degree {E : Type*} [CommRing E] [CharP E 2] {p : Nat}
+theorem positionPolynomial_degree {E : Type} [CommRing E] [CharP E 2] {p : Nat}
     (q : Witness p) (d : Fin 12) (c : Claim E p) (t : LayerTranscript E p) (i : Fin 11) :
     (positionPolynomial q d c t).degreeOf i ≤ 3 := by
   apply coordinate_mul_degree _ _ i (a := 1) (b := 2)
@@ -116,19 +116,19 @@ theorem positionPolynomial_degree {E : Type*} [CommRing E] [CharP E 2] {p : Nat}
   · exact chiPolynomial_degree _ _ i (fun _ => tablePolynomial_degree _ i)
 
 /-- The committed-middle opening is a product of its weight and word interpolations. -/
-noncomputable def wordPolynomial {E : Type*} [CommRing E] [CharP E 2] {p : Nat}
+noncomputable def wordPolynomial {E : Type} [CommRing E] [CharP E 2] {p : Nat}
     (x : E) (q : Witness p) (t : Transcript E p) : MvPolynomial (Fin 6) E :=
   MLE' (fun slot : Fin 64 => if _h : 25 ≤ slot.val ∧ slot.val < 50 then
     (1-t.segment)*eqWeight t.lanePoint (slot.val-25) else 0) * MLE' (middleWord x q t)
 
 /-- The committed-middle polynomial evaluates to its concrete opening summand. -/
-theorem wordPolynomial_eval {E : Type*} [CommRing E] [CharP E 2] {p : Nat}
+theorem wordPolynomial_eval {E : Type} [CommRing E] [CharP E 2] {p : Nat}
     (x : E) (q : Witness p) (t : Transcript E p) (r : Fin 6 → E) :
     MvPolynomial.eval r (wordPolynomial x q t) = wordSummand x q t r := by
   simp only [wordPolynomial, map_mul, mle_eq_eval, wordSummand]
 
 /-- The committed-middle opening has coordinate degree at most two. -/
-theorem wordPolynomial_degree {E : Type*} [CommRing E] [CharP E 2] {p : Nat}
+theorem wordPolynomial_degree {E : Type} [CommRing E] [CharP E 2] {p : Nat}
     (x : E) (q : Witness p) (t : Transcript E p) (i : Fin 6) :
     (wordPolynomial x q t).degreeOf i ≤ 2 :=
   coordinate_mul_degree _ _ i (tablePolynomial_degree _ i) (tablePolynomial_degree _ i)

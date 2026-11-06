@@ -102,10 +102,7 @@ fn main() {
         rows, counts = schedule.compare(metadata, records)
         events_file = temp / 'events.csv'
         csv = []
-        first_mismatch = next(row for row in rows if row['typed'].startswith('different'))
-        for index, event in enumerate(records):
-            if index == first_mismatch['record_start']:
-                csv.append('M')
+        for event in records:
             if event['op'] == 'seed':
                 csv.append(','.join(map(str, event['iv'] + event['public_input'])))
             elif event['op'] == 'absorb':
@@ -122,8 +119,10 @@ fn main() {
         metadata['counts'] = counts
         production_fingerprint = [event['value'] for event in records if event['op'] == 'squeeze'][:5]
         assert production_fingerprint == metadata['independent_replay']['typed_first_fingerprint']
-        metadata['first_mismatching_row'] = next(row['row'] for row in rows if row['typed'].startswith('different'))
-        assert metadata['first_mismatching_row'] == 'keccak.layer0.pack0'
+        metadata['first_mismatching_row'] = next((row['row'] for row in rows if row['typed'].startswith('different')), None)
+        assert metadata['first_mismatching_row'] is None
+        assert all(row['typed_count'] == row['count'] for row in rows if row['op'] in ['absorb', 'squeeze'])
+        assert metadata['independent_replay']['checked_aligned_squeezes'] == counts['squeeze'] - len(metadata['folds'])
         assert metadata['independent_replay']['checked_boundary_combinations'] == len(metadata['folds'])
         for level, boundary in enumerate(metadata['boundary_combinations']):
             def recorded(row, op):

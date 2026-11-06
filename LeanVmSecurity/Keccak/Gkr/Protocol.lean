@@ -7,6 +7,7 @@ module
 
 public import LeanVmSecurity.Keccak.Embedding
 public import ArkLib.Interaction.Oracle.Security.Knowledge
+public import ArkLib.ProofSystem.Sumcheck.Message.Compressed
 
 /-!
 # Two-segment Keccak GKR: protocol and layer algebra
@@ -15,8 +16,8 @@ public import ArkLib.Interaction.Oracle.Security.Knowledge
 adapter includes the externally drawn instance point; it is sampled after the committed
 oracle table is fixed. `output` is the fixed table underlying the externally supplied
 25 output-lane multilinear claims. Its evaluations are public inputs to the reduction.
-Full bounded-degree round polynomials represent annex C's messages; compressed wire
-messages must decode to these polynomials. Knowledge states retain the PCS-supplied table. The generic sumcheck
+Transmitted cofactor tails and compressed Boolean messages decode against each round's
+running claim to the bounded-degree polynomials used by annex C. Knowledge states retain the PCS-supplied table. The generic sumcheck
 certificate plugs into `roundsValid` at each block.
 -/
 
@@ -152,35 +153,117 @@ def ClaimHolds {E : Type*} [CommRing E] [CharP E 2] {p : Nat}
 def polyEval {E : Type*} [CommRing E] {n : Nat} (coeffs : Fin n → E) (s : E) : E :=
   ∑ i, coeffs i * s ^ i.val
 
-/-- Final running claim of a block of sumcheck rounds. -/
-def roundsEnd {E : Type*} [CommRing E] {degree : Nat} :
-    {n : Nat} → (Fin n → Fin (degree+1) → E) → (Fin n → E) → E → E
-  | 0, _, _, value => value
-  | _+1, polys, challenges, _ => roundsEnd (fun i => polys i.succ)
-      (fun i => challenges i.succ) (polyEval (polys 0) (challenges 0))
+/-- The two transmitted positive-degree coefficients of a quadratic cofactor. -/
+abbrev CofactorMessage (E : Type) := Sumcheck.CompressedMessage E 1
 
-/-- Each message sums to the current claim at 0 and 1 before the fresh challenge.
-ArkLib's sumcheck knowledge certificate supplies these blocks' backward witness maps. -/
-def roundsValid {E : Type*} [CommRing E] {degree : Nat} :
-    {n : Nat} → (Fin n → Fin (degree+1) → E) → (Fin n → E) → E → Prop
-  | 0, _, _, _ => True
-  | _+1, polys, challenges, value =>
-      polyEval (polys 0) 0 + polyEval (polys 0) 1 = value ∧
-      roundsValid (fun i => polys i.succ) (fun i => challenges i.succ)
-        (polyEval (polys 0) (challenges 0))
+/-- Transmitted coordinates in their absorb order, with the first scalar before the tail. -/
+def messageVector {E : Type} {d : Nat} (m : Sumcheck.CompressedMessage E d) : Fin (d+1) → E :=
+  Fin.cons m.1 m.2
 
-/-- One complete layer transcript, with full cubic coefficient messages. -/
-structure LayerTranscript (E : Type*) (p : Nat) where
+/-- The transmitted vector determines its message. -/
+theorem messageVector_injective {E : Type} {d : Nat} :
+    Function.Injective (@messageVector E d) := by
+  intro a b h
+  exact Prod.ext (congrFun h 0) (funext fun i => congrFun h i.succ)
+
+/-- Read a transmitted vector into its first scalar and remaining coordinates. -/
+def vectorMessage {E : Type} {d : Nat} (v : Fin (d+1) → E) : Sumcheck.CompressedMessage E d :=
+  (v 0, fun i => v i.succ)
+
+/-- Encoding a transmitted vector preserves every scalar. -/
+@[simp] theorem messageVector_vectorMessage {E : Type} {d : Nat} (v : Fin (d+1) → E) :
+    messageVector (vectorMessage v) = v := by
+  funext i
+  exact Fin.cases rfl (fun _ => rfl) i
+
+/-- Decoding the transmitted coordinates preserves the message. -/
+@[simp] theorem vectorMessage_messageVector {E : Type} {d : Nat}
+    (m : Sumcheck.CompressedMessage E d) : vectorMessage (messageVector m) = m := rfl
+
+/-- The full cubic evaluated by a pack round, including its known equality factor. -/
+def cofactorOps {E : Type} [CommRing E] (r : E) : Sumcheck.MessageOps E (CofactorMessage E) where
+  evaluate c m x := (1+r+x) * (c+r*(m.1+m.2 0)+m.1*x+m.2 0*x^2)
+  accept _ _ := true
+
+/-- The degree-three polynomial represented by a claim-aware cofactor pair. -/
+noncomputable def cofactorPolynomial {E : Type} [CommRing E]
+    (r c : E) (m : CofactorMessage E) : E⦃≤ 3⦄[X] :=
+  ⟨(C (1+r)+X) * (C (c+r*(m.1+m.2 0))+C m.1*X+C (m.2 0)*X^2), by
+    apply Polynomial.mem_degreeLE.mpr
+    apply (Polynomial.degree_mul_le _ _).trans
+    have left : (C (1+r)+X : E[X]).degree ≤ 1 :=
+      degree_add_le_of_degree_le (degree_C_le.trans (by norm_num)) degree_X_le
+    have right : (C (c+r*(m.1+m.2 0))+C m.1*X+C (m.2 0)*X^2 : E[X]).degree ≤ 2 := by
+      apply degree_add_le_of_degree_le
+      · apply degree_add_le_of_degree_le
+        · exact degree_C_le.trans (by norm_num)
+        · simpa only [pow_one] using (degree_C_mul_X_pow_le 1 m.1).trans (by norm_num)
+      · exact degree_C_mul_X_pow_le 2 (m.2 0)
+    exact (add_le_add left right).trans (by norm_num)⟩
+
+/-- Runtime cofactor evaluation agrees with the full cubic interpretation. -/
+theorem cofactor_evaluate_eq {E : Type} [CommRing E] (r c : E) (m : CofactorMessage E) (x : E) :
+    (cofactorOps r).evaluate c m x = (cofactorPolynomial r c m).val.eval x := by
+  simp only [cofactorOps, cofactorPolynomial, eval_mul, eval_add, eval_C, eval_X, eval_pow]
+
+/-- The equality-factored cubic has the prescribed Boolean sum in characteristic two. -/
+theorem cofactor_boolean_sum {E : Type} [CommRing E] [CharP E 2]
+    (r c : E) (m : CofactorMessage E) :
+    (cofactorPolynomial r c m).val.eval 0 + (cofactorPolynomial r c m).val.eval 1 = c := by
+  rw [← cofactor_evaluate_eq, ← cofactor_evaluate_eq]
+  simp only [cofactorOps, zero_pow (by decide : 2 ≠ 0), one_pow, mul_zero, mul_one, add_zero]
+  have htwo : (2 : E) = 0 := CharP.cast_eq_zero E 2
+  have hthree : (3 : E) = 1 := by calc
+    _ = (2 : E) + 1 := by norm_num
+    _ = 1 := by rw [htwo, zero_add]
+  have hfour : (4 : E) = 0 := by calc
+    _ = (2 : E) * 2 := by norm_num
+    _ = 0 := by rw [htwo, mul_zero]
+  ring_nf
+  simp only [htwo, hthree, hfour, mul_zero, mul_one, zero_add, add_zero]
+
+/-- The pack cofactor pair represents a cubic under the ordinary Boolean sumcheck contract. -/
+noncomputable def cofactorModel {E : Type} [CommRing E] [CharP E 2] [DecidableEq E]
+    [Nontrivial E] (r : E) : Sumcheck.MessageModel ({0,1} : Finset E) (cofactorOps r) 3 where
+  interpret := cofactorPolynomial r
+  evaluate_eq := cofactor_evaluate_eq r
+  accept_iff c m := by
+    simpa only [cofactorOps, Finset.sum_pair (zero_ne_one : (0 : E) ≠ 1), true_iff]
+      using cofactor_boolean_sum r c m
+
+/-- Round-specific operations retain the incoming equality coordinate at every pack round. -/
+def packOps {E : Type} [CommRing E] {n : Nat} (point : Fin n → E) :
+    Fin n → Sumcheck.MessageOps E (CofactorMessage E) := fun i => cofactorOps (point i)
+
+/-- Final running claim of a block with claim-aware, round-specific decoding. -/
+def roundsEnd {E M : Type} : {n : Nat} → (Fin n → Sumcheck.MessageOps E M) →
+    (Fin n → M) → (Fin n → E) → E → E
+  | 0, _, _, _, value => value
+  | _+1, ops, polys, challenges, value => roundsEnd (fun i => ops i.succ)
+      (fun i => polys i.succ) (fun i => challenges i.succ)
+      ((ops 0).evaluate value (polys 0) (challenges 0))
+
+/-- Each transmitted message satisfies its model's Boolean sum check before the fresh challenge. -/
+def roundsValid {E M : Type} : {n : Nat} → (Fin n → Sumcheck.MessageOps E M) →
+    (Fin n → M) → (Fin n → E) → E → Prop
+  | 0, _, _, _, _ => True
+  | _+1, ops, polys, challenges, value =>
+      (ops 0).accept value (polys 0) = true ∧
+      roundsValid (fun i => ops i.succ) (fun i => polys i.succ) (fun i => challenges i.succ)
+        ((ops 0).evaluate value (polys 0) (challenges 0))
+
+/-- One complete layer transcript, retaining exactly the transmitted scalars. -/
+structure LayerTranscript (E : Type) (p : Nat) where
   /-- Degree-at-most-46 product polynomial. -/
   product : Fin 47 → E
   /-- Fresh polynomial evaluation point, after the product message. -/
   point : E
-  /-- Pack and segment cubic sumcheck messages. -/
-  packPolys : Fin (p+1) → Fin 4 → E
+  /-- Pack and segment quadratic cofactor tails. -/
+  packPolys : Fin (p+1) → CofactorMessage E
   /-- Fresh pack and segment challenges. -/
   packPoint : Fin (p+1) → E
-  /-- Eleven position cubic messages, slice coordinates before lanes. -/
-  positionPolys : Fin 11 → Fin 4 → E
+  /-- Eleven compressed position cubics, slice coordinates before lanes. -/
+  positionPolys : Fin 11 → Sumcheck.CompressedMessage E 2
   /-- Fresh position challenges. -/
   positionPoint : Fin 11 → E
   /-- The three claimed shifted evaluations, before beta. -/
@@ -204,7 +287,7 @@ def constantContribution {E : Type*} [CommRing E] (d : Fin 12) {p : Nat} (c : Cl
         then c.weights ⟨z.val, by omega⟩ else 0
 
 /-- Batch the three shifted position claims and transpose the linear map onto their weights. -/
-noncomputable def nextClaim {E : Type*} [CommRing E] [CharP E 2] {p : Nat}
+noncomputable def nextClaim {E : Type} [CommRing E] [CharP E 2] {p : Nat}
     (t : LayerTranscript E p) : Claim E p where
   value := t.evaluations 0 + t.beta*t.evaluations 1 + t.beta^2*t.evaluations 2
   mu := muAt t.point
@@ -214,14 +297,14 @@ noncomputable def nextClaim {E : Type*} [CommRing E] [CharP E 2] {p : Nat}
     t.beta^2*eqWeight t.positionPoint (along j 3).val
 
 /-- All deterministic verifier checks in one layer. -/
-noncomputable def layerValid {E : Type*} [CommRing E] [CharP E 2] {p : Nat}
+noncomputable def layerValid {E : Type} [CommRing E] [CharP E 2] {p : Nat}
     (d : Fin 12) (c : Claim E p) (t : LayerTranscript E p) : Prop :=
   (∑ i, c.mu i * projectMessage t.product i) + constantContribution d c = c.value ∧
-    roundsValid t.packPolys t.packPoint (polyEval t.product t.point) ∧
-    roundsValid t.positionPolys t.positionPoint
-      (roundsEnd t.packPolys t.packPoint (polyEval t.product t.point)) ∧
-    roundsEnd t.positionPolys t.positionPoint
-      (roundsEnd t.packPolys t.packPoint (polyEval t.product t.point)) =
+    roundsValid (packOps c.point) t.packPolys t.packPoint (polyEval t.product t.point) ∧
+    roundsValid (fun _ => Sumcheck.compressedOps 2) t.positionPolys t.positionPoint
+      (roundsEnd (packOps c.point) t.packPolys t.packPoint (polyEval t.product t.point)) ∧
+    roundsEnd (fun _ => Sumcheck.compressedOps 2) t.positionPolys t.positionPoint
+      (roundsEnd (packOps c.point) t.packPolys t.packPoint (polyEval t.product t.point)) =
       eqEval c.point t.packPoint *
         mle (fun j : Fin 2048 => if h : j.val < 1600 then c.weights ⟨j.val,h⟩ else 0)
           t.positionPoint *
@@ -229,22 +312,22 @@ noncomputable def layerValid {E : Type*} [CommRing E] [CharP E 2] {p : Nat}
           ((∑ i, muAt t.point i)+t.evaluations 1)*t.evaluations 2)
 
 /-- Opening sumchecks and their two output claims. -/
-structure OpeningTranscript (E : Type*) where
+structure OpeningTranscript (E : Type) where
   /-- Six degree-two rounds for the committed middle states. -/
-  outputPolys : Fin 6 → Fin 3 → E
+  outputPolys : Fin 6 → Sumcheck.CompressedMessage E 1
   /-- Slot challenges for the word opening. -/
   outputPoint : Fin 6 → E
   /-- Claimed committed word evaluation. -/
   outputValue : E
   /-- Four low-instance and six slot degree-two rounds for the inputs. -/
-  inputPolys : Fin 10 → Fin 3 → E
+  inputPolys : Fin 10 → Sumcheck.CompressedMessage E 1
   /-- The input low-instance and slot challenges, in that order. -/
   inputPoint : Fin 10 → E
   /-- The 64 bit-slice evaluations sent after the input sumcheck. -/
   slices : Fin 64 → E
 
 /-- Full public transcript after the committed oracle table is fixed. -/
-structure Transcript (E : Type*) (p : Nat) where
+structure Transcript (E : Type) (p : Nat) where
   /-- The externally drawn instance point, low four coordinates first. -/
   instancePoint : Fin (p+4) → E
   /-- Fresh segment batching challenge. -/
@@ -272,7 +355,7 @@ def outputClaimAt {E : Type*} [CommRing E] {p : Nat}
   lanes := fun l => mle (fun b => output b l) r
 
 /-- The first weighted claim combines fifty lanes at the external instance point. -/
-def firstClaim {E : Type*} [CommRing E] {p : Nat} (x : E)
+def firstClaim {E : Type} [CommRing E] {p : Nat} (x : E)
     (output : Fin (2^(p+4)) → Fin 25 → E) (t : Transcript E p) : Claim E p where
   value := t.middleValue + t.segment *
     ∑ l, eqWeight t.lanePoint l.val * (outputClaimAt output t.instancePoint).lanes l
@@ -281,7 +364,7 @@ def firstClaim {E : Type*} [CommRing E] {p : Nat} (x : E)
   weights := fun j => eqWeight t.lanePoint (j.val/64) * x^(j.val%64)
 
 /-- The claim before layer zero, or after the indicated layer. -/
-noncomputable def claimAt {E : Type*} [CommRing E] [CharP E 2] {p : Nat}
+noncomputable def claimAt {E : Type} [CommRing E] [CharP E 2] {p : Nat}
     (x : E) (output : Fin (2^(p+4)) → Fin 25 → E) (t : Transcript E p) (d : Fin 13) : Claim E p :=
   if h : d.val = 0 then firstClaim x output t
   else nextClaim (t.layers ⟨d.val-1, by omega⟩)
@@ -295,21 +378,21 @@ noncomputable def inputWeight {E : Type*} [CommRing E] [CharP E 2] {p : Nat}
   else 0
 
 /-- Both opening sumchecks are checked against their sent terminal values. -/
-noncomputable def openingsValid {E : Type*} [CommRing E] [CharP E 2] {p : Nat}
+noncomputable def openingsValid {E : Type} [CommRing E] [CharP E 2] {p : Nat}
     (c : Claim E p) (t : Transcript E p) : Prop :=
-  roundsValid t.openings.outputPolys t.openings.outputPoint t.middleValue ∧
-  roundsEnd t.openings.outputPolys t.openings.outputPoint t.middleValue =
+  roundsValid (fun _ => Sumcheck.compressedOps 1) t.openings.outputPolys t.openings.outputPoint t.middleValue ∧
+  roundsEnd (fun _ => Sumcheck.compressedOps 1) t.openings.outputPolys t.openings.outputPoint t.middleValue =
     mle (fun slot : Fin 64 => if h : 25 ≤ slot.val ∧ slot.val < 50 then
       (1-t.segment)*eqWeight t.lanePoint (slot.val-25) else 0)
       t.openings.outputPoint * t.openings.outputValue ∧
-  roundsValid t.openings.inputPolys t.openings.inputPoint c.value ∧
-  roundsEnd t.openings.inputPolys t.openings.inputPoint c.value =
+  roundsValid (fun _ => Sumcheck.compressedOps 1) t.openings.inputPolys t.openings.inputPoint c.value ∧
+  roundsEnd (fun _ => Sumcheck.compressedOps 1) t.openings.inputPolys t.openings.inputPoint c.value =
     mle c.mu (fun i : Fin 4 => t.openings.inputPoint ⟨i.val,by omega⟩) *
       ∑ z, mle (fun slot => inputWeight c slot z)
         (fun i : Fin 6 => t.openings.inputPoint ⟨i.val+4,by omega⟩) * t.openings.slices z
 
 /-- The deterministic verifier accepts exactly the layer and opening equations. -/
-noncomputable def Accepts {E : Type*} [CommRing E] [CharP E 2] {p : Nat}
+noncomputable def Accepts {E : Type} [CommRing E] [CharP E 2] {p : Nat}
     (x : E) (output : Fin (2^(p+4)) → Fin 25 → E) (t : Transcript E p) : Prop :=
   (∀ d : Fin 12, layerValid d (claimAt x output t d.castSucc) (t.layers d)) ∧
     openingsValid (claimAt x output t (Fin.last 12)) t
@@ -321,7 +404,7 @@ def appendSlot {E : Type*} {p : Nat} (permutation : Fin (p+4) → E) (slot : Fin
 
 /-- The terminal relation is one committed word claim and 64 committed bit-slice claims.
 Ring switching consumes the slices; the PCS consumes the word and switched claims. -/
-noncomputable def TerminalRelation {E : Type*} [CommRing E] [CharP E 2] {p : Nat}
+noncomputable def TerminalRelation {E : Type} [CommRing E] [CharP E 2] {p : Nat}
     (x : E) (q : Witness p) (t : Transcript E p) : Prop :=
   let wordPoint := appendSlot t.instancePoint t.openings.outputPoint
   let c := nextClaim (t.layers (Fin.last 11))
@@ -379,14 +462,14 @@ inductive WireStep where
   /-- Fresh verifier challenge, with its per-challenge loss. -/
   | challenge (kind : Challenge)
 
-/-- A block of full degree-bounded sumcheck messages and fresh challenges. -/
+/-- A block of transmitted scalar messages and fresh challenges. -/
 def roundSteps (count degree : Nat) (kind : Nat → Challenge) : List WireStep :=
   (List.range count).flatMap fun i => [.message (degree+1), .challenge (kind i)]
 
 /-- A twelve-round segment layer's public messages, in source order. -/
 def layerSteps (p d : Nat) : List WireStep :=
   [.message 47, .challenge (.productPoint d)] ++
-    roundSteps (p+1) 3 (.packSegment d) ++ roundSteps 11 3 (.position d) ++
+    roundSteps (p+1) 1 (.packSegment d) ++ roundSteps 11 2 (.position d) ++
     [.message 3, .challenge (.beta d)]
 
 /-- The complete public-coin schedule, including the external instance-point adapter. -/
@@ -394,8 +477,8 @@ def steps (p : Nat) : List WireStep :=
   (List.range (p+4)).map (fun i => .challenge (.initialInstance i)) ++
   [.challenge .segment] ++ (List.range 5).map (fun i => .challenge (.lane i)) ++
   [.message 1] ++ (List.range 12).flatMap (layerSteps p) ++
-  roundSteps 6 2 .outputSlot ++ [.message 1] ++
-  roundSteps 4 2 .inputLow ++ roundSteps 6 2 .inputSlot ++ [.message 64]
+  roundSteps 6 1 .outputSlot ++ [.message 1] ++
+  roundSteps 4 1 .inputLow ++ roundSteps 6 1 .inputSlot ++ [.message 64]
 
 /-- Interaction tree for the public message schedule. -/
 def wireTree (E : Type) : List WireStep → Interaction.Oracle.TypeTree
@@ -439,18 +522,18 @@ def pathMessages {E : Type} : (s : List WireStep) → (wireTree E s).ExecutionPa
   | .message _ :: rest, path => List.ofFn path.1 :: pathMessages rest path.2
   | .challenge _ :: rest, path => [path.1] :: pathMessages rest path.2
 
-/-- Wire encoding of a block of full coefficient messages and scalar challenges. -/
-def roundMessages {E : Type*} {n degree : Nat}
-    (polys : Fin n → Fin (degree+1) → E) (point : Fin n → E) : List (List E) :=
-  (List.ofFn fun i => [List.ofFn (polys i), [point i]]).flatten
+/-- Wire encoding of transmitted sumcheck messages and scalar challenges. -/
+def roundMessages {E : Type} {n degree : Nat}
+    (polys : Fin n → Sumcheck.CompressedMessage E degree) (point : Fin n → E) : List (List E) :=
+  (List.ofFn fun i => [List.ofFn (messageVector (polys i)), [point i]]).flatten
 
 /-- Wire encoding of one layer. -/
-def layerMessages {E : Type*} {p : Nat} (t : LayerTranscript E p) : List (List E) :=
+def layerMessages {E : Type} {p : Nat} (t : LayerTranscript E p) : List (List E) :=
   [List.ofFn t.product, [t.point]] ++ roundMessages t.packPolys t.packPoint ++
     roundMessages t.positionPolys t.positionPoint ++ [List.ofFn t.evaluations, [t.beta]]
 
 /-- Wire encoding binds every prover polynomial before the challenge testing it. -/
-def transcriptMessages {E : Type*} {p : Nat} (t : Transcript E p) : List (List E) :=
+def transcriptMessages {E : Type} {p : Nat} (t : Transcript E p) : List (List E) :=
   (List.ofFn fun i => [t.instancePoint i]) ++ [[t.segment]] ++
     (List.ofFn fun i => [t.lanePoint i]) ++ [[t.middleValue]] ++
     (List.ofFn fun d => layerMessages (t.layers d)).flatten ++

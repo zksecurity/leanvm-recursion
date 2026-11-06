@@ -15,25 +15,30 @@ open Polynomial
 open scoped BigOperators
 namespace LeanVmSecurity.Keccak.Gkr
 
+/-- Removing the first round preserves the claim-dependent decoding of every later prefix. -/
+theorem runningValue_tail {E M : Type} {n : Nat}
+    (ops : Fin (n+1) → Sumcheck.MessageOps E M) (polys : Fin (n+1) → M)
+    (point : Fin (n+1) → E) (value : E) (used : Nat) (bound : used ≤ n) :
+    runningValue ops polys point value (used+1) =
+      runningValue (fun i => ops i.succ) (fun i => polys i.succ) (fun i => point i.succ)
+        ((ops 0).evaluate value (polys 0) (point 0)) used := by
+  induction used with
+  | zero => rfl
+  | succ used ih =>
+    conv_lhs => rw [runningValue, dite_eq_left (by omega)]
+    conv_rhs => rw [runningValue, dite_eq_left (by omega)]
+    rw [ih (by omega)]
+    rfl
+
 /-- The running target after all rounds is the sumcheck block's final target. -/
-theorem runningValue_last {E : Type} [CommRing E] {n degree : Nat}
-    (polys : Fin n → Fin (degree+1) → E) (point : Fin n → E) (value : E) :
-    runningValue polys point value n = roundsEnd polys point value := by
+theorem runningValue_last {E M : Type} {n : Nat}
+    (ops : Fin n → Sumcheck.MessageOps E M) (polys : Fin n → M)
+    (point : Fin n → E) (value : E) :
+    runningValue ops polys point value n = roundsEnd ops polys point value := by
   induction n generalizing value with
-  | zero => simp only [runningValue, ite_true, roundsEnd]
+  | zero => rfl
   | succ n ih =>
-    rw [roundsEnd, ← ih]
-    cases n with
-    | zero => simp [runningValue]
-    | succ n =>
-      simp only [runningValue, show n+1+1 ≠ 0 by omega, show n+1 ≠ 0 by omega, ite_false]
-      rw [Fin.sum_univ_succ]
-      simp only [Fin.val_zero, Fin.val_succ, show ¬ 0+1 = n+1+1 by omega, ite_false,
-        zero_add]
-      apply Finset.sum_congr rfl
-      intro i _
-      have he : i.val+1+1 = n+1+1 ↔ i.val+1 = n+1 := by omega
-      simp only [he]
+    rw [runningValue_tail _ _ _ _ n le_rfl, roundsEnd, ih]
 
 /-- The flattened initial point recovers the segment challenge. -/
 theorem initialPoint_segment {E : Type} {p : Nat} (t : Transcript E p) :

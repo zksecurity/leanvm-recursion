@@ -73,7 +73,7 @@ theorem pack_start_identity {E : Type*} [CommRing E] [CharP E 2] {p : Nat}
   ring
 
 /-- Position sums over the zero-padded cube reduce to the real 1600 positions. -/
-theorem position_start_identity {E : Type*} [CommRing E] [CharP E 2] {p : Nat}
+theorem position_start_identity {E : Type} [CommRing E] [CharP E 2] {p : Nat}
     (q : Witness p) (d : Fin 12) (c : Claim E p) (t : LayerTranscript E p)
     (r : Fin 11 → E) :
     residualSum (positionSummand q d c t) r 0 = packSummand q d c t.point t.packPoint := by
@@ -92,7 +92,7 @@ theorem position_start_identity {E : Type*} [CommRing E] [CharP E 2] {p : Nat}
   ring
 
 /-- The initial middle-opening residual is the honest weighted middle claim. -/
-theorem word_start_identity {E : Type*} [CommRing E] [CharP E 2] {p : Nat}
+theorem word_start_identity {E : Type} [CommRing E] [CharP E 2] {p : Nat}
     (x : E) (q : Witness p) (t : Transcript E p) (r : Fin 6 → E) :
     residualSum (wordSummand x q t) r 0 =
       (1-t.segment) * ∑ l : Fin 25, eqWeight t.lanePoint l.val * middleWord x q t ⟨25+l.val,by omega⟩ := by

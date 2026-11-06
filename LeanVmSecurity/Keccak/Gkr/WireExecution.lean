@@ -33,10 +33,10 @@ theorem roundSteps_succ (n d : Nat) (kind : Nat → Challenge) :
   simp only [roundSteps, List.range_succ_eq_map, List.flatMap_cons, List.flatMap_map]
 
 /-- Sumcheck trace encoding puts each coefficient vector before its challenge. -/
-theorem roundMessages_cons {E : Type} {n d : Nat} (sent : Fin (d+1) → E) (r : E)
+theorem roundMessages_cons {E : Type} {n d : Nat} (sent : Sumcheck.CompressedMessage E d) (r : E)
     (tail : SumcheckTrace E n d) :
     roundMessages (Fin.cons sent tail.1) (Fin.cons r tail.2) =
-      [List.ofFn sent,[r]] ++ roundMessages tail.1 tail.2 := by
+      [List.ofFn (messageVector sent),[r]] ++ roundMessages tail.1 tail.2 := by
   simp only [roundMessages, List.ofFn_succ, Fin.cons_zero, Fin.cons_succ,
     List.flatten_cons, List.cons_append, List.nil_append]
 
@@ -51,7 +51,7 @@ theorem runSumcheck_encoding {E : Type} [Fintype E] [Nonempty E]
   | succ n ih =>
     rw [roundSteps_succ]
     simp only [List.cons_append, List.nil_append, runWire, runSumcheck, map_eq_bind_pure_comp,
-      Function.comp_def, bind_assoc, pure_bind, roundMessages_cons]
+      Function.comp_def, bind_assoc, pure_bind, roundMessages_cons, messageVector_vectorMessage]
     congr 1
     funext r
     have h := ih (fun i => kind (i+1)) (history ++ [List.ofFn (prover history (d+1)),[r]])

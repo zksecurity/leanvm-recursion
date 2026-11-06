@@ -47,7 +47,7 @@ theorem packSegment_phase_bad_set {E : Type*} [Field E] [CharP E 2] {p : Nat}
     (packPolynomial_degree q d c s i) (by simpa only [hf] using wrong) check
 
 /-- A false position residual becomes true only on a fixed set of at most three challenges. -/
-theorem position_phase_bad_set {E : Type*} [Field E] [CharP E 2] {p : Nat}
+theorem position_phase_bad_set {E : Type} [Field E] [CharP E 2] {p : Nat}
     (q : Witness p) (d : Fin 12) (c : Claim E p) (t : LayerTranscript E p)
     (i : Fin 11) (point : Fin 11 → E) (sent : Fin 4 → E) (target : E)
     (wrong : target ≠ residualSum (positionSummand q d c t) point i.val)
@@ -60,7 +60,7 @@ theorem position_phase_bad_set {E : Type*} [Field E] [CharP E 2] {p : Nat}
     (positionPolynomial_degree q d c t i) (by simpa only [hf] using wrong) check
 
 /-- A false committed-middle opening residual becomes true only on at most two challenges. -/
-theorem word_opening_phase_bad_set {E : Type*} [Field E] [CharP E 2] {p : Nat}
+theorem word_opening_phase_bad_set {E : Type} [Field E] [CharP E 2] {p : Nat}
     (x : E) (q : Witness p) (t : Transcript E p) (i : Fin 6) (point : Fin 6 → E)
     (sent : Fin 3 → E) (target : E)
     (wrong : target ≠ residualSum (wordSummand x q t) point i.val)
@@ -73,7 +73,7 @@ theorem word_opening_phase_bad_set {E : Type*} [Field E] [CharP E 2] {p : Nat}
     (wordPolynomial_degree x q t i) (by simpa only [hf] using wrong) check
 
 /-- A false committed-input opening residual becomes true only on at most two challenges. -/
-theorem slice_opening_phase_bad_set {E : Type*} [Field E] [CharP E 2] {p : Nat}
+theorem slice_opening_phase_bad_set {E : Type} [Field E] [CharP E 2] {p : Nat}
     (q : Witness p) (t : Transcript E p) (i : Fin 10) (point : Fin 10 → E)
     (sent : Fin 3 → E) (target : E)
     (wrong : target ≠ residualSum (inputSummand q t) point i.val)

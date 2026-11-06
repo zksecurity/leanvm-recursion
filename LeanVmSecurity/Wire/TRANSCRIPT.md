@@ -20,7 +20,7 @@ Independent prover-side cross-checks: [FiatShamirState](https://github.com/leanE
 
 ## Exact ordered absorb/squeeze table
 
-“Same” in the typed column identifies the corresponding operation and payload encoding. It does not assert equal challenge values after an earlier mismatch. The typed implementation is [Presentation.lean](../Compiled/Presentation.lean), with [Transcript.lean](../Compiled/Transcript.lean) supplying the observer; Keccak's authored wire is [Gkr/Protocol.lean](../Keccak/Gkr/Protocol.lean), and its initial instance point is reused from the table phase by [Compose/Protocol.lean](../Compose/Protocol.lean).
+“Same” in the typed column identifies the corresponding operation and payload encoding. The honest-fixture replay checks the corresponding challenge values. The typed implementation is [Presentation.lean](../Compiled/Presentation.lean), with [Transcript.lean](../Compiled/Transcript.lean) supplying the observer; Keccak's authored wire is [Gkr/Protocol.lean](../Keccak/Gkr/Protocol.lean), and its initial instance point is reused from the table phase by [Compose/Protocol.lean](../Compose/Protocol.lean).
 
 | Order / loop | Production item, type, and coordinate order | Operation | Count | Tag | Typed corresponding item |
 | --- | --- | --- | --- | --- | --- |
@@ -50,18 +50,18 @@ Independent prover-side cross-checks: [FiatShamirState](https://github.com/leanE
 | Keccak entry | Committed-middle weighted claim `middle : E` | A | 1 | 1 | Same scalar message. |
 | Each Keccak layer `a` | Product polynomial `U_a`, coefficients 0..46 | A | 47 | 1 | Same full product vector; it is not a compressed sumcheck message. |
 | Each Keccak layer `a` | Product-evaluation point `s_a : E` | S | 1 | None | Same product-point challenge. |
-| Each layer pack/segment round `i = 0..p` | Quadratic cofactor coefficients `(c1,c2) : E²`; equality coordinate is the incoming claim's coordinate `r_i` | A | 2 | 1 | **Different encoding and represented polynomial:** typed `packPolys` sends four coefficients of the full cubic, including the known equality factor. |
+| Each layer pack/segment round `i = 0..p` | Quadratic cofactor coefficients `(c1,c2) : E²`; equality coordinate is the incoming claim's coordinate `r_i` | A | 2 | 1 | Same two-scalar cofactor tail; `cofactorOps r_i` reconstructs the quadratic from the current claim and evaluates its equality-factored cubic. |
 | Each layer pack/segment round `i` | New pack/segment coordinate `r'_i : E` | S | 1 | None | Same scalar draw. Production updates the value by `(1+r_i+r'_i) * q(r'_i)` and accumulates that equality scale. |
-| Each layer position round `j = 0..10` | Cubic coefficients `(c0,c2,c3) : E³` | A | 3 | 1 | **Different encoding:** typed `positionPolys` sends all four coefficients. |
+| Each layer position round `j = 0..10` | Cubic coefficients `(c0,c2,c3) : E³` | A | 3 | 1 | Same `CompressedMessage E 2` carrier and `compressedOps 2` decoding. |
 | Each layer position round `j` | Position coordinate, low bit-coordinate first | S | 1 | None | Same scalar draw. |
 | Each Keccak layer `a` | Three shifted evaluations `(t0,t1,t2) : E³` | A | 3 | 1 | Same sender. |
 | Each Keccak layer `a` | Shifted-claim combiner `beta_a : E` | S | 1 | None | Same scalar draw. |
-| Each committed-output slot round `j = 0..5` | Quadratic coefficients `(c0,c2) : E²` | A | 2 | 1 | **Different encoding:** typed `outputPolys` sends all three. |
+| Each committed-output slot round `j = 0..5` | Quadratic coefficients `(c0,c2) : E²` | A | 2 | 1 | Same `CompressedMessage E 1` carrier and `compressedOps 1` decoding. |
 | Each committed-output slot round `j` | Output slot coordinate `u_j : E` | S | 1 | None | Same scalar draw. |
 | Keccak output opening | Claimed middle-state word at the output slot point | A | 1 | 1 | Same `outputValue` sender. |
-| Each input-low round `j = 0..3` | Quadratic coefficients `(c0,c2) : E²` | A | 2 | 1 | **Different encoding:** typed first four `inputPolys` send all three. |
+| Each input-low round `j = 0..3` | Quadratic coefficients `(c0,c2) : E²` | A | 2 | 1 | Same compressed quadratic pair in the first four input rounds. |
 | Each input-low round `j` | Low instance coordinate `b_j : E` | S | 1 | None | Same scalar draw. |
-| Each input-slot round `j = 0..5` | Quadratic coefficients `(c0,c2) : E²` | A | 2 | 1 | **Different encoding:** typed last six `inputPolys` send all three. |
+| Each input-slot round `j = 0..5` | Quadratic coefficients `(c0,c2) : E²` | A | 2 | 1 | Same compressed quadratic pair in the last six input rounds. |
 | Each input-slot round `j` | Input slot coordinate `w_j : E` | S | 1 | None | Same scalar draw. |
 | Keccak exit | Slice claims `slice_0..slice_63 : E` | A | 64 | 1 | Same slice vector. |
 | Ring switch | Six stage challenges, for Frobenius shifts 32,16,8,4,2,1 | S | 6 | None | Same six scalar draws; no prover messages. |
@@ -96,9 +96,9 @@ The unmodified prover and `cpu::verify` accept the pruned proof. The fixture exp
 
 [TRANSCRIPT.json](TRANSCRIPT.json) contains the complete scalar values and squeeze outputs in execution order, including tags and row identifiers, all 317 reconstructed polynomial vectors as explicitly nonabsorbed records, all sampled query indices, and hashes of the exact input files. Its `rows` array expands the general schedule into 1,069 concrete row occurrences, including the nonabsorbed reconstruction and Merkle records. [transcript-schedule.py](../../tests/rust/transcript-schedule.py) consumes every record once, asserts each operation/count/tag, checks every transmitted coefficient against its reconstructed vector, checks all three opening shapes, and annotates the typed counterpart or mismatch. No suffix is ignored.
 
-An independent replay uses the unmodified prover-side `fiat_shamir::FiatShamirState`, rather than the verifier sponge: all 431 nondiscarded squeeze values agree exactly, all 1,886 absorbed scalars are replayed in order, and all three nonces equal the prover's independently recomputed smallest valid 17-bit nonce. The verifier's three recorded discarded challenges independently satisfy the low-bit check; their exact outputs are logged, while the prover's public grinding API exposes the nonce and resulting state rather than the discarded value. The aligned typed replay includes the eight checked setup scalars and agrees on all 113 squeezes before the first GKR carrier mismatch. `tests/LeanVmSecurityTests/WhirAlignment.lean` independently checks the canonical program IV and all five first fingerprint outputs in Lean. The harness also checks each production boundary combination coefficientwise with independent prover-side field arithmetic, including reconstruction of its compressed linear coefficient.
+An independent replay uses the unmodified prover-side `fiat_shamir::FiatShamirState`, rather than the verifier sponge: all 431 nondiscarded squeeze values agree exactly, all 1,886 absorbed scalars are replayed in order, and all three nonces equal the prover's independently recomputed smallest valid 17-bit nonce. The verifier's three recorded discarded challenges independently satisfy the low-bit check; their exact outputs are logged, while the prover's public grinding API exposes the nonce and resulting state rather than the discarded value. The aligned typed replay includes the eight checked setup scalars and consumes every absorb and squeeze through the final closing challenge. `tests/LeanVmSecurityTests/WhirAlignment.lean` independently checks the canonical program IV and all five first fingerprint outputs in Lean. The harness also checks each production boundary combination coefficientwise with independent prover-side field arithmetic, including reconstruction of its compressed linear coefficient.
 
-The complete proof comparison checks operation order and encoding widths. Its first remaining mismatch is `keccak.layer0.pack0`: production absorbs two cofactor scalars, while the typed GKR carrier sends a full cubic. All five initial fingerprint outputs agree; the first is `[227899457718910270,4154147069909557396,13046701115235394523]`. Later “same” rows identify corresponding operations, without asserting equality of outputs across states diverging at GKR. The full production replay and the boundary-combination checks remain numerical checks throughout the suffix.
+The complete proof comparison checks operation order and encoding widths with no mismatching row. `tests/LeanVmSecurityTests/GkrAlignment.lean` replays all 1,886 absorbed scalars and all 434 exact squeeze values, including the three discarded grinding outputs, through the Lean duplex. It round-trips the complete GKR wire through `Compose.decodeTranscript` and checks all 72 cofactor, 132 compressed cubic and 16 compressed quadratic reconstructions against their recorded full polynomials. All five initial fingerprint outputs agree; the first is `[227899457718910270,4154147069909557396,13046701115235394523]`. Every “same” row identifies corresponding operations and encodings throughout the full accepting trace. The replay and boundary-combination checks are numerical regressions.
 
 | Honest proof phase | Absorbed scalars | Squeezes, including discarded | Checked correspondence |
 | --- | --- | --- | --- |
@@ -121,17 +121,17 @@ The proof's setup is `rows = [0,0,1,0,0,0]`, table heights `[0,0,0,0,0,9]`, bus 
 | `stream.bin` | `9a38621d9f22b017986f0f0011fee3a61151905d1c6fae5e313e7e0b120658ae` |
 | `merkle_openings.bin` | `1cbb4bf2b4217280b3d975feb194cc322fa83228af5fd79a0b50e90895ca0014` |
 
-## Model refinements and remaining proof impact
+## Model refinements and certificate interfaces
 
-The setup, bus, table carrier, schedule, WHIR and program-byte rows have named implementations and kernel-checked interface laws. The GKR carrier refinements remain pending. Estimates below concern existing proofs that those remaining edits affect; subsystem ranges overlap.
+The setup, bus, table carrier, GKR, schedule, WHIR and program-byte rows have named implementations and kernel-checked interface laws. All local error terms and Annex C’s total are unchanged by their transmitted carriers.
 
 | Area | Implementation or required refinement | Proof boundary |
 | --- | --- | --- |
 | Eight setup scalars | `Presentation.announce`, `setupScalars`, `setupValid` and `accept_setup` absorb and check the indexed announcement before the root. | Projected away with identity backward maps and no added challenge rank. |
 | Bus cofactor vectors | `GrandProduct.Message`, `cofactorOps` and the bus certificate use the transmitted positive-degree tail. | Existing weighted local bound retained. |
 | Table cubic coefficients | `TableSumcheck.Message`, `messageOps` and `messageModel` use the compressed Boolean cubic. | Three transmitted scalars. |
-| Keccak position and opening vectors | Replace position cubics by `CompressedMessage E 2` and opening quadratics by `CompressedMessage E 1`, with their compressed models; update transcript carriers, prefix decoders and composition bridges. | With pack cofactors, roughly 90–150 GKR proofs, 20–35 Compose proofs and 3–8 Compiled wrappers. Degrees and algebraic error terms stay unchanged. |
-| Keccak pack/segment vectors | Transmit two cofactor scalars, reconstruct the quadratic from `(r,claim)` and interpret `(1+r+X)q(X)` under a degree-three model. Instantiate the known equality coordinate per round. | Same GKR estimate; retain the cubic loss. |
+| Keccak position and opening vectors | `positionPolys` uses `CompressedMessage E 2`; both opening blocks use `CompressedMessage E 1`, with `compressedOps` and `compressedModel`. Prefix encodings and composition decoders retain the transmitted scalars. | Cubic position and quadratic opening losses are unchanged. |
+| Keccak pack/segment vectors | `CofactorMessage` transmits two scalars. `cofactorOps` reconstructs the quadratic from `(r,claim)` and `cofactorModel` interprets `(1+r+X)q(X)` at degree three; `packOps` supplies each round’s incoming equality coordinate. | The retained-summand certificate is instantiated per round and keeps the cubic loss. |
 | WHIR quadratic messages | `Whir.Quadratic` is `(c0,c2)`, decoded against the running claim throughout the pinned ArkLib certificate. | The six WHIR error terms are unchanged. |
 | WHIR lookahead and intros | `Compiled.whirProjection` retains extra prover data and maps the query intro after batching. `whir_projection_acceptance` proves the flattened terminal-weight equation. | Ideal claim lists and challenge counts are preserved; compiled keys observe every actual message. |
 | Initial rate and queries | `Instance.parameters` takes checked `1 ≤ rate ≤ 4`; the production query table fixes every level. | The indexed rate and query ladder agree with production. |
@@ -145,7 +145,7 @@ ArkLib's `Sumcheck.Interaction.Knowledge.protocol`, `roundExtractor`, `certifica
 
 `Protocol.TableSumcheck.coreCertificate` uses that engine with `compressedOps 2` and a retained, equality-bound stack witness. Its authored rounds and compiled events have the production three-scalar shape. `Protocol.GrandProduct` uses `cofactorOps`, its matching polynomial model and the retained equality coordinate throughout the certificate.
 
-`Keccak.Gkr.KnowledgeSumcheck.sumcheck_boundWitness_prefix_bound` calls the generic engine, but fixes `sent : Sumcheck.Message E degree`, `plainOps`, and `identityModel`. Its concrete residual bounds take full coefficient vectors. `LayerTranscript`, `OpeningTranscript`, `SumcheckTrace`, `roundSteps`, `roundMessages`, prefix encodings, and `Compose.decodeTranscript` also hard-code full vectors and their offsets. Those adapters, not the generic engine, need compressed/cofactor instances and new decoding laws.
+`Keccak.Gkr.KnowledgeSumcheck.sumcheck_boundWitness_prefix_bound` calls the generic engine with an arbitrary carrier, operations and matching polynomial model. Its concrete residual bounds instantiate `cofactorOps`/`cofactorModel` at each pack round’s equality coordinate and `compressedOps`/`compressedModel` for position and opening rounds. `roundsEnd` and `runningValue` decode against the preceding target; authored prefixes fix the round operations as well as the transmitted message. `LayerTranscript`, `OpeningTranscript`, `SumcheckTrace`, `roundSteps`, `roundMessages`, prefix encodings and `Compose.decodeTranscript` all use transmitted widths.
 
 ArkLib's WHIR certificate uses compressed `(c0,c2)` messages with claim-aware `evalQuadratic` and `quadraticPolynomial`. `scalarRounds`, `readRounds`, fold/closing extractors and local bounds share that carrier. The compiled projection changes presentation moves while retaining that ideal tree and its six error terms.
 
@@ -159,4 +159,4 @@ The adapter sends the first ideal next-level/closing message by a deterministic 
 
 ### Remaining wire integration
 
-Align the GKR pack, position and opening carriers and their certificate models, then rerun the complete observer replay. A complete proof-byte parser and byte-adversary soundness theorem require every absorb/squeeze to agree. CI/node bounds are evaluated on the aligned presentation and its actual transcript keys.
+The complete honest replay agrees on every absorb and squeeze, and the GKR wire carriers have their compressed/cofactor certificate models. A complete proof-byte parser and byte-adversary soundness theorem remain separate interfaces. CI/node bounds are evaluated on the aligned presentation and its actual transcript keys.

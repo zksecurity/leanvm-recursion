@@ -10,6 +10,7 @@ public import LeanVmSecurityTests.Transcript
 public import LeanVmSecurityTests.Instance
 public import LeanVmSecurityTests.Bus
 public import LeanVmSecurityTests.WhirAlignment
+public import LeanVmSecurityTests.GkrAlignment
 public import LeanVmSecurityTests.Axioms
 meta import LeanVmSecurity
 

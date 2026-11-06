@@ -80,10 +80,11 @@ theorem packSegment_phase_bound {E : Type} [Field E] [Fintype E] [CharP E 2] {p 
     (q : Witness p) (d : Fin 12) (c : Claim E p) (s target : E)
     (prover : Prover E) (history : List (List E))
     (wrong : target ≠ (honestProduct q d c).eval s) :
-    Pr{let trace ← runSumcheck E prover 3 (p+1) history}[
-      roundsValid trace.1 trace.2 target ∧
-        roundsEnd trace.1 trace.2 target = packSummand q d c s trace.2] ≤
+    Pr{let trace ← runSumcheck E prover 1 (p+1) history}[
+      roundsValid (packOps c.point) trace.1 trace.2 target ∧
+        roundsEnd (packOps c.point) trace.1 trace.2 target = packSummand q d c s trace.2] ≤
       ((p+1)*3 : ENNReal) / Fintype.card E := by
+  classical
   have he : (fun r => MvPolynomial.eval r (packPolynomial q d c s)) = packSummand q d c s :=
     funext (packPolynomial_eval q d c s)
   have hd : CoordinateDegree (packSummand q d c s) 3 := by
@@ -92,17 +93,19 @@ theorem packSegment_phase_bound {E : Type} [Field E] [Fintype E] [CharP E 2] {p 
     rw [booleanSum_eq_residualSum _ (fun _ => 0), pack_start_identity]
     exact wrong
   simpa only [Nat.cast_add, Nat.cast_one, Nat.cast_ofNat, show (11*3 : ENNReal) = 33 by norm_num, show (6*2 : ENNReal) = 12 by norm_num] using
-    runSumcheck_soundness prover 3 (p+1) history (packSummand q d c s) target hd hw
+    runSumcheck_soundness prover 1 (p+1) 3 history (packOps c.point)
+      (fun i => cofactorModel (c.point i)) (packSummand q d c s) target hd hw
 
 /-- A complete adaptive position phase has numerator thirty-three. -/
 theorem position_phase_bound {E : Type} [Field E] [Fintype E] [CharP E 2] {p : Nat}
     (q : Witness p) (d : Fin 12) (c : Claim E p) (t : LayerTranscript E p) (target : E)
     (prover : Prover E) (history : List (List E))
     (wrong : target ≠ packSummand q d c t.point t.packPoint) :
-    Pr{let trace ← runSumcheck E prover 3 11 history}[
-      roundsValid trace.1 trace.2 target ∧
-        roundsEnd trace.1 trace.2 target = positionSummand q d c t trace.2] ≤
+    Pr{let trace ← runSumcheck E prover 2 11 history}[
+      roundsValid (fun _ => Sumcheck.compressedOps 2) trace.1 trace.2 target ∧
+        roundsEnd (fun _ => Sumcheck.compressedOps 2) trace.1 trace.2 target = positionSummand q d c t trace.2] ≤
       (33 : ENNReal) / Fintype.card E := by
+  classical
   have he : (fun r => MvPolynomial.eval r (positionPolynomial q d c t)) = positionSummand q d c t :=
     funext (positionPolynomial_eval q d c t)
   have hd : CoordinateDegree (positionSummand q d c t) 3 := by
@@ -111,7 +114,8 @@ theorem position_phase_bound {E : Type} [Field E] [Fintype E] [CharP E 2] {p : N
     rw [booleanSum_eq_residualSum _ (fun _ => 0), position_start_identity]
     exact wrong
   simpa only [Nat.cast_add, Nat.cast_one, Nat.cast_ofNat, show (11*3 : ENNReal) = 33 by norm_num, show (6*2 : ENNReal) = 12 by norm_num] using
-    runSumcheck_soundness prover 3 11 history (positionSummand q d c t) target hd hw
+    runSumcheck_soundness prover 2 11 3 history (fun _ => Sumcheck.compressedOps 2)
+      (fun _ => Sumcheck.compressedModel 2) (positionSummand q d c t) target hd hw
 
 /-- A false position claim can yield a true batched layer claim only at two fixed roots. -/
 theorem beta_phase_bad_set {E : Type} [Field E] [CharP E 2] {p : Nat}
@@ -158,10 +162,11 @@ theorem beta_phase_bound {E : Type} [Field E] [Fintype E] [CharP E 2] {p : Nat}
 theorem word_opening_phase_bound {E : Type} [Field E] [Fintype E] [CharP E 2] {p : Nat}
     (x : E) (q : Witness p) (t : Transcript E p) (prover : Prover E) (history : List (List E))
     (wrong : ¬ MiddleHolds x q t) :
-    Pr{let trace ← runSumcheck E prover 2 6 history}[
-      roundsValid trace.1 trace.2 t.middleValue ∧
-        roundsEnd trace.1 trace.2 t.middleValue = wordSummand x q t trace.2] ≤
+    Pr{let trace ← runSumcheck E prover 1 6 history}[
+      roundsValid (fun _ => Sumcheck.compressedOps 1) trace.1 trace.2 t.middleValue ∧
+        roundsEnd (fun _ => Sumcheck.compressedOps 1) trace.1 trace.2 t.middleValue = wordSummand x q t trace.2] ≤
       (12 : ENNReal) / Fintype.card E := by
+  classical
   have he : (fun r => MvPolynomial.eval r (wordPolynomial x q t)) = wordSummand x q t :=
     funext (wordPolynomial_eval x q t)
   have hd : CoordinateDegree (wordSummand x q t) 2 := by
@@ -170,6 +175,7 @@ theorem word_opening_phase_bound {E : Type} [Field E] [Fintype E] [CharP E 2] {p
     rw [booleanSum_eq_residualSum _ (fun _ => 0), word_start_identity]
     exact wrong
   simpa only [Nat.cast_add, Nat.cast_one, Nat.cast_ofNat, show (11*3 : ENNReal) = 33 by norm_num, show (6*2 : ENNReal) = 12 by norm_num] using
-    runSumcheck_soundness prover 2 6 history (wordSummand x q t) t.middleValue hd hw
+    runSumcheck_soundness prover 1 6 2 history (fun _ => Sumcheck.compressedOps 1)
+      (fun _ => Sumcheck.compressedModel 1) (wordSummand x q t) t.middleValue hd hw
 
 end LeanVmSecurity.Keccak.Gkr

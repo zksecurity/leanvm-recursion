@@ -15,10 +15,9 @@ fn main() {
     let iv = std::array::from_fn(|i| F64(seed[i]));
     let input = std::array::from_fn(|i| F64(seed[i + 4]));
     let mut sponge = FiatShamirState::new(iv, input);
-    let mut typed_prefix = FiatShamirState::new(iv, input);
+    let mut typed = FiatShamirState::new(iv, input);
     let mut absorb_index = 0;
-    let mut typed_active = true;
-    let mut typed = Vec::new();
+    let mut fingerprint = Vec::new();
     let mut checked_aligned_squeezes = 0;
     let mut checked = 0;
     let mut discarded = 0;
@@ -32,13 +31,12 @@ fn main() {
                 let value = F192::new(nums[1], nums[2], nums[3]);
                 if nums[0] == 1 {
                     sponge.observe(value);
-                    if typed_active {
-                        typed_prefix.observe(value);
-                    }
+                    typed.observe(value);
                 } else {
                     assert_eq!(nums[0], 4);
                     let nonce = sponge.grind_pow(17);
                     assert_eq!(value, F192::new(nonce, 0, 0));
+                    assert_eq!(typed.grind_pow(17), nonce);
                     after_nonce = true;
                 }
                 absorb_index += 1;
@@ -51,18 +49,15 @@ fn main() {
                     discarded += 1;
                 } else {
                     assert_eq!(sponge.sample(), value, "squeeze {checked}");
-                    if typed_active {
-                        let actual = typed_prefix.sample();
-                        assert_eq!(actual, value, "aligned typed squeeze {checked_aligned_squeezes}");
-                        if typed.len() < 5 {
-                            typed.push([actual.c0, actual.c1, actual.c2]);
-                        }
-                        checked_aligned_squeezes += 1;
+                    let actual = typed.sample();
+                    assert_eq!(actual, value, "aligned typed squeeze {checked_aligned_squeezes}");
+                    if fingerprint.len() < 5 {
+                        fingerprint.push([actual.c0, actual.c1, actual.c2]);
                     }
+                    checked_aligned_squeezes += 1;
                     checked += 1;
                 }
             }
-            "M" => typed_active = false,
             "B" => {
                 let value = |i: usize| F192::new(nums[3*i], nums[3*i+1], nums[3*i+2]);
                 let lam = value(0);
@@ -93,6 +88,6 @@ fn main() {
         }
     }
     println!(
-        "{{\"checked_squeezes\":{checked},\"discarded_grinding_squeezes\":{discarded},\"absorbed_scalars\":{absorb_index},\"typed_first_fingerprint\":{typed:?},\"checked_boundary_combinations\":{boundaries},\"checked_aligned_squeezes\":{checked_aligned_squeezes}}}"
+        "{{\"checked_squeezes\":{checked},\"discarded_grinding_squeezes\":{discarded},\"absorbed_scalars\":{absorb_index},\"typed_first_fingerprint\":{fingerprint:?},\"checked_boundary_combinations\":{boundaries},\"checked_aligned_squeezes\":{checked_aligned_squeezes}}}"
     );
 }

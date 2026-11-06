@@ -50,29 +50,29 @@ theorem getElem?_flatten_ofFn {α : Type} {n : Nat} (blocks : Fin n → List α)
 
 /-- The coefficient message at a sumcheck round is fixed before its challenge. -/
 theorem roundMessages_get_polynomial {E : Type} {n degree : Nat}
-    (polys : Fin n → Fin (degree+1) → E) (point : Fin n → E) (i : Fin n) :
-    (roundMessages polys point)[2*i.val]? = some (List.ofFn (polys i)) := by
+    (polys : Fin n → Sumcheck.CompressedMessage E degree) (point : Fin n → E) (i : Fin n) :
+    (roundMessages polys point)[2*i.val]? = some (List.ofFn (messageVector (polys i))) := by
   simpa only [roundMessages, Nat.add_zero, List.getElem?_cons_zero] using
-    getElem?_flatten_ofFn (fun j => [List.ofFn (polys j), [point j]]) 2 (fun _ => rfl) i 0 (by decide)
+    getElem?_flatten_ofFn (fun j => [List.ofFn (messageVector (polys j)), [point j]]) 2 (fun _ => rfl) i 0 (by decide)
 
 /-- The scalar at a sumcheck round occupies the wire immediately after its polynomial. -/
 theorem roundMessages_get_challenge {E : Type} {n degree : Nat}
-    (polys : Fin n → Fin (degree+1) → E) (point : Fin n → E) (i : Fin n) :
+    (polys : Fin n → Sumcheck.CompressedMessage E degree) (point : Fin n → E) (i : Fin n) :
     (roundMessages polys point)[2*i.val+1]? = some [point i] := by
-  exact getElem?_flatten_ofFn (fun j => [List.ofFn (polys j), [point j]]) 2 (fun _ => rfl) i 1 (by decide)
+  exact getElem?_flatten_ofFn (fun j => [List.ofFn (messageVector (polys j)), [point j]]) 2 (fun _ => rfl) i 1 (by decide)
 
 /-- A common sumcheck prefix fixes every coefficient vector that has already been sent. -/
 theorem roundMessages_polynomial_fixed {E : Type} {n degree : Nat}
-    (a b : Fin n → Fin (degree+1) → E) (r s : Fin n → E) (history : List (List E))
+    (a b : Fin n → Sumcheck.CompressedMessage E degree) (r s : Fin n → E) (history : List (List E))
     (ha : history <+: roundMessages a r) (hb : history <+: roundMessages b s)
     (i : Fin n) (hi : 2*i.val < history.length) : a i = b i := by
   have h := authored_getElem_eq history _ _ ha hb (2*i.val) hi
   rw [roundMessages_get_polynomial, roundMessages_get_polynomial] at h
-  exact List.ofFn_injective (Option.some.inj h)
+  exact messageVector_injective (List.ofFn_injective (Option.some.inj h))
 
 /-- A common sumcheck prefix fixes every challenge that has already been sampled. -/
 theorem roundMessages_challenge_fixed {E : Type} {n degree : Nat}
-    (a b : Fin n → Fin (degree+1) → E) (r s : Fin n → E) (history : List (List E))
+    (a b : Fin n → Sumcheck.CompressedMessage E degree) (r s : Fin n → E) (history : List (List E))
     (ha : history <+: roundMessages a r) (hb : history <+: roundMessages b s)
     (i : Fin n) (hi : 2*i.val+1 < history.length) : r i = s i := by
   have h := authored_getElem_eq history _ _ ha hb (2*i.val+1) hi

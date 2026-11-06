@@ -78,26 +78,29 @@ theorem first_projection_exists {E : Type*} [CommRing E] {n d : Nat}
   intro r
   simp only [Polynomial.eval_finsetSum, heval, Fin.update_cons_zero, booleanSum]
 
-/-- Full coefficient messages and challenges returned by a sumcheck block. -/
-abbrev SumcheckTrace (E : Type) (n d : Nat) := (Fin n → Fin (d+1) → E) × (Fin n → E)
+/-- Transmitted messages and challenges returned by a sumcheck block. -/
+abbrev SumcheckTrace (E : Type) (n d : Nat) := (Fin n → Sumcheck.CompressedMessage E d) × (Fin n → E)
 
 /-- Execute a sumcheck block with each prover message chosen from its strict wire prefix. -/
 noncomputable def runSumcheck (E : Type) [Fintype E] [Nonempty E]
     (prover : Prover E) (d : Nat) : (n : Nat) → List (List E) → ProbComp (SumcheckTrace E n d)
   | 0, _ => pure (Fin.elim0,Fin.elim0)
   | n+1, history => do
-      let sent := prover history (d+1)
+      let sent := vectorMessage (prover history (d+1))
       let r ← uniformField E
-      let tail ← runSumcheck E prover d n (history ++ [List.ofFn sent,[r]])
+      let tail ← runSumcheck E prover d n (history ++ [List.ofFn (messageVector sent),[r]])
       pure (Fin.cons sent tail.1, Fin.cons r tail.2)
 
-/-- A complete adaptive sumcheck block loses at most its round count times the degree cap. -/
-theorem runSumcheck_soundness {E : Type} [Field E] [Fintype E] (prover : Prover E) (d n : Nat)
-    (history : List (List E)) (f : (Fin n → E) → E) (target : E)
-    (degree : CoordinateDegree f d) (wrong : target ≠ booleanSum f) :
+/-- A complete adaptive block loses its degree cap per round under its claim-aware models. -/
+theorem runSumcheck_soundness {E : Type} [Field E] [Fintype E] [DecidableEq E]
+    (prover : Prover E) (d n degree : Nat) (history : List (List E))
+    (ops : Fin n → Sumcheck.MessageOps E (Sumcheck.CompressedMessage E d))
+    (model : ∀ i, Sumcheck.MessageModel ({0,1} : Finset E) (ops i) degree)
+    (f : (Fin n → E) → E) (target : E)
+    (cap : CoordinateDegree f degree) (wrong : target ≠ booleanSum f) :
     Pr{let trace ← runSumcheck E prover d n history}[
-      roundsValid trace.1 trace.2 target ∧ roundsEnd trace.1 trace.2 target = f trace.2] ≤
-      (n*d : ENNReal) / Fintype.card E := by
+      roundsValid ops trace.1 trace.2 target ∧ roundsEnd ops trace.1 trace.2 target = f trace.2] ≤
+      (n*degree : ENNReal) / Fintype.card E := by
   classical
   induction n generalizing history target with
   | zero =>
@@ -111,49 +114,52 @@ theorem runSumcheck_soundness {E : Type} [Field E] [Fintype E] (prover : Prover 
       Nat.cast_zero, zero_mul, ENNReal.zero_div]
     exact le_rfl
   | succ n ih =>
-    let sent := prover history (d+1)
-    obtain ⟨P,hP,heval⟩ := first_projection_exists f degree
-    by_cases check : polyEval sent 0 + polyEval sent 1 = target
-    · have hwrong : P.eval 0 + P.eval 1 ≠ target := by
-        rw [heval, heval, ← booleanSum_succ]
-        exact Ne.symm wrong
-      have hfirst := sumcheck_round_bound P sent target hP hwrong check
+    let sent := vectorMessage (prover history (d+1))
+    let ev := (ops 0).evaluate target sent
+    obtain ⟨P,hP,heval⟩ := first_projection_exists f cap
+    have hrun : runSumcheck E prover d (n+1) history =
+        (uniformField E >>= fun r => (fun tail : SumcheckTrace E n d =>
+          (Fin.cons sent tail.1,Fin.cons r tail.2)) <$>
+            runSumcheck E prover d n (history ++ [List.ofFn (messageVector sent),[r]])) := by
+      simp only [runSumcheck, map_eq_bind_pure_comp, Function.comp_def, sent]
+    rw [hrun]
+    by_cases check : (ops 0).accept target sent = true
+    · have hsum : ((model 0).interpret target sent).val.eval 0 +
+          ((model 0).interpret target sent).val.eval 1 = target := by
+        simpa only [Finset.sum_pair (zero_ne_one : (0 : E) ≠ 1)] using
+          ((model 0).accept_iff target sent).mp check
+      have hne : P ≠ ((model 0).interpret target sent).val := by
+        intro equal
+        have hwrong := wrong
+        rw [booleanSum_succ, ← heval 0, ← heval 1, equal, hsum] at hwrong
+        exact hwrong rfl
+      have hfirst : Pr{let r ← uniformField E}[
+          ev r = booleanSum (fun point => f (Fin.cons r point))] ≤
+          (degree : ENNReal) / Fintype.card E := by
+        simpa only [ev, (model 0).evaluate_eq, heval, eq_comm] using
+          polynomial_collision_bound P ((model 0).interpret target sent).val hne hP
+            (Polynomial.mem_degreeLE.mp ((model 0).interpret target sent).property)
       have hb := prEvent_bind_le_prEvent_add_of_support (uniformField E)
         (fun r => (fun tail : SumcheckTrace E n d =>
           (Fin.cons sent tail.1,Fin.cons r tail.2)) <$>
-            runSumcheck E prover d n (history ++ [List.ofFn sent,[r]]))
-        (fun r => polyEval sent r = booleanSum (fun point => f (Fin.cons r point)))
-        (fun trace => roundsValid trace.1 trace.2 target ∧ roundsEnd trace.1 trace.2 target = f trace.2)
-        (ε := (n*d : ENNReal) / Fintype.card E) (by
+            runSumcheck E prover d n (history ++ [List.ofFn (messageVector sent),[r]]))
+        (fun r => ev r = booleanSum (fun point => f (Fin.cons r point)))
+        (fun trace => roundsValid ops trace.1 trace.2 target ∧ roundsEnd ops trace.1 trace.2 target = f trace.2)
+        (ε := (n*degree : ENNReal) / Fintype.card E) (by
           intro r _ bad
           rw [prEvent_map]
-          simpa only [roundsValid, roundsEnd, Fin.cons_zero, Fin.cons_succ, check, true_and] using
-            ih (history ++ [List.ofFn sent,[r]]) (fun point => f (Fin.cons r point))
-              (polyEval sent r) (degree.tail r) bad)
-      have hrun : runSumcheck E prover d (n+1) history =
-          (uniformField E >>= fun r => (fun tail : SumcheckTrace E n d =>
-            (Fin.cons sent tail.1,Fin.cons r tail.2)) <$>
-              runSumcheck E prover d n (history ++ [List.ofFn sent,[r]])) := by
-        simp only [runSumcheck, map_eq_bind_pure_comp, Function.comp_def, sent]
-      rw [hrun]
-      have hfirst' : Pr{let r ← uniformField E}[
-          polyEval sent r = booleanSum (fun point => f (Fin.cons r point))] ≤
-          (d : ENNReal) / Fintype.card E := by
-        simpa only [heval, eq_comm] using hfirst
-      refine (hb.trans (add_le_add hfirst' le_rfl)).trans ?_
+          simpa only [roundsValid, roundsEnd, Fin.cons_zero, Fin.cons_succ, check, true_and, ev] using
+            ih (history ++ [List.ofFn (messageVector sent),[r]]) (fun i => ops i.succ)
+              (fun i => model i.succ) (fun point => f (Fin.cons r point))
+              (ev r) (cap.tail r) bad)
+      refine (hb.trans (add_le_add hfirst le_rfl)).trans ?_
       rw [← ENNReal.add_div]
       push_cast
       ring_nf
       exact le_rfl
-    · have hrun : runSumcheck E prover d (n+1) history =
-          (uniformField E >>= fun r => (fun tail : SumcheckTrace E n d =>
-            (Fin.cons sent tail.1,Fin.cons r tail.2)) <$>
-              runSumcheck E prover d n (history ++ [List.ofFn sent,[r]])) := by
-        simp only [runSumcheck, map_eq_bind_pure_comp, Function.comp_def, sent]
-      rw [hrun]
-      apply prEvent_bind_le_of_forall_le
+    · apply prEvent_bind_le_of_forall_le
       intro r
       rw [prEvent_map]
-      simp only [roundsValid, Fin.cons_zero, check, false_and, prEvent_false, zero_le]
+      simp only [roundsValid, Fin.cons_zero, check, Bool.false_eq_true, false_and, prEvent_false, zero_le]
 
 end LeanVmSecurity.Keccak.Gkr

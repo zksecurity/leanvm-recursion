@@ -53,13 +53,13 @@ theorem mle_segment_lane {E : Type*} [CommRing E]
   convert h using 1
 
 /-- The flattened initial challenge point preserves the instance coordinate block. -/
-theorem initialPoint_instances {E : Type*} {p : Nat} (t : Transcript E p) :
+theorem initialPoint_instances {E : Type} {p : Nat} (t : Transcript E p) :
     (fun i : Fin (p+4) => initialPoint t ⟨i.val,by omega⟩) = t.instancePoint := by
   funext i
   simp only [initialPoint,i.isLt,dite_true]
 
 /-- The six high initial coordinates are the segment followed by the five lane coordinates. -/
-theorem initialPoint_slots {E : Type*} {p : Nat} (t : Transcript E p) :
+theorem initialPoint_slots {E : Type} {p : Nat} (t : Transcript E p) :
     (fun i : Fin 6 => initialPoint t ⟨p+4+i.val,by omega⟩) = Fin.cons t.segment t.lanePoint := by
   funext i
   refine Fin.cases ?_ (fun j => ?_) i
@@ -72,7 +72,7 @@ theorem initialPoint_slots {E : Type*} {p : Nat} (t : Transcript E p) :
     omega
 
 /-- The initial discrepancy polynomial is exactly the weighted mismatch of the two segment tables. -/
-theorem initial_table_identity {E : Type*} [CommRing E] [CharP E 2] {p : Nat}
+theorem initial_table_identity {E : Type} [CommRing E] [CharP E 2] {p : Nat}
     (x : E) (output : Fin (2^(p+4)) → Fin 25 → E) (q : Witness p) (t : Transcript E p) :
     mle (initialTable x output q) (initialPoint t) =
       (1-t.segment) * ∑ l : Fin 25, eqWeight t.lanePoint l.val *
@@ -117,7 +117,7 @@ theorem initial_table_identity {E : Type*} [CommRing E] [CharP E 2] {p : Nat}
   congr 1 <;> apply Finset.sum_congr rfl <;> intro l _ <;> ring
 
 /-- A correct sampled first claim and middle claim force the initial mismatch polynomial to vanish. -/
-theorem initial_claim_zero {E : Type*} [CommRing E] [CharP E 2] {p : Nat}
+theorem initial_claim_zero {E : Type} [CommRing E] [CharP E 2] {p : Nat}
     (x : E) (output : Fin (2^(p+4)) → Fin 25 → E) (q : Witness p) (t : Transcript E p)
     (middle : MiddleHolds x q t) (claim : ClaimHolds q 0 (firstClaim x output t)) :
     mle (initialTable x output q) (initialPoint t) = 0 := by

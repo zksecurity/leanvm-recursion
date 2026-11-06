@@ -90,7 +90,7 @@ theorem linearAtPack_pairing {E : Type*} [CommRing E] [CharP E 2] {p : Nat}
       ring
 
 /-- The claim after beta is exactly the batching of the three honest shifted evaluations. -/
-theorem beta_boundary_identity {E : Type*} [CommRing E] [CharP E 2] {p : Nat}
+theorem beta_boundary_identity {E : Type} [CommRing E] [CharP E 2] {p : Nat}
     (q : Witness p) (d : Fin 12) (t : LayerTranscript E p) :
     ClaimHolds q d.succ (nextClaim t) ↔
       polyEval t.evaluations t.beta = polyEval (fun k : Fin 3 =>

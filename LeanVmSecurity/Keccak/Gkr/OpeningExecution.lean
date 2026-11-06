@@ -20,10 +20,11 @@ namespace LeanVmSecurity.Keccak.Gkr
 theorem slice_opening_phase_bound {E : Type} [Field E] [Fintype E] [CharP E 2] {p : Nat}
     (q : Witness p) (t : Transcript E p) (prover : Prover E) (history : List (List E))
     (wrong : ¬ ClaimHolds q (Fin.last 12) (nextClaim (t.layers (Fin.last 11)))) :
-    Pr{let trace ← runSumcheck E prover 2 10 history}[
-      roundsValid trace.1 trace.2 (nextClaim (t.layers (Fin.last 11))).value ∧
-      roundsEnd trace.1 trace.2 (nextClaim (t.layers (Fin.last 11))).value = inputSummand q t trace.2] ≤
+    Pr{let trace ← runSumcheck E prover 1 10 history}[
+      roundsValid (fun _ => Sumcheck.compressedOps 1) trace.1 trace.2 (nextClaim (t.layers (Fin.last 11))).value ∧
+      roundsEnd (fun _ => Sumcheck.compressedOps 1) trace.1 trace.2 (nextClaim (t.layers (Fin.last 11))).value = inputSummand q t trace.2] ≤
       (20 : ENNReal) / Fintype.card E := by
+  classical
   have he : (fun r => MvPolynomial.eval r (inputPolynomial q t)) = inputSummand q t :=
     funext (inputPolynomial_eval q t)
   have hd : CoordinateDegree (inputSummand q t) 2 := by
@@ -32,20 +33,21 @@ theorem slice_opening_phase_bound {E : Type} [Field E] [Fintype E] [CharP E 2] {
     rw [booleanSum_eq_residualSum _ (fun _ => 0)]
     exact fun h => wrong ((input_start_identity q t (fun _ => 0)).mpr h)
   simpa only [Nat.cast_ofNat,show (10*2 : ENNReal)=20 by norm_num] using
-    runSumcheck_soundness prover 2 10 history _ _ hd hw
+    runSumcheck_soundness prover 1 10 2 history (fun _ => Sumcheck.compressedOps 1)
+      (fun _ => Sumcheck.compressedModel 1) _ _ hd hw
 
 /-- Execute the input-opening sumcheck and send the 64 bit-slice values at its strict prefix. -/
 noncomputable def runInputOpening (E : Type) [Fintype E] [Nonempty E]
     (prover : Prover E) (history : List (List E)) (base : OpeningTranscript E) :
     ProbComp (OpeningTranscript E) :=
-  (fun trace : SumcheckTrace E 10 2 =>
+  (fun trace : SumcheckTrace E 10 1 =>
     {base with inputPolys := trace.1, inputPoint := trace.2, slices := prover (history ++ roundMessages trace.1 trace.2) 64}) <$>
-    runSumcheck E prover 2 10 history
+    runSumcheck E prover 1 10 history
 
 /-- Execute both openings, with the committed-word value sent between the two sumchecks. -/
 noncomputable def runOpenings (E : Type) [Fintype E] [Nonempty E] [Zero E]
     (prover : Prover E) (history : List (List E)) : ProbComp (OpeningTranscript E) := do
-  let trace ← runSumcheck E prover 2 6 history
+  let trace ← runSumcheck E prover 1 6 history
   let next := history ++ roundMessages trace.1 trace.2
   let value := prover next 1 0
   runInputOpening E prover (next ++ [[value]]) ⟨trace.1,trace.2,value,0,0,0⟩
@@ -55,8 +57,8 @@ theorem input_opening_end {E : Type} [CommRing E] [CharP E 2] {p : Nat}
     (x : E) (q : Witness p) (t : Transcript E p)
     (checks : openingsValid (nextClaim (t.layers (Fin.last 11))) t)
     (terminal : TerminalRelation x q t) :
-    roundsValid t.openings.inputPolys t.openings.inputPoint (nextClaim (t.layers (Fin.last 11))).value ∧
-      roundsEnd t.openings.inputPolys t.openings.inputPoint (nextClaim (t.layers (Fin.last 11))).value =
+    roundsValid (fun _ => Sumcheck.compressedOps 1) t.openings.inputPolys t.openings.inputPoint (nextClaim (t.layers (Fin.last 11))).value ∧
+      roundsEnd (fun _ => Sumcheck.compressedOps 1) t.openings.inputPolys t.openings.inputPoint (nextClaim (t.layers (Fin.last 11))).value =
         inputSummand q t t.openings.inputPoint := by
   refine ⟨checks.2.2.1,?_⟩
   rw [checks.2.2.2]
@@ -68,8 +70,8 @@ theorem word_opening_end {E : Type} [CommRing E] [CharP E 2] {p : Nat}
     (x : E) (q : Witness p) (t : Transcript E p)
     (checks : openingsValid (nextClaim (t.layers (Fin.last 11))) t)
     (terminal : TerminalRelation x q t) :
-    roundsValid t.openings.outputPolys t.openings.outputPoint t.middleValue ∧
-      roundsEnd t.openings.outputPolys t.openings.outputPoint t.middleValue =
+    roundsValid (fun _ => Sumcheck.compressedOps 1) t.openings.outputPolys t.openings.outputPoint t.middleValue ∧
+      roundsEnd (fun _ => Sumcheck.compressedOps 1) t.openings.outputPolys t.openings.outputPoint t.middleValue =
         wordSummand x q t t.openings.outputPoint := by
   refine ⟨checks.1,?_⟩
   rw [checks.2.1,(terminal_opening_identities x q t terminal).1]
@@ -96,14 +98,14 @@ theorem runOpenings_bound {E : Type} [Field E] [Fintype E] [CharP E 2] {p : Nat}
       openingsValid (nextClaim (t.layers (Fin.last 11))) {t with openings := o} ∧
         TerminalRelation x q {t with openings := o}] ≤ (32 : ENNReal) / Fintype.card E := by
   classical
-  let event := fun trace : SumcheckTrace E 6 2 => ¬ MiddleHolds x q t ∧
-    roundsValid trace.1 trace.2 t.middleValue ∧ roundsEnd trace.1 trace.2 t.middleValue = wordSummand x q t trace.2
-  have hfirst : Pr{let trace ← runSumcheck E prover 2 6 history}[event trace] ≤
+  let event := fun trace : SumcheckTrace E 6 1 => ¬ MiddleHolds x q t ∧
+    roundsValid (fun _ => Sumcheck.compressedOps 1) trace.1 trace.2 t.middleValue ∧ roundsEnd (fun _ => Sumcheck.compressedOps 1) trace.1 trace.2 t.middleValue = wordSummand x q t trace.2
+  have hfirst : Pr{let trace ← runSumcheck E prover 1 6 history}[event trace] ≤
       (12 : ENNReal) / Fintype.card E := by
     by_cases hm : MiddleHolds x q t
     · simp only [event,hm,not_true_eq_false,false_and,prEvent_false,zero_le]
     · simpa only [event,hm,not_false_eq_true,true_and] using word_opening_phase_bound x q t prover history hm
-  have hb := prEvent_bind_le_prEvent_add_of_support (runSumcheck E prover 2 6 history)
+  have hb := prEvent_bind_le_prEvent_add_of_support (runSumcheck E prover 1 6 history)
     (fun trace =>
       let next := history ++ roundMessages trace.1 trace.2
       runInputOpening E prover (next ++ [[prover next 1 0]]) ⟨trace.1,trace.2,prover next 1 0,0,0,0⟩)

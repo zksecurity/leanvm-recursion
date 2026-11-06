@@ -24,7 +24,7 @@ noncomputable def runBeta (E : Type) [Fintype E] [Nonempty E] {p : Nat}
 noncomputable def runPosition (E : Type) [Fintype E] [Nonempty E] {p : Nat}
     (prover : Prover E) (history : List (List E)) (base : LayerTranscript E p) :
     ProbComp (LayerTranscript E p) := do
-  let trace ← runSumcheck E prover 3 11 history
+  let trace ← runSumcheck E prover 2 11 history
   runBeta E prover (history ++ roundMessages trace.1 trace.2)
     {base with positionPolys := trace.1, positionPoint := trace.2}
 
@@ -32,7 +32,7 @@ noncomputable def runPosition (E : Type) [Fintype E] [Nonempty E] {p : Nat}
 noncomputable def runPack (E : Type) [Fintype E] [Nonempty E] {p : Nat}
     (prover : Prover E) (history : List (List E)) (base : LayerTranscript E p) :
     ProbComp (LayerTranscript E p) := do
-  let trace ← runSumcheck E prover 3 (p+1) history
+  let trace ← runSumcheck E prover 1 (p+1) history
   runPosition E prover (history ++ roundMessages trace.1 trace.2)
     {base with packPolys := trace.1, packPoint := trace.2}
 
@@ -77,23 +77,23 @@ theorem runPosition_bound {E : Type} [Field E] [Fintype E] [CharP E 2] {p : Nat}
     (prover : Prover E) (history : List (List E)) (base : LayerTranscript E p)
     (wrong : target ≠ packSummand q d c base.point base.packPoint) :
     Pr{let t ← runPosition E prover history base}[
-      roundsValid t.positionPolys t.positionPoint target ∧
-        PositionPasses q d c (roundsEnd t.positionPolys t.positionPoint target) t] ≤
+      roundsValid (fun _ => Sumcheck.compressedOps 2) t.positionPolys t.positionPoint target ∧
+        PositionPasses q d c (roundsEnd (fun _ => Sumcheck.compressedOps 2) t.positionPolys t.positionPoint target) t] ≤
       (35 : ENNReal) / Fintype.card E := by
-  let event := fun trace : SumcheckTrace E 11 3 =>
-    roundsValid trace.1 trace.2 target ∧ roundsEnd trace.1 trace.2 target = positionSummand q d c base trace.2
+  let event := fun trace : SumcheckTrace E 11 2 =>
+    roundsValid (fun _ => Sumcheck.compressedOps 2) trace.1 trace.2 target ∧ roundsEnd (fun _ => Sumcheck.compressedOps 2) trace.1 trace.2 target = positionSummand q d c base trace.2
   have hfirst := position_phase_bound q d c base target prover history wrong
-  have hb := prEvent_bind_le_prEvent_add_of_support (runSumcheck E prover 3 11 history)
+  have hb := prEvent_bind_le_prEvent_add_of_support (runSumcheck E prover 2 11 history)
     (fun trace => runBeta E prover (history ++ roundMessages trace.1 trace.2)
       {base with positionPolys := trace.1, positionPoint := trace.2}) event
-    (fun t => roundsValid t.positionPolys t.positionPoint target ∧
-      PositionPasses q d c (roundsEnd t.positionPolys t.positionPoint target) t)
+    (fun t => roundsValid (fun _ => Sumcheck.compressedOps 2) t.positionPolys t.positionPoint target ∧
+      PositionPasses q d c (roundsEnd (fun _ => Sumcheck.compressedOps 2) t.positionPolys t.positionPoint target) t)
     (ε := (2 : ENNReal) / Fintype.card E) (by
       intro trace _ bad
-      by_cases valid : roundsValid trace.1 trace.2 target
-      · have hw : roundsEnd trace.1 trace.2 target ≠ positionSummand q d c base trace.2 :=
+      by_cases valid : roundsValid (fun _ => Sumcheck.compressedOps 2) trace.1 trace.2 target
+      · have hw : roundsEnd (fun _ => Sumcheck.compressedOps 2) trace.1 trace.2 target ≠ positionSummand q d c base trace.2 :=
           fun h => bad ⟨valid,h⟩
-        have h := runBeta_bound q d c (roundsEnd trace.1 trace.2 target) prover
+        have h := runBeta_bound q d c (roundsEnd (fun _ => Sumcheck.compressedOps 2) trace.1 trace.2 target) prover
           (history ++ roundMessages trace.1 trace.2)
           {base with positionPolys := trace.1, positionPoint := trace.2} hw
         simpa only [runBeta, prEvent_bind_eq_lintegral_of_discrete, prEvent_map, valid, true_and] using h
@@ -109,29 +109,29 @@ theorem runPack_bound {E : Type} [Field E] [Fintype E] [CharP E 2] {p : Nat}
     (prover : Prover E) (history : List (List E)) (base : LayerTranscript E p)
     (wrong : polyEval base.product base.point ≠ (honestProduct q d c).eval base.point) :
     Pr{let t ← runPack E prover history base}[
-      roundsValid t.packPolys t.packPoint (polyEval t.product t.point) ∧
-      roundsValid t.positionPolys t.positionPoint (roundsEnd t.packPolys t.packPoint (polyEval t.product t.point)) ∧
+      roundsValid (packOps c.point) t.packPolys t.packPoint (polyEval t.product t.point) ∧
+      roundsValid (fun _ => Sumcheck.compressedOps 2) t.positionPolys t.positionPoint (roundsEnd (packOps c.point) t.packPolys t.packPoint (polyEval t.product t.point)) ∧
       PositionPasses q d c
-        (roundsEnd t.positionPolys t.positionPoint (roundsEnd t.packPolys t.packPoint (polyEval t.product t.point))) t] ≤
+        (roundsEnd (fun _ => Sumcheck.compressedOps 2) t.positionPolys t.positionPoint (roundsEnd (packOps c.point) t.packPolys t.packPoint (polyEval t.product t.point))) t] ≤
       (3*(p+1)+35 : ENNReal) / Fintype.card E := by
-  let : MeasurableSpace (SumcheckTrace E 11 3) := ⊤
+  let : MeasurableSpace (SumcheckTrace E 11 2) := ⊤
   let target := polyEval base.product base.point
-  let event := fun trace : SumcheckTrace E (p+1) 3 =>
-    roundsValid trace.1 trace.2 target ∧ roundsEnd trace.1 trace.2 target = packSummand q d c base.point trace.2
+  let event := fun trace : SumcheckTrace E (p+1) 1 =>
+    roundsValid (packOps c.point) trace.1 trace.2 target ∧ roundsEnd (packOps c.point) trace.1 trace.2 target = packSummand q d c base.point trace.2
   have hfirst := packSegment_phase_bound q d c base.point target prover history wrong
-  have hb := prEvent_bind_le_prEvent_add_of_support (runSumcheck E prover 3 (p+1) history)
+  have hb := prEvent_bind_le_prEvent_add_of_support (runSumcheck E prover 1 (p+1) history)
     (fun trace => runPosition E prover (history ++ roundMessages trace.1 trace.2)
       {base with packPolys := trace.1, packPoint := trace.2}) event
-    (fun t => roundsValid t.packPolys t.packPoint (polyEval t.product t.point) ∧
-      roundsValid t.positionPolys t.positionPoint (roundsEnd t.packPolys t.packPoint (polyEval t.product t.point)) ∧
+    (fun t => roundsValid (packOps c.point) t.packPolys t.packPoint (polyEval t.product t.point) ∧
+      roundsValid (fun _ => Sumcheck.compressedOps 2) t.positionPolys t.positionPoint (roundsEnd (packOps c.point) t.packPolys t.packPoint (polyEval t.product t.point)) ∧
       PositionPasses q d c
-        (roundsEnd t.positionPolys t.positionPoint (roundsEnd t.packPolys t.packPoint (polyEval t.product t.point))) t)
+        (roundsEnd (fun _ => Sumcheck.compressedOps 2) t.positionPolys t.positionPoint (roundsEnd (packOps c.point) t.packPolys t.packPoint (polyEval t.product t.point))) t)
     (ε := (35 : ENNReal) / Fintype.card E) (by
       intro trace _ bad
-      by_cases valid : roundsValid trace.1 trace.2 target
-      · have hw : roundsEnd trace.1 trace.2 target ≠ packSummand q d c base.point trace.2 :=
+      by_cases valid : roundsValid (packOps c.point) trace.1 trace.2 target
+      · have hw : roundsEnd (packOps c.point) trace.1 trace.2 target ≠ packSummand q d c base.point trace.2 :=
           fun h => bad ⟨valid,h⟩
-        have h := runPosition_bound q d c (roundsEnd trace.1 trace.2 target) prover
+        have h := runPosition_bound q d c (roundsEnd (packOps c.point) trace.1 trace.2 target) prover
           (history ++ roundMessages trace.1 trace.2)
           {base with packPolys := trace.1, packPoint := trace.2} hw
         simpa only [runPosition, runBeta, prEvent_bind_eq_lintegral_of_discrete, prEvent_map, valid, target, true_and] using h
@@ -149,8 +149,8 @@ theorem runLayer_bound {E : Type} [Field E] [Fintype E] [CharP E 2] {p : Nat}
     (prover : Prover E) (history : List (List E)) (wrong : ¬ ClaimHolds q d.castSucc c) :
     Pr{let t ← runLayer E p prover history}[layerValid d c t ∧ ClaimHolds q d.succ (nextClaim t)] ≤
       (3*p+84 : ENNReal) / Fintype.card E := by
-  let : MeasurableSpace (SumcheckTrace E (p+1) 3) := ⊤
-  let : MeasurableSpace (SumcheckTrace E 11 3) := ⊤
+  let : MeasurableSpace (SumcheckTrace E (p+1) 1) := ⊤
+  let : MeasurableSpace (SumcheckTrace E 11 2) := ⊤
   let sent := prover history 47
   by_cases check : (∑ i, c.mu i * projectMessage sent i) + constantContribution d c = c.value
   · have hfirst := product_evaluation_bound q d c sent wrong check

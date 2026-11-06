@@ -133,13 +133,13 @@ theorem prefixBoundChain_layer {E : Type} [Field E] [Fintype E] [CharP E 2] {p :
     simp only [Nat.add_one_ne_zero, ite_false]
   · intro history hlen source target
     exact prefix_product_local_bound x output q d history hlen source target
-  · apply prefixBoundChain_rounds x output q (p+1) 3 (layerOffset p d+1+1)
+  · apply prefixBoundChain_rounds x output q (p+1) 1 (layerOffset p d+1+1)
       (.packSegment d.val) (.pack d) _ (.position d 0)
     · rw [roundNodes_head]
       rfl
     · have hoff : layerOffset p d+1+1+2*(p+1) = layerOffset p d+(2*p+4) := by omega
       rw [hoff]
-      apply prefixBoundChain_rounds x output q 11 3 (layerOffset p d+(2*p+4))
+      apply prefixBoundChain_rounds x output q 11 2 (layerOffset p d+(2*p+4))
         (.position d.val) (.position d) _ (.position d 11)
       · rfl
       · refine ⟨⟨betaNextCut d, head, ?_⟩, ?_⟩
@@ -165,19 +165,19 @@ theorem prefixBoundChain_layer {E : Type} [Field E] [Fintype E] [CharP E 2] {p :
 theorem prefixBoundChain_openings {E : Type} [Field E] [Fintype E] [CharP E 2] {p : Nat}
     (x : E) (output : Fin (2^(p+4)) → Fin 25 → E) (q : Witness p) :
     PrefixBoundChain x output q (wordOffset p)
-      (roundNodes 6 2 .outputSlot .word ++ [(.message 1, .wordEnd)] ++
-        roundNodes 4 2 .inputLow .input ++ roundNodes 6 2 .inputSlot (fun i => .input (4+i)) ++
+      (roundNodes 6 1 .outputSlot .word ++ [(.message 1, .wordEnd)] ++
+        roundNodes 4 1 .inputLow .input ++ roundNodes 6 1 .inputSlot (fun i => .input (4+i)) ++
         [(.message 64, .inputEnd)]) := by
   simp only [List.append_assoc]
-  apply prefixBoundChain_rounds x output q 6 2 (wordOffset p) .outputSlot .word _ .wordEnd
+  apply prefixBoundChain_rounds x output q 6 1 (wordOffset p) .outputSlot .word _ .wordEnd
   · rfl
   · change PrefixBoundChain x output q (wordOffset p+2*6+1) _
     have hoff : wordOffset p+2*6+1 = inputOffset p := rfl
     rw [hoff]
-    apply prefixBoundChain_rounds x output q 4 2 (inputOffset p) .inputLow .input _ (.input 4)
+    apply prefixBoundChain_rounds x output q 4 1 (inputOffset p) .inputLow .input _ (.input 4)
     · rw [roundNodes_head]
       rfl
-    · apply prefixBoundChain_rounds x output q 6 2 (inputOffset p+2*4) .inputSlot
+    · apply prefixBoundChain_rounds x output q 6 1 (inputOffset p+2*4) .inputSlot
         (fun i => .input (4+i)) _ .inputEnd
       · rfl
       · trivial

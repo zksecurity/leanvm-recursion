@@ -48,9 +48,9 @@ theorem prefix_product_local_bound {E : Type} [Field E] [Fintype E] [CharP E 2] 
       rw [hlen, transcriptMessages_get_layer _ d 1 (by omega), layerMessages_get_point] at hpoint
       have hr : (u.layers d).point = r := List.singleton_inj.mp (Option.some.inj hpoint)
       have he := after.2
-      change runningValue (u.layers d).packPolys (u.layers d).packPoint
+      change runningValue (packOps (claimAt x output u d.castSucc).point) (u.layers d).packPolys (u.layers d).packPoint
         (polyEval (u.layers d).product (u.layers d).point) 0 = _ at he
-      rw [runningValue, ite_eq_left rfl, pack_start_identity, hr, ← hclaim, ← hsent] at he
+      rw [runningValue, pack_start_identity, hr, ← hclaim, ← hsent] at he
       exact he.symm
     · refine (prEvent_mono (uniformField E) _ (fun _ => False) (fun r h => possible ⟨r, h.2⟩)).trans ?_
       simp only [prEvent_false, zero_le]

@@ -22,41 +22,37 @@ open Sumcheck Sumcheck.Interaction Sumcheck.Interaction.SingleRound
 
 /-- The sumcheck certificate bounds successor witnesses bound to one committed GKR table.
 An arbitrary prefix invariant can accompany the binding without changing the local error. -/
-theorem sumcheck_boundWitness_prefix_bound {E : Type} [Field E] [Fintype E] {p n degree m : Nat}
+theorem sumcheck_boundWitness_prefix_bound {E : Type} [Field E] [Fintype E] {M : Type} {p n degree m : Nat}
     (q₀ : Witness p) (invariant : Witness p → Prop)
     (summand : Witness p → Sumcheck.Spec.OracleStatement E n degree ())
     (D : Fin m ↪ E) (i : Fin n) (stmt : Sumcheck.Spec.StatementRound E n i.castSucc)
-    (sent : Message E degree)
-    (check : ((Finset.univ.map D).toList.map (fun x => sent.val.eval x)).sum = stmt.target) :
+    (ops : MessageOps E M) (model : MessageModel (Finset.univ.map D) ops degree)
+    (sent : M) (check : ops.accept stmt.target sent = true) :
     Pr{let r ← uniformField E}[∃ w : Witness p, w = q₀ ∧ invariant w ∧
       ¬ closedRelation E n degree D i.castSucc
         ⟨stmt, (polynomialFamily E n degree).behaviorOfRealizations (fun _ => summand w)⟩ ∧
       closedRelation E n degree D i.succ
-        ⟨⟨sent.val.eval r, Fin.snoc stmt.challenges r⟩,
+        ⟨⟨ops.evaluate stmt.target sent r, Fin.snoc stmt.challenges r⟩,
           (polynomialFamily E n degree).behaviorOfRealizations (fun _ => summand w)⟩] ≤
       (degree : ENNReal) / Fintype.card E := by
   classical
   let _ := SampleableType.ofFintype E
-  let ops := plainOps (Finset.univ.map D) (fun q : Message E degree => q.val.eval)
   let valid := fun w : Witness p => w = q₀ ∧ invariant w
   have binding : Knowledge.BindsSummand valid summand (summand q₀) := by
     intro w hw
     rw [hw.1]
   let count := n-(i.val+1)
   have finish : i.val+(count+1) = n := by dsimp only [count]; omega
-  have accepted : ops.accept stmt.target sent = true := by
-    apply (plainOps_accept_iff _ _ _ _).mpr
-    rwa [Finset.sum_map_toList] at check
-  have bound := Knowledge.local_badChallenge_le ops D (identityModel (Finset.univ.map D))
+  have bound := Knowledge.local_badChallenge_le ops D model
     valid summand (summand q₀) binding count i.val finish stmt true sent
-  rw [Knowledge.nextChallenge, accepted, ite_eq_left rfl, prEvent_map] at bound
+  rw [Knowledge.nextChallenge, check, ite_eq_left rfl, prEvent_map] at bound
   refine (prEvent_mono (uniformField E) _ _ ?_).trans bound
   intro r good
   obtain ⟨w, hw, hi, wrong, successor⟩ := good
   refine ⟨w, ?_, ?_⟩
   · intro known
     exact wrong known.2.2
-  · exact ⟨by simp only [Bool.true_and, accepted], ⟨hw, hi⟩, successor⟩
+  · exact ⟨by simp only [Bool.true_and, check], ⟨hw, hi⟩, successor⟩
 
 /-- The Boolean sumcheck closed relation is the GKR residual at the same challenge prefix. -/
 theorem sumcheck_closedRelation_residual {E : Type} [Field E] {n degree : Nat}
@@ -99,97 +95,105 @@ theorem sumcheck_closedRelation_residual {E : Type} [Field E] {n degree : Nat}
   exact eq_comm
 
 /-- The sumcheck knowledge certificate bounds one concrete GKR residual round. -/
-theorem sumcheck_residual_certificate_bound {E : Type} [Field E] [Fintype E]
-    {p n degree : Nat} (q₀ : Witness p) (H : MvPolynomial (Fin n) E)
+theorem sumcheck_residual_certificate_bound {E : Type} [Field E] [Fintype E] [DecidableEq E]
+    {M : Type} {p n degree : Nat} (q₀ : Witness p) (H : MvPolynomial (Fin n) E)
     (cap : ∀ j, H.degreeOf j ≤ degree) (i : Fin n) (point : Fin n → E)
-    (sent : Fin (degree+1) → E) (target : E)
+    (ops : MessageOps E M) (model : MessageModel ({0,1} : Finset E) ops degree)
+    (sent : M) (target : E)
     (wrong : target ≠ residualSum (fun r => MvPolynomial.eval r H) point i.val)
-    (check : polyEval sent 0 + polyEval sent 1 = target) :
-    Pr{let r ← uniformField E}[polyEval sent r =
+    (check : ops.accept target sent = true) :
+    Pr{let r ← uniformField E}[ops.evaluate target sent r =
       residualSum (fun z => MvPolynomial.eval z H) (Function.update point i r) (i.val+1)] ≤
       (degree : ENNReal) / Fintype.card E := by
   classical
   let bounded : Sumcheck.Spec.OracleStatement E n degree () :=
     ⟨H, (MvPolynomial.mem_restrictDegree_iff_degreeOf_le _ _).mpr cap⟩
-  let msg : Message E degree := ⟨messagePolynomial sent, Polynomial.mem_degreeLE.mpr (messagePolynomial_degree sent)⟩
   let stmt : Sumcheck.Spec.StatementRound E n i.castSucc :=
     ⟨target, fun j => point ⟨j.val, by omega⟩⟩
-  have hcheck : ((Finset.univ.map (_root_.boolEmbedding E)).toList.map
-      (fun x => msg.val.eval x)).sum = stmt.target := by
-    rw [Finset.sum_map_toList, Finset.sum_map]
-    simpa only [Fin.sum_univ_two, _root_.boolEmbedding_zero, _root_.boolEmbedding_one,
-      msg, messagePolynomial_eval] using check
+  have domain : Finset.univ.map (_root_.boolEmbedding E) = ({0,1} : Finset E) := by
+    ext z
+    simp only [Finset.mem_map, Finset.mem_univ, true_and, Fin.exists_fin_two,
+      _root_.boolEmbedding_zero, _root_.boolEmbedding_one, Finset.mem_insert,
+      Finset.mem_singleton, eq_comm]
   have bound := sumcheck_boundWitness_prefix_bound q₀ (fun _ => True) (fun _ => bounded)
-    (_root_.boolEmbedding E) i stmt msg hcheck
+    (_root_.boolEmbedding E) i stmt ops (domain ▸ model) sent check
   refine (prEvent_mono (uniformField E) _ _ ?_).trans bound
   intro r good
   refine ⟨q₀, rfl, trivial, ?_, ?_⟩
   · exact fun hc => wrong ((sumcheck_closedRelation_residual bounded i.castSucc point target).mp hc)
   · have h := (sumcheck_closedRelation_residual bounded i.succ
-        (Function.update point i r) (polyEval sent r)).mpr good
+        (Function.update point i r) (ops.evaluate target sent r)).mpr good
     change closedRelation E n degree (_root_.boolEmbedding E) i.succ
-      ⟨⟨polyEval sent r, fun j : Fin (i.val+1) => Function.update point i r ⟨j.val, by omega⟩⟩,
+      ⟨⟨ops.evaluate target sent r, fun j : Fin (i.val+1) => Function.update point i r ⟨j.val, by omega⟩⟩,
         (polynomialFamily E n degree).behaviorOfRealizations (fun _ => bounded)⟩ at h
     rw [updated_prefix] at h
     dsimp only [closedRelation, Interaction.Oracle.OracleFamily.behaviorOfRealizations,
       polynomialFamily, OracleInterface.answer, OracleInterface.instMvPolynomialDegreeLE,
-      stmt, msg] at h ⊢
-    convert h using 1 <;> first | rfl | simp only [messagePolynomial_eval]
+      stmt] at h ⊢
+    exact h
 
 /-- The retained-table sumcheck certificate supplies the concrete cubic pack/segment bound. -/
 theorem packSegment_knowledge_bound {E : Type} [Field E] [Fintype E] [CharP E 2] {p : Nat}
     (q : Witness p) (d : Fin 12) (c : Claim E p) (s : E)
-    (i : Fin (p+1)) (point : Fin (p+1) → E) (sent : Fin 4 → E) (target : E)
+    (i : Fin (p+1)) (point : Fin (p+1) → E) (sent : CofactorMessage E) (target : E)
     (wrong : target ≠ residualSum (packSummand q d c s) point i.val)
-    (check : polyEval sent 0 + polyEval sent 1 = target) :
-    Pr{let r ← uniformField E}[polyEval sent r =
+    (check : (cofactorOps (c.point i)).accept target sent = true) :
+    Pr{let r ← uniformField E}[(cofactorOps (c.point i)).evaluate target sent r =
       residualSum (packSummand q d c s) (Function.update point i r) (i.val+1)] ≤
       (3 : ENNReal) / Fintype.card E := by
+  classical
   have he : (fun r => MvPolynomial.eval r (packPolynomial q d c s)) = packSummand q d c s :=
     funext (packPolynomial_eval q d c s)
   simpa only [he, Nat.cast_ofNat] using sumcheck_residual_certificate_bound q (packPolynomial q d c s)
-    (packPolynomial_degree q d c s) i point sent target (by simpa only [he] using wrong) check
+    (packPolynomial_degree q d c s) i point (cofactorOps (c.point i)) (cofactorModel (c.point i)) sent target
+      (by simpa only [he] using wrong) check
 
 /-- The retained-table sumcheck certificate supplies the concrete cubic position bound. -/
 theorem position_knowledge_bound {E : Type} [Field E] [Fintype E] [CharP E 2] {p : Nat}
     (q : Witness p) (d : Fin 12) (c : Claim E p) (t : LayerTranscript E p)
-    (i : Fin 11) (point : Fin 11 → E) (sent : Fin 4 → E) (target : E)
+    (i : Fin 11) (point : Fin 11 → E) (sent : CompressedMessage E 2) (target : E)
     (wrong : target ≠ residualSum (positionSummand q d c t) point i.val)
-    (check : polyEval sent 0 + polyEval sent 1 = target) :
-    Pr{let r ← uniformField E}[polyEval sent r =
+    (check : (compressedOps 2).accept target sent = true) :
+    Pr{let r ← uniformField E}[(compressedOps 2).evaluate target sent r =
       residualSum (positionSummand q d c t) (Function.update point i r) (i.val+1)] ≤
       (3 : ENNReal) / Fintype.card E := by
+  classical
   have he : (fun r => MvPolynomial.eval r (positionPolynomial q d c t)) = positionSummand q d c t :=
     funext (positionPolynomial_eval q d c t)
   simpa only [he, Nat.cast_ofNat] using sumcheck_residual_certificate_bound q (positionPolynomial q d c t)
-    (positionPolynomial_degree q d c t) i point sent target (by simpa only [he] using wrong) check
+    (positionPolynomial_degree q d c t) i point (compressedOps 2) (compressedModel 2) sent target
+      (by simpa only [he] using wrong) check
 
 /-- The retained-table sumcheck certificate supplies the concrete quadratic middle-opening bound. -/
 theorem word_opening_knowledge_bound {E : Type} [Field E] [Fintype E] [CharP E 2] {p : Nat}
     (x : E) (q : Witness p) (t : Transcript E p) (i : Fin 6) (point : Fin 6 → E)
-    (sent : Fin 3 → E) (target : E)
+    (sent : CompressedMessage E 1) (target : E)
     (wrong : target ≠ residualSum (wordSummand x q t) point i.val)
-    (check : polyEval sent 0 + polyEval sent 1 = target) :
-    Pr{let r ← uniformField E}[polyEval sent r =
+    (check : (compressedOps 1).accept target sent = true) :
+    Pr{let r ← uniformField E}[(compressedOps 1).evaluate target sent r =
       residualSum (wordSummand x q t) (Function.update point i r) (i.val+1)] ≤
       (2 : ENNReal) / Fintype.card E := by
+  classical
   have he : (fun r => MvPolynomial.eval r (wordPolynomial x q t)) = wordSummand x q t :=
     funext (wordPolynomial_eval x q t)
   simpa only [he, Nat.cast_ofNat] using sumcheck_residual_certificate_bound q (wordPolynomial x q t)
-    (wordPolynomial_degree x q t) i point sent target (by simpa only [he] using wrong) check
+    (wordPolynomial_degree x q t) i point (compressedOps 1) (compressedModel 1) sent target
+      (by simpa only [he] using wrong) check
 
 /-- The retained-table sumcheck certificate supplies the concrete quadratic input-opening bound. -/
 theorem slice_opening_knowledge_bound {E : Type} [Field E] [Fintype E] [CharP E 2] {p : Nat}
     (q : Witness p) (t : Transcript E p) (i : Fin 10) (point : Fin 10 → E)
-    (sent : Fin 3 → E) (target : E)
+    (sent : CompressedMessage E 1) (target : E)
     (wrong : target ≠ residualSum (inputSummand q t) point i.val)
-    (check : polyEval sent 0 + polyEval sent 1 = target) :
-    Pr{let r ← uniformField E}[polyEval sent r =
+    (check : (compressedOps 1).accept target sent = true) :
+    Pr{let r ← uniformField E}[(compressedOps 1).evaluate target sent r =
       residualSum (inputSummand q t) (Function.update point i r) (i.val+1)] ≤
       (2 : ENNReal) / Fintype.card E := by
+  classical
   have he : (fun r => MvPolynomial.eval r (inputPolynomial q t)) = inputSummand q t :=
     funext (inputPolynomial_eval q t)
   simpa only [he, Nat.cast_ofNat] using sumcheck_residual_certificate_bound q (inputPolynomial q t)
-    (inputPolynomial_degree q t) i point sent target (by simpa only [he] using wrong) check
+    (inputPolynomial_degree q t) i point (compressedOps 1) (compressedModel 1) sent target
+      (by simpa only [he] using wrong) check
 
 end LeanVmSecurity.Keccak.Gkr

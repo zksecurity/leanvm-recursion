@@ -141,13 +141,13 @@ theorem inputTensorBits_eval {E : Type*} [CommRing E] [CharP E 2] {p : Nat}
   ring
 
 /-- The input-opening residual is a sum of products of multilinear tensor tables. -/
-noncomputable def inputPolynomial {E : Type*} [CommRing E] [CharP E 2] {p : Nat}
+noncomputable def inputPolynomial {E : Type} [CommRing E] [CharP E 2] {p : Nat}
     (q : Witness p) (t : Transcript E p) : MvPolynomial (Fin 10) E :=
   let c := nextClaim (t.layers (Fin.last 11))
   ∑ z : Fin 64, MLE' (inputTensorWeight c z) * MLE' (inputTensorBits q c z)
 
 /-- The tensor polynomial evaluates to the concrete input-opening summand. -/
-theorem inputPolynomial_eval {E : Type*} [CommRing E] [CharP E 2] {p : Nat}
+theorem inputPolynomial_eval {E : Type} [CommRing E] [CharP E 2] {p : Nat}
     (q : Witness p) (t : Transcript E p) (r : Fin 10 → E) :
     MvPolynomial.eval r (inputPolynomial q t) = inputSummand q t r := by
   simp only [inputPolynomial, map_sum, map_mul, mle_eq_eval, inputTensorWeight_eval,
@@ -157,7 +157,7 @@ theorem inputPolynomial_eval {E : Type*} [CommRing E] [CharP E 2] {p : Nat}
   exact mul_assoc _ _ _
 
 /-- Both factors of each input-opening term are multilinear, giving the quadratic cap. -/
-theorem inputPolynomial_degree {E : Type*} [CommRing E] [CharP E 2] {p : Nat}
+theorem inputPolynomial_degree {E : Type} [CommRing E] [CharP E 2] {p : Nat}
     (q : Witness p) (t : Transcript E p) (i : Fin 10) :
     (inputPolynomial q t).degreeOf i ≤ 2 := by
   apply coordinate_sum_degree

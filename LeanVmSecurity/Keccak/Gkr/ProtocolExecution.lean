@@ -108,9 +108,9 @@ def openingMessages {E : Type} (o : OpeningTranscript E) : List (List E) :=
 theorem runInputOpening_encoding {E : Type} [Fintype E] [Nonempty E]
     (prover : Prover E) (history : List (List E)) (base : OpeningTranscript E) :
     inputOpeningMessages <$> runInputOpening E prover history base =
-      runWire E prover (roundSteps 4 2 .inputLow ++ roundSteps 6 2 .inputSlot ++ [.message 64]) history := by
-  have he : runWire E prover (roundSteps 4 2 .inputLow ++ roundSteps 6 2 .inputSlot) history =
-      runWire E prover (roundSteps 10 2 .inputLow) history := by
+      runWire E prover (roundSteps 4 1 .inputLow ++ roundSteps 6 1 .inputSlot ++ [.message 64]) history := by
+  have he : runWire E prover (roundSteps 4 1 .inputLow ++ roundSteps 6 1 .inputSlot) history =
+      runWire E prover (roundSteps 10 1 .inputLow) history := by
     rw [show 10=4+6 by omega,roundSteps_add,runWire_append,runWire_append]
     congr 1
   rw [runWire_append,he,← runSumcheck_encoding]
@@ -121,11 +121,11 @@ theorem runInputOpening_encoding {E : Type} [Fintype E] [Nonempty E]
 theorem runOpenings_encoding {E : Type} [Fintype E] [Nonempty E] [Zero E]
     (prover : Prover E) (history : List (List E)) :
     openingMessages <$> runOpenings E prover history =
-      runWire E prover (roundSteps 6 2 .outputSlot ++ [.message 1] ++
-        roundSteps 4 2 .inputLow ++ roundSteps 6 2 .inputSlot ++ [.message 64]) history := by
+      runWire E prover (roundSteps 6 1 .outputSlot ++ [.message 1] ++
+        roundSteps 4 1 .inputLow ++ roundSteps 6 1 .inputSlot ++ [.message 64]) history := by
   have hi (history : List (List E)) :
-      runWire E prover (roundSteps 4 2 .inputLow ++ (roundSteps 6 2 .inputSlot ++ [.message 64])) history =
-        (do let trace ← runSumcheck E prover 2 10 history
+      runWire E prover (roundSteps 4 1 .inputLow ++ (roundSteps 6 1 .inputSlot ++ [.message 64])) history =
+        (do let trace ← runSumcheck E prover 1 10 history
             pure (roundMessages trace.1 trace.2 ++ [List.ofFn (prover (history ++ roundMessages trace.1 trace.2) 64)])) := by
     have h := (runInputOpening_encoding prover history (⟨0,0,0,0,0,0⟩ : OpeningTranscript E)).symm
     simpa only [List.append_assoc,runInputOpening,inputOpeningMessages,Functor.map_map,Function.comp_def,
@@ -166,8 +166,8 @@ theorem runProtocol_encoding {E : Type} [Fintype E] [Nonempty E] [Zero E] (p : N
     transcriptMessages <$> runProtocol E p prover = runWire E prover (steps p) [] := by
   have hs : steps p = (startKinds p).map WireStep.challenge ++ [.message 1] ++
       (List.range 12).flatMap (layerSteps p) ++
-      (roundSteps 6 2 .outputSlot ++ [.message 1] ++ roundSteps 4 2 .inputLow ++
-        roundSteps 6 2 .inputSlot ++ [.message 64]) := by
+      (roundSteps 6 1 .outputSlot ++ [.message 1] ++ roundSteps 4 1 .inputLow ++
+        roundSteps 6 1 .inputSlot ++ [.message 64]) := by
     simp only [steps,startKinds,List.map_append,List.map_map,Function.comp_def,List.map_cons,List.map_nil,List.append_assoc]
   have hl (history : List (List E)) : runWire E prover ((List.range 12).flatMap (layerSteps p)) history =
       sequenceMessages <$> runLayerSequence E p prover 12 history := by
