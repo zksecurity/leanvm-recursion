@@ -63,3 +63,5 @@ GKR and WHIR retain their transmitted compressed messages. GKR pack rounds use t
 `Instance.parameters` discharges this interface for the aligned leanVM stack and the production WHIR ladder. It takes the announced layout, program, input, `Layout.Valid`, a checked initial inverse-rate exponent in 1–4, a checked stacked dimension in 15–28 and admissible per-level Johnson slack choices. Its exact queries come from the pinned production table. See [the concrete parameter construction](../Instance/README.md).
 
 `outerMaps`, `outerExtractor`, `framedWhirExtractor`, `openingRoundExtractor`, `committedExtractor` and `extractor` construct the ordinary operational maps. `certificate_extractor` identifies them with the analytical certificate. `Parameters` stores the integer Johnson parameters and the full K/E decoder family; real security values are derived only for the analysis.
+
+`Pcs.Weights` materializes sparse equality tensors and their scalar combinations. `RingSwitch.ringWeight_code` and `wordClaim_code` identify the shared ring-switch and packed-word selectors with the typed claim specifications, so extraction and wire verification consume the same weights.

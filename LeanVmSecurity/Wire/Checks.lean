@@ -105,13 +105,11 @@ def openingClaims {prog : Semantics.Program} {M p : ℕ}
   let transcript := out.1.2
   let statement := dsimp% only [Compose.sliceStatement, Keccak.Gkr.nextClaim]
     (Compose.sliceStatement transcript)
-  let ring : Whir.Claim E M := ⟨fun u =>
-    ((RingSwitch.frobTerms (RingSwitch.ringStages out.2)).map fun t =>
-      t.1 * Whir.eqWeight (setup.packedLift (fun i => statement.point i ^ 2 ^ t.2)) u).sum,
+  let ring : Whir.Claim E M := ⟨RingSwitch.ringWeightWith setup.packedLift statement out.2,
     RingSwitch.ringTarget statement out.2⟩
   let physical := ((Compose.columnPool prog setup.layout input out.1.1.1.2 (some out.1.1.2)).filter
     (fun claim => decide (¬ Compose.virtualOutput claim))).map setup.columnClaim
-  let word : Whir.Claim E M := ⟨Whir.eqWeight (setup.packedLift
+  let word : Whir.Claim E M := ⟨Pcs.cachedEqWeight (setup.packedLift
     (Keccak.Gkr.appendSlot transcript.instancePoint transcript.openings.outputPoint)),
       transcript.openings.outputValue⟩
   ring :: (physical ++ [word])
@@ -122,8 +120,10 @@ theorem openingClaims_eq {prog : Semantics.Program} {input : Semantics.PublicInp
     openingClaims (setupData params) input out = out.claims params.stack input := by
   simp only [openingClaims, Compose.OuterOutput.claims, Compose.openingClaims,
     RingSwitch.outputClaim, Compose.wordClaim,
-    Compose.physicalClaims, setupData]
-  rfl
+    Compose.physicalClaims, setupData, Pcs.cachedEqWeight_eq]
+  congr 2
+  funext u
+  exact RingSwitch.ringWeightWith_eq _ _ _ u
 
 /-- The runtime verifier checks the public equations and every authenticated query batch. -/
 def openingAccepted {prog : Semantics.Program} {M p : ℕ}

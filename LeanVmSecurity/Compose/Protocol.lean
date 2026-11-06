@@ -223,6 +223,19 @@ def wordClaim {prog : Program} {layout : Layout} {M p : ℕ}
     (Keccak.Gkr.appendSlot transcript.instancePoint transcript.openings.outputPoint)),
     transcript.openings.outputValue⟩
 
+/-- Materialize the packed-word selector before repeated physical-coordinate reads. -/
+@[macro_inline] def wordClaimFast {prog : Program} {layout : Layout} {M p : ℕ}
+    (stack : StackLayout prog layout M p) (transcript : Keccak.Gkr.Transcript E p) :
+    Whir.Claim E M :=
+  ⟨Pcs.cachedEqWeight (stack.ring.lift
+    (Keccak.Gkr.appendSlot transcript.instancePoint transcript.openings.outputPoint)),
+    transcript.openings.outputValue⟩
+
+/-- Cached packed-word selectors preserve the exact opening claim. -/
+@[csimp] theorem wordClaim_code : @wordClaim = @wordClaimFast := by
+  funext prog layout M p stack transcript
+  simp only [wordClaim, wordClaimFast, Pcs.cachedEqWeight_eq]
+
 /-- The 64 final slice values, at their shared low-instance/pack/slot point. -/
 def sliceStatement {p : ℕ} (transcript : Keccak.Gkr.Transcript E p) : RingSwitch.Statement (p + 10) :=
   let last := Keccak.Gkr.nextClaim (transcript.layers (Fin.last 11))
