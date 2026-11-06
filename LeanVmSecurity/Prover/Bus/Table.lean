@@ -5,7 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 
-public import LeanVmSecurity.Prover.Bus.Prove
+public import LeanVmSecurity.Prover.Bus.Grouped
 
 /-! Compressed cubic table messages, disjoint AIR powers, and descending-variable late joins. -/
 
@@ -76,7 +76,7 @@ def proveTables (prog : Semantics.Program) (input : Input prog) (bus : Result) (
     TableResult × Writer := Id.run do
   let (xi, sampled) := writer.sample
   let mut writer := sampled
-  let forms := tableForms bus xi
+  let forms := (tableForms bus xi).map Grouped.ofForm
   let n := (List.ofFn input.layout.height).foldl max 0
   let mut states : Vector (Option (Array (Array Scalar))) 6 := Vector.replicate 6 none
   let mut weights : Vector Scalar 6 := Vector.replicate 6 one
@@ -89,9 +89,9 @@ def proveTables (prog : Semantics.Program) (input : Input prog) (bus : Result) (
       if m < input.layout.height t then
         let rows := match states[t] with
           | some rows => rows
-          | none => (input.rows[t]).map fun row => row.map base
+          | none => (forms[t]).join input.rows[t]
         states := states.set t (some rows)
-        let coefficients := tableRound forms[t] rows equality
+        let coefficients := (forms[t]).round rows equality
         p := Vector.ofFn fun c => add p[c] (mul weights[t] coefficients[c])
     writer := writer.writeAll (compressedCubic bus.gkr.point[m]! p).toArray
     let (r, sampled) := writer.sample

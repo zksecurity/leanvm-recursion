@@ -24,5 +24,6 @@ public import LeanVmSecurity.Application
 public import LeanVmSecurity.Prover.Interpretation
 public import LeanVmSecurity.Prover.MemoryModel
 public import LeanVmSecurity.Prover.Bus.Honest
+public import LeanVmSecurity.Prover.Bus.GroupedRefinement
 
 /-! Formal semantics and executable fixed-image checking for the binary-field, Keccak leanVM. -/

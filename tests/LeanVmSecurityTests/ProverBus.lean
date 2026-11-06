@@ -3,7 +3,7 @@ Copyright (c) 2026 zkSecurity.
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
-public import LeanVmSecurity.Prover.Bus.Honest
+public import LeanVmSecurity.Prover.Bus.GroupedRefinement
 meta import Lean.Util.CollectAxioms
 meta import Lean.Elab.Command
 public import LeanVmSecurity.Commit.Program

@@ -87,3 +87,18 @@ Build the pinned, clean, read-only Rust source with `python3 tests/rust/generate
 | table-openings | 2,155,468,967 | 1 |
 
 The summand counters dominate their phases: GKR messages use 17.72 billion instructions and table messages 19.98 billion. Leaf assembly and xi batching are small. Fingerprinting includes row-local form evaluation and public-boundary tuple construction; leaf assembly measures appending the evaluated blocks. These kernel counters omit bus boundary-opening evaluation, private bus-share accumulation and transcript/control work outside the selected calls.
+
+## Shared-factor and GKR kernels
+
+The single-worker optimized report is [bus-native-optimized.json](../bench/bus-native-optimized.json). Table joins evaluate the affine part and shared linear factors once on base rows; subsequent rounds fold those compact factor columns. GKR skips constant child pairs and reconstructs the weighted quartic coefficients with fourteen extension products instead of twenty. Full SET and Fibonacci N=1,000/N=50,000 streams, all challenges, private shares and terminal openings match Rust.
+
+| Workload | Span | Baseline Lean instructions | Optimized Lean instructions | Rust instructions | Ratio | Reduction |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| N=1,000 | Prove bus | 8,614,863,660 | 5,229,763,745 | 94,164,991 | 55.54× | 39.3% |
+| N=1,000 | Bus GKR | 6,569,763,619 | 3,184,630,481 | 50,682,037 | 62.84× | 51.5% |
+| N=1,000 | Prove constraints | 1,335,502,325 | 424,270,956 | 8,221,799 | 51.60× | 68.2% |
+| N=50,000 | Prove bus | 38,444,283,981 | 26,516,266,714 | 556,386,363 | 47.66× | 31.0% |
+| N=50,000 | Bus GKR | 24,202,101,421 | 12,273,935,168 | 279,558,316 | 43.90× | 49.3% |
+| N=50,000 | Prove constraints | 23,750,243,535 | 7,439,180,441 | 124,251,810 | 59.87× | 68.7% |
+
+`GroupedRefinement.lean` proves source factoring, affine right-factor bounds, mixed base-row joining, preservation of all factor columns through high-variable folds, and equality of each complete weighted compact round with the original quadratic form. `weightedQuarticTail_eq` and `pairTail_eq` prove both GKR arithmetic optimizations exactly in the word carrier, so the retained quartic accumulator theorem applies. The full library, tests and bus namespace axiom audit pass with warnings treated as errors. These improvements leave the five-times target open. Packed factor storage, machine-size row loops, shared preparation for terminal openings, and the complete GKR/table/logical-input completeness invariants remain work.

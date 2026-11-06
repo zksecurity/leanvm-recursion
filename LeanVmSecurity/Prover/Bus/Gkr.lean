@@ -52,16 +52,69 @@ def quarticTail (a da b db c dc d dd : Scalar) : Vector Scalar 4 :=
     add (add (mul l0 r2) (mul l1 r1)) (mul l2 r0),
     add (mul l1 r2) (mul l2 r1), mul l2 r2]
 
+/-- Weighted quartic coefficients using endpoint reconstruction and fourteen products. -/
+def weightedQuarticTail (w a da b db c dc d dd : Scalar) : Vector Scalar 4 :=
+  let a := mul w a
+  let da := mul w da
+  let l0 := mul a b
+  let l2 := mul da db
+  let lAtOne := mul (add a da) (add b db)
+  let l1 := add (add lAtOne l0) l2
+  let r0 := mul c d
+  let r2 := mul dc dd
+  let rAtOne := mul (add c dc) (add d dd)
+  let r1 := add (add rAtOne r0) r2
+  let c0 := mul l0 r0
+  let c4 := mul l2 r2
+  let middle := mul l1 r1
+  let atOne := mul lAtOne rAtOne
+  let c2 := add (add (add (mul (add l0 l2) (add r0 r2)) c0) c4) middle
+  let c3 := add (add (mul (add l1 l2) (add r1 r2)) middle) c4
+  #v[add (add (add (add atOne c0) c2) c3) c4, c2, c3, c4]
+
+/-- Endpoint reconstruction preserves every equality-weighted positive coefficient. -/
+theorem weightedQuarticTail_eq (w a da b db c dc d dd : Scalar) (i : Fin 4) :
+    (weightedQuarticTail w a da b db c dc d dd)[i] =
+      mul w (quarticTail a da b db c dc d dd)[i] := by
+  apply BF64.WordExt3.toField_injective
+  fin_cases i <;>
+    simp only [weightedQuarticTail, quarticTail, quadratic, Vector.getElem_mk,
+      List.getElem_toArray, List.getElem_cons_zero, List.getElem_cons_succ, Fin.getElem_fin,
+      mul, add, BF64.WordExt3.toField_mul, BF64.WordExt3.toField_add] <;>
+    ring_nf <;>
+    simp only [CharTwo.ofNat_eq_mod (R := LeanVmSecurity.Field.E)] <;> norm_num
+
+/-- Constant child pairs have zero positive-degree coefficients and need no products. -/
+def pairTail (w a ah b bh c ch d dh : Scalar) : Vector Scalar 4 :=
+  if equal a ah && equal b bh && equal c ch && equal d dh then #v[zero, zero, zero, zero]
+  else weightedQuarticTail w a (add a ah) b (add b bh) c (add c ch) d (add d dh)
+
+/-- Skipping constant child pairs preserves all four weighted coefficients. -/
+theorem pairTail_eq (w a ah b bh c ch d dh : Scalar) (i : Fin 4) :
+    (pairTail w a ah b bh c ch d dh)[i] =
+      mul w (quarticTail a (add a ah) b (add b bh) c (add c ch) d (add d dh))[i] := by
+  unfold pairTail
+  split
+  · rename_i h
+    simp only [Bool.and_eq_true, equal_iff] at h
+    apply BF64.WordExt3.toField_injective
+    rcases h with ⟨⟨⟨ha, hb⟩, hc⟩, hd⟩
+    fin_cases i <;>
+      simp only [quarticTail, quadratic, Vector.getElem_mk, List.getElem_toArray,
+        List.getElem_cons_zero, List.getElem_cons_succ, Fin.getElem_fin, mul, add,
+        BF64.WordExt3.toField_mul, BF64.WordExt3.toField_add, zero_toField,
+        ha, hb, hc, hd, CharTwo.add_self_eq_zero, mul_zero, zero_mul]
+  · exact weightedQuarticTail_eq ..
+
 /-- A side's normalized quartic tail, weighted only on the still-free suffix. -/
 def roundTail (values equality : Array Scalar) : Vector Scalar 4 := Id.run do
   let mut coeffs := #v[zero, zero, zero, zero]
   for i in [0:equality.size] do
     let lo := fun child => values[8 * i + child]?.getD one
     let hi := fun child => values[8 * i + 4 + child]?.getD one
-    let tail := quarticTail (lo 0) (add (lo 0) (hi 0))
-      (lo 1) (add (lo 1) (hi 1)) (lo 2) (add (lo 2) (hi 2))
-      (lo 3) (add (lo 3) (hi 3))
-    coeffs := Vector.ofFn fun c => add coeffs[c] (mul equality[i]! tail[c])
+    let tail := pairTail equality[i]! (lo 0) (hi 0) (lo 1) (hi 1)
+      (lo 2) (hi 2) (lo 3) (hi 3)
+    coeffs := Vector.ofFn fun c => add coeffs[c] tail[c]
   return coeffs
 
 /-- Fold the parent coordinate of four interleaved child tables. -/

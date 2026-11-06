@@ -114,7 +114,7 @@ def profileTables (prog : Semantics.Program) (input : Input prog) (bus : Result)
     IO (TableResult × Writer) := do
   let (xi, sampled) := writer.sample
   let mut writer := sampled
-  let forms ← counter.run "xi-batching" fun _ => tableForms bus xi
+  let forms ← counter.run "xi-batching" fun _ => (tableForms bus xi).map Grouped.ofForm
   let n := (List.ofFn input.layout.height).foldl max 0
   let mut states : Vector (Option (Array (Array Scalar))) 6 := Vector.replicate 6 none
   let mut weights : Vector Scalar 6 := Vector.replicate 6 one
@@ -127,9 +127,9 @@ def profileTables (prog : Semantics.Program) (input : Input prog) (bus : Result)
       if m < input.layout.height t then
         let rows ← match states[t] with
           | some rows => pure rows
-          | none => counter.run "table-join" fun _ => (input.rows[t]).map fun row => row.map base
+          | none => counter.run "table-join" fun _ => (forms[t]).join input.rows[t]
         states := states.set t (some rows)
-        let coefficients ← counter.run "table-summands" fun _ => tableRound forms[t] rows equality
+        let coefficients ← counter.run "table-summands" fun _ => (forms[t]).round rows equality
         p := Vector.ofFn fun c => add p[c] (mul weights[t] coefficients[c])
     writer := writer.writeAll (compressedCubic bus.gkr.point[m]! p).toArray
     let (r, sampled) := writer.sample
