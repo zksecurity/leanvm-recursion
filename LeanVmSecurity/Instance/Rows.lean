@@ -107,15 +107,18 @@ def opcodeTable : Opcode → Fin 6
 /-- Memory's three limbs are the three independently stacked physical columns. -/
 def memoryRows (prog : Program) (layout : Layout)
     (q : Whir.Table K (stackVars prog layout)) : Array (Vector K 3) :=
+  let columns : Vector (Vector K (2 ^ layout.memoryLog)) 3 :=
+    Vector.ofFn fun limb => readPiece prog layout q (.memory limb)
   Array.ofFn fun row : Fin (2 ^ layout.memoryLog) =>
-    Vector.ofFn fun limb => (readPiece prog layout q (.memory limb))[row.val]
+    Vector.ofFn fun limb => (columns[limb.val])[row.val]
 
 /-- The execution data names exactly the physical three-limb memory array. -/
 def proverData (prog : Program) (layout : Layout)
-    (q : Whir.Table K (stackVars prog layout)) : ProverData K where
-  tables name width := if h : name = memDataName ∧ width = 3 then
-    h.2.symm ▸ memoryRows prog layout q else #[]
-  publicInput := #[]
+    (q : Whir.Table K (stackVars prog layout)) : ProverData K :=
+  let memory := memoryRows prog layout q
+  { tables name width := if h : name = memDataName ∧ width = 3 then
+      h.2.symm ▸ memory else #[]
+    publicInput := #[] }
 
 /-- The memory accessor reads exactly the physical memory array. -/
 @[simp] theorem memRows_proverData (prog : Program) (layout : Layout)

@@ -5,6 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import LeanVmSecurity.Pcs.Radius
+public import LeanVmSecurity.Pcs.FastEncoding
 public import CompPoly.Bivariate.GuruswamiSudan.Executable
 public import CompPoly.Fields.Binary.BF64.GuruswamiSudan
 public import CompPoly.Bivariate.GuruswamiSudan.Parameters.Production
@@ -104,12 +105,29 @@ def agreementCount {vars lanes : ℕ} (enc : Whir.Encoding K vars) (phi : K →+
     (word : Whir.Word S lanes (2 ^ (vars + enc.rate))) (f : Whir.Table S (lanes + vars)) : ℕ :=
   (Finset.univ.filter fun x => word x = enc.interleave phi f x).card
 
+/-- Count simultaneous agreements using whole encoded rows within the butterfly domain. -/
+def candidateAgreementCount (phi : K →+* S) (vars rate lanes : ℕ) (h : vars + rate ≤ 64)
+    (word : Whir.Word S lanes (2 ^ (vars + rate))) (f : Whir.Table S (lanes + vars)) : ℕ :=
+  let encoded := if fast : vars + rate < 64 then interleaveFast phi vars rate lanes fast f
+    else (encoding vars rate h).interleave phi f
+  (Finset.univ.filter fun x => word x = encoded x).card
+
+omit [BEq S] [LawfulBEq S] in
+/-- Whole-row comparison counts exactly the specification's agreeing columns. -/
+theorem candidateAgreementCount_eq [Fintype S] [Algebra (ZMod 2) S]
+    (phi : K →+* S) (vars rate lanes : ℕ) (h : vars + rate ≤ 64)
+    (word : Whir.Word S lanes (2 ^ (vars + rate))) (f : Whir.Table S (lanes + vars)) :
+    candidateAgreementCount phi vars rate lanes h word f =
+      agreementCount (encoding vars rate h) phi word f := by
+  unfold candidateAgreementCount
+  split_ifs <;> simp only [interleaveFast_correct, agreementCount]
+
 /-- The certified scalar product, filtered at the exact simultaneous-column cutoff. -/
 def gsListDecoder (phi : K →+* S) (vars rate lanes : ℕ) (h : vars + rate ≤ 64)
     (ctx : GSFilteredCoreContext S) (cutoff : ℕ) :
     Whir.ListDecoder (E := S) (encoding vars rate h) lanes :=
   ⟨fun word => ((rowProduct (gsRowCandidates phi vars rate h ctx cutoff word)).filter
-    (fun f => decide (cutoff ≤ agreementCount (encoding vars rate h) phi word f))).dedup⟩
+    (fun f => decide (cutoff ≤ candidateAgreementCount phi vars rate lanes h word f))).dedup⟩
 
 omit [Field S] [BEq S] [LawfulBEq S] [DecidableEq S] in
 /-- Every full message whose rows occur in their candidate lists occurs in the product. -/
@@ -159,12 +177,13 @@ theorem degreeLtBool_iff (p : CPolynomial S) (k : ℕ) :
     CPolynomial.mem_degreeLT, ← CPolynomial.degree_toPoly]
 
 /-- The simultaneous integer filter makes every returned message close at its cutoff. -/
-theorem gsListDecoder_sound (phi : K →+* S) (vars rate lanes : ℕ) (h : vars + rate ≤ 64)
+theorem gsListDecoder_sound [Fintype S] [Algebra (ZMod 2) S] (phi : K →+* S) (vars rate lanes : ℕ) (h : vars + rate ≤ 64)
     (ctx : GSFilteredCoreContext S) (cutoff : ℕ)
     (word : Whir.Word S lanes (2 ^ (vars + rate))) (f : Whir.Table S (lanes + vars))
     (hf : f ∈ (gsListDecoder phi vars rate lanes h ctx cutoff).decode word) :
-    cutoff ≤ agreementCount (encoding vars rate h) phi word f :=
-  of_decide_eq_true ((List.mem_filter.mp (List.mem_dedup.mp hf)).2)
+    cutoff ≤ agreementCount (encoding vars rate h) phi word f := by
+  have check := of_decide_eq_true ((List.mem_filter.mp (List.mem_dedup.mp hf)).2)
+  simpa only [candidateAgreementCount_eq] using check
 
 /-- Finite-table equality removes duplicates constructively. -/
 theorem gsListDecoder_nodup (phi : K →+* S) (vars rate lanes : ℕ) (h : vars + rate ≤ 64)
@@ -274,7 +293,7 @@ theorem agreementCount_le_rowAgreementCount (phi : K →+* S) {vars lanes : ℕ}
   exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, congrFun (Finset.mem_filter.mp hx).2 row⟩
 
 /-- Scalar coverage and the simultaneous filter give exact interleaved membership. -/
-theorem gsListDecoder_mem_iff (phi : K →+* S) (vars rate lanes : ℕ) (h : vars + rate ≤ 64)
+theorem gsListDecoder_mem_iff [Fintype S] [Algebra (ZMod 2) S] (phi : K →+* S) (vars rate lanes : ℕ) (h : vars + rate ≤ 64)
     (ctx : GSFilteredCoreContext S) (cutoff : ℕ)
     (coverage : GsRowCoverage phi vars rate lanes h ctx cutoff)
     (word : Whir.Word S lanes (2 ^ (vars + rate))) (f : Whir.Table S (lanes + vars)) :
@@ -291,7 +310,7 @@ theorem gsListDecoder_mem_iff (phi : K →+* S) (vars rate lanes : ℕ) (h : var
         (close.trans (agreementCount_le_rowAgreementCount phi (encoding vars rate h) word f row))
     exact List.mem_dedup.mpr (List.mem_filter.mpr
       ⟨mem_rowProduct_of_rows (vars := vars) (lanes := lanes)
-        (gsRowCandidates phi vars rate h ctx cutoff word) f rows, decide_eq_true close⟩)
+        (gsRowCandidates phi vars rate h ctx cutoff word) f rows, decide_eq_true (by simpa only [candidateAgreementCount_eq] using close)⟩)
 
 /-- Exact agreement cutoff at an analytical radius; the real parameter is proof-only. -/
 def CutoffCorrect (vars rate cutoff : ℕ) (gamma : ℝ) : Prop :=

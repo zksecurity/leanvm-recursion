@@ -6,7 +6,7 @@ module
 
 public import LeanVmSecurity.Instance.Bounds
 public import LeanVmSecurity.Instance.Ring
-public import LeanVmSecurity.Instance.Semantics
+public import LeanVmSecurity.Instance.Cached
 public import LeanVmSecurity.Instance.Schedule
 public import LeanVmSecurity.Compose.Certificate
 public import LeanVmSecurity.Compose.Coordinates
@@ -28,17 +28,17 @@ open Interaction Interaction.Oracle Interaction.Oracle.Security OracleComp
 /-- The concrete aligned physical stack discharges every logical, packing and semantic obligation. -/
 def stackLayout (prog : Program) (layout : Layout) (valid : layout.Valid) :
     Compose.StackLayout prog layout (stackVars prog layout) (packs layout) where
-  interpret := interpret prog layout
+  interpret := interpretShared prog layout
   ring := ring prog layout
   bits := bits prog layout
   columnClaim := columnClaim prog layout
   keccakHeight := keccak_height layout
-  fits := interpret_fits prog layout valid
-  column_correct := column_correct prog layout valid
-  virtual_correct := virtual_correct prog layout
+  fits := by simpa only [interpretShared_eq] using interpret_fits prog layout valid
+  column_correct := by simpa only [interpretShared_eq] using column_correct prog layout valid
+  virtual_correct := by simpa only [interpretShared_eq] using virtual_correct prog layout
   slices_correct := slices_correct prog layout
   packed_correct := packed_correct prog layout
-  keccak_semantics := keccak_semantics prog layout
+  keccak_semantics := by simpa only [interpretShared_eq] using keccak_semantics prog layout
 
 /-- Both schedule interfaces read the same initial inverse-rate exponent. -/
 theorem initialRate_scheduleRate : {vars : ℕ} → (schedule : Whir.Schedule K vars) →

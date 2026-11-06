@@ -404,7 +404,8 @@ theorem leafAgreement {prog : Semantics.Program} {input : Semantics.PublicInput}
     merkleLeaves params A X ⟨index, h⟩ c else fun _ => []) query
   rw [dite_eq_left shapeBound]
   change tree.openedLeaves query = merkleLeaves params A X slot c query
-  unfold merkleLeaves
+  rw [merkleLeaves_eq]
+  dsimp only
   rw [← height, ← row, ← leaf]
   exact per
 

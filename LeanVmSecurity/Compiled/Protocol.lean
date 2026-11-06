@@ -311,8 +311,23 @@ def merkleLeaves {prog : Semantics.Program} {input : Semantics.PublicInput} {M p
     (X : ExtractorMap Coins (List K) Commit.Digest)
     (slot : Fin (treeShapes params.schedule params.initialRowWords).length) (c : Coins) : ℕ → List K :=
   let shape := (treeShapes params.schedule params.initialRowWords)[slot]
-  extractedLeaves Commit.hashLeaf Commit.compress [] shape.1 0 (fun _ => false)
+  let extracted := extractedLeaves Commit.hashLeaf Commit.compress [] shape.1 0 (fun _ => false)
     (Commit.mixedAdversary shape.1 shape.2.1 shape.2.2 (merkleAdversary params A slot)) X c
+  let leaves := Array.ofFn fun i : Fin (2 ^ shape.1) => extracted i.val
+  fun i => if h : i < 2 ^ shape.1 then leaves[i]'(by simpa only [leaves, Array.size_ofFn] using h) else extracted i
+
+/-- Materializing the bounded leaf image preserves the exact VCVio extractor at every index. -/
+theorem merkleLeaves_eq {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
+    (params : Compose.Parameters prog input M p) {Coins : Type} (A : Coins → Proof params)
+    (X : ExtractorMap Coins (List K) Commit.Digest)
+    (slot : Fin (treeShapes params.schedule params.initialRowWords).length) (c : Coins) :
+    merkleLeaves params A X slot c =
+      let shape := (treeShapes params.schedule params.initialRowWords)[slot]
+      extractedLeaves Commit.hashLeaf Commit.compress [] shape.1 0 (fun _ => false)
+        (Commit.mixedAdversary shape.1 shape.2.1 shape.2.2 (merkleAdversary params A slot)) X c := by
+  funext i
+  unfold merkleLeaves
+  split_ifs <;> simp only [Array.getElem_ofFn]
 
 /-- Decode each committed word from the top-down Merkle extractor, preserving its occurrence
 index and its base-field or extension-field leaf layout. -/

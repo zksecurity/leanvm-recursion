@@ -158,7 +158,7 @@ theorem memory_limb (prog : Program) (layout : Layout) (valid : layout.Valid)
   have index := imageOf_apply (interpret_fits prog layout valid q).2.1
     ⟨row.val % 2 ^ (imageOf (proverData prog layout q)).1, Nat.mod_lt _ (Nat.two_pow_pos _)⟩
     (v := Vector.ofFn fun j : Fin 3 => (readPiece prog layout q (.memory j))[row.val])
-    (by simp only [interpret, memRows_proverData, memoryRows, hmod, Array.getElem_ofFn])
+    (by simp only [interpret, memRows_proverData, memoryRows, hmod, Array.getElem_ofFn, Vector.getElem_ofFn, Fin.eta]; rfl)
   change (imageOf (proverData prog layout q)).2 _ = _ at index
   rw [index, limb_ofLimbs]
   fin_cases limb <;> simp only [Vector.getElem_ofFn] <;> rfl
