@@ -165,3 +165,16 @@ Memory and bytecode boundary tuples use the same prepared affine evaluator as ta
 | N=50,000 | Prove bus | 18,612,124,818 | 556,381,956 | 33.45× |
 | N=50,000 | Bus GKR | 11,752,009,778 | 279,579,963 | 42.03× |
 | N=50,000 | Prove constraints | 4,711,952,578 | 124,255,083 | 37.92× |
+
+## Packed map preparation
+
+The CompStark pin is `1c464489e2e5ff114e8695f1952bedc565d8e443`. Nibble products are shared while constructing the packed byte maps with bounded machine-size stores. The CompStark performance gate measures 4.37M instructions per prepared extension challenge, compared with 8.27M for the earlier construction. The [single-worker comparison](../bench/bus-native-fast-preparation.json) retains three interleaved repetitions and complete SET/N=1,000/N=50,000 Rust byte checks.
+
+| Workload | Span | Lean instructions | Rust instructions | Ratio |
+| --- | --- | ---: | ---: | ---: |
+| N=1,000 | Prove bus | 4,178,155,804 | 94,167,174 | 44.37× |
+| N=1,000 | Bus GKR | 2,776,074,349 | 50,702,905 | 54.75× |
+| N=1,000 | Prove constraints | 317,506,490 | 8,222,426 | 38.61× |
+| N=50,000 | Prove bus | 17,950,029,008 | 556,350,648 | 32.26× |
+| N=50,000 | Bus GKR | 11,379,695,122 | 279,555,031 | 40.71× |
+| N=50,000 | Prove constraints | 4,502,746,642 | 124,266,205 | 36.23× |
