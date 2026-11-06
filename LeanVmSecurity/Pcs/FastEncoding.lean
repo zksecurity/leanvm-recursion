@@ -27,6 +27,31 @@ theorem encodeArray_correct [Fintype S] [DecidableEq S] [Algebra (ZMod 2) S]
     (h_ℓ_add_R_rate := h) (fun i => f (mask vars i))).trans
       (computableAdditiveNTT_eq_encode phi vars rate h f)) x
 
+/-- Encode on an isomorphic executable field and transport each output coefficient back. -/
+def encodeArrayMapped {T : Type} [Field T] (e : S ≃+* T) (phi : K →+* S)
+    (vars rate : Nat) (h : vars + rate < 64) (f : Whir.Table S vars) : Array S :=
+  (encodeArray (e.toRingHom.comp phi) vars rate h (fun u => e (f u))).map e.symm
+
+/-- Carrier transport preserves every encoded column of the exact specification. -/
+theorem encodeArrayMapped_correct [Fintype S] [Algebra (ZMod 2) S]
+    {T : Type} [Field T] (e : S ≃+* T) (phi : K →+* S)
+    (vars rate : Nat) (h : vars + rate < 64) (f : Whir.Table S vars)
+    (x : Fin (2 ^ (vars + rate))) :
+    (encodeArrayMapped e phi vars rate h f).getD x.val 0 =
+      (encoding vars rate (Nat.le_of_lt h)).encode phi f x := by
+  classical
+  let : Fintype T := Fintype.ofEquiv S e.toEquiv
+  let : Algebra (ZMod 2) T := (e.toRingHom.comp (algebraMap (ZMod 2) S)).toAlgebra
+  have get (a : Array T) (i : Nat) : (a.map e.symm).getD i 0 = e.symm (a.getD i 0) := by
+    simp only [Array.getD_eq_getD_getElem?, Array.getElem?_map]
+    cases a[i]? <;> simp only [Option.map_none, Option.map_some, Option.getD_none,
+      Option.getD_some, map_zero]
+  rw [encodeArrayMapped, get, encodeArray_correct]
+  apply e.injective
+  rw [e.apply_symm_apply]
+  simp only [Whir.Encoding.encode, RingHom.comp_apply, map_sum, map_mul]
+  rfl
+
 /-- Materialize every encoded scalar row once and share it across column comparisons. -/
 @[macro_inline] def interleaveFast (phi : K →+* S) (vars rate lanes : ℕ) (h : vars + rate < 64)
     (f : Whir.Table S (lanes + vars)) : Whir.Word S lanes (2 ^ (vars + rate)) :=

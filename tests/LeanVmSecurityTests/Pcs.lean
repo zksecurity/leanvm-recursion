@@ -75,4 +75,11 @@ def denseConversionPolynomial : CPolynomial E := CPolynomial.ofArray
     denseConversionPolynomial
 #guard extensionGsContext.convert (fun i => ofK (basis i)) 3 (by decide) 0 = Array.replicate 8 0
 
+/-- A dense novel message retains high bits in each cubic-field limb. -/
+def denseConversionMessage : Whir.Table E 3 :=
+  polynomialMessage (algebraMap K E) 3 (by decide) denseConversionPolynomial
+
+#guard extensionGsContext.encode (algebraMap K E) 3 1 (by decide) denseConversionMessage =
+  encodeArray (algebraMap K E) 3 1 (by decide) denseConversionMessage
+
 end LeanVmSecurityTests.Pcs

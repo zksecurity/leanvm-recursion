@@ -53,15 +53,28 @@ structure GsScalarDecoder (S : Type) [Field S] [BEq S] [LawfulBEq S] where
   convert_eq : ∀ {r : Nat} (basis : Fin r → S) (vars : Nat) (h : vars ≤ r) (p : CPolynomial S),
     convert basis vars h p = AdditiveNTT.monomialToNovelArray basis vars h p
 
+  /-- Encode a decoded row using the same executable field carrier. -/
+  encode : (K →+* S) → (vars rate : Nat) → vars + rate < 64 → Whir.Table S vars → Array S
+  /-- The carrier encoder agrees in every valid column with the exact additive code. -/
+  encode_correct : ∀ [Fintype S] [Algebra (ZMod 2) S] (phi : K →+* S)
+    (vars rate : Nat) (h : vars + rate < 64) (f : Whir.Table S vars)
+    (x : Fin (2 ^ (vars + rate))),
+    (encode phi vars rate h f).getD x.val 0 =
+      (encoding vars rate (Nat.le_of_lt h)).encode phi f x
+
 /-- Certified scalar decoding and coefficient conversion through the base word carrier. -/
 def baseGsContext : GsScalarDecoder K :=
   ⟨BF64.decodeScalar, BF64.mem_decodeScalar_iff,
-    mappedNovel BF64.Word.ringEquiv.symm, mappedNovel_eq BF64.Word.ringEquiv.symm⟩
+    mappedNovel BF64.Word.ringEquiv.symm, mappedNovel_eq BF64.Word.ringEquiv.symm,
+    encodeArrayMapped BF64.Word.ringEquiv.symm,
+    by intro _ _; exact encodeArrayMapped_correct BF64.Word.ringEquiv.symm⟩
 
 /-- Certified decoding and coefficient conversion through the cubic word carrier. -/
 def extensionGsContext : GsScalarDecoder E :=
   ⟨BF64.decodeExt3Scalar, BF64.mem_decodeExt3Scalar_iff,
-    mappedNovel BF64.WordExt3.ringEquiv.symm, mappedNovel_eq BF64.WordExt3.ringEquiv.symm⟩
+    mappedNovel BF64.WordExt3.ringEquiv.symm, mappedNovel_eq BF64.WordExt3.ringEquiv.symm,
+    encodeArrayMapped BF64.WordExt3.ringEquiv.symm,
+    by intro _ _; exact encodeArrayMapped_correct BF64.WordExt3.ringEquiv.symm⟩
 
 variable {S : Type} [Field S] [BEq S] [LawfulBEq S] [DecidableEq S]
 
@@ -156,23 +169,42 @@ def agreementCount {vars lanes : ℕ} (enc : Whir.Encoding K vars) (phi : K →+
     (word : Whir.Word S lanes (2 ^ (vars + enc.rate))) (f : Whir.Table S (lanes + vars)) : ℕ :=
   (Finset.univ.filter fun x => word x = enc.interleave phi f x).card
 
+/-- Materialize the carrier-encoded rows once before simultaneous column comparison. -/
+@[macro_inline] def interleaveDecoded (phi : K →+* S) (vars rate lanes : Nat)
+    (h : vars + rate < 64) (ctx : GsScalarDecoder S) (f : Whir.Table S (lanes + vars)) :
+    Whir.Word S lanes (2 ^ (vars + rate)) :=
+  let rows := Vector.ofFn fun i : Fin (2 ^ lanes) =>
+    ctx.encode phi vars rate h (fun v => f (Fin.addCases (mask lanes i) v))
+  fun x row => rows[((cubeEquiv lanes).symm row).val].getD x.val 0
+
+omit [DecidableEq S] in
+/-- Carrier-encoded row images preserve the original interleaved encoding. -/
+theorem interleaveDecoded_correct [Fintype S] [Algebra (ZMod 2) S]
+    (phi : K →+* S) (vars rate lanes : Nat) (h : vars + rate < 64)
+    (ctx : GsScalarDecoder S) (f : Whir.Table S (lanes + vars)) :
+    interleaveDecoded phi vars rate lanes h ctx f =
+      (encoding vars rate (Nat.le_of_lt h)).interleave phi f := by
+  funext x row
+  simp only [interleaveDecoded, Vector.getElem_ofFn, ctx.encode_correct,
+    ← cubeEquiv_apply, Fin.eta, Equiv.apply_symm_apply, Whir.Encoding.interleave]
+
 /-- Count simultaneous agreements using whole encoded rows within the butterfly domain. -/
 def candidateAgreementCount (phi : K →+* S) (vars rate lanes : ℕ) (h : vars + rate ≤ 64)
-    (word : Whir.Word S lanes (2 ^ (vars + rate))) (f : Whir.Table S (lanes + vars)) : ℕ :=
+    (ctx : GsScalarDecoder S) (word : Whir.Word S lanes (2 ^ (vars + rate)))
+    (f : Whir.Table S (lanes + vars)) : ℕ :=
   if fast : vars + rate < 64 then
-    let encoded := interleaveFast phi vars rate lanes fast f
+    let encoded := interleaveDecoded phi vars rate lanes fast ctx f
     (Finset.univ.filter fun x => word x = encoded x).card
   else agreementCount (encoding vars rate h) phi word f
 
-omit [BEq S] [LawfulBEq S] in
 /-- Whole-row comparison counts exactly the specification's agreeing columns. -/
 theorem candidateAgreementCount_eq [Fintype S] [Algebra (ZMod 2) S]
     (phi : K →+* S) (vars rate lanes : ℕ) (h : vars + rate ≤ 64)
-    (word : Whir.Word S lanes (2 ^ (vars + rate))) (f : Whir.Table S (lanes + vars)) :
-    candidateAgreementCount phi vars rate lanes h word f =
+    (ctx : GsScalarDecoder S) (word : Whir.Word S lanes (2 ^ (vars + rate))) (f : Whir.Table S (lanes + vars)) :
+    candidateAgreementCount phi vars rate lanes h ctx word f =
       agreementCount (encoding vars rate h) phi word f := by
   unfold candidateAgreementCount
-  split_ifs <;> simp only [interleaveFast_correct, agreementCount]
+  split_ifs <;> simp only [interleaveDecoded_correct, agreementCount]
 
 /-- The certified scalar product, filtered at the exact simultaneous-column cutoff. -/
 def gsListDecoder (phi : K →+* S) (vars rate lanes : ℕ) (h : vars + rate ≤ 64)
@@ -183,7 +215,7 @@ def gsListDecoder (phi : K →+* S) (vars rate lanes : ℕ) (h : vars + rate ≤
       let product := rowProduct (gsRowCandidates phi vars rate h ctx cutoff word)
       dbgTrace s!"GS interleaving: vars={vars} rate={rate} rows={2 ^ lanes} product={product.length}" fun _ =>
         let result := (product.filter
-          (fun f => decide (cutoff ≤ candidateAgreementCount phi vars rate lanes h word f))).dedup
+          (fun f => decide (cutoff ≤ candidateAgreementCount phi vars rate lanes h ctx word f))).dedup
         dbgTrace s!"GS interleaving: vars={vars} rate={rate} rows={2 ^ lanes} accepted={result.length}" fun _ => result⟩
 
 omit [Field S] [BEq S] [LawfulBEq S] [DecidableEq S] in

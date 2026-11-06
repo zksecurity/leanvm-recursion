@@ -209,6 +209,17 @@ def rebaseTerminalEquiv {state target : KnowledgeState.{w}} :
   | .public _ _, _, _, _, _ => Equiv.refl _
   | .oracle _ _, _, _, _, _ => Equiv.refl _
 
+/-- Root rebasing preserves the terminal carrier as an equality of types. -/
+theorem rebase_terminal_witness {state target : KnowledgeState.{w}} :
+    {tree : Oracle.TypeTree} → (nonempty : tree ≠ .done) →
+    (original : RoundExtractor tree state) → (backward : state.Witness → target.Witness) →
+    (path : tree.ExecutionPath) →
+      ((rebaseExtractor nonempty original backward).terminalState path).Witness =
+        (original.terminalState path).Witness
+  | .done, nonempty, _, _, _ => False.elim (nonempty rfl)
+  | .public _ _, _, _, _, _ => rfl
+  | .oracle _ _, _, _, _, _ => rfl
+
 /-- Identify the tagged terminal carrier with the family of actual component terminal carriers. -/
 def terminalEquiv {I : Type w} (candidates : Finset I) :
     {tree : Oracle.TypeTree} → {states : I → KnowledgeState.{w}} →
@@ -363,6 +374,16 @@ def frameTerminalEquiv (gate : Prop) :
   | .done, _, _, _ => Equiv.refl _
   | .public _ _, _, original, path => frameTerminalEquiv gate (original path.1).2.2 path.2
   | .oracle _ _, _, original, path => frameTerminalEquiv gate (original path.1).2.2 path.2
+
+/-- Framing preserves the terminal carrier as an equality of types. -/
+theorem frame_terminal_witness (gate : Prop) :
+    {tree : Oracle.TypeTree} → {state : KnowledgeState.{w}} →
+    (original : RoundExtractor tree state) → (path : tree.ExecutionPath) →
+    ((frameExtractor gate original).terminalState path).Witness =
+      (original.terminalState path).Witness
+  | .done, _, _, _ => rfl
+  | .public _ _, _, original, path => frame_terminal_witness gate (original path.1).2.2 path.2
+  | .oracle _ _, _, original, path => frame_terminal_witness gate (original path.1).2.2 path.2
 
 /-- The public frame remains a conjunct of the terminal knowledge predicate. -/
 theorem frame_terminal_holds (gate : Prop) :

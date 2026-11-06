@@ -131,6 +131,43 @@ def originalTerminalEquiv {prog : Semantics.Program} {input : Semantics.PublicIn
       params.decoder parts.2))).trans
     (Equiv.cast (level_witness params.schedule (Whir.proximityFamily (algebraMap K E) params.schedule params.security) params.decoders _ _ true parts.2)))))
 
+/-- The composed terminal carrier is the singleton type by proof-only transport. -/
+theorem original_terminal_witness {prog : Semantics.Program} {input : Semantics.PublicInput}
+    {M p : Nat} (params : Compose.Parameters prog input M p)
+    (path : (Compose.protocol params).tree.ExecutionPath) :
+    ((Compose.certificate params).extractor.terminalState path).Witness = PUnit.{1} := by
+  rw [Compose.certificate_extractor]
+  let parts := Compose.executionParts params path
+  let out := (Compose.outerMaps params.stack input).output parts.1
+  exact (congrArg KnowledgeState.Witness
+    (ListLift.append_terminalState (Compose.outerExtractor params path.1)
+      (fun _ => (Whir.opening E params.schedule).tree)
+      (fun outer => Compose.openingRoundExtractor params path.1 outer) path.2)).trans
+    ((ListLift.rebase_terminal_witness (target :=
+      (Compose.outerExtractor params path.1).terminalState parts.1)
+      (Compose.opening_ne_done params.schedule) (Compose.framedWhirExtractor params path.1 out)
+      (fun q => (Compose.outerTerminalMap params path.1 parts.1).symm (q, q)) parts.2).trans
+    ((ListLift.frame_terminal_witness _
+      (Whir.openingExtractor (algebraMap K E) params.schedule
+        (Whir.proximityFamily (algebraMap K E) params.schedule params.security)
+        (Whir.openingState (algebraMap K E) params.schedule params.security path.1
+          (out.claims params.stack input)).holds params.decoders path.1
+        (out.claims params.stack input) params.decoder) parts.2).trans
+    ((congrArg KnowledgeState.Witness (Whir.openingExtractor_terminalState
+      (algebraMap K E) params.schedule params.security params.decoders path.1
+      (out.claims params.stack input) params.decoder parts.2)).trans
+    (level_witness params.schedule
+      (Whir.proximityFamily (algebraMap K E) params.schedule params.security)
+      params.decoders _ _ true parts.2))))
+
+/-- The compiled terminal carrier is the singleton type independently of acceptance. -/
+theorem terminal_witness {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : Nat}
+    (params : Compose.Parameters prog input M p)
+    (path : (presentation params).protocol.tree.ExecutionPath) :
+    ((certificate params).extractor.terminalState path).Witness = PUnit.{1} := by
+  rw [certificate, Presentation.certificate, Presentation.terminalState_eq]
+  exact original_terminal_witness params _
+
 /-- The composed existential terminal predicate is exactly the public verifier predicate. -/
 theorem original_terminal_iff {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
     (params : Compose.Parameters prog input M p) (path : (Compose.protocol params).tree.ExecutionPath) :
@@ -203,9 +240,7 @@ def terminalForPath {prog : Semantics.Program} {input : Semantics.PublicInput} {
     (params : Compose.Parameters prog input M p)
     (path : (presentation params).protocol.tree.ExecutionPath) :
     ((certificate params).extractor.terminalState path).Witness :=
-  cast (congrArg KnowledgeState.Witness
-    ((presentation params).terminalState_eq (Compose.certificate params).extractor path).symm)
-    ((originalTerminalEquiv params _).symm PUnit.unit)
+  cast (terminal_witness params path).symm PUnit.unit
 
 /-- Construct the singleton terminal inhabitant independently of its knowledge predicate. -/
 def terminalWitness {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
