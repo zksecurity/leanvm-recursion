@@ -158,7 +158,7 @@ theorem JohnsonChoice.decoder_correct {S : Type} [Field S] [BEq S] [LawfulBEq S]
     [DecidableEq S] [Fintype S] [Algebra (ZMod 2) S]
     {vars rate : ℕ} (choice : JohnsonChoice vars rate) (hv : 2 ≤ vars) (hr : 0 < rate)
     (hd : vars + rate ≤ 64) (phi : K →+* S)
-    (ctx : CompPoly.GuruswamiSudan.GSFilteredCoreContext S) (lanes : ℕ) :
+    (ctx : Pcs.GsScalarDecoder S) (lanes : ℕ) :
     (Pcs.gsListDecoder phi vars rate lanes hd ctx
       (Pcs.agreementCutoff (2 ^ vars) (2 ^ (vars + rate)) choice.m)).Correct phi
       (Whir.radius (Pcs.encoding vars rate hd) choice.security)
