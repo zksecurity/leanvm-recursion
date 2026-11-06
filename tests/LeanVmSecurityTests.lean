@@ -15,6 +15,7 @@ public import LeanVmSecurityTests.Axioms
 public import LeanVmSecurityTests.Wire
 public import LeanVmSecurityTests.Signatures
 public import LeanVmSecurityTests.Pcs
+public import LeanVmSecurityTests.Recovery
 meta import LeanVmSecurity
 
 /-!
