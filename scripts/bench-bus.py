@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import time
 
@@ -13,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def main():
+    output, = sys.argv[1:]
     os.chdir(ROOT)
     for name in ['bus-reference', 'witness-reference']:
         if not Path(f'.lake/{name}').exists():
@@ -24,7 +26,7 @@ def main():
     subprocess.run(['.lake/bus-reference', '.lake/bus-workloads', 'fibonacci-50000'], check=True,
         env=dict(os.environ, LEANVM_NUM_THREADS='1'))
     subprocess.run(['.lake/build/bin/busTests', 'set', 'fibonacci', 'fibonacci-50000'], check=True)
-    sources = sorted([*(p for p in Path('LeanVmSecurity/Prover/Bus').rglob('*.lean') if p.name not in ['Honest.lean', 'Tree.lean']),
+    sources = sorted([*(p for p in Path('LeanVmSecurity/Prover/Bus').rglob('*.lean') if p.name not in ['Honest.lean', 'Tree.lean', 'GroupedRefinement.lean']),
         Path('bench/Bus.lean'), Path('tests/LeanVmSecurityTests/ProverBus.lean'),
         Path('LeanVmSecurity/Arithmetization/Tables/Deref.lean'), Path('lake-manifest.json')])
     digest = hashlib.sha256()
@@ -38,7 +40,7 @@ def main():
             for repetition in range(3):
                 for name in ['fibonacci', 'fibonacci-50000']:
                     for phase in ['bus', 'gkr', 'constraints']:
-                        for engine, threads in [('lean', 1), ('rust', 1), ('lean', 16), ('rust', 16)]:
+                        for engine, threads in [('lean', 1), ('rust', 1)]:
                             ctl, ack = scratch / 'control', scratch / 'ack'
                             for fifo in [ctl, ack]:
                                 fifo.unlink(missing_ok=True)
@@ -84,10 +86,10 @@ def main():
         cpu=Path('/proc/cpuinfo').read_text().split('model name')[1].split('\n')[0].strip(' :\t'),
         rustc=subprocess.check_output(['rustc', '--version'], text=True).strip(),
         lean_toolchain=Path('lean-toolchain').read_text().strip(),
-        affinity='CPU 5 at one thread; host scheduler at 16 threads',
+        affinity='CPU 5; one worker for both engines',
         setup='bytecode decode, execution, logical rows, statement seed and commitment prefix excluded',
         correctness='native complete transcript bytes; Rust all exported binary buffers', records=records)
-    Path('bench/bus-native.json').write_text(json.dumps(report, indent=2) + '\n')
+    Path(output).write_text(json.dumps(report, indent=2) + '\n')
 
 
 if __name__ == '__main__':
