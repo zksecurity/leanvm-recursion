@@ -330,7 +330,7 @@ theorem roundTail_as_fold (values equality : Array Scalar) :
           (lo 1) (add (lo 1) (hi 1)) (lo 2) (add (lo 2) (hi 2))
           (lo 3) (add (lo 3) (hi 3))
         Vector.ofFn fun c => add coeffs[c] (mul equality[i]! tail[c])) #v[zero,zero,zero,zero] := by
-  simp only [roundTail, pairTail_eq, Std.Legacy.Range.forIn_eq_forIn_range', Std.Legacy.Range.size,
+  simp only [roundTail, roundTailWith, addTail_eq, pairTail_eq, Std.Legacy.Range.forIn_eq_forIn_range', Std.Legacy.Range.size,
     Nat.sub_zero, Nat.add_sub_cancel, Nat.div_one,
     List.forIn_pure_yield_eq_foldl, pure_bind, Id.run_pure,
     ← List.range_eq_range']

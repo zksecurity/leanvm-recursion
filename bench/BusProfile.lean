@@ -83,13 +83,15 @@ def profileGkr (depth : Nat) (leaves : Vector (Array Scalar) 3) (writer : Writer
       point := #[r]
       layer := layer - 1
     else
-      let mut children : Vector (Array Scalar) 3 := Vector.ofFn fun s =>
+      let childArrays := Vector.ofFn fun s : Fin 3 =>
         let explicit := (levels[s])[layer - 2]!
         explicit ++ Array.replicate (4 * 2 ^ roundCount - explicit.size) one
+      let mut children ← IO.ofExcept (← counter.run "gkr-pack" fun _ => childArrays.mapM ScalarBuffer.ofArray)
       let mut roundPoint := #[]
       for round in [0:roundCount] do
         let equality ← counter.run "gkr-equality" fun _ => equalityTable (point.extract (round + 1) point.size)
-        let messages ← counter.run "gkr-messages" fun _ => children.map fun tree => roundTail tree equality
+        let equality ← IO.ofExcept (← counter.run "gkr-pack" fun _ => ScalarBuffer.ofArray equality)
+        let messages ← counter.run "gkr-messages" fun _ => children.map fun tree => roundTailPacked tree equality
         let coeffs := Array.ofFn fun c : Fin 4 =>
           add (messages[0])[c] (mul lambda (add (messages[1])[c] (mul lambda (messages[2])[c])))
         writer := writer.writeAll coeffs
@@ -97,13 +99,13 @@ def profileGkr (depth : Nat) (leaves : Vector (Array Scalar) 3) (writer : Writer
         writer := sampled
         roundPoint := roundPoint.push r
         let shared ← counter.run "gkr-prepare" fun _ => CompStark.Sumcheck.prepare r
-        children ← counter.run "gkr-folds" fun _ => children.map fun tree => foldChildren tree shared
-      for tail in children do writer := writer.writeAll tail
+        children ← counter.run "gkr-folds" fun _ => children.map fun tree => tree.foldChildren shared
+      for tail in children do writer := writer.writeAll tail.toArray
       let (low, sampled) := writer.sample
       let (high, sampled) := sampled.sample
       writer := sampled
       values := Vector.ofFn fun s =>
-        let tail := children[s]
+        let tail := children[s].toArray
         interpolate (interpolate tail[0]! tail[1]! low) (interpolate tail[2]! tail[3]! low) high
       point := #[low, high] ++ roundPoint
       layer := layer - 2

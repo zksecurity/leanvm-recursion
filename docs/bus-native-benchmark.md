@@ -191,3 +191,16 @@ The word equality, weighted quartic and constant-pair dispatch kernels inline in
 | N=50,000 | Prove bus | 17,893,894,851 | 556,413,740 | 32.16× |
 | N=50,000 | Bus GKR | 11,323,428,383 | 279,570,376 | 40.50× |
 | N=50,000 | Prove constraints | 4,502,741,911 | 124,257,893 | 36.24× |
+
+## Packed GKR descent
+
+GKR children remain in three packed word planes throughout each layer. Machine-indexed quartic accumulation and packed shared-challenge folds have exact array-equivalence proofs. Packing occurs once per layer, with equality weights packed separately each round; only terminal tails are unpacked. The [single-worker comparison](../bench/bus-packed-gkr.json) retains three interleaved repetitions and complete SET/N=1,000/N=50,000 Rust byte checks.
+
+| Workload | Span | Lean instructions | Rust instructions | Ratio |
+| --- | --- | ---: | ---: | ---: |
+| N=1,000 | Prove bus | 3,810,569,002 | 94,173,468 | 40.46× |
+| N=1,000 | Bus GKR | 2,407,837,587 | 50,678,481 | 47.51× |
+| N=1,000 | Prove constraints | 317,513,409 | 8,223,463 | 38.61× |
+| N=50,000 | Prove bus | 16,455,198,050 | 556,410,996 | 29.57× |
+| N=50,000 | Bus GKR | 9,883,732,175 | 279,573,329 | 35.35× |
+| N=50,000 | Prove constraints | 4,504,865,440 | 124,253,045 | 36.26× |

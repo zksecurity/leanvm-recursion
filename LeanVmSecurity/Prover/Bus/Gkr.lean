@@ -5,7 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 
-public import LeanVmSecurity.Prover.Bus.Scalar
+public import LeanVmSecurity.Prover.Bus.Packed
 
 /-! The three product trees and their common radix-four GKR descent. -/
 
@@ -106,16 +106,125 @@ theorem pairTail_eq (w a ah b bh c ch d dh : Scalar) (i : Fin 4) :
         ha, hb, hc, hd, CharTwo.add_self_eq_zero, mul_zero, zero_mul]
   · exact weightedQuarticTail_eq ..
 
-/-- A side's normalized quartic tail, weighted only on the still-free suffix. -/
-def roundTail (values equality : Array Scalar) : Vector Scalar 4 := Id.run do
+/-- Add four transmitted coefficients without allocating an index closure. -/
+@[inline] def addTail (a b : Vector Scalar 4) : Vector Scalar 4 :=
+  #v[add a[0] b[0], add a[1] b[1], add a[2] b[2], add a[3] b[3]]
+/-- Explicit coefficient addition agrees with pointwise vector addition. -/
+theorem addTail_eq (a b : Vector Scalar 4) : addTail a b = Vector.ofFn (fun c => add a[c] b[c]) := by
+  apply Vector.ext
+  intro c hc
+  have he : c < 4 := by simpa only [Vector.size] using hc
+  interval_cases c <;> rfl
+
+/-- Ordered array accumulation of a row-local quartic coefficient kernel. -/
+@[specialize] def roundTailWith (f : Scalar → Scalar → Scalar → Scalar → Scalar → Scalar → Scalar → Scalar → Scalar → Vector Scalar 4)
+    (values equality : Array Scalar) : Vector Scalar 4 := Id.run do
   let mut coeffs := #v[zero, zero, zero, zero]
   for i in [0:equality.size] do
     let lo := fun child => values[8 * i + child]?.getD one
     let hi := fun child => values[8 * i + 4 + child]?.getD one
-    let tail := pairTail equality[i]! (lo 0) (hi 0) (lo 1) (hi 1)
+    let tail := f equality[i]! (lo 0) (hi 0) (lo 1) (hi 1)
       (lo 2) (hi 2) (lo 3) (hi 3)
-    coeffs := Vector.ofFn fun c => add coeffs[c] tail[c]
+    coeffs := addTail coeffs tail
   return coeffs
+
+/-- A side's normalized quartic tail, weighted only on the still-free suffix. -/
+def roundTail (values equality : Array Scalar) : Vector Scalar 4 := roundTailWith pairTail values equality
+
+/-- Packed normalized quartic accumulation with a shared equality table. -/
+@[specialize] def roundTailPackedWith (f : Scalar → Scalar → Scalar → Scalar → Scalar → Scalar → Scalar → Scalar → Scalar → Vector Scalar 4)
+    (values equality : ScalarBuffer) : Vector Scalar 4 :=
+  CompStark.Sumcheck.indexFold equality.length.toUSize (fun i coeffs =>
+    let tail := f (equality.getD i zero)
+      (values.getD (8 * i) one) (values.getD (8 * i + 4) one)
+      (values.getD (8 * i + 1) one) (values.getD (8 * i + 5) one)
+      (values.getD (8 * i + 2) one) (values.getD (8 * i + 6) one)
+      (values.getD (8 * i + 3) one) (values.getD (8 * i + 7) one)
+    addTail coeffs tail) 0 #v[zero, zero, zero, zero]
+
+/-- The packed quartic accumulator agrees with the complete scalar-array kernel. -/
+theorem roundTailPackedWith_eq (f : Scalar → Scalar → Scalar → Scalar → Scalar → Scalar → Scalar → Scalar → Scalar → Vector Scalar 4)
+    (values equality : ScalarBuffer) :
+    roundTailPackedWith f values equality = roundTailWith f values.toArray equality.toArray := by
+  have hlen : equality.length.toUSize.toNat = equality.length :=
+    USize.toNat_ofNat_of_lt' (by have := equality.bounded; omega)
+  simp only [roundTailPackedWith, CompStark.Sumcheck.indexFold_zero, hlen,
+    roundTailWith, ScalarBuffer.size_toArray, Std.Legacy.Range.forIn_eq_forIn_range',
+    Std.Legacy.Range.size, Nat.sub_zero, Nat.add_sub_cancel, Nat.div_one,
+    List.forIn_pure_yield_eq_foldl, pure_bind, Id.run_pure, ← List.range_eq_range']
+  have step (i : Nat) (hi : i < equality.length) (coeffs : Vector Scalar 4) :
+      let u := i.toUSize
+      let tail := f (equality.getD u zero)
+        (values.getD (8 * u) one) (values.getD (8 * u + 4) one)
+        (values.getD (8 * u + 1) one) (values.getD (8 * u + 5) one)
+        (values.getD (8 * u + 2) one) (values.getD (8 * u + 6) one)
+        (values.getD (8 * u + 3) one) (values.getD (8 * u + 7) one)
+      addTail coeffs tail =
+      let lo := fun child => values.toArray[8 * i + child]?.getD one
+      let high := fun child => values.toArray[8 * i + 4 + child]?.getD one
+      let tail := f equality.toArray[i]! (lo 0) (high 0)
+        (lo 1) (high 1) (lo 2) (high 2) (lo 3) (high 3)
+      addTail coeffs tail := by
+    have hu : i.toUSize.toNat = i := USize.toNat_ofNat_of_lt' (by have := equality.bounded; omega)
+    have huhi : i.toUSize.toNat < equality.length := by rw [hu]; exact hi
+    have hw : equality.getD i.toUSize zero = equality.toArray[i]! := by
+      rw [ScalarBuffer.getD_refines, hu,
+        Array.getElem?_eq_getElem (by simpa only [ScalarBuffer.size_toArray] using hi)]
+      exact (getElem!_pos equality.toArray i (by simpa only [ScalarBuffer.size_toArray] using hi)).symm
+    have hv (c : Fin 8) : values.getD (8 * i.toUSize + c.val.toUSize) one =
+        (values.toArray[8 * i + c.val]?).getD one := by
+      rw [ScalarBuffer.getD_refines, childOffset equality.length equality.bounded i.toUSize huhi c, hu]
+    have hz : values.getD (8 * i.toUSize) one = (values.toArray[8 * i]?).getD one := by
+      have hz := hv 0
+      change values.getD (8 * i.toUSize + 0) one = (values.toArray[8 * i + 0]?).getD one at hz
+      simpa only [USize.add_zero, Nat.add_zero] using hz
+    have hv1 : values.getD (8 * i.toUSize + 1) one =
+        (values.toArray[8 * i + 1]?).getD one := hv 1
+    have hv2 : values.getD (8 * i.toUSize + 2) one =
+        (values.toArray[8 * i + 2]?).getD one := hv 2
+    have hv3 : values.getD (8 * i.toUSize + 3) one =
+        (values.toArray[8 * i + 3]?).getD one := hv 3
+    have hv4 : values.getD (8 * i.toUSize + 4) one =
+        (values.toArray[8 * i + 4]?).getD one := hv 4
+    have hv5 : values.getD (8 * i.toUSize + 5) one =
+        (values.toArray[8 * i + 5]?).getD one := hv 5
+    have hv6 : values.getD (8 * i.toUSize + 6) one =
+        (values.toArray[8 * i + 6]?).getD one := hv 6
+    have hv7 : values.getD (8 * i.toUSize + 7) one =
+        (values.toArray[8 * i + 7]?).getD one := hv 7
+    dsimp only
+    rw [hw, hz, hv1, hv2, hv3, hv4, hv5, hv6, hv7]
+    simp only [Nat.add_assoc, Nat.reduceAdd, Nat.add_zero]
+  have aux (indices : List Nat) (h : ∀ i ∈ indices, i < equality.length)
+      (coeffs : Vector Scalar 4) :
+      indices.foldl (fun coeffs i =>
+        let tail := f (equality.getD i.toUSize zero)
+          (values.getD (8 * i.toUSize) one) (values.getD (8 * i.toUSize + 4) one)
+          (values.getD (8 * i.toUSize + 1) one) (values.getD (8 * i.toUSize + 5) one)
+          (values.getD (8 * i.toUSize + 2) one) (values.getD (8 * i.toUSize + 6) one)
+          (values.getD (8 * i.toUSize + 3) one) (values.getD (8 * i.toUSize + 7) one)
+        addTail coeffs tail) coeffs =
+      indices.foldl (fun coeffs i =>
+        let lo := fun child => values.toArray[8 * i + child]?.getD one
+        let high := fun child => values.toArray[8 * i + 4 + child]?.getD one
+        let tail := f equality.toArray[i]! (lo 0) (high 0)
+          (lo 1) (high 1) (lo 2) (high 2) (lo 3) (high 3)
+        addTail coeffs tail) coeffs := by
+    induction indices generalizing coeffs with
+    | nil => rfl
+    | cons i rest ih =>
+      rw [List.foldl_cons, List.foldl_cons, step i (h i (List.mem_cons_self ..)) coeffs]
+      exact ih (fun j hj => h j (List.mem_cons_of_mem _ hj)) _
+  exact aux _ (fun i hi => List.mem_range.mp hi) _
+
+/-- Packed normalized quartic accumulation with a shared equality table. -/
+def roundTailPacked (values equality : ScalarBuffer) : Vector Scalar 4 :=
+  roundTailPackedWith pairTail values equality
+
+/-- Packed normalized messages equal the scalar-array reference at every input shape. -/
+theorem roundTailPacked_eq (values equality : ScalarBuffer) :
+    roundTailPacked values equality = roundTail values.toArray equality.toArray :=
+  roundTailPackedWith_eq pairTail values equality
 
 /-- Fold the parent coordinate of four interleaved child tables. -/
 def foldChildren (values : Array Scalar) (r : CompStark.Sumcheck.Prepared) : Array Scalar :=
@@ -158,13 +267,13 @@ def proveGkr (depth : Nat) (leaves : Vector (Array Scalar) 3) (writer : Writer) 
       point := #[r]
       layer := layer - 1
     else
-      let mut children : Vector (Array Scalar) 3 := Vector.ofFn fun s =>
+      let mut children ← (Vector.ofFn fun s : Fin 3 =>
         let explicit := (levels[s])[layer - 2]!
-        explicit ++ Array.replicate (4 * 2 ^ roundCount - explicit.size) one
+        explicit ++ Array.replicate (4 * 2 ^ roundCount - explicit.size) one).mapM ScalarBuffer.ofArray
       let mut roundPoint := #[]
       for round in [0:roundCount] do
-        let equality := equalityTable (point.extract (round + 1) point.size)
-        let messages := children.map fun tree => roundTail tree equality
+        let equality ← ScalarBuffer.ofArray (equalityTable (point.extract (round + 1) point.size))
+        let messages := children.map fun tree => roundTailPacked tree equality
         let coeffs := Array.ofFn fun c : Fin 4 =>
           add (messages[0])[c] (mul lambda (add (messages[1])[c] (mul lambda (messages[2])[c])))
         writer := writer.writeAll coeffs
@@ -172,13 +281,13 @@ def proveGkr (depth : Nat) (leaves : Vector (Array Scalar) 3) (writer : Writer) 
         writer := sampled
         roundPoint := roundPoint.push r
         let shared := CompStark.Sumcheck.prepare r
-        children := children.map fun tree => foldChildren tree shared
-      for tail in children do writer := writer.writeAll tail
+        children := children.map fun tree => tree.foldChildren shared
+      for tail in children do writer := writer.writeAll tail.toArray
       let (low, sampled) := writer.sample
       let (high, sampled) := sampled.sample
       writer := sampled
       values := Vector.ofFn fun s =>
-        let tail := children[s]
+        let tail := children[s].toArray
         interpolate (interpolate tail[0]! tail[1]! low) (interpolate tail[2]! tail[3]! low) high
       point := #[low, high] ++ roundPoint
       layer := layer - 2
