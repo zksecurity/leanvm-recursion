@@ -190,4 +190,26 @@ def corruptionRegression : IO Unit := do
 
 #eval corruptionRegression
 
+/-- Outer terminal transports preserve the retained table on the complete production path. -/
+def retainedCarrierWith {prog : Program} {input : PublicInput} {M p : Nat}
+    (params : Compose.Parameters prog input M p) : IO Unit := do
+  let proofBytes ← IO.FS.readBinFile "tests/fixtures/wire/proof.bin"
+  let bytecode ← IO.FS.readBinFile "tests/fixtures/wire/bytecode.bin"
+  let inputBytes ← IO.FS.readBinFile "tests/fixtures/wire/public_input.bin"
+  let setup := setupData params
+  let some proof := parse setup proofBytes | throw (IO.userError "honest carrier parse failed")
+  let body := (compiled setup bytecode (statementInput inputBytes) proof).2
+  let path := (Compiled.presentation params).openedPath body.1 body.2
+  let parts := Compose.splitPath (Compose.outerProtocol prog params.layout p)
+    (Whir.opening E params.schedule) path.2
+  let maps := Compose.outerMaps params.stack input
+  let fixed : Whir.Table K M := fun _ => K.ofBits 7
+  let carrier := (maps.terminal fixed).witnessEquiv parts.1
+  let result := carrier (carrier.symm fixed)
+  unless result (fun _ => false) == K.ofBits 7 do
+    throw (IO.userError "retained outer carrier changed")
+
+/-- Exercise the production fixture's retained transports without decoding its committed words. -/
+def retainedCarrierRegression : IO Unit := retainedCarrierWith params
+
 end LeanVmSecurityTests.Wire

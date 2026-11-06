@@ -465,6 +465,31 @@ def retainedTerminalEquiv {W : Type} : {tree : Oracle.TypeTree} → (labels : La
   | .public _ _, labels, path => retainedTerminalEquiv (labels.2 path.1) path.2
   | .oracle _ _, labels, path => retainedTerminalEquiv (labels.2 path.1) path.2
 
+/-- Every terminal retained carrier is the original carrier, independently of its predicates. -/
+theorem retained_terminal_witness {W : Type} : {tree : Oracle.TypeTree} →
+    (labels : Labels W tree) → (path : tree.ExecutionPath) →
+    ((retained labels).terminalState path).Witness = W
+  | .done, _, _ => rfl
+  | .public _ _, labels, path => retained_terminal_witness (labels.2 path.1) path.2
+  | .oracle _ _, labels, path => retained_terminal_witness (labels.2 path.1) path.2
+
+/-- Identify retained carriers by a proof-only cast without evaluating prefix predicates. -/
+def retainedTerminalCast {W : Type} {tree : Oracle.TypeTree} (labels : Labels W tree)
+    (path : tree.ExecutionPath) : ((retained labels).terminalState path).Witness ≃ W :=
+  Equiv.cast (retained_terminal_witness labels path)
+
+/-- The cast implements the exact retained terminal equivalence. -/
+@[csimp] theorem retainedTerminalEquiv_code : @retainedTerminalEquiv = @retainedTerminalCast := by
+  funext W tree
+  induction tree with
+  | done => rfl
+  | «public» M next ih =>
+    funext labels path
+    exact congrFun (congrFun (ih path.1) (labels.2 path.1)) path.2
+  | «oracle» M next ih =>
+    funext labels path
+    exact congrFun (congrFun ih (labels.2 path.1)) path.2
+
 /-- The retained terminal predicate is the predicate selected by the actual path. -/
 theorem retained_terminal_holds {W : Type} : {tree : Oracle.TypeTree} →
     (labels : Labels W tree) → (path : tree.ExecutionPath) →

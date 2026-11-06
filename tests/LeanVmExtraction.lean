@@ -100,6 +100,7 @@ def hex (digest : Commit.Digest) : String :=
 /-- Run the exact theorem extractor and compare every recovered artifact with the source run. -/
 def runWith {prog : Program} {input : PublicInput} {M p : Nat}
     (params : Compose.Parameters prog input M p) : IO Unit := do
+  timed "retained outer carrier transports" fun _ => retainedCarrierWith params
   let (proofBytes, inputBytes, bytecode, body) ← timed "parse" fun _ => do
     let proofBytes ← IO.FS.readBinFile "tests/fixtures/wire/proof.bin"
     let inputBytes ← IO.FS.readBinFile "tests/fixtures/wire/public_input.bin"
