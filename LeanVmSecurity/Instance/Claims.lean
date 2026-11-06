@@ -21,7 +21,6 @@ namespace LeanVmSecurity.Instance
 open LeanVmSecurity.Field LeanVmSecurity.Semantics LeanVmSecurity.Arithmetization
 open LeanVmSecurity.Protocol
 
-noncomputable section
 
 /-- Height of a logical column, including the five boundary columns. -/
 def columnHeight (prog : Program) (layout : Layout) : ColumnId → ℕ
@@ -263,5 +262,4 @@ theorem virtual_correct (prog : Program) (layout : Layout)
   simp only [Nat.add_sub_cancel_left, laneValue_ofK]
   rfl
 
-end
 end LeanVmSecurity.Instance

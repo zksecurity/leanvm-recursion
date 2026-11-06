@@ -24,7 +24,6 @@ namespace LeanVmSecurity.Instance
 open LeanVmSecurity.Field LeanVmSecurity.Semantics LeanVmSecurity.Arithmetization LeanVmSecurity.Protocol
 open Interaction Interaction.Oracle Interaction.Oracle.Security OracleComp
 
-noncomputable section
 
 /-- The concrete aligned physical stack discharges every logical, packing and semantic obligation. -/
 def stackLayout (prog : Program) (layout : Layout) (valid : layout.Valid) :
@@ -59,11 +58,13 @@ def parameters (layout : Layout) (prog : Program) (input : PublicInput)
       placed := (blocks prog layout).total
       placed_le := blocks_fit prog layout
       schedule := certified.schedule
-      security := certified.security
+      johnson := certified.johnson
       valid := certified.valid
       initialRate_le := ?_
       decoder := certified.decoder
-      correct := certified.correct }
+      correct := certified.correct
+      decoders := certified.decoders
+      familyCorrect := certified.familyCorrect }
   rw [initialRate_scheduleRate, certified.headRate]
   exact hrate.2
 
@@ -83,7 +84,7 @@ theorem parameters_queries (layout : Layout) (prog : Program) (input : PublicInp
       productionQueries ⟨rate - 1, by omega⟩ ⟨stackVars prog layout - 15, by omega⟩ :=
   productionSchedule_queries choices (stackVars prog layout) rate hstack hrate
 
-/-- Knowledge soundness for leanVM's concrete stack, ladder and classical decoder under the checked production setup caps. -/
+/-- Knowledge soundness for leanVM's concrete stack, ladder and certified GS decoders under the checked production setup caps. -/
 theorem knowledgeSoundness (layout : Layout) (prog : Program) (input : PublicInput)
     (valid : layout.Valid) (rate : ℕ) (hrate : 1 ≤ rate ∧ rate ≤ 4)
     (hstack : 15 ≤ stackVars prog layout ∧ stackVars prog layout ≤ 28)
@@ -110,5 +111,4 @@ theorem extracted_execution (layout : Layout) (prog : Program) (input : PublicIn
           path witness)).execution trace :=
   Compose.extracted_execution (parameters layout prog input valid rate hrate hstack choices) bytecode path witness terminal good
 
-end
 end LeanVmSecurity.Instance

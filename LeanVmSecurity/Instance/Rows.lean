@@ -20,7 +20,6 @@ namespace LeanVmSecurity.Instance
 open LeanVmSecurity.Field LeanVmSecurity.Semantics LeanVmSecurity.Arithmetization
 open LeanVmSecurity.Protocol
 
-noncomputable section
 
 /-- Pack dimension of the announced Keccak table. -/
 def packs (layout : Layout) : ℕ := layout.height 5 - 4
@@ -169,5 +168,4 @@ theorem interpret_fits (prog : Program) (layout : Layout) (h : layout.Valid)
       obtain ⟨i, rfl⟩ := List.mem_ofFn.mp member
       exact Array.size_ofFn
 
-end
 end LeanVmSecurity.Instance

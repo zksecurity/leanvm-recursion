@@ -19,7 +19,6 @@ namespace LeanVmSecurity.Instance
 open LeanVmSecurity.Field LeanVmSecurity.Semantics LeanVmSecurity.Protocol
 open CompPoly CMlPolynomialEval
 
-noncomputable section
 
 /-- Interpret a numeric vector as a Boolean-function table, without changing bit order. -/
 def vectorTable {F : Type} {n : ℕ} (table : Vector F (2 ^ n)) : Whir.Table F n :=
@@ -49,7 +48,7 @@ theorem whir_gkr_mle {n : ℕ} (table : Fin (2 ^ n) → E) (point : Fin n → E)
   intro i _
   rw [Equiv.symm_apply_apply]
   simp only [Whir.eqWeight, Keccak.Gkr.eqWeight,
-    Pcs.cubeEquiv, Equiv.ofBijective_apply, Pcs.mask]
+    Pcs.cubeEquiv_apply, Pcs.mask]
 
 /-- Dimension identity for the committed packed Keccak piece. -/
 theorem packed_height (prog : Program) (layout : Layout) :
@@ -161,5 +160,4 @@ theorem packed_correct (prog : Program) (layout : Layout)
   intro i _
   simp only [bits, slotWord_decompose, wordBits_laneValue]
 
-end
 end LeanVmSecurity.Instance
