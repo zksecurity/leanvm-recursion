@@ -102,3 +102,19 @@ The single-worker optimized report is [bus-native-optimized.json](../bench/bus-n
 | N=50,000 | Prove constraints | 23,750,243,535 | 7,439,180,441 | 124,251,810 | 59.87× | 68.7% |
 
 `GroupedRefinement.lean` proves source factoring, affine right-factor bounds, mixed base-row joining, preservation of all factor columns through high-variable folds, and equality of each complete weighted compact round with the original quadratic form. `weightedQuarticTail_eq` and `pairTail_eq` prove both GKR arithmetic optimizations exactly in the word carrier, so the retained quartic accumulator theorem applies. The full library, tests and bus namespace axiom audit pass with warnings treated as errors. These improvements leave the five-times target open. Packed factor storage, machine-size row loops, shared preparation for terminal openings, and the complete GKR/table/logical-input completeness invariants remain work.
+
+The [optimized marked replay](../bench/bus-profile-optimized.json) identifies the next costs. Its complete output and every challenge match Rust after every replay.
+
+| Kernel | Baseline instructions | Optimized instructions |
+| --- | ---: | ---: |
+| fingerprinting | 6,360,136,521 | 6,360,148,900 |
+| gkr-messages | 17,717,082,378 | 6,264,869,053 |
+| gkr-prepare | 1,202,793,582 | 725,018,425 |
+| gkr-folds | 2,716,760,719 | 2,716,827,888 |
+| table-join | 97,010,752 | 2,605,611,005 |
+| table-summands | 19,981,737,710 | 1,689,159,339 |
+| table-prepare | 237,598,824 | 143,217,833 |
+| table-folds | 899,569,172 | 525,329,966 |
+| table-openings | 2,155,468,967 | 2,156,129,166 |
+
+Grouping moves row-local expression work into the join: joining plus all summand rounds uses 4.29 billion instructions, down from 20.08 billion. Terminal openings still use 2.16 billion. The GKR message kernel uses 6.26 billion, down from 17.72 billion, while its folds still use 2.72 billion.
