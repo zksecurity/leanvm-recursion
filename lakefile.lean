@@ -13,7 +13,7 @@ require Arklib from git "https://github.com/mitschabaude-bot/ArkLib.git" @
 require VCVio from git "https://github.com/mitschabaude-bot/VCVio.git" @
   "c6dd01ec9d3eaf767452adfb445a9b905d406845"
 require CompPoly from git "https://github.com/mitschabaude-bot/CompPoly.git" @
-  "6db6756f8fc4df67b40960961d37fc4a3ebc6e0e"
+  "42eceff17dd6d4b9be2858c07d17fb812acec06b"
 require Clean from git "https://github.com/Verified-zkEVM/clean.git" @ "2ca265f5c402d71911e4a2c865ea29c8e03fbef2"
 
 -- Mathlib is last so that its shared dependencies take precedence.

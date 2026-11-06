@@ -5,6 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import LeanVmSecurity.Pcs.Basis
+public import CompPoly.Fields.Binary.BF64.WordField
 public import LeanVmSecurity.Keccak.Gkr.Executable
 
 /-! Shared sparse tensor weights for physical opening claims. -/
@@ -15,34 +16,14 @@ set_option backward.isDefEq.respectTransparency false
 namespace LeanVmSecurity.Pcs
 open LeanVmSecurity.Field
 
-/-- Base-field products retain zero and unit factors directly. -/
-def sparseBaseMul (a b : K) : K :=
-  if a = 0 then 0 else if b = 0 then 0 else if a = 1 then b else if b = 1 then a else a * b
-
-/-- The base-field shortcuts preserve multiplication. -/
-theorem sparseBaseMul_eq (a b : K) : sparseBaseMul a b = a * b := by
-  unfold sparseBaseMul
-  split_ifs <;> simp_all only [zero_mul, mul_zero, one_mul, mul_one]
-
-/-- Multiply extension limbs directly with the defining cubic reduction. -/
+/-- Multiply extension words through the certified six-product machine-word kernel. -/
 def mulLimbs (a b : E) : E :=
-  let p00 := sparseBaseMul (a.limb 0) (b.limb 0)
-  let p01 := sparseBaseMul (a.limb 0) (b.limb 1)
-  let p02 := sparseBaseMul (a.limb 0) (b.limb 2)
-  let p10 := sparseBaseMul (a.limb 1) (b.limb 0)
-  let p11 := sparseBaseMul (a.limb 1) (b.limb 1)
-  let p12 := sparseBaseMul (a.limb 1) (b.limb 2)
-  let p20 := sparseBaseMul (a.limb 2) (b.limb 0)
-  let p21 := sparseBaseMul (a.limb 2) (b.limb 1)
-  let p22 := sparseBaseMul (a.limb 2) (b.limb 2)
-  E.ofLimbs (p00 + p12 + p21) (p01 + p10 + p12 + p21 + p22) (p02 + p11 + p20 + p22)
+  BF64.WordExt3.toField (BF64.WordExt3.mul (BF64.WordExt3.ofField a) (BF64.WordExt3.ofField b))
 
-/-- Direct cubic reduction agrees with the extension field's multiplication. -/
+/-- The machine-word cubic product agrees with the extension field's multiplication. -/
 theorem mulLimbs_eq (a b : E) : mulLimbs a b = a * b := by
-  simp only [mulLimbs, sparseBaseMul_eq]
-  exact (mul_limbs (a.limb 0) (a.limb 1) (a.limb 2)
-    (b.limb 0) (b.limb 1) (b.limb 2)).symm.trans
-      (congrArg₂ (fun x y : E => x * y) (ofLimbs_limb a) (ofLimbs_limb b))
+  rw [mulLimbs, BF64.WordExt3.toField_mul, BF64.WordExt3.toField_ofField,
+    BF64.WordExt3.toField_ofField]
 
 /-- Multiply scalar weights while retaining shared zero and unit values. -/
 def sparseMul (a b : E) : E :=
@@ -111,20 +92,38 @@ theorem sparseSum_eq (values : List E) : sparseSum values = values.sum := by
     simp only [sparseSum, List.foldr_cons, sparseAdd_eq, List.sum_cons] at *
     rw [ih]
 
-/-- Materialize a linear combination after sharing every input tensor. -/
+/-- Accumulate tensor images while retaining only the current term and the running image. -/
+def tensorCombinationImage {n : Nat} (terms : List (E × (Fin n → E))) : Vector E (2 ^ n) :=
+  terms.foldr (fun term accumulated =>
+    let weights := sparseCubeWeights term.2
+    Vector.ofFn fun i => sparseAdd (sparseMul term.1 weights[i]) accumulated[i])
+    (Vector.replicate (2 ^ n) 0)
+
+/-- The accumulated image equals the specified pointwise linear combination. -/
+theorem tensorCombinationImage_get {n : Nat} (terms : List (E × (Fin n → E)))
+    (i : Fin (2 ^ n)) :
+    (tensorCombinationImage terms)[i] =
+      (terms.map fun term => term.1 * Whir.eqWeight term.2 (mask n i)).sum := by
+  have lookup (point : Fin n → E) : (sparseCubeWeights point)[i] = Whir.eqWeight point (mask n i) := by
+    simpa only [cachedEqWeight, Equiv.symm_apply_apply, ← cubeEquiv_apply] using
+      congrFun (cachedEqWeight_eq point) (cubeEquiv n i)
+  induction terms with
+  | nil => simp only [tensorCombinationImage, List.foldr_nil, Fin.getElem_fin, Vector.getElem_replicate, List.map_nil, List.sum_nil]
+  | cons term terms ih =>
+    simp only [tensorCombinationImage, List.foldr_cons, Fin.getElem_fin, Vector.getElem_ofFn,
+      sparseAdd_eq, sparseMul_eq, List.map_cons, List.sum_cons]
+    simpa only [tensorCombinationImage, Fin.getElem_fin, sparseAdd_eq, sparseMul_eq] using
+      congrArg₂ (fun x y : E => term.1 * x + y) (lookup term.2) ih
+
+/-- Materialize the combined tensor once before repeated Boolean-coordinate lookups. -/
 @[macro_inline] def tensorCombination {n : Nat} (terms : List (E × (Fin n → E))) : Whir.Table E n :=
-  let images := terms.map fun term => (term.1, sparseCubeWeights term.2)
-  let image := Vector.ofFn fun i : Fin (2 ^ n) =>
-    sparseSum (images.map fun term => sparseMul term.1 term.2[i])
+  let image := tensorCombinationImage terms
   fun u => image[(cubeEquiv n).symm u]
 
 /-- Shared sparse combinations preserve the specified linear combination. -/
 theorem tensorCombination_eq {n : Nat} (terms : List (E × (Fin n → E))) (u : Whir.Cube n) :
     tensorCombination terms u = (terms.map fun term => term.1 * Whir.eqWeight term.2 u).sum := by
-  have lookup (point : Fin n → E) :
-      (sparseCubeWeights point)[((cubeEquiv n).symm u).val] = Whir.eqWeight point u :=
-    congrFun (cachedEqWeight_eq point) u
-  simp only [tensorCombination, Fin.getElem_fin, Vector.getElem_ofFn, sparseSum_eq,
-    List.map_map, Function.comp_def, sparseMul_eq, lookup]
+  simp only [tensorCombination, tensorCombinationImage_get, ← cubeEquiv_apply,
+    Equiv.apply_symm_apply]
 
 end LeanVmSecurity.Pcs

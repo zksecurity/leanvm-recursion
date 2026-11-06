@@ -46,6 +46,14 @@ def constantWordE : Whir.Word E 0 8 := fun _ _ => 1
 #guard ((gsListDecoder (algebraMap K E) 2 1 0 (by decide) extensionGsContext 7).decode
   constantWordE).map (fun f => (List.finRange 4).map (fun i => f (mask 2 i))) = [[1, 0, 0, 0]]
 
+/-- Four distinguishable scalar rows exercise ordered parallel row collection. -/
+def distinctConstantRows : Whir.Word K 2 8 := fun _ row =>
+  K.ofBits (((cubeEquiv 2).symm row).val + 1)
+
+#guard ((gsListDecoder (RingHom.id K) 2 1 2 (by decide) baseGsContext 7).decode
+  distinctConstantRows).map (fun f => (List.finRange 16).map (fun i => f (mask 4 i))) =
+    [(List.finRange 16).map fun i => if i.val < 4 then K.ofBits (i.val + 1) else 0]
+
 /-- Small executable GS extraction, including the initial claim-dependent selection. -/
 def initialExtractionSmoke (claimed : E) : List K :=
   let decoder := gsListDecoder (RingHom.id K) 2 1 0 (by decide) baseGsContext 7

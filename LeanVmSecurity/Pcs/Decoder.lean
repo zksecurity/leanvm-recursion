@@ -36,15 +36,24 @@ set_option maxHeartbeats 800000
 open LeanVmSecurity.Field CompPoly CompPoly.GuruswamiSudan Polynomial Module
 namespace LeanVmSecurity.Pcs
 
-/-- Certified structured interpolation and deterministic binary-trace roots over K. -/
-def baseGsContext : GSFilteredCoreContext K :=
-  filteredCoreContextOfInterpRootContexts (BF64.structuredInterpolationContext K)
-    (rothRuckensteinRootContext K BF64.fieldRootContext)
+/-- Executable scalar decoding with exact coverage at certified finite parameters. -/
+structure GsScalarDecoder (S : Type) [Field S] [BEq S] [LawfulBEq S] where
+  /-- Decode the packed received row at the exact integer mismatch radius. -/
+  decode : Nat → Nat → GSReceivedWord S → Array (CPolynomial S)
+  /-- Every returned polynomial and every nearby degree-bounded polynomial coincide. -/
+  mem_iff : ∀ {k radius : Nat} (word : GSReceivedWord S) {params : GSExecParams},
+    finiteGSParamSelector.choose k word.length radius = some params →
+    DistinctXCoordinates word.points → ∀ p : CPolynomial S,
+      p ∈ (decode k radius word).toList ↔
+        degreeLt p k ∧ candidateMismatchCount word.points p ≤ radius
 
-/-- Certified structured interpolation and deterministic binary-trace roots over E. -/
-def extensionGsContext : GSFilteredCoreContext E :=
-  filteredCoreContextOfInterpRootContexts (BF64.structuredInterpolationContext E)
-    (rothRuckensteinRootContext E BF64.ext3FieldRootContext)
+/-- Certified scalar decoding through the isomorphic base-field word carrier. -/
+def baseGsContext : GsScalarDecoder K :=
+  ⟨BF64.decodeScalar, BF64.mem_decodeScalar_iff⟩
+
+/-- Certified scalar decoding through the isomorphic cubic word carrier. -/
+def extensionGsContext : GsScalarDecoder E :=
+  ⟨BF64.decodeExt3Scalar, BF64.mem_decodeExt3Scalar_iff⟩
 
 variable {S : Type} [Field S] [BEq S] [LawfulBEq S] [DecidableEq S]
 
@@ -76,11 +85,11 @@ theorem coefficientPolynomial_polynomialMessage [Fintype S] [Algebra (ZMod 2) S]
 
 /-- Scalar GS outputs converted to novel coefficients with an executable degree check. -/
 def gsRowCandidates (phi : K →+* S) (vars rate : ℕ) (h : vars + rate ≤ 64)
-    (ctx : GSFilteredCoreContext S) (cutoff : ℕ) {lanes : ℕ}
+    (ctx : GsScalarDecoder S) (cutoff : ℕ) {lanes : ℕ}
     (word : Whir.Word S lanes (2 ^ (vars + rate))) (row : Whir.Cube lanes) :
     List (Whir.Table S vars) :=
   dbgTrace s!"GS scalar: vars={vars} rate={rate} lanes={lanes} row={((cubeEquiv lanes).symm row).val}: start" fun _ =>
-    let decoded := decode ctx finiteGSParamSelector (2 ^ vars) (2 ^ (vars + rate) - cutoff)
+    let decoded := ctx.decode (2 ^ vars) (2 ^ (vars + rate) - cutoff)
       (gsReceivedWord phi (encoding vars rate h) word row)
     dbgTrace s!"GS scalar: vars={vars} rate={rate} lanes={lanes} row={((cubeEquiv lanes).symm row).val} candidates={decoded.size}" fun _ =>
       decoded.toList.filterMap fun p =>
@@ -103,6 +112,23 @@ def rowProduct {vars lanes : ℕ}
     List (Whir.Table S (lanes + vars)) :=
   (List.pi (List.finRange (2 ^ lanes)) (fun i => rows (mask lanes i))).map fun tuple =>
     joinRows (fun i => tuple i (List.mem_finRange i))
+
+/-- Decode disjoint rows as Lean tasks and retain their numeric order in the product. -/
+@[macro_inline] def rowProductParallel {vars lanes : Nat}
+    (rows : Whir.Cube lanes → List (Whir.Table S vars)) :
+    List (Whir.Table S (lanes + vars)) :=
+  let jobs := Array.ofFn fun i : Fin (2 ^ lanes) => Task.spawn fun _ => rows (mask lanes i)
+  let lists := jobs.map Task.get
+  (List.pi (List.finRange (2 ^ lanes)) (fun i => lists[i.val]'(by
+    simp only [lists, jobs, Array.size_map, Array.size_ofFn]
+    exact i.isLt))).map fun tuple =>
+    joinRows (fun i => tuple i (List.mem_finRange i))
+
+/-- Parallel row evaluation preserves the exact ordered Cartesian product. -/
+@[csimp] theorem rowProduct_code : @rowProduct = @rowProductParallel := by
+  funext S vars lanes rows
+  simp only [rowProduct, rowProductParallel, Array.getElem_map, Array.getElem_ofFn]
+  rfl
 
 /-- Number of columns agreeing in every interleaved row. -/
 def agreementCount {vars lanes : ℕ} (enc : Whir.Encoding K vars) (phi : K →+* S)
@@ -129,7 +155,7 @@ theorem candidateAgreementCount_eq [Fintype S] [Algebra (ZMod 2) S]
 
 /-- The certified scalar product, filtered at the exact simultaneous-column cutoff. -/
 def gsListDecoder (phi : K →+* S) (vars rate lanes : ℕ) (h : vars + rate ≤ 64)
-    (ctx : GSFilteredCoreContext S) (cutoff : ℕ) :
+    (ctx : GsScalarDecoder S) (cutoff : ℕ) :
     Whir.ListDecoder (E := S) (encoding vars rate h) lanes :=
   ⟨fun word =>
     dbgTrace s!"GS interleaving: vars={vars} rate={rate} rows={2 ^ lanes}: start" fun _ =>
@@ -188,7 +214,7 @@ theorem degreeLtBool_iff (p : CPolynomial S) (k : ℕ) :
 
 /-- The simultaneous integer filter makes every returned message close at its cutoff. -/
 theorem gsListDecoder_sound [Fintype S] [Algebra (ZMod 2) S] (phi : K →+* S) (vars rate lanes : ℕ) (h : vars + rate ≤ 64)
-    (ctx : GSFilteredCoreContext S) (cutoff : ℕ)
+    (ctx : GsScalarDecoder S) (cutoff : ℕ)
     (word : Whir.Word S lanes (2 ^ (vars + rate))) (f : Whir.Table S (lanes + vars))
     (hf : f ∈ (gsListDecoder phi vars rate lanes h ctx cutoff).decode word) :
     cutoff ≤ agreementCount (encoding vars rate h) phi word f := by
@@ -197,7 +223,7 @@ theorem gsListDecoder_sound [Fintype S] [Algebra (ZMod 2) S] (phi : K →+* S) (
 
 /-- Finite-table equality removes duplicates constructively. -/
 theorem gsListDecoder_nodup (phi : K →+* S) (vars rate lanes : ℕ) (h : vars + rate ≤ 64)
-    (ctx : GSFilteredCoreContext S) (cutoff : ℕ)
+    (ctx : GsScalarDecoder S) (cutoff : ℕ)
     (word : Whir.Word S lanes (2 ^ (vars + rate))) :
     ((gsListDecoder phi vars rate lanes h ctx cutoff).decode word).Nodup :=
   List.nodup_dedup _
@@ -235,7 +261,7 @@ theorem matchingPointCount_eq_card (phi : K →+* S) {vars lanes : ℕ}
 
 /-- Scalar coverage at a natural agreement cutoff on the actual additive encoding. -/
 def GsRowCoverage (phi : K →+* S) (vars rate lanes : ℕ) (h : vars + rate ≤ 64)
-    (ctx : GSFilteredCoreContext S) (cutoff : ℕ) : Prop :=
+    (ctx : GsScalarDecoder S) (cutoff : ℕ) : Prop :=
   ∀ (word : Whir.Word S lanes (2 ^ (vars + rate))) (row : Whir.Cube lanes) f,
     cutoff ≤ rowAgreementCount phi (encoding vars rate h) word row f →
       f ∈ gsRowCandidates phi vars rate h ctx cutoff word row
@@ -243,7 +269,7 @@ def GsRowCoverage (phi : K →+* S) (vars rate lanes : ℕ) (h : vars + rate ≤
 /-- Certified parameter selection supplies scalar coverage without a per-word assumption. -/
 theorem gsRowCoverage_of_selection [Fintype S] [Algebra (ZMod 2) S]
     (phi : K →+* S) (vars rate lanes : ℕ) (h : vars + rate ≤ 64)
-    (ctx : GSFilteredCoreContext S) (cutoff : ℕ) (hcutoff : cutoff ≤ 2 ^ (vars + rate))
+    (ctx : GsScalarDecoder S) (cutoff : ℕ) (hcutoff : cutoff ≤ 2 ^ (vars + rate))
     (params : GSExecParams)
     (selected : finiteGSParamSelector.choose (2 ^ vars) (2 ^ (vars + rate))
       (2 ^ (vars + rate) - cutoff) = some params) :
@@ -277,10 +303,10 @@ theorem gsRowCoverage_of_selection [Fintype S] [Algebra (ZMod 2) S]
     (gsReceivedWord phi (encoding vars rate h) word row).points p
   have length : (gsReceivedWord phi (encoding vars rate h) word row).points.size =
       2 ^ (vars + rate) := Array.size_ofFn
-  have decoded : p ∈ (decode ctx finiteGSParamSelector (2 ^ vars)
+  have decoded : p ∈ (ctx.decode (2 ^ vars)
       (2 ^ (vars + rate) - cutoff)
       (gsReceivedWord phi (encoding vars rate h) word row)).toList := by
-    apply (mem_decode_finiteGSParamSelector_iff ctx
+    apply (ctx.mem_iff
       (gsReceivedWord phi (encoding vars rate h) word row)
       (by rw [gsReceivedWord_length]; exact selected)
       (gsReceivedWord_distinct phi (encoding vars rate h) word row) p).mpr
@@ -304,7 +330,7 @@ theorem agreementCount_le_rowAgreementCount (phi : K →+* S) {vars lanes : ℕ}
 
 /-- Scalar coverage and the simultaneous filter give exact interleaved membership. -/
 theorem gsListDecoder_mem_iff [Fintype S] [Algebra (ZMod 2) S] (phi : K →+* S) (vars rate lanes : ℕ) (h : vars + rate ≤ 64)
-    (ctx : GSFilteredCoreContext S) (cutoff : ℕ)
+    (ctx : GsScalarDecoder S) (cutoff : ℕ)
     (coverage : GsRowCoverage phi vars rate lanes h ctx cutoff)
     (word : Whir.Word S lanes (2 ^ (vars + rate))) (f : Whir.Table S (lanes + vars)) :
     f ∈ (gsListDecoder phi vars rate lanes h ctx cutoff).decode word ↔
@@ -361,7 +387,7 @@ theorem cutoff_iff_close (phi : K →+* S) (vars rate lanes : ℕ) (h : vars + r
 /-- Certified scalar coverage supplies exact WHIR membership and its Johnson list bound. -/
 theorem gsListDecoder_correct [Fintype S] [Algebra (ZMod 2) S]
     (phi : K →+* S) (vars rate lanes : ℕ) (h : vars + rate ≤ 64)
-    (ctx : GSFilteredCoreContext S) (cutoff : ℕ) (hcutoff : cutoff ≤ 2 ^ (vars + rate))
+    (ctx : GsScalarDecoder S) (cutoff : ℕ) (hcutoff : cutoff ≤ 2 ^ (vars + rate))
     (params : GSExecParams)
     (selected : finiteGSParamSelector.choose (2 ^ vars) (2 ^ (vars + rate))
       (2 ^ (vars + rate) - cutoff) = some params)
@@ -392,21 +418,21 @@ theorem gsListDecoder_correct [Fintype S] [Algebra (ZMod 2) S]
 
 /-- Unconditional scalar GS coverage at the initial production parameters. -/
 theorem gsRowCoverage_initial [Fintype S] [Algebra (ZMod 2) S]
-    (phi : K →+* S) (ctx : GSFilteredCoreContext S) (lanes : ℕ) :
+    (phi : K →+* S) (ctx : GsScalarDecoder S) (lanes : ℕ) :
     GsRowCoverage phi 13 1 lanes (by decide) ctx 15447 :=
   gsRowCoverage_of_selection phi 13 1 lanes (by decide) ctx 15447 (by decide) _
     finiteGSParamSelector_initial
 
 /-- Unconditional scalar GS coverage at the middle production parameters. -/
 theorem gsRowCoverage_middle [Fintype S] [Algebra (ZMod 2) S]
-    (phi : K →+* S) (ctx : GSFilteredCoreContext S) (lanes : ℕ) :
+    (phi : K →+* S) (ctx : GsScalarDecoder S) (lanes : ℕ) :
     GsRowCoverage phi 9 4 lanes (by decide) ctx 2728 :=
   gsRowCoverage_of_selection phi 9 4 lanes (by decide) ctx 2728 (by decide) _
     finiteGSParamSelector_middle
 
 /-- Unconditional scalar GS coverage at the final production parameters. -/
 theorem gsRowCoverage_final [Fintype S] [Algebra (ZMod 2) S]
-    (phi : K →+* S) (ctx : GSFilteredCoreContext S) (lanes : ℕ) :
+    (phi : K →+* S) (ctx : GsScalarDecoder S) (lanes : ℕ) :
     GsRowCoverage phi 5 7 lanes (by decide) ctx 476 :=
   gsRowCoverage_of_selection phi 5 7 lanes (by decide) ctx 476 (by decide) _
     finiteGSParamSelector_final
