@@ -340,11 +340,28 @@ def framedWhirExtractor {prog : Program} {input : PublicInput} {M p : ℕ}
     (params : Parameters prog input M p) (word : Whir.oracleMessage K params.schedule)
     (out : OuterOutput p) :=
   ListLift.frameExtractor (publicAccepted params.stack out.1.1.1.2 out.1.2)
+    (Whir.openingExtractor (algebraMap K E) params.schedule
+      (Whir.proximityFamily (algebraMap K E) params.schedule params.security)
+      (Whir.openingState (algebraMap K E) params.schedule params.security word
+        (out.claims params.stack input)).holds
+      params.decoders word (out.claims params.stack input) params.decoder)
+
+/-- WHIR framing with the equal sparse initial candidate selector. -/
+def framedWhirExtractorFast {prog : Program} {input : PublicInput} {M p : ℕ}
+    (params : Parameters prog input M p) (word : Whir.oracleMessage K params.schedule)
+    (out : OuterOutput p) :=
+  ListLift.frameExtractor (publicAccepted params.stack out.1.1.1.2 out.1.2)
     (Pcs.openingExtractorCached (algebraMap K E) params.schedule
       (Whir.proximityFamily (algebraMap K E) params.schedule params.security)
       (Whir.openingState (algebraMap K E) params.schedule params.security word
         (out.claims params.stack input)).holds
       params.decoders word (out.claims params.stack input) params.decoder)
+
+/-- Compiled framing uses the exact sparse selector and preserves the complete suffix. -/
+@[csimp] theorem framedWhirExtractor_code : @framedWhirExtractor = @framedWhirExtractorFast := by
+  funext prog input M p params word out
+  unfold framedWhirExtractor framedWhirExtractorFast
+  rw [Pcs.openingExtractorCached_eq]
 
 /-- A decoded WHIR table supplies its own fixed outer index. -/
 def openingRoundExtractor {prog : Program} {input : PublicInput} {M p : ℕ}
@@ -372,7 +389,6 @@ theorem certificate_extractor {prog : Program} {input : PublicInput} {M p : ℕ}
     (params : Parameters prog input M p) : (certificate params).extractor = extractor params := by
   unfold extractor committedExtractor openingRoundExtractor framedWhirExtractor
     outerTerminalMap outerExtractor taggedOuterExtractor
-  simp only [Pcs.openingExtractorCached_eq]
   rw [outerMaps_eq]
   rfl
 
