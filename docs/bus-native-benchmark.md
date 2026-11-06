@@ -118,3 +118,18 @@ The [optimized marked replay](../bench/bus-profile-optimized.json) identifies th
 | table-openings | 2,155,468,967 | 2,156,129,166 |
 
 Grouping moves row-local expression work into the join: joining plus all summand rounds uses 4.29 billion instructions, down from 20.08 billion. Terminal openings still use 2.16 billion. The GKR message kernel uses 6.26 billion, down from 17.72 billion, while its folds still use 2.72 billion.
+
+## Shared terminal-opening preparation
+
+Terminal columns share one prepared map set per point coordinate. The CompStark pin is `b8db3b822bed89f9e43daa4f5fbb1a1d99c5422d`, whose machine-size map reads passed the full performance gate. Both complete fixture streams and N=50,000 match Rust, including every sampled challenge. The [single-worker report](../bench/bus-native-prepared-openings.json) contains three interleaved repetitions.
+
+| Workload | Span | Lean instructions | Rust instructions | Ratio |
+| --- | --- | ---: | ---: | ---: |
+| N=1,000 | Prove bus | 5,215,086,204 | 94,172,912 | 55.38× |
+| N=1,000 | Bus GKR | 3,169,952,480 | 50,676,016 | 62.55× |
+| N=1,000 | Prove constraints | 452,501,291 | 8,226,928 | 55.00× |
+| N=50,000 | Prove bus | 26,457,622,789 | 556,337,700 | 47.56× |
+| N=50,000 | Bus GKR | 12,215,218,335 | 279,537,374 | 43.70× |
+| N=50,000 | Prove constraints | 6,543,902,450 | 124,252,164 | 52.67× |
+
+Preparation reduces N=50,000 constraint instructions by 12.0% relative to the shared-factor report, but increases N=1,000 by 6.7%. Map construction remains a material fixed cost. The five-times target and the full completeness invariants remain open.
