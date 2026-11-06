@@ -131,7 +131,7 @@ def params : Compose.Parameters program ⟨fun _ => 0⟩ 19 5 := by
 
 /-- Physical column weights, at the fixture's concrete stack width. -/
 def fixtureColumns : ColumnClaim → Whir.Claim E 19 := by
-  exact stack_eq ▸ columnClaim program layout
+  exact stack_eq ▸ columnClaimFast program layout
 
 /-- Packed-region selectors, at the fixture's concrete Keccak and stack widths. -/
 def fixtureLift : (Fin 15 → E) → Fin 19 → E := by

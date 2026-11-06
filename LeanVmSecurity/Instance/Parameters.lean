@@ -31,10 +31,11 @@ def stackLayout (prog : Program) (layout : Layout) (valid : layout.Valid) :
   interpret := interpretShared prog layout
   ring := ring prog layout
   bits := bits prog layout
-  columnClaim := columnClaim prog layout
+  columnClaim := columnClaimFast prog layout
   keccakHeight := keccak_height layout
   fits := by simpa only [interpretShared_eq] using interpret_fits prog layout valid
-  column_correct := by simpa only [interpretShared_eq] using column_correct prog layout valid
+  column_correct := by
+    simpa only [interpretShared_eq, ← columnClaim_code] using column_correct prog layout valid
   virtual_correct := by simpa only [interpretShared_eq] using virtual_correct prog layout
   slices_correct := slices_correct prog layout
   packed_correct := packed_correct prog layout

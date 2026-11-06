@@ -79,7 +79,7 @@ def gkrDecidable {p : ℕ} (x : E) (out : Compose.TableOutput)
     openingsDecidable c t
   unfold Keccak.Gkr.Accepts Keccak.Gkr.claimAt
   simp only [Keccak.Gkr.firstClaim, Keccak.Gkr.outputClaimAt, Compose.outputTable_mle,
-    KeccakRuntime.nextClaim_code]
+    Keccak.Gkr.nextClaim_code]
   infer_instance
 
 /-- All public equations, independent of an extracted candidate. -/
