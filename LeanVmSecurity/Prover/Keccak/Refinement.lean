@@ -5,6 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import LeanVmSecurity.Prover.Keccak.Native
+public import LeanVmSecurity.Prover.Keccak.RmfeProofs
 public import LeanVmSecurity.Prover.Keccak.PackedProofs
 public import LeanVmSecurity.Prover.Keccak.Honest
 public import LeanVmSecurity.Prover.Stack
@@ -49,13 +50,6 @@ theorem sliceBit_chi (a c d : UInt64) (b : Fin 64) :
     BitVec.getLsbD_xor, BitVec.getLsbD_and, BitVec.getLsbD_not, b.isLt]
   cases a.toBitVec.getLsbD b.val <;> cases c.toBitVec.getLsbD b.val <;>
     cases d.toBitVec.getLsbD b.val <;> decide
-
-/-- The word product is the full binary polynomial product of its two low limbs. -/
-theorem binaryProduct_poly (a b : UInt64) :
-    BinaryField.toPoly (binaryProduct a b).toBitVec =
-      BinaryField.toPoly (a.toBitVec.setWidth 32) *
-        BinaryField.toPoly (b.toBitVec.setWidth 32) :=
-  Word.clMul32_poly a b
 
 /-- The packed byte transpose sends each source row bit to its corresponding column. -/
 theorem transposeByte_bit (x : UInt64) (i j : Fin 8) :

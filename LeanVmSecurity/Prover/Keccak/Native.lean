@@ -6,7 +6,7 @@ Adapted from leanEthereum/leanMultisig (Apache-2.0), revision
 module
 
 public import LeanVmSecurity.Prover.Keccak.Kernels
-public import LeanVmSecurity.Prover.Keccak.Packed
+public import LeanVmSecurity.Prover.Keccak.Rmfe
 public import CompStark.Keccak.Duplex
 public import LeanVmSecurity.Field.Basic
 
@@ -58,20 +58,6 @@ def subsets (values : Array W) : Array W := Id.run do
   for value in values do
     out := out ++ out.map (·+value)
   return out
-
-/-- Materialized certified binary embedding columns. -/
-def embeddingColumns : Array Nat := Array.ofFn Embedding.embeddingWords
-
-/-- Binary RMFE lookup table, through the certified embedding columns. -/
-def embeddings : Array UInt64 := Id.run do
-  let mut out : Array UInt64 := #[0]
-  for i in List.finRange 16 do
-    let column := embeddingColumns[i.val]!.toUInt64
-    out := out ++ out.map (· ^^^ column)
-  return out
-
-/-- Carry-less multiplication of two degree-at-most-23 binary polynomials. -/
-@[inline] def binaryProduct (a b : UInt64) : UInt64 := Word.clMul32 a b
 
 /-- Successive extension powers evaluated entirely with the certified word kernel. -/
 def wordPower (s : W) : Nat → W
@@ -256,7 +242,7 @@ def weightDigits (weights : Array W) : FixedWords 4800 := Id.run do
 /-- Scatter all six digits with scalar tail-recursive loop state. -/
 def scatterPayload (payload : FixedWords 1600) (weights : FixedWords 4800)
     (j : Nat) (buckets : FixedWords (6*256*3)) : FixedWords (6*256*3) :=
-  if h : j < 1600 then
+  if _h : j < 1600 then
     let i := j.toUSize
     let p := readUWord payload i
     let w0 := readUWord weights (3*i)
@@ -321,31 +307,30 @@ def weightedPayload (payload : FixedWords 1600) (weights : FixedWords 4800) : Pa
   64*((j/64%5+k)%5+5*(j/64/5))+j%64
 
 /-- Generate one row's binary products with scalar recursive loop state. -/
-def productPayload (state : Array UInt64) (groups offset : USize) (bits ones : UInt64)
-    (embed : Array UInt64) (j : Nat) (out : FixedWords 1600) : FixedWords 1600 :=
+def productPayload (state : Array UInt64) (groups offset : USize) (bits : UInt64)
+    (maps : RmfeProducts) (j : Nat) (out : FixedWords 1600) : FixedWords 1600 :=
   if _h : j < 1600 then
     let k := j.toUSize
-    let a := embed[((state[(k*groups+offset).toNat]! >>> bits) &&& 65535).toNat]!
-    let b := embed[((state[(shiftU k 1*groups+offset).toNat]! >>> bits) &&& 65535).toNat]!
-    let c := embed[((state[(shiftU k 2*groups+offset).toNat]! >>> bits) &&& 65535).toNat]!
-    let p := binaryProduct ones a ^^^ binaryProduct (ones ^^^ b) c
-    productPayload state groups offset bits ones embed (j+1) (writeUWord out k p)
+    let a := (state[(k*groups+offset).toNat]! >>> bits) &&& 65535
+    let b := (state[(shiftU k 1*groups+offset).toNat]! >>> bits) &&& 65535
+    let c := (state[(shiftU k 2*groups+offset).toNat]! >>> bits) &&& 65535
+    let p := maps.ones (a ^^^ c) ^^^ maps.mul b c
+    productPayload state groups offset bits maps (j+1) (writeUWord out k p)
   else out
 termination_by 1600-j
 
 /-- The 47 product coefficients before the fresh product-evaluation challenge. -/
-def product (w : SlicedWitness) (d : Nat) (claim : Claim) (embed : Array UInt64) : Array W := Id.run do
+def product (w : SlicedWitness) (d : Nat) (claim : Claim) (maps : RmfeProducts) : Array W := Id.run do
   let packs := 2^(w.nLog-4)
   let groups := 2^w.nLog/64
   let eq := eqTable claim.point
   let digits := weightDigits claim.weights
-  let ones := embed[65535]!
   let mut result := Array.replicate 47 (lane 0)
   for m in [:2] do
     let state := w.layers[12*(m+1)-d]!
     for b in [:packs] do
       let payload := productPayload state groups.toUSize (b/4).toUSize
-        (16*(b%4)).toUInt64 ones embed 0 (zeroWords 1600)
+        (16*(b%4)).toUInt64 maps 0 (zeroWords 1600)
       let coeffs := weightedPayload payload digits
       let weight := eq[m*packs+b]!
       for k in [:47] do
@@ -393,24 +378,38 @@ def ternaryPlan : Array (Nat × Nat) := Array.ofFn fun q : Fin 81 => Id.run do
     power := power*2
   return (binary,81)
 
-/-- Fill one position of the ternary embedding tensor without a mutable loop tuple. -/
-def mixedPosition (state : Array UInt64) (groups base : Nat) (embed : Array UInt64)
-    (j : USize) (q : Nat) (out : FixedWords (81*1600)) : FixedWords (81*1600) :=
-  if _h : q < 81 then
-    let (lo,hi) := ternaryPlan[q]!
-    let value := if hi = 81 then
-      let b := base+lo
-      embed[((state[j.toNat*groups+b/4]! >>> (16*(b%4)).toUInt64) &&& 65535).toNat]!
-    else readUWord out (1600*lo.toUSize+j) ^^^ readUWord out (1600*hi.toUSize+j)
-    let out := writeUWord out (1600*q.toUSize+j) value
-    mixedPosition state groups base embed j (q+1) out
-  else out
-termination_by 81-q
+/-- Binary-point flags in the native ternary plan. -/
+def ternaryBinary : ByteArray := ⟨Array.ofFn fun q : Fin 81 =>
+  if (ternaryPlan[q.val]!).2 = 81 then (1 : UInt8) else 0⟩
 
-/-- Embeddings on `{0,1,infinity}^4`, with infinity selecting the affine difference. -/
-def mixedEmbeddings (state : Array UInt64) (groups base : Nat) (embed : Array UInt64) : FixedWords (81*1600) := Id.run do
+/-- Fill a contiguous ternary row with machine-indexed scalar loop state. -/
+def mixedRow (state : Array UInt64) (groups offset : USize) (bits : UInt64)
+    (lo hi target : USize) (binary : Bool) (j : USize) (out : FixedWords (81*1600)) : FixedWords (81*1600) :=
+  if _h : j < 1600 then
+    let value := if binary then
+      (state[(j*groups+offset).toNat]! >>> bits) &&& 65535
+    else readUWord out (lo+j) ^^^ readUWord out (hi+j)
+    mixedRow state groups offset bits lo hi target binary (j+1) (writeUWord out (target+j) value)
+  else out
+termination_by 1600-j.toNat
+decreasing_by
+  have hj : j.toNat < 1600 := by simpa only [USize.lt_iff_toNat_lt, USize.toNat_ofNat_of_lt (lt_of_lt_of_le (by decide : 1600 < 2^32) USize.le_size)] using _h
+  rw [USize.toNat_add]
+  have hs := USize.le_size
+  have hn : (1 : USize).toNat = 1 := USize.toNat_ofNat_of_lt (lt_of_lt_of_le (by decide) USize.le_size)
+  rw [hn]
+  change 1600-((j.toNat+1)%USize.size) < 1600-j.toNat
+  rw [Nat.mod_eq_of_lt (by omega)]
+  omega
+
+/-- Raw sixteen-bit assignments on the four-coordinate ternary tensor. -/
+def mixedEmbeddings (state : Array UInt64) (groups base : Nat) : FixedWords (81*1600) := Id.run do
   let mut out := zeroWords (81*1600)
-  for j in [:1600] do out := mixedPosition state groups base embed j.toUSize 0 out
+  for q in [:81] do
+    let (lo,hi) := ternaryPlan[q]!
+    let b := base+lo
+    out := mixedRow state groups.toUSize (b/4).toUSize (16*(b%4)).toUInt64
+      (1600*lo).toUSize (1600*hi).toUSize (1600*q).toUSize (hi==81) 0 out
   return out
 
 /-- Extend one byte table by one basis bit, with scalar loop state and machine offsets. -/
@@ -528,65 +527,82 @@ theorem tensorWordIndex (q : Nat) (hq : q < 81) (width : Fin 1601)
   nlinarith
 
 /-- Load a ternary tensor coordinate with its bounds proved outside the native read. -/
-@[inline] def tensorWord (mixed : FixedWords (81*1600)) (q : Nat) (hq : q < 81)
+@[inline] def tensorWord (mixed : FixedWords (81*1600)) (q : USize) (hq : q.toNat < 81)
     (j : USize) (hj : j.toNat < 1600) : UInt64 :=
-  getUWord mixed (1600*q.toUSize+j) (tensorWordIndex q hq ⟨1600,by decide⟩ j hj)
+  getUWord mixed (1600*q+j) (by
+    have hn : USize.ofNat 1600 = 1600 := by
+      apply USize.toNat_inj.mp
+      rw [USize.toNat_ofNat_of_lt' (lt_of_lt_of_le (by decide) USize.le_size)]
+      exact (USize.toNat_ofNat_of_lt (lt_of_lt_of_le (by decide) USize.le_size)).symm
+    simpa only [Nat.toUSize, USize.ofNat_toNat, hn] using tensorWordIndex q.toNat hq ⟨1600,by decide⟩ j hj)
 
 /-- The native tensor read equals its checked row-major buffer coordinate. -/
-theorem tensorWord_eq (mixed : FixedWords (81*1600)) (q : Nat) (hq : q < 81)
+theorem tensorWord_eq (mixed : FixedWords (81*1600)) (q : USize) (hq : q.toNat < 81)
     (j : USize) (hj : j.toNat < 1600) :
-    tensorWord mixed q hq j hj = readUWord mixed (1600*q.toUSize+j) :=
+    tensorWord mixed q hq j hj = readUWord mixed (1600*q+j) :=
   getUWord_eq_readUWord mixed _ _
 
 /-- Accumulate one extension coordinate with proved in-bounds scalar loads and stores. -/
-@[inline] def accumulateTensor (q : Nat) (hq : q < 81) (out : FixedWords 243)
+@[inline] def accumulateTensor (q : USize) (hq : q.toNat < 81) (out : FixedWords 243)
     (c : USize) (hc : c.toNat < 3) (value : UInt64) : FixedWords 243 :=
-  let i := 3*q.toUSize+c
-  have bound := tensorWordIndex q hq ⟨3,by decide⟩ c hc
+  let i := 3*q+c
+  have bound : 3*q+c < (243 : Nat).toUSize := by
+    have hn : USize.ofNat 3 = 3 := by
+      apply USize.toNat_inj.mp
+      rw [USize.toNat_ofNat_of_lt' (lt_of_lt_of_le (by decide) USize.le_size)]
+      exact (USize.toNat_ofNat_of_lt (lt_of_lt_of_le (by decide) USize.le_size)).symm
+    simpa only [Nat.toUSize, USize.ofNat_toNat, hn] using tensorWordIndex q.toNat hq ⟨3,by decide⟩ c hc
   setUWord out i bound (getUWord out i bound ^^^ value)
 
 /-- The native tensor accumulator equals the checked XOR update at the same coordinate. -/
-theorem accumulateTensor_eq (q : Nat) (hq : q < 81) (out : FixedWords 243)
+theorem accumulateTensor_eq (q : USize) (hq : q.toNat < 81) (out : FixedWords 243)
     (c : USize) (hc : c.toNat < 3) (value : UInt64) :
     accumulateTensor q hq out c hc value =
-      writeUWord out (3*q.toUSize+c) (readUWord out (3*q.toUSize+c) ^^^ value) := by
+      writeUWord out (3*q+c) (readUWord out (3*q+c) ^^^ value) := by
   simp only [accumulateTensor, setUWord_eq_writeUWord]
   rw [getUWord_eq_readUWord]
 
 /-- Accumulate all ternary products of one position using only word products and prepared linear maps. -/
 def earlyPosition (maps : FixedWords (1600*6*256*3)) (mixed : FixedWords (81*1600))
-    (ones : UInt64) (j j1 j2 : USize) (hj : j.toNat < 1600)
-    (hj1 : j1.toNat < 1600) (hj2 : j2.toNat < 1600) (base : USize) (hb : base.toNat ≤ 7372800-4608) (q : Nat) (out : FixedWords 243) : FixedWords 243 :=
+    (products : RmfeProducts) (j j1 j2 : USize) (hj : j.toNat < 1600)
+    (hj1 : j1.toNat < 1600) (hj2 : j2.toNat < 1600) (base : USize) (hb : base.toNat ≤ 7372800-4608) (q : USize) (out : FixedWords 243) : FixedWords 243 :=
   if hq : q < 81 then
-    let b := tensorWord mixed q hq j1 hj1
-    let c := tensorWord mixed q hq j2 hj2
-    let p := binaryProduct b c
-    let p := if (ternaryPlan[q]!).2 = 81 then
-      p ^^^ binaryProduct ones (tensorWord mixed q hq j hj ^^^ c)
+    have hq' : q.toNat < 81 := by simpa only [USize.lt_iff_toNat_lt, USize.toNat_ofNat_of_lt (lt_of_lt_of_le (by decide : 81 < 2^32) USize.le_size)] using hq
+    let b := tensorWord mixed q hq' j1 hj1
+    let c := tensorWord mixed q hq' j2 hj2
+    let p := products.mul b c
+    let p := if (ternaryBinary.uget q (by simpa only [ternaryBinary, ByteArray.size, Array.size_ofFn] using hq')) = 1 then
+      p ^^^ products.ones (tensorWord mixed q hq' j hj ^^^ c)
       else p
     let a0 := evalWeightCoordinate maps base hb 0 (usize_toNat_lt (by decide) (by decide)) p
     let a1 := evalWeightCoordinate maps base hb 1 (usize_toNat_lt (by decide) (by decide)) p
     let a2 := evalWeightCoordinate maps base hb 2 (usize_toNat_lt (by decide) (by decide)) p
-    let out := accumulateTensor q hq out 0 (usize_toNat_lt (by decide) (by decide)) a0
-    let out := accumulateTensor q hq out 1 (usize_toNat_lt (by decide) (by decide)) a1
-    let out := accumulateTensor q hq out 2 (usize_toNat_lt (by decide) (by decide)) a2
-    earlyPosition maps mixed ones j j1 j2 hj hj1 hj2 base hb (q+1) out
+    let out := accumulateTensor q hq' out 0 (usize_toNat_lt (by decide) (by decide)) a0
+    let out := accumulateTensor q hq' out 1 (usize_toNat_lt (by decide) (by decide)) a1
+    let out := accumulateTensor q hq' out 2 (usize_toNat_lt (by decide) (by decide)) a2
+    earlyPosition maps mixed products j j1 j2 hj hj1 hj2 base hb (q+1) out
   else out
-termination_by 81-q
+termination_by 81-q.toNat
+decreasing_by
+  have _hq' : q.toNat < 81 := by simpa only [USize.lt_iff_toNat_lt, USize.toNat_ofNat_of_lt (lt_of_lt_of_le (by decide : 81 < 2^32) USize.le_size)] using hq
+  have hn : (1 : USize).toNat = 1 := USize.toNat_ofNat_of_lt (lt_of_lt_of_le (by decide) USize.le_size)
+  rw [USize.toNat_add, hn]
+  change 81-((q.toNat+1)%USize.size) < 81-q.toNat
+  rw [Nat.mod_eq_of_lt (by have := USize.le_size; omega)]
+  omega
 
 /-- The first four pack variables' quadratic tensor through shared position evaluation maps. -/
 def earlyValues (w : SlicedWitness) (d : Nat) (claim : Claim) (s : W)
-    (embed : Array UInt64) : Array W := Id.run do
+    (products : RmfeProducts) : Array W := Id.run do
   let packs := 2^(w.nLog-4)
   let groups := 2^w.nLog/64
   let maps := prepareWeightMaps claim.weights s
   let eq := eqTable (claim.point.extract 4 claim.point.size)
-  let ones := embed[65535]!
   let mut values := Array.replicate 81 (lane 0)
   for m in [:2] do
     let state := w.layers[12*(m+1)-d]!
     for block in [:packs/16] do
-      let mixed := mixedEmbeddings state groups (16*block) embed
+      let mixed := mixedEmbeddings state groups (16*block)
       let mut sums := zeroWords 243
       for hj : j in [:1600] do
         have hj : j < 1600 := hj.upper
@@ -600,7 +616,7 @@ def earlyValues (w : SlicedWitness) (d : Nat) (claim : Claim) (s : W)
           have bound : shift j k < 1600 := (Gkr.along ⟨j,hj⟩ k).isLt
           rw [Nat.toUSize, USize.toNat_ofNat_of_lt' (by have := USize.le_size; omega)]
           exact bound
-        sums := earlyPosition maps mixed ones j.toUSize (shift j 1).toUSize
+        sums := earlyPosition maps mixed products j.toUSize (shift j 1).toUSize
           (shift j 2).toUSize hj' (hs 1) (hs 2) (4608*j).toUSize hb 0 sums
       let weight := eq[m*(packs/16)+block]!
       for q in [:81] do
@@ -766,9 +782,9 @@ def Phase.label : Phase → String
 
 /-- Prove one backwards layer and return its batched input claim. -/
 def proveLayerM {M : Type → Type} [Monad M] (mark : Phase → Bool → M Unit) (writer : Writer) (w : SlicedWitness) (d : Nat) (claim : Claim)
-    (embed : Array UInt64) : M (Layer × Claim × Writer) := do
+    (products : RmfeProducts) : M (Layer × Claim × Writer) := do
   mark .product true
-  let prod := product w d claim embed
+  let prod := product w d claim products
   let (s, next) := (writer.writeAll prod).sample
   let mut writer := next
   mark .product false
@@ -779,7 +795,7 @@ def proveLayerM {M : Type → Type} [Monad M] (mark : Phase → Bool → M Unit)
   mark .rmfe false
   mark .pack true
   let constants := packConstants claim.weights kappa
-  let early := earlyValues w d claim s embed
+  let early := earlyValues w d claim s products
 
   let mut scale := lane 1
   let mut point := #[]
@@ -1012,10 +1028,10 @@ def proveM {M : Type → Type} [Monad M] (mark : Phase → Bool → M Unit) (wri
   let mut layers := #[]
   mark .setup false
   mark .rmfe true
-  let embed := embeddings
+  let products := prepareRmfeProducts
   mark .rmfe false
   for d in [:12] do
-    let (layer, nextClaim, next) ← proveLayerM mark writer w d claim embed
+    let (layer, nextClaim, next) ← proveLayerM mark writer w d claim products
     layers := layers.push layer
     claim := nextClaim
     writer := next
