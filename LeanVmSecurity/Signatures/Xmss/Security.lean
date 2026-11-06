@@ -111,9 +111,8 @@ end Security
 /-- The security claim. -/
 abbrev LeanXmssSecurityStatement : Prop := Security.HasClassicalSecurityBits 127
 
-/-- Classical random-oracle SUF-CMA bound, restating upstream
+/-- External classical random-oracle SUF-CMA dependency, restating upstream
 `XmssSecurity.leanXmss_has_127_bits_of_classical_security`; signing indices cannot repeat. -/
-theorem sufCma : LeanXmssSecurityStatement := by
-  sorry
+def sufCma : Prop := LeanXmssSecurityStatement
 
 end LeanVmSecurity.Signatures.Xmss

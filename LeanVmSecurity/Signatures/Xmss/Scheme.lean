@@ -273,7 +273,10 @@ def sequenceFin {m : Type → Type} [Monad m] {α : Type} {n : Nat}
 /-- Finite sequencing has the source recursion's empty-index equation. -/
 theorem sequenceFin_zero {m : Type → Type} [Monad m] [LawfulMonad m] {α : Type}
     (computation : Fin 0 → m α) : sequenceFin computation = pure Fin.elim0 := by
-  sorry
+  simp only [sequenceFin, Vector.ofFnM_zero, pure_bind]
+  congr 1
+  funext index
+  exact Fin.elim0 index
 
 /-- Finite sequencing has the source recursion's head-then-tail equation. -/
 theorem sequenceFin_succ {m : Type → Type} [Monad m] [LawfulMonad m] {α : Type} {n : Nat}
@@ -282,7 +285,16 @@ theorem sequenceFin_succ {m : Type → Type} [Monad m] [LawfulMonad m] {α : Typ
       let head ← computation 0
       let tail ← sequenceFin fun index : Fin n => computation index.succ
       return Fin.cases head tail) := by
-  sorry
+  simp only [sequenceFin, Vector.ofFnM_succ', bind_assoc, pure_bind]
+  congr 1
+  funext head
+  congr 1
+  funext tail
+  congr 1
+  funext index
+  refine Fin.cases ?_ (fun i => ?_) index
+  · simp
+  · simp
 
 variable {m : Type → Type} [Monad m] [HasQuery HashSpec m]
 

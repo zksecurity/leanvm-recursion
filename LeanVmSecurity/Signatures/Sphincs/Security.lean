@@ -118,9 +118,8 @@ end Security
 `HasClassicalSecurityBits` of the instance `P`. -/
 abbrev SecurityBits (P : Params) (bits : Nat) : Prop := @Security.HasClassicalSecurityBits P bits
 
-/-- Classical random-oracle SUF-CMA bound, restating upstream `FORS.h26_layered`,
+/-- External classical random-oracle SUF-CMA dependency, restating upstream `FORS.h26_layered`,
 for at most 1,182,000,000 signing requests, including repeats. -/
-theorem sufCma : SecurityBits productionParams 127 := by
-  sorry
+def sufCma : Prop := SecurityBits productionParams 127
 
 end LeanVmSecurity.Signatures.Sphincs

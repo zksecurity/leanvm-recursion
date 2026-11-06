@@ -48,9 +48,8 @@ def checkScheme (scheme : String) (verify : Commit.Digest → Commit.Digest → 
     throw (IO.userError s!"{scheme}: changed claim accepted")
   IO.println s!"{scheme}: signature and claim corruptions rejected"
 
-#eval! checkScheme "xmss" verifyXmss [0, 4, 20, 948, 1204, 1220, 2148, 2388]
--- The arithmetic bounds occur only in erased proof fields.
-#eval! checkScheme "sphincs" verifySphincs [0, 16, 32, 4240, 4244, 5268, 5396, 6424, 6552, 7580]
+#eval checkScheme "xmss" verifyXmss [0, 4, 20, 948, 1204, 1220, 2148, 2388]
+#eval checkScheme "sphincs" verifySphincs [0, 16, 32, 4240, 4244, 5268, 5396, 6424, 6552, 7580]
 
 /-- A repeated-byte claim makes the commitment's fixed-width ordering visible. -/
 def repeatedClaim (byte : UInt8) : SignatureClaim :=

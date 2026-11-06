@@ -247,7 +247,11 @@ def digestCalls : Nat := (messageDigestBits + hashOutputBits - 1) / hashOutputBi
 
 /-- digestCalls_pos in the pinned Sphincs scheme. -/
 theorem digestCalls_pos : 0 < digestCalls := by
-  sorry
+  have trees := Params.forsTrees_pos
+  have height := Params.forsHeight_ge
+  have product : 0 < forsTrees * forsHeight := Nat.mul_pos trees (by omega)
+  simp only [digestCalls, messageDigestBits, hashOutputBits]
+  omega
 
 /-- A digest call. -/
 abbrev DigestCall := Fin digestCalls
@@ -481,11 +485,16 @@ def sequenceFin {m : Type → Type} [Monad m] {α : Type} {n : Nat}
     let values ← Vector.ofFnM computation
     return fun index => values[index]
 
+omit [Params] in
 /-- Finite sequencing has the source recursion's empty-index equation. -/
 theorem sequenceFin_zero {m : Type → Type} [Monad m] [LawfulMonad m] {α : Type}
     (computation : Fin 0 → m α) : sequenceFin computation = pure Fin.elim0 := by
-  sorry
+  simp only [sequenceFin, Vector.ofFnM_zero, pure_bind]
+  congr 1
+  funext index
+  exact Fin.elim0 index
 
+omit [Params] in
 /-- Finite sequencing has the source recursion's head-then-tail equation. -/
 theorem sequenceFin_succ {m : Type → Type} [Monad m] [LawfulMonad m] {α : Type} {n : Nat}
     (computation : Fin (n + 1) → m α) :
@@ -493,7 +502,16 @@ theorem sequenceFin_succ {m : Type → Type} [Monad m] [LawfulMonad m] {α : Typ
       let head ← computation 0
       let tail ← sequenceFin fun index : Fin n => computation index.succ
       return Fin.cases head tail) := by
-  sorry
+  simp only [sequenceFin, Vector.ofFnM_succ', bind_assoc, pure_bind]
+  congr 1
+  funext head
+  congr 1
+  funext tail
+  congr 1
+  funext index
+  refine Fin.cases ?_ (fun i => ?_) index
+  · simp
+  · simp
 
 variable {m : Type → Type} [Monad m] [HasQuery HashSpec m]
 
@@ -516,7 +534,16 @@ def treeIndexAt (index : Index) (lay : Layer) : TreeIndex :=
 
 /-- layerHeight_le in the pinned Sphincs scheme. -/
 theorem layerHeight_le (lay : Layer) : layerHeight lay ≤ maxLayerHeight := by
-  sorry
+  have bounded := Params.lower_le
+  have positive := Params.numLayers_pos
+  have decomposition : lowerHeight * numLayers =
+      lowerHeight * (numLayers - 1) + lowerHeight := by
+    rw [← Nat.mul_succ]
+    congr 1
+    omega
+  rw [decomposition] at bounded
+  simp only [layerHeight, maxLayerHeight]
+  split_ifs <;> omega
 
 /-- The tree below the leaf `leaf` of tree `tree` of layer `lay` (the tree that leaf's key signs the
 root of), or at the bottom layer the FORS instance it signs the key of: `tree · 2^h_lay + leaf`. -/
