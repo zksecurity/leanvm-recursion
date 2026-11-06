@@ -9,11 +9,11 @@ package LeanVmSecurity where
 require CompStark from git "https://github.com/zksecurity/CompStark.git" @
   "f8c85cc08e6b3235a4edfcda4e190b8ffaf5d281"
 require Arklib from git "https://github.com/mitschabaude-bot/ArkLib.git" @
-  "ee40a93e46f05625451755a464d6432610510b2d"
+  "14ea6fcb3e725af9f2bdb8deda3ec7b0e97d760e"
 require VCVio from git "https://github.com/mitschabaude-bot/VCVio.git" @
-  "e2d2cd052b2860fbc3f70814bd41993d0c69fb91"
+  "c6dd01ec9d3eaf767452adfb445a9b905d406845"
 require CompPoly from git "https://github.com/mitschabaude-bot/CompPoly.git" @
-  "e747d79067f3cd7d550c31e56ccd28edeb672597"
+  "6db6756f8fc4df67b40960961d37fc4a3ebc6e0e"
 require Clean from git "https://github.com/Verified-zkEVM/clean.git" @ "2ca265f5c402d71911e4a2c865ea29c8e03fbef2"
 
 -- Mathlib is last so that its shared dependencies take precedence.
