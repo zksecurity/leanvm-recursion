@@ -133,3 +133,20 @@ Terminal columns share one prepared map set per point coordinate. The CompStark 
 | N=50,000 | Prove constraints | 6,543,902,450 | 124,252,164 | 52.67× |
 
 Preparation reduces N=50,000 constraint instructions by 12.0% relative to the shared-factor report, but increases N=1,000 by 6.7%. Map construction remains a material fixed cost. The five-times target and the full completeness invariants remain open.
+
+## Prepared base-row coefficients
+
+Base-row joins and fingerprint forms prepare fixed extension coefficients outside their row loops. Constants and unit coefficients have direct representations. Blocks shorter than 4,096 rows use scalar mixed products: constructing maps for those short blocks regressed SET and N=1,000 in the measured native conformance driver. Arithmetic wrappers inline into scalar expressions, and row monomials specialize their column lookup. `evalPreparedBase_eq` proves exact word equality for every form, row assignment and block size; the grouped join proof carries it to the factor-column interpretation.
+
+The [report](../bench/bus-native-prepared-forms.json) contains three interleaved single-worker repetitions and full SET/N=1,000/N=50,000 byte checks.
+
+| Workload | Span | Lean instructions | Rust instructions | Ratio |
+| --- | --- | ---: | ---: | ---: |
+| N=1,000 | Prove bus | 4,880,818,507 | 94,165,116 | 51.83× |
+| N=1,000 | Bus GKR | 3,070,054,527 | 50,687,252 | 60.57× |
+| N=1,000 | Prove constraints | 409,360,524 | 8,221,914 | 49.79× |
+| N=50,000 | Prove bus | 19,030,025,468 | 556,346,911 | 34.21× |
+| N=50,000 | Bus GKR | 11,752,012,052 | 279,535,544 | 42.04× |
+| N=50,000 | Prove constraints | 4,711,953,508 | 124,251,462 | 37.92× |
+
+Relative to shared terminal-opening preparation, N=50,000 bus instructions fall 28.1% and constraint instructions 28.0%. Both workloads remain above the five-times target.

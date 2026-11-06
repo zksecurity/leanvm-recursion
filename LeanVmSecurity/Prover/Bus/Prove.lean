@@ -5,7 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 
-public import LeanVmSecurity.Prover.Bus.Form
+public import LeanVmSecurity.Prover.Bus.PreparedForm
 public import LeanVmSecurity.Prover.Bus.Gkr
 public import LeanVmSecurity.Prover.Fast.NativeStack
 
@@ -119,12 +119,12 @@ def buildLeaves (prog : Program) (input : Input prog) (weights : Array Scalar) (
     (side : Fin 3) : Array Scalar := Id.run do
   let mut leaves := #[]
   for source in sortedSources input.layout prog side do
-    let form := normalize (sourceForm weights beta source)
+    let form := (normalize (sourceForm weights beta source)).map (prepareBaseTerm (2 ^ source.height input.layout prog))
     let block := Array.ofFn fun i : Fin (2 ^ source.height input.layout prog) =>
       match source with
       | .table t _ | .count t _ =>
         if i.val < input.layout.executed t then
-          evalBase form (fun c => ((input.rows[t])[i.val]!)[c]!)
+          evalPreparedBase form (fun c => ((input.rows[t])[i.val]!)[c]!)
         else one
       | _ => fingerprint weights beta (boundaryTuple prog input source i.val)
     leaves := leaves ++ block
@@ -230,9 +230,10 @@ def prove (prog : Program) (input : Input prog) (writer : Writer) : Except Strin
   forms := forms.map (fun fs => fs.map normalize)
   let sigmas := forms.map fun fs => Vector.ofFn fun t => Id.run do
     let eq := equalityTable (gkr.point.extract 0 (input.layout.height t))
+    let prepared := fs[t].map (prepareBaseTerm eq.size)
     let mut result := zero
     for i in [:eq.size] do
-      let value := evalBase fs[t] (fun c => ((input.rows[t])[i]!)[c]!)
+      let value := evalPreparedBase prepared (fun c => ((input.rows[t])[i]!)[c]!)
       result := add result (mul eq[i]! value)
     return result
   return (⟨gkr, forms, sigmas⟩, writer)

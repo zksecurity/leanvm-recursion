@@ -27,10 +27,10 @@ def one : Scalar := ⟨⟨1⟩, ⟨0⟩, ⟨0⟩⟩
 instance : Inhabited Scalar := ⟨zero⟩
 
 /-- Word addition. -/
-def add (a b : Scalar) : Scalar := BF64.WordExt3.add a b
+@[inline] def add (a b : Scalar) : Scalar := BF64.WordExt3.add a b
 
 /-- Word multiplication. -/
-def mul (a b : Scalar) : Scalar := BF64.WordExt3.mul a b
+@[inline] def mul (a b : Scalar) : Scalar := BF64.WordExt3.mul a b
 
 /-- Embed a base-field word without converting to the specification carrier. -/
 @[inline] def base (a : BF64.Word) : Scalar := ⟨a, ⟨0⟩, ⟨0⟩⟩

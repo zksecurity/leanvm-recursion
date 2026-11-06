@@ -124,7 +124,7 @@ def sourceForm (weights : Array Scalar) (beta : Scalar) : Source → Form
   | _ => []
 
 /-- A base-field row monomial, retaining base arithmetic until its final mixed product. -/
-def baseMonomial (v : Nat → BF64.Word) : List Nat → BF64.Word
+@[specialize] def baseMonomial (v : Nat → BF64.Word) : List Nat → BF64.Word
   | [] => ⟨1⟩
   | [c] => v c
   | c :: cs => BF64.Word.mulMasked (v c) (baseMonomial v cs)

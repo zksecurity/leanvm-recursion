@@ -266,10 +266,21 @@ theorem Grouped.join_refines (form : Grouped) (rows : Array (Array BF64.Word)) :
     · simp only [Array.size_ofFn]
     · intro c hc hd
       simp only [Array.getElem_ofFn]
-      split_ifs
-      · exact BF64.WordExt3.toField_injective (evalBase_refines ..)
-      · rfl
-      · exact BF64.WordExt3.toField_injective (evalBase_refines ..)
+      by_cases hz : c = 0
+      · simp only [hz, ↓reduceIte, evalPreparedBase_eq]
+        exact BF64.WordExt3.toField_injective (evalBase_refines ..)
+      · have hg : (c - 1) / 2 < form.groups.size := by
+          simp only [Array.size_ofFn, Grouped.width] at hc
+          omega
+        have hm : (c - 1) / 2 < (form.groups.map
+            (fun x => (x.1, x.2.map (prepareBaseTerm rows.size)))).size := by
+          simpa only [Array.size_map] using hg
+        simp only [hz, ↓reduceIte, getElem!_pos (form.groups.map (fun x => (x.1, x.2.map (prepareBaseTerm rows.size)))) ((c - 1) / 2) hm,
+          getElem!_pos form.groups ((c - 1) / 2) hg, Array.getElem_map]
+        split_ifs
+        · rfl
+        · rw [evalPreparedBase_eq]
+          exact BF64.WordExt3.toField_injective (evalBase_refines ..)
 
 /-- The factor-column width is independent of the logical row assignment. -/
 @[simp] theorem Grouped.expand_size (form : Grouped) (v : Nat → Scalar) :

@@ -53,12 +53,14 @@ def Grouped.width (form : Grouped) : Nat := 1 + 2 * form.groups.size
 
 /-- Evaluate each linear factor once on the original base-field rows. -/
 def Grouped.join (form : Grouped) (rows : Array (Array BF64.Word)) : Array (Array Scalar) :=
+  let linear := form.linear.map (prepareBaseTerm rows.size)
+  let groups := form.groups.map fun (left, right) => (left, right.map (prepareBaseTerm rows.size))
   rows.map fun row => Array.ofFn fun c : Fin form.width =>
-    if c.val = 0 then evalBase form.linear (fun i => row[i]!)
+    if c.val = 0 then evalPreparedBase linear (fun i => row[i]!)
     else
-      let group := form.groups[(c.val - 1) / 2]!
+      let group := groups[(c.val - 1) / 2]!
       if (c.val - 1) % 2 = 0 then base row[group.1]!
-      else evalBase group.2 (fun i => row[i]!)
+      else evalPreparedBase group.2 (fun i => row[i]!)
 
 /-- Endpoint values and quadratic slope from compact factor columns. -/
 @[inline] def groupRow (count : Nat) (lo hi : Array Scalar) : Scalar × Scalar × Scalar := Id.run do

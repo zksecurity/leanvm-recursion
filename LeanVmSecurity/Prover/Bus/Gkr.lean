@@ -11,7 +11,7 @@ public import LeanVmSecurity.Prover.Bus.Scalar
 
 @[expose] public section
 namespace LeanVmSecurity.Prover.Bus
-set_option maxRecDepth 4096
+set_option maxRecDepth 16384
 
 /-- Sum scalar arrays in coefficient order. -/
 def sum (values : Array Scalar) : Scalar := values.foldl add zero
