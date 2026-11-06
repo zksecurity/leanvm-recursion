@@ -93,6 +93,44 @@ theorem normalizedSubspaceValue_eq_eval (i : Fin 64) (x : S) :
     congrArg₂ (fun a b : S => a / b) (product x) (product (phi (basis i)))
 
 end ScalarExtension
+
+/-- Evaluate a normalized subspace polynomial through the binary squaring recurrence. -/
+def normalizedValueFast (i : Fin 64) (x : K) : K :=
+  let constants := AdditiveNTT.subspacePolynomialConstantsArray (β := basis) (ℓ := 0) (R_rate := 0) i
+  AdditiveNTT.evalWAtCachedConstants constants x /
+    AdditiveNTT.evalWAtCachedConstants constants (basis i)
+
+/-- The recurrence computes the exact normalized product used by WHIR. -/
+theorem normalizedValueFast_eq (i : Fin 64) (x : K) :
+    normalizedValueFast i x = Whir.normalizedSubspaceValue basis i x := by
+  let : Fact (LinearIndependent (ZMod 2) basis) := ⟨basis_linearIndependent⟩
+  rw [normalizedValueFast,
+    AdditiveNTT.evalWAtCachedConstants_subspacePolynomialConstantsArray_eq_W (𝔽q := ZMod 2),
+    AdditiveNTT.evalWAtCachedConstants_subspacePolynomialConstantsArray_eq_W (𝔽q := ZMod 2)]
+  rw [show Whir.normalizedSubspaceValue basis i x =
+    (AdditiveNTT.normalizedW (ZMod 2) basis i).eval x from
+      normalizedSubspaceValue_eq_eval (RingHom.id K) i x]
+  simp only [AdditiveNTT.normalizedW, Polynomial.eval_mul, Polynomial.eval_C,
+    div_eq_mul_inv, one_mul]
+  exact mul_comm _ _
+
+/-- Cache the normalized factors for one additive-domain query before coefficient lookup. -/
+def encodingFast (vars rate : Nat) (h : vars + rate ≤ 64) : Whir.Encoding K vars where
+  rate := rate
+  domain := domain h
+  weight x :=
+    let values := Vector.ofFn fun i : Fin vars =>
+      normalizedValueFast ⟨i.val, by omega⟩ (domain h x)
+    fun u => ∏ i : Fin vars, if u i then values[i] else 1
+
+/-- Cached normalized factors preserve every encoding weight and its ordered domain. -/
+@[csimp] theorem encoding_code : @encoding = @encodingFast := by
+  funext vars rate h
+  unfold encoding encodingFast
+  congr 1
+  funext x u
+  simp only [Fin.getElem_fin, Vector.getElem_ofFn, normalizedValueFast_eq]
+
 end LeanVmSecurity.Pcs
 
 namespace LeanVmSecurity.Pcs

@@ -15,13 +15,43 @@ set_option backward.isDefEq.respectTransparency false
 namespace LeanVmSecurity.Pcs
 open LeanVmSecurity.Field
 
+/-- Base-field products retain zero and unit factors directly. -/
+def sparseBaseMul (a b : K) : K :=
+  if a = 0 then 0 else if b = 0 then 0 else if a = 1 then b else if b = 1 then a else a * b
+
+/-- The base-field shortcuts preserve multiplication. -/
+theorem sparseBaseMul_eq (a b : K) : sparseBaseMul a b = a * b := by
+  unfold sparseBaseMul
+  split_ifs <;> simp_all only [zero_mul, mul_zero, one_mul, mul_one]
+
+/-- Multiply extension limbs directly with the defining cubic reduction. -/
+def mulLimbs (a b : E) : E :=
+  let p00 := sparseBaseMul (a.limb 0) (b.limb 0)
+  let p01 := sparseBaseMul (a.limb 0) (b.limb 1)
+  let p02 := sparseBaseMul (a.limb 0) (b.limb 2)
+  let p10 := sparseBaseMul (a.limb 1) (b.limb 0)
+  let p11 := sparseBaseMul (a.limb 1) (b.limb 1)
+  let p12 := sparseBaseMul (a.limb 1) (b.limb 2)
+  let p20 := sparseBaseMul (a.limb 2) (b.limb 0)
+  let p21 := sparseBaseMul (a.limb 2) (b.limb 1)
+  let p22 := sparseBaseMul (a.limb 2) (b.limb 2)
+  E.ofLimbs (p00 + p12 + p21) (p01 + p10 + p12 + p21 + p22) (p02 + p11 + p20 + p22)
+
+/-- Direct cubic reduction agrees with the extension field's multiplication. -/
+theorem mulLimbs_eq (a b : E) : mulLimbs a b = a * b := by
+  simp only [mulLimbs, sparseBaseMul_eq]
+  exact (mul_limbs (a.limb 0) (a.limb 1) (a.limb 2)
+    (b.limb 0) (b.limb 1) (b.limb 2)).symm.trans
+      (congrArg₂ (fun x y : E => x * y) (ofLimbs_limb a) (ofLimbs_limb b))
+
 /-- Multiply scalar weights while retaining shared zero and unit values. -/
 def sparseMul (a b : E) : E :=
-  if a = 0 then 0 else if b = 0 then 0 else if a = 1 then b else if b = 1 then a else a * b
+  if a = 0 then 0 else if b = 0 then 0 else if a = 1 then b else if b = 1 then a else mulLimbs a b
 
 /-- The sparse branches preserve field multiplication. -/
 theorem sparseMul_eq (a b : E) : sparseMul a b = a * b := by
   unfold sparseMul
+  rw [mulLimbs_eq]
   split_ifs <;> simp_all only [zero_mul, mul_zero, one_mul, mul_one]
 
 /-- Expand a tensor with zero and unit selectors without multiplying those entries. -/
