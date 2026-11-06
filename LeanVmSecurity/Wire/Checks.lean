@@ -50,7 +50,6 @@ def gkrDecidable {p : ℕ} (x : E) (output : Fin (2 ^ (p + 4)) → Fin 25 → E)
       roundsDecidable ops polys challenges value
   unfold Keccak.Gkr.Accepts Keccak.Gkr.layerValid Keccak.Gkr.openingsValid
     Keccak.Gkr.claimAt Keccak.Gkr.nextClaim Keccak.Gkr.inputWeight
-  simp only [← muAt_fun_eq]
   infer_instance
 
 /-- All public equations, independent of an extracted candidate. -/
@@ -81,7 +80,7 @@ def openingClaims {prog : Semantics.Program} {M p : ℕ}
       t.1 * Whir.eqWeight (setup.packedLift (fun i => statement.point i ^ 2 ^ t.2)) u).sum,
     RingSwitch.ringTarget statement out.2⟩
   let physical := ((Compose.columnPool prog setup.layout input out.1.1.1.2 (some out.1.1.2)).filter
-    (fun claim => letI := virtualDecidable claim; decide (¬ Compose.virtualOutput claim))).map setup.columnClaim
+    (fun claim => decide (¬ Compose.virtualOutput claim))).map setup.columnClaim
   let word : Whir.Claim E M := ⟨Whir.eqWeight (setup.packedLift
     (Keccak.Gkr.appendSlot transcript.instancePoint transcript.openings.outputPoint)),
       transcript.openings.outputValue⟩
@@ -93,7 +92,7 @@ theorem openingClaims_eq {prog : Semantics.Program} {input : Semantics.PublicInp
     openingClaims (setupData params) input out = out.claims params.stack input := by
   simp only [openingClaims, Compose.OuterOutput.claims, Compose.openingClaims,
     RingSwitch.outputClaim, Compose.wordClaim,
-    physicalClaims_code, physicalClaimsExec, setupData]
+    Compose.physicalClaims, setupData]
   rfl
 
 /-- The runtime verifier checks the public equations and every authenticated query batch. -/

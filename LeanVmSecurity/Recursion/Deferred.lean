@@ -5,6 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import LeanVmSecurity.Recursion.Statement
+public import LeanVmSecurity.Wire.Checks
 
 /-! The compiled verifier with its one public bytecode share supplied as a hint. All
 authentication, transcript, grinding, table, Keccak and WHIR checks remain explicit. -/
@@ -22,7 +23,6 @@ namespace LeanVmSecurity.Recursion
 open LeanVmSecurity.Field LeanVmSecurity.Semantics LeanVmSecurity.Protocol
 open Interaction Interaction.Oracle Interaction.Oracle.Security
 
-noncomputable section
 
 /-- A compiled proof body together with the bytecode value used by deferred verification. -/
 structure Proof (setup : Setup) where
@@ -305,11 +305,46 @@ def deferredChecks (setup : Setup) (statement : Statement setup) (proof : Proof 
   (Compiled.presentation setup.base).grindingChecks proof.body.1
     (Compiled.initialState setup.bytecode statement.publicInput)
 
+/-- Deferred verification decides only finite transcript, field, and authentication checks. -/
+def deferredChecksDecidable (setup : Setup) (statement : Statement setup) (proof : Proof setup) :
+    Decidable (deferredChecks setup statement proof) := by
+  let params := setup.params statement.publicInput
+  let parts := Compose.executionParts setup.base (openedPath setup proof)
+  let out := deferredOuter setup proof.bytecodeValue parts.1
+  letI : Decidable (Compose.publicAccepted params.stack out.1.1.1.2 out.1.2) :=
+    Wire.publicDecidable setup.program params.layout out.1.1.1.2 out.1.2
+  letI : Decidable (CorrelationIntractable.Consistent
+      (StandardBcs.compiledCoin Commit.Digest (Compiled.coin setup.base))
+      (StateRestoration.Table.fibre (Compiled.challengeTable params setup.bytecode) PUnit.unit)
+      proof.body.1) :=
+    Wire.consistentDecidable (Compiled.presentation setup.base)
+      (StateRestoration.Table.fibre (Compiled.challengeTable params setup.bytecode) PUnit.unit)
+      proof.body.1
+  letI : Decidable ((Compiled.presentation setup.base).grindingChecks proof.body.1
+      (Compiled.initialState setup.bytecode statement.publicInput)) :=
+    decidable_of_iff (Wire.grindingCheck (Compiled.presentation setup.base)
+      (Wire.readers (Wire.setupData setup.base)) proof.body.1
+      (Compiled.initialState setup.bytecode statement.publicInput) = true)
+      (Wire.grindingCheck_iff _ _ _ _)
+  unfold deferredChecks
+  dsimp only
+  refine @instDecidableAnd _ _ ?_ (@instDecidableAnd _ _ ?_
+    (@instDecidableAnd _ _ ?_ (@instDecidableAnd _ _ ?_
+      (@instDecidableAnd _ _ ?_ (@instDecidableAnd _ _ ?_ ?_)))))
+  · infer_instance
+  · infer_instance
+  · infer_instance
+  · infer_instance
+  · infer_instance
+  · unfold Compiled.TreeOpening.accepts
+    infer_instance
+  · infer_instance
+
 /-- Deferred verification emits one exact claim and performs no evaluation of the bytecode MLE. -/
 def verifyDeferred (setup : Setup) (statement : Statement setup) (proof : Proof setup) :
-    Option (Claim setup) := by
-  classical
-  exact if deferredChecks setup statement proof then emittedClaim setup proof else none
+    Option (Claim setup) :=
+  @ite _ (deferredChecks setup statement proof) (deferredChecksDecidable setup statement proof)
+    (emittedClaim setup proof) none
 
 /-- Public acceptance requires successful bus parsing; its point is wire-determined. -/
 theorem emittedPoint_exists (setup : Setup) (statement : Statement setup) (proof : Proof setup)
@@ -419,5 +454,4 @@ claim. The auxiliary hint is ignored here because the native verifier computes t
 def rootAccepted (setup : Setup) (statement : Statement setup) (proof : Proof setup) : Prop :=
   Compiled.verify (setup.params statement.publicInput) setup.bytecode proof.compiled ∧ statement.carried.True
 
-end
 end LeanVmSecurity.Recursion
