@@ -51,18 +51,39 @@ theorem targetAt_eq_derived {Coins : Type}
 termination_by v.rank
 decreasing_by exact Position.parent_rank_lt h inj _ _ _ hp
 
+/-- One exact leaf obtained from its target-only same-coins ancestor traversal. -/
+def targetLeaf {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : Nat}
+    (params : Compose.Parameters prog input M p) {Coins : Type} (A : Coins → Proof params)
+    (predict : Commit.Digest → Op (List K) Commit.Digest)
+    (slot : Fin (treeShapes params.schedule params.initialRowWords).length) (c : Coins)
+    (index : Nat) : List K :=
+  let shape := (treeShapes params.schedule params.initialRowWords)[slot]
+  opPayload [] (predict (targetAt predict [(merkleAdversary params A slot c).1]
+    0 (fun _ => false) ⟨shape.1, index, .leaf⟩))
+
+/-- Materialized leaf data for one occurrence, independent of subsequent coordinate lookups. -/
+def targetImage {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : Nat}
+    (params : Compose.Parameters prog input M p) {Coins : Type} (A : Coins → Proof params)
+    (predict : Commit.Digest → Op (List K) Commit.Digest)
+    (slot : Fin (treeShapes params.schedule params.initialRowWords).length) (c : Coins) : Array (List K) :=
+  Array.ofFn fun i : Fin (2 ^ (treeShapes params.schedule params.initialRowWords)[slot].1) =>
+    targetLeaf params A predict slot c i.val
+
+/-- Read a materialized image while preserving exact out-of-range traversal. -/
+@[macro_inline] def targetRead {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : Nat}
+    (params : Compose.Parameters prog input M p) {Coins : Type} (A : Coins → Proof params)
+    (predict : Commit.Digest → Op (List K) Commit.Digest)
+    (slot : Fin (treeShapes params.schedule params.initialRowWords).length) (c : Coins)
+    (image : Array (List K)) (index : Nat) : List K :=
+  if bound : index < image.size then image[index] else targetLeaf params A predict slot c index
+
 /-- Share the full extracted image for a target-only node extractor. -/
 @[macro_inline] def targetLeaves {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : Nat}
     (params : Compose.Parameters prog input M p) {Coins : Type} (A : Coins → Proof params)
     (predict : Commit.Digest → Op (List K) Commit.Digest)
     (slot : Fin (treeShapes params.schedule params.initialRowWords).length) (c : Coins) : Nat → List K :=
-  let shape := (treeShapes params.schedule params.initialRowWords)[slot]
-  let cap := [(merkleAdversary params A slot c).1]
-  let extracted := fun i => opPayload [] (predict
-    (targetAt predict cap 0 (fun _ => false) ⟨shape.1, i, .leaf⟩))
-  let image := Array.ofFn fun i : Fin (2 ^ shape.1) => extracted i.val
-  fun i => if h : i < 2 ^ shape.1 then image[i]'(by simpa only [image, Array.size_ofFn] using h)
-    else extracted i
+  let image := targetImage params A predict slot c
+  targetRead params A predict slot c image
 
 /-- Sharing and omission of unused opening computations preserve every extracted leaf. -/
 theorem targetLeaves_eq {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : Nat}
@@ -72,14 +93,24 @@ theorem targetLeaves_eq {prog : Semantics.Program} {input : Semantics.PublicInpu
     targetLeaves params A predict slot c = merkleLeaves params A (targetMap predict) slot c := by
   rw [merkleLeaves_eq]
   funext i
-  simp only [targetLeaves]
+  simp only [targetLeaves, targetRead, targetImage, Array.size_ofFn]
   split_ifs <;> try simp only [Array.getElem_ofFn]
   all_goals
+    unfold targetLeaf
     let shape := (treeShapes params.schedule params.initialRowWords)[slot]
     exact congrArg (fun digest => opPayload [] (predict digest))
       (targetAt_eq_derived predict shape.1 0 (fun _ => false)
         (Commit.mixedAdversary shape.1 shape.2.1 shape.2.2 (merkleAdversary params A slot))
         ⟨shape.1, i, .leaf⟩ c)
+
+/-- Reading the materialized target image preserves the full original leaf function. -/
+theorem targetRead_image_eq {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : Nat}
+    (params : Compose.Parameters prog input M p) {Coins : Type} (A : Coins → Proof params)
+    (predict : Commit.Digest → Op (List K) Commit.Digest)
+    (slot : Fin (treeShapes params.schedule params.initialRowWords).length) (c : Coins) :
+    targetRead params A predict slot c (targetImage params A predict slot c) =
+      merkleLeaves params A (targetMap predict) slot c :=
+  targetLeaves_eq params A predict slot c
 
 /-- The original presentation decodes the specialized exact leaf images. -/
 @[macro_inline] def targetMessages {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : Nat}
@@ -87,17 +118,17 @@ theorem targetLeaves_eq {prog : Semantics.Program} {input : Semantics.PublicInpu
     (predict : Commit.Digest → Op (List K) Commit.Digest) (c : Coins) :
     StandardBcs.ExtractedMessages (coin params) (A c).2.1 :=
   let images := Vector.ofFn fun slot : Fin (treeShapes params.schedule params.initialRowWords).length =>
-    targetLeaves params A predict slot c
+    targetImage params A predict slot c
   (presentation params).messages (A c).2.1 (fun index =>
     if bound : index < (treeShapes params.schedule params.initialRowWords).length then
-      images[index] else fun _ => []) 0
+      targetRead params A predict ⟨index, bound⟩ c images[index] else fun _ => []) 0
 
 /-- Target-only messages are precisely the original VCVio message extraction. -/
 theorem targetMessages_eq {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : Nat}
     (params : Compose.Parameters prog input M p) {Coins : Type} (A : Coins → Proof params)
     (predict : Commit.Digest → Op (List K) Commit.Digest) (c : Coins) :
     targetMessages params A predict c = messages params A (targetMap predict) c := by
-  simp only [targetMessages, messages, targetLeaves_eq]
+  simp only [targetMessages, messages, Vector.getElem_ofFn, targetRead_image_eq]
 
 /-- The compiled theorem extractor with exact target-only Merkle specialization. -/
 @[macro_inline] def targetCompositeExtractor {S : Type} {prog : Semantics.Program} {input : Semantics.PublicInput}
