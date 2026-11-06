@@ -1,6 +1,6 @@
 # Typed Merkle compilation
 
-`Presentation` adapts the composed oracle certificate to ArkLib's `PublicCoin` interface. Short bus/table coefficient oracles are revealed as public messages. Rejection-valued rounds retain their live scalar branch, with rejection checked by the accumulated acceptance predicate. Only the initial base-field RS word and WHIR's later extension-field words receive Keccak roots. Public setup, program bytes and public input are fixed before the proof; the statement carrier is `PUnit` in this specialization.
+`Presentation` adapts the composed oracle certificate to ArkLib's `PublicCoin` interface. Short bus/table coefficient oracles are revealed as public messages. Bus rounds absorb the positive-degree cofactor tail in coefficient order; the known equality coordinate and running claim determine its constant. Binary and radix-four rounds absorb two and four scalars, respectively. Rejection-valued rounds retain their live scalar branch, with rejection checked by the accumulated acceptance predicate. Only the initial base-field RS word and WHIR's later extension-field words receive Keccak roots. Public setup, program bytes and public input are fixed before the proof; the statement carrier is `PUnit` in this specialization.
 
 `Protocol` defines the proof path and pruned authentication batches, checks every batch against its root, checks its query list against the WHIR transcript, and runs composed acceptance on words reconstructed from those rows. `messages` decodes VCVio's `extractedLeaves` through the base-field reversed-row layout or the extension-field three-limb layout. `merklePositions` pairs each commitment occurrence with its mixed-tree position. `nodeAdversary`, `Disagree` and `merkleError` name every term in the node-knowledge reduction.
 
@@ -18,7 +18,7 @@ The node bound depends on its node adversary, and the CI bound depends on both i
 
 The production-wire refinements remain separate obligations:
 
-- Compressed coefficients: relate the complete mathematical coefficient vectors to their production encodings.
+- Compressed coefficients: relate Keccak GKR and WHIR coefficient vectors to their production encodings.
 - Omitted zero prefixes: connect the physical live-row count and opening codec to the full initial leaf image.
 - Setup announcements: connect the fixed checked parameters to the verifier's announced setup.
 - Program-byte decoding: connect the bytes used to seed the transcript to the semantic `Program`.

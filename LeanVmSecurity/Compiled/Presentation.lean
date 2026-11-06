@@ -334,12 +334,17 @@ def Presentation.append {first second : Protocol} (presentation : Presentation f
           congrArg (fun first => Compose.appendProtocol first second) (shape challenge))
         draw (next.append suffix)
 
-/-- Reveal cofactor coefficients and replace explicit rejection by a scalar draw. -/
+/-- Reveal the positive-degree cofactor tail and draw the next normalized coordinate. -/
 def grandRounds (degree : ℕ) {tail : Protocol} (suffix : Presentation tail) :
     (count : ℕ) → Presentation (GrandProduct.roundsProtocol degree tail count)
   | 0 => suffix
-  | count + 1 => .reveal fieldEvents
+  | count + 1 => .reveal (fun message : GrandProduct.Message degree => fieldEvents message)
       (.challenge some (fun _ => rfl) scalarDraw (grandRounds degree suffix count))
+
+/-- A bus round absorbs exactly its cofactor degree many scalars, without the constant. -/
+theorem grandRounds_message_width (degree : ℕ) (message : GrandProduct.Message degree) :
+    (fieldEvents message).length = degree := by
+  simp only [fieldEvents, Transcript.scalarEvents, List.length_map, Vector.length_toList]
 
 /-- Child interpolation uses one scalar per coordinate. -/
 def interpolation {tail : Protocol} (suffix : Presentation tail) :
