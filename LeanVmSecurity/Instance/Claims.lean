@@ -316,7 +316,7 @@ theorem columnWeight_cube (prog : Program) (layout : Layout) (claim : ColumnClai
 @[macro_inline] def columnClaimFast (prog : Program) (layout : Layout) (claim : ColumnClaim) :
     Whir.Claim E (stackVars prog layout) :=
   let origin := columnOrigin prog layout claim.column
-  let weights := Keccak.Gkr.cubeWeights (fun i : Fin (columnHeight prog layout claim.column) =>
+  let weights := Pcs.sparseCubeWeights (fun i : Fin (columnHeight prog layout claim.column) =>
     claim.point.getD i.val 0)
   { weight := fun u => match origin with
       | none => 0
@@ -332,7 +332,7 @@ theorem columnClaimFast_weight (prog : Program) (layout : Layout) (claim : Colum
   simp only [columnClaim, sourceWeight_index, columnSource_index]
   unfold columnClaimFast
   dsimp only
-  simp only [columnWeight_cube]
+  simp only [columnWeight_cube, Pcs.sparseCubeWeights_eq]
   cases origin : columnOrigin prog layout claim.column with
   | none => simp only [Option.map_none, reduceCtorEq, ite_false, Finset.sum_const_zero]
   | some base =>
