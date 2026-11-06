@@ -140,6 +140,31 @@ def mle (values : Array Scalar) (point : Array Scalar) : Scalar := Id.run do
 /-- Base-field columns evaluate through the same low-variable restriction. -/
 def mleBase (values : Array Word) (point : Array Scalar) : Scalar := mle (values.map base) point
 
+/-- Restrict a dense scalar table using challenges prepared once for all columns. -/
+def mlePrepared (values : Array Scalar) (point : Array CompStark.Sumcheck.Prepared) : Scalar := Id.run do
+  let mut values := values
+  for r in point do
+    values := Array.ofFn fun i : Fin (values.size / 2) => r.interpolate values[2 * i.val]! values[2 * i.val + 1]!
+  return values[0]!
+
+/-- Shared preparation preserves the complete multilinear evaluation, at every input shape. -/
+theorem mlePrepared_eq (values : Array Scalar) (point : Array Scalar) :
+    mlePrepared values (point.map CompStark.Sumcheck.prepare) = mle values point := by
+  have hi (r a b : Scalar) : (CompStark.Sumcheck.prepare r).interpolate a b = interpolate a b r := by
+    simp only [CompStark.Sumcheck.Prepared.interpolate, CompStark.Sumcheck.prepared_mul_eq]
+    rfl
+  simp only [mlePrepared, mle, Array.forIn_pure_yield_eq_foldl,
+    pure_bind, Id.run_pure, Array.foldl_map, hi]
+
+/-- Base-field terminal columns share the same prepared challenge maps. -/
+def mleBasePrepared (values : Array BF64.Word) (point : Array CompStark.Sumcheck.Prepared) : Scalar :=
+  mlePrepared (values.map base) point
+
+/-- The prepared mixed path equals the reference base-column opening. -/
+theorem mleBasePrepared_eq (values : Array BF64.Word) (point : Array Scalar) :
+    mleBasePrepared values (point.map CompStark.Sumcheck.prepare) = mleBase values point :=
+  mlePrepared_eq (values.map base) point
+
 /-- Aligned block selector at the common bus point. -/
 def selector (depth height offset : Nat) (point : Array Scalar) : Scalar := Id.run do
   let mut result := one

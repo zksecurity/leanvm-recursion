@@ -28,7 +28,7 @@ def main():
         *[f'tree-{k}' for k in range(2, 20 if fixture == 'fibonacci-50000' else 18, 2)],
         'tree-binary', 'gkr-equality', 'gkr-messages', 'gkr-prepare', 'gkr-folds',
         'xi-batching', 'table-equality', 'table-join', 'table-summands', 'table-prepare',
-        'table-folds', 'table-openings']
+        'table-folds', 'table-opening-prepare', 'table-openings']
     report = dict(fixture=fixture, source_sha256=digest.hexdigest(),
         sources=[str(p) for p in sources], threads=1, cpu=5,
         toolchain=Path('lean-toolchain').read_text().strip(),

@@ -103,10 +103,12 @@ def proveTables (prog : Semantics.Program) (input : Input prog) (bus : Result) (
         weights := weights.set t (mul weights[t] (add (add one bus.gkr.point[m]!) r))
         states := states.set t (some (bindHigh ((states[t]).getD #[]) shared))
       else weights := weights.set t (mul weights[t] r)
+  let preparedPoint := point.map CompStark.Sumcheck.prepare
   let values := Vector.ofFn fun t =>
     Array.ofFn fun c : Fin (tableValueWidth t) =>
       let col := tableValueColumn t c
-      mleBase ((input.rows[t]).map fun row => row[col]!) (point.extract 0 (input.layout.height t))
+      mleBasePrepared ((input.rows[t]).map fun row => row[col]!)
+        (preparedPoint.extract 0 (input.layout.height t))
   for table in values do writer := writer.writeAll table
   return (⟨point, values, xi⟩, writer)
 
