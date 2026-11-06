@@ -106,6 +106,8 @@ def Claim.True {setup : Setup} (claim : Claim setup) : Prop :=
 def Claim.words {setup : Setup} (claim : Claim setup) : List E :=
   List.ofFn claim.point ++ [claim.value]
 
+end
+
 /-- One signature assertion; the XMSS leaf index is part of its raw signature, not its claim. -/
 structure SignatureClaim where
   /-- The 32-byte public key. -/
@@ -126,9 +128,15 @@ def SignatureClaim.orderKey (claim : SignatureClaim) : ℕ :=
 def sortedClaims (claims : List SignatureClaim) : List SignatureClaim :=
   claims.mergeSort (fun a b => decide (a.orderKey ≤ b.orderKey))
 
-/-- The digest of the sorted, fixed-width claim list. -/
+/-- The sorted claim-list preimage, with exactly 64 bytes per occurrence and no length prefix. -/
+def claimListBytes (claims : List SignatureClaim) : ByteArray :=
+  ⟨((sortedClaims claims).flatMap SignatureClaim.bytes).toArray⟩
+
+/-- Keccak-256 of the sorted, fixed-width claim list. -/
 def claimListDigest (claims : List SignatureClaim) : Commit.Digest :=
-  Commit.hash ⟨((sortedClaims claims).flatMap SignatureClaim.bytes).toArray⟩
+  Commit.hash (claimListBytes claims)
+
+noncomputable section
 
 /-- Optional DA statement whose digest may be passed through from a child. -/
 structure DaClaim where

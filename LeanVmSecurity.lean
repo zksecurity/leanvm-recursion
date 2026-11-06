@@ -20,5 +20,6 @@ public import LeanVmSecurity.Compiled.Leaves
 public import LeanVmSecurity.Compiled.Terminal
 public import LeanVmSecurity.Recursion.Soundness
 public import LeanVmSecurity.Wire.Recursion
+public import LeanVmSecurity.Application
 
 /-! Formal semantics and executable fixed-image checking for the binary-field, Keccak leanVM. -/
