@@ -39,7 +39,7 @@ def compare(metadata, records):
     take('seed', 'seed', 1, 'same seed layout; program byte decoding unproved', 1)
     absorb('setup.memory', 1, 'missing', 0)
     absorb('setup.rows', 6, 'missing', 0)
-    absorb('setup.rate', 1, 'missing; Instance fixes rate 1', 0)
+    absorb('setup.rate', 1, 'missing setup announcement; Instance checks rate 1..4', 0)
     absorb('initial.root', 2)
     squeeze('bus.alpha', 4)
     squeeze('bus.beta')
@@ -67,9 +67,7 @@ def compare(metadata, records):
         rows[-2]['typed_count'] = 3
         squeeze(f'table.round{i}.challenge')
     for t, width in enumerate(metadata['widths']):
-        absorb(f'table.values{t}', width,
-               'different encoding: 115 logical columns versus 90, different order, middle evaluations missing' if t == 5 else 'same encoding',
-               115 if t == 5 else width)
+        absorb(f'table.values{t}', width)
     squeeze('public_input.challenge')
     squeeze('keccak.segment')
     squeeze('keccak.lanes', 5)

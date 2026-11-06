@@ -38,17 +38,18 @@ def columnSource (prog : Program) (layout : Layout) (column : ColumnId)
     (row : Fin (2 ^ columnHeight prog layout column)) : Option (Source prog layout) :=
   match column with
   | .table table c =>
-      if h : table.val = 5 ∧ 40 ≤ c ∧ c < 90 then
-        some ⟨.keccak, ⟨row.val + 2 ^ layout.height 5 * (c - 40), by
+      if h : packedColumn table c then
+        some ⟨.keccak, ⟨row.val + 2 ^ layout.height 5 * (keccakSlot c), by
           have ht : table = 5 := Fin.ext h.1
           have hr : row.val < 2 ^ layout.height 5 := by simpa only [columnHeight, ht] using row.isLt
-          change row.val + 2 ^ layout.height 5 * (c - 40) < 2 ^ (layout.height 5 + 6)
+          change row.val + 2 ^ layout.height 5 * (keccakSlot c) < 2 ^ (layout.height 5 + 6)
           rw [pow_add]
           calc
-            _ < 2 ^ layout.height 5 + 2 ^ layout.height 5 * (c - 40) := Nat.add_lt_add_right hr _
-            _ = 2 ^ layout.height 5 * (c - 40 + 1) := by ring
-            _ ≤ _ := Nat.mul_le_mul_left _ (by omega)⟩⟩
-      else if h : c < committedWidth table then some ⟨.column table ⟨c, h⟩, row⟩
+            _ < 2 ^ layout.height 5 + 2 ^ layout.height 5 * (keccakSlot c) := Nat.add_lt_add_right hr _
+            _ = 2 ^ layout.height 5 * (keccakSlot c + 1) := by ring
+            _ ≤ _ := Nat.mul_le_mul_left _ (by have := keccakSlot_lt h; omega)⟩⟩
+      else if h : committedColumn table c < committedWidth table then
+        some ⟨.column table ⟨committedColumn table c, h⟩, row⟩
       else none
   | .boundary (.memory limb) => some ⟨.memory limb, row⟩
   | .boundary .memoryFinalize => some ⟨.memoryFinalize, row⟩
@@ -122,7 +123,7 @@ theorem logicalCell_source (prog : Program) (layout : Layout)
     (ordinary : ¬ (table.val = 5 ∧ 90 ≤ c ∧ c < 115)) :
     logicalCell prog layout q table row c =
       sourceValue prog layout q (columnSource prog layout (.table table c) row) := by
-  by_cases hs : table.val = 5 ∧ 40 ≤ c ∧ c < 90
+  by_cases hs : packedColumn table c
   · rw [logicalCell, dite_eq_left hs, columnSource, dite_eq_left hs]
     simp only [sourceValue, slotWord, packedWords, Vector.getElem_cast, keccakIndex]
     simp only [keccak_height]
@@ -191,13 +192,20 @@ theorem column_correct (prog : Program) (layout : Layout) (valid : layout.Valid)
     · have hz := logicalRows_cell_outside prog layout q table row c hw
       dsimp only at *
       erw [hz]
-      have hs : ¬ (table.val = 5 ∧ 40 ≤ c ∧ c < 90) := by
-        rintro ⟨ht, _, hlt⟩
+      have hs : ¬ packedColumn table c := by
+        rintro ⟨ht, hcol⟩
         have heq : table = 5 := Fin.ext ht
         subst table
         have width : opcodeWidth (tableOpcode 5) = 115 := rfl
         omega
-      have hn : ¬ c < committedWidth table := by have := committedWidth_le table; omega
+      have hn : ¬ committedColumn table c < committedWidth table := by
+        by_cases ht : table.val = 5
+        · have heq : table = 5 := Fin.ext ht
+          subst table
+          change ¬ c < 115 at hw
+          change ¬ c - 14 < 26
+          omega
+        · simpa only [committedColumn, committedWidth, ht, ↓reduceIte] using hw
       simp only [columnSource, hs, hn, ↓reduceDIte, sourceValue]
   | boundary boundary =>
     cases boundary with
@@ -246,7 +254,8 @@ theorem virtual_correct (prog : Program) (layout : Layout)
       Keccak.Gkr.segmentLane (ofK g) (bits prog layout q) b 1 lane := by
   let row : Fin (2 ^ layout.height 5) := ⟨b.val, by simpa only [keccak_height] using b.isLt⟩
   erw [logicalRows_cell prog layout q 5 row (90 + lane.val) (by change 90 + lane.val < 115; omega)]
-  have hs : ¬ ((5 : Fin 6).val = 5 ∧ 40 ≤ 90 + lane.val ∧ 90 + lane.val < 90) := by omega
+  have hs : ¬ packedColumn 5 (90 + lane.val) := by
+    dsimp [packedColumn]; omega
   have hv : (5 : Fin 6).val = 5 ∧ 90 ≤ 90 + lane.val ∧ 90 + lane.val < 115 := by
     change 5 = 5 ∧ _ ∧ _
     omega

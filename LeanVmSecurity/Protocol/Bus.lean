@@ -204,6 +204,19 @@ theorem flush_degree (t : Fin 6) :
       (f.msg.toList.getD i.val (.const 0)).degreeBound ≤ 2 := by
   fin_cases t <;> decide +kernel
 
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 1600000 in
+/-- Bus flushes read only the table phase's transmitted coordinates. -/
+theorem flush_transmitted (t : Fin 6) :
+    ∀ f ∈ flushes t, ∀ i : Fin 15,
+      transmittedExpression t (f.msg.toList.getD i.val (.const 0)) := by
+  fin_cases t <;> decide +kernel
+
+/-- Read counts are among the table phase's transmitted coordinates. -/
+theorem countColumn_transmitted (t : Fin 6) :
+    ∀ c ∈ countColumns t, tableValueUsed t c := by
+  fin_cases t <;> decide +kernel
+
 /-- Every source in a bus side uses a flush from its owner's actual instruction circuit. -/
 theorem source_valid (side : Fin 3) (s : Source) (hs : s ∈ sources side) :
     match s with | .table t f => f ∈ flushes t | _ => True := by
@@ -218,6 +231,69 @@ theorem source_valid (side : Fin 3) (s : Source) (hs : s ∈ sources side) :
     · obtain ⟨t, _, ht⟩ := List.mem_flatMap.mp ht
       obtain ⟨f, hf, rfl⟩ := List.mem_map.mp ht
       exact (List.mem_filter.mp hf).1
+
+/-- Equal source values produce equal aligned block sums. -/
+theorem sumBlocks_congr (prog : Program) (l : Layout) (ζ : List E)
+    (v w : Source → E) (ss : List Source) (offset : ℕ)
+    (agree : ∀ s ∈ ss, v s = w s) :
+    sumBlocks prog l ζ v ss offset = sumBlocks prog l ζ w ss offset := by
+  induction ss generalizing offset with
+  | nil => rfl
+  | cons s ss ih =>
+    rw [sumBlocks, sumBlocks, agree s (List.mem_cons_self ..),
+      ih _ (fun x hx => agree x (List.mem_cons_of_mem s hx))]
+
+/-- A count source comes from its table's declared count columns. -/
+theorem source_count_valid (side : Fin 3) (t : Fin 6) (c : ℕ)
+    (member : Source.count t c ∈ sources side) : c ∈ countColumns t := by
+  unfold sources at member
+  split_ifs at member
+  · obtain ⟨j, _, hc⟩ := List.mem_flatMap.mp member
+    obtain ⟨c', hc', eq⟩ := List.mem_map.mp hc
+    cases eq
+    exact hc'
+  · simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at member
+    rcases member with impossible | member
+    · rcases impossible with h | h | h <;> cases h
+    · obtain ⟨j, _, hf⟩ := List.mem_flatMap.mp member
+      obtain ⟨f, _, eq⟩ := List.mem_map.mp hf
+      cases eq
+
+set_option backward.isDefEq.respectTransparency false in
+set_option maxHeartbeats 1600000 in
+/-- Bus forms depend only on columns transmitted in the final table message. -/
+theorem tableForm_congr (prog : Program) (l : Layout) (α : Fin 4 → E) (β : E)
+    (ζ : List E) (side : Fin 3) (t : Fin 6) (v w : ℕ → E)
+    (agree : ∀ c, tableValueUsed t c → v c = w c) :
+    tableForm prog l α β ζ side t v = tableForm prog l α β ζ side t w := by
+  unfold tableForm
+  apply sumBlocks_congr
+  intro s member
+  have valid : s ∈ sources side := by simpa only [sortedSources, List.mem_mergeSort] using member
+  cases s with
+  | state _ | memory _ | bytecode _ => rfl
+  | count j c =>
+    change (if j = t then v c else 0) = (if j = t then w c else 0)
+    split_ifs with hj
+    · subst j
+      exact agree c (countColumn_transmitted t c (source_count_valid side t c valid))
+    · rfl
+  | table j f =>
+    change (if j = t then form α β (.table j f) v else 0) =
+      (if j = t then form α β (.table j f) w else 0)
+    split_ifs with hj
+    · subst j
+      have hf := source_valid side (.table t f) valid
+      have tuple : flushTuple t f v = flushTuple t f w := by
+        funext i
+        unfold flushTuple
+        split_ifs with hi
+        · rfl
+        · exact rowPolynomial_eval_congr t _
+            (flush_transmitted t f hf ⟨i.val - 1, by omega⟩) v w agree
+      change β - fingerprintE α (flushTuple t f v) = β - fingerprintE α (flushTuple t f w)
+      rw [tuple]
+    · rfl
 
 /-- Substituting multilinear columns into a side's table form has degree at most two. -/
 theorem tableForm_substitute_degree {σ : Type} (prog : Program) (l : Layout)

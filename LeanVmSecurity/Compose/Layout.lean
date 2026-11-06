@@ -114,7 +114,7 @@ theorem height_le_maxHeight (layout : Layout) (table : Fin 6) : layout.height ta
   rw [Layout.maxHeight, List.foldl_max_eq_max (List.ne_nil_of_mem member)]
   exact (List.le_max_of_mem member).trans (le_max_right _ _)
 
-/-- The physical-stack interpretation owed by the stacking and Keccak-layout integration. The fourteen unused Keccak slots are included in the bit/packed agreement. -/
+/-- The physical-stack interpretation owed by the stacking and Keccak-layout integration. The fourteen metadata aliases in the Keccak region are included in the bit/packed agreement. -/
 structure StackLayout (prog : Program) (layout : Layout) (stackVars packs : ℕ) where
   /-- Logical rows and the execution assignment decoded from the physical stack. -/
   interpret : Whir.Table K stackVars → Stack prog

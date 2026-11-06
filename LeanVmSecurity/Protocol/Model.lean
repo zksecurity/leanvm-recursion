@@ -212,6 +212,116 @@ def column {prog : Program} (q : Stack prog) (l : Layout) (t : Fin 6) (c : ℕ)
 def physicalColumn (t : Fin 6) (i : ℕ) : ℕ :=
   if t.val = 4 then jumpCircuitColumn i else i
 
+/-- Number of transmitted table evaluations, excluding Keccak's committed middle lanes. -/
+def tableValueWidth (t : Fin 6) : ℕ :=
+  if t.val = 5 then 90 else opcodeWidth (tableOpcode t)
+
+/-- Production coordinate order: metadata thirteen, input twenty-five, output twenty-five, counts twenty-seven. -/
+def tableValueColumn (t : Fin 6) (c : Fin (tableValueWidth t)) : ℕ :=
+  if t.val = 5 then
+    if c.val < 13 then c.val
+    else if c.val < 38 then c.val + 27
+    else if c.val < 63 then c.val + 52
+    else c.val - 50
+  else c.val
+
+/-- Semantic columns read by the table phase; middle-state evaluations belong to GKR. -/
+def tableValueUsed (t : Fin 6) (c : ℕ) : Prop :=
+  c < opcodeWidth (tableOpcode t) ∧ ¬ (t.val = 5 ∧ 65 ≤ c ∧ c < 90)
+
+/-- The table's used-column predicate is decidable. -/
+instance (t : Fin 6) (c : ℕ) : Decidable (tableValueUsed t c) :=
+  inferInstanceAs (Decidable (c < opcodeWidth (tableOpcode t) ∧ ¬ (t.val = 5 ∧ 65 ≤ c ∧ c < 90)))
+
+/-- Every transmitted coordinate selects a used semantic column. -/
+theorem tableValueColumn_used (t : Fin 6) (c : Fin (tableValueWidth t)) :
+    tableValueUsed t (tableValueColumn t c) := by
+  unfold tableValueUsed
+  by_cases ht : t.val = 5
+  · have heq : t = 5 := Fin.ext ht
+    subst t
+    have hc : c.val < 90 := c.isLt
+    simp only [tableValueColumn, show (5 : Fin 6).val = 5 from rfl, ↓reduceIte]
+    change _ < 115 ∧ ¬ (True ∧ 65 ≤ _ ∧ _ < 90)
+    split_ifs <;> omega
+  · simp only [tableValueColumn, ht, ↓reduceIte]
+    exact ⟨by simpa only [tableValueWidth, ht, ↓reduceIte] using c.isLt, by tauto⟩
+
+/-- Production output-lane coordinates decode to semantic columns ninety through one hundred fourteen. -/
+@[simp] theorem tableValueColumn_output (lane : Fin 25) :
+    tableValueColumn 5 ⟨38 + lane.val, by change 38 + lane.val < 90; omega⟩ = 90 + lane.val := by
+  simp only [tableValueColumn, show (5 : Fin 6).val = 5 from rfl, ↓reduceIte]
+  split_ifs <;> omega
+
+/-- Production input-lane coordinates decode to semantic columns forty through sixty-four. -/
+@[simp] theorem tableValueColumn_input (lane : Fin 25) :
+    tableValueColumn 5 ⟨13 + lane.val, by change 13 + lane.val < 90; omega⟩ = 40 + lane.val := by
+  simp only [tableValueColumn, show (5 : Fin 6).val = 5 from rfl, ↓reduceIte]
+  split_ifs <;> omega
+
+/-- The final twenty-seven transmitted coordinates are the semantic count columns. -/
+@[simp] theorem tableValueColumn_count (count : Fin 27) :
+    tableValueColumn 5 ⟨63 + count.val, by change 63 + count.val < 90; omega⟩ = 13 + count.val := by
+  simp only [tableValueColumn, show (5 : Fin 6).val = 5 from rfl, ↓reduceIte]
+  split_ifs <;> omega
+
+/-- The inverse production coordinate for a used semantic column. -/
+def tableValueIndex (t : Fin 6) (c : ℕ) (h : tableValueUsed t c) : Fin (tableValueWidth t) :=
+  ⟨if t.val = 5 then
+    if c < 13 then c else if c < 40 then c + 50 else if c < 65 then c - 27 else c - 52
+  else c, by
+    by_cases ht : t.val = 5
+    · have heq : t = 5 := Fin.ext ht
+      subst t
+      change c < 115 ∧ ¬ (5 = 5 ∧ 65 ≤ c ∧ c < 90) at h
+      simp only [show (5 : Fin 6).val = 5 from rfl, tableValueWidth, ↓reduceIte]
+      split_ifs <;> omega
+    · simpa only [ht, tableValueWidth, ↓reduceIte] using h.1⟩
+
+/-- Decoding the inverse index recovers the semantic column. -/
+@[simp] theorem tableValueColumn_index (t : Fin 6) (c : ℕ) (h : tableValueUsed t c) :
+    tableValueColumn t (tableValueIndex t c h) = c := by
+  unfold tableValueColumn tableValueIndex
+  by_cases ht : t.val = 5
+  · have heq : t = 5 := Fin.ext ht
+    subst t
+    change c < 115 ∧ ¬ (5 = 5 ∧ 65 ≤ c ∧ c < 90) at h
+    simp only [show (5 : Fin 6).val = 5 from rfl, ↓reduceIte]
+    split_ifs <;> omega
+  · simp only [ht, ↓reduceIte]
+
+/-- Production table coordinates never alias each other. -/
+theorem tableValueColumn_injective (t : Fin 6) : Function.Injective (tableValueColumn t) := by
+  intro a b hab
+  apply Fin.ext
+  by_cases ht : t.val = 5
+  · have ha : a.val < 90 := by simpa only [tableValueWidth, ht, ↓reduceIte] using a.isLt
+    have hb : b.val < 90 := by simpa only [tableValueWidth, ht, ↓reduceIte] using b.isLt
+    simp only [tableValueColumn, ht, ↓reduceIte] at hab
+    split_ifs at hab <;> omega
+  · simpa only [tableValueColumn, ht, ↓reduceIte] using hab
+
+/-- Inverse indexing also recovers each transmitted coordinate. -/
+@[simp] theorem tableValueIndex_column (t : Fin 6) (c : Fin (tableValueWidth t)) :
+    tableValueIndex t (tableValueColumn t c) (tableValueColumn_used t c) = c :=
+  tableValueColumn_injective t (tableValueColumn_index t _ _)
+
+/-- An expression uses only columns transmitted by the table phase. -/
+def transmittedExpression (t : Fin 6) : Expression K → Prop
+  | .var v => tableValueUsed t (physicalColumn t v.index)
+  | .const _ => True
+  | .add a b | .mul a b => transmittedExpression t a ∧ transmittedExpression t b
+
+/-- Syntactic transmitted-column support is decidable. -/
+instance instDecidableTransmittedExpression (t : Fin 6) (e : Expression K) : Decidable (transmittedExpression t e) :=
+  match e with
+  | .var _ => inferInstanceAs (Decidable (tableValueUsed t _))
+  | .const _ => isTrue trivial
+  | .add a b | .mul a b =>
+    let _ := instDecidableTransmittedExpression t a
+    let _ := instDecidableTransmittedExpression t b
+    inferInstanceAs (Decidable (transmittedExpression t a ∧ transmittedExpression t b))
+
 /-- Extend a Clean expression to an extension-field polynomial in physical columns. -/
 def rowPolynomial (t : Fin 6) : Expression K → MvPolynomial ℕ E
   | .var v => .X (physicalColumn t v.index)
@@ -259,6 +369,27 @@ theorem constraint_expression_degree (t : Fin 6) :
   | decide
   | simp [tableOpcode, opcodeOperations, operationsOf, jumpTable, instructionStep, memRead, bytecodeRead, circuit_norm,
       explicit_provable_type, Expression.degreeBound]
+
+set_option maxRecDepth 8192 in
+set_option maxHeartbeats 1600000 in
+/-- AIR residuals read only transmitted table columns. -/
+theorem constraint_expression_transmitted (t : Fin 6) :
+    ∀ e ∈ (opcodeOperations (tableOpcode t)).constraints, transmittedExpression t e := by
+  fin_cases t <;> decide +kernel
+
+set_option maxHeartbeats 1600000 in
+/-- Agreement on transmitted columns suffices to evaluate each supported expression. -/
+theorem rowPolynomial_eval_congr (t : Fin 6) (e : Expression K)
+    (he : transmittedExpression t e) (v w : ℕ → E)
+    (agree : ∀ c, tableValueUsed t c → v c = w c) :
+    MvPolynomial.eval v (rowPolynomial t e) = MvPolynomial.eval w (rowPolynomial t e) := by
+  induction e with
+  | var x => simpa only [rowPolynomial, MvPolynomial.eval_X] using agree _ he
+  | const _ => simp only [rowPolynomial, MvPolynomial.eval_C]
+  | add a b ha hb =>
+    simp only [rowPolynomial, map_add, ha he.1, hb he.2]
+  | mul a b ha hb =>
+    simp only [rowPolynomial, map_mul, ha he.1, hb he.2]
 
 /-- Actual AIR residuals of a table, including JUMP's two local witnesses. -/
 def constraints (t : Fin 6) : List (MvPolynomial ℕ E) :=
@@ -499,17 +630,21 @@ def ColumnClaim.Holds {prog : Program} (q : Stack prog) (l : Layout) (c : Column
 inductive ClaimDestination where
   /-- Ordinary committed metadata/count column. -/
   | committed
-  /-- Packed Keccak input/middle state, with its five slot bits. -/
+  /-- Packed Keccak input/middle state, with six slot bits. -/
   | keccakSlot (segment : Fin 2) (lane : Fin 25)
+  /-- Metadata or the first count, carried in packed slots fifty through sixty-three. -/
+  | keccakMetadata (coordinate : Fin 14)
   /-- Virtual output, discharged by Keccak GKR. -/
   | keccakOutput (lane : Fin 25)
 
-/-- Current 115-column Keccak routing: 40 metadata, 25 input, 25 middle, 25 virtual output. -/
+/-- Semantic Keccak routing, with fourteen metadata aliases into the packed state region. -/
 def claimDestination (t : Fin 6) (c : Fin (opcodeWidth (tableOpcode t))) : ClaimDestination :=
   if h : t.val = 5 ∧ 40 ≤ c.val ∧ c.val < 90 then
     .keccakSlot ⟨(c.val - 40) / 25, by omega⟩ ⟨(c.val - 40) % 25, Nat.mod_lt _ (by decide)⟩
   else if h : t.val = 5 ∧ 90 ≤ c.val ∧ c.val < 115 then
-    .keccakOutput ⟨c.val - 90, by omega⟩ else .committed
+    .keccakOutput ⟨c.val - 90, by omega⟩
+  else if h : t.val = 5 ∧ c.val < 14 then .keccakMetadata ⟨c.val, h.2⟩
+  else .committed
 
 /-- The committed rows satisfy the public caps on executed rows, including the strict natural-number read cap. -/
 theorem Stack.caps {prog : Program} {q : Stack prog} {l : Layout} (hf : q.Fits l) :
