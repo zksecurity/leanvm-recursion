@@ -24,3 +24,16 @@ The measured native modules are unchanged by the separate `Cofactor.lean` and `C
 [Raw runs and fingerprints](keccak-gkr-benchmark.json) retain every counter, load sample, output, toolchain, CPU description, native-source fingerprint, measured executable digest and fixture digest. These runs do not measure total allocated bytes. Peak RSS comes from `/usr/bin/time` around each complete diagnostic process, including setup, witness retention, file comparisons and the Rust layer replay, rather than exclusive phase allocations.
 
 Reproduce the reference fixtures with `python3 tests/rust/generate-gkr.py /path/to/pinned/leanMultisig`, then run `python3 scripts/bench-gkr.py`. The script scopes its Lake build to 12 GiB and writes `.lake/gkr-benchmark.json`. Native compilation and fixture generation precede the benchmark lock. The reference executable stays under `.lake/`; the temporary source checkout can be deleted after generation.
+
+Production phase counters are available through `python3 scripts/profile-gkr.py OUTPUT.json`. Each fixture runs once for each named phase, with full byte conformance checked after every run. The phase observer wraps the same monadic reduction as the pure `prove` entry point. `total` surrounds the complete reduction; the remaining marks partition setup, RMFE preparation, 47-coefficient products, pack rounds, position rounds, beta batching, and terminal openings. Counter enable/disable overhead is included in each measurement. [Baseline phase counters](keccak-gkr-phases-baseline.json) retain the source fingerprints and loaded-host samples.
+
+| Phase | Active instructions | Heavy instructions |
+| --- | ---: | ---: |
+| Setup | 30,972,174 | 117,383,405 |
+| RMFE | 8,332,153,367 | 17,358,886,073 |
+| Products | 7,168,053,460 | 39,510,516,585 |
+| Pack rounds | 19,124,542,959 | 77,606,652,743 |
+| Position rounds | 2,163,348,049 | 2,163,677,625 |
+| Beta batching | 225,156,042 | 225,147,836 |
+| Openings | 521,814,869 | 1,410,836,976 |
+| Total | 37,583,102,904 | 138,462,198,809 |

@@ -22,7 +22,19 @@ def main (args : List String) : IO Unit := do
   match args with
   | [] =>
     for name in ["active", "heavy"] do
-      LeanVmSecurityTests.KeccakProver.fixture name (fun _ => pure ())
-  | [name, control, acknowledgment] =>
-    LeanVmSecurityTests.KeccakProver.fixture name (gkrMark control acknowledgment)
-  | _ => throw (IO.userError "expected no arguments or FIXTURE CONTROL_FIFO ACK_FIFO")
+      LeanVmSecurityTests.KeccakProver.fixture name (fun _ _ => pure ())
+  | [name, phase, control, acknowledgment] =>
+    let began ← IO.mkRef (0 : Nat)
+    let elapsed ← IO.mkRef (0 : Nat)
+    LeanVmSecurityTests.KeccakProver.fixture name fun current start => do
+      if current.label == phase then
+        if start then
+          gkrMark control acknowledgment "enable"
+          began.set (← IO.monoNanosNow)
+        else
+          let stop ← IO.monoNanosNow
+          gkrMark control acknowledgment "disable"
+          let begin ← began.get
+          elapsed.modify (· + (stop - begin))
+    IO.println s!"phase={phase} phase_ns={← elapsed.get}"
+  | _ => throw (IO.userError "expected no arguments or FIXTURE PHASE CONTROL_FIFO ACK_FIFO")

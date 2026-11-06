@@ -298,15 +298,30 @@ structure Layer where
   /-- Batching challenge. -/
   beta : W
 
+/-- Counter boundaries around complete production phases. -/
+inductive Phase where
+  | total | setup | rmfe | product | pack | position | batch | openings
+  deriving BEq, Repr
+
+/-- Stable labels used by the phase benchmark. -/
+def Phase.label : Phase → String
+  | .total => "total" | .setup => "setup" | .rmfe => "rmfe" | .product => "product"
+  | .pack => "pack" | .position => "position" | .batch => "batch" | .openings => "openings"
+
 /-- Prove one backwards layer and return its batched input claim. -/
-def proveLayer (writer : Writer) (w : SlicedWitness) (d : Nat) (claim : Claim)
-    (embed : Array UInt64) : Layer × Claim × Writer := Id.run do
+def proveLayerM {M : Type → Type} [Monad M] (mark : Phase → Bool → M Unit) (writer : Writer) (w : SlicedWitness) (d : Nat) (claim : Claim)
+    (embed : Array UInt64) : M (Layer × Claim × Writer) := do
+  mark .product true
   let prod := product w d claim embed
   let (s, next) := (writer.writeAll prod).sample
   let mut writer := next
+  mark .product false
+  mark .rmfe true
   let mu := instanceWeights s
   let kappa := sum mu
   let mut table := packedTable w d mu
+  mark .rmfe false
+  mark .pack true
   let mut scale : W := 1
   let mut point := #[]
   let mut packMessages := #[]
@@ -320,6 +335,8 @@ def proveLayer (writer : Writer) (w : SlicedWitness) (d : Nat) (claim : Claim)
     scale := scale*(1+claim.point[i]!+r)
     point := point.push r
     table := fold table 1600 r
+  mark .pack false
+  mark .position true
   let mut t := Array.ofFn fun k : Fin 3 => Array.ofFn fun j : Fin 2048 =>
     if j.val < 1600 then table[shift j.val k.val]! else 0
   let mut weights := claim.weights ++ Array.replicate 448 0
@@ -336,12 +353,15 @@ def proveLayer (writer : Writer) (w : SlicedWitness) (d : Nat) (claim : Claim)
     t := t.map fun a => fold a 1 r
   let evaluations := t.map (·[0]!)
   let (beta, next) := (writer.writeAll evaluations).sample
+  mark .position false
+  mark .batch true
   let eq := eqTable positionPoint
   let beta2 := beta*beta
   let chi := Array.ofFn fun j : Fin 1600 =>
     eq[j.val]!+beta*eq[shift j.val 4]!+beta2*eq[shift j.val 3]!
   let nextClaim := Claim.mk
     (evaluations[0]!+beta*(evaluations[1]!+beta*evaluations[2]!)) mu point (transposeWeights chi)
+  mark .batch false
   return (⟨prod, s, packMessages, point, positionMessages, positionPoint, evaluations, beta⟩, nextClaim, next)
 
 /-- Retained factors, messages and running claim after a quadratic sumcheck. -/
@@ -474,8 +494,9 @@ structure Reduction where
   writer : Writer
 
 /-- Honest two-segment GKR reduction of a fixed committed block and output claim. -/
-def prove (writer : Writer) (w : SlicedWitness) (committed : Array UInt64)
-    (batchPoint output : Array W) : Reduction := Id.run do
+def proveM {M : Type → Type} [Monad M] (mark : Phase → Bool → M Unit) (writer : Writer) (w : SlicedWitness) (committed : Array UInt64)
+    (batchPoint output : Array W) : M Reduction := do
+  mark .setup true
   let (segmentPoint, writer) := writer.sampleMany 1
   let segment := segmentPoint[0]!
   let (lanes, writer) := writer.sampleMany 5
@@ -491,13 +512,23 @@ def prove (writer : Writer) (w : SlicedWitness) (committed : Array UInt64)
     (Array.ofFn fun j : Fin 1600 => WordExt3.mulScalar laneEq[j.val/64]! ⟨1 <<< (j.val%64).toUInt64⟩)
   let mut writer := writer
   let mut layers := #[]
+  mark .setup false
+  mark .rmfe true
   let embed := embeddings
+  mark .rmfe false
   for d in [:12] do
-    let (layer, nextClaim, next) := proveLayer writer w d claim embed
+    let (layer, nextClaim, next) ← proveLayerM mark writer w d claim embed
     layers := layers.push layer
     claim := nextClaim
     writer := next
+  mark .openings true
   let (openings, finalWriter) := proveOpenings writer committed (2^w.nLog) words wordWeights middle claim
+  mark .openings false
   return ⟨batchPoint, segment, lanes, middle, layers, claim, openings, finalWriter⟩
+
+/-- Pure production reduction, sharing its complete implementation with the phase observer. -/
+def prove (writer : Writer) (w : SlicedWitness) (committed : Array UInt64)
+    (batchPoint output : Array W) : Reduction :=
+  Id.run (proveM (fun _ _ => pure ()) writer w committed batchPoint output)
 
 end LeanVmSecurity.Prover.Keccak

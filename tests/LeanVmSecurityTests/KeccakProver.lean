@@ -54,7 +54,7 @@ def rustLayer (w : SlicedWitness) (r : Nat) : Array UInt64 :=
     (w.layers[r]!)[j*groups+8*block+g]!
 
 /-- Construct and compare the full reduction, with arbitrary nonzero spare-slot riders. -/
-def fixture (name : String) (mark : String → IO Unit) : IO Unit := do
+def fixture (name : String) (mark : Phase → Bool → IO Unit) : IO Unit := do
   let dir : System.FilePath := s!"tests/fixtures/gkr/{name}"
   let committed ← readWords (dir / "committed.bin")
   let n := committed.size/64
@@ -68,12 +68,12 @@ def fixture (name : String) (mark : String → IO Unit) : IO Unit := do
   let output := outputWords witness.outputs n batchPoint |>.extract 0 25
   compareScalars (dir / "output.bin") output
   let writer := writer.writeAll output
-  mark "enable"
+  mark .total true
   let start ← IO.monoNanosNow
-  let result := prove writer witness committed batchPoint output
+  let result ← proveM mark writer witness committed batchPoint output
   let retained ← IO.mkRef result
   let stop ← IO.monoNanosNow
-  mark "disable"
+  mark .total false
   let result ← retained.get
   unless result.layers.size == 12 do throw (IO.userError "invalid reduction layer count")
   for (layer, d) in result.layers.zipIdx do

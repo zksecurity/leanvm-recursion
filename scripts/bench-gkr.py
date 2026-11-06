@@ -49,7 +49,7 @@ def main():
                             os.mkfifo(fifo)
                         fixture = ROOT / 'tests/fixtures/gkr' / name
                         workload = ([str(binary), str(scratch / name), str(fixture / 'committed.bin')]
-                                    if engine == 'rust' else ['.lake/build/bin/keccakGkrTests', name])
+                                    if engine == 'rust' else ['.lake/build/bin/keccakGkrTests', name, 'total'])
                         workload += [str(control), str(ack)]
                         counts = scratch / 'counts.csv'
                         rss = scratch / 'rss.txt'
