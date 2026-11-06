@@ -2,7 +2,11 @@
 Copyright (c) 2026 zkSecurity.
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
-import LeanVmSecurityTests.Witness
+module
+
+public import LeanVmSecurityTests.Witness
+
+@[expose] public section
 
 open LeanVmSecurity LeanVmSecurity.Field LeanVmSecurity.Semantics LeanVmSecurity.Prover
 open LeanVmSecurityTests.Witness
@@ -21,14 +25,15 @@ def main (args : List String) : IO Unit := do
   let [name, phase, controlPath, acknowledgmentPath] := args
     | throw (IO.userError "expected FIXTURE PHASE CONTROL_FIFO ACK_FIFO")
   unless phase == "execute" || phase == "build" do throw (IO.userError "unknown phase")
-  let directory := s!"tests/fixtures/witness/{name}"
+  let directory := if name == "fibonacci-50000" then s!".lake/witness-workloads/{name}"
+    else s!"tests/fixtures/witness/{name}"
   let bytecode ← IO.FS.readBinFile s!"{directory}/bytecode.bin"
   let some prog := Commit.decodeProgram bytecode | throw (IO.userError "invalid bytecode")
   let input ← fixtureInput directory
   let code ← fixtureExecutable directory prog
   if phase == "execute" then mark controlPath acknowledgmentPath "enable"
   let start ← IO.monoNanosNow
-  let machine ← IO.ofExcept ((execute code input 16 2000).mapError (fun e => s!"{repr e}"))
+  let machine ← IO.ofExcept ((execute code input 16 (2 ^ 32)).mapError (fun e => s!"{repr e}"))
   let executed ← IO.monoNanosNow
   if phase == "execute" then mark controlPath acknowledgmentPath "disable"
   if phase == "build" then mark controlPath acknowledgmentPath "enable"
@@ -38,4 +43,6 @@ def main (args : List String) : IO Unit := do
   let built ← IO.monoNanosNow
   if phase == "build" then mark controlPath acknowledgmentPath "disable"
   let words ← retained.get
+  compareBytes s!"{directory}/memory.bin" (bytes (machine.memory.words.flatMap fun value => (limbs value).toArray))
+  compareBytes s!"{directory}/stack.bin" (bytes words)
   IO.println s!"{name}: execute_ns={executed - start} build_ns={built - buildStart} steps={machine.steps.size} words={words.size}"

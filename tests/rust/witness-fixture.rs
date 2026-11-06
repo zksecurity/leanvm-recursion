@@ -119,8 +119,13 @@ pub fn run() {
         let (source, input) = fibonacci_program(1000);
         let program = crate::compile(&crate::parse(&source).unwrap());
         ("fibonacci", program, input)
+    }, {
+        let (source, input) = fibonacci_program(50000);
+        let program = crate::compile(&crate::parse(&source).unwrap());
+        ("fibonacci-50000", program, input)
     }] {
-        if args.len() == 6 && args[2] != name { continue; }
+        if args.len() >= 3 && args[2] != name { continue; }
+        if args.len() == 2 && name == "fibonacci-50000" { continue; }
         let out = destination.join(name);
         std::fs::create_dir_all(&out).unwrap();
         words(&out.join("frame.bin"), [program.main_frame as u64]);

@@ -28,6 +28,10 @@ lean_lib LeanVmSecurityTests where
   srcDir := "tests"
   requiresModuleSystem := true
 
+/-- Native execution and witness-construction phase measurements. -/
+lean_exe witnessBench where
+  root := `bench.Witness
+
 /-- Check repository modules using prebuilt dependencies, rejecting missing dependency artifacts. -/
 script testLocal do
   let child ← IO.Process.spawn {

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Measure synchronized witness phases using prebuilt artifacts and the shared benchmark lock."""
+"""Build and measure native witness phases with byte checks and the shared benchmark lock."""
 import fcntl
 import json
 import hashlib
@@ -16,15 +16,18 @@ def main():
     os.chdir(ROOT)
     if not Path('.lake/witness-reference').exists():
         raise SystemExit('Run tests/rust/generate-witness.py against the pinned checkout first')
+    subprocess.run(['lake', 'build', 'witnessBench'], check=True)
+    subprocess.run(['.lake/witness-reference', '.lake/witness-workloads', 'fibonacci-50000'], check=True,
+                   env=dict(os.environ, LEANVM_NUM_THREADS='1'))
     records = []
     with open('/tmp/compstark-bench.lock', 'w') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         with tempfile.TemporaryDirectory(prefix='witness-perf-', dir='.lake') as scratch:
             scratch = Path(scratch).resolve()
             for repetition in range(4):
-                for name in ['set', 'fibonacci']:
+                for name in ['fibonacci', 'fibonacci-50000']:
                     for phase in ['execute', 'build']:
-                        for engine, threads in [('lean-interpreter', 1), ('rust', 1), ('rust', 16)]:
+                        for engine, threads in [('lean-native', 1), ('rust', 1), ('rust', 16)]:
                             control, acknowledgment = scratch / 'control', scratch / 'ack'
                             for fifo in [control, acknowledgment]:
                                 fifo.unlink(missing_ok=True)
@@ -32,7 +35,7 @@ def main():
                             if engine == 'rust':
                                 workload = ['.lake/witness-reference', str(scratch / 'dumps'), name, phase]
                             else:
-                                workload = ['lean', '--run', 'bench/Witness.lean', name, phase]
+                                workload = ['lake', 'exe', 'witnessBench', name, phase]
                             workload += [str(control), str(acknowledgment)]
                             counts = scratch / 'counts.csv'
                             command = ['perf', 'stat', '--delay=-1',
@@ -44,11 +47,16 @@ def main():
                             before = Path('/proc/loadavg').read_text().split()[:3]
                             start = time.monotonic_ns()
                             result = subprocess.run(command, text=True, capture_output=True,
-                                env=dict(os.environ, LEANVM_NUM_THREADS=str(threads)), timeout=300)
+                                env=dict(os.environ, LEANVM_NUM_THREADS=str(threads), LEAN_NUM_THREADS=str(threads)), timeout=900)
                             elapsed = time.monotonic_ns() - start
                             if result.returncode:
                                 raise SystemExit(result.stdout + result.stderr)
                             if engine == 'rust':
+                                reference = Path('.lake/witness-workloads') if name == 'fibonacci-50000' else Path('tests/fixtures/witness')
+                                for expected_file in sorted((reference / name).glob('*.bin')):
+                                    actual_file = scratch / 'dumps' / name / expected_file.name
+                                    if actual_file.read_bytes() != expected_file.read_bytes():
+                                        raise SystemExit(f'Rust byte mismatch: {actual_file}')
                                 manifest = json.loads(Path('tests/fixtures/witness/manifest.json').read_text())
                                 for relative, expected in manifest['files'].items():
                                     if relative.startswith(name + '/'):

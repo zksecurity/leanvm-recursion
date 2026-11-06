@@ -1,6 +1,6 @@
 # Witness-generation diagnostic, 2026-11-06
 
-These measurements compare the Lean **interpreter** with native pinned Rust. They establish phase costs for the correctness reference and do not establish the native performance gate or SOTA speed. The hard-linked dependency checkout has Lean artifacts but lacks native objects and archives, including `CompPoly.Fields.Binary.BF64.Impl` and `VCVio.Algorithms.Keccak`; no dependency was rebuilt to obtain them.
+These measurements compare the Lean **interpreter** with native pinned Rust. They establish interpreter phase costs for the correctness reference and do not establish the native performance gate or SOTA speed. This measurement used prebuilt Lean dependency artifacts without a native dependency build. The [compiled native comparison](witness-native-benchmark.md) measures the corresponding `lake exe` workload.
 
 The host is an AMD Ryzen 7 3700X with 8 cores and 16 threads. Lean is 4.35.0; Rust is 1.99.1, native CPU release mode with thin LTO and one codegen unit, at leanMultisig `9d8bce818aa7c7e18e67026e522a9b1539d0a57d`. Serial processes are pinned to CPU 5; Rust's 16-worker processes use the host. Tracing is disabled. The shared `/tmp/compstark-bench.lock` serializes cooperating benchmarks. Other builds kept the host loaded, with recorded one-minute loads from about 9.8 to 25.0; these samples must not ratchet a quiet-host baseline.
 
