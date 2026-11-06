@@ -37,12 +37,19 @@ lean_exe witnessBench where
 lean_exe fastWitnessTests where
   root := `bench.FastWitnessTest
 
-/-- Check repository modules and run the compiled packed-witness regressions. -/
+/-- Check repository modules and run the compiled witness and Keccak reduction regressions. -/
 script testLocal do
   let child ← IO.Process.spawn {
     cmd := "lake"
-    args := #["build", "LeanVmSecurityTests", "fastWitnessTests"] }
+    args := #["build", "LeanVmSecurityTests", "fastWitnessTests", "keccakGkrTests"] }
   let status ← child.wait
   if status != 0 then return status
   let native ← IO.Process.spawn { cmd := ".lake/build/bin/fastWitnessTests" }
-  native.wait
+  let status ← native.wait
+  if status != 0 then return status
+  let gkr ← IO.Process.spawn { cmd := ".lake/build/bin/keccakGkrTests" }
+  gkr.wait
+
+/-- Keccak GKR conformance checks and synchronized reduction measurements. -/
+lean_exe keccakGkrTests where
+  root := `bench.KeccakGkr

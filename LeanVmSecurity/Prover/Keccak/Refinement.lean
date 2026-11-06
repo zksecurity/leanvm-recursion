@@ -1,0 +1,258 @@
+/-
+Copyright (c) 2026 zkSecurity.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
+module
+
+public import LeanVmSecurity.Prover.Keccak.Native
+public import LeanVmSecurity.Prover.Keccak.Honest
+public import LeanVmSecurity.Prover.Stack
+
+/-! Protocol interpretations and proved word-level coefficient operations. -/
+
+@[expose] public section
+namespace LeanVmSecurity.Prover.Keccak
+open LeanVmSecurity.Keccak LeanVmSecurity.Field BF64
+open scoped BigOperators
+
+/-- The word extension inherits the specification's characteristic. -/
+instance : CharP W 2 := WordExt3.ringEquiv.toRingHom.charP WordExt3.ringEquiv.injective 2
+
+/-- Materialized rotations preserve every protocol lookup. -/
+theorem rotations_eq (l : Fin 25) : rotations[l.val]! = Gkr.rho l := by
+  simp only [rotations, getElem!_pos, Array.getElem_ofFn, Array.size_ofFn, Fin.isLt]
+
+/-- Every source round constant fits in one machine word. -/
+theorem constant_bound : ∀ r : Fin 24, Gkr.roundConstants r < 2^64 := by decide
+
+/-- Materialized constants preserve all 64 public iota bits. -/
+theorem constants_eq (r : Fin 24) : constants[r.val]!.toNat = Gkr.roundConstants r := by
+  simp only [constants, getElem!_pos, Array.getElem_ofFn, Array.size_ofFn, Fin.isLt, UInt64.toNat_ofNat', Nat.mod_eq_of_lt (constant_bound r)]
+
+/-- Interpret one simultaneous lane of a sliced word as a Boolean field element. -/
+def sliceBit (word : UInt64) (b : Fin 64) : ZMod 2 :=
+  if word.toBitVec.getLsbD b.val then 1 else 0
+
+/-- Slicing commutes with XOR addition. -/
+theorem sliceBit_xor (a c : UInt64) (b : Fin 64) :
+    sliceBit (a ^^^ c) b = sliceBit a b + sliceBit c b := by
+  simp only [sliceBit, UInt64.toBitVec_xor, BitVec.getLsbD_xor]
+  cases a.toBitVec.getLsbD b.val <;> cases c.toBitVec.getLsbD b.val <;> decide
+
+/-- Slicing commutes with the complete chi gate. -/
+theorem sliceBit_chi (a c d : UInt64) (b : Fin 64) :
+    sliceBit (a ^^^ (~~~c &&& d)) b = sliceBit a b + (1+sliceBit c b)*sliceBit d b := by
+  simp only [sliceBit, UInt64.toBitVec_xor, UInt64.toBitVec_and, UInt64.toBitVec_not,
+    BitVec.getLsbD_xor, BitVec.getLsbD_and, BitVec.getLsbD_not, b.isLt]
+  cases a.toBitVec.getLsbD b.val <;> cases c.toBitVec.getLsbD b.val <;>
+    cases d.toBitVec.getLsbD b.val <;> decide
+
+/-- Word instance weights are exactly the certified RMFE column evaluations. -/
+theorem instanceWeights_eq (s : W) (i : Fin 16) :
+    (instanceWeights s)[i.val]! = Gkr.muAt s i := by
+  simp only [instanceWeights, getElem!_pos, Array.getElem_ofFn, Array.size_ofFn, Fin.isLt, mu_eq]
+
+/-- RMFE column evaluation commutes with the proven word-field isomorphism. -/
+theorem mu_toField (s : W) (i : Fin 16) :
+    (mu s i).toField = Gkr.muAt s.toField i := by
+  rw [← mu_eq]
+  change WordExt3.ringEquiv (mu s i) = mu (WordExt3.ringEquiv s) i
+  simp only [mu, map_sum]
+  apply Finset.sum_congr rfl
+  intro c _
+  split <;> simp only [map_pow, map_zero]
+
+/-- Interpret every authored layer coordinate as the protocol's concrete extension field. -/
+def Layer.toProtocol (p : Nat) (layer : Layer) : Gkr.LayerTranscript E p where
+  product i := layer.product[i.val]!.toField
+  point := layer.s.toField
+  packPolys i := ((layer.packMessages[i.val]!)[0]!.toField,
+    fun _ => (layer.packMessages[i.val]!)[1]!.toField)
+  packPoint i := layer.packPoint[i.val]!.toField
+  positionPolys i := ((layer.positionMessages[i.val]!)[0]!.toField,
+    fun k => (layer.positionMessages[i.val]!)[k.val+1]!.toField)
+  positionPoint i := layer.positionPoint[i.val]!.toField
+  evaluations i := layer.evaluations[i.val]!.toField
+  beta := layer.beta.toField
+
+/-- Interpret the complete authored transcript in the model used by the knowledge certificate. -/
+def Reduction.toProtocol (p : Nat) (result : Reduction) (height : result.layers.size = 12) :
+    Gkr.Transcript E p where
+  instancePoint i := result.batchPoint[i.val]!.toField
+  segment := result.segment.toField
+  lanePoint i := result.lanes[i.val]!.toField
+  middleValue := result.middle.toField
+  layers i := (result.layers[i.val]'(by rw [height]; exact i.isLt)).toProtocol p
+  openings := {
+    outputPolys i := ((result.openings.outputMessages[i.val]!)[0]!.toField,
+      fun _ => (result.openings.outputMessages[i.val]!)[1]!.toField)
+    outputPoint i := result.openings.outputPoint[i.val]!.toField
+    outputValue := result.openings.outputValue.toField
+    inputPolys i := ((result.openings.inputMessages[i.val]!)[0]!.toField,
+      fun _ => (result.openings.inputMessages[i.val]!)[1]!.toField)
+    inputPoint i := result.openings.inputPoint[i.val]!.toField
+    slices i := result.openings.slices[i.val]!.toField }
+
+/-- Preparing the prover uses the witness builder's entire q_keccak region, including metadata riders. -/
+def prepareWitness {prog : LeanVmSecurity.Semantics.Program} (w : LeanVmSecurity.Arithmetization.Witness prog) :
+    SlicedWitness × Array UInt64 :=
+  let committed := (pieceWords w .keccak).map LeanVmSecurity.Semantics.laneWord
+  (buildWitness (witnessLayout w |>.height 5) committed, committed)
+
+/-- Word interpolation preserves the precise extension-field affine expression. -/
+theorem line_toField (a b r : W) :
+    (line a b r).toField = (1-r.toField)*a.toField+r.toField*b.toField := by
+  rw [line_eq]
+  change WordExt3.ringEquiv ((1-r)*a+r*b) = _
+  rw [map_add, map_mul, map_mul, map_sub, map_one]
+  rfl
+
+/-- A position-major row and its in-row group form an in-bounds array coordinate. -/
+theorem row_index_lt {n groups g : Nat} (hg : g < groups) (j : Fin n) :
+    j.val*groups+g < n*groups := by
+  calc
+    _ < j.val*groups+groups := Nat.add_lt_add_left hg _
+    _ = (j.val+1)*groups := by rw [Nat.add_mul, Nat.one_mul]
+    _ ≤ n*groups := Nat.mul_le_mul_right groups (by omega)
+
+/-- Numeric row decoding preserves the position and the simultaneous-instance group. -/
+theorem row_div {groups g : Nat} (hg : g < groups) (j : Nat) :
+    (j*groups+g)/groups = j := by
+  rw [Nat.add_comm, Nat.add_mul_div_right _ _ (by omega), Nat.div_eq_of_lt hg, Nat.zero_add]
+
+/-- Numeric row decoding preserves the in-row group. -/
+theorem row_mod {groups g : Nat} (hg : g < groups) (j : Nat) :
+    (j*groups+g)%groups = g := by
+  rw [Nat.mul_add_mod_self_right, Nat.mod_eq_of_lt hg]
+
+/-- Complementing all simultaneous bits adds the Boolean field identity. -/
+theorem sliceBit_not (a : UInt64) (b : Fin 64) : sliceBit (~~~a) b = 1+sliceBit a b := by
+  simp only [sliceBit, UInt64.toBitVec_not, BitVec.getLsbD_not, b.isLt]
+  cases a.toBitVec.getLsbD b.val <;> decide
+
+/-- Numeric row shifts implement the protocol's five-column chi permutation. -/
+theorem shift_eq (j : Fin 1600) (k : Nat) : shift j.val k = (Gkr.along j k).val := rfl
+
+/-- Every bit of the executable chi/iota layer is the protocol's nonlinear gate and public constant. -/
+theorem chiSlices_eq (state : Array UInt64) {groups g : Nat} (hg : g < groups)
+    (r : Fin 24) (j : Fin 1600) (b : Fin 64) :
+    sliceBit (chiSlices state groups r.val)[j.val*groups+g]! b =
+      sliceBit state[j.val*groups+g]! b +
+        (1+sliceBit state[(Gkr.along j 1).val*groups+g]! b)*
+          sliceBit state[(Gkr.along j 2).val*groups+g]! b +
+        if j.val < 64 ∧ (Gkr.roundConstants r).testBit j.val then 1 else 0 := by
+  have bound := row_index_lt hg j
+  rw [getElem!_pos (chiSlices state groups r.val) _ (by
+    simpa only [chiSlices, Array.size_ofFn] using bound)]
+  simp only [chiSlices, Array.getElem_ofFn, row_div hg, row_mod hg, Nat.mod_eq_of_lt r.isLt, constants_eq,
+    shift_eq]
+  split <;> rename_i h
+  · rw [sliceBit_not, sliceBit_chi]
+    have h' : j.val < 64 ∧ (Gkr.roundConstants r).testBit j.val := by simpa using h
+    rw [ite_eq_left h']
+    ring
+  · rw [sliceBit_chi]
+    have h' : ¬(j.val < 64 ∧ (Gkr.roundConstants r).testBit j.val) := by simpa using h
+    rw [ite_eq_right h', add_zero]
+
+/-- The executable pairwise fold has the exact suffix-cube length. -/
+theorem fold_size {F : Type*} [CommRing F] [Inhabited F] {n : Nat}
+    (table : Array F) (shape : table.size = 2^(n+1)) (r : F) :
+    (fold table 1 r).size = 2^n := by
+  simp only [fold, Array.size_ofFn, shape, mul_one, pow_succ, Nat.mul_div_cancel (2^n) (by decide : 0 < 2)]
+
+/-- Every actual array-fold cell is the corresponding typed multilinear fold. -/
+theorem fold_get {F : Type*} [CommRing F] [Inhabited F] {n : Nat}
+    (table : Array F) (shape : table.size = 2^(n+1)) (r : F) (i : Fin (2^n)) :
+    (fold table 1 r)[i.val]! = foldCube (fun j => table[j.val]!) r i := by
+  have bound : i.val < table.size/(2*1)*1 := by
+    simpa only [shape, mul_one, pow_succ, Nat.mul_div_cancel (2^n) (by decide : 0 < 2)] using i.isLt
+  rw [getElem!_pos (fold table 1 r) _ (by
+    simpa only [fold, Array.size_ofFn] using bound)]
+  simp only [fold, Array.getElem_ofFn, Nat.div_one, Nat.mod_one, mul_one, Nat.add_zero, foldCube]
+
+/-- The runtime array fold preserves evaluation at the remaining suffix coordinates. -/
+theorem fold_mle {F : Type*} [CommRing F] [CharP F 2] [Inhabited F] {n : Nat}
+    (table : Array F) (shape : table.size = 2^(n+1)) (r : F) (point : Fin n → F) :
+    Gkr.mle (fun i : Fin (2^n) => (fold table 1 r)[i.val]!) point =
+      Gkr.mle (fun i : Fin (2^(n+1)) => table[i.val]!) (Fin.cons r point) := by
+  simp only [fold_get table shape]
+  exact foldCube_mle _ _ _
+
+/-- Reading a materialized row-major table agrees with its dimension-indexed constructor. -/
+theorem row_ofFn {A : Type*} [Inhabited A] {n groups g : Nat} (hg : g < groups)
+    (f : Fin (n*groups) → A) (j : Fin n) :
+    (Array.ofFn f)[j.val*groups+g]! = f ⟨j.val*groups+g, row_index_lt hg j⟩ := by
+  rw [getElem!_pos (Array.ofFn f) _ (by
+    simpa only [Array.size_ofFn] using row_index_lt hg j)]
+  exact Array.getElem_ofFn _
+
+/-- Sliced column parity is the sum of its five underlying Boolean coordinates. -/
+theorem columnSlices_eq (state : Array UInt64) {groups g : Nat} (hg : g < groups)
+    (c : Fin 320) (b : Fin 64) :
+    sliceBit ((Array.ofFn fun i : Fin (320*groups) =>
+      let k := i.val/groups
+      let h := i.val%groups
+      state[k*groups+h]! ^^^ state[(k+320)*groups+h]! ^^^ state[(k+640)*groups+h]! ^^^
+        state[(k+960)*groups+h]! ^^^ state[(k+1280)*groups+h]!)[c.val*groups+g]!) b =
+      ∑ y : Fin 5, sliceBit state[(c.val+320*y.val)*groups+g]! b := by
+  rw [row_ofFn hg]
+  simp only [row_div hg, row_mod hg, sliceBit_xor]
+  simp only [Fin.sum_univ_succ, Fin.sum_univ_zero, Fin.val_zero, Fin.val_succ,
+    Nat.mul_zero, Nat.add_zero, Nat.zero_add]
+  norm_num only [Nat.reduceAdd, Nat.reduceMul, Nat.mul_one, add_assoc, add_zero]
+
+/-- Every simultaneous bit of the executable theta/rho/pi layer is the protocol's linear map. -/
+theorem linearSlices_eq (state : Array UInt64) {groups g : Nat} (hg : g < groups)
+    (j : Fin 1600) (b : Fin 64) :
+    sliceBit (linearSlices state groups)[j.val*groups+g]! b =
+      Gkr.linear (fun k => sliceBit state[k.val*groups+g]! b) j := by
+  unfold linearSlices
+  rw [row_ofFn hg]
+  simp only [row_div hg, row_mod hg, rotations_eq, sliceBit_xor]
+  let l := Gkr.inversePi (j.val/64)
+  let z := (j.val%64+64-Gkr.rho l)%64
+  have hz : z < 64 := Nat.mod_lt _ (by decide)
+  have hm : 64*((l.val%5+4)%5)+z < 320 := by omega
+  have hp : 64*((l.val%5+1)%5)+(z+63)%64 < 320 := by omega
+  rw [columnSlices_eq state hg ⟨_, hm⟩ b, columnSlices_eq state hg ⟨_, hp⟩ b]
+  unfold Gkr.linear
+  change _ = sliceBit state[(64*l.val+z)*groups+g]! b +
+    (∑ y : Fin 5, sliceBit state[(64*((l.val%5+4)%5+5*y.val)+z)*groups+g]! b) +
+    (∑ y : Fin 5, sliceBit state[(64*((l.val%5+1)%5+5*y.val)+(z+63)%64)*groups+g]! b)
+  have index (x t y : Nat) : 64*x+t+320*y = 64*(x+5*y)+t := by omega
+  simp only [index]
+  rfl
+
+/-- A complete sliced round refines the exact bit-level round in the GKR protocol. -/
+theorem roundSlices_eq (state : Array UInt64) {groups g : Nat} (hg : g < groups)
+    (r : Fin 24) (j : Fin 1600) (b : Fin 64) :
+    sliceBit (chiSlices (linearSlices state groups) groups r.val)[j.val*groups+g]! b =
+      Gkr.round r (fun k => sliceBit state[k.val*groups+g]! b) j := by
+  rw [chiSlices_eq _ hg]
+  simp only [linearSlices_eq _ hg]
+  rfl
+
+/-- Every retained column of a row-major runtime fold binds the same low cube coordinate. -/
+theorem fold_column_get {F : Type*} [CommRing F] [Inhabited F] {n width : Nat}
+    (table : Array F) (shape : table.size = 2^(n+1)*width) (r : F)
+    (i : Fin (2^n)) (c : Fin width) :
+    (fold table width r)[i.val*width+c.val]! =
+      foldCube (fun j => table[j.val*width+c.val]!) r i := by
+  have hw : 0 < width := by have := c.isLt; omega
+  have length : table.size/(2*width)*width = 2^n*width := by
+    rw [shape, pow_succ, Nat.mul_assoc, Nat.mul_div_cancel _ (by omega)]
+  rw [getElem!_pos (fold table width r) _ (by
+    simpa only [fold, Array.size_ofFn, length] using row_index_lt c.isLt i)]
+  simp only [fold, Array.getElem_ofFn, row_div c.isLt, row_mod c.isLt, foldCube]
+
+/-- Row-major folding preserves each column's suffix multilinear evaluation. -/
+theorem fold_column_mle {F : Type*} [CommRing F] [CharP F 2] [Inhabited F] {n width : Nat}
+    (table : Array F) (shape : table.size = 2^(n+1)*width) (r : F)
+    (point : Fin n → F) (c : Fin width) :
+    Gkr.mle (fun i : Fin (2^n) => (fold table width r)[i.val*width+c.val]!) point =
+      Gkr.mle (fun i : Fin (2^(n+1)) => table[i.val*width+c.val]!) (Fin.cons r point) := by
+  simp only [fold_column_get table shape]
+  exact foldCube_mle _ _ _
+
+end LeanVmSecurity.Prover.Keccak
