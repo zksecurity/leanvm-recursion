@@ -6,6 +6,7 @@ Adapted from leanEthereum/leanMultisig (Apache-2.0), revision
 module
 
 public import LeanVmSecurity.Prover.Keccak.Kernels
+public import LeanVmSecurity.Prover.Keccak.Packed
 public import CompStark.Keccak.Duplex
 public import LeanVmSecurity.Field.Basic
 
@@ -17,6 +18,7 @@ set_option compiler.maxRecInline 0
 @[expose] public section
 namespace LeanVmSecurity.Prover.Keccak
 open LeanVmSecurity.Keccak BF64
+open scoped BigOperators
 
 /-- The proven three-word extension-field carrier. -/
 abbrev W := WordExt3
@@ -30,7 +32,7 @@ abbrev W := WordExt3
 
 /-- All Boolean equality weights, in little-endian variable order. -/
 def eqTable (point : Array W) : Array W := Id.run do
-  let mut out := #[1]
+  let mut out := #[lane 1]
   for r in point do
     let lo := out.map fun a => a * (1+r)
     let hi := out.map fun a => a * r
@@ -52,28 +54,58 @@ def sum (a : Array W) : W := a.foldl (·+·) 0
 
 /-- Subset sums of sixteen entries, indexed by a packed Boolean assignment. -/
 def subsets (values : Array W) : Array W := Id.run do
-  let mut out := #[0]
+  let mut out := #[lane 0]
   for value in values do
     out := out ++ out.map (·+value)
   return out
+
+/-- Materialized certified binary embedding columns. -/
+def embeddingColumns : Array Nat := Array.ofFn Embedding.embeddingWords
 
 /-- Binary RMFE lookup table, through the certified embedding columns. -/
 def embeddings : Array UInt64 := Id.run do
   let mut out : Array UInt64 := #[0]
   for i in List.finRange 16 do
-    let column := (Embedding.embeddingWords i).toUInt64
+    let column := embeddingColumns[i.val]!.toUInt64
     out := out ++ out.map (· ^^^ column)
   return out
 
-/-- Carry-less multiplication of two degree-offset-most-23 binary polynomials. -/
-def binaryProduct (a b : UInt64) : UInt64 := Id.run do
-  let mut out : UInt64 := 0
-  for i in [:24] do
-    if b &&& (1 <<< i.toUInt64) != 0 then out := out ^^^ (a <<< i.toUInt64)
-  return out
+/-- Carry-less multiplication of two degree-at-most-23 binary polynomials. -/
+@[inline] def binaryProduct (a b : UInt64) : UInt64 := Word.clMul32 a b
+
+/-- Successive extension powers evaluated entirely with the certified word kernel. -/
+def wordPower (s : W) : Nat → W
+  | 0 => lane 1
+  | n+1 => WordExt3.mul s (wordPower s n)
+
+/-- The word power kernel computes the field power. -/
+theorem wordPower_eq (s : W) (n : Nat) : wordPower s n = s^n := by
+  induction n with
+  | zero => rw [pow_zero]; rfl
+  | succ n ih =>
+    rw [wordPower, ih]
+    change s*s^n = s^(n+1)
+    exact (pow_succ' s n).symm
+
+/-- Sum a dimension-indexed word vector with explicit word addition and identity. -/
+def wordSum : (n : Nat) → (Fin n → W) → W
+  | 0, _ => lane 0
+  | n+1, f => WordExt3.add (f 0) (wordSum n (fun i => f i.succ))
+
+/-- The explicit word sum computes the ring sum. -/
+theorem wordSum_eq (n : Nat) (f : Fin n → W) : wordSum n f = ∑ i, f i := by
+  induction n with
+  | zero => simp only [wordSum, Fin.sum_univ_zero]; rfl
+  | succ n ih =>
+    rw [wordSum, Fin.sum_univ_succ, ih]
+    rfl
 
 /-- Evaluate every RMFE unit column at the layer challenge. -/
-def instanceWeights (s : W) : Array W := Array.ofFn (mu s)
+def instanceWeights (s : W) : Array W :=
+  let powers := Array.ofFn fun c : Fin 24 => wordPower s c.val
+  Array.ofFn fun i : Fin 16 =>
+    let bits := embeddingColumns[i.val]!
+    wordSum 24 fun c => if bits.testBit c.val then powers[c.val]! else lane 0
 
 /-- A sliced round occupies one word per position and group of 64 instances. -/
 structure SlicedWitness where
@@ -203,51 +235,359 @@ structure Claim where
   /-- The 1600 position weights. -/
   weights : Array W
 
+/-- Position weights retained as three consecutive scalar words. -/
+def weightDigits (weights : Array W) : FixedWords 4800 := Id.run do
+  let mut out := zeroWords 4800
+  for j in [:1600] do
+    let w := weights[j]!
+    out := writeWord out (3*j) w.c0.val
+    out := writeWord out (3*j+1) w.c1.val
+    out := writeWord out (3*j+2) w.c2.val
+  return out
+
+/-- Add a position's three weight words to the bucket selected by one polynomial digit. -/
+@[inline] def scatterDigit (buckets : FixedWords (6*256*3)) (digit : USize)
+    (value w0 w1 w2 : UInt64) : FixedWords (6*256*3) :=
+  let offset := 3*(256*digit+(value &&& 255).toUSize)
+  let buckets := writeUWord buckets offset (readUWord buckets offset ^^^ w0)
+  let buckets := writeUWord buckets (offset+1) (readUWord buckets (offset+1) ^^^ w1)
+  writeUWord buckets (offset+2) (readUWord buckets (offset+2) ^^^ w2)
+
+/-- Scatter all six digits with scalar tail-recursive loop state. -/
+def scatterPayload (payload : FixedWords 1600) (weights : FixedWords 4800)
+    (j : Nat) (buckets : FixedWords (6*256*3)) : FixedWords (6*256*3) :=
+  if h : j < 1600 then
+    let i := j.toUSize
+    let p := readUWord payload i
+    let w0 := readUWord weights (3*i)
+    let w1 := readUWord weights (3*i+1)
+    let w2 := readUWord weights (3*i+2)
+    let buckets := scatterDigit buckets 0 p w0 w1 w2
+    let buckets := scatterDigit buckets 1 (p >>> 8) w0 w1 w2
+    let buckets := scatterDigit buckets 2 (p >>> 16) w0 w1 w2
+    let buckets := scatterDigit buckets 3 (p >>> 24) w0 w1 w2
+    let buckets := scatterDigit buckets 4 (p >>> 32) w0 w1 w2
+    let buckets := scatterDigit buckets 5 (p >>> 40) w0 w1 w2
+    scatterPayload payload weights (j+1) buckets
+  else buckets
+termination_by 1600-j
+
+/-- A reduced bucket column, with the folded source buffer retained for the next bit. -/
+structure BucketColumn where
+  /-- Folded digit buckets. -/
+  buckets : FixedWords (6*256*3)
+  /-- Constant extension coordinate. -/
+  c0 : UInt64
+  /-- Linear extension coordinate. -/
+  c1 : UInt64
+  /-- Quadratic extension coordinate. -/
+  c2 : UInt64
+
+/-- Reduce a digit bit with scalar loop state and no iteration closures. -/
+def reduceBucketColumn (digit width : USize) : Nat → FixedWords (6*256*3) →
+    UInt64 → UInt64 → UInt64 → BucketColumn
+  | 0, buckets, c0, c1, c2 => ⟨buckets,c0,c1,c2⟩
+  | n+1, buckets, c0, c1, c2 =>
+    let low := 3*(256*digit+n.toUSize)
+    let high := low+3*width
+    let h0 := readUWord buckets high
+    let h1 := readUWord buckets (high+1)
+    let h2 := readUWord buckets (high+2)
+    let buckets := writeUWord buckets low (readUWord buckets low ^^^ h0)
+    let buckets := writeUWord buckets (low+1) (readUWord buckets (low+1) ^^^ h1)
+    let buckets := writeUWord buckets (low+2) (readUWord buckets (low+2) ^^^ h2)
+    reduceBucketColumn digit width n buckets (c0 ^^^ h0) (c1 ^^^ h1) (c2 ^^^ h2)
+
+/-- Sum binary polynomial payloads by their six byte digits, retaining extension-weight XORs. -/
+def weightedPayload (payload : FixedWords 1600) (weights : FixedWords 4800) : PackedE := Id.run do
+  let mut buckets := scatterPayload payload weights 0 (zeroWords (6*256*3))
+  let mut out := PackedE.zeros 47
+  let mut digit : USize := 0
+  while digit < 6 do
+    let mut width : USize := 128
+    let mut bit : USize := 7
+    while width != 0 do
+      let column := reduceBucketColumn digit width width.toNat buckets 0 0 0
+      buckets := column.buckets
+      if (8*digit+bit).toNat < 47 then
+        out := out.set (8*digit+bit).toNat ⟨⟨column.c0⟩,⟨column.c1⟩,⟨column.c2⟩⟩
+      width := width >>> 1
+      bit := bit-1
+    digit := digit+1
+  return out
+
+/-- Machine-indexed row shifts on the 1600 little-endian positions. -/
+@[inline] def shiftU (j k : USize) : USize :=
+  64*((j/64%5+k)%5+5*(j/64/5))+j%64
+
+/-- Generate one row's binary products with scalar recursive loop state. -/
+def productPayload (state : Array UInt64) (groups offset : USize) (bits ones : UInt64)
+    (embed : Array UInt64) (j : Nat) (out : FixedWords 1600) : FixedWords 1600 :=
+  if _h : j < 1600 then
+    let k := j.toUSize
+    let a := embed[((state[(k*groups+offset).toNat]! >>> bits) &&& 65535).toNat]!
+    let b := embed[((state[(shiftU k 1*groups+offset).toNat]! >>> bits) &&& 65535).toNat]!
+    let c := embed[((state[(shiftU k 2*groups+offset).toNat]! >>> bits) &&& 65535).toNat]!
+    let p := binaryProduct ones a ^^^ binaryProduct (ones ^^^ b) c
+    productPayload state groups offset bits ones embed (j+1) (writeUWord out k p)
+  else out
+termination_by 1600-j
+
 /-- The 47 product coefficients before the fresh product-evaluation challenge. -/
 def product (w : SlicedWitness) (d : Nat) (claim : Claim) (embed : Array UInt64) : Array W := Id.run do
-  let rows := 2^(w.nLog-3)
+  let packs := 2^(w.nLog-4)
+  let groups := 2^w.nLog/64
   let eq := eqTable claim.point
+  let digits := weightDigits claim.weights
   let ones := embed[65535]!
-  let mut result := Array.replicate 47 (0 : W)
-  for row in [:rows] do
-    let mut coeffs := Array.replicate 47 (0 : W)
-    for j in [:1600] do
-      let a := embed[packBits w d row j]!
-      let b := embed[packBits w d row (shift j 1)]!
-      let c := embed[packBits w d row (shift j 2)]!
-      let p := binaryProduct ones a ^^^ binaryProduct (ones ^^^ b) c
+  let mut result := Array.replicate 47 (lane 0)
+  for m in [:2] do
+    let state := w.layers[12*(m+1)-d]!
+    for b in [:packs] do
+      let payload := productPayload state groups.toUSize (b/4).toUSize
+        (16*(b%4)).toUInt64 ones embed 0 (zeroWords 1600)
+      let coeffs := weightedPayload payload digits
+      let weight := eq[m*packs+b]!
       for k in [:47] do
-        if p &&& (1 <<< k.toUInt64) != 0 then
-          coeffs := coeffs.set! k (coeffs[k]!+claim.weights[j]!)
-    for k in [:47] do result := result.set! k (result[k]!+eq[row]!*coeffs[k]!)
+        result := result.set! k (WordExt3.add result[k]! (WordExt3.mul weight (coeffs.get k)))
   return result
 
-/-- Evaluate all packed linear states at the product challenge. -/
-def packedTable (w : SlicedWitness) (d : Nat) (mu : Array W) : Array W :=
-  let lut := subsets mu
-  Array.ofFn fun i : Fin (2^(w.nLog-3)*1600) => lut[packBits w d (i.val/1600) (i.val%1600)]!
+/-- Byte-subset tables for the sixteen packs after binding the first four coordinates. -/
+def foldedPackMaps (mu point : Array W) : Array (Array W × Array W) :=
+  let eq := eqTable point
+  Array.ofFn fun q : Fin 16 =>
+    let values := mu.map fun x => WordExt3.mul eq[q.val]! x
+    (subsets (values.extract 0 8), subsets (values.extract 8 16))
+
+/-- Evaluate and fold sixteen binary packs before allocating the retained extension table. -/
+def packedTable (w : SlicedWitness) (d : Nat) (mu point : Array W) : PackedE := Id.run do
+  let maps := foldedPackMaps mu point
+  let packs := 2^(w.nLog-4)
+  let groups := 2^w.nLog/64
+  let rows := packs/16
+  let mut out := PackedE.zeros (2*rows*1600)
+  for m in [:2] do
+    let state := w.layers[12*(m+1)-d]!
+    for b in [:rows] do
+      let offset := (m*rows+b)*1600
+      for j in [:1600] do
+        let mut value := lane 0
+        for q in [:16] do
+          let bits := state[j*groups+4*b+q/4]! >>> (16*(q%4)).toUInt64
+          let (low,high) := maps[q]!
+          value := WordExt3.add value (WordExt3.add low[(bits &&& 255).toNat]!
+            high[((bits >>> 8) &&& 255).toNat]!)
+        out := out.set (offset+j) value
+  return out
+
+/-- Ternary tensor coordinates: a Boolean pack, or the two lower-index endpoints of an infinity digit. -/
+def ternaryPlan : Array (Nat × Nat) := Array.ofFn fun q : Fin 81 => Id.run do
+  let mut binary := 0
+  let mut divisor := 1
+  let mut power := 1
+  for _ in [:4] do
+    let digit := q.val/divisor%3
+    if digit = 2 then return (q.val-2*divisor, q.val-divisor)
+    binary := binary+digit*power
+    divisor := divisor*3
+    power := power*2
+  return (binary,81)
+
+/-- Fill one position of the ternary embedding tensor without a mutable loop tuple. -/
+def mixedPosition (state : Array UInt64) (groups base : Nat) (embed : Array UInt64)
+    (j : USize) (q : Nat) (out : FixedWords (81*1600)) : FixedWords (81*1600) :=
+  if _h : q < 81 then
+    let (lo,hi) := ternaryPlan[q]!
+    let value := if hi = 81 then
+      let b := base+lo
+      embed[((state[j.toNat*groups+b/4]! >>> (16*(b%4)).toUInt64) &&& 65535).toNat]!
+    else readUWord out (1600*lo.toUSize+j) ^^^ readUWord out (1600*hi.toUSize+j)
+    let out := writeUWord out (1600*q.toUSize+j) value
+    mixedPosition state groups base embed j (q+1) out
+  else out
+termination_by 81-q
+
+/-- Embeddings on `{0,1,infinity}^4`, with infinity selecting the affine difference. -/
+def mixedEmbeddings (state : Array UInt64) (groups base : Nat) (embed : Array UInt64) : FixedWords (81*1600) := Id.run do
+  let mut out := zeroWords (81*1600)
+  for j in [:1600] do out := mixedPosition state groups base embed j.toUSize 0 out
+  return out
+
+/-- Extend one byte table by one basis bit, with scalar loop state and machine offsets. -/
+def extendWeightByte : Nat → USize → USize → UInt64 → UInt64 → UInt64 →
+    FixedWords (1600*6*256*3) → FixedWords (1600*6*256*3)
+  | 0, _, _, _, _, _, out => out
+  | n+1, source, target, c0, c1, c2, out =>
+    let offset := 3*n.toUSize
+    let out := writeUWord out (target+offset) (readUWord out (source+offset) ^^^ c0)
+    let out := writeUWord out (target+offset+1) (readUWord out (source+offset+1) ^^^ c1)
+    let out := writeUWord out (target+offset+2) (readUWord out (source+offset+2) ^^^ c2)
+    extendWeightByte n source target c0 c1 c2 out
+
+/-- Linear maps from a 48-bit binary polynomial to its position-weighted evaluation at `s`. -/
+def prepareWeightMaps (weights : Array W) (s : W) : FixedWords (1600*6*256*3) := Id.run do
+  let powers := Array.ofFn fun c : Fin 48 => wordPower s c.val
+  let mut out := zeroWords (1600*6*256*3)
+  for j in [:1600] do
+    let basis := Array.ofFn fun c : Fin 48 => WordExt3.mul weights[j]! powers[c.val]!
+    for byte in [:6] do
+      let mut width := 1
+      for bit in [:8] do
+        let value := basis[8*byte+bit]!
+        let source := (3*(1536*j+256*byte)).toUSize
+        out := extendWeightByte width source (source+(3*width).toUSize)
+          value.c0.val value.c1.val value.c2.val out
+        width := 2*width
+  return out
+
+/-- One coordinate of the weighted polynomial evaluation, with six prepared byte lookups. -/
+@[inline] def evalWeightCoordinate (maps : FixedWords (1600*6*256*3))
+    (base coordinate : USize) (p : UInt64) : UInt64 :=
+  readUWord maps (base+(3 : USize)*(p &&& 255).toUSize+coordinate) ^^^
+  readUWord maps (base+(768 : USize)+(3 : USize)*((p >>> 8) &&& 255).toUSize+coordinate) ^^^
+  readUWord maps (base+(1536 : USize)+(3 : USize)*((p >>> 16) &&& 255).toUSize+coordinate) ^^^
+  readUWord maps (base+(2304 : USize)+(3 : USize)*((p >>> 24) &&& 255).toUSize+coordinate) ^^^
+  readUWord maps (base+(3072 : USize)+(3 : USize)*((p >>> 32) &&& 255).toUSize+coordinate) ^^^
+  readUWord maps (base+(3840 : USize)+(3 : USize)*((p >>> 40) &&& 255).toUSize+coordinate)
+
+/-- Accumulate all ternary products of one position using only word products and prepared linear maps. -/
+def earlyPosition (maps : FixedWords (1600*6*256*3)) (mixed : FixedWords (81*1600))
+    (ones : UInt64) (j j1 j2 base : USize) (q : Nat) (out : FixedWords 243) : FixedWords 243 :=
+  if _h : q < 81 then
+    let row := 1600*q.toUSize
+    let b := readUWord mixed (row+j1)
+    let c := readUWord mixed (row+j2)
+    let p := binaryProduct b c
+    let p := if (ternaryPlan[q]!).2 = 81 then
+      p ^^^ binaryProduct ones (readUWord mixed (row+j) ^^^ c)
+      else p
+    let a0 := evalWeightCoordinate maps base 0 p
+    let a1 := evalWeightCoordinate maps base 1 p
+    let a2 := evalWeightCoordinate maps base 2 p
+    let offset := 3*q.toUSize
+    let out := writeUWord out offset (readUWord out offset ^^^ a0)
+    let out := writeUWord out (offset+1) (readUWord out (offset+1) ^^^ a1)
+    let out := writeUWord out (offset+2) (readUWord out (offset+2) ^^^ a2)
+    earlyPosition maps mixed ones j j1 j2 base (q+1) out
+  else out
+termination_by 81-q
+
+/-- The first four pack variables' quadratic tensor through shared position evaluation maps. -/
+def earlyValues (w : SlicedWitness) (d : Nat) (claim : Claim) (s : W)
+    (embed : Array UInt64) : Array W := Id.run do
+  let packs := 2^(w.nLog-4)
+  let groups := 2^w.nLog/64
+  let maps := prepareWeightMaps claim.weights s
+  let eq := eqTable (claim.point.extract 4 claim.point.size)
+  let ones := embed[65535]!
+  let mut values := Array.replicate 81 (lane 0)
+  for m in [:2] do
+    let state := w.layers[12*(m+1)-d]!
+    for block in [:packs/16] do
+      let mixed := mixedEmbeddings state groups (16*block) embed
+      let mut sums := zeroWords 243
+      for j in [:1600] do
+        sums := earlyPosition maps mixed ones j.toUSize (shift j 1).toUSize
+          (shift j 2).toUSize (4608*j).toUSize 0 sums
+      let weight := eq[m*(packs/16)+block]!
+      for q in [:81] do
+        let value : W := ⟨⟨readWord sums (3*q)⟩, ⟨readWord sums (3*q+1)⟩, ⟨readWord sums (3*q+2)⟩⟩
+        values := values.set! q (WordExt3.add values[q]! (WordExt3.mul weight value))
+  return values
+
+/-- Contract the bound ternary coordinates using their quadratic interpolation. -/
+def bindEarly (values : Array W) (point : Array W) : Array W := Id.run do
+  let mut values := values
+  for r in point do
+    values := Array.ofFn fun i : Fin (values.size/3) =>
+      let a := values[3*i.val]!
+      let b := values[3*i.val+1]!
+      let c := values[3*i.val+2]!
+      a+r*(a+b+c+r*c)
+  return values
+
+/-- Current cofactor coefficients from the contracted four-variable tensor. -/
+def earlyRound (values entering bound : Array W) : Array W := Id.run do
+  let values := bindEarly values bound
+  let eq := eqTable (entering.extract (bound.size+1) 4)
+  let mut h0 := lane 0
+  let mut h1 := lane 0
+  let mut h2 := lane 0
+  for row in [:eq.size] do
+    let mut index := 0
+    let mut power := 3
+    for bit in [:3-bound.size] do
+      index := index+((row/2^bit)%2)*power
+      power := power*3
+    h0 := h0+eq[row]!*values[index]!
+    h1 := h1+eq[row]!*values[index+1]!
+    h2 := h2+eq[row]!*values[index+2]!
+  return #[h0,h0+h1+h2,h2]
+
+/-- Weighted linear part of chi after shifting its first input onto the third. -/
+def packConstants (weights : Array W) (kappa : W) : Array W :=
+  Array.ofFn fun j : Fin 1600 => WordExt3.mul kappa
+    (WordExt3.add weights[j.val]! weights[shift j.val 2]!)
+
+/-- Three extension coefficients retained only at a row boundary. -/
+structure RowCoefficients where
+  /-- Constant coefficient. -/
+  zero : W
+  /-- Linear coefficient. -/
+  linear : W
+  /-- Quadratic coefficient. -/
+  infinity : W
+
+/-- One pack row with unboxed scalar accumulators and no mutable loop tuple. -/
+def packRow (table : PackedE) (weights constants : Array W) (row j : Nat)
+    (z0 z1 z2 l0 l1 l2 i0 i1 i2 : UInt64) : RowCoefficients :=
+  if _h : j < 1600 then
+    let b := table.get (3200*row+shift j 1)
+    let db := WordExt3.add b (table.get (3200*row+1600+shift j 1))
+    let c := table.get (3200*row+shift j 2)
+    let dc := WordExt3.add c (table.get (3200*row+1600+shift j 2))
+    let q0 := WordExt3.add (WordExt3.mul weights[j]! b) constants[j]!
+    let q1 := WordExt3.mul weights[j]! db
+    let p0 := WordExt3.mul q0 c
+    let p2 := WordExt3.mul q1 dc
+    let p1 := WordExt3.add (WordExt3.mul (WordExt3.add q0 q1) (WordExt3.add c dc))
+      (WordExt3.add p0 p2)
+    packRow table weights constants row (j+1)
+      (z0 ^^^ p0.c0.val) (z1 ^^^ p0.c1.val) (z2 ^^^ p0.c2.val)
+      (l0 ^^^ p1.c0.val) (l1 ^^^ p1.c1.val) (l2 ^^^ p1.c2.val)
+      (i0 ^^^ p2.c0.val) (i1 ^^^ p2.c1.val) (i2 ^^^ p2.c2.val)
+  else ⟨⟨⟨z0⟩,⟨z1⟩,⟨z2⟩⟩, ⟨⟨l0⟩,⟨l1⟩,⟨l2⟩⟩, ⟨⟨i0⟩,⟨i1⟩,⟨i2⟩⟩⟩
+termination_by 1600-j
 
 /-- Quadratic cofactor of the pack summand, summed over the remaining rows. -/
-def packRound (table : Array W) (weights eq : Array W) (kappa : W) : Array W := Id.run do
-  let mut coeffs := Array.replicate 3 (0 : W)
+def packRound (table : PackedE) (weights constants eq : Array W) : Array W := Id.run do
+  let mut h0 := lane 0
+  let mut h1 := lane 0
+  let mut h2 := lane 0
   for row in [:table.size/3200] do
-    let mut h := Array.replicate 3 (0 : W)
-    for j in [:1600] do
-      let a := table[3200*row+j]!
-      let da := a+table[3200*row+1600+j]!
-      let b := table[3200*row+shift j 1]!
-      let db := b+table[3200*row+1600+shift j 1]!
-      let c := table[3200*row+shift j 2]!
-      let dc := c+table[3200*row+1600+shift j 2]!
-      h := h.set! 0 (h[0]!+weights[j]!*(kappa*a+(kappa+b)*c))
-      h := h.set! 1 (h[1]!+weights[j]!*(kappa*da+(kappa+b)*dc+db*c))
-      h := h.set! 2 (h[2]!+weights[j]!*db*dc)
-    for k in [:3] do coeffs := coeffs.set! k (coeffs[k]!+eq[row]!*h[k]!)
-  return coeffs
+    let cs := packRow table weights constants row 0 0 0 0 0 0 0 0 0 0
+    h0 := WordExt3.add h0 (WordExt3.mul eq[row]! cs.zero)
+    h1 := WordExt3.add h1 (WordExt3.mul eq[row]! cs.linear)
+    h2 := WordExt3.add h2 (WordExt3.mul eq[row]! cs.infinity)
+  return #[h0,h1,h2]
+
+/-- Materialize the four cubic coefficients once, using the native extension kernel. -/
+@[inline] def wordCubic (w dw a da b db c dc k : W) : Array W :=
+  let q0 := WordExt3.add (WordExt3.mul k a) (WordExt3.mul (WordExt3.add k b) c)
+  let q1 := WordExt3.add (WordExt3.add (WordExt3.mul k da)
+    (WordExt3.mul (WordExt3.add k b) dc)) (WordExt3.mul db c)
+  let q2 := WordExt3.mul db dc
+  #[WordExt3.mul w q0, WordExt3.add (WordExt3.mul w q1) (WordExt3.mul dw q0),
+    WordExt3.add (WordExt3.mul w q2) (WordExt3.mul dw q1), WordExt3.mul dw q2]
+
+/-- Native cubic coordinates agree with the coefficient specification. -/
+theorem wordCubic_eq (w dw a da b db c dc k : W) (i : Fin 4) :
+    (wordCubic w dw a da b db c dc k)[i.val]! = cubic w dw a da b db c dc k i := by
+  fin_cases i <;> rfl
 
 /-- Position cubic, with zero padding through the full eleven-dimensional cube. -/
 def positionRound (weights : Array W) (t : Array (Array W)) (kappa : W) : Array W := Id.run do
-  let mut h := Array.replicate 4 (0 : W)
+  let mut h := Array.replicate 4 (lane 0)
   for row in [:weights.size/2] do
     let offset := 2*row
     let w := weights[offset]!
@@ -258,8 +598,11 @@ def positionRound (weights : Array W) (t : Array (Array W)) (kappa : W) : Array 
     let db := b+(t[1]!)[offset+1]!
     let c := (t[2]!)[offset]!
     let dc := c+(t[2]!)[offset+1]!
-    let cs := cubic w dw a da b db c dc kappa
-    for k in List.finRange 4 do h := h.set! k.val (h[k.val]!+cs k)
+    let cs := wordCubic w dw a da b db c dc kappa
+    h := h.set! 0 (WordExt3.add h[0]! cs[0]!)
+    h := h.set! 1 (WordExt3.add h[1]! cs[1]!)
+    h := h.set! 2 (WordExt3.add h[2]! cs[2]!)
+    h := h.set! 3 (WordExt3.add h[3]! cs[3]!)
   return h
 
 /-- Sparse transpose of theta, rho and pi on position weights. -/
@@ -319,26 +662,36 @@ def proveLayerM {M : Type → Type} [Monad M] (mark : Phase → Bool → M Unit)
   mark .rmfe true
   let mu := instanceWeights s
   let kappa := sum mu
-  let mut table := packedTable w d mu
+  let mut table := PackedE.zeros 0
   mark .rmfe false
   mark .pack true
-  let mut scale : W := 1
+  let constants := packConstants claim.weights kappa
+  let early := earlyValues w d claim s embed
+
+  let mut scale := lane 1
   let mut point := #[]
   let mut packMessages := #[]
   for i in [:claim.point.size] do
     let later := eqTable (claim.point.extract (i+1) claim.point.size)
-    let coeffs := (packRound table claim.weights later kappa).map (scale*·)
+    let coeffs := (if i < 4 then earlyRound early claim.point point
+      else packRound table claim.weights constants later).map (scale*·)
     let message := #[coeffs[1]!, coeffs[2]!]
     let (r, next) := (writer.writeAll message).sample
     writer := next
     packMessages := packMessages.push message
     scale := scale*(1+claim.point[i]!+r)
     point := point.push r
-    table := fold table 1600 r
+    if i = 3 then
+      mark .pack false
+      mark .rmfe true
+      table := packedTable w d mu point
+      mark .rmfe false
+      mark .pack true
+    else if 4 ≤ i then table := foldPacked table 1600 r
   mark .pack false
   mark .position true
   let mut t := Array.ofFn fun k : Fin 3 => Array.ofFn fun j : Fin 2048 =>
-    if j.val < 1600 then table[shift j.val k.val]! else 0
+    if j.val < 1600 then table.get (shift j.val k.val) else lane 0
   let mut weights := claim.weights ++ Array.replicate 448 0
   let mut positionPoint := #[]
   let mut positionMessages := #[]
@@ -438,17 +791,49 @@ def inputWeights (claim : Claim) : Array W :=
       (if slot < 25 then 1+claim.point.back! else claim.point.back!) * claim.weights[64*(slot%25)+i.val%64]!
     else 0
 
-/-- Fold the committed bits over packs, retaining the sixteen instances separately. -/
-def inputBits (committed : Array UInt64) (n : Nat) (point : Array W) : Array W :=
+/-- Transpose an eight-by-eight Boolean matrix packed in one word. -/
+@[inline] def transposeByte (x : UInt64) : UInt64 :=
+  let t := (x ^^^ (x >>> 7)) &&& 0x00AA00AA00AA00AA
+  let x := x ^^^ t ^^^ (t <<< 7)
+  let t := (x ^^^ (x >>> 14)) &&& 0x0000CCCC0000CCCC
+  let x := x ^^^ t ^^^ (t <<< 14)
+  let t := (x ^^^ (x >>> 28)) &&& 0x00000000F0F0F0F0
+  x ^^^ t ^^^ (t <<< 28)
+
+/-- Gather eight lane bytes before transposing their simultaneous bit columns. -/
+@[inline] def bitColumns (a b c d e f g h shift : UInt64) : UInt64 :=
+  transposeByte (((a >>> shift) &&& (255 : UInt64)) ||| (((b >>> shift) &&& (255 : UInt64)) <<< 8) |||
+    (((c >>> shift) &&& (255 : UInt64)) <<< 16) ||| (((d >>> shift) &&& (255 : UInt64)) <<< 24) |||
+    (((e >>> shift) &&& (255 : UInt64)) <<< 32) ||| (((f >>> shift) &&& (255 : UInt64)) <<< 40) |||
+    (((g >>> shift) &&& (255 : UInt64)) <<< 48) ||| (((h >>> shift) &&& (255 : UInt64)) <<< 56))
+
+/-- Fold committed bits by byte selection maps, retaining sixteen separate instance coordinates. -/
+def inputBits (committed : Array UInt64) (n : Nat) (point : Array W) : Array W := Id.run do
   let eq := eqTable point
-  Array.ofFn fun offset : Fin 65536 => Id.run do
-    let z := offset.val%64
-    let i := offset.val/64%16
-    let slot := offset.val/1024
-    let mut a : W := 0
-    for b in [:n/16] do
-      if committed[slot*n+16*b+i]! &&& (1 <<< z.toUInt64) != 0 then a := a+eq[b]!
-    return a
+  let maps := Array.ofFn fun group : Fin (n/128) =>
+    subsets (eq.extract (8*group.val) (8*group.val+8))
+  let mut out := PackedE.zeros 65536
+  for slot in [:64] do
+    for i in [:16] do
+      let offset := (i+16*slot)*64
+      for group in [:n/128] do
+        let offsetWord := slot*n+128*group+i
+        let a := committed[offsetWord]!
+        let b := committed[offsetWord+16]!
+        let c := committed[offsetWord+32]!
+        let d := committed[offsetWord+48]!
+        let e := committed[offsetWord+64]!
+        let f := committed[offsetWord+80]!
+        let g := committed[offsetWord+96]!
+        let h := committed[offsetWord+112]!
+        let map := maps[group]!
+        for byte in [:8] do
+          let columns := bitColumns a b c d e f g h (8*byte).toUInt64
+          for bit in [:8] do
+            let j := offset+8*byte+bit
+            let value := map[((columns >>> (8*bit).toUInt64) &&& 255).toNat]!
+            out := out.set j (WordExt3.add (out.get j) value)
+  return out.toArray
 
 /-- Reduce the final layer and middle-state claims to the complete commitment openings. -/
 def proveOpenings (writer : Writer) (committed : Array UInt64) (n : Nat)

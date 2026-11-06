@@ -5,6 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import LeanVmSecurity.Prover.Keccak.Native
+public import LeanVmSecurity.Prover.Keccak.PackedProofs
 public import LeanVmSecurity.Prover.Keccak.Honest
 public import LeanVmSecurity.Prover.Stack
 
@@ -47,10 +48,43 @@ theorem sliceBit_chi (a c d : UInt64) (b : Fin 64) :
   cases a.toBitVec.getLsbD b.val <;> cases c.toBitVec.getLsbD b.val <;>
     cases d.toBitVec.getLsbD b.val <;> decide
 
+/-- The word product is the full binary polynomial product of its two low limbs. -/
+theorem binaryProduct_poly (a b : UInt64) :
+    BinaryField.toPoly (binaryProduct a b).toBitVec =
+      BinaryField.toPoly (a.toBitVec.setWidth 32) *
+        BinaryField.toPoly (b.toBitVec.setWidth 32) :=
+  Word.clMul32_poly a b
+
+/-- The packed byte transpose sends each source row bit to its corresponding column. -/
+theorem transposeByte_bit (x : UInt64) (i j : Fin 8) :
+    (transposeByte x).toBitVec.getLsbD (8*i.val+j.val) =
+      x.toBitVec.getLsbD (8*j.val+i.val) := by
+  fin_cases i <;> fin_cases j <;>
+    simp [transposeByte, UInt64.toBitVec_xor, UInt64.toBitVec_and,
+      UInt64.toBitVec_shiftLeft, UInt64.toBitVec_shiftRight, UInt64.toBitVec_ofNat,
+      BitVec.shiftLeft_eq', BitVec.ushiftRight_eq', Bool.xor_left_comm]
+
+/-- Transposing a packed byte matrix twice preserves all sixty-four input bits. -/
+theorem transposeByte_involutive (x : UInt64) : transposeByte (transposeByte x) = x := by
+  apply UInt64.toBitVec_inj.mp
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi
+  let row : Fin 8 := ⟨i/8, by omega⟩
+  let col : Fin 8 := ⟨i%8, Nat.mod_lt _ (by decide)⟩
+  have h := (transposeByte_bit (transposeByte x) row col).trans (transposeByte_bit x col row)
+  simpa only [row, col, show 8*(i/8)+i%8 = i by omega] using h
+
+/-- Byte transposition commutes with the Boolean witness interpretation. -/
+theorem sliceBit_transposeByte (x : UInt64) (i j : Fin 8) :
+    sliceBit (transposeByte x) ⟨8*i.val+j.val, by omega⟩ =
+      sliceBit x ⟨8*j.val+i.val, by omega⟩ := by
+  simp only [sliceBit, transposeByte_bit]
+
 /-- Word instance weights are exactly the certified RMFE column evaluations. -/
 theorem instanceWeights_eq (s : W) (i : Fin 16) :
     (instanceWeights s)[i.val]! = Gkr.muAt s i := by
-  simp only [instanceWeights, getElem!_pos, Array.getElem_ofFn, Array.size_ofFn, Fin.isLt, mu_eq]
+  simpa only [instanceWeights, embeddingColumns, getElem!_pos, Array.getElem_ofFn, Array.size_ofFn,
+    Fin.isLt, wordPower_eq, wordSum_eq, mu, show lane 0 = (0 : W) from rfl] using mu_eq s i
 
 /-- RMFE column evaluation commutes with the proven word-field isomorphism. -/
 theorem mu_toField (s : W) (i : Fin 16) :

@@ -17,14 +17,18 @@ PHASES = ['total', 'setup', 'rmfe', 'product', 'pack', 'position', 'batch', 'ope
 
 def main():
     os.chdir(ROOT)
+    if len(sys.argv) != 2:
+        raise SystemExit('Usage: scripts/profile-gkr.py OUTPUT.json')
     output = Path(sys.argv[1])
     subprocess.run(['systemd-run', '--user', '--scope', '-p', 'MemoryMax=12G', '--',
                     'lake', 'build', 'keccakGkrTests'], check=True)
     records = []
     metadata = dict(cpu=subprocess.check_output(['lscpu'], text=True), affinity_cpu=5,
                     head=subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip(),
+                    binary_sha256=hashlib.sha256(Path('.lake/build/bin/keccakGkrTests').read_bytes()).hexdigest(),
+                    fixture_manifest=json.loads(Path('tests/fixtures/gkr/manifest.json').read_text()),
                     source_sha256={str(p): hashlib.sha256(p.read_bytes()).hexdigest()
-                                   for p in [Path('LeanVmSecurity/Prover/Keccak/Native.lean'),
+                                   for p in [*sorted(Path('LeanVmSecurity/Prover/Keccak').glob('*.lean')),
                                              Path('bench/KeccakGkr.lean')]})
     with open('/tmp/compstark-bench.lock', 'w') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
