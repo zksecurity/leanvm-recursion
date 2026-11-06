@@ -45,7 +45,7 @@ def Setup.params (setup : Setup) (input : PublicInput) :
   correct := setup.base.correct
 
 /-- The number of variables of the one fixed bytecode multilinear. -/
-def Setup.variables (setup : Setup) : ℕ := setup.program.logSize + 4
+abbrev Setup.variables (setup : Setup) : ℕ := setup.program.logSize + 4
 
 /-- Bytecode entries in slot-major order; only slots 3 through 13 are populated. -/
 def Setup.bytecodeTable (setup : Setup) (index : ℕ) : K :=
@@ -148,12 +148,39 @@ def Statement.Canonical {setup : Setup} (statement : Statement setup) : Prop :=
 /-- The statement has four digest fields and exactly `kbc + 5` full field elements. -/
 theorem statement_preimage_size {setup : Setup} (statement : Statement setup) :
     statement.preimage.size = 128 + (setup.program.logSize + 5) * 24 := by
-  sorry
+  have limbs (words : List E) : (Commit.extensionLeaf words).length = words.length * 3 := by
+    induction words with
+    | nil => rfl
+    | cons word words ih => simp only [Commit.extensionLeaf, List.flatMap_cons,
+        List.length_append, List.length_cons, List.length_nil] at *; omega
+  have bytes (words : List K) : (Commit.leafBytes words).size = words.length * 8 := by
+    change (words.flatMap Commit.wordBytes).length = _
+    induction words with
+    | nil => rfl
+    | cons word words ih => simp only [List.flatMap_cons, List.length_append,
+        Commit.wordBytes_length, List.length_cons] at *; omega
+  have pointLength : (List.ofFn statement.carried.point).length = setup.program.logSize + 4 :=
+    List.length_ofFn
+  unfold Statement.preimage
+  rw [ByteArray.size_append, bytes, limbs]
+  simp only [ByteArray.size, Array.size_append, Vector.size_toArray, Claim.words,
+    List.length_append, List.length_cons, List.length_nil]
+  rw [pointLength]
+  omega
 
 /-- The four-limb public input round-trips to the same digest used by the compiled transcript. -/
 theorem publicInput_digest {setup : Setup} (statement : Statement setup) :
     Compiled.publicInputDigest statement.publicInput = statement.digest := by
-  sorry
+  apply Vector.ext
+  intro i hi
+  simp only [Compiled.publicInputDigest, Statement.publicInput, Vector.getElem_ofFn,
+    Commit.wordBytes, laneWord_wordLane, List.getElem?_map,
+    List.getElem?_range (Nat.mod_lt i (by decide : 0 < 8)), Option.map_some,
+    Option.getD_some]
+  rw [Commit.readWord_byte _ _ ⟨i % 8, Nat.mod_lt _ (by decide)⟩]
+  have address : 8 * (i / 8) + i % 8 = i := by omega
+  rw [address, getElem!_pos _ i (by simpa only [ByteArray.size, Vector.size_toArray] using hi)]
+  rfl
 
 end
 end LeanVmSecurity.Recursion
