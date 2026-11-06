@@ -84,19 +84,36 @@ theorem wordOffsets (a : FixedWords n) (i : USize) (hi : i < n.toUSize) :
 @[inline] def readUWord (a : FixedWords n) (i : USize) : UInt64 :=
   if h : i < n.toUSize then getUWord a i h else 0
 
+/-- A proved in-bounds read is exactly the checked scalar read. -/
+theorem getUWord_eq_readUWord (a : FixedWords n) (i : USize) (h : i < n.toUSize) :
+    getUWord a i h = readUWord a i := by
+  rw [readUWord, dite_eq_left h]
+
+/-- Small natural coordinates fit both supported machine widths without reduction. -/
+theorem usize_toNat_lt {n b : Nat} (hn : n < b) (hb : b ≤ 2^32) : (USize.ofNat n).toNat < b := by
+  rw [USize.toNat_ofNat_of_lt' (n := n) (lt_of_lt_of_le (lt_of_lt_of_le hn hb) USize.le_size)]
+  exact hn
+
+/-- Update an in-bounds scalar with its bounds proof erased from the native stores. -/
+@[inline] def setUWord (a : FixedWords n) (i : USize) (h : i < n.toUSize) (v : UInt64) : FixedWords n :=
+  have hn : n < USize.size := lt_of_lt_of_le (lt_trans a.property.2 (by decide)) USize.le_size
+  have hi : i.toNat < n := by simpa only [USize.lt_iff_toNat_lt, Nat.toUSize, USize.toNat_ofNat_of_lt' hn] using h
+  let bound := wordOffsets a i h
+  let lower := a.val.usetUInt32LE (8*i) v.toUInt32 (by rw [bound.1, a.property.1]; omega)
+  let bytes := lower.usetUInt32LE (8*i+4) (v >>> 32).toUInt32 (by
+    simp only [lower, ByteArray.usetUInt32LE, ByteArray.size_setUInt32LE!]
+    rw [bound.2, a.property.1]
+    omega)
+  ⟨bytes, by simp only [bytes, lower, ByteArray.usetUInt32LE, ByteArray.size_setUInt32LE!, a.property.1], a.property.2⟩
+
 /-- Update a scalar word while retaining only the uniquely owned byte array at runtime. -/
 @[inline] def writeUWord (a : FixedWords n) (i : USize) (v : UInt64) : FixedWords n :=
-  if h : i < n.toUSize then
-    have hn : n < USize.size := lt_of_lt_of_le (lt_trans a.property.2 (by decide)) USize.le_size
-    have hi : i.toNat < n := by simpa only [USize.lt_iff_toNat_lt, Nat.toUSize, USize.toNat_ofNat_of_lt' hn] using h
-    let bound := wordOffsets a i h
-    let lower := a.val.usetUInt32LE (8*i) v.toUInt32 (by rw [bound.1, a.property.1]; omega)
-    let bytes := lower.usetUInt32LE (8*i+4) (v >>> 32).toUInt32 (by
-      simp only [lower, ByteArray.usetUInt32LE, ByteArray.size_setUInt32LE!]
-      rw [bound.2, a.property.1]
-      omega)
-    ⟨bytes, by simp only [bytes, lower, ByteArray.usetUInt32LE, ByteArray.size_setUInt32LE!, a.property.1], a.property.2⟩
-  else a
+  if h : i < n.toUSize then setUWord a i h v else a
+
+/-- A proved in-bounds store is exactly the checked scalar store. -/
+theorem setUWord_eq_writeUWord (a : FixedWords n) (i : USize) (h : i < n.toUSize) (v : UInt64) :
+    setUWord a i h v = writeUWord a i v := by
+  rw [writeUWord, dite_eq_left h]
 
 /-- Load a scalar at a protocol-level natural coordinate. -/
 @[inline] def readWord (a : FixedWords n) (i : Nat) : UInt64 := readUWord a i.toUSize

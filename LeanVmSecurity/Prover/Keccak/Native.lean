@@ -461,35 +461,116 @@ def prepareWeightMaps (weights : Array W) (s : W) : FixedWords (1600*6*256*3) :=
         width := 2*width
   return out
 
-/-- One coordinate of the weighted polynomial evaluation, with six prepared byte lookups. -/
-@[inline] def evalWeightCoordinate (maps : FixedWords (1600*6*256*3))
-    (base coordinate : USize) (p : UInt64) : UInt64 :=
-  readUWord maps (base+(3 : USize)*(p &&& 255).toUSize+coordinate) ^^^
-  readUWord maps (base+(768 : USize)+(3 : USize)*((p >>> 8) &&& 255).toUSize+coordinate) ^^^
-  readUWord maps (base+(1536 : USize)+(3 : USize)*((p >>> 16) &&& 255).toUSize+coordinate) ^^^
-  readUWord maps (base+(2304 : USize)+(3 : USize)*((p >>> 24) &&& 255).toUSize+coordinate) ^^^
-  readUWord maps (base+(3072 : USize)+(3 : USize)*((p >>> 32) &&& 255).toUSize+coordinate) ^^^
-  readUWord maps (base+(3840 : USize)+(3 : USize)*((p >>> 40) &&& 255).toUSize+coordinate)
+/-- A byte coordinate fits the prepared-map buffer on both machine widths. -/
+theorem mapIndexBound (base : USize) (hb : base.toNat ≤ 7372800-768)
+    (digit : UInt8) (c : USize) (hc : c.toNat < 3) :
+    base+3*digit.toUSize+c < (7372800 : USize) := by
+  have hd := digit.toNat_lt
+  have hs := USize.le_size
+  have h3 : (3 : USize).toNat = 3 := USize.toNat_ofNat_of_lt (lt_of_lt_of_le (by decide) USize.le_size)
+  have hn : (7372800 : USize).toNat = 7372800 := USize.toNat_ofNat_of_lt (lt_of_lt_of_le (by decide) USize.le_size)
+  simp only [USize.lt_iff_toNat_lt, USize.toNat_add, USize.toNat_mul, UInt8.toNat_toUSize, h3, hn]
+  change ((base.toNat+(3*digit.toNat)%USize.size)%USize.size+c.toNat)%USize.size < 7372800
+  have h1 : 3*digit.toNat < USize.size := by omega
+  have h2 : base.toNat+3*digit.toNat < USize.size := by omega
+  have h3 : base.toNat+3*digit.toNat+c.toNat < USize.size := by omega
+  simp only [Nat.mod_eq_of_lt h1, Nat.mod_eq_of_lt h2, Nat.mod_eq_of_lt h3]
+  omega
+
+/-- Every byte block stays inside its position map. -/
+theorem mapBaseBound (base : USize) (hb : base.toNat ≤ 7372800-4608)
+    (byte : USize) (hk : byte.toNat < 6) :
+    (base+768*byte).toNat ≤ 7372800-768 := by
+  have hs := USize.le_size
+  have h768 : (768 : USize).toNat = 768 := USize.toNat_ofNat_of_lt (lt_of_lt_of_le (by decide) USize.le_size)
+  rw [USize.toNat_add, USize.toNat_mul, h768]
+  have hm : 768*byte.toNat < USize.size := by omega
+  rw [Nat.mod_eq_of_lt hm]
+  exact le_trans (Nat.mod_le _ _) (by omega)
+
+/-- Read one prepared byte using only machine offsets and erased bounds proofs. -/
+@[inline] def weightByte (maps : FixedWords (1600*6*256*3)) (base : USize)
+    (hb : base.toNat ≤ 7372800-4608) (byte : USize) (hk : byte.toNat < 6)
+    (c : USize) (hc : c.toNat < 3) (digit : UInt8) : UInt64 :=
+  getUWord maps (base+768*byte+3*digit.toUSize+c) (mapIndexBound _ (mapBaseBound base hb byte hk) digit c hc)
+
+/-- The prepared byte read equals the checked packed-buffer read at the same coordinate. -/
+theorem weightByte_eq (maps : FixedWords (1600*6*256*3)) (base : USize)
+    (hb : base.toNat ≤ 7372800-4608) (byte : USize) (hk : byte.toNat < 6)
+    (c : USize) (hc : c.toNat < 3) (digit : UInt8) :
+    weightByte maps base hb byte hk c hc digit =
+      readUWord maps (base+768*byte+3*digit.toUSize+c) :=
+  getUWord_eq_readUWord maps _ _
+
+/-- Evaluate one extension coordinate using six proved machine-indexed reads. -/
+@[inline] def evalWeightCoordinate (maps : FixedWords (1600*6*256*3)) (base : USize)
+    (hb : base.toNat ≤ 7372800-4608) (c : USize) (hc : c.toNat < 3) (p : UInt64) : UInt64 :=
+  weightByte maps base hb 0 (usize_toNat_lt (by decide) (by decide)) c hc p.toUInt8 ^^^
+  weightByte maps base hb 1 (usize_toNat_lt (by decide) (by decide)) c hc (p >>> 8).toUInt8 ^^^
+  weightByte maps base hb 2 (usize_toNat_lt (by decide) (by decide)) c hc (p >>> 16).toUInt8 ^^^
+  weightByte maps base hb 3 (usize_toNat_lt (by decide) (by decide)) c hc (p >>> 24).toUInt8 ^^^
+  weightByte maps base hb 4 (usize_toNat_lt (by decide) (by decide)) c hc (p >>> 32).toUInt8 ^^^
+  weightByte maps base hb 5 (usize_toNat_lt (by decide) (by decide)) c hc (p >>> 40).toUInt8
+
+/-- Row-major tensor coordinates stay in bounds on both machine widths. -/
+theorem tensorWordIndex (q : Nat) (hq : q < 81) (width : Fin 1601)
+    (j : USize) (hj : j.toNat < width.val) :
+    width.val.toUSize*q.toUSize+j < (81*width.val).toUSize := by
+  have hs := USize.le_size
+  have hw := width.isLt
+  have hq' : q.toUSize.toNat = q := by rw [Nat.toUSize, USize.toNat_ofNat_of_lt' (by omega)]
+  have hw' : width.val.toUSize.toNat = width.val := by rw [Nat.toUSize, USize.toNat_ofNat_of_lt' (by omega)]
+  have hn' : (81*width.val).toUSize.toNat = 81*width.val := by rw [Nat.toUSize, USize.toNat_ofNat_of_lt' (by omega)]
+  have hprod : width.val*q < USize.size := by nlinarith
+  have hsum : width.val*q+j.toNat < USize.size := by nlinarith
+  rw [USize.lt_iff_toNat_lt, USize.toNat_add, USize.toNat_mul, hw', hq', hn',
+    Nat.mod_eq_of_lt hprod, Nat.mod_eq_of_lt hsum]
+  nlinarith
+
+/-- Load a ternary tensor coordinate with its bounds proved outside the native read. -/
+@[inline] def tensorWord (mixed : FixedWords (81*1600)) (q : Nat) (hq : q < 81)
+    (j : USize) (hj : j.toNat < 1600) : UInt64 :=
+  getUWord mixed (1600*q.toUSize+j) (tensorWordIndex q hq ⟨1600,by decide⟩ j hj)
+
+/-- The native tensor read equals its checked row-major buffer coordinate. -/
+theorem tensorWord_eq (mixed : FixedWords (81*1600)) (q : Nat) (hq : q < 81)
+    (j : USize) (hj : j.toNat < 1600) :
+    tensorWord mixed q hq j hj = readUWord mixed (1600*q.toUSize+j) :=
+  getUWord_eq_readUWord mixed _ _
+
+/-- Accumulate one extension coordinate with proved in-bounds scalar loads and stores. -/
+@[inline] def accumulateTensor (q : Nat) (hq : q < 81) (out : FixedWords 243)
+    (c : USize) (hc : c.toNat < 3) (value : UInt64) : FixedWords 243 :=
+  let i := 3*q.toUSize+c
+  have bound := tensorWordIndex q hq ⟨3,by decide⟩ c hc
+  setUWord out i bound (getUWord out i bound ^^^ value)
+
+/-- The native tensor accumulator equals the checked XOR update at the same coordinate. -/
+theorem accumulateTensor_eq (q : Nat) (hq : q < 81) (out : FixedWords 243)
+    (c : USize) (hc : c.toNat < 3) (value : UInt64) :
+    accumulateTensor q hq out c hc value =
+      writeUWord out (3*q.toUSize+c) (readUWord out (3*q.toUSize+c) ^^^ value) := by
+  simp only [accumulateTensor, setUWord_eq_writeUWord]
+  rw [getUWord_eq_readUWord]
 
 /-- Accumulate all ternary products of one position using only word products and prepared linear maps. -/
 def earlyPosition (maps : FixedWords (1600*6*256*3)) (mixed : FixedWords (81*1600))
-    (ones : UInt64) (j j1 j2 base : USize) (q : Nat) (out : FixedWords 243) : FixedWords 243 :=
-  if _h : q < 81 then
-    let row := 1600*q.toUSize
-    let b := readUWord mixed (row+j1)
-    let c := readUWord mixed (row+j2)
+    (ones : UInt64) (j j1 j2 : USize) (hj : j.toNat < 1600)
+    (hj1 : j1.toNat < 1600) (hj2 : j2.toNat < 1600) (base : USize) (hb : base.toNat ≤ 7372800-4608) (q : Nat) (out : FixedWords 243) : FixedWords 243 :=
+  if hq : q < 81 then
+    let b := tensorWord mixed q hq j1 hj1
+    let c := tensorWord mixed q hq j2 hj2
     let p := binaryProduct b c
     let p := if (ternaryPlan[q]!).2 = 81 then
-      p ^^^ binaryProduct ones (readUWord mixed (row+j) ^^^ c)
+      p ^^^ binaryProduct ones (tensorWord mixed q hq j hj ^^^ c)
       else p
-    let a0 := evalWeightCoordinate maps base 0 p
-    let a1 := evalWeightCoordinate maps base 1 p
-    let a2 := evalWeightCoordinate maps base 2 p
-    let offset := 3*q.toUSize
-    let out := writeUWord out offset (readUWord out offset ^^^ a0)
-    let out := writeUWord out (offset+1) (readUWord out (offset+1) ^^^ a1)
-    let out := writeUWord out (offset+2) (readUWord out (offset+2) ^^^ a2)
-    earlyPosition maps mixed ones j j1 j2 base (q+1) out
+    let a0 := evalWeightCoordinate maps base hb 0 (usize_toNat_lt (by decide) (by decide)) p
+    let a1 := evalWeightCoordinate maps base hb 1 (usize_toNat_lt (by decide) (by decide)) p
+    let a2 := evalWeightCoordinate maps base hb 2 (usize_toNat_lt (by decide) (by decide)) p
+    let out := accumulateTensor q hq out 0 (usize_toNat_lt (by decide) (by decide)) a0
+    let out := accumulateTensor q hq out 1 (usize_toNat_lt (by decide) (by decide)) a1
+    let out := accumulateTensor q hq out 2 (usize_toNat_lt (by decide) (by decide)) a2
+    earlyPosition maps mixed ones j j1 j2 hj hj1 hj2 base hb (q+1) out
   else out
 termination_by 81-q
 
@@ -507,9 +588,20 @@ def earlyValues (w : SlicedWitness) (d : Nat) (claim : Claim) (s : W)
     for block in [:packs/16] do
       let mixed := mixedEmbeddings state groups (16*block) embed
       let mut sums := zeroWords 243
-      for j in [:1600] do
+      for hj : j in [:1600] do
+        have hj : j < 1600 := hj.upper
+        have hb : (4608*j).toUSize.toNat ≤ 7372800-4608 := by
+          rw [Nat.toUSize, USize.toNat_ofNat_of_lt' (by have := USize.le_size; omega)]
+          omega
+        have hj' : j.toUSize.toNat < 1600 := by
+          rw [Nat.toUSize, USize.toNat_ofNat_of_lt' (by have := USize.le_size; omega)]
+          exact hj
+        have hs (k : Nat) : (shift j k).toUSize.toNat < 1600 := by
+          have bound : shift j k < 1600 := (Gkr.along ⟨j,hj⟩ k).isLt
+          rw [Nat.toUSize, USize.toNat_ofNat_of_lt' (by have := USize.le_size; omega)]
+          exact bound
         sums := earlyPosition maps mixed ones j.toUSize (shift j 1).toUSize
-          (shift j 2).toUSize (4608*j).toUSize 0 sums
+          (shift j 2).toUSize hj' (hs 1) (hs 2) (4608*j).toUSize hb 0 sums
       let weight := eq[m*(packs/16)+block]!
       for q in [:81] do
         let value : W := ⟨⟨readWord sums (3*q)⟩, ⟨readWord sums (3*q+1)⟩, ⟨readWord sums (3*q+2)⟩⟩

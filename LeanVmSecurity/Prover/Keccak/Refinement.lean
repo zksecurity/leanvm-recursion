@@ -8,6 +8,8 @@ public import LeanVmSecurity.Prover.Keccak.Native
 public import LeanVmSecurity.Prover.Keccak.PackedProofs
 public import LeanVmSecurity.Prover.Keccak.Honest
 public import LeanVmSecurity.Prover.Stack
+import Init.Data.Array.Monadic
+import Mathlib.Data.List.Induction
 
 /-! Protocol interpretations and proved word-level coefficient operations. -/
 
@@ -297,5 +299,111 @@ theorem foldPacked_column_mle {n width : Nat} (table : PackedE)
   rw [foldPacked_toArray]
   apply fold_column_mle
   simpa only [PackedE.toArray, Array.size_ofFn] using shape
+
+/-- Appending a challenge appends its low and high Boolean-cube blocks. -/
+theorem eqTable_push (point : Array W) (r : W) : eqTable (point.push r) =
+    (eqTable point).map (fun a => a*(1+r)) ++ (eqTable point).map (fun a => a*r) := by
+  simp only [eqTable, Array.forIn_pure_yield_eq_foldl, pure_bind, Array.foldl_push]
+  rfl
+
+/-- The actual native equality table has one entry for each Boolean assignment. -/
+theorem eqTable_size (point : Array W) : (eqTable point).size = 2^point.size := by
+  rcases point with ⟨xs⟩
+  induction xs using List.reverseRecOn with
+  | nil => rfl
+  | append_singleton xs r ih =>
+    have he : ({toList := xs ++ [r]} : Array W) = xs.toArray.push r := by
+      apply Array.toList_inj.mp
+      simp only [Array.toList_push]
+    rw [he]
+    rw [eqTable_push]
+    simp only [Array.size_append, Array.size_map, Array.size_push, pow_succ]
+    change (eqTable xs.toArray).size+(eqTable xs.toArray).size = 2^xs.toArray.size*2
+    rw [ih]
+    simp only [Array.size]
+    omega
+
+/-- A native equality-table block binds exactly the highest Boolean coordinate. -/
+theorem eqTable_push_get (point : Array W) (r : W) (i : Fin (2^point.size)) (m : Fin 2) :
+    (eqTable (point.push r))[i.val+2^point.size*m.val]! =
+      (eqTable point)[i.val]! * (if m.val=0 then 1+r else r) := by
+  have hsize := eqTable_size point
+  have hi := i.isLt
+  rw [eqTable_push]
+  fin_cases m
+  · simp only [Nat.mul_zero, Nat.add_zero, ite_true]
+    rw [getElem!_pos _ _ (by simp only [Array.size_append, Array.size_map, hsize]; omega)]
+    rw [Array.getElem_append_left (by simpa only [Array.size_map, hsize] using hi), Array.getElem_map,
+      getElem!_pos _ _ (by omega)]
+  · simp only [Nat.mul_one, Nat.one_ne_zero, ite_false]
+    rw [getElem!_pos _ _ (by simp only [Array.size_append, Array.size_map, hsize]; omega)]
+    rw [Array.getElem_append_right (by simp only [Array.size_map, hsize]; omega)]
+    simp only [Array.size_map, hsize, Nat.add_sub_cancel_right, Array.getElem_map]
+    rw [getElem!_pos (eqTable point) i.val (by omega)]
+
+/-- Induction on arrays by appending their final coordinate. -/
+private theorem arrayPushInduction {A : Type} (P : Array A → Prop) (empty : P #[])
+    (push : ∀ point r, P point → P (point.push r)) (point : Array A) : P point := by
+  rcases point with ⟨xs⟩
+  induction xs using List.reverseRecOn with
+  | nil => exact empty
+  | append_singleton xs r ih =>
+    have he : ({toList := xs ++ [r]} : Array A) = ({toList := xs} : Array A).push r := by
+      apply Array.toList_inj.mp
+      simp only [Array.toList_push]
+    rw [he]
+    exact push _ _ ih
+
+/-- Protocol equality weights split at an appended array challenge. -/
+theorem eqWeight_array_push (point : Array W) (r : W) (b : Fin (2^point.size)) (m : Fin 2) :
+    Gkr.eqWeight (fun j : Fin (point.push r).size => (point.push r)[j.val]!) (b.val+2^point.size*m.val) =
+      Gkr.eqWeight (fun j : Fin point.size => point[j.val]!) b.val * (if m.val=0 then 1+r else r) := by
+  have h := Gkr.eqWeight_last (fun j : Fin (point.size+1) => (point.push r)[j.val]!) b m
+  rw [Array.size_push]
+  rw [h]
+  have low : (fun j : Fin point.size => (point.push r)[j.castSucc.val]!) =
+      (fun j : Fin point.size => point[j.val]!) := by
+    funext j
+    simp only [Fin.val_castSucc]
+    rw [getElem!_pos _ _ (by rw [Array.size_push]; have := j.isLt; omega),
+      Array.getElem_push_lt j.isLt, getElem!_pos point j.val j.isLt]
+  rw [low]
+  have high : (point.push r)[(Fin.last point.size).val]! = r := by
+    rw [Fin.val_last, getElem!_pos _ _ (by rw [Array.size_push]; omega), Array.getElem_push_eq]
+  rw [high, CharTwo.sub_eq_add]
+
+/-- Every native equality-table entry is the protocol Boolean-cube weight. -/
+theorem eqTable_get (point : Array W) : ∀ (i : Nat), i < 2^point.size →
+    (eqTable point)[i]! = Gkr.eqWeight (fun j : Fin point.size => point[j.val]!) i := by
+  induction point using arrayPushInduction with
+  | empty =>
+    intro i hi
+    have hi : i < 1 := by simpa only [Array.size_empty, pow_zero] using hi
+    have hi : i=0 := by omega
+    subst i
+    simp only [eqTable, Gkr.eqWeight]
+    rfl
+  | push point r ih =>
+    intro i hi
+    have hp := Nat.two_pow_pos point.size
+    have hi' : i < 2^point.size*2 := by simpa only [Array.size_push, pow_succ] using hi
+    let b : Fin (2^point.size) := ⟨i % 2^point.size, Nat.mod_lt _ hp⟩
+    let m : Fin 2 := ⟨i / 2^point.size, (Nat.div_lt_iff_lt_mul hp).mpr (by simpa only [Nat.mul_comm] using hi')⟩
+    have index : i = b.val+2^point.size*m.val := by dsimp only [b,m]; exact (Nat.mod_add_div _ _).symm
+    rw [index, eqTable_push_get, eqWeight_array_push, ih b.val b.isLt]
+
+/-- Native equality-table weights commute with the certified word-field isomorphism. -/
+theorem eqTable_get_toField (point : Array W) (i : Nat) (hi : i < 2^point.size) :
+    ((eqTable point)[i]!).toField = Gkr.eqWeight (fun j : Fin point.size => point[j.val]!.toField) i := by
+  rw [eqTable_get point i hi]
+  change WordExt3.ringEquiv (Gkr.eqWeight _ i) = _
+  simp only [Gkr.eqWeight, map_prod]
+  apply Finset.prod_congr rfl
+  intro j _
+  split
+  · rfl
+  · rw [map_sub, map_one]
+    rfl
+
 
 end LeanVmSecurity.Prover.Keccak
