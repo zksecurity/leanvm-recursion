@@ -6,18 +6,18 @@ The measured phase is the entire production `Keccak reduction`: segment/lane sam
 
 | Fixture | Implementation | Threads | Median reduction seconds | Median user instructions | Median user cycles | Median peak RSS KiB |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| Active | Lean | 1 | 1.466756 | 7,608,598,134 | 4,053,514,162 | 220,036 |
-| Active | Rust | 1 | 0.058153 | 291,409,843 | 220,864,347 | 12,416 |
-| Active | Rust | 16 | 0.036342 | 313,441,112 | 411,225,719 | 12,416 |
-| Heavy | Lean | 1 | 5.097329 | 18,423,973,725 | 18,087,487,184 | 250,732 |
-| Heavy | Rust | 1 | 0.168285 | 796,304,018 | 667,077,965 | 20,880 |
-| Heavy | Rust | 16 | 0.061018 | 833,055,402 | 968,231,040 | 26,560 |
+| Active | Lean | 1 | 1.611662 | 6,453,049,402 | 3,649,883,162 | 219,172 |
+| Active | Rust | 1 | 0.055628 | 291,411,754 | 204,504,991 | 12,288 |
+| Active | Rust | 16 | 0.052013 | 314,945,979 | 465,891,753 | 12,288 |
+| Heavy | Lean | 1 | 3.513824 | 13,800,869,593 | 11,572,832,480 | 269,096 |
+| Heavy | Rust | 1 | 0.169884 | 796,302,285 | 655,464,769 | 20,880 |
+| Heavy | Rust | 16 | 0.085390 | 836,862,547 | 1,066,291,150 | 26,420 |
 
-Lean uses 26.11× and 23.14× the one-thread Rust instruction counts on active and heavy Keccak respectively. The instruction counts are 7.61 billion and 18.42 billion, compared with baseline phase totals of 37.58 billion and 138.46 billion. The 5× single-thread instruction target remains unmet. The wall-time ratios against Rust depend strongly on concurrent host load; these samples are loaded-host diagnostics, not a quiet-host release baseline.
+Lean uses 22.14× and 17.33× the one-thread Rust instruction counts on active and heavy Keccak respectively. The instruction counts are 6.45 billion and 13.80 billion, compared with baseline phase totals of 37.58 billion and 138.46 billion. The 5× single-thread instruction target remains unmet. The wall-time ratios against Rust depend strongly on concurrent host load; these samples are loaded-host diagnostics, not a quiet-host release baseline.
 
 Measurements use one warmup and three measured runs, interleaved by fixture and implementation under `/tmp/compstark-bench.lock`. Single-thread processes use CPU 5. `perf stat` is disabled during setup and controlled through FIFO acknowledgments immediately around the reduction; inherited `instructions:u` and `cycles:u` include Rust workers. Missing or multiplexed counters reject a run. Every measured Lean run checks all sliced witness layers, scalar bytes, batch claims, challenges and terminal openings; Rust output buffers are also compared byte for byte. Wall times come from each implementation's in-phase monotonic clock, not total subprocess elapsed time.
 
-The host is an AMD Ryzen 7 3700X (8 physical cores). One-minute loads ranged from 6.83 to 7.71. Lean is 4.35.0 (`eb6cafb7290e8bd5f2937522d8d804f58f02bafc`, release); Rust is `rustc 1.99.1 (58cf8f9c3 2026-10-13)`, built with `-C target-cpu=native`, thin LTO and one codegen unit. Rust's pinned source revision is `9d8bce818aa7c7e18e67026e522a9b1539d0a57d`. The external harness compiles the original production modules without modifying their arithmetic or tracked sources. Tracing has no subscriber during these component runs.
+The host is an AMD Ryzen 7 3700X (8 physical cores). One-minute loads ranged from 9.04 to 9.24. Lean is 4.35.0 (`eb6cafb7290e8bd5f2937522d8d804f58f02bafc`, release); Rust is `rustc 1.99.1 (58cf8f9c3 2026-10-13)`, built with `-C target-cpu=native`, thin LTO and one codegen unit. Rust's pinned source revision is `9d8bce818aa7c7e18e67026e522a9b1539d0a57d`. The external harness compiles the original production modules without modifying their arithmetic or tracked sources. Tracing has no subscriber during these component runs.
 
 The measured native modules are unchanged by the separate `Cofactor.lean` and `Completeness.lean` specification proofs, which are outside the measured executable’s imports.
 
@@ -27,23 +27,23 @@ Reproduce the reference fixtures with `python3 tests/rust/generate-gkr.py /path/
 
 Production phase counters are available through `python3 scripts/profile-gkr.py OUTPUT.json`. Each fixture runs once for each named phase, with full byte conformance checked after every run. The phase observer wraps the same monadic reduction as the pure `prove` entry point. `total` surrounds the complete reduction; the remaining marks partition setup, RMFE preparation, 47-coefficient products, pack rounds, position rounds, beta batching, and terminal openings. Counter enable/disable overhead is included in each measurement. [Baseline phase counters](keccak-gkr-phases-baseline.json) retain the source fingerprints and loaded-host samples.
 
-[Bounds-refined phase counters](keccak-gkr-phases-bounds.json) use one fully checked run per phase and fixture. The RMFE mark includes construction of the retained table after the first four pack challenges.
+[RMFE byte-pair phase counters](keccak-gkr-phases-rmfe.json) use one fully checked run per phase and fixture. The RMFE mark includes construction of the retained table after the first four pack challenges.
 
 | Phase | Active baseline | Active current | Heavy baseline | Heavy current |
 | --- | ---: | ---: | ---: | ---: |
-| Setup | 30,972,174 | 30,969,885 | 117,383,405 | 117,381,185 |
-| RMFE | 8,332,153,367 | 232,421,692 | 17,358,886,073 | 822,129,240 |
-| Products | 7,168,053,460 | 719,874,900 | 39,510,516,585 | 2,865,664,904 |
-| Pack rounds | 19,124,542,959 | 5,265,302,662 | 77,606,652,743 | 12,802,128,889 |
-| Position rounds | 2,163,348,049 | 708,624,807 | 2,163,677,625 | 708,658,982 |
-| Beta batching | 225,156,042 | 224,964,069 | 225,147,836 | 225,001,457 |
-| Openings | 521,814,869 | 409,824,659 | 1,410,836,976 | 813,780,353 |
-| Total | 37,583,102,904 | 7,608,595,329 | 138,462,198,809 | 18,423,939,523 |
+| Setup | 30,972,174 | 30,969,865 | 117,383,405 | 117,382,582 |
+| RMFE | 8,332,153,367 | 232,422,305 | 17,358,886,073 | 822,132,533 |
+| Products | 7,168,053,460 | 561,347,009 | 39,510,516,585 | 2,231,554,600 |
+| Pack rounds | 19,124,542,959 | 4,268,129,080 | 77,606,652,743 | 8,813,520,079 |
+| Position rounds | 2,163,348,049 | 708,514,644 | 2,163,677,625 | 708,651,233 |
+| Beta batching | 225,156,042 | 224,964,119 | 225,147,836 | 225,001,531 |
+| Openings | 521,814,869 | 409,819,133 | 1,410,836,976 | 813,732,945 |
+| Total | 37,583,102,904 | 6,453,048,437 | 138,462,198,809 | 13,800,892,665 |
 
 
-The native layer uses masked word carry-less products on binary RMFE embeddings, byte-grouped coefficient accumulation, and prepared extension maps for shared fold challenges. Its first four pack coordinates are reduced through a ternary tensor; the extension table is allocated after those coordinates bind. Position rounds materialize their four cubic coefficients once per row. Terminal bit openings use eight-by-eight word transposes and byte-selection tables. The kernel proofs cover the RMFE column evaluations, binary polynomial products, byte transposition, scalar maps, packed reads and writes, and complete packed folding; they do not establish complete native prover refinement.
+The native layer uses byte-pair lookup products on raw sixteen-bit RMFE inputs, byte-grouped coefficient accumulation, and prepared extension maps for shared fold challenges. Its first four pack coordinates are reduced through a ternary tensor; the extension table is allocated after those coordinates bind. Position rounds materialize their four cubic coefficients once per row. Terminal bit openings use eight-by-eight word transposes and byte-selection tables. The kernel proofs cover the RMFE column evaluations, binary polynomial products, byte transposition, scalar maps, packed reads and writes, and complete packed folding; they do not establish complete native prover refinement.
 
-The position-specific evaluation maps occupy 58,982,400 bytes per layer. The complete diagnostic process peaks near 215–245 MiB median RSS on these fixtures, including setup, retained witness layers, and conformance checks.
+The position-specific evaluation maps occupy 58,982,400 bytes per layer. The complete diagnostic process peaks near 214–263 MiB median RSS on these fixtures, including setup, retained witness layers, and conformance checks.
 
 `foldPacked_toArray` proves that the actual shared-challenge packed fold equals the specification array fold at every width, including the empty result at width zero. `foldPacked_column_mle` transfers this equality to the protocol multilinear evaluation of every retained row-major column. These kernel refinements do not cover native message generation or transfer specification completeness to the native prover.
 
@@ -55,3 +55,10 @@ The [word-kernel phase counters](keccak-gkr-phases-optimized.json) retain the me
 
 
 The tensor accumulator and position-map reads use erased bounds proofs with machine-size indices. `eqTable_get` proves every native Boolean equality-table entry is the protocol equality weight, and `eqTable_get_toField` transports it through the word-field isomorphism. The [prepared-map comparison](keccak-gkr-benchmark-prepared.json) retains the preceding repeated checkpoint. Removing the checked tensor accesses reduces repeated instructions by 5.03% on active and 8.04% on heavy Keccak.
+
+
+Three shared 65,536-word tables hold low/low, low/high and high/high products of embedded bytes. A fourth 65,536-word table holds multiplication by the all-ones embedding. Together these tables occupy 2,097,152 bytes. They are process-wide pure constants, constructed during executable initialization before the reduction counter marks; their construction contributes to whole-process time and peak RSS. The ternary tensor retains raw sixteen-bit assignments, fills contiguous rows, and uses machine counters and literal machine offsets in its product loop.
+
+`prepareRmfeProducts_mul` and `prepareRmfeProducts_ones` prove exact equality to the word polynomial kernel. `embeddingRaw_poly` identifies the native raw embedding with the certified RMFE polynomial, `prepareRmfeProducts_mul_poly` proves the corresponding polynomial product, and `prepareRmfeProducts_mul_project` proves the pointwise input product after projection. `prepareRmfeProducts_chi_poly` gives the precise affine chi polynomial computed by the native payload kernel. These theorems cover the product lookup arithmetic; the full native transcript refinement and acceptance transfer remain open.
+
+The [bounds-refined comparison](keccak-gkr-benchmark-bounds.json) and [phase counters](keccak-gkr-phases-bounds.json) retain the preceding checkpoint. Byte-pair products and contiguous machine-indexed ternary tensors reduce repeated instructions by 15.19% on active and 25.09% on heavy Keccak.
