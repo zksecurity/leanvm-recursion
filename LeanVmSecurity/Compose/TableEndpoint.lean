@@ -20,7 +20,6 @@ namespace LeanVmSecurity.Compose
 open LeanVmSecurity.Field LeanVmSecurity.Semantics LeanVmSecurity.Arithmetization
 open LeanVmSecurity.Protocol
 
-noncomputable section
 
 /-- Bus and table aborts remain explicit in every subsequent predicate. -/
 abbrev TableOutput := Option TableSumcheck.Output
@@ -321,5 +320,4 @@ theorem table_final_iff {prog : Program} {layout : Layout} {M p : ℕ}
     keccakRider_complete_iff stack draws length]
   tauto
 
-end
 end LeanVmSecurity.Compose

@@ -315,4 +315,11 @@ def ReductionMaps.then {P Q : Protocol} {W A B : Type} (first : ReductionMaps P 
           ((first.terminal fixed).witnessEquiv parts.1) parts.2 terminal)
       exact changeRoot.trans ((second (first.output parts.1)).extract_eq fixed parts.2 _) }
 
+/-- Forgetting analytical schedules commutes with sequential composition. -/
+theorem Reduction.maps_then {P Q : Protocol} {W A B : Type} (first : Reduction P W A)
+    (second : A → Reduction Q W B)
+    (seam : ∀ claim witness, (second claim).input witness ↔ first.relation claim witness) :
+    (first.then second seam).maps = first.maps.then (fun claim => (second claim).maps) seam := by
+  rfl
+
 end LeanVmSecurity.Compose
