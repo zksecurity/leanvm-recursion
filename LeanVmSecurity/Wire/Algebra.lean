@@ -19,10 +19,25 @@ namespace LeanVmSecurity.Wire
 open LeanVmSecurity.Field LeanVmSecurity.Protocol
 open Interaction Interaction.Oracle Interaction.Oracle.Security
 
+/-- Fold a GKR cube table in low-bit-first order. -/
+def gkrMleFast {R : Type*} [CommRing R] {n : ℕ} (a : Fin (2 ^ n) → R) (r : Fin n → R) : R :=
+  CompPoly.CMlPolynomialEval.evalMle (Vector.ofFn a) (Vector.ofFn r)
+
+/-- Compiled GKR evaluation uses the exactly equal array folding evaluator. -/
+@[csimp] theorem gkrMle_code : @Keccak.Gkr.mle = @gkrMleFast := by
+  funext R inst n a r
+  rw [Keccak.Gkr.mle, gkrMleFast, Algebra.evalMle_eq_sum]
+  apply Finset.sum_congr rfl
+  intro i _
+  simp only [Fin.getElem_fin, Vector.getElem_ofFn]
+  rw [Algebra.lagrangeBasis_getElem_nat]
+  simp only [Keccak.Gkr.eqWeight, Fin.getElem_fin, Vector.getElem_ofFn]
+  exact mul_comm (∏ b : Fin n, if i.val.testBit b.val then r b else 1 - r b) (a i)
+
 /-- Evaluate the bus endpoint with direct evaluation of its public expression data. -/
 def busOutput (prog : Semantics.Program) (layout : Layout)
     (path : (Bus.protocol prog layout).tree.ExecutionPath) : Option Bus.Output :=
-  dsimp% only [Bus.outputClaim, Bus.output, Bus.publicPart, Bus.paddingCorrection, Bus.form]
+  dsimp% only [Bus.outputClaim, Bus.output, Bus.publicPart, Bus.form]
     (Bus.outputClaim prog layout path)
 
 /-- The direct bus endpoint is the same parsed claim used by the typed verifier. -/

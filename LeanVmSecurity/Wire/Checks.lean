@@ -35,10 +35,10 @@ def roundsDecidable {E M : Type} : {n : ℕ} → (ops : Fin n → Sumcheck.Messa
         inferInstance (roundsDecidable (fun i => ops i.succ) (fun i => polys i.succ)
           (fun i => challenges i.succ) ((ops 0).evaluate value (polys 0) (challenges 0)))
 
-/-- Decide all twelve GKR layers and both terminal opening equations. -/
-def gkrDecidable {p : ℕ} (x : E) (output : Fin (2 ^ (p + 4)) → Fin 25 → E)
+/-- Decide all twelve GKR layers and terminal openings with constant public output lanes. -/
+def gkrDecidable {p : ℕ} (x : E) (out : Compose.TableOutput)
     (transcript : Keccak.Gkr.Transcript E p) :
-    Decidable (Keccak.Gkr.Accepts x output transcript) := by
+    Decidable (Keccak.Gkr.Accepts x (Compose.outputTable p out) transcript) := by
   letI := fun {n : ℕ} (ops : Fin n → Sumcheck.MessageOps E (Keccak.Gkr.CofactorMessage E))
     (polys : Fin n → Keccak.Gkr.CofactorMessage E) (challenges : Fin n → E) (value : E) =>
       roundsDecidable ops polys challenges value
@@ -50,6 +50,7 @@ def gkrDecidable {p : ℕ} (x : E) (output : Fin (2 ^ (p + 4)) → Fin 25 → E)
       roundsDecidable ops polys challenges value
   unfold Keccak.Gkr.Accepts Keccak.Gkr.layerValid Keccak.Gkr.openingsValid
     Keccak.Gkr.claimAt Keccak.Gkr.nextClaim Keccak.Gkr.inputWeight
+  simp only [Keccak.Gkr.firstClaim, Keccak.Gkr.outputClaimAt, Compose.outputTable_mle]
   infer_instance
 
 /-- All public equations, independent of an extracted candidate. -/
@@ -64,7 +65,7 @@ def publicAccepted (prog : Semantics.Program) (layout : Layout) {p : ℕ}
 def publicDecidable (prog : Semantics.Program) (layout : Layout) {p : ℕ}
     (out : Compose.TableOutput) (transcript : Keccak.Gkr.Transcript E p) :
     Decidable (publicAccepted prog layout out transcript) := by
-  letI := gkrDecidable (ofK g) (Compose.outputTable p out) transcript
+  letI := gkrDecidable (ofK g) out transcript
   unfold publicAccepted
   cases out <;> infer_instance
 

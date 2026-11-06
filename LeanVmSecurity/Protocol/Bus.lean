@@ -67,6 +67,38 @@ def paddingCorrection (l : Layout) (α : Fin 4 → E) (β : E) (s : Source) (z :
         mle (l.height t) (fun i ↦ if l.executed t ≤ i then 1 else 0) z
   | _ => 0
 
+/-- Padding selector mass with constant empty-table and full-table cases. -/
+def paddingMass (height executed : ℕ) (z : List E) : E :=
+  if executed = 0 then 1
+  else if 2 ^ height ≤ executed then 0
+  else mle height (fun i ↦ if executed ≤ i then 1 else 0) z
+
+/-- The constant padding cases agree with the original multilinear selector. -/
+theorem paddingMass_eq (height executed : ℕ) (z : List E) :
+    paddingMass height executed z = mle height (fun i ↦ if executed ≤ i then 1 else 0) z := by
+  unfold paddingMass
+  split_ifs with empty full
+  · simp only [empty, Nat.zero_le, ite_true, mle_const]
+  · symm
+    unfold mle
+    apply Finset.sum_eq_zero
+    intro i _
+    have outside : ¬ executed ≤ i.val := by have := i.isLt; omega
+    simp only [outside, ite_false, zero_mul]
+  · rfl
+
+/-- Public padding correction using the exact constant selector cases. -/
+def paddingCorrectionFast (l : Layout) (α : Fin 4 → E) (β : E) (s : Source) (z : List E) : E :=
+  match s with
+  | .table t _ | .count t _ =>
+      (1 - form α β s (paddingRow t)) * paddingMass (l.height t) (l.executed t) z
+  | _ => 0
+
+/-- Compiled padding corrections preserve the original public expression. -/
+@[csimp] theorem paddingCorrection_code : paddingCorrection = paddingCorrectionFast := by
+  funext l α β s z
+  cases s <;> simp only [paddingCorrection, paddingCorrectionFast, paddingMass_eq]
+
 /-- Corrected leaves fixed by the committed stack before GKR's challenges. -/
 def sourceLeaf {prog : Program} (l : Layout) (q : Stack prog)
     (α : Fin 4 → E) (β : E) (s : Source) (i : ℕ) : E :=
