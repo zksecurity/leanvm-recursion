@@ -92,6 +92,38 @@ def rowValue (prog : Program) (l : Layout) (o : Bus.Output) (ξ : E)
       ∑ s : Fin 3, ξ ^ (constraintCount + s.val) *
         Bus.tableForm prog l o.alpha o.beta o.point s t v
 
+end
+section
+
+/-- The terminal row formula computed from executable AIR syntax. -/
+def rowValueExec (prog : Program) (l : Layout) (o : Bus.Output) (ξ : E)
+    (t : Fin 6) (v : ℕ → E) : E :=
+  (∑ i : Fin (opcodeOperations (tableOpcode t)).constraints.length,
+    ξ ^ (constraintOffsetExec t + i.val) * rowEval t v (opcodeOperations (tableOpcode t)).constraints[i]) +
+      ∑ s : Fin 3, ξ ^ (constraintCountExec + s.val) *
+        Bus.tableForm prog l o.alpha o.beta o.point s t v
+
+set_option smartUnfolding false in
+set_option backward.isDefEq.respectTransparency false in
+/-- The compiler uses direct AIR evaluation while the acceptance predicate keeps its symbolic form. -/
+@[csimp] theorem rowValue_code : rowValue = rowValueExec := by
+  funext prog l o ξ t v
+  unfold rowValue rowValueExec
+  apply congrArg₂ (· + ·)
+  · refine Fintype.sum_equiv (finCongr (show (constraints t).length =
+        (opcodeOperations (tableOpcode t)).constraints.length by
+          simp only [constraints, List.length_map])) _ _ ?_
+    intro i
+    simp only [constraintOffset_code, finCongr_apply, Fin.val_cast]
+    apply congrArg (fun value : E => ξ ^ (constraintOffsetExec t + i.val) * value)
+    change MvPolynomial.eval v ((constraints t)[i.val]) = _
+    simp only [constraints, List.getElem_map, ← rowEval_eq, Fin.getElem_fin, Fin.val_cast]
+  · simp only [constraintCount_code]
+
+
+end
+noncomputable section
+
 /-- Equality weights below a table's height, and the monomial in all unused high coordinates. -/
 def tableWeight (l : Layout) (o : Bus.Output) (t : Fin 6) (z : List E) : E :=
   (∏ k : Fin (l.height t), eqFactor (o.point.getD k.val 0) (z.getD k.val 0)) *
@@ -1247,7 +1279,6 @@ theorem paths_to_execution_or_bad {prog : Program} {input : PublicInput} (l : La
     exact hbbad ⟨v, hv, hn⟩
   rw [hb₀.1] at hb₀
   exact Or.inl (inputs_to_execution l q₀ q₀ o hwf hb₀ ht₀ hk hb)
-
 
 end
 end LeanVmSecurity.Protocol.TableSumcheck

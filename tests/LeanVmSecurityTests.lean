@@ -12,6 +12,7 @@ public import LeanVmSecurityTests.Bus
 public import LeanVmSecurityTests.WhirAlignment
 public import LeanVmSecurityTests.GkrAlignment
 public import LeanVmSecurityTests.Axioms
+public import LeanVmSecurityTests.Wire
 meta import LeanVmSecurity
 
 /-!

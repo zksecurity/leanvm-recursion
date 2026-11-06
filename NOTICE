@@ -62,3 +62,9 @@ under LeanVmSecurity/Recursion follow leanEthereum/leanMultisig revision
 9d8bce818aa7c7e18e67026e522a9b1539d0a57d, section 10.1,
 crates/rec_aggregation/src/aggregation.rs and
 crates/rec_aggregation/guests/lean_ethereum.py, under Apache License 2.0.
+
+The production proof transport, scalar readers, and byte-verifier interface under
+LeanVmSecurity/Wire follow leanEthereum/leanMultisig revision
+9d8bce818aa7c7e18e67026e522a9b1539d0a57d,
+crates/fiat_shamir/src/transcript.rs, crates/verifier/src, and
+crates/rec_aggregation/src/aggregation.rs, under Apache License 2.0.

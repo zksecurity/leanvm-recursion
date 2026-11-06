@@ -27,6 +27,8 @@ open scoped ENNReal
 
 noncomputable section
 
+attribute [local instance 3000] RingSwitch.sampleableE RingSwitch.sampleableK
+
 /-- A fixed number of scalar squeezes and the typed challenge decoded from them. -/
 structure Draw (Challenge : Type) where
   /-- Number of consecutive duplex squeezes. -/
@@ -158,6 +160,12 @@ def Presentation.protocol : {original : Protocol} → Presentation original → 
   | _, @Presentation.challenge Challenge _ _ _ _ _ _ _ next =>
       .public .receiver Challenge fun _ => next.protocol
 
+end
+section
+set_option smartUnfolding true
+set_option backward.isDefEq.respectTransparency true
+attribute [local instance 3000] RingSwitch.sampleableE RingSwitch.sampleableK
+
 /-- The normalized tree has a public-coin presentation with challenge-independent shapes. -/
 def Presentation.coin : {original : Protocol} → (presentation : Presentation original) →
     PublicCoin presentation.protocol
@@ -169,6 +177,9 @@ def Presentation.coin : {original : Protocol} → (presentation : Presentation o
   | _, @Presentation.announce _ _ _ _ _ next => .sender fun move => (next move).coin
   | _, .grind _ next => .sender fun _ => next.coin
   | _, @Presentation.challenge _ _ _ _ _ _ _ _ next => .challenge next.coin
+
+end
+noncomputable section
 
 /-- Parse a normalized ideal execution back into the authored composed IOP. -/
 def Presentation.originalPath : {original : Protocol} → (presentation : Presentation original) →
@@ -371,6 +382,12 @@ def Presentation.append {first second : Protocol} (presentation : Presentation f
           congrArg (fun first => Compose.appendProtocol first second) (shape challenge))
         draw (next.append suffix)
 
+end
+section
+set_option smartUnfolding true
+set_option backward.isDefEq.respectTransparency true
+attribute [local instance 3000] RingSwitch.sampleableE RingSwitch.sampleableK
+
 /-- Reveal the positive-degree cofactor tail and draw the next normalized coordinate. -/
 def grandRounds (degree : ℕ) {tail : Protocol} (suffix : Presentation tail) :
     (count : ℕ) → Presentation (GrandProduct.roundsProtocol degree tail count)
@@ -382,6 +399,7 @@ def grandRounds (degree : ℕ) {tail : Protocol} (suffix : Presentation tail) :
 theorem grandRounds_message_width (degree : ℕ) (message : GrandProduct.Message degree) :
     (fieldEvents message).length = degree := by
   simp only [fieldEvents, Transcript.scalarEvents, List.length_map, Vector.length_toList]
+
 
 /-- Child interpolation uses one scalar per coordinate. -/
 def interpolation {tail : Protocol} (suffix : Presentation tail) :
@@ -426,6 +444,8 @@ def tableRounds : (count : ℕ) → Presentation (TableSumcheck.roundsProtocol c
 def tablePresentation (layout : Layout) : Presentation (TableSumcheck.protocol layout) :=
   .challenge id (fun _ => rfl) scalarDraw (tableRounds layout.maxHeight)
 
+set_option smartUnfolding false in
+set_option backward.isDefEq.respectTransparency false in
 /-- The public GKR wire keeps its fixed-width mathematical coefficient messages. -/
 def gkrPresentation : (steps : List Keccak.Gkr.WireStep) →
     Presentation ⟨Keccak.Gkr.wireTree E steps, Keccak.Gkr.wireRoles E steps,

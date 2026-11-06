@@ -9,8 +9,8 @@ public import LeanVmSecurity.Compiled.Presentation
 /-! Production WHIR messages and their causal projection to the compressed ideal protocol. -/
 
 set_option autoImplicit false
-set_option smartUnfolding false
-set_option backward.isDefEq.respectTransparency false
+set_option smartUnfolding true
+set_option backward.isDefEq.respectTransparency true
 set_option maxRecDepth 8192
 set_option maxHeartbeats 1600000
 
@@ -19,6 +19,8 @@ namespace LeanVmSecurity.Compiled
 open LeanVmSecurity.Field LeanVmSecurity.Protocol
 open Interaction Interaction.Oracle Interaction.Oracle.Security
 noncomputable section
+
+attribute [local instance 3000] RingSwitch.sampleableE RingSwitch.sampleableK
 
 /-- The two transmitted quadratic coefficients in production order. -/
 def quadraticEvents (message : Whir.Quadratic E) : List Transcript.Event :=

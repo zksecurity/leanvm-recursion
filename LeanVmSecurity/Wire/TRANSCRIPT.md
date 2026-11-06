@@ -1,6 +1,6 @@
 # Production transcript and typed-model alignment
 
-The production source is leanEthereum/leanMultisig revision `9d8bce818aa7c7e18e67026e522a9b1539d0a57d`. This table describes `verifier::verify_execution`, including every absorbed scalar and every squeeze on an accepting execution. Rejected executions consume a prefix. The comparison is against this repository's `Compiled.presentation`, its observer, the composed protocols, and the pinned ArkLib fork. No model change or byte-level soundness claim is made here.
+The production source is leanEthereum/leanMultisig revision `9d8bce818aa7c7e18e67026e522a9b1539d0a57d`. This table describes `verifier::verify_execution`, including every absorbed scalar and every squeeze on an accepting execution. Rejected executions consume a prefix. The comparison is against this repository's `Compiled.presentation`, its observer, the composed protocols, and the pinned ArkLib fork. The byte-level codec, acceptance transfer and soundness wrappers are described in [the wire interface](README.md).
 
 ## Conventions and source map
 
@@ -159,4 +159,4 @@ The adapter sends the first ideal next-level/closing message by a deterministic 
 
 ### Remaining wire integration
 
-The complete honest replay agrees on every absorb and squeeze, and the GKR wire carriers have their compressed/cofactor certificate models. A complete proof-byte parser and byte-adversary soundness theorem remain separate interfaces. CI/node bounds are evaluated on the aligned presentation and its actual transcript keys.
+The complete honest replay agrees on every absorb and squeeze, and the GKR wire carriers have their compressed/cofactor certificate models. `Wire.parse_serialize` proves the canonical proof-byte round trip; `Wire.verifyBytes_acceptance` and the compiled and recursive byte-adversary theorems expose the aligned presentation at the production transport boundary. CI/node bounds are evaluated on the aligned presentation and its actual transcript keys.

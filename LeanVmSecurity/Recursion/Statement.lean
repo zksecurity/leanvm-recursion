@@ -155,12 +155,16 @@ structure Statement (setup : Setup) where
   /-- The claim discharged by the parent, or natively at the root. -/
   carried : Claim setup
 
-/-- Exact §10.1.1 preimage order: IV, XMSS, SPHINCS, DA, deferred point and value. -/
+/-- Rust pairs the deferred point and value cells, appending one zero scalar at odd length. -/
+def Claim.paddedWords {setup : Setup} (claim : Claim setup) : List E :=
+  claim.words ++ if claim.words.length % 2 = 1 then [0] else []
+
+/-- Production public-input preimage: four digests followed by the paired deferred scalars. -/
 def Statement.preimage {setup : Setup} (statement : Statement setup) : ByteArray :=
   ⟨(Transcript.programIV setup.bytecode).toArray ++
     (claimListDigest statement.xmss).toArray ++ (claimListDigest statement.sphincs).toArray ++
     (daDigest statement.da).toArray⟩ ++
-      Commit.leafBytes (Commit.extensionLeaf statement.carried.words)
+      Commit.leafBytes (Commit.extensionLeaf statement.carried.paddedWords)
 
 /-- The VM public input is Keccak of the entire ordered aggregation statement. -/
 def Statement.digest {setup : Setup} (statement : Statement setup) : Commit.Digest :=
@@ -175,9 +179,10 @@ def Statement.Canonical {setup : Setup} (statement : Statement setup) : Prop :=
   statement.xmss = sortedClaims statement.xmss ∧
     statement.sphincs = sortedClaims statement.sphincs
 
-/-- The statement has four digest fields and exactly `kbc + 5` full field elements. -/
+/-- The production preimage pads its `kbc + 5` deferred scalars to an even count. -/
 theorem statement_preimage_size {setup : Setup} (statement : Statement setup) :
-    statement.preimage.size = 128 + (setup.program.logSize + 5) * 24 := by
+    statement.preimage.size = 128 +
+      (setup.program.logSize + 5 + if (setup.program.logSize + 5) % 2 = 1 then 1 else 0) * 24 := by
   have limbs (words : List E) : (Commit.extensionLeaf words).length = words.length * 3 := by
     induction words with
     | nil => rfl
@@ -193,10 +198,10 @@ theorem statement_preimage_size {setup : Setup} (statement : Statement setup) :
     List.length_ofFn
   unfold Statement.preimage
   rw [ByteArray.size_append, bytes, limbs]
-  simp only [ByteArray.size, Array.size_append, Vector.size_toArray, Claim.words,
+  simp only [ByteArray.size, Array.size_append, Vector.size_toArray, Claim.paddedWords, Claim.words,
     List.length_append, List.length_cons, List.length_nil]
   rw [pointLength]
-  omega
+  split_ifs <;> simp only [List.length_cons, List.length_nil] <;> omega
 
 /-- The four-limb public input round-trips to the same digest used by the compiled transcript. -/
 theorem publicInput_digest {setup : Setup} (statement : Statement setup) :

@@ -402,6 +402,45 @@ def constraintCount : ℕ := ((List.finRange 6).map fun t ↦ (constraints t).le
 def constraintOffset (t : Fin 6) : ℕ :=
   ((List.finRange 6).take t.val |>.map fun j ↦ (constraints j).length).sum
 
+end
+section
+
+/-- Evaluate an AIR expression directly in the supplied extension-field columns. -/
+def rowEval (t : Fin 6) (v : ℕ → E) : Expression K → E
+  | .var x => v (physicalColumn t x.index)
+  | .const c => ofK c
+  | .add a b => rowEval t v a + rowEval t v b
+  | .mul a b => rowEval t v a * rowEval t v b
+
+/-- Direct expression evaluation equals symbolic polynomial evaluation. -/
+theorem rowEval_eq (t : Fin 6) (v : ℕ → E) (e : Expression K) :
+    rowEval t v e = MvPolynomial.eval v (rowPolynomial t e) := by
+  induction e with
+  | var _ => simp only [rowEval, rowPolynomial, MvPolynomial.eval_X]
+  | const _ => simp only [rowEval, rowPolynomial, MvPolynomial.eval_C]
+  | add _ _ ha hb => simp only [rowEval, rowPolynomial, map_add, ha, hb]
+  | mul _ _ ha hb => simp only [rowEval, rowPolynomial, map_mul, ha, hb]
+
+/-- AIR constraint counts computed from expression syntax. -/
+def constraintCountExec : ℕ :=
+  ((List.finRange 6).map fun t ↦ (opcodeOperations (tableOpcode t)).constraints.length).sum
+
+/-- Expression syntax gives exactly the symbolic polynomial constraint count. -/
+@[csimp] theorem constraintCount_code : constraintCount = constraintCountExec := by
+  simp only [constraintCount, constraintCountExec, constraints, List.length_map]
+
+/-- The offset of a table computed before constructing symbolic polynomials. -/
+def constraintOffsetExec (t : Fin 6) : ℕ :=
+  ((List.finRange 6).take t.val |>.map fun j ↦ (opcodeOperations (tableOpcode j)).constraints.length).sum
+
+/-- Expression offsets agree with the symbolic polynomial offsets. -/
+@[csimp] theorem constraintOffset_code : constraintOffset = constraintOffsetExec := by
+  funext t
+  simp only [constraintOffset, constraintOffsetExec, constraints, List.length_map]
+
+end
+noncomputable section
+
 /-- The fingerprint of an extension-field tuple, with four alpha coordinates. -/
 def fingerprintE (α : Fin 4 → E) (tuple : Fin 16 → E) : E :=
   ∑ i : Fin 16, tuple i * ∏ k : Fin 4, eqFactor (α k) (bit i.val k.val)
@@ -532,6 +571,22 @@ def flushes (t : Fin 6) : List (AbstractInteraction K) :=
 def flushTuple (t : Fin 6) (f : AbstractInteraction K) (v : ℕ → E) : Fin 16 → E :=
   fun i ↦ if i.val = 0 then ofK (channelSep f.channel)
     else MvPolynomial.eval v (rowPolynomial t (f.msg.toList.getD (i.val - 1) (.const 0)))
+
+end
+section
+
+/-- Coordinates of a bus flush evaluated directly from the Clean syntax. -/
+def flushTupleExec (t : Fin 6) (f : AbstractInteraction K) (v : ℕ → E) : Fin 16 → E :=
+  fun i ↦ if i.val = 0 then ofK (channelSep f.channel)
+    else rowEval t v (f.msg.toList.getD (i.val - 1) (.const 0))
+
+/-- Direct bus-flush evaluation agrees with its symbolic polynomial definition. -/
+@[csimp] theorem flushTuple_code : flushTuple = flushTupleExec := by
+  funext t f v i
+  simp only [flushTuple, flushTupleExec, rowEval_eq]
+
+end
+noncomputable section
 
 /-- Exactly the read-count columns; finalization counts are excluded. -/
 def countColumns (t : Fin 6) : List ℕ :=

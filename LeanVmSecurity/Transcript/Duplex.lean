@@ -128,6 +128,17 @@ def squeeze (s : State) : E × State :=
   (E.ofLimbs (wordLane (out 0)) (wordLane (out 1)) (wordLane (out 2)),
    ⟨fun i ↦ out ⟨16 + i.val, by omega⟩, [], by decide⟩)
 
+/-- Compute the permutation array before storing its capacity lanes in the next state. -/
+def squeezeExec (s : State) : E × State :=
+  let lanes := VCVio.Algorithms.Keccak.f1600 (Array.ofFn fun i : Fin 25 =>
+    if h : i.val < 16 then (rateBlock s.pending)[i.val]!
+    else s.capacity ⟨i.val - 16, by omega⟩)
+  (E.ofLimbs (wordLane lanes[0]!) (wordLane lanes[1]!) (wordLane lanes[2]!),
+    ⟨fun i => lanes[16 + i.val]!, [], by decide⟩)
+
+/-- Array-backed capacity shares one permutation while preserving every squeeze output. -/
+@[csimp] theorem squeeze_code : squeeze = squeezeExec := rfl
+
 /-- Absorb an item, first flushing four occupied slots if necessary. -/
 def absorb (s : State) (item : Item) : State :=
   let base := if s.pending.length = 4 then (squeeze s).2 else s
@@ -148,6 +159,17 @@ def seedDigests (iv publicInput : Digest) : State :=
     (List.range 4).map (fun i ↦ readWord ⟨publicInput.toArray⟩ (8 * i))
   let out := keccakState fun i ↦ words[i.val]?.getD 0
   ⟨fun i ↦ out ⟨16 + i.val, by omega⟩, [], by decide⟩
+
+/-- Materialize the seed permutation before storing the nine capacity lanes. -/
+def seedDigestsExec (iv publicInput : Digest) : State :=
+  let words := (List.range 4).map (fun i ↦ readWord ⟨iv.toArray⟩ (8 * i)) ++
+    (List.range 4).map (fun i ↦ readWord ⟨publicInput.toArray⟩ (8 * i))
+  let lanes := VCVio.Algorithms.Keccak.f1600
+    (Array.ofFn fun i : Fin 25 => words[i.val]?.getD 0)
+  ⟨fun i => lanes[16 + i.val]!, [], by decide⟩
+
+/-- The array-backed seed has exactly the specified capacity and pending stream. -/
+@[csimp] theorem seedDigests_code : seedDigests = seedDigestsExec := rfl
 
 /-- Seed the leanVM statement before any proof message or challenge. -/
 def seed (bytecode : ByteArray) (publicInput : Digest) : State :=
