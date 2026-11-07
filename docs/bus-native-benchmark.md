@@ -615,3 +615,16 @@ Per-round table-summand counters, from remaining coordinate 15 down to 0, are 34
 ## Retained source selectors
 
 `SourceRefinement.selector_refines` identifies the native selector accumulator with `Protocol.Bus.selectorWeight` for every depth, block height, offset and point, including defaulted point coordinates. The proof follows the actual native multiplication order and the block-offset bit decomposition. The full library build, tests and bus namespace axiom audit pass with warnings treated as errors. Executable kernels and the five-point measurement table are unchanged.
+
+## Inactive packed factors
+
+Packed endpoint accumulation tests both endpoints of a shared left factor before reading its right-column pair. Zero left factors leave the ordered endpoint and quadratic-slope state unchanged. `rowNonzeroWith_eq`, `endpointZeroStep_zero`, `endpointOneStep_zero` and `endpointRoundNonzero_eq` prove exact agreement for every packed input, including both selected-endpoint branches. The [single-worker report](../bench/bus-inactive-factors.json) retains three interleaved repetitions and complete SET/N=1,000/N=50,000 Rust byte checks. Constraint instructions fall 1.6% at N=1,000 and 3.9% at N=50,000 relative to the five-point report; bus and GKR counts are unchanged within variation. The full library, tests and bus namespace axiom audit pass with warnings treated as errors. The five-times target and end-to-end completeness remain open.
+
+| Workload | Span | Lean instructions | Rust instructions | Ratio |
+| --- | --- | ---: | ---: | ---: |
+| N=1,000 | Prove bus | 2,439,246,693 | 94,169,164 | 25.90× |
+| N=1,000 | Bus GKR | 1,830,494,611 | 50,683,067 | 36.12× |
+| N=1,000 | Prove constraints | 142,363,576 | 8,223,091 | 17.31× |
+| N=50,000 | Prove bus | 11,720,480,472 | 556,369,209 | 21.07× |
+| N=50,000 | Bus GKR | 7,773,238,891 | 279,577,978 | 27.80× |
+| N=50,000 | Prove constraints | 2,110,162,354 | 124,251,102 | 16.98× |
