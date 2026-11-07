@@ -3,9 +3,9 @@ Copyright (c) 2026 zkSecurity.
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
-public import LeanVmSecurity.Prover.Bus.BoundaryOpeningRefinement
+public import LeanVmSecurity.Prover.Bus.BusTranscriptRefinement
 public import LeanVmSecurity.Prover.Bus.TableTranscriptRefinement
-/-! Native execution, honest GKR and boundary messages, and the accepting table transcript. -/
+/-! Native execution and complete accepting retained bus and table transcript paths. -/
 @[expose] public section
 namespace LeanVmSecurity.Prover.Bus
 open LeanVmSecurity.Field LeanVmSecurity.Protocol LeanVmSecurity.Arithmetization
@@ -55,6 +55,43 @@ theorem execute_bus_table_refines (code : Prover.Executable) (publicInput : Sema
   exact ⟨boundaryWriter, collection, path, gkr, boundary, writer,
     prove_retained_bus_terminal code.program _ _ refines satisfied.caps satisfied.constraints
       busWriter busFinalWriter bus busSuccess, xi, follows, parsed, terminal⟩
+
+/-- Successful capped execution and native bus/table proving produce complete accepting paths of both retained protocols. -/
+theorem execute_bus_table_protocol_complete (code : Prover.Executable) (publicInput : Semantics.PublicInput)
+    (memoryLog fuel : Nat) (fits : 24 * 2 ^ memoryLog < USize.size)
+    (machine : Prover.Fast.Native.Machine (2 ^ memoryLog))
+    (executed : Prover.Fast.Native.execute code publicInput memoryLog fuel = .ok machine)
+    (heights : ∀ op, (((machine.view memoryLog).witness code.program).rows op).length ≤ 2 ^ Semantics.maxLogRows)
+    (busWriter busFinalWriter : Writer) (bus : Result)
+    (busSuccess : prove code.program (inputOfMachine code.program memoryLog machine) busWriter = .ok (bus, busFinalWriter))
+    (finalWriter : Writer) (result : TableResult)
+    (success : proveTables code.program (inputOfMachine code.program memoryLog machine) bus busFinalWriter = .ok (result, finalWriter)) :
+    let input := inputOfMachine code.program memoryLog machine
+    let w := (machine.view memoryLog).witness code.program
+    let output := retainedBusOutput code.program input w busWriter bus
+    ∃ busPath : (Protocol.Bus.protocol code.program input.layout).tree.ExecutionPath,
+      ∃ tablePath : (Protocol.TableSumcheck.protocol input.layout).tree.ExecutionPath,
+        BusPathFollows code.program input (Prover.logicalStack w) busWriter bus busPath busFinalWriter ∧
+        Protocol.Bus.outputClaim code.program input.layout busPath = some output ∧
+        Protocol.Bus.Terminal input.layout output (Prover.logicalStack w) ∧
+        tablePath.1 = busFinalWriter.sample.1.toField ∧
+        TablePathFollows input.layout.maxHeight busFinalWriter.sample.2 tablePath.2 finalWriter ∧
+        Protocol.TableSumcheck.outputClaim code.program input.layout output tablePath = some
+          ⟨output, Protocol.TableSumcheck.finalClaims input.layout
+            (result.point.toList.map BF64.WordExt3.toField)
+            (fun t c => (result.values[t][c.val]!).toField), true⟩ ∧
+        Protocol.TableSumcheck.Terminal input.layout
+          ⟨output, Protocol.TableSumcheck.finalClaims input.layout
+            (result.point.toList.map BF64.WordExt3.toField)
+            (fun t c => (result.values[t][c.val]!).toField), true⟩ (Prover.logicalStack w) := by
+  dsimp only
+  obtain ⟨refines, satisfied, _⟩ := execute_input_complete code publicInput memoryLog fuel fits machine executed heights
+  obtain ⟨busPath, busFollows, busParsed, busTerminal⟩ := prove_bus_protocol_path code.program _ _
+    refines satisfied.caps satisfied.constraints satisfied.counts busWriter busFinalWriter bus busSuccess
+  obtain ⟨tablePath, xi, tableFollows, tableParsed, tableTerminal⟩ := execute_bus_table_protocol_path
+    code publicInput memoryLog fuel fits machine executed heights busWriter busFinalWriter bus busSuccess
+      finalWriter result success
+  exact ⟨busPath, tablePath, busFollows, busParsed, busTerminal, xi, tableFollows, tableParsed, tableTerminal⟩
 
 end
 end LeanVmSecurity.Prover.Bus

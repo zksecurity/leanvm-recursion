@@ -49,7 +49,7 @@ All values below are medians of three runs. Host loads started at `16.81/25.55/4
 
 `LeanVmSecurity/Prover/Bus/Tree.lean` proves the mutable level-construction loop, every populated even level and the even/odd root against `Protocol.GrandProduct.level`, with implicit identity padding. `LeanVmSecurity/Prover/Bus/Honest.lean` proves the equality-table loop’s Boolean basis weights, row-local fingerprint compilation and normalization, the coordinatewise prepared child/table restrictions, the entire weighted quartic-tail accumulator’s agreement with `Protocol.GrandProduct.encode`, the complete MLE evaluator and base-column openings against `Protocol.mle`, the quadratic sparse-form restriction and complete weighted table-round accumulator, compressed cubic coefficients and updates through `Protocol.TableSumcheck.messageOps`, and restriction of zero Boolean riders. The writer’s scalar, block absorption and challenge transitions agree with the production duplex. CompStark’s generic fold has a coordinatewise affine refinement and passes its own library/native/performance gates at pinned commit `2932d36b6c82848127344967cdb4bc8726a76b92`. Shared-challenge map preparation uses the certified masked word multiplier; its CompStark gate median is 8,965,331 instructions, down from 14,865,628 (39.7%), while fold counts are unchanged.
 
-The complete GKR transcript/descent, late-join column/weight/scalar invariants and logical-input/witness bridge are proved in the refinement modules described below. The honest initial table debts are discharged for successful native bus inputs. Full source assembly, exact table-transcript correspondence with the retained protocol and their end-to-end completeness composition are separate obligations.
+The complete GKR transcript/descent, late-join column/weight/scalar invariants, logical-input/witness bridge, source assembly and accepting bus/table parser paths are proved in the refinement modules described below. The composition assumes successful native execution and both proving calls; it discharges the constraints, bus-form degrees, private shares, shared-root and nonzero-count checks from the execution witness. Native prover totality is a separate obligation.
 
 ## Reproduction
 
@@ -722,3 +722,11 @@ The [five-product marked replay](../bench/bus-profile-five-product.json) retains
 | N=50,000 | Prove bus | 10,463,869,015 | 556,372,617 | 18.81× |
 | N=50,000 | Bus GKR | 6,826,104,448 | 279,576,041 | 24.42× |
 | N=50,000 | Prove constraints | 2,020,408,222 | 124,254,022 | 16.26× |
+
+## Complete retained bus and table parsing
+
+`GkrTranscriptRefinement.proveGkr_transcript` checks the entire actual binary/radix-four descent against `GrandProduct.result`: normalized cofactor tails, the combiner, child openings, interpolation challenges, every intermediate product check and the final leaf claim. `BusTranscriptRefinement.prove_bus_protocol_path` proves that the complete native bus path parses to `retainedBusOutput`, including equality of push/pull roots, the honest count root's nonzero check and the complete logical boundary traversal. The count proof covers executed rows, corrected padding and implicit identity leaves. `BusPathFollows` ties the retained path's messages and challenges to the same writer used by native proving.
+
+`Completeness.execute_bus_table_protocol_complete` connects successful capped native execution and both proving calls to accepting paths of `Protocol.Bus.protocol` and `Protocol.TableSumcheck.protocol`, with their actual terminal claims and predicates on the committed logical witness. Its hypotheses include successful proving calls; it does not establish native prover totality. These proof modules leave executable kernels unchanged, so the unboxed-GKR comparison table above remains the measured performance result. The five-times instruction target remains unmet.
+
+The full library build and `lake test` pass with warnings treated as errors, including the bus namespace axiom audit and verifier instruction gate. A separate compiled N=50,000 regression checks the complete bus/table stream against Rust.
