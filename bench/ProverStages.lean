@@ -9,30 +9,40 @@ public import LeanVmSecurityTests.ProverStages
 @[expose] public section
 
 /-- Acknowledged hardware-counter boundary for a production PCS phase. -/
-def pcsMark (controlPath acknowledgmentPath command : String) : IO Unit := do
+def pcsMark (controlPath acknowledgmentPath expected command : String) : IO Unit := do
   let control ← IO.FS.Handle.mk controlPath .write
   let acknowledgment ← IO.FS.Handle.mk acknowledgmentPath .read
   control.putStr (command ++ "\n")
   control.flush
-  unless (← acknowledgment.getLine).trimAscii.toString == "ack" do
+  unless (← acknowledgment.getLine).trimAscii.toString == expected do
     throw (IO.userError "PCS perf acknowledgment failed")
 
-/-- Build complete proofs or profile one exact production opening phase. -/
+/-- Check complete proofs and expose acknowledged production phase counters. -/
 def main (args : List String) : IO Unit := do
   match args with
   | [] => for name in ["set", "fibonacci"] do LeanVmSecurityTests.ProverStages.check name
+  | ["gate", workload, directory] =>
+    let name ← match workload with
+      | "pcs-set" => pure "set"
+      | "pcs-fibonacci" => pure "fibonacci"
+      | _ => throw (IO.userError "expected pcs-set or pcs-fibonacci")
+    LeanVmSecurityTests.ProverStages.checkM name fun current start => do
+      if ["ring", "basis", "lanes", "commit", "ood", "grind", "open", "induce",
+          "introduce", "folds", "final"].contains current then
+        pcsMark (directory ++ "/ctl") (directory ++ "/ack") "ok"
+          (if start then "begin" else "end " ++ current)
   | [name, phase, control, acknowledgment] =>
     let began ← IO.mkRef (0 : Nat)
     let elapsed ← IO.mkRef (0 : Nat)
     LeanVmSecurityTests.ProverStages.checkM name fun current start => do
       if current == phase then
         if start then
-          pcsMark control acknowledgment "enable"
+          pcsMark control acknowledgment "ack" "enable"
           began.set (← IO.monoNanosNow)
         else
           let stop ← IO.monoNanosNow
-          pcsMark control acknowledgment "disable"
+          pcsMark control acknowledgment "ack" "disable"
           let begin ← began.get
           elapsed.modify (· + (stop - begin))
     IO.println s!"phase={phase} phase_ns={← elapsed.get}"
-  | _ => throw (IO.userError "expected FIXTURE PHASE CONTROL_FIFO ACK_FIFO")
+  | _ => throw (IO.userError "expected gate WORKLOAD DIR or FIXTURE PHASE CONTROL_FIFO ACK_FIFO")

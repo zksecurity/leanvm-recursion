@@ -22,7 +22,7 @@ def compare():
     gate = runpy.run_path(str(ROOT / "scripts/perf-gate"))
     gate["build"]()
     workload = gate["run_workload"]
-    lean = workload.__globals__["BENCH"]
+    lean = gate["VERIFIER_BENCH"]
     results = {"utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
         "host": platform.node(), "machine": platform.machine(),
         "cpu": next(line.split(":", 1)[1].strip() for line in
@@ -35,15 +35,14 @@ def compare():
         "runs": []}
     for _ in range(3):
         for implementation, executable in [("lean", lean), ("rust", str(reference))]:
-            workload.__globals__["BENCH"] = executable
             before = os.getloadavg()
-            counts = {name: workload(name) for name in gate["WORKLOADS"]}
+            counts = {name: workload(name, executable) for name in gate["VERIFIER_WORKLOADS"]}
             results["runs"].append({"implementation": implementation, "load_before": before,
                 "load_after": os.getloadavg(), "peak_rss_kib": gate["LAST_RSS"].copy(), "counts": counts})
     path = ROOT / ".lake/verifier-comparison.json"
     path.write_text(json.dumps(results, indent=2) + "\n")
     print("workload/phase | Lean instructions | Rust instructions | ratio | Lean ms | Rust ms")
-    for name in gate["WORKLOADS"]:
+    for name in gate["VERIFIER_WORKLOADS"]:
         for phase in ["proof", "merkle-sibling", "zero-count-root"]:
             medians = {}
             for implementation in ["lean", "rust"]:

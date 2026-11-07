@@ -24,7 +24,7 @@ perf record -e cycles:u -F 199 -g -- .lake/build/bin/verifierBench sample-gkr
 perf record -e cycles:u -F 199 -g -- .lake/build/bin/verifierBench sample-outer
 ```
 
-`lake test` runs the compiled verifier regressions and the instruction gate, alongside the library and witness tests. The gate measures honest proofs, corrupted Merkle siblings and corrupted GKR roots for SET and Fibonacci. Its committed baseline records three-run median user-space instructions and observed variation; allowed regression is the larger of 0.5% and four times that variation. Improvements beyond 2% also require `scripts/perf-gate --update`, recording the win in the same change. Hardware counters must be available without multiplexing. Cycles and wall time are reported separately from the instruction gate.
+`lake test` runs the compiled verifier regressions and the instruction gate, alongside the library and witness tests. The gate measures honest proofs, corrupted Merkle siblings and corrupted GKR roots for SET and Fibonacci. Its committed baseline records three-run median user-space instructions and observed variation; allowed regression is the larger of 0.5% and four times that variation. Improvements beyond 2% also require `scripts/perf-gate --update`, recording the win in the same change. Hardware counters must be available without multiplexing. Cycles and wall time are reported separately from the instruction gate. The same suite gates the production PCS phases on both complete proof fixtures; see [the PCS comparison](pcs-production.md).
 
 For comparison with the pinned production Rust verifier, supply a clean read-only checkout at revision `9d8bce818aa7c7e18e67026e522a9b1539d0a57d`:
 

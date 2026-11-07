@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """The performance gate: user-space instruction counts of single-threaded runs of every hot path.
 
-`scripts/perf-gate` builds `verifierBench`, runs each workload of `WORKLOADS` once on one thread
-(`verifierBench gate WORKLOAD DIR`, `LEAN_NUM_THREADS=1`) and reads the run's `instructions:u` and
+`scripts/perf-gate` builds `verifierBench` and `proverStages`, runs each workload once on one thread
+(`BINARY gate WORKLOAD DIR`, `LEAN_NUM_THREADS=1`) and reads the run's `instructions:u` and
 `cycles:u` counters at every phase mark the workload writes to the FIFOs in `DIR`. It compares each
 phase's instructions with `bench/perf-baseline.json` and fails if one exceeds its baseline by more
 than the entry's tolerance, or falls below it by more than `RATCHET` or the tolerance, whichever
@@ -27,9 +27,12 @@ import tempfile
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-BENCH = os.path.join(ROOT, ".lake", "build", "bin", "verifierBench")
+VERIFIER_BENCH = os.path.join(ROOT, ".lake", "build", "bin", "verifierBench")
+PCS_BENCH = os.path.join(ROOT, ".lake", "build", "bin", "proverStages")
 BASELINE = os.path.join(ROOT, "bench", "perf-baseline.json")
-WORKLOADS = ["verifier", "verifier-fibonacci"]
+VERIFIER_WORKLOADS = ["verifier", "verifier-fibonacci"]
+PCS_WORKLOADS = ["pcs-set", "pcs-fibonacci"]
+WORKLOADS = VERIFIER_WORKLOADS + PCS_WORKLOADS
 TOLERANCE = 0.005
 RATCHET = 0.02
 UPDATE_RUNS = 3
@@ -68,7 +71,7 @@ def read_counter(fd):
     return value
 
 
-def run_workload(workload):
+def run_workload(workload, binary):
     """Per phase of `workload`: instructions, cycles and nanoseconds, summed over its marks."""
     print(f"{workload}: load before {os.getloadavg()}", file=sys.stderr, flush=True)
     with tempfile.TemporaryDirectory(prefix="verifier-perf-", dir=os.path.join(ROOT, ".lake")) as d:
@@ -85,7 +88,7 @@ def run_workload(workload):
             os.dup2(log.fileno(), 1)
             os.dup2(log.fileno(), 2)
             env = dict(os.environ, LEAN_NUM_THREADS="1")
-            os.execve(BENCH, [BENCH, "gate", workload, d], env)
+            os.execve(binary, [binary, "gate", workload, d], env)
         os.close(go_r)
         log.close()
         descriptors, status = [], None
@@ -156,21 +159,22 @@ def run_suite():
     results = {}
     for w in WORKLOADS:
         t = time.monotonic()
-        results.update(run_workload(w))
+        binary = PCS_BENCH if w in PCS_WORKLOADS else VERIFIER_BENCH
+        results.update(run_workload(w, binary))
         print(f"  {w}: {time.monotonic() - t:.1f} s", file=sys.stderr)
     return results
 
 
 def build():
     cmd = ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=12G",
-           "-p", "MemorySwapMax=0", "--", "lake", "build", "verifierBench"]
+           "-p", "MemorySwapMax=0", "--", "lake", "build", "verifierBench", "proverStages"]
     # Lake runs git in the dependencies' checkouts: the repository variables a git hook exports
     # would point those commands at this repository.
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
     r = subprocess.run(cmd, cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     if r.returncode != 0:
         sys.stderr.write(r.stdout.decode()[-20000:])
-        sys.exit("perf-gate: building verifierBench failed")
+        sys.exit("perf-gate: building benchmark executables failed")
 
 
 def update():
@@ -244,7 +248,7 @@ def locked_main():
         sys.exit("usage: scripts/perf-gate [--update|--profile|--profile-fibonacci|--profile-whir|--profile-outer|--profile-outer-fibonacci]")
     build()
     if args in (["--profile"], ["--profile-fibonacci"], ["--profile-whir"], ["--profile-outer"], ["--profile-outer-fibonacci"]):
-        print(json.dumps(run_workload(args[0][2:]), indent=2))
+        print(json.dumps(run_workload(args[0][2:], VERIFIER_BENCH), indent=2))
     elif args == ["--update"]:
         update()
     else:

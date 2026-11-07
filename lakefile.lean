@@ -8,7 +8,7 @@ package LeanVmSecurity where
   moreLeanArgs := #["-DwarningAsError=true"]
 
 require CompStark from git "https://github.com/zksecurity/CompStark.git" @
-  "b38644b291bb48c73c4bc86115278d61c5ffd9d9"
+  "710ba20c17010bec777fed1b826fca9f822bcc8c"
 require Arklib from git "https://github.com/mitschabaude-bot/ArkLib.git" @
   "ba43933c0a8a6028180afda19f4b883802f70093"
 require VCVio from git "https://github.com/mitschabaude-bot/VCVio.git" @
@@ -45,7 +45,7 @@ lean_exe fastWitnessTests where
 lean_exe pcsTests where
   root := `bench.PcsTest
 
-/-- Check proofs, compiled prover/verifier regressions, and the verifier instruction gate. -/
+/-- Check proofs, compiled prover/verifier regressions, and both production instruction gates. -/
 script testLocal do
   let child ← IO.Process.spawn {
     cmd := "lake"
