@@ -25,6 +25,7 @@ public import LeanVmSecurity.Prover.Interpretation
 public import LeanVmSecurity.Prover.MemoryModel
 public import LeanVmSecurity.Prover.Keccak.Refinement
 public import LeanVmSecurity.Prover.Keccak.PayloadProofs
+public import LeanVmSecurity.Prover.Keccak.TensorProofs
 public import LeanVmSecurity.Prover.Keccak.Completeness
 public import LeanVmSecurity.Prover.WitnessCompleteness
 
