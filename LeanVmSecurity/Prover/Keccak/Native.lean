@@ -43,6 +43,24 @@ def eqTable (point : Array W) : Array W := Id.run do
 def evaluate (coeffs : Array W) (r : W) : W :=
   coeffs.foldr (fun c acc => c+r*acc) 0
 
+/-- One array coordinate folded with a multiplier shared by all tables in a round. -/
+@[inline] def foldArrayCell (table : Array W) (width : Nat)
+    (map : CompStark.Sumcheck.Prepared) (i : Nat) : W :=
+  let offset := 2*(i/width)*width+i%width
+  let a := table[offset]!
+  WordExt3.add a (map.mul (WordExt3.add a table[offset+width]!))
+
+/-- Descending scalar loop for a prepared array fold. -/
+def foldArrayLoop (table : Array W) (width : Nat) (map : CompStark.Sumcheck.Prepared) :
+    Nat → Array W → Array W
+  | 0, out => out
+  | n+1, out => foldArrayLoop table width map n (out.set! n (foldArrayCell table width map n))
+
+/-- Fold an array using a multiplier prepared once for every table sharing the round challenge. -/
+def foldArrayShared (table : Array W) (width : Nat) (map : CompStark.Sumcheck.Prepared) : Array W :=
+  let count := table.size/(2*width)*width
+  foldArrayLoop table width map count (Array.replicate count (lane 0))
+
 /-- Dot product of equally shaped field vectors. -/
 def dot (a b : Array W) : W := Id.run do
   let mut out : W := 0
@@ -986,8 +1004,13 @@ def proveLayerM {M : Type → Type} [Monad M] (mark : Phase → Bool → M Unit)
     writer := next
     positionMessages := positionMessages.push message
     positionPoint := positionPoint.push r
-    weights := fold weights 1 r
-    t := t.map fun a => fold a 1 r
+    if 1024 ≤ weights.size then
+      let map := CompStark.Sumcheck.prepare r
+      weights := foldArrayShared weights 1 map
+      t := t.map fun a => foldArrayShared a 1 map
+    else
+      weights := fold weights 1 r
+      t := t.map fun a => fold a 1 r
   let evaluations := t.map (·[0]!)
   let (beta, next) := (writer.writeAll evaluations).sample
   mark .position false
@@ -1040,8 +1063,13 @@ def proveQuadratics (writer : Writer) (a b : Array W) (width : Nat) (scale value
     messages := messages.push #[zero, infinity]
     point := point.push r
     value := zero+r*(value+infinity+r*infinity)
-    a := fold a width r
-    b := fold b width r
+    if 1024 ≤ a.size/(2*width)*width then
+      let map := CompStark.Sumcheck.prepare r
+      a := foldArrayShared a width map
+      b := foldArrayShared b width map
+    else
+      a := fold a width r
+      b := fold b width r
   return ⟨a, b, point, messages, value, writer⟩
 
 /-- All terminal opening data, including the claims consumed by the PCS. -/

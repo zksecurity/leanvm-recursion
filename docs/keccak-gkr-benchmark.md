@@ -128,3 +128,16 @@ The tail pack kernel accumulates only the constant and leading coefficients, usi
 | Beta batching | 224,963,211 | 225,013,463 |
 | Openings | 409,816,156 | 813,761,700 |
 | Total | 4,622,402,791 | 11,256,763,558 |
+
+A round shares one certified prepared challenge map across all four position tables and across both quadratic-opening factors. `foldArrayShared_eq` proves the exact array-fold equality at every width. `packRow_chi` identifies the complete native cofactor row with the protocol chi expression, using the position-shift permutation. The [shared-array-map phase counters](keccak-gkr-phases-array-shared.json) retain byte conformance on both fixtures. Position instructions fall by 10.91%; the diagnostic totals are 15.57× and 14.03× the preceding single-thread Rust medians.
+
+| Phase | Active instructions | Heavy instructions |
+| --- | ---: | ---: |
+| Setup | 30,969,883 | 117,381,185 |
+| RMFE | 232,431,314 | 822,146,868 |
+| Products | 562,224,296 | 2,232,568,234 |
+| Pack rounds | 2,436,893,001 | 6,268,614,602 |
+| Position rounds | 631,187,292 | 631,244,303 |
+| Beta batching | 224,963,617 | 224,998,835 |
+| Openings | 403,375,395 | 807,320,235 |
+| Total | 4,538,674,890 | 11,173,009,806 |

@@ -667,4 +667,89 @@ theorem packRoundFromClaim_eq (table : PackedE) (weights constants eq : Array W)
       have hval := getElem!_pos (packRound table weights constants eq) i hbound
       interval_cases i <;> exact congrArg (scale*·) hval
 
+/-- Shifting both factors preserves their position sum. -/
+theorem shifted_product_sum {F : Type*} [CommRing F] (w f : Fin 1600 → F) :
+    (∑ j, w (Gkr.along j 2)*f (Gkr.along j 2)) = ∑ j, w j*f j := by
+  exact (Gkr.alongEquiv 2).sum_comp (fun j => w j*f j)
+
+/-- Moving the affine chi input onto the third factor preserves the full weighted gate sum. -/
+theorem pack_factor_sum {F : Type*} [CommRing F] (w f : Fin 1600 → F) (k : F) :
+    (∑ j, (w j*f (Gkr.along j 1)+k*(w j+w (Gkr.along j 2)))*f (Gkr.along j 2)) =
+      ∑ j, w j*(k*f j+(k+f (Gkr.along j 1))*f (Gkr.along j 2)) := by
+  have h := shifted_product_sum w f
+  calc
+    _ = (∑ j, (w j*f (Gkr.along j 1)*f (Gkr.along j 2)+k*w j*f (Gkr.along j 2))) +
+        k*∑ j, w (Gkr.along j 2)*f (Gkr.along j 2) := by
+      rw [Finset.mul_sum, ← Finset.sum_add_distrib]
+      apply Finset.sum_congr rfl
+      intro j _
+      ring
+    _ = _ := by
+      rw [h, Finset.mul_sum, ← Finset.sum_add_distrib]
+      apply Finset.sum_congr rfl
+      intro j _
+      ring
+
+/-- The complete native row cofactor is exactly the weighted chi summand on its affine table. -/
+theorem packRow_chi (table : PackedE) (weights : Array W) (kappa : W) (row : Nat) (r : W) :
+    (packRow table weights (packConstants weights kappa) row 0 0 0 0 0 0 0 0 0 0).eval r =
+      ∑ j : Fin 1600, weights[j.val]! *
+        (kappa*line (table.get (3200*row+j.val)) (table.get (3200*row+1600+j.val)) r +
+          (kappa+line (table.get (3200*row+shift j.val 1)) (table.get (3200*row+1600+shift j.val 1)) r)*
+            line (table.get (3200*row+shift j.val 2)) (table.get (3200*row+1600+shift j.val 2)) r) := by
+  rw [packRow_eval]
+  change (0+r*(0+r*0)) + _ = _
+  simp only [mul_zero,add_zero,zero_add,Nat.sub_zero]
+  rw [← Fin.sum_univ_eq_sum_range]
+  refine Eq.trans ?_ (pack_factor_sum (fun j => weights[j.val]!)
+    (fun j => line (table.get (3200*row+j.val)) (table.get (3200*row+1600+j.val)) r) kappa)
+  apply Finset.sum_congr rfl
+  intro j _
+  simp only [packCell,packConstants, getElem!_pos, Array.size_ofFn, Fin.isLt, Array.getElem_ofFn,
+    shift_eq]
+  rfl
+
+/-- The prepared array loop preserves its allocated result length. -/
+theorem foldArrayLoop_size (table : Array W) (width : Nat) (map : CompStark.Sumcheck.Prepared)
+    (n : Nat) (out : Array W) : (foldArrayLoop table width map n out).size = out.size := by
+  induction n generalizing out with
+  | zero => rfl
+  | succ n ih => rw [foldArrayLoop,ih,Array.size_set!]
+
+/-- The prepared array loop writes exactly its selected prefix. -/
+theorem foldArrayLoop_get (table : Array W) (width : Nat) (map : CompStark.Sumcheck.Prepared)
+    (n : Nat) (out : Array W) (hn : n ≤ out.size) (i : Nat) (hi : i < out.size) :
+    (foldArrayLoop table width map n out)[i]! =
+      if i < n then foldArrayCell table width map i else out[i]! := by
+  induction n generalizing out with
+  | zero => simp only [foldArrayLoop,Nat.not_lt_zero,ite_false]
+  | succ n ih =>
+    rw [foldArrayLoop,ih _ (by rw [Array.size_set!]; omega) (by rw [Array.size_set!]; exact hi)]
+    by_cases h : i < n
+    · rw [ite_eq_left h,ite_eq_left (by omega)]
+    · rw [ite_eq_right h]
+      by_cases he : i=n
+      · subst i
+        rw [Array.getElem!_set!_self _ _ _ (by omega),ite_eq_left (by omega)]
+      · rw [Array.getElem!_set!_ne _ _ _ _ (Ne.symm he),ite_eq_right (by omega)]
+
+/-- Sharing a prepared challenge across arrays retains the exact specification fold. -/
+theorem foldArrayShared_eq (table : Array W) (width : Nat) (r : W) :
+    foldArrayShared table width (CompStark.Sumcheck.prepare r) = fold table width r := by
+  apply Array.ext
+  · simp only [foldArrayShared,foldArrayLoop_size,Array.size_replicate,fold,Array.size_ofFn]
+  · intro i hi hj
+    have hb : i < table.size/(2*width)*width := by
+      simpa only [foldArrayShared,foldArrayLoop_size,Array.size_replicate] using hi
+    rw [← getElem!_pos _ i hi, ← getElem!_pos _ i hj]
+    rw [foldArrayShared,foldArrayLoop_get _ _ _ _ _ (by rw [Array.size_replicate]) i
+      (by simpa only [Array.size_replicate] using hb),ite_eq_left hb]
+    rw [getElem!_pos _ i hj]
+    simp only [fold,Array.getElem_ofFn,foldArrayCell,CompStark.Sumcheck.prepared_mul_eq,line]
+    have hindex : 2*(i/width)*width+i%width+width = (2*(i/width)+1)*width+i%width := by
+      rw [Nat.add_mul,Nat.one_mul]
+      omega
+    rw [hindex]
+    rfl
+
 end LeanVmSecurity.Prover.Keccak
