@@ -7,6 +7,7 @@ public import LeanVmSecurity.Prover.Commitment
 public import LeanVmSecurityTests.ProverBus
 public import LeanVmSecurity.Prover.Keccak.Native
 public import LeanVmSecurity.Prover.PcsNativeRefinement
+public import LeanVmSecurity.Prover.PcsBasisOpen
 public import LeanVmSecurityTests.FastVerifier
 
 /-! Assemble production prover stages from the native witness and compare each stream boundary. -/
@@ -67,6 +68,18 @@ def checkM (name : String) (mark : String → Bool → IO Unit) : IO Unit := do
   let ringPoint := reduction.openings.inputPoint.extract 0 4 ++
     reduction.finalClaim.point.extract 0 (reduction.finalClaim.point.size-1) ++
     reduction.openings.inputPoint.extract 4 10
+  let (prepared, laneWriter) := PcsNative.setup points.size reduction.writer
+  let basis ← IO.ofExcept (PcsNative.prepareOpeningBasis log stack points ringPoint offset prepared)
+  let projected := PcsNative.factoredLaneRounds basis laneWriter
+  let dense := PcsNative.laneRounds log stack
+    (PcsNative.buildWeight log points ringPoint offset prepared) laneWriter
+  unless decide (projected.1 = dense.1 ∧ projected.2.1 = dense.2.1 ∧
+      projected.2.2.stream = dense.2.2.stream ∧
+      projected.2.2.challenges = dense.2.2.challenges ∧
+      projected.2.2.state.lanes = dense.2.2.state.lanes ∧
+      projected.2.2.state.pending = dense.2.2.state.pending) do
+    throw (IO.userError "projected production Basis differs from dense lane rounds")
+  IO.println s!"{name}: factored Basis and all six lane rounds match dense production; terms={basis.terms} shared_point_windows={(CompStark.Pcs.projectionWindows basis.columns).length}"
   let result ← IO.ofExcept (← (PcsNative.openM mark log initial stack points ringPoint offset reduction.writer).run)
   for i in [:result.writer.stream.size] do
     unless equal result.writer.stream[i]! full[i]! do

@@ -29,7 +29,9 @@ def main():
         binaries={engine: hashlib.sha256(binary.read_bytes()).hexdigest() for engine, binary in binaries.items()},
         fixtures=json.loads(Path('tests/fixtures/prover/manifest.json').read_text()),
         sources={str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in [
-            Path('LeanVmSecurity/Prover/PcsNative.lean'), Path('bench/ProverStages.lean'),
+            Path('LeanVmSecurity/Prover/PcsNative.lean'), Path('LeanVmSecurity/Prover/PcsBasis.lean'),
+            Path('LeanVmSecurity/Prover/PcsBasisOpen.lean'), Path('lake-manifest.json'),
+            Path('bench/ProverStages.lean'),
             Path('tests/rust/prover-fixture.rs'), Path('tests/rust/prover-profile.rs')]}), runs=[])
     with tempfile.TemporaryDirectory(prefix='pcs-profile-', dir='.lake') as directory:
         scratch = Path(directory).resolve()

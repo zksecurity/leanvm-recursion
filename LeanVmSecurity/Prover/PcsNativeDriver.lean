@@ -66,8 +66,21 @@ theorem openM_trace (logN : Nat) (initial : Commitment.Initial) (stack : ByteArr
   let weight := buildWeight logN points ringPoint offset prepared.1
   let lanes := laneRounds logN stack weight prepared.2
   apply openWhir_trace
-  change (openWhir logN initial lanes.1 lanes.2.1 lanes.2.2 >>= pure) = .ok output at result
-  simpa only [bind_pure] using result
+  unfold openM at result
+  split at result
+  · simp only [measuredThen, ExceptT.run_bind, ExceptT.run_liftM,
+      pure_bind, map_pure] at result
+    cases ready : prepareOpeningBasis logN stack points ringPoint offset prepared.1 with
+    | error e =>
+      dsimp only [prepared] at ready
+      simp only [ready] at result
+      cases result
+    | ok basis =>
+      dsimp only [prepared] at ready
+      simp only [ready] at result
+      change (openWhir logN initial lanes.1 lanes.2.1 lanes.2.2 >>= pure) = .ok output at result
+      simpa only [bind_pure] using result
+  · cases result
 
 /-- Every complete blocked native fold retains both complete remaining array shapes. -/
 theorem advance_blocked_sizes (vars count : Nat)

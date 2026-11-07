@@ -1,0 +1,884 @@
+{
+  "metadata": {
+    "cpu": "Architecture:                            x86_64\nCPU op-mode(s):                          32-bit, 64-bit\nAddress sizes:                           43 bits physical, 48 bits virtual\nByte Order:                              Little Endian\nCPU(s):                                  16\nOn-line CPU(s) list:                     0-15\nVendor ID:                               AuthenticAMD\nModel name:                              AMD Ryzen 7 3700X 8-Core Processor\nCPU family:                              23\nModel:                                   113\nThread(s) per core:                      2\nCore(s) per socket:                      8\nSocket(s):                               1\nStepping:                                0\nFrequency boost:                         enabled\nCPU(s) scaling MHz:                      66%\nCPU max MHz:                             4426.1709\nCPU min MHz:                             2200.0000\nBogoMIPS:                                7199.83\nFlags:                                   fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 ht syscall nx mmxext fxsr_opt pdpe1gb rdtscp lm constant_tsc rep_good nopl nonstop_tsc cpuid extd_apicid aperfmperf rapl pni pclmulqdq monitor ssse3 fma cx16 sse4_1 sse4_2 x2apic movbe popcnt aes xsave avx f16c rdrand lahf_lm cmp_legacy svm extapic cr8_legacy abm sse4a misalignsse 3dnowprefetch osvw ibs skinit wdt tce topoext perfctr_core perfctr_nb bpext perfctr_llc mwaitx cpb cat_l3 cdp_l3 hw_pstate ssbd mba ibpb stibp vmmcall fsgsbase bmi1 avx2 smep bmi2 cqm rdt_a rdseed adx smap clflushopt clwb sha_ni xsaveopt xsavec xgetbv1 cqm_llc cqm_occup_llc cqm_mbm_total cqm_mbm_local clzero irperf xsaveerptr rdpru wbnoinvd arat npt lbrv svm_lock nrip_save tsc_scale vmcb_clean flushbyasid decodeassists pausefilter pfthreshold avic v_vmsave_vmload vgif v_spec_ctrl umip rdpid overflow_recov succor smca sev sev_es ibpb_exit_to_user\nVirtualization:                          AMD-V\nL1d cache:                               256 KiB (8 instances)\nL1i cache:                               256 KiB (8 instances)\nL2 cache:                                4 MiB (8 instances)\nL3 cache:                                32 MiB (2 instances)\nNUMA node(s):                            1\nNUMA node0 CPU(s):                       0-15\nVulnerability Gather data sampling:      Not affected\nVulnerability Indirect target selection: Not affected\nVulnerability Itlb multihit:             Not affected\nVulnerability L1tf:                      Not affected\nVulnerability Mds:                       Not affected\nVulnerability Meltdown:                  Not affected\nVulnerability Mmio stale data:           Not affected\nVulnerability Reg file data sampling:    Not affected\nVulnerability Retbleed:                  Mitigation; untrained return thunk; SMT enabled with STIBP protection\nVulnerability Spec rstack overflow:      Mitigation; Safe RET\nVulnerability Spec store bypass:         Mitigation; Speculative Store Bypass disabled via prctl\nVulnerability Spectre v1:                Mitigation; usercopy/swapgs barriers and __user pointer sanitization\nVulnerability Spectre v2:                Mitigation; Retpolines; IBPB conditional; STIBP always-on; RSB filling; PBRSB-eIBRS Not affected; BHI Not affected\nVulnerability Srbds:                     Not affected\nVulnerability Tsa:                       Not affected\nVulnerability Tsx async abort:           Not affected\nVulnerability Vmscape:                   Mitigation; IBPB before exit to userspace\n",
+    "affinity_cpu": 5,
+    "head": "dfcab877c810f9c7ace4cc2f17acbf3710210457",
+    "rust_revision": "9d8bce818aa7c7e18e67026e522a9b1539d0a57d",
+    "binaries": {
+      "lean": "5f06e9103e63882fe23d77aa8e9c63030b0f7f1f3e2dc0f21de45316f829995f",
+      "rust": "ba0e20295d9d8cc8bd91a287dae9b6300db7af1d10afb23c22edd44589264e36"
+    },
+    "fixtures": {
+      "revision": "9d8bce818aa7c7e18e67026e522a9b1539d0a57d",
+      "files": {
+        "fibonacci/merkle-0-hashes.bin": {
+          "bytes": 38336,
+          "sha256": "594221ee7ba1bed14aa18531affa5d14239735905bbe5d2ebcc668a3ff45ed15"
+        },
+        "fibonacci/merkle-0-rows.bin": {
+          "bytes": 71040,
+          "sha256": "6d504738e63e6fbd0b2a2538662541d3a8562c8ae2757c221403775cd3976b15"
+        },
+        "fibonacci/merkle-1-hashes.bin": {
+          "bytes": 11520,
+          "sha256": "58ea137a9ddc2e77a1d4704ddd35cd67ccfd15c136f7e36bed2d20c63c584660"
+        },
+        "fibonacci/merkle-1-rows.bin": {
+          "bytes": 21504,
+          "sha256": "41a8d84784ead55ed4e6fdeab4cc0426b47474bea12aaead65938b121af62729"
+        },
+        "fibonacci/merkle-2-hashes.bin": {
+          "bytes": 6144,
+          "sha256": "0ecfb817c3dd6ff48ecfe9b586edf067e63d083b90c0b54ac02a45e7a006ec0d"
+        },
+        "fibonacci/merkle-2-rows.bin": {
+          "bytes": 12288,
+          "sha256": "db65aba70e5f901d768d750d9899e17e0fd1dfe3864930c4ba331e320b22429a"
+        },
+        "fibonacci/proof.bin": {
+          "bytes": 208712,
+          "sha256": "84e69b0cf5d6fa8e865d1a0460b27e60068acfc46f16531fbde25ae5a4ff6ddc"
+        },
+        "fibonacci/stream.bin": {
+          "bytes": 45336,
+          "sha256": "6f23370d47915236522344567fe599c40e9047e0ca9f8c8ecd8774dc832fd72b"
+        },
+        "set/merkle-0-hashes.bin": {
+          "bytes": 36928,
+          "sha256": "6b31e430cc936aa9e5432b128df4799b9d95e30f1786bd7a91b00e702838acfc"
+        },
+        "set/merkle-0-rows.bin": {
+          "bytes": 67792,
+          "sha256": "413540945d80b5378f03246f577c1fa474e158e2b7d3cced213f11468ab6c555"
+        },
+        "set/merkle-1-hashes.bin": {
+          "bytes": 10720,
+          "sha256": "efbeaa9ac20337582d8c1533e25745a5f310a120f954d2387c67487279c1c574"
+        },
+        "set/merkle-1-rows.bin": {
+          "bytes": 21504,
+          "sha256": "bd61df6c1e3ce6d7ab4e5dcefcdaffbbc34f8e1b156bdba99a360fb2a1132f99"
+        },
+        "set/merkle-2-hashes.bin": {
+          "bytes": 6080,
+          "sha256": "f4fe8d35935333c1d80663d4b6441a26dbb5563ad3a7b6e77857a60ef26d17d8"
+        },
+        "set/merkle-2-rows.bin": {
+          "bytes": 12288,
+          "sha256": "3f54bbb1bca0f13d65a959f11c59f6cb6778b997d47e5ae273e23713905b1259"
+        },
+        "set/proof.bin": {
+          "bytes": 203128,
+          "sha256": "794b694bc4da753d303226a74c46cc32e4a5c8f32cad06a73247e380b57b83d9"
+        },
+        "set/stream.bin": {
+          "bytes": 45264,
+          "sha256": "9a38621d9f22b017986f0f0011fee3a61151905d1c6fae5e313e7e0b120658ae"
+        }
+      }
+    },
+    "sources": {
+      "LeanVmSecurity/Prover/PcsNative.lean": "1b11451fb48cb0c101812da28d9ee7fa71bde8f301aaa4b1a77d789779cecf19",
+      "LeanVmSecurity/Prover/PcsBasis.lean": "904e17160931dc400c43037e5c48177edd9fb1691d191794ae43b8af96ffb2df",
+      "LeanVmSecurity/Prover/PcsBasisOpen.lean": "564ad48265b04119043f66c3c2db73b034bef666863b06401b874c661a93b0d8",
+      "lake-manifest.json": "f26b71cd345f3f01c1b960fd0307a536b915148daaff68e2c2f8a9c052e26c40",
+      "bench/ProverStages.lean": "dcdd288acb6beefaba5917915db79650833c4d637f908b965e038f58c710302e",
+      "tests/rust/prover-fixture.rs": "f73a9323f9301ddb933aecf838c2d6b44c2fd59aee203b4bf89fe16889d589c7",
+      "tests/rust/prover-profile.rs": "0e5b4df35fa8f48fce63f5861c78e42152e8f3481640090481ef865b1e3b636f"
+    }
+  },
+  "runs": [
+    {
+      "engine": "lean",
+      "fixture": "set",
+      "phase": "pcs",
+      "repetition": 0,
+      "counters": {
+        "instructions:u": 18101145884,
+        "cycles:u": 6514064334
+      },
+      "phase_ns": 1562066066,
+      "load_before": [
+        "3.41",
+        "4.86",
+        "5.78"
+      ],
+      "load_after": [
+        "3.34",
+        "4.80",
+        "5.75"
+      ],
+      "output": "set: factored Basis and all six lane rounds match dense production; terms=333 shared_point_windows=87\nset: native proof accepted by certified byte verifier\nset: complete proof bytes identical to Rust (203128 bytes)\nset: native witness \u2192 commitment \u2192 bus \u2192 tables \u2192 Keccak GKR \u2192 PCS match Rust; commit_ns=554673493 downstream_ns=3785994791\nphase=pcs phase_ns=1562066066"
+    },
+    {
+      "engine": "rust",
+      "fixture": "set",
+      "phase": "pcs",
+      "repetition": 0,
+      "counters": {
+        "instructions:u": 502063480,
+        "cycles:u": 215556193
+      },
+      "phase_ns": 54777391,
+      "load_before": [
+        "3.34",
+        "4.80",
+        "5.75"
+      ],
+      "load_after": [
+        "3.34",
+        "4.80",
+        "5.75"
+      ],
+      "output": "set: complete Rust proof accepted; scalars=1886 merkle_phases=3\nphase_ns=54777391"
+    },
+    {
+      "engine": "lean",
+      "fixture": "set",
+      "phase": "basis",
+      "repetition": 0,
+      "counters": {
+        "instructions:u": 5499920318,
+        "cycles:u": 2064964217
+      },
+      "phase_ns": 499455758,
+      "load_before": [
+        "3.34",
+        "4.80",
+        "5.75"
+      ],
+      "load_after": [
+        "3.23",
+        "4.75",
+        "5.73"
+      ],
+      "output": "set: factored Basis and all six lane rounds match dense production; terms=333 shared_point_windows=87\nset: native proof accepted by certified byte verifier\nset: complete proof bytes identical to Rust (203128 bytes)\nset: native witness \u2192 commitment \u2192 bus \u2192 tables \u2192 Keccak GKR \u2192 PCS match Rust; commit_ns=543336157 downstream_ns=3774802133\nphase=basis phase_ns=499455758"
+    },
+    {
+      "engine": "rust",
+      "fixture": "set",
+      "phase": "basis",
+      "repetition": 0,
+      "counters": {
+        "instructions:u": 88821731,
+        "cycles:u": 53274225
+      },
+      "phase_ns": 13468389,
+      "load_before": [
+        "3.23",
+        "4.75",
+        "5.73"
+      ],
+      "load_after": [
+        "3.23",
+        "4.75",
+        "5.73"
+      ],
+      "output": "set: complete Rust proof accepted; scalars=1886 merkle_phases=3\nphase_ns=13468389"
+    },
+    {
+      "engine": "lean",
+      "fixture": "set",
+      "phase": "lanes",
+      "repetition": 0,
+      "counters": {
+        "instructions:u": 2824094561,
+        "cycles:u": 981035409
+      },
+      "phase_ns": 235987794,
+      "load_before": [
+        "3.23",
+        "4.75",
+        "5.73"
+      ],
+      "load_after": [
+        "3.11",
+        "4.68",
+        "5.69"
+      ],
+      "output": "set: factored Basis and all six lane rounds match dense production; terms=333 shared_point_windows=87\nset: native proof accepted by certified byte verifier\nset: complete proof bytes identical to Rust (203128 bytes)\nset: native witness \u2192 commitment \u2192 bus \u2192 tables \u2192 Keccak GKR \u2192 PCS match Rust; commit_ns=551551331 downstream_ns=3804707677\nphase=lanes phase_ns=235987794"
+    },
+    {
+      "engine": "rust",
+      "fixture": "set",
+      "phase": "lanes",
+      "repetition": 0,
+      "counters": {
+        "instructions:u": 12505935,
+        "cycles:u": 6942816
+      },
+      "phase_ns": 1731181,
+      "load_before": [
+        "3.11",
+        "4.68",
+        "5.69"
+      ],
+      "load_after": [
+        "3.11",
+        "4.68",
+        "5.69"
+      ],
+      "output": "set: complete Rust proof accepted; scalars=1886 merkle_phases=3\nphase_ns=1731181"
+    },
+    {
+      "engine": "lean",
+      "fixture": "fibonacci",
+      "phase": "pcs",
+      "repetition": 0,
+      "counters": {
+        "instructions:u": 19518317635,
+        "cycles:u": 6964799650
+      },
+      "phase_ns": 1676488974,
+      "load_before": [
+        "3.11",
+        "4.68",
+        "5.69"
+      ],
+      "load_after": [
+        "2.94",
+        "4.59",
+        "5.65"
+      ],
+      "output": "fibonacci: factored Basis and all six lane rounds match dense production; terms=333 shared_point_windows=80\nfibonacci: native proof accepted by certified byte verifier\nfibonacci: complete proof bytes identical to Rust (208712 bytes)\nfibonacci: native witness \u2192 commitment \u2192 bus \u2192 tables \u2192 Keccak GKR \u2192 PCS match Rust; commit_ns=570445455 downstream_ns=4283765916\nphase=pcs phase_ns=1676488974"
+    },
+    {
+      "engine": "rust",
+      "fixture": "fibonacci",
+      "phase": "pcs",
+      "repetition": 0,
+      "counters": {
+        "instructions:u": 531884639,
+        "cycles:u": 226398596
+      },
+      "phase_ns": 57828500,
+      "load_before": [
+        "2.94",
+        "4.59",
+        "5.65"
+      ],
+      "load_after": [
+        "2.94",
+        "4.59",
+        "5.65"
+      ],
+      "output": "fibonacci: complete Rust proof accepted; scalars=1889 merkle_phases=3\nphase_ns=57828500"
+    },
+    {
+      "engine": "lean",
+      "fixture": "fibonacci",
+      "phase": "basis",
+      "repetition": 0,
+      "counters": {
+        "instructions:u": 6573713056,
+        "cycles:u": 2343626973
+      },
+      "phase_ns": 561814478,
+      "load_before": [
+        "2.94",
+        "4.59",
+        "5.65"
+      ],
+      "load_after": [
+        "2.87",
+        "4.54",
+        "5.63"
+      ],
+      "output": "fibonacci: factored Basis and all six lane rounds match dense production; terms=333 shared_point_windows=80\nfibonacci: native proof accepted by certified byte verifier\nfibonacci: complete proof bytes identical to Rust (208712 bytes)\nfibonacci: native witness \u2192 commitment \u2192 bus \u2192 tables \u2192 Keccak GKR \u2192 PCS match Rust; commit_ns=571460830 downstream_ns=4256118589\nphase=basis phase_ns=561814478"
+    },
+    {
+      "engine": "rust",
+      "fixture": "fibonacci",
+      "phase": "basis",
+      "repetition": 0,
+      "counters": {
+        "instructions:u": 88672479,
+        "cycles:u": 52597292
+      },
+      "phase_ns": 12840174,
+      "load_before": [
+        "2.87",
+        "4.54",
+        "5.63"
+      ],
+      "load_after": [
+        "2.87",
+        "4.54",
+        "5.63"
+      ],
+      "output": "fibonacci: complete Rust proof accepted; scalars=1889 merkle_phases=3\nphase_ns=12840174"
+    },
+    {
+      "engine": "lean",
+      "fixture": "fibonacci",
+      "phase": "lanes",
+      "repetition": 0,
+      "counters": {
+        "instructions:u": 2845160265,
+        "cycles:u": 992985184
+      },
+      "phase_ns": 238022706,
+      "load_before": [
+        "2.87",
+        "4.54",
+        "5.63"
+      ],
+      "load_after": [
+        "2.81",
+        "4.48",
+        "5.60"
+      ],
+      "output": "fibonacci: factored Basis and all six lane rounds match dense production; terms=333 shared_point_windows=80\nfibonacci: native proof accepted by certified byte verifier\nfibonacci: complete proof bytes identical to Rust (208712 bytes)\nfibonacci: native witness \u2192 commitment \u2192 bus \u2192 tables \u2192 Keccak GKR \u2192 PCS match Rust; commit_ns=579340492 downstream_ns=4285490948\nphase=lanes phase_ns=238022706"
+    },
+    {
+      "engine": "rust",
+      "fixture": "fibonacci",
+      "phase": "lanes",
+      "repetition": 0,
+      "counters": {
+        "instructions:u": 12308047,
+        "cycles:u": 6910251
+      },
+      "phase_ns": 1647769,
+      "load_before": [
+        "2.81",
+        "4.48",
+        "5.60"
+      ],
+      "load_after": [
+        "2.81",
+        "4.48",
+        "5.60"
+      ],
+      "output": "fibonacci: complete Rust proof accepted; scalars=1889 merkle_phases=3\nphase_ns=1647769"
+    },
+    {
+      "engine": "lean",
+      "fixture": "set",
+      "phase": "pcs",
+      "repetition": 1,
+      "counters": {
+        "instructions:u": 18101146008,
+        "cycles:u": 6593977024
+      },
+      "phase_ns": 1577042115,
+      "load_before": [
+        "2.81",
+        "4.48",
+        "5.60"
+      ],
+      "load_after": [
+        "2.75",
+        "4.44",
+        "5.58"
+      ],
+      "output": "set: factored Basis and all six lane rounds match dense production; terms=333 shared_point_windows=87\nset: native proof accepted by certified byte verifier\nset: complete proof bytes identical to Rust (203128 bytes)\nset: native witness \u2192 commitment \u2192 bus \u2192 tables \u2192 Keccak GKR \u2192 PCS match Rust; commit_ns=547774874 downstream_ns=3791956516\nphase=pcs phase_ns=1577042115"
+    },
+    {
+      "engine": "rust",
+      "fixture": "set",
+      "phase": "pcs",
+      "repetition": 1,
+      "counters": {
+        "instructions:u": 502066882,
+        "cycles:u": 216576986
+      },
+      "phase_ns": 55795637,
+      "load_before": [
+        "2.75",
+        "4.44",
+        "5.58"
+      ],
+      "load_after": [
+        "2.75",
+        "4.44",
+        "5.58"
+      ],
+      "output": "set: complete Rust proof accepted; scalars=1886 merkle_phases=3\nphase_ns=55795637"
+    },
+    {
+      "engine": "lean",
+      "fixture": "set",
+      "phase": "basis",
+      "repetition": 1,
+      "counters": {
+        "instructions:u": 5499920296,
+        "cycles:u": 2077941396
+      },
+      "phase_ns": 504239897,
+      "load_before": [
+        "2.75",
+        "4.44",
+        "5.58"
+      ],
+      "load_after": [
+        "2.79",
+        "4.39",
+        "5.55"
+      ],
+      "output": "set: factored Basis and all six lane rounds match dense production; terms=333 shared_point_windows=87\nset: native proof accepted by certified byte verifier\nset: complete proof bytes identical to Rust (203128 bytes)\nset: native witness \u2192 commitment \u2192 bus \u2192 tables \u2192 Keccak GKR \u2192 PCS match Rust; commit_ns=545323668 downstream_ns=3907394183\nphase=basis phase_ns=504239897"
+    },
+    {
+      "engine": "rust",
+      "fixture": "set",
+      "phase": "basis",
+      "repetition": 1,
+      "counters": {
+        "instructions:u": 88815427,
+        "cycles:u": 54520408
+      },
+      "phase_ns": 14067482,
+      "load_before": [
+        "2.79",
+        "4.39",
+        "5.55"
+      ],
+      "load_after": [
+        "2.79",
+        "4.39",
+        "5.55"
+      ],
+      "output": "set: complete Rust proof accepted; scalars=1886 merkle_phases=3\nphase_ns=14067482"
+    },
+    {
+      "engine": "lean",
+      "fixture": "set",
+      "phase": "lanes",
+      "repetition": 1,
+      "counters": {
+        "instructions:u": 2824094629,
+        "cycles:u": 982417345
+      },
+      "phase_ns": 245283153,
+      "load_before": [
+        "2.79",
+        "4.39",
+        "5.55"
+      ],
+      "load_after": [
+        "3.13",
+        "4.43",
+        "5.56"
+      ],
+      "output": "set: factored Basis and all six lane rounds match dense production; terms=333 shared_point_windows=87\nset: native proof accepted by certified byte verifier\nset: complete proof bytes identical to Rust (203128 bytes)\nset: native witness \u2192 commitment \u2192 bus \u2192 tables \u2192 Keccak GKR \u2192 PCS match Rust; commit_ns=559890073 downstream_ns=3979691144\nphase=lanes phase_ns=245283153"
+    },
+    {
+      "engine": "rust",
+      "fixture": "set",
+      "phase": "lanes",
+      "repetition": 1,
+      "counters": {
+        "instructions:u": 12506449,
+        "cycles:u": 7876396
+      },
+      "phase_ns": 1998864,
+      "load_before": [
+        "3.13",
+        "4.43",
+        "5.56"
+      ],
+      "load_after": [
+        "3.13",
+        "4.43",
+        "5.56"
+      ],
+      "output": "set: complete Rust proof accepted; scalars=1886 merkle_phases=3\nphase_ns=1998864"
+    },
+    {
+      "engine": "lean",
+      "fixture": "fibonacci",
+      "phase": "pcs",
+      "repetition": 1,
+      "counters": {
+        "instructions:u": 19518232011,
+        "cycles:u": 6991411595
+      },
+      "phase_ns": 1753702113,
+      "load_before": [
+        "3.13",
+        "4.43",
+        "5.56"
+      ],
+      "load_after": [
+        "3.73",
+        "4.52",
+        "5.57"
+      ],
+      "output": "fibonacci: factored Basis and all six lane rounds match dense production; terms=333 shared_point_windows=80\nfibonacci: native proof accepted by certified byte verifier\nfibonacci: complete proof bytes identical to Rust (208712 bytes)\nfibonacci: native witness \u2192 commitment \u2192 bus \u2192 tables \u2192 Keccak GKR \u2192 PCS match Rust; commit_ns=602713584 downstream_ns=4588727525\nphase=pcs phase_ns=1753702113"
+    },
+    {
+      "engine": "rust",
+      "fixture": "fibonacci",
+      "phase": "pcs",
+      "repetition": 1,
+      "counters": {
+        "instructions:u": 531846537,
+        "cycles:u": 229653408
+      },
+      "phase_ns": 61204393,
+      "load_before": [
+        "3.73",
+        "4.52",
+        "5.57"
+      ],
+      "load_after": [
+        "3.73",
+        "4.52",
+        "5.57"
+      ],
+      "output": "fibonacci: complete Rust proof accepted; scalars=1889 merkle_phases=3\nphase_ns=61204393"
+    },
+    {
+      "engine": "lean",
+      "fixture": "fibonacci",
+      "phase": "basis",
+      "repetition": 1,
+      "counters": {
+        "instructions:u": 6573612378,
+        "cycles:u": 2374219467
+      },
+      "phase_ns": 589105464,
+      "load_before": [
+        "3.73",
+        "4.52",
+        "5.57"
+      ],
+      "load_after": [
+        "4.16",
+        "4.58",
+        "5.58"
+      ],
+      "output": "fibonacci: factored Basis and all six lane rounds match dense production; terms=333 shared_point_windows=80\nfibonacci: native proof accepted by certified byte verifier\nfibonacci: complete proof bytes identical to Rust (208712 bytes)\nfibonacci: native witness \u2192 commitment \u2192 bus \u2192 tables \u2192 Keccak GKR \u2192 PCS match Rust; commit_ns=596070570 downstream_ns=4502564254\nphase=basis phase_ns=589105464"
+    },
+    {
+      "engine": "rust",
+      "fixture": "fibonacci",
+      "phase": "basis",
+      "repetition": 1,
+      "counters": {
+        "instructions:u": 88666360,
+        "cycles:u": 52989947
+      },
+      "phase_ns": 13567429,
+      "load_before": [
+        "4.16",
+        "4.58",
+        "5.58"
+      ],
+      "load_after": [
+        "4.16",
+        "4.58",
+        "5.58"
+      ],
+      "output": "fibonacci: complete Rust proof accepted; scalars=1889 merkle_phases=3\nphase_ns=13567429"
+    },
+    {
+      "engine": "lean",
+      "fixture": "fibonacci",
+      "phase": "lanes",
+      "repetition": 1,
+      "counters": {
+        "instructions:u": 2845161006,
+        "cycles:u": 1011697956
+      },
+      "phase_ns": 250322455,
+      "load_before": [
+        "4.16",
+        "4.58",
+        "5.58"
+      ],
+      "load_after": [
+        "4.22",
+        "4.59",
+        "5.58"
+      ],
+      "output": "fibonacci: factored Basis and all six lane rounds match dense production; terms=333 shared_point_windows=80\nfibonacci: native proof accepted by certified byte verifier\nfibonacci: complete proof bytes identical to Rust (208712 bytes)\nfibonacci: native witness \u2192 commitment \u2192 bus \u2192 tables \u2192 Keccak GKR \u2192 PCS match Rust; commit_ns=594299097 downstream_ns=4431091790\nphase=lanes phase_ns=250322455"
+    },
+    {
+      "engine": "rust",
+      "fixture": "fibonacci",
+      "phase": "lanes",
+      "repetition": 1,
+      "counters": {
+        "instructions:u": 12308360,
+        "cycles:u": 7626454
+      },
+      "phase_ns": 1898980,
+      "load_before": [
+        "4.22",
+        "4.59",
+        "5.58"
+      ],
+      "load_after": [
+        "4.22",
+        "4.59",
+        "5.58"
+      ],
+      "output": "fibonacci: complete Rust proof accepted; scalars=1889 merkle_phases=3\nphase_ns=1898980"
+    },
+    {
+      "engine": "lean",
+      "fixture": "set",
+      "phase": "pcs",
+      "repetition": 2,
+      "counters": {
+        "instructions:u": 18101146648,
+        "cycles:u": 6557290156
+      },
+      "phase_ns": 1631683045,
+      "load_before": [
+        "4.22",
+        "4.59",
+        "5.58"
+      ],
+      "load_after": [
+        "4.26",
+        "4.59",
+        "5.57"
+      ],
+      "output": "set: factored Basis and all six lane rounds match dense production; terms=333 shared_point_windows=87\nset: native proof accepted by certified byte verifier\nset: complete proof bytes identical to Rust (203128 bytes)\nset: native witness \u2192 commitment \u2192 bus \u2192 tables \u2192 Keccak GKR \u2192 PCS match Rust; commit_ns=570937453 downstream_ns=3938160746\nphase=pcs phase_ns=1631683045"
+    },
+    {
+      "engine": "rust",
+      "fixture": "set",
+      "phase": "pcs",
+      "repetition": 2,
+      "counters": {
+        "instructions:u": 502070664,
+        "cycles:u": 228309380
+      },
+      "phase_ns": 59701592,
+      "load_before": [
+        "4.26",
+        "4.59",
+        "5.57"
+      ],
+      "load_after": [
+        "4.26",
+        "4.59",
+        "5.57"
+      ],
+      "output": "set: complete Rust proof accepted; scalars=1886 merkle_phases=3\nphase_ns=59701592"
+    },
+    {
+      "engine": "lean",
+      "fixture": "set",
+      "phase": "basis",
+      "repetition": 2,
+      "counters": {
+        "instructions:u": 5499920631,
+        "cycles:u": 2092034098
+      },
+      "phase_ns": 510124983,
+      "load_before": [
+        "4.26",
+        "4.59",
+        "5.57"
+      ],
+      "load_after": [
+        "4.16",
+        "4.56",
+        "5.55"
+      ],
+      "output": "set: factored Basis and all six lane rounds match dense production; terms=333 shared_point_windows=87\nset: native proof accepted by certified byte verifier\nset: complete proof bytes identical to Rust (203128 bytes)\nset: native witness \u2192 commitment \u2192 bus \u2192 tables \u2192 Keccak GKR \u2192 PCS match Rust; commit_ns=553321357 downstream_ns=3862389925\nphase=basis phase_ns=510124983"
+    },
+    {
+      "engine": "rust",
+      "fixture": "set",
+      "phase": "basis",
+      "repetition": 2,
+      "counters": {
+        "instructions:u": 88816341,
+        "cycles:u": 53454385
+      },
+      "phase_ns": 13823961,
+      "load_before": [
+        "4.16",
+        "4.56",
+        "5.55"
+      ],
+      "load_after": [
+        "4.16",
+        "4.56",
+        "5.55"
+      ],
+      "output": "set: complete Rust proof accepted; scalars=1886 merkle_phases=3\nphase_ns=13823961"
+    },
+    {
+      "engine": "lean",
+      "fixture": "set",
+      "phase": "lanes",
+      "repetition": 2,
+      "counters": {
+        "instructions:u": 2824094564,
+        "cycles:u": 971143175
+      },
+      "phase_ns": 237051988,
+      "load_before": [
+        "4.16",
+        "4.56",
+        "5.55"
+      ],
+      "load_after": [
+        "4.28",
+        "4.57",
+        "5.55"
+      ],
+      "output": "set: factored Basis and all six lane rounds match dense production; terms=333 shared_point_windows=87\nset: native proof accepted by certified byte verifier\nset: complete proof bytes identical to Rust (203128 bytes)\nset: native witness \u2192 commitment \u2192 bus \u2192 tables \u2192 Keccak GKR \u2192 PCS match Rust; commit_ns=568063393 downstream_ns=3878018544\nphase=lanes phase_ns=237051988"
+    },
+    {
+      "engine": "rust",
+      "fixture": "set",
+      "phase": "lanes",
+      "repetition": 2,
+      "counters": {
+        "instructions:u": 12506652,
+        "cycles:u": 6954662
+      },
+      "phase_ns": 1680072,
+      "load_before": [
+        "4.28",
+        "4.57",
+        "5.55"
+      ],
+      "load_after": [
+        "4.28",
+        "4.57",
+        "5.55"
+      ],
+      "output": "set: complete Rust proof accepted; scalars=1886 merkle_phases=3\nphase_ns=1680072"
+    },
+    {
+      "engine": "lean",
+      "fixture": "fibonacci",
+      "phase": "pcs",
+      "repetition": 2,
+      "counters": {
+        "instructions:u": 19518284803,
+        "cycles:u": 7084057079
+      },
+      "phase_ns": 1743300565,
+      "load_before": [
+        "4.28",
+        "4.57",
+        "5.55"
+      ],
+      "load_after": [
+        "4.09",
+        "4.52",
+        "5.52"
+      ],
+      "output": "fibonacci: factored Basis and all six lane rounds match dense production; terms=333 shared_point_windows=80\nfibonacci: native proof accepted by certified byte verifier\nfibonacci: complete proof bytes identical to Rust (208712 bytes)\nfibonacci: native witness \u2192 commitment \u2192 bus \u2192 tables \u2192 Keccak GKR \u2192 PCS match Rust; commit_ns=590328919 downstream_ns=4467752615\nphase=pcs phase_ns=1743300565"
+    },
+    {
+      "engine": "rust",
+      "fixture": "fibonacci",
+      "phase": "pcs",
+      "repetition": 2,
+      "counters": {
+        "instructions:u": 531875409,
+        "cycles:u": 237820028
+      },
+      "phase_ns": 62417040,
+      "load_before": [
+        "4.09",
+        "4.52",
+        "5.52"
+      ],
+      "load_after": [
+        "4.09",
+        "4.52",
+        "5.52"
+      ],
+      "output": "fibonacci: complete Rust proof accepted; scalars=1889 merkle_phases=3\nphase_ns=62417040"
+    },
+    {
+      "engine": "lean",
+      "fixture": "fibonacci",
+      "phase": "basis",
+      "repetition": 2,
+      "counters": {
+        "instructions:u": 6574139824,
+        "cycles:u": 2395643132
+      },
+      "phase_ns": 589158321,
+      "load_before": [
+        "4.09",
+        "4.52",
+        "5.52"
+      ],
+      "load_after": [
+        "4.08",
+        "4.51",
+        "5.51"
+      ],
+      "output": "fibonacci: factored Basis and all six lane rounds match dense production; terms=333 shared_point_windows=80\nfibonacci: native proof accepted by certified byte verifier\nfibonacci: complete proof bytes identical to Rust (208712 bytes)\nfibonacci: native witness \u2192 commitment \u2192 bus \u2192 tables \u2192 Keccak GKR \u2192 PCS match Rust; commit_ns=589016900 downstream_ns=4446609622\nphase=basis phase_ns=589158321"
+    },
+    {
+      "engine": "rust",
+      "fixture": "fibonacci",
+      "phase": "basis",
+      "repetition": 2,
+      "counters": {
+        "instructions:u": 88665930,
+        "cycles:u": 55262356
+      },
+      "phase_ns": 13910051,
+      "load_before": [
+        "4.08",
+        "4.51",
+        "5.51"
+      ],
+      "load_after": [
+        "4.08",
+        "4.51",
+        "5.51"
+      ],
+      "output": "fibonacci: complete Rust proof accepted; scalars=1889 merkle_phases=3\nphase_ns=13910051"
+    },
+    {
+      "engine": "lean",
+      "fixture": "fibonacci",
+      "phase": "lanes",
+      "repetition": 2,
+      "counters": {
+        "instructions:u": 2845159877,
+        "cycles:u": 1009498781
+      },
+      "phase_ns": 243092967,
+      "load_before": [
+        "4.08",
+        "4.51",
+        "5.51"
+      ],
+      "load_after": [
+        "3.84",
+        "4.45",
+        "5.48"
+      ],
+      "output": "fibonacci: factored Basis and all six lane rounds match dense production; terms=333 shared_point_windows=80\nfibonacci: native proof accepted by certified byte verifier\nfibonacci: complete proof bytes identical to Rust (208712 bytes)\nfibonacci: native witness \u2192 commitment \u2192 bus \u2192 tables \u2192 Keccak GKR \u2192 PCS match Rust; commit_ns=579696208 downstream_ns=4361207488\nphase=lanes phase_ns=243092967"
+    },
+    {
+      "engine": "rust",
+      "fixture": "fibonacci",
+      "phase": "lanes",
+      "repetition": 2,
+      "counters": {
+        "instructions:u": 12307172,
+        "cycles:u": 7564204
+      },
+      "phase_ns": 1846843,
+      "load_before": [
+        "3.84",
+        "4.45",
+        "5.48"
+      ],
+      "load_after": [
+        "3.84",
+        "4.45",
+        "5.48"
+      ],
+      "output": "fibonacci: complete Rust proof accepted; scalars=1889 merkle_phases=3\nphase_ns=1846843"
+    }
+  ]
+}

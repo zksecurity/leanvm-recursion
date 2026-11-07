@@ -84,5 +84,6 @@ public import LeanVmSecurity.Protocol.Executable
 public import LeanVmSecurity.Prover.PcsNativeBoundary
 public import LeanVmSecurity.Prover.PcsNativePhase
 public import LeanVmSecurity.Prover.PcsNativeInitial
+public import LeanVmSecurity.Prover.PcsBasisOpen
 
 /-! Formal semantics and executable fixed-image checking for the binary-field, Keccak leanVM. -/

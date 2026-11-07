@@ -3,7 +3,7 @@ Copyright (c) 2026 zkSecurity.
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
-public import LeanVmSecurity.Prover.Commitment
+public import LeanVmSecurity.Prover.PcsBasis
 public import LeanVmSecurity.Prover.Bus.Table
 public import LeanVmSecurity.Prover.Keccak.Native
 public import LeanVmSecurity.Instance.Claims
@@ -17,16 +17,6 @@ public import CompStark.Pcs.NativeRound
 @[expose] public section
 namespace LeanVmSecurity.Prover.PcsNative
 open LeanVmSecurity.Field LeanVmSecurity.Protocol BF64 Bus
-
-/-- One physical point opening of a contiguous aligned stack range. -/
-structure PointClaim where
-  /-- First committed word of the range. -/
-  offset : Nat
-  /-- Low-first local evaluation coordinates. -/
-  point : Array Scalar
-  /-- Claimed extension evaluation. -/
-  value : Scalar
-  deriving Inhabited
 
 /-- Resolve a logical column to its first physical stack coordinate. -/
 def columnClaim (prog : Semantics.Program) (layout : Layout) (column : ColumnId)
@@ -92,13 +82,6 @@ def scatter (out : Array Scalar) (offset : Nat) (values : Array Scalar) (scale :
       out := out.set! (offset+i) (add out[offset+i]! (mul scale values[i]!))
     return out
 
-/-- Prepared common map and disjoint point/ring batching powers. -/
-structure Setup where
-  /-- Images of every binary coordinate under the sampled map. -/
-  coordinates : Vector Scalar 192
-  /-- Ring first, then point claims, powers of one sampled scalar. -/
-  scales : Array Scalar
-
 /-- Sample the six maps and shared batching challenge after every claim is bound. -/
 def setup (count : Nat) (writer : Keccak.Writer) : Setup × Keccak.Writer :=
   let (maps, writer) := writer.sampleMany 6
@@ -121,19 +104,6 @@ def initialWeight (logN : Nat) (points : Array PointClaim) (ringPoint : Array Sc
     (qOffset : Nat) (writer : Keccak.Writer) : Array Scalar × Keccak.Writer :=
   let (prepared, writer) := setup points.size writer
   (buildWeight logN points ringPoint qOffset prepared, writer)
-
-/-- Adjacent or blocked quadratic coefficients, with zero padding outside the array. -/
-def round (table weight : Array Scalar) (width : Nat) : Array Scalar :=
-  let rows := table.size / (2*width)
-  (CompStark.Pcs.roundCoefficients rows width
-    (Vector.ofFn fun i => table[i.val]!) (Vector.ofFn fun i => weight[i.val]!)).toArray
-
-/-- Fold a complete pair table with one multiplier shared by both witness and weight. -/
-def fold (table weight : Array Scalar) (width : Nat) (r : Scalar) : Array Scalar × Array Scalar :=
-  let map := CompStark.Sumcheck.prepare r
-  let rows := table.size / (2*width)
-  ((CompStark.Sumcheck.fold map rows width (Vector.ofFn fun i => table[i.val]!)).toArray,
-    (CompStark.Sumcheck.fold map rows width (Vector.ofFn fun i => weight[i.val]!)).toArray)
 
 /-- The complete mutable state of one scalar-round block. -/
 structure FoldState where
@@ -288,6 +258,17 @@ def measured {M : Type → Type} [Monad M] (mark : String → Bool → M Unit)
   liftM (mark label false)
   return value
 
+/-- Measure a pure checked kernel and pass its retained value directly to its continuation. -/
+def measuredThen {M : Type → Type} [Monad M] (mark : String → Bool → M Unit)
+    (label : String) (kernel : Unit → Except String α) (next : α → ExceptT String M β) :
+    ExceptT String M β := do
+  liftM (mark label true)
+  match kernel () with
+  | .error error => throw error
+  | .ok value =>
+      liftM (mark label false)
+      next value
+
 /-- Complete native state at one boundary after its residual lookahead. -/
 structure PhaseState where
   /-- Current coefficient dimension. -/
@@ -403,13 +384,16 @@ def openWhir (logN : Nat) (initial : Commitment.Initial)
 def openM {M : Type → Type} [Monad M] (mark : String → Bool → M Unit)
     (logN : Nat) (initial : Commitment.Initial) (stack : ByteArray) (points : Array PointClaim)
     (ringPoint : Array Scalar) (qOffset : Nat) (writer : Keccak.Writer) : ExceptT String M WhirResult := do
-  liftM (mark "pcs" true)
-  let (prepared, writer) ← measured mark "ring" fun _ => .ok (setup points.size writer)
-  let weight ← measured mark "basis" fun _ => .ok (buildWeight logN points ringPoint qOffset prepared)
-  let (table, weight, writer) ← measured mark "lanes" fun _ => .ok (laneRounds logN stack weight writer)
-  let result ← openWhirM mark logN initial table weight writer
-  liftM (mark "pcs" false)
-  return result
+  if 6 ≤ logN then
+    liftM (mark "pcs" true)
+    measuredThen mark "ring" (fun _ => .ok (setup points.size writer)) fun (prepared, writer) =>
+      measuredThen mark "basis" (fun _ => prepareOpeningBasis logN stack points ringPoint qOffset prepared) fun _ =>
+        measuredThen mark "lanes" (fun _ =>
+          .ok (laneRounds logN stack (buildWeight logN points ringPoint qOffset prepared) writer)) fun (table, weight, writer) => do
+          let result ← openWhirM mark logN initial table weight writer
+          liftM (mark "pcs" false)
+          return result
+  else throw "combined opening requires six complete lane variables"
 
 /-- Little-endian fixed-width vector length. -/
 def lengthBytes (n : Nat) : ByteArray :=
