@@ -188,20 +188,29 @@ structure ExtensionLevel where
   /-- Root and private row payloads for canonical authentication. -/
   tree : CompStark.Keccak.Merkle.Subtree
 
+/-- Place sixteen adjacent extension lanes in the native transform's consecutive limb order. -/
+def extensionInput (vars : Nat) (table : Array Scalar) : BF64.Packed.Buffer (2^vars*(3*16)) :=
+  AdditiveNTT.Packed.tabulate _ fun i =>
+    CompStark.Pcs.mapLimb table[i.val/3]! ⟨i.val%3, by omega⟩
+
+/-- Frame each encoded extension row in its forty-eight consecutive base limbs. -/
+def extensionCommitRows (vars rate : Nat)
+    (encoded : BF64.Packed.Buffer (2^(vars+rate)*(3*16))) : Array CompStark.Keccak.Merkle.Row :=
+  Array.ofFn fun i : Fin (2^(vars+rate)) =>
+    PcsTransport.merkleRow ((List.finRange 48).map fun c =>
+      (BF64.Packed.read encoded ⟨i.val*48+c.val, by have := i.isLt; have := c.isLt; omega⟩).toField)
+      (by simp only [List.length_map, List.length_finRange]
+          exact lt_of_lt_of_le (by decide : 8*48 < 4294967296) USize.le_size)
+
 /-- Encode and authenticate a recursive level's sixteen interleaved extension lanes. -/
 def commitExtension (vars rate : Nat) (table : Array Scalar) : Except String ExtensionLevel := do
   if hd : vars+rate < 64 then
     if hn : 8*(2^(vars+rate)*64) < 4294967296 then
       if table.size = 2^vars*16 then
         let plan := AdditiveNTT.Bitsliced.Plan.create AdditiveNTT.Packed.flatBasis (vars+rate) hd
-        let input : BF64.Packed.Buffer (2^vars*(3*16)) := AdditiveNTT.Packed.tabulate _ fun i =>
-          CompStark.Pcs.mapLimb table[i.val/3]! ⟨i.val%3, by omega⟩
+        let input := extensionInput vars table
         let encoded := CompStark.Pcs.encodeExtensionRows hd plan 16 (by decide) input hn
-        let rows := Array.ofFn fun i : Fin (2^(vars+rate)) =>
-          PcsTransport.merkleRow ((List.finRange 48).map fun c =>
-            (BF64.Packed.read encoded ⟨i.val*48+c.val, by have := i.isLt; have := c.isLt; omega⟩).toField)
-            (by simp only [List.length_map, List.length_finRange]
-                exact lt_of_lt_of_le (by decide : 8*48 < 4294967296) USize.le_size)
+        let rows := extensionCommitRows vars rate encoded
         let tree ← CompStark.Keccak.Merkle.commit rows
         return ⟨vars, rate, encoded, tree⟩
       else throw "extension commitment requires sixteen complete lanes"
@@ -279,73 +288,109 @@ def measured {M : Type → Type} [Monad M] (mark : String → Bool → M Unit)
   liftM (mark label false)
   return value
 
+/-- Complete native state at one boundary after its residual lookahead. -/
+structure PhaseState where
+  /-- Current coefficient dimension. -/
+  vars : Nat
+  /-- Current inverse-rate exponent. -/
+  rate : Nat
+  /-- Retained witness coefficients. -/
+  table : Array Scalar
+  /-- Retained residual claim tensor. -/
+  weight : Array Scalar
+  /-- Continuing transcript writer. -/
+  writer : Keccak.Writer
+  /-- Authenticated batches in production order. -/
+  openings : Array Opening
+  /-- Named scalar-stream positions. -/
+  boundaries : Array (String × Nat)
+  /-- Complete prior encoded oracle and its private authentication data. -/
+  previous : CompStark.Keccak.Merkle.Subtree
+  /-- Determined zero prefix of the current encoded oracle. -/
+  zeroPrefix : Nat
+
+/-- Execute one production boundary, query introduction and its following scalar block. -/
+def phaseM {M : Type → Type} [Monad M] (mark : String → Bool → M Unit)
+    (level count : Nat) (state : PhaseState) : ExceptT String M PhaseState := do
+  let mut vars := state.vars
+  let mut rate := state.rate
+  let mut table := state.table
+  let mut weight := state.weight
+  let mut writer := state.writer
+  let mut openings := state.openings
+  let mut boundaries := state.boundaries
+  let mut previous := state.previous
+  let mut zeroPrefix := state.zeroPrefix
+  let terminal := vars ≤ 5
+  let mut incoming := #[]
+  let mut nextTree := previous
+  if terminal then
+    writer := writer.writeAll table
+    boundaries := boundaries.push ("terminal plaintext", writer.stream.size)
+  else
+    let committed ← measured mark "commit" fun _ => commitExtension (vars-4) (rate+3) table
+    nextTree := committed.tree
+    writer := writeRoot writer committed.tree
+    boundaries := boundaries.push (s!"root {level+1}", writer.stream.size)
+    let result ← measured mark "ood" fun _ => .ok (ood vars table writer)
+    incoming := result.1
+    writer := result.2
+    boundaries := boundaries.push (s!"OOD {level+1}", writer.stream.size)
+  writer ← measured mark "grind" fun _ => grind writer
+  boundaries := boundaries.push (s!"nonce {level}", writer.stream.size)
+  let (positions, sampled) := queries count (vars+rate) writer
+  let (lambda, sampled) := sampled.sample
+  writer := sampled
+  if terminal then liftM (mark "final" true)
+  let authenticated ← if terminal then liftExcept (previous.2.open positions.toList)
+    else measured mark "open" fun _ => previous.2.open positions.toList
+  openings := openings.push ⟨zeroPrefix, authenticated⟩
+  let induced ← if terminal then liftExcept (induce vars rate positions lambda)
+    else measured mark "induce" fun _ => induce vars rate positions lambda
+  if !terminal then liftM (mark "introduce" true)
+  writer := writer.writeAll (round table induced 1)
+  boundaries := boundaries.push (s!"induction {level}", writer.stream.size)
+  if terminal then
+    weight := accumulate weight induced lambda
+    let closing := advance 1 (fun _ _ => #[]) vars ⟨table, weight, writer⟩
+    table := closing.table
+    weight := closing.weight
+    writer := closing.writer
+    liftM (mark "final" false)
+    boundaries := boundaries.push ("terminal rounds", writer.stream.size)
+  else
+    weight := accumulate (accumulate weight incoming lambda) induced (mul lambda lambda)
+    liftM (mark "introduce" false)
+    let folded ← liftM (advanceM mark 1 (fun table weight => round table weight 1) 4
+      ⟨table, weight, writer⟩)
+    table := folded.table
+    weight := folded.weight
+    writer := folded.writer
+    boundaries := boundaries.push (s!"folds {level+1}", writer.stream.size)
+    previous := nextTree
+    zeroPrefix := 0
+    vars := vars-4
+    rate := rate+3
+  return ⟨vars, rate, table, weight, writer, openings, boundaries, previous, zeroPrefix⟩
+
+/-- Execute each tabulated production boundary in its original query order. -/
+def phaseLoopM {M : Type → Type} [Monad M] (mark : String → Bool → M Unit) :
+    Nat → List Nat → PhaseState → ExceptT String M PhaseState
+  | _, [], state => pure state
+  | level, count :: counts, state => do
+      let next ← phaseM mark level count state
+      phaseLoopM mark (level+1) counts next
+
 /-- Production WHIR after the six initial lane rounds and their residual lookahead. -/
 def openWhirM {M : Type → Type} [Monad M] (mark : String → Bool → M Unit) (logN : Nat) (initial : Commitment.Initial)
     (table weight : Array Scalar) (writer : Keccak.Writer) : ExceptT String M WhirResult := do
   if hlog : 15 ≤ logN ∧ logN ≤ 28 then
     if hr : 1 ≤ initial.rate ∧ initial.rate ≤ 4 then
       let counts := Instance.productionQueries ⟨initial.rate-1, by omega⟩ ⟨logN-15, by omega⟩
-      let mut vars := logN-6
-      let mut rate := initial.rate
-      let mut table := table
-      let mut weight := weight
-      let mut writer := writer
-      let mut openings := #[]
-      let mut boundaries := #[("lane rounds", writer.stream.size)]
-      let mut previous := initial.tree
-      let mut zeroPrefix := 64-initial.live
-      for level in [:counts.length] do
-        let terminal := vars ≤ 5
-        let mut incoming := #[]
-        let mut nextTree := previous
-        if terminal then
-          writer := writer.writeAll table
-          boundaries := boundaries.push ("terminal plaintext", writer.stream.size)
-        else
-          let committed ← measured mark "commit" fun _ => commitExtension (vars-4) (rate+3) table
-          nextTree := committed.tree
-          writer := writeRoot writer committed.tree
-          boundaries := boundaries.push (s!"root {level+1}", writer.stream.size)
-          let result ← measured mark "ood" fun _ => .ok (ood vars table writer)
-          incoming := result.1
-          writer := result.2
-          boundaries := boundaries.push (s!"OOD {level+1}", writer.stream.size)
-        writer ← measured mark "grind" fun _ => grind writer
-        boundaries := boundaries.push (s!"nonce {level}", writer.stream.size)
-        let (positions, sampled) := queries (counts[level]?.getD 0) (vars+rate) writer
-        let (lambda, sampled) := sampled.sample
-        writer := sampled
-        if terminal then liftM (mark "final" true)
-        let authenticated ← if terminal then liftExcept (previous.2.open positions.toList)
-          else measured mark "open" fun _ => previous.2.open positions.toList
-        openings := openings.push ⟨zeroPrefix, authenticated⟩
-        let induced ← if terminal then liftExcept (induce vars rate positions lambda)
-          else measured mark "induce" fun _ => induce vars rate positions lambda
-        if !terminal then liftM (mark "introduce" true)
-        writer := writer.writeAll (round table induced 1)
-        boundaries := boundaries.push (s!"induction {level}", writer.stream.size)
-        if terminal then
-          weight := accumulate weight induced lambda
-          let closing := advance 1 (fun _ _ => #[]) vars ⟨table, weight, writer⟩
-          table := closing.table
-          weight := closing.weight
-          writer := closing.writer
-          liftM (mark "final" false)
-          boundaries := boundaries.push ("terminal rounds", writer.stream.size)
-        else
-          weight := accumulate (accumulate weight incoming lambda) induced (mul lambda lambda)
-          liftM (mark "introduce" false)
-          let folded ← liftM (advanceM mark 1 (fun table weight => round table weight 1) 4
-            ⟨table, weight, writer⟩)
-          table := folded.table
-          weight := folded.weight
-          writer := folded.writer
-          boundaries := boundaries.push (s!"folds {level+1}", writer.stream.size)
-          previous := nextTree
-          zeroPrefix := 0
-          vars := vars-4
-          rate := rate+3
-      return ⟨writer, openings, boundaries⟩
+      let final ← phaseLoopM mark 0 counts
+        ⟨logN-6, initial.rate, table, weight, writer, #[],
+          #[("lane rounds", writer.stream.size)], initial.tree, 64-initial.live⟩
+      return ⟨final.writer, final.openings, final.boundaries⟩
     else throw "initial inverse rate outside the production query table"
   else throw "opening dimension outside the production query table"
 
