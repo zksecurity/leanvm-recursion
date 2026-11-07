@@ -22,6 +22,8 @@ public import LeanVmSecurity.Prover.Bus.LeafRefinement
 public import LeanVmSecurity.Prover.Bus.LeafAssemblyRefinement
 public import LeanVmSecurity.Prover.Bus.TableTerminalRefinement
 public import LeanVmSecurity.Prover.Bus.TableTranscriptRefinement
+public import LeanVmSecurity.Prover.Bus.BoundaryOpeningRefinement
+public import LeanVmSecurity.Prover.Bus.Completeness
 meta import Lean.Util.CollectAxioms
 meta import Lean.Elab.Command
 public import LeanVmSecurity.Commit.Program
