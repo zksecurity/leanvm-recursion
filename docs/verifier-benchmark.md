@@ -956,3 +956,32 @@ WordGkr.inputMleShared_eq proves that pairing the two segment slots for each of 
 | Fibonacci / bad GKR root | 204,253,262 | 2,729,149 | 74.84× | 20.036 | 0.301 |
 
 GKR saves 49.5 million instructions per proof, or 21.0%, without changing the shared layer buffer. Honest whole-verifier instruction ratios are 6.02× / 6.29× Rust. Diagnostic load was `[4.37060546875, 5.21875, 5.9296875]` before SET and `[4.2607421875, 5.181640625, 5.91357421875]` after Fibonacci; full-profile peak RSS was 76,580 / 85,036 KiB. Raw evidence is retained under `shared-input-slots`. Byte-identity and malformed-proof regressions, the full test suite, axiom audit and ratcheted instruction gate pass. The approximately 5× target remains unmet.
+
+## Direct Boolean coordinate decoding
+
+Compiled.cubeIndexLoop_eq and cubeIndexDirect_eq prove that a direct high-to-low prefix loop retains the exact low-first Boolean index. Authenticated row decoding reads each coordinate through the original callback instead of building nested shifted callbacks.
+
+| Diagnostic phase | SET instructions | Fibonacci instructions | SET ms | Fibonacci ms |
+| --- | ---: | ---: | ---: | ---: |
+| parse | 92,269,673 | 95,266,347 | 10.078 | 9.303 |
+| replay-and-grinding | 80,355,123 | 106,249,207 | 7.927 | 9.781 |
+| opened-path | 7,816,044 | 7,967,436 | 0.834 | 0.855 |
+| merkle | 104,493,906 | 108,928,708 | 8.534 | 9.286 |
+| outer | 110,918,408 | 154,576,548 | 10.500 | 14.844 |
+| gkr | 185,595,124 | 185,532,473 | 15.603 | 15.238 |
+| claim-ring-weight | 13,542,831 | 14,465,165 | 1.423 | 1.566 |
+| claim-ring-target | 26,304,755 | 26,251,170 | 2.278 | 2.263 |
+| claim-physical | 11,427,903 | 11,872,004 | 1.111 | 1.175 |
+| claim-word | 236,545 | 301,410 | 0.064 | 0.067 |
+| whir | 173,967,968 | 176,827,467 | 17.042 | 17.449 |
+
+| Fixture / decision | Lean instructions | Rust instructions | Ratio | Lean ms | Rust ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| SET / honest | 855,483,052 | 146,983,055 | 5.82× | 86.623 | 11.573 |
+| SET / bad Merkle sibling | 851,303,363 | 124,644,847 | 6.83× | 80.508 | 9.020 |
+| SET / bad GKR root | 175,035,670 | 2,662,886 | 65.73× | 20.566 | 0.274 |
+| Fibonacci / honest | 936,037,154 | 153,471,604 | 6.10× | 88.081 | 12.176 |
+| Fibonacci / bad Merkle sibling | 932,034,647 | 130,989,920 | 7.12× | 88.143 | 9.626 |
+| Fibonacci / bad GKR root | 204,258,948 | 2,729,136 | 74.84× | 19.940 | 0.306 |
+
+WHIR saves 29.4 million instructions on both fixtures, reductions of 14.5% / 14.2%. Honest whole-verifier instruction ratios are 5.82× / 6.10× Rust. Diagnostic load was `[2.9599609375, 3.517578125, 4.81787109375]` before SET and `[2.8828125, 3.4921875, 4.802734375]` after Fibonacci; full-profile peak RSS was 76,956 / 85,164 KiB. Raw evidence is retained under `direct-cube`. Byte-identity and malformed-proof regressions, the full test suite, axiom audit and ratcheted instruction gate pass. The approximately 5× target remains unmet.
