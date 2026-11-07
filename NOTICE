@@ -98,6 +98,12 @@ leanEthereum/leanMultisig revision
 crates/leanvm_core/src/cpu/{execute,layout}.rs, crates/leanvm_core/src/witness.rs,
 and bins/leanvm/src/fibonacci.rs, under Apache License 2.0.
 
+The executable bus product trees, radix-four GKR and table sumcheck under
+LeanVmSecurity/Prover/Bus, and tests/rust/bus-fixture.rs, follow
+leanEthereum/leanMultisig revision
+9d8bce818aa7c7e18e67026e522a9b1539d0a57d,
+crates/leanvm_core/src/{leaf,gkr,constraints}.rs and crates/primitives/src/multilinear.rs, under Apache License 2.0.
+
 The factored WHIR verifier under LeanVmSecurity/Pcs/Evaluated.lean follows
 ArkLib/ProofSystem/Whir/Protocol.lean from ArkLib revision
 14ea6fcb3e725af9f2bdb8deda3ec7b0e97d760e, under Apache License 2.0.

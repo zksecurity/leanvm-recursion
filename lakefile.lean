@@ -8,7 +8,7 @@ package LeanVmSecurity where
   moreLeanArgs := #["-DwarningAsError=true"]
 
 require CompStark from git "https://github.com/zksecurity/CompStark.git" @
-  "9dd2738e90f68d11a50556e3a73ad7a639ba70f2"
+  "d21d89b535826801a5a9ecb50a975e799be4a575"
 require Arklib from git "https://github.com/mitschabaude-bot/ArkLib.git" @
   "14ea6fcb3e725af9f2bdb8deda3ec7b0e97d760e"
 require VCVio from git "https://github.com/mitschabaude-bot/VCVio.git" @
@@ -45,18 +45,33 @@ lean_exe fastWitnessTests where
 lean_exe verifierBench where
   root := `bench.Verifier
 
-/-- Check proofs, compiled witness and verifier regressions, and the verifier instruction gate. -/
+/-- Check proofs, compiled witness, bus and verifier regressions, and the verifier instruction gate. -/
 script testLocal do
   let child ← IO.Process.spawn {
     cmd := "lake"
-    args := #["build", "LeanVmSecurityTests", "fastWitnessTests", "verifierBench"] }
+    args := #["build", "LeanVmSecurityTests", "fastWitnessTests", "busTests", "verifierBench"] }
   let status ← child.wait
   if status != 0 then return status
   let native ← IO.Process.spawn { cmd := ".lake/build/bin/fastWitnessTests" }
   let witnessStatus ← native.wait
   if witnessStatus != 0 then return witnessStatus
+  let bus ← IO.Process.spawn { cmd := ".lake/build/bin/busTests" }
+  let busStatus ← bus.wait
+  if busStatus != 0 then return busStatus
   let verifier ← IO.Process.spawn { cmd := ".lake/build/bin/verifierBench", args := #["test"] }
   let verifierStatus ← verifier.wait
   if verifierStatus != 0 then return verifierStatus
   let gate ← IO.Process.spawn { cmd := "scripts/perf-gate" }
   gate.wait
+
+/-- Exact compiled bus and table proof-stream regressions. -/
+lean_exe busTests where
+  root := `bench.BusTest
+
+/-- Native bus, product-tree GKR and six-table sumcheck measurements. -/
+lean_exe busBench where
+  root := `bench.Bus
+
+/-- Counter-marked native bus and table kernel replay. -/
+lean_exe busProfile where
+  root := `bench.BusProfile
