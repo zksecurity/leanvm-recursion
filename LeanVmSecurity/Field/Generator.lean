@@ -8,7 +8,7 @@ Adapted from leanerVM (Apache-2.0).
 
 module
 
-public import LeanVmSecurity.Field.Basic
+public import LeanVmSecurity.Field.Native
 public import Mathlib.GroupTheory.OrderOfElement
 import Mathlib.Tactic.NormNum.Prime
 

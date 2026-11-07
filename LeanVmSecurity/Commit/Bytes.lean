@@ -5,6 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import LeanVmSecurity.Semantics.Keccak
+public import LeanVmSecurity.Keccak.Native
 
 /-! Byte encodings of leanMultisig revision `9d8bce818aa7c7e18e67026e522a9b1539d0a57d`,
 `crates/fiat_shamir/src/merkle.rs` and annex B. Initial K interleaving is reversed;

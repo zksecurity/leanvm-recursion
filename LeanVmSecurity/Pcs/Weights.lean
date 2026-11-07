@@ -16,14 +16,30 @@ set_option backward.isDefEq.respectTransparency false
 namespace LeanVmSecurity.Pcs
 open LeanVmSecurity.Field
 
-/-- Multiply extension words through the certified six-product machine-word kernel. -/
-def mulLimbs (a b : E) : E :=
-  BF64.WordExt3.toField (BF64.WordExt3.mul (BF64.WordExt3.ofField a) (BF64.WordExt3.ofField b))
+/-- Multiply an extension weight by a base-field word with three word products. -/
+def mulBaseLimbs (a : E) (b : K) : E :=
+  BF64.WordExt3.toField (BF64.WordExt3.mulScalar (BF64.WordExt3.ofField a) (BF64.Word.ofField b))
 
-/-- The machine-word cubic product agrees with the extension field's multiplication. -/
+/-- The mixed three-product kernel preserves scalar extension. -/
+theorem mulBaseLimbs_eq (a : E) (b : K) : mulBaseLimbs a b = a * ofK b := by
+  rw [mulBaseLimbs, BF64.WordExt3.toField_mulScalar, BF64.WordExt3.toField_ofField,
+    BF64.Word.toField_ofField, Algebra.smul_def, mul_comm]
+  rfl
+
+/-- Use the mixed kernel for base-field right operands and six products otherwise. -/
+def mulLimbs (a b : E) : E :=
+  if b.limb 1 = 0 ∧ b.limb 2 = 0 then mulBaseLimbs a (b.limb 0)
+  else mulExtensionNative a b
+
+/-- Mixed and full word products both agree with extension-field multiplication. -/
 theorem mulLimbs_eq (a b : E) : mulLimbs a b = a * b := by
-  rw [mulLimbs, BF64.WordExt3.toField_mul, BF64.WordExt3.toField_ofField,
-    BF64.WordExt3.toField_ofField]
+  unfold mulLimbs
+  split_ifs with base
+  · have hb := (ofLimbs_limb b).symm
+    rw [base.1, base.2] at hb
+    rw [mulBaseLimbs_eq]
+    rw [show ofK (b.limb 0) = b from (ofK_eq_ofLimbs _).trans hb.symm]
+  · exact mulExtensionNative_eq a b
 
 /-- Multiply scalar weights while retaining shared zero and unit values. -/
 def sparseMul (a b : E) : E :=

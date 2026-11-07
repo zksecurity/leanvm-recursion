@@ -59,8 +59,9 @@ theorem packed_height (prog : Program) (layout : Layout) :
 /-- The point of the physical stack selecting the packed Keccak region. -/
 def packedLift (prog : Program) (layout : Layout) (point : Fin (packs layout + 10) → E) :
     Fin (stackVars prog layout) → E :=
-  fun i => (pieceLift prog layout .keccak
-    (Vector.cast (packed_height prog layout).symm (Vector.ofFn point)))[i.val]
+  let lifted := pieceLift prog layout .keccak
+    (Vector.cast (packed_height prog layout).symm (Vector.ofFn point))
+  fun i => lifted[i.val]
 
 /-- The packed region's MLE agrees with the physical stack at its lifted selector point. -/
 theorem packedWords_eval (prog : Program) (layout : Layout)

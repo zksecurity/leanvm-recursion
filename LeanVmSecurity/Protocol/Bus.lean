@@ -133,6 +133,39 @@ def sumBlocks (prog : Program) (l : Layout) (ζ : List E)
       selectorWeight (l.busDepth prog) (s.height l prog) offset ζ * value s +
         sumBlocks prog l ζ value rest (offset + 2 ^ s.height l prog)
 
+/-- Evaluate a block list at one shared depth, omitting zero contributions. -/
+def sumBlocksAt (depth : Nat) (prog : Program) (l : Layout) (ζ : List E)
+    (value : Source → E) : List Source → Nat → E
+  | [], _ => 0
+  | s :: rest, offset =>
+      let height := s.height l prog
+      let term := value s
+      (if term = 0 then 0 else selectorWeight depth height offset ζ * term) +
+        sumBlocksAt depth prog l ζ value rest (offset + 2 ^ height)
+
+/-- Sharing the public depth and omitting zeros preserves every aligned block sum. -/
+theorem sumBlocksAt_eq (prog : Program) (l : Layout) (ζ : List E) (value : Source → E)
+    (sources : List Source) (offset : Nat) :
+    sumBlocksAt (l.busDepth prog) prog l ζ value sources offset =
+      sumBlocks prog l ζ value sources offset := by
+  induction sources generalizing offset with
+  | nil => rfl
+  | cons source sources ih =>
+    simp only [sumBlocksAt.eq_2, sumBlocks.eq_2, ih]
+    split_ifs with zero
+    · rw [zero, mul_zero]
+    · rfl
+
+/-- Prepare the fixed bus depth before evaluating its source blocks. -/
+def sumBlocksFast (prog : Program) (l : Layout) (ζ : List E) (value : Source → E)
+    (sources : List Source) (offset : Nat) : E :=
+  sumBlocksAt (l.busDepth prog) prog l ζ value sources offset
+
+/-- Compiled bus forms share the depth and skip absent source contributions. -/
+@[csimp] theorem sumBlocks_code : sumBlocks = sumBlocksFast := by
+  funext prog l ζ value sources offset
+  exact (sumBlocksAt_eq prog l ζ value sources offset).symm
+
 /-- The contribution of one table to one side, at supplied column evaluations. -/
 def tableForm (prog : Program) (l : Layout) (α : Fin 4 → E) (β : E) (ζ : List E)
     (side : Fin 3) (t : Fin 6) (v : ℕ → E) : E :=

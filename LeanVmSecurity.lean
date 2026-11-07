@@ -40,5 +40,9 @@ public import LeanVmSecurity.Prover.Bus.TableClaimRefinement
 public import LeanVmSecurity.Prover.Bus.TableSigmaRefinement
 public import LeanVmSecurity.Prover.Bus.FormDegreeRefinement
 public import LeanVmSecurity.Prover.WitnessCompleteness
+public import LeanVmSecurity.Wire.FastVerifier
+public import LeanVmSecurity.Instance.EvaluatedClaims
+
+public import LeanVmSecurity.Protocol.Executable
 
 /-! Formal semantics and executable fixed-image checking for the binary-field, Keccak leanVM. -/
