@@ -7,6 +7,7 @@ module
 public import LeanVmSecurity.Wire.WordGkr
 public import LeanVmSecurity.Pcs.WordSum
 public import LeanVmSecurity.Protocol.Padding
+public import LeanVmSecurity.Protocol.WordGrandProduct
 meta import Mathlib.Tactic.DSimpPercent
 /-! Shared word equality tensors for public bytecode-column evaluation. -/
 

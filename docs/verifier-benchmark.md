@@ -363,3 +363,45 @@ The threshold evaluator splits the numeric cube at its highest bit and follows o
 | merkle | 182,254,472 | 194,288,903 | 18.272 | 18.891 |
 
 Fibonacci's outer phase uses 22.7% fewer instructions than the shared-bytecode-entry reference. SET changes by less than 1%. Diagnostic loads were `[4.21240234375, 5.64306640625, 6.36083984375]` before SET and `[4.259765625, 5.60546875, 6.3408203125]` after Fibonacci; peak RSS was 72,748 / 81,280 KiB. Raw evidence is retained under `threshold`. The approximately 5× target remains unmet.
+
+## Array-backed codec trial
+
+The array-backed fixed-vector codec has the same complete codec as `Wire.vector`, including arbitrary malformed inputs, but its measured end-to-end effect is less than 0.1% on both fixtures. It adds materialized arrays without a useful reduction and is not retained.
+
+| Diagnostic phase | SET instructions | Fibonacci instructions |
+| --- | ---: | ---: |
+| outer | 313,364,916 | 467,023,239 |
+| GKR | 396,915,649 | 397,638,182 |
+| WHIR | 518,872,833 | 545,341,827 |
+
+The raw profile, load averages, RSS and three alternating Lean/Rust comparison runs are retained under `array_codec_trial`; its `retained` field is false.
+
+## Word arithmetic for grand-product cofactor rounds
+
+Cofactor messages prepare one word coefficient vector, reconstruct the constant coefficient in words, and use Horner evaluation. `evaluateWord_eq` certifies the polynomial result, `roundsWord_eq` retains every endpoint and abort branch, and `result_word` transfers the complete product-tree parser. The running claim remains in the word carrier between cofactor rounds.
+
+| Fixture / decision | Lean instructions | Rust instructions | Ratio | Lean ms | Rust ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| SET / honest | 1,858,281,651 | 146,983,051 | 12.64× | 177.399 | 12.048 |
+| SET / bad Merkle sibling | 1,800,202,017 | 124,644,851 | 14.44× | 173.442 | 9.233 |
+| SET / bad GKR root | 399,255,489 | 2,662,898 | 149.93× | 39.939 | 0.278 |
+| Fibonacci / honest | 2,197,745,933 | 153,471,606 | 14.32× | 207.025 | 12.342 |
+| Fibonacci / bad Merkle sibling | 2,138,033,820 | 130,989,914 | 16.32× | 205.048 | 9.854 |
+| Fibonacci / bad GKR root | 542,605,200 | 2,729,136 | 198.82× | 53.842 | 0.298 |
+
+| Diagnostic phase | SET instructions | Fibonacci instructions | SET ms | Fibonacci ms |
+| --- | ---: | ---: | ---: | ---: |
+| parse | 151,244,671 | 191,993,068 | 15.411 | 20.249 |
+| replay | 142,309,478 | 199,876,057 | 14.561 | 20.202 |
+| grinding | 110,167,039 | 154,936,274 | 10.965 | 14.787 |
+| opened-path | 204,490,208 | 232,030,226 | 18.606 | 20.925 |
+| outer | 300,860,703 | 454,591,308 | 29.392 | 45.315 |
+| gkr | 396,911,586 | 397,645,847 | 33.508 | 33.235 |
+| claim-ring-weight | 13,551,758 | 14,489,209 | 1.571 | 1.905 |
+| claim-ring-target | 26,324,044 | 26,309,555 | 2.390 | 2.358 |
+| claim-physical | 11,438,250 | 11,911,679 | 1.257 | 1.327 |
+| claim-word | 237,159 | 301,387 | 0.071 | 0.093 |
+| whir | 517,479,873 | 544,944,956 | 52.563 | 56.507 |
+| merkle | 182,224,316 | 194,286,791 | 17.180 | 17.570 |
+
+The outer phase uses 4.2% fewer instructions on SET and 2.8% fewer on Fibonacci than the threshold reference. Diagnostic loads were `[5.89599609375, 6.07861328125, 6.2216796875]` before SET and `[5.98486328125, 6.09423828125, 6.22607421875]` after Fibonacci; peak RSS was 77,588 / 80,508 KiB. Raw evidence is retained under `word-grand`. The approximately 5× target remains unmet.
