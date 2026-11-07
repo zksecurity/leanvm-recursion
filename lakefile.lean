@@ -49,7 +49,7 @@ lean_exe pcsTests where
 script testLocal do
   let child ← IO.Process.spawn {
     cmd := "lake"
-    args := #["build", "LeanVmSecurityTests", "fastWitnessTests", "pcsTests", "busTests"] }
+    args := #["build", "LeanVmSecurityTests", "fastWitnessTests", "pcsTests", "busTests", "keccakGkrTests"] }
   let status ← child.wait
   if status != 0 then return status
   let native ← IO.Process.spawn { cmd := ".lake/build/bin/fastWitnessTests" }
@@ -59,7 +59,10 @@ script testLocal do
   let pcsStatus ← pcs.wait
   if pcsStatus != 0 then return pcsStatus
   let bus ← IO.Process.spawn { cmd := ".lake/build/bin/busTests" }
-  bus.wait
+  let busStatus ← bus.wait
+  if busStatus != 0 then return busStatus
+  let gkr ← IO.Process.spawn { cmd := ".lake/build/bin/keccakGkrTests" }
+  gkr.wait
 
 /-- Exact compiled bus and table proof-stream regressions. -/
 lean_exe busTests where
@@ -72,3 +75,7 @@ lean_exe busBench where
 /-- Counter-marked native bus and table kernel replay. -/
 lean_exe busProfile where
   root := `bench.BusProfile
+
+/-- Keccak GKR conformance checks and synchronized reduction measurements. -/
+lean_exe keccakGkrTests where
+  root := `bench.KeccakGkr

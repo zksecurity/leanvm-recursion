@@ -111,3 +111,11 @@ LeanVmSecurity/Prover/Bus, and tests/rust/bus-fixture.rs, follow
 leanEthereum/leanMultisig revision
 9d8bce818aa7c7e18e67026e522a9b1539d0a57d,
 crates/leanvm_core/src/{leaf,gkr,constraints}.rs and crates/primitives/src/multilinear.rs, under Apache License 2.0.
+
+The executable Keccak GKR reduction under LeanVmSecurity/Prover/Keccak and
+tests/rust/gkr-fixture.rs follows leanEthereum/leanMultisig revision
+9d8bce818aa7c7e18e67026e522a9b1539d0a57d,
+crates/keccak_gkr/src/{witness,prover,open,protocol,keccak}.rs and
+crates/fiat_shamir/src/{lib,transcript}.rs, under Apache License 2.0.
+The upstream Keccak GKR implementation credits Hashcaster 2
+(https://github.com/levs57/hashcaster2).

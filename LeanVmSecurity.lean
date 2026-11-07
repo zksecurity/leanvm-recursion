@@ -38,6 +38,18 @@ public import LeanVmSecurity.Prover.Bus.TableMessageRefinement
 public import LeanVmSecurity.Prover.Bus.TableAggregateRefinement
 public import LeanVmSecurity.Prover.Bus.TableClaimRefinement
 public import LeanVmSecurity.Prover.Bus.TableSigmaRefinement
+
+public import LeanVmSecurity.Prover.Keccak.Refinement
+public import LeanVmSecurity.Prover.Keccak.PayloadProofs
+public import LeanVmSecurity.Prover.Keccak.TensorProofs
+public import LeanVmSecurity.Prover.Keccak.TensorRmfe
+public import LeanVmSecurity.Prover.Keccak.WeightMapProofs
+public import LeanVmSecurity.Prover.Keccak.BinaryValues
+public import LeanVmSecurity.Prover.Keccak.NativeTensorContraction
+public import LeanVmSecurity.Prover.Keccak.NativeEarlyRounds
+public import LeanVmSecurity.Prover.Keccak.PackedTableContraction
+public import LeanVmSecurity.Prover.Keccak.QuadraticTrace
+public import LeanVmSecurity.Prover.Keccak.Completeness
 public import LeanVmSecurity.Prover.WitnessCompleteness
 public import LeanVmSecurity.Prover.Pcs
 public import LeanVmSecurity.Prover.PackedRing

@@ -1,0 +1,333 @@
+{
+  "metadata": {
+    "cpu": "Architecture:                            x86_64\nCPU op-mode(s):                          32-bit, 64-bit\nAddress sizes:                           43 bits physical, 48 bits virtual\nByte Order:                              Little Endian\nCPU(s):                                  16\nOn-line CPU(s) list:                     0-15\nVendor ID:                               AuthenticAMD\nModel name:                              AMD Ryzen 7 3700X 8-Core Processor\nCPU family:                              23\nModel:                                   113\nThread(s) per core:                      2\nCore(s) per socket:                      8\nSocket(s):                               1\nStepping:                                0\nFrequency boost:                         enabled\nCPU(s) scaling MHz:                      83%\nCPU max MHz:                             4426.1709\nCPU min MHz:                             2200.0000\nBogoMIPS:                                7199.83\nFlags:                                   fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 ht syscall nx mmxext fxsr_opt pdpe1gb rdtscp lm constant_tsc rep_good nopl nonstop_tsc cpuid extd_apicid aperfmperf rapl pni pclmulqdq monitor ssse3 fma cx16 sse4_1 sse4_2 x2apic movbe popcnt aes xsave avx f16c rdrand lahf_lm cmp_legacy svm extapic cr8_legacy abm sse4a misalignsse 3dnowprefetch osvw ibs skinit wdt tce topoext perfctr_core perfctr_nb bpext perfctr_llc mwaitx cpb cat_l3 cdp_l3 hw_pstate ssbd mba ibpb stibp vmmcall fsgsbase bmi1 avx2 smep bmi2 cqm rdt_a rdseed adx smap clflushopt clwb sha_ni xsaveopt xsavec xgetbv1 cqm_llc cqm_occup_llc cqm_mbm_total cqm_mbm_local clzero irperf xsaveerptr rdpru wbnoinvd arat npt lbrv svm_lock nrip_save tsc_scale vmcb_clean flushbyasid decodeassists pausefilter pfthreshold avic v_vmsave_vmload vgif v_spec_ctrl umip rdpid overflow_recov succor smca sev sev_es ibpb_exit_to_user\nVirtualization:                          AMD-V\nL1d cache:                               256 KiB (8 instances)\nL1i cache:                               256 KiB (8 instances)\nL2 cache:                                4 MiB (8 instances)\nL3 cache:                                32 MiB (2 instances)\nNUMA node(s):                            1\nNUMA node0 CPU(s):                       0-15\nVulnerability Gather data sampling:      Not affected\nVulnerability Indirect target selection: Not affected\nVulnerability Itlb multihit:             Not affected\nVulnerability L1tf:                      Not affected\nVulnerability Mds:                       Not affected\nVulnerability Meltdown:                  Not affected\nVulnerability Mmio stale data:           Not affected\nVulnerability Reg file data sampling:    Not affected\nVulnerability Retbleed:                  Mitigation; untrained return thunk; SMT enabled with STIBP protection\nVulnerability Spec rstack overflow:      Mitigation; Safe RET\nVulnerability Spec store bypass:         Mitigation; Speculative Store Bypass disabled via prctl\nVulnerability Spectre v1:                Mitigation; usercopy/swapgs barriers and __user pointer sanitization\nVulnerability Spectre v2:                Mitigation; Retpolines; IBPB conditional; STIBP always-on; RSB filling; PBRSB-eIBRS Not affected; BHI Not affected\nVulnerability Srbds:                     Not affected\nVulnerability Tsa:                       Not affected\nVulnerability Tsx async abort:           Not affected\nVulnerability Vmscape:                   Mitigation; IBPB before exit to userspace\n",
+    "affinity_cpu": 5,
+    "head": "34f07bd7709efd24bd794879fdc6cca1b65d06e3",
+    "source_sha256": {
+      "LeanVmSecurity/Prover/Keccak/Native.lean": "934a71a418990d41820c5f3841fba6a1afb329931990205ee254dfc16ff6b9dc",
+      "bench/KeccakGkr.lean": "4fb8892189e681cc2a56cbd1eca41651643284803b1f61437be04343103ef874"
+    }
+  },
+  "runs": [
+    {
+      "fixture": "active",
+      "phase": "total",
+      "counters": {
+        "instructions:u": 37583102904,
+        "cycles:u": 12555977910
+      },
+      "phase_ns": 3167822258,
+      "load_before": [
+        "8.98",
+        "17.57",
+        "34.62"
+      ],
+      "load_after": [
+        "8.74",
+        "17.38",
+        "34.47"
+      ],
+      "output": "active: reduction_ns=3167821648 scalars=1263 challenges=259; all witness layers, scalars, batch claims, challenges and openings match Rust\nphase=total phase_ns=3167822258"
+    },
+    {
+      "fixture": "active",
+      "phase": "setup",
+      "counters": {
+        "instructions:u": 30972174,
+        "cycles:u": 8290451
+      },
+      "phase_ns": 2116974,
+      "load_before": [
+        "8.74",
+        "17.38",
+        "34.47"
+      ],
+      "load_after": [
+        "8.60",
+        "17.21",
+        "34.32"
+      ],
+      "output": "active: reduction_ns=3101089988 scalars=1263 challenges=259; all witness layers, scalars, batch claims, challenges and openings match Rust\nphase=setup phase_ns=2116974"
+    },
+    {
+      "fixture": "active",
+      "phase": "rmfe",
+      "counters": {
+        "instructions:u": 8332153367,
+        "cycles:u": 3395905155
+      },
+      "phase_ns": 863989680,
+      "load_before": [
+        "8.60",
+        "17.21",
+        "34.32"
+      ],
+      "load_after": [
+        "8.47",
+        "17.04",
+        "34.17"
+      ],
+      "output": "active: reduction_ns=3218492511 scalars=1263 challenges=259; all witness layers, scalars, batch claims, challenges and openings match Rust\nphase=rmfe phase_ns=863989680"
+    },
+    {
+      "fixture": "active",
+      "phase": "product",
+      "counters": {
+        "instructions:u": 7168053460,
+        "cycles:u": 2205279028
+      },
+      "phase_ns": 555718714,
+      "load_before": [
+        "8.47",
+        "17.04",
+        "34.17"
+      ],
+      "load_after": [
+        "8.27",
+        "16.85",
+        "34.02"
+      ],
+      "output": "active: reduction_ns=3245701281 scalars=1263 challenges=259; all witness layers, scalars, batch claims, challenges and openings match Rust\nphase=product phase_ns=555718714"
+    },
+    {
+      "fixture": "active",
+      "phase": "pack",
+      "counters": {
+        "instructions:u": 19124542959,
+        "cycles:u": 6525203599
+      },
+      "phase_ns": 1653046599,
+      "load_before": [
+        "8.27",
+        "16.85",
+        "34.02"
+      ],
+      "load_after": [
+        "8.08",
+        "16.53",
+        "33.73"
+      ],
+      "output": "active: reduction_ns=3403417000 scalars=1263 challenges=259; all witness layers, scalars, batch claims, challenges and openings match Rust\nphase=pack phase_ns=1653046599"
+    },
+    {
+      "fixture": "active",
+      "phase": "position",
+      "counters": {
+        "instructions:u": 2163348049,
+        "cycles:u": 803963698
+      },
+      "phase_ns": 203050299,
+      "load_before": [
+        "8.08",
+        "16.53",
+        "33.73"
+      ],
+      "load_after": [
+        "8.39",
+        "16.45",
+        "33.61"
+      ],
+      "output": "active: reduction_ns=3693528353 scalars=1263 challenges=259; all witness layers, scalars, batch claims, challenges and openings match Rust\nphase=position phase_ns=203050299"
+    },
+    {
+      "fixture": "active",
+      "phase": "batch",
+      "counters": {
+        "instructions:u": 225156042,
+        "cycles:u": 106057457
+      },
+      "phase_ns": 26751203,
+      "load_before": [
+        "8.39",
+        "16.45",
+        "33.61"
+      ],
+      "load_after": [
+        "8.36",
+        "16.31",
+        "33.47"
+      ],
+      "output": "active: reduction_ns=4809193626 scalars=1263 challenges=259; all witness layers, scalars, batch claims, challenges and openings match Rust\nphase=batch phase_ns=26751203"
+    },
+    {
+      "fixture": "active",
+      "phase": "openings",
+      "counters": {
+        "instructions:u": 521814869,
+        "cycles:u": 150565649
+      },
+      "phase_ns": 38088629,
+      "load_before": [
+        "8.36",
+        "16.31",
+        "33.47"
+      ],
+      "load_after": [
+        "8.36",
+        "16.05",
+        "33.21"
+      ],
+      "output": "active: reduction_ns=3100805733 scalars=1263 challenges=259; all witness layers, scalars, batch claims, challenges and openings match Rust\nphase=openings phase_ns=38088629"
+    },
+    {
+      "fixture": "heavy",
+      "phase": "total",
+      "counters": {
+        "instructions:u": 138462198809,
+        "cycles:u": 48782026263
+      },
+      "phase_ns": 12362134177,
+      "load_before": [
+        "8.36",
+        "16.05",
+        "33.21"
+      ],
+      "load_after": [
+        "8.15",
+        "15.76",
+        "32.93"
+      ],
+      "output": "heavy: reduction_ns=12362132877 scalars=1311 challenges=285; all witness layers, scalars, batch claims, challenges and openings match Rust\nphase=total phase_ns=12362134177"
+    },
+    {
+      "fixture": "heavy",
+      "phase": "setup",
+      "counters": {
+        "instructions:u": 117383405,
+        "cycles:u": 45320568
+      },
+      "phase_ns": 11456345,
+      "load_before": [
+        "8.15",
+        "15.76",
+        "32.93"
+      ],
+      "load_after": [
+        "8.48",
+        "15.33",
+        "32.42"
+      ],
+      "output": "heavy: reduction_ns=15911088954 scalars=1311 challenges=285; all witness layers, scalars, batch claims, challenges and openings match Rust\nphase=setup phase_ns=11456345"
+    },
+    {
+      "fixture": "heavy",
+      "phase": "rmfe",
+      "counters": {
+        "instructions:u": 17358886073,
+        "cycles:u": 12058585179
+      },
+      "phase_ns": 3894855008,
+      "load_before": [
+        "8.48",
+        "15.33",
+        "32.42"
+      ],
+      "load_after": [
+        "11.33",
+        "15.41",
+        "31.99"
+      ],
+      "output": "heavy: reduction_ns=20620679209 scalars=1311 challenges=285; all witness layers, scalars, batch claims, challenges and openings match Rust\nphase=rmfe phase_ns=3894855008"
+    },
+    {
+      "fixture": "heavy",
+      "phase": "product",
+      "counters": {
+        "instructions:u": 39510516585,
+        "cycles:u": 22229513748
+      },
+      "phase_ns": 5652256837,
+      "load_before": [
+        "11.33",
+        "15.41",
+        "31.99"
+      ],
+      "load_after": [
+        "10.68",
+        "14.94",
+        "31.39"
+      ],
+      "output": "heavy: reduction_ns=18976442962 scalars=1311 challenges=285; all witness layers, scalars, batch claims, challenges and openings match Rust\nphase=product phase_ns=5652256837"
+    },
+    {
+      "fixture": "heavy",
+      "phase": "pack",
+      "counters": {
+        "instructions:u": 77606652743,
+        "cycles:u": 38214932352
+      },
+      "phase_ns": 9836946920,
+      "load_before": [
+        "10.68",
+        "14.94",
+        "31.39"
+      ],
+      "load_after": [
+        "10.72",
+        "14.67",
+        "30.95"
+      ],
+      "output": "heavy: reduction_ns=19375168486 scalars=1311 challenges=285; all witness layers, scalars, batch claims, challenges and openings match Rust\nphase=pack phase_ns=9836946920"
+    },
+    {
+      "fixture": "heavy",
+      "phase": "position",
+      "counters": {
+        "instructions:u": 2163677625,
+        "cycles:u": 1016805550
+      },
+      "phase_ns": 257766615,
+      "load_before": [
+        "10.72",
+        "14.67",
+        "30.95"
+      ],
+      "load_after": [
+        "10.79",
+        "14.39",
+        "30.42"
+      ],
+      "output": "heavy: reduction_ns=18378571192 scalars=1311 challenges=285; all witness layers, scalars, batch claims, challenges and openings match Rust\nphase=position phase_ns=257766615"
+    },
+    {
+      "fixture": "heavy",
+      "phase": "batch",
+      "counters": {
+        "instructions:u": 225147836,
+        "cycles:u": 107297080
+      },
+      "phase_ns": 26911309,
+      "load_before": [
+        "10.79",
+        "14.39",
+        "30.42"
+      ],
+      "load_after": [
+        "10.00",
+        "13.97",
+        "29.95"
+      ],
+      "output": "heavy: reduction_ns=19032905129 scalars=1311 challenges=285; all witness layers, scalars, batch claims, challenges and openings match Rust\nphase=batch phase_ns=26911309"
+    },
+    {
+      "fixture": "heavy",
+      "phase": "openings",
+      "counters": {
+        "instructions:u": 1410836976,
+        "cycles:u": 770336776
+      },
+      "phase_ns": 195629901,
+      "load_before": [
+        "10.00",
+        "13.97",
+        "29.95"
+      ],
+      "load_after": [
+        "9.90",
+        "13.61",
+        "29.40"
+      ],
+      "output": "heavy: reduction_ns=18883555370 scalars=1311 challenges=285; all witness layers, scalars, batch claims, challenges and openings match Rust\nphase=openings phase_ns=195629901"
+    }
+  ]
+}
