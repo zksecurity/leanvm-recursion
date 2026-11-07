@@ -1,0 +1,362 @@
+/-
+Copyright (c) 2026 zkSecurity.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
+module
+public import LeanVmSecurity.Prover.Commitment
+public import LeanVmSecurity.Prover.Bus.Table
+public import LeanVmSecurity.Prover.Keccak.Native
+public import LeanVmSecurity.Instance.Claims
+public import LeanVmSecurity.Instance.Schedule
+public import CompStark.Pcs.CoordinateMap
+public import CompStark.Pcs.Induction
+public import CompStark.Pcs.Accumulated
+public import CompStark.Pcs.NativeRound
+
+/-! Native combined opening claims in the production batching order. -/
+@[expose] public section
+namespace LeanVmSecurity.Prover.PcsNative
+open LeanVmSecurity.Field LeanVmSecurity.Protocol BF64 Bus
+
+/-- One physical point opening of a contiguous aligned stack range. -/
+structure PointClaim where
+  /-- First committed word of the range. -/
+  offset : Nat
+  /-- Low-first local evaluation coordinates. -/
+  point : Array Scalar
+  /-- Claimed extension evaluation. -/
+  value : Scalar
+  deriving Inhabited
+
+/-- Resolve a logical column to its first physical stack coordinate. -/
+def columnClaim (prog : Semantics.Program) (layout : Layout) (column : ColumnId)
+    (point : Array Scalar) (value : Scalar) : Except String PointClaim := do
+  let some origin := Instance.columnOrigin prog layout column | throw "opening has no physical source"
+  return ⟨origin, point, value⟩
+
+/-- Assemble framework, table, public-input and Keccak output claims in production order. -/
+def claims (prog : Semantics.Program) (input : Input prog) (bus : Result)
+    (tables : TableResult) (rPI : Scalar) (gkr : Keccak.Reduction) (qOffset : Nat) :
+    Except String (Array PointClaim) := do
+  let mut out := #[]
+  let mut seen : Array Nat := #[]
+  let prepared := bus.gkr.point.map CompStark.Sumcheck.prepare
+  for side in List.finRange 3 do
+    for source in sortedSources input.layout prog side do
+      let height := source.height input.layout prog
+      let point := bus.gkr.point.extract 0 height
+      match source with
+      | .memory push =>
+        if !push && !(seen.contains 3) then
+          out := out.push (← columnClaim prog input.layout (.boundary .memoryFinalize) point
+            (← baseOpening input.memoryFinalize (prepared.extract 0 height)))
+          seen := seen.push 3
+        for c in List.finRange 3 do
+          if !(seen.contains c.val) then
+            let values := input.memory.map fun x => if c.val == 0 then x.c0 else if c.val == 1 then x.c1 else x.c2
+            out := out.push (← columnClaim prog input.layout (.boundary (.memory c)) point
+              (← baseOpening values (prepared.extract 0 height)))
+            seen := seen.push c.val
+      | .bytecode push =>
+        if !push && !(seen.contains 4) then
+          out := out.push (← columnClaim prog input.layout (.boundary .bytecodeFinalize) point
+            (← baseOpening input.bytecodeFinalize (prepared.extract 0 height)))
+          seen := seen.push 4
+      | _ => pure ()
+  for t in List.finRange 6 do
+    for c in List.finRange (tableValueWidth t) do
+      let col := tableValueColumn t c
+      if !(t.val == 5 && 90 ≤ col && col < 115) then
+        out := out.push (← columnClaim prog input.layout (.table t col)
+          (tables.point.extract 0 (input.layout.height t)) (tables.values[t])[c.val]!)
+  let piPoint := (Array.replicate input.layout.memoryLog zero).set! 0 rPI
+  let map := CompStark.Sumcheck.prepare rPI
+  for c in List.finRange 3 do
+    let a := input.memory[0]!
+    let b := input.memory[1]!
+    let lo := if c.val == 0 then a.c0 else if c.val == 1 then a.c1 else a.c2
+    let hi := if c.val == 0 then b.c0 else if c.val == 1 then b.c1 else b.c2
+    out := out.push (← columnClaim prog input.layout (.boundary (.memory c)) piPoint
+      (map.interpolate (base lo) (base hi)))
+  return out.push ⟨qOffset, gkr.batchPoint ++ gkr.openings.outputPoint, gkr.openings.outputValue⟩
+
+/-- Consecutive powers beginning at the multiplicative identity. -/
+def powers (r : Scalar) (count : Nat) : Array Scalar :=
+  (CompStark.Pcs.powersFrom r count one).toArray
+
+/-- Scatter one scaled dense local tensor into an aligned physical stack range. -/
+def scatter (out : Array Scalar) (offset : Nat) (values : Array Scalar) (scale : Scalar) : Array Scalar :=
+  Id.run do
+    let mut out := out
+    for i in [:values.size] do
+      out := out.set! (offset+i) (add out[offset+i]! (mul scale values[i]!))
+    return out
+
+/-- Prepared common map and disjoint point/ring batching powers. -/
+structure Setup where
+  /-- Images of every binary coordinate under the sampled map. -/
+  coordinates : Vector Scalar 192
+  /-- Ring first, then point claims, powers of one sampled scalar. -/
+  scales : Array Scalar
+
+/-- Sample the six maps and shared batching challenge after every claim is bound. -/
+def setup (count : Nat) (writer : Keccak.Writer) : Setup × Keccak.Writer :=
+  let (maps, writer) := writer.sampleMany 6
+  let coordinates := CompStark.Pcs.coordinateWeights (Vector.ofFn fun i => maps[i.val]!)
+  let (lambda, writer) := writer.sample
+  (⟨coordinates, powers lambda (count+1)⟩, writer)
+
+/-- Materialize the mapped ring tensor and scaled physical point tensors. -/
+def buildWeight (logN : Nat) (points : Array PointClaim) (ringPoint : Array Scalar)
+    (qOffset : Nat) (prepared : Setup) : Array Scalar := Id.run do
+  let ring := (equalityTable ringPoint).map (CompStark.Pcs.applyCoordinates prepared.coordinates)
+  let mut weight := scatter (Array.replicate (2^logN) zero) qOffset ring prepared.scales[0]!
+  for i in [:points.size] do
+    let claim := points[i]!
+    weight := scatter weight claim.offset (equalityTable claim.point) prepared.scales[i+1]!
+  return weight
+
+/-- Shared map and batch setup, retaining the exact combined initial dense weight. -/
+def initialWeight (logN : Nat) (points : Array PointClaim) (ringPoint : Array Scalar)
+    (qOffset : Nat) (writer : Keccak.Writer) : Array Scalar × Keccak.Writer :=
+  let (prepared, writer) := setup points.size writer
+  (buildWeight logN points ringPoint qOffset prepared, writer)
+
+/-- Adjacent or blocked quadratic coefficients, with zero padding outside the array. -/
+def round (table weight : Array Scalar) (width : Nat) : Array Scalar :=
+  let rows := table.size / (2*width)
+  (CompStark.Pcs.roundCoefficients rows width
+    (Vector.ofFn fun i => table[i.val]!) (Vector.ofFn fun i => weight[i.val]!)).toArray
+
+/-- Fold a complete pair table with one multiplier shared by both witness and weight. -/
+def fold (table weight : Array Scalar) (width : Nat) (r : Scalar) : Array Scalar × Array Scalar :=
+  let map := CompStark.Sumcheck.prepare r
+  let rows := table.size / (2*width)
+  ((CompStark.Sumcheck.fold map rows width (Vector.ofFn fun i => table[i.val]!)).toArray,
+    (CompStark.Sumcheck.fold map rows width (Vector.ofFn fun i => weight[i.val]!)).toArray)
+
+/-- The six blocked lane rounds followed by the adjacent residual message. -/
+def laneRounds (logN : Nat) (stack : ByteArray) (weight : Array Scalar) (writer : Keccak.Writer) :
+    Array Scalar × Array Scalar × Keccak.Writer := Id.run do
+  let width := 2^(logN-6)
+  let mut table := Array.ofFn fun i : Fin (2^logN) =>
+    if i.val < stack.size/8 then base ⟨Commit.readWord stack (8*i.val)⟩ else zero
+  let mut weight := weight
+  let mut writer := writer.writeAll (round table weight width)
+  for j in [:6] do
+    let (r, next) := writer.sample
+    let folded := fold table weight width r
+    table := folded.1
+    weight := folded.2
+    writer := next.writeAll (round table weight (if j+1 == 6 then 1 else width))
+  return (table, weight, writer)
+
+/-- Encoded extension level and its authenticated tree. -/
+structure ExtensionLevel where
+  /-- Message dimension after the level's four folded variables. -/
+  vars : Nat
+  /-- Inverse-rate exponent. -/
+  rate : Nat
+  /-- Full native row-major codeword with forty-eight base limbs per row. -/
+  encoded : BF64.Packed.Buffer (2^(vars+rate)*(3*16))
+  /-- Root and private row payloads for canonical authentication. -/
+  tree : CompStark.Keccak.Merkle.Subtree
+
+/-- Encode and authenticate a recursive level's sixteen interleaved extension lanes. -/
+def commitExtension (vars rate : Nat) (table : Array Scalar) : Except String ExtensionLevel := do
+  if hd : vars+rate < 64 then
+    if hn : 8*(2^(vars+rate)*64) < 4294967296 then
+      if table.size = 2^vars*16 then
+        let plan := AdditiveNTT.Bitsliced.Plan.create AdditiveNTT.Packed.flatBasis (vars+rate) hd
+        let input : BF64.Packed.Buffer (2^vars*(3*16)) := AdditiveNTT.Packed.tabulate _ fun i =>
+          CompStark.Pcs.mapLimb table[i.val/3]! ⟨i.val%3, by omega⟩
+        let encoded := CompStark.Pcs.encodeExtensionRows hd plan 16 (by decide) input hn
+        let rows := Array.ofFn fun i : Fin (2^(vars+rate)) =>
+          PcsTransport.merkleRow ((List.finRange 48).map fun c =>
+            (BF64.Packed.read encoded ⟨i.val*48+c.val, by have := i.isLt; have := c.isLt; omega⟩).toField)
+            (by simp only [List.length_map, List.length_finRange]
+                exact lt_of_lt_of_le (by decide : 8*48 < 4294967296) USize.le_size)
+        let tree ← CompStark.Keccak.Merkle.commit rows
+        return ⟨vars, rate, encoded, tree⟩
+      else throw "extension commitment requires sixteen complete lanes"
+    else throw "extension codeword exceeds the native address range"
+  else throw "extension codeword exceeds the field dimension"
+
+/-- Bind a freshly computed Merkle root as the production's two digest scalars. -/
+def writeRoot (writer : Keccak.Writer) (tree : CompStark.Keccak.Merkle.Subtree) : Keccak.Writer :=
+  let root := tree.2.root
+  let digest : Commit.Digest := ⟨root.val.data, by simpa only [ByteArray.size] using root.property⟩
+  writer.writeAll ((Commit.digestScalars digest).map WordExt3.ofField).toArray
+
+/-- Add a scaled incoming weight with one multiplier prepared over the complete table. -/
+def accumulate (weight incoming : Array Scalar) (scale : Scalar) : Array Scalar :=
+  (CompStark.Pcs.addScaled (CompStark.Sumcheck.prepare scale)
+    (Vector.ofFn fun i : Fin weight.size => weight[i.val]!)
+    (Vector.ofFn fun i : Fin weight.size => incoming[i.val]!)).toArray
+
+/-- Draw an OOD point and transmit its actual evaluation and compressed introduction. -/
+def ood (vars : Nat) (table : Array Scalar) (writer : Keccak.Writer) :
+    Array Scalar × Keccak.Writer :=
+  let (point, writer) := writer.sampleMany vars
+  let weight := equalityTable point
+  let value := Keccak.dot table weight
+  (weight, (writer.write value).writeAll (round table weight 1))
+
+/-- Bind the smallest accepted nonce and carry the grinder's post-squeeze state. -/
+def grind (writer : Keccak.Writer) : Except String Keccak.Writer := do
+  let some (nonce, state) := PcsTransport.grind 17 writer.state | throw "nonce space exhausted"
+  return { writer with state := state, stream := writer.stream.push (base ⟨nonce.toUInt64⟩) }
+
+/-- Draw production bit windows in order, preserving repeated query positions. -/
+def queries (count logDomain : Nat) (writer : Keccak.Writer) : Array Nat × Keccak.Writer :=
+  let per := 192/logDomain
+  let (samples, writer) := writer.sampleMany ((count+per-1)/per)
+  (Array.ofFn (fun i : Fin count =>
+    (PcsTransport.scalarBits samples[i.val/per]! / 2^((i.val%per)*logDomain)) % 2^logDomain), writer)
+
+/-- Adjoint encoding of the ordered geometric query weights, in extension limb order. -/
+def induce (vars rate : Nat) (positions : Array Nat) (lambda : Scalar) : Except String (Array Scalar) := do
+  if hd : vars+rate < 64 then
+    let plan := (AdditiveNTT.Bitsliced.Plan.create AdditiveNTT.Packed.flatBasis (vars+rate) hd).toPacked
+    let scales := powers lambda positions.size
+    let positions := Vector.ofFn (fun i : Fin positions.size =>
+      (⟨positions[i.val]! % 2^(vars+rate), Nat.mod_lt _ (Nat.two_pow_pos _)⟩ : Fin (2^(vars+rate))))
+    let weight := CompStark.Pcs.induceRows hd plan 3 positions
+      (fun i c => CompStark.Pcs.mapLimb scales[i.val]! c)
+    return Array.ofFn fun i : Fin (2^vars) =>
+      (⟨BF64.Packed.read weight ⟨i.val*3, by have := i.isLt; omega⟩,
+        BF64.Packed.read weight ⟨i.val*3+1, by have := i.isLt; omega⟩,
+        BF64.Packed.read weight ⟨i.val*3+2, by have := i.isLt; omega⟩⟩ : Scalar)
+  else throw "induction exceeds the field dimension"
+
+/-- Authenticated phase payload with the announced initial zero prefix. -/
+structure Opening where
+  /-- Determined leading zero words omitted from transported leaf images. -/
+  zeroPrefix : Nat
+  /-- Exact full-image canonical opening. -/
+  authenticated : CompStark.Keccak.Merkle.Opening
+
+/-- Complete WHIR transport and diagnostic scalar boundaries. -/
+structure WhirResult where
+  /-- Continuing production writer after the final scalar rounds. -/
+  writer : Keccak.Writer
+  /-- Canonical Merkle phases in transcript order. -/
+  openings : Array Opening
+  /-- Named boundaries in the transmitted scalar stream. -/
+  boundaries : Array (String × Nat)
+
+/-- Measure a production kernel without changing its value or error semantics. -/
+def measured {M : Type → Type} [Monad M] (mark : String → Bool → M Unit)
+    (label : String) (kernel : Unit → Except String α) : ExceptT String M α := do
+  liftM (mark label true)
+  let value ← liftExcept (kernel ())
+  liftM (mark label false)
+  return value
+
+/-- Production WHIR after the six initial lane rounds and their residual lookahead. -/
+def openWhirM {M : Type → Type} [Monad M] (mark : String → Bool → M Unit) (logN : Nat) (initial : Commitment.Initial)
+    (table weight : Array Scalar) (writer : Keccak.Writer) : ExceptT String M WhirResult := do
+  if hlog : 15 ≤ logN ∧ logN ≤ 28 then
+    if hr : 1 ≤ initial.rate ∧ initial.rate ≤ 4 then
+      let counts := Instance.productionQueries ⟨initial.rate-1, by omega⟩ ⟨logN-15, by omega⟩
+      let mut vars := logN-6
+      let mut rate := initial.rate
+      let mut table := table
+      let mut weight := weight
+      let mut writer := writer
+      let mut openings := #[]
+      let mut boundaries := #[("lane rounds", writer.stream.size)]
+      let mut previous := initial.tree
+      let mut zeroPrefix := 64-initial.live
+      for level in [:counts.length] do
+        let terminal := vars ≤ 5
+        let mut incoming := #[]
+        let mut nextTree := previous
+        if terminal then
+          writer := writer.writeAll table
+          boundaries := boundaries.push ("terminal plaintext", writer.stream.size)
+        else
+          let committed ← measured mark "commit" fun _ => commitExtension (vars-4) (rate+3) table
+          nextTree := committed.tree
+          writer := writeRoot writer committed.tree
+          boundaries := boundaries.push (s!"root {level+1}", writer.stream.size)
+          let result ← measured mark "ood" fun _ => .ok (ood vars table writer)
+          incoming := result.1
+          writer := result.2
+          boundaries := boundaries.push (s!"OOD {level+1}", writer.stream.size)
+        writer ← measured mark "grind" fun _ => grind writer
+        boundaries := boundaries.push (s!"nonce {level}", writer.stream.size)
+        let (positions, sampled) := queries (counts[level]?.getD 0) (vars+rate) writer
+        let (lambda, sampled) := sampled.sample
+        writer := sampled
+        let authenticated ← measured mark "open" fun _ => previous.2.open positions.toList
+        openings := openings.push ⟨zeroPrefix, authenticated⟩
+        let induced ← measured mark "induce" fun _ => induce vars rate positions lambda
+        writer ← measured mark "introduce" fun _ => .ok (writer.writeAll (round table induced 1))
+        boundaries := boundaries.push (s!"induction {level}", writer.stream.size)
+        if terminal then
+          liftM (mark "final" true)
+          weight := accumulate weight induced lambda
+          for j in [:vars] do
+            let (r, sampled) := writer.sample
+            let folded := fold table weight 1 r
+            table := folded.1
+            weight := folded.2
+            writer := sampled
+            if j+1 < vars then writer := writer.writeAll (round table weight 1)
+          liftM (mark "final" false)
+          boundaries := boundaries.push ("terminal rounds", writer.stream.size)
+        else
+          liftM (mark "folds" true)
+          weight := accumulate (accumulate weight incoming lambda) induced (mul lambda lambda)
+          for _ in [:4] do
+            let (r, sampled) := writer.sample
+            let folded := fold table weight 1 r
+            table := folded.1
+            weight := folded.2
+            writer := sampled.writeAll (round table weight 1)
+          liftM (mark "folds" false)
+          boundaries := boundaries.push (s!"folds {level+1}", writer.stream.size)
+          previous := nextTree
+          zeroPrefix := 0
+          vars := vars-4
+          rate := rate+3
+      return ⟨writer, openings, boundaries⟩
+    else throw "initial inverse rate outside the production query table"
+  else throw "opening dimension outside the production query table"
+
+/-- Deterministic production WHIR with its diagnostic scalar boundaries. -/
+def openWhir (logN : Nat) (initial : Commitment.Initial)
+    (table weight : Array Scalar) (writer : Keccak.Writer) : Except String WhirResult :=
+  (openWhirM (M := Id) (fun _ _ => pure ()) logN initial table weight writer).run
+
+/-- The complete combined opening, sharing the production kernels with phase measurements. -/
+def openM {M : Type → Type} [Monad M] (mark : String → Bool → M Unit)
+    (logN : Nat) (initial : Commitment.Initial) (stack : ByteArray) (points : Array PointClaim)
+    (ringPoint : Array Scalar) (qOffset : Nat) (writer : Keccak.Writer) : ExceptT String M WhirResult := do
+  liftM (mark "pcs" true)
+  let (prepared, writer) ← measured mark "ring" fun _ => .ok (setup points.size writer)
+  let weight ← measured mark "basis" fun _ => .ok (buildWeight logN points ringPoint qOffset prepared)
+  let (table, weight, writer) ← measured mark "lanes" fun _ => .ok (laneRounds logN stack weight writer)
+  let result ← openWhirM mark logN initial table weight writer
+  liftM (mark "pcs" false)
+  return result
+
+/-- Little-endian fixed-width vector length. -/
+def lengthBytes (n : Nat) : ByteArray :=
+  ⟨(List.range 8).toArray.map fun i => (n.toUInt64 >>> (8*i).toUInt64).toUInt8⟩
+
+/-- Exact fixed-integer bincode proof, including canonical Merkle vector lengths. -/
+def serialize (result : WhirResult) : ByteArray := Id.run do
+  let mut bytes := lengthBytes result.writer.stream.size
+  for scalar in result.writer.stream do bytes := bytes ++ scalarBytes scalar
+  bytes := bytes ++ lengthBytes result.openings.size
+  for opening in result.openings do
+    let rows := PcsTransport.openingRows opening.zeroPrefix opening.authenticated
+    bytes := bytes ++ lengthBytes rows.length
+    for row in rows do bytes := bytes ++ lengthBytes (row.size/8) ++ row
+    bytes := bytes ++ lengthBytes opening.authenticated.siblingHashes.length ++
+      PcsTransport.openingHashes opening.authenticated
+  return bytes
+
+end LeanVmSecurity.Prover.PcsNative

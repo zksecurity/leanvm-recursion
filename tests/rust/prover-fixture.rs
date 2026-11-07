@@ -4,12 +4,15 @@ use super::*;
 use bincode::Options;
 use std::path::Path;
 
+mod profile { include!(concat!(env!("PROVER_HARNESS_ROOT"), "/tests/rust/prover-profile.rs")); }
+
 pub fn run() {
     let args: Vec<String> = std::env::args().collect();
     let destination = Path::new(&args[1]);
+    let profile = profile::install(&args);
     crate::init_prover();
     for (name, program, input) in crate::witness_fixture::bus_programs() {
-        if name == "fibonacci-50000" { continue; }
+        if name == "fibonacci-50000" || (args.len() == 6 && args[2] != name) { continue; }
         let out = destination.join(&name);
         std::fs::create_dir_all(&out).unwrap();
         let (proof, _) = prove(&program, input, 1).unwrap();
@@ -27,4 +30,5 @@ pub fn run() {
         }
         println!("{name}: complete Rust proof accepted; scalars={} merkle_phases={}", proof.stream.len(), proof.merkle.len());
     }
+    if let Some(report) = profile { report(); }
 }

@@ -60,7 +60,7 @@ pub fn bus_programs() -> Vec<(String, Program, [F192; 2])> {
         (temp / 'Cargo.toml').write_text('[package]\nname = "prover-reference"\nversion = "0.1.0"\nedition = "2024"\n'
             '[dependencies]\nbincode = \"1.3.3\"\ntracing = "0.1.26"\n' + dependencies + '\n[profile.release]\nlto = "thin"\ncodegen-units = 1\n')
         shutil.copy2(source / 'Cargo.lock', temp / 'Cargo.lock')
-        env = dict(os.environ, RUSTFLAGS='-C target-cpu=native', LEANVM_NUM_THREADS='1')
+        env = dict(os.environ, PROVER_HARNESS_ROOT=str(ROOT), RUSTFLAGS='-C target-cpu=native', LEANVM_NUM_THREADS='1')
         subprocess.run(['cargo', 'build', '--release', '--jobs', '4', '--manifest-path', temp / 'Cargo.toml'], check=True, env=env)
         shutil.copy2(temp / 'target/release/prover-reference', ROOT / '.lake/prover-reference')
         subprocess.run([ROOT / '.lake/prover-reference', destination], check=True, env=env)

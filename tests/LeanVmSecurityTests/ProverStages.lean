@@ -6,6 +6,7 @@ module
 public import LeanVmSecurity.Prover.Commitment
 public import LeanVmSecurityTests.ProverBus
 public import LeanVmSecurity.Prover.Keccak.Native
+public import LeanVmSecurity.Prover.PcsNativeRefinement
 
 /-! Assemble production prover stages from the native witness and compare each stream boundary. -/
 @[expose] public section
@@ -14,7 +15,7 @@ open LeanVmSecurity LeanVmSecurity.Field LeanVmSecurity.Prover
 open Bus
 
 /-- Generate the commitment prefix and bus/table proof from one native witness and writer. -/
-def check (name : String) : IO Unit := do
+def checkM (name : String) (mark : String → Bool → IO Unit) : IO Unit := do
   let directory := s!"tests/fixtures/witness/{name}"
   let bytecode ← IO.FS.readBinFile s!"{directory}/bytecode.bin"
   let some prog := Commit.decodeProgram bytecode | throw (IO.userError "invalid fixture bytecode")
@@ -42,7 +43,7 @@ def check (name : String) : IO Unit := do
   unless decide (writer.stream.extract 10 writer.stream.size = expected) do
     throw (IO.userError "assembled bus/table stream mismatch")
   ProverBus.compareScalars s!"tests/fixtures/bus/{name}/table-values.bin" tables.values.toArray.flatten
-  let (_, writer) := writer.sample
+  let (rPI, writer) := writer.sample
   let qpiece := Instance.Piece.keccak
   let preceding := (Instance.pieces prog input.layout).take
     ((Instance.pieces prog input.layout).idxOf qpiece)
@@ -61,7 +62,41 @@ def check (name : String) : IO Unit := do
       unless equal reduction.writer.stream[i]! full[i]! do
         throw (IO.userError s!"assembled Keccak prefix differs at scalar {i}")
     throw (IO.userError "assembled Keccak prefix length differs")
+  let points ← IO.ofExcept (PcsNative.claims prog input bus tables rPI reduction offset)
+  let ringPoint := reduction.openings.inputPoint.extract 0 4 ++
+    reduction.finalClaim.point.extract 0 (reduction.finalClaim.point.size-1) ++
+    reduction.openings.inputPoint.extract 4 10
+  let result ← IO.ofExcept (← (PcsNative.openM mark log initial stack points ringPoint offset reduction.writer).run)
+  for i in [:result.writer.stream.size] do
+    unless equal result.writer.stream[i]! full[i]! do
+      let boundary := result.boundaries.find? fun x => i < x.2
+      throw (IO.userError s!"WHIR scalar {i} differs before {repr boundary}")
+  unless result.writer.stream.size == full.size do throw (IO.userError "complete scalar length mismatch")
+  for level in List.finRange result.openings.size do
+    let opening := result.openings[level.val]
+    let rows := (PcsTransport.openingRows opening.zeroPrefix opening.authenticated).foldl ByteArray.append ByteArray.empty
+    let expected ← IO.FS.readBinFile s!"tests/fixtures/prover/{name}/merkle-{level.val}-rows.bin"
+    unless rows == expected do throw (IO.userError s!"Merkle {level} row mismatch")
+    let hashes := PcsTransport.openingHashes opening.authenticated
+    let expected ← IO.FS.readBinFile s!"tests/fixtures/prover/{name}/merkle-{level.val}-hashes.bin"
+    unless hashes == expected do throw (IO.userError s!"Merkle {level} hash mismatch")
+  let expected ← IO.FS.readBinFile s!"tests/fixtures/prover/{name}/proof.bin"
+  unless PcsNative.serialize result == expected do throw (IO.userError "complete proof bytes mismatch")
+  IO.println s!"{name}: complete proof bytes identical to Rust ({expected.size} bytes)"
   let stop ← IO.monoNanosNow
-  IO.println s!"{name}: native witness → commitment → bus → tables → Keccak GKR match Rust; commit_ns={committed-start} downstream_ns={stop-committed}"
+  IO.println s!"{name}: native witness → commitment → bus → tables → Keccak GKR → PCS match Rust; commit_ns={committed-start} downstream_ns={stop-committed}"
+
+/-- Execute both complete native proofs with every Rust byte checked. -/
+def check (name : String) : IO Unit := checkM name (fun _ _ => pure ())
 
 end LeanVmSecurityTests.ProverStages
+
+open Lean Elab Command in
+run_cmd do
+  let env ← getEnv
+  for (name, _) in env.constants.toList do
+    if name.toString.startsWith "LeanVmSecurity.Prover.PcsNative." then
+      for axiomName in ← collectAxioms name do
+        unless [``propext, ``Classical.choice, ``Quot.sound].contains axiomName do
+          throwError "Unapproved axiom {axiomName} in {name}"
+
