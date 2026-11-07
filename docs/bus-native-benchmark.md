@@ -480,3 +480,13 @@ Prepared base-row terms handle zero and unit monomials directly. Short blocks us
 | N=50,000 | Prove constraints | 2,454,887,429 | 124,265,493 | 19.76× |
 
 Relative to the executable late-join report, bus instructions fall 8.3% at N=1,000 and 4.9% at N=50,000; constraints fall 21.3% and 6.6%. GKR instruction counts are unchanged within variation. The five-times target and the end-to-end honest-message completeness theorem remain open.
+
+## Honest normalized GKR round transcripts
+
+`MessageRefinement.childRestriction_endpoint` identifies every packed low/high child endpoint with the original product-level MLE at the sampled prefix and its Boolean suffix. `roundPolynomial_honest` identifies the complete three-sided, equality-weighted polynomial with `GrandProduct.partialPolynomial`; `roundTailPacked_honest` identifies every transmitted coefficient with `GrandProduct.partialMessage`. `gkrRound_honest` proves the exact message, sampled challenge and writer transition. `gkrRounds_honest` carries that equality through the complete executable parent-coordinate loop, including the retained message and challenge arrays. The reference strategy uses the retained protocol's message constructor rather than a second arithmetic implementation.
+
+The branch includes the merge of `origin/main` at `ee0141a`, retaining CompPoly `9e0e342` and CompStark `9dd2738e` and taking main's ArkLib `14ea6fc` and VCVio `c6dd01e` pins. The changed dependencies are rebuilt in the bus worktree's independent package copy. Outer-layer transcript composition, the table scalar-claim invariant and the end-to-end completeness theorem remain required; the five-times performance target remains unmet.
+
+## Complete honest GKR descent
+
+`LayerMessageRefinement.proveGkr_honest` identifies the successful native GKR result and complete writer with the retained protocol's honest strategy. The theorem includes the announced roots, odd binary head, every normalized radix-four round, all child openings, every sampled challenge, and the terminal leaf claims. `gkrLayer_even_honest`, `gkrLayer_odd_honest` and `gkrLayers_honest` compose exact state equality across the production schedule. The proof uses `GrandProduct.partialMessage`, `childValue`, `level` and `mle` directly. The table scalar-claim invariant, full bus source assembly bridge, end-to-end completeness and the five-times performance target remain open. This proof change leaves executable kernels unchanged; the zero/unit-monomial table above remains the latest performance measurement.

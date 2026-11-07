@@ -8,6 +8,8 @@ public import LeanVmSecurity.Prover.Bus.InputRefinement
 public import LeanVmSecurity.Prover.Bus.EndpointRefinement
 public import LeanVmSecurity.Prover.Bus.DescentRefinement
 public import LeanVmSecurity.Prover.Bus.TableRefinement
+public import LeanVmSecurity.Prover.Bus.MessageRefinement
+public import LeanVmSecurity.Prover.Bus.LayerMessageRefinement
 meta import Lean.Util.CollectAxioms
 meta import Lean.Elab.Command
 public import LeanVmSecurity.Commit.Program
