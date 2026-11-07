@@ -52,6 +52,7 @@ def requireTrue (label : String) (result : Bool) : IO Unit := do
 /-- Partition honest verification into replay, public algebra, WHIR and authentication. -/
 def profileSetup {prog : Semantics.Program} {M p : Nat}
     (fast : FastSetup prog M p) (directory : String) (m : Marks) : IO Unit := do
+  let fast := fast.cacheLayout
   let setup := fast.setup
   let bytes ← IO.FS.readBinFile s!"{directory}/proof.bin"
   let bytecode ← IO.FS.readBinFile s!"{directory}/bytecode.bin"
@@ -97,6 +98,7 @@ def profileSetup {prog : Semantics.Program} {M p : Nat}
 /-- Separate bus rounds, public debts and table algebra without repeating public interpolation. -/
 def profileOuterSetup {prog : Semantics.Program} {M p : Nat}
     (fast : FastSetup prog M p) (directory : String) (m : Marks) : IO Unit := do
+  let fast := fast.cacheLayout
   let setup := fast.setup
   let bytes ← IO.FS.readBinFile s!"{directory}/proof.bin"
   let bytecode ← IO.FS.readBinFile s!"{directory}/bytecode.bin"
@@ -174,6 +176,7 @@ def profileWhir : {n : Nat} → (schedule : Pcs.EvaluatedSchedule n) →
 /-- Prepare one exact opened transcript before measuring the WHIR subphases. -/
 def profileWhirSetup {prog : Semantics.Program} {M p : Nat}
     (fast : FastSetup prog M p) (m : Marks) : IO Unit := do
+  let fast := fast.cacheLayout
   let setup := fast.setup
   let bytes ← IO.FS.readBinFile "tests/fixtures/wire/proof.bin"
   let bytecode ← IO.FS.readBinFile "tests/fixtures/wire/bytecode.bin"
@@ -253,6 +256,7 @@ def regressions : IO Unit := do
 
 /-- Repeat GKR checks for native sampling profiles after parsing and setup. -/
 def sampleSetup {prog : Semantics.Program} {M p : Nat} (fast : FastSetup prog M p) : IO Unit := do
+  let fast := fast.cacheLayout
   let setup := fast.setup
   let bytes ← IO.FS.readBinFile "tests/fixtures/wire/proof.bin"
   let bytecode ← IO.FS.readBinFile "tests/fixtures/wire/bytecode.bin"
@@ -273,6 +277,7 @@ def sampleSetup {prog : Semantics.Program} {M p : Nat} (fast : FastSetup prog M 
 /-- Repeat complete outer endpoint construction for native allocation sampling. -/
 def sampleOuterSetup {prog : Semantics.Program} {M p : Nat}
     (fast : FastSetup prog M p) : IO Unit := do
+  let fast := fast.cacheLayout
   let setup := fast.setup
   let bytes ← IO.FS.readBinFile "tests/fixtures/wire/proof.bin"
   let bytecode ← IO.FS.readBinFile "tests/fixtures/wire/bytecode.bin"
@@ -293,6 +298,7 @@ def sampleGkr : IO Unit := sampleSetup FastVerifier.config
 /-- Repeat complete SET WHIR checks after transcript and claim preparation. -/
 def sampleWhirSetup {prog : Semantics.Program} {M p : Nat}
     (fast : FastSetup prog M p) : IO Unit := do
+  let fast := fast.cacheLayout
   let setup := fast.setup
   let bytes ← IO.FS.readBinFile "tests/fixtures/wire/proof.bin"
   let bytecode ← IO.FS.readBinFile "tests/fixtures/wire/bytecode.bin"

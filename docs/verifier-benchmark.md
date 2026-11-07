@@ -782,3 +782,32 @@ Compiled.cubeIndexHorner_eq proves that structural low-first Boolean decoding eq
 | Fibonacci / bad GKR root | 346,287,935 | 2,729,136 | 126.89× | 39.953 | 0.393 |
 
 WHIR instructions fall by 31.8% for SET and 31.5% for Fibonacci. Diagnostic load was `[5.33251953125, 7.92724609375, 8.40966796875]` before SET and `[5.3056640625, 7.87841796875, 8.39111328125]` after Fibonacci; full-profile peak RSS was 73,196 / 85,284 KiB. Raw evidence is retained under `cube-index`. Byte-identity and malformed-proof regressions, the full test suite, axiom audit and ratcheted instruction gate pass. The approximately 5× target remains unmet.
+
+## Materialized public row counts
+
+FastSetup.cacheLayout_eq proves equality of the complete setup after materializing its six public row counts. verifyBytesFast_cached compiles the byte verifier with this setup before parsing and transcript replay; diagnostic and sampling paths use the same public count image. The honest end-to-end comparison includes construction of the image.
+
+| Diagnostic phase | SET instructions | Fibonacci instructions | SET ms | Fibonacci ms |
+| --- | ---: | ---: | ---: | ---: |
+| parse | 92,271,285 | 95,266,388 | 16.896 | 18.416 |
+| replay-and-grinding | 146,509,641 | 173,873,842 | 15.935 | 28.646 |
+| opened-path | 7,816,130 | 7,967,206 | 0.926 | 1.549 |
+| merkle | 104,493,808 | 108,928,989 | 10.314 | 16.534 |
+| outer | 119,309,578 | 206,906,032 | 12.437 | 33.171 |
+| gkr | 264,889,156 | 264,796,942 | 24.617 | 45.540 |
+| claim-ring-weight | 13,542,684 | 14,466,773 | 1.794 | 2.782 |
+| claim-ring-target | 26,310,880 | 26,248,921 | 2.445 | 3.824 |
+| claim-physical | 11,427,423 | 11,868,436 | 1.241 | 2.141 |
+| claim-word | 235,810 | 300,905 | 0.080 | 0.121 |
+| whir | 203,395,645 | 206,201,092 | 22.633 | 32.854 |
+
+| Fixture / decision | Lean instructions | Rust instructions | Ratio | Lean ms | Rust ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| SET / honest | 1,038,029,003 | 146,983,061 | 7.06× | 121.509 | 12.793 |
+| SET / bad Merkle sibling | 1,034,180,329 | 124,644,875 | 8.30× | 120.370 | 9.890 |
+| SET / bad GKR root | 241,201,663 | 2,662,898 | 90.58× | 31.943 | 0.357 |
+| Fibonacci / honest | 1,165,185,335 | 153,471,603 | 7.59× | 132.491 | 14.057 |
+| Fibonacci / bad Merkle sibling | 1,161,396,987 | 130,989,920 | 8.87× | 147.779 | 11.721 |
+| Fibonacci / bad GKR root | 271,884,406 | 2,729,136 | 99.62× | 33.585 | 0.437 |
+
+Fibonacci instructions fall by 11.6% overall: parsing falls by 27.5%, replay by 18.2%, and outer algebra by 25.8%. SET whole-verifier instructions change by less than 0.1%. Diagnostic load was `[10.0859375, 9.634765625, 8.96337890625]` before SET and `[10.1591796875, 9.65771484375, 8.974609375]` after Fibonacci; full-profile peak RSS was 74,376 / 81,892 KiB. Raw evidence is retained under `cached-layout`. Byte-identity and malformed-proof regressions, the full test suite, axiom audit and ratcheted instruction gate pass. The approximately 5× target remains unmet.

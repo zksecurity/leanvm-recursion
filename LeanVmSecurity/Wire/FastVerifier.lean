@@ -40,6 +40,16 @@ structure FastSetup (prog : Semantics.Program) (vars packs : Nat) where
   /-- Live base-field words in each initial authenticated leaf. -/
   initialRowWords : Nat
 
+/-- Materialize public row counts once before repeated layout and source-height reads. -/
+def FastSetup.cacheLayout {prog : Semantics.Program} {M p : Nat} (fast : FastSetup prog M p) : FastSetup prog M p :=
+  let rows := Vector.ofFn fast.layout.executed
+  { fast with layout := { fast.layout with executed := fun t => rows[t] } }
+
+/-- Cached public counts retain the exact verifier setup. -/
+theorem FastSetup.cacheLayout_eq {prog : Semantics.Program} {M p : Nat} (fast : FastSetup prog M p) :
+    fast.cacheLayout = fast := by
+  simp only [FastSetup.cacheLayout, Fin.getElem_fin, Vector.getElem_ofFn]
+
 /-- Erase computational certificates to obtain the original verifier's exact setup. -/
 def FastSetup.setup {prog : Semantics.Program} {M p : Nat} (fast : FastSetup prog M p) :
     SetupData prog M p :=
@@ -212,6 +222,19 @@ theorem verifyBytesFast_eq {prog : Semantics.Program} {M p : Nat}
     verifyBytesFast fast setup statement bytecode bytes = verifyBytes fast.setup setup statement bytecode bytes := by
   simp only [verifyBytesFast, verifyBytes, checkFast_eq]
   rfl
+
+/-- Verify production bytes with public row counts materialized before parsing and replay. -/
+def verifyBytesFastCached {prog : Semantics.Program} {M p : Nat}
+    (fast : FastSetup prog M p) (setup statement bytecode : ByteArray) (bytes : ProofBytes) : Bool :=
+  let cached := fast.cacheLayout
+  dsimp% only [verifyBytesFast] (verifyBytesFast cached setup statement bytecode bytes)
+
+/-- Public count materialization preserves the decision on every supplied byte string. -/
+@[csimp] theorem verifyBytesFast_cached : @verifyBytesFast = @verifyBytesFastCached := by
+  funext prog M p fast setup statement bytecode bytes
+  change verifyBytesFast fast setup statement bytecode bytes =
+    verifyBytesFast fast.cacheLayout setup statement bytecode bytes
+  rw [FastSetup.cacheLayout_eq]
 
 /-- Exact byte acceptance transfers through the same compiled-protocol theorem. -/
 theorem verifyBytesFast_acceptance {prog : Semantics.Program} {input : Semantics.PublicInput}
