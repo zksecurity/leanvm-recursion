@@ -84,3 +84,33 @@ The approximately 5× Rust instruction target is unmet. The fast path has no rem
 | merkle | 182,228,207 | 194,293,573 | 16.284 | 17.079 |
 
 The diagnostic profile loads were `4.48/5.49/6.01` before SET and `4.48/5.46/6.00` after Fibonacci. Peak process RSS was 71,820 KiB for SET and 80,636 KiB for Fibonacci. The alternating end-to-end comparison records each run's load and RSS separately in the raw measurements. Diagnostic phases repeat opened-path construction and therefore must not be summed as an end-to-end verifier measurement. The original SET phase total and the optimized phase total also measure different claim-construction implementations; their comparison establishes the removal of dense specification work, while the end-to-end table establishes the remaining Rust gap.
+
+## Word-carrier GKR
+
+`Keccak.Gkr.Transport.map_accepts_iff` transports complete GKR acceptance through an injective ring homomorphism. `Wire.WordGkr.decision` applies this theorem to CompPoly's certified word extension, materializes every transcript coordinate once, and retains all GKR intermediate arithmetic in the three-word carrier. Its decision type is the original specification predicate. Both the GKR and public decision procedures have kernel-checked compiler equalities. Other phases still use specification-field values; conversion at the codec boundary across the complete verifier remains performance work.
+
+| Fixture / decision | Lean instructions | Rust instructions | Ratio | Lean ms | Rust ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| SET / honest | 2,648,906,350 | 146,983,028 | 18.02× | 292.415 | 17.397 |
+| SET / bad Merkle sibling | 2,591,646,892 | 124,644,867 | 20.79× | 364.718 | 13.846 |
+| SET / bad GKR root | 399,279,379 | 2,662,886 | 149.94× | 68.134 | 0.449 |
+| Fibonacci / honest | 4,387,254,701 | 153,471,614 | 28.59× | 645.695 | 18.872 |
+| Fibonacci / bad Merkle sibling | 4,329,025,352 | 130,989,936 | 33.05× | 622.065 | 15.113 |
+| Fibonacci / bad GKR root | 542,519,997 | 2,729,148 | 198.79× | 79.886 | 0.513 |
+
+| Diagnostic phase | SET instructions | Fibonacci instructions | SET ms | Fibonacci ms |
+| --- | ---: | ---: | ---: | ---: |
+| parse | 151,246,283 | 191,993,089 | 40.303 | 20.509 |
+| replay | 142,309,476 | 199,876,049 | 15.456 | 20.000 |
+| grinding | 110,167,040 | 154,936,274 | 11.177 | 14.947 |
+| opened-path | 204,490,238 | 232,030,266 | 18.986 | 21.560 |
+| outer | 315,714,586 | 1,861,021,888 | 31.592 | 182.465 |
+| gkr | 657,724,596 | 658,950,065 | 72.635 | 58.653 |
+| claim-ring-weight | 7,295,580 | 7,974,740 | 1.358 | 0.930 |
+| claim-ring-target | 26,303,784 | 26,241,686 | 3.353 | 2.356 |
+| claim-physical | 3,912,707 | 4,530,489 | 0.565 | 0.581 |
+| claim-word | 137,079 | 205,203 | 0.067 | 0.075 |
+| whir | 1,046,934,472 | 1,083,265,008 | 136.788 | 113.484 |
+| merkle | 182,223,608 | 194,284,565 | 18.738 | 18.589 |
+
+GKR instructions fall by 74.1% for SET and 74.3% for Fibonacci. The 5× Rust target is unmet. WHIR is the largest SET phase; outer public equations dominate Fibonacci. GKR still constructs per-layer tensors and intermediate fold tables. The diagnostic load was `9.05/7.09/6.33` before SET and `8.73/7.09/6.34` after Fibonacci, with peak RSS 70,272 / 76,160 KiB. Raw alternating runs retain their individual loads and memory measurements in `word_gkr` of the measurement archive.
