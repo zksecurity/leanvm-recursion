@@ -4,8 +4,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 
-public import LeanVmSecurity.Protocol.Model
-public import LeanVmSecurity.Keccak.Gkr.Executable
+public import LeanVmSecurity.Protocol.WordExpression
+public import LeanVmSecurity.Keccak.Gkr.Tensor
 
 /-! Shared equality tensors for executable bus fingerprints. -/
 

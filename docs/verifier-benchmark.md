@@ -1199,3 +1199,32 @@ Immutable sparse transpose rows reduce their integer coefficients to characteris
 | Fibonacci / bad GKR root | 204,233,723 | 2,729,136 | 74.83× | 22.411 | 0.330 |
 
 The GKR phase saves about 30.7 million instructions per fixture. Honest whole-verifier ratios are 4.81× / 5.13× Rust. This measurement includes the merge of main at 1fc6f3a and its ArkLib ba43933c / VCVio b15b5fb1 pins; the merge itself preserves the preceding counts. Diagnostic load was `[4.8837890625, 7.8330078125, 12.89404296875]` before SET and `[4.8935546875, 7.78564453125, 12.8515625]` after Fibonacci; full-profile peak RSS was 74,876 / 76,672 KiB. Raw evidence is retained under `parity-gkr`. Byte-identity and malformed-proof regressions, the full test suite, axiom audit and ratcheted instruction gate pass.
+
+## Word-carrier AIR expression evaluation
+
+AIR expression trees retain word values through every arithmetic node and construct a specification scalar only for the complete expression. Flush-coordinate evaluation uses the same certified interpreter. Upstream public MLE, fingerprint and bus consumers compile with the shared equality tensor and certified five-product dictionary.
+
+| Diagnostic phase | SET instructions | Fibonacci instructions | SET ms | Fibonacci ms |
+| --- | ---: | ---: | ---: | ---: |
+| parse | 92,271,033 | 95,266,450 | 59.596 | 10.797 |
+| replay-and-grinding | 80,355,124 | 106,249,425 | 8.809 | 10.663 |
+| opened-path | 7,816,043 | 7,967,436 | 0.860 | 0.923 |
+| merkle | 104,493,907 | 108,928,740 | 9.792 | 10.415 |
+| outer | 97,238,343 | 140,758,730 | 10.222 | 15.134 |
+| gkr | 129,352,501 | 129,376,203 | 11.044 | 11.300 |
+| claim-ring-weight | 13,555,906 | 14,470,087 | 1.734 | 1.748 |
+| claim-ring-target | 2,119,368 | 2,110,556 | 0.190 | 0.207 |
+| claim-physical | 11,416,661 | 11,852,276 | 1.174 | 1.349 |
+| claim-word | 236,513 | 301,408 | 0.062 | 0.086 |
+| whir | 148,020,712 | 149,993,511 | 15.956 | 17.592 |
+
+| Fixture / decision | Lean instructions | Rust instructions | Ratio | Lean ms | Rust ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| SET / honest | 693,841,371 | 146,983,027 | 4.72× | 79.368 | 12.272 |
+| SET / bad Merkle sibling | 691,756,280 | 124,644,848 | 5.55× | 73.069 | 9.670 |
+| SET / bad GKR root | 175,049,947 | 2,662,886 | 65.74× | 21.691 | 0.400 |
+| Fibonacci / honest | 773,468,319 | 153,471,618 | 5.04× | 85.115 | 12.994 |
+| Fibonacci / bad Merkle sibling | 771,821,335 | 130,989,934 | 5.89× | 85.142 | 10.261 |
+| Fibonacci / bad GKR root | 204,232,865 | 2,729,148 | 74.83× | 21.951 | 0.408 |
+
+Outer algebra falls by 13.7 million / 13.5 million instructions. Honest whole-verifier ratios are 4.72× / 5.04× Rust. The largest remaining phase is WHIR at 148.0 million / 150.0 million instructions. Diagnostic load was `[9.3330078125, 8.6923828125, 10.07568359375]` before SET and `[9.12744140625, 8.6689453125, 10.05322265625]` after Fibonacci; full-profile peak RSS was 70,552 / 77,312 KiB. Raw evidence is retained under `word-air`. Byte-identity and malformed-proof regressions, the full test suite, axiom audit and ratcheted instruction gate pass.
