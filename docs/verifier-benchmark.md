@@ -21,6 +21,7 @@ scripts/perf-gate --profile-whir
 scripts/perf-gate --profile-outer
 scripts/perf-gate --profile-outer-fibonacci
 perf record -e cycles:u -F 199 -g -- .lake/build/bin/verifierBench sample-gkr
+perf record -e cycles:u -F 199 -g -- .lake/build/bin/verifierBench sample-outer
 ```
 
 `lake test` runs the compiled verifier regressions and the instruction gate, alongside the library and witness tests. The gate measures honest proofs, corrupted Merkle siblings and corrupted GKR roots for SET and Fibonacci. Its committed baseline records three-run median user-space instructions and observed variation; allowed regression is the larger of 0.5% and four times that variation. Improvements beyond 2% also require `scripts/perf-gate --update`, recording the win in the same change. Hardware counters must be available without multiplexing. Cycles and wall time are reported separately from the instruction gate.
@@ -629,3 +630,32 @@ The outer phase uses 13.7% fewer instructions for SET and 9.2% fewer for Fibonac
 | Fibonacci / bad GKR root | 346,284,491 | 2,729,149 | 126.88× | 38.355 | 0.386 |
 
 GKR instructions fall by 16.9% on both fixtures; honest whole-verifier instructions fall by 3.9% for SET and 3.3% for Fibonacci. Diagnostic load was `[7.54833984375, 5.8359375, 5.04833984375]` before SET and `[7.48876953125, 5.90966796875, 5.0859375]` after the outer subprofiles; full-profile peak RSS was 70,016 / 80,652 KiB. Raw evidence is retained under `prepared-initial-gkr`. Both byte-identity and malformed-proof regressions, the full test suite, axiom audit and ratcheted instruction gate pass. The approximately 5× target remains unmet.
+
+## Indexed opened leaves
+
+`openedLeafIndex_get` proves that an ordered index returns the specification's first matching path, including arbitrary duplicate indices. `prepareTreeIndexed_eq` proves equality of the complete prepared tree. The compiled verifier shares one lazy row index per tree, retaining its shared expansion and authenticated-root check. `sample-outer` repeats endpoint construction for allocation sampling.
+
+| Diagnostic phase | SET instructions | Fibonacci instructions | SET ms | Fibonacci ms |
+| --- | ---: | ---: | ---: | ---: |
+| parse | 92,145,733 | 131,385,477 | 18.087 | 16.569 |
+| replay-and-grinding | 146,363,025 | 212,457,262 | 15.273 | 25.565 |
+| opened-path | 7,797,798 | 12,868,350 | 0.965 | 1.522 |
+| merkle | 174,218,303 | 180,621,656 | 15.416 | 17.447 |
+| outer | 220,928,344 | 372,102,004 | 21.924 | 44.282 |
+| gkr | 264,874,610 | 265,612,669 | 24.327 | 26.393 |
+| claim-ring-weight | 13,536,961 | 14,459,982 | 1.583 | 1.891 |
+| claim-ring-target | 26,303,740 | 26,248,921 | 2.404 | 2.580 |
+| claim-physical | 11,427,989 | 11,868,657 | 1.181 | 1.455 |
+| claim-word | 236,069 | 300,909 | 0.110 | 0.117 |
+| whir | 298,201,000 | 301,056,127 | 31.997 | 44.973 |
+
+| Fixture / decision | Lean instructions | Rust instructions | Ratio | Lean ms | Rust ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| SET / honest | 1,306,204,919 | 146,983,049 | 8.89× | 126.848 | 11.697 |
+| SET / bad Merkle sibling | 1,299,917,927 | 124,644,865 | 10.43× | 125.168 | 9.253 |
+| SET / bad GKR root | 240,920,125 | 2,662,898 | 90.47× | 25.298 | 0.342 |
+| Fibonacci / honest | 1,580,789,104 | 153,471,598 | 10.30× | 153.067 | 12.346 |
+| Fibonacci / bad Merkle sibling | 1,574,052,227 | 130,989,906 | 12.02× | 152.751 | 9.834 |
+| Fibonacci / bad GKR root | 346,324,582 | 2,729,136 | 126.90× | 35.044 | 0.328 |
+
+WHIR instructions fall by 5.9% for SET and 5.8% for Fibonacci; honest whole-verifier instructions fall by 1.3% and 1.1%. Diagnostic load was `[4.3291015625, 5.705078125, 5.251953125]` before SET and `[5.29443359375, 5.8642578125, 5.30908203125]` after the WHIR subprofile; full-profile peak RSS was 70,400 / 75,648 KiB. Raw evidence is retained under `indexed-opened-leaves`. Both byte-identity and malformed-proof regressions, the full test suite, axiom audit and ratcheted instruction gate pass. The approximately 5× target remains unmet.

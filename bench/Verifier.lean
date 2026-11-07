@@ -266,6 +266,23 @@ def sampleSetup {prog : Semantics.Program} {M p : Nat} (fast : FastSetup prog M 
     requireTrue "sampled GKR" accepted
   IO.println "32 GKR checks accepted"
 
+/-- Repeat complete outer endpoint construction for native allocation sampling. -/
+def sampleOuterSetup {prog : Semantics.Program} {M p : Nat}
+    (fast : FastSetup prog M p) : IO Unit := do
+  let setup := fast.setup
+  let bytes ← IO.FS.readBinFile "tests/fixtures/wire/proof.bin"
+  let bytecode ← IO.FS.readBinFile "tests/fixtures/wire/bytecode.bin"
+  let input ← IO.FS.readBinFile "tests/fixtures/wire/public_input.bin"
+  let some body := parse setup bytes | throw (IO.userError "SET parse failed")
+  let proof := compiled setup bytecode (statementInput input) body
+  let prepared := preparePath setup.presentation proof.2.1 proof.2.2 0
+  let parts := Compose.splitPath (Compose.outerProtocol prog setup.layout p)
+    (Whir.opening E setup.schedule) prepared.path.2
+  for _ in [:128] do
+    let out ← IO.lazyPure fun _ => outerOutput prog setup.layout p parts.1
+    requireTrue "sampled outer" (out.1.1.1.2.any (fun table => table.active))
+  IO.println "128 outer checks accepted"
+
 /-- Repeat the SET GKR checks with its certified production setup. -/
 def sampleGkr : IO Unit := sampleSetup FastVerifier.config
 
@@ -294,6 +311,7 @@ def main (args : List String) : IO Unit := do
   match args with
   | ["test"] => regressions
   | ["sample-gkr"] => sampleGkr
+  | ["sample-outer"] => sampleOuterSetup FastVerifier.config
   | ["sample-whir"] => sampleWhirSetup FastVerifier.config
   | ["gate", "verifier", dir] => workloadSetup FastVerifier.config "tests/fixtures/wire" (← Marks.open dir)
   | ["gate", "verifier-fibonacci", dir] => fibonacciWorkload (← Marks.open dir)
@@ -302,4 +320,4 @@ def main (args : List String) : IO Unit := do
   | ["gate", "profile-whir", dir] => profileWhirSetup FastVerifier.config (← Marks.open dir)
   | ["gate", "profile", dir] => profileSetup FastVerifier.config "tests/fixtures/wire" (← Marks.open dir)
   | ["gate", "profile-fibonacci", dir] => fibonacciProfile (← Marks.open dir)
-  | _ => throw (IO.userError "usage: verifierBench test | sample-gkr | sample-whir | gate {verifier|verifier-fibonacci|profile|profile-fibonacci|profile-whir|profile-outer|profile-outer-fibonacci} DIR")
+  | _ => throw (IO.userError "usage: verifierBench test | sample-gkr | sample-outer | sample-whir | gate {verifier|verifier-fibonacci|profile|profile-fibonacci|profile-whir|profile-outer|profile-outer-fibonacci} DIR")

@@ -6,6 +6,7 @@ module
 
 public import LeanVmSecurity.Compiled.Transfer
 public import Mathlib.Lean.Thunk
+public import Std.Data.TreeMap.Lemmas
 
 /-! Reconstruct oracle messages and authenticate each expanded Merkle batch once. -/
 
@@ -42,6 +43,46 @@ theorem prepareTree_leaves (tree : TreeOpening) : (prepareTree tree).1 = tree.op
 theorem prepareTree_root (tree : TreeOpening) : (prepareTree tree).2.get =
     Commit.accepts tree.height tree.rowWords tree.leafWords tree.opening.queries tree.opening.batch tree.root := by
   rfl
+
+/-- Index opened rows once, preserving the first supplied row at each index. -/
+def openedLeafIndex (paths : List Commit.Path) : Std.TreeMap Nat (List K) :=
+  paths.foldr (fun path index => index.insert path.index path.leaf) {}
+/-- Indexed row lookup equals the specification's first matching path. -/
+theorem openedLeafIndex_get (paths : List Commit.Path) (i : Nat) :
+    (openedLeafIndex paths)[i]? = (paths.find? fun path => path.index == i).map Commit.Path.leaf := by
+  induction paths with
+  | nil => rfl
+  | cons path paths ih =>
+    simp only [openedLeafIndex, List.foldr_cons, Std.TreeMap.getElem?_insert, List.find?_cons]
+    by_cases same : path.index = i
+    · simp only [same, Nat.compare_eq_eq, beq_self_eq_true, ite_true, Option.map_some]
+    · simp only [Nat.compare_eq_eq, same, beq_eq_false_iff_ne.mpr same, ite_false]
+      exact ih
+/-- Reuse one ordered leaf index and one authenticated expansion. -/
+def prepareTreeIndexed (tree : TreeOpening) : (Nat → List K) × Thunk Bool :=
+  let expanded := Thunk.mk fun _ => Commit.expand tree.height tree.rowWords tree.leafWords tree.opening.queries tree.opening.batch
+  let index := Thunk.mk fun _ => match expanded.get with
+    | none => openedLeafIndex []
+    | some (_, paths) => openedLeafIndex paths
+  (fun row => (index.get[row]?).getD [],
+   Thunk.mk fun _ => match expanded.get with
+    | none => false
+    | some (digest, _) => digest == tree.root)
+/-- Indexed leaf access preserves first-path selection for every supplied opening. -/
+theorem prepareTreeIndexed_eq (tree : TreeOpening) : prepareTreeIndexed tree = prepareTree tree := by
+  unfold prepareTreeIndexed prepareTree
+  simp only [Thunk.get_mk]
+  congr 1
+  funext row
+  cases expanded : Commit.expand tree.height tree.rowWords tree.leafWords tree.opening.queries tree.opening.batch with
+  | none => rfl
+  | some value =>
+    rcases value with ⟨digest, paths⟩
+    simp only [openedLeafIndex_get]
+/-- Compile prepared trees with shared first-path lookup indexes. -/
+@[csimp] theorem prepareTree_indexed : prepareTree = prepareTreeIndexed := by
+  funext tree
+  exact (prepareTreeIndexed_eq tree).symm
 
 /-- A reconstructed protocol path retains its authenticated roots and commitment count. -/
 structure PreparedPath (original : Protocol) where
