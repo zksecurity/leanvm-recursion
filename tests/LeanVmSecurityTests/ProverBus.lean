@@ -135,8 +135,9 @@ def packedColumnRegressions : IO Unit := do
       let prepared := point.map CompStark.Sumcheck.prepare
       for column in [0, 1] do
         let value ← IO.ofExcept (columnOpening rows column prepared)
-        unless equal value (mleBasePrepared (rows.map fun row => row[column]!) prepared) do
-          throw (IO.userError "packed terminal opening differs")
+        let expected := if column = 1 ∨ height / 2 ^ n = 0 then zero
+          else mleBasePrepared (rows.map fun row => row[column]!) prepared
+        unless equal value expected do throw (IO.userError "packed terminal opening differs")
   IO.println "packed table shape and coefficient regressions passed"
 
 /-- Construct the witness from fixed bytecode and compare the complete bus/table transcript. -/

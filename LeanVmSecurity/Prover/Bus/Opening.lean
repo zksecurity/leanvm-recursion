@@ -55,7 +55,7 @@ theorem packedOpening_refines (buffer : ScalarBuffer) (point : Array Prepared) :
 def columnOpening (rows : Array (Array BF64.Word)) (column : Nat) (point : Array Prepared) :
     Except String Scalar :=
   if hn : 8 * rows.size < USize.size then
-    .ok (packedOpening ⟨rows.size, fillScalars rows.size hn (fun i hi => base ((rows.uget i hi)[column]!)), hn⟩ point)
+    .ok (packedOpening ⟨rows.size, fillScalars rows.size hn (fun i hi => base ((rows.uget i hi)[column]?.getD ⟨0⟩)), hn⟩ point)
   else .error "terminal column exceeds the native address space"
 
 /-- Every successful packed terminal opening equals the mixed scalar reference. -/
@@ -76,7 +76,8 @@ theorem columnOpening_refines (rows : Array (Array BF64.Word)) (column : Nat)
       have hu : i.toUSize.toNat = i := USize.toNat_ofNat_of_lt' (by omega)
       simp only [ScalarBuffer.toArray, PackedScalars.toArray, Array.getElem_ofFn]
       rw [fillScalars_read]
-      simp only [Array.uget, hu, Array.getElem_map]
+      simp only [Array.uget, hu, Array.getElem_map, Array.getElem!_eq_getD, Array.getD_eq_getD_getElem?]
+      rfl
   · cases h
 
 end LeanVmSecurity.Prover.Bus
