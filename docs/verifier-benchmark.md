@@ -32,7 +32,7 @@ python3 scripts/bench-verifier.py
 
 The harness uses the original source modules and arithmetic through a temporary crate inside `.lake`, checks the source revision and tracked cleanliness before and after, regenerates Fibonacci with the pinned prover, and writes `.lake/rust-verifier`. Its manifest records file lengths, hashes, and all production verifier decisions. Rust builds with `-C target-cpu=native`, thin LTO and one codegen unit. `scripts/bench-verifier.py` alternates three Lean/Rust runs, writes raw counters and load averages to `.lake/verifier-comparison.json`, and reports medians and ratios.
 
-Both implementations read the identical fixture bytes before counting and parse proof bytes inside the counted interval. The public bytecode image is fixed: Rust's `Bytecode` initialization and Lean's program decoding and certified program-image cache occur outside verification marks. Lean's setup erasure retains the mathematical specification only as unevaluated functions; its factored evaluators and encoder plans belong to the reusable setup. The program-image cache carries an equality proof to `Commit.programBytes`. The measurements run one thread and include each marked verification's transcript, public equations, WHIR and authentication work. They exclude process startup, file I/O, and destruction of the returned result. The separate profile partitions SET into parsing, replay, grinding, opened-path construction, outer equations, GKR, claim construction, WHIR, and Merkle checks; its repeated opened-path construction means its sum is diagnostic, not the end-to-end gate count.
+Both implementations read the identical fixture bytes before counting and parse proof bytes inside the counted interval. The public bytecode image is fixed: Rust's `Bytecode` initialization and Lean's program decoding and certified program-image cache occur outside verification marks. Lean's setup erasure retains the mathematical specification only as unevaluated functions; its factored evaluators and encoder plans belong to the reusable setup. The program-image cache carries an equality proof to `Commit.programBytes`. The measurements run one thread and include each marked verification's transcript, public equations, WHIR and authentication work. They exclude process startup, file I/O, and destruction of the returned result. The separate profile partitions SET and Fibonacci into parsing, replay, grinding, opened-path preparation, outer equations, GKR, claim construction, WHIR, and Merkle checks. Preparation and authentication share their Merkle expansions with WHIR. Diagnostic authentication runs before algebra; runtime authentication remains lazy and last. End-to-end comparisons use the complete verifier gate count.
 
 The DEREF circuit emits memory reads in pointer/target/local order, matching the pinned Rust bus flush placement; its row soundness, completeness, and honest memory-message theorem use that order.
 
@@ -435,3 +435,33 @@ Each Merkle tree has one memoized expansion shared by leaf reconstruction and ro
 | whir | 316,973,879 | 319,803,664 | 43.270 | 55.852 |
 
 Honest instructions fall by 8.4% for SET and 8.2% for Fibonacci. Both fixture byte-identity and malformed-proof regressions, the complete test suite, axiom audit and ratcheted instruction gate pass. Diagnostic loads were `[10.169921875, 7.609375, 6.6787109375]` before SET and `[10.23046875, 7.70556640625, 6.72021484375]` after Fibonacci; peak RSS was 75,104 / 80,136 KiB. Raw evidence is retained under `prepared-path`. The approximately 5× target remains unmet.
+
+## Factored GKR slice and lane weights
+
+The GKR position tensor separates six slice coordinates from five lane coordinates. `positionWeights` prepares 64 slice weights and 25 beta-batched lane weights, then materializes their 1,600 products once before the sparse transpose. The kernel theorem `positionWeights_get` proves equality to all three shifted 11-coordinate weights over every commutative ring; `nextClaim_shared` preserves the complete claim. The materialized vector keeps tensor preparation outside the native coordinate callback.
+
+| Fixture / decision | Lean instructions | Rust instructions | Ratio | Lean ms | Rust ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| SET / honest | 1,623,997,324 | 146,983,028 | 11.05× | 159.424 | 11.907 |
+| SET / bad Merkle sibling | 1,618,361,149 | 124,644,847 | 12.98× | 163.763 | 9.417 |
+| SET / bad GKR root | 399,284,994 | 2,662,886 | 149.94× | 40.747 | 0.289 |
+| Fibonacci / honest | 1,939,005,789 | 153,471,586 | 12.63× | 190.535 | 13.100 |
+| Fibonacci / bad Merkle sibling | 1,931,414,744 | 130,989,937 | 14.74× | 204.531 | 9.995 |
+| Fibonacci / bad GKR root | 542,600,500 | 2,729,148 | 198.82× | 59.288 | 0.320 |
+
+| Diagnostic phase | SET instructions | Fibonacci instructions | SET ms | Fibonacci ms |
+| --- | ---: | ---: | ---: | ---: |
+| parse | 151,244,672 | 191,993,056 | 16.558 | 19.854 |
+| replay | 142,309,479 | 199,876,052 | 15.370 | 19.756 |
+| grinding | 110,167,040 | 154,936,273 | 11.372 | 14.962 |
+| opened-path | 7,798,594 | 12,868,097 | 1.129 | 1.453 |
+| merkle | 175,129,274 | 180,886,235 | 16.707 | 15.947 |
+| outer | 301,011,144 | 456,323,747 | 30.850 | 45.288 |
+| gkr | 319,345,127 | 320,076,921 | 31.088 | 27.635 |
+| claim-ring-weight | 13,562,091 | 14,485,423 | 1.831 | 1.627 |
+| claim-ring-target | 26,315,777 | 26,270,082 | 2.478 | 2.393 |
+| claim-physical | 11,451,988 | 11,896,500 | 1.369 | 1.269 |
+| claim-word | 236,231 | 302,015 | 0.112 | 0.085 |
+| whir | 316,967,775 | 319,797,796 | 38.875 | 35.103 |
+
+GKR instructions fall by 19.7% for SET and 19.6% for Fibonacci. Honest whole-verifier instructions fall by 4.6% and 3.9%. Both fixture byte-identity and malformed-proof regressions, the complete test suite, axiom audit and ratcheted instruction gate pass. Diagnostic loads were `[8.47021484375, 7.734375, 7.08251953125]` before SET and `[8.27197265625, 7.70556640625, 7.07666015625]` after Fibonacci; peak RSS was 77,344 / 85,040 KiB. Raw evidence is retained under `factored-gkr`. The approximately 5× target remains unmet.
