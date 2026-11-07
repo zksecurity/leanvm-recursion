@@ -7,6 +7,7 @@ public import LeanVmSecurity.Prover.Commitment
 public import LeanVmSecurityTests.ProverBus
 public import LeanVmSecurity.Prover.Keccak.Native
 public import LeanVmSecurity.Prover.PcsNativeRefinement
+public import LeanVmSecurity.Prover.PcsNativeDispatch
 public import LeanVmSecurity.Prover.PcsBasisOpen
 public import LeanVmSecurityTests.FastVerifier
 

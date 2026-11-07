@@ -3,7 +3,7 @@ Copyright (c) 2026 zkSecurity.
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
-public import LeanVmSecurity.Prover.PcsBasis
+public import LeanVmSecurity.Prover.PcsNativeDispatch
 public import LeanVmSecurity.Prover.Bus.Table
 public import LeanVmSecurity.Prover.Keccak.Native
 public import LeanVmSecurity.Instance.Claims
@@ -69,10 +69,6 @@ def claims (prog : Semantics.Program) (input : Input prog) (bus : Result)
     out := out.push (← columnClaim prog input.layout (.boundary (.memory c)) piPoint
       (map.interpolate (base lo) (base hi)))
   return out.push ⟨qOffset, gkr.batchPoint ++ gkr.openings.outputPoint, gkr.openings.outputValue⟩
-
-/-- Consecutive powers beginning at the multiplicative identity. -/
-def powers (r : Scalar) (count : Nat) : Array Scalar :=
-  (CompStark.Pcs.powersFrom r count one).toArray
 
 /-- Scatter one scaled dense local tensor into an aligned physical stack range. -/
 def scatter (out : Array Scalar) (offset : Nat) (values : Array Scalar) (scale : Scalar) : Array Scalar :=
@@ -218,21 +214,6 @@ def queries (count logDomain : Nat) (writer : Keccak.Writer) : Array Nat × Kecc
   let (samples, writer) := writer.sampleMany ((count+per-1)/per)
   (Array.ofFn (fun i : Fin count =>
     (PcsTransport.scalarBits samples[i.val/per]! / 2^((i.val%per)*logDomain)) % 2^logDomain), writer)
-
-/-- Adjoint encoding of the ordered geometric query weights, in extension limb order. -/
-def induce (vars rate : Nat) (positions : Array Nat) (lambda : Scalar) : Except String (Array Scalar) := do
-  if hd : vars+rate < 64 then
-    let plan := (AdditiveNTT.Bitsliced.Plan.create AdditiveNTT.Packed.flatBasis (vars+rate) hd).toPacked
-    let scales := powers lambda positions.size
-    let positions := Vector.ofFn (fun i : Fin positions.size =>
-      (⟨positions[i.val]! % 2^(vars+rate), Nat.mod_lt _ (Nat.two_pow_pos _)⟩ : Fin (2^(vars+rate))))
-    let weight := CompStark.Pcs.induceRows hd plan 3 positions
-      (fun i c => CompStark.Pcs.mapLimb scales[i.val]! c)
-    return Array.ofFn fun i : Fin (2^vars) =>
-      (⟨BF64.Packed.read weight ⟨i.val*3, by have := i.isLt; omega⟩,
-        BF64.Packed.read weight ⟨i.val*3+1, by have := i.isLt; omega⟩,
-        BF64.Packed.read weight ⟨i.val*3+2, by have := i.isLt; omega⟩⟩ : Scalar)
-  else throw "induction exceeds the field dimension"
 
 /-- Authenticated phase payload with the announced initial zero prefix. -/
 structure Opening where

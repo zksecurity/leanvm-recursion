@@ -8,6 +8,7 @@ public import LeanVmSecurity.Prover.Bus.Table
 public import LeanVmSecurity.Prover.Bus.Honest
 public import LeanVmSecurity.Prover.Keccak.Native
 public import CompStark.Pcs.BasisColumnPrepared
+public import CompStark.Pcs.DirectSums
 
 /-! Factored point and ring weights and projected production lane sumchecks. -/
 @[expose] public section
