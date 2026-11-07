@@ -448,12 +448,12 @@ def ternaryBinary : ByteArray := ⟨Array.ofFn fun q : Fin 81 =>
 
 /-- Fill a contiguous ternary row with machine-indexed scalar loop state. -/
 def mixedRow (state : Array UInt64) (groups offset : USize) (bits : UInt64)
-    (lo hi target : USize) (binary : Bool) (j : USize) (out : FixedWords (81*1600)) : FixedWords (81*1600) :=
+    (lo hi target : USize) (binary : Bool) (j : USize) (out : FixedDWords (81*1600)) : FixedDWords (81*1600) :=
   if _h : j < 1600 then
     let value := if binary then
-      (state[(j*groups+offset).toNat]! >>> bits) &&& 65535
-    else readUWord out (lo+j) ^^^ readUWord out (hi+j)
-    mixedRow state groups offset bits lo hi target binary (j+1) (writeUWord out (target+j) value)
+      ((state[(j*groups+offset).toNat]! >>> bits) &&& 65535).toUInt32
+    else readUDWord out (lo+j) ^^^ readUDWord out (hi+j)
+    mixedRow state groups offset bits lo hi target binary (j+1) (writeUDWord out (target+j) value)
   else out
 termination_by 1600-j.toNat
 decreasing_by
@@ -467,8 +467,8 @@ decreasing_by
   omega
 
 /-- Raw sixteen-bit assignments on the four-coordinate ternary tensor. -/
-def mixedEmbeddings (state : Array UInt64) (groups base : Nat) : FixedWords (81*1600) := Id.run do
-  let mut out := zeroWords (81*1600)
+def mixedEmbeddings (state : Array UInt64) (groups base : Nat) : FixedDWords (81*1600) := Id.run do
+  let mut out := zeroDWords (81*1600)
   for q in [:81] do
     let (lo,hi) := ternaryPlan[q]!
     let b := base+lo
@@ -668,20 +668,20 @@ theorem tensorWordIndex (q : Nat) (hq : q < 81) (width : Fin 1601)
   nlinarith
 
 /-- Load a ternary tensor coordinate with its bounds proved outside the native read. -/
-@[inline] def tensorWord (mixed : FixedWords (81*1600)) (q : USize) (hq : q.toNat < 81)
+@[inline] def tensorWord (mixed : FixedDWords (81*1600)) (q : USize) (hq : q.toNat < 81)
     (j : USize) (hj : j.toNat < 1600) : UInt64 :=
-  getUWord mixed (1600*q+j) (by
+  (getUDWord mixed (1600*q+j) (by
     have hn : USize.ofNat 1600 = 1600 := by
       apply USize.toNat_inj.mp
       rw [USize.toNat_ofNat_of_lt' (lt_of_lt_of_le (by decide) USize.le_size)]
       exact (USize.toNat_ofNat_of_lt (lt_of_lt_of_le (by decide) USize.le_size)).symm
-    simpa only [Nat.toUSize, USize.ofNat_toNat, hn] using tensorWordIndex q.toNat hq ⟨1600,by decide⟩ j hj)
+    simpa only [Nat.toUSize, USize.ofNat_toNat, hn] using tensorWordIndex q.toNat hq ⟨1600,by decide⟩ j hj)).toUInt64
 
 /-- The native tensor read equals its checked row-major buffer coordinate. -/
-theorem tensorWord_eq (mixed : FixedWords (81*1600)) (q : USize) (hq : q.toNat < 81)
+theorem tensorWord_eq (mixed : FixedDWords (81*1600)) (q : USize) (hq : q.toNat < 81)
     (j : USize) (hj : j.toNat < 1600) :
-    tensorWord mixed q hq j hj = readUWord mixed (1600*q+j) :=
-  getUWord_eq_readUWord mixed _ _
+    tensorWord mixed q hq j hj = (readUDWord mixed (1600*q+j)).toUInt64 :=
+  congrArg UInt32.toUInt64 (getUDWord_eq_readUDWord mixed _ _)
 
 /-- Accumulate one extension coordinate with proved in-bounds scalar loads and stores. -/
 @[inline] def accumulateTensor (q : USize) (hq : q.toNat < 81) (out : FixedWords 243)
@@ -704,7 +704,7 @@ theorem accumulateTensor_eq (q : USize) (hq : q.toNat < 81) (out : FixedWords 24
   rw [getUWord_eq_readUWord]
 
 /-- Accumulate all ternary products of one position using only word products and prepared linear maps. -/
-def earlyPosition (maps : FixedWords (1600*6*256*3)) (mixed : FixedWords (81*1600))
+def earlyPosition (maps : FixedWords (1600*6*256*3)) (mixed : FixedDWords (81*1600))
     (products : RmfeProducts) (j1 j2 : USize)
     (hj1 : j1.toNat < 1600) (hj2 : j2.toNat < 1600) (base : USize) (hb : base.toNat ≤ 7372800-4608) (q : USize) (out : FixedWords 243) : FixedWords 243 :=
   if hq : q < 81 then

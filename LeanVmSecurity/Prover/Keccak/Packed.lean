@@ -45,6 +45,56 @@ abbrev FixedWords (n : Nat) := {a : ByteArray // a.size = 8*n ∧ n < 2^29}
 def zeroWords (n : Nat) (small : n < 2^29 := by omega) : FixedWords n :=
   ⟨zeroBytes (8*n), zeroBytes_size _, small⟩
 
+/-- A fixed buffer of little-endian 32-bit Boolean assignments. -/
+abbrev FixedDWords (n : Nat) := {a : ByteArray // a.size = 4*n ∧ n < 2^30}
+
+/-- Allocate a fixed contiguous assignment buffer. -/
+def zeroDWords (n : Nat) (small : n < 2^30 := by omega) : FixedDWords n :=
+  ⟨zeroBytes (4*n),zeroBytes_size _,small⟩
+
+/-- A proved assignment coordinate has its exact machine byte offset. -/
+theorem dwordOffset (a : FixedDWords n) (i : USize) (hi : i < n.toUSize) :
+    (4*i).toNat = 4*i.toNat := by
+  have hn : n < USize.size := lt_of_lt_of_le (lt_trans a.property.2 (by decide)) USize.le_size
+  have hi : i.toNat < n := by
+    simpa only [USize.lt_iff_toNat_lt,Nat.toUSize,USize.toNat_ofNat_of_lt' hn] using hi
+  have h4 : (4 : USize).toNat = 4 := USize.toNat_ofNat_of_lt (lt_of_lt_of_le (by decide) USize.le_size)
+  rw [USize.toNat_mul,h4]
+  change (4*i.toNat)%USize.size = 4*i.toNat
+  exact Nat.mod_eq_of_lt (by have := a.property.2; have := USize.le_size; omega)
+
+/-- Load one 32-bit assignment with an erased machine bounds proof. -/
+@[inline] def getUDWord (a : FixedDWords n) (i : USize) (hi : i < n.toUSize) : UInt32 :=
+  a.val.ugetUInt32LE (4*i) (by
+    rw [dwordOffset a i hi,a.property.1]
+    have hn : n < USize.size := lt_of_lt_of_le (lt_trans a.property.2 (by decide)) USize.le_size
+    have : i.toNat < n := by
+      simpa only [USize.lt_iff_toNat_lt,Nat.toUSize,USize.toNat_ofNat_of_lt' hn] using hi
+    omega)
+
+/-- Read a checked assignment coordinate, returning zero outside the buffer. -/
+@[inline] def readUDWord (a : FixedDWords n) (i : USize) : UInt32 :=
+  if hi : i < n.toUSize then getUDWord a i hi else 0
+
+/-- A proved assignment read is the checked read at the same coordinate. -/
+theorem getUDWord_eq_readUDWord (a : FixedDWords n) (i : USize) (hi : i < n.toUSize) :
+    getUDWord a i hi = readUDWord a i := by
+  rw [readUDWord,dite_eq_left hi]
+
+/-- Store an assignment with an erased bounds proof and unique buffer ownership. -/
+@[inline] def setUDWord (a : FixedDWords n) (i : USize) (hi : i < n.toUSize) (v : UInt32) : FixedDWords n :=
+  let bytes := a.val.usetUInt32LE (4*i) v (by
+    rw [dwordOffset a i hi,a.property.1]
+    have hn : n < USize.size := lt_of_lt_of_le (lt_trans a.property.2 (by decide)) USize.le_size
+    have : i.toNat < n := by
+      simpa only [USize.lt_iff_toNat_lt,Nat.toUSize,USize.toNat_ofNat_of_lt' hn] using hi
+    omega)
+  ⟨bytes,by simp only [bytes,ByteArray.usetUInt32LE,ByteArray.size_setUInt32LE!,a.property.1],a.property.2⟩
+
+/-- Update a checked assignment coordinate. -/
+@[inline] def writeUDWord (a : FixedDWords n) (i : USize) (v : UInt32) : FixedDWords n :=
+  if hi : i < n.toUSize then setUDWord a i hi v else a
+
 /-- Machine byte offsets do not wrap for a word in a fixed buffer. -/
 theorem wordOffsets (a : FixedWords n) (i : USize) (hi : i < n.toUSize) :
     (8*i).toNat = 8*i.toNat ∧ (8*i+4).toNat = 8*i.toNat+4 := by

@@ -182,3 +182,16 @@ Equality-table expansion computes the high block with one product per source ele
 | Beta batching | 168,149,042 | 168,172,249 |
 | Openings | 403,283,201 | 807,012,148 |
 | Total | 4,350,043,756 | 10,863,660,756 |
+
+The ternary assignment tensor uses packed 32-bit cells for its sixteen-bit assignments. Loads and stores use one existing 32-bit ByteArray accessor. `getUDWord_eq_getUInt32LE`, `setUDWord_val` and `getUDWord_setUDWord` prove the complete storage operations; `mixedRow_refines` and `mixedEmbeddings_refines` prove preservation of the polynomial bits through every row and the complete tensor construction. The [compact-tensor phase counters](keccak-gkr-phases-dword-tensor.json) retain byte identity on both fixtures. Tensor instructions fall by 3.03%; total instruction ratios are 14.86× active and 13.55× heavy Rust.
+
+| Phase | Active instructions | Heavy instructions |
+| --- | ---: | ---: |
+| Setup | 29,720,002 | 112,545,973 |
+| RMFE | 232,029,205 | 821,814,260 |
+| Products | 560,523,003 | 2,225,647,519 |
+| Pack rounds | 2,390,278,087 | 6,054,057,998 |
+| Position rounds | 530,650,211 | 530,713,561 |
+| Beta batching | 168,149,036 | 168,170,809 |
+| Openings | 403,283,284 | 807,011,927 |
+| Total | 4,331,278,539 | 10,788,713,131 |

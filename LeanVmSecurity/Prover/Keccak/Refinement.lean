@@ -1013,4 +1013,104 @@ theorem outputWords_toField (committed : Array UInt64) (point : Array W)
   exact mul_comm _ _
 
 
+/-- Packed 32-bit assignments preserve the low polynomial bits of a word-width tensor. -/
+def DWordRefines (a : FixedDWords n) (b : FixedWords n) : Prop :=
+  ∀ i, readUDWord a i = (readUWord b i).toUInt32
+
+/-- Storing an assignment preserves the pointwise refinement of the entire tensor buffer. -/
+theorem writeUDWord_refines (a : FixedDWords n) (b : FixedWords n) (h : DWordRefines a b)
+    (i : USize) (v : UInt64) :
+    DWordRefines (writeUDWord a i v.toUInt32) (writeUWord b i v) := by
+  by_cases hi : i < n.toUSize
+  · simp only [writeUDWord,writeUWord,hi,dite_eq_left]
+    intro j
+    by_cases hj : j < n.toUSize
+    · rw [← getUDWord_eq_readUDWord _ j hj,← getUWord_eq_readUWord _ j hj,
+        getUDWord_setUDWord,getUWord_setUWord]
+      by_cases he : i = j
+      · rw [ite_eq_left he,ite_eq_left he]
+      · rw [ite_eq_right he,ite_eq_right he]
+        simpa only [getUDWord_eq_readUDWord,getUWord_eq_readUWord] using h j
+    · simp only [readUDWord,readUWord,hj]
+      rfl
+  · simp only [writeUDWord,writeUWord,hi]
+    exact h
+
+/-- Word-width interpretation of one complete ternary-assignment row. -/
+def mixedRowReference (state : Array UInt64) (groups offset : USize) (bits : UInt64)
+    (lo hi target : USize) (binary : Bool) (j : USize) (out : FixedWords (81*1600)) : FixedWords (81*1600) :=
+  if _h : j < 1600 then
+    let value := if binary then
+      (state[(j*groups+offset).toNat]! >>> bits) &&& 65535
+    else readUWord out (lo+j) ^^^ readUWord out (hi+j)
+    mixedRowReference state groups offset bits lo hi target binary (j+1) (writeUWord out (target+j) value)
+  else out
+termination_by 1600-j.toNat
+decreasing_by
+  have hj : j.toNat < 1600 := by simpa only [USize.lt_iff_toNat_lt, USize.toNat_ofNat_of_lt (lt_of_lt_of_le (by decide : 1600 < 2^32) USize.le_size)] using _h
+  rw [USize.toNat_add]
+  have hs := USize.le_size
+  have hn : (1 : USize).toNat = 1 := USize.toNat_ofNat_of_lt (lt_of_lt_of_le (by decide) USize.le_size)
+  rw [hn]
+  change 1600-((j.toNat+1)%USize.size) < 1600-j.toNat
+  rw [Nat.mod_eq_of_lt (by omega)]
+  omega
+
+/-- The complete compact ternary-row loop preserves the polynomial bits of the word-width loop. -/
+theorem mixedRow_refines (state : Array UInt64) (groups offset : USize) (bits : UInt64)
+    (lo hi target : USize) (binary : Bool) (j : USize)
+    (a : FixedDWords (81*1600)) (b : FixedWords (81*1600)) (h : DWordRefines a b) :
+    DWordRefines (mixedRow state groups offset bits lo hi target binary j a)
+      (mixedRowReference state groups offset bits lo hi target binary j b) := by
+  rw [mixedRow,mixedRowReference]
+  split
+  · rename_i _hj
+    apply mixedRow_refines
+    have hv : (if binary then ((state[(j*groups+offset).toNat]! >>> bits) &&& 65535).toUInt32
+        else readUDWord a (lo+j) ^^^ readUDWord a (hi+j)) =
+        (if binary then (state[(j*groups+offset).toNat]! >>> bits) &&& 65535
+        else readUWord b (lo+j) ^^^ readUWord b (hi+j)).toUInt32 := by
+      cases binary <;> simp only [Bool.false_eq_true,ite_false,ite_true,h (lo+j),h (hi+j),UInt64.toUInt32_xor]
+    rw [hv]
+    exact writeUDWord_refines a b h _ _
+  · exact h
+termination_by 1600-j.toNat
+decreasing_by
+  have _hj : j.toNat < 1600 := by
+    simpa only [USize.lt_iff_toNat_lt,USize.toNat_ofNat_of_lt (lt_of_lt_of_le (by decide : 1600 < 2^32) USize.le_size)] using (show j < 1600 by assumption)
+  rw [USize.toNat_add,USize.toNat_one]
+  change 1600-((j.toNat+1)%USize.size) < 1600-j.toNat
+  rw [Nat.mod_eq_of_lt (by have := USize.le_size; omega)]
+  omega
+
+/-- Zero-filled compact and word-width tensors represent the same polynomial assignments. -/
+theorem zeroDWords_refines (n : Nat) (hn : n < 2^29) :
+    DWordRefines (zeroDWords n (lt_trans hn (by decide))) (zeroWords n hn) := by
+  intro i
+  by_cases hi : i < n.toUSize
+  · rw [← getUDWord_eq_readUDWord _ i hi,← getUWord_eq_readUWord _ i hi,
+      getUDWord_zeroDWords,getUWord_zeroWords]
+    rfl
+  · simp only [readUDWord,readUWord,hi]
+    rfl
+
+/-- Word-width interpretation of the complete four-coordinate ternary tensor. -/
+def mixedEmbeddingsReference (state : Array UInt64) (groups base : Nat) : FixedWords (81*1600) := Id.run do
+  let mut out := zeroWords (81*1600)
+  for q in [:81] do
+    let (lo,hi) := ternaryPlan[q]!
+    let b := base+lo
+    out := mixedRowReference state groups.toUSize (b/4).toUSize (16*(b%4)).toUInt64
+      (1600*lo).toUSize (1600*hi).toUSize (1600*q).toUSize (hi==81) 0 out
+  return out
+
+/-- The compact production tensor preserves every polynomial assignment of the word-width tensor. -/
+theorem mixedEmbeddings_refines (state : Array UInt64) (groups base : Nat) :
+    DWordRefines (mixedEmbeddings state groups base) (mixedEmbeddingsReference state groups base) := by
+  simp only [mixedEmbeddings,mixedEmbeddingsReference,Std.Legacy.Range.forIn_eq_forIn_range',
+    List.forIn_pure_yield_eq_foldl,pure_bind,Id.run_pure]
+  apply List.foldl_rel (r := DWordRefines) (zeroDWords_refines _ (by decide))
+  intro q _ a b h
+  exact mixedRow_refines _ _ _ _ _ _ _ _ _ a b h
+
 end LeanVmSecurity.Prover.Keccak

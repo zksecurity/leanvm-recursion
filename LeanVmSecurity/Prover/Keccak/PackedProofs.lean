@@ -147,6 +147,34 @@ theorem foldPacked_toArray (table : PackedE) (width : Nat) (r : WordExt3) :
     have index : (2*(i/width)+1)*width+i%width = 2*(i/width)*width+i%width+width := by ring
     rw [index, PackedE.get_toArray _ _ low, PackedE.get_toArray _ _ high]
 
+/-- A machine assignment read is the exact natural-coordinate little-endian load. -/
+theorem getUDWord_eq_getUInt32LE (a : FixedDWords n) (i : USize) (hi : i < n.toUSize) :
+    getUDWord a i hi = a.val.getUInt32LE! (4*i.toNat) := by
+  simp only [getUDWord,ByteArray.ugetUInt32LE,dwordOffset a i hi]
+
+/-- A machine assignment store changes exactly its four natural-coordinate bytes. -/
+theorem setUDWord_val (a : FixedDWords n) (i : USize) (hi : i < n.toUSize) (v : UInt32) :
+    (setUDWord a i hi v).val = a.val.setUInt32LE! (4*i.toNat) v := by
+  simp only [setUDWord,ByteArray.usetUInt32LE,dwordOffset a i hi]
+
+/-- Updating a 32-bit assignment preserves every other complete assignment. -/
+theorem getUDWord_setUDWord (a : FixedDWords n) (i j : USize)
+    (hi : i < n.toUSize) (hj : j < n.toUSize) (v : UInt32) :
+    getUDWord (setUDWord a i hi v) j hj = if i = j then v else getUDWord a j hj := by
+  rw [getUDWord_eq_getUInt32LE,setUDWord_val,getUDWord_eq_getUInt32LE]
+  have hn : n < USize.size := lt_of_lt_of_le (lt_trans a.property.2 (by decide)) USize.le_size
+  have hb : 4*j.toNat+4 ≤ a.val.size := by
+    have hj' : j.toNat < n := by
+      simpa only [USize.lt_iff_toNat_lt,Nat.toUSize,USize.toNat_ofNat_of_lt' hn] using hj
+    rw [a.property.1]
+    omega
+  by_cases he : i = j
+  · subst j
+    rw [ite_eq_left rfl,ByteArray.getUInt32LE!_setUInt32LE!_self _ _ _ hb]
+  · rw [ite_eq_right he,ByteArray.getUInt32LE!_setUInt32LE!_of_disjoint _ _ _ _ hb]
+    have hne : i.toNat ≠ j.toNat := fun h => he (USize.toNat_inj.mp h)
+    omega
+
 /-- View a fixed machine buffer as the certified natural-coordinate buffer. -/
 def FixedWords.toBuffer (a : FixedWords n) : Packed.Buffer n :=
   ⟨⟨n, a.val, a.property.1⟩, rfl⟩
@@ -214,6 +242,21 @@ theorem getUWord_zeroWords (n : Nat) (hn : n < 2^29) (i : USize) (hi : i < n.toU
     zeroBytes_get _ _ (show 8*i.toNat+4+1 < 8*n by omega),
     zeroBytes_get _ _ (show 8*i.toNat+4+2 < 8*n by omega),
     zeroBytes_get _ _ (show 8*i.toNat+4+3 < 8*n by omega)]
+  rfl
+
+/-- Every in-bounds 32-bit assignment of an empty tensor is zero. -/
+theorem getUDWord_zeroDWords (n : Nat) (hn : n < 2^30) (i : USize) (hi : i < n.toUSize) :
+    getUDWord (zeroDWords n hn) i hi = 0 := by
+  have hn' : n < USize.size := lt_of_lt_of_le (lt_trans hn (by decide)) USize.le_size
+  have hi' : i.toNat < n := by
+    simpa only [USize.lt_iff_toNat_lt,Nat.toUSize,USize.toNat_ofNat_of_lt' hn'] using hi
+  rw [getUDWord_eq_getUInt32LE]
+  simp only [zeroDWords,ByteArray.getUInt32LE!,zeroBytes_size,
+    show 4*i.toNat+4 ≤ 4*n by omega,ite_true,
+    zeroBytes_get _ _ (show 4*i.toNat < 4*n by omega),
+    zeroBytes_get _ _ (show 4*i.toNat+1 < 4*n by omega),
+    zeroBytes_get _ _ (show 4*i.toNat+2 < 4*n by omega),
+    zeroBytes_get _ _ (show 4*i.toNat+3 < 4*n by omega)]
   rfl
 
 end LeanVmSecurity.Prover.Keccak
