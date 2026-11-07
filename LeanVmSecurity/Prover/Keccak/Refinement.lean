@@ -601,11 +601,45 @@ theorem packRowEndpoints_eq (table : PackedE) (weights constants : Array W) (row
   · rfl
 termination_by 1600-j
 
+/-- The machine-indexed tail row is exactly the complete endpoint accumulator. -/
+theorem packRowEndpointsNative_eq (table : PackedE) (weights constants : Array W) (row : Nat)
+    (bound : 3200*row+3200 ≤ table.size) (j : USize)
+    (z0 z1 z2 i0 i1 i2 : UInt64) :
+    packRowEndpointsNative table weights constants row bound j z0 z1 z2 i0 i1 i2 =
+      packRowEndpoints table weights constants row j.toNat z0 z1 z2 i0 i1 i2 := by
+  rw [packRowEndpointsNative,packRowEndpoints]
+  have hn : (1600 : USize).toNat = 1600 :=
+    USize.toNat_ofNat_of_lt (lt_of_lt_of_le (by decide) USize.le_size)
+  by_cases hj : j.toNat < 1600
+  · have hj' : j < 1600 := by simpa only [USize.lt_iff_toNat_lt,hn] using hj
+    rw [dite_eq_left hj',dite_eq_left hj]
+    simp only [packShifts,Array.uget,Array.getElem_ofFn]
+    have hs (k : Nat) : shift j.toNat k < 1600 := (Gkr.along ⟨j.toNat,hj⟩ k).isLt
+    have h0 : 3200*row+shift j.toNat 1 < table.size := by have := hs 1; omega
+    have h1 : 3200*row+1600+shift j.toNat 1 < table.size := by have := hs 1; omega
+    have h2 : 3200*row+shift j.toNat 2 < table.size := by have := hs 2; omega
+    have h3 : 3200*row+1600+shift j.toNat 2 < table.size := by have := hs 2; omega
+    simp only [PackedE.get,h0,h1,h2,h3,dite_eq_left]
+    rw [packRowEndpointsNative_eq]
+    have next : (j+1).toNat = j.toNat+1 := by
+      rw [USize.toNat_add,USize.toNat_one]
+      change (j.toNat+1)%USize.size = j.toNat+1
+      rw [Nat.mod_eq_of_lt (by have := USize.le_size; omega)]
+    rw [next]
+  · have hj' : ¬j < 1600 := by simpa only [USize.lt_iff_toNat_lt,hn] using hj
+    rw [dite_eq_right hj',dite_eq_right hj]
+termination_by 1600-j.toNat
+decreasing_by
+  rw [USize.toNat_add,USize.toNat_one]
+  change 1600-((j.toNat+1)%USize.size) < 1600-j.toNat
+  rw [Nat.mod_eq_of_lt (by have := USize.le_size; omega)]
+  omega
+
 /-- The complete endpoint loop is the projection of the full coefficient loop. -/
 theorem packEndpoints_eq (table : PackedE) (weights constants eq : Array W) :
     packEndpoints table weights constants eq =
       ((packRound table weights constants eq)[0]!, (packRound table weights constants eq)[2]!) := by
-  simp only [packEndpoints, packRound, Std.Legacy.Range.forIn_eq_forIn_range',
+  simp only [packEndpoints, packRowEndpointsNative_eq, forIn'_eq_forIn, packRound, Std.Legacy.Range.forIn_eq_forIn_range',
     List.forIn_pure_yield_eq_foldl, pure_bind, Id.run_pure]
   let full (acc : W × W × W) (row : Nat) :=
     let cs := packRow table weights constants row 0 0 0 0 0 0 0 0 0 0

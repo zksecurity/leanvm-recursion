@@ -824,6 +824,43 @@ def packRowEndpoints (table : PackedE) (weights constants : Array W) (row j : Na
   else (⟨⟨z0⟩,⟨z1⟩,⟨z2⟩⟩, ⟨⟨i0⟩,⟨i1⟩,⟨i2⟩⟩)
 termination_by 1600-j
 
+/-- Materialized chi shifts for the tail's two nonlinear inputs. -/
+def packShifts (k : Nat) : Array Nat := Array.ofFn fun j : Fin 1600 => shift j.val k
+
+/-- Machine-indexed endpoint accumulation with all packed reads proved in bounds. -/
+def packRowEndpointsNative (table : PackedE) (weights constants : Array W) (row : Nat)
+    (bound : 3200*row+3200 ≤ table.size) (j : USize)
+    (z0 z1 z2 i0 i1 i2 : UInt64) : W × W :=
+  if hj : j < 1600 then
+    have hj' : j.toNat < 1600 := by
+      simpa only [USize.lt_iff_toNat_lt, USize.toNat_ofNat_of_lt (lt_of_lt_of_le (by decide : 1600 < 2^32) USize.le_size)] using hj
+    let j1 := (packShifts 1).uget j (by simpa only [packShifts,Array.size_ofFn] using hj')
+    let j2 := (packShifts 2).uget j (by simpa only [packShifts,Array.size_ofFn] using hj')
+    have hs (k : Nat) : ((packShifts k).uget j (by simpa only [packShifts,Array.size_ofFn] using hj')) < 1600 := by
+      have h := (Gkr.along ⟨j.toNat,hj'⟩ k).isLt
+      change shift j.toNat k < 1600 at h
+      simpa only [packShifts,Array.uget,Array.getElem_ofFn] using h
+    let b := WordExt3.read table.data ⟨3200*row+j1, by have := hs 1; omega⟩
+    let db := WordExt3.add b (WordExt3.read table.data ⟨3200*row+1600+j1, by have := hs 1; omega⟩)
+    let c := WordExt3.read table.data ⟨3200*row+j2, by have := hs 2; omega⟩
+    let dc := WordExt3.add c (WordExt3.read table.data ⟨3200*row+1600+j2, by have := hs 2; omega⟩)
+    let q0 := WordExt3.add (WordExt3.mul weights[j.toNat]! b) constants[j.toNat]!
+    let q1 := WordExt3.mul weights[j.toNat]! db
+    let p0 := WordExt3.mul q0 c
+    let p2 := WordExt3.mul q1 dc
+    packRowEndpointsNative table weights constants row bound (j+1)
+      (z0 ^^^ p0.c0.val) (z1 ^^^ p0.c1.val) (z2 ^^^ p0.c2.val)
+      (i0 ^^^ p2.c0.val) (i1 ^^^ p2.c1.val) (i2 ^^^ p2.c2.val)
+  else (⟨⟨z0⟩,⟨z1⟩,⟨z2⟩⟩, ⟨⟨i0⟩,⟨i1⟩,⟨i2⟩⟩)
+termination_by 1600-j.toNat
+decreasing_by
+  have _hj' : j.toNat < 1600 := by
+    simpa only [USize.lt_iff_toNat_lt, USize.toNat_ofNat_of_lt (lt_of_lt_of_le (by decide : 1600 < 2^32) USize.le_size)] using hj
+  rw [USize.toNat_add,USize.toNat_one]
+  change 1600-((j.toNat+1)%USize.size) < 1600-j.toNat
+  rw [Nat.mod_eq_of_lt (by have := USize.le_size; omega)]
+  omega
+
 /-- Quadratic cofactor of the pack summand, summed over the remaining rows. -/
 def packRound (table : PackedE) (weights constants eq : Array W) : Array W := Id.run do
   let mut h0 := lane 0
@@ -840,8 +877,12 @@ def packRound (table : PackedE) (weights constants eq : Array W) : Array W := Id
 def packEndpoints (table : PackedE) (weights constants eq : Array W) : W × W := Id.run do
   let mut zero := lane 0
   let mut infinity := lane 0
-  for row in [:table.size/3200] do
-    let cs := packRowEndpoints table weights constants row 0 0 0 0 0 0 0
+  for hr : row in [:table.size/3200] do
+    have bound : 3200*row+3200 ≤ table.size := by
+      have hr : row < table.size/3200 := hr.upper
+      have := Nat.div_mul_le_self table.size 3200
+      omega
+    let cs := packRowEndpointsNative table weights constants row bound 0 0 0 0 0 0 0
     zero := WordExt3.add zero (WordExt3.mul eq[row]! cs.1)
     infinity := WordExt3.add infinity (WordExt3.mul eq[row]! cs.2)
   return (zero,infinity)

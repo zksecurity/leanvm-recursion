@@ -156,3 +156,16 @@ The position kernel accumulates only transmitted coefficients 0, 2 and 3, using 
 | Total | 4,438,136,629 | 11,072,500,627 |
 
 `honestCofactorPolynomial_eq` and `firstHonestPolynomial_eq` identify bounded-degree honest polynomials from their evaluations. `SpecificationHonest.eq_specificationTranscript` identifies an entire honest transcript with `specificationTranscript` at its retained challenges, including the recursively propagated layer claims and both openings. `prove_layers_size` supplies the actual production prover's twelve-layer shape to `nativeTranscript`. `sliceBit_wordBits`, `lane_toField`, `outputWords_get` and `outputWords_toField` connect native committed-word folding to the protocol's multilinear word opening. The native product/tensor invariants, complete layer propagation, and quadratic-opening message refinements are still required to establish native honesty and transfer completeness.
+
+The endpoint kernel uses machine loop coordinates, materialized chi shifts and proved in-bounds packed reads. `packRowEndpointsNative_eq` identifies the actual native loop with the complete endpoint accumulator. The [machine-endpoint phase counters](keccak-gkr-phases-machine-endpoints.json) retain byte conformance on both fixtures. Tail coefficient instructions fall by 5.90% active and 6.31% heavy; total instruction ratios are 15.14× and 13.74× Rust.
+
+| Phase | Active instructions | Heavy instructions |
+| --- | ---: | ---: |
+| Setup | 30,969,867 | 117,381,190 |
+| RMFE | 232,439,971 | 822,157,808 |
+| Products | 562,228,218 | 2,232,473,913 |
+| Pack rounds | 2,411,093,541 | 6,136,364,714 |
+| Position rounds | 530,665,793 | 530,715,676 |
+| Beta batching | 224,967,390 | 225,007,472 |
+| Openings | 403,380,128 | 807,321,403 |
+| Total | 4,412,386,417 | 10,940,747,169 |
