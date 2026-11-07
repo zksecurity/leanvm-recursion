@@ -113,3 +113,18 @@ The product kernel retains each pack’s weighted coefficient buffer. The early 
 | Beta batching | 224,985,151 | 225,004,291 |
 | Openings | 409,816,496 | 813,741,061 |
 | Total | 4,940,886,907 | 12,076,011,459 |
+
+The tail pack kernel accumulates only the constant and leading coefficients, using four extension products per row position. It recovers the linear coefficient from the running equality-weighted claim. A zero entering equality coordinate uses the complete three-coefficient kernel. `packRow_eval` and `packRound_eval` prove evaluation of the actual full native accumulators; `packRowEndpoints_eq` and `packEndpoints_eq` prove the endpoint accumulators equal their full-kernel projections. `packRoundFromClaim_eq` proves exact reconstruction under the running sumcheck invariant, including zero coordinates. The invariant’s propagation through the complete native layer remains part of the unfinished transcript refinement.
+
+[Endpoint phase counters](keccak-gkr-phases-endpoints.json) use the consolidated CompPoly `9e0e342` and CompStark `9dd2738e` pins. These diagnostic totals are 15.86× and 14.14× the preceding single-thread Rust medians.
+
+| Phase | Active instructions | Heavy instructions |
+| --- | ---: | ---: |
+| Setup | 30,969,884 | 117,381,185 |
+| RMFE | 232,431,775 | 822,173,319 |
+| Products | 562,221,177 | 2,232,436,715 |
+| Pack rounds | 2,436,848,818 | 6,268,648,035 |
+| Position rounds | 708,511,221 | 708,573,518 |
+| Beta batching | 224,963,211 | 225,013,463 |
+| Openings | 409,816,156 | 813,761,700 |
+| Total | 4,622,402,791 | 11,256,763,558 |

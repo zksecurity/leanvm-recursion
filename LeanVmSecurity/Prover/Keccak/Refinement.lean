@@ -488,4 +488,183 @@ theorem productPayload_get (state : Array UInt64) (groups offset : USize) (bits 
     rw [ite_eq_right (by omega)]
 termination_by 1600-start
 
+/-- Evaluation of the three native cofactor coefficients. -/
+def RowCoefficients.eval (cs : RowCoefficients) (r : W) : W :=
+  cs.zero+r*(cs.linear+r*cs.infinity)
+
+/-- A retained pair of rows contributes one weighted product of affine factors. -/
+def packCell (table : PackedE) (weights constants : Array W) (row j : Nat) (r : W) : W :=
+  (weights[j]! * line (table.get (3200*row+shift j 1))
+    (table.get (3200*row+1600+shift j 1)) r + constants[j]!) *
+  line (table.get (3200*row+shift j 2)) (table.get (3200*row+1600+shift j 2)) r
+
+/-- Native cofactor accumulation evaluates to the complete sum of row contributions. -/
+theorem packRow_eval (table : PackedE) (weights constants : Array W) (row j : Nat)
+    (z0 z1 z2 l0 l1 l2 i0 i1 i2 : UInt64) (r : W) :
+    (packRow table weights constants row j z0 z1 z2 l0 l1 l2 i0 i1 i2).eval r =
+      (⟨⟨z0⟩,⟨z1⟩,⟨z2⟩⟩ : W)+r*((⟨⟨l0⟩,⟨l1⟩,⟨l2⟩⟩ : W)+r*(⟨⟨i0⟩,⟨i1⟩,⟨i2⟩⟩ : W)) +
+      ∑ k ∈ Finset.range (1600-j), packCell table weights constants row (j+k) r := by
+  rw [packRow]
+  split
+  · rename_i hj
+    rw [packRow_eval]
+    have hn : 1600-j = (1600-(j+1))+1 := by omega
+    rw [hn, Finset.sum_range_succ']
+    simp only [Nat.add_zero]
+    have hsum : (∑ k ∈ Finset.range (1600-(j+1)), packCell table weights constants row (j+1+k) r) =
+        ∑ k ∈ Finset.range (1600-(j+1)), packCell table weights constants row (j+(k+1)) r := by
+      apply Finset.sum_congr rfl
+      intro k _
+      congr 1
+      omega
+    rw [hsum]
+    let b := table.get (3200*row+shift j 1)
+    let db := b+table.get (3200*row+1600+shift j 1)
+    let c := table.get (3200*row+shift j 2)
+    let dc := c+table.get (3200*row+1600+shift j 2)
+    let w := weights[j]!
+    let a := constants[j]!
+    let q0 := w*b+a
+    let q1 := w*db
+    let p0 := q0*c
+    let p2 := q1*dc
+    let p1 := (q0+q1)*(c+dc)+(p0+p2)
+    let z : W := ⟨⟨z0⟩,⟨z1⟩,⟨z2⟩⟩
+    let l : W := ⟨⟨l0⟩,⟨l1⟩,⟨l2⟩⟩
+    let i : W := ⟨⟨i0⟩,⟨i1⟩,⟨i2⟩⟩
+    let rest := ∑ k ∈ Finset.range (1600-(j+1)), packCell table weights constants row (j+(k+1)) r
+    change (z+p0)+r*((l+p1)+r*(i+p2))+rest =
+      z+r*(l+r*i)+(rest+(w*(b+r*db)+a)*(c+r*dc))
+    dsimp only [p0,p1,p2,q0,q1]
+    ring_nf
+    have htwo : (2 : W) = 0 := CharP.cast_eq_zero W 2
+    simp only [htwo, mul_zero, add_zero]
+  · rename_i hj
+    have hn : 1600-j = 0 := by omega
+    simp only [RowCoefficients.eval, hn, Finset.range_zero, Finset.sum_empty, add_zero]
+termination_by 1600-j
+/-- The three native coefficients evaluate to the weighted sum of row cofactors. -/
+theorem packRound_eval (table : PackedE) (weights constants eq : Array W) (r : W) :
+    LeanVmSecurity.Keccak.Gkr.polyEval (fun i : Fin 3 => (packRound table weights constants eq)[i.val]!) r =
+      ∑ row ∈ Finset.range (table.size/3200), eq[row]! *
+        (packRow table weights constants row 0 0 0 0 0 0 0 0 0 0).eval r := by
+  simp only [packRound, Std.Legacy.Range.forIn_eq_forIn_range', List.forIn_pure_yield_eq_foldl,
+    pure_bind, Id.run_pure]
+  simp only [Std.Legacy.Range.size, Nat.sub_zero, Nat.add_sub_cancel, Nat.div_one,
+    ← List.range_eq_range']
+  let cs (row : Nat) := packRow table weights constants row 0 0 0 0 0 0 0 0 0 0
+  let step (acc : W × W × W) (row : Nat) :=
+    (acc.1+eq[row]!*(cs row).zero, acc.2.1+eq[row]!*(cs row).linear,
+      acc.2.2+eq[row]!*(cs row).infinity)
+  let ev (acc : W × W × W) := acc.1+r*(acc.2.1+r*acc.2.2)
+  have heval (a b c : W) : LeanVmSecurity.Keccak.Gkr.polyEval
+      (fun i : Fin 3 => (#[a,b,c])[i.val]!) r = a+r*(b+r*c) := by
+    simp only [LeanVmSecurity.Keccak.Gkr.polyEval, Fin.sum_univ_succ, Fin.sum_univ_zero]
+    norm_num
+    ring
+  rw [heval]
+  change ev ((List.range (table.size/3200)).foldl step (0,0,0)) = _
+  have hstep (acc : W × W × W) (row : Nat) :
+      ev (step acc row) = ev acc+eq[row]!*(cs row).eval r := by
+    dsimp only [ev,step,RowCoefficients.eval]
+    ring
+  have hf (xs : List Nat) (acc : W × W × W) : ev (xs.foldl step acc) =
+      ev acc+(xs.map fun row => eq[row]!*(cs row).eval r).sum := by
+    induction xs generalizing acc with
+    | nil => simp only [List.foldl_nil,List.map_nil,List.sum_nil,add_zero]
+    | cons a xs ih =>
+      rw [List.foldl_cons, ih, hstep, List.map_cons, List.sum_cons, add_assoc]
+  rw [hf]
+  change (0+r*(0+r*0)) + _ = _
+  simp only [mul_zero,add_zero,zero_add]
+  have hsum (f : Nat → W) (n : Nat) :
+      ((List.range n).map f).sum = ∑ i ∈ Finset.range n, f i := by
+    induction n with
+    | zero => rfl
+    | succ n ih =>
+      rw [List.range_succ, List.map_append, List.sum_append, List.map_singleton,
+        List.sum_singleton, Finset.sum_range_succ, ih]
+  exact hsum _ _
+
+/-- Endpoint-only accumulation preserves both corresponding full-cofactor coefficients. -/
+theorem packRowEndpoints_eq (table : PackedE) (weights constants : Array W) (row j : Nat)
+    (z0 z1 z2 i0 i1 i2 l0 l1 l2 : UInt64) :
+    packRowEndpoints table weights constants row j z0 z1 z2 i0 i1 i2 =
+      ((packRow table weights constants row j z0 z1 z2 l0 l1 l2 i0 i1 i2).zero,
+       (packRow table weights constants row j z0 z1 z2 l0 l1 l2 i0 i1 i2).infinity) := by
+  rw [packRowEndpoints,packRow]
+  split
+  · apply packRowEndpoints_eq
+  · rfl
+termination_by 1600-j
+
+/-- The complete endpoint loop is the projection of the full coefficient loop. -/
+theorem packEndpoints_eq (table : PackedE) (weights constants eq : Array W) :
+    packEndpoints table weights constants eq =
+      ((packRound table weights constants eq)[0]!, (packRound table weights constants eq)[2]!) := by
+  simp only [packEndpoints, packRound, Std.Legacy.Range.forIn_eq_forIn_range',
+    List.forIn_pure_yield_eq_foldl, pure_bind, Id.run_pure]
+  let full (acc : W × W × W) (row : Nat) :=
+    let cs := packRow table weights constants row 0 0 0 0 0 0 0 0 0 0
+    (acc.1+eq[row]!*cs.zero, acc.2.1+eq[row]!*cs.linear, acc.2.2+eq[row]!*cs.infinity)
+  let small (acc : W × W) (row : Nat) :=
+    let cs := packRowEndpoints table weights constants row 0 0 0 0 0 0 0
+    (acc.1+eq[row]!*cs.1, acc.2+eq[row]!*cs.2)
+  change (List.range' 0 [:table.size/3200].size).foldl small (0,0) =
+    (((List.range' 0 [:table.size/3200].size).foldl full (0,0,0)).1,
+      ((List.range' 0 [:table.size/3200].size).foldl full (0,0,0)).2.2)
+  apply List.foldl_hom (fun acc : W × W × W => (acc.1,acc.2.2)) (g₁ := full)
+    (g₂ := small) (init := (0,0,0))
+  intro acc row
+  dsimp only [small,full]
+  rw [packRowEndpoints_eq table weights constants row 0 0 0 0 0 0 0 0 0 0]
+
+/-- Recovering a cofactor tail is exact whenever its equality coordinate is nonzero. -/
+theorem reconstructPackLinear (a b c scale entering : W) (hne : entering ≠ 0) :
+    ((scale*a+entering*(scale*b+scale*c)+scale*a)*entering⁻¹)+scale*c = scale*b := by
+  have h : scale*a+entering*(scale*b+scale*c)+scale*a = entering*(scale*b+scale*c) := by
+    have htwo := CharTwo.add_self_eq_zero (scale*a)
+    linear_combination htwo
+  rw [h, mul_comm entering, mul_assoc, mul_inv_cancel₀ hne, mul_one]
+  have htwo := CharTwo.add_self_eq_zero (scale*c)
+  linear_combination htwo
+/-- The full pack kernel always retains all three cofactor coefficients. -/
+theorem packRound_size (table : PackedE) (weights constants eq : Array W) :
+    (packRound table weights constants eq).size = 3 := by
+  simp only [packRound, Std.Legacy.Range.forIn_eq_forIn_range',
+    List.forIn_pure_yield_eq_foldl, pure_bind, Id.run_pure]
+  rfl
+
+/-- Claim-based reconstruction preserves every scaled cofactor coefficient, including zero equality coordinates. -/
+theorem packRoundFromClaim_eq (table : PackedE) (weights constants eq : Array W)
+    (entering scale value : W)
+    (hvalue : value = scale*(packRound table weights constants eq)[0]! +
+      entering*(scale*(packRound table weights constants eq)[1]!+scale*(packRound table weights constants eq)[2]!)) :
+    packRoundFromClaim table weights constants eq entering scale value =
+      (packRound table weights constants eq).map (scale*·) := by
+  rw [packRoundFromClaim]
+  split
+  · rfl
+  · rename_i hne
+    have hne : entering ≠ 0 := hne
+    rw [packEndpoints_eq]
+    have hlinear := reconstructPackLinear (packRound table weights constants eq)[0]!
+      (packRound table weights constants eq)[1]! (packRound table weights constants eq)[2]! scale entering hne
+    rw [hvalue]
+    change #[scale*(packRound table weights constants eq)[0]!,
+      (scale*(packRound table weights constants eq)[0]! +
+        entering*(scale*(packRound table weights constants eq)[1]!+scale*(packRound table weights constants eq)[2]!) +
+        scale*(packRound table weights constants eq)[0]!)*entering⁻¹+scale*(packRound table weights constants eq)[2]!,
+      scale*(packRound table weights constants eq)[2]!] = _
+    rw [hlinear]
+    apply Array.ext
+    · simp only [Array.size_map,packRound_size]
+      rfl
+    · intro i hi _
+      have hi : i < 3 := hi
+      have hbound : i < (packRound table weights constants eq).size := by rw [packRound_size]; exact hi
+      rw [Array.getElem_map]
+      have hval := getElem!_pos (packRound table weights constants eq) i hbound
+      interval_cases i <;> exact congrArg (scale*·) hval
+
 end LeanVmSecurity.Prover.Keccak

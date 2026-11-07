@@ -788,6 +788,24 @@ def packRow (table : PackedE) (weights constants : Array W) (row j : Nat)
   else ⟨⟨⟨z0⟩,⟨z1⟩,⟨z2⟩⟩, ⟨⟨l0⟩,⟨l1⟩,⟨l2⟩⟩, ⟨⟨i0⟩,⟨i1⟩,⟨i2⟩⟩⟩
 termination_by 1600-j
 
+/-- One pack row's constant and leading coefficients, with scalar word accumulators. -/
+def packRowEndpoints (table : PackedE) (weights constants : Array W) (row j : Nat)
+    (z0 z1 z2 i0 i1 i2 : UInt64) : W × W :=
+  if _h : j < 1600 then
+    let b := table.get (3200*row+shift j 1)
+    let db := WordExt3.add b (table.get (3200*row+1600+shift j 1))
+    let c := table.get (3200*row+shift j 2)
+    let dc := WordExt3.add c (table.get (3200*row+1600+shift j 2))
+    let q0 := WordExt3.add (WordExt3.mul weights[j]! b) constants[j]!
+    let q1 := WordExt3.mul weights[j]! db
+    let p0 := WordExt3.mul q0 c
+    let p2 := WordExt3.mul q1 dc
+    packRowEndpoints table weights constants row (j+1)
+      (z0 ^^^ p0.c0.val) (z1 ^^^ p0.c1.val) (z2 ^^^ p0.c2.val)
+      (i0 ^^^ p2.c0.val) (i1 ^^^ p2.c1.val) (i2 ^^^ p2.c2.val)
+  else (⟨⟨z0⟩,⟨z1⟩,⟨z2⟩⟩, ⟨⟨i0⟩,⟨i1⟩,⟨i2⟩⟩)
+termination_by 1600-j
+
 /-- Quadratic cofactor of the pack summand, summed over the remaining rows. -/
 def packRound (table : PackedE) (weights constants eq : Array W) : Array W := Id.run do
   let mut h0 := lane 0
@@ -799,6 +817,27 @@ def packRound (table : PackedE) (weights constants eq : Array W) : Array W := Id
     h1 := WordExt3.add h1 (WordExt3.mul eq[row]! cs.linear)
     h2 := WordExt3.add h2 (WordExt3.mul eq[row]! cs.infinity)
   return #[h0,h1,h2]
+
+/-- Sum only the constant and leading pack coefficients over the equality suffix. -/
+def packEndpoints (table : PackedE) (weights constants eq : Array W) : W × W := Id.run do
+  let mut zero := lane 0
+  let mut infinity := lane 0
+  for row in [:table.size/3200] do
+    let cs := packRowEndpoints table weights constants row 0 0 0 0 0 0 0
+    zero := WordExt3.add zero (WordExt3.mul eq[row]! cs.1)
+    infinity := WordExt3.add infinity (WordExt3.mul eq[row]! cs.2)
+  return (zero,infinity)
+
+/-- Recover the scaled linear coefficient from the running equality-weighted claim. -/
+def packRoundFromClaim (table : PackedE) (weights constants eq : Array W)
+    (entering scale value : W) : Array W :=
+  if entering = lane 0 then (packRound table weights constants eq).map (scale*·)
+  else
+    let (zero,infinity) := packEndpoints table weights constants eq
+    let c0 := WordExt3.mul scale zero
+    let c2 := WordExt3.mul scale infinity
+    let c1 := WordExt3.add (WordExt3.mul (WordExt3.add value c0) (WordExt3.invWord entering)) c2
+    #[c0,c1,c2]
 
 /-- Materialize the four cubic coefficients once, using the native extension kernel. -/
 @[inline] def wordCubic (w dw a da b db c dc k : W) : Array W :=
@@ -890,6 +929,7 @@ def proveLayerM {M : Type → Type} [Monad M] (mark : Phase → Bool → M Unit)
   let prod := product w d claim products
   let (s, next) := (writer.writeAll prod.message).sample
   let mut writer := next
+  let mut value := evaluate prod.message s
   mark .product false
   mark .rmfe true
   let mu := instanceWeights s
@@ -912,13 +952,14 @@ def proveLayerM {M : Type → Type} [Monad M] (mark : Phase → Bool → M Unit)
   for i in [:claim.point.size] do
     let later := eqTable (claim.point.extract (i+1) claim.point.size)
     mark .packCoefficients true
-    let coeffs := (if i < 4 then earlyRound early claim.point point
-      else packRound table claim.weights constants later).map (scale*·)
+    let coeffs := if i < 4 then (earlyRound early claim.point point).map (scale*·)
+      else packRoundFromClaim table claim.weights constants later claim.point[i]! scale value
     mark .packCoefficients false
     let message := #[coeffs[1]!, coeffs[2]!]
     let (r, next) := (writer.writeAll message).sample
     writer := next
     packMessages := packMessages.push message
+    value := (1+claim.point[i]!+r)*(coeffs[0]!+r*(coeffs[1]!+r*coeffs[2]!))
     scale := scale*(1+claim.point[i]!+r)
     point := point.push r
     if i = 3 then
