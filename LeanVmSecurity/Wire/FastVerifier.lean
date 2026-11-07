@@ -9,6 +9,7 @@ public import LeanVmSecurity.Wire.PreparedPath
 public import LeanVmSecurity.Wire.CheckedReplay
 public import LeanVmSecurity.Pcs.WordEncoding
 public import LeanVmSecurity.Wire.WordOuter
+public import LeanVmSecurity.Protocol.RingTargetWord
 meta import Mathlib.Tactic.DSimpPercent
 
 /-! Byte verification with certified, factored opening-weight evaluators. -/

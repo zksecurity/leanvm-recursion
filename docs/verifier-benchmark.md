@@ -1112,3 +1112,32 @@ The native word field dictionary uses CompStark’s five-point interpolation pro
 | Fibonacci / bad GKR root | 204,253,774 | 2,729,136 | 74.84× | 46.825 | 0.573 |
 
 The retained product reduces GKR by about 5.2 million instructions and whole-verifier honest ratios to 5.27× / 5.56× Rust. Explicit ring and product wrappers did not improve the counts and are omitted. Diagnostic load was `[17.84912109375, 24.50634765625, 25.76171875]` before SET and `[17.2021484375, 24.14404296875, 25.6298828125]` after Fibonacci; full-profile peak RSS was 77,336 / 78,920 KiB. Raw evidence is retained under `five-dictionary`. Byte-identity and malformed-proof regressions, the full test suite, axiom audit and ratcheted instruction gate pass.
+
+## Word-carrier ring-switch targets
+
+Ring-switch targets prepare stage coefficients once, apply every additive Frobenius stage with specialized word squares, and accumulate base-generator weights in the word carrier. The specification-valued result is constructed once at the target interface; a kernel-checked compiler equality preserves every input.
+
+| Diagnostic phase | SET instructions | Fibonacci instructions | SET ms | Fibonacci ms |
+| --- | ---: | ---: | ---: | ---: |
+| parse | 92,269,674 | 95,266,348 | 9.818 | 9.998 |
+| replay-and-grinding | 80,355,123 | 106,249,207 | 8.292 | 10.538 |
+| opened-path | 7,816,044 | 7,967,436 | 0.837 | 0.905 |
+| merkle | 104,493,907 | 108,928,709 | 8.945 | 9.933 |
+| outer | 110,917,447 | 154,296,242 | 11.312 | 15.492 |
+| gkr | 160,015,914 | 160,047,254 | 14.577 | 14.335 |
+| claim-ring-weight | 13,556,813 | 14,471,414 | 1.500 | 1.636 |
+| claim-ring-target | 2,119,623 | 2,110,555 | 0.193 | 0.198 |
+| claim-physical | 11,415,914 | 11,852,220 | 1.180 | 1.322 |
+| claim-word | 236,513 | 301,408 | 0.072 | 0.078 |
+| whir | 159,910,938 | 161,894,251 | 16.750 | 17.370 |
+
+| Fixture / decision | Lean instructions | Rust instructions | Ratio | Lean ms | Rust ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| SET / honest | 749,937,460 | 146,983,026 | 5.10× | 125.249 | 19.636 |
+| SET / bad Merkle sibling | 747,731,751 | 124,644,882 | 6.00× | 119.184 | 15.899 |
+| SET / bad GKR root | 175,048,249 | 2,662,887 | 65.74× | 31.218 | 0.502 |
+| Fibonacci / honest | 829,575,126 | 153,471,587 | 5.41× | 115.272 | 17.631 |
+| Fibonacci / bad Merkle sibling | 827,859,036 | 130,989,940 | 6.32× | 117.254 | 14.472 |
+| Fibonacci / bad GKR root | 204,252,559 | 2,729,149 | 74.84× | 28.756 | 0.479 |
+
+The ring-target phase falls from about 26.3 million to 2.1 million instructions on each fixture. Honest whole-verifier instruction ratios are 5.10× / 5.41× Rust. Diagnostic load was `[15.326171875, 20.05908203125, 23.10791015625]` before SET and `[14.5791015625, 19.8251953125, 23.015625]` after Fibonacci; full-profile peak RSS was 76,592 / 85,416 KiB. Raw evidence is retained under `word-ring-target`. Byte-identity and malformed-proof regressions, the full test suite, axiom audit and ratcheted instruction gate pass.
