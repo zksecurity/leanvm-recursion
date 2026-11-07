@@ -1,0 +1,892 @@
+{
+  "source_sha256": "b25197ac04e39f2b5e38f7405845b7df98019babe30264efa50932ad48941dcc",
+  "runtime_sources": [
+    "LeanVmSecurity/Arithmetization/Tables/Deref.lean",
+    "LeanVmSecurity/Prover/Bus/Form.lean",
+    "LeanVmSecurity/Prover/Bus/Gkr.lean",
+    "LeanVmSecurity/Prover/Bus/Grouped.lean",
+    "LeanVmSecurity/Prover/Bus/Opening.lean",
+    "LeanVmSecurity/Prover/Bus/Packed.lean",
+    "LeanVmSecurity/Prover/Bus/PackedColumns.lean",
+    "LeanVmSecurity/Prover/Bus/PreparedForm.lean",
+    "LeanVmSecurity/Prover/Bus/Prove.lean",
+    "LeanVmSecurity/Prover/Bus/Scalar.lean",
+    "LeanVmSecurity/Prover/Bus/Table.lean",
+    "bench/Bus.lean",
+    "lake-manifest.json",
+    "tests/LeanVmSecurityTests/ProverBus.lean"
+  ],
+  "rust_revision": "9d8bce818aa7c7e18e67026e522a9b1539d0a57d",
+  "cpu": "AMD Ryzen 7 3700X 8-Core Processor",
+  "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+  "lean_toolchain": "leanprover/lean4:v4.35.0",
+  "affinity": "CPU 5; one worker for both engines",
+  "setup": "bytecode decode, execution, logical rows, statement seed and commitment prefix excluded",
+  "correctness": "native complete transcript bytes; Rust all exported binary buffers",
+  "records": [
+    {
+      "repetition": 0,
+      "fixture": "fibonacci",
+      "phase": "bus",
+      "engine": "lean",
+      "threads": 1,
+      "counters": {
+        "instructions:u": 3594151601,
+        "cycles:u": 1825245642
+      },
+      "process_ns": 750750979,
+      "stdout": "fibonacci: bus_ns=511406869 constraints_ns=35393057\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\npeak_rss_kib=138344\n",
+      "load_before": [
+        "13.37",
+        "16.19",
+        "15.72"
+      ],
+      "load_after": [
+        "13.37",
+        "16.19",
+        "15.72"
+      ]
+    },
+    {
+      "repetition": 0,
+      "fixture": "fibonacci",
+      "phase": "bus",
+      "engine": "rust",
+      "threads": 1,
+      "counters": {
+        "instructions:u": 94202287,
+        "cycles:u": 64102254
+      },
+      "process_ns": 132331655,
+      "stdout": "fibonacci: cycles=1035 depth=17 bus_ns=21638125 gkr_ns=10354629 constraints_ns=1662621\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\npeak_rss_kib=25292\n",
+      "load_before": [
+        "13.37",
+        "16.19",
+        "15.72"
+      ],
+      "load_after": [
+        "13.37",
+        "16.19",
+        "15.72"
+      ]
+    },
+    {
+      "repetition": 0,
+      "fixture": "fibonacci",
+      "phase": "gkr",
+      "engine": "lean",
+      "threads": 1,
+      "counters": {
+        "instructions:u": 2280823104,
+        "cycles:u": 1193219803
+      },
+      "process_ns": 802817467,
+      "stdout": "fibonacci: gkr_ns=423154330 depth=17\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\npeak_rss_kib=120368\n",
+      "load_before": [
+        "13.37",
+        "16.19",
+        "15.72"
+      ],
+      "load_after": [
+        "13.37",
+        "16.19",
+        "15.72"
+      ]
+    },
+    {
+      "repetition": 0,
+      "fixture": "fibonacci",
+      "phase": "gkr",
+      "engine": "rust",
+      "threads": 1,
+      "counters": {
+        "instructions:u": 50703441,
+        "cycles:u": 37051958
+      },
+      "process_ns": 118995666,
+      "stdout": "fibonacci: cycles=1035 depth=17 bus_ns=23087834 gkr_ns=10317920 constraints_ns=1637811\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\npeak_rss_kib=25288\n",
+      "load_before": [
+        "13.37",
+        "16.19",
+        "15.72"
+      ],
+      "load_after": [
+        "13.37",
+        "16.19",
+        "15.72"
+      ]
+    },
+    {
+      "repetition": 0,
+      "fixture": "fibonacci",
+      "phase": "constraints",
+      "engine": "lean",
+      "threads": 1,
+      "counters": {
+        "instructions:u": 257912330,
+        "cycles:u": 140904128
+      },
+      "process_ns": 1012078977,
+      "stdout": "fibonacci: bus_ns=724895927 constraints_ns=36544165\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\npeak_rss_kib=120832\n",
+      "load_before": [
+        "13.37",
+        "16.19",
+        "15.72"
+      ],
+      "load_after": [
+        "12.94",
+        "16.05",
+        "15.67"
+      ]
+    },
+    {
+      "repetition": 0,
+      "fixture": "fibonacci",
+      "phase": "constraints",
+      "engine": "rust",
+      "threads": 1,
+      "counters": {
+        "instructions:u": 8223402,
+        "cycles:u": 6589372
+      },
+      "process_ns": 124988676,
+      "stdout": "fibonacci: cycles=1035 depth=17 bus_ns=21099971 gkr_ns=10285019 constraints_ns=1677132\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\npeak_rss_kib=25288\n",
+      "load_before": [
+        "12.94",
+        "16.05",
+        "15.67"
+      ],
+      "load_after": [
+        "12.94",
+        "16.05",
+        "15.67"
+      ]
+    },
+    {
+      "repetition": 0,
+      "fixture": "fibonacci-50000",
+      "phase": "bus",
+      "engine": "lean",
+      "threads": 1,
+      "counters": {
+        "instructions:u": 16090376219,
+        "cycles:u": 8673177024
+      },
+      "process_ns": 8129868299,
+      "stdout": "fibonacci-50000: bus_ns=2226926464 constraints_ns=672107106\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\npeak_rss_kib=276008\n",
+      "load_before": [
+        "12.94",
+        "16.05",
+        "15.67"
+      ],
+      "load_after": [
+        "12.70",
+        "15.95",
+        "15.64"
+      ]
+    },
+    {
+      "repetition": 0,
+      "fixture": "fibonacci-50000",
+      "phase": "bus",
+      "engine": "rust",
+      "threads": 1,
+      "counters": {
+        "instructions:u": 556434792,
+        "cycles:u": 372832859
+      },
+      "process_ns": 449181214,
+      "stdout": "fibonacci-50000: cycles=51016 depth=19 bus_ns=126394085 gkr_ns=57273483 constraints_ns=27861786\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\npeak_rss_kib=87496\n",
+      "load_before": [
+        "12.70",
+        "15.95",
+        "15.64"
+      ],
+      "load_after": [
+        "12.70",
+        "15.95",
+        "15.64"
+      ]
+    },
+    {
+      "repetition": 0,
+      "fixture": "fibonacci-50000",
+      "phase": "gkr",
+      "engine": "lean",
+      "threads": 1,
+      "counters": {
+        "instructions:u": 9722863725,
+        "cycles:u": 4901781407
+      },
+      "process_ns": 6552797428,
+      "stdout": "fibonacci-50000: gkr_ns=1258306749 depth=19\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\npeak_rss_kib=264148\n",
+      "load_before": [
+        "12.70",
+        "15.95",
+        "15.64"
+      ],
+      "load_after": [
+        "11.82",
+        "15.66",
+        "15.55"
+      ]
+    },
+    {
+      "repetition": 0,
+      "fixture": "fibonacci-50000",
+      "phase": "gkr",
+      "engine": "rust",
+      "threads": 1,
+      "counters": {
+        "instructions:u": 279537424,
+        "cycles:u": 203800520
+      },
+      "process_ns": 473211146,
+      "stdout": "fibonacci-50000: cycles=51016 depth=19 bus_ns=126850499 gkr_ns=56802260 constraints_ns=26042204\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\npeak_rss_kib=87360\n",
+      "load_before": [
+        "11.82",
+        "15.66",
+        "15.55"
+      ],
+      "load_after": [
+        "11.82",
+        "15.66",
+        "15.55"
+      ]
+    },
+    {
+      "repetition": 0,
+      "fixture": "fibonacci-50000",
+      "phase": "constraints",
+      "engine": "lean",
+      "threads": 1,
+      "counters": {
+        "instructions:u": 4062498995,
+        "cycles:u": 2765305753
+      },
+      "process_ns": 8353814556,
+      "stdout": "fibonacci-50000: bus_ns=2750507719 constraints_ns=725529187\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\npeak_rss_kib=258348\n",
+      "load_before": [
+        "11.82",
+        "15.66",
+        "15.55"
+      ],
+      "load_after": [
+        "11.52",
+        "15.53",
+        "15.51"
+      ]
+    },
+    {
+      "repetition": 0,
+      "fixture": "fibonacci-50000",
+      "phase": "constraints",
+      "engine": "rust",
+      "threads": 1,
+      "counters": {
+        "instructions:u": 124257593,
+        "cycles:u": 112043294
+      },
+      "process_ns": 511462464,
+      "stdout": "fibonacci-50000: cycles=51016 depth=19 bus_ns=127406673 gkr_ns=57057902 constraints_ns=28388220\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\npeak_rss_kib=87368\n",
+      "load_before": [
+        "11.52",
+        "15.53",
+        "15.51"
+      ],
+      "load_after": [
+        "11.48",
+        "15.45",
+        "15.48"
+      ]
+    },
+    {
+      "repetition": 1,
+      "fixture": "fibonacci",
+      "phase": "bus",
+      "engine": "lean",
+      "threads": 1,
+      "counters": {
+        "instructions:u": 3594158387,
+        "cycles:u": 1824480717
+      },
+      "process_ns": 787352630,
+      "stdout": "fibonacci: bus_ns=530440651 constraints_ns=35900270\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\npeak_rss_kib=128944\n",
+      "load_before": [
+        "11.48",
+        "15.45",
+        "15.48"
+      ],
+      "load_after": [
+        "11.48",
+        "15.45",
+        "15.48"
+      ]
+    },
+    {
+      "repetition": 1,
+      "fixture": "fibonacci",
+      "phase": "bus",
+      "engine": "rust",
+      "threads": 1,
+      "counters": {
+        "instructions:u": 94156464,
+        "cycles:u": 63575705
+      },
+      "process_ns": 113154207,
+      "stdout": "fibonacci: cycles=1035 depth=17 bus_ns=21542505 gkr_ns=10281169 constraints_ns=1652001\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\npeak_rss_kib=25076\n",
+      "load_before": [
+        "11.48",
+        "15.45",
+        "15.48"
+      ],
+      "load_after": [
+        "11.48",
+        "15.45",
+        "15.48"
+      ]
+    },
+    {
+      "repetition": 1,
+      "fixture": "fibonacci",
+      "phase": "gkr",
+      "engine": "lean",
+      "threads": 1,
+      "counters": {
+        "instructions:u": 2280822528,
+        "cycles:u": 1165848285
+      },
+      "process_ns": 668648726,
+      "stdout": "fibonacci: gkr_ns=372892856 depth=17\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\npeak_rss_kib=126776\n",
+      "load_before": [
+        "11.48",
+        "15.45",
+        "15.48"
+      ],
+      "load_after": [
+        "11.48",
+        "15.45",
+        "15.48"
+      ]
+    },
+    {
+      "repetition": 1,
+      "fixture": "fibonacci",
+      "phase": "gkr",
+      "engine": "rust",
+      "threads": 1,
+      "counters": {
+        "instructions:u": 50679331,
+        "cycles:u": 36851491
+      },
+      "process_ns": 110640631,
+      "stdout": "fibonacci: cycles=1035 depth=17 bus_ns=21078761 gkr_ns=10207919 constraints_ns=1633571\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\npeak_rss_kib=25212\n",
+      "load_before": [
+        "11.48",
+        "15.45",
+        "15.48"
+      ],
+      "load_after": [
+        "11.48",
+        "15.45",
+        "15.48"
+      ]
+    },
+    {
+      "repetition": 1,
+      "fixture": "fibonacci",
+      "phase": "constraints",
+      "engine": "lean",
+      "threads": 1,
+      "counters": {
+        "instructions:u": 257912278,
+        "cycles:u": 142558891
+      },
+      "process_ns": 831533517,
+      "stdout": "fibonacci: bus_ns=581970186 constraints_ns=36046161\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\npeak_rss_kib=126776\n",
+      "load_before": [
+        "11.48",
+        "15.45",
+        "15.48"
+      ],
+      "load_after": [
+        "11.48",
+        "15.45",
+        "15.48"
+      ]
+    },
+    {
+      "repetition": 1,
+      "fixture": "fibonacci",
+      "phase": "constraints",
+      "engine": "rust",
+      "threads": 1,
+      "counters": {
+        "instructions:u": 8221920,
+        "cycles:u": 6563758
+      },
+      "process_ns": 115244812,
+      "stdout": "fibonacci: cycles=1035 depth=17 bus_ns=22150228 gkr_ns=10167269 constraints_ns=1659491\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\npeak_rss_kib=25208\n",
+      "load_before": [
+        "11.48",
+        "15.45",
+        "15.48"
+      ],
+      "load_after": [
+        "11.48",
+        "15.45",
+        "15.48"
+      ]
+    },
+    {
+      "repetition": 1,
+      "fixture": "fibonacci-50000",
+      "phase": "bus",
+      "engine": "lean",
+      "threads": 1,
+      "counters": {
+        "instructions:u": 16090397505,
+        "cycles:u": 8762380082
+      },
+      "process_ns": 8269553790,
+      "stdout": "fibonacci-50000: bus_ns=2547530389 constraints_ns=744508406\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\npeak_rss_kib=255168\n",
+      "load_before": [
+        "11.48",
+        "15.45",
+        "15.48"
+      ],
+      "load_after": [
+        "10.79",
+        "15.18",
+        "15.39"
+      ]
+    },
+    {
+      "repetition": 1,
+      "fixture": "fibonacci-50000",
+      "phase": "bus",
+      "engine": "rust",
+      "threads": 1,
+      "counters": {
+        "instructions:u": 556346477,
+        "cycles:u": 377961608
+      },
+      "process_ns": 500296371,
+      "stdout": "fibonacci-50000: cycles=51016 depth=19 bus_ns=129933711 gkr_ns=56315627 constraints_ns=28194958\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\npeak_rss_kib=87364\n",
+      "load_before": [
+        "10.79",
+        "15.18",
+        "15.39"
+      ],
+      "load_after": [
+        "10.79",
+        "15.18",
+        "15.39"
+      ]
+    },
+    {
+      "repetition": 1,
+      "fixture": "fibonacci-50000",
+      "phase": "gkr",
+      "engine": "lean",
+      "threads": 1,
+      "counters": {
+        "instructions:u": 9722869262,
+        "cycles:u": 4817703325
+      },
+      "process_ns": 6312227959,
+      "stdout": "fibonacci-50000: gkr_ns=1232402275 depth=19\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\npeak_rss_kib=279576\n",
+      "load_before": [
+        "10.79",
+        "15.18",
+        "15.39"
+      ],
+      "load_after": [
+        "10.40",
+        "15.02",
+        "15.34"
+      ]
+    },
+    {
+      "repetition": 1,
+      "fixture": "fibonacci-50000",
+      "phase": "gkr",
+      "engine": "rust",
+      "threads": 1,
+      "counters": {
+        "instructions:u": 279585629,
+        "cycles:u": 204895271
+      },
+      "process_ns": 477699200,
+      "stdout": "fibonacci-50000: cycles=51016 depth=19 bus_ns=130295373 gkr_ns=56963661 constraints_ns=27730956\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\npeak_rss_kib=87152\n",
+      "load_before": [
+        "10.40",
+        "15.02",
+        "15.34"
+      ],
+      "load_after": [
+        "10.40",
+        "15.02",
+        "15.34"
+      ]
+    },
+    {
+      "repetition": 1,
+      "fixture": "fibonacci-50000",
+      "phase": "constraints",
+      "engine": "lean",
+      "threads": 1,
+      "counters": {
+        "instructions:u": 4062532968,
+        "cycles:u": 2757881854
+      },
+      "process_ns": 7790131805,
+      "stdout": "fibonacci-50000: bus_ns=2185003071 constraints_ns=714713310\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\npeak_rss_kib=270868\n",
+      "load_before": [
+        "10.40",
+        "15.02",
+        "15.34"
+      ],
+      "load_after": [
+        "9.87",
+        "14.76",
+        "15.25"
+      ]
+    },
+    {
+      "repetition": 1,
+      "fixture": "fibonacci-50000",
+      "phase": "constraints",
+      "engine": "rust",
+      "threads": 1,
+      "counters": {
+        "instructions:u": 124250436,
+        "cycles:u": 105478111
+      },
+      "process_ns": 469164334,
+      "stdout": "fibonacci-50000: cycles=51016 depth=19 bus_ns=126449128 gkr_ns=56175367 constraints_ns=26440918\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\npeak_rss_kib=87276\n",
+      "load_before": [
+        "9.87",
+        "14.76",
+        "15.25"
+      ],
+      "load_after": [
+        "9.87",
+        "14.76",
+        "15.25"
+      ]
+    },
+    {
+      "repetition": 2,
+      "fixture": "fibonacci",
+      "phase": "bus",
+      "engine": "lean",
+      "threads": 1,
+      "counters": {
+        "instructions:u": 3594150962,
+        "cycles:u": 1793648295
+      },
+      "process_ns": 708579678,
+      "stdout": "fibonacci: bus_ns=457821038 constraints_ns=35264666\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\npeak_rss_kib=141896\n",
+      "load_before": [
+        "9.87",
+        "14.76",
+        "15.25"
+      ],
+      "load_after": [
+        "9.87",
+        "14.76",
+        "15.25"
+      ]
+    },
+    {
+      "repetition": 2,
+      "fixture": "fibonacci",
+      "phase": "bus",
+      "engine": "rust",
+      "threads": 1,
+      "counters": {
+        "instructions:u": 94179120,
+        "cycles:u": 63399471
+      },
+      "process_ns": 112677715,
+      "stdout": "fibonacci: cycles=1035 depth=17 bus_ns=21099402 gkr_ns=10142598 constraints_ns=1628301\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\npeak_rss_kib=25288\n",
+      "load_before": [
+        "9.87",
+        "14.76",
+        "15.25"
+      ],
+      "load_after": [
+        "9.87",
+        "14.76",
+        "15.25"
+      ]
+    },
+    {
+      "repetition": 2,
+      "fixture": "fibonacci",
+      "phase": "gkr",
+      "engine": "lean",
+      "threads": 1,
+      "counters": {
+        "instructions:u": 2280813647,
+        "cycles:u": 1133321066
+      },
+      "process_ns": 550301568,
+      "stdout": "fibonacci: gkr_ns=289445880 depth=17\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\npeak_rss_kib=135484\n",
+      "load_before": [
+        "9.87",
+        "14.76",
+        "15.25"
+      ],
+      "load_after": [
+        "9.87",
+        "14.76",
+        "15.25"
+      ]
+    },
+    {
+      "repetition": 2,
+      "fixture": "fibonacci",
+      "phase": "gkr",
+      "engine": "rust",
+      "threads": 1,
+      "counters": {
+        "instructions:u": 50676933,
+        "cycles:u": 37234149
+      },
+      "process_ns": 113580591,
+      "stdout": "fibonacci: cycles=1035 depth=17 bus_ns=21548234 gkr_ns=10408730 constraints_ns=1654341\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\npeak_rss_kib=25292\n",
+      "load_before": [
+        "9.87",
+        "14.76",
+        "15.25"
+      ],
+      "load_after": [
+        "9.87",
+        "14.76",
+        "15.25"
+      ]
+    },
+    {
+      "repetition": 2,
+      "fixture": "fibonacci",
+      "phase": "constraints",
+      "engine": "lean",
+      "threads": 1,
+      "counters": {
+        "instructions:u": 257912259,
+        "cycles:u": 143014137
+      },
+      "process_ns": 701368880,
+      "stdout": "fibonacci: bus_ns=457648428 constraints_ns=35820390\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\npeak_rss_kib=141504\n",
+      "load_before": [
+        "9.87",
+        "14.76",
+        "15.25"
+      ],
+      "load_after": [
+        "9.87",
+        "14.76",
+        "15.25"
+      ]
+    },
+    {
+      "repetition": 2,
+      "fixture": "fibonacci",
+      "phase": "constraints",
+      "engine": "rust",
+      "threads": 1,
+      "counters": {
+        "instructions:u": 8221362,
+        "cycles:u": 6494184
+      },
+      "process_ns": 111524477,
+      "stdout": "fibonacci: cycles=1035 depth=17 bus_ns=20741969 gkr_ns=10068128 constraints_ns=1613881\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\npeak_rss_kib=25292\n",
+      "load_before": [
+        "9.87",
+        "14.76",
+        "15.25"
+      ],
+      "load_after": [
+        "9.87",
+        "14.76",
+        "15.25"
+      ]
+    },
+    {
+      "repetition": 2,
+      "fixture": "fibonacci-50000",
+      "phase": "bus",
+      "engine": "lean",
+      "threads": 1,
+      "counters": {
+        "instructions:u": 16090250185,
+        "cycles:u": 8566129218
+      },
+      "process_ns": 7602615790,
+      "stdout": "fibonacci-50000: bus_ns=2220733427 constraints_ns=711733601\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\npeak_rss_kib=271904\n",
+      "load_before": [
+        "9.87",
+        "14.76",
+        "15.25"
+      ],
+      "load_after": [
+        "9.60",
+        "14.54",
+        "15.17"
+      ]
+    },
+    {
+      "repetition": 2,
+      "fixture": "fibonacci-50000",
+      "phase": "bus",
+      "engine": "rust",
+      "threads": 1,
+      "counters": {
+        "instructions:u": 556373452,
+        "cycles:u": 387815886
+      },
+      "process_ns": 490658829,
+      "stdout": "fibonacci-50000: cycles=51016 depth=19 bus_ns=130219713 gkr_ns=56625989 constraints_ns=27972188\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\npeak_rss_kib=87368\n",
+      "load_before": [
+        "9.60",
+        "14.54",
+        "15.17"
+      ],
+      "load_after": [
+        "9.60",
+        "14.54",
+        "15.17"
+      ]
+    },
+    {
+      "repetition": 2,
+      "fixture": "fibonacci-50000",
+      "phase": "gkr",
+      "engine": "lean",
+      "threads": 1,
+      "counters": {
+        "instructions:u": 9723049057,
+        "cycles:u": 4927248689
+      },
+      "process_ns": 7101951479,
+      "stdout": "fibonacci-50000: gkr_ns=1514374075 depth=19\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\npeak_rss_kib=255828\n",
+      "load_before": [
+        "9.60",
+        "14.54",
+        "15.17"
+      ],
+      "load_after": [
+        "9.47",
+        "14.43",
+        "15.14"
+      ]
+    },
+    {
+      "repetition": 2,
+      "fixture": "fibonacci-50000",
+      "phase": "gkr",
+      "engine": "rust",
+      "threads": 1,
+      "counters": {
+        "instructions:u": 279583502,
+        "cycles:u": 202859142
+      },
+      "process_ns": 489934975,
+      "stdout": "fibonacci-50000: cycles=51016 depth=19 bus_ns=127062252 gkr_ns=56570879 constraints_ns=28248629\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\npeak_rss_kib=87400\n",
+      "load_before": [
+        "9.47",
+        "14.43",
+        "15.14"
+      ],
+      "load_after": [
+        "9.35",
+        "14.32",
+        "15.10"
+      ]
+    },
+    {
+      "repetition": 2,
+      "fixture": "fibonacci-50000",
+      "phase": "constraints",
+      "engine": "lean",
+      "threads": 1,
+      "counters": {
+        "instructions:u": 4062564364,
+        "cycles:u": 2877046616
+      },
+      "process_ns": 8402440268,
+      "stdout": "fibonacci-50000: bus_ns=2576801515 constraints_ns=760290200\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\npeak_rss_kib=252344\n",
+      "load_before": [
+        "9.35",
+        "14.32",
+        "15.10"
+      ],
+      "load_after": [
+        "9.16",
+        "14.20",
+        "15.05"
+      ]
+    },
+    {
+      "repetition": 2,
+      "fixture": "fibonacci-50000",
+      "phase": "constraints",
+      "engine": "rust",
+      "threads": 1,
+      "counters": {
+        "instructions:u": 124272877,
+        "cycles:u": 112704120
+      },
+      "process_ns": 482817089,
+      "stdout": "fibonacci-50000: cycles=51016 depth=19 bus_ns=128785834 gkr_ns=57133463 constraints_ns=28492321\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\npeak_rss_kib=87356\n",
+      "load_before": [
+        "9.16",
+        "14.20",
+        "15.05"
+      ],
+      "load_after": [
+        "9.16",
+        "14.20",
+        "15.05"
+      ]
+    }
+  ]
+}

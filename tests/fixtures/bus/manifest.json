@@ -1,0 +1,117 @@
+{
+  "revision": "9d8bce818aa7c7e18e67026e522a9b1539d0a57d",
+  "files": {
+    "fibonacci/alpha-beta.bin": {
+      "bytes": 120,
+      "sha256": "e0496f0a0c1754ce03207f55039d143fa47e5856a4d5a4191dd27adb4fc2f020"
+    },
+    "fibonacci/bus-point.bin": {
+      "bytes": 408,
+      "sha256": "4f3aa011dd3de1e540023724f09db8d60da5d1a0c7efb81dec0ac10ecf1d7e57"
+    },
+    "fibonacci/challenges.bin": {
+      "bytes": 2544,
+      "sha256": "222bf060983c72db6bda5d850d7d33f879abc935e0bf78486aaac2bb010cf6e0"
+    },
+    "fibonacci/gkr-stream.bin": {
+      "bytes": 8640,
+      "sha256": "e75ac222bceb7c9e4ba10e5cf6582d537d51475792be01f54ed5901d85a7be8f"
+    },
+    "fibonacci/gkr-values.bin": {
+      "bytes": 72,
+      "sha256": "2a2959ea54ef5598ec486cf8c615ef456627d07dff4c6396954c0d7f721e3d06"
+    },
+    "fibonacci/leaves-0.bin": {
+      "bytes": 2092080,
+      "sha256": "23858e0c0f8daadfff0a7046bf90357652c624ef23545889f652ab4a39b5da02"
+    },
+    "fibonacci/leaves-1.bin": {
+      "bytes": 2092080,
+      "sha256": "7fd1d956d3e1254156b197f0ce8261ce54d5bebdd2e66358b652fe8bdc476979"
+    },
+    "fibonacci/leaves-2.bin": {
+      "bytes": 432480,
+      "sha256": "06e7ec65dccef24d225fe4e7a2767b3f9e11cf20474d71210e7c5931ced7216d"
+    },
+    "fibonacci/prefix.bin": {
+      "bytes": 240,
+      "sha256": "533accb35625e8ca5d7fcffb7c7f4d79b2a97f0faea25341f17345d32ff1198a"
+    },
+    "fibonacci/sigmas.bin": {
+      "bytes": 432,
+      "sha256": "e74dd4a8df9c121a2df3994964467d97a22c62982d02145bb714991d38779c30"
+    },
+    "fibonacci/stream.bin": {
+      "bytes": 13248,
+      "sha256": "ee2473199fe35d1ff94d1ece3718bf95777e582dc0947105646f3e62f83bdf62"
+    },
+    "fibonacci/table-point.bin": {
+      "bytes": 672,
+      "sha256": "a9dbfc6ea469e55c334b2d2144e8d85d910be14308fb36f9ff78422ad408cbe8"
+    },
+    "fibonacci/table-values.bin": {
+      "bytes": 3768,
+      "sha256": "2e04fc5ba97551e526c00418de2fbc851c1d0046bea1764bd460b548256f1a18"
+    },
+    "fibonacci/xi.bin": {
+      "bytes": 24,
+      "sha256": "7391006c597cb432150114baef3e5c1bf55bbeff5d769b92fb20a3f1686f4afd"
+    },
+    "set/alpha-beta.bin": {
+      "bytes": 120,
+      "sha256": "34a6ce36bf5c387efaf107e62cf70f16bcc586bdce1790cb8061d51af7435a7d"
+    },
+    "set/bus-point.bin": {
+      "bytes": 408,
+      "sha256": "66dfaa48be523dde824763d860633ba70009a9bbb8cb8484831458b88b1943e8"
+    },
+    "set/challenges.bin": {
+      "bytes": 2520,
+      "sha256": "b73dc0ca78c0c8f5f92d3b67d1f7c071e385d10a25d02b38ef54d009acadec40"
+    },
+    "set/gkr-stream.bin": {
+      "bytes": 8640,
+      "sha256": "28a6ae745b5f9910d02baf97849a0193aabaab39d037f2531becb908ba75a711"
+    },
+    "set/gkr-values.bin": {
+      "bytes": 72,
+      "sha256": "69751a819c6a2b3754b5baa748d189e496b9afbf4fc89e9009e66293d259fd78"
+    },
+    "set/leaves-0.bin": {
+      "bytes": 1917552,
+      "sha256": "3c0981aab2d11657d16cf7ca69ab97820a97a54e2ee6bee501850e0741e9db97"
+    },
+    "set/leaves-1.bin": {
+      "bytes": 1917552,
+      "sha256": "be1cf46d88544217c8f1db40e9c3c1aaadad2578c3311333b23f835ccea63913"
+    },
+    "set/leaves-2.bin": {
+      "bytes": 332208,
+      "sha256": "d4091e1d77923c4fea909f531cb148450bfe803b67040872dcd052959f9f8d27"
+    },
+    "set/prefix.bin": {
+      "bytes": 240,
+      "sha256": "bf4c5949f502cec5be7dd38f5293e01e52a886e06b91da516e3b8ee9f06ed2df"
+    },
+    "set/sigmas.bin": {
+      "bytes": 432,
+      "sha256": "4dc06d973e295f5fb1746776d003daab7e8ceb1faf76f753e4ac070e150dbd1c"
+    },
+    "set/stream.bin": {
+      "bytes": 13176,
+      "sha256": "e6b5da53bc59cff1d07162b9746349b9638f9cf4915e9a0f9662cf6b24a06a6d"
+    },
+    "set/table-point.bin": {
+      "bytes": 216,
+      "sha256": "96a08ea1945b81e627b5e0f17b1898a13a593989f29cfcbadff85ea9eb6594c4"
+    },
+    "set/table-values.bin": {
+      "bytes": 3768,
+      "sha256": "f6d240b263babcc406ac4151b483356288c47792146113730cbc07569e5c77ed"
+    },
+    "set/xi.bin": {
+      "bytes": 24,
+      "sha256": "9f877cdefc096e6d64642b56928efe42c0ad7c27f9718ab622fa8a79f724446c"
+    }
+  }
+}

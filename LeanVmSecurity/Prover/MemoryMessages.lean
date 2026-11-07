@@ -88,7 +88,7 @@ theorem Step.memory_pull_nonkeccak (memory : Memory) (data : ProverData K) (step
   case deref =>
     rw [exec.2.1, limbs_derefSource]
     simp only [limbs, exec.1.1, exec.1.2]
-    exact (List.Perm.swap _ _ []).cons _
+    exact List.Perm.refl _
   case jump =>
     simp only [limbs, exec.1.1.1, exec.1.1.2, exec.1.2.1.1, exec.1.2.1.2,
       exec.1.2.2.1, exec.1.2.2.2]

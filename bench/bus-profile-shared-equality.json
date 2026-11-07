@@ -1,0 +1,843 @@
+{
+  "fixture": "fibonacci-50000",
+  "source_sha256": "0db3fa3c1ba12d945403f3bf95e1295ff3ea12310260e440899aad98550d8fe8",
+  "sources": [
+    "LeanVmSecurity/Prover/Bus/Endpoint.lean",
+    "LeanVmSecurity/Prover/Bus/Form.lean",
+    "LeanVmSecurity/Prover/Bus/Gkr.lean",
+    "LeanVmSecurity/Prover/Bus/Grouped.lean",
+    "LeanVmSecurity/Prover/Bus/Opening.lean",
+    "LeanVmSecurity/Prover/Bus/Packed.lean",
+    "LeanVmSecurity/Prover/Bus/PackedColumns.lean",
+    "LeanVmSecurity/Prover/Bus/PreparedForm.lean",
+    "LeanVmSecurity/Prover/Bus/Prove.lean",
+    "LeanVmSecurity/Prover/Bus/Scalar.lean",
+    "LeanVmSecurity/Prover/Bus/Table.lean",
+    "bench/BusProfile.lean",
+    "lake-manifest.json"
+  ],
+  "threads": 1,
+  "cpu": 5,
+  "toolchain": "leanprover/lean4:v4.35.0",
+  "method": "One replay per kernel; acknowledged FIFO boundaries around eager production-kernel calls; counts include control-boundary overhead; complete leaves/transcript/challenges checked after counting",
+  "records": [
+    {
+      "phase": "fingerprint-setup",
+      "counters": {
+        "instructions:u": 46987682,
+        "cycles:u": 21602591
+      },
+      "stdout": "phase=fingerprint-setup calls=153 ns=4815140\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\n",
+      "load_before": [
+        "12.98",
+        "10.74",
+        "9.17"
+      ],
+      "load_after": [
+        "13.30",
+        "10.88",
+        "9.23"
+      ]
+    },
+    {
+      "phase": "fingerprinting",
+      "counters": {
+        "instructions:u": 2369512484,
+        "cycles:u": 1527154259
+      },
+      "stdout": "phase=fingerprinting calls=153 ns=394314619\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\n",
+      "load_before": [
+        "13.30",
+        "10.88",
+        "9.23"
+      ],
+      "load_after": [
+        "13.80",
+        "11.12",
+        "9.33"
+      ]
+    },
+    {
+      "phase": "leaf-build",
+      "counters": {
+        "instructions:u": 45768277,
+        "cycles:u": 31665109
+      },
+      "stdout": "phase=leaf-build calls=153 ns=9278135\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\n",
+      "load_before": [
+        "13.80",
+        "11.12",
+        "9.33"
+      ],
+      "load_after": [
+        "13.84",
+        "11.21",
+        "9.39"
+      ]
+    },
+    {
+      "phase": "tree-2",
+      "counters": {
+        "instructions:u": 958481921,
+        "cycles:u": 328909660
+      },
+      "stdout": "phase=tree-2 calls=3 ns=83699277\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\n",
+      "load_before": [
+        "13.84",
+        "11.21",
+        "9.39"
+      ],
+      "load_after": [
+        "13.40",
+        "11.20",
+        "9.40"
+      ]
+    },
+    {
+      "phase": "tree-4",
+      "counters": {
+        "instructions:u": 239670052,
+        "cycles:u": 117068238
+      },
+      "stdout": "phase=tree-4 calls=3 ns=29894677\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\n",
+      "load_before": [
+        "13.40",
+        "11.20",
+        "9.40"
+      ],
+      "load_after": [
+        "13.11",
+        "11.21",
+        "9.43"
+      ]
+    },
+    {
+      "phase": "tree-6",
+      "counters": {
+        "instructions:u": 59971307,
+        "cycles:u": 24703227
+      },
+      "stdout": "phase=tree-6 calls=3 ns=6212277\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\n",
+      "load_before": [
+        "13.11",
+        "11.21",
+        "9.43"
+      ],
+      "load_after": [
+        "12.65",
+        "11.20",
+        "9.45"
+      ]
+    },
+    {
+      "phase": "tree-8",
+      "counters": {
+        "instructions:u": 15018133,
+        "cycles:u": 6307491
+      },
+      "stdout": "phase=tree-8 calls=3 ns=1581059\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\n",
+      "load_before": [
+        "12.65",
+        "11.20",
+        "9.45"
+      ],
+      "load_after": [
+        "12.48",
+        "11.21",
+        "9.47"
+      ]
+    },
+    {
+      "phase": "tree-10",
+      "counters": {
+        "instructions:u": 3782010,
+        "cycles:u": 1813215
+      },
+      "stdout": "phase=tree-10 calls=3 ns=435392\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\n",
+      "load_before": [
+        "12.48",
+        "11.21",
+        "9.47"
+      ],
+      "load_after": [
+        "12.09",
+        "11.17",
+        "9.48"
+      ]
+    },
+    {
+      "phase": "tree-12",
+      "counters": {
+        "instructions:u": 964001,
+        "cycles:u": 396812
+      },
+      "stdout": "phase=tree-12 calls=3 ns=74830\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\n",
+      "load_before": [
+        "12.09",
+        "11.17",
+        "9.48"
+      ],
+      "load_after": [
+        "11.30",
+        "11.03",
+        "9.45"
+      ]
+    },
+    {
+      "phase": "tree-14",
+      "counters": {
+        "instructions:u": 256997,
+        "cycles:u": 185102
+      },
+      "stdout": "phase=tree-14 calls=3 ns=21880\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\n",
+      "load_before": [
+        "11.30",
+        "11.03",
+        "9.45"
+      ],
+      "load_after": [
+        "10.41",
+        "10.85",
+        "9.41"
+      ]
+    },
+    {
+      "phase": "tree-16",
+      "counters": {
+        "instructions:u": 97011,
+        "cycles:u": 102607
+      },
+      "stdout": "phase=tree-16 calls=3 ns=7880\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\n",
+      "load_before": [
+        "10.41",
+        "10.85",
+        "9.41"
+      ],
+      "load_after": [
+        "10.05",
+        "10.77",
+        "9.39"
+      ]
+    },
+    {
+      "phase": "tree-18",
+      "counters": {
+        "instructions:u": 44359,
+        "cycles:u": 166905
+      },
+      "stdout": "phase=tree-18 calls=3 ns=7060\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\n",
+      "load_before": [
+        "10.05",
+        "10.77",
+        "9.39"
+      ],
+      "load_after": [
+        "9.77",
+        "10.67",
+        "9.38"
+      ]
+    },
+    {
+      "phase": "tree-binary",
+      "counters": {
+        "instructions:u": 24769,
+        "cycles:u": 122285
+      },
+      "stdout": "phase=tree-binary calls=3 ns=7380\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\n",
+      "load_before": [
+        "9.77",
+        "10.67",
+        "9.38"
+      ],
+      "load_after": [
+        "9.63",
+        "10.61",
+        "9.38"
+      ]
+    },
+    {
+      "phase": "gkr-equality",
+      "counters": {
+        "instructions:u": 312793642,
+        "cycles:u": 147615995
+      },
+      "stdout": "phase=gkr-equality calls=81 ns=37827669\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\n",
+      "load_before": [
+        "9.63",
+        "10.61",
+        "9.38"
+      ],
+      "load_after": [
+        "9.22",
+        "10.49",
+        "9.35"
+      ]
+    },
+    {
+      "phase": "gkr-pack",
+      "counters": {
+        "instructions:u": 274558568,
+        "cycles:u": 113731230
+      },
+      "stdout": "phase=gkr-pack calls=90 ns=34448100\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\n",
+      "load_before": [
+        "9.22",
+        "10.49",
+        "9.35"
+      ],
+      "load_after": [
+        "8.80",
+        "10.36",
+        "9.32"
+      ]
+    },
+    {
+      "phase": "gkr-messages",
+      "counters": {
+        "instructions:u": 5881085325,
+        "cycles:u": 2530332539
+      },
+      "stdout": "phase=gkr-messages calls=81 ns=638152925\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\n",
+      "load_before": [
+        "8.80",
+        "10.36",
+        "9.32"
+      ],
+      "load_after": [
+        "8.67",
+        "10.28",
+        "9.30"
+      ]
+    },
+    {
+      "phase": "gkr-prepare",
+      "counters": {
+        "instructions:u": 95284703,
+        "cycles:u": 36133744
+      },
+      "stdout": "phase=gkr-prepare calls=81 ns=8757012\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\n",
+      "load_before": [
+        "8.67",
+        "10.28",
+        "9.30"
+      ],
+      "load_after": [
+        "8.57",
+        "10.21",
+        "9.29"
+      ]
+    },
+    {
+      "phase": "gkr-folds",
+      "counters": {
+        "instructions:u": 834705677,
+        "cycles:u": 498307615
+      },
+      "stdout": "phase=gkr-folds calls=81 ns=149201380\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\n",
+      "load_before": [
+        "8.57",
+        "10.21",
+        "9.29"
+      ],
+      "load_after": [
+        "8.33",
+        "10.10",
+        "9.26"
+      ]
+    },
+    {
+      "phase": "xi-batching",
+      "counters": {
+        "instructions:u": 9595340,
+        "cycles:u": 4022229
+      },
+      "stdout": "phase=xi-batching calls=1 ns=995576\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\n",
+      "load_before": [
+        "8.33",
+        "10.10",
+        "9.26"
+      ],
+      "load_after": [
+        "7.97",
+        "9.96",
+        "9.23"
+      ]
+    },
+    {
+      "phase": "table-equality",
+      "counters": {
+        "instructions:u": 116852729,
+        "cycles:u": 43781313
+      },
+      "stdout": "phase=table-equality calls=16 ns=10874176\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\n",
+      "load_before": [
+        "7.97",
+        "9.96",
+        "9.23"
+      ],
+      "load_after": [
+        "7.75",
+        "9.85",
+        "9.20"
+      ]
+    },
+    {
+      "phase": "table-pack",
+      "counters": {
+        "instructions:u": 118104850,
+        "cycles:u": 106836935
+      },
+      "stdout": "phase=table-pack calls=22 ns=27106926\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\n",
+      "load_before": [
+        "7.75",
+        "9.85",
+        "9.20"
+      ],
+      "load_after": [
+        "8.03",
+        "9.84",
+        "9.20"
+      ]
+    },
+    {
+      "phase": "table-join",
+      "counters": {
+        "instructions:u": 735128031,
+        "cycles:u": 447575410
+      },
+      "stdout": "phase=table-join calls=6 ns=113692297\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\n",
+      "load_before": [
+        "8.03",
+        "9.84",
+        "9.20"
+      ],
+      "load_after": [
+        "8.25",
+        "9.83",
+        "9.20"
+      ]
+    },
+    {
+      "phase": "table-summands",
+      "counters": {
+        "instructions:u": 805228243,
+        "cycles:u": 265060589
+      },
+      "stdout": "phase=table-summands calls=53 ns=66599118\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\n",
+      "load_before": [
+        "8.25",
+        "9.83",
+        "9.20"
+      ],
+      "load_after": [
+        "8.44",
+        "9.82",
+        "9.21"
+      ]
+    },
+    {
+      "phase": "table-prepare",
+      "counters": {
+        "instructions:u": 18831819,
+        "cycles:u": 5921274
+      },
+      "stdout": "phase=table-prepare calls=16 ns=1404528\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\n",
+      "load_before": [
+        "8.44",
+        "9.82",
+        "9.21"
+      ],
+      "load_after": [
+        "8.36",
+        "9.76",
+        "9.19"
+      ]
+    },
+    {
+      "phase": "table-folds",
+      "counters": {
+        "instructions:u": 237518601,
+        "cycles:u": 142900322
+      },
+      "stdout": "phase=table-folds calls=53 ns=40277446\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\n",
+      "load_before": [
+        "8.36",
+        "9.76",
+        "9.19"
+      ],
+      "load_after": [
+        "8.17",
+        "9.69",
+        "9.18"
+      ]
+    },
+    {
+      "phase": "table-opening-prepare",
+      "counters": {
+        "instructions:u": 18735784,
+        "cycles:u": 4841614
+      },
+      "stdout": "phase=table-opening-prepare calls=1 ns=1252147\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\n",
+      "load_before": [
+        "8.17",
+        "9.69",
+        "9.18"
+      ],
+      "load_after": [
+        "7.99",
+        "9.60",
+        "9.15"
+      ]
+    },
+    {
+      "phase": "table-openings",
+      "counters": {
+        "instructions:u": 575869662,
+        "cycles:u": 431015900
+      },
+      "stdout": "phase=table-openings calls=1 ns=119535718\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\n",
+      "load_before": [
+        "7.99",
+        "9.60",
+        "9.15"
+      ],
+      "load_after": [
+        "8.08",
+        "9.57",
+        "9.15"
+      ]
+    },
+    {
+      "phase": "table-summands-0",
+      "counters": {
+        "instructions:u": 94052,
+        "cycles:u": 160655
+      },
+      "stdout": "phase=table-summands-0 calls=6 ns=14870\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\n",
+      "load_before": [
+        "8.08",
+        "9.57",
+        "9.15"
+      ],
+      "load_after": [
+        "8.74",
+        "9.66",
+        "9.18"
+      ]
+    },
+    {
+      "phase": "table-summands-1",
+      "counters": {
+        "instructions:u": 175671,
+        "cycles:u": 255688
+      },
+      "stdout": "phase=table-summands-1 calls=6 ns=28750\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\n",
+      "load_before": [
+        "8.74",
+        "9.66",
+        "9.18"
+      ],
+      "load_after": [
+        "8.88",
+        "9.65",
+        "9.18"
+      ]
+    },
+    {
+      "phase": "table-summands-2",
+      "counters": {
+        "instructions:u": 294904,
+        "cycles:u": 205133
+      },
+      "stdout": "phase=table-summands-2 calls=6 ns=27650\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\n",
+      "load_before": [
+        "8.88",
+        "9.65",
+        "9.18"
+      ],
+      "load_after": [
+        "9.04",
+        "9.66",
+        "9.19"
+      ]
+    },
+    {
+      "phase": "table-summands-3",
+      "counters": {
+        "instructions:u": 532853,
+        "cycles:u": 275776
+      },
+      "stdout": "phase=table-summands-3 calls=6 ns=46831\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\n",
+      "load_before": [
+        "9.04",
+        "9.66",
+        "9.19"
+      ],
+      "load_after": [
+        "9.50",
+        "9.74",
+        "9.22"
+      ]
+    },
+    {
+      "phase": "table-summands-4",
+      "counters": {
+        "instructions:u": 1043778,
+        "cycles:u": 645571
+      },
+      "stdout": "phase=table-summands-4 calls=6 ns=131270\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\n",
+      "load_before": [
+        "9.50",
+        "9.74",
+        "9.22"
+      ],
+      "load_after": [
+        "9.30",
+        "9.69",
+        "9.21"
+      ]
+    },
+    {
+      "phase": "table-summands-5",
+      "counters": {
+        "instructions:u": 1754790,
+        "cycles:u": 964963
+      },
+      "stdout": "phase=table-summands-5 calls=6 ns=211372\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\n",
+      "load_before": [
+        "9.30",
+        "9.69",
+        "9.21"
+      ],
+      "load_after": [
+        "9.25",
+        "9.67",
+        "9.21"
+      ]
+    },
+    {
+      "phase": "table-summands-6",
+      "counters": {
+        "instructions:u": 2611342,
+        "cycles:u": 1482427
+      },
+      "stdout": "phase=table-summands-6 calls=4 ns=345191\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\n",
+      "load_before": [
+        "9.25",
+        "9.67",
+        "9.21"
+      ],
+      "load_after": [
+        "9.21",
+        "9.65",
+        "9.21"
+      ]
+    },
+    {
+      "phase": "table-summands-7",
+      "counters": {
+        "instructions:u": 4501267,
+        "cycles:u": 2585797
+      },
+      "stdout": "phase=table-summands-7 calls=4 ns=620982\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\n",
+      "load_before": [
+        "9.21",
+        "9.65",
+        "9.21"
+      ],
+      "load_after": [
+        "9.27",
+        "9.64",
+        "9.21"
+      ]
+    },
+    {
+      "phase": "table-summands-8",
+      "counters": {
+        "instructions:u": 4896316,
+        "cycles:u": 1686459
+      },
+      "stdout": "phase=table-summands-8 calls=2 ns=416301\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\nEvents enabled\nEvents disabled\n",
+      "load_before": [
+        "9.27",
+        "9.64",
+        "9.21"
+      ],
+      "load_after": [
+        "8.84",
+        "9.54",
+        "9.18"
+      ]
+    },
+    {
+      "phase": "table-summands-9",
+      "counters": {
+        "instructions:u": 7082209,
+        "cycles:u": 2308880
+      },
+      "stdout": "phase=table-summands-9 calls=1 ns=565573\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\n",
+      "load_before": [
+        "8.84",
+        "9.54",
+        "9.18"
+      ],
+      "load_after": [
+        "8.48",
+        "9.44",
+        "9.15"
+      ]
+    },
+    {
+      "phase": "table-summands-10",
+      "counters": {
+        "instructions:u": 14155869,
+        "cycles:u": 4654697
+      },
+      "stdout": "phase=table-summands-10 calls=1 ns=1161638\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\n",
+      "load_before": [
+        "8.48",
+        "9.44",
+        "9.15"
+      ],
+      "load_after": [
+        "8.10",
+        "9.32",
+        "9.12"
+      ]
+    },
+    {
+      "phase": "table-summands-11",
+      "counters": {
+        "instructions:u": 28304324,
+        "cycles:u": 14502573
+      },
+      "stdout": "phase=table-summands-11 calls=1 ns=3674863\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\n",
+      "load_before": [
+        "8.10",
+        "9.32",
+        "9.12"
+      ],
+      "load_after": [
+        "8.00",
+        "9.26",
+        "9.10"
+      ]
+    },
+    {
+      "phase": "table-summands-12",
+      "counters": {
+        "instructions:u": 56600256,
+        "cycles:u": 18474040
+      },
+      "stdout": "phase=table-summands-12 calls=1 ns=4627319\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\n",
+      "load_before": [
+        "8.00",
+        "9.26",
+        "9.10"
+      ],
+      "load_after": [
+        "8.00",
+        "9.22",
+        "9.08"
+      ]
+    },
+    {
+      "phase": "table-summands-13",
+      "counters": {
+        "instructions:u": 113189559,
+        "cycles:u": 36862209
+      },
+      "stdout": "phase=table-summands-13 calls=1 ns=9278678\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\n",
+      "load_before": [
+        "8.00",
+        "9.22",
+        "9.08"
+      ],
+      "load_after": [
+        "8.01",
+        "9.18",
+        "9.07"
+      ]
+    },
+    {
+      "phase": "table-summands-14",
+      "counters": {
+        "instructions:u": 226368989,
+        "cycles:u": 120061030
+      },
+      "stdout": "phase=table-summands-14 calls=1 ns=30225400\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\n",
+      "load_before": [
+        "8.01",
+        "9.18",
+        "9.07"
+      ],
+      "load_after": [
+        "7.77",
+        "9.09",
+        "9.05"
+      ]
+    },
+    {
+      "phase": "table-summands-15",
+      "counters": {
+        "instructions:u": 343639435,
+        "cycles:u": 123381289
+      },
+      "stdout": "phase=table-summands-15 calls=1 ns=31147575\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\n",
+      "load_before": [
+        "7.77",
+        "9.09",
+        "9.05"
+      ],
+      "load_after": [
+        "7.67",
+        "9.02",
+        "9.02"
+      ]
+    }
+  ],
+  "source_commit": "1475070"
+}
