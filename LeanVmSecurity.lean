@@ -49,7 +49,7 @@ public import LeanVmSecurity.Prover.Keccak.NativeSetup
 public import LeanVmSecurity.Prover.Keccak.NativeBatching
 public import LeanVmSecurity.Prover.Keccak.ProductSemantics
 public import LeanVmSecurity.Prover.Keccak.CofactorBlocks
-public import LeanVmSecurity.Prover.Keccak.NativeLayerSemantics
+public import LeanVmSecurity.Prover.Keccak.NativeCompleteness
 public import LeanVmSecurity.Prover.Keccak.Completeness
 public import LeanVmSecurity.Prover.WitnessCompleteness
 
