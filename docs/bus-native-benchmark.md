@@ -306,3 +306,55 @@ The bus memory and bytecode boundary columns share prepared maps for the recycle
 | N=50,000 | Prove bus | 14,964,899,580 | 556,387,436 | 26.90× |
 | N=50,000 | Bus GKR | 9,055,669,330 | 279,567,495 | 32.39× |
 | N=50,000 | Prove constraints | 3,005,625,507 | 124,270,495 | 24.19× |
+
+## Consolidated-pin kernel profile
+
+The [counter-marked N=50,000 replay](../bench/bus-profile-consolidated.json) covers every tree layer and every table summand round on CompPoly `9e0e342` and CompStark `9dd2738e`. Each replay checks the complete Rust transcript after the counted kernel calls. Hardware counters are not multiplexed; boundary overhead is included, so separately measured sub-phases need not add exactly to a whole-span measurement.
+
+| Kernel | Instructions |
+| --- | ---: |
+| fingerprint-setup | 47,006,772 |
+| fingerprinting | 2,369,609,646 |
+| leaf-build | 45,786,714 |
+| tree-2 | 958,481,771 |
+| tree-4 | 239,671,336 |
+| tree-6 | 59,971,258 |
+| tree-8 | 15,018,185 |
+| tree-10 | 3,782,009 |
+| tree-12 | 964,001 |
+| tree-14 | 256,998 |
+| tree-16 | 97,011 |
+| tree-18 | 42,904 |
+| tree-binary | 24,769 |
+| gkr-equality | 555,396,913 |
+| gkr-pack | 274,564,323 |
+| gkr-messages | 5,885,873,725 |
+| gkr-prepare | 95,287,329 |
+| gkr-folds | 834,639,897 |
+| xi-batching | 9,595,660 |
+| table-equality | 208,024,466 |
+| table-pack | 118,221,830 |
+| table-join | 735,180,280 |
+| table-summands | 1,064,806,122 |
+| table-prepare | 18,832,752 |
+| table-folds | 237,449,677 |
+| table-opening-prepare | 18,736,193 |
+| table-openings | 575,805,605 |
+| table-summands-0 | 111,574 |
+| table-summands-1 | 225,041 |
+| table-summands-2 | 393,377 |
+| table-summands-3 | 723,786 |
+| table-summands-4 | 1,420,696 |
+| table-summands-5 | 2,358,527 |
+| table-summands-6 | 3,509,224 |
+| table-summands-7 | 5,901,710 |
+| table-summands-8 | 6,331,735 |
+| table-summands-9 | 9,696,237 |
+| table-summands-10 | 19,383,900 |
+| table-summands-11 | 38,759,396 |
+| table-summands-12 | 77,509,960 |
+| table-summands-13 | 155,018,226 |
+| table-summands-14 | 310,014,766 |
+| table-summands-15 | 433,468,617 |
+
+An endpoint-and-slope cache was measured and rejected: constraints used 214,270,129 median instructions at N=1,000 and 3,020,980,555 at N=50,000, versus 200,244,999 and 3,005,625,507 for direct packed evaluation. Complete SET and both Fibonacci byte checks passed, but extra packed-cache traffic and correction folds outweighed the saved products. The production path uses direct packed evaluation.

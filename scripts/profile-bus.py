@@ -19,7 +19,7 @@ def main():
     os.chdir(ROOT)
     subprocess.run(['systemd-run', '--user', '--scope', '-p', 'MemoryMax=12G', '--',
         'lake', 'build', 'busProfile'], check=True, stdout=subprocess.DEVNULL)
-    sources = sorted([*(p for p in Path('LeanVmSecurity/Prover/Bus').glob('*.lean') if p.name not in ['Honest.lean', 'Tree.lean', 'GroupedRefinement.lean']), Path('bench/BusProfile.lean'),
+    sources = sorted([*(p for p in Path('LeanVmSecurity/Prover/Bus').glob('*.lean') if p.name not in ['Honest.lean', 'Tree.lean', 'GroupedRefinement.lean', 'InputRefinement.lean']), Path('bench/BusProfile.lean'),
         Path('lake-manifest.json')])
     digest = hashlib.sha256()
     for source in sources:

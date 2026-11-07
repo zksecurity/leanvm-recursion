@@ -49,3 +49,5 @@ The table kernel factors quadratic forms into one affine column and pairs of sha
 `Bus.Opening` evaluates terminal columns in packed storage throughout the complete low-variable fold sequence. Its full evaluator refinement covers every input shape; extraction from logical base rows is included by `columnOpening_refines`. All columns at a point share the prepared challenge maps.
 
 Bus memory and bytecode boundary openings use `Bus.Opening.baseOpening` with maps shared across the recycled GKR point. `baseOpening_refines` identifies each full packed evaluation with the base-column reference.
+
+`Bus.InputRefinement` proves that every successful native execution supplies exactly the reference witness’s padded logical rows, extension-memory limbs, generator addresses and finalization columns. `execute_input_complete` combines this bridge with witness completeness and identifies every logical table with the extractor’s interpretation of the committed physical stack, including virtual Keccak outputs. GKR descent and the complete late-join table loop require their own global invariants.
