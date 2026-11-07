@@ -333,3 +333,33 @@ GKR uses 19.8% fewer instructions on both fixtures. Diagnostic loads were `[4.41
 | merkle | 182,254,450 | 194,297,866 | 19.687 | 18.608 |
 
 Fibonacci's outer phase uses 3.7% fewer instructions than the complementary-tensor reference. Diagnostic loads were `[7.03466796875, 6.6201171875, 6.7265625]` before SET and `[7.03173828125, 6.62646484375, 6.728515625]` after Fibonacci; peak RSS was 76,432 / 80,640 KiB. Raw evidence is retained under `bytecode_entries`. The approximately 5× target remains unmet.
+
+## Word threshold evaluation for padding selectors
+
+The threshold evaluator splits the numeric cube at its highest bit and follows only the branch containing the cutoff. `threshold_eq` proves the exact equality-weight sum for every cutoff and commutative ring. `threshold_map` transfers the recurrence through ring maps; `paddingMassWord_eq` and `paddingCorrection_word` certify its word-carrier implementation and compiler replacement.
+
+| Fixture / decision | Lean instructions | Rust instructions | Ratio | Lean ms | Rust ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| SET / honest | 1,871,116,092 | 146,983,036 | 12.73× | 184.722 | 12.039 |
+| SET / bad Merkle sibling | 1,812,988,943 | 124,644,851 | 14.55× | 191.919 | 9.887 |
+| SET / bad GKR root | 399,258,482 | 2,662,898 | 149.93× | 45.056 | 0.463 |
+| Fibonacci / honest | 2,210,872,644 | 153,471,618 | 14.41× | 229.972 | 12.941 |
+| Fibonacci / bad Merkle sibling | 2,151,132,464 | 130,989,931 | 16.42× | 229.321 | 10.293 |
+| Fibonacci / bad GKR root | 542,546,118 | 2,729,148 | 198.80× | 62.389 | 0.408 |
+
+| Diagnostic phase | SET instructions | Fibonacci instructions | SET ms | Fibonacci ms |
+| --- | ---: | ---: | ---: | ---: |
+| parse | 151,244,819 | 191,993,084 | 15.866 | 21.629 |
+| replay | 142,309,494 | 199,876,064 | 15.271 | 22.011 |
+| grinding | 110,167,043 | 154,936,274 | 11.340 | 15.519 |
+| opened-path | 204,490,208 | 232,030,230 | 19.458 | 24.021 |
+| outer | 313,909,270 | 467,524,465 | 31.164 | 51.472 |
+| gkr | 396,911,903 | 397,645,745 | 55.658 | 36.591 |
+| claim-ring-weight | 13,551,709 | 14,488,946 | 2.011 | 2.180 |
+| claim-ring-target | 26,326,422 | 26,309,446 | 2.524 | 2.485 |
+| claim-physical | 11,439,789 | 11,912,664 | 1.446 | 1.696 |
+| claim-word | 237,159 | 301,306 | 0.099 | 0.131 |
+| whir | 517,690,432 | 544,939,427 | 55.345 | 58.857 |
+| merkle | 182,254,472 | 194,288,903 | 18.272 | 18.891 |
+
+Fibonacci's outer phase uses 22.7% fewer instructions than the shared-bytecode-entry reference. SET changes by less than 1%. Diagnostic loads were `[4.21240234375, 5.64306640625, 6.36083984375]` before SET and `[4.259765625, 5.60546875, 6.3408203125]` after Fibonacci; peak RSS was 72,748 / 81,280 KiB. Raw evidence is retained under `threshold`. The approximately 5× target remains unmet.

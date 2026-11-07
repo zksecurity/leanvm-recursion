@@ -6,6 +6,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 public import LeanVmSecurity.Wire.WordGkr
 public import LeanVmSecurity.Pcs.WordSum
+public import LeanVmSecurity.Protocol.Padding
 meta import Mathlib.Tactic.DSimpPercent
 /-! Shared word equality tensors for public bytecode-column evaluation. -/
 
