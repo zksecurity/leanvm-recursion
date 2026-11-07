@@ -46,6 +46,9 @@ public import LeanVmSecurity.Prover.Keccak.WordOpeningSemantics
 public import LeanVmSecurity.Prover.Keccak.InputOpeningHonest
 public import LeanVmSecurity.Prover.Keccak.NativeOpening
 public import LeanVmSecurity.Prover.Keccak.NativeSetup
+public import LeanVmSecurity.Prover.Keccak.NativeBatching
+public import LeanVmSecurity.Prover.Keccak.ProductSemantics
+public import LeanVmSecurity.Prover.Keccak.CofactorBlocks
 public import LeanVmSecurity.Prover.Keccak.Completeness
 public import LeanVmSecurity.Prover.WitnessCompleteness
 

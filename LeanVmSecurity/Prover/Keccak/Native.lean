@@ -952,19 +952,24 @@ termination_by weights.size/2-row
 def positionRound (weights : Array W) (t : Array (Array W)) (kappa : W) : Array W :=
   positionRows weights t kappa 0 0 0 0 0 0 0 0 0 0
 
+/-- Accumulate a prefix of position weights into its 320 theta columns. -/
+def transposeColumnLoop (g : Array W) (n : Nat) : Array W := Id.run do
+  let mut columns := Array.replicate 320 (0 : W)
+  for j in [:n] do
+    let c := 64*(j/64%5)+j%64
+    columns := columns.set! c (columns[c]!+g[j]!)
+  return columns
+
 /-- Sparse transpose of theta, rho and pi on position weights. -/
-def transposeWeights (weights : Array W) : Array W := Id.run do
+def transposeWeights (weights : Array W) : Array W :=
   let g := Array.ofFn fun i : Fin 1600 =>
     let l := i.val/64
     let x := l%5
     let y := l/5
     let pi := y+5*((2*x+3*y)%5)
     weights[64*pi+(i.val%64+rotations[l]!)%64]!
-  let mut columns := Array.replicate 320 (0 : W)
-  for j in [:1600] do
-    let c := 64*(j/64%5)+j%64
-    columns := columns.set! c (columns[c]!+g[j]!)
-  return Array.ofFn fun i : Fin 1600 =>
+  let columns := transposeColumnLoop g 1600
+  Array.ofFn fun i : Fin 1600 =>
     let x := i.val/64%5
     let z := i.val%64
     g[i.val]!+columns[64*((x+1)%5)+z]!+columns[64*((x+4)%5)+(z+1)%64]!
