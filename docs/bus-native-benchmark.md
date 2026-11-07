@@ -730,3 +730,16 @@ The [five-product marked replay](../bench/bus-profile-five-product.json) retains
 `Completeness.execute_bus_table_protocol_complete` connects successful capped native execution and both proving calls to accepting paths of `Protocol.Bus.protocol` and `Protocol.TableSumcheck.protocol`, with their actual terminal claims and predicates on the committed logical witness. Its hypotheses include successful proving calls; it does not establish native prover totality. These proof modules leave executable kernels unchanged, so the unboxed-GKR comparison table above remains the measured performance result. The five-times instruction target remains unmet.
 
 The full library build and `lake test` pass with warnings treated as errors, including the bus namespace axiom audit and verifier instruction gate. A separate compiled N=50,000 regression checks the complete bus/table stream against Rust.
+
+## Unboxed table endpoint accumulators
+
+`endpointRowWordLoop_eq`, `endpointRowWords_eq` and `endpointRoundWords_eq` prove that six word accumulators preserve the selected endpoint and quadratic slope of every packed factor loop, including inactive factors, arbitrary starting indices and both endpoint branches. The compiled path constructs the two row scalars on exit. The [single-worker comparison](../bench/bus-word-table.json) retains three interleaved repetitions and complete SET/N=1,000/N=50,000 Rust byte checks. Relative to the unboxed-GKR report, constraint instructions fall 0.73% at N=1,000 and 2.83% at N=50,000; bus and GKR counts are unchanged within variation. The full library build, tests, bus namespace axiom audit and verifier instruction gate pass with warnings treated as errors. The five-times target and native prover totality remain open.
+
+| Workload | Span | Lean instructions | Rust instructions | Ratio |
+| --- | --- | ---: | ---: | ---: |
+| N=1,000 | Prove bus | 2,186,848,962 | 94,167,167 | 23.22× |
+| N=1,000 | Bus GKR | 1,610,083,010 | 50,688,417 | 31.76× |
+| N=1,000 | Prove constraints | 138,083,500 | 8,221,561 | 16.80× |
+| N=50,000 | Prove bus | 10,463,916,489 | 556,384,562 | 18.81× |
+| N=50,000 | Bus GKR | 6,826,147,875 | 279,554,237 | 24.42× |
+| N=50,000 | Prove constraints | 1,963,328,345 | 124,249,280 | 15.80× |
