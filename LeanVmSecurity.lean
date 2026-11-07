@@ -39,6 +39,7 @@ public import LeanVmSecurity.Prover.Keccak.PackBoundary
 public import LeanVmSecurity.Prover.Keccak.LatePack
 public import LeanVmSecurity.Prover.Keccak.QuadraticTerminal
 public import LeanVmSecurity.Prover.Keccak.LayerTrace
+public import LeanVmSecurity.Prover.Keccak.PackTrace
 public import LeanVmSecurity.Prover.Keccak.OpeningTrace
 public import LeanVmSecurity.Prover.Keccak.Completeness
 public import LeanVmSecurity.Prover.WitnessCompleteness
