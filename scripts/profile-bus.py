@@ -19,8 +19,8 @@ def main():
     os.chdir(ROOT)
     subprocess.run(['systemd-run', '--user', '--scope', '-p', 'MemoryMax=12G', '--',
         'lake', 'build', 'busProfile'], check=True, stdout=subprocess.DEVNULL)
-    sources = sorted([*(p for p in Path('LeanVmSecurity/Prover/Bus').glob('*.lean') if p.name not in ['Honest.lean', 'Tree.lean', 'GroupedRefinement.lean', 'InputRefinement.lean', 'EndpointRefinement.lean', 'DescentRefinement.lean', 'TableRefinement.lean', 'MessageRefinement.lean', 'LayerMessageRefinement.lean', 'TableMessageRefinement.lean']), Path('bench/BusProfile.lean'),
-        Path('lake-manifest.json')])
+    sources = sorted([*(p for p in Path('LeanVmSecurity/Prover/Bus').glob('*.lean') if p.name not in ['Honest.lean', 'Tree.lean', 'GroupedRefinement.lean', 'InputRefinement.lean', 'EndpointRefinement.lean', 'DescentRefinement.lean', 'TableRefinement.lean', 'MessageRefinement.lean', 'LayerMessageRefinement.lean', 'TableMessageRefinement.lean', 'TableAggregateRefinement.lean']), Path('bench/BusProfile.lean'),
+        Path('lake-manifest.json'), Path('lakefile.lean')])
     digest = hashlib.sha256()
     for source in sources:
         digest.update(str(source).encode() + b'\0' + source.read_bytes() + b'\0')

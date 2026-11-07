@@ -494,3 +494,7 @@ The branch includes the merge of `origin/main` at `ee0141a`, retaining CompPoly 
 ## Original-column table cofactor and cubic claims
 
 `TableMessageRefinement.tableRestriction_round_evaluate` identifies the packed cofactor polynomial at every round point with the equality-weighted sum of the original factor columns restricted on the sampled high suffix. `tableRestriction_cubic_evaluate` derives the exact compressed message and next scalar claim from the original-column Boolean sum and waiting debt, including the zero equality-coordinate branch. The six-table aggregate claim, its preservation across late joins and the full bus source assembly bridge remain required for end-to-end completeness. Executable kernels are unchanged by these proofs.
+
+## Six-table cofactor aggregation
+
+`TableAggregateRefinement.tableCoefficients_refines` identifies the production effectful endpoint accumulator with the selected endpoint and slope of the weighted sum of all six active table quadratics. `tableQuadraticCoefficients_evaluate` identifies that sum at every challenge with the original factor-column restrictions. `tableAggregate_cubic_evaluate` derives the exact compressed cubic and next scalar claim from the aggregate running-claim equation, including the waiting-table debt. The initial claim equation and its preservation across joining heights are separate obligations; these conditional identities do not establish end-to-end completeness. Benchmark and profile provenance includes `lakefile.lean`, so compiler-setting changes affect the runtime-source digest.
