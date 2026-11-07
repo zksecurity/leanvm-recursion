@@ -857,39 +857,39 @@ def packRoundFromClaim (table : PackedE) (weights constants eq : Array W)
     let c1 := WordExt3.add (WordExt3.mul (WordExt3.add value c0) (WordExt3.invWord entering)) c2
     #[c0,c1,c2]
 
-/-- Materialize the four cubic coefficients once, using the native extension kernel. -/
-@[inline] def wordCubic (w dw a da b db c dc k : W) : Array W :=
-  let q0 := WordExt3.add (WordExt3.mul k a) (WordExt3.mul (WordExt3.add k b) c)
-  let q1 := WordExt3.add (WordExt3.add (WordExt3.mul k da)
-    (WordExt3.mul (WordExt3.add k b) dc)) (WordExt3.mul db c)
-  let q2 := WordExt3.mul db dc
-  #[WordExt3.mul w q0, WordExt3.add (WordExt3.mul w q1) (WordExt3.mul dw q0),
-    WordExt3.add (WordExt3.mul w q2) (WordExt3.mul dw q1), WordExt3.mul dw q2]
+/-- The transmitted position coefficient indices, in wire order. -/
+def positionCoefficient : Fin 3 → Fin 4 := ![0,2,3]
 
-/-- Native cubic coordinates agree with the coefficient specification. -/
-theorem wordCubic_eq (w dw a da b db c dc k : W) (i : Fin 4) :
-    (wordCubic w dw a da b db c dc k)[i.val]! = cubic w dw a da b db c dc k i := by
-  fin_cases i <;> rfl
-
-/-- Position cubic, with zero padding through the full eleven-dimensional cube. -/
-def positionRound (weights : Array W) (t : Array (Array W)) (kappa : W) : Array W := Id.run do
-  let mut h := Array.replicate 4 (lane 0)
-  for row in [:weights.size/2] do
+/-- Transmitted position coefficients with unboxed accumulation and no omitted linear term. -/
+def positionRows (weights : Array W) (t : Array (Array W)) (kappa : W) (row : Nat)
+    (z0 z1 z2 q0 q1 q2 c0 c1 c2 : UInt64) : Array W :=
+  if _h : row < weights.size/2 then
     let offset := 2*row
     let w := weights[offset]!
-    let dw := w+weights[offset+1]!
+    let dw := WordExt3.add w weights[offset+1]!
     let a := (t[0]!)[offset]!
-    let da := a+(t[0]!)[offset+1]!
+    let da := WordExt3.add a (t[0]!)[offset+1]!
     let b := (t[1]!)[offset]!
-    let db := b+(t[1]!)[offset+1]!
+    let db := WordExt3.add b (t[1]!)[offset+1]!
     let c := (t[2]!)[offset]!
-    let dc := c+(t[2]!)[offset+1]!
-    let cs := wordCubic w dw a da b db c dc kappa
-    h := h.set! 0 (WordExt3.add h[0]! cs[0]!)
-    h := h.set! 1 (WordExt3.add h[1]! cs[1]!)
-    h := h.set! 2 (WordExt3.add h[2]! cs[2]!)
-    h := h.set! 3 (WordExt3.add h[3]! cs[3]!)
-  return h
+    let dc := WordExt3.add c (t[2]!)[offset+1]!
+    let h0 := WordExt3.add (WordExt3.mul kappa a) (WordExt3.mul (WordExt3.add kappa b) c)
+    let h1 := WordExt3.add (WordExt3.add (WordExt3.mul kappa da)
+      (WordExt3.mul (WordExt3.add kappa b) dc)) (WordExt3.mul db c)
+    let h2 := WordExt3.mul db dc
+    let p0 := WordExt3.mul w h0
+    let p2 := WordExt3.add (WordExt3.mul w h2) (WordExt3.mul dw h1)
+    let p3 := WordExt3.mul dw h2
+    positionRows weights t kappa (row+1)
+      (z0 ^^^ p0.c0.val) (z1 ^^^ p0.c1.val) (z2 ^^^ p0.c2.val)
+      (q0 ^^^ p2.c0.val) (q1 ^^^ p2.c1.val) (q2 ^^^ p2.c2.val)
+      (c0 ^^^ p3.c0.val) (c1 ^^^ p3.c1.val) (c2 ^^^ p3.c2.val)
+  else #[⟨⟨z0⟩,⟨z1⟩,⟨z2⟩⟩,⟨⟨q0⟩,⟨q1⟩,⟨q2⟩⟩,⟨⟨c0⟩,⟨c1⟩,⟨c2⟩⟩]
+termination_by weights.size/2-row
+
+/-- Position cubic's transmitted coefficients, with zero padding through eleven variables. -/
+def positionRound (weights : Array W) (t : Array (Array W)) (kappa : W) : Array W :=
+  positionRows weights t kappa 0 0 0 0 0 0 0 0 0 0
 
 /-- Sparse transpose of theta, rho and pi on position weights. -/
 def transposeWeights (weights : Array W) : Array W := Id.run do
@@ -998,8 +998,7 @@ def proveLayerM {M : Type → Type} [Monad M] (mark : Phase → Bool → M Unit)
   let mut positionPoint := #[]
   let mut positionMessages := #[]
   for _ in [:11] do
-    let cs := (positionRound weights t kappa).map (scale*·)
-    let message := #[cs[0]!, cs[2]!, cs[3]!]
+    let message := (positionRound weights t kappa).map (scale*·)
     let (r, next) := (writer.writeAll message).sample
     writer := next
     positionMessages := positionMessages.push message

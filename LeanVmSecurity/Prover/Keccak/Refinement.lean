@@ -14,6 +14,8 @@ import Mathlib.Data.List.Induction
 
 /-! Protocol interpretations and proved word-level coefficient operations. -/
 
+set_option maxRecDepth 32768
+
 @[expose] public section
 namespace LeanVmSecurity.Prover.Keccak
 open LeanVmSecurity.Keccak LeanVmSecurity.Field BF64
@@ -751,5 +753,92 @@ theorem foldArrayShared_eq (table : Array W) (width : Nat) (r : W) :
       omega
     rw [hindex]
     rfl
+
+/-- One zero-padded pair's position cubic in the protocol coefficient convention. -/
+def positionCell (weights : Array W) (t : Array (Array W)) (kappa : W) (row : Nat) : Fin 4 → W :=
+  let offset := 2*row
+  cubic (F := W) weights[offset]! (weights[offset]!+weights[offset+1]!)
+    (t[0]!)[offset]! ((t[0]!)[offset]!+(t[0]!)[offset+1]!)
+    (t[1]!)[offset]! ((t[1]!)[offset]!+(t[1]!)[offset+1]!)
+    (t[2]!)[offset]! ((t[2]!)[offset]!+(t[2]!)[offset+1]!) kappa
+
+/-- Every scalar accumulator retains the exact sum of its transmitted position coefficient. -/
+theorem positionRows_eq (weights : Array W) (t : Array (Array W)) (kappa : W) (row : Nat)
+    (z0 z1 z2 q0 q1 q2 c0 c1 c2 : UInt64) (i : Fin 3) :
+    (positionRows weights t kappa row z0 z1 z2 q0 q1 q2 c0 c1 c2)[i.val]! =
+      (#[⟨⟨z0⟩,⟨z1⟩,⟨z2⟩⟩,⟨⟨q0⟩,⟨q1⟩,⟨q2⟩⟩,⟨⟨c0⟩,⟨c1⟩,⟨c2⟩⟩] : Array W)[i.val]! +
+        ∑ k ∈ Finset.range (weights.size/2-row), positionCell weights t kappa (row+k) (positionCoefficient i) := by
+  rw [positionRows]
+  split
+  · rename_i hrow
+    rw [positionRows_eq]
+    have hn : weights.size/2-row = (weights.size/2-(row+1))+1 := by omega
+    rw [hn, Finset.sum_range_succ']
+    simp only [Nat.add_zero]
+    have hs : (∑ k ∈ Finset.range (weights.size/2-(row+1)),
+        positionCell weights t kappa (row+(k+1)) (positionCoefficient i)) =
+        ∑ k ∈ Finset.range (weights.size/2-(row+1)),
+          positionCell weights t kappa (row+1+k) (positionCoefficient i) := by
+      apply Finset.sum_congr rfl
+      intro k _
+      congr 1
+      omega
+    rw [hs]
+    fin_cases i
+    · change ((⟨⟨z0⟩,⟨z1⟩,⟨z2⟩⟩ : W)+positionCell weights t kappa row 0)+_ =
+        (⟨⟨z0⟩,⟨z1⟩,⟨z2⟩⟩ : W)+(_+positionCell weights t kappa row 0)
+      ac_rfl
+    · change ((⟨⟨q0⟩,⟨q1⟩,⟨q2⟩⟩ : W)+positionCell weights t kappa row 2)+_ =
+        (⟨⟨q0⟩,⟨q1⟩,⟨q2⟩⟩ : W)+(_+positionCell weights t kappa row 2)
+      ac_rfl
+    · change ((⟨⟨c0⟩,⟨c1⟩,⟨c2⟩⟩ : W)+positionCell weights t kappa row 3)+_ =
+        (⟨⟨c0⟩,⟨c1⟩,⟨c2⟩⟩ : W)+(_+positionCell weights t kappa row 3)
+      ac_rfl
+  · rename_i hrow
+    have hn : weights.size/2-row = 0 := by omega
+    simp only [hn,Finset.range_zero,Finset.sum_empty,add_zero]
+termination_by weights.size/2-row
+
+/-- The native position message is the full protocol sum at precisely the transmitted coefficients. -/
+theorem positionRound_eq (weights : Array W) (t : Array (Array W)) (kappa : W) (i : Fin 3) :
+    (positionRound weights t kappa)[i.val]! =
+      ∑ row ∈ Finset.range (weights.size/2), positionCell weights t kappa row (positionCoefficient i) := by
+  rw [positionRound,positionRows_eq]
+  simp only [Nat.sub_zero,Nat.zero_add]
+  fin_cases i <;> change (0 : W)+_ = _ <;> exact zero_add _
+
+section
+attribute [local irreducible] proveLayerM proveOpenings Writer.sample Writer.sampleMany outputWords eqTable dot prepareRmfeProducts
+set_option maxHeartbeats 1000000 in
+/-- The production prover retains exactly the twelve backwards protocol layers. -/
+theorem prove_layers_size (writer : Writer) (w : SlicedWitness) (committed : Array UInt64)
+    (batchPoint output : Array W) : (prove writer w committed batchPoint output).layers.size = 12 := by
+  have hbind {A B : Type} (a : Id A) (f : A → Id B) : a >>= f = f a := rfl
+  simp only [prove,proveM,Std.Legacy.Range.forIn_eq_forIn_range',
+    hbind,List.forIn_pure_yield_eq_foldl,Id.run_pure]
+  let step (state : Claim × Writer × Array Layer) (d : Nat) :=
+    let result := proveLayerM (M := Id) (fun _ _ => pure ()) state.2.1 w d state.1 prepareRmfeProducts
+    (result.2.1,result.2.2,state.2.2.push result.1)
+  have hlength (xs : List Nat) (state : Claim × Writer × Array Layer) :
+      (xs.foldl step state).2.2.size = state.2.2.size+xs.length := by
+    induction xs generalizing state with
+    | nil => simp only [List.foldl_nil,List.length_nil,Nat.add_zero]
+    | cons d xs ih =>
+      rw [List.foldl_cons,ih]
+      change (state.2.2.push _).size+xs.length = _
+      rw [Array.size_push,List.length_cons]
+      omega
+  change ((List.range' 0 12).foldl step _).2.2.size = 12
+  rw [hlength]
+  rfl
+
+
+end
+
+/-- Interpret the production prover in the protocol using its certified layer count. -/
+def nativeTranscript (writer : Writer) (w : SlicedWitness) (committed : Array UInt64)
+    (batchPoint output : Array W) : Gkr.Transcript E (w.nLog-4) :=
+  (prove writer w committed batchPoint output).toProtocol (w.nLog-4)
+    (prove_layers_size writer w committed batchPoint output)
 
 end LeanVmSecurity.Prover.Keccak

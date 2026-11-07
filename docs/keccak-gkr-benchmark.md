@@ -141,3 +141,16 @@ A round shares one certified prepared challenge map across all four position tab
 | Beta batching | 224,963,617 | 224,998,835 |
 | Openings | 403,375,395 | 807,320,235 |
 | Total | 4,538,674,890 | 11,173,009,806 |
+
+The position kernel accumulates only transmitted coefficients 0, 2 and 3, using scalar word arguments. `positionRows_eq` and `positionRound_eq` identify each accumulated message coefficient with the complete cubic row sum. The [transmitted-position phase counters](keccak-gkr-phases-transmitted-position.json) check the full Rust stream after every run. Diagnostic totals are 15.23× active and 13.90× heavy Rust single-thread instructions. The profiler retains an immutable executable copy while waiting for the shared benchmark lock.
+
+| Phase | Active instructions | Heavy instructions |
+| --- | ---: | ---: |
+| Setup | 30,969,869 | 117,381,186 |
+| RMFE | 232,436,287 | 822,162,500 |
+| Products | 562,221,959 | 2,232,493,781 |
+| Pack rounds | 2,436,847,515 | 6,268,622,442 |
+| Position rounds | 530,673,536 | 530,711,192 |
+| Beta batching | 224,965,103 | 225,004,731 |
+| Openings | 403,380,287 | 807,321,881 |
+| Total | 4,438,136,629 | 11,072,500,627 |

@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -24,17 +25,19 @@ def main():
     subprocess.run(['systemd-run', '--user', '--scope', '-p', 'MemoryMax=12G', '--',
                     'lake', 'build', 'keccakGkrTests'], check=True)
     records = []
-    metadata = dict(cpu=subprocess.check_output(['lscpu'], text=True), affinity_cpu=5,
-                    head=subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip(),
-                    binary_sha256=hashlib.sha256(Path('.lake/build/bin/keccakGkrTests').read_bytes()).hexdigest(),
-                    fixture_manifest=json.loads(Path('tests/fixtures/gkr/manifest.json').read_text()),
-                    source_sha256={str(p): hashlib.sha256(p.read_bytes()).hexdigest()
-                                   for p in [*sorted(Path('LeanVmSecurity/Prover/Keccak').glob('*.lean')),
-                                             Path('bench/KeccakGkr.lean')]})
-    with open('/tmp/compstark-bench.lock', 'w') as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        with tempfile.TemporaryDirectory(prefix='gkr-phases-', dir='.lake') as scratch:
-            scratch = Path(scratch).resolve()
+    with tempfile.TemporaryDirectory(prefix='gkr-phases-', dir='.lake') as scratch:
+        scratch = Path(scratch).resolve()
+        executable = scratch / 'keccakGkrTests'
+        shutil.copy2('.lake/build/bin/keccakGkrTests', executable)
+        metadata = dict(cpu=subprocess.check_output(['lscpu'], text=True), affinity_cpu=5,
+                        head=subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip(),
+                        binary_sha256=hashlib.sha256(executable.read_bytes()).hexdigest(),
+                        fixture_manifest=json.loads(Path('tests/fixtures/gkr/manifest.json').read_text()),
+                        source_sha256={str(p): hashlib.sha256(p.read_bytes()).hexdigest()
+                                       for p in [*sorted(Path('LeanVmSecurity/Prover/Keccak').glob('*.lean')),
+                                                 Path('bench/KeccakGkr.lean')]})
+        with open('/tmp/compstark-bench.lock', 'w') as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
             for fixture in ['active', 'heavy']:
                 for phase in PHASES:
                     control, ack = scratch / 'control', scratch / 'ack'
@@ -44,7 +47,7 @@ def main():
                     counts = scratch / 'counts.csv'
                     command = ['perf', 'stat', '--delay=-1', f'--control=fifo:{control},{ack}',
                                '-x,', '-o', str(counts), '-e', 'instructions:u,cycles:u', '--',
-                               'taskset', '-c', '5', '.lake/build/bin/keccakGkrTests', fixture,
+                               'taskset', '-c', '5', str(executable), fixture,
                                phase, str(control), str(ack)]
                     before = Path('/proc/loadavg').read_text().split()[:3]
                     result = subprocess.run(command, text=True, capture_output=True, timeout=1800,
