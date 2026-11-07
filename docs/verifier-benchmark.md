@@ -1,0 +1,86 @@
+# Native byte verifier
+
+`Wire.verifyBytesFast` takes a `Wire.FastSetup` whose physical-column claims, WHIR query weights, and schedule retain certified multilinear evaluators. `FastSetup.setup` erases those evaluators to the specification setup. The kernel-checked theorem `verifyBytesFast_eq` proves identical decisions for every setup, statement, bytecode and proof byte string. `verifyBytesFast_acceptance` transfers successful checks directly to `Wire.verifyBytes_acceptance` for a certified parameter bundle. The SET regression also proves that its erased setup equals the existing certified fixture setup.
+
+Physical columns evaluate one equality tensor for their aligned stack interval. Reusable setup prepares all schema-column origins, the stack dimension, and the packed region's fixed high-coordinate selector once. Ring switching shares the Frobenius tower of each point coordinate and keeps lifted points as tensors. WHIR restrictions concatenate evaluation points; batches retain scalar combinations of evaluators. Query encoders prepare their normalized subspace recurrence constants and denominator inverses once, then retain one factor pair per queried coordinate. Sampled-column folds share the prefix equality tensor. GKR and public bytecode evaluation share equality tensors; public bytecode sums skip zero entries. No dimension-19 opening-weight table is materialized.
+
+`Field.Native` supplies exactly equal compiler replacements for base and extension arithmetic dictionaries. Products use CompPoly's word kernels, extension powers use binary word exponentiation, mixed WHIR products use three base-field products, and `Keccak.Native` replaces VCVio's permutation/hash with CompStark's certified scalar implementation. Sparse Keccak transpose rows retain integer coefficients with their indices. Every replacement has a kernel-checked equality; the library axiom audit permits only `propext`, `Classical.choice`, and `Quot.sound`.
+
+## Reproduction
+
+Run all Lean commands under the repository's memory cap:
+
+```sh
+systemd-run --user --scope -p MemoryMax=12G -- lake build LeanVmSecurityTests LeanVmExtraction fastWitnessTests verifierBench
+systemd-run --user --scope -p MemoryMax=12G -- lake test
+.lake/build/bin/verifierBench test
+scripts/perf-gate
+scripts/perf-gate --profile
+scripts/perf-gate --profile-fibonacci
+perf record -e cycles:u -F 199 -g -- .lake/build/bin/verifierBench sample-gkr
+```
+
+`lake test` runs the compiled verifier regressions and the instruction gate, alongside the library and witness tests. The gate measures honest proofs, corrupted Merkle siblings and corrupted GKR roots for SET and Fibonacci. Its committed baseline records three-run median user-space instructions and observed variation; allowed regression is the larger of 0.5% and four times that variation. Improvements beyond 2% also require `scripts/perf-gate --update`, recording the win in the same change. Hardware counters must be available without multiplexing. Cycles and wall time are reported separately from the instruction gate.
+
+For comparison with the pinned production Rust verifier, supply a clean read-only checkout at revision `9d8bce818aa7c7e18e67026e522a9b1539d0a57d`:
+
+```sh
+python3 tests/rust/generate-verifier.py /path/to/leanMultisig
+python3 scripts/bench-verifier.py
+```
+
+The harness uses the original source modules and arithmetic through a temporary crate inside `.lake`, checks the source revision and tracked cleanliness before and after, regenerates Fibonacci with the pinned prover, and writes `.lake/rust-verifier`. Its manifest records file lengths, hashes, and all production verifier decisions. Rust builds with `-C target-cpu=native`, thin LTO and one codegen unit. `scripts/bench-verifier.py` alternates three Lean/Rust runs, writes raw counters and load averages to `.lake/verifier-comparison.json`, and reports medians and ratios.
+
+Both implementations read the identical fixture bytes before counting and parse proof bytes inside the counted interval. The public bytecode image is fixed: Rust's `Bytecode` initialization and Lean's program decoding and certified program-image cache occur outside verification marks. Lean's setup erasure retains the mathematical specification only as unevaluated functions; its factored evaluators and encoder plans belong to the reusable setup. The program-image cache carries an equality proof to `Commit.programBytes`. The measurements run one thread and include each marked verification's transcript, public equations, WHIR and authentication work. They exclude process startup, file I/O, and destruction of the returned result. The separate profile partitions SET into parsing, replay, grinding, opened-path construction, outer equations, GKR, claim construction, WHIR, and Merkle checks; its repeated opened-path construction means its sum is diagnostic, not the end-to-end gate count.
+
+The DEREF circuit emits memory reads in pointer/target/local order, matching the pinned Rust bus flush placement; its row soundness, completeness, and honest memory-message theorem use that order.
+
+The native regressions require honest acceptance, six production-rejected mutations, exact transport/message/public-input serialization, and rejection of truncated/trailing proofs, malformed statement lengths, mismatched bytecode, and mismatched setup. Fibonacci uses the pinned CLI's N=1000 program, dimension 19, memory log-size 16, executed row counts `[1,1009,8,13,4,0]` and derived table heights `[0,10,3,4,2,9]`, and the same production WHIR ladder as SET.
+
+## SET reference profile
+
+The original compiled verifier at the task base, before the native replacements, executed 5,736,073,821,209 instructions across these diagnostic phases (656.203 seconds). Load averaged `9.44/14.22/17.83` before and `8.78/11.02/13.99` after. These are single-run phase counters, not a median or a Rust comparison.
+
+| Phase | Instructions | Wall ms |
+| --- | ---: | ---: |
+| parse | 151,309,072 | 20.070 |
+| replay | 527,917,289 | 46.796 |
+| grinding | 348,838,120 | 28.898 |
+| opened-path | 1,433,465,422 | 109.841 |
+| outer | 103,345,178,705 | 10,143.211 |
+| gkr | 317,851,148,653 | 32,097.152 |
+| claims | 1,349,266,495,252 | 149,596.132 |
+| whir | 3,961,755,077,892 | 464,053.869 |
+| merkle | 1,394,390,804 | 106.692 |
+
+## Measured comparison and remaining performance work
+
+[Raw measurements](../bench/verifier-measurements.json) retain all three alternating Lean/Rust runs, diagnostic phase counters, CPU/toolchain/affinity, load averages, peak RSS, and the original SET profile. These measurements use the AMD Ryzen 7 3700X host under concurrent load; wall times are loaded-host diagnostics. Both implementations use portable field arithmetic without new externs. Counts below are three-run medians; each row verifies one proof byte string.
+
+| Fixture / decision | Lean instructions | Rust instructions | Ratio | Lean ms | Rust ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| SET / honest | 4,529,243,425 | 146,983,050 | 30.81× | 444.842 | 11.559 |
+| SET / bad Merkle sibling | 4,473,652,506 | 124,644,875 | 35.89× | 434.708 | 9.103 |
+| SET / bad GKR root | 399,410,575 | 2,662,887 | 149.99× | 42.311 | 0.291 |
+| Fibonacci / honest | 6,290,478,338 | 153,471,589 | 40.99× | 613.642 | 12.409 |
+| Fibonacci / bad Merkle sibling | 6,233,267,040 | 130,989,930 | 47.59× | 623.904 | 9.907 |
+| Fibonacci / bad GKR root | 542,575,446 | 2,729,148 | 198.81× | 53.751 | 0.304 |
+
+The approximately 5× Rust instruction target is unmet. The fast path has no remaining refinement or acceptance-transfer proof holes. Further performance work needs to keep word carriers across complete GKR/public-algebra computations, reduce closure and specification-field allocation, and reject malformed GKR roots earlier in the equivalent decision procedure. Per-operation word multiplication still converts its inputs and result through the specification field representation. A 32-check GKR sampling workload attributes substantial self time to allocation/deallocation, GMP-backed values and closure calls. Fibonacci's larger public bytecode also makes its outer equations substantially more expensive.
+
+| Diagnostic phase | SET instructions | Fibonacci instructions | SET ms | Fibonacci ms |
+| --- | ---: | ---: | ---: | ---: |
+| parse | 151,244,789 | 191,993,054 | 16.107 | 19.468 |
+| replay | 142,309,477 | 199,876,049 | 15.713 | 19.587 |
+| grinding | 110,167,040 | 154,936,274 | 11.505 | 14.804 |
+| opened-path | 204,490,208 | 232,030,226 | 19.028 | 20.844 |
+| outer | 315,714,438 | 1,861,021,854 | 31.470 | 183.017 |
+| gkr | 2,539,626,534 | 2,561,785,668 | 267.123 | 259.448 |
+| claim-ring-weight | 7,176,510 | 7,857,764 | 0.791 | 0.883 |
+| claim-ring-target | 26,328,375 | 26,592,062 | 2.355 | 2.373 |
+| claim-physical | 3,911,559 | 4,530,622 | 0.442 | 0.535 |
+| claim-word | 137,079 | 205,203 | 0.055 | 0.066 |
+| whir | 1,045,411,643 | 1,083,125,316 | 102.871 | 108.122 |
+| merkle | 182,228,207 | 194,293,573 | 16.284 | 17.079 |
+
+The diagnostic profile loads were `4.48/5.49/6.01` before SET and `4.48/5.46/6.00` after Fibonacci. Peak process RSS was 71,820 KiB for SET and 80,636 KiB for Fibonacci. The alternating end-to-end comparison records each run's load and RSS separately in the raw measurements. Diagnostic phases repeat opened-path construction and therefore must not be summed as an end-to-end verifier measurement. The original SET phase total and the optimized phase total also measure different claim-construction implementations; their comparison establishes the removal of dense specification work, while the end-to-end table establishes the remaining Rust gap.

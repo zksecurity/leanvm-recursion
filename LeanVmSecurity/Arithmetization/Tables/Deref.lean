@@ -111,8 +111,8 @@ def DerefSpec (r : DerefRow K) (next : Regs K) (data : ProverData K) : Prop :=
 
 set_option maxHeartbeats 800000 in
 /-- The `DEREF` table (specification §7.4; `tables.rs:586-682`): state step, bytecode read of
-`(DRF, o₁, o₂, o₃, f_pc, f_fp, 0, 0, 0, 0, 0)`, the pointer read `(p, 0, 0)` at `fp·o₁`, the local read
-at `fp·o₃`, and the target read at `p·o₂` carrying the flag-selected source. Returns the
+`(DRF, o₁, o₂, o₃, f_pc, f_fp, 0, 0, 0, 0, 0)`, the pointer read `(p, 0, 0)` at `fp·o₁`, the target read at `p·o₂`,
+and the local read at `fp·o₃`, in that order. Returns the
 pushed successor `(g·pc, fp)`. -/
 def derefTable : GeneralFormalCircuit K DerefRow Regs where
   main r := do

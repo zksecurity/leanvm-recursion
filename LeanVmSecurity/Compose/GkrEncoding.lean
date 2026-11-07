@@ -213,6 +213,56 @@ def decodeTranscript {E : Type} [Zero E] (packs : ℕ) (history : List (List E))
       inputPoint := fun i => get (opening + 14 + 2 * i.val) 0
       slices := fun i => get (opening + 33) i.val } }
 
+/-- Share indexed wire history across every scalar projection of a GKR transcript. -/
+@[macro_inline] def cachedWireValues {E : Type} [Zero E] (history : List (List E)) : Nat → Nat → E :=
+  let messages := history.toArray.map List.toArray
+  fun message coordinate => ((messages[message]?).getD #[])[coordinate]?.getD 0
+
+/-- Array-backed scalar reads preserve total list reads, including both zero defaults. -/
+theorem cachedWireValues_eq {E : Type} [Zero E] (history : List (List E)) :
+    cachedWireValues history = wireValue history := by
+  funext message coordinate
+  simp only [cachedWireValues, wireValue, Array.getElem?_map, List.getElem?_toArray,
+    List.getD_eq_getElem?_getD]
+  cases history[message]? with
+  | none => simp only [Option.map_none, Option.getD_none,
+      Array.getElem?_empty, List.getElem?_nil]
+  | some words => simp only [Option.map_some, Option.getD_some, List.getElem?_toArray]
+
+/-- Decode with one array index shared by all points, polynomials and layer projections. -/
+def decodeTranscriptFast {E : Type} [Zero E] (packs : ℕ) (history : List (List E)) :
+    Transcript E packs :=
+  let get := cachedWireValues history
+  let opening := packs + 11 + 12 * (2 * packs + 28)
+  { instancePoint := fun i => get i.val 0
+    segment := get (packs + 4) 0
+    lanePoint := fun i => get (packs + 5 + i.val) 0
+    middleValue := get (packs + 10) 0
+    layers := fun d =>
+      let offset := packs + 11 + (2 * packs + 28) * d.val
+      { product := fun i => get offset i.val
+        point := get (offset + 1) 0
+        packPolys := fun i => vectorMessage fun j => get (offset + 2 + 2 * i.val) j.val
+        packPoint := fun i => get (offset + 3 + 2 * i.val) 0
+        positionPolys := fun i => vectorMessage fun j => get (offset + 2 * packs + 4 + 2 * i.val) j.val
+        positionPoint := fun i => get (offset + 2 * packs + 5 + 2 * i.val) 0
+        evaluations := fun i => get (offset + 2 * packs + 26) i.val
+        beta := get (offset + 2 * packs + 27) 0 }
+    openings := {
+      outputPolys := fun i => vectorMessage fun j => get (opening + 2 * i.val) j.val
+      outputPoint := fun i => get (opening + 2 * i.val + 1) 0
+      outputValue := get (opening + 12) 0
+      inputPolys := fun i => vectorMessage fun j => get (opening + 13 + 2 * i.val) j.val
+      inputPoint := fun i => get (opening + 14 + 2 * i.val) 0
+      slices := fun i => get (opening + 33) i.val } }
+
+/-- Cached transcript projections agree at every scalar and every layer. -/
+@[csimp] theorem decodeTranscript_code : @decodeTranscript = @decodeTranscriptFast := by
+  funext E inst packs history
+  unfold decodeTranscriptFast
+  rw [cachedWireValues_eq]
+  rfl
+
 /-- Reading an encoded vector returns its actual coordinate. -/
 theorem wireValue_vector {F : Type} [Zero F] {history : List (List F)} {n message : ℕ}
     (vector : Fin n → F) (encoded : history[message]? = some (List.ofFn vector)) (i : Fin n) :

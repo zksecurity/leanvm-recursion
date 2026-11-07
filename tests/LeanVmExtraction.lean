@@ -5,6 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import LeanVmSecurityTests.Wire
+public import LeanVmSecurityTests.FastVerifier
 public import LeanVmSecurity.Wire.Soundness
 public import LeanVmSecurity.Compiled.TargetExtraction
 public import LeanVmSecurity.Semantics.AddressLookup
@@ -99,7 +100,8 @@ def hex (digest : Commit.Digest) : String :=
 
 /-- Run the exact theorem extractor and compare every recovered artifact with the source run. -/
 def runWith {prog : Program} {input : PublicInput} {M p : Nat}
-    (params : Compose.Parameters prog input M p) : IO Unit := do
+    (params : Compose.Parameters prog input M p) (fast : Wire.FastSetup prog M p)
+    (_setup_eq : fast.setup = Wire.setupData params) : IO Unit := do
   let totalStart ← IO.monoMsNow
   timed "retained outer carrier and backward maps" fun _ => retainedCarrierWith params
   let (proofBytes, inputBytes, bytecode, body) ← timed "parse" fun _ => do
@@ -154,12 +156,12 @@ def runWith {prog : Program} {input : PublicInput} {M p : Nat}
       check s!"retained opening claim {index}" (Pcs.imageInnerProduct claim.weight image == claim.value)
       IO.println s!"retained claim {index}: {claim.value}"
   timed "honest byte verifier" fun _ => do
-    check "honest verifier" (Wire.verifyBytes (Wire.setupData params)
+    check "honest verifier" (Wire.verifyBytesFast fast
       (Wire.setupBytes (Wire.setupData params)) inputBytes bytecode proofBytes)
   timed "malformed proof rejection" fun _ => do
     check "empty proof rejected" ((Wire.parse (Wire.setupData params) ByteArray.empty).isNone)
     let corrupt ← IO.FS.readBinFile "tests/fixtures/wire/merkle-sibling.bin"
-    check "corrupt Merkle root rejected" (!Wire.verifyBytes (Wire.setupData params)
+    check "corrupt Merkle root rejected" (!Wire.verifyBytesFast fast
       (Wire.setupBytes (Wire.setupData params)) inputBytes bytecode corrupt)
   let assignment ← timed "stack interpretation" fun _ => do
     let assignment := (params.stack.interpret physical).execution
@@ -204,7 +206,8 @@ def runWith {prog : Program} {input : PublicInput} {M p : Nat}
   IO.println s!"total run: {((← IO.monoMsNow) - totalStart)} ms"
   IO.println "all comparisons passed"
 /-- Execute the pinned SET fixture with its certified production parameters. -/
-def run : IO Unit := runWith params
+def run : IO Unit := runWith params LeanVmSecurityTests.FastVerifier.config
+  (LeanVmSecurityTests.FastVerifier.config_setup.trans config_certified.symm)
 
 end LeanVmExtraction
 

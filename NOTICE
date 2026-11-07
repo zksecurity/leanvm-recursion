@@ -119,3 +119,16 @@ crates/keccak_gkr/src/{witness,prover,open,protocol,keccak}.rs and
 crates/fiat_shamir/src/{lib,transcript}.rs, under Apache License 2.0.
 The upstream Keccak GKR implementation credits Hashcaster 2
 (https://github.com/levs57/hashcaster2).
+
+The factored WHIR verifier under LeanVmSecurity/Pcs/Evaluated.lean follows
+ArkLib/ProofSystem/Whir/Protocol.lean from ArkLib revision
+14ea6fcb3e725af9f2bdb8deda3ec7b0e97d760e, under Apache License 2.0.
+Copyright (c) 2026 ArkLib Contributors. Author: Gregor Mitscha-Baude.
+
+The verifier instruction gate scripts/perf-gate adapts CompStark's gate at
+revision 9dd2738e90f68d11a50556e3a73ad7a639ba70f2, under Apache License 2.0.
+Copyright (c) 2026 zkSecurity.
+
+The Fibonacci wire fixture generator tests/rust/fibonacci-wire-fixture.rs
+adapts bins/leanvm/src/fibonacci.rs from leanEthereum/leanMultisig revision
+9d8bce818aa7c7e18e67026e522a9b1539d0a57d, under Apache License 2.0.

@@ -45,11 +45,11 @@ lean_exe fastWitnessTests where
 lean_exe pcsTests where
   root := `bench.PcsTest
 
-/-- Check repository modules and run the compiled witness and PCS regressions. -/
+/-- Check proofs, compiled prover/verifier regressions, and the verifier instruction gate. -/
 script testLocal do
   let child ← IO.Process.spawn {
     cmd := "lake"
-    args := #["build", "LeanVmSecurityTests", "fastWitnessTests", "pcsTests", "busTests", "keccakGkrTests", "proverStages"] }
+    args := #["build", "LeanVmSecurityTests", "fastWitnessTests", "pcsTests", "busTests", "keccakGkrTests", "proverStages", "verifierBench"] }
   let status ← child.wait
   if status != 0 then return status
   let native ← IO.Process.spawn { cmd := ".lake/build/bin/fastWitnessTests" }
@@ -65,7 +65,13 @@ script testLocal do
   let gkrStatus ← gkr.wait
   if gkrStatus != 0 then return gkrStatus
   let stages ← IO.Process.spawn { cmd := ".lake/build/bin/proverStages" }
-  stages.wait
+  let stagesStatus ← stages.wait
+  if stagesStatus != 0 then return stagesStatus
+  let verifier ← IO.Process.spawn { cmd := ".lake/build/bin/verifierBench", args := #["test"] }
+  let verifierStatus ← verifier.wait
+  if verifierStatus != 0 then return verifierStatus
+  let gate ← IO.Process.spawn { cmd := "scripts/perf-gate" }
+  gate.wait
 
 /-- Exact compiled bus and table proof-stream regressions. -/
 lean_exe busTests where
@@ -86,3 +92,7 @@ lean_exe keccakGkrTests where
 /-- Native witness, commitment and composed prover-stage byte regressions. -/
 lean_exe proverStages where
   root := `bench.ProverStages
+
+/-- Native byte-verifier performance and phase-counter workload. -/
+lean_exe verifierBench where
+  root := `bench.Verifier

@@ -21,6 +21,7 @@ public import LeanVmSecurityTests.Witness
 public import LeanVmSecurityTests.FastWitness
 public import LeanVmSecurityTests.KeccakProver
 public import LeanVmSecurityTests.Completeness
+public import LeanVmSecurityTests.FastVerifier
 meta import LeanVmSecurity
 
 /-!

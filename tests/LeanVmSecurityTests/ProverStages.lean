@@ -7,6 +7,7 @@ public import LeanVmSecurity.Prover.Commitment
 public import LeanVmSecurityTests.ProverBus
 public import LeanVmSecurity.Prover.Keccak.Native
 public import LeanVmSecurity.Prover.PcsNativeRefinement
+public import LeanVmSecurityTests.FastVerifier
 
 /-! Assemble production prover stages from the native witness and compare each stream boundary. -/
 @[expose] public section
@@ -81,7 +82,20 @@ def checkM (name : String) (mark : String → Bool → IO Unit) : IO Unit := do
     let expected ← IO.FS.readBinFile s!"tests/fixtures/prover/{name}/merkle-{level.val}-hashes.bin"
     unless hashes == expected do throw (IO.userError s!"Merkle {level} hash mismatch")
   let expected ← IO.FS.readBinFile s!"tests/fixtures/prover/{name}/proof.bin"
-  unless PcsNative.serialize result == expected do throw (IO.userError "complete proof bytes mismatch")
+  let proofBytes := PcsNative.serialize result
+  unless proofBytes == expected do throw (IO.userError "complete proof bytes mismatch")
+  let statement := Wire.publicInputBytes publicInput
+  let accepted ← match name with
+    | "set" => pure (Wire.verifyBytesFast FastVerifier.config
+        (Wire.setupBytes FastVerifier.config.setup) statement bytecode proofBytes)
+    | "fibonacci" =>
+      if dimension : Instance.stackVars prog FastVerifier.fibonacciLayout = 19 then
+        let config := FastVerifier.fibonacciConfig prog dimension
+        pure (Wire.verifyBytesFast config (Wire.setupBytes config.setup) statement bytecode proofBytes)
+      else throw (IO.userError "Fibonacci verifier dimension changed")
+    | _ => throw (IO.userError "unsupported complete-proof fixture")
+  unless accepted do throw (IO.userError "native proof rejected by certified byte verifier")
+  IO.println s!"{name}: native proof accepted by certified byte verifier"
   IO.println s!"{name}: complete proof bytes identical to Rust ({expected.size} bytes)"
   let stop ← IO.monoNanosNow
   IO.println s!"{name}: native witness → commitment → bus → tables → Keccak GKR → PCS match Rust; commit_ns={committed-start} downstream_ns={stop-committed}"

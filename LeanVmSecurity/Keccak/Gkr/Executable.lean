@@ -61,14 +61,18 @@ theorem scaleCoefficient_eq {R : Type*} [CommRing R] (c : Int) (x : R) :
   split_ifs with unit
   · simp only [unit, Int.cast_one, mul_one]
   · rfl
+/-- Immutable sparse rows retain each integer coefficient alongside its input index. -/
+def transposeRows : Vector (List (Fin 1600 × Int)) 1600 :=
+  Vector.ofFn fun i => transposeSupport[i].map fun j => (j, linearCoefficient i j)
 /-- Apply the sparse transpose to one shared image of its weights. -/
 @[macro_inline] def linearTransposeFast {R : Type*} [CommRing R] (w : Fin 1600 → R) : Fin 1600 → R :=
   let image := Vector.ofFn w
-  fun i => ((transposeSupport[i]).map fun j => scaleCoefficient (linearCoefficient i j) image[j]).sum
+  fun i => ((transposeRows[i]).map fun term => scaleCoefficient term.2 image[term.1]).sum
 /-- The sparse evaluator is exactly the dense transpose. -/
 @[csimp] theorem linearTranspose_code : @linearTranspose = @linearTransposeFast := by
   funext R inst w i
-  simp only [linearTransposeFast, transposeSupport, Fin.getElem_fin, Vector.getElem_ofFn, scaleCoefficient_eq]
+  simp only [linearTransposeFast, transposeRows, transposeSupport, Fin.getElem_fin, Vector.getElem_ofFn,
+    List.map_map, Function.comp_def, scaleCoefficient_eq]
   rw [support_sum]
   simp only [linearCoefficient_cast]
   simpa only [linearTranspose, List.ofFn_eq_map] using
@@ -78,11 +82,13 @@ def cubeWeights {R : Type*} [CommRing R] : {n : Nat} → (Fin n → R) → Vecto
   | 0, _ => #v[1]
   | n + 1, r =>
     let previous := cubeWeights (fun i : Fin n => r i.castSucc)
+    let last := r (Fin.last n)
+    let complement := 1 - last
     Vector.ofFn fun i : Fin (2 ^ (n + 1)) =>
-      if h : i.val < 2 ^ n then previous[i.val] * (1 - r (Fin.last n))
+      if h : i.val < 2 ^ n then previous[i.val] * complement
       else previous[i.val - 2 ^ n]'(by
         have bound : i.val < 2 ^ n * 2 := by simpa only [pow_succ] using i.isLt
-        omega) * r (Fin.last n)
+        omega) * last
 /-- Tensor expansion agrees with each individual equality weight. -/
 theorem cubeWeights_get {R : Type*} [CommRing R] {n : Nat}
     (r : Fin n → R) (i : Fin (2 ^ n)) : (cubeWeights r)[i] = eqWeight r i.val := by
@@ -112,15 +118,38 @@ theorem cubeWeights_get {R : Type*} [CommRing R] {n : Nat}
 def nextClaimFast {R : Type} [CommRing R] [CharP R 2] {p : Nat}
     (t : LayerTranscript R p) : Claim R p :=
   let weights := cubeWeights t.positionPoint
-  { value := t.evaluations 0 + t.beta * t.evaluations 1 + t.beta ^ 2 * t.evaluations 2
+  let betaSquared := t.beta ^ 2
+  { value := t.evaluations 0 + t.beta * t.evaluations 1 + betaSquared * t.evaluations 2
     mu := muAt t.point
     point := t.packPoint
     weights := linearTransposeFast fun j =>
       weights[(⟨j.val, by have := j.isLt; omega⟩ : Fin (2 ^ 11))] +
       t.beta * weights[(⟨(along j 4).val, by have := (along j 4).isLt; omega⟩ : Fin (2 ^ 11))] +
-      t.beta ^ 2 * weights[(⟨(along j 3).val, by have := (along j 3).isLt; omega⟩ : Fin (2 ^ 11))] }
+      betaSquared * weights[(⟨(along j 3).val, by have := (along j 3).isLt; omega⟩ : Fin (2 ^ 11))] }
 /-- Shared tensor weights preserve the next GKR claim exactly. -/
 @[csimp] theorem nextClaim_code : @nextClaim = @nextClaimFast := by
   funext R inst char p t
   simp only [nextClaim, nextClaimFast, cubeWeights_get, ← linearTranspose_code]
+/-- Horner evaluation shares multiplication by the polynomial challenge. -/
+def polyEvalHorner {R : Type*} [CommRing R] : {n : Nat} → (Fin n → R) → R → R
+| 0, _, _ => 0
+| n+1, coeffs, s => coeffs 0 + s * polyEvalHorner (fun i : Fin n => coeffs i.succ) s
+/-- Horner evaluation preserves the coefficient-sum specification. -/
+theorem polyEvalHorner_eq {R : Type*} [CommRing R] {n : Nat} (coeffs : Fin n → R) (s : R) :
+    polyEvalHorner coeffs s = polyEval coeffs s := by
+  induction n with
+  | zero => simp only [polyEvalHorner.eq_1, polyEval, Fin.sum_univ_zero]
+  | succ n ih =>
+    simp only [polyEvalHorner.eq_2, ih, polyEval, Fin.sum_univ_succ, Fin.val_zero, pow_zero,
+      mul_one, Fin.val_succ, pow_succ, Finset.mul_sum]
+    congr 1
+    apply Finset.sum_congr rfl
+    intro i _
+    ring
+
+/-- Native GKR polynomial checks use the certified Horner evaluator. -/
+@[csimp] theorem polyEval_code : @polyEval = @polyEvalHorner := by
+  funext R inst n coefficients point
+  exact (polyEvalHorner_eq coefficients point).symm
+
 end LeanVmSecurity.Keccak.Gkr
