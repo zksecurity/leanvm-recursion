@@ -498,3 +498,18 @@ The branch includes the merge of `origin/main` at `ee0141a`, retaining CompPoly 
 ## Six-table cofactor aggregation
 
 `TableAggregateRefinement.tableCoefficients_refines` identifies the production effectful endpoint accumulator with the selected endpoint and slope of the weighted sum of all six active table quadratics. `tableQuadraticCoefficients_evaluate` identifies that sum at every challenge with the original factor-column restrictions. `tableAggregate_cubic_evaluate` derives the exact compressed cubic and next scalar claim from the aggregate running-claim equation, including the waiting-table debt. The initial claim equation and its preservation across joining heights are separate obligations; these conditional identities do not establish end-to-end completeness. Benchmark and profile provenance includes `lakefile.lean`, so compiler-setting changes affect the runtime-source digest.
+
+## Certified zero-slope folds
+
+CompStark `cd460cbbf8c86a98b063ff7cea57b05ea9817cff` skips zero-slope prepared interpolation using direct word comparisons. The shared six-map plan includes a kernel-checked agreement certificate, so the shortcut preserves interpolation for every constructible plan. CompStark’s full build, native tests and performance gate pass, including ordinary and constant-pair folds. The consolidated CompPoly, ArkLib and VCVio pins are unchanged. The [single-worker comparison](../bench/bus-equal-fold.json) checks complete SET/N=1,000/N=50,000 transcript bytes and records three interleaved repetitions.
+
+| Workload | Span | Lean instructions | Rust instructions | Ratio |
+| --- | --- | ---: | ---: | ---: |
+| N=1,000 | Prove bus | 2,521,754,338 | 94,162,990 | 26.78× |
+| N=1,000 | Bus GKR | 1,882,737,961 | 50,689,436 | 37.14× |
+| N=1,000 | Prove constraints | 144,706,718 | 8,222,040 | 17.60× |
+| N=50,000 | Prove bus | 12,721,945,017 | 556,379,865 | 22.87× |
+| N=50,000 | Bus GKR | 8,007,958,349 | 279,576,863 | 28.64× |
+| N=50,000 | Prove constraints | 2,196,692,188 | 124,247,543 | 17.68× |
+
+Against the zero/unit-monomial measurement, instructions fall 5.7%/3.0% for bus, 4.5%/4.0% for GKR, and 10.0%/10.5% for constraints at N=1,000/N=50,000. The five-times target remains unmet. Compiler CPU targeting does not improve the aggregate bus or GKR spans on these inputs; the production build uses the default target.

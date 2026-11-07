@@ -26,7 +26,7 @@ def main():
     subprocess.run(['.lake/bus-reference', '.lake/bus-workloads', 'fibonacci-50000'], check=True,
         env=dict(os.environ, LEANVM_NUM_THREADS='1'))
     subprocess.run(['.lake/build/bin/busTests', 'set', 'fibonacci', 'fibonacci-50000'], check=True)
-    sources = sorted([*(p for p in Path('LeanVmSecurity/Prover/Bus').rglob('*.lean') if p.name not in ['Honest.lean', 'Tree.lean', 'GroupedRefinement.lean', 'InputRefinement.lean', 'EndpointRefinement.lean', 'DescentRefinement.lean', 'TableRefinement.lean', 'MessageRefinement.lean', 'LayerMessageRefinement.lean', 'TableMessageRefinement.lean', 'TableAggregateRefinement.lean']),
+    sources = sorted([*(p for p in Path('LeanVmSecurity/Prover/Bus').rglob('*.lean') if not p.stem.endswith('Refinement') and p.name not in ['Honest.lean', 'Tree.lean']),
         Path('bench/Bus.lean'), Path('tests/LeanVmSecurityTests/ProverBus.lean'),
         Path('LeanVmSecurity/Arithmetization/Tables/Deref.lean'), Path('lake-manifest.json'), Path('lakefile.lean')])
     digest = hashlib.sha256()
