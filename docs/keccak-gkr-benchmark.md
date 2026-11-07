@@ -6,18 +6,18 @@ The measured phase is the entire production `Keccak reduction`: segment/lane sam
 
 | Fixture | Implementation | Threads | Median reduction seconds | Median user instructions | Median user cycles | Median peak RSS KiB |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| Active | Lean | 1 | 1.354633 | 5,941,461,574 | 3,982,673,708 | 219,308 |
-| Active | Rust | 1 | 0.060326 | 291,409,573 | 221,400,296 | 12,288 |
-| Active | Rust | 16 | 0.068120 | 318,488,972 | 508,170,859 | 12,544 |
-| Heavy | Lean | 1 | 6.384265 | 13,298,636,012 | 21,240,574,111 | 227,128 |
-| Heavy | Rust | 1 | 0.171597 | 796,304,318 | 660,596,011 | 20,880 |
-| Heavy | Rust | 16 | 0.141818 | 836,992,540 | 1,096,184,619 | 27,008 |
+| Active | Lean | 1 | 0.940073 | 5,014,298,759 | 2,354,575,349 | 226,848 |
+| Active | Rust | 1 | 0.050522 | 291,411,437 | 189,924,158 | 12,288 |
+| Active | Rust | 16 | 0.040393 | 313,674,417 | 412,842,120 | 12,544 |
+| Heavy | Lean | 1 | 3.362474 | 12,370,926,228 | 11,122,586,104 | 274,396 |
+| Heavy | Rust | 1 | 0.111479 | 796,303,889 | 436,784,442 | 20,880 |
+| Heavy | Rust | 16 | 0.072802 | 836,723,356 | 1,051,407,100 | 26,008 |
 
-Lean uses 20.39× and 16.70× the one-thread Rust instruction counts on active and heavy Keccak respectively. The instruction counts are 5.94 billion and 13.30 billion, compared with baseline phase totals of 37.58 billion and 138.46 billion. The 5× single-thread instruction target remains unmet. The wall-time ratios against Rust depend strongly on concurrent host load; these samples are loaded-host diagnostics, not a quiet-host release baseline.
+Lean uses 17.21× and 15.54× the one-thread Rust instruction counts on active and heavy Keccak respectively. The instruction counts are 5.01 billion and 12.37 billion, compared with baseline phase totals of 37.58 billion and 138.46 billion. The 5× single-thread instruction target remains unmet. The wall-time ratios against Rust depend strongly on concurrent host load; these samples are loaded-host diagnostics, not a quiet-host release baseline.
 
 Measurements use one warmup and three measured runs, interleaved by fixture and implementation under `/tmp/compstark-bench.lock`. Single-thread processes use CPU 5. `perf stat` is disabled during setup and controlled through FIFO acknowledgments immediately around the reduction; inherited `instructions:u` and `cycles:u` include Rust workers. Missing or multiplexed counters reject a run. Every measured Lean run checks all sliced witness layers, scalar bytes, batch claims, challenges and terminal openings; Rust output buffers are also compared byte for byte. Wall times come from each implementation's in-phase monotonic clock, not total subprocess elapsed time.
 
-The host is an AMD Ryzen 7 3700X (8 physical cores). One-minute loads ranged from 13.35 to 16.26. Lean is 4.35.0 (`eb6cafb7290e8bd5f2937522d8d804f58f02bafc`, release); Rust is `rustc 1.99.1 (58cf8f9c3 2026-10-13)`, built with `-C target-cpu=native`, thin LTO and one codegen unit. Rust's pinned source revision is `9d8bce818aa7c7e18e67026e522a9b1539d0a57d`. The external harness compiles the original production modules without modifying their arithmetic or tracked sources. Tracing has no subscriber during these component runs.
+The host is an AMD Ryzen 7 3700X (8 physical cores). One-minute loads ranged from 6.22 to 6.56. Lean is 4.35.0 (`eb6cafb7290e8bd5f2937522d8d804f58f02bafc`, release); Rust is `rustc 1.99.1 (58cf8f9c3 2026-10-13)`, built with `-C target-cpu=native`, thin LTO and one codegen unit. Rust's pinned source revision is `9d8bce818aa7c7e18e67026e522a9b1539d0a57d`. The external harness compiles the original production modules without modifying their arithmetic or tracked sources. Tracing has no subscriber during these component runs.
 
 The measured native modules are unchanged by the separate `Cofactor.lean` and `Completeness.lean` specification proofs, which are outside the measured executable’s imports.
 
@@ -29,7 +29,7 @@ Production phase counters are available through `python3 scripts/profile-gkr.py 
 
 [RMFE byte-pair phase counters](keccak-gkr-phases-rmfe.json) use one fully checked run per phase and fixture. The RMFE mark includes construction of the retained table after the first four pack challenges.
 
-| Phase | Active baseline | Active current | Heavy baseline | Heavy current |
+| Phase | Active baseline | Active byte-pair | Heavy baseline | Heavy byte-pair |
 | --- | ---: | ---: | ---: | ---: |
 | Setup | 30,972,174 | 30,969,865 | 117,383,405 | 117,382,582 |
 | RMFE | 8,332,153,367 | 232,422,305 | 17,358,886,073 | 822,132,533 |
@@ -43,7 +43,7 @@ Production phase counters are available through `python3 scripts/profile-gkr.py 
 
 The native layer uses byte-pair lookup products on raw sixteen-bit RMFE inputs, byte-grouped coefficient accumulation, and prepared extension maps for shared fold challenges. Its first four pack coordinates are reduced through a ternary tensor; the extension table is allocated after those coordinates bind. Position rounds materialize their four cubic coefficients once per row. Terminal bit openings use eight-by-eight word transposes and byte-selection tables. The kernel proofs cover the RMFE column evaluations, binary polynomial products, byte transposition, scalar maps, packed reads and writes, and complete packed folding; they do not establish complete native prover refinement.
 
-The position-specific evaluation maps occupy 58,982,400 bytes per layer. The complete diagnostic process peaks near 214–263 MiB median RSS on these fixtures, including setup, retained witness layers, and conformance checks.
+The position-specific evaluation maps occupy 58,982,400 bytes per layer. The complete diagnostic process peaks near 222–268 MiB median RSS on these fixtures, including setup, retained witness layers, and conformance checks.
 
 `foldPacked_toArray` proves that the actual shared-challenge packed fold equals the specification array fold at every width, including the empty result at width zero. `foldPacked_column_mle` transfers this equality to the protocol multilinear evaluation of every retained row-major column. These kernel refinements do not cover native message generation or transfer specification completeness to the native prover.
 
@@ -75,4 +75,26 @@ The profiler also marks four subsets of the pack phase: position-map preparation
 
 The [machine-index map-loop counters](keccak-gkr-phases-map-loop.json) record checked diagnostic runs with a `USize` subset counter and erased load/store bounds. `extendWeightByte_eq` proves the complete loop equal to its checked natural-coordinate recursion. Map preparation takes 2,251,607,099 active and 2,251,682,133 heavy instructions, 18.59% below the byte-map checkpoint. Diagnostic totals are 5,941,601,564 active and 13,298,827,981 heavy instructions (20.39× and 16.70× the preceding repeated Rust single-thread medians); these single diagnostic runs are distinct from the repeated comparison above. Both fixtures retain complete byte conformance.
 
-The [byte-pair repeated comparison](keccak-gkr-benchmark-rmfe.json) retains the checkpoint before machine-index map construction. The current repeated comparison reduces active instructions by 7.93% and heavy instructions by 3.64%. The fixed-buffer refinement lemmas identify machine reads and stores with CompPoly’s certified packed buffer operations, including exact zero-buffer contents and preservation of unselected coordinates.
+The [byte-pair repeated comparison](keccak-gkr-benchmark-rmfe.json) retains the checkpoint before machine-index map construction. The map-loop repeated comparison reduces active instructions by 7.93% and heavy instructions by 3.64%. The fixed-buffer refinement lemmas identify machine reads and stores with CompPoly’s certified packed buffer operations, including exact zero-buffer contents and preservation of unselected coordinates.
+
+Position-map widths use bounded machine shifts, and byte-block addresses use machine arithmetic outside the subset loop. `weightWidth_eq` and `weightSource_eq` prove equality to the natural-coordinate expressions. The [shift phase counters](keccak-gkr-phases-shift.json) isolate the width change; the [map-loop repeated comparison](keccak-gkr-benchmark-map-loop.json) retains the preceding checkpoint. The current repeated comparison reduces instructions by 15.60% active and 6.98% heavy relative to that checkpoint.
+
+The [machine-index phase counters](keccak-gkr-phases-machine.json) measure the current implementation with complete fixture conformance after every phase run. Position-map preparation uses 52.12% fewer instructions than the byte-pair checkpoint.
+
+| Phase | Active instructions | Heavy instructions |
+| --- | ---: | ---: |
+| Setup | 30,969,865 | 117,381,185 |
+| RMFE | 232,421,531 | 822,121,474 |
+| Products | 561,347,855 | 2,231,556,746 |
+| Pack rounds | 2,829,230,167 | 7,383,381,993 |
+| Position rounds | 708,515,991 | 708,598,329 |
+| Beta batching | 224,963,334 | 225,002,634 |
+| Openings | 409,818,115 | 813,735,005 |
+| Total | 5,014,255,802 | 12,370,881,676 |
+
+| Nested pack subset | Active instructions | Heavy instructions |
+| --- | ---: | ---: |
+| Position-map preparation | 1,324,388,031 | 1,324,386,648 |
+| Ternary tensor | 699,428,813 | 2,797,164,646 |
+| Cofactor coefficients | 502,665,844 | 2,486,439,856 |
+| Shared-challenge folds | 263,712,456 | 727,317,279 |

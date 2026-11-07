@@ -474,6 +474,24 @@ theorem successiveWeights_eq (s a : W) (n : Nat) :
       rw [pow_succ']
       exact (mul_assoc s a _).trans (mul_left_comm s a _)
 
+/-- Position-map byte bases are exact machine-linear offsets. -/
+theorem weightSource_eq (j byte : Nat) :
+    (4608*j.toUSize+768*byte.toUSize : USize) = (3*(1536*j+256*byte)).toUSize := by
+  have h : 3*(1536*j+256*byte) = 4608*j+768*byte := by omega
+  rw [h]
+  simp only [Nat.toUSize, USize.ofNat_add, USize.ofNat_mul]
+  rfl
+
+/-- A bounded machine shift is the exact subset-table width. -/
+theorem weightWidth_eq (bit : Nat) (hb : bit < 8) :
+    ((1 : USize) <<< bit.toUSize) = (2^bit).toUSize := by
+  apply USize.toNat_inj.mp
+  have hb' : bit < USize.size := by have := USize.le_size; omega
+  have hp : bit < System.Platform.numBits := lt_of_lt_of_le hb System.Platform.eight_le_numBits
+  rw [USize.toNat_shiftLeft, USize.toNat_one, USize.toNat_ofNat_of_lt' hb',
+    Nat.mod_eq_of_lt hp, Nat.shiftLeft_eq, one_mul]
+  rfl
+
 /-- Linear maps from a 48-bit binary polynomial to its position-weighted evaluation at `s`. -/
 def prepareWeightMaps (weights : Array W) (s : W) : FixedWords (1600*6*256*3) := Id.run do
   let challenge := CompStark.Sumcheck.prepare s
@@ -481,29 +499,31 @@ def prepareWeightMaps (weights : Array W) (s : W) : FixedWords (1600*6*256*3) :=
   for hj : j in [:1600] do
     let basis := (successiveWeights challenge 48 weights[j]!).toArray
     for hb : byte in [:6] do
+      let source : USize := 4608*j.toUSize+768*byte.toUSize
       for hbit : bit in [:8] do
         let value := basis[8*byte+bit]!
-        let source : USize := (3*(1536*j+256*byte)).toUSize
-        let width : USize := (2^bit).toUSize
+        let width : USize := (1 : USize) <<< bit.toUSize
         have hj : j < 1600 := hj.upper
         have hb : byte < 6 := hb.upper
         have hbit : bit < 8 := hbit.upper
+        have hwidth : width = (2^bit).toUSize := weightWidth_eq bit hbit
+        have hsourceEq : source = (3*(1536*j+256*byte)).toUSize := weightSource_eq j byte
         have hw : 2^bit ≤ 128 := by
           change 2^bit ≤ 2^7
           exact Nat.pow_le_pow_right (by decide) (show bit ≤ 7 by omega)
         have hsmall : 3*(1536*j+256*byte)+6*2^bit ≤ 7372800 := by omega
         have hs : source.toNat+3*width.toNat ≤ 7372800 := by
-          dsimp [source, width]
+          rw [hsourceEq, hwidth]
           rw [USize.toNat_ofNat_of_lt' (by have := USize.le_size; omega),
             USize.toNat_ofNat_of_lt' (by have := USize.le_size; omega)]
           omega
         have ht : (source+3*width).toNat+3*width.toNat ≤ 7372800 := by
           have hw' : width.toNat ≤ 128 := by
-            dsimp [width]
+            rw [hwidth]
             rw [USize.toNat_ofNat_of_lt' (by have := USize.le_size; omega)]
             exact hw
           have hsource : source.toNat+6*width.toNat ≤ 7372800 := by
-            dsimp [source, width]
+            rw [hsourceEq, hwidth]
             rw [USize.toNat_ofNat_of_lt' (by have := USize.le_size; omega),
               USize.toNat_ofNat_of_lt' (by have := USize.le_size; omega)]
             exact hsmall
