@@ -293,3 +293,16 @@ The native bus product dispatch handles zero and one directly and uses three bas
 | N=50,000 | Prove constraints | 3,348,970,894 | 124,250,288 | 26.95× |
 
 N=50,000 constraint instructions fall another 17.6% relative to packed openings. GKR benefits less because its restricted children generally lie in the full extension field. The five-times target remains open.
+
+## Shared packed boundary openings
+
+The bus memory and bytecode boundary columns share prepared maps for the recycled GKR point and retain packed storage through every fold. `baseOpening_refines` proves the complete boundary evaluator equals `mleBasePrepared`. This report uses the consolidated CompPoly `9e0e342` and CompStark `9dd2738e` pins from `main`; its instruction changes include those dependency updates. The [single-worker report](../bench/bus-packed-boundary-openings.json) retains three interleaved repetitions and complete SET/N=1,000/N=50,000 Rust bytes.
+
+| Workload | Span | Lean instructions | Rust instructions | Ratio |
+| --- | --- | ---: | ---: | ---: |
+| N=1,000 | Prove bus | 3,080,225,253 | 94,187,536 | 32.70× |
+| N=1,000 | Bus GKR | 2,129,562,556 | 50,674,627 | 42.02× |
+| N=1,000 | Prove constraints | 200,244,999 | 8,219,177 | 24.36× |
+| N=50,000 | Prove bus | 14,964,899,580 | 556,387,436 | 26.90× |
+| N=50,000 | Bus GKR | 9,055,669,330 | 279,567,495 | 32.39× |
+| N=50,000 | Prove constraints | 3,005,625,507 | 124,270,495 | 24.19× |

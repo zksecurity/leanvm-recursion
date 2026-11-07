@@ -3,13 +3,49 @@ Copyright (c) 2026 zkSecurity.
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
-public import LeanVmSecurity.Prover.Bus.Prove
+public import LeanVmSecurity.Prover.Bus.Gkr
+public import LeanVmSecurity.Prover.Bus.PreparedForm
 
 /-! Packed terminal column evaluation using the shared sumcheck challenge maps. -/
 @[expose] public section
 namespace LeanVmSecurity.Prover.Bus
 open CompStark.Sumcheck
 set_option backward.isDefEq.respectTransparency false
+
+/-- Restrict a low-first dense scalar table completely. -/
+def mle (values : Array Scalar) (point : Array Scalar) : Scalar := Id.run do
+  let mut values := values
+  for r in point do
+    values := Array.ofFn fun i : Fin (values.size / 2) => interpolate values[2 * i.val]! values[2 * i.val + 1]! r
+  return values[0]!
+
+/-- Base-field columns evaluate through the same low-variable restriction. -/
+def mleBase (values : Array BF64.Word) (point : Array Scalar) : Scalar := mle (values.map base) point
+
+/-- Restrict a dense scalar table using challenges prepared once for all columns. -/
+def mlePrepared (values : Array Scalar) (point : Array CompStark.Sumcheck.Prepared) : Scalar := Id.run do
+  let mut values := values
+  for r in point do
+    values := Array.ofFn fun i : Fin (values.size / 2) => r.interpolate values[2 * i.val]! values[2 * i.val + 1]!
+  return values[0]!
+
+/-- Shared preparation preserves the complete multilinear evaluation, at every input shape. -/
+theorem mlePrepared_eq (values : Array Scalar) (point : Array Scalar) :
+    mlePrepared values (point.map CompStark.Sumcheck.prepare) = mle values point := by
+  have hi (r a b : Scalar) : (CompStark.Sumcheck.prepare r).interpolate a b = interpolate a b r := by
+    simp only [CompStark.Sumcheck.Prepared.interpolate, CompStark.Sumcheck.prepared_mul_eq]
+    rfl
+  simp only [mlePrepared, mle, Array.forIn_pure_yield_eq_foldl,
+    pure_bind, Id.run_pure, Array.foldl_map, hi]
+
+/-- Base-field terminal columns share the same prepared challenge maps. -/
+def mleBasePrepared (values : Array BF64.Word) (point : Array CompStark.Sumcheck.Prepared) : Scalar :=
+  mlePrepared (values.map base) point
+
+/-- The prepared mixed path equals the reference base-column opening. -/
+theorem mleBasePrepared_eq (values : Array BF64.Word) (point : Array Scalar) :
+    mleBasePrepared values (point.map CompStark.Sumcheck.prepare) = mleBase values point :=
+  mlePrepared_eq (values.map base) point
 
 /-- Retain the packed column while binding its next low variable. -/
 def foldOpening (buffer : ScalarBuffer) (r : Prepared) : ScalarBuffer :=
@@ -78,6 +114,33 @@ theorem columnOpening_refines (rows : Array (Array BF64.Word)) (column : Nat)
       rw [fillScalars_read]
       simp only [Array.uget, hu, Array.getElem_map, Array.getElem!_eq_getD, Array.getD_eq_getD_getElem?]
       rfl
+  · cases h
+
+/-- Boundary base columns use the same packed evaluator and shared challenge maps. -/
+def baseOpening (values : Array BF64.Word) (point : Array Prepared) : Except String Scalar :=
+  if hn : 8 * values.size < USize.size then
+    .ok (packedOpening ⟨values.size, fillScalars values.size hn (fun i hi => base (values.uget i hi)), hn⟩ point)
+  else .error "boundary column exceeds the native address space"
+
+/-- Every successful packed boundary opening equals the complete mixed reference evaluator. -/
+theorem baseOpening_refines (values : Array BF64.Word) (point : Array Prepared)
+    (value : Scalar) (h : baseOpening values point = .ok value) :
+    value = mleBasePrepared values point := by
+  unfold baseOpening at h
+  split at h
+  · cases h
+    rw [packedOpening_refines]
+    unfold mleBasePrepared
+    congr 1
+    apply Array.ext
+    · simp only [ScalarBuffer.size_toArray, Array.size_map]
+    · intro i hi hj
+      have hn := ‹8 * values.size < USize.size›
+      have hirow : i < values.size := by simpa only [Array.size_map] using hj
+      have hu : i.toUSize.toNat = i := USize.toNat_ofNat_of_lt' (by omega)
+      simp only [ScalarBuffer.toArray, PackedScalars.toArray, Array.getElem_ofFn]
+      rw [fillScalars_read]
+      simp only [Array.uget, hu, Array.getElem_map]
   · cases h
 
 end LeanVmSecurity.Prover.Bus

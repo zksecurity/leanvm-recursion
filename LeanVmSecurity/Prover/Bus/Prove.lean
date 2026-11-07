@@ -7,6 +7,7 @@ module
 
 public import LeanVmSecurity.Prover.Bus.PreparedForm
 public import LeanVmSecurity.Prover.Bus.Gkr
+public import LeanVmSecurity.Prover.Bus.Opening
 public import LeanVmSecurity.Prover.Fast.NativeStack
 
 /-! Fingerprint leaves, framework openings, and private per-table bus debts. -/
@@ -174,41 +175,6 @@ def buildLeaves (prog : Program) (input : Input prog) (weights : Array Scalar) (
     leaves := leaves ++ block
   return leaves
 
-/-- Restrict a low-first dense scalar table completely. -/
-def mle (values : Array Scalar) (point : Array Scalar) : Scalar := Id.run do
-  let mut values := values
-  for r in point do
-    values := Array.ofFn fun i : Fin (values.size / 2) => interpolate values[2 * i.val]! values[2 * i.val + 1]! r
-  return values[0]!
-
-/-- Base-field columns evaluate through the same low-variable restriction. -/
-def mleBase (values : Array Word) (point : Array Scalar) : Scalar := mle (values.map base) point
-
-/-- Restrict a dense scalar table using challenges prepared once for all columns. -/
-def mlePrepared (values : Array Scalar) (point : Array CompStark.Sumcheck.Prepared) : Scalar := Id.run do
-  let mut values := values
-  for r in point do
-    values := Array.ofFn fun i : Fin (values.size / 2) => r.interpolate values[2 * i.val]! values[2 * i.val + 1]!
-  return values[0]!
-
-/-- Shared preparation preserves the complete multilinear evaluation, at every input shape. -/
-theorem mlePrepared_eq (values : Array Scalar) (point : Array Scalar) :
-    mlePrepared values (point.map CompStark.Sumcheck.prepare) = mle values point := by
-  have hi (r a b : Scalar) : (CompStark.Sumcheck.prepare r).interpolate a b = interpolate a b r := by
-    simp only [CompStark.Sumcheck.Prepared.interpolate, CompStark.Sumcheck.prepared_mul_eq]
-    rfl
-  simp only [mlePrepared, mle, Array.forIn_pure_yield_eq_foldl,
-    pure_bind, Id.run_pure, Array.foldl_map, hi]
-
-/-- Base-field terminal columns share the same prepared challenge maps. -/
-def mleBasePrepared (values : Array BF64.Word) (point : Array CompStark.Sumcheck.Prepared) : Scalar :=
-  mlePrepared (values.map base) point
-
-/-- The prepared mixed path equals the reference base-column opening. -/
-theorem mleBasePrepared_eq (values : Array BF64.Word) (point : Array Scalar) :
-    mleBasePrepared values (point.map CompStark.Sumcheck.prepare) = mleBase values point :=
-  mlePrepared_eq (values.map base) point
-
 /-- Aligned block selector at the common bus point. -/
 def selector (depth height offset : Nat) (point : Array Scalar) : Scalar := Id.run do
   let mut result := one
@@ -243,6 +209,7 @@ def prove (prog : Program) (input : Input prog) (writer : Writer) : Except Strin
   let depth := Nat.clog 2 (max 1 (leaves.toArray.foldl (fun n values => max n values.size) 0))
   let (gkr, next) ← proveGkr depth leaves writer
   writer := next
+  let preparedPoint := gkr.point.map CompStark.Sumcheck.prepare
   let mut forms : Vector (Vector Form 6) 3 := Vector.replicate 3 (Vector.replicate 6 [])
   let mut seen : Array Nat := #[]
   for side in List.finRange 3 do
@@ -256,18 +223,18 @@ def prove (prog : Program) (input : Input prog) (writer : Writer) : Except Strin
           (if side.val = 2 then zero else beta) source
         forms := forms.set side ((forms[side]).set t ((forms[side])[t] ++ scale weight form))
       | .memory push =>
-        let point := gkr.point.extract 0 height
+        let point := preparedPoint.extract 0 height
         if !push && !(seen.contains 3) then
-          writer := writer.write (mleBase input.memoryFinalize point)
+          writer := writer.write (← baseOpening input.memoryFinalize point)
           seen := seen.push 3
         for c in [:3] do
           if !(seen.contains c) then
             let column := input.memory.map fun value => if c == 0 then value.c0 else if c == 1 then value.c1 else value.c2
-            writer := writer.write (mleBase column point)
+            writer := writer.write (← baseOpening column point)
             seen := seen.push c
       | .bytecode push =>
         if !push && !(seen.contains 4) then
-          writer := writer.write (mleBase input.bytecodeFinalize (gkr.point.extract 0 height))
+          writer := writer.write (← baseOpening input.bytecodeFinalize (preparedPoint.extract 0 height))
           seen := seen.push 4
       | _ => pure ()
       offset := offset + 2 ^ height
