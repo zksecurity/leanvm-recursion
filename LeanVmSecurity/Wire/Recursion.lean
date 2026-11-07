@@ -86,9 +86,65 @@ theorem parsedAdversary_accepted (setup : Setup) (fallback : Proof setup) {Coins
       of_decide_eq_true (Bool.and_eq_true_iff.mp native).2
     exact claim
 
-/-- Unconditional recursive aggregation bound at explicitly derived adversaries. Closed-frontier
-coverage is needed because an arbitrary truncation may omit a legitimate deeper signature check. -/
+/-- One byte adversary runs once and charges additive extraction in the complete tree game. -/
 theorem knowledgeSoundness (setup : Setup) (guest : GuestInterface setup)
+    (correct : GuestCorrect guest) (X : Extractors)
+    (fallback : NodeStatement setup × Proof setup) (parseFallback : Proof setup) {Coins : Type} [SampleableType Coins]
+    (A : Coins → Statement setup × ProofBytes) (depth fanout : ℕ)
+    (fanoutBound : ∀ s w, (argument setup guest).Relation s w →
+      ((argument setup guest).children w).length ≤ fanout) :
+    Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[
+      verifyRootBytes setup (A c).1 (A c).2 = true ∧
+      ¬ (Generic.Deep (fullArgument setup guest) depth (rootAdversary setup (parsedAdversary setup parseFallback A) c).1
+        (Generic.treeExtractor (argument setup guest) (extractorFamily setup X) fallback depth
+          (rootAdversary setup (parsedAdversary setup parseFallback A)) c) ∧
+        (FrontierClosed setup guest depth (rootAdversary setup (parsedAdversary setup parseFallback A) c).1
+          (Generic.treeExtractor (argument setup guest) (extractorFamily setup X) fallback depth
+            (rootAdversary setup (parsedAdversary setup parseFallback A)) c) →
+          PublicationsCovered setup guest depth (rootAdversary setup (parsedAdversary setup parseFallback A) c).1
+            (Generic.treeExtractor (argument setup guest) (extractorFamily setup X) fallback depth
+              (rootAdversary setup (parsedAdversary setup parseFallback A)) c)))] ≤
+    treeError setup (treeAdversary setup guest X fallback
+      (parsedAdversary setup parseFallback A) depth fanout) := by
+  refine (prEvent_mono ($ᵗ Coins : ProbComp Coins) _ _ ?_).trans
+    (Recursion.knowledgeSoundness setup guest correct X fallback
+      (parsedAdversary setup parseFallback A) depth fanout fanoutBound)
+  intro c bad
+  exact ⟨parsedAdversary_accepted setup parseFallback A c bad.1, bad.2⟩
+
+/-- Three tree assumptions charge one byte adversary and additive extraction without path sums. -/
+theorem knowledgeSoundness_of_assumptions (setup : Setup) (guest : GuestInterface setup)
+    (correct : GuestCorrect guest) (X : Extractors)
+    (fallback : NodeStatement setup × Proof setup) (parseFallback : Proof setup) {Coins : Type} [SampleableType Coins]
+    (A : Coins → Statement setup × ProofBytes) (depth fanout : ℕ)
+    (fanoutBound : ∀ s w, (argument setup guest).Relation s w →
+      ((argument setup guest).children w).length ≤ fanout)
+    (ε_node ε_ci ε_batch : TreeAdversary setup Coins → ℝ≥0∞)
+    (nodes : TreeNodeExtractable setup guest X fallback ε_node)
+    (ci : TreeCIRel setup guest X fallback ε_ci)
+    (batch : TreeBatchCI setup guest X fallback ε_batch) :
+    Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[
+      verifyRootBytes setup (A c).1 (A c).2 = true ∧
+      ¬ (Generic.Deep (fullArgument setup guest) depth (rootAdversary setup (parsedAdversary setup parseFallback A) c).1
+        (Generic.treeExtractor (argument setup guest) (extractorFamily setup X) fallback depth
+          (rootAdversary setup (parsedAdversary setup parseFallback A)) c) ∧
+        (FrontierClosed setup guest depth (rootAdversary setup (parsedAdversary setup parseFallback A) c).1
+          (Generic.treeExtractor (argument setup guest) (extractorFamily setup X) fallback depth
+            (rootAdversary setup (parsedAdversary setup parseFallback A)) c) →
+          PublicationsCovered setup guest depth (rootAdversary setup (parsedAdversary setup parseFallback A) c).1
+            (Generic.treeExtractor (argument setup guest) (extractorFamily setup X) fallback depth
+              (rootAdversary setup (parsedAdversary setup parseFallback A)) c)))] ≤
+    let B := treeAdversary setup guest X fallback
+      (parsedAdversary setup parseFallback A) depth fanout
+    ε_node B + ε_ci B + ε_batch B := by
+  refine (prEvent_mono ($ᵗ Coins : ProbComp Coins) _ _ ?_).trans
+    (Recursion.knowledgeSoundness_of_assumptions setup guest correct X fallback
+      (parsedAdversary setup parseFallback A) depth fanout fanoutBound ε_node ε_ci ε_batch nodes ci batch)
+  intro c bad
+  exact ⟨parsedAdversary_accepted setup parseFallback A c bad.1, bad.2⟩
+
+/-- Byte-level per-path comparison follows from the tree game by the finite union bound. -/
+theorem knowledgeSoundness_per_path (setup : Setup) (guest : GuestInterface setup)
     (correct : GuestCorrect guest) (X : Extractors)
     (fallback : NodeStatement setup × Proof setup) (parseFallback : Proof setup) {Coins : Type} [SampleableType Coins]
     (A : Coins → Statement setup × ProofBytes) (depth fanout : ℕ)
@@ -113,14 +169,13 @@ theorem knowledgeSoundness (setup : Setup) (guest : GuestInterface setup)
         (Generic.derivedAdversary (argument setup guest) (extractorFamily setup X)
           fallback (rootAdversary setup (parsedAdversary setup parseFallback A)) path) X) := by
   refine (prEvent_mono ($ᵗ Coins : ProbComp Coins) _ _ ?_).trans
-    (Recursion.knowledgeSoundness setup guest correct X fallback
+    (Recursion.knowledgeSoundness_per_path setup guest correct X fallback
       (parsedAdversary setup parseFallback A) depth fanout fanoutBound)
   intro c bad
   exact ⟨parsedAdversary_accepted setup parseFallback A c bad.1, bad.2⟩
 
-/-- The three named cryptographic assumptions replace every exact probability by its budget,
-with node, compiled-rank and extracted-batching adversaries retained explicitly. -/
-theorem knowledgeSoundness_of_assumptions (setup : Setup) (guest : GuestInterface setup)
+/-- Per-node assumptions bound the byte-level per-path comparison. -/
+theorem knowledgeSoundness_per_path_of_assumptions (setup : Setup) (guest : GuestInterface setup)
     (correct : GuestCorrect guest) (X : Extractors)
     (fallback : NodeStatement setup × Proof setup) (parseFallback : Proof setup) {Coins : Type} [SampleableType Coins]
     (A : Coins → Statement setup × ProofBytes) (depth fanout : ℕ)
@@ -153,7 +208,7 @@ theorem knowledgeSoundness_of_assumptions (setup : Setup) (guest : GuestInterfac
         (Generic.derivedAdversary (argument setup guest) (extractorFamily setup X)
           fallback (rootAdversary setup (parsedAdversary setup parseFallback A)) path) X) := by
   refine (prEvent_mono ($ᵗ Coins : ProbComp Coins) _ _ ?_).trans
-    (Recursion.knowledgeSoundness_of_assumptions setup guest correct X fallback
+    (Recursion.knowledgeSoundness_per_path_of_assumptions setup guest correct X fallback
       (parsedAdversary setup parseFallback A) depth fanout fanoutBound ε εr εb nodes ci batch)
   intro c bad
   exact ⟨parsedAdversary_accepted setup parseFallback A c bad.1, bad.2⟩

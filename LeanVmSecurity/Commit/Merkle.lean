@@ -892,22 +892,20 @@ noncomputable def Disagree {Coins : Type} (height rowWords leafWords : ℕ) (A :
     ∃ o ∈ (B c).2, o.payload ≠
       extractedLeaves hashLeaf compress [] height 0 (fun _ ↦ false) B X c o.index
 
-/-- Keccak-specialized disagreement bound, conditional on the same-coins node extractor assignment.
-No collision-resistance or concrete-Keccak knowledge assumption is silently discharged. -/
-theorem disagreement_bound {Coins : Type} [SampleableType Coins]
+/-- Wire disagreement retains a verifying mixed-tree opening with an extracted leaf mismatch. -/
+theorem disagreement_implies_opening {Coins : Type}
     (height rowWords leafWords : ℕ) (A : Adversary Coins)
-    (X : ExtractorMap Coins (List K) Digest) :
-    Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[Disagree height rowWords leafWords A X c] ≤
-      ∑ v ∈ MixedMerkleTree.Knowledge.positions height 0 (fun _ ↦ false),
-        nodeFail answer
-          (derivedAdversary hashLeaf compress [] height 0 (fun _ ↦ false)
-            (mixedAdversary height rowWords leafWords A) X v)
-          (X (derivedAdversary hashLeaf compress [] height 0 (fun _ ↦ false)
-            (mixedAdversary height rowWords leafWords A) X v)) := by
-  refine (prEvent_mono ($ᵗ Coins) _ _ ?_).trans
-    (MixedMerkleTree.Knowledge.knowledge_bound hashLeaf compress [] height 0
-      (fun _ ↦ false) (mixedAdversary height rowWords leafWords A) X)
-  intro c ⟨accepted, o, mem, mismatch⟩
+    (X : ExtractorMap Coins (List K) Digest) (c : Coins)
+    (disagree : Disagree height rowWords leafWords A X c) :
+    ∃ o ∈ (mixedAdversary height rowWords leafWords A c).2,
+      o.Verifies hashLeaf compress height 0 (fun _ ↦ false)
+        (mixedAdversary height rowWords leafWords A c).1 ∧
+      o.Disagrees height 0
+        (extractedLeaves hashLeaf compress [] height 0 (fun _ ↦ false)
+          (mixedAdversary height rowWords leafWords A) X c)
+        (extractedInjections hashLeaf compress [] height 0 (fun _ ↦ false)
+          (mixedAdversary height rowWords leafWords A) X c) := by
+  obtain ⟨accepted, o, mem, mismatch⟩ := disagree
   have verification : ∀ o ∈ (mixedAdversary height rowWords leafWords A c).2,
       o.Verifies hashLeaf compress height 0 (fun _ ↦ false)
         (mixedAdversary height rowWords leafWords A c).1 := by
@@ -926,6 +924,53 @@ theorem disagreement_bound {Coins : Type} [SampleableType Coins]
         simpa only [mixedAdversary, output] using (accepted_openings_verify height rowWords leafWords queries batch commitment paths
           expanded).2 p hp
   exact ⟨o, mem, verification o mem, Or.inl mismatch⟩
+
+/-- Wire disagreement exposes a same-coins node failure at a concrete Merkle position. -/
+theorem disagreement_implies_nodeBad {Coins : Type}
+    (height rowWords leafWords : ℕ) (A : Adversary Coins)
+    (X : ExtractorMap Coins (List K) Digest) (c : Coins)
+    (disagree : Disagree height rowWords leafWords A X c) :
+    ∃ v ∈ MixedMerkleTree.Knowledge.positions height 0 (fun _ ↦ false),
+      NodeBad answer
+        (derivedAdversary hashLeaf compress [] height 0 (fun _ ↦ false)
+          (mixedAdversary height rowWords leafWords A) X v)
+        (X (derivedAdversary hashLeaf compress [] height 0 (fun _ ↦ false)
+          (mixedAdversary height rowWords leafWords A) X v)) c := by
+  obtain ⟨o, mem, verified, mismatch⟩ :=
+    disagreement_implies_opening height rowWords leafWords A X c disagree
+  exact MixedMerkleTree.Knowledge.disagreement_implies_nodeBad hashLeaf compress [] height 0
+    (fun _ ↦ false) (mixedAdversary height rowWords leafWords A) X c o mem verified mismatch
+
+/-- One Merkle game uses the adversary once and adds extraction across its positions. -/
+theorem disagreement_bound_union {Coins : Type} [SampleableType Coins]
+    (height rowWords leafWords : ℕ) (A : Adversary Coins)
+    (X : ExtractorMap Coins (List K) Digest) :
+    Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[Disagree height rowWords leafWords A X c] ≤
+      Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[
+        ∃ v ∈ MixedMerkleTree.Knowledge.positions height 0 (fun _ ↦ false),
+          NodeBad answer
+            (derivedAdversary hashLeaf compress [] height 0 (fun _ ↦ false)
+              (mixedAdversary height rowWords leafWords A) X v)
+            (X (derivedAdversary hashLeaf compress [] height 0 (fun _ ↦ false)
+              (mixedAdversary height rowWords leafWords A) X v)) c] := by
+  exact (prEvent_mono _ _ _ (disagreement_implies_opening height rowWords leafWords A X)).trans
+    (MixedMerkleTree.Knowledge.knowledge_bound_union hashLeaf compress [] height 0
+      (fun _ ↦ false) (mixedAdversary height rowWords leafWords A) X)
+
+/-- Keccak-specialized disagreement bound, conditional on the same-coins node extractor assignment.
+No collision-resistance or concrete-Keccak knowledge assumption is silently discharged. -/
+theorem disagreement_bound {Coins : Type} [SampleableType Coins]
+    (height rowWords leafWords : ℕ) (A : Adversary Coins)
+    (X : ExtractorMap Coins (List K) Digest) :
+    Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[Disagree height rowWords leafWords A X c] ≤
+      ∑ v ∈ MixedMerkleTree.Knowledge.positions height 0 (fun _ ↦ false),
+        nodeFail answer
+          (derivedAdversary hashLeaf compress [] height 0 (fun _ ↦ false)
+            (mixedAdversary height rowWords leafWords A) X v)
+          (X (derivedAdversary hashLeaf compress [] height 0 (fun _ ↦ false)
+            (mixedAdversary height rowWords leafWords A) X v)) := by
+  exact (disagreement_bound_union height rowWords leafWords A X).trans
+    (prEvent_exists_finset_le _ ($ᵗ Coins : ProbComp Coins) _)
 
 
 end

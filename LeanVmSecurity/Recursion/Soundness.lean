@@ -123,21 +123,17 @@ theorem stack_guestChecks (setup : Setup) (guest : GuestInterface setup)
       ((Compose.inputState_iff (setup.params statement.publicInput) _).mp known))
   exact correct statement _ result.trace correctResult.valid correctResult.represents
 
-/-- Single-level deferred extraction either exposes a false emitted debt or yields the valid guest
-stack and its checked children; the debt branch contributes no fabricated child witnesses. -/
-theorem oneLevelSoundness (setup : Setup) (guest : GuestInterface setup)
-    (correct : GuestCorrect guest) {Coins : Type} [SampleableType Coins]
+/-- A failed deferred step exposes failure of its compiled stack extraction on the same coins. -/
+theorem oneLevel_failure (setup : Setup) (guest : GuestInterface setup)
+    (correct : GuestCorrect guest) {Coins : Type}
     (A : Coins → NodeStatement setup × Proof setup)
-    (X : ExtractorMap Coins (List K) Commit.Digest) :
-    Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[
-      (argument setup guest).verify (A c).1 (A c).2 ∧
-        ¬ (argument setup guest).Relation (A c).1 (extractWitness setup A X c)] ≤
-      oneLevelError setup A X := by
+    (X : ExtractorMap Coins (List K) Commit.Digest) (c : Coins)
+    (bad : (argument setup guest).verify (A c).1 (A c).2 ∧
+      ¬ (argument setup guest).Relation (A c).1 (extractWitness setup A X c)) :
+    Compiled.verify (Compiled.paramsFor setup.base (A c).1.public.publicInput) setup.bytecode
+      (Compiled.wireProof setup.base (compiledAdversary setup A c)) ∧
+      ¬ (inputState setup (A c).1).holds (compositeExtractor setup A X c) := by
   classical
-  refine (prEvent_mono ($ᵗ Coins : ProbComp Coins) _ _ ?_).trans
-    (Compiled.knowledgeSoundness setup.base (fun statement : NodeStatement setup => statement.public.publicInput)
-      setup.bytecode (compiledAdversary setup A) X)
-  intro c bad
   by_cases truth : (A c).1.emitted.True
   · refine ⟨((verifyDeferred_iff setup (A c).1.public (A c).2).mpr ⟨_, bad.1, truth⟩).1, ?_⟩
     intro known
@@ -163,6 +159,22 @@ theorem oneLevelSoundness (setup : Setup) (guest : GuestInterface setup)
     · change ∀ child ∈ (if (extractWitness setup A X c).debt then [] else _), _
       rw [debt]
       exact fun _ member => (List.not_mem_nil member).elim
+
+/-- Single-level deferred extraction either exposes a false emitted debt or yields the valid guest
+stack and its checked children; the debt branch contributes no fabricated child witnesses. -/
+theorem oneLevelSoundness (setup : Setup) (guest : GuestInterface setup)
+    (correct : GuestCorrect guest) {Coins : Type} [SampleableType Coins]
+    (A : Coins → NodeStatement setup × Proof setup)
+    (X : ExtractorMap Coins (List K) Commit.Digest) :
+    Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[
+      (argument setup guest).verify (A c).1 (A c).2 ∧
+        ¬ (argument setup guest).Relation (A c).1 (extractWitness setup A X c)] ≤
+      oneLevelError setup A X := by
+  exact (prEvent_mono ($ᵗ Coins : ProbComp Coins) _ _
+    (oneLevel_failure setup guest correct A X)).trans
+    (Compiled.knowledgeSoundness setup.base
+      (fun statement : NodeStatement setup => statement.public.publicInput)
+      setup.bytecode (compiledAdversary setup A) X)
 
 /-- The concrete uniform bound supplied to ArkLib's generic recursion theorem. -/
 noncomputable def knowledgeBound (setup : Setup) (guest : GuestInterface setup) (correct : GuestCorrect guest)
@@ -290,12 +302,71 @@ theorem batchEscape_bound (setup : Setup) {Coins : Type} [SampleableType Coins]
   intro rank _
   rw [CorrelationIntractable.reductionAdversary_winProb, prEvent_map]
 
-/-- Every bounded derived adversary avoids its batching escape at these same explicit coins. -/
+/-- A path follows actual children of the same-coins extracted tree, excluding default outputs. -/
+def pathPresent (setup : Setup) (guest : GuestInterface setup)
+    (ext : Generic.ExtractorFamily (NodeStatement setup) (Proof setup) (Witness setup))
+    (fallback : NodeStatement setup × Proof setup) {Coins : Type} :
+    (Coins → NodeStatement setup × Proof setup) → List ℕ → Coins → Prop
+  | _, [], _ => True
+  | A, i :: path, c =>
+      i < ((argument setup guest).children (ext A c)).length ∧
+      pathPresent setup guest ext fallback
+        (Interaction.Oracle.Security.Recursion.childAdversary (argument setup guest) ext fallback A i) path c
+
+/-- Failed deferred extraction has a bad node on an actual bounded path of the extracted tree. -/
+theorem failure_implies_present_badNode (setup : Setup) (guest : GuestInterface setup)
+    (ext : Generic.ExtractorFamily (NodeStatement setup) (Proof setup) (Witness setup))
+    (fallback : NodeStatement setup × Proof setup) {Coins : Type}
+    (A : Coins → NodeStatement setup × Proof setup) (depth fanout : ℕ) (c : Coins)
+    (fanoutBound : ∀ s w, (argument setup guest).Relation s w →
+      ((argument setup guest).children w).length ≤ fanout)
+    (accepted : (argument setup guest).verify (A c).1 (A c).2)
+    (failure : ¬ Generic.Deep (argument setup guest) depth (A c).1
+      (Generic.treeExtractor (argument setup guest) ext fallback depth A c)) :
+    ∃ path ∈ Generic.paths fanout depth, pathPresent setup guest ext fallback A path c ∧
+      Interaction.Oracle.Security.Recursion.Bad (argument := argument setup guest) ext
+        (Generic.derivedAdversary (argument setup guest) ext fallback A path) c := by
+  classical
+  induction depth generalizing A with
+  | zero =>
+      exact ⟨[], Interaction.Oracle.Security.Recursion.nil_mem_paths fanout 0, trivial, accepted, failure⟩
+  | succ depth ih =>
+      by_cases valid : (argument setup guest).Relation (A c).1 (ext A c)
+      · have childFailure : ∃ child ∈ ((argument setup guest).children (ext A c)).zipIdx,
+            ¬ Generic.Deep (argument setup guest) depth child.1.1
+              (Generic.treeExtractor (argument setup guest) ext fallback depth
+                (Interaction.Oracle.Security.Recursion.childAdversary (argument setup guest) ext fallback A
+                  child.2) c) := by
+          by_contra noFailure
+          apply failure
+          apply (Interaction.Oracle.Security.Recursion.deep_succ_treeExtractor ext fallback depth A c).mpr
+          exact ⟨valid, fun child member => Classical.byContradiction
+            (fun bad => noFailure ⟨child, member, bad⟩)⟩
+        obtain ⟨child, member, childFailure⟩ := childFailure
+        have selected := Interaction.Oracle.Security.Recursion.childAdversary_of_mem_zipIdx
+          ext fallback A c child member
+        have childAccepted : (argument setup guest).verify
+            (Interaction.Oracle.Security.Recursion.childAdversary (argument setup guest) ext fallback A child.2 c).1
+            (Interaction.Oracle.Security.Recursion.childAdversary (argument setup guest) ext fallback A child.2 c).2 := by
+          rw [selected]
+          exact valid.2 child.1 (List.fst_mem_of_mem_zipIdx member)
+        rw [← selected] at childFailure
+        obtain ⟨path, pathMember, present, bad⟩ := ih
+          (Interaction.Oracle.Security.Recursion.childAdversary (argument setup guest) ext fallback A child.2)
+          childAccepted childFailure
+        have index := List.snd_lt_of_mem_zipIdx member
+        exact ⟨child.2 :: path,
+          Interaction.Oracle.Security.Recursion.cons_mem_paths ((index).trans_le (fanoutBound _ _ valid)) pathMember,
+          ⟨index, present⟩, bad⟩
+      · exact ⟨[], Interaction.Oracle.Security.Recursion.nil_mem_paths fanout (depth + 1), trivial, accepted, valid⟩
+
+/-- Every actual bounded derived adversary avoids its batching escape on the shared coins. -/
 def NoBatchEscape (setup : Setup) (guest : GuestInterface setup)
     (X : Extractors) (fallback : NodeStatement setup × Proof setup) {Coins : Type}
     [SampleableType Coins] (A : Coins → NodeStatement setup × Proof setup)
     (depth fanout : ℕ) (c : Coins) : Prop :=
   ∀ path ∈ Generic.paths fanout depth,
+    pathPresent setup guest (extractorFamily setup X) fallback A path c →
     ¬ BatchEscape setup (batchAdversary setup guest
       (Generic.derivedAdversary (argument setup guest) (extractorFamily setup X) fallback A path) X c)
 
@@ -339,6 +410,7 @@ theorem accumulation_deep (setup : Setup) (guest : GuestInterface setup)
       (Generic.treeExtractor (argument setup guest) ext fallback depth A c))
     (fresh : (A c).1.emitted.True) (carried : (A c).1.public.carried.True)
     (noEscape : ∀ path ∈ Generic.paths fanout depth,
+      pathPresent setup guest ext fallback A path c →
       let witness := ext (Generic.derivedAdversary (argument setup guest) ext fallback A path) c
       ¬ BatchEscape setup ⟨(guest.read (setup.base.stack.interpret witness.stack)).batchInputs,
         (guest.read (setup.base.stack.interpret witness.stack)).batch⟩) :
@@ -350,12 +422,12 @@ theorem accumulation_deep (setup : Setup) (guest : GuestInterface setup)
       change (argument setup guest).Relation (A c).1 (ext A c) at deep
       change (fullArgument setup guest).Relation (A c).1 (ext A c)
       exact full_relation setup guest (A c).1 (ext A c) deep fresh carried
-        (noEscape [] (Interaction.Oracle.Security.Recursion.nil_mem_paths fanout 0))
+        (noEscape [] (Interaction.Oracle.Security.Recursion.nil_mem_paths fanout 0) trivial)
   | succ depth ih =>
       obtain ⟨known, childrenDeep⟩ :=
         (Interaction.Oracle.Security.Recursion.deep_succ_treeExtractor (argument := argument setup guest) ext fallback depth A c).mp deep
       have full := full_relation setup guest (A c).1 (ext A c) known fresh carried
-        (noEscape [] (Interaction.Oracle.Security.Recursion.nil_mem_paths fanout (depth + 1)))
+        (noEscape [] (Interaction.Oracle.Security.Recursion.nil_mem_paths fanout (depth + 1)) trivial)
       have sameChildren : (fullArgument setup guest).children (ext A c) =
           (argument setup guest).children (ext A c) := by
         change _ = if (ext A c).debt then [] else _
@@ -373,11 +445,12 @@ theorem accumulation_deep (setup : Setup) (guest : GuestInterface setup)
       rw [← selected] at childFull ⊢
       apply ih (Interaction.Oracle.Security.Recursion.childAdversary (argument setup guest) ext fallback A child.2)
         (by simpa only [selected] using childrenDeep child member) childFull.2.1 childFull.2.2
-      intro path pathMember
+      intro path pathMember present
       have index : child.2 < fanout := (List.snd_lt_of_mem_zipIdx member).trans_le
         (fanoutBound _ _ known)
       exact noEscape (child.2 :: path)
         (Interaction.Oracle.Security.Recursion.cons_mem_paths index pathMember)
+        ⟨List.snd_lt_of_mem_zipIdx member, present⟩
 
 
 set_option smartUnfolding false
@@ -397,8 +470,8 @@ theorem accumulation_tree (setup : Setup) (guest : GuestInterface setup) (X : Ex
       (Generic.treeExtractor (argument setup guest) (extractorFamily setup X) fallback depth A c) := by
   refine accumulation_deep setup guest (extractorFamily setup X) fallback A
     depth fanout c fanoutBound deep fresh carried ?_
-  intro path member
-  simpa only [extractorFamily, extractWitness, batchAdversary] using noEscape path member
+  intro path member present
+  simpa only [extractorFamily, extractWitness, batchAdversary] using noEscape path member present
 
 set_option smartUnfolding false
 
@@ -585,8 +658,231 @@ def LeanVmCIRel (setup : Setup) {Coins : Type} [SampleableType Coins]
     (εr : (Coins → NodeStatement setup × Proof setup) → ℕ → ℝ≥0∞) : Prop :=
   ∀ A rank, rank < Compiled.count setup.base → ciRel setup A X rank ≤ εr A rank
 
-/-- Accepted-root failure to recover valid executions and full child verification through any
-depth has the exact path-wise compiled and batching CI budget, without a coverage boundary. -/
+/-- All node-game targets, revealed preimages and assigned predictions at one extracted step. -/
+abbrev NodeQueries := List ((Commit.Digest × List Commit.Op) × Commit.Op)
+
+/-- The data from one extracted step used by the three tree-level games. -/
+structure TreeNode (setup : Setup) where
+  /-- The exact recursive statement and compiled proof at this step. -/
+  pair : NodeStatement setup × Proof setup
+  /-- The complete extracted oracle messages on the compiled proof path. -/
+  messages : StandardBcs.ExtractedMessages (coin setup pair.1) pair.2.body.1
+  /-- The node targets, reveals and predictions at every commitment position. -/
+  queries : NodeQueries
+  /-- The batching transcript decoded from this step's extracted stack. -/
+  batch : Batch.Transcript setup
+
+/-- A single adversary outputs every extracted step's cryptographic game data on shared coins. -/
+abbrev TreeAdversary (setup : Setup) (Coins : Type) := Coins → List (TreeNode setup)
+
+/-- Collect one step's actual targets, reveals, extracted messages and batching transcript. -/
+noncomputable def nodeData (setup : Setup) (guest : GuestInterface setup) {Coins : Type}
+    (A : Coins → NodeStatement setup × Proof setup)
+    (X : ExtractorMap Coins (List K) Commit.Digest) (c : Coins) : TreeNode setup :=
+  ⟨A c, messages setup A X c,
+    (Compiled.merklePositions setup.base.schedule setup.base.initialRowWords).toList.map
+      (fun position => let B := Compiled.nodeAdversary setup.base (fun c => (A c).2.compiled) X position
+        (B c, X B c)),
+    batchAdversary setup guest A X c⟩
+
+/-- One adversary supplies the root and all extracted node data, with additive extraction cost. -/
+noncomputable def treeAdversary (setup : Setup) (guest : GuestInterface setup) (X : Extractors)
+    (fallback : NodeStatement setup × Proof setup) {Coins : Type}
+    (A : Coins → Statement setup × Proof setup) (depth fanout : ℕ) : TreeAdversary setup Coins :=
+  open Classical in
+  fun c => ((Generic.paths fanout depth).toList.filter fun path =>
+    decide (pathPresent setup guest (extractorFamily setup X) fallback (rootAdversary setup A) path c)).map fun path =>
+    nodeData setup guest (Generic.derivedAdversary (argument setup guest) (extractorFamily setup X)
+      fallback (rootAdversary setup A) path) X c
+
+/-- A revealed preimage at some extracted step escapes its assigned Merkle node prediction. -/
+def nodeFailTree (setup : Setup) {Coins : Type} (B : TreeAdversary setup Coins) (c : Coins) : Prop :=
+  ∃ node ∈ B c, ∃ query ∈ node.queries,
+    ∃ q ∈ query.1.2, Commit.answer q = query.1.1 ∧ q ≠ query.2
+
+/-- Some compiled rank escapes on an extracted node's actual statement-seeded message path. -/
+def ciRelTree (setup : Setup) {Coins : Type} (B : TreeAdversary setup Coins) (c : Coins) : Prop :=
+  ∃ node ∈ B c, ∃ rank ∈ Finset.range (Compiled.count setup.base),
+    StandardBcs.escapeAt (coin setup node.pair.1) (certificate setup node.pair.1).extractor
+      node.pair.2.body.1 node.messages (StateRestoration.Table.fibre (challengeTable setup) node.pair.1) rank
+
+/-- Some batching transcript in the single extracted tree has a selected-key CI escape. -/
+def batchTree (setup : Setup) {Coins : Type} (B : TreeAdversary setup Coins) (c : Coins) : Prop :=
+  ∃ node ∈ B c, BatchEscape setup node.batch
+
+/-- The single tree game runs the adversary once and charges additive extraction across its nodes. -/
+noncomputable def treeError (setup : Setup) {Coins : Type} [SampleableType Coins]
+    (B : TreeAdversary setup Coins) : ℝ≥0∞ :=
+  Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[
+    nodeFailTree setup B c ∨ ciRelTree setup B c ∨ batchTree setup B c]
+
+/-- Tree node extractability bounds one adversary's full extracted output with additive extraction cost. -/
+def TreeNodeExtractable (setup : Setup) (guest : GuestInterface setup) (X : Extractors)
+    (fallback : NodeStatement setup × Proof setup) {Coins : Type} [SampleableType Coins]
+    (ε : TreeAdversary setup Coins → ℝ≥0∞) : Prop :=
+  ∀ A depth fanout, let B := treeAdversary setup guest X fallback A depth fanout
+    Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[nodeFailTree setup B c] ≤ ε B
+
+/-- Tree compiled CI bounds one adversary's full extracted output with additive extraction cost. -/
+def TreeCIRel (setup : Setup) (guest : GuestInterface setup) (X : Extractors)
+    (fallback : NodeStatement setup × Proof setup) {Coins : Type} [SampleableType Coins]
+    (ε : TreeAdversary setup Coins → ℝ≥0∞) : Prop :=
+  ∀ A depth fanout, let B := treeAdversary setup guest X fallback A depth fanout
+    Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[ciRelTree setup B c] ≤ ε B
+
+/-- Tree batching CI bounds one adversary's full extracted output with additive extraction cost. -/
+def TreeBatchCI (setup : Setup) (guest : GuestInterface setup) (X : Extractors)
+    (fallback : NodeStatement setup × Proof setup) {Coins : Type} [SampleableType Coins]
+    (ε : TreeAdversary setup Coins → ℝ≥0∞) : Prop :=
+  ∀ A depth fanout, let B := treeAdversary setup guest X fallback A depth fanout
+    Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[batchTree setup B c] ≤ ε B
+
+/-- A bounded path contributes its full step data to the single adversary output. -/
+theorem nodeData_mem_treeAdversary (setup : Setup) (guest : GuestInterface setup) (X : Extractors)
+    (fallback : NodeStatement setup × Proof setup) {Coins : Type}
+    (A : Coins → Statement setup × Proof setup) (depth fanout : ℕ) (c : Coins)
+    (path : List ℕ) (member : path ∈ Generic.paths fanout depth)
+    (present : pathPresent setup guest (extractorFamily setup X) fallback (rootAdversary setup A) path c) :
+    nodeData setup guest (Generic.derivedAdversary (argument setup guest) (extractorFamily setup X)
+      fallback (rootAdversary setup A) path) X c ∈
+        treeAdversary setup guest X fallback A depth fanout c := by
+  exact List.mem_map.mpr ⟨path, List.mem_filter.mpr
+    ⟨Finset.mem_toList.mpr member, by simp only [decide_eq_true_eq]; exact present⟩, rfl⟩
+
+/-- A step's recorded Merkle data test exactly the assigned node failures. -/
+theorem nodeData_nodeBad_iff (setup : Setup) (guest : GuestInterface setup) {Coins : Type}
+    (A : Coins → NodeStatement setup × Proof setup)
+    (X : ExtractorMap Coins (List K) Commit.Digest) (c : Coins) :
+    (∃ query ∈ (nodeData setup guest A X c).queries,
+      ∃ q ∈ query.1.2, Commit.answer q = query.1.1 ∧ q ≠ query.2) ↔
+    ∃ position ∈ Compiled.merklePositions setup.base.schedule setup.base.initialRowWords,
+      MixedMerkleTree.Knowledge.NodeBad Commit.answer
+        (Compiled.nodeAdversary setup.base (fun c => (A c).2.compiled) X position)
+        (X (Compiled.nodeAdversary setup.base (fun c => (A c).2.compiled) X position)) c := by
+  constructor
+  · rintro ⟨query, queryMember, bad⟩
+    dsimp only [nodeData] at queryMember
+    obtain ⟨position, positionMember, rfl⟩ := List.mem_map.mp queryMember
+    exact ⟨position, Finset.mem_toList.mp positionMember, bad⟩
+  · rintro ⟨position, member, bad⟩
+    exact ⟨_, List.mem_map.mpr ⟨position, Finset.mem_toList.mpr member, rfl⟩, bad⟩
+
+/-- A failed deferred step witnesses one of the tree game's Merkle or compiled CI events. -/
+theorem oneLevel_failure_events (setup : Setup) (guest : GuestInterface setup)
+    (correct : GuestCorrect guest) {Coins : Type}
+    (A : Coins → NodeStatement setup × Proof setup)
+    (X : ExtractorMap Coins (List K) Commit.Digest) (c : Coins)
+    (bad : (argument setup guest).verify (A c).1 (A c).2 ∧
+      ¬ (argument setup guest).Relation (A c).1 (extractWitness setup A X c)) :
+    (∃ query ∈ (nodeData setup guest A X c).queries,
+      ∃ q ∈ query.1.2, Commit.answer q = query.1.1 ∧ q ≠ query.2) ∨
+    ∃ rank ∈ Finset.range (Compiled.count setup.base),
+      StandardBcs.escapeAt (coin setup (A c).1) (certificate setup (A c).1).extractor
+        (A c).2.body.1 (messages setup A X c)
+        (StateRestoration.Table.fibre (challengeTable setup) (A c).1) rank := by
+  have failed := oneLevel_failure setup guest correct A X c bad
+  simp only [compositeExtractor] at failed
+  rw [Compiled.compositeExtractor_eq] at failed
+  have escaped := StandardBcs.failure_implies_disagree_or_escape
+    (fun _ : NodeStatement setup => Compiled.coin setup.base)
+    (fun statement => Compose.inputState (Compiled.paramsFor setup.base statement.public.publicInput))
+    (fun statement => Compiled.certificate (Compiled.paramsFor setup.base statement.public.publicInput))
+    (fun c => Compiled.toProof setup.base (compiledAdversary setup A c))
+    (Compiled.messages setup.base (fun c => (A c).2.compiled) X)
+    (Compiled.statementTable setup.base (fun statement => statement.public.publicInput) setup.bytecode)
+    (Compiled.statementAccept setup.base (fun statement => statement.public.publicInput) setup.bytecode)
+    (fun c => Compiled.terminalWitness (setup.params (A c).1.public.publicInput)
+      (fun c => (A c).2.compiled) X c)
+    (Compiled.Disagree setup.base (fun c => (A c).2.compiled) X)
+    (fun c accepted agreement => Compiled.transfer (setup.params (A c).1.public.publicInput)
+      setup.bytecode (fun c => (A c).2.compiled) X c accepted agreement)
+    (Compiled.count setup.base) (fun _ path => Compiled.challenge_bound setup.base PUnit.unit path)
+    c failed.1 failed.2
+  rcases escaped with disagree | escape
+  · exact Or.inl ((nodeData_nodeBad_iff setup guest A X c).mpr
+      (Compiled.disagreement_implies_nodeBad setup.base (fun c => (A c).2.compiled) X c disagree))
+  · exact Or.inr escape
+
+/-- Splitting the single tree game costs three probabilities and never a sum over nodes. -/
+theorem treeError_le (setup : Setup) {Coins : Type} [SampleableType Coins]
+    (B : TreeAdversary setup Coins) :
+    treeError setup B ≤
+      Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[nodeFailTree setup B c] +
+      Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[ciRelTree setup B c] +
+      Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[batchTree setup B c] := by
+  calc
+    _ ≤ Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[nodeFailTree setup B c] +
+        Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[ciRelTree setup B c ∨ batchTree setup B c] :=
+      prEvent_or_le _ _ _
+    _ ≤ Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[nodeFailTree setup B c] +
+        (Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[ciRelTree setup B c] +
+          Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[batchTree setup B c]) :=
+      add_le_add le_rfl (prEvent_or_le _ _ _)
+    _ = _ := (add_assoc _ _ _).symm
+
+/-- One recorded step fails when its Merkle data, compiled path or batching transcript escapes. -/
+def TreeNode.Bad (setup : Setup) (node : TreeNode setup) : Prop :=
+  (∃ query ∈ node.queries,
+    ∃ q ∈ query.1.2, Commit.answer q = query.1.1 ∧ q ≠ query.2) ∨
+  (∃ rank ∈ Finset.range (Compiled.count setup.base),
+    StandardBcs.escapeAt (coin setup node.pair.1) (certificate setup node.pair.1).extractor
+      node.pair.2.body.1 node.messages (StateRestoration.Table.fibre (challengeTable setup) node.pair.1) rank) ∨
+  BatchEscape setup node.batch
+
+/-- The sum of one step's node, compiled-rank and batching budgets bounds its recorded event. -/
+theorem nodeData_error_bound (setup : Setup) (guest : GuestInterface setup)
+    {Coins : Type} [SampleableType Coins] (A : Coins → NodeStatement setup × Proof setup)
+    (X : ExtractorMap Coins (List K) Commit.Digest) :
+    Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[TreeNode.Bad setup (nodeData setup guest A X c)] ≤
+      oneLevelError setup A X + Batch.ciError setup (batchAdversary setup guest A X) := by
+  have nodes : Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[
+      ∃ query ∈ (nodeData setup guest A X c).queries,
+        ∃ q ∈ query.1.2, Commit.answer q = query.1.1 ∧ q ≠ query.2] ≤ merkleError setup A X := by
+    refine (prEvent_mono ($ᵗ Coins : ProbComp Coins) _ _
+      (fun c bad => (nodeData_nodeBad_iff setup guest A X c).mp bad)).trans ?_
+    exact prEvent_exists_finset_le _ ($ᵗ Coins : ProbComp Coins) _
+  have ci : Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[
+      ∃ rank ∈ Finset.range (Compiled.count setup.base),
+        StandardBcs.escapeAt (coin setup (A c).1) (certificate setup (A c).1).extractor
+          (A c).2.body.1 (messages setup A X c)
+          (StateRestoration.Table.fibre (challengeTable setup) (A c).1) rank] ≤
+      ∑ rank ∈ Finset.range (Compiled.count setup.base), ciRel setup A X rank := by
+    exact prEvent_exists_finset_le _ ($ᵗ Coins : ProbComp Coins) _
+  exact (prEvent_or_le _ _ _).trans
+    ((add_le_add nodes ((prEvent_or_le _ _ _).trans
+      (add_le_add ci (batchEscape_bound setup (batchAdversary setup guest A X))))).trans_eq
+        (add_assoc _ _ _).symm)
+
+/-- Applying the finite union bound to the single tree game gives the per-path comparison. -/
+theorem treeError_le_per_path (setup : Setup) (guest : GuestInterface setup) (X : Extractors)
+    (fallback : NodeStatement setup × Proof setup) {Coins : Type} [SampleableType Coins]
+    (A : Coins → Statement setup × Proof setup) (depth fanout : ℕ) :
+    treeError setup (treeAdversary setup guest X fallback A depth fanout) ≤
+      (∑ path ∈ Generic.paths fanout depth,
+        oneLevelError setup (Generic.derivedAdversary (argument setup guest) (extractorFamily setup X)
+          fallback (rootAdversary setup A) path) X) +
+      ∑ path ∈ Generic.paths fanout depth,
+        Batch.ciError setup (batchAdversary setup guest
+          (Generic.derivedAdversary (argument setup guest) (extractorFamily setup X)
+            fallback (rootAdversary setup A) path) X) := by
+  let Ap := fun path => Generic.derivedAdversary (argument setup guest) (extractorFamily setup X)
+    fallback (rootAdversary setup A) path
+  rw [← Finset.sum_add_distrib]
+  refine (prEvent_mono ($ᵗ Coins : ProbComp Coins) _
+    (fun c => ∃ path ∈ Generic.paths fanout depth, TreeNode.Bad setup (nodeData setup guest (Ap path) X c))
+    ?_).trans ((prEvent_exists_finset_le _ ($ᵗ Coins : ProbComp Coins) _).trans
+      (Finset.sum_le_sum fun path _ => nodeData_error_bound setup guest (Ap path) X))
+  intro c bad
+  rcases bad with ⟨node, member, bad⟩ | ⟨node, member, bad⟩ | ⟨node, member, bad⟩
+  all_goals
+    dsimp only [treeAdversary] at member
+    obtain ⟨path, pathMember, rfl⟩ := List.mem_map.mp member
+    refine ⟨path, Finset.mem_toList.mp (List.mem_filter.mp pathMember).1, ?_⟩
+  · exact Or.inl bad
+  · exact Or.inr (Or.inl bad)
+  · exact Or.inr (Or.inr bad)
+
+/-- One adversary runs the root once and charges additive extraction for the complete tree game. -/
 theorem executionTreeSoundness (setup : Setup) (guest : GuestInterface setup)
     (correct : GuestCorrect guest) (X : Extractors)
     (fallback : NodeStatement setup × Proof setup) {Coins : Type} [SampleableType Coins]
@@ -598,42 +894,90 @@ theorem executionTreeSoundness (setup : Setup) (guest : GuestInterface setup)
       ¬ Generic.Deep (fullArgument setup guest) depth (rootAdversary setup A c).1
         (Generic.treeExtractor (argument setup guest) (extractorFamily setup X) fallback depth
           (rootAdversary setup A) c)] ≤
-    (∑ path ∈ Generic.paths fanout depth,
-      oneLevelError setup (Generic.derivedAdversary (argument setup guest) (extractorFamily setup X)
-        fallback (rootAdversary setup A) path) X) +
-    ∑ path ∈ Generic.paths fanout depth,
-      Batch.ciError setup (batchAdversary setup guest
-        (Generic.derivedAdversary (argument setup guest) (extractorFamily setup X)
-          fallback (rootAdversary setup A) path) X) := by
+    treeError setup (treeAdversary setup guest X fallback A depth fanout) := by
   classical
   let root := rootAdversary setup A
   let ext : Generic.ExtractorFamily (NodeStatement setup) (Proof setup) (Witness setup) :=
     extractorFamily setup X
-  let deferredBad := fun c => (argument setup guest).verify (root c).1 (root c).2 ∧
-    ¬ Generic.Deep (argument setup guest) depth (root c).1
+  let B := treeAdversary setup guest X fallback A depth fanout
+  apply prEvent_mono
+  intro c bad
+  obtain ⟨verified, fresh, carried⟩ := rootAdversary_verifies setup guest A c bad.1
+  by_cases deep : Generic.Deep (argument setup guest) depth (root c).1
       (Generic.treeExtractor (argument setup guest) ext fallback depth root c)
-  let batchBad := fun c => ∃ path ∈ Generic.paths fanout depth,
-    BatchEscape setup (batchAdversary setup guest
-      (Generic.derivedAdversary (argument setup guest) ext fallback root path) X c)
-  refine (prEvent_mono ($ᵗ Coins : ProbComp Coins) _ (fun c => deferredBad c ∨ batchBad c) ?_).trans
-    ((prEvent_or_le _ _ _).trans (add_le_add
-      (deferredTreeSoundness setup guest correct X fallback root depth fanout fanoutBound) ?_))
-  · intro c bad
-    obtain ⟨verified, fresh, carried⟩ := rootAdversary_verifies setup guest A c bad.1
-    by_cases deep : Generic.Deep (argument setup guest) depth (root c).1
-        (Generic.treeExtractor (argument setup guest) ext fallback depth root c)
-    · right
-      by_contra noBatch
-      exact bad.2 (accumulation_tree setup guest X fallback root depth fanout c
-        fanoutBound deep fresh carried (fun path member escape => noBatch ⟨path, member, escape⟩))
-    · exact Or.inl ⟨verified, deep⟩
-  · exact (prEvent_exists_finset_le (Generic.paths fanout depth) ($ᵗ Coins : ProbComp Coins) _).trans
-      (Finset.sum_le_sum fun path _ => batchEscape_bound setup
-        (batchAdversary setup guest (Generic.derivedAdversary (argument setup guest) ext fallback root path) X))
+  · by_cases batch : batchTree setup B c
+    · exact Or.inr (Or.inr batch)
+    · exfalso
+      apply bad.2
+      exact accumulation_tree setup guest X fallback root depth fanout c fanoutBound deep fresh carried
+        (fun path member present escape => batch ⟨_,
+          nodeData_mem_treeAdversary setup guest X fallback A depth fanout c path member present, escape⟩)
+  · obtain ⟨path, member, present, failure⟩ :=
+      failure_implies_present_badNode setup guest ext fallback root depth fanout c
+        fanoutBound verified deep
+    have events := oneLevel_failure_events setup guest correct
+      (Generic.derivedAdversary (argument setup guest) ext fallback root path) X c failure
+    have recorded := nodeData_mem_treeAdversary setup guest X fallback A depth fanout c path member present
+    rcases events with node | ci
+    · exact Or.inl ⟨_, recorded, node⟩
+    · exact Or.inr (Or.inl ⟨_, recorded, ci⟩)
 
-/-- Unconditional recursive aggregation bound at explicitly derived adversaries. Closed-frontier
-coverage is needed because an arbitrary truncation may omit a legitimate deeper signature check. -/
+/-- One root adversary and additive tree extraction suffice for execution and closed-frontier coverage. -/
 theorem knowledgeSoundness (setup : Setup) (guest : GuestInterface setup)
+    (correct : GuestCorrect guest) (X : Extractors)
+    (fallback : NodeStatement setup × Proof setup) {Coins : Type} [SampleableType Coins]
+    (A : Coins → Statement setup × Proof setup) (depth fanout : ℕ)
+    (fanoutBound : ∀ s w, (argument setup guest).Relation s w →
+      ((argument setup guest).children w).length ≤ fanout) :
+    Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[
+      rootAccepted setup (A c).1 (A c).2 ∧
+      ¬ (Generic.Deep (fullArgument setup guest) depth (rootAdversary setup A c).1
+        (Generic.treeExtractor (argument setup guest) (extractorFamily setup X) fallback depth
+          (rootAdversary setup A) c) ∧
+        (FrontierClosed setup guest depth (rootAdversary setup A c).1
+          (Generic.treeExtractor (argument setup guest) (extractorFamily setup X) fallback depth
+            (rootAdversary setup A) c) →
+          PublicationsCovered setup guest depth (rootAdversary setup A c).1
+            (Generic.treeExtractor (argument setup guest) (extractorFamily setup X) fallback depth
+              (rootAdversary setup A) c)))] ≤
+    treeError setup (treeAdversary setup guest X fallback A depth fanout) := by
+  refine (prEvent_mono ($ᵗ Coins : ProbComp Coins) _ _ ?_).trans
+    (executionTreeSoundness setup guest correct X fallback A depth fanout fanoutBound)
+  intro c bad
+  refine ⟨bad.1, fun deep => bad.2 ⟨deep, ?_⟩⟩
+  intro closed
+  exact (coverage_propagates setup guest depth _ _ deep closed).2
+
+/-- Three tree games charge one root adversary and additive extraction, without a per-path loss. -/
+theorem knowledgeSoundness_of_assumptions (setup : Setup) (guest : GuestInterface setup)
+    (correct : GuestCorrect guest) (X : Extractors)
+    (fallback : NodeStatement setup × Proof setup) {Coins : Type} [SampleableType Coins]
+    (A : Coins → Statement setup × Proof setup) (depth fanout : ℕ)
+    (fanoutBound : ∀ s w, (argument setup guest).Relation s w →
+      ((argument setup guest).children w).length ≤ fanout)
+    (ε_node ε_ci ε_batch : TreeAdversary setup Coins → ℝ≥0∞)
+    (nodes : TreeNodeExtractable setup guest X fallback ε_node)
+    (ci : TreeCIRel setup guest X fallback ε_ci)
+    (batch : TreeBatchCI setup guest X fallback ε_batch) :
+    Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[
+      rootAccepted setup (A c).1 (A c).2 ∧
+      ¬ (Generic.Deep (fullArgument setup guest) depth (rootAdversary setup A c).1
+        (Generic.treeExtractor (argument setup guest) (extractorFamily setup X) fallback depth
+          (rootAdversary setup A) c) ∧
+        (FrontierClosed setup guest depth (rootAdversary setup A c).1
+          (Generic.treeExtractor (argument setup guest) (extractorFamily setup X) fallback depth
+            (rootAdversary setup A) c) →
+          PublicationsCovered setup guest depth (rootAdversary setup A c).1
+            (Generic.treeExtractor (argument setup guest) (extractorFamily setup X) fallback depth
+              (rootAdversary setup A) c)))] ≤
+    let B := treeAdversary setup guest X fallback A depth fanout
+    ε_node B + ε_ci B + ε_batch B := by
+  exact (knowledgeSoundness setup guest correct X fallback A depth fanout fanoutBound).trans
+    ((treeError_le setup _).trans
+      (add_le_add (add_le_add (nodes A depth fanout) (ci A depth fanout)) (batch A depth fanout)))
+
+/-- The per-path comparison is a finite union bound on the single recursive tree game. -/
+theorem knowledgeSoundness_per_path (setup : Setup) (guest : GuestInterface setup)
     (correct : GuestCorrect guest) (X : Extractors)
     (fallback : NodeStatement setup × Proof setup) {Coins : Type} [SampleableType Coins]
     (A : Coins → Statement setup × Proof setup) (depth fanout : ℕ)
@@ -657,16 +1001,11 @@ theorem knowledgeSoundness (setup : Setup) (guest : GuestInterface setup)
       Batch.ciError setup (batchAdversary setup guest
         (Generic.derivedAdversary (argument setup guest) (extractorFamily setup X)
           fallback (rootAdversary setup A) path) X) := by
-  refine (prEvent_mono ($ᵗ Coins : ProbComp Coins) _ _ ?_).trans
-    (executionTreeSoundness setup guest correct X fallback A depth fanout fanoutBound)
-  intro c bad
-  refine ⟨bad.1, fun deep => bad.2 ⟨deep, ?_⟩⟩
-  intro closed
-  exact (coverage_propagates setup guest depth _ _ deep closed).2
+  exact (knowledgeSoundness setup guest correct X fallback A depth fanout fanoutBound).trans
+    (treeError_le_per_path setup guest X fallback A depth fanout)
 
-/-- The three named cryptographic assumptions replace every exact probability by its budget,
-with node, compiled-rank and extracted-batching adversaries retained explicitly. -/
-theorem knowledgeSoundness_of_assumptions (setup : Setup) (guest : GuestInterface setup)
+/-- Per-node assumptions bound the per-path union-bound comparison. -/
+theorem knowledgeSoundness_per_path_of_assumptions (setup : Setup) (guest : GuestInterface setup)
     (correct : GuestCorrect guest) (X : Extractors)
     (fallback : NodeStatement setup × Proof setup) {Coins : Type} [SampleableType Coins]
     (A : Coins → Statement setup × Proof setup) (depth fanout : ℕ)
@@ -698,7 +1037,7 @@ theorem knowledgeSoundness_of_assumptions (setup : Setup) (guest : GuestInterfac
       εb (batchAdversary setup guest
         (Generic.derivedAdversary (argument setup guest) (extractorFamily setup X)
           fallback (rootAdversary setup A) path) X) := by
-  refine (knowledgeSoundness setup guest correct X fallback A depth fanout fanoutBound).trans
+  refine (knowledgeSoundness_per_path setup guest correct X fallback A depth fanout fanoutBound).trans
     (add_le_add (Finset.sum_le_sum fun path _ => ?_) (Finset.sum_le_sum fun path _ => batch _))
   apply add_le_add
   · exact Finset.sum_le_sum fun position _ => nodes _
