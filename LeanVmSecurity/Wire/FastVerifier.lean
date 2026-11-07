@@ -5,7 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import LeanVmSecurity.Wire.Verifier
-public import LeanVmSecurity.Pcs.Evaluated
+public import LeanVmSecurity.Pcs.WordEncoding
 public import LeanVmSecurity.Wire.WordOuter
 meta import Mathlib.Tactic.DSimpPercent
 

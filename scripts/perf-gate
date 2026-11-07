@@ -240,10 +240,10 @@ def locked_main():
     if platform.machine() != "x86_64":
         sys.exit("perf-gate: x86_64 only")
     args = sys.argv[1:]
-    if args not in ([], ["--update"], ["--profile"], ["--profile-fibonacci"]):
-        sys.exit("usage: scripts/perf-gate [--update|--profile|--profile-fibonacci]")
+    if args not in ([], ["--update"], ["--profile"], ["--profile-fibonacci"], ["--profile-whir"]):
+        sys.exit("usage: scripts/perf-gate [--update|--profile|--profile-fibonacci|--profile-whir]")
     build()
-    if args in (["--profile"], ["--profile-fibonacci"]):
+    if args in (["--profile"], ["--profile-fibonacci"], ["--profile-whir"]):
         print(json.dumps(run_workload(args[0][2:]), indent=2))
     elif args == ["--update"]:
         update()

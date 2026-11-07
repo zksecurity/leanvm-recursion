@@ -166,4 +166,12 @@ theorem domain_additive {dim : ℕ} (h : dim ≤ 64) :
     ∃ S : AddSubgroup K, Set.range (domain h) = (S : Set K) :=
   ⟨(spanMap h).range.toAddSubgroup, range_domainValue h⟩
 
+/-- A flat basis vector is its single polynomial-basis bit word. -/
+def basisWord (i : Fin 64) : K := K.ofBits (2^i.val)
+
+/-- Native domain evaluation reads each basis bit without field exponentiation. -/
+@[csimp] theorem basis_word : basis = basisWord := by
+  have certificate : ∀ i : Fin 64, basis i = basisWord i := by decide +kernel
+  exact funext certificate
+
 end LeanVmSecurity.Pcs

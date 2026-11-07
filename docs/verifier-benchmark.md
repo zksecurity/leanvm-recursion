@@ -17,6 +17,7 @@ systemd-run --user --scope -p MemoryMax=12G -- lake test
 scripts/perf-gate
 scripts/perf-gate --profile
 scripts/perf-gate --profile-fibonacci
+scripts/perf-gate --profile-whir
 perf record -e cycles:u -F 199 -g -- .lake/build/bin/verifierBench sample-gkr
 ```
 
@@ -179,7 +180,7 @@ Fibonacci's outer phase uses 37.4% fewer instructions. SET's outer phase changes
 
 `EvaluatedWeight.wordEvaluate` accepts and returns three-word extension values, and its mandatory refinement field transports the result to the specification MLE. Tensor factors and combination coefficients are converted once when prepared; residuals concatenate prepared word coordinates. Permuted physical weights use the same word interface. Tensor evaluation uses one multiplication per affine factor, with zero/unit branches and the mixed three-product kernel for base-field right operands. Query encoders prepare word recurrence constants and denominator inverses once per level; each normalized subspace recurrence retains base-field words throughout. Sampled-column folds share one word equality tensor and retain word products and sums until their result interface. The sumcheck decoder, public protocol and final plaintext evaluator still expose specification-field values, so the complete verifier does not yet restrict conversion to its byte codec.
 
-`mapFactorLoop`, `evaluateWordPlan_eq`, `foldWordEvaluated_eq` and `acceptsEvaluated_eq` certify the recurrence, sampled folds and complete resulting WHIR decision. There are no added trust assumptions.
+`queryStage_constant`, `recurrence_eq`, `recurrenceTower_get`, `foldWordEvaluated_eq` and `acceptsEvaluated_eq` certify the recurrence, sampled folds and complete resulting WHIR decision. There are no added trust assumptions.
 
 | Fixture / decision | Lean instructions | Rust instructions | Ratio | Lean ms | Rust ms |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -236,3 +237,39 @@ WHIR phase instructions fall by 31.0% for SET and 30.2% for Fibonacci. Claim pre
 | merkle | 182,220,733 | 194,290,598 | 15.648 | 16.976 |
 
 Fibonacci's outer equations use 44.7% fewer instructions; SET changes by less than 1%. WHIR is the largest phase on both fixtures. Diagnostic loads were `[3.58349609375, 5.52099609375, 7.0341796875]` before SET and `[3.6171875, 5.49560546875, 7.017578125]` after Fibonacci; peak RSS was 72,204 / 80,272 KiB. Raw measurements are retained under `shared_bytecode`. The approximately 5× target is unmet. `verifierBench sample-whir` repeats the SET WHIR verifier for native sampling profiles.
+
+## Shared word query recurrences and direct basis words
+
+`Pcs.evaluatedEncoding` prepares each stage's constant and denominator inverse once. `recurrenceTower` shares every unnormalized subspace value across all coordinates of one query. `EvaluatedWeight.wordFactors` retains the resulting normalized factors in the word carrier. `recurrence_eq` proves agreement with the mathematical subspace polynomials, and the mandatory `query_table` certificate identifies every exact encoder weight. `basis_word` kernel-checks the 64 flat basis bit words. `queryDomain_eq` certifies the fast query path's direct sum of those words.
+
+| Change | SET WHIR instructions | Fibonacci WHIR instructions | SET honest instructions | Fibonacci honest instructions |
+| --- | ---: | ---: | ---: | ---: |
+| Shared bytecode tensor | 722,034,145 | 755,368,032 | 2,173,222,876 | 2,695,893,469 |
+| Shared query recurrence | 719,256,029 | 746,553,462 | 2,168,823,430 | 2,688,641,972 |
+| Direct word domain | 517,692,067 | 544,866,158 | 1,969,203,646 | 2,485,682,474 |
+
+| Fixture / decision | Lean instructions | Rust instructions | Ratio | Lean ms | Rust ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| SET / honest | 1,969,203,646 | 146,983,035 | 13.40× | 187.175 | 11.911 |
+| SET / bad Merkle sibling | 1,910,991,157 | 124,644,853 | 15.33× | 184.384 | 9.423 |
+| SET / bad GKR root | 399,258,003 | 2,662,886 | 149.93× | 40.380 | 0.317 |
+| Fibonacci / honest | 2,485,682,474 | 153,471,609 | 16.20× | 241.892 | 13.416 |
+| Fibonacci / bad Merkle sibling | 2,425,902,206 | 130,989,935 | 18.52× | 245.079 | 10.524 |
+| Fibonacci / bad GKR root | 542,514,854 | 2,729,149 | 198.79× | 57.075 | 0.341 |
+
+| Diagnostic phase | SET instructions | Fibonacci instructions | SET ms | Fibonacci ms |
+| --- | ---: | ---: | ---: | ---: |
+| parse | 151,244,669 | 191,993,061 | 15.417 | 19.491 |
+| replay | 142,309,488 | 199,876,053 | 23.363 | 19.990 |
+| grinding | 110,167,048 | 154,936,274 | 17.989 | 15.100 |
+| opened-path | 204,490,216 | 232,030,227 | 27.266 | 21.841 |
+| outer | 313,827,245 | 644,286,752 | 48.176 | 61.692 |
+| gkr | 495,084,065 | 496,070,559 | 64.049 | 41.111 |
+| claim-ring-weight | 13,551,628 | 14,497,818 | 2.287 | 1.713 |
+| claim-ring-target | 26,326,424 | 26,309,604 | 3.727 | 2.507 |
+| claim-physical | 11,440,042 | 11,925,663 | 1.770 | 1.293 |
+| claim-word | 237,073 | 301,736 | 0.099 | 0.112 |
+| whir | 517,692,067 | 544,866,158 | 77.912 | 59.313 |
+| merkle | 182,255,203 | 194,298,956 | 17.004 | 18.142 |
+
+SET WHIR uses 28.3% fewer instructions than the shared-bytecode-tensor reference; Fibonacci uses 27.9% fewer. The WHIR subprofile (`scripts/perf-gate --profile-whir`) measures batches, round reconstruction, sampled folds, query preparation, terminal weight evaluation and final plaintext evaluation separately. Query preparation falls from 219,487,729 to 18,830,207 instructions. These instrumented subphases materialize intermediate query values and are diagnostic, not an end-to-end replacement. Diagnostic loads were `[10.57373046875, 9.09912109375, 8.10546875]` before SET and `[10.103515625, 9.0458984375, 8.09814453125]` after Fibonacci; peak RSS was 76,564 / 85,156 KiB. Raw snapshots are retained under `shared_query_tower`, `basis_certificate` and `word_domain`. The approximately 5× target remains unmet. Protocol decoding and public algebra still expose specification-field values; conversion confined to the codec across the complete verifier remains outstanding.
