@@ -5,6 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 public import LeanVmSecurity.Wire.WordGkr
+public import LeanVmSecurity.Pcs.WordSum
 meta import Mathlib.Tactic.DSimpPercent
 /-! Shared word equality tensors for public bytecode-column evaluation. -/
 
@@ -20,8 +21,9 @@ open LeanVmSecurity.Field LeanVmSecurity.Protocol LeanVmSecurity.Arithmetization
 @[macro_inline] def codeColumns (prog : Semantics.Program) (point : List E) : Vector E 11 :=
   let coordinates := Vector.ofFn fun i : Fin prog.logSize => WordExt3.ofField (point.getD i.val 0)
   let weights := Keccak.Gkr.cubeWeights (fun i : Fin prog.logSize => coordinates[i])
-  Vector.ofFn fun c : Fin 11 => WordExt3.toField (∑ i : Fin (2^prog.logSize),
-    let value := (entry (prog.code i)).get c
+  let entries := Vector.ofFn fun i : Fin (2^prog.logSize) => entry (prog.code i)
+  Vector.ofFn fun c : Fin 11 => WordExt3.toField (Pcs.sumFin fun i : Fin (2^prog.logSize) =>
+    let value := entries[i].get c
     if value = 0 then 0 else WordExt3.mulScalar weights[i] (Word.ofField value))
 /-- The shared public column image is its exact multilinear extension. -/
 theorem codeColumns_get (prog : Semantics.Program) (point : List E) (c : Fin 11) :
@@ -29,6 +31,7 @@ theorem codeColumns_get (prog : Semantics.Program) (point : List E) (c : Fin 11)
       (fun j => ofK ((entry (prog.code ⟨j % 2^prog.logSize, Nat.mod_lt _ (Nat.two_pow_pos _)⟩)).get c)) point := by
   unfold codeColumns mle
   simp only [Fin.getElem_fin, Vector.getElem_ofFn]
+  rw [Pcs.sumFin_eq]
   change WordExt3.ringEquiv (∑ i : Fin (2^prog.logSize), _) = _
   rw [map_sum]
   apply Finset.sum_congr rfl

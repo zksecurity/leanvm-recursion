@@ -303,3 +303,33 @@ SET WHIR uses 28.3% fewer instructions than the shared-bytecode-tensor reference
 | merkle | 182,254,618 | 194,297,906 | 16.573 | 17.215 |
 
 GKR uses 19.8% fewer instructions on both fixtures. Diagnostic loads were `[4.419921875, 5.8466796875, 6.9453125]` before SET and `[4.38623046875, 5.81591796875, 6.92919921875]` after Fibonacci; peak RSS was 77,344 / 84,788 KiB. Raw evidence is retained under `complementary_tensor`. The approximately 5× target remains unmet.
+
+## Shared decoded bytecode entries
+
+`WordOuter.codeColumns` materializes each instruction entry once for the eleven public-column loops. `Pcs.sumFin` streams their word sums and omits zero summands; `sumFin_eq` and `codeColumns_get` certify the exact result.
+
+| Fixture / decision | Lean instructions | Rust instructions | Ratio | Lean ms | Rust ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| SET / honest | 1,871,112,809 | 146,983,050 | 12.73× | 197.531 | 12.407 |
+| SET / bad Merkle sibling | 1,812,989,259 | 124,644,840 | 14.55× | 215.507 | 9.745 |
+| SET / bad GKR root | 399,258,613 | 2,662,887 | 149.93× | 50.572 | 0.438 |
+| Fibonacci / honest | 2,348,314,398 | 153,471,590 | 15.30× | 240.696 | 12.958 |
+| Fibonacci / bad Merkle sibling | 2,288,501,046 | 130,989,920 | 17.47× | 251.774 | 10.288 |
+| Fibonacci / bad GKR root | 542,526,981 | 2,729,137 | 198.79× | 59.176 | 0.445 |
+
+| Diagnostic phase | SET instructions | Fibonacci instructions | SET ms | Fibonacci ms |
+| --- | ---: | ---: | ---: | ---: |
+| parse | 151,244,672 | 191,993,056 | 16.666 | 20.378 |
+| replay | 142,309,484 | 199,876,052 | 20.067 | 21.425 |
+| grinding | 110,167,045 | 154,936,275 | 15.324 | 15.410 |
+| opened-path | 204,490,350 | 232,030,227 | 21.536 | 21.676 |
+| outer | 313,905,900 | 604,959,546 | 32.487 | 63.243 |
+| gkr | 396,911,850 | 397,897,535 | 47.884 | 43.643 |
+| claim-ring-weight | 13,551,710 | 14,496,530 | 2.888 | 2.231 |
+| claim-ring-target | 26,326,423 | 26,310,747 | 2.643 | 2.390 |
+| claim-physical | 11,439,789 | 11,925,587 | 2.345 | 1.464 |
+| claim-word | 237,160 | 301,650 | 0.292 | 0.130 |
+| whir | 517,690,446 | 544,865,077 | 65.512 | 60.620 |
+| merkle | 182,254,450 | 194,297,866 | 19.687 | 18.608 |
+
+Fibonacci's outer phase uses 3.7% fewer instructions than the complementary-tensor reference. Diagnostic loads were `[7.03466796875, 6.6201171875, 6.7265625]` before SET and `[7.03173828125, 6.62646484375, 6.728515625]` after Fibonacci; peak RSS was 76,432 / 80,640 KiB. Raw evidence is retained under `bytecode_entries`. The approximately 5× target remains unmet.
