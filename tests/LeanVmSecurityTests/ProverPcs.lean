@@ -9,7 +9,7 @@ public import LeanVmSecurity.Prover.Pcs
 public import LeanVmSecurity.Prover.PackedRing
 public import LeanVmSecurity.Prover.WhirBoundary
 public import LeanVmSecurity.Commit.Bytes
-public import LeanVmSecurity.Prover.PcsNativePhase
+public import LeanVmSecurity.Prover.PcsNativeInitial
 meta import Lean.Util.CollectAxioms
 meta import Lean.Elab.Command
 
