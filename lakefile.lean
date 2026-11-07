@@ -8,7 +8,7 @@ package LeanVmSecurity where
   moreLeanArgs := #["-DwarningAsError=true"]
 
 require CompStark from git "https://github.com/zksecurity/CompStark.git" @
-  "9f4f4ef7a088aeff7ce346c35b619d97daf58cbf"
+  "d21d89b535826801a5a9ecb50a975e799be4a575"
 require Arklib from git "https://github.com/mitschabaude-bot/ArkLib.git" @
   "14ea6fcb3e725af9f2bdb8deda3ec7b0e97d760e"
 require VCVio from git "https://github.com/mitschabaude-bot/VCVio.git" @

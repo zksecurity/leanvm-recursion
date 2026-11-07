@@ -155,7 +155,7 @@ theorem quarticShift_toField (a : Scalar) :
 
 /-- Weighted quartic coefficients reconstructed at zero, one, infinity and the cubic-generator pair. -/
 @[inline] def weightedQuarticTailGeneral (w a da b db c dc d dd : Scalar) : Vector Scalar 4 :=
-  let mul := BF64.WordExt3.mul
+  let mul := CompStark.Sumcheck.extMulFive
   let a := mul w a
   let da := mul w da
   let l0 := mul a b
@@ -203,7 +203,7 @@ theorem weightedQuarticTailGeneral_eq (w a da b db c dc d dd : Scalar) :
   rcases cases with rfl | rfl | rfl | rfl <;>
     simp only [weightedQuarticTailGeneral, weightedQuarticTail, Vector.getElem_mk,
       List.getElem_toArray, List.getElem_cons_zero, List.getElem_cons_succ,
-      quarticShift_toField, add, mul, BF64.WordExt3.toField_mul, BF64.WordExt3.toField_add] <;>
+      quarticShift_toField, add, mul, CompStark.Sumcheck.extMulFive_eq, BF64.WordExt3.toField_mul, BF64.WordExt3.toField_add] <;>
     ring_nf <;> simp only [y3, y4, y5, y6] <;> ring_nf <;>
     simp only [CharTwo.ofNat_eq_mod (R := LeanVmSecurity.Field.E)] <;> norm_num
 

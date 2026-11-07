@@ -6,6 +6,7 @@ module
 
 public import LeanVmSecurity.Prover.Fast.Kernels
 public import CompStark.Sumcheck.Fold
+public import CompStark.Sumcheck.WordProductProofs
 public import LeanVmSecurity.Transcript.Duplex
 
 /-! Executable word scalars and a transcript writer for bus and table messages. -/
@@ -96,7 +97,7 @@ theorem mulBaseWord_eq (a : BF64.Word) (b : Scalar) :
 @[inline] def mulDispatched (a b : Scalar) : Scalar :=
   if a.c1.val = 0 ∧ a.c2.val = 0 then mulBaseWord a.c0 b
   else if b.c1.val = 0 ∧ b.c2.val = 0 then mulBaseWord b.c0 a
-  else BF64.WordExt3.mul a b
+  else CompStark.Sumcheck.extMulFive a b
 
 /-- Word-coordinate subfield detection preserves the complete extension product. -/
 theorem mulDispatched_eq (a b : Scalar) : mulDispatched a b = mul a b := by
@@ -119,7 +120,7 @@ theorem mulDispatched_eq (a b : Scalar) : mulDispatched a b = mul a b := by
       apply BF64.WordExt3.toField_injective
       rw [BF64.WordExt3.toField_mulScalar, Algebra.smul_def, mul, BF64.WordExt3.toField_mul, hb b h, base_toField]
       exact mul_comm _ _
-    · rfl
+    · exact CompStark.Sumcheck.extMulFive_eq a b
 
 /-- Native bus arithmetic specializes subfield factors while retaining the reference definition. -/
 @[csimp] theorem mul_code : @mul = @mulDispatched := by

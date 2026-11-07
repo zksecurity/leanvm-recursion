@@ -679,3 +679,18 @@ CompStark `9f4f4ef7a088aeff7ce346c35b619d97daf58cbf` certifies the three coordin
 ## Native boundary transcript and composed refinement
 
 `BoundaryOpeningRefinement` proves exact logical values for each native memory/finalization opening and the complete three-side source traversal, preserving deduplication, errors and the final writer. `Completeness.execute_bus_table_refines` combines successful capped execution with the honest full GKR transcript, that boundary traversal, the retained bus terminal predicate and the accepting actual table protocol path. It assumes successful execution and proving calls. It does not establish native prover totality or construct the full retained bus parser path. The executable kernels and measured comparison are unchanged.
+
+## Five-product extension arithmetic
+
+CompStark `d21d89b535826801a5a9ecb50a975e799be4a575` provides kernel-checked five-product multiplication for the cubic extension. Evaluation uses zero, one, infinity and the two adjacent base-field points X and X+1; shifts and prefix XORs implement the required inverses. Its full library/native tests, sumcheck namespace axiom audit and 80-phase instruction gate pass. The generic kernel is merged into CompStark main before this pin. General bus arithmetic and the quartic GKR messages use it; zero, unit and base-field dispatch retain their specialized paths.
+
+The [single-worker comparison](../bench/bus-five-product.json) retains three interleaved repetitions and complete SET/N=1,000/N=50,000 byte checks. Relative to the three-map report, bus instructions fall 4.9%/4.7%, GKR instructions fall 6.5%/6.8%, and constraint instructions fall 0.5%/1.8% at N=1,000/N=50,000. Wall times are loaded-host diagnostics; host scheduling varies substantially across repetitions. The five-times instruction target remains unmet.
+
+| Workload | Span | Lean ms | Rust ms | Lean instructions | Rust instructions | Ratio |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| N=1,000 | Prove bus | 470.785 | 16.394 | 2,274,857,990 | 94,168,321 | 24.16× |
+| N=1,000 | Bus GKR | 229.719 | 7.333 | 1,664,605,076 | 50,676,771 | 32.85× |
+| N=1,000 | Prove constraints | 12.072 | 1.217 | 142,197,757 | 8,221,090 | 17.30× |
+| N=50,000 | Prove bus | 1,413.873 | 109.560 | 10,931,692,881 | 556,412,302 | 19.65× |
+| N=50,000 | Bus GKR | 777.412 | 42.021 | 7,045,016,505 | 279,562,486 | 25.20× |
+| N=50,000 | Prove constraints | 305.769 | 18.339 | 2,066,226,356 | 124,249,965 | 16.63× |

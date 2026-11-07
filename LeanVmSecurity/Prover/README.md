@@ -55,3 +55,5 @@ Bus memory and bytecode boundary openings use `Bus.Opening.baseOpening` with map
 `TableTranscriptRefinement.execute_bus_table_protocol_path` connects successful capped native execution, bus proving and table proving through the same returned writer to an accepting `Protocol.TableSumcheck.outputClaim`. `TablePathFollows` certifies the actual coefficient blocks, sampled challenges and terminal value blocks along that path.
 
 `Completeness.execute_bus_table_refines` composes successful capped execution, the complete honest GKR transcript, exact logical boundary-message traversal and the accepting actual table path through the same returned writer. Its hypotheses include successful native execution and both proving calls; it does not assert totality or construct a parsed `Protocol.Bus.protocol` path.
+
+General bus and GKR extension products use the certified five-point interpolation kernel `CompStark.Sumcheck.extMulFive`. Base-field, zero and unit factors use their specialized paths. The generic arithmetic theorem, native regressions, axiom audit and instruction gate live in CompStark.
