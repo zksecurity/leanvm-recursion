@@ -41,6 +41,8 @@ public import LeanVmSecurity.Prover.Keccak.QuadraticTerminal
 public import LeanVmSecurity.Prover.Keccak.LayerTrace
 public import LeanVmSecurity.Prover.Keccak.PackTrace
 public import LeanVmSecurity.Prover.Keccak.OpeningTrace
+public import LeanVmSecurity.Prover.Keccak.OpeningSemantics
+public import LeanVmSecurity.Prover.Keccak.WordOpeningSemantics
 public import LeanVmSecurity.Prover.Keccak.Completeness
 public import LeanVmSecurity.Prover.WitnessCompleteness
 
