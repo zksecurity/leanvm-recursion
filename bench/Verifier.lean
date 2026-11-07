@@ -52,6 +52,7 @@ def requireTrue (label : String) (result : Bool) : IO Unit := do
 /-- Partition honest verification into replay, public algebra, WHIR and authentication. -/
 def profileSetup {prog : Semantics.Program} {M p : Nat}
     (fast : FastSetup prog M p) (directory : String) (m : Marks) : IO Unit := do
+  let fast := fast.cacheLayout
   let setup := fast.setup
   let bytes ← IO.FS.readBinFile s!"{directory}/proof.bin"
   let bytecode ← IO.FS.readBinFile s!"{directory}/bytecode.bin"
@@ -59,13 +60,14 @@ def profileSetup {prog : Semantics.Program} {M p : Nat}
   let input := statementInput inputBytes
   let some body ← m.phase "parse" (fun _ => parse setup bytes) |
     throw (IO.userError "verifier: parse failed")
-  let proof ← m.phase "replay" fun _ => compiled setup bytecode input body
-  let grinding ← m.phase "grinding" fun _ =>
-    grindingCheck setup.presentation (readers setup) proof.2.1 (initialState bytecode input)
-  requireTrue "grinding" grinding
-  let parts ← m.phase "opened-path" fun _ =>
-    let path := setup.presentation.openedPath proof.2.1 proof.2.2
-    Compose.splitPath (Compose.outerProtocol prog setup.layout p) (Whir.opening E setup.schedule) path.2
+  let checked ← m.phase "replay-and-grinding" fun _ => compiledChecked setup bytecode input body
+  let proof := checked.1
+  requireTrue "grinding" checked.2
+  let prepared ← m.phase "opened-path" fun _ => preparePath setup.presentation proof.2.1 proof.2.2 0
+  let authentication ← m.phase "merkle" fun _ => prepared.authenticated.get
+  requireTrue "Merkle" authentication
+  let path := prepared.path
+  let parts := Compose.splitPath (Compose.outerProtocol prog setup.layout p) (Whir.opening E setup.schedule) path.2
   let out ← m.phase "outer" fun _ => outerOutput prog setup.layout p parts.1
   let publicChecks ← m.phase "gkr" fun _ =>
     @decide (publicAccepted prog setup.layout out.1.1.1.2 out.1.2)
@@ -89,14 +91,145 @@ def profileSetup {prog : Semantics.Program} {M p : Nat}
       transcript.openings.outputValue⟩ : Pcs.EvaluatedClaim M)
   let claims := (⟨ringWeight, ringValue⟩ : Pcs.EvaluatedClaim M) :: (physical ++ [word])
   let whir ← m.phase "whir" fun _ =>
-    let path := setup.presentation.openedPath proof.2.1 proof.2.2
-    Pcs.acceptsEvaluated fast.schedule (fun x u => ofK (path.1 x u)) claims parts.2
+    Pcs.acceptsBaseEvaluated fast.schedule path.1 claims parts.2
   requireTrue "WHIR" whir
-  let authentication ← m.phase "merkle" fun _ =>
-    @decide (∀ tree ∈ setup.presentation.trees proof.2.1 proof.2.2 0, tree.accepts)
-      (by unfold TreeOpening.accepts; infer_instance)
-  requireTrue "Merkle" authentication
   IO.println "all verifier phases accepted"
+
+/-- Separate bus rounds, public debts and table algebra without repeating public interpolation. -/
+def profileOuterSetup {prog : Semantics.Program} {M p : Nat}
+    (fast : FastSetup prog M p) (directory : String) (m : Marks) : IO Unit := do
+  let fast := fast.cacheLayout
+  let setup := fast.setup
+  let bytes ← IO.FS.readBinFile s!"{directory}/proof.bin"
+  let bytecode ← IO.FS.readBinFile s!"{directory}/bytecode.bin"
+  let inputBytes ← IO.FS.readBinFile s!"{directory}/public_input.bin"
+  let some body := parse setup bytes | throw (IO.userError "outer profile: parse failed")
+  let proof := compiled setup bytecode (statementInput inputBytes) body
+  let prepared := preparePath setup.presentation proof.2.1 proof.2.2 0
+  let path := (Compose.splitPath (Compose.outerProtocol prog setup.layout p)
+    (Whir.opening E setup.schedule) prepared.path.2).1
+  let busProtocol := Protocol.Bus.protocol prog setup.layout
+  let tableProtocol := Protocol.TableSumcheck.protocol setup.layout
+  let busTable := Compose.appendProtocol busProtocol tableProtocol
+  let publicStage := Compose.appendProtocol busTable Compose.publicInputProtocol
+  let gkrStage := Compose.appendProtocol publicStage (Compose.gkrProtocol p)
+  let ringParts := Compose.splitPath gkrStage (Protocol.RingSwitch.draws 6) path
+  let gkrParts := Compose.splitPath publicStage (Compose.gkrProtocol p) ringParts.1
+  let publicParts := Compose.splitPath busTable Compose.publicInputProtocol gkrParts.1
+  let tableParts := Compose.splitPath busProtocol tableProtocol publicParts.1
+  let bus ← m.phase "bus-rounds" fun _ => busOutput prog setup.layout tableParts.1
+  let bus ← m.phase "bus-public" fun _ => bus.map fun out =>
+    let values := Vector.ofFn out.remainders
+    { out with remainders := fun i => values[i] }
+  let table ← m.phase "table" fun _ => tableOutput (prog := prog) bus tableParts.2
+  let transcript ← m.phase "gkr-transcript" fun _ => Compose.gkrTranscript p table gkrParts.2
+  requireTrue "outer profile table" (table.any (fun out => out.active))
+  IO.println s!"outer checks accepted; GKR middle value {transcript.middleValue}"
+
+/-- Partition Fibonacci's outer algebra using its decoded public program. -/
+def fibonacciOuterProfile (m : Marks) : IO Unit := do
+  let bytecode ← IO.FS.readBinFile "tests/fixtures/wire/fibonacci/bytecode.bin"
+  let some prog := Commit.decodeProgram bytecode | throw (IO.userError "Fibonacci bytecode decode failed")
+  if dimension : Instance.stackVars prog FastVerifier.fibonacciLayout = 19 then
+    profileOuterSetup (FastVerifier.fibonacciConfig prog dimension) "tests/fixtures/wire/fibonacci" m
+  else throw (IO.userError "Fibonacci stack dimension changed")
+
+/-- Partition WHIR arithmetic, sampled folds, query preparation and terminal evaluation. -/
+def profileWhir : {n : Nat} → (schedule : Pcs.EvaluatedSchedule n) →
+    Whir.oracleMessage E schedule.schedule → List (Pcs.EvaluatedClaim n) →
+    (Whir.opening E schedule.schedule).tree.ExecutionPath → Marks → IO Bool
+  | _, .last lanes tail enc queries, word, claims, path, m => do
+    let batched ← m.phase "whir-batch" fun _ => Pcs.batchEvaluated claims path.1
+    let round ← m.phase "whir-rounds" fun _ =>
+      Whir.readRounds (Whir.transition E (.last lanes tail enc.encoding queries)) lanes batched.value path.2
+    let residual : Pcs.EvaluatedClaim tail := ⟨batched.weight.restrict round.2.1, round.1⟩
+    let xs := round.2.2.2.2.1
+    let values ← m.phase "whir-fold" fun _ =>
+      let folded := Pcs.foldWordEvaluated word round.2.1
+      Vector.ofFn fun q : Fin queries => folded (xs q)
+    let weights ← m.phase "whir-query" fun _ => Vector.ofFn fun q : Fin queries => enc.query (xs q)
+    let finalClaims := residual :: List.ofFn (fun q : Fin queries =>
+      (⟨weights[q], values[q]⟩ : Pcs.EvaluatedClaim tail))
+    let finalBatch ← m.phase "whir-batch" fun _ => Pcs.batchEvaluated finalClaims round.2.2.2.2.2.1
+    let closing ← m.phase "whir-rounds" fun _ =>
+      Whir.readRounds .done tail finalBatch.value round.2.2.2.2.2.2
+    let weight ← m.phase "whir-weight" fun _ => BF64.WordExt3.toField
+      (finalBatch.weight.evaluatePoint closing.2.1)
+    let value ← m.phase "whir-plaintext" fun _ => Pcs.mleCached round.2.2.2.1 closing.2.1
+    return round.2.2.1 && closing.2.2.1 && decide (Pcs.sparseMul weight value = closing.1)
+  | _, .more lanes enc queries rest, word, claims, path, m => do
+    let batched ← m.phase "whir-batch" fun _ => Pcs.batchEvaluated claims path.1
+    let round ← m.phase "whir-rounds" fun _ =>
+      Whir.readRounds (Whir.transition E (.more lanes enc.encoding queries rest.schedule)) lanes batched.value path.2
+    let after := round.2.2.2
+    let residual := (⟨batched.weight.restrict round.2.1, round.1⟩ : Pcs.EvaluatedClaim _)
+    let values ← m.phase "whir-fold" fun _ =>
+      let folded := Pcs.foldWordEvaluated word round.2.1
+      Vector.ofFn fun q : Fin queries => folded (after.2.2.2.1 q)
+    let weights ← m.phase "whir-query" fun _ =>
+      Vector.ofFn fun q : Fin queries => enc.query (after.2.2.2.1 q)
+    let claims' := residual :: (⟨.eq after.2.1, after.2.2.1⟩ : Pcs.EvaluatedClaim _) ::
+      List.ofFn (fun q : Fin queries => (⟨weights[q], values[q]⟩ : Pcs.EvaluatedClaim _))
+    let accepted ← profileWhir rest after.1 claims' after.2.2.2.2 m
+    return round.2.2.1 && accepted
+
+/-- Partition the initial base-word WHIR fold and its extension-word continuation. -/
+def profileBaseWhir : {n : Nat} → (schedule : Pcs.EvaluatedSchedule n) →
+    Whir.oracleMessage K schedule.schedule → List (Pcs.EvaluatedClaim n) →
+    (Whir.opening E schedule.schedule).tree.ExecutionPath → Marks → IO Bool
+  | _, .last lanes tail enc queries, word, claims, path, m => do
+    let batched ← m.phase "whir-batch" fun _ => Pcs.batchEvaluated claims path.1
+    let round ← m.phase "whir-rounds" fun _ =>
+      Whir.readRounds (Whir.transition E (.last lanes tail enc.encoding queries)) lanes batched.value path.2
+    let residual : Pcs.EvaluatedClaim tail := ⟨batched.weight.restrict round.2.1, round.1⟩
+    let xs := round.2.2.2.2.1
+    let values ← m.phase "whir-fold" fun _ =>
+      let folded := Pcs.foldBaseWordEvaluated word round.2.1
+      Vector.ofFn fun q : Fin queries => folded (xs q)
+    let weights ← m.phase "whir-query" fun _ => Vector.ofFn fun q : Fin queries => enc.query (xs q)
+    let finalClaims := residual :: List.ofFn (fun q : Fin queries =>
+      (⟨weights[q], values[q]⟩ : Pcs.EvaluatedClaim tail))
+    let finalBatch ← m.phase "whir-batch" fun _ => Pcs.batchEvaluated finalClaims round.2.2.2.2.2.1
+    let closing ← m.phase "whir-rounds" fun _ =>
+      Whir.readRounds .done tail finalBatch.value round.2.2.2.2.2.2
+    let weight ← m.phase "whir-weight" fun _ => BF64.WordExt3.toField
+      (finalBatch.weight.evaluatePoint closing.2.1)
+    let value ← m.phase "whir-plaintext" fun _ => Pcs.mleCached round.2.2.2.1 closing.2.1
+    return round.2.2.1 && closing.2.2.1 && decide (Pcs.sparseMul weight value = closing.1)
+  | _, .more lanes enc queries rest, word, claims, path, m => do
+    let batched ← m.phase "whir-batch" fun _ => Pcs.batchEvaluated claims path.1
+    let round ← m.phase "whir-rounds" fun _ =>
+      Whir.readRounds (Whir.transition E (.more lanes enc.encoding queries rest.schedule)) lanes batched.value path.2
+    let after := round.2.2.2
+    let residual := (⟨batched.weight.restrict round.2.1, round.1⟩ : Pcs.EvaluatedClaim _)
+    let values ← m.phase "whir-fold" fun _ =>
+      let folded := Pcs.foldBaseWordEvaluated word round.2.1
+      Vector.ofFn fun q : Fin queries => folded (after.2.2.2.1 q)
+    let weights ← m.phase "whir-query" fun _ =>
+      Vector.ofFn fun q : Fin queries => enc.query (after.2.2.2.1 q)
+    let claims' := residual :: (⟨.eq after.2.1, after.2.2.1⟩ : Pcs.EvaluatedClaim _) ::
+      List.ofFn (fun q : Fin queries => (⟨weights[q], values[q]⟩ : Pcs.EvaluatedClaim _))
+    let accepted ← profileWhir rest after.1 claims' after.2.2.2.2 m
+    return round.2.2.1 && accepted
+
+/-- Prepare one exact opened transcript before measuring the WHIR subphases. -/
+def profileWhirSetup {prog : Semantics.Program} {M p : Nat}
+    (fast : FastSetup prog M p) (m : Marks) : IO Unit := do
+  let fast := fast.cacheLayout
+  let setup := fast.setup
+  let bytes ← IO.FS.readBinFile "tests/fixtures/wire/proof.bin"
+  let bytecode ← IO.FS.readBinFile "tests/fixtures/wire/bytecode.bin"
+  let input ← IO.FS.readBinFile "tests/fixtures/wire/public_input.bin"
+  let some body := parse setup bytes | throw (IO.userError "SET parse failed")
+  let proof := compiled setup bytecode (statementInput input) body
+  let prepared := preparePath setup.presentation proof.2.1 proof.2.2 0
+  requireTrue "sample authentication" prepared.authenticated.get
+  let path := prepared.path
+  let parts := Compose.splitPath (Compose.outerProtocol prog setup.layout p)
+    (Whir.opening E setup.schedule) path.2
+  let out := outerOutput prog setup.layout p parts.1
+  let claims := openingClaimsEvaluated fast (statementInput input) out
+  requireTrue "WHIR subphases" (← profileBaseWhir fast.schedule path.1 claims parts.2 m)
 
 /-- Check honest and corrupted bytes at a concrete certified evaluator setup. -/
 def workloadSetup {prog : Semantics.Program} {M p : Nat} (fast : FastSetup prog M p)
@@ -162,13 +295,16 @@ def regressions : IO Unit := do
 
 /-- Repeat GKR checks for native sampling profiles after parsing and setup. -/
 def sampleSetup {prog : Semantics.Program} {M p : Nat} (fast : FastSetup prog M p) : IO Unit := do
+  let fast := fast.cacheLayout
   let setup := fast.setup
   let bytes ← IO.FS.readBinFile "tests/fixtures/wire/proof.bin"
   let bytecode ← IO.FS.readBinFile "tests/fixtures/wire/bytecode.bin"
   let input ← IO.FS.readBinFile "tests/fixtures/wire/public_input.bin"
   let some body := parse setup bytes | throw (IO.userError "SET parse failed")
   let proof := compiled setup bytecode (statementInput input) body
-  let path := setup.presentation.openedPath proof.2.1 proof.2.2
+  let prepared := preparePath setup.presentation proof.2.1 proof.2.2 0
+  requireTrue "sample authentication" prepared.authenticated.get
+  let path := prepared.path
   let parts := Compose.splitPath (Compose.outerProtocol prog setup.layout p)
     (Whir.opening E setup.schedule) path.2
   let out := outerOutput prog setup.layout p parts.1
@@ -177,16 +313,62 @@ def sampleSetup {prog : Semantics.Program} {M p : Nat} (fast : FastSetup prog M 
     requireTrue "sampled GKR" accepted
   IO.println "32 GKR checks accepted"
 
+/-- Repeat complete outer endpoint construction for native allocation sampling. -/
+def sampleOuterSetup {prog : Semantics.Program} {M p : Nat}
+    (fast : FastSetup prog M p) : IO Unit := do
+  let fast := fast.cacheLayout
+  let setup := fast.setup
+  let bytes ← IO.FS.readBinFile "tests/fixtures/wire/proof.bin"
+  let bytecode ← IO.FS.readBinFile "tests/fixtures/wire/bytecode.bin"
+  let input ← IO.FS.readBinFile "tests/fixtures/wire/public_input.bin"
+  let some body := parse setup bytes | throw (IO.userError "SET parse failed")
+  let proof := compiled setup bytecode (statementInput input) body
+  let prepared := preparePath setup.presentation proof.2.1 proof.2.2 0
+  let parts := Compose.splitPath (Compose.outerProtocol prog setup.layout p)
+    (Whir.opening E setup.schedule) prepared.path.2
+  for _ in [:128] do
+    let out ← IO.lazyPure fun _ => outerOutput prog setup.layout p parts.1
+    requireTrue "sampled outer" (out.1.1.1.2.any (fun table => table.active))
+  IO.println "128 outer checks accepted"
+
 /-- Repeat the SET GKR checks with its certified production setup. -/
 def sampleGkr : IO Unit := sampleSetup FastVerifier.config
+
+/-- Repeat complete SET WHIR checks after transcript and claim preparation. -/
+def sampleWhirSetup {prog : Semantics.Program} {M p : Nat}
+    (fast : FastSetup prog M p) : IO Unit := do
+  let fast := fast.cacheLayout
+  let setup := fast.setup
+  let bytes ← IO.FS.readBinFile "tests/fixtures/wire/proof.bin"
+  let bytecode ← IO.FS.readBinFile "tests/fixtures/wire/bytecode.bin"
+  let input ← IO.FS.readBinFile "tests/fixtures/wire/public_input.bin"
+  let some body := parse setup bytes | throw (IO.userError "SET parse failed")
+  let proof := compiled setup bytecode (statementInput input) body
+  let prepared := preparePath setup.presentation proof.2.1 proof.2.2 0
+  requireTrue "sample authentication" prepared.authenticated.get
+  let path := prepared.path
+  let parts := Compose.splitPath (Compose.outerProtocol prog setup.layout p)
+    (Whir.opening E setup.schedule) path.2
+  let out := outerOutput prog setup.layout p parts.1
+  let claims := openingClaimsEvaluated fast (statementInput input) out
+  for _ in [:32] do
+    let accepted ← IO.lazyPure fun _ => Pcs.acceptsBaseEvaluated fast.schedule
+      path.1 claims parts.2
+    requireTrue "sampled WHIR" accepted
+  IO.println "32 WHIR checks accepted"
 
 /-- Counter workload interface used by scripts/perf-gate. -/
 def main (args : List String) : IO Unit := do
   match args with
   | ["test"] => regressions
   | ["sample-gkr"] => sampleGkr
+  | ["sample-outer"] => sampleOuterSetup FastVerifier.config
+  | ["sample-whir"] => sampleWhirSetup FastVerifier.config
   | ["gate", "verifier", dir] => workloadSetup FastVerifier.config "tests/fixtures/wire" (← Marks.open dir)
   | ["gate", "verifier-fibonacci", dir] => fibonacciWorkload (← Marks.open dir)
+  | ["gate", "profile-outer", dir] => profileOuterSetup FastVerifier.config "tests/fixtures/wire" (← Marks.open dir)
+  | ["gate", "profile-outer-fibonacci", dir] => fibonacciOuterProfile (← Marks.open dir)
+  | ["gate", "profile-whir", dir] => profileWhirSetup FastVerifier.config (← Marks.open dir)
   | ["gate", "profile", dir] => profileSetup FastVerifier.config "tests/fixtures/wire" (← Marks.open dir)
   | ["gate", "profile-fibonacci", dir] => fibonacciProfile (← Marks.open dir)
-  | _ => throw (IO.userError "usage: verifierBench test | sample-gkr | gate {verifier|verifier-fibonacci|profile|profile-fibonacci} DIR")
+  | _ => throw (IO.userError "usage: verifierBench test | sample-gkr | sample-outer | sample-whir | gate {verifier|verifier-fibonacci|profile|profile-fibonacci|profile-whir|profile-outer|profile-outer-fibonacci} DIR")

@@ -7,6 +7,7 @@ Authors: Gregor Mitscha-Baude
 module
 
 public import LeanVmSecurity.Pcs.Verifier
+public import LeanVmSecurity.Field.WordProduct
 public import ArkLib.ProofSystem.Whir.Algebra
 
 /-! Multilinear weight evaluators carry their specification without materializing its table. -/
@@ -19,18 +20,7 @@ set_option maxHeartbeats 30000
 
 @[expose] public section
 namespace LeanVmSecurity.Pcs
-open LeanVmSecurity.Field
-
-/-- Multiply a list with the certified six-product word kernel. -/
-def productNative (values : List E) : E := values.foldr sparseMul 1
-
-/-- Word accumulation is exactly the field's list product. -/
-theorem productNative_eq (values : List E) : productNative values = values.prod := by
-  induction values with
-  | nil => rfl
-  | cons value values ih =>
-    simp only [productNative, List.foldr_cons, sparseMul_eq, List.prod_cons] at *
-    rw [ih]
+open LeanVmSecurity.Field BF64
 
 /-- Binary exponentiation through the certified extension-word carrier. -/
 def powerNative (a : E) (n : Nat) : E :=
@@ -40,14 +30,60 @@ def powerNative (a : E) (n : Nat) : E :=
 theorem powerNative_eq (a : E) (n : Nat) : powerNative a n = a ^ n := by
   rw [powerNative, BF64.WordExt3.toField_powWord, BF64.WordExt3.toField_ofField]
 
+/-- Use three base products when the right word has no extension coefficients. -/
+def wordProduct (a b : WordExt3) : WordExt3 :=
+  if b.c1 = 0 ∧ b.c2 = 0 then WordExt3.mulScalar a b.c0 else a*b
+/-- The mixed word product equals full extension multiplication. -/
+theorem wordProduct_eq (a b : WordExt3) : wordProduct a b = a*b := by
+  unfold wordProduct
+  split_ifs with base
+  · apply WordExt3.toField_injective
+    rw [WordExt3.toField_mulScalar]
+    change b.c0.toField • a.toField = WordExt3.ringEquiv (a*b)
+    rw [map_mul]
+    change _ = a.toField * b.toField
+    have scalar : b.toField = ofK b.c0.toField := by
+      change E.ofLimbs b.c0.toField b.c1.toField b.c2.toField = _
+      rw [base.1, base.2]
+      have wordZero : Word.toField (0 : Word) = 0 := rfl
+      rw [wordZero, ← ofK_eq_ofLimbs]
+    rw [scalar, Algebra.smul_def, mul_comm]
+    rfl
+  · rfl
+/-- Multiply word values while omitting zero and unit operands. -/
+def sparseProduct (a b : WordExt3) : WordExt3 :=
+  if a = 0 then 0 else if b = 0 then 0 else if a = 1 then b else if b = 1 then a else wordProduct a b
+/-- Sparse word multiplication equals the carrier's field multiplication. -/
+theorem sparseProduct_eq (a b : WordExt3) : sparseProduct a b = a*b := by
+  unfold sparseProduct
+  rw [wordProduct_eq]
+  split_ifs <;> simp_all only [zero_mul, mul_zero, one_mul, mul_one]
 /-- A table and a certified evaluator of its multilinear extension. -/
 structure EvaluatedWeight (n : Nat) where
   /-- Boolean values used by the protocol specification. -/
   table : Whir.Table E n
-  /-- Evaluation at an arbitrary extension-field point. -/
-  evaluate : (Fin n → E) → E
-  /-- Evaluation agrees with the protocol's exact equality-kernel sum. -/
-  evaluate_eq : ∀ point, evaluate point = Whir.mle table point
+  /-- Evaluation retains word coordinates and a word result. -/
+  wordEvaluate : (Fin n → WordExt3) → WordExt3
+  /-- Word evaluation represents the protocol's exact equality-kernel sum. -/
+  wordEvaluate_eq : ∀ point, WordExt3.toField (wordEvaluate point) =
+    Whir.mle table (fun i => WordExt3.toField (point i))
+
+/-- Word evaluation at converted coordinates equals the specification MLE. -/
+theorem EvaluatedWeight.wordEvaluate_ofField {n : Nat} (weight : EvaluatedWeight n)
+    (point : Fin n → E) : WordExt3.toField
+      (weight.wordEvaluate (fun i => WordExt3.ofField (point i))) = Whir.mle weight.table point := by
+  simpa only [WordExt3.toField_ofField] using
+    weight.wordEvaluate_eq (fun i => WordExt3.ofField (point i))
+
+/-- Prepare each closing coordinate once before evaluating the complete weight expression. -/
+def EvaluatedWeight.evaluatePoint {n : Nat} (weight : EvaluatedWeight n) (point : Fin n → E) : WordExt3 :=
+  let coordinates := Vector.ofFn fun i => WordExt3.ofField (point i)
+  weight.wordEvaluate (fun i => coordinates[i])
+/-- Prepared word coordinates retain the exact multilinear weight value. -/
+theorem EvaluatedWeight.evaluatePoint_eq {n : Nat} (weight : EvaluatedWeight n) (point : Fin n → E) :
+    (weight.evaluatePoint point).toField = Whir.mle weight.table point := by
+  simpa only [EvaluatedWeight.evaluatePoint, Fin.getElem_fin, Vector.getElem_ofFn] using
+    weight.wordEvaluate_ofField point
 
 /-- A protocol claim with a certified weight evaluator. -/
 structure EvaluatedClaim (n : Nat) where
@@ -83,18 +119,44 @@ theorem mle_factors {n : Nat} (factors : Fin n → E × E) (point : Fin n → E)
   simpa only [Whir.mle, Whir.eqWeight, ← Finset.prod_mul_distrib,
     Fintype.sum_bool, Bool.false_eq_true, ite_false, ite_true, add_comm] using expansion.symm
 
-/-- Build a tensor evaluator whose cost is linear in the number of coordinates. -/
-def EvaluatedWeight.factors {n : Nat} (factors : Fin n → E × E) : EvaluatedWeight n where
-  table u := ∏ i, if u i then (factors i).2 else (factors i).1
-  evaluate point := productNative (List.ofFn fun i =>
-    sparseAdd (sparseMul (1 - point i) (factors i).1) (sparseMul (point i) (factors i).2))
-  evaluate_eq point := by
-    simp only [productNative_eq, Fin.prod_ofFn, sparseAdd_eq, sparseMul_eq]
-    exact (mle_factors factors point).symm
-
-/-- An equality kernel retains just its two scalar factors per coordinate. -/
+/-- Factor tensors prepare word coordinates once and retain them for evaluation. -/
+def EvaluatedWeight.factors {n : Nat} (factors : Fin n → E × E) : EvaluatedWeight n :=
+  let prepared := Vector.ofFn fun i => (WordExt3.ofField (factors i).1, WordExt3.ofField (factors i).2)
+  { table := fun u => ∏ i, if u i then (factors i).2 else (factors i).1
+    wordEvaluate := fun point => ∏ i, (prepared[i].1 + sparseProduct (point i) (prepared[i].2 - prepared[i].1))
+    wordEvaluate_eq := fun point => by
+      change WordExt3.ringEquiv _ = _
+      simp only [prepared, map_prod, map_add, sparseProduct_eq, map_mul, map_sub,
+        Fin.getElem_fin, Vector.getElem_ofFn,
+        show ∀ a, WordExt3.ringEquiv (WordExt3.ofField a) = a from WordExt3.toField_ofField]
+      simp only [show ∀ w, WordExt3.ringEquiv w = WordExt3.toField w from fun _ => rfl]
+      rw [mle_factors]
+      apply Finset.prod_congr rfl
+      intro i _
+      ring }
+/-- Characteristic-two equality factors require only coordinate additions. -/
+theorem equalityFactor_eq_add (r x : E) : (1 - x) * (1 - r) + x * r = 1 - r + x := by
+  simp only [CharTwo.sub_eq_add]
+  calc
+    (1 + x) * (1 + r) + x * r = (1 + r) + x + (x * r + x * r) := by ring
+    _ = _ := by rw [CharTwo.add_self_eq_zero, add_zero]
+/-- Equality tensors retain only one prepared word per coordinate. -/
 def EvaluatedWeight.eq {n : Nat} (point : Fin n → E) : EvaluatedWeight n :=
-  .factors (fun i => (1 - point i, point i))
+  let prepared := Vector.ofFn fun i => (1 : WordExt3) - WordExt3.ofField (point i)
+  { table := Whir.eqWeight point
+    wordEvaluate := fun atPoint => ∏ i, (prepared[i] + atPoint i)
+    wordEvaluate_eq := fun atPoint => by
+      change WordExt3.ringEquiv _ = _
+      rw [map_prod]
+      simp only [prepared, map_add, map_sub, map_one, Fin.getElem_fin, Vector.getElem_ofFn,
+        show ∀ a, WordExt3.ringEquiv (WordExt3.ofField a) = a from WordExt3.toField_ofField]
+      have factors := mle_factors (fun i => (1 - point i, point i))
+        (fun i => (atPoint i).toField)
+      change Whir.mle (Whir.eqWeight point) _ = _ at factors
+      rw [factors]
+      apply Finset.prod_congr rfl
+      intro i _
+      exact (equalityFactor_eq_add _ _).symm }
 
 /-- The factored equality evaluator specifies the exact WHIR equality table. -/
 @[simp] theorem EvaluatedWeight.eq_table {n : Nat} (point : Fin n → E) :
@@ -129,27 +191,54 @@ theorem mle_restriction {R : Type} [CommRing R] {count tail : Nat}
   intro v _
   ac_rfl
 
-/-- A linear combination evaluates its terms without forming any dense image. -/
-def EvaluatedWeight.combine {n : Nat} (terms : List (E × EvaluatedWeight n)) :
-    EvaluatedWeight n where
-  table u := (terms.map fun term => term.1 * term.2.table u).sum
-  evaluate point := sparseSum (terms.map fun term => sparseMul term.1 (term.2.evaluate point))
-  evaluate_eq point := by
-    have law := mle_combination (terms.map fun t => (t.1, t.2.table)) point
-    simpa only [sparseSum_eq, sparseMul_eq, List.map_map, Function.comp_def,
-      EvaluatedWeight.evaluate_eq] using law.symm
+/-- Word evaluator combinations prepare their scalar coefficients once. -/
+def EvaluatedWeight.combine {n : Nat} (terms : List (E × EvaluatedWeight n)) : EvaluatedWeight n :=
+  let prepared := terms.map fun term => (WordExt3.ofField term.1, term.2)
+  { table := fun u => (terms.map fun term => term.1 * term.2.table u).sum
+    wordEvaluate := fun point => (prepared.map fun term => sparseProduct term.1 (term.2.wordEvaluate point)).sum
+    wordEvaluate_eq := fun point => by
+      change WordExt3.ringEquiv _ = _
+      rw [map_list_sum]
+      dsimp only [prepared]
+      simp only [List.map_map, Function.comp_def, sparseProduct_eq]
+      simp only [map_mul]
+      simp only [show ∀ a, WordExt3.ringEquiv (WordExt3.ofField a) = a from WordExt3.toField_ofField]
+      simp only [show ∀ w, WordExt3.ringEquiv w = WordExt3.toField w from fun _ => rfl, EvaluatedWeight.wordEvaluate_eq]
+      simpa only [List.map_map, Function.comp_def] using
+        (mle_combination (terms.map fun term => (term.1, term.2.table)) _).symm }
 
-/-- A weight restriction extends the evaluation point instead of allocating a folded table. -/
-def EvaluatedWeight.restrict {count tail : Nat} (weight : EvaluatedWeight (count + tail))
-    (front : Fin count → E) : EvaluatedWeight tail where
-  table := Whir.restrict (count := count) (tail := tail) weight.table front
-  evaluate point := weight.evaluate (Fin.addCases front point)
-  evaluate_eq point := by
-    change weight.evaluate (Fin.addCases front point) =
-      Whir.mle (Whir.restrict (count := count) (tail := tail) weight.table front) point
-    rw [weight.evaluate_eq]
-    exact (mle_restriction (count := count) (tail := tail) weight.table front point).symm
-
+/-- Carrier conversion commutes with concatenating low and high coordinates. -/
+theorem toField_addCases {count tail : Nat} (front : Fin count → WordExt3)
+    (point : Fin tail → WordExt3) :
+    (fun i => WordExt3.toField (Fin.addCases front point i)) =
+      Fin.addCases (fun i => WordExt3.toField (front i)) (fun i => WordExt3.toField (point i)) := by
+  funext i
+  refine Fin.addCases ?_ ?_ i
+  · intro j; simp only [Fin.addCases_left]
+  · intro j; simp only [Fin.addCases_right]
+/-- Restrictions prepend prepared word coordinates without materializing a table. -/
+def EvaluatedWeight.restrict {count tail : Nat} (weight : EvaluatedWeight (count+tail))
+    (front : Fin count → E) : EvaluatedWeight tail :=
+  let prepared : Vector WordExt3 count := Vector.ofFn fun i => WordExt3.ofField (front i)
+  let frontWords : Fin count → WordExt3 := fun i => prepared[i]
+  { table := Whir.restrict (count := count) (tail := tail) weight.table front
+    wordEvaluate := fun (point : Fin tail → WordExt3) => weight.wordEvaluate (Fin.addCases frontWords point)
+    wordEvaluate_eq := fun (point : Fin tail → WordExt3) => by
+      have coordinates : (fun i => WordExt3.toField
+          (Fin.addCases frontWords point i)) =
+          Fin.addCases front (fun i => WordExt3.toField (point i)) := by
+        rw [toField_addCases]
+        simp only [frontWords, prepared, Fin.getElem_fin, Vector.getElem_ofFn, WordExt3.toField_ofField]
+      calc
+        _ = Whir.mle weight.table (fun i => WordExt3.toField
+          (Fin.addCases frontWords point i)) :=
+          by
+            have law := weight.wordEvaluate_eq (Fin.addCases frontWords point)
+            exact law
+        _ = Whir.mle weight.table (Fin.addCases front (fun i => WordExt3.toField (point i))) :=
+          congrArg (Whir.mle weight.table) coordinates
+        _ = _ := (mle_restriction (count := count) (tail := tail) weight.table front
+          (fun i => WordExt3.toField (point i))).symm }
 /-- Batch opening values and evaluators in the protocol's exact power order. -/
 def batchEvaluated {n : Nat} (claims : List (EvaluatedClaim n)) (r : E) : EvaluatedClaim n :=
   let terms := claims.zipIdx.map fun (claim, index) => (powerNative r index, claim)
@@ -165,7 +254,7 @@ theorem batchEvaluated_claim {n : Nat} (claims : List (EvaluatedClaim n)) (r : E
 end LeanVmSecurity.Pcs
 
 namespace LeanVmSecurity.Pcs
-open LeanVmSecurity.Field
+open LeanVmSecurity.Field BF64
 
 /-- An additive encoder with certified multilinear evaluations of its query weights. -/
 structure EvaluatedEncoding (n : Nat) where
@@ -180,37 +269,6 @@ structure EvaluatedEncoding (n : Nat) where
 def normalizedFactorPlan (i : Fin 64) : Array K × K :=
   let constants := AdditiveNTT.subspacePolynomialConstantsArray (β := basis) (ℓ := 0) (R_rate := 0) i
   (constants, (AdditiveNTT.evalWAtCachedConstants constants (basis i))⁻¹)
-
-/-- Evaluate a prepared normalized factor with the certified base-word product. -/
-def evaluateFactorPlan (plan : Array K × K) (x : K) : K :=
-  mulNative (AdditiveNTT.evalWAtCachedConstants plan.1 x) plan.2
-
-/-- Preparing constants and the denominator inverse preserves the exact normalized value. -/
-theorem evaluateFactorPlan_eq (i : Fin 64) (x : K) :
-    evaluateFactorPlan (normalizedFactorPlan i) x = normalizedValueFast i x := by
-  simp only [evaluateFactorPlan, normalizedFactorPlan, normalizedValueFast, mulNative_eq,
-    div_eq_mul_inv]
-
-/-- Normalized-novel query weights share their plans and retain only tensor factors per query. -/
-def evaluatedEncoding (vars rate : Nat) (h : vars + rate ≤ 64) : EvaluatedEncoding vars :=
-  let plans := Vector.ofFn fun i : Fin vars => normalizedFactorPlan ⟨i.val, by omega⟩
-  { encoding := encoding vars rate h
-    query := fun x =>
-      let point := domain h x
-      let factors := Vector.ofFn fun i : Fin vars => (1, ofK (evaluateFactorPlan plans[i] point))
-      .factors (fun i => factors[i])
-    query_table := fun x => by
-      funext u
-      simp only [plans, EvaluatedWeight.factors, Fin.getElem_fin, Vector.getElem_ofFn]
-      change (∏ i, if u i then ofK (evaluateFactorPlan
-        (normalizedFactorPlan ⟨i.val, by omega⟩) (domain h x)) else 1) =
-        (algebraMap K E) (∏ i : Fin vars, if u i then
-          Whir.normalizedSubspaceValue basis ⟨i.val, by omega⟩ (domain h x) else 1)
-      rw [map_prod]
-      simp only [evaluateFactorPlan_eq, normalizedValueFast_eq]
-      apply Finset.prod_congr rfl
-      intro i _
-      split_ifs <;> rfl }
 
 /-- A production folding ladder retaining the query-weight evaluators at every level. -/
 inductive EvaluatedSchedule : Nat → Type
@@ -227,17 +285,78 @@ def EvaluatedSchedule.schedule : {n : Nat} → (schedule : EvaluatedSchedule n) 
   | _, .more lanes enc queries rest => .more lanes enc.encoding queries (EvaluatedSchedule.schedule rest)
 termination_by structural _ schedule => schedule
 
-/-- Fold authenticated columns against one shared prefix equality tensor. -/
+
+/-- A word equality tensor represents the exact Boolean-coordinate weight. -/
+theorem wordCubeWeight {n : Nat} (point : Fin n → E) (i : Fin (2^n)) :
+    WordExt3.toField ((Keccak.Gkr.cubeWeights (fun j => WordExt3.ofField (point j)))[i]) =
+      Whir.eqWeight point (mask n i) := by
+  rw [Keccak.Gkr.cubeWeights_get]
+  change WordExt3.ringEquiv _ = _
+  simp only [Keccak.Gkr.eqWeight, Whir.eqWeight, mask, map_prod, apply_ite, map_sub, map_one,
+    show ∀ a, WordExt3.ringEquiv (WordExt3.ofField a) = a from WordExt3.toField_ofField]
+/-- Accumulate extension values through three unboxed polynomial-basis words. -/
+def sumWordLoop {size : Nat} (values : Fin size → WordExt3) :
+    (count start : Nat) → start+count ≤ size → UInt64 → UInt64 → UInt64 → WordExt3
+  | 0, _, _, a0,a1,a2 => ⟨⟨a0⟩,⟨a1⟩,⟨a2⟩⟩
+  | count+1,start,h,a0,a1,a2 =>
+    let value := values ⟨start,by omega⟩
+    sumWordLoop values count (start+1) (by omega)
+      (a0 ^^^ value.c0.val) (a1 ^^^ value.c1.val) (a2 ^^^ value.c2.val)
+/-- Unboxed accumulation preserves the exact finite interval sum. -/
+theorem sumWordLoop_eq {size : Nat} (values : Fin size → WordExt3)
+    (count start : Nat) (h : start+count ≤ size) (acc : WordExt3) :
+    sumWordLoop values count start h acc.c0.val acc.c1.val acc.c2.val =
+      acc + ∑ i : Fin count, values ⟨start+i.val,by omega⟩ := by
+  induction count generalizing start acc with
+  | zero =>
+    simp only [sumWordLoop.eq_1, Fin.sum_univ_zero, add_zero]
+  | succ count ih =>
+    change sumWordLoop values count (start+1) _ (acc+values ⟨start,by omega⟩).c0.val
+      (acc+values ⟨start,by omega⟩).c1.val (acc+values ⟨start,by omega⟩).c2.val = _
+    rw [ih, Fin.sum_univ_succ]
+    simp only [Fin.val_zero, Nat.add_zero, Fin.val_succ, add_assoc]
+    congr 2
+    apply Finset.sum_congr rfl
+    intro i _
+    congr 1
+    apply Fin.ext
+    change start+(1+i.val) = start+(i.val+1)
+    omega
+/-- Sum a finite word family without allocating a list or boxed running accumulator. -/
+def sumWords {size : Nat} (values : Fin size → WordExt3) : WordExt3 :=
+  sumWordLoop values size 0 (by omega) 0 0 0
+/-- Every word sum equals its mathematical finite sum. -/
+theorem sumWords_eq {size : Nat} (values : Fin size → WordExt3) : sumWords values = ∑ i, values i := by
+  change sumWordLoop values size 0 (by omega) (0:WordExt3).c0.val (0:WordExt3).c1.val (0:WordExt3).c2.val = _
+  rw [sumWordLoop_eq]
+  simp only [zero_add]
+
+/-- Fold sampled columns with shared word weights and word accumulators. -/
 @[macro_inline] def foldWordEvaluated {lanes columns : Nat} (word : Whir.Word E lanes columns)
     (point : Fin lanes → E) : Fin columns → E :=
-  let weights := cachedEqWeight point
-  fun column => innerProduct weights (word column)
-
-/-- Shared prefix weights retain the exact sampled-column fold. -/
+  let coordinates := Vector.ofFn fun i : Fin lanes => WordExt3.ofField (point i)
+  let weights := Keccak.Gkr.cubeWeights (fun i : Fin lanes => coordinates[i])
+  fun column => WordExt3.toField (sumWords fun i : Fin (2^lanes) =>
+    sparseProduct weights[i] (WordExt3.ofField (word column (mask lanes i))))
+/-- Word accumulation checks exactly the sampled-column multilinear extension. -/
 theorem foldWordEvaluated_eq {lanes columns : Nat} (word : Whir.Word E lanes columns)
     (point : Fin lanes → E) : foldWordEvaluated word point = Whir.foldWord word point := by
   funext column
-  simp only [foldWordEvaluated, innerProduct_eq, cachedEqWeight_eq, Whir.foldWord, Whir.mle]
+  unfold foldWordEvaluated Whir.foldWord Whir.mle
+  rw [sumWords_eq]
+  change WordExt3.ringEquiv _ = _
+  rw [map_sum]
+  trans ∑ i : Fin (2^lanes), Whir.eqWeight point (mask lanes i) * word column (mask lanes i)
+  · apply Finset.sum_congr rfl
+    intro i _
+    rw [sparseProduct_eq, map_mul]
+    change WordExt3.toField _ * WordExt3.toField (WordExt3.ofField _) = _
+    have weight := wordCubeWeight point i
+    simp only [Fin.getElem_fin, Vector.getElem_ofFn] at weight ⊢
+    rw [weight, WordExt3.toField_ofField]
+  · simpa only [cubeEquiv_apply] using
+      (cubeEquiv lanes).sum_comp (fun u => Whir.eqWeight point u * word column u)
+
 
 /-- Verify WHIR using multilinear evaluators and point concatenation for residuals. -/
 def acceptsEvaluated : {n : Nat} → (schedule : EvaluatedSchedule n) →
@@ -256,7 +375,7 @@ def acceptsEvaluated : {n : Nat} → (schedule : EvaluatedSchedule n) →
       let finalBatch := batchEvaluated finalClaims round.2.2.2.2.2.1
       let closing := Whir.readRounds .done tail finalBatch.value round.2.2.2.2.2.2
       round.2.2.1 && closing.2.2.1 &&
-        decide (sparseMul (finalBatch.weight.evaluate closing.2.1)
+        decide (sparseMul (WordExt3.toField (finalBatch.weight.evaluatePoint closing.2.1))
           (mleCached finalTable closing.2.1) = closing.1)
   | _, .more lanes enc queries rest, word, claims, path =>
       let batched := batchEvaluated claims path.1
@@ -292,7 +411,7 @@ theorem acceptsEvaluated_eq {n : Nat} (schedule : EvaluatedSchedule n)
       Whir.accepts (algebraMap K E) (.last lanes tail enc.encoding queries) word
         (claims.map EvaluatedClaim.claim) path
     rw [acceptsEvaluated, Whir.accepts]
-    simp only [foldWordEvaluated_eq, batchEvaluated_value, sparseMul_eq, mleCached_eq, EvaluatedWeight.evaluate_eq,
+    simp only [foldWordEvaluated_eq, batchEvaluated_value, sparseMul_eq, mleCached_eq, EvaluatedWeight.evaluatePoint_eq,
       batchEvaluated_weight, List.map_cons, List.map_ofFn, Function.comp_def,
       EvaluatedClaim.claim, EvaluatedWeight.restrict, enc.query_table]
     rfl
@@ -305,5 +424,96 @@ theorem acceptsEvaluated_eq {n : Nat} (schedule : EvaluatedSchedule n)
       EvaluatedClaim.claim, EvaluatedWeight.restrict, EvaluatedWeight.eq_table,
       batchEvaluated_weight, enc.query_table]
     rfl
+
+/-- Multiply an extension word by a base word while retaining zero and unit operands. -/
+def baseProduct (a : WordExt3) (b : Word) : WordExt3 :=
+  if b = 0 then 0 else if b = 1 then a else WordExt3.mulScalar a b
+/-- Sparse base-word products equal the full mixed scalar product. -/
+theorem baseProduct_eq (a : WordExt3) (b : Word) : baseProduct a b = WordExt3.mulScalar a b := by
+  unfold baseProduct
+  split_ifs with zero unit
+  · subst b
+    apply WordExt3.toField_injective
+    rw [WordExt3.toField_mulScalar]
+    change WordExt3.ringEquiv 0 = (0 : K) • a.toField
+    rw [map_zero, zero_smul]
+  · subst b
+    apply WordExt3.toField_injective
+    rw [WordExt3.toField_mulScalar]
+    change a.toField = (1 : K) • a.toField
+    rw [one_smul]
+  · rfl
+/-- Fold authenticated base words directly into extension-word accumulators. -/
+@[macro_inline] def foldBaseWordEvaluated {lanes columns : Nat} (word : Whir.Word K lanes columns)
+    (point : Fin lanes → E) : Fin columns → E :=
+  let coordinates := Vector.ofFn fun i : Fin lanes => WordExt3.ofField (point i)
+  let weights := LeanVmSecurity.Keccak.Gkr.cubeWeights (fun i : Fin lanes => coordinates[i])
+  fun column => WordExt3.toField (sumWords fun i : Fin (2^lanes) =>
+    baseProduct weights[i] (Word.ofField (word column (mask lanes i))))
+/-- Direct base folding equals scalar extension followed by the protocol fold. -/
+theorem foldBaseWordEvaluated_eq {lanes columns : Nat} (word : Whir.Word K lanes columns)
+    (point : Fin lanes → E) :
+    foldBaseWordEvaluated word point = Whir.foldWord (fun column row => ofK (word column row)) point := by
+  funext column
+  unfold foldBaseWordEvaluated Whir.foldWord Whir.mle
+  rw [sumWords_eq]
+  change WordExt3.ringEquiv _ = _
+  rw [map_sum]
+  trans ∑ i : Fin (2^lanes), Whir.eqWeight point (mask lanes i) * ofK (word column (mask lanes i))
+  · apply Finset.sum_congr rfl
+    intro i _
+    rw [baseProduct_eq]
+    change WordExt3.toField (WordExt3.mulScalar _ _) = _
+    rw [WordExt3.toField_mulScalar, Word.toField_ofField]
+    have weight := wordCubeWeight point i
+    simp only [Fin.getElem_fin, Vector.getElem_ofFn] at weight ⊢
+    rw [weight, Algebra.smul_def]
+    exact mul_comm _ _
+  · simpa only [cubeEquiv_apply] using
+      (cubeEquiv lanes).sum_comp (fun u => Whir.eqWeight point u * ofK (word column u))
+/-- Verify the initial base-field oracle without constructing extension elements per cell. -/
+def acceptsBaseEvaluated : {n : Nat} → (schedule : EvaluatedSchedule n) →
+    Whir.oracleMessage K schedule.schedule → List (EvaluatedClaim n) →
+    (Whir.opening E schedule.schedule).tree.ExecutionPath → Bool
+  | _, .last lanes tail enc queries, word, claims, path =>
+      let batched := batchEvaluated claims path.1
+      let round := Whir.readRounds (Whir.transition E (.last lanes tail enc.encoding queries))
+        lanes batched.value path.2
+      let residual : EvaluatedClaim tail := ⟨batched.weight.restrict round.2.1, round.1⟩
+      let finalTable := round.2.2.2.1
+      let xs := round.2.2.2.2.1
+      let folded := foldBaseWordEvaluated word round.2.1
+      let finalClaims := residual :: List.ofFn (fun q : Fin queries =>
+        (⟨enc.query (xs q), folded (xs q)⟩ : EvaluatedClaim tail))
+      let finalBatch := batchEvaluated finalClaims round.2.2.2.2.2.1
+      let closing := Whir.readRounds .done tail finalBatch.value round.2.2.2.2.2.2
+      round.2.2.1 && closing.2.2.1 &&
+        decide (sparseMul (WordExt3.toField (finalBatch.weight.evaluatePoint closing.2.1))
+          (mleCached finalTable closing.2.1) = closing.1)
+  | _, .more lanes enc queries rest, word, claims, path =>
+      let batched := batchEvaluated claims path.1
+      let round := Whir.readRounds (Whir.transition E (.more lanes enc.encoding queries rest.schedule))
+        lanes batched.value path.2
+      let residual := ⟨batched.weight.restrict round.2.1, round.1⟩
+      let after := round.2.2.2
+      let folded := foldBaseWordEvaluated word round.2.1
+      let claims' := residual :: (⟨.eq after.2.1, after.2.2.1⟩ : EvaluatedClaim _) ::
+        List.ofFn (fun q : Fin queries =>
+          (⟨enc.query (after.2.2.2.1 q), folded (after.2.2.2.1 q)⟩ : EvaluatedClaim _))
+      round.2.2.1 && acceptsEvaluated rest after.1 claims' after.2.2.2.2
+
+/-- Direct initial base-word checking preserves every WHIR branch and equation. -/
+theorem acceptsBaseEvaluated_eq {n : Nat} (schedule : EvaluatedSchedule n)
+    (word : Whir.oracleMessage K schedule.schedule) (claims : List (EvaluatedClaim n))
+    (path : (Whir.opening E schedule.schedule).tree.ExecutionPath) :
+    acceptsBaseEvaluated schedule word claims path =
+      acceptsEvaluated schedule (fun column row => ofK (word column row)) claims path := by
+  cases schedule with
+  | last lanes tail enc queries =>
+    rw [acceptsBaseEvaluated, acceptsEvaluated]
+    simp only [foldBaseWordEvaluated_eq, foldWordEvaluated_eq]
+  | more lanes enc queries rest =>
+    rw [acceptsBaseEvaluated, acceptsEvaluated]
+    simp only [foldBaseWordEvaluated_eq, foldWordEvaluated_eq]
 
 end LeanVmSecurity.Pcs

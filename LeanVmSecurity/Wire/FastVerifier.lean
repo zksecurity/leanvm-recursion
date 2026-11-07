@@ -5,7 +5,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import LeanVmSecurity.Wire.Verifier
-public import LeanVmSecurity.Pcs.Evaluated
+public import LeanVmSecurity.Wire.PreparedPath
+public import LeanVmSecurity.Wire.CheckedReplay
+public import LeanVmSecurity.Pcs.WordEncoding
+public import LeanVmSecurity.Wire.WordOuter
+public import LeanVmSecurity.Protocol.RingTargetWord
 meta import Mathlib.Tactic.DSimpPercent
 
 /-! Byte verification with certified, factored opening-weight evaluators. -/
@@ -36,6 +40,16 @@ structure FastSetup (prog : Semantics.Program) (vars packs : Nat) where
   schedule : Pcs.EvaluatedSchedule vars
   /-- Live base-field words in each initial authenticated leaf. -/
   initialRowWords : Nat
+
+/-- Materialize public row counts once before repeated layout and source-height reads. -/
+def FastSetup.cacheLayout {prog : Semantics.Program} {M p : Nat} (fast : FastSetup prog M p) : FastSetup prog M p :=
+  let rows := Vector.ofFn fast.layout.executed
+  { fast with layout := { fast.layout with executed := fun t => rows[t] } }
+
+/-- Cached public counts retain the exact verifier setup. -/
+theorem FastSetup.cacheLayout_eq {prog : Semantics.Program} {M p : Nat} (fast : FastSetup prog M p) :
+    fast.cacheLayout = fast := by
+  simp only [FastSetup.cacheLayout, Fin.getElem_fin, Vector.getElem_ofFn]
 
 /-- Erase computational certificates to obtain the original verifier's exact setup. -/
 def FastSetup.setup {prog : Semantics.Program} {M p : Nat} (fast : FastSetup prog M p) :
@@ -155,18 +169,17 @@ def openingCheckFast {prog : Semantics.Program} {M p : Nat}
     (fast : FastSetup prog M p) (input : Semantics.PublicInput)
     (proof : StandardBcs.FSProof PUnit Commit.Digest Openings (fun _ => fast.setup.presentation.coin)) : Bool :=
   let setup := fast.setup
-  let path := setup.presentation.openedPath proof.2.1 proof.2.2
+  let prepared := preparePath setup.presentation proof.2.1 proof.2.2 0
+  let path := prepared.path
   let parts := Compose.splitPath (Compose.outerProtocol prog setup.layout p)
     (Whir.opening E setup.schedule) path.2
   let out := outerOutput prog setup.layout p parts.1
   @decide (publicAccepted prog setup.layout out.1.1.1.2 out.1.2)
       (publicDecidable prog setup.layout out.1.1.1.2 out.1.2) &&
-    Pcs.acceptsEvaluated fast.schedule (fun x u => ofK (path.1 x u))
+    Pcs.acceptsBaseEvaluated fast.schedule path.1
       (openingClaimsEvaluated fast input out) parts.2 &&
     decide (proof.2.2.map OpeningBatch.queries = whirQueries setup.schedule parts.2) &&
-    decide (proof.2.2.length = (setup.presentation.trees proof.2.1 proof.2.2 0).length) &&
-    @decide (∀ tree ∈ setup.presentation.trees proof.2.1 proof.2.2 0, tree.accepts)
-      (by unfold TreeOpening.accepts; infer_instance)
+    decide (proof.2.2.length = prepared.treeCount) && prepared.authenticated.get
 
 /-- Factored opening checks make exactly the original verifier's acceptance decision. -/
 theorem openingCheckFast_eq {prog : Semantics.Program} {M p : Nat}
@@ -176,23 +189,22 @@ theorem openingCheckFast_eq {prog : Semantics.Program} {M p : Nat}
       @decide (openingAccepted fast.setup input proof) (openingDecidable fast.setup input proof) := by
   apply Bool.eq_iff_iff.mpr
   simp only [openingCheckFast, openingAccepted, Bool.and_eq_true, decide_eq_true_eq,
-    Pcs.acceptsEvaluated_eq, openingClaimsEvaluated_eq, Pcs.acceptsCached_eq]
+    Pcs.acceptsBaseEvaluated_eq, Pcs.acceptsEvaluated_eq, openingClaimsEvaluated_eq, Pcs.acceptsCached_eq,
+    preparePath_opened, preparePath_count, preparePath_authenticated]
   tauto
 
 /-- Replay the original transcript and perform the certified factored opening checks. -/
 def checkFast {prog : Semantics.Program} {M p : Nat}
     (fast : FastSetup prog M p) (bytecode : ByteArray) (input : Semantics.PublicInput)
     (body : ProofBody fast.setup) : Bool :=
-  let proof := compiled fast.setup bytecode input body
-  decide (bytecode = fast.programImage) &&
-    grindingCheck fast.setup.presentation (readers fast.setup) proof.2.1 (initialState bytecode input) &&
-    openingCheckFast fast input proof
+  let checked := compiledChecked fast.setup bytecode input body
+  decide (bytecode = fast.programImage) && checked.2 && openingCheckFast fast input checked.1
 
 /-- Native checking preserves the exact predicate used by compiled byte acceptance. -/
 theorem checkFast_eq {prog : Semantics.Program} {M p : Nat}
     (fast : FastSetup prog M p) (bytecode : ByteArray) (input : Semantics.PublicInput)
     (body : ProofBody fast.setup) : checkFast fast bytecode input body = check fast.setup bytecode input body := by
-  simp only [checkFast, check, openingCheckFast_eq, fast.programImage_eq]
+  simp only [checkFast, check, compiledChecked_proof, compiledChecked_valid, openingCheckFast_eq, fast.programImage_eq]
 
 /-- Verify exact production proof bytes without materializing WHIR opening-weight tables. -/
 def verifyBytesFast {prog : Semantics.Program} {M p : Nat}
@@ -211,6 +223,19 @@ theorem verifyBytesFast_eq {prog : Semantics.Program} {M p : Nat}
     verifyBytesFast fast setup statement bytecode bytes = verifyBytes fast.setup setup statement bytecode bytes := by
   simp only [verifyBytesFast, verifyBytes, checkFast_eq]
   rfl
+
+/-- Verify production bytes with public row counts materialized before parsing and replay. -/
+def verifyBytesFastCached {prog : Semantics.Program} {M p : Nat}
+    (fast : FastSetup prog M p) (setup statement bytecode : ByteArray) (bytes : ProofBytes) : Bool :=
+  let cached := fast.cacheLayout
+  dsimp% only [verifyBytesFast] (verifyBytesFast cached setup statement bytecode bytes)
+
+/-- Public count materialization preserves the decision on every supplied byte string. -/
+@[csimp] theorem verifyBytesFast_cached : @verifyBytesFast = @verifyBytesFastCached := by
+  funext prog M p fast setup statement bytecode bytes
+  change verifyBytesFast fast setup statement bytecode bytes =
+    verifyBytesFast fast.cacheLayout setup statement bytecode bytes
+  rw [FastSetup.cacheLayout_eq]
 
 /-- Exact byte acceptance transfers through the same compiled-protocol theorem. -/
 theorem verifyBytesFast_acceptance {prog : Semantics.Program} {input : Semantics.PublicInput}

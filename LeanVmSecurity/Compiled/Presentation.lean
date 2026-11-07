@@ -92,6 +92,48 @@ structure LeafLayout (Messages : Type) where
 def cubeIndex {n : ℕ} (row : Whir.Cube n) : ℕ :=
   ∑ i : Fin n, if row i then 2 ^ i.val else 0
 
+/-- Decode low-first Boolean coordinates by Horner accumulation. -/
+def cubeIndexHorner : {n : Nat} → Whir.Cube n → Nat
+  | 0, _ => 0
+  | n+1, row => (if row 0 then 1 else 0) + 2 * cubeIndexHorner (fun i : Fin n => row i.succ)
+/-- Structural Boolean decoding equals the power-weighted coordinate sum. -/
+theorem cubeIndexHorner_eq {n : Nat} (row : Whir.Cube n) : cubeIndexHorner row = cubeIndex row := by
+  induction n with
+  | zero => simp only [cubeIndexHorner.eq_1, cubeIndex, Fin.sum_univ_zero]
+  | succ n ih =>
+    rw [cubeIndexHorner.eq_2, ih]
+    unfold cubeIndex
+    rw [Fin.sum_univ_succ, Finset.mul_sum]
+    simp only [Fin.val_zero, Nat.pow_zero, Fin.val_succ, pow_succ]
+    congr 1
+    apply Finset.sum_congr rfl
+    intro i _
+    split_ifs <;> omega
+/-- Decode a bounded Boolean prefix from high to low with a direct coordinate callback. -/
+def cubeIndexLoop {n : Nat} (row : Whir.Cube n) : (count : Nat) → count ≤ n → Nat → Nat
+  | 0, _, acc => acc
+  | count+1, h, acc => cubeIndexLoop row count (by omega)
+      (2*acc + if row ⟨count,by omega⟩ then 1 else 0)
+/-- Direct prefix decoding retains the weighted bit sum and the shifted incoming accumulator. -/
+theorem cubeIndexLoop_eq {n : Nat} (row : Whir.Cube n) (count : Nat) (h : count ≤ n) (acc : Nat) :
+    cubeIndexLoop row count h acc =
+      (∑ i : Fin count, if row ⟨i.val,by omega⟩ then 2^i.val else 0) + 2^count*acc := by
+  induction count generalizing acc with
+  | zero => simp only [cubeIndexLoop.eq_1, Fin.sum_univ_zero, Nat.pow_zero, Nat.one_mul, Nat.zero_add]
+  | succ count ih =>
+    rw [cubeIndexLoop.eq_2, ih, Fin.sum_univ_castSucc]
+    simp only [Fin.val_castSucc, Fin.val_last, pow_succ]
+    split_ifs <;> ring
+/-- Decode a complete Boolean index without building a chain of shifted callbacks. -/
+def cubeIndexDirect {n : Nat} (row : Whir.Cube n) : Nat := cubeIndexLoop row n (by omega) 0
+/-- Direct decoding equals the exact low-first Boolean index. -/
+theorem cubeIndexDirect_eq {n : Nat} (row : Whir.Cube n) : cubeIndexDirect row = cubeIndex row := by
+  simp only [cubeIndexDirect, cubeIndexLoop_eq, Nat.mul_zero, Nat.add_zero, cubeIndex, Fin.eta]
+/-- Compiled leaf decoding traverses Boolean coordinates without materializing summands. -/
+@[csimp] theorem cubeIndex_direct : @cubeIndex = @cubeIndexDirect := by
+  funext n row
+  exact (cubeIndexDirect_eq row).symm
+
 /-- The initial base-field word uses reversed interleaving inside each full leaf. -/
 def baseLayout {n : ℕ} (schedule : Whir.Schedule K n) (liveRows : ℕ) : LeafLayout (Whir.oracleMessage K schedule) :=
   { height := match schedule with

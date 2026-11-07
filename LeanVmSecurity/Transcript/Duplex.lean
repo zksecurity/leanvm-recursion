@@ -130,8 +130,9 @@ def squeeze (s : State) : E × State :=
 
 /-- Compute the permutation array before storing its capacity lanes in the next state. -/
 def squeezeExec (s : State) : E × State :=
+  let rate := rateBlock s.pending
   let lanes := VCVio.Algorithms.Keccak.f1600 (Array.ofFn fun i : Fin 25 =>
-    if h : i.val < 16 then (rateBlock s.pending)[i.val]!
+    if h : i.val < 16 then rate[i.val]!
     else s.capacity ⟨i.val - 16, by omega⟩)
   (E.ofLimbs (wordLane lanes[0]!) (wordLane lanes[1]!) (wordLane lanes[2]!),
     ⟨fun i => lanes[16 + i.val]!, [], by decide⟩)
