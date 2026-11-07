@@ -63,9 +63,11 @@ def profileSetup {prog : Semantics.Program} {M p : Nat}
   let grinding ← m.phase "grinding" fun _ =>
     grindingCheck setup.presentation (readers setup) proof.2.1 (initialState bytecode input)
   requireTrue "grinding" grinding
-  let parts ← m.phase "opened-path" fun _ =>
-    let path := setup.presentation.openedPath proof.2.1 proof.2.2
-    Compose.splitPath (Compose.outerProtocol prog setup.layout p) (Whir.opening E setup.schedule) path.2
+  let prepared ← m.phase "opened-path" fun _ => preparePath setup.presentation proof.2.1 proof.2.2 0
+  let authentication ← m.phase "merkle" fun _ => prepared.authenticated.get
+  requireTrue "Merkle" authentication
+  let path := prepared.path
+  let parts := Compose.splitPath (Compose.outerProtocol prog setup.layout p) (Whir.opening E setup.schedule) path.2
   let out ← m.phase "outer" fun _ => outerOutput prog setup.layout p parts.1
   let publicChecks ← m.phase "gkr" fun _ =>
     @decide (publicAccepted prog setup.layout out.1.1.1.2 out.1.2)
@@ -89,13 +91,8 @@ def profileSetup {prog : Semantics.Program} {M p : Nat}
       transcript.openings.outputValue⟩ : Pcs.EvaluatedClaim M)
   let claims := (⟨ringWeight, ringValue⟩ : Pcs.EvaluatedClaim M) :: (physical ++ [word])
   let whir ← m.phase "whir" fun _ =>
-    let path := setup.presentation.openedPath proof.2.1 proof.2.2
     Pcs.acceptsEvaluated fast.schedule (fun x u => ofK (path.1 x u)) claims parts.2
   requireTrue "WHIR" whir
-  let authentication ← m.phase "merkle" fun _ =>
-    @decide (∀ tree ∈ setup.presentation.trees proof.2.1 proof.2.2 0, tree.accepts)
-      (by unfold TreeOpening.accepts; infer_instance)
-  requireTrue "Merkle" authentication
   IO.println "all verifier phases accepted"
 
 /-- Partition WHIR arithmetic, sampled folds, query preparation and terminal evaluation. -/

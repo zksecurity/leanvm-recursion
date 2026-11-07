@@ -405,3 +405,33 @@ Cofactor messages prepare one word coefficient vector, reconstruct the constant 
 | merkle | 182,224,316 | 194,286,791 | 17.180 | 17.570 |
 
 The outer phase uses 4.2% fewer instructions on SET and 2.8% fewer on Fibonacci than the threshold reference. Diagnostic loads were `[5.89599609375, 6.07861328125, 6.2216796875]` before SET and `[5.98486328125, 6.09423828125, 6.22607421875]` after Fibonacci; peak RSS was 77,588 / 80,508 KiB. Raw evidence is retained under `word-grand`. The approximately 5× target remains unmet.
+
+## Shared expanded Merkle batches
+
+Each Merkle tree has one memoized expansion shared by leaf reconstruction and root authentication. The kernel proofs `preparePath_opened`, `preparePath_count` and `preparePath_authenticated` establish the exact typed path, commitment count and authentication decision used by `openingCheckFast_eq`. Expansion and authentication stay lazy, preserving rejection before Merkle work. Diagnostic profiling prepares one path, charges its authentication before algebra, and shares that path with WHIR; the WHIR decrease therefore includes removal of duplicate path reconstruction.
+
+| Fixture / decision | Lean instructions | Rust instructions | Ratio | Lean ms | Rust ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| SET / honest | 1,702,225,737 | 146,983,035 | 11.58× | 182.842 | 12.171 |
+| SET / bad Merkle sibling | 1,696,468,590 | 124,644,884 | 13.61× | 180.255 | 9.862 |
+| SET / bad GKR root | 399,284,606 | 2,662,898 | 149.94× | 41.707 | 0.330 |
+| Fibonacci / honest | 2,016,868,671 | 153,471,605 | 13.14× | 211.729 | 12.947 |
+| Fibonacci / bad Merkle sibling | 2,009,244,295 | 130,989,917 | 15.34× | 202.168 | 10.048 |
+| Fibonacci / bad GKR root | 542,603,627 | 2,729,136 | 198.82× | 57.147 | 0.372 |
+
+| Diagnostic phase | SET instructions | Fibonacci instructions | SET ms | Fibonacci ms |
+| --- | ---: | ---: | ---: | ---: |
+| parse | 151,246,147 | 191,992,727 | 23.109 | 32.566 |
+| replay | 142,309,479 | 199,876,178 | 15.537 | 32.692 |
+| grinding | 110,167,041 | 154,936,669 | 11.210 | 23.683 |
+| opened-path | 7,798,594 | 12,868,477 | 0.940 | 2.657 |
+| merkle | 175,166,960 | 180,886,198 | 16.149 | 24.853 |
+| outer | 301,012,868 | 456,399,680 | 34.696 | 73.554 |
+| gkr | 397,530,200 | 398,280,924 | 41.251 | 59.448 |
+| claim-ring-weight | 13,561,061 | 14,484,112 | 1.927 | 2.712 |
+| claim-ring-target | 26,315,546 | 26,271,188 | 2.778 | 3.406 |
+| claim-physical | 11,454,578 | 11,898,088 | 1.567 | 2.345 |
+| claim-word | 236,230 | 302,014 | 0.091 | 0.137 |
+| whir | 316,973,879 | 319,803,664 | 43.270 | 55.852 |
+
+Honest instructions fall by 8.4% for SET and 8.2% for Fibonacci. Both fixture byte-identity and malformed-proof regressions, the complete test suite, axiom audit and ratcheted instruction gate pass. Diagnostic loads were `[10.169921875, 7.609375, 6.6787109375]` before SET and `[10.23046875, 7.70556640625, 6.72021484375]` after Fibonacci; peak RSS was 75,104 / 80,136 KiB. Raw evidence is retained under `prepared-path`. The approximately 5× target remains unmet.

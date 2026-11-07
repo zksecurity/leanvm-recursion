@@ -5,6 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import LeanVmSecurity.Wire.Verifier
+public import LeanVmSecurity.Wire.PreparedPath
 public import LeanVmSecurity.Pcs.WordEncoding
 public import LeanVmSecurity.Wire.WordOuter
 meta import Mathlib.Tactic.DSimpPercent
@@ -156,7 +157,8 @@ def openingCheckFast {prog : Semantics.Program} {M p : Nat}
     (fast : FastSetup prog M p) (input : Semantics.PublicInput)
     (proof : StandardBcs.FSProof PUnit Commit.Digest Openings (fun _ => fast.setup.presentation.coin)) : Bool :=
   let setup := fast.setup
-  let path := setup.presentation.openedPath proof.2.1 proof.2.2
+  let prepared := preparePath setup.presentation proof.2.1 proof.2.2 0
+  let path := prepared.path
   let parts := Compose.splitPath (Compose.outerProtocol prog setup.layout p)
     (Whir.opening E setup.schedule) path.2
   let out := outerOutput prog setup.layout p parts.1
@@ -165,9 +167,7 @@ def openingCheckFast {prog : Semantics.Program} {M p : Nat}
     Pcs.acceptsEvaluated fast.schedule (fun x u => ofK (path.1 x u))
       (openingClaimsEvaluated fast input out) parts.2 &&
     decide (proof.2.2.map OpeningBatch.queries = whirQueries setup.schedule parts.2) &&
-    decide (proof.2.2.length = (setup.presentation.trees proof.2.1 proof.2.2 0).length) &&
-    @decide (∀ tree ∈ setup.presentation.trees proof.2.1 proof.2.2 0, tree.accepts)
-      (by unfold TreeOpening.accepts; infer_instance)
+    decide (proof.2.2.length = prepared.treeCount) && prepared.authenticated.get
 
 /-- Factored opening checks make exactly the original verifier's acceptance decision. -/
 theorem openingCheckFast_eq {prog : Semantics.Program} {M p : Nat}
@@ -177,7 +177,8 @@ theorem openingCheckFast_eq {prog : Semantics.Program} {M p : Nat}
       @decide (openingAccepted fast.setup input proof) (openingDecidable fast.setup input proof) := by
   apply Bool.eq_iff_iff.mpr
   simp only [openingCheckFast, openingAccepted, Bool.and_eq_true, decide_eq_true_eq,
-    Pcs.acceptsEvaluated_eq, openingClaimsEvaluated_eq, Pcs.acceptsCached_eq]
+    Pcs.acceptsEvaluated_eq, openingClaimsEvaluated_eq, Pcs.acceptsCached_eq,
+    preparePath_opened, preparePath_count, preparePath_authenticated]
   tauto
 
 /-- Replay the original transcript and perform the certified factored opening checks. -/
