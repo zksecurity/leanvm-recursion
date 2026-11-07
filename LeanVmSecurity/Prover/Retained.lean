@@ -41,40 +41,50 @@ def retainedWhir (logN : Nat) (initial : Commitment.Initial)
     else throw "initial inverse rate outside the production query table"
   else throw "opening dimension outside the production query table"
 
-/-- Generate a complete proof from the source execution, retaining the prover's actual trees. -/
-def proveRetained (prog : Semantics.Program) (publicInput : Semantics.PublicInput)
-    (machine : Fast.Native.Machine (2 ^ 16)) (stack : ByteArray) : Except String RetainedProof := do
-  let input := inputOfMachine prog 16 machine
+/-- Generate a complete proof with phase observation, retaining the prover's actual trees. -/
+def proveRetainedM {M : Type → Type} [Monad M] (mark : String → Bool → M Unit)
+    (memoryLog : Nat) (prog : Semantics.Program) (publicInput : Semantics.PublicInput)
+    (machine : Fast.Native.Machine (2 ^ memoryLog)) (stack : ByteArray) : ExceptT String M RetainedProof := do
+  let input ← PcsNative.measured mark "logical rows" fun _ => .ok (inputOfMachine prog memoryLog machine)
   let log := Fast.stackLog prog input.layout
-  let initial ← Commitment.fromBytes (log-6) 1 stack
+  let initial ← PcsNative.measured mark "Commit" fun _ => Commitment.fromBytes (log-6) 1 stack
   let digest : Commit.Digest :=
     ⟨initial.tree.2.root.val.data, by simpa only [ByteArray.size] using initial.tree.2.root.property⟩
-  let bytecode := Commit.programBytes prog
-  let statement := Wire.publicInputBytes publicInput
-  let seed := Transcript.seed bytecode (Vector.ofFn fun i : Fin 32 => statement[i.val]!)
-  let announcements := #[base ⟨16⟩] ++
+  let seed ← PcsNative.measured mark "transcript seed" fun _ =>
+    let bytecode := Commit.programBytes prog
+    let statement := Wire.publicInputBytes publicInput
+    .ok (Transcript.seed bytecode (Vector.ofFn fun i : Fin 32 => statement[i.val]!))
+  let announcements := #[base ⟨memoryLog.toUInt64⟩] ++
     (Array.ofFn fun i : Fin 6 => base ⟨(input.layout.executed i).toUInt64⟩) ++ #[one]
   let writer := (Writer.mk seed #[] #[]).writeAll announcements
   let writer := writer.writeAll ((Commit.digestScalars digest).map WordExt3.ofField).toArray
-  let (bus, writer) ← prove prog input writer
-  let (tables, writer) ← proveTables prog input bus writer
+  let (bus, writer) ← PcsNative.measured mark "Prove bus" fun _ => prove prog input writer
+  let (tables, writer) ← PcsNative.measured mark "Prove constraints" fun _ => proveTables prog input bus writer
   let (rPI, writer) := writer.sample
   let preceding := (Instance.pieces prog input.layout).take
     ((Instance.pieces prog input.layout).idxOf Instance.Piece.keccak)
   let offset := (preceding.map fun piece => 2 ^ piece.height prog input.layout).sum
   let nLog := input.layout.height 5
-  let qkeccak := Array.ofFn fun i : Fin (2 ^ (nLog+6)) => Commit.readWord stack (8*(offset+i.val))
-  let sliced := Keccak.buildWitness nLog qkeccak
-  let gkrWriter : Keccak.Writer := ⟨PcsTransport.duplexState writer.state, writer.stream, writer.challenges⟩
-  let reduction := Keccak.prove gkrWriter sliced qkeccak
-    (tables.point.extract 0 nLog) ((tables.values[5]).extract 39 64)
-  let points ← PcsNative.claims prog input bus tables rPI reduction offset
+  let reduction ← PcsNative.measured mark "Keccak reduction" fun _ =>
+    let qkeccak := Array.ofFn fun i : Fin (2 ^ (nLog+6)) => Commit.readWord stack (8*(offset+i.val))
+    let sliced := Keccak.buildWitness nLog qkeccak
+    let gkrWriter : Keccak.Writer := ⟨PcsTransport.duplexState writer.state, writer.stream, writer.challenges⟩
+    .ok (Keccak.prove gkrWriter sliced qkeccak
+      (tables.point.extract 0 nLog) ((tables.values[5]).extract 39 64))
+  let points ← PcsNative.measured mark "opening claims" fun _ => PcsNative.claims prog input bus tables rPI reduction offset
   let ringPoint := reduction.openings.inputPoint.extract 0 4 ++
     reduction.finalClaim.point.extract 0 (reduction.finalClaim.point.size-1) ++
     reduction.openings.inputPoint.extract 4 10
   let (prepared, laneWriter) := PcsNative.setup points.size reduction.writer
-  let basis ← PcsNative.prepareOpeningBasis log stack points ringPoint offset prepared
-  let (table, weight, writer) := PcsNative.factoredLaneRounds basis laneWriter
-  retainedWhir log initial table weight writer
+  let basis ← PcsNative.measured mark "Basis" fun _ =>
+    PcsNative.prepareOpeningBasis log stack points ringPoint offset prepared
+  let (table, weight, writer) ← PcsNative.measured mark "lane rounds" fun _ =>
+    .ok (PcsNative.factoredLaneRounds basis laneWriter)
+  PcsNative.measured mark "WHIR" fun _ => retainedWhir log initial table weight writer
+
+/-- Generate a complete proof from the source execution, retaining the prover's actual trees. -/
+def proveRetained (memoryLog : Nat) (prog : Semantics.Program) (publicInput : Semantics.PublicInput)
+    (machine : Fast.Native.Machine (2 ^ memoryLog)) (stack : ByteArray) : Except String RetainedProof :=
+  (proveRetainedM (M := Id) (fun _ _ => pure ()) memoryLog prog publicInput machine stack).run
 
 end LeanVmSecurity.Prover

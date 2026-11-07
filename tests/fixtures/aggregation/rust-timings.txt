@@ -1,0 +1,45 @@
+guest: instructions=488806 padded=524288
+production key and five signatures: 13074661596 ns
+Rust Build witness: 4260332 ns
+capture execution: 12957527 ns
+Rust Execute program: 12472184 ns
+Rust Build witness: 66470030 ns
+Rust Commit: 251041818 ns
+Rust Prove bus: 326874478 ns
+Rust Prove constraints: 6736501 ns
+Rust Keccak reduction: 49537462 ns
+Rust Commit: 62503280 ns
+Rust Commit: 30205667 ns
+Rust Commit: 12627865 ns
+Rust PCS open: 300995453 ns
+left: aggregate_ns=1667830282 cycles=19845 log_mem=19 committed=2971648 rows=[506, 535, 17292, 987, 145, 380]
+left: verify_ns=24728665
+Rust Build witness: 345562 ns
+capture execution: 11609557 ns
+Rust Execute program: 11595257 ns
+Rust Build witness: 65837265 ns
+Rust Commit: 256807251 ns
+Rust Prove bus: 285530697 ns
+Rust Prove constraints: 6918062 ns
+Rust Keccak reduction: 52181733 ns
+Rust Commit: 71625679 ns
+Rust Commit: 35874209 ns
+Rust Commit: 15375685 ns
+Rust PCS open: 258680345 ns
+right: aggregate_ns=1032456402 cycles=19848 log_mem=19 committed=2971648 rows=[507, 535, 17294, 987, 145, 380]
+right: verify_ns=29214789
+Rust Build witness: 75438727 ns
+capture execution: 61914215 ns
+Rust Execute program: 82990174 ns
+Rust Build witness: 185550605 ns
+Rust Commit: 1184215051 ns
+Rust Prove bus: 1416716067 ns
+Rust Prove constraints: 239778331 ns
+Rust Keccak reduction: 757456081 ns
+Rust Commit: 379782783 ns
+Rust Commit: 148986219 ns
+Rust Commit: 57960455 ns
+Rust Commit: 21821123 ns
+Rust PCS open: 1310122831 ns
+parent: aggregate_ns=5451270621 cycles=462282 log_mem=20 committed=15040512 rows=[130173, 172582, 41410, 74323, 32726, 11068]
+parent: verify_ns=25986345

@@ -132,3 +132,8 @@ Copyright (c) 2026 zkSecurity.
 The Fibonacci wire fixture generator tests/rust/fibonacci-wire-fixture.rs
 adapts bins/leanvm/src/fibonacci.rs from leanEthereum/leanMultisig revision
 9d8bce818aa7c7e18e67026e522a9b1539d0a57d, under Apache License 2.0.
+
+The aggregation fixture harness tests/rust/aggregation-fixture.rs follows
+crates/rec_aggregation/src/aggregation.rs from leanEthereum/leanMultisig
+revision 9d8bce818aa7c7e18e67026e522a9b1539d0a57d, under Apache License 2.0.
+Copyright (c) 2026 leanEthereum.

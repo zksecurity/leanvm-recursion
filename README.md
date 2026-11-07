@@ -41,3 +41,5 @@ The compiled presentation absorbs eight checked setup scalars before the root, t
 The certified native byte verifier, compiled SET/Fibonacci regressions, and instruction gate are described in [native verifier measurements](docs/verifier-benchmark.md).
 
 The complete native SET and Fibonacci proof fixtures are generated from execution and checked byte for byte against Rust in `lake test`. The [production PCS measurements](docs/pcs-production.md) cover ring switching, factored Basis, the lane sumcheck and every WHIR phase. The same test driver gates production PCS instruction counts on both fixtures.
+
+The [real aggregation fixtures](docs/aggregation-fixture.md) use the fixed-point production guest, two leaves with production XMSS signatures, and a parent verifying both child proofs. Their differing per-node layouts expose the fixed-layout boundary of the recursive adapter.

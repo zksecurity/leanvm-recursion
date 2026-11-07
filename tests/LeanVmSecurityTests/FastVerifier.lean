@@ -43,14 +43,15 @@ theorem columns_claim (claim : ColumnClaim) : (columns claim).claim = Wire.fixtu
 def config : FastSetup Wire.program 19 5 :=
   let sharedColumns := columns
   let lift := pieceLiftEvaluator Wire.program Wire.layout .keccak
+  let permutation := Compose.initialPermutation Wire.schedule
   { programImage := Commit.programBytes Wire.program
     programImage_eq := rfl
     layout := Wire.layout
-    columnClaim := fun claim => permuteEvaluated (Compose.initialPermutation Wire.schedule) (sharedColumns claim)
+    columnClaim := fun claim => permuteEvaluated permutation (sharedColumns claim)
     packedLift := fun point =>
       let lifted := Wire.stack_eq ▸ lift
         (Vector.cast (packed_height Wire.program Wire.layout).symm (Vector.ofFn point))
-      Vector.ofFn fun i => lifted[Compose.initialPermutation Wire.schedule i]
+      Vector.ofFn fun i => lifted[permutation i]
     schedule := schedule
     initialRowWords := 38 }
 
@@ -96,15 +97,16 @@ def fibonacciConfig (prog : Semantics.Program) (dimension : stackVars prog fibon
     FastSetup prog 19 5 :=
   let columns := columnEvaluatedShared prog fibonacciLayout
   let lift := pieceLiftEvaluator prog fibonacciLayout .keccak
+  let permutation := Compose.initialPermutation Wire.schedule
   { programImage := Commit.programBytes prog
     programImage_eq := rfl
     layout := fibonacciLayout
-    columnClaim := fun claim => permuteEvaluated (Compose.initialPermutation Wire.schedule)
+    columnClaim := fun claim => permuteEvaluated permutation
       ((dimension ▸ columns) claim)
     packedLift := fun point =>
       let lifted := dimension ▸ lift
         (Vector.cast (packed_height prog fibonacciLayout).symm (Vector.ofFn point))
-      Vector.ofFn fun i => lifted[Compose.initialPermutation Wire.schedule i]
+      Vector.ofFn fun i => lifted[permutation i]
     schedule := schedule
     initialRowWords := ((blocks prog fibonacciLayout).total + 2 ^ 13 - 1) / 2 ^ 13 }
 

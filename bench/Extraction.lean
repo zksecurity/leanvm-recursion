@@ -87,14 +87,15 @@ def fastSetup (prog : Program) (layout : LeanVmSecurity.Protocol.Layout)
     (hd : Instance.stackVars prog layout = 19) (hp : Instance.packs layout = 5) : Wire.FastSetup prog 19 5 :=
   let columns := Instance.columnEvaluatedShared prog layout
   let lift := Instance.pieceLiftEvaluator prog layout .keccak
+  let permutation := Compose.initialPermutation schedule.schedule
   { programImage := Commit.programBytes prog
     programImage_eq := rfl
     layout := layout
-    columnClaim := fun claim => Instance.permuteEvaluated (Compose.initialPermutation schedule.schedule)
+    columnClaim := fun claim => Instance.permuteEvaluated permutation
       ((hd ▸ columns) claim)
     packedLift := fun point =>
       let lifted := hd ▸ lift (Vector.cast (by rw [Instance.packed_height, hp]) (Vector.ofFn point))
-      Vector.ofFn fun i => lifted[Compose.initialPermutation schedule.schedule i]
+      Vector.ofFn fun i => lifted[permutation i]
     schedule := schedule
     initialRowWords := ((Instance.blocks prog layout).total + 2^13-1)/2^13 }
 
@@ -210,7 +211,7 @@ def run (fib : Bool) : IO Unit := do
         let bounds : 15 ≤ Instance.stackVars code.program layout ∧ Instance.stackVars code.program layout ≤ 28 := by rw [hd]; decide
         let params : Compose.Parameters code.program publicInput 19 5 :=
           hp ▸ hd ▸ Instance.parameters layout code.program publicInput valid 1 (by decide) bounds Instance.standardChoices
-        let proof ← timed "Lean prover with retained trees" fun _ => IO.ofExcept (proveRetained code.program publicInput machine stack)
+        let proof ← timed "Lean prover with retained trees" fun _ => IO.ofExcept (proveRetained 16 code.program publicInput machine stack)
         IO.println s!"proof: {proof.bytes.size} bytes; private trees: {proof.trees.size}"
         extract params (fastSetup code.program layout hd hp) machine stack proof
       else throw (IO.userError "unexpected packing dimension")

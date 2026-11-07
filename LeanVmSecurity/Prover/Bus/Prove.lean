@@ -32,12 +32,30 @@ structure Input (prog : Program) where
   /-- Final bytecode multiplicities as generator powers. -/
   bytecodeFinalize : Array Word
 
+/-- Append one chronological row to its selected logical table. -/
+@[inline] def appendRow (rows : Vector (Array (Array Word)) 6) (table : Fin 6)
+    (row : Array Word) : Vector (Array (Array Word)) 6 :=
+  rows.set table (rows[table].push row)
+
+/-- Release the selected prefix from the outer vector before extending its array. -/
+@[inline] def appendRowUnique (rows : Vector (Array (Array Word)) 6) (table : Fin 6)
+    (row : Array Word) : Vector (Array (Array Word)) 6 :=
+  let (prior, cleared) := rows.swapAt table.val #[]
+  cleared.set table (prior.push row)
+
+/-- Releasing the outer reference preserves every coordinate of the logical tables. -/
+@[csimp] theorem appendRow_code : appendRow = appendRowUnique := by
+  funext rows table row
+  change rows.set table (rows[table].push row) =
+    (rows.set table #[]).set table (rows[table].push row)
+  simp only [Vector.set_set]
+
 /-- Build logical input tables from the native witness, without reading any reference dump. -/
 def inputOfMachine (prog : Program) (memoryLog : Nat) (machine : Fast.Native.Machine n) : Input prog := Id.run do
   let mut rows : Vector (Array (Array Word)) 6 := Vector.replicate 6 #[]
   for step in machine.steps do
     let t : Fin 6 := ⟨Fast.Native.table step.instruction % 6, Nat.mod_lt _ (by decide)⟩
-    rows := rows.set t (rows[t].push (Fast.Native.row machine step))
+    rows := appendRow rows t (Fast.Native.row machine step)
   let layout : Layout := ⟨fun t => rows[t].size, memoryLog⟩
   let middle := Fast.Native.middleState (Array.replicate 25 0)
   let output := CompStark.Keccak.f1600 (Array.replicate 25 0)
