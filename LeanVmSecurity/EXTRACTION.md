@@ -278,3 +278,27 @@ The compiled SET fixture at leanvm-security `f33f26a`, with ArkLib `14ea6fcb`, V
 Peak resident memory is 493,200 KiB (481.6 MiB). The recovered execution has one step, two ordered register states, occurrence `(opcode 2, row 0)`, SET output 7, and four zero public-input limbs. Keccak-256 over the recovered stack, memory, ordered states, and publication is `9921c5e81abd883c9d255de43016568a3f33baf044463d60cbc12d9c9c8d3d23`.
 
 The 79m 10s total exceeds the initial 1–10 minute engineering target. Extraction accounts for 44m 55s; explicit claim comparison takes 8m 2s, the two byte-verifier checks together take 21m 15s, and stack interpretation takes 2m 59s. Execution recovery itself takes 1 ms. These phase measurements establish the remaining performance cost without weakening the decoder coverage, runtime-extractor identification, or source comparisons.
+
+
+### Consolidated-pin native fixture measurement
+
+At leanvm-security `9ef25e2`, with CompPoly `9e0e342`, CompStark `9dd2738e`, ArkLib `14ea6fcb`, and VCVio `c6dd01ec`, the compiled driver exits successfully with `all comparisons passed`. This uses eight Lean threads on the shared server, under the 12 GiB scope, without a debugger. Signature validation overlaps the beginning of the run; build time is excluded. Every one of the 381 scalar decodes returns a singleton, all 23 interleaving filters accept a singleton, and all 142 retained opening claims match the recovered table.
+
+| Phase | Wall time (ms) |
+| --- | ---: |
+| Retained outer carrier and backward-map regression | 97,269 |
+| Parse | 64 |
+| Honest Merkle dictionary | 4,650 |
+| Compiled extractor: Merkle, GS, and backward maps | 2,393,792 |
+| Full physical stack and source comparison | 1,998 |
+| Retained opening claims | 477,123 |
+| Honest byte verifier | 583,813 |
+| Malformed proof rejection | 604,331 |
+| Stack interpretation | 168,424 |
+| `recoverExecution` | 1 |
+| Execution and publication comparison | 4,828 |
+| Internal total, including output hashing | 4,337,526 |
+
+The native process wall time, including startup, is 4,340.41 s. Peak resident memory is 603,724 KiB (589.6 MiB). Full stack, zero tail, memory, ordered registers, occurrence `(opcode 2, row 0)`, every indexed transition, first complete final pair, SET output 7, and four zero published limbs all match the source execution. The output Keccak-256 is `9921c5e81abd883c9d255de43016568a3f33baf044463d60cbc12d9c9c8d3d23`.
+
+The 72m 18s internal total exceeds the initial 1–10 minute target: compiled extraction takes 39m 54s, retained-claim comparison 7m 57s, byte-verifier checks together 19m 48s, and stack interpretation 2m 48s. Recovery takes 1 ms. This fixture establishes one-level extraction through the compiled empty-child theorem, from bytes to stack to execution; the aggregation guest, its reader, and the `Wire.Recursive` requirements remain the separate follow-up described above.
