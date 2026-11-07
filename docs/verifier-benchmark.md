@@ -695,3 +695,32 @@ WHIR instructions fall by 5.9% for SET and 5.8% for Fibonacci; honest whole-veri
 | gkr-transcript | 1,099,000 | 1,100,714 |
 
 Outer instructions fall by 42.6% for SET and 22.0% for Fibonacci; honest whole-verifier instructions fall by 7.2% and 5.2%. Diagnostic load was `[7.57177734375, 7.55712890625, 6.697265625]` before SET and `[7.3642578125, 7.5126953125, 6.697265625]` after the WHIR subprofile; full-profile peak RSS was 70,016 / 77,184 KiB. Raw evidence is retained under `word-block-sums`. Both byte-identity and malformed-proof regressions, the full test suite, axiom audit and ratcheted instruction gate pass. The approximately 5× target remains unmet.
+
+## Scalar Merkle sponge
+
+`Commit.Scalar.hashBytes_eq` proves exact digest-byte equality with the total reference hash. Addressable byte arrays retain all 25 scalar lanes across absorption blocks; the mathematical oversized-array branch retains total reference absorption. `hash_eq`, `expandLevelScalar_eq` and `expandLevelsScalar_eq` retain every digest, parent, sibling, path, unused hint and failure branch. The compiled prepared path uses this equal batch expansion.
+
+| Diagnostic phase | SET instructions | Fibonacci instructions | SET ms | Fibonacci ms |
+| --- | ---: | ---: | ---: | ---: |
+| parse | 92,145,609 | 131,385,475 | 13.325 | 14.158 |
+| replay-and-grinding | 146,363,025 | 212,457,258 | 16.191 | 21.535 |
+| opened-path | 7,797,798 | 12,868,351 | 0.899 | 1.502 |
+| merkle | 104,493,772 | 108,924,278 | 9.547 | 10.297 |
+| outer | 126,798,333 | 290,051,754 | 13.176 | 30.802 |
+| gkr | 264,878,295 | 265,616,340 | 25.125 | 41.074 |
+| claim-ring-weight | 13,541,708 | 14,469,599 | 1.846 | 2.525 |
+| claim-ring-target | 26,309,711 | 26,248,922 | 2.463 | 3.419 |
+| claim-physical | 11,426,956 | 11,866,905 | 1.292 | 1.924 |
+| claim-word | 235,814 | 300,909 | 0.081 | 0.146 |
+| whir | 298,160,641 | 301,047,032 | 32.611 | 40.328 |
+
+| Fixture / decision | Lean instructions | Rust instructions | Ratio | Lean ms | Rust ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| SET / honest | 1,143,012,030 | 146,983,054 | 7.78× | 126.980 | 12.424 |
+| SET / bad Merkle sibling | 1,136,050,124 | 124,644,847 | 9.11× | 121.079 | 9.669 |
+| SET / bad GKR root | 240,914,169 | 2,662,886 | 90.47× | 47.038 | 0.382 |
+| Fibonacci / honest | 1,426,977,923 | 153,471,594 | 9.30× | 153.362 | 13.157 |
+| Fibonacci / bad Merkle sibling | 1,420,291,946 | 130,989,924 | 10.84× | 151.092 | 10.437 |
+| Fibonacci / bad GKR root | 346,288,013 | 2,729,149 | 126.88× | 45.685 | 0.418 |
+
+Merkle instructions fall by 40.0% for SET and 39.7% for Fibonacci; honest whole-verifier instructions fall by 5.7% and 4.8%. Diagnostic load was `[8.1142578125, 7.7958984375, 7.126953125]` before SET and `[8.185546875, 7.81591796875, 7.13720703125]` after Fibonacci; full-profile peak RSS was 74,212 / 80,976 KiB. Raw evidence is retained under `scalar-merkle-sponge`. Both byte-identity and malformed-proof regressions, the full test suite, axiom audit and ratcheted instruction gate pass. The approximately 5× target remains unmet.

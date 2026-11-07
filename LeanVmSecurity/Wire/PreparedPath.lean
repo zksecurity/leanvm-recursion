@@ -7,6 +7,7 @@ module
 public import LeanVmSecurity.Compiled.Transfer
 public import Mathlib.Lean.Thunk
 public import Std.Data.TreeMap.Lemmas
+public import LeanVmSecurity.Wire.ScalarMerkle
 
 /-! Reconstruct oracle messages and authenticate each expanded Merkle batch once. -/
 
