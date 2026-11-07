@@ -75,6 +75,16 @@ theorem EvaluatedWeight.wordEvaluate_ofField {n : Nat} (weight : EvaluatedWeight
   simpa only [WordExt3.toField_ofField] using
     weight.wordEvaluate_eq (fun i => WordExt3.ofField (point i))
 
+/-- Prepare each closing coordinate once before evaluating the complete weight expression. -/
+def EvaluatedWeight.evaluatePoint {n : Nat} (weight : EvaluatedWeight n) (point : Fin n → E) : WordExt3 :=
+  let coordinates := Vector.ofFn fun i => WordExt3.ofField (point i)
+  weight.wordEvaluate (fun i => coordinates[i])
+/-- Prepared word coordinates retain the exact multilinear weight value. -/
+theorem EvaluatedWeight.evaluatePoint_eq {n : Nat} (weight : EvaluatedWeight n) (point : Fin n → E) :
+    (weight.evaluatePoint point).toField = Whir.mle weight.table point := by
+  simpa only [EvaluatedWeight.evaluatePoint, Fin.getElem_fin, Vector.getElem_ofFn] using
+    weight.wordEvaluate_ofField point
+
 /-- A protocol claim with a certified weight evaluator. -/
 structure EvaluatedClaim (n : Nat) where
   /-- Weight and its multilinear evaluator. -/
@@ -124,9 +134,29 @@ def EvaluatedWeight.factors {n : Nat} (factors : Fin n → E × E) : EvaluatedWe
       apply Finset.prod_congr rfl
       intro i _
       ring }
-/-- An equality kernel retains just its two scalar factors per coordinate. -/
+/-- Characteristic-two equality factors require only coordinate additions. -/
+theorem equalityFactor_eq_add (r x : E) : (1 - x) * (1 - r) + x * r = 1 - r + x := by
+  simp only [CharTwo.sub_eq_add]
+  calc
+    (1 + x) * (1 + r) + x * r = (1 + r) + x + (x * r + x * r) := by ring
+    _ = _ := by rw [CharTwo.add_self_eq_zero, add_zero]
+/-- Equality tensors retain only one prepared word per coordinate. -/
 def EvaluatedWeight.eq {n : Nat} (point : Fin n → E) : EvaluatedWeight n :=
-  .factors (fun i => (1 - point i, point i))
+  let prepared := Vector.ofFn fun i => (1 : WordExt3) - WordExt3.ofField (point i)
+  { table := Whir.eqWeight point
+    wordEvaluate := fun atPoint => ∏ i, (prepared[i] + atPoint i)
+    wordEvaluate_eq := fun atPoint => by
+      change WordExt3.ringEquiv _ = _
+      rw [map_prod]
+      simp only [prepared, map_add, map_sub, map_one, Fin.getElem_fin, Vector.getElem_ofFn,
+        show ∀ a, WordExt3.ringEquiv (WordExt3.ofField a) = a from WordExt3.toField_ofField]
+      have factors := mle_factors (fun i => (1 - point i, point i))
+        (fun i => (atPoint i).toField)
+      change Whir.mle (Whir.eqWeight point) _ = _ at factors
+      rw [factors]
+      apply Finset.prod_congr rfl
+      intro i _
+      exact (equalityFactor_eq_add _ _).symm }
 
 /-- The factored equality evaluator specifies the exact WHIR equality table. -/
 @[simp] theorem EvaluatedWeight.eq_table {n : Nat} (point : Fin n → E) :
@@ -345,7 +375,7 @@ def acceptsEvaluated : {n : Nat} → (schedule : EvaluatedSchedule n) →
       let finalBatch := batchEvaluated finalClaims round.2.2.2.2.2.1
       let closing := Whir.readRounds .done tail finalBatch.value round.2.2.2.2.2.2
       round.2.2.1 && closing.2.2.1 &&
-        decide (sparseMul (WordExt3.toField (finalBatch.weight.wordEvaluate (fun i => WordExt3.ofField (closing.2.1 i))))
+        decide (sparseMul (WordExt3.toField (finalBatch.weight.evaluatePoint closing.2.1))
           (mleCached finalTable closing.2.1) = closing.1)
   | _, .more lanes enc queries rest, word, claims, path =>
       let batched := batchEvaluated claims path.1
@@ -381,7 +411,7 @@ theorem acceptsEvaluated_eq {n : Nat} (schedule : EvaluatedSchedule n)
       Whir.accepts (algebraMap K E) (.last lanes tail enc.encoding queries) word
         (claims.map EvaluatedClaim.claim) path
     rw [acceptsEvaluated, Whir.accepts]
-    simp only [foldWordEvaluated_eq, batchEvaluated_value, sparseMul_eq, mleCached_eq, EvaluatedWeight.wordEvaluate_ofField,
+    simp only [foldWordEvaluated_eq, batchEvaluated_value, sparseMul_eq, mleCached_eq, EvaluatedWeight.evaluatePoint_eq,
       batchEvaluated_weight, List.map_cons, List.map_ofFn, Function.comp_def,
       EvaluatedClaim.claim, EvaluatedWeight.restrict, enc.query_table]
     rfl
@@ -458,7 +488,7 @@ def acceptsBaseEvaluated : {n : Nat} → (schedule : EvaluatedSchedule n) →
       let finalBatch := batchEvaluated finalClaims round.2.2.2.2.2.1
       let closing := Whir.readRounds .done tail finalBatch.value round.2.2.2.2.2.2
       round.2.2.1 && closing.2.2.1 &&
-        decide (sparseMul (WordExt3.toField (finalBatch.weight.wordEvaluate (fun i => WordExt3.ofField (closing.2.1 i))))
+        decide (sparseMul (WordExt3.toField (finalBatch.weight.evaluatePoint closing.2.1))
           (mleCached finalTable closing.2.1) = closing.1)
   | _, .more lanes enc queries rest, word, claims, path =>
       let batched := batchEvaluated claims path.1

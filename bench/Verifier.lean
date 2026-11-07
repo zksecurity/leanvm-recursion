@@ -154,7 +154,7 @@ def profileWhir : {n : Nat} → (schedule : Pcs.EvaluatedSchedule n) →
     let closing ← m.phase "whir-rounds" fun _ =>
       Whir.readRounds .done tail finalBatch.value round.2.2.2.2.2.2
     let weight ← m.phase "whir-weight" fun _ => BF64.WordExt3.toField
-      (finalBatch.weight.wordEvaluate (fun i => BF64.WordExt3.ofField (closing.2.1 i)))
+      (finalBatch.weight.evaluatePoint closing.2.1)
     let value ← m.phase "whir-plaintext" fun _ => Pcs.mleCached round.2.2.2.1 closing.2.1
     return round.2.2.1 && closing.2.2.1 && decide (Pcs.sparseMul weight value = closing.1)
   | _, .more lanes enc queries rest, word, claims, path, m => do
@@ -193,7 +193,7 @@ def profileBaseWhir : {n : Nat} → (schedule : Pcs.EvaluatedSchedule n) →
     let closing ← m.phase "whir-rounds" fun _ =>
       Whir.readRounds .done tail finalBatch.value round.2.2.2.2.2.2
     let weight ← m.phase "whir-weight" fun _ => BF64.WordExt3.toField
-      (finalBatch.weight.wordEvaluate (fun i => BF64.WordExt3.ofField (closing.2.1 i)))
+      (finalBatch.weight.evaluatePoint closing.2.1)
     let value ← m.phase "whir-plaintext" fun _ => Pcs.mleCached round.2.2.2.1 closing.2.1
     return round.2.2.1 && closing.2.2.1 && decide (Pcs.sparseMul weight value = closing.1)
   | _, .more lanes enc queries rest, word, claims, path, m => do
