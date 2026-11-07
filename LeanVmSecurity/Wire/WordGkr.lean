@@ -5,6 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import LeanVmSecurity.Wire.Checks
+public import LeanVmSecurity.Field.WordProduct
 public import LeanVmSecurity.Keccak.Gkr.Transport
 public import LeanVmSecurity.Keccak.Gkr.Tensor
 public import Mathlib.Algebra.CharP.Algebra

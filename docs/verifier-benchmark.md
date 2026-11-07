@@ -1072,3 +1072,43 @@ WordGkr.powerTable_get, evaluateOfFn and muImage_get certify one scalar-power im
 | Fibonacci / bad GKR root | 204,254,431 | 2,729,136 | 74.84× | 30.744 | 0.480 |
 
 GKR saves approximately 12.3 million instructions per fixture. Honest whole-verifier instruction ratios are 5.31× / 5.60× Rust. The approximately 5× target remains unmet. Diagnostic load was `[29.55908203125, 34.07568359375, 26.4423828125]` before SET and `[28.63330078125, 33.80859375, 26.39697265625]` after Fibonacci; full-profile peak RSS was 71,468 / 78,864 KiB. Raw evidence is retained under `shared-mu`. Byte-identity and malformed-proof regressions, the full test suite, axiom audit and ratcheted instruction gate pass.
+
+## Prepared GKR multiplier trial
+
+The two largest buffer folds use shared CompStark byte maps in this measured candidate. Its complete buffer equality proof and native regressions pass, but map construction outweighs the saved products on these fixture dimensions. The candidate is not retained.
+
+| Diagnostic phase | SET instructions | Fibonacci instructions |
+| --- | ---: | ---: |
+| GKR, scalar word folds | 165,124,821 | 165,211,265 |
+| GKR, prepared map folds | 175,066,133 | 175,146,017 |
+
+Raw counters, loaded-host timings, load averages and RSS are retained under `prepared-gkr-trial`.
+
+## Certified five-product word multiplication
+
+The native word field dictionary uses CompStark’s five-point interpolation product. Both the dictionary and direct multiplication substitutions are kernel-checked equalities.
+
+| Diagnostic phase | SET instructions | Fibonacci instructions | SET ms | Fibonacci ms |
+| --- | ---: | ---: | ---: | ---: |
+| parse | 92,269,786 | 95,275,949 | 14.699 | 10.332 |
+| replay-and-grinding | 80,355,128 | 106,249,498 | 13.618 | 10.867 |
+| opened-path | 7,816,045 | 7,967,436 | 1.569 | 0.933 |
+| merkle | 104,493,918 | 108,929,231 | 15.814 | 10.451 |
+| outer | 110,917,440 | 154,296,684 | 11.245 | 18.734 |
+| gkr | 160,015,892 | 160,049,396 | 15.657 | 16.060 |
+| claim-ring-weight | 13,556,814 | 14,471,520 | 1.562 | 2.817 |
+| claim-ring-target | 26,303,541 | 26,250,449 | 2.428 | 4.206 |
+| claim-physical | 11,413,883 | 11,849,723 | 1.227 | 2.087 |
+| claim-word | 236,545 | 301,410 | 0.073 | 0.126 |
+| whir | 159,906,313 | 161,898,900 | 17.030 | 26.235 |
+
+| Fixture / decision | Lean instructions | Rust instructions | Ratio | Lean ms | Rust ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| SET / honest | 774,134,052 | 146,983,033 | 5.27× | 222.662 | 31.642 |
+| SET / bad Merkle sibling | 771,915,046 | 124,644,880 | 6.19× | 421.825 | 30.963 |
+| SET / bad GKR root | 175,047,918 | 2,662,887 | 65.74× | 70.235 | 0.535 |
+| Fibonacci / honest | 853,725,168 | 153,471,660 | 5.56× | 151.547 | 28.551 |
+| Fibonacci / bad Merkle sibling | 851,970,601 | 130,989,931 | 6.50× | 247.050 | 16.542 |
+| Fibonacci / bad GKR root | 204,253,774 | 2,729,136 | 74.84× | 46.825 | 0.573 |
+
+The retained product reduces GKR by about 5.2 million instructions and whole-verifier honest ratios to 5.27× / 5.56× Rust. Explicit ring and product wrappers did not improve the counts and are omitted. Diagnostic load was `[17.84912109375, 24.50634765625, 25.76171875]` before SET and `[17.2021484375, 24.14404296875, 25.6298828125]` after Fibonacci; full-profile peak RSS was 77,336 / 78,920 KiB. Raw evidence is retained under `five-dictionary`. Byte-identity and malformed-proof regressions, the full test suite, axiom audit and ratcheted instruction gate pass.

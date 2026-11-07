@@ -7,6 +7,7 @@ Authors: Gregor Mitscha-Baude
 module
 
 public import LeanVmSecurity.Pcs.Verifier
+public import LeanVmSecurity.Field.WordProduct
 public import ArkLib.ProofSystem.Whir.Algebra
 
 /-! Multilinear weight evaluators carry their specification without materializing its table. -/
