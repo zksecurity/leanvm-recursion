@@ -8,7 +8,7 @@ package LeanVmSecurity where
   moreLeanArgs := #["-DwarningAsError=true"]
 
 require CompStark from git "https://github.com/zksecurity/CompStark.git" @
-  "0ebd075ac5a6cdf7bf243f1eed7c59705f7a0801"
+  "30d06b8541f77d798c12171ab2e96cfe5eabe914"
 require Arklib from git "https://github.com/mitschabaude-bot/ArkLib.git" @
   "14ea6fcb3e725af9f2bdb8deda3ec7b0e97d760e"
 require VCVio from git "https://github.com/mitschabaude-bot/VCVio.git" @
@@ -49,7 +49,7 @@ lean_exe pcsTests where
 script testLocal do
   let child ← IO.Process.spawn {
     cmd := "lake"
-    args := #["build", "LeanVmSecurityTests", "fastWitnessTests", "pcsTests", "busTests", "keccakGkrTests"] }
+    args := #["build", "LeanVmSecurityTests", "fastWitnessTests", "pcsTests", "busTests", "keccakGkrTests", "proverStages"] }
   let status ← child.wait
   if status != 0 then return status
   let native ← IO.Process.spawn { cmd := ".lake/build/bin/fastWitnessTests" }
@@ -62,7 +62,10 @@ script testLocal do
   let busStatus ← bus.wait
   if busStatus != 0 then return busStatus
   let gkr ← IO.Process.spawn { cmd := ".lake/build/bin/keccakGkrTests" }
-  gkr.wait
+  let gkrStatus ← gkr.wait
+  if gkrStatus != 0 then return gkrStatus
+  let stages ← IO.Process.spawn { cmd := ".lake/build/bin/proverStages" }
+  stages.wait
 
 /-- Exact compiled bus and table proof-stream regressions. -/
 lean_exe busTests where
@@ -79,3 +82,7 @@ lean_exe busProfile where
 /-- Keccak GKR conformance checks and synchronized reduction measurements. -/
 lean_exe keccakGkrTests where
   root := `bench.KeccakGkr
+
+/-- Native witness, commitment and composed prover-stage byte regressions. -/
+lean_exe proverStages where
+  root := `bench.ProverStages

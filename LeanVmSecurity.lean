@@ -57,5 +57,7 @@ public import LeanVmSecurity.Prover.WhirBoundary
 public import LeanVmSecurity.Prover.WhirWire
 
 public import LeanVmSecurity.Prover.Encoding
+public import LeanVmSecurity.Prover.PcsTransport
+public import LeanVmSecurity.Prover.Commitment
 
 /-! Formal semantics and executable fixed-image checking for the binary-field, Keccak leanVM. -/

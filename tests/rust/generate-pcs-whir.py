@@ -37,7 +37,9 @@ def main():
             subprocess.run([target / 'release/pcs-whir-reference', destination], check=True,
                            env={**env, 'LEANVM_NUM_THREADS': str(threads)})
             if threads == 16:
-                assert (output / 'whir-rounds.bin').read_bytes() == (destination / 'whir-rounds.bin').read_bytes()
+                for fixture in output.glob('*.bin'):
+                    if (destination / fixture.name).exists():
+                        assert fixture.read_bytes() == (destination / fixture.name).read_bytes(), fixture.name
         print('WHIR wire scalar messages: identical on 1 and 16 Rust threads')
     assert not subprocess.check_output(['git', '-C', source, 'status', '--porcelain', '--untracked-files=no'])
 

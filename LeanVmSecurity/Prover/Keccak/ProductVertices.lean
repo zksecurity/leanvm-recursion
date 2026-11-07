@@ -73,7 +73,7 @@ theorem rmfeValue_bits (s : W) (raw : UInt64) :
     Polynomial.eval_finsetSum,Polynomial.eval_smul,smul_eq_mul]
   apply Finset.sum_congr rfl
   intro i _
-  split <;> simp only [map_one,map_zero,one_mul,zero_mul,mul_one,mul_zero,Gkr.muAt]
+  split <;> simp only [map_one,map_zero,one_mul,zero_mul,mul_one,mul_zero,Gkr.muAt_eq_eval]
 
 /-- Summing the sixteen native instance weights gives the all-ones RMFE factor. -/
 theorem kappa_eq_rmfeValue (s : W) : sum (instanceWeights s) = rmfeValue s (lane 65535) := by
@@ -98,6 +98,6 @@ theorem kappa_eq_rmfeValue (s : W) : sum (instanceWeights s) = rmfeValue s (lane
       ZMod.castHom (dvd_refl 2) W := by
     rw [ZMod.castHom_self,RingHom.comp_id]
   rw [hcast,Polynomial.eval_finsetSum]
-  rfl
+  simp only [Gkr.muAt_eq_eval]
 
 end LeanVmSecurity.Prover.Keccak

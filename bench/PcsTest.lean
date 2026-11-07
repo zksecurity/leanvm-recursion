@@ -4,11 +4,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 
-public import LeanVmSecurityTests.ProverPcs
+public import LeanVmSecurityTests.PcsTransport
 
 /-! Native PCS regression entry point. -/
 
 @[expose] public section
 
 /-- Check honest PCS acceptance and every physical packed ring-switch fixture. -/
-def main : IO Unit := LeanVmSecurityTests.ProverPcs.check
+def main : IO Unit := do
+  LeanVmSecurityTests.ProverPcs.check
+  LeanVmSecurityTests.PcsTransport.check

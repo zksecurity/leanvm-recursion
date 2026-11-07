@@ -94,7 +94,7 @@ theorem mu_eq {F : Type*} [CommRing F] [CharP F 2] (s : F) (i : Fin 16) :
     have h : (((Embedding.basis i).map (ZMod.castHom (dvd_refl 2) F))).degree ≤ 23 :=
       Polynomial.degree_map_le.trans (Embedding.basis_degree i)
     exact Nat.lt_succ_of_le (Polynomial.natDegree_le_iff_degree_le.mpr h)
-  rw [Gkr.muAt, Polynomial.eval_eq_sum_range' hdeg]
+  rw [Gkr.muAt_eq_eval, Polynomial.eval_eq_sum_range' hdeg]
   rw [← Fin.sum_univ_eq_sum_range]
   apply Finset.sum_congr rfl
   intro c _

@@ -1,0 +1,67 @@
+/-
+Copyright (c) 2026 zkSecurity.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
+module
+public import LeanVmSecurity.Prover.Commitment
+public import LeanVmSecurityTests.ProverBus
+public import LeanVmSecurity.Prover.Keccak.Native
+
+/-! Assemble production prover stages from the native witness and compare each stream boundary. -/
+@[expose] public section
+namespace LeanVmSecurityTests.ProverStages
+open LeanVmSecurity LeanVmSecurity.Field LeanVmSecurity.Prover
+open Bus
+
+/-- Generate the commitment prefix and bus/table proof from one native witness and writer. -/
+def check (name : String) : IO Unit := do
+  let directory := s!"tests/fixtures/witness/{name}"
+  let bytecode ← IO.FS.readBinFile s!"{directory}/bytecode.bin"
+  let some prog := Commit.decodeProgram bytecode | throw (IO.userError "invalid fixture bytecode")
+  let publicInput ← ProverBus.fixtureInput directory
+  let code ← ProverBus.fixtureExecutable directory prog
+  let machine ← IO.ofExcept ((Fast.Native.execute code publicInput 16 (2 ^ 32)).mapError (fun e => s!"{repr e}"))
+  let input := inputOfMachine prog 16 machine
+  let stack ← IO.ofExcept ((Fast.Native.stack 16 prog machine).mapError (fun e => s!"{repr e}"))
+  let log := Fast.stackLog prog input.layout
+  let start ← IO.monoNanosNow
+  let initial ← IO.ofExcept (Commitment.fromBytes (log - 6) 1 stack)
+  let committed ← IO.monoNanosNow
+  let digest : Commit.Digest :=
+    ⟨initial.tree.2.root.val.data, by simpa only [ByteArray.size] using initial.tree.2.root.property⟩
+  let seed := Transcript.seed bytecode (Vector.ofFn fun i : Fin 32 =>
+    (Commit.wordBytes (publicInput.lanes ⟨i.val / 8, by omega⟩))[i.val % 8]!)
+  let announcements := #[base ⟨16⟩] ++
+    (Array.ofFn fun i : Fin 6 => base ⟨(input.layout.executed i).toUInt64⟩) ++ #[one]
+  let writer := (Writer.mk seed #[] #[]).writeAll announcements
+  let writer := writer.writeAll ((Commit.digestScalars digest).map BF64.WordExt3.ofField).toArray
+  ProverBus.compareScalars s!"tests/fixtures/bus/{name}/prefix.bin" writer.stream
+  let (bus, writer) ← IO.ofExcept (prove prog input writer)
+  let (tables, writer) ← IO.ofExcept (proveTables prog input bus writer)
+  let expected ← ProverBus.readScalars s!"tests/fixtures/bus/{name}/stream.bin"
+  unless decide (writer.stream.extract 10 writer.stream.size = expected) do
+    throw (IO.userError "assembled bus/table stream mismatch")
+  ProverBus.compareScalars s!"tests/fixtures/bus/{name}/table-values.bin" tables.values.toArray.flatten
+  let (_, writer) := writer.sample
+  let qpiece := Instance.Piece.keccak
+  let preceding := (Instance.pieces prog input.layout).take
+    ((Instance.pieces prog input.layout).idxOf qpiece)
+  let offset := (preceding.map fun piece => 2 ^ piece.height prog input.layout).sum
+  let nLog := input.layout.height 5
+  let length := 2 ^ (nLog + 6)
+  let qkeccak := Array.ofFn fun i : Fin length => (Commit.readWord stack (8 * (offset + i.val)))
+  let sliced := Keccak.buildWitness nLog qkeccak
+  let gkrWriter : Keccak.Writer :=
+    ⟨PcsTransport.duplexState writer.state, writer.stream, writer.challenges⟩
+  let reduction := Keccak.prove gkrWriter sliced qkeccak
+    (tables.point.extract 0 nLog) ((tables.values[5]).extract 39 64)
+  let full ← ProverBus.readScalars s!"tests/fixtures/prover/{name}/stream.bin"
+  unless decide (reduction.writer.stream = full.extract 0 reduction.writer.stream.size) do
+    for i in [:reduction.writer.stream.size] do
+      unless equal reduction.writer.stream[i]! full[i]! do
+        throw (IO.userError s!"assembled Keccak prefix differs at scalar {i}")
+    throw (IO.userError "assembled Keccak prefix length differs")
+  let stop ← IO.monoNanosNow
+  IO.println s!"{name}: native witness → commitment → bus → tables → Keccak GKR match Rust; commit_ns={committed-start} downstream_ns={stop-committed}"
+
+end LeanVmSecurityTests.ProverStages
