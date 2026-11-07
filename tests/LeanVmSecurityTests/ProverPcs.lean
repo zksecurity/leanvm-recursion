@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 
+public import LeanVmSecurity.Prover.Encoding
 public import LeanVmSecurity.Prover.Pcs
 public import LeanVmSecurity.Prover.PackedRing
 public import LeanVmSecurity.Prover.WhirBoundary
@@ -112,8 +113,23 @@ def checkPhysical (name : String) : IO Unit := do
   unless bytes #[target] == expected do throw (IO.userError s!"{name}: ring target byte mismatch")
   IO.println s!"{name}: physical packed slices and ring target match Rust"
 
+/-- Compare every native extension-encoding output word with the public Rust NTT. -/
+def checkEncoding : IO Unit := do
+  let input : BF64.Packed.Buffer (2 ^ 6 * (3 * 2 ^ 4)) := AdditiveNTT.Packed.tabulate _ fun i =>
+    let a := BF64.WordExt3.ofField (value (i.val / 3))
+    if i.val % 3 = 0 then a.c0 else if i.val % 3 = 1 then a.c1 else a.c2
+  let plan := AdditiveNTT.Bitsliced.Plan.create AdditiveNTT.Packed.flatBasis 8 (by decide)
+  let encoded := Prover.Encoding.encode (vars := 6) (rate := 2) (lanes := 4)
+    (by decide) plan (by decide) input (by decide)
+  let actual := bytes (Array.ofFn fun i : Fin 4096 =>
+    encoded ⟨i.val / 16, by omega⟩ (Pcs.mask 4 ⟨i.val % 16, by omega⟩))
+  let expected ← IO.FS.readBinFile "tests/fixtures/pcs/encoded.bin"
+  unless actual == expected do throw (IO.userError "native extension encoding differs from Rust")
+  IO.println "WHIR: native bit-plane E encoding matches Rust"
+
 /-- Run the honest PCS and physical packed conformance checks as compiled code. -/
 def check : IO Unit := do
+  checkEncoding
   unless checkHonest do throw (IO.userError "honest PCS acceptance or inconsistent-claim rejection failed")
   unless checkWire do throw (IO.userError "separated WHIR acceptance or OOD corruption rejection failed")
   unless checkEmptyWire do throw (IO.userError "empty WHIR block regression failed")
@@ -130,7 +146,8 @@ run_cmd do
   let env ← getEnv
   for (name, _) in env.constants.toList do
     if name.toString.startsWith "LeanVmSecurity.Prover.RingSwitch." ||
-        name.toString.startsWith "LeanVmSecurity.Prover.Pcs." then
+        name.toString.startsWith "LeanVmSecurity.Prover.Pcs." ||
+        name.toString.startsWith "LeanVmSecurity.Prover.Encoding." then
       for axiomName in ← collectAxioms name do
         unless [``propext, ``Classical.choice, ``Quot.sound].contains axiomName do
           throwError "Unapproved axiom {axiomName} in {name}"

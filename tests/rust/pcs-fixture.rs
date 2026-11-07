@@ -32,6 +32,10 @@ fn main() {
         }
         target += mapped * F192::new(1u64 << i, 0, 0);
     }
+    let message: Vec<_> = (0..1024).map(value).flat_map(|x| [F64(x.c0), F64(x.c1), F64(x.c2)]).collect();
+    let ntt = pcs::ntt::AdditiveNttF64::standard(8);
+    let pcs::ntt::Codeword::Whole(encoded, _) = ntt.encode_interleaved_with(&message, 48, 2, false, &|_, _| {}) else { panic!("full codeword required") };
+    fs::write(&args[3], encoded.iter().flat_map(|x| x.0.to_le_bytes()).collect::<Vec<_>>()).unwrap();
     let output = Path::new(&args[2]); fs::create_dir_all(output).unwrap();
     fs::write(output.join("slices.bin"), bytes(&slices)).unwrap();
     fs::write(output.join("target.bin"), bytes(&[target])).unwrap();

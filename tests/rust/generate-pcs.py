@@ -25,8 +25,10 @@ def main():
             output = ROOT / f'tests/fixtures/pcs/{name}'
             for threads in [1, 16]:
                 destination = output if threads == 1 else temporary / name
-                subprocess.run([str(target / 'release/leanvm-pcs-fixture'), str(ROOT / f'tests/fixtures/witness/{name}/q-keccak.bin'), str(destination)], check=True, env={**os.environ, 'LEANVM_NUM_THREADS': str(threads)})
+                encoding = ROOT / 'tests/fixtures/pcs/encoded.bin' if threads == 1 else temporary / 'encoded.bin'
+                subprocess.run([str(target / 'release/leanvm-pcs-fixture'), str(ROOT / f'tests/fixtures/witness/{name}/q-keccak.bin'), str(destination), str(encoding)], check=True, env={**os.environ, 'LEANVM_NUM_THREADS': str(threads)})
                 if threads == 16:
+                    assert encoding.read_bytes() == (ROOT / 'tests/fixtures/pcs/encoded.bin').read_bytes()
                     for field in ['slices', 'target']:
                         assert (output / f'{field}.bin').read_bytes() == (destination / f'{field}.bin').read_bytes()
             print(f'{name}: all packed slice values and ring target identical on 1 and 16 Rust threads')
