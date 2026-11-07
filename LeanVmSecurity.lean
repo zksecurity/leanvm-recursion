@@ -34,6 +34,7 @@ public import LeanVmSecurity.Prover.Keccak.NativeEarlyRounds
 public import LeanVmSecurity.Prover.Keccak.PackedTableContraction
 public import LeanVmSecurity.Prover.Keccak.QuadraticTrace
 public import LeanVmSecurity.Prover.Keccak.InputBitSemantics
+public import LeanVmSecurity.Prover.Keccak.PositionTerminal
 public import LeanVmSecurity.Prover.Keccak.Completeness
 public import LeanVmSecurity.Prover.WitnessCompleteness
 
