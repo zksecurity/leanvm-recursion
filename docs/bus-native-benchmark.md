@@ -513,3 +513,7 @@ CompStark `cd460cbbf8c86a98b063ff7cea57b05ea9817cff` skips zero-slope prepared i
 | N=50,000 | Prove constraints | 2,196,692,188 | 124,247,543 | 17.68× |
 
 Against the zero/unit-monomial measurement, instructions fall 5.7%/3.0% for bus, 4.5%/4.0% for GKR, and 10.0%/10.5% for constraints at N=1,000/N=50,000. The five-times target remains unmet. Compiler CPU targeting does not improve the aggregate bus or GKR spans on these inputs; the production build uses the default target.
+
+## Scalar claims through the actual late-join loop
+
+`TableClaimRefinement.tableRoundStep_claim` and `tableRounds_claim` preserve the full six-table Boolean-cube scalar invariant through the actual executable transitions, including the endpoint reconstruction, shared challenge, column folds, late joins and waiting-sigma monomial. `tableInitial_claim` establishes the actual prover’s initial claim; `tableRounds_complete_claim` composes the complete schedule. `TableSigmasCorrect` states the remaining initial-debt obligation against the original joined factor-column cubes. Discharging that obligation for the xi-batched honest input, identifying full bus source assembly with the retained protocol, and composing end-to-end completeness remain required. The full build, native tests and bus namespace axiom audit pass with warnings treated as errors.

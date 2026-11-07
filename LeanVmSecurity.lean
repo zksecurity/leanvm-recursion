@@ -36,6 +36,7 @@ public import LeanVmSecurity.Prover.Bus.MessageRefinement
 public import LeanVmSecurity.Prover.Bus.LayerMessageRefinement
 public import LeanVmSecurity.Prover.Bus.TableMessageRefinement
 public import LeanVmSecurity.Prover.Bus.TableAggregateRefinement
+public import LeanVmSecurity.Prover.Bus.TableClaimRefinement
 public import LeanVmSecurity.Prover.WitnessCompleteness
 
 /-! Formal semantics and executable fixed-image checking for the binary-field, Keccak leanVM. -/

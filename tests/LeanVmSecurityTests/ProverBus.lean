@@ -12,6 +12,7 @@ public import LeanVmSecurity.Prover.Bus.MessageRefinement
 public import LeanVmSecurity.Prover.Bus.LayerMessageRefinement
 public import LeanVmSecurity.Prover.Bus.TableMessageRefinement
 public import LeanVmSecurity.Prover.Bus.TableAggregateRefinement
+public import LeanVmSecurity.Prover.Bus.TableClaimRefinement
 meta import Lean.Util.CollectAxioms
 meta import Lean.Elab.Command
 public import LeanVmSecurity.Commit.Program
