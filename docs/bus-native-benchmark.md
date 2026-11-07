@@ -392,3 +392,29 @@ Relative to the packed-boundary report, N=50,000 constraints use 8.1% fewer inst
 The N=50,000 reductions relative to endpoint rounds are 3.5% for the bus, 2.7% for GKR and 3.3% for constraints. Wall times reflect a loaded host and are not a release-speed comparison.
 
 `DescentRefinement.ChildRestriction` describes every coordinate of the four interleaved child tables after a sampled parent prefix. Identity padding establishes this invariant; `childRestriction_foldPacked` advances it through one production packed fold; `childRestriction_folds` proves preservation through a complete ordered challenge sequence; `childRestriction_interpolate` identifies the terminal four-child interpolation with the source-table MLE at the recycled physical point. These kernel-sequence contracts still require connection to the executable transcript loops and the retained honest-message strategy.
+
+## Marked endpoint and shared-equality replay
+
+The [complete N=50,000 replay](../bench/bus-profile-shared-equality.json), at source commit `1475070`, includes fingerprint preparation and evaluation, leaf construction, every binary/radix-four product layer, GKR messages and folds, xi batching, and every individual constraint summand round. All replayed leaves, transcript coefficients, challenges and openings match Rust. The raw record preserves nonmultiplexed counters, call counts, affinity and loaded-host timing.
+
+| Kernel | Consolidated-pin instructions | Endpoint/shared-equality instructions |
+| --- | ---: | ---: |
+| fingerprinting | 2,369,609,646 | 2,369,512,484 |
+| gkr-equality | 555,396,913 | 312,793,642 |
+| gkr-messages | 5,885,873,725 | 5,881,085,325 |
+| table-equality | 208,024,466 | 116,852,729 |
+| table-summands | 1,064,806,122 | 805,228,243 |
+| xi-batching | 9,595,660 | 9,595,340 |
+
+`gkrRound` and `gkrRounds` expose the production parent-coordinate loop's state. `gkrRounds_restricts` proves its successful executions retain all three child-table restrictions at the full sampled point. `gkrRounds_complete` turns its terminal interpolation into a true claim for the protocol's next product-tree level. `productTree_children_restricts` establishes the initial invariant from the actual even product level and identity padding; `productTree_even_size` proves that every bounded leaf prefix fits this construction. The outer layer loop and its complete honest-message trace, plus the table late-join loop, require further refinement.
+
+The [executable-round-state report](../bench/bus-round-state.json) verifies that exposing the production loop state preserves complete SET and both Fibonacci streams and leaves instruction counts unchanged within measurement variation. The full library build, native tests and bus-namespace axiom audit pass with warnings treated as errors.
+
+| Workload | Span | Lean instructions | Rust instructions | Ratio |
+| --- | --- | ---: | ---: | ---: |
+| N=1,000 | Prove bus | 3,011,962,359 | 94,179,811 | 31.98× |
+| N=1,000 | Bus GKR | 2,067,806,942 | 50,685,322 | 40.80× |
+| N=1,000 | Prove constraints | 204,062,488 | 8,222,002 | 24.82× |
+| N=50,000 | Prove bus | 14,439,412,684 | 556,388,459 | 25.95× |
+| N=50,000 | Bus GKR | 8,808,060,187 | 279,567,644 | 31.51× |
+| N=50,000 | Prove constraints | 2,670,059,679 | 124,261,011 | 21.49× |

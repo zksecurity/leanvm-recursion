@@ -181,5 +181,129 @@ theorem childRestriction_interpolate (source : Nat → E) (point : List Scalar)
   simp only [mle_pair, show (2 : Nat) ^ 2 = 4 from by decide, Nat.zero_add]
   simp only [Protocol.mle_add, Protocol.mle_smul]
 
+
+set_option maxHeartbeats 800000 in
+/-- One successful executable GKR round appends its challenge and advances all three child invariants. -/
+theorem gkrRound_restricts (source : Fin 3 → Nat → E) (recycled : Array Scalar)
+    (lambda : Scalar) (remaining round : Nat) (state result : GkrRoundState)
+    (initial : ∀ side, ChildRestriction (source side) state.point.toList (remaining + 1)
+      state.children[side].toArray)
+    (success : gkrRound recycled lambda state round = .ok result) :
+    ∃ r : Scalar, result.point = state.point.push r ∧
+      ∀ side, ChildRestriction (source side) result.point.toList remaining result.children[side].toArray := by
+  cases packed : ScalarBuffer.ofArray
+      (equalityTable (recycled.extract (round + 1) recycled.size)) with
+  | error e =>
+    simp only [gkrRound, packed, bind, Except.bind] at success
+    cases success
+  | ok equality =>
+    simp only [gkrRound, packed, bind, Except.bind, pure, Except.pure] at success
+    cases success
+    refine ⟨_, rfl, ?_⟩
+    intro side
+    simp only [Fin.getElem_fin, Vector.getElem_map, Array.toList_push]
+    exact childRestriction_foldPacked (source side) state.point.toList remaining
+      state.children[side] (initial side) _
+
+/-- Every successful ordered executable round loop preserves the child-state invariant and its sampled point. -/
+theorem gkrRounds_range_restricts (source : Fin 3 → Nat → E) (recycled : Array Scalar)
+    (lambda : Scalar) (remaining count first : Nat) (state result : GkrRoundState)
+    (initial : ∀ side, ChildRestriction (source side) state.point.toList (remaining + count)
+      state.children[side].toArray)
+    (success : (List.range' first count).foldlM (gkrRound recycled lambda) state = .ok result) :
+    ∃ challenges : List Scalar, challenges.length = count ∧
+      result.point = state.point ++ challenges.toArray ∧
+      ∀ side, ChildRestriction (source side) result.point.toList remaining result.children[side].toArray := by
+  induction count generalizing first state with
+  | zero =>
+    simp only [List.range'_zero, List.foldlM_nil, pure] at success
+    cases success
+    exact ⟨[], rfl, by simp only [Array.append_empty], initial⟩
+  | succ count ih =>
+    rw [List.range'_succ, List.foldlM_cons] at success
+    cases step : gkrRound recycled lambda state first with
+    | error e =>
+      simp only [step, bind, Except.bind] at success
+      cases success
+    | ok next =>
+      simp only [step, bind, Except.bind] at success
+      obtain ⟨r, point, restricted⟩ := gkrRound_restricts source recycled lambda
+        (remaining + count) first state next
+        (by simpa only [Nat.add_assoc] using initial) step
+      obtain ⟨rs, length, finalPoint, terminal⟩ := ih (first + 1) next restricted success
+      refine ⟨r :: rs, by simp only [List.length_cons, length], ?_, terminal⟩
+      rw [finalPoint, point, List.toArray_cons, Array.push_eq_append, Array.append_assoc]
+
+/-- The production radix-four sumcheck leaves four exact restricted children at its full sampled point. -/
+theorem gkrRounds_restricts (source : Fin 3 → Nat → E) (recycled : Array Scalar)
+    (lambda : Scalar) (count : Nat) (children : Vector ScalarBuffer 3) (writer : Writer)
+    (result : GkrRoundState)
+    (initial : ∀ side, ChildRestriction (source side) [] count children[side].toArray)
+    (success : gkrRounds recycled lambda count ⟨children, #[], writer⟩ = .ok result) :
+    result.point.size = count ∧
+      ∀ side, ChildRestriction (source side) result.point.toList 0 result.children[side].toArray := by
+  have loop : (List.range' 0 count).foldlM (gkrRound recycled lambda)
+      ⟨children, #[], writer⟩ = .ok result := by
+    simpa only [gkrRounds, List.range_eq_range'] using success
+  obtain ⟨rs, length, point, restricted⟩ := gkrRounds_range_restricts source recycled lambda
+    0 count 0 ⟨children, #[], writer⟩ result (by simpa only [Nat.zero_add, Array.toList_empty] using initial) loop
+  refine ⟨?_, restricted⟩
+  rw [point, Array.empty_append, List.size_toArray, length]
+
+
+/-- A complete executable radix-four layer produces a true next-level grand-product claim. -/
+theorem gkrRounds_complete (depth count : Nat) (leaves : Fin 3 → Nat → E)
+    (recycled : Array Scalar) (lambda : Scalar) (children : Vector ScalarBuffer 3) (writer : Writer)
+    (result : GkrRoundState) (low high : Scalar)
+    (initial : ∀ side, ChildRestriction
+      (Protocol.GrandProduct.level depth (count + 2) leaves side) [] count children[side].toArray)
+    (success : gkrRounds recycled lambda count ⟨children, #[], writer⟩ = .ok result) :
+    Protocol.GrandProduct.Claim.Holds depth (count + 2) leaves
+      ⟨([low, high] ++ result.point.toList).map BF64.WordExt3.toField,
+        fun side => (interpolate
+          (interpolate result.children[side].toArray[0]! result.children[side].toArray[1]! low)
+          (interpolate result.children[side].toArray[2]! result.children[side].toArray[3]! low)
+          high).toField⟩ := by
+  obtain ⟨length, restricted⟩ := gkrRounds_restricts _ recycled lambda count children writer result initial success
+  refine ⟨?_, ?_⟩
+  · simp only [List.length_map, List.length_append, List.length_cons, List.length_nil,
+      Array.length_toList, length]
+    omega
+  · intro side
+    have terminal := childRestriction_interpolate
+      (Protocol.GrandProduct.level depth (count + 2) leaves side) result.point.toList
+      result.children[side].toArray (restricted side) low high
+    simpa only [Array.length_toList, length] using terminal
+
+
+/-- The native even-level child prefix and its identity padding establish the protocol-level invariant. -/
+theorem productTree_children_restricts (depth layer : Nat) (leaves : Vector (Array Scalar) 3)
+    (side : Fin 3) (inside : layer ≤ depth) (positive : 2 ≤ layer) (even : layer % 2 = 0)
+    (fits : leaves[side].size ≤ 2 ^ depth) :
+    let explicit := (productTree depth leaves[side])[layer - 2]!
+    ChildRestriction (Protocol.GrandProduct.level depth (depth - layer + 2)
+      (fun s i => (leaves[s][i]?.getD one).toField) side) [] (depth - layer)
+      (explicit ++ Array.replicate (4 * 2 ^ (depth - layer) - explicit.size) one) := by
+  let k := (layer - 2) / 2
+  have index : 2 * k = layer - 2 := by dsimp only [k]; omega
+  have bound : 2 * k ≤ depth := by omega
+  have dimension : depth - (layer - 2) = depth - layer + 2 := by omega
+  have size := productTree_even_size depth leaves[side] k bound fits
+  rw [index, dimension] at size
+  have power : 2 ^ (depth - layer + 2) = 4 * 2 ^ (depth - layer) := by
+    rw [pow_add]
+    ring
+  rw [power] at size
+  have initial := childRestriction_padded (depth - layer)
+    ((productTree depth leaves[side])[layer - 2]!) size
+  have source : (fun i => (((productTree depth leaves[side])[layer - 2]!)[i]?.getD one).toField) =
+      Protocol.GrandProduct.level depth (depth - layer + 2)
+        (fun s i => (leaves[s][i]?.getD one).toField) side := by
+    funext i
+    have exactLevel := productTree_even_refines depth leaves side k i (by omega)
+    simpa only [index, dimension] using exactLevel
+  rw [source] at initial
+  exact initial
+
 end
 end LeanVmSecurity.Prover.Bus

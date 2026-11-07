@@ -194,5 +194,34 @@ theorem productTree_root_protocol (depth : Nat) (leaves : Vector (Array Scalar) 
   simpa only [Protocol.GrandProduct.level, Nat.sub_zero, Nat.zero_mul, Nat.zero_add]
     using productTree_root_refines depth leaves[side]
 
+
+/-- Four-child contractions preserve a finite prefix bound, including incomplete last groups. -/
+private theorem iterated_products_size (leaves : Array Scalar) (count capacity : Nat)
+    (fits : leaves.size ≤ 4 ^ count * capacity) :
+    ((products^[count]) leaves).size ≤ capacity := by
+  induction count generalizing leaves with
+  | zero => simpa only [Function.iterate_zero_apply, pow_zero, one_mul] using fits
+  | succ count ih =>
+    rw [Function.iterate_succ_apply]
+    apply ih
+    simp only [products, Array.size_ofFn]
+    have power : 4 ^ (count + 1) * capacity = 4 * (4 ^ count * capacity) := by
+      rw [pow_succ]
+      ring
+    rw [power] at fits
+    omega
+
+/-- A bounded leaf prefix gives a bounded explicit prefix at every even native product level. -/
+theorem productTree_even_size (depth : Nat) (leaves : Array Scalar) (k : Nat)
+    (level : 2 * k ≤ depth) (fits : leaves.size ≤ 2 ^ depth) :
+    ((productTree depth leaves)[2 * k]!).size ≤ 2 ^ (depth - 2 * k) := by
+  rw [productTree_even depth leaves k (by omega)]
+  apply iterated_products_size
+  have power : 4 ^ k * 2 ^ (depth - 2 * k) = 2 ^ depth := by
+    have four : 4 ^ k = 2 ^ (2 * k) := by rw [pow_mul]; rfl
+    rw [four, ← pow_add, show 2 * k + (depth - 2 * k) = depth by omega]
+  rw [power]
+  exact fits
+
 end
 end LeanVmSecurity.Prover.Bus

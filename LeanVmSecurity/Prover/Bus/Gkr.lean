@@ -277,6 +277,31 @@ structure GkrResult where
   /-- Three leaf MLE claims. -/
   values : Vector Scalar 3
 
+/-- Private children, sampled parent coordinates and writer at a radix-four GKR round boundary. -/
+structure GkrRoundState where
+  /-- Three packed four-child tables. -/
+  children : Vector ScalarBuffer 3
+  /-- Parent coordinates in sampling order. -/
+  point : Array Scalar
+  /-- Transcript after the sampled prefix. -/
+  writer : Writer
+
+/-- Send one normalized quartic block and restrict all three child tables at its sampled challenge. -/
+def gkrRound (recycled : Array Scalar) (lambda : Scalar) (state : GkrRoundState) (round : Nat) :
+    Except String GkrRoundState := do
+  let equality ← ScalarBuffer.ofArray (equalityTable (recycled.extract (round + 1) recycled.size))
+  let messages := state.children.map fun tree => roundTailPacked tree equality
+  let coeffs := Array.ofFn fun c : Fin 4 =>
+    add (messages[0])[c] (mul lambda (add (messages[1])[c] (mul lambda (messages[2])[c])))
+  let (r, sampled) := (state.writer.writeAll coeffs).sample
+  let shared := CompStark.Sumcheck.prepare r
+  return ⟨state.children.map (fun tree => tree.foldChildren shared), state.point.push r, sampled⟩
+
+/-- Complete the ordered parent-coordinate sumcheck of a radix-four GKR layer. -/
+def gkrRounds (recycled : Array Scalar) (lambda : Scalar) (count : Nat) (state : GkrRoundState) :
+    Except String GkrRoundState :=
+  (List.range count).foldlM (gkrRound recycled lambda) state
+
 /-- Descend the three product trees, sending only one push/pull root. -/
 def proveGkr (depth : Nat) (leaves : Vector (Array Scalar) 3) (writer : Writer) :
     Except String (GkrResult × Writer) := do
@@ -304,29 +329,19 @@ def proveGkr (depth : Nat) (leaves : Vector (Array Scalar) 3) (writer : Writer) 
       point := #[r]
       layer := layer - 1
     else
-      let mut children ← (Vector.ofFn fun s : Fin 3 =>
+      let children ← (Vector.ofFn fun s : Fin 3 =>
         let explicit := (levels[s])[layer - 2]!
         explicit ++ Array.replicate (4 * 2 ^ roundCount - explicit.size) one).mapM ScalarBuffer.ofArray
-      let mut roundPoint := #[]
-      for round in [0:roundCount] do
-        let equality ← ScalarBuffer.ofArray (equalityTable (point.extract (round + 1) point.size))
-        let messages := children.map fun tree => roundTailPacked tree equality
-        let coeffs := Array.ofFn fun c : Fin 4 =>
-          add (messages[0])[c] (mul lambda (add (messages[1])[c] (mul lambda (messages[2])[c])))
-        writer := writer.writeAll coeffs
-        let (r, sampled) := writer.sample
-        writer := sampled
-        roundPoint := roundPoint.push r
-        let shared := CompStark.Sumcheck.prepare r
-        children := children.map fun tree => tree.foldChildren shared
-      for tail in children do writer := writer.writeAll tail.toArray
+      let rounds ← gkrRounds point lambda roundCount ⟨children, #[], writer⟩
+      writer := rounds.writer
+      for tail in rounds.children do writer := writer.writeAll tail.toArray
       let (low, sampled) := writer.sample
       let (high, sampled) := sampled.sample
       writer := sampled
       values := Vector.ofFn fun s =>
-        let tail := children[s].toArray
+        let tail := rounds.children[s].toArray
         interpolate (interpolate tail[0]! tail[1]! low) (interpolate tail[2]! tail[3]! low) high
-      point := #[low, high] ++ roundPoint
+      point := #[low, high] ++ rounds.point
       layer := layer - 2
   return (⟨roots, point, values⟩, writer)
 
