@@ -743,3 +743,36 @@ The full library build and `lake test` pass with warnings treated as errors, inc
 | N=50,000 | Prove bus | 10,463,916,489 | 556,384,562 | 18.81× |
 | N=50,000 | Bus GKR | 6,826,147,875 | 279,554,237 | 24.42× |
 | N=50,000 | Prove constraints | 1,963,328,345 | 124,249,280 | 15.80× |
+
+The [large-workload marked profile](../bench/bus-profile-word-table.json) checks all leaves, GKR and table bytes after each replay and records every tree layer and table round. Counts include acknowledged boundary overhead.
+
+| Sub-phase | Instructions |
+| --- | ---: |
+| fingerprinting | 1,684,633,116 |
+| leaf-build | 45,781,518 |
+| gkr-equality | 162,830,592 |
+| gkr-pack | 274,556,222 |
+| gkr-messages | 4,451,083,296 |
+| gkr-prepare | 95,284,091 |
+| gkr-folds | 521,246,133 |
+| xi-batching | 9,564,854 |
+| table-equality | 63,094,550 |
+| table-pack | 118,084,312 |
+| table-join | 516,851,898 |
+| table-summands | 625,752,526 |
+| table-prepare | 18,835,968 |
+| table-folds | 170,648,100 |
+| table-opening-prepare | 18,735,787 |
+| table-openings | 387,204,818 |
+| tree-2 | 892,829,489 |
+| tree-4 | 223,258,175 |
+| tree-6 | 55,913,661 |
+| tree-8 | 13,991,306 |
+| tree-10 | 3,525,106 |
+| tree-12 | 899,945 |
+| tree-14 | 241,683 |
+| tree-16 | 93,505 |
+| tree-18 | 41,549 |
+| tree-binary | 23,017 |
+
+Per-round table-summand counts, from remaining coordinate 15 down to 0, are 266,705,895; 176,201,681; 88,105,239; 44,057,868; 22,033,133; 11,020,436; 5,517,250; 3,540,562; 3,441,924; 2,009,410; 1,396,515; 841,657; 431,663; 243,898; 150,058; 85,083 instructions.
