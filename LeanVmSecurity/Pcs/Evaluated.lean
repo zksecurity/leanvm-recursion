@@ -356,4 +356,94 @@ theorem acceptsEvaluated_eq {n : Nat} (schedule : EvaluatedSchedule n)
       batchEvaluated_weight, enc.query_table]
     rfl
 
+/-- Multiply an extension word by a base word while retaining zero and unit operands. -/
+def baseProduct (a : WordExt3) (b : Word) : WordExt3 :=
+  if b = 0 then 0 else if b = 1 then a else WordExt3.mulScalar a b
+/-- Sparse base-word products equal the full mixed scalar product. -/
+theorem baseProduct_eq (a : WordExt3) (b : Word) : baseProduct a b = WordExt3.mulScalar a b := by
+  unfold baseProduct
+  split_ifs with zero unit
+  · subst b
+    apply WordExt3.toField_injective
+    rw [WordExt3.toField_mulScalar]
+    change WordExt3.ringEquiv 0 = (0 : K) • a.toField
+    rw [map_zero, zero_smul]
+  · subst b
+    apply WordExt3.toField_injective
+    rw [WordExt3.toField_mulScalar]
+    change a.toField = (1 : K) • a.toField
+    rw [one_smul]
+  · rfl
+/-- Fold authenticated base words directly into extension-word accumulators. -/
+@[macro_inline] def foldBaseWordEvaluated {lanes columns : Nat} (word : Whir.Word K lanes columns)
+    (point : Fin lanes → E) : Fin columns → E :=
+  let coordinates := Vector.ofFn fun i : Fin lanes => WordExt3.ofField (point i)
+  let weights := LeanVmSecurity.Keccak.Gkr.cubeWeights (fun i : Fin lanes => coordinates[i])
+  fun column => WordExt3.toField (∑ i : Fin (2^lanes),
+    baseProduct weights[i] (Word.ofField (word column (mask lanes i))))
+/-- Direct base folding equals scalar extension followed by the protocol fold. -/
+theorem foldBaseWordEvaluated_eq {lanes columns : Nat} (word : Whir.Word K lanes columns)
+    (point : Fin lanes → E) :
+    foldBaseWordEvaluated word point = Whir.foldWord (fun column row => ofK (word column row)) point := by
+  funext column
+  unfold foldBaseWordEvaluated Whir.foldWord Whir.mle
+  change WordExt3.ringEquiv _ = _
+  rw [map_sum]
+  trans ∑ i : Fin (2^lanes), Whir.eqWeight point (mask lanes i) * ofK (word column (mask lanes i))
+  · apply Finset.sum_congr rfl
+    intro i _
+    rw [baseProduct_eq]
+    change WordExt3.toField (WordExt3.mulScalar _ _) = _
+    rw [WordExt3.toField_mulScalar, Word.toField_ofField]
+    have weight := wordCubeWeight point i
+    simp only [Fin.getElem_fin, Vector.getElem_ofFn] at weight ⊢
+    rw [weight, Algebra.smul_def]
+    exact mul_comm _ _
+  · simpa only [cubeEquiv_apply] using
+      (cubeEquiv lanes).sum_comp (fun u => Whir.eqWeight point u * ofK (word column u))
+/-- Verify the initial base-field oracle without constructing extension elements per cell. -/
+def acceptsBaseEvaluated : {n : Nat} → (schedule : EvaluatedSchedule n) →
+    Whir.oracleMessage K schedule.schedule → List (EvaluatedClaim n) →
+    (Whir.opening E schedule.schedule).tree.ExecutionPath → Bool
+  | _, .last lanes tail enc queries, word, claims, path =>
+      let batched := batchEvaluated claims path.1
+      let round := Whir.readRounds (Whir.transition E (.last lanes tail enc.encoding queries))
+        lanes batched.value path.2
+      let residual : EvaluatedClaim tail := ⟨batched.weight.restrict round.2.1, round.1⟩
+      let finalTable := round.2.2.2.1
+      let xs := round.2.2.2.2.1
+      let folded := foldBaseWordEvaluated word round.2.1
+      let finalClaims := residual :: List.ofFn (fun q : Fin queries =>
+        (⟨enc.query (xs q), folded (xs q)⟩ : EvaluatedClaim tail))
+      let finalBatch := batchEvaluated finalClaims round.2.2.2.2.2.1
+      let closing := Whir.readRounds .done tail finalBatch.value round.2.2.2.2.2.2
+      round.2.2.1 && closing.2.2.1 &&
+        decide (sparseMul (WordExt3.toField (finalBatch.weight.wordEvaluate (fun i => WordExt3.ofField (closing.2.1 i))))
+          (mleCached finalTable closing.2.1) = closing.1)
+  | _, .more lanes enc queries rest, word, claims, path =>
+      let batched := batchEvaluated claims path.1
+      let round := Whir.readRounds (Whir.transition E (.more lanes enc.encoding queries rest.schedule))
+        lanes batched.value path.2
+      let residual := ⟨batched.weight.restrict round.2.1, round.1⟩
+      let after := round.2.2.2
+      let folded := foldBaseWordEvaluated word round.2.1
+      let claims' := residual :: (⟨.eq after.2.1, after.2.2.1⟩ : EvaluatedClaim _) ::
+        List.ofFn (fun q : Fin queries =>
+          (⟨enc.query (after.2.2.2.1 q), folded (after.2.2.2.1 q)⟩ : EvaluatedClaim _))
+      round.2.2.1 && acceptsEvaluated rest after.1 claims' after.2.2.2.2
+
+/-- Direct initial base-word checking preserves every WHIR branch and equation. -/
+theorem acceptsBaseEvaluated_eq {n : Nat} (schedule : EvaluatedSchedule n)
+    (word : Whir.oracleMessage K schedule.schedule) (claims : List (EvaluatedClaim n))
+    (path : (Whir.opening E schedule.schedule).tree.ExecutionPath) :
+    acceptsBaseEvaluated schedule word claims path =
+      acceptsEvaluated schedule (fun column row => ofK (word column row)) claims path := by
+  cases schedule with
+  | last lanes tail enc queries =>
+    rw [acceptsBaseEvaluated, acceptsEvaluated]
+    simp only [foldBaseWordEvaluated_eq, foldWordEvaluated_eq]
+  | more lanes enc queries rest =>
+    rw [acceptsBaseEvaluated, acceptsEvaluated]
+    simp only [foldBaseWordEvaluated_eq, foldWordEvaluated_eq]
+
 end LeanVmSecurity.Pcs

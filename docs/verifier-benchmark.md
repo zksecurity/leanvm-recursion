@@ -1014,3 +1014,32 @@ WordGkr.interpolate_eq proves that retaining equal adjacent endpoints preserves 
 | Fibonacci / bad GKR root | 204,254,198 | 2,729,137 | 74.84× | 30.373 | 0.610 |
 
 GKR saves approximately 8 million instructions per proof. Honest whole-verifier instruction ratios are 5.76× / 6.05× Rust. Diagnostic load was `[3.18896484375, 5.0458984375, 5.23095703125]` before SET and `[4.98974609375, 5.35986328125, 5.33056640625]` after Fibonacci; full-profile peak RSS was 75,524 / 75,796 KiB. Raw evidence is retained under `equal-cell-fold`. Byte-identity and malformed-proof regressions, the full test suite, axiom audit and ratcheted instruction gate pass. The approximately 5× target remains unmet.
+
+## Direct base-word WHIR query folds
+
+Pcs.baseProduct_eq, foldBaseWordEvaluated_eq and acceptsBaseEvaluated_eq prove that the initial authenticated base oracle folds directly into word extension accumulators. The native verifier constructs no extension-field value for each base cell. Its continuation uses the certified extension-word checker, retaining the exact WHIR branch and equation checks.
+
+| Diagnostic phase | SET instructions | Fibonacci instructions | SET ms | Fibonacci ms |
+| --- | ---: | ---: | ---: | ---: |
+| parse | 92,269,796 | 95,266,362 | 10.213 | 9.263 |
+| replay-and-grinding | 80,355,250 | 106,249,207 | 8.258 | 9.712 |
+| opened-path | 7,816,056 | 7,967,436 | 0.860 | 0.850 |
+| merkle | 104,494,077 | 108,928,708 | 9.104 | 9.007 |
+| outer | 110,918,778 | 154,575,987 | 11.432 | 14.492 |
+| gkr | 177,477,673 | 177,660,922 | 15.229 | 14.389 |
+| claim-ring-weight | 13,542,871 | 14,465,616 | 1.526 | 1.515 |
+| claim-ring-target | 26,304,791 | 26,249,973 | 2.506 | 2.281 |
+| claim-physical | 11,427,904 | 11,872,825 | 1.150 | 1.178 |
+| claim-word | 236,545 | 301,665 | 0.046 | 0.057 |
+| whir | 160,746,987 | 162,741,371 | 16.048 | 15.686 |
+
+| Fixture / decision | Lean instructions | Rust instructions | Ratio | Lean ms | Rust ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| SET / honest | 792,344,276 | 146,983,038 | 5.39× | 73.709 | 11.400 |
+| SET / bad Merkle sibling | 790,360,458 | 124,644,862 | 6.34× | 71.331 | 8.996 |
+| SET / bad GKR root | 175,040,298 | 2,662,898 | 65.73× | 17.393 | 0.266 |
+| Fibonacci / honest | 872,379,348 | 153,471,586 | 5.68× | 79.590 | 12.108 |
+| Fibonacci / bad Merkle sibling | 870,662,238 | 130,989,917 | 6.65× | 79.191 | 9.554 |
+| Fibonacci / bad GKR root | 204,253,260 | 2,729,148 | 74.84× | 19.295 | 0.289 |
+
+Whole-verifier honest checks save 54.4 million SET instructions and 55.5 million Fibonacci instructions. Honest instruction ratios are 5.39× / 5.68× Rust. The approximately 5× target remains unmet. Diagnostic load was `[8.06689453125, 8.404296875, 6.775390625]` before SET and `[7.5810546875, 8.2978515625, 6.74951171875]` after Fibonacci; full-profile peak RSS was 76,564 / 85,544 KiB. Raw evidence is retained under `base-fold`. Byte-identity and malformed-proof regressions, the full test suite, axiom audit and ratcheted instruction gate pass.
