@@ -9,6 +9,7 @@ public import LeanVmSecurity.Prover.Pcs
 public import LeanVmSecurity.Prover.PackedRing
 public import LeanVmSecurity.Prover.WhirBoundary
 public import LeanVmSecurity.Commit.Bytes
+public import LeanVmSecurity.Prover.PcsNativeBoundary
 meta import Lean.Util.CollectAxioms
 meta import Lean.Elab.Command
 
@@ -147,7 +148,8 @@ run_cmd do
   for (name, _) in env.constants.toList do
     if name.toString.startsWith "LeanVmSecurity.Prover.RingSwitch." ||
         name.toString.startsWith "LeanVmSecurity.Prover.Pcs." ||
-        name.toString.startsWith "LeanVmSecurity.Prover.Encoding." then
+        name.toString.startsWith "LeanVmSecurity.Prover.Encoding." ||
+        name.toString.startsWith "LeanVmSecurity.Prover.PcsNative." then
       for axiomName in ← collectAxioms name do
         unless [``propext, ``Classical.choice, ``Quot.sound].contains axiomName do
           throwError "Unapproved axiom {axiomName} in {name}"

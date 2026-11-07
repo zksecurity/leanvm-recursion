@@ -64,5 +64,6 @@ public import LeanVmSecurity.Wire.FastVerifier
 public import LeanVmSecurity.Instance.EvaluatedClaims
 
 public import LeanVmSecurity.Protocol.Executable
+public import LeanVmSecurity.Prover.PcsNativeBoundary
 
 /-! Formal semantics and executable fixed-image checking for the binary-field, Keccak leanVM. -/

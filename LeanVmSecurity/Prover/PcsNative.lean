@@ -135,21 +135,47 @@ def fold (table weight : Array Scalar) (width : Nat) (r : Scalar) : Array Scalar
   ((CompStark.Sumcheck.fold map rows width (Vector.ofFn fun i => table[i.val]!)).toArray,
     (CompStark.Sumcheck.fold map rows width (Vector.ofFn fun i => weight[i.val]!)).toArray)
 
+/-- The complete mutable state of one scalar-round block. -/
+structure FoldState where
+  /-- Retained witness after every sampled restriction. -/
+  table : Array Scalar
+  /-- Retained accumulated weight after the same restrictions. -/
+  weight : Array Scalar
+  /-- Continuing scalar stream and Fiat–Shamir state. -/
+  writer : Keccak.Writer
+
+/-- Advance scalar rounds, emitting the boundary continuation after the last fold. -/
+def advanceM {M : Type → Type} [Monad M] (mark : String → Bool → M Unit)
+    (width : Nat) (boundary : Array Scalar → Array Scalar → Array Scalar) :
+    Nat → FoldState → M FoldState
+  | 0, state => pure state
+  | count+1, state => do
+    let (r, writer) := state.writer.sample
+    mark "folds" true
+    let folded := fold state.table state.weight width r
+    let message := if count = 0 then boundary folded.1 folded.2 else round folded.1 folded.2 width
+    mark "folds" false
+    advanceM mark width boundary count ⟨folded.1, folded.2, writer.writeAll message⟩
+
+/-- Deterministic scalar-round blocks use the same native driver as phase measurements. -/
+def advance (width : Nat) (boundary : Array Scalar → Array Scalar → Array Scalar)
+    (count : Nat) (state : FoldState) : FoldState :=
+  advanceM (M := Id) (fun _ _ => pure ()) width boundary count state
+
+/-- Initial zero-padded lane-major state with its first quadratic already bound. -/
+def laneState (logN : Nat) (stack : ByteArray) (weight : Array Scalar) (writer : Keccak.Writer) : FoldState :=
+  let width := 2^(logN-6)
+  let table := Array.ofFn fun i : Fin (2^logN) =>
+    if i.val < stack.size/8 then base ⟨Commit.readWord stack (8*i.val)⟩ else zero
+  ⟨table, weight, writer.writeAll (round table weight width)⟩
+
 /-- The six blocked lane rounds followed by the adjacent residual message. -/
 def laneRounds (logN : Nat) (stack : ByteArray) (weight : Array Scalar) (writer : Keccak.Writer) :
-    Array Scalar × Array Scalar × Keccak.Writer := Id.run do
+    Array Scalar × Array Scalar × Keccak.Writer :=
   let width := 2^(logN-6)
-  let mut table := Array.ofFn fun i : Fin (2^logN) =>
-    if i.val < stack.size/8 then base ⟨Commit.readWord stack (8*i.val)⟩ else zero
-  let mut weight := weight
-  let mut writer := writer.writeAll (round table weight width)
-  for j in [:6] do
-    let (r, next) := writer.sample
-    let folded := fold table weight width r
-    table := folded.1
-    weight := folded.2
-    writer := next.writeAll (round table weight (if j+1 == 6 then 1 else width))
-  return (table, weight, writer)
+  let result := advance width (fun table weight => round table weight 1) 6
+    (laneState logN stack weight writer)
+  (result.table, result.weight, result.writer)
 
 /-- Encoded extension level and its authenticated tree. -/
 structure ExtensionLevel where
@@ -300,26 +326,20 @@ def openWhirM {M : Type → Type} [Monad M] (mark : String → Bool → M Unit) 
         boundaries := boundaries.push (s!"induction {level}", writer.stream.size)
         if terminal then
           weight := accumulate weight induced lambda
-          for j in [:vars] do
-            let (r, sampled) := writer.sample
-            let folded := fold table weight 1 r
-            table := folded.1
-            weight := folded.2
-            writer := sampled
-            if j+1 < vars then writer := writer.writeAll (round table weight 1)
+          let closing := advance 1 (fun _ _ => #[]) vars ⟨table, weight, writer⟩
+          table := closing.table
+          weight := closing.weight
+          writer := closing.writer
           liftM (mark "final" false)
           boundaries := boundaries.push ("terminal rounds", writer.stream.size)
         else
           weight := accumulate (accumulate weight incoming lambda) induced (mul lambda lambda)
           liftM (mark "introduce" false)
-          for _ in [:4] do
-            let (r, sampled) := writer.sample
-            let (nextTable, nextWeight, message) ← measured mark "folds" fun _ =>
-              let folded := fold table weight 1 r
-              .ok (folded.1, folded.2, round folded.1 folded.2 1)
-            table := nextTable
-            weight := nextWeight
-            writer := sampled.writeAll message
+          let folded ← liftM (advanceM mark 1 (fun table weight => round table weight 1) 4
+            ⟨table, weight, writer⟩)
+          table := folded.table
+          weight := folded.weight
+          writer := folded.writer
           boundaries := boundaries.push (s!"folds {level+1}", writer.stream.size)
           previous := nextTree
           zeroPrefix := 0
