@@ -20,7 +20,7 @@ open scoped BigOperators
 /-- The RMFE basis evaluation commutes with coefficient-field homomorphisms. -/
 theorem muAt_map {F G : Type} [CommRing F] [CharP F 2] [CommRing G] [CharP G 2]
     (e : F →+* G) (s : F) (i : Fin 16) : e (muAt s i)=muAt (e s) i := by
-  unfold muAt
+  rw [muAt_eq_eval, muAt_eq_eval]
   rw [← Polynomial.eval_map_apply e s,Polynomial.map_map]
   have hcast : e.comp (ZMod.castHom (dvd_refl 2) F)=ZMod.castHom (dvd_refl 2) G := by
     ext z
