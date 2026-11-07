@@ -295,9 +295,10 @@ theorem pieceLiftEvaluator_eq (prog : Semantics.Program) (layout : Layout) (piec
 def permuteEvaluated {n : Nat} (perm : Fin n ≃ Fin n) (claim : Pcs.EvaluatedClaim n) :
     Pcs.EvaluatedClaim n :=
   ⟨{ table := fun u => claim.weight.table (u ∘ perm.symm)
-     evaluate := fun point => claim.weight.evaluate (point ∘ perm.symm)
-     evaluate_eq := fun point => by
-       rw [claim.weight.evaluate_eq, Compose.mle_permute] }, claim.value⟩
+     wordEvaluate := fun point => claim.weight.wordEvaluate (point ∘ perm.symm)
+     wordEvaluate_eq := fun point => by
+       rw [claim.weight.wordEvaluate_eq, Compose.mle_permute]
+       rfl }, claim.value⟩
 
 /-- Erasing a permuted evaluator yields the exact protocol coordinate pullback. -/
 theorem permuteEvaluated_claim {n : Nat} (perm : Fin n ≃ Fin n) (claim : Pcs.EvaluatedClaim n) :

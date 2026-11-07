@@ -174,3 +174,35 @@ GKR instructions fall another 24.7%. Diagnostic loads were `[11.5302734375, 9.28
 | merkle | 182,226,734 | 194,301,927 | 25.110 | 17.587 |
 
 Fibonacci's outer phase uses 37.4% fewer instructions. SET's outer phase changes by less than 1%. Diagnostic loads were `[16.439453125, 11.14111328125, 8.7646484375]` before SET and `[15.59619140625, 11.13623046875, 8.7890625]` after Fibonacci; peak RSS was 71,064 / 85,020 KiB. Raw evidence is retained under `word_outer`. The 5× Rust target remains unmet.
+
+## Word-carrier WHIR evaluators
+
+`EvaluatedWeight.wordEvaluate` accepts and returns three-word extension values, and its mandatory refinement field transports the result to the specification MLE. Tensor factors and combination coefficients are converted once when prepared; residuals concatenate prepared word coordinates. Permuted physical weights use the same word interface. Tensor evaluation uses one multiplication per affine factor, with zero/unit branches and the mixed three-product kernel for base-field right operands. Query encoders prepare word recurrence constants and denominator inverses once per level; each normalized subspace recurrence retains base-field words throughout. Sampled-column folds share one word equality tensor and retain word products and sums until their result interface. The sumcheck decoder, public protocol and final plaintext evaluator still expose specification-field values, so the complete verifier does not yet restrict conversion to its byte codec.
+
+`mapFactorLoop`, `evaluateWordPlan_eq`, `foldWordEvaluated_eq` and `acceptsEvaluated_eq` certify the recurrence, sampled folds and complete resulting WHIR decision. There are no added trust assumptions.
+
+| Fixture / decision | Lean instructions | Rust instructions | Ratio | Lean ms | Rust ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| SET / honest | 2,173,763,495 | 146,983,059 | 14.79× | 206.458 | 12.080 |
+| SET / bad Merkle sibling | 2,113,854,968 | 124,644,858 | 16.96× | 208.526 | 9.566 |
+| SET / bad GKR root | 399,253,468 | 2,662,898 | 149.93× | 42.284 | 0.343 |
+| Fibonacci / honest | 3,216,885,548 | 153,471,603 | 20.96× | 310.333 | 12.756 |
+| Fibonacci / bad Merkle sibling | 3,154,064,821 | 130,989,938 | 24.08× | 314.337 | 10.112 |
+| Fibonacci / bad GKR root | 542,537,091 | 2,729,148 | 198.79× | 58.602 | 0.360 |
+
+| Diagnostic phase | SET instructions | Fibonacci instructions | SET ms | Fibonacci ms |
+| --- | ---: | ---: | ---: | ---: |
+| parse | 151,244,671 | 191,993,056 | 16.085 | 20.007 |
+| replay | 142,309,475 | 199,876,050 | 14.828 | 20.882 |
+| grinding | 110,167,041 | 154,936,275 | 11.375 | 15.627 |
+| opened-path | 204,490,245 | 232,030,227 | 19.333 | 22.399 |
+| outer | 314,360,947 | 1,165,344,002 | 31.394 | 117.235 |
+| gkr | 495,083,886 | 496,078,132 | 41.824 | 41.621 |
+| claim-ring-weight | 13,550,213 | 14,500,912 | 1.496 | 1.788 |
+| claim-ring-target | 26,325,234 | 26,320,876 | 2.398 | 2.473 |
+| claim-physical | 11,439,785 | 11,922,831 | 1.176 | 1.320 |
+| claim-word | 237,073 | 301,906 | 0.062 | 0.115 |
+| whir | 721,999,756 | 756,788,369 | 72.848 | 76.542 |
+| merkle | 182,226,247 | 194,289,574 | 16.308 | 17.324 |
+
+WHIR phase instructions fall by 31.0% for SET and 30.2% for Fibonacci. Claim preparation rises by about 14 million instructions because word coefficients are retained eagerly. Diagnostic loads were `[7.27587890625, 8.2216796875, 8.2314453125]` before SET and `[6.92529296875, 8.115234375, 8.1962890625]` after Fibonacci; peak RSS was 76,832 / 85,164 KiB. Raw evidence is retained under `word_whir`. The approximately 5× target is unmet.
