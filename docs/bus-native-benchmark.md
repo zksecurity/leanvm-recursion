@@ -263,3 +263,18 @@ The [N=50,000 marked replay](../bench/bus-profile-packed-gkr.json) checks comple
 | N=50,000 | Prove bus | 16,090,378,435 | 556,362,217 | 28.92× |
 | N=50,000 | Bus GKR | 9,722,917,286 | 279,575,802 | 34.78× |
 | N=50,000 | Prove constraints | 4,442,213,506 | 124,253,532 | 35.75× |
+
+## Packed terminal openings
+
+Terminal columns enter packed word planes directly and retain that storage throughout every low-variable fold. The existing gated CompStark packed fold supplies the arithmetic. `packedOpening_refines` proves the full fold sequence equals `mlePrepared`, and `columnOpening_refines` includes extraction from the logical row table. Empty and odd row counts, missing columns and points longer than the column depth are covered by native regressions. The [single-worker report](../bench/bus-packed-openings.json) retains three interleaved repetitions and complete SET/N=1,000/N=50,000 byte checks.
+
+| Workload | Span | Lean instructions | Rust instructions | Ratio |
+| --- | --- | ---: | ---: | ---: |
+| N=1,000 | Prove bus | 3,594,151,601 | 94,179,120 | 38.16× |
+| N=1,000 | Bus GKR | 2,280,822,528 | 50,679,331 | 45.00× |
+| N=1,000 | Prove constraints | 257,912,278 | 8,221,920 | 31.37× |
+| N=50,000 | Prove bus | 16,090,376,219 | 556,373,452 | 28.92× |
+| N=50,000 | Bus GKR | 9,722,869,262 | 279,583,502 | 34.78× |
+| N=50,000 | Prove constraints | 4,062,532,968 | 124,257,593 | 32.69× |
+
+N=50,000 constraints use 8.5% fewer instructions than the packed-factor report; N=1,000 uses 7.5% fewer. The five-times target remains open. The [packed-factor marked replay](../bench/bus-profile-packed-tables.json) records every individual table summand round: rounds 15 and 14 account for 875.7M and 437.9M instructions, respectively, of the 1.774B summand total.

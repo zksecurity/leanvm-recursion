@@ -128,6 +128,15 @@ def packedColumnRegressions : IO Unit := do
         let prepared := CompStark.Sumcheck.prepare r
         unless decide ((packed.bindHigh prepared).toRows = bindHigh rows prepared) do
           throw (IO.userError "packed high-variable fold differs")
+  for height in [0, 1, 2, 3, 6, 16] do
+    let rows := Array.ofFn fun i : Fin height => #[BF64.Word.mk (UInt64.ofNat (17 * i.val + 1))]
+    for n in [:6] do
+      let point := Array.replicate n challenge
+      let prepared := point.map CompStark.Sumcheck.prepare
+      for column in [0, 1] do
+        let value ← IO.ofExcept (columnOpening rows column prepared)
+        unless equal value (mleBasePrepared (rows.map fun row => row[column]!) prepared) do
+          throw (IO.userError "packed terminal opening differs")
   IO.println "packed table shape and coefficient regressions passed"
 
 /-- Construct the witness from fixed bytecode and compare the complete bus/table transcript. -/

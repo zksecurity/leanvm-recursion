@@ -149,11 +149,11 @@ def profileTables (prog : Semantics.Program) (input : Input prog) (bus : Result)
         states := states.set t (some folded)
       else weights := weights.set t (mul weights[t] r)
   let preparedPoint ← counter.run "table-opening-prepare" fun _ => point.map CompStark.Sumcheck.prepare
-  let values ← counter.run "table-openings" fun _ => Vector.ofFn fun t =>
-    Array.ofFn fun c : Fin (tableValueWidth t) =>
-      let col := tableValueColumn t c
-      mleBasePrepared ((input.rows[t]).map fun row => row[col]!)
-        (preparedPoint.extract 0 (input.layout.height t))
+  let values ← IO.ofExcept (← counter.run "table-openings" fun _ =>
+    (Vector.ofFn fun t =>
+      (Array.ofFn fun c : Fin (tableValueWidth t) =>
+        columnOpening input.rows[t] (tableValueColumn t c)
+          (preparedPoint.extract 0 (input.layout.height t))).mapM id).mapM id)
   for table in values do writer := writer.writeAll table
   return (⟨point, values, xi⟩, writer)
 
