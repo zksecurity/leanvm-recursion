@@ -247,6 +247,27 @@ theorem firstConstant_eq {R : Type} [CommRing R] {p : Nat}
     (x : R) (lanes : Fin 25 → R) (t : Transcript R p) :
     firstConstant x lanes t = firstClaim x (fun _ => lanes) t := by
   simp only [firstConstant, firstClaim, outputClaimAt, constant_mle]
+/-- Share lane weights, low-instance weights and slice powers in the initial claim. -/
+def firstPrepared {R : Type} [CommRing R] {p : Nat}
+    (x : R) (lanes : Fin 25 → R) (t : Transcript R p) : Claim R p :=
+  let laneWeights := cubeWeights t.lanePoint
+  let instanceWeights := cubeWeights (fun b : Fin 4 => t.instancePoint ⟨b.val, by omega⟩)
+  let powers := Vector.ofFn fun z : Fin 64 => x ^ z.val
+  { value := t.middleValue + t.segment * ∑ l : Fin 25, laneWeights[l.val] * lanes l
+    mu := fun i => instanceWeights[i]
+    point := Fin.lastCases t.segment (fun b : Fin p => t.instancePoint ⟨b.val+4, by omega⟩)
+    weights := fun j => laneWeights[j.val/64]'(by have := j.isLt; omega) * powers[j.val%64] }
+/-- Prepared initial tensors preserve every public claim coordinate. -/
+theorem firstPrepared_eq {R : Type} [CommRing R] {p : Nat}
+    (x : R) (lanes : Fin 25 → R) (t : Transcript R p) :
+    firstPrepared x lanes t = firstConstant x lanes t := by
+  simp only [firstPrepared, firstConstant, cubeWeights_shared, cubeWeightsShared_eq,
+    Fin.getElem_fin, Vector.getElem_ofFn]
+/-- Compile the initial claim with shared equality tensors and slice powers. -/
+@[csimp] theorem firstConstant_prepared : @firstConstant = @firstPrepared := by
+  funext R inst p x lanes t
+  exact (firstPrepared_eq x lanes t).symm
+
 /-- Direct claims retain only the preceding layer and the fixed public lanes. -/
 def constantClaim {R : Type} [CommRing R] [CharP R 2] {p : Nat}
     (x : R) (lanes : Fin 25 → R) (t : Transcript R p) (d : Fin 13) : Claim R p :=

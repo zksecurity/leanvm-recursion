@@ -600,3 +600,32 @@ Parsing uses 39.1% fewer instructions for SET and 31.6% fewer for Fibonacci. Hon
 | gkr-transcript | 1,099,156 | 1,100,869 |
 
 The outer phase uses 13.7% fewer instructions for SET and 9.2% fewer for Fibonacci. Honest whole-verifier instructions fall by 2.5% and 2.2%. Diagnostic loads were `[2.28125, 3.2392578125, 4.44921875]` before SET and `[2.37255859375, 3.21044921875, 4.42041015625]` after the outer subprofiles; peak full-profile RSS was 76,768 / 85,036 KiB. Raw evidence is retained under `word-fingerprint`. Both byte-identity and malformed-proof regressions, the full test suite, axiom audit and ratcheted instruction gate pass. The approximately 5× target remains unmet.
+
+## Prepared initial GKR tensors
+
+`firstPrepared_eq` proves exact equality of every initial claim coordinate. Lane and low-instance equality weights and the 64 slice powers are materialized once and reused by all 1,600 position weights. The twelve-layer verifier retains its shared interpolation buffer and in-place folds.
+
+| Diagnostic phase | SET instructions | Fibonacci instructions | SET ms | Fibonacci ms |
+| --- | ---: | ---: | ---: | ---: |
+| parse | 92,145,816 | 131,385,476 | 15.257 | 16.001 |
+| replay-and-grinding | 146,363,035 | 212,457,263 | 24.920 | 25.174 |
+| opened-path | 7,797,625 | 12,868,178 | 1.684 | 2.476 |
+| merkle | 174,218,292 | 180,621,561 | 24.874 | 23.625 |
+| outer | 220,928,219 | 372,100,024 | 33.664 | 41.678 |
+| gkr | 264,863,246 | 265,611,114 | 34.325 | 47.001 |
+| claim-ring-weight | 13,538,215 | 14,459,942 | 1.705 | 2.921 |
+| claim-ring-target | 26,303,670 | 26,248,928 | 2.494 | 3.980 |
+| claim-physical | 11,427,236 | 11,868,629 | 1.232 | 2.362 |
+| claim-word | 236,069 | 300,909 | 0.107 | 0.192 |
+| whir | 317,020,213 | 319,743,391 | 37.919 | 58.680 |
+
+| Fixture / decision | Lean instructions | Rust instructions | Ratio | Lean ms | Rust ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| SET / honest | 1,324,004,605 | 146,983,030 | 9.01× | 147.668 | 12.512 |
+| SET / bad Merkle sibling | 1,319,144,352 | 124,644,848 | 10.58× | 137.776 | 10.070 |
+| SET / bad GKR root | 240,925,407 | 2,662,887 | 90.48× | 82.766 | 0.493 |
+| Fibonacci / honest | 1,599,072,129 | 153,471,619 | 10.42× | 165.185 | 12.865 |
+| Fibonacci / bad Merkle sibling | 1,591,853,079 | 130,989,938 | 12.15× | 167.114 | 10.125 |
+| Fibonacci / bad GKR root | 346,284,491 | 2,729,149 | 126.88× | 38.355 | 0.386 |
+
+GKR instructions fall by 16.9% on both fixtures; honest whole-verifier instructions fall by 3.9% for SET and 3.3% for Fibonacci. Diagnostic load was `[7.54833984375, 5.8359375, 5.04833984375]` before SET and `[7.48876953125, 5.90966796875, 5.0859375]` after the outer subprofiles; full-profile peak RSS was 70,016 / 80,652 KiB. Raw evidence is retained under `prepared-initial-gkr`. Both byte-identity and malformed-proof regressions, the full test suite, axiom audit and ratcheted instruction gate pass. The approximately 5× target remains unmet.
