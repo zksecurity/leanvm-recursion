@@ -250,3 +250,16 @@ The [N=50,000 marked replay](../bench/bus-profile-packed-gkr.json) checks comple
 | table-folds | 510,689,762 | 53 |
 | table-opening-prepare | 37,801,651 | 1 |
 | table-openings | 1,134,806,895 | 1 |
+
+## Packed constraint factor columns
+
+`PackedColumns` retains the constraint factors in column-oriented packed word planes. Native-indexed group and row accumulation and shared-challenge high-variable folds have exact row-kernel refinements. The witness pin includes its universal capped-witness completeness merge and cached public instruction reads. The [single-worker comparison](../bench/bus-packed-tables.json) retains three interleaved repetitions, complete SET/N=1,000/N=50,000 Rust bytes and empty/odd/full-height packed-state regressions. Packing alone leaves the constraints instruction count slightly higher; cached polynomial values and terminal-opening work remain performance targets.
+
+| Workload | Span | Lean instructions | Rust instructions | Ratio |
+| --- | --- | ---: | ---: | ---: |
+| N=1,000 | Prove bus | 3,594,162,580 | 94,170,741 | 38.17× |
+| N=1,000 | Bus GKR | 2,280,823,015 | 50,675,475 | 45.01× |
+| N=1,000 | Prove constraints | 278,735,746 | 8,219,526 | 33.91× |
+| N=50,000 | Prove bus | 16,090,378,435 | 556,362,217 | 28.92× |
+| N=50,000 | Bus GKR | 9,722,917,286 | 279,575,802 | 34.78× |
+| N=50,000 | Prove constraints | 4,442,213,506 | 124,253,532 | 35.75× |

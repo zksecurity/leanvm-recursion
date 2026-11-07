@@ -353,20 +353,6 @@ theorem Grouped.bindHigh_expand (form : Grouped)
 def compactValue (count : Nat) (v : Nat → E) : E :=
   v 0 + ((List.range count).map fun g => v (1 + 2 * g) * v (2 + 2 * g)).sum
 
-/-- The compact row kernel is a fold over its product groups. -/
-theorem groupRow_as_fold (count : Nat) (lo hi : Array Scalar) :
-    groupRow count lo hi =
-      (List.range count).foldl (fun (p : Scalar × Scalar × Scalar) g =>
-        let left := 1 + 2 * g
-        let right := left + 1
-        (add p.1 (mul lo[left]! lo[right]!),
-          add p.2.1 (mul hi[left]! hi[right]!),
-          add p.2.2 (mul (add lo[left]! hi[left]!) (add lo[right]! hi[right]!))))
-        (lo[0]!, hi[0]!, zero) := by
-  simp only [groupRow, Std.Legacy.Range.forIn_eq_forIn_range', Std.Legacy.Range.size,
-    Nat.sub_zero, Nat.add_sub_cancel, Nat.div_one,
-    List.forIn_pure_yield_eq_foldl, pure_bind, Id.run_pure, ← List.range_eq_range']
-
 /-- Compact endpoint reconstruction evaluates the exact quadratic restriction. -/
 theorem groupRow_evaluate (count : Nat) (lo hi : Array Scalar) (r : Scalar) :
     let p := groupRow count lo hi
@@ -409,19 +395,6 @@ theorem groupRow_evaluate (count : Nat) (lo hi : Array Scalar) (r : Scalar) :
     rw [he, CharTwo.sub_eq_add]
     ring_nf
     simp only [CharTwo.two_eq_zero, mul_zero, add_zero]
-
-/-- The compact table round accumulates the weighted row coefficients. -/
-theorem Grouped.round_as_fold (form : Grouped) (rows : Array (Array Scalar)) (equality : Array Scalar) :
-    form.round rows equality =
-      let coefficients := (List.range (rows.size / 2)).foldl (fun (p : Scalar × Scalar × Scalar) i =>
-        let row := groupRow form.groups.size rows[i]! rows[i + rows.size / 2]!
-        (add p.1 (mul equality[i]! row.1),
-          add p.2.1 (mul equality[i]! (add (add row.1 row.2.1) row.2.2)),
-          add p.2.2 (mul equality[i]! row.2.2))) (zero, zero, zero)
-      #v[coefficients.1, coefficients.2.1, coefficients.2.2] := by
-  simp only [Grouped.round, Std.Legacy.Range.forIn_eq_forIn_range', Std.Legacy.Range.size,
-    Nat.sub_zero, Nat.add_sub_cancel, Nat.div_one,
-    List.forIn_pure_yield_eq_foldl, pure_bind, Id.run_pure, ← List.range_eq_range']
 
 /-- Compact table messages evaluate to the weighted quadratic summand at every round point. -/
 theorem Grouped.round_evaluate (form : Grouped) (rows : Array (Array Scalar))

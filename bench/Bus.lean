@@ -67,7 +67,7 @@ def main (args : List String) : IO Unit := do
     if phase == "bus" then mark controlPath acknowledgmentPath "disable"
     if phase == "constraints" then mark controlPath acknowledgmentPath "enable"
     let constraintsStart ← IO.monoNanosNow
-    let (tables, finalWriter) := proveTables prog input bus next
+    let (tables, finalWriter) ← IO.ofExcept (proveTables prog input bus next)
     let retained ← IO.mkRef (tables, finalWriter)
     let endTime ← IO.monoNanosNow
     if phase == "constraints" then mark controlPath acknowledgmentPath "disable"

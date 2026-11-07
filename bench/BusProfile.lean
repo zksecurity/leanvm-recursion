@@ -36,7 +36,7 @@ def Counter.mark (counter : Counter) (command : String) : IO Unit := do
 
 /-- Call the production kernel within counter boundaries and retain its eager result. -/
 @[noinline] def Counter.run (counter : Counter) (label : String) (kernel : Unit → α) : IO α := do
-  if counter.phase != label then return kernel ()
+  if counter.phase != label && !(label.startsWith (counter.phase ++ "-")) then return kernel ()
   counter.mark "enable"
   let start ← IO.monoNanosNow
   let retained ← IO.mkRef (kernel ())
@@ -118,20 +118,23 @@ def profileTables (prog : Semantics.Program) (input : Input prog) (bus : Result)
   let mut writer := sampled
   let forms ← counter.run "xi-batching" fun _ => (tableForms bus xi).map Grouped.ofForm
   let n := (List.ofFn input.layout.height).foldl max 0
-  let mut states : Vector (Option (Array (Array Scalar))) 6 := Vector.replicate 6 none
+  let mut states : Vector (Option PackedColumns) 6 := Vector.replicate 6 none
   let mut weights : Vector Scalar 6 := Vector.replicate 6 one
   let mut point := Array.replicate n zero
   for j in [:n] do
     let m := n - 1 - j
     let equality ← counter.run "table-equality" fun _ => equalityTable (bus.gkr.point.extract 0 m)
+    let equality ← IO.ofExcept (← counter.run "table-pack" fun _ => ScalarBuffer.ofArray equality)
     let mut p := #v[zero, zero, zero]
     for t in List.finRange 6 do
       if m < input.layout.height t then
         let rows ← match states[t] with
           | some rows => pure rows
-          | none => counter.run "table-join" fun _ => (forms[t]).join input.rows[t]
+          | none => do
+            let rows ← counter.run "table-join" fun _ => (forms[t]).join input.rows[t]
+            IO.ofExcept (← counter.run "table-pack" fun _ => PackedColumns.ofRows (forms[t]).width rows)
         states := states.set t (some rows)
-        let coefficients ← counter.run "table-summands" fun _ => (forms[t]).round rows equality
+        let coefficients ← counter.run s!"table-summands-{m}" fun _ => rows.round (forms[t]).groups.size.toUSize equality
         p := Vector.ofFn fun c => add p[c] (mul weights[t] coefficients[c])
     writer := writer.writeAll (compressedCubic bus.gkr.point[m]! p).toArray
     let (r, sampled) := writer.sample
@@ -141,7 +144,8 @@ def profileTables (prog : Semantics.Program) (input : Input prog) (bus : Result)
     for t in List.finRange 6 do
       if m < input.layout.height t then
         weights := weights.set t (mul weights[t] (add (add one bus.gkr.point[m]!) r))
-        let folded ← counter.run "table-folds" fun _ => bindHigh ((states[t]).getD #[]) shared
+        let some rows := states[t] | throw (IO.userError "active table is missing its packed columns")
+        let folded ← counter.run "table-folds" fun _ => rows.bindHigh shared
         states := states.set t (some folded)
       else weights := weights.set t (mul weights[t] r)
   let preparedPoint ← counter.run "table-opening-prepare" fun _ => point.map CompStark.Sumcheck.prepare

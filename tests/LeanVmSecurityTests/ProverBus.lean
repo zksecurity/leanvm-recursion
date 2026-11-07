@@ -108,6 +108,28 @@ def negativeRegressions : IO Unit := do
       throw (IO.userError "implicit identity tree failed")
   IO.println "bus negative and empty-tree regressions passed"
 
+/-- Packed factor columns agree with row kernels across empty, odd and complete row shapes. -/
+def packedColumnRegressions : IO Unit := do
+  let challenge : Scalar := ⟨⟨0x123456789abcdef0⟩, ⟨0xfedcba9876543210⟩, ⟨0x101010101010101⟩⟩
+  for count in [0, 1, 3] do
+    let form : Grouped := ⟨[], Array.replicate count (0, [])⟩
+    for height in [0, 1, 2, 3, 6, 16] do
+      let rows := Array.ofFn fun i : Fin height => Array.ofFn fun c : Fin form.width =>
+        let seed := UInt64.ofNat (17 * i.val + 31 * c.val + 1)
+        (⟨⟨seed⟩, ⟨seed * 23⟩, ⟨seed * 101⟩⟩ : Scalar)
+      let packed ← IO.ofExcept (PackedColumns.ofRows form.width rows)
+      unless decide (packed.toRows = rows) do throw (IO.userError "packed table round trip failed")
+      let weights := Array.ofFn fun i : Fin (height / 2) =>
+        (⟨⟨UInt64.ofNat (i.val + 1)⟩, ⟨5⟩, ⟨7⟩⟩ : Scalar)
+      let equality ← IO.ofExcept (ScalarBuffer.ofArray weights)
+      unless decide (packed.round count.toUSize equality = form.round rows weights) do
+        throw (IO.userError "packed table coefficients differ")
+      for r in [zero, one, challenge] do
+        let prepared := CompStark.Sumcheck.prepare r
+        unless decide ((packed.bindHigh prepared).toRows = bindHigh rows prepared) do
+          throw (IO.userError "packed high-variable fold differs")
+  IO.println "packed table shape and coefficient regressions passed"
+
 /-- Construct the witness from fixed bytecode and compare the complete bus/table transcript. -/
 def fullFixture (name : String) : IO Unit := do
   let witness := if name == "fibonacci-50000" then s!".lake/witness-workloads/{name}"
@@ -134,7 +156,7 @@ def fullFixture (name : String) : IO Unit := do
   let (bus, next) ← IO.ofExcept (prove prog input writer)
   let busEnd ← IO.monoNanosNow
   compareScalars s!"{directory}/sigmas.bin" (bus.sigmas.toArray.flatMap Vector.toArray)
-  let (tables, finalWriter) := proveTables prog input bus next
+  let (tables, finalWriter) ← IO.ofExcept (proveTables prog input bus next)
   let endTime ← IO.monoNanosNow
   compareScalars s!"{directory}/stream.bin" (finalWriter.stream.extract prelude.size finalWriter.stream.size)
   compareScalars s!"{directory}/xi.bin" #[tables.xi]
