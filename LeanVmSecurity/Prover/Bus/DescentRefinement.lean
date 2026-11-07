@@ -323,7 +323,7 @@ theorem productTree_children_restricts (depth layer : Nat) (leaves : Vector (Arr
   exact initial
 
 /-- Successful ordered effectful mapping preserves the source-to-result correspondence at every position. -/
-private theorem listMapM_coordinates {α β : Type} (f : α → Except String β)
+theorem listMapM_coordinates {α β : Type} (f : α → Except String β)
     (xs : List α) (ys : List β) (success : xs.mapM f = .ok ys) :
     xs.length = ys.length ∧ ∀ i (hi : i < xs.length) (hj : i < ys.length),
       f xs[i] = .ok ys[i] := by
