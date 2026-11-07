@@ -50,6 +50,29 @@ theorem booleanSum_equiv {F G : Type} [CommRing F] [CommRing G] (e : F ≃+* G)
   intro b _
   simpa only [map_natCast] using h (fun i => (b i).val)
 
+/-- Coordinate degree bounds transfer through a ring equivalence and its change of coordinates. -/
+theorem coordinateDegree_equiv {F G : Type} [CommRing F] [CommRing G] (e : F ≃+* G)
+    {n degree : Nat} (f : (Fin n → F) → F) (g : (Fin n → G) → G)
+    (h : ∀ point,e (f point) = g (fun i => e (point i))) (hf : CoordinateDegree f degree) :
+    CoordinateDegree g degree := by
+  intro i point
+  let source : Fin n → F := fun j => e.symm (point j)
+  obtain ⟨P,hP,heval⟩ := hf i source
+  refine ⟨P.map e.toRingHom,Polynomial.degree_map_le.trans hP,?_⟩
+  intro s
+  obtain ⟨r,rfl⟩ := e.surjective s
+  calc
+    Polynomial.eval (e r) (P.map e.toRingHom) = e (P.eval r) := Polynomial.eval_map_apply e.toRingHom r
+    _ = e (f (Function.update source i r)) := congrArg e (heval r)
+    _ = g (fun j => e (Function.update source i r j)) := h _
+    _ = g (Function.update point i (e r)) := by
+      apply congrArg g
+      funext j
+      by_cases hj : j = i
+      · subst j
+        simp only [Function.update_self]
+      · simp only [Function.update_of_ne hj,source,e.apply_symm_apply]
+
 /-- The unique honest first polynomial transports by a ring equivalence. -/
 theorem firstHonestPolynomial_equiv {F G : Type} [CommRing F] [CommRing G]
     [IsDomain G] [Fintype G] (e : F ≃+* G) {n degree : Nat}
