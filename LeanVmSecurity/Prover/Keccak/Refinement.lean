@@ -9,6 +9,7 @@ public import LeanVmSecurity.Prover.Keccak.RmfeProofs
 public import LeanVmSecurity.Prover.Keccak.PackedProofs
 public import LeanVmSecurity.Prover.Keccak.Honest
 public import LeanVmSecurity.Prover.Stack
+public import LeanVmSecurity.Instance.Bits
 import Init.Data.Array.Monadic
 import Mathlib.Data.List.Induction
 
@@ -840,5 +841,70 @@ def nativeTranscript (writer : Writer) (w : SlicedWitness) (committed : Array UI
     (batchPoint output : Array W) : Gkr.Transcript E (w.nLog-4) :=
   (prove writer w committed batchPoint output).toProtocol (w.nLog-4)
     (prove_layers_size writer w committed batchPoint output)
+
+/-- The sliced native bit is the committed field word's polynomial-basis coordinate. -/
+theorem sliceBit_wordBits (word : UInt64) (bit : Fin 64) :
+    sliceBit word bit = LeanVmSecurity.Instance.wordBits (Word.toField ⟨word⟩) bit := by
+  simp only [sliceBit,LeanVmSecurity.Instance.wordBits,Word.toField,BF64.toBitVec_ofBitVec]
+  rw [BitVec.getLsbD_eq_getElem (h := bit.isLt)]
+  rfl
+
+/-- Recombining all sliced native bits gives the exact native word in the protocol field. -/
+theorem lane_toField (word : UInt64) :
+    (lane word).toField = LeanVmSecurity.Keccak.Gkr.laneValue
+      (LeanVmSecurity.Field.ofK LeanVmSecurity.Field.g) (sliceBit word) := by
+  have h := LeanVmSecurity.Instance.wordBits_laneValue (Word.toField ⟨word⟩)
+  have hb : sliceBit word = LeanVmSecurity.Instance.wordBits (Word.toField ⟨word⟩) :=
+    funext fun bit => sliceBit_wordBits word bit
+  rw [hb,h]
+  rfl
+
+/-- Folding committed words at an external point is the exact weighted native word sum. -/
+theorem outputWords_get (committed : Array UInt64) (n : Nat) (point : Array W)
+    (slot : Nat) (hs : slot < committed.size/n) :
+    (outputWords committed n point)[slot]! =
+      ∑ b ∈ Finset.range n, WordExt3.mulScalar (eqTable point)[b]! ⟨committed[slot*n+b]!⟩ := by
+  rw [getElem!_pos _ slot (by simpa only [outputWords,Array.size_ofFn] using hs)]
+  simp only [outputWords,Array.getElem_ofFn,Std.Legacy.Range.forIn_eq_forIn_range',
+    List.forIn_pure_yield_eq_foldl,pure_bind,Id.run_pure]
+  simp only [Std.Legacy.Range.size,Nat.sub_zero,Nat.add_sub_cancel,Nat.div_one,← List.range_eq_range']
+  let term (b : Nat) := WordExt3.mulScalar (eqTable point)[b]! ⟨committed[slot*n+b]!⟩
+  have hfold (xs : List Nat) (a : W) :
+      xs.foldl (fun acc b => acc+term b) a = a+(xs.map term).sum := by
+    induction xs generalizing a with
+    | nil => simp only [List.foldl_nil,List.map_nil,List.sum_nil,add_zero]
+    | cons b xs ih => rw [List.foldl_cons,ih,List.map_cons,List.sum_cons,add_assoc]
+  rw [hfold,zero_add]
+  have hsum (n : Nat) : ((List.range n).map term).sum = ∑ b ∈ Finset.range n, term b := by
+    induction n with
+    | zero => rfl
+    | succ n ih =>
+      rw [List.range_succ,List.map_append,List.sum_append,List.map_singleton,
+        List.sum_singleton,ih,Finset.sum_range_succ]
+  exact hsum n
+/-- Native committed-word folding equals the protocol multilinear word opening. -/
+theorem outputWords_toField (committed : Array UInt64) (point : Array W)
+    (slot : Nat) (hs : slot < committed.size/(2^point.size)) :
+    ((outputWords committed (2^point.size) point)[slot]!).toField =
+      LeanVmSecurity.Keccak.Gkr.mle
+        (fun b : Fin (2^point.size) => LeanVmSecurity.Keccak.Gkr.laneValue
+          (LeanVmSecurity.Field.ofK LeanVmSecurity.Field.g)
+          (sliceBit committed[slot*2^point.size+b.val]!))
+        (fun i : Fin point.size => point[i.val]!.toField) := by
+  rw [outputWords_get committed _ point slot hs]
+  change WordExt3.ringEquiv (∑ b ∈ Finset.range (2^point.size),
+    WordExt3.mulScalar (eqTable point)[b]! ⟨committed[slot*2^point.size+b]!⟩) = _
+  rw [map_sum]
+  rw [← Fin.sum_univ_eq_sum_range]
+  unfold LeanVmSecurity.Keccak.Gkr.mle
+  apply Finset.sum_congr rfl
+  intro b _
+  change (WordExt3.mulScalar (eqTable point)[b.val]! ⟨committed[slot*2^point.size+b.val]!⟩).toField = _
+  rw [WordExt3.toField_mulScalar,eqTable_get_toField point b.val b.isLt]
+  dsimp only
+  rw [← lane_toField]
+  rw [Algebra.smul_def]
+  exact mul_comm _ _
+
 
 end LeanVmSecurity.Prover.Keccak

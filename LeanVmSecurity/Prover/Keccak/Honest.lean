@@ -245,4 +245,19 @@ theorem honestInputRounds_complete {F : Type} [CommRing F] [CharP F 2] {p : Nat}
         inputSummand q t t.openings.inputPoint :=
   honestCompressedRounds_residual _ _ _
 
+/-- Evaluation identifies bounded-degree honest compressed-round polynomials over a sufficiently large field. -/
+theorem firstHonestPolynomial_eq {F : Type} [CommRing F] [IsDomain F] [Fintype F]
+    {n degree : Nat} (f : (Fin (n+1) → F) → F) (hf : CoordinateDegree f degree)
+    (hcard : degree < Fintype.card F) (P : F⦃≤ degree⦄[X])
+    (heval : ∀ r, P.val.eval r = booleanSum (fun rest => f (Fin.cons r rest))) :
+    firstHonestPolynomial f hf = P := by
+  apply Subtype.ext
+  apply Polynomial.eq_of_natDegree_lt_card_of_eval_eq _ _ Function.injective_id
+  · intro r
+    exact (firstHonestPolynomial_eval f hf r).trans (heval r).symm
+  · apply lt_of_le_of_lt _ hcard
+    apply max_le
+    · exact natDegree_le_of_degree_le (mem_degreeLE.mp (firstHonestPolynomial f hf).property)
+    · exact natDegree_le_of_degree_le (mem_degreeLE.mp P.property)
+
 end LeanVmSecurity.Prover.Keccak

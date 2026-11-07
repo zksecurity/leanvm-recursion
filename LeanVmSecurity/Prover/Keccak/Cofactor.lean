@@ -196,4 +196,19 @@ theorem honestPackRounds_complete {F : Type} [CommRing F] [CharP F 2] {p : Nat}
     (fun r => MvPolynomial.eval r (packCofactorPolynomial q d c s))
     (coordinateDegree_eval _ (packCofactorPolynomial_degree q d c s)) c.point point
 
+/-- Evaluation identifies bounded-degree honest cofactor messages over a sufficiently large field. -/
+theorem honestCofactorPolynomial_eq {F : Type} [CommRing F] [IsDomain F] [Fintype F]
+    {n : Nat} (f : (Fin (n+1) → F) → F) (hf : CoordinateDegree f 2) (point : Fin n → F)
+    (hcard : 2 < Fintype.card F) (P : F⦃≤ 2⦄[X])
+    (heval : ∀ r, P.val.eval r = booleanSum (fun rest => eqEval point rest*f (Fin.cons r rest))) :
+    honestCofactorPolynomial f hf point = P := by
+  apply Subtype.ext
+  apply Polynomial.eq_of_natDegree_lt_card_of_eval_eq _ _ Function.injective_id
+  · intro r
+    exact (honestCofactorPolynomial_eval f hf point r).trans (heval r).symm
+  · apply lt_of_le_of_lt _ hcard
+    apply max_le
+    · exact natDegree_le_of_degree_le (mem_degreeLE.mp (honestCofactorPolynomial f hf point).property)
+    · exact natDegree_le_of_degree_le (mem_degreeLE.mp P.property)
+
 end LeanVmSecurity.Prover.Keccak

@@ -275,4 +275,85 @@ theorem specificationTranscript_complete {F : Type} [CommRing F] [CharP F 2] {p 
       TerminalRelation x q (specificationTranscript x output q r) :=
   (specificationTranscript_honest x output q r).complete relation
 
+/-- Component equality determines an opening transcript. -/
+private theorem opening_ext {F : Type} {a b : OpeningTranscript F}
+    (h0 : a.outputPolys=b.outputPolys) (h1 : a.outputPoint=b.outputPoint)
+    (h2 : a.outputValue=b.outputValue) (h3 : a.inputPolys=b.inputPolys)
+    (h4 : a.inputPoint=b.inputPoint) (h5 : a.slices=b.slices) : a=b := by
+  cases a; cases b
+  cases h0; cases h1; cases h2; cases h3; cases h4; cases h5
+  rfl
+
+/-- Component equality determines a complete transcript. -/
+private theorem transcript_ext {F : Type} {p : Nat} {a b : Transcript F p}
+    (h0 : a.instancePoint=b.instancePoint) (h1 : a.segment=b.segment)
+    (h2 : a.lanePoint=b.lanePoint) (h3 : a.middleValue=b.middleValue)
+    (h4 : a.layers=b.layers) (h5 : a.openings=b.openings) : a=b := by
+  cases a; cases b
+  cases h0; cases h1; cases h2; cases h3; cases h4; cases h5
+  rfl
+
+/-- The verifier challenges retained by a complete transcript. -/
+def Challenges.ofTranscript {F : Type} {p : Nat} (t : Transcript F p) : Challenges F p := {
+  instancePoint := t.instancePoint, segment := t.segment, lanes := t.lanePoint
+  products := fun d => (t.layers d).point
+  packs := fun d => (t.layers d).packPoint
+  positions := fun d => (t.layers d).positionPoint
+  betas := fun d => (t.layers d).beta
+  word := t.openings.outputPoint, input := t.openings.inputPoint }
+
+/-- Honest messages uniquely determine the complete specification transcript at its retained challenges. -/
+theorem SpecificationHonest.eq_specificationTranscript {F : Type} [CommRing F] [CharP F 2] {p : Nat}
+    {x : F} {output : Fin (2^(p+4)) → Fin 25 → F} {q : Witness p} {t : Transcript F p}
+    (honest : SpecificationHonest x output q t) :
+    t = specificationTranscript x output q (Challenges.ofTranscript t) := by
+  let spec := specificationTranscript x output q (Challenges.ofTranscript t)
+  have hm : spec.middleValue = t.middleValue := honest.middle.symm
+  have hf : firstClaim x output spec = firstClaim x output t := by
+    unfold firstClaim
+    rw [hm]
+    rfl
+  have hl : ∀ n (hn : n < 12), spec.layers ⟨n,hn⟩ = t.layers ⟨n,hn⟩ := by
+    intro n
+    induction n using Nat.strong_induction_on with
+    | h n ih =>
+      intro hn
+      let d : Fin 12 := ⟨n,hn⟩
+      have hc : claimAt x output spec d.castSucc = claimAt x output t d.castSucc := by
+        unfold claimAt
+        split
+        · exact hf
+        · rename_i hne
+          dsimp only [d,Fin.val_castSucc]
+          exact congrArg nextClaim (ih (n-1) (by dsimp only [d,Fin.val_castSucc] at hne; omega) (by omega))
+      calc
+        spec.layers d = honestLayer q d (claimAt x output spec d.castSucc)
+            (t.layers d).point (t.layers d).packPoint (t.layers d).positionPoint (t.layers d).beta :=
+          by simpa only [spec,specificationTranscript,specificationLayers_point,
+            specificationLayers_packPoint,specificationLayers_positionPoint,specificationLayers_beta,
+            Challenges.ofTranscript] using
+              specificationLayers_claimAt x output q (Challenges.ofTranscript t) spec rfl d
+        _ = honestLayer q d (claimAt x output t d.castSucc)
+            (t.layers d).point (t.layers d).packPoint (t.layers d).positionPoint (t.layers d).beta := by rw [hc]
+        _ = t.layers d := (honest.layers d).symm
+  have hL : spec.layers = t.layers := funext fun d => hl d.val d.isLt
+  have hw : honestWordRounds x q spec = honestWordRounds x q t := rfl
+  have hi : honestInputRounds q spec = honestInputRounds q t := by
+    unfold honestInputRounds
+    congr 1
+    funext r
+    unfold inputSummand
+    rw [hL]
+  have ho : spec.openings = t.openings := by
+    apply opening_ext
+    · exact hw.trans honest.word.symm
+    · rfl
+    · exact honest.wordValue.symm
+    · exact hi.trans honest.input.symm
+    · rfl
+    · funext z
+      rw [honest.slices,← hL]
+      rfl
+  exact (transcript_ext (a := spec) (b := t) rfl rfl rfl hm hL ho).symm
+
 end LeanVmSecurity.Prover.Keccak

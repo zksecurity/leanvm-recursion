@@ -154,3 +154,5 @@ The position kernel accumulates only transmitted coefficients 0, 2 and 3, using 
 | Beta batching | 224,965,103 | 225,004,731 |
 | Openings | 403,380,287 | 807,321,881 |
 | Total | 4,438,136,629 | 11,072,500,627 |
+
+`honestCofactorPolynomial_eq` and `firstHonestPolynomial_eq` identify bounded-degree honest polynomials from their evaluations. `SpecificationHonest.eq_specificationTranscript` identifies an entire honest transcript with `specificationTranscript` at its retained challenges, including the recursively propagated layer claims and both openings. `prove_layers_size` supplies the actual production prover's twelve-layer shape to `nativeTranscript`. `sliceBit_wordBits`, `lane_toField`, `outputWords_get` and `outputWords_toField` connect native committed-word folding to the protocol's multilinear word opening. The native product/tensor invariants, complete layer propagation, and quadratic-opening message refinements are still required to establish native honesty and transfer completeness.
