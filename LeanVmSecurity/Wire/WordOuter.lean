@@ -121,6 +121,78 @@ def busOutputShared (prog : Semantics.Program) (layout : Layout)
 @[csimp] theorem busOutput_shared : Wire.busOutput = busOutputShared := by
   funext prog layout path
   rfl
+/-- Evaluate a terminal row using prepared source order and one shared bus depth. -/
+def rowValueSources (prog : Semantics.Program) (layout : Layout) (bus : Bus.Output) (xi : E)
+    (depth : Nat) (sources : Fin 3 → List Source) (t : Fin 6) (values : Nat → E) : E :=
+  (∑ i : Fin (opcodeOperations (tableOpcode t)).constraints.length,
+    xi ^ (constraintOffsetExec t + i.val) * rowEval t values (opcodeOperations (tableOpcode t)).constraints[i]) +
+    ∑ side : Fin 3, xi ^ (constraintCountExec + side.val) *
+      (Bus.sumBlocksWord depth prog layout bus.point (fun source => match source with
+        | .table j _ | .count j _ => if j = t then Bus.form bus.alpha bus.beta source values else 0
+        | _ => 0) (sources side) 0).toField
+/-- Prepared public source metadata retains the terminal row formula exactly. -/
+theorem rowValueSources_eq (prog : Semantics.Program) (layout : Layout) (bus : Bus.Output) (xi : E)
+    (t : Fin 6) (values : Nat → E) :
+    rowValueSources prog layout bus xi (layout.busDepth prog) (sortedSources layout prog) t values =
+      TableSumcheck.rowValueExec prog layout bus xi t values := by
+  simp only [rowValueSources, TableSumcheck.rowValueExec, Bus.sumBlocksWord_eq,
+    Bus.sumBlocksAt_eq, Bus.tableForm]
+  rfl
+/-- Share all three public source lists and the bus depth across the six terminal table rows. -/
+def tableFormulaSources (prog : Semantics.Program) (layout : Layout) (bus : Bus.Output) (xi : E)
+    (point : List E) (values : TableSumcheck.Values) : E :=
+  let sources := Vector.ofFn (sortedSources layout prog)
+  let depth := layout.busDepth prog
+  ∑ t : Fin 6, TableSumcheck.tableWeight layout bus t point *
+    rowValueSources prog layout bus xi depth (fun side => sources[side]) t (TableSumcheck.valuesAt values t)
+/-- Shared source preparation preserves the complete terminal table equation. -/
+theorem tableFormulaSources_eq (prog : Semantics.Program) (layout : Layout) (bus : Bus.Output) (xi : E)
+    (point : List E) (values : TableSumcheck.Values) :
+    tableFormulaSources prog layout bus xi point values = TableSumcheck.formula prog layout bus xi point values := by
+  simp only [tableFormulaSources, Fin.getElem_fin, Vector.getElem_ofFn, Fin.eta, rowValueSources_eq,
+    ← TableSumcheck.rowValue_code, TableSumcheck.formula]
+
+/-- Parse table rounds with a prepared public source metadata. -/
+def tableRoundsSources (prog : Semantics.Program) (layout : Layout) (bus : Bus.Output) (xi : E) :
+    (n : Nat) → List E → E → Bool → (TableSumcheck.roundsProtocol n).tree.ExecutionPath →
+      Option TableSumcheck.Output
+  | 0, point, current, active, path => some
+    ⟨bus, TableSumcheck.finalClaims layout point.reverse path.1,
+      active && decide (tableFormulaSources prog layout bus xi point.reverse path.1 = current)⟩
+  | n+1, point, current, active, path => match path with
+    | ⟨_, none, _⟩ => none
+    | ⟨message, some r, rest⟩ => tableRoundsSources prog layout bus xi n (point ++ [r])
+      (TableSumcheck.messageOps.evaluate current message r)
+      (active && TableSumcheck.messageOps.accept current message) rest
+
+/-- Prepared terminal evaluation preserves every sumcheck round and abort branch. -/
+theorem tableRoundsSources_eq (prog : Semantics.Program) (layout : Layout) (bus : Bus.Output) (xi : E)
+    (n : Nat) (point : List E) (current : E) (active : Bool)
+    (path : (TableSumcheck.roundsProtocol n).tree.ExecutionPath) :
+    tableRoundsSources prog layout bus xi n point current active path =
+      TableSumcheck.roundsOutput prog layout bus xi n point current active path := by
+  induction n generalizing point current active with
+  | zero => simp only [tableRoundsSources.eq_1, TableSumcheck.roundsOutput.eq_1, tableFormulaSources_eq]
+  | succ n ih =>
+    rcases path with ⟨message, challenge, rest⟩
+    cases challenge with
+    | none => rfl
+    | some r => exact ih _ _ _ _
+
+/-- Parse the table endpoint with shared public source metadata. -/
+def tableOutputSources {prog : Semantics.Program} {layout : Layout} (bus : Option Bus.Output)
+    (path : (TableSumcheck.protocol layout).tree.ExecutionPath) : Compose.TableOutput :=
+  match bus with
+  | none => none
+  | some bus => tableRoundsSources prog layout bus path.1 layout.maxHeight []
+      (TableSumcheck.target bus path.1) bus.active path.2
+
+/-- The native table parser preserves its exact specification endpoint. -/
+@[csimp] theorem tableOutput_sources : @Wire.tableOutput = @tableOutputSources := by
+  funext prog layout bus path
+  cases bus with
+  | none => rfl
+  | some bus => exact (tableRoundsSources_eq prog layout bus _ _ _ _ _ _).symm
 /-- Compute the outer endpoint with prepared public bytecode-column evaluation. -/
 def outerOutputShared (prog : Semantics.Program) (layout : Layout) (p : Nat)
     (path : (Compose.outerProtocol prog layout p).tree.ExecutionPath) : Compose.OuterOutput p :=

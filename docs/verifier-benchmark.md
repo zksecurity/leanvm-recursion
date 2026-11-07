@@ -840,3 +840,32 @@ WordGkr.rowWords_eq and layersWords_eq prove that the monomorphic transpose loop
 | Fibonacci / bad GKR root | 271,877,284 | 2,729,148 | 99.62× | 27.611 | 0.332 |
 
 GKR instructions fall by 11.3% on both fixtures, saving about 29.8 million instructions per honest proof. Whole-verifier honest instruction ratios are 6.86× / 7.40× Rust. Diagnostic load was `[3.77197265625, 6.16162109375, 7.94921875]` before SET and `[3.7099609375, 6.10888671875, 7.92236328125]` after Fibonacci; full-profile peak RSS was 77,208 / 85,940 KiB. Raw evidence is retained under `word-rows`. Byte-identity and malformed-proof regressions, the full test suite, axiom audit and ratcheted instruction gate pass. The approximately 5× target remains unmet.
+
+## Shared terminal table source metadata
+
+WordOuter.tableFormulaSources_eq and tableRoundsSources_eq prove that preparing the three public source lists and bus depth once preserves every terminal table equation, round and abort branch. The native outer wrapper uses this certified endpoint.
+
+| Diagnostic phase | SET instructions | Fibonacci instructions | SET ms | Fibonacci ms |
+| --- | ---: | ---: | ---: | ---: |
+| parse | 92,269,675 | 95,266,347 | 10.771 | 9.661 |
+| replay-and-grinding | 146,509,641 | 173,873,829 | 15.359 | 17.461 |
+| opened-path | 7,816,130 | 7,967,205 | 0.890 | 0.883 |
+| merkle | 104,493,809 | 108,928,982 | 9.730 | 10.244 |
+| outer | 112,407,155 | 198,802,130 | 11.649 | 20.009 |
+| gkr | 235,048,335 | 234,980,199 | 22.066 | 21.060 |
+| claim-ring-weight | 13,541,927 | 14,465,862 | 1.666 | 1.782 |
+| claim-ring-target | 26,304,389 | 26,250,135 | 2.421 | 2.323 |
+| claim-physical | 11,427,621 | 11,866,922 | 1.230 | 1.321 |
+| claim-word | 235,810 | 300,905 | 0.092 | 0.101 |
+| whir | 203,395,844 | 206,201,310 | 22.576 | 23.476 |
+
+| Fixture / decision | Lean instructions | Rust instructions | Ratio | Lean ms | Rust ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| SET / honest | 1,001,283,639 | 146,983,054 | 6.81× | 107.763 | 12.081 |
+| SET / bad Merkle sibling | 997,421,382 | 124,644,859 | 8.00× | 101.910 | 9.557 |
+| SET / bad GKR root | 241,201,474 | 2,662,887 | 90.58× | 30.215 | 0.365 |
+| Fibonacci / honest | 1,127,157,403 | 153,471,618 | 7.34× | 117.552 | 13.179 |
+| Fibonacci / bad Merkle sibling | 1,122,847,346 | 130,989,943 | 8.57× | 120.226 | 10.262 |
+| Fibonacci / bad GKR root | 271,877,619 | 2,729,149 | 99.62× | 30.064 | 0.419 |
+
+Outer verification saves 6.9 million SET instructions and 8.1 million Fibonacci instructions. Honest whole-verifier instruction ratios are 6.81× / 7.34× Rust. Diagnostic load was `[5.05712890625, 5.3720703125, 7.076171875]` before SET and `[5.05224609375, 5.36572265625, 7.06494140625]` after Fibonacci; full-profile peak RSS was 76,708 / 80,504 KiB. Raw evidence is retained under `table-sources`. Byte-identity and malformed-proof regressions, the full test suite, axiom audit and ratcheted instruction gate pass. The approximately 5× target remains unmet.
