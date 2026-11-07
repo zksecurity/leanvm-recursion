@@ -30,6 +30,7 @@ public import LeanVmSecurity.Prover.Keccak.TensorRmfe
 public import LeanVmSecurity.Prover.Keccak.WeightMapProofs
 public import LeanVmSecurity.Prover.Keccak.BinaryValues
 public import LeanVmSecurity.Prover.Keccak.NativeTensorContraction
+public import LeanVmSecurity.Prover.Keccak.NativeEarlyRounds
 public import LeanVmSecurity.Prover.Keccak.QuadraticTrace
 public import LeanVmSecurity.Prover.Keccak.Completeness
 public import LeanVmSecurity.Prover.WitnessCompleteness
