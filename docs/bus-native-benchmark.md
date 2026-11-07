@@ -450,3 +450,18 @@ Equality-table halves of at least 4,096 entries share one prepared challenge map
 The GKR equality kernel uses 192,369,772 instructions, down from 312,793,642 in the shared-equality replay; the table equality kernel uses 74,136,599, down from 116,852,729. The remaining dominant messages cost 5,539,165,406 instructions in GKR and 805,224,363 in table summands. Fingerprint evaluation and table joining also remain material. The five-times instruction target is unmet.
 
 `TableRefinement.TableRestriction` records each compact factor column as the original joined source restricted on the sampled high suffix. `groupedJoin_restricts` establishes it from production packing; `tableRestriction_bindHigh` preserves it through one production prepared fold; `tableRestriction_folds` handles an entire descending challenge sequence; and `tableRestriction_terminal` identifies the final packed factors with their full source-column MLEs. These contracts are part of the library and bus-namespace axiom audit. The executable late-join schedule and running-claim invariant still require connection to these column contracts.
+
+## Executable late-join column and weight invariants
+
+`TableRoundState` exposes the production descending schedule, including joins, packed columns, scalar weights, cubic claim updates and writer state. `lateTable_step` proves a waiting table joins at its exact height and every later prepared fold preserves its original factor columns. `tableRoundStep_restricts` and `tableRounds_restricts` carry that invariant through the actual executable schedule; `tableRounds_complete_columns` starts from the production initial state and proves every positive-height terminal factor evaluation. `tableRoundStep_weights` and `tableRounds_complete_weights` prove that each active table accumulates equality factors, each waiting table accumulates unused high challenges, and the waiting-debt multiplier is the exact product of the sampled high suffix.
+
+The [single-worker report](../bench/bus-table-state.json) retains complete fixture bytes and three interleaved repetitions. Exposing the schedule adds 0.06% constraint instructions at N=1,000 and 0.01% at N=50,000; bus and GKR kernels are unchanged within counter variation. The full library, native tests and bus namespace axiom audit pass with warnings treated as errors. The scalar running claim, identification of the emitted messages with the retained honest-message strategy, and end-to-end completeness remain open, as does the five-times performance target.
+
+| Workload | Span | Lean instructions | Rust instructions | Ratio |
+| --- | --- | ---: | ---: | ---: |
+| N=1,000 | Prove bus | 2,915,965,585 | 94,153,828 | 30.97× |
+| N=1,000 | Bus GKR | 1,971,773,816 | 50,676,878 | 38.91× |
+| N=1,000 | Prove constraints | 204,175,061 | 8,221,225 | 24.84× |
+| N=50,000 | Prove bus | 13,787,662,122 | 556,376,401 | 24.78× |
+| N=50,000 | Bus GKR | 8,345,109,111 | 279,600,975 | 29.85× |
+| N=50,000 | Prove constraints | 2,627,567,543 | 124,268,799 | 21.14× |

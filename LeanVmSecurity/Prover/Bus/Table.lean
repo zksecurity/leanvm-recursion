@@ -72,52 +72,107 @@ structure TableResult where
   /-- The sampled constraint-and-bus batching challenge. -/
   xi : Scalar
 
+/-- Retained packed columns at a descending table-sumcheck round boundary. -/
+structure TableRoundState where
+  /-- Factor columns, materialized only after their table joins. -/
+  tables : Vector (Option PackedColumns) 6
+  /-- Processed equality factors and unused-coordinate monomials. -/
+  weights : Vector Scalar 6
+  /-- Low-variable-first challenges, with unsampled coordinates zero. -/
+  point : Array Scalar
+  /-- Current compressed-sumcheck claim. -/
+  claim : Scalar
+  /-- Product of every sampled high coordinate. -/
+  waitingWeight : Scalar
+  /-- Transcript after the sampled high coordinates. -/
+  writer : Writer
+
+/-- A waiting table materializes its factor columns at its first active round. -/
+def joinTable (form : Grouped) (rows : Array (Array BF64.Word)) (height remaining : Nat)
+    (state : Option PackedColumns) : Except String (Option PackedColumns) := do
+  if remaining < height then
+    let packed ← match state with
+      | some packed => pure packed
+      | none => PackedColumns.ofRows form.width (form.join rows)
+    return some packed
+  else return state
+
+/-- Prepare the six active table states in production table order. -/
+def joinTables {prog : Semantics.Program} (input : Input prog) (forms : Vector Grouped 6)
+    (remaining : Nat) (tables : Vector (Option PackedColumns) 6) :
+    Except String (Vector (Option PackedColumns) 6) :=
+  (Vector.ofFn fun t : Fin 6 =>
+    joinTable forms[t] input.rows[t] (input.layout.height t) remaining tables[t]).mapM id
+
+/-- Accumulate the active tables' selected quadratic endpoints and slopes. -/
+def tableCoefficients {prog : Semantics.Program} (input : Input prog) (forms : Vector Grouped 6)
+    (remaining : Nat) (tables : Vector (Option PackedColumns) 6) (weights : Vector Scalar 6)
+    (equality : ScalarBuffer) (atOne : Bool) : Except String (Vector Scalar 2) := do
+  let mut p := #v[zero, zero]
+  for t in List.finRange 6 do
+    if remaining < input.layout.height t then
+      let some rows := tables[t] | throw "active table is missing its packed columns"
+      let coefficients := rows.endpointRound (forms[t]).groups.size.toUSize equality atOne
+      p := Vector.ofFn fun c => add p[c] (mul weights[t] coefficients[c])
+  return p
+
+/-- Restrict an active table at the shared challenge while retaining waiting tables. -/
+def bindTable (height remaining : Nat) (shared : CompStark.Sumcheck.Prepared)
+    (state : Option PackedColumns) : Except String (Option PackedColumns) := do
+  if remaining < height then
+    let some rows := state | throw "active table is missing its packed columns"
+    return some (rows.bindHigh shared)
+  else return state
+
+/-- Restrict all six table states using a single prepared round challenge. -/
+def bindTables {prog : Semantics.Program} (input : Input prog) (remaining : Nat)
+    (shared : CompStark.Sumcheck.Prepared) (tables : Vector (Option PackedColumns) 6) :
+    Except String (Vector (Option PackedColumns) 6) :=
+  (Vector.ofFn fun t : Fin 6 => bindTable (input.layout.height t) remaining shared tables[t]).mapM id
+
+/-- Execute one descending table round, including late joins and the claim-aware cubic update. -/
+def tableRoundStep {prog : Semantics.Program} (input : Input prog) (bus : Result)
+    (forms : Vector Grouped 6) (sigmas : Vector Scalar 6) (remaining : Nat) (state : TableRoundState) :
+    Except String TableRoundState := do
+  let equality ← ScalarBuffer.ofArray (equalityTable (bus.gkr.point.extract 0 remaining))
+  let z := bus.gkr.point[remaining]!
+  let waiting := mul state.waitingWeight ((List.finRange 6).foldl (fun acc t =>
+    if input.layout.height t ≤ remaining then add acc sigmas[t] else acc) zero)
+  let joined ← joinTables input forms remaining state.tables
+  let p ← tableCoefficients input forms remaining joined state.weights equality (equal z zero)
+  let coeffs := endpointCubic z state.claim waiting p[0] p[1]
+  let (r, sampled) := (state.writer.writeAll coeffs.toArray).sample
+  let shared := CompStark.Sumcheck.prepare r
+  let tables ← bindTables input remaining shared joined
+  let weights := Vector.ofFn fun t : Fin 6 =>
+    mul state.weights[t] (if remaining < input.layout.height t then add (add one z) r else r)
+  return ⟨tables, weights, state.point.set! remaining r,
+    evaluateCubic state.claim coeffs r, mul state.waitingWeight r, sampled⟩
+
+/-- Descend all table coordinates in highest-variable-first order. -/
+def tableRounds {prog : Semantics.Program} (input : Input prog) (bus : Result)
+    (forms : Vector Grouped 6) (sigmas : Vector Scalar 6) :
+    Nat → TableRoundState → Except String TableRoundState
+  | 0, state => .ok state
+  | count + 1, state => do
+    let next ← tableRoundStep input bus forms sigmas count state
+    tableRounds input bus forms sigmas count next
+
 /-- Run the six tables' shared sumcheck; waiting tables join only at their first active round. -/
 def proveTables (prog : Semantics.Program) (input : Input prog) (bus : Result) (writer : Writer) :
     Except String (TableResult × Writer) := do
   let (xi, sampled) := writer.sample
-  let mut writer := sampled
   let forms := (tableForms bus xi).map Grouped.ofForm
   let pows := powers xi (constraintCountExec + 3)
   let sigmas : Vector Scalar 6 := Vector.ofFn fun t =>
     (List.finRange 3).foldl (fun acc side =>
       add acc (mul pows[constraintCountExec + side.val]! (bus.sigmas[side])[t])) zero
-  let mut claim := sum sigmas.toArray
-  let mut waitingWeight := one
   let n := (List.ofFn input.layout.height).foldl max 0
-  let mut states : Vector (Option PackedColumns) 6 := Vector.replicate 6 none
-  let mut weights : Vector Scalar 6 := Vector.replicate 6 one
-  let mut point := Array.replicate n zero
-  for j in [:n] do
-    let m := n - 1 - j
-    let equality ← ScalarBuffer.ofArray (equalityTable (bus.gkr.point.extract 0 m))
-    let z := bus.gkr.point[m]!
-    let atOne := equal z zero
-    let waiting := mul waitingWeight ((List.finRange 6).foldl (fun acc t =>
-      if input.layout.height t ≤ m then add acc sigmas[t] else acc) zero)
-    let mut p := #v[zero, zero]
-    for t in List.finRange 6 do
-      if m < input.layout.height t then
-        let rows ← match states[t] with
-          | some rows => pure rows
-          | none => PackedColumns.ofRows (forms[t]).width ((forms[t]).join input.rows[t])
-        states := states.set t (some rows)
-        let coefficients := rows.endpointRound (forms[t]).groups.size.toUSize equality atOne
-        p := Vector.ofFn fun c => add p[c] (mul weights[t] coefficients[c])
-    let coeffs := endpointCubic z claim waiting p[0] p[1]
-    writer := writer.writeAll coeffs.toArray
-    let (r, sampled) := writer.sample
-    writer := sampled
-    point := point.set! m r
-    claim := evaluateCubic claim coeffs r
-    waitingWeight := mul waitingWeight r
-    let shared := CompStark.Sumcheck.prepare r
-    for t in List.finRange 6 do
-      if m < input.layout.height t then
-        weights := weights.set t (mul weights[t] (add (add one bus.gkr.point[m]!) r))
-        let some rows := states[t] | throw "active table is missing its packed columns"
-        states := states.set t (some (rows.bindHigh shared))
-      else weights := weights.set t (mul weights[t] r)
+  let state ← tableRounds input bus forms sigmas n
+    ⟨Vector.replicate 6 none, Vector.replicate 6 one, Array.replicate n zero,
+      sum sigmas.toArray, one, sampled⟩
+  let point := state.point
+  let mut writer := state.writer
   let preparedPoint := point.map CompStark.Sumcheck.prepare
   let values ← (Vector.ofFn fun t =>
     (Array.ofFn fun c : Fin (tableValueWidth t) =>

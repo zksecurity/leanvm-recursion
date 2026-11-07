@@ -354,7 +354,7 @@ private theorem listMapM_coordinates {α β : Type} (f : α → Except String β
 
 
 /-- Successful vector mapping executes the effect at every original coordinate. -/
-private theorem vectorMapM_coordinates {α β : Type} {n : Nat} (f : α → Except String β)
+theorem vectorMapM_coordinates {α β : Type} {n : Nat} (f : α → Except String β)
     (xs : Vector α n) (ys : Vector β n) (success : xs.mapM f = .ok ys) (i : Fin n) :
     f xs[i] = .ok ys[i] := by
   have arrays : xs.toArray.mapM f = .ok ys.toArray := by
