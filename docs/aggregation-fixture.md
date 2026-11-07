@@ -8,9 +8,9 @@ Each node contains the exact fixed-integer bincode VM proof (`proof.bin`), compl
 
 Regenerate with `python3 tests/rust/generate-aggregation.py /path/to/clean/leanMultisig`. The source checkout must be clean at the pinned revision. The harness adds export-only hooks to a temporary copy of the aggregation module; the dependency crates, including the complete Rust prover, come directly from the unchanged checkout. The source checkout is never edited. Rust phase clocks observe its existing tracing spans. The extra memory-capture execution is outside the prover's phase measurements and inside the aggregate total.
 
-Build with `systemd-run --user --scope -p MemoryMax=12G -- lake build aggregationFixture`, then run `systemd-run --user --scope -p MemoryMax=12G -- .lake/build/bin/aggregationFixture`. It decompresses private memory advice in memory, replays every public ISA instruction in Lean, rebuilds its access counts and physical witness, generates every commitment tree in Lean, compares the complete proof with Rust, and runs the fast verifier with that node's own setup. The memory image is private prover advice. Public input, every executed write and every source transition are checked by replay. The executable prints phase clocks and rejects a mismatch.
+Build with `systemd-run --user --scope -p MemoryMax=12G -- lake build aggregationFixture`, then run `systemd-run --user --scope -p MemoryMax=12G -- .lake/build/bin/aggregationFixture`. It decompresses private memory advice in memory, replays every public ISA instruction in Lean, rebuilds its access counts and physical witness, generates every commitment tree in Lean, compares the complete proof with Rust, and runs `verifyProductionBytes` at that proof's own announcement. `productionFastSetup_setup` certifies the fast runtime setup against the same `Instance.parameters` returned by `paramsOf`; `verifyProductionBytes_acceptance` exposes that successful parameter construction and typed compiled verification. The memory image is private prover advice. Public input, every executed write and every source transition are checked by replay. The executable prints phase clocks and rejects a mismatch.
 
-## Recursion layout boundary
+## Per-node production parameters
 
 The deployed guest allows each node to announce its own memory size, six executed row counts and PCS rate. `verify_sub` reads those announcements from each child and derives that child's layout. The fixture announcements are:
 
@@ -22,7 +22,7 @@ The deployed guest allows each node to announce its own memory size, six execute
 
 `Recursion.Setup` fixes the guest program and production Johnson profile. Each `Recursion.Statement` includes an eight-integer announcement. Each `Recursion.Proof` carries a checked announcement and a body indexed by its derived stack and packing dimensions. `GuestData.children` can contain proofs with different announcements; `verifyDeferred` checks the child's own configuration and requires its announcement to match its statement. `Application.extract` interprets each physical witness using that witness's configuration.
 
-The layout-indexed compiled, recursive and byte-transfer statements contain explicit `sorry` obligations. `aggregationFixture` terminates at its layout diagnostic; its per-node comparisons do not constitute recursive extraction. Integration of the executable fixture with the reviewed layout-indexed statements and a concrete `GuestInterface` is a separate obligation. `LeanVmSecurityTests.Aggregation` checks the exact announcements alongside transport, statement and signature bindings, and `LeanVmSecurityTests.LayoutRecursion` exercises announcement decoding, public caps and differently indexed children.
+The layout-indexed compiled, recursive and byte-transfer reductions are kernel-checked. `aggregationFixture` verifies all three nodes under their own `paramsOf` and finishes with an explicit guest-reader diagnostic. The per-node comparisons do not constitute recursive extraction: a concrete `GuestInterface` must decode children and signatures from the extracted stacks. `LeanVmSecurityTests.Aggregation` checks the exact announcements alongside transport, statement and signature bindings, and `LeanVmSecurityTests.LayoutRecursion` exercises announcement decoding, public caps and differently indexed children.
 
 ## Guest memory decoding obligations
 
@@ -40,27 +40,27 @@ Raw signatures are expanded advice rather than contiguous signature byte arrays.
 
 ## Measured proof differentials
 
-The 2026-11-07 run on server `main` produced byte-identical Rust/Lean proofs for all three nodes: 269,688 bytes for left, 270,712 for right and 329,608 for parent. The Lean prover retained four, four and five private commitment trees respectively, and every Lean-generated proof passed its node's fast verifier. All five raw production signatures passed the ported Lean verifier. The process exited 1 only at the explicit fixed-layout recursion check described above; it did not run `Application.extract` or extract signatures from guest memory.
+The 2026-11-07 run on server `main` produced byte-identical Rust/Lean proofs for all three nodes: 269,688 bytes for left, 270,712 for right and 329,608 for parent. The Lean prover retained four, four and five private commitment trees respectively, and every Lean-generated proof passed its node's fast verifier. All five raw production signatures passed the ported Lean verifier. The executable verifies the heterogeneous announcements and reports the guest reader needed before `Application.extract`; it does not extract signatures from guest memory.
 
 These are single-run wall-clock milliseconds on the shared host, with Rust configured for one prover thread and Lean running under the 12 GiB scope. Rust execution consumes installed hints; Lean replays the public instructions against the supplied final memory advice. The witness-buffer row excludes Lean's separately timed logical-table assembly. Rust PCS includes its nested commitments; the Lean PCS total sums opening claims, Basis, lane rounds and WHIR. An em dash denotes a phase without a separate Rust tracing span.
 
 | Phase | Left Rust | Left Lean | Right Rust | Right Lean | Parent Rust | Parent Lean |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Execution / source replay | 12.47 | 475 | 11.60 | 504 | 82.99 | 1,086 |
-| Witness buffer | 66.47 | 36 | 65.84 | 48 | 185.55 | 366 |
-| Logical tables | — | 57 | — | 90 | — | 568 |
-| Initial commitment | 251.04 | 8,217 | 256.81 | 8,194 | 1,184.22 | 40,766 |
-| Transcript seed | — | 9,676 | — | 11,016 | — | 7,895 |
-| Bus | 326.87 | 4,866 | 285.53 | 5,024 | 1,416.72 | 15,940 |
-| Constraints | 6.74 | 90 | 6.92 | 84 | 239.78 | 3,053 |
-| Keccak reduction | 49.54 | 1,745 | 52.18 | 1,707 | 757.46 | 26,575 |
-| PCS total | 301.00 | 12,654 | 258.68 | 11,889 | 1,310.12 | 85,899 |
-| PCS opening claims | — | 200 | — | 197 | — | 516 |
-| PCS Basis | — | 5,267 | — | 5,491 | — | 59,006 |
-| PCS lane rounds | — | 2,531 | — | 2,562 | — | 10,334 |
-| PCS WHIR | — | 4,656 | — | 3,639 | — | 16,043 |
-| Retained prover total | — | 37,306 | — | 38,004 | — | 180,698 |
+| Execution / source replay | 12.47 | 504 | 11.60 | 412 | 82.99 | 660 |
+| Witness buffer | 66.47 | 45 | 65.84 | 38 | 185.55 | 190 |
+| Logical tables | — | 66 | — | 56 | — | 330 |
+| Initial commitment | 251.04 | 8,830 | 256.81 | 8,363 | 1,184.22 | 33,069 |
+| Transcript seed | — | 11,830 | — | 9,774 | — | 5,397 |
+| Bus | 326.87 | 4,965 | 285.53 | 3,717 | 1,416.72 | 13,258 |
+| Constraints | 6.74 | 85 | 6.92 | 55 | 239.78 | 2,660 |
+| Keccak reduction | 49.54 | 1,630 | 52.18 | 882 | 757.46 | 26,132 |
+| PCS total | 301.00 | 12,898 | 258.68 | 7,366 | 1,310.12 | 69,465 |
+| PCS opening claims | — | 190 | — | 128 | — | 330 |
+| PCS Basis | — | 4,930 | — | 2,624 | — | 49,312 |
+| PCS lane rounds | — | 2,707 | — | 1,800 | — | 7,992 |
+| PCS WHIR | — | 5,071 | — | 2,814 | — | 11,831 |
+| Retained prover total | — | 40,307 | — | 30,213 | — | 150,312 |
 
-Guest decoding took 21,031 ms once. The extra pre-witness layout passes took 90, 79 and 576 ms. Raw-signature checks took 1,822, 1,545 and 718 ms. Fast setup took 12,465, 9,484 and 9,804 ms; fast VM verification took 2,468, 2,454 and 2,342 ms. Rust's broader `EthereumProof::verify` calls took 24.73, 29.21 and 25.99 ms. Those verification entry points have different statement-processing responsibilities and are reported separately from proof generation.
+Guest decoding took 18,410 ms once. The extra pre-witness layout passes took 95, 67 and 342 ms. Raw-signature checks took 1,823, 1,671 and 507 ms. Production verification, including announcement parsing and certified fast setup, took 11,910, 8,379 and 8,624 ms. Rust's broader `EthereumProof::verify` calls took 24.73, 29.21 and 25.99 ms. Those verification entry points have different statement-processing responsibilities and are reported separately from proof generation.
 
-The full library axiom audit permits only `propext`, `Classical.choice` and `Quot.sound`; it rejects the explicit layout-indexed `sorry` obligations. Per-node proof differentials and signature checks are separate from that audit and from establishing the concrete recursive guest interface.
+The full library axiom audit permits only `propext`, `Classical.choice` and `Quot.sound`, including for the layout-indexed reductions and the production fast-setup certificate. Per-node proof differentials and signature checks are separate from that audit and from establishing the concrete recursive guest interface.

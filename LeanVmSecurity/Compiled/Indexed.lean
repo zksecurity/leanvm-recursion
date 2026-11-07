@@ -141,6 +141,134 @@ def NodeBad {S Coins : Type} (family : Family S) (A : Coins → Proof family)
       (nodeAdversary family A X position.1 position.2)
       (X (nodeAdversary family A X position.1 position.2)) c
 
+/-- A coin-selected tree position is among the selected protocol's commitment positions. -/
+theorem position_mem {S Coins : Type} (family : Family S) (A : Coins → Proof family)
+    (c : Coins) (slot : ℕ)
+    (bound : slot < (trees (family.params (A c).1) ⟨PUnit.unit, (A c).2⟩).length)
+    (v : MixedMerkleTree.Knowledge.Position)
+    (member : v ∈ MixedMerkleTree.Knowledge.positions (treeAt family A slot c).height 0 (fun _ => false)) :
+    (slot, v) ∈ positions family A c := by
+  classical
+  have shapes := trees_shapes (family.params (A c).1) ⟨PUnit.unit, (A c).2⟩
+  have lengths := congrArg List.length shapes
+  simp only [List.length_map] at lengths
+  have shapeBound : slot < (treeShapes (family.params (A c).1).schedule
+      (family.params (A c).1).initialRowWords).length := lengths ▸ bound
+  have shape := congrArg (fun xs : List (ℕ × ℕ × ℕ) => xs[slot]?.getD (0, 0, 0)) shapes
+  simp only [List.getElem?_map, List.getElem?_eq_getElem bound,
+    List.getElem?_eq_getElem shapeBound, Option.map_some, Option.getD_some] at shape
+  have height : (treeAt family A slot c).height =
+      ((treeShapes (family.params (A c).1).schedule (family.params (A c).1).initialRowWords)[slot]).1 := by
+    simpa only [treeAt, List.getElem?_eq_getElem bound, Option.getD_some] using congrArg Prod.fst shape
+  apply Finset.mem_image.mpr
+  refine ⟨(⟨slot, shapeBound⟩, v), ?_, rfl⟩
+  apply Finset.mem_biUnion.mpr
+  refine ⟨⟨slot, shapeBound⟩, Finset.mem_univ _, Finset.mem_image.mpr ⟨v, ?_, rfl⟩⟩
+  simpa only [height, Fin.getElem_fin] using member
+
+/-- Without a selected node failure, every verified path operation equals its uniform prediction. -/
+theorem opening_op_eq_prediction {S Coins : Type} (family : Family S) (A : Coins → Proof family)
+    (X : ExtractorMap Coins (List K) Commit.Digest) (c : Coins) (slot : ℕ)
+    (bound : slot < (trees (family.params (A c).1) ⟨PUnit.unit, (A c).2⟩).length)
+    (good : ¬ NodeBad family A X c)
+    (o : MixedMerkleTree.Knowledge.Opening (List K) Commit.Digest)
+    (ho : o ∈ (merkleAdversary family A slot c).2)
+    (verified : o.Verifies Commit.hashLeaf Commit.compress (treeAt family A slot c).height 0
+      (fun _ => false) (merkleAdversary family A slot c).1)
+    (v : MixedMerkleTree.Knowledge.Position)
+    (member : v ∈ MixedMerkleTree.Knowledge.positions (treeAt family A slot c).height 0 (fun _ => false))
+    (q : Commit.Op)
+    (hq : q ∈ o.ops Commit.hashLeaf Commit.compress [] (treeAt family A slot c).height 0 v) :
+    q = X (nodeAdversary family A X slot v) c := by
+  classical
+  induction v using (measure Position.rank).wf.induction generalizing q with
+  | h v ih =>
+    have valid := (MixedMerkleTree.Knowledge.mem_positions _ _ _ v).mp member
+    have onPath : o.index >>> ((treeAt family A slot c).height - v.depth) = v.index := by
+      by_contra different
+      simp only [MixedMerkleTree.Knowledge.Opening.ops, different, ↓reduceIte, List.not_mem_nil] at hq
+    rw [o.ops_eq_singleton Commit.hashLeaf Commit.compress [] _ 0 (fun _ => false) _ verified v valid onPath,
+      List.mem_singleton] at hq
+    subst q
+    have target : Commit.answer (o.opAt Commit.hashLeaf Commit.compress [] (treeAt family A slot c).height 0 v) =
+        (nodeAdversary family A X slot v c).1 := by
+      rw [nodeAdversary]
+      dsimp only
+      cases hp : v.parent 0 (fun _ => false) with
+      | none => exact o.cap_answer Commit.hashLeaf Commit.compress [] _ 0 (fun _ => false) _ verified v valid onPath hp
+      | some pair =>
+        obtain ⟨parent, right⟩ := pair
+        dsimp only
+        have parentMember := MixedMerkleTree.Knowledge.parent_mem_positions _ 0 (fun _ => false) v parent right member hp
+        have parentValid := (MixedMerkleTree.Knowledge.mem_positions _ _ _ parent).mp parentMember
+        have parentPath := o.parent_path _ 0 (fun _ => false) v parent right valid onPath hp
+        have parentOp : o.opAt Commit.hashLeaf Commit.compress [] (treeAt family A slot c).height 0 parent ∈
+            o.ops Commit.hashLeaf Commit.compress [] (treeAt family A slot c).height 0 parent := by
+          rw [o.ops_eq_singleton Commit.hashLeaf Commit.compress [] _ 0 (fun _ => false) _ verified parent parentValid parentPath]
+          exact List.mem_singleton_self _
+        have predicted := ih parent (Position.parent_rank_lt _ _ _ _ _ hp) parentMember _ parentOp
+        rw [← predicted]
+        exact o.parent_edge Commit.hashLeaf Commit.compress [] _ 0 (fun _ => false) _ verified v parent right valid onPath hp
+    by_contra different
+    apply good
+    refine ⟨(slot, v), position_mem family A c slot bound v member, _, ?_, target, different⟩
+    rw [nodeAdversary]
+    simp only [MixedMerkleTree.Knowledge.revealedOps, List.mem_flatMap, List.mem_filter, decide_eq_true_eq]
+    refine ⟨o, ⟨ho, verified⟩, ?_⟩
+    rw [o.ops_eq_singleton Commit.hashLeaf Commit.compress [] _ 0 (fun _ => false) _ verified v valid onPath]
+    exact List.mem_singleton_self _
+
+/-- Accepted queried leaves equal the uniform extractor's image at their selected tree height. -/
+theorem openedLeaves_eq {S Coins : Type} (family : Family S) (A : Coins → Proof family)
+    (X : ExtractorMap Coins (List K) Commit.Digest) (c : Coins) (slot : ℕ)
+    (bound : slot < (trees (family.params (A c).1) ⟨PUnit.unit, (A c).2⟩).length)
+    (good : ¬ NodeBad family A X c) (accepted : (treeAt family A slot c).accepts)
+    (index : ℕ) (queried : index ∈ (treeAt family A slot c).opening.queries) :
+    (treeAt family A slot c).openedLeaves index = leaves family A X c slot index := by
+  let tree := treeAt family A slot c
+  change Commit.accepts tree.height tree.rowWords tree.leafWords tree.opening.queries tree.opening.batch tree.root = true at accepted
+  cases expanded : Commit.expand tree.height tree.rowWords tree.leafWords tree.opening.queries tree.opening.batch with
+  | none => simp only [Commit.accepts, expanded, Bool.false_eq_true] at accepted
+  | some pair =>
+    obtain ⟨digest, paths⟩ := pair
+    have same : digest = tree.root := by simpa only [Commit.accepts, expanded, beq_iff_eq] using accepted
+    subst digest
+    have checks := Commit.accepted_openings_verify _ _ _ _ _ _ paths expanded
+    obtain ⟨path, member, position⟩ := List.mem_map.mp (checks.1.symm ▸ queried)
+    have found : (paths.find? (fun p => p.index == index)).isSome :=
+      List.find?_isSome.mpr ⟨path, member, beq_iff_eq.mpr position⟩
+    obtain ⟨selected, selectedEq⟩ := Option.isSome_iff_exists.mp found
+    have selectedMem := List.mem_of_find?_eq_some selectedEq
+    have selectedIndex : selected.index = index := beq_iff_eq.mp (List.find?_some (p := fun p : Commit.Path => p.index == index) (a := selected) selectedEq)
+    have verified := checks.2 selected selectedMem
+    have inMixed : selected.toMixed ∈ (merkleAdversary family A slot c).2 := by
+      simpa only [merkleAdversary, Commit.mixedAdversary, tree, expanded] using
+        List.mem_map.mpr ⟨selected, selectedMem, rfl⟩
+    have valid : (Position.mk tree.height selected.index .leaf).Valid tree.height 0 (fun _ => false) :=
+      ⟨verified.1, Nat.le_refl _, verified.2.2.1, rfl⟩
+    have predicted := opening_op_eq_prediction family A X c slot bound good selected.toMixed inMixed
+      (by simpa only [merkleAdversary, Commit.mixedAdversary, tree] using verified)
+      ⟨tree.height, selected.index, .leaf⟩ ((MixedMerkleTree.Knowledge.mem_positions _ _ _ _).mpr valid)
+      (.inl selected.leaf) (by simp only [MixedMerkleTree.Knowledge.Opening.ops, Commit.Path.toMixed, tree,
+        Nat.sub_self, Nat.shiftRight_zero, ↓reduceIte, List.mem_singleton])
+    have payload := congrArg (MixedMerkleTree.Knowledge.opPayload ([] : List K)) predicted
+    simpa only [TreeOpening.openedLeaves, expanded, selectedEq, Option.map_some, Option.getD_some,
+      leaves, tree, selectedIndex, MixedMerkleTree.Knowledge.opPayload] using payload
+
+/-- Absence of selected node failures gives every sampled-column agreement required by WHIR. -/
+theorem leafAgreement {S Coins : Type} (family : Family S) (A : Coins → Proof family)
+    (X : ExtractorMap Coins (List K) Commit.Digest) (c : Coins)
+    (accepted : openingAccept (family.params (A c).1) ⟨PUnit.unit, (A c).2⟩)
+    (good : ¬ NodeBad family A X c) :
+    Compiled.LeafAgreement (fun _ tree => tree.openedLeaves) (fun slot _ => leaves family A X c slot)
+      0 (trees (family.params (A c).1) ⟨PUnit.unit, (A c).2⟩) := by
+  apply Compiled.LeafAgreement.of_forall
+  intro slot bound query queried
+  have treeEq : treeAt family A slot c = (trees (family.params (A c).1) ⟨PUnit.unit, (A c).2⟩)[slot] := by
+    simp only [treeAt, List.getElem?_eq_getElem bound, Option.getD_some]
+  simpa only [Nat.zero_add, treeEq] using openedLeaves_eq family A X c slot bound good
+    (by rw [treeEq]; exact accepted.2.2.2 _ (List.getElem_mem bound)) query (by simpa only [treeEq] using queried)
+
 /-- Exact binding error for the selected layouts, without a fixed tree-shape union. -/
 noncomputable def merkleError {S Coins : Type} [SampleableType Coins] (family : Family S)
     (A : Coins → Proof family) (X : ExtractorMap Coins (List K) Commit.Digest) : ℝ≥0∞ :=
@@ -168,14 +296,36 @@ noncomputable def ciError {S Coins : Type} [SampleableType Coins] (family : Fami
     (X : ExtractorMap Coins (List K) Commit.Digest) : ℝ≥0∞ :=
   Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[CIBad family bytecode A X c]
 
-set_option warningAsError false in
+/-- The shared-message extractor equals the certificate's backward maps on its singleton terminal. -/
+theorem compositeExtractor_eq {S Coins : Type} (family : Family S) (A : Coins → Proof family)
+    (X : ExtractorMap Coins (List K) Commit.Digest) (c : Coins) :
+    compositeExtractor family A X c =
+      (certificate (family.params (A c).1)).extractor.extractWitness
+        (StandardBcs.extractedPath (coin family (A c).1) (A c).2.1 (messages family A X c))
+        (terminalForPath (family.params (A c).1) _) :=
+  extractWitness_cast _ _ (certificate_extractor (family.params (A c).1)) _ _
+
 /-- Acceptance with invalid extracted knowledge exposes a node or CI escape on the same coins. -/
 theorem failure_events {S Coins : Type} (family : Family S) (bytecode : ByteArray)
     (A : Coins → Proof family) (X : ExtractorMap Coins (List K) Commit.Digest) (c : Coins)
     (bad : verify family bytecode (A c) ∧
       ¬ (Compose.inputState (family.params (A c).1)).holds (compositeExtractor family A X c)) :
     NodeBad family A X c ∨ CIBad family bytecode A X c := by
-  sorry
+  classical
+  by_cases failed : NodeBad family A X c
+  · exact Or.inl failed
+  have accepted := bad.1
+  have terminal := (terminal_holds_iff (family.params (A c).1) _
+    (terminalForPath (family.params (A c).1) _)).mpr
+    (authenticated_acceptance_of_leafAgreement (family.params (A c).1) ⟨PUnit.unit, (A c).2⟩
+      (leaves family A X c) accepted.2.1 (leafAgreement family A X c accepted.2.1 failed))
+  have failure := bad.2
+  rw [compositeExtractor_eq] at failure
+  obtain ⟨rank, bounded, escape⟩ := StandardBcs.extraction_failure_implies_escapeAt
+    (coin family (A c).1) (certificate (family.params (A c).1)) (A c).2.1 (messages family A X c)
+    (StateRestoration.Table.fibre (challengeTable family bytecode) (A c).1)
+    accepted.1 (terminalForPath (family.params (A c).1) _) terminal failure
+  exact Or.inr ⟨rank, bounded.trans_le (challenge_bound (family.params (A c).1) PUnit.unit _), escape⟩
 
 /-- Statement-uniform knowledge soundness permits adversarial layout and input selection. -/
 theorem knowledgeSoundness {S Coins : Type} [SampleableType Coins] (family : Family S)
@@ -201,7 +351,57 @@ abbrev PositionIndex {S Coins : Type} (family : Family S) (A : Coins → Proof f
 abbrev RankIndex {S Coins : Type} (family : Family S) (A : Coins → Proof family) :=
   {rank : ℕ // ∃ c, rank < count (family.params (A c).1)}
 
-set_option warningAsError false in
+/-- The union of finite selected index sets over a finite coin carrier is a finite type. -/
+private noncomputable abbrev attainableFintype {ι Coins : Type} [Finite Coins]
+    (indices : Coins → Finset ι) : Fintype {i : ι // ∃ c, i ∈ indices c} := by
+  classical
+  let : Fintype Coins := Fintype.ofFinite Coins
+  let all := Finset.univ.biUnion indices
+  exact Fintype.ofInjective (fun i => (⟨i.val, by
+    obtain ⟨c, member⟩ := i.property
+    exact Finset.mem_biUnion.mpr ⟨c, Finset.mem_univ _, member⟩⟩ : {i // i ∈ all}))
+    (fun a b equal => Subtype.ext (show a.val = b.val from
+      congrArg (fun i : {i // i ∈ all} => i.val) equal))
+
+/-- The attainable-position union bound charges the uniform node adversaries. -/
+theorem merkleError_le {S Coins : Type} [SampleableType Coins] (family : Family S)
+    (A : Coins → Proof family) (X : ExtractorMap Coins (List K) Commit.Digest)
+    (ε : NodeAdversary Coins (List K) Commit.Digest → ℝ≥0∞)
+    (nodes : KeccakNodeExtractable X ε) :
+    merkleError family A X ≤ ∑' position : PositionIndex family A,
+      ε (nodeAdversary family A X position.val.1 position.val.2) := by
+  classical
+  let : Fintype (PositionIndex family A) := attainableFintype (positions family A)
+  rw [tsum_fintype]
+  refine (prEvent_mono ($ᵗ Coins : ProbComp Coins) _
+    (fun c => ∃ position : PositionIndex family A,
+      MixedMerkleTree.Knowledge.NodeBad Commit.answer
+        (nodeAdversary family A X position.val.1 position.val.2)
+        (X (nodeAdversary family A X position.val.1 position.val.2)) c) ?_).trans
+    ((prEvent_exists_le _ _).trans (Finset.sum_le_sum fun position _ => nodes _))
+  intro c ⟨position, member, bad⟩
+  exact ⟨⟨position, c, member⟩, bad⟩
+
+/-- The attainable-rank union bound charges the exact selected statement's CI games. -/
+theorem ciError_le {S Coins : Type} [SampleableType Coins] (family : Family S)
+    (bytecode : ByteArray) (A : Coins → Proof family) (X : ExtractorMap Coins (List K) Commit.Digest)
+    (εr : ℕ → ℝ≥0∞)
+    (ci : ∀ rank, ciRel family bytecode A X rank ≤ εr rank) :
+    ciError family bytecode A X ≤ ∑' rank : RankIndex family A, εr rank.val := by
+  classical
+  let : Fintype (RankIndex family A) := by
+    simpa only [RankIndex, Finset.mem_range] using
+      attainableFintype (fun c => Finset.range (count (family.params (A c).1)))
+  rw [tsum_fintype]
+  refine (prEvent_mono ($ᵗ Coins : ProbComp Coins) _
+    (fun c => ∃ rank : RankIndex family A,
+      StandardBcs.escapeAt (coin family (A c).1) (certificate (family.params (A c).1)).extractor
+        (A c).2.1 (messages family A X c)
+        (StateRestoration.Table.fibre (challengeTable family bytecode) (A c).1) rank.val) ?_).trans
+    ((prEvent_exists_le _ _).trans (Finset.sum_le_sum fun rank _ => ci rank.val))
+  intro c ⟨rank, bounded, escape⟩
+  exact ⟨⟨rank, c, bounded⟩, escape⟩
+
 /-- Per-node and per-rank assumptions bound the varying selected finite schedules. -/
 theorem knowledgeSoundness_of_assumptions {S Coins : Type} [SampleableType Coins] (family : Family S)
     (bytecode : ByteArray) (A : Coins → Proof family) (X : ExtractorMap Coins (List K) Commit.Digest)
@@ -213,7 +413,8 @@ theorem knowledgeSoundness_of_assumptions {S Coins : Type} [SampleableType Coins
         ¬ (Compose.inputState (family.params (A c).1)).holds (compositeExtractor family A X c)] ≤
       (∑' position : PositionIndex family A,
         ε (nodeAdversary family A X position.val.1 position.val.2)) + ∑' rank : RankIndex family A, εr A rank.val := by
-  sorry
+  exact (knowledgeSoundness family bytecode A X).trans
+    (add_le_add (merkleError_le family A X ε nodes) (ciError_le family bytecode A X (εr A) (ci A)))
 
 /-- Valid stack knowledge represents an execution at the selected layout and public input. -/
 theorem extracted_execution {S Coins : Type} (family : Family S)

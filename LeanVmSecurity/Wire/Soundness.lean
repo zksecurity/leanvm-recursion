@@ -11,6 +11,7 @@ public import LeanVmSecurity.Wire.Announcement
 set_option smartUnfolding false
 set_option backward.isDefEq.respectTransparency false
 set_option maxRecDepth 8192
+set_option maxHeartbeats 1600000
 
 @[expose] public section
 namespace LeanVmSecurity.Wire
@@ -42,7 +43,6 @@ def parsedAdversary (prog : Semantics.Program) (choices : Instance.JohnsonChoice
       (compiled (setupData (parsed.announcement.params choices ⟨fun _ => 0⟩))
         bytecode (statementInput (A c).1) parsed.body).2⟩
 
-set_option warningAsError false in
 /-- Accepted bytes verify at the announcement discovered in that same proof. -/
 theorem parsedAdversary_verifies (prog : Semantics.Program) (choices : Instance.JohnsonChoices)
     (fallback : Compiled.Indexed.Proof (byteFamily prog choices)) (bytecode : ByteArray)
@@ -50,7 +50,29 @@ theorem parsedAdversary_verifies (prog : Semantics.Program) (choices : Instance.
     (accepted : verifyAnnouncedBytes prog choices (A c).1 bytecode (A c).2 = true) :
     Compiled.Indexed.verify (byteFamily prog choices) bytecode
       (parsedAdversary prog choices fallback bytecode A c) := by
-  sorry
+  cases inputEq : parsePublicInput (A c).1 with
+  | none => simp only [verifyAnnouncedBytes, inputEq, Bool.false_eq_true] at accepted
+  | some input =>
+    have projection := statementInput_of_parse inputEq
+    cases parsedEq : parseAnnounced prog choices (A c).2 with
+    | none => simp only [verifyAnnouncedBytes, inputEq, parsedEq, Bool.false_eq_true] at accepted
+    | some parsed =>
+      have checked : check (setupData (parsed.announcement.params choices input)) bytecode input parsed.body = true := by
+        change check (setupData (parsed.announcement.params choices ⟨fun _ => 0⟩)) bytecode input parsed.body = true
+        simpa only [verifyAnnouncedBytes, inputEq, parsedEq] using accepted
+      have verified := (check_iff (parsed.announcement.params choices input) bytecode parsed.body).mp checked
+      have eta : compiled (setupData (parsed.announcement.params choices input)) bytecode input parsed.body =
+          ⟨PUnit.unit, (compiled (setupData (parsed.announcement.params choices input)) bytecode input parsed.body).2⟩ := by
+        cases compiled (setupData (parsed.announcement.params choices input)) bytecode input parsed.body with
+        | mk statement proof => cases statement; rfl
+      rw [eta] at verified
+      simp only [parsedAdversary, parsedEq]
+      apply (Compiled.Indexed.verify_iff (byteFamily prog choices) bytecode _).mpr
+      change Compiled.verify (parsed.announcement.params choices (statementInput (A c).1)) bytecode
+        ⟨PUnit.unit, (compiled (setupData (parsed.announcement.params choices ⟨fun _ => 0⟩))
+          bytecode (statementInput (A c).1) parsed.body).2⟩
+      rw [projection]
+      exact verified
 
 /-- Byte-level knowledge soundness covers adversarial setup bytes and varying stack dimensions. -/
 theorem knowledgeSoundness (prog : Semantics.Program) (choices : Instance.JohnsonChoices)

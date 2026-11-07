@@ -5,12 +5,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import LeanVmSecurity.Prover.Retained
-public import LeanVmSecurity.Wire.FastVerifier
+public import LeanVmSecurity.Wire.Production
 public import LeanVmSecurity.Instance.EvaluatedClaims
 public import LeanVmSecurity.Instance.Ring
 public import LeanVmSecurity.Signatures.Verify
 
-/-! Real aggregation proof differentials and the fixed-layout recursion integration boundary. -/
+/-! Real aggregation proof differentials at each node's announced production parameters. -/
 set_option smartUnfolding false
 set_option maxRecDepth 8192
 set_option maxHeartbeats 1600000
@@ -62,49 +62,6 @@ def replay (prog : Program) (memoryLog fuel : Nat) (input : PublicInput)
     else throw "memory exceeds machine index size"
   else throw "memory image length"
 
-/-- The actual production folding ladder with certified query evaluators at every boundary. -/
-def ladder (n fold rate : Nat) (counts : List Nat) : Except String (Pcs.EvaluatedSchedule n) := do
-  let count :: counts := counts | throw "missing WHIR query count"
-  if hfold : fold ≤ n then
-    let tail := n - fold
-    if henc : tail + rate ≤ 64 then
-      let enc := Pcs.evaluatedEncoding tail rate henc
-      have hn : fold + tail = n := by dsimp only [tail]; omega
-      if tail ≤ 5 then
-        unless counts.isEmpty do throw "extra WHIR query counts"
-        return hn ▸ .last fold tail enc count
-      else
-        if hdecrease : tail < n then
-          let rest ← ladder tail 4 (rate + 3) counts
-          return hn ▸ .more fold enc count rest
-        else throw "nondecreasing WHIR ladder"
-    else throw "WHIR domain exceeds base field"
-  else throw "WHIR folding dimension"
-termination_by n
-
-/-- Prepare the fast verifier for one node's announced physical layout. -/
-def fastSetup (prog : Program) (layout : Protocol.Layout) :
-    Except String (Wire.FastSetup prog (Instance.stackVars prog layout) (Instance.packs layout)) := do
-  let n := Instance.stackVars prog layout
-  if hn : 15 ≤ n ∧ n ≤ 28 then
-    let counts := Instance.productionQueries ⟨0, by decide⟩ ⟨n - 15, by omega⟩
-    let schedule ← ladder n 6 1 counts
-    let columns := Instance.columnEvaluatedShared prog layout
-    let lift := Instance.pieceLiftEvaluator prog layout .keccak
-    let permutation := Compose.initialPermutation schedule.schedule
-    return {
-      programImage := Commit.programBytes prog
-      programImage_eq := rfl
-      layout := layout
-      columnClaim := fun claim => Instance.permuteEvaluated
-        permutation (columns claim)
-      packedLift := fun point =>
-        let lifted := lift (Vector.cast (Instance.packed_height prog layout).symm (Vector.ofFn point))
-        Vector.ofFn fun i => lifted[permutation i]
-      schedule := schedule
-      initialRowWords := ((Instance.blocks prog layout).total + 2 ^ (n - 6) - 1) / 2 ^ (n - 6) }
-  else throw "stack dimension outside production query table"
-
 /-- Verify every published raw signature with the actual ported leanMultisig function. -/
 def signatures (directory : String) (count : Nat) : IO Unit := do
   for i in [:count] do
@@ -115,7 +72,7 @@ def signatures (directory : String) (count : Nat) : IO Unit := do
     check "ported XMSS verification" (Signatures.verifyXmss pk message (bytes.extract 64 bytes.size))
 
 /-- Generate a complete native proof using only the guest and its private memory advice. -/
-def node (root : String) (prog : Program) (name : String) (rawCount : Nat) : IO Protocol.Layout := do
+def node (root : String) (prog : Program) (bytecode : ByteArray) (name : String) (rawCount : Nat) : IO Compiled.Announcement := do
   let directory := s!"{root}/{name}"
   IO.println s!"node: {name}"
   timed "raw signatures" fun _ => signatures directory rawCount
@@ -150,29 +107,35 @@ def node (root : String) (prog : Program) (name : String) (rawCount : Nat) : IO 
   check "byte-identical Rust/Lean proof" (proof.bytes == expected)
   IO.println s!"proof: {proof.bytes.size} bytes; retained trees: {proof.trees.size}"
   IO.FS.writeBinFile s!".lake/aggregation-{name}-lean.bin" proof.bytes
-  let fast ← timed "fast setup" fun _ => IO.ofExcept (fastSetup prog layout)
-  timed "fast verifier" fun _ => check "Lean-generated proof accepted"
-    (Wire.verifyBytesFast fast (Wire.setupBytes fast.setup) published fast.programImage proof.bytes)
-  return layout
+  let some announcement := Wire.parseAnnouncement proof.bytes |
+    throw (IO.userError "aggregation: invalid proof announcement")
+  check "announcement matches replayed layout"
+    (announcement.layout.memoryLog == layout.memoryLog &&
+      List.ofFn announcement.layout.executed == List.ofFn layout.executed &&
+      announcement.rate == (Commit.readWord announced 56).toNat)
+  let some params := Compiled.paramsOf prog Instance.standardChoices input announcement |
+    throw (IO.userError "aggregation: paramsOf rejected the proof's announcement")
+  check "paramsOf physical dimension" (params.1 == Instance.stackVars prog layout)
+  IO.println s!"paramsOf: stackLog={params.1} packs={params.2.1} rate={announcement.rate}"
+  timed "production verifier (paramsOf)" fun _ => check "Lean-generated proof accepted at its own paramsOf"
+    (Wire.verifyProductionBytes prog published bytecode proof.bytes)
+  return announcement
 
-/-- The current recursion type requires identical announcements at every node. -/
-def sameLayout (a b : Protocol.Layout) : Bool :=
-  a.memoryLog == b.memoryLog && (List.ofFn a.executed == List.ofFn b.executed)
-
-/-- Run proof differentials and reject an unrepresentable fixed-layout recursive tree explicitly. -/
+/-- Run all three proof differentials and parameter-indexed verifications up to guest memory decoding. -/
 def run : IO Unit := do
   let root := "tests/fixtures/aggregation"
   let bytecode ← compressed s!"{root}/bytecode.bin.gz"
   let some prog ← timed "guest decode" fun _ => pure (Commit.decodeProgram bytecode) |
     throw (IO.userError "aggregation: invalid guest bytecode")
   check "fixed-point kbc=19" (prog.logSize == 19)
-  let left ← node root prog "left" 2
-  let right ← node root prog "right" 2
-  let parent ← node root prog "parent" 1
-  check "Recursion.Setup fixes one layout; the real child announcements require a layout-indexed recursion model"
-    (sameLayout parent left && sameLayout parent right)
+  let left ← node root prog bytecode "left" 2
+  let right ← node root prog bytecode "right" 2
+  let parent ← node root prog bytecode "parent" 1
+  check "fixture exercises heterogeneous announcements" (decide (left ≠ right ∧ parent ≠ left ∧ parent ≠ right))
+  IO.println "All three nodes verified under their own paramsOf."
+  IO.println "Guest reader required: decode children and signatures from the extracted physical stacks before Application.extract."
 
 end LeanVmSecurity.AggregationBench
 
-/-- Real aggregation integration checks; any mismatch or unsupported model boundary exits nonzero. -/
+/-- Real aggregation integration checks; a proof, announcement or source mismatch exits nonzero. -/
 def main : IO Unit := LeanVmSecurity.AggregationBench.run

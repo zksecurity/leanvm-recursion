@@ -125,7 +125,6 @@ theorem stack_guestChecks (setup : Setup) (guest : GuestInterface setup)
       ((Compose.inputState_iff ((setup.node announcement).params statement.publicInput) _).mp known))
   exact correct statement _ result.trace correctResult.valid correctResult.represents
 
-set_option warningAsError false in
 /-- A failed deferred step exposes failure of its compiled stack extraction on the same coins. -/
 theorem oneLevel_failure (setup : Setup) (guest : GuestInterface setup)
     (correct : GuestCorrect guest) {Coins : Type}
@@ -135,7 +134,39 @@ theorem oneLevel_failure (setup : Setup) (guest : GuestInterface setup)
       ¬ (argument setup guest).Relation (A c).1 (extractWitness setup A X c)) :
     Compiled.Indexed.verify (compiledFamily setup) setup.bytecode (compiledAdversary setup A c) ∧
       ¬ (inputState setup (compiledStatement setup (A c))).holds (compositeExtractor setup A X c) := by
-  sorry
+  classical
+  have same : (A c).1.public.announcement = (A c).2.announcement.val := by
+    by_contra different
+    have checked : verifyDeferred setup (A c).1.public (A c).2 = some (A c).1.emitted := bad.1
+    simp only [verifyDeferred, different, ↓reduceIte] at checked
+    cases checked
+  by_cases truth : (A c).1.emitted.True
+  · refine ⟨?_, ?_⟩
+    · exact ((verifyDeferred_iff setup (A c).1.public (A c).2).mpr ⟨_, bad.1, truth⟩).2.1
+    · intro known
+      have checks := stack_guestChecks setup guest correct (A c).1.public (A c).2.announcement _ known
+      apply bad.2
+      have debt : (extractWitness setup A X c).debt = false := by
+        simp only [extractWitness, truth, not_true_eq_false, decide_false]
+      refine ⟨?_, ?_⟩
+      · change _ ∧ (if (extractWitness setup A X c).debt then _ else _)
+        rw [debt]
+        exact ⟨same, known, checks⟩
+      · change ∀ child ∈ (if (extractWitness setup A X c).debt then [] else _), _
+        rw [debt]
+        simpa only [Bool.false_eq_true, ↓reduceIte, childPairs, List.forall_mem_map, argument,
+          extractWitness, Witness.interpret, Witness.node, Proof.node] using checks.1
+  · exfalso
+    apply bad.2
+    have debt : (extractWitness setup A X c).debt = true := by
+      simp only [extractWitness, truth, not_false_eq_true, decide_true]
+    refine ⟨?_, ?_⟩
+    · change _ ∧ (if (extractWitness setup A X c).debt then _ else _)
+      rw [debt]
+      exact ⟨same, truth⟩
+    · change ∀ child ∈ (if (extractWitness setup A X c).debt then [] else _), _
+      rw [debt]
+      exact fun _ member => (List.not_mem_nil member).elim
 
 
 /-- Single-level deferred extraction either exposes a false emitted debt or yields the valid guest
@@ -166,14 +197,31 @@ def rootAdversary (setup : Setup) {Coins : Type} (A : Coins → Statement setup 
   let proof := nativeProof setup (A c).2
   (⟨(A c).1, (emittedClaim setup proof).getD ⟨fun _ => 0, 0⟩⟩, proof)
 
-set_option warningAsError false in
 /-- Native root acceptance initializes generic deferred recursion with both claims true. -/
 theorem rootAdversary_verifies (setup : Setup) (guest : GuestInterface setup) {Coins : Type}
     (A : Coins → Statement setup × Proof setup) (c : Coins)
     (accepted : rootAccepted setup (A c).1 (A c).2) :
     (argument setup guest).verify (rootAdversary setup A c).1 (rootAdversary setup A c).2 ∧
       (rootAdversary setup A c).1.emitted.True ∧ (rootAdversary setup A c).1.public.carried.True := by
-  sorry
+  classical
+  let proof := nativeProof setup (A c).2
+  have hint : ∀ point, Node.emittedPoint proof.node proof.body = some point →
+      setup.bytecodeMle point = proof.bytecodeValue := by
+    intro point hp
+    change emittedPoint setup (A c).2 = some point at hp
+    simp only [proof, nativeProof, Proof.bytecodeValue]
+    rw [hp]
+  have checks := (Node.deferredChecks_iff proof.node (A c).1 proof.local hint).mpr accepted.2.1
+  obtain ⟨point, hp⟩ := Node.emittedPoint_exists proof.node (A c).1 proof.local checks
+  have emitted : emittedClaim setup proof = some ⟨point, proof.bytecodeValue⟩ := by
+    simp only [emittedClaim, emittedPoint, show Node.emittedPoint proof.node proof.body = some point from hp, Option.map_some]
+  change verifyDeferred setup (A c).1 proof = some ((emittedClaim setup proof).getD _) ∧
+    ((emittedClaim setup proof).getD _).True ∧ (A c).1.carried.True
+  rw [emitted, Option.getD_some]
+  refine ⟨?_, hint point hp, accepted.2.2⟩
+  simp only [verifyDeferred, show (A c).1.announcement = proof.announcement.val from accepted.1, ↓reduceIte,
+    Node.verifyDeferred, ite_eq_left checks]
+  exact emitted
 
 
 /-- The derived batching adversary outputs exactly the transcript decoded from the extracted stack. -/
@@ -735,7 +783,6 @@ theorem nodeData_nodeBad_iff (setup : Setup) (guest : GuestInterface setup) {Coi
     exact ⟨_, List.mem_map.mpr ⟨position, Finset.mem_toList.mpr member, rfl⟩, bad⟩
 
 
-set_option warningAsError false in
 /-- A failed deferred step witnesses one of the tree game's Merkle or compiled CI events. -/
 theorem oneLevel_failure_events (setup : Setup) (guest : GuestInterface setup)
     (correct : GuestCorrect guest) {Coins : Type}
@@ -749,7 +796,12 @@ theorem oneLevel_failure_events (setup : Setup) (guest : GuestInterface setup)
       StandardBcs.escapeAt (coin setup (compiledStatement setup (A c))) (certificate setup (compiledStatement setup (A c))).extractor
         (A c).2.body.1 (messages setup A X c)
         (StateRestoration.Table.fibre (challengeTable setup) (compiledStatement setup (A c))) rank := by
-  sorry
+  have failed := oneLevel_failure setup guest correct A X c bad
+  rcases Compiled.Indexed.failure_events (compiledFamily setup) setup.bytecode
+      (compiledAdversary setup A) X c failed with node | ci
+  · exact Or.inl ((nodeData_nodeBad_iff setup guest A X c).mpr node)
+  · obtain ⟨rank, bounded, escape⟩ := ci
+    exact Or.inr ⟨rank, Finset.mem_range.mpr bounded, escape⟩
 
 
 /-- Splitting the single tree game costs three probabilities and never a sum over nodes. -/
@@ -778,14 +830,28 @@ def TreeNode.Bad (setup : Setup) (node : TreeNode setup) : Prop :=
       node.pair.2.body.1 node.messages (StateRestoration.Table.fibre (challengeTable setup) (compiledStatement setup node.pair)) rank) ∨
   BatchEscape setup node.batch
 
-set_option warningAsError false in
 /-- The sum of one step's node, compiled-rank and batching budgets bounds its recorded event. -/
 theorem nodeData_error_bound (setup : Setup) (guest : GuestInterface setup)
     {Coins : Type} [SampleableType Coins] (A : Coins → NodeStatement setup × Proof setup)
     (X : ExtractorMap Coins (List K) Commit.Digest) :
     Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[TreeNode.Bad setup (nodeData setup guest A X c)] ≤
       oneLevelError setup A X + Batch.ciError setup (batchAdversary setup guest A X) := by
-  sorry
+  have nodes : Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[
+      ∃ query ∈ (nodeData setup guest A X c).queries,
+        ∃ q ∈ query.1.2, Commit.answer q = query.1.1 ∧ q ≠ query.2] ≤ merkleError setup A X :=
+    prEvent_mono _ _ _ (fun c bad => (nodeData_nodeBad_iff setup guest A X c).mp bad)
+  have ci : Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[
+      ∃ rank ∈ Finset.range (Compiled.count (A c).2.node.base),
+        StandardBcs.escapeAt (coin setup (compiledStatement setup (A c)))
+          (certificate setup (compiledStatement setup (A c))).extractor
+          (A c).2.body.1 (messages setup A X c)
+          (StateRestoration.Table.fibre (challengeTable setup) (compiledStatement setup (A c))) rank] ≤
+      Compiled.Indexed.ciError (compiledFamily setup) setup.bytecode (compiledAdversary setup A) X := by
+    exact prEvent_mono _ _ _ (fun _ ⟨rank, bounded, escape⟩ => ⟨rank, Finset.mem_range.mp bounded, escape⟩)
+  exact (prEvent_or_le _ _ _).trans
+    ((add_le_add nodes ((prEvent_or_le _ _ _).trans
+      (add_le_add ci (batchEscape_bound setup (batchAdversary setup guest A X))))).trans_eq
+        (add_assoc _ _ _).symm)
 
 
 /-- Applying the finite union bound to the single tree game gives the per-path comparison. -/
@@ -939,7 +1005,6 @@ theorem knowledgeSoundness_per_path (setup : Setup) (guest : GuestInterface setu
   exact (knowledgeSoundness setup guest correct X fallback A depth fanout fanoutBound).trans
     (treeError_le_per_path setup guest X fallback A depth fanout)
 
-set_option warningAsError false in
 /-- Per-node assumptions bound the per-path union-bound comparison. -/
 theorem knowledgeSoundness_per_path_of_assumptions (setup : Setup) (guest : GuestInterface setup)
     (correct : GuestCorrect guest) (X : Extractors)
@@ -973,6 +1038,11 @@ theorem knowledgeSoundness_per_path_of_assumptions (setup : Setup) (guest : Gues
       εb (batchAdversary setup guest
         (Generic.derivedAdversary (argument setup guest) (extractorFamily setup X)
           fallback (rootAdversary setup A) path) X) := by
-  sorry
+  refine (knowledgeSoundness_per_path setup guest correct X fallback A depth fanout fanoutBound).trans
+    (add_le_add (Finset.sum_le_sum fun path _ => ?_) (Finset.sum_le_sum fun _ _ => batch _))
+  apply add_le_add
+  · exact Compiled.Indexed.merkleError_le (compiledFamily setup) _ X ε nodes
+  · exact Compiled.Indexed.ciError_le (compiledFamily setup) setup.bytecode _ X _ (ci _)
+
 
 end LeanVmSecurity.Recursion

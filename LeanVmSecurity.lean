@@ -95,6 +95,7 @@ public import LeanVmSecurity.Prover.PcsNativeRefinement
 public import LeanVmSecurity.Prover.PcsNativeDispatch
 public import LeanVmSecurity.Prover.PcsNativeRows
 public import LeanVmSecurity.Wire.FastVerifier
+public import LeanVmSecurity.Wire.Production
 public import LeanVmSecurity.Instance.EvaluatedClaims
 
 public import LeanVmSecurity.Protocol.Executable

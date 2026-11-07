@@ -101,6 +101,6 @@ lean_exe verifierBench where
 lean_exe nativeExtraction where
   root := `bench.Extraction
 
-/-- Real aggregation proof differentials and fixed-layout recursion diagnostics. -/
+/-- Real aggregation proof differentials at each node's announced production parameters. -/
 lean_exe aggregationFixture where
   root := `bench.Aggregation

@@ -68,14 +68,36 @@ def parsedAdversary (setup : Setup) (fallback : Proof setup) {Coins : Type}
     (A : Coins → Statement setup × ProofBytes) : Coins → Statement setup × Proof setup :=
   fun c => ((A c).1, parsedRoot setup fallback (A c).1 (A c).2)
 
-set_option warningAsError false in
 /-- Every accepted root byte proof passes typed root acceptance with its native carried claim. -/
 theorem parsedAdversary_accepted (setup : Setup) (fallback : Proof setup) {Coins : Type}
     (A : Coins → Statement setup × ProofBytes) (c : Coins)
     (accepted : verifyRootBytes setup (A c).1 (A c).2 = true) :
     rootAccepted setup (parsedAdversary setup fallback A c).1
       (parsedAdversary setup fallback A c).2 := by
-  sorry
+  obtain ⟨native, wire⟩ := Bool.and_eq_true_iff.mp accepted
+  cases parsedEq : parseAnnounced setup.program setup.choices (A c).2 with
+  | none => simp only [verifyRootBytes, parsedEq, Bool.and_false, Bool.false_eq_true] at accepted
+  | some parsed =>
+    have checks : (A c).1.announcement = parsed.announcement.val ∧
+        check (setupData (parsed.announcement.params setup.choices ⟨fun _ => 0⟩))
+          setup.bytecode (A c).1.publicInput parsed.body = true := by
+      simpa only [parsedEq, Bool.and_eq_true, decide_eq_true_eq] using wire
+    have verified := (check_iff (parsed.announcement.params setup.choices (A c).1.publicInput)
+      setup.bytecode parsed.body).mp checks.2
+    have eta : compiled (setupData (parsed.announcement.params setup.choices (A c).1.publicInput))
+        setup.bytecode (A c).1.publicInput parsed.body =
+      ⟨PUnit.unit, (compiled (setupData (parsed.announcement.params setup.choices (A c).1.publicInput))
+        setup.bytecode (A c).1.publicInput parsed.body).2⟩ := by
+      cases compiled (setupData (parsed.announcement.params setup.choices (A c).1.publicInput))
+        setup.bytecode (A c).1.publicInput parsed.body with
+      | mk statement proof => cases statement; rfl
+    rw [eta] at verified
+    simp only [parsedAdversary, parsedRoot, parsedEq]
+    change (A c).1.announcement = parsed.announcement.val ∧
+      Compiled.verify (parsed.announcement.params setup.choices (A c).1.publicInput) setup.bytecode
+        ⟨PUnit.unit, (compiled (setupData (parsed.announcement.params setup.choices ⟨fun _ => 0⟩))
+          setup.bytecode (A c).1.publicInput parsed.body).2⟩ ∧ _
+    exact ⟨checks.1, verified, of_decide_eq_true (Bool.and_eq_true_iff.mp native).2⟩
 
 /-- One byte adversary runs once and charges additive extraction in the complete tree game. -/
 theorem knowledgeSoundness (setup : Setup) (guest : GuestInterface setup)
