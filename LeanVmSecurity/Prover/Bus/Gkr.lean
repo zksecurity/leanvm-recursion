@@ -426,6 +426,67 @@ theorem roundTailExactLoop_eq (values equality : ScalarBuffer) (enough : 8 * equ
     rfl
   | case2 i coeffs hi => rw [CompStark.Sumcheck.indexFold, dite_eq_right hi]
 
+/-- Carry all twelve quartic coefficient words through the native GKR row loop. -/
+def roundTailWordLoop (values equality : ScalarBuffer) (enough : 8 * equality.length ≤ values.length)
+    (i : USize) (a00 a01 a02 a10 a11 a12 a20 a21 a22 a30 a31 a32 : UInt64) : Vector Scalar 4 :=
+  if hi : i < equality.length.toUSize then
+    have row : i.toNat < equality.length := by
+      rw [USize.lt_iff_toNat_lt, USize.toNat_ofNat_of_lt' (by have := equality.bounded; omega)] at hi
+      exact hi
+    let tail := pairTail (equality.data.read i row equality.bounded)
+      (readPackedChild values equality enough i row 0) (readPackedChild values equality enough i row 4)
+      (readPackedChild values equality enough i row 1) (readPackedChild values equality enough i row 5)
+      (readPackedChild values equality enough i row 2) (readPackedChild values equality enough i row 6)
+      (readPackedChild values equality enough i row 3) (readPackedChild values equality enough i row 7)
+    roundTailWordLoop values equality enough (i + 1)
+      (a00 ^^^ tail[0].c0.val) (a01 ^^^ tail[0].c1.val) (a02 ^^^ tail[0].c2.val)
+      (a10 ^^^ tail[1].c0.val) (a11 ^^^ tail[1].c1.val) (a12 ^^^ tail[1].c2.val)
+      (a20 ^^^ tail[2].c0.val) (a21 ^^^ tail[2].c1.val) (a22 ^^^ tail[2].c2.val)
+      (a30 ^^^ tail[3].c0.val) (a31 ^^^ tail[3].c1.val) (a32 ^^^ tail[3].c2.val)
+  else #v[⟨⟨a00⟩, ⟨a01⟩, ⟨a02⟩⟩, ⟨⟨a10⟩, ⟨a11⟩, ⟨a12⟩⟩, ⟨⟨a20⟩, ⟨a21⟩, ⟨a22⟩⟩, ⟨⟨a30⟩, ⟨a31⟩, ⟨a32⟩⟩]
+termination_by equality.length.toUSize.toNat - i.toNat
+decreasing_by
+  rw [CompStark.Sumcheck.index_successor equality.length.toUSize i hi]
+  have := USize.lt_iff_toNat_lt.mp hi
+  omega
+
+/-- Unboxed accumulation preserves the complete ordered GKR coefficient vector. -/
+theorem roundTailWordLoop_eq (values equality : ScalarBuffer) (enough : 8 * equality.length ≤ values.length)
+    (i : USize) (a00 a01 a02 a10 a11 a12 a20 a21 a22 a30 a31 a32 : UInt64) :
+    roundTailWordLoop values equality enough i a00 a01 a02 a10 a11 a12 a20 a21 a22 a30 a31 a32 =
+      roundTailExactLoop values equality enough i #v[⟨⟨a00⟩, ⟨a01⟩, ⟨a02⟩⟩, ⟨⟨a10⟩, ⟨a11⟩, ⟨a12⟩⟩, ⟨⟨a20⟩, ⟨a21⟩, ⟨a22⟩⟩, ⟨⟨a30⟩, ⟨a31⟩, ⟨a32⟩⟩] := by
+  fun_induction roundTailWordLoop values equality enough i a00 a01 a02 a10 a11 a12 a20 a21 a22 a30 a31 a32 with
+  | case1 i a00 a01 a02 a10 a11 a12 a20 a21 a22 a30 a31 a32 hi row tail ih =>
+    rw [roundTailExactLoop, dite_eq_left hi, ih]
+    rfl
+  | case2 i a00 a01 a02 a10 a11 a12 a20 a21 a22 a30 a31 a32 hi => rw [roundTailExactLoop, dite_eq_right hi]
+
+/-- Enter the native GKR row loop with unboxed coefficient accumulators. -/
+def roundTailWords (values equality : ScalarBuffer) (enough : 8 * equality.length ≤ values.length)
+    (i : USize) (coeffs : Vector Scalar 4) : Vector Scalar 4 :=
+  roundTailWordLoop values equality enough i
+    coeffs[0].c0.val coeffs[0].c1.val coeffs[0].c2.val
+    coeffs[1].c0.val coeffs[1].c1.val coeffs[1].c2.val
+    coeffs[2].c0.val coeffs[2].c1.val coeffs[2].c2.val
+    coeffs[3].c0.val coeffs[3].c1.val coeffs[3].c2.val
+
+/-- Every shape-certified GKR call preserves its exact initial and final coefficients. -/
+theorem roundTailWords_eq (values equality : ScalarBuffer) (enough : 8 * equality.length ≤ values.length)
+    (i : USize) (coeffs : Vector Scalar 4) :
+    roundTailWords values equality enough i coeffs = roundTailExactLoop values equality enough i coeffs := by
+  unfold roundTailWords
+  rw [roundTailWordLoop_eq]
+  congr 1
+  apply Vector.ext
+  intro c hc
+  have bound : c < 4 := by simpa only [Vector.size] using hc
+  interval_cases c <;> rfl
+
+/-- Native GKR row accumulation stores its coefficient vector once on loop exit. -/
+@[csimp] theorem roundTailExactLoop_code : @roundTailExactLoop = @roundTailWords := by
+  funext values equality enough i coeffs
+  exact (roundTailWords_eq values equality enough i coeffs).symm
+
 /-- Use the complete row-shape certificate once outside the native GKR message loop. -/
 def roundTailPackedExact (values equality : ScalarBuffer) : Vector Scalar 4 :=
   if enough : 8 * equality.length ≤ values.length then

@@ -709,3 +709,16 @@ The [single-worker comparison](../bench/bus-five-product.json) retains three int
 | N=50,000 | Prove constraints | 2,020,439,791 | 124,249,701 | 16.26× |
 
 The [five-product marked replay](../bench/bus-profile-five-product.json) retains counter marks for fingerprinting, leaf assembly, every tree layer, GKR messages and folds, xi batching, table joining, each round's summands, folds and openings. Its large-workload dominant counters are 4,669,891,368 instructions for GKR messages, 1,811,301,485 for fingerprinting, 1,190,768,716 across product-tree layers, 682,838,076 for table summands, 562,639,728 for table joining and 521,246,864 for GKR folds. Those counters precede the word-accumulator replacement.
+
+## Unboxed GKR coefficients
+
+`roundTailWordLoop_eq` proves that twelve word accumulators preserve the complete shape-certified GKR row loop, including arbitrary starting indices and coefficient vectors. The native loop constructs the coefficient vector on exit. The [single-worker comparison](../bench/bus-word-gkr.json) retains three interleaved repetitions and complete SET/N=1,000/N=50,000 Rust byte checks. Relative to the prepared-form word accumulator, GKR instructions fall 3.28%/3.11% and full bus instructions fall 2.43%/2.05% at N=1,000/N=50,000. Constraint counts are unchanged within variation. The five-times target remains unmet.
+
+| Workload | Span | Lean instructions | Rust instructions | Ratio |
+| --- | --- | ---: | ---: | ---: |
+| N=1,000 | Prove bus | 2,186,850,077 | 94,167,558 | 23.22× |
+| N=1,000 | Bus GKR | 1,610,083,057 | 50,682,070 | 31.77× |
+| N=1,000 | Prove constraints | 139,099,987 | 8,223,461 | 16.92× |
+| N=50,000 | Prove bus | 10,463,869,015 | 556,372,617 | 18.81× |
+| N=50,000 | Bus GKR | 6,826,104,448 | 279,576,041 | 24.42× |
+| N=50,000 | Prove constraints | 2,020,408,222 | 124,254,022 | 16.26× |
