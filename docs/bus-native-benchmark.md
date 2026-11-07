@@ -375,3 +375,20 @@ Each active table evaluates one quadratic endpoint and its homogeneous slope on 
 Relative to the packed-boundary report, N=50,000 constraints use 8.1% fewer instructions; N=1,000 uses 2.6% more. Endpoint reconstruction pays one extension inverse per round, so its fixed cost matters on smaller tables. Loaded-host times are diagnostic; the report records each run's load. The [square-dispatch experiment](../bench/bus-square-dispatch.json) also regresses instructions and is excluded from the arithmetic kernel. The [quadratic-cache experiment](../bench/bus-cached-quadratics.json) records the rejected cache measurements described above.
 
 `InputRefinement.execute_input_complete` supplies the logical-input bridge from successful capped native execution to a satisfied witness and the extractor-side logical table rows. The full GKR descent and table late-join invariants connecting the executable loops to the protocol remain outside these local contracts. The five-times instruction target is unmet.
+
+## Shared equality-table products
+
+`equalityStep` computes each high Boolean weight once and obtains the low weight by XOR with the input. `equalityTableShared_eq` proves complete array equality with the two-product reference construction, and a compiler substitution selects the shared implementation. The [single-worker report](../bench/bus-shared-equality.json) retains complete fixture checks and three interleaved repetitions.
+
+| Workload | Span | Lean ms | Rust ms | Lean instructions | Rust instructions | Ratio |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| N=1,000 | Prove bus | 400.509 | 19.870 | 3,011,964,915 | 94,174,762 | 31.98× |
+| N=1,000 | Bus GKR | 268.868 | 9.388 | 2,067,809,471 | 50,671,882 | 40.81× |
+| N=1,000 | Prove constraints | 27.254 | 1.509 | 204,062,641 | 8,220,792 | 24.82× |
+| N=50,000 | Prove bus | 2,055.128 | 116.988 | 14,439,401,633 | 556,354,666 | 25.95× |
+| N=50,000 | Bus GKR | 1,170.238 | 58.412 | 8,808,043,569 | 279,571,838 | 31.51× |
+| N=50,000 | Prove constraints | 489.226 | 27.874 | 2,670,056,624 | 124,248,298 | 21.49× |
+
+The N=50,000 reductions relative to endpoint rounds are 3.5% for the bus, 2.7% for GKR and 3.3% for constraints. Wall times reflect a loaded host and are not a release-speed comparison.
+
+`DescentRefinement.ChildRestriction` describes every coordinate of the four interleaved child tables after a sampled parent prefix. Identity padding establishes this invariant; `childRestriction_foldPacked` advances it through one production packed fold; `childRestriction_folds` proves preservation through a complete ordered challenge sequence; `childRestriction_interpolate` identifies the terminal four-child interpolation with the source-table MLE at the recycled physical point. These kernel-sequence contracts still require connection to the executable transcript loops and the retained honest-message strategy.

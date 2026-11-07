@@ -23,6 +23,43 @@ def equalityTable (point : Array Scalar) : Array Scalar := Id.run do
     table := (table.map fun w => mul w (add one r)) ++ (table.map fun w => mul w r)
   return table
 
+/-- Extend the Boolean equality table with one product per existing entry. -/
+def equalityStep (table : Array Scalar) (r : Scalar) : Array Scalar :=
+  let high := table.map fun w => mul w r
+  (table.zipWith add high) ++ high
+
+/-- Sharing each high endpoint preserves both halves of the Boolean equality table. -/
+theorem equalityStep_eq (table : Array Scalar) (r : Scalar) :
+    equalityStep table r =
+      (table.map fun w => mul w (add one r)) ++ (table.map fun w => mul w r) := by
+  unfold equalityStep
+  apply congrArg (fun low => low ++ (table.map fun w => mul w r))
+  apply Array.ext
+  · simp only [Array.size_zipWith, Array.size_map, min_self]
+  · intro i hi hj
+    simp only [Array.getElem_zipWith, Array.getElem_map]
+    apply BF64.WordExt3.toField_injective
+    simp only [add, mul, BF64.WordExt3.toField_add, BF64.WordExt3.toField_mul, one_toField]
+    ring
+
+/-- Build the complete equality table while sharing each pair's scalar product. -/
+def equalityTableShared (point : Array Scalar) : Array Scalar := point.foldl equalityStep #[one]
+
+/-- Product sharing preserves every equality-table entry in low-variable-first order. -/
+theorem equalityTableShared_eq (point : Array Scalar) :
+    equalityTableShared point = equalityTable point := by
+  have step : equalityStep = fun table r =>
+      (table.map fun w => mul w (add one r)) ++ (table.map fun w => mul w r) := by
+    funext table r
+    exact equalityStep_eq table r
+  simp only [equalityTableShared, step, equalityTable,
+    Array.forIn_pure_yield_eq_foldl, pure_bind, Id.run_pure]
+
+/-- Native equality-table construction shares the product of each Boolean pair. -/
+@[csimp] theorem equalityTable_code : @equalityTable = @equalityTableShared := by
+  funext point
+  exact (equalityTableShared_eq point).symm
+
 /-- Products of consecutive four-tuples with implicit identity padding. -/
 def products (values : Array Scalar) : Array Scalar :=
   Array.ofFn fun i : Fin ((values.size + 3) / 4) =>
