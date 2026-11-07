@@ -22,27 +22,39 @@ theorem eqWeight_bit {n : Nat} (point : Fin n → E) (index : Nat) :
   unfold eqFactor bit
   split <;> simp only [mul_one, mul_zero, sub_self, sub_zero, zero_add, add_zero]
 
-/-- Evaluate public tables with a shared tensor and omit their zero entries. -/
-def mleSparse (n : Nat) (values : Nat → E) (point : List E) : E :=
-  let weights := Keccak.Gkr.cubeWeights (fun i : Fin n => point.getD i.val 0)
-  ∑ i : Fin (2 ^ n), if values i.val = 0 then 0
-    else mulExtensionNative (values i.val) weights[i]
-
-/-- Sparse public-table evaluation agrees with the exact protocol sum. -/
-theorem mleSparse_eq (n : Nat) (values : Nat → E) (point : List E) :
-    mleSparse n values point = mle n values point := by
-  unfold mleSparse mle
+/-- Public-table interpolation retains three-word weights and accumulators. -/
+def mleWord (n : Nat) (values : Nat → E) (point : List E) : E :=
+  let coordinates := Vector.ofFn fun i : Fin n => BF64.WordExt3.ofField (point.getD i.val 0)
+  let weights := Keccak.Gkr.cubeWeights (fun i : Fin n => coordinates[i])
+  BF64.WordExt3.toField (∑ i : Fin (2^n),
+    let value := values i.val
+    if value = 0 then 0 else BF64.WordExt3.ofField value * weights[i])
+/-- Word accumulation preserves the exact public-table multilinear extension. -/
+theorem mleWord_eq (n : Nat) (values : Nat → E) (point : List E) :
+    mleWord n values point = mle n values point := by
+  unfold mleWord mle
+  change BF64.WordExt3.ringEquiv (∑ i : Fin (2^n), _) = _
+  rw [map_sum]
   apply Finset.sum_congr rfl
   intro i _
-  rw [Keccak.Gkr.cubeWeights_get, eqWeight_bit]
+  dsimp only
   split_ifs with zero
-  · rw [zero, zero_mul]
-  · exact mulExtensionNative_eq _ _
-
-/-- Compiled public-table evaluation uses the certified sparse tensor sum. -/
-@[csimp] theorem mleFast_code : mleFast = mleSparse := by
+  · simp only [map_zero, zero, zero_mul]
+  · rw [map_mul]
+    simp only [show ∀ w, BF64.WordExt3.ringEquiv w = BF64.WordExt3.toField w from fun _ => rfl,
+      BF64.WordExt3.toField_ofField, Keccak.Gkr.cubeWeights_get]
+    have weights : BF64.WordExt3.toField
+        (Keccak.Gkr.eqWeight (fun k : Fin n => BF64.WordExt3.ofField (point.getD k.val 0)) i.val) =
+        Keccak.Gkr.eqWeight (fun k : Fin n => point.getD k.val 0) i.val := by
+      change BF64.WordExt3.ringEquiv _ = _
+      simp only [Keccak.Gkr.eqWeight, map_prod, apply_ite, map_sub, map_one,
+        show ∀ a, BF64.WordExt3.ringEquiv (BF64.WordExt3.ofField a) = a from BF64.WordExt3.toField_ofField]
+    simp only [Fin.getElem_fin, Vector.getElem_ofFn]
+    rw [weights, eqWeight_bit]
+/-- Compiled public-table evaluation uses certified word-only accumulation. -/
+@[csimp] theorem mleFast_code : mleFast = mleWord := by
   funext n values point
-  rw [← mle_code, mleSparse_eq]
+  rw [← mle_code, mleWord_eq]
 
 /-- Evaluate the bus tuple against one shared equality tensor, omitting zero coordinates. -/
 def fingerprintFast (alpha : Fin 4 → E) (tuple : Fin 16 → E) : E :=

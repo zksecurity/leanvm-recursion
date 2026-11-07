@@ -144,3 +144,33 @@ GKR instructions fall by 74.1% for SET and 74.3% for Fibonacci. The 5× Rust tar
 | merkle | 182,223,736 | 194,288,309 | 16.211 | 17.210 |
 
 GKR instructions fall another 24.7%. Diagnostic loads were `[11.5302734375, 9.28369140625, 7.70703125]` before SET and `[11.34326171875, 9.32275390625, 7.73681640625]` after Fibonacci; peak RSS was 69,760 / 76,416 KiB. The 5× target is unmet. Raw profiles and alternating runs are retained under `buffer_gkr` in the measurement archive.
+
+## Word-carrier public-table accumulation
+
+`Protocol.mleWord` prepares one word equality tensor and retains all table products and summation in the word extension. Each nonzero public input is converted once; the result is converted once at this evaluator's interface. `mleWord_eq` certifies the exact multilinear extension for every public table and point. Sparse zero entries are skipped. The surrounding public protocol still uses specification-field values.
+
+| Fixture / decision | Lean instructions | Rust instructions | Ratio | Lean ms | Rust ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| SET / honest | 2,485,037,692 | 146,983,035 | 16.91× | 242.577 | 12.018 |
+| SET / bad Merkle sibling | 2,427,159,910 | 124,644,860 | 19.47× | 240.698 | 10.931 |
+| SET / bad GKR root | 399,282,909 | 2,662,886 | 149.94× | 40.728 | 0.458 |
+| Fibonacci / honest | 3,529,682,511 | 153,471,593 | 23.00× | 343.067 | 12.609 |
+| Fibonacci / bad Merkle sibling | 3,469,880,086 | 130,989,940 | 26.49× | 339.082 | 10.009 |
+| Fibonacci / bad GKR root | 542,556,593 | 2,729,148 | 198.80× | 56.154 | 0.329 |
+
+| Diagnostic phase | SET instructions | Fibonacci instructions | SET ms | Fibonacci ms |
+| --- | ---: | ---: | ---: | ---: |
+| parse | 151,246,275 | 192,005,293 | 28.772 | 19.419 |
+| replay | 142,309,482 | 199,877,151 | 22.691 | 20.036 |
+| grinding | 110,167,047 | 154,937,724 | 17.163 | 15.125 |
+| opened-path | 204,490,217 | 232,033,706 | 27.758 | 21.161 |
+| outer | 314,360,919 | 1,165,349,390 | 48.220 | 111.691 |
+| gkr | 495,083,910 | 496,081,554 | 64.949 | 41.523 |
+| claim-ring-weight | 7,294,958 | 8,001,738 | 1.492 | 0.966 |
+| claim-ring-target | 26,304,109 | 26,257,823 | 3.734 | 2.464 |
+| claim-physical | 3,912,634 | 4,546,633 | 0.659 | 0.537 |
+| claim-word | 137,079 | 205,203 | 0.069 | 0.065 |
+| whir | 1,046,941,218 | 1,084,642,503 | 162.845 | 111.906 |
+| merkle | 182,226,734 | 194,301,927 | 25.110 | 17.587 |
+
+Fibonacci's outer phase uses 37.4% fewer instructions. SET's outer phase changes by less than 1%. Diagnostic loads were `[16.439453125, 11.14111328125, 8.7646484375]` before SET and `[15.59619140625, 11.13623046875, 8.7890625]` after Fibonacci; peak RSS was 71,064 / 85,020 KiB. Raw evidence is retained under `word_outer`. The 5× Rust target remains unmet.
