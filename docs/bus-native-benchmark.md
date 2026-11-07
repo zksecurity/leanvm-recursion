@@ -575,3 +575,39 @@ The native weighted quartic evaluates its two quadratic cofactors at zero, one, 
 | N=50,000 | Prove bus | 11,720,480,512 | 556,390,634 | 21.07× |
 | N=50,000 | Bus GKR | 7,773,339,371 | 279,567,608 | 27.80× |
 | N=50,000 | Prove constraints | 2,196,703,558 | 124,252,662 | 17.68× |
+
+## Five-point marked replay
+
+The [N=50,000 counter-marked replay](../bench/bus-profile-fivepoint.json) checks complete leaves, coefficients, challenges and terminal openings against Rust after each of its 43 replays. The source hash matches the five-point implementation above. The GKR message accumulator remains the largest measured kernel; selector dispatch reduces fingerprinting to 1.811B instructions. The largest three table-summand rounds account for 84.8% of all table-summand instructions, so their packed extension arithmetic dominates that phase.
+
+| Kernel | Instructions | Calls |
+| --- | ---: | ---: |
+| fingerprint-setup | 46,992,978 | 153 |
+| fingerprinting | 1,811,239,293 | 153 |
+| leaf-build | 45,779,146 | 153 |
+| tree-2 | 958,532,895 | 3 |
+| tree-4 | 239,670,091 | 3 |
+| tree-6 | 59,971,399 | 3 |
+| tree-8 | 15,018,262 | 3 |
+| tree-10 | 3,782,092 | 3 |
+| tree-12 | 964,083 | 3 |
+| tree-14 | 257,078 | 3 |
+| tree-16 | 97,011 | 3 |
+| tree-18 | 42,904 | 3 |
+| tree-binary | 24,770 | 3 |
+| gkr-equality | 192,359,033 | 81 |
+| gkr-pack | 274,563,605 | 90 |
+| gkr-messages | 5,304,552,624 | 81 |
+| gkr-prepare | 95,284,589 | 81 |
+| gkr-folds | 497,449,730 | 81 |
+| xi-batching | 9,636,416 | 1 |
+| table-equality | 74,140,523 | 16 |
+| table-pack | 118,080,843 | 22 |
+| table-join | 562,423,375 | 6 |
+| table-summands | 805,224,615 | 53 |
+| table-prepare | 18,831,867 | 16 |
+| table-folds | 170,952,512 | 53 |
+| table-opening-prepare | 18,735,619 | 1 |
+| table-openings | 384,077,648 | 1 |
+
+Per-round table-summand counters, from remaining coordinate 15 down to 0, are 343,639,467; 226,368,989; 113,188,971; 56,600,651; 28,304,322; 14,154,272; 7,082,211; 4,896,388; 4,501,348; 2,611,431; 1,754,804; 1,043,778; 532,920; 294,829; 175,754; and 94,052 instructions. Mark overhead is included; these diagnostic counts are separate from the three-repetition whole-phase table.
