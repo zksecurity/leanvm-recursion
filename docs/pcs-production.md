@@ -4,47 +4,47 @@ The native SET and Fibonacci provers generate complete proofs identical to leanM
 
 ## Method
 
-Run `python3 scripts/profile-pcs.py docs/pcs-production.json`. The [raw measurements](pcs-production.json) contain 120 interleaved runs: three repetitions of ten phases, two fixtures and two implementations. Both binaries run with one worker on CPU 5 of the AMD Ryzen 7 3700X. Acknowledged perf FIFO boundaries count user instructions and cycles without multiplexing; native marks wrap the actual `openM` kernels and the Rust observer reads unchanged production tracing spans. The script holds `/tmp/compstark-bench.lock`. The Lake build is capped at 12 GiB. Source, binary and fixture hashes are recorded in the JSON.
+Run `python3 scripts/profile-pcs.py docs/pcs-native-production.json`. The [native production measurements](pcs-native-production.json) contain 120 interleaved runs: three repetitions of ten phases, two fixtures and two implementations. Both binaries run with one worker on CPU 5 of the AMD Ryzen 7 3700X. Acknowledged perf FIFO boundaries count user instructions and cycles without multiplexing; native marks wrap the actual `openM` kernels and the Rust observer reads unchanged production tracing spans. The script holds `/tmp/compstark-bench.lock`. The Lake build is capped at 12 GiB. Source, binary and fixture hashes are recorded in the JSON.
 
-These are loaded-host diagnostics: the one-minute load ranged from 5.10 to 11.76. Phase clocks include scheduling delays and tracing/measurement overhead. They do not establish quiet-host release performance or parallel scaling. Counts below are three-run medians in millions of instructions; ratios use the unrounded medians.
+These are loaded-host diagnostics: the one-minute load ranged from 3.33 to 7.51. Phase clocks include scheduling delays and tracing/measurement overhead. They do not establish quiet-host release performance or parallel scaling. Counts below are three-run medians in millions of instructions; ratios use the unrounded medians.
 
 ## Instructions
 
 | Phase | SET Lean M | Rust M | Ratio | Fibonacci Lean M | Rust M | Ratio |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| PCS open | 14,662.083 | 502.064 | 29.20× | 15,058.643 | 531.876 | 28.31× |
-| Ring switch | 6.836 | 0.849 | 8.05× | 6.835 | 0.849 | 8.05× |
-| Basis | 1,345.672 | 88.816 | 15.15× | 1,407.191 | 88.664 | 15.87× |
-| Initial lane sumcheck | 3,499.318 | 12.506 | 279.80× | 3,513.466 | 12.307 | 285.48× |
-| Extension Commit | 6,225.849 | 101.019 | 61.63× | 6,219.541 | 101.020 | 61.57× |
-| Open | 26.918 | 50.613 | 0.53× | 26.945 | 52.052 | 0.52× |
-| Induce | 691.818 | 5.354 | 129.23× | 694.676 | 5.333 | 130.26× |
-| Introduce | 49.267 | 1.086 | 45.35× | 49.259 | 1.086 | 45.35× |
-| Later Sumcheck | 42.498 | 1.136 | 37.43× | 43.642 | 1.136 | 38.41× |
-| Final level | 77.408 | 3.304 | 23.43× | 77.300 | 3.195 | 24.20× |
+| PCS open | 10,962.003 | 502.062 | 21.83× | 11,873.380 | 531.877 | 22.32× |
+| Ring switch | 6.815 | 0.850 | 8.02× | 6.815 | 0.849 | 8.03× |
+| Basis | 3,422.889 | 88.816 | 38.54× | 3,977.027 | 88.672 | 44.85× |
+| Initial lane sumcheck | 2,156.281 | 12.506 | 172.42× | 2,179.951 | 12.307 | 177.13× |
+| Extension Commit | 2,202.617 | 101.019 | 21.80× | 2,202.415 | 101.019 | 21.80× |
+| Open | 26.963 | 50.610 | 0.53× | 27.022 | 52.050 | 0.52× |
+| Induce | 372.410 | 5.354 | 69.56× | 373.886 | 5.332 | 70.11× |
+| Introduce | 37.853 | 1.086 | 34.84× | 40.270 | 1.086 | 37.07× |
+| Later Sumcheck | 36.453 | 1.136 | 32.09× | 39.905 | 1.136 | 35.12× |
+| Final level | 12.136 | 3.304 | 3.67× | 12.146 | 3.194 | 3.80× |
 
 ## Phase clocks
 
 | Phase | SET Lean ms | Rust ms | Fibonacci Lean ms | Rust ms |
 | --- | ---: | ---: | ---: | ---: |
-| PCS open | 1,284.831 | 58.716 | 1,284.697 | 61.593 |
-| Ring switch | 0.626 | 2.867 | 0.753 | 2.571 |
-| Basis | 173.478 | 15.274 | 133.872 | 13.669 |
-| Initial lane sumcheck | 437.007 | 2.519 | 278.941 | 1.881 |
-| Extension Commit | 628.972 | 11.130 | 556.059 | 11.465 |
-| Open | 2.784 | 5.822 | 3.057 | 8.157 |
-| Induce | 58.163 | 0.580 | 66.287 | 0.558 |
-| Introduce | 5.255 | 0.148 | 4.737 | 0.141 |
-| Later Sumcheck | 3.097 | 0.142 | 3.271 | 0.181 |
-| Final level | 6.770 | 0.327 | 6.806 | 0.342 |
+| PCS open | 1,278.901 | 56.410 | 1,199.612 | 62.179 |
+| Ring switch | 0.531 | 2.498 | 0.539 | 2.573 |
+| Basis | 361.207 | 14.396 | 573.402 | 13.774 |
+| Initial lane sumcheck | 198.312 | 1.933 | 214.058 | 1.958 |
+| Extension Commit | 215.691 | 10.535 | 222.626 | 10.795 |
+| Open | 3.138 | 6.000 | 3.793 | 6.687 |
+| Induce | 32.648 | 0.592 | 31.246 | 0.575 |
+| Introduce | 3.967 | 0.141 | 4.310 | 0.138 |
+| Later Sumcheck | 2.704 | 0.144 | 2.877 | 0.142 |
+| Final level | 1.009 | 0.339 | 0.969 | 0.298 |
 
 ## Scope and interpretation
 
-`PCS open` includes the complete combined opening after the GKR claim. `Ring switch` samples six map challenges, prepares coordinate images and samples the shared batching scalar. `Basis` constructs the mapped ring tensor and scattered physical point tensors. The dense baseline materializes this weight; the factored production measurement below retains projected factors. Initial lane sumcheck covers the six blocked folds and residual lookahead. Extension Commit includes native bit-plane encoding, row framing and Merkle construction.
+`PCS open` includes the complete combined opening after the GKR claim. `Ring switch` samples six map challenges, prepares coordinate images and samples the shared batching scalar. `Basis` prepares compact point windows, binary ring columns and retained witness projections. The [dense baseline](pcs-production.json) materializes the combined weight; the native production path retains projected factors. Initial lane sumcheck covers the six blocked folds and residual lookahead. Extension Commit includes native bit-plane encoding, row framing and Merkle construction.
 
 `Open`, `Induce`, `Introduce` and later `Sumcheck` aggregate the nonterminal levels. Introduce includes pending-weight accumulation. Final level starts after terminal query sampling and batching; it includes terminal authentication, query induction, claim introduction, weight gluing and closing rounds. Phase totals are not additive: total PCS also includes OOD work, grinding and transcript operations outside these subspans. Initial commitment, witness generation, bus/table proving and Keccak GKR are outside PCS.
 
-The dominant gaps are projection setup, extension commits and induction. Production dense induction uses a split-tensor mixed-dot kernel, and sparse induction enumerates occupied parent blocks. Its storage spans the full domain; Rust uses occupied windows and strips. Native authenticated transport uses fewer instructions than Rust on both fixtures.
+The dominant gaps are projection setup, initial lane arithmetic, extension encoding and induction. Production dense induction uses a split-tensor mixed-dot kernel, and sparse induction enumerates occupied parent blocks. Its storage spans the full domain; Rust uses occupied windows and strips. Native authenticated transport uses fewer instructions than Rust on both fixtures.
 
 The mapped-weight kernel in CompStark improved from 31.9× to 7.27× Rust’s instructions (4.39× fewer Lean instructions); that isolated improvement does not imply the same ratio for production Basis. The prepared accumulated-weight update shares one multiplication map over the complete table.
 
@@ -71,7 +71,7 @@ Three-run instruction medians for SET are 18,101.147 M for PCS (36.05× Rust), 5
 
 ## Native lane accumulation
 
-The [native accumulation measurements](pcs-lane-accumulators.json) retain the complete SET and Fibonacci byte checks on every run. Direct coordinate accumulators avoid the quadratic messages’ intermediate product lists. Three-run instruction medians are 2,191.194 M for SET’s initial lane phase and 2,212.806 M for Fibonacci, versus 3,499.318 M and 3,513.466 M in the dense baseline. Basis setup still costs 6,046.646 M and 7,093.391 M respectively; compact factors alone do not eliminate its projection cost.
+The [native accumulation measurements](pcs-lane-accumulators.json) retain the complete SET and Fibonacci byte checks on every run. Direct coordinate accumulators avoid the quadratic messages’ intermediate product lists. Three-run instruction medians are 2,191.194 M for SET’s initial lane phase and 2,212.806 M for Fibonacci, versus 3,499.318 M and 3,513.466 M in the dense baseline. That report measures Basis setup at 6,046.646 M and 7,093.391 M respectively; compact factors alone do not eliminate projection cost.
 
 ## Production sparse and dense induction
 
@@ -82,3 +82,9 @@ The [prepared-frontier measurements](pcs-frontier-induction.json) include native
 ## Packed extension leaf framing
 
 `packedMerkleRow_eq` proves that a contiguous packed-byte slice equals the complete little-endian field-word leaf image. `extensionCommitRows_code` replaces all production extension rows before commitment callers are compiled, retaining the native commitment and completeness refinements. The [extension measurements](pcs-packed-extension.json) include encoding, row framing and Merkle construction: SET uses 2,202.593 M instructions against Rust’s 101.019 M (21.80×); Fibonacci uses 2,202.410 M instructions against Rust’s 101.019 M (21.80×). The dense baseline costs 6,225.849 M and 6,219.541 M respectively. Both complete proofs and certified verifier acceptance are checked on every run.
+
+## Production instruction gate
+
+`lake test` runs the complete SET and Fibonacci proof generator and gates 22 PCS phase entries in addition to the six verifier entries. The PCS gate includes OOD work and smallest-nonce grinding, whose Rust work is included in the overall `PCS open` span. Its eleven nonoverlapping regions are ring switching, Basis, initial lane sumcheck, extension commitment, OOD, grinding, authentication, induction, accumulated introductions, later scalar rounds and the terminal level. The committed baseline records three-run medians and observed variation; it rejects increases beyond the larger of 0.5% and four times the variation, and unrecorded improvements beyond 2%. Every run checks complete Rust proof bytes and certified native verifier acceptance.
+
+`CompStark.Pcs.roundProduct_eq` certifies message-product specialization for zero, unit and base-field factors, with five base products for full extension factors. The production sparse plan includes direct twiddle accumulation and shared byte maps; packed leaf framing preserves all encoded row bytes. These compiler refinements retain the existing complete native driver and its protocol completeness theorem. The instruction ratios in the main table remain above Rust for several arithmetic phases; the gate locks in measured work, without imposing a competitive ratio.
