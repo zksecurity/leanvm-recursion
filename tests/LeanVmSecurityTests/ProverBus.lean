@@ -7,6 +7,7 @@ public import LeanVmSecurity.Prover.Bus.GroupedRefinement
 public import LeanVmSecurity.Prover.Bus.InputRefinement
 public import LeanVmSecurity.Prover.Bus.EndpointRefinement
 public import LeanVmSecurity.Prover.Bus.DescentRefinement
+public import LeanVmSecurity.Prover.Bus.TableRefinement
 meta import Lean.Util.CollectAxioms
 meta import Lean.Elab.Command
 public import LeanVmSecurity.Commit.Program
