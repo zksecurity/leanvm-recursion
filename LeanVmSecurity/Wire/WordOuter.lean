@@ -112,10 +112,69 @@ theorem boundaryLeafShared_eq (prog : Semantics.Program) (layout : Layout) (alph
   funext prog layout alpha beta vals source point
   exact (boundaryLeafShared_eq prog layout alpha beta vals source point).symm
 
+/-- Share public column and address images between both directions of each boundary. -/
+@[macro_inline] def boundaryLeaves (prog : Semantics.Program) (layout : Layout) (alpha : Fin 4 → E) (beta : E)
+    (vals : BoundaryValues) (point : List E) : Source → E :=
+  let columns := codeColumns prog (point.take prog.logSize)
+  let codeIndex := indexColumnWord prog.logSize (point.take prog.logSize)
+  let memoryIndex := indexColumnWord layout.memoryLog (point.take layout.memoryLog)
+  fun source => match source with
+  | .bytecode push => beta - fingerprintE alpha (fun i =>
+      if i.val = 0 then ofK (gpow 2)
+      else if i.val = 1 then codeIndex
+      else if i.val = 2 then if push then 1 else vals .bytecodeFinalize
+      else if h : 3 ≤ i.val ∧ i.val < 14 then columns[(⟨i.val-3,by omega⟩ : Fin 11)]
+      else 0)
+  | .memory push => beta - fingerprintE alpha (fun i =>
+      if i.val = 0 then ofK (gpow 1)
+      else if i.val = 1 then memoryIndex
+      else if i.val = 2 then if push then 1 else vals .memoryFinalize
+      else if h : 3 ≤ i.val ∧ i.val < 6 then vals (.memory ⟨i.val-3,by omega⟩) else 0)
+  | other => Bus.boundaryLeaf prog layout alpha beta vals other (point.take (other.height layout prog))
+/-- Shared boundary images equal every boundary leaf at its prescribed low-coordinate point. -/
+theorem boundaryLeaves_eq (prog : Semantics.Program) (layout : Layout) (alpha : Fin 4 → E) (beta : E)
+    (vals : BoundaryValues) (point : List E) (source : Source) :
+    boundaryLeaves prog layout alpha beta vals point source =
+      Bus.boundaryLeaf prog layout alpha beta vals source (point.take (source.height layout prog)) := by
+  rw [← boundaryLeafShared_eq]
+  cases source <;> rfl
+/-- Prepare public boundary images and source metadata once across all three bus sides. -/
+@[macro_inline] def publicParts (prog : Semantics.Program) (layout : Layout) (alpha : Fin 4 → E) (beta : E)
+    (point : List E) (vals : BoundaryValues) : Fin 3 → E :=
+  let leaves := boundaryLeaves prog layout alpha beta vals point
+  let sources := Vector.ofFn (sortedSources layout prog)
+  let depth := layout.busDepth prog
+  fun side =>
+    (Bus.sumBlocksWord depth prog layout point (fun source => leaves source +
+      Bus.paddingCorrection layout alpha beta source (point.take (source.height layout prog))) sources[side] 0).toField +
+    (1 - (Bus.sumBlocksWord depth prog layout point (fun _ => 1) sources[side] 0).toField)
+/-- Shared boundary and source preparation preserves each public bus contribution. -/
+theorem publicParts_eq (prog : Semantics.Program) (layout : Layout) (alpha : Fin 4 → E) (beta : E)
+    (point : List E) (vals : BoundaryValues) (side : Fin 3) :
+    publicParts prog layout alpha beta point vals side = Bus.publicPart prog layout alpha beta point vals side := by
+  simp only [publicParts, boundaryLeaves_eq, Fin.getElem_fin, Vector.getElem_ofFn,
+    Bus.sumBlocksWord_eq, Bus.sumBlocksAt_eq, Bus.publicPart]
+/-- Cache all public bus remainders while sharing their boundary images. -/
+def busResult (prog : Semantics.Program) (layout : Layout) (alpha : Fin 4 → E) (beta : E)
+    (claim : GrandProduct.Claim) (vals : BoundaryValues) (active : Bool) : Bus.Output :=
+  let publicValues := publicParts prog layout alpha beta claim.point vals
+  let remainders := Vector.ofFn fun side => claim.values side - publicValues side
+  ⟨alpha, beta, claim.point, (fun side => remainders[side]), vals, active⟩
+/-- Preparing bus remainders preserves every output field exactly. -/
+theorem busResult_eq (prog : Semantics.Program) (layout : Layout) (alpha : Fin 4 → E) (beta : E)
+    (claim : GrandProduct.Claim) (vals : BoundaryValues) (active : Bool) :
+    busResult prog layout alpha beta claim vals active = Bus.output prog layout alpha beta claim vals active := by
+  simp only [busResult, Fin.getElem_fin, Vector.getElem_ofFn, publicParts_eq, Bus.output]
+
+/-- The compiled bus endpoint shares the exact public boundary images. -/
+@[csimp] theorem busResult_code : Bus.output = busResult := by
+  funext prog layout alpha beta claim vals active
+  exact (busResult_eq prog layout alpha beta claim vals active).symm
+
 /-- Evaluate the parsed bus endpoint with shared public bytecode tensors. -/
 def busOutputShared (prog : Semantics.Program) (layout : Layout)
     (path : (Bus.protocol prog layout).tree.ExecutionPath) : Option Bus.Output :=
-  dsimp% only [Bus.outputClaim, Bus.output, Bus.publicPart, Bus.form]
+  dsimp% only [Bus.outputClaim]
     (Bus.outputClaim prog layout path)
 /-- Shared boundary evaluation retains the exact bus endpoint. -/
 @[csimp] theorem busOutput_shared : Wire.busOutput = busOutputShared := by

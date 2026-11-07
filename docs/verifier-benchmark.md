@@ -898,3 +898,32 @@ Transcript.squeezeExec encodes the pending rate once before reading its sixteen 
 | Fibonacci / bad GKR root | 204,257,571 | 2,729,136 | 74.84× | 22.378 | 0.348 |
 
 Replay and grinding save 66.2 million SET instructions and 67.6 million Fibonacci instructions, reductions of 45.2% and 38.9%. Honest whole-verifier instruction ratios are 6.36× / 6.90× Rust. Diagnostic load was `[4.67626953125, 5.2314453125, 6.45849609375]` before SET and `[4.41845703125, 5.15771484375, 6.4208984375]` after Fibonacci; full-profile peak RSS was 71,836 / 79,336 KiB. Raw evidence is retained under `shared-rate`. Byte-identity and malformed-proof regressions, the full test suite, axiom audit and ratcheted instruction gate pass. The approximately 5× target remains unmet.
+
+## Shared public bus boundary images
+
+WordOuter.boundaryLeaves_eq, publicParts_eq and busResult_eq prove that one public bytecode-column image, both address-column images and prepared source metadata preserve every bus remainder. The function helpers inline into bus construction so those images are shared across all three sides and both directions.
+
+| Diagnostic phase | SET instructions | Fibonacci instructions | SET ms | Fibonacci ms |
+| --- | ---: | ---: | ---: | ---: |
+| parse | 92,271,287 | 95,266,380 | 15.812 | 10.911 |
+| replay-and-grinding | 80,355,125 | 106,249,207 | 9.216 | 10.824 |
+| opened-path | 7,816,044 | 7,967,436 | 0.929 | 0.897 |
+| merkle | 104,493,908 | 108,928,712 | 10.591 | 9.884 |
+| outer | 110,918,431 | 154,576,650 | 11.432 | 16.042 |
+| gkr | 235,050,356 | 234,983,786 | 21.779 | 20.884 |
+| claim-ring-weight | 13,542,740 | 14,465,166 | 1.630 | 1.733 |
+| claim-ring-target | 26,304,673 | 26,251,169 | 2.355 | 2.440 |
+| claim-physical | 11,428,308 | 11,872,016 | 1.186 | 1.286 |
+| claim-word | 236,545 | 301,410 | 0.075 | 0.076 |
+| whir | 203,395,784 | 206,197,831 | 22.619 | 23.393 |
+
+| Fixture / decision | Lean instructions | Rust instructions | Ratio | Lean ms | Rust ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| SET / honest | 934,442,928 | 146,983,051 | 6.36× | 98.658 | 11.743 |
+| SET / bad Merkle sibling | 930,245,177 | 124,644,870 | 7.46× | 94.306 | 9.197 |
+| SET / bad GKR root | 175,035,022 | 2,662,898 | 65.73× | 19.989 | 0.299 |
+| Fibonacci / honest | 1,014,967,007 | 153,471,586 | 6.61× | 98.211 | 12.716 |
+| Fibonacci / bad Merkle sibling | 1,010,953,538 | 130,989,934 | 7.72× | 98.657 | 10.056 |
+| Fibonacci / bad GKR root | 204,252,914 | 2,729,137 | 74.84× | 20.472 | 0.346 |
+
+Fibonacci outer verification saves 44.2 million instructions, or 22.2%; SET outer saves 1.5 million. Honest whole-verifier instruction ratios are 6.36× / 6.61× Rust. Diagnostic load was `[6.5517578125, 6.08447265625, 6.32470703125]` before SET and `[6.34716796875, 6.0498046875, 6.31201171875]` after Fibonacci; full-profile peak RSS was 70,400 / 76,416 KiB. Raw evidence is retained under `shared-boundaries`. Byte-identity and malformed-proof regressions, the full test suite, axiom audit and ratcheted instruction gate pass. The approximately 5× target remains unmet.
