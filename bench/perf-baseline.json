@@ -2,33 +2,33 @@
   "about": "User-space instructions per workload phase of scripts/perf-gate, single threaded: the median of 3 runs, the largest relative deviation from it (variation) and the allowed relative increase (tolerance). Rewritten by scripts/perf-gate --update.",
   "entries": {
     "verifier/proof": {
-      "instructions": 1038029075,
-      "variation": 1e-06,
+      "instructions": 1008193271,
+      "variation": 2e-06,
       "tolerance": 0.005
     },
     "verifier/merkle-sibling": {
-      "instructions": 1034180129,
-      "variation": 2.9e-05,
+      "instructions": 1004342593,
+      "variation": 0.0,
       "tolerance": 0.005
     },
     "verifier/zero-count-root": {
-      "instructions": 241201722,
-      "variation": 1e-06,
+      "instructions": 241201298,
+      "variation": 2e-06,
       "tolerance": 0.005
     },
     "verifier-fibonacci/proof": {
-      "instructions": 1165185739,
-      "variation": 1.9e-05,
+      "instructions": 1135336599,
+      "variation": 0.0,
       "tolerance": 0.005
     },
     "verifier-fibonacci/merkle-sibling": {
-      "instructions": 1161379295,
-      "variation": 1.7e-05,
+      "instructions": 1130942363,
+      "variation": 0.0,
       "tolerance": 0.005
     },
     "verifier-fibonacci/zero-count-root": {
-      "instructions": 271874363,
-      "variation": 3.7e-05,
+      "instructions": 271877285,
+      "variation": 1e-06,
       "tolerance": 0.005
     }
   }

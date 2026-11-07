@@ -268,6 +268,20 @@ theorem firstPrepared_eq {R : Type} [CommRing R] {p : Nat}
   funext R inst p x lanes t
   exact (firstPrepared_eq x lanes t).symm
 
+/-- Accumulate one sparse transpose row without materializing its scaled entries. -/
+@[macro_inline] def rowSum {R : Type} [CommRing R] (image : Vector R 1600)
+    (row : List (Fin 1600 × Int)) (acc : R) : R :=
+  row.foldl (fun total term => scaleCoefficient term.2 image[term.1] + total) acc
+/-- Streaming a sparse transpose row preserves its coefficient sum. -/
+theorem rowSum_eq {R : Type} [CommRing R] (image : Vector R 1600)
+    (row : List (Fin 1600 × Int)) (acc : R) :
+    rowSum image row acc = acc + (row.map fun term => scaleCoefficient term.2 image[term.1]).sum := by
+  induction row generalizing acc with
+  | nil => simp only [rowSum, List.foldl_nil, List.map_nil, List.sum_nil, add_zero]
+  | cons term row ih =>
+    change rowSum image row (scaleCoefficient term.2 image[term.1] + acc) = _
+    rw [ih, List.map_cons, List.sum_cons]
+    ac_rfl
 /-- Direct claims retain only the preceding layer and the fixed public lanes. -/
 def constantClaim {R : Type} [CommRing R] [CharP R 2] {p : Nat}
     (x : R) (lanes : Fin 25 → R) (t : Transcript R p) (d : Fin 13) : Claim R p :=
@@ -311,13 +325,97 @@ def constantDecision {R : Type} [CommRing R] [CharP R 2] [DecidableEq R] {p : Na
     simpa only [Accepts, Nat.zero_add, Fin.eta, Fin.castSucc, Fin.castAdd, Fin.castLE] using
       (layersBuffered_eq x lanes t 12 0 rfl (Vector.replicate 2048 0)))
 
+open BF64
+/-- Accumulate a sparse row with three unboxed word lanes. -/
+def rowWords (image : Vector WordExt3 1600) : List (Fin 1600 × Int) → UInt64 → UInt64 → UInt64 → WordExt3
+  | [], a0, a1, a2 => ⟨⟨a0⟩,⟨a1⟩,⟨a2⟩⟩
+  | term :: rest, a0, a1, a2 =>
+    let value : WordExt3 := scaleCoefficient term.2 image[term.1]
+    rowWords image rest (value.c0.val ^^^ a0) (value.c1.val ^^^ a1) (value.c2.val ^^^ a2)
+/-- Unboxed row accumulation equals the exact streaming coefficient sum. -/
+theorem rowWords_eq (image : Vector WordExt3 1600) (row : List (Fin 1600 × Int)) (acc : WordExt3) :
+    rowWords image row acc.c0.val acc.c1.val acc.c2.val = rowSum image row acc := by
+  induction row generalizing acc with
+  | nil => cases acc with | mk a b c => cases a; cases b; cases c; rfl
+  | cons term row ih =>
+    change rowWords image row _ _ _ = rowSum image row (scaleCoefficient term.2 image[term.1] + acc)
+    rw [← ih]
+    rfl
+
+/-- Sparse word rows share the prepared position image without copying it. -/
+def nextClaimWords {p : Nat} (t : LayerTranscript WordExt3 p) : Claim WordExt3 p :=
+  let weights := positionWeights t.positionPoint t.beta
+  let betaSquared := t.beta ^ 2
+  { value := t.evaluations 0 + t.beta * t.evaluations 1 + betaSquared * t.evaluations 2
+    mu := muAt t.point
+    point := t.packPoint
+    weights := fun i => rowWords weights transposeRows[i] (0 : WordExt3).c0.val (0 : WordExt3).c1.val (0 : WordExt3).c2.val }
+
+/-- Unboxed sparse word rows retain every outgoing claim coordinate. -/
+theorem nextClaimWords_eq {p : Nat} (t : LayerTranscript WordExt3 p) :
+    nextClaimWords t = nextClaimShared t := by
+  let image := positionWeights t.positionPoint t.beta
+  have materialize : (Vector.ofFn fun i : Fin 1600 => image[i]) = image := by
+    apply Vector.ext
+    intro i hi
+    simp only [Vector.getElem_ofFn, Fin.getElem_fin]
+  unfold nextClaimWords nextClaimShared linearTransposeFast
+  change ({ value := _, mu := _, point := _, weights := fun i => rowWords image transposeRows[i] (0 : WordExt3).c0.val (0 : WordExt3).c1.val (0 : WordExt3).c2.val } : Claim WordExt3 p) =
+    ({ value := _, mu := _, point := _, weights := fun i => ((transposeRows[i]).map fun term =>
+      scaleCoefficient term.2 (Vector.ofFn fun j : Fin 1600 => image[j])[term.1]).sum } : Claim WordExt3 p)
+  rw [materialize]
+  congr 1
+  funext i
+  have exactRow := rowWords_eq image transposeRows[i] (0 : WordExt3)
+  simpa only [rowSum_eq, zero_add] using exactRow
+
+/-- Word claims retain the preceding layer's prepared position image. -/
+def constantClaimWords {p : Nat} (x : WordExt3) (lanes : Fin 25 → WordExt3)
+    (t : Transcript WordExt3 p) (d : Fin 13) : Claim WordExt3 p :=
+  if h : d.val = 0 then firstConstant x lanes t
+  else nextClaimWords (t.layers ⟨d.val-1, by omega⟩)
+
+/-- Prepared word claims equal the generic buffered claims. -/
+theorem constantClaimWords_eq {p : Nat} (x : WordExt3) (lanes : Fin 25 → WordExt3)
+    (t : Transcript WordExt3 p) (d : Fin 13) :
+    constantClaimWords x lanes t d = constantClaim x lanes t d := by
+  simp only [constantClaimWords, constantClaim, nextClaimWords_eq, nextClaim_shared]
+
+/-- Check word layers with unboxed sparse row sums and one reused interpolation buffer. -/
+def layersWords {p : Nat} (x : WordExt3) (lanes : Fin 25 → WordExt3) (t : Transcript WordExt3 p) :
+    (left start : Nat) → start+left=12 → Vector WordExt3 2048 → Bool
+  | 0, _, _, _ => @decide _ (openings (constantClaimWords x lanes t (Fin.last 12)) t)
+  | left+1, start, h, buffer =>
+    let c := cache (constantClaimWords x lanes t ⟨start, by omega⟩)
+    let result := layerBuffered ⟨start,by omega⟩ c (t.layers ⟨start,by omega⟩) buffer
+    result.1 && layersWords x lanes t left (start+1) (by omega) result.2
+
+/-- Monomorphic word checking preserves every buffered layer and opening decision. -/
+theorem layersWords_eq {p : Nat} (x : WordExt3) (lanes : Fin 25 → WordExt3) (t : Transcript WordExt3 p)
+    (left start : Nat) (h : start+left=12) (buffer : Vector WordExt3 2048) :
+    layersWords x lanes t left start h buffer = layersBuffered x lanes t left start h buffer := by
+  induction left generalizing start buffer with
+  | zero =>
+    exact congrArg (fun c : Claim WordExt3 p => @decide _ (openings c t))
+      (constantClaimWords_eq x lanes t (Fin.last 12))
+  | succ left ih => simp only [layersWords.eq_2, layersBuffered.eq_2, constantClaimWords_eq, ih]
+
+/-- Decide word GKR acceptance while retaining unboxed sparse accumulators. -/
+def constantWordsDecision {p : Nat} (x : WordExt3) (lanes : Fin 25 → WordExt3) (t : Transcript WordExt3 p) :
+    Decidable (Accepts x (fun _ => lanes) t) := by
+  let result := layersWords x lanes t 12 0 rfl (Vector.replicate 2048 0)
+  exact decidable_of_iff (result = true) (by
+    rw [show result = layersBuffered x lanes t 12 0 rfl (Vector.replicate 2048 0) from layersWords_eq x lanes t 12 0 rfl _]
+    simpa only [Accepts, Nat.zero_add, Fin.eta, Fin.castSucc, Fin.castAdd, Fin.castLE] using
+      (layersBuffered_eq x lanes t 12 0 rfl (Vector.replicate 2048 0)))
+
 /-- Decide exact GKR acceptance while retaining all arithmetic in the three-word carrier. -/
 def decision {p : Nat} (x : E) (out : LeanVmSecurity.Compose.TableOutput)
     (t : Transcript E p) : Decidable (Accepts x (LeanVmSecurity.Compose.outputTable p out) t) := by
   let e := BF64.WordExt3.ringEquiv.symm.toRingHom
   let lanes := cachedFn (fun i => e (LeanVmSecurity.Compose.outputValues out i))
   let prepared := prepareTranscript (t.map e)
-  letI := constantDecision (e x) lanes prepared
+  letI := constantWordsDecision (e x) lanes prepared
   exact decidable_of_iff (Accepts (e x) (fun _ => lanes) prepared) (by
     simp only [prepared, prepareTranscript_eq, lanes, cachedFn_eq]
     exact map_accepts_iff e BF64.WordExt3.ringEquiv.symm.injective _ _ _)

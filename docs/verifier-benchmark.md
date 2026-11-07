@@ -811,3 +811,32 @@ FastSetup.cacheLayout_eq proves equality of the complete setup after materializi
 | Fibonacci / bad GKR root | 271,884,406 | 2,729,136 | 99.62× | 33.585 | 0.437 |
 
 Fibonacci instructions fall by 11.6% overall: parsing falls by 27.5%, replay by 18.2%, and outer algebra by 25.8%. SET whole-verifier instructions change by less than 0.1%. Diagnostic load was `[10.0859375, 9.634765625, 8.96337890625]` before SET and `[10.1591796875, 9.65771484375, 8.974609375]` after Fibonacci; full-profile peak RSS was 74,376 / 81,892 KiB. Raw evidence is retained under `cached-layout`. Byte-identity and malformed-proof regressions, the full test suite, axiom audit and ratcheted instruction gate pass. The approximately 5× target remains unmet.
+
+## Unboxed sparse GKR row accumulators
+
+WordGkr.rowWords_eq and layersWords_eq prove that the monomorphic transpose loop and layer driver equal the generic buffered verifier. Sparse rows carry three UInt64 accumulators, construct the extension value once, and retain the prepared position image without copying it; the interpolation buffer remains shared across all twelve layers.
+
+| Diagnostic phase | SET instructions | Fibonacci instructions | SET ms | Fibonacci ms |
+| --- | ---: | ---: | ---: | ---: |
+| parse | 92,269,680 | 95,266,358 | 9.812 | 10.017 |
+| replay-and-grinding | 146,509,640 | 173,873,830 | 14.983 | 17.383 |
+| opened-path | 7,816,130 | 7,967,205 | 0.865 | 0.867 |
+| merkle | 104,493,809 | 108,928,981 | 8.923 | 9.496 |
+| outer | 119,309,577 | 206,906,000 | 11.566 | 19.430 |
+| gkr | 235,048,345 | 234,980,376 | 19.968 | 20.004 |
+| claim-ring-weight | 13,541,677 | 14,468,811 | 1.411 | 1.705 |
+| claim-ring-target | 26,309,649 | 26,248,920 | 2.274 | 2.355 |
+| claim-physical | 11,428,655 | 11,865,834 | 1.134 | 1.349 |
+| claim-word | 235,810 | 300,905 | 0.057 | 0.097 |
+| whir | 203,395,404 | 206,201,185 | 21.305 | 22.483 |
+
+| Fixture / decision | Lean instructions | Rust instructions | Ratio | Lean ms | Rust ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| SET / honest | 1,008,193,039 | 146,983,032 | 6.86× | 103.589 | 11.675 |
+| SET / bad Merkle sibling | 1,004,342,795 | 124,644,874 | 8.06× | 98.540 | 9.273 |
+| SET / bad GKR root | 241,201,295 | 2,662,898 | 90.58× | 50.000 | 0.292 |
+| Fibonacci / honest | 1,135,336,680 | 153,471,598 | 7.40× | 108.133 | 12.409 |
+| Fibonacci / bad Merkle sibling | 1,130,942,314 | 130,989,933 | 8.63× | 108.172 | 9.764 |
+| Fibonacci / bad GKR root | 271,877,284 | 2,729,148 | 99.62× | 27.611 | 0.332 |
+
+GKR instructions fall by 11.3% on both fixtures, saving about 29.8 million instructions per honest proof. Whole-verifier honest instruction ratios are 6.86× / 7.40× Rust. Diagnostic load was `[3.77197265625, 6.16162109375, 7.94921875]` before SET and `[3.7099609375, 6.10888671875, 7.92236328125]` after Fibonacci; full-profile peak RSS was 77,208 / 85,940 KiB. Raw evidence is retained under `word-rows`. Byte-identity and malformed-proof regressions, the full test suite, axiom audit and ratcheted instruction gate pass. The approximately 5× target remains unmet.

@@ -13963,5 +13963,488 @@
         }
       ]
     }
+  },
+  "word-rows": {
+    "profile": {
+      "load_before": [
+        3.77197265625,
+        6.16162109375,
+        7.94921875
+      ],
+      "counts": {
+        "profile": {
+          "profile/parse": [
+            92269680,
+            37255548,
+            9811863
+          ],
+          "profile/replay-and-grinding": [
+            146509640,
+            61210835,
+            14982836
+          ],
+          "profile/opened-path": [
+            7816130,
+            3428590,
+            865006
+          ],
+          "profile/merkle": [
+            104493809,
+            36693463,
+            8923187
+          ],
+          "profile/outer": [
+            119309577,
+            47570409,
+            11566004
+          ],
+          "profile/gkr": [
+            235048345,
+            82030618,
+            19967898
+          ],
+          "profile/claim-ring-weight": [
+            13541677,
+            5505619,
+            1410909
+          ],
+          "profile/claim-ring-target": [
+            26309649,
+            9242894,
+            2274475
+          ],
+          "profile/claim-physical": [
+            11428655,
+            4517186,
+            1134327
+          ],
+          "profile/claim-word": [
+            235810,
+            109846,
+            56551
+          ],
+          "profile/whir": [
+            203395404,
+            88022000,
+            21304547
+          ]
+        },
+        "profile-fibonacci": {
+          "profile-fibonacci/parse": [
+            95266358,
+            39279693,
+            10017104
+          ],
+          "profile-fibonacci/replay-and-grinding": [
+            173873830,
+            69665599,
+            17383092
+          ],
+          "profile-fibonacci/opened-path": [
+            7967205,
+            3379610,
+            867366
+          ],
+          "profile-fibonacci/merkle": [
+            108928981,
+            38293200,
+            9496361
+          ],
+          "profile-fibonacci/outer": [
+            206906000,
+            79090823,
+            19429905
+          ],
+          "profile-fibonacci/gkr": [
+            234980376,
+            80697394,
+            20003859
+          ],
+          "profile-fibonacci/claim-ring-weight": [
+            14468811,
+            6351814,
+            1705441
+          ],
+          "profile-fibonacci/claim-ring-target": [
+            26248920,
+            9213661,
+            2354765
+          ],
+          "profile-fibonacci/claim-physical": [
+            11865834,
+            5233339,
+            1348599
+          ],
+          "profile-fibonacci/claim-word": [
+            300905,
+            288257,
+            96930
+          ],
+          "profile-fibonacci/whir": [
+            206201185,
+            91199427,
+            22482974
+          ]
+        }
+      },
+      "load_after": [
+        3.7099609375,
+        6.10888671875,
+        7.92236328125
+      ],
+      "peak_rss_kib": {
+        "profile": 77208,
+        "profile-fibonacci": 85940
+      }
+    },
+    "comparison": {
+      "utc": "2026-11-07T09:30:55.472974+00:00",
+      "host": "gregor-main",
+      "machine": "x86_64",
+      "cpu": "AMD Ryzen 7 3700X 8-Core Processor",
+      "lean_toolchain": "leanprover/lean4:v4.35.0",
+      "threads": 1,
+      "cpu_affinity": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "rustflags": "-C target-cpu=native; thin LTO; codegen-units=1",
+      "rust_revision": "9d8bce818aa7c7e18e67026e522a9b1539d0a57d",
+      "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+      "runs": [
+        {
+          "implementation": "lean",
+          "load_before": [
+            3.865234375,
+            5.98828125,
+            7.84326171875
+          ],
+          "load_after": [
+            3.7958984375,
+            5.9384765625,
+            7.81689453125
+          ],
+          "peak_rss_kib": {
+            "verifier": 77948,
+            "verifier-fibonacci": 77184
+          },
+          "counts": {
+            "verifier": {
+              "verifier/proof": [
+                1008192874,
+                391354147,
+                100001543
+              ],
+              "verifier/merkle-sibling": [
+                1004342985,
+                398347351,
+                98888646
+              ],
+              "verifier/zero-count-root": [
+                241201295,
+                100859017,
+                73252081
+              ]
+            },
+            "verifier-fibonacci": {
+              "verifier-fibonacci/proof": [
+                1135336680,
+                437016804,
+                107713083
+              ],
+              "verifier-fibonacci/merkle-sibling": [
+                1130942494,
+                439068577,
+                106925858
+              ],
+              "verifier-fibonacci/zero-count-root": [
+                271877290,
+                110084211,
+                27266466
+              ]
+            }
+          }
+        },
+        {
+          "implementation": "rust",
+          "load_before": [
+            3.7958984375,
+            5.9384765625,
+            7.81689453125
+          ],
+          "load_after": [
+            3.7958984375,
+            5.9384765625,
+            7.81689453125
+          ],
+          "peak_rss_kib": {
+            "verifier": 12188,
+            "verifier-fibonacci": 12188
+          },
+          "counts": {
+            "verifier": {
+              "verifier/proof": [
+                146983032,
+                43826668,
+                11730805
+              ],
+              "verifier/merkle-sibling": [
+                124644887,
+                36363228,
+                9272509
+              ],
+              "verifier/zero-count-root": [
+                2662898,
+                1037881,
+                291972
+              ]
+            },
+            "verifier-fibonacci": {
+              "verifier-fibonacci/proof": [
+                153471617,
+                46167844,
+                12464660
+              ],
+              "verifier-fibonacci/merkle-sibling": [
+                130989948,
+                39030891,
+                9763703
+              ],
+              "verifier-fibonacci/zero-count-root": [
+                2729149,
+                1158544,
+                331972
+              ]
+            }
+          }
+        },
+        {
+          "implementation": "lean",
+          "load_before": [
+            3.7958984375,
+            5.9384765625,
+            7.81689453125
+          ],
+          "load_after": [
+            3.73193359375,
+            5.8896484375,
+            7.791015625
+          ],
+          "peak_rss_kib": {
+            "verifier": 72320,
+            "verifier-fibonacci": 77440
+          },
+          "counts": {
+            "verifier": {
+              "verifier/proof": [
+                1008193321,
+                398418596,
+                103588947
+              ],
+              "verifier/merkle-sibling": [
+                1004342795,
+                395953261,
+                98539603
+              ],
+              "verifier/zero-count-root": [
+                241201296,
+                103439652,
+                50000221
+              ]
+            },
+            "verifier-fibonacci": {
+              "verifier-fibonacci/proof": [
+                1135336685,
+                440736755,
+                109510854
+              ],
+              "verifier-fibonacci/merkle-sibling": [
+                1130942314,
+                442108883,
+                108651759
+              ],
+              "verifier-fibonacci/zero-count-root": [
+                271877283,
+                110956900,
+                27780469
+              ]
+            }
+          }
+        },
+        {
+          "implementation": "rust",
+          "load_before": [
+            3.73193359375,
+            5.8896484375,
+            7.791015625
+          ],
+          "load_after": [
+            3.73193359375,
+            5.8896484375,
+            7.791015625
+          ],
+          "peak_rss_kib": {
+            "verifier": 12188,
+            "verifier-fibonacci": 12188
+          },
+          "counts": {
+            "verifier": {
+              "verifier/proof": [
+                146983021,
+                43539030,
+                11674845
+              ],
+              "verifier/merkle-sibling": [
+                124644874,
+                36398137,
+                9233850
+              ],
+              "verifier/zero-count-root": [
+                2662886,
+                1067372,
+                287372
+              ]
+            },
+            "verifier-fibonacci": {
+              "verifier-fibonacci/proof": [
+                153471583,
+                46119599,
+                12253129
+              ],
+              "verifier-fibonacci/merkle-sibling": [
+                130989933,
+                39090530,
+                9756902
+              ],
+              "verifier-fibonacci/zero-count-root": [
+                2729148,
+                1181095,
+                335482
+              ]
+            }
+          }
+        },
+        {
+          "implementation": "lean",
+          "load_before": [
+            3.73193359375,
+            5.8896484375,
+            7.791015625
+          ],
+          "load_after": [
+            3.61865234375,
+            5.7939453125,
+            7.7392578125
+          ],
+          "peak_rss_kib": {
+            "verifier": 72704,
+            "verifier-fibonacci": 77824
+          },
+          "counts": {
+            "verifier": {
+              "verifier/proof": [
+                1008193039,
+                391779144,
+                410272169
+              ],
+              "verifier/merkle-sibling": [
+                1004342511,
+                390580644,
+                95034152
+              ],
+              "verifier/zero-count-root": [
+                241201295,
+                101187986,
+                26161008
+              ]
+            },
+            "verifier-fibonacci": {
+              "verifier-fibonacci/proof": [
+                1135336531,
+                436035833,
+                108132975
+              ],
+              "verifier-fibonacci/merkle-sibling": [
+                1130942310,
+                439869890,
+                108171856
+              ],
+              "verifier-fibonacci/zero-count-root": [
+                271877284,
+                110004133,
+                27610537
+              ]
+            }
+          }
+        },
+        {
+          "implementation": "rust",
+          "load_before": [
+            3.61865234375,
+            5.7939453125,
+            7.7392578125
+          ],
+          "load_after": [
+            3.61865234375,
+            5.7939453125,
+            7.7392578125
+          ],
+          "peak_rss_kib": {
+            "verifier": 12188,
+            "verifier-fibonacci": 12192
+          },
+          "counts": {
+            "verifier": {
+              "verifier/proof": [
+                146983066,
+                43537085,
+                11619535
+              ],
+              "verifier/merkle-sibling": [
+                124644860,
+                36434035,
+                9277030
+              ],
+              "verifier/zero-count-root": [
+                2662898,
+                1070864,
+                297802
+              ]
+            },
+            "verifier-fibonacci": {
+              "verifier-fibonacci/proof": [
+                153471598,
+                46100683,
+                12409230
+              ],
+              "verifier-fibonacci/merkle-sibling": [
+                130989907,
+                38973840,
+                9809723
+              ],
+              "verifier-fibonacci/zero-count-root": [
+                2729136,
+                1154436,
+                319192
+              ]
+            }
+          }
+        }
+      ]
+    }
   }
 }
