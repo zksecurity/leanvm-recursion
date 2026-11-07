@@ -54,6 +54,30 @@ theorem codeColumns_get (prog : Semantics.Program) (point : List E) (c : Fin 11)
         show ∀ a, WordExt3.ringEquiv (WordExt3.ofField a) = a from WordExt3.toField_ofField]
     rw [weights, eqWeight_bit, Algebra.smul_def]
     rfl
+/-- Evaluate the public address column while retaining word factors and powers. -/
+def indexColumnWord (height : Nat) (point : List E) : E :=
+  WordExt3.toField (∏ i : Fin height,
+    let x := WordExt3.ofField (point.getD i.val 0)
+    1-x + WordExt3.mulScalar x (Word.ofField g ^ (2^i.val)))
+/-- Word address-column evaluation equals the specification for every point and height. -/
+theorem indexColumnWord_eq (height : Nat) (point : List E) :
+    indexColumnWord height point = Bus.indexColumn height point := by
+  unfold indexColumnWord Bus.indexColumn
+  change WordExt3.ringEquiv (∏ i : Fin height, _) = _
+  rw [map_prod]
+  apply Finset.prod_congr rfl
+  intro i _
+  dsimp only
+  rw [map_add, map_sub, map_one]
+  change 1-WordExt3.toField _ + WordExt3.toField (WordExt3.mulScalar _ _) = _
+  rw [WordExt3.toField_ofField, WordExt3.toField_mulScalar, WordExt3.toField_ofField]
+  have power : Word.toField (Word.ofField g ^ (2^i.val)) = g ^ (2^i.val) := by
+    change Word.ringEquiv (_ ^ _) = _
+    rw [map_pow]
+    rw [show Word.ringEquiv (Word.ofField g) = g from Word.toField_ofField _]
+  rw [power, Algebra.smul_def, mul_comm]
+  rfl
+
 /-- Public bytecode boundaries reuse one equality tensor for all column evaluations. -/
 def boundaryLeafShared (prog : Semantics.Program) (layout : Layout) (alpha : Fin 4 → E) (beta : E)
     (vals : BoundaryValues) (source : Source) (point : List E) : E :=
@@ -62,10 +86,15 @@ def boundaryLeafShared (prog : Semantics.Program) (layout : Layout) (alpha : Fin
     let columns := codeColumns prog point
     beta - fingerprintE alpha (fun i =>
       if i.val = 0 then ofK (gpow 2)
-      else if i.val = 1 then Bus.indexColumn prog.logSize point
+      else if i.val = 1 then indexColumnWord prog.logSize point
       else if i.val = 2 then if push then 1 else vals .bytecodeFinalize
       else if h : 3 ≤ i.val ∧ i.val < 14 then columns[(⟨i.val-3,by omega⟩ : Fin 11)]
       else 0)
+  | .memory push => beta - fingerprintE alpha (fun i =>
+      if i.val = 0 then ofK (gpow 1)
+      else if i.val = 1 then indexColumnWord layout.memoryLog point
+      else if i.val = 2 then if push then 1 else vals .memoryFinalize
+      else if h : 3 ≤ i.val ∧ i.val < 6 then vals (.memory ⟨i.val - 3, by omega⟩) else 0)
   | other => Bus.boundaryLeaf prog layout alpha beta vals other point
 /-- Sharing the public bytecode tensor preserves every bus boundary leaf. -/
 theorem boundaryLeafShared_eq (prog : Semantics.Program) (layout : Layout) (alpha : Fin 4 → E) (beta : E)
@@ -73,9 +102,9 @@ theorem boundaryLeafShared_eq (prog : Semantics.Program) (layout : Layout) (alph
     boundaryLeafShared prog layout alpha beta vals source point =
       Bus.boundaryLeaf prog layout alpha beta vals source point := by
   cases source with
-  | bytecode push => simp only [boundaryLeafShared, Bus.boundaryLeaf, codeColumns_get]
+  | bytecode push => simp only [boundaryLeafShared, Bus.boundaryLeaf, codeColumns_get, indexColumnWord_eq]
   | state push => rfl
-  | memory push => rfl
+  | memory push => simp only [boundaryLeafShared, Bus.boundaryLeaf, indexColumnWord_eq]
   | table t f => rfl
   | count t c => rfl
 /-- Compiled boundary checks share bytecode-column interpolation weights. -/
