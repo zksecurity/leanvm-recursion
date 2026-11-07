@@ -927,3 +927,32 @@ WordOuter.boundaryLeaves_eq, publicParts_eq and busResult_eq prove that one publ
 | Fibonacci / bad GKR root | 204,252,914 | 2,729,137 | 74.84× | 20.472 | 0.346 |
 
 Fibonacci outer verification saves 44.2 million instructions, or 22.2%; SET outer saves 1.5 million. Honest whole-verifier instruction ratios are 6.36× / 6.61× Rust. Diagnostic load was `[6.5517578125, 6.08447265625, 6.32470703125]` before SET and `[6.34716796875, 6.0498046875, 6.31201171875]` after Fibonacci; full-profile peak RSS was 70,400 / 76,416 KiB. Raw evidence is retained under `shared-boundaries`. Byte-identity and malformed-proof regressions, the full test suite, axiom audit and ratcheted instruction gate pass. The approximately 5× target remains unmet.
+
+## Paired terminal GKR slot weights
+
+WordGkr.inputMleShared_eq proves that pairing the two segment slots for each of the 25 lanes preserves every terminal slice multilinear extension. The terminal checker shares one slot equality tensor and 25 paired lane weights across all 64 slices; openings_shared retains the exact acceptance predicate.
+
+| Diagnostic phase | SET instructions | Fibonacci instructions | SET ms | Fibonacci ms |
+| --- | ---: | ---: | ---: | ---: |
+| parse | 92,269,673 | 95,266,347 | 9.395 | 9.449 |
+| replay-and-grinding | 80,355,123 | 106,249,207 | 8.199 | 10.225 |
+| opened-path | 7,816,044 | 7,967,436 | 0.834 | 0.881 |
+| merkle | 104,493,907 | 108,928,708 | 8.637 | 9.569 |
+| outer | 110,918,439 | 154,576,549 | 10.914 | 14.692 |
+| gkr | 185,595,127 | 185,532,472 | 17.548 | 15.347 |
+| claim-ring-weight | 13,542,831 | 14,465,166 | 1.464 | 1.569 |
+| claim-ring-target | 26,304,755 | 26,251,169 | 2.288 | 2.287 |
+| claim-physical | 11,427,903 | 11,872,004 | 1.124 | 1.218 |
+| claim-word | 236,545 | 301,410 | 0.067 | 0.076 |
+| whir | 203,396,087 | 206,197,777 | 21.015 | 21.720 |
+
+| Fixture / decision | Lean instructions | Rust instructions | Ratio | Lean ms | Rust ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| SET / honest | 884,989,503 | 146,983,051 | 6.02× | 86.904 | 11.919 |
+| SET / bad Merkle sibling | 880,800,551 | 124,644,875 | 7.07× | 85.326 | 9.206 |
+| SET / bad GKR root | 175,034,959 | 2,662,887 | 65.73× | 18.875 | 0.273 |
+| Fibonacci / honest | 965,501,379 | 153,471,617 | 6.29× | 93.429 | 12.493 |
+| Fibonacci / bad Merkle sibling | 961,507,160 | 130,989,925 | 7.34× | 92.543 | 9.682 |
+| Fibonacci / bad GKR root | 204,253,262 | 2,729,149 | 74.84× | 20.036 | 0.301 |
+
+GKR saves 49.5 million instructions per proof, or 21.0%, without changing the shared layer buffer. Honest whole-verifier instruction ratios are 6.02× / 6.29× Rust. Diagnostic load was `[4.37060546875, 5.21875, 5.9296875]` before SET and `[4.2607421875, 5.181640625, 5.91357421875]` after Fibonacci; full-profile peak RSS was 76,580 / 85,036 KiB. Raw evidence is retained under `shared-input-slots`. Byte-identity and malformed-proof regressions, the full test suite, axiom audit and ratcheted instruction gate pass. The approximately 5× target remains unmet.

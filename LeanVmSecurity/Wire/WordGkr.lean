@@ -381,6 +381,72 @@ theorem constantClaimWords_eq {p : Nat} (x : WordExt3) (lanes : Fin 25 → WordE
     constantClaimWords x lanes t d = constantClaim x lanes t d := by
   simp only [constantClaimWords, constantClaim, nextClaimWords_eq, nextClaim_shared]
 
+/-- Share the slot equality tensor and both segment factors across all sixty-four slices. -/
+def inputLaneWeights {R : Type} [CommRing R] {p : Nat} (c : Claim R p) (point : Fin 6 → R) : Vector R 25 :=
+  let slots := cubeWeights point
+  let segment := c.point (Fin.last p)
+  Vector.ofFn fun lane : Fin 25 =>
+    (1-segment) * slots[lane.val] + segment * slots[lane.val+25]'(by omega)
+/-- Sum the two segment slots of each lane before applying its slice weight. -/
+def inputMleShared {R : Type} [CommRing R] {p : Nat} (c : Claim R p)
+    (weights : Vector R 25) (z : Fin 64) : R :=
+  ∑ lane : Fin 25, weights[lane] * c.weights ⟨64*lane.val+z.val,by omega⟩
+/-- Pairing both segment slots preserves the complete input-opening multilinear extension. -/
+theorem inputMleShared_eq {R : Type} [CommRing R] [CharP R 2] {p : Nat} (c : Claim R p)
+    (point : Fin 6 → R) (z : Fin 64) :
+    inputMleShared c (inputLaneWeights c point) z = mle (fun slot => inputWeight c slot z) point := by
+  unfold inputMleShared inputLaneWeights mle
+  simp only [cubeWeights_shared, cubeWeightsShared_eq, Fin.getElem_fin, Vector.getElem_ofFn]
+  change _ = ∑ slot : Fin (25+(25+14)), _
+  rw [Fin.sum_univ_add, Fin.sum_univ_add]
+  have first (lane : Fin 25) : inputWeight c (Fin.castAdd (25+14) lane) z =
+      (1-c.point (Fin.last p)) * c.weights ⟨64*lane.val+z.val,by omega⟩ := by
+    simp only [inputWeight, Fin.val_castAdd, show lane.val < 50 by omega, ↓reduceDIte,
+      lane.isLt, ↓reduceIte, Nat.mod_eq_of_lt lane.isLt]
+  have second (lane : Fin 25) : inputWeight c (Fin.natAdd 25 (Fin.castAdd 14 lane)) z =
+      c.point (Fin.last p) * c.weights ⟨64*lane.val+z.val,by omega⟩ := by
+    simp only [inputWeight, Fin.val_natAdd, Fin.val_castAdd, show 25+lane.val < 50 by omega,
+      ↓reduceDIte, show ¬25+lane.val < 25 by omega, ↓reduceIte,
+      Nat.add_mod, Nat.mod_self, Nat.mod_eq_of_lt lane.isLt, Nat.zero_add]
+  have last (lane : Fin 14) : inputWeight c (Fin.natAdd 25 (Fin.natAdd 25 lane)) z = 0 := by
+    simp only [inputWeight, Fin.val_natAdd, show ¬25+(25+lane.val) < 50 by omega, ↓reduceDIte]
+  simp only [first, second, last, mul_zero, Finset.sum_const_zero, add_zero,
+    Fin.val_castAdd, Fin.val_natAdd]
+  rw [← Finset.sum_add_distrib]
+  apply Finset.sum_congr rfl
+  intro lane _
+  simp only [Nat.add_comm lane.val 25]
+  ring
+/-- Check terminal openings with one slot tensor shared by all slice equations. -/
+@[noinline] def openingsSharedRaw {R : Type} [CommRing R] [CharP R 2] [DecidableEq R] {p : Nat}
+    (c : Claim R p) (t : Transcript R p) : Decidable (openingsValid c t) := by
+  let weights := inputLaneWeights c (fun i : Fin 6 => t.openings.inputPoint ⟨i.val+4,by omega⟩)
+  let checked :=
+    roundsValid (fun _ => Sumcheck.compressedOps 1) t.openings.outputPolys t.openings.outputPoint t.middleValue ∧
+    roundsEnd (fun _ => Sumcheck.compressedOps 1) t.openings.outputPolys t.openings.outputPoint t.middleValue =
+      mle (fun slot : Fin 64 => if h : 25 ≤ slot.val ∧ slot.val < 50 then
+        (1-t.segment)*eqWeight t.lanePoint (slot.val-25) else 0)
+        t.openings.outputPoint * t.openings.outputValue ∧
+    roundsValid (fun _ => Sumcheck.compressedOps 1) t.openings.inputPolys t.openings.inputPoint c.value ∧
+    roundsEnd (fun _ => Sumcheck.compressedOps 1) t.openings.inputPolys t.openings.inputPoint c.value =
+      mle c.mu (fun i : Fin 4 => t.openings.inputPoint ⟨i.val,by omega⟩) *
+        ∑ z, inputMleShared c weights z * t.openings.slices z
+  letI : Decidable checked := by dsimp only [checked]; infer_instance
+  exact decidable_of_iff checked (by
+    dsimp only [checked, weights]
+    simp only [inputMleShared_eq]
+    rfl)
+/-- Share the terminal claim and its slot tensor across both opening sumchecks. -/
+def openingsShared {R : Type} [CommRing R] [CharP R 2] [DecidableEq R] {p : Nat}
+    (c : Claim R p) (t : Transcript R p) : Decidable (openingsValid c t) := by
+  letI := openingsSharedRaw (cache c) t
+  exact decidable_of_iff (openingsValid (cache c) t) (by rw [cache_eq])
+
+/-- Compiled terminal openings reuse their exact paired slot weights. -/
+@[csimp] theorem openings_shared : @openings = @openingsShared := by
+  funext R ring characteristic equality p c t
+  exact Subsingleton.elim _ _
+
 /-- Check word layers with unboxed sparse row sums and one reused interpolation buffer. -/
 def layersWords {p : Nat} (x : WordExt3) (lanes : Fin 25 → WordExt3) (t : Transcript WordExt3 p) :
     (left start : Nat) → start+left=12 → Vector WordExt3 2048 → Bool
