@@ -276,6 +276,23 @@ theorem gkrRounds_complete (depth count : Nat) (leaves : Fin 3 → Nat → E)
     simpa only [Array.length_toList, length] using terminal
 
 
+/-- Evaluating the remaining parent coordinates extends the sampled restriction prefix exactly. -/
+theorem childRestriction_suffix (source : Nat → E) (point : List Scalar) (remaining : Nat)
+    (values : Array Scalar) (restricted : ChildRestriction source point remaining values)
+    (suffix : List E) (length : suffix.length = remaining) (child : Fin 4) :
+    Protocol.mle remaining (fun i => values[4 * i + child.val]!.toField) suffix =
+      Protocol.mle (point.length + remaining) (fun i => source (child.val + 4 * i))
+        (point.map BF64.WordExt3.toField ++ suffix) := by
+  symm
+  have split := Protocol.GrandProduct.mle_append (fun i => source (child.val + 4 * i))
+    (point.map BF64.WordExt3.toField) suffix
+  simp only [List.length_map, length] at split
+  rw [split]
+  apply Finset.sum_congr rfl
+  intro i _
+  apply congrArg (fun v : E => v * _)
+  exact (restricted.2 i.val i.isLt child.val child.isLt).symm
+
 /-- The native even-level child prefix and its identity padding establish the protocol-level invariant. -/
 theorem productTree_children_restricts (depth layer : Nat) (leaves : Vector (Array Scalar) 3)
     (side : Fin 3) (inside : layer ≤ depth) (positive : 2 ≤ layer) (even : layer % 2 = 0)
@@ -304,6 +321,249 @@ theorem productTree_children_restricts (depth layer : Nat) (leaves : Vector (Arr
     simpa only [index, dimension] using exactLevel
   rw [source] at initial
   exact initial
+
+/-- Successful ordered effectful mapping preserves the source-to-result correspondence at every position. -/
+private theorem listMapM_coordinates {α β : Type} (f : α → Except String β)
+    (xs : List α) (ys : List β) (success : xs.mapM f = .ok ys) :
+    xs.length = ys.length ∧ ∀ i (hi : i < xs.length) (hj : i < ys.length),
+      f xs[i] = .ok ys[i] := by
+  induction xs generalizing ys with
+  | nil =>
+    simp only [List.mapM_nil, pure, Except.pure] at success
+    cases success
+    exact ⟨rfl, fun i hi _ => by simp only [List.length_nil] at hi; omega⟩
+  | cons a xs ih =>
+    simp only [List.mapM_cons] at success
+    cases first : f a with
+    | error e => simp only [first, bind, Except.bind] at success; cases success
+    | ok b =>
+      simp only [first, bind, Except.bind] at success
+      cases rest : xs.mapM f with
+      | error e => simp only [rest] at success; cases success
+      | ok bs =>
+        simp only [rest, pure, Except.pure] at success
+        cases success
+        obtain ⟨length, entries⟩ := ih bs rest
+        refine ⟨by simp only [List.length_cons, length], ?_⟩
+        intro i hi hj
+        cases i with
+        | zero => simpa only [List.getElem_cons_zero] using first
+        | succ i =>
+          simpa only [List.getElem_cons_succ] using entries i (by simpa only [List.length_cons, Nat.succ_lt_succ_iff] using hi)
+            (by simpa only [List.length_cons, Nat.succ_lt_succ_iff] using hj)
+
+
+/-- Successful vector mapping executes the effect at every original coordinate. -/
+private theorem vectorMapM_coordinates {α β : Type} {n : Nat} (f : α → Except String β)
+    (xs : Vector α n) (ys : Vector β n) (success : xs.mapM f = .ok ys) (i : Fin n) :
+    f xs[i] = .ok ys[i] := by
+  have arrays : xs.toArray.mapM f = .ok ys.toArray := by
+    rw [← Vector.toArray_mapM, success]
+    rfl
+  have lists : xs.toList.mapM f = .ok ys.toList := by
+    change xs.toArray.toList.mapM f = .ok ys.toArray.toList
+    rw [← Array.toList_mapM (xs := xs.toArray), arrays]
+    rfl
+  have entry := (listMapM_coordinates f xs.toList ys.toList lists).2 i.val
+    (by simpa only [Vector.length_toList] using i.isLt)
+    (by simpa only [Vector.length_toList] using i.isLt)
+  simpa only [Vector.getElem_toList, Fin.getElem_fin] using entry
+
+
+/-- Interpret a native layer boundary as the retained protocol's three-sided claim. -/
+def GkrLayerState.claim (state : GkrLayerState) : Protocol.GrandProduct.Claim :=
+  ⟨state.point.toList.map BF64.WordExt3.toField, fun side => state.values[side].toField⟩
+
+/-- A native layer boundary carries a true claim for its exact remaining product level. -/
+def GkrLayerState.Complete (depth : Nat) (leaves : Fin 3 → Nat → E) (state : GkrLayerState) : Prop :=
+  state.layer ≤ depth ∧ Protocol.GrandProduct.Claim.Holds depth (depth - state.layer) leaves state.claim
+
+set_option maxHeartbeats 1200000 in
+/-- A successful even native layer descends two levels and produces the protocol's true next claim. -/
+theorem gkrLayer_even_complete (depth : Nat) (leaves : Vector (Array Scalar) 3)
+    (state result : GkrLayerState) (inside : state.layer ≤ depth) (positive : 2 ≤ state.layer)
+    (even : state.layer % 2 = 0) (fits : ∀ side : Fin 3, leaves[side].size ≤ 2 ^ depth)
+    (success : gkrLayer depth (leaves.map (productTree depth)) state = .ok result) :
+    result.layer = state.layer - 2 ∧
+      result.Complete depth (fun side i => (leaves[side][i]?.getD one).toField) := by
+  let tables : Vector (Array Scalar) 3 := Vector.ofFn fun side =>
+    let explicit := ((leaves.map (productTree depth))[side])[state.layer - 2]!
+    explicit ++ Array.replicate (4 * 2 ^ (depth - state.layer) - explicit.size) one
+  simp only [gkrLayer, even, Nat.reduceBEq, Bool.false_eq_true, ↓reduceIte] at success
+  cases packed : tables.mapM ScalarBuffer.ofArray with
+  | error e =>
+    simp only [tables] at packed
+    simp only [packed, bind, Except.bind] at success
+    cases success
+  | ok children =>
+    have coordinates := vectorMapM_coordinates ScalarBuffer.ofArray tables children packed
+    have initial : ∀ side, ChildRestriction
+        (Protocol.GrandProduct.level depth (depth - state.layer + 2)
+          (fun s i => (leaves[s][i]?.getD one).toField) side) [] (depth - state.layer)
+        children[side].toArray := by
+      intro side
+      rw [ScalarBuffer.ofArray_refines _ _ (coordinates side)]
+      simpa only [tables, Vector.getElem_ofFn, Vector.getElem_map, Fin.getElem_fin] using
+        productTree_children_restricts depth state.layer leaves side inside positive even (fits side)
+    simp only [tables] at packed
+    simp only [packed, bind, Except.bind] at success
+    cases descended : gkrRounds state.point state.writer.sample.1 (depth - state.layer)
+        ⟨children, #[], state.writer.sample.2⟩ with
+    | error e =>
+      simp only [descended] at success
+      cases success
+    | ok rounds =>
+      simp only [descended, pure, Except.pure] at success
+      cases success
+      refine ⟨rfl, ?_⟩
+      unfold GkrLayerState.Complete
+      refine ⟨?_, ?_⟩
+      · change state.layer - 2 ≤ depth
+        omega
+      have complete := gkrRounds_complete depth (depth - state.layer)
+        (fun s i => (leaves[s][i]?.getD one).toField) state.point state.writer.sample.1
+        children state.writer.sample.2 rounds
+        (rounds.children.toArray.foldl (fun w tail => w.writeAll tail.toArray) rounds.writer).sample.1
+        (rounds.children.toArray.foldl (fun w tail => w.writeAll tail.toArray) rounds.writer).sample.2.sample.1
+        initial descended
+      have dimension : depth - (state.layer - 2) = depth - state.layer + 2 := by omega
+      simpa only [GkrLayerState.claim, dimension, Array.toList_append, List.toList_toArray,
+        Vector.getElem_ofFn, Fin.getElem_fin] using complete
+
+
+/-- Interpolating the two children of an odd product root gives its true one-variable claim. -/
+theorem productTree_odd_children_complete (depth : Nat) (leaves : Vector (Array Scalar) 3)
+    (odd : depth % 2 = 1) (r : Scalar) :
+    Protocol.GrandProduct.Claim.Holds depth 1
+      (fun side i => (leaves[side][i]?.getD one).toField)
+      ⟨[r.toField], fun side => (interpolate
+        ((((leaves.map (productTree depth))[side])[depth - 1]!)[0]?.getD one)
+        ((((leaves.map (productTree depth))[side])[depth - 1]!)[1]?.getD one) r).toField⟩ := by
+  refine ⟨rfl, ?_⟩
+  intro side
+  dsimp only
+  rw [interpolate_toField]
+  have index : 2 * ((depth - 1) / 2) = depth - 1 := by omega
+  have dimension : depth - (depth - 1) = 1 := by omega
+  have low := productTree_even_refines depth leaves side ((depth - 1) / 2) 0 (by omega)
+  have high := productTree_even_refines depth leaves side ((depth - 1) / 2) 1 (by omega)
+  simp only [Vector.getElem_map, Fin.getElem_fin] at *
+  rw [index, dimension] at low high
+  rw [low, high]
+  symm
+  exact mle_singleton _ _
+
+/-- The initial odd binary layer evaluates the protocol's two true children at its sampled coordinate. -/
+theorem gkrLayer_odd_complete (depth : Nat) (leaves : Vector (Array Scalar) 3)
+    (state result : GkrLayerState) (layer : state.layer = depth) (odd : depth % 2 = 1)
+    (success : gkrLayer depth (leaves.map (productTree depth)) state = .ok result) :
+    result.layer = depth - 1 ∧
+      result.Complete depth (fun side i => (leaves[side][i]?.getD one).toField) := by
+  simp only [gkrLayer, layer, odd, beq_self_eq_true, ↓reduceIte, pure, Except.pure] at success
+  cases success
+  refine ⟨rfl, ?_⟩
+  unfold GkrLayerState.Complete
+  refine ⟨?_, ?_⟩
+  · change depth - 1 ≤ depth
+    omega
+  have dimension : depth - (depth - 1) = 1 := by omega
+  change Protocol.GrandProduct.Claim.Holds depth (depth - (depth - 1)) _ _
+  rw [dimension]
+  simpa only [GkrLayerState.claim, List.map_cons, List.map_nil, Vector.getElem_ofFn, Fin.getElem_fin,
+    Vector.getElem_mk, List.getElem_toArray, List.getElem_cons_zero, List.getElem_cons_succ] using
+    productTree_odd_children_complete depth leaves odd
+      ((Vector.ofFn fun s : Fin 3 =>
+        #v[(((leaves.map (productTree depth))[s])[depth - 1]!)[0]?.getD one,
+          (((leaves.map (productTree depth))[s])[depth - 1]!)[1]?.getD one]).toArray.foldl
+        (fun w tail => w.writeAll tail.toArray) state.writer.sample.2).sample.1
+
+/-- An even sequence of successful native layers ends at the leaf-level protocol claim. -/
+theorem gkrLayers_even_complete (depth count : Nat) (leaves : Vector (Array Scalar) 3)
+    (state result : GkrLayerState) (layer : state.layer = 2 * count)
+    (initial : state.Complete depth (fun side i => (leaves[side][i]?.getD one).toField))
+    (fits : ∀ side : Fin 3, leaves[side].size ≤ 2 ^ depth)
+    (success : gkrLayers depth (leaves.map (productTree depth)) count state = .ok result) :
+    result.layer = 0 ∧ result.Complete depth (fun side i => (leaves[side][i]?.getD one).toField) := by
+  induction count generalizing state with
+  | zero =>
+    simp only [gkrLayers] at success
+    cases success
+    exact ⟨by simpa only [Nat.mul_zero] using layer, initial⟩
+  | succ count ih =>
+    simp only [gkrLayers] at success
+    cases first : gkrLayer depth (leaves.map (productTree depth)) state with
+    | error e =>
+      simp only [first, bind, Except.bind] at success
+      cases success
+    | ok next =>
+      simp only [first, bind, Except.bind] at success
+      obtain ⟨nextLayer, complete⟩ := gkrLayer_even_complete depth leaves state next initial.1
+        (by omega) (by omega) fits first
+      exact ih next (by omega) complete fits success
+
+/-- The complete native layer schedule handles its odd binary head and reaches the true leaf claim. -/
+theorem gkrLayers_complete (depth : Nat) (leaves : Vector (Array Scalar) 3)
+    (state result : GkrLayerState) (layer : state.layer = depth)
+    (initial : state.Complete depth (fun side i => (leaves[side][i]?.getD one).toField))
+    (fits : ∀ side : Fin 3, leaves[side].size ≤ 2 ^ depth)
+    (success : gkrLayers depth (leaves.map (productTree depth)) ((depth + 1) / 2) state = .ok result) :
+    result.layer = 0 ∧ result.Complete depth (fun side i => (leaves[side][i]?.getD one).toField) := by
+  by_cases odd : depth % 2 = 1
+  · have count : (depth + 1) / 2 = depth / 2 + 1 := by omega
+    rw [count, gkrLayers] at success
+    cases first : gkrLayer depth (leaves.map (productTree depth)) state with
+    | error e =>
+      simp only [first, bind, Except.bind] at success
+      cases success
+    | ok next =>
+      simp only [first, bind, Except.bind] at success
+      obtain ⟨nextLayer, complete⟩ := gkrLayer_odd_complete depth leaves state next layer odd first
+      exact gkrLayers_even_complete depth (depth / 2) leaves next result (by omega) complete fits success
+  · have count : (depth + 1) / 2 = depth / 2 := by omega
+    rw [count] at success
+    exact gkrLayers_even_complete depth (depth / 2) leaves state result (by omega) initial fits success
+
+
+/-- The three announced native roots form the protocol's true zero-variable starting claim. -/
+theorem gkrInitial_complete (depth : Nat) (leaves : Vector (Array Scalar) 3) (writer : Writer) :
+    (GkrLayerState.mk depth #[]
+      (Vector.ofFn fun side =>
+        ((((leaves.map (productTree depth))[side])[depth]!)[0]?.getD one)) writer).Complete depth
+      (fun side i => (leaves[side][i]?.getD one).toField) := by
+  refine ⟨le_rfl, ?_⟩
+  simp only [Nat.sub_self, GkrLayerState.claim, Protocol.GrandProduct.Claim.Holds]
+  refine ⟨rfl, ?_⟩
+  intro side
+  simp only [Fin.getElem_fin, Vector.getElem_ofFn, Vector.getElem_map,
+    Protocol.GrandProduct.mle_zero]
+  exact productTree_root_protocol depth leaves side
+
+/-- A successful native GKR descent exports three true leaf MLE claims at its complete recycled point. -/
+theorem proveGkr_complete (depth : Nat) (leaves : Vector (Array Scalar) 3) (writer finalWriter : Writer)
+    (result : GkrResult) (success : proveGkr depth leaves writer = .ok (result, finalWriter)) :
+    Protocol.GrandProduct.Claim.Holds depth depth
+      (fun side i => (leaves[side][i]?.getD one).toField)
+      ⟨result.point.toList.map BF64.WordExt3.toField, fun side => result.values[side].toField⟩ := by
+  unfold proveGkr at success
+  split at success
+  · cases success
+  · rename_i oversized
+    have fits : ∀ side : Fin 3, leaves[side].size ≤ 2 ^ depth := by
+      have all := Array.any_eq_false.mp (Bool.eq_false_iff.mpr oversized)
+      intro side
+      have bound := all side.val (by simpa only [Vector.size_toArray] using side.isLt)
+      simp only [Vector.getElem_toArray, decide_eq_true_eq] at bound
+      exact Nat.le_of_not_lt bound
+    simp only [pure, Except.pure, bind, Except.bind] at success
+    split at success
+    · split at success
+      · cases success
+      · rename_i state descended
+        cases success
+        obtain ⟨lastLayer, complete⟩ := gkrLayers_complete depth leaves _ state rfl
+          (gkrInitial_complete depth leaves _) fits descended
+        simpa only [lastLayer, Nat.sub_zero, GkrLayerState.claim] using complete.2
+    · cases success
 
 end
 end LeanVmSecurity.Prover.Bus

@@ -109,6 +109,30 @@ def quarticTail (a da b db c dc d dd : Scalar) : Vector Scalar 4 :=
   let c3 := add (add (mul (add l1 l2) (add r1 r2)) middle) c4
   #v[add (add (add (add atOne c0) c2) c3) c4, c2, c3, c4]
 
+/-- General extension products avoid repeated subfield dispatch inside a quartic row. -/
+@[inline] def weightedQuarticTailGeneral (w a da b db c dc d dd : Scalar) : Vector Scalar 4 :=
+  let mul := BF64.WordExt3.mul
+  let a := mul w a
+  let da := mul w da
+  let l0 := mul a b
+  let l2 := mul da db
+  let lAtOne := mul (add a da) (add b db)
+  let l1 := add (add lAtOne l0) l2
+  let r0 := mul c d
+  let r2 := mul dc dd
+  let rAtOne := mul (add c dc) (add d dd)
+  let r1 := add (add rAtOne r0) r2
+  let c0 := mul l0 r0
+  let c4 := mul l2 r2
+  let middle := mul l1 r1
+  let atOne := mul lAtOne rAtOne
+  let c2 := add (add (add (mul (add l0 l2) (add r0 r2)) c0) c4) middle
+  let c3 := add (add (mul (add l1 l2) (add r1 r2)) middle) c4
+  #v[add (add (add (add atOne c0) c2) c3) c4, c2, c3, c4]
+
+/-- Direct general-field quartic arithmetic preserves all four weighted coefficients. -/
+@[csimp] theorem weightedQuarticTail_code : @weightedQuarticTail = @weightedQuarticTailGeneral := rfl
+
 /-- Endpoint reconstruction preserves every equality-weighted positive coefficient. -/
 theorem weightedQuarticTail_eq (w a da b db c dc d dd : Scalar) (i : Fin 4) :
     (weightedQuarticTail w a da b db c dc d dd)[i] =
@@ -302,6 +326,50 @@ def gkrRounds (recycled : Array Scalar) (lambda : Scalar) (count : Nat) (state :
     Except String GkrRoundState :=
   (List.range count).foldlM (gkrRound recycled lambda) state
 
+/-- The shared claim and writer at a product-tree layer boundary. -/
+structure GkrLayerState where
+  /-- Remaining binary product levels above the leaves. -/
+  layer : Nat
+  /-- Recycled low-variable-first evaluation point. -/
+  point : Array Scalar
+  /-- Three claims at the recycled point. -/
+  values : Vector Scalar 3
+  /-- Transcript after the completed layers. -/
+  writer : Writer
+
+/-- Descend one odd binary or even radix-four product layer. -/
+def gkrLayer (depth : Nat) (levels : Vector (Array (Array Scalar)) 3) (state : GkrLayerState) :
+    Except String GkrLayerState := do
+  let (lambda, sampled) := state.writer.sample
+  let roundCount := depth - state.layer
+  if state.layer % 2 == 1 then
+    let tails : Vector (Vector Scalar 2) 3 := Vector.ofFn fun s =>
+      let below := (levels[s])[state.layer - 1]!
+      #v[below[0]?.getD one, below[1]?.getD one]
+    let writer := tails.toArray.foldl (fun w tail => w.writeAll tail.toArray) sampled
+    let (r, writer) := writer.sample
+    return ⟨state.layer - 1, #[r], Vector.ofFn (fun s => interpolate (tails[s])[0] (tails[s])[1] r), writer⟩
+  else
+    let children ← (Vector.ofFn fun s : Fin 3 =>
+      let explicit := (levels[s])[state.layer - 2]!
+      explicit ++ Array.replicate (4 * 2 ^ roundCount - explicit.size) one).mapM ScalarBuffer.ofArray
+    let rounds ← gkrRounds state.point lambda roundCount ⟨children, #[], sampled⟩
+    let writer := rounds.children.toArray.foldl (fun w tail => w.writeAll tail.toArray) rounds.writer
+    let (low, writer) := writer.sample
+    let (high, writer) := writer.sample
+    let values := Vector.ofFn fun s =>
+      let tail := rounds.children[s].toArray
+      interpolate (interpolate tail[0]! tail[1]! low) (interpolate tail[2]! tail[3]! low) high
+    return ⟨state.layer - 2, #[low, high] ++ rounds.point, values, writer⟩
+
+/-- Execute the complete ordered sequence of product-tree layer descents. -/
+def gkrLayers (depth : Nat) (levels : Vector (Array (Array Scalar)) 3) :
+    Nat → GkrLayerState → Except String GkrLayerState
+  | 0, state => .ok state
+  | count + 1, state => do
+    let next ← gkrLayer depth levels state
+    gkrLayers depth levels count next
+
 /-- Descend the three product trees, sending only one push/pull root. -/
 def proveGkr (depth : Nat) (leaves : Vector (Array Scalar) 3) (writer : Writer) :
     Except String (GkrResult × Writer) := do
@@ -310,39 +378,8 @@ def proveGkr (depth : Nat) (leaves : Vector (Array Scalar) 3) (writer : Writer) 
   let levels : Vector (Array (Array Scalar)) 3 := leaves.map (productTree depth)
   let roots : Vector Scalar 3 := Vector.ofFn fun s => (((levels[s])[depth]!)[0]?).getD one
   unless equal roots[0] roots[1] do throw "unbalanced push/pull product"
-  let mut writer := writer.writeAll #[roots[0], roots[2]]
-  let mut point := #[]
-  let mut values : Vector Scalar 3 := roots
-  let mut layer := depth
-  for _ in [0:(depth + 1) / 2] do
-    let (lambda, sampled) := writer.sample
-    writer := sampled
-    let roundCount := depth - layer
-    if layer % 2 == 1 then
-      let tails : Vector (Vector Scalar 2) 3 := Vector.ofFn fun s =>
-        let below := (levels[s])[layer - 1]!
-        #v[below[0]?.getD one, below[1]?.getD one]
-      for tail in tails do writer := writer.writeAll tail.toArray
-      let (r, sampled) := writer.sample
-      writer := sampled
-      values := Vector.ofFn fun s => interpolate (tails[s])[0] (tails[s])[1] r
-      point := #[r]
-      layer := layer - 1
-    else
-      let children ← (Vector.ofFn fun s : Fin 3 =>
-        let explicit := (levels[s])[layer - 2]!
-        explicit ++ Array.replicate (4 * 2 ^ roundCount - explicit.size) one).mapM ScalarBuffer.ofArray
-      let rounds ← gkrRounds point lambda roundCount ⟨children, #[], writer⟩
-      writer := rounds.writer
-      for tail in rounds.children do writer := writer.writeAll tail.toArray
-      let (low, sampled) := writer.sample
-      let (high, sampled) := sampled.sample
-      writer := sampled
-      values := Vector.ofFn fun s =>
-        let tail := rounds.children[s].toArray
-        interpolate (interpolate tail[0]! tail[1]! low) (interpolate tail[2]! tail[3]! low) high
-      point := #[low, high] ++ rounds.point
-      layer := layer - 2
-  return (⟨roots, point, values⟩, writer)
+  let state ← gkrLayers depth levels ((depth + 1) / 2)
+    ⟨depth, #[], roots, writer.writeAll #[roots[0], roots[2]]⟩
+  return (⟨roots, state.point, state.values⟩, state.writer)
 
 end LeanVmSecurity.Prover.Bus

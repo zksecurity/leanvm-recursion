@@ -418,3 +418,18 @@ The [executable-round-state report](../bench/bus-round-state.json) verifies that
 | N=50,000 | Prove bus | 14,439,412,684 | 556,388,459 | 25.95× |
 | N=50,000 | Bus GKR | 8,808,060,187 | 279,567,644 | 31.51× |
 | N=50,000 | Prove constraints | 2,670,059,679 | 124,261,011 | 21.49× |
+
+## Outer descent and direct quartic products
+
+`GkrLayerState` carries the recycled point, three values and writer across the odd binary head and even radix-four layers. `gkrLayers_complete` proves the complete layer schedule reaches a true leaf claim, and `proveGkr_complete` applies that result to every successful native descent, deriving prefix bounds from the executable admission check. `childRestriction_suffix` identifies evaluation of every remaining child suffix with the corresponding full source-table MLE. These statements establish the terminal claims; equality of the complete emitted trace with the retained honest-message strategy and the table late-join invariant remain required for end-to-end completeness.
+
+The quartic row kernel uses general extension multiplication directly, avoiding repeated subfield tests among its fourteen products. `weightedQuarticTail_code` proves exact equality with the reference kernel. The [single-worker report](../bench/bus-general-quartics.json) retains complete SET/N=1,000/N=50,000 byte checks and three interleaved repetitions. Relative to the executable-round-state report, GKR uses 3.9% fewer instructions at both sizes. Constraints are unchanged within counter variation. The five-times target is unmet.
+
+| Workload | Span | Lean instructions | Rust instructions | Ratio |
+| --- | --- | ---: | ---: | ---: |
+| N=1,000 | Prove bus | 2,930,782,487 | 94,191,770 | 31.12× |
+| N=1,000 | Bus GKR | 1,986,593,661 | 50,675,232 | 39.20× |
+| N=1,000 | Prove constraints | 204,062,525 | 8,220,525 | 24.82× |
+| N=50,000 | Prove bus | 14,098,814,765 | 556,393,854 | 25.34× |
+| N=50,000 | Bus GKR | 8,466,672,311 | 279,542,433 | 30.29× |
+| N=50,000 | Prove constraints | 2,670,084,243 | 124,254,114 | 21.49× |
