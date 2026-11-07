@@ -36,6 +36,8 @@ public import LeanVmSecurity.Prover.Keccak.QuadraticTrace
 public import LeanVmSecurity.Prover.Keccak.InputBitSemantics
 public import LeanVmSecurity.Prover.Keccak.PositionTerminal
 public import LeanVmSecurity.Prover.Keccak.PackBoundary
+public import LeanVmSecurity.Prover.Keccak.LatePack
+public import LeanVmSecurity.Prover.Keccak.QuadraticTerminal
 public import LeanVmSecurity.Prover.Keccak.Completeness
 public import LeanVmSecurity.Prover.WitnessCompleteness
 
