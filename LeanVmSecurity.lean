@@ -43,6 +43,7 @@ public import LeanVmSecurity.Prover.Bus.SourceFormRefinement
 public import LeanVmSecurity.Prover.Bus.TableFormRefinement
 public import LeanVmSecurity.Prover.Bus.OpeningRefinement
 public import LeanVmSecurity.Prover.Bus.LeafRefinement
+public import LeanVmSecurity.Prover.Bus.LeafAssemblyRefinement
 public import LeanVmSecurity.Prover.WitnessCompleteness
 public import LeanVmSecurity.Wire.FastVerifier
 public import LeanVmSecurity.Instance.EvaluatedClaims

@@ -19,6 +19,7 @@ public import LeanVmSecurity.Prover.Bus.SourceFormRefinement
 public import LeanVmSecurity.Prover.Bus.TableFormRefinement
 public import LeanVmSecurity.Prover.Bus.OpeningRefinement
 public import LeanVmSecurity.Prover.Bus.LeafRefinement
+public import LeanVmSecurity.Prover.Bus.LeafAssemblyRefinement
 meta import Lean.Util.CollectAxioms
 meta import Lean.Elab.Command
 public import LeanVmSecurity.Commit.Program
