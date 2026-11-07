@@ -18,6 +18,8 @@ scripts/perf-gate
 scripts/perf-gate --profile
 scripts/perf-gate --profile-fibonacci
 scripts/perf-gate --profile-whir
+scripts/perf-gate --profile-outer
+scripts/perf-gate --profile-outer-fibonacci
 perf record -e cycles:u -F 199 -g -- .lake/build/bin/verifierBench sample-gkr
 ```
 
@@ -465,3 +467,42 @@ The GKR position tensor separates six slice coordinates from five lane coordinat
 | whir | 316,967,775 | 319,797,796 | 38.875 | 35.103 |
 
 GKR instructions fall by 19.7% for SET and 19.6% for Fibonacci. Honest whole-verifier instructions fall by 4.6% and 3.9%. Both fixture byte-identity and malformed-proof regressions, the complete test suite, axiom audit and ratcheted instruction gate pass. Diagnostic loads were `[8.47021484375, 7.734375, 7.08251953125]` before SET and `[8.27197265625, 7.70556640625, 7.07666015625]` after Fibonacci; peak RSS was 77,344 / 85,040 KiB. Raw evidence is retained under `factored-gkr`. The approximately 5× target remains unmet.
+
+## Shared public Keccak padding state
+
+The public padding row reads a fixed 25-lane permutation image prepared by one CompStark scalar Keccak invocation. `paddingState_get` proves every lane equals the VM specification output, and `paddingRow_prepared` proves equality of every padding-row coordinate. `paddingCorrectionWord` imports this replacement before compilation. The outer diagnostics separate bus rounds, materialized public debts, table algebra and GKR transcript decoding.
+
+| Fixture / decision | Lean instructions | Rust instructions | Ratio | Lean ms | Rust ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| SET / honest | 1,579,128,769 | 146,983,030 | 10.74× | 172.284 | 12.354 |
+| SET / bad Merkle sibling | 1,573,169,235 | 124,644,876 | 12.62× | 167.058 | 9.873 |
+| SET / bad GKR root | 399,279,983 | 2,662,886 | 149.94× | 43.561 | 0.378 |
+| Fibonacci / honest | 1,894,229,298 | 153,471,586 | 12.34× | 207.152 | 13.081 |
+| Fibonacci / bad Merkle sibling | 1,886,766,026 | 130,989,914 | 14.40× | 214.322 | 10.510 |
+| Fibonacci / bad GKR root | 542,552,437 | 2,729,137 | 198.80× | 59.649 | 0.477 |
+
+| Diagnostic phase | SET instructions | Fibonacci instructions | SET ms | Fibonacci ms |
+| --- | ---: | ---: | ---: | ---: |
+| parse | 151,244,670 | 191,993,057 | 16.126 | 22.827 |
+| replay | 142,309,475 | 199,876,051 | 15.090 | 21.233 |
+| grinding | 110,167,040 | 154,936,275 | 11.427 | 16.436 |
+| opened-path | 7,798,593 | 12,868,098 | 0.914 | 1.791 |
+| merkle | 175,129,312 | 180,886,081 | 15.578 | 17.651 |
+| outer | 256,197,544 | 410,202,239 | 26.649 | 43.473 |
+| gkr | 319,417,911 | 320,137,730 | 30.266 | 29.090 |
+| claim-ring-weight | 13,561,990 | 14,484,869 | 1.633 | 1.900 |
+| claim-ring-target | 26,317,166 | 26,273,955 | 2.357 | 2.405 |
+| claim-physical | 11,452,382 | 11,893,896 | 1.201 | 1.384 |
+| claim-word | 236,069 | 302,351 | 0.084 | 0.092 |
+| whir | 316,994,652 | 319,837,458 | 42.570 | 36.346 |
+
+Honest instructions fall by 2.8% for SET and 2.3% for Fibonacci. The outer phase saves about 45 million instructions in each fixture. Both byte-identity and malformed-proof regressions, the full test suite, axiom audit and ratcheted instruction gate pass. Diagnostic loads were `[5.779296875, 6.5625, 6.77880859375]` before SET and `[5.716796875, 6.5361328125, 6.76904296875]` after Fibonacci; peak RSS was 77,720 / 80,516 KiB. Raw evidence is retained under `padding-state`. The approximately 5× target remains unmet.
+
+The outer diagnostics materialize each bus remainder once before the table phase, charging public interpolation to `bus-public`. They do not change the verifier gate workload. User-space counters before and after preparing the padding state are:
+
+| Outer subphase | SET before | SET after | Fibonacci before | Fibonacci after |
+| --- | ---: | ---: | ---: | ---: |
+| bus-rounds | 5,504,037 | 5,504,038 | 6,523,981 | 6,523,980 |
+| bus-public | 188,477,501 | 143,674,921 | 276,322,409 | 231,507,754 |
+| table | 95,861,684 | 95,857,396 | 157,818,635 | 157,818,097 |
+| gkr-transcript | 1,090,950 | 1,090,966 | 1,093,602 | 1,093,765 |

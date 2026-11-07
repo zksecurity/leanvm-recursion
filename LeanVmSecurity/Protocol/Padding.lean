@@ -5,6 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 public import LeanVmSecurity.Protocol.Bus
 public import LeanVmSecurity.Protocol.Threshold
+public import LeanVmSecurity.Protocol.PaddingState
 
 /-! Word-carrier padding correction without expanded selector tables. -/
 

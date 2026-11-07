@@ -95,6 +95,44 @@ def profileSetup {prog : Semantics.Program} {M p : Nat}
   requireTrue "WHIR" whir
   IO.println "all verifier phases accepted"
 
+/-- Separate bus rounds, public debts and table algebra without repeating public interpolation. -/
+def profileOuterSetup {prog : Semantics.Program} {M p : Nat}
+    (fast : FastSetup prog M p) (directory : String) (m : Marks) : IO Unit := do
+  let setup := fast.setup
+  let bytes ← IO.FS.readBinFile s!"{directory}/proof.bin"
+  let bytecode ← IO.FS.readBinFile s!"{directory}/bytecode.bin"
+  let inputBytes ← IO.FS.readBinFile s!"{directory}/public_input.bin"
+  let some body := parse setup bytes | throw (IO.userError "outer profile: parse failed")
+  let proof := compiled setup bytecode (statementInput inputBytes) body
+  let prepared := preparePath setup.presentation proof.2.1 proof.2.2 0
+  let path := (Compose.splitPath (Compose.outerProtocol prog setup.layout p)
+    (Whir.opening E setup.schedule) prepared.path.2).1
+  let busProtocol := Protocol.Bus.protocol prog setup.layout
+  let tableProtocol := Protocol.TableSumcheck.protocol setup.layout
+  let busTable := Compose.appendProtocol busProtocol tableProtocol
+  let publicStage := Compose.appendProtocol busTable Compose.publicInputProtocol
+  let gkrStage := Compose.appendProtocol publicStage (Compose.gkrProtocol p)
+  let ringParts := Compose.splitPath gkrStage (Protocol.RingSwitch.draws 6) path
+  let gkrParts := Compose.splitPath publicStage (Compose.gkrProtocol p) ringParts.1
+  let publicParts := Compose.splitPath busTable Compose.publicInputProtocol gkrParts.1
+  let tableParts := Compose.splitPath busProtocol tableProtocol publicParts.1
+  let bus ← m.phase "bus-rounds" fun _ => busOutput prog setup.layout tableParts.1
+  let bus ← m.phase "bus-public" fun _ => bus.map fun out =>
+    let values := Vector.ofFn out.remainders
+    { out with remainders := fun i => values[i] }
+  let table ← m.phase "table" fun _ => tableOutput (prog := prog) bus tableParts.2
+  let transcript ← m.phase "gkr-transcript" fun _ => Compose.gkrTranscript p table gkrParts.2
+  requireTrue "outer profile table" (table.any (fun out => out.active))
+  IO.println s!"outer checks accepted; GKR middle value {transcript.middleValue}"
+
+/-- Partition Fibonacci's outer algebra using its decoded public program. -/
+def fibonacciOuterProfile (m : Marks) : IO Unit := do
+  let bytecode ← IO.FS.readBinFile "tests/fixtures/wire/fibonacci/bytecode.bin"
+  let some prog := Commit.decodeProgram bytecode | throw (IO.userError "Fibonacci bytecode decode failed")
+  if dimension : Instance.stackVars prog FastVerifier.fibonacciLayout = 19 then
+    profileOuterSetup (FastVerifier.fibonacciConfig prog dimension) "tests/fixtures/wire/fibonacci" m
+  else throw (IO.userError "Fibonacci stack dimension changed")
+
 /-- Partition WHIR arithmetic, sampled folds, query preparation and terminal evaluation. -/
 def profileWhir : {n : Nat} → (schedule : Pcs.EvaluatedSchedule n) →
     Whir.oracleMessage E schedule.schedule → List (Pcs.EvaluatedClaim n) →
@@ -260,7 +298,9 @@ def main (args : List String) : IO Unit := do
   | ["sample-whir"] => sampleWhirSetup FastVerifier.config
   | ["gate", "verifier", dir] => workloadSetup FastVerifier.config "tests/fixtures/wire" (← Marks.open dir)
   | ["gate", "verifier-fibonacci", dir] => fibonacciWorkload (← Marks.open dir)
+  | ["gate", "profile-outer", dir] => profileOuterSetup FastVerifier.config "tests/fixtures/wire" (← Marks.open dir)
+  | ["gate", "profile-outer-fibonacci", dir] => fibonacciOuterProfile (← Marks.open dir)
   | ["gate", "profile-whir", dir] => profileWhirSetup FastVerifier.config (← Marks.open dir)
   | ["gate", "profile", dir] => profileSetup FastVerifier.config "tests/fixtures/wire" (← Marks.open dir)
   | ["gate", "profile-fibonacci", dir] => fibonacciProfile (← Marks.open dir)
-  | _ => throw (IO.userError "usage: verifierBench test | sample-gkr | sample-whir | gate {verifier|verifier-fibonacci|profile|profile-fibonacci|profile-whir} DIR")
+  | _ => throw (IO.userError "usage: verifierBench test | sample-gkr | sample-whir | gate {verifier|verifier-fibonacci|profile|profile-fibonacci|profile-whir|profile-outer|profile-outer-fibonacci} DIR")
