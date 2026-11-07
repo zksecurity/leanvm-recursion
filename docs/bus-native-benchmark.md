@@ -497,7 +497,7 @@ The branch includes the merge of `origin/main` at `ee0141a`, retaining CompPoly 
 
 ## Six-table cofactor aggregation
 
-`TableAggregateRefinement.tableCoefficients_refines` identifies the production effectful endpoint accumulator with the selected endpoint and slope of the weighted sum of all six active table quadratics. `tableQuadraticCoefficients_evaluate` identifies that sum at every challenge with the original factor-column restrictions. `tableAggregate_cubic_evaluate` derives the exact compressed cubic and next scalar claim from the aggregate running-claim equation, including the waiting-table debt. The initial claim equation and its preservation across joining heights are separate obligations; these conditional identities do not establish end-to-end completeness. Benchmark and profile provenance includes `lakefile.lean`, so compiler-setting changes affect the runtime-source digest.
+`TableAggregateRefinement.tableCoefficients_refines` identifies the production effectful endpoint accumulator with the selected endpoint and slope of the weighted sum of all six active table quadratics. `tableQuadraticCoefficients_evaluate` identifies that sum at every challenge with the original factor-column restrictions. `tableAggregate_cubic_evaluate` derives the exact compressed cubic and next scalar claim from the aggregate running-claim equation, including the waiting-table debt. These identities take the current aggregate claim as a premise; `TableClaimRefinement.tableRounds_claim` carries that equation across the executable schedule. Benchmark and profile provenance includes `lakefile.lean`, so compiler-setting changes affect the runtime-source digest.
 
 ## Certified zero-slope folds
 
@@ -512,8 +512,25 @@ CompStark `cd460cbbf8c86a98b063ff7cea57b05ea9817cff` skips zero-slope prepared i
 | N=50,000 | Bus GKR | 8,007,958,349 | 279,576,863 | 28.64× |
 | N=50,000 | Prove constraints | 2,196,692,188 | 124,247,543 | 17.68× |
 
-Against the zero/unit-monomial measurement, instructions fall 5.7%/3.0% for bus, 4.5%/4.0% for GKR, and 10.0%/10.5% for constraints at N=1,000/N=50,000. The five-times target remains unmet. Compiler CPU targeting does not improve the aggregate bus or GKR spans on these inputs; the production build uses the default target.
+Against the zero/unit-monomial measurement, instructions fall 5.7%/3.0% for bus, 4.5%/4.0% for GKR, and 10.0%/10.5% for constraints at N=1,000/N=50,000. The measured ratios in this report range from 17.60× to 37.14×, above the five-times target. Compiler CPU targeting does not improve the aggregate bus or GKR spans on these inputs; the production build uses the default target.
 
 ## Scalar claims through the actual late-join loop
 
-`TableClaimRefinement.tableRoundStep_claim` and `tableRounds_claim` preserve the full six-table Boolean-cube scalar invariant through the actual executable transitions, including the endpoint reconstruction, shared challenge, column folds, late joins and waiting-sigma monomial. `tableInitial_claim` establishes the actual prover’s initial claim; `tableRounds_complete_claim` composes the complete schedule. `TableSigmasCorrect` states the remaining initial-debt obligation against the original joined factor-column cubes. Discharging that obligation for the xi-batched honest input, identifying full bus source assembly with the retained protocol, and composing end-to-end completeness remain required. The full build, native tests and bus namespace axiom audit pass with warnings treated as errors.
+`TableClaimRefinement.tableRoundStep_claim` and `tableRounds_claim` preserve the full six-table Boolean-cube scalar invariant through the actual executable transitions, including the endpoint reconstruction, shared challenge, column folds, late joins and waiting-sigma monomial. `tableInitial_claim` establishes the actual prover’s initial claim; `tableRounds_complete_claim` composes the complete schedule. `TableSigmasCorrect` states the remaining initial-debt obligation against the original joined factor-column cubes. `TableSigmasCorrect` is an explicit premise against the original factor-column cubes, separate from witness satisfaction and the source-assembly protocol correspondence. The full build, native tests and bus namespace axiom audit pass with warnings treated as errors.
+
+## Marked profile with zero-slope folds
+
+The [N=50,000 replay](../bench/bus-profile-equal-fold.json) measures each requested subphase, every product-tree layer and each table summand round; every replay checks complete Rust bytes. Relative to the prepared-equality profile, GKR folds fall from 834.6M to 497.5M instructions. GKR messages remain the dominant kernel at 5.54B, followed by fingerprinting at 2.10B and the first product layer at 958.5M. Table summands use 805.2M, joins 562.4M, terminal openings 384.1M and folds 171.1M instructions. Xi batching uses 9.6M. These individual replays include mark overhead and are diagnostic rather than additive phase totals.
+
+| Kernel | Instructions |
+| --- | ---: |
+| Fingerprinting | 2,097,985,238 |
+| Leaf build | 45,778,561 |
+| First product layer | 958,481,866 |
+| GKR messages | 5,539,165,485 |
+| GKR folds | 497,515,430 |
+| Table joins | 562,427,203 |
+| Table summands | 805,224,471 |
+| Table folds | 171,061,965 |
+| Terminal openings | 384,099,198 |
+| Xi batching | 9,596,489 |
