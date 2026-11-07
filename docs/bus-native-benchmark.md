@@ -465,3 +465,18 @@ The [single-worker report](../bench/bus-table-state.json) retains complete fixtu
 | N=50,000 | Prove bus | 13,787,662,122 | 556,376,401 | 24.78× |
 | N=50,000 | Bus GKR | 8,345,109,111 | 279,600,975 | 29.85× |
 | N=50,000 | Prove constraints | 2,627,567,543 | 124,268,799 | 21.14× |
+
+## Zero and unit base-row monomials
+
+Prepared base-row terms handle zero and unit monomials directly. Short blocks use the existing mixed-product dispatch; prepared blocks retain their original coefficient for unit monomials and avoid map reads for zero. `prepareBaseTerm_eval` proves exact equality with the original mixed evaluator for every form and row. The [single-worker comparison](../bench/bus-unit-monomials.json) retains complete SET/N=1,000/N=50,000 Rust bytes and three interleaved repetitions.
+
+| Workload | Span | Lean instructions | Rust instructions | Ratio |
+| --- | --- | ---: | ---: | ---: |
+| N=1,000 | Prove bus | 2,675,300,211 | 94,175,857 | 28.41× |
+| N=1,000 | Bus GKR | 1,971,777,139 | 50,676,819 | 38.91× |
+| N=1,000 | Prove constraints | 160,713,452 | 8,223,412 | 19.54× |
+| N=50,000 | Prove bus | 13,113,270,435 | 556,353,381 | 23.57× |
+| N=50,000 | Bus GKR | 8,345,135,874 | 279,568,502 | 29.85× |
+| N=50,000 | Prove constraints | 2,454,887,429 | 124,265,493 | 19.76× |
+
+Relative to the executable late-join report, bus instructions fall 8.3% at N=1,000 and 4.9% at N=50,000; constraints fall 21.3% and 6.6%. GKR instruction counts are unchanged within variation. The five-times target and the end-to-end honest-message completeness theorem remain open.

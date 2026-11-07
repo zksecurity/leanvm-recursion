@@ -41,20 +41,22 @@ inductive BaseTerm where
   /-- A scalar coefficient for short row blocks. -/
   | direct (weight : Scalar) (columns : List Nat)
   /-- A monomial with a prepared extension coefficient. -/
-  | scaled (weight : BaseMultiplier) (columns : List Nat)
+  | scaled (coefficient : Scalar) (weight : BaseMultiplier) (columns : List Nat)
 /-- Prepare each coefficient once before visiting any base row. -/
 def prepareBaseTerm (count : Nat) (term : Term) : BaseTerm :=
   if term.2.isEmpty then .constant term.1
   else if equal term.1 one then .unit term.2
   else if count < 4096 then .direct term.1 term.2
-  else .scaled (BaseMultiplier.prepare term.1) term.2
+  else .scaled term.1 (BaseMultiplier.prepare term.1) term.2
 /-- Evaluate one prepared term on a logical base row. -/
 @[inline] def BaseTerm.eval (term : BaseTerm) (v : Nat → Word) : Scalar :=
   match term with
   | .constant value => value
   | .unit columns => base (baseMonomial v columns)
-  | .direct weight columns => WordExt3.mulScalar weight (baseMonomial v columns)
-  | .scaled weight columns => weight.mul (baseMonomial v columns)
+  | .direct weight columns => mulBaseWord (baseMonomial v columns) weight
+  | .scaled coefficient weight columns =>
+    let b := baseMonomial v columns
+    if b.val = 0 then zero else if b.val = 1 then coefficient else weight.mul b
 /-- Every prepared term agrees with direct mixed evaluation. -/
 theorem prepareBaseTerm_eval (count : Nat) (term : Term) (v : Nat → Word) :
     (prepareBaseTerm count term).eval v =
@@ -69,8 +71,9 @@ theorem prepareBaseTerm_eval (count : Nat) (term : Term) (v : Nat → Word) :
       apply WordExt3.toField_injective
       rw [mixed_toField, one_toField, one_mul]
     · split
-      · rfl
-      · exact BaseMultiplier.mul_prepare ..
+      · exact mulBaseWord_eq ..
+      · simp only [BaseTerm.eval, BaseMultiplier.mul_prepare]
+        exact mulBaseWord_eq ..
 /-- A prepared sparse form retains its summand order. -/
 @[specialize] def evalPreparedBase (terms : List BaseTerm) (v : Nat → Word) : Scalar :=
   match terms with
