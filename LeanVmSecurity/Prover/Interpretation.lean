@@ -287,7 +287,12 @@ theorem memoryRows_physicalTable {prog : Program} (w : Witness prog)
     rw [Array.getElem_ofFn]
     apply Vector.ext
     intro limb hlimb
-    rw [Vector.getElem_ofFn, readPiece_physicalTable w shape, pieceTable_word]
+    have bound : i < 2 ^ (witnessLayout w).memoryLog := by
+      simpa only [Array.size_ofFn] using hi
+    simp only [Vector.getElem_ofFn]
+    change (readPiece prog (witnessLayout w) (physicalTable w)
+      (.memory ⟨limb, hlimb⟩))[i]'bound = (memRows w.data)[i][limb]
+    rw [readPiece_physicalTable w shape, pieceTable_word]
     change ((memRows w.data).map fun row => row[limb])[i]?.getD 0 = _
     rw [Array.getElem?_map, Array.getElem?_eq_getElem hj]
     rfl

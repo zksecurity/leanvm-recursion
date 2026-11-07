@@ -19,7 +19,6 @@ namespace LeanVmSecurity.Protocol.GrandProduct
 open LeanVmSecurity.Field LeanVmSecurity.Semantics LeanVmSecurity.Arithmetization
 open Interaction Interaction.Oracle Interaction.Oracle.Security OracleComp OracleSpec Polynomial
 
-noncomputable section
 
 /-- A point shared by the three sides, with one value per side. -/
 structure Claim where
@@ -69,7 +68,7 @@ def evaluateCoefficients (d : ℕ) (q : Coefficients d) (x : E) : E :=
   ∑ i : Fin (d + 1), q i * x ^ i.val
 
 /-- The univariate polynomial represented by a full coefficient vector. -/
-def messagePolynomial (d : ℕ) (q : Coefficients d) : Polynomial E :=
+noncomputable def messagePolynomial (d : ℕ) (q : Coefficients d) : Polynomial E :=
   ∑ i : Fin (d + 1), Polynomial.C (q i) * Polynomial.X ^ i.val
 
 /-- Message evaluation is evaluation of its represented polynomial. -/
@@ -113,7 +112,7 @@ def evaluate (d : ℕ) (r current : E) (q : Message d) (x : E) : E :=
   evaluateCoefficients d (decode d r current q) x
 
 /-- The full cofactor polynomial decoded from a transmitted tail. -/
-def cofactorModel (d : ℕ) (r current : E) (q : Message d) : E⦃≤ d⦄[X] :=
+noncomputable def cofactorModel (d : ℕ) (r current : E) (q : Message d) : E⦃≤ d⦄[X] :=
   ⟨messagePolynomial d (decode d r current q),
     Polynomial.mem_degreeLE.mpr
       (Polynomial.natDegree_le_iff_degree_le.mp (messagePolynomial_degree _ _))⟩
@@ -429,11 +428,11 @@ def labels {prog : Program} (l : Layout) (μ : ℕ)
         (fun next nextActive ↦ labels l μ leaves tail out rest (m + ρ) next nextActive) m [] (batch lam c.values) active⟩
 
 /-- Uniform fresh challenge, or explicit public rejection if the round check fails. -/
-def roundSample (d : ℕ) (r current : E) (message : Message d) : ProbComp (Option E) :=
+noncomputable def roundSample (d : ℕ) (r current : E) (message : Message d) : ProbComp (Option E) :=
   if check d r current message then some <$> ($ᵗ E) else pure none
 
 /-- Uniform interpolation samplers, carrying the actual next layer point into its schedule. -/
-def interpolationSchedule (ρ : ℕ) (χ : List E) (children : Fin 3 → Fin (2 ^ ρ) → E)
+noncomputable def interpolationSchedule (ρ : ℕ) (χ : List E) (children : Fin 3 → Fin (2 ^ ρ) → E)
     (tail : Protocol) (next : Claim → RoundExtractor.ChallengeSchedule tail.tree tail.roles) :
     (n : ℕ) → List E → RoundExtractor.ChallengeSchedule (interpolationProtocol tail n).tree
       (interpolationProtocol tail n).roles
@@ -441,7 +440,7 @@ def interpolationSchedule (ρ : ℕ) (χ : List E) (children : Fin 3 → Fin (2 
   | n + 1, u => ⟨⟨$ᵗ E, overE 1⟩, fun r ↦ interpolationSchedule ρ χ children tail next n (u ++ [r])⟩
 
 /-- Normalized round samplers and errors at every authored message prefix. -/
-def roundsSchedule (d : ℕ) (point : List E) (tail : Protocol)
+noncomputable def roundsSchedule (d : ℕ) (point : List E) (tail : Protocol)
     (next : List E → E → RoundExtractor.ChallengeSchedule tail.tree tail.roles) :
     (n : ℕ) → List E → E → RoundExtractor.ChallengeSchedule (roundsProtocol d tail n).tree
       (roundsProtocol d tail n).roles
@@ -452,7 +451,7 @@ def roundsSchedule (d : ℕ) (point : List E) (tail : Protocol)
       | some r => roundsSchedule d point tail next n (χ ++ [r]) (evaluate d (point.getD χ.length 0) current message r)⟩
 
 /-- Complete GKR challenge schedule; batching three trees costs two roots per combiner. -/
-def challenges (tail : Protocol) (next : RoundExtractor.ChallengeSchedule tail.tree tail.roles) :
+noncomputable def challenges (tail : Protocol) (next : RoundExtractor.ChallengeSchedule tail.tree tail.roles) :
     (steps : List ℕ) → (m : ℕ) → Claim →
     RoundExtractor.ChallengeSchedule (protocol tail steps m).tree (protocol tail steps m).roles
   | [], _, _ => next
@@ -1029,7 +1028,7 @@ theorem interpolationLabels_input {prog : Program} (l : Layout) (μ m ρ : ℕ)
       simpa only [Fin.val_zero, Nat.mul_zero, Nat.add_zero, hu] using hc s ⟨0, Nat.two_pow_pos _⟩
 
 /-- Interpolation of two endpoint values as a formal univariate polynomial. -/
-def affinePolynomial (a b : E) : Polynomial E :=
+noncomputable def affinePolynomial (a b : E) : Polynomial E :=
   Polynomial.C a * (1 - Polynomial.X) + Polynomial.X * Polynomial.C b
 /-- The endpoint interpolation polynomial has degree at most one. -/
 theorem affinePolynomial_degree (a b : E) : (affinePolynomial a b).natDegree ≤ 1 := by
@@ -1060,7 +1059,7 @@ theorem childValue_affine (μ m ρ : ℕ) (leaves : Fin 3 → ℕ → E) (s : Fi
     Polynomial.eval_one, Polynomial.eval_X, Polynomial.eval_C, childValue]
   ring
 /-- Honest cofactor polynomial with the remaining Boolean coordinates fixed. -/
-def cofactorPolynomial (μ m ρ : ℕ) (leaves : Fin 3 → ℕ → E) (lam : E)
+noncomputable def cofactorPolynomial (μ m ρ : ℕ) (leaves : Fin 3 → ℕ → E) (lam : E)
     (χ v : List E) : Polynomial E :=
   ∑ s : Fin 3, Polynomial.C (lam ^ s.val) * ∏ a : Fin (2 ^ ρ),
     affinePolynomial (childValue μ m ρ leaves s a.val (χ ++ [0] ++ v))
@@ -1161,7 +1160,7 @@ theorem weightedPartial_snoc (m n : ℕ) (f : List E → E) (point χ : List E)
     intro i _
     ring
 /-- The honest univariate normalized message at a fixed prefix. -/
-def partialPolynomial (μ m ρ : ℕ) (leaves : Fin 3 → ℕ → E) (lam : E)
+noncomputable def partialPolynomial (μ m ρ : ℕ) (leaves : Fin 3 → ℕ → E) (lam : E)
     (point χ : List E) : Polynomial E :=
   ∑ i : Fin (2 ^ (m - (χ.length + 1))),
     Polynomial.C (∏ k : Fin (m - (χ.length + 1)),
@@ -1192,7 +1191,7 @@ theorem partialPolynomial_eval (μ m ρ : ℕ) (leaves : Fin 3 → ℕ → E) (l
   rw [List.append_assoc, mul_comm]
 
 /-- The honest transmitted tail of the weighted partial cofactor at a fixed prefix. -/
-def partialMessage (μ m ρ : ℕ) (leaves : Fin 3 → ℕ → E) (lam : E)
+noncomputable def partialMessage (μ m ρ : ℕ) (leaves : Fin 3 → ℕ → E) (lam : E)
     (point χ : List E) : Message (2 ^ ρ) :=
   encode (2 ^ ρ) ⟨partialPolynomial μ m ρ leaves lam point χ,
     Polynomial.mem_degreeLE.mpr
@@ -1647,5 +1646,4 @@ theorem level_full (μ : ℕ) (leaves : Fin 3 → ℕ → E) (s : Fin 3) (i : �
   simp only [mul_one, Fin.val_zero, add_zero]
 
 
-end
 end LeanVmSecurity.Protocol.GrandProduct

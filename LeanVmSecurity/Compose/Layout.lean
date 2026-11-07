@@ -22,7 +22,6 @@ open LeanVmSecurity.Field LeanVmSecurity.Semantics LeanVmSecurity.Arithmetizatio
 open LeanVmSecurity.Protocol
 open Interaction Interaction.Oracle Interaction.Oracle.Security
 
-noncomputable section
 
 /-- The GKR namespace, whose full standalone certificate includes an external instance-point adapter. -/
 abbrev GkrWitness := LeanVmSecurity.Keccak.Gkr.Witness
@@ -32,6 +31,11 @@ def virtualOutput (claim : ColumnClaim) : Prop :=
   match claim.column with
   | .table table column => table.val = 5 ∧ 90 ≤ column ∧ column < 115
   | .boundary _ => False
+
+/-- Virtual output classification is decided by the column constructor and numeric bounds. -/
+instance (claim : ColumnClaim) : Decidable (virtualOutput claim) := by
+  unfold virtualOutput
+  cases claim.column <;> infer_instance
 
 /-- Polynomial-basis lane powers are independent after embedding into the extension field. -/
 theorem independentLanePowers : Keccak.Gkr.IndependentLanePowers (ofK g) := by
@@ -176,9 +180,8 @@ def publicInputClaims (layout : Layout) (input : PublicInput) (r : E) : List Col
 
 /-- Convert only physical claims into PCS weights, preserving their public order. -/
 def physicalClaims {prog : Program} {layout : Layout} {M p : ℕ}
-    (stack : StackLayout prog layout M p) (claims : List ColumnClaim) : List (Whir.Claim E M) := by
-  classical
-  exact (claims.filter fun claim => decide (¬ virtualOutput claim)).map stack.columnClaim
+    (stack : StackLayout prog layout M p) (claims : List ColumnClaim) : List (Whir.Claim E M) :=
+  (claims.filter fun claim => decide (¬ virtualOutput claim)).map stack.columnClaim
 
 /-- The semantic input obligation before the bus: AIR riders, natural bus balance and counts, public input, and both Keccak segments, all on the same physical stack. -/
 def StackValid {prog : Program} {layout : Layout} {M p : ℕ}
@@ -252,5 +255,4 @@ theorem stackValid_satisfiedBy {prog : Program} {layout : Layout} {M p : ℕ}
   keccak := stack.keccak_semantics q valid.2.2
   boundary := valid.2.1
 
-end
 end LeanVmSecurity.Compose

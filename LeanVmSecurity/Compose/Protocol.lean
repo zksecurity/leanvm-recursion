@@ -23,7 +23,6 @@ open LeanVmSecurity.Field LeanVmSecurity.Semantics LeanVmSecurity.Arithmetizatio
 open LeanVmSecurity.Protocol
 open Interaction Interaction.Oracle Interaction.Oracle.Security OracleComp
 
-noncomputable section
 
 /-- Public input contributes one fresh scalar, with no prover message. -/
 def publicInputProtocol : Protocol := .public .receiver E fun _ => .done
@@ -45,7 +44,7 @@ where
     | .challenge _ :: rest => ⟨PUnit.unit, fun _ => noOracles rest⟩
 
 /-- Adapt the bus certificate's logical stack and named identity maps to the physical candidate, framing public input and Keccak. -/
-def busReduction {prog : Program} {layout : Layout} {M p : ℕ}
+noncomputable def busReduction {prog : Program} {layout : Layout} {M p : ℕ}
     (stack : StackLayout prog layout M p) (input : PublicInput) :
     Reduction (Bus.protocol prog layout) (Whir.Table K M) (Option Bus.Output) :=
   componentReduction (Bus.protocol prog layout)
@@ -75,7 +74,7 @@ def busReduction {prog : Program} {layout : Layout} {M p : ℕ}
       | some out => exact Iff.rfl)
 
 /-- The table adapter uses the existing cubic certificate and its schedule, with a same-coordinate Keccak rider. The local degree-three bound dominates the rider's degree one. -/
-def tableReduction {prog : Program} {layout : Layout} {M p : ℕ}
+noncomputable def tableReduction {prog : Program} {layout : Layout} {M p : ℕ}
     (stack : StackLayout prog layout M p) (input : PublicInput) (bus : Option Bus.Output) :
     Reduction (TableSumcheck.protocol layout) (Whir.Table K M) TableOutput :=
   match bus with
@@ -160,7 +159,7 @@ theorem public_bad_subset {prog : Program} {layout : Layout} {M p : ℕ}
   exact bad ⟨rfl, pool, publicKnown, good.2⟩
 
 /-- The public-input certificate retains the physical stack and pays a single degree-one test. -/
-def publicReduction {prog : Program} {layout : Layout} {M p : ℕ}
+noncomputable def publicReduction {prog : Program} {layout : Layout} {M p : ℕ}
     (stack : StackLayout prog layout M p) (input : PublicInput) (out : TableOutput) :
     Reduction publicInputProtocol (Whir.Table K M) E :=
   reduction publicInputProtocol
@@ -224,6 +223,19 @@ def wordClaim {prog : Program} {layout : Layout} {M p : ℕ}
     (Keccak.Gkr.appendSlot transcript.instancePoint transcript.openings.outputPoint)),
     transcript.openings.outputValue⟩
 
+/-- Materialize the packed-word selector before repeated physical-coordinate reads. -/
+@[macro_inline] def wordClaimFast {prog : Program} {layout : Layout} {M p : ℕ}
+    (stack : StackLayout prog layout M p) (transcript : Keccak.Gkr.Transcript E p) :
+    Whir.Claim E M :=
+  ⟨Pcs.cachedEqWeight (stack.ring.lift
+    (Keccak.Gkr.appendSlot transcript.instancePoint transcript.openings.outputPoint)),
+    transcript.openings.outputValue⟩
+
+/-- Cached packed-word selectors preserve the exact opening claim. -/
+@[csimp] theorem wordClaim_code : @wordClaim = @wordClaimFast := by
+  funext prog layout M p stack transcript
+  simp only [wordClaim, wordClaimFast, Pcs.cachedEqWeight_eq]
+
 /-- The 64 final slice values, at their shared low-instance/pack/slot point. -/
 def sliceStatement {p : ℕ} (transcript : Keccak.Gkr.Transcript E p) : RingSwitch.Statement (p + 10) :=
   let last := Keccak.Gkr.nextClaim (transcript.layers (Fin.last 11))
@@ -263,7 +275,7 @@ theorem gkr_input_from_prefix {prog : Program} {layout : Layout} {M p : ℕ}
   simp only [initialPoint, coordinate.isLt, dite_true]
 
 /-- Restrict the Keccak certificate at the table-supplied instance prefix. The instance-coordinate tests are charged to the table rider, not sampled again. -/
-def gkrReduction {prog : Program} {layout : Layout} {M p : ℕ}
+noncomputable def gkrReduction {prog : Program} {layout : Layout} {M p : ℕ}
     (stack : StackLayout prog layout M p) (input : PublicInput) (out : TableOutput) (r : E) :
     Reduction (gkrProtocol p) (Whir.Table K M) (Keccak.Gkr.Transcript E p) :=
   componentReduction (gkrProtocol p)
@@ -485,7 +497,7 @@ theorem ring_endpoint {prog : Program} {layout : Layout} {M p : ℕ}
 
 
 /-- The ring-switch adapter uses the existing six stage maps and their errors, with all earlier physical claims framed through it. -/
-def ringReduction {prog : Program} {layout : Layout} {M p : ℕ}
+noncomputable def ringReduction {prog : Program} {layout : Layout} {M p : ℕ}
     (stack : StackLayout prog layout M p) (input : PublicInput) (out : TableOutput) (r : E)
     (transcript : Keccak.Gkr.Transcript E p) :
     Reduction (RingSwitch.draws 6) (Whir.Table K M) (Vector E 6) :=
@@ -586,7 +598,7 @@ theorem gkr_ring_seam {prog : Program} {layout : Layout} {M p : ℕ}
   tauto
 
 /-- ArkLib sequential composition of bus, table, public input, the restricted GKR certificate, and ring switching. Named seam lemmas identify each terminal relation with the following input state. -/
-def outerReduction {prog : Program} {layout : Layout} {M p : ℕ}
+noncomputable def outerReduction {prog : Program} {layout : Layout} {M p : ℕ}
     (stack : StackLayout prog layout M p) (input : PublicInput) :
     Reduction (outerProtocol prog layout p) (Whir.Table K M) (OuterOutput p) :=
   let busTable := (busReduction stack input).then (tableReduction stack input) (bus_table_seam stack input)
@@ -613,5 +625,82 @@ theorem outer_endpoint_iff {prog : Program} {layout : Layout} {M p : ℕ}
       publicAccepted stack out.1.1.1.2 out.1.2 ∧
         ∀ claim ∈ out.claims stack input, claim.Holds (fun u => ofK (q u)) := Iff.rfl
 
-end
+/-- Executable bus maps on the physical retained table. -/
+def busMaps {prog : Program} {layout : Layout} {M p : ℕ}
+    (stack : StackLayout prog layout M p) (input : PublicInput) :=
+  retainedMaps (Bus.protocol prog layout)
+    (pullLabels stack.interpret (busFrame stack input) (Bus.labels prog layout))
+    (Bus.outputClaim prog layout)
+    (fun out q => match out with
+      | none => False
+      | some out => Bus.Terminal layout out (stack.interpret q) ∧ busFrame stack input q)
+    (fun fixed => ((busReduction stack input).terminal fixed).knowledge_iff)
+
+/-- Executable table maps, including the rejecting bus branch. -/
+def tableMaps {prog : Program} {layout : Layout} {M p : ℕ}
+    (stack : StackLayout prog layout M p) (input : PublicInput) (bus : Option Bus.Output) :
+    ReductionMaps (TableSumcheck.protocol layout) (Whir.Table K M) TableOutput :=
+  match bus with
+  | none => retainedMaps (TableSumcheck.protocol layout) (falseLabels _ _)
+      (fun _ => none) (tableEndpoint stack input)
+      (fun fixed => ((tableReduction stack input none).terminal fixed).knowledge_iff)
+  | some bus => retainedMaps (TableSumcheck.protocol layout) (tableLabels stack input bus)
+      (TableSumcheck.outputClaim prog layout bus) (tableEndpoint stack input)
+      (fun fixed => ((tableReduction stack input (some bus)).terminal fixed).knowledge_iff)
+
+/-- Both table branches have exactly the certified retained maps. -/
+theorem tableMaps_eq {prog : Program} {layout : Layout} {M p : ℕ}
+    (stack : StackLayout prog layout M p) (input : PublicInput) (bus : Option Bus.Output) :
+    tableMaps stack input bus = (tableReduction stack input bus).maps := by
+  cases bus <;> rfl
+
+/-- Executable public-input maps retain the same physical table. -/
+def publicMaps {prog : Program} {layout : Layout} {M p : ℕ}
+    (stack : StackLayout prog layout M p) (input : PublicInput) (out : TableOutput) :=
+  retainedMaps publicInputProtocol
+    ⟨tableEndpoint stack input out, fun r => publicEndpoint stack input out r⟩
+    (fun path => path.1) (publicEndpoint stack input out)
+    (fun fixed => ((publicReduction stack input out).terminal fixed).knowledge_iff)
+
+/-- Executable GKR maps on the actual table-supplied prefix. -/
+def gkrMaps {prog : Program} {layout : Layout} {M p : ℕ}
+    (stack : StackLayout prog layout M p) (input : PublicInput) (out : TableOutput) (r : E) :=
+  retainedMaps (gkrProtocol p)
+    (gkrLabels stack input out r (gkrSteps p) (List.ofFn fun i => [instancePoint p out i])
+      (publicEndpoint stack input out r))
+    (gkrTranscript p out) (gkrEndpoint stack input out r)
+    (fun fixed => ((gkrReduction stack input out r).terminal fixed).knowledge_iff)
+
+/-- Executable ring-switching maps on the parsed GKR endpoint. -/
+def ringMaps {prog : Program} {layout : Layout} {M p : ℕ}
+    (stack : StackLayout prog layout M p) (input : PublicInput) (out : TableOutput) (r : E)
+    (transcript : Keccak.Gkr.Transcript E p) :=
+  retainedMaps (RingSwitch.draws 6) (ringLabels stack input out r transcript 6 0 #v[])
+    (RingSwitch.coefficients 6) (openingEndpoint stack input out r transcript)
+    (fun fixed => ((ringReduction stack input out r transcript).terminal fixed).knowledge_iff)
+
+/-- Executable outer maps compose all stages without evaluating analytical samplers. -/
+def outerMaps {prog : Program} {layout : Layout} {M p : ℕ}
+    (stack : StackLayout prog layout M p) (input : PublicInput) :
+    ReductionMaps (outerProtocol prog layout p) (Whir.Table K M) (OuterOutput p) :=
+  let busTable := (busMaps stack input).then (tableMaps stack input) (fun claim witness => by cases claim <;> exact Iff.rfl)
+  let publicStage := busTable.then (fun endpoint => publicMaps stack input endpoint.2)
+    (fun ⟨bus, claim⟩ witness => by cases bus <;> exact Iff.rfl)
+  let keccak := publicStage.then (fun endpoint =>
+    gkrMaps stack input endpoint.1.2 endpoint.2)
+    (fun endpoint => public_gkr_seam stack input endpoint.1.2 endpoint.2)
+  keccak.then (fun endpoint =>
+    ringMaps stack input endpoint.1.1.2 endpoint.1.2 endpoint.2)
+    (fun endpoint => gkr_ring_seam stack input endpoint.1.1.2 endpoint.1.2 endpoint.2)
+
+/-- The analytical reduction certifies exactly the executable outer maps. -/
+theorem outerMaps_eq {prog : Program} {layout : Layout} {M p : ℕ}
+    (stack : StackLayout prog layout M p) (input : PublicInput) :
+    outerMaps stack input = (outerReduction stack input).maps := by
+  unfold outerMaps outerReduction
+  simp only [Reduction.maps_then]
+  have tables : tableMaps stack input = fun bus => (tableReduction stack input bus).maps :=
+    funext (tableMaps_eq stack input)
+  congr 4
+
 end LeanVmSecurity.Compose

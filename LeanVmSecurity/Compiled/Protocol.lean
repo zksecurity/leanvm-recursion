@@ -25,7 +25,6 @@ open StandardBcs StateRestoration
 open MixedMerkleTree.Knowledge (ExtractorMap extractedLeaves nodeFail derivedAdversary)
 open scoped ENNReal
 
-noncomputable section
 
 /-- One pruned opening batch with the column list the verifier must reproduce. -/
 structure OpeningBatch where
@@ -60,10 +59,11 @@ def TreeOpening.accepts (tree : TreeOpening) : Prop :=
     tree.opening.batch tree.root = true
 
 /-- Reconstructed leaves, with absent or malformed paths interpreted as zero data. -/
-def TreeOpening.openedLeaves (tree : TreeOpening) (index : ℕ) : List K :=
+@[macro_inline] def TreeOpening.openedLeaves (tree : TreeOpening) : ℕ → List K :=
   match Commit.expand tree.height tree.rowWords tree.leafWords tree.opening.queries tree.opening.batch with
-  | none => []
-  | some (_, paths) => ((paths.find? fun path => path.index == index).map Commit.Path.leaf).getD []
+  | none => fun _ => []
+  | some (_, paths) => fun index =>
+      ((paths.find? fun path => path.index == index).map Commit.Path.leaf).getD []
 
 /-- Read the root and shape at every PCS commitment occurrence. -/
 def Presentation.trees : {original : Protocol} → (presentation : Presentation original) →
@@ -290,7 +290,7 @@ def merkleAdversary {prog : Semantics.Program} {input : Semantics.PublicInput} {
   (tree.root, tree.opening.queries, tree.opening.batch)
 
 /-- Merkle positions include both the commitment occurrence and its mixed-tree position. -/
-def merklePositions {n : ℕ} (schedule : Whir.Schedule K n) (liveRows : ℕ) :
+noncomputable def merklePositions {n : ℕ} (schedule : Whir.Schedule K n) (liveRows : ℕ) :
     Finset (Fin (treeShapes schedule liveRows).length × MixedMerkleTree.Knowledge.Position) :=
   (Finset.univ : Finset (Fin (treeShapes schedule liveRows).length)).biUnion fun slot =>
     (MixedMerkleTree.Knowledge.positions ((treeShapes schedule liveRows)[slot]).1 0 (fun _ => false)).image
@@ -307,13 +307,28 @@ def nodeAdversary {prog : Semantics.Program} {input : Semantics.PublicInput} {M 
       (merkleAdversary params A position.1)) X position.2
 
 /-- Extract the complete leaf image for one explicit commitment occurrence. -/
-def merkleLeaves {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
+@[macro_inline] def merkleLeaves {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
     (params : Compose.Parameters prog input M p) {Coins : Type} (A : Coins → Proof params)
     (X : ExtractorMap Coins (List K) Commit.Digest)
     (slot : Fin (treeShapes params.schedule params.initialRowWords).length) (c : Coins) : ℕ → List K :=
   let shape := (treeShapes params.schedule params.initialRowWords)[slot]
-  extractedLeaves Commit.hashLeaf Commit.compress [] shape.1 0 (fun _ => false)
+  let extracted := extractedLeaves Commit.hashLeaf Commit.compress [] shape.1 0 (fun _ => false)
     (Commit.mixedAdversary shape.1 shape.2.1 shape.2.2 (merkleAdversary params A slot)) X c
+  let leaves := Array.ofFn fun i : Fin (2 ^ shape.1) => extracted i.val
+  fun i => if h : i < 2 ^ shape.1 then leaves[i]'(by simpa only [leaves, Array.size_ofFn] using h) else extracted i
+
+/-- Materializing the bounded leaf image preserves the exact VCVio extractor at every index. -/
+theorem merkleLeaves_eq {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
+    (params : Compose.Parameters prog input M p) {Coins : Type} (A : Coins → Proof params)
+    (X : ExtractorMap Coins (List K) Commit.Digest)
+    (slot : Fin (treeShapes params.schedule params.initialRowWords).length) (c : Coins) :
+    merkleLeaves params A X slot c =
+      let shape := (treeShapes params.schedule params.initialRowWords)[slot]
+      extractedLeaves Commit.hashLeaf Commit.compress [] shape.1 0 (fun _ => false)
+        (Commit.mixedAdversary shape.1 shape.2.1 shape.2.2 (merkleAdversary params A slot)) X c := by
+  funext i
+  unfold merkleLeaves
+  split_ifs <;> simp only [Array.getElem_ofFn]
 
 /-- Decode each committed word from the top-down Merkle extractor, preserving its occurrence
 index and its base-field or extension-field leaf layout. -/
@@ -333,13 +348,25 @@ def Presentation.messages : {original : Protocol} → (presentation : Presentati
   | _, @Presentation.challenge _ _ _ _ _ _ _ _ next, path, leaves, slot => next.messages path.2 leaves slot
 
 /-- The `StandardBcs` message extractor is exactly VCVio extraction through the leaf layouts. -/
-def messages {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
+@[macro_inline] def messages {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
     (params : Compose.Parameters prog input M p) {Coins : Type} (A : Coins → Proof params)
     (X : ExtractorMap Coins (List K) Commit.Digest) (c : Coins) :
     ExtractedMessages (coin params) (A c).2.1 :=
+  let images := Vector.ofFn fun slot : Fin (treeShapes params.schedule params.initialRowWords).length =>
+    merkleLeaves params A X slot c
   (presentation params).messages (A c).2.1 (fun index =>
     if bound : index < (treeShapes params.schedule params.initialRowWords).length then
-      merkleLeaves params A X ⟨index, bound⟩ c else fun _ => []) 0
+      images[index] else fun _ => []) 0
+
+/-- Sharing complete occurrence images preserves the original message map. -/
+theorem messages_eq {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
+    (params : Compose.Parameters prog input M p) {Coins : Type} (A : Coins → Proof params)
+    (X : ExtractorMap Coins (List K) Commit.Digest) (c : Coins) :
+    messages params A X c =
+      (presentation params).messages (A c).2.1 (fun index =>
+        if bound : index < (treeShapes params.schedule params.initialRowWords).length then
+          merkleLeaves params A X ⟨index, bound⟩ c else fun _ => []) 0 := by
+  simp only [messages, Vector.getElem_ofFn]
 
 /-- A verifying supplied Merkle leaf differs from the extractor at some commitment occurrence. -/
 def Disagree {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
@@ -350,7 +377,7 @@ def Disagree {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : �
     Commit.Disagree shape.1 shape.2.1 shape.2.2 (merkleAdversary params A slot) X c
 
 /-- The total binding error is the finite sum of Keccak node-failure probabilities. -/
-def merkleError {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
+noncomputable def merkleError {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
     (params : Compose.Parameters prog input M p) {Coins : Type} [SampleableType Coins]
     (A : Coins → Proof params) (X : ExtractorMap Coins (List K) Commit.Digest) : ℝ≥0∞ :=
   ∑ position ∈ merklePositions params.schedule params.initialRowWords,
@@ -397,5 +424,4 @@ theorem disagreement_bound {prog : Semantics.Program} {input : Semantics.PublicI
         obtain ⟨vb, _, equal⟩ := Finset.mem_image.mp hb
         exact different (Prod.mk.inj equal).1.symm
 
-end
 end LeanVmSecurity.Compiled

@@ -23,7 +23,6 @@ open Interaction Interaction.Oracle Interaction.Oracle.Security OracleComp
 
 attribute [local instance 2000] LeanVmSecurity.Protocol.instSampleableTypeE
 
-noncomputable section
 
 /-- The obligations framed through the bus while its own certificate reduces balance and AIR riders. -/
 def busFrame {prog : Program} {layout : Layout} {M p : ℕ}
@@ -55,7 +54,7 @@ def tableRoundsLabels {prog : Program} {layout : Layout} {M p : ℕ}
                 (active && TableSumcheck.messageOps.accept current message)⟩⟩
 
 /-- Table samplers following a rejected bus prefix terminate at the first round challenge. -/
-def rejectedTableRounds : (count : ℕ) → RoundExtractor.ChallengeSchedule
+noncomputable def rejectedTableRounds : (count : ℕ) → RoundExtractor.ChallengeSchedule
     (TableSumcheck.roundsProtocol count).tree (TableSumcheck.roundsProtocol count).roles
   | 0 => ⟨PUnit.unit, fun _ => PUnit.unit⟩
   | count + 1 => fun _ => ⟨⟨pure none, overE 3⟩, fun
@@ -281,5 +280,4 @@ theorem tableRounds_endpoint {prog : Program} {layout : Layout} {M p : ℕ}
       | none => exact ⟨False.elim, fun known => known.1⟩
       | some r => exact ih _ _ _ path
 
-end
 end LeanVmSecurity.Compose

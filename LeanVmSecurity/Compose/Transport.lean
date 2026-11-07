@@ -18,7 +18,6 @@ namespace LeanVmSecurity.Compose
 open Interaction Interaction.Oracle Interaction.Oracle.Security OracleComp
 open LeanVmSecurity.Protocol
 
-noncomputable section
 
 /-- Prefix predicates of an existing retained-object component, pulled back to the physical stack and framed by an unchanged obligation. -/
 def pullLabels {V W : Type} (view : W → V) (frame : W → Prop) :
@@ -276,5 +275,4 @@ theorem pull_bounded {V W : Type} (view : W → V) (frame : W → Prop) (fixed :
     (fun witness => by rw [ListLift.input_map]; exact Iff.rfl) roles schedule
     (pull_retained_bounded view frame fixed labels roles schedule bounded)
 
-end
 end LeanVmSecurity.Compose

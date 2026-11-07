@@ -46,7 +46,7 @@ def inputState {E : Type} [CommRing E] [CharP E 2] {p : Nat} (q₀ : Witness p)
   boundState (p := p) q₀ (InputRelation x output)
 
 /-- Identity maps retain the PCS table at every strict prefix of the public reduction. -/
-noncomputable def wireExtractor {E : Type} [CommRing E] [CharP E 2] {p : Nat}
+def wireExtractor {E : Type} [CommRing E] [CharP E 2] {p : Nat}
     (q₀ : Witness p) (x : E) (output : Fin (2^(p+4)) → Fin 25 → E) :
     (s : List WireStep) → (history : List (List E)) → (current : Witness p → Prop) →
     RoundExtractor (wireTree E s) (boundState (p := p) q₀ current)
@@ -74,13 +74,13 @@ theorem wireExtractor_badChallenge_iff {E : Type} [CommRing E] [CharP E 2] {p : 
     exact ⟨q₀, fun hc => wrong hc.2, rfl, good⟩
 
 /-- The public reduction starts with the fixed-table input relation supplied by the PCS layer. -/
-noncomputable def roundExtractor {E : Type} [CommRing E] [CharP E 2] {p : Nat}
+def roundExtractor {E : Type} [CommRing E] [CharP E 2] {p : Nat}
     (q₀ : Witness p) (x : E) (output : Fin (2^(p+4)) → Fin 25 → E) :
     RoundExtractor (protocol E p) (inputState (p := p) q₀ x output) :=
   wireExtractor (p := p) q₀ x output (steps p) [] (InputRelation x output)
 
 /-- Identity backward maps identify the terminal carrier with the retained table carrier. -/
-noncomputable def wireWitnessEquiv {E : Type} [CommRing E] [CharP E 2] {p : Nat}
+def wireWitnessEquiv {E : Type} [CommRing E] [CharP E 2] {p : Nat}
     (q₀ : Witness p) (x : E) (output : Fin (2^(p+4)) → Fin 25 → E) :
     (s : List WireStep) → (history : List (List E)) → (current : Witness p → Prop) →
     (path : (wireTree E s).ExecutionPath) →
@@ -160,7 +160,7 @@ theorem steps_ne_nil (p : Nat) : steps p ≠ [] := by
   simp only [steps, List.mem_append, List.mem_cons, eq_self, or_true, true_or]
 
 /-- Named terminal identification for the committed-table extractor. -/
-noncomputable def terminalWitnessEquiv {E : Type} [CommRing E] [CharP E 2] {p : Nat}
+def terminalWitnessEquiv {E : Type} [CommRing E] [CharP E 2] {p : Nat}
     (q₀ : Witness p) (x : E) (output : Fin (2^(p+4)) → Fin 25 → E)
     (path : (protocol E p).ExecutionPath) :
     ((roundExtractor (p := p) q₀ x output).terminalState path).Witness ≃ Witness p :=

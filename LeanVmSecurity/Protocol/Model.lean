@@ -122,6 +122,17 @@ theorem mle_eq_evalMle (n : ℕ) (values : ℕ → E) (z : List E) :
   split <;> simp only [Fin.getElem_fin, Vector.getElem_ofFn, sub_zero, sub_self,
     mul_one, mul_zero, zero_add, add_zero]
 
+/-- Array folding evaluates a list-point multilinear extension without enumerating its basis products. -/
+def mleFast (n : ℕ) (values : ℕ → E) (z : List E) : E :=
+  CompPoly.CMlPolynomialEval.evalMle
+    (Vector.ofFn fun i : Fin (2 ^ n) ↦ values i.val)
+    (Vector.ofFn fun k : Fin n ↦ z.getD k.val 0)
+
+/-- Compiled list-point evaluation uses the exactly equal folding evaluator. -/
+@[csimp] theorem mle_code : mle = mleFast := by
+  funext n values z
+  exact mle_eq_evalMle n values z
+
 /-- Boolean evaluation reads the indexed committed value. -/
 theorem mle_bits (n : ℕ) (values : ℕ → E) (i : Fin (2 ^ n)) :
     mle n values (List.ofFn fun k : Fin n ↦ bit i.val k.val) = values i.val := by

@@ -13,6 +13,10 @@ public import LeanVmSecurity.Protocol.Algebra.PaddedProduct
 
 /-! Bus fingerprinting, three product trees, shared GKR point, and the leaf-decomposition seam. The witness is the same logical stack at every prefix, bound by equality to `q₀`. Public input and Keccak validity are external obligations, not assumed riders of this protocol. -/
 
+set_option Elab.async false
+set_option maxRecDepth 8192
+set_option maxHeartbeats 1600000
+
 @[expose] public section
 
 namespace LeanVmSecurity.Protocol.Bus
@@ -20,7 +24,6 @@ namespace LeanVmSecurity.Protocol.Bus
 open LeanVmSecurity.Field LeanVmSecurity.Semantics LeanVmSecurity.Arithmetization
 open Interaction Interaction.Oracle Interaction.Oracle.Security OracleComp MvPolynomial
 
-noncomputable section
 
 /-- Public index-column evaluation, using low-first g-power addresses. -/
 def indexColumn (κ : ℕ) (z : List E) : E :=
@@ -64,6 +67,38 @@ def paddingCorrection (l : Layout) (α : Fin 4 → E) (β : E) (s : Source) (z :
         mle (l.height t) (fun i ↦ if l.executed t ≤ i then 1 else 0) z
   | _ => 0
 
+/-- Padding selector mass with constant empty-table and full-table cases. -/
+def paddingMass (height executed : ℕ) (z : List E) : E :=
+  if executed = 0 then 1
+  else if 2 ^ height ≤ executed then 0
+  else mle height (fun i ↦ if executed ≤ i then 1 else 0) z
+
+/-- The constant padding cases agree with the original multilinear selector. -/
+theorem paddingMass_eq (height executed : ℕ) (z : List E) :
+    paddingMass height executed z = mle height (fun i ↦ if executed ≤ i then 1 else 0) z := by
+  unfold paddingMass
+  split_ifs with empty full
+  · simp only [empty, Nat.zero_le, ite_true, mle_const]
+  · symm
+    unfold mle
+    apply Finset.sum_eq_zero
+    intro i _
+    have outside : ¬ executed ≤ i.val := by have := i.isLt; omega
+    simp only [outside, ite_false, zero_mul]
+  · rfl
+
+/-- Public padding correction using the exact constant selector cases. -/
+def paddingCorrectionFast (l : Layout) (α : Fin 4 → E) (β : E) (s : Source) (z : List E) : E :=
+  match s with
+  | .table t _ | .count t _ =>
+      (1 - form α β s (paddingRow t)) * paddingMass (l.height t) (l.executed t) z
+  | _ => 0
+
+/-- Compiled padding corrections preserve the original public expression. -/
+@[csimp] theorem paddingCorrection_code : paddingCorrection = paddingCorrectionFast := by
+  funext l α β s z
+  cases s <;> simp only [paddingCorrection, paddingCorrectionFast, paddingMass_eq]
+
 /-- Corrected leaves fixed by the committed stack before GKR's challenges. -/
 def sourceLeaf {prog : Program} (l : Layout) (q : Stack prog)
     (α : Fin 4 → E) (β : E) (s : Source) (i : ℕ) : E :=
@@ -106,7 +141,7 @@ def tableForm (prog : Program) (l : Layout) (α : Fin 4 → E) (β : E) (ζ : Li
     | _ => 0) (sortedSources l prog side) 0
 
 /-- Polynomial form of one table-owned source block. -/
-def formPolynomial (α : Fin 4 → E) (β : E) : Source → MvPolynomial ℕ E
+noncomputable def formPolynomial (α : Fin 4 → E) (β : E) : Source → MvPolynomial ℕ E
   | .table t f => MvPolynomial.C β - ∑ i : Fin 16,
       MvPolynomial.C (∏ k : Fin 4, eqFactor (α k) (bit i.val k.val)) *
         (if i.val = 0 then MvPolynomial.C (ofK (channelSep f.channel))
@@ -115,14 +150,14 @@ def formPolynomial (α : Fin 4 → E) (β : E) : Source → MvPolynomial ℕ E
   | _ => 0
 
 /-- Symbolic bus contribution of one source owned by the specified table. -/
-def ownedFormPolynomial (α : Fin 4 → E) (β : E) (t : Fin 6)
+noncomputable def ownedFormPolynomial (α : Fin 4 → E) (β : E) (t : Fin 6)
     (s : Source) : MvPolynomial ℕ E :=
   match s with
   | .table t' _ | .count t' _ => if t' = t then formPolynomial α β s else 0
   | _ => 0
 
 /-- Symbolic selector-weighted block sum with its aligned public offset. -/
-def blockPolynomial (prog : Program) (l : Layout) (α : Fin 4 → E) (β : E)
+noncomputable def blockPolynomial (prog : Program) (l : Layout) (α : Fin 4 → E) (β : E)
     (ζ : List E) (t : Fin 6) : List Source → ℕ → MvPolynomial ℕ E
   | [], _ => 0
   | s :: rest, offset =>
@@ -131,7 +166,7 @@ def blockPolynomial (prog : Program) (l : Layout) (α : Fin 4 → E) (β : E)
       blockPolynomial prog l α β ζ t rest (offset + 2 ^ s.height l prog)
 
 /-- Public selector-weighted bus form as a quadratic polynomial in one table's columns. -/
-def tableFormPolynomial (prog : Program) (l : Layout) (α : Fin 4 → E) (β : E)
+noncomputable def tableFormPolynomial (prog : Program) (l : Layout) (α : Fin 4 → E) (β : E)
     (ζ : List E) (side : Fin 3) (t : Fin 6) : MvPolynomial ℕ E :=
   blockPolynomial prog l α β ζ t (sortedSources l prog side) 0
 
@@ -197,6 +232,8 @@ theorem form_substitute_degree {σ : Type} (α : Fin 4 → E) (β : E) (t : Fin 
   · simp only [bind₁_C_right, degreeOf_C, Nat.zero_le]
   · exact (rowPolynomial_substitute_degreeOf t _ p j hp).trans (hf ⟨i.val - 1, by omega⟩)
 set_option maxRecDepth 4096 in
+set_option Elab.async false
+set_option maxRecDepth 8192
 set_option maxHeartbeats 1600000 in
 /-- Every coordinate of an actual flush has degree at most two. -/
 theorem flush_degree (t : Fin 6) :
@@ -205,6 +242,8 @@ theorem flush_degree (t : Fin 6) :
   fin_cases t <;> decide +kernel
 
 set_option maxRecDepth 8192 in
+set_option Elab.async false
+set_option maxRecDepth 8192
 set_option maxHeartbeats 1600000 in
 /-- Bus flushes read only the table phase's transmitted coordinates. -/
 theorem flush_transmitted (t : Fin 6) :
@@ -260,6 +299,8 @@ theorem source_count_valid (side : Fin 3) (t : Fin 6) (c : ℕ)
       cases eq
 
 set_option backward.isDefEq.respectTransparency false in
+set_option Elab.async false
+set_option maxRecDepth 8192
 set_option maxHeartbeats 1600000 in
 /-- Bus forms depend only on columns transmitted in the final table message. -/
 theorem tableForm_congr (prog : Program) (l : Layout) (α : Fin 4 → E) (β : E)
@@ -400,6 +441,8 @@ def protocol (prog : Program) (l : Layout) : Protocol :=
     .public .sender (E × E) fun _ ↦
       GrandProduct.protocol terminalProtocol (GrandProduct.layers (l.busDepth prog)) 0
 
+set_option smartUnfolding false in
+set_option backward.isDefEq.respectTransparency false in
 /-- Full prefix predicates on the actual transcript tree; every carrier remains `Stack prog`. -/
 def labels (prog : Program) (l : Layout) : Retained.Labels (Stack prog) (protocol prog l).tree :=
   ⟨Input l, fun (ab : (Fin 4 → E) × E) ↦ ⟨afterFingerprint l ab.1 ab.2, fun (roots : E × E) ↦
@@ -409,19 +452,23 @@ def labels (prog : Program) (l : Layout) : Retained.Labels (Stack prog) (protoco
       (GrandProduct.layers (l.busDepth prog)) 0 ⟨[], ![roots.1, roots.1, roots.2]⟩
       (decide (roots.2 ≠ 0))⟩⟩
 
+set_option smartUnfolding false in
+set_option backward.isDefEq.respectTransparency false in
 /-- The named bus extractor consists entirely of identity stack maps. -/
 def extractor (prog : Program) (l : Layout) (q₀ : Stack prog) :
     RoundExtractor (protocol prog l).tree (Retained.state q₀ (Input l)) :=
   Retained.extractor q₀ (labels prog l)
 
 /-- Concrete schedule: one joint alpha/beta draw, then the GKR's layer draws. -/
-def challenges (prog : Program) (l : Layout) :
+noncomputable def challenges (prog : Program) (l : Layout) :
     RoundExtractor.ChallengeSchedule (protocol prog l).tree (protocol prog l).roles :=
   ⟨⟨$ᵗ ((Fin 4 → E) × E), overE (4 * 2 ^ l.busDepth prog)⟩, fun _ ↦
     ⟨PUnit.unit, fun (roots : E × E) ↦ GrandProduct.challenges terminalProtocol
       ⟨PUnit.unit, fun _ ↦ PUnit.unit⟩ (GrandProduct.layers (l.busDepth prog)) 0
         ⟨[], ![roots.1, roots.1, roots.2]⟩⟩⟩
 
+set_option smartUnfolding false in
+set_option backward.isDefEq.respectTransparency false in
 /-- Parse the bus endpoint from the actual transcript; abort exports no claim. -/
 def outputClaim (prog : Program) (l : Layout) (path : (protocol prog l).tree.ExecutionPath) :
     Option Output := do
@@ -465,6 +512,8 @@ theorem outputClaim_endpoint (prog : Program) (l : Layout)
   | none => rfl
   | some parsed => rcases parsed with ⟨c, active, rest⟩; rfl
 
+set_option smartUnfolding false in
+set_option backward.isDefEq.respectTransparency false in
 /-- The named extractor's terminal knowledge is precisely the leaf decomposition into column claims and table debts. -/
 def terminalRelation (prog : Program) (l : Layout) (q₀ : Stack prog) :
     TerminalRelation (extractor prog l q₀) (terminalProblem prog l q₀) (fun _ ↦ ())
@@ -584,6 +633,8 @@ theorem executed_count_nonzero {prog : Program} (l : Layout) (q : Stack prog)
   rw [hzero]
   exact map_zero (algebraMap K E)
 set_option maxRecDepth 4096 in
+set_option Elab.async false
+set_option maxRecDepth 8192
 set_option maxHeartbeats 1600000 in
 /-- Each row's memory-read counters are exactly declared count columns. -/
 theorem memory_counts_of_columns {prog : Program} (w : Witness prog) (t : Fin 6)
@@ -613,6 +664,8 @@ theorem memory_counts_of_columns {prog : Program} (w : Witness prog) (t : Fin 6)
     decide
 
 set_option maxRecDepth 4096 in
+set_option Elab.async false
+set_option maxRecDepth 8192
 set_option maxHeartbeats 1600000 in
 /-- Each row's bytecode-read counters are exactly declared count columns. -/
 theorem bytecode_counts_of_columns {prog : Program} (w : Witness prog) (t : Fin 6)
@@ -1064,6 +1117,8 @@ theorem tableForm_mle {prog : Program} (l : Layout) (q : Stack prog)
     · simp only [h, ↓reduceIte, mle_const]
 
 set_option backward.isDefEq.respectTransparency false in
+set_option Elab.async false
+set_option maxRecDepth 8192
 set_option maxHeartbeats 1600000 in
 /-- The boundary values and public corrections give exactly the three table debts. -/
 theorem leaf_decomposition {prog : Program} (l : Layout) (q : Stack prog)
@@ -1342,10 +1397,10 @@ theorem sourceLeaf_tuple {prog : Program} (l : Layout) (q : Stack prog)
       simp_rw [mle_bits prog.logSize _ i]
       fin_cases j <;> cases push <;> simp [channelSep, BytecodePull, BytecodePush, StatePull, StatePush, MemPull, MemPush, Channel.toRaw, List.getD] <;> rfl
 /-- Symbolic alpha fingerprint of one embedded bus tuple. -/
-def tuplePolynomial (v : Vector K 16) : MvPolynomial (Fin 4) E :=
+noncomputable def tuplePolynomial (v : Vector K 16) : MvPolynomial (Fin 4) E :=
   Algebra.fingerprintPoly (n := 4) (v.map ofK)
 /-- One table padding leaf, independent of beta. -/
-def paddingPolynomial {prog : Program} (q : Stack prog) (t : Fin 6)
+noncomputable def paddingPolynomial {prog : Program} (q : Stack prog) (t : Fin 6)
     (f : AbstractInteraction K) (i : ℕ) : MvPolynomial (Fin 4) E :=
   1 - tuplePolynomial (sourceTuple q (.table t f) i) +
     Algebra.fingerprintPoly (n := 4) (Vector.ofFn (flushTuple t f (paddingRow t)))
@@ -1377,7 +1432,7 @@ theorem tuplePolynomial_eval (α : Fin 4 → E) (v : Vector K 16) :
   rw [tuplePolynomial, hv, ← fingerprint_poly_eval]
   rfl
 /-- Alpha-only padding factor, with the neutral value outside table blocks. -/
-def paddingAt {prog : Program} (q : Stack prog) : Source → ℕ → MvPolynomial (Fin 4) E
+noncomputable def paddingAt {prog : Program} (q : Stack prog) : Source → ℕ → MvPolynomial (Fin 4) E
   | .table t f, i => paddingPolynomial q t f i
   | _, _ => 1
 /-- Every alpha-only padding factor is nonzero. -/
@@ -1389,7 +1444,7 @@ theorem paddingAt_degree {prog : Program} (q : Stack prog) (s : Source) (i : ℕ
     (paddingAt q s i).totalDegree ≤ 4 := by
   cases s <;> first | exact paddingPolynomial_degree _ _ _ _ | simp [paddingAt]
 /-- A symbolic executed beta factor or alpha-only padding leaf. -/
-def symbolicLeaf {prog : Program} (l : Layout) (q : Stack prog) (s : Source) (i : ℕ) :
+noncomputable def symbolicLeaf {prog : Program} (l : Layout) (q : Stack prog) (s : Source) (i : ℕ) :
     MvPolynomial (Option (Fin 4)) E :=
   if executedEntry l s i then Algebra.fingerprintFactorPoly ((sourceTuple q s i).map ofK)
   else MvPolynomial.rename some (paddingAt q s i)
@@ -1427,7 +1482,7 @@ theorem symbolicLeaf_eval {prog : Program} (l : Layout) (q : Stack prog) (s : So
 def busEntries (l : Layout) (prog : Program) (side : Fin 3) : List (Source × ℕ) :=
   (sources side).flatMap fun s ↦ (List.range (2 ^ s.height l prog)).map (s, ·)
 /-- Joint polynomial fixed by the committed stack before the alpha/beta challenge. -/
-def busPolynomial {prog : Program} (l : Layout) (q : Stack prog) (side : Fin 3) :
+noncomputable def busPolynomial {prog : Program} (l : Layout) (q : Stack prog) (side : Fin 3) :
     MvPolynomial (Option (Fin 4)) E :=
   ((busEntries l prog side).map fun p ↦ symbolicLeaf l q p.1 p.2).prod
 /-- The number of source leaf occurrences is the public leaf count. -/
@@ -1446,7 +1501,7 @@ theorem busPolynomial_degree {prog : Program} (l : Layout) (q : Stack prog) (sid
       exact (MvPolynomial.totalDegree_mul _ _).trans ((Nat.add_le_add (symbolicLeaf_degree _ _ _ _) ih).trans (by omega))
   exact (bound _).trans (Nat.mul_le_mul_left _ ((busEntries_length l prog side) ▸ leafCount_le l prog side))
 /-- All padding contributions grouped independently of beta. -/
-def paddingProduct {prog : Program} (l : Layout) (q : Stack prog) (xs : List (Source × ℕ)) :
+noncomputable def paddingProduct {prog : Program} (l : Layout) (q : Stack prog) (xs : List (Source × ℕ)) :
     MvPolynomial (Fin 4) E :=
   (xs.map fun p ↦ if executedEntry l p.1 p.2 then 1 else paddingAt q p.1 p.2).prod
 /-- A padding product cannot be the zero polynomial. -/
@@ -1648,6 +1703,8 @@ def NamedDirection (f : AbstractInteraction K) : Prop :=
   (f.channel.name = BytecodePull.name ∧ f.direction = .pull) ∨
   (f.channel.name = BytecodePush.name ∧ f.direction = .push)
 set_option maxRecDepth 4096 in
+set_option Elab.async false
+set_option maxRecDepth 8192
 set_option maxHeartbeats 1600000 in
 /-- Every actual instruction flush uses one of the six typed channel directions. -/
 theorem flushes_namedDirection (t : Fin 6) : ∀ f ∈ flushes t, NamedDirection f := by
@@ -2161,7 +2218,7 @@ theorem locally_bounded (prog : Program) (l : Layout) (q₀ : Stack prog) :
     · simp only [GrandProduct.layers_sum, Nat.zero_add]
 
 /-- Bus knowledge certificate, retaining the fixed logical committed stack. -/
-def certificate (prog : Program) (l : Layout) (q₀ : Stack prog) :
+noncomputable def certificate (prog : Program) (l : Layout) (q₀ : Stack prog) :
     KnowledgeCertificate (protocol prog l).tree (protocol prog l).roles
       (Retained.state q₀ (Input l)) where
   extractor := extractor prog l q₀
@@ -2170,7 +2227,7 @@ def certificate (prog : Program) (l : Layout) (q₀ : Stack prog) :
   local_bound := locally_bounded prog l q₀
 
 /-- Fingerprint plus all GKR local errors, with riders charged on the same GKR coordinates. -/
-def error (prog : Program) (l : Layout) : ENNReal :=
+noncomputable def error (prog : Program) (l : Layout) : ENNReal :=
   overE (4 * 2 ^ l.busDepth prog +
     GrandProduct.errorNumerator (GrandProduct.layers (l.busDepth prog)) 0)
 
@@ -2212,5 +2269,4 @@ theorem unbalanced_acceptance_le (prog : Program) (l : Layout) (q₀ : Stack pro
     rw [same] at balanced
     exact hne balanced
 
-end
 end LeanVmSecurity.Protocol.Bus

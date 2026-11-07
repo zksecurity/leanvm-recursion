@@ -18,7 +18,6 @@ set_option maxHeartbeats 1600000
 namespace LeanVmSecurity.Compiled
 open LeanVmSecurity.Field LeanVmSecurity.Protocol
 open Interaction Interaction.Oracle Interaction.Oracle.Security
-noncomputable section
 
 attribute [local instance 3000] RingSwitch.sampleableE RingSwitch.sampleableK
 
@@ -162,5 +161,4 @@ def presentation {prog : Semantics.Program} {input : Semantics.PublicInput} {M p
     .merkle (baseLayout params.schedule params.initialRowWords)
     ((outerPresentation prog params.layout p).append (whirPresentation params.schedule))
 
-end
 end LeanVmSecurity.Compiled

@@ -18,7 +18,6 @@ namespace LeanVmSecurity.Wire
 open LeanVmSecurity.Field LeanVmSecurity.Protocol LeanVmSecurity.Compiled
 open Interaction Interaction.Oracle Interaction.Oracle.Security StateRestoration
 
-noncomputable section
 
 /-- One scalar decoder at each sender; all receiver nodes consume no proof scalars. -/
 def Readers : {original : Protocol} → Presentation original → Type
@@ -32,6 +31,30 @@ def Readers : {original : Protocol} → Presentation original → Type
       Codec Moves E × ((move : Moves) → Decidable (valid move)) × ((move : Moves) → Readers (next move))
   | _, .grind _ next => Readers next
   | _, @Presentation.challenge _ _ _ _ _ _ _ _ next => Readers next
+
+/-- Decide every challenge equality along the actual finite compiled path. -/
+def consistentDecidable : {original : Protocol} → (presentation : Presentation original) →
+    (table : StateRestoration.PrefixTable PUnit
+      (StandardBcs.compiledCoin Commit.Digest presentation.coin)) →
+    (path : (StandardBcs.compile Commit.Digest presentation.coin).tree.ExecutionPath) →
+    Decidable (CorrelationIntractable.Consistent
+      (StandardBcs.compiledCoin Commit.Digest presentation.coin) table path)
+  | _, .refine wire _, table, path => consistentDecidable wire table path
+  | _, .done, _, _ => isTrue trivial
+  | _, @Presentation.sender _ _ _ _ next, table, path =>
+      consistentDecidable (next path.1) (fun q => table ⟨path.1, q⟩) path.2
+  | _, @Presentation.reveal _ _ _ _ _ next, table, path =>
+      consistentDecidable next (fun q => table ⟨path.1, q⟩) path.2
+  | _, @Presentation.merkle _ _ _ _ _ next, table, path =>
+      consistentDecidable next (fun q => table ⟨path.1, q⟩) path.2
+  | _, @Presentation.announce _ _ _ _ _ next, table, path =>
+      consistentDecidable (next path.1) (fun q => table ⟨path.1, q⟩) path.2
+  | _, .grind _ next, table, path =>
+      consistentDecidable next (fun q => table ⟨path.1, q⟩) path.2
+  | _, @Presentation.challenge _ _ _ _ _ _ _ draw next, table, path =>
+      letI := draw.equal
+      @instDecidableAnd (path.1 = table (.inl PUnit.unit)) _ inferInstance
+        (consistentDecidable next (fun q => table (.inr ⟨PUnit.unit, q⟩)) path.2)
 
 /-- The complete challenge-erased message codec, preserving dependent sender continuations. -/
 def messageCodec : {original : Protocol} → (presentation : Presentation original) →
@@ -118,5 +141,4 @@ theorem grindingCheck_iff {original : Protocol} (presentation : Presentation ori
       rfl
   | challenge move shape draw next ih => exact ih readers path.2 _
 
-end
 end LeanVmSecurity.Wire

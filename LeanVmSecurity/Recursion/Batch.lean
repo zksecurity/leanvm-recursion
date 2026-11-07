@@ -26,7 +26,6 @@ open Interaction Interaction.Oracle Interaction.Oracle.Security OracleComp
 open Interaction.Oracle.TypeTree
 open scoped ENNReal
 
-noncomputable section
 
 /-- One child's statement and the fresh claim produced by its deferred verification. -/
 structure Input (setup : Setup) where
@@ -294,7 +293,7 @@ theorem state_laws (setup : Setup) (inputs : List (Input setup)) :
 
 
 /-- Ordinary soundness certificate with a concrete, hash-independent prefix predicate. -/
-def certificate (setup : Setup) (inputs : List (Input setup)) :
+noncomputable def certificate (setup : Setup) (inputs : List (Input setup)) :
     OrdinaryState (protocol setup) (AllTrue inputs) (successfulOutput inputs) where
   state := state inputs
   initial := (state_laws setup inputs).1
@@ -395,7 +394,7 @@ abbrev Transcript (setup : Setup) :=
   CorrelationIntractable.FSProof (List (Input setup)) (fun _ => protocol setup)
 
 /-- Exact adversary-dependent CI cost, at the rank-selected reductions of the batching producer. -/
-def ciError (setup : Setup) {Coins : Type} [SampleableType Coins]
+noncomputable def ciError (setup : Setup) {Coins : Type} [SampleableType Coins]
     (A : Coins → Transcript setup) : ℝ≥0∞ :=
   ∑ r ∈ Finset.range (setup.variables + 1),
     CorrelationIntractable.ciWinProb (challengeTable setup) (Bad setup (challengeTable setup) r)
@@ -417,5 +416,4 @@ theorem accumulationSoundness (setup : Setup) {Coins : Type} [SampleableType Coi
       (certificate setup) (rank setup) (setup.variables + 1)
       (challenge_schedule setup).1 (challenge_schedule setup).2 (A <$> ($ᵗ Coins : ProbComp Coins)))
 
-end
 end LeanVmSecurity.Recursion.Batch

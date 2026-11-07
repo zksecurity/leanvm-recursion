@@ -75,7 +75,8 @@ theorem sumcheck_polynomial_eval_eq_le (d : ℕ) (P Q : Polynomial E)
       (Sumcheck.identityModel (Finset.univ.map D)) (fun _ : Unit ↦ True) (fun _ ↦ p) p
       (fun _ _ ↦ rfl) 0 0 (by decide) stmt true msg
     have inclusion (r : E) (hr : P.eval r = Q.eval r) : RoundExtractor.badChallenge
-        ((Sumcheck.Interaction.Knowledge.roundExtractor ops D (fun _ : Unit ↦ True) (fun _ ↦ p)
+        ((Sumcheck.Interaction.Knowledge.roundExtractor ops
+          (Sumcheck.Interaction.Knowledge.claimPredicate D (fun _ : Unit ↦ True) (fun _ ↦ p))
           1 0 (by decide) stmt true msg).2.2) (some r) := by
       refine ⟨(), ?_, ?_⟩
       · exact fun h ↦ initial h.2.2

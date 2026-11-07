@@ -6,6 +6,7 @@ module
 
 public import LeanVmSecurity.Instance.Rows
 public import LeanVmSecurity.Compose.Layout
+public import LeanVmSecurity.Keccak.Gkr.Executable
 
 set_option backward.isDefEq.respectTransparency false
 set_option maxHeartbeats 800000
@@ -21,7 +22,6 @@ namespace LeanVmSecurity.Instance
 open LeanVmSecurity.Field LeanVmSecurity.Semantics LeanVmSecurity.Arithmetization
 open LeanVmSecurity.Protocol
 
-noncomputable section
 
 /-- Height of a logical column, including the five boundary columns. -/
 def columnHeight (prog : Program) (layout : Layout) : ColumnId → ℕ
@@ -159,7 +159,7 @@ theorem memory_limb (prog : Program) (layout : Layout) (valid : layout.Valid)
   have index := imageOf_apply (interpret_fits prog layout valid q).2.1
     ⟨row.val % 2 ^ (imageOf (proverData prog layout q)).1, Nat.mod_lt _ (Nat.two_pow_pos _)⟩
     (v := Vector.ofFn fun j : Fin 3 => (readPiece prog layout q (.memory j))[row.val])
-    (by simp only [interpret, memRows_proverData, memoryRows, hmod, Array.getElem_ofFn])
+    (by simp only [interpret, memRows_proverData, memoryRows, hmod, Array.getElem_ofFn, Vector.getElem_ofFn, Fin.eta]; rfl)
   change (imageOf (proverData prog layout q)).2 _ = _ at index
   rw [index, limb_ofLimbs]
   fin_cases limb <;> simp only [Vector.getElem_ofFn] <;> rfl
@@ -263,5 +263,103 @@ theorem virtual_correct (prog : Program) (layout : Layout)
   simp only [Nat.add_sub_cancel_left, laneValue_ofK]
   rfl
 
-end
+/-- Numeric coordinate of a physical source. -/
+def sourceIndex (prog : Program) (layout : Layout) (source : Option (Source prog layout)) : Option Nat :=
+  source.map fun source => (wordIndex prog layout source.1 source.2).val
+/-- First physical coordinate of a logical column. -/
+def columnOrigin (prog : Program) (layout : Layout) (column : ColumnId) : Option Nat :=
+  sourceIndex prog layout (columnSource prog layout column ⟨0, Nat.two_pow_pos _⟩)
+/-- Logical row numbers advance their physical coordinate by the same amount. -/
+theorem columnSource_index (prog : Program) (layout : Layout) (column : ColumnId)
+    (row : Fin (2 ^ columnHeight prog layout column)) :
+    sourceIndex prog layout (columnSource prog layout column row) =
+      (columnOrigin prog layout column).map (· + row.val) := by
+  cases column with
+  | table table c =>
+    simp only [columnOrigin, columnSource, sourceIndex]
+    split_ifs <;> simp only [Option.map_some, Option.map_none, wordIndex]
+    all_goals (congr 1; omega)
+  | boundary boundary =>
+    cases boundary <;> simp only [columnOrigin, columnSource, sourceIndex,
+      Option.map_some, wordIndex] <;> congr 1 <;> omega
+/-- Source indicators can be checked through the exact numeric cube index. -/
+theorem sourceWeight_index (prog : Program) (layout : Layout) (weight : E)
+    (source : Option (Source prog layout)) (u : Whir.Cube (stackVars prog layout)) :
+    sourceWeight prog layout weight source u =
+      if sourceIndex prog layout source = some ((Pcs.cubeEquiv _).symm u).val then weight else 0 := by
+  cases source with
+  | none => rfl
+  | some source =>
+    have hit : Pcs.mask _ (wordIndex prog layout source.1 source.2) = u ↔
+        (wordIndex prog layout source.1 source.2).val = ((Pcs.cubeEquiv _).symm u).val := by
+      constructor
+      · intro equal
+        have same := congrArg (fun v => ((Pcs.cubeEquiv _).symm v).val) equal
+        simpa only [← Pcs.cubeEquiv_apply, Equiv.symm_apply_apply] using same
+      · intro equal
+        have same := Fin.ext equal
+        change (Pcs.cubeEquiv _) (wordIndex prog layout source.1 source.2) = u
+        rw [same, Equiv.apply_symm_apply]
+    simp only [sourceWeight, sourceIndex, Option.map_some, Option.some.injEq, hit]
+/-- A column’s logical row weights are the corresponding tensor equality weights. -/
+theorem columnWeight_cube (prog : Program) (layout : Layout) (claim : ColumnClaim)
+    (row : Fin (2 ^ columnHeight prog layout claim.column)) :
+    (Keccak.Gkr.cubeWeights (fun i : Fin (columnHeight prog layout claim.column) =>
+      claim.point.getD i.val 0))[row] = columnWeight prog layout claim row := by
+  rw [Keccak.Gkr.cubeWeights_get]
+  apply Finset.prod_congr rfl
+  intro i _
+  unfold eqFactor Protocol.bit
+  split_ifs <;> simp only [sub_zero, sub_self, mul_zero, mul_one, zero_add, add_zero]
+
+/-- Read the sole matching logical row instead of scanning a column. -/
+@[macro_inline] def columnClaimFast (prog : Program) (layout : Layout) (claim : ColumnClaim) :
+    Whir.Claim E (stackVars prog layout) :=
+  let origin := columnOrigin prog layout claim.column
+  let weights := Pcs.sparseCubeWeights (fun i : Fin (columnHeight prog layout claim.column) =>
+    claim.point.getD i.val 0)
+  { weight := fun u => match origin with
+      | none => 0
+      | some base =>
+        let index := ((Pcs.cubeEquiv _).symm u).val
+        if h : base ≤ index ∧ index - base < 2 ^ columnHeight prog layout claim.column then
+          weights[(⟨index - base, h.2⟩ : Fin (2 ^ columnHeight prog layout claim.column))] else 0
+    value := claim.value }
+/-- Direct coordinate lookup is exactly the original sparse column weight. -/
+theorem columnClaimFast_weight (prog : Program) (layout : Layout) (claim : ColumnClaim)
+    (u : Whir.Cube (stackVars prog layout)) :
+    (columnClaimFast prog layout claim).weight u = (columnClaim prog layout claim).weight u := by
+  simp only [columnClaim, sourceWeight_index, columnSource_index]
+  unfold columnClaimFast
+  dsimp only
+  simp only [columnWeight_cube, Pcs.sparseCubeWeights_eq]
+  cases origin : columnOrigin prog layout claim.column with
+  | none => simp only [Option.map_none, reduceCtorEq, ite_false, Finset.sum_const_zero]
+  | some base =>
+    simp only [Option.map_some, Option.some.injEq]
+    split_ifs with inside
+    · let row : Fin (2 ^ columnHeight prog layout claim.column) := ⟨_, inside.2⟩
+      have unique (j : Fin (2 ^ columnHeight prog layout claim.column)) :
+          base + j.val = ((Pcs.cubeEquiv _).symm u).val ↔ j = row := by
+        constructor
+        · intro equal; apply Fin.ext; dsimp only [row]; omega
+        · intro equal; rw [equal]; dsimp only [row]; omega
+      simp only [unique, Finset.sum_ite_eq', Finset.mem_univ, ite_true]
+      rfl
+    · have outside (j : Fin (2 ^ columnHeight prog layout claim.column)) :
+          ¬ base + j.val = ((Pcs.cubeEquiv _).symm u).val := by
+        intro equal
+        apply inside
+        constructor
+        · omega
+        · have := j.isLt; omega
+      simp only [outside, ite_false, Finset.sum_const_zero]
+/-- Compiled physical claims use the identical direct row lookup. -/
+@[csimp] theorem columnClaim_code : columnClaim = columnClaimFast := by
+  funext prog layout claim
+  have weights := funext (columnClaimFast_weight prog layout claim)
+  cases h : columnOrigin prog layout claim.column <;>
+    simpa only [columnClaim, columnClaimFast, h] using
+      congrArg (fun weight => (⟨weight, claim.value⟩ : Whir.Claim E (stackVars prog layout))) weights.symm
+
 end LeanVmSecurity.Instance

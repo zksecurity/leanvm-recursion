@@ -59,7 +59,7 @@ theorem batch_permuteClaim {F : Type} [CommRing F] {n : ℕ} (perm : Fin n ≃ F
       rfl
 
 /-- Reindex the physical stack interface without changing its logical assignment or obligations. -/
-noncomputable def StackLayout.permute {prog : Program} {layout : Layout} {M p : ℕ}
+def StackLayout.permute {prog : Program} {layout : Layout} {M p : ℕ}
     (stack : StackLayout prog layout M p) (perm : Fin M ≃ Fin M) : StackLayout prog layout M p where
   interpret q := stack.interpret (fun u => q (u ∘ perm))
   ring :=

@@ -17,7 +17,6 @@ namespace LeanVmSecurity.Recursion
 open LeanVmSecurity.Field LeanVmSecurity.Semantics LeanVmSecurity.Protocol
 open Interaction Interaction.Oracle Interaction.Oracle.Security
 
-noncomputable section
 
 /-- One fixed aggregation program and one checked physical/proximity setup for all public inputs. -/
 structure Setup where
@@ -40,11 +39,13 @@ def Setup.params (setup : Setup) (input : PublicInput) :
   schedule := setup.base.schedule
   placed := setup.base.placed
   placed_le := setup.base.placed_le
-  security := setup.base.security
+  johnson := setup.base.johnson
   valid := setup.base.valid
   initialRate_le := setup.base.initialRate_le
   decoder := setup.base.decoder
   correct := setup.base.correct
+  decoders := setup.base.decoders
+  familyCorrect := setup.base.familyCorrect
 
 /-- The number of variables of the one fixed bytecode multilinear. -/
 abbrev Setup.variables (setup : Setup) : ℕ := setup.program.logSize + 4
@@ -102,11 +103,14 @@ structure Claim (setup : Setup) where
 def Claim.True {setup : Setup} (claim : Claim setup) : Prop :=
   setup.bytecodeMle claim.point = claim.value
 
+/-- Native claim truth is decided by fixed-public-bytecode evaluation and field equality. -/
+instance {setup : Setup} (claim : Claim setup) : Decidable claim.True :=
+  inferInstanceAs (Decidable (setup.bytecodeMle claim.point = claim.value))
+
 /-- Point coordinates followed by the value, each encoded as a full 192-bit scalar. -/
 def Claim.words {setup : Setup} (claim : Claim setup) : List E :=
   List.ofFn claim.point ++ [claim.value]
 
-end
 
 /-- One signature assertion; the XMSS leaf index is part of its raw signature, not its claim. -/
 structure SignatureClaim where
@@ -136,7 +140,6 @@ def claimListBytes (claims : List SignatureClaim) : ByteArray :=
 def claimListDigest (claims : List SignatureClaim) : Commit.Digest :=
   Commit.hash (claimListBytes claims)
 
-noncomputable section
 
 /-- Optional DA statement whose digest may be passed through from a child. -/
 structure DaClaim where
@@ -225,5 +228,4 @@ theorem publicInput_digest {setup : Setup} (statement : Statement setup) :
   rw [address, getElem!_pos _ i (by simpa only [ByteArray.size, Vector.size_toArray] using hi)]
   rfl
 
-end
 end LeanVmSecurity.Recursion

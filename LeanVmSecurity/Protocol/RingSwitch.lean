@@ -8,6 +8,7 @@ module
 public import LeanVmSecurity.Protocol.RingSwitchFrobenius
 public import LeanVmSecurity.Protocol.RingSwitchFields
 public import ArkLib.ProofSystem.Whir.Certificate
+public import LeanVmSecurity.Pcs.Weights
 
 /-!
 # Annex A ring switching on a fixed committed stack
@@ -97,6 +98,29 @@ def ringWeight {n m : ℕ} (layout : Layout n m) (statement : Statement n)
     (fs : Vector E 6) : Whir.Table E m := fun u =>
   ((frobTerms (ringStages fs)).map fun t =>
     t.1 * Whir.eqWeight (layout.lift (fun i => statement.point i ^ 2 ^ t.2)) u).sum
+
+/-- Shared tensor images of every lifted Frobenius term. -/
+@[macro_inline] def ringWeightWith {n m : ℕ} (lift : (Fin n → E) → (Fin m → E))
+    (statement : Statement n) (fs : Vector E 6) : Whir.Table E m :=
+  Pcs.tensorCombination ((frobTerms (ringStages fs)).map fun term =>
+    (term.1, lift (fun i => statement.point i ^ 2 ^ term.2)))
+
+/-- Shared tensor images preserve each lifted Frobenius contribution. -/
+theorem ringWeightWith_eq {n m : ℕ} (lift : (Fin n → E) → (Fin m → E))
+    (statement : Statement n) (fs : Vector E 6) (u : Whir.Cube m) :
+    ringWeightWith lift statement fs u =
+      ((frobTerms (ringStages fs)).map fun term =>
+        term.1 * Whir.eqWeight (lift (fun i => statement.point i ^ 2 ^ term.2)) u).sum := by
+  simp only [ringWeightWith, Pcs.tensorCombination_eq, List.map_map, Function.comp_def]
+
+/-- The physical ring layout supplies its lift to the shared tensor evaluator. -/
+@[macro_inline] def ringWeightFast {n m : ℕ} (layout : Layout n m) (statement : Statement n)
+    (fs : Vector E 6) : Whir.Table E m := ringWeightWith layout.lift statement fs
+
+/-- Compiled ring weights use the exactly equal shared tensor evaluator. -/
+@[csimp] theorem ringWeight_code : @ringWeight = @ringWeightFast := by
+  funext n m layout statement fs u
+  exact (ringWeightWith_eq layout.lift statement fs u).symm
 
 /-- The exact claim interface consumed by the WHIR opening certificate. -/
 def outputClaim {n m : ℕ} (layout : Layout n m) (statement : Statement n)

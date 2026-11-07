@@ -20,7 +20,6 @@ set_option maxHeartbeats 1600000
 namespace LeanVmSecurity.Compiled
 open LeanVmSecurity.Field LeanVmSecurity.Compose
 open Interaction Interaction.Oracle Interaction.Oracle.Security
-noncomputable section
 
 /-- Compressed Boolean sumcheck reconstruction satisfies every local sum check. -/
 theorem readRounds_checks (rest : Protocol) (rounds : ℕ) (current : E)
@@ -140,10 +139,12 @@ theorem whir_projection_acceptance {n : ℕ} (schedule : Whir.Schedule K n)
 
 /-- The pulled-back WHIR certificate has terminal knowledge exactly when its projected verifier accepts. -/
 theorem whir_projection_terminal {n : ℕ} (schedule : Whir.Schedule K n)
-    (security : Whir.SecurityParameters schedule) (word : Whir.oracleMessage E schedule)
+    (security : Whir.SecurityParameters schedule) (decoders : Whir.DecoderFamily (E := E) schedule)
+    (word : Whir.oracleMessage E schedule)
     (claims : List (Whir.Claim E n)) (path : (whirWireProtocol schedule).tree.ExecutionPath) :
     (∃ witness, (((whirProjection schedule (fun _ => id)).extractor
-      (Whir.levelExtractor (algebraMap K E) schedule security word claims true)).terminalState path).holds witness) ↔
+      (Whir.levelExtractor (algebraMap K E) schedule (Whir.proximityFamily (algebraMap K E) schedule security)
+        decoders word claims true)).terminalState path).holds witness) ↔
       Whir.accepts (algebraMap K E) schedule word claims
         ((whirProjection schedule (fun _ => id)).path path) = true := by
   rw [Projection.terminalState_eq, Whir.level_terminal_iff]
@@ -156,5 +157,4 @@ theorem whir_initial_weight {n : ℕ} (schedule : Whir.Schedule K n)
       Whir.mle physical (point ∘ (initialPermutation schedule).symm) :=
   initial_mle_rotation schedule physical point
 
-end
 end LeanVmSecurity.Compiled

@@ -48,7 +48,6 @@ def verifyRootBytes (setup : Setup) (statement : Statement setup) (bytes : Proof
       setup.bytecode bytes
 
 end
-noncomputable section
 
 /-- Total typed root parsing; the supplied fixed body only totalizes rejected proof bytes. -/
 def parsedRoot (setup : Setup) (fallback : Proof setup) (statement : Statement setup)
@@ -98,20 +97,20 @@ theorem knowledgeSoundness (setup : Setup) (guest : GuestInterface setup)
     Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[
       verifyRootBytes setup (A c).1 (A c).2 = true ∧
       ¬ (Generic.Deep (fullArgument setup guest) depth (rootAdversary setup (parsedAdversary setup parseFallback A) c).1
-        (Generic.treeExtractor (knowledgeBound setup guest correct X) fallback depth
+        (Generic.treeExtractor (argument setup guest) (extractorFamily setup X) fallback depth
           (rootAdversary setup (parsedAdversary setup parseFallback A)) c) ∧
         (FrontierClosed setup guest depth (rootAdversary setup (parsedAdversary setup parseFallback A) c).1
-          (Generic.treeExtractor (knowledgeBound setup guest correct X) fallback depth
+          (Generic.treeExtractor (argument setup guest) (extractorFamily setup X) fallback depth
             (rootAdversary setup (parsedAdversary setup parseFallback A)) c) →
           PublicationsCovered setup guest depth (rootAdversary setup (parsedAdversary setup parseFallback A) c).1
-            (Generic.treeExtractor (knowledgeBound setup guest correct X) fallback depth
+            (Generic.treeExtractor (argument setup guest) (extractorFamily setup X) fallback depth
               (rootAdversary setup (parsedAdversary setup parseFallback A)) c)))] ≤
     (∑ path ∈ Generic.paths fanout depth,
-      oneLevelError setup (Generic.derivedAdversary (knowledgeBound setup guest correct X)
+      oneLevelError setup (Generic.derivedAdversary (argument setup guest) (extractorFamily setup X)
         fallback (rootAdversary setup (parsedAdversary setup parseFallback A)) path) X) +
     ∑ path ∈ Generic.paths fanout depth,
       Batch.ciError setup (batchAdversary setup guest
-        (Generic.derivedAdversary (knowledgeBound setup guest correct X)
+        (Generic.derivedAdversary (argument setup guest) (extractorFamily setup X)
           fallback (rootAdversary setup (parsedAdversary setup parseFallback A)) path) X) := by
   refine (prEvent_mono ($ᵗ Coins : ProbComp Coins) _ _ ?_).trans
     (Recursion.knowledgeSoundness setup guest correct X fallback
@@ -135,23 +134,23 @@ theorem knowledgeSoundness_of_assumptions (setup : Setup) (guest : GuestInterfac
     Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[
       verifyRootBytes setup (A c).1 (A c).2 = true ∧
       ¬ (Generic.Deep (fullArgument setup guest) depth (rootAdversary setup (parsedAdversary setup parseFallback A) c).1
-        (Generic.treeExtractor (knowledgeBound setup guest correct X) fallback depth
+        (Generic.treeExtractor (argument setup guest) (extractorFamily setup X) fallback depth
           (rootAdversary setup (parsedAdversary setup parseFallback A)) c) ∧
         (FrontierClosed setup guest depth (rootAdversary setup (parsedAdversary setup parseFallback A) c).1
-          (Generic.treeExtractor (knowledgeBound setup guest correct X) fallback depth
+          (Generic.treeExtractor (argument setup guest) (extractorFamily setup X) fallback depth
             (rootAdversary setup (parsedAdversary setup parseFallback A)) c) →
           PublicationsCovered setup guest depth (rootAdversary setup (parsedAdversary setup parseFallback A) c).1
-            (Generic.treeExtractor (knowledgeBound setup guest correct X) fallback depth
+            (Generic.treeExtractor (argument setup guest) (extractorFamily setup X) fallback depth
               (rootAdversary setup (parsedAdversary setup parseFallback A)) c)))] ≤
     (∑ path ∈ Generic.paths fanout depth,
-      let Ap := Generic.derivedAdversary (knowledgeBound setup guest correct X)
+      let Ap := Generic.derivedAdversary (argument setup guest) (extractorFamily setup X)
         fallback (rootAdversary setup (parsedAdversary setup parseFallback A)) path
       (∑ position ∈ Compiled.merklePositions setup.base.schedule setup.base.initialRowWords,
         ε (Compiled.nodeAdversary setup.base (fun c => (Ap c).2.compiled) X position)) +
       ∑ rank ∈ Finset.range (Compiled.count setup.base), εr Ap rank) +
     ∑ path ∈ Generic.paths fanout depth,
       εb (batchAdversary setup guest
-        (Generic.derivedAdversary (knowledgeBound setup guest correct X)
+        (Generic.derivedAdversary (argument setup guest) (extractorFamily setup X)
           fallback (rootAdversary setup (parsedAdversary setup parseFallback A)) path) X) := by
   refine (prEvent_mono ($ᵗ Coins : ProbComp Coins) _ _ ?_).trans
     (Recursion.knowledgeSoundness_of_assumptions setup guest correct X fallback
@@ -159,5 +158,4 @@ theorem knowledgeSoundness_of_assumptions (setup : Setup) (guest : GuestInterfac
   intro c bad
   exact ⟨parsedAdversary_accepted setup parseFallback A c bad.1, bad.2⟩
 
-end
 end LeanVmSecurity.Wire.Recursive

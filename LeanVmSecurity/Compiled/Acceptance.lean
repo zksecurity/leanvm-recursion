@@ -30,6 +30,7 @@ theorem authenticated_acceptance {prog : Semantics.Program} {input : Semantics.P
     (accepted : openingAccept params (A c)) (agreement : ¬ Disagree params A X c) :
     Compose.Accepts params ((presentation params).originalPath
       (StandardBcs.extractedPath (coin params) (A c).2.1 (messages params A X c))) := by
+  rw [messages_eq]
   let openings := (A c).2.2
   let first : ℕ → TreeOpening → ℕ → List K := fun _ tree => tree.openedLeaves
   let leaves (index : ℕ) : ℕ → List K :=

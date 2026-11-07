@@ -5,6 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import LeanVmSecurity.Pcs.Basis
+public import CompPoly.Fields.Binary.BF64.WordField
 
 /-!
 # Additive novel-basis encoding for WHIR
@@ -19,7 +20,7 @@ open LeanVmSecurity.Field Polynomial Module
 namespace LeanVmSecurity.Pcs
 
 /-- The exact normalized-basis weights and little-endian additive domain of Annex D. -/
-def encoding (vars rate : ℕ) (h : vars + rate ≤ 64) : Whir.Encoding K vars where
+abbrev encoding (vars rate : ℕ) (h : vars + rate ≤ 64) : Whir.Encoding K vars where
   rate := rate
   domain := domain h
   weight x u := ∏ i : Fin vars, if u i then
@@ -86,13 +87,69 @@ theorem normalizedSubspaceValue_eq_eval (i : Fin 64) (x : S) :
     congr 1
     apply Finset.sum_congr rfl
     intro j _
-    simp only [cubeEquiv, Equiv.ofBijective_apply, mask,
+    simp only [cubeEquiv_apply, mask,
       Nat.getBit_eq_testBit]
-    cases a.val.testBit j.val <;> rfl
+    by_cases bit : a.val.testBit j.val = true <;> simp only [bit, ↓reduceIte] <;> rfl
   simpa only [Whir.normalizedSubspaceValue, Function.comp_apply, div_eq_mul_inv] using
     congrArg₂ (fun a b : S => a / b) (product x) (product (phi (basis i)))
 
 end ScalarExtension
+
+/-- Evaluate a normalized subspace polynomial through the binary squaring recurrence. -/
+def normalizedValueFast (i : Fin 64) (x : K) : K :=
+  let constants := AdditiveNTT.subspacePolynomialConstantsArray (β := basis) (ℓ := 0) (R_rate := 0) i
+  AdditiveNTT.evalWAtCachedConstants constants x /
+    AdditiveNTT.evalWAtCachedConstants constants (basis i)
+
+/-- The recurrence computes the exact normalized product used by WHIR. -/
+theorem normalizedValueFast_eq (i : Fin 64) (x : K) :
+    normalizedValueFast i x = Whir.normalizedSubspaceValue basis i x := by
+  let : Fact (LinearIndependent (ZMod 2) basis) := ⟨basis_linearIndependent⟩
+  rw [normalizedValueFast,
+    AdditiveNTT.evalWAtCachedConstants_subspacePolynomialConstantsArray_eq_W (𝔽q := ZMod 2),
+    AdditiveNTT.evalWAtCachedConstants_subspacePolynomialConstantsArray_eq_W (𝔽q := ZMod 2)]
+  rw [show Whir.normalizedSubspaceValue basis i x =
+    (AdditiveNTT.normalizedW (ZMod 2) basis i).eval x from
+      normalizedSubspaceValue_eq_eval (RingHom.id K) i x]
+  simp only [AdditiveNTT.normalizedW, Polynomial.eval_mul, Polynomial.eval_C,
+    div_eq_mul_inv, one_mul]
+  exact mul_comm _ _
+
+/-- Build a query image before returning its generic lookup result to coordinate readers. -/
+@[noinline, nospecialize] def prepareQuery {A B C : Type}
+    (build : A → B) (read : B → C) (query : A) : C :=
+  read (build query)
+
+/-- Share the encoding's query image before embedding its coordinate values. -/
+@[macro_inline] def queryWeightCached {F S : Type} [Semiring F] [Semiring S] {n : Nat}
+    (enc : Whir.Encoding F n) (ι : F →+* S) (query : enc.Columns) : Whir.Table S n :=
+  prepareQuery enc.weight (fun weight u => ι (weight u)) query
+
+/-- Preparing the query once preserves its exact embedded weight table. -/
+theorem queryWeightCached_eq {F S : Type} [Semiring F] [Semiring S] {n : Nat}
+    (enc : Whir.Encoding F n) (ι : F →+* S) (query : enc.Columns) :
+    queryWeightCached enc ι query = (fun u => ι (enc.weight query u)) := rfl
+
+/-- Cache the normalized factors for one additive-domain query before coefficient lookup. -/
+def encodingFast (vars rate : Nat) (h : vars + rate ≤ 64) : Whir.Encoding K vars where
+  rate := rate
+  domain := domain h
+  weight := prepareQuery
+    (fun x => Vector.ofFn fun i : Fin vars =>
+      BF64.Word.ringEquiv.symm (normalizedValueFast ⟨i.val, by omega⟩ (domain h x)))
+    (fun values u => BF64.Word.ringEquiv (∏ i : Fin vars, if u i then values[i] else 1))
+
+/-- Cached normalized factors preserve every encoding weight and its ordered domain. -/
+@[csimp] theorem encoding_code : @encoding = @encodingFast := by
+  funext vars rate h
+  unfold encoding encodingFast
+  congr 1
+  funext x u
+  simp only [prepareQuery, map_prod, Fin.getElem_fin, Vector.getElem_ofFn]
+  apply Finset.prod_congr rfl
+  intro i _
+  split_ifs <;> simp only [map_one, RingEquiv.apply_symm_apply, normalizedValueFast_eq]
+
 end LeanVmSecurity.Pcs
 
 namespace LeanVmSecurity.Pcs
@@ -156,8 +213,8 @@ theorem encode_eq_eval (vars rate : ℕ) (h : vars + rate ≤ 64) (f : Whir.Tabl
   apply Finset.sum_congr rfl
   intro j _
   rw [Polynomial.eval_mul, Polynomial.eval_C, AdditiveNTT.Xⱼ, Polynomial.eval_prod]
-  simp only [encoding, map_prod, eval_pow,
-    Nat.getBit_eq_testBit, cubeEquiv, Equiv.ofBijective_apply]
+  simp only [map_prod, eval_pow,
+    Nat.getBit_eq_testBit, cubeEquiv_apply]
   rw [mul_comm]
   congr 1
   apply Finset.prod_congr rfl

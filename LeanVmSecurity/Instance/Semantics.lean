@@ -21,7 +21,6 @@ namespace LeanVmSecurity.Instance
 open LeanVmSecurity.Field LeanVmSecurity.Semantics LeanVmSecurity.Arithmetization
 open LeanVmSecurity.Protocol
 
-noncomputable section
 
 /-- The input or committed-middle wire state in the packed physical region. -/
 def slotState (prog : Program) (layout : Layout) (q : Whir.Table K (stackVars prog layout))
@@ -239,5 +238,4 @@ theorem keccak_semantics (prog : Program) (layout : Layout) (q : Whir.Table K (s
   · exact chain.trans (wordRounds_middle _)
   · rw [chain, wordRounds_full]
 
-end
 end LeanVmSecurity.Instance

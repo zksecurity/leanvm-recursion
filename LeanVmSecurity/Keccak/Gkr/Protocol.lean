@@ -49,6 +49,14 @@ def along (j : Fin 1600) (k : Nat) : Fin 1600 :=
 def rho : Fin 25 → Nat :=
   ![0,1,62,28,27,36,44,6,55,20,3,10,43,25,39,41,45,15,21,8,18,2,61,56,14]
 
+/-- Constant-time lane rotation lookup. -/
+def rhoFast (i : Fin 25) : Nat :=
+  (#[0,1,62,28,27,36,44,6,55,20,3,10,43,25,39,41,45,15,21,8,18,2,61,56,14] : Array Nat)[i.val]'i.isLt
+/-- The array lookup agrees with the FIPS lane table. -/
+@[csimp] theorem rho_code : rho = rhoFast := by
+  have checked : ∀ i : Fin 25, rho i = rhoFast i := by decide
+  exact funext checked
+
 /-- The inverse pi lane map. -/
 def inversePi (lane : Nat) : Fin 25 :=
   ⟨(lane % 5 + 3 * (lane / 5)) % 5 + 5 * (lane % 5), by omega⟩
@@ -93,6 +101,20 @@ def roundConstants : Fin 24 → Nat :=
     0x000000008000808B,0x800000000000008B,0x8000000000008089,0x8000000000008003,
     0x8000000000008002,0x8000000000000080,0x000000000000800A,0x800000008000000A,
     0x8000000080008081,0x8000000000008080,0x0000000080000001,0x8000000080008008]
+
+/-- Bounded array lookup of the pinned iota words. -/
+def roundConstantsFast (i : Fin 24) : Nat :=
+  (#[0x0000000000000001,0x0000000000008082,0x800000000000808A,0x8000000080008000,
+    0x000000000000808B,0x0000000080000001,0x8000000080008081,0x8000000000008009,
+    0x000000000000008A,0x0000000000000088,0x0000000080008009,0x000000008000000A,
+    0x000000008000808B,0x800000000000008B,0x8000000000008089,0x8000000000008003,
+    0x8000000000008002,0x8000000000000080,0x000000000000800A,0x800000008000000A,
+    0x8000000080008081,0x8000000000008080,0x0000000080000001,0x8000000080008008] : Array Nat)[i.val]'i.isLt
+
+/-- Array lookup agrees with all twenty-four pinned iota words. -/
+@[csimp] theorem roundConstants_code : roundConstants = roundConstantsFast := by
+  have checked : ∀ i : Fin 24, roundConstants i = roundConstantsFast i := by decide
+  exact funext checked
 
 /-- One zero-indexed Keccak round, including its public round constant. -/
 def round (r : Fin 24) (a : Fin 1600 → ZMod 2) (j : Fin 1600) : ZMod 2 :=
@@ -272,8 +294,13 @@ structure LayerTranscript (E : Type) (p : Nat) where
   beta : E
 
 /-- In-pack weights after evaluating the sixteen embedding columns. -/
-noncomputable def muAt {E : Type*} [CommRing E] [CharP E 2] (s : E) (i : Fin 16) : E :=
-  ((Embedding.basis i).map (ZMod.castHom (dvd_refl 2) E)).eval s
+def muAt {E : Type*} [CommRing E] (s : E) (i : Fin 16) : E :=
+  Embedding.evaluateCoeffs s (Embedding.basisCoeffs i)
+
+/-- The computed mask weight is the evaluation of the RMFE basis polynomial. -/
+theorem muAt_eq_eval {E : Type*} [CommRing E] [CharP E 2] (s : E) (i : Fin 16) :
+    muAt s i = ((Embedding.basis i).map (ZMod.castHom (dvd_refl 2) E)).eval s :=
+  Embedding.evaluateCoeffs_eq s (Embedding.basisCoeffs i)
 
 /-- Project a 47-coefficient message using the exact RMFE masks. -/
 def projectMessage {E : Type*} [CommRing E] (a : Fin 47 → E) (i : Fin 16) : E :=
@@ -287,7 +314,7 @@ def constantContribution {E : Type*} [CommRing E] (d : Fin 12) {p : Nat} (c : Cl
         then c.weights ⟨z.val, by omega⟩ else 0
 
 /-- Batch the three shifted position claims and transpose the linear map onto their weights. -/
-noncomputable def nextClaim {E : Type} [CommRing E] [CharP E 2] {p : Nat}
+def nextClaim {E : Type} [CommRing E] [CharP E 2] {p : Nat}
     (t : LayerTranscript E p) : Claim E p where
   value := t.evaluations 0 + t.beta*t.evaluations 1 + t.beta^2*t.evaluations 2
   mu := muAt t.point
@@ -364,13 +391,13 @@ def firstClaim {E : Type} [CommRing E] {p : Nat} (x : E)
   weights := fun j => eqWeight t.lanePoint (j.val/64) * x^(j.val%64)
 
 /-- The claim before layer zero, or after the indicated layer. -/
-noncomputable def claimAt {E : Type} [CommRing E] [CharP E 2] {p : Nat}
+def claimAt {E : Type} [CommRing E] [CharP E 2] {p : Nat}
     (x : E) (output : Fin (2^(p+4)) → Fin 25 → E) (t : Transcript E p) (d : Fin 13) : Claim E p :=
   if h : d.val = 0 then firstClaim x output t
   else nextClaim (t.layers ⟨d.val-1, by omega⟩)
 
 /-- The final input claim's weight on one committed slot and slice. -/
-noncomputable def inputWeight {E : Type*} [CommRing E] [CharP E 2] {p : Nat}
+def inputWeight {E : Type*} [CommRing E] [CharP E 2] {p : Nat}
     (c : Claim E p) (slot z : Fin 64) : E :=
   if h : slot.val < 50 then
     (if slot.val < 25 then 1-c.point (Fin.last p) else c.point (Fin.last p)) *

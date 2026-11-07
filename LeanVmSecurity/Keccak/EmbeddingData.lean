@@ -32,6 +32,16 @@ def embeddingWords : Fin 16 → Nat :=
   ![4244747,8354290,4935178,7500812,5461978,1907870,310894,7885382,
     621788,1089150,2036820,2178300,5045448,7821168,1602438,8489494]
 
+/-- Unit-vector embedding masks through a bounded array lookup. -/
+def embeddingWordsFast (i : Fin 16) : Nat :=
+  (#[4244747,8354290,4935178,7500812,5461978,1907870,310894,7885382,
+    621788,1089150,2036820,2178300,5045448,7821168,1602438,8489494] : Array Nat)[i.val]'i.isLt
+
+/-- Array lookup preserves every pinned mask. -/
+@[csimp] theorem embeddingWords_code : embeddingWords = embeddingWordsFast := by
+  have checked : ∀ i : Fin 16, embeddingWords i = embeddingWordsFast i := by decide
+  exact funext checked
+
 /-- Coefficient-selection masks, in Rust's `RMFE.proj` order. -/
 def projectionWords : Fin 16 → Nat :=
   ![1,140737488355327,43218598786281,32136906789799,111925089164473,
@@ -39,12 +49,43 @@ def projectionWords : Fin 16 → Nat :=
     60819261648545,20682647020959,30409630824272,11891857888673,
     6939470531743,76314673122000,70368744177664]
 
+/-- Projection masks through a bounded array lookup. -/
+def projectionWordsFast (i : Fin 16) : Nat :=
+  (#[1,140737488355327,43218598786281,32136906789799,111925089164473,
+    101951566367639,112771593653537,102871349771039,126754541004432,
+    60819261648545,20682647020959,30409630824272,11891857888673,
+    6939470531743,76314673122000,70368744177664] : Array Nat)[i.val]'i.isLt
+
+/-- Array lookup preserves every pinned mask. -/
+@[csimp] theorem projectionWords_code : projectionWords = projectionWordsFast := by
+  have checked : ∀ i : Fin 16, projectionWords i = projectionWordsFast i := by decide
+  exact funext checked
+
 /-- Decode the low `n` coefficients of a binary word as structural natural-number data. -/
 def wordCoeffs (n word : Nat) : List Nat :=
   List.ofFn (n := n) fun c => if word.testBit c then 1 else 0
 
 /-- The coefficient data of each CRT embedding column. -/
 def basisCoeffs (i : Fin 16) : List Nat := wordCoeffs 24 (embeddingWords i)
+
+/-- Horner evaluation of little-endian natural coefficient data. -/
+def evaluateCoeffs {R : Type*} [Semiring R] (point : R) : List ℕ → R
+  | [] => 0
+  | coefficient :: rest => (coefficient : R) + point * evaluateCoeffs point rest
+
+set_option smartUnfolding true in
+/-- Direct coefficient evaluation agrees with the mapped binary polynomial certificate. -/
+theorem evaluateCoeffs_eq {R : Type*} [CommRing R] [CharP R 2]
+    (point : R) (coefficients : List ℕ) :
+    evaluateCoeffs point coefficients =
+      ((RabinCert.toPoly 2 coefficients).map
+        (ZMod.castHom (dvd_refl 2) R)).eval point := by
+  induction coefficients with
+  | nil => simp only [evaluateCoeffs, RabinCert.toPoly, Polynomial.map_zero, Polynomial.eval_zero]
+  | cons coefficient rest ih =>
+      simp only [evaluateCoeffs, RabinCert.toPoly, Polynomial.map_add, Polynomial.map_natCast,
+        Polynomial.map_mul, Polynomial.map_X, Polynomial.eval_add, Polynomial.eval_natCast,
+        Polynomial.eval_mul, Polynomial.eval_X, map_natCast, ih]
 
 /-- The binary polynomial embedding one coordinate. -/
 noncomputable def basis (i : Fin 16) : (ZMod 2)[X] := RabinCert.toPoly 2 (basisCoeffs i)

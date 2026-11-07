@@ -1,0 +1,154 @@
+/-
+Copyright (c) 2026 zkSecurity.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
+module
+
+public import LeanVmSecurity.Instance.Semantics
+
+/-! Shared physical reads and materialized Keccak rounds for execution recovery. -/
+
+set_option backward.isDefEq.respectTransparency false
+set_option maxRecDepth 8192
+
+@[expose] public section
+namespace LeanVmSecurity.Instance
+open LeanVmSecurity.Field LeanVmSecurity.Semantics LeanVmSecurity.Arithmetization LeanVmSecurity.Protocol
+
+/-- Read one aligned physical cell without constructing its complete piece. -/
+def readCell (prog : Program) (layout : Layout) (q : Whir.Table K (stackVars prog layout))
+    (piece : Piece) (i : Fin (2 ^ piece.height prog layout)) : K :=
+  q (Pcs.mask _ (wordIndex prog layout piece i))
+
+/-- A direct physical cell read is the corresponding specification-vector entry. -/
+theorem readCell_eq (prog : Program) (layout : Layout) (q : Whir.Table K (stackVars prog layout))
+    (piece : Piece) (i : Fin (2 ^ piece.height prog layout)) :
+    readCell prog layout q piece i = (readPiece prog layout q piece)[i.val] :=
+  (readPiece_wordIndex prog layout q piece i).symm
+
+/-- Read a packed slot directly from its aligned physical coordinate. -/
+def slotWordShared (prog : Program) (layout : Layout) (q : Whir.Table K (stackVars prog layout))
+    (row : Fin (2 ^ (packs layout + 4))) (slot : Fin 64) : K :=
+  readCell prog layout q .keccak ⟨row.val + 2 ^ (packs layout + 4) * slot.val, by
+    have total : 2 ^ (layout.height 5 + 6) = 2 ^ (packs layout + 4) * 64 := by
+      rw [keccak_height, pow_add]
+      rfl
+    change _ < 2 ^ (layout.height 5 + 6)
+    rw [total]
+    calc
+      _ < 2 ^ (packs layout + 4) + 2 ^ (packs layout + 4) * slot.val :=
+        Nat.add_lt_add_right row.isLt _
+      _ = 2 ^ (packs layout + 4) * (slot.val + 1) := by ring
+      _ ≤ _ := Nat.mul_le_mul_left _ (by omega)⟩
+
+/-- Direct packed reads agree with the packed-vector interface. -/
+theorem slotWordShared_eq (prog : Program) (layout : Layout)
+    (q : Whir.Table K (stackVars prog layout)) (row : Fin (2 ^ (packs layout + 4))) (slot : Fin 64) :
+    slotWordShared prog layout q row slot = slotWord prog layout q row slot := by
+  simp only [slotWordShared, readCell_eq, slotWord, packedWords, Vector.getElem_cast]
+
+/-- Materialize each complete Keccak word state once per round. -/
+@[macro_inline] def wordRoundsShared (start count : ℕ) (_cap : start + count ≤ 24) (state : KeccakState) : KeccakState :=
+  let output := (List.range count).foldl (fun words round =>
+    VCVio.Algorithms.Keccak.round words VCVio.Algorithms.Keccak.roundConstants[start + round]!)
+    (Array.ofFn state)
+  fun lane => output[lane.val]?.getD 0
+
+/-- Materialized word rounds are exactly the lane-based specification. -/
+theorem wordRoundsShared_eq (start count : ℕ) (cap : start + count ≤ 24) (state : KeccakState) :
+    wordRoundsShared start count cap state = wordRounds start count cap state := by
+  funext lane
+  unfold wordRoundsShared
+  rw [← wordRounds_array start count cap state]
+  simp only [Array.getElem?_ofFn, lane.isLt, ↓reduceDIte, Option.getD_some]
+
+/-- The complete middle wire state read through direct physical coordinates. -/
+def slotStateShared (prog : Program) (layout : Layout) (q : Whir.Table K (stackVars prog layout))
+    (row : Fin (2 ^ (packs layout + 4))) : KeccakState :=
+  fun lane => laneWord (slotWordShared prog layout q row ⟨25 + lane.val, by omega⟩)
+
+/-- Shared middle-state reads agree with the physical GKR witness. -/
+theorem slotStateShared_eq (prog : Program) (layout : Layout)
+    (q : Whir.Table K (stackVars prog layout)) (row : Fin (2 ^ (packs layout + 4))) :
+    slotStateShared prog layout q row = slotState prog layout q row 1 := by
+  funext lane
+  simp only [slotStateShared, slotState, slotWordShared_eq, Fin.val_one, Nat.mul_one]
+
+/-- Compute a row's twenty-five virtual output words from its shared middle state. -/
+@[macro_inline] def virtualWords (prog : Program) (layout : Layout) (q : Whir.Table K (stackVars prog layout))
+    (table : Fin 6) (row : Fin (2 ^ layout.height table)) : Fin 25 → K :=
+  let values : Vector K 25 := if h : table.val = 5 then
+    let state := wordRoundsShared 12 12 (by decide)
+      (slotStateShared prog layout q (keccakIndex layout table row h))
+    Vector.ofFn fun lane => wordLane (state lane)
+  else Vector.replicate 25 0
+  fun lane => values[lane.val]
+
+/-- Virtual output words are exactly the twelve-round GKR segment output. -/
+theorem virtualWords_eq (prog : Program) (layout : Layout)
+    (q : Whir.Table K (stackVars prog layout)) (table : Fin 6)
+    (row : Fin (2 ^ layout.height table)) (h : table.val = 5) (lane : Fin 25) :
+    virtualWords prog layout q table row lane =
+      Keccak.Gkr.segmentLane g (bits prog layout q) (keccakIndex layout table row h) 1 lane := by
+  simp only [virtualWords, h, ↓reduceDIte, Vector.getElem_ofFn,
+    wordRoundsShared_eq, slotStateShared_eq]
+  exact (segmentLane_word prog layout q _ 1 lane).symm
+
+/-- Read a logical row with shared virtual output words and direct committed coordinates. -/
+def logicalRowsShared (prog : Program) (layout : Layout)
+    (q : Whir.Table K (stackVars prog layout)) (table : Fin 6) : List (Array K) :=
+  List.ofFn fun row : Fin (2 ^ layout.height table) =>
+    let outputs := virtualWords prog layout q table row
+    Array.ofFn fun column : Fin (opcodeWidth (tableOpcode table)) =>
+      if h : packedColumn table column.val then
+        slotWordShared prog layout q (keccakIndex layout table row h.1)
+          ⟨keccakSlot column.val, keccakSlot_lt h⟩
+      else if h : table.val = 5 ∧ 90 ≤ column.val ∧ column.val < 115 then
+        outputs ⟨column.val - 90, by omega⟩
+      else if h : committedColumn table column.val < committedWidth table then
+        readCell prog layout q (.column table ⟨committedColumn table column.val, h⟩) row
+      else 0
+
+/-- Shared logical rows agree with every committed and virtual specification cell. -/
+theorem logicalRowsShared_eq (prog : Program) (layout : Layout)
+    (q : Whir.Table K (stackVars prog layout)) (table : Fin 6) :
+    logicalRowsShared prog layout q table = logicalRows prog layout q table := by
+  unfold logicalRowsShared logicalRows
+  congr 1
+  funext row
+  apply Array.ext
+  · simp only [Array.size_ofFn]
+  · intro i hi hj
+    simp only [Array.getElem_ofFn]
+    unfold logicalCell
+    split_ifs with packed output committed
+    · exact slotWordShared_eq prog layout q _ _
+    · rw [virtualWords_eq prog layout q table row output.1]
+      unfold Keccak.Gkr.segmentLane
+      congr 2
+    · exact readCell_eq prog layout q _ _
+    · rfl
+
+/-- Interpret the stack with each logical table and memory image materialized once. -/
+def interpretShared (prog : Program) (layout : Layout)
+    (q : Whir.Table K (stackVars prog layout)) : Stack prog :=
+  let tables := Vector.ofFn (logicalRowsShared prog layout q)
+  { execution := {
+      data := proverData prog layout q
+      rows op := (tables[(opcodeTable op).val]).take (layout.executed (opcodeTable op))
+      memoryFinalize i := readCell prog layout q .memoryFinalize
+        ⟨i.val % 2 ^ layout.memoryLog, Nat.mod_lt _ (Nat.two_pow_pos _)⟩
+      bytecodeFinalize i := readCell prog layout q .bytecodeFinalize i }
+    padding table := (tables[table.val]).drop (layout.executed table) }
+
+/-- The shared interpreter returns exactly the stack named by the semantic certificate. -/
+theorem interpretShared_eq (prog : Program) (layout : Layout)
+    (q : Whir.Table K (stackVars prog layout)) :
+    interpretShared prog layout q = interpret prog layout q := by
+  have reads (piece : Piece) : readCell prog layout q piece =
+      (fun i => (readPiece prog layout q piece)[i.val]) :=
+    funext fun i => readCell_eq prog layout q piece i
+  simp only [interpretShared, reads, Vector.getElem_ofFn, logicalRowsShared_eq, Fin.eta,
+    interpret]
+
+end LeanVmSecurity.Instance

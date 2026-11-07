@@ -6,7 +6,7 @@ module
 
 public import LeanVmSecurity.Instance.Bounds
 public import LeanVmSecurity.Instance.Ring
-public import LeanVmSecurity.Instance.Semantics
+public import LeanVmSecurity.Instance.Cached
 public import LeanVmSecurity.Instance.Schedule
 public import LeanVmSecurity.Compose.Certificate
 public import LeanVmSecurity.Compose.Coordinates
@@ -24,22 +24,22 @@ namespace LeanVmSecurity.Instance
 open LeanVmSecurity.Field LeanVmSecurity.Semantics LeanVmSecurity.Arithmetization LeanVmSecurity.Protocol
 open Interaction Interaction.Oracle Interaction.Oracle.Security OracleComp
 
-noncomputable section
 
 /-- The concrete aligned physical stack discharges every logical, packing and semantic obligation. -/
 def stackLayout (prog : Program) (layout : Layout) (valid : layout.Valid) :
     Compose.StackLayout prog layout (stackVars prog layout) (packs layout) where
-  interpret := interpret prog layout
+  interpret := interpretShared prog layout
   ring := ring prog layout
   bits := bits prog layout
-  columnClaim := columnClaim prog layout
+  columnClaim := columnClaimFast prog layout
   keccakHeight := keccak_height layout
-  fits := interpret_fits prog layout valid
-  column_correct := column_correct prog layout valid
-  virtual_correct := virtual_correct prog layout
+  fits := by simpa only [interpretShared_eq] using interpret_fits prog layout valid
+  column_correct := by
+    simpa only [interpretShared_eq, ← columnClaim_code] using column_correct prog layout valid
+  virtual_correct := by simpa only [interpretShared_eq] using virtual_correct prog layout
   slices_correct := slices_correct prog layout
   packed_correct := packed_correct prog layout
-  keccak_semantics := keccak_semantics prog layout
+  keccak_semantics := by simpa only [interpretShared_eq] using keccak_semantics prog layout
 
 /-- Both schedule interfaces read the same initial inverse-rate exponent. -/
 theorem initialRate_scheduleRate : {vars : ℕ} → (schedule : Whir.Schedule K vars) →
@@ -59,11 +59,13 @@ def parameters (layout : Layout) (prog : Program) (input : PublicInput)
       placed := (blocks prog layout).total
       placed_le := blocks_fit prog layout
       schedule := certified.schedule
-      security := certified.security
+      johnson := certified.johnson
       valid := certified.valid
       initialRate_le := ?_
       decoder := certified.decoder
-      correct := certified.correct }
+      correct := certified.correct
+      decoders := certified.decoders
+      familyCorrect := certified.familyCorrect }
   rw [initialRate_scheduleRate, certified.headRate]
   exact hrate.2
 
@@ -83,7 +85,7 @@ theorem parameters_queries (layout : Layout) (prog : Program) (input : PublicInp
       productionQueries ⟨rate - 1, by omega⟩ ⟨stackVars prog layout - 15, by omega⟩ :=
   productionSchedule_queries choices (stackVars prog layout) rate hstack hrate
 
-/-- Knowledge soundness for leanVM's concrete stack, ladder and classical decoder under the checked production setup caps. -/
+/-- Knowledge soundness for leanVM's concrete stack, ladder and certified GS decoders under the checked production setup caps. -/
 theorem knowledgeSoundness (layout : Layout) (prog : Program) (input : PublicInput)
     (valid : layout.Valid) (rate : ℕ) (hrate : 1 ≤ rate ∧ rate ≤ 4)
     (hstack : 15 ≤ stackVars prog layout ∧ stackVars prog layout ≤ 28)
@@ -104,11 +106,11 @@ theorem extracted_execution (layout : Layout) (prog : Program) (input : PublicIn
     (terminal : ((Compose.certificate (parameters layout prog input valid rate hrate hstack choices)).extractor.terminalState path).holds witness)
     (good : ¬ (Compose.certificate (parameters layout prog input valid rate hrate hstack choices)).extractor.BadChallengeOnPath
       (Compose.protocol (parameters layout prog input valid rate hrate hstack choices)).roles path witness) :
-    ∃ trace : Trace prog, ValidExecution prog input trace ∧
-      Arithmetization.AssignmentRepresents
-        ((parameters layout prog input valid rate hrate hstack choices).stack.interpret ((Compose.certificate (parameters layout prog input valid rate hrate hstack choices)).extractor.extractWitness
-          path witness)).execution trace :=
+    let assignment := ((parameters layout prog input valid rate hrate hstack choices).stack.interpret
+      ((Compose.certificate (parameters layout prog input valid rate hrate hstack choices)).extractor.extractWitness
+        path witness)).execution
+    ∃ result : Arithmetization.RecoveredExecution assignment,
+      Arithmetization.recoverExecution assignment = some result ∧ result.Correct input :=
   Compose.extracted_execution (parameters layout prog input valid rate hrate hstack choices) bytecode path witness terminal good
 
-end
 end LeanVmSecurity.Instance

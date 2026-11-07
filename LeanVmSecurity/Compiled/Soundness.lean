@@ -17,7 +17,7 @@ set_option Elab.async false
 set_option smartUnfolding false
 set_option backward.isDefEq.respectTransparency false
 set_option maxRecDepth 8192
-set_option maxHeartbeats 200000
+set_option maxHeartbeats 1600000
 
 @[expose] public section
 namespace LeanVmSecurity.Compiled
@@ -27,12 +27,21 @@ open Interaction Interaction.Oracle Interaction.Oracle.Security OracleComp
 open MixedMerkleTree.Knowledge (ExtractorMap NodeAdversary nodeFail)
 open scoped ENNReal
 
-noncomputable section
 
 /-- The compiled certificate retains the physical stack and every composed backward map. -/
-def certificate {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
+noncomputable def certificate {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
     (params : Compose.Parameters prog input M p) :=
   (presentation params).certificate (Compose.certificate params)
+
+/-- The compiled executable maps pull back exactly the composed extractor. -/
+def extractor {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
+    (params : Compose.Parameters prog input M p) :=
+  (presentation params).extractor (Compose.extractor params)
+
+/-- The compiled analysis certificate names the ordinary maps. -/
+theorem certificate_extractor {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
+    (params : Compose.Parameters prog input M p) : (certificate params).extractor = extractor params := by
+  exact congrArg (presentation params).extractor (Compose.certificate_extractor params)
 
 /-- The ideal execution selected by the same-coins Merkle word extractor. -/
 def extractedPath {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
@@ -49,48 +58,115 @@ theorem closing_witness (count : ℕ) (candidate : Whir.Table E count)
   | zero => rfl
   | succ count ih => exact ih _ _ _ path.2.2
 
+/-- Folding reaches a singleton suffix without inspecting its proximity predicate. -/
+theorem fold_witness {vars : ℕ} (encoding : Whir.Encoding K vars)
+    (nearby : (lanes : ℕ) → Whir.Word E lanes (2 ^ (vars + encoding.rate)) →
+      Whir.Table E (lanes + vars) → Prop)
+    (decoders : (lanes : ℕ) → Whir.ListDecoder (E := E) encoding lanes)
+    {rest : Protocol}
+    (finish : (word : Whir.Word E 0 (2 ^ (vars + encoding.rate))) →
+      (claim : Whir.Claim E (0 + vars)) → (active : Bool) →
+      RoundExtractor rest.tree (Whir.relationState (nearby 0) word [claim] active))
+    (singleton : ∀ word claim active (path : rest.tree.ExecutionPath),
+      ((finish word claim active).terminalState path).Witness = PUnit)
+    (lanes : ℕ) (word : Whir.Word E lanes (2 ^ (vars + encoding.rate)))
+    (claim : Whir.Claim E (lanes + vars)) (active : Bool)
+    (path : (Whir.scalarRounds E lanes rest).tree.ExecutionPath) :
+    ((Whir.foldExtractor encoding nearby decoders finish lanes word claim active).terminalState
+      path).Witness = PUnit := by
+  induction lanes generalizing active with
+  | zero => exact singleton word claim active path
+  | succ lanes ih => exact ih _ _ _ path.2.2
+
 /-- Every encoded WHIR level ends in the singleton closing carrier. -/
 theorem level_witness {n : ℕ} (schedule : Whir.Schedule K n)
-    (security : Whir.SecurityParameters schedule) (word : Whir.oracleMessage E schedule)
-    (claims : List (Whir.Claim E n)) (active : Bool)
+    (nearby : Whir.ProximityFamily K E) (decoders : Whir.DecoderFamily (E := E) schedule)
+    (word : Whir.oracleMessage E schedule) (claims : List (Whir.Claim E n)) (active : Bool)
     (path : (Whir.opening E schedule).tree.ExecutionPath) :
-    ((Whir.levelExtractor (algebraMap K E) schedule security word claims active).terminalState path).Witness =
-      PUnit := by
-  induction schedule generalizing active with
+    ((Whir.levelExtractor (algebraMap K E) schedule nearby decoders word claims active).terminalState
+      path).Witness = PUnit := by
+  induction schedule generalizing nearby active with
   | last lanes tail encoding queries =>
-      change ((Whir.foldExtractor encoding (algebraMap K E) (Whir.radius encoding security)
-        (Whir.lastExtractor lanes queries encoding (algebraMap K E) security) lanes word
-        (Whir.batch claims path.1) active).terminalState path.2).Witness = _
-      rw [Whir.foldExtractor_terminalState, Whir.lastExtractor_terminalState]
-      exact closing_witness _ _ _ _ _
+      change ((Whir.foldExtractor encoding (nearby 0 encoding) decoders
+        (Whir.lastExtractor lanes queries encoding (algebraMap K E) (nearby 0 encoding 0)
+          (decoders 0)) lanes word (Whir.batch claims path.1) active).terminalState path.2).Witness = _
+      apply fold_witness
+      intro word claim active path
+      exact closing_witness _ _ _ _ path.2.2.2
   | more lanes encoding queries rest ih =>
-      change ((Whir.foldExtractor encoding (algebraMap K E) (Whir.radius encoding security.1)
-        (Whir.boundaryExtractor lanes queries encoding (algebraMap K E) security.1 rest security.2
-          (Whir.levelExtractor (algebraMap K E) rest security.2)) lanes word
-        (Whir.batch claims path.1) active).terminalState path.2).Witness = _
-      rw [Whir.foldExtractor_terminalState, Whir.boundaryExtractor_terminalState]
-      exact ih _ _ _ _ _
+      change ((Whir.foldExtractor encoding (nearby 0 encoding) decoders.1
+        (Whir.boundaryExtractor lanes queries encoding (algebraMap K E) (nearby 0 encoding 0)
+          rest (fun level => nearby (level + 1)) (decoders.1 0) decoders.2
+          (Whir.levelExtractor (algebraMap K E) rest (fun level => nearby (level + 1)) decoders.2))
+        lanes word (Whir.batch claims path.1) active).terminalState path.2).Witness = _
+      apply fold_witness
+      intro word claim active path
+      erw [RoundExtractor.terminalState.eq_3, RoundExtractor.terminalState.eq_2,
+        RoundExtractor.terminalState.eq_2, RoundExtractor.terminalState.eq_2]
+      exact ih _ _ _ _ _ path.2.2.2.2
 
 /-- The composed terminal carrier is equivalent to WHIR's singleton closing carrier. -/
 def originalTerminalEquiv {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
     (params : Compose.Parameters prog input M p) (path : (Compose.protocol params).tree.ExecutionPath) :
-    ((Compose.certificate params).extractor.terminalState path).Witness ≃ PUnit.{1} :=
+    ((Compose.certificate params).extractor.terminalState path).Witness ≃ PUnit.{1} := by
+  rw [Compose.certificate_extractor]
+  exact
   let parts := Compose.executionParts params path
-  let out := (Compose.outerReduction params.stack input).output parts.1
-  (ListLift.appendTerminalEquiv (Compose.outerCertificate params path.1).extractor
+  let out := (Compose.outerMaps params.stack input).output parts.1
+  (ListLift.appendTerminalEquiv (Compose.outerExtractor params path.1)
     (fun _ => (Whir.opening E params.schedule).tree)
-    (fun outer => (Compose.openingCertificate params path.1 outer).extractor) path.2).trans
+    (fun outer => Compose.openingRoundExtractor params path.1 outer) path.2).trans
     ((ListLift.rebaseTerminalEquiv (target :=
-      (Compose.outerCertificate params path.1).extractor.terminalState parts.1)
-      (Compose.opening_ne_done params.schedule) (Compose.framedWhir params path.1 out).extractor
-      (fun q => (Compose.outerTerminalEquiv params path.1 parts.1).symm (q, q)) parts.2).trans
+      (Compose.outerExtractor params path.1).terminalState parts.1)
+      (Compose.opening_ne_done params.schedule) (Compose.framedWhirExtractor params path.1 out)
+      (fun q => (Compose.outerTerminalMap params path.1 parts.1).symm (q, q)) parts.2).trans
     ((ListLift.frameTerminalEquiv _
-      (Whir.certificate (algebraMap K E) params.schedule params.security params.valid path.1
-        (out.claims params.stack input) params.decoder params.correct).extractor parts.2).trans
+      (Whir.openingExtractor (algebraMap K E) params.schedule
+        (Whir.proximityFamily (algebraMap K E) params.schedule params.security)
+        (Whir.openingState (algebraMap K E) params.schedule params.security path.1
+          (out.claims params.stack input)).holds params.decoders path.1
+        (out.claims params.stack input) params.decoder) parts.2).trans
     ((Equiv.cast (congrArg KnowledgeState.Witness (Whir.openingExtractor_terminalState
-      (algebraMap K E) params.schedule params.security path.1 (out.claims params.stack input)
+      (algebraMap K E) params.schedule params.security params.decoders path.1 (out.claims params.stack input)
       params.decoder parts.2))).trans
-    (Equiv.cast (level_witness params.schedule params.security _ _ true parts.2)))))
+    (Equiv.cast (level_witness params.schedule (Whir.proximityFamily (algebraMap K E) params.schedule params.security) params.decoders _ _ true parts.2)))))
+
+/-- The composed terminal carrier is the singleton type by proof-only transport. -/
+theorem original_terminal_witness {prog : Semantics.Program} {input : Semantics.PublicInput}
+    {M p : Nat} (params : Compose.Parameters prog input M p)
+    (path : (Compose.protocol params).tree.ExecutionPath) :
+    ((Compose.certificate params).extractor.terminalState path).Witness = PUnit.{1} := by
+  rw [Compose.certificate_extractor]
+  let parts := Compose.executionParts params path
+  let out := (Compose.outerMaps params.stack input).output parts.1
+  exact (congrArg KnowledgeState.Witness
+    (ListLift.append_terminalState (Compose.outerExtractor params path.1)
+      (fun _ => (Whir.opening E params.schedule).tree)
+      (fun outer => Compose.openingRoundExtractor params path.1 outer) path.2)).trans
+    ((ListLift.rebase_terminal_witness (target :=
+      (Compose.outerExtractor params path.1).terminalState parts.1)
+      (Compose.opening_ne_done params.schedule) (Compose.framedWhirExtractor params path.1 out)
+      (fun q => (Compose.outerTerminalMap params path.1 parts.1).symm (q, q)) parts.2).trans
+    ((ListLift.frame_terminal_witness _
+      (Whir.openingExtractor (algebraMap K E) params.schedule
+        (Whir.proximityFamily (algebraMap K E) params.schedule params.security)
+        (Whir.openingState (algebraMap K E) params.schedule params.security path.1
+          (out.claims params.stack input)).holds params.decoders path.1
+        (out.claims params.stack input) params.decoder) parts.2).trans
+    ((congrArg KnowledgeState.Witness (Whir.openingExtractor_terminalState
+      (algebraMap K E) params.schedule params.security params.decoders path.1
+      (out.claims params.stack input) params.decoder parts.2)).trans
+    (level_witness params.schedule
+      (Whir.proximityFamily (algebraMap K E) params.schedule params.security)
+      params.decoders _ _ true parts.2))))
+
+/-- The compiled terminal carrier is the singleton type independently of acceptance. -/
+theorem terminal_witness {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : Nat}
+    (params : Compose.Parameters prog input M p)
+    (path : (presentation params).protocol.tree.ExecutionPath) :
+    ((certificate params).extractor.terminalState path).Witness = PUnit.{1} := by
+  rw [certificate, Presentation.certificate, Presentation.terminalState_eq]
+  exact original_terminal_witness params _
 
 /-- The composed existential terminal predicate is exactly the public verifier predicate. -/
 theorem original_terminal_iff {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
@@ -111,11 +187,13 @@ theorem original_terminal_iff {prog : Semantics.Program} {input : Semantics.Publ
     (fun q => (Compose.outerTerminalEquiv params path.1 (Compose.executionParts params path).1).symm (q, q))
     (Compose.executionParts params path).2).trans ?_
   refine (ListLift.exists_frame_terminal_iff _ _ (Compose.executionParts params path).2).trans ?_
-  change (_ ∧ ∃ witness, ((Whir.openingExtractor (algebraMap K E) params.schedule params.security
-    path.1 _ params.decoder).terminalState (Compose.executionParts params path).2).holds witness) ↔ _
+  change (_ ∧ ∃ witness, ((Whir.openingExtractor (algebraMap K E) params.schedule
+    (Whir.proximityFamily (algebraMap K E) params.schedule params.security)
+    (Whir.openingState (algebraMap K E) params.schedule params.security path.1 _).holds
+    params.decoders path.1 _ params.decoder).terminalState (Compose.executionParts params path).2).holds witness) ↔ _
   refine and_congr Iff.rfl ?_
   rw [Whir.openingExtractor_terminalState]
-  refine (Whir.level_terminal_iff (algebraMap K E) params.schedule params.security _ _ true _).trans ?_
+  refine (Whir.level_terminal_iff (algebraMap K E) params.schedule params.security params.decoders _ _ true _).trans ?_
   exact ⟨And.right, fun accepted => ⟨rfl, accepted⟩⟩
 
 /-- Every terminal carrier is inhabited independently of whether the proof verifies. -/
@@ -125,6 +203,14 @@ theorem terminal_nonempty {prog : Semantics.Program} {input : Semantics.PublicIn
     Nonempty (((certificate params).extractor.terminalState path).Witness) := by
   rw [certificate, Presentation.certificate, Presentation.terminalState_eq]
   exact ⟨(originalTerminalEquiv params _).symm PUnit.unit⟩
+
+/-- Every compiled terminal carrier is a singleton independently of acceptance. -/
+theorem terminal_subsingleton {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
+    (params : Compose.Parameters prog input M p)
+    (path : (presentation params).protocol.tree.ExecutionPath) :
+    Subsingleton (((certificate params).extractor.terminalState path).Witness) := by
+  rw [certificate, Presentation.certificate, Presentation.terminalState_eq]
+  exact (originalTerminalEquiv params _).injective.subsingleton
 
 /-- Terminal truth checks the public equations and WHIR acceptance, independently of the
 terminal inhabitant; WHIR's closing carrier is a singleton. -/
@@ -149,12 +235,19 @@ theorem terminal_holds_iff {prog : Semantics.Program} {input : Semantics.PublicI
         (originalTerminalEquiv params _ (equal ▸ witness)))
     exact same ▸ known
 
-/-- Choose an arbitrary terminal inhabitant, without inspecting or requiring its knowledge predicate. -/
+/-- Construct the singleton terminal inhabitant on a supplied compiled path. -/
+def terminalForPath {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
+    (params : Compose.Parameters prog input M p)
+    (path : (presentation params).protocol.tree.ExecutionPath) :
+    ((certificate params).extractor.terminalState path).Witness :=
+  cast (terminal_witness params path).symm PUnit.unit
+
+/-- Construct the singleton terminal inhabitant independently of its knowledge predicate. -/
 def terminalWitness {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
     (params : Compose.Parameters prog input M p) {Coins : Type} (A : Coins → Proof params)
     (X : ExtractorMap Coins (List K) Commit.Digest) (c : Coins) :
     ((certificate params).extractor.terminalState (extractedPath params A X c)).Witness :=
-  Classical.choice (terminal_nonempty params (extractedPath params A X c))
+  terminalForPath params (extractedPath params A X c)
 
 /-- Without Merkle disagreement, the openings give exactly the extracted word's answers at
 all WHIR queried columns, so its parsed composed execution accepts. -/
@@ -189,7 +282,7 @@ theorem transfer {prog : Semantics.Program} {input : Semantics.PublicInput} {M p
 
 /-- The maximum rank is the authored ordered challenge table's length, including grouped
 bus fingerprints, OOD vectors and column-query vectors as one move each. -/
-def count {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
+noncomputable def count {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
     (params : Compose.Parameters prog input M p) : ℕ :=
   (Compose.errorTable prog params.layout p params.schedule params.security Compose.openingClaimBound).length
 
@@ -209,11 +302,13 @@ def paramsFor {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : 
   schedule := params.schedule
   placed := params.placed
   placed_le := params.placed_le
-  security := params.security
+  johnson := params.johnson
   valid := params.valid
   initialRate_le := params.initialRate_le
   decoder := params.decoder
   correct := params.correct
+  decoders := params.decoders
+  familyCorrect := params.familyCorrect
 
 /-- The wire body has a fixed shape while the statement and public input vary. -/
 abbrev ProofBody {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
@@ -225,6 +320,11 @@ def toProof {S : Type} {prog : Semantics.Program} {input : Semantics.PublicInput
     (params : Compose.Parameters prog input M p) (pair : S × ProofBody params) :
     StandardBcs.FSProof S Commit.Digest Openings (fun _ => coin params) :=
   ⟨pair.1, pair.2⟩
+
+/-- The StandardBCS wrapper retains the selected statement verbatim. -/
+@[simp] theorem toProof_statement {S : Type} {prog : Semantics.Program}
+    {input : Semantics.PublicInput} {M p : ℕ} (params : Compose.Parameters prog input M p)
+    (pair : S × ProofBody params) : (toProof params pair).1 = pair.1 := rfl
 
 /-- Forget only the statement when invoking the fixed-shape Merkle extractor. -/
 def wireProof {S : Type} {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
@@ -255,7 +355,7 @@ theorem statement_verify_iff {S : Type} {prog : Semantics.Program} {input : Sema
   rfl
 
 /-- Exact rank-local CI for an adversary choosing both a statement and its wire proof. -/
-def ciRel {S : Type} {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
+noncomputable def ciRel {S : Type} {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
     (params : Compose.Parameters prog input M p) (publicInput : S → Semantics.PublicInput)
     (bytecode : ByteArray) {Coins : Type} [SampleableType Coins]
     (A : Coins → S × ProofBody params) (X : ExtractorMap Coins (List K) Commit.Digest)
@@ -266,17 +366,128 @@ def ciRel {S : Type} {prog : Semantics.Program} {input : Semantics.PublicInput} 
     (messages params (fun c => wireProof params (A c)) X)
     (statementTable params publicInput bytecode) rank
 
+/-- The framed WHIR suffix has the same singleton terminal carrier. -/
+theorem framed_terminal_witness {prog : Semantics.Program} {input : Semantics.PublicInput}
+    {M p : Nat} (params : Compose.Parameters prog input M p)
+    (word : Whir.oracleMessage K params.schedule) (out : Compose.OuterOutput p)
+    (path : (Whir.opening E params.schedule).tree.ExecutionPath) :
+    ((Compose.framedWhirExtractor params word out).terminalState path).Witness = PUnit.{1} :=
+  (ListLift.frame_terminal_witness _
+    (Whir.openingExtractor (algebraMap K E) params.schedule
+      (Whir.proximityFamily (algebraMap K E) params.schedule params.security)
+      (Whir.openingState (algebraMap K E) params.schedule params.security word
+        (out.claims params.stack input)).holds params.decoders word
+      (out.claims params.stack input) params.decoder) path).trans
+    ((congrArg KnowledgeState.Witness (Whir.openingExtractor_terminalState
+      (algebraMap K E) params.schedule params.security params.decoders word
+      (out.claims params.stack input) params.decoder path)).trans
+      (level_witness params.schedule
+        (Whir.proximityFamily (algebraMap K E) params.schedule params.security)
+        params.decoders _ _ true path))
+
+/-- Keep the recovered carrier opaque so compilation computes it before applying its consumer. -/
+@[noinline, nospecialize] def extractOriginalWith {Result : Type}
+    {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : Nat}
+    (params : Compose.Parameters prog input M p)
+    (path : (Compose.protocol params).tree.ExecutionPath) (finish : Whir.Table K M → Result) : Result :=
+  let parts := Compose.executionParts params path
+  let out := (Compose.outerMaps params.stack input).output parts.1
+  finish ((Compose.framedWhirExtractor params path.1 out).extractWitness parts.2
+    (cast (framed_terminal_witness params path.1 out parts.2).symm PUnit.unit))
+
+/-- Execute the suffix after cancelling the exact inverse outer carrier transports. -/
+def extractOriginal {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : Nat}
+    (params : Compose.Parameters prog input M p)
+    (path : (Compose.protocol params).tree.ExecutionPath) : Whir.Table K M :=
+  extractOriginalWith params path id
+
+/-- Outer backward maps cancel the carrier injection on every supplied terminal witness. -/
+theorem extractOriginal_eq {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : Nat}
+    (params : Compose.Parameters prog input M p)
+    (path : (Compose.protocol params).tree.ExecutionPath)
+    (witness : ((Compose.extractor params).terminalState path).Witness) :
+    (Compose.extractor params).extractWitness path witness = extractOriginal params path := by
+  rcases path with ⟨word, full⟩
+  let parts := Compose.splitPath (Compose.outerProtocol prog params.layout p)
+    (Whir.opening E params.schedule) full
+  let out := (Compose.outerMaps params.stack input).output parts.1
+  have : Subsingleton ((Compose.framedWhirExtractor params word out).terminalState parts.2).Witness := by
+    rw [framed_terminal_witness]
+    infer_instance
+  change ((Compose.outerExtractor params word).append
+    (fun _ => (Whir.opening E params.schedule).tree)
+    (Compose.openingRoundExtractor params word)).extractWitness full witness = _
+  rw [ListLift.append_extractWitness]
+  simp only [Compose.openingRoundExtractor, ListLift.rebase_extractWitness,
+    Compose.outerExtractor_extractWitness, Equiv.apply_symm_apply]
+  exact congrArg ((Compose.framedWhirExtractor params word out).extractWitness parts.2)
+    (Subsingleton.elim _ _)
+
+/-- Extract from shared messages and construct the terminal singleton on that same path. -/
+def extractMessages {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
+    (params : Compose.Parameters prog input M p)
+    (proofPath : (StandardBcs.compile Commit.Digest (coin params)).tree.ExecutionPath)
+    (msgs : StandardBcs.ExtractedMessages (coin params) proofPath) : Whir.Table K M :=
+  let path := StandardBcs.extractedPath (coin params) proofPath msgs
+  (extractor params).extractWitness path
+    (cast (congrArg (fun ext => (ext.terminalState path).Witness)
+      (certificate_extractor params)) (terminalForPath params path))
+
+/-- Compute the same compiled witness without replaying candidate-indexed outer maps. -/
+def extractMessagesFast {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : Nat}
+    (params : Compose.Parameters prog input M p)
+    (proofPath : (StandardBcs.compile Commit.Digest (coin params)).tree.ExecutionPath)
+    (msgs : StandardBcs.ExtractedMessages (coin params) proofPath) : Whir.Table K M :=
+  extractOriginal params ((presentation params).originalPath
+    (StandardBcs.extractedPath (coin params) proofPath msgs))
+
+/-- Apply a consumer once to the exact compiled witness while retaining an opaque result type. -/
+@[noinline, nospecialize] def extractMessagesWith {Result : Type}
+    {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : Nat}
+    (params : Compose.Parameters prog input M p)
+    (proofPath : (StandardBcs.compile Commit.Digest (coin params)).tree.ExecutionPath)
+    (msgs : StandardBcs.ExtractedMessages (coin params) proofPath)
+    (finish : Whir.Table K M → Result) : Result :=
+  extractOriginalWith params ((presentation params).originalPath
+    (StandardBcs.extractedPath (coin params) proofPath msgs)) finish
+
+/-- Cancelling inverse retained transports preserves the compiled theorem's exact extractor. -/
+@[csimp] theorem extractMessages_code : @extractMessages = @extractMessagesFast := by
+  funext prog input M p params proofPath msgs
+  exact ((presentation params).extractWitness_eq (Compose.extractor params) _ _).trans
+    (extractOriginal_eq params _ _)
+
 /-- The composite extractor retains the same physical stack for statement-varying adversaries. -/
-def compositeExtractor {S : Type} {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
+@[macro_inline] def compositeExtractor {S : Type} {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
     (params : Compose.Parameters prog input M p) (publicInput : S → Semantics.PublicInput)
     {Coins : Type} (A : Coins → S × ProofBody params)
     (X : ExtractorMap Coins (List K) Commit.Digest) (c : Coins) : Whir.Table K M :=
-  StandardBcs.compositeExtractor (fun _ : S => coin params)
-    (fun s => Compose.inputState (paramsFor params (publicInput s)))
-    (fun s => certificate (paramsFor params (publicInput s))) (fun c => toProof params (A c))
-    (messages params (fun c => wireProof params (A c)) X)
-    (fun c => terminalWitness (paramsFor params (publicInput (A c).1))
-      (fun c => wireProof params (A c)) X c) c
+  extractMessages (paramsFor params (publicInput (A c).1)) (A c).2.1
+    (messages params (fun c => wireProof params (A c)) X c)
+
+/-- Transporting a terminal witness along extractor equality preserves its extracted value. -/
+theorem extractWitness_cast {tree : Interaction.Oracle.TypeTree} {state : KnowledgeState}
+    (first second : RoundExtractor tree state) (equal : first = second)
+    (path : tree.ExecutionPath) (witness : (first.terminalState path).Witness) :
+    second.extractWitness path
+      (cast (congrArg (fun ext => (ext.terminalState path).Witness) equal) witness) =
+        first.extractWitness path witness := by
+  subst second
+  rfl
+
+/-- The shared-path executable is the StandardBCS composite extractor of the analysis certificate. -/
+theorem compositeExtractor_eq {S : Type} {prog : Semantics.Program} {input : Semantics.PublicInput}
+    {M p : ℕ} (params : Compose.Parameters prog input M p)
+    (publicInput : S → Semantics.PublicInput) {Coins : Type} (A : Coins → S × ProofBody params)
+    (X : ExtractorMap Coins (List K) Commit.Digest) (c : Coins) :
+    compositeExtractor params publicInput A X c =
+      StandardBcs.compositeExtractor (fun _ : S => coin params)
+        (fun s => Compose.inputState (paramsFor params (publicInput s)))
+        (fun s => (certificate (paramsFor params (publicInput s))).extractor)
+        (fun c => toProof params (A c)) (messages params (fun c => wireProof params (A c)) X)
+        (fun c => terminalWitness (paramsFor params (publicInput (A c).1))
+          (fun c => wireProof params (A c)) X c) c :=
+  extractWitness_cast _ _ (certificate_extractor (paramsFor params (publicInput (A c).1))) _ _
 
 /-- Unconditional statement-uniform knowledge bound, with every exact error evaluated at the
 same adversary choosing the statement and proof and with a fixed setup shape. -/
@@ -291,7 +502,7 @@ theorem knowledgeSoundness {S : Type} {prog : Semantics.Program} {input : Semant
           (compositeExtractor params publicInput A X c)] ≤
       merkleError params (fun c => wireProof params (A c)) X +
         ∑ rank ∈ Finset.range (count params), ciRel params publicInput bytecode A X rank := by
-  exact (StandardBcs.knowledgeSoundness (fun _ : S => coin params)
+  simpa only [compositeExtractor_eq, statement_verify_iff, toProof_statement, ciRel] using (StandardBcs.knowledgeSoundness (fun _ : S => coin params)
     (fun s => Compose.inputState (paramsFor params (publicInput s)))
     (fun s => certificate (paramsFor params (publicInput s))) (fun c => toProof params (A c))
     (messages params (fun c => wireProof params (A c)) X)
@@ -346,10 +557,10 @@ theorem extracted_execution {S : Type} {prog : Semantics.Program} {input : Seman
     (X : ExtractorMap Coins (List K) Commit.Digest) (c : Coins)
     (known : (Compose.inputState (paramsFor params (publicInput (A c).1))).holds
       (compositeExtractor params publicInput A X c)) :
-    ∃ trace : Semantics.Trace prog, Semantics.ValidExecution prog (publicInput (A c).1) trace ∧
-      AssignmentRepresents (params.stack.interpret
-        (compositeExtractor params publicInput A X c)).execution trace := by
-  exact constraints_to_execution wellFormed (Compose.stackValid_satisfiedBy params.stack _ _
+    let assignment := (params.stack.interpret (compositeExtractor params publicInput A X c)).execution
+    ∃ result : RecoveredExecution assignment,
+      recoverExecution assignment = some result ∧ result.Correct (publicInput (A c).1) := by
+  exact recoverExecution_complete wellFormed (Compose.stackValid_satisfiedBy params.stack _ _
     ((Compose.inputState_iff (paramsFor params (publicInput (A c).1)) _).mp known))
 
 /-- Accepted statements without represented executions have the same statement-uniform bound. -/
@@ -360,9 +571,10 @@ theorem executionSoundness {S : Type} {prog : Semantics.Program} {input : Semant
     (A : Coins → S × ProofBody params) (X : ExtractorMap Coins (List K) Commit.Digest) :
     Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[
       verify (paramsFor params (publicInput (A c).1)) bytecode (wireProof params (A c)) ∧
-        ¬ ∃ trace : Semantics.Trace prog, Semantics.ValidExecution prog (publicInput (A c).1) trace ∧
-          AssignmentRepresents (params.stack.interpret
-            (compositeExtractor params publicInput A X c)).execution trace] ≤
+        ¬ (let assignment := (params.stack.interpret
+              (compositeExtractor params publicInput A X c)).execution
+           ∃ result : RecoveredExecution assignment,
+             recoverExecution assignment = some result ∧ result.Correct (publicInput (A c).1))] ≤
       merkleError params (fun c => wireProof params (A c)) X +
         ∑ rank ∈ Finset.range (count params), ciRel params publicInput bytecode A X rank := by
   refine (prEvent_mono ($ᵗ Coins : ProbComp Coins) _ _ ?_).trans
@@ -391,7 +603,7 @@ theorem argument_knowledge_iff {S : Type} {prog : Semantics.Program}
   rfl
 
 /-- The certificate expressed on the recursive relation at the chosen statement's input. -/
-def recursionCertificate {S : Type} {prog : Semantics.Program} {input : Semantics.PublicInput}
+noncomputable def recursionCertificate {S : Type} {prog : Semantics.Program} {input : Semantics.PublicInput}
     {M p : ℕ} (params : Compose.Parameters prog input M p)
     (publicInput : S → Semantics.PublicInput) (bytecode : ByteArray) (statement : S) :=
   (certificate (paramsFor params (publicInput statement))).changeInputState
@@ -404,35 +616,81 @@ def recursionTerminalWitness {S : Type} {prog : Semantics.Program} {input : Sema
     (publicInput : S → Semantics.PublicInput) (bytecode : ByteArray) {Coins : Type}
     (A : Coins → S × ProofBody params) (X : ExtractorMap Coins (List K) Commit.Digest) (c : Coins) :
     ((recursionCertificate params publicInput bytecode (A c).1).extractor.terminalState
-      (extractedPath params (fun c => wireProof params (A c)) X c)).Witness :=
-  ((certificate (paramsFor params (publicInput (A c).1))).extractor.terminalWitnessEquiv
+      (extractedPath params (fun c => wireProof params (A c)) X c)).Witness := by
+  unfold recursionCertificate
+  dsimp only [KnowledgeCertificate.changeInputState]
+  rw [certificate_extractor]
+  exact ((extractor (paramsFor params (publicInput (A c).1))).terminalWitnessEquiv
     ((argument params publicInput bytecode).knowledgeState (A c).1) (Equiv.refl _)
       (extractedPath params (fun c => wireProof params (A c)) X c)).symm
-        (terminalWitness (paramsFor params (publicInput (A c).1))
-          (fun c => wireProof params (A c)) X c)
+        (cast (congrArg (fun ext => (ext.terminalState
+          (extractedPath params (fun c => wireProof params (A c)) X c)).Witness)
+          (certificate_extractor (paramsFor params (publicInput (A c).1))))
+          (terminalWitness (paramsFor params (publicInput (A c).1))
+          (fun c => wireProof params (A c)) X c))
+
+/-- Recursive input-state transport preserves the unique compiled terminal inhabitant. -/
+theorem recursionTerminalWitness_eq {S : Type} {prog : Semantics.Program}
+    {input : Semantics.PublicInput} {M p : ℕ} (params : Compose.Parameters prog input M p)
+    (publicInput : S → Semantics.PublicInput) (bytecode : ByteArray) {Coins : Type}
+    (A : Coins → S × ProofBody params) (X : ExtractorMap Coins (List K) Commit.Digest) (c : Coins) :
+    (certificate (paramsFor params (publicInput (A c).1))).extractor.terminalWitnessEquiv
+      ((argument params publicInput bytecode).knowledgeState (A c).1) (Equiv.refl _)
+      (extractedPath params (fun c => wireProof params (A c)) X c)
+      (recursionTerminalWitness params publicInput bytecode A X c) =
+        terminalWitness (paramsFor params (publicInput (A c).1))
+          (fun c => wireProof params (A c)) X c := by
+  let := terminal_subsingleton (paramsFor params (publicInput (A c).1))
+    (extractedPath params (fun c => wireProof params (A c)) X c)
+  exact Subsingleton.elim _ _
+
+/-- Uniform ordinary extraction for the compiled relation with no declared children. -/
+@[macro_inline] def recursionExtractors {S : Type} {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
+    (params : Compose.Parameters prog input M p) (publicInput : S → Semantics.PublicInput)
+    (X : {Coins : Type} → ExtractorMap Coins (List K) Commit.Digest) :
+    Recursion.ExtractorFamily S (ProofBody params) (Whir.Table K M) :=
+  fun A c => compositeExtractor params publicInput A X c
 
 /-- Uniform compiled extraction supplies a bound at every statement/proof adversary and coin
 carrier. Its error is disagreement probability plus the statement-uniform rank-local CI sum. -/
-def knowledgeBound {S : Type} {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
+noncomputable def knowledgeBound {S : Type} {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
     (params : Compose.Parameters prog input M p) (publicInput : S → Semantics.PublicInput)
     (bytecode : ByteArray)
-    (X : {Coins : Type} → [SampleableType Coins] → ExtractorMap Coins (List K) Commit.Digest) :
-    Recursion.KnowledgeBound (argument params publicInput bytecode) :=
+    (X : {Coins : Type} → ExtractorMap Coins (List K) Commit.Digest) :
+    Recursion.KnowledgeBound (argument params publicInput bytecode)
+      (recursionExtractors params publicInput X) :=
   Recursion.KnowledgeBound.of_standardBcs (argument params publicInput bytecode)
-    (fun _ : S => coin params) (recursionCertificate params publicInput bytecode)
+    (fun _ : S => coin params) (recursionExtractors params publicInput X)
+    (recursionCertificate params publicInput bytecode)
     (statementTable params publicInput bytecode) (statementAccept params publicInput bytecode)
     (toProof params) (fun _ => rfl) (fun _ => Iff.rfl)
     (fun A c => messages params (fun c => wireProof params (A c)) X c)
     (fun A c => recursionTerminalWitness params publicInput bytecode A X c)
+    (by
+      intro Coins _ A
+      funext c
+      rw [recursionExtractors, compositeExtractor_eq]
+      change (certificate (paramsFor params (publicInput (A c).1))).extractor.extractWitness
+        (extractedPath params (fun c => wireProof params (A c)) X c)
+        (terminalWitness (paramsFor params (publicInput (A c).1))
+          (fun c => wireProof params (A c)) X c) = _
+      exact ((RoundExtractor.extractWitness_changeInputState
+        (certificate (paramsFor params (publicInput (A c).1))).extractor
+        ((argument params publicInput bytecode).knowledgeState (A c).1) (Equiv.refl _)
+        (extractedPath params (fun c => wireProof params (A c)) X c)
+        (recursionTerminalWitness params publicInput bytecode A X c)).trans
+        (congrArg ((certificate (paramsFor params (publicInput (A c).1))).extractor.extractWitness
+          (extractedPath params (fun c => wireProof params (A c)) X c))
+          (recursionTerminalWitness_eq params publicInput bytecode A X c))).symm)
     (fun A c => Disagree params (fun c => wireProof params (A c)) X c)
     (by
       intro Coins _ A c accepted agreement
-      exact ((certificate (paramsFor params (publicInput (A c).1))).extractor.terminalKnowledge_changeInputState
+      apply ((certificate (paramsFor params (publicInput (A c).1))).extractor.terminalKnowledge_changeInputState
         ((argument params publicInput bytecode).knowledgeState (A c).1) (Equiv.refl _)
         (argument_knowledge_iff params publicInput bytecode (A c).1) _ _).mpr
-          (transfer (paramsFor params (publicInput (A c).1)) bytecode
-            (fun c => wireProof params (A c)) X c accepted agreement))
+      exact (recursionTerminalWitness_eq params publicInput bytecode A X c).symm ▸
+        transfer (paramsFor params (publicInput (A c).1)) bytecode
+            (fun c => wireProof params (A c)) X c accepted agreement)
     (count params) (fun _ path => challenge_bound params PUnit.unit path)
 
-end
 end LeanVmSecurity.Compiled

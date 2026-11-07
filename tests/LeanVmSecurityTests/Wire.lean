@@ -105,7 +105,7 @@ theorem schedule_eq : (productionSchedule standardChoices 19 1 (by decide) (by d
   rfl
 
 /-- Certified parameters at the fixture's concrete dimensions and production ladder. -/
-noncomputable def params : Compose.Parameters program ⟨fun _ => 0⟩ 19 5 := by
+def params : Compose.Parameters program ⟨fun _ => 0⟩ 19 5 := by
   let certified := productionSchedule standardChoices 19 1 (by decide) (by decide)
   have heq : certified.schedule = schedule := schedule_eq
   let stack : Compose.StackLayout program layout 19 5 :=
@@ -116,17 +116,22 @@ noncomputable def params : Compose.Parameters program ⟨fun _ => 0⟩ 19 5 := b
     placed := 308293
     placed_le := by decide
     schedule := schedule
-    security := heq ▸ certified.security
+    johnson := heq ▸ certified.johnson
     valid := Eq.rec (motive := fun target h =>
-      target.Valid (algebraMap K E) (h ▸ certified.security)) certified.valid heq
+      target.Valid (algebraMap K E) (Pcs.johnsonSecurity target (h ▸ certified.johnson))) certified.valid heq
     initialRate_le := by decide
     decoder := heq ▸ certified.decoder
     correct := Eq.rec (motive := fun target h =>
-      (h ▸ certified.decoder).Correct (h ▸ certified.security)) certified.correct heq }
+      (h ▸ certified.decoder).Correct (Pcs.johnsonSecurity target (h ▸ certified.johnson)))
+        certified.correct heq
+    decoders := heq ▸ certified.decoders
+    familyCorrect := Eq.rec (motive := fun target h =>
+      Whir.DecoderFamily.Correct (algebraMap K E) target (h ▸ certified.decoders)
+        (Pcs.johnsonSecurity target (h ▸ certified.johnson))) certified.familyCorrect heq }
 
 /-- Physical column weights, at the fixture's concrete stack width. -/
 def fixtureColumns : ColumnClaim → Whir.Claim E 19 := by
-  exact stack_eq ▸ columnClaim program layout
+  exact stack_eq ▸ columnClaimFast program layout
 
 /-- Packed-region selectors, at the fixture's concrete Keccak and stack widths. -/
 def fixtureLift : (Fin 15 → E) → Fin 19 → E := by
@@ -184,5 +189,30 @@ def corruptionRegression : IO Unit := do
       throw (IO.userError s!"accepted production-rejected corruption: {name}")
 
 #eval corruptionRegression
+
+/-- Outer terminal transports and backward maps preserve the table on the production path. -/
+def retainedCarrierWith {prog : Program} {input : PublicInput} {M p : Nat}
+    (params : Compose.Parameters prog input M p) : IO Unit := do
+  let proofBytes ← IO.FS.readBinFile "tests/fixtures/wire/proof.bin"
+  let bytecode ← IO.FS.readBinFile "tests/fixtures/wire/bytecode.bin"
+  let inputBytes ← IO.FS.readBinFile "tests/fixtures/wire/public_input.bin"
+  let setup := setupData params
+  let some proof := parse setup proofBytes | throw (IO.userError "honest carrier parse failed")
+  let body := (compiled setup bytecode (statementInput inputBytes) proof).2
+  let path := (Compiled.presentation params).openedPath body.1 body.2
+  let parts := Compose.splitPath (Compose.outerProtocol prog params.layout p)
+    (Whir.opening E params.schedule) path.2
+  let maps := Compose.outerMaps params.stack input
+  let fixed : Whir.Table K M := fun _ => K.ofBits 7
+  let carrier := (maps.terminal fixed).witnessEquiv parts.1
+  let result := carrier (carrier.symm fixed)
+  unless result (fun _ => false) == K.ofBits 7 do
+    throw (IO.userError "retained outer carrier changed")
+  let extracted := (maps.extractor fixed).extractWitness parts.1 (carrier.symm fixed)
+  unless extracted (fun _ => false) == K.ofBits 7 do
+    throw (IO.userError "retained outer backward map changed")
+
+/-- Exercise the production fixture's retained transports without decoding its committed words. -/
+def retainedCarrierRegression : IO Unit := retainedCarrierWith params
 
 end LeanVmSecurityTests.Wire

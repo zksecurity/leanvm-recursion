@@ -4,7 +4,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 
-public import LeanVmSecurity.Pcs.ClassicalDecoder
+public import LeanVmSecurity.Pcs.Decoder
+public import LeanVmSecurity.Pcs.Parameters
 
 /-! The production WHIR ladder: six initial variables, four subsequent variables,
 at most five plaintext variables, and inverse-rate exponents `r`, `r + 3`, `r + 6`, ... . -/
@@ -15,18 +16,17 @@ namespace LeanVmSecurity.Instance
 
 open LeanVmSecurity.Field
 
-noncomputable section
-
-/-- The reduced-rate Johnson slack expressed relative to the dimension rate used by WHIR. -/
-def johnsonSlack (vars rate m : ℕ) : ℝ :=
-  Real.sqrt (((2 ^ vars - 1 : ℕ) : ℝ) / 2 ^ (vars + rate)) *
-    (1 + 1 / (m : ℝ)) - Real.sqrt ((2 ^ vars : ℝ) / 2 ^ (vars + rate))
+open LeanVmSecurity.Pcs (johnsonSlack)
 
 /-- One level's integer Johnson search result.
 The inequalities are exactly the slack conditions of `Whir.LevelSecurity.Valid`. -/
 structure JohnsonChoice (vars rate : ℕ) where
   /-- Integer selected by the reduced-rate Johnson search. -/
   m : ℕ
+  /-- The interpolation multiplicity is positive. -/
+  positive_m : 0 < m
+  /-- The certified finite selector searches this multiplicity. -/
+  bounded_m : m ≤ 2 ^ (vars + rate)
   /-- The radius lies strictly inside the dimension-rate Johnson radius. -/
   positive : 0 < johnsonSlack vars rate m
   /-- The analysis radius is positive. -/
@@ -85,12 +85,17 @@ theorem johnsonSlack_three (vars rate : ℕ) (hv : 2 ≤ vars) (hr : 0 < rate) :
 /-- A universally admissible Johnson choice for the production ladder. -/
 def standardChoices : JohnsonChoices := fun vars rate hv hr =>
   { m := 3
+    positive_m := by decide
+    bounded_m := (by
+      have hpow := Nat.pow_le_pow_right (n := 2) (by decide : 1 ≤ 2)
+        (show 2 ≤ vars + rate by omega)
+      exact (by decide : 3 ≤ 2 ^ 2).trans hpow)
     positive := (johnsonSlack_three vars rate hv hr).1
     gap := (johnsonSlack_three vars rate hv hr).2 }
 
 /-- The level's dimension-rate security parameter, at the production reduced-rate radius. -/
-def JohnsonChoice.security {vars rate : ℕ} (choice : JohnsonChoice vars rate) :
-    Whir.LevelSecurity := ⟨johnsonSlack vars rate choice.m⟩
+noncomputable def JohnsonChoice.security {vars rate : ℕ} (choice : JohnsonChoice vars rate) :
+    Whir.LevelSecurity := Pcs.johnsonLevelSecurity vars rate choice.m
 
 /-- An admissible search result discharges the level security contract. -/
 theorem JohnsonChoice.valid {vars rate : ℕ} (choice : JohnsonChoice vars rate)
@@ -104,8 +109,71 @@ theorem JohnsonChoice.radius {vars rate : ℕ} (choice : JohnsonChoice vars rate
     Whir.radius (Pcs.encoding vars rate hd) choice.security =
       1 - Real.sqrt (((2 ^ vars - 1 : ℕ) : ℝ) / 2 ^ (vars + rate)) -
         Real.sqrt (((2 ^ vars - 1 : ℕ) : ℝ) / 2 ^ (vars + rate)) / (choice.m : ℝ) := by
-  dsimp [Whir.radius, Whir.dimensionRate, JohnsonChoice.security, johnsonSlack, Pcs.encoding]
+  dsimp [Whir.radius, Whir.dimensionRate, JohnsonChoice.security, Pcs.johnsonLevelSecurity, johnsonSlack, Pcs.encoding]
   ring
+
+/-- The cutoff has exact integer coverage and makes the finite GS selector succeed. -/
+theorem JohnsonChoice.cutoff_spec {vars rate : ℕ} (choice : JohnsonChoice vars rate)
+    (hv : 2 ≤ vars) :
+    let cutoff := Pcs.agreementCutoff (2 ^ vars) (2 ^ (vars + rate)) choice.m
+    cutoff ≤ 2 ^ (vars + rate) ∧
+      (CompPoly.GuruswamiSudan.finiteGSParamSelector.choose (2 ^ vars) (2 ^ (vars + rate))
+        (2 ^ (vars + rate) - cutoff)).isSome ∧
+      Pcs.CutoffCorrect vars rate cutoff
+        (1 - (1 + 1 / (choice.m : ℝ)) *
+          Real.sqrt (((2 ^ vars - 1 : ℕ) : ℝ) / 2 ^ (vars + rate))) := by
+  let length := 2 ^ (vars + rate)
+  have hk : 1 < 2 ^ vars := (by decide : 1 < 2 ^ 2).trans_le
+    (Nat.pow_le_pow_right (by decide) hv)
+  have hlen : 0 < length := Nat.two_pow_pos _
+  have realBound : (1 + 1 / (choice.m : ℝ)) *
+      Real.sqrt (((2 ^ vars - 1 : ℕ) : ℝ) / length) ≤ 1 := by
+    have gap := choice.gap
+    dsimp only [johnsonSlack] at gap
+    dsimp only [length]
+    push_cast
+    linarith
+  have full : Pcs.johnsonAgreement (2 ^ vars) length choice.m length :=
+    (Pcs.johnsonAgreement_iff_real _ _ _ _ choice.positive_m hlen).mpr
+      (by simpa only [one_mul] using (mul_le_mul_of_nonneg_right realBound
+        (show (0 : ℝ) ≤ length by positivity)))
+  let cutoff := Pcs.agreementCutoff (2 ^ vars) length choice.m
+  have le : cutoff ≤ length :=
+    (Pcs.agreementCutoff_le_iff _ _ _ full length le_rfl).mpr full
+  have good : Pcs.johnsonAgreement (2 ^ vars) length choice.m cutoff :=
+    (Pcs.agreementCutoff_le_iff _ _ _ full cutoff le).mp le_rfl
+  have pos : 0 < cutoff := by
+    by_contra h
+    have hz : cutoff = 0 := by omega
+    have positive : 0 < (choice.m + 1) ^ 2 * (2 ^ vars - 1) * length :=
+      Nat.mul_pos (Nat.mul_pos (Nat.pow_pos (by omega)) (by omega)) hlen
+    unfold Pcs.johnsonAgreement at good
+    rw [hz, Nat.zero_pow (by decide), Nat.mul_zero] at good
+    omega
+  exact ⟨le, Pcs.finiteGSParamSelector_isSome _ _ _ _ hk hlen choice.positive_m
+    choice.bounded_m pos le good, Pcs.johnsonCutoff_correct vars rate choice.m choice.positive_m full⟩
+
+/-- The GS list at the discrete Johnson cutoff has the exact analytical WHIR contract. -/
+theorem JohnsonChoice.decoder_correct {S : Type} [Field S] [BEq S] [LawfulBEq S]
+    [DecidableEq S] [Fintype S] [Algebra (ZMod 2) S]
+    {vars rate : ℕ} (choice : JohnsonChoice vars rate) (hv : 2 ≤ vars) (hr : 0 < rate)
+    (hd : vars + rate ≤ 64) (phi : K →+* S)
+    (ctx : Pcs.GsScalarDecoder S) (lanes : ℕ) :
+    (Pcs.gsListDecoder phi vars rate lanes hd ctx
+      (Pcs.agreementCutoff (2 ^ vars) (2 ^ (vars + rate)) choice.m)).Correct phi
+      (Whir.radius (Pcs.encoding vars rate hd) choice.security)
+      (Whir.listBound (Pcs.encoding vars rate hd) choice.security) := by
+  obtain ⟨le, selected, cutoff⟩ := choice.cutoff_spec hv
+  obtain ⟨params, selected⟩ := Option.isSome_iff_exists.mp selected
+  apply Pcs.gsListDecoder_correct phi vars rate lanes hd ctx _ le params selected choice.security
+    (choice.valid (by omega) hr hd)
+  have radius : Whir.radius (Pcs.encoding vars rate hd) choice.security =
+      1 - (1 + 1 / (choice.m : ℝ)) *
+        Real.sqrt (((2 ^ vars - 1 : ℕ) : ℝ) / 2 ^ (vars + rate)) := by
+    rw [choice.radius]
+    ring
+  rw [radius]
+  exact cutoff
 
 /-- Inverse-rate exponent of the first encoded level. -/
 def scheduleRate : {vars : ℕ} → Whir.Schedule K vars → ℕ
@@ -123,20 +191,29 @@ def scheduleQueries : {vars : ℕ} → Whir.Schedule K vars → List ℕ
   subst b
   rfl
 
-/-- An encoded schedule with both encoding contracts and a correct classical initial decoder. -/
+/-- An encoded schedule with certified GS decoders at every level and fold row count. -/
 structure CertifiedSchedule (vars rate : ℕ) where
   /-- The actual nonempty WHIR schedule. -/
   schedule : Whir.Schedule K vars
-  /-- One dimension-rate slack per encoded level. -/
-  security : Whir.SecurityParameters schedule
+  /-- Integer Johnson choice at every level. -/
+  johnson : Pcs.JohnsonParameters schedule
   /-- All encoded levels satisfy WHIR's contracts. -/
-  valid : schedule.Valid (algebraMap K E) security
+  valid : schedule.Valid (algebraMap K E) (Pcs.johnsonSecurity schedule johnson)
   /-- The initial inverse-rate exponent. -/
   headRate : scheduleRate schedule = rate
-  /-- Exhaustive finite proximity decoder at the first encoded level. -/
+  /-- Certified GS proximity decoder at the first encoded level. -/
   decoder : Whir.InitialDecoder schedule
   /-- Exact list coverage and real Johnson list bound. -/
-  correct : Whir.InitialDecoder.Correct decoder security
+  correct : Whir.InitialDecoder.Correct decoder (Pcs.johnsonSecurity schedule johnson)
+  /-- Extension-field GS decoders at every encoded level and intermediate row count. -/
+  decoders : Whir.DecoderFamily (E := E) schedule
+  /-- Exact suffix coverage and list bounds for all row counts. -/
+  familyCorrect : Whir.DecoderFamily.Correct (algebraMap K E) schedule decoders
+    (Pcs.johnsonSecurity schedule johnson)
+
+/-- Analytical security associated with the runtime schedule's integer choices. -/
+noncomputable def CertifiedSchedule.security {vars rate : ℕ} (schedule : CertifiedSchedule vars rate) :=
+  Pcs.johnsonSecurity schedule.schedule schedule.johnson
 
 /-- Transporting a certified dimension preserves the consumed query counts. -/
 @[simp] theorem certifiedScheduleQueries_cast {a b rate : ℕ} (h : a = b)
@@ -159,27 +236,37 @@ def ladder (choices : JohnsonChoices) (queries : ℕ → ℕ) (vars fold rate : 
   have hv := choice.valid (by omega) hrate hd
   have hb := Pcs.baseEncodingContract tail rate hd hrate
   have he := Pcs.extensionEncodingContract tail rate hd hrate
-  let decoder := Pcs.classicalDecoder tail rate fold hd (Whir.radius enc choice.security)
+  let cutoff := Pcs.agreementCutoff (2 ^ tail) (2 ^ (tail + rate)) choice.m
+  let decoder := Pcs.gsListDecoder (RingHom.id K) tail rate fold hd Pcs.baseGsContext cutoff
+  let decoders := fun lanes => Pcs.gsListDecoder (algebraMap K E) tail rate lanes hd
+    Pcs.extensionGsContext cutoff
+  have familyCorrect (lanes : ℕ) : (decoders lanes).Correct (algebraMap K E)
+      (Whir.radius enc choice.security) (Whir.listBound enc choice.security) := by
+    let : Fintype E := Fintype.ofFinite E
+    let : Algebra (ZMod 2) E := ZMod.algebra E 2
+    exact choice.decoder_correct htail hrate hd (algebraMap K E) Pcs.extensionGsContext lanes
   by_cases last : tail ≤ 5
   · have result : CertifiedSchedule (fold + tail) rate :=
       { schedule := .last fold tail enc (queries rate)
-        security := choice.security
+        johnson := choice.m
         valid := ⟨hfold, hv, hb, he⟩
         headRate := rfl
         decoder := decoder
-        correct := Pcs.classicalDecoder_last_correct tail rate fold (queries rate) hd
-          choice.security hv }
+        correct := choice.decoder_correct htail hrate hd (RingHom.id K) Pcs.baseGsContext fold
+        decoders := decoders
+        familyCorrect := familyCorrect }
     exact heq ▸ result
   · have nextdim : tail - 4 + (rate + 3) ≤ 63 := by dsimp [tail] at *; omega
     let next := ladder choices queries tail 4 (rate + 3) (by omega) (by decide) (by omega) nextdim
     have result : CertifiedSchedule (fold + tail) rate :=
       { schedule := .more fold enc (queries rate) next.schedule
-        security := (choice.security, next.security)
+        johnson := (choice.m, next.johnson)
         valid := ⟨hfold, hv, hb, he, next.valid⟩
         headRate := rfl
         decoder := decoder
-        correct := Pcs.classicalDecoder_more_correct tail rate fold (queries rate) hd
-          next.schedule choice.security next.security hv }
+        correct := choice.decoder_correct htail hrate hd (RingHom.id K) Pcs.baseGsContext fold
+        decoders := (decoders, next.decoders)
+        familyCorrect := ⟨familyCorrect, next.familyCorrect⟩ }
     exact heq ▸ result
 termination_by vars
 decreasing_by omega
@@ -258,5 +345,4 @@ theorem productionSchedule_headRate (choices : JohnsonChoices) (vars rate : ℕ)
   (productionSchedule choices vars rate hvars hrate).headRate
 
 
-end
 end LeanVmSecurity.Instance

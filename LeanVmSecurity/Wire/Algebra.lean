@@ -5,6 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import LeanVmSecurity.Compose.Protocol
+public import LeanVmSecurity.Keccak.Gkr.Executable
 meta import Mathlib.Tactic.DSimpPercent
 
 /-! Executable algebra agrees with the polynomial and certificate-based verifier definitions. -/
@@ -19,40 +20,26 @@ namespace LeanVmSecurity.Wire
 open LeanVmSecurity.Field LeanVmSecurity.Protocol
 open Interaction Interaction.Oracle Interaction.Oracle.Security
 
-/-- Horner evaluation of the natural coefficient data used by the RMFE certificate. -/
-def horner (point : E) : List ℕ → E
-  | [] => 0
-  | coefficient :: rest => (coefficient : E) + point * horner point rest
 
-set_option smartUnfolding true in
-/-- Horner evaluation equals evaluation of the coefficient certificate's binary polynomial. -/
-theorem horner_eq (point : E) (coefficients : List ℕ) :
-    horner point coefficients =
-      ((CompPoly.RabinCert.toPoly 2 coefficients).map
-        (ZMod.castHom (dvd_refl 2) E)).eval point := by
-  induction coefficients with
-  | nil => simp only [horner, CompPoly.RabinCert.toPoly, Polynomial.map_zero, Polynomial.eval_zero]
-  | cons coefficient rest ih =>
-      simp only [horner, CompPoly.RabinCert.toPoly, Polynomial.map_add, Polynomial.map_natCast,
-        Polynomial.map_mul, Polynomial.map_X, Polynomial.eval_add, Polynomial.eval_natCast,
-        Polynomial.eval_mul, Polynomial.eval_X, map_natCast, ih]
+/-- Fold a GKR cube table in low-bit-first order. -/
+def gkrMleFast {R : Type*} [CommRing R] {n : ℕ} (a : Fin (2 ^ n) → R) (r : Fin n → R) : R :=
+  CompPoly.CMlPolynomialEval.evalMle (Vector.ofFn a) (Vector.ofFn r)
 
-/-- The sixteen RMFE columns evaluated directly from their 24 coefficient bits. -/
-def muAt (point : E) (index : Fin 16) : E :=
-  horner point (Keccak.Embedding.basisCoeffs index)
-
-/-- The executable RMFE evaluation agrees with the typed GKR verifier's polynomial view. -/
-theorem muAt_eq (point : E) (index : Fin 16) : muAt point index = Keccak.Gkr.muAt point index :=
-  horner_eq point (Keccak.Embedding.basisCoeffs index)
-
-/-- Equality also holds before applying an RMFE coordinate index. -/
-theorem muAt_fun_eq (point : E) : muAt point = Keccak.Gkr.muAt point :=
-  funext (muAt_eq point)
+/-- Compiled GKR evaluation uses the exactly equal array folding evaluator. -/
+@[csimp] theorem gkrMle_code : @Keccak.Gkr.mle = @gkrMleFast := by
+  funext R inst n a r
+  rw [Keccak.Gkr.mle, gkrMleFast, Algebra.evalMle_eq_sum]
+  apply Finset.sum_congr rfl
+  intro i _
+  simp only [Fin.getElem_fin, Vector.getElem_ofFn]
+  rw [Algebra.lagrangeBasis_getElem_nat]
+  simp only [Keccak.Gkr.eqWeight, Fin.getElem_fin, Vector.getElem_ofFn]
+  exact mul_comm (∏ b : Fin n, if i.val.testBit b.val then r b else 1 - r b) (a i)
 
 /-- Evaluate the bus endpoint with direct evaluation of its public expression data. -/
 def busOutput (prog : Semantics.Program) (layout : Layout)
     (path : (Bus.protocol prog layout).tree.ExecutionPath) : Option Bus.Output :=
-  dsimp% only [Bus.outputClaim, Bus.output, Bus.publicPart, Bus.paddingCorrection, Bus.form]
+  dsimp% only [Bus.outputClaim, Bus.output, Bus.publicPart, Bus.form]
     (Bus.outputClaim prog layout path)
 
 /-- The direct bus endpoint is the same parsed claim used by the typed verifier. -/
@@ -100,28 +87,6 @@ theorem outerOutput_eq {prog : Semantics.Program} {layout : Layout} {M p : ℕ}
     Compose.busReduction, Compose.publicReduction, Compose.gkrReduction, Compose.ringReduction,
     Compose.componentReduction, Compose.reduction]
   simp only [← tableOutput_eq stack input]
-
-/-- Physical output columns have a finite arithmetic membership test. -/
-def virtualDecidable (claim : ColumnClaim) : Decidable (Compose.virtualOutput claim) := by
-  unfold Compose.virtualOutput
-  split <;> infer_instance
-
-/-- Filter the logical claim pool with the computational column membership test. -/
-def physicalClaimsExec {prog : Semantics.Program} {layout : Layout} {M p : ℕ}
-    (stack : Compose.StackLayout prog layout M p) (claims : List ColumnClaim) :
-    List (Whir.Claim E M) :=
-  (claims.filter fun claim =>
-    letI := virtualDecidable claim
-    decide (¬ Compose.virtualOutput claim)).map stack.columnClaim
-
-/-- The decidable filter retains exactly the typed verifier's physical claims. -/
-@[csimp] theorem physicalClaims_code : @Compose.physicalClaims = @physicalClaimsExec := by
-  funext prog layout M p stack claims
-  unfold Compose.physicalClaims physicalClaimsExec
-  congr 1
-  apply List.filter_congr
-  intro claim _
-  exact decide_eq_decide.mpr Iff.rfl
 
 /-- The opening claim pool, exposing only its computational endpoint projections. -/
 def outerClaims {prog : Semantics.Program} {layout : Layout} {M p : ℕ}

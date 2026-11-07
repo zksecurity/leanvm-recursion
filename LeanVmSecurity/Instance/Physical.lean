@@ -23,7 +23,6 @@ open LeanVmSecurity.Field LeanVmSecurity.Semantics LeanVmSecurity.Arithmetizatio
 open LeanVmSecurity.Protocol
 open CompPoly CMlPolynomialEval
 
-noncomputable section
 
 /-- The number of independent physical columns of a table. -/
 def committedWidth (table : Fin 6) : ℕ :=
@@ -162,8 +161,7 @@ theorem numericTable_mle {F : Type} [CommRing F] {n : ℕ}
   intro i _
   simp only [Fin.getElem_fin]
   rw [Algebra.lagrangeBasis_getElem_nat]
-  simp only [numericTable, Fin.getElem_fin, Vector.getElem_ofFn, Pcs.cubeEquiv,
-    Equiv.ofBijective_apply, Whir.eqWeight, Pcs.mask]
+  simp only [numericTable, Fin.getElem_fin, Vector.getElem_ofFn, Pcs.cubeEquiv, Whir.eqWeight]
   exact mul_comm _ _
 
 /-- WHIR scalar extension is the physical algebra's mixed-ring evaluator. -/
@@ -264,5 +262,4 @@ theorem stack_split (prog : Program) (layout : Layout)
     (blocks prog layout).stack_eval₂_ambient (algebraMap K E) tables
       (blocks_fit prog layout) 0 point
 
-end
 end LeanVmSecurity.Instance

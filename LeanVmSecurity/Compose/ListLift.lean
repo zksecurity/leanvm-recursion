@@ -18,7 +18,6 @@ open Interaction.Oracle PFunctor.FreeM OracleComp
 
 universe w
 
-noncomputable section
 
 /-- A finite union with a total carrier, even when the candidate set is empty. Only the predicate restricts the index to the prefix-fixed finite set. -/
 def state {I : Type w} (candidates : Finset I) (states : I → KnowledgeState.{w}) :
@@ -41,7 +40,7 @@ def extractor {I : Type w} (candidates : Finset I) :
         extractor candidates (fun i => (family i message).2.2)⟩
 
 /-- Keep every sampler and multiply every verifier-node error by the same nonnegative real factor. -/
-def scale : {tree : Oracle.TypeTree} → (roles : tree.RoleDecoration) →
+noncomputable def scale : {tree : Oracle.TypeTree} → (roles : tree.RoleDecoration) →
     ℝ → RoundExtractor.ChallengeSchedule tree roles →
     RoundExtractor.ChallengeSchedule tree roles
   | .done, _, _, _ => PUnit.unit
@@ -139,7 +138,7 @@ theorem extractor_bounded {I : Type w} (candidates : Finset I) (L : ℝ)
         (roles.2 PUnit.unit) (common message) (fun i => bounded i message)
 
 /-- Generic finite-list composition over arbitrary knowledge certificates with the same authored schedule. Bounds and samplers must agree at every prefix, including unreachable prefixes. -/
-def certificate {I : Type w} (candidates : Finset I) (L : ℝ)
+noncomputable def certificate {I : Type w} (candidates : Finset I) (L : ℝ)
     (card_le : (candidates.card : ℝ) ≤ L)
     {tree : Oracle.TypeTree} {roles : tree.RoleDecoration} {states : I → KnowledgeState.{w}}
     (family : (i : I) → KnowledgeCertificate tree roles (states i))
@@ -209,6 +208,17 @@ def rebaseTerminalEquiv {state target : KnowledgeState.{w}} :
   | .done, nonempty, _, _, _ => False.elim (nonempty rfl)
   | .public _ _, _, _, _, _ => Equiv.refl _
   | .oracle _ _, _, _, _, _ => Equiv.refl _
+
+/-- Root rebasing preserves the terminal carrier as an equality of types. -/
+theorem rebase_terminal_witness {state target : KnowledgeState.{w}} :
+    {tree : Oracle.TypeTree} → (nonempty : tree ≠ .done) →
+    (original : RoundExtractor tree state) → (backward : state.Witness → target.Witness) →
+    (path : tree.ExecutionPath) →
+      ((rebaseExtractor nonempty original backward).terminalState path).Witness =
+        (original.terminalState path).Witness
+  | .done, nonempty, _, _, _ => False.elim (nonempty rfl)
+  | .public _ _, _, _, _, _ => rfl
+  | .oracle _ _, _, _, _, _ => rfl
 
 /-- Identify the tagged terminal carrier with the family of actual component terminal carriers. -/
 def terminalEquiv {I : Type w} (candidates : Finset I) :
@@ -365,6 +375,16 @@ def frameTerminalEquiv (gate : Prop) :
   | .public _ _, _, original, path => frameTerminalEquiv gate (original path.1).2.2 path.2
   | .oracle _ _, _, original, path => frameTerminalEquiv gate (original path.1).2.2 path.2
 
+/-- Framing preserves the terminal carrier as an equality of types. -/
+theorem frame_terminal_witness (gate : Prop) :
+    {tree : Oracle.TypeTree} → {state : KnowledgeState.{w}} →
+    (original : RoundExtractor tree state) → (path : tree.ExecutionPath) →
+    ((frameExtractor gate original).terminalState path).Witness =
+      (original.terminalState path).Witness
+  | .done, _, _, _ => rfl
+  | .public _ _, _, original, path => frame_terminal_witness gate (original path.1).2.2 path.2
+  | .oracle _ _, _, original, path => frame_terminal_witness gate (original path.1).2.2 path.2
+
 /-- The public frame remains a conjunct of the terminal knowledge predicate. -/
 theorem frame_terminal_holds (gate : Prop) :
     {tree : Oracle.TypeTree} → {state : KnowledgeState.{w}} →
@@ -421,6 +441,43 @@ def retained {W : Type} : {tree : Oracle.TypeTree} → (labels : Labels W tree) 
   | .oracle _ _, labels => fun message =>
       ⟨⟨W, input (labels.2 message)⟩, id, retained (labels.2 message)⟩
 
+/-- Delay predicate decoration so erased labels are never traversed by the identity maps. -/
+def retainedDelayed {W : Type} : {tree : Oracle.TypeTree} →
+    (labels : Unit → Labels W tree) → RoundExtractor tree ⟨W, input (labels ())⟩
+  | .done, _ => PUnit.unit
+  | .public _ _, labels => fun move =>
+      ⟨⟨W, input ((labels ()).2 move)⟩, id,
+        retainedDelayed (fun _ => (labels ()).2 move)⟩
+  | .oracle _ _, labels => fun message =>
+      ⟨⟨W, input ((labels ()).2 message)⟩, id,
+        retainedDelayed (fun _ => (labels ()).2 message)⟩
+
+/-- Delayed predicate decoration preserves every retained state and backward map. -/
+theorem retainedDelayed_eq {W : Type} : {tree : Oracle.TypeTree} →
+    (labels : Unit → Labels W tree) → retainedDelayed labels = retained (labels ())
+  | .done, _ => rfl
+  | .public _ next, labels => by
+    funext move
+    exact congrArg (fun rest : RoundExtractor (next move) ⟨W, input ((labels ()).2 move)⟩ =>
+      (⟨⟨W, input ((labels ()).2 move)⟩, id, rest⟩ :
+        (after : KnowledgeState) × ((after.Witness → W) × RoundExtractor (next move) after)))
+      (retainedDelayed_eq (fun _ => (labels ()).2 move))
+  | .oracle _ next, labels => by
+    funext message
+    exact congrArg (fun rest : RoundExtractor (next PUnit.unit) ⟨W, input ((labels ()).2 message)⟩ =>
+      (⟨⟨W, input ((labels ()).2 message)⟩, id, rest⟩ :
+        (after : KnowledgeState) × ((after.Witness → W) × RoundExtractor (next PUnit.unit) after)))
+      (retainedDelayed_eq (fun _ => (labels ()).2 message))
+
+/-- Runtime retained maps do not evaluate their proof-only predicate decoration. -/
+def retainedCode {W : Type} {tree : Oracle.TypeTree} (labels : Labels W tree) :
+    RoundExtractor tree ⟨W, input labels⟩ := retainedDelayed (fun _ => labels)
+
+/-- The delayed implementation is the exact retained extractor. -/
+@[csimp] theorem retained_code : @retained = @retainedCode := by
+  funext W tree labels
+  exact (retainedDelayed_eq (fun _ => labels)).symm
+
 /-- An equality-bound retained state. -/
 def bound {W : Type} (fixed : W) (predicate : W → Prop) : KnowledgeState :=
   ⟨W, fun witness => witness = fixed ∧ predicate witness⟩
@@ -444,6 +501,31 @@ def retainedTerminalEquiv {W : Type} : {tree : Oracle.TypeTree} → (labels : La
   | .done, _, _ => Equiv.refl W
   | .public _ _, labels, path => retainedTerminalEquiv (labels.2 path.1) path.2
   | .oracle _ _, labels, path => retainedTerminalEquiv (labels.2 path.1) path.2
+
+/-- Every terminal retained carrier is the original carrier, independently of its predicates. -/
+theorem retained_terminal_witness {W : Type} : {tree : Oracle.TypeTree} →
+    (labels : Labels W tree) → (path : tree.ExecutionPath) →
+    ((retained labels).terminalState path).Witness = W
+  | .done, _, _ => rfl
+  | .public _ _, labels, path => retained_terminal_witness (labels.2 path.1) path.2
+  | .oracle _ _, labels, path => retained_terminal_witness (labels.2 path.1) path.2
+
+/-- Identify retained carriers by a proof-only cast without evaluating prefix predicates. -/
+def retainedTerminalCast {W : Type} {tree : Oracle.TypeTree} (labels : Labels W tree)
+    (path : tree.ExecutionPath) : ((retained labels).terminalState path).Witness ≃ W :=
+  Equiv.cast (retained_terminal_witness labels path)
+
+/-- The cast implements the exact retained terminal equivalence. -/
+@[csimp] theorem retainedTerminalEquiv_code : @retainedTerminalEquiv = @retainedTerminalCast := by
+  funext W tree
+  induction tree with
+  | done => rfl
+  | «public» M next ih =>
+    funext labels path
+    exact congrFun (congrFun (ih path.1) (labels.2 path.1)) path.2
+  | «oracle» M next ih =>
+    funext labels path
+    exact congrFun (congrFun ih (labels.2 path.1)) path.2
 
 /-- The retained terminal predicate is the predicate selected by the actual path. -/
 theorem retained_terminal_holds {W : Type} : {tree : Oracle.TypeTree} →
@@ -640,5 +722,4 @@ theorem atMostOne_of_no_pairCollision {W Point Value : Type} (candidates : Finse
   by_contra different
   exact separated ⟨f, hf, g, hg, different, hfv.trans hgv.symm⟩
 
-end
 end Interaction.Oracle.Security.ListLift

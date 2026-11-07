@@ -67,10 +67,26 @@ theorem mask_injective (n : ℕ) : Function.Injective (mask n) := by
   · rw [Nat.testBit_eq_false_of_lt (x.isLt.trans_le (Nat.pow_le_pow_right (by decide) (by omega))),
       Nat.testBit_eq_false_of_lt (y.isLt.trans_le (Nat.pow_le_pow_right (by decide) (by omega)))]
 
-/-- Numeric masks enumerate every Boolean vertex once. -/
-noncomputable def cubeEquiv (n : ℕ) : Fin (2 ^ n) ≃ Whir.Cube n :=
-  Equiv.ofBijective (mask n) ((Fintype.bijective_iff_injective_and_card (mask n)).mpr
-    ⟨mask_injective n, by simp only [Fintype.card_fin, Fintype.card_fun, Fintype.card_bool]⟩)
+/-- The numeric index whose little-endian bits are the supplied Boolean vertex. -/
+def cubeIndex (n : ℕ) (u : Whir.Cube n) : Fin (2 ^ n) :=
+  ((BitVec.ofBoolListLE (List.ofFn u)).cast (List.length_ofFn)).toFin
+
+/-- Reading the constructed numeric index returns each supplied bit. -/
+theorem mask_cubeIndex (n : ℕ) (u : Whir.Cube n) : mask n (cubeIndex n u) = u := by
+  funext i
+  change (((BitVec.ofBoolListLE (List.ofFn u)).cast (List.length_ofFn)).getLsbD i.val) = u i
+  simp only [BitVec.getLsbD_cast, BitVec.getLsbD_ofBoolListLE, List.getD_eq_getElem?_getD,
+    List.getElem?_ofFn, i.isLt, dite_true, Option.getD_some]
+
+/-- Numeric masks enumerate every Boolean vertex once, with an explicit inverse. -/
+def cubeEquiv (n : ℕ) : Fin (2 ^ n) ≃ Whir.Cube n where
+  toFun := mask n
+  invFun := cubeIndex n
+  left_inv x := mask_injective n (mask_cubeIndex n (mask n x))
+  right_inv := mask_cubeIndex n
+
+/-- The forward cube equivalence reads the numeric index's little-endian bits. -/
+@[simp] theorem cubeEquiv_apply (n : ℕ) (x : Fin (2 ^ n)) : cubeEquiv n x = mask n x := rfl
 
 /-- The additive-domain point selected by the bits of a column index. -/
 def domainValue {dim : ℕ} (h : dim ≤ 64) (x : Fin (2 ^ dim)) : K :=
