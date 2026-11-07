@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 public import LeanVmSecurity.Prover.PcsNative
+public import LeanVmSecurity.Prover.PcsDuplex
 
 /-! Field refinements of the native combined-opening arithmetic. -/
 set_option backward.isDefEq.respectTransparency false
@@ -76,5 +77,22 @@ theorem accumulate_refines (weight incoming : Array Scalar) (scale : Scalar) (i 
     (Vector.ofFn fun i : Fin weight.size => incoming[i.val]!) i
   simpa only [accumulate, Vector.getElem_toArray, Fin.getElem_fin,
     Vector.getElem_ofFn, CompStark.Sumcheck.prepare] using result
+
+/-- Physical scalar words interpret as the production extension limbs. -/
+theorem scalar_lanes (a b c : UInt64) :
+    (WordExt3.mk ⟨a⟩ ⟨b⟩ ⟨c⟩).toField =
+      E.ofLimbs (Semantics.wordLane a) (Semantics.wordLane b) (Semantics.wordLane c) := by
+  apply E.ext
+  intro i
+  fin_cases i <;> rfl
+
+/-- Generic duplex sampling carries the exact production scalar and successor capacity. -/
+theorem native_sample (writer : Bus.Writer) :
+    let native : Keccak.Writer :=
+      ⟨PcsTransport.duplexState writer.state, writer.stream, writer.challenges⟩
+    ((native.sample).1.toField, (native.sample).2.state) =
+      ((writer.sample).1.toField, PcsTransport.duplexState (writer.sample).2.state) := by
+  have result := PcsTransport.sample_transport writer.state
+  simpa only [Keccak.Writer.sample, Bus.Writer.sample, WordExt3.toField_ofField, scalar_lanes, PcsTransport.rate] using result
 
 end LeanVmSecurity.Prover.PcsNative

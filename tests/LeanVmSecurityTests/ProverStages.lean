@@ -95,7 +95,8 @@ open Lean Elab Command in
 run_cmd do
   let env ← getEnv
   for (name, _) in env.constants.toList do
-    if name.toString.startsWith "LeanVmSecurity.Prover.PcsNative." then
+    if name.toString.startsWith "LeanVmSecurity.Prover.PcsNative." ||
+        name.toString.startsWith "LeanVmSecurity.Prover.PcsTransport." then
       for axiomName in ← collectAxioms name do
         unless [``propext, ``Classical.choice, ``Quot.sound].contains axiomName do
           throwError "Unapproved axiom {axiomName} in {name}"

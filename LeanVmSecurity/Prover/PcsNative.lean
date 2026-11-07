@@ -289,13 +289,16 @@ def openWhirM {M : Type → Type} [Monad M] (mark : String → Bool → M Unit) 
         let (positions, sampled) := queries (counts[level]?.getD 0) (vars+rate) writer
         let (lambda, sampled) := sampled.sample
         writer := sampled
-        let authenticated ← measured mark "open" fun _ => previous.2.open positions.toList
+        if terminal then liftM (mark "final" true)
+        let authenticated ← if terminal then liftExcept (previous.2.open positions.toList)
+          else measured mark "open" fun _ => previous.2.open positions.toList
         openings := openings.push ⟨zeroPrefix, authenticated⟩
-        let induced ← measured mark "induce" fun _ => induce vars rate positions lambda
-        writer ← measured mark "introduce" fun _ => .ok (writer.writeAll (round table induced 1))
+        let induced ← if terminal then liftExcept (induce vars rate positions lambda)
+          else measured mark "induce" fun _ => induce vars rate positions lambda
+        if !terminal then liftM (mark "introduce" true)
+        writer := writer.writeAll (round table induced 1)
         boundaries := boundaries.push (s!"induction {level}", writer.stream.size)
         if terminal then
-          liftM (mark "final" true)
           weight := accumulate weight induced lambda
           for j in [:vars] do
             let (r, sampled) := writer.sample
@@ -307,15 +310,16 @@ def openWhirM {M : Type → Type} [Monad M] (mark : String → Bool → M Unit) 
           liftM (mark "final" false)
           boundaries := boundaries.push ("terminal rounds", writer.stream.size)
         else
-          liftM (mark "folds" true)
           weight := accumulate (accumulate weight incoming lambda) induced (mul lambda lambda)
+          liftM (mark "introduce" false)
           for _ in [:4] do
             let (r, sampled) := writer.sample
-            let folded := fold table weight 1 r
-            table := folded.1
-            weight := folded.2
-            writer := sampled.writeAll (round table weight 1)
-          liftM (mark "folds" false)
+            let (nextTable, nextWeight, message) ← measured mark "folds" fun _ =>
+              let folded := fold table weight 1 r
+              .ok (folded.1, folded.2, round folded.1 folded.2 1)
+            table := nextTable
+            weight := nextWeight
+            writer := sampled.writeAll message
           boundaries := boundaries.push (s!"folds {level+1}", writer.stream.size)
           previous := nextTree
           zeroPrefix := 0
