@@ -97,3 +97,11 @@ leanEthereum/leanMultisig revision
 9d8bce818aa7c7e18e67026e522a9b1539d0a57d,
 crates/leanvm_core/src/cpu/{execute,layout}.rs, crates/leanvm_core/src/witness.rs,
 and bins/leanvm/src/fibonacci.rs, under Apache License 2.0.
+
+The honest WHIR message construction under LeanVmSecurity/Prover/WhirWire.lean
+and its Rust kernel regression harness follow leanEthereum/leanMultisig revision
+9d8bce818aa7c7e18e67026e522a9b1539d0a57d,
+crates/pcs/src/{whir,whir_induce}.rs, under MIT OR Apache-2.0.
+The upstream WHIR code credits succinctlabs/flock (flock-core), copyright
+2026 Bain Capital Crypto, LP and Ron Rothblum, with modifications copyright
+2026 Succinct Labs, Benedikt Bunz and William Wang.

@@ -6,6 +6,7 @@ module
 
 public import LeanVmSecurity.Prover.RingSwitch
 public import CompStark.Pcs.HonestWhir
+public import LeanVmSecurity.Prover.WhirWire
 
 /-! Honest base-field PCS commitments and their challenge-field WHIR openings. -/
 
@@ -61,5 +62,38 @@ theorem proveRing_accepts {n lo hi : Nat} (layout : Protocol.RingSwitch.Layout n
   rcases List.mem_cons.mp hc with rfl | hc
   · exact RingSwitch.opening_holds layout table point maps
   · exact holds claim hc
+
+/-- A production-message PCS opening with complete retained initial and successor oracle words. -/
+structure WireOpening {n : Nat} (schedule : Whir.Schedule K n) where
+  /-- Full base-field commitment data, including columns not sampled by the verifier. -/
+  initial : Whir.oracleMessage K schedule
+  /-- Separated residual, OOD and query introductions in the production protocol tree. -/
+  transcript : (Compiled.whirWireProtocol schedule).tree.ExecutionPath
+
+/-- Build honest production messages and retain the complete base-field encoded word. -/
+def proveWire {n : Nat} (schedule : Whir.Schedule K n) (table : Whir.Table K n)
+    (claims : List (Whir.Claim E n)) (coins : CompStark.Pcs.WhirCoins K E schedule) :
+    WireOpening schedule :=
+  ⟨CompStark.Pcs.encodeLevel (RingHom.id K) schedule table,
+    honestWire schedule (fun u => ofK (table u)) claims coins⟩
+
+/-- Projection of the production-message opening is exactly the honest ideal opening. -/
+theorem proveWire_projects {n : Nat} (schedule : Whir.Schedule K n) (table : Whir.Table K n)
+    (claims : List (Whir.Claim E n)) (coins : CompStark.Pcs.WhirCoins K E schedule) :
+    (Compiled.whirProjection schedule (fun _ => id)).path
+      (proveWire schedule table claims coins).transcript =
+      (prove schedule table claims coins).transcript :=
+  honestWire_projects _ _ _ _
+
+/-- Honest production messages satisfy the unchanged ArkLib acceptance predicate. -/
+theorem proveWire_accepts {n : Nat} (schedule : Whir.Schedule K n) (table : Whir.Table K n)
+    (claims : List (Whir.Claim E n)) (coins : CompStark.Pcs.WhirCoins K E schedule)
+    (holds : ∀ claim ∈ claims, claim.Holds (fun u => ofK (table u))) :
+    Whir.accepts (algebraMap K E) schedule
+      (fun x u => ofK ((proveWire schedule table claims coins).initial x u)) claims
+      ((Compiled.whirProjection schedule (fun _ => id)).path
+        (proveWire schedule table claims coins).transcript) = true := by
+  rw [proveWire_projects]
+  exact prove_accepts _ _ _ _ holds
 
 end LeanVmSecurity.Prover.Pcs

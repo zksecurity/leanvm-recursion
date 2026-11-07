@@ -30,5 +30,6 @@ public import LeanVmSecurity.Prover.WitnessCompleteness
 public import LeanVmSecurity.Prover.Pcs
 public import LeanVmSecurity.Prover.PackedRing
 public import LeanVmSecurity.Prover.WhirBoundary
+public import LeanVmSecurity.Prover.WhirWire
 
 /-! Formal semantics and executable fixed-image checking for the binary-field, Keccak leanVM. -/

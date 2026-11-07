@@ -51,6 +51,51 @@ def checkHonest : Bool :=
   Whir.accepts (algebraMap K E) schedule initial [claim] opening.transcript &&
     !Whir.accepts (algebraMap K E) schedule initial [⟨weight, claim.value + 1⟩] opening.transcript
 
+/-- Two encoded levels exercise residual lookahead, OOD introductions and terminal batching. -/
+def wireSchedule : Whir.Schedule K 4 := .more 1 (Pcs.encoding 3 1 (by decide)) 3 schedule
+
+/-- A repeated sample is retained in its original position in each query batch. -/
+def wireCoins : CompStark.Pcs.WhirCoins K E wireSchedule :=
+  (value 23, fun _ => value 29, fun i => value (i.val + 31),
+    fun i => ⟨if i.val = 2 then 0 else i.val, by change _ < 16; split_ifs <;> omega⟩, coins)
+
+/-- Check the actual separated production path and reject a corrupted OOD introduction. -/
+def checkWire : Bool :=
+  let table : Whir.Table K 4 := fun u => K.ofBits ((Pcs.cubeEquiv 4).symm u).val
+  let weight : Whir.Table E 4 := fun u => value ((Pcs.cubeEquiv 4).symm u).val
+  let claims : List (Whir.Claim E 4) :=
+    [⟨weight, CompStark.Pcs.dot weight (fun u => ofK (table u))⟩]
+  let opening := Prover.Pcs.proveWire wireSchedule table claims wireCoins
+  let ⟨lambda, first, fold, residual, oracle, z, answer, ood, xs, next⟩ := opening.transcript
+  let corrupted : (Compiled.whirWireProtocol wireSchedule).tree.ExecutionPath :=
+    ⟨lambda, first, fold, residual, oracle, z, answer, (ood.1 + 1, ood.2), xs, next⟩
+  let initial := fun x u => ofK (opening.initial x u)
+  let projection := Compiled.whirProjection wireSchedule (fun _ => id)
+  Whir.accepts (algebraMap K E) wireSchedule initial claims (projection.path opening.transcript) &&
+    !Whir.accepts (algebraMap K E) wireSchedule initial claims (projection.path corrupted)
+
+/-- Read the transmitted scalar stream from both actual production boundaries and the close. -/
+def wireScalarMessages : Array E :=
+  let table : Whir.Table K 4 := fun u => K.ofBits ((Pcs.cubeEquiv 4).symm u).val
+  let weight : Whir.Table E 4 := fun u => value ((Pcs.cubeEquiv 4).symm u).val
+  let claim : Whir.Claim E 4 := ⟨weight, CompStark.Pcs.dot weight (fun u => ofK (table u))⟩
+  let opening := Prover.Pcs.proveWire wireSchedule table [claim] wireCoins
+  let ⟨_, first, _, residual, _, _, answer, ood, _, next⟩ := opening.transcript
+  let ⟨_, query, _, residual', plaintext, _, _, close, _, close', _, _⟩ := next
+  #[first.1, first.2 0, residual.1, residual.2 0, answer, ood.1, ood.2 0,
+    query.1, query.2 0, residual'.1, residual'.2 0] ++
+    (Array.ofFn fun i : Fin 4 => plaintext (Pcs.mask 2 i)) ++
+    #[close.1, close.2 0, close'.1, close'.2 0]
+
+/-- An empty fold block and empty terminal block preserve the honest scalar constant. -/
+def checkEmptyWire : Bool :=
+  let schedule : Whir.Schedule K 0 := .last 0 0 (Pcs.encoding 0 1 (by decide)) 2
+  let coins : CompStark.Pcs.WhirCoins K E schedule :=
+    (value 1, Fin.elim0, fun _ => ⟨0, by decide⟩, value 2, Fin.elim0)
+  let opening := Prover.Pcs.proveWire schedule (fun _ => K.ofBits 19) [] coins
+  Whir.accepts (algebraMap K E) schedule (fun x u => ofK (opening.initial x u)) []
+    ((Compiled.whirProjection schedule (fun _ => id)).path opening.transcript)
+
 /-- Compare all 64 physical bit-slice values and the six-map target against pinned Rust bytes. -/
 def checkPhysical (name : String) : IO Unit := do
   let raw ← IO.FS.readBinFile s!"tests/fixtures/witness/{name}/q-keccak.bin"
@@ -70,6 +115,12 @@ def checkPhysical (name : String) : IO Unit := do
 /-- Run the honest PCS and physical packed conformance checks as compiled code. -/
 def check : IO Unit := do
   unless checkHonest do throw (IO.userError "honest PCS acceptance or inconsistent-claim rejection failed")
+  unless checkWire do throw (IO.userError "separated WHIR acceptance or OOD corruption rejection failed")
+  unless checkEmptyWire do throw (IO.userError "empty WHIR block regression failed")
+  let expected ← IO.FS.readBinFile "tests/fixtures/pcs/whir-rounds.bin"
+  unless bytes wireScalarMessages == expected do
+    throw (IO.userError "separated WHIR scalar messages differ from pinned Rust kernels")
+  IO.println "WHIR: separated introductions, folded tables and closing messages match Rust"
   for name in ["set", "fibonacci", "keccak"] do checkPhysical name
 
 end LeanVmSecurityTests.ProverPcs
