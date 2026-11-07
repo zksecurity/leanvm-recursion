@@ -694,3 +694,18 @@ The [single-worker comparison](../bench/bus-five-product.json) retains three int
 | N=50,000 | Prove bus | 1,413.873 | 109.560 | 10,931,692,881 | 556,412,302 | 19.65× |
 | N=50,000 | Bus GKR | 777.412 | 42.021 | 7,045,016,505 | 279,562,486 | 25.20× |
 | N=50,000 | Prove constraints | 305.769 | 18.339 | 2,066,226,356 | 124,249,965 | 16.63× |
+
+## Word-accumulator prepared forms
+
+`evalPreparedBaseLoop_eq` proves that three unboxed word accumulators preserve the complete ordered prepared-form sum. The compiled evaluator carries those words through the term loop and constructs the output scalar once. The [single-worker report](../bench/bus-word-accumulator.json) retains three interleaved repetitions and complete SET/N=1,000/N=50,000 byte checks. Relative to five-product arithmetic, full bus instructions fall 1.47%/2.28% and constraint instructions fall 2.18%/2.22% at N=1,000/N=50,000. GKR counts are unchanged within variation. The five-times instruction target remains unmet.
+
+| Workload | Span | Lean instructions | Rust instructions | Ratio |
+| --- | --- | ---: | ---: | ---: |
+| N=1,000 | Prove bus | 2,241,352,807 | 94,149,015 | 23.81× |
+| N=1,000 | Bus GKR | 1,664,601,397 | 50,675,257 | 32.85× |
+| N=1,000 | Prove constraints | 139,099,750 | 8,223,846 | 16.91× |
+| N=50,000 | Prove bus | 10,682,674,446 | 556,382,071 | 19.20× |
+| N=50,000 | Bus GKR | 7,045,088,855 | 279,563,125 | 25.20× |
+| N=50,000 | Prove constraints | 2,020,439,791 | 124,249,701 | 16.26× |
+
+The [five-product marked replay](../bench/bus-profile-five-product.json) retains counter marks for fingerprinting, leaf assembly, every tree layer, GKR messages and folds, xi batching, table joining, each round's summands, folds and openings. Its large-workload dominant counters are 4,669,891,368 instructions for GKR messages, 1,811,301,485 for fingerprinting, 1,190,768,716 across product-tree layers, 682,838,076 for table summands, 562,639,728 for table joining and 521,246,864 for GKR folds. Those counters precede the word-accumulator replacement.

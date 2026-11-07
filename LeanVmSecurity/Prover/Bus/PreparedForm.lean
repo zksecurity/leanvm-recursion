@@ -86,4 +86,45 @@ theorem evalPreparedBase_eq (count : Nat) (form : Form) (v : Nat → Word) :
   | nil => rfl
   | cons term rest ih =>
     simp only [List.map_cons, evalPreparedBase, prepareBaseTerm_eval, ih, evalBase]
+/-- Accumulate a prepared base-row form in three unboxed machine words. -/
+@[specialize] def evalPreparedBaseLoop (terms : List BaseTerm) (v : Nat → Word)
+    (c0 c1 c2 : UInt64) : Scalar :=
+  match terms with
+  | [] => ⟨⟨c0⟩, ⟨c1⟩, ⟨c2⟩⟩
+  | term :: rest =>
+    let value := term.eval v
+    evalPreparedBaseLoop rest v (c0 ^^^ value.c0.val) (c1 ^^^ value.c1.val) (c2 ^^^ value.c2.val)
+
+/-- The complete word-accumulator loop preserves the original ordered sparse-form sum. -/
+theorem evalPreparedBaseLoop_eq (terms : List BaseTerm) (v : Nat → Word) (c0 c1 c2 : UInt64) :
+    evalPreparedBaseLoop terms v c0 c1 c2 =
+      add ⟨⟨c0⟩, ⟨c1⟩, ⟨c2⟩⟩ (evalPreparedBase terms v) := by
+  induction terms generalizing c0 c1 c2 with
+  | nil =>
+    apply WordExt3.toField_injective
+    simp only [evalPreparedBaseLoop, evalPreparedBase, add_toField, zero_toField, add_zero]
+  | cons term rest ih =>
+    rw [evalPreparedBaseLoop, ih, evalPreparedBase]
+    change add (add ⟨⟨c0⟩, ⟨c1⟩, ⟨c2⟩⟩ (term.eval v)) (evalPreparedBase rest v) = _
+    apply WordExt3.toField_injective
+    simp only [add_toField]
+    exact add_assoc _ _ _
+
+/-- Evaluate a whole prepared form with a single final scalar construction. -/
+@[specialize] def evalPreparedBaseTail (terms : List BaseTerm) (v : Nat → Word) : Scalar :=
+  evalPreparedBaseLoop terms v 0 0 0
+
+/-- Word accumulation preserves every prepared base-form evaluation. -/
+theorem evalPreparedBaseTail_eq (terms : List BaseTerm) (v : Nat → Word) :
+    evalPreparedBaseTail terms v = evalPreparedBase terms v := by
+  rw [evalPreparedBaseTail, evalPreparedBaseLoop_eq]
+  apply WordExt3.toField_injective
+  change (add zero (evalPreparedBase terms v)).toField = _
+  rw [add_toField, zero_toField, zero_add]
+
+/-- Native prepared forms carry unboxed accumulators through the complete term loop. -/
+@[csimp] theorem evalPreparedBase_code : @evalPreparedBase = @evalPreparedBaseTail := by
+  funext terms v
+  exact (evalPreparedBaseTail_eq terms v).symm
+
 end LeanVmSecurity.Prover.Bus
