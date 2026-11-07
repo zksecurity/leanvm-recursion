@@ -319,23 +319,49 @@ def productPayload (state : Array UInt64) (groups offset : USize) (bits : UInt64
   else out
 termination_by 1600-j
 
-/-- The 47 product coefficients before the fresh product-evaluation challenge. -/
-def product (w : SlicedWitness) (d : Nat) (claim : Claim) (maps : RmfeProducts) : Array W := Id.run do
+/-- The product message and each pack's position-weighted polynomial. -/
+structure ProductData where
+  /-- The 47 coefficients transmitted to the verifier. -/
+  message : Array W
+  /-- Unbatched polynomials in segment-major pack order. -/
+  packs : Array PackedE
+
+/-- Horner evaluation of a packed prefix with one shared prepared challenge. -/
+def evaluatePackedLoop (coeffs : PackedE) (map : CompStark.Sumcheck.Prepared) : Nat → W → W
+  | 0, acc => acc
+  | n+1, acc => evaluatePackedLoop coeffs map n (WordExt3.add (coeffs.get n) (map.mul acc))
+
+/-- The 47 product coefficients and the retained polynomials for binary tensor points. -/
+def product (w : SlicedWitness) (d : Nat) (claim : Claim) (maps : RmfeProducts) : ProductData := Id.run do
   let packs := 2^(w.nLog-4)
   let groups := 2^w.nLog/64
   let eq := eqTable claim.point
   let digits := weightDigits claim.weights
   let mut result := Array.replicate 47 (lane 0)
+  let mut retained := #[]
   for m in [:2] do
     let state := w.layers[12*(m+1)-d]!
     for b in [:packs] do
       let payload := productPayload state groups.toUSize (b/4).toUSize
         (16*(b%4)).toUInt64 maps 0 (zeroWords 1600)
       let coeffs := weightedPayload payload digits
+      retained := retained.push coeffs
       let weight := eq[m*packs+b]!
       for k in [:47] do
         result := result.set! k (WordExt3.add result[k]! (WordExt3.mul weight (coeffs.get k)))
-  return result
+  return ⟨result, retained⟩
+
+/-- Reuse the product polynomials at the sixteen binary early-round assignments. -/
+def binaryValues (polynomials : Array PackedE) (point : Array W)
+    (map : CompStark.Sumcheck.Prepared) : Array W := Id.run do
+  let eq := eqTable (point.extract 4 point.size)
+  let mut values := Array.replicate 16 (lane 0)
+  for b in [:polynomials.size] do
+    let coeffs := polynomials[b]!
+    let value := evaluatePackedLoop coeffs map coeffs.size (lane 0)
+    let i := b%16
+    values := values.set! i (WordExt3.add values[i]! (WordExt3.mul eq[b/16]! value))
+  return values
 
 /-- Byte-subset tables for the sixteen packs after binding the first four coordinates. -/
 def foldedPackMaps (mu point : Array W) : Array (Array W × Array W) :=
@@ -493,8 +519,7 @@ theorem weightWidth_eq (bit : Nat) (hb : bit < 8) :
   rfl
 
 /-- Linear maps from a 48-bit binary polynomial to its position-weighted evaluation at `s`. -/
-def prepareWeightMaps (weights : Array W) (s : W) : FixedWords (1600*6*256*3) := Id.run do
-  let challenge := CompStark.Sumcheck.prepare s
+def prepareWeightMaps (weights : Array W) (challenge : CompStark.Sumcheck.Prepared) : FixedWords (1600*6*256*3) := Id.run do
   let mut out := zeroWords (1600*6*256*3)
   for hj : j in [:1600] do
     let basis := (successiveWeights challenge 48 weights[j]!).toArray
@@ -642,23 +667,21 @@ theorem accumulateTensor_eq (q : USize) (hq : q.toNat < 81) (out : FixedWords 24
 
 /-- Accumulate all ternary products of one position using only word products and prepared linear maps. -/
 def earlyPosition (maps : FixedWords (1600*6*256*3)) (mixed : FixedWords (81*1600))
-    (products : RmfeProducts) (j j1 j2 : USize) (hj : j.toNat < 1600)
+    (products : RmfeProducts) (j1 j2 : USize)
     (hj1 : j1.toNat < 1600) (hj2 : j2.toNat < 1600) (base : USize) (hb : base.toNat ≤ 7372800-4608) (q : USize) (out : FixedWords 243) : FixedWords 243 :=
   if hq : q < 81 then
     have hq' : q.toNat < 81 := by simpa only [USize.lt_iff_toNat_lt, USize.toNat_ofNat_of_lt (lt_of_lt_of_le (by decide : 81 < 2^32) USize.le_size)] using hq
-    let b := tensorWord mixed q hq' j1 hj1
-    let c := tensorWord mixed q hq' j2 hj2
-    let p := products.mul b c
-    let p := if (ternaryBinary.uget q (by simpa only [ternaryBinary, ByteArray.size, Array.size_ofFn] using hq')) = 1 then
-      p ^^^ products.ones (tensorWord mixed q hq' j hj ^^^ c)
-      else p
-    let a0 := evalWeightCoordinate maps base hb 0 (usize_toNat_lt (by decide) (by decide)) p
-    let a1 := evalWeightCoordinate maps base hb 1 (usize_toNat_lt (by decide) (by decide)) p
-    let a2 := evalWeightCoordinate maps base hb 2 (usize_toNat_lt (by decide) (by decide)) p
-    let out := accumulateTensor q hq' out 0 (usize_toNat_lt (by decide) (by decide)) a0
-    let out := accumulateTensor q hq' out 1 (usize_toNat_lt (by decide) (by decide)) a1
-    let out := accumulateTensor q hq' out 2 (usize_toNat_lt (by decide) (by decide)) a2
-    earlyPosition maps mixed products j j1 j2 hj hj1 hj2 base hb (q+1) out
+    let out := if (ternaryBinary.uget q (by simpa only [ternaryBinary, ByteArray.size, Array.size_ofFn] using hq')) = 1 then out else
+      let b := tensorWord mixed q hq' j1 hj1
+      let c := tensorWord mixed q hq' j2 hj2
+      let p := products.mul b c
+      let a0 := evalWeightCoordinate maps base hb 0 (usize_toNat_lt (by decide) (by decide)) p
+      let a1 := evalWeightCoordinate maps base hb 1 (usize_toNat_lt (by decide) (by decide)) p
+      let a2 := evalWeightCoordinate maps base hb 2 (usize_toNat_lt (by decide) (by decide)) p
+      let out := accumulateTensor q hq' out 0 (usize_toNat_lt (by decide) (by decide)) a0
+      let out := accumulateTensor q hq' out 1 (usize_toNat_lt (by decide) (by decide)) a1
+      accumulateTensor q hq' out 2 (usize_toNat_lt (by decide) (by decide)) a2
+    earlyPosition maps mixed products j1 j2 hj1 hj2 base hb (q+1) out
   else out
 termination_by 81-q.toNat
 decreasing_by
@@ -671,11 +694,13 @@ decreasing_by
 
 /-- The first four pack variables' quadratic tensor through shared position evaluation maps. -/
 def earlyValues (w : SlicedWitness) (d : Nat) (claim : Claim)
-    (maps : FixedWords (1600*6*256*3)) (products : RmfeProducts) : Array W := Id.run do
+    (maps : FixedWords (1600*6*256*3)) (products : RmfeProducts) (binary : Array W) : Array W := Id.run do
   let packs := 2^(w.nLog-4)
   let groups := 2^w.nLog/64
   let eq := eqTable (claim.point.extract 4 claim.point.size)
-  let mut values := Array.replicate 81 (lane 0)
+  let mut values := Array.ofFn fun q : Fin 81 =>
+    let (b,hi) := ternaryPlan[q.val]!
+    if hi = 81 then binary[b]! else lane 0
   for m in [:2] do
     let state := w.layers[12*(m+1)-d]!
     for block in [:packs/16] do
@@ -686,19 +711,17 @@ def earlyValues (w : SlicedWitness) (d : Nat) (claim : Claim)
         have hb : (4608*j).toUSize.toNat ≤ 7372800-4608 := by
           rw [Nat.toUSize, USize.toNat_ofNat_of_lt' (by have := USize.le_size; omega)]
           omega
-        have hj' : j.toUSize.toNat < 1600 := by
-          rw [Nat.toUSize, USize.toNat_ofNat_of_lt' (by have := USize.le_size; omega)]
-          exact hj
         have hs (k : Nat) : (shift j k).toUSize.toNat < 1600 := by
           have bound : shift j k < 1600 := (Gkr.along ⟨j,hj⟩ k).isLt
           rw [Nat.toUSize, USize.toNat_ofNat_of_lt' (by have := USize.le_size; omega)]
           exact bound
-        sums := earlyPosition maps mixed products j.toUSize (shift j 1).toUSize
-          (shift j 2).toUSize hj' (hs 1) (hs 2) (4608*j).toUSize hb 0 sums
+        sums := earlyPosition maps mixed products (shift j 1).toUSize
+          (shift j 2).toUSize (hs 1) (hs 2) (4608*j).toUSize hb 0 sums
       let weight := eq[m*(packs/16)+block]!
       for q in [:81] do
-        let value : W := ⟨⟨readWord sums (3*q)⟩, ⟨readWord sums (3*q+1)⟩, ⟨readWord sums (3*q+2)⟩⟩
-        values := values.set! q (WordExt3.add values[q]! (WordExt3.mul weight value))
+        if ternaryBinary[q]! = 0 then
+          let value : W := ⟨⟨readWord sums (3*q)⟩, ⟨readWord sums (3*q+1)⟩, ⟨readWord sums (3*q+2)⟩⟩
+          values := values.set! q (WordExt3.add values[q]! (WordExt3.mul weight value))
   return values
 
 /-- Contract the bound ternary coordinates using their quadratic interpolation. -/
@@ -865,7 +888,7 @@ def proveLayerM {M : Type → Type} [Monad M] (mark : Phase → Bool → M Unit)
     (products : RmfeProducts) : M (Layer × Claim × Writer) := do
   mark .product true
   let prod := product w d claim products
-  let (s, next) := (writer.writeAll prod).sample
+  let (s, next) := (writer.writeAll prod.message).sample
   let mut writer := next
   mark .product false
   mark .rmfe true
@@ -876,10 +899,11 @@ def proveLayerM {M : Type → Type} [Monad M] (mark : Phase → Bool → M Unit)
   mark .pack true
   let constants := packConstants claim.weights kappa
   mark .packMaps true
-  let maps := prepareWeightMaps claim.weights s
+  let challenge := CompStark.Sumcheck.prepare s
+  let maps := prepareWeightMaps claim.weights challenge
   mark .packMaps false
   mark .packTensor true
-  let early := earlyValues w d claim maps products
+  let early := earlyValues w d claim maps products (binaryValues prod.packs claim.point challenge)
   mark .packTensor false
 
   let mut scale := lane 1
@@ -934,7 +958,7 @@ def proveLayerM {M : Type → Type} [Monad M] (mark : Phase → Bool → M Unit)
   let nextClaim := Claim.mk
     (evaluations[0]!+beta*(evaluations[1]!+beta*evaluations[2]!)) mu point (transposeWeights chi)
   mark .batch false
-  return (⟨prod, s, packMessages, point, positionMessages, positionPoint, evaluations, beta⟩, nextClaim, next)
+  return (⟨prod.message, s, packMessages, point, positionMessages, positionPoint, evaluations, beta⟩, nextClaim, next)
 
 /-- Retained factors, messages and running claim after a quadratic sumcheck. -/
 structure QuadraticResult where

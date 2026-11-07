@@ -439,4 +439,53 @@ theorem extendWeightByte_eq (n source target : USize) (c0 c1 c2 : UInt64)
     simp only [getUWord_eq_readUWord, setUWord_eq_writeUWord, he, add_zero,
       extendWeightByteSpec]
 
+/-- Prepared packed Horner evaluation retains the full polynomial and arbitrary suffix. -/
+theorem evaluatePackedLoop_eq (coeffs : PackedE) (s : W) (n : Nat) (acc : W) :
+    evaluatePackedLoop coeffs (CompStark.Sumcheck.prepare s) n acc =
+      (∑ i ∈ Finset.range n, coeffs.get i * s^i) + s^n*acc := by
+  induction n generalizing acc with
+  | zero => simp only [evaluatePackedLoop, Finset.range_zero, Finset.sum_empty, pow_zero, one_mul, zero_add]
+  | succ n ih =>
+    rw [evaluatePackedLoop, ih, Finset.sum_range_succ, CompStark.Sumcheck.prepared_mul_eq]
+    change (∑ i ∈ Finset.range n, coeffs.get i * s^i) + s^n*(coeffs.get n+s*acc) = _
+    rw [pow_succ]
+    ring
+
+/-- Native packed Horner evaluation is precisely the protocol coefficient evaluation. -/
+theorem evaluatePackedLoop_polyEval (coeffs : PackedE) (s : W) :
+    evaluatePackedLoop coeffs (CompStark.Sumcheck.prepare s) coeffs.size 0 =
+      LeanVmSecurity.Keccak.Gkr.polyEval (fun i : Fin coeffs.size => coeffs.get i.val) s := by
+  rw [evaluatePackedLoop_eq, mul_zero, add_zero]
+  exact (Fin.sum_univ_eq_sum_range (fun i => coeffs.get i*s^i) coeffs.size).symm
+
+/-- The bit-packed chi payload at one position of a simultaneous witness row. -/
+def productCell (state : Array UInt64) (groups offset : USize) (bits : UInt64)
+    (maps : RmfeProducts) (j : Nat) : UInt64 :=
+  let k := j.toUSize
+  let a := (state[(k*groups+offset).toNat]! >>> bits) &&& 65535
+  let b := (state[(shiftU k 1*groups+offset).toNat]! >>> bits) &&& 65535
+  let c := (state[(shiftU k 2*groups+offset).toNat]! >>> bits) &&& 65535
+  maps.ones (a ^^^ c) ^^^ maps.mul b c
+
+/-- The entire payload loop computes every selected position and preserves its prefix. -/
+theorem productPayload_get (state : Array UInt64) (groups offset : USize) (bits : UInt64)
+    (maps : RmfeProducts) (start : Nat) (out : FixedWords 1600) (i : Nat) (hi : i < 1600) :
+    readWord (productPayload state groups offset bits maps start out) i =
+      if start ≤ i then productCell state groups offset bits maps i else readWord out i := by
+  rw [productPayload]
+  split
+  · rename_i hstart
+    rw [productPayload_get state groups offset bits maps (start+1) _ i hi]
+    by_cases h : start+1 ≤ i
+    · rw [ite_eq_left h, ite_eq_left (by omega)]
+    · rw [ite_eq_right h]
+      change readWord (writeWord out start (productCell state groups offset bits maps start)) i = _
+      rw [readWord_writeWord _ start i hstart hi]
+      by_cases he : start=i
+      · subst i; simp only [ite_true, le_refl]
+      · rw [ite_eq_right he, ite_eq_right (by omega)]
+  · rename_i hstart
+    rw [ite_eq_right (by omega)]
+termination_by 1600-start
+
 end LeanVmSecurity.Prover.Keccak

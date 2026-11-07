@@ -98,3 +98,18 @@ The [machine-index phase counters](keccak-gkr-phases-machine.json) measure the c
 | Ternary tensor | 699,428,813 | 2,797,164,646 |
 | Cofactor coefficients | 502,665,844 | 2,486,439,856 |
 | Shared-challenge folds | 263,712,456 | 727,317,279 |
+
+The product kernel retains each pack’s weighted coefficient buffer. The early tensor reuses their evaluations at the sixteen binary assignments, and computes RMFE products only at the 65 nonbinary assignments. A single prepared product challenge serves both Horner evaluation and position-map construction. `evaluatePackedLoop_polyEval` proves the native packed Horner result equals protocol coefficient evaluation; `productPayload_get` proves every output of the complete payload loop equals its position’s bit-packed chi expression. These are component refinements; native transcript equality and completeness transfer remain unfinished.
+
+[Product-reuse phase counters](keccak-gkr-phases-reuse-shared.json) retain exact fixture conformance for every run. These single diagnostic totals are 16.95× Rust’s preceding active single-thread median and 15.17× its heavy median.
+
+| Phase | Active instructions | Heavy instructions |
+| --- | ---: | ---: |
+| Setup | 30,969,865 | 117,381,185 |
+| RMFE | 232,425,864 | 822,254,798 |
+| Products | 561,286,861 | 2,231,475,550 |
+| Pack rounds | 2,755,859,500 | 7,088,722,878 |
+| Position rounds | 708,548,713 | 708,580,692 |
+| Beta batching | 224,985,151 | 225,004,291 |
+| Openings | 409,816,496 | 813,741,061 |
+| Total | 4,940,886,907 | 12,076,011,459 |
