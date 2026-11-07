@@ -1,0 +1,98 @@
+/-
+Copyright (c) 2026 zkSecurity.
+Adapted from Verified-zkEVM/leanerVM (Apache-2.0), revision a9d42bfdae8081a4e16aef1cd8526cdaa2a8f4d6.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
+module
+public import LeanVmSecurity.Wire.WordGkr
+meta import Mathlib.Tactic.DSimpPercent
+/-! Shared word equality tensors for public bytecode-column evaluation. -/
+
+set_option backward.isDefEq.respectTransparency false
+set_option smartUnfolding false
+set_option maxRecDepth 8192
+set_option Elab.async false
+set_option maxHeartbeats 30000
+@[expose] public section
+namespace LeanVmSecurity.Wire.WordOuter
+open LeanVmSecurity.Field LeanVmSecurity.Protocol LeanVmSecurity.Arithmetization BF64
+/-- Share the public bytecode equality tensor across its eleven columns. -/
+@[macro_inline] def codeColumns (prog : Semantics.Program) (point : List E) : Vector E 11 :=
+  let coordinates := Vector.ofFn fun i : Fin prog.logSize => WordExt3.ofField (point.getD i.val 0)
+  let weights := Keccak.Gkr.cubeWeights (fun i : Fin prog.logSize => coordinates[i])
+  Vector.ofFn fun c : Fin 11 => WordExt3.toField (∑ i : Fin (2^prog.logSize),
+    let value := (entry (prog.code i)).get c
+    if value = 0 then 0 else WordExt3.mulScalar weights[i] (Word.ofField value))
+/-- The shared public column image is its exact multilinear extension. -/
+theorem codeColumns_get (prog : Semantics.Program) (point : List E) (c : Fin 11) :
+    (codeColumns prog point)[c] = mle prog.logSize
+      (fun j => ofK ((entry (prog.code ⟨j % 2^prog.logSize, Nat.mod_lt _ (Nat.two_pow_pos _)⟩)).get c)) point := by
+  unfold codeColumns mle
+  simp only [Fin.getElem_fin, Vector.getElem_ofFn]
+  change WordExt3.ringEquiv (∑ i : Fin (2^prog.logSize), _) = _
+  rw [map_sum]
+  apply Finset.sum_congr rfl
+  intro i _
+  simp only [Nat.mod_eq_of_lt i.isLt]
+  split_ifs with zero
+  · simp only [map_zero, zero, show ofK 0 = 0 from map_zero (algebraMap K E), zero_mul]
+  · change WordExt3.toField (WordExt3.mulScalar _ _) = _
+    rw [WordExt3.toField_mulScalar, Word.toField_ofField]
+    have tensor := Keccak.Gkr.cubeWeights_get (fun j : Fin prog.logSize => WordExt3.ofField (point.getD j.val 0)) i
+    simp only [Fin.getElem_fin] at tensor
+    rw [tensor]
+    have weights : WordExt3.toField
+        (Keccak.Gkr.eqWeight (fun j : Fin prog.logSize => WordExt3.ofField (point.getD j.val 0)) i.val) =
+        Keccak.Gkr.eqWeight (fun j : Fin prog.logSize => point.getD j.val 0) i.val := by
+      change WordExt3.ringEquiv _ = _
+      simp only [Keccak.Gkr.eqWeight, map_prod, apply_ite, map_sub, map_one,
+        show ∀ a, WordExt3.ringEquiv (WordExt3.ofField a) = a from WordExt3.toField_ofField]
+    rw [weights, eqWeight_bit, Algebra.smul_def]
+    rfl
+/-- Public bytecode boundaries reuse one equality tensor for all column evaluations. -/
+def boundaryLeafShared (prog : Semantics.Program) (layout : Layout) (alpha : Fin 4 → E) (beta : E)
+    (vals : BoundaryValues) (source : Source) (point : List E) : E :=
+  match source with
+  | .bytecode push =>
+    let columns := codeColumns prog point
+    beta - fingerprintE alpha (fun i =>
+      if i.val = 0 then ofK (gpow 2)
+      else if i.val = 1 then Bus.indexColumn prog.logSize point
+      else if i.val = 2 then if push then 1 else vals .bytecodeFinalize
+      else if h : 3 ≤ i.val ∧ i.val < 14 then columns[(⟨i.val-3,by omega⟩ : Fin 11)]
+      else 0)
+  | other => Bus.boundaryLeaf prog layout alpha beta vals other point
+/-- Sharing the public bytecode tensor preserves every bus boundary leaf. -/
+theorem boundaryLeafShared_eq (prog : Semantics.Program) (layout : Layout) (alpha : Fin 4 → E) (beta : E)
+    (vals : BoundaryValues) (source : Source) (point : List E) :
+    boundaryLeafShared prog layout alpha beta vals source point =
+      Bus.boundaryLeaf prog layout alpha beta vals source point := by
+  cases source with
+  | bytecode push => simp only [boundaryLeafShared, Bus.boundaryLeaf, codeColumns_get]
+  | state push => rfl
+  | memory push => rfl
+  | table t f => rfl
+  | count t c => rfl
+/-- Compiled boundary checks share bytecode-column interpolation weights. -/
+@[csimp] theorem boundaryLeaf_shared : Bus.boundaryLeaf = boundaryLeafShared := by
+  funext prog layout alpha beta vals source point
+  exact (boundaryLeafShared_eq prog layout alpha beta vals source point).symm
+
+/-- Evaluate the parsed bus endpoint with shared public bytecode tensors. -/
+def busOutputShared (prog : Semantics.Program) (layout : Layout)
+    (path : (Bus.protocol prog layout).tree.ExecutionPath) : Option Bus.Output :=
+  dsimp% only [Bus.outputClaim, Bus.output, Bus.publicPart, Bus.form]
+    (Bus.outputClaim prog layout path)
+/-- Shared boundary evaluation retains the exact bus endpoint. -/
+@[csimp] theorem busOutput_shared : Wire.busOutput = busOutputShared := by
+  funext prog layout path
+  rfl
+/-- Compute the outer endpoint with prepared public bytecode-column evaluation. -/
+def outerOutputShared (prog : Semantics.Program) (layout : Layout) (p : Nat)
+    (path : (Compose.outerProtocol prog layout p).tree.ExecutionPath) : Compose.OuterOutput p :=
+  dsimp% only [Wire.outerOutput] (Wire.outerOutput prog layout p path)
+/-- Shared public tensors preserve every outer endpoint projection. -/
+@[csimp] theorem outerOutput_shared : Wire.outerOutput = outerOutputShared := by
+  funext prog layout p path
+  rfl
+end LeanVmSecurity.Wire.WordOuter

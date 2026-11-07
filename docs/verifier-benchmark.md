@@ -206,3 +206,33 @@ Fibonacci's outer phase uses 37.4% fewer instructions. SET's outer phase changes
 | merkle | 182,226,247 | 194,289,574 | 16.308 | 17.324 |
 
 WHIR phase instructions fall by 31.0% for SET and 30.2% for Fibonacci. Claim preparation rises by about 14 million instructions because word coefficients are retained eagerly. Diagnostic loads were `[7.27587890625, 8.2216796875, 8.2314453125]` before SET and `[6.92529296875, 8.115234375, 8.1962890625]` after Fibonacci; peak RSS was 76,832 / 85,164 KiB. Raw evidence is retained under `word_whir`. The approximately 5× target is unmet.
+
+## Shared public bytecode tensor
+
+`WordOuter.codeColumns` prepares a single equality tensor for all eleven public bytecode columns, retains the accumulation in the word extension and multiplies base-field entries with the mixed kernel. `codeColumns_get` certifies every column; `boundaryLeafShared_eq` certifies all bus boundaries. Exactly equal compiler replacements for the bus and outer endpoint expose the prepared evaluator at native compilation.
+
+| Fixture / decision | Lean instructions | Rust instructions | Ratio | Lean ms | Rust ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| SET / honest | 2,173,222,876 | 146,983,051 | 14.79× | 205.699 | 11.760 |
+| SET / bad Merkle sibling | 2,113,321,133 | 124,644,875 | 16.95× | 200.580 | 9.157 |
+| SET / bad GKR root | 399,253,874 | 2,662,886 | 149.93× | 39.839 | 0.288 |
+| Fibonacci / honest | 2,695,893,469 | 153,471,589 | 17.57× | 252.898 | 12.438 |
+| Fibonacci / bad Merkle sibling | 2,633,553,081 | 130,989,933 | 20.11× | 250.729 | 10.024 |
+| Fibonacci / bad GKR root | 542,567,704 | 2,729,136 | 198.81× | 56.840 | 0.334 |
+
+| Diagnostic phase | SET instructions | Fibonacci instructions | SET ms | Fibonacci ms |
+| --- | ---: | ---: | ---: | ---: |
+| parse | 151,244,788 | 191,993,088 | 14.870 | 19.201 |
+| replay | 142,309,474 | 199,876,301 | 14.431 | 19.816 |
+| grinding | 110,167,041 | 154,936,432 | 10.930 | 14.731 |
+| opened-path | 204,490,213 | 232,030,292 | 17.872 | 21.470 |
+| outer | 313,827,178 | 644,286,730 | 32.455 | 60.340 |
+| gkr | 495,084,041 | 496,070,584 | 39.936 | 39.749 |
+| claim-ring-weight | 13,551,627 | 14,497,818 | 1.524 | 1.781 |
+| claim-ring-target | 26,326,423 | 26,309,607 | 2.338 | 2.407 |
+| claim-physical | 11,440,041 | 11,925,663 | 1.197 | 1.229 |
+| claim-word | 237,073 | 301,736 | 0.082 | 0.108 |
+| whir | 722,034,145 | 755,368,032 | 67.532 | 71.767 |
+| merkle | 182,220,733 | 194,290,598 | 15.648 | 16.976 |
+
+Fibonacci's outer equations use 44.7% fewer instructions; SET changes by less than 1%. WHIR is the largest phase on both fixtures. Diagnostic loads were `[3.58349609375, 5.52099609375, 7.0341796875]` before SET and `[3.6171875, 5.49560546875, 7.017578125]` after Fibonacci; peak RSS was 72,204 / 80,272 KiB. Raw measurements are retained under `shared_bytecode`. The approximately 5× target is unmet. `verifierBench sample-whir` repeats the SET WHIR verifier for native sampling profiles.

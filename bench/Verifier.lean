@@ -180,13 +180,34 @@ def sampleSetup {prog : Semantics.Program} {M p : Nat} (fast : FastSetup prog M 
 /-- Repeat the SET GKR checks with its certified production setup. -/
 def sampleGkr : IO Unit := sampleSetup FastVerifier.config
 
+/-- Repeat complete SET WHIR checks after transcript and claim preparation. -/
+def sampleWhirSetup {prog : Semantics.Program} {M p : Nat}
+    (fast : FastSetup prog M p) : IO Unit := do
+  let setup := fast.setup
+  let bytes ← IO.FS.readBinFile "tests/fixtures/wire/proof.bin"
+  let bytecode ← IO.FS.readBinFile "tests/fixtures/wire/bytecode.bin"
+  let input ← IO.FS.readBinFile "tests/fixtures/wire/public_input.bin"
+  let some body := parse setup bytes | throw (IO.userError "SET parse failed")
+  let proof := compiled setup bytecode (statementInput input) body
+  let path := setup.presentation.openedPath proof.2.1 proof.2.2
+  let parts := Compose.splitPath (Compose.outerProtocol prog setup.layout p)
+    (Whir.opening E setup.schedule) path.2
+  let out := outerOutput prog setup.layout p parts.1
+  let claims := openingClaimsEvaluated fast (statementInput input) out
+  for _ in [:32] do
+    let accepted ← IO.lazyPure fun _ => Pcs.acceptsEvaluated fast.schedule
+      (fun x u => ofK (path.1 x u)) claims parts.2
+    requireTrue "sampled WHIR" accepted
+  IO.println "32 WHIR checks accepted"
+
 /-- Counter workload interface used by scripts/perf-gate. -/
 def main (args : List String) : IO Unit := do
   match args with
   | ["test"] => regressions
   | ["sample-gkr"] => sampleGkr
+  | ["sample-whir"] => sampleWhirSetup FastVerifier.config
   | ["gate", "verifier", dir] => workloadSetup FastVerifier.config "tests/fixtures/wire" (← Marks.open dir)
   | ["gate", "verifier-fibonacci", dir] => fibonacciWorkload (← Marks.open dir)
   | ["gate", "profile", dir] => profileSetup FastVerifier.config "tests/fixtures/wire" (← Marks.open dir)
   | ["gate", "profile-fibonacci", dir] => fibonacciProfile (← Marks.open dir)
-  | _ => throw (IO.userError "usage: verifierBench test | sample-gkr | gate {verifier|verifier-fibonacci|profile|profile-fibonacci} DIR")
+  | _ => throw (IO.userError "usage: verifierBench test | sample-gkr | sample-whir | gate {verifier|verifier-fibonacci|profile|profile-fibonacci} DIR")

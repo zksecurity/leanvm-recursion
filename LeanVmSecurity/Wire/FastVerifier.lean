@@ -6,7 +6,7 @@ module
 
 public import LeanVmSecurity.Wire.Verifier
 public import LeanVmSecurity.Pcs.Evaluated
-public import LeanVmSecurity.Wire.WordGkr
+public import LeanVmSecurity.Wire.WordOuter
 meta import Mathlib.Tactic.DSimpPercent
 
 /-! Byte verification with certified, factored opening-weight evaluators. -/
