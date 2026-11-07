@@ -75,20 +75,22 @@ theorem rmfeValue_bits (s : W) (raw : UInt64) :
   intro i _
   split <;> simp only [map_one,map_zero,one_mul,zero_mul,mul_one,mul_zero,Gkr.muAt]
 
+/-- The sixteen native instance weights sum to the protocol affine RMFE factor. -/
+theorem instanceWeights_sum (s : W) : sum (instanceWeights s) = ∑ i : Fin 16, Gkr.muAt s i := by
+  unfold sum
+  rw [← Array.sum_eq_foldl,← Array.sum_toList]
+  have hweights : instanceWeights s = Array.ofFn (fun i : Fin 16 => Gkr.muAt s i) := by
+    apply Array.ext
+    · simp only [instanceWeights,Array.size_ofFn]
+    · intro i hi hj
+      rw [← getElem!_pos _ i hi,← getElem!_pos _ i hj,
+        instanceWeights_eq s ⟨i,by simpa only [Array.size_ofFn] using hj⟩]
+      rw [getElem!_pos (Array.ofFn (fun i : Fin 16 => Gkr.muAt s i)) i hj,Array.getElem_ofFn]
+  rw [hweights,Array.toList_ofFn,List.sum_ofFn]
+
 /-- Summing the sixteen native instance weights gives the all-ones RMFE factor. -/
 theorem kappa_eq_rmfeValue (s : W) : sum (instanceWeights s) = rmfeValue s (lane 65535) := by
-  have hsum : sum (instanceWeights s) = ∑ i : Fin 16, Gkr.muAt s i := by
-    unfold sum
-    rw [← Array.sum_eq_foldl,← Array.sum_toList]
-    have hweights : instanceWeights s = Array.ofFn (fun i : Fin 16 => Gkr.muAt s i) := by
-      apply Array.ext
-      · simp only [instanceWeights,Array.size_ofFn]
-      · intro i hi hj
-        rw [← getElem!_pos _ i hi,← getElem!_pos _ i hj,
-          instanceWeights_eq s ⟨i,by simpa only [Array.size_ofFn] using hj⟩]
-        rw [getElem!_pos (Array.ofFn (fun i : Fin 16 => Gkr.muAt s i)) i hj,Array.getElem_ofFn]
-    rw [hweights,Array.toList_ofFn,List.sum_ofFn]
-  rw [hsum]
+  rw [instanceWeights_sum]
   unfold rmfeValue payloadWordPolynomial
   simp only [lane]
   rw [embeddingRaw_ones_poly]
