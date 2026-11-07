@@ -169,3 +169,16 @@ The endpoint kernel uses machine loop coordinates, materialized chi shifts and p
 | Beta batching | 224,967,390 | 225,007,472 |
 | Openings | 403,380,128 | 807,321,403 |
 | Total | 4,412,386,417 | 10,940,747,169 |
+
+Equality-table expansion computes the high block with one product per source element and obtains the low block by word addition. Large blocks share one prepared extension multiplier. `eqTableStep_eq` proves the complete expansion equals both specification Boolean blocks; `eqTable_push` retains the protocol equality-weight recurrence. The [shared-equality phase counters](keccak-gkr-phases-shared-equality.json) retain byte identity. Beta batching uses 25.3% fewer instructions; total ratios are 14.93× active and 13.64× heavy Rust single-thread instructions.
+
+| Phase | Active instructions | Heavy instructions |
+| --- | ---: | ---: |
+| Setup | 29,720,003 | 112,545,973 |
+| RMFE | 232,030,569 | 821,812,605 |
+| Products | 560,522,986 | 2,225,546,595 |
+| Pack rounds | 2,409,043,268 | 6,129,165,702 |
+| Position rounds | 530,650,229 | 530,713,068 |
+| Beta batching | 168,149,042 | 168,172,249 |
+| Openings | 403,283,201 | 807,012,148 |
+| Total | 4,350,043,756 | 10,863,660,756 |

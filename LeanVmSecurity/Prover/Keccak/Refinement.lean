@@ -297,11 +297,83 @@ theorem foldPacked_column_mle {n width : Nat} (table : PackedE)
   apply fold_column_mle
   simpa only [PackedE.toArray, Array.size_ofFn] using shape
 
+/-- Prepared equality expansion computes the same shared-scalar products as the word kernel. -/
+theorem eqTablePreparedLoop_eq (table : Array W) (r : W) (n : Nat) (out : Array W) :
+    eqTablePreparedLoop table (CompStark.Sumcheck.prepare r) n out = eqTableStepLoop table r n out := by
+  induction n generalizing out with
+  | zero => rfl
+  | succ n ih => rw [eqTablePreparedLoop,eqTableStepLoop,CompStark.Sumcheck.prepared_mul_eq,ih]
+
+/-- Equality expansion preserves its allocated buffer length. -/
+theorem eqTableStepLoop_size (table : Array W) (r : W) (n : Nat) (out : Array W) :
+    (eqTableStepLoop table r n out).size = out.size := by
+  induction n generalizing out with
+  | zero => rfl
+  | succ n ih => rw [eqTableStepLoop,ih,Array.size_set!,Array.size_set!]
+
+/-- Equality expansion writes the low and high prefixes and preserves every other entry. -/
+theorem eqTableStepLoop_get (table : Array W) (r : W) (n : Nat) (out : Array W)
+    (hn : n ≤ table.size) (ho : 2*table.size ≤ out.size) (i : Nat) (hi : i < out.size) :
+    (eqTableStepLoop table r n out)[i]! =
+      if i < n then table[i]!+r*table[i]!
+      else if table.size ≤ i ∧ i < table.size+n then r*table[i-table.size]! else out[i]! := by
+  induction n generalizing out with
+  | zero => simp only [eqTableStepLoop,Nat.not_lt_zero,Nat.add_zero,ite_false,
+      show ¬(table.size ≤ i ∧ i < table.size) by omega]
+  | succ n ih =>
+    rw [eqTableStepLoop,ih _ (by omega) (by simpa only [Array.size_set!] using ho)
+      (by simpa only [Array.size_set!] using hi)]
+    by_cases he : i = n
+    · subst i
+      rw [ite_eq_right (by omega),ite_eq_right (by omega),
+        Array.getElem!_set!_ne _ _ _ _ (by omega),Array.getElem!_set!_self _ _ _ (by omega),
+        ite_eq_left (by omega)]
+      rfl
+    · by_cases hh : i = table.size+n
+      · subst i
+        rw [ite_eq_right (by omega),ite_eq_right (by omega),
+          Array.getElem!_set!_self _ _ _ (by simp only [Array.size_set!]; omega),
+          ite_eq_right (by omega),ite_eq_left (by omega)]
+        rw [Nat.add_sub_cancel_left]
+        rfl
+      · have hl : (i < n) = (i < n+1) := propext (by omega)
+        have hh' : (table.size ≤ i ∧ i < table.size+n) =
+            (table.size ≤ i ∧ i < table.size+(n+1)) := propext (by omega)
+        rw [Array.getElem!_set!_ne _ _ _ _ (Ne.symm hh),
+          Array.getElem!_set!_ne _ _ _ _ (Ne.symm he)]
+        simp only [hl,hh']
+
+/-- One-product equality expansion is exactly the low and high Boolean equality blocks. -/
+theorem eqTableStep_eq (table : Array W) (r : W) :
+    eqTableStep table r = table.map (fun a => a*(1+r)) ++ table.map (fun a => a*r) := by
+  unfold eqTableStep
+  split <;> simp only [eqTablePreparedLoop_eq]
+  all_goals
+    apply Array.ext
+    · simp only [eqTableStepLoop_size,Array.size_replicate,Array.size_append,Array.size_map]
+      omega
+    · intro i hi hj
+      have hb : i < 2*table.size := by
+        simpa only [eqTableStepLoop_size,Array.size_replicate] using hi
+      rw [← getElem!_pos _ i hi,eqTableStepLoop_get _ _ _ _ (by omega)
+        (by simp only [Array.size_replicate]; omega) i (by simpa only [Array.size_replicate] using hb)]
+      by_cases hl : i < table.size
+      · rw [ite_eq_left hl,Array.getElem_append_left (by simpa only [Array.size_map] using hl),
+          Array.getElem_map,getElem!_pos _ i hl]
+        change table[i]+r*table[i] = table[i]*(1+r)
+        ring
+      · rw [ite_eq_right hl,ite_eq_left (by omega),
+          Array.getElem_append_right (by simp only [Array.size_map]; omega)]
+        simp only [Array.size_map,Array.getElem_map]
+        rw [getElem!_pos _ _ (by omega)]
+        change r*table[i-table.size] = table[i-table.size]*r
+        exact mul_comm _ _
+
 /-- Appending a challenge appends its low and high Boolean-cube blocks. -/
 theorem eqTable_push (point : Array W) (r : W) : eqTable (point.push r) =
     (eqTable point).map (fun a => a*(1+r)) ++ (eqTable point).map (fun a => a*r) := by
   simp only [eqTable, Array.forIn_pure_yield_eq_foldl, pure_bind, Array.foldl_push]
-  rfl
+  exact eqTableStep_eq _ _
 
 /-- The actual native equality table has one entry for each Boolean assignment. -/
 theorem eqTable_size (point : Array W) : (eqTable point).size = 2^point.size := by

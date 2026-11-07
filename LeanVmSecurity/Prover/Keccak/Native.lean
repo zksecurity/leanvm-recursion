@@ -30,13 +30,33 @@ abbrev W := WordExt3
 @[inline] def shift (j k : Nat) : Nat :=
   64 * ((j / 64 % 5 + k) % 5 + 5 * (j / 64 / 5)) + j % 64
 
+/-- Fill both Boolean equality blocks with one shared-scalar product per source entry. -/
+def eqTableStepLoop (table : Array W) (r : W) : Nat → Array W → Array W
+  | 0, out => out
+  | n+1, out =>
+    let a := table[n]!
+    let b := WordExt3.mul r a
+    eqTableStepLoop table r n ((out.set! n (WordExt3.add a b)).set! (table.size+n) b)
+
+/-- Fill a large equality block with one multiplier prepared for its entire coordinate. -/
+def eqTablePreparedLoop (table : Array W) (map : CompStark.Sumcheck.Prepared) : Nat → Array W → Array W
+  | 0, out => out
+  | n+1, out =>
+    let a := table[n]!
+    let b := map.mul a
+    eqTablePreparedLoop table map n ((out.set! n (WordExt3.add a b)).set! (table.size+n) b)
+
+/-- Extend an equality table by one Boolean coordinate with a single scalar product per entry. -/
+def eqTableStep (table : Array W) (r : W) : Array W :=
+  let out := Array.replicate (2*table.size) (lane 0)
+  if 1024 ≤ table.size then
+    eqTablePreparedLoop table (CompStark.Sumcheck.prepare r) table.size out
+  else eqTableStepLoop table r table.size out
+
 /-- All Boolean equality weights, in little-endian variable order. -/
 def eqTable (point : Array W) : Array W := Id.run do
   let mut out := #[lane 1]
-  for r in point do
-    let lo := out.map fun a => a * (1+r)
-    let hi := out.map fun a => a * r
-    out := lo ++ hi
+  for r in point do out := eqTableStep out r
   return out
 
 /-- Horner evaluation, constant coefficient first. -/
