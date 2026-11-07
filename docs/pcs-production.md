@@ -59,6 +59,6 @@ The read-only Rust harness checks complete proof identity at one and sixteen Rus
 
 ## Proof coverage
 
-Kernel-checked refinements cover coordinate maps, packed ring folding, bitsliced E encoding, sparse/dense encoder transposes, accumulated updates, compressed round coefficients, witness/weight restrictions, production query decoding, generic duplex sampling and smallest-nonce grinding. `Pcs.proveWire_accepts` proves completeness for the existing explicit-coin causal protocol model.
+Kernel-checked refinements cover coordinate maps, packed ring folding, bitsliced E encoding, sparse/dense encoder transposes, accumulated updates, compressed round coefficients, witness/weight restrictions, production query decoding, complete framed duplex absorption/sampling and smallest-nonce grinding. `Pcs.proveWire_accepts` proves completeness for the existing explicit-coin causal protocol model.
 
-A general theorem identifying the complete native array driver with `Pcs.proveWire` remains open. Full framed absorption correspondence between the Bus and generic duplex representations also remains open; flush/sample correspondence is proved. The merged bus/table and GKR provers retain their documented loop-level refinement obligations. Fixture conformance does not discharge these universal proof obligations.
+A general theorem identifying the complete native array driver with `Pcs.proveWire` remains open. The merged bus/table and GKR provers retain their documented loop-level refinement obligations. Fixture conformance does not discharge these universal proof obligations.

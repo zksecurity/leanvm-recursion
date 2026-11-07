@@ -95,4 +95,18 @@ theorem native_sample (writer : Bus.Writer) :
   have result := PcsTransport.sample_transport writer.state
   simpa only [Keccak.Writer.sample, Bus.Writer.sample, WordExt3.toField_ofField, scalar_lanes, PcsTransport.rate] using result
 
+/-- Scalar framing preserves all three physical limbs and its production domain. -/
+theorem scalar_frame (a : Scalar) :
+    (Transcript.Item.scalar a.toField).lanes.toArray = #[a.c0.val, a.c1.val, a.c2.val, 1] := by
+  cases a
+  rfl
+
+/-- Native writes preserve the Bus writer's complete materialized duplex state. -/
+theorem native_write (writer : Bus.Writer) (a : Scalar) :
+    let native : Keccak.Writer :=
+      ⟨PcsTransport.duplexState writer.state, writer.stream, writer.challenges⟩
+    (native.write a).state = PcsTransport.duplexState (writer.write a).state := by
+  have result := PcsTransport.absorb_transport writer.state (.scalar a.toField)
+  simpa only [Keccak.Writer.write, Bus.Writer.write, scalar_frame, PcsTransport.rate] using result
+
 end LeanVmSecurity.Prover.PcsNative

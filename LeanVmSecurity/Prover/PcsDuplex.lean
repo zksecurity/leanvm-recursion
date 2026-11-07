@@ -93,4 +93,134 @@ theorem absorb_four_ready (state : State rate Unit) (a b c d : UInt64)
     rate, h0, h1, h2, h3, ↓reduceIte]
   constructor <;> trivial
 
+/-- Appending a bounded frame overwrites its four previously padded rate lanes. -/
+theorem rateBlock_append (pending : List Transcript.Item) (item : Transcript.Item)
+    (h : pending.length < 4) :
+    Transcript.rateBlock (pending ++ [item]) =
+      ((((Transcript.rateBlock pending).set (4*pending.length) item.lanes[0]!).set
+        (4*pending.length+1) item.lanes[1]!).set
+        (4*pending.length+2) item.lanes[2]!).set
+        (4*pending.length+3) item.lanes[3]! := by
+  rcases pending with _ | ⟨x, _ | ⟨y, _ | ⟨z, _ | ⟨w, tail⟩⟩⟩⟩
+  all_goals try { simp only [List.length_cons] at h; omega }
+  all_goals cases item
+  all_goals try cases x
+  all_goals try cases y
+  all_goals try cases z
+  all_goals rfl
+
+/-- Bounded item lists materialize exactly sixteen rate lanes. -/
+theorem rateBlock_width (pending : List Transcript.Item) (h : pending.length ≤ 4) :
+    (Transcript.rateBlock pending).length = 16 := by
+  have width : (pending.flatMap Transcript.Item.lanes).length = 4*pending.length := by
+    clear h
+    induction pending with
+    | nil => rfl
+    | cons item pending ih =>
+      simp only [List.flatMap_cons, List.length_append, Transcript.Item.lanes_length,
+        List.length_cons, ih]
+      omega
+  simp only [Transcript.rateBlock, List.length_append, List.length_replicate, width]
+  omega
+
+/-- Checked list reads commute with a single bounded overwrite. -/
+theorem list_get_set (xs : List UInt64) (i j : Nat) (value : UInt64) (hj : j < xs.length) :
+    (xs.set i value)[j]! = if i = j then value else xs[j]! := by
+  rw [getElem!_pos (xs.set i value) j (by simpa only [List.length_set] using hj),
+    getElem!_pos xs j hj, List.getElem_set]
+
+/-- A materialized four-lane overwrite is exactly a bounded production frame append. -/
+theorem materialized_append (s : Transcript.State) (item : Transcript.Item)
+    (h : s.pending.length < 4) :
+    (duplexState ⟨s.capacity, s.pending ++ [item], by
+      simp only [List.length_append, List.length_singleton]; omega⟩).lanes =
+      ((((duplexState s).lanes.set! (4*s.pending.length) item.lanes[0]!).set!
+        (4*s.pending.length+1) item.lanes[1]!).set!
+        (4*s.pending.length+2) item.lanes[2]!).set!
+        (4*s.pending.length+3) item.lanes[3]! := by
+  apply Array.ext
+  · simp only [Array.size_set!, duplexState, Array.size_ofFn]
+  · intro i hi hj
+    have small : i < 25 := by simpa only [duplexState, Array.size_ofFn] using hi
+    simp only [Array.set!_eq_setIfInBounds, Array.getElem_setIfInBounds,
+      duplexState, Array.getElem_ofFn, Array.size_setIfInBounds, Array.size_ofFn, small]
+    by_cases hr : i < 16
+    · simp only [hr, ↓reduceDIte, rateBlock_append s.pending item h]
+      have width := rateBlock_width s.pending s.bounded
+      simp only [list_get_set, List.length_set, width, hr]
+    · have h0 : 4*s.pending.length ≠ i := by omega
+      have h1 : 4*s.pending.length+1 ≠ i := by omega
+      have h2 : 4*s.pending.length+2 ≠ i := by omega
+      have h3 : 4*s.pending.length+3 ≠ i := by omega
+      simp only [hr, h0, h1, h2, h3, ↓reduceIte, ↓reduceDIte]
+
+/-- Appending a frame in an available slot preserves the materialized production state. -/
+theorem absorb_ready (s : Transcript.State) (item : Transcript.Item)
+    (h : s.pending.length < 4) :
+    absorb rate (fun _ _ _ => ()) (duplexState s) item.lanes.toArray =
+      duplexState ⟨s.capacity, s.pending ++ [item], by
+        simp only [List.length_append, List.length_singleton]; omega⟩ := by
+  have available : (duplexState s).pending + 4 ≤ 16 := by
+    change 4*s.pending.length+4 ≤ 16
+    omega
+  have ready :
+      (absorb rate (fun _ _ _ => ()) (duplexState s) item.lanes.toArray).lanes =
+        ((((duplexState s).lanes.set! (4*s.pending.length) item.lanes[0]!).set!
+          (4*s.pending.length+1) item.lanes[1]!).set!
+          (4*s.pending.length+2) item.lanes[2]!).set!
+          (4*s.pending.length+3) item.lanes[3]! ∧
+      (absorb rate (fun _ _ _ => ()) (duplexState s) item.lanes.toArray).pending =
+        4*s.pending.length+4 := by
+    cases item <;> exact absorb_four_ready (duplexState s) _ _ _ _ available
+  apply state_ext
+  · exact ready.1.trans (materialized_append s item h).symm
+  · rw [ready.2]
+    simp only [duplexState, List.length_append, List.length_singleton, Nat.mul_add, Nat.mul_one]
+
+/-- A full rate flushes exactly once before the first lane of the next frame. -/
+theorem absorb_four_full (state : State rate Unit) (a b c d : UInt64)
+    (h : state.pending = 16) :
+    absorb rate (fun _ _ _ => ()) state #[a,b,c,d] =
+      absorb rate (fun _ _ _ => ())
+        (flushWith CompStark.Keccak.f1600 fast_width rate (fun _ _ _ => ()) state).2 #[a,b,c,d] := by
+  have first : absorbLaneWith CompStark.Keccak.f1600 fast_width rate (fun _ _ _ => ()) state a =
+      absorbLaneWith CompStark.Keccak.f1600 fast_width rate (fun _ _ _ => ())
+        (flushWith CompStark.Keccak.f1600 fast_width rate (fun _ _ _ => ()) state).2 a := by
+    simp only [absorbLaneWith, h, rate, ↓reduceIte, flushWith, Nat.reduceEqDiff]
+  simp only [absorb, absorbWith, ← Array.foldl_toList, List.foldl_cons, List.foldl_nil, first]
+
+/-- Every framed absorb, including the full-rate boundary, preserves the production state. -/
+theorem absorb_transport (s : Transcript.State) (item : Transcript.Item) :
+    absorb rate (fun _ _ _ => ()) (duplexState s) item.lanes.toArray =
+      duplexState (Bus.absorb s item) := by
+  by_cases full : s.pending.length = 4
+  · have boundary : (duplexState s).pending = 16 := by
+      simp only [duplexState, full]
+    have flush : absorb rate (fun _ _ _ => ()) (duplexState s) item.lanes.toArray =
+        absorb rate (fun _ _ _ => ())
+          (flushWith CompStark.Keccak.f1600 fast_width rate (fun _ _ _ => ()) (duplexState s)).2
+          item.lanes.toArray := by
+      cases item <;> exact absorb_four_full (duplexState s) _ _ _ _ boundary
+    rw [flush, flush_transport, absorb_ready (Bus.squeeze s).2 item (by
+      change 0 < 4; decide)]
+    simp only [Bus.absorb, full, ↓reduceIte]
+  · have available : s.pending.length < 4 := by have := s.bounded; omega
+    rw [absorb_ready s item available]
+    simp only [Bus.absorb, full, ↓reduceIte]
+
+/-- A concatenated stream of production frames preserves every intervening flush. -/
+theorem absorbAll_transport (s : Transcript.State) (items : List Transcript.Item) :
+    absorb rate (fun _ _ _ => ()) (duplexState s)
+      (items.flatMap Transcript.Item.lanes).toArray =
+      duplexState (items.foldl Bus.absorb s) := by
+  induction items generalizing s with
+  | nil => rfl
+  | cons item items ih =>
+    have append (a b : Array UInt64) (state : State rate Unit) :
+        absorb rate (fun _ _ _ => ()) state (a ++ b) =
+          absorb rate (fun _ _ _ => ()) (absorb rate (fun _ _ _ => ()) state a) b := by
+      exact Array.foldl_append
+    simp only [List.flatMap_cons, ← List.append_toArray, List.foldl_cons,
+      append, absorb_transport, ih]
+
 end LeanVmSecurity.Prover.PcsTransport
