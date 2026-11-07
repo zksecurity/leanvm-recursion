@@ -27,5 +27,8 @@ public import LeanVmSecurity.Application
 public import LeanVmSecurity.Prover.Interpretation
 public import LeanVmSecurity.Prover.MemoryModel
 public import LeanVmSecurity.Prover.WitnessCompleteness
+public import LeanVmSecurity.Prover.Pcs
+public import LeanVmSecurity.Prover.PackedRing
+public import LeanVmSecurity.Prover.WhirBoundary
 
 /-! Formal semantics and executable fixed-image checking for the binary-field, Keccak leanVM. -/

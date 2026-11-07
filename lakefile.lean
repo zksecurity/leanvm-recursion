@@ -8,7 +8,7 @@ package LeanVmSecurity where
   moreLeanArgs := #["-DwarningAsError=true"]
 
 require CompStark from git "https://github.com/zksecurity/CompStark.git" @
-  "9dd2738e90f68d11a50556e3a73ad7a639ba70f2"
+  "debdd17cba9827d46180c96dcebb584316d74aee"
 require Arklib from git "https://github.com/mitschabaude-bot/ArkLib.git" @
   "14ea6fcb3e725af9f2bdb8deda3ec7b0e97d760e"
 require VCVio from git "https://github.com/mitschabaude-bot/VCVio.git" @
@@ -41,12 +41,19 @@ lean_exe witnessBench where
 lean_exe fastWitnessTests where
   root := `bench.FastWitnessTest
 
-/-- Check repository modules and run the compiled packed-witness regressions. -/
+/-- Compiled honest PCS and physical packed ring-switch regressions. -/
+lean_exe pcsTests where
+  root := `bench.PcsTest
+
+/-- Check repository modules and run the compiled witness and PCS regressions. -/
 script testLocal do
   let child ← IO.Process.spawn {
     cmd := "lake"
-    args := #["build", "LeanVmSecurityTests", "fastWitnessTests"] }
+    args := #["build", "LeanVmSecurityTests", "fastWitnessTests", "pcsTests"] }
   let status ← child.wait
   if status != 0 then return status
   let native ← IO.Process.spawn { cmd := ".lake/build/bin/fastWitnessTests" }
-  native.wait
+  let status ← native.wait
+  if status != 0 then return status
+  let pcs ← IO.Process.spawn { cmd := ".lake/build/bin/pcsTests" }
+  pcs.wait
