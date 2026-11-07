@@ -1043,3 +1043,32 @@ Pcs.baseProduct_eq, foldBaseWordEvaluated_eq and acceptsBaseEvaluated_eq prove t
 | Fibonacci / bad GKR root | 204,253,260 | 2,729,148 | 74.84× | 19.295 | 0.289 |
 
 Whole-verifier honest checks save 54.4 million SET instructions and 55.5 million Fibonacci instructions. Honest instruction ratios are 5.39× / 5.68× Rust. The approximately 5× target remains unmet. Diagnostic load was `[8.06689453125, 8.404296875, 6.775390625]` before SET and `[7.5810546875, 8.2978515625, 6.74951171875]` after Fibonacci; full-profile peak RSS was 76,564 / 85,544 KiB. Raw evidence is retained under `base-fold`. Byte-identity and malformed-proof regressions, the full test suite, axiom audit and ratcheted instruction gate pass.
+
+## Shared RMFE powers in GKR
+
+WordGkr.powerTable_get, evaluateOfFn and muImage_get certify one scalar-power image shared by all sixteen RMFE basis evaluations. The layer checker materializes the image before its scalar sum, and outgoing claims retain it for later coordinate reads. The initial claim uses the same iterative power construction for its sixty-four slices.
+
+| Diagnostic phase | SET instructions | Fibonacci instructions | SET ms | Fibonacci ms |
+| --- | ---: | ---: | ---: | ---: |
+| parse | 92,270,753 | 95,267,946 | 21.831 | 14.917 |
+| replay-and-grinding | 80,355,520 | 106,249,212 | 14.810 | 16.102 |
+| opened-path | 7,815,677 | 7,967,437 | 2.329 | 1.442 |
+| merkle | 104,493,916 | 108,928,779 | 14.269 | 14.851 |
+| outer | 110,918,447 | 154,576,507 | 17.396 | 23.259 |
+| gkr | 165,124,821 | 165,211,265 | 23.537 | 21.427 |
+| claim-ring-weight | 13,543,891 | 14,467,016 | 2.275 | 1.969 |
+| claim-ring-target | 26,305,201 | 26,249,899 | 3.428 | 2.532 |
+| claim-physical | 11,426,923 | 11,871,652 | 1.732 | 1.844 |
+| claim-word | 236,545 | 301,665 | 0.114 | 0.147 |
+| whir | 160,741,680 | 162,732,638 | 25.031 | 28.909 |
+
+| Fixture / decision | Lean instructions | Rust instructions | Ratio | Lean ms | Rust ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| SET / honest | 780,095,175 | 146,982,986 | 5.31× | 125.396 | 18.307 |
+| SET / bad Merkle sibling | 777,963,736 | 124,644,859 | 6.24× | 118.617 | 14.189 |
+| SET / bad GKR root | 175,059,982 | 2,662,899 | 65.74× | 33.957 | 0.484 |
+| Fibonacci / honest | 860,064,993 | 153,471,580 | 5.60× | 137.342 | 18.699 |
+| Fibonacci / bad Merkle sibling | 858,300,330 | 130,989,843 | 6.55× | 122.089 | 14.977 |
+| Fibonacci / bad GKR root | 204,254,431 | 2,729,136 | 74.84× | 30.744 | 0.480 |
+
+GKR saves approximately 12.3 million instructions per fixture. Honest whole-verifier instruction ratios are 5.31× / 5.60× Rust. The approximately 5× target remains unmet. Diagnostic load was `[29.55908203125, 34.07568359375, 26.4423828125]` before SET and `[28.63330078125, 33.80859375, 26.39697265625]` after Fibonacci; full-profile peak RSS was 71,468 / 78,864 KiB. Raw evidence is retained under `shared-mu`. Byte-identity and malformed-proof regressions, the full test suite, axiom audit and ratcheted instruction gate pass.

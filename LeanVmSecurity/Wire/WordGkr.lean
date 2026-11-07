@@ -101,6 +101,58 @@ def prepareTranscript {A : Type} {p : Nat} (t : Transcript A p) : Transcript A p
 theorem prepareTranscript_eq {A : Type} {p : Nat} (t : Transcript A p) : prepareTranscript t = t := by
   simp only [prepareTranscript, cachedFn_eq, prepareLayer_eq, prepareOpening_eq]
 
+/-- Successive powers of a shared scalar, in increasing exponent order. -/
+def powerTable {R : Type} [Monoid R] (x : R) : (n : Nat) → Vector R (n+1)
+  | 0 => #v[1]
+  | n+1 => let previous := powerTable x n; previous.push (previous[n] * x)
+/-- Each retained power has its exact natural exponent. -/
+theorem powerTable_get {R : Type} [Monoid R] (x : R) (n : Nat) (i : Fin (n+1)) :
+    (powerTable x n)[i] = x^i.val := by
+  induction n with
+  | zero =>
+    have hi : i.val = 0 := by omega
+    simp only [Fin.getElem_fin, hi, powerTable.eq_1, pow_zero]
+    rfl
+  | succ n ih =>
+    by_cases low : i.val < n+1
+    · rw [powerTable.eq_2, Fin.getElem_fin, Vector.getElem_push_lt low]
+      exact ih ⟨i.val,low⟩
+    · have last : i.val = n+1 := by omega
+      simp only [Fin.getElem_fin, last, powerTable.eq_2, Vector.getElem_push_eq]
+      rw [show (powerTable x n)[n] = x^n from ih ⟨n,by omega⟩, pow_succ]
+/-- Numeric lookup retains the exact exponent of every shared scalar power. -/
+theorem powerTable_get_nat {R : Type} [Monoid R] (x : R) (n i : Nat) (hi : i < n+1) :
+    (powerTable x n)[i] = x^i := powerTable_get x n ⟨i,hi⟩
+/-- Finite coefficient evaluation is the exact sum of coefficient-weighted powers. -/
+theorem evaluateOfFn {R : Type} [CommSemiring R] (x : R) (n : Nat) (f : Fin n → Nat) :
+    LeanVmSecurity.Keccak.Embedding.evaluateCoeffs x (List.ofFn f) =
+      ∑ i : Fin n, (f i : R) * x^i.val := by
+  induction n with
+  | zero => simp only [List.ofFn_zero, LeanVmSecurity.Keccak.Embedding.evaluateCoeffs.eq_1, Fin.sum_univ_zero]
+  | succ n ih =>
+    rw [List.ofFn_succ, LeanVmSecurity.Keccak.Embedding.evaluateCoeffs.eq_2, ih]
+    simp only [Fin.sum_univ_succ, Fin.val_zero, pow_zero, mul_one, Fin.val_succ, pow_succ, Finset.mul_sum]
+    congr 1
+    apply Finset.sum_congr rfl
+    intro i _
+    ring
+/-- Evaluate every RMFE basis column using one shared image of the first twenty-four powers. -/
+def muImage {R : Type} [CommSemiring R] (x : R) : Vector R 16 :=
+  let powers := powerTable x 23
+  Vector.ofFn fun i : Fin 16 => ∑ c : Fin 24,
+    if (LeanVmSecurity.Keccak.Embedding.embeddingWords i).testBit c.val then powers[c] else 0
+/-- Shared RMFE powers represent every original basis polynomial evaluation. -/
+theorem muImage_get {R : Type} [CommRing R] (x : R) (i : Fin 16) : (muImage x)[i] = muAt x i := by
+  unfold muImage muAt LeanVmSecurity.Keccak.Embedding.basisCoeffs LeanVmSecurity.Keccak.Embedding.wordCoeffs
+  rw [evaluateOfFn]
+  simp only [Fin.getElem_fin, Vector.getElem_ofFn]
+  apply Finset.sum_congr rfl
+  intro c _
+  split_ifs
+  · simp only [Nat.cast_one, one_mul]
+    exact powerTable_get x 23 c
+  · simp only [Nat.cast_zero, zero_mul]
+
 /-- Retain a constant interpolation cell without a field multiplication. -/
 def interpolate {R : Type} [CommRing R] [DecidableEq R] (x a b : R) : R :=
   if a = b then a else a + x * (b-a)
@@ -229,7 +281,8 @@ def layerBuffered {R : Type} [CommRing R] [CharP R 2] [DecidableEq R] {p : Nat}
     let folded := evalBuffer 11 (by decide) values (Vector.ofFn t.positionPoint)
     let packEnd := roundsEnd (packOps c.point) t.packPolys t.packPoint (polyEval t.product t.point)
     let endValue := roundsEnd (fun _ => Sumcheck.compressedOps 2) t.positionPolys t.positionPoint packEnd
-    let muSum := ∑ i, muAt t.point i
+    let mu := muImage t.point
+    let muSum := ∑ i : Fin 16, mu[i]
     (decide (endValue = eqEval c.point t.packPoint * folded.1 *
       (muSum*t.evaluations 0 + (muSum+t.evaluations 1)*t.evaluations 2)), folded.2)
   else (false, buffer)
@@ -238,7 +291,7 @@ theorem layerBuffered_eq {R : Type} [CommRing R] [CharP R 2] [DecidableEq R] {p 
     (d : Fin 12) (c : Claim R p) (t : LayerTranscript R p) (buffer : Vector R 2048) :
     (layerBuffered d c t buffer).1 = true ↔ layerValid d c t := by
   simp only [layerBuffered, fillLoop_eq, layerValid, cofactor_roundsValid,
-    compressed_roundsValid, true_and]
+    compressed_roundsValid, muImage_get, true_and]
   split_ifs with root
   · simp only [root, true_and, decide_eq_true_eq]
     rw [evalBuffer_mle]
@@ -263,7 +316,7 @@ def firstPrepared {R : Type} [CommRing R] {p : Nat}
     (x : R) (lanes : Fin 25 → R) (t : Transcript R p) : Claim R p :=
   let laneWeights := cubeWeights t.lanePoint
   let instanceWeights := cubeWeights (fun b : Fin 4 => t.instancePoint ⟨b.val, by omega⟩)
-  let powers := Vector.ofFn fun z : Fin 64 => x ^ z.val
+  let powers := powerTable x 63
   { value := t.middleValue + t.segment * ∑ l : Fin 25, laneWeights[l.val] * lanes l
     mu := fun i => instanceWeights[i]
     point := Fin.lastCases t.segment (fun b : Fin p => t.instancePoint ⟨b.val+4, by omega⟩)
@@ -273,7 +326,7 @@ theorem firstPrepared_eq {R : Type} [CommRing R] {p : Nat}
     (x : R) (lanes : Fin 25 → R) (t : Transcript R p) :
     firstPrepared x lanes t = firstConstant x lanes t := by
   simp only [firstPrepared, firstConstant, cubeWeights_shared, cubeWeightsShared_eq,
-    Fin.getElem_fin, Vector.getElem_ofFn]
+    Fin.getElem_fin, Vector.getElem_ofFn, powerTable_get_nat]
 /-- Compile the initial claim with shared equality tensors and slice powers. -/
 @[csimp] theorem firstConstant_prepared : @firstConstant = @firstPrepared := by
   funext R inst p x lanes t
@@ -357,8 +410,9 @@ theorem rowWords_eq (image : Vector WordExt3 1600) (row : List (Fin 1600 × Int)
 def nextClaimWords {p : Nat} (t : LayerTranscript WordExt3 p) : Claim WordExt3 p :=
   let weights := positionWeights t.positionPoint t.beta
   let betaSquared := t.beta ^ 2
+  let mu := muImage t.point
   { value := t.evaluations 0 + t.beta * t.evaluations 1 + betaSquared * t.evaluations 2
-    mu := muAt t.point
+    mu := fun i => mu[i]
     point := t.packPoint
     weights := fun i => rowWords weights transposeRows[i] (0 : WordExt3).c0.val (0 : WordExt3).c1.val (0 : WordExt3).c2.val }
 
@@ -371,6 +425,7 @@ theorem nextClaimWords_eq {p : Nat} (t : LayerTranscript WordExt3 p) :
     intro i hi
     simp only [Vector.getElem_ofFn, Fin.getElem_fin]
   unfold nextClaimWords nextClaimShared linearTransposeFast
+  simp only [muImage_get]
   change ({ value := _, mu := _, point := _, weights := fun i => rowWords image transposeRows[i] (0 : WordExt3).c0.val (0 : WordExt3).c1.val (0 : WordExt3).c2.val } : Claim WordExt3 p) =
     ({ value := _, mu := _, point := _, weights := fun i => ((transposeRows[i]).map fun term =>
       scaleCoefficient term.2 (Vector.ofFn fun j : Fin 1600 => image[j])[term.1]).sum } : Claim WordExt3 p)
