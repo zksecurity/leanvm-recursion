@@ -506,3 +506,32 @@ The outer diagnostics materialize each bus remainder once before the table phase
 | bus-public | 188,477,501 | 143,674,921 | 276,322,409 | 231,507,754 |
 | table | 95,861,684 | 95,857,396 | 157,818,635 | 157,818,097 |
 | gkr-transcript | 1,090,950 | 1,090,966 | 1,093,602 | 1,093,765 |
+
+## Combined transcript replay and grinding
+
+The kernel-certified `replayChecked` reconstructs verifier challenges and validates every announcement and tagged nonce in one duplex traversal. `replayChecked_path` proves exact observer-path equality; `replayChecked_valid` proves the exact grinding decision on that path. `compiledChecked_proof` and `compiledChecked_valid` transfer both facts to the compiled proof and sampled WHIR queries. `checkFast_eq` preserves every original byte-verifier decision. The diagnostic `replay-and-grinding` phase measures the shared traversal once.
+
+| Fixture / decision | Lean instructions | Rust instructions | Ratio | Lean ms | Rust ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| SET / honest | 1,473,101,785 | 146,983,066 | 10.02× | 151.438 | 14.399 |
+| SET / bad Merkle sibling | 1,467,200,239 | 124,644,860 | 11.77× | 150.084 | 10.046 |
+| SET / bad GKR root | 299,737,843 | 2,662,898 | 112.56× | 33.447 | 0.323 |
+| Fibonacci / honest | 1,752,007,083 | 153,471,588 | 11.42× | 179.313 | 13.066 |
+| Fibonacci / bad Merkle sibling | 1,744,357,465 | 130,989,937 | 13.32× | 172.685 | 10.179 |
+| Fibonacci / bad GKR root | 406,418,472 | 2,729,136 | 148.92× | 41.354 | 0.319 |
+
+| Diagnostic phase | SET instructions | Fibonacci instructions | SET ms | Fibonacci ms |
+| --- | ---: | ---: | ---: | ---: |
+| parse | 151,244,670 | 191,993,068 | 15.020 | 18.937 |
+| replay-and-grinding | 146,441,233 | 212,510,657 | 14.807 | 20.929 |
+| opened-path | 7,797,705 | 12,869,934 | 0.852 | 1.429 |
+| merkle | 175,626,389 | 180,812,072 | 15.561 | 15.559 |
+| outer | 256,193,019 | 410,153,912 | 29.011 | 40.897 |
+| gkr | 319,233,774 | 320,100,895 | 26.818 | 26.986 |
+| claim-ring-weight | 13,561,690 | 14,486,446 | 1.479 | 1.585 |
+| claim-ring-target | 26,317,495 | 26,273,960 | 2.338 | 2.289 |
+| claim-physical | 11,456,749 | 11,893,878 | 1.153 | 1.257 |
+| claim-word | 236,069 | 302,096 | 0.057 | 0.077 |
+| whir | 316,982,845 | 319,832,422 | 33.937 | 34.329 |
+
+Honest instructions fall by 6.7% for SET and 7.5% for Fibonacci. Corrupted-root rejection also benefits from the shared traversal. Both byte-identity and malformed-proof regressions, the full test suite, axiom audit and ratcheted instruction gate pass. Diagnostic loads were `[7.8583984375, 7.87451171875, 7.302734375]` before SET and `[7.70947265625, 7.84326171875, 7.29541015625]` after Fibonacci; peak RSS was 77,092 / 85,040 KiB. Raw evidence is retained under `checked-replay`. The approximately 5× target remains unmet.

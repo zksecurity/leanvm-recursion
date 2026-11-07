@@ -6,6 +6,7 @@ module
 
 public import LeanVmSecurity.Wire.Verifier
 public import LeanVmSecurity.Wire.PreparedPath
+public import LeanVmSecurity.Wire.CheckedReplay
 public import LeanVmSecurity.Pcs.WordEncoding
 public import LeanVmSecurity.Wire.WordOuter
 meta import Mathlib.Tactic.DSimpPercent
@@ -185,16 +186,14 @@ theorem openingCheckFast_eq {prog : Semantics.Program} {M p : Nat}
 def checkFast {prog : Semantics.Program} {M p : Nat}
     (fast : FastSetup prog M p) (bytecode : ByteArray) (input : Semantics.PublicInput)
     (body : ProofBody fast.setup) : Bool :=
-  let proof := compiled fast.setup bytecode input body
-  decide (bytecode = fast.programImage) &&
-    grindingCheck fast.setup.presentation (readers fast.setup) proof.2.1 (initialState bytecode input) &&
-    openingCheckFast fast input proof
+  let checked := compiledChecked fast.setup bytecode input body
+  decide (bytecode = fast.programImage) && checked.2 && openingCheckFast fast input checked.1
 
 /-- Native checking preserves the exact predicate used by compiled byte acceptance. -/
 theorem checkFast_eq {prog : Semantics.Program} {M p : Nat}
     (fast : FastSetup prog M p) (bytecode : ByteArray) (input : Semantics.PublicInput)
     (body : ProofBody fast.setup) : checkFast fast bytecode input body = check fast.setup bytecode input body := by
-  simp only [checkFast, check, openingCheckFast_eq, fast.programImage_eq]
+  simp only [checkFast, check, compiledChecked_proof, compiledChecked_valid, openingCheckFast_eq, fast.programImage_eq]
 
 /-- Verify exact production proof bytes without materializing WHIR opening-weight tables. -/
 def verifyBytesFast {prog : Semantics.Program} {M p : Nat}
