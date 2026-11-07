@@ -34,6 +34,43 @@ def imageClaimsCheck {n : Nat} (claims : List (Claim E n))
     (image : Vector E (2 ^ n)) : Bool :=
   claims.all fun claim => decide (imageInnerProduct claim.weight image = claim.value)
 
+/-- Retain nonzero coordinates in their original numeric order. -/
+def nonzeroEntries {n : Nat} (image : Vector E (2 ^ n)) (indices : List (Fin (2 ^ n))) :
+    List (Fin (2 ^ n) × E) :=
+  indices.filterMap fun i => if image[i] = 0 then none else some (i, image[i])
+
+/-- Evaluate a weight only at the retained nonzero table entries. -/
+def entriesInnerProduct {n : Nat} (weight : Table E n) (entries : List (Fin (2 ^ n) × E)) : E :=
+  sparseSum (entries.map fun entry => sparseMul (weight (mask n entry.1)) entry.2)
+
+/-- Removing zero entries preserves every ordered weighted sum. -/
+theorem entriesInnerProduct_nonzeroEntries {n : Nat} (weight : Table E n)
+    (image : Vector E (2 ^ n)) (indices : List (Fin (2 ^ n))) :
+    entriesInnerProduct weight (nonzeroEntries image indices) =
+      sparseSum (indices.map fun i => sparseMul (weight (mask n i)) image[i]) := by
+  induction indices with
+  | nil => rfl
+  | cons i indices ih =>
+    by_cases zero : image[i] = 0
+    · simpa only [entriesInnerProduct, nonzeroEntries, List.filterMap_cons, zero,
+        ↓reduceIte, List.map_cons, sparseSum, List.foldr_cons, sparseMul_eq,
+        mul_zero, sparseAdd_eq, zero_add] using ih
+    · simpa only [entriesInnerProduct, nonzeroEntries, List.filterMap_cons, zero,
+        ↓reduceIte, List.map_cons, sparseSum, List.foldr_cons] using
+        congrArg (sparseAdd (sparseMul (weight (mask n i)) image[i])) ih
+
+/-- Validate all claims against one shared sparse image of the decoded table. -/
+def imageClaimsCheckPrepared {n : Nat} (claims : List (Claim E n))
+    (image : Vector E (2 ^ n)) : Bool :=
+  let entries := nonzeroEntries image (List.finRange (2 ^ n))
+  claims.all fun claim => decide (entriesInnerProduct claim.weight entries = claim.value)
+
+/-- Shared sparse validation is exactly the original complete-image validation. -/
+@[csimp] theorem imageClaimsCheck_code : @imageClaimsCheck = @imageClaimsCheckPrepared := by
+  funext n claims image
+  simp only [imageClaimsCheck, imageClaimsCheckPrepared, entriesInnerProduct_nonzeroEntries,
+    imageInnerProduct]
+
 /-- Shared-image validation agrees with the original finite retained-claim checks. -/
 theorem imageClaimsCheck_ofFn {n : Nat} (claims : List (Claim E n)) (f : Table E n) :
     imageClaimsCheck claims (Vector.ofFn fun i : Fin (2 ^ n) => f (mask n i)) =

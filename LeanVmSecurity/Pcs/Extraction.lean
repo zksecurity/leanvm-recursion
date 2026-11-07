@@ -66,4 +66,30 @@ theorem openingExtractorCached_eq (ι : K →+* E) {n : Nat} (s : Whir.Schedule 
   cases s <;> simp only [openingExtractorCached, levelExtractorCached_eq,
     Whir.openingExtractor, Whir.selectInitial, initialExtractorCached_eq]
 
+/-- Compute the initial candidate once before passing its function-valued table to a consumer. -/
+@[noinline, nospecialize] def selectInitialPreparedWith {Result : Type} (ι : K →+* E) :
+    {n : Nat} → (s : Whir.Schedule K n) → Whir.InitialDecoder s →
+    Whir.oracleMessage K s → List (Whir.Claim E n) → (Whir.Table K n → Result) → Result
+  | _, .last _ _ _ _, decoder, word, claims, finish => finish (initialExtractorCached decoder ι word claims)
+  | _, .more _ _ _ _, decoder, word, claims, finish => finish (initialExtractorCached decoder ι word claims)
+
+/-- Shared initial selection passes exactly the original ordered selector to every consumer. -/
+theorem selectInitialPreparedWith_eq {Result : Type} (ι : K →+* E) {n : Nat} (s : Whir.Schedule K n)
+    (decoder : Whir.InitialDecoder s) (word : Whir.oracleMessage K s)
+    (claims : List (Whir.Claim E n)) (finish : Whir.Table K n → Result) :
+    selectInitialPreparedWith ι s decoder word claims finish =
+      finish (Whir.selectInitial ι s decoder word claims) := by
+  cases s <;> simp only [selectInitialPreparedWith, Whir.selectInitial, initialExtractorCached_eq]
+
+/-- The opening's fixed root selection is independent of every suffix witness. -/
+theorem openingExtractor_extractWitness (ι : K →+* E) {n : Nat} (s : Whir.Schedule K n)
+    (nearby : Whir.ProximityFamily K E) (input : Whir.Table K n → Prop)
+    (decoders : Whir.DecoderFamily (E := E) s) (word : Whir.oracleMessage K s)
+    (claims : List (Whir.Claim E n)) (decoder : Whir.InitialDecoder s)
+    (path : (Whir.opening E s).tree.ExecutionPath)
+    (witness : ((Whir.openingExtractor ι s nearby input decoders word claims decoder).terminalState path).Witness) :
+    (Whir.openingExtractor ι s nearby input decoders word claims decoder).extractWitness path witness =
+      Whir.selectInitial ι s decoder word claims := by
+  cases s <;> rfl
+
 end LeanVmSecurity.Pcs

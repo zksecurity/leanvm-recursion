@@ -96,3 +96,7 @@ lean_exe proverStages where
 /-- Native byte-verifier performance and phase-counter workload. -/
 lean_exe verifierBench where
   root := `bench.Verifier
+
+/-- Entirely Lean-generated SET and Fibonacci proof-to-execution extraction. -/
+lean_exe nativeExtraction where
+  root := `bench.Extraction

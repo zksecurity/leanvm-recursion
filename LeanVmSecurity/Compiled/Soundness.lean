@@ -395,7 +395,24 @@ theorem framed_terminal_witness {prog : Semantics.Program} {input : Semantics.Pu
   finish ((Compose.framedWhirExtractor params path.1 out).extractWitness parts.2
     (cast (framed_terminal_witness params path.1 out parts.2).symm PUnit.unit))
 
-/-- Execute the suffix after cancelling the exact inverse outer carrier transports. -/
+/-- Return the fixed initial root selection without evaluating discarded suffix witnesses. -/
+@[noinline, nospecialize] def extractOriginalPrepared {Result : Type}
+    {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : Nat}
+    (params : Compose.Parameters prog input M p)
+    (path : (Compose.protocol params).tree.ExecutionPath) (finish : Whir.Table K M → Result) : Result :=
+  let parts := Compose.executionParts params path
+  let out := (Compose.outerMaps params.stack input).output parts.1
+  Pcs.selectInitialPreparedWith (algebraMap K E) params.schedule params.decoder path.1
+    (out.claims params.stack input) finish
+
+/-- Eliminating the ignored suffix preserves the exact compiled extractor on every path. -/
+@[csimp] theorem extractOriginalWith_code : @extractOriginalWith = @extractOriginalPrepared := by
+  funext Result prog input M p params path finish
+  simp only [extractOriginalWith, extractOriginalPrepared, Compose.framedWhirExtractor,
+    ListLift.frame_extractWitness, Pcs.openingExtractor_extractWitness,
+    Pcs.selectInitialPreparedWith_eq]
+
+/-- Extract the original-path witness after cancelling inverse outer carrier transports. -/
 def extractOriginal {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : Nat}
     (params : Compose.Parameters prog input M p)
     (path : (Compose.protocol params).tree.ExecutionPath) : Whir.Table K M :=

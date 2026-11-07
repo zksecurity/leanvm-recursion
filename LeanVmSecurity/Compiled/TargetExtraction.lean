@@ -69,6 +69,20 @@ def targetImage {prog : Semantics.Program} {input : Semantics.PublicInput} {M p 
   Array.ofFn fun i : Fin (2 ^ (treeShapes params.schedule params.initialRowWords)[slot].1) =>
     targetLeaf params A predict slot c i.val
 
+/-- Materialize leaves after resolving the commitment shape and root once. -/
+@[noinline, nospecialize] def targetImagePrepared {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : Nat}
+    (params : Compose.Parameters prog input M p) {Coins : Type} (A : Coins → Proof params)
+    (predict : Commit.Digest → Op (List K) Commit.Digest)
+    (slot : Fin (treeShapes params.schedule params.initialRowWords).length) (c : Coins) : Array (List K) :=
+  let shape := (treeShapes params.schedule params.initialRowWords)[slot]
+  let cap := [(merkleAdversary params A slot c).1]
+  Array.ofFn fun i : Fin (2 ^ shape.1) =>
+    opPayload [] (predict (targetAt predict cap 0 (fun _ => false) ⟨shape.1, i.val, .leaf⟩))
+
+/-- Sharing the public shape and root preserves the original exact leaf image. -/
+@[csimp] theorem targetImage_code : @targetImage = @targetImagePrepared := by
+  rfl
+
 /-- Read a materialized image while preserving exact out-of-range traversal. -/
 @[macro_inline] def targetRead {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : Nat}
     (params : Compose.Parameters prog input M p) {Coins : Type} (A : Coins → Proof params)

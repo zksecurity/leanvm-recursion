@@ -129,6 +129,29 @@ def initialPermutation : {n : ℕ} → Whir.Schedule K n → (Fin n ≃ Fin n)
   | _, @Whir.Schedule.more _ tail lanes _ _ _ =>
       (finAddFlip (m := lanes) (n := tail)).trans (finCongr (Nat.add_comm tail lanes))
 
+/-- Materialize both directions of the initial coordinate permutation once. -/
+@[noinline, nospecialize] def initialPermutationPrepared {n : ℕ} (schedule : Whir.Schedule K n) :
+    Fin n ≃ Fin n :=
+  let perm : Fin n ≃ Fin n := match schedule with
+    | .last lanes tail _ _ =>
+      (finAddFlip (m := lanes) (n := tail)).trans (finCongr (Nat.add_comm tail lanes))
+    | @Whir.Schedule.more _ tail lanes _ _ _ =>
+      (finAddFlip (m := lanes) (n := tail)).trans (finCongr (Nat.add_comm tail lanes))
+  let forward := Vector.ofFn perm
+  let backward := Vector.ofFn perm.symm
+  { toFun := fun i => forward[i]
+    invFun := fun i => backward[i]
+    left_inv := by intro i; simp only [forward, backward, Fin.getElem_fin, Vector.getElem_ofFn, Fin.eta, Equiv.symm_apply_apply]
+    right_inv := by intro i; simp only [forward, backward, Fin.getElem_fin, Vector.getElem_ofFn, Fin.eta, Equiv.apply_symm_apply] }
+
+/-- Cached coordinate lookups preserve the exact initial permutation and its inverse. -/
+@[csimp] theorem initialPermutation_code : @initialPermutation = @initialPermutationPrepared := by
+  funext n schedule
+  apply Equiv.ext
+  intro i
+  cases schedule <;> simp only [initialPermutationPrepared, initialPermutation,
+    Equiv.coe_fn_mk, Fin.getElem_fin, Vector.getElem_ofFn, Fin.eta]
+
 /-- Batched physical claims evaluate at the rotated initial point after reindexing for WHIR. -/
 theorem initial_batch_rotation {n : ℕ} (schedule : Whir.Schedule K n)
     (claims : List (Whir.Claim E n)) (lam : E) (point : Fin n → E) :
