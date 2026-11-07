@@ -180,7 +180,9 @@ def profileWhirSetup {prog : Semantics.Program} {M p : Nat}
   let input ← IO.FS.readBinFile "tests/fixtures/wire/public_input.bin"
   let some body := parse setup bytes | throw (IO.userError "SET parse failed")
   let proof := compiled setup bytecode (statementInput input) body
-  let path := setup.presentation.openedPath proof.2.1 proof.2.2
+  let prepared := preparePath setup.presentation proof.2.1 proof.2.2 0
+  requireTrue "sample authentication" prepared.authenticated.get
+  let path := prepared.path
   let parts := Compose.splitPath (Compose.outerProtocol prog setup.layout p)
     (Whir.opening E setup.schedule) path.2
   let out := outerOutput prog setup.layout p parts.1
@@ -257,7 +259,9 @@ def sampleSetup {prog : Semantics.Program} {M p : Nat} (fast : FastSetup prog M 
   let input ← IO.FS.readBinFile "tests/fixtures/wire/public_input.bin"
   let some body := parse setup bytes | throw (IO.userError "SET parse failed")
   let proof := compiled setup bytecode (statementInput input) body
-  let path := setup.presentation.openedPath proof.2.1 proof.2.2
+  let prepared := preparePath setup.presentation proof.2.1 proof.2.2 0
+  requireTrue "sample authentication" prepared.authenticated.get
+  let path := prepared.path
   let parts := Compose.splitPath (Compose.outerProtocol prog setup.layout p)
     (Whir.opening E setup.schedule) path.2
   let out := outerOutput prog setup.layout p parts.1
@@ -295,7 +299,9 @@ def sampleWhirSetup {prog : Semantics.Program} {M p : Nat}
   let input ← IO.FS.readBinFile "tests/fixtures/wire/public_input.bin"
   let some body := parse setup bytes | throw (IO.userError "SET parse failed")
   let proof := compiled setup bytecode (statementInput input) body
-  let path := setup.presentation.openedPath proof.2.1 proof.2.2
+  let prepared := preparePath setup.presentation proof.2.1 proof.2.2 0
+  requireTrue "sample authentication" prepared.authenticated.get
+  let path := prepared.path
   let parts := Compose.splitPath (Compose.outerProtocol prog setup.layout p)
     (Whir.opening E setup.schedule) path.2
   let out := outerOutput prog setup.layout p parts.1

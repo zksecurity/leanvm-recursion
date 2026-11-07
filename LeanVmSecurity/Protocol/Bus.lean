@@ -156,6 +156,66 @@ theorem sumBlocksAt_eq (prog : Program) (l : Layout) (ζ : List E) (value : Sour
     · rw [zero, mul_zero]
     · rfl
 
+section WordBlocks
+set_option backward.isDefEq.respectTransparency false
+set_option smartUnfolding false
+open BF64
+
+/-- Evaluate a public aligned-block selector with one word factor per coordinate. -/
+def selectorWord (depth height offset : Nat) (point : List E) : WordExt3 :=
+  ∏ k : Fin (depth-height),
+    let x := WordExt3.ofField (point.getD (height+k.val) 0)
+    if (offset / 2^height).testBit k.val then x else 1-x
+/-- Convert an aligned-block selector at its public interface. -/
+def selectorWeightWord (depth height offset : Nat) (point : List E) : E :=
+  (selectorWord depth height offset point).toField
+/-- Boolean selector factors and their word product retain the full specification weight. -/
+theorem selectorWeightWord_eq (depth height offset : Nat) (point : List E) :
+    selectorWeightWord depth height offset point = selectorWeight depth height offset point := by
+  unfold selectorWeightWord selectorWord selectorWeight
+  change WordExt3.ringEquiv (∏ k : Fin (depth-height), _) = _
+  rw [map_prod]
+  apply Finset.prod_congr rfl
+  intro k _
+  dsimp only
+  split_ifs with bitSet
+  · simp only [bit, bitSet, ite_true, eqFactor, sub_self, mul_zero, zero_add, mul_one]
+    exact WordExt3.toField_ofField _
+  · simp only [bit, bitSet, Bool.false_eq_true, ite_false, eqFactor, sub_zero, mul_one, mul_zero, add_zero]
+    rw [map_sub, map_one]
+    change 1-WordExt3.toField (WordExt3.ofField _) = _
+    rw [WordExt3.toField_ofField]
+/-- Accumulate aligned source contributions in the word extension. -/
+def sumBlocksWord (depth : Nat) (prog : Semantics.Program) (layout : Layout) (point : List E)
+    (value : Source → E) : List Source → Nat → WordExt3
+  | [], _ => 0
+  | source :: rest, offset =>
+    let height := source.height layout prog
+    let term := value source
+    (if term = 0 then 0 else selectorWord depth height offset point * WordExt3.ofField term) +
+      sumBlocksWord depth prog layout point value rest (offset + 2^height)
+/-- Word block accumulation equals every aligned public source sum. -/
+theorem sumBlocksWord_eq (depth : Nat) (prog : Semantics.Program) (layout : Layout) (point : List E)
+    (value : Source → E) (sources : List Source) (offset : Nat) :
+    (sumBlocksWord depth prog layout point value sources offset).toField =
+      sumBlocksAt depth prog layout point value sources offset := by
+  induction sources generalizing offset with
+  | nil => rfl
+  | cons source rest ih =>
+    simp only [sumBlocksWord.eq_2, sumBlocksAt.eq_2]
+    change WordExt3.ringEquiv (_ + _) = _
+    rw [map_add]
+    change WordExt3.toField _ + WordExt3.toField _ = _
+    rw [ih]
+    congr 1
+    split_ifs with zero
+    · rfl
+    · change WordExt3.ringEquiv (_ * _) = _
+      rw [map_mul]
+      change selectorWeightWord depth _ offset point * WordExt3.toField (WordExt3.ofField _) = _
+      rw [selectorWeightWord_eq, WordExt3.toField_ofField]
+end WordBlocks
+
 /-- Prepare the fixed bus depth before evaluating its source blocks. -/
 def sumBlocksFast (prog : Program) (l : Layout) (ζ : List E) (value : Source → E)
     (sources : List Source) (offset : Nat) : E :=
@@ -165,6 +225,17 @@ def sumBlocksFast (prog : Program) (l : Layout) (ζ : List E) (value : Source �
 @[csimp] theorem sumBlocks_code : sumBlocks = sumBlocksFast := by
   funext prog l ζ value sources offset
   exact (sumBlocksAt_eq prog l ζ value sources offset).symm
+
+/-- Retain all aligned-block products and the accumulator in the word extension. -/
+def sumBlocksNative (prog : Program) (l : Layout) (point : List E)
+    (value : Source → E) (sources : List Source) (offset : Nat) : E :=
+  (sumBlocksWord (l.busDepth prog) prog l point value sources offset).toField
+
+set_option backward.isDefEq.respectTransparency false in
+/-- Compiled block sums preserve every source contribution and public selector. -/
+@[csimp] theorem sumBlocks_word : sumBlocksFast = sumBlocksNative := by
+  funext prog l point value sources offset
+  exact (sumBlocksWord_eq (l.busDepth prog) prog l point value sources offset).symm
 
 /-- The contribution of one table to one side, at supplied column evaluations. -/
 def tableForm (prog : Program) (l : Layout) (α : Fin 4 → E) (β : E) (ζ : List E)

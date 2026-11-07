@@ -659,3 +659,39 @@ GKR instructions fall by 16.9% on both fixtures; honest whole-verifier instructi
 | Fibonacci / bad GKR root | 346,324,582 | 2,729,136 | 126.90× | 35.044 | 0.328 |
 
 WHIR instructions fall by 5.9% for SET and 5.8% for Fibonacci; honest whole-verifier instructions fall by 1.3% and 1.1%. Diagnostic load was `[4.3291015625, 5.705078125, 5.251953125]` before SET and `[5.29443359375, 5.8642578125, 5.30908203125]` after the WHIR subprofile; full-profile peak RSS was 70,400 / 75,648 KiB. Raw evidence is retained under `indexed-opened-leaves`. Both byte-identity and malformed-proof regressions, the full test suite, axiom audit and ratcheted instruction gate pass. The approximately 5× target remains unmet.
+
+## Word block selectors and source sums
+
+`selectorWeightWord_eq` proves that one Boolean-selected word factor per coordinate equals the specification's equality factor. `sumBlocksWord_eq` proves exact equality of every aligned source sum, preserving the zero-term branch. Products and the running sum retain the word extension until the public result. The standalone WHIR and sampling workloads construct the same prepared path as the native verifier and authenticate it before measuring arithmetic.
+
+| Diagnostic phase | SET instructions | Fibonacci instructions | SET ms | Fibonacci ms |
+| --- | ---: | ---: | ---: | ---: |
+| parse | 92,145,717 | 131,385,474 | 12.766 | 14.586 |
+| replay-and-grinding | 146,363,026 | 212,457,269 | 15.613 | 31.965 |
+| opened-path | 7,797,797 | 12,868,350 | 0.962 | 1.632 |
+| merkle | 174,218,280 | 180,621,654 | 15.589 | 16.986 |
+| outer | 126,805,813 | 290,056,553 | 12.858 | 29.865 |
+| gkr | 264,874,939 | 265,612,842 | 28.304 | 23.558 |
+| claim-ring-weight | 13,543,355 | 14,466,049 | 1.873 | 2.035 |
+| claim-ring-target | 26,303,994 | 26,248,920 | 2.464 | 2.373 |
+| claim-physical | 11,426,728 | 11,868,657 | 1.335 | 1.310 |
+| claim-word | 235,814 | 300,909 | 0.104 | 0.103 |
+| whir | 298,199,089 | 301,056,275 | 33.889 | 35.000 |
+
+| Fixture / decision | Lean instructions | Rust instructions | Ratio | Lean ms | Rust ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| SET / honest | 1,212,006,203 | 146,983,030 | 8.25× | 138.353 | 12.216 |
+| SET / bad Merkle sibling | 1,205,822,148 | 124,644,855 | 9.67× | 125.569 | 9.684 |
+| SET / bad GKR root | 240,918,475 | 2,662,898 | 90.47× | 59.518 | 0.390 |
+| Fibonacci / honest | 1,498,727,930 | 153,471,616 | 9.77× | 151.265 | 12.889 |
+| Fibonacci / bad Merkle sibling | 1,492,007,329 | 130,989,926 | 11.39× | 153.221 | 10.467 |
+| Fibonacci / bad GKR root | 346,303,529 | 2,729,148 | 126.89× | 37.895 | 0.479 |
+
+| Outer subphase | SET instructions | Fibonacci instructions |
+| --- | ---: | ---: |
+| bus-rounds | 5,503,886 | 6,523,917 |
+| bus-public | 57,169,990 | 158,881,947 |
+| table | 53,097,260 | 110,709,600 |
+| gkr-transcript | 1,099,000 | 1,100,714 |
+
+Outer instructions fall by 42.6% for SET and 22.0% for Fibonacci; honest whole-verifier instructions fall by 7.2% and 5.2%. Diagnostic load was `[7.57177734375, 7.55712890625, 6.697265625]` before SET and `[7.3642578125, 7.5126953125, 6.697265625]` after the WHIR subprofile; full-profile peak RSS was 70,016 / 77,184 KiB. Raw evidence is retained under `word-block-sums`. Both byte-identity and malformed-proof regressions, the full test suite, axiom audit and ratcheted instruction gate pass. The approximately 5× target remains unmet.
