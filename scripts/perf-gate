@@ -1,0 +1,262 @@
+#!/usr/bin/env python3
+"""The performance gate: user-space instruction counts of single-threaded runs of every hot path.
+
+`scripts/perf-gate` builds `verifierBench`, runs each workload of `WORKLOADS` once on one thread
+(`verifierBench gate WORKLOAD DIR`, `LEAN_NUM_THREADS=1`) and reads the run's `instructions:u` and
+`cycles:u` counters at every phase mark the workload writes to the FIFOs in `DIR`. It compares each
+phase's instructions with `bench/perf-baseline.json` and fails if one exceeds its baseline by more
+than the entry's tolerance, or falls below it by more than `RATCHET` or the tolerance, whichever
+is larger: a win is locked in by updating the baseline. Cycles and wall time are reported, not gated: they depend on the host's
+load.
+
+`scripts/perf-gate --update` runs the suite `UPDATE_RUNS` times and rewrites the baseline: per
+entry the median instructions, the largest relative deviation from it (`variation`) and the
+tolerance `max(TOLERANCE, 4 · variation)`.
+"""
+
+import ctypes
+import fcntl
+import json
+import os
+import platform
+import select
+import struct
+import subprocess
+import sys
+import tempfile
+import time
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+BENCH = os.path.join(ROOT, ".lake", "build", "bin", "verifierBench")
+BASELINE = os.path.join(ROOT, "bench", "perf-baseline.json")
+WORKLOADS = ["verifier", "verifier-fibonacci"]
+TOLERANCE = 0.005
+RATCHET = 0.02
+UPDATE_RUNS = 3
+LAST_RSS = {}
+
+PERF_TYPE_HARDWARE = 0
+PERF_COUNT_HW_CPU_CYCLES = 0
+PERF_COUNT_HW_INSTRUCTIONS = 1
+SYS_PERF_EVENT_OPEN = 298  # x86_64
+PERF_FLAG_FD_CLOEXEC = 8
+# disabled, inherit, exclude_kernel, exclude_hv, enable_on_exec
+ATTR_FLAGS = (1 << 0) | (1 << 1) | (1 << 5) | (1 << 6) | (1 << 12)
+# PERF_FORMAT_TOTAL_TIME_ENABLED | PERF_FORMAT_TOTAL_TIME_RUNNING
+READ_FORMAT = 1 | 2
+
+libc = ctypes.CDLL(None, use_errno=True)
+
+
+def counter(pid, config):
+    """A user-space hardware counter on `pid` and the threads it creates, from its next exec."""
+    attr = ctypes.create_string_buffer(128)
+    struct.pack_into("IIQ", attr, 0, PERF_TYPE_HARDWARE, 128, config)
+    struct.pack_into("QQ", attr, 32, READ_FORMAT, ATTR_FLAGS)
+    fd = libc.syscall(SYS_PERF_EVENT_OPEN, attr, pid, -1, -1, PERF_FLAG_FD_CLOEXEC)
+    if fd < 0:
+        err = ctypes.get_errno()
+        sys.exit(f"perf_event_open: {os.strerror(err)}")
+    return fd
+
+
+def read_counter(fd):
+    value, enabled, running = struct.unpack("QQQ", os.read(fd, 24))
+    if enabled != running:
+        sys.exit("perf-gate: the hardware counters were multiplexed; rerun on a host without "
+                 "system-wide perf sessions")
+    return value
+
+
+def run_workload(workload):
+    """Per phase of `workload`: instructions, cycles and nanoseconds, summed over its marks."""
+    print(f"{workload}: load before {os.getloadavg()}", file=sys.stderr, flush=True)
+    with tempfile.TemporaryDirectory(prefix="verifier-perf-", dir=os.path.join(ROOT, ".lake")) as d:
+        ctl, ack = os.path.join(d, "ctl"), os.path.join(d, "ack")
+        os.mkfifo(ctl)
+        os.mkfifo(ack)
+        log_path = os.path.join(d, "log")
+        log = open(log_path, "wb")
+        go_r, go_w = os.pipe()
+        pid = os.fork()
+        if pid == 0:
+            os.close(go_w)
+            os.read(go_r, 1)
+            os.dup2(log.fileno(), 1)
+            os.dup2(log.fileno(), 2)
+            env = dict(os.environ, LEAN_NUM_THREADS="1")
+            os.execve(BENCH, [BENCH, "gate", workload, d], env)
+        os.close(go_r)
+        log.close()
+        descriptors, status = [], None
+        try:
+            ins_fd = counter(pid, PERF_COUNT_HW_INSTRUCTIONS)
+            descriptors.append(ins_fd)
+            cyc_fd = counter(pid, PERF_COUNT_HW_CPU_CYCLES)
+            descriptors.append(cyc_fd)
+            ctl_fd = os.open(ctl, os.O_RDONLY | os.O_NONBLOCK)
+            descriptors.append(ctl_fd)
+            ack_fd = os.open(ack, os.O_RDWR)
+            descriptors.append(ack_fd)
+            os.write(go_w, b"x")
+            os.close(go_w)
+            go_w = None
+            phases, start, buf = {}, None, b""
+            while status is None:
+                ready, _, _ = select.select([ctl_fd], [], [], 0.2)
+                chunk = os.read(ctl_fd, 4096) if ready else b""
+                if not chunk:
+                    done, st, usage = os.wait4(pid, os.WNOHANG)
+                    if done:
+                        status = st
+                        LAST_RSS[workload] = usage.ru_maxrss
+                    elif ready:
+                        time.sleep(0.01)
+                    continue
+                buf += chunk
+                while b"\n" in buf:
+                    line, buf = buf.split(b"\n", 1)
+                    now = (read_counter(ins_fd), read_counter(cyc_fd), time.monotonic_ns())
+                    msg = line.decode()
+                    if msg == "begin":
+                        start = now
+                    elif msg.startswith("end ") and start is not None:
+                        acc = phases.setdefault(msg[4:], [0, 0, 0])
+                        for k in range(3):
+                            acc[k] += now[k] - start[k]
+                        print(f"  {workload}/{msg[4:]}: {acc[0]:,} instructions, "
+                              f"{acc[1]:,} cycles, {acc[2] / 1e6:.3f} ms", file=sys.stderr, flush=True)
+                        start = None
+                    else:
+                        sys.exit(f"perf-gate: unexpected mark {msg!r} from {workload}")
+                    os.write(ack_fd, b"ok\n")
+            if not os.WIFEXITED(status) or os.WEXITSTATUS(status) != 0:
+                sys.stderr.write(open(log_path).read())
+                sys.exit(f"perf-gate: workload {workload} failed")
+        finally:
+            if go_w is not None:
+                os.close(go_w)
+            for fd in descriptors:
+                os.close(fd)
+            if status is None:
+                try:
+                    os.kill(pid, 9)
+                except ProcessLookupError:
+                    pass
+                try:
+                    os.waitpid(pid, 0)
+                except ChildProcessError:
+                    pass
+    print(f"{workload}: load after {os.getloadavg()}, peak RSS {LAST_RSS[workload]:,} KiB",
+          file=sys.stderr, flush=True)
+    return {f"{workload}/{label}": v for label, v in phases.items()}
+
+
+def run_suite():
+    results = {}
+    for w in WORKLOADS:
+        t = time.monotonic()
+        results.update(run_workload(w))
+        print(f"  {w}: {time.monotonic() - t:.1f} s", file=sys.stderr)
+    return results
+
+
+def build():
+    cmd = ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=12G",
+           "-p", "MemorySwapMax=0", "--", "lake", "build", "verifierBench"]
+    # Lake runs git in the dependencies' checkouts: the repository variables a git hook exports
+    # would point those commands at this repository.
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    r = subprocess.run(cmd, cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    if r.returncode != 0:
+        sys.stderr.write(r.stdout.decode()[-20000:])
+        sys.exit("perf-gate: building verifierBench failed")
+
+
+def update():
+    runs = []
+    for k in range(UPDATE_RUNS):
+        print(f"run {k + 1} of {UPDATE_RUNS}", file=sys.stderr)
+        runs.append(run_suite())
+    entries = {}
+    for key in runs[0]:
+        counts = sorted(r[key][0] for r in runs)
+        med = counts[len(counts) // 2]
+        variation = max(abs(c - med) for c in counts) / med
+        entries[key] = {
+            "instructions": med,
+            "variation": round(variation, 6),
+            "tolerance": round(max(TOLERANCE, 4 * variation), 4),
+        }
+    with open(BASELINE, "w") as f:
+        json.dump({
+            "about": "User-space instructions per workload phase of scripts/perf-gate, single "
+                     "threaded: the median of " + str(UPDATE_RUNS) + " runs, the largest relative "
+                     "deviation from it (variation) and the allowed relative increase "
+                     "(tolerance). Rewritten by scripts/perf-gate --update.",
+            "entries": entries,
+        }, f, indent=2)
+        f.write("\n")
+    print(f"wrote {os.path.relpath(BASELINE, ROOT)}: {len(entries)} entries", file=sys.stderr)
+
+
+def gate():
+    with open(BASELINE) as f:
+        entries = json.load(f)["entries"]
+    results = run_suite()
+    failures = []
+    print(f"{'entry':40} {'instructions':>15} {'baseline':>15} {'change':>8} {'cycles':>15} "
+          f"{'wall ms':>9}")
+    for key, (ins, cyc, ns) in results.items():
+        base = entries.get(key)
+        if base is None:
+            failures.append(f"{key}: not in the baseline")
+            print(f"{key:40} {ins:15,} {'-':>15} {'new':>8} {cyc:15,} {ns / 1e6:9.1f}")
+            continue
+        change = ins / base["instructions"] - 1
+        mark = ""
+        if change > base["tolerance"]:
+            failures.append(f"{key}: {change:+.2%} instructions, tolerance "
+                            f"{base['tolerance']:.2%}")
+            mark = " REGRESSED"
+        elif change < -max(RATCHET, base["tolerance"]):
+            failures.append(f"{key}: {change:+.2%} instructions, an improvement beyond "
+                            f"{max(RATCHET, base['tolerance']):.0%} to record in the baseline")
+            mark = " IMPROVED"
+        print(f"{key:40} {ins:15,} {base['instructions']:15,} {change:+8.2%} {cyc:15,} "
+              f"{ns / 1e6:9.1f}{mark}")
+    for key in entries:
+        if key not in results:
+            failures.append(f"{key}: in the baseline, not measured")
+    if failures:
+        print("\nperf-gate FAILED:\n  " + "\n  ".join(failures))
+        print("An intended change of these counts is a baseline update (scripts/perf-gate "
+              "--update) in the same push, with the reason in the commit message.")
+        sys.exit(1)
+    print("\nperf-gate passed")
+
+
+def locked_main():
+    if platform.machine() != "x86_64":
+        sys.exit("perf-gate: x86_64 only")
+    args = sys.argv[1:]
+    if args not in ([], ["--update"], ["--profile"], ["--profile-fibonacci"]):
+        sys.exit("usage: scripts/perf-gate [--update|--profile|--profile-fibonacci]")
+    build()
+    if args in (["--profile"], ["--profile-fibonacci"]):
+        print(json.dumps(run_workload(args[0][2:]), indent=2))
+    elif args == ["--update"]:
+        update()
+    else:
+        gate()
+
+
+def main():
+    """Serialize this checkout's measurements and baseline updates."""
+    with open(os.path.join(ROOT, ".lake", "verifier-perf.lock"), "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        locked_main()
+
+
+if __name__ == "__main__":
+    main()

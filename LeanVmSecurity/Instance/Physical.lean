@@ -127,10 +127,11 @@ theorem pieces_descending (prog : Program) (layout : Layout) :
   · exact le_rfl
 
 /-- The aligned, largest-first physical block layout of specification §4. -/
-def blocks (prog : Program) (layout : Layout) : Algebra.Blocks where
-  n := (pieces prog layout).length
-  size i := ((pieceEquiv prog layout) i).height prog layout
-  descending := pieces_descending prog layout
+def blocks (prog : Program) (layout : Layout) : Algebra.Blocks :=
+  let ordered := pieces prog layout
+  { n := ordered.length
+    size i := ordered[i].height prog layout
+    descending := pieces_descending prog layout }
 
 /-- Index of a named piece in the aligned layout. -/
 def pieceIndex (prog : Program) (layout : Layout) (piece : Piece) :

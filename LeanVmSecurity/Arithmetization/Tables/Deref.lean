@@ -111,8 +111,8 @@ def DerefSpec (r : DerefRow K) (next : Regs K) (data : ProverData K) : Prop :=
 
 set_option maxHeartbeats 800000 in
 /-- The `DEREF` table (specification §7.4; `tables.rs:586-682`): state step, bytecode read of
-`(DRF, o₁, o₂, o₃, f_pc, f_fp, 0, 0, 0, 0, 0)`, the pointer read `(p, 0, 0)` at `fp·o₁`, the local read
-at `fp·o₃`, and the target read at `p·o₂` carrying the flag-selected source. Returns the
+`(DRF, o₁, o₂, o₃, f_pc, f_fp, 0, 0, 0, 0, 0)`, the pointer read `(p, 0, 0)` at `fp·o₁`, the target read at `p·o₂`,
+and the local read at `fp·o₃`, in that order. Returns the
 pushed successor `(g·pc, fp)`. -/
 def derefTable : GeneralFormalCircuit K DerefRow Regs where
   main r := do
@@ -121,10 +121,10 @@ def derefTable : GeneralFormalCircuit K DerefRow Regs where
     let fbar : Expression K := 1 + r.fpc + r.ffp
     instructionStep r.pc r.fp r.rbc next .deref #v[r.o1, r.o2, r.o3, r.fpc, r.ffp, 0, 0, 0, 0, 0]
     memRead (r.fp * r.o1) r.r1 #v[r.p, 0, 0]
-    memRead (r.fp * r.o3) r.r3 r.v3
     memRead (r.p * r.o2) r.r2
       #v[fbar * r.v3[0] + r.fpc * (Expression.const (g ^ 2) * r.pc) + r.ffp * r.fp,
          fbar * r.v3[1], fbar * r.v3[2]]
+    memRead (r.fp * r.o3) r.r3 r.v3
     pure next
   channelsWithRequirements := [StatePush.toRaw, MemPush.toRaw, BytecodePush.toRaw]
   requirementsChannelsLawful input offset := by
@@ -136,7 +136,7 @@ def derefTable : GeneralFormalCircuit K DerefRow Regs where
   soundness := by
     circuit_proof_start [StatePull, StatePush, MemPull, MemPush, BytecodePull, BytecodePush,
       instructionStep, memRead, bytecodeRead]
-    obtain ⟨⟨ins, hdec⟩, h1, h3, h2⟩ := h_holds
+    obtain ⟨⟨ins, hdec⟩, h1, h2, h3⟩ := h_holds
     obtain ⟨_, _, _, _, _, _, _, _, hv3, _, _, _, _⟩ := h_input
     subst hv3
 
@@ -158,7 +158,7 @@ def derefTable : GeneralFormalCircuit K DerefRow Regs where
     obtain ⟨h4, h5⟩ := Prod.ext_iff.mp hflags
     subst h4 h5
     rw [← storeCoords_eval] at h2
-    exact ⟨⟨_, decode_entry (.deref _ _ _ mode)⟩, h1, h3, h2⟩
+    exact ⟨⟨_, decode_entry (.deref _ _ _ mode)⟩, h1, h2, h3⟩
 
 /-- The row of an execution of `DEREF o₁ o₂ o₃ mode` from `(pc, fp)` over the image `mem`: the
 registers, the operands, the mode's flags, the pointer's low limb and the local word read back

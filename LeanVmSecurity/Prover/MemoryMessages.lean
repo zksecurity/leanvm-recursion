@@ -51,7 +51,7 @@ theorem CountedStep.Valid.expectedMemory {prog : Program} (record : CountedStep 
 
 set_option maxRecDepth 4096 in
 set_option maxHeartbeats 1600000 in
-/-- Non-Keccak generated rows pull the exact instruction accesses, with only DEREF's table reordering. -/
+/-- Non-Keccak generated rows pull the exact instruction accesses in execution order. -/
 theorem Step.memory_pull_nonkeccak (memory : Memory) (data : ProverData K) (step : Step)
     (shape : step.counts.size = instructionArity step.instruction)
     (notKeccak : step.instruction.opcode ≠ .keccak) (next : Regs K)
@@ -88,7 +88,7 @@ theorem Step.memory_pull_nonkeccak (memory : Memory) (data : ProverData K) (step
   case deref =>
     rw [exec.2.1, limbs_derefSource]
     simp only [limbs, exec.1.1, exec.1.2]
-    exact (List.Perm.swap _ _ []).cons _
+    rfl
   case jump =>
     simp only [limbs, exec.1.1.1, exec.1.1.2, exec.1.2.1.1, exec.1.2.1.2,
       exec.1.2.2.1, exec.1.2.2.2]
