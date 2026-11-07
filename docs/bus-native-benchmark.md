@@ -433,3 +433,18 @@ The quartic row kernel uses general extension multiplication directly, avoiding 
 | N=50,000 | Prove bus | 14,098,814,765 | 556,393,854 | 25.34× |
 | N=50,000 | Bus GKR | 8,466,672,311 | 279,542,433 | 30.29× |
 | N=50,000 | Prove constraints | 2,670,084,243 | 124,254,114 | 21.49× |
+
+## Prepared equality-table challenges
+
+Equality-table halves of at least 4,096 entries share one prepared challenge map; smaller halves use scalar multiplication. `equalityStepPrepared_eq` proves complete array equality with the reference step. The [single-worker report](../bench/bus-prepared-equality.json) retains three interleaved repetitions with complete fixture bytes. The [marked N=50,000 replay](../bench/bus-profile-prepared-equality.json) checks every replay against Rust and records every requested kernel and each individual table summand round.
+
+| Workload | Span | Lean instructions | Rust instructions | Ratio |
+| --- | --- | ---: | ---: | ---: |
+| N=1,000 | Prove bus | 2,915,964,977 | 94,159,512 | 30.97× |
+| N=1,000 | Bus GKR | 1,971,773,738 | 50,691,287 | 38.90× |
+| N=1,000 | Prove constraints | 204,062,641 | 8,222,016 | 24.82× |
+| N=50,000 | Prove bus | 13,787,636,234 | 556,367,815 | 24.78× |
+| N=50,000 | Bus GKR | 8,345,159,450 | 279,538,504 | 29.85× |
+| N=50,000 | Prove constraints | 2,627,280,156 | 124,271,244 | 21.14× |
+
+The GKR equality kernel uses 192,369,772 instructions, down from 312,793,642 in the shared-equality replay; the table equality kernel uses 74,136,599, down from 116,852,729. The remaining dominant messages cost 5,539,165,406 instructions in GKR and 805,224,363 in table summands. Fingerprint evaluation and table joining also remain material. The five-times instruction target is unmet.

@@ -42,6 +42,27 @@ theorem equalityStep_eq (table : Array Scalar) (r : Scalar) :
     simp only [add, mul, BF64.WordExt3.toField_add, BF64.WordExt3.toField_mul, one_toField]
     ring
 
+/-- Large equality-table halves share the challenge's prepared multiplication maps. -/
+def equalityStepPrepared (table : Array Scalar) (r : Scalar) : Array Scalar :=
+  let high := if table.size < 4096 then table.map fun w => mul w r
+    else table.map (CompStark.Sumcheck.prepare r).mul
+  (table.zipWith add high) ++ high
+
+/-- Shared challenge preparation preserves the entire equality-table extension. -/
+theorem equalityStepPrepared_eq (table : Array Scalar) (r : Scalar) :
+    equalityStepPrepared table r = equalityStep table r := by
+  have product : (CompStark.Sumcheck.prepare r).mul = fun w => mul w r := by
+    funext w
+    apply BF64.WordExt3.toField_injective
+    rw [CompStark.Sumcheck.toField_prepared_mul, mul, BF64.WordExt3.toField_mul]
+    exact mul_comm _ _
+  simp only [equalityStepPrepared, product, ite_self, equalityStep]
+
+/-- Native equality-table extensions prepare maps once for each sufficiently large shared challenge. -/
+@[csimp] theorem equalityStep_code : @equalityStep = @equalityStepPrepared := by
+  funext table r
+  exact (equalityStepPrepared_eq table r).symm
+
 /-- Build the complete equality table while sharing each pair's scalar product. -/
 def equalityTableShared (point : Array Scalar) : Array Scalar := point.foldl equalityStep #[one]
 
