@@ -129,6 +129,54 @@ def sourceForm (weights : Array Scalar) (beta : Scalar) : Source → Form
   | [c] => v c
   | c :: cs => BF64.Word.mulMasked (v c) (baseMonomial v cs)
 
+/-- Boolean selector factors short-circuit a base-row monomial before general word multiplication. -/
+@[specialize] def baseMonomialFast (v : Nat → BF64.Word) : List Nat → BF64.Word
+  | [] => ⟨1⟩
+  | [c] => v c
+  | c :: cs =>
+    let a := v c
+    if a.val = 0 then ⟨0⟩
+    else
+      let b := baseMonomialFast v cs
+      if a.val = 1 then b
+      else if b.val = 0 then ⟨0⟩
+      else if b.val = 1 then a
+      else BF64.Word.mulMasked a b
+
+/-- Selector dispatch preserves the complete base monomial. -/
+theorem baseMonomialFast_eq (v : Nat → BF64.Word) (columns : List Nat) :
+    baseMonomialFast v columns = baseMonomial v columns := by
+  induction columns with
+  | nil => rfl
+  | cons c cs ih =>
+    cases cs with
+    | nil => rfl
+    | cons d ds =>
+      simp only [baseMonomialFast, ih, baseMonomial]
+      split_ifs with ha ha hb hb
+      all_goals
+        apply BF64.Word.toField_injective
+        rw [BF64.Word.toField_mulMasked]
+      · have h : v c = ⟨0⟩ := by simpa only using congrArg BF64.Word.mk ha
+        rw [h]
+        exact (zero_mul _).symm
+      · have h : v c = ⟨1⟩ := by simpa only using congrArg BF64.Word.mk ha
+        rw [h]
+        exact (one_mul _).symm
+      · have h : baseMonomial v (d :: ds) = ⟨0⟩ := by
+          simpa only using congrArg BF64.Word.mk hb
+        rw [h]
+        exact (mul_zero _).symm
+      · have h : baseMonomial v (d :: ds) = ⟨1⟩ := by
+          simpa only using congrArg BF64.Word.mk hb
+        rw [h]
+        exact (mul_one _).symm
+
+/-- Native base-row monomials use the certified Boolean-selector dispatch. -/
+@[csimp] theorem baseMonomial_code : @baseMonomial = @baseMonomialFast := by
+  funext v columns
+  exact (baseMonomialFast_eq v columns).symm
+
 /-- Evaluate a form directly on a base-field row. -/
 def evalBase (terms : Form) (v : Nat → BF64.Word) : Scalar :=
   match terms with

@@ -534,3 +534,16 @@ The [N=50,000 replay](../bench/bus-profile-equal-fold.json) measures each reques
 | Table folds | 171,061,965 |
 | Terminal openings | 384,099,198 |
 | Xi batching | 9,596,489 |
+
+## Selector factors inside base-row monomials
+
+`baseMonomialFast_eq` proves that zero-selector short-circuiting and unit-factor dispatch preserve every complete base-row monomial. The [single-worker comparison](../bench/bus-selector-monomials.json) retains three interleaved repetitions and complete SET/N=1,000/N=50,000 Rust byte checks. Bus instructions fall 1.2% at N=1,000 and 5.8% at N=50,000 relative to the zero-slope-fold report. GKR and constraint counts are unchanged within variation.
+
+| Workload | Span | Lean instructions | Rust instructions | Ratio |
+| --- | --- | ---: | ---: | ---: |
+| N=1,000 | Prove bus | 2,492,428,636 | 94,190,114 | 26.46× |
+| N=1,000 | Bus GKR | 1,882,737,938 | 50,675,416 | 37.15× |
+| N=1,000 | Prove constraints | 144,706,657 | 8,222,344 | 17.60× |
+| N=50,000 | Prove bus | 11,984,896,912 | 556,415,351 | 21.54× |
+| N=50,000 | Bus GKR | 8,007,750,167 | 279,574,545 | 28.64× |
+| N=50,000 | Prove constraints | 2,196,702,142 | 124,261,430 | 17.68× |
