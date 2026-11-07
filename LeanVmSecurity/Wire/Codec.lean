@@ -148,6 +148,58 @@ def word : Codec K UInt8 := (bytes 8).refine
       Nat.mul_zero, List.getElem_cons_zero, Semantics.wordLane_laneWord] using
         congrArg (fun v => some (Semantics.wordLane v)) read)
 
+/-- Read a complete little-endian field word directly from eight list cells. -/
+def readWordDirect : List UInt8 → Option (K × List UInt8)
+  | b0 :: b1 :: b2 :: b3 :: b4 :: b5 :: b6 :: b7 :: rest =>
+    let w0 := (0 : UInt64) ||| (b0.toUInt64 <<< 0)
+    let w1 := w0 ||| (b1.toUInt64 <<< 8)
+    let w2 := w1 ||| (b2.toUInt64 <<< 16)
+    let w3 := w2 ||| (b3.toUInt64 <<< 24)
+    let w4 := w3 ||| (b4.toUInt64 <<< 32)
+    let w5 := w4 ||| (b5.toUInt64 <<< 40)
+    let w6 := w5 ||| (b6.toUInt64 <<< 48)
+    let w7 := w6 ||| (b7.toUInt64 <<< 56)
+    some (Semantics.wordLane w7, rest)
+  | _ => none
+/-- Direct word reading preserves all short-input failures and the unread suffix. -/
+theorem readWordDirect_eq (input : List UInt8) : readWordDirect input = word.read input := by
+  rcases input with _ | ⟨b0, input⟩
+  · rfl
+  rcases input with _ | ⟨b1, input⟩
+  · rfl
+  rcases input with _ | ⟨b2, input⟩
+  · rfl
+  rcases input with _ | ⟨b3, input⟩
+  · rfl
+  rcases input with _ | ⟨b4, input⟩
+  · rfl
+  rcases input with _ | ⟨b5, input⟩
+  · rfl
+  rcases input with _ | ⟨b6, input⟩
+  · rfl
+  rcases input with _ | ⟨b7, input⟩
+  · rfl
+  simp only [word, Codec.refine, bytes, List.take_succ_cons, List.take_zero,
+    List.length_cons, List.length_nil, ↓reduceDIte, List.drop_succ_cons, List.drop_zero,
+    Option.bind_some, Option.map_some]
+  simp only [readWordDirect, Commit.readWord, show List.range 8 = [0,1,2,3,4,5,6,7] from rfl,
+    List.foldl_cons, List.foldl_nil]
+  rfl
+
+/-- The native word codec keeps canonical serialization and directly decodes eight cells. -/
+def wordDirect : Codec K UInt8 where
+  write := word.write
+  read := readWordDirect
+  read_write value rest := by
+    rw [readWordDirect_eq]
+    exact word.read_write value rest
+
+/-- Every native word parse preserves the exact specification codec. -/
+@[csimp] theorem word_direct : word = wordDirect := by
+  have equal : readWordDirect = word.read := funext readWordDirect_eq
+  unfold wordDirect
+  simp only [equal]
+
 /-- The three-limb production scalar codec; every 192-bit pattern is a field element. -/
 def scalar : Codec E UInt8 := ((word.prod word).prod word).map
   { toFun := fun value => E.ofLimbs value.1.1 value.1.2 value.2

@@ -535,3 +535,32 @@ The kernel-certified `replayChecked` reconstructs verifier challenges and valida
 | whir | 316,982,845 | 319,832,422 | 33.937 | 34.329 |
 
 Honest instructions fall by 6.7% for SET and 7.5% for Fibonacci. Corrupted-root rejection also benefits from the shared traversal. Both byte-identity and malformed-proof regressions, the full test suite, axiom audit and ratcheted instruction gate pass. Diagnostic loads were `[7.8583984375, 7.87451171875, 7.302734375]` before SET and `[7.70947265625, 7.84326171875, 7.29541015625]` after Fibonacci; peak RSS was 77,092 / 85,040 KiB. Raw evidence is retained under `checked-replay`. The approximately 5× target remains unmet.
+
+## Direct little-endian word decoding
+
+`readWordDirect_eq` proves exact equality to the specification reader on arbitrary byte lists, including all short-input failures and the unread suffix. The compiled codec reads eight list cells without allocating a temporary byte vector. Canonical serialization is unchanged.
+
+| Fixture / decision | Lean instructions | Rust instructions | Ratio | Lean ms | Rust ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| SET / honest | 1,413,552,238 | 146,983,040 | 9.62× | 136.195 | 11.856 |
+| SET / bad Merkle sibling | 1,408,042,898 | 124,644,875 | 11.30× | 134.847 | 9.416 |
+| SET / bad GKR root | 240,920,709 | 2,662,886 | 90.47× | 24.187 | 0.304 |
+| Fibonacci / honest | 1,690,898,800 | 153,471,589 | 11.02× | 164.189 | 12.430 |
+| Fibonacci / bad Merkle sibling | 1,683,754,934 | 130,989,930 | 12.85× | 163.563 | 9.801 |
+| Fibonacci / bad GKR root | 346,283,552 | 2,729,147 | 126.88× | 34.967 | 0.286 |
+
+| Diagnostic phase | SET instructions | Fibonacci instructions | SET ms | Fibonacci ms |
+| --- | ---: | ---: | ---: | ---: |
+| parse | 92,144,113 | 131,385,654 | 9.370 | 14.477 |
+| replay-and-grinding | 146,363,026 | 212,457,258 | 16.573 | 21.985 |
+| opened-path | 7,797,624 | 12,868,177 | 1.403 | 2.242 |
+| merkle | 174,218,297 | 180,621,561 | 23.235 | 24.100 |
+| outer | 256,097,491 | 409,808,778 | 26.159 | 42.966 |
+| gkr | 318,843,060 | 319,578,692 | 27.044 | 27.642 |
+| claim-ring-weight | 13,536,377 | 14,463,605 | 1.524 | 1.874 |
+| claim-ring-target | 26,303,756 | 26,248,931 | 2.418 | 2.441 |
+| claim-physical | 11,428,152 | 11,866,981 | 1.174 | 1.297 |
+| claim-word | 236,069 | 300,909 | 0.102 | 0.115 |
+| whir | 317,024,489 | 319,743,789 | 34.247 | 36.871 |
+
+Parsing uses 39.1% fewer instructions for SET and 31.6% fewer for Fibonacci. Honest whole-verifier instructions fall by 4.0% and 3.5%. Diagnostic loads were `[5.01513671875, 5.9970703125, 6.63232421875]` before SET and `[5.013671875, 5.98046875, 6.62353515625]` after Fibonacci; peak RSS was 76,960 / 81,544 KiB. Raw evidence is retained under `direct-word-codec`. Both byte-identity and malformed-proof regressions, the full test suite, axiom audit and ratcheted instruction gate pass. The approximately 5× target remains unmet.
