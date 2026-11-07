@@ -130,7 +130,30 @@ def quarticTail (a da b db c dc d dd : Scalar) : Vector Scalar 4 :=
   let c3 := add (add (mul (add l1 l2) (add r1 r2)) middle) c4
   #v[add (add (add (add atOne c0) c2) c3) c4, c2, c3, c4]
 
-/-- General extension products avoid repeated subfield dispatch inside a quartic row. -/
+/-- Multiplication by the cubic generator in the quartic interpolation basis. -/
+@[inline] def quarticShift (a : Scalar) : Scalar :=
+  ⟨a.c2, BF64.Word.add a.c0 a.c2, a.c1⟩
+
+/-- The quartic interpolation shift is the retained cubic generator's field action. -/
+theorem quarticShift_toField (a : Scalar) :
+    (quarticShift a).toField = BF64.ext3Gen * a.toField := by
+  let y : Scalar := ⟨⟨0⟩, ⟨1⟩, ⟨0⟩⟩
+  have generator : y.toField = BF64.ext3Gen := by
+    apply CompPoly.Extension.Ext.ext
+    intro i
+    fin_cases i <;> rfl
+  have hz : (BF64.Word.mk 0).toField = 0 := rfl
+  have ho : (BF64.Word.mk 1).toField = 1 := rfl
+  rw [← generator, ← BF64.WordExt3.toField_mul]
+  apply CompPoly.Extension.Ext.ext
+  intro i
+  fin_cases i <;>
+    simp only [quarticShift, BF64.WordExt3.toField, BF64.WordExt3.mul, y,
+      CompPoly.Extension.Ext.coeff_ofFn, BF64.Word.toField_add, BF64.Word.toField_mulMasked, hz, ho,
+      zero_mul, one_mul, add_zero, zero_add] <;>
+    ring_nf <;> simp only [CharTwo.ofNat_eq_mod (R := BF64)] <;> norm_num
+
+/-- Weighted quartic coefficients reconstructed at zero, one, infinity and the cubic-generator pair. -/
 @[inline] def weightedQuarticTailGeneral (w a da b db c dc d dd : Scalar) : Vector Scalar 4 :=
   let mul := BF64.WordExt3.mul
   let a := mul w a
@@ -143,16 +166,51 @@ def quarticTail (a da b db c dc d dd : Scalar) : Vector Scalar 4 :=
   let r2 := mul dc dd
   let rAtOne := mul (add c dc) (add d dd)
   let r1 := add (add rAtOne r0) r2
+  let lAtY := add l0 (quarticShift (add l1 (quarticShift l2)))
+  let rAtY := add r0 (quarticShift (add r1 (quarticShift r2)))
   let c0 := mul l0 r0
   let c4 := mul l2 r2
-  let middle := mul l1 r1
   let atOne := mul lAtOne rAtOne
-  let c2 := add (add (add (mul (add l0 l2) (add r0 r2)) c0) c4) middle
-  let c3 := add (add (mul (add l1 l2) (add r1 r2)) middle) c4
-  #v[add (add (add (add atOne c0) c2) c3) c4, c2, c3, c4]
+  let atY := mul lAtY rAtY
+  let atYOne := mul (add (add lAtY l1) l2) (add (add rAtY r1) r2)
+  let shiftOne := fun x => add x (quarticShift x)
+  let c3 := shiftOne (add (add atY atYOne) (add atOne c0))
+  let total := add (add atOne c0) c4
+  let c2 := shiftOne (add (add (add atY c0) c3) (quarticShift (add (shiftOne c4) total)))
+  #v[add (add total c2) c3, c2, c3, c4]
 
-/-- Direct general-field quartic arithmetic preserves all four weighted coefficients. -/
-@[csimp] theorem weightedQuarticTail_code : @weightedQuarticTail = @weightedQuarticTailGeneral := rfl
+/-- Five interpolation values preserve every positive weighted quartic coefficient. -/
+theorem weightedQuarticTailGeneral_eq (w a da b db c dc d dd : Scalar) :
+    weightedQuarticTailGeneral w a da b db c dc d dd = weightedQuarticTail w a da b db c dc d dd := by
+  have y3 := BF64.ext3Gen_pow_three
+  have y4 : BF64.ext3Gen ^ 4 = BF64.ext3Gen ^ 2 + BF64.ext3Gen := by
+    calc
+      BF64.ext3Gen ^ 4 = BF64.ext3Gen ^ 3 * BF64.ext3Gen := by ring
+      _ = _ := by rw [y3]; ring
+  have y5 : BF64.ext3Gen ^ 5 = BF64.ext3Gen ^ 2 + BF64.ext3Gen + 1 := by
+    calc
+      BF64.ext3Gen ^ 5 = BF64.ext3Gen ^ 3 * BF64.ext3Gen ^ 2 := by ring
+      _ = _ := by rw [y3]; linear_combination y3
+  have y6 : BF64.ext3Gen ^ 6 = BF64.ext3Gen ^ 2 + 1 := by
+    calc
+      BF64.ext3Gen ^ 6 = (BF64.ext3Gen ^ 3) ^ 2 := by ring
+      _ = _ := by rw [y3]; ring_nf; simp only [CharTwo.two_eq_zero, mul_zero, add_zero]
+  apply Vector.ext
+  intro i bound
+  have bound : i < 4 := by simpa only [Vector.size] using bound
+  apply BF64.WordExt3.toField_injective
+  have cases : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 := by omega
+  rcases cases with rfl | rfl | rfl | rfl <;>
+    simp only [weightedQuarticTailGeneral, weightedQuarticTail, Vector.getElem_mk,
+      List.getElem_toArray, List.getElem_cons_zero, List.getElem_cons_succ,
+      quarticShift_toField, add, mul, BF64.WordExt3.toField_mul, BF64.WordExt3.toField_add] <;>
+    ring_nf <;> simp only [y3, y4, y5, y6] <;> ring_nf <;>
+    simp only [CharTwo.ofNat_eq_mod (R := LeanVmSecurity.Field.E)] <;> norm_num
+
+/-- Native quartic messages use the certified five-point cofactor multiplication. -/
+@[csimp] theorem weightedQuarticTail_code : @weightedQuarticTail = @weightedQuarticTailGeneral := by
+  funext w a da b db c dc d dd
+  exact (weightedQuarticTailGeneral_eq w a da b db c dc d dd).symm
 
 /-- Endpoint reconstruction preserves every equality-weighted positive coefficient. -/
 theorem weightedQuarticTail_eq (w a da b db c dc d dd : Scalar) (i : Fin 4) :

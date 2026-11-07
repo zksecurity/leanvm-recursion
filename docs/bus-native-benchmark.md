@@ -49,7 +49,7 @@ All values below are medians of three runs. Host loads started at `16.81/25.55/4
 
 `LeanVmSecurity/Prover/Bus/Tree.lean` proves the mutable level-construction loop, every populated even level and the even/odd root against `Protocol.GrandProduct.level`, with implicit identity padding. `LeanVmSecurity/Prover/Bus/Honest.lean` proves the equality-table loop’s Boolean basis weights, row-local fingerprint compilation and normalization, the coordinatewise prepared child/table restrictions, the entire weighted quartic-tail accumulator’s agreement with `Protocol.GrandProduct.encode`, the complete MLE evaluator and base-column openings against `Protocol.mle`, the quadratic sparse-form restriction and complete weighted table-round accumulator, compressed cubic coefficients and updates through `Protocol.TableSumcheck.messageOps`, and restriction of zero Boolean riders. The writer’s scalar, block absorption and challenge transitions agree with the production duplex. CompStark’s generic fold has a coordinatewise affine refinement and passes its own library/native/performance gates at pinned commit `2932d36b6c82848127344967cdb4bc8726a76b92`. Shared-challenge map preparation uses the certified masked word multiplier; its CompStark gate median is 8,965,331 instructions, down from 14,865,628 (39.7%), while fold counts are unchanged.
 
-These contracts do not establish full prover completeness. Invariants connecting the complete GKR descent and the late-joining six-table loop to the retained protocol’s honest-message strategy are required, together with the logical-input/witness bridge. Exact Rust bytes and local algebraic identities do not discharge those invariants.
+The complete GKR transcript/descent, late-join column/weight/scalar invariants and logical-input/witness bridge are proved in the refinement modules described below. The honest initial table debts are discharged for successful native bus inputs. Full source assembly, exact table-transcript correspondence with the retained protocol and their end-to-end completeness composition are separate obligations.
 
 ## Reproduction
 
@@ -562,3 +562,16 @@ The operational sigma loops are shared definitions; the marked xi span includes 
 | N=50,000 | Prove bus | 11,955,073,101 | 556,408,429 | 21.49× |
 | N=50,000 | Bus GKR | 8,007,999,159 | 279,590,072 | 28.64× |
 | N=50,000 | Prove constraints | 2,196,700,574 | 124,270,779 | 17.68× |
+
+## Five-point GKR cofactor multiplication
+
+The native weighted quartic evaluates its two quadratic cofactors at zero, one, infinity, the cubic generator y, and y+1. The relation y³=y+1 makes both interpolation maps coordinate moves and XORs, reducing general extension products per row from fourteen to thirteen. `quarticShift_toField` and `weightedQuarticTailGeneral_eq` prove exact agreement with the reference quartic for every input. The [single-worker report](../bench/bus-fivepoint-quartic.json) retains three interleaved repetitions and complete SET/N=1,000/N=50,000 Rust byte checks. GKR instructions fall 2.8%/2.9% at N=1,000/N=50,000 relative to the honest-sigma report; bus instructions fall 2.1%/2.0%. The five-times target is unmet.
+
+| Workload | Span | Lean instructions | Rust instructions | Ratio |
+| --- | --- | ---: | ---: | ---: |
+| N=1,000 | Prove bus | 2,439,239,516 | 94,158,843 | 25.91× |
+| N=1,000 | Bus GKR | 1,830,494,223 | 50,677,022 | 36.12× |
+| N=1,000 | Prove constraints | 144,706,749 | 8,223,454 | 17.60× |
+| N=50,000 | Prove bus | 11,720,480,512 | 556,390,634 | 21.07× |
+| N=50,000 | Bus GKR | 7,773,339,371 | 279,567,608 | 27.80× |
+| N=50,000 | Prove constraints | 2,196,703,558 | 124,252,662 | 17.68× |
