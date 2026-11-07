@@ -564,3 +564,39 @@ Honest instructions fall by 6.7% for SET and 7.5% for Fibonacci. Corrupted-root 
 | whir | 317,024,489 | 319,743,789 | 34.247 | 36.871 |
 
 Parsing uses 39.1% fewer instructions for SET and 31.6% fewer for Fibonacci. Honest whole-verifier instructions fall by 4.0% and 3.5%. Diagnostic loads were `[5.01513671875, 5.9970703125, 6.63232421875]` before SET and `[5.013671875, 5.98046875, 6.62353515625]` after Fibonacci; peak RSS was 76,960 / 81,544 KiB. Raw evidence is retained under `direct-word-codec`. Both byte-identity and malformed-proof regressions, the full test suite, axiom audit and ratcheted instruction gate pass. The approximately 5× target remains unmet.
+
+## Word-carrier bus fingerprints
+
+`fingerprintWord_eq` proves equality for every challenge and tuple. The implementation materializes four word coordinates once and retains the equality tensor, products and sum in the word extension. `fingerprint_word` certifies the complete compiler replacement.
+
+| Fixture / decision | Lean instructions | Rust instructions | Ratio | Lean ms | Rust ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| SET / honest | 1,377,817,670 | 146,983,030 | 9.37× | 135.969 | 11.894 |
+| SET / bad Merkle sibling | 1,372,878,844 | 124,644,871 | 11.01× | 141.643 | 9.711 |
+| SET / bad GKR root | 240,920,637 | 2,662,886 | 90.47× | 25.287 | 0.440 |
+| Fibonacci / honest | 1,653,210,274 | 153,471,620 | 10.77× | 163.739 | 14.714 |
+| Fibonacci / bad Merkle sibling | 1,646,051,565 | 130,989,938 | 12.57× | 168.417 | 10.028 |
+| Fibonacci / bad GKR root | 346,283,576 | 2,729,149 | 126.88× | 37.285 | 0.384 |
+
+| Diagnostic phase | SET instructions | Fibonacci instructions | SET ms | Fibonacci ms |
+| --- | ---: | ---: | ---: | ---: |
+| parse | 92,144,114 | 131,385,444 | 9.408 | 13.456 |
+| replay-and-grinding | 146,363,024 | 212,457,261 | 14.400 | 23.732 |
+| opened-path | 7,797,624 | 12,868,176 | 0.869 | 1.422 |
+| merkle | 174,218,280 | 180,621,554 | 14.660 | 16.933 |
+| outer | 220,928,191 | 372,100,004 | 21.287 | 37.845 |
+| gkr | 318,843,270 | 319,578,730 | 26.713 | 28.944 |
+| claim-ring-weight | 13,537,042 | 14,463,602 | 1.515 | 1.577 |
+| claim-ring-target | 26,303,756 | 26,248,927 | 2.340 | 2.537 |
+| claim-physical | 11,428,071 | 11,866,978 | 1.172 | 1.225 |
+| claim-word | 236,069 | 300,909 | 0.078 | 0.088 |
+| whir | 317,024,870 | 319,744,001 | 33.365 | 38.802 |
+
+| Outer subphase | SET instructions | Fibonacci instructions |
+| --- | ---: | ---: |
+| bus-rounds | 5,503,892 | 6,523,836 |
+| bus-public | 125,575,815 | 212,560,771 |
+| table | 78,795,079 | 139,058,406 |
+| gkr-transcript | 1,099,156 | 1,100,869 |
+
+The outer phase uses 13.7% fewer instructions for SET and 9.2% fewer for Fibonacci. Honest whole-verifier instructions fall by 2.5% and 2.2%. Diagnostic loads were `[2.28125, 3.2392578125, 4.44921875]` before SET and `[2.37255859375, 3.21044921875, 4.42041015625]` after the outer subprofiles; peak full-profile RSS was 76,768 / 85,036 KiB. Raw evidence is retained under `word-fingerprint`. Both byte-identity and malformed-proof regressions, the full test suite, axiom audit and ratcheted instruction gate pass. The approximately 5× target remains unmet.

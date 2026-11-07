@@ -84,4 +84,45 @@ theorem fingerprintFast_eq (alpha : Fin 4 → E) (tuple : Fin 16 → E) :
   funext alpha tuple
   exact (fingerprintFast_eq alpha tuple).symm
 
+/-- Keep the fingerprint tensor and its running sum in the word extension. -/
+def fingerprintWord (alpha : Fin 4 → E) (tuple : Fin 16 → E) : E :=
+  let coordinates := Vector.ofFn fun i => BF64.WordExt3.ofField (alpha i)
+  let weights := Keccak.Gkr.cubeWeights (fun i : Fin 4 => coordinates[i])
+  BF64.WordExt3.toField (∑ i : Fin 16,
+    let value := tuple i
+    if value = 0 then 0 else BF64.WordExt3.ofField value * weights[i])
+
+/-- Word fingerprints preserve all sixteen mathematical tuple coordinates. -/
+theorem fingerprintWord_eq (alpha : Fin 4 → E) (tuple : Fin 16 → E) :
+    fingerprintWord alpha tuple = fingerprintE alpha tuple := by
+  unfold fingerprintWord fingerprintE
+  change BF64.WordExt3.ringEquiv (∑ i : Fin 16, _) = _
+  rw [map_sum]
+  apply Finset.sum_congr rfl
+  intro i _
+  dsimp only
+  split_ifs with zero
+  · simp only [map_zero, zero, zero_mul]
+  · rw [map_mul]
+    simp only [show ∀ w, BF64.WordExt3.ringEquiv w = BF64.WordExt3.toField w from fun _ => rfl,
+      BF64.WordExt3.toField_ofField, Fin.getElem_fin, Vector.getElem_ofFn]
+    change tuple i * BF64.WordExt3.toField
+      ((Keccak.Gkr.cubeWeights (fun k : Fin 4 => BF64.WordExt3.ofField (alpha k)))[i]) = _
+    have tensor := Keccak.Gkr.cubeWeights_get
+      (fun k : Fin 4 => BF64.WordExt3.ofField (alpha k)) i
+    erw [tensor]
+    have weight : BF64.WordExt3.toField
+        (Keccak.Gkr.eqWeight (fun k : Fin 4 => BF64.WordExt3.ofField (alpha k)) i.val) =
+        Keccak.Gkr.eqWeight alpha i.val := by
+      change BF64.WordExt3.ringEquiv _ = _
+      simp only [Keccak.Gkr.eqWeight, map_prod, apply_ite, map_sub, map_one,
+        show ∀ a, BF64.WordExt3.ringEquiv (BF64.WordExt3.ofField a) = a from
+          BF64.WordExt3.toField_ofField]
+    rw [weight, eqWeight_bit]
+
+/-- Native fingerprints convert only the input tuple and final scalar. -/
+@[csimp] theorem fingerprint_word : fingerprintFast = fingerprintWord := by
+  funext alpha tuple
+  rw [fingerprintFast_eq, fingerprintWord_eq]
+
 end LeanVmSecurity.Protocol
