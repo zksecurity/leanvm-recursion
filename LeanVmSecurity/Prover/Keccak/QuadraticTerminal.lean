@@ -16,6 +16,22 @@ set_option maxHeartbeats 200000
 namespace LeanVmSecurity.Prover.Keccak
 open LeanVmSecurity.Keccak.Gkr BF64
 
+/-- The production quadratic prover samples exactly one coordinate per round. -/
+theorem proveQuadratics_point_size (writer : Writer) (a b : Array W) (width : Nat)
+    (scale value : W) (n : Nat) :
+    (proveQuadratics writer a b width scale value n).point.size = n := by
+  rw [proveQuadratics_eq_run]
+  simpa only [Array.size_empty,Nat.zero_add] using
+    (quadraticRun_lengths width scale ⟨a,b,#[],#[],value,writer⟩ n).1
+
+/-- The production quadratic prover transmits exactly one compressed message per round. -/
+theorem proveQuadratics_messages_size (writer : Writer) (a b : Array W) (width : Nat)
+    (scale value : W) (n : Nat) :
+    (proveQuadratics writer a b width scale value n).messages.size = n := by
+  rw [proveQuadratics_eq_run]
+  simpa only [Array.size_empty,Nat.zero_add] using
+    (quadraticRun_lengths width scale ⟨a,b,#[],#[],value,writer⟩ n).2
+
 /-- Every terminal opening column is its complete entering multilinear interpolation. -/
 theorem quadraticRun_terminal (initial : QuadraticResult) (width : Nat) (scale : W) (n : Nat)
     (hw : 0 < width) (ha : initial.a.size = 2^n*width) (hab : initial.a.size = initial.b.size) :
