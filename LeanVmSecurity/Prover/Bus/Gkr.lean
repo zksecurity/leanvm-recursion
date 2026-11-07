@@ -130,9 +130,32 @@ def quarticTail (a da b db c dc d dd : Scalar) : Vector Scalar 4 :=
   let c3 := add (add (mul (add l1 l2) (add r1 r2)) middle) c4
   #v[add (add (add (add atOne c0) c2) c3) c4, c2, c3, c4]
 
-/-- General extension products avoid repeated subfield dispatch inside a quartic row. -/
+/-- Multiplication by the cubic generator in the quartic interpolation basis. -/
+@[inline] def quarticShift (a : Scalar) : Scalar :=
+  ⟨a.c2, BF64.Word.add a.c0 a.c2, a.c1⟩
+
+/-- The quartic interpolation shift is the retained cubic generator's field action. -/
+theorem quarticShift_toField (a : Scalar) :
+    (quarticShift a).toField = BF64.ext3Gen * a.toField := by
+  let y : Scalar := ⟨⟨0⟩, ⟨1⟩, ⟨0⟩⟩
+  have generator : y.toField = BF64.ext3Gen := by
+    apply CompPoly.Extension.Ext.ext
+    intro i
+    fin_cases i <;> rfl
+  have hz : (BF64.Word.mk 0).toField = 0 := rfl
+  have ho : (BF64.Word.mk 1).toField = 1 := rfl
+  rw [← generator, ← BF64.WordExt3.toField_mul]
+  apply CompPoly.Extension.Ext.ext
+  intro i
+  fin_cases i <;>
+    simp only [quarticShift, BF64.WordExt3.toField, BF64.WordExt3.mul, y,
+      CompPoly.Extension.Ext.coeff_ofFn, BF64.Word.toField_add, BF64.Word.toField_mulMasked, hz, ho,
+      zero_mul, one_mul, add_zero, zero_add] <;>
+    ring_nf <;> simp only [CharTwo.ofNat_eq_mod (R := BF64)] <;> norm_num
+
+/-- Weighted quartic coefficients reconstructed at zero, one, infinity and the cubic-generator pair. -/
 @[inline] def weightedQuarticTailGeneral (w a da b db c dc d dd : Scalar) : Vector Scalar 4 :=
-  let mul := BF64.WordExt3.mul
+  let mul := CompStark.Sumcheck.extMulFive
   let a := mul w a
   let da := mul w da
   let l0 := mul a b
@@ -143,16 +166,51 @@ def quarticTail (a da b db c dc d dd : Scalar) : Vector Scalar 4 :=
   let r2 := mul dc dd
   let rAtOne := mul (add c dc) (add d dd)
   let r1 := add (add rAtOne r0) r2
+  let lAtY := add l0 (quarticShift (add l1 (quarticShift l2)))
+  let rAtY := add r0 (quarticShift (add r1 (quarticShift r2)))
   let c0 := mul l0 r0
   let c4 := mul l2 r2
-  let middle := mul l1 r1
   let atOne := mul lAtOne rAtOne
-  let c2 := add (add (add (mul (add l0 l2) (add r0 r2)) c0) c4) middle
-  let c3 := add (add (mul (add l1 l2) (add r1 r2)) middle) c4
-  #v[add (add (add (add atOne c0) c2) c3) c4, c2, c3, c4]
+  let atY := mul lAtY rAtY
+  let atYOne := mul (add (add lAtY l1) l2) (add (add rAtY r1) r2)
+  let shiftOne := fun x => add x (quarticShift x)
+  let c3 := shiftOne (add (add atY atYOne) (add atOne c0))
+  let total := add (add atOne c0) c4
+  let c2 := shiftOne (add (add (add atY c0) c3) (quarticShift (add (shiftOne c4) total)))
+  #v[add (add total c2) c3, c2, c3, c4]
 
-/-- Direct general-field quartic arithmetic preserves all four weighted coefficients. -/
-@[csimp] theorem weightedQuarticTail_code : @weightedQuarticTail = @weightedQuarticTailGeneral := rfl
+/-- Five interpolation values preserve every positive weighted quartic coefficient. -/
+theorem weightedQuarticTailGeneral_eq (w a da b db c dc d dd : Scalar) :
+    weightedQuarticTailGeneral w a da b db c dc d dd = weightedQuarticTail w a da b db c dc d dd := by
+  have y3 := BF64.ext3Gen_pow_three
+  have y4 : BF64.ext3Gen ^ 4 = BF64.ext3Gen ^ 2 + BF64.ext3Gen := by
+    calc
+      BF64.ext3Gen ^ 4 = BF64.ext3Gen ^ 3 * BF64.ext3Gen := by ring
+      _ = _ := by rw [y3]; ring
+  have y5 : BF64.ext3Gen ^ 5 = BF64.ext3Gen ^ 2 + BF64.ext3Gen + 1 := by
+    calc
+      BF64.ext3Gen ^ 5 = BF64.ext3Gen ^ 3 * BF64.ext3Gen ^ 2 := by ring
+      _ = _ := by rw [y3]; linear_combination y3
+  have y6 : BF64.ext3Gen ^ 6 = BF64.ext3Gen ^ 2 + 1 := by
+    calc
+      BF64.ext3Gen ^ 6 = (BF64.ext3Gen ^ 3) ^ 2 := by ring
+      _ = _ := by rw [y3]; ring_nf; simp only [CharTwo.two_eq_zero, mul_zero, add_zero]
+  apply Vector.ext
+  intro i bound
+  have bound : i < 4 := by simpa only [Vector.size] using bound
+  apply BF64.WordExt3.toField_injective
+  have cases : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 := by omega
+  rcases cases with rfl | rfl | rfl | rfl <;>
+    simp only [weightedQuarticTailGeneral, weightedQuarticTail, Vector.getElem_mk,
+      List.getElem_toArray, List.getElem_cons_zero, List.getElem_cons_succ,
+      quarticShift_toField, add, mul, CompStark.Sumcheck.extMulFive_eq, BF64.WordExt3.toField_mul, BF64.WordExt3.toField_add] <;>
+    ring_nf <;> simp only [y3, y4, y5, y6] <;> ring_nf <;>
+    simp only [CharTwo.ofNat_eq_mod (R := LeanVmSecurity.Field.E)] <;> norm_num
+
+/-- Native quartic messages use the certified five-point cofactor multiplication. -/
+@[csimp] theorem weightedQuarticTail_code : @weightedQuarticTail = @weightedQuarticTailGeneral := by
+  funext w a da b db c dc d dd
+  exact (weightedQuarticTailGeneral_eq w a da b db c dc d dd).symm
 
 /-- Endpoint reconstruction preserves every equality-weighted positive coefficient. -/
 theorem weightedQuarticTail_eq (w a da b db c dc d dd : Scalar) (i : Fin 4) :
@@ -307,6 +365,147 @@ def roundTailPacked (values equality : ScalarBuffer) : Vector Scalar 4 :=
 theorem roundTailPacked_eq (values equality : ScalarBuffer) :
     roundTailPacked values equality = roundTail values.toArray equality.toArray :=
   roundTailPackedWith_eq pairTail values equality
+
+/-- Read an explicit child coordinate after checking the complete packed GKR shape once. -/
+@[inline] def readPackedChild (values equality : ScalarBuffer) (enough : 8 * equality.length ≤ values.length)
+    (i : USize) (hi : i.toNat < equality.length) (c : Fin 8) : Scalar :=
+  values.data.read (8 * i + c.val.toUSize) (by
+    rw [childOffset equality.length equality.bounded i hi c]
+    have := c.isLt
+    omega) values.bounded
+
+/-- Shape-certified child reads equal the padded reference at every explicit coordinate. -/
+theorem readPackedChild_eq (values equality : ScalarBuffer) (enough : 8 * equality.length ≤ values.length)
+    (i : USize) (hi : i.toNat < equality.length) (c : Fin 8) :
+    readPackedChild values equality enough i hi c = values.getD (8 * i + c.val.toUSize) one := by
+  unfold readPackedChild ScalarBuffer.getD CompStark.Sumcheck.PackedScalars.getD
+  rw [dite_eq_left]
+  rw [USize.lt_iff_toNat_lt, USize.toNat_ofNat_of_lt' (by have := values.bounded; omega),
+    childOffset equality.length equality.bounded i hi c]
+  have := c.isLt
+  omega
+
+/-- Accumulate a complete GKR row using unchecked packed reads under a shared shape certificate. -/
+def roundTailExactLoop (values equality : ScalarBuffer) (enough : 8 * equality.length ≤ values.length)
+    (i : USize) (coeffs : Vector Scalar 4) : Vector Scalar 4 :=
+  if hi : i < equality.length.toUSize then
+    have row : i.toNat < equality.length := by
+      rw [USize.lt_iff_toNat_lt, USize.toNat_ofNat_of_lt' (by have := equality.bounded; omega)] at hi
+      exact hi
+    let tail := pairTail (equality.data.read i row equality.bounded)
+      (readPackedChild values equality enough i row 0) (readPackedChild values equality enough i row 4)
+      (readPackedChild values equality enough i row 1) (readPackedChild values equality enough i row 5)
+      (readPackedChild values equality enough i row 2) (readPackedChild values equality enough i row 6)
+      (readPackedChild values equality enough i row 3) (readPackedChild values equality enough i row 7)
+    roundTailExactLoop values equality enough (i + 1) (addTail coeffs tail)
+  else coeffs
+termination_by equality.length.toUSize.toNat - i.toNat
+decreasing_by
+  rw [CompStark.Sumcheck.index_successor equality.length.toUSize i hi]
+  have := USize.lt_iff_toNat_lt.mp hi
+  omega
+
+/-- The shape-certified GKR loop has the exact ordered padded-accumulator semantics. -/
+theorem roundTailExactLoop_eq (values equality : ScalarBuffer) (enough : 8 * equality.length ≤ values.length)
+    (i : USize) (coeffs : Vector Scalar 4) :
+    roundTailExactLoop values equality enough i coeffs =
+      CompStark.Sumcheck.indexFold equality.length.toUSize (fun i coeffs =>
+        addTail coeffs (pairTail (equality.getD i zero)
+          (values.getD (8 * i) one) (values.getD (8 * i + 4) one)
+          (values.getD (8 * i + 1) one) (values.getD (8 * i + 5) one)
+          (values.getD (8 * i + 2) one) (values.getD (8 * i + 6) one)
+          (values.getD (8 * i + 3) one) (values.getD (8 * i + 7) one))) i coeffs := by
+  fun_induction roundTailExactLoop values equality enough i coeffs with
+  | case1 i coeffs hi row tail ih =>
+    rw [CompStark.Sumcheck.indexFold, dite_eq_left hi, ih]
+    have weight : equality.data.read i row equality.bounded = equality.getD i zero := by
+      unfold ScalarBuffer.getD CompStark.Sumcheck.PackedScalars.getD
+      rw [dite_eq_left hi]
+    simp only [tail, readPackedChild_eq, weight]
+    rw [show (0 : Fin 8).val.toUSize = (0 : USize) from rfl, USize.add_zero]
+    rfl
+  | case2 i coeffs hi => rw [CompStark.Sumcheck.indexFold, dite_eq_right hi]
+
+/-- Carry all twelve quartic coefficient words through the native GKR row loop. -/
+def roundTailWordLoop (values equality : ScalarBuffer) (enough : 8 * equality.length ≤ values.length)
+    (i : USize) (a00 a01 a02 a10 a11 a12 a20 a21 a22 a30 a31 a32 : UInt64) : Vector Scalar 4 :=
+  if hi : i < equality.length.toUSize then
+    have row : i.toNat < equality.length := by
+      rw [USize.lt_iff_toNat_lt, USize.toNat_ofNat_of_lt' (by have := equality.bounded; omega)] at hi
+      exact hi
+    let tail := pairTail (equality.data.read i row equality.bounded)
+      (readPackedChild values equality enough i row 0) (readPackedChild values equality enough i row 4)
+      (readPackedChild values equality enough i row 1) (readPackedChild values equality enough i row 5)
+      (readPackedChild values equality enough i row 2) (readPackedChild values equality enough i row 6)
+      (readPackedChild values equality enough i row 3) (readPackedChild values equality enough i row 7)
+    roundTailWordLoop values equality enough (i + 1)
+      (a00 ^^^ tail[0].c0.val) (a01 ^^^ tail[0].c1.val) (a02 ^^^ tail[0].c2.val)
+      (a10 ^^^ tail[1].c0.val) (a11 ^^^ tail[1].c1.val) (a12 ^^^ tail[1].c2.val)
+      (a20 ^^^ tail[2].c0.val) (a21 ^^^ tail[2].c1.val) (a22 ^^^ tail[2].c2.val)
+      (a30 ^^^ tail[3].c0.val) (a31 ^^^ tail[3].c1.val) (a32 ^^^ tail[3].c2.val)
+  else #v[⟨⟨a00⟩, ⟨a01⟩, ⟨a02⟩⟩, ⟨⟨a10⟩, ⟨a11⟩, ⟨a12⟩⟩, ⟨⟨a20⟩, ⟨a21⟩, ⟨a22⟩⟩, ⟨⟨a30⟩, ⟨a31⟩, ⟨a32⟩⟩]
+termination_by equality.length.toUSize.toNat - i.toNat
+decreasing_by
+  rw [CompStark.Sumcheck.index_successor equality.length.toUSize i hi]
+  have := USize.lt_iff_toNat_lt.mp hi
+  omega
+
+/-- Unboxed accumulation preserves the complete ordered GKR coefficient vector. -/
+theorem roundTailWordLoop_eq (values equality : ScalarBuffer) (enough : 8 * equality.length ≤ values.length)
+    (i : USize) (a00 a01 a02 a10 a11 a12 a20 a21 a22 a30 a31 a32 : UInt64) :
+    roundTailWordLoop values equality enough i a00 a01 a02 a10 a11 a12 a20 a21 a22 a30 a31 a32 =
+      roundTailExactLoop values equality enough i #v[⟨⟨a00⟩, ⟨a01⟩, ⟨a02⟩⟩, ⟨⟨a10⟩, ⟨a11⟩, ⟨a12⟩⟩, ⟨⟨a20⟩, ⟨a21⟩, ⟨a22⟩⟩, ⟨⟨a30⟩, ⟨a31⟩, ⟨a32⟩⟩] := by
+  fun_induction roundTailWordLoop values equality enough i a00 a01 a02 a10 a11 a12 a20 a21 a22 a30 a31 a32 with
+  | case1 i a00 a01 a02 a10 a11 a12 a20 a21 a22 a30 a31 a32 hi row tail ih =>
+    rw [roundTailExactLoop, dite_eq_left hi, ih]
+    rfl
+  | case2 i a00 a01 a02 a10 a11 a12 a20 a21 a22 a30 a31 a32 hi => rw [roundTailExactLoop, dite_eq_right hi]
+
+/-- Enter the native GKR row loop with unboxed coefficient accumulators. -/
+def roundTailWords (values equality : ScalarBuffer) (enough : 8 * equality.length ≤ values.length)
+    (i : USize) (coeffs : Vector Scalar 4) : Vector Scalar 4 :=
+  roundTailWordLoop values equality enough i
+    coeffs[0].c0.val coeffs[0].c1.val coeffs[0].c2.val
+    coeffs[1].c0.val coeffs[1].c1.val coeffs[1].c2.val
+    coeffs[2].c0.val coeffs[2].c1.val coeffs[2].c2.val
+    coeffs[3].c0.val coeffs[3].c1.val coeffs[3].c2.val
+
+/-- Every shape-certified GKR call preserves its exact initial and final coefficients. -/
+theorem roundTailWords_eq (values equality : ScalarBuffer) (enough : 8 * equality.length ≤ values.length)
+    (i : USize) (coeffs : Vector Scalar 4) :
+    roundTailWords values equality enough i coeffs = roundTailExactLoop values equality enough i coeffs := by
+  unfold roundTailWords
+  rw [roundTailWordLoop_eq]
+  congr 1
+  apply Vector.ext
+  intro c hc
+  have bound : c < 4 := by simpa only [Vector.size] using hc
+  interval_cases c <;> rfl
+
+/-- Native GKR row accumulation stores its coefficient vector once on loop exit. -/
+@[csimp] theorem roundTailExactLoop_code : @roundTailExactLoop = @roundTailWords := by
+  funext values equality enough i coeffs
+  exact (roundTailWords_eq values equality enough i coeffs).symm
+
+/-- Use the complete row-shape certificate once outside the native GKR message loop. -/
+def roundTailPackedExact (values equality : ScalarBuffer) : Vector Scalar 4 :=
+  if enough : 8 * equality.length ≤ values.length then
+    roundTailExactLoop values equality enough 0 #v[zero, zero, zero, zero]
+  else roundTailPackedWith pairTail values equality
+
+/-- Eliminating per-child padding checks preserves the complete quartic message on every input shape. -/
+theorem roundTailPackedExact_eq (values equality : ScalarBuffer) :
+    roundTailPackedExact values equality = roundTailPacked values equality := by
+  unfold roundTailPackedExact
+  split
+  · rw [roundTailExactLoop_eq]
+    rfl
+  · rfl
+
+/-- Native GKR rows use their shared shape certificate for all nine packed scalar reads. -/
+@[csimp] theorem roundTailPacked_code : @roundTailPacked = @roundTailPackedExact := by
+  funext values equality
+  exact (roundTailPackedExact_eq values equality).symm
 
 /-- Fold the parent coordinate of four interleaved child tables. -/
 def foldChildren (values : Array Scalar) (r : CompStark.Sumcheck.Prepared) : Array Scalar :=

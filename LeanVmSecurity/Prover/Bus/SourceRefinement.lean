@@ -73,5 +73,48 @@ theorem logicalStack_fits {prog : Semantics.Program} (w : Witness prog)
     · rw [(List.eq_of_mem_replicate padding)]
       exact Prover.paddingRow_size _
 
+/-- Native aligned selectors have exactly the retained protocol's high-coordinate factors. -/
+theorem selector_refines (depth height offset : Nat) (point : Array Scalar) :
+    (selector depth height offset point).toField =
+      Protocol.Bus.selectorWeight depth height offset (point.toList.map BF64.WordExt3.toField) := by
+  have read (k : Nat) :
+      (point.toList.map BF64.WordExt3.toField).getD k 0 = point[k]!.toField := by
+    simp only [List.getD_eq_getElem?_getD, List.getElem?_map, Array.getElem?_toList, getElem!_def]
+    cases point[k]? <;> rfl
+  have factor (k : Nat) :
+      (if (offset / 2 ^ k) % 2 == 1 then point[k]! else add one point[k]!).toField =
+        eqFactor ((point.toList.map BF64.WordExt3.toField).getD k 0) (bit offset k) := by
+    rw [read]
+    simp only [eqFactor, bit, Nat.testBit_eq_decide_div_mod_eq, decide_eq_true_eq,
+      beq_iff_eq]
+    split_ifs <;> simp only [add_toField, one_toField, sub_self, mul_zero,
+      mul_one, zero_add, add_zero, CharTwo.sub_eq_add]
+  have fold (ks : List Nat) (acc : Scalar) :
+      (ks.foldl (fun acc k => mul acc
+        (if (offset / 2 ^ k) % 2 == 1 then point[k]! else add one point[k]!)) acc).toField =
+      acc.toField * (ks.map fun k =>
+        eqFactor ((point.toList.map BF64.WordExt3.toField).getD k 0) (bit offset k)).prod := by
+    induction ks generalizing acc with
+    | nil => simp only [List.foldl_nil, List.map_nil, List.prod_nil, mul_one]
+    | cons k ks ih =>
+      simp only [List.foldl_cons, ih, mul_toField, factor, List.map_cons, List.prod_cons, mul_assoc]
+  simp only [selector, Std.Legacy.Range.forIn_eq_forIn_range', Std.Legacy.Range.size,
+    Nat.add_sub_cancel, Nat.div_one, List.forIn_pure_yield_eq_foldl, pure_bind, Id.run_pure]
+  rw [fold, one_toField, one_mul]
+  rw [show List.range' height (depth - height) =
+    (List.range (depth - height)).map (height + ·) by
+      rw [List.range_eq_range', List.map_add_range']; simp only [Nat.add_zero]]
+  have prod (n : Nat) (f : Nat → E) :
+      ((List.range n).map f).prod = ∏ i : Fin n, f i.val := by
+    induction n with
+    | zero => simp only [List.range_zero, List.map_nil, List.prod_nil, Fin.prod_univ_zero]
+    | succ n ih => rw [List.prod_range_succ, Fin.prod_univ_castSucc, ih]; rfl
+  rw [List.map_map, prod]
+  unfold Protocol.Bus.selectorWeight
+  apply Finset.prod_congr rfl
+  intro k _
+  simp only [Function.comp_def, bit, Nat.testBit_div_two_pow,
+    Nat.add_comm]
+
 end
 end LeanVmSecurity.Prover.Bus

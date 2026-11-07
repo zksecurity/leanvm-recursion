@@ -49,7 +49,7 @@ All values below are medians of three runs. Host loads started at `16.81/25.55/4
 
 `LeanVmSecurity/Prover/Bus/Tree.lean` proves the mutable level-construction loop, every populated even level and the even/odd root against `Protocol.GrandProduct.level`, with implicit identity padding. `LeanVmSecurity/Prover/Bus/Honest.lean` proves the equality-table loop’s Boolean basis weights, row-local fingerprint compilation and normalization, the coordinatewise prepared child/table restrictions, the entire weighted quartic-tail accumulator’s agreement with `Protocol.GrandProduct.encode`, the complete MLE evaluator and base-column openings against `Protocol.mle`, the quadratic sparse-form restriction and complete weighted table-round accumulator, compressed cubic coefficients and updates through `Protocol.TableSumcheck.messageOps`, and restriction of zero Boolean riders. The writer’s scalar, block absorption and challenge transitions agree with the production duplex. CompStark’s generic fold has a coordinatewise affine refinement and passes its own library/native/performance gates at pinned commit `2932d36b6c82848127344967cdb4bc8726a76b92`. Shared-challenge map preparation uses the certified masked word multiplier; its CompStark gate median is 8,965,331 instructions, down from 14,865,628 (39.7%), while fold counts are unchanged.
 
-These contracts do not establish full prover completeness. Invariants connecting the complete GKR descent and the late-joining six-table loop to the retained protocol’s honest-message strategy are required, together with the logical-input/witness bridge. Exact Rust bytes and local algebraic identities do not discharge those invariants.
+The complete GKR transcript/descent, late-join column/weight/scalar invariants, logical-input/witness bridge, source assembly and accepting bus/table parser paths are proved in the refinement modules described below. The composition assumes successful native execution and both proving calls; it discharges the constraints, bus-form degrees, private shares, shared-root and nonzero-count checks from the execution witness. Native prover totality is a separate obligation.
 
 ## Reproduction
 
@@ -562,3 +562,217 @@ The operational sigma loops are shared definitions; the marked xi span includes 
 | N=50,000 | Prove bus | 11,955,073,101 | 556,408,429 | 21.49× |
 | N=50,000 | Bus GKR | 8,007,999,159 | 279,590,072 | 28.64× |
 | N=50,000 | Prove constraints | 2,196,700,574 | 124,270,779 | 17.68× |
+
+## Five-point GKR cofactor multiplication
+
+The native weighted quartic evaluates its two quadratic cofactors at zero, one, infinity, the cubic generator y, and y+1. The relation y³=y+1 makes both interpolation maps coordinate moves and XORs, reducing general extension products per row from fourteen to thirteen. `quarticShift_toField` and `weightedQuarticTailGeneral_eq` prove exact agreement with the reference quartic for every input. The [single-worker report](../bench/bus-fivepoint-quartic.json) retains three interleaved repetitions and complete SET/N=1,000/N=50,000 Rust byte checks. GKR instructions fall 2.8%/2.9% at N=1,000/N=50,000 relative to the honest-sigma report; bus instructions fall 2.1%/2.0%. The five-times target is unmet.
+
+| Workload | Span | Lean instructions | Rust instructions | Ratio |
+| --- | --- | ---: | ---: | ---: |
+| N=1,000 | Prove bus | 2,439,239,516 | 94,158,843 | 25.91× |
+| N=1,000 | Bus GKR | 1,830,494,223 | 50,677,022 | 36.12× |
+| N=1,000 | Prove constraints | 144,706,749 | 8,223,454 | 17.60× |
+| N=50,000 | Prove bus | 11,720,480,512 | 556,390,634 | 21.07× |
+| N=50,000 | Bus GKR | 7,773,339,371 | 279,567,608 | 27.80× |
+| N=50,000 | Prove constraints | 2,196,703,558 | 124,252,662 | 17.68× |
+
+## Five-point marked replay
+
+The [N=50,000 counter-marked replay](../bench/bus-profile-fivepoint.json) checks complete leaves, coefficients, challenges and terminal openings against Rust after each of its 43 replays. The source hash matches the five-point implementation above. The GKR message accumulator remains the largest measured kernel; selector dispatch reduces fingerprinting to 1.811B instructions. The largest three table-summand rounds account for 84.8% of all table-summand instructions, so their packed extension arithmetic dominates that phase.
+
+| Kernel | Instructions | Calls |
+| --- | ---: | ---: |
+| fingerprint-setup | 46,992,978 | 153 |
+| fingerprinting | 1,811,239,293 | 153 |
+| leaf-build | 45,779,146 | 153 |
+| tree-2 | 958,532,895 | 3 |
+| tree-4 | 239,670,091 | 3 |
+| tree-6 | 59,971,399 | 3 |
+| tree-8 | 15,018,262 | 3 |
+| tree-10 | 3,782,092 | 3 |
+| tree-12 | 964,083 | 3 |
+| tree-14 | 257,078 | 3 |
+| tree-16 | 97,011 | 3 |
+| tree-18 | 42,904 | 3 |
+| tree-binary | 24,770 | 3 |
+| gkr-equality | 192,359,033 | 81 |
+| gkr-pack | 274,563,605 | 90 |
+| gkr-messages | 5,304,552,624 | 81 |
+| gkr-prepare | 95,284,589 | 81 |
+| gkr-folds | 497,449,730 | 81 |
+| xi-batching | 9,636,416 | 1 |
+| table-equality | 74,140,523 | 16 |
+| table-pack | 118,080,843 | 22 |
+| table-join | 562,423,375 | 6 |
+| table-summands | 805,224,615 | 53 |
+| table-prepare | 18,831,867 | 16 |
+| table-folds | 170,952,512 | 53 |
+| table-opening-prepare | 18,735,619 | 1 |
+| table-openings | 384,077,648 | 1 |
+
+Per-round table-summand counters, from remaining coordinate 15 down to 0, are 343,639,467; 226,368,989; 113,188,971; 56,600,651; 28,304,322; 14,154,272; 7,082,211; 4,896,388; 4,501,348; 2,611,431; 1,754,804; 1,043,778; 532,920; 294,829; 175,754; and 94,052 instructions. Mark overhead is included; these diagnostic counts are separate from the three-repetition whole-phase table.
+
+## Retained source selectors
+
+`SourceRefinement.selector_refines` identifies the native selector accumulator with `Protocol.Bus.selectorWeight` for every depth, block height, offset and point, including defaulted point coordinates. The proof follows the actual native multiplication order and the block-offset bit decomposition. The full library build, tests and bus namespace axiom audit pass with warnings treated as errors. Executable kernels and the five-point measurement table are unchanged.
+
+## Inactive packed factors
+
+Packed endpoint accumulation tests both endpoints of a shared left factor before reading its right-column pair. Zero left factors leave the ordered endpoint and quadratic-slope state unchanged. `rowNonzeroWith_eq`, `endpointZeroStep_zero`, `endpointOneStep_zero` and `endpointRoundNonzero_eq` prove exact agreement for every packed input, including both selected-endpoint branches. The [single-worker report](../bench/bus-inactive-factors.json) retains three interleaved repetitions and complete SET/N=1,000/N=50,000 Rust byte checks. Constraint instructions fall 1.6% at N=1,000 and 3.9% at N=50,000 relative to the five-point report; bus and GKR counts are unchanged within variation. The full library, tests and bus namespace axiom audit pass with warnings treated as errors. The five-times target and end-to-end completeness remain open.
+
+| Workload | Span | Lean instructions | Rust instructions | Ratio |
+| --- | --- | ---: | ---: | ---: |
+| N=1,000 | Prove bus | 2,439,246,693 | 94,169,164 | 25.90× |
+| N=1,000 | Bus GKR | 1,830,494,611 | 50,683,067 | 36.12× |
+| N=1,000 | Prove constraints | 142,363,576 | 8,223,091 | 17.31× |
+| N=50,000 | Prove bus | 11,720,480,472 | 556,369,209 | 21.07× |
+| N=50,000 | Bus GKR | 7,773,238,891 | 279,577,978 | 27.80× |
+| N=50,000 | Prove constraints | 2,110,162,354 | 124,251,102 | 16.98× |
+
+## Actual source-collection degree bounds
+
+`SourceCollection` carries the native writer, side/table forms, opening deduplication and aligned source offset. `sourceOpenings`, `collectSource`, `collectSide` and `collectSources` are the production source traversal. Successful opening effects preserve the exact pure form update and advance the offset once. `FormDegreeRefinement` proves expression compilation, coefficient merging and normalization preserve monomial degrees; real scheduled sources and AIR constraints are quadratic. `collectSources_quadratic`, `prove_forms_quadratic`, `prove_tableForms_quadratic` and `prove_tableFactors_linear` discharge the actual production degree and affine-factor premises without assumed bus-form bounds. The full library, tests and bus namespace axiom audit pass with warnings treated as errors.
+
+The [single-worker comparison](../bench/bus-source-collection.json) retains complete SET/N=1,000/N=50,000 Rust byte checks and three interleaved repetitions. The source traversal leaves instruction counts unchanged within variation. Full source-value correspondence, exact retained table transcripts, their end-to-end completeness composition and the five-times performance target remain open.
+
+| Workload | Span | Lean instructions | Rust instructions | Ratio |
+| --- | --- | ---: | ---: | ---: |
+| N=1,000 | Prove bus | 2,439,339,264 | 94,180,321 | 25.90× |
+| N=1,000 | Bus GKR | 1,830,494,198 | 50,667,851 | 36.13× |
+| N=1,000 | Prove constraints | 142,369,054 | 8,223,578 | 17.31× |
+| N=50,000 | Prove bus | 11,720,582,710 | 556,374,327 | 21.07× |
+| N=50,000 | Bus GKR | 7,773,321,212 | 279,541,302 | 27.81× |
+| N=50,000 | Prove constraints | 2,110,100,265 | 124,247,958 | 16.98× |
+
+## Shape-certified packed GKR reads
+
+`readPackedChild` and `roundTailExactLoop` use a shared full-row shape certificate for all nine packed scalar reads in each GKR summand. `roundTailExactLoop_eq` proves the complete machine-indexed loop equal to the ordered padded accumulator; `roundTailPackedExact_eq` covers every input shape. The full-shape native path avoids per-child padding branches and temporary input scalar allocations. The [single-worker comparison](../bench/bus-direct-gkr-reads.json) retains complete SET/N=1,000/N=50,000 Rust byte checks and three interleaved repetitions. Relative to the source-collection report, GKR instructions fall 2.9%/2.8% at N=1,000/N=50,000; full bus instructions fall 2.2%/1.9%. The full test suite and bus namespace axiom audit pass with warnings treated as errors. The five-times target remains unmet.
+
+| Workload | Span | Lean instructions | Rust instructions | Ratio |
+| --- | --- | ---: | ---: | ---: |
+| N=1,000 | Prove bus | 2,386,871,103 | 94,196,610 | 25.34× |
+| N=1,000 | Bus GKR | 1,778,011,432 | 50,690,682 | 35.08× |
+| N=1,000 | Prove constraints | 142,369,043 | 8,223,301 | 17.31× |
+| N=50,000 | Prove bus | 11,501,880,594 | 556,373,904 | 20.67× |
+| N=50,000 | Bus GKR | 7,554,462,353 | 279,533,847 | 27.03× |
+| N=50,000 | Prove constraints | 2,110,211,483 | 124,263,057 | 16.98× |
+
+## Three-map base-field folds and terminal composition
+
+CompStark `9f4f4ef7a088aeff7ce346c35b619d97daf58cbf` certifies the three coordinate maps as well as the six-map extension product. Prepared interpolation uses three maps while its input slope lies in the base field. The upstream native tests, axiom audit, Rust interpolation comparison and 79-phase instruction gate pass. The [single-worker bus comparison](../bench/bus-base-fold.json) retains three interleaved repetitions and complete SET/N=1,000/N=50,000 byte checks. The large constraint phase uses 0.24% fewer instructions than the shape-certified GKR report; the small constraint phase uses 0.40% more. These changes leave the five-times target unmet.
+
+| Workload | Span | Lean ms | Rust ms | Lean instructions | Rust instructions | Ratio |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| N=1,000 | Prove bus | 192.599 | 14.836 | 2,392,745,380 | 94,155,902 | 25.41× |
+| N=1,000 | Bus GKR | 140.849 | 7.274 | 1,780,998,340 | 50,668,896 | 35.15× |
+| N=1,000 | Prove constraints | 11.831 | 1.119 | 142,943,445 | 8,225,416 | 17.38× |
+| N=50,000 | Prove bus | 948.751 | 94.158 | 11,471,665,671 | 556,377,843 | 20.62× |
+| N=50,000 | Bus GKR | 589.775 | 40.589 | 7,555,914,277 | 279,580,971 | 27.03× |
+| N=50,000 | Prove constraints | 238.244 | 17.068 | 2,105,068,384 | 124,265,939 | 16.94× |
+
+`TableTerminalRefinement.eval_linear_mle` commutes every affine factor with its original logical-column extensions. `tableState_terminal_polynomial` and `tableRounds_terminal_summand` identify the complete late-join loop's final scalar with the retained table summand at the actual sampled point. `proveTables_terminal_check` proves that the actual transmitted terminal column values satisfy the verifier formula and all exported claims. `busOutput_terminal` composes the full GKR leaf claim and vanishing riders with logical boundary values. `execute_bus_table_terminal` combines these facts with successful capped native execution without assumed AIR constraints, bus-form degrees or sigma obligations. It assumes successful execution and both native proving calls. The retained bus output uses logical boundary values; exact native boundary-message traversal and parsing of the complete table stream are separate proof obligations.
+
+## Complete native table-protocol path
+
+`TableTranscriptRefinement.tableRounds_transcript` constructs a path of `Protocol.TableSumcheck.roundsProtocol` from every successful actual native round loop. `TablePathFollows` ties each compressed coefficient block, sampled receiver challenge and terminal table-value block to the native writer. `prove_table_target` identifies the actual initial scalar with `TableSumcheck.target` using the original-row bus shares and the complete retained bus endpoint. `proveTables_protocol_path` proves that the actual retained parser accepts the entire path, exports exactly the native terminal column claims, and satisfies its terminal relation. `execute_bus_table_protocol_path` starts table proving with the bus prover's returned writer and discharges constraints, caps and input refinement from successful capped native execution. The theorem assumes successful execution and proving calls; the retained bus endpoint still takes its boundary values from the logical stack. The full test driver, bus namespace axiom audit and verifier performance gate pass with warnings treated as errors. Executable kernels are unchanged from the three-map report.
+
+## Native boundary transcript and composed refinement
+
+`BoundaryOpeningRefinement` proves exact logical values for each native memory/finalization opening and the complete three-side source traversal, preserving deduplication, errors and the final writer. `Completeness.execute_bus_table_refines` combines successful capped execution with the honest full GKR transcript, that boundary traversal, the retained bus terminal predicate and the accepting actual table protocol path. It assumes successful execution and proving calls. It does not establish native prover totality or construct the full retained bus parser path. The executable kernels and measured comparison are unchanged.
+
+## Five-product extension arithmetic
+
+CompStark `d21d89b535826801a5a9ecb50a975e799be4a575` provides kernel-checked five-product multiplication for the cubic extension. Evaluation uses zero, one, infinity and the two adjacent base-field points X and X+1; shifts and prefix XORs implement the required inverses. Its full library/native tests, sumcheck namespace axiom audit and 80-phase instruction gate pass. The generic kernel is merged into CompStark main before this pin. General bus arithmetic and the quartic GKR messages use it; zero, unit and base-field dispatch retain their specialized paths.
+
+The [single-worker comparison](../bench/bus-five-product.json) retains three interleaved repetitions and complete SET/N=1,000/N=50,000 byte checks. Relative to the three-map report, bus instructions fall 4.9%/4.7%, GKR instructions fall 6.5%/6.8%, and constraint instructions fall 0.5%/1.8% at N=1,000/N=50,000. Wall times are loaded-host diagnostics; host scheduling varies substantially across repetitions. The five-times instruction target remains unmet.
+
+| Workload | Span | Lean ms | Rust ms | Lean instructions | Rust instructions | Ratio |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| N=1,000 | Prove bus | 470.785 | 16.394 | 2,274,857,990 | 94,168,321 | 24.16× |
+| N=1,000 | Bus GKR | 229.719 | 7.333 | 1,664,605,076 | 50,676,771 | 32.85× |
+| N=1,000 | Prove constraints | 12.072 | 1.217 | 142,197,757 | 8,221,090 | 17.30× |
+| N=50,000 | Prove bus | 1,413.873 | 109.560 | 10,931,692,881 | 556,412,302 | 19.65× |
+| N=50,000 | Bus GKR | 777.412 | 42.021 | 7,045,016,505 | 279,562,486 | 25.20× |
+| N=50,000 | Prove constraints | 305.769 | 18.339 | 2,066,226,356 | 124,249,965 | 16.63× |
+
+## Word-accumulator prepared forms
+
+`evalPreparedBaseLoop_eq` proves that three unboxed word accumulators preserve the complete ordered prepared-form sum. The compiled evaluator carries those words through the term loop and constructs the output scalar once. The [single-worker report](../bench/bus-word-accumulator.json) retains three interleaved repetitions and complete SET/N=1,000/N=50,000 byte checks. Relative to five-product arithmetic, full bus instructions fall 1.47%/2.28% and constraint instructions fall 2.18%/2.22% at N=1,000/N=50,000. GKR counts are unchanged within variation. The five-times instruction target remains unmet.
+
+| Workload | Span | Lean instructions | Rust instructions | Ratio |
+| --- | --- | ---: | ---: | ---: |
+| N=1,000 | Prove bus | 2,241,352,807 | 94,149,015 | 23.81× |
+| N=1,000 | Bus GKR | 1,664,601,397 | 50,675,257 | 32.85× |
+| N=1,000 | Prove constraints | 139,099,750 | 8,223,846 | 16.91× |
+| N=50,000 | Prove bus | 10,682,674,446 | 556,382,071 | 19.20× |
+| N=50,000 | Bus GKR | 7,045,088,855 | 279,563,125 | 25.20× |
+| N=50,000 | Prove constraints | 2,020,439,791 | 124,249,701 | 16.26× |
+
+The [five-product marked replay](../bench/bus-profile-five-product.json) retains counter marks for fingerprinting, leaf assembly, every tree layer, GKR messages and folds, xi batching, table joining, each round's summands, folds and openings. Its large-workload dominant counters are 4,669,891,368 instructions for GKR messages, 1,811,301,485 for fingerprinting, 1,190,768,716 across product-tree layers, 682,838,076 for table summands, 562,639,728 for table joining and 521,246,864 for GKR folds. Those counters precede the word-accumulator replacement.
+
+## Unboxed GKR coefficients
+
+`roundTailWordLoop_eq` proves that twelve word accumulators preserve the complete shape-certified GKR row loop, including arbitrary starting indices and coefficient vectors. The native loop constructs the coefficient vector on exit. The [single-worker comparison](../bench/bus-word-gkr.json) retains three interleaved repetitions and complete SET/N=1,000/N=50,000 Rust byte checks. Relative to the prepared-form word accumulator, GKR instructions fall 3.28%/3.11% and full bus instructions fall 2.43%/2.05% at N=1,000/N=50,000. Constraint counts are unchanged within variation. The five-times target remains unmet.
+
+| Workload | Span | Lean instructions | Rust instructions | Ratio |
+| --- | --- | ---: | ---: | ---: |
+| N=1,000 | Prove bus | 2,186,850,077 | 94,167,558 | 23.22× |
+| N=1,000 | Bus GKR | 1,610,083,057 | 50,682,070 | 31.77× |
+| N=1,000 | Prove constraints | 139,099,987 | 8,223,461 | 16.92× |
+| N=50,000 | Prove bus | 10,463,869,015 | 556,372,617 | 18.81× |
+| N=50,000 | Bus GKR | 6,826,104,448 | 279,576,041 | 24.42× |
+| N=50,000 | Prove constraints | 2,020,408,222 | 124,254,022 | 16.26× |
+
+## Complete retained bus and table parsing
+
+`GkrTranscriptRefinement.proveGkr_transcript` checks the entire actual binary/radix-four descent against `GrandProduct.result`: normalized cofactor tails, the combiner, child openings, interpolation challenges, every intermediate product check and the final leaf claim. `BusTranscriptRefinement.prove_bus_protocol_path` proves that the complete native bus path parses to `retainedBusOutput`, including equality of push/pull roots, the honest count root's nonzero check and the complete logical boundary traversal. The count proof covers executed rows, corrected padding and implicit identity leaves. `BusPathFollows` ties the retained path's messages and challenges to the same writer used by native proving.
+
+`Completeness.execute_bus_table_protocol_complete` connects successful capped native execution and both proving calls to accepting paths of `Protocol.Bus.protocol` and `Protocol.TableSumcheck.protocol`, with their actual terminal claims and predicates on the committed logical witness. Its hypotheses include successful proving calls; it does not establish native prover totality. These proof modules leave executable kernels unchanged, so the unboxed-GKR comparison table above remains the measured performance result. The five-times instruction target remains unmet.
+
+The full library build and `lake test` pass with warnings treated as errors, including the bus namespace axiom audit and verifier instruction gate. A separate compiled N=50,000 regression checks the complete bus/table stream against Rust.
+
+## Unboxed table endpoint accumulators
+
+`endpointRowWordLoop_eq`, `endpointRowWords_eq` and `endpointRoundWords_eq` prove that six word accumulators preserve the selected endpoint and quadratic slope of every packed factor loop, including inactive factors, arbitrary starting indices and both endpoint branches. The compiled path constructs the two row scalars on exit. The [single-worker comparison](../bench/bus-word-table.json) retains three interleaved repetitions and complete SET/N=1,000/N=50,000 Rust byte checks. Relative to the unboxed-GKR report, constraint instructions fall 0.73% at N=1,000 and 2.83% at N=50,000; bus and GKR counts are unchanged within variation. The full library build, tests, bus namespace axiom audit and verifier instruction gate pass with warnings treated as errors. The five-times target and native prover totality remain open.
+
+| Workload | Span | Lean instructions | Rust instructions | Ratio |
+| --- | --- | ---: | ---: | ---: |
+| N=1,000 | Prove bus | 2,186,848,962 | 94,167,167 | 23.22× |
+| N=1,000 | Bus GKR | 1,610,083,010 | 50,688,417 | 31.76× |
+| N=1,000 | Prove constraints | 138,083,500 | 8,221,561 | 16.80× |
+| N=50,000 | Prove bus | 10,463,916,489 | 556,384,562 | 18.81× |
+| N=50,000 | Bus GKR | 6,826,147,875 | 279,554,237 | 24.42× |
+| N=50,000 | Prove constraints | 1,963,328,345 | 124,249,280 | 15.80× |
+
+The [large-workload marked profile](../bench/bus-profile-word-table.json) checks all leaves, GKR and table bytes after each replay and records every tree layer and table round. Counts include acknowledged boundary overhead.
+
+| Sub-phase | Instructions |
+| --- | ---: |
+| fingerprinting | 1,684,633,116 |
+| leaf-build | 45,781,518 |
+| gkr-equality | 162,830,592 |
+| gkr-pack | 274,556,222 |
+| gkr-messages | 4,451,083,296 |
+| gkr-prepare | 95,284,091 |
+| gkr-folds | 521,246,133 |
+| xi-batching | 9,564,854 |
+| table-equality | 63,094,550 |
+| table-pack | 118,084,312 |
+| table-join | 516,851,898 |
+| table-summands | 625,752,526 |
+| table-prepare | 18,835,968 |
+| table-folds | 170,648,100 |
+| table-opening-prepare | 18,735,787 |
+| table-openings | 387,204,818 |
+| tree-2 | 892,829,489 |
+| tree-4 | 223,258,175 |
+| tree-6 | 55,913,661 |
+| tree-8 | 13,991,306 |
+| tree-10 | 3,525,106 |
+| tree-12 | 899,945 |
+| tree-14 | 241,683 |
+| tree-16 | 93,505 |
+| tree-18 | 41,549 |
+| tree-binary | 23,017 |
+
+Per-round table-summand counts, from remaining coordinate 15 down to 0, are 266,705,895; 176,201,681; 88,105,239; 44,057,868; 22,033,133; 11,020,436; 5,517,250; 3,540,562; 3,441,924; 2,009,410; 1,396,515; 841,657; 431,663; 243,898; 150,058; 85,083 instructions.

@@ -200,6 +200,69 @@ structure Result where
   /-- Per-table shares used by waiting-table rounds, never transmitted. -/
   sigmas : Vector (Vector Scalar 6) 3
 
+/-- Source assembly retains its transcript, three side forms, opening deduplication and aligned offset. -/
+structure SourceCollection where
+  /-- Transcript after the emitted boundary openings. -/
+  writer : Writer
+  /-- Side-major table forms in source order. -/
+  forms : Vector (Vector Form 6) 3
+  /-- Indices of boundary columns already opened. -/
+  seen : Array Nat
+  /-- Aligned leaf offset within the current bus side. -/
+  offset : Nat
+/-- Append one selector-weighted table source to its owning side and table. -/
+def addSourceForm (forms : Vector (Vector Form 6) 3) (side : Fin 3)
+    (weight : Scalar) (weights : Array Scalar) (beta : Scalar) (source : Source) :
+    Vector (Vector Form 6) 3 :=
+  match source with
+  | .table t _ | .count t _ =>
+    forms.set side ((forms[side]).set t ((forms[side])[t] ++ scale weight (sourceForm weights beta source)))
+  | _ => forms
+/-- Emit each requested memory or bytecode boundary column once, in production order. -/
+def sourceOpenings (prog : Program) (input : Input prog) (preparedPoint : Array CompStark.Sumcheck.Prepared)
+    (source : Source) (writer : Writer) (seen : Array Nat) : Except String (Writer × Array Nat) := do
+  let mut writer := writer
+  let mut seen := seen
+  let height := source.height input.layout prog
+  match source with
+  | .memory push =>
+    let point := preparedPoint.extract 0 height
+    if !push && !(seen.contains 3) then
+      writer := writer.write (← baseOpening input.memoryFinalize point)
+      seen := seen.push 3
+    for c in [:3] do
+      if !(seen.contains c) then
+        let column := input.memory.map fun value => if c == 0 then value.c0 else if c == 1 then value.c1 else value.c2
+        writer := writer.write (← baseOpening column point)
+        seen := seen.push c
+  | .bytecode push =>
+    if !push && !(seen.contains 4) then
+      writer := writer.write (← baseOpening input.bytecodeFinalize (preparedPoint.extract 0 height))
+      seen := seen.push 4
+  | _ => pure ()
+  return (writer, seen)
+/-- Process one aligned source block while retaining its table contribution through opening effects. -/
+def collectSource (prog : Program) (input : Input prog) (depth : Nat) (point : Array Scalar)
+    (preparedPoint : Array CompStark.Sumcheck.Prepared) (weights : Array Scalar) (beta : Scalar)
+    (side : Fin 3) (state : SourceCollection) (source : Source) : Except String SourceCollection := do
+  let (writer, seen) ← sourceOpenings prog input preparedPoint source state.writer state.seen
+  let height := source.height input.layout prog
+  let forms := addSourceForm state.forms side (selector depth height state.offset point) weights beta source
+  return ⟨writer, forms, seen, state.offset + 2 ^ height⟩
+/-- Process the complete descending-height source schedule of one bus side. -/
+def collectSide (prog : Program) (input : Input prog) (depth : Nat) (point : Array Scalar)
+    (preparedPoint : Array CompStark.Sumcheck.Prepared) (weights : Array Scalar) (beta : Scalar)
+    (state : SourceCollection) (side : Fin 3) : Except String SourceCollection :=
+  (sortedSources input.layout prog side).foldlM
+    (collectSource prog input depth point preparedPoint
+      (if side.val = 2 then #[one] ++ Array.replicate 15 zero else weights)
+      (if side.val = 2 then zero else beta) side) {state with offset := 0}
+/-- Collect all side forms and boundary openings with one prepared recycled point. -/
+def collectSources (prog : Program) (input : Input prog) (depth : Nat) (point : Array Scalar)
+    (weights : Array Scalar) (beta : Scalar) (writer : Writer) : Except String SourceCollection :=
+  (List.finRange 3).foldlM (collectSide prog input depth point (point.map CompStark.Sumcheck.prepare) weights beta)
+    ⟨writer, Vector.replicate 3 (Vector.replicate 6 []), #[], 0⟩
+
 /-- Construct the three trees, run their common GKR, and emit fresh boundary openings. -/
 def prove (prog : Program) (input : Input prog) (writer : Writer) : Except String (Result × Writer) := do
   let mut writer := writer
@@ -218,36 +281,9 @@ def prove (prog : Program) (input : Input prog) (writer : Writer) : Except Strin
   let depth := Nat.clog 2 (max 1 (leaves.toArray.foldl (fun n values => max n values.size) 0))
   let (gkr, next) ← proveGkr depth leaves writer
   writer := next
-  let preparedPoint := gkr.point.map CompStark.Sumcheck.prepare
-  let mut forms : Vector (Vector Form 6) 3 := Vector.replicate 3 (Vector.replicate 6 [])
-  let mut seen : Array Nat := #[]
-  for side in List.finRange 3 do
-    let mut offset := 0
-    for source in sortedSources input.layout prog side do
-      let height := source.height input.layout prog
-      let weight := selector depth height offset gkr.point
-      match source with
-      | .table t _ | .count t _ =>
-        let form := sourceForm (if side.val = 2 then countWeights else weights)
-          (if side.val = 2 then zero else beta) source
-        forms := forms.set side ((forms[side]).set t ((forms[side])[t] ++ scale weight form))
-      | .memory push =>
-        let point := preparedPoint.extract 0 height
-        if !push && !(seen.contains 3) then
-          writer := writer.write (← baseOpening input.memoryFinalize point)
-          seen := seen.push 3
-        for c in [:3] do
-          if !(seen.contains c) then
-            let column := input.memory.map fun value => if c == 0 then value.c0 else if c == 1 then value.c1 else value.c2
-            writer := writer.write (← baseOpening column point)
-            seen := seen.push c
-      | .bytecode push =>
-        if !push && !(seen.contains 4) then
-          writer := writer.write (← baseOpening input.bytecodeFinalize (preparedPoint.extract 0 height))
-          seen := seen.push 4
-      | _ => pure ()
-      offset := offset + 2 ^ height
-  forms := forms.map (fun fs => fs.map normalize)
+  let collection ← collectSources prog input depth gkr.point weights beta writer
+  writer := collection.writer
+  let forms := collection.forms.map (fun fs => fs.map normalize)
   let sigmas := forms.map fun fs => Vector.ofFn fun t =>
     let eq := equalityTable (gkr.point.extract 0 (input.layout.height t))
     formSigma fs[t] input.rows[t] eq
