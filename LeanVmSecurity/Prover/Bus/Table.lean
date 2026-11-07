@@ -5,7 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 
-public import LeanVmSecurity.Prover.Bus.PackedColumns
+public import LeanVmSecurity.Prover.Bus.Endpoint
 public import LeanVmSecurity.Prover.Bus.Opening
 
 /-! Compressed cubic table messages, disjoint AIR powers, and descending-variable late joins. -/
@@ -78,6 +78,12 @@ def proveTables (prog : Semantics.Program) (input : Input prog) (bus : Result) (
   let (xi, sampled) := writer.sample
   let mut writer := sampled
   let forms := (tableForms bus xi).map Grouped.ofForm
+  let pows := powers xi (constraintCountExec + 3)
+  let sigmas : Vector Scalar 6 := Vector.ofFn fun t =>
+    (List.finRange 3).foldl (fun acc side =>
+      add acc (mul pows[constraintCountExec + side.val]! (bus.sigmas[side])[t])) zero
+  let mut claim := sum sigmas.toArray
+  let mut waitingWeight := one
   let n := (List.ofFn input.layout.height).foldl max 0
   let mut states : Vector (Option PackedColumns) 6 := Vector.replicate 6 none
   let mut weights : Vector Scalar 6 := Vector.replicate 6 one
@@ -85,19 +91,26 @@ def proveTables (prog : Semantics.Program) (input : Input prog) (bus : Result) (
   for j in [:n] do
     let m := n - 1 - j
     let equality ← ScalarBuffer.ofArray (equalityTable (bus.gkr.point.extract 0 m))
-    let mut p := #v[zero, zero, zero]
+    let z := bus.gkr.point[m]!
+    let atOne := equal z zero
+    let waiting := mul waitingWeight ((List.finRange 6).foldl (fun acc t =>
+      if input.layout.height t ≤ m then add acc sigmas[t] else acc) zero)
+    let mut p := #v[zero, zero]
     for t in List.finRange 6 do
       if m < input.layout.height t then
         let rows ← match states[t] with
           | some rows => pure rows
           | none => PackedColumns.ofRows (forms[t]).width ((forms[t]).join input.rows[t])
         states := states.set t (some rows)
-        let coefficients := rows.round (forms[t]).groups.size.toUSize equality
+        let coefficients := rows.endpointRound (forms[t]).groups.size.toUSize equality atOne
         p := Vector.ofFn fun c => add p[c] (mul weights[t] coefficients[c])
-    writer := writer.writeAll (compressedCubic bus.gkr.point[m]! p).toArray
+    let coeffs := endpointCubic z claim waiting p[0] p[1]
+    writer := writer.writeAll coeffs.toArray
     let (r, sampled) := writer.sample
     writer := sampled
     point := point.set! m r
+    claim := evaluateCubic claim coeffs r
+    waitingWeight := mul waitingWeight r
     let shared := CompStark.Sumcheck.prepare r
     for t in List.finRange 6 do
       if m < input.layout.height t then

@@ -5,6 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 public import LeanVmSecurity.Prover.Bus.GroupedRefinement
 public import LeanVmSecurity.Prover.Bus.InputRefinement
+public import LeanVmSecurity.Prover.Bus.EndpointRefinement
 meta import Lean.Util.CollectAxioms
 meta import Lean.Elab.Command
 public import LeanVmSecurity.Commit.Program
@@ -125,6 +126,18 @@ def packedColumnRegressions : IO Unit := do
       let equality ← IO.ofExcept (ScalarBuffer.ofArray weights)
       unless decide (packed.round count.toUSize equality = form.round rows weights) do
         throw (IO.userError "packed table coefficients differ")
+      let coefficients := packed.round count.toUSize equality
+      for z in [zero, one, challenge] do
+        let pair := packed.endpointRound count.toUSize equality (equal z zero)
+        let endpoint := if equal z zero then add (add coefficients[0] coefficients[1]) coefficients[2]
+          else coefficients[0]
+        unless equal pair[0] endpoint && equal pair[1] coefficients[2] do
+          throw (IO.userError "two-point packed table coefficients differ")
+        for debt in [zero, challenge] do
+          let claim := add (add coefficients[0] (mul z (add coefficients[1] coefficients[2]))) debt
+          let message := endpointCubic z claim debt pair[0] pair[1]
+          unless decide (message = compressedCubic z coefficients) do
+            throw (IO.userError "running-claim endpoint reconstruction differs")
       for r in [zero, one, challenge] do
         let prepared := CompStark.Sumcheck.prepare r
         unless decide ((packed.bindHigh prepared).toRows = bindHigh rows prepared) do

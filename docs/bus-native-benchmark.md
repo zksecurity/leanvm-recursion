@@ -358,3 +358,20 @@ The [counter-marked N=50,000 replay](../bench/bus-profile-consolidated.json) cov
 | table-summands-15 | 433,468,617 |
 
 An endpoint-and-slope cache was measured and rejected: constraints used 214,270,129 median instructions at N=1,000 and 3,020,980,555 at N=50,000, versus 200,244,999 and 3,005,625,507 for direct packed evaluation. Complete SET and both Fibonacci byte checks passed, but extra packed-cache traffic and correction folds outweighed the saved products. The production path uses direct packed evaluation.
+
+## Endpoint-and-slope constraint rounds
+
+Each active table evaluates one quadratic endpoint and its homogeneous slope on the packed factor columns. `endpointCubic_refines` reconstructs the other endpoint from the running claim and waiting-table debt, including the zero equality-coordinate case; `endpointRound_refines` proves that omitting the unused products preserves the selected endpoint and slope. `evaluateCubic_refines` relates the claim update to the retained protocol's compressed message evaluator. The [single-worker report](../bench/bus-endpoint-rounds.json) retains three interleaved repetitions and complete SET/N=1,000/N=50,000 Rust byte checks.
+
+| Workload | Span | Lean ms | Rust ms | Lean instructions | Rust instructions | Ratio |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| N=1,000 | Prove bus | 314.141 | 15.244 | 3,080,228,126 | 94,154,282 | 32.71× |
+| N=1,000 | Bus GKR | 242.070 | 7.381 | 2,129,564,832 | 50,676,735 | 42.02× |
+| N=1,000 | Prove constraints | 18.374 | 1.124 | 205,449,529 | 8,222,475 | 24.99× |
+| N=50,000 | Prove bus | 1,678.966 | 92.139 | 14,964,894,469 | 556,393,138 | 26.90× |
+| N=50,000 | Bus GKR | 1,097.736 | 40.540 | 9,055,700,355 | 279,565,714 | 32.39× |
+| N=50,000 | Prove constraints | 433.070 | 21.353 | 2,761,288,019 | 124,252,148 | 22.22× |
+
+Relative to the packed-boundary report, N=50,000 constraints use 8.1% fewer instructions; N=1,000 uses 2.6% more. Endpoint reconstruction pays one extension inverse per round, so its fixed cost matters on smaller tables. Loaded-host times are diagnostic; the report records each run's load. The [square-dispatch experiment](../bench/bus-square-dispatch.json) also regresses instructions and is excluded from the arithmetic kernel. The [quadratic-cache experiment](../bench/bus-cached-quadratics.json) records the rejected cache measurements described above.
+
+`InputRefinement.execute_input_complete` supplies the logical-input bridge from successful capped native execution to a satisfied witness and the extractor-side logical table rows. The full GKR descent and table late-join invariants connecting the executable loops to the protocol remain outside these local contracts. The five-times instruction target is unmet.
