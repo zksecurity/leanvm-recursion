@@ -66,6 +66,66 @@ def scalarBytes (a : Scalar) : ByteArray :=
   rw [CharTwo.sub_eq_add]
   ring
 
+/-- A base scalar zero or one avoids entering the mixed-product kernel. -/
+@[inline] def mulBaseWord (a : BF64.Word) (b : Scalar) : Scalar :=
+  if a.val = 0 then zero else if a.val = 1 then b else BF64.WordExt3.mulScalar b a
+
+/-- Base-word dispatch preserves every mixed product, including zero and one. -/
+theorem mulBaseWord_eq (a : BF64.Word) (b : Scalar) :
+    mulBaseWord a b = BF64.WordExt3.mulScalar b a := by
+  unfold mulBaseWord
+  split
+  · rename_i h
+    have ha : a = ⟨0⟩ := by cases a; exact congrArg BF64.Word.mk h
+    rw [ha]
+    apply BF64.WordExt3.toField_injective
+    rw [BF64.WordExt3.toField_mulScalar]
+    change (0 : LeanVmSecurity.Field.E) = (0 : K) • b.toField
+    exact (zero_smul _ _).symm
+  · split
+    · rename_i h
+      have ha : a = ⟨1⟩ := by cases a; exact congrArg BF64.Word.mk h
+      rw [ha]
+      apply BF64.WordExt3.toField_injective
+      rw [BF64.WordExt3.toField_mulScalar]
+      change b.toField = (1 : K) • b.toField
+      exact (one_smul _ _).symm
+    · rfl
+
+/-- Subfield factors use three word products; general extension factors use six. -/
+@[inline] def mulDispatched (a b : Scalar) : Scalar :=
+  if a.c1.val = 0 ∧ a.c2.val = 0 then mulBaseWord a.c0 b
+  else if b.c1.val = 0 ∧ b.c2.val = 0 then mulBaseWord b.c0 a
+  else BF64.WordExt3.mul a b
+
+/-- Word-coordinate subfield detection preserves the complete extension product. -/
+theorem mulDispatched_eq (a b : Scalar) : mulDispatched a b = mul a b := by
+  have hb (a : Scalar) (h : a.c1.val = 0 ∧ a.c2.val = 0) : a = base a.c0 := by
+    rcases a with ⟨a0, ⟨a1⟩, ⟨a2⟩⟩
+    rcases h with ⟨h1, h2⟩
+    dsimp only at h1 h2
+    subst a1; subst a2
+    rfl
+  unfold mulDispatched
+  split
+  · rename_i h
+    rw [mulBaseWord_eq]
+    apply BF64.WordExt3.toField_injective
+    rw [BF64.WordExt3.toField_mulScalar, Algebra.smul_def, mul, BF64.WordExt3.toField_mul, hb a h, base_toField]
+    rfl
+  · split
+    · rename_i h
+      rw [mulBaseWord_eq]
+      apply BF64.WordExt3.toField_injective
+      rw [BF64.WordExt3.toField_mulScalar, Algebra.smul_def, mul, BF64.WordExt3.toField_mul, hb b h, base_toField]
+      exact mul_comm _ _
+    · rfl
+
+/-- Native bus arithmetic specializes subfield factors while retaining the reference definition. -/
+@[csimp] theorem mul_code : @mul = @mulDispatched := by
+  funext a b
+  exact (mulDispatched_eq a b).symm
+
 /-- Shared scalar permutation for the production overwrite duplex. -/
 def squeeze (s : Transcript.State) : LeanVmSecurity.Field.E × Transcript.State :=
   let lanes := CompStark.Keccak.f1600 (Array.ofFn fun i : Fin 25 =>

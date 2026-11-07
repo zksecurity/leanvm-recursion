@@ -278,3 +278,18 @@ Terminal columns enter packed word planes directly and retain that storage throu
 | N=50,000 | Prove constraints | 4,062,532,968 | 124,257,593 | 32.69× |
 
 N=50,000 constraints use 8.5% fewer instructions than the packed-factor report; N=1,000 uses 7.5% fewer. The five-times target remains open. The [packed-factor marked replay](../bench/bus-profile-packed-tables.json) records every individual table summand round: rounds 15 and 14 account for 875.7M and 437.9M instructions, respectively, of the 1.774B summand total.
+
+## Subfield-factor dispatch
+
+The native bus product dispatch handles zero and one directly and uses three base-word products when either factor lies in the base field. General extension factors use the six-product kernel. The compiler substitution is justified by `mulDispatched_eq`; the reference arithmetic definition is retained for the protocol proofs. The [single-worker report](../bench/bus-dispatched-products.json) contains complete fixture bytes and three interleaved repetitions.
+
+| Workload | Span | Lean instructions | Rust instructions | Ratio |
+| --- | --- | ---: | ---: | ---: |
+| N=1,000 | Prove bus | 3,604,664,293 | 94,158,815 | 38.28× |
+| N=1,000 | Bus GKR | 2,299,835,244 | 50,685,547 | 45.37× |
+| N=1,000 | Prove constraints | 237,277,006 | 8,221,445 | 28.86× |
+| N=50,000 | Prove bus | 15,856,754,843 | 556,403,769 | 28.50× |
+| N=50,000 | Bus GKR | 9,528,186,248 | 279,568,045 | 34.08× |
+| N=50,000 | Prove constraints | 3,348,970,894 | 124,250,288 | 26.95× |
+
+N=50,000 constraint instructions fall another 17.6% relative to packed openings. GKR benefits less because its restricted children generally lie in the full extension field. The five-times target remains open.
