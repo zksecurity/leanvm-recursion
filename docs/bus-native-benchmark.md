@@ -628,3 +628,18 @@ Packed endpoint accumulation tests both endpoints of a shared left factor before
 | N=50,000 | Prove bus | 11,720,480,472 | 556,369,209 | 21.07× |
 | N=50,000 | Bus GKR | 7,773,238,891 | 279,577,978 | 27.80× |
 | N=50,000 | Prove constraints | 2,110,162,354 | 124,251,102 | 16.98× |
+
+## Actual source-collection degree bounds
+
+`SourceCollection` carries the native writer, side/table forms, opening deduplication and aligned source offset. `sourceOpenings`, `collectSource`, `collectSide` and `collectSources` are the production source traversal. Successful opening effects preserve the exact pure form update and advance the offset once. `FormDegreeRefinement` proves expression compilation, coefficient merging and normalization preserve monomial degrees; real scheduled sources and AIR constraints are quadratic. `collectSources_quadratic`, `prove_forms_quadratic`, `prove_tableForms_quadratic` and `prove_tableFactors_linear` discharge the actual production degree and affine-factor premises without assumed bus-form bounds. The full library, tests and bus namespace axiom audit pass with warnings treated as errors.
+
+The [single-worker comparison](../bench/bus-source-collection.json) retains complete SET/N=1,000/N=50,000 Rust byte checks and three interleaved repetitions. The source traversal leaves instruction counts unchanged within variation. Full source-value correspondence, exact retained table transcripts, their end-to-end completeness composition and the five-times performance target remain open.
+
+| Workload | Span | Lean instructions | Rust instructions | Ratio |
+| --- | --- | ---: | ---: | ---: |
+| N=1,000 | Prove bus | 2,439,339,264 | 94,180,321 | 25.90× |
+| N=1,000 | Bus GKR | 1,830,494,198 | 50,667,851 | 36.13× |
+| N=1,000 | Prove constraints | 142,369,054 | 8,223,578 | 17.31× |
+| N=50,000 | Prove bus | 11,720,582,710 | 556,374,327 | 21.07× |
+| N=50,000 | Bus GKR | 7,773,321,212 | 279,541,302 | 27.81× |
+| N=50,000 | Prove constraints | 2,110,100,265 | 124,247,958 | 16.98× |
