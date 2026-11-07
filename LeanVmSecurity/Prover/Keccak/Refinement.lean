@@ -1113,4 +1113,37 @@ theorem mixedEmbeddings_refines (state : Array UInt64) (groups base : Nat) :
   intro q _ a b h
   exact mixedRow_refines _ _ _ _ _ _ _ _ _ a b h
 
+/-- Interpret a native running claim in the verifier's protocol dimensions. -/
+def Claim.toProtocol (claim : Claim) (p : Nat) : Gkr.Claim E p where
+  value := claim.value.toField
+  mu i := claim.mu[i.val]!.toField
+  point i := claim.point[i.val]!.toField
+  weights j := claim.weights[j.val]!.toField
+
+/-- Native input-opening weights are exactly the committed-slot protocol weights. -/
+theorem inputWeights_toField {p : Nat} (claim : Claim) (shape : claim.point.size = p+1)
+    (slot z : Fin 64) :
+    ((inputWeights claim)[64*slot.val+z.val]!).toField = Gkr.inputWeight (claim.toProtocol p) slot z := by
+  have hd : (64*slot.val+z.val)/64 = slot.val := by omega
+  have hm : (64*slot.val+z.val)%64 = z.val := by omega
+  have hi : 64*slot.val+z.val < 4096 := by have := slot.isLt; have := z.isLt; omega
+  rw [getElem!_pos _ _ (by simpa only [inputWeights,Array.size_ofFn] using hi)]
+  simp only [inputWeights,Array.getElem_ofFn,hd,hm,Gkr.inputWeight,Claim.toProtocol,Fin.val_last]
+  by_cases hs : slot.val < 50
+  · rw [ite_eq_left hs,dite_eq_left hs]
+    change WordExt3.ringEquiv ((if slot.val < 25 then 1+claim.point.back! else claim.point.back!)*_) = _
+    rw [map_mul]
+    by_cases hl : slot.val < 25
+    · rw [ite_eq_left hl,ite_eq_left hl]
+      rw [map_add,map_one]
+      simp only [Array.back!,shape,Nat.add_sub_cancel]
+      change (1+claim.point[p]!.toField)*_ = (1-claim.point[p]!.toField)*_
+      rw [CharTwo.sub_eq_add]
+      rfl
+    · rw [ite_eq_right hl,ite_eq_right hl]
+      simp only [Array.back!,shape,Nat.add_sub_cancel]
+      rfl
+  · rw [ite_eq_right hs,dite_eq_right hs]
+    exact WordExt3.ringEquiv.map_zero
+
 end LeanVmSecurity.Prover.Keccak

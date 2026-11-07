@@ -195,3 +195,5 @@ The ternary assignment tensor uses packed 32-bit cells for its sixteen-bit assig
 | Beta batching | 168,149,036 | 168,170,809 |
 | Openings | 403,283,284 | 807,011,927 |
 | Total | 4,331,278,539 | 10,788,713,131 |
+
+`Claim.toProtocol` interprets the native running claim in the verifier dimensions. `inputWeights_toField` proves that every one of the 4096 native input-opening weights equals the corresponding protocol committed-slot and slice weight, including the fourteen spare slots and both segment weights. Together with the output-word opening refinement and honest-transcript uniqueness, this supplies further boundary links for the native completeness proof; it does not discharge native product/tensor semantics, layer propagation or quadratic-opening message honesty.
