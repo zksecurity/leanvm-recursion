@@ -366,6 +366,86 @@ theorem roundTailPacked_eq (values equality : ScalarBuffer) :
     roundTailPacked values equality = roundTail values.toArray equality.toArray :=
   roundTailPackedWith_eq pairTail values equality
 
+/-- Read an explicit child coordinate after checking the complete packed GKR shape once. -/
+@[inline] def readPackedChild (values equality : ScalarBuffer) (enough : 8 * equality.length ≤ values.length)
+    (i : USize) (hi : i.toNat < equality.length) (c : Fin 8) : Scalar :=
+  values.data.read (8 * i + c.val.toUSize) (by
+    rw [childOffset equality.length equality.bounded i hi c]
+    have := c.isLt
+    omega) values.bounded
+
+/-- Shape-certified child reads equal the padded reference at every explicit coordinate. -/
+theorem readPackedChild_eq (values equality : ScalarBuffer) (enough : 8 * equality.length ≤ values.length)
+    (i : USize) (hi : i.toNat < equality.length) (c : Fin 8) :
+    readPackedChild values equality enough i hi c = values.getD (8 * i + c.val.toUSize) one := by
+  unfold readPackedChild ScalarBuffer.getD CompStark.Sumcheck.PackedScalars.getD
+  rw [dite_eq_left]
+  rw [USize.lt_iff_toNat_lt, USize.toNat_ofNat_of_lt' (by have := values.bounded; omega),
+    childOffset equality.length equality.bounded i hi c]
+  have := c.isLt
+  omega
+
+/-- Accumulate a complete GKR row using unchecked packed reads under a shared shape certificate. -/
+def roundTailExactLoop (values equality : ScalarBuffer) (enough : 8 * equality.length ≤ values.length)
+    (i : USize) (coeffs : Vector Scalar 4) : Vector Scalar 4 :=
+  if hi : i < equality.length.toUSize then
+    have row : i.toNat < equality.length := by
+      rw [USize.lt_iff_toNat_lt, USize.toNat_ofNat_of_lt' (by have := equality.bounded; omega)] at hi
+      exact hi
+    let tail := pairTail (equality.data.read i row equality.bounded)
+      (readPackedChild values equality enough i row 0) (readPackedChild values equality enough i row 4)
+      (readPackedChild values equality enough i row 1) (readPackedChild values equality enough i row 5)
+      (readPackedChild values equality enough i row 2) (readPackedChild values equality enough i row 6)
+      (readPackedChild values equality enough i row 3) (readPackedChild values equality enough i row 7)
+    roundTailExactLoop values equality enough (i + 1) (addTail coeffs tail)
+  else coeffs
+termination_by equality.length.toUSize.toNat - i.toNat
+decreasing_by
+  rw [CompStark.Sumcheck.index_successor equality.length.toUSize i hi]
+  have := USize.lt_iff_toNat_lt.mp hi
+  omega
+
+/-- The shape-certified GKR loop has the exact ordered padded-accumulator semantics. -/
+theorem roundTailExactLoop_eq (values equality : ScalarBuffer) (enough : 8 * equality.length ≤ values.length)
+    (i : USize) (coeffs : Vector Scalar 4) :
+    roundTailExactLoop values equality enough i coeffs =
+      CompStark.Sumcheck.indexFold equality.length.toUSize (fun i coeffs =>
+        addTail coeffs (pairTail (equality.getD i zero)
+          (values.getD (8 * i) one) (values.getD (8 * i + 4) one)
+          (values.getD (8 * i + 1) one) (values.getD (8 * i + 5) one)
+          (values.getD (8 * i + 2) one) (values.getD (8 * i + 6) one)
+          (values.getD (8 * i + 3) one) (values.getD (8 * i + 7) one))) i coeffs := by
+  fun_induction roundTailExactLoop values equality enough i coeffs with
+  | case1 i coeffs hi row tail ih =>
+    rw [CompStark.Sumcheck.indexFold, dite_eq_left hi, ih]
+    have weight : equality.data.read i row equality.bounded = equality.getD i zero := by
+      unfold ScalarBuffer.getD CompStark.Sumcheck.PackedScalars.getD
+      rw [dite_eq_left hi]
+    simp only [tail, readPackedChild_eq, weight]
+    rw [show (0 : Fin 8).val.toUSize = (0 : USize) from rfl, USize.add_zero]
+    rfl
+  | case2 i coeffs hi => rw [CompStark.Sumcheck.indexFold, dite_eq_right hi]
+
+/-- Use the complete row-shape certificate once outside the native GKR message loop. -/
+def roundTailPackedExact (values equality : ScalarBuffer) : Vector Scalar 4 :=
+  if enough : 8 * equality.length ≤ values.length then
+    roundTailExactLoop values equality enough 0 #v[zero, zero, zero, zero]
+  else roundTailPackedWith pairTail values equality
+
+/-- Eliminating per-child padding checks preserves the complete quartic message on every input shape. -/
+theorem roundTailPackedExact_eq (values equality : ScalarBuffer) :
+    roundTailPackedExact values equality = roundTailPacked values equality := by
+  unfold roundTailPackedExact
+  split
+  · rw [roundTailExactLoop_eq]
+    rfl
+  · rfl
+
+/-- Native GKR rows use their shared shape certificate for all nine packed scalar reads. -/
+@[csimp] theorem roundTailPacked_code : @roundTailPacked = @roundTailPackedExact := by
+  funext values equality
+  exact (roundTailPackedExact_eq values equality).symm
+
 /-- Fold the parent coordinate of four interleaved child tables. -/
 def foldChildren (values : Array Scalar) (r : CompStark.Sumcheck.Prepared) : Array Scalar :=
   (CompStark.Sumcheck.fold r (values.size / 8) 4

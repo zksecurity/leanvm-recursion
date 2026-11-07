@@ -643,3 +643,16 @@ The [single-worker comparison](../bench/bus-source-collection.json) retains comp
 | N=50,000 | Prove bus | 11,720,582,710 | 556,374,327 | 21.07× |
 | N=50,000 | Bus GKR | 7,773,321,212 | 279,541,302 | 27.81× |
 | N=50,000 | Prove constraints | 2,110,100,265 | 124,247,958 | 16.98× |
+
+## Shape-certified packed GKR reads
+
+`readPackedChild` and `roundTailExactLoop` use a shared full-row shape certificate for all nine packed scalar reads in each GKR summand. `roundTailExactLoop_eq` proves the complete machine-indexed loop equal to the ordered padded accumulator; `roundTailPackedExact_eq` covers every input shape. The full-shape native path avoids per-child padding branches and temporary input scalar allocations. The [single-worker comparison](../bench/bus-direct-gkr-reads.json) retains complete SET/N=1,000/N=50,000 Rust byte checks and three interleaved repetitions. Relative to the source-collection report, GKR instructions fall 2.9%/2.8% at N=1,000/N=50,000; full bus instructions fall 2.2%/1.9%. The full test suite and bus namespace axiom audit pass with warnings treated as errors. The five-times target remains unmet.
+
+| Workload | Span | Lean instructions | Rust instructions | Ratio |
+| --- | --- | ---: | ---: | ---: |
+| N=1,000 | Prove bus | 2,386,871,103 | 94,196,610 | 25.34× |
+| N=1,000 | Bus GKR | 1,778,011,432 | 50,690,682 | 35.08× |
+| N=1,000 | Prove constraints | 142,369,043 | 8,223,301 | 17.31× |
+| N=50,000 | Prove bus | 11,501,880,594 | 556,373,904 | 20.67× |
+| N=50,000 | Bus GKR | 7,554,462,353 | 279,533,847 | 27.03× |
+| N=50,000 | Prove constraints | 2,110,211,483 | 124,263,057 | 16.98× |
