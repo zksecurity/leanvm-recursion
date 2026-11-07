@@ -101,17 +101,28 @@ def prepareTranscript {A : Type} {p : Nat} (t : Transcript A p) : Transcript A p
 theorem prepareTranscript_eq {A : Type} {p : Nat} (t : Transcript A p) : prepareTranscript t = t := by
   simp only [prepareTranscript, cachedFn_eq, prepareLayer_eq, prepareOpening_eq]
 
+/-- Retain a constant interpolation cell without a field multiplication. -/
+def interpolate {R : Type} [CommRing R] [DecidableEq R] (x a b : R) : R :=
+  if a = b then a else a + x * (b-a)
+/-- Skipping equal endpoints preserves exact multilinear interpolation. -/
+theorem interpolate_eq {R : Type} [CommRing R] [DecidableEq R] (x a b : R) :
+    interpolate x a b = a + x * (b-a) := by
+  unfold interpolate
+  split_ifs with same
+  · rw [same, sub_self, mul_zero, add_zero]
+  · rfl
+
 /-- Fold adjacent values into a fixed-capacity buffer's active prefix. -/
-def foldLoop {R : Type} [CommRing R] {cap : Nat} (x : R) :
+def foldLoop {R : Type} [CommRing R] [DecidableEq R] {cap : Nat} (x : R) :
     (left start : Nat) → 2 * (start + left) ≤ cap → Vector R cap → Vector R cap
   | 0, _, _, values => values
   | left + 1, start, h, values =>
       let a := values[2 * start]'(by omega)
       let b := values[2 * start + 1]'(by omega)
       foldLoop x left (start + 1) (by omega)
-        (values.set start (a + x * (b - a)) (by omega))
+        (values.set start (interpolate x a b) (by omega))
 /-- Each folded cell is its original adjacent interpolation; other cells are preserved. -/
-theorem foldLoop_get {R : Type} [CommRing R] {cap : Nat} (x : R)
+theorem foldLoop_get {R : Type} [CommRing R] [DecidableEq R] {cap : Nat} (x : R)
     (left start : Nat) (h : 2 * (start + left) ≤ cap) (values : Vector R cap)
     (j : Fin cap) :
     (foldLoop x left start h values)[j] =
@@ -121,7 +132,7 @@ theorem foldLoop_get {R : Type} [CommRing R] {cap : Nat} (x : R)
   induction left generalizing start values with
   | zero => simp only [foldLoop.eq_1, show ¬ (start ≤ j.val ∧ j.val < start + 0) by omega, ↓reduceDIte]
   | succ left ih =>
-    simp only [foldLoop.eq_2]
+    simp only [foldLoop.eq_2, interpolate_eq]
     rw [ih]
     simp only [Fin.getElem_fin]
     by_cases after : start + 1 ≤ j.val ∧ j.val < start + 1 + left
@@ -137,7 +148,7 @@ theorem foldLoop_get {R : Type} [CommRing R] {cap : Nat} (x : R)
         simp only [Vector.getElem_set, eq, ↓reduceIte]
 
 /-- Evaluate an active power-of-two prefix while retaining the owned buffer. -/
-def evalBuffer {R : Type} [CommRing R] {cap : Nat} :
+def evalBuffer {R : Type} [CommRing R] [DecidableEq R] {cap : Nat} :
     (n : Nat) → 2^n ≤ cap → Vector R cap → Vector R n → R × Vector R cap
   | 0, h, values, _ => (values[0]'(by simp only [pow_zero] at h; omega), values)
   | n+1, h, values, point =>
@@ -145,7 +156,7 @@ def evalBuffer {R : Type} [CommRing R] {cap : Nat} :
         (foldLoop point.head (2^n) 0 (by simpa only [Nat.zero_add, pow_succ, Nat.mul_comm] using h) values)
         point.tail
 /-- The fixed-capacity evaluator equals recursive multilinear interpolation. -/
-theorem evalBuffer_eq {R : Type} [CommRing R] {cap : Nat}
+theorem evalBuffer_eq {R : Type} [CommRing R] [DecidableEq R] {cap : Nat}
     (n : Nat) (h : 2^n ≤ cap) (values : Vector R cap) (point : Vector R n) :
     (evalBuffer n h values point).1 =
       CompPoly.CMlPolynomialEval.evalMleValues
@@ -202,7 +213,7 @@ theorem fillLoop_eq {A : Type} {cap : Nat} (f : Fin cap → A) (values : Vector 
 
 open LeanVmSecurity.Keccak.Gkr
 /-- The owned-buffer result is the mathematical multilinear extension of its active prefix. -/
-theorem evalBuffer_mle {R : Type} [CommRing R] {cap : Nat}
+theorem evalBuffer_mle {R : Type} [CommRing R] [DecidableEq R] {cap : Nat}
     (n : Nat) (h : 2^n ≤ cap) (values : Vector R cap) (point : Fin n → R) :
     (evalBuffer n h values (Vector.ofFn point)).1 =
       mle (fun i => values[i.val]'(by have := i.isLt; omega)) point := by

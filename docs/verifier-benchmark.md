@@ -985,3 +985,32 @@ Compiled.cubeIndexLoop_eq and cubeIndexDirect_eq prove that a direct high-to-low
 | Fibonacci / bad GKR root | 204,258,948 | 2,729,136 | 74.84× | 19.940 | 0.306 |
 
 WHIR saves 29.4 million instructions on both fixtures, reductions of 14.5% / 14.2%. Honest whole-verifier instruction ratios are 5.82× / 6.10× Rust. Diagnostic load was `[2.9599609375, 3.517578125, 4.81787109375]` before SET and `[2.8828125, 3.4921875, 4.802734375]` after Fibonacci; full-profile peak RSS was 76,956 / 85,164 KiB. Raw evidence is retained under `direct-cube`. Byte-identity and malformed-proof regressions, the full test suite, axiom audit and ratcheted instruction gate pass. The approximately 5× target remains unmet.
+
+## Equal-cell GKR interpolation
+
+WordGkr.interpolate_eq proves that retaining equal adjacent endpoints preserves every multilinear interpolation. The fixed-capacity GKR fold uses this identity while reusing its owned buffer across layers.
+
+| Diagnostic phase | SET instructions | Fibonacci instructions | SET ms | Fibonacci ms |
+| --- | ---: | ---: | ---: | ---: |
+| parse | 92,271,164 | 95,274,185 | 70.058 | 17.468 |
+| replay-and-grinding | 80,355,132 | 106,249,127 | 36.753 | 16.029 |
+| opened-path | 7,816,045 | 7,967,436 | 1.928 | 1.433 |
+| merkle | 104,494,318 | 108,929,239 | 38.143 | 15.204 |
+| outer | 110,918,451 | 154,577,062 | 18.270 | 21.932 |
+| gkr | 177,477,685 | 177,661,792 | 28.637 | 27.541 |
+| claim-ring-weight | 13,542,458 | 14,465,864 | 2.394 | 3.104 |
+| claim-ring-target | 26,304,757 | 26,249,991 | 3.631 | 3.333 |
+| claim-physical | 11,427,904 | 11,873,578 | 1.806 | 1.934 |
+| claim-word | 236,546 | 301,665 | 0.185 | 0.128 |
+| whir | 173,968,007 | 176,833,084 | 34.647 | 27.282 |
+
+| Fixture / decision | Lean instructions | Rust instructions | Ratio | Lean ms | Rust ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| SET / honest | 846,729,479 | 146,983,037 | 5.76× | 123.912 | 18.733 |
+| SET / bad Merkle sibling | 842,693,002 | 124,644,865 | 6.76× | 131.761 | 14.236 |
+| SET / bad GKR root | 175,036,773 | 2,662,898 | 65.73× | 42.057 | 0.505 |
+| Fibonacci / honest | 927,877,559 | 153,471,576 | 6.05× | 132.024 | 20.069 |
+| Fibonacci / bad Merkle sibling | 923,801,808 | 130,989,906 | 7.05× | 130.495 | 13.877 |
+| Fibonacci / bad GKR root | 204,254,198 | 2,729,137 | 74.84× | 30.373 | 0.610 |
+
+GKR saves approximately 8 million instructions per proof. Honest whole-verifier instruction ratios are 5.76× / 6.05× Rust. Diagnostic load was `[3.18896484375, 5.0458984375, 5.23095703125]` before SET and `[4.98974609375, 5.35986328125, 5.33056640625]` after Fibonacci; full-profile peak RSS was 75,524 / 75,796 KiB. Raw evidence is retained under `equal-cell-fold`. Byte-identity and malformed-proof regressions, the full test suite, axiom audit and ratcheted instruction gate pass. The approximately 5× target remains unmet.
