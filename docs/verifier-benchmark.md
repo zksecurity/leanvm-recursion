@@ -1170,3 +1170,32 @@ Sampled base and extension columns accumulate directly into three UInt64 XOR reg
 | Fibonacci / bad GKR root | 204,233,393 | 2,729,148 | 74.83× | 20.856 | 0.307 |
 
 WHIR falls by about 11.9 million instructions per fixture. Honest whole-verifier instruction ratios are 5.02× / 5.33× Rust. The detailed SET WHIR profile attributes 63.5 million instructions to folds and 49.5 million to terminal weight evaluation. Diagnostic load was `[10.02392578125, 14.953125, 20.3798828125]` before SET and `[9.78173828125, 14.82080078125, 20.3076171875]` after Fibonacci; full-profile peak RSS was 77,488 / 85,920 KiB. Raw evidence is retained under `unboxed-whir`. Byte-identity and malformed-proof regressions, the full test suite, axiom audit and ratcheted instruction gate pass.
+
+## Parity-indexed GKR transpose rows
+
+Immutable sparse transpose rows reduce their integer coefficients to characteristic-two parity once. The runtime row loop reads only live indices and accumulates three UInt64 XOR registers; coefficient-parity, row-sum and outgoing-claim theorems preserve the complete GKR decision.
+
+| Diagnostic phase | SET instructions | Fibonacci instructions | SET ms | Fibonacci ms |
+| --- | ---: | ---: | ---: | ---: |
+| parse | 92,271,469 | 95,266,451 | 17.836 | 11.373 |
+| replay-and-grinding | 80,355,125 | 106,249,425 | 10.270 | 10.724 |
+| opened-path | 7,816,044 | 7,967,436 | 1.034 | 0.936 |
+| merkle | 104,493,908 | 108,928,708 | 11.436 | 10.127 |
+| outer | 110,917,450 | 154,296,266 | 10.861 | 15.704 |
+| gkr | 129,352,393 | 129,376,133 | 11.150 | 11.110 |
+| claim-ring-weight | 13,555,569 | 14,470,192 | 1.910 | 1.869 |
+| claim-ring-target | 2,119,624 | 2,110,555 | 0.209 | 0.254 |
+| claim-physical | 11,415,921 | 11,852,356 | 1.224 | 1.689 |
+| claim-word | 236,514 | 301,408 | 0.099 | 0.100 |
+| whir | 148,019,970 | 149,993,583 | 16.352 | 17.730 |
+
+| Fixture / decision | Lean instructions | Rust instructions | Ratio | Lean ms | Rust ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| SET / honest | 707,522,134 | 146,983,040 | 4.81× | 76.780 | 12.337 |
+| SET / bad Merkle sibling | 705,437,329 | 124,644,865 | 5.66× | 69.296 | 9.260 |
+| SET / bad GKR root | 175,050,886 | 2,662,898 | 65.74× | 22.614 | 0.350 |
+| Fibonacci / honest | 787,008,245 | 153,471,616 | 5.13× | 79.494 | 12.684 |
+| Fibonacci / bad Merkle sibling | 785,362,406 | 130,989,935 | 6.00× | 96.130 | 10.022 |
+| Fibonacci / bad GKR root | 204,233,723 | 2,729,136 | 74.83× | 22.411 | 0.330 |
+
+The GKR phase saves about 30.7 million instructions per fixture. Honest whole-verifier ratios are 4.81× / 5.13× Rust. This measurement includes the merge of main at 1fc6f3a and its ArkLib ba43933c / VCVio b15b5fb1 pins; the merge itself preserves the preceding counts. Diagnostic load was `[4.8837890625, 7.8330078125, 12.89404296875]` before SET and `[4.8935546875, 7.78564453125, 12.8515625]` after Fibonacci; full-profile peak RSS was 74,876 / 76,672 KiB. Raw evidence is retained under `parity-gkr`. Byte-identity and malformed-proof regressions, the full test suite, axiom audit and ratcheted instruction gate pass.

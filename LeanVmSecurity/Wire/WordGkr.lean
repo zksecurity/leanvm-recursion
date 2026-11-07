@@ -391,21 +391,62 @@ def constantDecision {R : Type} [CommRing R] [CharP R 2] [DecidableEq R] {p : Na
       (layersBuffered_eq x lanes t 12 0 rfl (Vector.replicate 2048 0)))
 
 open BF64
-/-- Accumulate a sparse row with three unboxed word lanes. -/
-def rowWords (image : Vector WordExt3 1600) : List (Fin 1600 × Int) → UInt64 → UInt64 → UInt64 → WordExt3
-  | [], a0, a1, a2 => ⟨⟨a0⟩,⟨a1⟩,⟨a2⟩⟩
-  | term :: rest, a0, a1, a2 =>
-    let value : WordExt3 := scaleCoefficient term.2 image[term.1]
-    rowWords image rest (value.c0.val ^^^ a0) (value.c1.val ^^^ a1) (value.c2.val ^^^ a2)
-/-- Unboxed row accumulation equals the exact streaming coefficient sum. -/
-theorem rowWords_eq (image : Vector WordExt3 1600) (row : List (Fin 1600 × Int)) (acc : WordExt3) :
-    rowWords image row acc.c0.val acc.c1.val acc.c2.val = rowSum image row acc := by
-  induction row generalizing acc with
-  | nil => cases acc with | mk a b c => cases a; cases b; cases c; rfl
+/-- Integer word-field coefficients depend only on their parity. -/
+theorem coefficientParity (c : Int) :
+    (c : WordExt3) = if c % 2 = 0 then 0 else 1 := by
+  have residue := congrArg (fun z : Int => (z : WordExt3)) (Int.emod_add_mul_ediv c 2)
+  have two : (2 : WordExt3) = 0 := CharP.cast_eq_zero _ 2
+  simp only [Int.cast_add, Int.cast_mul, Int.cast_ofNat, two,
+    zero_mul, add_zero] at residue
+  rw [← residue]
+  split_ifs with even
+  · rw [even, Int.cast_zero]
+  · have odd : c % 2 = 1 := by omega
+    rw [odd, Int.cast_one]
+/-- Retain precisely the nonzero word-field indices of an integer sparse row. -/
+def parityRow (row : List (Fin 1600 × Int)) : List (Fin 1600) :=
+  (row.filter fun term => term.2 % 2 != 0).map Prod.fst
+/-- Coefficient parity removes zero terms and preserves every unit term. -/
+theorem parityRow_sum (image : Vector WordExt3 1600) (row : List (Fin 1600 × Int)) :
+    ((parityRow row).map fun i => image[i]).sum =
+      (row.map fun term => scaleCoefficient term.2 image[term.1]).sum := by
+  induction row with
+  | nil => rfl
   | cons term row ih =>
-    change rowWords image row _ _ _ = rowSum image row (scaleCoefficient term.2 image[term.1] + acc)
-    rw [← ih]
-    rfl
+    simp only [parityRow, List.filter_cons, List.map_cons, List.sum_cons]
+    simp only [parityRow, List.map_map, Function.comp_def] at ih
+    by_cases even : term.2 % 2 = 0
+    · simp only [bne_iff_ne, even, ne_eq, not_true_eq_false,
+        ite_false, List.map_map, Function.comp_def]
+      rw [scaleCoefficient_eq, coefficientParity, ite_eq_left even, mul_zero, zero_add]
+      exact ih
+    · simp only [bne_iff_ne, even, ne_eq, not_false_eq_true, ite_true,
+        List.map_cons, List.sum_cons, List.map_map, Function.comp_def]
+      rw [scaleCoefficient_eq, coefficientParity, ite_eq_right even, mul_one]
+      exact congrArg (image[term.1] + ·) ih
+/-- Immutable transpose rows retain only live word-field indices. -/
+def parityRows : Vector (List (Fin 1600)) 1600 := transposeRows.map parityRow
+/-- Accumulate a parity row through three unboxed polynomial-basis words. -/
+def parityWords (image : Vector WordExt3 1600) : List (Fin 1600) → UInt64 → UInt64 → UInt64 → WordExt3
+  | [], a0,a1,a2 => ⟨⟨a0⟩,⟨a1⟩,⟨a2⟩⟩
+  | i :: rest,a0,a1,a2 =>
+    let value := image[i]
+    parityWords image rest (a0 ^^^ value.c0.val) (a1 ^^^ value.c1.val) (a2 ^^^ value.c2.val)
+/-- Unboxed parity accumulation preserves every finite word sum. -/
+theorem parityWords_eq (image : Vector WordExt3 1600) (row : List (Fin 1600)) (acc : WordExt3) :
+    parityWords image row acc.c0.val acc.c1.val acc.c2.val =
+      acc + (row.map fun i => image[i]).sum := by
+  induction row generalizing acc with
+  | nil => simp only [parityWords.eq_1, List.map_nil, List.sum_nil, add_zero]
+  | cons i row ih =>
+    change parityWords image row (acc+image[i]).c0.val (acc+image[i]).c1.val (acc+image[i]).c2.val = _
+    rw [ih, List.map_cons, List.sum_cons, add_assoc]
+/-- A row with erased zero coefficients preserves the exact integer-coefficient sum. -/
+theorem parityWords_row (image : Vector WordExt3 1600) (row : List (Fin 1600 × Int)) :
+    parityWords image (parityRow row) 0 0 0 =
+      (row.map fun term => scaleCoefficient term.2 image[term.1]).sum := by
+  change parityWords image (parityRow row) (0:WordExt3).c0.val (0:WordExt3).c1.val (0:WordExt3).c2.val = _
+  rw [parityWords_eq, zero_add, parityRow_sum]
 
 /-- Sparse word rows share the prepared position image without copying it. -/
 def nextClaimWords {p : Nat} (t : LayerTranscript WordExt3 p) : Claim WordExt3 p :=
@@ -415,7 +456,7 @@ def nextClaimWords {p : Nat} (t : LayerTranscript WordExt3 p) : Claim WordExt3 p
   { value := t.evaluations 0 + t.beta * t.evaluations 1 + betaSquared * t.evaluations 2
     mu := fun i => mu[i]
     point := t.packPoint
-    weights := fun i => rowWords weights transposeRows[i] (0 : WordExt3).c0.val (0 : WordExt3).c1.val (0 : WordExt3).c2.val }
+    weights := fun i => parityWords weights parityRows[i] 0 0 0 }
 
 /-- Unboxed sparse word rows retain every outgoing claim coordinate. -/
 theorem nextClaimWords_eq {p : Nat} (t : LayerTranscript WordExt3 p) :
@@ -427,14 +468,15 @@ theorem nextClaimWords_eq {p : Nat} (t : LayerTranscript WordExt3 p) :
     simp only [Vector.getElem_ofFn, Fin.getElem_fin]
   unfold nextClaimWords nextClaimShared linearTransposeFast
   simp only [muImage_get]
-  change ({ value := _, mu := _, point := _, weights := fun i => rowWords image transposeRows[i] (0 : WordExt3).c0.val (0 : WordExt3).c1.val (0 : WordExt3).c2.val } : Claim WordExt3 p) =
+  change ({ value := _, mu := _, point := _, weights := fun i => parityWords image parityRows[i] 0 0 0 } : Claim WordExt3 p) =
     ({ value := _, mu := _, point := _, weights := fun i => ((transposeRows[i]).map fun term =>
       scaleCoefficient term.2 (Vector.ofFn fun j : Fin 1600 => image[j])[term.1]).sum } : Claim WordExt3 p)
   rw [materialize]
   congr 1
   funext i
-  have exactRow := rowWords_eq image transposeRows[i] (0 : WordExt3)
-  simpa only [rowSum_eq, zero_add] using exactRow
+  simpa only [parityRows, Fin.getElem_fin, Vector.getElem_map] using
+    parityWords_row image transposeRows[i.val]
+
 
 /-- Word claims retain the preceding layer's prepared position image. -/
 def constantClaimWords {p : Nat} (x : WordExt3) (lanes : Fin 25 → WordExt3)
