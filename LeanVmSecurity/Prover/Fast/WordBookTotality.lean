@@ -152,8 +152,8 @@ theorem read_zeros (n : Nat) (i : Fin n) : Packed.read (zeros n) i = ⟨0⟩ := 
     simp only [ByteArray.get!, Array.getElem!_eq_getD, Array.getD_eq_getD_getElem?,
       Array.getElem?_replicate]
     split <;> rfl
-  simp only [zeros_eq, Packed.read, Packed.get, Packed.zeros, ByteArray.getUInt32LE,
-    ByteArray.getUInt32LE!, byte]
+  simp only [zeros_eq, Packed.read, Packed.get, Packed.zeros, ByteArray.zeros_eq,
+    ByteArray.getUInt32LE, ByteArray.getUInt32LE!, byte]
   split_ifs <;> rfl
 
 /-- Zero allocation has no occupied slots and no invalid sentinels. -/

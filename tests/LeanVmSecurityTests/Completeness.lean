@@ -6,8 +6,10 @@ module
 
 public import LeanVmSecurity.Prover.FinalMemory
 public import LeanVmSecurity.Prover.RowConstraints
+public import LeanVmSecurity.Prover.WitnessCompleteness
 meta import LeanVmSecurity.Prover.FinalMemory
 meta import LeanVmSecurity.Prover.RowConstraints
+meta import LeanVmSecurity.Prover.WitnessCompleteness
 meta import Lean.Util.CollectAxioms
 meta import Lean.Elab.Command
 
