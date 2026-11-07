@@ -32,7 +32,8 @@ def main():
             Path('LeanVmSecurity/Prover/PcsNative.lean'), Path('LeanVmSecurity/Prover/PcsBasis.lean'),
             Path('LeanVmSecurity/Prover/PcsBasisOpen.lean'),
             Path('LeanVmSecurity/Prover/PcsNativeInduceSpec.lean'),
-            Path('LeanVmSecurity/Prover/PcsNativeDispatch.lean'), Path('lake-manifest.json'),
+            Path('LeanVmSecurity/Prover/PcsNativeDispatch.lean'),
+            Path('LeanVmSecurity/Prover/PcsNativeRows.lean'), Path('lake-manifest.json'),
             Path('bench/ProverStages.lean'),
             Path('tests/rust/prover-fixture.rs'), Path('tests/rust/prover-profile.rs')]}), runs=[])
     with tempfile.TemporaryDirectory(prefix='pcs-profile-', dir='.lake') as directory:

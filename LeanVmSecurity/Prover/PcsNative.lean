@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 public import LeanVmSecurity.Prover.PcsNativeDispatch
+public import LeanVmSecurity.Prover.PcsNativeRows
 public import LeanVmSecurity.Prover.Bus.Table
 public import LeanVmSecurity.Prover.Keccak.Native
 public import LeanVmSecurity.Instance.Claims
@@ -167,6 +168,22 @@ def extensionCommitRows (vars rate : Nat)
       (BF64.Packed.read encoded ⟨i.val*48+c.val, by have := i.isLt; have := c.isLt; omega⟩).toField)
       (by simp only [List.length_map, List.length_finRange]
           exact lt_of_lt_of_le (by decide : 8*48 < 4294967296) USize.le_size)
+
+/-- Copy each complete extension leaf from its contiguous packed-byte interval. -/
+def extensionCommitRowsNative (vars rate : Nat)
+    (encoded : BF64.Packed.Buffer (2^(vars+rate)*(3*16))) : Array CompStark.Keccak.Merkle.Row :=
+  Array.ofFn fun i : Fin (2^(vars+rate)) =>
+    packedMerkleRow encoded (i.val*48) 48 (by have := i.isLt; omega)
+      (lt_of_lt_of_le (by decide : 8*48 < 4294967296) USize.le_size)
+
+/-- Contiguous extension leaf copies retain the complete mathematical row framing. -/
+@[csimp] theorem extensionCommitRows_code : @extensionCommitRows = @extensionCommitRowsNative := by
+  funext vars rate encoded
+  unfold extensionCommitRows extensionCommitRowsNative
+  apply congrArg Array.ofFn
+  funext i
+  exact (packedMerkleRow_eq encoded (i.val*48) 48 (by have := i.isLt; omega)
+    (lt_of_lt_of_le (by decide : 8*48 < 4294967296) USize.le_size)).symm
 
 /-- Encode and authenticate a recursive level's sixteen interleaved extension lanes. -/
 def commitExtension (vars rate : Nat) (table : Array Scalar) : Except String ExtensionLevel := do
