@@ -6,6 +6,7 @@ module
 
 public import LeanVmSecurity.Wire.Checks
 public import LeanVmSecurity.Keccak.Gkr.Transport
+public import LeanVmSecurity.Keccak.Gkr.Tensor
 public import Mathlib.Algebra.CharP.Algebra
 
 /-! Prepared GKR verification over the certified three-word extension field. -/

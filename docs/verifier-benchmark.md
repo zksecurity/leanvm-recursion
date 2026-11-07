@@ -273,3 +273,33 @@ Fibonacci's outer equations use 44.7% fewer instructions; SET changes by less th
 | merkle | 182,255,203 | 194,298,956 | 17.004 | 18.142 |
 
 SET WHIR uses 28.3% fewer instructions than the shared-bytecode-tensor reference; Fibonacci uses 27.9% fewer. The WHIR subprofile (`scripts/perf-gate --profile-whir`) measures batches, round reconstruction, sampled folds, query preparation, terminal weight evaluation and final plaintext evaluation separately. Query preparation falls from 219,487,729 to 18,830,207 instructions. These instrumented subphases materialize intermediate query values and are diagnostic, not an end-to-end replacement. Diagnostic loads were `[10.57373046875, 9.09912109375, 8.10546875]` before SET and `[10.103515625, 9.0458984375, 8.09814453125]` after Fibonacci; peak RSS was 76,564 / 85,156 KiB. Raw snapshots are retained under `shared_query_tower`, `basis_certificate` and `word_domain`. The approximately 5× target remains unmet. Protocol decoding and public algebra still expose specification-field values; conversion confined to the codec across the complete verifier remains outstanding.
+
+## Complementary equality-tensor products
+
+`Keccak.Gkr.cubeWeightsShared` computes the high half of each tensor expansion once and obtains the complementary low half by subtraction. `cubeWeights_shared` certifies equality over every commutative ring. `nextClaimShared` retains the tensor as a shared array before its sparse-transpose input loop; `nextClaim_shared` certifies the complete next claim. Native code constructs the tensor before the 1,600-position input loop.
+
+| Fixture / decision | Lean instructions | Rust instructions | Ratio | Lean ms | Rust ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| SET / honest | 1,871,021,142 | 146,983,054 | 12.73× | 172.384 | 11.505 |
+| SET / bad Merkle sibling | 1,812,839,101 | 124,644,877 | 14.54× | 170.093 | 9.141 |
+| SET / bad GKR root | 399,257,815 | 2,662,886 | 149.93× | 38.465 | 0.299 |
+| Fibonacci / honest | 2,371,149,368 | 153,471,607 | 15.45× | 219.712 | 12.091 |
+| Fibonacci / bad Merkle sibling | 2,311,321,212 | 130,989,929 | 17.65× | 218.717 | 9.558 |
+| Fibonacci / bad GKR root | 542,566,294 | 2,729,137 | 198.81× | 54.497 | 0.318 |
+
+| Diagnostic phase | SET instructions | Fibonacci instructions | SET ms | Fibonacci ms |
+| --- | ---: | ---: | ---: | ---: |
+| parse | 151,244,740 | 191,993,054 | 16.263 | 18.735 |
+| replay | 142,309,480 | 199,876,052 | 16.016 | 19.518 |
+| grinding | 110,167,041 | 154,936,274 | 11.896 | 14.661 |
+| opened-path | 204,490,207 | 232,030,225 | 18.226 | 20.314 |
+| outer | 313,816,901 | 627,926,232 | 32.241 | 59.548 |
+| gkr | 396,911,820 | 397,898,190 | 33.249 | 31.574 |
+| claim-ring-weight | 13,551,709 | 14,497,817 | 1.539 | 1.638 |
+| claim-ring-target | 26,326,422 | 26,309,605 | 2.323 | 2.394 |
+| claim-physical | 11,439,788 | 11,925,830 | 1.207 | 1.233 |
+| claim-word | 237,159 | 301,736 | 0.061 | 0.111 |
+| whir | 517,690,415 | 544,866,161 | 52.178 | 53.062 |
+| merkle | 182,254,618 | 194,297,906 | 16.573 | 17.215 |
+
+GKR uses 19.8% fewer instructions on both fixtures. Diagnostic loads were `[4.419921875, 5.8466796875, 6.9453125]` before SET and `[4.38623046875, 5.81591796875, 6.92919921875]` after Fibonacci; peak RSS was 77,344 / 84,788 KiB. Raw evidence is retained under `complementary_tensor`. The approximately 5× target remains unmet.
