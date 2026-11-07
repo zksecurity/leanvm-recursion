@@ -376,6 +376,23 @@ def Disagree {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : �
     let shape := (treeShapes params.schedule params.initialRowWords)[slot]
     Commit.Disagree shape.1 shape.2.1 shape.2.2 (merkleAdversary params A slot) X c
 
+/-- Compiled disagreement exposes a node failure in the fixed commitment schedule. -/
+theorem disagreement_implies_nodeBad {prog : Semantics.Program} {input : Semantics.PublicInput}
+    {M p : ℕ} (params : Compose.Parameters prog input M p) {Coins : Type}
+    (A : Coins → Proof params) (X : ExtractorMap Coins (List K) Commit.Digest) (c : Coins)
+    (disagree : Disagree params A X c) :
+    ∃ position ∈ merklePositions params.schedule params.initialRowWords,
+      MixedMerkleTree.Knowledge.NodeBad Commit.answer (nodeAdversary params A X position)
+        (X (nodeAdversary params A X position)) c := by
+  obtain ⟨slot, disagree⟩ := disagree
+  obtain ⟨position, member, bad⟩ := Commit.disagreement_implies_nodeBad
+    ((treeShapes params.schedule params.initialRowWords)[slot]).1
+    ((treeShapes params.schedule params.initialRowWords)[slot]).2.1
+    ((treeShapes params.schedule params.initialRowWords)[slot]).2.2
+    (merkleAdversary params A slot) X c disagree
+  exact ⟨(slot, position), Finset.mem_biUnion.mpr
+    ⟨slot, Finset.mem_univ _, Finset.mem_image.mpr ⟨position, member, rfl⟩⟩, bad⟩
+
 /-- The total binding error is the finite sum of Keccak node-failure probabilities. -/
 noncomputable def merkleError {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
     (params : Compose.Parameters prog input M p) {Coins : Type} [SampleableType Coins]

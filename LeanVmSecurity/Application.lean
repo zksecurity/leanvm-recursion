@@ -102,8 +102,28 @@ def AppGood (setup : Setup) (guest : GuestInterface setup) (statement : NodeStat
     (FrontierClosed setup guest depth statement tree →
       output.Matches statement.public ∧ output.Verified)
 
-/-- The exact recursive Merkle, compiled-CI and batching-CI error at the derived byte adversaries. -/
+/-- One byte adversary runs once, with additive extraction cost for the single recursive tree game. -/
 noncomputable def recursiveError (setup : Setup) (guest : GuestInterface setup)
+    (X : Extractors)
+    (fallback : NodeStatement setup × Proof setup) (parseFallback : Proof setup)
+    {Coins : Type} [SampleableType Coins] (A : Coins → Statement setup × Wire.ProofBytes)
+    (depth fanout : Nat) : ℝ≥0∞ :=
+  treeError setup (treeAdversary setup guest X fallback
+    (Wire.Recursive.parsedAdversary setup parseFallback A) depth fanout)
+
+/-- Three budgets on one adversary's complete tree output charge additive extraction cost. -/
+noncomputable def recursiveBudget (setup : Setup) (guest : GuestInterface setup)
+    (X : Extractors)
+    (fallback : NodeStatement setup × Proof setup) (parseFallback : Proof setup)
+    {Coins : Type} (A : Coins → Statement setup × Wire.ProofBytes)
+    (depth fanout : Nat)
+    (ε_node ε_ci ε_batch : TreeAdversary setup Coins → ℝ≥0∞) : ℝ≥0∞ :=
+  let B := treeAdversary setup guest X fallback
+    (Wire.Recursive.parsedAdversary setup parseFallback A) depth fanout
+  ε_node B + ε_ci B + ε_batch B
+
+/-- The exact recursive Merkle, compiled-CI and batching-CI error at the derived byte adversaries. -/
+noncomputable def recursiveError_per_path (setup : Setup) (guest : GuestInterface setup)
     (X : Extractors)
     (fallback : NodeStatement setup × Proof setup) (parseFallback : Proof setup)
     {Coins : Type} [SampleableType Coins] (A : Coins → Statement setup × Wire.ProofBytes)
@@ -117,10 +137,10 @@ noncomputable def recursiveError (setup : Setup) (guest : GuestInterface setup)
       (Generic.derivedAdversary (argument setup guest) (extractorFamily setup X) fallback root path) X)
 
 /-- The named node-extractability, compiled-CI and batching-CI budgets at the same adversaries. -/
-noncomputable def recursiveBudget (setup : Setup) (guest : GuestInterface setup)
+noncomputable def recursiveBudget_per_path (setup : Setup) (guest : GuestInterface setup)
     (X : Extractors)
     (fallback : NodeStatement setup × Proof setup) (parseFallback : Proof setup)
-    {Coins : Type} [SampleableType Coins] (A : Coins → Statement setup × Wire.ProofBytes)
+    {Coins : Type} (A : Coins → Statement setup × Wire.ProofBytes)
     (depth fanout : Nat)
     (ε : NodeAdversary Coins (List K) Commit.Digest → ℝ≥0∞)
     (εr : (Coins → NodeStatement setup × Proof setup) → Nat → ℝ≥0∞)
@@ -283,9 +303,7 @@ theorem readOutput_verified (setup : Setup) (guest : GuestInterface setup)
       exact readSignatures_sphincs_of_covered setup guest depth (.node witness subtrees) claim
         (covered.2.1 claim member)
 
-/-- A recursive leanVM root byte proof certifies the committed XMSS and SPHINCS claim lists
-and an actual verifying signature for every claim, subject to finite-depth frontier closure.
-The SUF-CMA dependencies are `Signatures.Xmss.sufCma` and `Signatures.Sphincs.sufCma`. -/
+/-- One byte adversary and additive tree extraction certify execution and closed-frontier signature claims. -/
 theorem knowledgeSoundness (setup : Setup) (guest : GuestInterface setup)
     (correct : GuestCorrect guest) (X : Extractors)
     (fallback : NodeStatement setup × Proof setup) (parseFallback : Proof setup)
@@ -312,8 +330,66 @@ theorem knowledgeSoundness (setup : Setup) (guest : GuestInterface setup)
   exact ⟨readOutput_matches setup guest (A c).1 (A c).2 depth _ bad.1,
     readOutput_verified setup guest _ depth _ (good.2 closed)⟩
 
-/-- Application knowledge soundness under the same three adversary-dependent recursive budgets. -/
+/-- Three tree budgets charge one application adversary and additive extraction without path sums. -/
 theorem knowledgeSoundness_of_assumptions (setup : Setup) (guest : GuestInterface setup)
+    (correct : GuestCorrect guest) (X : Extractors)
+    (fallback : NodeStatement setup × Proof setup) (parseFallback : Proof setup)
+    {Coins : Type} [SampleableType Coins] (A : Coins → Statement setup × Wire.ProofBytes)
+    (depth fanout : Nat)
+    (fanoutBound : ∀ s w, (argument setup guest).Relation s w →
+      ((argument setup guest).children w).length ≤ fanout)
+    (ε_node ε_ci ε_batch : TreeAdversary setup Coins → ℝ≥0∞)
+    (nodes : TreeNodeExtractable setup guest X fallback ε_node)
+    (ci : TreeCIRel setup guest X fallback ε_ci)
+    (batch : TreeBatchCI setup guest X fallback ε_batch) :
+    Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[
+      Wire.Recursive.verifyRootBytes setup (A c).1 (A c).2 = true ∧
+      ¬ AppGood setup guest
+        (rootAdversary setup (Wire.Recursive.parsedAdversary setup parseFallback A) c).1 depth
+        (extractTree setup guest X fallback parseFallback A depth c)
+        (extract setup guest X fallback parseFallback A depth c)] ≤
+      recursiveBudget setup guest X fallback parseFallback A depth fanout ε_node ε_ci ε_batch := by
+  refine (prEvent_mono ($ᵗ Coins : ProbComp Coins) _ _ ?_).trans
+    (Wire.Recursive.knowledgeSoundness_of_assumptions setup guest correct X fallback
+      parseFallback A depth fanout fanoutBound ε_node ε_ci ε_batch nodes ci batch)
+  intro c bad
+  refine ⟨bad.1, ?_⟩
+  intro good
+  apply bad.2
+  refine ⟨good.1, ?_⟩
+  intro closed
+  exact ⟨readOutput_matches setup guest (A c).1 (A c).2 depth _ bad.1,
+    readOutput_verified setup guest _ depth _ (good.2 closed)⟩
+
+/-- The application per-path comparison is a finite union bound on the single tree game. -/
+theorem knowledgeSoundness_per_path (setup : Setup) (guest : GuestInterface setup)
+    (correct : GuestCorrect guest) (X : Extractors)
+    (fallback : NodeStatement setup × Proof setup) (parseFallback : Proof setup)
+    {Coins : Type} [SampleableType Coins] (A : Coins → Statement setup × Wire.ProofBytes)
+    (depth fanout : Nat)
+    (fanoutBound : ∀ s w, (argument setup guest).Relation s w →
+      ((argument setup guest).children w).length ≤ fanout) :
+    Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[
+      Wire.Recursive.verifyRootBytes setup (A c).1 (A c).2 = true ∧
+      ¬ AppGood setup guest
+        (rootAdversary setup (Wire.Recursive.parsedAdversary setup parseFallback A) c).1 depth
+        (extractTree setup guest X fallback parseFallback A depth c)
+        (extract setup guest X fallback parseFallback A depth c)] ≤
+      recursiveError_per_path setup guest X fallback parseFallback A depth fanout := by
+  refine (prEvent_mono ($ᵗ Coins : ProbComp Coins) _ _ ?_).trans
+    (Wire.Recursive.knowledgeSoundness_per_path setup guest correct X fallback
+      parseFallback A depth fanout fanoutBound)
+  intro c bad
+  refine ⟨bad.1, ?_⟩
+  intro good
+  apply bad.2
+  refine ⟨good.1, ?_⟩
+  intro closed
+  exact ⟨readOutput_matches setup guest (A c).1 (A c).2 depth _ bad.1,
+    readOutput_verified setup guest _ depth _ (good.2 closed)⟩
+
+/-- Per-node assumptions bound the application per-path comparison. -/
+theorem knowledgeSoundness_per_path_of_assumptions (setup : Setup) (guest : GuestInterface setup)
     (correct : GuestCorrect guest) (X : Extractors)
     (fallback : NodeStatement setup × Proof setup) (parseFallback : Proof setup)
     {Coins : Type} [SampleableType Coins] (A : Coins → Statement setup × Wire.ProofBytes)
@@ -331,9 +407,9 @@ theorem knowledgeSoundness_of_assumptions (setup : Setup) (guest : GuestInterfac
         (rootAdversary setup (Wire.Recursive.parsedAdversary setup parseFallback A) c).1 depth
         (extractTree setup guest X fallback parseFallback A depth c)
         (extract setup guest X fallback parseFallback A depth c)] ≤
-      recursiveBudget setup guest X fallback parseFallback A depth fanout ε εr εb := by
+      recursiveBudget_per_path setup guest X fallback parseFallback A depth fanout ε εr εb := by
   refine (prEvent_mono ($ᵗ Coins : ProbComp Coins) _ _ ?_).trans
-    (Wire.Recursive.knowledgeSoundness_of_assumptions setup guest correct X fallback
+    (Wire.Recursive.knowledgeSoundness_per_path_of_assumptions setup guest correct X fallback
       parseFallback A depth fanout fanoutBound ε εr εb nodes ci batch)
   intro c bad
   refine ⟨bad.1, ?_⟩
