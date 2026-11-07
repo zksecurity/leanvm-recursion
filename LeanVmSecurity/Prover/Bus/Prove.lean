@@ -182,6 +182,15 @@ def selector (depth height offset : Nat) (point : Array Scalar) : Scalar := Id.r
     result := mul result (if (offset / 2 ^ k) % 2 == 1 then point[k]! else add one point[k]!)
   return result
 
+/-- A private table debt evaluated on its original base rows with shared coefficients. -/
+@[inline] def formSigma (form : Form) (rows : Array (Array Word)) (equality : Array Scalar) : Scalar := Id.run do
+  let prepared := form.map (prepareBaseTerm equality.size)
+  let mut result := zero
+  for i in [:equality.size] do
+    let value := evalPreparedBase prepared (fun c => (rows[i]!)[c]!)
+    result := add result (mul equality[i]! value)
+  return result
+
 /-- The GKR endpoint, private bus forms and their equality-weighted per-table sums. -/
 structure Result where
   /-- GKR roots, common point and leaf claims. -/
@@ -239,14 +248,9 @@ def prove (prog : Program) (input : Input prog) (writer : Writer) : Except Strin
       | _ => pure ()
       offset := offset + 2 ^ height
   forms := forms.map (fun fs => fs.map normalize)
-  let sigmas := forms.map fun fs => Vector.ofFn fun t => Id.run do
+  let sigmas := forms.map fun fs => Vector.ofFn fun t =>
     let eq := equalityTable (gkr.point.extract 0 (input.layout.height t))
-    let prepared := fs[t].map (prepareBaseTerm eq.size)
-    let mut result := zero
-    for i in [:eq.size] do
-      let value := evalPreparedBase prepared (fun c => ((input.rows[t])[i]!)[c]!)
-      result := add result (mul eq[i]! value)
-    return result
+    formSigma fs[t] input.rows[t] eq
   return (⟨gkr, forms, sigmas⟩, writer)
 
 end LeanVmSecurity.Prover.Bus

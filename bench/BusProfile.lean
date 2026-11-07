@@ -116,11 +116,8 @@ def profileTables (prog : Semantics.Program) (input : Input prog) (bus : Result)
     IO (TableResult × Writer) := do
   let (xi, sampled) := writer.sample
   let mut writer := sampled
-  let forms ← counter.run "xi-batching" fun _ => (tableForms bus xi).map Grouped.ofForm
-  let pows := powers xi (constraintCountExec + 3)
-  let sigmas : Vector Scalar 6 := Vector.ofFn fun t =>
-    (List.finRange 3).foldl (fun acc side =>
-      add acc (mul pows[constraintCountExec + side.val]! (bus.sigmas[side])[t])) zero
+  let (forms, sigmas) ← counter.run "xi-batching" fun _ =>
+    ((tableForms bus xi).map Grouped.ofForm, tableSigmas bus xi)
   let mut claim := sum sigmas.toArray
   let mut waitingWeight := one
   let n := (List.ofFn input.layout.height).foldl max 0

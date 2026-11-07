@@ -547,3 +547,18 @@ The [N=50,000 replay](../bench/bus-profile-equal-fold.json) measures each reques
 | N=50,000 | Prove bus | 11,984,896,912 | 556,415,351 | 21.54× |
 | N=50,000 | Bus GKR | 8,007,750,167 | 279,574,545 | 28.64× |
 | N=50,000 | Prove constraints | 2,196,702,142 | 124,261,430 | 17.68× |
+
+## Honest initial debts and source dimensions
+
+`SourceRefinement.buildLeaves_size`, `nativeBusDepth` and `prove_point_size` identify the production source lengths, common GKR depth and recycled-point dimension with the retained bus layout. `logicalStack_fits` supplies the full padded logical-stack shape from witness caps and constraints. `TableSigmaRefinement.prove_sigmas` follows the actual successful bus result to its original-row accumulators; `formSigma_refines` identifies their Boolean cubes. `paddingRow_constraints`, `Input.Refines.constraints` and `logicalStack_ridersZero` establish vanishing AIR residuals on executed and padded rows. `tableRowCube_ofForm` and `tableForms_cube` carry those cubes through grouping, normalization and xi batching. `prove_tableSigmas_correct` discharges `TableSigmasCorrect` for actual successful honest bus inputs, including the recycled-point bound. `tableRounds_honest_claim` therefore proves the complete actual late-join scalar invariant without an initial-debt premise, and `execute_tableRounds_honest_claim` composes it with successful capped native execution.
+
+The operational sigma loops are shared definitions; the marked xi span includes both form construction and side-debt batching. The [single-worker report](../bench/bus-honest-sigmas.json) checks complete SET/N=1,000/N=50,000 bytes and retains three interleaved repetitions. Full source assembly, exact table-transcript correspondence with the retained protocol and their end-to-end completeness composition are separate obligations.
+
+| Workload | Span | Lean instructions | Rust instructions | Ratio |
+| --- | --- | ---: | ---: | ---: |
+| N=1,000 | Prove bus | 2,491,487,789 | 94,174,502 | 26.46× |
+| N=1,000 | Bus GKR | 1,882,742,998 | 50,678,819 | 37.15× |
+| N=1,000 | Prove constraints | 144,706,656 | 8,222,377 | 17.60× |
+| N=50,000 | Prove bus | 11,955,073,101 | 556,408,429 | 21.49× |
+| N=50,000 | Bus GKR | 8,007,999,159 | 279,590,072 | 28.64× |
+| N=50,000 | Prove constraints | 2,196,700,574 | 124,270,779 | 17.68× |

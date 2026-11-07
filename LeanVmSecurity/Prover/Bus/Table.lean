@@ -34,6 +34,13 @@ def tableForms (bus : Result) (xi : Scalar) : Vector Form 6 :=
 /-- A table's quadratic coefficient uses exactly its degree-two monomials. -/
 def quadraticPart (form : Form) : Form := form.filter fun term => term.2.length == 2
 
+/-- Batch the three private side debts in the same xi powers as the table forms. -/
+@[inline] def tableSigmas (bus : Result) (xi : Scalar) : Vector Scalar 6 :=
+  let pows := powers xi (constraintCountExec + 3)
+  Vector.ofFn fun t =>
+    (List.finRange 3).foldl (fun acc side =>
+      add acc (mul pows[constraintCountExec + side.val]! (bus.sigmas[side])[t])) zero
+
 /-- The cofactor's three coefficients from the row endpoints and quadratic slopes. -/
 def tableRound (form : Form) (rows : Array (Array Scalar)) (equality : Array Scalar) : Vector Scalar 3 := Id.run do
   let half := rows.size / 2
@@ -163,10 +170,7 @@ def proveTables (prog : Semantics.Program) (input : Input prog) (bus : Result) (
     Except String (TableResult × Writer) := do
   let (xi, sampled) := writer.sample
   let forms := (tableForms bus xi).map Grouped.ofForm
-  let pows := powers xi (constraintCountExec + 3)
-  let sigmas : Vector Scalar 6 := Vector.ofFn fun t =>
-    (List.finRange 3).foldl (fun acc side =>
-      add acc (mul pows[constraintCountExec + side.val]! (bus.sigmas[side])[t])) zero
+  let sigmas := tableSigmas bus xi
   let n := (List.ofFn input.layout.height).foldl max 0
   let state ← tableRounds input bus forms sigmas n
     ⟨Vector.replicate 6 none, Vector.replicate 6 one, Array.replicate n zero,
