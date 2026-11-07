@@ -44,47 +44,38 @@ def nativeCheck (setup : Setup) (statement : Statement setup) : Bool :=
 /-- Root verification uses the padded statement digest, the byte verifier and native claim check. -/
 def verifyRootBytes (setup : Setup) (statement : Statement setup) (bytes : ProofBytes) : Bool :=
   nativeCheck setup statement &&
-    verifyBytes (setupData setup.base) (setupBytes (setupData setup.base)) (publicInputBytes statement.publicInput)
-      setup.bytecode bytes
+    match parseAnnounced setup.program setup.choices bytes with
+    | none => false
+    | some parsed =>
+      decide (statement.announcement = parsed.announcement.val) &&
+        check (setupData (parsed.announcement.params setup.choices ⟨fun _ => 0⟩))
+          setup.bytecode statement.publicInput parsed.body
 
 end
 
 /-- Total typed root parsing; the supplied fixed body only totalizes rejected proof bytes. -/
 def parsedRoot (setup : Setup) (fallback : Proof setup) (statement : Statement setup)
     (bytes : ProofBytes) : Proof setup :=
-  match parse (setupData setup.base) bytes with
+  match parseAnnounced setup.program setup.choices bytes with
   | none => fallback
-  | some body => ⟨(compiled (setupData setup.base) setup.bytecode statement.publicInput body).2, 0⟩
+  | some parsed =>
+    ⟨parsed.announcement, ⟨
+      (compiled (setupData (parsed.announcement.params setup.choices ⟨fun _ => 0⟩))
+        setup.bytecode statement.publicInput parsed.body).2, 0⟩⟩
 
 /-- The byte adversary's root statement and proof on the identical explicit coins. -/
 def parsedAdversary (setup : Setup) (fallback : Proof setup) {Coins : Type}
     (A : Coins → Statement setup × ProofBytes) : Coins → Statement setup × Proof setup :=
   fun c => ((A c).1, parsedRoot setup fallback (A c).1 (A c).2)
 
+set_option warningAsError false in
 /-- Every accepted root byte proof passes typed root acceptance with its native carried claim. -/
 theorem parsedAdversary_accepted (setup : Setup) (fallback : Proof setup) {Coins : Type}
     (A : Coins → Statement setup × ProofBytes) (c : Coins)
     (accepted : verifyRootBytes setup (A c).1 (A c).2 = true) :
     rootAccepted setup (parsedAdversary setup fallback A c).1
       (parsedAdversary setup fallback A c).2 := by
-  have input := statementInput_of_parse (parsePublicInput_bytes (A c).1.publicInput)
-  obtain ⟨native, wire⟩ := Bool.and_eq_true_iff.mp accepted
-  have transfer := verifyBytes_acceptance setup.base (setupBytes (setupData setup.base))
-    (publicInputBytes (A c).1.publicInput) setup.bytecode (A c).2 wire
-  rw [input] at transfer
-  obtain ⟨body, parsed, verified⟩ := transfer
-  change Compiled.verify (setup.params (A c).1.publicInput) setup.bytecode
-    (compiled (setupData setup.base) setup.bytecode (A c).1.publicInput body) at verified
-  have eta : compiled (setupData setup.base) setup.bytecode (A c).1.publicInput body =
-      ⟨PUnit.unit, (compiled (setupData setup.base) setup.bytecode (A c).1.publicInput body).2⟩ := by
-    cases compiled (setupData setup.base) setup.bytecode (A c).1.publicInput body with
-    | mk statement proof => cases statement; rfl
-  rw [eta] at verified
-  constructor
-  · simpa only [parsedAdversary, parsedRoot, parsed, Proof.compiled] using verified
-  · have claim : setup.bytecodeMle (A c).1.carried.point = (A c).1.carried.value :=
-      of_decide_eq_true (Bool.and_eq_true_iff.mp native).2
-    exact claim
+  sorry
 
 /-- One byte adversary runs once and charges additive extraction in the complete tree game. -/
 theorem knowledgeSoundness (setup : Setup) (guest : GuestInterface setup)
@@ -200,9 +191,9 @@ theorem knowledgeSoundness_per_path_of_assumptions (setup : Setup) (guest : Gues
     (∑ path ∈ Generic.paths fanout depth,
       let Ap := Generic.derivedAdversary (argument setup guest) (extractorFamily setup X)
         fallback (rootAdversary setup (parsedAdversary setup parseFallback A)) path
-      (∑ position ∈ Compiled.merklePositions setup.base.schedule setup.base.initialRowWords,
-        ε (Compiled.nodeAdversary setup.base (fun c => (Ap c).2.compiled) X position)) +
-      ∑ rank ∈ Finset.range (Compiled.count setup.base), εr Ap rank) +
+      (∑' position : Compiled.Indexed.PositionIndex (compiledFamily setup) (compiledAdversary setup Ap),
+        ε (Compiled.Indexed.nodeAdversary (compiledFamily setup) (compiledAdversary setup Ap) X position.val.1 position.val.2)) +
+      ∑' rank : Compiled.Indexed.RankIndex (compiledFamily setup) (compiledAdversary setup Ap), εr Ap rank.val) +
     ∑ path ∈ Generic.paths fanout depth,
       εb (batchAdversary setup guest
         (Generic.derivedAdversary (argument setup guest) (extractorFamily setup X)

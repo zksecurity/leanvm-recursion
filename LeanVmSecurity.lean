@@ -18,6 +18,9 @@ public import LeanVmSecurity.Protocol.TableSumcheck
 public import LeanVmSecurity.Compose.Certificate
 public import LeanVmSecurity.Instance.Parameters
 public import LeanVmSecurity.Compiled.Soundness
+public import LeanVmSecurity.Compiled.Statement
+public import LeanVmSecurity.Compiled.Indexed
+public import LeanVmSecurity.Wire.Announcement
 public import LeanVmSecurity.Compiled.Leaves
 public import LeanVmSecurity.Compiled.Terminal
 public import LeanVmSecurity.Compiled.TargetExtraction

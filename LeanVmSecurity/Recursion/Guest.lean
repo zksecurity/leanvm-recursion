@@ -132,17 +132,26 @@ def GuestCorrect {setup : Setup} (guest : GuestInterface setup) : Prop :=
 
 /-- The recursive statement includes the fresh verification debt as well as its public statement. -/
 structure NodeStatement (setup : Setup) where
-  /-- The actual statement hashed into the VM's public input. -/
+  /-- The published claim payload and its separately absorbed setup announcement. -/
   «public» : Statement setup
   /-- A proof-local debt, not an additional public-input field. -/
   emitted : Claim setup
 
 /-- A physical stack plus an explicit debt-stop bit for the generic recursion adapter. -/
 structure Witness (setup : Setup) where
-  /-- The exact physical stack selected by compiled extraction. -/
-  stack : Whir.Table K setup.stackLog
+  /-- The checked production announcement selected by compiled extraction. -/
+  announcement : Compiled.CheckedAnnouncement setup.program
+  /-- The exact extracted physical stack, at this announcement's dimension. -/
+  stack : Whir.Table K (Instance.stackVars setup.program announcement.val.layout)
   /-- True only for an unresolved false emitted claim, where no execution can be promised. -/
   debt : Bool
+
+/-- The node configuration carried by this extracted stack. -/
+def Witness.node {setup : Setup} (witness : Witness setup) := setup.node witness.announcement
+
+/-- Interpret the physical stack using its own announced placement. -/
+def Witness.interpret {setup : Setup} (witness : Witness setup) : Stack setup.program :=
+  witness.node.base.stack.interpret witness.stack
 
 /-- The guest's actual child records projected to ArkLib's statement/proof interface. -/
 def childPairs {setup : Setup} (data : GuestData setup) : List (NodeStatement setup × Proof setup) :=
@@ -155,11 +164,12 @@ def argument (setup : Setup) (guest : GuestInterface setup) :
       (NodeStatement setup) (Proof setup) (Witness setup) where
   verify statement proof := verifyDeferred setup statement.public proof = some statement.emitted
   localCheck statement witness :=
+    statement.public.announcement = witness.announcement.val ∧
     if witness.debt then ¬ statement.emitted.True else
-      (Compose.inputState (setup.params statement.public.publicInput)).holds witness.stack ∧
-        GuestChecks guest statement.public (setup.base.stack.interpret witness.stack)
+      (Compose.inputState (witness.node.params statement.public.publicInput)).holds witness.stack ∧
+        GuestChecks guest statement.public witness.interpret
   children witness :=
-    if witness.debt then [] else childPairs (guest.read (setup.base.stack.interpret witness.stack))
+    if witness.debt then [] else childPairs (guest.read witness.interpret)
 
 /-- The relation obtained after all emitted debts have been discharged: valid guest execution
 with every child passing full verification, using its exact emitted hint. -/
@@ -169,10 +179,11 @@ def fullArgument (setup : Setup) (guest : GuestInterface setup) :
   verify statement proof :=
     verifyDeferred setup statement.public proof = some statement.emitted ∧
       statement.emitted.True ∧ statement.public.carried.True
-  localCheck statement witness := statement.emitted.True ∧ statement.public.carried.True ∧
+  localCheck statement witness := statement.public.announcement = witness.announcement.val ∧
+    statement.emitted.True ∧ statement.public.carried.True ∧
     witness.debt = false ∧
-    (Compose.inputState (setup.params statement.public.publicInput)).holds witness.stack ∧
-    GuestChecks guest statement.public (setup.base.stack.interpret witness.stack)
-  children witness := childPairs (guest.read (setup.base.stack.interpret witness.stack))
+    (Compose.inputState (witness.node.params statement.public.publicInput)).holds witness.stack ∧
+    GuestChecks guest statement.public witness.interpret
+  children witness := childPairs (guest.read witness.interpret)
 
 end LeanVmSecurity.Recursion

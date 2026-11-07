@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 
-public import LeanVmSecurity.Compiled.Soundness
+public import LeanVmSecurity.Compiled.Indexed
 
 /-! Aggregation statements from leanMultisig §10.1.1. The bytecode table has its instruction
 variables first and its four tuple-slot variables last. Digests are bindings, not injective maps. -/
@@ -18,34 +18,39 @@ open LeanVmSecurity.Field LeanVmSecurity.Semantics LeanVmSecurity.Protocol
 open Interaction Interaction.Oracle Interaction.Oracle.Security
 
 
-/-- One fixed aggregation program and one checked physical/proximity setup for all public inputs. -/
+/-- Global aggregation data; every proof supplies its own announced production layout. -/
 structure Setup where
   /-- The aggregation guest's semantic program. -/
   program : Program
-  /-- The physical stack log-size. -/
-  stackLog : ℕ
-  /-- The Keccak pack log-size. -/
-  packs : ℕ
-  /-- Checked setup; the public input is a phantom parameter of this record. -/
-  base : Compose.Parameters program ⟨fun _ => 0⟩ stackLog packs
+  /-- The fixed production Johnson profile. -/
+  choices : Instance.JohnsonChoices
   /-- Semantic well-formedness needed to recover an execution from stack constraints. -/
   wellFormed : Arithmetization.WellFormedBytecode program
 
-/-- Specialize the identical setup to the statement digest's four public limbs. -/
-def Setup.params (setup : Setup) (input : PublicInput) :
-    Compose.Parameters setup.program input setup.stackLog setup.packs where
-  layout := setup.base.layout
-  stack := setup.base.stack
-  schedule := setup.base.schedule
-  placed := setup.base.placed
-  placed_le := setup.base.placed_le
-  johnson := setup.base.johnson
-  valid := setup.base.valid
-  initialRate_le := setup.base.initialRate_le
-  decoder := setup.base.decoder
-  correct := setup.base.correct
-  decoders := setup.base.decoders
-  familyCorrect := setup.base.familyCorrect
+/-- The production configuration of one checked announcement, independent of other nodes. -/
+structure NodeSetup extends Setup where
+  /-- The node's announced memory, row counts and PCS rate, with their cap certificate. -/
+  announcement : Compiled.CheckedAnnouncement program
+
+/-- Node configurations coerce to the global program and production profile. -/
+instance : Coe NodeSetup Setup := ⟨NodeSetup.toSetup⟩
+
+/-- Physical stack log-size derived from this node's announcement. -/
+abbrev NodeSetup.stackLog (setup : NodeSetup) := Instance.stackVars setup.program setup.announcement.val.layout
+
+/-- Keccak pack log-size derived from this node's announcement. -/
+abbrev NodeSetup.packs (setup : NodeSetup) := Instance.packs setup.announcement.val.layout
+
+/-- The node's concrete parameters at its VM public input. -/
+def NodeSetup.params (setup : NodeSetup) (input : PublicInput) :=
+  setup.announcement.params setup.choices input
+
+/-- The protocol shape of this node, with a phantom zero public input. -/
+def NodeSetup.base (setup : NodeSetup) := setup.params ⟨fun _ => 0⟩
+
+/-- Specialize the global program and profile to one checked announcement. -/
+def Setup.node (setup : Setup) (announcement : Compiled.CheckedAnnouncement setup.program) : NodeSetup :=
+  ⟨setup, announcement⟩
 
 /-- The number of variables of the one fixed bytecode multilinear. -/
 abbrev Setup.variables (setup : Setup) : ℕ := setup.program.logSize + 4
@@ -155,8 +160,10 @@ def daDigest : Option DaClaim → Commit.Digest
       Commit.leafBytes [claim.challenge.limb 0, claim.challenge.limb 1,
         claim.challenge.limb 2, 0])
 
-/-- A node's published claims and its single carried evaluation claim. -/
+/-- A node's setup announcement, published claims and carried evaluation claim. -/
 structure Statement (setup : Setup) where
+  /-- The eight setup integers absorbed before this node's commitment. -/
+  announcement : Compiled.Announcement
   /-- Published leanXMSS assertions. -/
   xmss : List SignatureClaim
   /-- Published leanSPHINCS assertions. -/
@@ -177,13 +184,17 @@ def Statement.preimage {setup : Setup} (statement : Statement setup) : ByteArray
     (daDigest statement.da).toArray⟩ ++
       Commit.leafBytes (Commit.extensionLeaf statement.carried.paddedWords)
 
-/-- The VM public input is Keccak of the entire ordered aggregation statement. -/
+/-- The VM public input is Keccak of the ordered aggregation claim payload. -/
 def Statement.digest {setup : Setup} (statement : Statement setup) : Commit.Digest :=
   Commit.hash statement.preimage
 
 /-- Decode the digest to exactly the VM's four little-endian public-input words. -/
 def Statement.publicInput {setup : Setup} (statement : Statement setup) : PublicInput :=
   ⟨fun i => wordLane (Commit.readWord ⟨statement.digest.toArray⟩ (8 * i.val))⟩
+
+/-- The compiled statement pairs the separately absorbed setup with the aggregation public input. -/
+def Statement.compiled {setup : Setup} (statement : Statement setup) : Compiled.Statement :=
+  ⟨statement.announcement, statement.publicInput⟩
 
 /-- Both published lists use the order bound by their digests. -/
 def Statement.Canonical {setup : Setup} (statement : Statement setup) : Prop :=

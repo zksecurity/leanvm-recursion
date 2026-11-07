@@ -23,6 +23,7 @@ public import LeanVmSecurityTests.KeccakProver
 public import LeanVmSecurityTests.Completeness
 public import LeanVmSecurityTests.FastVerifier
 public import LeanVmSecurityTests.Aggregation
+public import LeanVmSecurityTests.LayoutRecursion
 meta import LeanVmSecurity
 
 /-!

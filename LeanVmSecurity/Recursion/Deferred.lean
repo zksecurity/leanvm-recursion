@@ -18,27 +18,27 @@ set_option maxRecDepth 8192
 set_option maxHeartbeats 800000
 
 @[expose] public section
-namespace LeanVmSecurity.Recursion
+namespace LeanVmSecurity.Recursion.Node
 
 open LeanVmSecurity.Field LeanVmSecurity.Semantics LeanVmSecurity.Protocol
 open Interaction Interaction.Oracle Interaction.Oracle.Security
 
 
 /-- A compiled proof body together with the bytecode value used by deferred verification. -/
-structure Proof (setup : Setup) where
+structure Proof (setup : NodeSetup) where
   /-- Full typed compiled messages and pruned Merkle openings. -/
   body : Compiled.ProofBody setup.base
   /-- The one scalar replacing native bytecode evaluation. -/
   bytecodeValue : E
 
 /-- The underlying compiled proof; the auxiliary evaluation hint is not a transcript message. -/
-def Proof.compiled {setup : Setup} (proof : Proof setup) : Compiled.Proof setup.base :=
+def Proof.compiled {setup : NodeSetup} (proof : Proof setup) : Compiled.Proof setup.base :=
   ⟨PUnit.unit, proof.body⟩
 
 set_option smartUnfolding true
 
 /-- The emitted point consists of the low bus coordinates and the tuple fingerprint point. -/
-def bytecodePoint (setup : Setup) (point : List E) (alpha : Fin 4 → E) : Fin setup.variables → E :=
+def bytecodePoint (setup : NodeSetup) (point : List E) (alpha : Fin 4 → E) : Fin setup.variables → E :=
   fun i => if h : i.val < setup.program.logSize then point.getD i.val 0
     else alpha ⟨i.val - setup.program.logSize, by
       have bounded := i.isLt
@@ -46,7 +46,7 @@ def bytecodePoint (setup : Setup) (point : List E) (alpha : Fin 4 → E) : Fin s
       omega⟩
 
 /-- The Boolean interpolation basis factors into instruction and slot coordinates. -/
-theorem bytecode_basis_split (setup : Setup) (point : List E) (alpha : Fin 4 → E) (i : Fin (2 ^ setup.program.logSize)) (j : Fin (2 ^ 4)) :
+theorem bytecode_basis_split (setup : NodeSetup) (point : List E) (alpha : Fin 4 → E) (i : Fin (2 ^ setup.program.logSize)) (j : Fin (2 ^ 4)) :
     (∏ k : Fin setup.variables,
       eqFactor ((List.ofFn (bytecodePoint setup point alpha)).getD k.val 0)
         (bit (Algebra.cubeIndex i j).val k.val)) =
@@ -66,7 +66,7 @@ theorem bytecode_basis_split (setup : Setup) (point : List E) (alpha : Fin 4 →
       ↓reduceDIte, Nat.add_sub_cancel_left, bit, Algebra.testBit_cubeIndex, ↓reduceIte]
 
 /-- Bytecode evaluation is the fingerprint of its sixteen column evaluations. -/
-theorem bytecodeMle_split (setup : Setup) (point : List E) (alpha : Fin 4 → E) : setup.bytecodeMle (bytecodePoint setup point alpha) =
+theorem bytecodeMle_split (setup : NodeSetup) (point : List E) (alpha : Fin 4 → E) : setup.bytecodeMle (bytecodePoint setup point alpha) =
     fingerprintE alpha (fun slot => mle setup.program.logSize
       (fun j => ofK ((Arithmetization.encodeSlots (setup.program.code
         ⟨j % 2 ^ setup.program.logSize, Nat.mod_lt _ (Nat.two_pow_pos _)⟩)).get slot)) point) := by
@@ -84,7 +84,7 @@ theorem bytecodeMle_split (setup : Setup) (point : List E) (alpha : Fin 4 → E)
   exact (mul_assoc _ _ _).symm
 
 /-- Splitting the bytecode cube gives the fingerprint of its eleven public instruction columns. -/
-theorem bytecodeMle_fingerprint (setup : Setup) (point : List E) (alpha : Fin 4 → E) :
+theorem bytecodeMle_fingerprint (setup : NodeSetup) (point : List E) (alpha : Fin 4 → E) :
     setup.bytecodeMle (bytecodePoint setup point alpha) =
       fingerprintE alpha (fun i => if h : 3 ≤ i.val ∧ i.val < 14 then
         mle setup.program.logSize (fun j => ofK ((Arithmetization.entry (setup.program.code
@@ -104,7 +104,7 @@ theorem bytecodeMle_fingerprint (setup : Setup) (point : List E) (alpha : Fin 4 
     exact map_zero (algebraMap K E)
 
 /-- Bytecode boundary leaf: the public three-coordinate fingerprint plus the supplied share. -/
-def deferredBoundary (setup : Setup) (alpha : Fin 4 → E) (beta : E)
+def deferredBoundary (setup : NodeSetup) (alpha : Fin 4 → E) (beta : E)
     (values : BoundaryValues) (source : Source) (point : List E) (bytecodeValue : E) : E :=
   match source with
   | .bytecode push => beta - (fingerprintE alpha (fun i =>
@@ -114,7 +114,7 @@ def deferredBoundary (setup : Setup) (alpha : Fin 4 → E) (beta : E)
   | _ => Bus.boundaryLeaf setup.program setup.base.layout alpha beta values source point
 
 /-- Truncating the bus point to its instruction coordinates preserves the emitted point. -/
-theorem bytecodePoint_take (setup : Setup) (point : List E) (alpha : Fin 4 → E) :
+theorem bytecodePoint_take (setup : NodeSetup) (point : List E) (alpha : Fin 4 → E) :
     bytecodePoint setup (point.take setup.program.logSize) alpha =
       bytecodePoint setup point alpha := by
   funext i
@@ -124,7 +124,7 @@ theorem bytecodePoint_take (setup : Setup) (point : List E) (alpha : Fin 4 → E
   · rfl
 
 /-- A true bytecode share restores the original boundary fingerprint. -/
-theorem deferredBoundary_eq (setup : Setup) (alpha : Fin 4 → E) (beta : E)
+theorem deferredBoundary_eq (setup : NodeSetup) (alpha : Fin 4 → E) (beta : E)
     (values : BoundaryValues) (push : Bool) (point : List E) :
     deferredBoundary setup alpha beta values (.bytecode push) point
       (setup.bytecodeMle (bytecodePoint setup point alpha)) =
@@ -141,7 +141,7 @@ theorem deferredBoundary_eq (setup : Setup) (alpha : Fin 4 → E) (beta : E)
   split_ifs <;> first | omega | simp only [add_zero, zero_add]
 
 /-- The public part of a bus side with the shared bytecode evaluation deferred. -/
-def deferredPublicPart (setup : Setup) (alpha : Fin 4 → E) (beta : E)
+def deferredPublicPart (setup : NodeSetup) (alpha : Fin 4 → E) (beta : E)
     (point : List E) (values : BoundaryValues) (side : Fin 3) (bytecodeValue : E) : E :=
   let blocks := sortedSources setup.base.layout setup.program side
   Bus.sumBlocks setup.program setup.base.layout point (fun source =>
@@ -152,7 +152,7 @@ def deferredPublicPart (setup : Setup) (alpha : Fin 4 → E) (beta : E)
     (1 - Bus.sumBlocks setup.program setup.base.layout point (fun _ => 1) blocks 0)
 
 /-- A true emitted share restores every selector-weighted public bus contribution. -/
-theorem deferredPublicPart_eq (setup : Setup) (alpha : Fin 4 → E) (beta : E)
+theorem deferredPublicPart_eq (setup : NodeSetup) (alpha : Fin 4 → E) (beta : E)
     (point : List E) (values : BoundaryValues) (side : Fin 3) :
     deferredPublicPart setup alpha beta point values side
       (setup.bytecodeMle (bytecodePoint setup point alpha)) =
@@ -174,7 +174,7 @@ theorem deferredPublicPart_eq (setup : Setup) (alpha : Fin 4 → E) (beta : E)
 set_option smartUnfolding false
 
 /-- Parse the grand-product portion once, independently of the deferred bytecode value. -/
-def busResult (setup : Setup)
+def busResult (setup : NodeSetup)
     (path : (Bus.protocol setup.program setup.base.layout).tree.ExecutionPath) :
     Option (GrandProduct.Claim × Bool × Bus.terminalProtocol.tree.ExecutionPath) :=
   let roots := path.2.1
@@ -183,7 +183,7 @@ def busResult (setup : Setup)
     ⟨[], ![roots.1, roots.1, roots.2]⟩ (decide (roots.2 ≠ 0)) path.2.2
 
 /-- Bus endpoint parser using the emitted bytecode value, including every rejection branch. -/
-def deferredBus (setup : Setup) (bytecodeValue : E)
+def deferredBus (setup : NodeSetup) (bytecodeValue : E)
     (path : (Bus.protocol setup.program setup.base.layout).tree.ExecutionPath) : Option Bus.Output :=
   (busResult setup path).map fun (claim, active, terminal) =>
     ⟨path.1.1, path.1.2, claim.point, fun side => claim.values side -
@@ -191,14 +191,14 @@ def deferredBus (setup : Setup) (bytecodeValue : E)
       terminal.1, active⟩
 
 /-- The bus's exported bytecode point is independent of the supplied value. -/
-theorem deferredBus_point (setup : Setup) (value : E)
+theorem deferredBus_point (setup : NodeSetup) (value : E)
     (path : (Bus.protocol setup.program setup.base.layout).tree.ExecutionPath) :
     (deferredBus setup value path).map (fun bus => bytecodePoint setup bus.point bus.alpha) =
       (deferredBus setup 0 path).map (fun bus => bytecodePoint setup bus.point bus.alpha) := by
   simp only [deferredBus, Option.map_map, Function.comp_def]
 
 /-- Replacing a true hint restores the entire original bus output, including rejection. -/
-theorem deferredBus_eq (setup : Setup) (value : E)
+theorem deferredBus_eq (setup : NodeSetup) (value : E)
     (path : (Bus.protocol setup.program setup.base.layout).tree.ExecutionPath)
     (truth : ∀ point,
       (deferredBus setup 0 path).map (fun bus => bytecodePoint setup bus.point bus.alpha) =
@@ -217,7 +217,7 @@ theorem deferredBus_eq (setup : Setup) (value : E)
 set_option smartUnfolding false
 
 /-- Replay the complete outer parser with the deferred bus endpoint fed to the table parser. -/
-def deferredOuter (setup : Setup) (bytecodeValue : E)
+def deferredOuter (setup : NodeSetup) (bytecodeValue : E)
     (path : (Compose.outerProtocol setup.program setup.base.layout setup.packs).tree.ExecutionPath) :
     Compose.OuterOutput setup.packs :=
   let busProtocol := Bus.protocol setup.program setup.base.layout
@@ -236,11 +236,11 @@ def deferredOuter (setup : Setup) (bytecodeValue : E)
   ((((bus, output), r), transcript), RingSwitch.coefficients 6 ring.2)
 
 /-- The verifier's original path reconstructed from its own supplied opening rows. -/
-def openedPath (setup : Setup) (proof : Proof setup) :=
+def openedPath (setup : NodeSetup) (proof : Proof setup) :=
   (Compiled.presentation setup.base).openedPath proof.body.1 proof.body.2
 
 /-- The bus path is read from the same outer path used by every later verifier check. -/
-def outerBusPath (setup : Setup)
+def outerBusPath (setup : NodeSetup)
     (path : (Compose.outerProtocol setup.program setup.base.layout setup.packs).tree.ExecutionPath) :=
   let busProtocol := Bus.protocol setup.program setup.base.layout
   let tableProtocol := TableSumcheck.protocol setup.base.layout
@@ -253,7 +253,7 @@ def outerBusPath (setup : Setup)
   (Compose.splitPath busProtocol tableProtocol publicInput.1).1
 
 /-- The emitted point depends only on the wire body, independently of the evaluation hint. -/
-def emittedPoint (setup : Setup) (body : Compiled.ProofBody setup.base) :
+def emittedPoint (setup : NodeSetup) (body : Compiled.ProofBody setup.base) :
     Option (Fin setup.variables → E) :=
   let path := (Compiled.presentation setup.base).openedPath body.1 body.2
   let parts := Compose.executionParts setup.base path
@@ -261,11 +261,11 @@ def emittedPoint (setup : Setup) (body : Compiled.ProofBody setup.base) :
     bytecodePoint setup bus.point bus.alpha
 
 /-- The emitted claim uses the wire-determined point and the supplied scalar value. -/
-def emittedClaim (setup : Setup) (proof : Proof setup) : Option (Claim setup) :=
+def emittedClaim (setup : NodeSetup) (proof : Proof setup) : Option (Claim setup) :=
   (emittedPoint setup proof.body).map fun point => ⟨point, proof.bytecodeValue⟩
 
 /-- A true emitted value restores every downstream outer endpoint and opening claim. -/
-theorem deferredOuter_eq (setup : Setup) (input : PublicInput) (value : E)
+theorem deferredOuter_eq (setup : NodeSetup) (input : PublicInput) (value : E)
     (path : (Compose.outerProtocol setup.program setup.base.layout setup.packs).tree.ExecutionPath)
     (truth : ∀ point,
       (deferredBus setup 0 (outerBusPath setup path)).map
@@ -288,7 +288,7 @@ theorem deferredOuter_eq (setup : Setup) (input : PublicInput) (value : E)
   rfl
 
 /-- Every compiled public and authenticated opening check, using the substituted outer endpoint. -/
-def deferredChecks (setup : Setup) (statement : Statement setup) (proof : Proof setup) : Prop :=
+def deferredChecks (setup : NodeSetup) (statement : Statement setup) (proof : Proof setup) : Prop :=
   let parts := Compose.executionParts setup.base (openedPath setup proof)
   let out := deferredOuter setup proof.bytecodeValue parts.1
   let params := setup.params statement.publicInput
@@ -306,7 +306,7 @@ def deferredChecks (setup : Setup) (statement : Statement setup) (proof : Proof 
     (Compiled.initialState setup.bytecode statement.publicInput)
 
 /-- Deferred verification decides only finite transcript, field, and authentication checks. -/
-def deferredChecksDecidable (setup : Setup) (statement : Statement setup) (proof : Proof setup) :
+def deferredChecksDecidable (setup : NodeSetup) (statement : Statement setup) (proof : Proof setup) :
     Decidable (deferredChecks setup statement proof) := by
   let params := setup.params statement.publicInput
   let parts := Compose.executionParts setup.base (openedPath setup proof)
@@ -341,13 +341,13 @@ def deferredChecksDecidable (setup : Setup) (statement : Statement setup) (proof
   · infer_instance
 
 /-- Deferred verification emits one exact claim and performs no evaluation of the bytecode MLE. -/
-def verifyDeferred (setup : Setup) (statement : Statement setup) (proof : Proof setup) :
+def verifyDeferred (setup : NodeSetup) (statement : Statement setup) (proof : Proof setup) :
     Option (Claim setup) :=
   @ite _ (deferredChecks setup statement proof) (deferredChecksDecidable setup statement proof)
     (emittedClaim setup proof) none
 
 /-- Public acceptance requires successful bus parsing; its point is wire-determined. -/
-theorem emittedPoint_exists (setup : Setup) (statement : Statement setup) (proof : Proof setup)
+theorem emittedPoint_exists (setup : NodeSetup) (statement : Statement setup) (proof : Proof setup)
     (checked : deferredChecks setup statement proof) : ∃ point, emittedPoint setup proof.body = some point := by
   have publicCheck := checked.2.1
   let parts := Compose.executionParts setup.base (openedPath setup proof)
@@ -368,7 +368,7 @@ theorem emittedPoint_exists (setup : Setup) (statement : Statement setup) (proof
       rfl
 
 /-- With an honest emitted value, deferred checks are exactly full compiled verification. -/
-theorem deferredChecks_iff (setup : Setup) (statement : Statement setup) (proof : Proof setup)
+theorem deferredChecks_iff (setup : NodeSetup) (statement : Statement setup) (proof : Proof setup)
     (truth : ∀ point, emittedPoint setup proof.body = some point →
       setup.bytecodeMle point = proof.bytecodeValue) :
     deferredChecks setup statement proof ↔
@@ -387,7 +387,7 @@ theorem deferredChecks_iff (setup : Setup) (statement : Statement setup) (proof 
 
 /-- For a hinted proof, full compiled acceptance is deferred acceptance plus truth of that hint.
 An arbitrary auxiliary hint cannot be ignored on the right side of this equivalence. -/
-theorem verifyDeferred_iff (setup : Setup) (statement : Statement setup) (proof : Proof setup) :
+theorem verifyDeferred_iff (setup : NodeSetup) (statement : Statement setup) (proof : Proof setup) :
     (Compiled.verify (setup.params statement.publicInput) setup.bytecode proof.compiled ∧
       ∃ claim, emittedClaim setup proof = some claim ∧ claim.True) ↔
     ∃ claim, verifyDeferred setup statement proof = some claim ∧ claim.True := by
@@ -421,7 +421,7 @@ theorem verifyDeferred_iff (setup : Setup) (statement : Statement setup) (proof 
 
 
 /-- Every full compiled proof admits the honest bytecode hint; the hint is not part of its wire body. -/
-theorem verify_iff_exists_hint (setup : Setup) (statement : Statement setup)
+theorem verify_iff_exists_hint (setup : NodeSetup) (statement : Statement setup)
     (body : Compiled.ProofBody setup.base) :
     Compiled.verify (setup.params statement.publicInput) setup.bytecode ⟨PUnit.unit, body⟩ ↔
       ∃ value claim, verifyDeferred setup statement ⟨body, value⟩ = some claim ∧ claim.True := by
@@ -444,14 +444,96 @@ theorem verify_iff_exists_hint (setup : Setup) (statement : Statement setup)
 
 /-- Native verification supplies the actual evaluation at the root's emitted point. The proof
 body is unchanged; malformed point parsing has no accepting execution. -/
-def nativeProof (setup : Setup) (proof : Proof setup) : Proof setup :=
+def nativeProof (setup : NodeSetup) (proof : Proof setup) : Proof setup :=
   ⟨proof.body, match emittedPoint setup proof.body with
     | none => 0
     | some point => setup.bytecodeMle point⟩
 
 /-- Final acceptance runs the original compiled verifier and discharges the separate carried
 claim. The auxiliary hint is ignored here because the native verifier computes the bytecode value. -/
-def rootAccepted (setup : Setup) (statement : Statement setup) (proof : Proof setup) : Prop :=
+def rootAccepted (setup : NodeSetup) (statement : Statement setup) (proof : Proof setup) : Prop :=
   Compiled.verify (setup.params statement.publicInput) setup.bytecode proof.compiled ∧ statement.carried.True
+
+end LeanVmSecurity.Recursion.Node
+
+@[expose] public section
+namespace LeanVmSecurity.Recursion
+open LeanVmSecurity.Field LeanVmSecurity.Semantics
+
+/-- A proof carries its own checked announcement and correspondingly typed transcript body. -/
+structure Proof (setup : Setup) where
+  /-- The production configuration parsed from this proof's setup scalars. -/
+  announcement : Compiled.CheckedAnnouncement setup.program
+  /-- Transcript and deferred hint at the announced dimensions. -/
+  data : Node.Proof (setup.node announcement)
+
+/-- The compiled path and authentication data at this proof's announced dimensions. -/
+def Proof.body {setup : Setup} (proof : Proof setup) := proof.data.body
+
+/-- The proof-local scalar replacing native bytecode evaluation. -/
+def Proof.bytecodeValue {setup : Setup} (proof : Proof setup) : E := proof.data.bytecodeValue
+
+/-- The configuration used to verify and extract this particular proof. -/
+def Proof.node {setup : Setup} (proof : Proof setup) := setup.node proof.announcement
+
+/-- The local deferred parser operates at this proof's own configuration. -/
+def Proof.local {setup : Setup} (proof : Proof setup) : Node.Proof proof.node :=
+  proof.data
+
+/-- The underlying compiled proof has this proof's announced shape. -/
+def Proof.compiled {setup : Setup} (proof : Proof setup) : Compiled.Proof proof.node.base :=
+  ⟨PUnit.unit, proof.body⟩
+
+/-- The emitted point is read using this proof's layout and folding dimensions. -/
+def emittedPoint (setup : Setup) (proof : Proof setup) : Option (Fin setup.variables → E) :=
+  Node.emittedPoint proof.node proof.body
+
+/-- The emitted claim retains the proof-local bytecode hint. -/
+def emittedClaim (setup : Setup) (proof : Proof setup) : Option (Claim setup) :=
+  (emittedPoint setup proof).map fun point => ⟨point, proof.bytecodeValue⟩
+
+/-- The statement announcement must agree with the setup used to parse the proof body. -/
+def deferredChecks (setup : Setup) (statement : Statement setup) (proof : Proof setup) : Prop :=
+  statement.announcement = proof.announcement.val ∧ Node.deferredChecks proof.node statement proof.local
+
+/-- Check the child's own announcement and run its own deferred verifier. -/
+def verifyDeferred (setup : Setup) (statement : Statement setup) (proof : Proof setup) : Option (Claim setup) :=
+  if statement.announcement = proof.announcement.val then
+    Node.verifyDeferred proof.node statement proof.local
+  else none
+
+/-- Full verification with the correct announcement is deferred verification with a true hint. -/
+theorem verifyDeferred_iff (setup : Setup) (statement : Statement setup) (proof : Proof setup) :
+    (statement.announcement = proof.announcement.val ∧
+      Compiled.verify (proof.node.params statement.publicInput) setup.bytecode proof.compiled ∧
+      ∃ claim, emittedClaim setup proof = some claim ∧ claim.True) ↔
+    ∃ claim, verifyDeferred setup statement proof = some claim ∧ claim.True := by
+  constructor
+  · rintro ⟨same, verified, claim, emitted, truth⟩
+    obtain ⟨result, checked, resultTrue⟩ := (Node.verifyDeferred_iff proof.node statement proof.local).mp
+      ⟨verified, claim, emitted, truth⟩
+    refine ⟨result, ?_, resultTrue⟩
+    unfold verifyDeferred
+    rw [ite_eq_left same]
+    exact checked
+  · rintro ⟨claim, checked, truth⟩
+    have same : statement.announcement = proof.announcement.val := by
+      by_contra different
+      simp only [verifyDeferred, different, ↓reduceIte] at checked
+      cases checked
+    have deferred := (Node.verifyDeferred_iff proof.node statement proof.local).mpr
+      ⟨claim, by simpa only [verifyDeferred, same, ↓reduceIte] using checked, truth⟩
+    exact ⟨same, deferred⟩
+
+/-- Native verification evaluates the emitted point while preserving the announced body. -/
+def nativeProof (setup : Setup) (proof : Proof setup) : Proof setup :=
+  ⟨proof.announcement, ⟨proof.body, match emittedPoint setup proof with
+    | none => 0
+    | some point => setup.bytecodeMle point⟩⟩
+
+/-- Root acceptance binds the statement's announcement to this proof's production configuration. -/
+def rootAccepted (setup : Setup) (statement : Statement setup) (proof : Proof setup) : Prop :=
+  statement.announcement = proof.announcement.val ∧
+    Compiled.verify (proof.node.params statement.publicInput) setup.bytecode proof.compiled ∧ statement.carried.True
 
 end LeanVmSecurity.Recursion

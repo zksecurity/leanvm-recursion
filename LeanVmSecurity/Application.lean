@@ -43,7 +43,7 @@ def readSignatures (setup : Setup) (guest : GuestInterface setup) :
     Nat → Generic.WitnessTree (NodeStatement setup) (Witness setup) →
       List RawSignature × List RawSignature
   | depth, .node witness subtrees =>
-      let data := guest.read (setup.base.stack.interpret witness.stack)
+      let data := guest.read witness.interpret
       let children : List RawSignature × List RawSignature := match depth with
         | 0 => ([], [])
         | remaining + 1 =>
@@ -82,7 +82,7 @@ def Output.Matches {setup : Setup} (output : Output) (statement : Statement setu
     claimListDigest output.sphincsClaims = claimListDigest statement.sphincs ∧
     Wire.publicInputBytes statement.publicInput =
       ⟨(Commit.hash (Statement.preimage
-        ⟨output.xmssClaims, output.sphincsClaims, statement.da, statement.carried⟩)).toArray⟩
+        { statement with xmss := output.xmssClaims, sphincs := output.sphincsClaims })).toArray⟩
 
 /-- Each extracted claim has an extracted raw signature accepted by its actual scheme verifier. -/
 def Output.Verified (output : Output) : Prop :=
@@ -148,9 +148,9 @@ noncomputable def recursiveBudget_per_path (setup : Setup) (guest : GuestInterfa
   let root := rootAdversary setup (Wire.Recursive.parsedAdversary setup parseFallback A)
   (∑ path ∈ Generic.paths fanout depth,
     let Ap := Generic.derivedAdversary (argument setup guest) (extractorFamily setup X) fallback root path
-    (∑ position ∈ Compiled.merklePositions setup.base.schedule setup.base.initialRowWords,
-      ε (Compiled.nodeAdversary setup.base (fun c => (Ap c).2.compiled) X position)) +
-    ∑ rank ∈ Finset.range (Compiled.count setup.base), εr Ap rank) +
+    (∑' position : Compiled.Indexed.PositionIndex (compiledFamily setup) (compiledAdversary setup Ap),
+      ε (Compiled.Indexed.nodeAdversary (compiledFamily setup) (compiledAdversary setup Ap) X position.val.1 position.val.2)) +
+    ∑' rank : Compiled.Indexed.RankIndex (compiledFamily setup) (compiledAdversary setup Ap), εr Ap rank.val) +
   ∑ path ∈ Generic.paths fanout depth,
     εb (batchAdversary setup guest
       (Generic.derivedAdversary (argument setup guest) (extractorFamily setup X) fallback root path) X)
