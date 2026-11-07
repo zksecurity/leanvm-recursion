@@ -114,3 +114,33 @@ The diagnostic profile loads were `4.48/5.49/6.01` before SET and `4.48/5.46/6.0
 | merkle | 182,223,608 | 194,284,565 | 18.738 | 18.589 |
 
 GKR instructions fall by 74.1% for SET and 74.3% for Fibonacci. The 5× Rust target is unmet. WHIR is the largest SET phase; outer public equations dominate Fibonacci. GKR still constructs per-layer tensors and intermediate fold tables. The diagnostic load was `9.05/7.09/6.33` before SET and `8.73/7.09/6.34` after Fibonacci, with peak RSS 70,272 / 76,160 KiB. Raw alternating runs retain their individual loads and memory measurements in `word_gkr` of the measurement archive.
+
+## Shared GKR interpolation buffer
+
+`WordGkr.layersBuffered` threads one owned 2,048-cell buffer across all twelve layers. `fillLoop` overwrites its next input table and `evalBuffer` folds each active prefix in place. Each pair uses `a + x * (b - a)`, one multiplication. The coordinate theorem proves untouched cells retain their input values and folded cells equal interpolation of their original source pair; `evalBuffer_eq`, `layerBuffered_eq` and `layersBuffered_eq` transfer this to the exact GKR acceptance predicate. Generated native code passes the consumed array to `lean_array_fset` and threads the returned array through the next iteration. Sparse transpose and equality tensor construction still allocate their own per-claim images.
+
+| Fixture / decision | Lean instructions | Rust instructions | Ratio | Lean ms | Rust ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| SET / honest | 2,486,332,823 | 146,983,028 | 16.92× | 247.670 | 11.957 |
+| SET / bad Merkle sibling | 2,428,715,838 | 124,644,852 | 19.49× | 242.580 | 9.355 |
+| SET / bad GKR root | 399,278,630 | 2,662,886 | 149.94× | 41.985 | 0.295 |
+| Fibonacci / honest | 4,224,697,787 | 153,471,588 | 27.53× | 408.190 | 12.653 |
+| Fibonacci / bad Merkle sibling | 4,166,304,225 | 130,989,934 | 31.81× | 412.634 | 9.963 |
+| Fibonacci / bad GKR root | 542,525,556 | 2,729,146 | 198.79× | 56.902 | 0.313 |
+
+| Diagnostic phase | SET instructions | Fibonacci instructions | SET ms | Fibonacci ms |
+| --- | ---: | ---: | ---: | ---: |
+| parse | 151,246,264 | 191,993,085 | 19.083 | 19.479 |
+| replay | 142,309,475 | 199,876,048 | 15.263 | 19.869 |
+| grinding | 110,167,041 | 154,936,273 | 11.323 | 14.837 |
+| opened-path | 204,490,207 | 232,030,226 | 18.142 | 20.525 |
+| outer | 315,714,431 | 1,861,021,954 | 31.332 | 183.821 |
+| gkr | 495,083,718 | 496,289,567 | 42.084 | 40.971 |
+| claim-ring-weight | 7,295,424 | 7,974,821 | 1.026 | 0.915 |
+| claim-ring-target | 26,304,182 | 26,241,761 | 2.657 | 2.344 |
+| claim-physical | 3,912,559 | 4,530,135 | 0.685 | 0.525 |
+| claim-word | 137,079 | 205,203 | 0.081 | 0.064 |
+| whir | 1,046,944,694 | 1,083,205,698 | 108.286 | 108.897 |
+| merkle | 182,223,736 | 194,288,309 | 16.211 | 17.210 |
+
+GKR instructions fall another 24.7%. Diagnostic loads were `[11.5302734375, 9.28369140625, 7.70703125]` before SET and `[11.34326171875, 9.32275390625, 7.73681640625]` after Fibonacci; peak RSS was 69,760 / 76,416 KiB. The 5× target is unmet. Raw profiles and alternating runs are retained under `buffer_gkr` in the measurement archive.

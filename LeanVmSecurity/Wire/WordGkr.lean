@@ -36,16 +36,6 @@ def cache {R : Type} {p : Nat} (c : Claim R p) : Claim R p :=
 /-- Materializing a claim preserves all four fields exactly. -/
 theorem cache_eq {R : Type} {p : Nat} (c : Claim R p) : cache c = c := by
   simp only [cache, Fin.getElem_fin, Vector.getElem_ofFn]
-/-- Decide one layer over a materialized claim in its coefficient ring. -/
-@[noinline] def layerRaw {R : Type} [CommRing R] [CharP R 2] [DecidableEq R] {p : Nat}
-    (d : Fin 12) (c : Claim R p) (t : LayerTranscript R p) : Decidable (layerValid d c t) := by
-  unfold layerValid
-  infer_instance
-/-- Share position, instance and pack weights throughout a layer check. -/
-def layer {R : Type} [CommRing R] [CharP R 2] [DecidableEq R] {p : Nat}
-    (d : Fin 12) (c : Claim R p) (t : LayerTranscript R p) : Decidable (layerValid d c t) := by
-  letI := layerRaw d (cache c) t
-  exact decidable_of_iff (layerValid d (cache c) t) (by rw [cache_eq])
 /-- Decide both terminal openings in their coefficient ring. -/
 @[noinline] def openingsRaw {R : Type} [CommRing R] [CharP R 2] [DecidableEq R] {p : Nat}
     (c : Claim R p) (t : Transcript R p) : Decidable (openingsValid c t) := by
@@ -60,16 +50,6 @@ def openings {R : Type} [CommRing R] [CharP R 2] [DecidableEq R] {p : Nat}
 theorem constant_mle {R : Type} [CommRing R] {n : Nat} (a : R) (point : Fin n → R) :
     mle (fun _ => a) point = a := by
   simp only [mle, ← Finset.sum_mul, eqWeight_sum, one_mul]
-/-- Decide all twelve layers and openings with fixed public output lanes. -/
-def constantDecision {R : Type} [CommRing R] [CharP R 2] [DecidableEq R] {p : Nat}
-    (x : R) (lanes : Fin 25 → R) (t : Transcript R p) :
-    Decidable (Accepts x (fun _ => lanes) t) := by
-  letI := fun (d : Fin 12) (c : Claim R p) (t : LayerTranscript R p) => layer d c t
-  letI := fun (c : Claim R p) (t : Transcript R p) => openings c t
-  unfold Accepts claimAt
-  simp only [firstClaim, outputClaimAt, constant_mle, nextClaim_code]
-  infer_instance
-
 /-- Materialize a bounded family before returning its lookup function. -/
 @[macro_inline] def cachedFn {A : Type} {n : Nat} (values : Fin n → A) : Fin n → A :=
   let image := Vector.ofFn values
@@ -119,6 +99,195 @@ def prepareTranscript {A : Type} {p : Nat} (t : Transcript A p) : Transcript A p
 /-- Transcript preparation preserves all public messages and challenges. -/
 theorem prepareTranscript_eq {A : Type} {p : Nat} (t : Transcript A p) : prepareTranscript t = t := by
   simp only [prepareTranscript, cachedFn_eq, prepareLayer_eq, prepareOpening_eq]
+
+/-- Fold adjacent values into a fixed-capacity buffer's active prefix. -/
+def foldLoop {R : Type} [CommRing R] {cap : Nat} (x : R) :
+    (left start : Nat) → 2 * (start + left) ≤ cap → Vector R cap → Vector R cap
+  | 0, _, _, values => values
+  | left + 1, start, h, values =>
+      let a := values[2 * start]'(by omega)
+      let b := values[2 * start + 1]'(by omega)
+      foldLoop x left (start + 1) (by omega)
+        (values.set start (a + x * (b - a)) (by omega))
+/-- Each folded cell is its original adjacent interpolation; other cells are preserved. -/
+theorem foldLoop_get {R : Type} [CommRing R] {cap : Nat} (x : R)
+    (left start : Nat) (h : 2 * (start + left) ≤ cap) (values : Vector R cap)
+    (j : Fin cap) :
+    (foldLoop x left start h values)[j] =
+      if hj : start ≤ j.val ∧ j.val < start + left then
+        values[2*j.val]'(by omega) + x * (values[2*j.val+1]'(by omega) - values[2*j.val]'(by omega))
+      else values[j] := by
+  induction left generalizing start values with
+  | zero => simp only [foldLoop.eq_1, show ¬ (start ≤ j.val ∧ j.val < start + 0) by omega, ↓reduceDIte]
+  | succ left ih =>
+    simp only [foldLoop.eq_2]
+    rw [ih]
+    simp only [Fin.getElem_fin]
+    by_cases after : start + 1 ≤ j.val ∧ j.val < start + 1 + left
+    · rw [dite_eq_left after, dite_eq_left (show start ≤ j.val ∧ j.val < start + (left+1) by omega)]
+      simp only [Vector.getElem_set, show ¬ start = 2*j.val by omega,
+        show ¬ start = 2*j.val+1 by omega, ↓reduceIte]
+    · rw [dite_eq_right after]
+      by_cases eq : start = j.val
+      · subst start
+        rw [dite_eq_left (by omega)]
+        simp only [Vector.getElem_set, ↓reduceIte]
+      · rw [dite_eq_right (by omega)]
+        simp only [Vector.getElem_set, eq, ↓reduceIte]
+
+/-- Evaluate an active power-of-two prefix while retaining the owned buffer. -/
+def evalBuffer {R : Type} [CommRing R] {cap : Nat} :
+    (n : Nat) → 2^n ≤ cap → Vector R cap → Vector R n → R × Vector R cap
+  | 0, h, values, _ => (values[0]'(by simp only [pow_zero] at h; omega), values)
+  | n+1, h, values, point =>
+      evalBuffer n (by rw [pow_succ] at h; omega)
+        (foldLoop point.head (2^n) 0 (by simpa only [Nat.zero_add, pow_succ, Nat.mul_comm] using h) values)
+        point.tail
+/-- The fixed-capacity evaluator equals recursive multilinear interpolation. -/
+theorem evalBuffer_eq {R : Type} [CommRing R] {cap : Nat}
+    (n : Nat) (h : 2^n ≤ cap) (values : Vector R cap) (point : Vector R n) :
+    (evalBuffer n h values point).1 =
+      CompPoly.CMlPolynomialEval.evalMleValues
+        (Vector.ofFn fun i : Fin (2^n) => values[i.val]'(by have := i.isLt; omega)) point := by
+  induction n generalizing values with
+  | zero => simp only [evalBuffer.eq_1, CompPoly.CMlPolynomialEval.evalMleValues.eq_1, Vector.get_ofFn ]
+  | succ n ih =>
+    rw [evalBuffer.eq_2, ih]
+    rw [CompPoly.CMlPolynomialEval.evalMleValues.eq_2]
+    congr 1
+    apply Vector.ext
+    intro j hj
+    simp only [Vector.getElem_ofFn, CompPoly.CMlPolynomialEval.evalMleStep, Vector.get_eq_getElem]
+    have folded := foldLoop_get point.head (2^n) 0
+      (by simpa only [Nat.zero_add, pow_succ, Nat.mul_comm] using h) values
+      ⟨j, by rw [pow_succ] at h; omega⟩
+    simp only [Fin.getElem_fin, Nat.zero_add,
+      show 0 ≤ j ∧ j < 2^n from ⟨Nat.zero_le _, hj⟩, and_self, ↓reduceDIte] at folded
+    rw [folded]
+    ring
+
+/-- Fill an existing buffer with a bounded coordinate family. -/
+def fillLoop {A : Type} {cap : Nat} (f : Fin cap → A) :
+    (left start : Nat) → start + left ≤ cap → Vector A cap → Vector A cap
+  | 0, _, _, values => values
+  | left+1, start, h, values =>
+    fillLoop f left (start+1) (by omega) (values.set start (f ⟨start, by omega⟩) (by omega))
+/-- Ordered buffer filling preserves every coordinate outside the filled interval. -/
+theorem fillLoop_get {A : Type} {cap : Nat} (f : Fin cap → A)
+    (left start : Nat) (h : start+left ≤ cap) (values : Vector A cap) (j : Fin cap) :
+    (fillLoop f left start h values)[j] =
+      if start ≤ j.val ∧ j.val < start+left then f j else values[j] := by
+  induction left generalizing start values with
+  | zero => simp only [fillLoop.eq_1, show ¬ (start ≤ j.val ∧ j.val < start + 0) by omega, ↓reduceIte]
+  | succ left ih =>
+    simp only [fillLoop.eq_2]
+    rw [ih]
+    by_cases after : start+1 ≤ j.val ∧ j.val < start+1+left
+    · rw [ite_eq_left after, ite_eq_left (by omega)]
+    · rw [ite_eq_right after]
+      simp only [Fin.getElem_fin, Vector.getElem_set]
+      by_cases eq : start = j.val
+      · subst start
+        rw [ite_eq_left rfl, ite_eq_left (by omega)]
+      · rw [ite_eq_right eq, ite_eq_right (by omega)]
+/-- Complete filling equals coordinate materialization without allocating a fresh array. -/
+theorem fillLoop_eq {A : Type} {cap : Nat} (f : Fin cap → A) (values : Vector A cap) :
+    fillLoop f cap 0 (by omega) values = Vector.ofFn f := by
+  apply Vector.ext
+  intro j hj
+  have get := fillLoop_get f cap 0 (by omega) values ⟨j,hj⟩
+  simp only [Fin.getElem_fin, Nat.zero_add, Nat.zero_le, hj, and_self, ↓reduceIte] at get
+  simpa only [Vector.getElem_ofFn] using get
+
+open LeanVmSecurity.Keccak.Gkr
+/-- The owned-buffer result is the mathematical multilinear extension of its active prefix. -/
+theorem evalBuffer_mle {R : Type} [CommRing R] {cap : Nat}
+    (n : Nat) (h : 2^n ≤ cap) (values : Vector R cap) (point : Fin n → R) :
+    (evalBuffer n h values (Vector.ofFn point)).1 =
+      mle (fun i => values[i.val]'(by have := i.isLt; omega)) point := by
+  rw [evalBuffer_eq, Wire.gkrMle_code]
+  rfl
+/-- Check a layer using a reusable interpolation buffer. -/
+def layerBuffered {R : Type} [CommRing R] [CharP R 2] [DecidableEq R] {p : Nat}
+    (d : Fin 12) (c : Claim R p) (t : LayerTranscript R p) (buffer : Vector R 2048) :
+    Bool × Vector R 2048 :=
+  if (∑ i, c.mu i * projectMessage t.product i) + constantContribution d c = c.value then
+    let values := fillLoop (fun j => if h : j.val < 1600 then c.weights ⟨j.val,h⟩ else 0)
+      2048 0 (by omega) buffer
+    let folded := evalBuffer 11 (by decide) values (Vector.ofFn t.positionPoint)
+    let packEnd := roundsEnd (packOps c.point) t.packPolys t.packPoint (polyEval t.product t.point)
+    let endValue := roundsEnd (fun _ => Sumcheck.compressedOps 2) t.positionPolys t.positionPoint packEnd
+    let muSum := ∑ i, muAt t.point i
+    (decide (endValue = eqEval c.point t.packPoint * folded.1 *
+      (muSum*t.evaluations 0 + (muSum+t.evaluations 1)*t.evaluations 2)), folded.2)
+  else (false, buffer)
+/-- Reusing the interpolation buffer preserves every layer equation. -/
+theorem layerBuffered_eq {R : Type} [CommRing R] [CharP R 2] [DecidableEq R] {p : Nat}
+    (d : Fin 12) (c : Claim R p) (t : LayerTranscript R p) (buffer : Vector R 2048) :
+    (layerBuffered d c t buffer).1 = true ↔ layerValid d c t := by
+  simp only [layerBuffered, fillLoop_eq, layerValid, cofactor_roundsValid,
+    compressed_roundsValid, true_and]
+  split_ifs with root
+  · simp only [root, true_and, decide_eq_true_eq]
+    rw [evalBuffer_mle]
+    simp only [Vector.getElem_ofFn]
+    rfl
+  · simp only [root, false_and]
+
+/-- The initial claim for public lanes independent of the instance coordinate. -/
+def firstConstant {R : Type} [CommRing R] {p : Nat}
+    (x : R) (lanes : Fin 25 → R) (t : Transcript R p) : Claim R p where
+  value := t.middleValue + t.segment * ∑ l, eqWeight t.lanePoint l.val * lanes l
+  mu := fun i => eqWeight (fun b : Fin 4 => t.instancePoint ⟨b.val, by omega⟩) i.val
+  point := Fin.lastCases t.segment (fun b : Fin p => t.instancePoint ⟨b.val+4, by omega⟩)
+  weights := fun j => eqWeight t.lanePoint (j.val/64) * x^(j.val%64)
+/-- Fixed public lanes eliminate their constant multilinear extensions exactly. -/
+theorem firstConstant_eq {R : Type} [CommRing R] {p : Nat}
+    (x : R) (lanes : Fin 25 → R) (t : Transcript R p) :
+    firstConstant x lanes t = firstClaim x (fun _ => lanes) t := by
+  simp only [firstConstant, firstClaim, outputClaimAt, constant_mle]
+/-- Direct claims retain only the preceding layer and the fixed public lanes. -/
+def constantClaim {R : Type} [CommRing R] [CharP R 2] {p : Nat}
+    (x : R) (lanes : Fin 25 → R) (t : Transcript R p) (d : Fin 13) : Claim R p :=
+  if h : d.val = 0 then firstConstant x lanes t
+  else nextClaimFast (t.layers ⟨d.val-1, by omega⟩)
+/-- Direct public-lane claims equal the semantic layer claims. -/
+theorem constantClaim_eq {R : Type} [CommRing R] [CharP R 2] {p : Nat}
+    (x : R) (lanes : Fin 25 → R) (t : Transcript R p) (d : Fin 13) :
+    constantClaim x lanes t d = claimAt x (fun _ => lanes) t d := by
+  simp only [constantClaim, claimAt, firstConstant_eq, nextClaim_code]
+/-- Check successive layers with one scratch buffer shared by all interpolation rounds. -/
+def layersBuffered {R : Type} [CommRing R] [CharP R 2] [DecidableEq R] {p : Nat}
+    (x : R) (lanes : Fin 25 → R) (t : Transcript R p) :
+    (left start : Nat) → start+left=12 → Vector R 2048 → Bool
+  | 0, _, _, _ => @decide _ (openings (constantClaim x lanes t (Fin.last 12)) t)
+  | left+1, start, h, buffer =>
+    let c := cache (constantClaim x lanes t ⟨start, by omega⟩)
+    let result := layerBuffered ⟨start,by omega⟩ c (t.layers ⟨start,by omega⟩) buffer
+    result.1 && layersBuffered x lanes t left (start+1) (by omega) result.2
+/-- Sequential buffer reuse checks exactly the remaining layers and terminal openings. -/
+theorem layersBuffered_eq {R : Type} [CommRing R] [CharP R 2] [DecidableEq R] {p : Nat}
+    (x : R) (lanes : Fin 25 → R) (t : Transcript R p)
+    (left start : Nat) (h : start+left=12) (buffer : Vector R 2048) :
+    layersBuffered x lanes t left start h buffer = true ↔
+      (∀ i : Fin left, layerValid ⟨start+i.val,by omega⟩
+        (claimAt x (fun _ => lanes) t ⟨start+i.val,by omega⟩) (t.layers ⟨start+i.val,by omega⟩)) ∧
+      openingsValid (claimAt x (fun _ => lanes) t (Fin.last 12)) t := by
+  induction left generalizing start buffer with
+  | zero => simp only [layersBuffered.eq_1, decide_eq_true_eq, constantClaim_eq, Fin.forall_fin_zero, true_and]
+  | succ left ih =>
+    rw [layersBuffered.eq_2, Bool.and_eq_true, layerBuffered_eq, cache_eq, constantClaim_eq, ih]
+    simp only [Fin.forall_fin_succ, Fin.val_zero, Nat.add_zero, Fin.val_succ, Nat.add_assoc,
+      Nat.add_comm 1, and_assoc]
+
+/-- Decide all GKR equations using one owned interpolation buffer across twelve layers. -/
+def constantDecision {R : Type} [CommRing R] [CharP R 2] [DecidableEq R] {p : Nat}
+    (x : R) (lanes : Fin 25 → R) (t : Transcript R p) :
+    Decidable (Accepts x (fun _ => lanes) t) := by
+  let result := layersBuffered x lanes t 12 0 rfl (Vector.replicate 2048 0)
+  exact decidable_of_iff (result = true) (by
+    simpa only [Accepts, Nat.zero_add, Fin.eta, Fin.castSucc, Fin.castAdd, Fin.castLE] using
+      (layersBuffered_eq x lanes t 12 0 rfl (Vector.replicate 2048 0)))
 
 /-- Decide exact GKR acceptance while retaining all arithmetic in the three-word carrier. -/
 def decision {p : Nat} (x : E) (out : LeanVmSecurity.Compose.TableOutput)
