@@ -264,18 +264,56 @@ theorem wordCubeWeight {n : Nat} (point : Fin n → E) (i : Fin (2^n)) :
   change WordExt3.ringEquiv _ = _
   simp only [Keccak.Gkr.eqWeight, Whir.eqWeight, mask, map_prod, apply_ite, map_sub, map_one,
     show ∀ a, WordExt3.ringEquiv (WordExt3.ofField a) = a from WordExt3.toField_ofField]
+/-- Accumulate extension values through three unboxed polynomial-basis words. -/
+def sumWordLoop {size : Nat} (values : Fin size → WordExt3) :
+    (count start : Nat) → start+count ≤ size → UInt64 → UInt64 → UInt64 → WordExt3
+  | 0, _, _, a0,a1,a2 => ⟨⟨a0⟩,⟨a1⟩,⟨a2⟩⟩
+  | count+1,start,h,a0,a1,a2 =>
+    let value := values ⟨start,by omega⟩
+    sumWordLoop values count (start+1) (by omega)
+      (a0 ^^^ value.c0.val) (a1 ^^^ value.c1.val) (a2 ^^^ value.c2.val)
+/-- Unboxed accumulation preserves the exact finite interval sum. -/
+theorem sumWordLoop_eq {size : Nat} (values : Fin size → WordExt3)
+    (count start : Nat) (h : start+count ≤ size) (acc : WordExt3) :
+    sumWordLoop values count start h acc.c0.val acc.c1.val acc.c2.val =
+      acc + ∑ i : Fin count, values ⟨start+i.val,by omega⟩ := by
+  induction count generalizing start acc with
+  | zero =>
+    simp only [sumWordLoop.eq_1, Fin.sum_univ_zero, add_zero]
+  | succ count ih =>
+    change sumWordLoop values count (start+1) _ (acc+values ⟨start,by omega⟩).c0.val
+      (acc+values ⟨start,by omega⟩).c1.val (acc+values ⟨start,by omega⟩).c2.val = _
+    rw [ih, Fin.sum_univ_succ]
+    simp only [Fin.val_zero, Nat.add_zero, Fin.val_succ, add_assoc]
+    congr 2
+    apply Finset.sum_congr rfl
+    intro i _
+    congr 1
+    apply Fin.ext
+    change start+(1+i.val) = start+(i.val+1)
+    omega
+/-- Sum a finite word family without allocating a list or boxed running accumulator. -/
+def sumWords {size : Nat} (values : Fin size → WordExt3) : WordExt3 :=
+  sumWordLoop values size 0 (by omega) 0 0 0
+/-- Every word sum equals its mathematical finite sum. -/
+theorem sumWords_eq {size : Nat} (values : Fin size → WordExt3) : sumWords values = ∑ i, values i := by
+  change sumWordLoop values size 0 (by omega) (0:WordExt3).c0.val (0:WordExt3).c1.val (0:WordExt3).c2.val = _
+  rw [sumWordLoop_eq]
+  simp only [zero_add]
+
 /-- Fold sampled columns with shared word weights and word accumulators. -/
 @[macro_inline] def foldWordEvaluated {lanes columns : Nat} (word : Whir.Word E lanes columns)
     (point : Fin lanes → E) : Fin columns → E :=
   let coordinates := Vector.ofFn fun i : Fin lanes => WordExt3.ofField (point i)
   let weights := Keccak.Gkr.cubeWeights (fun i : Fin lanes => coordinates[i])
-  fun column => WordExt3.toField (∑ i : Fin (2^lanes),
+  fun column => WordExt3.toField (sumWords fun i : Fin (2^lanes) =>
     sparseProduct weights[i] (WordExt3.ofField (word column (mask lanes i))))
 /-- Word accumulation checks exactly the sampled-column multilinear extension. -/
 theorem foldWordEvaluated_eq {lanes columns : Nat} (word : Whir.Word E lanes columns)
     (point : Fin lanes → E) : foldWordEvaluated word point = Whir.foldWord word point := by
   funext column
   unfold foldWordEvaluated Whir.foldWord Whir.mle
+  rw [sumWords_eq]
   change WordExt3.ringEquiv _ = _
   rw [map_sum]
   trans ∑ i : Fin (2^lanes), Whir.eqWeight point (mask lanes i) * word column (mask lanes i)
@@ -380,7 +418,7 @@ theorem baseProduct_eq (a : WordExt3) (b : Word) : baseProduct a b = WordExt3.mu
     (point : Fin lanes → E) : Fin columns → E :=
   let coordinates := Vector.ofFn fun i : Fin lanes => WordExt3.ofField (point i)
   let weights := LeanVmSecurity.Keccak.Gkr.cubeWeights (fun i : Fin lanes => coordinates[i])
-  fun column => WordExt3.toField (∑ i : Fin (2^lanes),
+  fun column => WordExt3.toField (sumWords fun i : Fin (2^lanes) =>
     baseProduct weights[i] (Word.ofField (word column (mask lanes i))))
 /-- Direct base folding equals scalar extension followed by the protocol fold. -/
 theorem foldBaseWordEvaluated_eq {lanes columns : Nat} (word : Whir.Word K lanes columns)
@@ -388,6 +426,7 @@ theorem foldBaseWordEvaluated_eq {lanes columns : Nat} (word : Whir.Word K lanes
     foldBaseWordEvaluated word point = Whir.foldWord (fun column row => ofK (word column row)) point := by
   funext column
   unfold foldBaseWordEvaluated Whir.foldWord Whir.mle
+  rw [sumWords_eq]
   change WordExt3.ringEquiv _ = _
   rw [map_sum]
   trans ∑ i : Fin (2^lanes), Whir.eqWeight point (mask lanes i) * ofK (word column (mask lanes i))

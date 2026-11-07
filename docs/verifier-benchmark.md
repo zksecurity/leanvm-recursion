@@ -1141,3 +1141,32 @@ Ring-switch targets prepare stage coefficients once, apply every additive Froben
 | Fibonacci / bad GKR root | 204,252,559 | 2,729,149 | 74.84× | 28.756 | 0.479 |
 
 The ring-target phase falls from about 26.3 million to 2.1 million instructions on each fixture. Honest whole-verifier instruction ratios are 5.10× / 5.41× Rust. Diagnostic load was `[15.326171875, 20.05908203125, 23.10791015625]` before SET and `[14.5791015625, 19.8251953125, 23.015625]` after Fibonacci; full-profile peak RSS was 76,592 / 85,416 KiB. Raw evidence is retained under `word-ring-target`. Byte-identity and malformed-proof regressions, the full test suite, axiom audit and ratcheted instruction gate pass.
+
+## Unboxed sampled WHIR accumulation
+
+Sampled base and extension columns accumulate directly into three UInt64 XOR registers. The exact finite-interval sum theorem connects the loop to the protocol fold; neither fold constructs a list or a boxed running accumulator.
+
+| Diagnostic phase | SET instructions | Fibonacci instructions | SET ms | Fibonacci ms |
+| --- | ---: | ---: | ---: | ---: |
+| parse | 92,269,692 | 95,266,348 | 9.729 | 9.930 |
+| replay-and-grinding | 80,355,125 | 106,249,208 | 8.518 | 10.408 |
+| opened-path | 7,816,044 | 7,967,436 | 0.882 | 0.896 |
+| merkle | 104,493,907 | 108,928,708 | 9.236 | 9.591 |
+| outer | 110,917,439 | 154,296,242 | 11.366 | 15.593 |
+| gkr | 160,015,894 | 160,047,256 | 14.249 | 14.354 |
+| claim-ring-weight | 13,556,813 | 14,471,414 | 1.512 | 1.666 |
+| claim-ring-target | 2,119,623 | 2,110,555 | 0.199 | 0.195 |
+| claim-physical | 11,415,914 | 11,852,216 | 1.201 | 1.276 |
+| claim-word | 236,513 | 301,408 | 0.062 | 0.074 |
+| whir | 148,015,363 | 149,993,491 | 15.376 | 16.011 |
+
+| Fixture / decision | Lean instructions | Rust instructions | Ratio | Lean ms | Rust ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| SET / honest | 738,211,799 | 146,983,022 | 5.02× | 72.106 | 11.917 |
+| SET / bad Merkle sibling | 736,004,904 | 124,644,848 | 5.90× | 71.669 | 9.507 |
+| SET / bad GKR root | 175,049,035 | 2,662,886 | 65.74× | 18.980 | 0.338 |
+| Fibonacci / honest | 817,684,840 | 153,471,585 | 5.33× | 79.572 | 12.456 |
+| Fibonacci / bad Merkle sibling | 815,927,140 | 130,989,936 | 6.23× | 79.135 | 9.859 |
+| Fibonacci / bad GKR root | 204,233,393 | 2,729,148 | 74.83× | 20.856 | 0.307 |
+
+WHIR falls by about 11.9 million instructions per fixture. Honest whole-verifier instruction ratios are 5.02× / 5.33× Rust. The detailed SET WHIR profile attributes 63.5 million instructions to folds and 49.5 million to terminal weight evaluation. Diagnostic load was `[10.02392578125, 14.953125, 20.3798828125]` before SET and `[9.78173828125, 14.82080078125, 20.3076171875]` after Fibonacci; full-profile peak RSS was 77,488 / 85,920 KiB. Raw evidence is retained under `unboxed-whir`. Byte-identity and malformed-proof regressions, the full test suite, axiom audit and ratcheted instruction gate pass.
