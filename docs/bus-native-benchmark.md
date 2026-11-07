@@ -656,3 +656,18 @@ The [single-worker comparison](../bench/bus-source-collection.json) retains comp
 | N=50,000 | Prove bus | 11,501,880,594 | 556,373,904 | 20.67× |
 | N=50,000 | Bus GKR | 7,554,462,353 | 279,533,847 | 27.03× |
 | N=50,000 | Prove constraints | 2,110,211,483 | 124,263,057 | 16.98× |
+
+## Three-map base-field folds and terminal composition
+
+CompStark `9f4f4ef7a088aeff7ce346c35b619d97daf58cbf` certifies the three coordinate maps as well as the six-map extension product. Prepared interpolation uses three maps while its input slope lies in the base field. The upstream native tests, axiom audit, Rust interpolation comparison and 79-phase instruction gate pass. The [single-worker bus comparison](../bench/bus-base-fold.json) retains three interleaved repetitions and complete SET/N=1,000/N=50,000 byte checks. The large constraint phase uses 0.24% fewer instructions than the shape-certified GKR report; the small constraint phase uses 0.40% more. These changes leave the five-times target unmet.
+
+| Workload | Span | Lean ms | Rust ms | Lean instructions | Rust instructions | Ratio |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| N=1,000 | Prove bus | 192.599 | 14.836 | 2,392,745,380 | 94,155,902 | 25.41× |
+| N=1,000 | Bus GKR | 140.849 | 7.274 | 1,780,998,340 | 50,668,896 | 35.15× |
+| N=1,000 | Prove constraints | 11.831 | 1.119 | 142,943,445 | 8,225,416 | 17.38× |
+| N=50,000 | Prove bus | 948.751 | 94.158 | 11,471,665,671 | 556,377,843 | 20.62× |
+| N=50,000 | Bus GKR | 589.775 | 40.589 | 7,555,914,277 | 279,580,971 | 27.03× |
+| N=50,000 | Prove constraints | 238.244 | 17.068 | 2,105,068,384 | 124,265,939 | 16.94× |
+
+`TableTerminalRefinement.eval_linear_mle` commutes every affine factor with its original logical-column extensions. `tableState_terminal_polynomial` and `tableRounds_terminal_summand` identify the complete late-join loop's final scalar with the retained table summand at the actual sampled point. `proveTables_terminal_check` proves that the actual transmitted terminal column values satisfy the verifier formula and all exported claims. `busOutput_terminal` composes the full GKR leaf claim and vanishing riders with logical boundary values. `execute_bus_table_terminal` combines these facts with successful capped native execution without assumed AIR constraints, bus-form degrees or sigma obligations. It assumes successful execution and both native proving calls. The retained bus output uses logical boundary values; exact native boundary-message traversal and parsing of the complete table stream are separate proof obligations.
