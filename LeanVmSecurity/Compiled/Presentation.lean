@@ -92,6 +92,28 @@ structure LeafLayout (Messages : Type) where
 def cubeIndex {n : ℕ} (row : Whir.Cube n) : ℕ :=
   ∑ i : Fin n, if row i then 2 ^ i.val else 0
 
+/-- Decode low-first Boolean coordinates by Horner accumulation. -/
+def cubeIndexHorner : {n : Nat} → Whir.Cube n → Nat
+  | 0, _ => 0
+  | n+1, row => (if row 0 then 1 else 0) + 2 * cubeIndexHorner (fun i : Fin n => row i.succ)
+/-- Structural Boolean decoding equals the power-weighted coordinate sum. -/
+theorem cubeIndexHorner_eq {n : Nat} (row : Whir.Cube n) : cubeIndexHorner row = cubeIndex row := by
+  induction n with
+  | zero => simp only [cubeIndexHorner.eq_1, cubeIndex, Fin.sum_univ_zero]
+  | succ n ih =>
+    rw [cubeIndexHorner.eq_2, ih]
+    unfold cubeIndex
+    rw [Fin.sum_univ_succ, Finset.mul_sum]
+    simp only [Fin.val_zero, Nat.pow_zero, Fin.val_succ, pow_succ]
+    congr 1
+    apply Finset.sum_congr rfl
+    intro i _
+    split_ifs <;> omega
+/-- Compiled leaf decoding traverses Boolean coordinates without materializing summands. -/
+@[csimp] theorem cubeIndex_horner : @cubeIndex = @cubeIndexHorner := by
+  funext n row
+  exact (cubeIndexHorner_eq row).symm
+
 /-- The initial base-field word uses reversed interleaving inside each full leaf. -/
 def baseLayout {n : ℕ} (schedule : Whir.Schedule K n) (liveRows : ℕ) : LeafLayout (Whir.oracleMessage K schedule) :=
   { height := match schedule with
