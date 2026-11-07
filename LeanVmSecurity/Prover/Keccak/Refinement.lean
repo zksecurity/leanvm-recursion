@@ -400,4 +400,43 @@ theorem eqTable_get_toField (point : Array W) (i : Nat) (hi : i < 2^point.size) 
     rfl
 
 
+/-- Checked natural-index specification of one position-map subset extension. -/
+def extendWeightByteSpec : Nat → USize → USize → UInt64 → UInt64 → UInt64 →
+    FixedWords (1600*6*256*3) → FixedWords (1600*6*256*3)
+  | 0, _, _, _, _, _, out => out
+  | n+1, source, target, c0, c1, c2, out =>
+    let offset := 3*n.toUSize
+    let out := writeUWord out (target+offset) (readUWord out (source+offset) ^^^ c0)
+    let out := writeUWord out (target+offset+1) (readUWord out (source+offset+1) ^^^ c1)
+    let out := writeUWord out (target+offset+2) (readUWord out (source+offset+2) ^^^ c2)
+    extendWeightByteSpec n source target c0 c1 c2 out
+/-- Machine-index subset extension equals the checked natural recursion. -/
+theorem extendWeightByte_eq (n source target : USize) (c0 c1 c2 : UInt64)
+    (out : FixedWords (1600*6*256*3))
+    (hs : source.toNat+3*n.toNat ≤ 7372800)
+    (ht : target.toNat+3*n.toNat ≤ 7372800) :
+    extendWeightByte n source target c0 c1 c2 out hs ht =
+      extendWeightByteSpec n.toNat source target c0 c1 c2 out := by
+  induction hcount : n.toNat generalizing n out with
+  | zero =>
+    have hn : n = 0 := USize.toNat_inj.mp hcount
+    subst n
+    rw [extendWeightByte]
+    simp only [dite_true, extendWeightByteSpec]
+  | succ k ih =>
+    have hn : n ≠ 0 := by intro h; subst n; simp only [USize.toNat_zero] at hcount; omega
+    have hn1 : (1 : USize) ≤ n := by
+      rw [USize.le_iff_toNat_le, USize.toNat_one, hcount]
+      omega
+    have hk : (n-1).toNat = k := by
+      rw [USize.toNat_sub_of_le _ _ hn1, USize.toNat_one, hcount]
+      omega
+    have he : n-1 = k.toUSize := by
+      rw [← hk, Nat.toUSize, USize.ofNat_toNat]
+    rw [extendWeightByte]
+    simp only [hn, dite_false]
+    rw [ih _ _ _ _ hk]
+    simp only [getUWord_eq_readUWord, setUWord_eq_writeUWord, he, add_zero,
+      extendWeightByteSpec]
+
 end LeanVmSecurity.Prover.Keccak

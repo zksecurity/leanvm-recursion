@@ -6,18 +6,18 @@ The measured phase is the entire production `Keccak reduction`: segment/lane sam
 
 | Fixture | Implementation | Threads | Median reduction seconds | Median user instructions | Median user cycles | Median peak RSS KiB |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| Active | Lean | 1 | 1.611662 | 6,453,049,402 | 3,649,883,162 | 219,172 |
-| Active | Rust | 1 | 0.055628 | 291,411,754 | 204,504,991 | 12,288 |
-| Active | Rust | 16 | 0.052013 | 314,945,979 | 465,891,753 | 12,288 |
-| Heavy | Lean | 1 | 3.513824 | 13,800,869,593 | 11,572,832,480 | 269,096 |
-| Heavy | Rust | 1 | 0.169884 | 796,302,285 | 655,464,769 | 20,880 |
-| Heavy | Rust | 16 | 0.085390 | 836,862,547 | 1,066,291,150 | 26,420 |
+| Active | Lean | 1 | 1.354633 | 5,941,461,574 | 3,982,673,708 | 219,308 |
+| Active | Rust | 1 | 0.060326 | 291,409,573 | 221,400,296 | 12,288 |
+| Active | Rust | 16 | 0.068120 | 318,488,972 | 508,170,859 | 12,544 |
+| Heavy | Lean | 1 | 6.384265 | 13,298,636,012 | 21,240,574,111 | 227,128 |
+| Heavy | Rust | 1 | 0.171597 | 796,304,318 | 660,596,011 | 20,880 |
+| Heavy | Rust | 16 | 0.141818 | 836,992,540 | 1,096,184,619 | 27,008 |
 
-Lean uses 22.14× and 17.33× the one-thread Rust instruction counts on active and heavy Keccak respectively. The instruction counts are 6.45 billion and 13.80 billion, compared with baseline phase totals of 37.58 billion and 138.46 billion. The 5× single-thread instruction target remains unmet. The wall-time ratios against Rust depend strongly on concurrent host load; these samples are loaded-host diagnostics, not a quiet-host release baseline.
+Lean uses 20.39× and 16.70× the one-thread Rust instruction counts on active and heavy Keccak respectively. The instruction counts are 5.94 billion and 13.30 billion, compared with baseline phase totals of 37.58 billion and 138.46 billion. The 5× single-thread instruction target remains unmet. The wall-time ratios against Rust depend strongly on concurrent host load; these samples are loaded-host diagnostics, not a quiet-host release baseline.
 
 Measurements use one warmup and three measured runs, interleaved by fixture and implementation under `/tmp/compstark-bench.lock`. Single-thread processes use CPU 5. `perf stat` is disabled during setup and controlled through FIFO acknowledgments immediately around the reduction; inherited `instructions:u` and `cycles:u` include Rust workers. Missing or multiplexed counters reject a run. Every measured Lean run checks all sliced witness layers, scalar bytes, batch claims, challenges and terminal openings; Rust output buffers are also compared byte for byte. Wall times come from each implementation's in-phase monotonic clock, not total subprocess elapsed time.
 
-The host is an AMD Ryzen 7 3700X (8 physical cores). One-minute loads ranged from 9.04 to 9.24. Lean is 4.35.0 (`eb6cafb7290e8bd5f2937522d8d804f58f02bafc`, release); Rust is `rustc 1.99.1 (58cf8f9c3 2026-10-13)`, built with `-C target-cpu=native`, thin LTO and one codegen unit. Rust's pinned source revision is `9d8bce818aa7c7e18e67026e522a9b1539d0a57d`. The external harness compiles the original production modules without modifying their arithmetic or tracked sources. Tracing has no subscriber during these component runs.
+The host is an AMD Ryzen 7 3700X (8 physical cores). One-minute loads ranged from 13.35 to 16.26. Lean is 4.35.0 (`eb6cafb7290e8bd5f2937522d8d804f58f02bafc`, release); Rust is `rustc 1.99.1 (58cf8f9c3 2026-10-13)`, built with `-C target-cpu=native`, thin LTO and one codegen unit. Rust's pinned source revision is `9d8bce818aa7c7e18e67026e522a9b1539d0a57d`. The external harness compiles the original production modules without modifying their arithmetic or tracked sources. Tracing has no subscriber during these component runs.
 
 The measured native modules are unchanged by the separate `Cofactor.lean` and `Completeness.lean` specification proofs, which are outside the measured executable’s imports.
 
@@ -72,3 +72,7 @@ The profiler also marks four subsets of the pack phase: position-map preparation
 | Ternary tensor | 699,428,835 | 2,797,288,047 |
 | Cofactor coefficients | 502,660,028 | 2,486,432,014 |
 | Shared-challenge folds | 263,714,920 | 727,362,977 |
+
+The [machine-index map-loop counters](keccak-gkr-phases-map-loop.json) record checked diagnostic runs with a `USize` subset counter and erased load/store bounds. `extendWeightByte_eq` proves the complete loop equal to its checked natural-coordinate recursion. Map preparation takes 2,251,607,099 active and 2,251,682,133 heavy instructions, 18.59% below the byte-map checkpoint. Diagnostic totals are 5,941,601,564 active and 13,298,827,981 heavy instructions (20.39× and 16.70× the preceding repeated Rust single-thread medians); these single diagnostic runs are distinct from the repeated comparison above. Both fixtures retain complete byte conformance.
+
+The [byte-pair repeated comparison](keccak-gkr-benchmark-rmfe.json) retains the checkpoint before machine-index map construction. The current repeated comparison reduces active instructions by 7.93% and heavy instructions by 3.64%. The fixed-buffer refinement lemmas identify machine reads and stores with CompPoly’s certified packed buffer operations, including exact zero-buffer contents and preservation of unselected coordinates.

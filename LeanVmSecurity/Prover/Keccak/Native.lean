@@ -412,16 +412,46 @@ def mixedEmbeddings (state : Array UInt64) (groups base : Nat) : FixedWords (81*
       (1600*lo).toUSize (1600*hi).toUSize (1600*q).toUSize (hi==81) 0 out
   return out
 
-/-- Extend one byte table by one basis bit, with scalar loop state and machine offsets. -/
-def extendWeightByte : Nat → USize → USize → UInt64 → UInt64 → UInt64 →
-    FixedWords (1600*6*256*3) → FixedWords (1600*6*256*3)
-  | 0, _, _, _, _, _, out => out
-  | n+1, source, target, c0, c1, c2, out =>
-    let offset := 3*n.toUSize
-    let out := writeUWord out (target+offset) (readUWord out (source+offset) ^^^ c0)
-    let out := writeUWord out (target+offset+1) (readUWord out (source+offset+1) ^^^ c1)
-    let out := writeUWord out (target+offset+2) (readUWord out (source+offset+2) ^^^ c2)
-    extendWeightByte n source target c0 c1 c2 out
+/-- A coordinate of a bounded three-word block is inside the position-map buffer. -/
+theorem weightBlockBound (base count k c : USize)
+    (hb : base.toNat+3*count.toNat ≤ 7372800) (hk : k.toNat < count.toNat)
+    (hc : c.toNat < 3) : base+3*k+c < (7372800 : USize) := by
+  have hs := USize.le_size
+  have h3 : (3 : USize).toNat = 3 := USize.toNat_ofNat_of_lt (lt_of_lt_of_le (by decide) USize.le_size)
+  have hn : (7372800 : USize).toNat = 7372800 := USize.toNat_ofNat_of_lt (lt_of_lt_of_le (by decide) USize.le_size)
+  simp only [USize.lt_iff_toNat_lt, USize.toNat_add, USize.toNat_mul, h3, hn]
+  change ((base.toNat+(3*k.toNat)%USize.size)%USize.size+c.toNat)%USize.size < 7372800
+  have hm := Nat.mod_le (3*k.toNat) USize.size
+  have ha := Nat.mod_le (base.toNat+(3*k.toNat)%USize.size) USize.size
+  have hz := Nat.mod_le ((base.toNat+(3*k.toNat)%USize.size)%USize.size+c.toNat) USize.size
+  omega
+
+/-- Extend one byte table with machine loop state and erased access bounds. -/
+def extendWeightByte (n source target : USize) (c0 c1 c2 : UInt64)
+    (out : FixedWords (1600*6*256*3))
+    (hs : source.toNat+3*n.toNat ≤ 7372800)
+    (ht : target.toNat+3*n.toNat ≤ 7372800) : FixedWords (1600*6*256*3) :=
+  if hn : n = 0 then out else
+    have hn1 : (1 : USize) ≤ n := by
+      rw [USize.le_iff_toNat_le, USize.toNat_one]
+      have : n.toNat ≠ 0 := by intro h; apply hn; exact USize.toNat_inj.mp h
+      omega
+    have hk : (n-1).toNat < n.toNat := by
+      rw [USize.toNat_sub_of_le _ _ hn1, USize.toNat_one]
+      have : 1 ≤ n.toNat := by simpa only [USize.le_iff_toNat_le, USize.toNat_one] using hn1
+      omega
+    let k := n-1
+    let p0 := weightBlockBound source n k 0 hs hk (usize_toNat_lt (by decide) (by decide))
+    let p1 := weightBlockBound source n k 1 hs hk (usize_toNat_lt (by decide) (by decide))
+    let p2 := weightBlockBound source n k 2 hs hk (usize_toNat_lt (by decide) (by decide))
+    let q0 := weightBlockBound target n k 0 ht hk (usize_toNat_lt (by decide) (by decide))
+    let q1 := weightBlockBound target n k 1 ht hk (usize_toNat_lt (by decide) (by decide))
+    let q2 := weightBlockBound target n k 2 ht hk (usize_toNat_lt (by decide) (by decide))
+    let out := setUWord out (target+3*k+0) q0 (getUWord out (source+3*k+0) p0 ^^^ c0)
+    let out := setUWord out (target+3*k+1) q1 (getUWord out (source+3*k+1) p1 ^^^ c1)
+    let out := setUWord out (target+3*k+2) q2 (getUWord out (source+3*k+2) p2 ^^^ c2)
+    extendWeightByte k source target c0 c1 c2 out (by dsimp [k]; omega) (by dsimp [k]; omega)
+termination_by n.toNat
 
 /-- Position-weighted powers formed with one shared prepared challenge. -/
 def successiveWeights (map : CompStark.Sumcheck.Prepared) : Nat → W → List W
@@ -448,16 +478,44 @@ theorem successiveWeights_eq (s a : W) (n : Nat) :
 def prepareWeightMaps (weights : Array W) (s : W) : FixedWords (1600*6*256*3) := Id.run do
   let challenge := CompStark.Sumcheck.prepare s
   let mut out := zeroWords (1600*6*256*3)
-  for j in [:1600] do
+  for hj : j in [:1600] do
     let basis := (successiveWeights challenge 48 weights[j]!).toArray
-    for byte in [:6] do
-      let mut width := 1
-      for bit in [:8] do
+    for hb : byte in [:6] do
+      for hbit : bit in [:8] do
         let value := basis[8*byte+bit]!
-        let source := (3*(1536*j+256*byte)).toUSize
-        out := extendWeightByte width source (source+(3*width).toUSize)
-          value.c0.val value.c1.val value.c2.val out
-        width := 2*width
+        let source : USize := (3*(1536*j+256*byte)).toUSize
+        let width : USize := (2^bit).toUSize
+        have hj : j < 1600 := hj.upper
+        have hb : byte < 6 := hb.upper
+        have hbit : bit < 8 := hbit.upper
+        have hw : 2^bit ≤ 128 := by
+          change 2^bit ≤ 2^7
+          exact Nat.pow_le_pow_right (by decide) (show bit ≤ 7 by omega)
+        have hsmall : 3*(1536*j+256*byte)+6*2^bit ≤ 7372800 := by omega
+        have hs : source.toNat+3*width.toNat ≤ 7372800 := by
+          dsimp [source, width]
+          rw [USize.toNat_ofNat_of_lt' (by have := USize.le_size; omega),
+            USize.toNat_ofNat_of_lt' (by have := USize.le_size; omega)]
+          omega
+        have ht : (source+3*width).toNat+3*width.toNat ≤ 7372800 := by
+          have hw' : width.toNat ≤ 128 := by
+            dsimp [width]
+            rw [USize.toNat_ofNat_of_lt' (by have := USize.le_size; omega)]
+            exact hw
+          have hsource : source.toNat+6*width.toNat ≤ 7372800 := by
+            dsimp [source, width]
+            rw [USize.toNat_ofNat_of_lt' (by have := USize.le_size; omega),
+              USize.toNat_ofNat_of_lt' (by have := USize.le_size; omega)]
+            exact hsmall
+          rw [USize.toNat_add, USize.toNat_mul]
+          have h3 : (3 : USize).toNat = 3 := USize.toNat_ofNat_of_lt (lt_of_lt_of_le (by decide) USize.le_size)
+          rw [h3]
+          change (source.toNat+(3*width.toNat)%USize.size)%USize.size+3*width.toNat ≤ 7372800
+          have hm := Nat.mod_le (3*width.toNat) USize.size
+          have ha := Nat.mod_le (source.toNat+(3*width.toNat)%USize.size) USize.size
+          omega
+        out := extendWeightByte width source (source+3*width)
+          value.c0.val value.c1.val value.c2.val out hs ht
   return out
 
 /-- A byte coordinate fits the prepared-map buffer on both machine widths. -/
