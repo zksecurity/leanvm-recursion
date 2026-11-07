@@ -1,0 +1,1202 @@
+[
+  {
+    "source_sha256": "a857d6010795bf0a7f5947abd955cd91c126efffcf07f0ab6e150ffc485dc43b",
+    "engine": "lean-native",
+    "threads": 1,
+    "fixture": "fibonacci",
+    "phase": "execute",
+    "repetition": 0,
+    "warmup": true,
+    "elapsed_ns": 7195805248,
+    "load_before": [
+      "6.43",
+      "6.99",
+      "7.36"
+    ],
+    "load_after": [
+      "6.39",
+      "6.97",
+      "7.36"
+    ],
+    "counters": {
+      "instructions:u": 69958616,
+      "cycles:u": 39490120
+    },
+    "output": "fibonacci: execute_ns=9818484 build_ns=3283064 steps=1035 words=327680"
+  },
+  {
+    "source_sha256": "a857d6010795bf0a7f5947abd955cd91c126efffcf07f0ab6e150ffc485dc43b",
+    "engine": "rust",
+    "threads": 1,
+    "fixture": "fibonacci",
+    "phase": "execute",
+    "repetition": 0,
+    "warmup": true,
+    "elapsed_ns": 55487855,
+    "load_before": [
+      "6.39",
+      "6.97",
+      "7.36"
+    ],
+    "load_after": [
+      "6.39",
+      "6.97",
+      "7.36"
+    ],
+    "counters": {
+      "instructions:u": 936482,
+      "cycles:u": 601356
+    },
+    "output": "fibonacci: cycles=1035 execute_ns=447943 build_ns=4730996 mu=19 lanes=40 committed_words=327680"
+  },
+  {
+    "source_sha256": "a857d6010795bf0a7f5947abd955cd91c126efffcf07f0ab6e150ffc485dc43b",
+    "engine": "rust",
+    "threads": 16,
+    "fixture": "fibonacci",
+    "phase": "execute",
+    "repetition": 0,
+    "warmup": true,
+    "elapsed_ns": 66352486,
+    "load_before": [
+      "6.39",
+      "6.97",
+      "7.36"
+    ],
+    "load_after": [
+      "6.39",
+      "6.97",
+      "7.36"
+    ],
+    "counters": {
+      "instructions:u": 1022402,
+      "cycles:u": 857578
+    },
+    "output": "fibonacci: cycles=1035 execute_ns=946807 build_ns=10959782 mu=19 lanes=40 committed_words=327680"
+  },
+  {
+    "source_sha256": "a857d6010795bf0a7f5947abd955cd91c126efffcf07f0ab6e150ffc485dc43b",
+    "engine": "lean-native",
+    "threads": 1,
+    "fixture": "fibonacci",
+    "phase": "build",
+    "repetition": 0,
+    "warmup": true,
+    "elapsed_ns": 6189748109,
+    "load_before": [
+      "6.39",
+      "6.97",
+      "7.36"
+    ],
+    "load_after": [
+      "6.18",
+      "6.90",
+      "7.33"
+    ],
+    "counters": {
+      "instructions:u": 21617901,
+      "cycles:u": 5143899
+    },
+    "output": "fibonacci: execute_ns=6691100 build_ns=2160246 steps=1035 words=327680"
+  },
+  {
+    "source_sha256": "a857d6010795bf0a7f5947abd955cd91c126efffcf07f0ab6e150ffc485dc43b",
+    "engine": "rust",
+    "threads": 1,
+    "fixture": "fibonacci",
+    "phase": "build",
+    "repetition": 0,
+    "warmup": true,
+    "elapsed_ns": 51483834,
+    "load_before": [
+      "6.18",
+      "6.90",
+      "7.33"
+    ],
+    "load_after": [
+      "6.18",
+      "6.90",
+      "7.33"
+    ],
+    "counters": {
+      "instructions:u": 7947652,
+      "cycles:u": 4729638
+    },
+    "output": "fibonacci: cycles=1035 execute_ns=372143 build_ns=3888459 mu=19 lanes=40 committed_words=327680"
+  },
+  {
+    "source_sha256": "a857d6010795bf0a7f5947abd955cd91c126efffcf07f0ab6e150ffc485dc43b",
+    "engine": "rust",
+    "threads": 16,
+    "fixture": "fibonacci",
+    "phase": "build",
+    "repetition": 0,
+    "warmup": true,
+    "elapsed_ns": 68676953,
+    "load_before": [
+      "6.18",
+      "6.90",
+      "7.33"
+    ],
+    "load_after": [
+      "6.18",
+      "6.90",
+      "7.33"
+    ],
+    "counters": {
+      "instructions:u": 16023741,
+      "cycles:u": 94313733
+    },
+    "output": "fibonacci: cycles=1035 execute_ns=1260830 build_ns=9557831 mu=19 lanes=40 committed_words=327680"
+  },
+  {
+    "source_sha256": "a857d6010795bf0a7f5947abd955cd91c126efffcf07f0ab6e150ffc485dc43b",
+    "engine": "lean-native",
+    "threads": 1,
+    "fixture": "fibonacci-50000",
+    "phase": "execute",
+    "repetition": 0,
+    "warmup": true,
+    "elapsed_ns": 5622654707,
+    "load_before": [
+      "6.18",
+      "6.90",
+      "7.33"
+    ],
+    "load_after": [
+      "6.24",
+      "6.91",
+      "7.33"
+    ],
+    "counters": {
+      "instructions:u": 207215579,
+      "cycles:u": 80970789
+    },
+    "output": "fibonacci-50000: execute_ns=25180658 build_ns=13329039 steps=51016 words=1310720"
+  },
+  {
+    "source_sha256": "a857d6010795bf0a7f5947abd955cd91c126efffcf07f0ab6e150ffc485dc43b",
+    "engine": "rust",
+    "threads": 1,
+    "fixture": "fibonacci-50000",
+    "phase": "execute",
+    "repetition": 0,
+    "warmup": true,
+    "elapsed_ns": 165436534,
+    "load_before": [
+      "6.24",
+      "6.91",
+      "7.33"
+    ],
+    "load_after": [
+      "6.24",
+      "6.91",
+      "7.33"
+    ],
+    "counters": {
+      "instructions:u": 17317168,
+      "cycles:u": 5826318
+    },
+    "output": "fibonacci-50000: cycles=51016 execute_ns=3465106 build_ns=9480351 mu=21 lanes=40 committed_words=1310720"
+  },
+  {
+    "source_sha256": "a857d6010795bf0a7f5947abd955cd91c126efffcf07f0ab6e150ffc485dc43b",
+    "engine": "rust",
+    "threads": 16,
+    "fixture": "fibonacci-50000",
+    "phase": "execute",
+    "repetition": 0,
+    "warmup": true,
+    "elapsed_ns": 205442133,
+    "load_before": [
+      "6.24",
+      "6.91",
+      "7.33"
+    ],
+    "load_after": [
+      "6.24",
+      "6.91",
+      "7.33"
+    ],
+    "counters": {
+      "instructions:u": 17403129,
+      "cycles:u": 5896052
+    },
+    "output": "fibonacci-50000: cycles=51016 execute_ns=4072680 build_ns=10153466 mu=21 lanes=40 committed_words=1310720"
+  },
+  {
+    "source_sha256": "a857d6010795bf0a7f5947abd955cd91c126efffcf07f0ab6e150ffc485dc43b",
+    "engine": "lean-native",
+    "threads": 1,
+    "fixture": "fibonacci-50000",
+    "phase": "build",
+    "repetition": 0,
+    "warmup": true,
+    "elapsed_ns": 5525710329,
+    "load_before": [
+      "6.24",
+      "6.91",
+      "7.33"
+    ],
+    "load_after": [
+      "6.38",
+      "6.92",
+      "7.33"
+    ],
+    "counters": {
+      "instructions:u": 84677527,
+      "cycles:u": 29669032
+    },
+    "output": "fibonacci-50000: execute_ns=25424490 build_ns=14176746 steps=51016 words=1310720"
+  },
+  {
+    "source_sha256": "a857d6010795bf0a7f5947abd955cd91c126efffcf07f0ab6e150ffc485dc43b",
+    "engine": "rust",
+    "threads": 1,
+    "fixture": "fibonacci-50000",
+    "phase": "build",
+    "repetition": 0,
+    "warmup": true,
+    "elapsed_ns": 195633449,
+    "load_before": [
+      "6.38",
+      "6.92",
+      "7.33"
+    ],
+    "load_after": [
+      "6.38",
+      "6.92",
+      "7.33"
+    ],
+    "counters": {
+      "instructions:u": 30282489,
+      "cycles:u": 13342610
+    },
+    "output": "fibonacci-50000: cycles=51016 execute_ns=3254535 build_ns=9602981 mu=21 lanes=40 committed_words=1310720"
+  },
+  {
+    "source_sha256": "a857d6010795bf0a7f5947abd955cd91c126efffcf07f0ab6e150ffc485dc43b",
+    "engine": "rust",
+    "threads": 16,
+    "fixture": "fibonacci-50000",
+    "phase": "build",
+    "repetition": 0,
+    "warmup": true,
+    "elapsed_ns": 205278640,
+    "load_before": [
+      "6.38",
+      "6.92",
+      "7.33"
+    ],
+    "load_after": [
+      "6.38",
+      "6.92",
+      "7.33"
+    ],
+    "counters": {
+      "instructions:u": 47097159,
+      "cycles:u": 201641813
+    },
+    "output": "fibonacci-50000: cycles=51016 execute_ns=3841639 build_ns=18923491 mu=21 lanes=40 committed_words=1310720"
+  },
+  {
+    "source_sha256": "a857d6010795bf0a7f5947abd955cd91c126efffcf07f0ab6e150ffc485dc43b",
+    "engine": "lean-native",
+    "threads": 1,
+    "fixture": "fibonacci",
+    "phase": "execute",
+    "repetition": 1,
+    "warmup": false,
+    "elapsed_ns": 5557531113,
+    "load_before": [
+      "6.38",
+      "6.92",
+      "7.33"
+    ],
+    "load_after": [
+      "6.43",
+      "6.93",
+      "7.33"
+    ],
+    "counters": {
+      "instructions:u": 69958611,
+      "cycles:u": 26685372
+    },
+    "output": "fibonacci: execute_ns=6771570 build_ns=2180166 steps=1035 words=327680"
+  },
+  {
+    "source_sha256": "a857d6010795bf0a7f5947abd955cd91c126efffcf07f0ab6e150ffc485dc43b",
+    "engine": "rust",
+    "threads": 1,
+    "fixture": "fibonacci",
+    "phase": "execute",
+    "repetition": 1,
+    "warmup": false,
+    "elapsed_ns": 50024742,
+    "load_before": [
+      "6.43",
+      "6.93",
+      "7.33"
+    ],
+    "load_after": [
+      "6.43",
+      "6.93",
+      "7.33"
+    ],
+    "counters": {
+      "instructions:u": 936658,
+      "cycles:u": 496213
+    },
+    "output": "fibonacci: cycles=1035 execute_ns=363243 build_ns=3924440 mu=19 lanes=40 committed_words=327680"
+  },
+  {
+    "source_sha256": "a857d6010795bf0a7f5947abd955cd91c126efffcf07f0ab6e150ffc485dc43b",
+    "engine": "rust",
+    "threads": 16,
+    "fixture": "fibonacci",
+    "phase": "execute",
+    "repetition": 1,
+    "warmup": false,
+    "elapsed_ns": 63202021,
+    "load_before": [
+      "6.43",
+      "6.93",
+      "7.33"
+    ],
+    "load_after": [
+      "6.43",
+      "6.93",
+      "7.33"
+    ],
+    "counters": {
+      "instructions:u": 1021460,
+      "cycles:u": 944045
+    },
+    "output": "fibonacci: cycles=1035 execute_ns=1163658 build_ns=9502531 mu=19 lanes=40 committed_words=327680"
+  },
+  {
+    "source_sha256": "a857d6010795bf0a7f5947abd955cd91c126efffcf07f0ab6e150ffc485dc43b",
+    "engine": "lean-native",
+    "threads": 1,
+    "fixture": "fibonacci",
+    "phase": "build",
+    "repetition": 1,
+    "warmup": false,
+    "elapsed_ns": 5309359004,
+    "load_before": [
+      "6.43",
+      "6.93",
+      "7.33"
+    ],
+    "load_after": [
+      "6.48",
+      "6.93",
+      "7.33"
+    ],
+    "counters": {
+      "instructions:u": 21617901,
+      "cycles:u": 5198330
+    },
+    "output": "fibonacci: execute_ns=6775720 build_ns=2196026 steps=1035 words=327680"
+  },
+  {
+    "source_sha256": "a857d6010795bf0a7f5947abd955cd91c126efffcf07f0ab6e150ffc485dc43b",
+    "engine": "rust",
+    "threads": 1,
+    "fixture": "fibonacci",
+    "phase": "build",
+    "repetition": 1,
+    "warmup": false,
+    "elapsed_ns": 48604912,
+    "load_before": [
+      "6.48",
+      "6.93",
+      "7.33"
+    ],
+    "load_after": [
+      "6.48",
+      "6.93",
+      "7.33"
+    ],
+    "counters": {
+      "instructions:u": 7948448,
+      "cycles:u": 4475626
+    },
+    "output": "fibonacci: cycles=1035 execute_ns=375753 build_ns=3752788 mu=19 lanes=40 committed_words=327680"
+  },
+  {
+    "source_sha256": "a857d6010795bf0a7f5947abd955cd91c126efffcf07f0ab6e150ffc485dc43b",
+    "engine": "rust",
+    "threads": 16,
+    "fixture": "fibonacci",
+    "phase": "build",
+    "repetition": 1,
+    "warmup": false,
+    "elapsed_ns": 62219073,
+    "load_before": [
+      "6.48",
+      "6.93",
+      "7.33"
+    ],
+    "load_after": [
+      "6.48",
+      "6.93",
+      "7.33"
+    ],
+    "counters": {
+      "instructions:u": 13715665,
+      "cycles:u": 65796313
+    },
+    "output": "fibonacci: cycles=1035 execute_ns=897977 build_ns=4634624 mu=19 lanes=40 committed_words=327680"
+  },
+  {
+    "source_sha256": "a857d6010795bf0a7f5947abd955cd91c126efffcf07f0ab6e150ffc485dc43b",
+    "engine": "lean-native",
+    "threads": 1,
+    "fixture": "fibonacci-50000",
+    "phase": "execute",
+    "repetition": 1,
+    "warmup": false,
+    "elapsed_ns": 6069003047,
+    "load_before": [
+      "6.48",
+      "6.93",
+      "7.33"
+    ],
+    "load_after": [
+      "6.68",
+      "6.96",
+      "7.34"
+    ],
+    "counters": {
+      "instructions:u": 207215580,
+      "cycles:u": 81105825
+    },
+    "output": "fibonacci-50000: execute_ns=30439607 build_ns=71025928 steps=51016 words=1310720"
+  },
+  {
+    "source_sha256": "a857d6010795bf0a7f5947abd955cd91c126efffcf07f0ab6e150ffc485dc43b",
+    "engine": "rust",
+    "threads": 1,
+    "fixture": "fibonacci-50000",
+    "phase": "execute",
+    "repetition": 1,
+    "warmup": false,
+    "elapsed_ns": 182687749,
+    "load_before": [
+      "6.68",
+      "6.96",
+      "7.34"
+    ],
+    "load_after": [
+      "6.68",
+      "6.96",
+      "7.34"
+    ],
+    "counters": {
+      "instructions:u": 17316210,
+      "cycles:u": 5432592
+    },
+    "output": "fibonacci-50000: cycles=51016 execute_ns=3202013 build_ns=9271609 mu=21 lanes=40 committed_words=1310720"
+  },
+  {
+    "source_sha256": "a857d6010795bf0a7f5947abd955cd91c126efffcf07f0ab6e150ffc485dc43b",
+    "engine": "rust",
+    "threads": 16,
+    "fixture": "fibonacci-50000",
+    "phase": "execute",
+    "repetition": 1,
+    "warmup": false,
+    "elapsed_ns": 194309726,
+    "load_before": [
+      "6.68",
+      "6.96",
+      "7.34"
+    ],
+    "load_after": [
+      "6.68",
+      "6.96",
+      "7.34"
+    ],
+    "counters": {
+      "instructions:u": 17402314,
+      "cycles:u": 8509168
+    },
+    "output": "fibonacci-50000: cycles=51016 execute_ns=5172518 build_ns=9245059 mu=21 lanes=40 committed_words=1310720"
+  },
+  {
+    "source_sha256": "a857d6010795bf0a7f5947abd955cd91c126efffcf07f0ab6e150ffc485dc43b",
+    "engine": "lean-native",
+    "threads": 1,
+    "fixture": "fibonacci-50000",
+    "phase": "build",
+    "repetition": 1,
+    "warmup": false,
+    "elapsed_ns": 5963471385,
+    "load_before": [
+      "6.68",
+      "6.96",
+      "7.34"
+    ],
+    "load_after": [
+      "6.50",
+      "6.91",
+      "7.32"
+    ],
+    "counters": {
+      "instructions:u": 84677529,
+      "cycles:u": 34813176
+    },
+    "output": "fibonacci-50000: execute_ns=31648965 build_ns=20005979 steps=51016 words=1310720"
+  },
+  {
+    "source_sha256": "a857d6010795bf0a7f5947abd955cd91c126efffcf07f0ab6e150ffc485dc43b",
+    "engine": "rust",
+    "threads": 1,
+    "fixture": "fibonacci-50000",
+    "phase": "build",
+    "repetition": 1,
+    "warmup": false,
+    "elapsed_ns": 220959013,
+    "load_before": [
+      "6.50",
+      "6.91",
+      "7.32"
+    ],
+    "load_after": [
+      "6.50",
+      "6.91",
+      "7.32"
+    ],
+    "counters": {
+      "instructions:u": 30284478,
+      "cycles:u": 15701191
+    },
+    "output": "fibonacci-50000: cycles=51016 execute_ns=3928719 build_ns=10056585 mu=21 lanes=40 committed_words=1310720"
+  },
+  {
+    "source_sha256": "a857d6010795bf0a7f5947abd955cd91c126efffcf07f0ab6e150ffc485dc43b",
+    "engine": "rust",
+    "threads": 16,
+    "fixture": "fibonacci-50000",
+    "phase": "build",
+    "repetition": 1,
+    "warmup": false,
+    "elapsed_ns": 235045907,
+    "load_before": [
+      "6.50",
+      "6.91",
+      "7.32"
+    ],
+    "load_after": [
+      "6.50",
+      "6.91",
+      "7.32"
+    ],
+    "counters": {
+      "instructions:u": 45775696,
+      "cycles:u": 192584177
+    },
+    "output": "fibonacci-50000: cycles=51016 execute_ns=3946719 build_ns=18788869 mu=21 lanes=40 committed_words=1310720"
+  },
+  {
+    "source_sha256": "a857d6010795bf0a7f5947abd955cd91c126efffcf07f0ab6e150ffc485dc43b",
+    "engine": "lean-native",
+    "threads": 1,
+    "fixture": "fibonacci",
+    "phase": "execute",
+    "repetition": 2,
+    "warmup": false,
+    "elapsed_ns": 6404304631,
+    "load_before": [
+      "6.50",
+      "6.91",
+      "7.32"
+    ],
+    "load_after": [
+      "6.46",
+      "6.90",
+      "7.31"
+    ],
+    "counters": {
+      "instructions:u": 69958656,
+      "cycles:u": 27942788
+    },
+    "output": "fibonacci: execute_ns=7144823 build_ns=2214397 steps=1035 words=327680"
+  },
+  {
+    "source_sha256": "a857d6010795bf0a7f5947abd955cd91c126efffcf07f0ab6e150ffc485dc43b",
+    "engine": "rust",
+    "threads": 1,
+    "fixture": "fibonacci",
+    "phase": "execute",
+    "repetition": 2,
+    "warmup": false,
+    "elapsed_ns": 49223665,
+    "load_before": [
+      "6.46",
+      "6.90",
+      "7.31"
+    ],
+    "load_after": [
+      "6.46",
+      "6.90",
+      "7.31"
+    ],
+    "counters": {
+      "instructions:u": 936630,
+      "cycles:u": 497727
+    },
+    "output": "fibonacci: cycles=1035 execute_ns=367493 build_ns=3955990 mu=19 lanes=40 committed_words=327680"
+  },
+  {
+    "source_sha256": "a857d6010795bf0a7f5947abd955cd91c126efffcf07f0ab6e150ffc485dc43b",
+    "engine": "rust",
+    "threads": 16,
+    "fixture": "fibonacci",
+    "phase": "execute",
+    "repetition": 2,
+    "warmup": false,
+    "elapsed_ns": 66084471,
+    "load_before": [
+      "6.46",
+      "6.90",
+      "7.31"
+    ],
+    "load_after": [
+      "6.46",
+      "6.90",
+      "7.31"
+    ],
+    "counters": {
+      "instructions:u": 1021504,
+      "cycles:u": 1010648
+    },
+    "output": "fibonacci: cycles=1035 execute_ns=1109738 build_ns=8223331 mu=19 lanes=40 committed_words=327680"
+  },
+  {
+    "source_sha256": "a857d6010795bf0a7f5947abd955cd91c126efffcf07f0ab6e150ffc485dc43b",
+    "engine": "lean-native",
+    "threads": 1,
+    "fixture": "fibonacci",
+    "phase": "build",
+    "repetition": 2,
+    "warmup": false,
+    "elapsed_ns": 7232649509,
+    "load_before": [
+      "6.46",
+      "6.90",
+      "7.31"
+    ],
+    "load_after": [
+      "6.32",
+      "6.85",
+      "7.29"
+    ],
+    "counters": {
+      "instructions:u": 21617901,
+      "cycles:u": 5124326
+    },
+    "output": "fibonacci: execute_ns=6750420 build_ns=2221307 steps=1035 words=327680"
+  },
+  {
+    "source_sha256": "a857d6010795bf0a7f5947abd955cd91c126efffcf07f0ab6e150ffc485dc43b",
+    "engine": "rust",
+    "threads": 1,
+    "fixture": "fibonacci",
+    "phase": "build",
+    "repetition": 2,
+    "warmup": false,
+    "elapsed_ns": 52107277,
+    "load_before": [
+      "6.32",
+      "6.85",
+      "7.29"
+    ],
+    "load_after": [
+      "6.32",
+      "6.85",
+      "7.29"
+    ],
+    "counters": {
+      "instructions:u": 7949631,
+      "cycles:u": 4674230
+    },
+    "output": "fibonacci: cycles=1035 execute_ns=386073 build_ns=4441833 mu=19 lanes=40 committed_words=327680"
+  },
+  {
+    "source_sha256": "a857d6010795bf0a7f5947abd955cd91c126efffcf07f0ab6e150ffc485dc43b",
+    "engine": "rust",
+    "threads": 16,
+    "fixture": "fibonacci",
+    "phase": "build",
+    "repetition": 2,
+    "warmup": false,
+    "elapsed_ns": 65910959,
+    "load_before": [
+      "6.32",
+      "6.85",
+      "7.29"
+    ],
+    "load_after": [
+      "6.32",
+      "6.85",
+      "7.29"
+    ],
+    "counters": {
+      "instructions:u": 17585301,
+      "cycles:u": 114384159
+    },
+    "output": "fibonacci: cycles=1035 execute_ns=1191719 build_ns=12180640 mu=19 lanes=40 committed_words=327680"
+  },
+  {
+    "source_sha256": "a857d6010795bf0a7f5947abd955cd91c126efffcf07f0ab6e150ffc485dc43b",
+    "engine": "lean-native",
+    "threads": 1,
+    "fixture": "fibonacci-50000",
+    "phase": "execute",
+    "repetition": 2,
+    "warmup": false,
+    "elapsed_ns": 6795722660,
+    "load_before": [
+      "6.32",
+      "6.85",
+      "7.29"
+    ],
+    "load_after": [
+      "6.21",
+      "6.82",
+      "7.28"
+    ],
+    "counters": {
+      "instructions:u": 207215578,
+      "cycles:u": 83844000
+    },
+    "output": "fibonacci-50000: execute_ns=34495875 build_ns=19985119 steps=51016 words=1310720"
+  },
+  {
+    "source_sha256": "a857d6010795bf0a7f5947abd955cd91c126efffcf07f0ab6e150ffc485dc43b",
+    "engine": "rust",
+    "threads": 1,
+    "fixture": "fibonacci-50000",
+    "phase": "execute",
+    "repetition": 2,
+    "warmup": false,
+    "elapsed_ns": 195297567,
+    "load_before": [
+      "6.21",
+      "6.82",
+      "7.28"
+    ],
+    "load_after": [
+      "6.21",
+      "6.82",
+      "7.28"
+    ],
+    "counters": {
+      "instructions:u": 17317564,
+      "cycles:u": 5566397
+    },
+    "output": "fibonacci-50000: cycles=51016 execute_ns=3302625 build_ns=9533801 mu=21 lanes=40 committed_words=1310720"
+  },
+  {
+    "source_sha256": "a857d6010795bf0a7f5947abd955cd91c126efffcf07f0ab6e150ffc485dc43b",
+    "engine": "rust",
+    "threads": 16,
+    "fixture": "fibonacci-50000",
+    "phase": "execute",
+    "repetition": 2,
+    "warmup": false,
+    "elapsed_ns": 220339173,
+    "load_before": [
+      "6.21",
+      "6.82",
+      "7.28"
+    ],
+    "load_after": [
+      "6.21",
+      "6.82",
+      "7.28"
+    ],
+    "counters": {
+      "instructions:u": 17402644,
+      "cycles:u": 8975477
+    },
+    "output": "fibonacci-50000: cycles=51016 execute_ns=5115148 build_ns=16014689 mu=21 lanes=40 committed_words=1310720"
+  },
+  {
+    "source_sha256": "a857d6010795bf0a7f5947abd955cd91c126efffcf07f0ab6e150ffc485dc43b",
+    "engine": "lean-native",
+    "threads": 1,
+    "fixture": "fibonacci-50000",
+    "phase": "build",
+    "repetition": 2,
+    "warmup": false,
+    "elapsed_ns": 7442842221,
+    "load_before": [
+      "6.21",
+      "6.82",
+      "7.28"
+    ],
+    "load_after": [
+      "6.10",
+      "6.78",
+      "7.26"
+    ],
+    "counters": {
+      "instructions:u": 84677525,
+      "cycles:u": 29155634
+    },
+    "output": "fibonacci-50000: execute_ns=41929231 build_ns=85320582 steps=51016 words=1310720"
+  },
+  {
+    "source_sha256": "a857d6010795bf0a7f5947abd955cd91c126efffcf07f0ab6e150ffc485dc43b",
+    "engine": "rust",
+    "threads": 1,
+    "fixture": "fibonacci-50000",
+    "phase": "build",
+    "repetition": 2,
+    "warmup": false,
+    "elapsed_ns": 196648246,
+    "load_before": [
+      "6.10",
+      "6.78",
+      "7.26"
+    ],
+    "load_after": [
+      "6.10",
+      "6.78",
+      "7.26"
+    ],
+    "counters": {
+      "instructions:u": 30287614,
+      "cycles:u": 13848659
+    },
+    "output": "fibonacci-50000: cycles=51016 execute_ns=3204693 build_ns=10316137 mu=21 lanes=40 committed_words=1310720"
+  },
+  {
+    "source_sha256": "a857d6010795bf0a7f5947abd955cd91c126efffcf07f0ab6e150ffc485dc43b",
+    "engine": "rust",
+    "threads": 16,
+    "fixture": "fibonacci-50000",
+    "phase": "build",
+    "repetition": 2,
+    "warmup": false,
+    "elapsed_ns": 213913475,
+    "load_before": [
+      "6.10",
+      "6.78",
+      "7.26"
+    ],
+    "load_after": [
+      "6.10",
+      "6.78",
+      "7.26"
+    ],
+    "counters": {
+      "instructions:u": 47019573,
+      "cycles:u": 199979304
+    },
+    "output": "fibonacci-50000: cycles=51016 execute_ns=3978359 build_ns=15215323 mu=21 lanes=40 committed_words=1310720"
+  },
+  {
+    "source_sha256": "a857d6010795bf0a7f5947abd955cd91c126efffcf07f0ab6e150ffc485dc43b",
+    "engine": "lean-native",
+    "threads": 1,
+    "fixture": "fibonacci",
+    "phase": "execute",
+    "repetition": 3,
+    "warmup": false,
+    "elapsed_ns": 6880442453,
+    "load_before": [
+      "6.10",
+      "6.78",
+      "7.26"
+    ],
+    "load_after": [
+      "6.01",
+      "6.75",
+      "7.25"
+    ],
+    "counters": {
+      "instructions:u": 69958613,
+      "cycles:u": 28005301
+    },
+    "output": "fibonacci: execute_ns=7161543 build_ns=2157646 steps=1035 words=327680"
+  },
+  {
+    "source_sha256": "a857d6010795bf0a7f5947abd955cd91c126efffcf07f0ab6e150ffc485dc43b",
+    "engine": "rust",
+    "threads": 1,
+    "fixture": "fibonacci",
+    "phase": "execute",
+    "repetition": 3,
+    "warmup": false,
+    "elapsed_ns": 51832994,
+    "load_before": [
+      "6.01",
+      "6.75",
+      "7.25"
+    ],
+    "load_after": [
+      "6.01",
+      "6.75",
+      "7.25"
+    ],
+    "counters": {
+      "instructions:u": 936889,
+      "cycles:u": 559438
+    },
+    "output": "fibonacci: cycles=1035 execute_ns=411293 build_ns=4036110 mu=19 lanes=40 committed_words=327680"
+  },
+  {
+    "source_sha256": "a857d6010795bf0a7f5947abd955cd91c126efffcf07f0ab6e150ffc485dc43b",
+    "engine": "rust",
+    "threads": 16,
+    "fixture": "fibonacci",
+    "phase": "execute",
+    "repetition": 3,
+    "warmup": false,
+    "elapsed_ns": 62531572,
+    "load_before": [
+      "6.01",
+      "6.75",
+      "7.25"
+    ],
+    "load_after": [
+      "6.01",
+      "6.75",
+      "7.25"
+    ],
+    "counters": {
+      "instructions:u": 1021864,
+      "cycles:u": 899548
+    },
+    "output": "fibonacci: cycles=1035 execute_ns=981737 build_ns=9889513 mu=19 lanes=40 committed_words=327680"
+  },
+  {
+    "source_sha256": "a857d6010795bf0a7f5947abd955cd91c126efffcf07f0ab6e150ffc485dc43b",
+    "engine": "lean-native",
+    "threads": 1,
+    "fixture": "fibonacci",
+    "phase": "build",
+    "repetition": 3,
+    "warmup": false,
+    "elapsed_ns": 5753187316,
+    "load_before": [
+      "6.01",
+      "6.75",
+      "7.25"
+    ],
+    "load_after": [
+      "6.09",
+      "6.75",
+      "7.25"
+    ],
+    "counters": {
+      "instructions:u": 21617901,
+      "cycles:u": 5311947
+    },
+    "output": "fibonacci: execute_ns=7033552 build_ns=2189097 steps=1035 words=327680"
+  },
+  {
+    "source_sha256": "a857d6010795bf0a7f5947abd955cd91c126efffcf07f0ab6e150ffc485dc43b",
+    "engine": "rust",
+    "threads": 1,
+    "fixture": "fibonacci",
+    "phase": "build",
+    "repetition": 3,
+    "warmup": false,
+    "elapsed_ns": 51246749,
+    "load_before": [
+      "6.09",
+      "6.75",
+      "7.25"
+    ],
+    "load_after": [
+      "6.09",
+      "6.75",
+      "7.25"
+    ],
+    "counters": {
+      "instructions:u": 7947127,
+      "cycles:u": 4897516
+    },
+    "output": "fibonacci: cycles=1035 execute_ns=379922 build_ns=4021830 mu=19 lanes=40 committed_words=327680"
+  },
+  {
+    "source_sha256": "a857d6010795bf0a7f5947abd955cd91c126efffcf07f0ab6e150ffc485dc43b",
+    "engine": "rust",
+    "threads": 16,
+    "fixture": "fibonacci",
+    "phase": "build",
+    "repetition": 3,
+    "warmup": false,
+    "elapsed_ns": 69170111,
+    "load_before": [
+      "6.09",
+      "6.75",
+      "7.25"
+    ],
+    "load_after": [
+      "6.09",
+      "6.75",
+      "7.25"
+    ],
+    "counters": {
+      "instructions:u": 16593045,
+      "cycles:u": 105768444
+    },
+    "output": "fibonacci: cycles=1035 execute_ns=998777 build_ns=11211963 mu=19 lanes=40 committed_words=327680"
+  },
+  {
+    "source_sha256": "a857d6010795bf0a7f5947abd955cd91c126efffcf07f0ab6e150ffc485dc43b",
+    "engine": "lean-native",
+    "threads": 1,
+    "fixture": "fibonacci-50000",
+    "phase": "execute",
+    "repetition": 3,
+    "warmup": false,
+    "elapsed_ns": 5787045016,
+    "load_before": [
+      "6.09",
+      "6.75",
+      "7.25"
+    ],
+    "load_after": [
+      "6.00",
+      "6.72",
+      "7.23"
+    ],
+    "counters": {
+      "instructions:u": 207215579,
+      "cycles:u": 84641930
+    },
+    "output": "fibonacci-50000: execute_ns=110656698 build_ns=17460609 steps=51016 words=1310720"
+  },
+  {
+    "source_sha256": "a857d6010795bf0a7f5947abd955cd91c126efffcf07f0ab6e150ffc485dc43b",
+    "engine": "rust",
+    "threads": 1,
+    "fixture": "fibonacci-50000",
+    "phase": "execute",
+    "repetition": 3,
+    "warmup": false,
+    "elapsed_ns": 191347164,
+    "load_before": [
+      "6.00",
+      "6.72",
+      "7.23"
+    ],
+    "load_after": [
+      "6.00",
+      "6.72",
+      "7.23"
+    ],
+    "counters": {
+      "instructions:u": 17315890,
+      "cycles:u": 5523810
+    },
+    "output": "fibonacci-50000: cycles=51016 execute_ns=3272274 build_ns=9458590 mu=21 lanes=40 committed_words=1310720"
+  },
+  {
+    "source_sha256": "a857d6010795bf0a7f5947abd955cd91c126efffcf07f0ab6e150ffc485dc43b",
+    "engine": "rust",
+    "threads": 16,
+    "fixture": "fibonacci-50000",
+    "phase": "execute",
+    "repetition": 3,
+    "warmup": false,
+    "elapsed_ns": 186864281,
+    "load_before": [
+      "6.00",
+      "6.72",
+      "7.23"
+    ],
+    "load_after": [
+      "6.00",
+      "6.72",
+      "7.23"
+    ],
+    "counters": {
+      "instructions:u": 17402399,
+      "cycles:u": 5704227
+    },
+    "output": "fibonacci-50000: cycles=51016 execute_ns=3941429 build_ns=8804425 mu=21 lanes=40 committed_words=1310720"
+  },
+  {
+    "source_sha256": "a857d6010795bf0a7f5947abd955cd91c126efffcf07f0ab6e150ffc485dc43b",
+    "engine": "lean-native",
+    "threads": 1,
+    "fixture": "fibonacci-50000",
+    "phase": "build",
+    "repetition": 3,
+    "warmup": false,
+    "elapsed_ns": 6509966372,
+    "load_before": [
+      "6.00",
+      "6.72",
+      "7.23"
+    ],
+    "load_after": [
+      "6.00",
+      "6.70",
+      "7.22"
+    ],
+    "counters": {
+      "instructions:u": 84677525,
+      "cycles:u": 29841677
+    },
+    "output": "fibonacci-50000: execute_ns=35106479 build_ns=38556435 steps=51016 words=1310720"
+  },
+  {
+    "source_sha256": "a857d6010795bf0a7f5947abd955cd91c126efffcf07f0ab6e150ffc485dc43b",
+    "engine": "rust",
+    "threads": 1,
+    "fixture": "fibonacci-50000",
+    "phase": "build",
+    "repetition": 3,
+    "warmup": false,
+    "elapsed_ns": 248655076,
+    "load_before": [
+      "6.00",
+      "6.70",
+      "7.22"
+    ],
+    "load_after": [
+      "6.00",
+      "6.70",
+      "7.22"
+    ],
+    "counters": {
+      "instructions:u": 30288747,
+      "cycles:u": 22700466
+    },
+    "output": "fibonacci-50000: cycles=51016 execute_ns=4378283 build_ns=12653683 mu=21 lanes=40 committed_words=1310720"
+  },
+  {
+    "source_sha256": "a857d6010795bf0a7f5947abd955cd91c126efffcf07f0ab6e150ffc485dc43b",
+    "engine": "rust",
+    "threads": 16,
+    "fixture": "fibonacci-50000",
+    "phase": "build",
+    "repetition": 3,
+    "warmup": false,
+    "elapsed_ns": 193175486,
+    "load_before": [
+      "6.00",
+      "6.70",
+      "7.22"
+    ],
+    "load_after": [
+      "6.00",
+      "6.70",
+      "7.22"
+    ],
+    "counters": {
+      "instructions:u": 45609884,
+      "cycles:u": 184768889
+    },
+    "output": "fibonacci-50000: cycles=51016 execute_ns=3656067 build_ns=14141405 mu=21 lanes=40 committed_words=1310720"
+  }
+]

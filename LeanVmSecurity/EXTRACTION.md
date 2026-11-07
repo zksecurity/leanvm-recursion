@@ -252,3 +252,27 @@ New recovery, caching, integer-radius, coverage, and extractor-identification th
 At leanvm-security `f33f26a`, with ArkLib `14ea6fcb`, VCVio `c6dd01ec`, and CompPoly `42eceff`, the full `lake build` (4,571 jobs, 143.73 s), `lake test` (4,588 jobs, 674.85 s), and explicit `LeanVmSecurityTests.Axioms` audit (4,572 jobs, 5.95 s) pass with zero warnings. `lake build LeanVmExtraction`, including its wire regression dependency, also passes (9,092 jobs). These are incremental build/validation wall times, separate from the native extraction run; validation overlaps extraction on a shared server. The extraction, recovery, indexed lookup, cache, parallel row collection, and word-carrier conversion data definitions contain no `sorry`, `native_decide`, choice, or classical decision. `Semantics.gLog?` retains choice only in the reference memory-address specification; the executable address dictionary refines it. The target specialization’s `targetKnowledgeBound` and `targetKnowledgeBoundWith` are analysis-only noncomputable probability bundles; the compiled driver uses the separate ordinary family. Compiling the concrete executable checks that its data-producing dependency closure is computable.
 
 All 16 files in the regenerated Rust fixture bundle match their manifest lengths and SHA-256 digests. The pinned Rust harness verifies the honest proof and rejects its named corruptions. Lean’s pinned XMSS and SPHINCS known answers and their signature/claim corruptions pass; the recovery tests cover disconnected closed walks, fuel exhaustion, repeated endpoints with distinct occurrences, and indexed address hits and misses. The compiled driver also exercises retained outer terminal transports and the complete outer backward extractor on a nonzero constant table over the production path before decoding.
+
+
+### Native fixture measurement
+
+The compiled SET fixture at leanvm-security `f33f26a`, with ArkLib `14ea6fcb`, VCVio `c6dd01ec`, and CompPoly `42eceff`, completes with `all comparisons passed`. This is an eight-thread run on the shared server under the 12 GiB scope, launched through GDB; its internal wall clock includes a brief debugger backtrace during verification and concurrent library validation. Build time and debugger prompt idle time are excluded. The 381 scalar decodes each return one candidate, all 23 interleaving filters accept one candidate, and all 142 retained opening claims match the recovered stack.
+
+| Phase | Wall time (ms) |
+| --- | ---: |
+| Retained outer carrier and backward-map regression | 104,777 |
+| Parse | 70 |
+| Honest Merkle dictionary | 5,211 |
+| Compiled extractor: Merkle, GS, and backward maps | 2,695,194 |
+| Full physical stack and source comparison | 1,976 |
+| Retained opening claims | 481,641 |
+| Honest byte verifier | 606,230 |
+| Malformed proof rejection | 669,065 |
+| Stack interpretation | 179,281 |
+| `recoverExecution` | 1 |
+| Execution and publication comparison | 5,119 |
+| Total, including output hashing | 4,749,945 |
+
+Peak resident memory is 493,200 KiB (481.6 MiB). The recovered execution has one step, two ordered register states, occurrence `(opcode 2, row 0)`, SET output 7, and four zero public-input limbs. Keccak-256 over the recovered stack, memory, ordered states, and publication is `9921c5e81abd883c9d255de43016568a3f33baf044463d60cbc12d9c9c8d3d23`.
+
+The 79m 10s total exceeds the initial 1–10 minute engineering target. Extraction accounts for 44m 55s; explicit claim comparison takes 8m 2s, the two byte-verifier checks together take 21m 15s, and stack interpretation takes 2m 59s. Execution recovery itself takes 1 ms. These phase measurements establish the remaining performance cost without weakening the decoder coverage, runtime-extractor identification, or source comparisons.

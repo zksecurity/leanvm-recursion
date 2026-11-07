@@ -16,6 +16,10 @@ public import LeanVmSecurityTests.Wire
 public import LeanVmSecurityTests.Signatures
 public import LeanVmSecurityTests.Pcs
 public import LeanVmSecurityTests.Recovery
+
+public import LeanVmSecurityTests.Witness
+public import LeanVmSecurityTests.FastWitness
+public import LeanVmSecurityTests.Completeness
 meta import LeanVmSecurity
 
 /-!

@@ -219,10 +219,6 @@ def column {prog : Program} (q : Stack prog) (l : Layout) (t : Fin 6) (c : ℕ)
     (z : List E) : E :=
   mle (l.height t) (fun i ↦ ofK (((q.rows t)[i]?.getD #[])[c]?.getD 0)) z
 
-/-- Clean variable numbers routed to the physical specification column order. -/
-def physicalColumn (t : Fin 6) (i : ℕ) : ℕ :=
-  if t.val = 4 then jumpCircuitColumn i else i
-
 /-- Number of transmitted table evaluations, excluding Keccak's committed middle lanes. -/
 def tableValueWidth (t : Fin 6) : ℕ :=
   if t.val = 5 then 90 else opcodeWidth (tableOpcode t)
@@ -319,7 +315,7 @@ theorem tableValueColumn_injective (t : Fin 6) : Function.Injective (tableValueC
 
 /-- An expression uses only columns transmitted by the table phase. -/
 def transmittedExpression (t : Fin 6) : Expression K → Prop
-  | .var v => tableValueUsed t (physicalColumn t v.index)
+  | .var v => tableValueUsed t v.index
   | .const _ => True
   | .add a b | .mul a b => transmittedExpression t a ∧ transmittedExpression t b
 
@@ -335,7 +331,7 @@ instance instDecidableTransmittedExpression (t : Fin 6) (e : Expression K) : Dec
 
 /-- Extend a Clean expression to an extension-field polynomial in physical columns. -/
 def rowPolynomial (t : Fin 6) : Expression K → MvPolynomial ℕ E
-  | .var v => .X (physicalColumn t v.index)
+  | .var v => .X v.index
   | .const c => .C (ofK c)
   | .add a b => rowPolynomial t a + rowPolynomial t b
   | .mul a b => rowPolynomial t a * rowPolynomial t b
@@ -362,7 +358,7 @@ theorem rowPolynomial_substitute_degreeOf {σ : Type} (t : Fin 6) (e : Expressio
     (p : ℕ → MvPolynomial σ E) (j : σ) (hp : ∀ c, (p c).degreeOf j ≤ 1) :
     (MvPolynomial.bind₁ p (rowPolynomial t e)).degreeOf j ≤ e.degreeBound := by
   induction e with
-  | var v => simpa only [rowPolynomial, MvPolynomial.bind₁_X_right, Expression.degreeBound] using hp (physicalColumn t v.index)
+  | var v => simpa only [rowPolynomial, MvPolynomial.bind₁_X_right, Expression.degreeBound] using hp v.index
   | const c => simp only [rowPolynomial, MvPolynomial.bind₁_C_right, MvPolynomial.degreeOf_C, Expression.degreeBound, le_refl]
   | add a b ha hb =>
     simpa only [rowPolynomial, map_add, Expression.degreeBound] using
@@ -418,7 +414,7 @@ section
 
 /-- Evaluate an AIR expression directly in the supplied extension-field columns. -/
 def rowEval (t : Fin 6) (v : ℕ → E) : Expression K → E
-  | .var x => v (physicalColumn t x.index)
+  | .var x => v x.index
   | .const c => ofK c
   | .add a b => rowEval t v a + rowEval t v b
   | .mul a b => rowEval t v a * rowEval t v b
@@ -604,7 +600,7 @@ def countColumns (t : Fin 6) : List ℕ :=
   if t.val = 0 ∨ t.val = 1 then [11, 12, 13, 14]
   else if t.val = 2 then [6, 7]
   else if t.val = 3 then [11, 12, 13, 14]
-  else if t.val = 4 then [10, 11, 12, 13]
+  else if t.val = 4 then [8, 9, 10, 11]
   else List.range 27 |>.map (· + 13)
 
 /-- A source block in one of the three product trees. -/

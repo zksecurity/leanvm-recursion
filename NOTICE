@@ -90,3 +90,10 @@ LeanVmSecurity/Pcs/Verifier.lean adapt ArkLib/ProofSystem/Whir/Protocol.lean
 from ArkLib revision 14ea6fcb3e725af9f2bdb8deda3ec7b0e97d760e, under
 Apache License 2.0. Copyright (c) 2026 ArkLib Contributors.
 Author: Gregor Mitscha-Baude.
+
+The executable VM memory, row construction and physical stacking under
+LeanVmSecurity/Prover, and tests/rust/witness-fixture.rs, follow
+leanEthereum/leanMultisig revision
+9d8bce818aa7c7e18e67026e522a9b1539d0a57d,
+crates/leanvm_core/src/cpu/{execute,layout}.rs, crates/leanvm_core/src/witness.rs,
+and bins/leanvm/src/fibonacci.rs, under Apache License 2.0.

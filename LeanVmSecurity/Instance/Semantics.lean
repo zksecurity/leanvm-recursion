@@ -92,7 +92,7 @@ theorem decoded_input (prog : Program) (w : Witness prog) (row : Array K) (lane 
   rw [elements_input] at equal
   rw [List.getElem?_eq_getElem (by rw [Vector.length_toList]; change 40 + lane.val < 115; omega),
     Option.getD_some, Vector.getElem_toList, Vector.getElem_mapRange] at equal
-  simpa only [Witness.environment, reduceCtorEq, ↓reduceIte, Environment.fromArray, Nat.zero_add] using equal
+  simpa only [Witness.environment, Environment.fromArray, Nat.zero_add] using equal
 
 /-- Flattening a Keccak row places its middle lanes at columns 65 through 89. -/
 theorem elements_middle (r : KeccakRow K) (lane : Fin 25) :
@@ -122,7 +122,7 @@ theorem decoded_middle (prog : Program) (w : Witness prog) (row : Array K) (lane
   rw [elements_middle] at equal
   rw [List.getElem?_eq_getElem (by rw [Vector.length_toList]; change 65 + lane.val < 115; omega),
     Option.getD_some, Vector.getElem_toList, Vector.getElem_mapRange] at equal
-  simpa only [Witness.environment, reduceCtorEq, ↓reduceIte, Environment.fromArray, Nat.zero_add] using equal
+  simpa only [Witness.environment, Environment.fromArray, Nat.zero_add] using equal
 
 /-- Flattening a Keccak row places its output lanes at columns 90 through 114. -/
 theorem elements_output (r : KeccakRow K) (lane : Fin 25) :
@@ -153,7 +153,7 @@ theorem decoded_output (prog : Program) (w : Witness prog) (row : Array K) (lane
   rw [elements_output] at equal
   rw [List.getElem?_eq_getElem (by rw [Vector.length_toList]; change 90 + lane.val < 115; omega),
     Option.getD_some, Vector.getElem_toList, Vector.getElem_mapRange] at equal
-  simpa only [Witness.environment, reduceCtorEq, ↓reduceIte, Environment.fromArray, Nat.zero_add] using equal
+  simpa only [Witness.environment, Environment.fromArray, Nat.zero_add] using equal
 
 /-- Decode one complete padded Keccak row into Clean's structured row type. -/
 def keccakRow (prog : Program) (layout : Layout) (q : Whir.Table K (stackVars prog layout))

@@ -24,5 +24,8 @@ public import LeanVmSecurity.Compiled.TargetExtraction
 public import LeanVmSecurity.Recursion.Soundness
 public import LeanVmSecurity.Wire.Recursion
 public import LeanVmSecurity.Application
+public import LeanVmSecurity.Prover.Interpretation
+public import LeanVmSecurity.Prover.MemoryModel
+public import LeanVmSecurity.Prover.WitnessCompleteness
 
 /-! Formal semantics and executable fixed-image checking for the binary-field, Keccak leanVM. -/

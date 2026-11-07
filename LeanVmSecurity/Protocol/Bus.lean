@@ -657,7 +657,7 @@ theorem memory_counts_of_columns {prog : Program} (w : Witness prog) (t : Fin 6)
       and_true,
       or_imp, forall_and, forall_eq]
   all_goals
-    simp only [Witness.environment, Environment.fromArray, reduceCtorEq, ↓reduceIte]
+    simp only [Witness.environment, Environment.fromArray]
     repeat' constructor
   all_goals
     apply hc
@@ -688,7 +688,7 @@ theorem bytecode_counts_of_columns {prog : Program} (w : Witness prog) (t : Fin 
       and_true,
       forall_eq]
   all_goals
-    simp only [Witness.environment, Environment.fromArray, reduceCtorEq, ↓reduceIte]
+    simp only [Witness.environment, Environment.fromArray]
   all_goals
     apply hc
     decide

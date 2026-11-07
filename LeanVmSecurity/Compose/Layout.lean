@@ -197,7 +197,7 @@ theorem rowPolynomial_eval {prog : Program} (witness : Witness prog) (table : Fi
   induction expression with
   | var v =>
       rw [rowPolynomial, MvPolynomial.eval_X]
-      change ofK (row[physicalColumn table v.index]?.getD 0) =
+      change ofK (row[v.index]?.getD 0) =
         ofK ((witness.environment (tableOpcode table) row).get v.index)
       fin_cases table <;> rfl
   | const value => exact MvPolynomial.eval_C _

@@ -58,21 +58,15 @@ structure Witness (prog : Program) where
   /-- Public bytecode finalize-count column. -/
   bytecodeFinalize : Fin (2 ^ prog.logSize) → K
 
-/-- The specification places JUMP's inverse and indicator before its four counts. Clean places those two local witnesses after the twelve input columns. -/
-def jumpCircuitColumn (j : ℕ) : ℕ :=
-  if j < 8 then j else if j < 12 then j + 2 else if j < 14 then j - 4 else j
-
-/-- The row environment uses one shared committed image and the specification's physical column order. JUMP's inverse/indicator are routed to Clean's local witness slots. -/
-def Witness.environment {prog : Program} (w : Witness prog) (op : Opcode)
+/-- Every table uses the production column order, with JUMP's local inverse and indicator following its twelve input columns. -/
+def Witness.environment {prog : Program} (w : Witness prog) (_op : Opcode)
     (row : Array K) : Environment K :=
-  if op = .jump then ⟨fun j ↦ row[jumpCircuitColumn j]?.getD 0, w.data⟩
-  else Environment.fromArray row w.data
+  Environment.fromArray row w.data
 
 /-- Every row environment refers to the witness's single committed prover data. -/
 @[simp] theorem Witness.environment_data {prog : Program} (w : Witness prog) (op : Opcode)
     (row : Array K) : (w.environment op row).data = w.data := by
-  unfold Witness.environment
-  split <;> rfl
+  rfl
 
 /-- All row-local constraints hold, without granting any lookup or state guarantee. -/
 def Witness.TableConstraints {prog : Program} (w : Witness prog) : Prop :=
