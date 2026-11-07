@@ -611,3 +611,7 @@ The [N=50,000 counter-marked replay](../bench/bus-profile-fivepoint.json) checks
 | table-openings | 384,077,648 | 1 |
 
 Per-round table-summand counters, from remaining coordinate 15 down to 0, are 343,639,467; 226,368,989; 113,188,971; 56,600,651; 28,304,322; 14,154,272; 7,082,211; 4,896,388; 4,501,348; 2,611,431; 1,754,804; 1,043,778; 532,920; 294,829; 175,754; and 94,052 instructions. Mark overhead is included; these diagnostic counts are separate from the three-repetition whole-phase table.
+
+## Retained source selectors
+
+`SourceRefinement.selector_refines` identifies the native selector accumulator with `Protocol.Bus.selectorWeight` for every depth, block height, offset and point, including defaulted point coordinates. The proof follows the actual native multiplication order and the block-offset bit decomposition. The full library build, tests and bus namespace axiom audit pass with warnings treated as errors. Executable kernels and the five-point measurement table are unchanged.
