@@ -11,6 +11,7 @@ public import LeanVmSecurityTests.ProverBus
 /-- Run the fixed small fixtures, or an explicitly named generated workload. -/
 def main (args : List String) : IO Unit := do
   LeanVmSecurityTests.ProverBus.negativeRegressions
+  LeanVmSecurityTests.ProverBus.identityRunRegressions
   LeanVmSecurityTests.ProverBus.packedColumnRegressions
   for name in (if args.isEmpty then ["set", "fibonacci"] else args) do
     if name != "fibonacci-50000" then LeanVmSecurityTests.ProverBus.gkrFixture name

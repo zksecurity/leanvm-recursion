@@ -127,3 +127,25 @@ The three-run gate records complete SET/Fibonacci induction at 270.660M/272.825M
 | Later messages and folds | 99.225 | 87.731 | 2.245 | 39.08× |
 
 The same caller-stack exclusions remove initial lanes, the extra dense regression, and OOD messages. The three-run phase gate records SET/Fibonacci later folds at 26.825M/30.837M, against native Rust's 1.136M/1.136M. The capture records the exact shared source hash; the preparation-hoisting implementation is committed in CompStark `20b065d3f80a50fea7eb98e540347965212691e9`.
+
+## Bus identity runs and packed closures
+
+[The Bus function capture](rounds-bus-functions.json) measures certified half-open identity intervals, eager coarsening across each layer's restrictions, and transposed eight-lane message/fold closures. Interval lookup uses a binary search over the retained pair-run array. All identity children are omitted before source loads. `Scalar8` holds three consecutive eight-word coefficient planes in one object with 24 native word fields; its fixed loader is inlined. Complete message vectors, packed fold bytes, round states and transcripts have kernel-checked equality theorems.
+
+| Function | Lean M | Rust native M | Lean / Rust |
+| --- | ---: | ---: | ---: |
+| Complete Bus GKR | 4,019.453 | 95.317 | 42.17× |
+| Message accumulation | 2,291.771 | 91.254 | 25.11× |
+| Message plus child restrictions | 2,927.410 | 91.254 | 32.08× |
+
+The Rust closure denominator combines its scalar message and fused fold/message closures. It includes restriction work, making the message-only row a conservative comparison. Lean's standalone restriction subset is 635.640M; inclusive round-state work is 3,233.035M. Complete GKR increases from the 3,099.849M function baseline by 29.67%. The packed layout does not meet the ≤5× target under the pinned field kernel; this measurement is not a Lean limitation claim.
+
+Boundary regressions cover empty and partial blocks, long interior identity intervals, alternating singleton runs, exact run-index classification, and zero/unit/general restriction challenges. Both complete SET/Fibonacci proofs remain byte-identical to native Rust and certified-accepted. The complete-proof gate includes separate `bus` and `constraints` spans for each fixture.
+
+[The three-run phase capture](rounds-bus-phases.json) independently checks the generated Fibonacci N=50,000 transcript in each engine. Counts are millions of user instructions; medians use one worker on CPU 5. GKR is included in the full Bus span. The before figures come from [the packed-word baseline](../bench/bus-word-table.json).
+
+| N=50,000 phase | Lean before M | Lean packed M | Rust native M | Packed / Rust | Change |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Full Bus | 10,463.916 | 12,758.988 | 556.380 | 22.93× | +21.93% |
+| Product-tree GKR | 6,826.148 | 9,122.579 | 279.539 | 32.63× | +33.64% |
+| Table constraints (unchanged) | 1,963.328 | 1,963.274 | 124.258 | 15.80× | -0.00% |

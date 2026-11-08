@@ -27,7 +27,7 @@ def main (args : List String) : IO Unit := do
       | "pcs-fibonacci" => pure "fibonacci"
       | _ => throw (IO.userError "expected pcs-set or pcs-fibonacci")
     LeanVmSecurityTests.ProverStages.checkM name fun current start => do
-      if ["initial-commit", "ring", "basis", "lanes", "commit", "ood", "grind", "open", "induce",
+      if ["bus", "constraints", "initial-commit", "ring", "basis", "lanes", "commit", "ood", "grind", "open", "induce",
           "introduce", "folds", "final"].contains current then
         pcsMark (directory ++ "/ctl") (directory ++ "/ack") "ok"
           (if start then "begin" else "end " ++ current)

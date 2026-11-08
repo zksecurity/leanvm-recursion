@@ -128,6 +128,32 @@ def negativeRegressions : IO Unit := do
       throw (IO.userError "implicit identity tree failed")
   IO.println "bus negative and empty-tree regressions passed"
 
+/-- Identity runs and transposed message/fold lanes preserve ragged child tables and complete buffers. -/
+def identityRunRegressions : IO Unit := do
+  let challenge : Scalar := ⟨⟨0x123456789abcdef0⟩,⟨0xfedcba9876543210⟩,⟨0x101010101010101⟩⟩
+  for n in [0,1,4,7,8,12,16,63,64,65,128,144] do
+    for pattern in [:3] do
+      let values := Array.ofFn fun i : Fin n =>
+        if pattern = 0 || (pattern = 1 && 2 ≤ i.val/4 && i.val/4 < 13) || (pattern = 2 && i.val/4%3 = 1) then one
+        else (⟨⟨UInt64.ofNat (i.val+2)⟩,⟨UInt64.ofNat (i.val*17+5)⟩,⟨11⟩⟩ : Scalar)
+      let packed ← IO.ofExcept (ScalarBuffer.ofArray values)
+      let runs := layerIdentityRuns packed
+      let pairs := pairIdentityRuns packed runs
+      for row in [:n/8] do
+        unless inIdentityRuns pairs row == decide (identityRow packed (2*row) ∧ identityRow packed (2*row+1)) do
+          throw (IO.userError "identity-run index does not classify a complete child pair")
+      let weights := Array.ofFn fun i : Fin ((n+7)/8) =>
+        (⟨⟨UInt64.ofNat (i.val+1)⟩,⟨5⟩,⟨7⟩⟩ : Scalar)
+      let equality ← IO.ofExcept (ScalarBuffer.ofArray weights)
+      unless decide (roundTailEight packed equality runs = roundTail values weights) do
+        throw (IO.userError "identity-run eight-lane message differs")
+      for r in [zero,one,challenge] do
+        let shared := CompStark.Sumcheck.prepare r
+        let folded := packed.foldTrackedEight shared runs
+        unless decide (folded.toArray = foldChildren values shared) do
+          throw (IO.userError "identity-run eight-lane fold differs")
+  IO.println "bus identity-run and eight-lane regressions passed"
+
 /-- Packed factor columns agree with row kernels across empty, odd and complete row shapes. -/
 def packedColumnRegressions : IO Unit := do
   let challenge : Scalar := ⟨⟨0x123456789abcdef0⟩, ⟨0xfedcba9876543210⟩, ⟨0x101010101010101⟩⟩

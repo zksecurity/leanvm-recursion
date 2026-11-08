@@ -42,8 +42,12 @@ def checkM (name : String) (mark : String → Bool → IO Unit) : IO Unit := do
   let writer := (Writer.mk seed #[] #[]).writeAll announcements
   let writer := writer.writeAll ((Commit.digestScalars digest).map BF64.WordExt3.ofField).toArray
   ProverBus.compareScalars s!"tests/fixtures/bus/{name}/prefix.bin" writer.stream
+  mark "bus" true
   let (bus, writer) ← IO.ofExcept (prove prog input writer)
+  mark "bus" false
+  mark "constraints" true
   let (tables, writer) ← IO.ofExcept (proveTables prog input bus writer)
+  mark "constraints" false
   let expected ← ProverBus.readScalars s!"tests/fixtures/bus/{name}/stream.bin"
   unless decide (writer.stream.extract 10 writer.stream.size = expected) do
     throw (IO.userError "assembled bus/table stream mismatch")
