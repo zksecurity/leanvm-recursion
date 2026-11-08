@@ -66,9 +66,9 @@ Weight reconstruction excludes survivor-witness contraction, which costs 446.487
 
 | Fixture | Phase | Lean before M instructions | Lean projected M instructions | Native Rust M instructions | Projected / Rust |
 | --- | --- | ---: | ---: | ---: | ---: |
-| set | basis | 2,999.532 | 2,149.999 | 88.816 | 24.21× |
-| set | lanes | 1,600.707 | 663.144 | 12.506 | 53.03× |
-| fibonacci | basis | 3,552.230 | 2,581.951 | 88.672 | 29.12× |
-| fibonacci | lanes | 1,623.205 | 670.577 | 12.307 | 54.49× |
+| set | basis | 2,999.532 | 2,150.111 | 88.816 | 24.21× |
+| set | lanes | 1,600.707 | 663.174 | 12.506 | 53.03× |
+| fibonacci | basis | 3,552.230 | 2,581.872 | 88.672 | 29.12× |
+| fibonacci | lanes | 1,623.205 | 670.576 | 12.307 | 54.49× |
 
 The gate ratchets Basis and lanes independently. Both phases improve against the recorded baseline; both remain above 5× native Rust. Wall times are discarded because the host is loaded.
