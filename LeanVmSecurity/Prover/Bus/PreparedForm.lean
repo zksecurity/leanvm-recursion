@@ -7,31 +7,31 @@ public import LeanVmSecurity.Prover.Bus.Form
 @[expose] public section
 namespace LeanVmSecurity.Prover.Bus
 open BF64
-/-- Fixed extension coefficients use three base-word byte maps across every row. -/
-structure BaseMultiplier where
-  /-- Constant-coordinate map. -/
-  c0 : Word.ByteMap
-  /-- Linear-coordinate map. -/
-  c1 : Word.ByteMap
-  /-- Quadratic-coordinate map. -/
-  c2 : Word.ByteMap
-/-- Prepare the three independent coordinates of a mixed product. -/
+/-- A certified shared scalar used by mixed base-row products. -/
+abbrev BaseMultiplier := CompStark.Sumcheck.Prepared
+
+/-- Prepare one shared scalar independently of the base rows. -/
 def BaseMultiplier.prepare (a : Scalar) : BaseMultiplier :=
-  ⟨CompStark.Sumcheck.byteMap a.c0, CompStark.Sumcheck.byteMap a.c1,
-    CompStark.Sumcheck.byteMap a.c2⟩
+  CompStark.Sumcheck.prepare a
+
 /-- A fixed extension coefficient times a base monomial. -/
 @[inline] def BaseMultiplier.mul (a : BaseMultiplier) (b : Word) : Scalar :=
-  ⟨CompStark.Sumcheck.mapMul a.c0 b, CompStark.Sumcheck.mapMul a.c1 b,
-    CompStark.Sumcheck.mapMul a.c2 b⟩
+  a.mulBase b
+
+/-- Inline carry-less multiplication by the certified shared scalar. -/
+@[inline] def BaseMultiplier.mulClmul (a : BaseMultiplier) (b : Word) : Scalar :=
+  WordExt3.mulScalar a.scalar b
+
+/-- The direct mixed product preserves every certified base multiplier. -/
+@[csimp] theorem BaseMultiplier.mul_code : BaseMultiplier.mul = BaseMultiplier.mulClmul := by
+  funext a b
+  exact a.baseCorrect b
+
 /-- Prepared mixed multiplication equals the certified word product. -/
 theorem BaseMultiplier.mul_prepare (a : Scalar) (b : Word) :
-    (BaseMultiplier.prepare a).mul b = WordExt3.mulScalar a b := by
-  have h (x : Word) : CompStark.Sumcheck.mapMul (CompStark.Sumcheck.byteMap x) b =
-      Word.mulMasked x b := by
-    apply Word.toField_injective
-    rw [CompStark.Sumcheck.mapMul_eq, CompStark.Sumcheck.byteMap_eq,
-      Word.ByteMap.toField_mul, Word.toField_mulMasked]
-  simp only [BaseMultiplier.prepare, BaseMultiplier.mul, WordExt3.mulScalar, h]
+    (BaseMultiplier.prepare a).mul b = WordExt3.mulScalar a b :=
+  (CompStark.Sumcheck.prepare a).baseCorrect b
+
 /-- Constants and unit coefficients avoid unnecessary multiplication maps. -/
 inductive BaseTerm where
   /-- A constant summand. -/
