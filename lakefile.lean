@@ -8,13 +8,13 @@ package LeanVmSecurity where
   moreLeanArgs := #["-DwarningAsError=true"]
 
 require CompStark from git "https://github.com/zksecurity/CompStark.git" @
-  "4219c3093011da7fa6dfe25d53c4b752fe07f988"
+  "ad1cc7965bedc71bde29ebdd20d1b2fc483f8f80"
 require Arklib from git "https://github.com/mitschabaude-bot/ArkLib.git" @
   "ba43933c0a8a6028180afda19f4b883802f70093"
 require VCVio from git "https://github.com/mitschabaude-bot/VCVio.git" @
   "b15b5fb1f627daf1bf913c0ba30b6dc5c92128b5"
 require CompPoly from git "https://github.com/mitschabaude-bot/CompPoly.git" @
-  "9e0e342bc383241e81ef8c070c9d37b2a3d525da"
+  "f2fab061b77b08eedcb7a9927419a963959f375a"
 require Clean from git "https://github.com/Verified-zkEVM/clean.git" @ "2ca265f5c402d71911e4a2c865ea29c8e03fbef2"
 
 -- Mathlib is last so that its shared dependencies take precedence.
@@ -45,7 +45,7 @@ lean_exe fastWitnessTests where
 lean_exe pcsTests where
   root := `bench.PcsTest
 
-/-- Check proofs, compiled prover/verifier regressions, and both production instruction gates. -/
+/-- Check proofs, compiled prover/verifier regressions, and the instruction gates. -/
 script testLocal do
   let child ← IO.Process.spawn {
     cmd := "lake"
@@ -115,3 +115,7 @@ lean_exe guestReaderFixture where
 /-- Compiled guest-reader rejection and DA-publication regressions. -/
 lean_exe guestReaderTests where
   root := `bench.GuestReaderTest
+
+/-- Counter-marked full-size program serialization and Keccak hashing. -/
+lean_exe commitSetupBench where
+  root := `bench.CommitSetup

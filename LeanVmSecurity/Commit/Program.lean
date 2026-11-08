@@ -22,6 +22,58 @@ def programWords (prog : Program) : List K :=
 /-- The seed's program bytes: all stacked words, each in eight-byte little-endian order. -/
 def programBytes (prog : Program) : ByteArray := leafBytes (programWords prog)
 
+/-- Read one instruction coordinate without constructing either encoding vector. -/
+def entryWord (instruction : Instr) (coordinate : Fin 11) : K :=
+  match instruction with
+  | .xor a b c => match coordinate.val with
+    | 0 => Opcode.xor.code | 1 => a | 2 => b | 3 => c | _ => 0
+  | .mulNative a b c => match coordinate.val with
+    | 0 => Opcode.mulNative.code | 1 => a | 2 => b | 3 => c | _ => 0
+  | .setConstant a k => match coordinate.val with
+    | 0 => Opcode.setConstant.code | 1 => a | 2 => k.limb 0 | 3 => k.limb 1
+    | 4 => k.limb 2 | _ => 0
+  | .deref a b c mode => match coordinate.val with
+    | 0 => Opcode.deref.code | 1 => a | 2 => b | 3 => c
+    | 4 => (derefFlags mode).1 | 5 => (derefFlags mode).2 | _ => 0
+  | .jump a b c => match coordinate.val with
+    | 0 => Opcode.jump.code | 1 => a | 2 => b | 3 => c | _ => 0
+  | .keccak om tail b8 cap out oddIn oddOut => match coordinate.val with
+    | 0 => Opcode.keccak.code | 1 => om 0 | 2 => om 1 | 3 => om 2 | 4 => om 3
+    | 5 => tail | 6 => b8 | 7 => cap | 8 => out
+    | 9 => if oddIn then 1 else 0 | _ => if oddOut then 1 else 0
+
+/-- Direct instruction-coordinate reads retain all opcode, operand and flag encodings. -/
+theorem entryWord_eq (instruction : Instr) (coordinate : Fin 11) :
+    entryWord instruction coordinate = (entry instruction)[coordinate.val] := by
+  fin_cases coordinate <;> cases instruction <;> rfl
+
+/-- Read one public bytecode slot, including its five padding coordinates. -/
+def programSlot (instruction : Instr) (slot : Fin 16) : K :=
+  if h : 3 ≤ slot.val ∧ slot.val < 14 then entryWord instruction ⟨slot.val-3, by omega⟩ else 0
+
+/-- Direct slot reads preserve the sixteen-column public table. -/
+theorem programSlot_eq (instruction : Instr) (slot : Fin 16) :
+    programSlot instruction slot = (encodeSlots instruction)[slot.val] := by
+  fin_cases slot <;> simp only [programSlot, entryWord_eq] <;> rfl
+
+/-- Serialize the column-major program image directly into its output buffer. -/
+def programBytesStream (prog : Program) : ByteArray :=
+  Fin.foldl 16 (fun out slot =>
+    Fin.foldl (2^prog.logSize) (fun out row =>
+      appendWord out (laneWord (programSlot (prog.code row) slot))) out) ByteArray.empty
+
+/-- Direct column traversal preserves the exact statement-bound program image. -/
+@[csimp] theorem programBytes_code : programBytes = programBytesStream := by
+  funext prog
+  have foldOfFn {α β : Type} {n : Nat} (f : β → α → β) (xs : Fin n → α) (out : β) :
+      (List.ofFn xs).foldl f out = Fin.foldl n (fun out i => f out (xs i)) out := by
+    rw [Fin.foldl_eq_finRange_foldl, List.finRange]
+    have mapped : List.ofFn xs = (List.ofFn (fun i : Fin n => i)).map xs := by
+      rw [List.map_ofFn]; rfl
+    rw [mapped, List.foldl_map]
+  simp only [programBytes, leafBytes_code, leafBytesStream, programWords,
+    List.foldl_flatten, foldOfFn, programBytesStream, programSlot_eq]
+
 /-- The public table includes sixteen complete columns. -/
 theorem programWords_length (prog : Program) : (programWords prog).length = 16 * 2 ^ prog.logSize := by
   simp only [programWords, List.length_flatten, List.map_ofFn, Function.comp_def, List.length_ofFn,
