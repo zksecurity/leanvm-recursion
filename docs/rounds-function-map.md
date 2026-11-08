@@ -117,3 +117,13 @@ The row-preparation Rust denominator includes setup for other transforms. Inclus
 | Dense dot subset | 54.711 | 64.074 | 1.372 | 46.70× |
 
 The three-run gate records complete SET/Fibonacci induction at 270.660M/272.825M, against Rust's native 5.354M/5.332M. These include both sparse and dense calls. The paired storage and delayed reduction add instructions with the software multiplication kernel; the gate retains that cost explicitly. Shared shape tests cover empty queries, duplicate indices, zero lanes, partial eight-query groups, and the 137-query Rust fixture.
+
+## Fused later WHIR folds and messages
+
+[The fused capture](rounds-fused-functions.json) checks complete SET/Fibonacci proofs while one pass restricts both tables and accumulates the following message. `foldMessage_table`, `foldMessage_weight` and `foldMessage_coefficients` identify the complete outputs; `foldRoundNative_eq` and `advanceM_code` certify the production monadic driver, including its phase marks and boundary continuation. Prepared challenges are created once outside the row loop.
+
+| Function | Lean separate M | Lean fused M | Rust native M | Fused / Rust |
+| --- | ---: | ---: | ---: | ---: |
+| Later messages and folds | 99.225 | 87.731 | 2.245 | 39.08× |
+
+The same caller-stack exclusions remove initial lanes, the extra dense regression, and OOD messages. The three-run phase gate records SET/Fibonacci later folds at 26.825M/30.837M, against native Rust's 1.136M/1.136M. The capture records the exact shared source hash; the preparation-hoisting implementation is committed in CompStark `20b065d3f80a50fea7eb98e540347965212691e9`.

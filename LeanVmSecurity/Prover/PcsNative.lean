@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 public import LeanVmSecurity.Prover.PcsNativeDispatch
+public import LeanVmSecurity.Prover.PcsFusedRound
 public import LeanVmSecurity.Prover.PcsNativeRows
 public import LeanVmSecurity.Prover.Bus.Table
 public import LeanVmSecurity.Prover.Keccak.Native
@@ -123,6 +124,34 @@ def advanceM {M : Type → Type} [Monad M] (mark : String → Bool → M Unit)
     let message := if count = 0 then boundary folded.1 folded.2 else round folded.1 folded.2 width
     mark "folds" false
     advanceM mark width boundary count ⟨folded.1, folded.2, writer.writeAll message⟩
+
+/-- Adjacent continuing rounds restrict and author their following message in one pass. -/
+def advanceMNative {M : Type → Type} [Monad M] (mark : String → Bool → M Unit)
+    (width : Nat) (boundary : Array Scalar → Array Scalar → Array Scalar) :
+    Nat → FoldState → M FoldState
+  | 0, state => pure state
+  | count+1, state => do
+    let (r, writer) := state.writer.sample
+    mark "folds" true
+    let result := if count = 0 then
+        let folded := fold state.table state.weight width r
+        (folded.1,folded.2,boundary folded.1 folded.2)
+      else foldRound state.table state.weight width r
+    mark "folds" false
+    advanceMNative mark width boundary count ⟨result.1,result.2.1,writer.writeAll result.2.2⟩
+
+/-- Fusing the next message retains the entire marked monadic round driver. -/
+@[csimp] theorem advanceM_code : @advanceM = @advanceMNative := by
+  funext M inst mark width boundary count state
+  induction count generalizing state with
+  | zero => rfl
+  | succ count ih =>
+    simp only [advanceM,advanceMNative]
+    by_cases last : count = 0
+    · simp only [last,↓reduceIte]
+      rfl
+    · simp only [last,↓reduceIte,foldRound]
+      simp only [ih]
 
 /-- Deterministic scalar-round blocks use the same native driver as phase measurements. -/
 def advance (width : Nat) (boundary : Array Scalar → Array Scalar → Array Scalar)

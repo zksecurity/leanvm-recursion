@@ -12,10 +12,10 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 LEAN = [
-    r'CompStark_Pcs_((CompactRows_create|occupiedWindowsCached|stripRunPlanned|tiledInduceSparse|prepareStripLayer)(___redArg)?|splitDotRowsPacked|inductionConstants___redArg|inductionFactors___redArg|roundCoefficientsDirect)$',
+    r'CompStark_Pcs_((CompactRows_create|occupiedWindowsCached|stripRunPlanned|tiledInduceSparse|prepareStripLayer)(___redArg)?|splitDotRowsPacked|inductionConstants___redArg|inductionFactors___redArg|roundCoefficientsDirect|foldMessageNative)$',
     r'Prover_Bus_(proveGkr|proveTables___redArg|roundTailWordLoop___redArg)$',
     r'Prover_Keccak_(earlyValues|proveLayerM___at___00LeanVmSecurity_Prover_Keccak_proveM___at___00LeanVmSecurity_Prover_Keccak_prove_spec__0_spec__0___redArg)$',
-    r'Prover_PcsNative_(foldNative|round|induceDense|induceSparse)$',
+    r'Prover_PcsNative_(foldNative|foldRoundNative|round|induceDense|induceSparse)$',
 ]
 RUST = [
     r'pcs::whir_induce::induce_basis$',
@@ -71,6 +71,8 @@ def main():
         fixtures=json.loads(Path('tests/fixtures/prover/manifest.json').read_text()),
         sources={str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in [
             Path('LeanVmSecurity/Prover/PcsBasis.lean'),
+            Path('LeanVmSecurity/Prover/PcsFusedRound.lean'),
+            Path('LeanVmSecurity/Prover/PcsNative.lean'),
             Path('LeanVmSecurity/Prover/PcsNativeDispatch.lean'),
             Path('lakefile.lean'), Path('lake-manifest.json'),
             Path('.lake/packages/CompStark/CompStark/Pcs/CompactInduction.lean'),
@@ -78,6 +80,7 @@ def main():
             Path('.lake/packages/CompStark/CompStark/Pcs/TiledInduction.lean'),
             Path('.lake/packages/CompStark/CompStark/Pcs/SparseStrip.lean'),
             Path('.lake/packages/CompStark/CompStark/Pcs/PackedInductionDot.lean'),
+            Path('.lake/packages/CompStark/CompStark/Pcs/FusedRound.lean'),
             Path('.lake/packages/CompStark/CompStark/Pcs/ChallengeFold.lean')]}, runs={})
     with tempfile.TemporaryDirectory(prefix='round-functions-', dir='.lake') as directory:
         scratch = Path(directory).resolve()
