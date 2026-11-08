@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 public import LeanVmSecurity.Prover.PcsNativeInduceSpec
-public import CompStark.Pcs.InductionDot
+public import CompStark.Pcs.PackedInductionDot
 public import CompStark.Pcs.SparseStrip
 
 /-! Shape-directed production query induction with complete native refinement. -/
@@ -34,7 +34,7 @@ def induceDense (lo hi rate : Nat) (positions : Array Nat) (lambda : Scalar) : E
     let scales := powers lambda positions.size
     let positions := Vector.ofFn (fun i : Fin positions.size =>
       (⟨positions[i.val]! % 2^((lo+hi)+rate), Nat.mod_lt _ (Nat.two_pow_pos _)⟩ : Fin (2^((lo+hi)+rate))))
-    let weight := CompStark.Pcs.induceSplitRows lo hi rate hd 3 positions
+    let weight := CompStark.Pcs.induceSplitRowsPacked lo hi rate hd 3 positions
       (fun i c => CompStark.Pcs.mapLimb scales[i.val]! c)
     return Array.ofFn fun i : Fin (2^(lo+hi)) =>
       (⟨BF64.Packed.read weight ⟨i.val*3, by have := i.isLt; omega⟩,
@@ -59,7 +59,7 @@ theorem induceDense_eq (lo hi rate : Nat) (positions : Array Nat) (lambda : Scal
   dsimp only
   split
   · rename_i hd
-    simp only [CompStark.Pcs.induceSplitRows_refines lo hi rate hd
+    simp only [CompStark.Pcs.induceSplitRowsPacked_refines lo hi rate hd
       ((AdditiveNTT.Bitsliced.Plan.create AdditiveNTT.Packed.flatBasis (lo+hi+rate) hd).toPacked)]
   · rfl
 

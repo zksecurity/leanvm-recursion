@@ -106,3 +106,14 @@ The software-field experiment isolates the multiplication cost and does not esta
 | Complete sparse induction | 464.200 | 7.424 | 62.53× |
 
 The row-preparation Rust denominator includes setup for other transforms. Inclusive recursive strip counts overlap; they are not exclusive phase totals. Compared with the compact full-domain implementation, the occupied storage layout increases the SET induction phase from 235.265M to 266.463M and Fibonacci from 236.641M to 268.628M, as recorded by the three-run performance gate. These costs are retained explicitly in the baseline; the storage port does not meet the ≤5× instruction target. The shared 12-bit, 137-query, three-limb fixture uses 154.305M including window/strip setup, against 135.165M for compact full-domain storage and 100.397M for byte rows with a full-domain working buffer.
+
+## Transposed eight-query dense induction
+
+[The dense capture](rounds-dense-functions.json) measures the complete checked SET and Fibonacci drivers with transposed low tensors, zero padding to multiples of eight, paired `ExtensionWeights8` high-scaled weights and deferred base-field polynomial reduction. The direct `induceSplitRowsPacked` entry has complete-buffer and encoder-transpose refinement theorems; production does not depend on compiler rewrites propagating into an already compiled upstream definition.
+
+| Function | Lean compact M | Lean packed M | Rust native M | Packed / Rust |
+| --- | ---: | ---: | ---: | ---: |
+| Complete dense induction | 76.938 | 86.297 | 1.372 | 62.89× |
+| Dense dot subset | 54.711 | 64.074 | 1.372 | 46.70× |
+
+The three-run gate records complete SET/Fibonacci induction at 270.660M/272.825M, against Rust's native 5.354M/5.332M. These include both sparse and dense calls. The paired storage and delayed reduction add instructions with the software multiplication kernel; the gate retains that cost explicitly. Shared shape tests cover empty queries, duplicate indices, zero lanes, partial eight-query groups, and the 137-query Rust fixture.

@@ -12,7 +12,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 LEAN = [
-    r'CompStark_Pcs_((CompactRows_create|occupiedWindowsCached|stripRunPlanned|tiledInduceSparse|prepareStripLayer)(___redArg)?|splitDotRowsNative|inductionConstants___redArg|inductionFactors___redArg|roundCoefficientsDirect)$',
+    r'CompStark_Pcs_((CompactRows_create|occupiedWindowsCached|stripRunPlanned|tiledInduceSparse|prepareStripLayer)(___redArg)?|splitDotRowsPacked|inductionConstants___redArg|inductionFactors___redArg|roundCoefficientsDirect)$',
     r'Prover_Bus_(proveGkr|proveTables___redArg|roundTailWordLoop___redArg)$',
     r'Prover_Keccak_(earlyValues|proveLayerM___at___00LeanVmSecurity_Prover_Keccak_proveM___at___00LeanVmSecurity_Prover_Keccak_prove_spec__0_spec__0___redArg)$',
     r'Prover_PcsNative_(foldNative|round|induceDense|induceSparse)$',
@@ -77,6 +77,7 @@ def main():
             Path('.lake/packages/CompStark/CompStark/Pcs/TwiddleRow.lean'),
             Path('.lake/packages/CompStark/CompStark/Pcs/TiledInduction.lean'),
             Path('.lake/packages/CompStark/CompStark/Pcs/SparseStrip.lean'),
+            Path('.lake/packages/CompStark/CompStark/Pcs/PackedInductionDot.lean'),
             Path('.lake/packages/CompStark/CompStark/Pcs/ChallengeFold.lean')]}, runs={})
     with tempfile.TemporaryDirectory(prefix='round-functions-', dir='.lake') as directory:
         scratch = Path(directory).resolve()
