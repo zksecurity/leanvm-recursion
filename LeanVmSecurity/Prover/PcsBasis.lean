@@ -65,6 +65,10 @@ structure OpeningBasis (vars : Nat) where
   projections : Array Scalar
   /-- Original zero-padded witness before its lane restrictions. -/
   table : Array Scalar
+  /-- Reconstruct the final shared weight from one row of lane coefficients. -/
+  lift : Vector Scalar terms → Vector Scalar (2^vars)
+  /-- The specialized reconstruction preserves every complete compact-column lift. -/
+  lift_eq : ∀ a, lift a = CompStark.Pcs.liftColumns (2^vars) terms a columns
 
 /-- Retain a point's occupied low interval and reject unsupported physical placements. -/
 def pointBasisWindow (vars logN offset : Nat) (point : Array Scalar) :
@@ -104,7 +108,9 @@ def combineOpeningBasis {count : Nat} (vars : Nat) (stack : ByteArray)
   let words : Vector Word (64*2^vars) := Vector.ofFn fun i =>
     if i.val < stack.size/8 then ⟨Commit.readWord stack (8*i.val)⟩ else ⟨0⟩
   let projections := CompStark.Pcs.projectColumns 64 (2^vars) terms words columns
-  ⟨terms, columns, coefficients.toArray, projections.toArray, (words.map base).toArray⟩
+  ⟨terms, columns, coefficients.toArray, projections.toArray, (words.map base).toArray,
+    CompStark.Pcs.liftPointBinary (2^vars) count windows ringLow,
+    CompStark.Pcs.liftPointBinary_eq (2^vars) count windows ringLow⟩
 
 /-- Build point windows and ring-coordinate columns, and project the actual committed stack. -/
 def prepareOpeningBasis (logN : Nat) (stack : ByteArray) (points : Array PointClaim)
@@ -146,5 +152,49 @@ def factoredLaneRounds {vars : Nat} (basis : OpeningBasis vars) (writer : Keccak
   let result := basisAdvance basis.columns 6 basis.coefficients basis.projections basis.table
     (writer.writeAll (round basis.projections basis.coefficients basis.terms))
   (result.1, result.2.1, result.2.2.writeAll (round result.1 result.2.1 1))
+
+/-- Advance projected lane rounds with a certified shared-column reconstruction. -/
+def basisAdvanceLift {vars terms : Nat} (lift : Vector Scalar terms → Vector Scalar (2^vars))
+    (count : Nat) (coefficients projections table : Array Scalar) (writer : Keccak.Writer) :
+    Array Scalar × Array Scalar × Keccak.Writer :=
+  match count with
+  | 0 =>
+      let weight := (lift (Vector.ofFn fun i => coefficients[i.val]!)).toArray
+      (table, weight, writer)
+  | count+1 =>
+      let (r, writer) := writer.sample
+      let coefficients := foldMatrix terms coefficients r
+      let projections := foldMatrix terms projections r
+      let table := foldMatrix (2^vars) table r
+      let writer := if count = 0 then writer else writer.writeAll (round projections coefficients terms)
+      basisAdvanceLift lift count coefficients projections table writer
+termination_by structural count
+
+/-- Certified reconstruction retains every lane-round message and both residual tables. -/
+theorem basisAdvanceLift_eq {vars terms : Nat}
+    (columns : Vector (CompStark.Pcs.BasisColumn (2^vars)) terms)
+    (lift : Vector Scalar terms → Vector Scalar (2^vars))
+    (correct : ∀ a, lift a = CompStark.Pcs.liftColumns (2^vars) terms a columns)
+    (count : Nat) (coefficients projections table : Array Scalar) (writer : Keccak.Writer) :
+    basisAdvanceLift lift count coefficients projections table writer =
+      basisAdvance columns count coefficients projections table writer := by
+  induction count generalizing coefficients projections table writer with
+  | zero => simp only [basisAdvanceLift, basisAdvance, correct]
+  | succ count ih =>
+    simp only [basisAdvanceLift, basisAdvance]
+    exact ih _ _ _ _
+
+/-- Run the six lane rounds with one shared binary tensor at the residual boundary. -/
+def factoredLaneRoundsLift {vars : Nat} (basis : OpeningBasis vars) (writer : Keccak.Writer) :
+    Array Scalar × Array Scalar × Keccak.Writer :=
+  let result := basisAdvanceLift basis.lift 6 basis.coefficients basis.projections basis.table
+    (writer.writeAll (round basis.projections basis.coefficients basis.terms))
+  (result.1, result.2.1, result.2.2.writeAll (round result.1 result.2.1 1))
+
+/-- Native lane rounds share their binary tensor while preserving the complete reference result. -/
+@[csimp] theorem factoredLaneRounds_code : @factoredLaneRounds = @factoredLaneRoundsLift := by
+  funext vars basis writer
+  simp only [factoredLaneRounds, factoredLaneRoundsLift,
+    basisAdvanceLift_eq basis.columns basis.lift basis.lift_eq]
 
 end LeanVmSecurity.Prover.PcsNative
