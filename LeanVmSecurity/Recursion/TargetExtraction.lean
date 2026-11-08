@@ -5,7 +5,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import LeanVmSecurity.Application
-public import LeanVmSecurity.Compiled.TargetExtraction
+public import LeanVmSecurity.Compiled.TargetTraversal
+public import LeanVmSecurity.Compiled.ReindexedExtraction
 
 /-! Certified target-only specialization of the layout-indexed application extractor. -/
 
@@ -16,7 +17,7 @@ set_option maxHeartbeats 1600000
 set_option backward.isDefEq.respectTransparency false
 @[expose] public section
 namespace LeanVmSecurity.Compiled.Indexed
-open LeanVmSecurity.Field
+open LeanVmSecurity.Field Interaction.Oracle.Security
 open MixedMerkleTree.Knowledge
 
 /-- The indexed node adversary's target follows only the exact same-coins ancestor predictions. -/
@@ -39,8 +40,7 @@ decreasing_by exact Position.parent_rank_lt 0 (fun _ => false) _ _ _ hp
     (predict : Commit.Digest → Op (List K) Commit.Digest) (slot : Nat) (c : Coins) : Array (List K) :=
   let tree := treeAt family A slot c
   let cap := (merkleAdversary family A slot c).1
-  Array.ofFn fun i : Fin (2 ^ tree.height) =>
-    opPayload [] (predict (targetAt predict cap 0 (fun _ => false) ⟨tree.height, i.val, .leaf⟩))
+  Compiled.targetPayloads predict cap tree.height
 
 /-- Cached lookups retain exact out-of-range behavior of the original total extractor. -/
 def targetRead {S Coins : Type} (family : Family S) (A : Coins → Proof family)
@@ -54,7 +54,7 @@ theorem targetRead_eq {S Coins : Type} (family : Family S) (A : Coins → Proof 
     targetRead family A predict slot c (targetImage family A predict slot c) =
       leaves family A (targetMap predict) c slot := by
   funext index
-  simp only [targetRead, targetImage, Array.size_ofFn]
+  simp only [targetRead, targetImage, Compiled.targetPayloads_eq, Array.size_ofFn]
   split_ifs with bound
   · simp only [Array.getElem_ofFn, leaves, targetMap, target_node]
   · rfl
@@ -67,6 +67,24 @@ theorem targetRead_eq {S Coins : Type} (family : Family S) (A : Coins → Proof 
   let read := fun slot => if h : slot < count then targetRead family A predict slot c images[slot]
     else leaves family A (targetMap predict) c slot
   (presentation (family.params (A c).1)).messages (A c).2.1 read 0
+
+/-- Materialize commitment images before invoking an opaque consumer of function-valued messages. -/
+@[noinline, nospecialize] def withTargetMessages {S Coins Result : Type}
+    (family : Family S) (A : Coins → Proof family)
+    (predict : Commit.Digest → Op (List K) Commit.Digest) (c : Coins)
+    (finish : StandardBcs.ExtractedMessages (Com := Commit.Digest) (Compiled.coin (family.params (A c).1)) (A c).2.1 → Result) : Result :=
+  let count := (treeShapes (family.params (A c).1).schedule (family.params (A c).1).initialRowWords).length
+  let images := Vector.ofFn fun slot : Fin count => targetImage family A predict slot.val c
+  let read := fun slot => if h : slot < count then targetRead family A predict slot c images[slot]
+    else leaves family A (targetMap predict) c slot
+  finish ((presentation (family.params (A c).1)).messages (A c).2.1 read 0)
+
+/-- The materialization boundary preserves every dependent message and its consumer's result. -/
+theorem withTargetMessages_eq {S Coins Result : Type}
+    (family : Family S) (A : Coins → Proof family)
+    (predict : Commit.Digest → Op (List K) Commit.Digest) (c : Coins)
+    (finish : StandardBcs.ExtractedMessages (Com := Commit.Digest) (Compiled.coin (family.params (A c).1)) (A c).2.1 → Result) :
+    withTargetMessages family A predict c finish = finish (targetMessages family A predict c) := rfl
 
 /-- Sharing exact images preserves the theorem's challenge-indexed extracted messages. -/
 theorem targetMessages_eq {S Coins : Type} (family : Family S) (A : Coins → Proof family)
@@ -136,6 +154,29 @@ theorem targetFamily_eq (setup : Setup) (predict : Commit.Digest → Op (List K)
   rw [Compiled.extractMessages_code]
   rfl
 
+/-- Check original physical weights against one reindexed candidate image per decoded table. -/
+def targetFamilyReindexed (setup : Setup)
+    (predict : Commit.Digest → Op (List K) Commit.Digest) :
+    Generic.ExtractorFamily (NodeStatement setup) (Proof setup) (Witness setup) :=
+  fun A c =>
+    let selected := A c
+    let body := compiledAdversary setup (fun _ : PUnit => selected) PUnit.unit
+    let params := (compiledFamily setup).params body.1
+    let announcement := selected.2.announcement
+    let stack := Instance.stackLayout setup.program announcement.val.layout announcement.property.1
+    Compiled.Indexed.withTargetMessages (compiledFamily setup) (fun _ : PUnit => body) predict PUnit.unit
+      (fun messages => Compiled.extractMessagesReindexedWith params stack
+        (Compose.initialPermutation params.schedule) body.2.1 messages
+        (fun physical => ⟨selected.2.announcement, physical, decide (¬ selected.1.emitted.True)⟩))
+
+/-- Sharing physical-coordinate checks preserves every selected witness and debt bit. -/
+@[csimp] theorem targetFamily_reindexed : @targetFamily = @targetFamilyReindexed := by
+  funext setup predict Coins A c
+  unfold targetFamily targetFamilyReindexed
+  rw [Compiled.Indexed.withTargetMessages_eq]
+  symm
+  exact Compiled.extractMessagesReindexedWith_eq _ _ _ (by rfl) _ _ _
+
 /-- The uniform target family depends only on the current adversary value. -/
 theorem targetFamily_frozen (setup : Setup)
     (predict : Commit.Digest → Op (List K) Commit.Digest) {Coins : Type}
@@ -178,6 +219,47 @@ theorem targetTree_eq (setup : Setup) (guest : GuestInterface setup)
       (targetFamily setup predict) fallback A c entry member]
     exact ih _
 
+/-- Extract each node and read its guest records once for both traversal and application output. -/
+def targetTreeReadWith (setup : Setup) (read : Witness setup → GuestData setup)
+    (predict : Commit.Digest → Op (List K) Commit.Digest) :
+    Nat → NodeStatement setup × Proof setup →
+      Generic.WitnessTree (NodeStatement setup) (Witness setup) ×
+        (List RawSignature × List RawSignature)
+  | 0, current =>
+    let witness := targetFamily setup predict (fun _ : PUnit => current) PUnit.unit
+    let data := read witness
+    (.node witness [], (data.xmss, data.sphincs))
+  | depth + 1, current =>
+    let witness := targetFamily setup predict (fun _ : PUnit => current) PUnit.unit
+    let data := read witness
+    let jobs := (if witness.debt then [] else childPairs data).map fun child =>
+      (child.1, Task.spawn fun _ => targetTreeReadWith setup read predict depth child)
+    let children := jobs.map fun job => (job.1, job.2.get)
+    let signatures := children.foldl (fun signatures next =>
+      (signatures.1 ++ next.2.2.1, signatures.2 ++ next.2.2.2)) ([], [])
+    (.node witness (children.map fun child => (child.1, child.2.1)),
+      (data.xmss ++ signatures.1, data.sphincs ++ signatures.2))
+
+/-- Read an extracted tree through the supplied guest interface. -/
+def targetTreeRead (setup : Setup) (guest : GuestInterface setup)
+    (predict : Commit.Digest → Op (List K) Commit.Digest) :=
+  targetTreeReadWith setup (fun witness => guest.read witness.interpret) predict
+
+/-- Sharing guest records preserves the exact witness tree and both ordered signature lists. -/
+theorem targetTreeRead_eq (setup : Setup) (guest : GuestInterface setup)
+    (predict : Commit.Digest → Op (List K) Commit.Digest) (depth : Nat)
+    (current : NodeStatement setup × Proof setup) :
+    targetTreeRead setup guest predict depth current =
+      (targetTree setup guest predict depth current,
+        Application.readSignatures setup guest depth (targetTree setup guest predict depth current)) := by
+  unfold targetTreeRead
+  induction depth generalizing current with
+  | zero => simp only [targetTreeReadWith.eq_1, targetTree.eq_1, Application.readSignatures.eq_1, List.append_nil]
+  | succ depth ih =>
+    simp only [targetTreeReadWith.eq_2, targetTree.eq_2, argument, Application.readSignatures.eq_2,
+      List.map_map, Function.comp_def, List.foldl_map]
+    simp only [Task.spawn, ih]
+
 end LeanVmSecurity.Recursion
 
 namespace LeanVmSecurity.Application
@@ -195,14 +277,14 @@ def extractTargetsPrepared (setup : Setup) (guest : GuestInterface setup)
     (predict : Commit.Digest → Op (List K) Commit.Digest)
     (_fallback : NodeStatement setup × Proof setup) (parseFallback : Proof setup)
     {Coins : Type} (A : Coins → Statement setup × Wire.ProofBytes) (depth : Nat) (c : Coins) : Output :=
-  readOutput setup guest (A c).1 depth
-    (targetTree setup guest predict depth
-      (rootAdversary setup (Wire.Recursive.parsedAdversary setup parseFallback A) c))
+  let result := targetTreeRead setup guest predict depth
+    (rootAdversary setup (Wire.Recursive.parsedAdversary setup parseFallback A) c)
+  ⟨(A c).1.xmss, (A c).1.sphincs, result.2.1, result.2.2⟩
 
 /-- Kernel-checked sharing is the only change made by compiled target extraction. -/
 @[csimp] theorem extractTargets_code : @extractTargets = @extractTargetsPrepared := by
   funext setup guest predict fallback parseFallback Coins A depth c
-  simp only [extractTargets, extract, extractTree, extractTargetsPrepared, targetTree_eq setup guest predict fallback, targetFamily_eq]
+  simp only [extractTargets, extract, extractTree, extractTargetsPrepared, targetTreeRead_eq, readOutput, targetTree_eq setup guest predict fallback, targetFamily_eq]
 
 
 /-- The actual application output together with its exact extracted witness tree. -/
@@ -218,15 +300,15 @@ def extractTargetsWithTreePrepared (setup : Setup) (guest : GuestInterface setup
     (predict : Commit.Digest → Op (List K) Commit.Digest)
     (_fallback : NodeStatement setup × Proof setup) (parseFallback : Proof setup)
     {Coins : Type} (A : Coins → Statement setup × Wire.ProofBytes) (depth : Nat) (c : Coins) :=
-  let tree := targetTree setup guest predict depth
+  let result := targetTreeRead setup guest predict depth
     (rootAdversary setup (Wire.Recursive.parsedAdversary setup parseFallback A) c)
-  (tree, readOutput setup guest (A c).1 depth tree)
+  (result.1, (⟨(A c).1.xmss, (A c).1.sphincs, result.2.1, result.2.2⟩ : Output))
 
 /-- Tree sharing preserves both `Application.extractTree` and `Application.extract` exactly. -/
 @[csimp] theorem extractTargetsWithTree_code :
     @extractTargetsWithTree = @extractTargetsWithTreePrepared := by
   funext setup guest predict fallback parseFallback Coins A depth c
   simp only [extractTargetsWithTree, extractTargets, extract, extractTree,
-    extractTargetsWithTreePrepared, targetTree_eq setup guest predict fallback, targetFamily_eq]
+    extractTargetsWithTreePrepared, targetTreeRead_eq, readOutput, targetTree_eq setup guest predict fallback, targetFamily_eq]
 
 end LeanVmSecurity.Application

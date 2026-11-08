@@ -5,7 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import LeanVmSecurity.Pcs.Decoder
-public import CompPoly.Fields.Binary.AdditiveNTT.Packed.Transform
+public import LeanVmSecurity.Pcs.PackedCodeword
 
 /-! Exact codeword recognition before general scalar decoding. -/
 
@@ -89,6 +89,81 @@ def recoveredTable (vars lanes : Nat) (coefficients : BF64.Packed.Buffer (2 ^ va
     ((cubeEquiv vars).symm (fun i => u (Fin.natAdd lanes i)),
       (cubeEquiv lanes).symm (fun i => u (Fin.castAdd vars i))))).toField
 
+/-- A lane-first vertex has the concatenated low-lane and high-column numeric index. -/
+theorem cubeIndex_laneColumn {lanes vars : Nat} (u : Whir.Cube (lanes+vars)) :
+    (cubeIndex (lanes+vars) u).val =
+      (cubeIndex lanes (fun i => u (Fin.castAdd vars i))).val + 2^lanes *
+        (cubeIndex vars (fun i => u (Fin.natAdd lanes i))).val := by
+  let low := cubeIndex lanes (fun i => u (Fin.castAdd vars i))
+  let high := cubeIndex vars (fun i => u (Fin.natAdd lanes i))
+  let index : Fin (2^(lanes+vars)) :=
+    ⟨low.val + 2^lanes*high.val, by
+      have h := (finProdFinEquiv (high,low)).isLt
+      change low.val + 2^lanes*high.val < 2^vars * 2^lanes at h
+      simpa only [pow_add, Nat.mul_comm] using h⟩
+  have same : cubeIndex (lanes+vars) u = index := by
+    apply mask_injective (lanes+vars)
+    rw [mask_cubeIndex]
+    funext j
+    symm
+    change (low.val + 2^lanes*high.val).testBit j.val = u j
+    rw [Nat.add_comm, Nat.testBit_two_pow_mul_add high.val low.isLt]
+    split_ifs with lower
+    · have bit := congrFun (mask_cubeIndex lanes (fun i => u (Fin.castAdd vars i))) ⟨j.val, lower⟩
+      change low.val.testBit j.val = _ at bit
+      simpa only [Fin.castAdd_mk] using bit
+    · have bound : j.val-lanes < vars := by have := j.isLt; omega
+      have bit := congrFun (mask_cubeIndex vars (fun i => u (Fin.natAdd lanes i))) ⟨j.val-lanes,bound⟩
+      change high.val.testBit (j.val-lanes) = _ at bit
+      rw [bit]
+      congr 1
+      apply Fin.ext
+      simp only [Fin.val_natAdd]
+      omega
+  exact congrArg Fin.val same
+
+/-- Read recovered coefficients through one lane-first numeric coordinate index. -/
+@[macro_inline] def recoveredTableDirect (vars lanes : Nat)
+    (coefficients : BF64.Packed.Buffer (2 ^ vars * 2 ^ lanes)) : Whir.Table K (lanes + vars) :=
+  let n := lanes+vars
+  fun u => (BF64.Packed.read coefficients
+    ⟨(cubeIndex n u).val, by
+      have h := (cubeIndex n u).isLt
+      simpa only [n, pow_add, Nat.mul_comm] using h⟩).toField
+
+/-- The unified numeric coefficient index preserves the complete recovered table. -/
+@[csimp] theorem recoveredTable_direct : recoveredTable = recoveredTableDirect := by
+  funext vars lanes coefficients u
+  unfold recoveredTable recoveredTableDirect
+  apply congrArg BF64.Word.toField
+  apply congrArg (BF64.Packed.read coefficients)
+  apply Fin.ext
+  exact (cubeIndex_laneColumn (lanes := lanes) (vars := vars) u).symm
+
+/-- Compare recovered coefficients with every supplied codeword column. -/
+def baseCodewordCheck (vars rate lanes : Nat) (h : vars + rate < 64)
+    (word : Whir.Word K lanes (2 ^ (vars + rate)))
+    (coefficients : BF64.Packed.Buffer (2 ^ vars * 2 ^ lanes)) : Bool :=
+  decide (candidateAgreementCount (RingHom.id K) vars rate lanes h.le baseGsContext word
+    (recoveredTable vars lanes coefficients) = 2 ^ (vars + rate))
+
+/-- A packed transform and numeric lane comparison preserve full codeword recognition. -/
+@[csimp] theorem baseCodewordCheck_code : @baseCodewordCheck = @packedCodewordCheck := by
+  funext vars rate lanes h word coefficients
+  rw [packedCodewordCheck_eq]
+  apply Bool.eq_iff_iff.mpr
+  simp only [baseCodewordCheck, decide_eq_true_eq, candidateAgreementCount_eq]
+  change agreementCount (encoding vars rate h.le) (RingHom.id K) word
+    (recoveredTable vars lanes coefficients) = 2 ^ (vars + rate) ↔
+      word = (encoding vars rate h.le).interleave (RingHom.id K)
+        (recoveredTable vars lanes coefficients)
+  constructor
+  · exact word_eq_of_full_agreement (encoding vars rate h.le) word _
+  · intro same
+    rw [same]
+    simp only [agreementCount, Finset.filter_true,
+      Finset.card_univ, Fintype.card_fin]
+
 /-- Recognize an exact codeword and otherwise run the same general ordered list decoder. -/
 def checkedBaseDecoder (vars rate lanes : Nat) (h : vars + rate ≤ 64) (cutoff : Nat) :
     Whir.ListDecoder (E := K) (encoding vars rate h) lanes :=
@@ -100,8 +175,7 @@ def checkedBaseDecoder (vars rate lanes : Nat) (h : vars + rate ≤ 64) (cutoff 
       | some _ =>
         let coefficients := recoverCodeword vars rate lanes (by omega) word
         let candidate := recoveredTable vars lanes coefficients
-        if candidateAgreementCount (RingHom.id K) vars rate lanes h baseGsContext word candidate =
-            2 ^ (vars + rate) then [candidate]
+        if baseCodewordCheck vars rate lanes bounds.1 word coefficients then [candidate]
         else (gsListDecoder (RingHom.id K) vars rate lanes h baseGsContext cutoff).decode word
     else (gsListDecoder (RingHom.id K) vars rate lanes h baseGsContext cutoff).decode word⟩
 
@@ -119,7 +193,7 @@ theorem checkedBaseDecoder_eq (vars rate lanes : Nat) (h : vars + rate ≤ 64) (
     · rename_i params selected
       dsimp only
       split_ifs with full
-      · rw [candidateAgreementCount_eq] at full
+      · simp only [baseCodewordCheck, decide_eq_true_eq, candidateAgreementCount_eq] at full
         have same := word_eq_of_full_agreement _ word _ full
         have result := gsListDecoder_codeword vars rate lanes h bounds.2.1 cutoff
           bounds.2.2.1 bounds.2.2.2
