@@ -8,7 +8,7 @@ public import LeanVmSecurityTests.ProverStages
 /-! Production prover assembly conformance. -/
 @[expose] public section
 
-/-- Acknowledged hardware-counter boundary for a production PCS phase. -/
+/-- Acknowledged hardware-counter boundary for a production prover phase. -/
 def pcsMark (controlPath acknowledgmentPath expected command : String) : IO Unit := do
   let control ← IO.FS.Handle.mk controlPath .write
   let acknowledgment ← IO.FS.Handle.mk acknowledgmentPath .read
@@ -27,7 +27,8 @@ def main (args : List String) : IO Unit := do
       | "pcs-fibonacci" => pure "fibonacci"
       | _ => throw (IO.userError "expected pcs-set or pcs-fibonacci")
     LeanVmSecurityTests.ProverStages.checkM name fun current start => do
-      if ["initial-commit", "ring", "basis", "lanes", "commit", "ood", "grind", "open", "induce",
+      if ["initial-commit", "bus", "tables", "keccak", "ring", "basis", "lanes", "commit",
+          "ood", "grind", "open", "induce",
           "introduce", "folds", "final"].contains current then
         pcsMark (directory ++ "/ctl") (directory ++ "/ack") "ok"
           (if start then "begin" else "end " ++ current)
