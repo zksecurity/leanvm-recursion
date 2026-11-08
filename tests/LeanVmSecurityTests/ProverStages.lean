@@ -42,8 +42,12 @@ def checkM (name : String) (mark : String → Bool → IO Unit) : IO Unit := do
   let writer := (Writer.mk seed #[] #[]).writeAll announcements
   let writer := writer.writeAll ((Commit.digestScalars digest).map BF64.WordExt3.ofField).toArray
   ProverBus.compareScalars s!"tests/fixtures/bus/{name}/prefix.bin" writer.stream
+  mark "bus" true
   let (bus, writer) ← IO.ofExcept (prove prog input writer)
+  mark "bus" false
+  mark "tables" true
   let (tables, writer) ← IO.ofExcept (proveTables prog input bus writer)
+  mark "tables" false
   let expected ← ProverBus.readScalars s!"tests/fixtures/bus/{name}/stream.bin"
   unless decide (writer.stream.extract 10 writer.stream.size = expected) do
     throw (IO.userError "assembled bus/table stream mismatch")
@@ -59,8 +63,10 @@ def checkM (name : String) (mark : String → Bool → IO Unit) : IO Unit := do
   let sliced := Keccak.buildWitness nLog qkeccak
   let gkrWriter : Keccak.Writer :=
     ⟨PcsTransport.duplexState writer.state, writer.stream, writer.challenges⟩
+  mark "keccak" true
   let reduction := Keccak.prove gkrWriter sliced qkeccak
     (tables.point.extract 0 nLog) ((tables.values[5]).extract 39 64)
+  mark "keccak" false
   let full ← ProverBus.readScalars s!"tests/fixtures/prover/{name}/stream.bin"
   unless decide (reduction.writer.stream = full.extract 0 reduction.writer.stream.size) do
     for i in [:reduction.writer.stream.size] do
@@ -83,7 +89,9 @@ def checkM (name : String) (mark : String → Bool → IO Unit) : IO Unit := do
       projected.2.2.state.pending = dense.2.2.state.pending) do
     throw (IO.userError "projected production Basis differs from dense lane rounds")
   IO.println s!"{name}: factored Basis and all six lane rounds match dense production; terms={basis.terms} shared_point_windows={(CompStark.Pcs.projectionWindows basis.columns).length}"
+  mark "pcs" true
   let result ← IO.ofExcept (← (PcsNative.openM mark log initial stack points ringPoint offset reduction.writer).run)
+  mark "pcs" false
   for i in [:result.writer.stream.size] do
     unless equal result.writer.stream[i]! full[i]! do
       let boundary := result.boundaries.find? fun x => i < x.2

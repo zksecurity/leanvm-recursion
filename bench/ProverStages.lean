@@ -35,7 +35,9 @@ def main (args : List String) : IO Unit := do
     let began ← IO.mkRef (0 : Nat)
     let elapsed ← IO.mkRef (0 : Nat)
     LeanVmSecurityTests.ProverStages.checkM name fun current start => do
-      if current == phase then
+      if phase == "all" then
+        pcsMark control acknowledgment "ack" ((if start then "begin " else "end ") ++ current)
+      else if current == phase then
         if start then
           pcsMark control acknowledgment "ack" "enable"
           began.set (← IO.monoNanosNow)
