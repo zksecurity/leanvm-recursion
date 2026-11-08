@@ -53,22 +53,22 @@ The scalar paired layout and deferred reduction reduce arithmetic and repeated w
 
 ## Native function and phase results
 
-The [projected records](pcs-projected-final.json) retain binary hashes, complete-proof verification output, inclusive function instruction references, and the three-run production phase gate. The native Rust build uses the pinned source and all native CPU features, including PCLMUL. Function counts sum both fixtures and divide Lean's duplicate differential/production replay by two, as in the baseline. Inclusive rows overlap and cannot be summed.
+The [projected records](pcs-projected-final.json) retain source revisions, binary hashes, complete-proof verification output, inclusive function instruction references, and the three-run production phase gate. The native Rust build uses the pinned source and all native CPU features, including PCLMUL. Function counts sum both fixtures and divide Lean's duplicate differential/production replay by two, as in the baseline. Inclusive rows overlap and cannot be summed.
 
 | Work | Lean function | Rust function | Lean before M Ir | Lean projected M Ir | Native Rust M Ir | Projected / Rust |
 | --- | --- | --- | ---: | ---: | ---: | ---: |
-| Projection matrix | `projectTensorPointWindow` | `Terms::project` | 5,480.059 | 3,639.467 | 170.470 | 21.35× |
-| Lane folds | `foldMatrix` | `fold_blocks` | 916.537 | 93.403 | 2.542 | 36.74× |
+| Projection matrix | `projectTensorPointWindow` | `Terms::project` | 5,480.059 | 3,639.473 | 170.462 | 21.35× |
+| Lane folds | `foldMatrix` | `fold_blocks` | 916.537 | 93.402 | 2.542 | 36.75× |
 | Weight reconstruction | `liftTensorPointBinaryScatter` | `fold_all_lanes (fused)` | 2,144.364 | 450.426 | 20.264 | 22.23× |
 | Lane messages | `round` | `round_msg_blocks` | 130.565 | 130.580 | 2.158 | 60.51× |
 
-Weight reconstruction excludes survivor-witness contraction, which costs 446.487 M Ir in `materializeWordLanes`. The two operations account for separate parts of Rust's fused `fold_all_lanes` workload. The lane-message row retains the baseline fusion mismatch: Lean includes the residual message, and Rust computes that message in its fused survivor function.
+Weight reconstruction excludes survivor-witness contraction, which costs 446.477 M Ir in `materializeWordLanes`. The two operations account for separate parts of Rust's fused `fold_all_lanes` workload. The lane-message row retains the baseline fusion mismatch: Lean includes the residual message, and Rust computes that message in its fused survivor function.
 
 | Fixture | Phase | Lean before M instructions | Lean projected M instructions | Native Rust M instructions | Projected / Rust |
 | --- | --- | ---: | ---: | ---: | ---: |
-| set | basis | 2,999.532 | 2,150.111 | 88.816 | 24.21× |
-| set | lanes | 1,600.707 | 663.174 | 12.506 | 53.03× |
-| fibonacci | basis | 3,552.230 | 2,581.872 | 88.672 | 29.12× |
-| fibonacci | lanes | 1,623.205 | 670.576 | 12.307 | 54.49× |
+| set | basis | 2,999.532 | 2,150.073 | 88.816 | 24.21× |
+| set | lanes | 1,600.707 | 663.220 | 12.506 | 53.03× |
+| fibonacci | basis | 3,552.230 | 2,581.962 | 88.672 | 29.12× |
+| fibonacci | lanes | 1,623.205 | 670.624 | 12.307 | 54.49× |
 
 The gate ratchets Basis and lanes independently. Both phases improve against the recorded baseline; both remain above 5× native Rust. Wall times are discarded because the host is loaded.
