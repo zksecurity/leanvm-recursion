@@ -42,3 +42,33 @@ The [arithmetic control records](pcs-hardware-comparison.json) measure the uncha
 | fibonacci | lanes | 12.307 | 12.307 | 2,645.999 | 215.00× |
 
 On this AMD Ryzen 7 3700X, disabling the wide SIMD features leaves the instruction counts essentially unchanged. Disabling scalar carry-less multiplication causes the large increase shown above. Native Rust remains the performance target. This control quantifies the hardware arithmetic advantage while algorithm and data-layout costs are assessed separately by the function profile.
+
+## Projected execution
+
+The production opener factors point columns at the low ten-bit boundary, shares each low pattern across claims, and caches projections only on its active high blocks. Ring coordinates share one transposed byte-fold plan over the occupied ring interval. Eight mixed-dot weights use the paired first/second limbs and consecutive third limbs of Rust's `Weights8`; the scalar implementation accumulates unreduced polynomial coordinates and reduces each output coordinate once. The six lane rounds fold the small `P` and `A` matrices. Their challenges contract the retained base witness once, and compact point/ring factors reconstruct the surviving weight.
+
+`combineOpeningBasisTensor_eq` proves complete Basis equality, including every coefficient, projection, witness entry and lift. `factoredLaneRoundsLift_code` identifies the deferred lane result with the reference execution; shared materialization and reconstruction have compiler equality theorems. Compiled tests compare complete projected and dense lane results, all transcript state, every proof byte, and certified verifier acceptance on SET and Fibonacci. The axiom audit checks the imported kernels and production adapter.
+
+The scalar paired layout and deferred reduction reduce arithmetic and repeated witness movement while retaining pure Lean multiplication. Native Rust remains the denominator for the phase target. The diagnostic software Rust build does not change that target. Ring low/high fold fusion and fused reconstruction/message evaluation remain separate opportunities; these measurements do not claim instruction parity or the completion of the 5× target.
+
+## Native function and phase results
+
+The [projected records](pcs-projected-final.json) retain binary hashes, complete-proof verification output, inclusive function instruction references, and the three-run production phase gate. The native Rust build uses the pinned source and all native CPU features, including PCLMUL. Function counts sum both fixtures and divide Lean's duplicate differential/production replay by two, as in the baseline. Inclusive rows overlap and cannot be summed.
+
+| Work | Lean function | Rust function | Lean before M Ir | Lean projected M Ir | Native Rust M Ir | Projected / Rust |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| Projection matrix | `projectTensorPointWindow` | `Terms::project` | 5,480.059 | 3,639.467 | 170.470 | 21.35× |
+| Lane folds | `foldMatrix` | `fold_blocks` | 916.537 | 93.403 | 2.542 | 36.74× |
+| Weight reconstruction | `liftTensorPointBinaryScatter` | `fold_all_lanes (fused)` | 2,144.364 | 450.426 | 20.264 | 22.23× |
+| Lane messages | `round` | `round_msg_blocks` | 130.565 | 130.580 | 2.158 | 60.51× |
+
+Weight reconstruction excludes survivor-witness contraction, which costs 446.487 M Ir in `materializeWordLanes`. The two operations account for separate parts of Rust's fused `fold_all_lanes` workload. The lane-message row retains the baseline fusion mismatch: Lean includes the residual message, and Rust computes that message in its fused survivor function.
+
+| Fixture | Phase | Lean before M instructions | Lean projected M instructions | Native Rust M instructions | Projected / Rust |
+| --- | --- | ---: | ---: | ---: | ---: |
+| set | basis | 2,999.532 | 2,149.999 | 88.816 | 24.21× |
+| set | lanes | 1,600.707 | 663.144 | 12.506 | 53.03× |
+| fibonacci | basis | 3,552.230 | 2,581.951 | 88.672 | 29.12× |
+| fibonacci | lanes | 1,623.205 | 670.577 | 12.307 | 54.49× |
+
+The gate ratchets Basis and lanes independently. Both phases improve against the recorded baseline; both remain above 5× native Rust. Wall times are discarded because the host is loaded.
