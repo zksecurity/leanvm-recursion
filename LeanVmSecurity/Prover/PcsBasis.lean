@@ -9,6 +9,7 @@ public import LeanVmSecurity.Prover.Bus.Honest
 public import LeanVmSecurity.Prover.Keccak.Native
 public import CompStark.Pcs.BasisColumnPrepared
 public import CompStark.Pcs.DirectSums
+public import CompStark.Pcs.Projected
 
 /-! Factored point and ring weights and projected production lane sumchecks. -/
 @[expose] public section
@@ -65,6 +66,8 @@ structure OpeningBasis (vars : Nat) where
   projections : Array Scalar
   /-- Original zero-padded witness before its lane restrictions. -/
   table : Array Scalar
+  /-- Every initial witness has sixty-four complete lane rows. -/
+  table_size : table.size = 2^(6+vars)
   /-- Reconstruct the final shared weight from one row of lane coefficients. -/
   lift : Vector Scalar terms → Vector Scalar (2^vars)
   /-- The specialized reconstruction preserves every complete compact-column lift. -/
@@ -94,6 +97,27 @@ def openingBasisCell {count : Nat} (pointLanes : Vector (Array Scalar) count)
       (CompStark.Pcs.applyCoordinates prepared.coordinates
         (mul (CompStark.Pcs.coordinateBasis bit) ringHigh[lane.val]!))) term
 
+/-- Build the complete lane-major coefficient matrix. -/
+def openingBasisCells {count : Nat} (pointLanes : Vector (Array Scalar) count)
+    (ringHigh : Array Scalar) (prepared : Setup) : Vector Scalar (64*(count+192)) :=
+  Vector.ofFn fun i => openingBasisCell pointLanes ringHigh prepared i.divNat i.modNat
+
+/-- Share the sampled binary-linear map across all ring coefficient cells. -/
+def openingBasisCellsPrepared {count : Nat} (pointLanes : Vector (Array Scalar) count)
+    (ringHigh : Array Scalar) (prepared : Setup) : Vector Scalar (64*(count+192)) :=
+  let maps := CompStark.Pcs.prepareCoordinates prepared.coordinates
+  Vector.ofFn fun i => Fin.addCases
+    (fun t : Fin count => mul prepared.scales[t.val+1]! pointLanes[t][i.divNat.val]!)
+    (fun bit : Fin 192 => mul prepared.scales[0]!
+      (CompStark.Pcs.applyCoordinateBytes maps
+        (mul (CompStark.Pcs.coordinateBasis bit) ringHigh[i.divNat.val]!))) i.modNat
+
+/-- Byte images retain every sampled point/ring coefficient of the small matrix. -/
+@[csimp] theorem openingBasisCells_code : @openingBasisCells = @openingBasisCellsPrepared := by
+  funext count pointLanes ringHigh prepared
+  simp only [openingBasisCells, openingBasisCellsPrepared, openingBasisCell,
+    CompStark.Pcs.applyCoordinateBytes_eq]
+
 /-- Assemble compact factors and their two matrices from checked physical selectors. -/
 def combineOpeningBasis {count : Nat} (vars : Nat) (stack : ByteArray)
     (windows : Vector (CompStark.Pcs.BasisWindow (2^vars)) count)
@@ -103,14 +127,38 @@ def combineOpeningBasis {count : Nat} (vars : Nat) (stack : ByteArray)
   let columns := windows.map CompStark.Pcs.BasisColumn.point ++
     Vector.ofFn (fun bit : Fin 192 => CompStark.Pcs.BasisColumn.binary ringLow bit)
   let terms := count+192
-  let coefficients : Vector Scalar (64*terms) := Vector.ofFn fun i =>
-    openingBasisCell pointLanes ringHigh prepared i.divNat i.modNat
+  let coefficients := openingBasisCells pointLanes ringHigh prepared
   let words : Vector Word (64*2^vars) := Vector.ofFn fun i =>
     if i.val < stack.size/8 then ⟨Commit.readWord stack (8*i.val)⟩ else ⟨0⟩
   let projections := CompStark.Pcs.projectColumns 64 (2^vars) terms words columns
   ⟨terms, columns, coefficients.toArray, projections.toArray, (words.map base).toArray,
+    by simp only [Vector.size_toArray, pow_add]; rfl,
     CompStark.Pcs.liftPointBinary (2^vars) count windows ringLow,
     CompStark.Pcs.liftPointBinary_eq (2^vars) count windows ringLow⟩
+
+/-- Assemble the compact Basis with retained byte plans and joint ring-coordinate projection. -/
+def combineOpeningBasisProjected {count : Nat} (vars : Nat) (stack : ByteArray)
+    (windows : Vector (CompStark.Pcs.BasisWindow (2^vars)) count)
+    (pointLanes : Vector (Array Scalar) count) (ringWindow : CompStark.Pcs.BasisWindow (2^vars))
+    (ringHigh : Array Scalar) (prepared : Setup) : OpeningBasis vars :=
+  let ringLow := ringWindow.expand
+  let columns := windows.map CompStark.Pcs.BasisColumn.point ++
+    Vector.ofFn (fun bit : Fin 192 => CompStark.Pcs.BasisColumn.binary ringLow bit)
+  let terms := count+192
+  let coefficients := openingBasisCells pointLanes ringHigh prepared
+  let words : Vector Word (64*2^vars) := Vector.ofFn fun i =>
+    if i.val < stack.size/8 then ⟨Commit.readWord stack (8*i.val)⟩ else ⟨0⟩
+  let projections := CompStark.Pcs.projectPointBinary 64 (2^vars) count words windows ringLow
+  ⟨terms, columns, coefficients.toArray, projections.toArray, (words.map base).toArray,
+    by simp only [Vector.size_toArray, pow_add]; rfl,
+    CompStark.Pcs.liftPointBinary (2^vars) count windows ringLow,
+    CompStark.Pcs.liftPointBinary_eq (2^vars) count windows ringLow⟩
+
+/-- Shared byte projection preserves every Basis factor, matrix and reconstruction. -/
+@[csimp] theorem combineOpeningBasis_code :
+    @combineOpeningBasis = @combineOpeningBasisProjected := by
+  funext count vars stack windows pointLanes ringWindow ringHigh prepared
+  simp only [combineOpeningBasis, combineOpeningBasisProjected, CompStark.Pcs.projectPointBinary_eq]
 
 /-- Build point windows and ring-coordinate columns, and project the actual committed stack. -/
 def prepareOpeningBasis (logN : Nat) (stack : ByteArray) (points : Array PointClaim)

@@ -17,8 +17,23 @@ namespace LeanVmSecurityTests.ProverStages
 open LeanVmSecurity LeanVmSecurity.Field LeanVmSecurity.Prover
 open Bus
 
+/-- Compare deferred lane contractions with repeated exact folds for base and extension inputs. -/
+def checkLaneMaterialization : IO Unit := do
+  for vars in [0, 1, 3] do
+    for count in [0, 1, 6] do
+      let challenges : Vector Scalar count := Vector.ofFn fun i =>
+        ⟨⟨(i.val+7).toUInt64⟩, ⟨(i.val+11).toUInt64⟩, ⟨(i.val+17).toUInt64⟩⟩
+      for extension in [false, true] do
+        let table := Array.ofFn fun i : Fin (2^count*2^vars) =>
+          if extension then (⟨⟨(i.val+1).toUInt64⟩, ⟨(i.val+3).toUInt64⟩, ⟨(i.val+5).toUInt64⟩⟩ : Scalar)
+          else base ⟨((i.val+1)*0x9e3779b97f4a7c15).toUInt64⟩
+        let reference := challenges.toArray.foldl (fun acc r => PcsNative.foldMatrix (2^vars) acc r) table
+        unless PcsNative.materializeLanes vars count table challenges == reference do
+          throw (IO.userError "deferred lane materialization differs from repeated folds")
+
 /-- Generate the commitment prefix and bus/table proof from one native witness and writer. -/
 def checkM (name : String) (mark : String → Bool → IO Unit) : IO Unit := do
+  checkLaneMaterialization
   let directory := s!"tests/fixtures/witness/{name}"
   let bytecode ← IO.FS.readBinFile s!"{directory}/bytecode.bin"
   let some prog := Commit.decodeProgram bytecode | throw (IO.userError "invalid fixture bytecode")

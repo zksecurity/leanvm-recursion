@@ -3,7 +3,7 @@ Copyright (c) 2026 zkSecurity. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
-public import LeanVmSecurity.Prover.PcsBasisReady
+public import LeanVmSecurity.Prover.PcsBasisTensor
 
 /-! Certified projected execution of the complete production PCS opener. -/
 set_option backward.isDefEq.respectTransparency false
