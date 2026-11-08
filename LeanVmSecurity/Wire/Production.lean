@@ -85,7 +85,8 @@ theorem evaluatedProduction_schedule (choices : Instance.JohnsonChoices) (vars r
   evaluatedLadder_schedule choices _ _ _ _ _ _ _ _
 
 /-- Factored physical and query evaluators at one proof's checked production announcement. -/
-def productionFastSetup (prog : Program) (announcement : Compiled.CheckedAnnouncement prog) :
+def productionFastSetupFromImage (prog : Program) (image : ByteArray)
+    (image_eq : image = Commit.programBytes prog) (announcement : Compiled.CheckedAnnouncement prog) :
     FastSetup prog (Instance.stackVars prog announcement.val.layout) (Instance.packs announcement.val.layout) :=
   let layout := announcement.val.layout
   let schedule := evaluatedProduction (Instance.stackVars prog layout) announcement.val.rate
@@ -93,8 +94,8 @@ def productionFastSetup (prog : Program) (announcement : Compiled.CheckedAnnounc
   let columns := Instance.columnEvaluatedShared prog layout
   let lift := Instance.pieceLiftEvaluator prog layout .keccak
   let permutation := Compose.initialPermutation schedule.schedule
-  { programImage := Commit.programBytes prog
-    programImage_eq := rfl
+  { programImage := image
+    programImage_eq := image_eq
     layout := layout
     columnClaim := fun claim => Instance.permuteEvaluated permutation (columns claim)
     packedLift := fun point =>
@@ -104,11 +105,23 @@ def productionFastSetup (prog : Program) (announcement : Compiled.CheckedAnnounc
     initialRowWords := ((Instance.blocks prog layout).total + 2 ^ (Instance.stackVars prog layout - schedule.schedule.lanes) - 1) /
       2 ^ (Instance.stackVars prog layout - schedule.schedule.lanes) }
 
+/-- Factored physical and query evaluators with the program's canonical public image. -/
+def productionFastSetup (prog : Program) (announcement : Compiled.CheckedAnnouncement prog) :
+    FastSetup prog (Instance.stackVars prog announcement.val.layout) (Instance.packs announcement.val.layout) :=
+  productionFastSetupFromImage prog (Commit.programBytes prog) rfl announcement
+
+/-- Reusing a certified program image preserves the complete fast setup. -/
+theorem productionFastSetupFromImage_eq (prog : Program) (image : ByteArray)
+    (image_eq : image = Commit.programBytes prog) (announcement : Compiled.CheckedAnnouncement prog) :
+    productionFastSetupFromImage prog image image_eq announcement = productionFastSetup prog announcement := by
+  subst image
+  rfl
+
 /-- Fast verification uses precisely the runtime projection of the announcement's certified parameters. -/
 theorem productionFastSetup_setup (prog : Program) (announcement : Compiled.CheckedAnnouncement prog)
     (choices : Instance.JohnsonChoices) (input : PublicInput) :
     (productionFastSetup prog announcement).setup = setupData (announcement.params choices input) := by
-  unfold productionFastSetup FastSetup.setup
+  unfold productionFastSetup productionFastSetupFromImage FastSetup.setup
   dsimp only
   simp only [evaluatedProduction_schedule choices]
   change SetupData.mk _ _ _ _ _ = SetupData.mk _ _ _ _ _
@@ -129,6 +142,22 @@ def verifyProductionBytes (prog : Program) (statement bytecode : ByteArray) (byt
       let fast := productionFastSetup prog ⟨announcement, valid⟩
       verifyBytesFast fast (setupBytes fast.setup) statement bytecode bytes
     else false
+
+/-- Prepare a program's canonical image once before verifying any of its statements. -/
+@[macro_inline] def productionVerifier (prog : Program) : ByteArray → ByteArray → ProofBytes → Bool :=
+  let image := Commit.programBytes prog
+  fun statement bytecode bytes =>
+    match parseAnnouncement bytes with
+    | none => false
+    | some announcement =>
+      if valid : announcement.Valid prog then
+        let fast := productionFastSetupFromImage prog image rfl ⟨announcement, valid⟩
+        verifyBytesFast fast (setupBytes fast.setup) statement bytecode bytes
+      else false
+
+/-- The reusable program verifier makes the original decision on every supplied byte string. -/
+theorem productionVerifier_eq (prog : Program) : productionVerifier prog = verifyProductionBytes prog := by
+  rfl
 
 /-- Factored verification accepts only proofs verified under their own successful `paramsOf`. -/
 theorem verifyProductionBytes_acceptance (prog : Program) (choices : Instance.JohnsonChoices)

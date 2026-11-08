@@ -197,3 +197,6 @@ The ternary assignment tensor uses packed 32-bit cells for its sixteen-bit assig
 | Total | 4,331,278,539 | 10,788,713,131 |
 
 `Claim.toProtocol` interprets the native running claim in the verifier dimensions. `inputWeights_toField` proves that every one of the 4096 native input-opening weights equals the corresponding protocol committed-slot and slice weight, including the fourteen spare slots and both segment weights. Together with the output-word opening refinement and honest-transcript uniqueness, this supplies further boundary links for the native completeness proof; it does not discharge native product/tensor semantics, layer propagation or quadratic-opening message honesty.
+
+
+The [rounds workload profile](keccak-gkr-phases-rounds-baseline.json) records 4,027,689,835 active and 10,433,431,785 heavy reduction instructions, with complete Rust byte conformance after each measured replay. Its nested pack counters separate map preparation (952,279,222 active; 952,544,951 heavy), ternary tensors (604,280,428; 2,413,796,675), coefficient generation (410,873,409; 1,956,893,343), and folds (82,524,634; 334,707,879). The profile retains the executable and source hashes and the loaded-host phase clocks; these are instruction diagnostics, not quiet-host wall-time claims.

@@ -1,0 +1,953 @@
+{
+  "metadata": {
+    "cpu": "Architecture:                            x86_64\nCPU op-mode(s):                          32-bit, 64-bit\nAddress sizes:                           43 bits physical, 48 bits virtual\nByte Order:                              Little Endian\nCPU(s):                                  16\nOn-line CPU(s) list:                     0-15\nVendor ID:                               AuthenticAMD\nModel name:                              AMD Ryzen 7 3700X 8-Core Processor\nCPU family:                              23\nModel:                                   113\nThread(s) per core:                      2\nCore(s) per socket:                      8\nSocket(s):                               1\nStepping:                                0\nFrequency boost:                         enabled\nCPU(s) scaling MHz:                      89%\nCPU max MHz:                             4426.1709\nCPU min MHz:                             2200.0000\nBogoMIPS:                                7199.83\nFlags:                                   fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 ht syscall nx mmxext fxsr_opt pdpe1gb rdtscp lm constant_tsc rep_good nopl nonstop_tsc cpuid extd_apicid aperfmperf rapl pni pclmulqdq monitor ssse3 fma cx16 sse4_1 sse4_2 x2apic movbe popcnt aes xsave avx f16c rdrand lahf_lm cmp_legacy svm extapic cr8_legacy abm sse4a misalignsse 3dnowprefetch osvw ibs skinit wdt tce topoext perfctr_core perfctr_nb bpext perfctr_llc mwaitx cpb cat_l3 cdp_l3 hw_pstate ssbd mba ibpb stibp vmmcall fsgsbase bmi1 avx2 smep bmi2 cqm rdt_a rdseed adx smap clflushopt clwb sha_ni xsaveopt xsavec xgetbv1 cqm_llc cqm_occup_llc cqm_mbm_total cqm_mbm_local clzero irperf xsaveerptr rdpru wbnoinvd arat npt lbrv svm_lock nrip_save tsc_scale vmcb_clean flushbyasid decodeassists pausefilter pfthreshold avic v_vmsave_vmload vgif v_spec_ctrl umip rdpid overflow_recov succor smca sev sev_es ibpb_exit_to_user\nVirtualization:                          AMD-V\nL1d cache:                               256 KiB (8 instances)\nL1i cache:                               256 KiB (8 instances)\nL2 cache:                                4 MiB (8 instances)\nL3 cache:                                32 MiB (2 instances)\nNUMA node(s):                            1\nNUMA node0 CPU(s):                       0-15\nVulnerability Gather data sampling:      Not affected\nVulnerability Indirect target selection: Not affected\nVulnerability Itlb multihit:             Not affected\nVulnerability L1tf:                      Not affected\nVulnerability Mds:                       Not affected\nVulnerability Meltdown:                  Not affected\nVulnerability Mmio stale data:           Not affected\nVulnerability Reg file data sampling:    Not affected\nVulnerability Retbleed:                  Mitigation; untrained return thunk; SMT enabled with STIBP protection\nVulnerability Spec rstack overflow:      Mitigation; Safe RET\nVulnerability Spec store bypass:         Mitigation; Speculative Store Bypass disabled via prctl\nVulnerability Spectre v1:                Mitigation; usercopy/swapgs barriers and __user pointer sanitization\nVulnerability Spectre v2:                Mitigation; Retpolines; IBPB conditional; STIBP always-on; RSB filling; PBRSB-eIBRS Not affected; BHI Not affected\nVulnerability Srbds:                     Not affected\nVulnerability Tsa:                       Not affected\nVulnerability Tsx async abort:           Not affected\nVulnerability Vmscape:                   Mitigation; IBPB before exit to userspace\n",
+    "affinity_cpu": 5,
+    "head": "607f944be5c788a7d4eec39a77452bfed31c382c",
+    "binary_sha256": "4cdbc3be80a781a950af491d9a692ceb0a1f25b70880e0caa7eaa7e8111105e9",
+    "fixture_manifest": {
+      "revision": "9d8bce818aa7c7e18e67026e522a9b1539d0a57d",
+      "files": {
+        "active/challenges.bin": {
+          "bytes": 6216,
+          "sha256": "ac23dc6c5a2e15c4b8c06895ad38c053690ee619eb228d150d2010d3e2a90aa2"
+        },
+        "active/claim-0.bin": {
+          "bytes": 38952,
+          "sha256": "8bbad63e6d1d230342012cd2b2d9a7e7b61ccaed5b2de0f81c3d4af7bde9c2e3"
+        },
+        "active/claim-1.bin": {
+          "bytes": 38952,
+          "sha256": "be01c42ac28875bddbf516e6c3b3e98327e9325904dd2cedf67c84e7e63c60e0"
+        },
+        "active/claim-10.bin": {
+          "bytes": 38952,
+          "sha256": "a18239324461bf83f747328e2931b23e8e54faeac5cdef5e0ab18491a15882bf"
+        },
+        "active/claim-11.bin": {
+          "bytes": 38952,
+          "sha256": "c05c7b3e25a1e9d45d6bf579a71a1d792e3356d1c45fc35904a9218dfe1bba51"
+        },
+        "active/claim-2.bin": {
+          "bytes": 38952,
+          "sha256": "6c15dd432919dd4cc6adad6574d472ff73a33848d85b530468b49d1810d1ac49"
+        },
+        "active/claim-3.bin": {
+          "bytes": 38952,
+          "sha256": "e40af2c3bf9f112401b2d136ef170fc4091833f74f5b2f6d02aed8c0fc1244c9"
+        },
+        "active/claim-4.bin": {
+          "bytes": 38952,
+          "sha256": "ca7ec9c0aeb7c5f162f5d22efae90ccf0b3b7833a9a1d204b4c450526d79b62c"
+        },
+        "active/claim-5.bin": {
+          "bytes": 38952,
+          "sha256": "fc92a6f298ebf6e7ea07f25b0df44f81281726c4617eb730c4b0d459613bb4ac"
+        },
+        "active/claim-6.bin": {
+          "bytes": 38952,
+          "sha256": "0bf83d6cee76509bd2670491aec11a094e0c97a8c2b1ec09c219a606955008ba"
+        },
+        "active/claim-7.bin": {
+          "bytes": 38952,
+          "sha256": "f99386e4a92d8d6a55d727c1264f0f35c7b0024d59f8708e76584795df7b51f0"
+        },
+        "active/claim-8.bin": {
+          "bytes": 38952,
+          "sha256": "a30c87358023f832a509709ed825a33b85449e26a49d5faea26960e0c52474a2"
+        },
+        "active/claim-9.bin": {
+          "bytes": 38952,
+          "sha256": "f00490539b215619f8bf6907677446f41f6309e5af8f0be6bec09e29c17cbd00"
+        },
+        "active/committed.bin": {
+          "bytes": 262144,
+          "sha256": "b2b4dd91c18519e55f7b0ec1fc30c9b3e9f809790ad5c73461cad7c8504472b4"
+        },
+        "active/instance.bin": {
+          "bytes": 216,
+          "sha256": "0c146ac030073d8c017b9c8b7ce43c9d833b7205653308d9b2e9d92f78bdee5e"
+        },
+        "active/layer-0.bin": {
+          "bytes": 102400,
+          "sha256": "14a80c5808837260b88fa50262aeeb7fd6d578704d769ffe00ef8013ec973827"
+        },
+        "active/layer-1.bin": {
+          "bytes": 102400,
+          "sha256": "8f363b8ec5016b72649c0565bd4586fa008691f4acb2a624dbad464fc290a37e"
+        },
+        "active/layer-10.bin": {
+          "bytes": 102400,
+          "sha256": "78fc29694dc329782f2bdc3bf3b4bfb4d155acf62bee19ffd587153d2018a638"
+        },
+        "active/layer-11.bin": {
+          "bytes": 102400,
+          "sha256": "c20c5cb3d01795bf8281896ea9d477ae8486871bd0519e0b7b6213065333361d"
+        },
+        "active/layer-12.bin": {
+          "bytes": 102400,
+          "sha256": "c501ae708e7eb9fe7f7bbac81d0a024a27d2b60d5788f7e1b5ad73a90e0e9522"
+        },
+        "active/layer-13.bin": {
+          "bytes": 102400,
+          "sha256": "82ce96fb05c4abdcb8587a20140a52525aac8e328380e3f2a5c09e028a336c74"
+        },
+        "active/layer-14.bin": {
+          "bytes": 102400,
+          "sha256": "42a2e6df58a8da34db937358878a1962ad9517daa4fbc46116907701b7b220b5"
+        },
+        "active/layer-15.bin": {
+          "bytes": 102400,
+          "sha256": "e577539233823a548f9c032ca0a2346db71778451125c6cf067c62ed2f57e6c4"
+        },
+        "active/layer-16.bin": {
+          "bytes": 102400,
+          "sha256": "beb003b91f1e73731af566725980dbeab31c1c44201354369b948ee75219a46a"
+        },
+        "active/layer-17.bin": {
+          "bytes": 102400,
+          "sha256": "50747f5b432bce5c0e0c627879d96f48457972650139ff37cca8111a66dee564"
+        },
+        "active/layer-18.bin": {
+          "bytes": 102400,
+          "sha256": "745688119cc4cda2754e7d45774294d2f25c458429ddc794ee0ef69d9eebc92e"
+        },
+        "active/layer-19.bin": {
+          "bytes": 102400,
+          "sha256": "ecb4f31ca2177978bc1c5a46053dc02a656e69bdcea3445a57b77dac70cb0f63"
+        },
+        "active/layer-2.bin": {
+          "bytes": 102400,
+          "sha256": "e1598dfe9a8ede7bf700cde52e7a5c768d85791e7f7d6c717a1bda46cead5ebf"
+        },
+        "active/layer-20.bin": {
+          "bytes": 102400,
+          "sha256": "be1ffe0ab877553967c1dd52c1b2993336a8a450183494bbceda1a52f44f9f6c"
+        },
+        "active/layer-21.bin": {
+          "bytes": 102400,
+          "sha256": "14cbba9268dffb0c364cc1b152c60ec2df2ae7dc1483bf874a95ee86e7b5359d"
+        },
+        "active/layer-22.bin": {
+          "bytes": 102400,
+          "sha256": "a1d776d1fc8aa5863ab055655872e8f4802669d15a22115ae18f9253d64f7241"
+        },
+        "active/layer-23.bin": {
+          "bytes": 102400,
+          "sha256": "8d4e4d89cc22bd6c5057ee6227d1c48159a6b8e5a2d46019e245ffdbea8d8a6a"
+        },
+        "active/layer-24.bin": {
+          "bytes": 102400,
+          "sha256": "3cdbff8b46e8bc09740a35c8ef4328684389699671d9ca48cb426f8ce7e0fd77"
+        },
+        "active/layer-3.bin": {
+          "bytes": 102400,
+          "sha256": "ee498abe8325cadaff197b6ac8759790636f3b49fdd32bb28a37ad07a61ad4de"
+        },
+        "active/layer-4.bin": {
+          "bytes": 102400,
+          "sha256": "077b10e0b53ad3d9266498bf83d8c8041f792205bf442a67a94ac871ab95cca5"
+        },
+        "active/layer-5.bin": {
+          "bytes": 102400,
+          "sha256": "57fd58aedd9c01889d8c70c0c2557829c6c5da123b4fa4417b9ab0d75338e4f7"
+        },
+        "active/layer-6.bin": {
+          "bytes": 102400,
+          "sha256": "4194562b90125708329f7a605f862a509290782e7d94652c76e75483e75d3087"
+        },
+        "active/layer-7.bin": {
+          "bytes": 102400,
+          "sha256": "37bf8b29a089635a128db52f70d94ad0895aa214e4f6b1baa3120ec49d726492"
+        },
+        "active/layer-8.bin": {
+          "bytes": 102400,
+          "sha256": "dae0511e7c70fea1e8b9a21494ed2cfb691e892e121b71a79f3f5b63c6eae894"
+        },
+        "active/layer-9.bin": {
+          "bytes": 102400,
+          "sha256": "20b19c671c33996e1258682f455bc8038273a9ed48d5be26807b87451a6bdbd6"
+        },
+        "active/output.bin": {
+          "bytes": 600,
+          "sha256": "f5a1067ddde8c39824fe4db18762551ee121d90ac762c4f1868dda56fefe3d15"
+        },
+        "active/slice-point.bin": {
+          "bytes": 360,
+          "sha256": "aa85392aa29c9662beab1f6289a0a06482f0deeecf84aa928545903af48f555c"
+        },
+        "active/slices.bin": {
+          "bytes": 1536,
+          "sha256": "3542410c9e8c7664eafa8d5dabc2832e2acefda7a2bf30373636416b787b5ae7"
+        },
+        "active/stream.bin": {
+          "bytes": 30312,
+          "sha256": "968cb28ed29934961db697da08900ca1cc2902960c56909733253a445f369e1e"
+        },
+        "active/word-point.bin": {
+          "bytes": 360,
+          "sha256": "ede2ccbe47a7209535d4ab9d93420a8914f44349b2c0b0c9453c80873c9ab3d5"
+        },
+        "active/word-value.bin": {
+          "bytes": 24,
+          "sha256": "36b15a8bbedc398a331e946ed57f6c918de5792073c31fad445c852c8885fd1f"
+        },
+        "heavy/challenges.bin": {
+          "bytes": 6840,
+          "sha256": "b3d8e019e3beae918b1c30f8b11341c6309c3b0c19e0305bbba63fc168b8dae7"
+        },
+        "heavy/claim-0.bin": {
+          "bytes": 39000,
+          "sha256": "763fd9ea86e881c97d1ad3379090cf38da2c85ea8f09b8e5b10f0a391b7be608"
+        },
+        "heavy/claim-1.bin": {
+          "bytes": 39000,
+          "sha256": "ed70acd5a51e4d7bdf25da29816bd6ae7f0c0dbafca2530a49cb58fffd48403c"
+        },
+        "heavy/claim-10.bin": {
+          "bytes": 39000,
+          "sha256": "f107f5c53ccf5d9342a2e8322a782f5741afd972e5f1ca8b1e9493ff0352913c"
+        },
+        "heavy/claim-11.bin": {
+          "bytes": 39000,
+          "sha256": "ccbb2c04f2ebcf35c0ade0546e845d505b59f527fb35ae7b58f38e3b7a4263cb"
+        },
+        "heavy/claim-2.bin": {
+          "bytes": 39000,
+          "sha256": "ca3fe9567a9cd23f4c62ad1bccca96f71a8c1ba5e6af9f9e71257b20570ddab7"
+        },
+        "heavy/claim-3.bin": {
+          "bytes": 39000,
+          "sha256": "f9b1b2f9389af062c8c8e9c14d1f1e05a89b04ef3aa45c1c170d34b6557eddc9"
+        },
+        "heavy/claim-4.bin": {
+          "bytes": 39000,
+          "sha256": "7561cbfa95dbd34cc9551d77c0d2e3f22875fdc52a30360bb404f2ceceef9324"
+        },
+        "heavy/claim-5.bin": {
+          "bytes": 39000,
+          "sha256": "baa84ca9cf833d8869a3a44cb58b82bae705fc8f234fe2336d09a259141d4fda"
+        },
+        "heavy/claim-6.bin": {
+          "bytes": 39000,
+          "sha256": "3dbe2793ffcf4062b59fe30b34c4fde9a126f9dbfa5611bdb1e528355329e574"
+        },
+        "heavy/claim-7.bin": {
+          "bytes": 39000,
+          "sha256": "28512b06bceb276b81093109bddc4390219724adf471499d2ac40aa1f5320709"
+        },
+        "heavy/claim-8.bin": {
+          "bytes": 39000,
+          "sha256": "c1a072530dc4dfe540d14df0e158d3b6c5c178d3dee4a26593636a10175f7459"
+        },
+        "heavy/claim-9.bin": {
+          "bytes": 39000,
+          "sha256": "eb313c568a3b23537df0c3776443ba493a63f4d72779aea643d7810226f7f7f3"
+        },
+        "heavy/committed.bin": {
+          "bytes": 1048576,
+          "sha256": "8710a199aae2b16ed52491425f6c9254f8c1c71c1cd8b57034a4ce7ec13e2eaf"
+        },
+        "heavy/instance.bin": {
+          "bytes": 264,
+          "sha256": "3f664cce9f4da898a5721e9011ea604d05e729d3cabe2419301fc83697aeba68"
+        },
+        "heavy/layer-0.bin": {
+          "bytes": 409600,
+          "sha256": "93b0498c4b4b1f3f7f10577867476b79cb16b2f2cd5b19d75c129fd2a61b7892"
+        },
+        "heavy/layer-1.bin": {
+          "bytes": 409600,
+          "sha256": "f6781023ce17423fb51f5149c973b91cf7c16022191a0232c6508617f75e93b8"
+        },
+        "heavy/layer-10.bin": {
+          "bytes": 409600,
+          "sha256": "82c278f945f08a31cfd9d26a7cd4804740ab784139396a4d482cbbc5ec14c6ef"
+        },
+        "heavy/layer-11.bin": {
+          "bytes": 409600,
+          "sha256": "796c53c23a322539552090352a0a42177f1682be8983e4679373bb5defa6d29e"
+        },
+        "heavy/layer-12.bin": {
+          "bytes": 409600,
+          "sha256": "56f34b65ca38af30e42f79221eadd163ee937cb11ee045e8065f97aa85b1a83f"
+        },
+        "heavy/layer-13.bin": {
+          "bytes": 409600,
+          "sha256": "a2e42450f697275d403cb7d0004b8d481efe48002c70a3bff8e89f5da2471320"
+        },
+        "heavy/layer-14.bin": {
+          "bytes": 409600,
+          "sha256": "0c33bd1fe64ad2bf6f7b9437a94a3009fa7a5a9a74e5886399d3e25cb1521a14"
+        },
+        "heavy/layer-15.bin": {
+          "bytes": 409600,
+          "sha256": "5921702b704f9a6bc3c715f95a8bc49d68cafa0df2b4a8fd23c1993aaf4526df"
+        },
+        "heavy/layer-16.bin": {
+          "bytes": 409600,
+          "sha256": "ae66277344178f1a3953f35c69765fdd54ae6d0116fdb1252f97a2cbc4fc47d2"
+        },
+        "heavy/layer-17.bin": {
+          "bytes": 409600,
+          "sha256": "b2957eb97d8539ff0b645c7902458374f0255a255ca7af50dc41ccd272bbc7fb"
+        },
+        "heavy/layer-18.bin": {
+          "bytes": 409600,
+          "sha256": "ca7b4d809a9507b081ed48d82ffc3a7049f4662d769568b7793bf8b3041850f4"
+        },
+        "heavy/layer-19.bin": {
+          "bytes": 409600,
+          "sha256": "e1f07c5570c6472dbbab473d646d055772650ad6f9ba003b8ba561f57b9543fa"
+        },
+        "heavy/layer-2.bin": {
+          "bytes": 409600,
+          "sha256": "fac2ef08912831fc4ff8da945e74d0bcc3ce755811242e042dc75673be755442"
+        },
+        "heavy/layer-20.bin": {
+          "bytes": 409600,
+          "sha256": "6806a6f83afa565c58175938e60e69e9a6c5e0d228b9846a66113935b21b6cea"
+        },
+        "heavy/layer-21.bin": {
+          "bytes": 409600,
+          "sha256": "5d8f5d32e1183f9e1def87c9bd52c774baf91e981900264cd227c1e534ed835d"
+        },
+        "heavy/layer-22.bin": {
+          "bytes": 409600,
+          "sha256": "bc39c705f2a475059245f59e329cb36e3f01560c8b5d2c215848cfa6618710be"
+        },
+        "heavy/layer-23.bin": {
+          "bytes": 409600,
+          "sha256": "60c1de48c3fddd920bfb412bdd362842c76034446d0290c150465547f903f2d1"
+        },
+        "heavy/layer-24.bin": {
+          "bytes": 409600,
+          "sha256": "c6a0fec4ea10dd8ed53f8dce623166c77671050386d8b0c44962f040de1ab6bc"
+        },
+        "heavy/layer-3.bin": {
+          "bytes": 409600,
+          "sha256": "b3ebb3c31e14a415bdf962e1e5a2d8cc0349eb6589d6c132454d2a1c004ab2d7"
+        },
+        "heavy/layer-4.bin": {
+          "bytes": 409600,
+          "sha256": "cd3120bdf7b73fcb8fa852a2d799d181f24aad1d14897718306c3e93350585c1"
+        },
+        "heavy/layer-5.bin": {
+          "bytes": 409600,
+          "sha256": "771b0d73e61c3bbe660d5a961cc03f9218130c2435c25da6d29c36340b1eb7e5"
+        },
+        "heavy/layer-6.bin": {
+          "bytes": 409600,
+          "sha256": "d040b744543c92de0a40f7227ef37f6cf75387df8f1e927236c2ddec4d41133e"
+        },
+        "heavy/layer-7.bin": {
+          "bytes": 409600,
+          "sha256": "be968a2f38c4bf0d9a4f2dd7a1c7825c24c356a0d03a725903a27526582ad54c"
+        },
+        "heavy/layer-8.bin": {
+          "bytes": 409600,
+          "sha256": "91cacaaae132b73d7a6130517dbadc08e2edc7f7aced45cadb8f309d2b79c491"
+        },
+        "heavy/layer-9.bin": {
+          "bytes": 409600,
+          "sha256": "7be5a757d2453318af0a45f04a26c37f6c61cb0f1ad89a7b0432597d680e4392"
+        },
+        "heavy/output.bin": {
+          "bytes": 600,
+          "sha256": "f962d7c411409a8e62b294c11d277e911e41ec1d6d68017486201037d482c32e"
+        },
+        "heavy/slice-point.bin": {
+          "bytes": 408,
+          "sha256": "02afe8dc10079278254e46e1aa1fdbd71bd6193ea4475927fb20d87aec870d26"
+        },
+        "heavy/slices.bin": {
+          "bytes": 1536,
+          "sha256": "1f2c83c2dd2f2ab2bb087f4b55019a0ddbce37eba6f7c83bc5e114b0338ee6b6"
+        },
+        "heavy/stream.bin": {
+          "bytes": 31464,
+          "sha256": "5688fa425e8b1c2bf85228cd25e51cc4db2c7a47160a93a7cf083b3e069c91bc"
+        },
+        "heavy/word-point.bin": {
+          "bytes": 408,
+          "sha256": "f82cbc5e477fd8600d2a67e179e5e2714271c2ce50b19252aa52983bca3c40ef"
+        },
+        "heavy/word-value.bin": {
+          "bytes": 24,
+          "sha256": "b0c2c0ae41505113db4121972faa8634bfcd1a98831cbb1ce7d6f8dfe054a6d2"
+        }
+      }
+    },
+    "source_sha256": {
+      "LeanVmSecurity/Prover/Keccak/BinaryEvaluation.lean": "d54b09a221dfa901195c53da06bf8d783df889659e2585c5e48185689a80aac8",
+      "LeanVmSecurity/Prover/Keccak/BinaryTensor.lean": "d5f27299ac77414bb25a5b9b60947ff164ca550e8a7e2063f758e5729e965998",
+      "LeanVmSecurity/Prover/Keccak/BinaryValues.lean": "9bd94ed8d36abae5a889835b0e17e426a3a982624a8f001e58ff406e6099dfc4",
+      "LeanVmSecurity/Prover/Keccak/BucketLoops.lean": "10bff447bc428c1d56dfdfe82a780773d8133a7542a443070b1b1aa72bf25594",
+      "LeanVmSecurity/Prover/Keccak/BucketProofs.lean": "ab6fa8e963ff8746cd9b52e75fdcf9b41ad8bc62c4a1a8e572a15e4e4bcf9a0f",
+      "LeanVmSecurity/Prover/Keccak/Cofactor.lean": "13f00ad16dcfe8822cbcbc5502f883e8db4fc083bb625850c45a43e2e00bacea",
+      "LeanVmSecurity/Prover/Keccak/CofactorBlocks.lean": "dd3a8e85ab271259f22b15395dd0a227dfa8eb446269d0be9bc4f1b5e1565029",
+      "LeanVmSecurity/Prover/Keccak/CofactorTransport.lean": "ef5703c9e542ac1291e4b3743e74481030ff5971ac257d4c198955e889ebd80a",
+      "LeanVmSecurity/Prover/Keccak/Completeness.lean": "ef990b51c240d270b7a376c78bd4d553140b97c426030adcd9c7c0897a652cbf",
+      "LeanVmSecurity/Prover/Keccak/EarlyPackTrace.lean": "d7a4561a574fdccd1ddcf36b0c509ee1875048478f7aa941dd380fa4b531c4c8",
+      "LeanVmSecurity/Prover/Keccak/EarlyRounds.lean": "2272110ae814a74738a999af6b5b942912f6e0183ec55b249f44f6e9aa89d7f0",
+      "LeanVmSecurity/Prover/Keccak/FieldTransport.lean": "c6b1d9bb564bb98e24340a96253791d74577e6e0c96441873e62f1b79fcaa9b4",
+      "LeanVmSecurity/Prover/Keccak/FoldedPackMaps.lean": "f6e735b73c8a208f2a3632bfd07a5699b1c5dd3a108093a4d685e70ea81ec8fa",
+      "LeanVmSecurity/Prover/Keccak/Honest.lean": "a54aaac025fb4aa837622609f7ac77fd37c82d05b4aa85d95a50bdd56cfc4d79",
+      "LeanVmSecurity/Prover/Keccak/InputBitSemantics.lean": "3f4893e40f40ca2c23b4c4ecb7b1bbdb0e67c0651b9878c6e320b38ab81b3193",
+      "LeanVmSecurity/Prover/Keccak/InputColumns.lean": "a8389d0f9bd19802e1c6aca0996b87e10625cefd52697eac566a1ef15e4d820d",
+      "LeanVmSecurity/Prover/Keccak/InputOpeningHonest.lean": "19d7e968747e83e1943a9b4d8b47b03da6b58880ee967b755b15f98066444d66",
+      "LeanVmSecurity/Prover/Keccak/InputOpeningSemantics.lean": "c8118582558efc90e8ff160d647de4390bb2d9d60d0507ce329ff83e8869996e",
+      "LeanVmSecurity/Prover/Keccak/InputTableValues.lean": "153fbc1320b141b18091c16fc80922360903f59e814b74c695c1c710d2793309",
+      "LeanVmSecurity/Prover/Keccak/InputTables.lean": "224f015884074b3567e0352992a927be9b74f93524d7af0bf7d71fd2f5ee71f8",
+      "LeanVmSecurity/Prover/Keccak/Kernels.lean": "4f2a148780aa122879ff31e158353b95f61fba851f2cd6201984049f4175e82c",
+      "LeanVmSecurity/Prover/Keccak/LatePack.lean": "81f4b59302de2a60a65d4596d03b50189ad340ed963d80d8f5e85bfab347d1a4",
+      "LeanVmSecurity/Prover/Keccak/LayerTrace.lean": "73f54170b8effcb7d55d3ff7816bc2465ea39a000c97aa8584bde2a96b800dde",
+      "LeanVmSecurity/Prover/Keccak/Native.lean": "cddeef79d89ade4bb8e1d6c3ceef1f55b54b333edcd61c8799aafaa6ac65db01",
+      "LeanVmSecurity/Prover/Keccak/NativeBatching.lean": "8445f2f1c7828651c928506dd37013fd07687670e5aaeb32d8ef0fec7489a513",
+      "LeanVmSecurity/Prover/Keccak/NativeCompleteness.lean": "39e9935ab4e9ce41a3e59adec4a28204d65af85f2a8e59e70ba1ea957fa61e74",
+      "LeanVmSecurity/Prover/Keccak/NativeEarlyRounds.lean": "3e47baacb05c97999ae57b79b5455a48a0a83f73ca21de64d9b11ef731e47e15",
+      "LeanVmSecurity/Prover/Keccak/NativeInitialClaim.lean": "672548202a2d4f9b835fbe233b1c76e17442389ecf69184a2c4c30e5e91bbb57",
+      "LeanVmSecurity/Prover/Keccak/NativeLayerHonest.lean": "e37be4779f87c9a1625f6a99b52626e57de30424cd28d9f39b7c9eeff8fb198b",
+      "LeanVmSecurity/Prover/Keccak/NativeLayerSemantics.lean": "4dc91aa08ab89f011f2bd2e926bf8f57853e0a16124a6bb98e5de21954abab7f",
+      "LeanVmSecurity/Prover/Keccak/NativeOpening.lean": "c54cf0b76ff0540807debfd0183a6e9ec7f10df7f0fea6a7d85d60baa336787c",
+      "LeanVmSecurity/Prover/Keccak/NativePackSemantics.lean": "5f65c9f6d6187eec5d8e7f78b3ccee0a7d159fbd9e3932e89711d7a7d3cf0965",
+      "LeanVmSecurity/Prover/Keccak/NativeReductionTrace.lean": "1fc4bf0650723a9bdded653eaa5479dff6b7caa6c9bd404387255ec5abcf7ad9",
+      "LeanVmSecurity/Prover/Keccak/NativeSetup.lean": "5213048b489b833d546526bd1f448907fe4897baddfb1147b5501e82cbdc39f3",
+      "LeanVmSecurity/Prover/Keccak/NativeTensor.lean": "176db8d0edd6eeb59829cfdb5e5840c5bd6139c5f4070359a8588474083b6ad2",
+      "LeanVmSecurity/Prover/Keccak/NativeTensorContraction.lean": "b0705dbafe934263efa0806200abfe7a58560f206201a1e45fc71e9806ed51db",
+      "LeanVmSecurity/Prover/Keccak/NativeWitnessCompleteness.lean": "f8714216ab3b2c181392b3d851e3d9d192ed681a948b6237416bf85fe158b748",
+      "LeanVmSecurity/Prover/Keccak/OpeningSemantics.lean": "ffc7e24fc21684f687a58c339dff6c716c3737ca1f6d46e377b67fec2f5243ba",
+      "LeanVmSecurity/Prover/Keccak/OpeningTrace.lean": "6cccca102c6a141e238fd87b560d13808f9748d734bf1d0ff40ad2af9a2a28ad",
+      "LeanVmSecurity/Prover/Keccak/PackBoundary.lean": "30a8dc4ca18c49eaba0d0c6205e94803dcd2b063b67d82a7dacda2fd94753b68",
+      "LeanVmSecurity/Prover/Keccak/PackHonest.lean": "5ab39cc7d8c25e4da41e4a6ce0d3d7ccbd22475993662159a712237bc47f757d",
+      "LeanVmSecurity/Prover/Keccak/PackSemantics.lean": "34fd6ca58adb1c867fc46ffd305161ec8ad6a4f459d62962d25487eec4a6a6aa",
+      "LeanVmSecurity/Prover/Keccak/PackTerminal.lean": "c8bd7bb44ece60f2556da8560562a1ed6a4c1dfaa0d8117f5dada15b0240b8be",
+      "LeanVmSecurity/Prover/Keccak/PackTrace.lean": "75b783130c4122fc594a333f51705318ff4fd86ff3c39ad04a169d2dc1e48edd",
+      "LeanVmSecurity/Prover/Keccak/Packed.lean": "ab4a98f2b344ccdfe7e56be68bf45b50866dfc60f14f957fd8ff69a301c6d4a4",
+      "LeanVmSecurity/Prover/Keccak/PackedAccumulation.lean": "98fbea2cea24274580162453a411c03ad995d32586657991c58ca6df6e162b00",
+      "LeanVmSecurity/Prover/Keccak/PackedBlocks.lean": "e346dd61ff3e891829d60959d8d9124602b4c601928885f0effc04731e563a0f",
+      "LeanVmSecurity/Prover/Keccak/PackedProofs.lean": "a4c7e0eb3becd3c25213b6c93e670cd30c69e71c9e0c0f123c85b01b94175840",
+      "LeanVmSecurity/Prover/Keccak/PackedTableContraction.lean": "2c40e9601c55bf0c0ae7c1f4177bc77ed92041a53360518fcc95b16c7e01de24",
+      "LeanVmSecurity/Prover/Keccak/PackedTableValues.lean": "2605a90deca6bfa2897c62718c93349c5fb591726d4de5f19ad7ccac5302d1c4",
+      "LeanVmSecurity/Prover/Keccak/PayloadProofs.lean": "8bed507c0d093e75e29b2fe73afb31fb8ef58246a01145d634bd53d910ae7489",
+      "LeanVmSecurity/Prover/Keccak/PositionHonest.lean": "8d19a27b6c2144d13443835456241c4f057c5b2236d1fcf48d49077647db34a2",
+      "LeanVmSecurity/Prover/Keccak/PositionSemantics.lean": "6c59ca41cd5e46232a2791d0d8a8bfbb4231590ace6754e11c396905982671e2",
+      "LeanVmSecurity/Prover/Keccak/PositionTerminal.lean": "0e433effd9088ce0c636c917d901121b58119bcda0bbc6b9bd0b5df042ffb402",
+      "LeanVmSecurity/Prover/Keccak/PositionTrace.lean": "4bfe114233642917f3153bbe1102b9662424e568a314f50def9417bdd0356b2a",
+      "LeanVmSecurity/Prover/Keccak/ProductAccumulation.lean": "468859cc9416ea8fcd1c03de537a4132214b52c088c336b46ebb6de7510a6463",
+      "LeanVmSecurity/Prover/Keccak/ProductEvaluation.lean": "3b4d8b64fe49a879fe39b2d27316931e67bfb5973183afd1eb7586c0b4a2eabf",
+      "LeanVmSecurity/Prover/Keccak/ProductProofs.lean": "d4d9b8e0cae0f63fe8fdd01cac1998f8540d1d2fb0a7f5d47e9d3c785ac5e475",
+      "LeanVmSecurity/Prover/Keccak/ProductSemantics.lean": "116ff02bc48ddb52ee4911f626294b2bbef22879464b16cfedef56a12b20fab0",
+      "LeanVmSecurity/Prover/Keccak/ProductVertices.lean": "aff6199d552d1e00ce1943e8899dd94dfed8615a06db4a1e6b2164fbe3563a7a",
+      "LeanVmSecurity/Prover/Keccak/QuadraticHonest.lean": "7962abc8ac6e0829e744ceb1e69517757457ae15bbe9d0a5b6fd0ba54696a32d",
+      "LeanVmSecurity/Prover/Keccak/QuadraticRounds.lean": "5f547ada4b042e133d4828d42ccf4b8bbffb4a777fa0e86528ea345b603f3b04",
+      "LeanVmSecurity/Prover/Keccak/QuadraticTerminal.lean": "7fc732ad7f7deaa6106f20b913ecedae0dd80125aac93b98e35be4fb26bf1dd3",
+      "LeanVmSecurity/Prover/Keccak/QuadraticTrace.lean": "734e9fd416fdbd9945f7dfbbe544a8eea5cff4296de8a8794d4845b04022ef25",
+      "LeanVmSecurity/Prover/Keccak/QuadraticValues.lean": "542cfc875f8c56774b53ff33ee6f8810394d29b9198628c5c8d1d6510c8cdbc5",
+      "LeanVmSecurity/Prover/Keccak/Refinement.lean": "075ddcd098eff9d575d3d806a648e72244d849c287b62d7ed37632ac8ad26a31",
+      "LeanVmSecurity/Prover/Keccak/RetainedProducts.lean": "374ae16879f5770dee7d946a66a378023bfffa528bd81ea2571d9d850e60485c",
+      "LeanVmSecurity/Prover/Keccak/Rmfe.lean": "dd75295c44093af0dba6445672444e22ee9b2d726be900f99c50ecbd511afeec",
+      "LeanVmSecurity/Prover/Keccak/RmfeProofs.lean": "38f738219e937d67be7d6f8c3d231a0e526f91127bb8c723a5e5efd5d6212bf5",
+      "LeanVmSecurity/Prover/Keccak/SubsetTables.lean": "53096602effb6f0903ad74693178877e161a8468d357f108b4497fc1ba3d9238",
+      "LeanVmSecurity/Prover/Keccak/SumcheckBlocks.lean": "fbffef66e2f220c56de74a6022a670281b5241f6add1457d37c3b4b76af07ef4",
+      "LeanVmSecurity/Prover/Keccak/TensorAccumulation.lean": "4441dedf042c963eb6f9da626821ab02467222016b57788c6705be13f50f5a70",
+      "LeanVmSecurity/Prover/Keccak/TensorBlocks.lean": "0ed3b9b5d2ca763e47b9f459bed238fee74cd1b5b8f956550f9cf7fe84d2fcd9",
+      "LeanVmSecurity/Prover/Keccak/TensorContraction.lean": "58f526a975ebd534533b0878271fe912b5f03ff5eae8eea793c8f647a284e568",
+      "LeanVmSecurity/Prover/Keccak/TensorEndpoints.lean": "2806c1f1a16cd5aab08a8b44f6aeeecb9f85d815b48d71ac040daa5669eba4af",
+      "LeanVmSecurity/Prover/Keccak/TensorHonest.lean": "ca8fe836347dac55fa6e5ee8e84a341b5051f1728ff84e8c422ddd6db7604b50",
+      "LeanVmSecurity/Prover/Keccak/TensorInterpolation.lean": "fd45f19f947ee040a5d14ab012dbd8c4172205e4bbb2d6b8fb46e3c91ab59d73",
+      "LeanVmSecurity/Prover/Keccak/TensorLift.lean": "1c04a3948362a5ab13e810c8bc1bee87af6d63eea68ad68387fd51dce2dc480b",
+      "LeanVmSecurity/Prover/Keccak/TensorProofs.lean": "c263134c91e22702773d1972d6110ac9687bb1cd4ef7dfcf2734478440f5d41c",
+      "LeanVmSecurity/Prover/Keccak/TensorRmfe.lean": "4b5977925fde6c09b097298ccce2640d59836b8517c6a882a59ec38e06909510",
+      "LeanVmSecurity/Prover/Keccak/TensorSuffix.lean": "d0b8c181a6b41c5885989c60954bdc38ad967f29b5c00dec50a0217d95e32ba3",
+      "LeanVmSecurity/Prover/Keccak/TensorValues.lean": "b72f1b6a2ddd061593e440beb24bea3151b4b9bdc69f780669945645d7016b4c",
+      "LeanVmSecurity/Prover/Keccak/TransposeSemantics.lean": "b902321706c268e9de84ac27b9269e9ae8227e966ca42c945f33c600de96f7ef",
+      "LeanVmSecurity/Prover/Keccak/WeightMapEval.lean": "3d826b5b0acf3f7d3b70e512288843f5c1df8433b47cb1a8dd901b63886c1d9a",
+      "LeanVmSecurity/Prover/Keccak/WeightMapProofs.lean": "f7660b66744c0cb2124daf76bb02d55dac060c373cabbef838d7365aa4d562dd",
+      "LeanVmSecurity/Prover/Keccak/WitnessTrace.lean": "db493bdbb4c6af7a261fd1c3b14403e8bfad764693d3a51034870c8af43426cb",
+      "LeanVmSecurity/Prover/Keccak/WordOpeningSemantics.lean": "cc0d6e2b917ccd86ab57d525e180860eea322d377bea40bf457fac0f085483bc",
+      "bench/KeccakGkr.lean": "4fb8892189e681cc2a56cbd1eca41651643284803b1f61437be04343103ef874"
+    }
+  },
+  "runs": [
+    {
+      "fixture": "active",
+      "phase": "total",
+      "counters": {
+        "instructions:u": 4027689835,
+        "cycles:u": 2721300827
+      },
+      "phase_ns": 4685292468,
+      "load_before": [
+        "70.00",
+        "71.30",
+        "75.31"
+      ],
+      "load_after": [
+        "69.60",
+        "71.20",
+        "75.25"
+      ],
+      "output": "active: reduction_ns=4685290728 scalars=1263 challenges=259; all witness layers, scalars, batch claims, challenges and openings match Rust\nphase=total phase_ns=4685292468"
+    },
+    {
+      "fixture": "active",
+      "phase": "setup",
+      "counters": {
+        "instructions:u": 29720279,
+        "cycles:u": 12252889
+      },
+      "phase_ns": 24193991,
+      "load_before": [
+        "69.60",
+        "71.20",
+        "75.25"
+      ],
+      "load_after": [
+        "72.44",
+        "71.76",
+        "75.39"
+      ],
+      "output": "active: reduction_ns=8060030972 scalars=1263 challenges=259; all witness layers, scalars, batch claims, challenges and openings match Rust\nphase=setup phase_ns=24193991"
+    },
+    {
+      "fixture": "active",
+      "phase": "rmfe",
+      "counters": {
+        "instructions:u": 232036069,
+        "cycles:u": 114253859
+      },
+      "phase_ns": 97809554,
+      "load_before": [
+        "72.44",
+        "71.76",
+        "75.39"
+      ],
+      "load_after": [
+        "76.81",
+        "72.86",
+        "75.66"
+      ],
+      "output": "active: reduction_ns=13475623398 scalars=1263 challenges=259; all witness layers, scalars, batch claims, challenges and openings match Rust\nphase=rmfe phase_ns=97809554"
+    },
+    {
+      "fixture": "active",
+      "phase": "product",
+      "counters": {
+        "instructions:u": 560538924,
+        "cycles:u": 285643470
+      },
+      "phase_ns": 1449462038,
+      "load_before": [
+        "76.81",
+        "72.86",
+        "75.66"
+      ],
+      "load_after": [
+        "80.50",
+        "73.93",
+        "75.95"
+      ],
+      "output": "active: reduction_ns=15688458035 scalars=1263 challenges=259; all witness layers, scalars, batch claims, challenges and openings match Rust\nphase=product phase_ns=1449462038"
+    },
+    {
+      "fixture": "active",
+      "phase": "pack",
+      "counters": {
+        "instructions:u": 2087374952,
+        "cycles:u": 1870300786
+      },
+      "phase_ns": 7333393074,
+      "load_before": [
+        "80.50",
+        "73.93",
+        "75.95"
+      ],
+      "load_after": [
+        "82.38",
+        "74.82",
+        "76.20"
+      ],
+      "output": "active: reduction_ns=9809061317 scalars=1263 challenges=259; all witness layers, scalars, batch claims, challenges and openings match Rust\nphase=pack phase_ns=7333393074"
+    },
+    {
+      "fixture": "active",
+      "phase": "position",
+      "counters": {
+        "instructions:u": 530203843,
+        "cycles:u": 236495360
+      },
+      "phase_ns": 73550900,
+      "load_before": [
+        "82.38",
+        "74.82",
+        "76.20"
+      ],
+      "load_after": [
+        "83.07",
+        "75.08",
+        "76.28"
+      ],
+      "output": "active: reduction_ns=2222646586 scalars=1263 challenges=259; all witness layers, scalars, batch claims, challenges and openings match Rust\nphase=position phase_ns=73550900"
+    },
+    {
+      "fixture": "active",
+      "phase": "batch",
+      "counters": {
+        "instructions:u": 167978805,
+        "cycles:u": 75622112
+      },
+      "phase_ns": 33801994,
+      "load_before": [
+        "83.07",
+        "75.08",
+        "76.28"
+      ],
+      "load_after": [
+        "81.08",
+        "75.06",
+        "76.26"
+      ],
+      "output": "active: reduction_ns=16321135100 scalars=1263 challenges=259; all witness layers, scalars, batch claims, challenges and openings match Rust\nphase=batch phase_ns=33801994"
+    },
+    {
+      "fixture": "active",
+      "phase": "openings",
+      "counters": {
+        "instructions:u": 403258102,
+        "cycles:u": 167861066
+      },
+      "phase_ns": 55317748,
+      "load_before": [
+        "81.08",
+        "75.06",
+        "76.26"
+      ],
+      "load_after": [
+        "78.30",
+        "74.65",
+        "76.11"
+      ],
+      "output": "active: reduction_ns=5486192184 scalars=1263 challenges=259; all witness layers, scalars, batch claims, challenges and openings match Rust\nphase=openings phase_ns=55317748"
+    },
+    {
+      "fixture": "active",
+      "phase": "pack-maps",
+      "counters": {
+        "instructions:u": 952279222,
+        "cycles:u": 1191726883
+      },
+      "phase_ns": 1094708736,
+      "load_before": [
+        "78.30",
+        "74.65",
+        "76.11"
+      ],
+      "load_after": [
+        "77.75",
+        "74.64",
+        "76.09"
+      ],
+      "output": "active: reduction_ns=1782630271 scalars=1263 challenges=259; all witness layers, scalars, batch claims, challenges and openings match Rust\nphase=pack-maps phase_ns=1094708736"
+    },
+    {
+      "fixture": "active",
+      "phase": "pack-tensor",
+      "counters": {
+        "instructions:u": 604280428,
+        "cycles:u": 412273842
+      },
+      "phase_ns": 1515175708,
+      "load_before": [
+        "77.75",
+        "74.64",
+        "76.09"
+      ],
+      "load_after": [
+        "76.86",
+        "74.56",
+        "76.05"
+      ],
+      "output": "active: reduction_ns=8582781215 scalars=1263 challenges=259; all witness layers, scalars, batch claims, challenges and openings match Rust\nphase=pack-tensor phase_ns=1515175708"
+    },
+    {
+      "fixture": "active",
+      "phase": "pack-coefficients",
+      "counters": {
+        "instructions:u": 410873409,
+        "cycles:u": 200536132
+      },
+      "phase_ns": 52634666,
+      "load_before": [
+        "76.86",
+        "74.56",
+        "76.05"
+      ],
+      "load_after": [
+        "76.38",
+        "74.52",
+        "76.02"
+      ],
+      "output": "active: reduction_ns=7932662043 scalars=1263 challenges=259; all witness layers, scalars, batch claims, challenges and openings match Rust\nphase=pack-coefficients phase_ns=52634666"
+    },
+    {
+      "fixture": "active",
+      "phase": "pack-folds",
+      "counters": {
+        "instructions:u": 82524634,
+        "cycles:u": 44464217
+      },
+      "phase_ns": 11787161,
+      "load_before": [
+        "76.38",
+        "74.52",
+        "76.02"
+      ],
+      "load_after": [
+        "74.35",
+        "74.13",
+        "75.88"
+      ],
+      "output": "active: reduction_ns=1406002834 scalars=1263 challenges=259; all witness layers, scalars, batch claims, challenges and openings match Rust\nphase=pack-folds phase_ns=11787161"
+    },
+    {
+      "fixture": "heavy",
+      "phase": "total",
+      "counters": {
+        "instructions:u": 10433431785,
+        "cycles:u": 18273873207
+      },
+      "phase_ns": 19652023404,
+      "load_before": [
+        "74.35",
+        "74.13",
+        "75.88"
+      ],
+      "load_after": [
+        "68.03",
+        "72.67",
+        "75.35"
+      ],
+      "output": "heavy: reduction_ns=19652021674 scalars=1311 challenges=285; all witness layers, scalars, batch claims, challenges and openings match Rust\nphase=total phase_ns=19652023404"
+    },
+    {
+      "fixture": "heavy",
+      "phase": "setup",
+      "counters": {
+        "instructions:u": 112554033,
+        "cycles:u": 42219107
+      },
+      "phase_ns": 11599148,
+      "load_before": [
+        "68.03",
+        "72.67",
+        "75.35"
+      ],
+      "load_after": [
+        "70.72",
+        "72.93",
+        "75.37"
+      ],
+      "output": "heavy: reduction_ns=21600867205 scalars=1311 challenges=285; all witness layers, scalars, batch claims, challenges and openings match Rust\nphase=setup phase_ns=11599148"
+    },
+    {
+      "fixture": "heavy",
+      "phase": "rmfe",
+      "counters": {
+        "instructions:u": 821857910,
+        "cycles:u": 710388626
+      },
+      "phase_ns": 3133092985,
+      "load_before": [
+        "72.35",
+        "73.23",
+        "75.45"
+      ],
+      "load_after": [
+        "80.53",
+        "75.87",
+        "76.21"
+      ],
+      "output": "heavy: reduction_ns=78609794886 scalars=1311 challenges=285; all witness layers, scalars, batch claims, challenges and openings match Rust\nphase=rmfe phase_ns=3133092985"
+    },
+    {
+      "fixture": "heavy",
+      "phase": "product",
+      "counters": {
+        "instructions:u": 2225581791,
+        "cycles:u": 2341160569
+      },
+      "phase_ns": 3750810151,
+      "load_before": [
+        "80.53",
+        "75.87",
+        "76.21"
+      ],
+      "load_after": [
+        "79.56",
+        "76.13",
+        "76.28"
+      ],
+      "output": "heavy: reduction_ns=35292744954 scalars=1311 challenges=285; all witness layers, scalars, batch claims, challenges and openings match Rust\nphase=product phase_ns=3750810151"
+    },
+    {
+      "fixture": "heavy",
+      "phase": "pack",
+      "counters": {
+        "instructions:u": 5699360498,
+        "cycles:u": 14054072381
+      },
+      "phase_ns": 39395602089,
+      "load_before": [
+        "79.56",
+        "76.13",
+        "76.28"
+      ],
+      "load_after": [
+        "97.88",
+        "81.43",
+        "78.06"
+      ],
+      "output": "heavy: reduction_ns=51696037596 scalars=1311 challenges=285; all witness layers, scalars, batch claims, challenges and openings match Rust\nphase=pack phase_ns=39395602089"
+    },
+    {
+      "fixture": "heavy",
+      "phase": "position",
+      "counters": {
+        "instructions:u": 530288741,
+        "cycles:u": 242447921
+      },
+      "phase_ns": 761251861,
+      "load_before": [
+        "97.88",
+        "81.43",
+        "78.06"
+      ],
+      "load_after": [
+        "92.42",
+        "82.91",
+        "78.80"
+      ],
+      "output": "heavy: reduction_ns=46089442902 scalars=1311 challenges=285; all witness layers, scalars, batch claims, challenges and openings match Rust\nphase=position phase_ns=761251861"
+    },
+    {
+      "fixture": "heavy",
+      "phase": "batch",
+      "counters": {
+        "instructions:u": 167991085,
+        "cycles:u": 74379829
+      },
+      "phase_ns": 21950307,
+      "load_before": [
+        "92.42",
+        "82.91",
+        "78.80"
+      ],
+      "load_after": [
+        "100.39",
+        "86.83",
+        "80.40"
+      ],
+      "output": "heavy: reduction_ns=45211523660 scalars=1311 challenges=285; all witness layers, scalars, batch claims, challenges and openings match Rust\nphase=batch phase_ns=21950307"
+    },
+    {
+      "fixture": "heavy",
+      "phase": "openings",
+      "counters": {
+        "instructions:u": 807007298,
+        "cycles:u": 330024483
+      },
+      "phase_ns": 400458455,
+      "load_before": [
+        "100.39",
+        "86.83",
+        "80.40"
+      ],
+      "load_after": [
+        "88.27",
+        "85.86",
+        "80.42"
+      ],
+      "output": "heavy: reduction_ns=39973911581 scalars=1311 challenges=285; all witness layers, scalars, batch claims, challenges and openings match Rust\nphase=openings phase_ns=400458455"
+    },
+    {
+      "fixture": "heavy",
+      "phase": "pack-maps",
+      "counters": {
+        "instructions:u": 952544951,
+        "cycles:u": 1283239319
+      },
+      "phase_ns": 3977401317,
+      "load_before": [
+        "88.27",
+        "85.86",
+        "80.42"
+      ],
+      "load_after": [
+        "82.79",
+        "84.71",
+        "80.29"
+      ],
+      "output": "heavy: reduction_ns=35423928137 scalars=1311 challenges=285; all witness layers, scalars, batch claims, challenges and openings match Rust\nphase=pack-maps phase_ns=3977401317"
+    },
+    {
+      "fixture": "heavy",
+      "phase": "pack-tensor",
+      "counters": {
+        "instructions:u": 2413796675,
+        "cycles:u": 13039699451
+      },
+      "phase_ns": 50446433421,
+      "load_before": [
+        "82.79",
+        "84.71",
+        "80.29"
+      ],
+      "load_after": [
+        "85.54",
+        "85.42",
+        "80.94"
+      ],
+      "output": "heavy: reduction_ns=78382874942 scalars=1311 challenges=285; all witness layers, scalars, batch claims, challenges and openings match Rust\nphase=pack-tensor phase_ns=50446433421"
+    },
+    {
+      "fixture": "heavy",
+      "phase": "pack-coefficients",
+      "counters": {
+        "instructions:u": 1956893343,
+        "cycles:u": 816410585
+      },
+      "phase_ns": 3504423984,
+      "load_before": [
+        "85.54",
+        "85.42",
+        "80.94"
+      ],
+      "load_after": [
+        "88.62",
+        "85.74",
+        "81.43"
+      ],
+      "output": "heavy: reduction_ns=73092633104 scalars=1311 challenges=285; all witness layers, scalars, batch claims, challenges and openings match Rust\nphase=pack-coefficients phase_ns=3504423984"
+    },
+    {
+      "fixture": "heavy",
+      "phase": "pack-folds",
+      "counters": {
+        "instructions:u": 334707879,
+        "cycles:u": 170140678
+      },
+      "phase_ns": 572491181,
+      "load_before": [
+        "88.62",
+        "85.74",
+        "81.43"
+      ],
+      "load_after": [
+        "78.99",
+        "83.74",
+        "81.20"
+      ],
+      "output": "heavy: reduction_ns=70031073360 scalars=1311 challenges=285; all witness layers, scalars, batch claims, challenges and openings match Rust\nphase=pack-folds phase_ns=572491181"
+    }
+  ]
+}
