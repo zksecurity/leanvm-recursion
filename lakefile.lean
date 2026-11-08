@@ -45,7 +45,7 @@ lean_exe fastWitnessTests where
 lean_exe pcsTests where
   root := `bench.PcsTest
 
-/-- Check proofs, compiled prover/verifier regressions, and both production instruction gates. -/
+/-- Check proofs, compiled prover/verifier regressions, and the prover, verifier and extraction instruction gates. -/
 script testLocal do
   let child ← IO.Process.spawn {
     cmd := "lake"
@@ -115,3 +115,7 @@ lean_exe guestReaderFixture where
 /-- Compiled guest-reader rejection and DA-publication regressions. -/
 lean_exe guestReaderTests where
   root := `bench.GuestReaderTest
+
+/-- Isolated extraction codeword and sparse tensor measurements. -/
+lean_exe extractionKernels where
+  root := `bench.ExtractionKernels

@@ -140,6 +140,56 @@
       "instructions": 12145179,
       "variation": 0.0,
       "tolerance": 0.005
+    },
+    "extraction/inverse": {
+      "instructions": 3242949903,
+      "variation": 9e-06,
+      "tolerance": 0.005
+    },
+    "extraction/candidate-image": {
+      "instructions": 1923916852,
+      "variation": 3e-06,
+      "tolerance": 0.005
+    },
+    "extraction/generic-agreement": {
+      "instructions": 43363638688,
+      "variation": 2e-06,
+      "tolerance": 0.005
+    },
+    "extraction/packed-agreement": {
+      "instructions": 8274445159,
+      "variation": 5e-06,
+      "tolerance": 0.005
+    },
+    "extraction/dense-tensor": {
+      "instructions": 235806224616,
+      "variation": 2e-06,
+      "tolerance": 0.005
+    },
+    "extraction/compressed-tensor": {
+      "instructions": 4400248284,
+      "variation": 2.2e-05,
+      "tolerance": 0.005
+    },
+    "extraction/field-inner-product": {
+      "instructions": 7540859687,
+      "variation": 3e-06,
+      "tolerance": 0.005
+    },
+    "extraction/word-inner-product": {
+      "instructions": 2438090325,
+      "variation": 0.0,
+      "tolerance": 0.005
+    },
+    "extraction/index-list": {
+      "instructions": 6298313662,
+      "variation": 0.0,
+      "tolerance": 0.005
+    },
+    "extraction/index-loop": {
+      "instructions": 3536893283,
+      "variation": 0.0,
+      "tolerance": 0.005
     }
   }
 }

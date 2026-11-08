@@ -8,7 +8,7 @@ Each node contains the exact fixed-integer bincode VM proof (`proof.bin`), compl
 
 Regenerate with `python3 tests/rust/generate-aggregation.py /path/to/clean/leanMultisig`. The source checkout must be clean at the pinned revision. The harness adds export-only hooks to a temporary copy of the aggregation module; the dependency crates, including the complete Rust prover, come directly from the unchanged checkout. The source checkout is never edited. Rust phase clocks observe its existing tracing spans. The extra memory-capture execution is outside the prover's phase measurements and inside the aggregate total.
 
-Build with `systemd-run --user --scope -p MemoryMax=12G -- lake build aggregationFixture`, then run `systemd-run --user --scope -p MemoryMax=12G -- .lake/build/bin/aggregationFixture`. It decompresses private memory advice in memory, replays every public ISA instruction in Lean, rebuilds its access counts and physical witness, generates every commitment tree in Lean, compares the complete proof with Rust, runs `verifyProductionBytes` at that proof's own announcement, builds honest `X` from all three nodes' retained hash preimages, and invokes `Application.extract` to depth one. `productionFastSetup_setup` certifies the fast runtime setup against the same `Instance.parameters` returned by `paramsOf`; `verifyProductionBytes_acceptance` exposes that successful parameter construction and typed compiled verification. The memory image is private prover advice. Public input, every executed write and every source transition are checked by replay. The executable prints phase clocks and rejects a mismatch.
+Build with `systemd-run --user --scope -p MemoryMax=12G -- lake build aggregationFixture`, then run `systemd-run --user --scope -p MemoryMax=12G -p MemorySwapMax=0 -- env LEAN_NUM_THREADS=8 .lake/build/bin/aggregationFixture`. It decompresses private memory advice in memory, replays every public ISA instruction in Lean, rebuilds its access counts and physical witness, generates every commitment tree in Lean, compares the complete proof with Rust, runs `verifyProductionBytes` at that proof's own announcement, builds honest `X` from all three nodes' retained hash preimages, and invokes `Application.extract` to depth one. `productionFastSetup_setup` certifies the fast runtime setup against the same `Instance.parameters` returned by `paramsOf`; `verifyProductionBytes_acceptance` exposes that successful parameter construction and typed compiled verification. The memory image is private prover advice. Public input, every executed write and every source transition are checked by replay. The executable prints phase clocks and rejects a mismatch.
 
 ## Per-node production parameters
 
@@ -113,3 +113,69 @@ depth-one frontier closed: both extracted leaves have direct raw support
 all five Application.extract signatures are byte-exact and verify
 All three Lean-generated nodes verified and recursively extracted at depth 1.
 ```
+
+### Certified extraction kernels
+
+`Application.extractGuestTargetsWithTree` specializes `extractTargetsWithTree` to `GuestReader.interface`. Its compilation equality preserves the complete witness tree and `Application.extract` output. `targetTreeRead_eq` shares each node's guest records between child traversal and signature output, and child tasks retain child-list order. `GuestReader.decodeWitness_eq` reads the physical memory columns with an exact announced-row replay bound, preserving the full interpreted reader's decoded records and errors without constructing logical opcode cells solely to count them.
+
+`Compiled.targetPayloads_eq` certifies breadth-first materialization of noninjecting Merkle targets, sharing each parent's prediction between its children. `Pcs.tensorCombinationImage_code` removes shared Boolean selector coordinates before accumulating ring-weight tensors. `tensorCombinationTasks_get` certifies balanced accumulation in at most eight tasks before restoring those coordinates with certified numeric bit deletion, and `imageClaimsCheckParallel_eq` certifies independent retained-claim tasks over one shared sparse candidate. `Pcs.baseCodewordCheck_code` replaces independent generic lane transforms with one packed forward transform and a complete numeric comparison. The ordered GS decoder remains the exact result on words that fail codeword recognition; the compiled regression corrupts individual lanes in both evaluation cosets and checks that boundary.
+
+Build `extractionKernels` under the 12 GiB scope and run `.lake/build/bin/extractionKernels` under that scope for isolated clocks. The executable also accepts `gate extraction DIRECTORY`, using the same acknowledged `ctl`/`ack` phase-counter protocol as `scripts/perf-gate`. The zero-codeword workload has 13 coefficient variables, rate log one and 64 lanes; the tensor workload has 19 variables, 64 extension-valued terms and six shared zero coordinates. The dense benchmark has a kernel-checked equality to the tensor specification. The inner-product workload has 19 variables, a dense extension-field equality tensor and nonzero base-field candidate entries.
+
+The following single-threaded measurements are three-run medians of user-space hardware instructions and acknowledged phase clocks on server `main`. Wall times come from the shared host with competing workloads; the independently computed instruction and clock medians need not belong to the same run. Rust has no equivalent recursive extraction or recognition workload in this fixture, so an extraction ratio against Rust is not available.
+
+| Isolated phase | Before instructions | After instructions | Instruction reduction | Before ms | After ms | Rust equivalent |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Complete codeword recognition | 43,363,638,688 | 8,274,445,159 | 5.24× | 6,873.5 | 1,091.6 | Not available |
+| Selector-constrained tensor accumulation | 235,806,224,616 | 4,400,248,284 | 53.59× | 43,450.5 | 519.7 | Not available |
+| Retained inner product | 7,540,859,687 | 2,438,090,325 | 3.09× | 1,919.2 | 349.6 | Not available |
+| Boolean coordinate conversion | 6,298,313,662 | 3,536,893,283 | 1.78× | 791.4 | 354.4 | Not available |
+
+Inverse recovery, shared by both recognition paths, used 3,242,949,903 instructions and 2,543.8 ms. Direct candidate-image materialization used 1,923,916,852 instructions and 468.8 ms. The partial instrumented aggregation baseline measured the parent’s five Merkle images at 32.3, 6.76, 3.45, 1.68 and 0.631 seconds, and honest dictionary construction at 186,476 ms. Sampling and generated C identified dense ring-weight construction and generic codeword re-encoding as extraction costs. That profiling run was stopped during extraction; the complete recorded recursive run above supplies the end-to-end baseline.
+
+`Pcs.cubeIndexNat_direct` certifies a high-to-low numeric coordinate loop. The `cachedEqWeight_direct`, `tensorCombination_direct` and `recoveredTable_direct` equalities avoid constructing equivalence structures for each table lookup. `tensorCombinationWord_eq` certifies accumulation in the machine-word field with one final conversion. The extraction-kernel executable compares complete tensor images before accepting these implementations, and checks the list-based and direct index checksums on a million 24-bit vertices.
+
+`Pcs.entriesInnerProductWords_eq` certifies a streaming machine-word accumulator that skips zero weights and converts only its final sum to the specification field. `candidateEntries_eq` certifies direct sparse candidate materialization without a complete extension-field image. `initialExtractorReindexed_eq`, `Compiled.extractMessagesReindexedWith_eq` and `Recursion.targetFamily_reindexed` move the common coordinate permutation from each retained weight evaluation into the shared candidate construction. Every selected table remains in the original WHIR coordinate order.
+
+The aggregation executable labels each node's Merkle extraction, outer backward maps, physical opening weights, codeword or GS decoding, sparse candidate entries, retained checks and guest reader. `profileFamily_eq` and `profileExtract_eq` prove that these pure phase traces preserve the exact node witness, complete recursive tree and ordered application output.
+
+`scripts/perf-gate` includes the extraction kernels in its single-threaded instruction gate. `bench/perf-baseline.json` records their three-run median counts and measured tolerances, and `lake test` checks them alongside the production prover and verifier workloads.
+
+`Compiled.Indexed.withTargetMessages_eq` certifies a consumer boundary that materializes each node's complete Merkle images once before any dependent message reads. The opaque result carrier keeps the image array outside the generated C message callback. `profileMessagesWith_eq` preserves that boundary while tracing each image separately; the extracted transcript path, outer maps and decoding consume the same arrays.
+
+`Pcs.initialExtractorReindexed` is macro-inlined into the opaque `selectInitialReindexedWith` consumer. Its generated C decodes and executes `firstChecked` before calling the consumer, keeping both operations outside the selected table's coordinate callback. The benchmark uses the same boundary for its decoding, sparse-candidate and retained-check phase traces.
+
+`Wire.outerClaims_shared` preserves the packed-word claim boundary so its equality tensor is prepared once for the whole retained-claim check. `Instance.columnClaimFast_numeric` prepares each physical column’s origin, numeric width, equality tensor and field zero before constructing its coordinate callback. Both are kernel-checked function equalities. The word-product accumulator compares against a literal zero word, avoiding extension-field zero construction in its inner loop.
+
+### Eight-thread extraction measurement
+
+The 2026-11-08 measurement uses `LEAN_NUM_THREADS=8`, `MemoryMax=12G` and `MemorySwapMax=0` on the shared `main` host. `Application.extract` at depth one took **700,414 ms**, compared with **6,938,601 ms** in the recorded recursive baseline: a **9.91×** reduction. The **600,000 ms target is not met**; this run exceeds it by 100,414 ms. These are observed wall times under competing workloads, without load normalization. There is no equivalent Rust extraction workload.
+
+The following node phases use monotonic timestamps on the pure benchmark traces, rounded to a tenth of a second. The two leaves run concurrently, so their latencies overlap. Node extraction includes cleanup outside the individual phase markers; the complete application timer also includes 86.5 seconds of root preparation before the first node trace.
+
+| Phase (seconds) | Parent | Left | Right |
+| --- | ---: | ---: | ---: |
+| Merkle images | 27.5 | 4.8 | 5.1 |
+| Extracted transcript path | <0.1 | <0.1 | <0.1 |
+| Outer backward maps | 37.3 | 49.7 | 47.0 |
+| Physical opening weights | 123.4 | 46.3 | 39.3 |
+| Codeword recognition / GS decoding | 64.6 | 19.3 | 23.3 |
+| Sparse physical candidate entries | 18.0 | 5.7 | 4.1 |
+| Retained claims | 90.8 | 20.5 | 14.3 |
+| Node extraction | 373.4 | 156.4 | 145.8 |
+| Guest reader | 72.8 | 3.0 | 3.4 |
+
+The remaining measured costs include physical weight construction, retained checks, root preparation, and parent guest decoding. The exact decoder’s general ordered branch remains available for words that fail recognition; this measurement uses honest Lean-generated commitments.
+
+The complete executable exited zero after **35:00.53**, with peak RSS **10,157,712 KiB (9.69 GiB)** and no swap. The one-, five- and fifteen-minute load averages were 107.43, 110.96 and 117.09 at startup, and 97.98, 101.66 and 106.31 at exit. The three proofs remained byte-identical to Rust at 269,688, 270,712 and 329,608 bytes. All thirteen retained trees, both byte-exact child transports, the closed depth-one frontier, and all five byte-exact extracted signatures passed their checks.
+
+| Recursive phase | Recorded baseline (ms) | Eight-thread measurement (ms) | Rust equivalent |
+| --- | ---: | ---: | --- |
+| Honest X | 149,677 | 155,993 | Not available |
+| Native root adversary | 10,128 | 8,661 | Not available |
+| Root native checks and fast verifier | 22,106 | 46,331 | Not available |
+| Application.extract depth 1 | 6,938,601 | 700,414 | Not available |
+| Extracted tree and closed frontier | 697,564 | 291,215 | Not available |
+| Application output differentials | 2,628 | 4,647 | Not available |
+
+Validation for this measurement included `lake build aggregationFixture LeanVmSecurityTests extractionKernels` and `lake test` under the 12 GiB scope. Both completed successfully, including the full library axiom audit, prover/verifier byte identities, corrupted-word decoding, ordered physical candidate selection, reader rejection checks and all instruction gates. Only the extraction entries were added to `bench/perf-baseline.json`; the production baselines are unchanged. `GuestCorrect` remains the explicit unproved hypothesis described above.

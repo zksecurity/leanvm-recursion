@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The performance gate: user-space instruction counts of single-threaded runs of every hot path.
 
-`scripts/perf-gate` builds `verifierBench` and `proverStages`, runs each workload once on one thread
+`scripts/perf-gate` builds `verifierBench`, `proverStages` and `extractionKernels`, runs each workload once on one thread
 (`BINARY gate WORKLOAD DIR`, `LEAN_NUM_THREADS=1`) and reads the run's `instructions:u` and
 `cycles:u` counters at every phase mark the workload writes to the FIFOs in `DIR`. It compares each
 phase's instructions with `bench/perf-baseline.json` and fails if one exceeds its baseline by more
@@ -29,10 +29,15 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 VERIFIER_BENCH = os.path.join(ROOT, ".lake", "build", "bin", "verifierBench")
 PCS_BENCH = os.path.join(ROOT, ".lake", "build", "bin", "proverStages")
+EXTRACTION_BENCH = os.path.join(ROOT, ".lake", "build", "bin", "extractionKernels")
 BASELINE = os.path.join(ROOT, "bench", "perf-baseline.json")
-VERIFIER_WORKLOADS = ["verifier", "verifier-fibonacci"]
-PCS_WORKLOADS = ["pcs-set", "pcs-fibonacci"]
-WORKLOADS = VERIFIER_WORKLOADS + PCS_WORKLOADS
+WORKLOADS = {
+    "verifier": VERIFIER_BENCH,
+    "verifier-fibonacci": VERIFIER_BENCH,
+    "pcs-set": PCS_BENCH,
+    "pcs-fibonacci": PCS_BENCH,
+    "extraction": EXTRACTION_BENCH,
+}
 TOLERANCE = 0.005
 RATCHET = 0.02
 UPDATE_RUNS = 3
@@ -157,9 +162,8 @@ def run_workload(workload, binary):
 
 def run_suite():
     results = {}
-    for w in WORKLOADS:
+    for w, binary in WORKLOADS.items():
         t = time.monotonic()
-        binary = PCS_BENCH if w in PCS_WORKLOADS else VERIFIER_BENCH
         results.update(run_workload(w, binary))
         print(f"  {w}: {time.monotonic() - t:.1f} s", file=sys.stderr)
     return results
@@ -167,7 +171,7 @@ def run_suite():
 
 def build():
     cmd = ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=12G",
-           "-p", "MemorySwapMax=0", "--", "lake", "build", "verifierBench", "proverStages"]
+           "-p", "MemorySwapMax=0", "--", "lake", "build", "verifierBench", "proverStages", "extractionKernels"]
     # Lake runs git in the dependencies' checkouts: the repository variables a git hook exports
     # would point those commands at this repository.
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}

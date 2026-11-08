@@ -98,6 +98,39 @@ def cubeIndexNat (n : Nat) (u : Whir.Cube n) : Fin (2 ^ n) :=
   rw [bitsIndex_eq]
   rfl
 
+/-- Appended high bits contribute after the complete low-bit prefix. -/
+theorem bitsIndex_append (xs ys : List Bool) :
+    bitsIndex (xs ++ ys) = bitsIndex xs + 2^xs.length * bitsIndex ys := by
+  induction xs with
+  | nil => simp only [List.nil_append, bitsIndex, List.length_nil, pow_zero, one_mul, zero_add]
+  | cons bit xs ih =>
+    simp only [List.cons_append, bitsIndex, List.length_cons, pow_succ, ih]
+    ring
+/-- Decode a Boolean prefix from high to low without allocating a list. -/
+def cubeIndexLoop {n : Nat} (u : Whir.Cube n) : (count : Nat) → count ≤ n → Nat → Nat
+  | 0, _, acc => acc
+  | count+1, h, acc => cubeIndexLoop u count (by omega)
+      (2*acc + (u ⟨count,by omega⟩).toNat)
+/-- Direct decoding preserves the ordered bit prefix and incoming high bits. -/
+theorem cubeIndexLoop_eq {n : Nat} (u : Whir.Cube n) (count : Nat) (h : count ≤ n) (acc : Nat) :
+    cubeIndexLoop u count h acc =
+      bitsIndex (List.ofFn fun i : Fin count => u ⟨i.val,by omega⟩) + 2^count*acc := by
+  induction count generalizing acc with
+  | zero => simp only [cubeIndexLoop, List.ofFn_zero, bitsIndex, pow_zero, one_mul, zero_add]
+  | succ count ih =>
+    rw [cubeIndexLoop.eq_2, ih, List.ofFn_succ_last, bitsIndex_append]
+    simp only [List.length_ofFn, bitsIndex, Fin.val_castSucc, Fin.val_last, pow_succ]
+    ring
+/-- Assemble a complete bounded numeric index by direct coordinate callbacks. -/
+def cubeIndexDirect (n : Nat) (u : Whir.Cube n) : Fin (2^n) :=
+  ⟨cubeIndexLoop u n (by omega) 0, by
+    simpa only [cubeIndexLoop_eq, mul_zero, add_zero, Fin.eta, cubeIndexNat] using (cubeIndexNat n u).isLt⟩
+/-- Direct numeric assembly has the original little-endian index on every vertex. -/
+@[csimp] theorem cubeIndexNat_direct : cubeIndexNat = cubeIndexDirect := by
+  funext n u
+  apply Fin.ext
+  simp only [cubeIndexNat, cubeIndexDirect, cubeIndexLoop_eq, mul_zero, add_zero, Fin.eta]
+
 /-- Reading the constructed numeric index returns each supplied bit. -/
 theorem mask_cubeIndex (n : ℕ) (u : Whir.Cube n) : mask n (cubeIndex n u) = u := by
   funext i
