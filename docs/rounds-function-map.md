@@ -178,7 +178,7 @@ The table layout increases complete table-prover instructions by 13.43% under th
 
 | Function | Lean M | Rust native M | Ratio |
 | --- | ---: | ---: | ---: |
-| Complete sparse induction | 445.841 | 40.906 | 10.90× |
+| Complete sparse induction | 445.841 | 7.424 | 60.05× |
 | Complete dense induction | 40.241 | 1.372 | 29.33× |
 | Later WHIR messages and folds | 42.402 | 2.246 | 18.88× |
 | Bus GKR | 1,736.330 | 95.308 | 18.22× |
