@@ -163,3 +163,11 @@ Boundary regressions cover empty and partial blocks, long interior identity inte
 | Complete Bus GKR after fixed-lane unrolling | 4019.453 | 3967.657 | 95.292 | 41.64× |
 
 The table layout increases complete table-prover instructions by 13.43% under the software-field dependency. Bus restrictions fall from 635.640M to 552.726M, while message accumulation is 2322.967M. These inclusive subsets overlap their callers. The three-run gate retains the measured cost; full `lake test`, byte identity, certified acceptance and the axiom audit pass. The grouping compiler still chooses a frequent column independently for each term; Rust's greedy cover of remaining product edges is a separate structural difference. These measurements do not establish a Lean limitation.
+
+[The three-run table phase capture](rounds-table8-phases.json) checks every complete Fibonacci N=50,000 transcript. Single-worker medians compare the published Bus port with the eight-row table and fixed-lane traversal. The full Bus span includes GKR; table constraints are measured separately.
+
+| N=50,000 phase | Lean before M | Lean packed M | Rust native M | Packed / Rust | Change |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Full Bus | 12758.988 | 12666.926 | 556.405 | 22.77× | -0.72% |
+| Product-tree GKR | 9122.579 | 9030.098 | 279.534 | 32.30× | -1.01% |
+| Table constraints | 1963.274 | 2993.758 | 124.249 | 24.09× | +52.49% |
