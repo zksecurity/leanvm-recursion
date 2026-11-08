@@ -42,8 +42,8 @@
       "tolerance": 0.005
     },
     "pcs-set/lanes": {
-      "instructions": 2156272660,
-      "variation": 2.2e-05,
+      "instructions": 1600626189,
+      "variation": 4.9e-05,
       "tolerance": 0.005
     },
     "pcs-set/commit": {
@@ -97,8 +97,8 @@
       "tolerance": 0.005
     },
     "pcs-fibonacci/lanes": {
-      "instructions": 2179971633,
-      "variation": 0.0,
+      "instructions": 1623185689,
+      "variation": 7.2e-05,
       "tolerance": 0.005
     },
     "pcs-fibonacci/commit": {

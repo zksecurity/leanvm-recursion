@@ -88,3 +88,15 @@ The [prepared-frontier measurements](pcs-frontier-induction.json) include native
 `lake test` runs the complete SET and Fibonacci proof generator and gates 22 PCS phase entries in addition to the six verifier entries. The PCS gate includes OOD work and smallest-nonce grinding, whose Rust work is included in the overall `PCS open` span. Its eleven nonoverlapping regions are ring switching, Basis, initial lane sumcheck, extension commitment, OOD, grinding, authentication, induction, accumulated introductions, later scalar rounds and the terminal level. The committed baseline records three-run medians and observed variation; it rejects increases beyond the larger of 0.5% and four times the variation, and unrecorded improvements beyond 2%. Every run checks complete Rust proof bytes and certified native verifier acceptance.
 
 `CompStark.Pcs.roundProduct_eq` certifies message-product specialization for zero, unit and base-field factors, with five base products for full extension factors. The production sparse plan includes direct twiddle accumulation and shared byte maps; packed leaf framing preserves all encoded row bytes. These compiler refinements retain the existing complete native driver and its protocol completeness theorem. The instruction ratios in the main table remain above Rust for several arithmetic phases; the gate locks in measured work, without imposing a competitive ratio.
+
+
+The initial lane prover retains a certified reconstruction function in `OpeningBasis`. Its equality field identifies that function with the complete compact-column lift. `basisAdvanceLift_eq` transfers all six rounds, transcript writes and residual arrays to the reference lane prover; `factoredLaneRounds_code` selects this implementation for native execution. At the residual boundary, CompStark’s `liftPointBinary` shares 24 byte-image tables across the binary columns and accumulates the point windows separately. `liftPointBinary_eq` and its byte-map compiler refinement preserve every reconstructed extension element.
+
+The [byte reconstruction measurements](pcs-byte-reconstruction.json) contain one fresh baseline capture and three optimized runs per fixture, using the existing complete PCS gate boundaries. The Rust column uses the three-run instruction medians from the identical pinned production fixtures. Counts are millions of user instructions; the phase includes all six lane rounds and residual reconstruction.
+
+| Fixture | Lean before M | Lean after M | Rust M | Reduction |
+| --- | ---: | ---: | ---: | ---: |
+| SET | 2,156.310 | 1,600.626 | 12.506 | 25.77% |
+| Fibonacci | 2,179.940 | 1,623.186 | 12.307 | 25.54% |
+
+The resulting Lean/Rust instruction ratios are 127.99× and 131.89×. The performance gate retains these two improved lane medians and preserves the unrelated baselines. Complete byte identity, certified verifier acceptance, and the lane refinement are checked independently of the instruction comparison.
