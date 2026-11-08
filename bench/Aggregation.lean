@@ -84,7 +84,8 @@ structure Node (setup : Setup) where
   retained : RetainedProof
 
 /-- Generate a complete native proof using only the guest and its private memory advice. -/
-def node (root : String) (setup : Setup) (bytecode : ByteArray) (name : String) (rawCount : Nat) : IO (Node setup) := do
+def node (root : String) (setup : Setup) (bytecode : ByteArray) (verify : ByteArray → ByteArray → Wire.ProofBytes → Bool)
+    (name : String) (rawCount : Nat) : IO (Node setup) := do
   let prog := setup.program
   let directory := s!"{root}/{name}"
   IO.println s!"node: {name}"
@@ -130,7 +131,7 @@ def node (root : String) (setup : Setup) (bytecode : ByteArray) (name : String) 
   check "paramsOf physical dimension" (params.1 == Instance.stackVars prog layout)
   IO.println s!"paramsOf: stackLog={params.1} packs={params.2.1} rate={announcement.rate}"
   timed "production verifier (paramsOf)" fun _ => check "Lean-generated proof accepted at its own paramsOf"
-    (Wire.verifyProductionBytes prog published bytecode proof.bytes)
+    (verify published bytecode proof.bytes)
   let decoded ← timed "source memory reader" fun _ => IO.ofExcept
     (GuestReader.decodeImage setup bytecode memoryLog (2 ^ 32) input image)
   timed "reader differentials" fun _ => AggregationReaderBench.compare setup name decoded announcement
@@ -204,7 +205,8 @@ def predict (dict : Dictionary) (target : Commit.Digest) : Op (List K) Commit.Di
   | none => .inl []
 
 /-- Full recursive extraction, exact child transports and a directly supported depth-one frontier. -/
-def recursive (setup : Setup) (bytecode : ByteArray) (left right parent : Node setup) : IO Unit := do
+def recursive (setup : Setup) (bytecode : ByteArray)
+    (verify : ByteArray → ByteArray → Wire.ProofBytes → Bool) (left right parent : Node setup) : IO Unit := do
   let dict ← timed "honest X (all three Lean-retained trees)" fun _ => do
     let dict ← addNode setup left {}
     let dict ← addNode setup right dict
@@ -220,7 +222,7 @@ def recursive (setup : Setup) (bytecode : ByteArray) (left right parent : Node s
     (rootAdversary setup (fun _ : PUnit => (parent.statement, typed)) PUnit.unit)
   timed "root native checks and fast verifier" fun _ => do
     check "root native checks" (Wire.Recursive.nativeCheck setup parent.statement)
-    check "root fast verifier" (Wire.verifyProductionBytes setup.program
+    check "root fast verifier" (verify
       (Wire.publicInputBytes parent.statement.publicInput) bytecode parent.retained.bytes)
   let guest := GuestReader.interface setup
   let (tree, output) ← timed "Application.extract depth 1" fun _ => pure
@@ -265,14 +267,15 @@ def run : IO Unit := do
   let bytecode ← compressed s!"{root}/bytecode.bin.gz"
   let setup ← timed "guest decode" fun _ => AggregationReaderBench.setup bytecode
   check "fixed-point kbc=19" (setup.program.logSize == 19)
-  let left ← node root setup bytecode "left" 2
-  let right ← node root setup bytecode "right" 2
-  let parent ← node root setup bytecode "parent" 1
+  let verify := Wire.productionVerifier setup.program
+  let left ← node root setup bytecode verify "left" 2
+  let right ← node root setup bytecode verify "right" 2
+  let parent ← node root setup bytecode verify "parent" 1
   check "fixture exercises heterogeneous announcements" (decide
     (left.statement.announcement ≠ right.statement.announcement ∧
       parent.statement.announcement ≠ left.statement.announcement ∧
       parent.statement.announcement ≠ right.statement.announcement))
-  recursive setup bytecode left right parent
+  recursive setup bytecode verify left right parent
   IO.println "All three Lean-generated nodes verified and recursively extracted at depth 1."
 
 end LeanVmSecurity.AggregationBench

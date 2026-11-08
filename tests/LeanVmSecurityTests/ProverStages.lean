@@ -28,9 +28,11 @@ def checkM (name : String) (mark : String → Bool → IO Unit) : IO Unit := do
   let input := inputOfMachine prog 16 machine
   let stack ← IO.ofExcept ((Fast.Native.stack 16 prog machine).mapError (fun e => s!"{repr e}"))
   let log := Fast.stackLog prog input.layout
+  mark "initial-commit" true
   let start ← IO.monoNanosNow
   let initial ← IO.ofExcept (Commitment.fromBytes (log - 6) 1 stack)
   let committed ← IO.monoNanosNow
+  mark "initial-commit" false
   let digest : Commit.Digest :=
     ⟨initial.tree.2.root.val.data, by simpa only [ByteArray.size] using initial.tree.2.root.property⟩
   let seed := Transcript.seed bytecode (Vector.ofFn fun i : Fin 32 =>
