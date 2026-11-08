@@ -92,4 +92,17 @@ The pinned Rust prover can be measured with the same complete-proof harness afte
 
 On the Ryzen 7 3700X measurement host, disabling only AVX-512 and VPCLMULQDQ leaves the counts essentially unchanged: these features are absent, and Rust already uses its scalar PCLMULQDQ path. Disabling PCLMULQDQ raises SET induction from 5.353M to 361.941M instructions and its later WHIR phase from 1.135M to 232.042M. This isolates hardware carry-less multiplication from the window/strip, tensor and round-fusion choices.
 
-Lean's emitted `BF64.Word.mulMasked` uses ordinary integer multiplication, masks, shifts and XORs; it contains no carry-less multiplication instruction. The approved Lean primitives provide no PCLMULQDQ operation, and the no-new-externs rule prevents calling Rust's hardware primitive. Exact hardware-kernel parity is blocked at that operation. The software-build comparison quantifies the effect; it is not a lower bound on every possible pure-Lean implementation, and it does not replace measuring storage and loop changes independently.
+The software-field experiment isolates the multiplication cost and does not establish a lower bound on pure-Lean implementations. Reported ratios use Rust's full native build. The separately authorized CompPoly carry-less multiplication primitive has a pure-Lean specification; structural ports retain their equality proofs independently of that compiled kernel.
+
+## Occupied window and strip induction
+
+[Function counts](rounds-structural-functions.json) and [production phases](rounds-structural-phases.json) measure the compact three-byte-table rows with occupied 1,024-element low windows and 16-column high strips. `induceSparseStripRows` directly invokes the certified occupied-strip implementation. The production adapters prove equality of every output coordinate with the encoder transpose. Every measured complete proof is accepted and byte-identical to Rust. Counts are millions of single-worker user instructions against the full native Rust executable.
+
+| Function | Lean M | Rust M | Ratio |
+| --- | ---: | ---: | ---: |
+| Compact normalized row preparation | 3.903 | 1.637 | 2.38× |
+| Occupied window pass | 259.395 | 4.989 | 51.99× |
+| Occupied high-strip continuation | 136.955 | 2.434 | 56.26× |
+| Complete sparse induction | 464.200 | 7.424 | 62.53× |
+
+The row-preparation Rust denominator includes setup for other transforms. Inclusive recursive strip counts overlap; they are not exclusive phase totals. Compared with the compact full-domain implementation, the occupied storage layout increases the SET induction phase from 235.265M to 266.463M and Fibonacci from 236.641M to 268.628M, as recorded by the three-run performance gate. These costs are retained explicitly in the baseline; the storage port does not meet the ≤5× instruction target. The shared 12-bit, 137-query, three-limb fixture uses 154.305M including window/strip setup, against 135.165M for compact full-domain storage and 100.397M for byte rows with a full-domain working buffer.

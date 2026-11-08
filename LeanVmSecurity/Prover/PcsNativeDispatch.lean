@@ -5,7 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 public import LeanVmSecurity.Prover.PcsNativeInduceSpec
 public import CompStark.Pcs.InductionDot
-public import CompStark.Pcs.CompactInduction
+public import CompStark.Pcs.SparseStrip
 
 /-! Shape-directed production query induction with complete native refinement. -/
 set_option backward.isDefEq.respectTransparency false
@@ -20,7 +20,7 @@ def induceSparse (vars rate : Nat) (positions : Array Nat) (lambda : Scalar) : E
     let scales := powers lambda positions.size
     let positions := Vector.ofFn (fun i : Fin positions.size =>
       (⟨positions[i.val]! % 2^(vars+rate), Nat.mod_lt _ (Nat.two_pow_pos _)⟩ : Fin (2^(vars+rate))))
-    let weight := CompStark.Pcs.induceOccupiedCompactRows hd 3 positions
+    let weight := CompStark.Pcs.induceSparseStripRows hd 3 positions
       (fun i c => CompStark.Pcs.mapLimb scales[i.val]! c)
     return Array.ofFn fun i : Fin (2^vars) =>
       (⟨BF64.Packed.read weight ⟨i.val*3, by have := i.isLt; omega⟩,
@@ -48,7 +48,7 @@ theorem induceSparse_eq (vars rate : Nat) (positions : Array Nat) (lambda : Scal
   unfold induceSparse induce
   split
   · rename_i hd
-    simp only [CompStark.Pcs.induceOccupiedCompactRows_refines hd
+    simp only [CompStark.Pcs.induceSparseStripRows_refines hd
       ((AdditiveNTT.Bitsliced.Plan.create AdditiveNTT.Packed.flatBasis (vars+rate) hd).toPacked)]
   · rfl
 
