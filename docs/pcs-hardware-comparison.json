@@ -1,0 +1,119 @@
+{
+  "rust_revision": "9d8bce818aa7c7e18e67026e522a9b1539d0a57d",
+  "method": "Complete checked Rust proofs, one worker, Linux instructions:u around production tracing spans. Wall time is discarded on the loaded host.",
+  "flags": {
+    "native": "-C target-cpu=native",
+    "nosimd": "-C target-cpu=native -C target-feature=-avx512f,-vpclmulqdq",
+    "software": "-C target-cpu=native -C target-feature=-avx512f,-vpclmulqdq,-pclmulqdq"
+  },
+  "runs": [
+    {
+      "variant": "native",
+      "fixture": "set",
+      "phase": "basis",
+      "instructions": 88812369,
+      "binary_sha256": "69b39cdb0e50b378dcb015813f3cd3d01067aaac17ad95e0963b67c55f7af1ae",
+      "proof_bytes_identical": true,
+      "accepted": true
+    },
+    {
+      "variant": "native",
+      "fixture": "set",
+      "phase": "lanes",
+      "instructions": 12506416,
+      "binary_sha256": "69b39cdb0e50b378dcb015813f3cd3d01067aaac17ad95e0963b67c55f7af1ae",
+      "proof_bytes_identical": true,
+      "accepted": true
+    },
+    {
+      "variant": "native",
+      "fixture": "fibonacci",
+      "phase": "basis",
+      "instructions": 88663896,
+      "binary_sha256": "69b39cdb0e50b378dcb015813f3cd3d01067aaac17ad95e0963b67c55f7af1ae",
+      "proof_bytes_identical": true,
+      "accepted": true
+    },
+    {
+      "variant": "native",
+      "fixture": "fibonacci",
+      "phase": "lanes",
+      "instructions": 12306858,
+      "binary_sha256": "69b39cdb0e50b378dcb015813f3cd3d01067aaac17ad95e0963b67c55f7af1ae",
+      "proof_bytes_identical": true,
+      "accepted": true
+    },
+    {
+      "variant": "nosimd",
+      "fixture": "set",
+      "phase": "basis",
+      "instructions": 88804691,
+      "binary_sha256": "38e963fa3828cf8526e751e6f021cc93e89dfb8cbfae4342b1851691f264281e",
+      "proof_bytes_identical": true,
+      "accepted": true
+    },
+    {
+      "variant": "nosimd",
+      "fixture": "set",
+      "phase": "lanes",
+      "instructions": 12506696,
+      "binary_sha256": "38e963fa3828cf8526e751e6f021cc93e89dfb8cbfae4342b1851691f264281e",
+      "proof_bytes_identical": true,
+      "accepted": true
+    },
+    {
+      "variant": "nosimd",
+      "fixture": "fibonacci",
+      "phase": "basis",
+      "instructions": 88668981,
+      "binary_sha256": "38e963fa3828cf8526e751e6f021cc93e89dfb8cbfae4342b1851691f264281e",
+      "proof_bytes_identical": true,
+      "accepted": true
+    },
+    {
+      "variant": "nosimd",
+      "fixture": "fibonacci",
+      "phase": "lanes",
+      "instructions": 12307137,
+      "binary_sha256": "38e963fa3828cf8526e751e6f021cc93e89dfb8cbfae4342b1851691f264281e",
+      "proof_bytes_identical": true,
+      "accepted": true
+    },
+    {
+      "variant": "software",
+      "fixture": "set",
+      "phase": "basis",
+      "instructions": 13489202713,
+      "binary_sha256": "e6a3aee80beb82f4dd9cda1d2f00b4b1467e48af52e6d7872b5757bccafe63d6",
+      "proof_bytes_identical": true,
+      "accepted": true
+    },
+    {
+      "variant": "software",
+      "fixture": "set",
+      "phase": "lanes",
+      "instructions": 2654848206,
+      "binary_sha256": "e6a3aee80beb82f4dd9cda1d2f00b4b1467e48af52e6d7872b5757bccafe63d6",
+      "proof_bytes_identical": true,
+      "accepted": true
+    },
+    {
+      "variant": "software",
+      "fixture": "fibonacci",
+      "phase": "basis",
+      "instructions": 13143017743,
+      "binary_sha256": "e6a3aee80beb82f4dd9cda1d2f00b4b1467e48af52e6d7872b5757bccafe63d6",
+      "proof_bytes_identical": true,
+      "accepted": true
+    },
+    {
+      "variant": "software",
+      "fixture": "fibonacci",
+      "phase": "lanes",
+      "instructions": 2645998652,
+      "binary_sha256": "e6a3aee80beb82f4dd9cda1d2f00b4b1467e48af52e6d7872b5757bccafe63d6",
+      "proof_bytes_identical": true,
+      "accepted": true
+    }
+  ]
+}

@@ -29,3 +29,16 @@ The phase intervals use the production gate's acknowledged hardware counters. Ru
 | fibonacci | lanes | 1,623.205 | 12.307 | 131.89× |
 
 The phase target is at most 5× Rust for both Basis and initial lanes. The committed baseline precedes implementation changes.
+
+## Carry-less multiplication control
+
+The [arithmetic control records](pcs-hardware-comparison.json) measure the unchanged pinned Rust prover on the same complete SET and Fibonacci fixtures, with one worker and instruction counters around the production Basis and initial Sumcheck spans. Each run reproduces every committed fixture byte and passes Rust verification. The native build uses `-C target-cpu=native`; the second build also disables `avx512f,vpclmulqdq`; the software build additionally disables `pclmulqdq`. The records retain every binary hash and exact instruction count. Counts below are millions of hardware user instructions.
+
+| Fixture | Phase | Native Rust | Wide SIMD disabled | PCLMUL also disabled | Software / native |
+| --- | --- | ---: | ---: | ---: | ---: |
+| set | basis | 88.812 | 88.805 | 13,489.203 | 151.88× |
+| set | lanes | 12.506 | 12.507 | 2,654.848 | 212.28× |
+| fibonacci | basis | 88.664 | 88.669 | 13,143.018 | 148.23× |
+| fibonacci | lanes | 12.307 | 12.307 | 2,645.999 | 215.00× |
+
+On this AMD Ryzen 7 3700X, disabling the wide SIMD features leaves the instruction counts essentially unchanged. Disabling scalar carry-less multiplication causes the large increase shown above. Native Rust remains the performance target. This control quantifies the hardware arithmetic advantage while algorithm and data-layout costs are assessed separately by the function profile.
