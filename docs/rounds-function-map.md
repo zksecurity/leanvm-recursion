@@ -77,3 +77,19 @@ The [production phase capture](rounds-pcs-phases.json) repeats induction and lat
 The final four restrictions also benefit from direct challenge products: the SET final gate changes from 12,139,186 to 6,356,718 instructions, and Fibonacci from 12,146,171 to 6,369,122. Initial Basis and lane improvements belong to merged main and are excluded from this comparison.
 
 The measured implementations retain full-domain induction data storage and separate later-round message and fold passes. Occupied 1,024-element windows and 16-column strips, eight-query dense dots, fused fold/message passes, bus identity-run tracking/coarsening, and the remaining table and Keccak layout ports are not provided by these kernels. The structural-parity brief and its ≤5× target therefore remain unmet.
+
+## Carry-less multiplication experiment
+
+The pinned Rust prover can be measured with the same complete-proof harness after compiling with `-C target-cpu=native -C target-feature=-avx512f,-vpclmulqdq,-pclmulqdq`. The resulting software-field build retains the protocol algorithms, proves the same SET and Fibonacci instances, and produces identical fixture bytes. The native and software function counts below combine both instances; inclusive rows overlap. Raw counts, compiler flags, binary hashes, acceptance results and phase counts are in [rounds-hardware-experiment.json](rounds-hardware-experiment.json).
+
+| Function | Lean baseline (M) | Rust native (M) | Rust software field (M) | Software / native |
+|---|---:|---:|---:|---:|
+| Dense induction | 77.008 | 1.372 | 211.991 | 154.50× |
+| Later WHIR fold and message | 99.225 | 2.212 | 465.457 | 210.41× |
+| Bus GKR | 3099.864 | 95.293 | 16557.022 | 173.75× |
+| Table constraints | 211.810 | 13.571 | 2485.566 | 183.16× |
+| Keccak layers | 7127.774 | 400.269 | 34535.798 | 86.28× |
+
+On the Ryzen 7 3700X measurement host, disabling only AVX-512 and VPCLMULQDQ leaves the counts essentially unchanged: these features are absent, and Rust already uses its scalar PCLMULQDQ path. Disabling PCLMULQDQ raises SET induction from 5.353M to 361.941M instructions and its later WHIR phase from 1.135M to 232.042M. This isolates hardware carry-less multiplication from the window/strip, tensor and round-fusion choices.
+
+Lean's emitted `BF64.Word.mulMasked` uses ordinary integer multiplication, masks, shifts and XORs; it contains no carry-less multiplication instruction. The approved Lean primitives provide no PCLMULQDQ operation, and the no-new-externs rule prevents calling Rust's hardware primitive. Exact hardware-kernel parity is blocked at that operation. The software-build comparison quantifies the effect; it is not a lower bound on every possible pure-Lean implementation, and it does not replace measuring storage and loop changes independently.
