@@ -14,7 +14,7 @@ The failure probability `Pr[root bytes accepted ∧ ¬ AppGood]` is bounded by `
 
 Finite-depth extraction needs `FrontierClosed`: each frontier publication must have a direct raw signature at that frontier node. A correct guest can delegate a claim to a child below any chosen truncation. The theorem therefore promises signatures conditionally on closure; it does not prove closure, a global recursion-depth bound or termination of arbitrary recursive aggregation.
 
-`GuestCorrect` is the only execution-to-application bridge. For every valid represented execution at the statement's encoded public input, its `GuestChecks` conclusion supplies these facts:
+`GuestCorrect` is the only execution-to-application bridge. For every valid represented execution at the statement's encoded public input, its conclusion supplies the interface's precise `LayoutCorrect` contract and these `GuestChecks` facts:
 
 - Every decoded child passes deferred verification with exactly the emitted claim used in the execution.
 - Every decoded raw XMSS signature passes `Signatures.verifyXmss`, and every decoded raw SPHINCS signature passes `Signatures.verifySphincs`.
@@ -29,3 +29,5 @@ leanDA soundness is outside this signature statement. Its separate obligations i
 Validation elaborates the library and runs executable signature regressions against prebuilt dependencies. `LeanVmSecurityTests.Axioms` checks every library declaration against the three permitted logical axioms. The layout-indexed extraction reductions are kernel-checked; the separate signature SUF-CMA targets are named propositions that require external proofs.
 
 Each extracted physical witness carries its own checked announcement. `readSignatures`, `extractTree` and `extract` interpret every child stack through that witness's configuration; no common parent/child layout is required.
+
+The pinned `GuestReader.interface` supplies executable memory decoding. Its successful-decoding contract and semantic `GuestCorrect` hypothesis are separate: the reader is computable, while universal correctness is unproved. [The real aggregation executable](../../docs/aggregation-fixture.md) generates all three proofs and retained trees in Lean, uses the production fast verifier, invokes depth-one `Application.extract`, checks exact signatures and child transports, and validates the closed frontier. `extractTargetsWithTree_code` certifies that shared target-only extraction returns exactly the ordinary tree and application output.

@@ -29,9 +29,10 @@ def claimsOrdered : List SignatureClaim → Bool
       claimsOrdered (second :: rest)
 
 /-- The final verifier derives the DA challenge from the root and the membership label. -/
-def daBound : Option DaClaim → Bool
-  | none => true
-  | some claim => claim.challenge ==
+def daBound : DaPublication → Bool
+  | .none => true
+  | .digest _ => false
+  | .some claim => claim.challenge ==
       (Transcript.squeeze (Transcript.seedDigests
         (Commit.hash "leanDA/rs-membership/v1".toUTF8) claim.root)).1
 

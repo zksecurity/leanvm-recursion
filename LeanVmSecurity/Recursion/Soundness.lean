@@ -123,7 +123,7 @@ theorem stack_guestChecks (setup : Setup) (guest : GuestInterface setup)
   obtain ⟨result, _, correctResult⟩ := Arithmetization.recoverExecution_complete setup.wellFormed
     (Compose.stackValid_satisfiedBy (setup.node announcement).base.stack statement.publicInput _
       ((Compose.inputState_iff ((setup.node announcement).params statement.publicInput) _).mp known))
-  exact correct statement _ result.trace correctResult.valid correctResult.represents
+  exact (correct statement _ result.trace correctResult.valid correctResult.represents).2
 
 /-- A failed deferred step exposes failure of its compiled stack extraction on the same coins. -/
 theorem oneLevel_failure (setup : Setup) (guest : GuestInterface setup)

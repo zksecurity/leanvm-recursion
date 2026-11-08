@@ -49,7 +49,7 @@ lean_exe pcsTests where
 script testLocal do
   let child ← IO.Process.spawn {
     cmd := "lake"
-    args := #["build", "LeanVmSecurityTests", "fastWitnessTests", "pcsTests", "busTests", "keccakGkrTests", "proverStages", "verifierBench"] }
+    args := #["build", "LeanVmSecurityTests", "fastWitnessTests", "pcsTests", "busTests", "keccakGkrTests", "guestReaderTests", "proverStages", "verifierBench"] }
   let status ← child.wait
   if status != 0 then return status
   let native ← IO.Process.spawn { cmd := ".lake/build/bin/fastWitnessTests" }
@@ -64,6 +64,9 @@ script testLocal do
   let gkr ← IO.Process.spawn { cmd := ".lake/build/bin/keccakGkrTests" }
   let gkrStatus ← gkr.wait
   if gkrStatus != 0 then return gkrStatus
+  let reader ← IO.Process.spawn { cmd := ".lake/build/bin/guestReaderTests" }
+  let readerStatus ← reader.wait
+  if readerStatus != 0 then return readerStatus
   let stages ← IO.Process.spawn { cmd := ".lake/build/bin/proverStages" }
   let stagesStatus ← stages.wait
   if stagesStatus != 0 then return stagesStatus
@@ -104,3 +107,11 @@ lean_exe nativeExtraction where
 /-- Real aggregation proof differentials at each node's announced production parameters. -/
 lean_exe aggregationFixture where
   root := `bench.Aggregation
+
+/-- Real-memory signature, child transport and batching reader differentials. -/
+lean_exe guestReaderFixture where
+  root := `bench.GuestReader
+
+/-- Compiled guest-reader rejection and DA-publication regressions. -/
+lean_exe guestReaderTests where
+  root := `bench.GuestReaderTest

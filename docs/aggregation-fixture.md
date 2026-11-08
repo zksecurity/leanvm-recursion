@@ -8,7 +8,7 @@ Each node contains the exact fixed-integer bincode VM proof (`proof.bin`), compl
 
 Regenerate with `python3 tests/rust/generate-aggregation.py /path/to/clean/leanMultisig`. The source checkout must be clean at the pinned revision. The harness adds export-only hooks to a temporary copy of the aggregation module; the dependency crates, including the complete Rust prover, come directly from the unchanged checkout. The source checkout is never edited. Rust phase clocks observe its existing tracing spans. The extra memory-capture execution is outside the prover's phase measurements and inside the aggregate total.
 
-Build with `systemd-run --user --scope -p MemoryMax=12G -- lake build aggregationFixture`, then run `systemd-run --user --scope -p MemoryMax=12G -- .lake/build/bin/aggregationFixture`. It decompresses private memory advice in memory, replays every public ISA instruction in Lean, rebuilds its access counts and physical witness, generates every commitment tree in Lean, compares the complete proof with Rust, and runs `verifyProductionBytes` at that proof's own announcement. `productionFastSetup_setup` certifies the fast runtime setup against the same `Instance.parameters` returned by `paramsOf`; `verifyProductionBytes_acceptance` exposes that successful parameter construction and typed compiled verification. The memory image is private prover advice. Public input, every executed write and every source transition are checked by replay. The executable prints phase clocks and rejects a mismatch.
+Build with `systemd-run --user --scope -p MemoryMax=12G -- lake build aggregationFixture`, then run `systemd-run --user --scope -p MemoryMax=12G -- .lake/build/bin/aggregationFixture`. It decompresses private memory advice in memory, replays every public ISA instruction in Lean, rebuilds its access counts and physical witness, generates every commitment tree in Lean, compares the complete proof with Rust, runs `verifyProductionBytes` at that proof's own announcement, builds honest `X` from all three nodes' retained hash preimages, and invokes `Application.extract` to depth one. `productionFastSetup_setup` certifies the fast runtime setup against the same `Instance.parameters` returned by `paramsOf`; `verifyProductionBytes_acceptance` exposes that successful parameter construction and typed compiled verification. The memory image is private prover advice. Public input, every executed write and every source transition are checked by replay. The executable prints phase clocks and rejects a mismatch.
 
 ## Per-node production parameters
 
@@ -22,7 +22,7 @@ The deployed guest allows each node to announce its own memory size, six execute
 
 `Recursion.Setup` fixes the guest program and production Johnson profile. Each `Recursion.Statement` includes an eight-integer announcement. Each `Recursion.Proof` carries a checked announcement and a body indexed by its derived stack and packing dimensions. `GuestData.children` can contain proofs with different announcements; `verifyDeferred` checks the child's own configuration and requires its announcement to match its statement. `Application.extract` interprets each physical witness using that witness's configuration.
 
-The layout-indexed compiled, recursive and byte-transfer reductions are kernel-checked. `aggregationFixture` verifies all three nodes under their own `paramsOf` and finishes with an explicit guest-reader diagnostic. The per-node comparisons do not constitute recursive extraction: a concrete `GuestInterface` must decode children and signatures from the extracted stacks. `LeanVmSecurityTests.Aggregation` checks the exact announcements alongside transport, statement and signature bindings, and `LeanVmSecurityTests.LayoutRecursion` exercises announcement decoding, public caps and differently indexed children.
+The layout-indexed compiled, recursive and byte-transfer reductions are kernel-checked. `aggregationFixture` uses `GuestReader.interface` to decode the extracted physical stacks. It compares the two child statements and canonical proof transports with the actual Lean-generated children, verifies all five extracted raw signatures, and checks direct raw support for every frontier publication. `LeanVmSecurityTests.Aggregation` checks the exact announcements alongside transport, statement and signature bindings, and `LeanVmSecurityTests.LayoutRecursion` exercises announcement decoding, public caps and differently indexed children.
 
 ## Guest memory decoding obligations
 
@@ -36,11 +36,11 @@ Raw signatures are expanded advice rather than contiguous signature byte arrays.
 
 `aggregate_claims` reads 46 quadratic-message scalars from `bc_sumcheck_msgs` and one `bc_star_hint`. Its transcript absorbs the exponent-encoded child count padded to a four-scalar rate, then each child's public-input words, fresh claim and carried claim, padding each record separately. Lambda weights the fresh claim before the carried one. The 23 compressed quadratic rounds derive the carried output point and check its terminal relation with the hinted bytecode value. A leaf carries the zero point and a hinted value. The decoder must read these messages and replay their Fiat–Shamir challenges.
 
-`da_digests` holds one digest per child and one direct digest. `da_pick` chooses the published digest; a direct blob check also exposes the matrix root and membership challenge. An empty direct DA arm writes zero digest cells. Reading a nonzero digest alone cannot recover the root preimage of an inherited DA claim. These layout and semantic correspondences, claim-list binding and signature reconstruction belong to the concrete `GuestCorrect` hypothesis; they are separate from VM extraction soundness. This fixture does not supply that hypothesis or a complete `GuestInterface`.
+`da_digests` holds one digest per child and one direct digest. `da_pick` chooses the published digest; a direct blob check also exposes the matrix root and membership challenge. An empty direct DA arm writes zero digest cells. Reading a nonzero digest alone cannot recover the root preimage of an inherited DA claim. These layout and semantic correspondences, claim-list binding and signature reconstruction belong to the concrete `GuestCorrect` hypothesis; they are separate from VM extraction soundness. `GuestReader.interface` supplies the computable reader. `GuestCorrect` remains an explicit unproved hypothesis; the executable fixture checks concrete executions rather than proving the hypothesis for all executions.
 
 ## Measured proof differentials
 
-The 2026-11-07 run on server `main` produced byte-identical Rust/Lean proofs for all three nodes: 269,688 bytes for left, 270,712 for right and 329,608 for parent. The Lean prover retained four, four and five private commitment trees respectively, and every Lean-generated proof passed its node's fast verifier. All five raw production signatures passed the ported Lean verifier. The executable verifies the heterogeneous announcements and reports the guest reader needed before `Application.extract`; it does not extract signatures from guest memory.
+The 2026-11-07 run on server `main` produced byte-identical Rust/Lean proofs for all three nodes: 269,688 bytes for left, 270,712 for right and 329,608 for parent. The Lean prover retained four, four and five private commitment trees respectively, and every Lean-generated proof passed its node's fast verifier. All five raw production signatures passed the ported Lean verifier. The executable also checks the heterogeneous announcements, memory reader and recursive extraction described below.
 
 These are single-run wall-clock milliseconds on the shared host, with Rust configured for one prover thread and Lean running under the 12 GiB scope. Rust execution consumes installed hints; Lean replays the public instructions against the supplied final memory advice. The witness-buffer row excludes Lean's separately timed logical-table assembly. Rust PCS includes its nested commitments; the Lean PCS total sums opening claims, Basis, lane rounds and WHIR. An em dash denotes a phase without a separate Rust tracing span.
 
@@ -64,3 +64,52 @@ These are single-run wall-clock milliseconds on the shared host, with Rust confi
 Guest decoding took 18,410 ms once. The extra pre-witness layout passes took 95, 67 and 342 ms. Raw-signature checks took 1,823, 1,671 and 507 ms. Production verification, including announcement parsing and certified fast setup, took 11,910, 8,379 and 8,624 ms. Rust's broader `EthereumProof::verify` calls took 24.73, 29.21 and 25.99 ms. Those verification entry points have different statement-processing responsibilities and are reported separately from proof generation.
 
 The full library axiom audit permits only `propext`, `Classical.choice` and `Quot.sound`, including for the layout-indexed reductions and the production fast-setup certificate. Per-node proof differentials and signature checks are separate from that audit and from establishing the concrete recursive guest interface.
+
+## Concrete reader and recursive extraction
+
+`LeanVmSecurity/Recursion/Guest/` implements bounded generator-power addressing, chronological recovery of expanded advice from ISA replay, byte-exact signature and child-transport reconstruction, coverage slots, statement hashing, batching and DA selection. `decodeImage` consumes memory plus public input; `decodeStack` materializes that image from the interpreted physical witness. Neither reads fixture proof or signature files. Rejected decoding has an explicit totalization value, excluded by `GuestInterface.LayoutCorrect`.
+
+`Guest/Layout.lean` names the pinned frame offsets, widths and witness sites with guest source-line references. Regenerate it with `python3 tests/rust/generate-reader-layout.py /path/to/clean/leanMultisig`. The generator requires the pinned clean revision, uses export-only copies of the compiler and aggregation module, compares all generated bytecode bytes with the fixture, and removes its temporary crate. The reader checks the pinned bytecode log and program IV. `GuestCorrect` states successful layout decoding together with the semantic child verification, signature verification, coverage, public binding and batching guarantees. No proof or axiom for `GuestCorrect` is supplied.
+
+Expanded child advice includes an 8,192-scalar padded stream, complete queried rows, ordered sibling pairs and shared caps. The reader replays the Fiat–Shamir transcript to recover query indices, trims the scalar stream with the typed parser, checks repeated advice for consistency, and reconstructs unique ascending rows and canonical level-first pruned siblings. It then serializes ordinary fixed-integer bincode. XMSS reconstruction includes the little-endian leaf index and two bottom-first layers; SPHINCS reconstruction includes its randomizer, FORS records, counters and three bottom-first layers.
+
+Inherited DA advice exposes only a digest. `DaPublication.digest` preserves that public binding without inventing a root preimage; `DaPublication.some` contains an actual root and membership challenge. `Wire.Recursive.daBound` requires the preimage for a nonempty native-root publication. Guest propagation compares digests, so a directly checked child publication can pass through an opaque inherited arm. The fixture exercises the empty DA arm; direct and inherited DA decoding do not establish leanDA soundness.
+
+`Recursion.targetFamily` specializes the uniform honest target-only map with kernel-checked equality to `extractorFamily`. `Application.extractTargetsWithTree` returns the exact `Application.extractTree` and `Application.extract` output; its compilation certificate shares the tree and the decoded commitment images. It preserves all predictions and extracted stacks. The harness checks the two depth-one leaves have no guest children and directly support every published claim, closing `FrontierClosed` at that depth.
+
+Public bytecode MLE evaluation uses a kernel-certified increasing tail fold over the shared word tensor. This keeps native carried and fresh checks stack-safe at the guest's 23 variables. `Statement.publicInput` shares its statement digest across all four public words. Boolean tensor coordinates append a shared zero half instead of multiplying every entry. The initial base-field decoder recovers a candidate with the inverse additive NTT and checks every encoded column before accepting it. `checkedBaseDecoder_eq` proves equality with the general ordered GS decoder on every word; words that fail recognition still use that decoder. The compiled regression covers exact recognition and recovery after corrupting one column.
+
+The complete retained-tree run is a standalone executable because it generates three production proofs and performs full extraction. `lake test` covers malformed pointers, exclusive count caps, noncanonical cells, missing advice, inconsistent duplicate Merkle rows, the generated site table and the inherited-DA native boundary. A reader-only differential is available with `systemd-run --user --scope -p MemoryMax=12G -- lake build guestReaderFixture`, then `systemd-run --user --scope -p MemoryMax=12G -- .lake/build/bin/guestReaderFixture`.
+
+Physical stack interpretation prepares each column's aligned origin once and shares the packed Keccak origin across row reads. `pieceShared`, `memoryRowsShared` and `proverDataShared` materialize only the three memory slices rather than the full physical table. Their equality theorems, `cellReader_eq` and `logicalRowsShared_eq` certify the resulting interpreter against the physical specification. Boolean coordinate conversion uses natural-number assembly, with `cubeIndex_code` proving exact equality to the bitvector index on every dimension and vertex.
+
+### Recorded recursive run
+
+The 2026-11-08 run on server `main` exited successfully under the 12 GiB scope. These are single-run wall-clock milliseconds on the shared host, including brief profiling during extraction. The executable generated all three proofs and thirteen retained trees in Lean, checked 3,014,643 distinct dictionary nodes, and invoked the certified implementation of the actual depth-one application extractor.
+
+| Phase | Left | Right | Parent |
+| --- | ---: | ---: | ---: |
+| Retained prover | 39,419 | 36,199 | 193,059 |
+| Fast verifier at own parameters | 11,782 | 11,415 | 11,733 |
+| Source memory reader | 1,090 | 1,054 | 47,933 |
+| Reader comparisons | 23,459 | 22,335 | 43,896 |
+
+| Recursive phase | Milliseconds |
+| --- | ---: |
+| honest X (all three Lean-retained trees) | 149,677 |
+| native root adversary | 10,128 |
+| root native checks and fast verifier | 22,106 |
+| Application.extract depth 1 | 6,938,601 |
+| extracted tree and closed frontier | 697,564 |
+| application output differentials | 2,628 |
+
+Total elapsed time was **2:18:40**, with peak RSS **7,697,916 KiB** (7.34 GiB). The three proof sizes were 269,688, 270,712 and 329,608 bytes. The full library build and `lake test` passed with zero warnings, including the complete axiom audit and `perf-gate`. `GuestCorrect` remains an unproved hypothesis; this fixture exercises XMSS and empty DA, with no SPHINCS signatures or nonempty DA claims.
+
+The final output included:
+
+```text
+batch replay: 23 rounds; 46 message scalars; fresh-before-carried lambda order
+depth-one frontier closed: both extracted leaves have direct raw support
+all five Application.extract signatures are byte-exact and verify
+All three Lean-generated nodes verified and recursively extracted at depth 1.
+```

@@ -153,10 +153,20 @@ structure DaClaim where
   /-- The external membership-test challenge. -/
   challenge : E
 
+/-- A recursive publication may expose only its digest; the native root supplies its preimage. -/
+inductive DaPublication where
+  /-- The absent DA arm has the all-zero digest. -/
+  | none
+  /-- A direct or externally supplied DA root and membership challenge. -/
+  | some (claim : DaClaim)
+  /-- An inherited child publication exposes no root preimage in the guest memory. -/
+  | digest (value : Commit.Digest)
+
 /-- Native DA binding: root and three challenge limbs followed by one zero limb. -/
-def daDigest : Option DaClaim → Commit.Digest
-  | none => Vector.replicate 32 0
-  | some claim => Commit.hash (⟨claim.root.toArray⟩ ++
+def daDigest : DaPublication → Commit.Digest
+  | .none => Vector.replicate 32 0
+  | .digest value => value
+  | .some claim => Commit.hash (⟨claim.root.toArray⟩ ++
       Commit.leafBytes [claim.challenge.limb 0, claim.challenge.limb 1,
         claim.challenge.limb 2, 0])
 
@@ -169,7 +179,7 @@ structure Statement (setup : Setup) where
   /-- Published leanSPHINCS assertions. -/
   sphincs : List SignatureClaim
   /-- At most one DA claim. -/
-  da : Option DaClaim
+  da : DaPublication
   /-- The claim discharged by the parent, or natively at the root. -/
   carried : Claim setup
 
@@ -188,9 +198,13 @@ def Statement.preimage {setup : Setup} (statement : Statement setup) : ByteArray
 def Statement.digest {setup : Setup} (statement : Statement setup) : Commit.Digest :=
   Commit.hash statement.preimage
 
+/-- Decode an already computed digest, sharing its bytes across every public-word lookup. -/
+@[noinline, nospecialize] def digestInput (digest : Commit.Digest) : PublicInput :=
+  ⟨fun i => wordLane (Commit.readWord ⟨digest.toArray⟩ (8 * i.val))⟩
+
 /-- Decode the digest to exactly the VM's four little-endian public-input words. -/
 def Statement.publicInput {setup : Setup} (statement : Statement setup) : PublicInput :=
-  ⟨fun i => wordLane (Commit.readWord ⟨statement.digest.toArray⟩ (8 * i.val))⟩
+  digestInput statement.digest
 
 /-- The compiled statement pairs the separately absorbed setup with the aggregation public input. -/
 def Statement.compiled {setup : Setup} (statement : Statement setup) : Compiled.Statement :=
@@ -230,7 +244,7 @@ theorem publicInput_digest {setup : Setup} (statement : Statement setup) :
     Compiled.publicInputDigest statement.publicInput = statement.digest := by
   apply Vector.ext
   intro i hi
-  simp only [Compiled.publicInputDigest, Statement.publicInput, Vector.getElem_ofFn,
+  simp only [Compiled.publicInputDigest, Statement.publicInput, digestInput, Vector.getElem_ofFn,
     Commit.wordBytes, laneWord_wordLane, List.getElem?_map,
     List.getElem?_range (Nat.mod_lt i (by decide : 0 < 8)), Option.map_some,
     Option.getD_some]

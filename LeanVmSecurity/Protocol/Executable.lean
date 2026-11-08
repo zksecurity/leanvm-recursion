@@ -22,22 +22,37 @@ theorem eqWeight_bit {n : Nat} (point : Fin n → E) (index : Nat) :
   unfold eqFactor bit
   split <;> simp only [mul_one, mul_zero, sub_self, sub_zero, zero_add, add_zero]
 
-/-- Public-table interpolation retains three-word weights and accumulators. -/
+/-- An increasing tail fold computes the finite additive sum without a linear call stack. -/
+theorem fold_sum {R : Type*} [AddCommMonoid R] (n : Nat) (f : Fin n → R) :
+    n.fold (fun i hi total => total + f ⟨i, hi⟩) 0 = ∑ i, f i := by
+  induction n with
+  | zero => simp only [Nat.fold_zero, Fin.sum_univ_zero]
+  | succ n ih =>
+      rw [Nat.fold_succ, Fin.sum_univ_castSucc, ← ih (fun i => f i.castSucc)]
+      rfl
+
+/-- Public-table interpolation retains three-word weights and a stack-safe accumulator. -/
 def mleWord (n : Nat) (values : Nat → E) (point : List E) : E :=
   let coordinates := Vector.ofFn fun i : Fin n => BF64.WordExt3.ofField (point.getD i.val 0)
   let weights := Keccak.Gkr.cubeWeights (fun i : Fin n => coordinates[i])
-  BF64.WordExt3.toField (∑ i : Fin (2^n),
-    let value := values i.val
-    if value = 0 then 0 else BF64.WordExt3.ofField value * weights[i])
+  BF64.WordExt3.toField ((2^n).fold (fun i hi total =>
+    let value := values i
+    total + if value = 0 then 0 else BF64.WordExt3.ofField value * weights[(⟨i, hi⟩ : Fin (2^n))]) 0)
 /-- Word accumulation preserves the exact public-table multilinear extension. -/
 theorem mleWord_eq (n : Nat) (values : Nat → E) (point : List E) :
     mleWord n values point = mle n values point := by
-  unfold mleWord mle
+  let coordinates := Vector.ofFn fun i : Fin n => BF64.WordExt3.ofField (point.getD i.val 0)
+  let weights := Keccak.Gkr.cubeWeights (fun i : Fin n => coordinates[i])
+  change BF64.WordExt3.toField ((2^n).fold (fun i hi total => total +
+    (if values i = 0 then 0 else BF64.WordExt3.ofField (values i) * weights[(⟨i, hi⟩ : Fin (2^n))])) 0) = _
+  rw [fold_sum (2^n) (fun i =>
+    if values i.val = 0 then 0 else BF64.WordExt3.ofField (values i.val) * weights[i])]
+  unfold mle
   change BF64.WordExt3.ringEquiv (∑ i : Fin (2^n), _) = _
   rw [map_sum]
   apply Finset.sum_congr rfl
   intro i _
-  dsimp only
+  dsimp only [weights, coordinates]
   split_ifs with zero
   · simp only [map_zero, zero, zero_mul]
   · rw [map_mul]

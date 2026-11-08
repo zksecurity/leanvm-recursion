@@ -137,3 +137,11 @@ The aggregation fixture harness tests/rust/aggregation-fixture.rs follows
 crates/rec_aggregation/src/aggregation.rs from leanEthereum/leanMultisig
 revision 9d8bce818aa7c7e18e67026e522a9b1539d0a57d, under Apache License 2.0.
 Copyright (c) 2026 leanEthereum.
+
+The concrete guest memory reader under LeanVmSecurity/Recursion/Guest and
+its layout generator tests/rust/generate-reader-layout.py follow
+crates/rec_aggregation/guests/lean_ethereum.py,
+crates/rec_aggregation/src/aggregation.rs and crates/lean_compiler/src/lib.rs
+from leanEthereum/leanMultisig revision
+9d8bce818aa7c7e18e67026e522a9b1539d0a57d, under Apache License 2.0.
+Copyright (c) 2026 leanEthereum.

@@ -105,4 +105,7 @@ public import LeanVmSecurity.Prover.PcsNativeInitial
 public import LeanVmSecurity.Prover.PcsBasisOpen
 public import LeanVmSecurity.Prover.Retained
 
+public import LeanVmSecurity.Recursion.Guest.Reader
+public import LeanVmSecurity.Recursion.TargetExtraction
+
 /-! Formal semantics and executable fixed-image checking for the binary-field, Keccak leanVM. -/

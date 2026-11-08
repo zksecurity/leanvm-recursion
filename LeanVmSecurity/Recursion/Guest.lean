@@ -79,6 +79,8 @@ structure GuestInterface (setup : Setup) where
   read : Stack setup.program → GuestData setup
   /-- The direct DA check exposed by the guest; DA soundness is a separate statement. -/
   DaChecked : Stack setup.program → DaClaim → Prop
+  /-- The concrete decoder's memory-layout and successful-decoding obligations. -/
+  LayoutCorrect : Stack setup.program → Prop
 
 /-- Actual leanMultisig XMSS verification, including its raw signature's leaf index. -/
 def GuestInterface.XmssValid {setup : Setup} (_guest : GuestInterface setup)
@@ -117,9 +119,9 @@ def GuestChecks {setup : Setup} (guest : GuestInterface setup) (statement : Stat
        Batch.accepts ⟨data.batchInputs, data.batch⟩ ∧
        statement.carried = Batch.outputClaim data.batchInputs data.batch) ∧
     (∀ claim, data.directDa = some claim → guest.DaChecked stack claim) ∧
-    (∀ claim, statement.da = some claim →
-      data.directDa = some claim ∨ ∃ child ∈ data.children,
-        daDigest child.statement.da = daDigest (some claim))
+    (daDigest statement.da ≠ daDigest .none →
+      (∃ claim, data.directDa = some claim ∧ daDigest (.some claim) = daDigest statement.da) ∨
+      ∃ child ∈ data.children, daDigest child.statement.da = daDigest statement.da)
 
 /-- Guest correctness for the fixed program and §10.1.1 public-input encoding. Every represented
 valid execution exposes these exact decoded records; the hypothesis assumes neither true
@@ -128,7 +130,8 @@ over the public claim lists also includes their binding through the statement di
 def GuestCorrect {setup : Setup} (guest : GuestInterface setup) : Prop :=
   ∀ (statement : Statement setup) (stack : Stack setup.program) (trace : Trace setup.program),
     ValidExecution setup.program statement.publicInput trace →
-    Arithmetization.AssignmentRepresents stack.execution trace → GuestChecks guest statement stack
+    Arithmetization.AssignmentRepresents stack.execution trace →
+      guest.LayoutCorrect stack ∧ GuestChecks guest statement stack
 
 /-- The recursive statement includes the fresh verification debt as well as its public statement. -/
 structure NodeStatement (setup : Setup) where

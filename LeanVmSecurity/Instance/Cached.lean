@@ -26,10 +26,82 @@ theorem readCell_eq (prog : Program) (layout : Layout) (q : Whir.Table K (stackV
     readCell prog layout q piece i = (readPiece prog layout q piece)[i.val] :=
   (readPiece_wordIndex prog layout q piece i).symm
 
-/-- Read a packed slot directly from its aligned physical coordinate. -/
-def slotWordShared (prog : Program) (layout : Layout) (q : Whir.Table K (stackVars prog layout))
+/-- A materialized physical origin and its aligned coordinate reader. -/
+structure CellReader (size : Nat) where
+  /-- The physical origin shared by every local coordinate. -/
+  origin : Nat
+  /-- The physical value at each local coordinate. -/
+  read : Fin size → K
+
+/-- Prepare a piece's physical origin once for all of its subsequent cell reads. -/
+@[noinline, nospecialize] def cellReader (prog : Program) (layout : Layout)
+    (q : Whir.Table K (stackVars prog layout)) (piece : Piece) :
+    CellReader (2 ^ piece.height prog layout) :=
+  let first := wordIndex prog layout piece ⟨0, Nat.two_pow_pos _⟩
+  let dimension := stackVars prog layout
+  ⟨first.val, fun i => q (Pcs.mask dimension ⟨i.val + first.val, by
+    simpa only [first, wordIndex, Nat.zero_add] using (wordIndex prog layout piece i).isLt⟩)⟩
+
+/-- Preparing an origin preserves every aligned physical cell. -/
+theorem cellReader_eq (prog : Program) (layout : Layout)
+    (q : Whir.Table K (stackVars prog layout)) (piece : Piece) :
+    (cellReader prog layout q piece).read = readCell prog layout q piece := by
+  funext i
+  simp only [cellReader, readCell, wordIndex, Nat.zero_add]
+
+/-- Materialize only a piece's coordinates through its prepared physical origin. -/
+def pieceShared (prog : Program) (layout : Layout)
+    (q : Whir.Table K (stackVars prog layout)) (piece : Piece) :
+    Vector K (2 ^ piece.height prog layout) :=
+  let reader := cellReader prog layout q piece
+  Vector.ofFn reader.read
+
+/-- Bounded piece materialization is exactly the physical specification's slice. -/
+theorem pieceShared_eq (prog : Program) (layout : Layout)
+    (q : Whir.Table K (stackVars prog layout)) (piece : Piece) :
+    pieceShared prog layout q piece = readPiece prog layout q piece := by
+  apply Vector.ext
+  intro i hi
+  simp only [pieceShared, Vector.getElem_ofFn, cellReader_eq, readCell_eq]
+
+/-- Materialize the three memory columns without constructing unrelated physical pieces. -/
+def memoryRowsShared (prog : Program) (layout : Layout)
+    (q : Whir.Table K (stackVars prog layout)) : Array (Vector K 3) :=
+  let columns : Vector (Vector K (2 ^ layout.memoryLog)) 3 :=
+    Vector.ofFn fun limb => pieceShared prog layout q (.memory limb)
+  Array.ofFn fun row : Fin (2 ^ layout.memoryLog) =>
+    Vector.ofFn fun limb => (columns[limb.val])[row.val]
+
+/-- Bounded memory materialization preserves every limb of every memory row. -/
+theorem memoryRowsShared_eq (prog : Program) (layout : Layout)
+    (q : Whir.Table K (stackVars prog layout)) :
+    memoryRowsShared prog layout q = memoryRows prog layout q := by
+  simp only [memoryRowsShared, memoryRows, pieceShared_eq]
+
+/-- Execution data with only its committed memory columns materialized. -/
+def proverDataShared (prog : Program) (layout : Layout)
+    (q : Whir.Table K (stackVars prog layout)) : ProverData K :=
+  let memory := memoryRowsShared prog layout q
+  { tables name width := if h : name = memDataName ∧ width = 3 then
+      h.2.symm ▸ memory else #[]
+    publicInput := #[] }
+
+/-- Bounded memory reads preserve the execution data used by semantic recovery. -/
+theorem proverDataShared_eq (prog : Program) (layout : Layout)
+    (q : Whir.Table K (stackVars prog layout)) :
+    proverDataShared prog layout q = proverData prog layout q := by
+  simp only [proverDataShared, proverData, memoryRowsShared_eq]
+
+/-- Native interpretation materializes the exact memory slices instead of the whole stack. -/
+@[csimp] theorem proverData_code : proverData = proverDataShared := by
+  funext prog layout q
+  exact (proverDataShared_eq prog layout q).symm
+
+/-- Read a packed slot through an already prepared physical origin. -/
+def slotWordPrepared (prog : Program) (layout : Layout)
+    (reader : CellReader (2 ^ Piece.height prog layout .keccak))
     (row : Fin (2 ^ (packs layout + 4))) (slot : Fin 64) : K :=
-  readCell prog layout q .keccak ⟨row.val + 2 ^ (packs layout + 4) * slot.val, by
+  reader.read ⟨row.val + 2 ^ (packs layout + 4) * slot.val, by
     have total : 2 ^ (layout.height 5 + 6) = 2 ^ (packs layout + 4) * 64 := by
       rw [keccak_height, pow_add]
       rfl
@@ -41,11 +113,16 @@ def slotWordShared (prog : Program) (layout : Layout) (q : Whir.Table K (stackVa
       _ = 2 ^ (packs layout + 4) * (slot.val + 1) := by ring
       _ ≤ _ := Nat.mul_le_mul_left _ (by omega)⟩
 
+/-- Read a packed slot directly from its aligned physical coordinate. -/
+def slotWordShared (prog : Program) (layout : Layout) (q : Whir.Table K (stackVars prog layout))
+    (row : Fin (2 ^ (packs layout + 4))) (slot : Fin 64) : K :=
+  slotWordPrepared prog layout (cellReader prog layout q .keccak) row slot
+
 /-- Direct packed reads agree with the packed-vector interface. -/
 theorem slotWordShared_eq (prog : Program) (layout : Layout)
     (q : Whir.Table K (stackVars prog layout)) (row : Fin (2 ^ (packs layout + 4))) (slot : Fin 64) :
     slotWordShared prog layout q row slot = slotWord prog layout q row slot := by
-  simp only [slotWordShared, readCell_eq, slotWord, packedWords, Vector.getElem_cast]
+  simp only [slotWordShared, slotWordPrepared, cellReader_eq, readCell_eq, slotWord, packedWords, Vector.getElem_cast]
 
 /-- Materialize each complete Keccak word state once per round. -/
 @[macro_inline] def wordRoundsShared (start count : ℕ) (_cap : start + count ≤ 24) (state : KeccakState) : KeccakState :=
@@ -65,7 +142,8 @@ theorem wordRoundsShared_eq (start count : ℕ) (cap : start + count ≤ 24) (st
 /-- The complete middle wire state read through direct physical coordinates. -/
 def slotStateShared (prog : Program) (layout : Layout) (q : Whir.Table K (stackVars prog layout))
     (row : Fin (2 ^ (packs layout + 4))) : KeccakState :=
-  fun lane => laneWord (slotWordShared prog layout q row ⟨25 + lane.val, by omega⟩)
+  let read := slotWordShared prog layout q
+  fun lane => laneWord (read row ⟨25 + lane.val, by omega⟩)
 
 /-- Shared middle-state reads agree with the physical GKR witness. -/
 theorem slotStateShared_eq (prog : Program) (layout : Layout)
@@ -97,36 +175,41 @@ theorem virtualWords_eq (prog : Program) (layout : Layout)
 /-- Read a logical row with shared virtual output words and direct committed coordinates. -/
 def logicalRowsShared (prog : Program) (layout : Layout)
     (q : Whir.Table K (stackVars prog layout)) (table : Fin 6) : List (Array K) :=
+  let readers := Vector.ofFn fun column : Fin (opcodeWidth (tableOpcode table)) =>
+    if h : committedColumn table column.val < committedWidth table then
+      cellReader prog layout q (.column table ⟨committedColumn table column.val, h⟩)
+    else (⟨0, fun _ => 0⟩ : CellReader (2 ^ layout.height table))
+  let packed := cellReader prog layout q .keccak
   List.ofFn fun row : Fin (2 ^ layout.height table) =>
     let outputs := virtualWords prog layout q table row
     Array.ofFn fun column : Fin (opcodeWidth (tableOpcode table)) =>
       if h : packedColumn table column.val then
-        slotWordShared prog layout q (keccakIndex layout table row h.1)
+        slotWordPrepared prog layout packed (keccakIndex layout table row h.1)
           ⟨keccakSlot column.val, keccakSlot_lt h⟩
       else if h : table.val = 5 ∧ 90 ≤ column.val ∧ column.val < 115 then
         outputs ⟨column.val - 90, by omega⟩
-      else if h : committedColumn table column.val < committedWidth table then
-        readCell prog layout q (.column table ⟨committedColumn table column.val, h⟩) row
-      else 0
+      else readers[column.val].read row
 
 /-- Shared logical rows agree with every committed and virtual specification cell. -/
 theorem logicalRowsShared_eq (prog : Program) (layout : Layout)
     (q : Whir.Table K (stackVars prog layout)) (table : Fin 6) :
     logicalRowsShared prog layout q table = logicalRows prog layout q table := by
   unfold logicalRowsShared logicalRows
+  dsimp only
   congr 1
   funext row
   apply Array.ext
   · simp only [Array.size_ofFn]
   · intro i hi hj
-    simp only [Array.getElem_ofFn]
+    simp only [Array.getElem_ofFn, Vector.getElem_ofFn]
     unfold logicalCell
     split_ifs with packed output committed
     · exact slotWordShared_eq prog layout q _ _
     · rw [virtualWords_eq prog layout q table row output.1]
       unfold Keccak.Gkr.segmentLane
       congr 2
-    · exact readCell_eq prog layout q _ _
+    · simpa only [cellReader_eq] using readCell_eq prog layout q
+        (.column table ⟨committedColumn table i, committed⟩) row
     · rfl
 
 /-- Interpret the stack with each logical table and memory image materialized once. -/

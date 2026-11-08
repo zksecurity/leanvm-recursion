@@ -71,6 +71,33 @@ theorem mask_injective (n : ℕ) : Function.Injective (mask n) := by
 def cubeIndex (n : ℕ) (u : Whir.Cube n) : Fin (2 ^ n) :=
   ((BitVec.ofBoolListLE (List.ofFn u)).cast (List.length_ofFn)).toFin
 
+/-- Assemble little-endian bits without constructing intermediate bounded bitvectors. -/
+def bitsIndex : List Bool → Nat
+  | [] => 0
+  | bit :: bits => bitsIndex bits * 2 + bit.toNat
+
+/-- Natural-number assembly is exactly the bounded bitvector's numeric value. -/
+theorem bitsIndex_eq (bits : List Bool) :
+    bitsIndex bits = (BitVec.ofBoolListLE bits).toNat := by
+  induction bits with
+  | nil => rfl
+  | cons bit bits ih =>
+    simp only [bitsIndex, BitVec.ofBoolListLE, BitVec.toNat_concat, ih]
+
+/-- Convert a Boolean vertex using only natural-number multiplication and addition. -/
+def cubeIndexNat (n : Nat) (u : Whir.Cube n) : Fin (2 ^ n) :=
+  ⟨bitsIndex (List.ofFn u), by
+    rw [bitsIndex_eq]
+    simpa only [List.length_ofFn] using (BitVec.ofBoolListLE (List.ofFn u)).isLt⟩
+
+/-- The direct numeric conversion preserves every Boolean coordinate index. -/
+@[csimp] theorem cubeIndex_code : cubeIndex = cubeIndexNat := by
+  funext n u
+  apply Fin.ext
+  change _ = bitsIndex (List.ofFn u)
+  rw [bitsIndex_eq]
+  rfl
+
 /-- Reading the constructed numeric index returns each supplied bit. -/
 theorem mask_cubeIndex (n : ℕ) (u : Whir.Cube n) : mask n (cubeIndex n u) = u := by
   funext i

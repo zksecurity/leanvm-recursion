@@ -5,6 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import LeanVmSecurityTests.PcsTransport
+public import LeanVmSecurityTests.DecoderExact
 
 /-! Native PCS regression entry point. -/
 
@@ -14,3 +15,4 @@ public import LeanVmSecurityTests.PcsTransport
 def main : IO Unit := do
   LeanVmSecurityTests.ProverPcs.check
   LeanVmSecurityTests.PcsTransport.check
+  LeanVmSecurityTests.DecoderExact.run

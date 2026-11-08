@@ -51,18 +51,29 @@ theorem sparseMul_eq (a b : E) : sparseMul a b = a * b := by
   rw [mulLimbs_eq]
   split_ifs <;> simp_all only [zero_mul, mul_zero, one_mul, mul_one]
 
+/-- Expand one tensor coordinate, sharing the inactive half for Boolean selectors. -/
+def sparseCubeLayer {size : Nat} (previous : Vector E size) (right : E) : Vector E (size + size) :=
+  if right = 0 then previous ++ Vector.replicate size (0 : E)
+  else if right = 1 then Vector.replicate size (0 : E) ++ previous
+  else previous.map (fun a => sparseMul a (1 - right)) ++ previous.map (fun a => sparseMul a right)
+
+/-- Tensor expansion agrees entrywise with multiplication by the two coordinate weights. -/
+theorem sparseCubeLayer_get {size : Nat} (previous : Vector E size) (right : E)
+    (i : Nat) (hi : i < size + size) :
+    (sparseCubeLayer previous right)[i] =
+      if h : i < size then previous[i] * (1 - right)
+      else previous[i - size]'(by omega) * right := by
+  simp only [sparseCubeLayer]
+  split_ifs <;>
+    simp_all only [Vector.getElem_append, Vector.getElem_replicate, Vector.getElem_map,
+      sparseMul_eq, sub_zero, mul_one, mul_zero, sub_self]
+
 /-- Expand a tensor with zero and unit selectors without multiplying those entries. -/
 def sparseCubeWeights : {n : Nat} → (Fin n → E) → Vector E (2 ^ n)
   | 0, _ => #v[1]
   | n + 1, point =>
     let previous := sparseCubeWeights (fun i : Fin n => point i.castSucc)
-    let right := point (Fin.last n)
-    let left := 1 - right
-    Vector.ofFn fun i : Fin (2 ^ (n + 1)) =>
-      if h : i.val < 2 ^ n then sparseMul previous[i.val] left
-      else sparseMul (previous[i.val - 2 ^ n]'(by
-        have bound : i.val < 2 ^ n * 2 := by simpa only [pow_succ] using i.isLt
-        omega)) right
+    (sparseCubeLayer previous (point (Fin.last n))).cast (by simp only [pow_succ]; omega)
 
 /-- Sparse tensor expansion agrees with the generic equality-weight tensor. -/
 theorem sparseCubeWeights_eq {n : Nat} (point : Fin n → E) :
@@ -70,7 +81,10 @@ theorem sparseCubeWeights_eq {n : Nat} (point : Fin n → E) :
   induction n with
   | zero => rfl
   | succ n ih =>
-    simp only [sparseCubeWeights, Keccak.Gkr.cubeWeights, ih, sparseMul_eq]
+    apply Vector.ext
+    intro i hi
+    simp only [sparseCubeWeights, Vector.getElem_cast, sparseCubeLayer_get,
+      Keccak.Gkr.cubeWeights, Vector.getElem_ofFn, ih]
 
 /-- Materialize a tensor once before repeated Boolean-coordinate lookups. -/
 @[macro_inline] def cachedEqWeight {n : Nat} (point : Fin n → E) : Whir.Table E n :=

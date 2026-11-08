@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 
-public import LeanVmSecurity.Pcs.Decoder
+public import LeanVmSecurity.Pcs.ExactDecoder
 public import LeanVmSecurity.Pcs.Parameters
 
 /-! The production WHIR ladder: six initial variables, four subsequent variables,
@@ -175,6 +175,16 @@ theorem JohnsonChoice.decoder_correct {S : Type} [Field S] [BEq S] [LawfulBEq S]
   rw [radius]
   exact cutoff
 
+/-- Exact codeword recognition preserves the certified base-field proximity decoder. -/
+theorem JohnsonChoice.checked_decoder_correct {vars rate : ℕ} (choice : JohnsonChoice vars rate)
+    (hv : 2 ≤ vars) (hr : 0 < rate) (hd : vars + rate ≤ 64) (lanes : ℕ) :
+    (Pcs.checkedBaseDecoder vars rate lanes hd
+      (Pcs.agreementCutoff (2 ^ vars) (2 ^ (vars + rate)) choice.m)).Correct (RingHom.id K)
+      (Whir.radius (Pcs.encoding vars rate hd) choice.security)
+      (Whir.listBound (Pcs.encoding vars rate hd) choice.security) := by
+  rw [Pcs.checkedBaseDecoder_eq]
+  exact choice.decoder_correct hv hr hd (RingHom.id K) Pcs.baseGsContext lanes
+
 /-- Inverse-rate exponent of the first encoded level. -/
 def scheduleRate : {vars : ℕ} → Whir.Schedule K vars → ℕ
   | _, .last _ _ encoding _ => encoding.rate
@@ -237,7 +247,7 @@ def ladder (choices : JohnsonChoices) (queries : ℕ → ℕ) (vars fold rate : 
   have hb := Pcs.baseEncodingContract tail rate hd hrate
   have he := Pcs.extensionEncodingContract tail rate hd hrate
   let cutoff := Pcs.agreementCutoff (2 ^ tail) (2 ^ (tail + rate)) choice.m
-  let decoder := Pcs.gsListDecoder (RingHom.id K) tail rate fold hd Pcs.baseGsContext cutoff
+  let decoder := Pcs.checkedBaseDecoder tail rate fold hd cutoff
   let decoders := fun lanes => Pcs.gsListDecoder (algebraMap K E) tail rate lanes hd
     Pcs.extensionGsContext cutoff
   have familyCorrect (lanes : ℕ) : (decoders lanes).Correct (algebraMap K E)
@@ -252,7 +262,7 @@ def ladder (choices : JohnsonChoices) (queries : ℕ → ℕ) (vars fold rate : 
         valid := ⟨hfold, hv, hb, he⟩
         headRate := rfl
         decoder := decoder
-        correct := choice.decoder_correct htail hrate hd (RingHom.id K) Pcs.baseGsContext fold
+        correct := choice.checked_decoder_correct htail hrate hd fold
         decoders := decoders
         familyCorrect := familyCorrect }
     exact heq ▸ result
@@ -264,7 +274,7 @@ def ladder (choices : JohnsonChoices) (queries : ℕ → ℕ) (vars fold rate : 
         valid := ⟨hfold, hv, hb, he, next.valid⟩
         headRate := rfl
         decoder := decoder
-        correct := choice.decoder_correct htail hrate hd (RingHom.id K) Pcs.baseGsContext fold
+        correct := choice.checked_decoder_correct htail hrate hd fold
         decoders := (decoders, next.decoders)
         familyCorrect := ⟨familyCorrect, next.familyCorrect⟩ }
     exact heq ▸ result
