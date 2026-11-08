@@ -114,14 +114,30 @@ structure Triple8 where
   (a.first.get i,a.second.get i,a.third.get i)
 
 /-- Load eight triples and transpose their component lanes. -/
-def Triple8.ofFn (f : Fin 8 → Scalar × Scalar × Scalar) : Triple8 :=
-  let lanes := Vector.ofFn f
-  ⟨Scalar8.ofFn (fun i => lanes[i].1),Scalar8.ofFn (fun i => lanes[i].2.1),Scalar8.ofFn (fun i => lanes[i].2.2)⟩
+@[inline] def Triple8.ofFn (f : Fin 8 → Scalar × Scalar × Scalar) : Triple8 :=
+  let a0 := f 0
+  let a1 := f 1
+  let a2 := f 2
+  let a3 := f 3
+  let a4 := f 4
+  let a5 := f 5
+  let a6 := f 6
+  let a7 := f 7
+  let lane := fun i : Fin 8 => match i with
+    | ⟨0,_⟩ => a0
+    | ⟨1,_⟩ => a1
+    | ⟨2,_⟩ => a2
+    | ⟨3,_⟩ => a3
+    | ⟨4,_⟩ => a4
+    | ⟨5,_⟩ => a5
+    | ⟨6,_⟩ => a6
+    | ⟨7,_⟩ => a7
+  ⟨Scalar8.ofFn (fun i => (lane i).1),Scalar8.ofFn (fun i => (lane i).2.1),Scalar8.ofFn (fun i => (lane i).2.2)⟩
 
 /-- Transposed triple storage retains every complete lane. -/
 theorem Triple8.get_ofFn (f : Fin 8 → Scalar × Scalar × Scalar) (i : Fin 8) :
     (Triple8.ofFn f).get i = f i := by
-  simp only [Triple8.get,Triple8.ofFn,Scalar8.get_ofFn,Fin.getElem_fin,Vector.getElem_ofFn]
+  fin_cases i <;> rfl
 
 /-- The machine fill loop is the ordered sequence of complete scalar stores. -/
 theorem fillScalarsLoop_fin (n : Nat) (hn : 8*n < USize.size) (limit : USize)

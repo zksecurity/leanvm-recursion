@@ -5,7 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 
-public import LeanVmSecurity.Prover.Bus.Endpoint
+public import LeanVmSecurity.Prover.Bus.Table8
 public import LeanVmSecurity.Prover.Bus.Opening
 
 /-! Compressed cubic table messages, disjoint AIR powers, and descending-variable late joins. -/

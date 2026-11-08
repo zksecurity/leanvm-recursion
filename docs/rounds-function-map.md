@@ -149,3 +149,17 @@ Boundary regressions cover empty and partial blocks, long interior identity inte
 | Full Bus | 10,463.916 | 12,758.988 | 556.380 | 22.93× | +21.93% |
 | Product-tree GKR | 6,826.148 | 9,122.579 | 279.539 | 32.63× | +33.64% |
 | Table constraints (unchanged) | 1,963.328 | 1,963.274 | 124.258 | 15.80× | -0.00% |
+
+
+## Eight-row table factor traversal
+
+[The table function capture](rounds-table8-functions.json) measures factor groups outside eight retained endpoint/slope lanes, zero-left-factor rejection before right-column loads, and eight-lane packed column restrictions. `endpointRoundEightWith_eq` proves the complete message vector, and `bindHighEightWith_eq` proves every packed factor-column byte. Fixed lane calls expose the 24 native word fields directly to compilation. The emitted production C calls both packed kernels. Regressions include empty and ragged blocks, heights through 34, and zero left factors.
+
+| Function, combined complete SET/Fibonacci | Lean before M | Lean packed M | Rust native M | Packed / Rust |
+| --- | ---: | ---: | ---: | ---: |
+| Complete table constraints | 211.801 | 240.238 | 13.568 | 17.71× |
+| Selected table endpoints | — | 35.498 | included above | — |
+| Factor-column restrictions | — | 8.314 | included above | — |
+| Complete Bus GKR after fixed-lane unrolling | 4019.453 | 3967.657 | 95.292 | 41.64× |
+
+The table layout increases complete table-prover instructions by 13.43% under the software-field dependency. Bus restrictions fall from 635.640M to 552.726M, while message accumulation is 2322.967M. These inclusive subsets overlap their callers. The three-run gate retains the measured cost; full `lake test`, byte identity, certified acceptance and the axiom audit pass. The grouping compiler still chooses a frequent column independently for each term; Rust's greedy cover of remaining product edges is a separate structural difference. These measurements do not establish a Lean limitation.

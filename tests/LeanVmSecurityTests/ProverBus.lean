@@ -159,9 +159,10 @@ def packedColumnRegressions : IO Unit := do
   let challenge : Scalar := ⟨⟨0x123456789abcdef0⟩, ⟨0xfedcba9876543210⟩, ⟨0x101010101010101⟩⟩
   for count in [0, 1, 3] do
     let form : Grouped := ⟨[], Array.replicate count (0, [])⟩
-    for height in [0, 1, 2, 3, 6, 16] do
+    for height in [0, 1, 2, 3, 6, 16, 17, 18, 32, 34] do
       let rows := Array.ofFn fun i : Fin height => Array.ofFn fun c : Fin form.width =>
-        let seed := UInt64.ofNat (17 * i.val + 31 * c.val + 1)
+        let seed := if c.val%2 = 1 && i.val%3 = 0 then 0
+          else UInt64.ofNat (17 * i.val + 31 * c.val + 1)
         (⟨⟨seed⟩, ⟨seed * 23⟩, ⟨seed * 101⟩⟩ : Scalar)
       let packed ← IO.ofExcept (PackedColumns.ofRows form.width rows)
       unless decide (packed.toRows = rows) do throw (IO.userError "packed table round trip failed")
@@ -186,7 +187,7 @@ def packedColumnRegressions : IO Unit := do
         let prepared := CompStark.Sumcheck.prepare r
         unless decide ((packed.bindHigh prepared).toRows = bindHigh rows prepared) do
           throw (IO.userError "packed high-variable fold differs")
-  for height in [0, 1, 2, 3, 6, 16] do
+  for height in [0, 1, 2, 3, 6, 16, 17, 18, 32, 34] do
     let rows := Array.ofFn fun i : Fin height => #[BF64.Word.mk (UInt64.ofNat (17 * i.val + 1))]
     for n in [:6] do
       let point := Array.replicate n challenge

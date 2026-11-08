@@ -72,12 +72,28 @@ theorem foldEight_eq {α : Type} (count : Nat) (step : α → Fin count → α) 
   rw [Fin.foldl_congr padded]
   exact foldPadded count _ step a
 
+/-- Apply all eight lane closures in order with fixed finite indices. -/
+@[inline] def foldLanes {α : Type} (step : α → Fin 8 → α) (a : α) : α :=
+  let a := step a 0
+  let a := step a 1
+  let a := step a 2
+  let a := step a 3
+  let a := step a 4
+  let a := step a 5
+  let a := step a 6
+  step a 7
+
+/-- Fixed lane calls preserve the complete finite traversal. -/
+theorem foldLanes_eq {α : Type} (step : α → Fin 8 → α) (a : α) :
+    foldLanes step a = Fin.foldl 8 step a := by
+  rfl
+
 /-- Load one fixed eight-lane block before applying its ordered lane updates. -/
 @[specialize] def foldEightLoaded {α β : Type} (count : Nat) (load : Nat → β)
     (step : β → Fin 8 → α → α) (a : α) : α :=
   Fin.foldl ((count+7)/8) (fun state block =>
     let packed := load block.val
-    Fin.foldl 8 (fun state lane =>
+    foldLanes (fun state lane =>
       if block.val*8+lane.val < count then step packed lane state else state) state) a
 
 /-- A packed block's lane refinement certifies the complete blocked traversal. -/
@@ -88,6 +104,7 @@ theorem foldEightLoaded_eq {α β : Type} (count : Nat) (load : Nat → β)
     foldEightLoaded count load step a = Fin.foldl count reference a := by
   rw [← foldEight_eq count reference a]
   unfold foldEightLoaded foldEight
+  simp only [foldLanes_eq]
   apply congrArg (fun update => Fin.foldl ((count+7)/8) update a)
   funext state block
   apply congrArg (fun update => Fin.foldl 8 update state)

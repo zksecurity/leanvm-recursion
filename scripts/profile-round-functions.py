@@ -13,7 +13,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 LEAN = [
     r'CompStark_Pcs_((CompactRows_create|occupiedWindowsCached|stripRunPlanned|tiledInduceSparse|prepareStripLayer)(___redArg)?|splitDotRowsPacked|inductionConstants___redArg|inductionFactors___redArg|roundCoefficientsDirect|foldMessageNative)$',
-    r'Prover_Bus_(proveGkr|proveTables___redArg|roundTailWordLoop___redArg|roundTailEight|gkrRoundTracked|ScalarBuffer_foldTrackedEight)$',
+    r'Prover_Bus_(proveGkr|proveTables___redArg|roundTailWordLoop___redArg|roundTailEight|gkrRoundTracked|ScalarBuffer_foldTrackedEight|PackedColumns_endpointRoundEight|PackedColumns_bindHighEight|PackedColumns_bindHighEightWith___at___00LeanVmSecurity_Prover_Bus_PackedColumns_bindHighEight_spec__0)$',
     r'Prover_Keccak_(earlyValues|proveLayerM___at___00LeanVmSecurity_Prover_Keccak_proveM___at___00LeanVmSecurity_Prover_Keccak_prove_spec__0_spec__0___redArg)$',
     r'Prover_PcsNative_(foldNative|foldRoundNative|round|induceDense|induceSparse)$',
 ]
@@ -71,6 +71,10 @@ def main():
         fixtures=json.loads(Path('tests/fixtures/prover/manifest.json').read_text()),
         sources={str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in [
             Path('LeanVmSecurity/Prover/Bus/Gkr.lean'),
+            Path('LeanVmSecurity/Prover/Bus/Table.lean'),
+            Path('LeanVmSecurity/Prover/Bus/Table8.lean'),
+            Path('LeanVmSecurity/Prover/Bus/PackedColumns.lean'),
+            Path('LeanVmSecurity/Prover/Bus/Endpoint.lean'),
             Path('tests/LeanVmSecurityTests/ProverBus.lean'),
             Path('LeanVmSecurity/Prover/Bus/GkrKernel.lean'),
             Path('LeanVmSecurity/Prover/Bus/GkrRuns.lean'),
