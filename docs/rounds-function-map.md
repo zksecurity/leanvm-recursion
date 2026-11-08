@@ -171,3 +171,18 @@ The table layout increases complete table-prover instructions by 13.43% under th
 | Full Bus | 12758.988 | 12666.926 | 556.405 | 22.77× | -0.72% |
 | Product-tree GKR | 9122.579 | 9030.098 | 279.534 | 32.30× | -1.01% |
 | Table constraints | 1963.274 | 2993.758 | 124.249 | 24.09× | +52.49% |
+
+## Hardware field integration
+
+[The complete function capture](rounds-clmul-functions.json) uses CompPoly `50601b6b96059a29b16c35d8129c959d0ff533b9` and CompStark `2b79a57235d429f8e1c6bccf83d1f48902644636`, compiled with `-march=native`. The published carry-less multiply has a pure-Lean specification; this integration adds no extern. All function counts combine the complete SET and Fibonacci proofs, with one worker and byte identity plus certified acceptance in both engines. Rust uses its full native build. Inclusive rows overlap.
+
+| Function | Lean M | Rust native M | Ratio |
+| --- | ---: | ---: | ---: |
+| Complete sparse induction | 445.841 | 40.906 | 10.90× |
+| Complete dense induction | 40.241 | 1.372 | 29.33× |
+| Later WHIR messages and folds | 42.402 | 2.246 | 18.88× |
+| Bus GKR | 1,736.330 | 95.308 | 18.22× |
+| Table constraints | 128.829 | 13.548 | 9.51× |
+| Keccak layers | 4,664.178 | 400.116 | 11.66× |
+
+The separate dense lane regression and initial Basis/lane rounds are excluded from the later-WHIR row through their recorded caller stacks. The three-run gate records SET/Fibonacci induction at 239.769M/241.738M instructions and later folds at 15.215M/14.163M. These phase counts have different boundaries from the combined function rows. Full `lake test`, including the axiom audit, byte conformance and the final instruction gate, passes on this dependency capture.
