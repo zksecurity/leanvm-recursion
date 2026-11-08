@@ -45,6 +45,10 @@ def main():
     binaries = {'lean': ROOT / '.lake/build/bin/proverStages', 'rust': ROOT / '.lake/prover-reference'}
     report = {'head': subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip(),
         'rust_revision': '9d8bce818aa7c7e18e67026e522a9b1539d0a57d',
+        'compstark_source_commit': subprocess.check_output(
+            ['git', '-C', str(ROOT / '.lake/packages/CompStark'), 'rev-parse', 'HEAD'], text=True).strip(),
+        'comppoly_source_commit': subprocess.check_output(
+            ['git', '-C', str(ROOT / '.lake/packages/CompPoly'), 'rev-parse', 'HEAD'], text=True).strip(),
         'scope': 'SET plus Fibonacci, one worker; inclusive Callgrind Ir, Lean duplicate conformance replay divided by two',
         'binaries': {k: hashlib.sha256(p.read_bytes()).hexdigest() for k, p in binaries.items()},
         'functions': {}, 'symbols': {}, 'outputs': {}}
