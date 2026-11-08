@@ -9,6 +9,7 @@ public import LeanVmSecurity.Prover.Bus.Honest
 public import LeanVmSecurity.Prover.Keccak.Native
 public import CompStark.Pcs.BasisColumnPrepared
 public import CompStark.Pcs.DirectSums
+public import CompStark.Pcs.ChallengeFold
 
 /-! Factored point and ring weights and projected production lane sumchecks. -/
 @[expose] public section
@@ -52,6 +53,20 @@ def fold (table weight : Array Scalar) (width : Nat) (r : Scalar) : Array Scalar
   let rows := table.size / (2*width)
   ((CompStark.Sumcheck.fold map rows width (Vector.ofFn fun i => table[i.val]!)).toArray,
     (CompStark.Sumcheck.fold map rows width (Vector.ofFn fun i => weight[i.val]!)).toArray)
+
+/-- Restrict short scalar rounds without constructing challenge byte maps. -/
+def foldNative (table weight : Array Scalar) (width : Nat) (r : Scalar) : Array Scalar × Array Scalar :=
+  let rows := table.size / (2*width)
+  let folded := CompStark.Pcs.foldPairChallenge r rows width
+    (Vector.ofFn fun i => table[i.val]!) (Vector.ofFn fun i => weight[i.val]!)
+  (folded.1.toArray, folded.2.toArray)
+
+/-- Size-directed challenge preparation preserves both complete native arrays. -/
+@[csimp] theorem fold_code : @fold = @foldNative := by
+  funext table weight width r
+  unfold fold foldNative
+  dsimp only
+  rw [CompStark.Pcs.foldPairChallenge_eq]
 
 /-- Shared columns and their two small matrices for the six initial lane rounds. -/
 structure OpeningBasis (vars : Nat) where

@@ -5,7 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 public import LeanVmSecurity.Prover.PcsNativeInduceSpec
 public import CompStark.Pcs.InductionDot
-public import CompStark.Pcs.SparseInduction
+public import CompStark.Pcs.CompactInduction
 
 /-! Shape-directed production query induction with complete native refinement. -/
 set_option backward.isDefEq.respectTransparency false
@@ -17,11 +17,10 @@ open LeanVmSecurity.Field BF64 Bus
 /-- Induce query weights through the occupied transpose frontier. -/
 def induceSparse (vars rate : Nat) (positions : Array Nat) (lambda : Scalar) : Except String (Array Scalar) := do
   if hd : vars+rate < 64 then
-    let plan := CompStark.Pcs.sparseInductionPlan (vars+rate) hd
     let scales := powers lambda positions.size
     let positions := Vector.ofFn (fun i : Fin positions.size =>
       (⟨positions[i.val]! % 2^(vars+rate), Nat.mod_lt _ (Nat.two_pow_pos _)⟩ : Fin (2^(vars+rate))))
-    let weight := CompStark.Pcs.induceOccupiedRows hd plan 3 positions
+    let weight := CompStark.Pcs.induceOccupiedCompactRows hd 3 positions
       (fun i c => CompStark.Pcs.mapLimb scales[i.val]! c)
     return Array.ofFn fun i : Fin (2^vars) =>
       (⟨BF64.Packed.read weight ⟨i.val*3, by have := i.isLt; omega⟩,
@@ -43,24 +42,13 @@ def induceDense (lo hi rate : Nat) (positions : Array Nat) (lambda : Scalar) : E
         BF64.Packed.read weight ⟨i.val*3+2, by have := i.isLt; omega⟩⟩ : Scalar)
   else throw "induction exceeds the field dimension"
 
-/-- Every certified plan induces the same complete production query-weight coordinate. -/
-private theorem inducePlan_read {vars rate : Nat} (hd : vars+rate < 64)
-    (left right : AdditiveNTT.Packed.FlatPlan (vars+rate) hd) (lanes : Nat) {count : Nat}
-    (positions : Vector (Fin (2^(vars+rate))) count) (values : Fin count → Fin lanes → Word)
-    (index : Fin (2^vars*lanes)) :
-    BF64.Packed.read (CompStark.Pcs.induceRows hd left lanes positions values) index =
-      BF64.Packed.read (CompStark.Pcs.induceRows hd right lanes positions values) index := by
-  exact (CompStark.Pcs.induceSplitRows_refines vars 0 rate hd left lanes positions values index).symm.trans
-    (CompStark.Pcs.induceSplitRows_refines vars 0 rate hd right lanes positions values index)
-
 /-- Occupied induction preserves the complete production query-weight array. -/
 theorem induceSparse_eq (vars rate : Nat) (positions : Array Nat) (lambda : Scalar) :
     induceSparse vars rate positions lambda = induce vars rate positions lambda := by
   unfold induceSparse induce
   split
   · rename_i hd
-    simp only [CompStark.Pcs.induceOccupiedRows_refines, inducePlan_read hd
-      (CompStark.Pcs.sparseInductionPlan (vars+rate) hd)
+    simp only [CompStark.Pcs.induceOccupiedCompactRows_refines hd
       ((AdditiveNTT.Bitsliced.Plan.create AdditiveNTT.Packed.flatBasis (vars+rate) hd).toPacked)]
   · rfl
 

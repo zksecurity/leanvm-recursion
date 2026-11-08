@@ -39,3 +39,41 @@ These existing repeated or counter-marked phase captures give the production-wor
 | Bus GKR N=50,000 | 6,826.148 | 279.554 | 24.42× | [Repeated bus comparison](../bench/bus-word-table.json) |
 | Table constraints N=50,000 | 1,963.328 | 124.249 | 15.80× | [Repeated bus comparison](../bench/bus-word-table.json) |
 | Active Keccak GKR | 4,027.690 | 291.411 | 13.82× | [Marked Keccak capture](keccak-gkr-phases-rounds-baseline.json); [Rust comparison](keccak-gkr-benchmark.json) |
+
+## Query-local induction and challenge-fold capture
+
+The [function capture](rounds-function-results.json) measures the source hashes recorded in that file, with CompStark `cb421fac0be4c3449418163a0f5df8ccab99f1f4`. Both complete Lean proofs and both complete Rust proofs are accepted and byte-identical to the pinned fixtures. The Rust executable hash equals the function baseline's hash. Counts below are millions of single-worker user instructions; inclusive rows overlap. The before column is the committed `f364c67` function baseline above.
+
+| Work | Lean before M | Lean captured M | Rust captured M | Lean / Rust |
+| --- | ---: | ---: | ---: | ---: |
+| Sparse multiplier setup | 213.143 | 92.392 | 1.636 | 56.47× |
+| Occupied transpose | 385.968 | 238.521 | 7.423 | 32.13× |
+| Complete sparse induction | 675.202 | 400.917 | 7.423 | 54.01× |
+| Complete dense induction | 76.938 | 77.008 | 1.372 | 56.13× |
+| Dense dot subset | 54.711 | 54.711 | 1.372 | 39.88× |
+| Later WHIR messages + folds | 118.045 | 99.225 | 2.246 | 44.18× |
+| Bus GKR | 3,099.849 | 3,099.864 | 95.319 | 32.52× |
+| Bus message subset | 1,916.119 | 1,916.116 | 91.249 | 21.00× |
+| Table constraints | 211.811 | 211.810 | 13.567 | 15.61× |
+| Keccak layers | 7,127.810 | 7,127.774 | 400.274 | 17.81× |
+| Keccak early subset | 1,171.498 | 1,171.499 | 400.274 | 2.93× |
+
+The occupied transpose count subtracts nested `occupiedMultipliers` from `occupiedStageCompact`; the sweep wrapper is inlined into its emitted loops. Multiplier setup includes the compact normalized subspace rows and all selected multiplier preparation. Rust's setup still includes all eight NTT constructions, and its sparse denominator still excludes setup/scatter/collapse. Dense-dot and Keccak-early Rust denominators remain enclosing inclusive functions. These boundaries are unchanged from the baseline map.
+
+`induceOccupiedCompactRows` prepares only occupied stage multipliers and traverses each block's columns with one cached multiplier and address base. `foldPairChallenge` uses direct products through 256 output elements and shares prepared maps above that size. The production adapters have kernel-checked complete-array equality theorems. The shared 12-bit fixture gates compact induction including preparation at 135,164,595 instructions; the retained full plan plus prepared transform uses about 262.3M. This shared fixture is smaller than the complete production induction phases.
+
+The [production phase capture](rounds-pcs-phases.json) repeats induction and later folds three times in each engine. Each run checks complete Rust proof bytes and native acceptance. The gate values below are independent three-run medians, compared with merged main `b995d91`; the Rust columns are fresh phase-capture medians. Bus, table and active-Keccak phase figures retain their cited baseline captures: their implementations are unchanged, and the fresh complete-driver function capture above confirms that their instruction costs are unchanged.
+
+| Phase | Lean before M | Lean gate M | Rust M | Lean / Rust | Change |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| SET WHIR induction | 372.414 | 235.265 | 5.354 | 43.94× | -36.83% |
+| SET later WHIR folds | 36.468 | 32.743 | 1.136 | 28.81× | -10.21% |
+| Fibonacci WHIR induction | 373.914 | 236.641 | 5.332 | 44.38× | -36.71% |
+| Fibonacci later WHIR folds | 39.915 | 36.386 | 1.136 | 32.03× | -8.84% |
+| Bus GKR N=50,000 (unchanged baseline) | 6,826.148 | 6,826.148 | 279.554 | 24.42× | — |
+| Table constraints N=50,000 (unchanged baseline) | 1,963.328 | 1,963.328 | 124.249 | 15.80× | — |
+| Active Keccak GKR (unchanged baseline) | 4,027.690 | 4,027.690 | 291.411 | 13.82× | — |
+
+The final four restrictions also benefit from direct challenge products: the SET final gate changes from 12,139,186 to 6,356,718 instructions, and Fibonacci from 12,146,171 to 6,369,122. Initial Basis and lane improvements belong to merged main and are excluded from this comparison.
+
+The measured implementations retain full-domain induction data storage and separate later-round message and fold passes. Occupied 1,024-element windows and 16-column strips, eight-query dense dots, fused fold/message passes, bus identity-run tracking/coarsening, and the remaining table and Keccak layout ports are not provided by these kernels. The structural-parity brief and its ≤5× target therefore remain unmet.
