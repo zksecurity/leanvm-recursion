@@ -43,3 +43,5 @@ The certified native byte verifier, compiled SET/Fibonacci regressions, and inst
 The complete native SET and Fibonacci proof fixtures are generated from execution and checked byte for byte against Rust in `lake test`. The [production PCS measurements](docs/pcs-production.md) cover ring switching, factored Basis, the lane sumcheck and every WHIR phase. The same test driver gates production PCS instruction counts on both fixtures.
 
 The [real aggregation fixtures](docs/aggregation-fixture.md) use the fixed-point production guest, two leaves with production XMSS signatures, and a parent verifying both child proofs. Their differing per-node layouts are represented by announcement-indexed proofs and physical witnesses. The concrete guest memory reader remains an explicit integration obligation.
+
+The [commitment preparation measurements](docs/commitment-performance.md) separate bytecode serialization from hashing, document reusable production-verifier setup, and compare Basis and extension commitment instruction counts with Rust.

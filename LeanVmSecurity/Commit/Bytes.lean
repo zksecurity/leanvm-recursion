@@ -29,6 +29,56 @@ def leafBytes (xs : List K) : ByteArray := ⟨(xs.flatMap wordBytes).toArray⟩
 theorem wordBytes_length (x : K) : (wordBytes x).length = 8 := by
   simp only [wordBytes, List.length_map, List.length_range]
 
+/-- Append the eight little-endian bytes of one word without allocating a byte list. -/
+@[inline] def appendWord (out : ByteArray) (w : UInt64) : ByteArray :=
+  let out := out.push ((w >>> 0) &&& 255).toUInt8
+  let out := out.push ((w >>> 8) &&& 255).toUInt8
+  let out := out.push ((w >>> 16) &&& 255).toUInt8
+  let out := out.push ((w >>> 24) &&& 255).toUInt8
+  let out := out.push ((w >>> 32) &&& 255).toUInt8
+  let out := out.push ((w >>> 40) &&& 255).toUInt8
+  let out := out.push ((w >>> 48) &&& 255).toUInt8
+  let out := out.push ((w >>> 56) &&& 255).toUInt8
+  out
+
+/-- Direct word appending preserves all eight byte projections. -/
+theorem appendWord_eq (out : ByteArray) (x : K) :
+    appendWord out (laneWord x) = (wordBytes x).foldl ByteArray.push out := by
+  simp only [wordBytes, show List.range 8 = [0,1,2,3,4,5,6,7] from rfl,
+    List.map_cons, List.map_nil, List.foldl_cons, List.foldl_nil]
+  rfl
+
+/-- Append serialized limbs directly to one growing byte buffer. -/
+def leafBytesStream (xs : List K) : ByteArray :=
+  xs.foldl (fun out x => appendWord out (laneWord x)) ByteArray.empty
+
+/-- Pushing a byte sequence appends its exact transport image. -/
+private theorem pushBytes_eq (xs : List UInt8) (out : ByteArray) :
+    xs.foldl ByteArray.push out = out ++ xs.toByteArray := by
+  induction xs generalizing out with
+  | nil => simp only [List.foldl_nil, List.toByteArray_nil, ByteArray.append_empty]
+  | cons x xs ih =>
+    rw [List.foldl_cons, ih, ← ByteArray.append_toByteArray_singleton,
+      ByteArray.append_assoc, ← List.toByteArray_append]
+    rfl
+
+/-- Streaming serialization preserves every word and byte in the leaf image. -/
+@[csimp] theorem leafBytes_code : leafBytes = leafBytesStream := by
+  funext xs
+  have loop (xs : List K) (out : ByteArray) :
+      xs.foldl (fun out x => (wordBytes x).foldl ByteArray.push out) out =
+        out ++ (xs.flatMap wordBytes).toByteArray := by
+    induction xs generalizing out with
+    | nil => simp only [List.foldl_nil, List.flatMap_nil, List.toByteArray_nil,
+        ByteArray.append_empty]
+    | cons x xs ih =>
+      rw [List.foldl_cons, pushBytes_eq, ih, ByteArray.append_assoc,
+        List.flatMap_cons, List.toByteArray_append]
+  have same := congrArg ByteArray.data (loop xs ByteArray.empty)
+  apply ByteArray.ext
+  simpa only [leafBytes, leafBytesStream, appendWord_eq, ByteArray.empty_append, List.data_toByteArray] using
+    same.symm
+
 /-- Equality of all eight byte projections determines a 64-bit word. -/
 theorem word_eq_of_bytes (a b : UInt64)
     (h : ∀ j : Fin 8, ((a >>> (8*j.val).toUInt64) &&& 255).toUInt8 =
