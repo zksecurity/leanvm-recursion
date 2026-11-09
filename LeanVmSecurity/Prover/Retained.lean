@@ -6,7 +6,7 @@ module
 
 public import LeanVmSecurity.Prover.PcsNativeRefinement
 public import LeanVmSecurity.Prover.PcsNativeDispatch
-public import LeanVmSecurity.Prover.Keccak.NativeFused
+public import LeanVmSecurity.Prover.Keccak.Native
 public import LeanVmSecurity.Prover.Commitment
 public import LeanVmSecurity.Wire.PublicInput
 

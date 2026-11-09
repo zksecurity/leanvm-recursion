@@ -27,219 +27,190 @@ theorem monomial_erase (v : Nat → Scalar) (columns : List Nat) (c : Nat) (hc :
       rw [ih ht]
       ring
 
+/-- The shared factor is always one of the monomial's own columns. -/
+theorem sharedColumn_mem (source : Form) (head : Nat) (tail : List Nat) :
+    sharedColumn source head tail ∈ head :: tail := by
+  induction tail generalizing head with
+  | nil => exact List.mem_cons_self ..
+  | cons candidate rest ih =>
+    simp only [sharedColumn, List.foldl_cons]
+    split_ifs
+    · exact List.mem_cons_of_mem head (ih candidate)
+    · rcases List.mem_cons.mp (ih head) with he | ht
+      · exact List.mem_cons.mpr (Or.inl he)
+      · exact List.mem_cons_of_mem head (List.mem_cons_of_mem candidate ht)
+
 /-- Interpret a list of shared-column product groups in the specification field. -/
 def groupValue (groups : List (Nat × Form)) (v : Nat → Scalar) : E :=
   (groups.map fun (left, right) => (v left).toField * (eval right v).toField).sum
 
-/-- Canonical product order preserves the number of factors. -/
-theorem orderProductColumns_length (columns : List Nat) : (orderProductColumns columns).length = columns.length := by
-  cases columns with
-  | nil => rfl
-  | cons a tail =>
-    cases tail with
-    | nil => rfl
-    | cons b tail => cases tail <;> rfl
+/-- Inserting a right factor adds exactly its original weighted product. -/
+theorem insertGroup_refines (left : Nat) (term : Term) (groups : List (Nat × Form)) (v : Nat → Scalar) :
+    groupValue (insertGroup left term groups) v =
+      (v left).toField * term.1.toField * (monomial v term.2).toField + groupValue groups v := by
+  induction groups with
+  | nil =>
+    simp only [insertGroup, groupValue, List.map_cons, List.map_nil, List.sum_cons,
+      List.sum_nil, eval, add_toField, mul_toField, zero_toField, add_zero]
+    ring
+  | cons group rest ih =>
+    rcases group with ⟨column, right⟩
+    by_cases he : left = column
+    · subst column
+      simp only [insertGroup, ↓reduceIte, groupValue, List.map_cons, List.sum_cons,
+        eval, add_toField, mul_toField]
+      ring
+    · simp only [insertGroup, he, ↓reduceIte, groupValue, List.map_cons, List.sum_cons] at ih ⊢
+      rw [ih]
+      ring
 
-/-- Swapping an edge's endpoints preserves its complete field monomial. -/
-theorem monomial_orderProductColumns (v : Nat → Scalar) (columns : List Nat) :
-    (monomial v (orderProductColumns columns)).toField = (monomial v columns).toField := by
-  cases columns with
-  | nil => rfl
-  | cons a tail =>
-    cases tail with
-    | nil => rfl
-    | cons b tail =>
+/-- Factoring an arbitrary term list preserves its original polynomial value. -/
+theorem groupForms_partition (source terms : Form) (v : Nat → Scalar) :
+    (eval (terms.filter (fun term => term.2.length ≤ 1)) v).toField +
+      groupValue (terms.foldr (fun (weight, columns) groups =>
+        match columns with
+        | [] | [_] => groups
+        | head :: second :: tail =>
+          let left := sharedColumn source head (second :: tail)
+          insertGroup left (weight, columns.erase left) groups) []) v = (eval terms v).toField := by
+  induction terms with
+  | nil => simp only [List.filter_nil, List.foldr_nil, eval, groupValue,
+      List.map_nil, List.sum_nil, zero_toField, add_zero]
+  | cons term terms ih =>
+    rcases term with ⟨weight, columns⟩
+    cases columns with
+    | nil =>
+      simp only [List.filter_cons, List.length_nil, Nat.zero_le, decide_true, ↓reduceIte,
+        List.foldr_cons, eval, add_toField, mul_toField]
+      rw [add_assoc, ih]
+    | cons head tail =>
       cases tail with
       | nil =>
-        simp only [orderProductColumns,min_def,max_def]
-        split <;> simp only [monomial,mul_toField,one_toField,mul_one]
-        ring
-      | cons c tail => rfl
+        simp only [List.filter_cons, List.length_cons, List.length_nil, Nat.reduceAdd,
+          Nat.le_refl, decide_true, ↓reduceIte, List.foldr_cons, eval, add_toField, mul_toField]
+        rw [add_assoc, ih]
+      | cons second tail =>
+        simp only [List.filter_cons, List.length_cons, Nat.add_one_le_iff,
+          Nat.lt_one_iff, Nat.add_eq_zero_iff, Nat.one_ne_zero, and_false,
+          decide_false, Bool.false_eq_true, ↓reduceIte, List.foldr_cons,
+          insertGroup_refines, eval, add_toField, mul_toField]
+        rw [monomial_erase v (head :: second :: tail)
+          (sharedColumn source head (second :: tail)) (sharedColumn_mem ..)]
+        linear_combination ih
 
-/-- Canonical endpoint order preserves the entire sparse polynomial. -/
-theorem eval_orderProductColumns (source : Form) (v : Nat → Scalar) :
-    (eval (source.map fun (weight,columns) => (weight,orderProductColumns columns)) v).toField =
-      (eval source v).toField := by
-  induction source with
-  | nil => rfl
-  | cons term source ih =>
-    rcases term with ⟨weight,columns⟩
-    simp only [List.map_cons,eval,add_toField,mul_toField,monomial_orderProductColumns,ih]
-
-/-- Removing zero coefficients preserves the complete sparse polynomial value. -/
-theorem eval_filter_nonzero (source : Form) (v : Nat → Scalar) :
-    (eval (source.filter fun term => !equal term.1 zero) v).toField = (eval source v).toField := by
-  induction source with
-  | nil => rfl
-  | cons term source ih =>
-    rcases term with ⟨weight,columns⟩
-    by_cases h : equal weight zero = true
-    · have hw : weight.toField = 0 := (equal_iff weight zero).mp h
-      simp only [List.filter_cons,h,Bool.not_true,Bool.false_eq_true,ite_false,eval,add_toField,mul_toField,
-        hw,zero_mul,zero_add,ih]
-    · have hf : equal weight zero = false := Bool.eq_false_iff.mpr h
-      simp only [List.filter_cons,hf,Bool.not_false,ite_true,eval,add_toField,mul_toField,ih]
-
-/-- Canonical nonzero edges preserve exactly the source product polynomial. -/
-theorem productEdges_refines (source : Form) (v : Nat → Scalar) :
-    (eval (productEdges source) v).toField =
-      (eval (source.filter fun term => 1 < term.2.length) v).toField := by
-  rw [productEdges,eval_filter_nonzero,normalize_refines,eval_orderProductColumns]
-
-/-- Inserting a monomial preserves any property of its complete column list. -/
-theorem insertTerm_columnsProperty (P : List Nat → Prop) (weight : Scalar) (columns : List Nat) (source : Form)
-    (head : P columns) (tail : ∀ term ∈ source, P term.2) :
-    ∀ term ∈ insertTerm weight columns source, P term.2 := by
-  induction source with
-  | nil =>
-    intro term ht
-    simp only [insertTerm,List.mem_singleton] at ht
-    subst term
-    exact head
-  | cons term source ih =>
-    rcases term with ⟨other,indices⟩
-    have hr := ih (fun term ht => tail term (List.mem_cons_of_mem _ ht))
-    have hh := tail (other,indices) (List.mem_cons_self ..)
-    intro term ht
-    simp only [insertTerm] at ht
-    split at ht
-    · rcases List.mem_cons.mp ht with ht | ht
-      · subst term; exact hh
-      · exact tail term (List.mem_cons_of_mem _ ht)
-    · rcases List.mem_cons.mp ht with ht | ht
-      · subst term; exact hh
-      · exact hr term ht
-
-/-- Combining equal monomials preserves every source column-list property. -/
-theorem normalize_columnsProperty (P : List Nat → Prop) (source : Form)
-    (bounded : ∀ term ∈ source, P term.2) : ∀ term ∈ normalize source, P term.2 := by
-  induction source with
-  | nil => intro term ht; cases ht
-  | cons term source ih =>
-    have hr := ih (fun term ht => bounded term (List.mem_cons_of_mem _ ht))
-    simp only [normalize,List.foldr_cons]
-    split
-    · exact hr
-    · exact insertTerm_columnsProperty P _ _ _ (bounded term (List.mem_cons_self ..)) hr
-
-/-- Canonical product edges retain every property of the source product-column lengths. -/
-theorem productEdges_lengths (P : Nat → Prop) (source : Form)
-    (bounded : ∀ term ∈ source, 1 < term.2.length → P term.2.length) :
-    ∀ term ∈ productEdges source, P term.2.length := by
-  intro term ht
-  have hn := (List.mem_filter.mp ht).1
-  apply normalize_columnsProperty (fun columns => P columns.length) _ ?_ term hn
-  intro term ht
-  rcases List.mem_map.mp ht with ⟨⟨weight,columns⟩,hc,rfl⟩
-  rw [orderProductColumns_length]
-  exact bounded (weight,columns) (List.mem_filter.mp hc).1 (of_decide_eq_true (List.mem_filter.mp hc).2)
-
-/-- Splitting a sparse form by a predicate preserves its complete field value. -/
-theorem eval_filter_split (p : Term → Bool) (source : Form) (v : Nat → Scalar) :
-    (eval (source.filter p) v).toField + (eval (source.filter fun term => !p term) v).toField =
-      (eval source v).toField := by
-  induction source with
-  | nil => simp only [List.filter_nil,eval,zero_toField,add_zero]
-  | cons term source ih =>
-    rcases term with ⟨weight,columns⟩
-    cases hp : p (weight,columns) <;>
-      simp only [List.filter_cons,hp,Bool.not_false,Bool.not_true,Bool.false_eq_true,
-        ite_true,ite_false,eval,add_toField,mul_toField]
-    all_goals linear_combination ih
-
-/-- Removing a present left factor from every incident edge preserves its factored value. -/
-theorem eval_erase_factor (source : Form) (left : Nat) (v : Nat → Scalar)
-    (present : ∀ term ∈ source, left ∈ term.2) :
-    (v left).toField * (eval (source.map fun (weight,columns) => (weight,columns.erase left)) v).toField =
-      (eval source v).toField := by
-  induction source with
-  | nil => simp only [List.map_nil,eval,zero_toField,mul_zero]
-  | cons term source ih =>
-    rcases term with ⟨weight,columns⟩
-    have hp := present (weight,columns) (List.mem_cons_self ..)
-    have hr := ih (fun term ht => present term (List.mem_cons_of_mem _ ht))
-    simp only [List.map_cons,eval,add_toField,mul_toField]
-    rw [monomial_erase v columns left hp]
-    linear_combination hr
-
-/-- Greedy edge removal preserves the complete source product sum. -/
-theorem greedyGroups_refines (source : Form) (v : Nat → Scalar)
-    (products : ∀ term ∈ source, 1 < term.2.length) :
-    groupValue (greedyGroups source) v = (eval source v).toField := by
-  induction source using (measure List.length).wf.induction with
-  | h source ih =>
-    rw [greedyGroups]
-    split
-    · rename_i emptyColumns
-      have empty : source = [] := by
-        apply List.eq_nil_iff_forall_not_mem.mpr
-        intro term ht
-        have cols : term.2 = [] := by
-          apply List.eq_nil_iff_forall_not_mem.mpr
-          intro column hc
-          have hm := List.mem_flatMap.mpr (⟨term,ht,hc⟩ : ∃ a ∈ source, column ∈ Prod.snd a)
-          rw [emptyColumns] at hm
-          cases hm
-        have hp := products term ht
-        rw [cols] at hp
-        exact Nat.not_lt_zero 1 hp
-      rw [empty]
-      simp only [groupValue,List.map_nil,List.sum_nil,eval,zero_toField]
-    · rename_i head tail hcols
-      let left := greedyColumn source head tail
-      have shorter := greedyRemaining_shorter source left (by rw [hcols]; exact greedyColumn_mem ..)
-      have hr := ih _ shorter (fun term ht => products term (List.mem_filter.mp ht).1)
-      change (v left).toField *
-        (eval ((source.filter fun term => term.2.contains left).map
-          fun (weight,columns) => (weight,columns.erase left)) v).toField +
-          groupValue (greedyGroups (source.filter fun term => !term.2.contains left)) v = _
-      rw [hr,eval_erase_factor _ left v (fun term ht => List.contains_iff_mem.mp (List.mem_filter.mp ht).2)]
-      exact eval_filter_split (fun term => term.2.contains left) source v
-
-/-- Greedy product factoring preserves the complete specification-field polynomial. -/
+/-- Normalizing the right factors preserves the shared-column interpretation. -/
 theorem Grouped.ofForm_refines (source : Form) (v : Nat → Scalar) :
     (eval (Grouped.ofForm source).linear v).toField +
       groupValue (Grouped.ofForm source).groups.toList v = (eval source v).toField := by
-  change (eval ((source.filter (fun term => term.2.length ≤ 1)).filter (fun term => !equal term.1 zero)) v).toField +
-    groupValue (greedyGroups (productEdges source)) v = _
-  rw [eval_filter_nonzero,
-    greedyGroups_refines _ v (productEdges_lengths (fun n => 1 < n) source (fun _ _ hp => hp)),
-    productEdges_refines]
-  simpa only [← decide_not,Nat.not_le] using
-    eval_filter_split (fun term => decide (term.2.length ≤ 1)) source v
+  have hn : groupValue ((groupForms source).map fun (left, right) => (left, normalize right)) v =
+      groupValue (groupForms source) v := by
+    simp only [groupValue, List.map_map]
+    apply congrArg List.sum
+    apply List.map_congr_left
+    rintro ⟨left, right⟩ _
+    change (v left).toField * (eval (normalize right) v).toField = _
+    rw [normalize_refines]
+  simp only [Grouped.ofForm, Array.toList_map]
+  rw [hn]
+  exact groupForms_partition source source v
 
 /-- A sparse form with no products is affine under every column restriction. -/
 def LinearForm (form : Form) : Prop := ∀ term ∈ form, term.2.length ≤ 1
 
-/-- Greedy factoring of quadratic edges leaves affine right factors. -/
-theorem greedyGroups_linear (source : Form) (quadratic : ∀ term ∈ source, term.2.length ≤ 2) :
-    ∀ group ∈ greedyGroups source, LinearForm group.2 := by
-  induction source using (measure List.length).wf.induction with
-  | h source ih =>
-    rw [greedyGroups]
+/-- Combining coefficients leaves the monomial degree unchanged. -/
+theorem insertTerm_linear (weight : Scalar) (columns : List Nat) (terms : Form)
+    (hc : columns.length ≤ 1) (ht : LinearForm terms) :
+    LinearForm (insertTerm weight columns terms) := by
+  induction terms with
+  | nil =>
+    intro term hm
+    simp only [insertTerm, List.mem_singleton] at hm
+    subst term
+    exact hc
+  | cons term terms ih =>
+    rcases term with ⟨other, indices⟩
+    have hr : LinearForm terms := fun t hm => ht t (List.mem_cons_of_mem _ hm)
+    have hh := ht (other, indices) (List.mem_cons_self ..)
+    intro t hm
+    simp only [insertTerm] at hm
+    split_ifs at hm
+    · rcases List.mem_cons.mp hm with he | he
+      · subst t; exact hh
+      · exact hr t he
+    · rcases List.mem_cons.mp hm with he | he
+      · subst t; exact hh
+      · exact ih hr t he
+
+/-- Normalization preserves affine forms. -/
+theorem normalize_linear (form : Form) (h : LinearForm form) : LinearForm (normalize form) := by
+  induction form with
+  | nil => intro term ht; cases ht
+  | cons term rest ih =>
+    have hr := ih (fun t ht => h t (List.mem_cons_of_mem _ ht))
+    simp only [normalize, List.foldr_cons]
     split
-    · intro group hm; cases hm
-    · rename_i head tail hcols
-      let left := greedyColumn source head tail
-      have shorter := greedyRemaining_shorter source left (by rw [hcols]; exact greedyColumn_mem ..)
-      have hr := ih _ shorter (fun term ht => quadratic term (List.mem_filter.mp ht).1)
-      intro group hm
-      rcases List.mem_cons.mp hm with he | ht
-      · subst group
-        intro term hm
-        rcases List.mem_map.mp hm with ⟨⟨weight,columns⟩,hp,rfl⟩
-        have member := List.mem_filter.mp hp
-        have hc := quadratic (weight,columns) member.1
-        have present := List.contains_iff_mem.mp member.2
-        dsimp only at hc ⊢
-        rw [List.length_erase_of_mem present]
-        change columns.length - 1 ≤ 1
-        omega
-      · exact hr group ht
-/-- Factoring a quadratic source leaves only affine right factors. -/
+    · exact hr
+    · exact insertTerm_linear _ _ _ (h term (List.mem_cons_self ..)) hr
+
+/-- Adding a linear right factor preserves every shared-column group's degree bound. -/
+theorem insertGroup_linear (left : Nat) (term : Term) (groups : List (Nat × Form))
+    (hc : term.2.length ≤ 1) (hg : ∀ group ∈ groups, LinearForm group.2) :
+    ∀ group ∈ insertGroup left term groups, LinearForm group.2 := by
+  induction groups with
+  | nil =>
+    intro group hm t ht
+    simp only [insertGroup, List.mem_singleton] at hm
+    subst group
+    simp only [List.mem_singleton] at ht
+    subst t
+    exact hc
+  | cons group rest ih =>
+    rcases group with ⟨column, right⟩
+    have hr : ∀ g ∈ rest, LinearForm g.2 := fun g hm => hg g (List.mem_cons_of_mem _ hm)
+    have hh := hg (column, right) (List.mem_cons_self ..)
+    intro g hm
+    simp only [insertGroup] at hm
+    split_ifs at hm
+    · rcases List.mem_cons.mp hm with he | he
+      · subst g
+        intro t ht
+        rcases List.mem_cons.mp ht with ht | ht
+        · subst t; exact hc
+        · exact hh t ht
+      · exact hr g he
+    · rcases List.mem_cons.mp hm with he | he
+      · subst g; exact hh
+      · exact ih hr g he
+
+/-- Factoring a quadratic source leaves only linear right factors. -/
 theorem groupForms_linear (source : Form) (h : ∀ term ∈ source, term.2.length ≤ 2) :
-    ∀ group ∈ groupForms source, LinearForm group.2 :=
-  greedyGroups_linear _ (productEdges_lengths (fun n => n ≤ 2) source (fun term ht _ => h term ht))
+    ∀ group ∈ groupForms source, LinearForm group.2 := by
+  have aux (terms : Form) (ht : ∀ term ∈ terms, term.2.length ≤ 2) :
+      ∀ group ∈ terms.foldr (fun (weight, columns) groups =>
+        match columns with
+        | [] | [_] => groups
+        | head :: second :: tail =>
+          let left := sharedColumn source head (second :: tail)
+          insertGroup left (weight, columns.erase left) groups) [], LinearForm group.2 := by
+    induction terms with
+    | nil => intro group hm; cases hm
+    | cons term terms ih =>
+      rcases term with ⟨weight, columns⟩
+      have hr := ih (fun t hm => ht t (List.mem_cons_of_mem _ hm))
+      have hc := ht (weight, columns) (List.mem_cons_self ..)
+      simp only [List.foldr_cons]
+      cases columns with
+      | nil => exact hr
+      | cons head tail =>
+        cases tail with
+        | nil => exact hr
+        | cons second tail =>
+          apply insertGroup_linear _ _ _ ?_ hr
+          have he := List.length_erase_of_mem (sharedColumn_mem source head (second :: tail))
+          dsimp only at hc ⊢
+          rw [he]
+          omega
+  exact aux source h
 
 /-- Every stored right factor and the separate linear part are affine. -/
 theorem Grouped.ofForm_linear (source : Form) (h : ∀ term ∈ source, term.2.length ≤ 2) :
@@ -247,8 +218,11 @@ theorem Grouped.ofForm_linear (source : Form) (h : ∀ term ∈ source, term.2.l
       ∀ group ∈ (Grouped.ofForm source).groups.toList, LinearForm group.2 := by
   constructor
   · intro term hm
-    exact of_decide_eq_true (List.mem_filter.mp (List.mem_filter.mp hm).1).2
-  · exact groupForms_linear source h
+    exact of_decide_eq_true (List.mem_filter.mp hm).2
+  · intro group hm
+    simp only [Grouped.ofForm, Array.toList_map, List.mem_map] at hm
+    obtain ⟨⟨left, right⟩, hr, rfl⟩ := hm
+    exact normalize_linear right (groupForms_linear source h (left, right) hr)
 
 /-- Evaluating any affine form commutes with restriction of its logical columns. -/
 theorem eval_linear_interpolate (form : Form) (h : LinearForm form)

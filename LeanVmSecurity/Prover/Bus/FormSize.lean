@@ -155,32 +155,42 @@ theorem prove_forms_length (prog : Semantics.Program) (input : Input prog) (writ
         simp only [Fin.getElem_fin, Vector.getElem_map]
         exact (normalize_length _).trans (collectSources_length _ _ _ _ _ _ _ collection collected s t)
 
-/-- Greedy product groups occupy at most one group per source edge. -/
-theorem greedyGroups_length (source : Form) : (greedyGroups source).length ≤ source.length := by
-  induction source using (measure List.length).wf.induction with
-  | h source ih =>
-    rw [greedyGroups]
-    split
-    · exact Nat.zero_le _
-    · rename_i head tail hcols
-      have shorter := greedyRemaining_shorter source (greedyColumn source head tail) (by
-        rw [hcols]; exact greedyColumn_mem ..)
-      have hr := ih _ shorter
-      simp only [List.length_cons]
-      omega
+/-- Inserting a product group increases the number of groups by at most one. -/
+theorem insertGroup_length (left : Nat) (term : Term) (groups : List (Nat × Form)) :
+    (insertGroup left term groups).length ≤ groups.length + 1 := by
+  induction groups with
+  | nil => exact le_refl _
+  | cons group groups ih =>
+    rcases group with ⟨column, right⟩
+    simp only [insertGroup]
+    split <;> simp only [List.length_cons] <;> omega
 
 /-- Product factoring cannot create more groups than source terms. -/
 theorem groupForms_length (source : Form) : (groupForms source).length ≤ source.length := by
-  unfold groupForms productEdges
-  apply (greedyGroups_length _).trans
-  apply (List.length_filter_le ..).trans
-  apply (normalize_length _).trans
-  rw [List.length_map]
-  exact List.length_filter_le ..
+  have loop (items : Form) :
+      (items.foldr (fun (weight, columns) groups =>
+        match columns with
+        | [] | [_] => groups
+        | head :: second :: tail => insertGroup (sharedColumn source head (second :: tail))
+            (weight, columns.erase (sharedColumn source head (second :: tail))) groups) []).length ≤ items.length := by
+    induction items with
+    | nil => exact le_refl _
+    | cons term items ih =>
+      rcases term with ⟨weight, columns⟩
+      simp only [List.foldr_cons, List.length_cons]
+      cases columns with
+      | nil => simpa only using ih.trans (Nat.le_succ _)
+      | cons head tail =>
+        cases tail with
+        | nil => simpa only using ih.trans (Nat.le_succ _)
+        | cons second tail =>
+          simp only at *
+          exact (insertGroup_length _ _ _).trans (Nat.add_le_add_right ih 1)
+  exact loop source
 
 /-- Compact factor columns occupy at most twice the source-term count plus one. -/
 theorem grouped_width_le (source : Form) : (Grouped.ofForm source).width ≤ 1 + 2 * source.length := by
-  simp only [Grouped.width, Grouped.ofForm, List.size_toArray]
+  simp only [Grouped.width, Grouped.ofForm, Array.size_map, List.size_toArray]
   have := groupForms_length source
   omega
 

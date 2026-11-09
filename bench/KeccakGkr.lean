@@ -21,7 +21,6 @@ def gkrMark (controlPath acknowledgmentPath command : String) : IO Unit := do
 def main (args : List String) : IO Unit := do
   match args with
   | [] =>
-    LeanVmSecurityTests.KeccakProver.sharedRowsRegression
     for name in ["active", "heavy"] do
       LeanVmSecurityTests.KeccakProver.fixture name (fun _ _ => pure ())
   | [name, phase, control, acknowledgment] =>

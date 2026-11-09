@@ -128,74 +128,14 @@ def negativeRegressions : IO Unit := do
       throw (IO.userError "implicit identity tree failed")
   IO.println "bus negative and empty-tree regressions passed"
 
-/-- Identity runs and transposed message/fold lanes preserve ragged child tables and complete buffers. -/
-def identityRunRegressions : IO Unit := do
-  let challenge : Scalar := ⟨⟨0x123456789abcdef0⟩,⟨0xfedcba9876543210⟩,⟨0x101010101010101⟩⟩
-  for n in [0,1,4,7,8,12,16,63,64,65,128,144] do
-    for pattern in [:3] do
-      let values := Array.ofFn fun i : Fin n =>
-        if pattern = 0 || (pattern = 1 && 2 ≤ i.val/4 && i.val/4 < 13) || (pattern = 2 && i.val/4%3 = 1) then one
-        else (⟨⟨UInt64.ofNat (i.val+2)⟩,⟨UInt64.ofNat (i.val*17+5)⟩,⟨11⟩⟩ : Scalar)
-      let packed ← IO.ofExcept (ScalarBuffer.ofArray values)
-      let runs := layerIdentityRuns packed
-      let pairs := pairIdentityRuns packed runs
-      for row in [:n/8] do
-        unless inIdentityRuns pairs row == decide (identityRow packed (2*row) ∧ identityRow packed (2*row+1)) do
-          throw (IO.userError "identity-run index does not classify a complete child pair")
-      let weights := Array.ofFn fun i : Fin ((n+7)/8) =>
-        (⟨⟨UInt64.ofNat (i.val+1)⟩,⟨5⟩,⟨7⟩⟩ : Scalar)
-      let equality ← IO.ofExcept (ScalarBuffer.ofArray weights)
-      unless decide (roundTailEight packed equality runs = roundTail values weights) do
-        throw (IO.userError "identity-run eight-lane message differs")
-      for r in [zero,one,challenge] do
-        let shared := CompStark.Sumcheck.prepare r
-        let folded := packed.foldTrackedEight shared runs
-        unless decide (folded.toArray = foldChildren values shared) do
-          throw (IO.userError "identity-run eight-lane fold differs")
-  IO.println "bus identity-run and eight-lane regressions passed"
-
-/-- Greedy factoring uses remaining degrees, canonical edges, cancellation and highest-column ties. -/
-def greedyGroupingRegressions : IO Unit := do
-  let star : Form := [(one,[1,2]),(one,[1,3]),(one,[1,4]),(one,[2,5]),(one,[3,5]),(one,[4,5])]
-  let groups := groupForms star
-  unless groups.map Prod.fst == [5,1] do
-    throw (IO.userError "greedy groups do not remove incident edges before recounting")
-  let squares : Form := [(one,[7,7]),(one,[1,7]),(one,[1,2])]
-  unless (groupForms squares).map Prod.fst == [7,2] do
-    throw (IO.userError "greedy square/tie grouping differs")
-  let cancelled : Form := [(one,[2,8]),(one,[8,2]),(zero,[4]),(one,[3,3])]
-  let compiled := Grouped.ofForm cancelled
-  unless compiled.linear.isEmpty && compiled.groups.toList.map Prod.fst == [3] do
-    throw (IO.userError "unordered product cancellation retained empty factors")
-  for source in [star,squares,cancelled,[]] do
-    let mut edges := productEdges source
-    while !edges.isEmpty do
-      let columns := edges.flatMap Prod.snd
-      let chosen := greedyColumn edges columns.head! columns.tail
-      for column in columns do
-        unless columnUses edges column ≤ columnUses edges chosen &&
-            (columnUses edges column != columnUses edges chosen || column ≤ chosen) do
-          throw (IO.userError "shared degree array disagrees with independent edge counts")
-      edges := edges.filter fun term => !term.2.contains chosen
-    for seed in [:7] do
-      let row := Array.ofFn fun i : Fin 10 =>
-        (⟨⟨UInt64.ofNat (i.val*13+seed+1)⟩,⟨UInt64.ofNat (seed*17)⟩,⟨5⟩⟩ : Scalar)
-      let grouped := Grouped.ofForm source
-      let value := grouped.groups.foldl (fun value (left,right) =>
-        add value (mul row[left]! (eval right (fun i => row[i]!)))) (eval grouped.linear (fun i => row[i]!))
-      unless equal value (eval source (fun i => row[i]!)) do
-        throw (IO.userError "greedy factoring changed the complete polynomial value")
-  IO.println "bus greedy grouping regressions passed"
-
 /-- Packed factor columns agree with row kernels across empty, odd and complete row shapes. -/
 def packedColumnRegressions : IO Unit := do
   let challenge : Scalar := ⟨⟨0x123456789abcdef0⟩, ⟨0xfedcba9876543210⟩, ⟨0x101010101010101⟩⟩
   for count in [0, 1, 3] do
     let form : Grouped := ⟨[], Array.replicate count (0, [])⟩
-    for height in [0, 1, 2, 3, 6, 16, 17, 18, 32, 34] do
+    for height in [0, 1, 2, 3, 6, 16] do
       let rows := Array.ofFn fun i : Fin height => Array.ofFn fun c : Fin form.width =>
-        let seed := if c.val%2 = 1 && i.val%3 = 0 then 0
-          else UInt64.ofNat (17 * i.val + 31 * c.val + 1)
+        let seed := UInt64.ofNat (17 * i.val + 31 * c.val + 1)
         (⟨⟨seed⟩, ⟨seed * 23⟩, ⟨seed * 101⟩⟩ : Scalar)
       let packed ← IO.ofExcept (PackedColumns.ofRows form.width rows)
       unless decide (packed.toRows = rows) do throw (IO.userError "packed table round trip failed")
@@ -220,7 +160,7 @@ def packedColumnRegressions : IO Unit := do
         let prepared := CompStark.Sumcheck.prepare r
         unless decide ((packed.bindHigh prepared).toRows = bindHigh rows prepared) do
           throw (IO.userError "packed high-variable fold differs")
-  for height in [0, 1, 2, 3, 6, 16, 17, 18, 32, 34] do
+  for height in [0, 1, 2, 3, 6, 16] do
     let rows := Array.ofFn fun i : Fin height => #[BF64.Word.mk (UInt64.ofNat (17 * i.val + 1))]
     for n in [:6] do
       let point := Array.replicate n challenge

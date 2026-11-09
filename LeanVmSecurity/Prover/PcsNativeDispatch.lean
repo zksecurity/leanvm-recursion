@@ -28,13 +28,27 @@ def induceSparse (vars rate : Nat) (positions : Array Nat) (lambda : Scalar) : E
         BF64.Packed.read weight ⟨i.val*3+2, by have := i.isLt; omega⟩⟩ : Scalar)
   else throw "induction exceeds the field dimension"
 
+/-- Induce nonterminal query weights with transposed eight-query tensors and paired weights. -/
+def induceDensePacked (lo hi rate : Nat) (positions : Array Nat) (lambda : Scalar) : Except String (Array Scalar) := do
+  if hd : (lo+hi)+rate < 64 then
+    let scales := powers lambda positions.size
+    let positions := Vector.ofFn (fun i : Fin positions.size =>
+      (⟨positions[i.val]! % 2^((lo+hi)+rate), Nat.mod_lt _ (Nat.two_pow_pos _)⟩ : Fin (2^((lo+hi)+rate))))
+    let weight := CompStark.Pcs.induceSplitRowsPacked lo hi rate hd 3 positions
+      (fun i c => CompStark.Pcs.mapLimb scales[i.val]! c)
+    return Array.ofFn fun i : Fin (2^(lo+hi)) =>
+      (⟨BF64.Packed.read weight ⟨i.val*3, by have := i.isLt; omega⟩,
+        BF64.Packed.read weight ⟨i.val*3+1, by have := i.isLt; omega⟩,
+        BF64.Packed.read weight ⟨i.val*3+2, by have := i.isLt; omega⟩⟩ : Scalar)
+  else throw "induction exceeds the field dimension"
+
 /-- Induce query weights with two cached novel-basis tensors and mixed base products. -/
 def induceDense (lo hi rate : Nat) (positions : Array Nat) (lambda : Scalar) : Except String (Array Scalar) := do
   if hd : (lo+hi)+rate < 64 then
     let scales := powers lambda positions.size
     let positions := Vector.ofFn (fun i : Fin positions.size =>
       (⟨positions[i.val]! % 2^((lo+hi)+rate), Nat.mod_lt _ (Nat.two_pow_pos _)⟩ : Fin (2^((lo+hi)+rate))))
-    let weight := CompStark.Pcs.induceSplitRowsPacked lo hi rate hd 3 positions
+    let weight := CompStark.Pcs.induceSplitRows lo hi rate hd 3 positions
       (fun i c => CompStark.Pcs.mapLimb scales[i.val]! c)
     return Array.ofFn fun i : Fin (2^(lo+hi)) =>
       (⟨BF64.Packed.read weight ⟨i.val*3, by have := i.isLt; omega⟩,
@@ -52,10 +66,10 @@ theorem induceSparse_eq (vars rate : Nat) (positions : Array Nat) (lambda : Scal
       ((AdditiveNTT.Bitsliced.Plan.create AdditiveNTT.Packed.flatBasis (vars+rate) hd).toPacked)]
   · rfl
 
-/-- Split induction preserves the complete production query-weight array. -/
-theorem induceDense_eq (lo hi rate : Nat) (positions : Array Nat) (lambda : Scalar) :
-    induceDense lo hi rate positions lambda = induce (lo+hi) rate positions lambda := by
-  unfold induceDense induce
+/-- Packed split induction preserves the complete production query-weight array. -/
+theorem induceDensePacked_eq (lo hi rate : Nat) (positions : Array Nat) (lambda : Scalar) :
+    induceDensePacked lo hi rate positions lambda = induce (lo+hi) rate positions lambda := by
+  unfold induceDensePacked induce
   dsimp only
   split
   · rename_i hd
@@ -63,20 +77,37 @@ theorem induceDense_eq (lo hi rate : Nat) (positions : Array Nat) (lambda : Scal
       ((AdditiveNTT.Bitsliced.Plan.create AdditiveNTT.Packed.flatBasis (lo+hi+rate) hd).toPacked)]
   · rfl
 
-/-- Rust's query-density criterion selects occupied induction for large dense-query domains. -/
+/-- Split induction preserves the complete production query-weight array. -/
+theorem induceDense_eq (lo hi rate : Nat) (positions : Array Nat) (lambda : Scalar) :
+    induceDense lo hi rate positions lambda = induce (lo+hi) rate positions lambda := by
+  unfold induceDense induce
+  dsimp only
+  split
+  · rename_i hd
+    simp only [CompStark.Pcs.induceSplitRows_refines lo hi rate hd
+      ((AdditiveNTT.Bitsliced.Plan.create AdditiveNTT.Packed.flatBasis (lo+hi+rate) hd).toPacked)]
+  · rfl
+
+/-- Terminal dimensions use scalar dense induction; larger domains use packed or occupied induction. -/
 def induceNative (vars rate : Nat) (positions : Array Nat) (lambda : Scalar) : Except String (Array Scalar) :=
-  if 12 ≤ vars ∧ 8*2^rate < positions.size then induceSparse vars rate positions lambda
-  else induceDense (vars/2) (vars-vars/2) rate positions lambda
+  if vars ≤ 5 then induceDense (vars/2) (vars-vars/2) rate positions lambda
+  else if 12 ≤ vars ∧ 8*2^rate < positions.size then induceSparse vars rate positions lambda
+  else induceDensePacked (vars/2) (vars-vars/2) rate positions lambda
 
 /-- Shape-directed production induction retains the exact native specification. -/
 @[csimp] theorem induce_code : @induce = @induceNative := by
   funext vars rate positions lambda
   unfold induceNative
   split
-  · exact (induceSparse_eq ..).symm
   · rw [induceDense_eq]
     congr 1
     have bound : vars/2 ≤ vars := Nat.div_le_self vars 2
     omega
+  · split
+    · exact (induceSparse_eq ..).symm
+    · rw [induceDensePacked_eq]
+      congr 1
+      have bound : vars/2 ≤ vars := Nat.div_le_self vars 2
+      omega
 
 end LeanVmSecurity.Prover.PcsNative

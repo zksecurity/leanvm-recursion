@@ -13,9 +13,9 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 LEAN = [
     r'CompStark_Pcs_((CompactRows_create|occupiedWindowsCached|stripRunPlanned|tiledInduceSparse|prepareStripLayer)(___redArg)?|splitDotRowsPacked|inductionConstants___redArg|inductionFactors___redArg|roundCoefficientsDirect|foldMessageNative)$',
-    r'Prover_Bus_(proveGkr|proveTables___redArg|roundTailWordLoop___redArg|roundTailEight|gkrRoundTracked|ScalarBuffer_foldTrackedEight|PackedColumns_endpointRoundEight|PackedColumns_bindHighEight|PackedColumns_bindHighEightWith___at___00LeanVmSecurity_Prover_Bus_PackedColumns_bindHighEight_spec__0)$',
-    r'Prover_Keccak_(earlyValues|proveLayerFusedM___at___00LeanVmSecurity_Prover_Keccak_proveFusedM___at___00LeanVmSecurity_Prover_Keccak_proveFused_spec__0_spec__0(___redArg)?)$',
-    r'Prover_PcsNative_(foldNative|foldRoundNative|round|induceDense|induceSparse)$',
+    r'Prover_Bus_(proveGkr|proveTables___redArg|roundTailWordLoop___redArg)$',
+    r'Prover_Keccak_(earlyValues|proveLayerM.*prove_spec.*)$',
+    r'Prover_PcsNative_(fold|foldRoundNative|round|induceDense|induceDensePacked|induceSparse)$',
 ]
 RUST = [
     r'pcs::whir_induce::induce_basis$',
@@ -71,23 +71,16 @@ def main():
         fixtures=json.loads(Path('tests/fixtures/prover/manifest.json').read_text()),
         sources={str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in [
             *sorted(Path('LeanVmSecurity/Prover/Keccak').glob('*.lean')),
-            Path('LeanVmSecurity/Prover/PackedWords.lean'),
             Path('LeanVmSecurity/Prover/Retained.lean'),
             Path('tests/LeanVmSecurityTests/ProverStages.lean'),
             Path('LeanVmSecurity/Prover/Bus/Gkr.lean'),
             Path('LeanVmSecurity/Prover/Bus/Table.lean'),
-            Path('LeanVmSecurity/Prover/Bus/Table8.lean'),
             Path('LeanVmSecurity/Prover/Bus/Grouped.lean'),
             Path('LeanVmSecurity/Prover/Bus/GroupedRefinement.lean'),
             Path('LeanVmSecurity/Prover/Bus/FormSize.lean'),
             Path('LeanVmSecurity/Prover/Bus/PackedColumns.lean'),
             Path('LeanVmSecurity/Prover/Bus/Endpoint.lean'),
             Path('tests/LeanVmSecurityTests/ProverBus.lean'),
-            Path('LeanVmSecurity/Prover/Bus/GkrKernel.lean'),
-            Path('LeanVmSecurity/Prover/Bus/GkrRuns.lean'),
-            Path('LeanVmSecurity/Prover/Bus/IdentityRuns.lean'),
-            Path('LeanVmSecurity/Prover/Bus/Packed8.lean'),
-            Path('LeanVmSecurity/Prover/Eight.lean'),
             Path('LeanVmSecurity/Prover/PcsBasis.lean'),
             Path('LeanVmSecurity/Prover/PcsFusedRound.lean'),
             Path('LeanVmSecurity/Prover/PcsNative.lean'),
