@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 LEAN = [
     r'CompStark_Pcs_((CompactRows_create|occupiedWindowsCached|stripRunPlanned|tiledInduceSparse|prepareStripLayer)(___redArg)?|splitDotRowsPacked|inductionConstants___redArg|inductionFactors___redArg|roundCoefficientsDirect|foldMessageNative)$',
     r'Prover_Bus_(proveGkr|proveTables___redArg|roundTailWordLoop___redArg)$',
-    r'Prover_Keccak_(earlyValues|proveLayerM.*prove_spec.*)$',
+    r'Prover_Keccak_(earlyValues|proveLayerM___at___00LeanVmSecurity_Prover_Keccak_proveM___at___00LeanVmSecurity_Prover_Keccak_prove_spec__0_spec__0(___redArg)?)$',
     r'Prover_PcsNative_(fold|foldRoundNative|round|induceDense|induceDensePacked|induceSparse)$',
 ]
 RUST = [

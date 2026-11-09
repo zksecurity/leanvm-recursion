@@ -250,6 +250,12 @@ def gate():
         entries = json.load(f)["entries"]
     results = run_suite()
     failures = []
+    measured = {key: {"instructions": values[0]} for key, values in results.items()}
+    for row in main_comparison(measured, main_baseline()):
+        if not row["passed"]:
+            detail = (f"{row['change']:+.2%}, tolerance {row['tolerance']:.2%}"
+                      if row["change"] is not None else "not measured")
+            failures.append(f"origin/main {row['entry']}: {detail}")
     print(f"{'entry':40} {'instructions':>15} {'baseline':>15} {'change':>8} {'cycles':>15} "
           f"{'wall ms':>9}")
     for key, (ins, cyc, ns) in results.items():
