@@ -385,6 +385,8 @@ The candidate encoder batches base-field lanes in one packed additive transform 
 
 `Compiled.preparedWitnessChecks` traverses the actual extracted path once and retains the decoded candidate lists in per-rank checker closures. `preparedWitnessChecks_wins` proves each closure equal to `StandardBcs.witnessCheck` on the identical key, masked messages, authentication and challenge table. Candidate unions retain each candidate annotation once and advance their prefixes together. The SET sweep executes these complete certified checkers and records authentication, prefix consistency, Bad, the game result and full-mask diagnostics at every rank.
 
+`Whir.TableCache.ofTable` constructs Boolean coordinates with `Cube.prepend`, which matches the natural index directly. `Cube.prepend_eq_cons` identifies it with `Fin.cons`; direct indexing avoids evaluating discarded predecessor coordinates through `Fin.induction` while materializing shared claim tables.
+
 Annotation transports and projection and normalization maps carry their extractor indices in `Erased`. Runtime continuation traversal advances the annotation alone; the indexed extractors appear only in the kernel-checked escape containment.
 
 The shared Keccak rider captures the interpreted output rows once for its lane view. A zero discrepancy table certifies every masked multilinear restriction directly; the finite mixed-grid decision handles the remaining tables. Packed-linear interpolation materializes nonzero equality weights once per table and reuses them across all 1,600 positions. Prefix claims retain their scalar data and use the certified sparse transpose.
