@@ -45,9 +45,10 @@ def induceDensePacked (lo hi rate : Nat) (positions : Array Nat) (lambda : Scala
 /-- Induce query weights with two cached novel-basis tensors and mixed base products. -/
 def induceDense (lo hi rate : Nat) (positions : Array Nat) (lambda : Scalar) : Except String (Array Scalar) := do
   if hd : (lo+hi)+rate < 64 then
+    let domain := 2 ^ ((lo+hi)+rate)
     let scales := powers lambda positions.size
     let positions := Vector.ofFn (fun i : Fin positions.size =>
-      (⟨positions[i.val]! % 2^((lo+hi)+rate), Nat.mod_lt _ (Nat.two_pow_pos _)⟩ : Fin (2^((lo+hi)+rate))))
+      (⟨positions[i.val]! % domain, Nat.mod_lt _ (Nat.two_pow_pos _)⟩ : Fin (2^((lo+hi)+rate))))
     let weight := CompStark.Pcs.induceSplitRows lo hi rate hd 3 positions
       (fun i c => CompStark.Pcs.mapLimb scales[i.val]! c)
     return Array.ofFn fun i : Fin (2^(lo+hi)) =>
