@@ -77,7 +77,7 @@ def queryDraw (queries logColumns : ℕ) : Draw (Fin queries → Fin (2 ^ logCol
 def fieldEvents {n : ℕ} (values : Fin n → E) : List Transcript.Event :=
   Transcript.scalarEvents (Vector.ofFn values)
 
-/-- A Merkle leaf layout decodes a complete leaf image into its original oracle word. -/
+/-- A Merkle leaf layout decodes revealed leaves while preserving hidden columns. -/
 structure LeafLayout (Messages : Type) where
   /-- Binary tree height. -/
   height : ℕ
@@ -85,8 +85,8 @@ structure LeafLayout (Messages : Type) where
   rowWords : ℕ
   /-- Hashed base-field words per leaf, including the zero prefix. -/
   leafWords : ℕ
-  /-- Total decoding of the leaf image, with zero for absent words. -/
-  decode : (ℕ → List K) → Messages
+  /-- Decode known leaf images, preserving the absence of hidden leaves. -/
+  decode : (ℕ → Option (List K)) → Messages
 
 /-- Low-coordinate-first enumeration of a Boolean row. -/
 def cubeIndex {n : ℕ} (row : Whir.Cube n) : ℕ :=
@@ -141,8 +141,9 @@ def baseLayout {n : ℕ} (schedule : Whir.Schedule K n) (liveRows : ℕ) : LeafL
       | @Whir.Schedule.more _ tail _ encoding _ _ => tail + encoding.rate
     rowWords := liveRows
     leafWords := 2 ^ schedule.lanes
-    decode := fun leaves column row =>
-      (leaves column.val).getD (2 ^ schedule.lanes - 1 - cubeIndex row) 0 }
+    decode := fun leaves column =>
+      (leaves column.val).map fun payload row =>
+        payload.getD (2 ^ schedule.lanes - 1 - cubeIndex row) 0 }
 
 /-- Later extension-field words store forward rows, each as its three polynomial-basis limbs. -/
 def extensionLayout {n : ℕ} (schedule : Whir.Schedule K n) :
@@ -150,11 +151,11 @@ def extensionLayout {n : ℕ} (schedule : Whir.Schedule K n) :
   { height := (baseLayout schedule (2 ^ schedule.lanes)).height
     rowWords := 3 * 2 ^ schedule.lanes
     leafWords := 3 * 2 ^ schedule.lanes
-    decode := fun leaves column row =>
-      let offset := 3 * cubeIndex row
-      E.ofLimbs ((leaves column.val).getD offset 0)
-        ((leaves column.val).getD (offset + 1) 0)
-        ((leaves column.val).getD (offset + 2) 0) }
+    decode := fun leaves column =>
+      (leaves column.val).map fun payload row =>
+        let offset := 3 * cubeIndex row
+        E.ofLimbs (payload.getD offset 0)
+          (payload.getD (offset + 1) 0) (payload.getD (offset + 2) 0) }
 
 /-- A concrete refinement of an authored protocol: reveal short coefficient oracles, retain
 Merkle word oracles, and replace rejection-valued challenges by their live uniform branch. -/
@@ -493,12 +494,29 @@ def gkrPresentation : (steps : List Keccak.Gkr.WireStep) →
     Presentation ⟨Keccak.Gkr.wireTree E steps, Keccak.Gkr.wireRoles E steps,
       Compose.gkrProtocol.noOracles steps⟩
   | [] => .done
-  | .message _ :: rest => .sender fieldEvents fun _ => gkrPresentation rest
+  | .message n :: rest => .sender (rest := fun _ : Fin n → E =>
+        ⟨Keccak.Gkr.wireTree E rest, Keccak.Gkr.wireRoles E rest,
+          Compose.gkrProtocol.noOracles rest⟩) fieldEvents fun _ => gkrPresentation rest
   | .challenge _ :: rest =>
       .challenge (rest := fun _ : E =>
         ⟨Keccak.Gkr.wireTree E rest, Keccak.Gkr.wireRoles E rest,
           Compose.gkrProtocol.noOracles rest⟩)
         id (fun _ => rfl) scalarDraw (gkrPresentation rest)
+
+/-- The empty GKR suffix has no messages or verifier draws. -/
+theorem gkrPresentation_nil : gkrPresentation [] = .done := rfl
+
+/-- A GKR message retains its fixed-width field vector. -/
+theorem gkrPresentation_message (width : ℕ) (rest : List Keccak.Gkr.WireStep) :
+    gkrPresentation (.message width :: rest) = .sender (fieldEvents (n := width)) (fun _ => gkrPresentation rest) := rfl
+
+/-- A GKR challenge retains its scalar draw and the normalized suffix. -/
+theorem gkrPresentation_challenge (kind : Keccak.Gkr.Challenge) (rest : List Keccak.Gkr.WireStep) :
+    gkrPresentation (.challenge kind :: rest) =
+      .challenge (rest := fun _ : E =>
+        ⟨Keccak.Gkr.wireTree E rest, Keccak.Gkr.wireRoles E rest,
+          Compose.gkrProtocol.noOracles rest⟩)
+        id (fun _ => rfl) scalarDraw (gkrPresentation rest) := rfl
 
 /-- The scalar-only ring switch has no prover messages. -/
 def ringPresentation : (count : ℕ) → Presentation (RingSwitch.draws count)

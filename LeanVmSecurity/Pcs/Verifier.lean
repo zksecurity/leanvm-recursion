@@ -97,10 +97,10 @@ def acceptsCached (ι : K →+* E) : {n : Nat} → (schedule : Whir.Schedule K n
       let finalTable := round.2.2.2.1
       let xs := round.2.2.2.2.1
       let finalClaims := residual :: List.ofFn (fun q : Fin queries =>
-        (⟨queryWeightCached enc ι (xs q), Whir.foldWord word round.2.1 (xs q)⟩ : Whir.Claim E tail))
+        (⟨queryWeightCached enc ι (xs q), (Whir.foldMaskedWord word round.2.1 (xs q)).getD 0⟩ : Whir.Claim E tail))
       let finalBatch := batchCached finalClaims round.2.2.2.2.2.1
       let closing := Whir.readRounds .done tail finalBatch.value round.2.2.2.2.2.2
-      round.2.2.1 && closing.2.2.1 &&
+      round.2.2.1 && Whir.queriesKnown word xs && closing.2.2.1 &&
         decide (mleCached finalBatch.weight closing.2.1 * mleCached finalTable closing.2.1 = closing.1)
   | _, .more lanes enc queries rest, word, claims, path =>
       let batched := batchCached claims path.1
@@ -109,8 +109,8 @@ def acceptsCached (ι : K →+* E) : {n : Nat} → (schedule : Whir.Schedule K n
       let residual := ⟨restrictCached batched.weight round.2.1, round.1⟩
       let after := round.2.2.2
       let claims' := nextClaimsCached enc ι residual after.2.1 after.2.2.1 after.2.2.2.1
-        (Whir.foldWord word round.2.1)
-      round.2.2.1 && acceptsCached ι rest after.1 claims' after.2.2.2.2
+        (fun x => (Whir.foldMaskedWord word round.2.1 x).getD 0)
+      round.2.2.1 && Whir.queriesKnown word after.2.2.2.1 && acceptsCached ι rest after.1 claims' after.2.2.2.2
 
 /-- Cached verification agrees with every original WHIR acceptance decision. -/
 theorem acceptsCached_eq (ι : K →+* E) {n : Nat} (schedule : Whir.Schedule K n)

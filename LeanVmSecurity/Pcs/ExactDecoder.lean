@@ -49,17 +49,17 @@ theorem word_eq_of_full_agreement {vars lanes : Nat} (enc : Whir.Encoding K vars
   exact congrFun equal row
 
 /-- A recognized codeword is the exact singleton returned by the general decoder. -/
-theorem gsListDecoder_codeword (vars rate lanes : Nat) (h : vars + rate ≤ 64)
+theorem gsDecode_codeword (vars rate lanes : Nat) (h : vars + rate ≤ 64)
     (positive : 0 < rate) (cutoff : Nat) (low : 2 ^ vars ≤ cutoff)
     (high : cutoff ≤ 2 ^ (vars + rate))
     (coverage : GsRowCoverage (RingHom.id K) vars rate lanes h baseGsContext cutoff)
     (f : Whir.Table K (lanes + vars)) :
-    (gsListDecoder (RingHom.id K) vars rate lanes h baseGsContext cutoff).decode
+    (gsDecode (RingHom.id K) vars rate lanes h baseGsContext cutoff)
       ((encoding vars rate h).interleave (RingHom.id K) f) = [f] := by
   have membership (g : Whir.Table K (lanes + vars)) :
-      g ∈ (gsListDecoder (RingHom.id K) vars rate lanes h baseGsContext cutoff).decode
+      g ∈ (gsDecode (RingHom.id K) vars rate lanes h baseGsContext cutoff)
         ((encoding vars rate h).interleave (RingHom.id K) f) ↔ g ∈ [f] := by
-    rw [gsListDecoder_mem_iff _ _ _ _ _ _ _ coverage]
+    rw [gsDecode_mem_iff _ _ _ _ _ _ _ coverage]
     constructor
     · intro close
       exact List.mem_singleton.mpr (eq_of_codeword_agreement _
@@ -69,7 +69,7 @@ theorem gsListDecoder_codeword (vars rate lanes : Nat) (h : vars + rate ≤ 64)
       simpa only [agreementCount, Finset.filter_true_of_mem, Finset.filter_true, Finset.card_univ,
         Fintype.card_fin] using high
   exact List.perm_singleton.mp ((List.perm_ext_iff_of_nodup
-    (gsListDecoder_nodup _ _ _ _ _ _ _ _) (List.nodup_singleton f)).mpr membership)
+    (gsDecode_nodup _ _ _ _ _ _ _ _) (List.nodup_singleton f)).mpr membership)
 
 /-- Recover a candidate's packed novel coefficients from the first evaluation coset. -/
 @[noinline, nospecialize] def recoverCodeword (vars rate lanes : Nat) (h : vars < 64)
@@ -90,29 +90,29 @@ def recoveredTable (vars lanes : Nat) (coefficients : BF64.Packed.Buffer (2 ^ va
       (cubeEquiv lanes).symm (fun i => u (Fin.castAdd vars i))))).toField
 
 /-- Recognize an exact codeword and otherwise run the same general ordered list decoder. -/
-def checkedBaseDecoder (vars rate lanes : Nat) (h : vars + rate ≤ 64) (cutoff : Nat) :
-    Whir.ListDecoder (E := K) (encoding vars rate h) lanes :=
-  ⟨fun word =>
+def checkedBaseDecode (vars rate lanes : Nat) (h : vars + rate ≤ 64) (cutoff : Nat) :
+    Whir.Word K lanes (2 ^ (vars + rate)) → List (Whir.Table K (lanes + vars)) :=
+  fun word =>
     if bounds : vars + rate < 64 ∧ 0 < rate ∧ 2 ^ vars ≤ cutoff ∧ cutoff ≤ 2 ^ (vars + rate) then
       match selected : finiteGSParamSelector.choose (2 ^ vars) (2 ^ (vars + rate))
           (2 ^ (vars + rate) - cutoff) with
-      | none => (gsListDecoder (RingHom.id K) vars rate lanes h baseGsContext cutoff).decode word
+      | none => (gsDecode (RingHom.id K) vars rate lanes h baseGsContext cutoff) word
       | some _ =>
         let coefficients := recoverCodeword vars rate lanes (by omega) word
         let candidate := recoveredTable vars lanes coefficients
         if candidateAgreementCount (RingHom.id K) vars rate lanes h baseGsContext word candidate =
             2 ^ (vars + rate) then [candidate]
-        else (gsListDecoder (RingHom.id K) vars rate lanes h baseGsContext cutoff).decode word
-    else (gsListDecoder (RingHom.id K) vars rate lanes h baseGsContext cutoff).decode word⟩
+        else (gsDecode (RingHom.id K) vars rate lanes h baseGsContext cutoff) word
+    else (gsDecode (RingHom.id K) vars rate lanes h baseGsContext cutoff) word
+
+attribute [local irreducible] recoverCodeword recoveredTable gsDecode
 
 /-- Checked recognition preserves every general-decoder result and its order on every word. -/
-theorem checkedBaseDecoder_eq (vars rate lanes : Nat) (h : vars + rate ≤ 64) (cutoff : Nat) :
-    checkedBaseDecoder vars rate lanes h cutoff =
-      gsListDecoder (RingHom.id K) vars rate lanes h baseGsContext cutoff := by
-  apply congrArg Whir.ListDecoder.mk
+theorem checkedBaseDecode_eq (vars rate lanes : Nat) (h : vars + rate ≤ 64) (cutoff : Nat) :
+    checkedBaseDecode vars rate lanes h cutoff =
+      gsDecode (RingHom.id K) vars rate lanes h baseGsContext cutoff := by
   funext word
-  change (checkedBaseDecoder vars rate lanes h cutoff).decode word = _
-  unfold checkedBaseDecoder
+  unfold checkedBaseDecode
   split_ifs with bounds
   · split
     · rfl
@@ -120,14 +120,28 @@ theorem checkedBaseDecoder_eq (vars rate lanes : Nat) (h : vars + rate ≤ 64) (
       dsimp only
       split_ifs with full
       · rw [candidateAgreementCount_eq] at full
-        have same := word_eq_of_full_agreement _ word _ full
-        have result := gsListDecoder_codeword vars rate lanes h bounds.2.1 cutoff
+        have same := word_eq_of_full_agreement (encoding vars rate h) word
+          (recoveredTable vars lanes (recoverCodeword vars rate lanes (by omega) word)) full
+        have result := gsDecode_codeword vars rate lanes h bounds.2.1 cutoff
           bounds.2.2.1 bounds.2.2.2
           (gsRowCoverage_of_selection _ _ _ _ _ _ _ bounds.2.2.2 params selected)
           (recoveredTable vars lanes (recoverCodeword vars rate lanes (by omega) word))
-        exact ((congrArg (gsListDecoder (RingHom.id K) vars rate lanes h baseGsContext cutoff).decode
+        exact ((congrArg (gsDecode (RingHom.id K) vars rate lanes h baseGsContext cutoff)
           same).trans result).symm
       · rfl
   · rfl
+
+/-- Recognize complete codewords in the zero-filled backend and filter by revealed-column agreement. -/
+def checkedBaseDecoder (vars rate lanes : Nat) (h : vars + rate ≤ 64) (cutoff : Nat) :
+    Whir.ListDecoder (E := K) (encoding vars rate h) lanes :=
+  maskedListDecoder (RingHom.id K) vars rate lanes h baseGsContext cutoff
+    (checkedBaseDecode vars rate lanes h cutoff)
+
+/-- Masked codeword recognition preserves the exact candidate list and ordering. -/
+theorem checkedBaseDecoder_eq (vars rate lanes : Nat) (h : vars + rate ≤ 64) (cutoff : Nat) :
+    checkedBaseDecoder vars rate lanes h cutoff =
+      gsListDecoder (RingHom.id K) vars rate lanes h baseGsContext cutoff := by
+  unfold checkedBaseDecoder gsListDecoder
+  rw [checkedBaseDecode_eq]
 
 end LeanVmSecurity.Pcs

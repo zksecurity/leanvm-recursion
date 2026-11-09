@@ -37,11 +37,33 @@ def gkrProtocol (packs : ℕ) : Protocol :=
     noOracles (gkrSteps packs)⟩
 where
   /-- GKR's public coefficient vectors require no oracle interface. -/
-  noOracles : (steps : List Keccak.Gkr.WireStep) →
-      (Keccak.Gkr.wireTree E steps).OracleDecoration
-    | [] => PUnit.unit
-    | .message _ :: rest => ⟨PUnit.unit, fun _ => noOracles rest⟩
-    | .challenge _ :: rest => ⟨PUnit.unit, fun _ => noOracles rest⟩
+  noOracles (steps : List Keccak.Gkr.WireStep) :
+      (Keccak.Gkr.wireTree E steps).OracleDecoration :=
+    (Keccak.Gkr.wireProtocol E steps).oracles
+
+/-- Public GKR moves carry only recursively empty oracle interfaces. -/
+def gkrNoOraclesLazy : (steps : List Keccak.Gkr.WireStep) →
+    (Keccak.Gkr.wireTree E steps).OracleDecoration.{0, 0}
+  | [] => PUnit.unit
+  | .message _ :: rest => ⟨PUnit.unit, fun _ => gkrNoOraclesLazy rest⟩
+  | .challenge _ :: rest => ⟨PUnit.unit, fun _ => gkrNoOraclesLazy rest⟩
+termination_by structural steps => steps
+
+/-- Empty oracle decorations are computed independently of public trees and roles. -/
+@[csimp] theorem gkrNoOracles_code : gkrProtocol.noOracles = gkrNoOraclesLazy := by
+  funext steps
+  induction steps with
+  | nil => rfl
+  | cons step rest ih =>
+    cases step with
+    | message n =>
+      change (PUnit.unit, fun _ : Fin n → E => gkrProtocol.noOracles rest) =
+        (PUnit.unit, fun _ : Fin n → E => gkrNoOraclesLazy rest)
+      rw [ih]
+    | challenge kind =>
+      change (PUnit.unit, fun _ : E => gkrProtocol.noOracles rest) =
+        (PUnit.unit, fun _ : E => gkrNoOraclesLazy rest)
+      rw [ih]
 
 /-- Adapt the bus certificate's logical stack and named identity maps to the physical candidate, framing public input and Keccak. -/
 noncomputable def busReduction {prog : Program} {layout : Layout} {M p : ℕ}

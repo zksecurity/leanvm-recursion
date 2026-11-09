@@ -58,12 +58,12 @@ def TreeOpening.accepts (tree : TreeOpening) : Prop :=
   Commit.accepts tree.height tree.rowWords tree.leafWords tree.opening.queries
     tree.opening.batch tree.root = true
 
-/-- Reconstructed leaves, with absent or malformed paths interpreted as zero data. -/
-@[macro_inline] def TreeOpening.openedLeaves (tree : TreeOpening) : ℕ → List K :=
+/-- Reconstructed leaves preserve the absence of missing or malformed paths. -/
+@[macro_inline] def TreeOpening.openedLeaves (tree : TreeOpening) : ℕ → Option (List K) :=
   match Commit.expand tree.height tree.rowWords tree.leafWords tree.opening.queries tree.opening.batch with
-  | none => fun _ => []
+  | none => fun _ => none
   | some (_, paths) => fun index =>
-      ((paths.find? fun path => path.index == index).map Commit.Path.leaf).getD []
+      (paths.find? fun path => path.index == index).map Commit.Path.leaf
 
 /-- Read the root and shape at every PCS commitment occurrence. -/
 def Presentation.trees : {original : Protocol} → (presentation : Presentation original) →
@@ -306,26 +306,31 @@ def nodeAdversary {prog : Semantics.Program} {input : Semantics.PublicInput} {M 
     (Commit.mixedAdversary shape.1 shape.2.1 shape.2.2
       (merkleAdversary params A position.1)) X position.2
 
-/-- Extract the complete leaf image for one explicit commitment occurrence. -/
+/-- Extract and materialize VCVio's hash-consistent leaf mask for one commitment occurrence. -/
 @[macro_inline] def merkleLeaves {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
     (params : Compose.Parameters prog input M p) {Coins : Type} (A : Coins → Proof params)
     (X : ExtractorMap Coins (List K) Commit.Digest)
-    (slot : Fin (treeShapes params.schedule params.initialRowWords).length) (c : Coins) : ℕ → List K :=
+    (slot : Fin (treeShapes params.schedule params.initialRowWords).length) (c : Coins) :
+    ℕ → Option (List K) :=
   let shape := (treeShapes params.schedule params.initialRowWords)[slot]
-  let extracted := extractedLeaves Commit.hashLeaf Commit.compress [] shape.1 0 (fun _ => false)
+  let extracted := MixedMerkleTree.Knowledge.extractedMask Commit.hashLeaf Commit.compress []
+    shape.1 0 (fun _ => false)
     (Commit.mixedAdversary shape.1 shape.2.1 shape.2.2 (merkleAdversary params A slot)) X c
-  let leaves := Array.ofFn fun i : Fin (2 ^ shape.1) => extracted i.val
-  fun i => if h : i < 2 ^ shape.1 then leaves[i]'(by simpa only [leaves, Array.size_ofFn] using h) else extracted i
+  let leaves := Array.ofFn extracted
+  fun i => if h : i < 2 ^ shape.1 then leaves[i]'(by simpa only [leaves, Array.size_ofFn] using h) else none
 
-/-- Materializing the bounded leaf image preserves the exact VCVio extractor at every index. -/
+/-- Materialization preserves VCVio's exact mask, including every hidden column. -/
 theorem merkleLeaves_eq {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
     (params : Compose.Parameters prog input M p) {Coins : Type} (A : Coins → Proof params)
     (X : ExtractorMap Coins (List K) Commit.Digest)
     (slot : Fin (treeShapes params.schedule params.initialRowWords).length) (c : Coins) :
     merkleLeaves params A X slot c =
       let shape := (treeShapes params.schedule params.initialRowWords)[slot]
-      extractedLeaves Commit.hashLeaf Commit.compress [] shape.1 0 (fun _ => false)
-        (Commit.mixedAdversary shape.1 shape.2.1 shape.2.2 (merkleAdversary params A slot)) X c := by
+      fun i => if bound : i < 2 ^ shape.1 then
+        MixedMerkleTree.Knowledge.extractedMask Commit.hashLeaf Commit.compress [] shape.1 0
+          (fun _ => false) (Commit.mixedAdversary shape.1 shape.2.1 shape.2.2
+            (merkleAdversary params A slot)) X c ⟨i, bound⟩
+      else none := by
   funext i
   unfold merkleLeaves
   split_ifs <;> simp only [Array.getElem_ofFn]
@@ -334,7 +339,7 @@ theorem merkleLeaves_eq {prog : Semantics.Program} {input : Semantics.PublicInpu
 index and its base-field or extension-field leaf layout. -/
 def Presentation.messages : {original : Protocol} → (presentation : Presentation original) →
     (path : (compile Commit.Digest presentation.coin).tree.ExecutionPath) →
-    (ℕ → ℕ → List K) → ℕ → ExtractedMessages presentation.coin path
+    (ℕ → ℕ → Option (List K)) → ℕ → ExtractedMessages presentation.coin path
   | _, .refine wire _, path, leaves, slot => wire.messages path leaves slot
   | _, .done, _, _, _ => fun index => nomatch index
   | _, @Presentation.sender _ _ _ _ next, path, leaves, slot => (next path.1).messages path.2 leaves slot
@@ -356,7 +361,7 @@ def Presentation.messages : {original : Protocol} → (presentation : Presentati
     merkleLeaves params A X slot c
   (presentation params).messages (A c).2.1 (fun index =>
     if bound : index < (treeShapes params.schedule params.initialRowWords).length then
-      images[index] else fun _ => []) 0
+      images[index] else fun _ => none) 0
 
 /-- Sharing complete occurrence images preserves the original message map. -/
 theorem messages_eq {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
@@ -365,7 +370,7 @@ theorem messages_eq {prog : Semantics.Program} {input : Semantics.PublicInput} {
     messages params A X c =
       (presentation params).messages (A c).2.1 (fun index =>
         if bound : index < (treeShapes params.schedule params.initialRowWords).length then
-          merkleLeaves params A X ⟨index, bound⟩ c else fun _ => []) 0 := by
+          merkleLeaves params A X ⟨index, bound⟩ c else fun _ => none) 0 := by
   simp only [messages, Vector.getElem_ofFn]
 
 /-- A verifying supplied Merkle leaf differs from the extractor at some commitment occurrence. -/

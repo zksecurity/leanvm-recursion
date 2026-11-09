@@ -297,7 +297,7 @@ def deferredChecks (setup : NodeSetup) (statement : Statement setup) (proof : Pr
     (StateRestoration.Table.fibre (Compiled.challengeTable params setup.bytecode) PUnit.unit)
     proof.body.1 ∧
   Compose.publicAccepted params.stack out.1.1.1.2 out.1.2 ∧
-  Whir.accepts (algebraMap K E) params.schedule (fun x u => ofK ((openedPath setup proof).1 x u))
+  Whir.accepts (algebraMap K E) params.schedule (Whir.mapMasked ofK (openedPath setup proof).1)
     (out.claims params.stack statement.publicInput) parts.2 = true ∧
   proof.body.2.map Compiled.OpeningBatch.queries = Compiled.whirQueries params.schedule parts.2 ∧
   proof.body.2.length = (Compiled.trees setup.base proof.compiled).length ∧

@@ -437,7 +437,7 @@ def Accepts {prog : Program} {input : PublicInput} {M p : ℕ}
   let parts := executionParts params path
   let out := (outerReduction params.stack input).output parts.1
   publicAccepted params.stack out.1.1.1.2 out.1.2 ∧
-    Whir.accepts (algebraMap K E) params.schedule (fun x u => ofK (path.1 x u))
+    Whir.accepts (algebraMap K E) params.schedule (Whir.mapMasked ofK path.1)
       (out.claims params.stack input) parts.2 = true
 
 /-- Every actual claim pool is bounded by the fixed layout-independent logical column count. -/

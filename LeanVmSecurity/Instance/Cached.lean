@@ -216,12 +216,14 @@ theorem logicalRowsShared_eq (prog : Program) (layout : Layout)
 def interpretShared (prog : Program) (layout : Layout)
     (q : Whir.Table K (stackVars prog layout)) : Stack prog :=
   let tables := Vector.ofFn (logicalRowsShared prog layout q)
+  let memoryFinal := cellReader prog layout q .memoryFinalize
+  let bytecodeFinal := cellReader prog layout q .bytecodeFinalize
   { execution := {
       data := proverData prog layout q
       rows op := (tables[(opcodeTable op).val]).take (layout.executed (opcodeTable op))
-      memoryFinalize i := readCell prog layout q .memoryFinalize
+      memoryFinalize i := memoryFinal.read
         ⟨i.val % 2 ^ layout.memoryLog, Nat.mod_lt _ (Nat.two_pow_pos _)⟩
-      bytecodeFinalize i := readCell prog layout q .bytecodeFinalize i }
+      bytecodeFinalize i := bytecodeFinal.read i }
     padding table := (tables[table.val]).drop (layout.executed table) }
 
 /-- The shared interpreter returns exactly the stack named by the semantic certificate. -/
@@ -231,7 +233,7 @@ theorem interpretShared_eq (prog : Program) (layout : Layout)
   have reads (piece : Piece) : readCell prog layout q piece =
       (fun i => (readPiece prog layout q piece)[i.val]) :=
     funext fun i => readCell_eq prog layout q piece i
-  simp only [interpretShared, reads, Vector.getElem_ofFn, logicalRowsShared_eq, Fin.eta,
+  simp only [interpretShared, cellReader_eq, reads, Vector.getElem_ofFn, logicalRowsShared_eq, Fin.eta,
     interpret]
 
 end LeanVmSecurity.Instance

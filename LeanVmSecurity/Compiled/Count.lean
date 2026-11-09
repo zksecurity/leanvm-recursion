@@ -229,4 +229,69 @@ theorem presentation_counted {prog : Semantics.Program} {input : Semantics.Publi
     (whirPresentation_counted params.schedule params.security Compose.openingClaimBound 0)
 
 end
+
+/-- The bus contributes one batching draw plus its sumcheck and interpolation coordinates per layer. -/
+def busRankCount : List ℕ → ℕ → ℕ
+  | [], _ => 0
+  | lanes :: rest, used => 1 + used + lanes + busRankCount rest (used + lanes)
+
+/-- Only explicit challenge steps contribute Keccak ranks. -/
+def wireRankCount (steps : List Keccak.Gkr.WireStep) : ℕ :=
+  (steps.filterMap fun | .message _ => none | .challenge _ => some ()).length
+
+/-- The outer count follows bus, table, public-input, Keccak and ring-switch draws. -/
+def outerRankCount (prog : Semantics.Program) (layout : Layout) (packs : ℕ) : ℕ :=
+  1 + busRankCount (GrandProduct.layers (layout.busDepth prog)) 0 + 1 + layout.maxHeight + 1 +
+    wireRankCount (Compose.gkrSteps packs) + 6
+
+/-- Each WHIR level contributes batching, folding, query and boundary draws before its suffix. -/
+def whirRankCount : {n : ℕ} → Whir.Schedule K n → ℕ
+  | _, .last lanes tail _ _ => 1 + lanes + 2 + tail
+  | _, .more lanes _ _ rest => 1 + lanes + 2 + whirRankCount rest
+termination_by structural _ schedule => schedule
+
+set_option smartUnfolding true in
+/-- The executable bus count equals the authored analytical row count. -/
+theorem busRankCount_eq (steps : List ℕ) (used layer : ℕ) (list : ℝ) :
+    busRankCount steps used = (Compose.busErrorRows list steps used layer).length := by
+  induction steps generalizing used layer with
+  | nil => rfl
+  | cons lanes rest ih =>
+      simp only [busRankCount, Compose.busErrorRows, List.length_append, List.length_cons,
+        List.length_nil, List.length_map, List.length_range, ← ih]
+
+/-- Keccak's executable challenge count equals its analytical challenge-row count. -/
+theorem wireRankCount_eq (steps : List Keccak.Gkr.WireStep) (list : ℝ) :
+    wireRankCount steps = (steps.filterMap (fun
+      | .message _ => none
+      | .challenge kind => some (⟨.keccak kind, Compose.outerError list kind.numerator⟩ : Compose.ErrorRow))).length := by
+  induction steps with
+  | nil => rfl
+  | cons step rest ih =>
+      cases step with
+      | message _ => exact ih
+      | challenge _ => exact congrArg (· + 1) ih
+
+set_option smartUnfolding true in
+/-- The executable outer count preserves every authored error row. -/
+theorem outerRankCount_eq (prog : Semantics.Program) (layout : Layout) (packs : ℕ) (list : ℝ) :
+    outerRankCount prog layout packs = (Compose.outerErrorRows prog layout packs list).length := by
+  simp only [outerRankCount, busRankCount_eq _ _ 0 list, wireRankCount_eq _ list,
+    Compose.outerErrorRows, Compose.gkrSteps, List.length_append, List.length_cons,
+    List.length_nil, List.length_map, List.length_range]
+  ac_rfl
+
+set_option smartUnfolding true in
+/-- WHIR's executable count preserves the analytical table at every level. -/
+theorem whirRankCount_eq {n : ℕ} (schedule : Whir.Schedule K n)
+    (security : Whir.SecurityParameters schedule) (claims level : ℕ) :
+    whirRankCount schedule = (Compose.whirErrorRows schedule security claims level).length := by
+  induction schedule generalizing claims level with
+  | last lanes tail enc queries =>
+      simp only [whirRankCount, Compose.whirErrorRows, List.length_append, List.length_cons,
+        List.length_nil, List.length_map, List.length_range]
+  | more lanes enc queries rest ih =>
+      simp only [whirRankCount, Compose.whirErrorRows, List.length_append, List.length_cons,
+        List.length_nil, List.length_map, List.length_range, ← ih]
+
 end LeanVmSecurity.Compiled

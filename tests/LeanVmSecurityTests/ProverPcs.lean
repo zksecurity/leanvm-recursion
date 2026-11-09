@@ -50,7 +50,7 @@ def checkHonest : Bool :=
   let claim : Whir.Claim E 3 :=
     ⟨weight, CompStark.Pcs.dot weight (fun u => ofK (table u))⟩
   let opening := Prover.Pcs.prove schedule table [claim] coins
-  let initial := fun x u => ofK (opening.initial x u)
+  let initial := Whir.mapMasked ofK opening.initial
   Whir.accepts (algebraMap K E) schedule initial [claim] opening.transcript &&
     !Whir.accepts (algebraMap K E) schedule initial [⟨weight, claim.value + 1⟩] opening.transcript
 
@@ -72,7 +72,7 @@ def checkWire : Bool :=
   let ⟨lambda, first, fold, residual, oracle, z, answer, ood, xs, next⟩ := opening.transcript
   let corrupted : (Compiled.whirWireProtocol wireSchedule).tree.ExecutionPath :=
     ⟨lambda, first, fold, residual, oracle, z, answer, (ood.1 + 1, ood.2), xs, next⟩
-  let initial := fun x u => ofK (opening.initial x u)
+  let initial := Whir.mapMasked ofK opening.initial
   let projection := Compiled.whirProjection wireSchedule (fun _ => id)
   Whir.accepts (algebraMap K E) wireSchedule initial claims (projection.path opening.transcript) &&
     !Whir.accepts (algebraMap K E) wireSchedule initial claims (projection.path corrupted)
@@ -96,7 +96,7 @@ def checkEmptyWire : Bool :=
   let coins : CompStark.Pcs.WhirCoins K E schedule :=
     (value 1, Fin.elim0, fun _ => ⟨0, by decide⟩, value 2, Fin.elim0)
   let opening := Prover.Pcs.proveWire schedule (fun _ => K.ofBits 19) [] coins
-  Whir.accepts (algebraMap K E) schedule (fun x u => ofK (opening.initial x u)) []
+  Whir.accepts (algebraMap K E) schedule (Whir.mapMasked ofK opening.initial) []
     ((Compiled.whirProjection schedule (fun _ => id)).path opening.transcript)
 
 /-- Compare all 64 physical bit-slice values and the six-map target against pinned Rust bytes. -/

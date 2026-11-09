@@ -34,37 +34,37 @@ theorem target_node {S Coins : Type} (family : Family S) (A : Coins → Proof fa
 termination_by position.rank
 decreasing_by exact Position.parent_rank_lt 0 (fun _ => false) _ _ _ hp
 
-/-- Materialize each honest leaf once while sharing that occurrence's public root and height. -/
+/-- Materialize each masked leaf while sharing the selected root and height. -/
 @[noinline, nospecialize] def targetImage {S Coins : Type} (family : Family S) (A : Coins → Proof family)
-    (predict : Commit.Digest → Op (List K) Commit.Digest) (slot : Nat) (c : Coins) : Array (List K) :=
+    (predict : Commit.Digest → Op (List K) Commit.Digest) (slot : Nat) (c : Coins) :
+    Array (Option (List K)) :=
   let tree := treeAt family A slot c
   let cap := (merkleAdversary family A slot c).1
+  let operations := fun v => predict (targetAt predict cap 0 (fun _ => false) v)
   Array.ofFn fun i : Fin (2 ^ tree.height) =>
-    opPayload [] (predict (targetAt predict cap 0 (fun _ => false) ⟨tree.height, i.val, .leaf⟩))
+    if checkPositionPath Commit.hashLeaf Commit.compress [] tree.height 0 (fun _ => false)
+        cap operations ⟨tree.height, i.val, .leaf⟩ then
+      some (opPayload [] (operations ⟨tree.height, i.val, .leaf⟩))
+    else none
 
-/-- Cached lookups retain exact out-of-range behavior of the original total extractor. -/
-def targetRead {S Coins : Type} (family : Family S) (A : Coins → Proof family)
-    (predict : Commit.Digest → Op (List K) Commit.Digest) (slot : Nat) (c : Coins)
-    (image : Array (List K)) (index : Nat) : List K :=
-  if h : index < image.size then image[index] else leaves family A (targetMap predict) c slot index
+/-- Read a materialized mask, hiding positions outside the selected tree. -/
+def targetRead (image : Array (Option (List K))) (index : Nat) : Option (List K) :=
+  image[index]?.getD none
 
-/-- Every materialized coordinate is the original indexed leaf prediction. -/
+/-- Every materialized coordinate preserves the original indexed path check and prediction. -/
 theorem targetRead_eq {S Coins : Type} (family : Family S) (A : Coins → Proof family)
     (predict : Commit.Digest → Op (List K) Commit.Digest) (slot : Nat) (c : Coins) :
-    targetRead family A predict slot c (targetImage family A predict slot c) =
-      leaves family A (targetMap predict) c slot := by
+    targetRead (targetImage family A predict slot c) = leaves family A (targetMap predict) c slot := by
   funext index
-  simp only [targetRead, targetImage, Array.size_ofFn]
-  split_ifs with bound
-  · simp only [Array.getElem_ofFn, leaves, targetMap, target_node]
-  · rfl
+  simp only [targetRead, targetImage, Array.getElem?_ofFn, leaves, targetMap, target_node]
+  split_ifs <;> rfl
 
 /-- All selected commitment images are shared across the original presentation's coordinate reads. -/
 @[macro_inline] def targetMessages {S Coins : Type} (family : Family S) (A : Coins → Proof family)
     (predict : Commit.Digest → Op (List K) Commit.Digest) (c : Coins) :=
   let count := (treeShapes (family.params (A c).1).schedule (family.params (A c).1).initialRowWords).length
   let images := Vector.ofFn fun slot : Fin count => targetImage family A predict slot.val c
-  let read := fun slot => if h : slot < count then targetRead family A predict slot c images[slot]
+  let read := fun slot => if h : slot < count then targetRead images[slot]
     else leaves family A (targetMap predict) c slot
   (presentation (family.params (A c).1)).messages (A c).2.1 read 0
 

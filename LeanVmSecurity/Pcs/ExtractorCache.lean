@@ -139,22 +139,26 @@ theorem foldMessageCached_eq {lanes vars : Nat}
     foldMessageCached f r = foldMessageOne f r := by
   simp only [foldMessageCached, restrictCached_eq, foldMessageOne]
 
-/-- Materialize a folded virtual word with the certified cubic-field kernel. -/
+/-- Materialize known folded columns with the certified cubic-field kernel while preserving the mask. -/
 @[macro_inline] def foldRowsCached {lanes columns : Nat}
-    (word : Word E (lanes + 1) columns) (r : E) : Word E lanes columns :=
+    (word : MaskedWord E (lanes + 1) columns) (r : E) : MaskedWord E lanes columns :=
   let image := Vector.ofFn fun x : Fin columns =>
-    Vector.ofFn fun i : Fin (2 ^ lanes) =>
-      sparseAdd (sparseMul (1 - r) (word x (Fin.cons false (mask lanes i))))
-        (sparseMul r (word x (Fin.cons true (mask lanes i))))
-  fun x u => image[x][(cubeEquiv lanes).symm u]
+    (word x).map fun column => Vector.ofFn fun i : Fin (2 ^ lanes) =>
+      sparseAdd (sparseMul (1 - r) (column (Fin.cons false (mask lanes i))))
+        (sparseMul r (column (Fin.cons true (mask lanes i))))
+  fun x => (image[x]).map fun column u => column[(cubeEquiv lanes).symm u]
 
-/-- Shared word folding preserves every column and row. -/
+/-- Shared word folding preserves every known column and every hidden column. -/
 theorem foldRowsCached_eq {lanes columns : Nat}
-    (word : Word E (lanes + 1) columns) (r : E) :
-    foldRowsCached word r = foldRowsOne word r := by
-  funext x u
+    (word : MaskedWord E (lanes + 1) columns) (r : E) :
+    foldRowsCached word r = foldMaskedRowsOne word r := by
+  funext x
   simp only [foldRowsCached, Fin.getElem_fin, Vector.getElem_ofFn,
-    ← cubeEquiv_apply, Fin.eta, Equiv.apply_symm_apply, sparseAdd_eq, sparseMul_eq, foldRowsOne]
+    Option.map_map, foldMaskedRowsOne]
+  congr 1
+  funext column u
+  simp only [Function.comp_apply, Vector.getElem_ofFn, ← cubeEquiv_apply,
+    Fin.eta, Equiv.apply_symm_apply, sparseAdd_eq, sparseMul_eq]
 
 /-- Boundary preimage selection with the same collision search and reflected validity. -/
 @[macro_inline] def boundaryLiftChecked {n m : Nat} (oldList : List (Table E m))
@@ -188,7 +192,7 @@ theorem foldMessageCached_fun_eq : @foldMessageCached = @Whir.foldMessageOne E _
   exact foldMessageCached_eq f r
 
 /-- The complete shared word-fold function equals the original fold. -/
-theorem foldRowsCached_fun_eq : @foldRowsCached = @Whir.foldRowsOne E _ := by
+theorem foldRowsCached_fun_eq : @foldRowsCached = @Whir.foldMaskedRowsOne E _ := by
   funext lanes columns word r
   exact foldRowsCached_eq word r
 
@@ -238,13 +242,13 @@ theorem foldLiftCached_eq {lanes vars : Nat} (candidates : List (Table E ((lanes
 /-- Fold extraction with shared virtual words, claim restrictions and validity checks. -/
 def foldExtractorCached
     {vars : ℕ} (enc : Encoding K vars) (nearby : (lanes : ℕ) →
-      Word E lanes (2 ^ (vars + enc.rate)) → Table E (lanes + vars) → Prop)
+      MaskedWord E lanes (2 ^ (vars + enc.rate)) → Table E (lanes + vars) → Prop)
     (decoders : (lanes : ℕ) → ListDecoder (E := E) enc lanes)
     {rest : Protocol}
-    (finish : (word : Word E 0 (2 ^ (vars + enc.rate))) →
+    (finish : (word : MaskedWord E 0 (2 ^ (vars + enc.rate))) →
       (claim : Claim E (0 + vars)) → (active : Bool) →
       RoundExtractor rest.tree (relationState (nearby 0) word [claim] active)) :
-    (lanes : ℕ) → (word : Word E lanes (2 ^ (vars + enc.rate))) →
+    (lanes : ℕ) → (word : MaskedWord E lanes (2 ^ (vars + enc.rate))) →
       (claim : Claim E (lanes + vars)) → (active : Bool) →
       RoundExtractor (scalarRounds E lanes rest).tree
         (relationState (nearby _) word [claim] active)
@@ -264,8 +268,8 @@ def foldExtractorCached
 /-- Final-level extraction with reflected retained-claim validation. -/
 def lastExtractorCached
     {tail : ℕ} (lanes queries : ℕ) (enc : Encoding K tail) (ι : K →+* E)
-    (nearby : Word E 0 (2 ^ (tail + enc.rate)) → Table E (0 + tail) → Prop)
-    (decoder : ListDecoder (E := E) enc 0) (word : Word E 0 (2 ^ (tail + enc.rate)))
+    (nearby : MaskedWord E 0 (2 ^ (tail + enc.rate)) → Table E (0 + tail) → Prop)
+    (decoder : ListDecoder (E := E) enc 0) (word : MaskedWord E 0 (2 ^ (tail + enc.rate)))
     (claim : Claim E (0 + tail)) (active : Bool) :
     RoundExtractor (transition E (.last lanes tail enc queries)).tree
       (relationState nearby word [claim] active) :=
@@ -277,20 +281,20 @@ def lastExtractorCached
       let claims : List (Claim E tail) :=
         ⟨castTable (Nat.zero_add tail) claim.weight, claim.value⟩ ::
           List.ofFn (fun q : Fin queries =>
-            ⟨queryWeightCached enc ι (xs q), word (xs q) Fin.elim0⟩)
-      ⟨plaintextState candidate claims active, (fun _ => PUnit.unit),
-        finalBatchExtractor candidate claims active⟩⟩
+            ⟨queryWeightCached enc ι (xs q), zeroFill word (xs q) Fin.elim0⟩)
+      ⟨plaintextState candidate claims (active && queriesKnown word xs), (fun _ => PUnit.unit),
+        finalBatchExtractor candidate claims (active && queriesKnown word xs)⟩⟩
 
 /-- Boundary extraction preserving the old-list and collision branches. -/
 def boundaryExtractorCached {tail : ℕ} (lanes queries : ℕ) (enc : Encoding K tail)
     (ι : K →+* E)
-    (nearby : Word E 0 (2 ^ (tail + enc.rate)) → Table E (0 + tail) → Prop)
+    (nearby : MaskedWord E 0 (2 ^ (tail + enc.rate)) → Table E (0 + tail) → Prop)
     (rest : Schedule K tail) (nextNearby : ProximityFamily K E)
     (decoder : ListDecoder (E := E) enc 0) (decoders : DecoderFamily (E := E) rest)
     (suffixExtractor : (word : oracleMessage E rest) → (claims : List (Claim E tail)) →
       (active : Bool) → RoundExtractor (opening E rest).tree
         (relationLevelState rest nextNearby word claims active))
-    (word : Word E 0 (2 ^ (tail + enc.rate))) (claim : Claim E (0 + tail))
+    (word : MaskedWord E 0 (2 ^ (tail + enc.rate))) (claim : Claim E (0 + tail))
     (active : Bool) :
     RoundExtractor (transition E (.more lanes enc queries rest)).tree
       (relationState nearby word [claim] active) :=
@@ -307,11 +311,11 @@ def boundaryExtractorCached {tail : ℕ} (lanes queries : ℕ) (enc : Encoding K
         ⟨separatedState, id, fun xs =>
           let residual : Claim E tail :=
             ⟨castTable (Nat.zero_add tail) claim.weight, claim.value⟩
-          let claims := nextClaimsCached enc ι residual z answer xs (fun x => word x Fin.elim0)
-          ⟨relationLevelState rest nextNearby nextWord claims active,
+          let claims := nextClaimsCached enc ι residual z answer xs (fun x => zeroFill word x Fin.elim0)
+          ⟨relationLevelState rest nextNearby nextWord claims (active && queriesKnown word xs),
             boundaryLiftChecked oldList
               (castTable (Nat.zero_add tail)) claim.Holds (claimCheck claim) (claimCheck_eq claim) newList z,
-            suffixExtractor nextWord claims active⟩⟩⟩⟩
+            suffixExtractor nextWord claims (active && queriesKnown word xs)⟩⟩⟩⟩
 
 /-- Complete schedule extraction with shared folding and reflected validity checks. -/
 def levelExtractorCached (ι : K →+* E) :

@@ -41,6 +41,46 @@ def stackLayout (prog : Program) (layout : Layout) (valid : layout.Valid) :
   packed_correct := packed_correct prog layout
   keccak_semantics := by simpa only [interpretShared_eq] using keccak_semantics prog layout
 
+/-- The certified stack layout shares the packed-piece offset across every candidate bit read. -/
+@[noinline, nospecialize] def stackLayoutPrepared (prog : Program) (layout : Layout) (valid : layout.Valid) :
+    Compose.StackLayout prog layout (stackVars prog layout) (packs layout) := by
+  let dimension := stackVars prog layout
+  let first := wordIndex prog layout .keccak ⟨0, Nat.two_pow_pos _⟩
+  let preparedBits : Whir.Table K (stackVars prog layout) → Keccak.Gkr.Witness (packs layout) :=
+    fun q row slot => wordBits (slotWordPrepared prog layout
+      ⟨first.val, fun i => q (Pcs.mask dimension ⟨i.val + first.val, by
+        simpa only [first, wordIndex, Nat.zero_add] using (wordIndex prog layout .keccak i).isLt⟩)⟩ row slot)
+  have bits_eq : preparedBits = bits prog layout := by
+    funext q row slot
+    exact congrArg wordBits (slotWordShared_eq prog layout q row slot)
+  refine {
+    interpret := interpretShared prog layout
+    ring := ring prog layout
+    bits := preparedBits
+    columnClaim := columnClaimFast prog layout
+    keccakHeight := keccak_height layout
+    fits := by simpa only [interpretShared_eq] using interpret_fits prog layout valid
+    column_correct := by
+      simpa only [interpretShared_eq, ← columnClaim_code] using column_correct prog layout valid
+    virtual_correct := by simpa only [interpretShared_eq, bits_eq] using virtual_correct prog layout
+    slices_correct := by simpa only [bits_eq] using slices_correct prog layout
+    packed_correct := by simpa only [bits_eq] using packed_correct prog layout
+    keccak_semantics := by simpa only [interpretShared_eq, bits_eq] using keccak_semantics prog layout }
+
+/-- Preparing the fixed physical origin preserves the complete certified stack layout. -/
+theorem stackLayoutPrepared_eq (prog : Program) (layout : Layout) (valid : layout.Valid) :
+    stackLayoutPrepared prog layout valid = stackLayout prog layout valid := by
+  unfold stackLayoutPrepared stackLayout
+  dsimp only
+  congr 1
+  funext q row slot
+  exact congrArg wordBits (slotWordShared_eq prog layout q row slot)
+
+/-- Concrete extraction prepares its physical bit-reader metadata once per public layout. -/
+@[csimp] theorem stackLayout_code : stackLayout = stackLayoutPrepared := by
+  funext prog layout valid
+  exact (stackLayoutPrepared_eq prog layout valid).symm
+
 /-- Both schedule interfaces read the same initial inverse-rate exponent. -/
 theorem initialRate_scheduleRate : {vars : ℕ} → (schedule : Whir.Schedule K vars) →
     Compose.initialRate schedule = scheduleRate schedule

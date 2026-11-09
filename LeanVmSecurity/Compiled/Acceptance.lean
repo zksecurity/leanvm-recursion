@@ -26,16 +26,16 @@ noncomputable section
 /-- Authentication transfers acceptance to any complete leaf images agreeing at the sampled columns. -/
 theorem authenticated_acceptance_of_leafAgreement {prog : Semantics.Program} {input : Semantics.PublicInput}
     {M p : ℕ} (params : Compose.Parameters prog input M p) (proof : Proof params)
-    (leafImage : ℕ → ℕ → List K) (accepted : openingAccept params proof)
+    (leafImage : ℕ → ℕ → Option (List K)) (accepted : openingAccept params proof)
     (agreement : LeafAgreement (fun _ tree => tree.openedLeaves)
       (fun index _ => leafImage index) 0 (trees params proof)) :
     Compose.Accepts params ((presentation params).originalPath
       (StandardBcs.extractedPath (coin params) proof.2.1
         ((presentation params).messages proof.2.1 leafImage 0))) := by
   let openings := proof.2.2
-  let first : ℕ → TreeOpening → ℕ → List K := fun _ tree => tree.openedLeaves
+  let first : ℕ → TreeOpening → ℕ → Option (List K) := fun _ tree => tree.openedLeaves
   let leaves := leafImage
-  let second : ℕ → TreeOpening → ℕ → List K := fun index _ => leaves index
+  let second : ℕ → TreeOpening → ℕ → Option (List K) := fun index _ => leaves index
   let rootTree : TreeOpening := ⟨proof.2.1.2.1, (baseLayout params.schedule params.initialRowWords).height,
     (baseLayout params.schedule params.initialRowWords).rowWords, (baseLayout params.schedule params.initialRowWords).leafWords, openingAt openings 0⟩
   obtain ⟨outer, whir, tree_eq, parsed⟩ :=
@@ -65,11 +65,13 @@ theorem authenticated_acceptance_of_leafAgreement {prog : Semantics.Program} {in
         proof.2.1.2.2 openings first 1)).2 at queryLists
   rw [tree_eq, parsed] at queryLists
   have whir_eq := whir_accepts_congr params.schedule whir openings first second 1
-    (fun column row => (algebraMap K E) ((baseLayout params.schedule params.initialRowWords).decode (first 0 rootTree) column row))
-    (fun column row => (algebraMap K E) ((baseLayout params.schedule params.initialRowWords).decode (second 0 rootTree) column row))
+    (Whir.mapMasked (algebraMap K E) ((baseLayout params.schedule params.initialRowWords).decode (first 0 rootTree)))
+    (Whir.mapMasked (algebraMap K E) ((baseLayout params.schedule params.initialRowWords).decode (second 0 rootTree)))
     (out.claims params.stack input) rootTree.opening.queries queryLists
-    (fun column member row => congrArg (algebraMap K E)
-      (baseLayout_congr params.schedule params.initialRowWords _ _ column (fullAgreement.1 column.val member) row))
+    (fun column member => by
+      unfold Whir.mapMasked
+      rw [baseLayout_congr params.schedule params.initialRowWords _ _ column
+        (fullAgreement.1 column.val member)])
     fullAgreement.2
   have acceptedOriginal := accepted.1
   change Compose.Accepts params ((presentation params).originalPath
@@ -80,7 +82,7 @@ theorem authenticated_acceptance_of_leafAgreement {prog : Semantics.Program} {in
   erw [parsed first] at acceptedOriginal
   change Compose.publicAccepted params.stack out.1.1.1.2 out.1.2 ∧
     Whir.accepts (algebraMap K E) params.schedule
-      (fun column row => (algebraMap K E) ((baseLayout params.schedule params.initialRowWords).decode (first 0 rootTree) column row))
+      (Whir.mapMasked (algebraMap K E) ((baseLayout params.schedule params.initialRowWords).decode (first 0 rootTree)))
       (out.claims params.stack input)
       ((whirPresentation params.schedule).reconstruct whir openings first 1) = true at acceptedOriginal
   change Compose.Accepts params ((presentation params).originalPath

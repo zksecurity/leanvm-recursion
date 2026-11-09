@@ -17,8 +17,8 @@ open LeanVmSecurity.Field BF64 Bus Interaction Interaction.Oracle CompStark.Pcs
 def successorWord {vars rate : Nat} (schedule : BoundarySchedule vars rate)
     (encoded : BF64.Packed.Buffer (2^(vars+rate)*(3*16))) :
     Whir.oracleMessage E (schedule.full 4) := by
-  cases schedule <;> exact fun x u =>
-    AdditiveNTT.Packed.extensionLaneView encoded (LeanVmSecurity.Pcs.cubeIndex 4 u) x
+  cases schedule <;> exact Whir.fullWord (fun x u =>
+    AdditiveNTT.Packed.extensionLaneView encoded (LeanVmSecurity.Pcs.cubeIndex 4 u) x)
 
 /-- Every successful native successor commitment carries the complete protocol oracle. -/
 theorem successorWord_refines {vars rate : Nat} (schedule : BoundarySchedule vars rate)
@@ -31,7 +31,7 @@ theorem successorWord_refines {vars rate : Nat} (schedule : BoundarySchedule var
   obtain ⟨hd, encoded, tree, same, _, word, _⟩ := commitExtension_refines vars rate table level result
   refine ⟨encoded, ?_, ?_⟩
   · rw [same]
-  · cases schedule <;> exact word
+  · cases schedule <;> exact congrArg Whir.fullWord word
 
 /-- Reconstruct the actual terminal plaintext and closing rounds at an indexed boundary. -/
 def terminalPath (vars rate count lanes : Nat) (bounds : 2 ≤ vars ∧ vars ≤ 5)
@@ -123,7 +123,7 @@ theorem successorWord_exact {vars rate : Nat} (schedule : BoundarySchedule vars 
       (arrayTable (4+vars) table) := by
   obtain ⟨hd, encoded', tree', same, _, word, _⟩ := commitExtension_refines vars rate table _ result
   cases same
-  cases schedule <;> exact word
+  cases schedule <;> exact congrArg Whir.fullWord word
 
 /-- Every complete native boundary run is the honest production strategy at its own actual verifier coins. -/
 theorem BoundaryRun.refines {vars rate : Nat} {schedule : BoundarySchedule vars rate}

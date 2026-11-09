@@ -507,17 +507,62 @@ def steps (p : Nat) : List WireStep :=
   roundSteps 6 1 .outputSlot ++ [.message 1] ++
   roundSteps 4 1 .inputLow ++ roundSteps 6 1 .inputSlot ++ [.message 64]
 
-/-- Interaction tree for the public message schedule. -/
-def wireTree (E : Type) : List WireStep → Interaction.Oracle.TypeTree
+/-- Decorated public protocol for the coefficient-message schedule. -/
+def wireProtocol (E : Type) (steps : List WireStep) : Interaction.Oracle.Protocol :=
+  List.rec Interaction.Oracle.Protocol.done (fun step _ suffix => match step with
+    | .message n => Interaction.Oracle.Protocol.public .sender (Fin n → E) fun _ => suffix
+    | .challenge _ => Interaction.Oracle.Protocol.public .receiver E fun _ => suffix) steps
+
+/-- Construct each GKR continuation when its public move is read. -/
+def wireProtocolLazy (E : Type) : List WireStep → Interaction.Oracle.Protocol
   | [] => .done
-  | .message n :: rest => .public (Fin n → E) fun _ => wireTree E rest
-  | .challenge _ :: rest => .public E fun _ => wireTree E rest
+  | .message n :: rest => .public .sender (Fin n → E) fun _ => wireProtocolLazy E rest
+  | .challenge _ :: rest => .public .receiver E fun _ => wireProtocolLazy E rest
+
+/-- Lazy construction preserves the decorated coefficient-message protocol. -/
+@[csimp] theorem wireProtocol_code : wireProtocol = wireProtocolLazy := by
+  funext E steps
+  induction steps with
+  | nil => rfl
+  | cons step rest ih => cases step <;> simp only [wireProtocol, wireProtocolLazy, ← ih]
+
+/-- Interaction tree for the public message schedule. -/
+def wireTree (E : Type) (steps : List WireStep) : Interaction.Oracle.TypeTree :=
+  (wireProtocol E steps).tree
+
+/-- Construct the public interaction tree without its erased protocol decorations. -/
+def wireTreeLazy (E : Type) : List WireStep → Interaction.Oracle.TypeTree
+  | [] => .done
+  | .message n :: rest => .public (Fin n → E) fun _ => wireTreeLazy E rest
+  | .challenge _ :: rest => .public E fun _ => wireTreeLazy E rest
+
+/-- Direct interaction-tree construction preserves the decorated protocol's tree. -/
+@[csimp] theorem wireTree_code : wireTree = wireTreeLazy := by
+  funext E steps
+  induction steps with
+  | nil => rfl
+  | cons step rest ih =>
+    cases step <;> simp only [wireTree, wireProtocol, wireTreeLazy,
+      Interaction.Oracle.Protocol.public, ← ih]
 
 /-- Sender and receiver roles for every public move. -/
-def wireRoles (E : Type) : (s : List WireStep) → (wireTree E s).RoleDecoration
+def wireRoles (E : Type) (steps : List WireStep) : (wireTree E steps).RoleDecoration :=
+  (wireProtocol E steps).roles
+
+/-- Read public roles without constructing the decorated protocol's tree. -/
+def wireRolesLazy (E : Type) : (s : List WireStep) → (wireTree E s).RoleDecoration
   | [] => PUnit.unit
-  | .message _ :: rest => ⟨.sender, fun _ => wireRoles E rest⟩
-  | .challenge _ :: rest => ⟨.receiver, fun _ => wireRoles E rest⟩
+  | .message _ :: rest => ⟨.sender, fun _ => wireRolesLazy E rest⟩
+  | .challenge _ :: rest => ⟨.receiver, fun _ => wireRolesLazy E rest⟩
+
+/-- Direct role construction preserves the public protocol decoration. -/
+@[csimp] theorem wireRoles_code : wireRoles = wireRolesLazy := by
+  funext E steps
+  induction steps with
+  | nil => rfl
+  | cons step rest ih =>
+    cases step <;> simp only [wireRoles, wireProtocol, wireRolesLazy,
+      Interaction.Oracle.Protocol.public, ← ih] <;> rfl
 
 /-- The public GKR reduction runs after the enclosing PCS fixes the witness table. -/
 def protocol (E : Type) (p : Nat) : Interaction.Oracle.TypeTree := wireTree E (steps p)

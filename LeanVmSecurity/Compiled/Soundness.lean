@@ -60,16 +60,16 @@ theorem closing_witness (count : ℕ) (candidate : Whir.Table E count)
 
 /-- Folding reaches a singleton suffix without inspecting its proximity predicate. -/
 theorem fold_witness {vars : ℕ} (encoding : Whir.Encoding K vars)
-    (nearby : (lanes : ℕ) → Whir.Word E lanes (2 ^ (vars + encoding.rate)) →
+    (nearby : (lanes : ℕ) → Whir.MaskedWord E lanes (2 ^ (vars + encoding.rate)) →
       Whir.Table E (lanes + vars) → Prop)
     (decoders : (lanes : ℕ) → Whir.ListDecoder (E := E) encoding lanes)
     {rest : Protocol}
-    (finish : (word : Whir.Word E 0 (2 ^ (vars + encoding.rate))) →
+    (finish : (word : Whir.MaskedWord E 0 (2 ^ (vars + encoding.rate))) →
       (claim : Whir.Claim E (0 + vars)) → (active : Bool) →
       RoundExtractor rest.tree (Whir.relationState (nearby 0) word [claim] active))
     (singleton : ∀ word claim active (path : rest.tree.ExecutionPath),
       ((finish word claim active).terminalState path).Witness = PUnit)
-    (lanes : ℕ) (word : Whir.Word E lanes (2 ^ (vars + encoding.rate)))
+    (lanes : ℕ) (word : Whir.MaskedWord E lanes (2 ^ (vars + encoding.rate)))
     (claim : Whir.Claim E (lanes + vars)) (active : Bool)
     (path : (Whir.scalarRounds E lanes rest).tree.ExecutionPath) :
     ((Whir.foldExtractor encoding nearby decoders finish lanes word claim active).terminalState
@@ -280,17 +280,25 @@ theorem transfer {prog : Semantics.Program} {input : Semantics.PublicInput} {M p
   exact (terminal_holds_iff params _ _).mpr
     (acceptance_transfer params A X c accepted.2.1 agreement)
 
-/-- The maximum rank is the authored ordered challenge table's length, including grouped
-bus fingerprints, OOD vectors and column-query vectors as one move each. -/
-noncomputable def count {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
+/-- The executable rank count includes grouped bus fingerprints, OOD vectors and column-query vectors as one move each. -/
+def count {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
     (params : Compose.Parameters prog input M p) : ℕ :=
-  (Compose.errorTable prog params.layout p params.schedule params.security Compose.openingClaimBound).length
+  outerRankCount prog params.layout p + whirRankCount params.schedule
+
+/-- Executable ranks enumerate exactly the authored analytical error rows. -/
+theorem count_eq_errorTable_length {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
+    (params : Compose.Parameters prog input M p) :
+    count params = (Compose.errorTable prog params.layout p params.schedule params.security Compose.openingClaimBound).length := by
+  rw [count, outerRankCount_eq _ _ _ (Compose.initialListBound params.schedule params.security),
+    whirRankCount_eq params.schedule params.security Compose.openingClaimBound 0,
+    Compose.errorTable, List.length_append]
 
 /-- Every normalized compiled path has at most the authored number of challenge moves. -/
 theorem challenge_bound {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
     (params : Compose.Parameters prog input M p) :
     StandardBcs.ChallengeBound (Com := Commit.Digest) (fun _ : PUnit => coin params) (count params) := by
   intro statement path
+  rw [count_eq_errorTable_length]
   exact (Presentation.Counted.keys (presentation params) (presentation_counted params) path).le
 
 /-- Reuse the fixed physical/proximity setup at any public input. -/

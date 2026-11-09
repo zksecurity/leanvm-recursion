@@ -37,6 +37,56 @@ def extractor {W : Type} (q₀ : W) : {tree : Oracle.TypeTree} →
   | .public _ _, p => fun m ↦ ⟨state q₀ (input (p.2 m)), id, extractor q₀ (p.2 m)⟩
   | .oracle _ _, p => fun m ↦ ⟨state q₀ (input (p.2 m)), id, extractor q₀ (p.2 m)⟩
 
+/-- Identity extraction computes only the public tree while retaining erased predicate indices. -/
+def extractorErased {W : Type} (q : W) : {tree : Oracle.TypeTree} →
+    (p : Erased (Labels W tree)) → RoundExtractor tree (state q (input p.out))
+  | .done, _ => PUnit.unit
+  | .public _ _, p => fun m =>
+      ⟨state q (input (p.out.2 m)), id, by simpa only [Erased.out_mk] using extractorErased q (Erased.mk (p.out.2 m))⟩
+  | .oracle _ _, p => fun m =>
+      ⟨state q (input (p.out.2 m)), id, by simpa only [Erased.out_mk] using extractorErased q (Erased.mk (p.out.2 m))⟩
+
+/-- The executable identity extractor erases its predicate-only labels. -/
+def extractorPrepared {W : Type} (q : W) {tree : Oracle.TypeTree} (p : Labels W tree) :
+    RoundExtractor tree (state q (input p)) := by
+  simpa only [Erased.out_mk] using extractorErased q (Erased.mk p)
+
+/-- Erasing authored labels preserves the complete dependent identity extractor. -/
+theorem extractorErased_heq {W : Type} (q : W) {tree : Oracle.TypeTree}
+    (e : Erased (Labels W tree)) (p : Labels W tree) (h : e.out = p) :
+    HEq (extractorErased q e) (extractor q p) := by
+  induction tree with
+  | done => rfl
+  | «public» M next ih =>
+      subst p
+      apply heq_of_eq
+      funext m
+      simp only [extractorErased, extractor]
+      congr 2
+      apply eq_of_heq
+      exact (cast_heq _ _).trans (ih m _ _ (Erased.out_mk _))
+  | «oracle» M next ih =>
+      subst p
+      apply heq_of_eq
+      funext m
+      simp only [extractorErased, extractor]
+      congr 2
+      apply eq_of_heq
+      exact (cast_heq _ _).trans (ih _ _ (Erased.out_mk _))
+
+/-- Runtime identity extraction agrees with the authored predicate-indexed extractor. -/
+theorem extractorPrepared_eq {W : Type} (q : W) {tree : Oracle.TypeTree} (p : Labels W tree) :
+    extractor q p = extractorPrepared q p := by
+  symm
+  unfold extractorPrepared
+  apply eq_of_heq
+  exact (cast_heq _ _).trans (extractorErased_heq q _ p (Erased.out_mk p))
+
+/-- The compiler erases retained predicate labels through an exact function equality. -/
+@[csimp] theorem extractor_code : @extractor = @extractorPrepared := by
+  funext W q tree p
+  exact extractorPrepared_eq q p
+
 /-- Equality binding turns the existential public-challenge event into one fixed witness's false-to-true transition. -/
 theorem public_badChallenge_iff {W M : Type} (q₀ : W) (p : W → Prop)
     {next : M → Oracle.TypeTree} (out : (m : M) → Labels W (next m)) (m : M) :

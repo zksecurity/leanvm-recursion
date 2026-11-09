@@ -52,11 +52,12 @@ theorem initialLeaf_getD (width : ℕ) (live : List K) (fits : live.length ≤ w
 /-- The initial layout decodes restored production rows as forward live values followed by zeros. -/
 theorem baseLayout_decode_restored {n : ℕ} (schedule : Whir.Schedule K n) (liveRows : ℕ)
     (live : ℕ → List K) (length : ∀ column, (live column).length = liveRows)
-    (fits : liveRows ≤ 2 ^ schedule.lanes) (column : Fin schedule.columns)
-    (row : Whir.Cube schedule.lanes) :
+    (fits : liveRows ≤ 2 ^ schedule.lanes) (column : Fin schedule.columns) :
     (baseLayout schedule liveRows).decode
-      (fun c => Commit.restoreLeaf (2 ^ schedule.lanes) (live c).reverse) column row =
-      (live column.val).getD (cubeIndex row) 0 := by
+      (fun c => some (Commit.restoreLeaf (2 ^ schedule.lanes) (live c).reverse)) column =
+      some (fun row => (live column.val).getD (cubeIndex row) 0) := by
+  apply congrArg some
+  funext row
   change (Commit.restoreLeaf _ _).getD _ 0 = _
   rw [restoreLeaf_reverse]
   exact initialLeaf_getD _ _ ((length column.val) ▸ fits) ⟨cubeIndex row, cubeIndex_lt row⟩

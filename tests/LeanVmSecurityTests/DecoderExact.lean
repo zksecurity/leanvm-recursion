@@ -27,13 +27,13 @@ def run : IO Unit := do
     (candidateAgreementCount (RingHom.id K) 3 1 2 (by decide) baseGsContext word recovered == 16)
   require "finite scalar parameters"
     (CompPoly.GuruswamiSudan.finiteGSParamSelector.choose 8 16 1).isSome
-  let exact := (checkedBaseDecoder 3 1 2 (by decide) 15).decode word
+  let exact := (checkedBaseDecoder 3 1 2 (by decide) 15).decode (Whir.fullWord word)
   require "exact singleton" (exact.length == 1)
   let corrupted := fun x row => if x.val == 0 then word x row + 1 else word x row
   let damaged := recoveredTable 3 2 (recoverCodeword 3 1 2 (by decide) corrupted)
   require "corruption fails exact recognition"
     (candidateAgreementCount (RingHom.id K) 3 1 2 (by decide) baseGsContext corrupted damaged != 16)
-  let decoded := (checkedBaseDecoder 3 1 2 (by decide) 15).decode corrupted
+  let decoded := (checkedBaseDecoder 3 1 2 (by decide) 15).decode (Whir.fullWord corrupted)
   let [restored] := decoded | throw (IO.userError "exact decoder: corrupted word singleton")
   require "general decoder restores the original"
     (List.ofFn (fun i : Fin 32 => restored (mask 5 i)) == List.ofFn (fun i : Fin 32 => original (mask 5 i)))

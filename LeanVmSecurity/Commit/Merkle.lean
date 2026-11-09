@@ -5,7 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import LeanVmSecurity.Commit.Bytes
-public import VCVio.CryptoFoundations.MerkleTree.Mixed.Knowledge
+public import VCVio.CryptoFoundations.MerkleTree.Mixed.Masked
 
 /-! Binary Keccak trees and the checked pruned opening path in
 `crates/verifier/src/merkle.rs` at the pinned leanMultisig revision. Shared children
@@ -882,48 +882,42 @@ def mixedAdversary {Coins : Type} (height rowWords leafWords : ℕ) (A : Adversa
     | none => []
     | some (_, paths) => paths.map Path.toMixed)
 
-/-- Accepted wire disagreement with the named top-down extracted leaf image.
-This is the commitment-side `Disagree` event for StandardBcs; terminal witness transfer
-also needs the consuming PCS relation to interpret the extracted leaf bytes. -/
-noncomputable def Disagree {Coins : Type} (height rowWords leafWords : ℕ) (A : Adversary Coins)
-    (X : ExtractorMap Coins (List K) Digest) (c : Coins) : Prop :=
-  let B := mixedAdversary height rowWords leafWords A
-  accepts height rowWords leafWords (A c).2.1 (A c).2.2 (A c).1 = true ∧
-    ∃ o ∈ (B c).2, o.payload ≠
-      extractedLeaves hashLeaf compress [] height 0 (fun _ ↦ false) B X c o.index
+/-- The total natural-index view of the VCVio leaf mask hides out-of-range columns. -/
+def maskedLeaves {Coins : Type} (height rowWords leafWords : ℕ) (A : Adversary Coins)
+    (X : ExtractorMap Coins (List K) Digest) (c : Coins) (i : ℕ) : Option (List K) :=
+  if bound : i < 2 ^ height then
+    extractedMask hashLeaf compress [] height 0 (fun _ => false)
+      (mixedAdversary height rowWords leafWords A) X c ⟨i, bound⟩
+  else none
 
-/-- Wire disagreement retains a verifying mixed-tree opening with an extracted leaf mismatch. -/
-theorem disagreement_implies_opening {Coins : Type}
-    (height rowWords leafWords : ℕ) (A : Adversary Coins)
-    (X : ExtractorMap Coins (List K) Digest) (c : Coins)
-    (disagree : Disagree height rowWords leafWords A X c) :
-    ∃ o ∈ (mixedAdversary height rowWords leafWords A c).2,
-      o.Verifies hashLeaf compress height 0 (fun _ ↦ false)
-        (mixedAdversary height rowWords leafWords A c).1 ∧
-      o.Disagrees height 0
-        (extractedLeaves hashLeaf compress [] height 0 (fun _ ↦ false)
-          (mixedAdversary height rowWords leafWords A) X c)
-        (extractedInjections hashLeaf compress [] height 0 (fun _ ↦ false)
-          (mixedAdversary height rowWords leafWords A) X c) := by
-  obtain ⟨accepted, o, mem, mismatch⟩ := disagree
-  have verification : ∀ o ∈ (mixedAdversary height rowWords leafWords A c).2,
-      o.Verifies hashLeaf compress height 0 (fun _ ↦ false)
+/-- Every expanded opening in an accepted wire batch verifies against its transmitted root. -/
+theorem accepted_mixed_verifies {Coins : Type} (height rowWords leafWords : ℕ)
+    (A : Adversary Coins) (c : Coins)
+    (accepted : accepts height rowWords leafWords (A c).2.1 (A c).2.2 (A c).1 = true) :
+    ∀ o ∈ (mixedAdversary height rowWords leafWords A c).2,
+      o.Verifies hashLeaf compress height 0 (fun _ => false)
         (mixedAdversary height rowWords leafWords A c).1 := by
-    rcases output : A c with ⟨commitment, queries, batch⟩
-    cases expanded : expand height rowWords leafWords queries batch with
-    | none => simp [accepts, output, expanded] at accepted
-    | some pair =>
-        obtain ⟨digest, paths⟩ := pair
-        have same : digest = commitment := by
-          simpa only [accepts, output, expanded, beq_iff_eq] using accepted
-        subst digest
-        intro opening member
-        have member : opening ∈ paths.map Path.toMixed := by
-          simpa only [mixedAdversary, output, expanded] using member
-        obtain ⟨p, hp, rfl⟩ := List.mem_map.mp member
-        simpa only [mixedAdversary, output] using (accepted_openings_verify height rowWords leafWords queries batch commitment paths
-          expanded).2 p hp
-  exact ⟨o, mem, verification o mem, Or.inl mismatch⟩
+  rcases output : A c with ⟨commitment, queries, batch⟩
+  cases expanded : expand height rowWords leafWords queries batch with
+  | none => simp [accepts, output, expanded] at accepted
+  | some pair =>
+      obtain ⟨digest, paths⟩ := pair
+      have same : digest = commitment := by
+        simpa only [accepts, output, expanded, beq_iff_eq] using accepted
+      subst digest
+      intro opening member
+      have member : opening ∈ paths.map Path.toMixed := by
+        simpa only [mixedAdversary, output, expanded] using member
+      obtain ⟨p, hp, rfl⟩ := List.mem_map.mp member
+      simpa only [mixedAdversary, output] using (accepted_openings_verify height rowWords leafWords queries batch commitment paths
+        expanded).2 p hp
+
+/-- An accepted wire batch disagrees when a supplied leaf is hidden or has a different revealed payload. -/
+def Disagree {Coins : Type} (height rowWords leafWords : ℕ) (A : Adversary Coins)
+    (X : ExtractorMap Coins (List K) Digest) (c : Coins) : Prop :=
+  accepts height rowWords leafWords (A c).2.1 (A c).2.2 (A c).1 = true ∧
+    ∃ o ∈ (mixedAdversary height rowWords leafWords A c).2,
+      maskedLeaves height rowWords leafWords A X c o.index ≠ some o.payload
 
 /-- Wire disagreement exposes a same-coins node failure at a concrete Merkle position. -/
 theorem disagreement_implies_nodeBad {Coins : Type}
@@ -936,10 +930,12 @@ theorem disagreement_implies_nodeBad {Coins : Type}
           (mixedAdversary height rowWords leafWords A) X v)
         (X (derivedAdversary hashLeaf compress [] height 0 (fun _ ↦ false)
           (mixedAdversary height rowWords leafWords A) X v)) c := by
-  obtain ⟨o, mem, verified, mismatch⟩ :=
-    disagreement_implies_opening height rowWords leafWords A X c disagree
-  exact MixedMerkleTree.Knowledge.disagreement_implies_nodeBad hashLeaf compress [] height 0
-    (fun _ ↦ false) (mixedAdversary height rowWords leafWords A) X c o mem verified mismatch
+  obtain ⟨accepted, o, member, mismatch⟩ := disagree
+  have verified := accepted_mixed_verifies height rowWords leafWords A c accepted o member
+  have index := verified.2.2.1
+  simp only [maskedLeaves, dite_eq_left index] at mismatch
+  exact opening_mask_disagree_implies_nodeBad hashLeaf compress [] height 0
+    (fun _ => false) (mixedAdversary height rowWords leafWords A) X c o member verified mismatch
 
 /-- One Merkle game uses the adversary once and adds extraction across its positions. -/
 theorem disagreement_bound_union {Coins : Type} [SampleableType Coins]
@@ -953,9 +949,7 @@ theorem disagreement_bound_union {Coins : Type} [SampleableType Coins]
               (mixedAdversary height rowWords leafWords A) X v)
             (X (derivedAdversary hashLeaf compress [] height 0 (fun _ ↦ false)
               (mixedAdversary height rowWords leafWords A) X v)) c] := by
-  exact (prEvent_mono _ _ _ (disagreement_implies_opening height rowWords leafWords A X)).trans
-    (MixedMerkleTree.Knowledge.knowledge_bound_union hashLeaf compress [] height 0
-      (fun _ ↦ false) (mixedAdversary height rowWords leafWords A) X)
+  exact prEvent_mono _ _ _ (disagreement_implies_nodeBad height rowWords leafWords A X)
 
 /-- Keccak-specialized disagreement bound, conditional on the same-coins node extractor assignment.
 No collision-resistance or concrete-Keccak knowledge assumption is silently discharged. -/

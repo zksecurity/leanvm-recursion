@@ -6,6 +6,7 @@ module
 
 public import LeanVmSecurityTests.PcsTransport
 public import LeanVmSecurityTests.DecoderExact
+public import LeanVmSecurityTests.Pcs
 
 /-! Native PCS regression entry point. -/
 
@@ -16,3 +17,4 @@ def main : IO Unit := do
   LeanVmSecurityTests.ProverPcs.check
   LeanVmSecurityTests.PcsTransport.check
   LeanVmSecurityTests.DecoderExact.run
+  LeanVmSecurityTests.Pcs.checkPacked
