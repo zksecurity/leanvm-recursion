@@ -1,0 +1,115 @@
+{
+  "head": "a211edeba474d448926d1c527aab011d44d80ac8",
+  "rust_revision": "9d8bce818aa7c7e18e67026e522a9b1539d0a57d",
+  "compstark_source_commit": "2b79a57235d429f8e1c6bccf83d1f48902644636",
+  "comppoly_source_commit": "5f494a0ffa3913ee41fd1ed2535351c2e1f38d3f",
+  "scope": "SET plus Fibonacci, one worker; inclusive Callgrind Ir over marked production Basis and lane intervals; initialization and differential replay excluded",
+  "shared_sources": {
+    "CompStark/Pcs/Accumulated.lean": "458daeecbd811280648f165a64948b304778be341cebec121cbb11586c3404a4",
+    "CompStark/Pcs/Basis.lean": "84bf3a35c4db13a0e708a1a55fe32633e679c63163ebaf9c7c67234913c0cd64",
+    "CompStark/Pcs/BasisColumn.lean": "5b0fd8b190833ff4b65a763460022d8d9f489d0096d80d38c4d23f72dc34edc1",
+    "CompStark/Pcs/BasisColumnPrepared.lean": "5e17d8f76984e10494f63d11dd2050db3c75ce372ff845c202f0a0cd2597231b",
+    "CompStark/Pcs/BasisWindow.lean": "fb4e8a41fc287e71cfc016918133d7bc1bd031035dcc6e211b625ca68bce9a8a",
+    "CompStark/Pcs/BitFold.lean": "50c2ecc5c69f3bfa6dba2e2068bdf43e0edb90dcb4bf4bf211c254629a1e5c1d",
+    "CompStark/Pcs/ByteFoldRows.lean": "35d0fb6f1222dce19983201566fc06da3b10b2cb3f3b618e4f384a9511aa3026",
+    "CompStark/Pcs/ChallengeFold.lean": "e8f437762ed1759f313f7f8651b6ea88f0930f201ed65d00b43c1a565c1de3a8",
+    "CompStark/Pcs/CompactInduction.lean": "4da95ae9c85a68548d310e0508fa9188cb03aa8302fde450362c86b49190d733",
+    "CompStark/Pcs/CoordinateMap.lean": "3ea6f8c9cdc7d9644a3be0b36bfdad34a13eacfa7449becb0698cbef49bf72fb",
+    "CompStark/Pcs/DenseInduction.lean": "2bfed9cfb70115fdecaa4d3531de5204be6c6eb698d28d9db1ee9860ff07ad65",
+    "CompStark/Pcs/DirectSums.lean": "57824558f57bd49d9a988a4a831e66f8bd2a7f8b99a71922a4af61c16a097ff0",
+    "CompStark/Pcs/Encoding.lean": "8eb035228af79419d1d435eed0cf593be339da3583ff301127c7e11a7656115e",
+    "CompStark/Pcs/FusedPairs.lean": "3984b3577f495e0cef01d024ddf269864cba6cf4ae2fddcf0eea49454b99287e",
+    "CompStark/Pcs/FusedRound.lean": "caad3c904de7751aa1a82201d52e21cbb18e3d5bb3123aea8d61248798a1387f",
+    "CompStark/Pcs/FusedTensor.lean": "ab0495c820f815bf1e04f947b8f1d32988c5c6365980af3911b57cb1ff11b738",
+    "CompStark/Pcs/HonestRound.lean": "9aeac378de623432da14b1744dfef29de266d74240ceec32d27661b74d7eb4ee",
+    "CompStark/Pcs/HonestWhir.lean": "d46935a38edc5c6d49f6a5f7417950d235b84552c14f2adaec1815dce02e4540",
+    "CompStark/Pcs/Induction.lean": "1413b4b4a8990a4b125100bcc5d4f0d5a6618c9c1f847c271bbec24ca2f6039a",
+    "CompStark/Pcs/InductionDot.lean": "e9f8ee229ad2f21e214ea2969fb3e9dd041eab262805040c2b6a16311adf1405",
+    "CompStark/Pcs/MixedDot.lean": "13120e8687d3bc594653d8db845bdbf4687e6cb809689b1488e6b6e8793d467a",
+    "CompStark/Pcs/NativeBasis.lean": "442d8c9c5956c53e540ec1ddc0b6ffe9d9e34789a7c55cdddbddbedd23c1e820",
+    "CompStark/Pcs/NativeRound.lean": "64d3dc420c1c27b2aa31f5e9d91c21ebfa77da7f40435f8fccb719c2e76defdf",
+    "CompStark/Pcs/PackedInductionDot.lean": "13c886b501d35bb63612503442bf11c8e4d1531f2bda3b6f3208c903ff88bb10",
+    "CompStark/Pcs/Projected.lean": "fb931e238d5a814ecf284752045ec40f9eb59037067472e2115d4cd6c299ec42",
+    "CompStark/Pcs/RingSwitch.lean": "f49db3c565988706d0f77a5e7076802e39069fcb2872dfd233e895f9e6985634",
+    "CompStark/Pcs/SparseInduction.lean": "acc8506e330fcbaa55b13dfef00b51d578d997a184f37a4b44d8ea74e69ed379",
+    "CompStark/Pcs/SparseStrip.lean": "2f0210e6ec04d789a7fdbf6129df208652cf276cb4705d18055a31fce867a39d",
+    "CompStark/Pcs/Tensor.lean": "75346006123ee95f81991b8d434d8f267c9a7a8e9781680af4acbf49019c798c",
+    "CompStark/Pcs/TensorProjection.lean": "6c392a1c75212eaddbe89045688c8f773b3a3268c7bb2d50c1cd9b5677350703",
+    "CompStark/Pcs/TensorProjectionActive.lean": "37aa8b94754a05d9a318370eb688042e6bc2c341ecf5ff685f1c358709ab225f",
+    "CompStark/Pcs/TensorProjectionPacked.lean": "79957b61fbdeeeaced4d96b93477a1419dd5d0c5bfbf584c881ff696244f1a1e",
+    "CompStark/Pcs/TiledInduction.lean": "6e1626c4f747f323fef02f935439fc7332c98f5b0433a4a8f4731d985c26ba58",
+    "CompStark/Pcs/TwiddleRow.lean": "361c456851af018884a1a752fd1630274334ee09883dbff8cf64189fea2a036b",
+    "CompStark/Pcs/WindowBitFold.lean": "9e7560a57ebf375b41e3d1068672d87c8c6a3aa3dbbadc61b8d8e15e8f7c4c7a",
+    "CompStark/Pcs/WindowScatter.lean": "33f57f3e11db4cb51c3c7a58f7c0ae04145032a8544af9095563836e142014e8"
+  },
+  "binaries": {
+    "lean": "c85dda7b3cd44e81ef19ac9560b5c50faa124641ac22b40024e2cdae877c3c82",
+    "rust": "afa442b1f7a66e24ae6df826e7f58b183958612671eedb7aec0389991ac707df"
+  },
+  "functions": {
+    "lean": {
+      "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_prepareOpeningBasisTensor": 2526423160,
+      "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_combineOpeningBasisTensor": 2440850356,
+      "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_pointBasisWindow": 85467058,
+      "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_openingBasisCellsPrepared": 77492126,
+      "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_factoredLaneRoundsShared": 593766622,
+      "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_basisLaneChallenges": 201128181,
+      "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_finishOpeningTensor": 372534034,
+      "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_foldMatrix": 63229584,
+      "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_round": 91226240,
+      "lp_CompStark_CompStark_Pcs_projectTensorPointWindow": 1789490433,
+      "lp_CompStark_CompStark_Pcs_tensorWindowMatrixPacked": 699593207,
+      "lp_CompStark_CompStark_Pcs_prepareTensorLift": 165128256
+    },
+    "rust": {
+      "<pcs::stack_open::basis::Terms>::project::{closure#0}": 170468458,
+      "<primitives::bit_fold::BitFold>::new": 2651767,
+      "pcs::stack_open::basis::extend_table": 6212365,
+      "pcs::whir::fold_blocks": 2545407,
+      "pcs::whir::round_msg_blocks": 2158016,
+      "pcs::whir::fold_all_lanes::<<pcs::stack_open::basis::Terms>::blocks::{closure#2}>::{closure#0}::{closure#0}": 20264148
+    }
+  },
+  "symbols": {
+    "lean": {
+      "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_prepareOpeningBasisTensor": "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_prepareOpeningBasisTensor",
+      "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_combineOpeningBasisTensor": "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_combineOpeningBasisTensor___redArg",
+      "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_pointBasisWindow": "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_pointBasisWindow",
+      "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_openingBasisCellsPrepared": "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_openingBasisCellsPrepared",
+      "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_factoredLaneRoundsShared": "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_factoredLaneRoundsShared___redArg",
+      "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_basisLaneChallenges": "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_basisLaneChallenges",
+      "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_finishOpeningTensor": "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_finishOpeningTensor___redArg",
+      "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_foldMatrix": "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_foldMatrix",
+      "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_round": "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_round",
+      "lp_CompStark_CompStark_Pcs_projectTensorPointWindow": "lp_CompStark_CompStark_Pcs_projectTensorPointWindow___redArg",
+      "lp_CompStark_CompStark_Pcs_tensorWindowMatrixPacked": "lp_CompStark_CompStark_Pcs_tensorWindowMatrixPacked___redArg",
+      "lp_CompStark_CompStark_Pcs_prepareTensorLift": "lp_CompStark_CompStark_Pcs_prepareTensorLift"
+    },
+    "rust": {
+      "<pcs::stack_open::basis::Terms>::project::{closure#0}": "<pcs::stack_open::basis::Terms>::project::{closure#0}",
+      "<primitives::bit_fold::BitFold>::new": "<primitives::bit_fold::BitFold>::new",
+      "pcs::stack_open::basis::extend_table": "pcs::stack_open::basis::extend_table",
+      "pcs::whir::fold_blocks": "pcs::whir::fold_blocks",
+      "pcs::whir::round_msg_blocks": "pcs::whir::round_msg_blocks",
+      "pcs::whir::fold_all_lanes::<<pcs::stack_open::basis::Terms>::blocks::{closure#2}>::{closure#0}::{closure#0}": "pcs::whir::fold_all_lanes::<<pcs::stack_open::basis::Terms>::blocks::{closure#2}>::{closure#0}::{closure#0}"
+    }
+  },
+  "outputs": {
+    "lean": "set: factored Basis and all six lane rounds match dense production; terms=333 shared_point_windows=87\nset: native proof accepted by certified byte verifier\nset: complete proof bytes identical to Rust (203128 bytes)\nset: native witness \u2192 commitment \u2192 bus \u2192 tables \u2192 Keccak GKR \u2192 PCS match Rust; commit_ns=2941439102 downstream_ns=114699843429\nphase=all phase_ns=0\nfibonacci: factored Basis and all six lane rounds match dense production; terms=333 shared_point_windows=80\nfibonacci: native proof accepted by certified byte verifier\nfibonacci: complete proof bytes identical to Rust (208712 bytes)\nfibonacci: native witness \u2192 commitment \u2192 bus \u2192 tables \u2192 Keccak GKR \u2192 PCS match Rust; commit_ns=2913252313 downstream_ns=69247637153\nphase=all phase_ns=0\n",
+    "rust": "set: complete Rust proof accepted; scalars=1886 merkle_phases=3\nphase_ns=0\nfibonacci: complete Rust proof accepted; scalars=1889 merkle_phases=3\nphase_ns=0\n"
+  },
+  "sources": {
+    "LeanVmSecurity/Prover/PcsBasis.lean": "2c4722a286741f6dfa194dedfe7765de88e8cfb674bdc9a67b67e9de54a15217",
+    "LeanVmSecurity/Prover/PcsBasisDeferred.lean": "5465cad6a6782d1bbe2b13898120bfd8b61f1f9ba8bf701aad4951ca3385b8fb",
+    "LeanVmSecurity/Prover/PcsBasisFactors.lean": "74250f3aae0a7d815a49d3df6a501ffb503dddc0a50959ee1197e8827f73f90a",
+    "LeanVmSecurity/Prover/PcsBasisLanes.lean": "8433121b30d1fe7c2587a4d11fe078d92e5e08bb05bbd5513338b19b68418c8d",
+    "LeanVmSecurity/Prover/PcsBasisOpen.lean": "d96574b51a88310e8126b19f64e692553168963aee91575044b1ea48b9a48630",
+    "LeanVmSecurity/Prover/PcsBasisPoint.lean": "98e726dff4b20f2f737d83e2552a8a962f30e2b64bed7badc56682b024582d96",
+    "LeanVmSecurity/Prover/PcsBasisReady.lean": "eebead113dc203831df6a074569c1123bd62474beb85356f1652288093d38a2d",
+    "LeanVmSecurity/Prover/PcsBasisTensor.lean": "2dbe50d7eace098446940eb9c0c8f836dd6275e38b32d13b08e94c572e36c267",
+    "LeanVmSecurity/Prover/PcsBasisWordLanes.lean": "0965ae3e20581f88c1d7b84bc8b53423b4f1213d743d75d0d732c62536d6d2e5"
+  },
+  "implementation_revision": "b4facfb9dcbfb0f8c723201dcb2bea5ffadd9fb8",
+  "pinned_compstark_revision": "9803313c9974a1a7f06728c8e4dae53fa45c16a0",
+  "provenance_note": "Measurements used the working sources on the recorded base revision. The recorded production and shared PCS source hashes match the committed implementation; only immutable dependency location and report metadata were finalized afterwards."
+}

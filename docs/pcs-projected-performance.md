@@ -49,7 +49,7 @@ The production opener factors point columns at the low ten-bit boundary, shares 
 
 `combineOpeningBasisTensor_eq` proves complete Basis equality, including every coefficient, projection, witness entry and lift. `factoredLaneRoundsLift_code` identifies the deferred lane result with the reference execution; shared materialization and reconstruction have compiler equality theorems. Compiled tests compare complete projected and dense lane results, all transcript state, every proof byte, and certified verifier acceptance on SET and Fibonacci. The axiom audit checks the imported kernels and production adapter.
 
-The scalar paired layout and deferred reduction reduce arithmetic and repeated witness movement while retaining pure Lean multiplication. Native Rust remains the denominator for the phase target. The diagnostic software Rust build does not change that target. Ring low/high fold fusion and fused reconstruction/message evaluation remain separate opportunities; these measurements do not claim instruction parity or the completion of the 5× target.
+The scalar paired layout and deferred reduction reduce arithmetic and repeated witness movement while retaining pure Lean multiplication. Native Rust remains the denominator for the phase target. The diagnostic software Rust build does not change that target. The fused survivor measurements below quantify joint reconstruction and residual-message evaluation; these measurements do not claim instruction parity or the completion of the 5× target.
 
 ## Native function and phase results
 
@@ -72,3 +72,32 @@ Weight reconstruction excludes survivor-witness contraction, which costs 446.477
 | fibonacci | lanes | 1,623.205 | 670.624 | 12.307 | 54.49× |
 
 The gate ratchets Basis and lanes independently. Both phases improve against the recorded baseline; both remain above 5× native Rust. Wall times are discarded because the host is loaded.
+
+
+## Scalar accumulation and fused survivors
+
+CompPoly `5f494a0` supplies the scalar deferred extension dot: 64.61 instructions/product versus native Rust 36.70, or 1.76×, compared with 385.41 instructions/product in the CLMUL baseline. The [kernel records](https://github.com/mitschabaude-bot/CompPoly/blob/5f494a0/docs/bench-bf64-clmul.md#scalar-deferred-dot-accumulation) retain differential checks, five alternating A/B rounds with matching digests and no suspect rows, and generated-C inspection of scalar accumulators and machine offsets. Both dependency pins select this commit.
+
+The final tensor plan retains nonzero pattern indices per high block. Its fused finisher reconstructs point/ring weights, contracts the original base witness and authors the adjacent residual message in one traversal. The message retains twelve unreduced scalar words and reduces only at the boundary. `materializeTensorPairs` receives the physical stride as a computed argument, so no exponentiation occurs in the witness product loop. The complete equality proofs cover both survivor vectors, every weight and both message coefficients. No extern is added.
+
+The [before function records](pcs-fused-functions-before.json) freeze `a211ede` with CompPoly `50601b6` and CompStark `2b79a572`. The [after function records](pcs-fused-functions-after.json) include binary hashes, source hashes and verified complete-proof output for both fixtures. Before counts normalize the duplicate dense/production replay; after instrumentation covers only the acknowledged production Basis and lane intervals, excluding initialization and the differential replay. Counts sum SET and Fibonacci and are inclusive Callgrind instruction references.
+
+| Work | Lean function | Native Rust function | Lean before M Ir | Lean fused M Ir | Native Rust M Ir | Fused / Rust |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| Projection matrix | `projectTensorPointWindow` | `Terms::project` | 3,251.276 | 1,789.490 | 170.468 | 10.50× |
+| Lane folds | `foldMatrix` | `fold_blocks` | 61.579 | 63.230 | 2.545 | 24.84× |
+| Survivors, weights and residual message | `finishOpeningTensor` | `fold_all_lanes` | 724.858 | 372.534 | 20.264 | 18.38× |
+| Standalone lane messages | `round` | `round_msg_blocks` | 103.817 | 91.226 | 2.158 | 42.27× |
+
+The before survivor/weight entry adds `materializeLanesShared` and `liftTensorPointBinaryScatter`; it excludes the residual message. The fused entry includes that message and plan preparation. `prepareTensorLift` accounts for 165.128 M Ir inside the fused entry. The standalone-message entry includes the residual message before fusion and excludes it afterwards; Rust's `round_msg_blocks` excludes that residual message in both columns. Inclusive rows overlap. Lane folds retain their scalar layout and remain about 25× Rust.
+
+The [complete production phase records](pcs-fused-phases.json) give the following three-run hardware instruction medians against full native Rust. Each run checks complete proof-byte identity and certified Lean verifier acceptance. Counts are millions of user instructions.
+
+| Fixture | Phase | Lean before M | Lean fused M | Native Rust M | Fused / Rust |
+| --- | --- | ---: | ---: | ---: | ---: |
+| set | basis | 1,856.877 | 1,212.586 | 88.816 | 13.65× |
+| set | lanes | 465.954 | 296.422 | 12.511 | 23.69× |
+| fibonacci | basis | 2,157.363 | 1,311.100 | 88.671 | 14.79× |
+| fibonacci | lanes | 467.650 | 297.449 | 12.311 | 24.16× |
+
+[The full report](pcs-fused-performance.md) includes every production phase and the per-kernel Lean/native-Rust table. The phase target remains 5× native Rust; the scalar deferred dot meets its separate 2× target.
