@@ -472,23 +472,47 @@ theorem maskedCandidateAgreementCount_eq [Fintype S] [Algebra (ZMod 2) S]
       decide_eq_true_eq, ← column_eq_iff_numeric]
   · rfl
 
+/-- Materialize encoded columns from the certified row encoder. -/
+def candidateColumns (phi : K →+* S) (vars rate lanes : ℕ) (h : vars + rate ≤ 64)
+    (ctx : GsScalarDecoder S) (candidate : Whir.Table S (lanes + vars)) :
+    Vector (Whir.Cube lanes → S) (2 ^ (vars + rate)) :=
+  if fast : vars + rate < 64 then
+    let rows := ctx.encodeRows phi vars rate lanes fast candidate
+    Vector.ofFn fun x row => rows[((cubeEquiv lanes).symm row).val].getD x.val 0
+  else Vector.ofFn ((encoding vars rate h).interleave phi candidate)
+
+omit [DecidableEq S] in
+/-- Materialized candidate columns agree with the exact interleaved encoding. -/
+theorem candidateColumns_eq [Fintype S] [Algebra (ZMod 2) S]
+    (phi : K →+* S) (vars rate lanes : ℕ) (h : vars + rate ≤ 64)
+    (ctx : GsScalarDecoder S) (candidate : Whir.Table S (lanes + vars))
+    (x : Fin (2 ^ (vars + rate))) :
+    (candidateColumns phi vars rate lanes h ctx candidate)[x.val] =
+      (encoding vars rate h).interleave phi candidate x := by
+  unfold candidateColumns
+  split_ifs with fast
+  · funext row
+    simp only [Vector.getElem_ofFn, ctx.encodeRows_correct,
+      ← cubeEquiv_apply, Equiv.apply_symm_apply, Whir.Encoding.interleave]
+  · simp only [Vector.getElem_ofFn]
+
 /-- Zero-fill candidate generation with a materialized masked agreement filter. -/
 def maskedListDecoder (phi : K →+* S) (vars rate lanes : ℕ) (h : vars + rate ≤ 64)
     (ctx : GsScalarDecoder S) (cutoff : ℕ)
     (decode : Whir.Word S lanes (2 ^ (vars + rate)) → List (Whir.Table S (lanes + vars))) :
     Whir.ListDecoder (E := S) (encoding vars rate h) lanes where
+  encodeColumns := candidateColumns phi vars rate lanes h ctx
   decode word := (decode (Whir.zeroFill word)).filter fun candidate =>
     decide (cutoff ≤ maskedCandidateAgreementCount phi vars rate lanes h ctx word candidate)
 
 /-- The executable masked filter is precisely the generic zero-fill decoder. -/
-theorem maskedListDecoder_eq [Fintype S] [Algebra (ZMod 2) S]
+theorem maskedListDecoder_decode_eq [Fintype S] [Algebra (ZMod 2) S]
     (phi : K →+* S) (vars rate lanes : ℕ) (h : vars + rate ≤ 64)
     (ctx : GsScalarDecoder S) (cutoff : ℕ)
     (decode : Whir.Word S lanes (2 ^ (vars + rate)) → List (Whir.Table S (lanes + vars))) :
-    maskedListDecoder phi vars rate lanes h ctx cutoff decode =
-      Whir.ListDecoder.ofZeroFill phi cutoff decode := by
+    (maskedListDecoder phi vars rate lanes h ctx cutoff decode).decode =
+      (Whir.ListDecoder.ofZeroFill phi cutoff decode).decode := by
   unfold maskedListDecoder Whir.ListDecoder.ofZeroFill
-  congr 1
   funext word
   simp only [maskedCandidateAgreementCount_eq]
 
@@ -510,7 +534,8 @@ theorem gsListDecoder_correct [Fintype S] [Algebra (ZMod 2) S]
     (gsListDecoder phi vars rate lanes h ctx cutoff).Correct phi
       (Whir.radius (encoding vars rate h) sec) (Whir.listBound (encoding vars rate h) sec) := by
   classical
-  rw [gsListDecoder, maskedListDecoder_eq]
+  change (maskedListDecoder phi vars rate lanes h ctx cutoff
+    (gsDecode phi vars rate lanes h ctx cutoff)).Correct phi _ _
   have membership (word : Whir.Word S lanes (2 ^ (vars + rate))) (f : Whir.Table S (lanes + vars)) :
       f ∈ gsDecode phi vars rate lanes h ctx cutoff word ↔
         Whir.Close (Whir.radius (encoding vars rate h) sec) (Whir.fullWord word)
@@ -520,14 +545,14 @@ theorem gsListDecoder_correct [Fintype S] [Algebra (ZMod 2) S]
       (cutoff_iff_close phi vars rate lanes h cutoff _ correct word f)
   have reference := Whir.nearbyDecoder_correct (encoding vars rate h) phi
     (encodingContract phi vars rate h valid.2.1) sec valid lanes
-  refine ⟨fun word => (gsDecode_nodup phi vars rate lanes h ctx cutoff _).filter _, ?_, ?_⟩
+  refine ⟨fun word => (gsDecode_nodup phi vars rate lanes h ctx cutoff _).filter _, ?_, ?_, ?_⟩
   · intro word f
     have bound : (Whir.agreement word ((encoding vars rate h).interleave phi f)).card ≤
         2 ^ (vars + rate) := (Finset.card_filter_le _ _).trans_eq (Fintype.card_fin _)
     have close : cutoff ≤ (Whir.agreement word ((encoding vars rate h).interleave phi f)).card ↔
         Whir.Close (Whir.radius (encoding vars rate h) sec) word
           ((encoding vars rate h).interleave phi f) := correct _ bound
-    simp only [Whir.ListDecoder.ofZeroFill, List.mem_filter, decide_eq_true_eq,
+    simp only [maskedListDecoder_decode_eq, Whir.ListDecoder.ofZeroFill, List.mem_filter, decide_eq_true_eq,
       membership, close]
     exact ⟨fun hf => hf.2, fun hf => ⟨hf.zeroFill, hf⟩⟩
   · intro word
@@ -538,8 +563,10 @@ theorem gsListDecoder_correct [Fintype S] [Algebra (ZMod 2) S]
         (gsDecode_nodup phi vars rate lanes h ctx cutoff _) (reference.nodup _)).mpr
       intro f
       exact (membership _ f).trans (reference.mem_iff _ f).symm
+    rw [maskedListDecoder_decode_eq]
     exact (Nat.cast_le.mpr (List.length_filter_le _ _)).trans
       ((Nat.cast_le.mpr perm.length_eq.le).trans (reference.length_le _))
+  · exact candidateColumns_eq phi vars rate lanes h ctx
 
 /-- Unconditional scalar GS coverage at the initial production parameters. -/
 theorem gsRowCoverage_initial [Fintype S] [Algebra (ZMod 2) S]

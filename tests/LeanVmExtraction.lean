@@ -176,8 +176,9 @@ def runWith {prog : Program} {input : PublicInput} {M p : Nat}
     for batch in [:(Compiled.count params + 15) / 16] do
       let mut jobs := #[]
       for offset in [:16] do
-        let rank := 16 * batch + offset
-        if rank < Compiled.count params then
+        let position := 16 * batch + offset
+        if position < Compiled.count params then
+          let rank := Compiled.count params - 1 - position
           jobs := jobs.push (← IO.asTask (checkRank rank) .dedicated)
       for job in jobs do
         IO.println (← IO.ofExcept job.get)
