@@ -6,7 +6,9 @@ module
 
 public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.Source
 public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.Validator
+public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.CompilerPinned
 public import LeanVmSecurity.Recursion.Guest.Translation.Program
+public meta import LeanVmSecurity.Recursion.Guest.Translation.Dsl.CompilerPinned
 public meta import LeanVmSecurity.Recursion.Guest.Translation.Dsl.Source
 public meta import LeanVmSecurity.Recursion.Guest.Translation.Program
 
@@ -54,6 +56,7 @@ def diagnostics : Bool :=
   match Translation.Pinned.parsed, ranges with
   | some code, some rows => code.size == 488806 && rows.length == 992 &&
       source.funcs.length == 120 && source.arrays.length == 85 &&
+      CompilerPinned.diagnostics code &&
       partition code.size 0 rows &&
       (rows.filter (fun row => jumpCount code row > 0)).length == 991 &&
       (rows.filter (fun row => jumpCount code row == 0)).all

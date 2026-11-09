@@ -423,6 +423,7 @@ def main():
                 with gzip.GzipFile(filename='', mode='wb', fileobj=compressed, mtime=0) as encoded:
                     shutil.copyfileobj(raw, encoded)
         write_export(source, metadata, (directory / 'bytecode.bin').read_bytes())
+        subprocess.run([sys.executable, ROOT / 'tests/rust/consume-guest-certificate.py'], check=True)
     assert not subprocess.check_output(['git', '-C', source, 'status', '--porcelain'])
     print('Exported full program, source/compiled inventories and call graphs; both bytecode comparisons passed.')
 
