@@ -390,3 +390,5 @@ Annotation transports and projection and normalization maps carry their extracto
 The shared Keccak rider captures the interpreted output rows once for its lane view. A zero discrepancy table certifies every masked multilinear restriction directly; the finite mixed-grid decision handles the remaining tables. Packed-linear interpolation materializes nonzero equality weights once per table and reuses them across all 1,600 positions. Prefix claims retain their scalar data and use the certified sparse transpose.
 
 Ring-switch decisions materialize each candidate's sixty-four slice errors in a vector before checking Frobenius moments. `RingSwitch.cacheFamily_eq` proves that the shared values equal the original family, so every moment checks the same bad event without repeating multilinear slice evaluations.
+
+`Instance.ringDirect` reads packed Keccak bits directly at their aligned physical coordinates. `packedCell_eq`, `ringDirect_eq` and `ring_code` certify equality with the vector-based layout, keeping complete stack and packed-vector construction outside individual bit lookups.
