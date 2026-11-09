@@ -112,3 +112,9 @@ Each entry below is an acknowledged elapsed interval in milliseconds from a comp
 | fibonacci | rust | Extensions | 15.44 | 49.88 | 5.71 | 8.86 | 1.74× |
 
 The host's one-minute load ranged from 85.5 to 110.8. These elapsed intervals include severe descheduling and allocator/scheduler interference; the apparent speedups are not reliable parallel-scaling estimates. More loaded-host repetitions cannot establish quiet-host throughput, so collection retains one complete configuration pass. The NTT is serial and Merkle subtrees are parallel. A quiet-host run is still required to establish useful end-to-end thread scaling. Instruction counts, exact proof identity and the certified verifier result remain the reliable observations here.
+
+## Validation
+
+At leanvm `baf9641`, CompPoly `08a61676` and CompStark `6b29d072`, `lake test` passes, including the global axiom audit, native witness/PCS/bus/table/Keccak/guest-reader regressions, exact complete SET/Fibonacci proofs, certified byte-verifier acceptance and all 48 instruction-gate entries. All 16 engine/fixture/worker configurations in the retained phase records pass their full proof checks.
+
+CompPoly's complete build, test suite, style/import/docs checks and `axiomsweep --check` pass; its sweep checks 14,355 declarations in 546 modules with zero `sorry` or nonstandard-axiom taint. Its five-round A/B screen reports `faster` with zero `SUSPECT` flags. CompStark's test suite and 113-entry pre-push instruction gate pass. Every Lake and Lean invocation runs inside a systemd scope capped at 12 GiB.
