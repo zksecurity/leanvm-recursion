@@ -6,6 +6,7 @@ module
 
 public import LeanVmSecurity.Keccak.Gkr.ResidualPhases
 public import LeanVmSecurity.Keccak.Gkr.StateImages
+public import LeanVmSecurity.Keccak.Gkr.Tensor
 public import LeanVmSecurity.Compose.MaskedMle
 
 /-! Shared candidate state images and sparse scalar residual evaluations. -/
@@ -17,6 +18,33 @@ set_option maxHeartbeats 1000000
 @[expose] public section
 namespace LeanVmSecurity.Keccak.Gkr
 open LeanVmSecurity.Field LeanVmSecurity.Protocol
+
+/-- Retain a claim's finite scalar data before repeated residual evaluations. -/
+@[noinline, nospecialize] def cacheClaim {R : Type} {p : Nat} (claim : Claim R p) : Claim R p :=
+  let mu := Vector.ofFn claim.mu
+  let point := Vector.ofFn claim.point
+  let weights := Vector.ofFn claim.weights
+  { value := claim.value
+    mu := fun i => mu[i.val]
+    point := fun i => point[i.val]
+    weights := fun i => weights[i.val] }
+
+/-- Materializing a claim preserves all of its fields exactly. -/
+theorem cacheClaim_eq {R : Type} {p : Nat} (claim : Claim R p) : cacheClaim claim = claim := by
+  cases claim
+  simp only [cacheClaim, Vector.getElem_ofFn]
+
+/-- Select a prefix's claim and retain its sparse-transposed weights once. -/
+@[noinline, nospecialize] def claimAtCached {R : Type} [CommRing R] [CharP R 2] {p : Nat}
+    (x : R) (output : Fin (2 ^ (p + 4)) → Fin 25 → R) (t : Transcript R p)
+    (d : Fin 13) : Claim R p :=
+  cacheClaim (if h : d.val = 0 then firstClaim x output t
+    else nextClaim (t.layers ⟨d.val - 1, by omega⟩))
+
+/-- Cached prefix claims compute the exact authored claim at every layer. -/
+@[csimp] theorem claimAt_code : @claimAt = @claimAtCached := by
+  funext R ring characteristic p x output t d
+  simp only [claimAtCached, cacheClaim_eq, claimAt]
 
 /-- Boolean scalar multiplication reads zero and unit bits directly. -/
 def bitScale (value : E) (bit : ZMod 2) : E := if bit = 0 then 0 else value
