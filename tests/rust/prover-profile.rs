@@ -39,7 +39,10 @@ impl Subscriber for Counters {
         let id = state.next;
         let name = attributes.metadata().name();
         let phase = if name == "PCS open" { "pcs" }
-        else if !state.inside_pcs { "" }
+        else if !state.inside_pcs { match name {
+            "Commit" => "initial-commit", "Prove bus" => "bus",
+            "Prove constraints" => "tables", "Keccak reduction" => "keccak", _ => "",
+        }}
         else { match name {
             "Ring switch" => "ring", "Basis" => "basis", "Commit" => "commit",
             "Open" => "open", "Induce" => "induce", "Introduce" => "introduce",
@@ -57,7 +60,9 @@ impl Subscriber for Counters {
         let mut state = self.state.lock().unwrap();
         let phase = state.spans[&id.into_u64()].clone();
         if phase == "pcs" { state.inside_pcs = true; }
-        if phase == self.selected {
+        if self.selected == "all" && !phase.is_empty() {
+            self.mark(&format!("begin {phase}"));
+        } else if phase == self.selected {
             self.mark("enable");
             state.started = Some(Instant::now());
         }
@@ -65,7 +70,9 @@ impl Subscriber for Counters {
     fn exit(&self, id: &span::Id) {
         let mut state = self.state.lock().unwrap();
         let phase = state.spans[&id.into_u64()].clone();
-        if phase == self.selected {
+        if self.selected == "all" && !phase.is_empty() {
+            self.mark(&format!("end {phase}"));
+        } else if phase == self.selected {
             state.elapsed += state.started.take().unwrap().elapsed().as_nanos();
             self.mark("disable");
         }

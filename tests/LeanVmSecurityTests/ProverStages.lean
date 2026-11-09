@@ -17,8 +17,23 @@ namespace LeanVmSecurityTests.ProverStages
 open LeanVmSecurity LeanVmSecurity.Field LeanVmSecurity.Prover
 open Bus
 
+/-- Compare deferred lane contractions with repeated exact folds for base and extension inputs. -/
+def checkLaneMaterialization : IO Unit := do
+  for vars in [0, 1, 3] do
+    for count in [0, 1, 6] do
+      let challenges : Vector Scalar count := Vector.ofFn fun i =>
+        ⟨⟨(i.val+7).toUInt64⟩, ⟨(i.val+11).toUInt64⟩, ⟨(i.val+17).toUInt64⟩⟩
+      for extension in [false, true] do
+        let table := Array.ofFn fun i : Fin (2^count*2^vars) =>
+          if extension then (⟨⟨(i.val+1).toUInt64⟩, ⟨(i.val+3).toUInt64⟩, ⟨(i.val+5).toUInt64⟩⟩ : Scalar)
+          else base ⟨((i.val+1)*0x9e3779b97f4a7c15).toUInt64⟩
+        let reference := challenges.toArray.foldl (fun acc r => PcsNative.foldMatrix (2^vars) acc r) table
+        unless PcsNative.materializeLanes vars count table challenges == reference do
+          throw (IO.userError "deferred lane materialization differs from repeated folds")
+
 /-- Generate the commitment prefix and bus/table proof from one native witness and writer. -/
 def checkM (name : String) (mark : String → Bool → IO Unit) : IO Unit := do
+  checkLaneMaterialization
   let directory := s!"tests/fixtures/witness/{name}"
   let bytecode ← IO.FS.readBinFile s!"{directory}/bytecode.bin"
   let some prog := Commit.decodeProgram bytecode | throw (IO.userError "invalid fixture bytecode")
@@ -45,9 +60,9 @@ def checkM (name : String) (mark : String → Bool → IO Unit) : IO Unit := do
   mark "bus" true
   let (bus, writer) ← IO.ofExcept (prove prog input writer)
   mark "bus" false
-  mark "constraints" true
+  mark "tables" true
   let (tables, writer) ← IO.ofExcept (proveTables prog input bus writer)
-  mark "constraints" false
+  mark "tables" false
   let expected ← ProverBus.readScalars s!"tests/fixtures/bus/{name}/stream.bin"
   unless decide (writer.stream.extract 10 writer.stream.size = expected) do
     throw (IO.userError "assembled bus/table stream mismatch")
@@ -63,8 +78,10 @@ def checkM (name : String) (mark : String → Bool → IO Unit) : IO Unit := do
   let sliced := Keccak.buildWitness nLog qkeccak
   let gkrWriter : Keccak.Writer :=
     ⟨PcsTransport.duplexState writer.state, writer.stream, writer.challenges⟩
+  mark "keccak" true
   let reduction := Keccak.proveFused gkrWriter sliced qkeccak
     (tables.point.extract 0 nLog) ((tables.values[5]).extract 39 64)
+  mark "keccak" false
   let full ← ProverBus.readScalars s!"tests/fixtures/prover/{name}/stream.bin"
   unless decide (reduction.writer.stream = full.extract 0 reduction.writer.stream.size) do
     for i in [:reduction.writer.stream.size] do
@@ -87,7 +104,9 @@ def checkM (name : String) (mark : String → Bool → IO Unit) : IO Unit := do
       projected.2.2.state.pending = dense.2.2.state.pending) do
     throw (IO.userError "projected production Basis differs from dense lane rounds")
   IO.println s!"{name}: factored Basis and all six lane rounds match dense production; terms={basis.terms} shared_point_windows={(CompStark.Pcs.projectionWindows basis.columns).length}"
+  mark "pcs" true
   let result ← IO.ofExcept (← (PcsNative.openM mark log initial stack points ringPoint offset reduction.writer).run)
+  mark "pcs" false
   for i in [:result.writer.stream.size] do
     unless equal result.writer.stream[i]! full[i]! do
       let boundary := result.boundaries.find? fun x => i < x.2

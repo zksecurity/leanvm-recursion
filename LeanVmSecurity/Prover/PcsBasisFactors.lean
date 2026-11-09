@@ -137,7 +137,7 @@ theorem combineOpeningBasis_point_coefficient (t : Fin count) (l : Whir.Cube 6) 
       (combineOpeningBasis vars stack windows pointLanes ringWindow ringHigh prepared).coefficients
       (Fin.castAdd 192 t) l =
       prepared.scales[t.val+1]!.toField * arrayTable 6 pointLanes[t] l := by
-  simp only [combineOpeningBasis]
+  simp only [combineOpeningBasis, openingBasisCells]
   have cell := laneMatrix_initial_cells (count+192) (openingBasisCell pointLanes ringHigh prepared) (Fin.castAdd 192 t) l
   rw [cell]
   simp only [openingBasisCell, Fin.addCases_left, mul_toField, arrayTable]
@@ -150,7 +150,7 @@ theorem combineOpeningBasis_ring_coefficient (bit : Fin 192) (l : Whir.Cube 6) :
       prepared.scales[0]!.toField *
         (applyCoordinates prepared.coordinates (mul (coordinateBasis bit)
           ringHigh[(LeanVmSecurity.Pcs.cubeIndex 6 l).val]!)).toField := by
-  simp only [combineOpeningBasis]
+  simp only [combineOpeningBasis, openingBasisCells]
   have cell := laneMatrix_initial_cells (count+192) (openingBasisCell pointLanes ringHigh prepared) (Fin.natAdd count bit) l
   rw [cell]
   simp only [openingBasisCell, Fin.addCases_right, mul_toField]

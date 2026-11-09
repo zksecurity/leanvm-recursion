@@ -102,3 +102,13 @@ The [byte reconstruction measurements](pcs-byte-reconstruction.json) contain one
 | Fibonacci | 2,179.940 | 1,623.186 | 12.307 | 25.54% |
 
 The resulting Lean/Rust instruction ratios are 127.99× and 131.89×. The performance gate retains these two improved lane medians and preserves the unrelated baselines. Complete byte identity, certified verifier acceptance, and the lane refinement are checked independently of the instruction comparison.
+
+## Complete-prover phase counters
+
+`python3 scripts/profile-clmul.py FROZEN_LEAN_BINARY OUTPUT.json` compares a frozen software Lean executable, the current `proverStages` executable and the native Rust reference in `.lake/prover-reference`. Build the Rust reference with `python3 tests/rust/generate-prover.py` and build Lean under `systemd-run --user --scope -p MemoryMax=12G -- lake build proverStages` before measuring. Keep `revision` and `lake-manifest.json` beside the frozen executable. The driver records source and binary hashes, both dependency manifests and the pinned Rust revision and flags.
+
+The driver runs three alternating repetitions of complete SET and Fibonacci proofs for all three implementations on CPU 5 with one worker, holding `/tmp/compstark-bench.lock`. Every run must produce the pinned complete proof bytes. User instruction and cycle counters remain enabled throughout each process. Acknowledged `begin PHASE` and `end PHASE` messages delimit initial commitment, bus, tables, Keccak GKR and the complete PCS opening with its child phases. Repeated labels accumulate only their outermost interval, so nested PCS marks are counted once. PCS includes its children; parent and child rows must not be added together. Lean-only OOD and grinding rows remain separate from Rust phases. Elapsed boundary time includes scheduling and acknowledgment delays and is diagnostic on a loaded host.
+
+The instruction gate retains separate bus, table-sumcheck and Keccak GKR entries for both complete prover fixtures, alongside its commitment and PCS child phases. These sibling phase marks are independent intervals, so the gate does not add nested PCS totals.
+
+The [complete CLMUL phase comparison](prover-clmul.md) records three alternating runs of frozen software Lean, the merged projected CLMUL prover and full native Rust for SET and Fibonacci. It includes separate comparisons with the projected main baseline, all named proof phases, exact dependency manifests and byte-identity output. The 48-entry instruction gate retains the merged CLMUL medians.

@@ -4,18 +4,18 @@ open Lake DSL
 
 package LeanVmSecurity where
   version := v!"0.1.0"
+  moreLeancArgs := #["-march=native"]
   testDriver := "testLocal"
   moreLeanArgs := #["-DwarningAsError=true"]
-  moreLeancArgs := #["-march=native"]
 
 require CompStark from git "https://github.com/zksecurity/CompStark.git" @
-  "2b79a57235d429f8e1c6bccf83d1f48902644636"
+  "9803313c9974a1a7f06728c8e4dae53fa45c16a0"
 require Arklib from git "https://github.com/mitschabaude-bot/ArkLib.git" @
   "ba43933c0a8a6028180afda19f4b883802f70093"
 require VCVio from git "https://github.com/mitschabaude-bot/VCVio.git" @
   "b15b5fb1f627daf1bf913c0ba30b6dc5c92128b5"
 require CompPoly from git "https://github.com/mitschabaude-bot/CompPoly.git" @
-  "50601b6b96059a29b16c35d8129c959d0ff533b9"
+  "5f494a0ffa3913ee41fd1ed2535351c2e1f38d3f"
 require Clean from git "https://github.com/Verified-zkEVM/clean.git" @ "2ca265f5c402d71911e4a2c865ea29c8e03fbef2"
 
 -- Mathlib is last so that its shared dependencies take precedence.
@@ -46,7 +46,7 @@ lean_exe fastWitnessTests where
 lean_exe pcsTests where
   root := `bench.PcsTest
 
-/-- Check proofs, compiled prover/verifier regressions, and the instruction gates. -/
+/-- Check proofs, compiled prover/verifier regressions, and the prover, verifier, setup and extraction instruction gates. -/
 script testLocal do
   let child ← IO.Process.spawn {
     cmd := "lake"
@@ -116,6 +116,10 @@ lean_exe guestReaderFixture where
 /-- Compiled guest-reader rejection and DA-publication regressions. -/
 lean_exe guestReaderTests where
   root := `bench.GuestReaderTest
+
+/-- Isolated extraction codeword and sparse tensor measurements. -/
+lean_exe extractionKernels where
+  root := `bench.ExtractionKernels
 
 /-- Counter-marked full-size program serialization and Keccak hashing. -/
 lean_exe commitSetupBench where
