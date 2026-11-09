@@ -20,9 +20,21 @@ open Interaction Interaction.Oracle Interaction.Oracle.Security StandardBcs
 structure NormalizationMap {original : Protocol} (presentation : Presentation original)
     (coin : PublicCoin original) (schemas : BadSchemas presentation.coin) (target : BadSchemas coin) where
   /-- The authored annotation computes the normalized inputs and escape containments. -/
-  annotation : {state : KnowledgeState} → (extractor : RoundExtractor original.tree state) →
-    BadAnnotation coin target extractor →
-    BadAnnotation presentation.coin schemas (presentation.extractor extractor)
+  erasedAnnotation : (extractor : Erased ((state : KnowledgeState) × RoundExtractor original.tree state)) →
+    BadAnnotation coin target extractor.out.2 →
+    BadAnnotation presentation.coin schemas (presentation.extractor extractor.out.2)
+
+/-- Normalization transports data with the extractor confined to an erased index. -/
+@[macro_inline] def NormalizationMap.annotation {original : Protocol} {presentation : Presentation original}
+    {coin : PublicCoin original} {schemas : BadSchemas presentation.coin} {target : BadSchemas coin}
+    (map : NormalizationMap presentation coin schemas target)
+    {state : KnowledgeState} (extractor : RoundExtractor original.tree state)
+    (annotation : BadAnnotation coin target extractor) :
+    BadAnnotation presentation.coin schemas (presentation.extractor extractor) := by
+  have result := map.erasedAnnotation (Erased.mk ⟨state, extractor⟩)
+    (by rw [Erased.out_mk]; exact annotation)
+  rw [Erased.out_mk] at result
+  exact result
 
 /-- Empty protocols retain the empty annotation. -/
 def NormalizationMap.done : NormalizationMap .done .done PUnit.unit PUnit.unit :=
@@ -35,20 +47,30 @@ def NormalizationMap.sender {Moves : Type} [DecidableEq Moves] {rest : Moves →
       {target : (move : Moves) → BadSchemas (coin move)}
       (maps : ∀ move, NormalizationMap (next move) (coin move) (schemas move) (target move)) :
       NormalizationMap (.sender encode next) (.sender coin) schemas target :=
-  ⟨fun extractor annotation move => (maps move).annotation (extractor move).2.2 (annotation move)⟩
+  ⟨fun extractor annotation move => by
+    have result := (maps move).erasedAnnotation
+      (Erased.mk ⟨(extractor.out.2 move).1, (extractor.out.2 move).2.2⟩)
+      (by rw [Erased.out_mk]; exact annotation move)
+    rw [Erased.out_mk] at result
+    exact result⟩
 /-- Retained Merkle words remain authenticated oracle messages. -/
 def NormalizationMap.merkle {Messages : Type} [DecidableEq Messages] {interface : OracleInterface Messages}
       {rest : Protocol} {next : Presentation rest} {coin : PublicCoin rest}
       (layout : LeafLayout Messages) {schemas : BadSchemas next.coin} {target : BadSchemas coin}
       (map : NormalizationMap next coin schemas target) :
       NormalizationMap (.merkle (interface := interface) layout next) (.oracle coin) schemas target :=
-  ⟨fun extractor annotation word => map.annotation (extractor word).2.2 (annotation word)⟩
+  ⟨fun extractor annotation word => by
+    have result := map.erasedAnnotation
+      (Erased.mk ⟨(extractor.out.2 word).1, (extractor.out.2 word).2.2⟩)
+      (by rw [Erased.out_mk]; exact annotation word)
+    rw [Erased.out_mk] at result
+    exact result⟩
 /-- Grinding introduces a public read before the same annotation. -/
 def NormalizationMap.grind {rest : Protocol} {next : Presentation rest} {coin : PublicCoin rest} (bits : ℕ)
       {schemas : BadSchemas next.coin} {target : BadSchemas coin}
       (map : NormalizationMap next coin schemas target) :
       NormalizationMap (.grind bits next) coin (fun _ => schemas) target :=
-  ⟨fun extractor annotation _ => map.annotation extractor annotation⟩
+  ⟨fun extractor annotation _ => map.erasedAnnotation extractor annotation⟩
 /-- Shared scalar or vector draws preserve the authored bad event. -/
 def NormalizationMap.challenge {Challenge : Type} [sampler : SampleableType Challenge] {rest : Protocol} {next : Presentation rest}
       {coin : PublicCoin rest} (draw : Draw Challenge)
@@ -63,7 +85,12 @@ def NormalizationMap.challenge {Challenge : Type} [sampler : SampleableType Chal
     ⟨schemaMap.input annotation.1,
       (fun r algebraic escape => schemaMap.contains annotation.1 r
         (annotation.2.1 r (schemaMap.algebraic algebraic) escape)),
-      fun r => map.annotation (extractor r).2.2 (annotation.2.2 r)⟩⟩
+      fun r => by
+        have result := map.erasedAnnotation
+          (Erased.mk ⟨(extractor.out.2 r).1, (extractor.out.2 r).2.2⟩)
+          (by rw [Erased.out_mk]; exact annotation.2.2 r)
+        rw [Erased.out_mk] at result
+        exact result⟩⟩
 
 /-- Normalized schemas carry their executable transport from authored local events. -/
 structure NormalizedSchemas {original : Protocol} (presentation : Presentation original)

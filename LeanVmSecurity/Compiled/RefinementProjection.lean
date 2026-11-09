@@ -43,12 +43,25 @@ structure Projection.AnnotationMap {source target : Protocol} (projection : Proj
     (sourceCoin : PublicCoin source) (targetCoin : PublicCoin target)
     (sourceSchemas : BadSchemas sourceCoin) (targetSchemas : BadSchemas targetCoin) where
   /-- Pull an executable target annotation back to the source prefix. -/
-  annotation : {state : KnowledgeState} → (extractor : RoundExtractor target.tree state) →
-    BadAnnotation targetCoin targetSchemas extractor →
-    BadAnnotation sourceCoin sourceSchemas (projection.extractor extractor)
+  erasedAnnotation : (extractor : Erased ((state : KnowledgeState) × RoundExtractor target.tree state)) →
+    BadAnnotation targetCoin targetSchemas extractor.out.2 →
+    BadAnnotation sourceCoin sourceSchemas (projection.extractor extractor.out.2)
+
+/-- Projection maps transport data with the extractor confined to an erased index. -/
+@[macro_inline] def Projection.AnnotationMap.annotation {source target : Protocol}
+    {projection : Projection source target} {sourceCoin : PublicCoin source} {targetCoin : PublicCoin target}
+    {sourceSchemas : BadSchemas sourceCoin} {targetSchemas : BadSchemas targetCoin}
+    (map : Projection.AnnotationMap projection sourceCoin targetCoin sourceSchemas targetSchemas)
+    {state : KnowledgeState} (extractor : RoundExtractor target.tree state)
+    (annotation : BadAnnotation targetCoin targetSchemas extractor) :
+    BadAnnotation sourceCoin sourceSchemas (projection.extractor extractor) := by
+  have result := map.erasedAnnotation (Erased.mk ⟨state, extractor⟩)
+    (by rw [Erased.out_mk]; exact annotation)
+  rw [Erased.out_mk] at result
+  exact result
 
 /-- Equal typed schema trees transport the same executable annotation. -/
-def CoinSchemaEq.annotation {protocol : Protocol} {first second : PublicCoin protocol}
+@[macro_inline] def CoinSchemaEq.annotation {protocol : Protocol} {first second : PublicCoin protocol}
     {firstSchemas : BadSchemas first} {secondSchemas : BadSchemas second}
     (same : CoinSchemaEq first second firstSchemas secondSchemas)
     {state : KnowledgeState} (extractor : RoundExtractor protocol.tree state)
@@ -63,7 +76,7 @@ def Projection.AnnotationMap.refl {protocol : Protocol} {first second : PublicCo
       {firstSchemas : BadSchemas first} {secondSchemas : BadSchemas second}
       (same : CoinSchemaEq first second firstSchemas secondSchemas) :
       Projection.AnnotationMap (.refl protocol) first second firstSchemas secondSchemas :=
-  ⟨fun extractor annotation => same.annotation extractor annotation⟩
+  ⟨fun extractor annotation => same.annotation extractor.out.2 annotation⟩
 /-- Extra public reads retain their parsed continuation. -/
 def Projection.AnnotationMap.read {Moves : Type} [DecidableEq Moves] {source : Moves → Protocol} {target : Protocol}
       {next : (move : Moves) → Projection (source move) target}
@@ -71,7 +84,7 @@ def Projection.AnnotationMap.read {Moves : Type} [DecidableEq Moves] {source : M
       {sourceSchemas : (move : Moves) → BadSchemas (sourceCoin move)} {targetSchemas : BadSchemas targetCoin}
       (maps : ∀ move, Projection.AnnotationMap (next move) (sourceCoin move) targetCoin (sourceSchemas move) targetSchemas) :
       Projection.AnnotationMap (.read next) (.sender sourceCoin) targetCoin sourceSchemas targetSchemas :=
-  ⟨fun extractor annotation move => (maps move).annotation extractor annotation⟩
+  ⟨fun extractor annotation move => (maps move).erasedAnnotation extractor annotation⟩
 /-- Mapped public messages select the target annotation. -/
 def Projection.AnnotationMap.sender {Wire Moves : Type} [DecidableEq Wire] [DecidableEq Moves] {source : Wire → Protocol} {target : Moves → Protocol}
       {map : Wire → Moves} {next : (wire : Wire) → Projection (source wire) (target (map wire))}
@@ -81,7 +94,12 @@ def Projection.AnnotationMap.sender {Wire Moves : Type} [DecidableEq Wire] [Deci
       (maps : ∀ wire, Projection.AnnotationMap (next wire) (sourceCoin wire) (targetCoin (map wire))
         (sourceSchemas wire) (targetSchemas (map wire))) :
       Projection.AnnotationMap (.sender map next) (.sender sourceCoin) (.sender targetCoin) sourceSchemas targetSchemas :=
-  ⟨fun _extractor annotation move => (maps move).annotation _ (annotation _)⟩
+  ⟨fun extractor annotation move => by
+    have result := (maps move).erasedAnnotation
+      (Erased.mk ⟨(extractor.out.2 (map move)).1, (extractor.out.2 (map move)).2.2⟩)
+      (by rw [Erased.out_mk]; exact annotation (map move))
+    rw [Erased.out_mk] at result
+    exact result⟩
 /-- Shared verifier draws map local inputs and continue causally. -/
 def Projection.AnnotationMap.challenge {Challenge : Type} [sampler : SampleableType Challenge] {source target : Protocol}
       {next : (r : Challenge) → Projection source target}
@@ -97,7 +115,12 @@ def Projection.AnnotationMap.challenge {Challenge : Type} [sampler : SampleableT
     ⟨schemaMap.input annotation.1,
       (fun r algebraic escape => schemaMap.contains annotation.1 r
         (annotation.2.1 r (schemaMap.algebraic algebraic) escape)),
-      fun r => (maps r).annotation (extractor r).2.2 (annotation.2.2 r)⟩⟩
+      fun r => by
+        have result := (maps r).erasedAnnotation
+          (Erased.mk ⟨(extractor.out.2 r).1, (extractor.out.2 r).2.2⟩)
+          (by rw [Erased.out_mk]; exact annotation.2.2 r)
+        rw [Erased.out_mk] at result
+        exact result⟩⟩
 /-- Oracle words retain their masks and interfaces. -/
 def Projection.AnnotationMap.oracle {Messages : Type} [DecidableEq Messages] {interface : OracleInterface Messages} {source target : Protocol}
       {next : Projection source target} {sourceCoin : PublicCoin source} {targetCoin : PublicCoin target}
@@ -105,7 +128,12 @@ def Projection.AnnotationMap.oracle {Messages : Type} [DecidableEq Messages] {in
       (map : Projection.AnnotationMap next sourceCoin targetCoin sourceSchemas targetSchemas) :
       Projection.AnnotationMap (.oracle (interface := interface) next) (.oracle sourceCoin) (.oracle targetCoin)
         sourceSchemas targetSchemas :=
-  ⟨fun extractor annotation word => map.annotation (extractor word).2.2 (annotation word)⟩
+  ⟨fun extractor annotation word => by
+    have result := map.erasedAnnotation
+      (Erased.mk ⟨(extractor.out.2 word).1, (extractor.out.2 word).2.2⟩)
+      (by rw [Erased.out_mk]; exact annotation word)
+    rw [Erased.out_mk] at result
+    exact result⟩
 
 
 end LeanVmSecurity.Compiled

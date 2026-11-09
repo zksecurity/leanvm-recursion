@@ -26,23 +26,50 @@ def LocalEscapeSubset : {tree : Oracle.TypeTree} → {firstState secondState : K
         ∃ witness, ¬ firstState.holds ((first word).2.1 witness) ∧ (first word).1.holds witness) ∧
       ∀ word, LocalEscapeSubset (first word).2.2 (second word).2.2
 
-/-- Local escape containment transports the entire computable annotation without changing inputs. -/
-def transportAnnotation : {protocol : Protocol} → (coin : PublicCoin protocol) →
-    (schemas : BadSchemas coin) → {firstState secondState : KnowledgeState} →
-    (first : RoundExtractor protocol.tree firstState) →
-    (second : RoundExtractor protocol.tree secondState) → LocalEscapeSubset first second →
-    BadAnnotation coin schemas first → BadAnnotation coin schemas second
-  | _, .done, _, _, _, _, _, _, _ => PUnit.unit
-  | _, @PublicCoin.sender _ _ _ next, schemas, _, _, first, second, subset, annotation =>
-      fun move => transportAnnotation (next move) (schemas move) (first move).2.2
-        (second move).2.2 (subset.2 move) (annotation move)
-  | _, @PublicCoin.oracle _ _ _ _ next, schemas, _, _, first, second, subset, annotation =>
-      fun word => transportAnnotation next schemas (first word).2.2 (second word).2.2
-        (subset.2 word) (annotation word)
-  | _, @PublicCoin.challenge _ _ _ next, schemas, _, _, first, second, subset, annotation =>
+/-- Local escape containment transports inputs while erasing the two extractor indices. -/
+def transportAnnotationErased : {protocol : Protocol} → (coin : PublicCoin protocol) →
+    (schemas : BadSchemas coin) →
+    (first second : Erased ((state : KnowledgeState) × RoundExtractor protocol.tree state)) →
+    LocalEscapeSubset first.out.2 second.out.2 →
+    BadAnnotation coin schemas first.out.2 → BadAnnotation coin schemas second.out.2
+  | _, .done, _, _, _, _, _ => PUnit.unit
+  | _, @PublicCoin.sender _ _ _ next, schemas, first, second, subset, annotation =>
+      fun move => by
+        have result := transportAnnotationErased (next move) (schemas move)
+          (Erased.mk ⟨(first.out.2 move).1, (first.out.2 move).2.2⟩)
+          (Erased.mk ⟨(second.out.2 move).1, (second.out.2 move).2.2⟩)
+          (by rw [Erased.out_mk, Erased.out_mk]; exact subset.2 move)
+          (by rw [Erased.out_mk]; exact annotation move)
+        rw [Erased.out_mk] at result; exact result
+  | _, @PublicCoin.oracle _ _ _ _ next, schemas, first, second, subset, annotation =>
+      fun word => by
+        have result := transportAnnotationErased next schemas
+          (Erased.mk ⟨(first.out.2 word).1, (first.out.2 word).2.2⟩)
+          (Erased.mk ⟨(second.out.2 word).1, (second.out.2 word).2.2⟩)
+          (by rw [Erased.out_mk, Erased.out_mk]; exact subset.2 word)
+          (by rw [Erased.out_mk]; exact annotation word)
+        rw [Erased.out_mk] at result; exact result
+  | _, @PublicCoin.challenge _ _ _ next, schemas, first, second, subset, annotation =>
       ⟨annotation.1, (fun r query escape => annotation.2.1 r query (subset.1 r escape)),
-        fun r => transportAnnotation next schemas.2 (first r).2.2 (second r).2.2
-          (subset.2 r) (annotation.2.2 r)⟩
+        fun r => by
+          have result := transportAnnotationErased next schemas.2
+            (Erased.mk ⟨(first.out.2 r).1, (first.out.2 r).2.2⟩)
+            (Erased.mk ⟨(second.out.2 r).1, (second.out.2 r).2.2⟩)
+            (by rw [Erased.out_mk, Erased.out_mk]; exact subset.2 r)
+            (by rw [Erased.out_mk]; exact annotation.2.2 r)
+          rw [Erased.out_mk] at result; exact result⟩
+
+/-- Transport the computable annotation with both extractors confined to erased type indices. -/
+@[macro_inline] def transportAnnotation {protocol : Protocol} (coin : PublicCoin protocol)
+    (schemas : BadSchemas coin) {firstState secondState : KnowledgeState}
+    (first : RoundExtractor protocol.tree firstState)
+    (second : RoundExtractor protocol.tree secondState) (subset : LocalEscapeSubset first second)
+    (annotation : BadAnnotation coin schemas first) : BadAnnotation coin schemas second := by
+  have result := transportAnnotationErased coin schemas (Erased.mk ⟨firstState, first⟩)
+    (Erased.mk ⟨secondState, second⟩)
+    (by rw [Erased.out_mk, Erased.out_mk]; exact subset)
+    (by rw [Erased.out_mk]; exact annotation)
+  rw [Erased.out_mk] at result; exact result
 
 /-- Causal projection preserves pointwise local escape containment. -/
 theorem Projection.localEscapeSubset : {source target : Protocol} →
