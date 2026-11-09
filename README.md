@@ -45,3 +45,5 @@ The complete native SET and Fibonacci proof fixtures are generated from executio
 The [real aggregation fixtures](docs/aggregation-fixture.md) use the fixed-point production guest, two leaves with production XMSS signatures, and a parent verifying both child proofs. Their differing per-node layouts are represented by announcement-indexed proofs and physical witnesses. The concrete guest memory reader remains an explicit integration obligation.
 
 The [commitment preparation measurements](docs/commitment-performance.md) separate bytecode serialization from hashing, document reusable production-verifier setup, and compare Basis and extension commitment instruction counts with Rust.
+
+The [commitment instruction comparison](docs/prover-ntt.md) maps production Lean and native Rust functions, records complete-proof phase counts, and measures commitment thread scaling.

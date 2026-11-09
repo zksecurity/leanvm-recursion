@@ -5,6 +5,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 public import LeanVmSecurity.Prover.Encoding
 public import LeanVmSecurity.Prover.PcsTransport
+public import LeanVmSecurity.Prover.PcsNativeRows
+public import CompPoly.Fields.Binary.BF64.Packed.Ext
+public import CompStark.Keccak.MerkleGenerate
 
 /-! Native initial commitment with lane-major witness input and production leaf framing. -/
 set_option backward.isDefEq.respectTransparency false
@@ -49,6 +52,44 @@ def encodeInitial {vars rate : Nat} (h : vars + rate < 64)
   Bitsliced.encode plan vars (by omega) (Packed.tileRows vars rate 64
     (initialRows vars live hlive stack)) hn
 
+/-- Encode reversed witness columns directly into contiguous physical word rows. -/
+def encodeInitialScalar {vars rate : Nat} (h : vars + rate < 64)
+    (plan : Bitsliced.Plan Packed.flatBasis (vars + rate) h) (live : Nat) (hlive : live ≤ 64)
+    (stack : BF64.Packed.Buffer (2 ^ vars * live))
+    (hn : 8 * (2 ^ (vars + rate) * 64) < 4294967296) : Bitsliced.Rows (2 ^ (vars + rate)) :=
+  let columns : BF64.Packed.Buffer (live * 2 ^ vars) :=
+    ⟨stack.val, stack.property.trans (Nat.mul_comm _ _)⟩
+  Packed.Scalar.forward plan vars (by omega) 64 (by decide)
+    (Packed.Scalar.tileLanes vars rate live 64 (by decide) hlive columns hn) hn
+
+/-- Direct lane tiling preserves every padded and reversed input word. -/
+theorem initialRows_tile {vars rate : Nat} (live : Nat) (hlive : live ≤ 64)
+    (stack : BF64.Packed.Buffer (2 ^ vars * live)) :
+    Packed.tileLanes vars rate live 64 hlive
+      ⟨stack.val, stack.property.trans (Nat.mul_comm _ _)⟩ =
+      Packed.tileRows vars rate 64 (initialRows vars live hlive stack) := by
+  apply BF64.Packed.read_ext
+  intro j
+  simp only [Packed.tileLanes, Packed.tileRows, Packed.read_tabulate, initialRows]
+  have hp : 0 < 2 ^ vars := by positivity
+  have hm : j.val % (2 ^ vars * 64) % 64 = j.val % 64 := by
+    rw [Nat.mul_comm (2 ^ vars) 64, Nat.mod_mul_right_mod]
+  have hd : j.val % (2 ^ vars * 64) / 64 = j.val / 64 % 2 ^ vars := by
+    rw [Nat.mul_comm (2 ^ vars) 64, Nat.mod_mul_right_div_self]
+  simp only [hm, hd]
+  split <;> split
+  · omega
+  · rfl
+  · rfl
+  · omega
+
+/-- Scalar initial encoding is exactly the certified physical leaf encoding. -/
+@[csimp] theorem encodeInitial_code : @encodeInitial = @encodeInitialScalar := by
+  funext vars rate h plan live hlive stack hn
+  simp only [encodeInitialScalar, Packed.Scalar.forward_eq, Packed.Scalar.tileLanes_eq,
+    initialRows_tile, encodeInitial, ← Bitsliced.encodeScalar_eq, Bitsliced.encodeScalar,
+    Packed.Scalar.forward_eq]
+
 /-- Each initial lane is the generic additive encoding of its exactly framed witness coefficients. -/
 theorem encodeInitial_refines {vars rate : Nat} (h : vars + rate < 64)
     (plan : Bitsliced.Plan Packed.flatBasis (vars + rate) h) (live : Nat) (hlive : live ≤ 64)
@@ -74,6 +115,24 @@ def commitInitial {vars rate : Nat} (h : vars + rate < 64)
         simp only [List.length_map, List.length_finRange]
         exact lt_of_lt_of_le (by decide : 8 * 64 < 4294967296) USize.le_size)
   CompStark.Keccak.Merkle.commit rows
+
+/-- Slice complete physical leaves directly from the encoded byte buffer. -/
+def commitInitialPacked {vars rate : Nat} (h : vars + rate < 64)
+    (plan : Bitsliced.Plan Packed.flatBasis (vars + rate) h) (live : Nat) (hlive : live ≤ 64)
+    (stack : BF64.Packed.Buffer (2 ^ vars * live))
+    (hn : 8 * (2 ^ (vars + rate) * 64) < 4294967296) :
+    Except String CompStark.Keccak.Merkle.Subtree :=
+  let encoded := encodeInitial h plan live hlive stack hn
+  CompStark.Keccak.Merkle.commitGenerated (vars + rate) (fun row =>
+    PcsNative.packedMerkleRow encoded (row.val * 64) 64 (by have := row.isLt; omega)
+      (lt_of_lt_of_le (by decide : 8 * 64 < 4294967296) USize.le_size))
+
+/-- Contiguous leaf slicing preserves every retained Merkle payload and digest. -/
+@[csimp] theorem commitInitial_code : @commitInitial = @commitInitialPacked := by
+  funext vars rate h plan live hlive stack hn
+  simp only [commitInitial, commitInitialPacked, CompStark.Keccak.Merkle.commitGenerated_eq,
+    PcsNative.packedMerkleRow_eq,
+    Bitsliced.wordIndex]
 
 /-- Retained private initial commitment, including the exact native witness buffer. -/
 structure Initial where

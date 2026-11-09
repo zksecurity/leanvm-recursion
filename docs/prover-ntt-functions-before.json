@@ -1,0 +1,4747 @@
+{
+  "revision": "a211edeba474d448926d1c527aab011d44d80ac8",
+  "manifest": {
+    "version": "1.3.0",
+    "packagesDir": ".lake/packages",
+    "packages": [
+      {
+        "url": "https://github.com/leanprover-community/mathlib4",
+        "type": "git",
+        "subDir": null,
+        "scope": "",
+        "rev": "56a005855ea17e0b0958f73ec801ae140b0a1679",
+        "name": "mathlib",
+        "manifestFile": "lake-manifest.json",
+        "inputRev": "v4.35.0",
+        "inherited": false,
+        "configFile": "lakefile.lean"
+      },
+      {
+        "url": "https://github.com/Verified-zkEVM/clean.git",
+        "type": "git",
+        "subDir": null,
+        "scope": "",
+        "rev": "2ca265f5c402d71911e4a2c865ea29c8e03fbef2",
+        "name": "Clean",
+        "manifestFile": "lake-manifest.json",
+        "inputRev": "2ca265f5c402d71911e4a2c865ea29c8e03fbef2",
+        "inherited": false,
+        "configFile": "lakefile.lean"
+      },
+      {
+        "url": "https://github.com/mitschabaude-bot/CompPoly.git",
+        "type": "git",
+        "subDir": null,
+        "scope": "",
+        "rev": "50601b6b96059a29b16c35d8129c959d0ff533b9",
+        "name": "CompPoly",
+        "manifestFile": "lake-manifest.json",
+        "inputRev": "50601b6b96059a29b16c35d8129c959d0ff533b9",
+        "inherited": false,
+        "configFile": "lakefile.lean"
+      },
+      {
+        "url": "https://github.com/mitschabaude-bot/VCVio.git",
+        "type": "git",
+        "subDir": null,
+        "scope": "",
+        "rev": "b15b5fb1f627daf1bf913c0ba30b6dc5c92128b5",
+        "name": "VCVio",
+        "manifestFile": "lake-manifest.json",
+        "inputRev": "b15b5fb1f627daf1bf913c0ba30b6dc5c92128b5",
+        "inherited": false,
+        "configFile": "lakefile.lean"
+      },
+      {
+        "url": "https://github.com/mitschabaude-bot/ArkLib.git",
+        "type": "git",
+        "subDir": null,
+        "scope": "",
+        "rev": "ba43933c0a8a6028180afda19f4b883802f70093",
+        "name": "Arklib",
+        "manifestFile": "lake-manifest.json",
+        "inputRev": "ba43933c0a8a6028180afda19f4b883802f70093",
+        "inherited": false,
+        "configFile": "lakefile.toml"
+      },
+      {
+        "url": "https://github.com/zksecurity/CompStark.git",
+        "type": "git",
+        "subDir": null,
+        "scope": "",
+        "rev": "2b79a57235d429f8e1c6bccf83d1f48902644636",
+        "name": "CompStark",
+        "manifestFile": "lake-manifest.json",
+        "inputRev": "2b79a57235d429f8e1c6bccf83d1f48902644636",
+        "inherited": false,
+        "configFile": "lakefile.lean"
+      },
+      {
+        "url": "https://github.com/leanprover-community/plausible",
+        "type": "git",
+        "subDir": null,
+        "scope": "leanprover-community",
+        "rev": "dfa4f38190d07c37e315953e08b90fe2d95b3c24",
+        "name": "plausible",
+        "manifestFile": "lake-manifest.json",
+        "inputRev": "main",
+        "inherited": true,
+        "configFile": "lakefile.toml"
+      },
+      {
+        "url": "https://github.com/leanprover-community/LeanSearchClient",
+        "type": "git",
+        "subDir": null,
+        "scope": "leanprover-community",
+        "rev": "d6b4c7be5be75ec4917c873ac50c756dc1436372",
+        "name": "LeanSearchClient",
+        "manifestFile": "lake-manifest.json",
+        "inputRev": "main",
+        "inherited": true,
+        "configFile": "lakefile.toml"
+      },
+      {
+        "url": "https://github.com/leanprover-community/import-graph",
+        "type": "git",
+        "subDir": null,
+        "scope": "leanprover-community",
+        "rev": "a41f0e9a4dea23188ea9cc1c41ac9f8bbafe0b93",
+        "name": "importGraph",
+        "manifestFile": "lake-manifest.json",
+        "inputRev": "main",
+        "inherited": true,
+        "configFile": "lakefile.toml"
+      },
+      {
+        "url": "https://github.com/leanprover-community/ProofWidgets4",
+        "type": "git",
+        "subDir": null,
+        "scope": "leanprover-community",
+        "rev": "df72b022e558978a1c50264cfc4d7fec86fa8e04",
+        "name": "proofwidgets",
+        "manifestFile": "lake-manifest.json",
+        "inputRev": "main",
+        "inherited": true,
+        "configFile": "lakefile.lean"
+      },
+      {
+        "url": "https://github.com/leanprover-community/aesop",
+        "type": "git",
+        "subDir": null,
+        "scope": "leanprover-community",
+        "rev": "4a174c490d8707121c4a9290800489f105d85e07",
+        "name": "aesop",
+        "manifestFile": "lake-manifest.json",
+        "inputRev": "master",
+        "inherited": true,
+        "configFile": "lakefile.toml"
+      },
+      {
+        "url": "https://github.com/leanprover-community/quote4",
+        "type": "git",
+        "subDir": null,
+        "scope": "leanprover-community",
+        "rev": "dce0ad79c486cb1fb504af04f953c3466b0c6db8",
+        "name": "Qq",
+        "manifestFile": "lake-manifest.json",
+        "inputRev": "master",
+        "inherited": true,
+        "configFile": "lakefile.toml"
+      },
+      {
+        "url": "https://github.com/leanprover-community/batteries",
+        "type": "git",
+        "subDir": null,
+        "scope": "leanprover-community",
+        "rev": "66e469188fe07963e5cf666c7d4433f45b8131c5",
+        "name": "batteries",
+        "manifestFile": "lake-manifest.json",
+        "inputRev": "main",
+        "inherited": true,
+        "configFile": "lakefile.toml"
+      },
+      {
+        "url": "https://github.com/lean-crypto-foundations/QuantumFoundations",
+        "type": "git",
+        "subDir": null,
+        "scope": "",
+        "rev": "901aaab7967ceecd2240d0b38bbde7cf3e2c14ac",
+        "name": "QuantumFoundations",
+        "manifestFile": "lake-manifest.json",
+        "inputRev": "901aaab7967ceecd2240d0b38bbde7cf3e2c14ac",
+        "inherited": true,
+        "configFile": "lakefile.toml"
+      },
+      {
+        "url": "https://github.com/Verified-zkEVM/PolyFun",
+        "type": "git",
+        "subDir": null,
+        "scope": "",
+        "rev": "4181c82238142d9b73403fbf4c4b13e1a801e400",
+        "name": "PolyFun",
+        "manifestFile": "lake-manifest.json",
+        "inputRev": "4181c82238142d9b73403fbf4c4b13e1a801e400",
+        "inherited": true,
+        "configFile": "lakefile.toml"
+      },
+      {
+        "url": "https://github.com/PatrickMassot/checkdecls.git",
+        "type": "git",
+        "subDir": null,
+        "scope": "",
+        "rev": "3d425859e73fcfbef85b9638c2a91708ef4a22d4",
+        "name": "checkdecls",
+        "manifestFile": "lake-manifest.json",
+        "inputRev": "lean4.18.0",
+        "inherited": true,
+        "configFile": "lakefile.lean"
+      },
+      {
+        "url": "https://github.com/leanprover/doc-gen4",
+        "type": "git",
+        "subDir": null,
+        "scope": "",
+        "rev": "0e1ffe2e4ba5ecfdfaf15c65b8d3805dbb7134ae",
+        "name": "\u00abdoc-gen4\u00bb",
+        "manifestFile": "lake-manifest.json",
+        "inputRev": "v4.35.0",
+        "inherited": true,
+        "configFile": "lakefile.lean"
+      },
+      {
+        "url": "https://github.com/leanprover/lean4-cli",
+        "type": "git",
+        "subDir": null,
+        "scope": "leanprover",
+        "rev": "c24fe6078c630e89b489bffe59b3e20ac30d12c8",
+        "name": "Cli",
+        "manifestFile": "lake-manifest.json",
+        "inputRev": "v4.35.0",
+        "inherited": true,
+        "configFile": "lakefile.toml"
+      },
+      {
+        "url": "https://github.com/leanprover/cslib",
+        "type": "git",
+        "subDir": null,
+        "scope": "leanprover",
+        "rev": "5b56df99362532c46e1175381fbbdd755bd56030",
+        "name": "cslib",
+        "manifestFile": "lake-manifest.json",
+        "inputRev": "v4.35.0",
+        "inherited": true,
+        "configFile": "lakefile.toml"
+      },
+      {
+        "url": "https://github.com/leanprover/leansqlite",
+        "type": "git",
+        "subDir": null,
+        "scope": "",
+        "rev": "4ed2f27ecf81792abc8ff848670ac4356d0c4794",
+        "name": "leansqlite",
+        "manifestFile": "lake-manifest.json",
+        "inputRev": "main",
+        "inherited": true,
+        "configFile": "lakefile.lean"
+      },
+      {
+        "url": "https://github.com/fgdorais/lean4-unicode-basic",
+        "type": "git",
+        "subDir": null,
+        "scope": "",
+        "rev": "6e48acac3a91665fcdc4a20d50b7ce6b7b41711f",
+        "name": "UnicodeBasic",
+        "manifestFile": "lake-manifest.json",
+        "inputRev": "main",
+        "inherited": true,
+        "configFile": "lakefile.lean"
+      },
+      {
+        "url": "https://github.com/dupuisf/BibtexQuery",
+        "type": "git",
+        "subDir": null,
+        "scope": "",
+        "rev": "876b844aa52183cbcc0d82fdd4d1fc349f0dac34",
+        "name": "BibtexQuery",
+        "manifestFile": "lake-manifest.json",
+        "inputRev": "master",
+        "inherited": true,
+        "configFile": "lakefile.toml"
+      },
+      {
+        "url": "https://github.com/acmepjz/md4lean",
+        "type": "git",
+        "subDir": null,
+        "scope": "",
+        "rev": "31907cc18f48a95384f99cee5582c00fb39e0f67",
+        "name": "MD4Lean",
+        "manifestFile": "lake-manifest.json",
+        "inputRev": "main",
+        "inherited": true,
+        "configFile": "lakefile.lean"
+      }
+    ],
+    "name": "LeanVmSecurity",
+    "lakeDir": ".lake",
+    "fixedToolchain": false
+  },
+  "binary_sha256": {
+    "lean": "db3876f8b9fd6f6bd78560bac4b8359e38d077dbea652a5ebbf39b1b8f3b1675",
+    "rust": "afa442b1f7a66e24ae6df826e7f58b183958612671eedb7aec0389991ac707df"
+  },
+  "threads": 1,
+  "cpu": 5,
+  "runs": [
+    {
+      "engine": "lean",
+      "samples": [
+        "initial-commit",
+        "commit",
+        "commit"
+      ],
+      "profiles": [
+        {
+          "file": "lean/callgrind.1",
+          "sha256": "7f53d2f3e88b4ec59291175c02b3eac9943a6aad61ac1813847e0fc0280e6edf",
+          "phase": "initial-commit",
+          "total": 3553444316,
+          "functions": [
+            {
+              "name": "lp_LeanVmSecurity_LeanVmSecurityTests_ProverStages_checkM",
+              "instructions": 3553444156
+            },
+            {
+              "name": "lp_LeanVmSecurity_LeanVmSecurity_Prover_Commitment_fromBytes",
+              "instructions": 3553435127
+            },
+            {
+              "name": "lp_LeanVmSecurity_LeanVmSecurity_Prover_Commitment_commitInitial___redArg",
+              "instructions": 3545975172
+            },
+            {
+              "name": "lp_LeanVmSecurity_LeanVmSecurity_Prover_Commitment_encodeInitial___redArg",
+              "instructions": 2507203325
+            },
+            {
+              "name": "lean_apply_1",
+              "instructions": 1909037403
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Packed_tabulate",
+              "instructions": 1598437654
+            },
+            {
+              "name": "lp_CompPoly_Fin_foldl_loop___at___00AdditiveNTT_Packed_tabulate_spec__0",
+              "instructions": 1596825746
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Packed_tileRows",
+              "instructions": 1415611559
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Packed_tileRows___lam__0___boxed",
+              "instructions": 1213225758
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Packed_tileRows___lam__0",
+              "instructions": 1152385024
+            },
+            {
+              "name": "lean_nat_pow",
+              "instructions": 1071691597
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Bitsliced_encode___redArg",
+              "instructions": 913592034
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Bitsliced_forward___redArg",
+              "instructions": 820515458
+            },
+            {
+              "name": "lp_CompPoly_Fin_foldl_loop___at___00AdditiveNTT_Bitsliced_forward_spec__0___redArg",
+              "instructions": 820515449
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Bitsliced_stageSweep___at___00AdditiveNTT_Bitsliced_forwardStage_spec__0___redArg",
+              "instructions": 820514937
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Bitsliced_foldAux___at___00AdditiveNTT_Bitsliced_fold___at___00AdditiveNTT_Bitsliced_stageSweep___at___00AdditiveNTT_Bitsliced_forwardStage_spec__0_spec__1_spec__3",
+              "instructions": 820485120
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Bitsliced_foldAux___at___00AdditiveNTT_Bitsliced_fold___at___00AdditiveNTT_Bitsliced_stageSweep___at___00AdditiveNTT_Bitsliced_forwardStage_spec__0_spec__0_spec__1___redArg",
+              "instructions": 773992328
+            },
+            {
+              "name": "l_Array_ofFn___redArg",
+              "instructions": 528679923
+            },
+            {
+              "name": "l_Array_ofFn_go___redArg",
+              "instructions": 528678088
+            },
+            {
+              "name": "lean::mpz::mpz(unsigned long)",
+              "instructions": 523643195
+            },
+            {
+              "name": "lp_LeanVmSecurity_LeanVmSecurity_Prover_Commitment_commitInitial___redArg___lam__0___boxed",
+              "instructions": 519519214
+            },
+            {
+              "name": "lp_CompStark_CompStark_Keccak_Merkle_commit",
+              "instructions": 517364149
+            },
+            {
+              "name": "lp_CompStark_CompStark_Keccak_Sponge_keccak256___redArg",
+              "instructions": 494493813
+            },
+            {
+              "name": "lp_CompStark_CompStark_Keccak_Sponge_run___redArg",
+              "instructions": 493543570
+            },
+            {
+              "name": "lp_CompStark_CompStark_Keccak_Merkle_Tree_leaf",
+              "instructions": 392492518
+            },
+            {
+              "name": "lean::mpz::~mpz()",
+              "instructions": 372991948
+            },
+            {
+              "name": "__gmpz_clear",
+              "instructions": 358953536
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Bitsliced_applyScratch",
+              "instructions": 348733209
+            },
+            {
+              "name": "__gmp_default_free",
+              "instructions": 334386315
+            },
+            {
+              "name": "free",
+              "instructions": 327368053
+            },
+            {
+              "name": "lp_LeanVmSecurity_LeanVmSecurity_Commit_leafBytesStream",
+              "instructions": 319422259
+            },
+            {
+              "name": "lp_LeanVmSecurity_List_foldl___at___00LeanVmSecurity_Commit_leafBytesStream_spec__0",
+              "instructions": 319356723
+            },
+            {
+              "name": "lean::mpz::pow(unsigned int) const",
+              "instructions": 305148071
+            },
+            {
+              "name": "__gmpz_pow_ui",
+              "instructions": 283126988
+            },
+            {
+              "name": "__gmpz_n_pow_ui",
+              "instructions": 272639732
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Bitsliced_prepareScratch",
+              "instructions": 206500999
+            },
+            {
+              "name": "lp_LeanVmSecurity_List_mapTR_loop___at___00LeanVmSecurity_Prover_Commitment_commitInitial_spec__0___redArg",
+              "instructions": 199660743
+            },
+            {
+              "name": "__gmpz_realloc",
+              "instructions": 193729887
+            },
+            {
+              "name": "0x00000000000ab250",
+              "instructions": 190493224
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Bitsliced_prepareChunk___redArg",
+              "instructions": 180622471
+            },
+            {
+              "name": "__gmp_default_allocate",
+              "instructions": 180438632
+            },
+            {
+              "name": "__gmpz_add",
+              "instructions": 179055372
+            },
+            {
+              "name": "lp_LeanVmSecurity_LeanVmSecurity_Prover_Commitment_initialRows___redArg",
+              "instructions": 177999683
+            },
+            {
+              "name": "__gmpz_init_set_ui",
+              "instructions": 154678111
+            },
+            {
+              "name": "malloc",
+              "instructions": 152363274
+            },
+            {
+              "name": "lean_byte_array_push",
+              "instructions": 152343348
+            },
+            {
+              "name": "lp_CompStark_CompStark_Keccak_Merkle_carry",
+              "instructions": 124136584
+            },
+            {
+              "name": "lp_CompStark_CompStark_Keccak_Merkle_Tree_join",
+              "instructions": 117570224
+            },
+            {
+              "name": "lean_dec_ref_cold",
+              "instructions": 114949342
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Bitsliced_transpose",
+              "instructions": 110734950
+            },
+            {
+              "name": "lp_CompStark_CompStark_Keccak_hashNode___redArg",
+              "instructions": 108165078
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Bitsliced_Native_store___redArg",
+              "instructions": 99778560
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Bitsliced_mapRows___at___00AdditiveNTT_Bitsliced_transposeRows_spec__0",
+              "instructions": 93075515
+            },
+            {
+              "name": "lean::mpz::mpz(unsigned int)",
+              "instructions": 80358696
+            },
+            {
+              "name": "lp_LeanVmSecurity_LeanVmSecurity_Prover_Commitment_initialRows___redArg___lam__0___boxed",
+              "instructions": 76810773
+            },
+            {
+              "name": "lean_alloc_small_object_core",
+              "instructions": 67061994
+            },
+            {
+              "name": "mi_free",
+              "instructions": 66281262
+            },
+            {
+              "name": "__gmp_default_reallocate",
+              "instructions": 65512552
+            },
+            {
+              "name": "lean_big_uint64_to_nat",
+              "instructions": 54863129
+            },
+            {
+              "name": "lean_uint64_of_big_nat",
+              "instructions": 52587729
+            },
+            {
+              "name": "lean::mpz::mod64() const",
+              "instructions": 52466485
+            },
+            {
+              "name": "realloc",
+              "instructions": 49134414
+            },
+            {
+              "name": "lp_LeanVmSecurity_LeanVmSecurity_Prover_Commitment_initialRows___redArg___lam__0",
+              "instructions": 46391296
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Bitsliced_matrix",
+              "instructions": 44690096
+            },
+            {
+              "name": "__gmpz_mul_2exp",
+              "instructions": 42267455
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Bitsliced_wordIndex___redArg",
+              "instructions": 30408192
+            },
+            {
+              "name": "lean_copy_sarray",
+              "instructions": 29733065
+            },
+            {
+              "name": "lean_free_object",
+              "instructions": 27689397
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Bitsliced_Native_load___redArg",
+              "instructions": 25719843
+            },
+            {
+              "name": "__gmpz_fdiv_r_2exp",
+              "instructions": 19642023
+            },
+            {
+              "name": "__gmpz_cfdiv_r_2exp",
+              "instructions": 19399535
+            },
+            {
+              "name": "lean::lean_del_core_other(lean_object*, unsigned char, lean_object*)",
+              "instructions": 17041908
+            },
+            {
+              "name": "__gmpn_lshift_coreisbr",
+              "instructions": 16638540
+            },
+            {
+              "name": "_mi_malloc_generic(mi_theap_s*, unsigned long, unsigned long, mi_page_s**)",
+              "instructions": 15588922
+            },
+            {
+              "name": "l_List_reverse___redArg",
+              "instructions": 12861440
+            },
+            {
+              "name": "l_List_reverseAux___redArg",
+              "instructions": 12828672
+            },
+            {
+              "name": "lean::mpz::get_size_t() const",
+              "instructions": 10486230
+            },
+            {
+              "name": "__gmpz_fdiv_q_2exp",
+              "instructions": 9909346
+            },
+            {
+              "name": "__gmpz_cfdiv_q_2exp.isra.0",
+              "instructions": 9545614
+            },
+            {
+              "name": "lean::mpz_to_nat_core(lean::mpz const&)",
+              "instructions": 8227254
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Bitsliced_Plan_create___redArg",
+              "instructions": 7453727
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Bitsliced_Plan_create___redArg___lam__1___boxed",
+              "instructions": 7452016
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Bitsliced_Plan_create___redArg___lam__1",
+              "instructions": 7451918
+            },
+            {
+              "name": "mi_malloc",
+              "instructions": 7031004
+            },
+            {
+              "name": "lean::mpz::mpz()",
+              "instructions": 6152445
+            },
+            {
+              "name": "lean::mpz::mpz(lean::mpz const&)",
+              "instructions": 6001680
+            },
+            {
+              "name": "lean_copy_sarray_nonlinear",
+              "instructions": 5955064
+            },
+            {
+              "name": "__gmpz_init_set",
+              "instructions": 5941057
+            },
+            {
+              "name": "0x0000000000188d80",
+              "instructions": 5662515
+            },
+            {
+              "name": "__gmpz_init",
+              "instructions": 4921956
+            },
+            {
+              "name": "lean_byte_array_copy_slice",
+              "instructions": 4273610
+            },
+            {
+              "name": "lp_VCVio_BinaryTree_FullData_getRootValue___redArg",
+              "instructions": 3340304
+            },
+            {
+              "name": "lean::mpz::is_size_t() const",
+              "instructions": 3145872
+            },
+            {
+              "name": "mi_free_size",
+              "instructions": 3108403
+            },
+            {
+              "name": "lp_VCVio_BinaryTree_Skeleton_perfect",
+              "instructions": 3027468
+            },
+            {
+              "name": "lp_VCVio_BinaryTree_Skeleton_perfect'2",
+              "instructions": 3007117
+            },
+            {
+              "name": "mi_bin(unsigned long)",
+              "instructions": 2700959
+            },
+            {
+              "name": "mi_page_queue_find_free_ex(mi_theap_s*, mi_page_queue_s*, bool)",
+              "instructions": 2661500
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Packed_stageTwiddlesShared___redArg",
+              "instructions": 2608399
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Packed_subsetSums___at___00AdditiveNTT_Packed_stageTwiddlesShared_spec__0'2",
+              "instructions": 2583619
+            },
+            {
+              "name": "__gmpn_copyi_core2",
+              "instructions": 2546180
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Packed_subsetSums___at___00AdditiveNTT_Packed_stageTwiddlesShared_spec__0",
+              "instructions": 2397980
+            },
+            {
+              "name": "lean_apply_1'2",
+              "instructions": 1801927
+            },
+            {
+              "name": "lp_CompPoly_BF64_Packed_zeros",
+              "instructions": 1611588
+            },
+            {
+              "name": "lp_CompPoly_ByteArray_zeros",
+              "instructions": 1611467
+            },
+            {
+              "name": "lp_CompPoly_ByteArray_fillZeros",
+              "instructions": 1584777
+            },
+            {
+              "name": "lp_CompPoly___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00AdditiveNTT_Packed_subsetSums___at___00AdditiveNTT_Packed_stageTwiddlesShared_spec__0_spec__0",
+              "instructions": 1543577
+            },
+            {
+              "name": "0x00000000000ab650",
+              "instructions": 1523768
+            },
+            {
+              "name": "lp_CompStark_CompStark_Keccak_Sponge_partialLane",
+              "instructions": 1146845
+            },
+            {
+              "name": "mi_page_extend_free(mi_theap_s*, mi_page_s*)",
+              "instructions": 1112196
+            },
+            {
+              "name": "__gmpn_add_n",
+              "instructions": 969952
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Bitsliced_Plan_create___redArg___lam__0___boxed",
+              "instructions": 942579
+            },
+            {
+              "name": "__gmpn_rshift_coreisbr",
+              "instructions": 909330
+            },
+            {
+              "name": "__gmpn_add_n_coreihwl",
+              "instructions": 848708
+            },
+            {
+              "name": "mi_page_free_list_extend(mi_page_s*, unsigned long, unsigned long)",
+              "instructions": 828668
+            },
+            {
+              "name": "lean_array_push",
+              "instructions": 695485
+            },
+            {
+              "name": "l_Array_append___redArg",
+              "instructions": 657801
+            },
+            {
+              "name": "_mi_arenas_page_alloc(mi_theap_s*, unsigned long, unsigned long)",
+              "instructions": 515747
+            },
+            {
+              "name": "mi_arenas_page_regular_alloc(mi_theap_s*, unsigned long, unsigned long)",
+              "instructions": 508965
+            },
+            {
+              "name": "mi_arenas_page_alloc_fresh(mi_theap_s*, unsigned long, unsigned long, unsigned long, bool)",
+              "instructions": 408833
+            },
+            {
+              "name": "lean_copy_expand_array",
+              "instructions": 405686
+            },
+            {
+              "name": "lp_VCVio_BinaryTree_getRootIndex",
+              "instructions": 294894
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Bitsliced_Plan_create___redArg___lam__0",
+              "instructions": 262128
+            },
+            {
+              "name": "mi_arenas_try_alloc(mi_heap_s*, unsigned long, unsigned long, bool, bool, mi_arena_s*, unsigned long, int, mi_memid_s*)",
+              "instructions": 243152
+            },
+            {
+              "name": "mi_arenas_try_find_free(mi_heap_s*, unsigned long, unsigned long, bool, bool, mi_arena_s*, unsigned long, int, mi_memid_s*)",
+              "instructions": 228592
+            },
+            {
+              "name": "lean_copy_expand_array_nonlinear",
+              "instructions": 207166
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_computableNormalizedWValuesArray___at___00AdditiveNTT_computableTwiddleTableArray___at___00AdditiveNTT_Packed_stageTwiddles_spec__0_spec__0___redArg",
+              "instructions": 203526
+            },
+            {
+              "name": "mi_arena_try_alloc_at(mi_arena_s*, unsigned long, bool, unsigned long, mi_memid_s*)",
+              "instructions": 195728
+            },
+            {
+              "name": "lp_CompPoly_BF64_Word_invMasked",
+              "instructions": 110516
+            },
+            {
+              "name": "mi_bbitmap_try_find_and_clear_generic(mi_bbitmap_s*, unsigned long, unsigned long, unsigned long*, bool (*)(mi_bchunk_s*, unsigned long, unsigned long*, bool*))",
+              "instructions": 105037
+            },
+            {
+              "name": "mi_theap_collect_ex(mi_theap_s*, mi_collect_e)",
+              "instructions": 103850
+            },
+            {
+              "name": "_mi_page_abandon(mi_page_s*, mi_page_queue_s*)",
+              "instructions": 86202
+            },
+            {
+              "name": "lp_CompPoly_BF64_Word_frobeniusMasked",
+              "instructions": 79184
+            },
+            {
+              "name": "mi_bitmap_setN(mi_bitmap_s*, unsigned long, unsigned long, unsigned long*)",
+              "instructions": 72884
+            },
+            {
+              "name": "0x0000000000189780",
+              "instructions": 61166
+            },
+            {
+              "name": "_mi_arenas_collect(bool, bool, mi_tld_s*)",
+              "instructions": 60142
+            },
+            {
+              "name": "l_Array_ofFn___redArg'2",
+              "instructions": 56828
+            },
+            {
+              "name": "_mi_theap_collect_retired(mi_theap_s*, bool)",
+              "instructions": 56153
+            },
+            {
+              "name": "l_Array_ofFn_go___redArg'2",
+              "instructions": 50978
+            },
+            {
+              "name": "lean_alloc_object",
+              "instructions": 34470
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_computableNormalizedWValuesArray___at___00AdditiveNTT_computableTwiddleTableArray___at___00AdditiveNTT_Packed_stageTwiddles_spec__0_spec__0___redArg___lam__0___boxed",
+              "instructions": 30940
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_subspacePolynomialConstantsArrayLoop___at___00AdditiveNTT_subspacePolynomialConstantsArray___at___00AdditiveNTT_computableNormalizedWValuesArray___at___00AdditiveNTT_computableTwiddleTableArray___at___00AdditiveNTT_Packed_stageTwiddles_spec__0_spec__0_spec__1_spec__2___redArg",
+              "instructions": 30114
+            },
+            {
+              "name": "mi_page_queue_push(mi_theap_s*, mi_page_queue_s*, mi_page_s*)",
+              "instructions": 27726
+            },
+            {
+              "name": "_mi_bitmap_forall_setc_rangesn(mi_bitmap_s*, unsigned long, bool (*)(unsigned long, unsigned long, mi_arena_s*, void*), mi_arena_s*, void*)",
+              "instructions": 25467
+            },
+            {
+              "name": "_mi_bitmap_forall_setc_ranges(mi_bitmap_s*, bool (*)(unsigned long, unsigned long, mi_arena_s*, void*), mi_arena_s*, void*)",
+              "instructions": 25427
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_computableNormalizedWValuesArray___at___00AdditiveNTT_computableTwiddleTableArray___at___00AdditiveNTT_Packed_stageTwiddles_spec__0_spec__0___redArg___lam__0",
+              "instructions": 24934
+            },
+            {
+              "name": "mi_arena_try_purge_visitor(unsigned long, unsigned long, mi_arena_s*, void*)",
+              "instructions": 24122
+            },
+            {
+              "name": "mi_page_map_set_range_prim(mi_page_s*, unsigned long, unsigned long, unsigned long)",
+              "instructions": 24039
+            },
+            {
+              "name": "mi_stats_add(mi_stats_s*, mi_stats_s const*)",
+              "instructions": 23069
+            },
+            {
+              "name": "mi_arena_try_purge_range(mi_arena_s*, unsigned long, unsigned long)",
+              "instructions": 21924
+            },
+            {
+              "name": "mi_page_queue_remove(mi_page_queue_s*, mi_page_s*)",
+              "instructions": 21002
+            },
+            {
+              "name": "mi_bitmap_popcountN(mi_bitmap_s*, unsigned long, unsigned long)",
+              "instructions": 20632
+            },
+            {
+              "name": "mi_bchunk_setN(mi_bchunk_s*, unsigned long, unsigned long, unsigned long*)",
+              "instructions": 17959
+            },
+            {
+              "name": "lean_obj_once_cold",
+              "instructions": 14514
+            },
+            {
+              "name": "mi_arenas_page_free_prim(mi_page_s*)",
+              "instructions": 13401
+            },
+            {
+              "name": "_mi_arenas_page_abandon(mi_page_s*, mi_theap_s*)",
+              "instructions": 13079
+            },
+            {
+              "name": "mi_bchunk_try_find_and_clear_1(mi_bchunk_s*, unsigned long, unsigned long*, bool*)",
+              "instructions": 12912
+            },
+            {
+              "name": "_mi_arenas_page_free(mi_page_s*, mi_theap_s*)",
+              "instructions": 12737
+            },
+            {
+              "name": "mi_bchunk_try_find_and_clear(mi_bchunk_s*, unsigned long*)",
+              "instructions": 12108
+            },
+            {
+              "name": "mi_heap_ensure_arena_pages(mi_heap_s*, mi_arena_s*)",
+              "instructions": 10400
+            },
+            {
+              "name": "mi_bbitmap_try_clearNC(mi_bbitmap_s*, unsigned long, unsigned long)",
+              "instructions": 8869
+            },
+            {
+              "name": "lean_apply_3",
+              "instructions": 8607
+            },
+            {
+              "name": "lp_LeanVmSecurity_main___lam__0___boxed",
+              "instructions": 8519
+            },
+            {
+              "name": "lp_LeanVmSecurity_pcsMark",
+              "instructions": 8248
+            },
+            {
+              "name": "_mi_arenas_free(mi_subproc_s*, void*, unsigned long, mi_memid_s)",
+              "instructions": 8108
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Packed_flatBasis___boxed",
+              "instructions": 7292
+            },
+            {
+              "name": "_init_lp_LeanVmSecurity_LeanVmSecurity_Prover_Commitment_commitInitial___redArg___lam__0___closed__0",
+              "instructions": 5797
+            },
+            {
+              "name": "l_List_finRange",
+              "instructions": 5795
+            },
+            {
+              "name": "l_List_ofFn___redArg",
+              "instructions": 5793
+            },
+            {
+              "name": "l_Fin_foldr_loop___at___00List_ofFn_spec__0___redArg",
+              "instructions": 5788
+            },
+            {
+              "name": "lean_mark_persistent",
+              "instructions": 5372
+            },
+            {
+              "name": "mi_free_block_mt(mi_page_s*, mi_block_s*, bool, bool)",
+              "instructions": 5356
+            },
+            {
+              "name": "mi_free_try_collect_mt(mi_page_s*, mi_block_s*)",
+              "instructions": 5146
+            },
+            {
+              "name": "clock_gettime",
+              "instructions": 5027
+            },
+            {
+              "name": "_mi_page_retire(mi_page_s*)",
+              "instructions": 4987
+            },
+            {
+              "name": "mi_arena_schedule_purge(mi_arena_s*, unsigned long, unsigned long)",
+              "instructions": 4845
+            },
+            {
+              "name": "mi_bbitmap_setN(mi_bbitmap_s*, unsigned long, unsigned long)",
+              "instructions": 4673
+            },
+            {
+              "name": "lp_LeanVmSecurity_main___lam__0",
+              "instructions": 4633
+            },
+            {
+              "name": "mi_huge_page_alloc(mi_theap_s*, unsigned long, unsigned long, mi_page_queue_s*)",
+              "instructions": 3634
+            },
+            {
+              "name": "_mi_os_purge_ex(mi_subproc_s*, void*, unsigned long, bool, unsigned long, bool (*)(bool, void*, unsigned long, bool*, void*), void*)",
+              "instructions": 2736
+            },
+            {
+              "name": "lean_io_prim_handle_get_line",
+              "instructions": 2470
+            },
+            {
+              "name": "mi_abandoned_page_try_reclaim(mi_page_s*, long)",
+              "instructions": 2422
+            },
+            {
+              "name": "mi_abandoned_page_try_free(mi_page_s*)",
+              "instructions": 2091
+            },
+            {
+              "name": "mi_bitmap_clearN(mi_bitmap_s*, unsigned long, unsigned long)",
+              "instructions": 1535
+            },
+            {
+              "name": "0x0000000000015220",
+              "instructions": 1467
+            },
+            {
+              "name": "_mi_preloading()",
+              "instructions": 1449
+            },
+            {
+              "name": "lean_io_prim_handle_put_str",
+              "instructions": 1439
+            },
+            {
+              "name": "_IO_doallocbuf",
+              "instructions": 1438
+            },
+            {
+              "name": "_mi_theap_page_reclaim(mi_theap_s*, mi_page_s*)",
+              "instructions": 1434
+            },
+            {
+              "name": "fwrite",
+              "instructions": 1396
+            },
+            {
+              "name": "_IO_file_doallocate",
+              "instructions": 1380
+            },
+            {
+              "name": "_init_lp_CompStark_CompStark_Keccak_Sponge_digest___closed__1",
+              "instructions": 1350
+            },
+            {
+              "name": "_init_lp_CompPoly_Multiset_sum___at___00Finset_sum___at___00AdditiveNTT_computableTwiddleTableArray___at___00AdditiveNTT_Packed_stageTwiddles_spec__0_spec__1_spec__4___closed__2",
+              "instructions": 1343
+            },
+            {
+              "name": "l_BitVec_ofNat",
+              "instructions": 1340
+            },
+            {
+              "name": "0x0000000000012af0",
+              "instructions": 1326
+            },
+            {
+              "name": "_IO_file_xsputn",
+              "instructions": 1321
+            },
+            {
+              "name": "lean::io_handle_finalizer(void*)",
+              "instructions": 1307
+            },
+            {
+              "name": "fclose",
+              "instructions": 1303
+            },
+            {
+              "name": "0x0000000005b863f0",
+              "instructions": 1294
+            },
+            {
+              "name": "_IO_file_overflow",
+              "instructions": 1183
+            },
+            {
+              "name": "lean_obj_once_cold'2",
+              "instructions": 1162
+            },
+            {
+              "name": "0x000000000000b0d0",
+              "instructions": 1112
+            },
+            {
+              "name": "lean_io_prim_handle_mk",
+              "instructions": 1090
+            },
+            {
+              "name": "mi_bchunk_xsetNC(bool, mi_bchunk_s*, unsigned long, unsigned long, unsigned long*, bool*)",
+              "instructions": 867
+            },
+            {
+              "name": "0x000000000000a530",
+              "instructions": 802
+            },
+            {
+              "name": "_mi_deferred_free(mi_theap_s*, bool)",
+              "instructions": 735
+            },
+            {
+              "name": "l_String_Slice_trimAscii",
+              "instructions": 725
+            },
+            {
+              "name": "fdopen",
+              "instructions": 696
+            },
+            {
+              "name": "_init_lp_CompPoly_AdditiveNTT_Bitsliced_stageSweep___redArg___closed__0",
+              "instructions": 655
+            },
+            {
+              "name": "_IO_file_close_it",
+              "instructions": 638
+            },
+            {
+              "name": "lean_cstr_to_nat",
+              "instructions": 632
+            },
+            {
+              "name": "mi_bchunk_try_find_and_clear_8(mi_bchunk_s*, unsigned long, unsigned long*, bool*)",
+              "instructions": 626
+            },
+            {
+              "name": "0x00000000000a9c90",
+              "instructions": 614
+            },
+            {
+              "name": "mi_bchunk_try_find_and_clear8(mi_bchunk_s*, unsigned long*)",
+              "instructions": 604
+            },
+            {
+              "name": "0x0000000005b863e0",
+              "instructions": 580
+            },
+            {
+              "name": "mi_bchunk_try_find_and_clearNC(mi_bchunk_s*, unsigned long, unsigned long*, bool*)",
+              "instructions": 561
+            },
+            {
+              "name": "__gmpz_mul",
+              "instructions": 534
+            },
+            {
+              "name": "_IO_setb",
+              "instructions": 516
+            },
+            {
+              "name": "l_UInt64_ofBitVec___boxed",
+              "instructions": 490
+            },
+            {
+              "name": "lean::mpz::mpz(char const*)",
+              "instructions": 487
+            },
+            {
+              "name": "_IO_default_uflow",
+              "instructions": 486
+            },
+            {
+              "name": "__gmpz_init_set_str",
+              "instructions": 485
+            },
+            {
+              "name": "__gmpz_set_str",
+              "instructions": 481
+            },
+            {
+              "name": "__uflow",
+              "instructions": 473
+            },
+            {
+              "name": "l_String_Slice_Pos_revSkipWhile___at___00String_Slice_trimAscii_spec__1",
+              "instructions": 472
+            },
+            {
+              "name": "_IO_file_underflow",
+              "instructions": 462
+            },
+            {
+              "name": "_mi_arenas_page_unabandon(mi_page_s*, mi_theap_s*)",
+              "instructions": 454
+            },
+            {
+              "name": "std::__1::__poll_with_backoff_results std::__1::__libcpp_thread_poll_with_backoff[abi:nqe230100]<std::__1::__atomic_wait_unless[abi:nqe230100]<std::__1::__atomic_base<int, false>, std::__1::__atomic_wait[abi:nqe230100]<std::__1::__atomic_base<int, false> const, int>(std::__1::__atomic_base<int, false> const&, int, std::__1::memory_order)::{lambda(int const&)#1}>(std::__1::__atomic_base<int, false> const&, std::__1::memory_order, std::__1::__atomic_wait[abi:nqe230100]<std::__1::__atomic_base<int, false> const, int>(std::__1::__atomic_base<int, false> const&, int, std::__1::memory_order)::{lambda(int const&)#1}&&)::{lambda()#1}, std::__1::__atomic_wait_backoff_impl<std::__1::__atomic_base<int, false>, std::__1::__atomic_wait[abi:nqe230100]<std::__1::__atomic_base<int, false> const, int>(std::__1::__atomic_base<int, false> const&, int, std::__1::memory_order)::{lambda(int const&)#1}>&>(std::__1::__atomic_base<int, false> const&&, std::__1::__atomic_wait[abi:nqe230100]<std::__1::__atomic_base<int, false> const, int>(std::__1::__atomic_base<int, false> const&, int, std::__1::memory_order)::{lambda(int const&)#1}&&, std::__1::chrono::duration<long long, std::__1::ratio<1l, 1000000000l> >)",
+              "instructions": 406
+            },
+            {
+              "name": "operator delete[](void*, unsigned long)",
+              "instructions": 388
+            },
+            {
+              "name": "operator delete[](void*)",
+              "instructions": 384
+            },
+            {
+              "name": "operator delete(void*)",
+              "instructions": 380
+            },
+            {
+              "name": "__gmpz_set",
+              "instructions": 348
+            },
+            {
+              "name": "void std::__1::__atomic_notify_one_native<4ul>(void const*)",
+              "instructions": 343
+            },
+            {
+              "name": "mi_bchunk_try_find_and_clearNX(mi_bchunk_s*, unsigned long, unsigned long*, bool*)",
+              "instructions": 336
+            },
+            {
+              "name": "mi_page_thread_collect_to_local(mi_page_s*, mi_block_s*)",
+              "instructions": 330
+            },
+            {
+              "name": "mi_bchunk_popcountNC(mi_bchunk_s*, unsigned long, unsigned long, unsigned long)",
+              "instructions": 329
+            },
+            {
+              "name": "0x000000000000a390",
+              "instructions": 298
+            },
+            {
+              "name": "lean_io_prim_handle_flush",
+              "instructions": 273
+            },
+            {
+              "name": "_IO_un_link",
+              "instructions": 257
+            },
+            {
+              "name": "l_List_finRange___lam__0___boxed",
+              "instructions": 256
+            },
+            {
+              "name": "0x0000000000091920",
+              "instructions": 250
+            },
+            {
+              "name": "fflush",
+              "instructions": 235
+            },
+            {
+              "name": "std::__1::__hash_memory(void const*, unsigned long)",
+              "instructions": 231
+            },
+            {
+              "name": "operator new[](unsigned long)",
+              "instructions": 228
+            },
+            {
+              "name": "_IO_link_in",
+              "instructions": 224
+            },
+            {
+              "name": "operator new(unsigned long)",
+              "instructions": 224
+            },
+            {
+              "name": "madvise",
+              "instructions": 216
+            },
+            {
+              "name": "0x00000000000ab070",
+              "instructions": 200
+            },
+            {
+              "name": "std::__1::chrono::steady_clock::now()",
+              "instructions": 198
+            },
+            {
+              "name": "lean_string_append",
+              "instructions": 185
+            },
+            {
+              "name": "_IO_file_sync",
+              "instructions": 184
+            },
+            {
+              "name": "__gmpz_set_ui",
+              "instructions": 184
+            },
+            {
+              "name": "std::__1::__murmur2_or_cityhash<unsigned long, 64ul>::operator()[abi:nqe230100](void const*, unsigned long) const",
+              "instructions": 182
+            },
+            {
+              "name": "lean::mk_string(std::__1::basic_string<char, std::__1::char_traits<char>, std::__1::allocator<char> > const&)",
+              "instructions": 174
+            },
+            {
+              "name": "lean_byte_array_mk",
+              "instructions": 173
+            },
+            {
+              "name": "lean_uint32_once_cold",
+              "instructions": 170
+            },
+            {
+              "name": "0x00000000000274e0",
+              "instructions": 168
+            },
+            {
+              "name": "_IO_do_write",
+              "instructions": 166
+            },
+            {
+              "name": "lean_mk_string_from_bytes",
+              "instructions": 165
+            },
+            {
+              "name": "uv__io_poll",
+              "instructions": 160
+            },
+            {
+              "name": "open",
+              "instructions": 158
+            },
+            {
+              "name": "mi_bchunk_try_clearNC(mi_bchunk_s*, unsigned long, unsigned long, bool*, bool*)",
+              "instructions": 157
+            },
+            {
+              "name": "__gmpn_set_str",
+              "instructions": 156
+            },
+            {
+              "name": "l_String_Slice_posLE",
+              "instructions": 154
+            },
+            {
+              "name": "lean_dec_ref_known",
+              "instructions": 140
+            },
+            {
+              "name": "l_String_Pos_Raw_isValidForSlice",
+              "instructions": 126
+            },
+            {
+              "name": "__gmpn_bc_set_str",
+              "instructions": 124
+            },
+            {
+              "name": "_mi_page_free_collect_partly(mi_page_s*, mi_block_s*)",
+              "instructions": 120
+            },
+            {
+              "name": "mi_bchunk_try_clearNX(mi_bchunk_s*, unsigned long, unsigned long, bool*, bool*)",
+              "instructions": 120
+            },
+            {
+              "name": "std::__1::basic_string<char, std::__1::char_traits<char>, std::__1::allocator<char> >::push_back(char)",
+              "instructions": 120
+            },
+            {
+              "name": "lp_LeanVmSecurity_LeanVmSecurityTests_ProverStages_checkM___lam__0",
+              "instructions": 114
+            },
+            {
+              "name": "0x0000000000095f40",
+              "instructions": 112
+            },
+            {
+              "name": "_init_lp_CompStark_CompStark_Keccak_Sponge_digest___closed__0",
+              "instructions": 112
+            },
+            {
+              "name": "0x00000000000a9bb0",
+              "instructions": 105
+            },
+            {
+              "name": "l_String_Slice_toString",
+              "instructions": 105
+            },
+            {
+              "name": "lean_mk_array",
+              "instructions": 103
+            },
+            {
+              "name": "lean_string_utf8_extract_fast",
+              "instructions": 100
+            },
+            {
+              "name": "_IO_file_write",
+              "instructions": 95
+            },
+            {
+              "name": "lean::validate_utf8(unsigned char const*, unsigned long, unsigned long&, unsigned long&)",
+              "instructions": 91
+            },
+            {
+              "name": "0x0000000000098630",
+              "instructions": 90
+            },
+            {
+              "name": "mi_bbitmap_set_chunk_bin(mi_bbitmap_s*, unsigned long, mi_chunkbin_e)",
+              "instructions": 87
+            },
+            {
+              "name": "fcntl",
+              "instructions": 82
+            },
+            {
+              "name": "0x00000000000986b0",
+              "instructions": 75
+            },
+            {
+              "name": "_IO_default_xsputn",
+              "instructions": 75
+            },
+            {
+              "name": "lean_copy_string_nonlinear",
+              "instructions": 73
+            },
+            {
+              "name": "_IO_file_finish",
+              "instructions": 68
+            },
+            {
+              "name": "epoll_pwait",
+              "instructions": 61
+            },
+            {
+              "name": "0x00000000000a92d0",
+              "instructions": 60
+            },
+            {
+              "name": "__gmpn_mul_1_coreihwl",
+              "instructions": 60
+            },
+            {
+              "name": "0x000000000018bac0",
+              "instructions": 58
+            },
+            {
+              "name": "lean_io_mono_nanos_now",
+              "instructions": 58
+            },
+            {
+              "name": "lean_string_eq_cold",
+              "instructions": 58
+            },
+            {
+              "name": "_init_lp_CompPoly_Multiset_sum___at___00Finset_sum___at___00AdditiveNTT_computableTwiddleTableArray___at___00AdditiveNTT_Packed_stageTwiddles_spec__0_spec__1_spec__4___closed__0",
+              "instructions": 57
+            },
+            {
+              "name": "mi_bbitmap_chunkmap_try_clear(mi_bbitmap_s*, unsigned long)",
+              "instructions": 57
+            },
+            {
+              "name": "write",
+              "instructions": 57
+            },
+            {
+              "name": "l_String_Slice_Pos_skipWhile___at___00String_Slice_trimAscii_spec__0",
+              "instructions": 56
+            },
+            {
+              "name": "lp_mathlib_Equiv_symm___redArg",
+              "instructions": 54
+            },
+            {
+              "name": "0x0000000000098ef0",
+              "instructions": 52
+            },
+            {
+              "name": "read",
+              "instructions": 51
+            },
+            {
+              "name": "0x0000000000095ed0",
+              "instructions": 50
+            },
+            {
+              "name": "feof",
+              "instructions": 47
+            },
+            {
+              "name": "ferror",
+              "instructions": 47
+            },
+            {
+              "name": "_IO_default_finish",
+              "instructions": 40
+            },
+            {
+              "name": "0x0000000000188620",
+              "instructions": 38
+            },
+            {
+              "name": "uv__hrtime",
+              "instructions": 37
+            },
+            {
+              "name": "0x0000000000098f40",
+              "instructions": 36
+            },
+            {
+              "name": "0x000000000011ca40",
+              "instructions": 36
+            },
+            {
+              "name": "lean::validate_utf8_one(unsigned char const*, unsigned long, unsigned long&)",
+              "instructions": 36
+            },
+            {
+              "name": "_IO_file_read",
+              "instructions": 33
+            },
+            {
+              "name": "lean::utf8_strlen(char const*, unsigned long)",
+              "instructions": 30
+            },
+            {
+              "name": "_IO_unsave_markers",
+              "instructions": 28
+            },
+            {
+              "name": "_IO_switch_to_get_mode",
+              "instructions": 26
+            },
+            {
+              "name": "flockfile",
+              "instructions": 23
+            },
+            {
+              "name": "_IO_file_close",
+              "instructions": 18
+            },
+            {
+              "name": "_IO_file_stat",
+              "instructions": 18
+            },
+            {
+              "name": "lean_nat_big_mod",
+              "instructions": 15
+            },
+            {
+              "name": "lp_LeanVmSecurity_IO_ofExcept___at___00LeanVmSecurityTests_ProverStages_checkM_spec__0___redArg",
+              "instructions": 15
+            },
+            {
+              "name": "__close_nocancel",
+              "instructions": 12
+            },
+            {
+              "name": "fstat",
+              "instructions": 12
+            },
+            {
+              "name": "funlockfile",
+              "instructions": 12
+            },
+            {
+              "name": "_init_lp_CompPoly_AdditiveNTT_Bitsliced_prepareChunk___redArg___closed__0",
+              "instructions": 7
+            },
+            {
+              "name": "__ctype_b_loc",
+              "instructions": 4
+            },
+            {
+              "name": "__errno_location",
+              "instructions": 4
+            },
+            {
+              "name": "uv__metrics_set_provider_entry_time",
+              "instructions": 4
+            }
+          ]
+        },
+        {
+          "file": "lean/callgrind.2",
+          "sha256": "ca26dcbcb5bece752b1bf3e29fe072aee38b3d04020fb8d69a16cad0260779a4",
+          "phase": "commit",
+          "total": 1409689418,
+          "functions": [
+            {
+              "name": "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_measured___at___00LeanVmSecurity_Prover_PcsNative_phaseM___at___00LeanVmSecurity_Prover_PcsNative_phaseLoopM___at___00LeanVmSecurity_Prover_PcsNative_openWhirM___at___00LeanVmSecurity_Prover_PcsNative_openBasisM___at___00LeanVmSecurityTests_ProverStages_checkM_spec__9_spec__14_spec__15_spec__23_spec__26___redArg",
+              "instructions": 1409689258
+            },
+            {
+              "name": "lean_apply_1",
+              "instructions": 1409682559
+            },
+            {
+              "name": "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_phaseM___at___00LeanVmSecurity_Prover_PcsNative_phaseLoopM___at___00LeanVmSecurity_Prover_PcsNative_openWhirM___at___00LeanVmSecurity_Prover_PcsNative_openBasisM___at___00LeanVmSecurityTests_ProverStages_checkM_spec__9_spec__14_spec__15_spec__23___lam__6___boxed",
+              "instructions": 1409682229
+            },
+            {
+              "name": "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_commitExtension",
+              "instructions": 1409682200
+            },
+            {
+              "name": "lp_CompStark_CompStark_Pcs_encodeExtensionRows___redArg",
+              "instructions": 1183239340
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Packed_tabulate",
+              "instructions": 858105586
+            },
+            {
+              "name": "lp_CompPoly_Fin_foldl_loop___at___00AdditiveNTT_Packed_tabulate_spec__0",
+              "instructions": 857103443
+            },
+            {
+              "name": "lean_apply_1'2",
+              "instructions": 732283109
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Packed_tileRows",
+              "instructions": 707284880
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Packed_tileRows___lam__0___boxed",
+              "instructions": 606087377
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Packed_tileRows___lam__0",
+              "instructions": 575668224
+            },
+            {
+              "name": "lean_nat_pow",
+              "instructions": 535336947
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Bitsliced_encode___redArg",
+              "instructions": 335332595
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Bitsliced_forward___redArg",
+              "instructions": 288958229
+            },
+            {
+              "name": "lp_CompPoly_Fin_foldl_loop___at___00AdditiveNTT_Bitsliced_forward_spec__0___redArg",
+              "instructions": 288958220
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Bitsliced_stageSweep___at___00AdditiveNTT_Bitsliced_forwardStage_spec__0___redArg",
+              "instructions": 288957856
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Bitsliced_foldAux___at___00AdditiveNTT_Bitsliced_fold___at___00AdditiveNTT_Bitsliced_stageSweep___at___00AdditiveNTT_Bitsliced_forwardStage_spec__0_spec__1_spec__3",
+              "instructions": 288937795
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Bitsliced_foldAux___at___00AdditiveNTT_Bitsliced_fold___at___00AdditiveNTT_Bitsliced_stageSweep___at___00AdditiveNTT_Bitsliced_forwardStage_spec__0_spec__0_spec__1___redArg",
+              "instructions": 265592198
+            },
+            {
+              "name": "lean::mpz::mpz(unsigned long)",
+              "instructions": 242239074
+            },
+            {
+              "name": "lp_CompStark_CompStark_Keccak_Merkle_commit",
+              "instructions": 210805232
+            },
+            {
+              "name": "lp_CompStark_CompStark_Keccak_Sponge_keccak256___redArg",
+              "instructions": 199459948
+            },
+            {
+              "name": "lp_CompStark_CompStark_Keccak_Sponge_run___redArg",
+              "instructions": 198984841
+            },
+            {
+              "name": "lean::mpz::~mpz()",
+              "instructions": 166736092
+            },
+            {
+              "name": "__gmpz_clear",
+              "instructions": 160444164
+            },
+            {
+              "name": "lean::mpz::pow(unsigned int) const",
+              "instructions": 152053910
+            },
+            {
+              "name": "__gmp_default_free",
+              "instructions": 149433290
+            },
+            {
+              "name": "lp_CompStark_CompStark_Keccak_Merkle_Tree_leaf",
+              "instructions": 148434821
+            },
+            {
+              "name": "free",
+              "instructions": 146287898
+            },
+            {
+              "name": "__gmpz_pow_ui",
+              "instructions": 141043043
+            },
+            {
+              "name": "__gmpz_n_pow_ui",
+              "instructions": 135799031
+            },
+            {
+              "name": "lp_CompStark_CompStark_Pcs_compactEncodingRows___redArg",
+              "instructions": 130164004
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Bitsliced_applyScratch",
+              "instructions": 118599958
+            },
+            {
+              "name": "0x00000000000ab250",
+              "instructions": 84941444
+            },
+            {
+              "name": "__gmpz_realloc",
+              "instructions": 84941037
+            },
+            {
+              "name": "__gmpz_add",
+              "instructions": 83892320
+            },
+            {
+              "name": "__gmp_default_allocate",
+              "instructions": 80222072
+            },
+            {
+              "name": "__gmpz_init_set_ui",
+              "instructions": 72357126
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Bitsliced_prepareScratch",
+              "instructions": 71482644
+            },
+            {
+              "name": "malloc",
+              "instructions": 67638696
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Bitsliced_prepareChunk___redArg",
+              "instructions": 62524692
+            },
+            {
+              "name": "lp_CompStark_CompStark_Keccak_Merkle_carry",
+              "instructions": 62005805
+            },
+            {
+              "name": "lp_CompStark_CompStark_Keccak_Merkle_Tree_join",
+              "instructions": 58725462
+            },
+            {
+              "name": "lp_CompStark_CompStark_Pcs_compactEncodingRows___redArg___lam__0___boxed",
+              "instructions": 57023970
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Bitsliced_transpose",
+              "instructions": 55333680
+            },
+            {
+              "name": "lp_CompStark_CompStark_Keccak_hashNode___redArg",
+              "instructions": 54030073
+            },
+            {
+              "name": "lean_dec_ref_cold",
+              "instructions": 53623475
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Bitsliced_mapRows___at___00AdditiveNTT_Bitsliced_transposeRows_spec__0",
+              "instructions": 46373305
+            },
+            {
+              "name": "lp_CompStark_CompStark_Pcs_compactEncodingRows___redArg___lam__0",
+              "instructions": 38141664
+            },
+            {
+              "name": "lean::mpz::mpz(unsigned int)",
+              "instructions": 37227217
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Bitsliced_Native_store___redArg",
+              "instructions": 36585472
+            },
+            {
+              "name": "__gmp_default_reallocate",
+              "instructions": 29362312
+            },
+            {
+              "name": "mi_free",
+              "instructions": 23529033
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Bitsliced_matrix",
+              "instructions": 22445769
+            },
+            {
+              "name": "lean_alloc_small_object_core",
+              "instructions": 22233365
+            },
+            {
+              "name": "realloc",
+              "instructions": 22021734
+            },
+            {
+              "name": "__gmpz_mul_2exp",
+              "instructions": 16254137
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Bitsliced_Native_load___redArg",
+              "instructions": 9038451
+            },
+            {
+              "name": "__gmpn_lshift_coreisbr",
+              "instructions": 7864815
+            },
+            {
+              "name": "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_extensionInput",
+              "instructions": 7795218
+            },
+            {
+              "name": "l_Array_ofFn___redArg",
+              "instructions": 7746160
+            },
+            {
+              "name": "l_Array_ofFn_go___redArg",
+              "instructions": 7744197
+            },
+            {
+              "name": "lean::mpz::get_size_t() const",
+              "instructions": 5243280
+            },
+            {
+              "name": "lean_byte_array_copy_slice",
+              "instructions": 4498185
+            },
+            {
+              "name": "lp_CompStark_CompStark_Pcs_padEncodingRows___lam__0___boxed",
+              "instructions": 4227369
+            },
+            {
+              "name": "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_extensionCommitRowsNative",
+              "instructions": 3990027
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Bitsliced_Plan_create___redArg",
+              "instructions": 3757264
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Bitsliced_Plan_create___redArg___lam__1___boxed",
+              "instructions": 3753877
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Bitsliced_Plan_create___redArg___lam__1",
+              "instructions": 3753786
+            },
+            {
+              "name": "lean_copy_sarray_nonlinear",
+              "instructions": 3365549
+            },
+            {
+              "name": "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_extensionCommitRowsNative___lam__0___boxed",
+              "instructions": 3136724
+            },
+            {
+              "name": "lean_copy_sarray",
+              "instructions": 3070574
+            },
+            {
+              "name": "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_extensionInput___lam__0___boxed",
+              "instructions": 2998758
+            },
+            {
+              "name": "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_packedMerkleRow___redArg",
+              "instructions": 2833629
+            },
+            {
+              "name": "lean::mpz::mpz()",
+              "instructions": 2621635
+            },
+            {
+              "name": "lp_CompStark_CompStark_Pcs_padEncodingRows___lam__0",
+              "instructions": 2555472
+            },
+            {
+              "name": "l_ByteArray_extract",
+              "instructions": 2366685
+            },
+            {
+              "name": "_mi_malloc_generic(mi_theap_s*, unsigned long, unsigned long, mi_page_s**)",
+              "instructions": 2262961
+            },
+            {
+              "name": "__gmpz_init",
+              "instructions": 2097308
+            },
+            {
+              "name": "0x0000000000188d80",
+              "instructions": 1877421
+            },
+            {
+              "name": "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_extensionInput___lam__0",
+              "instructions": 1671168
+            },
+            {
+              "name": "lp_VCVio_BinaryTree_FullData_getRootValue___redArg",
+              "instructions": 1669521
+            },
+            {
+              "name": "lean::mpz::is_size_t() const",
+              "instructions": 1572984
+            },
+            {
+              "name": "lp_VCVio_BinaryTree_Skeleton_perfect",
+              "instructions": 1505936
+            },
+            {
+              "name": "lp_VCVio_BinaryTree_Skeleton_perfect'2",
+              "instructions": 1492816
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Packed_stageTwiddlesShared___redArg",
+              "instructions": 1331912
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Packed_subsetSums___at___00AdditiveNTT_Packed_stageTwiddlesShared_spec__0'2",
+              "instructions": 1198694
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Packed_subsetSums___at___00AdditiveNTT_Packed_stageTwiddlesShared_spec__0",
+              "instructions": 1149604
+            },
+            {
+              "name": "mi_malloc",
+              "instructions": 1130771
+            },
+            {
+              "name": "lp_CompPoly_BF64_Packed_zeros",
+              "instructions": 1001803
+            },
+            {
+              "name": "lp_CompPoly_ByteArray_zeros",
+              "instructions": 1000987
+            },
+            {
+              "name": "lp_CompPoly_ByteArray_fillZeros",
+              "instructions": 980631
+            },
+            {
+              "name": "mi_page_queue_find_free_ex(mi_theap_s*, mi_page_queue_s*, bool)",
+              "instructions": 758850
+            },
+            {
+              "name": "lp_CompPoly___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00AdditiveNTT_Packed_subsetSums___at___00AdditiveNTT_Packed_stageTwiddlesShared_spec__0_spec__0",
+              "instructions": 746925
+            },
+            {
+              "name": "lean::lean_del_core_other(lean_object*, unsigned char, lean_object*)",
+              "instructions": 696228
+            },
+            {
+              "name": "lp_CompStark_CompStark_Keccak_Sponge_partialLane",
+              "instructions": 573405
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Bitsliced_Plan_create___redArg___lam__0___boxed",
+              "instructions": 467130
+            },
+            {
+              "name": "mi_page_extend_free(mi_theap_s*, mi_page_s*)",
+              "instructions": 371403
+            },
+            {
+              "name": "lean_array_push",
+              "instructions": 321323
+            },
+            {
+              "name": "mi_page_free_list_extend(mi_page_s*, unsigned long, unsigned long)",
+              "instructions": 308749
+            },
+            {
+              "name": "mi_bin(unsigned long)",
+              "instructions": 308381
+            },
+            {
+              "name": "l_Array_append___redArg",
+              "instructions": 300558
+            },
+            {
+              "name": "lean_free_object",
+              "instructions": 213947
+            },
+            {
+              "name": "mi_free_size",
+              "instructions": 180451
+            },
+            {
+              "name": "lean_copy_expand_array",
+              "instructions": 177377
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_computableNormalizedWValuesArray___at___00AdditiveNTT_computableTwiddleTableArray___at___00AdditiveNTT_Packed_stageTwiddles_spec__0_spec__0___redArg",
+              "instructions": 176656
+            },
+            {
+              "name": "lp_VCVio_BinaryTree_getRootIndex",
+              "instructions": 147438
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Bitsliced_Plan_create___redArg___lam__0",
+              "instructions": 131056
+            },
+            {
+              "name": "_mi_arenas_page_alloc(mi_theap_s*, unsigned long, unsigned long)",
+              "instructions": 130235
+            },
+            {
+              "name": "mi_arenas_page_regular_alloc(mi_theap_s*, unsigned long, unsigned long)",
+              "instructions": 126244
+            },
+            {
+              "name": "lean_copy_expand_array_nonlinear",
+              "instructions": 106643
+            },
+            {
+              "name": "lp_CompPoly_BF64_Word_invMasked",
+              "instructions": 102622
+            },
+            {
+              "name": "mi_arenas_page_alloc_fresh(mi_theap_s*, unsigned long, unsigned long, unsigned long, bool)",
+              "instructions": 96580
+            },
+            {
+              "name": "lp_CompPoly_BF64_Word_frobeniusMasked",
+              "instructions": 73528
+            },
+            {
+              "name": "mi_arenas_try_alloc(mi_heap_s*, unsigned long, unsigned long, bool, bool, mi_arena_s*, unsigned long, int, mi_memid_s*)",
+              "instructions": 57195
+            },
+            {
+              "name": "mi_arenas_try_find_free(mi_heap_s*, unsigned long, unsigned long, bool, bool, mi_arena_s*, unsigned long, int, mi_memid_s*)",
+              "instructions": 53765
+            },
+            {
+              "name": "mi_arena_try_alloc_at(mi_arena_s*, unsigned long, bool, unsigned long, mi_memid_s*)",
+              "instructions": 46023
+            },
+            {
+              "name": "l_Array_ofFn___redArg'2",
+              "instructions": 44056
+            },
+            {
+              "name": "l_Array_ofFn_go___redArg'2",
+              "instructions": 43380
+            },
+            {
+              "name": "_mi_page_abandon(mi_page_s*, mi_page_queue_s*)",
+              "instructions": 40759
+            },
+            {
+              "name": "_mi_arenas_collect(bool, bool, mi_tld_s*)",
+              "instructions": 31205
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_computableNormalizedWValuesArray___at___00AdditiveNTT_computableTwiddleTableArray___at___00AdditiveNTT_Packed_stageTwiddles_spec__0_spec__0___redArg___lam__0___boxed",
+              "instructions": 25948
+            },
+            {
+              "name": "mi_bbitmap_try_find_and_clear_generic(mi_bbitmap_s*, unsigned long, unsigned long, unsigned long*, bool (*)(mi_bchunk_s*, unsigned long, unsigned long*, bool*))",
+              "instructions": 25362
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_subspacePolynomialConstantsArrayLoop___at___00AdditiveNTT_subspacePolynomialConstantsArray___at___00AdditiveNTT_computableNormalizedWValuesArray___at___00AdditiveNTT_computableTwiddleTableArray___at___00AdditiveNTT_Packed_stageTwiddles_spec__0_spec__0_spec__1_spec__2___redArg",
+              "instructions": 24856
+            },
+            {
+              "name": "_mi_theap_collect_retired(mi_theap_s*, bool)",
+              "instructions": 24145
+            },
+            {
+              "name": "lean_alloc_object",
+              "instructions": 23094
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_computableNormalizedWValuesArray___at___00AdditiveNTT_computableTwiddleTableArray___at___00AdditiveNTT_Packed_stageTwiddles_spec__0_spec__0___redArg___lam__0",
+              "instructions": 20800
+            },
+            {
+              "name": "_mi_bitmap_forall_setc_rangesn(mi_bitmap_s*, unsigned long, bool (*)(unsigned long, unsigned long, mi_arena_s*, void*), mi_arena_s*, void*)",
+              "instructions": 20549
+            },
+            {
+              "name": "_mi_bitmap_forall_setc_ranges(mi_bitmap_s*, bool (*)(unsigned long, unsigned long, mi_arena_s*, void*), mi_arena_s*, void*)",
+              "instructions": 20533
+            },
+            {
+              "name": "mi_bitmap_setN(mi_bitmap_s*, unsigned long, unsigned long, unsigned long*)",
+              "instructions": 20407
+            },
+            {
+              "name": "mi_arena_try_purge_visitor(unsigned long, unsigned long, mi_arena_s*, void*)",
+              "instructions": 18286
+            },
+            {
+              "name": "mi_page_queue_push(mi_theap_s*, mi_page_queue_s*, mi_page_s*)",
+              "instructions": 18005
+            },
+            {
+              "name": "mi_arena_try_purge_range(mi_arena_s*, unsigned long, unsigned long)",
+              "instructions": 16716
+            },
+            {
+              "name": "mi_theap_collect_ex(mi_theap_s*, mi_collect_e)",
+              "instructions": 16012
+            },
+            {
+              "name": "0x0000000000189780",
+              "instructions": 8738
+            },
+            {
+              "name": "mi_page_queue_remove(mi_page_queue_s*, mi_page_s*)",
+              "instructions": 8132
+            },
+            {
+              "name": "mi_arenas_page_free_prim(mi_page_s*)",
+              "instructions": 7963
+            },
+            {
+              "name": "_mi_arenas_page_free(mi_page_s*, mi_theap_s*)",
+              "instructions": 7818
+            },
+            {
+              "name": "mi_page_map_set_range_prim(mi_page_s*, unsigned long, unsigned long, unsigned long)",
+              "instructions": 6645
+            },
+            {
+              "name": "lean_apply_3",
+              "instructions": 6387
+            },
+            {
+              "name": "lp_LeanVmSecurity_main___lam__0___boxed",
+              "instructions": 6299
+            },
+            {
+              "name": "lp_LeanVmSecurity_pcsMark",
+              "instructions": 6026
+            },
+            {
+              "name": "mi_bbitmap_try_clearNC(mi_bbitmap_s*, unsigned long, unsigned long)",
+              "instructions": 6006
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Packed_flatBasis___boxed",
+              "instructions": 5577
+            },
+            {
+              "name": "mi_bchunk_setN(mi_bchunk_s*, unsigned long, unsigned long, unsigned long*)",
+              "instructions": 5516
+            },
+            {
+              "name": "mi_bitmap_popcountN(mi_bitmap_s*, unsigned long, unsigned long)",
+              "instructions": 5057
+            },
+            {
+              "name": "_mi_arenas_free(mi_subproc_s*, void*, unsigned long, mi_memid_s)",
+              "instructions": 4729
+            },
+            {
+              "name": "mi_free_block_mt(mi_page_s*, mi_block_s*, bool, bool)",
+              "instructions": 4545
+            },
+            {
+              "name": "mi_free_try_collect_mt(mi_page_s*, mi_block_s*)",
+              "instructions": 4335
+            },
+            {
+              "name": "lp_LeanVmSecurity_main___lam__0",
+              "instructions": 3829
+            },
+            {
+              "name": "_mi_arenas_page_abandon(mi_page_s*, mi_theap_s*)",
+              "instructions": 3455
+            },
+            {
+              "name": "mi_bbitmap_setN(mi_bbitmap_s*, unsigned long, unsigned long)",
+              "instructions": 3446
+            },
+            {
+              "name": "mi_huge_page_alloc(mi_theap_s*, unsigned long, unsigned long, mi_page_queue_s*)",
+              "instructions": 3399
+            },
+            {
+              "name": "mi_stats_add(mi_stats_s*, mi_stats_s const*)",
+              "instructions": 3328
+            },
+            {
+              "name": "mi_bchunk_try_find_and_clear_1(mi_bchunk_s*, unsigned long, unsigned long*, bool*)",
+              "instructions": 3327
+            },
+            {
+              "name": "mi_bchunk_try_find_and_clear(mi_bchunk_s*, unsigned long*)",
+              "instructions": 3145
+            },
+            {
+              "name": "mi_arena_schedule_purge(mi_arena_s*, unsigned long, unsigned long)",
+              "instructions": 2835
+            },
+            {
+              "name": "mi_abandoned_page_try_reclaim(mi_page_s*, long)",
+              "instructions": 2632
+            },
+            {
+              "name": "mi_heap_ensure_arena_pages(mi_heap_s*, mi_arena_s*)",
+              "instructions": 2450
+            },
+            {
+              "name": "_mi_os_purge_ex(mi_subproc_s*, void*, unsigned long, bool, unsigned long, bool (*)(bool, void*, unsigned long, bool*, void*), void*)",
+              "instructions": 2356
+            },
+            {
+              "name": "_mi_page_retire(mi_page_s*)",
+              "instructions": 1661
+            },
+            {
+              "name": "_mi_theap_page_reclaim(mi_theap_s*, mi_page_s*)",
+              "instructions": 1568
+            },
+            {
+              "name": "clock_gettime",
+              "instructions": 1474
+            },
+            {
+              "name": "lean::io_handle_finalizer(void*)",
+              "instructions": 1307
+            },
+            {
+              "name": "fclose",
+              "instructions": 1303
+            },
+            {
+              "name": "mi_abandoned_page_try_free(mi_page_s*)",
+              "instructions": 1115
+            },
+            {
+              "name": "lean_io_prim_handle_mk",
+              "instructions": 1090
+            },
+            {
+              "name": "lean_io_prim_handle_get_line",
+              "instructions": 1054
+            },
+            {
+              "name": "mi_bitmap_clearN(mi_bitmap_s*, unsigned long, unsigned long)",
+              "instructions": 922
+            },
+            {
+              "name": "l_String_Slice_trimAscii",
+              "instructions": 725
+            },
+            {
+              "name": "mi_bchunk_try_find_and_clearNX(mi_bchunk_s*, unsigned long, unsigned long*, bool*)",
+              "instructions": 721
+            },
+            {
+              "name": "fdopen",
+              "instructions": 696
+            },
+            {
+              "name": "_IO_file_close_it",
+              "instructions": 638
+            },
+            {
+              "name": "lean_io_prim_handle_put_str",
+              "instructions": 633
+            },
+            {
+              "name": "_IO_doallocbuf",
+              "instructions": 632
+            },
+            {
+              "name": "lean_cstr_to_nat",
+              "instructions": 632
+            },
+            {
+              "name": "fwrite",
+              "instructions": 590
+            },
+            {
+              "name": "0x0000000005b863e0",
+              "instructions": 580
+            },
+            {
+              "name": "_IO_file_doallocate",
+              "instructions": 574
+            },
+            {
+              "name": "_IO_setb",
+              "instructions": 516
+            },
+            {
+              "name": "_IO_file_xsputn",
+              "instructions": 515
+            },
+            {
+              "name": "_mi_preloading()",
+              "instructions": 492
+            },
+            {
+              "name": "0x0000000005b863f0",
+              "instructions": 488
+            },
+            {
+              "name": "lean::mpz::mpz(char const*)",
+              "instructions": 487
+            },
+            {
+              "name": "_IO_default_uflow",
+              "instructions": 486
+            },
+            {
+              "name": "__gmpz_init_set_str",
+              "instructions": 485
+            },
+            {
+              "name": "__gmpz_set_str",
+              "instructions": 481
+            },
+            {
+              "name": "__uflow",
+              "instructions": 473
+            },
+            {
+              "name": "l_String_Slice_Pos_revSkipWhile___at___00String_Slice_trimAscii_spec__1",
+              "instructions": 472
+            },
+            {
+              "name": "_IO_file_underflow",
+              "instructions": 462
+            },
+            {
+              "name": "l_UInt64_ofBitVec___boxed",
+              "instructions": 455
+            },
+            {
+              "name": "_mi_arenas_page_unabandon(mi_page_s*, mi_theap_s*)",
+              "instructions": 452
+            },
+            {
+              "name": "_IO_file_overflow",
+              "instructions": 377
+            },
+            {
+              "name": "mi_bchunk_xsetNC(bool, mi_bchunk_s*, unsigned long, unsigned long, unsigned long*, bool*)",
+              "instructions": 369
+            },
+            {
+              "name": "__gmpz_mul",
+              "instructions": 356
+            },
+            {
+              "name": "mi_bchunk_try_find_and_clearNC(mi_bchunk_s*, unsigned long, unsigned long*, bool*)",
+              "instructions": 336
+            },
+            {
+              "name": "mi_page_thread_collect_to_local(mi_page_s*, mi_block_s*)",
+              "instructions": 330
+            },
+            {
+              "name": "lean_io_prim_handle_flush",
+              "instructions": 273
+            },
+            {
+              "name": "_IO_un_link",
+              "instructions": 257
+            },
+            {
+              "name": "0x00000000000ab650",
+              "instructions": 256
+            },
+            {
+              "name": "0x0000000000091920",
+              "instructions": 250
+            },
+            {
+              "name": "fflush",
+              "instructions": 235
+            },
+            {
+              "name": "__gmpz_set",
+              "instructions": 232
+            },
+            {
+              "name": "mi_bchunk_popcountNC(mi_bchunk_s*, unsigned long, unsigned long, unsigned long)",
+              "instructions": 225
+            },
+            {
+              "name": "_IO_link_in",
+              "instructions": 224
+            },
+            {
+              "name": "0x00000000000ab070",
+              "instructions": 200
+            },
+            {
+              "name": "lean_string_append",
+              "instructions": 187
+            },
+            {
+              "name": "madvise",
+              "instructions": 186
+            },
+            {
+              "name": "mi_bchunk_try_find_and_clear_8(mi_bchunk_s*, unsigned long, unsigned long*, bool*)",
+              "instructions": 186
+            },
+            {
+              "name": "_IO_file_sync",
+              "instructions": 184
+            },
+            {
+              "name": "__gmpz_set_ui",
+              "instructions": 184
+            },
+            {
+              "name": "mi_bchunk_try_find_and_clear8(mi_bchunk_s*, unsigned long*)",
+              "instructions": 180
+            },
+            {
+              "name": "lean::mk_string(std::__1::basic_string<char, std::__1::char_traits<char>, std::__1::allocator<char> > const&)",
+              "instructions": 174
+            },
+            {
+              "name": "_IO_do_write",
+              "instructions": 166
+            },
+            {
+              "name": "lean_mk_string_from_bytes",
+              "instructions": 165
+            },
+            {
+              "name": "open",
+              "instructions": 158
+            },
+            {
+              "name": "__gmpn_set_str",
+              "instructions": 156
+            },
+            {
+              "name": "l_String_Slice_posLE",
+              "instructions": 154
+            },
+            {
+              "name": "_mi_page_free_collect_partly(mi_page_s*, mi_block_s*)",
+              "instructions": 140
+            },
+            {
+              "name": "uv__io_poll'2",
+              "instructions": 131
+            },
+            {
+              "name": "l_String_Pos_Raw_isValidForSlice",
+              "instructions": 126
+            },
+            {
+              "name": "__gmpn_bc_set_str",
+              "instructions": 124
+            },
+            {
+              "name": "mi_bchunk_try_clearNX(mi_bchunk_s*, unsigned long, unsigned long, bool*, bool*)",
+              "instructions": 120
+            },
+            {
+              "name": "std::__1::basic_string<char, std::__1::char_traits<char>, std::__1::allocator<char> >::push_back(char)",
+              "instructions": 120
+            },
+            {
+              "name": "0x0000000000095f40",
+              "instructions": 112
+            },
+            {
+              "name": "l_String_Slice_toString",
+              "instructions": 105
+            },
+            {
+              "name": "lean_string_utf8_extract_fast",
+              "instructions": 100
+            },
+            {
+              "name": "_IO_file_write",
+              "instructions": 95
+            },
+            {
+              "name": "lean::validate_utf8(unsigned char const*, unsigned long, unsigned long&, unsigned long&)",
+              "instructions": 91
+            },
+            {
+              "name": "0x0000000000098630",
+              "instructions": 90
+            },
+            {
+              "name": "_mi_deferred_free(mi_theap_s*, bool)",
+              "instructions": 85
+            },
+            {
+              "name": "fcntl",
+              "instructions": 82
+            },
+            {
+              "name": "0x00000000000986b0",
+              "instructions": 75
+            },
+            {
+              "name": "_IO_default_xsputn",
+              "instructions": 75
+            },
+            {
+              "name": "mi_bchunk_try_clearNC(mi_bchunk_s*, unsigned long, unsigned long, bool*, bool*)",
+              "instructions": 74
+            },
+            {
+              "name": "lean_copy_string_nonlinear",
+              "instructions": 73
+            },
+            {
+              "name": "_IO_file_finish",
+              "instructions": 68
+            },
+            {
+              "name": "epoll_pwait",
+              "instructions": 61
+            },
+            {
+              "name": "0x000000000018bac0",
+              "instructions": 58
+            },
+            {
+              "name": "lean_string_eq_cold",
+              "instructions": 58
+            },
+            {
+              "name": "write",
+              "instructions": 57
+            },
+            {
+              "name": "l_String_Slice_Pos_skipWhile___at___00String_Slice_trimAscii_spec__0",
+              "instructions": 56
+            },
+            {
+              "name": "0x0000000000098ef0",
+              "instructions": 52
+            },
+            {
+              "name": "mi_bbitmap_chunkmap_try_clear(mi_bbitmap_s*, unsigned long)",
+              "instructions": 51
+            },
+            {
+              "name": "read",
+              "instructions": 51
+            },
+            {
+              "name": "0x0000000000095ed0",
+              "instructions": 50
+            },
+            {
+              "name": "feof",
+              "instructions": 47
+            },
+            {
+              "name": "ferror",
+              "instructions": 47
+            },
+            {
+              "name": "lean_dec_ref_known",
+              "instructions": 45
+            },
+            {
+              "name": "_IO_default_finish",
+              "instructions": 40
+            },
+            {
+              "name": "__gmpn_mul_1_coreihwl",
+              "instructions": 40
+            },
+            {
+              "name": "0x0000000000188620",
+              "instructions": 38
+            },
+            {
+              "name": "uv__hrtime",
+              "instructions": 37
+            },
+            {
+              "name": "0x0000000000098f40",
+              "instructions": 36
+            },
+            {
+              "name": "0x000000000011ca40",
+              "instructions": 36
+            },
+            {
+              "name": "lean::validate_utf8_one(unsigned char const*, unsigned long, unsigned long&)",
+              "instructions": 36
+            },
+            {
+              "name": "_IO_file_read",
+              "instructions": 33
+            },
+            {
+              "name": "lean::utf8_strlen(char const*, unsigned long)",
+              "instructions": 30
+            },
+            {
+              "name": "uv__io_poll",
+              "instructions": 29
+            },
+            {
+              "name": "_IO_unsave_markers",
+              "instructions": 28
+            },
+            {
+              "name": "__gmpn_copyi_core2",
+              "instructions": 28
+            },
+            {
+              "name": "_IO_switch_to_get_mode",
+              "instructions": 26
+            },
+            {
+              "name": "flockfile",
+              "instructions": 23
+            },
+            {
+              "name": "_IO_file_close",
+              "instructions": 18
+            },
+            {
+              "name": "_IO_file_stat",
+              "instructions": 18
+            },
+            {
+              "name": "__close_nocancel",
+              "instructions": 12
+            },
+            {
+              "name": "fstat",
+              "instructions": 12
+            },
+            {
+              "name": "funlockfile",
+              "instructions": 12
+            },
+            {
+              "name": "0x00000000000a92d0",
+              "instructions": 8
+            },
+            {
+              "name": "__ctype_b_loc",
+              "instructions": 4
+            },
+            {
+              "name": "__errno_location",
+              "instructions": 4
+            },
+            {
+              "name": "uv__metrics_set_provider_entry_time",
+              "instructions": 4
+            }
+          ]
+        },
+        {
+          "file": "lean/callgrind.3",
+          "sha256": "be823246c6b9a0dc9aa25d771f6658808de496eb7cdcfd64dc9a7de0c819894e",
+          "phase": "commit",
+          "total": 636445440,
+          "functions": [
+            {
+              "name": "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_measured___at___00LeanVmSecurity_Prover_PcsNative_phaseM___at___00LeanVmSecurity_Prover_PcsNative_phaseLoopM___at___00LeanVmSecurity_Prover_PcsNative_openWhirM___at___00LeanVmSecurity_Prover_PcsNative_openBasisM___at___00LeanVmSecurityTests_ProverStages_checkM_spec__9_spec__14_spec__15_spec__23_spec__26___redArg'2",
+              "instructions": 636442814
+            },
+            {
+              "name": "lean_apply_1",
+              "instructions": 636438581
+            },
+            {
+              "name": "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_phaseM___at___00LeanVmSecurity_Prover_PcsNative_phaseLoopM___at___00LeanVmSecurity_Prover_PcsNative_openWhirM___at___00LeanVmSecurity_Prover_PcsNative_openBasisM___at___00LeanVmSecurityTests_ProverStages_checkM_spec__9_spec__14_spec__15_spec__23___lam__6___boxed",
+              "instructions": 636438251
+            },
+            {
+              "name": "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_commitExtension",
+              "instructions": 636438222
+            },
+            {
+              "name": "lp_CompStark_CompStark_Pcs_encodeExtensionRows___redArg",
+              "instructions": 526574167
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Packed_tabulate",
+              "instructions": 419235055
+            },
+            {
+              "name": "lp_CompPoly_Fin_foldl_loop___at___00AdditiveNTT_Packed_tabulate_spec__0",
+              "instructions": 418761572
+            },
+            {
+              "name": "lean_apply_1'2",
+              "instructions": 359809062
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Packed_tileRows",
+              "instructions": 351805352
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Packed_tileRows___lam__0___boxed",
+              "instructions": 301209217
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Packed_tileRows___lam__0",
+              "instructions": 285999104
+            },
+            {
+              "name": "lean_nat_pow",
+              "instructions": 265843743
+            },
+            {
+              "name": "lean::mpz::mpz(unsigned long)",
+              "instructions": 121124388
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Bitsliced_encode___redArg",
+              "instructions": 109029874
+            },
+            {
+              "name": "lp_CompStark_CompStark_Keccak_Merkle_commit",
+              "instructions": 105352562
+            },
+            {
+              "name": "lp_CompStark_CompStark_Keccak_Sponge_keccak256___redArg",
+              "instructions": 99726341
+            },
+            {
+              "name": "lp_CompStark_CompStark_Keccak_Sponge_run___redArg",
+              "instructions": 99488802
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Bitsliced_forward___redArg",
+              "instructions": 85760244
+            },
+            {
+              "name": "lp_CompPoly_Fin_foldl_loop___at___00AdditiveNTT_Bitsliced_forward_spec__0___redArg",
+              "instructions": 85760235
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Bitsliced_stageSweep___at___00AdditiveNTT_Bitsliced_forwardStage_spec__0___redArg",
+              "instructions": 85760019
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Bitsliced_foldAux___at___00AdditiveNTT_Bitsliced_fold___at___00AdditiveNTT_Bitsliced_stageSweep___at___00AdditiveNTT_Bitsliced_forwardStage_spec__0_spec__1_spec__3",
+              "instructions": 85749043
+            },
+            {
+              "name": "lean::mpz::~mpz()",
+              "instructions": 83371438
+            },
+            {
+              "name": "__gmpz_clear",
+              "instructions": 80225346
+            },
+            {
+              "name": "__gmp_default_free",
+              "instructions": 74719685
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Bitsliced_foldAux___at___00AdditiveNTT_Bitsliced_fold___at___00AdditiveNTT_Bitsliced_stageSweep___at___00AdditiveNTT_Bitsliced_forwardStage_spec__0_spec__0_spec__1___redArg",
+              "instructions": 74487599
+            },
+            {
+              "name": "lp_CompStark_CompStark_Keccak_Merkle_Tree_leaf",
+              "instructions": 74204990
+            },
+            {
+              "name": "lean::mpz::pow(unsigned int) const",
+              "instructions": 74194549
+            },
+            {
+              "name": "free",
+              "instructions": 73147211
+            },
+            {
+              "name": "__gmpz_pow_ui",
+              "instructions": 68688895
+            },
+            {
+              "name": "__gmpz_n_pow_ui",
+              "instructions": 66066413
+            },
+            {
+              "name": "lp_CompStark_CompStark_Pcs_compactEncodingRows___redArg",
+              "instructions": 65083332
+            },
+            {
+              "name": "0x00000000000ab250",
+              "instructions": 42472658
+            },
+            {
+              "name": "__gmpz_realloc",
+              "instructions": 42472251
+            },
+            {
+              "name": "__gmpz_add",
+              "instructions": 41947840
+            },
+            {
+              "name": "__gmp_default_allocate",
+              "instructions": 40112663
+            },
+            {
+              "name": "__gmpz_init_set_ui",
+              "instructions": 36180012
+            },
+            {
+              "name": "malloc",
+              "instructions": 33820959
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Bitsliced_applyScratch",
+              "instructions": 33305122
+            },
+            {
+              "name": "lp_CompStark_CompStark_Keccak_Merkle_carry",
+              "instructions": 30978687
+            },
+            {
+              "name": "lp_CompStark_CompStark_Keccak_Merkle_Tree_join",
+              "instructions": 29343060
+            },
+            {
+              "name": "lp_CompStark_CompStark_Pcs_compactEncodingRows___redArg___lam__0___boxed",
+              "instructions": 28511922
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Bitsliced_transpose",
+              "instructions": 27396480
+            },
+            {
+              "name": "lp_CompStark_CompStark_Keccak_hashNode___redArg",
+              "instructions": 27011562
+            },
+            {
+              "name": "lean_dec_ref_cold",
+              "instructions": 24584180
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Bitsliced_mapRows___at___00AdditiveNTT_Bitsliced_transposeRows_spec__0",
+              "instructions": 23268570
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Bitsliced_prepareScratch",
+              "instructions": 19857226
+            },
+            {
+              "name": "lp_CompStark_CompStark_Pcs_compactEncodingRows___redArg___lam__0",
+              "instructions": 19070688
+            },
+            {
+              "name": "lean::mpz::mpz(unsigned int)",
+              "instructions": 18614354
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Bitsliced_prepareChunk___redArg",
+              "instructions": 17368906
+            },
+            {
+              "name": "__gmp_default_reallocate",
+              "instructions": 14681744
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Bitsliced_Native_store___redArg",
+              "instructions": 11640832
+            },
+            {
+              "name": "realloc",
+              "instructions": 11011308
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Bitsliced_matrix",
+              "instructions": 10824704
+            },
+            {
+              "name": "mi_free",
+              "instructions": 10774801
+            },
+            {
+              "name": "lean_alloc_small_object_core",
+              "instructions": 10678854
+            },
+            {
+              "name": "__gmpz_mul_2exp",
+              "instructions": 8127394
+            },
+            {
+              "name": "l_Array_ofFn___redArg",
+              "instructions": 3971177
+            },
+            {
+              "name": "l_Array_ofFn_go___redArg",
+              "instructions": 3954867
+            },
+            {
+              "name": "__gmpn_lshift_coreisbr",
+              "instructions": 3932520
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Bitsliced_Native_load___redArg",
+              "instructions": 3280619
+            },
+            {
+              "name": "lean::mpz::get_size_t() const",
+              "instructions": 2621750
+            },
+            {
+              "name": "lean_byte_array_copy_slice",
+              "instructions": 2226264
+            },
+            {
+              "name": "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_extensionCommitRowsNative",
+              "instructions": 1997496
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Bitsliced_Plan_create___redArg",
+              "instructions": 1974811
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Bitsliced_Plan_create___redArg___lam__1___boxed",
+              "instructions": 1958888
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Bitsliced_Plan_create___redArg___lam__1",
+              "instructions": 1958804
+            },
+            {
+              "name": "lean_copy_sarray_nonlinear",
+              "instructions": 1682487
+            },
+            {
+              "name": "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_extensionCommitRowsNative___lam__0___boxed",
+              "instructions": 1568473
+            },
+            {
+              "name": "_mi_malloc_generic(mi_theap_s*, unsigned long, unsigned long, mi_page_s**)",
+              "instructions": 1535012
+            },
+            {
+              "name": "lean_copy_sarray",
+              "instructions": 1535004
+            },
+            {
+              "name": "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_packedMerkleRow___redArg",
+              "instructions": 1416930
+            },
+            {
+              "name": "lean::mpz::mpz()",
+              "instructions": 1310870
+            },
+            {
+              "name": "l_ByteArray_extract",
+              "instructions": 1183458
+            },
+            {
+              "name": "__gmpz_init",
+              "instructions": 1048696
+            },
+            {
+              "name": "0x0000000000188d80",
+              "instructions": 908077
+            },
+            {
+              "name": "lp_VCVio_BinaryTree_FullData_getRootValue___redArg",
+              "instructions": 833812
+            },
+            {
+              "name": "lean::mpz::is_size_t() const",
+              "instructions": 786525
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Packed_stageTwiddlesShared___redArg",
+              "instructions": 739916
+            },
+            {
+              "name": "lp_VCVio_BinaryTree_Skeleton_perfect",
+              "instructions": 737336
+            },
+            {
+              "name": "lp_VCVio_BinaryTree_Skeleton_perfect'2",
+              "instructions": 725449
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Packed_subsetSums___at___00AdditiveNTT_Packed_stageTwiddlesShared_spec__0'2",
+              "instructions": 627129
+            },
+            {
+              "name": "mi_malloc",
+              "instructions": 581866
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Packed_subsetSums___at___00AdditiveNTT_Packed_stageTwiddlesShared_spec__0",
+              "instructions": 577501
+            },
+            {
+              "name": "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_extensionInput",
+              "instructions": 489012
+            },
+            {
+              "name": "lp_CompPoly_BF64_Packed_zeros",
+              "instructions": 473163
+            },
+            {
+              "name": "lp_CompPoly_ByteArray_zeros",
+              "instructions": 471188
+            },
+            {
+              "name": "lp_CompPoly_ByteArray_fillZeros",
+              "instructions": 466014
+            },
+            {
+              "name": "mi_page_queue_find_free_ex(mi_theap_s*, mi_page_queue_s*, bool)",
+              "instructions": 379868
+            },
+            {
+              "name": "lp_CompPoly___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00AdditiveNTT_Packed_subsetSums___at___00AdditiveNTT_Packed_stageTwiddlesShared_spec__0_spec__0",
+              "instructions": 375916
+            },
+            {
+              "name": "lean::lean_del_core_other(lean_object*, unsigned char, lean_object*)",
+              "instructions": 354067
+            },
+            {
+              "name": "lp_CompStark_CompStark_Keccak_Sponge_partialLane",
+              "instructions": 286685
+            },
+            {
+              "name": "lp_CompStark_CompStark_Pcs_padEncodingRows___lam__0___boxed",
+              "instructions": 263760
+            },
+            {
+              "name": "mi_bin(unsigned long)",
+              "instructions": 244586
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Bitsliced_Plan_create___redArg___lam__0___boxed",
+              "instructions": 233577
+            },
+            {
+              "name": "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_extensionInput___lam__0___boxed",
+              "instructions": 187392
+            },
+            {
+              "name": "mi_page_extend_free(mi_theap_s*, mi_page_s*)",
+              "instructions": 173399
+            },
+            {
+              "name": "lp_CompStark_CompStark_Pcs_padEncodingRows___lam__0",
+              "instructions": 159312
+            },
+            {
+              "name": "lean_array_push",
+              "instructions": 158314
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_computableNormalizedWValuesArray___at___00AdditiveNTT_computableTwiddleTableArray___at___00AdditiveNTT_Packed_stageTwiddles_spec__0_spec__0___redArg",
+              "instructions": 157510
+            },
+            {
+              "name": "l_Array_append___redArg",
+              "instructions": 146324
+            },
+            {
+              "name": "mi_page_free_list_extend(mi_page_s*, unsigned long, unsigned long)",
+              "instructions": 142549
+            },
+            {
+              "name": "lean_free_object",
+              "instructions": 107196
+            },
+            {
+              "name": "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_extensionInput___lam__0",
+              "instructions": 104448
+            },
+            {
+              "name": "lp_CompPoly_BF64_Word_invMasked",
+              "instructions": 94728
+            },
+            {
+              "name": "mi_free_size",
+              "instructions": 93033
+            },
+            {
+              "name": "lean_copy_expand_array",
+              "instructions": 87514
+            },
+            {
+              "name": "lp_VCVio_BinaryTree_getRootIndex",
+              "instructions": 73710
+            },
+            {
+              "name": "lp_CompPoly_BF64_Word_frobeniusMasked",
+              "instructions": 67872
+            },
+            {
+              "name": "_mi_arenas_page_alloc(mi_theap_s*, unsigned long, unsigned long)",
+              "instructions": 67323
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Bitsliced_Plan_create___redArg___lam__0",
+              "instructions": 65520
+            },
+            {
+              "name": "mi_arenas_page_regular_alloc(mi_theap_s*, unsigned long, unsigned long)",
+              "instructions": 64014
+            },
+            {
+              "name": "lean_copy_expand_array_nonlinear",
+              "instructions": 56188
+            },
+            {
+              "name": "mi_arenas_page_alloc_fresh(mi_theap_s*, unsigned long, unsigned long, unsigned long, bool)",
+              "instructions": 50210
+            },
+            {
+              "name": "l_Array_ofFn___redArg'2",
+              "instructions": 37448
+            },
+            {
+              "name": "l_Array_ofFn_go___redArg'2",
+              "instructions": 36478
+            },
+            {
+              "name": "_mi_theap_collect_retired(mi_theap_s*, bool)",
+              "instructions": 31786
+            },
+            {
+              "name": "mi_arenas_try_alloc(mi_heap_s*, unsigned long, unsigned long, bool, bool, mi_arena_s*, unsigned long, int, mi_memid_s*)",
+              "instructions": 29810
+            },
+            {
+              "name": "mi_arenas_try_find_free(mi_heap_s*, unsigned long, unsigned long, bool, bool, mi_arena_s*, unsigned long, int, mi_memid_s*)",
+              "instructions": 28025
+            },
+            {
+              "name": "mi_arena_try_alloc_at(mi_arena_s*, unsigned long, bool, unsigned long, mi_memid_s*)",
+              "instructions": 23996
+            },
+            {
+              "name": "lean_alloc_object",
+              "instructions": 22542
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_computableNormalizedWValuesArray___at___00AdditiveNTT_computableTwiddleTableArray___at___00AdditiveNTT_Packed_stageTwiddles_spec__0_spec__0___redArg___lam__0___boxed",
+              "instructions": 21472
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_subspacePolynomialConstantsArrayLoop___at___00AdditiveNTT_subspacePolynomialConstantsArray___at___00AdditiveNTT_computableNormalizedWValuesArray___at___00AdditiveNTT_computableTwiddleTableArray___at___00AdditiveNTT_Packed_stageTwiddles_spec__0_spec__0_spec__1_spec__2___redArg",
+              "instructions": 20732
+            },
+            {
+              "name": "_mi_arenas_collect(bool, bool, mi_tld_s*)",
+              "instructions": 19347
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_computableNormalizedWValuesArray___at___00AdditiveNTT_computableTwiddleTableArray___at___00AdditiveNTT_Packed_stageTwiddles_spec__0_spec__0___redArg___lam__0",
+              "instructions": 17116
+            },
+            {
+              "name": "_mi_bitmap_forall_setc_rangesn(mi_bitmap_s*, unsigned long, bool (*)(unsigned long, unsigned long, mi_arena_s*, void*), mi_arena_s*, void*)",
+              "instructions": 13421
+            },
+            {
+              "name": "_mi_bitmap_forall_setc_ranges(mi_bitmap_s*, bool (*)(unsigned long, unsigned long, mi_arena_s*, void*), mi_arena_s*, void*)",
+              "instructions": 13405
+            },
+            {
+              "name": "mi_bbitmap_try_find_and_clear_generic(mi_bbitmap_s*, unsigned long, unsigned long, unsigned long*, bool (*)(mi_bchunk_s*, unsigned long, unsigned long*, bool*))",
+              "instructions": 13381
+            },
+            {
+              "name": "mi_bitmap_setN(mi_bitmap_s*, unsigned long, unsigned long, unsigned long*)",
+              "instructions": 11883
+            },
+            {
+              "name": "mi_arena_try_purge_visitor(unsigned long, unsigned long, mi_arena_s*, void*)",
+              "instructions": 11347
+            },
+            {
+              "name": "mi_arena_try_purge_range(mi_arena_s*, unsigned long, unsigned long)",
+              "instructions": 10661
+            },
+            {
+              "name": "_mi_page_abandon(mi_page_s*, mi_page_queue_s*)",
+              "instructions": 10630
+            },
+            {
+              "name": "mi_page_queue_push(mi_theap_s*, mi_page_queue_s*, mi_page_s*)",
+              "instructions": 8602
+            },
+            {
+              "name": "mi_theap_collect_ex(mi_theap_s*, mi_collect_e)",
+              "instructions": 8223
+            },
+            {
+              "name": "lean_apply_3",
+              "instructions": 6387
+            },
+            {
+              "name": "lp_LeanVmSecurity_main___lam__0___boxed",
+              "instructions": 6299
+            },
+            {
+              "name": "lp_LeanVmSecurity_pcsMark",
+              "instructions": 6026
+            },
+            {
+              "name": "mi_arenas_page_free_prim(mi_page_s*)",
+              "instructions": 5879
+            },
+            {
+              "name": "_mi_arenas_page_free(mi_page_s*, mi_theap_s*)",
+              "instructions": 5824
+            },
+            {
+              "name": "lp_CompPoly_AdditiveNTT_Packed_flatBasis___boxed",
+              "instructions": 4752
+            },
+            {
+              "name": "mi_page_queue_remove(mi_page_queue_s*, mi_page_s*)",
+              "instructions": 4439
+            },
+            {
+              "name": "0x0000000000189780",
+              "instructions": 4369
+            },
+            {
+              "name": "lp_LeanVmSecurity_main___lam__0",
+              "instructions": 3829
+            },
+            {
+              "name": "mi_free_block_mt(mi_page_s*, mi_block_s*, bool, bool)",
+              "instructions": 3543
+            },
+            {
+              "name": "mi_page_map_set_range_prim(mi_page_s*, unsigned long, unsigned long, unsigned long)",
+              "instructions": 3510
+            },
+            {
+              "name": "_mi_arenas_free(mi_subproc_s*, void*, unsigned long, mi_memid_s)",
+              "instructions": 3480
+            },
+            {
+              "name": "mi_free_try_collect_mt(mi_page_s*, mi_block_s*)",
+              "instructions": 3375
+            },
+            {
+              "name": "mi_bchunk_setN(mi_bchunk_s*, unsigned long, unsigned long, unsigned long*)",
+              "instructions": 3204
+            },
+            {
+              "name": "mi_huge_page_alloc(mi_theap_s*, unsigned long, unsigned long, mi_page_queue_s*)",
+              "instructions": 3100
+            },
+            {
+              "name": "mi_bbitmap_setN(mi_bbitmap_s*, unsigned long, unsigned long)",
+              "instructions": 2810
+            },
+            {
+              "name": "mi_bitmap_popcountN(mi_bitmap_s*, unsigned long, unsigned long)",
+              "instructions": 2564
+            },
+            {
+              "name": "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_measured___at___00LeanVmSecurity_Prover_PcsNative_phaseM___at___00LeanVmSecurity_Prover_PcsNative_phaseLoopM___at___00LeanVmSecurity_Prover_PcsNative_openWhirM___at___00LeanVmSecurity_Prover_PcsNative_openBasisM___at___00LeanVmSecurityTests_ProverStages_checkM_spec__9_spec__14_spec__15_spec__23_spec__26___redArg",
+              "instructions": 2466
+            },
+            {
+              "name": "mi_bbitmap_try_clearNC(mi_bbitmap_s*, unsigned long, unsigned long)",
+              "instructions": 2395
+            },
+            {
+              "name": "mi_arena_schedule_purge(mi_arena_s*, unsigned long, unsigned long)",
+              "instructions": 2109
+            },
+            {
+              "name": "mi_abandoned_page_try_reclaim(mi_page_s*, long)",
+              "instructions": 2068
+            },
+            {
+              "name": "_mi_os_purge_ex(mi_subproc_s*, void*, unsigned long, bool, unsigned long, bool (*)(bool, void*, unsigned long, bool*, void*), void*)",
+              "instructions": 2052
+            },
+            {
+              "name": "_mi_arenas_page_abandon(mi_page_s*, mi_theap_s*)",
+              "instructions": 1826
+            },
+            {
+              "name": "mi_bchunk_try_find_and_clear_1(mi_bchunk_s*, unsigned long, unsigned long*, bool*)",
+              "instructions": 1811
+            },
+            {
+              "name": "mi_bchunk_try_find_and_clear(mi_bchunk_s*, unsigned long*)",
+              "instructions": 1717
+            },
+            {
+              "name": "mi_stats_add(mi_stats_s*, mi_stats_s const*)",
+              "instructions": 1654
+            },
+            {
+              "name": "lean::io_handle_finalizer(void*)",
+              "instructions": 1307
+            },
+            {
+              "name": "fclose",
+              "instructions": 1303
+            },
+            {
+              "name": "mi_heap_ensure_arena_pages(mi_heap_s*, mi_arena_s*)",
+              "instructions": 1275
+            },
+            {
+              "name": "_mi_page_retire(mi_page_s*)",
+              "instructions": 1244
+            },
+            {
+              "name": "_mi_theap_page_reclaim(mi_theap_s*, mi_page_s*)",
+              "instructions": 1232
+            },
+            {
+              "name": "lean_io_prim_handle_mk",
+              "instructions": 1090
+            },
+            {
+              "name": "lean_io_prim_handle_get_line",
+              "instructions": 1054
+            },
+            {
+              "name": "clock_gettime",
+              "instructions": 869
+            },
+            {
+              "name": "mi_abandoned_page_try_free(mi_page_s*)",
+              "instructions": 833
+            },
+            {
+              "name": "mi_bitmap_clearN(mi_bitmap_s*, unsigned long, unsigned long)",
+              "instructions": 732
+            },
+            {
+              "name": "l_String_Slice_trimAscii",
+              "instructions": 725
+            },
+            {
+              "name": "fdopen",
+              "instructions": 696
+            },
+            {
+              "name": "_IO_file_close_it",
+              "instructions": 638
+            },
+            {
+              "name": "lean_io_prim_handle_put_str",
+              "instructions": 633
+            },
+            {
+              "name": "_IO_doallocbuf",
+              "instructions": 632
+            },
+            {
+              "name": "lean_cstr_to_nat",
+              "instructions": 632
+            },
+            {
+              "name": "mi_bchunk_try_find_and_clearNX(mi_bchunk_s*, unsigned long, unsigned long*, bool*)",
+              "instructions": 601
+            },
+            {
+              "name": "fwrite",
+              "instructions": 590
+            },
+            {
+              "name": "0x0000000005b863e0",
+              "instructions": 580
+            },
+            {
+              "name": "_IO_file_doallocate",
+              "instructions": 574
+            },
+            {
+              "name": "_IO_setb",
+              "instructions": 516
+            },
+            {
+              "name": "_IO_file_xsputn",
+              "instructions": 515
+            },
+            {
+              "name": "0x0000000005b863f0",
+              "instructions": 488
+            },
+            {
+              "name": "lean::mpz::mpz(char const*)",
+              "instructions": 487
+            },
+            {
+              "name": "_IO_default_uflow",
+              "instructions": 486
+            },
+            {
+              "name": "__gmpz_init_set_str",
+              "instructions": 485
+            },
+            {
+              "name": "__gmpz_set_str",
+              "instructions": 481
+            },
+            {
+              "name": "__uflow",
+              "instructions": 473
+            },
+            {
+              "name": "l_String_Slice_Pos_revSkipWhile___at___00String_Slice_trimAscii_spec__1",
+              "instructions": 472
+            },
+            {
+              "name": "_IO_file_underflow",
+              "instructions": 462
+            },
+            {
+              "name": "l_UInt64_ofBitVec___boxed",
+              "instructions": 420
+            },
+            {
+              "name": "_IO_file_overflow",
+              "instructions": 377
+            },
+            {
+              "name": "_mi_arenas_page_unabandon(mi_page_s*, mi_theap_s*)",
+              "instructions": 362
+            },
+            {
+              "name": "__gmpz_mul",
+              "instructions": 356
+            },
+            {
+              "name": "_mi_preloading()",
+              "instructions": 315
+            },
+            {
+              "name": "lean_io_prim_handle_flush",
+              "instructions": 273
+            },
+            {
+              "name": "mi_page_thread_collect_to_local(mi_page_s*, mi_block_s*)",
+              "instructions": 264
+            },
+            {
+              "name": "_IO_un_link",
+              "instructions": 257
+            },
+            {
+              "name": "0x00000000000ab650",
+              "instructions": 256
+            },
+            {
+              "name": "0x0000000000091920",
+              "instructions": 250
+            },
+            {
+              "name": "fflush",
+              "instructions": 235
+            },
+            {
+              "name": "__gmpz_set",
+              "instructions": 232
+            },
+            {
+              "name": "_IO_link_in",
+              "instructions": 224
+            },
+            {
+              "name": "0x00000000000ab070",
+              "instructions": 200
+            },
+            {
+              "name": "lean_string_append",
+              "instructions": 187
+            },
+            {
+              "name": "_IO_file_sync",
+              "instructions": 184
+            },
+            {
+              "name": "__gmpz_set_ui",
+              "instructions": 184
+            },
+            {
+              "name": "lean::mk_string(std::__1::basic_string<char, std::__1::char_traits<char>, std::__1::allocator<char> > const&)",
+              "instructions": 174
+            },
+            {
+              "name": "_IO_do_write",
+              "instructions": 166
+            },
+            {
+              "name": "lean_mk_string_from_bytes",
+              "instructions": 165
+            },
+            {
+              "name": "madvise",
+              "instructions": 162
+            },
+            {
+              "name": "open",
+              "instructions": 158
+            },
+            {
+              "name": "__gmpn_set_str",
+              "instructions": 156
+            },
+            {
+              "name": "l_String_Slice_posLE",
+              "instructions": 154
+            },
+            {
+              "name": "mi_bchunk_try_find_and_clear_8(mi_bchunk_s*, unsigned long, unsigned long*, bool*)",
+              "instructions": 136
+            },
+            {
+              "name": "mi_bchunk_try_find_and_clear8(mi_bchunk_s*, unsigned long*)",
+              "instructions": 132
+            },
+            {
+              "name": "uv__io_poll'2",
+              "instructions": 131
+            },
+            {
+              "name": "l_String_Pos_Raw_isValidForSlice",
+              "instructions": 126
+            },
+            {
+              "name": "__gmpn_bc_set_str",
+              "instructions": 124
+            },
+            {
+              "name": "std::__1::basic_string<char, std::__1::char_traits<char>, std::__1::allocator<char> >::push_back(char)",
+              "instructions": 120
+            },
+            {
+              "name": "0x0000000000095f40",
+              "instructions": 112
+            },
+            {
+              "name": "_mi_page_free_collect_partly(mi_page_s*, mi_block_s*)",
+              "instructions": 110
+            },
+            {
+              "name": "l_String_Slice_toString",
+              "instructions": 105
+            },
+            {
+              "name": "lean_string_utf8_extract_fast",
+              "instructions": 100
+            },
+            {
+              "name": "_IO_file_write",
+              "instructions": 95
+            },
+            {
+              "name": "lean::validate_utf8(unsigned char const*, unsigned long, unsigned long&, unsigned long&)",
+              "instructions": 91
+            },
+            {
+              "name": "0x0000000000098630",
+              "instructions": 90
+            },
+            {
+              "name": "fcntl",
+              "instructions": 82
+            },
+            {
+              "name": "0x00000000000986b0",
+              "instructions": 75
+            },
+            {
+              "name": "_IO_default_xsputn",
+              "instructions": 75
+            },
+            {
+              "name": "lean_copy_string_nonlinear",
+              "instructions": 73
+            },
+            {
+              "name": "_IO_file_finish",
+              "instructions": 68
+            },
+            {
+              "name": "_mi_deferred_free(mi_theap_s*, bool)",
+              "instructions": 65
+            },
+            {
+              "name": "epoll_pwait",
+              "instructions": 61
+            },
+            {
+              "name": "0x000000000018bac0",
+              "instructions": 58
+            },
+            {
+              "name": "lean_string_eq_cold",
+              "instructions": 58
+            },
+            {
+              "name": "write",
+              "instructions": 57
+            },
+            {
+              "name": "l_String_Slice_Pos_skipWhile___at___00String_Slice_trimAscii_spec__0",
+              "instructions": 56
+            },
+            {
+              "name": "0x0000000000098ef0",
+              "instructions": 52
+            },
+            {
+              "name": "read",
+              "instructions": 51
+            },
+            {
+              "name": "0x0000000000095ed0",
+              "instructions": 50
+            },
+            {
+              "name": "feof",
+              "instructions": 47
+            },
+            {
+              "name": "ferror",
+              "instructions": 47
+            },
+            {
+              "name": "lean_dec_ref_known",
+              "instructions": 45
+            },
+            {
+              "name": "_IO_default_finish",
+              "instructions": 40
+            },
+            {
+              "name": "__gmpn_mul_1_coreihwl",
+              "instructions": 40
+            },
+            {
+              "name": "mi_bbitmap_chunkmap_try_clear(mi_bbitmap_s*, unsigned long)",
+              "instructions": 40
+            },
+            {
+              "name": "0x0000000000188620",
+              "instructions": 38
+            },
+            {
+              "name": "uv__hrtime",
+              "instructions": 37
+            },
+            {
+              "name": "0x0000000000098f40",
+              "instructions": 36
+            },
+            {
+              "name": "0x000000000011ca40",
+              "instructions": 36
+            },
+            {
+              "name": "lean::validate_utf8_one(unsigned char const*, unsigned long, unsigned long&)",
+              "instructions": 36
+            },
+            {
+              "name": "_IO_file_read",
+              "instructions": 33
+            },
+            {
+              "name": "lean::utf8_strlen(char const*, unsigned long)",
+              "instructions": 30
+            },
+            {
+              "name": "uv__io_poll",
+              "instructions": 29
+            },
+            {
+              "name": "_IO_unsave_markers",
+              "instructions": 28
+            },
+            {
+              "name": "__gmpn_copyi_core2",
+              "instructions": 28
+            },
+            {
+              "name": "_IO_switch_to_get_mode",
+              "instructions": 26
+            },
+            {
+              "name": "flockfile",
+              "instructions": 23
+            },
+            {
+              "name": "_IO_file_close",
+              "instructions": 18
+            },
+            {
+              "name": "_IO_file_stat",
+              "instructions": 18
+            },
+            {
+              "name": "__close_nocancel",
+              "instructions": 12
+            },
+            {
+              "name": "fstat",
+              "instructions": 12
+            },
+            {
+              "name": "funlockfile",
+              "instructions": 12
+            },
+            {
+              "name": "0x00000000000a92d0",
+              "instructions": 8
+            },
+            {
+              "name": "__ctype_b_loc",
+              "instructions": 4
+            },
+            {
+              "name": "__errno_location",
+              "instructions": 4
+            },
+            {
+              "name": "uv__metrics_set_provider_entry_time",
+              "instructions": 4
+            }
+          ]
+        }
+      ],
+      "output": "set: factored Basis and all six lane rounds match dense production; terms=333 shared_point_windows=87\nset: native proof accepted by certified byte verifier\nset: complete proof bytes identical to Rust (203128 bytes)\nset: native witness \u2192 commitment \u2192 bus \u2192 tables \u2192 Keccak GKR \u2192 PCS match Rust; commit_ns=26073754701 downstream_ns=37491950428\nphase=all phase_ns=0\n"
+    },
+    {
+      "engine": "rust",
+      "samples": [
+        "initial-commit",
+        "commit",
+        "commit"
+      ],
+      "profiles": [
+        {
+          "file": "rust/callgrind.1",
+          "sha256": "17cce3b3d73c525569d1f3babcf5f585bb6ec66e9acd8a9a9baea62d61170827",
+          "phase": "initial-commit",
+          "total": 157175276,
+          "functions": [
+            {
+              "name": "prover_reference::cpu::prove",
+              "instructions": 157175276
+            },
+            {
+              "name": "prover_reference::pcs::commit",
+              "instructions": 157171453
+            },
+            {
+              "name": "pcs::whir::commit",
+              "instructions": 157166076
+            },
+            {
+              "name": "<pcs::ntt::twiddles::AdditiveNttF64>::encode_lane_major",
+              "instructions": 156845767
+            },
+            {
+              "name": "<pcs::ntt::twiddles::AdditiveNttF64>::transform",
+              "instructions": 156845197
+            },
+            {
+              "name": "parallel::for_each::<parallel::for_each_chunks_mut<primitives::field::gf2_64::F64, 1, parallel::chunks_mut<primitives::field::gf2_64::F64, <pcs::ntt::deep::DeepPass>::in_place::{closure#0}>::{closure#0}>::{closure#0}>::{closure#0}",
+              "instructions": 143539844
+            },
+            {
+              "name": "pcs::whir::ligero_commit_ext::{closure#0}::{closure#0}",
+              "instructions": 104402634
+            },
+            {
+              "name": "<pcs::merkle::MerkleBuilder>::absorb",
+              "instructions": 104402618
+            },
+            {
+              "name": "primitives::hash::hash_many_from_state",
+              "instructions": 102095830
+            },
+            {
+              "name": "<pcs::merkle::LeafHasher>::hash",
+              "instructions": 79375552
+            },
+            {
+              "name": "<pcs::ntt::twiddles::AdditiveNttF64>::run_layers",
+              "instructions": 44630389
+            },
+            {
+              "name": "pcs::ntt::kernels::butterfly_lanes",
+              "instructions": 39646005
+            },
+            {
+              "name": "<pcs::ntt::twiddles::AdditiveNttF64>::run_layers::{closure#2}",
+              "instructions": 30905380
+            },
+            {
+              "name": "<pcs::ntt::twiddles::AdditiveNttF64>::run_layers::{closure#3}",
+              "instructions": 13428321
+            },
+            {
+              "name": "<pcs::ntt::gathered::GatheredPass>::run::{closure#0}",
+              "instructions": 13304883
+            },
+            {
+              "name": "pcs::ntt::stage::fill_stage_tiles",
+              "instructions": 4481024
+            },
+            {
+              "name": "0x0000000000188d80",
+              "instructions": 3881101
+            },
+            {
+              "name": "0x0000000000189780",
+              "instructions": 1794438
+            },
+            {
+              "name": "<pcs::merkle::MerkleBuilder>::complete",
+              "instructions": 1578876
+            },
+            {
+              "name": "<pcs::ntt::twiddles::AdditiveNttF64>::twiddle",
+              "instructions": 586440
+            },
+            {
+              "name": "<pcs::ntt::twiddles::AdditiveNttF64>::standard",
+              "instructions": 305186
+            },
+            {
+              "name": "primitives::hash::keccak_f",
+              "instructions": 18868
+            },
+            {
+              "name": "<primitives::field::gf2_64::F64>::inv",
+              "instructions": 10388
+            },
+            {
+              "name": "<pcs::merkle::MerkleBuilder>::new",
+              "instructions": 9379
+            },
+            {
+              "name": "primitives::field::gf2_64::frobenius",
+              "instructions": 7056
+            },
+            {
+              "name": "0x00000000000ab650",
+              "instructions": 6546
+            },
+            {
+              "name": "<fiat_shamir::transcript::ProverState>::add_root",
+              "instructions": 5324
+            },
+            {
+              "name": "<fiat_shamir::FiatShamirState>::duplex",
+              "instructions": 4723
+            },
+            {
+              "name": "calloc",
+              "instructions": 4514
+            },
+            {
+              "name": "<prover_reference::cpu::prover_fixture::profile::Counters as tracing_core::subscriber::Subscriber>::exit",
+              "instructions": 3135
+            },
+            {
+              "name": "malloc",
+              "instructions": 2992
+            },
+            {
+              "name": "<alloc::raw_vec::RawVecInner>::finish_grow",
+              "instructions": 2902
+            },
+            {
+              "name": "<prover_reference::cpu::prover_fixture::profile::Counters>::mark",
+              "instructions": 2883
+            },
+            {
+              "name": "<alloc::raw_vec::RawVecInner<_>>::reserve::do_reserve_and_handle::<alloc::alloc::Global>",
+              "instructions": 2518
+            },
+            {
+              "name": "free",
+              "instructions": 2495
+            },
+            {
+              "name": "<tracing::span::Span>::new",
+              "instructions": 2316
+            },
+            {
+              "name": "<prover_reference::cpu::prover_fixture::profile::Counters as tracing_core::subscriber::Subscriber>::new_span",
+              "instructions": 2230
+            },
+            {
+              "name": "<std::hash::random::RandomState as core::hash::BuildHasher>::hash_one::<&u64>",
+              "instructions": 1932
+            },
+            {
+              "name": "0x00000000000ab250",
+              "instructions": 1894
+            },
+            {
+              "name": "<pcs::merkle::MerkleBuilder>::finish",
+              "instructions": 1874
+            },
+            {
+              "name": "core::ptr::drop_glue::<pcs::merkle::Progress>",
+              "instructions": 1782
+            },
+            {
+              "name": "<hashbrown::raw::RawTable<(u64, alloc::string::String)>>::reserve_rehash::<hashbrown::map::make_hasher<u64, alloc::string::String, std::hash::random::RandomState>::{closure#0}>",
+              "instructions": 1699
+            },
+            {
+              "name": "<prover_reference::cpu::prover_fixture::profile::Counters as tracing_core::subscriber::Subscriber>::enter",
+              "instructions": 1599
+            },
+            {
+              "name": "posix_memalign",
+              "instructions": 1200
+            },
+            {
+              "name": "0x00000000000ada70",
+              "instructions": 1126
+            },
+            {
+              "name": "0x00000000000ad2b0",
+              "instructions": 1026
+            },
+            {
+              "name": "<core::hash::sip::Hasher<core::hash::sip::Sip13Rounds> as core::hash::Hasher>::write",
+              "instructions": 770
+            },
+            {
+              "name": "0x00000000000a9c90",
+              "instructions": 687
+            },
+            {
+              "name": "0x00000000000a9bb0",
+              "instructions": 552
+            },
+            {
+              "name": "std::sys::thread_local::destructors::linux_like::register",
+              "instructions": 530
+            },
+            {
+              "name": "<alloc::raw_vec::RawVec<primitives::field::gf2_64x3::F192>>::grow_one",
+              "instructions": 528
+            },
+            {
+              "name": "<std::sync::once_lock::OnceLock<alloc::boxed::Box<[core::sync::atomic::Atomic<bool>]>>>::initialize::<<std::sync::once_lock::OnceLock<alloc::boxed::Box<[core::sync::atomic::Atomic<bool>]>>>::get_or_init<<pcs::merkle::Progress>::claim::{closure#0}>::{closure#0}, !>",
+              "instructions": 515
+            },
+            {
+              "name": "__cxa_thread_atexit_impl",
+              "instructions": 509
+            },
+            {
+              "name": "core::fmt::write",
+              "instructions": 503
+            },
+            {
+              "name": "realloc",
+              "instructions": 502
+            },
+            {
+              "name": "<std::sys::sync::once::futex::Once>::call",
+              "instructions": 496
+            },
+            {
+              "name": "<std::sync::once::Once>::call_once_force::<<std::sync::once_lock::OnceLock<alloc::boxed::Box<[core::sync::atomic::Atomic<bool>]>>>::initialize<<std::sync::once_lock::OnceLock<alloc::boxed::Box<[core::sync::atomic::Atomic<bool>]>>>::get_or_init<<pcs::merkle::Progress>::claim::{closure#0}>::{closure#0}, !>::{closure#0}>::{closure#0}",
+              "instructions": 447
+            },
+            {
+              "name": "alloc::fmt::format::format_inner",
+              "instructions": 431
+            },
+            {
+              "name": "0x00000000000ad030",
+              "instructions": 380
+            },
+            {
+              "name": "0x000000000498b450",
+              "instructions": 350
+            },
+            {
+              "name": "<hashbrown::raw::RawTableInner>::fallible_with_capacity::<alloc::alloc::Global>",
+              "instructions": 263
+            },
+            {
+              "name": "<core::fmt::Formatter>::pad",
+              "instructions": 245
+            },
+            {
+              "name": "0x00000000000aa980",
+              "instructions": 220
+            },
+            {
+              "name": "<core::ffi::c_str::CStr>::from_bytes_with_nul",
+              "instructions": 214
+            },
+            {
+              "name": "<tracing_core::callsite::DefaultCallsite>::register",
+              "instructions": 206
+            },
+            {
+              "name": "<std::sys::fs::unix::File>::open_c",
+              "instructions": 195
+            },
+            {
+              "name": "<alloc::string::String as core::fmt::Write>::write_str",
+              "instructions": 191
+            },
+            {
+              "name": "<alloc::string::String as core::fmt::Display>::fmt",
+              "instructions": 176
+            },
+            {
+              "name": "tracing_core::callsite::rebuild_callsite_interest",
+              "instructions": 118
+            },
+            {
+              "name": "<core::io::write::default_write_fmt::Adapter<std::fs::File> as core::fmt::Write>::write_str",
+              "instructions": 102
+            },
+            {
+              "name": "0x00000000000ab070",
+              "instructions": 91
+            },
+            {
+              "name": "<&str as core::fmt::Display>::fmt",
+              "instructions": 79
+            },
+            {
+              "name": "open",
+              "instructions": 72
+            },
+            {
+              "name": "<str>::trim_matches::<<char>::is_whitespace>",
+              "instructions": 61
+            },
+            {
+              "name": "0x00000000000a92d0",
+              "instructions": 60
+            },
+            {
+              "name": "core::str::converts::from_utf8",
+              "instructions": 59
+            },
+            {
+              "name": "mmap",
+              "instructions": 52
+            },
+            {
+              "name": "pthread_mutex_lock",
+              "instructions": 44
+            },
+            {
+              "name": "0x000000000012a9d0",
+              "instructions": 42
+            },
+            {
+              "name": "pthread_mutex_unlock",
+              "instructions": 34
+            },
+            {
+              "name": "0x000000000498b4e0",
+              "instructions": 33
+            },
+            {
+              "name": "0x000000000498b6b0",
+              "instructions": 32
+            },
+            {
+              "name": "_dl_find_dso_for_object",
+              "instructions": 31
+            },
+            {
+              "name": "0x000000000498b740",
+              "instructions": 28
+            },
+            {
+              "name": "0x00000000000aabe0",
+              "instructions": 24
+            },
+            {
+              "name": "tracing::__macro_support::__is_enabled",
+              "instructions": 20
+            },
+            {
+              "name": "<tracing_core::callsite::DefaultCallsite as tracing_core::callsite::Callsite>::set_interest",
+              "instructions": 18
+            },
+            {
+              "name": "close",
+              "instructions": 16
+            },
+            {
+              "name": "write",
+              "instructions": 16
+            },
+            {
+              "name": "read",
+              "instructions": 6
+            },
+            {
+              "name": "<prover_reference::cpu::prover_fixture::profile::Counters as tracing_core::subscriber::Subscriber>::register_callsite",
+              "instructions": 4
+            },
+            {
+              "name": "<prover_reference::cpu::prover_fixture::profile::Counters as tracing_core::subscriber::Subscriber>::try_close",
+              "instructions": 4
+            },
+            {
+              "name": "<tracing_core::callsite::DefaultCallsite as tracing_core::callsite::Callsite>::metadata",
+              "instructions": 4
+            }
+          ]
+        },
+        {
+          "file": "rust/callgrind.2",
+          "sha256": "ba5d13ad502daa95ba905582fa7f58cdca759b442a3903eae1ea637e98cff629",
+          "phase": "commit",
+          "total": 76315848,
+          "functions": [
+            {
+              "name": "pcs::whir::recursive_prover_with_prepared_basis",
+              "instructions": 76315848
+            },
+            {
+              "name": "pcs::whir::ligero_commit_ext",
+              "instructions": 76311763
+            },
+            {
+              "name": "<pcs::ntt::twiddles::AdditiveNttF64>::encode_interleaved_with",
+              "instructions": 76031529
+            },
+            {
+              "name": "<pcs::ntt::twiddles::AdditiveNttF64>::transform",
+              "instructions": 76031057
+            },
+            {
+              "name": "<pcs::ntt::deep::DeepPass>::with_message::{closure#0}",
+              "instructions": 76030779
+            },
+            {
+              "name": "pcs::whir::ligero_commit_ext::{closure#0}::{closure#0}",
+              "instructions": 51084492
+            },
+            {
+              "name": "<pcs::merkle::MerkleBuilder>::absorb",
+              "instructions": 51084484
+            },
+            {
+              "name": "primitives::hash::hash_many_from_state",
+              "instructions": 51074916
+            },
+            {
+              "name": "<pcs::merkle::LeafHasher>::hash",
+              "instructions": 38566400
+            },
+            {
+              "name": "<pcs::ntt::twiddles::AdditiveNttF64>::run_layers",
+              "instructions": 17866753
+            },
+            {
+              "name": "<pcs::ntt::twiddles::AdditiveNttF64>::run_layers::{closure#2}",
+              "instructions": 17858817
+            },
+            {
+              "name": "pcs::ntt::kernels::butterfly_lanes",
+              "instructions": 17166209
+            },
+            {
+              "name": "0x0000000000188d80",
+              "instructions": 6957889
+            },
+            {
+              "name": "<pcs::merkle::MerkleBuilder>::complete",
+              "instructions": 793832
+            },
+            {
+              "name": "<alloc::raw_vec::RawVecInner<_>>::reserve::do_reserve_and_handle::<alloc::alloc::Global>",
+              "instructions": 656207
+            },
+            {
+              "name": "<alloc::raw_vec::RawVecInner>::finish_grow",
+              "instructions": 656116
+            },
+            {
+              "name": "<pcs::ntt::twiddles::AdditiveNttF64>::standard",
+              "instructions": 272197
+            },
+            {
+              "name": "0x0000000000189780",
+              "instructions": 214200
+            },
+            {
+              "name": "<pcs::ntt::twiddles::AdditiveNttF64>::twiddle",
+              "instructions": 94608
+            },
+            {
+              "name": "primitives::hash::keccak_f",
+              "instructions": 14151
+            },
+            {
+              "name": "<primitives::field::gf2_64::F64>::inv",
+              "instructions": 9646
+            },
+            {
+              "name": "primitives::field::gf2_64::frobenius",
+              "instructions": 6552
+            },
+            {
+              "name": "0x00000000000ab650",
+              "instructions": 5116
+            },
+            {
+              "name": "<pcs::merkle::MerkleBuilder>::new",
+              "instructions": 4051
+            },
+            {
+              "name": "<prover_reference::cpu::prover_fixture::profile::Counters as tracing_core::subscriber::Subscriber>::exit",
+              "instructions": 3650
+            },
+            {
+              "name": "calloc",
+              "instructions": 3568
+            },
+            {
+              "name": "core::ptr::drop_glue::<tracing::span::EnteredSpan>",
+              "instructions": 3199
+            },
+            {
+              "name": "<prover_reference::cpu::prover_fixture::profile::Counters>::mark",
+              "instructions": 3098
+            },
+            {
+              "name": "malloc",
+              "instructions": 2927
+            },
+            {
+              "name": "free",
+              "instructions": 2248
+            },
+            {
+              "name": "<pcs::merkle::MerkleBuilder>::finish",
+              "instructions": 1858
+            },
+            {
+              "name": "core::ptr::drop_glue::<pcs::merkle::Progress>",
+              "instructions": 1790
+            },
+            {
+              "name": "0x00000000000ab250",
+              "instructions": 1532
+            },
+            {
+              "name": "<prover_reference::cpu::prover_fixture::profile::Counters as tracing_core::subscriber::Subscriber>::enter",
+              "instructions": 1326
+            },
+            {
+              "name": "<std::hash::random::RandomState as core::hash::BuildHasher>::hash_one::<&u64>",
+              "instructions": 966
+            },
+            {
+              "name": "0x00000000000a9c90",
+              "instructions": 870
+            },
+            {
+              "name": "<tracing::span::Span>::new",
+              "instructions": 613
+            },
+            {
+              "name": "<prover_reference::cpu::prover_fixture::profile::Counters as tracing_core::subscriber::Subscriber>::new_span",
+              "instructions": 527
+            },
+            {
+              "name": "core::fmt::write",
+              "instructions": 505
+            },
+            {
+              "name": "0x00000000000a9bb0",
+              "instructions": 495
+            },
+            {
+              "name": "alloc::fmt::format::format_inner",
+              "instructions": 433
+            },
+            {
+              "name": "posix_memalign",
+              "instructions": 429
+            },
+            {
+              "name": "<std::sync::once_lock::OnceLock<alloc::boxed::Box<[core::sync::atomic::Atomic<bool>]>>>::initialize::<<std::sync::once_lock::OnceLock<alloc::boxed::Box<[core::sync::atomic::Atomic<bool>]>>>::get_or_init<<pcs::merkle::Progress>::claim::{closure#0}>::{closure#0}, !>",
+              "instructions": 413
+            },
+            {
+              "name": "<std::sys::sync::once::futex::Once>::call",
+              "instructions": 394
+            },
+            {
+              "name": "0x00000000000ada70",
+              "instructions": 392
+            },
+            {
+              "name": "<core::hash::sip::Hasher<core::hash::sip::Sip13Rounds> as core::hash::Hasher>::write",
+              "instructions": 385
+            },
+            {
+              "name": "<std::sync::once::Once>::call_once_force::<<std::sync::once_lock::OnceLock<alloc::boxed::Box<[core::sync::atomic::Atomic<bool>]>>>::initialize<<std::sync::once_lock::OnceLock<alloc::boxed::Box<[core::sync::atomic::Atomic<bool>]>>>::get_or_init<<pcs::merkle::Progress>::claim::{closure#0}>::{closure#0}, !>::{closure#0}>::{closure#0}",
+              "instructions": 345
+            },
+            {
+              "name": "0x00000000000ad2b0",
+              "instructions": 341
+            },
+            {
+              "name": "<core::fmt::Formatter>::pad",
+              "instructions": 247
+            },
+            {
+              "name": "<core::ffi::c_str::CStr>::from_bytes_with_nul",
+              "instructions": 214
+            },
+            {
+              "name": "<tracing_core::callsite::DefaultCallsite>::register",
+              "instructions": 206
+            },
+            {
+              "name": "<std::sys::fs::unix::File>::open_c",
+              "instructions": 195
+            },
+            {
+              "name": "<alloc::string::String as core::fmt::Write>::write_str",
+              "instructions": 193
+            },
+            {
+              "name": "<alloc::string::String as core::fmt::Display>::fmt",
+              "instructions": 178
+            },
+            {
+              "name": "tracing_core::callsite::rebuild_callsite_interest",
+              "instructions": 118
+            },
+            {
+              "name": "0x00000000000aa980",
+              "instructions": 106
+            },
+            {
+              "name": "<core::io::write::default_write_fmt::Adapter<std::fs::File> as core::fmt::Write>::write_str",
+              "instructions": 102
+            },
+            {
+              "name": "<&str as core::fmt::Display>::fmt",
+              "instructions": 79
+            },
+            {
+              "name": "open",
+              "instructions": 72
+            },
+            {
+              "name": "<str>::trim_matches::<<char>::is_whitespace>",
+              "instructions": 61
+            },
+            {
+              "name": "core::str::converts::from_utf8",
+              "instructions": 59
+            },
+            {
+              "name": "realloc",
+              "instructions": 42
+            },
+            {
+              "name": "0x00000000000a94e0",
+              "instructions": 36
+            },
+            {
+              "name": "0x00000000000aabe0",
+              "instructions": 36
+            },
+            {
+              "name": "mmap",
+              "instructions": 26
+            },
+            {
+              "name": "0x000000000012a9d0",
+              "instructions": 21
+            },
+            {
+              "name": "tracing::__macro_support::__is_enabled",
+              "instructions": 20
+            },
+            {
+              "name": "<tracing_core::callsite::DefaultCallsite as tracing_core::callsite::Callsite>::set_interest",
+              "instructions": 18
+            },
+            {
+              "name": "close",
+              "instructions": 16
+            },
+            {
+              "name": "write",
+              "instructions": 16
+            },
+            {
+              "name": "0x00000000000a92d0",
+              "instructions": 12
+            },
+            {
+              "name": "munmap",
+              "instructions": 6
+            },
+            {
+              "name": "read",
+              "instructions": 6
+            },
+            {
+              "name": "<prover_reference::cpu::prover_fixture::profile::Counters as tracing_core::subscriber::Subscriber>::register_callsite",
+              "instructions": 4
+            },
+            {
+              "name": "<prover_reference::cpu::prover_fixture::profile::Counters as tracing_core::subscriber::Subscriber>::try_close",
+              "instructions": 4
+            },
+            {
+              "name": "<tracing_core::callsite::DefaultCallsite as tracing_core::callsite::Callsite>::metadata",
+              "instructions": 4
+            }
+          ]
+        },
+        {
+          "file": "rust/callgrind.3",
+          "sha256": "0c0c3b9795ea865857aaf0ea53a62ecd48e43261ca3b5c1f77711cca634e2a27",
+          "phase": "commit",
+          "total": 34119228,
+          "functions": [
+            {
+              "name": "pcs::whir::recursive_prover_with_prepared_basis'2",
+              "instructions": 34118117
+            },
+            {
+              "name": "pcs::whir::ligero_commit_ext",
+              "instructions": 34115396
+            },
+            {
+              "name": "<pcs::ntt::twiddles::AdditiveNttF64>::encode_interleaved_with",
+              "instructions": 33866932
+            },
+            {
+              "name": "<pcs::ntt::twiddles::AdditiveNttF64>::transform",
+              "instructions": 33866646
+            },
+            {
+              "name": "<pcs::ntt::deep::DeepPass>::with_message::{closure#0}",
+              "instructions": 33866368
+            },
+            {
+              "name": "pcs::whir::ligero_commit_ext::{closure#0}::{closure#0}",
+              "instructions": 25546650
+            },
+            {
+              "name": "<pcs::merkle::MerkleBuilder>::absorb",
+              "instructions": 25546646
+            },
+            {
+              "name": "primitives::hash::hash_many_from_state",
+              "instructions": 25541686
+            },
+            {
+              "name": "<pcs::merkle::LeafHasher>::hash",
+              "instructions": 19283200
+            },
+            {
+              "name": "<pcs::ntt::twiddles::AdditiveNttF64>::run_layers",
+              "instructions": 5168041
+            },
+            {
+              "name": "pcs::ntt::kernels::butterfly_lanes",
+              "instructions": 4811105
+            },
+            {
+              "name": "0x0000000000188d80",
+              "instructions": 3158552
+            },
+            {
+              "name": "<pcs::ntt::twiddles::AdditiveNttF64>::run_layers::{closure#2}",
+              "instructions": 2979812
+            },
+            {
+              "name": "<pcs::ntt::twiddles::AdditiveNttF64>::run_layers::{closure#3}",
+              "instructions": 2180989
+            },
+            {
+              "name": "<pcs::merkle::MerkleBuilder>::complete",
+              "instructions": 401180
+            },
+            {
+              "name": "<pcs::ntt::twiddles::AdditiveNttF64>::standard",
+              "instructions": 240984
+            },
+            {
+              "name": "<pcs::ntt::twiddles::AdditiveNttF64>::twiddle",
+              "instructions": 93312
+            },
+            {
+              "name": "0x0000000000189780",
+              "instructions": 76880
+            },
+            {
+              "name": "primitives::hash::keccak_f",
+              "instructions": 14151
+            },
+            {
+              "name": "<primitives::field::gf2_64::F64>::inv",
+              "instructions": 8904
+            },
+            {
+              "name": "primitives::field::gf2_64::frobenius",
+              "instructions": 6048
+            },
+            {
+              "name": "0x00000000000ab650",
+              "instructions": 4547
+            },
+            {
+              "name": "<pcs::merkle::MerkleBuilder>::new",
+              "instructions": 3879
+            },
+            {
+              "name": "calloc",
+              "instructions": 3292
+            },
+            {
+              "name": "<prover_reference::cpu::prover_fixture::profile::Counters as tracing_core::subscriber::Subscriber>::exit",
+              "instructions": 3161
+            },
+            {
+              "name": "<prover_reference::cpu::prover_fixture::profile::Counters>::mark",
+              "instructions": 2871
+            },
+            {
+              "name": "malloc",
+              "instructions": 2742
+            },
+            {
+              "name": "core::ptr::drop_glue::<tracing::span::EnteredSpan>",
+              "instructions": 2697
+            },
+            {
+              "name": "free",
+              "instructions": 2023
+            },
+            {
+              "name": "<pcs::merkle::MerkleBuilder>::finish",
+              "instructions": 1650
+            },
+            {
+              "name": "core::ptr::drop_glue::<pcs::merkle::Progress>",
+              "instructions": 1594
+            },
+            {
+              "name": "<prover_reference::cpu::prover_fixture::profile::Counters as tracing_core::subscriber::Subscriber>::enter",
+              "instructions": 1588
+            },
+            {
+              "name": "0x00000000000ab250",
+              "instructions": 1403
+            },
+            {
+              "name": "pcs::whir::recursive_prover_with_prepared_basis",
+              "instructions": 1111
+            },
+            {
+              "name": "<std::hash::random::RandomState as core::hash::BuildHasher>::hash_one::<&u64>",
+              "instructions": 966
+            },
+            {
+              "name": "0x00000000000a9c90",
+              "instructions": 709
+            },
+            {
+              "name": "<tracing::span::Span>::new",
+              "instructions": 628
+            },
+            {
+              "name": "<prover_reference::cpu::prover_fixture::profile::Counters as tracing_core::subscriber::Subscriber>::new_span",
+              "instructions": 542
+            },
+            {
+              "name": "core::fmt::write",
+              "instructions": 505
+            },
+            {
+              "name": "<alloc::raw_vec::RawVecInner<_>>::reserve::do_reserve_and_handle::<alloc::alloc::Global>",
+              "instructions": 445
+            },
+            {
+              "name": "alloc::fmt::format::format_inner",
+              "instructions": 433
+            },
+            {
+              "name": "0x00000000000a9bb0",
+              "instructions": 405
+            },
+            {
+              "name": "<core::hash::sip::Hasher<core::hash::sip::Sip13Rounds> as core::hash::Hasher>::write",
+              "instructions": 385
+            },
+            {
+              "name": "<alloc::raw_vec::RawVecInner>::finish_grow",
+              "instructions": 383
+            },
+            {
+              "name": "<std::sync::once_lock::OnceLock<alloc::boxed::Box<[core::sync::atomic::Atomic<bool>]>>>::initialize::<<std::sync::once_lock::OnceLock<alloc::boxed::Box<[core::sync::atomic::Atomic<bool>]>>>::get_or_init<<pcs::merkle::Progress>::claim::{closure#0}>::{closure#0}, !>",
+              "instructions": 345
+            },
+            {
+              "name": "<std::sys::sync::once::futex::Once>::call",
+              "instructions": 326
+            },
+            {
+              "name": "<std::sync::once::Once>::call_once_force::<<std::sync::once_lock::OnceLock<alloc::boxed::Box<[core::sync::atomic::Atomic<bool>]>>>::initialize<<std::sync::once_lock::OnceLock<alloc::boxed::Box<[core::sync::atomic::Atomic<bool>]>>>::get_or_init<<pcs::merkle::Progress>::claim::{closure#0}>::{closure#0}, !>::{closure#0}>::{closure#0}",
+              "instructions": 277
+            },
+            {
+              "name": "<core::fmt::Formatter>::pad",
+              "instructions": 247
+            },
+            {
+              "name": "<core::ffi::c_str::CStr>::from_bytes_with_nul",
+              "instructions": 214
+            },
+            {
+              "name": "<std::sys::fs::unix::File>::open_c",
+              "instructions": 195
+            },
+            {
+              "name": "<alloc::string::String as core::fmt::Write>::write_str",
+              "instructions": 193
+            },
+            {
+              "name": "<alloc::string::String as core::fmt::Display>::fmt",
+              "instructions": 178
+            },
+            {
+              "name": "<core::io::write::default_write_fmt::Adapter<std::fs::File> as core::fmt::Write>::write_str",
+              "instructions": 102
+            },
+            {
+              "name": "<&str as core::fmt::Display>::fmt",
+              "instructions": 79
+            },
+            {
+              "name": "open",
+              "instructions": 72
+            },
+            {
+              "name": "<str>::trim_matches::<<char>::is_whitespace>",
+              "instructions": 61
+            },
+            {
+              "name": "core::str::converts::from_utf8",
+              "instructions": 59
+            },
+            {
+              "name": "realloc",
+              "instructions": 42
+            },
+            {
+              "name": "tracing::__macro_support::__is_enabled",
+              "instructions": 20
+            },
+            {
+              "name": "close",
+              "instructions": 16
+            },
+            {
+              "name": "write",
+              "instructions": 16
+            },
+            {
+              "name": "0x00000000000a92d0",
+              "instructions": 12
+            },
+            {
+              "name": "read",
+              "instructions": 6
+            },
+            {
+              "name": "<prover_reference::cpu::prover_fixture::profile::Counters as tracing_core::subscriber::Subscriber>::try_close",
+              "instructions": 4
+            }
+          ]
+        }
+      ],
+      "output": "set: complete Rust proof accepted; scalars=1886 merkle_phases=3\nphase_ns=0\n"
+    }
+  ],
+  "counter": "Callgrind 3.22.0 Ir; inclusive functions overlap; instruction-only"
+}

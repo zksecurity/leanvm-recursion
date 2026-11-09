@@ -2,242 +2,242 @@
   "about": "User-space instructions per workload phase of scripts/perf-gate, single threaded: the median of 3 runs, the largest relative deviation from it (variation) and the allowed relative increase (tolerance). Rewritten by scripts/perf-gate --update.",
   "entries": {
     "verifier/proof": {
-      "instructions": 500291739,
-      "variation": 4.5e-05,
+      "instructions": 500272781,
+      "variation": 0.0,
       "tolerance": 0.005
     },
     "verifier/merkle-sibling": {
-      "instructions": 498813814,
-      "variation": 5.2e-05,
+      "instructions": 498800908,
+      "variation": 2e-06,
       "tolerance": 0.005
     },
     "verifier/zero-count-root": {
-      "instructions": 174908588,
-      "variation": 5.7e-05,
+      "instructions": 174898708,
+      "variation": 2e-06,
       "tolerance": 0.005
     },
     "verifier-fibonacci/proof": {
-      "instructions": 569761400,
-      "variation": 2.2e-05,
+      "instructions": 569721428,
+      "variation": 4.6e-05,
       "tolerance": 0.005
     },
     "verifier-fibonacci/merkle-sibling": {
-      "instructions": 567974646,
-      "variation": 2.5e-05,
+      "instructions": 567960195,
+      "variation": 5.8e-05,
       "tolerance": 0.005
     },
     "verifier-fibonacci/zero-count-root": {
-      "instructions": 204093795,
-      "variation": 5.1e-05,
+      "instructions": 204094856,
+      "variation": 5e-05,
       "tolerance": 0.005
     },
     "pcs-set/initial-commit": {
-      "instructions": 3552023248,
-      "variation": 7e-06,
+      "instructions": 692656510,
+      "variation": 1.7e-05,
       "tolerance": 0.005
     },
     "pcs-set/bus": {
-      "instructions": 785881243,
-      "variation": 7.7e-05,
+      "instructions": 785190762,
+      "variation": 4.4e-05,
       "tolerance": 0.005
     },
     "pcs-set/tables": {
-      "instructions": 40765037,
-      "variation": 1e-06,
+      "instructions": 40773014,
+      "variation": 0.0,
       "tolerance": 0.005
     },
     "pcs-set/keccak": {
-      "instructions": 2552201955,
-      "variation": 4.8e-05,
+      "instructions": 2551887192,
+      "variation": 5.8e-05,
       "tolerance": 0.005
     },
     "pcs-set/ring": {
-      "instructions": 2469423,
+      "instructions": 2469434,
       "variation": 2.3e-05,
       "tolerance": 0.005
     },
     "pcs-set/basis": {
-      "instructions": 1212690283,
-      "variation": 2.5e-05,
+      "instructions": 1212723851,
+      "variation": 1.2e-05,
       "tolerance": 0.005
     },
     "pcs-set/lanes": {
-      "instructions": 296420685,
-      "variation": 6.8e-05,
+      "instructions": 296403537,
+      "variation": 0.000102,
       "tolerance": 0.005
     },
     "pcs-set/commit": {
-      "instructions": 2045895624,
-      "variation": 3.6e-05,
+      "instructions": 396888123,
+      "variation": 0.00025,
       "tolerance": 0.005
     },
     "pcs-set/ood": {
-      "instructions": 11936562,
-      "variation": 7.2e-05,
+      "instructions": 11929880,
+      "variation": 8.1e-05,
       "tolerance": 0.005
     },
     "pcs-set/grind": {
-      "instructions": 2643651047,
-      "variation": 4e-06,
+      "instructions": 2637027693,
+      "variation": 2.3e-05,
       "tolerance": 0.005
     },
     "pcs-set/open": {
-      "instructions": 26968626,
-      "variation": 3.2e-05,
+      "instructions": 26950589,
+      "variation": 2.4e-05,
       "tolerance": 0.005
     },
     "pcs-set/induce": {
-      "instructions": 338776122,
-      "variation": 9e-06,
+      "instructions": 338302083,
+      "variation": 0.00013,
       "tolerance": 0.005
     },
     "pcs-set/introduce": {
-      "instructions": 24349100,
-      "variation": 6.2e-05,
-      "tolerance": 0.005
+      "instructions": 31054698,
+      "variation": 0.094003,
+      "tolerance": 0.376
     },
     "pcs-set/folds": {
-      "instructions": 19987793,
-      "variation": 0.001152,
+      "instructions": 19959226,
+      "variation": 3.5e-05,
       "tolerance": 0.005
     },
     "pcs-set/final": {
-      "instructions": 3816995,
-      "variation": 1e-06,
-      "tolerance": 0.005
-    },
-    "pcs-fibonacci/initial-commit": {
-      "instructions": 3622989334,
-      "variation": 1.4e-05,
-      "tolerance": 0.005
-    },
-    "pcs-fibonacci/bus": {
-      "instructions": 858273635,
-      "variation": 8.5e-05,
-      "tolerance": 0.005
-    },
-    "pcs-fibonacci/tables": {
-      "instructions": 59753030,
-      "variation": 0.000937,
-      "tolerance": 0.005
-    },
-    "pcs-fibonacci/keccak": {
-      "instructions": 2552375400,
-      "variation": 8.5e-05,
-      "tolerance": 0.005
-    },
-    "pcs-fibonacci/ring": {
-      "instructions": 2468520,
+      "instructions": 3816046,
       "variation": 0.0,
       "tolerance": 0.005
     },
+    "pcs-fibonacci/initial-commit": {
+      "instructions": 693042855,
+      "variation": 2e-06,
+      "tolerance": 0.005
+    },
+    "pcs-fibonacci/bus": {
+      "instructions": 857675780,
+      "variation": 0.0,
+      "tolerance": 0.005
+    },
+    "pcs-fibonacci/tables": {
+      "instructions": 59747649,
+      "variation": 0.0,
+      "tolerance": 0.005
+    },
+    "pcs-fibonacci/keccak": {
+      "instructions": 2552043188,
+      "variation": 5.7e-05,
+      "tolerance": 0.005
+    },
+    "pcs-fibonacci/ring": {
+      "instructions": 2469442,
+      "variation": 2e-06,
+      "tolerance": 0.005
+    },
     "pcs-fibonacci/basis": {
-      "instructions": 1311252381,
-      "variation": 3.5e-05,
+      "instructions": 1311138510,
+      "variation": 2e-06,
       "tolerance": 0.005
     },
     "pcs-fibonacci/lanes": {
-      "instructions": 297486002,
-      "variation": 0.000106,
+      "instructions": 297427679,
+      "variation": 0.0,
       "tolerance": 0.005
     },
     "pcs-fibonacci/commit": {
-      "instructions": 2048344740,
-      "variation": 2.5e-05,
-      "tolerance": 0.005
-    },
-    "pcs-fibonacci/ood": {
-      "instructions": 9887974,
+      "instructions": 396888485,
       "variation": 5e-06,
       "tolerance": 0.005
     },
+    "pcs-fibonacci/ood": {
+      "instructions": 9872021,
+      "variation": 3e-06,
+      "tolerance": 0.005
+    },
     "pcs-fibonacci/grind": {
-      "instructions": 2967604434,
-      "variation": 1.6e-05,
+      "instructions": 2960384615,
+      "variation": 1.9e-05,
       "tolerance": 0.005
     },
     "pcs-fibonacci/open": {
-      "instructions": 27037287,
-      "variation": 3.5e-05,
+      "instructions": 26967701,
+      "variation": 1.3e-05,
       "tolerance": 0.005
     },
     "pcs-fibonacci/induce": {
-      "instructions": 340057920,
-      "variation": 9e-06,
+      "instructions": 339483924,
+      "variation": 0.000189,
       "tolerance": 0.005
     },
     "pcs-fibonacci/introduce": {
-      "instructions": 22262213,
-      "variation": 0.000362,
+      "instructions": 28988960,
+      "variation": 5e-06,
       "tolerance": 0.005
     },
     "pcs-fibonacci/folds": {
-      "instructions": 18480827,
-      "variation": 3.8e-05,
+      "instructions": 18472117,
+      "variation": 1e-06,
       "tolerance": 0.005
     },
     "pcs-fibonacci/final": {
-      "instructions": 3805209,
+      "instructions": 3806896,
       "variation": 0.0,
       "tolerance": 0.005
     },
     "commit-setup/program": {
-      "instructions": 7485517904,
-      "variation": 3e-06,
+      "instructions": 7485508584,
+      "variation": 2e-06,
       "tolerance": 0.005
     },
     "commit-setup/hash": {
-      "instructions": 6313058109,
-      "variation": 1.7e-05,
-      "tolerance": 0.005
-    },
-    "extraction/inverse": {
-      "instructions": 2420851674,
-      "variation": 2e-06,
-      "tolerance": 0.005
-    },
-    "extraction/candidate-image": {
-      "instructions": 1914481974,
-      "variation": 1e-06,
-      "tolerance": 0.005
-    },
-    "extraction/generic-agreement": {
-      "instructions": 40301583272,
-      "variation": 2e-06,
-      "tolerance": 0.005
-    },
-    "extraction/packed-agreement": {
-      "instructions": 6845092996,
-      "variation": 1.1e-05,
-      "tolerance": 0.005
-    },
-    "extraction/dense-tensor": {
-      "instructions": 233569854751,
+      "instructions": 6313101829,
       "variation": 3e-06,
       "tolerance": 0.005
     },
+    "extraction/inverse": {
+      "instructions": 2420819528,
+      "variation": 1e-06,
+      "tolerance": 0.005
+    },
+    "extraction/candidate-image": {
+      "instructions": 1914481465,
+      "variation": 2e-06,
+      "tolerance": 0.005
+    },
+    "extraction/generic-agreement": {
+      "instructions": 40301601714,
+      "variation": 6e-06,
+      "tolerance": 0.005
+    },
+    "extraction/packed-agreement": {
+      "instructions": 6845010501,
+      "variation": 0.0,
+      "tolerance": 0.005
+    },
+    "extraction/dense-tensor": {
+      "instructions": 233568223378,
+      "variation": 0.0,
+      "tolerance": 0.005
+    },
     "extraction/compressed-tensor": {
-      "instructions": 2306858883,
-      "variation": 8e-06,
+      "instructions": 2306816697,
+      "variation": 1.3e-05,
       "tolerance": 0.005
     },
     "extraction/field-inner-product": {
-      "instructions": 7154948915,
-      "variation": 1e-05,
+      "instructions": 7155087444,
+      "variation": 6e-06,
       "tolerance": 0.005
     },
     "extraction/word-inner-product": {
-      "instructions": 1753894387,
+      "instructions": 1753894363,
       "variation": 0.0,
       "tolerance": 0.005
     },
     "extraction/index-list": {
-      "instructions": 6298314864,
-      "variation": 8e-06,
+      "instructions": 6298330631,
+      "variation": 9e-06,
       "tolerance": 0.005
     },
     "extraction/index-loop": {
-      "instructions": 3512778157,
+      "instructions": 3512776009,
       "variation": 0.0,
       "tolerance": 0.005
     }
