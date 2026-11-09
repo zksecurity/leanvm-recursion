@@ -14,8 +14,8 @@ ROOT = Path(__file__).resolve().parents[1]
 LEAN = [
     r'CompStark_Pcs_((CompactRows_create|occupiedWindowsCached|stripRunPlanned|tiledInduceSparse|prepareStripLayer)(___redArg)?|splitDotRowsPacked|inductionConstants___redArg|inductionFactors___redArg|roundCoefficientsDirect|foldMessageNative)$',
     r'Prover_Bus_(proveGkr|proveTables___redArg|roundTailWordLoop(?:Direct)?___redArg|ScalarBuffer_foldChildren(?:Four)?)$',
-    r'Prover_Keccak_(product(?:Native|Columns)?|packedTable|packedTableShared|packedSharedRowsDirect|expandRowsLoop|renderBlockLoop|blockWordsLoop|packEndpoints|foldPacked|foldArrayShared|positionRows|earlyValues(?:Rows)?|prepareWeightMaps|mixedEmbeddings|weightedPayloadNative)$',
-    r'Prover_Keccak_proveLayerM(?:Shared)?___at___00LeanVmSecurity_Prover_Keccak_proveM(?:Shared)?___at___00LeanVmSecurity_Prover_Keccak_prove(?:Shared)?_spec__0_spec__0(?:___redArg)?$',
+    r'Prover_Keccak_(product(?:Native|Columns)?|packedTable|packedTableShared|packedSharedRowsDirect|expandRowsLoop|renderBlockLoop|blockWordsLoop|packEndpoints|foldPacked|foldArrayShared|positionRows|earlyValues(?:Rows)?|prepareWeightMaps|mixedEmbeddings|weightedPayloadNative|instDecidableUniformLayer)$',
+    r'Prover_Keccak_proveLayerM(?:Shared|Uniform)?___at___00LeanVmSecurity_Prover_Keccak_proveM(?:Shared)?___at___00LeanVmSecurity_Prover_Keccak_prove(?:Shared)?_spec__0_spec__0(?:___redArg)?$',
     r'Prover_PcsNative_(fold|foldRoundNative|round|induceDense|induceDensePacked|induceSparse)$',
 ]
 RUST = [
@@ -105,7 +105,8 @@ def main():
         for engine, binary in binaries.items():
             measured = scratch / f'{engine}.json'
             config = scratch / 'config.json'
-            config.write_text(json.dumps(dict(symbols=symbols(binary, LEAN if engine == 'lean' else RUST), output=str(measured))))
+            selected = symbols(binary, LEAN if engine == 'lean' else RUST)
+            config.write_text(json.dumps(dict(symbols=selected, output=str(measured))))
             args = [str(scratch / 'rust')] if engine == 'rust' else []
             command = [*scope, 'gdb', '--batch', '-x', str(ROOT / 'scripts/round-functions-gdb.py'), '--args', str(binary), *args]
             run = subprocess.run(command, text=True, capture_output=True,
@@ -126,7 +127,9 @@ def main():
             counts = json.loads(measured.read_text())
             if counts['errors']:
                 raise SystemExit(counts['errors'])
-            report['runs'][engine] = dict(**counts, stdout=run.stdout, stderr=run.stderr)
+            for entry in selected:
+                counts['results'].setdefault(entry['name'], dict(instructions=0, calls=0, stacks={}))
+            report['runs'][engine] = dict(**counts, symbols=selected, stdout=run.stdout, stderr=run.stderr)
             output.write_text(json.dumps(report, indent=2) + '\n')
             print(f'{engine}: complete proofs checked; function counts written to {output}', flush=True)
 

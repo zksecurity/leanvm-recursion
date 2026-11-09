@@ -8,7 +8,7 @@ public import LeanVmSecurity.Prover.PackedWords
 public import LeanVmSecurity.Prover.Keccak.PackedProofs
 public import LeanVmSecurity.Prover.Keccak.PackedTableValues
 public import LeanVmSecurity.Prover.Keccak.PackedAccumulation
-public import LeanVmSecurity.Prover.Keccak.TensorRows
+public import LeanVmSecurity.Prover.Keccak.ConstantBlocks
 import all CompPoly.Fields.Binary.BF64.WordExt3Dot
 
 /-! Shared retained rows and direct packed table materialization. -/
@@ -705,6 +705,106 @@ def proveLayerMShared {M : Type → Type} [Monad M] (mark : Phase → Bool → M
 /-- Driver compilation retains every protocol state and observer effect. -/
 @[csimp] theorem proveLayerM_code : @proveLayerM = @proveLayerMShared := rfl
 
+/-- Prepare only finite endpoints for layers with constant pack blocks. -/
+def proveLayerMUniform {M : Type → Type} [Monad M] (mark : Phase → Bool → M Unit) (writer : Writer) (w : SlicedWitness) (d : Nat) (claim : Claim)
+    (products : RmfeProducts) (_hp : products = prepareRmfeProducts) : M (Layer × Claim × Writer) := do
+  mark .product true
+  let prod := product w d claim products
+  let (s, next) := (writer.writeAll prod.message).sample
+  let mut writer := next
+  let mut value := evaluate prod.message s
+  mark .product false
+  mark .rmfe true
+  let mu := instanceWeights s
+  let kappa := sum mu
+  let mut table := PackedE.zeros 0
+  mark .rmfe false
+  mark .pack true
+  let constants := packConstants claim.weights kappa
+  mark .packMaps true
+  let challenge := CompStark.Sumcheck.prepare s
+  let uniform := decide (UniformLayer w d)
+  let maps := if uniform then none else some (prepareWeightMaps claim.weights challenge)
+  mark .packMaps false
+  mark .packTensor true
+  let binary := binaryValues prod.packs claim.point challenge
+  let early := match maps with
+    | none => initialTensorValues binary
+    | some maps => earlyValues w d claim maps products binary
+  mark .packTensor false
+
+  let mut scale := lane 1
+  let mut point := #[]
+  let mut packMessages := #[]
+  for i in [:claim.point.size] do
+    let later := eqTable (claim.point.extract (i+1) claim.point.size)
+    mark .packCoefficients true
+    let coeffs := if i < 4 then (earlyRound early claim.point point).map (scale*·)
+      else packRoundFromClaim table claim.weights constants later claim.point[i]! scale value
+    mark .packCoefficients false
+    let message := #[coeffs[1]!, coeffs[2]!]
+    let (r, next) := (writer.writeAll message).sample
+    writer := next
+    packMessages := packMessages.push message
+    value := (1+claim.point[i]!+r)*(coeffs[0]!+r*(coeffs[1]!+r*coeffs[2]!))
+    scale := scale*(1+claim.point[i]!+r)
+    point := point.push r
+    if i = 3 then
+      mark .pack false
+      mark .rmfe true
+      table := packedTable w d mu point
+      mark .rmfe false
+      mark .pack true
+    else if 4 ≤ i then
+      mark .packFolds true
+      table := foldPacked table 1600 r
+      mark .packFolds false
+  mark .pack false
+  mark .position true
+  let mut t := Array.ofFn fun k : Fin 3 => Array.ofFn fun j : Fin 2048 =>
+    if j.val < 1600 then table.get (shift j.val k.val) else lane 0
+  let mut weights := claim.weights ++ Array.replicate 448 0
+  let mut positionPoint := #[]
+  let mut positionMessages := #[]
+  for _ in [:11] do
+    let message := (positionRound weights t kappa).map (scale*·)
+    let (r, next) := (writer.writeAll message).sample
+    writer := next
+    positionMessages := positionMessages.push message
+    positionPoint := positionPoint.push r
+    if 1024 ≤ weights.size then
+      let map := CompStark.Sumcheck.prepare r
+      weights := foldArrayShared weights 1 map
+      t := t.map fun a => foldArrayShared a 1 map
+    else
+      weights := fold weights 1 r
+      t := t.map fun a => fold a 1 r
+  let evaluations := t.map (·[0]!)
+  let (beta, next) := (writer.writeAll evaluations).sample
+  mark .position false
+  mark .batch true
+  let eq := eqTable positionPoint
+  let beta2 := beta*beta
+  let chi := Array.ofFn fun j : Fin 1600 =>
+    eq[j.val]!+beta*eq[shift j.val 4]!+beta2*eq[shift j.val 3]!
+  let nextClaim := Claim.mk
+    (evaluations[0]!+beta*(evaluations[1]!+beta*evaluations[2]!)) mu point (transposeWeights chi)
+  mark .batch false
+  return (⟨prod.message, s, packMessages, point, positionMessages, positionPoint, evaluations, beta⟩, nextClaim, next)
+
+
+/-- Constant-block preparation preserves the observed layer and writer exactly. -/
+theorem proveLayerMUniform_eq {M : Type → Type} [Monad M]
+    (mark : Phase → Bool → M Unit) (writer : Writer) (w : SlicedWitness) (d : Nat) (claim : Claim)
+    (products : RmfeProducts) (hp : products = prepareRmfeProducts) :
+    proveLayerMUniform mark writer w d claim products hp =
+      proveLayerMShared mark writer w d claim products := by
+  subst products
+  by_cases h : UniformLayer w d
+  · simp only [proveLayerMUniform, proveLayerMShared, h, decide_true, ite_true,
+      early_uniform w d h]
+  · simp only [proveLayerMUniform, proveLayerMShared, h, decide_false, Bool.false_eq_true, ite_false]
+
 /-- Compile the complete observed reduction with shared-row layers. -/
 def proveMShared {M : Type → Type} [Monad M] (mark : Phase → Bool → M Unit) (writer : Writer) (w : SlicedWitness) (committed : Array UInt64)
     (batchPoint output : Array W) : M Reduction := do
@@ -729,7 +829,7 @@ def proveMShared {M : Type → Type} [Monad M] (mark : Phase → Bool → M Unit
   let products := prepareRmfeProducts
   mark .rmfe false
   for d in [:12] do
-    let (layer, nextClaim, next) ← proveLayerM mark writer w d claim products
+    let (layer, nextClaim, next) ← proveLayerMUniform mark writer w d claim products rfl
     layers := layers.push layer
     claim := nextClaim
     writer := next
@@ -740,7 +840,11 @@ def proveMShared {M : Type → Type} [Monad M] (mark : Phase → Bool → M Unit
 
 
 /-- Driver compilation retains every protocol state and observer effect. -/
-@[csimp] theorem proveM_code : @proveM = @proveMShared := rfl
+@[csimp] theorem proveM_code : @proveM = @proveMShared := by
+  funext M inst mark writer w committed batchPoint output
+  unfold proveMShared
+  simp only [proveLayerMUniform_eq]
+  rfl
 
 /-- Compile the pure reduction through the certified shared-row driver. -/
 def proveShared (writer : Writer) (w : SlicedWitness) (committed : Array UInt64)
