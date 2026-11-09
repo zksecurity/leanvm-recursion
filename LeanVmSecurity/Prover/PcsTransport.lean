@@ -6,7 +6,7 @@ module
 
 public import LeanVmSecurity.Prover.Bus.Scalar
 public import LeanVmSecurity.Compiled.Presentation
-public import CompStark.Keccak.Duplex
+public import CompStark.Keccak.Prepared
 public import CompStark.Keccak.Merkle
 
 /-! Production PCS challenge draws and authenticated transport. -/
@@ -163,6 +163,17 @@ def acceptNonce (bits : Nat) (output : Array UInt64) : Bool :=
 def grind (bits : Nat) (state : CompStark.Keccak.Duplex.State rate Unit) :
     Option (Nat × CompStark.Keccak.Duplex.State rate Unit) :=
   CompStark.Keccak.Duplex.grind rate (fun _ _ _ => ()) state nonceFrame (acceptNonce bits) (2 ^ 64)
+
+/-- Production nonce search with a prepared frame and deterministic parallel chunks. -/
+def grindPrepared (bits : Nat) (state : CompStark.Keccak.Duplex.State rate Unit) :
+    Option (Nat × CompStark.Keccak.Duplex.State rate Unit) :=
+  CompStark.Keccak.Duplex.grindNonce rate (fun _ _ _ => ()) state bits (2 ^ 64)
+
+/-- Prepared probing retains the exact smallest nonce, carried state and transcript framing. -/
+@[csimp] theorem grind_prepared_code : grind = grindPrepared := by
+  funext bits state
+  rw [grindPrepared, CompStark.Keccak.Duplex.grindNonce_eq]
+  rfl
 
 /-- The complete native grind, including its carried capacity, refines the VCVio permutation. -/
 theorem grind_refines (bits : Nat) (state : CompStark.Keccak.Duplex.State rate Unit) :

@@ -28,7 +28,8 @@ def run (directory : String) : IO Unit := do
   mark directory "end program"
   mark directory "begin"
   let hash := Commit.hash ("leanvm-v1".toUTF8 ++ bytes)
-  unless hash.size == 32 do throw (IO.userError "program digest size")
+  unless hash.toArray == #[151, 136, 114, 111, 153, 52, 224, 255, 56, 56, 46, 11, 192, 131, 186, 124, 216, 144, 59, 176, 98, 116, 1, 70, 87, 222, 200, 102, 35, 253, 157, 205] do
+    throw (IO.userError "program digest differs from native Rust")
   IO.println s!"digest={hash.toArray}"
   mark directory "end hash"
 
