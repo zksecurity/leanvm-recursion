@@ -1,5 +1,6 @@
 /-
 Copyright (c) 2026 zkSecurity.
+Adapted from leanEthereum/leanMultisig (Apache-2.0), revision 9d8bce818aa7c7e18e67026e522a9b1539d0a57d, crates/leanvm_core/src/constraints.rs.
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
@@ -22,31 +23,74 @@ structure Grouped where
 def columnUses (source : Form) (column : Nat) : Nat :=
   (source.filter fun term => term.2.length > 1 && term.2.contains column).length
 
-/-- Choose the most frequent factor among a monomial's own columns. -/
-def sharedColumn (source : Form) (head : Nat) (tail : List Nat) : Nat :=
+/-- Canonical endpoint order of a quadratic product edge. -/
+def orderProductColumns : List Nat → List Nat
+  | [a,b] => [min a b,max a b]
+  | columns => columns
+
+/-- Canonical nonzero product edges after equal unordered products are combined. -/
+def productEdges (source : Form) : Form :=
+  (normalize ((source.filter fun term => 1 < term.2.length).map
+    fun (weight,columns) => (weight,orderProductColumns columns))).filter
+      fun term => !equal term.1 zero
+
+/-- Select the highest numbered column among maximum remaining product degrees. -/
+def greedyColumn (source : Form) (head : Nat) (tail : List Nat) : Nat :=
+  let width := (source.flatMap Prod.snd).foldl (fun width column => max width (column+1)) 0
+  let degrees := Id.run do
+    let mut counts : Array Nat := Array.replicate width 0
+    for (_,columns) in source do
+      for column in columns.eraseDups do counts := counts.modify column (·+1)
+    return counts
   tail.foldl (fun best candidate =>
-    if columnUses source best < columnUses source candidate then candidate else best) head
+    if degrees[best]! < degrees[candidate]! ||
+        (degrees[best]! == degrees[candidate]! && best < candidate)
+    then candidate else best) head
 
-/-- Add one weighted right factor to an existing shared-column group. -/
-def insertGroup (left : Nat) (term : Term) : List (Nat × Form) → List (Nat × Form)
-  | [] => [(left, [term])]
-  | (column, right) :: rest =>
-    if left = column then (column, term :: right) :: rest
-    else (column, right) :: insertGroup left term rest
+/-- The greedy column belongs to its candidate list. -/
+theorem greedyColumn_mem (source : Form) (head : Nat) (tail : List Nat) :
+    greedyColumn source head tail ∈ head :: tail := by
+  induction tail generalizing head with
+  | nil => exact List.mem_cons_self ..
+  | cons candidate tail ih =>
+    simp only [greedyColumn,List.foldl_cons]
+    split
+    · exact List.mem_cons_of_mem head (ih candidate)
+    · rcases List.mem_cons.mp (ih head) with he | ht
+      · exact List.mem_cons.mpr (Or.inl he)
+      · exact List.mem_cons_of_mem head (List.mem_cons_of_mem candidate ht)
 
-/-- Compile sparse products using shared-column groups without evaluating any rows. -/
+/-- Removing every edge incident to a present column strictly reduces the edge list. -/
+theorem greedyRemaining_shorter (source : Form) (column : Nat)
+    (present : column ∈ source.flatMap Prod.snd) :
+    (source.filter fun term => !term.2.contains column).length < source.length := by
+  rcases List.mem_flatMap.mp present with ⟨term,ht,hc⟩
+  exact List.length_filter_lt_length_iff_exists.mpr ⟨term,ht,by rw [List.contains_iff_mem.mpr hc]; decide⟩
+
+/-- Greedy cover of the remaining product edges, with each incident edge removed once. -/
+def greedyGroups (source : Form) : List (Nat × Form) :=
+  match _h : source.flatMap Prod.snd with
+  | [] => []
+  | head :: tail =>
+    let left := greedyColumn source head tail
+    let right := (source.filter fun term => term.2.contains left).map fun (weight,columns) =>
+      (weight,columns.erase left)
+    (left,right) :: greedyGroups (source.filter fun term => !term.2.contains left)
+termination_by source.length
+decreasing_by
+  simp only [List.unattach_filter,List.unattach_attach]
+  apply greedyRemaining_shorter
+  rw [_h]
+  exact greedyColumn_mem ..
+
+/-- Compile product edges with a greedy cover of their remaining incident columns. -/
 def groupForms (source : Form) : List (Nat × Form) :=
-  source.foldr (fun (weight, columns) groups =>
-    match columns with
-    | [] | [_] => groups
-    | head :: second :: tail =>
-      let left := sharedColumn source head (second :: tail)
-      insertGroup left (weight, columns.erase left) groups) []
+  greedyGroups (productEdges source)
 
 /-- Factor the quadratic expression before its table joins the sumcheck. -/
 def Grouped.ofForm (source : Form) : Grouped :=
-  ⟨source.filter (fun term => term.2.length ≤ 1),
-    (groupForms source).toArray.map fun (left, right) => (left, normalize right)⟩
+  ⟨(source.filter (fun term => term.2.length ≤ 1)).filter (fun term => !equal term.1 zero),
+    (groupForms source).toArray⟩
 
 /-- Compact row width: one linear value and two values per product group. -/
 def Grouped.width (form : Grouped) : Nat := 1 + 2 * form.groups.size

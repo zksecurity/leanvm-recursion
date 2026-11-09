@@ -12,6 +12,7 @@ public import LeanVmSecurityTests.ProverBus
 def main (args : List String) : IO Unit := do
   LeanVmSecurityTests.ProverBus.negativeRegressions
   LeanVmSecurityTests.ProverBus.identityRunRegressions
+  LeanVmSecurityTests.ProverBus.greedyGroupingRegressions
   LeanVmSecurityTests.ProverBus.packedColumnRegressions
   for name in (if args.isEmpty then ["set", "fibonacci"] else args) do
     if name != "fibonacci-50000" then LeanVmSecurityTests.ProverBus.gkrFixture name

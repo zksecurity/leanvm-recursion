@@ -186,3 +186,21 @@ The table layout increases complete table-prover instructions by 13.43% under th
 | Keccak layers | 4,664.178 | 400.116 | 11.66× |
 
 The separate dense lane regression and initial Basis/lane rounds are excluded from the later-WHIR row through their recorded caller stacks. The three-run gate records SET/Fibonacci induction at 239.769M/241.738M instructions and later folds at 15.215M/14.163M. These phase counts have different boundaries from the combined function rows. Full `lake test`, including the axiom audit, byte conformance and the final instruction gate, passes on this dependency capture.
+
+[The repeated Bus capture](rounds-clmul-bus-phases.json) measures three single-worker repeats with the hardware field kernels. All complete coefficient streams match the pinned native Rust fixtures. Counts below are N=50,000 medians in millions of user instructions.
+
+| Phase | Lean M | Rust native M | Ratio |
+| --- | ---: | ---: | ---: |
+| bus | 7,173.472 | 556.407 | 12.89× |
+| gkr | 4,003.466 | 279.568 | 14.32× |
+| constraints | 2,350.542 | 124.252 | 18.92× |
+
+## Greedy table grouping
+
+[The complete function capture](rounds-greedy-functions.json) uses canonical quadratic edges, removes duplicate cancellations, and greedily covers remaining edges with the highest numbered maximum-degree column. Square edges contribute once to the shared degree array. Full polynomial equality and source-term bounds are kernel-checked; regressions cover squares, reversed cancellations, stars and independent degree counts.
+
+| Function, complete SET/Fibonacci | Lean before M | Lean greedy M | Rust native M | Ratio |
+| --- | ---: | ---: | ---: | ---: |
+| Table constraints | 128.829 | 127.522 | 13.548 | 9.41× |
+
+Complete table instructions fall 1.01%; the endpoint subset remains 28.386M because these fixtures retain the same factor workload. Full `lake test`, byte identity, certified acceptance, the axiom audit, the three-run gate update and final gate pass.
