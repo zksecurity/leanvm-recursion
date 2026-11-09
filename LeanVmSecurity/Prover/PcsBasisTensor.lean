@@ -3,6 +3,7 @@ Copyright (c) 2026 zkSecurity. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
+public import LeanVmSecurity.Commit.WordRead
 public import LeanVmSecurity.Prover.PcsBasisWordLanes
 public import CompStark.Pcs.WindowBitFold
 public import CompStark.Pcs.WindowScatter

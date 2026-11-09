@@ -167,7 +167,8 @@ run_cmd do
   let env ← getEnv
   for (name, _) in env.constants.toList do
     if name.toString.startsWith "LeanVmSecurity.Prover.PcsNative." ||
-        name.toString.startsWith "LeanVmSecurity.Prover.PcsTransport." then
+        name.toString.startsWith "LeanVmSecurity.Prover.PcsTransport." ||
+        name == ``LeanVmSecurity.Commit.readWord_code then
       for axiomName in ← collectAxioms name do
         unless [``propext, ``Classical.choice, ``Quot.sound].contains axiomName do
           throwError "Unapproved axiom {axiomName} in {name}"

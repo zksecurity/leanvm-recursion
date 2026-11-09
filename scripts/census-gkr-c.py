@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Join generated prover and program-loader C control-flow loop sites with measured function instructions."""
+"""Join generated GKR, PCS and program-loader C control-flow loop sites with measured function instructions."""
 # Copyright (c) 2026 zkSecurity. Apache-2.0.
 import collections
 import hashlib
@@ -187,16 +187,33 @@ def functions(source):
 
 
 def main():
-    """Count emitted bus, Keccak and program-loader functions and rank the joined instruction measurements."""
+    """Count emitted GKR, PCS and program-loader functions and rank the joined instruction measurements."""
     if len(sys.argv) != 3: raise SystemExit('Usage: scripts/census-gkr-c.py FUNCTIONS.json OUTPUT.json')
     profile_path, output = map(Path, sys.argv[1:]); profile = json.loads(profile_path.read_text())
-    measured = profile['runs']['lean']['results']; rows, hashes = [], {}
+    measured = {name: dict(row) for name, row in profile['runs']['lean']['results'].items()}
+    excluded = {}
+    for name, row in measured.items():
+        # The complete driver also checks an independent dense-lane implementation.
+        if name.endswith('_PcsNative_foldRoundNative'):
+            replay = sum(value for stack, value in row.get('stacks', {}).items()
+                         if '_PcsNative_laneRounds /' in stack)
+            if replay:
+                excluded[name] = dict(instructions=replay, raw_calls=row['calls'])
+                row['instructions'] -= replay
+                row['calls'] = None  # Stack aggregates do not retain per-stack call counts.
+    rows, hashes = [], {}
     paths = [path for directory in ['Prover/Keccak', 'Prover/Bus', 'Commit']
              for path in sorted((ROOT / '.lake/build/ir/LeanVmSecurity' / directory).glob('*.c'))]
     paths.append(ROOT / '.lake/build/ir/bench/CommitSetup.c')
+    if all('_Pcs' in name for name in measured):
+        paths = []
+    paths.extend(sorted((ROOT / '.lake/build/ir/LeanVmSecurity/Prover').glob('Pcs*.c')))
+    shared = ROOT / '.lake/packages/CompStark'
+    paths.extend(sorted((shared / '.lake/build/ir/CompStark/Pcs').glob('*.c')))
     for path in paths:
         # Stale generated files for deleted modules are not production source.
-        source_path = ROOT / path.relative_to(ROOT / '.lake/build/ir').with_suffix('.lean')
+        owner = shared if path.is_relative_to(shared) else ROOT
+        source_path = owner / path.relative_to(owner / '.lake/build/ir').with_suffix('.lean')
         if not source_path.exists(): continue
         source = path.read_text(); hashes[str(path.relative_to(ROOT))] = hashlib.sha256(path.read_bytes()).hexdigest()
         for name, body, line in functions(source):
@@ -226,6 +243,7 @@ def main():
     rows.sort(key=lambda r:(r['ranking_instructions'],sum(r['loops'].values())), reverse=True)
     report = dict(head=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip(),
                   method='Static runtime API call sites in reachable cyclic CFG components. Exit-only branches are excluded. Counts are not dynamic allocations; inclusive instruction rows overlap. Unmeasured callees are ranked by their nearest measured caller contexts, not assigned an own instruction estimate. Reachable-loop totals count each emitted function once and are static call-graph counts, not dynamic allocation counts.',
+                  excluded_dense_lane_replay=excluded,
                   profile=str(profile_path), profile_sha256=hashlib.sha256(profile_path.read_bytes()).hexdigest(),
                   generated_c_sha256=hashes, functions=rows)
     output.write_text(json.dumps(report,indent=2)+'\n')

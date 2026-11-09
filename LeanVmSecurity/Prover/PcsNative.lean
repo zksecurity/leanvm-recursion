@@ -305,6 +305,22 @@ def accumulate (weight incoming : Array Scalar) (scale : Scalar) : Array Scalar 
     (Vector.ofFn fun i : Fin weight.size => weight[i.val]!)
     (Vector.ofFn fun i : Fin weight.size => incoming[i.val]!)).toArray
 
+/-- Add incoming weights directly to the retained accumulator array. -/
+def accumulateArray (weight incoming : Array Scalar) (scale : Scalar) : Array Scalar :=
+  let prepared := CompStark.Sumcheck.prepare scale
+  weight.mapIdx fun i a => WordExt3.add a (prepared.mul incoming[i]!)
+
+/-- Array accumulation preserves every default-padded incoming coordinate. -/
+@[csimp] theorem accumulate_code : accumulate = accumulateArray := by
+  funext weight incoming scale
+  apply Array.ext
+  · simp only [accumulate, CompStark.Pcs.addScaled, Vector.size_toArray,
+      accumulateArray, Array.size_mapIdx]
+  · intro i hi hj
+    simp only [accumulate, CompStark.Pcs.addScaled, Vector.getElem_toArray,
+      Fin.getElem_fin, Vector.getElem_ofFn, accumulateArray, Array.getElem_mapIdx]
+    rw [getElem!_pos weight i (by simpa only [accumulateArray, Array.size_mapIdx] using hj)]
+
 /-- Draw an OOD point and transmit its actual evaluation and compressed introduction. -/
 def ood (vars : Nat) (table : Array Scalar) (writer : Keccak.Writer) :
     Array Scalar × Keccak.Writer :=

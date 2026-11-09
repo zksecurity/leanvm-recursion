@@ -1,0 +1,608 @@
+{
+  "shared_revision": "1e4ccdc1be152ec0334ac79fe7e3c1bf5a08f9fe",
+  "suite_entries": 116,
+  "update_passes": 3,
+  "existing_ceilings_and_tolerances_nonincreasing": true,
+  "hook_recheck": {
+    "entry": "pcs/induction-byte-rows-plan",
+    "ceiling": 1956459,
+    "tolerance": 0.005,
+    "failed_hook_sample": 1966928,
+    "focused_repetitions": [
+      1958081,
+      1958081,
+      1958081
+    ],
+    "method": "Unmodified run_workload(pcs), same clean commit and binary; no baseline or source changes between the failed sample, three focused repetitions and the passing full clean hook.",
+    "full_clean_hook_rerun": "passed"
+  },
+  "full_lake_test": "passed",
+  "clean_push_hook": "passed",
+  "pushed_origin_main": "1e4ccdc1be152ec0334ac79fe7e3c1bf5a08f9fe",
+  "baseline": {
+    "about": "User-space instructions per workload phase of scripts/perf-gate, single threaded: the median of 3 runs, the largest relative deviation from it (variation) and the allowed relative increase (tolerance). Rewritten by scripts/perf-gate --update.",
+    "entries": {
+      "wide-quartic/trace lde": {
+        "instructions": 569949977,
+        "variation": 6.5e-05,
+        "tolerance": 0.005
+      },
+      "wide-quartic/trace commit": {
+        "instructions": 1761629092,
+        "variation": 5e-05,
+        "tolerance": 0.005
+      },
+      "wide-quartic/quotient": {
+        "instructions": 311195453,
+        "variation": 6.7e-05,
+        "tolerance": 0.005
+      },
+      "wide-quartic/quotient lde": {
+        "instructions": 111994272,
+        "variation": 8e-06,
+        "tolerance": 0.005
+      },
+      "wide-quartic/quotient commit": {
+        "instructions": 658359731,
+        "variation": 3.7e-05,
+        "tolerance": 0.005
+      },
+      "wide-quartic/opened values": {
+        "instructions": 251049731,
+        "variation": 5.3e-05,
+        "tolerance": 0.005
+      },
+      "wide-quartic/reduce": {
+        "instructions": 290518585,
+        "variation": 0.000154,
+        "tolerance": 0.005
+      },
+      "wide-quartic/commit phase": {
+        "instructions": 717086155,
+        "variation": 0.000225,
+        "tolerance": 0.005
+      },
+      "wide-quartic/grind": {
+        "instructions": 236910975,
+        "variation": 0.000598,
+        "tolerance": 0.005
+      },
+      "wide-quartic/query openings": {
+        "instructions": 79803198,
+        "variation": 0.000836,
+        "tolerance": 0.005
+      },
+      "wide-quartic/prove": {
+        "instructions": 4971523048,
+        "variation": 2.7e-05,
+        "tolerance": 0.005
+      },
+      "wide-quartic/verify": {
+        "instructions": 325698559,
+        "variation": 1.4e-05,
+        "tolerance": 0.005
+      },
+      "wide-quintic/trace lde": {
+        "instructions": 569875428,
+        "variation": 0.000124,
+        "tolerance": 0.005
+      },
+      "wide-quintic/trace commit": {
+        "instructions": 1761680230,
+        "variation": 1.6e-05,
+        "tolerance": 0.005
+      },
+      "wide-quintic/quotient": {
+        "instructions": 342846500,
+        "variation": 5.1e-05,
+        "tolerance": 0.005
+      },
+      "wide-quintic/quotient lde": {
+        "instructions": 137979592,
+        "variation": 1e-05,
+        "tolerance": 0.005
+      },
+      "wide-quintic/quotient commit": {
+        "instructions": 659422937,
+        "variation": 0.00017,
+        "tolerance": 0.005
+      },
+      "wide-quintic/opened values": {
+        "instructions": 314633739,
+        "variation": 0.000202,
+        "tolerance": 0.005
+      },
+      "wide-quintic/reduce": {
+        "instructions": 546536691,
+        "variation": 0.000145,
+        "tolerance": 0.005
+      },
+      "wide-quintic/commit phase": {
+        "instructions": 753078972,
+        "variation": 0.000233,
+        "tolerance": 0.005
+      },
+      "wide-quintic/grind": {
+        "instructions": 236895971,
+        "variation": 0.00021,
+        "tolerance": 0.005
+      },
+      "wide-quintic/query openings": {
+        "instructions": 82907018,
+        "variation": 5.1e-05,
+        "tolerance": 0.005
+      },
+      "wide-quintic/prove": {
+        "instructions": 5225842975,
+        "variation": 9.3e-05,
+        "tolerance": 0.005
+      },
+      "wide-quintic/verify": {
+        "instructions": 455615354,
+        "variation": 1e-06,
+        "tolerance": 0.005
+      },
+      "keccak/trace lde": {
+        "instructions": 2537776499,
+        "variation": 5.8e-05,
+        "tolerance": 0.005
+      },
+      "keccak/trace commit": {
+        "instructions": 7672528366,
+        "variation": 7e-06,
+        "tolerance": 0.005
+      },
+      "keccak/quotient": {
+        "instructions": 2030322311,
+        "variation": 1.3e-05,
+        "tolerance": 0.005
+      },
+      "keccak/quotient lde": {
+        "instructions": 15959261,
+        "variation": 0.000148,
+        "tolerance": 0.005
+      },
+      "keccak/quotient commit": {
+        "instructions": 82554468,
+        "variation": 7.1e-05,
+        "tolerance": 0.005
+      },
+      "keccak/opened values": {
+        "instructions": 915173160,
+        "variation": 0.000262,
+        "tolerance": 0.005
+      },
+      "keccak/reduce": {
+        "instructions": 600012009,
+        "variation": 6.3e-05,
+        "tolerance": 0.005
+      },
+      "keccak/commit phase": {
+        "instructions": 134692057,
+        "variation": 0.010977,
+        "tolerance": 0.0439
+      },
+      "keccak/grind": {
+        "instructions": 237167850,
+        "variation": 0.00024,
+        "tolerance": 0.005
+      },
+      "keccak/query openings": {
+        "instructions": 101275316,
+        "variation": 0.000405,
+        "tolerance": 0.005
+      },
+      "keccak/prove": {
+        "instructions": 14614517919,
+        "variation": 0.000102,
+        "tolerance": 0.005
+      },
+      "keccak/verify": {
+        "instructions": 400089858,
+        "variation": 0.000172,
+        "tolerance": 0.005
+      },
+      "batch/trace lde": {
+        "instructions": 868469811,
+        "variation": 7e-05,
+        "tolerance": 0.005
+      },
+      "batch/trace commit": {
+        "instructions": 2813723481,
+        "variation": 4.6e-05,
+        "tolerance": 0.005
+      },
+      "batch/quotient": {
+        "instructions": 503494535,
+        "variation": 2.2e-05,
+        "tolerance": 0.005
+      },
+      "batch/quotient lde": {
+        "instructions": 172261549,
+        "variation": 6e-06,
+        "tolerance": 0.005
+      },
+      "batch/quotient commit": {
+        "instructions": 1089728132,
+        "variation": 0.000128,
+        "tolerance": 0.005
+      },
+      "batch/opened values": {
+        "instructions": 367107616,
+        "variation": 0.000538,
+        "tolerance": 0.005
+      },
+      "batch/reduce": {
+        "instructions": 460641966,
+        "variation": 5.2e-05,
+        "tolerance": 0.005
+      },
+      "batch/commit phase": {
+        "instructions": 728884560,
+        "variation": 0.000265,
+        "tolerance": 0.005
+      },
+      "batch/grind": {
+        "instructions": 236876000,
+        "variation": 0.000335,
+        "tolerance": 0.005
+      },
+      "batch/query openings": {
+        "instructions": 84562914,
+        "variation": 7.1e-05,
+        "tolerance": 0.005
+      },
+      "batch/prove": {
+        "instructions": 7158260516,
+        "variation": 8.2e-05,
+        "tolerance": 0.005
+      },
+      "lookup/permutation": {
+        "instructions": 468612732,
+        "variation": 1e-05,
+        "tolerance": 0.005
+      },
+      "lookup/lookup quotient": {
+        "instructions": 152507424,
+        "variation": 1.1e-05,
+        "tolerance": 0.005
+      },
+      "lookup/prove": {
+        "instructions": 3052075341,
+        "variation": 0.000246,
+        "tolerance": 0.005
+      },
+      "merkle/root": {
+        "instructions": 884438411,
+        "variation": 1.1e-05,
+        "tolerance": 0.005
+      },
+      "lde/coset lde": {
+        "instructions": 5355337209,
+        "variation": 4.5e-05,
+        "tolerance": 0.005
+      },
+      "keccak-scalar/f1600 chain": {
+        "instructions": 75891238,
+        "variation": 5e-06,
+        "tolerance": 0.005
+      },
+      "keccak-scalar/hash 64": {
+        "instructions": 64875314,
+        "variation": 0.0,
+        "tolerance": 0.005
+      },
+      "keccak-scalar/hash 512": {
+        "instructions": 239942438,
+        "variation": 2e-06,
+        "tolerance": 0.005
+      },
+      "keccak-batch/f1600": {
+        "instructions": 77506347,
+        "variation": 0.000506,
+        "tolerance": 0.005
+      },
+      "keccak-batch/hash 64": {
+        "instructions": 66823144,
+        "variation": 0.0,
+        "tolerance": 0.005
+      },
+      "keccak-batch/hash 512": {
+        "instructions": 246082845,
+        "variation": 0.0,
+        "tolerance": 0.005
+      },
+      "keccak-merkle/commit": {
+        "instructions": 134280222,
+        "variation": 0.000105,
+        "tolerance": 0.005
+      },
+      "keccak-merkle/commit-generated": {
+        "instructions": 132084961,
+        "variation": 3e-06,
+        "tolerance": 0.005
+      },
+      "keccak-merkle/open": {
+        "instructions": 9159885,
+        "variation": 0.018773,
+        "tolerance": 0.0751
+      },
+      "keccak-merkle/duplex": {
+        "instructions": 136070116,
+        "variation": 5e-05,
+        "tolerance": 0.005
+      },
+      "keccak-merkle/grind": {
+        "instructions": 545590,
+        "variation": 0.0,
+        "tolerance": 0.005
+      },
+      "sumcheck-fold/products": {
+        "instructions": 21643178,
+        "variation": 1.2e-05,
+        "tolerance": 0.005
+      },
+      "sumcheck-fold/prepare": {
+        "instructions": 3451,
+        "variation": 0.109244,
+        "tolerance": 0.437
+      },
+      "sumcheck-fold/fold": {
+        "instructions": 27127570,
+        "variation": 0.0,
+        "tolerance": 0.005
+      },
+      "sumcheck-fold/packed-fold": {
+        "instructions": 14197910,
+        "variation": 2.7e-05,
+        "tolerance": 0.005
+      },
+      "sumcheck-fold/base-fold": {
+        "instructions": 24525930,
+        "variation": 4e-05,
+        "tolerance": 0.005
+      },
+      "sumcheck-fold/packed-base-fold": {
+        "instructions": 12102539,
+        "variation": 5.3e-05,
+        "tolerance": 0.005
+      },
+      "sumcheck-fold/constant-fold": {
+        "instructions": 21969702,
+        "variation": 2e-05,
+        "tolerance": 0.005
+      },
+      "sumcheck-fold/packed-constant-fold": {
+        "instructions": 10464402,
+        "variation": 3.8e-05,
+        "tolerance": 0.005
+      },
+      "pcs/coordinates": {
+        "instructions": 2349660,
+        "variation": 0.0,
+        "tolerance": 0.005
+      },
+      "pcs/bit-fold": {
+        "instructions": 337682,
+        "variation": 0.001113,
+        "tolerance": 0.005
+      },
+      "pcs/basis": {
+        "instructions": 1916794,
+        "variation": 1e-06,
+        "tolerance": 0.005
+      },
+      "pcs/encoding-plan": {
+        "instructions": 1106486,
+        "variation": 0.000342,
+        "tolerance": 0.005
+      },
+      "pcs/encoding": {
+        "instructions": 867020,
+        "variation": 0.000434,
+        "tolerance": 0.005
+      },
+      "pcs/induction": {
+        "instructions": 1686022,
+        "variation": 0.0,
+        "tolerance": 0.005
+      },
+      "pcs/induction-dense": {
+        "instructions": 1651844,
+        "variation": 1e-06,
+        "tolerance": 0.005
+      },
+      "pcs/induction-split": {
+        "instructions": 1633604,
+        "variation": 0.00023,
+        "tolerance": 0.005
+      },
+      "pcs/induction-sparse": {
+        "instructions": 1311275,
+        "variation": 0.000287,
+        "tolerance": 0.005
+      },
+      "pcs/induction-scalar-plan": {
+        "instructions": 9372390,
+        "variation": 2.1e-05,
+        "tolerance": 0.005
+      },
+      "pcs/induction-large-dense": {
+        "instructions": 243751658,
+        "variation": 2e-06,
+        "tolerance": 0.005
+      },
+      "pcs/induction-large-packed": {
+        "instructions": 343355486,
+        "variation": 1e-06,
+        "tolerance": 0.005
+      },
+      "pcs/induction-large-sparse": {
+        "instructions": 145837935,
+        "variation": 4e-06,
+        "tolerance": 0.005
+      },
+      "pcs/induction-plan": {
+        "instructions": 58158874,
+        "variation": 0.000101,
+        "tolerance": 0.005
+      },
+      "pcs/induction-large-prepared": {
+        "instructions": 145899748,
+        "variation": 1e-06,
+        "tolerance": 0.005
+      },
+      "pcs/induction-large-compact": {
+        "instructions": 39575418,
+        "variation": 9e-06,
+        "tolerance": 0.005
+      },
+      "pcs/induction-byte-rows-plan": {
+        "instructions": 1956459,
+        "variation": 2e-06,
+        "tolerance": 0.005
+      },
+      "pcs/induction-large-byte-rows": {
+        "instructions": 34642535,
+        "variation": 1.6e-05,
+        "tolerance": 0.005
+      },
+      "pcs/induction-large-tiled": {
+        "instructions": 78478958,
+        "variation": 0.000224,
+        "tolerance": 0.005
+      },
+      "pcs/challenge-fold-16": {
+        "instructions": 18933,
+        "variation": 0.0,
+        "tolerance": 0.005
+      },
+      "pcs/challenge-scalar-16": {
+        "instructions": 18901,
+        "variation": 0.0,
+        "tolerance": 0.005
+      },
+      "pcs/challenge-prepared-16": {
+        "instructions": 19161,
+        "variation": 0.0,
+        "tolerance": 0.005
+      },
+      "pcs/challenge-fold-256": {
+        "instructions": 272536,
+        "variation": 0.0,
+        "tolerance": 0.005
+      },
+      "pcs/challenge-scalar-256": {
+        "instructions": 270335,
+        "variation": 0.0,
+        "tolerance": 0.005
+      },
+      "pcs/challenge-prepared-256": {
+        "instructions": 266701,
+        "variation": 0.0,
+        "tolerance": 0.005
+      },
+      "pcs/challenge-fold-1024": {
+        "instructions": 851197,
+        "variation": 6.7e-05,
+        "tolerance": 0.005
+      },
+      "pcs/challenge-scalar-1024": {
+        "instructions": 1074310,
+        "variation": 4.5e-05,
+        "tolerance": 0.005
+      },
+      "pcs/challenge-prepared-1024": {
+        "instructions": 1061016,
+        "variation": 1e-06,
+        "tolerance": 0.005
+      },
+      "pcs/accumulated-prepare": {
+        "instructions": 2313,
+        "variation": 0.0,
+        "tolerance": 0.005
+      },
+      "pcs/accumulated": {
+        "instructions": 74321,
+        "variation": 0.0,
+        "tolerance": 0.005
+      },
+      "pcs/whir-round": {
+        "instructions": 55343,
+        "variation": 0.006794,
+        "tolerance": 0.0272
+      },
+      "pcs/basis-project": {
+        "instructions": 71053004,
+        "variation": 0.0,
+        "tolerance": 0.005
+      },
+      "pcs/basis-columns": {
+        "instructions": 48770251,
+        "variation": 8e-06,
+        "tolerance": 0.005
+      },
+      "pcs/basis-byte-columns": {
+        "instructions": 41867481,
+        "variation": 0.000191,
+        "tolerance": 0.005
+      },
+      "pcs/basis-tensor-columns": {
+        "instructions": 15340075,
+        "variation": 7e-06,
+        "tolerance": 0.005
+      },
+      "pcs/basis-window-ring": {
+        "instructions": 8933128,
+        "variation": 0.000211,
+        "tolerance": 0.005
+      },
+      "pcs/basis-packed-dot": {
+        "instructions": 2140189,
+        "variation": 0.000176,
+        "tolerance": 0.005
+      },
+      "pcs/basis-scalar-dot": {
+        "instructions": 31637,
+        "variation": 0.011885,
+        "tolerance": 0.0475
+      },
+      "pcs/basis-factored-ring": {
+        "instructions": 6384890,
+        "variation": 5.9e-05,
+        "tolerance": 0.005
+      },
+      "pcs/basis-lane-message": {
+        "instructions": 45595,
+        "variation": 0.008247,
+        "tolerance": 0.033
+      },
+      "pcs/basis-tensor-lift": {
+        "instructions": 7088391,
+        "variation": 1e-06,
+        "tolerance": 0.005
+      },
+      "pcs/basis-tensor-prepare": {
+        "instructions": 4559968,
+        "variation": 0.0,
+        "tolerance": 0.005
+      },
+      "pcs/basis-fused-survivors": {
+        "instructions": 2356423,
+        "variation": 0.0,
+        "tolerance": 0.005
+      },
+      "pcs/basis-lift": {
+        "instructions": 15665265,
+        "variation": 1e-06,
+        "tolerance": 0.005
+      },
+      "pcs/basis-lift-reference": {
+        "instructions": 394347264,
+        "variation": 0.00021,
+        "tolerance": 0.005
+      }
+    }
+  },
+  "benchmark_sha256": "20bd36a9061d24b696b0d26702b00e9ba449c4a4d7fbbb4d5d2b01f61810cba2"
+}
