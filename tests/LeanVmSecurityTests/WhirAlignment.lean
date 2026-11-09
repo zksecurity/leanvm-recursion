@@ -40,6 +40,12 @@ def allInstructions : Program := ⟨3, by decide,
     .keccak ![1,2,3,4] 5 6 7 8 true false, .jump 9 10 11]⟩
 
 #guard (decodeProgram (programBytes allInstructions)).map programBytes = some (programBytes allInstructions)
+#guard (LoadedProgram.load allInstructions).bytes == programBytes allInstructions
+#guard (LoadedProgram.decode (programBytes allInstructions)).map LoadedProgram.bytes =
+  some (programBytes allInstructions)
+#guard LoadedProgram.decode ((programBytes allInstructions).push 0) |>.isNone
+#guard LoadedProgram.decode ⟨(programBytes allInstructions).data.set! 0 1⟩ |>.isNone
+
 
 /-- The honest fixture's checked announcement and initial root, before the first bus draw. -/
 def honestPrefix : State :=

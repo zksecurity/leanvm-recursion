@@ -38,6 +38,25 @@ theorem store_eq (n : Nat) (hu : 4 * n < USize.size)
     exact ⟨rfl, i.isLt⟩
   simp only [store, PackedRepr.setIf, dite_eq_left valid]
 
+/-- Store at a native offset whose logical index is retained only in erased proofs. -/
+@[inline] def storeNative (n : Nat) (hu : 4 * n < USize.size)
+    (bytes : { b : ByteArray // b.size = 4 * n }) (i : Fin n) (index : USize)
+    (same : index = i.val.toUSize) (v : UInt32) :
+    { b : ByteArray // b.size = 4 * n } :=
+  ⟨PackedRepr.setAt bytes.val index v
+    (by rw [same, bytes.property, PackedRepr.width_uint32,
+        Nat.mul_div_cancel_left _ (by decide),
+        USize.toNat_ofNat_of_lt' (by have := i.isLt; omega)]; exact i.isLt)
+    (by rw [bytes.property]; exact hu), by rw [PackedRepr.size_setAt, bytes.property]⟩
+
+/-- Native offset arithmetic writes exactly the logical slot. -/
+theorem storeNative_eq (n : Nat) (hu : 4 * n < USize.size)
+    (bytes : { b : ByteArray // b.size = 4 * n }) (i : Fin n) (index : USize)
+    (same : index = i.val.toUSize) (v : UInt32) :
+    storeNative n hu bytes i index same v = store n hu bytes i v := by
+  subst index
+  rfl
+
 /-- Generate words in one allocated buffer with proof-only bounds. -/
 @[inline] def generateDirect (n : Nat) (hu : 4 * n < USize.size) (word : Nat → UInt32) : ByteArray :=
   (Fin.foldl n (fun bytes i => store n hu bytes i (word i.val))

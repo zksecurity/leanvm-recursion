@@ -1,5 +1,6 @@
 //! Read-only native leanMultisig reference for the 64 MiB public bytecode image.
-use primitives::{field::g_pow, hash};
+use primitives::{field::F192, hash};
+use leanvm_core::cpu::{Op, layout::bytecode_table};
 use std::{hint::black_box, io::{BufRead, BufReader, Write}};
 
 fn main() {
@@ -11,12 +12,16 @@ fn main() {
         writeln!(ctl, "{message}").unwrap(); ctl.flush().unwrap();
         let mut line = String::new(); ack.read_line(&mut line).unwrap();
     };
-    let slots = black_box([0, 0, 0, g_pow(2).0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    let program = black_box(vec![Op::Set { o: 0, k: F192::ZERO }; 1 << 19]);
     mark("begin");
-    let mut bytes = Vec::with_capacity(67108864);
-    for word in slots {
-        for _ in 0..(1 << 19) { bytes.extend_from_slice(&word.to_le_bytes()); }
-    }
+    let image = bytecode_table(black_box(&program));
+    let image_bytes: &[u8] = unsafe {
+        std::slice::from_raw_parts(image.as_ptr().cast(), std::mem::size_of_val(&image[..]))
+    };
+    black_box(image_bytes);
+    mark("end load");
+    mark("begin");
+    let bytes = black_box(image_bytes).to_vec();
     black_box(&bytes);
     mark("end program");
     mark("begin");

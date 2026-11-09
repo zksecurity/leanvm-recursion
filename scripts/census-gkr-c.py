@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Join generated GKR C control-flow loop sites with measured function instructions."""
+"""Join generated prover and program-loader C control-flow loop sites with measured function instructions."""
 # Copyright (c) 2026 zkSecurity. Apache-2.0.
 import collections
 import hashlib
@@ -187,23 +187,25 @@ def functions(source):
 
 
 def main():
-    """Count every emitted bus/Keccak function and rank the joined instruction measurements."""
+    """Count emitted bus, Keccak and program-loader functions and rank the joined instruction measurements."""
     if len(sys.argv) != 3: raise SystemExit('Usage: scripts/census-gkr-c.py FUNCTIONS.json OUTPUT.json')
     profile_path, output = map(Path, sys.argv[1:]); profile = json.loads(profile_path.read_text())
     measured = profile['runs']['lean']['results']; rows, hashes = [], {}
-    for directory in ['Keccak', 'Bus']:
-        for path in sorted((ROOT / '.lake/build/ir/LeanVmSecurity/Prover' / directory).glob('*.c')):
-            # Stale generated files for deleted modules are not production source.
-            source_path = ROOT / 'LeanVmSecurity/Prover' / directory / (path.stem + '.lean')
-            if not source_path.exists(): continue
-            source = path.read_text(); hashes[str(path.relative_to(ROOT))] = hashlib.sha256(path.read_bytes()).hexdigest()
-            for name, body, line in functions(source):
-                stats = Flow(body).analyze()
-                counts = measured.get(name)
-                rows.append(dict(function=name, file=str(path.relative_to(ROOT)), line=line,
-                                 instructions=counts['instructions'] if counts else None,
-                                 calls=counts['calls'] if counts else None,
-                                 callees=sorted(set(re.findall(r'\b((?:_init_)?lp_\w+)\b', body))), **stats))
+    paths = [path for directory in ['Prover/Keccak', 'Prover/Bus', 'Commit']
+             for path in sorted((ROOT / '.lake/build/ir/LeanVmSecurity' / directory).glob('*.c'))]
+    paths.append(ROOT / '.lake/build/ir/bench/CommitSetup.c')
+    for path in paths:
+        # Stale generated files for deleted modules are not production source.
+        source_path = ROOT / path.relative_to(ROOT / '.lake/build/ir').with_suffix('.lean')
+        if not source_path.exists(): continue
+        source = path.read_text(); hashes[str(path.relative_to(ROOT))] = hashlib.sha256(path.read_bytes()).hexdigest()
+        for name, body, line in functions(source):
+            stats = Flow(body).analyze()
+            counts = measured.get(name)
+            rows.append(dict(function=name, file=str(path.relative_to(ROOT)), line=line,
+                             instructions=counts['instructions'] if counts else None,
+                             calls=counts['calls'] if counts else None,
+                             callees=sorted(set(re.findall(r'\b((?:_init_)?lp_\w+)\b', body))), **stats))
     indexed = {r['function']:r for r in rows}
     for root in rows:
         if root['instructions'] is None: continue
