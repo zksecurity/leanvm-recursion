@@ -114,7 +114,10 @@ def run_workload(workload, binary):
             phases, start, buf = {}, None, b""
             while status is None:
                 ready, _, _ = select.select([ctl_fd], [], [], 0.2)
-                chunk = os.read(ctl_fd, 4096) if ready else b""
+                try:
+                    chunk = os.read(ctl_fd, 4096) if ready else b""
+                except BlockingIOError:
+                    continue
                 if not chunk:
                     done, st, usage = os.wait4(pid, os.WNOHANG)
                     if done:
