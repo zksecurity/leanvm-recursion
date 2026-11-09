@@ -1,52 +1,101 @@
-# Integrated structural rounds ports
+# Structural rounds ports without main regressions
 
-The integrated tree merges LeanVM main `4e80092` and uses CompStark `9803313c9974a1a7f06728c8e4dae53fa45c16a0` with CompPoly `5f494a0ffa3913ee41fd1ed2535351c2e1f38d3f`. Rust is the full native build of leanMultisig `9d8bce818aa7c7e18e67026e522a9b1539d0a57d`. Counts are millions of user instructions with one worker. Host load precludes wall-time conclusions.
+The measured branch includes published LeanVM main `f95c7b25d35879e75d54bbe8dfe577d9a832a64f`, CompStark `6b29d07212c2d891bf9b31fb0ca3c4b036490a86` and CompPoly `08a61676ebfa2eaea20538d841275bbaef82bc1f`. Sparse induction retains compact byte-subset rows and occupied windows/strips; dense induction retains transposed low tensors, eight-query padding, paired weights and deferred reduction. Continuing WHIR rounds retain fused restriction and next-message computation. Production Bus GKR, table constraints, Keccak and scalar fold arithmetic use main's implementations. Terminal induction uses main's scalar dense kernel; nonterminal dense induction uses the packed kernel. The equality proofs for the retained production replacements remain kernel-checked. This pass adds no externs.
 
-The sparse port uses normalized byte subset rows and occupied windows/strips; dense induction uses transposed low tensors, eight-query padding, paired high-scaled weights and deferred reduction. Later WHIR rounds fuse restriction with the next message. Bus GKR retains identity intervals and transposed eight-lane closures. Table constraints use eight-row factors and canonical greedy edge grouping. Keccak retains shared physical rows, repeated endpoint runs, transposed eight-position closures and local fused restriction/message passes. Every production replacement has complete-output equality theorems. The carry-less multiplication comes from the separately published CompPoly implementation; this rounds pass adds no extern.
+## Comparison with main
 
-## Function counts
+The three-run branch medians below compare every entry with `origin/main:bench/perf-baseline.json`. Main's tolerance controls acceptance independently of the branch tolerance. All 48 entries pass. Baseline updates reject missing phases and increases beyond main's tolerance before writing the baseline. The test gate also compares measured counts directly with main. The guard rejects all eight regressing entries in the `37b1e64` capture and leaves the baseline unchanged; main-equivalent data passes.
 
-[The complete function capture](rounds-integrated-functions.json) checks complete SET and Fibonacci proofs in both engines. Every Lean proof is byte-identical to Rust and passes the certified byte verifier. Inclusive rows overlap and must not be added. The later-WHIR row excludes initial Basis/lane rounds and OOD work through caller stacks and includes the terminal restriction. The sparse Rust denominator covers its window/strip closures and excludes setup/scatter/collapse, as in [the function map](rounds-function-map.md).
+| Gate entry | Main M | Branch M | Change | Main tolerance | Result |
+| --- | ---: | ---: | ---: | ---: | --- |
+| verifier/proof | 500.273 | 500.273 | +0.000% | 0.50% | PASS |
+| verifier/merkle-sibling | 498.801 | 498.800 | -0.000% | 0.50% | PASS |
+| verifier/zero-count-root | 174.899 | 174.899 | -0.000% | 0.50% | PASS |
+| verifier-fibonacci/proof | 569.721 | 569.746 | +0.004% | 0.50% | PASS |
+| verifier-fibonacci/merkle-sibling | 567.960 | 567.974 | +0.002% | 0.50% | PASS |
+| verifier-fibonacci/zero-count-root | 204.095 | 204.094 | -0.001% | 0.50% | PASS |
+| pcs-set/initial-commit | 692.657 | 692.647 | -0.001% | 0.50% | PASS |
+| pcs-set/bus | 785.191 | 785.211 | +0.003% | 0.50% | PASS |
+| pcs-set/tables | 40.773 | 40.773 | -0.000% | 0.50% | PASS |
+| pcs-set/keccak | 2,551.887 | 2,551.879 | -0.000% | 0.50% | PASS |
+| pcs-set/ring | 2.469 | 2.469 | -0.002% | 0.50% | PASS |
+| pcs-set/basis | 1,212.724 | 1,212.619 | -0.009% | 0.50% | PASS |
+| pcs-set/lanes | 296.404 | 296.404 | -0.000% | 0.50% | PASS |
+| pcs-set/commit | 396.888 | 396.884 | -0.001% | 0.50% | PASS |
+| pcs-set/ood | 11.930 | 11.934 | +0.032% | 0.50% | PASS |
+| pcs-set/grind | 2,637.028 | 2,637.027 | -0.000% | 0.50% | PASS |
+| pcs-set/open | 26.951 | 26.951 | -0.000% | 0.50% | PASS |
+| pcs-set/induce | 338.302 | 239.694 | -29.148% | 0.50% | PASS |
+| pcs-set/introduce | 31.055 | 31.054 | -0.002% | 37.60% | PASS |
+| pcs-set/folds | 19.959 | 15.182 | -23.934% | 0.50% | PASS |
+| pcs-set/final | 3.816 | 3.807 | -0.228% | 0.50% | PASS |
+| pcs-fibonacci/initial-commit | 693.043 | 693.027 | -0.002% | 0.50% | PASS |
+| pcs-fibonacci/bus | 857.676 | 857.676 | +0.000% | 0.50% | PASS |
+| pcs-fibonacci/tables | 59.748 | 59.748 | +0.000% | 0.50% | PASS |
+| pcs-fibonacci/keccak | 2,552.043 | 2,552.038 | -0.000% | 0.50% | PASS |
+| pcs-fibonacci/ring | 2.469 | 2.469 | +0.000% | 0.50% | PASS |
+| pcs-fibonacci/basis | 1,311.139 | 1,311.223 | +0.006% | 0.50% | PASS |
+| pcs-fibonacci/lanes | 297.428 | 297.428 | -0.000% | 0.50% | PASS |
+| pcs-fibonacci/commit | 396.888 | 396.888 | -0.000% | 0.50% | PASS |
+| pcs-fibonacci/ood | 9.872 | 9.874 | +0.018% | 0.50% | PASS |
+| pcs-fibonacci/grind | 2,960.385 | 2,960.365 | -0.001% | 0.50% | PASS |
+| pcs-fibonacci/open | 26.968 | 26.970 | +0.008% | 0.50% | PASS |
+| pcs-fibonacci/induce | 339.484 | 241.419 | -28.886% | 0.50% | PASS |
+| pcs-fibonacci/introduce | 28.989 | 28.987 | -0.008% | 0.50% | PASS |
+| pcs-fibonacci/folds | 18.472 | 14.145 | -23.425% | 0.50% | PASS |
+| pcs-fibonacci/final | 3.807 | 3.792 | -0.401% | 0.50% | PASS |
+| commit-setup/program | 7,485.509 | 7,485.528 | +0.000% | 0.50% | PASS |
+| commit-setup/hash | 6,313.102 | 6,313.123 | +0.000% | 0.50% | PASS |
+| extraction/inverse | 2,420.820 | 2,420.820 | +0.000% | 0.50% | PASS |
+| extraction/candidate-image | 1,914.481 | 1,914.483 | +0.000% | 0.50% | PASS |
+| extraction/generic-agreement | 40,301.602 | 40,301.617 | +0.000% | 0.50% | PASS |
+| extraction/packed-agreement | 6,845.011 | 6,845.011 | +0.000% | 0.50% | PASS |
+| extraction/dense-tensor | 233,568.223 | 233,568.092 | -0.000% | 0.50% | PASS |
+| extraction/compressed-tensor | 2,306.817 | 2,306.817 | +0.000% | 0.50% | PASS |
+| extraction/field-inner-product | 7,155.087 | 7,155.041 | -0.001% | 0.50% | PASS |
+| extraction/word-inner-product | 1,753.894 | 1,753.894 | +0.000% | 0.50% | PASS |
+| extraction/index-list | 6,298.331 | 6,298.331 | +0.000% | 0.50% | PASS |
+| extraction/index-loop | 3,512.776 | 3,512.776 | +0.000% | 0.50% | PASS |
+
+## Terminal dispatch experiment
+
+[The diagnostic capture](rounds-terminal-dispatch.json), measured against main `4e800925169cf2ffebb40cccedff711edb60a52e`, changes only terminal dense induction after restoring the other main kernels. Both complete proofs retain byte identity and certified acceptance. Generated `PcsNativeDispatch.c` calls `induceSplitRowsPacked` from the packed path and `induceSplitRows` from the scalar path; the terminal-dimension branch selects the scalar path. Generated `PcsNative.c` retains the fused `advanceMNative` specialization in both captures. The extra terminal work comes from the packed induction path, whose padding, weight packing and deferred accumulator setup do not pay off on this small domain. These single-run diagnostic counts identify the dispatch change; the complete table above uses three-run gate medians.
+
+| Terminal phase | Packed dense M | Scalar dense M |
+| --- | ---: | ---: |
+| SET | 4.354 | 3.804 |
+| FIBONACCI | 4.339 | 3.789 |
+
+## Function counts against native Rust
+
+[The fresh function capture](rounds-main-functions.json) checks both complete SET and Fibonacci proofs in each engine. Counts are millions of user instructions with one worker; inclusive functions overlap and must not be added. The dense row sums the disjoint scalar terminal and packed nonterminal calls. The sparse Rust denominator covers its window/strip closures and excludes setup/scatter/collapse. Caller stacks exclude initial lanes and OOD work from the later-WHIR count; nested restrictions already counted by the fused function are excluded.
 
 | Work | Lean M | Native Rust M | Lean / Rust |
 | --- | ---: | ---: | ---: |
-| Sparse induction | 445.822 | 7.424 | 60.05× |
-| Dense induction | 40.241 | 1.372 | 29.33× |
-| Later WHIR messages and folds | 42.411 | 2.246 | 18.88× |
-| Bus GKR | 1,736.642 | 95.307 | 18.22× |
-| Table constraints | 127.330 | 13.569 | 9.38× |
-| Keccak layers | 6,692.634 | 400.245 | 16.72× |
+| Sparse induction | 445.716 | 7.430 | 59.99× |
+| Dense induction | 38.955 | 1.372 | 28.39× |
+| Later WHIR messages and folds | 42.325 | 2.244 | 18.86× |
+| Bus GKR | 881.908 | 95.285 | 9.26× |
+| Table constraints | 100.465 | 13.567 | 7.41× |
+| Keccak layers | 4,664.139 | 400.157 | 11.66× |
 
-## Phase counts
+## Phase counts against native Rust
 
-The complete-proof phases use the three-run [instruction gate](../bench/perf-baseline.json), with native Rust medians from [the complete PCS comparison](pcs-fused-phases.json). The independent [N=50,000 Bus capture](rounds-integrated-bus-phases.json) runs three alternating repeats and checks all complete transcript bytes; it snapshots both executables and records their hashes. The complete-proof Rust phase medians come from the recorded native binary in the PCS capture; its observer supports nested phase labels. The function capture uses the original native harness with the same pinned prover modules. The complete Bus phase includes GKR. Workload and function boundaries differ, so phase and function rows are not additive.
+Lean uses the three-run [gate baseline](../bench/perf-baseline.json). Rust uses the three-run full native build in [the complete PCS comparison](pcs-fused-phases.json), with its recorded binary hash and pinned prover revision `9d8bce818aa7c7e18e67026e522a9b1539d0a57d`. The phase-aware Rust observer differs from the function harness; both run the same pinned native prover. These per-fixture phase boundaries differ from the combined function capture. Host load precludes wall-time conclusions.
 
 | Work | Lean M | Native Rust M | Lean / Rust |
 | --- | ---: | ---: | ---: |
-| SET WHIR induction | 239.815 | 5.354 | 44.79× |
-| FIBONACCI WHIR induction | 241.771 | 5.334 | 45.33× |
-| SET Later WHIR folds | 15.214 | 1.138 | 13.37× |
-| FIBONACCI Later WHIR folds | 14.190 | 1.139 | 12.46× |
-| SET Keccak reduction | 3,567.995 | 217.661 | 16.39× |
-| FIBONACCI Keccak reduction | 3,566.391 | 217.791 | 16.38× |
-| N=50,000 complete Bus | 6,509.549 | 556.363 | 11.70× |
-| N=50,000 Bus GKR | 4,004.300 | 279.532 | 14.33× |
-| N=50,000 table constraints | 2,196.688 | 124.269 | 17.68× |
+| SET/bus | 785.211 | 80.949 | 9.70× |
+| SET/tables | 40.773 | 5.497 | 7.42× |
+| SET/keccak | 2,551.879 | 217.661 | 11.72× |
+| SET/induce | 239.694 | 5.354 | 44.77× |
+| SET/folds | 15.182 | 1.138 | 13.34× |
+| SET/final | 3.807 | 3.305 | 1.15× |
+| FIBONACCI/bus | 857.676 | 94.175 | 9.11× |
+| FIBONACCI/tables | 59.748 | 8.229 | 7.26× |
+| FIBONACCI/keccak | 2,552.038 | 217.791 | 11.72× |
+| FIBONACCI/induce | 241.419 | 5.334 | 45.26× |
+| FIBONACCI/folds | 14.145 | 1.139 | 12.42× |
+| FIBONACCI/final | 3.792 | 3.196 | 1.19× |
 
-## Phase changes against the rounds baseline
-
-The baseline phases are recorded in [the original map](rounds-function-map.md#phase-baseline) and its cited captures. These changes include the published hardware field kernel and merged PCS work as well as the structural ports. The complete-proof Keccak phase has no matching baseline in that map; its independent active/heavy comparison is recorded separately below.
-
-| Phase | Baseline Lean M | Integrated Lean M | Change |
-| --- | ---: | ---: | ---: |
-| SET WHIR induction | 372.400 | 239.815 | -35.60% |
-| FIBONACCI WHIR induction | 373.893 | 241.771 | -35.34% |
-| SET Later WHIR folds | 36.463 | 15.214 | -58.27% |
-| FIBONACCI Later WHIR folds | 39.914 | 14.190 | -64.45% |
-| N=50,000 complete Bus | 10,463.916 | 6,509.549 | -37.79% |
-| N=50,000 Bus GKR | 6,826.148 | 4,004.300 | -41.34% |
-| N=50,000 table constraints | 1,963.328 | 2,196.688 | +11.89% |
-
-The N=50,000 table phase regresses despite the lower table function count on the smaller complete-proof fixtures. This is a workload-dependent result, not an improvement claim for that phase.
-
-Full `lake test`, byte identity, certified acceptance, the axiom audit, the three-run baseline update and the final gate pass on the integrated tree. The ports do not meet the ≤5× instruction target, and no Lean limitation is claimed. The shared-row Keccak function port increases instructions relative to the preceding CLMUL function capture; [the detailed Keccak capture](rounds-function-map.md#shared-row-keccak-restrictions-and-messages) records that regression and the independent active/heavy phase breakdown.
+Full `lake test`, complete Rust byte identity, certified acceptance, the axiom audit, the three-run update and the final gate pass on this tree. The ≤5× native Rust instruction target remains unmet; no Lean limitation is claimed. The earlier capture files record their own source and binary hashes and are historical measurements, not this production configuration.

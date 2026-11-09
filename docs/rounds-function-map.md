@@ -244,4 +244,4 @@ The active complete phase falls 7.86% from the 4,027.690M rounds baseline. The c
 
 ## Integrated structural ports
 
-[The integrated report](rounds-integrated-performance.md) records the merged dependency pins, final function and phase tables, before/after phase comparisons, conformance checks and remaining instruction gaps. [The final function capture](rounds-integrated-functions.json) checks both complete proofs, while [the repeated Bus/table capture](rounds-integrated-bus-phases.json) measures the independent N=50,000 workload.
+[The integrated report](rounds-integrated-performance.md) records the production kernel choices, exact dependency pins, final function and phase counts, and every gate entry against main. [The current function capture](rounds-main-functions.json) checks both complete proofs, [the main comparison](rounds-main-comparison.json) checks all 48 entries with main's tolerances, and [the terminal experiment](rounds-terminal-dispatch.json) isolates the dense-induction dispatch on the terminal level.
