@@ -54,6 +54,22 @@ def fold (table weight : Array Scalar) (width : Nat) (r : Scalar) : Array Scalar
   ((CompStark.Sumcheck.fold map rows width (Vector.ofFn fun i => table[i.val]!)).toArray,
     (CompStark.Sumcheck.fold map rows width (Vector.ofFn fun i => weight[i.val]!)).toArray)
 
+/-- Contract original lane rows once using shared prepared equality weights. -/
+def materializeLanes (vars count : Nat) (table : Array Scalar) (rs : Vector Scalar count) : Array Scalar :=
+  let weights : Vector Scalar (2^count) :=
+    (equalityTable rs.toArray).toVector.cast (by rw [equalityTable_size, Vector.size_toArray])
+  let maps := weights.map CompStark.Sumcheck.prepare
+  (Vector.ofFn fun x : Fin (2^vars) => CompStark.Pcs.sumExt (2^count) fun lane =>
+    maps[lane].mul table[lane.val*2^vars+x.val]!).toArray
+
+/-- The residual witness, reconstructed weight and adjacent message after lane challenges. -/
+def finishBasis (vars terms : Nat) (table : Array Scalar)
+    (lift : Vector Scalar terms → Vector Scalar (2^vars))
+    (a : Vector Scalar terms) (rs : Vector Scalar 6) : Array Scalar × Array Scalar × Array Scalar :=
+  let survivor := materializeLanes vars 6 table rs
+  let weight := (lift a).toArray
+  (survivor, weight, round survivor weight 1)
+
 /-- Shared columns and their two small matrices for the six initial lane rounds. -/
 structure OpeningBasis (vars : Nat) where
   /-- Shared point-window and binary-coordinate term count. -/
@@ -72,6 +88,10 @@ structure OpeningBasis (vars : Nat) where
   lift : Vector Scalar terms → Vector Scalar (2^vars)
   /-- The specialized reconstruction preserves every complete compact-column lift. -/
   lift_eq : ∀ a, lift a = CompStark.Pcs.liftColumns (2^vars) terms a columns
+  /-- Joint survivor, weight and residual-message construction. -/
+  finish : Vector Scalar terms → Vector Scalar 6 → Array Scalar × Array Scalar × Array Scalar
+  /-- The fused finisher retains every output coordinate and message coefficient. -/
+  finish_eq : ∀ a rs, finish a rs = finishBasis vars terms table lift a rs
 
 /-- Retain a point's occupied low interval and reject unsupported physical placements. -/
 def pointBasisWindow (vars logN offset : Nat) (point : Array Scalar) :
@@ -134,7 +154,9 @@ def combineOpeningBasis {count : Nat} (vars : Nat) (stack : ByteArray)
   ⟨terms, columns, coefficients.toArray, projections.toArray, (words.map base).toArray,
     by simp only [Vector.size_toArray, pow_add]; rfl,
     CompStark.Pcs.liftPointBinary (2^vars) count windows ringLow,
-    CompStark.Pcs.liftPointBinary_eq (2^vars) count windows ringLow⟩
+    CompStark.Pcs.liftPointBinary_eq (2^vars) count windows ringLow,
+    finishBasis vars terms (words.map base).toArray
+      (CompStark.Pcs.liftPointBinary (2^vars) count windows ringLow), fun _ _ => rfl⟩
 
 /-- Assemble the compact Basis with retained byte plans and joint ring-coordinate projection. -/
 def combineOpeningBasisProjected {count : Nat} (vars : Nat) (stack : ByteArray)
@@ -152,7 +174,9 @@ def combineOpeningBasisProjected {count : Nat} (vars : Nat) (stack : ByteArray)
   ⟨terms, columns, coefficients.toArray, projections.toArray, (words.map base).toArray,
     by simp only [Vector.size_toArray, pow_add]; rfl,
     CompStark.Pcs.liftPointBinary (2^vars) count windows ringLow,
-    CompStark.Pcs.liftPointBinary_eq (2^vars) count windows ringLow⟩
+    CompStark.Pcs.liftPointBinary_eq (2^vars) count windows ringLow,
+    finishBasis vars terms (words.map base).toArray
+      (CompStark.Pcs.liftPointBinary (2^vars) count windows ringLow), fun _ _ => rfl⟩
 
 /-- Shared byte projection preserves every Basis factor, matrix and reconstruction. -/
 @[csimp] theorem combineOpeningBasis_code :
