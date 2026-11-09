@@ -122,16 +122,34 @@ def commitInitialPacked {vars rate : Nat} (h : vars + rate < 64)
     (stack : BF64.Packed.Buffer (2 ^ vars * live))
     (hn : 8 * (2 ^ (vars + rate) * 64) < 4294967296) :
     Except String CompStark.Keccak.Merkle.Subtree :=
-  let columns : BF64.Packed.Buffer (live * 2 ^ vars) :=
-    ⟨stack.val, stack.property.trans (Nat.mul_comm _ _)⟩
-  let input := Packed.Scalar.tileLanes vars rate live 64 (by decide) hlive columns hn
-  .ok (NttCommit.commit plan vars 64 (by omega) (by decide)
-    (lt_of_lt_of_le (by decide : 8 * 64 < 4294967296) USize.le_size) input hn).2
+  let encoded := encodeInitial h plan live hlive stack hn
+  CompStark.Keccak.Merkle.commitGenerated (vars + rate) (fun row =>
+    PcsNative.packedMerkleRow encoded (row.val * 64) 64 (by have := row.isLt; omega)
+      (lt_of_lt_of_le (by decide : 8 * 64 < 4294967296) USize.le_size))
 
 /-- Contiguous leaf slicing preserves every retained Merkle payload and digest. -/
 @[csimp] theorem commitInitial_code : @commitInitial = @commitInitialPacked := by
   funext vars rate h plan live hlive stack hn
-  simp only [commitInitialPacked, NttCommit.commit_eq]
+  simp only [commitInitial, commitInitialPacked, CompStark.Keccak.Merkle.commitGenerated_eq,
+    PcsNative.packedMerkleRow_eq,
+    Bitsliced.wordIndex]
+
+/-- Slice complete physical leaves directly from the encoded byte buffer. -/
+def commitInitialStreamed (workers : Nat) {vars rate : Nat} (h : vars + rate < 64)
+    (plan : Bitsliced.Plan Packed.flatBasis (vars + rate) h) (live : Nat) (hlive : live ≤ 64)
+    (stack : BF64.Packed.Buffer (2 ^ vars * live))
+    (hn : 8 * (2 ^ (vars + rate) * 64) < 4294967296) :
+    Except String CompStark.Keccak.Merkle.Subtree :=
+  let columns : BF64.Packed.Buffer (live * 2 ^ vars) :=
+    ⟨stack.val, stack.property.trans (Nat.mul_comm _ _)⟩
+  let input := Packed.Scalar.tileLanes vars rate live 64 (by decide) hlive columns hn
+  .ok (NttCommit.commit workers plan vars 64 (by omega) (by decide)
+    (lt_of_lt_of_le (by decide : 8 * 64 < 4294967296) USize.le_size) input hn).2
+
+/-- Contiguous leaf slicing preserves every retained Merkle payload and digest. -/
+theorem commitInitialStreamed_eq (workers : Nat) : @commitInitial = @commitInitialStreamed workers := by
+  funext vars rate h plan live hlive stack hn
+  simp only [commitInitialStreamed, NttCommit.commit_eq]
   change commitInitial h plan live hlive stack hn =
     CompStark.Keccak.Merkle.commitGenerated (vars + rate)
       (NttCommit.row (encodeInitialScalar h plan live hlive stack hn) _)
@@ -141,6 +159,20 @@ def commitInitialPacked {vars rate : Nat} (h : vars + rate < 64)
   apply congrArg Array.ofFn
   funext i
   simp only [NttCommit.row, PcsNative.packedMerkleRow_eq, Bitsliced.wordIndex]
+
+/-- Select the certified commitment schedule for the executing pool. -/
+def commitInitialScheduled (workers : Nat) {vars rate : Nat} (h : vars + rate < 64)
+    (plan : Bitsliced.Plan Packed.flatBasis (vars + rate) h) (live : Nat) (hlive : live ≤ 64)
+    (stack : BF64.Packed.Buffer (2 ^ vars * live))
+    (hn : 8 * (2 ^ (vars + rate) * 64) < 4294967296) :=
+  if workers ≤ 1 then commitInitial h plan live hlive stack hn
+  else commitInitialStreamed workers h plan live hlive stack hn
+
+/-- Pool size changes scheduling alone. -/
+theorem commitInitialScheduled_eq (workers : Nat) : @commitInitialScheduled workers = @commitInitial := by
+  funext vars rate h plan live hlive stack hn
+  simp only [commitInitialScheduled, ← commitInitialStreamed_eq]
+  split <;> rfl
 
 /-- Retained private initial commitment, including the exact native witness buffer. -/
 structure Initial where
@@ -156,7 +188,7 @@ structure Initial where
   tree : CompStark.Keccak.Merkle.Subtree
 
 /-- Validate the native buffer shape and build the production initial commitment. -/
-def fromBytes (vars rate : Nat) (bytes : ByteArray) : Except String Initial := do
+def fromBytes (workers vars rate : Nat) (bytes : ByteArray) : Except String Initial := do
   let live := bytes.size / (8 * 2 ^ vars)
   if hlive : live ≤ 64 then
     if 0 < live then
@@ -166,12 +198,17 @@ def fromBytes (vars rate : Nat) (bytes : ByteArray) : Except String Initial := d
             let stack : BF64.Packed.Buffer (2 ^ vars * live) :=
               ⟨⟨2 ^ vars * live, bytes, hbytes⟩, rfl⟩
             let plan := Bitsliced.Plan.create Packed.flatBasis (vars + rate) hd
-            let tree ← commitInitial hd plan live hlive stack hn
+            let tree ← commitInitialScheduled workers hd plan live hlive stack hn
             return ⟨vars, rate, live, stack, tree⟩
           else throw "initial encoding exceeds the native bit-plane address range"
         else throw "initial encoding exceeds the binary-field dimension"
       else throw "initial witness buffer does not contain complete lane blocks"
     else throw "initial witness buffer must contain at least one live lane"
   else throw "initial witness buffer exceeds the sixty-four initial lanes"
+
+/-- Validated inputs and retained commitments are independent of the worker pool. -/
+theorem fromBytes_workers_eq (workers : Nat) : fromBytes workers = fromBytes 1 := by
+  funext vars rate bytes
+  simp only [fromBytes, commitInitialScheduled_eq]
 
 end LeanVmSecurity.Prover.Commitment

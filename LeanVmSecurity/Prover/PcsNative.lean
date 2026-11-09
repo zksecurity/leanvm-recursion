@@ -237,11 +237,11 @@ def commitExtensionGenerated (vars rate : Nat) (table : Array Scalar) : Except S
     if hn : 8*(2^(vars+rate)*64) < 4294967296 then
       if table.size = 2^vars*16 then
         let plan := AdditiveNTT.Bitsliced.Plan.create AdditiveNTT.Packed.flatBasis (vars+rate) hd
-        have hsize : 8 * (2 ^ (vars + rate) * 48) < 4294967296 := by nlinarith
-        let input := AdditiveNTT.Packed.Scalar.tileRows vars rate 48 (by decide)
-          (extensionInput vars table) hsize
-        let (encoded, tree) := NttCommit.commit plan vars 48 (by omega) (by decide)
-          (lt_of_lt_of_le (by decide : 8 * 48 < 4294967296) USize.le_size) input hsize
+        let encoded := CompStark.Pcs.encodeExtensionRows hd plan 16 (by decide)
+          (extensionInput vars table) hn
+        let tree ← CompStark.Keccak.Merkle.commitGenerated (vars+rate) (fun i =>
+          packedMerkleRow encoded (i.val*48) 48 (by have := i.isLt; omega)
+            (lt_of_lt_of_le (by decide : 8*48 < 4294967296) USize.le_size))
         return ⟨vars, rate, encoded, tree⟩
       else throw "extension commitment requires sixteen complete lanes"
     else throw "extension codeword exceeds the native address range"
@@ -250,13 +250,47 @@ def commitExtensionGenerated (vars rate : Nat) (table : Array Scalar) : Except S
 /-- Generated extension subtrees retain the complete certified commitment. -/
 @[csimp] theorem commitExtension_code : commitExtension = commitExtensionGenerated := by
   funext vars rate table
-  simp only [commitExtension, commitExtensionGenerated, NttCommit.commit_eq,
+  simp only [commitExtension, commitExtensionGenerated, CompStark.Keccak.Merkle.commitGenerated_eq,
+    extensionCommitRows_code, extensionCommitRowsNative]
+
+/-- Authenticate contiguous extension leaves directly in cache-resident subtrees. -/
+def commitExtensionStreamed (workers vars rate : Nat) (table : Array Scalar) : Except String ExtensionLevel := do
+  if hd : vars+rate < 64 then
+    if hn : 8*(2^(vars+rate)*64) < 4294967296 then
+      if table.size = 2^vars*16 then
+        let plan := AdditiveNTT.Bitsliced.Plan.create AdditiveNTT.Packed.flatBasis (vars+rate) hd
+        have hsize : 8 * (2 ^ (vars + rate) * 48) < 4294967296 := by nlinarith
+        let input := AdditiveNTT.Packed.Scalar.tileRows vars rate 48 (by decide)
+          (extensionInput vars table) hsize
+        let (encoded, tree) := NttCommit.commit workers plan vars 48 (by omega) (by decide)
+          (lt_of_lt_of_le (by decide : 8 * 48 < 4294967296) USize.le_size) input hsize
+        return ⟨vars, rate, encoded, tree⟩
+      else throw "extension commitment requires sixteen complete lanes"
+    else throw "extension codeword exceeds the native address range"
+  else throw "extension codeword exceeds the field dimension"
+
+/-- Generated extension subtrees retain the complete certified commitment. -/
+theorem commitExtensionStreamed_eq (workers : Nat) : commitExtension = commitExtensionStreamed workers := by
+  funext vars rate table
+  simp only [commitExtension, commitExtensionStreamed, NttCommit.commit_eq,
     CompStark.Pcs.encodeExtensionRows_code, CompStark.Pcs.encodeExtensionRowsScalar,
     show 0 < 3 * 16 by decide, dite_true,
     extensionCommitRows_code, extensionCommitRowsNative,
     ← CompStark.Keccak.Merkle.commitGenerated_eq,
     CompStark.Keccak.Merkle.commitGenerated]
   rfl
+
+/-- Select the certified extension schedule for the executing pool. -/
+def commitExtensionScheduled (workers vars rate : Nat) (table : Array Scalar) :=
+  if workers ≤ 1 then commitExtension vars rate table
+  else commitExtensionStreamed workers vars rate table
+
+/-- Pool size changes scheduling alone. -/
+@[simp] theorem commitExtensionScheduled_eq (workers : Nat) :
+    commitExtensionScheduled workers = commitExtension := by
+  funext vars rate table
+  simp only [commitExtensionScheduled, ← commitExtensionStreamed_eq]
+  split <;> rfl
 
 /-- Bind a freshly computed Merkle root as the production's two digest scalars. -/
 def writeRoot (writer : Keccak.Writer) (tree : CompStark.Keccak.Merkle.Subtree) : Keccak.Writer :=
@@ -347,7 +381,7 @@ structure PhaseState where
   zeroPrefix : Nat
 
 /-- Execute one production boundary, query introduction and its following scalar block. -/
-def phaseM {M : Type → Type} [Monad M] (mark : String → Bool → M Unit)
+def phaseM {M : Type → Type} [Monad M] (mark : String → Bool → M Unit) (workers : Nat)
     (level count : Nat) (state : PhaseState) : ExceptT String M PhaseState := do
   let mut vars := state.vars
   let mut rate := state.rate
@@ -365,7 +399,7 @@ def phaseM {M : Type → Type} [Monad M] (mark : String → Bool → M Unit)
     writer := writer.writeAll table
     boundaries := boundaries.push ("terminal plaintext", writer.stream.size)
   else
-    let committed ← measured mark "commit" fun _ => commitExtension (vars-4) (rate+3) table
+    let committed ← measured mark "commit" fun _ => commitExtensionScheduled workers (vars-4) (rate+3) table
     nextTree := committed.tree
     writer := writeRoot writer committed.tree
     boundaries := boundaries.push (s!"root {level+1}", writer.stream.size)
@@ -411,20 +445,20 @@ def phaseM {M : Type → Type} [Monad M] (mark : String → Bool → M Unit)
   return ⟨vars, rate, table, weight, writer, openings, boundaries, previous, zeroPrefix⟩
 
 /-- Execute each tabulated production boundary in its original query order. -/
-def phaseLoopM {M : Type → Type} [Monad M] (mark : String → Bool → M Unit) :
+def phaseLoopM {M : Type → Type} [Monad M] (mark : String → Bool → M Unit) (workers : Nat) :
     Nat → List Nat → PhaseState → ExceptT String M PhaseState
   | _, [], state => pure state
   | level, count :: counts, state => do
-      let next ← phaseM mark level count state
-      phaseLoopM mark (level+1) counts next
+      let next ← phaseM mark workers level count state
+      phaseLoopM mark workers (level+1) counts next
 
 /-- Production WHIR after the six initial lane rounds and their residual lookahead. -/
-def openWhirM {M : Type → Type} [Monad M] (mark : String → Bool → M Unit) (logN : Nat) (initial : Commitment.Initial)
+def openWhirM {M : Type → Type} [Monad M] (mark : String → Bool → M Unit) (workers : Nat) (logN : Nat) (initial : Commitment.Initial)
     (table weight : Array Scalar) (writer : Keccak.Writer) : ExceptT String M WhirResult := do
   if hlog : 15 ≤ logN ∧ logN ≤ 28 then
     if hr : 1 ≤ initial.rate ∧ initial.rate ≤ 4 then
       let counts := Instance.productionQueries ⟨initial.rate-1, by omega⟩ ⟨logN-15, by omega⟩
-      let final ← phaseLoopM mark 0 counts
+      let final ← phaseLoopM mark workers 0 counts
         ⟨logN-6, initial.rate, table, weight, writer, #[],
           #[("lane rounds", writer.stream.size)], initial.tree, 64-initial.live⟩
       return ⟨final.writer, final.openings, final.boundaries⟩
@@ -434,10 +468,10 @@ def openWhirM {M : Type → Type} [Monad M] (mark : String → Bool → M Unit) 
 /-- Deterministic production WHIR with its diagnostic scalar boundaries. -/
 def openWhir (logN : Nat) (initial : Commitment.Initial)
     (table weight : Array Scalar) (writer : Keccak.Writer) : Except String WhirResult :=
-  (openWhirM (M := Id) (fun _ _ => pure ()) logN initial table weight writer).run
+  (openWhirM (M := Id) (fun _ _ => pure ()) 1 logN initial table weight writer).run
 
 /-- The complete combined opening, sharing the production kernels with phase measurements. -/
-def openM {M : Type → Type} [Monad M] (mark : String → Bool → M Unit)
+def openM {M : Type → Type} [Monad M] (mark : String → Bool → M Unit) (workers : Nat)
     (logN : Nat) (initial : Commitment.Initial) (stack : ByteArray) (points : Array PointClaim)
     (ringPoint : Array Scalar) (qOffset : Nat) (writer : Keccak.Writer) : ExceptT String M WhirResult := do
   if 6 ≤ logN then
@@ -446,10 +480,39 @@ def openM {M : Type → Type} [Monad M] (mark : String → Bool → M Unit)
       measuredThen mark "basis" (fun _ => prepareOpeningBasis logN stack points ringPoint qOffset prepared) fun _ =>
         measuredThen mark "lanes" (fun _ =>
           .ok (laneRounds logN stack (buildWeight logN points ringPoint qOffset prepared) writer)) fun (table, weight, writer) => do
-          let result ← openWhirM mark logN initial table weight writer
+          let result ← openWhirM mark workers logN initial table weight writer
           liftM (mark "pcs" false)
           return result
   else throw "combined opening requires six complete lane variables"
+
+/-- Worker selection preserves the complete measured phase, including errors and markers. -/
+theorem phaseM_workers_eq {M : Type → Type} [Monad M]
+    (mark : String → Bool → M Unit) (workers : Nat) :
+    phaseM mark workers = phaseM mark 1 := by
+  funext level count state
+  simp only [phaseM, commitExtensionScheduled_eq]
+
+/-- Every pool executes the same tabulated phase recursion. -/
+theorem phaseLoopM_workers_eq {M : Type → Type} [Monad M]
+    (mark : String → Bool → M Unit) (workers level : Nat) (counts : List Nat) (state : PhaseState) :
+    phaseLoopM mark workers level counts state = phaseLoopM mark 1 level counts state := by
+  induction counts generalizing level state with
+  | nil => rfl
+  | cons count counts ih => simp only [phaseLoopM, phaseM_workers_eq, ih]
+
+/-- Worker scheduling preserves the production WHIR result. -/
+theorem openWhirM_workers_eq {M : Type → Type} [Monad M]
+    (mark : String → Bool → M Unit) (workers : Nat) :
+    openWhirM mark workers = openWhirM mark 1 := by
+  funext logN initial table weight writer
+  simp only [openWhirM, phaseLoopM_workers_eq]
+
+/-- The complete measured opening has the same certified result at every pool size. -/
+theorem openM_workers_eq {M : Type → Type} [Monad M]
+    (mark : String → Bool → M Unit) (workers : Nat) :
+    openM mark workers = openM mark 1 := by
+  funext logN initial stack points ringPoint offset writer
+  simp only [openM, openWhirM_workers_eq]
 
 /-- Little-endian fixed-width vector length. -/
 def lengthBytes (n : Nat) : ByteArray :=

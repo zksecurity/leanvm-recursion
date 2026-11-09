@@ -34,6 +34,7 @@ def checkLaneMaterialization : IO Unit := do
 /-- Generate the commitment prefix and bus/table proof from one native witness and writer. -/
 def checkM (name : String) (mark : String → Bool → IO Unit) : IO Unit := do
   checkLaneMaterialization
+  let workers := ((← IO.getEnv "LEAN_NUM_THREADS").bind String.toNat?).getD 1
   let directory := s!"tests/fixtures/witness/{name}"
   let bytecode ← IO.FS.readBinFile s!"{directory}/bytecode.bin"
   let some prog := Commit.decodeProgram bytecode | throw (IO.userError "invalid fixture bytecode")
@@ -43,9 +44,11 @@ def checkM (name : String) (mark : String → Bool → IO Unit) : IO Unit := do
   let input := inputOfMachine prog 16 machine
   let stack ← IO.ofExcept ((Fast.Native.stack 16 prog machine).mapError (fun e => s!"{repr e}"))
   let log := Fast.stackLog prog input.layout
+  let warm ← (List.range workers).mapM fun _ => IO.asTask (IO.sleep 50)
+  for task in warm do IO.ofExcept task.get
   mark "initial-commit" true
   let start ← IO.monoNanosNow
-  let initial ← IO.ofExcept (Commitment.fromBytes (log - 6) 1 stack)
+  let initial ← IO.ofExcept (Commitment.fromBytes workers (log - 6) 1 stack)
   let committed ← IO.monoNanosNow
   mark "initial-commit" false
   let digest : Commit.Digest :=
@@ -105,7 +108,7 @@ def checkM (name : String) (mark : String → Bool → IO Unit) : IO Unit := do
     throw (IO.userError "projected production Basis differs from dense lane rounds")
   IO.println s!"{name}: factored Basis and all six lane rounds match dense production; terms={basis.terms} shared_point_windows={(CompStark.Pcs.projectionWindows basis.columns).length}"
   mark "pcs" true
-  let result ← IO.ofExcept (← (PcsNative.openM mark log initial stack points ringPoint offset reduction.writer).run)
+  let result ← IO.ofExcept (← (PcsNative.openM mark workers log initial stack points ringPoint offset reduction.writer).run)
   mark "pcs" false
   for i in [:result.writer.stream.size] do
     unless equal result.writer.stream[i]! full[i]! do

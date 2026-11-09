@@ -215,8 +215,13 @@ def update():
         previous = json.load(f)["entries"]
     ceilings = main_baseline()
     for key, entry in previous.items():
-        if key not in ceilings or entry["instructions"] < ceilings[key]["instructions"]:
+        if key not in ceilings:
             ceilings[key] = entry
+        else:
+            published = ceilings[key]
+            ceiling = dict(min((entry, published), key=lambda row: row["instructions"]))
+            ceiling["tolerance"] = min(entry["tolerance"], published["tolerance"])
+            ceilings[key] = ceiling
     runs = []
     for k in range(UPDATE_RUNS):
         print(f"run {k + 1} of {UPDATE_RUNS}", file=sys.stderr)

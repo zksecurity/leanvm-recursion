@@ -211,7 +211,8 @@ def run (fib : Bool) : IO Unit := do
         let bounds : 15 ≤ Instance.stackVars code.program layout ∧ Instance.stackVars code.program layout ≤ 28 := by rw [hd]; decide
         let params : Compose.Parameters code.program publicInput 19 5 :=
           hp ▸ hd ▸ Instance.parameters layout code.program publicInput valid 1 (by decide) bounds Instance.standardChoices
-        let proof ← timed "Lean prover with retained trees" fun _ => IO.ofExcept (proveRetained 16 code.program publicInput machine stack)
+        let workers := ((← IO.getEnv "LEAN_NUM_THREADS").bind String.toNat?).getD 1
+        let proof ← timed "Lean prover with retained trees" fun _ => IO.ofExcept (proveRetained workers 16 code.program publicInput machine stack)
         IO.println s!"proof: {proof.bytes.size} bytes; private trees: {proof.trees.size}"
         extract params (fastSetup code.program layout hd hp) machine stack proof
       else throw (IO.userError "unexpected packing dimension")

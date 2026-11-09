@@ -18,7 +18,7 @@ open BF64 AdditiveNTT
 open CompStark.Keccak.Merkle
 
 /-- Frame a complete row of a contiguous encoder buffer. -/
-def row (buffer : BF64.Packed.Buffer (rows * lanes)) (fits : 8 * lanes < USize.size)
+@[inline] def row (buffer : BF64.Packed.Buffer (rows * lanes)) (fits : 8 * lanes < USize.size)
     (i : Fin rows) : Row :=
   PcsNative.packedMerkleRow buffer (i.val * lanes) lanes (by have := i.isLt; nlinarith) fits
 
@@ -54,52 +54,57 @@ def sink (fits : 8 * lanes < USize.size) (buffer : BF64.Packed.Buffer (rows * la
     HashedWindow rows lanes fits := ⟨buffer, hashRows rows (row buffer fits)⟩
 
 /-- Transform cache windows in parallel and copy the joined codeword onto the consuming thread. -/
-def evaluate (plan : Bitsliced.Plan β d hd) (ell lanes : Nat) (hell : ell ≤ d)
+def evaluate (workers : Nat) (plan : Bitsliced.Plan β d hd) (ell lanes : Nat) (hell : ell ≤ d)
     (hlanes : 0 < lanes) (fits : 8 * lanes < USize.size)
     (input : BF64.Packed.Buffer (2 ^ d * lanes))
     (hn : 8 * (2 ^ d * lanes) < 4294967296) :=
-  Packed.Gathered.runJoined (fun i g => plan.get i g) ell lanes hell hlanes input hn
+  Packed.Gathered.runJoined workers (fun i g => plan.get i g) ell lanes hell hlanes input hn
     (fun _ buffer => sink fits buffer)
 
 /-- A worker's temporary codeword is exactly its window in the joined codeword. -/
-theorem evaluate_buffer (plan : Bitsliced.Plan β d hd) (ell lanes : Nat) (hell : ell ≤ d)
+theorem evaluate_buffer (workers : Nat) (plan : Bitsliced.Plan β d hd) (ell lanes : Nat) (hell : ell ≤ d)
     (hlanes : 0 < lanes) (fits : 8 * lanes < USize.size)
     (input : BF64.Packed.Buffer (2 ^ d * lanes))
     (hn : 8 * (2 ^ d * lanes) < 4294967296)
-    (b : Fin (2 ^ (d - Packed.Window.nearDepth d ell lanes))) :
-    ((evaluate plan ell lanes hell hlanes fits input hn).2[b.val]).buffer =
-      Packed.Window.extract (evaluate plan ell lanes hell hlanes fits input hn).1
-        (Packed.Window.nearDepth d ell lanes)
+    (b : Fin (2 ^ (d - Packed.Window.nearDepth workers d ell lanes))) :
+    ((evaluate workers plan ell lanes hell hlanes fits input hn).2[b.val]).buffer =
+      Packed.Window.extract (evaluate workers plan ell lanes hell hlanes fits input hn).1
+        (Packed.Window.nearDepth workers d ell lanes)
         (le_trans (Packed.Window.nearDepth_le ..) hell) b := by
   rw [evaluate, Packed.Gathered.runJoined_eq, Packed.Window.runJoined_eq]
   simp only [Vector.getElem_ofFn, sink]
 
 /-- Divide a global row coordinate into its cache-window and local-row coordinates. -/
-def splitRow (d near : Nat) (hnear : near ≤ d) (i : Fin (2 ^ d)) :
+@[inline] def splitRow (d near : Nat) (hnear : near ≤ d) (width : Nat) (hwidth : width = 2 ^ near)
+    (i : Fin (2 ^ d)) :
     Fin (2 ^ (d - near)) × Fin (2 ^ near) :=
-  (⟨i.val / 2 ^ near, by
+  (⟨i.val / width, by
+    rw [hwidth]
     have hc : 2 ^ (d - near) * 2 ^ near = 2 ^ d := by
       rw [← pow_add, Nat.sub_add_cancel hnear]
     have hi := i.isLt
     exact (Nat.div_lt_iff_lt_mul (by positivity)).mpr (by rw [hc]; exact hi)⟩,
-   ⟨i.val % 2 ^ near, Nat.mod_lt _ (by positivity)⟩)
+   ⟨i.val % width, by rw [hwidth]; exact Nat.mod_lt _ (by positivity)⟩)
 
 /-- Rejoining a split row recovers its complete global coordinate. -/
-theorem splitRow_join (d near : Nat) (hnear : near ≤ d) (i : Fin (2 ^ d)) :
-    (splitRow d near hnear i).1.val * 2 ^ near + (splitRow d near hnear i).2.val = i.val := by
+theorem splitRow_join (d near : Nat) (hnear : near ≤ d) (width : Nat)
+    (hwidth : width = 2 ^ near) (i : Fin (2 ^ d)) :
+    (splitRow d near hnear width hwidth i).1.val * 2 ^ near + (splitRow d near hnear width hwidth i).2.val = i.val := by
+  subst width
   simpa only [splitRow, Nat.mul_comm] using Nat.div_add_mod i.val (2 ^ near)
 
 /-- Retain all tree objects on the consumer while reading worker-local flat leaf hashes. -/
-def commit (plan : Bitsliced.Plan β d hd) (ell lanes : Nat) (hell : ell ≤ d)
+def commit (workers : Nat) (plan : Bitsliced.Plan β d hd) (ell lanes : Nat) (hell : ell ≤ d)
     (hlanes : 0 < lanes) (fits : 8 * lanes < USize.size)
     (input : BF64.Packed.Buffer (2 ^ d * lanes))
     (hn : 8 * (2 ^ d * lanes) < 4294967296) :
     BF64.Packed.Buffer (2 ^ d * lanes) × Subtree :=
-  let result := evaluate plan ell lanes hell hlanes fits input hn
-  let near := Packed.Window.nearDepth d ell lanes
+  let result := evaluate workers plan ell lanes hell hlanes fits input hn
+  let near := Packed.Window.nearDepth workers d ell lanes
   have hnear : near ≤ d := le_trans (Packed.Window.nearDepth_le ..) hell
+  let width := 2 ^ near
   let digest (i : Fin (2 ^ d)) : Digest :=
-    let coordinate := splitRow d near hnear i
+    let coordinate := splitRow d near hnear width rfl i
     (result.2[coordinate.1.val]).hashes.get coordinate.2
   have agree (i : Fin (2 ^ d)) : digest i = hashRow (row result.1 fits i) := by
     dsimp only [digest]
@@ -108,15 +113,15 @@ def commit (plan : Bitsliced.Plan β d hd) (ell lanes : Nat) (hell : ell ≤ d)
     rw [evaluate_buffer, row_extract]
     congr 1
     apply Fin.ext
-    exact splitRow_join d near hnear i
+    exact splitRow_join d near hnear width rfl i
   (result.1, ⟨d, Tree.generateCachedAt (row result.1 fits) digest agree d 0 (by omega)⟩)
 
 /-- The row sink preserves every encoded word, retained payload, and internal Merkle digest. -/
-theorem commit_eq (plan : Bitsliced.Plan β d hd) (ell lanes : Nat) (hell : ell ≤ d)
+theorem commit_eq (workers : Nat) (plan : Bitsliced.Plan β d hd) (ell lanes : Nat) (hell : ell ≤ d)
     (hlanes : 0 < lanes) (fits : 8 * lanes < USize.size)
     (input : BF64.Packed.Buffer (2 ^ d * lanes))
     (hn : 8 * (2 ^ d * lanes) < 4294967296) :
-    commit plan ell lanes hell hlanes fits input hn =
+    commit workers plan ell lanes hell hlanes fits input hn =
       let out := Packed.Scalar.forward plan ell hell lanes hlanes input hn
       (out, ⟨d, Tree.generate d (row out fits)⟩) := by
   dsimp only [commit]

@@ -119,7 +119,7 @@ def node (root : String) (setup : Setup) (bytecode : ByteArray) (verify : ByteAr
       let elapsed := (← IO.monoMsNow) - ((← starts.get)[label]?).getD 0
       IO.println s!"Lean {label}: {elapsed} ms"
   let proof ← timed "Lean retained prover" fun _ => do
-    IO.ofExcept (← (proveRetainedM mark memoryLog prog input machine stack).run)
+    IO.ofExcept (← (proveRetainedM mark (((← IO.getEnv "LEAN_NUM_THREADS").bind String.toNat?).getD 1) memoryLog prog input machine stack).run)
   let expected ← IO.FS.readBinFile s!"{directory}/proof.bin"
   check "byte-identical Rust/Lean proof" (proof.bytes == expected)
   IO.println s!"proof: {proof.bytes.size} bytes; retained trees: {proof.trees.size}"

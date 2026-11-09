@@ -33,11 +33,24 @@ def main (args : List String) : IO Unit := do
         pcsMark (directory ++ "/ctl") (directory ++ "/ack") "ok"
           (if start then "begin" else "end " ++ current)
   | [name, phase, control, acknowledgment] =>
+    let starts ← IO.mkRef ([] : List (String × Nat))
     let began ← IO.mkRef (0 : Nat)
     let elapsed ← IO.mkRef (0 : Nat)
     LeanVmSecurityTests.ProverStages.checkM name fun current start => do
       if phase == "all" then
-        pcsMark control acknowledgment "ack" ((if start then "begin " else "end ") ++ current)
+        if start then
+          pcsMark control acknowledgment "ack" ("begin " ++ current)
+          starts.modify ((current, ← IO.monoNanosNow) :: ·)
+        else
+          let stop ← IO.monoNanosNow
+          let active ← starts.get
+          let some (_, begin) := active.find? (fun entry => entry.1 == current)
+            | throw (IO.userError "unmatched phase timer")
+          let rest := active.eraseP (fun entry => entry.1 == current)
+          starts.set rest
+          pcsMark control acknowledgment "ack" ("end " ++ current)
+          unless rest.any (fun entry => entry.1 == current) do
+            IO.println s!"phase_wall_ns {current} {stop - begin}"
       else if current == phase then
         if start then
           pcsMark control acknowledgment "ack" "enable"

@@ -24,7 +24,7 @@ structure RetainedProof where
   trees : Array CompStark.Keccak.Merkle.Subtree
 
 /-- Run the production WHIR boundaries, retaining each freshly committed tree once. -/
-def retainedWhir (logN : Nat) (initial : Commitment.Initial)
+def retainedWhir (workers logN : Nat) (initial : Commitment.Initial)
     (table weight : Array Scalar) (writer : Keccak.Writer) : Except String RetainedProof := do
   if hlog : 15 ≤ logN ∧ logN ≤ 28 then
     if hr : 1 ≤ initial.rate ∧ initial.rate ≤ 4 then
@@ -35,19 +35,19 @@ def retainedWhir (logN : Nat) (initial : Commitment.Initial)
       let mut trees := #[initial.tree]
       for (count, level) in counts.zipIdx do
         let terminal := state.vars ≤ 5
-        state ← (PcsNative.phaseM (M := Id) (fun _ _ => pure ()) level count state).run
+        state ← (PcsNative.phaseM (M := Id) (fun _ _ => pure ()) workers level count state).run
         if !terminal then trees := trees.push state.previous
       return ⟨PcsNative.serialize ⟨state.writer, state.openings, state.boundaries⟩, trees⟩
     else throw "initial inverse rate outside the production query table"
   else throw "opening dimension outside the production query table"
 
 /-- Generate a complete proof with phase observation, retaining the prover's actual trees. -/
-def proveRetainedM {M : Type → Type} [Monad M] (mark : String → Bool → M Unit)
+def proveRetainedM {M : Type → Type} [Monad M] (mark : String → Bool → M Unit) (workers : Nat)
     (memoryLog : Nat) (prog : Semantics.Program) (publicInput : Semantics.PublicInput)
     (machine : Fast.Native.Machine (2 ^ memoryLog)) (stack : ByteArray) : ExceptT String M RetainedProof := do
   let input ← PcsNative.measured mark "logical rows" fun _ => .ok (inputOfMachine prog memoryLog machine)
   let log := Fast.stackLog prog input.layout
-  let initial ← PcsNative.measured mark "Commit" fun _ => Commitment.fromBytes (log-6) 1 stack
+  let initial ← PcsNative.measured mark "Commit" fun _ => Commitment.fromBytes workers (log-6) 1 stack
   let digest : Commit.Digest :=
     ⟨initial.tree.2.root.val.data, by simpa only [ByteArray.size] using initial.tree.2.root.property⟩
   let seed ← PcsNative.measured mark "transcript seed" fun _ =>
@@ -80,11 +80,11 @@ def proveRetainedM {M : Type → Type} [Monad M] (mark : String → Bool → M U
     PcsNative.prepareOpeningBasis log stack points ringPoint offset prepared
   let (table, weight, writer) ← PcsNative.measured mark "lane rounds" fun _ =>
     .ok (PcsNative.factoredLaneRounds basis laneWriter)
-  PcsNative.measured mark "WHIR" fun _ => retainedWhir log initial table weight writer
+  PcsNative.measured mark "WHIR" fun _ => retainedWhir workers log initial table weight writer
 
 /-- Generate a complete proof from the source execution, retaining the prover's actual trees. -/
-def proveRetained (memoryLog : Nat) (prog : Semantics.Program) (publicInput : Semantics.PublicInput)
+def proveRetained (workers memoryLog : Nat) (prog : Semantics.Program) (publicInput : Semantics.PublicInput)
     (machine : Fast.Native.Machine (2 ^ memoryLog)) (stack : ByteArray) : Except String RetainedProof :=
-  (proveRetainedM (M := Id) (fun _ _ => pure ()) memoryLog prog publicInput machine stack).run
+  (proveRetainedM (M := Id) (fun _ _ => pure ()) workers memoryLog prog publicInput machine stack).run
 
 end LeanVmSecurity.Prover
