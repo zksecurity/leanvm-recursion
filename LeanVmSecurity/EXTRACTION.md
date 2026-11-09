@@ -387,4 +387,4 @@ The candidate encoder batches base-field lanes in one packed additive transform 
 
 Annotation transports and projection and normalization maps carry their extractor indices in `Erased`. Runtime continuation traversal advances the annotation alone; the indexed extractors appear only in the kernel-checked escape containment.
 
-The shared Keccak rider captures the interpreted output rows once for its lane view. A zero discrepancy table certifies every masked multilinear restriction directly; the finite mixed-grid decision handles the remaining tables.
+The shared Keccak rider captures the interpreted output rows once for its lane view. A zero discrepancy table certifies every masked multilinear restriction directly; the finite mixed-grid decision handles the remaining tables. Packed-linear interpolation materializes nonzero equality weights once per table and reuses them across all 1,600 positions.

@@ -53,17 +53,25 @@ theorem linearAtPackCached_eq {p : Nat} (q : Witness p) (d : Fin 12) (s : E)
   · simp only [zero, zero_mul]
   · simp only [bitScale_eq, Vector.getElem_ofFn, linearImages_get]
 
-/-- Materialize the interpolated packed-linear table before position interpolation. -/
+/-- Materialize the interpolated packed-linear table with shared nonzero pack weights. -/
 @[noinline, nospecialize] def positionTable {p : Nat} (image : LinearImages p)
     (s : E) (r : Fin (p + 1) → E) : Vector E 1600 :=
   let mu := Vector.ofFn (muAt s)
-  Vector.ofFn (linearAtPackCached image mu r)
+  let weights : Vector (Vector E (2 ^ p)) 2 := Vector.ofFn fun m =>
+    Vector.ofFn fun b => eqWeight r (b.val + 2 ^ p * m.val)
+  let active := (Finset.univ : Finset (Fin 2 × Fin (2 ^ p))).filter fun pair =>
+    weights[pair.1.val][pair.2.val] ≠ 0
+  Vector.ofFn fun j => ∑ pair ∈ active,
+    weights[pair.1.val][pair.2.val] * ∑ i : Fin 16,
+      bitScale mu[i.val] (((image[pair.1.val])[pair.2.val])[i.val])[j.val]
 
 /-- Every materialized packed-linear position agrees with the mathematical value. -/
 theorem positionTable_get {p : Nat} (q : Witness p) (d : Fin 12) (s : E)
     (r : Fin (p + 1) → E) (j : Fin 1600) :
     (positionTable (linearImages q d) s r)[j.val] = Executable.linearAtPack q d s r j := by
-  simp only [positionTable, Vector.getElem_ofFn, linearAtPackCached_eq]
+  rw [← linearAtPackCached_eq]
+  simp only [positionTable, Vector.getElem_ofFn, Finset.sum_filter, linearAtPackCached,
+    Fintype.sum_prod_type, ite_not]
 
 /-- Evaluate the pack summand with one materialized packed-linear table. -/
 def packSummandCached {p : Nat} (image : LinearImages p) (c : Claim E p)
