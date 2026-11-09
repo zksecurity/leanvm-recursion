@@ -49,6 +49,7 @@ impl Subscriber for Counters {
             "Ring switch" => "ring", "Basis" => "basis", "Commit" => "commit",
             "Open" => "open", "Induce" => "induce", "Introduce" => "introduce",
             "Final level" => "final",
+            "Counter audit grind" => "grind", "Counter audit OOD" => "ood",
             "Sumcheck" => { let first = state.sumchecks == 0; state.sumchecks += 1; if first { "lanes" } else { "folds" } },
             _ => "",
         }};

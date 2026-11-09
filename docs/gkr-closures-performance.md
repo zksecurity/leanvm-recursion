@@ -114,3 +114,7 @@ Main's tolerances control every row independently of the branch tolerance. The g
 ## Validation
 
 `systemd-run --user --scope -p MemoryMax=12G -- env LEAN_NUM_THREADS=3 lake test` passes the compiled regressions, complete Rust byte comparisons, certified acceptance, kernel axiom audits and instruction gate. The guarded three-run `scripts/perf-gate --update` passes before the baseline is recorded. The native function capture independently checks both complete Lean and Rust proofs. All Lake and Lean processes inherit a 12 GiB systemd scope.
+
+## Counter provenance
+
+The [process-counter audit](prover-counter-audit.md) confirms the complete bus/Keccak hardware phase denominators and provides the current phase table. The GDB entry/return function captures attach non-inherited counters to the entering TID: they are inclusive on that thread, not process-wide measurements of arbitrary parallel calls. The pinned Rust one-worker pool executes on its caller, so these native function counts do not omit pool workers at that setting.

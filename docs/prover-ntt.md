@@ -152,3 +152,7 @@ Non-inherited `instructions:u` and task-clock counters attach to every live TID 
 Build `proverStages` and the full native `.lake/prover-reference`, then run `python3 scripts/profile-ntt.py OUTPUT.json` for the phase/thread collection and `python3 scripts/profile-commit-functions.py OUTPUT_DIRECTORY` for function counts. Phase collection takes `/tmp/compstark-bench.lock`. Internal wall timers exclude acknowledgment waits; per-thread sums are checked against an independent inherited hardware counter. [The gate baseline](../bench/perf-baseline.json) retains the three-run medians and strict tolerances.
 
 The aggregation and extraction benchmark entry points also build with the explicit worker count.
+
+## Counter provenance
+
+The [process-counter audit](prover-counter-audit.md) independently rechecks every complete-proof phase against live-TID sums at one worker and gives the current SET/Fibonacci table. The inherited-counter method and the native commitment denominators are confirmed. Callgrind function counts remain separate from hardware phase counts.

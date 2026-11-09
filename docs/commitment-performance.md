@@ -39,3 +39,7 @@ These PCS rows are one instruction-counter replay per fixture on each side; the 
 ## Remaining work
 
 The NTT transform itself remains about 15–26× Rust, as documented in CompPoly's additive NTT breakdown. Table preparation and matrix application dominate its inner loop; the existing breakdown bounds the total benefit of eliminating long-span movement/control at about 17%, before accounting for work retained by tile fusion. This pass improves plan preparation rather than implementing stage fusion. Merkle remains about 4× Rust without batched hashing. Basis remains above the 5× target despite its instruction reduction. This pass does not establish production aggregation wall times or improved multi-thread scaling.
+
+## Counter provenance
+
+The [process-counter audit](prover-counter-audit.md) traces the Rust PCS denominators here to `pcs-native-production.json`, confirms inherited thread coverage, and gives the current phase comparison. The program-image rows above contain only Lean measurements. Commitment function captures use combined-thread Callgrind `Ir`; those counts are distinct from the hardware phase denominators.

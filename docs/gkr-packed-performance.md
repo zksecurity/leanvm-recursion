@@ -121,3 +121,7 @@ Each row uses main's tolerance independently. The update preserves the smaller p
 ## Validation
 
 All Lake/Lean commands run under `systemd-run --user --scope -p MemoryMax=12G --`. `LEAN_NUM_THREADS=3 lake test` passes compiled prover regressions, complete Rust byte comparisons, certified acceptance, kernel axiom audits and the instruction gate. Measurements use one worker. The census parser tests and `git diff --check` pass. Function capture sources and executables are hash-checked against the final tree. Every baseline entry and tolerance is independently checked against main.
+
+## Counter provenance
+
+The [process-counter audit](prover-counter-audit.md) confirms the complete bus/Keccak hardware phase denominators and provides the current phase table. GDB function counts cover the entering TID and its callees; they do not promise process-wide attribution for parallel calls. The pinned native Rust one-worker pool executes on the caller.

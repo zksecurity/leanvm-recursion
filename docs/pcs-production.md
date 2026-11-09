@@ -112,3 +112,7 @@ The driver runs three alternating repetitions of complete SET and Fibonacci proo
 The instruction gate retains separate bus, table-sumcheck and Keccak GKR entries for both complete prover fixtures, alongside its commitment and PCS child phases. These sibling phase marks are independent intervals, so the gate does not add nested PCS totals.
 
 The [complete CLMUL phase comparison](prover-clmul.md) records three alternating runs of frozen software Lean, the merged projected CLMUL prover and full native Rust for SET and Fibonacci. It includes separate comparisons with the projected main baseline, all named proof phases, exact dependency manifests and byte-identity output. The 48-entry instruction gate retains the merged CLMUL medians.
+
+## Counter provenance
+
+The [process-counter audit](prover-counter-audit.md) identifies the counter source for each capture and provides the current SET/Fibonacci phase table, including separate native Rust grinding and OOD intervals. The published complete-PCS Rust denominator includes grinding and agrees with inherited process counts cross-checked against every live TID. The pinned Rust pool uses the caller as its sole worker at `LEANVM_NUM_THREADS=1`.

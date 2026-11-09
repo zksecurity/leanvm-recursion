@@ -154,3 +154,7 @@ All 49 counts and tolerances are checked independently. No published count excee
 | extraction/index-loop | 3,512.776 | 3,512.776 | 3,512.776 | +0.000% | 0.50% | PASS |
 
 All Lake/Lean commands run under `systemd-run --user --scope -p MemoryMax=12G --`. Builds use three workers and measurements one worker. The five census-parser regressions and `git diff --check` pass. Host load excludes wall-time conclusions.
+
+## Counter provenance
+
+The [process-counter audit](prover-counter-audit.md) confirms the complete bus/Keccak hardware phase denominators and provides the current phase table. The function table uses non-inherited GDB counters on the entering TID, rather than a whole-process counter. Rust has no background pool worker at the recorded one-worker setting; Lean raw staged/retained counts still require the stated division by two.

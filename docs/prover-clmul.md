@@ -58,3 +58,7 @@ The [projected baseline](pcs-projected-final.json) already includes the structur
 Basis and initial lanes remain above the five-times native Rust target. The [matched CompPoly kernel report](https://github.com/mitschabaude-bot/CompPoly/blob/50601b6/docs/bench-bf64-clmul.md) places dependent base multiplication at 1.89× Rust and cubic multiplication at 1.53×, but its packed deferred dot remains at 10.50×. Scalar-kernel parity does not imply phase parity.
 
 `lake build LeanVmSecurityTests proverStages fastWitnessTests pcsTests busTests keccakGkrTests guestReaderTests verifierBench commitSetupBench extractionKernels` and `lake test` pass under the 12 GiB systemd scope. The imported axiom audit passes. Both complete proofs are byte-identical to Rust and accepted by the certified byte verifier. The instruction gate retains three-run medians for all 48 entries, including bus, table sumcheck and Keccak GKR for both fixtures, at its standard 0.5% tolerance. Leanvm and CompStark retain the same CompPoly commit, `50601b6`.
+
+## Counter provenance
+
+The [process-counter audit](prover-counter-audit.md) confirms that these Rust phase denominators include all process threads; their ratios remain valid for the recorded Lean revisions. It supplies the current SET/Fibonacci comparison and separate native grinding/OOD counts. The standalone 1.26× grinding comparison in CompStark lacks verified native dependency flags and worker-count provenance; the audit replaces its denominator.
