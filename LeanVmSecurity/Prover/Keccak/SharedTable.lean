@@ -8,6 +8,7 @@ public import LeanVmSecurity.Prover.PackedWords
 public import LeanVmSecurity.Prover.Keccak.PackedProofs
 public import LeanVmSecurity.Prover.Keccak.PackedTableValues
 public import LeanVmSecurity.Prover.Keccak.PackedAccumulation
+public import LeanVmSecurity.Prover.Keccak.TensorRows
 import all CompPoly.Fields.Binary.BF64.WordExt3Dot
 
 /-! Shared retained rows and direct packed table materialization. -/
@@ -383,6 +384,148 @@ def expandRowsDirect (rows : Array PackedE) : PackedE :=
 /-- Materialize shared physical rows at the existing retained-table boundary. -/
 def packedTableShared (w : SlicedWitness) (d : Nat) (mu point : Array W) : PackedE :=
   expandRows (packedSharedRows w d mu point)
+
+/-- Complete scalar reads determine a fixed packed word buffer. -/
+theorem fixedWords_ext_read (a b : FixedWords n)
+    (same : ∀ i, i < n → readWord a i = readWord b i) : a = b := by
+  have h := packed_ext a.toBuffer.val b.toBuffer.val rfl (by
+    intro i
+    have hi : i.val < n := i.isLt
+    have hc := same i.val hi
+    rw [readWord_buffer a _ hi, readWord_buffer b _ hi] at hc
+    exact congrArg Word.mk hc)
+  exact Subtype.ext (congrArg Packed.bytes h)
+/-- Materialize a fixed source column without a boxed word array. -/
+@[specialize] def columnWordsLoop (f : Nat → UInt64) : Nat → FixedWords 1600 → FixedWords 1600
+  | 0, out => out
+  | n+1, out => columnWordsLoop f n (writeWord out n (f n))
+/-- A materialized source prefix preserves every word outside the prefix. -/
+theorem columnWordsLoop_get (f : Nat → UInt64) (count : Nat) (out : FixedWords 1600)
+    (hc : count ≤ 1600) (i : Nat) (hi : i < 1600) :
+    readWord (columnWordsLoop f count out) i = if i < count then f i else readWord out i := by
+  induction count generalizing out with
+  | zero => simp only [columnWordsLoop, Nat.not_lt_zero, ite_false]
+  | succ count ih =>
+    rw [columnWordsLoop, ih _ (by omega), readWord_writeWord _ _ _ (by omega) hi]
+    by_cases h : i < count
+    · rw [ite_eq_left h, ite_eq_left (by omega)]
+    · rw [ite_eq_right h]
+      by_cases he : count = i
+      · subst i; simp only [ite_true, Nat.lt_succ_self]
+      · rw [ite_eq_right he, ite_eq_right (by omega)]
+/-- Materialize a packed column with a machine countdown and unboxed word callbacks. -/
+@[specialize] def columnWordsLoopU (f : USize → UInt64) (n : USize) (out : FixedWords 1600) : FixedWords 1600 :=
+  if hz : n = 0 then out else
+    columnWordsLoopU f (n-1) (writeUWord out (n-1) (f (n-1)))
+termination_by n.toNat
+decreasing_by
+  have h1 : (1 : USize) ≤ n := by
+    rw [USize.le_iff_toNat_le, USize.toNat_one]
+    have hn : n.toNat ≠ 0 := fun h => hz (USize.toNat_inj.mp h)
+    omega
+  rw [USize.toNat_sub_of_le _ _ h1, USize.toNat_one]
+  have hn : 1 ≤ n.toNat := by simpa only [USize.le_iff_toNat_le, USize.toNat_one] using h1
+  omega
+/-- Native column countdown is the exact natural-coordinate materialization. -/
+theorem columnWordsLoopU_eq (f : USize → UInt64) (n : USize) (out : FixedWords 1600) :
+    columnWordsLoopU f n out = columnWordsLoop (fun i => f i.toUSize) n.toNat out := by
+  rw [columnWordsLoopU]
+  split
+  · rename_i hz
+    subst n
+    rfl
+  · rename_i hz
+    have h1 : (1 : USize) ≤ n := by
+      rw [USize.le_iff_toNat_le, USize.toNat_one]
+      have hn : n.toNat ≠ 0 := fun h => hz (USize.toNat_inj.mp h)
+      omega
+    have he : n.toNat = (n-1).toNat+1 := by
+      rw [USize.toNat_sub_of_le _ _ h1, USize.toNat_one]
+      have hn : 1 ≤ n.toNat := by simpa only [USize.le_iff_toNat_le, USize.toNat_one] using h1
+      omega
+    rw [columnWordsLoopU_eq]
+    conv_rhs => rw [he, columnWordsLoop]
+    simp only [writeWord, Nat.toUSize, USize.ofNat_toNat]
+termination_by n.toNat
+decreasing_by
+  rw [USize.toNat_sub_of_le _ _ (by assumption), USize.toNat_one]
+  have _hn : n.toNat ≠ 0 := fun h => (by assumption : n ≠ 0) (USize.toNat_inj.mp h)
+  omega
+/-- One raw column shared by its four consecutive sixteen-bit binary packs. -/
+def sourceColumn (state : Array UInt64) (groups : USize) (offset : Nat) : FixedWords 1600 :=
+  let nativeOffset := offset.toUSize
+  columnWordsLoopU (fun j => state[(j*groups+nativeOffset).toNat]!) 1600 (zeroWords 1600)
+/-- A packed source column retains its exact machine-indexed witness word. -/
+theorem sourceColumn_get (state : Array UInt64) (groups : USize) (offset i : Nat) (hi : i < 1600) :
+    readWord (sourceColumn state groups offset) i = state[(i.toUSize*groups+offset.toUSize).toNat]! := by
+  rw [sourceColumn, columnWordsLoopU_eq, tensorCount, columnWordsLoop_get _ _ _ (by omega) _ hi, ite_eq_left hi]
+/-- Binary products read the shared raw column using packed machine-word loads. -/
+def columnPayload (column : FixedWords 1600) (bits : UInt64) (maps : RmfeProducts) : FixedWords 1600 :=
+  columnWordsLoopU (fun k =>
+    let a := (readUWord column k >>> bits) &&& 65535
+    let b := (readUWord column (shiftU k 1) >>> bits) &&& 65535
+    let c := (readUWord column (shiftU k 2) >>> bits) &&& 65535
+    maps.ones (a ^^^ c) ^^^ maps.mul b c) 1600 (zeroWords 1600)
+/-- Packed source columns preserve the entire reference binary payload. -/
+theorem columnPayload_eq (state : Array UInt64) (groups : USize) (offset : Nat)
+    (bits : UInt64) (maps : RmfeProducts) :
+    columnPayload (sourceColumn state groups offset) bits maps =
+      productPayload state groups offset.toUSize bits maps 0 (zeroWords 1600) := by
+  apply fixedWords_ext_read
+  intro i hi
+  rw [columnPayload, columnWordsLoopU_eq, tensorCount, columnWordsLoop_get _ _ _ (by omega) _ hi, ite_eq_left hi,
+    productPayload_get _ _ _ _ _ _ _ _ hi, ite_eq_left (Nat.zero_le _)]
+  have h1 : (1 : Nat).toUSize = (1 : USize) := by
+    apply USize.toNat_inj.mp
+    rw [payloadIndex 1 (by decide), USize.toNat_one]
+  have h2 : (2 : Nat).toUSize = (2 : USize) := by
+    apply USize.toNat_inj.mp
+    rw [payloadIndex 2 (by decide), USize.toNat_ofNat_of_lt (lt_of_lt_of_le (by decide) USize.le_size)]
+  have hs1 := shiftU_small i 1 hi (by decide)
+  have hs2 := shiftU_small i 2 hi (by decide)
+  rw [h1] at hs1
+  rw [h2] at hs2
+  dsimp only
+  rw [hs1, hs2]
+  change (let a := (readWord (sourceColumn state groups offset) i >>> bits) &&& 65535
+          let b := (readWord (sourceColumn state groups offset) (shift i 1) >>> bits) &&& 65535
+          let c := (readWord (sourceColumn state groups offset) (shift i 2) >>> bits) &&& 65535
+          maps.ones (a ^^^ c) ^^^ maps.mul b c) = _
+  rw [sourceColumn_get _ _ _ _ hi,
+    sourceColumn_get state groups offset (shift i 1) (LeanVmSecurity.Keccak.Gkr.along ⟨i,hi⟩ 1).isLt,
+    sourceColumn_get state groups offset (shift i 2) (LeanVmSecurity.Keccak.Gkr.along ⟨i,hi⟩ 2).isLt]
+  unfold productCell
+  dsimp only
+  rw [hs1, hs2]
+/-- Every shared row retains its generated value at a proved logical coordinate. -/
+theorem shareRows_get {Key Value : Type} [BEq Key] [LawfulBEq Key]
+    (key : Nat → Key) (generate : Key → Value) (count i : Nat) (hi : i < count) :
+    (shareRows key generate count)[i]'(by rw [shareRows_eq, Array.size_ofFn]; exact hi) = generate (key i) := by
+  simp only [shareRows_eq, Array.getElem_ofFn]
+/-- Build product polynomials while sharing the packed source of each four-pack group. -/
+def productColumns (w : SlicedWitness) (d : Nat) (claim : Claim) (maps : RmfeProducts) : ProductData := Id.run do
+  let packs := 2^(w.nLog-4)
+  let groups := 2^w.nLog/64
+  let eq := eqTable claim.point
+  let digits := weightDigits claim.weights
+  let mut result := Array.replicate 47 (lane 0)
+  let mut retained := #[]
+  for m in [:2] do
+    let state := w.layers[12*(m+1)-d]!
+    let columns := shareRows (fun b => b/4) (sourceColumn state groups.toUSize) packs
+    for hb : b in [:packs] do
+      let payload := columnPayload (columns[b]'(by rw [show columns = shareRows (fun b => b/4) (sourceColumn state groups.toUSize) packs from rfl, shareRows_eq, Array.size_ofFn]; exact hb.upper)) (16*(b%4)).toUInt64 maps
+      let coeffs := weightedPayload payload digits
+      retained := retained.push coeffs
+      let weight := eq[m*packs+b]!
+      for k in [:47] do
+        result := result.set! k (WordExt3.add result[k]! (WordExt3.mul weight (coeffs.get k)))
+  return ⟨result, retained⟩
+/-- Shared packed witness columns preserve every product coefficient and retained polynomial. -/
+@[csimp] theorem productColumns_code : product = productColumns := by
+  funext w d claim maps
+  simp (disch := exact Membership.mem.upper ‹_›) only [productColumns, shareRows_get, columnPayload_eq]
+  rfl
 
 /-- Reusing equal raw blocks preserves the complete production retained table. -/
 @[csimp] theorem packedTable_code : packedTable = packedTableShared := by
