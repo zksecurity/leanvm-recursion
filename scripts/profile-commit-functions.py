@@ -37,7 +37,7 @@ def main():
         "manifest": json.loads((ROOT / "lake-manifest.json").read_text()),
         "binary_sha256": {k: hashlib.sha256(p.read_bytes()).hexdigest()
                           for k, p in binaries.items()},
-        "threads": 1, "cpu": 5, "runs": []}
+        "threads": 1, "cpus": list(range(8)), "runs": []}
     for engine, binary in binaries.items():
         directory = output / engine
         directory.mkdir()
@@ -52,7 +52,7 @@ def main():
             if engine == "rust":
                 workload.insert(0, str(scratch / "rust"))
             profile = directory / "callgrind"
-            command = ["taskset", "-c", "5", valgrind, "--tool=callgrind",
+            command = ["taskset", "-c", "0-7", valgrind, "--tool=callgrind",
                        "--instr-atstart=no", f"--callgrind-out-file={profile}",
                        str(binary), *workload]
             with (directory / "stdout.log").open("w") as stdout, \
