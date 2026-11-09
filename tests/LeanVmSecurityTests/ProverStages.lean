@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 public import LeanVmSecurity.Prover.Commitment
+public import LeanVmSecurity.Prover.Retained
 public import LeanVmSecurityTests.ProverBus
 public import LeanVmSecurity.Prover.Keccak.SharedTable
 public import LeanVmSecurity.Prover.PcsNativeRefinement
@@ -37,7 +38,8 @@ def checkM (name : String) (mark : String → Bool → IO Unit) : IO Unit := do
   let workers := ((← IO.getEnv "LEAN_NUM_THREADS").bind String.toNat?).getD 1
   let directory := s!"tests/fixtures/witness/{name}"
   let bytecode ← IO.FS.readBinFile s!"{directory}/bytecode.bin"
-  let some prog := Commit.decodeProgram bytecode | throw (IO.userError "invalid fixture bytecode")
+  let some loaded := Commit.LoadedProgram.decode bytecode | throw (IO.userError "invalid fixture bytecode")
+  let prog := loaded.program
   let publicInput ← ProverBus.fixtureInput directory
   let code ← ProverBus.fixtureExecutable directory prog
   let machine ← IO.ofExcept ((Fast.Native.execute code publicInput 16 (2 ^ 32)).mapError (fun e => s!"{repr e}"))
@@ -53,7 +55,7 @@ def checkM (name : String) (mark : String → Bool → IO Unit) : IO Unit := do
   mark "initial-commit" false
   let digest : Commit.Digest :=
     ⟨initial.tree.2.root.val.data, by simpa only [ByteArray.size] using initial.tree.2.root.property⟩
-  let seed := Transcript.seed bytecode (Vector.ofFn fun i : Fin 32 =>
+  let seed := Transcript.seed loaded.bytes (Vector.ofFn fun i : Fin 32 =>
     (Commit.wordBytes (publicInput.lanes ⟨i.val / 8, by omega⟩))[i.val % 8]!)
   let announcements := #[base ⟨16⟩] ++
     (Array.ofFn fun i : Fin 6 => base ⟨(input.layout.executed i).toUInt64⟩) ++ #[one]
@@ -143,7 +145,20 @@ def checkM (name : String) (mark : String → Bool → IO Unit) : IO Unit := do
   IO.println s!"{name}: native witness → commitment → bus → tables → Keccak GKR → PCS match Rust; commit_ns={committed-start} downstream_ns={stop-committed}"
 
 /-- Execute both complete native proofs with every Rust byte checked. -/
-def check (name : String) : IO Unit := checkM name (fun _ _ => pure ())
+def check (name : String) : IO Unit := do
+  checkM name (fun _ _ => pure ())
+  let directory := s!"tests/fixtures/witness/{name}"
+  let some loaded := Commit.LoadedProgram.decode (← IO.FS.readBinFile s!"{directory}/bytecode.bin") |
+    throw (IO.userError "invalid retained-prover bytecode")
+  let publicInput ← ProverBus.fixtureInput directory
+  let code ← ProverBus.fixtureExecutable directory loaded.program
+  let machine ← IO.ofExcept ((Fast.Native.execute code publicInput 16 (2 ^ 32)).mapError (fun e => s!"{repr e}"))
+  let stack ← IO.ofExcept ((Fast.Native.stack 16 loaded.program machine).mapError (fun e => s!"{repr e}"))
+  let workers := ((← IO.getEnv "LEAN_NUM_THREADS").bind String.toNat?).getD 1
+  let retained ← IO.ofExcept (proveRetained workers 16 loaded publicInput machine stack)
+  unless retained.bytes == (← IO.FS.readBinFile s!"tests/fixtures/prover/{name}/proof.bin") do
+    throw (IO.userError "retained loaded-program proof differs from Rust")
+  IO.println s!"{name}: retained prover reuses loaded image; complete proof bytes identical to Rust"
 
 end LeanVmSecurityTests.ProverStages
 

@@ -87,9 +87,12 @@ structure Node (setup : Setup) where
   retained : RetainedProof
 
 /-- Generate a complete native proof using only the guest and its private memory advice. -/
-def node (root : String) (setup : Setup) (bytecode : ByteArray) (verify : ByteArray → ByteArray → Wire.ProofBytes → Bool)
+def node (root : String) (setup : Setup)
+    (image : { bytes : ByteArray // bytes = Commit.programBytes setup.program }) (verify : ByteArray → ByteArray → Wire.ProofBytes → Bool)
     (name : String) (rawCount : Nat) : IO (Node setup) := do
   let prog := setup.program
+  let bytecode := image.val
+  let loaded : Commit.LoadedProgram := ⟨prog, image.val, image.property⟩
   let directory := s!"{root}/{name}"
   IO.println s!"node: {name}"
   timed "raw signatures" fun _ => signatures directory rawCount
@@ -119,7 +122,7 @@ def node (root : String) (setup : Setup) (bytecode : ByteArray) (verify : ByteAr
       let elapsed := (← IO.monoMsNow) - ((← starts.get)[label]?).getD 0
       IO.println s!"Lean {label}: {elapsed} ms"
   let proof ← timed "Lean retained prover" fun _ => do
-    IO.ofExcept (← (proveRetainedM mark (((← IO.getEnv "LEAN_NUM_THREADS").bind String.toNat?).getD 1) memoryLog prog input machine stack).run)
+    IO.ofExcept (← (proveRetainedM mark (((← IO.getEnv "LEAN_NUM_THREADS").bind String.toNat?).getD 1) memoryLog loaded input machine stack).run)
   let expected ← IO.FS.readBinFile s!"{directory}/proof.bin"
   check "byte-identical Rust/Lean proof" (proof.bytes == expected)
   IO.println s!"proof: {proof.bytes.size} bytes; retained trees: {proof.trees.size}"
@@ -430,10 +433,13 @@ def run : IO Unit := do
   let bytecode ← compressed s!"{root}/bytecode.bin.gz"
   let setup ← timed "guest decode" fun _ => AggregationReaderBench.setup bytecode
   check "fixed-point kbc=19" (setup.program.logSize == 19)
-  let verify := Wire.productionVerifier setup.program
-  let left ← node root setup bytecode verify "left" 2
-  let right ← node root setup bytecode verify "right" 2
-  let parent ← node root setup bytecode verify "parent" 1
+  let loaded := Commit.LoadedProgram.load setup.program
+  let image : { bytes : ByteArray // bytes = Commit.programBytes setup.program } :=
+    ⟨loaded.bytes, loaded.bytes_eq⟩
+  let verify := Wire.productionVerifier loaded
+  let left ← node root setup image verify "left" 2
+  let right ← node root setup image verify "right" 2
+  let parent ← node root setup image verify "parent" 1
   check "fixture exercises heterogeneous announcements" (decide
     (left.statement.announcement ≠ right.statement.announcement ∧
       parent.statement.announcement ≠ left.statement.announcement ∧

@@ -43,15 +43,16 @@ def retainedWhir (workers logN : Nat) (initial : Commitment.Initial)
 
 /-- Generate a complete proof with phase observation, retaining the prover's actual trees. -/
 def proveRetainedM {M : Type → Type} [Monad M] (mark : String → Bool → M Unit) (workers : Nat)
-    (memoryLog : Nat) (prog : Semantics.Program) (publicInput : Semantics.PublicInput)
+    (memoryLog : Nat) (loaded : Commit.LoadedProgram) (publicInput : Semantics.PublicInput)
     (machine : Fast.Native.Machine (2 ^ memoryLog)) (stack : ByteArray) : ExceptT String M RetainedProof := do
+  let prog := loaded.program
   let input ← PcsNative.measured mark "logical rows" fun _ => .ok (inputOfMachine prog memoryLog machine)
   let log := Fast.stackLog prog input.layout
   let initial ← PcsNative.measured mark "Commit" fun _ => Commitment.fromBytes workers (log-6) 1 stack
   let digest : Commit.Digest :=
     ⟨initial.tree.2.root.val.data, by simpa only [ByteArray.size] using initial.tree.2.root.property⟩
   let seed ← PcsNative.measured mark "transcript seed" fun _ =>
-    let bytecode := Commit.programBytes prog
+    let bytecode := loaded.bytes
     let statement := Wire.publicInputBytes publicInput
     .ok (Transcript.seed bytecode (Vector.ofFn fun i : Fin 32 => statement[i.val]!))
   let announcements := #[base ⟨memoryLog.toUInt64⟩] ++
@@ -83,8 +84,8 @@ def proveRetainedM {M : Type → Type} [Monad M] (mark : String → Bool → M U
   PcsNative.measured mark "WHIR" fun _ => retainedWhir workers log initial table weight writer
 
 /-- Generate a complete proof from the source execution, retaining the prover's actual trees. -/
-def proveRetained (workers memoryLog : Nat) (prog : Semantics.Program) (publicInput : Semantics.PublicInput)
+def proveRetained (workers memoryLog : Nat) (loaded : Commit.LoadedProgram) (publicInput : Semantics.PublicInput)
     (machine : Fast.Native.Machine (2 ^ memoryLog)) (stack : ByteArray) : Except String RetainedProof :=
-  (proveRetainedM (M := Id) (fun _ _ => pure ()) workers memoryLog prog publicInput machine stack).run
+  (proveRetainedM (M := Id) (fun _ _ => pure ()) workers memoryLog loaded publicInput machine stack).run
 
 end LeanVmSecurity.Prover

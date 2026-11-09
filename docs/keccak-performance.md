@@ -4,16 +4,38 @@ The [kernel and component measurements](https://github.com/zksecurity/CompStark/
 
 ## Public program image
 
-The SET fixture has `2^19` instructions and a 64 MiB column-major image. The serializer allocates one byte buffer and writes each word through two adjacent little-endian stores using CompPoly's approved accessor. The fixed-size invariant is erased in generated C; the inner store loop contains no bounds checks or intermediate lane arrays.
+The SET fixture has `2^19` instructions and a 64 MiB column-major image. `Commit.LoadedProgram` pairs the semantic program with its immutable slot image and a kernel-checked equality proof. `LoadedProgram.load` encodes a semantic program once; `LoadedProgram.decode` retains the supplied canonical image after validation. `Retained.proveRetainedM` and `Wire.productionVerifier` consume this representation. Per-proof serialization is a direct read of the retained `ByteArray`; it performs no image allocation or copy. `LoadedProgram.bytes_eq` proves complete byte equality, and `LoadedProgram.slot_eq` recovers `programSlot` at every slot and row, composing with `programSlot_eq` and `programSlotWord_eq`.
 
-| Phase | Main instructions | Direct instructions | Native Rust instructions | Direct/main | Direct/Rust |
+The table uses millions of user instructions, one worker, and medians of three acknowledged FIFO measurements. Main is `e629bdae`; its serialization is charged on every proof. The one-time main column shows the same encoder's cost when called once. [Raw measurements](program-image-performance.json) include all samples and binary hashes.
+
+| Phase | Main M | Loaded M | Native Rust M | Loaded/main | Loaded/Rust |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Serialize 64 MiB | 7,485,486,398 | 6,528,156,357 | 75,515,263 | 0.872× | 86.45× |
-| Hash framed image | 6,312,948,599 | 2,884,612,904 | 2,343,270,498 | 0.457× | 1.23× |
+| Prepare slot image, once per program | 6,528.156 | 1,001.956 | 44.868 | 0.1535× | 22.33× |
+| Serialize image, per proof | 6,528.156 | ≤0.000226 | 7.399 | <0.000001× | <0.000031× |
+| Hash framed image | 2,884.613 | 2,884.634 | 2,343.270 | 1.000× | 1.23× |
 
-Rust's serialization reference writes the sixteen precomputed field-slot values of the same repeated SET instruction into its output buffer. Lean also reads each semantic instruction and selects its slot. This reference isolates native serialization cost; it is not a measurement of Rust's whole production setup. Both hash measurements include prefix allocation/copying and production Keccak-256. The reference is `tests/rust/commit-setup.rs`, linked against the unchanged pinned `primitives` crate.
+The Lean per-proof bound includes a loop iteration, `IO.lazyPure`, the image read and its size assertion. The gate measures one million such reads (225.124M instructions total) to keep FIFO and scheduler noise below its tolerance; the table divides that count by one million. The production read is a structure projection. Hashing remains a separate phase, including prefix allocation/copying and Keccak-256. The small hash-count difference is measurement noise within the existing 0.5% ceiling; no published baseline or tolerance is raised.
 
-Both implementations check the full image digest `9788726f9934e0ff38382e0bc083ba7cd8903bb06274014657dec86623fd9dcd`. The recurring `commit-setup` gate asserts this digest alongside the image-size check. The direct-store serializer remains far above the goal of a few instructions per byte. Its generated loop retains semantic instruction reads, reference-count operations and Nat index arithmetic.
+The native reference is the unchanged pinned Rust production `cpu::layout::bytecode_table`, followed by a copy of its prepared image. Both engines start from the repeated SET instruction with operand one and zero immediate. Rust's source offset zero maps to field address one. Native Rust uses `target-cpu=native` and `LEANVM_NUM_THREADS=1`. Its 7.399M serialization measurement is a `to_vec` copy of the prepared 64 MiB buffer; the 75.515M number in [the earlier capture](keccak-performance.json) measures a word-at-a-time serialization loop over precomputed slot values. The one-time Rust row includes its public-column encoder and stacked-table construction, but excludes instruction-vector construction, as does the semantic-program constructor on the Lean side. Lean's loader also materializes its function-valued semantic instructions. Rebuild the reference with `python3 tests/rust/build-commit-setup.py /path/to/leanMultisig` and measure `.lake/commit-setup-reference` through the shared `commit-setup` FIFO runner.
+
+Both implementations assert the full image digest `9788726f9934e0ff38382e0bc083ba7cd8903bb06274014657dec86623fd9dcd`. Compiled complete SET/Fibonacci proofs also pass through `LoadedProgram.decode` and the retained prover and match every Rust byte. The small instruction-family regression includes all six opcodes, every DEREF mode, Keccak flags, all slots and malformed image rejection.
+
+### One-time allocation and boxing census
+
+The loader materializes `prog.code` once per instruction and borrows those instructions across the sixteen column traversals. `WordBuffer.storeNative` keeps byte offsets in machine arithmetic while retaining logical indices only in erased proofs. The borrowed, non-inlined `programSlotWord` returns an unboxed word and prevents field ownership traffic from spreading into the writer loop. The stores use the approved little-endian accessors and preserve the single output allocation.
+
+| Writer-loop static runtime API sites | Main | Loaded |
+| --- | ---: | ---: |
+| UInt64 boxing | 0 | 0 |
+| Constructor allocation | 0 | 0 |
+| Closure application | 5 | 0 |
+| Nat operations | 41 | 2 |
+| Boxed-array operations | 3 | 1 |
+| Semantic instruction reads per program | `16 × 2^19` | `2^19` |
+
+These are call sites in cyclic components of emitted C, not dynamic allocation counts or counts of executed branches. The remaining boxed-array site borrows a cached instruction. Slot selection and field-word conversion reside in the borrowed helper; its straight-line runtime calls are retained in the raw census. The one-time loader remains 22.33× native Rust, despite using 84.65% fewer instructions than main's encoder. The retained image uses 64 MiB per loaded program; the temporary instruction vector is released after encoding.
+
+`scripts/census-gkr-c.py` covers the program loader as well as the bus and Keccak modules. [Main's census](program-load-census-main.json) and [the loaded census](program-load-census.json) retain call-site details and generated-C hashes. The [measurement context](program-load-functions.json) assigns the acknowledged loader phase to its entry symbol for static reachability; it does not claim a separate per-function timing. Reproduce the join with `python3 scripts/census-gkr-c.py docs/program-load-functions.json /tmp/program-load-census.json`. Address-size fallback branches are included in static reachability and are not exercised by the production fixture.
 
 ## Production phases
 
@@ -73,4 +95,4 @@ All Lean compilation and test commands run under `systemd-run --user --scope -p 
 
 ## Validation
 
-Full `lake build` and `lake test` pass, including proof/axiom checks, compiled conformance, complete SET/Fibonacci byte identity, certified verification and the 48-entry performance gate. Three complete gate repetitions ratchet the baseline. Every committed instruction ceiling and tolerance is at or below merged main. Raw gate repetitions are retained before baseline clamping in the JSON. The pinned CompStark revision also passes its full build, tests and 116-entry gate.
+Full `lake build` and `lake test` pass, including proof/axiom checks, compiled conformance, complete SET/Fibonacci byte identity, certified verification and the 49-entry performance gate. Three complete gate repetitions ratchet the baseline. Every committed instruction ceiling and tolerance is at or below merged main. Raw gate repetitions are retained before baseline clamping in the JSON. The pinned CompStark revision also passes its full build, tests and 116-entry gate.

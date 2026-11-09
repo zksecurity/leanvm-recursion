@@ -58,7 +58,7 @@ theorem programSlot_eq (instruction : Instr) (slot : Fin 16) :
   fin_cases slot <;> simp only [programSlot, entryWord_eq] <;> rfl
 
 /-- Read a serialized slot with a borrowed instruction and an unboxed result. -/
-@[inline] def programSlotWord (instruction : @& Instr) (slot : Fin 16) : UInt64 :=
+@[noinline] def programSlotWord (instruction : @& Instr) (slot : Fin 16) : UInt64 :=
   match instruction with
   | .xor a b c => match slot.val with
     | 3 => laneWord (Opcode.xor.code) | 4 => laneWord (a) | 5 => laneWord (b) | 6 => laneWord (c) | _ => laneWord (0)
@@ -214,6 +214,39 @@ def programBytesDirect (prog : Program) : ByteArray :=
     simp only [WordBuffer.foldl_mul, ← Nat.add_assoc, programHalf_at, programSlotWord_eq]
     rfl
   · rfl
+
+/-- Encode columns with native offsets and proof-only logical index arithmetic. -/
+def programBytesNative (prog : Program) : ByteArray :=
+  let n := 2 ^ prog.logSize
+  let count := 16 * (n * 2)
+  if hu : 4 * count < USize.size then
+    let code := Vector.ofFn prog.code
+    (Fin.foldl 16 (fun bytes slot =>
+      let base := slot.val.toUSize * (n * 2).toUSize
+      Fin.foldl n (fun bytes row =>
+        let w := programSlotWord code[row.val] slot
+        have valid (half : Fin 2) : slot.val * (n * 2) + row.val * 2 + half.val < count := by
+          have h := Nat.mul_le_mul_right (n * 2) slot.isLt
+          rw [Nat.succ_mul] at h
+          have hr := row.isLt
+          dsimp only [count]
+          omega
+        let offset := base + row.val.toUSize * 2
+        let bytes := WordBuffer.storeNative count hu bytes ⟨_, valid 0⟩ offset
+          (by simp only [offset, base, Nat.toUSize, USize.ofNat_add, USize.ofNat_mul,
+            Fin.val_zero, Nat.add_zero]; rfl) w.toUInt32
+        WordBuffer.storeNative count hu bytes ⟨_, valid 1⟩ (offset + 1)
+          (by simp only [offset, base, Nat.toUSize, USize.ofNat_add, USize.ofNat_mul,
+            Fin.val_one]; rfl) (w >>> 32).toUInt32) bytes)
+      ⟨CompPoly.PackedRepr.replicate count (0 : UInt32), by
+        rw [CompPoly.PackedRepr.replicate_eq, CompPoly.PackedRepr.size_encode_uint32,
+          Array.size_replicate]⟩).val
+  else programBytesStream prog
+
+/-- Native offsets preserve every serialized program byte. -/
+@[csimp] theorem programBytes_native_code : programBytesDirect = programBytesNative := by
+  funext prog
+  simp only [programBytesDirect, programBytesNative, WordBuffer.storeNative_eq, Vector.getElem_ofFn]
 
 /-- The public table includes sixteen complete columns. -/
 theorem programWords_length (prog : Program) : (programWords prog).length = 16 * 2 ^ prog.logSize := by
@@ -405,6 +438,50 @@ theorem decodeProgram_eq_some_iff (bytes : ByteArray) (prog : Program) :
     · cases decoded
   · rintro rfl
     exact decodeProgram_programBytes prog
+
+/-- A loaded program retains its canonical slot-major image across prover and verifier calls. -/
+structure LoadedProgram where
+  /-- Semantic instructions used by execution and the protocol theorems. -/
+  program : Program
+  /-- The sixteen encoded columns, computed at load time. -/
+  image : ByteArray
+  /-- Every retained byte is the semantic instruction encoding. -/
+  image_eq : image = programBytes program
+
+/-- Encode semantic bytecode once when loading a program. -/
+def LoadedProgram.load (prog : Program) : LoadedProgram :=
+  ⟨prog, programBytes prog, rfl⟩
+
+/-- Load canonical bytecode while retaining the supplied slot image. -/
+def LoadedProgram.decode (bytes : ByteArray) : Option LoadedProgram :=
+  match decoded : decodeProgram bytes with
+  | none => none
+  | some prog => some ⟨prog, bytes, (decodeProgram_eq_some_iff bytes prog).mp decoded⟩
+
+/-- Per-proof serialization reads the retained immutable buffer. -/
+@[inline] def LoadedProgram.bytes (loaded : LoadedProgram) : ByteArray := loaded.image
+
+/-- Reading a loaded image preserves the complete semantic serialization. -/
+theorem LoadedProgram.bytes_eq (loaded : LoadedProgram) :
+    loaded.bytes = programBytes loaded.program := loaded.image_eq
+
+/-- Every retained slot is the corresponding semantic instruction coordinate. -/
+theorem LoadedProgram.slot_eq (loaded : LoadedProgram) (slot : Fin 16)
+    (row : Fin (2 ^ loaded.program.logSize)) :
+    readWord loaded.bytes (8 * (slot.val * 2 ^ loaded.program.logSize + row.val)) =
+      laneWord (programSlot (loaded.program.code row) slot) := by
+  rw [loaded.bytes_eq, programBytes]
+  have bound : slot.val * 2 ^ loaded.program.logSize + row.val <
+      (programWords loaded.program).length := by
+    rw [programWords_length]
+    have h := Nat.mul_le_mul_right (2 ^ loaded.program.logSize) slot.isLt
+    rw [Nat.succ_mul] at h
+    omega
+  rw [readWord_leafBytes _ ⟨_, bound⟩]
+  have word := programWords_getD loaded.program slot row
+  simp only [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem bound,
+    Option.getD_some, ← programSlot_eq] at word
+  exact congrArg laneWord word
 
 end
 end LeanVmSecurity.Commit

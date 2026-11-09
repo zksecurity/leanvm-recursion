@@ -83,13 +83,15 @@ def schedule : Pcs.EvaluatedSchedule 19 :=
       (.last 4 5 (Pcs.evaluatedEncoding 5 7 (by decide)) 32))
 
 /-- Physical column and packed-region evaluators for the checked source layout. -/
-def fastSetup (prog : Program) (layout : LeanVmSecurity.Protocol.Layout)
-    (hd : Instance.stackVars prog layout = 19) (hp : Instance.packs layout = 5) : Wire.FastSetup prog 19 5 :=
+def fastSetup (loaded : Commit.LoadedProgram) (layout : LeanVmSecurity.Protocol.Layout)
+    (hd : Instance.stackVars loaded.program layout = 19)
+    (hp : Instance.packs layout = 5) : Wire.FastSetup loaded.program 19 5 :=
+  let prog := loaded.program
   let columns := Instance.columnEvaluatedShared prog layout
   let lift := Instance.pieceLiftEvaluator prog layout .keccak
   let permutation := Compose.initialPermutation schedule.schedule
-  { programImage := Commit.programBytes prog
-    programImage_eq := rfl
+  { programImage := loaded.bytes
+    programImage_eq := loaded.bytes_eq
     layout := layout
     columnClaim := fun claim => Instance.permuteEvaluated permutation
       ((hd ▸ columns) claim)
@@ -103,7 +105,7 @@ def fastSetup (prog : Program) (layout : LeanVmSecurity.Protocol.Layout)
 def extract {prog : Program} {publicInput : PublicInput}
     (params : Compose.Parameters prog publicInput 19 5) (fast : Wire.FastSetup prog 19 5)
     (machine : Fast.Native.Machine (2^16)) (sourceStack : ByteArray) (proof : RetainedProof) : IO Unit := do
-  let bytecode := Commit.programBytes prog
+  let bytecode := fast.programImage
   let inputBytes := Wire.publicInputBytes publicInput
   let body ← timed "parse" fun _ => do
     let some parsed := Wire.parse (Wire.setupData params) proof.bytes |
@@ -195,6 +197,7 @@ def run (fib : Bool) : IO Unit := do
   let start ← IO.monoMsNow
   IO.println s!"workload: {if fib then "fibonacci N=1000" else "SET"}"
   let code := if fib then LeanVmSecurityTests.ExtractionWorkloads.fibonacci else LeanVmSecurityTests.ExtractionWorkloads.set
+  let loaded := Commit.LoadedProgram.load code.program
   let publicInput := LeanVmSecurityTests.ExtractionWorkloads.input fib
   let machine ← timed "source execution" fun _ => IO.ofExcept
     ((Fast.Native.execute code publicInput 16 (2^32)).mapError (fun e => s!"{repr e}"))
@@ -211,9 +214,9 @@ def run (fib : Bool) : IO Unit := do
         let params : Compose.Parameters code.program publicInput 19 5 :=
           hp ▸ hd ▸ Instance.parameters layout code.program publicInput valid 1 (by decide) bounds Instance.standardChoices
         let workers := ((← IO.getEnv "LEAN_NUM_THREADS").bind String.toNat?).getD 1
-        let proof ← timed "Lean prover with retained trees" fun _ => IO.ofExcept (proveRetained workers 16 code.program publicInput machine stack)
+        let proof ← timed "Lean prover with retained trees" fun _ => IO.ofExcept (proveRetained workers 16 loaded publicInput machine stack)
         IO.println s!"proof: {proof.bytes.size} bytes; private trees: {proof.trees.size}"
-        extract params (fastSetup code.program layout hd hp) machine stack proof
+        extract params (fastSetup loaded layout hd hp) machine stack proof
       else throw (IO.userError "unexpected packing dimension")
     else throw (IO.userError "unexpected stack dimension")
   else throw (IO.userError "source layout exceeds production caps")

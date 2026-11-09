@@ -1,0 +1,2512 @@
+{
+  "head": "e629bdae3a7d67306e9636490d1a3e6e57807882",
+  "method": "Static runtime API call sites in reachable cyclic CFG components. Exit-only branches are excluded. Counts are not dynamic allocations; inclusive instruction rows overlap. Unmeasured callees are ranked by their nearest measured caller contexts, not assigned an own instruction estimate. Reachable-loop totals count each emitted function once and are static call-graph counts, not dynamic allocation counts.",
+  "profile": "docs/program-load-functions.json",
+  "profile_sha256": "a68ab30500c4ba5ec63f7f13ff1b3332670e8d62088b476cf77abb8e5b4290bd",
+  "generated_c_sha256": {
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/BinaryEvaluation.c": "292df737ddf1e0e3434bc4d5389ddc7f81b304c8725335c83efdcc7c649055cd",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/BinaryTensor.c": "82fe65d056bb13e8f66c4379445115c453269115d4c4c61a100525f35848e9ab",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/BinaryValues.c": "d9a715dbab994aab8b14b2c69d2445d087c760959caa6da09d64c1075b1d8165",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/BucketLoops.c": "657b0493773126409a8165111a4ea3e2a1ee363020b15a1f2b485d111cfd6793",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/BucketProofs.c": "6f6da4aa98839786c43a6621386bd83a7cfd89a9860867593d61c060a8002adb",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/Cofactor.c": "cef5bcfada01130e57a7319893a757ea4b210af1ff024c3f86fd0af4d43e8552",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/CofactorBlocks.c": "9354d004d5fae848c42ce534b0fe611885507d35431020908590d09ffb884040",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/CofactorTransport.c": "9f2e8f23389138f73937d3c8bf6d1c80f6482a8eadc6cb710871e411ab73eba4",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/Completeness.c": "8777148646e0d74b602216d1f11817ae405688449f9bea6d43bb9b48d2fdef24",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/EarlyPackTrace.c": "65b145ef886316b44fe20b32ee3a1eb1b90b5d3c52775a70e4df16ef68b6693e",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/EarlyRounds.c": "0208ed962aba28397bb23682d23a3ca1c370fb201aeb0070efa890c153f9cf83",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/FieldTransport.c": "98550652cc3acf5cebd50e9da623808cd47061f9a2350c1f0794b491bd2e12af",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/FoldedPackMaps.c": "b2272882385f54ee56a0c2075a264ee13eb91ed04cca951e96d8e42ab8cd1c71",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/Honest.c": "f5f9cba78402c8bcd5474c6053436f98b7728e99b0e2e92588a6ad11c12f6d6e",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/InputBitSemantics.c": "7f12bef42c2f0fd01653ce3b801508c477769588a5c810704ecdb1b531a3c77d",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/InputColumns.c": "b92d203840c76055d962747df9678b5d4e7552b37cb7d1c6065aec42ef0f2d21",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/InputOpeningHonest.c": "abaff8894f3031babdbfaae74f65d4104f3a1ed6dda4595fa3835a83791ce8c5",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/InputOpeningSemantics.c": "cbe8a0e0ed926afd5886c667b73f004b33d3d6e858c7fced91c0cc82306d7e66",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/InputTableValues.c": "707f93a94c52d12adba6ee1ad5cc6d0969f23de70e3f1a6dab0dffff11af540b",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/InputTables.c": "62651110b1eaec0ab002792b788fd8072ca8648a2da687aec94a60bea6f7eb65",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/Kernels.c": "19efd52474f197dba481bbdb89123b2ec53574063d7fe88c3efac60f20eacbe9",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/LatePack.c": "3692fee07219b1bdd8533a5148108146e9f54c86f2ad7800110798330918ce07",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/LayerTrace.c": "89d3490e868846c21145d982e66c946efa29a03a7348a73092acbf6b6a2f7be9",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/Native.c": "9fcbe965d9dc7073a6431ee3d90f08ca8c8afe0bdc65292eb9fa9db92200ae15",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/NativeBatching.c": "e1bd1263059d9a7bc16d34e0db49bc4bd00645e718c78941dd0625f781c3795c",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/NativeCompleteness.c": "b674a48f5e8e59b56f4ca52db9fe14a975ff5b471484260c9362fa7a2a85e2d9",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/NativeEarlyRounds.c": "8a76ddb7b139d893e7c9c00cc31839fdaeeac8f806496b5b5a3df81cfd205fbd",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/NativeInitialClaim.c": "a53d070641da8e7292a57d4c828150f4ec2a69ba09d660425977397aa12a291c",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/NativeLayerHonest.c": "53fc2ef56212ca3adce847548c32136597b0f3b69ebb1f73b5efec5f93cc1af8",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/NativeLayerSemantics.c": "31c21afb471e6bcdd3d450e54daa92ec5b615e2c65446c3a6fa7f4439e0a3f3c",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/NativeLoops.c": "044c18ec1b9759cadd40a466a192f9ddc67bfb593912a51fd19fe84233b45bed",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/NativeOpening.c": "1f4865d6e52ae8bea8a498e3e2abdb11dc5d8d1c958e2a52fc5b23f30393adf9",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/NativePackSemantics.c": "7fc7908341ebc77660659b77b57bcc90fbbab20234e4b95232fdfc3bd31c34a6",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/NativeReductionTrace.c": "e6ba3f3605aa4184e0d71c3be5dd83abb7f63bd6e706fbea0bec16e38374c08e",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/NativeSetup.c": "3e7c842528f46e6051e70d0aee08b22d2f0f148ce3627bac69d2bbac26b3cdca",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/NativeTensor.c": "dd34fe8ffd8e08e924d442d2cbaa74e29c95079a98f051d5671352944b971830",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/NativeTensorContraction.c": "8ee3c447df98208cbaba8cbdbbcc58a1fc8ae79297d1dd7c43007a5134d994ea",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/NativeWitnessCompleteness.c": "b055e19efe8501c05b1a34d5f648af04df875c7d4b9f5df35cae5ecbdf3e14f7",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/OpeningSemantics.c": "c88a476e50bd07d81e5d2c158fa7543feec4da7e7147dc6980fea9a927dd6d76",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/OpeningTrace.c": "9c598a88475cfb3c73e7561205deabcd89a454fc08ac33aa761dfc3939cad0cf",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/PackBoundary.c": "ad73eb4fcb0eaaa7e4b9d73e3cf340fb28d8f52c07de3ef090463b4ef473cecb",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/PackHonest.c": "384fdd42fa5eb2b97012e4240429a57224631464808c5547ab3e943e27baf0c9",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/PackSemantics.c": "0f644d5a96a39ea9e6973a9d0757ba53fa3a4d7faf6d7f86c50af0127f2ca992",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/PackTerminal.c": "f2589d760636203a245a337c15f66f455451861c7c9f26aab9227d19d0e7668e",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/PackTrace.c": "cb0df5eb845d57e80ec93202ce8d3a4ff778c7b6e70784b6524aa3a5a9846354",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/Packed.c": "120ad79123e1291dfd197409979faaaa3e8c413e86a641a9a328df68a35e52cc",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/PackedAccumulation.c": "f0542af2698e5de1330bb08f6d336c5813d116877fbe2d719e0c677baf4f57de",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/PackedBlocks.c": "aa5b971162b6e1924cc219222ae30ab37a301649e8119b8c28383d71796bef12",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/PackedProofs.c": "8f100dd2f9147fa056457eb84b31d61cda802d68171ff1a9c56b175946c57d87",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/PackedTableContraction.c": "bda935df736f323303e11f579c5f5eca2dbd026528e8815b1d4d3923c4dcb04b",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/PackedTableValues.c": "64801eec0ebd4f3b8d02f2c4ab1670d89504a9b18ac628e01de34b8dfc9f11fa",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/PayloadProofs.c": "ffcdd656900ccab7c3e05d7c4d3f44dc52f180fbe758700aed90d56f8a3f2675",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/PositionHonest.c": "1157901820e41b4d6181f2a43194ddd0221d1a9bd35c7c9c22bef42d026ea156",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/PositionSemantics.c": "4a737d30f8f0ed7d57f9a87356ef298b0c28921b2ff52532ee3989b7d0284a7e",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/PositionTerminal.c": "29db654fbfbedd22c88c3e74d029afbb32421ae6927c065306fe66dc41f1b53b",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/PositionTrace.c": "fc68a1b6d158b0ed060b2cf6eab6246916861fcad923b173d0aec889c407d7f4",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/ProductAccumulation.c": "1a7003c801649affa2ccd2a198c1b5f0d89f870cf02ce92a758aa589e9cdc090",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/ProductEvaluation.c": "b5bb3d28c2818d3882799dc39935c6de0493ea8ea6e6784153615b2b3abafad9",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/ProductProofs.c": "dd58ea5e6a532cfff082c8d4d7492baad6d1cc6d8c1e08d1df1eae55f13c8e7d",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/ProductSemantics.c": "7719d8f06b4a3930d17578653d4f60ba0063f819311d1935ec01f2a5f02d293c",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/ProductVertices.c": "34b0ea7b2ff246832267a36698f95d37b8f61b15e445ed5ddf6350b37c8e5da2",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/QuadraticHonest.c": "c38d63f8884a0a40510d27dc2f61021e775f883baf09f977b7425aaf754b417b",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/QuadraticRounds.c": "c8ffb07e3fb072b74c89e8cd323aa8ebeb351c8e95d17f7e45b40075a89caf11",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/QuadraticTerminal.c": "1eaa03232df40652ca80570313b1df6a06100641a9157026fa53501e5624dcb5",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/QuadraticTrace.c": "46ab197e3ded2eca2ea9ff3e80cd74601b18f2383677f9d9bad039076cbe09d1",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/QuadraticValues.c": "f21ec51124411b806facbedcecc79e0a756d8acb9572dbb3590f18100a0ca6c8",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/Refinement.c": "60e594894622baa1631c429e4ed728d7d014ddfc0195b9e3c1f6778485d17c4f",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/RetainedProducts.c": "aa3443a26683455ecb0ef4bcf80698e15b9e10732c2d2fcbb2b3303045593052",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/Rmfe.c": "5d67aef079835323fe9f621aeb3daabfb26998b5f3b59094c99ada4c5d33fe38",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/RmfeProofs.c": "1246f5dd935cdc18be616aeafc4c589790d5c17bbcdb497ea542f6f2071c5ea8",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/SharedTable.c": "4c01730e9310facdc718f5788f67d118ac434fc9efcaf4f90cb3b584ddea383c",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/SubsetTables.c": "5c9cd273337040c0010366c277b5b37902cc0bdcf00f8ad245416d391dfb37b1",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/SumcheckBlocks.c": "0151b8cf0398dbc49fdcd80af1afcccf4ea64f9cd295da243f05a49277c29fec",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/TensorAccumulation.c": "423963616e9fd1a446ffed4630cc81e8b88340fe0052119d050fdbaa5a21a866",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/TensorBlocks.c": "6bd6b55bb7dcf803d7e8b780a3f8246d4c87f8dff639ca85a40fdb20a9b61389",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/TensorContraction.c": "04e462f427376b5fb33cd683e4a1ecb63c6e4332630123c4b4b8495f01584ca4",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/TensorEndpoints.c": "ed87605eb62ec4b6a664fe9001b053f6f4b4355e8f3cd7b1b74ad716174e21b0",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/TensorHonest.c": "c4dabd8f2723d472a322de351d95ab761076c7c404aaf0e4f20e7265709137c7",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/TensorInterpolation.c": "1400010ac5fa17d9e4ed7b0d91670aa9b244834c7f7bc989d6f165aaee415ed8",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/TensorLift.c": "4699d83ce6df4b19bb15d539156d0cc0018a119c375bfbe8b0a1210c67eb512c",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/TensorProofs.c": "d78a39ac6b433c3a821391ca3a6544d1a01de28b4d5ec00aaf7211bba4b7f180",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/TensorRmfe.c": "4e494940dfb27c5ac7749c9a6c9b963d3c0fc1c04b37db77bfa7b910b43d54f7",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/TensorRows.c": "ee0c6a00af7b5db9fff9ee99bd2cac3075ef02bc73c58f365a5312f3fe88c3a6",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/TensorSuffix.c": "a095f8c6139cfeb16d444bda55c3bde80175b701e100d63ca4eecd669d3fb0e1",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/TensorValues.c": "631d12404ecbfc7ccf2a28fcd6da45a7c03896fb9ad218a84525b13b79778229",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/TransposeSemantics.c": "cdfa3b7b255373e4b23fee31198ff0f87362c79bb09fe5972a67978d0b37f27e",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/WeightMapEval.c": "5f7d6bf998b7d7c0cc1c8108fffb41b0c4e9121c75c79d41572679ec3a660d00",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/WeightMapProofs.c": "82ef546ee88f0cedcf29eaa112d40628a977901c99ce5b02feb6bcd36aca604c",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/WitnessTrace.c": "32b1abd1f3834d6fedc051bb20bca5de5c9d713aaf7012a6a49f200bc72b9330",
+    ".lake/build/ir/LeanVmSecurity/Prover/Keccak/WordOpeningSemantics.c": "0824aae14f48aba77369000110ff4e4ba4e4663c0817f32ece39b9208cb32d9e",
+    ".lake/build/ir/LeanVmSecurity/Prover/Bus/BoundaryOpeningRefinement.c": "65410b6fccf46756f8cdb67a055df62edafb0fe1ac7ee19870897fde9b2ea748",
+    ".lake/build/ir/LeanVmSecurity/Prover/Bus/BusTranscriptRefinement.c": "d7c8ba2ab2c1ace5a63093c110e151302dbbde5328216c8aa19266d99faef2d7",
+    ".lake/build/ir/LeanVmSecurity/Prover/Bus/ColumnWords.c": "504f5eb901d51cff1f1f8295b20f78eabd991a50b2db1655542970a102db2b6f",
+    ".lake/build/ir/LeanVmSecurity/Prover/Bus/Completeness.c": "a13d9f0a99c3e6587965274ed2698b479295f36829ba7c68cdc694c45b4c6437",
+    ".lake/build/ir/LeanVmSecurity/Prover/Bus/DescentRefinement.c": "9a3eefe1c494187e49aa064c4ac7ddb969a6532740b437056cb163c44d357cc3",
+    ".lake/build/ir/LeanVmSecurity/Prover/Bus/Endpoint.c": "bb9ec098143e1724674da84b3e12576dd7bc0342c9f5aaba2237963dcd1f1980",
+    ".lake/build/ir/LeanVmSecurity/Prover/Bus/EndpointRefinement.c": "029cb4fb24f6d06f6c450d8b77f407605af094dc04de41bc4f87e2a1697ad526",
+    ".lake/build/ir/LeanVmSecurity/Prover/Bus/Form.c": "77f6b2e93e944ef4a428467611d61e924b974825f2031e7381f4b22cd4ce5cb0",
+    ".lake/build/ir/LeanVmSecurity/Prover/Bus/FormDegreeRefinement.c": "5495ff82547c214d0ade5610e06033ef6393edc66ab7dd898ff6be01e0799740",
+    ".lake/build/ir/LeanVmSecurity/Prover/Bus/FormSize.c": "7f2742ccdf3e8783c836878ffc177ab063f0ead6cd62085c05270c1a93b4fb57",
+    ".lake/build/ir/LeanVmSecurity/Prover/Bus/Gkr.c": "85a5cda4ede446a28d4ddbcd3f912e8e17a624c00df0b916d0cc29afb49f4390",
+    ".lake/build/ir/LeanVmSecurity/Prover/Bus/GkrTotality.c": "c8aa5b6467d53f3c2b69d19340de35bd3e7d48bd785e472a43d3fa75c415f135",
+    ".lake/build/ir/LeanVmSecurity/Prover/Bus/GkrTranscriptRefinement.c": "16a958fb571a28d59ed5e1b8230cfced5f644c5c9a0417cf343b745096c4e54e",
+    ".lake/build/ir/LeanVmSecurity/Prover/Bus/Grouped.c": "b32cffba46d3b6179e7dbf3530a108f333861756dbb742494108a5088a4f6166",
+    ".lake/build/ir/LeanVmSecurity/Prover/Bus/GroupedRefinement.c": "a0062ebecb32825bf61a4fc6ea921483ed2522868ca4378ed8464a7763ced06c",
+    ".lake/build/ir/LeanVmSecurity/Prover/Bus/Honest.c": "ba3479799297a9c057a74f1390652a9ee2b18a24944ebf408faed5979bcc6c34",
+    ".lake/build/ir/LeanVmSecurity/Prover/Bus/InputRefinement.c": "e7873141c9c28387521d9d774724dd700412554a67e6714f7725730fd3233da9",
+    ".lake/build/ir/LeanVmSecurity/Prover/Bus/LayerMessageRefinement.c": "ca72620589e88ab84642edd028e4785ca99da7de2c58b7857c8e1b36a0014eaf",
+    ".lake/build/ir/LeanVmSecurity/Prover/Bus/LeafAssemblyRefinement.c": "3691548c63ae3c2bc47956393cc442ca3cbd1b79871dab0756c7f495469d5892",
+    ".lake/build/ir/LeanVmSecurity/Prover/Bus/LeafRefinement.c": "8762200abcc5379bb91ada918dbaf25f48e5391b01e7d6b7dc3d98fee0a20987",
+    ".lake/build/ir/LeanVmSecurity/Prover/Bus/MessageRefinement.c": "3bfd46bf5b16b8feb0f545289891dcb9cc3463d101c671e3607e45af8d6f2b14",
+    ".lake/build/ir/LeanVmSecurity/Prover/Bus/NativeBounds.c": "67d83cfe3350bacdef300090da6c48bd1422066ddd6c2d22d22693e80bb486a3",
+    ".lake/build/ir/LeanVmSecurity/Prover/Bus/Opening.c": "8ac3fa0bb12af9e8e850911957f06297e58668db42eb8ff3a4738923fe452e9c",
+    ".lake/build/ir/LeanVmSecurity/Prover/Bus/OpeningRefinement.c": "7929deaf33d6bbc647c35fcecf911e69684ded16b66ad1fd3f20a3d351484883",
+    ".lake/build/ir/LeanVmSecurity/Prover/Bus/Packed.c": "76450988153176dea52b667bb9169e7d4896a738ddf99331172e3565ff16c8df",
+    ".lake/build/ir/LeanVmSecurity/Prover/Bus/PackedColumns.c": "93636b12185d087c16c641c2ba7225f06bfdef2809dd92b0a696a7652e84bacd",
+    ".lake/build/ir/LeanVmSecurity/Prover/Bus/PreparedForm.c": "33194234da405a129eeeb13b5664190ddfcccd51c7825fa8ad5282e1c5e57afc",
+    ".lake/build/ir/LeanVmSecurity/Prover/Bus/Prove.c": "3526ccd7b5925747ea863d87971b6b079d792f1a1e89eebc3a4dee4dbe173b60",
+    ".lake/build/ir/LeanVmSecurity/Prover/Bus/RootBalance.c": "9d435ee4741036eefc4f20cde0d6645476079a75f99dc7eea9a84dbccb3c1995",
+    ".lake/build/ir/LeanVmSecurity/Prover/Bus/Scalar.c": "c4a8da48854797e822717700c84ed8934012cb70bddc26c3c924cd12bf646542",
+    ".lake/build/ir/LeanVmSecurity/Prover/Bus/SourceFormRefinement.c": "9370e62cd26b0935ef293ccc629f31acf0280e659b66cc5fd241bc958c59d737",
+    ".lake/build/ir/LeanVmSecurity/Prover/Bus/SourceRefinement.c": "217f466ef0a9899efbbfc36d4819f59efbd6780c9d4f44439b3336a9cc7751ad",
+    ".lake/build/ir/LeanVmSecurity/Prover/Bus/SourceTotality.c": "0f28890de49f4fbe030f9da27cbacba3c9f29b42b291dc476f5588d0c6b80f37",
+    ".lake/build/ir/LeanVmSecurity/Prover/Bus/Table.c": "aa72cbe73a23dde0875c1acc8afd8800c01b661e4561c1ce6e5604d919cb7e7f",
+    ".lake/build/ir/LeanVmSecurity/Prover/Bus/TableAggregateRefinement.c": "1c6f31fedd60fc924fe304e79a93a1d0fb7af50fbcc438f06eb68afaa34a7ca8",
+    ".lake/build/ir/LeanVmSecurity/Prover/Bus/TableClaimRefinement.c": "85ab4ec5f02a74797942f1839158ff2cefbf1a10d5db8777365ab0b5082a61cc",
+    ".lake/build/ir/LeanVmSecurity/Prover/Bus/TableFormRefinement.c": "bd4266073072c58ecdf7060df30c67eb707c05452fa1eae7dde78db8a959d067",
+    ".lake/build/ir/LeanVmSecurity/Prover/Bus/TableMessageRefinement.c": "147c7b349107ee6754f3c5425ae240fa1ea4b5aa0bbbb1168a40b7c7c00236fb",
+    ".lake/build/ir/LeanVmSecurity/Prover/Bus/TableRefinement.c": "07ecc7a1ba1db9b02ec4a1bce1e700d09d0f8c8bdfe534b47ca0452927dcc3ff",
+    ".lake/build/ir/LeanVmSecurity/Prover/Bus/TableSigmaRefinement.c": "d45426e13aa2886134843ff7bd272d489f70791e1e8f64608c54f876187863c1",
+    ".lake/build/ir/LeanVmSecurity/Prover/Bus/TableTerminalRefinement.c": "e29bc96bffc655d78cab763be4888dd9e9efa3ef3e54f9324a8f68bb43b4b8ba",
+    ".lake/build/ir/LeanVmSecurity/Prover/Bus/TableTotality.c": "08d334da5a813f2dc9d27d3c39ba9d4e06f6019f46c752547c54704ee8900e6d",
+    ".lake/build/ir/LeanVmSecurity/Prover/Bus/TableTranscriptRefinement.c": "41461eea0a282f4f07f6283fb5dcfd0967e19103eb24cb832d662349a4cef827",
+    ".lake/build/ir/LeanVmSecurity/Prover/Bus/Totality.c": "a73438d8d583dd0b8e6f998b4ee742fed68f30c4e4f6af4d45c019bf2739b462",
+    ".lake/build/ir/LeanVmSecurity/Prover/Bus/Tree.c": "ecb09248da086303c193dd05699940266a58d4445b289a01db49f3bad615b184",
+    ".lake/build/ir/LeanVmSecurity/Commit/Bytes.c": "f8f0217ac652b93976e77068c06971e39a3f07d8d15b489ec01995349ac3ba0f",
+    ".lake/build/ir/LeanVmSecurity/Commit/Merkle.c": "59a6ad5c8c0e045e6161cd916c390762270a66f9d757bf71084bc40778cfb426",
+    ".lake/build/ir/LeanVmSecurity/Commit/Program.c": "5aba61dccfc55375b0691f6d795bd1c2402a59dd06d4cb65369b8ff4b7c7e1c9",
+    ".lake/build/ir/LeanVmSecurity/Commit/WordBuffer.c": "06b6245bd4c3da8a478bae6e587b25af8e496e3821da5a3d4e1e1e941ad59990",
+    ".lake/build/ir/bench/CommitSetup.c": "f93956257907b25ca0ea47b3c073f389d7dbac445df71d38852557d087355669"
+  },
+  "functions": [
+    {
+      "function": "lp_LeanVmSecurity_Fin_foldl_loop___at___00LeanVmSecurity_Commit_programBytesDirect_spec__0",
+      "file": ".lake/build/ir/LeanVmSecurity/Commit/Program.c",
+      "line": 2042,
+      "instructions": null,
+      "calls": null,
+      "callees": [
+        "_init_lp_LeanVmSecurity_Fin_foldl_loop___at___00LeanVmSecurity_Commit_programBytesDirect_spec__0___closed__0",
+        "_init_lp_LeanVmSecurity_Fin_foldl_loop___at___00LeanVmSecurity_Commit_programBytesDirect_spec__0___closed__1",
+        "lp_LeanVmSecurity_Fin_foldl_loop___at___00LeanVmSecurity_Commit_programBytesDirect_spec__0___closed__0",
+        "lp_LeanVmSecurity_Fin_foldl_loop___at___00LeanVmSecurity_Commit_programBytesDirect_spec__0___closed__0_once",
+        "lp_LeanVmSecurity_Fin_foldl_loop___at___00LeanVmSecurity_Commit_programBytesDirect_spec__0___closed__1",
+        "lp_LeanVmSecurity_Fin_foldl_loop___at___00LeanVmSecurity_Commit_programBytesDirect_spec__0___closed__1_once",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_programSlotWord"
+      ],
+      "total": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 1,
+        "nat": 7,
+        "boxed_array": 0
+      },
+      "loops": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 1,
+        "nat": 7,
+        "boxed_array": 0
+      },
+      "sites": [
+        {
+          "api": "lean_nat_add",
+          "category": "nat",
+          "in_loop": true,
+          "statement": "v___x_624_ = lean_nat_add(v_i_599_, v___x_615_);"
+        },
+        {
+          "api": "lean_nat_add",
+          "category": "nat",
+          "in_loop": true,
+          "statement": "v___x_617_ = lean_nat_add(v___x_607_, v___x_616_);"
+        },
+        {
+          "api": "lean_nat_add",
+          "category": "nat",
+          "in_loop": true,
+          "statement": "v___x_609_ = lean_nat_add(v___x_607_, v___x_608_);"
+        },
+        {
+          "api": "lean_nat_add",
+          "category": "nat",
+          "in_loop": true,
+          "statement": "v___x_607_ = lean_nat_add(v___x_605_, v___x_606_);"
+        },
+        {
+          "api": "lean_nat_mul",
+          "category": "nat",
+          "in_loop": true,
+          "statement": "v___x_606_ = lean_nat_mul(v_i_599_, v___x_602_);"
+        },
+        {
+          "api": "lean_nat_mul",
+          "category": "nat",
+          "in_loop": true,
+          "statement": "v___x_605_ = lean_nat_mul(v_slot_595_, v___x_596_);"
+        },
+        {
+          "api": "lean_apply_1",
+          "category": "apply",
+          "in_loop": true,
+          "statement": "v___x_603_ = lean_apply_1(v_code_601_, v_i_599_);"
+        },
+        {
+          "api": "lean_nat_dec_lt",
+          "category": "nat",
+          "in_loop": true,
+          "statement": "v___x_600_ = lean_nat_dec_lt(v_i_599_, v_n_597_);"
+        }
+      ],
+      "measured_ancestors": {
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load": 4
+      },
+      "ranking_instructions": 1001955516,
+      "ranking_contexts": [
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load"
+      ]
+    },
+    {
+      "function": "lp_LeanVmSecurity_Fin_foldl_loop___at___00LeanVmSecurity_Commit_programBytesStream_spec__0",
+      "file": ".lake/build/ir/LeanVmSecurity/Commit/Program.c",
+      "line": 1644,
+      "instructions": null,
+      "calls": null,
+      "callees": [
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_programSlot"
+      ],
+      "total": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 1,
+        "nat": 2,
+        "boxed_array": 0
+      },
+      "loops": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 1,
+        "nat": 2,
+        "boxed_array": 0
+      },
+      "sites": [
+        {
+          "api": "lean_nat_add",
+          "category": "nat",
+          "in_loop": true,
+          "statement": "v___x_437_ = lean_nat_add(v_i_391_, v___x_436_);"
+        },
+        {
+          "api": "lean_apply_1",
+          "category": "apply",
+          "in_loop": true,
+          "statement": "v___x_394_ = lean_apply_1(v_code_393_, v_i_391_);"
+        },
+        {
+          "api": "lean_nat_dec_lt",
+          "category": "nat",
+          "in_loop": true,
+          "statement": "v___x_392_ = lean_nat_dec_lt(v_i_391_, v_n_389_);"
+        }
+      ],
+      "measured_ancestors": {
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load": 6
+      },
+      "ranking_instructions": 1001955516,
+      "ranking_contexts": [
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load"
+      ]
+    },
+    {
+      "function": "lp_LeanVmSecurity_Fin_foldl_loop___at___00LeanVmSecurity_Commit_programBytesStream_spec__1",
+      "file": ".lake/build/ir/LeanVmSecurity/Commit/Program.c",
+      "line": 1722,
+      "instructions": null,
+      "calls": null,
+      "callees": [
+        "lp_LeanVmSecurity_Fin_foldl_loop___at___00LeanVmSecurity_Commit_programBytesStream_spec__0"
+      ],
+      "total": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 3,
+        "boxed_array": 0
+      },
+      "loops": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 3,
+        "boxed_array": 0
+      },
+      "sites": [
+        {
+          "api": "lean_nat_add",
+          "category": "nat",
+          "in_loop": true,
+          "statement": "v___x_456_ = lean_nat_add(v_i_448_, v___x_455_);"
+        },
+        {
+          "api": "lean_nat_pow",
+          "category": "nat",
+          "in_loop": true,
+          "statement": "v___x_452_ = lean_nat_pow(v___x_451_, v_logSize_450_);"
+        },
+        {
+          "api": "lean_nat_dec_lt",
+          "category": "nat",
+          "in_loop": true,
+          "statement": "v___x_449_ = lean_nat_dec_lt(v_i_448_, v_n_446_);"
+        }
+      ],
+      "measured_ancestors": {
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load": 5
+      },
+      "ranking_instructions": 1001955516,
+      "ranking_contexts": [
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load"
+      ]
+    },
+    {
+      "function": "lp_LeanVmSecurity_Fin_foldl_loop___at___00LeanVmSecurity_Commit_programBytesNative_spec__0",
+      "file": ".lake/build/ir/LeanVmSecurity/Commit/Program.c",
+      "line": 2186,
+      "instructions": null,
+      "calls": null,
+      "callees": [
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_programSlotWord"
+      ],
+      "total": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 2,
+        "boxed_array": 1
+      },
+      "loops": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 2,
+        "boxed_array": 1
+      },
+      "sites": [
+        {
+          "api": "lean_nat_add",
+          "category": "nat",
+          "in_loop": true,
+          "statement": "v___x_692_ = lean_nat_add(v_i_673_, v___x_691_);"
+        },
+        {
+          "api": "lean_array_fget_borrowed",
+          "category": "boxed_array",
+          "in_loop": true,
+          "statement": "v___x_675_ = lean_array_fget_borrowed(v___x_668_, v_i_673_);"
+        },
+        {
+          "api": "lean_nat_dec_lt",
+          "category": "nat",
+          "in_loop": true,
+          "statement": "v___x_674_ = lean_nat_dec_lt(v_i_673_, v_n_671_);"
+        }
+      ],
+      "measured_ancestors": {
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load": 3
+      },
+      "ranking_instructions": 1001955516,
+      "ranking_contexts": [
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load"
+      ]
+    },
+    {
+      "function": "lp_LeanVmSecurity_Fin_foldl_loop___at___00LeanVmSecurity_Commit_programBytesPacked_spec__1",
+      "file": ".lake/build/ir/LeanVmSecurity/Commit/Program.c",
+      "line": 1929,
+      "instructions": null,
+      "calls": null,
+      "callees": [
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_programHalf___redArg"
+      ],
+      "total": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 2,
+        "boxed_array": 0
+      },
+      "loops": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 2,
+        "boxed_array": 0
+      },
+      "sites": [
+        {
+          "api": "lean_nat_add",
+          "category": "nat",
+          "in_loop": true,
+          "statement": "v___x_560_ = lean_nat_add(v_i_552_, v___x_559_);"
+        },
+        {
+          "api": "lean_nat_dec_lt",
+          "category": "nat",
+          "in_loop": true,
+          "statement": "v___x_553_ = lean_nat_dec_lt(v_i_552_, v_n_550_);"
+        }
+      ],
+      "measured_ancestors": {
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load": 4
+      },
+      "ranking_instructions": 1001955516,
+      "ranking_contexts": [
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load"
+      ]
+    },
+    {
+      "function": "lp_LeanVmSecurity_Fin_foldl_loop___at___00LeanVmSecurity_Commit_programBytesDirect_spec__1",
+      "file": ".lake/build/ir/LeanVmSecurity/Commit/Program.c",
+      "line": 2112,
+      "instructions": null,
+      "calls": null,
+      "callees": [
+        "lp_LeanVmSecurity_Fin_foldl_loop___at___00LeanVmSecurity_Commit_programBytesDirect_spec__0"
+      ],
+      "total": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 2,
+        "boxed_array": 0
+      },
+      "loops": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 2,
+        "boxed_array": 0
+      },
+      "sites": [
+        {
+          "api": "lean_nat_add",
+          "category": "nat",
+          "in_loop": true,
+          "statement": "v___x_643_ = lean_nat_add(v_i_638_, v___x_642_);"
+        },
+        {
+          "api": "lean_nat_dec_lt",
+          "category": "nat",
+          "in_loop": true,
+          "statement": "v___x_639_ = lean_nat_dec_lt(v_i_638_, v_n_636_);"
+        }
+      ],
+      "measured_ancestors": {
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load": 3
+      },
+      "ranking_instructions": 1001955516,
+      "ranking_contexts": [
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load"
+      ]
+    },
+    {
+      "function": "lp_LeanVmSecurity_Fin_foldl_loop___at___00LeanVmSecurity_Commit_programBytesNative_spec__1",
+      "file": ".lake/build/ir/LeanVmSecurity/Commit/Program.c",
+      "line": 2243,
+      "instructions": null,
+      "calls": null,
+      "callees": [
+        "lp_LeanVmSecurity_Fin_foldl_loop___at___00LeanVmSecurity_Commit_programBytesNative_spec__0"
+      ],
+      "total": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 2,
+        "boxed_array": 0
+      },
+      "loops": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 2,
+        "boxed_array": 0
+      },
+      "sites": [
+        {
+          "api": "lean_nat_add",
+          "category": "nat",
+          "in_loop": true,
+          "statement": "v___x_715_ = lean_nat_add(v_i_707_, v___x_714_);"
+        },
+        {
+          "api": "lean_nat_dec_lt",
+          "category": "nat",
+          "in_loop": true,
+          "statement": "v___x_708_ = lean_nat_dec_lt(v_i_707_, v_n_705_);"
+        }
+      ],
+      "measured_ancestors": {
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load": 2
+      },
+      "ranking_instructions": 1001955516,
+      "ranking_contexts": [
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load"
+      ]
+    },
+    {
+      "function": "_init_lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__0",
+      "file": ".lake/build/ir/LeanVmSecurity/Commit/Program.c",
+      "line": 263,
+      "instructions": null,
+      "calls": null,
+      "callees": [],
+      "total": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 0,
+        "boxed_array": 0
+      },
+      "loops": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 0,
+        "boxed_array": 0
+      },
+      "sites": [],
+      "measured_ancestors": {
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load": 6
+      },
+      "ranking_instructions": 1001955516,
+      "ranking_contexts": [
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load"
+      ]
+    },
+    {
+      "function": "_init_lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__1",
+      "file": ".lake/build/ir/LeanVmSecurity/Commit/Program.c",
+      "line": 273,
+      "instructions": null,
+      "calls": null,
+      "callees": [
+        "lp_LeanVmSecurity_LeanVmSecurity_Semantics_Opcode_code"
+      ],
+      "total": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 0,
+        "boxed_array": 0
+      },
+      "loops": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 0,
+        "boxed_array": 0
+      },
+      "sites": [],
+      "measured_ancestors": {
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load": 6
+      },
+      "ranking_instructions": 1001955516,
+      "ranking_contexts": [
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load"
+      ]
+    },
+    {
+      "function": "_init_lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__2",
+      "file": ".lake/build/ir/LeanVmSecurity/Commit/Program.c",
+      "line": 282,
+      "instructions": null,
+      "calls": null,
+      "callees": [
+        "lp_LeanVmSecurity_LeanVmSecurity_Semantics_Opcode_code"
+      ],
+      "total": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 0,
+        "boxed_array": 0
+      },
+      "loops": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 0,
+        "boxed_array": 0
+      },
+      "sites": [],
+      "measured_ancestors": {
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load": 6
+      },
+      "ranking_instructions": 1001955516,
+      "ranking_contexts": [
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load"
+      ]
+    },
+    {
+      "function": "_init_lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__3",
+      "file": ".lake/build/ir/LeanVmSecurity/Commit/Program.c",
+      "line": 291,
+      "instructions": null,
+      "calls": null,
+      "callees": [],
+      "total": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 1,
+        "boxed_array": 0
+      },
+      "loops": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 0,
+        "boxed_array": 0
+      },
+      "sites": [
+        {
+          "api": "lean_nat_mod",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_46_ = lean_nat_mod(v___x_45_, v___x_44_);"
+        }
+      ],
+      "measured_ancestors": {
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load": 5
+      },
+      "ranking_instructions": 1001955516,
+      "ranking_contexts": [
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load"
+      ]
+    },
+    {
+      "function": "_init_lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__4",
+      "file": ".lake/build/ir/LeanVmSecurity/Commit/Program.c",
+      "line": 301,
+      "instructions": null,
+      "calls": null,
+      "callees": [],
+      "total": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 1,
+        "boxed_array": 0
+      },
+      "loops": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 0,
+        "boxed_array": 0
+      },
+      "sites": [
+        {
+          "api": "lean_nat_mod",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_49_ = lean_nat_mod(v___x_48_, v___x_47_);"
+        }
+      ],
+      "measured_ancestors": {
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load": 5
+      },
+      "ranking_instructions": 1001955516,
+      "ranking_contexts": [
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load"
+      ]
+    },
+    {
+      "function": "_init_lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__5",
+      "file": ".lake/build/ir/LeanVmSecurity/Commit/Program.c",
+      "line": 311,
+      "instructions": null,
+      "calls": null,
+      "callees": [],
+      "total": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 1,
+        "boxed_array": 0
+      },
+      "loops": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 0,
+        "boxed_array": 0
+      },
+      "sites": [
+        {
+          "api": "lean_nat_mod",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_52_ = lean_nat_mod(v___x_51_, v___x_50_);"
+        }
+      ],
+      "measured_ancestors": {
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load": 5
+      },
+      "ranking_instructions": 1001955516,
+      "ranking_contexts": [
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load"
+      ]
+    },
+    {
+      "function": "_init_lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__6",
+      "file": ".lake/build/ir/LeanVmSecurity/Commit/Program.c",
+      "line": 321,
+      "instructions": null,
+      "calls": null,
+      "callees": [
+        "lp_LeanVmSecurity_LeanVmSecurity_Semantics_Opcode_code"
+      ],
+      "total": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 0,
+        "boxed_array": 0
+      },
+      "loops": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 0,
+        "boxed_array": 0
+      },
+      "sites": [],
+      "measured_ancestors": {
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load": 6
+      },
+      "ranking_instructions": 1001955516,
+      "ranking_contexts": [
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load"
+      ]
+    },
+    {
+      "function": "_init_lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__7",
+      "file": ".lake/build/ir/LeanVmSecurity/Commit/Program.c",
+      "line": 330,
+      "instructions": null,
+      "calls": null,
+      "callees": [
+        "lp_LeanVmSecurity_LeanVmSecurity_Semantics_Opcode_code"
+      ],
+      "total": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 0,
+        "boxed_array": 0
+      },
+      "loops": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 0,
+        "boxed_array": 0
+      },
+      "sites": [],
+      "measured_ancestors": {
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load": 6
+      },
+      "ranking_instructions": 1001955516,
+      "ranking_contexts": [
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load"
+      ]
+    },
+    {
+      "function": "_init_lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__8",
+      "file": ".lake/build/ir/LeanVmSecurity/Commit/Program.c",
+      "line": 339,
+      "instructions": null,
+      "calls": null,
+      "callees": [
+        "lp_LeanVmSecurity_LeanVmSecurity_Semantics_Opcode_code"
+      ],
+      "total": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 0,
+        "boxed_array": 0
+      },
+      "loops": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 0,
+        "boxed_array": 0
+      },
+      "sites": [],
+      "measured_ancestors": {
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load": 6
+      },
+      "ranking_instructions": 1001955516,
+      "ranking_contexts": [
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load"
+      ]
+    },
+    {
+      "function": "_init_lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__9",
+      "file": ".lake/build/ir/LeanVmSecurity/Commit/Program.c",
+      "line": 348,
+      "instructions": null,
+      "calls": null,
+      "callees": [],
+      "total": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 0,
+        "boxed_array": 0
+      },
+      "loops": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 0,
+        "boxed_array": 0
+      },
+      "sites": [],
+      "measured_ancestors": {
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load": 6
+      },
+      "ranking_instructions": 1001955516,
+      "ranking_contexts": [
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load"
+      ]
+    },
+    {
+      "function": "_init_lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__10",
+      "file": ".lake/build/ir/LeanVmSecurity/Commit/Program.c",
+      "line": 358,
+      "instructions": null,
+      "calls": null,
+      "callees": [],
+      "total": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 1,
+        "boxed_array": 0
+      },
+      "loops": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 0,
+        "boxed_array": 0
+      },
+      "sites": [
+        {
+          "api": "lean_nat_mod",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_64_ = lean_nat_mod(v___x_63_, v___x_62_);"
+        }
+      ],
+      "measured_ancestors": {
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load": 5
+      },
+      "ranking_instructions": 1001955516,
+      "ranking_contexts": [
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load"
+      ]
+    },
+    {
+      "function": "_init_lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__11",
+      "file": ".lake/build/ir/LeanVmSecurity/Commit/Program.c",
+      "line": 368,
+      "instructions": null,
+      "calls": null,
+      "callees": [],
+      "total": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 1,
+        "boxed_array": 0
+      },
+      "loops": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 0,
+        "boxed_array": 0
+      },
+      "sites": [
+        {
+          "api": "lean_nat_mod",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_67_ = lean_nat_mod(v___x_66_, v___x_65_);"
+        }
+      ],
+      "measured_ancestors": {
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load": 5
+      },
+      "ranking_instructions": 1001955516,
+      "ranking_contexts": [
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load"
+      ]
+    },
+    {
+      "function": "_init_lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__12",
+      "file": ".lake/build/ir/LeanVmSecurity/Commit/Program.c",
+      "line": 378,
+      "instructions": null,
+      "calls": null,
+      "callees": [],
+      "total": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 1,
+        "boxed_array": 0
+      },
+      "loops": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 0,
+        "boxed_array": 0
+      },
+      "sites": [
+        {
+          "api": "lean_nat_mod",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_70_ = lean_nat_mod(v___x_69_, v___x_68_);"
+        }
+      ],
+      "measured_ancestors": {
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load": 5
+      },
+      "ranking_instructions": 1001955516,
+      "ranking_contexts": [
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load"
+      ]
+    },
+    {
+      "function": "_init_lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__13",
+      "file": ".lake/build/ir/LeanVmSecurity/Commit/Program.c",
+      "line": 388,
+      "instructions": null,
+      "calls": null,
+      "callees": [],
+      "total": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 1,
+        "boxed_array": 0
+      },
+      "loops": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 0,
+        "boxed_array": 0
+      },
+      "sites": [
+        {
+          "api": "lean_nat_mod",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_73_ = lean_nat_mod(v___x_72_, v___x_71_);"
+        }
+      ],
+      "measured_ancestors": {
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load": 5
+      },
+      "ranking_instructions": 1001955516,
+      "ranking_contexts": [
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load"
+      ]
+    },
+    {
+      "function": "_init_lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__14",
+      "file": ".lake/build/ir/LeanVmSecurity/Commit/Program.c",
+      "line": 398,
+      "instructions": null,
+      "calls": null,
+      "callees": [
+        "lp_LeanVmSecurity_LeanVmSecurity_Semantics_Opcode_code"
+      ],
+      "total": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 0,
+        "boxed_array": 0
+      },
+      "loops": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 0,
+        "boxed_array": 0
+      },
+      "sites": [],
+      "measured_ancestors": {
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load": 6
+      },
+      "ranking_instructions": 1001955516,
+      "ranking_contexts": [
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load"
+      ]
+    },
+    {
+      "function": "lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord",
+      "file": ".lake/build/ir/LeanVmSecurity/Commit/Program.c",
+      "line": 407,
+      "instructions": null,
+      "calls": null,
+      "callees": [
+        "_init_lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__0",
+        "_init_lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__1",
+        "_init_lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__10",
+        "_init_lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__11",
+        "_init_lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__12",
+        "_init_lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__13",
+        "_init_lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__14",
+        "_init_lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__2",
+        "_init_lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__3",
+        "_init_lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__4",
+        "_init_lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__5",
+        "_init_lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__6",
+        "_init_lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__7",
+        "_init_lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__8",
+        "_init_lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__9",
+        "lp_LeanVmSecurity_LeanVmSecurity_Arithmetization_derefFlags",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__0",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__0_once",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__1",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__10",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__10_once",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__11",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__11_once",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__12",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__12_once",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__13",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__13_once",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__14",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__14_once",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__1_once",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__2",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__2_once",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__3",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__3_once",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__4",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__4_once",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__5",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__5_once",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__6",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__6_once",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__7",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__7_once",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__8",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__8_once",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__9",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__9_once"
+      ],
+      "total": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 4,
+        "nat": 33,
+        "boxed_array": 3
+      },
+      "loops": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 0,
+        "boxed_array": 0
+      },
+      "sites": [
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_185_ = lean_nat_dec_eq(v_coordinate_77_, v___x_184_);"
+        },
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_183_ = lean_nat_dec_eq(v_coordinate_77_, v___x_182_);"
+        },
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_181_ = lean_nat_dec_eq(v_coordinate_77_, v___x_180_);"
+        },
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_179_ = lean_nat_dec_eq(v_coordinate_77_, v___x_178_);"
+        },
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_177_ = lean_nat_dec_eq(v_coordinate_77_, v___x_176_);"
+        },
+        {
+          "api": "lean_apply_1",
+          "category": "apply",
+          "in_loop": false,
+          "statement": "v___x_191_ = lean_apply_1(v_om_159_, v___x_190_);"
+        },
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_175_ = lean_nat_dec_eq(v_coordinate_77_, v___x_174_);"
+        },
+        {
+          "api": "lean_apply_1",
+          "category": "apply",
+          "in_loop": false,
+          "statement": "v___x_193_ = lean_apply_1(v_om_159_, v___x_192_);"
+        },
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_173_ = lean_nat_dec_eq(v_coordinate_77_, v___x_172_);"
+        },
+        {
+          "api": "lean_apply_1",
+          "category": "apply",
+          "in_loop": false,
+          "statement": "v___x_195_ = lean_apply_1(v_om_159_, v___x_194_);"
+        },
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_171_ = lean_nat_dec_eq(v_coordinate_77_, v___x_170_);"
+        },
+        {
+          "api": "lean_apply_1",
+          "category": "apply",
+          "in_loop": false,
+          "statement": "v___x_197_ = lean_apply_1(v_om_159_, v___x_196_);"
+        },
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_169_ = lean_nat_dec_eq(v_coordinate_77_, v___x_168_);"
+        },
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_167_ = lean_nat_dec_eq(v_coordinate_77_, v___x_166_);"
+        },
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_156_ = lean_nat_dec_eq(v_coordinate_77_, v___x_155_);"
+        },
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_154_ = lean_nat_dec_eq(v_coordinate_77_, v___x_153_);"
+        },
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_152_ = lean_nat_dec_eq(v_coordinate_77_, v___x_151_);"
+        },
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_150_ = lean_nat_dec_eq(v_coordinate_77_, v___x_149_);"
+        },
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_139_ = lean_nat_dec_eq(v_coordinate_77_, v___x_138_);"
+        },
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_137_ = lean_nat_dec_eq(v_coordinate_77_, v___x_136_);"
+        },
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_135_ = lean_nat_dec_eq(v_coordinate_77_, v___x_134_);"
+        },
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_133_ = lean_nat_dec_eq(v_coordinate_77_, v___x_132_);"
+        },
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_131_ = lean_nat_dec_eq(v_coordinate_77_, v___x_130_);"
+        },
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_129_ = lean_nat_dec_eq(v_coordinate_77_, v___x_128_);"
+        },
+        {
+          "api": "lean_array_fget",
+          "category": "boxed_array",
+          "in_loop": false,
+          "statement": "v___x_118_ = lean_array_fget(v_k_105_, v___x_117_);"
+        },
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_115_ = lean_nat_dec_eq(v_coordinate_77_, v___x_114_);"
+        },
+        {
+          "api": "lean_array_fget",
+          "category": "boxed_array",
+          "in_loop": false,
+          "statement": "v___x_120_ = lean_array_fget(v_k_105_, v___x_119_);"
+        },
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_113_ = lean_nat_dec_eq(v_coordinate_77_, v___x_112_);"
+        },
+        {
+          "api": "lean_array_fget",
+          "category": "boxed_array",
+          "in_loop": false,
+          "statement": "v___x_122_ = lean_array_fget(v_k_105_, v___x_121_);"
+        },
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_111_ = lean_nat_dec_eq(v_coordinate_77_, v___x_110_);"
+        },
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_109_ = lean_nat_dec_eq(v_coordinate_77_, v___x_108_);"
+        },
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_107_ = lean_nat_dec_eq(v_coordinate_77_, v___x_106_);"
+        },
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_101_ = lean_nat_dec_eq(v_coordinate_77_, v___x_100_);"
+        },
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_99_ = lean_nat_dec_eq(v_coordinate_77_, v___x_98_);"
+        },
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_97_ = lean_nat_dec_eq(v_coordinate_77_, v___x_96_);"
+        },
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_95_ = lean_nat_dec_eq(v_coordinate_77_, v___x_94_);"
+        },
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_88_ = lean_nat_dec_eq(v_coordinate_77_, v___x_87_);"
+        },
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_86_ = lean_nat_dec_eq(v_coordinate_77_, v___x_85_);"
+        },
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_84_ = lean_nat_dec_eq(v_coordinate_77_, v___x_83_);"
+        },
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_82_ = lean_nat_dec_eq(v_coordinate_77_, v___x_81_);"
+        }
+      ],
+      "measured_ancestors": {
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load": 7
+      },
+      "ranking_instructions": 1001955516,
+      "ranking_contexts": [
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load"
+      ]
+    },
+    {
+      "function": "lp_LeanVmSecurity_LeanVmSecurity_Commit_programSlot",
+      "file": ".lake/build/ir/LeanVmSecurity/Commit/Program.c",
+      "line": 976,
+      "instructions": null,
+      "calls": null,
+      "callees": [
+        "_init_lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__0",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__0",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__0_once"
+      ],
+      "total": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 3,
+        "boxed_array": 0
+      },
+      "loops": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 0,
+        "boxed_array": 0
+      },
+      "sites": [
+        {
+          "api": "lean_nat_sub",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_210_ = lean_nat_sub(v_slot_203_, v___x_206_);"
+        },
+        {
+          "api": "lean_nat_dec_lt",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_209_ = lean_nat_dec_lt(v_slot_203_, v___x_208_);"
+        },
+        {
+          "api": "lean_nat_dec_le",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_207_ = lean_nat_dec_le(v___x_206_, v_slot_203_);"
+        }
+      ],
+      "measured_ancestors": {
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load": 6
+      },
+      "ranking_instructions": 1001955516,
+      "ranking_contexts": [
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load"
+      ]
+    },
+    {
+      "function": "_init_lp_LeanVmSecurity_LeanVmSecurity_Commit_programSlotWord___closed__0",
+      "file": ".lake/build/ir/LeanVmSecurity/Commit/Program.c",
+      "line": 1023,
+      "instructions": null,
+      "calls": null,
+      "callees": [
+        "_init_lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__0",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__0",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__0_once"
+      ],
+      "total": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 0,
+        "boxed_array": 0
+      },
+      "loops": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 0,
+        "boxed_array": 0
+      },
+      "sites": [],
+      "measured_ancestors": {
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load": 5
+      },
+      "ranking_instructions": 1001955516,
+      "ranking_contexts": [
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load"
+      ]
+    },
+    {
+      "function": "_init_lp_LeanVmSecurity_LeanVmSecurity_Commit_programSlotWord___closed__1",
+      "file": ".lake/build/ir/LeanVmSecurity/Commit/Program.c",
+      "line": 1032,
+      "instructions": null,
+      "calls": null,
+      "callees": [
+        "_init_lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__1",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__1",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__1_once"
+      ],
+      "total": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 0,
+        "boxed_array": 0
+      },
+      "loops": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 0,
+        "boxed_array": 0
+      },
+      "sites": [],
+      "measured_ancestors": {
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load": 5
+      },
+      "ranking_instructions": 1001955516,
+      "ranking_contexts": [
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load"
+      ]
+    },
+    {
+      "function": "_init_lp_LeanVmSecurity_LeanVmSecurity_Commit_programSlotWord___closed__2",
+      "file": ".lake/build/ir/LeanVmSecurity/Commit/Program.c",
+      "line": 1041,
+      "instructions": null,
+      "calls": null,
+      "callees": [
+        "_init_lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__2",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__2",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__2_once"
+      ],
+      "total": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 0,
+        "boxed_array": 0
+      },
+      "loops": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 0,
+        "boxed_array": 0
+      },
+      "sites": [],
+      "measured_ancestors": {
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load": 5
+      },
+      "ranking_instructions": 1001955516,
+      "ranking_contexts": [
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load"
+      ]
+    },
+    {
+      "function": "_init_lp_LeanVmSecurity_LeanVmSecurity_Commit_programSlotWord___closed__3",
+      "file": ".lake/build/ir/LeanVmSecurity/Commit/Program.c",
+      "line": 1050,
+      "instructions": null,
+      "calls": null,
+      "callees": [
+        "_init_lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__6",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__6",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__6_once"
+      ],
+      "total": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 0,
+        "boxed_array": 0
+      },
+      "loops": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 0,
+        "boxed_array": 0
+      },
+      "sites": [],
+      "measured_ancestors": {
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load": 5
+      },
+      "ranking_instructions": 1001955516,
+      "ranking_contexts": [
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load"
+      ]
+    },
+    {
+      "function": "_init_lp_LeanVmSecurity_LeanVmSecurity_Commit_programSlotWord___closed__4",
+      "file": ".lake/build/ir/LeanVmSecurity/Commit/Program.c",
+      "line": 1059,
+      "instructions": null,
+      "calls": null,
+      "callees": [
+        "_init_lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__7",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__7",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__7_once"
+      ],
+      "total": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 0,
+        "boxed_array": 0
+      },
+      "loops": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 0,
+        "boxed_array": 0
+      },
+      "sites": [],
+      "measured_ancestors": {
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load": 5
+      },
+      "ranking_instructions": 1001955516,
+      "ranking_contexts": [
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load"
+      ]
+    },
+    {
+      "function": "_init_lp_LeanVmSecurity_LeanVmSecurity_Commit_programSlotWord___closed__5",
+      "file": ".lake/build/ir/LeanVmSecurity/Commit/Program.c",
+      "line": 1068,
+      "instructions": null,
+      "calls": null,
+      "callees": [
+        "_init_lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__8",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__8",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__8_once"
+      ],
+      "total": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 0,
+        "boxed_array": 0
+      },
+      "loops": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 0,
+        "boxed_array": 0
+      },
+      "sites": [],
+      "measured_ancestors": {
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load": 5
+      },
+      "ranking_instructions": 1001955516,
+      "ranking_contexts": [
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load"
+      ]
+    },
+    {
+      "function": "_init_lp_LeanVmSecurity_LeanVmSecurity_Commit_programSlotWord___closed__6",
+      "file": ".lake/build/ir/LeanVmSecurity/Commit/Program.c",
+      "line": 1077,
+      "instructions": null,
+      "calls": null,
+      "callees": [
+        "_init_lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__9",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__9",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__9_once"
+      ],
+      "total": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 0,
+        "boxed_array": 0
+      },
+      "loops": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 0,
+        "boxed_array": 0
+      },
+      "sites": [],
+      "measured_ancestors": {
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load": 5
+      },
+      "ranking_instructions": 1001955516,
+      "ranking_contexts": [
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load"
+      ]
+    },
+    {
+      "function": "_init_lp_LeanVmSecurity_LeanVmSecurity_Commit_programSlotWord___closed__7",
+      "file": ".lake/build/ir/LeanVmSecurity/Commit/Program.c",
+      "line": 1086,
+      "instructions": null,
+      "calls": null,
+      "callees": [
+        "_init_lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__14",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__14",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__14_once"
+      ],
+      "total": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 0,
+        "boxed_array": 0
+      },
+      "loops": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 0,
+        "boxed_array": 0
+      },
+      "sites": [],
+      "measured_ancestors": {
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load": 5
+      },
+      "ranking_instructions": 1001955516,
+      "ranking_contexts": [
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load"
+      ]
+    },
+    {
+      "function": "lp_LeanVmSecurity_LeanVmSecurity_Commit_programSlotWord",
+      "file": ".lake/build/ir/LeanVmSecurity/Commit/Program.c",
+      "line": 1095,
+      "instructions": null,
+      "calls": null,
+      "callees": [
+        "_init_lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__10",
+        "_init_lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__11",
+        "_init_lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__12",
+        "_init_lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__13",
+        "_init_lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__3",
+        "_init_lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__4",
+        "_init_lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__5",
+        "_init_lp_LeanVmSecurity_LeanVmSecurity_Commit_programSlotWord___closed__0",
+        "_init_lp_LeanVmSecurity_LeanVmSecurity_Commit_programSlotWord___closed__1",
+        "_init_lp_LeanVmSecurity_LeanVmSecurity_Commit_programSlotWord___closed__2",
+        "_init_lp_LeanVmSecurity_LeanVmSecurity_Commit_programSlotWord___closed__3",
+        "_init_lp_LeanVmSecurity_LeanVmSecurity_Commit_programSlotWord___closed__4",
+        "_init_lp_LeanVmSecurity_LeanVmSecurity_Commit_programSlotWord___closed__5",
+        "_init_lp_LeanVmSecurity_LeanVmSecurity_Commit_programSlotWord___closed__6",
+        "_init_lp_LeanVmSecurity_LeanVmSecurity_Commit_programSlotWord___closed__7",
+        "lp_LeanVmSecurity_LeanVmSecurity_Arithmetization_derefFlags",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__10",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__10_once",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__11",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__11_once",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__12",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__12_once",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__13",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__13_once",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__3",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__3_once",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__4",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__4_once",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__5",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_entryWord___closed__5_once",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_programSlotWord___closed__0",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_programSlotWord___closed__0_once",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_programSlotWord___closed__1",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_programSlotWord___closed__1_once",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_programSlotWord___closed__2",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_programSlotWord___closed__2_once",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_programSlotWord___closed__3",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_programSlotWord___closed__3_once",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_programSlotWord___closed__4",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_programSlotWord___closed__4_once",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_programSlotWord___closed__5",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_programSlotWord___closed__5_once",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_programSlotWord___closed__6",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_programSlotWord___closed__6_once",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_programSlotWord___closed__7",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_programSlotWord___closed__7_once"
+      ],
+      "total": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 4,
+        "nat": 34,
+        "boxed_array": 3
+      },
+      "loops": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 0,
+        "boxed_array": 0
+      },
+      "sites": [
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_360_ = lean_nat_dec_eq(v_slot_232_, v___x_359_);"
+        },
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_358_ = lean_nat_dec_eq(v_slot_232_, v___x_357_);"
+        },
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_356_ = lean_nat_dec_eq(v_slot_232_, v___x_355_);"
+        },
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_354_ = lean_nat_dec_eq(v_slot_232_, v___x_353_);"
+        },
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_352_ = lean_nat_dec_eq(v_slot_232_, v___x_351_);"
+        },
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_350_ = lean_nat_dec_eq(v_slot_232_, v___x_349_);"
+        },
+        {
+          "api": "lean_apply_1",
+          "category": "apply",
+          "in_loop": false,
+          "statement": "v___x_371_ = lean_apply_1(v_om_332_, v___x_370_);"
+        },
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_348_ = lean_nat_dec_eq(v_slot_232_, v___x_347_);"
+        },
+        {
+          "api": "lean_apply_1",
+          "category": "apply",
+          "in_loop": false,
+          "statement": "v___x_374_ = lean_apply_1(v_om_332_, v___x_373_);"
+        },
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_346_ = lean_nat_dec_eq(v_slot_232_, v___x_345_);"
+        },
+        {
+          "api": "lean_apply_1",
+          "category": "apply",
+          "in_loop": false,
+          "statement": "v___x_377_ = lean_apply_1(v_om_332_, v___x_376_);"
+        },
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_344_ = lean_nat_dec_eq(v_slot_232_, v___x_343_);"
+        },
+        {
+          "api": "lean_apply_1",
+          "category": "apply",
+          "in_loop": false,
+          "statement": "v___x_380_ = lean_apply_1(v_om_332_, v___x_379_);"
+        },
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_342_ = lean_nat_dec_eq(v_slot_232_, v___x_341_);"
+        },
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_340_ = lean_nat_dec_eq(v_slot_232_, v___x_339_);"
+        },
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_326_ = lean_nat_dec_eq(v_slot_232_, v___x_325_);"
+        },
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_324_ = lean_nat_dec_eq(v_slot_232_, v___x_323_);"
+        },
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_322_ = lean_nat_dec_eq(v_slot_232_, v___x_321_);"
+        },
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_320_ = lean_nat_dec_eq(v_slot_232_, v___x_319_);"
+        },
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_304_ = lean_nat_dec_eq(v_slot_232_, v___x_303_);"
+        },
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_302_ = lean_nat_dec_eq(v_slot_232_, v___x_301_);"
+        },
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_300_ = lean_nat_dec_eq(v_slot_232_, v___x_299_);"
+        },
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_298_ = lean_nat_dec_eq(v_slot_232_, v___x_297_);"
+        },
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_296_ = lean_nat_dec_eq(v_slot_232_, v___x_295_);"
+        },
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_294_ = lean_nat_dec_eq(v_slot_232_, v___x_293_);"
+        },
+        {
+          "api": "lean_array_fget_borrowed",
+          "category": "boxed_array",
+          "in_loop": false,
+          "statement": "v___x_279_ = lean_array_fget_borrowed(v_k_266_, v___x_278_);"
+        },
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_276_ = lean_nat_dec_eq(v_slot_232_, v___x_275_);"
+        },
+        {
+          "api": "lean_array_fget_borrowed",
+          "category": "boxed_array",
+          "in_loop": false,
+          "statement": "v___x_282_ = lean_array_fget_borrowed(v_k_266_, v___x_281_);"
+        },
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_274_ = lean_nat_dec_eq(v_slot_232_, v___x_273_);"
+        },
+        {
+          "api": "lean_array_fget_borrowed",
+          "category": "boxed_array",
+          "in_loop": false,
+          "statement": "v___x_285_ = lean_array_fget_borrowed(v_k_266_, v___x_284_);"
+        },
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_272_ = lean_nat_dec_eq(v_slot_232_, v___x_271_);"
+        },
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_270_ = lean_nat_dec_eq(v_slot_232_, v___x_269_);"
+        },
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_268_ = lean_nat_dec_eq(v_slot_232_, v___x_267_);"
+        },
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_259_ = lean_nat_dec_eq(v_slot_232_, v___x_258_);"
+        },
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_257_ = lean_nat_dec_eq(v_slot_232_, v___x_256_);"
+        },
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_255_ = lean_nat_dec_eq(v_slot_232_, v___x_254_);"
+        },
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_253_ = lean_nat_dec_eq(v_slot_232_, v___x_252_);"
+        },
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_243_ = lean_nat_dec_eq(v_slot_232_, v___x_242_);"
+        },
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_241_ = lean_nat_dec_eq(v_slot_232_, v___x_240_);"
+        },
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_239_ = lean_nat_dec_eq(v_slot_232_, v___x_238_);"
+        },
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_237_ = lean_nat_dec_eq(v_slot_232_, v___x_236_);"
+        }
+      ],
+      "measured_ancestors": {
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load": 4
+      },
+      "ranking_instructions": 1001955516,
+      "ranking_contexts": [
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load"
+      ]
+    },
+    {
+      "function": "lp_LeanVmSecurity_LeanVmSecurity_Commit_programBytesStream",
+      "file": ".lake/build/ir/LeanVmSecurity/Commit/Program.c",
+      "line": 1761,
+      "instructions": null,
+      "calls": null,
+      "callees": [
+        "lp_LeanVmSecurity_Fin_foldl_loop___at___00LeanVmSecurity_Commit_programBytesStream_spec__1"
+      ],
+      "total": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 0,
+        "boxed_array": 0
+      },
+      "loops": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 0,
+        "boxed_array": 0
+      },
+      "sites": [],
+      "measured_ancestors": {
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load": 4
+      },
+      "ranking_instructions": 1001955516,
+      "ranking_contexts": [
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load"
+      ]
+    },
+    {
+      "function": "lp_LeanVmSecurity_LeanVmSecurity_Commit_programHalf___redArg",
+      "file": ".lake/build/ir/LeanVmSecurity/Commit/Program.c",
+      "line": 1772,
+      "instructions": null,
+      "calls": null,
+      "callees": [
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_programSlot"
+      ],
+      "total": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 1,
+        "nat": 6,
+        "boxed_array": 0
+      },
+      "loops": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 0,
+        "boxed_array": 0
+      },
+      "sites": [
+        {
+          "api": "lean_nat_dec_eq",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_483_ = lean_nat_dec_eq(v___x_481_, v___x_482_);"
+        },
+        {
+          "api": "lean_nat_mod",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_481_ = lean_nat_mod(v_i_470_, v___x_471_);"
+        },
+        {
+          "api": "lean_nat_mod",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_478_ = lean_nat_mod(v___x_477_, v___x_476_);"
+        },
+        {
+          "api": "lean_nat_div",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_477_ = lean_nat_div(v___x_473_, v_n_468_);"
+        },
+        {
+          "api": "lean_apply_1",
+          "category": "apply",
+          "in_loop": false,
+          "statement": "v___x_475_ = lean_apply_1(v_code_469_, v___x_474_);"
+        },
+        {
+          "api": "lean_nat_mod",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_474_ = lean_nat_mod(v___x_473_, v_n_468_);"
+        },
+        {
+          "api": "lean_nat_shiftr",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_473_ = lean_nat_shiftr(v_i_470_, v___x_472_);"
+        }
+      ],
+      "measured_ancestors": {
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load": 5
+      },
+      "ranking_instructions": 1001955516,
+      "ranking_contexts": [
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load"
+      ]
+    },
+    {
+      "function": "lp_LeanVmSecurity_CompPoly_PackedRepr_replicate___at___00LeanVmSecurity_Commit_programBytesPacked_spec__0",
+      "file": ".lake/build/ir/LeanVmSecurity/Commit/Program.c",
+      "line": 1905,
+      "instructions": null,
+      "calls": null,
+      "callees": [
+        "lp_CompPoly_CompPoly_PackedRepr_replicateGo",
+        "lp_CompPoly_CompPoly_PackedRepr_wordBytes"
+      ],
+      "total": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 1,
+        "boxed_array": 0
+      },
+      "loops": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 0,
+        "boxed_array": 0
+      },
+      "sites": [
+        {
+          "api": "lean_nat_mul",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_541_ = lean_nat_mul(v___x_540_, v_n_536_);"
+        }
+      ],
+      "measured_ancestors": {
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load": 2
+      },
+      "ranking_instructions": 1001955516,
+      "ranking_contexts": [
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load"
+      ]
+    },
+    {
+      "function": "_init_lp_LeanVmSecurity_LeanVmSecurity_Commit_programBytesPacked___closed__0",
+      "file": ".lake/build/ir/LeanVmSecurity/Commit/Program.c",
+      "line": 1971,
+      "instructions": null,
+      "calls": null,
+      "callees": [],
+      "total": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 1,
+        "boxed_array": 0
+      },
+      "loops": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 0,
+        "boxed_array": 0
+      },
+      "sites": [
+        {
+          "api": "lean_nat_pow",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_570_ = lean_nat_pow(v___x_569_, v___x_568_);"
+        }
+      ],
+      "measured_ancestors": {
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load": 2
+      },
+      "ranking_instructions": 1001955516,
+      "ranking_contexts": [
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load"
+      ]
+    },
+    {
+      "function": "lp_LeanVmSecurity_LeanVmSecurity_Commit_programBytesPacked",
+      "file": ".lake/build/ir/LeanVmSecurity/Commit/Program.c",
+      "line": 1981,
+      "instructions": null,
+      "calls": null,
+      "callees": [
+        "_init_lp_LeanVmSecurity_LeanVmSecurity_Commit_programBytesPacked___closed__0",
+        "lp_LeanVmSecurity_CompPoly_PackedRepr_replicate___at___00LeanVmSecurity_Commit_programBytesPacked_spec__0",
+        "lp_LeanVmSecurity_Fin_foldl_loop___at___00LeanVmSecurity_Commit_programBytesPacked_spec__1",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_programBytesPacked___closed__0",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_programBytesPacked___closed__0_once",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_programBytesStream"
+      ],
+      "total": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 5,
+        "boxed_array": 0
+      },
+      "loops": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 0,
+        "boxed_array": 0
+      },
+      "sites": [
+        {
+          "api": "lean_nat_dec_lt",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_582_ = lean_nat_dec_lt(v___x_580_, v___x_581_);"
+        },
+        {
+          "api": "lean_nat_mul",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_580_ = lean_nat_mul(v___x_579_, v_count_578_);"
+        },
+        {
+          "api": "lean_nat_mul",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v_count_578_ = lean_nat_mul(v___x_574_, v___x_577_);"
+        },
+        {
+          "api": "lean_nat_mul",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_577_ = lean_nat_mul(v___x_576_, v___x_575_);"
+        },
+        {
+          "api": "lean_nat_pow",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_576_ = lean_nat_pow(v___x_575_, v_logSize_572_);"
+        }
+      ],
+      "measured_ancestors": {
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load": 3
+      },
+      "ranking_instructions": 1001955516,
+      "ranking_contexts": [
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load"
+      ]
+    },
+    {
+      "function": "_init_lp_LeanVmSecurity_Fin_foldl_loop___at___00LeanVmSecurity_Commit_programBytesDirect_spec__0___closed__0",
+      "file": ".lake/build/ir/LeanVmSecurity/Commit/Program.c",
+      "line": 2022,
+      "instructions": null,
+      "calls": null,
+      "callees": [],
+      "total": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 1,
+        "boxed_array": 0
+      },
+      "loops": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 0,
+        "boxed_array": 0
+      },
+      "sites": [
+        {
+          "api": "lean_nat_mod",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_590_ = lean_nat_mod(v___x_589_, v___x_588_);"
+        }
+      ],
+      "measured_ancestors": {
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load": 5
+      },
+      "ranking_instructions": 1001955516,
+      "ranking_contexts": [
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load"
+      ]
+    },
+    {
+      "function": "_init_lp_LeanVmSecurity_Fin_foldl_loop___at___00LeanVmSecurity_Commit_programBytesDirect_spec__0___closed__1",
+      "file": ".lake/build/ir/LeanVmSecurity/Commit/Program.c",
+      "line": 2032,
+      "instructions": null,
+      "calls": null,
+      "callees": [],
+      "total": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 1,
+        "boxed_array": 0
+      },
+      "loops": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 0,
+        "boxed_array": 0
+      },
+      "sites": [
+        {
+          "api": "lean_nat_mod",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_593_ = lean_nat_mod(v___x_592_, v___x_591_);"
+        }
+      ],
+      "measured_ancestors": {
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load": 5
+      },
+      "ranking_instructions": 1001955516,
+      "ranking_contexts": [
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load"
+      ]
+    },
+    {
+      "function": "lp_LeanVmSecurity_LeanVmSecurity_Commit_programBytesDirect",
+      "file": ".lake/build/ir/LeanVmSecurity/Commit/Program.c",
+      "line": 2149,
+      "instructions": null,
+      "calls": null,
+      "callees": [
+        "_init_lp_LeanVmSecurity_LeanVmSecurity_Commit_programBytesPacked___closed__0",
+        "lp_LeanVmSecurity_CompPoly_PackedRepr_replicate___at___00LeanVmSecurity_Commit_programBytesPacked_spec__0",
+        "lp_LeanVmSecurity_Fin_foldl_loop___at___00LeanVmSecurity_Commit_programBytesDirect_spec__1",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_programBytesPacked",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_programBytesPacked___closed__0",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_programBytesPacked___closed__0_once"
+      ],
+      "total": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 5,
+        "boxed_array": 0
+      },
+      "loops": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 0,
+        "boxed_array": 0
+      },
+      "sites": [
+        {
+          "api": "lean_nat_dec_lt",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_662_ = lean_nat_dec_lt(v___x_660_, v___x_661_);"
+        },
+        {
+          "api": "lean_nat_mul",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_660_ = lean_nat_mul(v___x_659_, v_count_658_);"
+        },
+        {
+          "api": "lean_nat_mul",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v_count_658_ = lean_nat_mul(v___x_656_, v___x_657_);"
+        },
+        {
+          "api": "lean_nat_mul",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_657_ = lean_nat_mul(v_n_655_, v___x_654_);"
+        },
+        {
+          "api": "lean_nat_pow",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v_n_655_ = lean_nat_pow(v___x_654_, v_logSize_653_);"
+        }
+      ],
+      "measured_ancestors": {
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load": 2
+      },
+      "ranking_instructions": 1001955516,
+      "ranking_contexts": [
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load"
+      ]
+    },
+    {
+      "function": "lp_LeanVmSecurity_LeanVmSecurity_Commit_programBytesNative",
+      "file": ".lake/build/ir/LeanVmSecurity/Commit/Program.c",
+      "line": 2282,
+      "instructions": null,
+      "calls": null,
+      "callees": [
+        "_init_lp_LeanVmSecurity_LeanVmSecurity_Commit_programBytesPacked___closed__0",
+        "lp_LeanVmSecurity_CompPoly_PackedRepr_replicate___at___00LeanVmSecurity_Commit_programBytesPacked_spec__0",
+        "lp_LeanVmSecurity_Fin_foldl_loop___at___00LeanVmSecurity_Commit_programBytesNative_spec__1",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_programBytesDirect",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_programBytesPacked___closed__0",
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_programBytesPacked___closed__0_once"
+      ],
+      "total": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 5,
+        "boxed_array": 0
+      },
+      "loops": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 0,
+        "boxed_array": 0
+      },
+      "sites": [
+        {
+          "api": "lean_nat_dec_lt",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_735_ = lean_nat_dec_lt(v___x_733_, v___x_734_);"
+        },
+        {
+          "api": "lean_nat_mul",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_733_ = lean_nat_mul(v___x_732_, v_count_731_);"
+        },
+        {
+          "api": "lean_nat_mul",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v_count_731_ = lean_nat_mul(v___x_729_, v___x_730_);"
+        },
+        {
+          "api": "lean_nat_mul",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v___x_730_ = lean_nat_mul(v_n_728_, v___x_727_);"
+        },
+        {
+          "api": "lean_nat_pow",
+          "category": "nat",
+          "in_loop": false,
+          "statement": "v_n_728_ = lean_nat_pow(v___x_727_, v_logSize_725_);"
+        }
+      ],
+      "measured_ancestors": {
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load": 1
+      },
+      "ranking_instructions": 1001955516,
+      "ranking_contexts": [
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load"
+      ]
+    },
+    {
+      "function": "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load",
+      "file": ".lake/build/ir/LeanVmSecurity/Commit/Program.c",
+      "line": 2724,
+      "instructions": 1001955516,
+      "calls": 1,
+      "callees": [
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_programBytesNative"
+      ],
+      "total": {
+        "box_uint64": 0,
+        "alloc_ctor": 1,
+        "apply": 0,
+        "nat": 0,
+        "boxed_array": 0
+      },
+      "loops": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 0,
+        "boxed_array": 0
+      },
+      "sites": [
+        {
+          "api": "lean_alloc_ctor",
+          "category": "alloc_ctor",
+          "in_loop": false,
+          "statement": "v___x_903_ = lean_alloc_ctor(0, 2, 0);"
+        }
+      ],
+      "measured_ancestors": {
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load": 0
+      },
+      "reachable_loop_sites": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 2,
+        "nat": 20,
+        "boxed_array": 1
+      },
+      "ranking_instructions": 1001955516,
+      "ranking_contexts": [
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load"
+      ]
+    }
+  ]
+}
