@@ -29,6 +29,7 @@ lean_lib LeanVmSecurity where
 lean_lib LeanVmSecurityTests where
   srcDir := "tests"
   requiresModuleSystem := true
+  dynlibs := #[{ key := .facet (.module `CompPoly.Data.ByteArray.Pack) `dynlib }]
 
 lean_exe LeanVmExtraction where
   srcDir := "tests"
