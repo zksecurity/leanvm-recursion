@@ -1,0 +1,1836 @@
+{
+  "metadata": {
+    "recorded_at": "2026-11-09T02:54:23.114984+00:00",
+    "revision": "7dec497819889ba7debaf069b22a7062083c1b2e",
+    "manifest": {
+      "version": "1.3.0",
+      "packagesDir": ".lake/packages",
+      "packages": [
+        {
+          "url": "https://github.com/leanprover-community/mathlib4",
+          "type": "git",
+          "subDir": null,
+          "scope": "",
+          "rev": "56a005855ea17e0b0958f73ec801ae140b0a1679",
+          "name": "mathlib",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "v4.35.0",
+          "inherited": false,
+          "configFile": "lakefile.lean"
+        },
+        {
+          "url": "https://github.com/Verified-zkEVM/clean.git",
+          "type": "git",
+          "subDir": null,
+          "scope": "",
+          "rev": "2ca265f5c402d71911e4a2c865ea29c8e03fbef2",
+          "name": "Clean",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "2ca265f5c402d71911e4a2c865ea29c8e03fbef2",
+          "inherited": false,
+          "configFile": "lakefile.lean"
+        },
+        {
+          "url": "https://github.com/mitschabaude-bot/CompPoly.git",
+          "type": "git",
+          "subDir": null,
+          "scope": "",
+          "rev": "08a61676ebfa2eaea20538d841275bbaef82bc1f",
+          "name": "CompPoly",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "08a61676ebfa2eaea20538d841275bbaef82bc1f",
+          "inherited": false,
+          "configFile": "lakefile.lean"
+        },
+        {
+          "url": "https://github.com/mitschabaude-bot/VCVio.git",
+          "type": "git",
+          "subDir": null,
+          "scope": "",
+          "rev": "b15b5fb1f627daf1bf913c0ba30b6dc5c92128b5",
+          "name": "VCVio",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "b15b5fb1f627daf1bf913c0ba30b6dc5c92128b5",
+          "inherited": false,
+          "configFile": "lakefile.lean"
+        },
+        {
+          "url": "https://github.com/mitschabaude-bot/ArkLib.git",
+          "type": "git",
+          "subDir": null,
+          "scope": "",
+          "rev": "ba43933c0a8a6028180afda19f4b883802f70093",
+          "name": "Arklib",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "ba43933c0a8a6028180afda19f4b883802f70093",
+          "inherited": false,
+          "configFile": "lakefile.toml"
+        },
+        {
+          "url": "https://github.com/zksecurity/CompStark.git",
+          "type": "git",
+          "subDir": null,
+          "scope": "",
+          "rev": "c4a74e05a5c7bcf82ff8e8880e99966dd0616acd",
+          "name": "CompStark",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "c4a74e05a5c7bcf82ff8e8880e99966dd0616acd",
+          "inherited": false,
+          "configFile": "lakefile.lean"
+        },
+        {
+          "url": "https://github.com/leanprover-community/plausible",
+          "type": "git",
+          "subDir": null,
+          "scope": "leanprover-community",
+          "rev": "dfa4f38190d07c37e315953e08b90fe2d95b3c24",
+          "name": "plausible",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "main",
+          "inherited": true,
+          "configFile": "lakefile.toml"
+        },
+        {
+          "url": "https://github.com/leanprover-community/LeanSearchClient",
+          "type": "git",
+          "subDir": null,
+          "scope": "leanprover-community",
+          "rev": "d6b4c7be5be75ec4917c873ac50c756dc1436372",
+          "name": "LeanSearchClient",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "main",
+          "inherited": true,
+          "configFile": "lakefile.toml"
+        },
+        {
+          "url": "https://github.com/leanprover-community/import-graph",
+          "type": "git",
+          "subDir": null,
+          "scope": "leanprover-community",
+          "rev": "a41f0e9a4dea23188ea9cc1c41ac9f8bbafe0b93",
+          "name": "importGraph",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "main",
+          "inherited": true,
+          "configFile": "lakefile.toml"
+        },
+        {
+          "url": "https://github.com/leanprover-community/ProofWidgets4",
+          "type": "git",
+          "subDir": null,
+          "scope": "leanprover-community",
+          "rev": "df72b022e558978a1c50264cfc4d7fec86fa8e04",
+          "name": "proofwidgets",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "main",
+          "inherited": true,
+          "configFile": "lakefile.lean"
+        },
+        {
+          "url": "https://github.com/leanprover-community/aesop",
+          "type": "git",
+          "subDir": null,
+          "scope": "leanprover-community",
+          "rev": "4a174c490d8707121c4a9290800489f105d85e07",
+          "name": "aesop",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "master",
+          "inherited": true,
+          "configFile": "lakefile.toml"
+        },
+        {
+          "url": "https://github.com/leanprover-community/quote4",
+          "type": "git",
+          "subDir": null,
+          "scope": "leanprover-community",
+          "rev": "dce0ad79c486cb1fb504af04f953c3466b0c6db8",
+          "name": "Qq",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "master",
+          "inherited": true,
+          "configFile": "lakefile.toml"
+        },
+        {
+          "url": "https://github.com/leanprover-community/batteries",
+          "type": "git",
+          "subDir": null,
+          "scope": "leanprover-community",
+          "rev": "66e469188fe07963e5cf666c7d4433f45b8131c5",
+          "name": "batteries",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "main",
+          "inherited": true,
+          "configFile": "lakefile.toml"
+        },
+        {
+          "url": "https://github.com/lean-crypto-foundations/QuantumFoundations",
+          "type": "git",
+          "subDir": null,
+          "scope": "",
+          "rev": "901aaab7967ceecd2240d0b38bbde7cf3e2c14ac",
+          "name": "QuantumFoundations",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "901aaab7967ceecd2240d0b38bbde7cf3e2c14ac",
+          "inherited": true,
+          "configFile": "lakefile.toml"
+        },
+        {
+          "url": "https://github.com/Verified-zkEVM/PolyFun",
+          "type": "git",
+          "subDir": null,
+          "scope": "",
+          "rev": "4181c82238142d9b73403fbf4c4b13e1a801e400",
+          "name": "PolyFun",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "4181c82238142d9b73403fbf4c4b13e1a801e400",
+          "inherited": true,
+          "configFile": "lakefile.toml"
+        },
+        {
+          "url": "https://github.com/PatrickMassot/checkdecls.git",
+          "type": "git",
+          "subDir": null,
+          "scope": "",
+          "rev": "3d425859e73fcfbef85b9638c2a91708ef4a22d4",
+          "name": "checkdecls",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "lean4.18.0",
+          "inherited": true,
+          "configFile": "lakefile.lean"
+        },
+        {
+          "url": "https://github.com/leanprover/doc-gen4",
+          "type": "git",
+          "subDir": null,
+          "scope": "",
+          "rev": "0e1ffe2e4ba5ecfdfaf15c65b8d3805dbb7134ae",
+          "name": "\u00abdoc-gen4\u00bb",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "v4.35.0",
+          "inherited": true,
+          "configFile": "lakefile.lean"
+        },
+        {
+          "url": "https://github.com/leanprover/lean4-cli",
+          "type": "git",
+          "subDir": null,
+          "scope": "leanprover",
+          "rev": "c24fe6078c630e89b489bffe59b3e20ac30d12c8",
+          "name": "Cli",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "v4.35.0",
+          "inherited": true,
+          "configFile": "lakefile.toml"
+        },
+        {
+          "url": "https://github.com/leanprover/cslib",
+          "type": "git",
+          "subDir": null,
+          "scope": "leanprover",
+          "rev": "5b56df99362532c46e1175381fbbdd755bd56030",
+          "name": "cslib",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "v4.35.0",
+          "inherited": true,
+          "configFile": "lakefile.toml"
+        },
+        {
+          "url": "https://github.com/leanprover/leansqlite",
+          "type": "git",
+          "subDir": null,
+          "scope": "",
+          "rev": "4ed2f27ecf81792abc8ff848670ac4356d0c4794",
+          "name": "leansqlite",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "main",
+          "inherited": true,
+          "configFile": "lakefile.lean"
+        },
+        {
+          "url": "https://github.com/fgdorais/lean4-unicode-basic",
+          "type": "git",
+          "subDir": null,
+          "scope": "",
+          "rev": "6e48acac3a91665fcdc4a20d50b7ce6b7b41711f",
+          "name": "UnicodeBasic",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "main",
+          "inherited": true,
+          "configFile": "lakefile.lean"
+        },
+        {
+          "url": "https://github.com/dupuisf/BibtexQuery",
+          "type": "git",
+          "subDir": null,
+          "scope": "",
+          "rev": "876b844aa52183cbcc0d82fdd4d1fc349f0dac34",
+          "name": "BibtexQuery",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "master",
+          "inherited": true,
+          "configFile": "lakefile.toml"
+        },
+        {
+          "url": "https://github.com/acmepjz/md4lean",
+          "type": "git",
+          "subDir": null,
+          "scope": "",
+          "rev": "31907cc18f48a95384f99cee5582c00fb39e0f67",
+          "name": "MD4Lean",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "main",
+          "inherited": true,
+          "configFile": "lakefile.lean"
+        }
+      ],
+      "name": "LeanVmSecurity",
+      "lakeDir": ".lake",
+      "fixedToolchain": false
+    },
+    "rust_revision": "9d8bce818aa7c7e18e67026e522a9b1539d0a57d",
+    "rust_flags": "-C target-cpu=native",
+    "single_cpu": 5,
+    "parallel_cpus": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "thread_counts": [
+      1,
+      2,
+      4,
+      8
+    ],
+    "rounds": 1,
+    "phase_columns": [
+      "instructions:u",
+      "cycles:u",
+      "boundary_elapsed_ns"
+    ],
+    "phase_accounting": "inclusive outermost interval per label; extension commitments summed",
+    "binaries": {
+      "lean": "672de7bc10ba46627a3d1fa2cd329d2b3365c97327581821aec048741d8f5128",
+      "rust": "afa442b1f7a66e24ae6df826e7f58b183958612671eedb7aec0389991ac707df"
+    },
+    "sources": {
+      "lake-manifest.json": "b381f021a7776f7fa8ff213c2a21442cf542235402bf58b8cd5f96e73d722302",
+      "bench/ProverStages.lean": "273870fc6db34df979087b811926664cb887f67aad8f9dfa1fd997244120b951",
+      "LeanVmSecurity/Prover/Commitment.lean": "cb3eb635c7dd89f7dcbb37d75129a4e8791d1caf66a3816c101ab28599f8f75f",
+      "tests/LeanVmSecurityTests/ProverStages.lean": "50f4140ac42c2957ebd4d5fefdff5aa21190bc547a7b8bae31bc8d0e2c8e0d49",
+      "tests/rust/prover-profile.rs": "da4355db940b8b446c301bca15601751d89e970b794921ab3cd3c91d7f1731c8"
+    },
+    "planned_rounds": 3,
+    "collection_decision": "One complete configuration pass retained; loaded-host elapsed measurements are diagnostic. Three repetitions remain in each instruction gate baseline."
+  },
+  "runs": [
+    {
+      "repetition": 0,
+      "threads": 1,
+      "engine": "lean",
+      "fixture": "set",
+      "phases": {
+        "initial-commit": [
+          692647324,
+          427284803,
+          13633776112
+        ],
+        "bus": [
+          785204994,
+          403894186,
+          3991457781
+        ],
+        "tables": [
+          40770944,
+          21363503,
+          22865399
+        ],
+        "keccak": [
+          2552246018,
+          2222764091,
+          21182435288
+        ],
+        "ring": [
+          2467595,
+          1845144,
+          543544
+        ],
+        "basis": [
+          1212606155,
+          625887537,
+          7487978188
+        ],
+        "lanes": [
+          296394165,
+          229933655,
+          59848453
+        ],
+        "commit": [
+          396874585,
+          206359149,
+          558133282
+        ],
+        "ood": [
+          11926677,
+          9391063,
+          286627920
+        ],
+        "grind": [
+          2637012465,
+          1338783459,
+          16270314717
+        ],
+        "open": [
+          26989961,
+          16882141,
+          748651757
+        ],
+        "induce": [
+          338283156,
+          157924563,
+          5407331592
+        ],
+        "introduce": [
+          31047463,
+          26147846,
+          883172800
+        ],
+        "folds": [
+          19952548,
+          20947701,
+          1369520895
+        ],
+        "final": [
+          3809858,
+          3143644,
+          72127813
+        ],
+        "pcs": [
+          5011796450,
+          2671178305,
+          37013724320
+        ]
+      },
+      "output": "set: factored Basis and all six lane rounds match dense production; terms=333 shared_point_windows=87\nset: native proof accepted by certified byte verifier\nset: complete proof bytes identical to Rust (203128 bytes)\nset: native witness \u2192 commitment \u2192 bus \u2192 tables \u2192 Keccak GKR \u2192 PCS match Rust; commit_ns=13594086388 downstream_ns=90869997906\nphase=all phase_ns=0\n",
+      "load_before": [
+        109.48388671875,
+        122.69580078125,
+        121.05126953125
+      ],
+      "load_after": [
+        85.4931640625,
+        106.9208984375,
+        115.3505859375
+      ]
+    },
+    {
+      "repetition": 0,
+      "threads": 1,
+      "engine": "rust",
+      "fixture": "set",
+      "phases": {
+        "initial-commit": [
+          155398681,
+          75970078,
+          25472659
+        ],
+        "bus": [
+          80959589,
+          47067631,
+          27449713
+        ],
+        "tables": [
+          5477610,
+          3868843,
+          1164809
+        ],
+        "keccak": [
+          217707609,
+          131363170,
+          34634546
+        ],
+        "ring": [
+          849241,
+          10946424,
+          2950931
+        ],
+        "basis": [
+          88818790,
+          67350903,
+          114636128
+        ],
+        "lanes": [
+          12510764,
+          9800684,
+          83032025
+        ],
+        "commit": [
+          101020195,
+          49031084,
+          16429381
+        ],
+        "open": [
+          50611859,
+          26929468,
+          15117542
+        ],
+        "induce": [
+          5354389,
+          3443897,
+          1010737
+        ],
+        "introduce": [
+          1087425,
+          736356,
+          316982
+        ],
+        "folds": [
+          1139110,
+          788162,
+          664335
+        ],
+        "final": [
+          3304750,
+          1938456,
+          578584
+        ],
+        "pcs": [
+          502203807,
+          282591880,
+          566366128
+        ]
+      },
+      "output": "set: complete Rust proof accepted; scalars=1886 merkle_phases=3\nphase_ns=0\n",
+      "load_before": [
+        85.4931640625,
+        106.9208984375,
+        115.3505859375
+      ],
+      "load_after": [
+        85.4931640625,
+        106.9208984375,
+        115.3505859375
+      ]
+    },
+    {
+      "repetition": 0,
+      "threads": 1,
+      "engine": "lean",
+      "fixture": "fibonacci",
+      "phases": {
+        "initial-commit": [
+          693043380,
+          365626680,
+          4399839925
+        ],
+        "bus": [
+          857647211,
+          415279673,
+          335788316
+        ],
+        "tables": [
+          59740960,
+          30330334,
+          7983649
+        ],
+        "keccak": [
+          2552507849,
+          2110478759,
+          14452897868
+        ],
+        "ring": [
+          2466273,
+          2997001,
+          901817
+        ],
+        "basis": [
+          1311027896,
+          690310872,
+          243554465
+        ],
+        "lanes": [
+          297420688,
+          187655608,
+          53793197
+        ],
+        "commit": [
+          396837693,
+          217371375,
+          64941948
+        ],
+        "ood": [
+          9867058,
+          8348274,
+          3012761
+        ],
+        "grind": [
+          2960373744,
+          1451577697,
+          508013812
+        ],
+        "open": [
+          26963992,
+          16904477,
+          5106658
+        ],
+        "induce": [
+          339462929,
+          164936916,
+          52978840
+        ],
+        "introduce": [
+          26064168,
+          19889227,
+          5667161
+        ],
+        "folds": [
+          18456528,
+          9214246,
+          2972430
+        ],
+        "final": [
+          3804189,
+          2568018,
+          731146
+        ],
+        "pcs": [
+          5427173150,
+          2804614831,
+          952868260
+        ]
+      },
+      "output": "fibonacci: factored Basis and all six lane rounds match dense production; terms=333 shared_point_windows=80\nfibonacci: native proof accepted by certified byte verifier\nfibonacci: complete proof bytes identical to Rust (208712 bytes)\nfibonacci: native witness \u2192 commitment \u2192 bus \u2192 tables \u2192 Keccak GKR \u2192 PCS match Rust; commit_ns=4399643623 downstream_ns=31965429331\nphase=all phase_ns=0\n",
+      "load_before": [
+        85.4931640625,
+        106.9208984375,
+        115.3505859375
+      ],
+      "load_after": [
+        96.2451171875,
+        103.73388671875,
+        113.31982421875
+      ]
+    },
+    {
+      "repetition": 0,
+      "threads": 1,
+      "engine": "rust",
+      "fixture": "fibonacci",
+      "phases": {
+        "initial-commit": [
+          155464631,
+          70896082,
+          24921794
+        ],
+        "bus": [
+          94155107,
+          50600613,
+          18503027
+        ],
+        "tables": [
+          8229950,
+          5357293,
+          1466161
+        ],
+        "keccak": [
+          217738210,
+          125500930,
+          32468699
+        ],
+        "ring": [
+          849110,
+          11239198,
+          3010462
+        ],
+        "basis": [
+          88673313,
+          58554327,
+          15784787
+        ],
+        "lanes": [
+          12310618,
+          8718210,
+          2691181
+        ],
+        "commit": [
+          101020538,
+          47422992,
+          15441354
+        ],
+        "open": [
+          52050796,
+          27941123,
+          8388482
+        ],
+        "induce": [
+          5327022,
+          3342042,
+          976327
+        ],
+        "introduce": [
+          1087268,
+          696734,
+          282402
+        ],
+        "folds": [
+          1141465,
+          773885,
+          669446
+        ],
+        "final": [
+          3197384,
+          1584398,
+          472714
+        ],
+        "pcs": [
+          532020915,
+          285277096,
+          86112314
+        ]
+      },
+      "output": "fibonacci: complete Rust proof accepted; scalars=1889 merkle_phases=3\nphase_ns=0\n",
+      "load_before": [
+        96.2451171875,
+        103.73388671875,
+        113.31982421875
+      ],
+      "load_after": [
+        96.2451171875,
+        103.73388671875,
+        113.31982421875
+      ]
+    },
+    {
+      "repetition": 0,
+      "threads": 2,
+      "engine": "lean",
+      "fixture": "set",
+      "phases": {
+        "initial-commit": [
+          692621642,
+          393010019,
+          5181456581
+        ],
+        "bus": [
+          785283170,
+          403867764,
+          9932893030
+        ],
+        "tables": [
+          40768073,
+          21546235,
+          250050250
+        ],
+        "keccak": [
+          2552364189,
+          2134121387,
+          23540541598
+        ],
+        "ring": [
+          2475039,
+          2096047,
+          318590068
+        ],
+        "basis": [
+          1212609294,
+          645286854,
+          21591924329
+        ],
+        "lanes": [
+          296406086,
+          217265735,
+          7963602157
+        ],
+        "commit": [
+          396876667,
+          250607017,
+          3743972479
+        ],
+        "ood": [
+          11925678,
+          8728420,
+          19512834
+        ],
+        "grind": [
+          2637017909,
+          1424572915,
+          14677298835
+        ],
+        "open": [
+          26946657,
+          16889175,
+          180197361
+        ],
+        "induce": [
+          338302667,
+          170083296,
+          1700445383
+        ],
+        "introduce": [
+          27349733,
+          22508103,
+          184491382
+        ],
+        "folds": [
+          19941130,
+          15032974,
+          708701934
+        ],
+        "final": [
+          3809855,
+          2830874,
+          296989336
+        ],
+        "pcs": [
+          5005465913,
+          2812778855,
+          53652175008
+        ]
+      },
+      "output": "set: factored Basis and all six lane rounds match dense production; terms=333 shared_point_windows=87\nset: native proof accepted by certified byte verifier\nset: complete proof bytes identical to Rust (203128 bytes)\nset: native witness \u2192 commitment \u2192 bus \u2192 tables \u2192 Keccak GKR \u2192 PCS match Rust; commit_ns=3359831123 downstream_ns=152210394078\nphase=all phase_ns=0\n",
+      "load_before": [
+        96.2451171875,
+        103.73388671875,
+        113.31982421875
+      ],
+      "load_after": [
+        110.78466796875,
+        106.623046875,
+        112.78466796875
+      ]
+    },
+    {
+      "repetition": 0,
+      "threads": 2,
+      "engine": "rust",
+      "fixture": "set",
+      "phases": {
+        "initial-commit": [
+          155691769,
+          84540868,
+          173788903
+        ],
+        "bus": [
+          83062374,
+          80080541,
+          73692420
+        ],
+        "tables": [
+          6130202,
+          14167800,
+          13208207
+        ],
+        "keccak": [
+          221385195,
+          198517564,
+          132767943
+        ],
+        "ring": [
+          850403,
+          11535039,
+          3099883
+        ],
+        "basis": [
+          88839214,
+          72173708,
+          98253690
+        ],
+        "lanes": [
+          13441563,
+          28145363,
+          7979129
+        ],
+        "commit": [
+          101346139,
+          56688855,
+          20541970
+        ],
+        "open": [
+          50701073,
+          32507015,
+          12377410
+        ],
+        "induce": [
+          6414859,
+          20061756,
+          5592851
+        ],
+        "introduce": [
+          1240524,
+          2184753,
+          781456
+        ],
+        "folds": [
+          1170664,
+          1194437,
+          825868
+        ],
+        "final": [
+          3364262,
+          2609685,
+          2010064
+        ],
+        "pcs": [
+          586941871,
+          406811523,
+          219483618
+        ]
+      },
+      "output": "set: complete Rust proof accepted; scalars=1886 merkle_phases=3\nphase_ns=0\n",
+      "load_before": [
+        110.78466796875,
+        106.623046875,
+        112.78466796875
+      ],
+      "load_after": [
+        108.3994140625,
+        106.197265625,
+        112.61376953125
+      ]
+    },
+    {
+      "repetition": 0,
+      "threads": 2,
+      "engine": "lean",
+      "fixture": "fibonacci",
+      "phases": {
+        "initial-commit": [
+          693011778,
+          401162920,
+          15669001322
+        ],
+        "bus": [
+          857703120,
+          447395261,
+          22742636560
+        ],
+        "tables": [
+          59742404,
+          31983566,
+          8360411
+        ],
+        "keccak": [
+          2552446260,
+          2215904083,
+          43332949853
+        ],
+        "ring": [
+          2466269,
+          1863135,
+          13672930
+        ],
+        "basis": [
+          1311024383,
+          661054078,
+          294108754
+        ],
+        "lanes": [
+          297422111,
+          200043097,
+          53175277
+        ],
+        "commit": [
+          396945441,
+          240123648,
+          794982326
+        ],
+        "ood": [
+          9867253,
+          9953331,
+          15673815
+        ],
+        "grind": [
+          2960320397,
+          1629139038,
+          672494433
+        ],
+        "open": [
+          26963609,
+          16692324,
+          5046387
+        ],
+        "induce": [
+          339457980,
+          182498435,
+          53214538
+        ],
+        "introduce": [
+          26692139,
+          19464084,
+          48226041
+        ],
+        "folds": [
+          18454541,
+          6850992,
+          3731870
+        ],
+        "final": [
+          3805643,
+          2234340,
+          652355
+        ],
+        "pcs": [
+          5427780731,
+          3002511247,
+          1982294272
+        ]
+      },
+      "output": "fibonacci: factored Basis and all six lane rounds match dense production; terms=333 shared_point_windows=80\nfibonacci: native proof accepted by certified byte verifier\nfibonacci: complete proof bytes identical to Rust (208712 bytes)\nfibonacci: native witness \u2192 commitment \u2192 bus \u2192 tables \u2192 Keccak GKR \u2192 PCS match Rust; commit_ns=15528890819 downstream_ns=101787678604\nphase=all phase_ns=0\n",
+      "load_before": [
+        108.3994140625,
+        106.197265625,
+        112.61376953125
+      ],
+      "load_after": [
+        104.64599609375,
+        107.65869140625,
+        111.9189453125
+      ]
+    },
+    {
+      "repetition": 0,
+      "threads": 2,
+      "engine": "rust",
+      "fixture": "fibonacci",
+      "phases": {
+        "initial-commit": [
+          155980449,
+          89299034,
+          28573139
+        ],
+        "bus": [
+          94626257,
+          59688924,
+          17376557
+        ],
+        "tables": [
+          8835636,
+          15396055,
+          4279831
+        ],
+        "keccak": [
+          220769781,
+          175860729,
+          50986401
+        ],
+        "ring": [
+          849439,
+          11219401,
+          3041462
+        ],
+        "basis": [
+          88689112,
+          66767711,
+          40012201
+        ],
+        "lanes": [
+          21628196,
+          166034146,
+          43419358
+        ],
+        "commit": [
+          108384334,
+          173517653,
+          49877473
+        ],
+        "open": [
+          52202600,
+          31437091,
+          6631638
+        ],
+        "induce": [
+          6184324,
+          16336456,
+          4380461
+        ],
+        "introduce": [
+          1298307,
+          3115715,
+          1367860
+        ],
+        "folds": [
+          1827464,
+          12245712,
+          3939566
+        ],
+        "final": [
+          3696037,
+          9814814,
+          2874201
+        ],
+        "pcs": [
+          596759955,
+          645063886,
+          186548010
+        ]
+      },
+      "output": "fibonacci: complete Rust proof accepted; scalars=1889 merkle_phases=3\nphase_ns=0\n",
+      "load_before": [
+        104.64599609375,
+        107.65869140625,
+        111.9189453125
+      ],
+      "load_after": [
+        104.64599609375,
+        107.65869140625,
+        111.9189453125
+      ]
+    },
+    {
+      "repetition": 0,
+      "threads": 4,
+      "engine": "lean",
+      "fixture": "set",
+      "phases": {
+        "initial-commit": [
+          692641355,
+          422510463,
+          13892298717
+        ],
+        "bus": [
+          785303621,
+          428953617,
+          11667676825
+        ],
+        "tables": [
+          40778074,
+          21093253,
+          395001346
+        ],
+        "keccak": [
+          2552158933,
+          2228497072,
+          3237810861
+        ],
+        "ring": [
+          2467537,
+          1420385,
+          844996
+        ],
+        "basis": [
+          1212507800,
+          587779886,
+          158872127
+        ],
+        "lanes": [
+          296362405,
+          192906714,
+          49493840
+        ],
+        "commit": [
+          396856243,
+          191347295,
+          46284796
+        ],
+        "ood": [
+          11926074,
+          8167174,
+          2251307
+        ],
+        "grind": [
+          2636998069,
+          1331872577,
+          375896228
+        ],
+        "open": [
+          26948837,
+          11660025,
+          3126813
+        ],
+        "induce": [
+          338274697,
+          119011679,
+          35965662
+        ],
+        "introduce": [
+          27521070,
+          17637443,
+          7618025
+        ],
+        "folds": [
+          19942915,
+          7761982,
+          2728799
+        ],
+        "final": [
+          3809862,
+          2651440,
+          3181593
+        ],
+        "pcs": [
+          5001034147,
+          2499861696,
+          709554088
+        ]
+      },
+      "output": "set: factored Basis and all six lane rounds match dense production; terms=333 shared_point_windows=87\nset: native proof accepted by certified byte verifier\nset: complete proof bytes identical to Rust (203128 bytes)\nset: native witness \u2192 commitment \u2192 bus \u2192 tables \u2192 Keccak GKR \u2192 PCS match Rust; commit_ns=13892011855 downstream_ns=26532684891\nphase=all phase_ns=0\n",
+      "load_before": [
+        104.64599609375,
+        107.65869140625,
+        111.9189453125
+      ],
+      "load_after": [
+        100.49609375,
+        105.90185546875,
+        111.04296875
+      ]
+    },
+    {
+      "repetition": 0,
+      "threads": 4,
+      "engine": "rust",
+      "fixture": "set",
+      "phases": {
+        "initial-commit": [
+          156053813,
+          85923816,
+          27714772
+        ],
+        "bus": [
+          117622374,
+          653896434,
+          192799675
+        ],
+        "tables": [
+          6002929,
+          8919768,
+          2697660
+        ],
+        "keccak": [
+          224506426,
+          235086845,
+          60084997
+        ],
+        "ring": [
+          849681,
+          11136544,
+          2973542
+        ],
+        "basis": [
+          89723019,
+          82098243,
+          18983518
+        ],
+        "lanes": [
+          13273828,
+          21854345,
+          7415615
+        ],
+        "commit": [
+          103647643,
+          91697007,
+          23262810
+        ],
+        "open": [
+          50704565,
+          28453505,
+          8653333
+        ],
+        "induce": [
+          7781857,
+          40123547,
+          11056981
+        ],
+        "introduce": [
+          2025565,
+          13063688,
+          3787498
+        ],
+        "folds": [
+          1227400,
+          1656988,
+          966360
+        ],
+        "final": [
+          4044829,
+          13167617,
+          3609146
+        ],
+        "pcs": [
+          536513513,
+          476184959,
+          123664061
+        ]
+      },
+      "output": "set: complete Rust proof accepted; scalars=1886 merkle_phases=3\nphase_ns=0\n",
+      "load_before": [
+        100.49609375,
+        105.90185546875,
+        111.04296875
+      ],
+      "load_after": [
+        100.49609375,
+        105.90185546875,
+        111.04296875
+      ]
+    },
+    {
+      "repetition": 0,
+      "threads": 4,
+      "engine": "lean",
+      "fixture": "fibonacci",
+      "phases": {
+        "initial-commit": [
+          692999358,
+          427986368,
+          12497215597
+        ],
+        "bus": [
+          857776280,
+          425303096,
+          25862682821
+        ],
+        "tables": [
+          59742082,
+          27519451,
+          9559289
+        ],
+        "keccak": [
+          2552163414,
+          2160419464,
+          70030281502
+        ],
+        "ring": [
+          2467730,
+          1417945,
+          681825
+        ],
+        "basis": [
+          1311026952,
+          570986070,
+          144821373
+        ],
+        "lanes": [
+          297422078,
+          121463022,
+          30805354
+        ],
+        "commit": [
+          396846076,
+          162919755,
+          92180940
+        ],
+        "ood": [
+          9867284,
+          5586575,
+          2604728
+        ],
+        "grind": [
+          2960318678,
+          1262371745,
+          332425005
+        ],
+        "open": [
+          27035934,
+          36358637,
+          904608955
+        ],
+        "induce": [
+          339463018,
+          109629375,
+          35301237
+        ],
+        "introduce": [
+          25065345,
+          16182465,
+          10714628
+        ],
+        "folds": [
+          18456527,
+          5590293,
+          1818423
+        ],
+        "final": [
+          3804188,
+          2453852,
+          672385
+        ],
+        "pcs": [
+          5419453209,
+          2332466781,
+          2667717840
+        ]
+      },
+      "output": "fibonacci: factored Basis and all six lane rounds match dense production; terms=333 shared_point_windows=80\nfibonacci: native proof accepted by certified byte verifier\nfibonacci: complete proof bytes identical to Rust (208712 bytes)\nfibonacci: native witness \u2192 commitment \u2192 bus \u2192 tables \u2192 Keccak GKR \u2192 PCS match Rust; commit_ns=12266356457 downstream_ns=119901667553\nphase=all phase_ns=0\n",
+      "load_before": [
+        100.49609375,
+        105.90185546875,
+        111.04296875
+      ],
+      "load_after": [
+        94.251953125,
+        100.89501953125,
+        108.37060546875
+      ]
+    },
+    {
+      "repetition": 0,
+      "threads": 4,
+      "engine": "rust",
+      "fixture": "fibonacci",
+      "phases": {
+        "initial-commit": [
+          155827817,
+          72498504,
+          6751730
+        ],
+        "bus": [
+          95544897,
+          66901776,
+          8385941
+        ],
+        "tables": [
+          8314499,
+          6502293,
+          1089438
+        ],
+        "keccak": [
+          221133710,
+          136401390,
+          23292239
+        ],
+        "ring": [
+          849467,
+          10286718,
+          2617309
+        ],
+        "basis": [
+          88751696,
+          58359653,
+          4467372
+        ],
+        "lanes": [
+          12405675,
+          8279252,
+          2068415
+        ],
+        "commit": [
+          101401861,
+          45881491,
+          5709182
+        ],
+        "open": [
+          52276171,
+          26476008,
+          4498333
+        ],
+        "induce": [
+          5520754,
+          3827456,
+          417844
+        ],
+        "introduce": [
+          1199877,
+          1711386,
+          161612
+        ],
+        "folds": [
+          1211293,
+          1288080,
+          529725
+        ],
+        "final": [
+          3250226,
+          1982975,
+          438203
+        ],
+        "pcs": [
+          626541844,
+          328936619,
+          36576416
+        ]
+      },
+      "output": "fibonacci: complete Rust proof accepted; scalars=1889 merkle_phases=3\nphase_ns=0\n",
+      "load_before": [
+        94.251953125,
+        100.89501953125,
+        108.37060546875
+      ],
+      "load_after": [
+        92.9501953125,
+        100.5146484375,
+        108.20703125
+      ]
+    },
+    {
+      "repetition": 0,
+      "threads": 8,
+      "engine": "lean",
+      "fixture": "set",
+      "phases": {
+        "initial-commit": [
+          692650155,
+          377242413,
+          13067184238
+        ],
+        "bus": [
+          785164016,
+          434625731,
+          2525406719
+        ],
+        "tables": [
+          40770940,
+          23503538,
+          6625889
+        ],
+        "keccak": [
+          2551913543,
+          2165797657,
+          52871454439
+        ],
+        "ring": [
+          2467540,
+          1594586,
+          446623
+        ],
+        "basis": [
+          1212506305,
+          645009101,
+          191699892
+        ],
+        "lanes": [
+          296362505,
+          200323653,
+          58074632
+        ],
+        "commit": [
+          396854476,
+          221090919,
+          41741753
+        ],
+        "ood": [
+          11925667,
+          8588471,
+          2700669
+        ],
+        "grind": [
+          2636997882,
+          1217390693,
+          395025759
+        ],
+        "open": [
+          26947403,
+          15319490,
+          4224971
+        ],
+        "induce": [
+          338277611,
+          152955563,
+          40394053
+        ],
+        "introduce": [
+          27697153,
+          19741347,
+          5734312
+        ],
+        "folds": [
+          19941827,
+          9821907,
+          2950941
+        ],
+        "final": [
+          3809858,
+          2736283,
+          1174568
+        ],
+        "pcs": [
+          4998172221,
+          2521178294,
+          753007058
+        ]
+      },
+      "output": "set: factored Basis and all six lane rounds match dense production; terms=333 shared_point_windows=87\nset: native proof accepted by certified byte verifier\nset: complete proof bytes identical to Rust (203128 bytes)\nset: native witness \u2192 commitment \u2192 bus \u2192 tables \u2192 Keccak GKR \u2192 PCS match Rust; commit_ns=13066997067 downstream_ns=57957635723\nphase=all phase_ns=0\n",
+      "load_before": [
+        92.9501953125,
+        100.5146484375,
+        108.20703125
+      ],
+      "load_after": [
+        98.5927734375,
+        100.27978515625,
+        107.4052734375
+      ]
+    },
+    {
+      "repetition": 0,
+      "threads": 8,
+      "engine": "rust",
+      "fixture": "set",
+      "phases": {
+        "initial-commit": [
+          157174042,
+          106769250,
+          22832796
+        ],
+        "bus": [
+          88698909,
+          153689651,
+          39450667
+        ],
+        "tables": [
+          9656004,
+          65838478,
+          46012264
+        ],
+        "keccak": [
+          227279852,
+          249258402,
+          46018165
+        ],
+        "ring": [
+          850306,
+          11976955,
+          3192483
+        ],
+        "basis": [
+          89187940,
+          67307652,
+          7420664
+        ],
+        "lanes": [
+          13014774,
+          14922562,
+          5140435
+        ],
+        "commit": [
+          102417005,
+          67217200,
+          7795677
+        ],
+        "open": [
+          51170185,
+          31992279,
+          6012334
+        ],
+        "induce": [
+          7324737,
+          27787985,
+          5303479
+        ],
+        "introduce": [
+          2707604,
+          20394661,
+          3471026
+        ],
+        "folds": [
+          1342488,
+          2590294,
+          603055
+        ],
+        "final": [
+          4703830,
+          21785873,
+          4873315
+        ],
+        "pcs": [
+          591486393,
+          432526651,
+          59892525
+        ]
+      },
+      "output": "set: complete Rust proof accepted; scalars=1886 merkle_phases=3\nphase_ns=0\n",
+      "load_before": [
+        98.5927734375,
+        100.27978515625,
+        107.4052734375
+      ],
+      "load_after": [
+        98.5927734375,
+        100.27978515625,
+        107.4052734375
+      ]
+    },
+    {
+      "repetition": 0,
+      "threads": 8,
+      "engine": "lean",
+      "fixture": "fibonacci",
+      "phases": {
+        "initial-commit": [
+          693066672,
+          359067498,
+          18126304991
+        ],
+        "bus": [
+          857719317,
+          342719941,
+          14223423465
+        ],
+        "tables": [
+          59740998,
+          21712008,
+          7537015
+        ],
+        "keccak": [
+          2552853668,
+          2153714350,
+          44720727158
+        ],
+        "ring": [
+          2467782,
+          1610792,
+          476874
+        ],
+        "basis": [
+          1311131224,
+          637384957,
+          167759220
+        ],
+        "lanes": [
+          297453408,
+          202778434,
+          53684897
+        ],
+        "commit": [
+          396837919,
+          223419275,
+          86599845
+        ],
+        "ood": [
+          9868222,
+          7346714,
+          2279176
+        ],
+        "grind": [
+          2960318396,
+          1461932151,
+          827792437
+        ],
+        "open": [
+          26993482,
+          15688125,
+          15210239
+        ],
+        "induce": [
+          339463095,
+          160439143,
+          47102219
+        ],
+        "introduce": [
+          25104000,
+          19203376,
+          5151237
+        ],
+        "folds": [
+          18456534,
+          8886619,
+          2746520
+        ],
+        "final": [
+          3804190,
+          2731899,
+          754936
+        ],
+        "pcs": [
+          5417182659,
+          2770192574,
+          1223372690
+        ]
+      },
+      "output": "fibonacci: factored Basis and all six lane rounds match dense production; terms=333 shared_point_windows=80\nfibonacci: native proof accepted by certified byte verifier\nfibonacci: complete proof bytes identical to Rust (208712 bytes)\nfibonacci: native witness \u2192 commitment \u2192 bus \u2192 tables \u2192 Keccak GKR \u2192 PCS match Rust; commit_ns=18125959438 downstream_ns=77943238804\nphase=all phase_ns=0\n",
+      "load_before": [
+        98.5927734375,
+        100.27978515625,
+        107.4052734375
+      ],
+      "load_after": [
+        85.93212890625,
+        94.4482421875,
+        104.3388671875
+      ]
+    },
+    {
+      "repetition": 0,
+      "threads": 8,
+      "engine": "rust",
+      "fixture": "fibonacci",
+      "phases": {
+        "initial-commit": [
+          156493755,
+          86082782,
+          15227999
+        ],
+        "bus": [
+          98803193,
+          106329450,
+          14414604
+        ],
+        "tables": [
+          9458579,
+          19618735,
+          2537339
+        ],
+        "keccak": [
+          225289570,
+          209654705,
+          35811538
+        ],
+        "ring": [
+          849484,
+          11529852,
+          3003522
+        ],
+        "basis": [
+          88922652,
+          65300144,
+          4740964
+        ],
+        "lanes": [
+          12556103,
+          11466165,
+          2780400
+        ],
+        "commit": [
+          101710830,
+          54358585,
+          8862084
+        ],
+        "open": [
+          52301771,
+          29371161,
+          5215947
+        ],
+        "induce": [
+          6174585,
+          10507267,
+          706615
+        ],
+        "introduce": [
+          1969244,
+          9772107,
+          597654
+        ],
+        "folds": [
+          1333443,
+          2606407,
+          11627323
+        ],
+        "final": [
+          3571027,
+          5222922,
+          573614
+        ],
+        "pcs": [
+          606264469,
+          360008109,
+          48786962
+        ]
+      },
+      "output": "fibonacci: complete Rust proof accepted; scalars=1889 merkle_phases=3\nphase_ns=0\n",
+      "load_before": [
+        85.93212890625,
+        94.4482421875,
+        104.3388671875
+      ],
+      "load_after": [
+        85.93212890625,
+        94.4482421875,
+        104.3388671875
+      ]
+    }
+  ]
+}
