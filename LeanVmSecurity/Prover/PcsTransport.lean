@@ -152,6 +152,24 @@ def openingRows (zeroPrefix : Nat) (opening : CompStark.Keccak.Merkle.Opening) :
 def openingHashes (opening : CompStark.Keccak.Merkle.Opening) : ByteArray :=
   opening.siblingHashes.foldl (fun bytes hash => bytes ++ hash.val) ByteArray.empty
 
+open CompStark.Keccak.Merkle BinaryTree in
+/-- Authenticate a query batch with one shared domain-size calculation. -/
+def openPrepared {depth : Nat} (tree : Tree depth) (queries : List Nat) :
+    Except String Opening :=
+  let domain := 2 ^ depth
+  if queries.isEmpty || !(queries.all (· < domain)) then
+    .error "Merkle queries must be nonempty and within the committed domain"
+  else
+    let qs := positions queries
+    .ok ⟨qs.map fun q => tree.rows.get (SkeletonLeafIndex.ofNat depth q),
+      MixedMerkleTree.prune ⟨ByteArray.mk (Array.replicate 32 0), by rfl⟩ depth qs
+        (qs.map tree.path)⟩
+
+/-- Sharing the domain size preserves rejection, rows and every authentication byte. -/
+@[csimp] theorem open_prepared_code :
+    @CompStark.Keccak.Merkle.Tree.open = @openPrepared := by
+  rfl
+
 /-- Honest nonce frames use only the low word and domain four. -/
 def nonceFrame (nonce : Nat) : Array UInt64 := #[nonce.toUInt64, 0, 0, 4]
 
