@@ -7,6 +7,7 @@ public import LeanVmSecurity.Prover.PcsBasisWordLanes
 public import CompStark.Pcs.WindowBitFold
 public import CompStark.Pcs.WindowScatter
 public import CompStark.Pcs.FusedTensor
+public import CompStark.Pcs.TensorRing
 
 /-! Low/high point-pattern sharing for the production projected Basis. -/
 @[expose] public section
@@ -232,7 +233,9 @@ theorem finishOpeningTensor_eq (vars low high count : Nat) (shape : 2^vars = hig
 def combineOpeningBasisTensor {count : Nat} (vars n : Nat) (stack : ByteArray)
     (points : Vector PointClaim count) (windows : Vector (BasisWindow (2^vars)) count)
     (correct : ∀ i : Fin count, pointBasisWindow vars n points[i.val].offset points[i.val].point = .ok windows[i.val])
-    (ringWindow : BasisWindow (2^vars)) (ringHigh : Array Scalar) (prepared : Setup) : OpeningBasis vars :=
+    (ringWindow : BasisWindow (2^vars)) (ringOffset : Nat) (ringPoint : Array Scalar)
+    (ringCorrect : pointBasisWindow vars n ringOffset ringPoint = .ok ringWindow)
+    (ringHigh : Array Scalar) (prepared : Setup) : OpeningBasis vars :=
   let low := min vars 10
   let high := vars-low
   let shape : 2^vars = 2^high*2^low := by rw [← pow_add]; congr 1; omega
@@ -258,7 +261,9 @@ def combineOpeningBasisTensor {count : Nat} (vars n : Nat) (stack : ByteArray)
           (pointBasisWindow_valid vars n points[t.val].offset points[t.val].point windows[t.val] (correct t)).2.1)
         (correct t) (lowPattern_checked low n points[t.val].offset points[t.val].point
           (pointBasisWindow_valid vars n points[t.val].offset points[t.val].point windows[t.val] (correct t))) h x
-  let projections := projectTensorPointWindow 64 (2^vars) (2^low) (2^high) count shape words lows gamma ringWindow
+  let projections := projectTensorFactoredRing 64 (2^vars) (2^low) (2^high) count shape words lows gamma
+    (lowPattern low ringOffset ringPoint (pointBasisWindow_valid vars n ringOffset ringPoint ringWindow ringCorrect).2.1)
+    (highPattern low high ringOffset ringPoint)
   ⟨count+192, columns, (openingBasisCells pointLanes ringHigh prepared).toArray,
     projections.toArray, (words.map base).toArray,
     by simp only [Vector.size_toArray, pow_add]; rfl,
@@ -272,8 +277,10 @@ def combineOpeningBasisTensor {count : Nat} (vars n : Nat) (stack : ByteArray)
 theorem combineOpeningBasisTensor_eq {count : Nat} (vars n : Nat) (stack : ByteArray)
     (points : Vector PointClaim count) (windows : Vector (BasisWindow (2^vars)) count)
     (correct : ∀ i : Fin count, pointBasisWindow vars n points[i.val].offset points[i.val].point = .ok windows[i.val])
-    (ringWindow : BasisWindow (2^vars)) (ringHigh : Array Scalar) (prepared : Setup) :
-    combineOpeningBasisTensor vars n stack points windows correct ringWindow ringHigh prepared =
+    (ringWindow : BasisWindow (2^vars)) (ringOffset : Nat) (ringPoint : Array Scalar)
+    (ringCorrect : pointBasisWindow vars n ringOffset ringPoint = .ok ringWindow)
+    (ringHigh : Array Scalar) (prepared : Setup) :
+    combineOpeningBasisTensor vars n stack points windows correct ringWindow ringOffset ringPoint ringCorrect ringHigh prepared =
       combineOpeningBasisProjected vars stack windows
         (points.map fun claim => pointBasisLanes vars claim.offset claim.point) ringWindow ringHigh prepared := by
   have factor (t : Fin count) (h : Fin (2^(vars-min vars 10))) (x : Fin (2^(min vars 10))) :=
@@ -288,9 +295,16 @@ theorem combineOpeningBasisTensor_eq {count : Nat} (vars n : Nat) (stack : ByteA
         (liftTensorPointBinary _ low high count shape windows gamma ring) a rs := by
     funext vars low high count shape words windows gamma ring a rs
     exact finishOpeningTensor_eq vars low high count shape words windows gamma ring a rs
+  have ringFactor := pointBasisWindow_tensor_split vars (min vars 10) (vars-min vars 10) n
+    ringOffset (by omega) ringPoint ringWindow
+    (lowPattern (min vars 10) ringOffset ringPoint
+      (pointBasisWindow_valid vars n ringOffset ringPoint ringWindow ringCorrect).2.1)
+    ringCorrect (lowPattern_checked _ _ _ _
+      (pointBasisWindow_valid vars n ringOffset ringPoint ringWindow ringCorrect))
   unfold combineOpeningBasisTensor combineOpeningBasisProjected
   dsimp only
-  simp only [projectTensorPointWindow_eq, finishEq]
+  simp only [finishEq]
+  rw [projectTensorFactoredRing_eq (ring := ringWindow.expand) (factor := ringFactor)]
   rw [projectPointBinary_eq, projectTensorPointBinary_eq (full := windows)]
   · have lifts : liftTensorPointBinary (2^vars) (2^(min vars 10)) (2^(vars-min vars 10)) count
         (by rw [← pow_add]; congr 1; omega)
@@ -315,9 +329,9 @@ def prepareOpeningBasisTensor (logN : Nat) (stack : ByteArray) (points : Array P
   let vars := logN-6
   let checked ← retainSuccess (points.toVector.mapM fun claim =>
     pointBasisWindow vars logN claim.offset claim.point)
-  let ringWindow ← pointBasisWindow vars logN offset ringPoint
+  let checkedRing ← retainSuccess (pointBasisWindow vars logN offset ringPoint)
   return combineOpeningBasisTensor vars logN stack points.toVector checked.val
-    (vector_mapM_get _ _ _ checked.property) ringWindow
+    (vector_mapM_get _ _ _ checked.property) checkedRing.val offset ringPoint checkedRing.property
     (pointBasisLanes vars offset ringPoint) prepared
 
 /-- Native Basis setup shares low ten-bit patterns while preserving all complete matrices. -/
@@ -325,6 +339,8 @@ def prepareOpeningBasisTensor (logN : Nat) (stack : ByteArray) (points : Array P
   funext logN stack points ringPoint offset prepared
   unfold prepareOpeningBasis prepareOpeningBasisTensor
   simp only [combineOpeningBasisTensor_eq, ← combineOpeningBasis_code]
-  exact (retainSuccess_bind _ _).symm
+  cases pointsResult : (points.toVector.mapM fun claim =>
+      pointBasisWindow (logN-6) logN claim.offset claim.point) <;>
+    cases ringResult : pointBasisWindow (logN-6) logN offset ringPoint <;> rfl
 
 end LeanVmSecurity.Prover.PcsNative
