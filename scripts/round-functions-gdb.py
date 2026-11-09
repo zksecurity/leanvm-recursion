@@ -44,11 +44,13 @@ class Start(gdb.Breakpoint):
         self.name = name
     def stop(self):
         try:
-            frame = gdb.newest_frame()
-            stack = []
-            while frame and len(stack) < 24:
-                stack.append(frame.name() or '?')
-                frame = frame.older()
+            stack = [self.name]
+            if '_Pcs' in self.name:
+                frame = gdb.newest_frame()
+                stack = []
+                while frame and len(stack) < 24:
+                    stack.append(frame.name() or '?')
+                    frame = frame.older()
             Finish(self.name, count(), stack)
         except Exception as e:
             errors.append(self.name+': '+str(e))

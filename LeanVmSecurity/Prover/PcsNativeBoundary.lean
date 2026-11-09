@@ -152,7 +152,7 @@ theorem ood_serializes (vars : Nat) (table : Array Scalar) (writer : Keccak.Writ
   have answer : (Keccak.dot table (equalityTable (writer.sampleMany vars).1)).toField =
       Whir.mle (arrayTable vars table) (fun i => (writer.sampleMany vars).1[i.val]!.toField) := by
     exact ood_answer vars (writer.sampleMany vars).1 table (sampleMany_size writer vars) size
-  simp only [ood, fieldStream_writeAll, fieldStream_write, fieldStream_sampleMany, answer, round_scalars]
+  simp only [ood, oodDot, fieldStream_writeAll, fieldStream_write, fieldStream_sampleMany, answer, round_scalars]
 
 /-- The actual separate OOD introduction is the honest protocol polynomial for its sampled point. -/
 theorem ood_introduction (lanes vars : Nat) (table : Array Scalar) (writer : Keccak.Writer)

@@ -67,7 +67,9 @@ def main():
         head=subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip(),
         rust_revision='9d8bce818aa7c7e18e67026e522a9b1539d0a57d',
         method='Inclusive Linux perf_event_open instructions:u at GDB entry/return breakpoints; '
-               'one worker; SET and Fibonacci combined. Inclusive rows overlap. '
+               'one worker; raw SET and Fibonacci combined. Lean executes staged and retained '
+               'proofs (four proofs); Rust executes two proofs. Divide raw Lean counts by two '
+               'for one SET/Fibonacci pair. Inclusive rows overlap. '
                'Caller stacks distinguish production PCS from the extra dense lane regression. '
                'Inlined Rust functions belong to their enclosing emitted symbols.',
         binaries={engine: hashlib.sha256(binary.read_bytes()).hexdigest() for engine, binary in binaries.items()},
@@ -91,6 +93,8 @@ def main():
             Path('LeanVmSecurity/Prover/PcsBasis.lean'),
             Path('LeanVmSecurity/Prover/PcsFusedRound.lean'),
             Path('LeanVmSecurity/Prover/PcsNative.lean'),
+            Path('LeanVmSecurity/Prover/PcsOodScalar.lean'),
+            Path('LeanVmSecurity/Prover/PcsNativeBoundary.lean'),
             Path('LeanVmSecurity/Prover/PcsNativeDispatch.lean'),
             Path('lakefile.lean'), Path('lake-manifest.json'),
             Path('.lake/packages/CompStark/CompStark/Pcs/CompactInduction.lean'),

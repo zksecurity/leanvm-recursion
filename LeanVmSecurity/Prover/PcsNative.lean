@@ -7,6 +7,7 @@ public import LeanVmSecurity.Prover.NttCommit
 public import LeanVmSecurity.Prover.PcsNativeDispatch
 public import LeanVmSecurity.Prover.PcsFusedRound
 public import LeanVmSecurity.Prover.PcsNativeRows
+public import LeanVmSecurity.Prover.PcsOodScalar
 public import CompStark.Keccak.MerkleGenerate
 public import LeanVmSecurity.Prover.Bus.Table
 public import LeanVmSecurity.Prover.Keccak.Native
@@ -309,7 +310,7 @@ def ood (vars : Nat) (table : Array Scalar) (writer : Keccak.Writer) :
     Array Scalar × Keccak.Writer :=
   let (point, writer) := writer.sampleMany vars
   let weight := equalityTable point
-  let value := Keccak.dot table weight
+  let value := oodDot table weight
   (weight, (writer.write value).writeAll (round table weight 1))
 
 /-- Bind the smallest accepted nonce and carry the grinder's post-squeeze state. -/
