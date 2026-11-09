@@ -2,7 +2,7 @@
 
 The isolated [phase records](pcs-loops-phases.json) compare frozen Lean `4e800925169cf2ffebb40cccedff711edb60a52e`, the scalar projection/lane candidate and full native Rust `9d8bce818aa7c7e18e67026e522a9b1539d0a57d`. Three alternating before/after/Rust repetitions run complete SET and Fibonacci proofs with one worker on CPU 5. Every Lean run checks complete Rust proof-byte identity and certified byte-verifier acceptance. Every Rust run checks all committed binary fixtures and native verification. Counters exclude startup, differential replay and verification. Parent phase counts include their children; the PCS parent counts its nested marks once. Host load prevents wall-time claims.
 
-The isolated PCS comparison uses CompPoly `5f494a0ffa3913ee41fd1ed2535351c2e1f38d3f` in both consumers. The integrated comparison below includes the shared main NTT/Merkle changes and converges both consumers on CompPoly `08a61676ebfa2eaea20538d841275bbaef82bc1f`. This pass changes shared PCS algorithms and production array access. Rust uses its complete native build, including PCLMUL; Lean C uses `-march=native`. The raw records retain manifests, fixture/binary/source hashes and complete conformance output. `python3 scripts/profile-pcs-comparison.py OUTPUT.json BEFORE_BINARY` repeats the matched comparison after building `proverStages` and the pinned native Rust reference.
+The isolated PCS comparison uses CompPoly `5f494a0ffa3913ee41fd1ed2535351c2e1f38d3f` in both consumers. The integrated comparison below includes the shared main NTT/Merkle and rounds changes and converges both consumers on CompPoly `08a61676ebfa2eaea20538d841275bbaef82bc1f`. This pass changes shared PCS algorithms and production array access. Rust uses its complete native build, including PCLMUL; Lean C uses `-march=native`. The raw records retain manifests, fixture/binary/source hashes and complete conformance output. `python3 scripts/profile-pcs-comparison.py OUTPUT.json BEFORE_BINARY` repeats the matched comparison after building `proverStages` and the pinned native Rust reference.
 
 ## Production function map
 
@@ -10,12 +10,12 @@ The [before](pcs-loops-functions-before.json) and [integrated after](pcs-loops-i
 
 | Function | Lean before M | Lean after M | Native Rust M | Before / Rust | After / Rust |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Projection | 1,789.490 | 738.284 | 170.470 | 10.50× | 4.33× |
-| Lane folds | 63.243 | 28.634 | 2.546 | 24.84× | 11.25× |
+| Projection | 1,789.490 | 738.284 | 170.465 | 10.50× | 4.33× |
+| Lane folds | 63.243 | 28.634 | 2.545 | 24.85× | 11.25× |
 | Standalone lane messages | 91.226 | 6.759 | 2.158 | 42.27× | 3.13× |
-| Final survivors, weights and message | 372.560 | 372.567 | 20.264 | 18.38× | 18.39× |
+| Final survivors, weights and message | 372.560 | 372.580 | 20.264 | 18.39× | 18.39× |
 
-The integrated profile includes merged main and CompPoly `08a61676`; these four target counts remain within 0.03% of the [isolated after profile](pcs-loops-functions-after.json).
+The integrated profile includes both merged main updates and CompPoly `08a61676`. The [isolated after profile](pcs-loops-functions-after.json) holds those other implementations fixed.
 
 Rust's `Terms::project` uses carry-less mixed dots for point patterns and F2-linear subset-sum lookup/XORs for the ring. `tensorWindowMatrixScalar` uses contiguous `uget` source/weight reads and six unreduced scalar accumulators; generated C allocates the point-dot result after its loop. Its high-block extension contractions defer reduction to the output. The point-matrix aggregate falls from 699.593M to 260.601M instructions.
 
@@ -85,44 +85,59 @@ The BF64 and extension arithmetic implementations are unchanged by this pass. Th
 
 ## Integrated production phases
 
-The [integrated records](pcs-loops-integrated-phases.json) repeat all 18 alternating complete-proof comparisons after merging CompStark and LeanVM main. Every Lean proof matches Rust byte for byte and passes certified verification; every native Rust proof is accepted and matches all committed binary fixtures. These tables include the upstream NTT and generated-Merkle changes; their commitment gains belong to that separate implementation. They use three-run medians of millions of user instructions, with one worker on CPU 5. PCS includes its child phases.
+The [integrated records](pcs-loops-integrated-phases.json) repeat all 18 alternating complete-proof comparisons after merging CompStark and both LeanVM main updates. Every Lean proof matches Rust byte for byte and passes certified verification; every native Rust proof is accepted and matches all committed binary fixtures. These tables include the upstream NTT, generated-Merkle, induction and round-fusion changes; those gains belong to their separate implementations. Values are three-run medians of millions of user instructions, with one worker on CPU 5. PCS includes its child phases.
 
-The measured shared source is `a5d6f709`; gated dependency `b481c101` adds benchmark indexing and baseline changes. The final manifests and source-hash equivalence are retained with the measurement metadata. CompPoly is `08a61676ebfa2eaea20538d841275bbaef82bc1f` in both consumers.
+The final shared dependency is gated `b481c101`, and CompPoly is `08a61676ebfa2eaea20538d841275bbaef82bc1f` in both consumers. Final manifests, source hashes and executable hashes are retained with the measurement metadata.
 
 ### SET
 
 | Phase | Lean before M | Lean integrated M | Native Rust M | Before / Rust | Integrated / Rust |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Initial commitment | 3,552.011 | 692.656 | 155.398 | 22.86× | 4.46× |
-| Bus | 785.875 | 785.241 | 80.965 | 9.71× | 9.70× |
-| Table sumcheck | 40.762 | 40.770 | 5.493 | 7.42× | 7.42× |
-| Keccak GKR | 2,552.274 | 2,551.894 | 217.681 | 11.72× | 11.72× |
-| PCS opening (inclusive) | 6,642.493 | 4,439.236 | 502.197 | 13.23× | 8.84× |
+| Initial commitment | 3,552.025 | 692.648 | 155.398 | 22.86× | 4.46× |
+| Bus | 785.831 | 785.185 | 80.955 | 9.71× | 9.70× |
+| Table sumcheck | 40.762 | 40.770 | 5.485 | 7.43× | 7.43× |
+| Keccak GKR | 2,551.943 | 2,551.832 | 217.645 | 11.73× | 11.72× |
+| PCS opening (inclusive) | 6,642.450 | 4,341.047 | 502.163 | 13.23× | 8.64× |
 | Ring switching | 2.468 | 2.468 | 0.849 | 2.91× | 2.91× |
-| Basis | 1,212.596 | 720.504 | 88.812 | 13.65× | 8.11× |
+| Basis | 1,212.598 | 720.504 | 88.815 | 13.65× | 8.11× |
 | Initial lanes | 296.395 | 236.523 | 12.511 | 23.69× | 18.91× |
-| Extension commitment | 2,045.895 | 396.840 | 101.020 | 20.25× | 3.93× |
-| Authentication | 26.966 | 26.944 | 50.611 | 0.53× | 0.53× |
-| Induction | 338.773 | 338.266 | 5.360 | 63.20× | 63.11× |
-| Introductions | 24.347 | 22.172 | 1.087 | 22.40× | 20.40× |
-| Later scalar rounds | 19.946 | 14.366 | 1.138 | 17.52× | 12.62× |
-| Terminal level | 3.812 | 3.777 | 3.305 | 1.15× | 1.14× |
+| Extension commitment | 2,045.825 | 396.858 | 101.020 | 20.25× | 3.93× |
+| Authentication | 26.964 | 26.944 | 50.578 | 0.53× | 0.53× |
+| Induction | 338.764 | 239.527 | 5.354 | 63.27× | 44.74× |
+| Introductions | 24.344 | 22.172 | 1.087 | 22.40× | 20.40× |
+| Later scalar rounds | 19.945 | 14.796 | 1.138 | 17.52× | 13.00× |
+| Terminal level | 3.812 | 3.781 | 3.306 | 1.15× | 1.14× |
 
 ### FIBONACCI
 
 | Phase | Lean before M | Lean integrated M | Native Rust M | Before / Rust | Integrated / Rust |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Initial commitment | 3,622.951 | 693.033 | 155.464 | 23.30× | 4.46× |
-| Bus | 858.245 | 857.725 | 94.203 | 9.11× | 9.11× |
-| Table sumcheck | 59.742 | 59.741 | 8.227 | 7.26× | 7.26× |
-| Keccak GKR | 2,552.257 | 2,552.017 | 217.701 | 11.72× | 11.72× |
-| PCS opening (inclusive) | 7,064.147 | 4,801.261 | 532.010 | 13.28× | 9.02× |
+| Initial commitment | 3,622.980 | 693.037 | 155.464 | 23.30× | 4.46× |
+| Bus | 858.221 | 857.661 | 94.174 | 9.11× | 9.11× |
+| Table sumcheck | 59.742 | 59.741 | 8.226 | 7.26× | 7.26× |
+| Keccak GKR | 2,552.098 | 2,552.022 | 217.802 | 11.72× | 11.72× |
+| PCS opening (inclusive) | 7,063.984 | 4,699.364 | 532.010 | 13.28× | 8.83× |
 | Ring switching | 2.467 | 2.468 | 0.849 | 2.91× | 2.91× |
-| Basis | 1,311.142 | 752.734 | 88.670 | 14.79× | 8.49× |
-| Initial lanes | 297.481 | 238.368 | 12.311 | 24.16× | 19.36× |
-| Extension commitment | 2,048.286 | 396.877 | 101.020 | 20.28× | 3.93× |
-| Authentication | 27.031 | 26.964 | 52.053 | 0.52× | 0.52× |
-| Induction | 340.031 | 339.464 | 5.328 | 63.82× | 63.72× |
-| Introductions | 22.255 | 25.081 | 1.086 | 20.48× | 23.08× |
-| Later scalar rounds | 18.460 | 14.812 | 1.139 | 16.21× | 13.01× |
-| Terminal level | 3.803 | 3.777 | 3.196 | 1.19× | 1.18× |
+| Basis | 1,311.038 | 752.733 | 88.666 | 14.79× | 8.49× |
+| Initial lanes | 297.449 | 238.271 | 12.312 | 24.16× | 19.35× |
+| Extension commitment | 2,048.262 | 396.857 | 101.020 | 20.28× | 3.93× |
+| Authentication | 27.031 | 26.966 | 52.053 | 0.52× | 0.52× |
+| Induction | 340.031 | 241.408 | 5.328 | 63.82× | 45.31× |
+| Introductions | 22.256 | 22.163 | 1.087 | 20.48× | 20.39× |
+| Later scalar rounds | 18.460 | 13.890 | 1.139 | 16.21× | 12.20× |
+| Terminal level | 3.803 | 3.775 | 3.196 | 1.19× | 1.18× |
+
+## Validation and gates
+
+CompStark’s standalone `lake test` and 116-entry pre-push gate pass at `b481c101`. LeanVM’s complete `lake test` passes with that immutable dependency: proof-library and axiom audits, compiled witness/PCS/bus/table/Keccak/guest-reader regressions, complete proof-byte identity, certified verification and the 48-entry gate. Every Lean/Lake invocation runs in a 12 GiB systemd scope. No externs, axioms or compiler-trusted proofs are added.
+
+The [gate records](pcs-loops-gates.json) retain published main bounds, three-run measurements and the ratchets. No existing instruction bound is raised above main. Unchanged phase bounds retain main’s records; reduced bounds use the measured medians and the gate’s variation policy. The final gate also checks its baseline against published main using main’s tolerances.
+
+| LeanVM gate phase | Main instructions | Final bound | Final / main |
+| --- | ---: | ---: | ---: |
+| SET basis | 1,212,618,858 | 720,602,502 | 0.594 |
+| SET lanes | 296,403,530 | 236,528,614 | 0.798 |
+| SET folds | 15,182,147 | 14,810,825 | 0.976 |
+| FIBONACCI basis | 1,311,222,534 | 752,832,153 | 0.574 |
+| FIBONACCI lanes | 297,427,609 | 238,276,352 | 0.801 |
+| FIBONACCI folds | 14,144,970 | 14,144,970 | 1.000 |
