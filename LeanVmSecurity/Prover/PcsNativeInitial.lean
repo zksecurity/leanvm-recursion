@@ -90,7 +90,7 @@ theorem combinedSchedule_counts (vars rate : Nat) (bounds : 15 ≤ 6+vars ∧ 6+
 theorem openM_refines (vars : Nat) (initial : Commitment.Initial) (stack : ByteArray)
     (points : Array PointClaim) (ringPoint : Array Scalar) (offset : Nat)
     (writer : Keccak.Writer) (ringValue : E) (output : WhirResult)
-    (result : (openM (M := Id) (fun _ _ => pure ()) (6+vars) initial stack points ringPoint offset writer).run = .ok output) :
+    (result : (openM (M := Id) (fun _ _ => pure ()) 1 (6+vars) initial stack points ringPoint offset writer).run = .ok output) :
     let prepared := setup points.size writer
     let weight := buildWeight (6+vars) points ringPoint offset prepared.1
     let lanes := laneRounds (6+vars) stack weight prepared.2
@@ -131,7 +131,7 @@ theorem openM_refines (vars : Nat) (initial : Commitment.Initial) (stack : ByteA
 theorem openM_accepts (vars : Nat) (initial : Commitment.Initial) (stack : ByteArray)
     (points : Array PointClaim) (ringPoint : Array Scalar) (offset : Nat)
     (writer : Keccak.Writer) (ringValue : E) (output : WhirResult)
-    (result : (openM (M := Id) (fun _ _ => pure ()) (6+vars) initial stack points ringPoint offset writer).run = .ok output)
+    (result : (openM (M := Id) (fun _ _ => pure ()) 1 (6+vars) initial stack points ringPoint offset writer).run = .ok output)
     (holds : ∀ claim ∈ initialClaims vars points ringPoint offset writer ringValue,
       claim.Holds (blockedTable 6 vars (laneState (6+vars) stack
         (buildWeight (6+vars) points ringPoint offset (setup points.size writer).1)

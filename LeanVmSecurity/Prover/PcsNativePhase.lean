@@ -16,11 +16,11 @@ open LeanVmSecurity.Field BF64 Bus
 
 /-- One deterministic invocation of the production phase kernel. -/
 def phase (level count : Nat) (state : PhaseState) : Except String PhaseState :=
-  (phaseM (M := Id) (fun _ _ => pure ()) level count state).run
+  (phaseM (M := Id) (fun _ _ => pure ()) 1 level count state).run
 
 /-- Deterministic execution of the same tabulated recursion used by production. -/
 def phaseLoop (level : Nat) (counts : List Nat) (state : PhaseState) : Except String PhaseState :=
-  (phaseLoopM (M := Id) (fun _ _ => pure ()) level counts state).run
+  (phaseLoopM (M := Id) (fun _ _ => pure ()) 1 level counts state).run
 
 /-- An empty tabulated suffix retains its exact native phase state. -/
 theorem phaseLoop_nil (level : Nat) (state : PhaseState) : phaseLoop level [] state = .ok state := rfl
@@ -119,7 +119,7 @@ theorem phase_decompose (level count : Nat) (state : PhaseState) :
     cases hi : induce state.vars state.rate (queries count (state.vars+state.rate) grinded).1
         (queries count (state.vars+state.rate) grinded).2.sample.1 <;> simp only []
 
-  · simp only [phase, phaseM, phaseBoundary, phaseDraw, phaseFinish, terminal, decide_false,
+  · simp only [phase, phaseM, commitExtensionScheduled_eq, phaseBoundary, phaseDraw, phaseFinish, terminal, decide_false,
       Bool.not_false, ↓reduceIte, measured, advance, liftM, liftExcept,
       ExceptT.run, bind, pure, ExceptT.bind, ExceptT.bindCont, ExceptT.pure,
       ExceptT.lift, ExceptT.mk, Except.bind, Except.pure, monadLift, MonadLift.monadLift, throw, throwThe, MonadExceptOf.throw, Functor.map]

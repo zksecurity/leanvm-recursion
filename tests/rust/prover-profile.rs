@@ -13,6 +13,8 @@ struct State {
     sumchecks: usize,
     started: Option<Instant>,
     elapsed: u128,
+    phase_starts: HashMap<u64, Instant>,
+    phase_walls: HashMap<String, u128>,
 }
 struct Counters {
     selected: String,
@@ -62,6 +64,7 @@ impl Subscriber for Counters {
         if phase == "pcs" { state.inside_pcs = true; }
         if self.selected == "all" && !phase.is_empty() {
             self.mark(&format!("begin {phase}"));
+            state.phase_starts.insert(id.into_u64(), Instant::now());
         } else if phase == self.selected {
             self.mark("enable");
             state.started = Some(Instant::now());
@@ -71,6 +74,8 @@ impl Subscriber for Counters {
         let mut state = self.state.lock().unwrap();
         let phase = state.spans[&id.into_u64()].clone();
         if self.selected == "all" && !phase.is_empty() {
+            let elapsed = state.phase_starts.remove(&id.into_u64()).unwrap().elapsed().as_nanos();
+            *state.phase_walls.entry(phase.clone()).or_insert(0) += elapsed;
             self.mark(&format!("end {phase}"));
         } else if phase == self.selected {
             state.elapsed += state.started.take().unwrap().elapsed().as_nanos();
@@ -82,9 +87,17 @@ impl Subscriber for Counters {
 
 pub fn install(args: &[String]) -> Option<impl FnOnce()> {
     if args.len() != 6 { return None; }
+    parallel::init();
     let state = Arc::new(Mutex::new(State { next: 0, spans: HashMap::new(), inside_pcs: false,
-        sumchecks: 0, started: None, elapsed: 0 }));
+        sumchecks: 0, started: None, elapsed: 0,
+        phase_starts: HashMap::new(), phase_walls: HashMap::new() }));
     tracing::subscriber::set_global_default(Counters { selected: args[3].clone(), control: args[4].clone(),
         acknowledgment: args[5].clone(), state: state.clone() }).unwrap();
-    Some(move || println!("phase_ns={}", state.lock().unwrap().elapsed))
+    Some(move || {
+        let state = state.lock().unwrap();
+        println!("phase_ns={}", state.elapsed);
+        for (phase, elapsed) in &state.phase_walls {
+            println!("phase_wall_ns {phase} {elapsed}");
+        }
+    })
 }
