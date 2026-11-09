@@ -57,13 +57,13 @@
       "tolerance": 0.005
     },
     "pcs-set/basis": {
-      "instructions": 1212723851,
-      "variation": 1.2e-05,
+      "instructions": 720602782,
+      "variation": 2e-06,
       "tolerance": 0.005
     },
     "pcs-set/lanes": {
-      "instructions": 296403537,
-      "variation": 0.000102,
+      "instructions": 236528701,
+      "variation": 1e-06,
       "tolerance": 0.005
     },
     "pcs-set/commit": {
@@ -72,8 +72,8 @@
       "tolerance": 0.005
     },
     "pcs-set/ood": {
-      "instructions": 11929880,
-      "variation": 8.1e-05,
+      "instructions": 5971307,
+      "variation": 3e-06,
       "tolerance": 0.005
     },
     "pcs-set/grind": {
@@ -92,13 +92,13 @@
       "tolerance": 0.005
     },
     "pcs-set/introduce": {
-      "instructions": 31054698,
-      "variation": 0.094003,
-      "tolerance": 0.376
+      "instructions": 25096369,
+      "variation": 0.096273,
+      "tolerance": 0.3851
     },
     "pcs-set/folds": {
-      "instructions": 19959226,
-      "variation": 3.5e-05,
+      "instructions": 14381465,
+      "variation": 1e-06,
       "tolerance": 0.005
     },
     "pcs-set/final": {
@@ -132,13 +132,13 @@
       "tolerance": 0.005
     },
     "pcs-fibonacci/basis": {
-      "instructions": 1311138510,
-      "variation": 2e-06,
+      "instructions": 752881010,
+      "variation": 6.5e-05,
       "tolerance": 0.005
     },
     "pcs-fibonacci/lanes": {
-      "instructions": 297427679,
-      "variation": 0.0,
+      "instructions": 238376462,
+      "variation": 0.000304,
       "tolerance": 0.005
     },
     "pcs-fibonacci/commit": {
@@ -147,8 +147,8 @@
       "tolerance": 0.005
     },
     "pcs-fibonacci/ood": {
-      "instructions": 9872021,
-      "variation": 3e-06,
+      "instructions": 5970799,
+      "variation": 0.000123,
       "tolerance": 0.005
     },
     "pcs-fibonacci/grind": {
@@ -167,13 +167,13 @@
       "tolerance": 0.005
     },
     "pcs-fibonacci/introduce": {
-      "instructions": 28988960,
-      "variation": 5e-06,
+      "instructions": 25087567,
+      "variation": 6.8e-05,
       "tolerance": 0.005
     },
     "pcs-fibonacci/folds": {
-      "instructions": 18472117,
-      "variation": 1e-06,
+      "instructions": 14828611,
+      "variation": 4.6e-05,
       "tolerance": 0.005
     },
     "pcs-fibonacci/final": {

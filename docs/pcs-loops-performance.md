@@ -1,21 +1,23 @@
 # Scalar projection and lane endpoint loops
 
-The [phase records](pcs-loops-phases.json) compare frozen Lean `4e800925169cf2ffebb40cccedff711edb60a52e`, the scalar projection/lane candidate and full native Rust `9d8bce818aa7c7e18e67026e522a9b1539d0a57d`. Three alternating before/after/Rust repetitions run complete SET and Fibonacci proofs with one worker on CPU 5. Every Lean run checks complete Rust proof-byte identity and certified byte-verifier acceptance. Every Rust run checks all committed binary fixtures and native verification. Counters exclude startup, differential replay and verification. Parent phase counts include their children; the PCS parent counts its nested marks once. Host load prevents wall-time claims.
+The isolated [phase records](pcs-loops-phases.json) compare frozen Lean `4e800925169cf2ffebb40cccedff711edb60a52e`, the scalar projection/lane candidate and full native Rust `9d8bce818aa7c7e18e67026e522a9b1539d0a57d`. Three alternating before/after/Rust repetitions run complete SET and Fibonacci proofs with one worker on CPU 5. Every Lean run checks complete Rust proof-byte identity and certified byte-verifier acceptance. Every Rust run checks all committed binary fixtures and native verification. Counters exclude startup, differential replay and verification. Parent phase counts include their children; the PCS parent counts its nested marks once. Host load prevents wall-time claims.
 
 The isolated PCS comparison uses CompPoly `5f494a0ffa3913ee41fd1ed2535351c2e1f38d3f` in both consumers. The integrated comparison below includes the shared main NTT/Merkle changes and converges both consumers on CompPoly `08a61676ebfa2eaea20538d841275bbaef82bc1f`. This pass changes shared PCS algorithms and production array access. Rust uses its complete native build, including PCLMUL; Lean C uses `-march=native`. The raw records retain manifests, fixture/binary/source hashes and complete conformance output. `python3 scripts/profile-pcs-comparison.py OUTPUT.json BEFORE_BINARY` repeats the matched comparison after building `proverStages` and the pinned native Rust reference.
 
 ## Production function map
 
-The [before](pcs-loops-functions-before.json) and [after](pcs-loops-functions-after.json) records sum inclusive Callgrind instructions over the marked Basis/lane intervals of SET plus Fibonacci. These are function aggregates, not disjoint hardware-counter phases. Runtime handlers affected by instrumentation-boundary counter wraparound are excluded from the diagnostic hot lists. Target-function counts remain unmodified.
+The [before](pcs-loops-functions-before.json) and [integrated after](pcs-loops-integrated-functions.json) records sum inclusive Callgrind instructions over the marked Basis/lane intervals of SET plus Fibonacci. These are function aggregates, not disjoint hardware-counter phases. Runtime handlers affected by instrumentation-boundary counter wraparound are excluded from the diagnostic hot lists. Target-function counts remain unmodified.
 
 | Function | Lean before M | Lean after M | Native Rust M | Before / Rust | After / Rust |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Projection | 1,789.490 | 738.305 | 170.465 | 10.50× | 4.33× |
-| Lane folds | 63.243 | 28.641 | 2.545 | 24.85× | 11.25× |
+| Projection | 1,789.490 | 738.284 | 170.470 | 10.50× | 4.33× |
+| Lane folds | 63.243 | 28.634 | 2.546 | 24.84× | 11.25× |
 | Standalone lane messages | 91.226 | 6.759 | 2.158 | 42.27× | 3.13× |
-| Final survivors, weights and message | 372.560 | 372.593 | 20.264 | 18.39× | 18.39× |
+| Final survivors, weights and message | 372.560 | 372.567 | 20.264 | 18.38× | 18.39× |
 
-Rust's `Terms::project` uses carry-less mixed dots for point patterns and F2-linear subset-sum lookup/XORs for the ring. `tensorWindowMatrixScalar` uses contiguous `uget` source/weight reads and six unreduced scalar accumulators; generated C allocates the point-dot result after its loop. Its high-block extension contractions defer reduction to the output. The point-matrix aggregate falls from 699.593M to 260.605M instructions.
+The integrated profile includes merged main and CompPoly `08a61676`; these four target counts remain within 0.03% of the [isolated after profile](pcs-loops-functions-after.json).
+
+Rust's `Terms::project` uses carry-less mixed dots for point patterns and F2-linear subset-sum lookup/XORs for the ring. `tensorWindowMatrixScalar` uses contiguous `uget` source/weight reads and six unreduced scalar accumulators; generated C allocates the point-dot result after its loop. Its high-block extension contractions defer reduction to the output. The point-matrix aggregate falls from 699.593M to 260.601M instructions.
 
 `TensorRing` shares low-window subset-sum tables across high blocks, matching the ten-bit low/high factorization of the production Basis. `WindowFold` transposes retained physical source intervals directly into the lookup fold, avoiding the intermediate word-vector copy. Complete 64-word padding retains its source buffer. The lookup/XOR algorithm handles partial low blocks and zero high coefficients; kernel refinements identify all 192 binary columns with the complete ring projection.
 
@@ -80,3 +82,47 @@ The BF64 and extension arithmetic implementations are unchanged by this pass. Th
 | E q-Frobenius | 27.01 | 9.00 | 3.00× |
 | E deferred dot | 64.61 | 36.70 | 1.76× |
 | E independently reduced dot reference | 249.24 | 66.25 | 3.76× |
+
+## Integrated production phases
+
+The [integrated records](pcs-loops-integrated-phases.json) repeat all 18 alternating complete-proof comparisons after merging CompStark and LeanVM main. Every Lean proof matches Rust byte for byte and passes certified verification; every native Rust proof is accepted and matches all committed binary fixtures. These tables include the upstream NTT and generated-Merkle changes; their commitment gains belong to that separate implementation. They use three-run medians of millions of user instructions, with one worker on CPU 5. PCS includes its child phases.
+
+The measured shared source is `a5d6f709`; gated dependency `b481c101` adds benchmark indexing and baseline changes. The final manifests and source-hash equivalence are retained with the measurement metadata. CompPoly is `08a61676ebfa2eaea20538d841275bbaef82bc1f` in both consumers.
+
+### SET
+
+| Phase | Lean before M | Lean integrated M | Native Rust M | Before / Rust | Integrated / Rust |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Initial commitment | 3,552.011 | 692.656 | 155.398 | 22.86× | 4.46× |
+| Bus | 785.875 | 785.241 | 80.965 | 9.71× | 9.70× |
+| Table sumcheck | 40.762 | 40.770 | 5.493 | 7.42× | 7.42× |
+| Keccak GKR | 2,552.274 | 2,551.894 | 217.681 | 11.72× | 11.72× |
+| PCS opening (inclusive) | 6,642.493 | 4,439.236 | 502.197 | 13.23× | 8.84× |
+| Ring switching | 2.468 | 2.468 | 0.849 | 2.91× | 2.91× |
+| Basis | 1,212.596 | 720.504 | 88.812 | 13.65× | 8.11× |
+| Initial lanes | 296.395 | 236.523 | 12.511 | 23.69× | 18.91× |
+| Extension commitment | 2,045.895 | 396.840 | 101.020 | 20.25× | 3.93× |
+| Authentication | 26.966 | 26.944 | 50.611 | 0.53× | 0.53× |
+| Induction | 338.773 | 338.266 | 5.360 | 63.20× | 63.11× |
+| Introductions | 24.347 | 22.172 | 1.087 | 22.40× | 20.40× |
+| Later scalar rounds | 19.946 | 14.366 | 1.138 | 17.52× | 12.62× |
+| Terminal level | 3.812 | 3.777 | 3.305 | 1.15× | 1.14× |
+
+### FIBONACCI
+
+| Phase | Lean before M | Lean integrated M | Native Rust M | Before / Rust | Integrated / Rust |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Initial commitment | 3,622.951 | 693.033 | 155.464 | 23.30× | 4.46× |
+| Bus | 858.245 | 857.725 | 94.203 | 9.11× | 9.11× |
+| Table sumcheck | 59.742 | 59.741 | 8.227 | 7.26× | 7.26× |
+| Keccak GKR | 2,552.257 | 2,552.017 | 217.701 | 11.72× | 11.72× |
+| PCS opening (inclusive) | 7,064.147 | 4,801.261 | 532.010 | 13.28× | 9.02× |
+| Ring switching | 2.467 | 2.468 | 0.849 | 2.91× | 2.91× |
+| Basis | 1,311.142 | 752.734 | 88.670 | 14.79× | 8.49× |
+| Initial lanes | 297.481 | 238.368 | 12.311 | 24.16× | 19.36× |
+| Extension commitment | 2,048.286 | 396.877 | 101.020 | 20.28× | 3.93× |
+| Authentication | 27.031 | 26.964 | 52.053 | 0.52× | 0.52× |
+| Induction | 340.031 | 339.464 | 5.328 | 63.82× | 63.72× |
+| Introductions | 22.255 | 25.081 | 1.086 | 20.48× | 23.08× |
+| Later scalar rounds | 18.460 | 14.812 | 1.139 | 16.21× | 13.01× |
+| Terminal level | 3.803 | 3.777 | 3.196 | 1.19× | 1.18× |
