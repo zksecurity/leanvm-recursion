@@ -109,8 +109,7 @@ def extract {prog : Program} {publicInput : PublicInput}
     let some parsed := Wire.parse (Wire.setupData params) proof.bytes |
       throw (IO.userError "Lean proof parse failed")
     return (Wire.compiled (Wire.setupData params) bytecode publicInput parsed).2
-  let parsed := Wire.parsedAdversary params body bytecode (fun _ : PUnit => (inputBytes, proof.bytes)) PUnit.unit
-  let adversary := fun _ : PUnit => parsed
+  let adversary := fun _ : PUnit => (inputBytes, body)
   let typed := Compiled.wireProof params (adversary PUnit.unit)
   let dict ← timed "honest dictionary (every retained leaf and cached node)" fun _ => do
     let shapes := Compiled.treeShapes params.schedule params.initialRowWords
