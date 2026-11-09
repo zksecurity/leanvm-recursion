@@ -101,3 +101,7 @@ The [complete production phase records](pcs-fused-phases.json) give the followin
 | fibonacci | lanes | 467.650 | 297.449 | 12.311 | 24.16× |
 
 [The full report](pcs-fused-performance.md) includes every production phase and the per-kernel Lean/native-Rust table. The phase target remains 5× native Rust; the scalar deferred dot meets its separate 2× target.
+
+## Direct scalar projection and lane endpoints
+
+The [scalar-loop report](pcs-loops-performance.md) records complete per-function, per-phase and arithmetic tables. `projectTensorFactoredRing` combines direct scalar point dots with low/high ring tables and direct source transposition. `foldMatrixMachine` and `roundMachine` map to Rust's `fold_blocks` and `round_msg_blocks`; both retain the physical input arrays and use proved machine endpoint indices. Complete proof-byte checks accompany each measured run.
