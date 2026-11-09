@@ -241,3 +241,7 @@ The physical sharing and eight-position scratch increase the layer-function coun
 | Complete Lean / Rust | 12.73× | 14.65× |
 
 The active complete phase falls 7.86% from the 4,027.690M rounds baseline. The complete function capture and independent phase capture expose different costs; neither result implies the ≤5× target has been met.
+
+## Integrated structural ports
+
+[The integrated report](rounds-integrated-performance.md) records the merged dependency pins, final function and phase tables, before/after phase comparisons, conformance checks and remaining instruction gaps. [The final function capture](rounds-integrated-functions.json) checks both complete proofs, while [the repeated Bus/table capture](rounds-integrated-bus-phases.json) measures the independent N=50,000 workload.
