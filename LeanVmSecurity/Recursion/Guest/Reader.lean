@@ -38,8 +38,8 @@ def Decoded.statement {setup : Setup} (decoded : Decoded setup) (announcement : 
   ⟨announcement, decoded.xmss, decoded.sphincs, decoded.da, decoded.carried⟩
 
 /-- Read the exact-width point and value allocation, source lines 4547 and 4572–4574. -/
-def readClaimAt (setup : Setup) (memory : Memory) (base : Nat) : Except String (Claim setup) := do
-  let values ← memory.cells base (setup.variables + 1)
+def readClaimAt (setup : Setup) (memory : Memory) (base : E) : Except String (Claim setup) := do
+  let values ← memory.cellsAt base 0 (setup.variables + 1)
   return ⟨fun i => values[i.val]!, values[setup.variables]!⟩
 
 /-- A child list's scheme-relative slot indices, including its monotone gap arm (lines 4085–4227). -/
@@ -89,8 +89,8 @@ def publication (digest : Commit.Digest) : DaPublication :=
   if digest == Vector.replicate 32 0 then .none else .digest digest
 
 /-- Check a physical coverage write, including the monotone arm's constant mark (lines 4159 and 4480). -/
-def coverageMark (memory : Memory) (base slot mark : Nat) : Except String Unit := do
-  unless (← memory.cell (base + slot)) == ofK (gpow mark) do throw "coverage mark differs from occurrence"
+def coverageMark (memory : Memory) (base : E) (slot mark : Nat) : Except String Unit := do
+  unless (← memory.cellAt base slot) == ofK (gpow mark) do throw "coverage mark differs from occurrence"
 
 /-- Decode all records after replay, with bounded pointers, counts, slot assignments and public binding. -/
 def decodeMemory (setup : Setup) (bytecode : ByteArray) (input : PublicInput) (memory : Memory) : Decode (Decoded setup) := do
@@ -106,9 +106,9 @@ def decodeMemory (setup : Setup) (bytecode : ByteArray) (input : PublicInput) (m
   let nc ← memory.count counts[6]! GuestLayout.maxChildren
   let nd ← memory.count counts[7]! 2
   unless nx + dx + ns + ds < GuestLayout.maxClaims do throw "total claim count"
-  let xt ← memory.pointer GuestLayout.xmssTableOffset
-  let st ← memory.pointer GuestLayout.sphincsTableOffset
-  let cov ← memory.pointer GuestLayout.coverageOffset
+  let xt ← memory.cell GuestLayout.xmssTableOffset
+  let st ← memory.cell GuestLayout.sphincsTableOffset
+  let cov ← memory.cell GuestLayout.coverageOffset
   let xmss ← readClaims memory xt 0 nx
   let sphincs ← readClaims memory st 0 ns
   let extrasX ← readClaims memory xt nx dx
@@ -125,11 +125,11 @@ def decodeMemory (setup : Setup) (bytecode : ByteArray) (input : PublicInput) (m
     slotsX := slotsX ++ [slot]
   for i in [:rs] do
     let slot ← memory.count (← popScalar "sp_raw_index") (ns + ds)
-    coverageMark memory (cov + nx + dx) slot (rx + i)
+    coverageMark memory (cov * ofK (gpow (nx + dx))) slot (rx + i)
     let claim ← readClaim memory st slot
     rawS := rawS ++ [⟨claim, ← sphincsBytes memory claim⟩]
     slotsS := slotsS ++ [slot]
-  let daBase ← memory.pointer GuestLayout.daDigestsOffset
+  let daBase ← memory.cell GuestLayout.daDigestsOffset
   let direct ← if nd == 1 then do
       let result ← pop "da_result" GuestLayout.daReturnCells
       let root ← cellsDigest result 0
@@ -137,15 +137,15 @@ def decodeMemory (setup : Setup) (bytecode : ByteArray) (input : PublicInput) (m
       unless result[2]!.limb 2 == 0 && result[3]!.limb 1 == 0 && result[3]!.limb 2 == 0 do
         throw "DA challenge padding"
       let claim : DaClaim := ⟨root, challenge⟩
-      unless (← cellsDigest (← memory.cells (daBase + GuestLayout.digestCells * nc) GuestLayout.digestCells) 0) == daDigest (.some claim) do
+      unless (← cellsDigest (← memory.cellsAt daBase (GuestLayout.digestCells * nc) GuestLayout.digestCells) 0) == daDigest (.some claim) do
         throw "direct DA digest"
       pure (some claim)
     else do
-      unless (← memory.cells (daBase + GuestLayout.digestCells * nc) GuestLayout.digestCells).all (· == 0) do throw "empty direct DA arm"
+      unless (← memory.cellsAt daBase (GuestLayout.digestCells * nc) GuestLayout.digestCells).all (· == 0) do throw "empty direct DA arm"
       pure none
-  let piBase ← memory.pointer GuestLayout.childPiOffset
-  let freshBase ← memory.pointer GuestLayout.childFreshOffset
-  let carriedBase ← memory.pointer GuestLayout.childCarriedOffset
+  let piBase ← memory.cell GuestLayout.childPiOffset
+  let freshBase ← memory.cell GuestLayout.childFreshOffset
+  let carriedBase ← memory.cell GuestLayout.childCarriedOffset
   let mut children := []
   let mut transports := []
   let mut written := rx + rs
@@ -156,16 +156,16 @@ def decodeMemory (setup : Setup) (bytecode : ByteArray) (input : PublicInput) (m
     let (ix, mx) ← childSlots memory cx (nx + dx)
     let (is, ms) ← childSlots memory cs (ns + ds)
     for (slot, j) in ix.zipIdx do coverageMark memory cov slot (written + if mx then 0 else j)
-    for (slot, j) in is.zipIdx do coverageMark memory (cov + nx + dx) slot (written + cx + if ms then 0 else j)
+    for (slot, j) in is.zipIdx do coverageMark memory (cov * ofK (gpow (nx + dx))) slot (written + cx + if ms then 0 else j)
     slotsX := slotsX ++ ix
     slotsS := slotsS ++ is
     written := written + cx + cs
     let childXmss ← ix.mapM fun slot => readClaim memory xt slot
     let childSphincs ← is.mapM fun slot => readClaim memory st slot
-    let carried ← readClaimAt setup memory (carriedBase + i * GuestLayout.claimWidth)
-    let fresh ← readClaimAt setup memory (freshBase + i * GuestLayout.claimWidth)
-    let da ← cellsDigest (← memory.cells (daBase + GuestLayout.digestCells * i) GuestLayout.digestCells) 0
-    let publicWords ← memory.cells (piBase + GuestLayout.digestCells * i) GuestLayout.digestCells
+    let carried ← readClaimAt setup memory (carriedBase * ofK (gpow (i * GuestLayout.claimWidth)))
+    let fresh ← readClaimAt setup memory (freshBase * ofK (gpow (i * GuestLayout.claimWidth)))
+    let da ← cellsDigest (← memory.cellsAt daBase (GuestLayout.digestCells * i) GuestLayout.digestCells) 0
+    let publicWords ← memory.cellsAt piBase (GuestLayout.digestCells * i) GuestLayout.digestCells
     let childInput : PublicInput := ⟨fun j => if h : j.val < 2 then publicWords[0]!.limb ⟨j.val, by omega⟩
       else publicWords[1]!.limb ⟨j.val - 2, by have := j.isLt; omega⟩⟩
     let (announcement, bytes) ← childTransport setup bytecode childInput
@@ -181,12 +181,12 @@ def decodeMemory (setup : Setup) (bytecode : ByteArray) (input : PublicInput) (m
   unless written == nx + dx + ns + ds do throw "coverage write count"
   let selected ← memory.count (← popScalar "da_pick") (nc + 1)
   unless nd == 0 || selected == nc do throw "DA selection must prefer direct blobs"
-  let da ← cellsDigest (← memory.cells (daBase + GuestLayout.digestCells * selected) GuestLayout.digestCells) 0
+  let da ← cellsDigest (← memory.cellsAt daBase (GuestLayout.digestCells * selected) GuestLayout.digestCells) 0
   let da := if selected == nc then match direct with
     | none => DaPublication.none
     | some claim => DaPublication.some claim
     else publication da
-  let deferred ← memory.pointer GuestLayout.deferredOffset
+  let deferred ← memory.cell GuestLayout.deferredOffset
   let carried ← readClaimAt setup memory deferred
   let path ← if nc == 0 then do
       unless (List.ofFn carried.point).all (· == 0) do throw "leaf deferred point"

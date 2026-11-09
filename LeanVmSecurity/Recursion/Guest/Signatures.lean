@@ -56,15 +56,15 @@ def integerBytes (width value : Nat) : ByteArray :=
   ⟨(Array.range width).map fun i => UInt8.ofNat (value / 256 ^ i % 256)⟩
 
 /-- The guest's four-cell `root || parameter || message` claim slot (source line 4422). -/
-def readClaim (memory : Memory) (table slot : Nat) : Except String SignatureClaim := do
-  let cells ← memory.cells (table + GuestLayout.claimCells * slot) GuestLayout.claimCells
+def readClaim (memory : Memory) (table : E) (slot : Nat) : Except String SignatureClaim := do
+  let cells ← memory.cellsAt table (GuestLayout.claimCells * slot) GuestLayout.claimCells
   let pk := (← cellBytes cells[0]!) ++ (← cellBytes cells[1]!)
   let msg := (← cellBytes cells[2]!) ++ (← cellBytes cells[3]!)
   return ⟨Vector.ofFn (fun i : Fin 32 => pk[i.val]!),
     Vector.ofFn (fun i : Fin 32 => msg[i.val]!)⟩
 
 /-- Read consecutive claim slots without reordering the published prefix. -/
-def readClaims (memory : Memory) (table start count : Nat) : Except String (List SignatureClaim) :=
+def readClaims (memory : Memory) (table : E) (start count : Nat) : Except String (List SignatureClaim) :=
   (List.range count).mapM fun i => readClaim memory table (start + i)
 
 /-- Reconstruct `LE32(index)` and the bottom-first XMSS layers, including every path sibling.

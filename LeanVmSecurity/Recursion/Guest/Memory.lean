@@ -77,13 +77,23 @@ def Memory.log (memory : Memory) (value : E) : Except String Nat := do
       return index
   | none => throw "not a bounded generator power"
 
-/-- Resolve a heap pointer stored in a frame cell. -/
-def Memory.pointer (memory : Memory) (index : Nat) : Except String Nat := do
-  memory.log (← memory.cell index)
-
 /-- Read a consecutive run of extension cells. -/
 def Memory.cells (memory : Memory) (start count : Nat) : Except String (Array E) :=
   (Array.range count).mapM fun i => memory.cell (start + i)
+
+/-- Resolve only the field-valued address of an actual heap access. -/
+def Memory.cellAt (memory : Memory) (pointer : E) (offset : Nat) : Except String E := do
+  memory.cell (← memory.log (pointer * ofK (gpow offset)))
+
+/-- Read an exponent-addressed region without interpreting pointers for empty regions. -/
+def Memory.cellsAt (memory : Memory) (pointer : E) (start count : Nat) : Except String (Array E) :=
+  (Array.range count).mapM fun i => memory.cellAt pointer (start + i)
+
+/-- An empty region imposes no pointer or addressability condition. -/
+theorem Memory.cellsAt_empty (memory : Memory) (pointer : E) (start : Nat) :
+    memory.cellsAt pointer start 0 = .ok #[] := by
+  simp only [Memory.cellsAt, Array.range_eq_range', Array.range'_zero, Array.mapM_empty]
+  rfl
 
 /-- Read a bounded exponent-encoded count. -/
 def Memory.count (memory : Memory) (value : E) (bound : Nat) : Except String Nat := do
@@ -126,9 +136,11 @@ def events (prog : Program) (memoryLog fuel : Nat) (input : PublicInput)
         let some pc := book.lookup step.pc | throw "unresolved source pc"
         let some frame := book.lookup step.fp | throw "unresolved source frame"
         for site in (metadata[pc]?).getD [] do
-          let start ← if site.heap then snapshot.pointer (frame + site.offset)
-            else pure (frame + site.offset)
-          result := result.push ⟨site.name, ← snapshot.cells (start + site.start) site.size⟩
+          let values ← if site.heap then do
+              let pointer ← snapshot.cell (frame + site.offset)
+              snapshot.cellsAt pointer site.start site.size
+            else snapshot.cells (frame + site.offset + site.start) site.size
+          result := result.push ⟨site.name, values⟩
         if pc == GuestLayout.daVerifyEntry then
           result := result.push ⟨"da_result", ← snapshot.cells (frame + GuestLayout.daReturnOffset) GuestLayout.daReturnCells⟩
       return (snapshot, result)

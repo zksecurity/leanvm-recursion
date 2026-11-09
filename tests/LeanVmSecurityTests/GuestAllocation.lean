@@ -92,7 +92,7 @@ def replaceComponent (image : ByteArray) (cells : Array Nat) : ByteArray := Id.r
       changed := changed.set! (24 * cell + i) (if i == 8 then 1 else 0)
   return changed
 
-/-- Replay an unchanged public input after corrupting only an unused empty-list pointer and its copies. -/
+/-- Replay and decode arbitrary pointer advice in every empty reader-visible fixture region. -/
 def run : IO Unit := do
   let root := "tests/fixtures/aggregation"
   let bytecode ← AggregationReaderBench.compressed s!"{root}/bytecode.bin.gz"
@@ -105,23 +105,31 @@ def run : IO Unit := do
     (GuestReader.decodeImage setup bytecode memoryLog (2 ^ 32) input image)
   AggregationReaderBench.check "empty SPHINCS region in accepted baseline" decoded.sphincs.isEmpty
   AggregationReaderBench.check "nonempty XMSS region in accepted baseline" (!decoded.xmss.isEmpty)
+  AggregationReaderBench.check "empty child regions in accepted baseline" decoded.data.children.isEmpty
   let original ← AggregationReaderBench.timed "original replay" fun _ => IO.ofExcept
     (replay setup.program memoryLog (2 ^ 32) image)
   IO.println s!"original cycles: {original.2.steps.size}"
-  let component := copyComponent (copyGraph original.2) GuestLayout.sphincsTableOffset
-  IO.println s!"SPHINCS pointer copy component: {component.toList}"
-  AggregationReaderBench.check "public cells outside component" (!component.contains 0 && !component.contains 1)
-  let changed := replaceComponent image component
-  AggregationReaderBench.check "public input unchanged" (GuestReader.imageInput changed == input)
-  let (memory, executed) ← AggregationReaderBench.timed "changed replay and advice events" fun _ =>
-    IO.ofExcept (GuestReader.events setup.program memoryLog (2 ^ 32) input changed)
-  IO.println s!"changed replay accepted; advice events: {executed.size}"
-  let result := (GuestReader.decodeMemory setup bytecode input memory).run' (GuestReader.channels executed)
-  match result with
-  | .ok _ => throw (IO.userError "changed empty-list pointer was accepted by reader")
-  | .error message =>
-    AggregationReaderBench.check "reader rejects the unconstrained pointer"
-      (message == "non-base-field generator power")
-    IO.println s!"reader rejected: {message}"
+  let graph := copyGraph original.2
+  for offset in [GuestLayout.sphincsTableOffset, GuestLayout.childPiOffset,
+      GuestLayout.childFreshOffset, GuestLayout.childCarriedOffset] do
+    let component := copyComponent graph offset
+    IO.println s!"empty pointer at {offset}, copy component: {component.toList}"
+    AggregationReaderBench.check "public cells outside component" (!component.contains 0 && !component.contains 1)
+    let changed := replaceComponent image component
+    AggregationReaderBench.check "public input unchanged" (GuestReader.imageInput changed == input)
+    let (memory, executed) ← IO.ofExcept
+      (GuestReader.events setup.program memoryLog (2 ^ 32) input changed)
+    let result ← IO.ofExcept
+      ((GuestReader.decodeMemory setup bytecode input memory).run' (GuestReader.channels executed))
+    AggregationReaderBench.check "decoded published claims unchanged"
+      (result.xmss == decoded.xmss && result.sphincs == decoded.sphincs)
+    AggregationReaderBench.check "decoded signatures unchanged"
+      (result.data.xmss.map (·.bytes) == decoded.data.xmss.map (·.bytes))
+    AggregationReaderBench.check "decoded child regions empty" result.data.children.isEmpty
+    AggregationReaderBench.check "empty extension-pointer region"
+      (memory.cellsAt (E.ofLimbs 0 1 0) 0 0 == .ok #[])
+    AggregationReaderBench.check "resolve actual product instead of unused allocation origin"
+      (memory.cellAt (ofK g⁻¹) 1 == memory.cell 0)
+    IO.println s!"changed replay and reader accepted; advice events: {executed.size}"
 
 end LeanVmSecurityTests.GuestAllocation
