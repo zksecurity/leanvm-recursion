@@ -115,6 +115,24 @@ theorem normalizedValueFast_eq (i : Fin 64) (x : K) :
     div_eq_mul_inv, one_mul]
   exact mul_comm _ _
 
+/-- Fixed subspace recurrence coefficients and inverse normalizers for the binary basis. -/
+def normalizedValueData : Vector (Array K × K) 64 :=
+  Vector.ofFn fun i =>
+    let constants := AdditiveNTT.subspacePolynomialConstantsArray
+      (β := basis) (ℓ := 0) (R_rate := 0) i
+    (constants, (AdditiveNTT.evalWAtCachedConstants constants (basis i))⁻¹)
+
+/-- Evaluate with the shared basis constants and inverse normalizer. -/
+def normalizedValueCached (i : Fin 64) (x : K) : K :=
+  let data := normalizedValueData[i.val]
+  AdditiveNTT.evalWAtCachedConstants data.1 x * data.2
+
+/-- Sharing fixed basis data preserves every normalized query factor. -/
+@[csimp] theorem normalizedValueFast_code : normalizedValueFast = normalizedValueCached := by
+  funext i x
+  simp only [normalizedValueFast, normalizedValueCached, normalizedValueData,
+    Vector.getElem_ofFn, div_eq_mul_inv]
+
 /-- Build a query image before returning its generic lookup result to coordinate readers. -/
 @[noinline, nospecialize] def prepareQuery {A B C : Type}
     (build : A → B) (read : B → C) (query : A) : C :=

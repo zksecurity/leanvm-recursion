@@ -29,3 +29,5 @@ The ring-switching endpoint is `Protocol.RingSwitch.outputClaim`, an E-valued `W
 `queryWeightCached_eq` and `nextClaimsCached_eq` preserve embedded query weights and ordered boundary claim lists. Extraction and verification store each prepared table when constructing its claim, sharing it across weighted sums and prefix folds.
 
 `candidateColumns` materializes the certified scalar-context row encodings into indexed columns. `gsListDecoder_correct` certifies these columns through ArkLib’s `ListDecoder.Correct.encodeColumns_eq` contract. The MCA checker reuses each candidate’s materialized encoding and tests agreement pointwise, so checking one column does not rebuild the entire agreement set.
+
+`normalizedValueData` retains the fixed binary-basis recurrence coefficients and inverse normalizers. `normalizedValueFast_code` certifies their use in normalized query factors, including repeated masked-prefix claim evaluations.
