@@ -8,18 +8,21 @@ public import LeanVmSecurity
 meta import Lean.Util.CollectAxioms
 meta import Lean.Elab.Command
 
-/-! Every library declaration is audited; compiler-native trust is confined to two pinned guest checks and an exact declaration allowlist. -/
+/-! Every library declaration is audited; compiler-native trust is confined to three pinned guest checks and an exact declaration allowlist. -/
 
 open Lean Elab Command
 
-/-- Exact compiler-generated native axioms admitted for the two concrete guest certificates. -/
+/-- Exact compiler-generated native axioms admitted for the three concrete guest certificates. -/
 private meta def guestNativeAxioms : List String :=
-  ["_private.LeanVmSecurity.Recursion.Guest.Translation.Bindings.0.LeanVmSecurity.Recursion.Translation.bindings_checked._native.native_decide.ax_1_1",
+  ["_private.LeanVmSecurity.Recursion.Guest.Translation.Dsl.Pinned.0.LeanVmSecurity.Recursion.Translation.Dsl.Pinned.diagnostics_checked._native.native_decide.ax_1_1",
+   "_private.LeanVmSecurity.Recursion.Guest.Translation.Bindings.0.LeanVmSecurity.Recursion.Translation.bindings_checked._native.native_decide.ax_1_1",
    "_private.LeanVmSecurity.Recursion.Guest.Translation.Program.0.LeanVmSecurity.Recursion.Translation.Pinned.parsed_checked._native.native_decide.ax_1_1"]
 
 /-- Exact library declarations allowed to depend on the concrete guest certificates. -/
 private meta def guestNativeDeclarations : List String :=
-  ["LeanVmSecurity.Recursion.Translation.Pinned.parsed_checked",
+  ["LeanVmSecurity.Recursion.Translation.Dsl.Pinned.diagnostics_checked",
+   "_private.LeanVmSecurity.Recursion.Guest.Translation.Dsl.Pinned.0.LeanVmSecurity.Recursion.Translation.Dsl.Pinned.diagnostics_checked._native.native_decide.ax_1_1",
+   "LeanVmSecurity.Recursion.Translation.Pinned.parsed_checked",
    "LeanVmSecurity.Recursion.Translation.Pinned.program",
    "LeanVmSecurity.Recursion.Translation.Pinned.program._proof_2",
    "LeanVmSecurity.Recursion.Translation.assert_contract",

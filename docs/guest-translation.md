@@ -36,9 +36,9 @@ Run `python3 tests/rust/generate-guest-translation.py /path/to/leanMultisig-9d8b
 
 The generator compares all 67,108,864 production tensor bytes with the existing aggregation fixture. It independently re-encodes every exported raw instruction, including all sixteen tensor slots and padding, and compares that complete byte image again. The tensor's SHA-256 is `eed1c0a1d9dc19909b2a8069813b9e0ad17a9084ecd56aa0918894f0bc4b7305`; the raw instruction text's SHA-256 is recorded in [manifest.json](../tests/fixtures/guest-translation/manifest.json). These are artifact provenance checks. The Lean proof uses the complete imported instruction constant, without a hypothesis asserting that its slices match.
 
-`native_decide` is confined to `Pinned.parsed_checked` (the complete export parses and has 488,806 instructions) and `bindings_checked` (all sixteen selected instructions equal the full program at their resolved PCs). The VC soundness, contract composition and mirror-to-specification proofs use ordinary kernel-checked reasoning. Concrete-program slice theorems inherit the two native checks.
+`native_decide` is confined to the full-corpus diagnostic described below and the Phase 1 checks `Pinned.parsed_checked` (the complete export parses and has 488,806 instructions) and `bindings_checked` (all sixteen selected instructions equal the full program at their resolved PCs). The VC soundness, contract composition and mirror-to-specification proofs use ordinary kernel-checked reasoning. Concrete-program slice theorems inherit the two native checks.
 
-Lean 4.35 records these native checks as the two private axioms ending in `Pinned.parsed_checked._native.native_decide.ax_1_1` and `bindings_checked._native.native_decide.ax_1_1`, rather than as a global `Lean.ofReduceBool`. [The axiom audit](../tests/LeanVmSecurityTests/Axioms.lean) lists both exact axiom names and all 19 permitted dependent declarations, including generated proof artifacts and the native axiom declarations themselves. Its public dependent declarations are `Pinned.parsed_checked`, `Pinned.program`, `bindings_checked`, `fetch_assert`, `fetch_canonical`, `fetch_pack`, `canonical_vc`, `pack_vc`, `assert_vc`, `canonical_correct`, `pack_correct`, `assert_correct` and `assert_contract`. Every other imported library declaration must use only `propext`, `Classical.choice` and `Quot.sound`; the audit also rejects stale allowances. No existing application theorem acquires a native dependency merely by importing this development.
+Lean 4.35 records the Phase 1 native checks as the two private axioms ending in `Pinned.parsed_checked._native.native_decide.ax_1_1` and `bindings_checked._native.native_decide.ax_1_1`, rather than as a global `Lean.ofReduceBool`. [The axiom audit](../tests/LeanVmSecurityTests/Axioms.lean) lists both exact axiom names and all 19 permitted dependent declarations, including generated proof artifacts and the native axiom declarations themselves. Its public dependent declarations are `Pinned.parsed_checked`, `Pinned.program`, `bindings_checked`, `fetch_assert`, `fetch_canonical`, `fetch_pack`, `canonical_vc`, `pack_vc`, `assert_vc`, `canonical_correct`, `pack_correct`, `assert_correct` and `assert_contract`. The source diagnostic certificate adds its exact generated axiom and `Dsl.Pinned.diagnostics_checked` to these permissions; it certifies corpus accounting and unsupported-control diagnostics, not source translation. Every other imported library declaration must use only `propext`, `Classical.choice` and `Quot.sound`; the audit also rejects stale allowances. No existing application theorem acquires a native dependency merely by importing this development.
 
 ## Statement and specification boundaries
 
@@ -71,7 +71,76 @@ On server `main`, 2026-11-09, each module was checked afresh with cached importe
 | `Program` | 11.02 | 1,515,072 |
 | `Bindings` | 13.35 | 1,540,636 |
 | `Slice` | 11.24 | 1,502,544 |
+| `Dsl.Pinned` (full-corpus diagnostics and kernel rejection theorem) | 11.72 | 1,552,688 |
 
 Routine validation uses `systemd-run --user --scope -p MemoryMax=12G -- lake build` and `systemd-run --user --scope -p MemoryMax=12G -- lake build LeanVmSecurityTests`. The latter includes the full axiom audit and the deployed-bytecode rejection regressions. Artifact regeneration additionally checks the entire compiler bytecode twice as described above.
 
 The validation worktree has the pre-existing local dependency edit `CompStark/Pcs/TiledInduction.lean` at pinned CompStark HEAD `1e4ccdc1be152ec0334ac79fe7e3c1bf5a08f9fe`. Validation used that existing dependency state; the translation changes do not edit it.
+
+## Source syntax and scalar validation
+
+[Dsl/Ast.lean](../LeanVmSecurity/Recursion/Guest/Translation/Dsl/Ast.lean) represents the pinned parser's expressions, statements, source lines, parameter shapes, `Const` templates, inline annotations and top-level arrays. [Dsl/Source.lean](../LeanVmSecurity/Recursion/Guest/Translation/Dsl/Source.lean) contains all 120 functions and 85 constant arrays before specialization, inlining and loop lowering. The generator instruments `compile` to export the AST after production placeholder substitution; fixed-point compilation exports the final AST. `tests/rust/guest-source-export.rs` is an untrusted serializer. The manifest includes the generated source AST's SHA-256. Importing this syntax supplies no compiler-correctness claim.
+
+[Dsl/Semantics.lean](../LeanVmSecurity/Recursion/Guest/Translation/Dsl/Semantics.lean) defines mutually inductive `Eval`, `Args`, `Scalars`, `Parameters`, `Invoke`, `Statement`, `Block`, `Loop` and `Unroll` judgments. `Main ast read` means invocation of the actual named `main` with no arguments and no results. Functions execute their bodies, including inline calls; ordinary stack-buffer parameters transfer all contents, while inline parameters preserve buffer aliases. Static integer readings are separate from field values. Runtime loops advance by multiplication by `g` with iteration-local bindings; static unrolls retain body bindings. Buffers use the same immutable image as the VM. Allocation supplies advice without a freshness assumption, stores assert existing contents, and hint implementations assert no correctness of their values. Keccak calls use the full permutation, ordinary byte padding or overwrite duplexing, with concrete output-cell constraints.
+
+[Dsl/Substitution.lean](../LeanVmSecurity/Recursion/Guest/Translation/Dsl/Substitution.lean) substitutes `Const` arguments, unroll counters and comprehension counters in the syntax. Substitution processes a rebinding's initializer and then stops at that binding; match variable targets remain binders, indexed targets retain their substituted uses, and nested counters shadow outer substitutions in their bodies. `specializeBody` resolves arguments from the caller's environment and substitutes constants in parameter order. Unroll counters do not create persistent environment bindings. The regression target covers each of these scope boundaries. Semantics for constructs outside the checked fragment still need correspondence proofs against their compiler lowering.
+
+[Dsl/Constraints.lean](../LeanVmSecurity/Recursion/Guest/Translation/Dsl/Constraints.lean) checks finite equality derivations from instruction premises. `Equation.Holds` requires successful evaluations of both operands with the same value. `EqualityProof.check_sound` proves congruence, transitivity, symmetry and constant evaluation sound; unreadable operands cannot prove equality. `instructionEquation_sound` extracts equalities from successful XOR, multiplication, constant-write and cell-dereference instructions. Register-write dereferences, jumps and Keccak instructions supply no equality through this extraction function; they require their own source rules.
+
+[Dsl/Assertions.lean](../LeanVmSecurity/Recursion/Guest/Translation/Dsl/Assertions.lean) encodes scalar source literals, variables, generator powers, addition and multiplication. `encode_sound` connects defined symbolic terms to source expression evaluation. `validateAssertion_sound` proves an accepted equality assertion actually executes successfully in the source semantics, provided the source-variable interpretation and executed-instruction premises hold.
+
+[Dsl/Validator.lean](../LeanVmSecurity/Recursion/Guest/Translation/Dsl/Validator.lean) defines the computable `validate : Ast → Program → Certificate → Bool`. Its supported source body consists of scalar advice, scalar lets, equality assertions and a final bare return. A certificate supplies a nonjump instruction prefix and a derivation for each source clause. `checkPrefix` binds every supplied instruction to its actual program slot and excludes early halting. `prefixEquations_sound` proves that every successful reference run to the final pair executes the prefix and establishes all its extracted equalities. `checkBlock_sound` executes every supported source statement; `checkMain_sound` invokes the checked source main.
+
+The kernel-checked soundness theorem is:
+
+```lean
+validate_sound (ast : Ast) (prog : Program) (cert : Certificate)
+    (checked : validate ast prog cert = true) (input : PublicInput) (trace : Trace prog)
+    (valid : ValidExecution prog input trace) : Main ast trace.image.read
+```
+
+This is a conservative scalar fragment. It does not implement the requested whole-guest translation validator. Buffer bindings, integer specialization, inline-instance maps, control-flow joins, calls and returns, loop cutpoints, jump-table dispatch, range/membership assertions and source-precompile lowering need further checking rules and soundness proofs. The semantic definitions for these source constructs are not translation proofs. The certificate does not contain the requested compiler-extracted variable, inline or loop maps.
+
+## Full-corpus diagnostics and unsupported cases
+
+[Dsl/Pinned.lean](../LeanVmSecurity/Recursion/Guest/Translation/Dsl/Pinned.lean) imports every compiled range from [ranges.txt](../tests/fixtures/guest-translation/ranges.txt). Its single `diagnostics_checked` native check verifies all 488,806 emitted instructions are covered by exactly 992 contiguous, nonempty ranges, imports all 120 source functions and 85 arrays, and scans every range for jumps. Exactly 991 ranges contain jumps. The sole range without a jump is `__jump_tables`, the 16,555-instruction initializer at PC zero; binding its writes to source dispatch remains an obligation. Names, entries, sizes, jump counts and the first jump PC for every unsupported range are in [validator-coverage.json](../tests/fixtures/guest-translation/validator-coverage.json); none is counted as validated. This report classifies unsupported features and does not assert per-range source simulation.
+
+`main_lookup` identifies the imported source main. `main_unsupported` proves, in the kernel and for every program and certificate, that the scalar validator rejects that main: its first statement allocates `StackBuf(8)`, which the scalar encoder rejects. **Whole-guest translation coverage is therefore 0/992 ranges.** The native result is exhaustive corpus diagnostics, not an acceptance certificate, and supplies no execution-to-source theorem for the pinned guest. The Phase 1 occurrence proofs remain necessary.
+
+The native audit admits exactly the private axiom generated for `Dsl.Pinned.diagnostics_checked` and that theorem itself, in addition to the two Phase 1 axioms and their 19 declaration permissions. The resulting exact allowlist has three generated native axioms and 21 permitted dependent declarations. `validate_sound`, `checkBlock_sound`, `encode_sound`, `EqualityProof.check_sound`, the source semantics and `main_unsupported` have no native dependency.
+
+[GuestDsl.lean](../tests/LeanVmSecurityTests/GuestDsl.lean) exercises a nontrivial accepted scalar program and rejects missing premises, changed advice bindings, reversed equalities, mismatched transitivity, unsupported division, overflowing literals and unbound source variables. Its scalar-program correctness theorem applies the universal validator soundness theorem using a kernel-computed acceptance proof.
+
+The full `LeanVmSecurityTests` target, including the exact axiom audit, builds successfully with all 5,015 jobs. This establishes the implemented fragment's regressions and proof checking; it does not turn the corpus diagnostics into source translation acceptance.
+
+## Semantic obligations for extending validation
+
+Field division requires particular care. The source semantics requires a nonzero denominator. The pinned compiler's `FieldDiv` lowering emits only `quotient * denominator = numerator`; `0 / 0` therefore admits arbitrary quotients in VM constraints. Its AST comment claims rejection of `0 / 0`, while the lowering comment describes the actual weaker relation. A division translation rule must establish nonzeroness from available constraints rather than rely on witness-generation inversion. This observation is not a counterexample to a complete valid aggregation execution.
+
+`GuestDsl.division_constraint_zero` and `GuestDsl.division_zero_rejected` kernel-prove the local distinction: quotient one satisfies the multiplication constraint with zero numerator and denominator, while strict source division has no evaluation there. Thus a rule translating that multiplication instruction directly to strict division would be unsound.
+
+Source Keccak with a partial final cell also requires proof that unused bytes are zero: the source byte hash truncates at the declared length, whereas the compiler absorbs the complete cell after XORing padding. The pinned compiler documents that this zero-tail condition is not enforced by the precompile alone. Canonical top limbs and the exact even/odd layout transitions must also be derived from the executed Keccak constraints.
+
+A full validator needs a source-control continuation at each bytecode cutpoint, with a proved simulation that preserves source environments on both branch successors, restores the correct call frame at returns and threads runtime-loop captures. The untrusted certificate must record source statement identities, complete inline stacks, `Const` substitutions, variable bindings, loop cutpoints and all dispatcher targets. Certificate checks must establish source coverage as well as actual instruction bindings. Neither line metadata nor matching instruction counts establishes that correspondence.
+
+The source `Main` judgment existentially selects buffer allocations in the shared image. The whole-program result must additionally preserve the checked allocation and ABI interpretation, including the public-input run and every reader-visible allocation. Existence of a source execution somewhere in that image does not by itself identify those runs with `GuestReader`'s offsets. These bindings belong in the simulation invariant and its exported execution witness before the layer-2 reader composition can use it.
+
+## Specification proof areas after full translation validation
+
+The specification endpoint is `(guest.read stack).statement.publicInput = input ∧ GuestChecks guest stack`, using ordered claim lists and the advised IV carried by the decoded statement. The following estimates are person-days for deterministic source-semantics-to-specification proofs, assuming a completed whole-guest translation checker. Shared arithmetic, memory and encoding lemmas are accounted for once; the estimates do not include signature-security or leanDA-availability theorems.
+
+| Specification area | Main obligations | Person-days |
+| --- | --- | ---: |
+| Field and exponent encodings | Canonical limbs, bit/digit reconstruction, bounded pointers and integer/field readings | 5–10 |
+| Keccak and transcript | Byte padding, cell layouts, overwrite duplex, scalar packing and cursor order | 8–15 |
+| Merkle, PCS and deferred verifier | Query/cap authentication, WHIR configuration, openings, terminal claims and exact emitted bytecode value | 35–60 |
+| Bus, instruction tables, Keccak GKR and ring switching | Compressed rounds, selector placement, algebraic claims and verifier composition | 25–45 |
+| XMSS | Expanded advice to exact bytes, WOTS/address/Merkle reconstruction and the ported byte verifier | 10–18 |
+| SPHINCS | Expanded advice to exact bytes, FORS/WOTS/hypertree reconstruction and the ported byte verifier | 12–22 |
+| Coverage | Every supporting occurrence, distinct matching slots, both regions and every published/extra slot | 8–14 |
+| Ordered statement hashing | Exact claim bytes in given order, advised IV, DA digest, even-scalar padding and equality to public memory | 6–10 |
+| Batching and leaf | Fresh-before-carried transcript, compressed sumcheck, output claim and the leaf zero-point arm | 8–14 |
+| DA | Direct dual-code membership bridge and unchanged inherited digest | 10–18 |
+| Decoding and main composition | All reader reconstruction guards and assembly of decoded-statement `GuestChecks` | 8–14 |
+
+The unfinished layer-1 work precedes these proofs: compiler certificate extraction, scalar/buffer environment interpretation, verified specialization and unrolling, call/return and loop simulation, precompile lowering, and one successful acceptance check over the complete pinned program. Whole-program acceptance is a separate deliverable from the diagnostic certificate.

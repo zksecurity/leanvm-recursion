@@ -104,17 +104,17 @@ The guest emits 488,806 instructions and pads to 524,288. Bytecode occupies 64 M
 | `sp_upper_layer` (inline) | 3868 | 22 | 0 | Signatures.{Sphincs.Scheme,Verify}: byte-exact FORS/WOTS/hypertree verification | 2–5 |
 | `verify_sig_lean_sphincs` | 3881 | 378 | 1 | Signatures.{Sphincs.Scheme,Verify}: byte-exact FORS/WOTS/hypertree verification | 8–15 |
 | `statement_digest` | 3973 | 88 | 1 | Recursion.Statement.publicInput: hash the guest-decoded lists, DA and carried claim to the actual VM input | 3–6 |
-| `zero_state` (inline) | 4015 | 42 | 0 | Recursion.{Statement,Coverage}: sorted digest with multiplicities and positional support coverage of decoded lists | 2–6 |
-| `list_split` | 4021 | 33 | 1 | Recursion.{Statement,Coverage}: sorted digest with multiplicities and positional support coverage of decoded lists | 2–6 |
-| `claim_list_digest` | 4039 | 1539 | 3 | Recursion.{Statement,Coverage}: sorted digest with multiplicities and positional support coverage of decoded lists | 2–6 |
-| `claim_list_last` (Const template) | 4073 | 1603 | 17 | Recursion.{Statement,Coverage}: sorted digest with multiplicities and positional support coverage of decoded lists | 2–6 |
-| `child_claims` (inline) | 4085 | 3756 | 2 | Recursion.{Statement,Coverage}: sorted digest with multiplicities and positional support coverage of decoded lists | 2–6 |
-| `child_claim_list_digest` | 4101 | 62 | 1 | Recursion.{Statement,Coverage}: sorted digest with multiplicities and positional support coverage of decoded lists | 2–6 |
-| `child_claim_list_any` | 4125 | 909 | 1 | Recursion.{Statement,Coverage}: sorted digest with multiplicities and positional support coverage of decoded lists | 2–6 |
-| `child_claims_mono` (inline) | 4149 | 2962 | 2 | Recursion.{Statement,Coverage}: sorted digest with multiplicities and positional support coverage of decoded lists | 2–6 |
-| `child_claim_list_mono` | 4170 | 886 | 1 | Recursion.{Statement,Coverage}: sorted digest with multiplicities and positional support coverage of decoded lists | 2–6 |
-| `child_claim_list_mono_last` (Const template) | 4204 | 1160 | 17 | Recursion.{Statement,Coverage}: sorted digest with multiplicities and positional support coverage of decoded lists | 2–6 |
-| `child_claim_list_last` (Const template) | 4220 | 1059 | 17 | Recursion.{Statement,Coverage}: sorted digest with multiplicities and positional support coverage of decoded lists | 2–6 |
+| `zero_state` (inline) | 4015 | 42 | 0 | Recursion.{Statement,Coverage}: ordered digest with multiplicities and positional support coverage of decoded lists | 2–6 |
+| `list_split` | 4021 | 33 | 1 | Recursion.{Statement,Coverage}: ordered digest with multiplicities and positional support coverage of decoded lists | 2–6 |
+| `claim_list_digest` | 4039 | 1539 | 3 | Recursion.{Statement,Coverage}: ordered digest with multiplicities and positional support coverage of decoded lists | 2–6 |
+| `claim_list_last` (Const template) | 4073 | 1603 | 17 | Recursion.{Statement,Coverage}: ordered digest with multiplicities and positional support coverage of decoded lists | 2–6 |
+| `child_claims` (inline) | 4085 | 3756 | 2 | Recursion.{Statement,Coverage}: ordered digest with multiplicities and positional support coverage of decoded lists | 2–6 |
+| `child_claim_list_digest` | 4101 | 62 | 1 | Recursion.{Statement,Coverage}: ordered digest with multiplicities and positional support coverage of decoded lists | 2–6 |
+| `child_claim_list_any` | 4125 | 909 | 1 | Recursion.{Statement,Coverage}: ordered digest with multiplicities and positional support coverage of decoded lists | 2–6 |
+| `child_claims_mono` (inline) | 4149 | 2962 | 2 | Recursion.{Statement,Coverage}: ordered digest with multiplicities and positional support coverage of decoded lists | 2–6 |
+| `child_claim_list_mono` | 4170 | 886 | 1 | Recursion.{Statement,Coverage}: ordered digest with multiplicities and positional support coverage of decoded lists | 2–6 |
+| `child_claim_list_mono_last` (Const template) | 4204 | 1160 | 17 | Recursion.{Statement,Coverage}: ordered digest with multiplicities and positional support coverage of decoded lists | 2–6 |
+| `child_claim_list_last` (Const template) | 4220 | 1059 | 17 | Recursion.{Statement,Coverage}: ordered digest with multiplicities and positional support coverage of decoded lists | 2–6 |
 | `da_verify` | 4238 | 206 | 5 | GuestInterface.DaChecked: direct DA dual-code membership and digest; separate leanDA specification bridge required | 3–8 |
 | `da_row_shape` | 4281 | 29 | 1 | GuestInterface.DaChecked: direct DA dual-code membership and digest; separate leanDA specification bridge required | 3–8 |
 | `da_verify_column` | 4293 | 64 | 2 | GuestInterface.DaChecked: direct DA dual-code membership and digest; separate leanDA specification bridge required | 3–8 |

@@ -135,7 +135,7 @@ def spec_for(name, line):
     if name == 'statement_digest':
         return 'Recursion.Statement.publicInput: hash the guest-decoded lists, DA and carried claim to the actual VM input', '3–6'
     if line < 4238:
-        return 'Recursion.{Statement,Coverage}: sorted digest with multiplicities and positional support coverage of decoded lists', '2–6'
+        return 'Recursion.{Statement,Coverage}: ordered digest with multiplicities and positional support coverage of decoded lists', '2–6'
     if line < 4406:
         return 'GuestInterface.DaChecked: direct DA dual-code membership and digest; separate leanDA specification bridge required', '3–8'
     if name == 'main':
@@ -230,12 +230,24 @@ def write_export(source, metadata, bytecode):
     stable += [line for line in metadata.splitlines() if line.startswith(('FUNC\t', 'OP\t'))]
     (OUTPUT / 'metadata.tsv.gz').write_bytes(gzip.compress(('\n'.join(stable) + '\n').encode(), mtime=0))
     (OUTPUT / 'functions.json').write_text(json.dumps(ranges, indent=2) + '\n')
+    (OUTPUT / 'ranges.txt').write_text('\n'.join(f"{r['name']},{r['entry']},{r['size']}" for r in ranges))
     slices = [op for op in ops if 17401 <= op['pc'] < 17409 or 23420 <= op['pc'] < 23423 or 58056 <= op['pc'] < 58061]
     (OUTPUT / 'slices.json').write_text(json.dumps(slices, indent=2) + '\n')
     inventory(source, ops, ranges, edges)
+    coverage = []
+    for row in ranges:
+        jumps = [op['pc'] for op in ops[row['entry']:row['entry'] + row['size']] if op['raw'][0] == 4]
+        coverage.append(dict(name=row['name'], entry=row['entry'], size=row['size'],
+            status='unsupported', reason=('control-flow-simulation' if jumps else 'source-dispatch-initialization'),
+            jump_instructions=len(jumps), first_jump=(jumps[0] if jumps else None)))
+    coverage_path = OUTPUT / 'validator-coverage.json'
+    coverage_path.write_text(json.dumps(dict(revision=REVISION, validated_ranges=0,
+        unsupported_ranges=len(coverage), ranges=coverage), indent=2) + '\n')
     (OUTPUT / 'manifest.json').write_text(json.dumps(dict(revision=REVISION,
         bytecode_sha256=hashlib.sha256(expected).hexdigest(),
         raw_sha256=hashlib.sha256((OUTPUT / 'program.txt').read_bytes()).hexdigest(),
+        source_ast_sha256=hashlib.sha256((ROOT / 'LeanVmSecurity/Recursion/Guest/Translation/Dsl/Source.lean').read_bytes()).hexdigest(),
+        validator_coverage_sha256=hashlib.sha256(coverage_path.read_bytes()).hexdigest(),
         emitted_slots=len(ops), padded_slots=2**19, compiled_ranges=len(ranges), compiled_edges=len(edges)), indent=2) + '\n')
 
 
@@ -253,13 +265,20 @@ def main():
         text = compiler.read_text()
         anchor = '    // Assign entry program counters and frame sizes.'
         assert text.count(anchor) == 1
-        compiler.write_text(text.replace(anchor, EDGE_HOOK + anchor))
+        text = text.replace(anchor, EDGE_HOOK + anchor)
+        source_hook = 'pub fn compile(ast: &Ast) -> Program {'
+        assert text.count(source_hook) == 1
+        text = text.replace(source_hook, source_hook + '\n    if let Ok(path) = std::env::var("GUEST_SOURCE_EXPORT") { guest_source_export::export(ast, &path); }')
+        compiler.write_text(text.replace('mod ast;', 'mod ast;\nmod guest_source_export;'))
+        shutil.copy2(ROOT / 'tests/rust/guest-source-export.rs', compiler.parent / 'guest_source_export.rs')
         examples = checkout / 'crates/rec_aggregation/examples'
         examples.mkdir(exist_ok=True)
         shutil.copy2(ROOT / 'tests/rust/guest-translation.rs', examples / 'guest-translation.rs')
-        env = dict(os.environ, RUSTFLAGS='-C target-cpu=native')
+        env = dict(os.environ, RUSTFLAGS='-C target-cpu=native', GUEST_SOURCE_EXPORT=str(directory / 'Source.lean'))
         subprocess.run(['cargo', 'build', '--release', '--jobs', '4', '-p', 'rec_aggregation', '--example', 'guest-translation'], cwd=checkout, env=env, check=True)
         metadata = subprocess.check_output([checkout / 'target/release/examples/guest-translation', directory], env=env, text=True)
+        source_ast = ROOT / 'LeanVmSecurity/Recursion/Guest/Translation/Dsl/Source.lean'
+        shutil.copy2(directory / 'Source.lean', source_ast)
         write_export(source, metadata, (directory / 'bytecode.bin').read_bytes())
     assert not subprocess.check_output(['git', '-C', source, 'status', '--porcelain'])
     print('Exported full program, source/compiled inventories and call graphs; both bytecode comparisons passed.')
