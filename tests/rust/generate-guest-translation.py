@@ -350,6 +350,24 @@ def inventory(source, ops, ranges, edges):
         (OUTPUT / filename).write_text('\n'.join(graph))
 
 
+def write_coverage(ranges, ops):
+    certificate_source = (ROOT / 'LeanVmSecurity/Recursion/Guest/Translation/Dsl/RangePinned.lean').read_text()
+    indices = {int(i) for i in re.findall(r'CompilerData\.function(\d+)', certificate_source)}
+    checked_names = {ranges[i + 1]['name'] for i in indices}
+    coverage = []
+    for row in ranges:
+        jumps = [op['pc'] for op in ops[row['entry']:row['entry'] + row['size']] if op['raw'][0] == 4]
+        checked = row['name'] in checked_names
+        coverage.append(dict(name=row['name'], entry=row['entry'], size=row['size'],
+            status=('validated' if checked else 'unsupported'),
+            reason=('complete-source-range' if checked else ('control-flow-simulation' if jumps else 'source-dispatch-initialization')),
+            jump_instructions=len(jumps), first_jump=(jumps[0] if jumps else None)))
+    path = OUTPUT / 'validator-coverage.json'
+    path.write_text(json.dumps(dict(revision=REVISION, validated_ranges=len(checked_names),
+        unsupported_ranges=len(coverage) - len(checked_names), ranges=coverage), indent=2) + '\n')
+    return path
+
+
 def write_export(source, metadata, bytecode):
     expected = gzip.decompress((ROOT / 'tests/fixtures/aggregation/bytecode.bin.gz').read_bytes())
     assert bytecode == expected, 'compiler bytecode differs from the pinned fixture'
@@ -369,15 +387,7 @@ def write_export(source, metadata, bytecode):
     slices = [op for op in ops if 17401 <= op['pc'] < 17409 or 23420 <= op['pc'] < 23423 or 58056 <= op['pc'] < 58061]
     (OUTPUT / 'slices.json').write_text(json.dumps(slices, indent=2) + '\n')
     inventory(source, ops, ranges, edges)
-    coverage = []
-    for row in ranges:
-        jumps = [op['pc'] for op in ops[row['entry']:row['entry'] + row['size']] if op['raw'][0] == 4]
-        coverage.append(dict(name=row['name'], entry=row['entry'], size=row['size'],
-            status='unsupported', reason=('control-flow-simulation' if jumps else 'source-dispatch-initialization'),
-            jump_instructions=len(jumps), first_jump=(jumps[0] if jumps else None)))
-    coverage_path = OUTPUT / 'validator-coverage.json'
-    coverage_path.write_text(json.dumps(dict(revision=REVISION, validated_ranges=0,
-        unsupported_ranges=len(coverage), ranges=coverage), indent=2) + '\n')
+    coverage_path = write_coverage(ranges, ops)
     (OUTPUT / 'manifest.json').write_text(json.dumps(dict(revision=REVISION,
         bytecode_sha256=hashlib.sha256(expected).hexdigest(),
         raw_sha256=hashlib.sha256((OUTPUT / 'program.txt').read_bytes()).hexdigest(),

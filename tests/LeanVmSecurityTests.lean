@@ -28,6 +28,8 @@ public import LeanVmSecurityTests.GuestTranslation
 public import LeanVmSecurityTests.GuestDsl
 public import LeanVmSecurityTests.GuestCompiler
 public import LeanVmSecurityTests.GuestFrameCheck
+public import LeanVmSecurityTests.GuestAbi
+public import LeanVmSecurityTests.GuestRange
 public import LeanVmSecurityTests.GuestAllocation
 public import LeanVmSecurityTests.GuestReaderGuards
 meta import LeanVmSecurity

@@ -1,0 +1,118 @@
+/-
+Copyright (c) 2026 zkSecurity.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
+module
+
+public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.Abi
+
+/-! Source-control certificates preserve lexical bindings while expanding checked static branches and unrolls. -/
+
+set_option autoImplicit false
+@[expose] public section
+namespace LeanVmSecurity.Recursion.Translation.Dsl
+open LeanVmSecurity.Field LeanVmSecurity.Semantics
+
+/-- A finite source-control derivation selects only statically justified expansions. -/
+inductive StaticCertificate where
+  /-- Evaluate the complete explicit return tuple. -/
+  | returned (evidence : List ValueEvidence)
+  /-- Check one ordinary source step and its exact frame-map successor. -/
+  | step (clause : FrameClause) (rest : StaticCertificate)
+  /-- Fold an integer comparison using the represented compile-time environment. -/
+  | branch (rest : StaticCertificate)
+  /-- Expand a complete static unroll after checking both bounds. -/
+  | unroll (rest : StaticCertificate)
+
+/-- Check static control flow and every reachable source assertion until the first return. -/
+def checkStaticBody (ast : Ast) (premises : List Equation) (map : FrameMap) (body : List Stmt) :
+    StaticCertificate → Option (List ValueTerm)
+  | .returned evidence => match body with
+    | .return_ _ es :: _ => checkArguments ast map premises es evidence
+    | _ => none
+  | .step clause certificate => do
+    match body with
+    | stmt :: rest =>
+      let next ← checkFrameStep ast map premises stmt clause
+      checkStaticBody ast premises next rest certificate
+    | _ => none
+  | .branch certificate => do
+    match body with
+    | .if_ _ eq a b yes no _ :: rest =>
+      let x ← map.integer ast a
+      let y ← map.integer ast b
+      checkStaticBody ast premises map ((if (x == y) == eq then yes else no) ++ rest) certificate
+    | _ => none
+  | .unroll certificate => do
+    match body with
+    | .unroll _ name lo hi inner :: rest =>
+      let l ← map.integer ast lo
+      let h ← map.integer ast hi
+      guard (l ≤ h)
+      checkStaticBody ast premises map (unrollBody name inner l (h - l) ++ rest) certificate
+    | _ => none
+
+/-- Accepted static-control checking executes the original source body with exact tuple values. -/
+theorem checkStaticBody_sound (ast : Ast) (premises : List Equation)
+    (read : K → Option E) (fp : K) (valid : ∀ eq ∈ premises, eq.Holds read fp)
+    (certificate : StaticCertificate) (map : FrameMap) (body : List Stmt) (env : Env)
+    (represents : map.Represents env read fp) (terms : List ValueTerm)
+    (checked : checkStaticBody ast premises map body certificate = some terms) :
+    ∃ values, Block ast read env body (.returned values) ∧ valueTuple read fp terms = some values := by
+  induction certificate generalizing map body env with
+  | returned evidence =>
+    cases body with
+    | nil => cases checked
+    | cons stmt rest =>
+      cases stmt <;> try cases checked
+      rename_i line es
+      obtain ⟨values, args, tuple⟩ := checkArguments_sound ast map premises read fp env represents valid es evidence terms checked
+      exact ⟨values, .returned (.return_ args), tuple⟩
+  | step clause certificate ih =>
+    cases body with
+    | nil => cases checked
+    | cons stmt rest =>
+      obtain ⟨next, hs, ht⟩ := Option.bind_eq_some_iff.mp checked
+      obtain ⟨middle, sourceStep, represented⟩ := checkFrameStep_sound ast map premises read fp env represents valid stmt clause next hs
+      obtain ⟨values, tail, tuple⟩ := ih next rest middle represented ht
+      exact ⟨values, .next sourceStep tail, tuple⟩
+  | branch certificate ih =>
+    cases body with
+    | nil => cases checked
+    | cons stmt rest =>
+      cases stmt <;> try cases checked
+      rename_i line eq a b yes no force
+      obtain ⟨x, hx, tail⟩ := Option.bind_eq_some_iff.mp checked
+      obtain ⟨y, hy, tail⟩ := Option.bind_eq_some_iff.mp tail
+      have left := (map.integer_sound ast a env read fp represents) ▸ hx
+      have right := (map.integer_sound ast b env read fp represents) ▸ hy
+      obtain ⟨values, selected, tuple⟩ := ih map _ env represents tail
+      refine ⟨values, ?_, tuple⟩
+      rcases Block.append_cases _ rest (.returned values) selected with ⟨middle, arm, continuation⟩ | ⟨out, same, arm⟩
+      · exact .next (.ifConst left right arm) continuation
+      · cases same
+        exact .returned (.ifConst left right arm)
+  | unroll certificate ih =>
+    cases body with
+    | nil => cases checked
+    | cons stmt rest =>
+      cases stmt <;> try cases checked
+      rename_i line name lo hi inner
+      obtain ⟨l, hl, tail⟩ := Option.bind_eq_some_iff.mp checked
+      obtain ⟨h, hh, tail⟩ := Option.bind_eq_some_iff.mp tail
+      obtain ⟨order, tail⟩ := guard_some tail
+      have low := (map.integer_sound ast lo env read fp represents) ▸ hl
+      have high := (map.integer_sound ast hi env read fp represents) ▸ hh
+      obtain ⟨values, expanded, tuple⟩ := ih map _ env represents tail
+      have width : l + (h - l) = h := Nat.add_sub_of_le order
+      refine ⟨values, ?_, tuple⟩
+      rcases Block.append_cases _ rest (.returned values) expanded with ⟨middle, iterations, continuation⟩ | ⟨out, same, iterations⟩
+      · have loop := unrollBody_sound ast read name inner l (h - l) env (.next middle) iterations
+        rw [width] at loop
+        exact .next (.unroll low high order loop) continuation
+      · cases same
+        have loop := unrollBody_sound ast read name inner l (h - l) env (.returned values) iterations
+        rw [width] at loop
+        exact .returned (.unroll low high order loop)
+
+end LeanVmSecurity.Recursion.Translation.Dsl

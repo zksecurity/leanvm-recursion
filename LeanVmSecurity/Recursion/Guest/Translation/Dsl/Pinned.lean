@@ -7,8 +7,10 @@ module
 public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.Source
 public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.Validator
 public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.CompilerPinned
+public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.RangePinned
 public import LeanVmSecurity.Recursion.Guest.Translation.Program
 public meta import LeanVmSecurity.Recursion.Guest.Translation.Dsl.CompilerPinned
+public meta import LeanVmSecurity.Recursion.Guest.Translation.Dsl.RangePinned
 public meta import LeanVmSecurity.Recursion.Guest.Translation.Dsl.Source
 public meta import LeanVmSecurity.Recursion.Guest.Translation.Program
 
@@ -56,14 +58,14 @@ def diagnostics : Bool :=
   match Translation.Pinned.parsed, ranges with
   | some code, some rows => code.size == 488806 && rows.length == 992 &&
       source.funcs.length == 120 && source.arrays.length == 85 &&
-      CompilerPinned.diagnostics code &&
+      CompilerPinned.diagnostics code && RangePinned.accepted code &&
       partition code.size 0 rows &&
       (rows.filter (fun row => jumpCount code row > 0)).length == 991 &&
       (rows.filter (fun row => jumpCount code row == 0)).all
         (fun row => row.name == "__jump_tables" && row.entry == 0 && row.size == 16555)
   | _, _ => false
 
-/-- One native check covers all instructions and ranges, identifying 991 control-flow ranges and one dispatcher initializer. -/
+/-- One native check covers all compiler metadata and accepts every listed complete source-range certificate. -/
 theorem diagnostics_checked : diagnostics = true := by native_decide
 
 /-- The imported main is the actual source definition before lowering. -/
