@@ -26,6 +26,7 @@ public import LeanVmSecurityTests.Aggregation
 public import LeanVmSecurityTests.LayoutRecursion
 public import LeanVmSecurityTests.GuestTranslation
 public import LeanVmSecurityTests.GuestDsl
+public import LeanVmSecurityTests.GuestAllocation
 meta import LeanVmSecurity
 
 /-!

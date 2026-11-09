@@ -121,6 +121,10 @@ lean_exe guestReaderFixture where
 lean_exe guestReaderTests where
   root := `bench.GuestReaderTest
 
+/-- Pinned-program fixed-image regression for empty reader-visible allocations. -/
+lean_exe guestAllocationFixture where
+  root := `bench.GuestAllocation
+
 /-- Isolated extraction codeword and sparse tensor measurements. -/
 lean_exe extractionKernels where
   root := `bench.ExtractionKernels
