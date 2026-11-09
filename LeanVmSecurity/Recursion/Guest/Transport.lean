@@ -6,6 +6,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import LeanVmSecurity.Recursion.Guest.Signatures
+public import LeanVmSecurity.Recursion.Guest.Occurrences
 public import LeanVmSecurity.Wire.Announcement
 
 /-! Invert expanded verifier advice to canonical fixed-integer bincode child proofs. -/
@@ -84,34 +85,43 @@ theorem parseSpan_sound {α : Type} (span : Span) (parser : List E → Option α
 /-- The pinned shared-cap depth; aggregation.rs line 969 and guest line 1465. -/
 def capDepth (queries depth : Nat) : Nat := min (Nat.clog 2 queries) depth
 
-/-- Full paths supply each sibling once to the canonical level-order pruning algorithm. -/
-def prunedBatch (height rowWords leafWords : Nat) (queries : List Nat)
-    (caps : Span) : Decode Wire.Batch := do
+/-- Decode every full leaf and selected sibling path in query occurrence order. -/
+def occurrenceBatch (height leafWords : Nat) (queries : List Nat) (caps : Span) : Decode OccurrenceBatch := do
   let cap := capDepth queries.length height
   unless caps.size == GuestLayout.orderedDigestCells * 2 ^ cap do throw "Merkle cap width"
-  let mut rows : Std.HashMap Nat (List K) := {}
-  let mut nodes : Std.HashMap (Nat × Nat) Commit.Digest := {}
+  let mut paths := []
   for query in queries do
     let full ← pop "merkle_leaf_rows" leafWords
     let row ← full.toList.mapM fun value => do
       unless value.limb 1 == 0 && value.limb 2 == 0 do throw "non-base-field Merkle row"
       return value.limb 0
-    unless (row.take (leafWords - rowWords)).all (· == 0) do throw "nonzero omitted Merkle prefix"
-    let row := row.drop (leafWords - rowWords)
-    if let some prior := rows[query]? then
-      unless prior == row do throw "inconsistent duplicate Merkle row"
-    rows := rows.insert query row
     let path ← popRegion "merkle_children" (GuestLayout.orderedDigestCells * (height - cap))
+    let mut siblings := []
     for level in [:height] do
       let sibling ← if level < height - cap then
           spanDigest path (GuestLayout.orderedDigestCells * level + if query / 2 ^ level % 2 == 0 then 2 else 0)
         else
           spanDigest caps (2 * (((2 ^ height + query) / 2 ^ level) ^^^ 1))
-      let key := (level, (query / 2 ^ level) ^^^ 1)
+      siblings := sibling :: siblings
+    paths := ⟨query, row, siblings.reverse⟩ :: paths
+  return ⟨paths.reverse⟩
+
+/-- Recover a compressed transport only when full occurrences admit its zero padding and sharing. -/
+def prunedBatch (height rowWords leafWords : Nat) (batch : OccurrenceBatch) : Except String Wire.Batch := do
+  let mut rows : Std.HashMap Nat (List K) := {}
+  let mut nodes : Std.HashMap (Nat × Nat) Commit.Digest := {}
+  for path in batch.paths do
+    unless (path.leaf.take (leafWords - rowWords)).all (· == 0) do throw "nonzero omitted Merkle prefix"
+    let row := path.leaf.drop (leafWords - rowWords)
+    if let some prior := rows[path.index]? then
+      unless prior == row do throw "inconsistent duplicate Merkle row"
+    rows := rows.insert path.index row
+    for (sibling, level) in path.siblings.zipIdx do
+      let key := (level, (path.index / 2 ^ level) ^^^ 1)
       if let some prior := nodes[key]? then
         unless prior == sibling do throw "inconsistent shared Merkle sibling"
       nodes := nodes.insert key sibling
-  let positions := Commit.positions queries
+  let positions := Commit.positions batch.queries
   let rowData ← positions.mapM fun index => do
     let some row := rows[index]? | throw "missing queried Merkle row"
     bounded row
@@ -160,8 +170,8 @@ def childTransport (setup : Setup) (bytecode : ByteArray) (input : PublicInput) 
       let mut batches := []
       for (shape, positions) in shapes.zip queries do
         let width := GuestLayout.orderedDigestCells * 2 ^ capDepth positions.length shape.1
-        let batch ← prunedBatch shape.1 shape.2.1 shape.2.2 positions
-          (caps.slice capOffset width)
+        let occurrences ← occurrenceBatch shape.1 shape.2.2 positions (caps.slice capOffset width)
+        let batch ← prunedBatch shape.1 shape.2.1 shape.2.2 occurrences
         batches := batch :: batches
         capOffset := capOffset + width
       unless capOffset == caps.size && flags.size * GuestLayout.orderedDigestCells == capOffset do throw "unused shared cap cells"

@@ -38,13 +38,53 @@ def lazyAdvice : IO Unit := do
     if i == 2 || i == 3 then .ok 0 else .error "unused path half read"⟩
   let data : Channels := ({} : Channels).insert "merkle_leaf_rows" [testSpan #[ofK 1]]
     |>.insert "merkle_children" [path]
-  let _ ← IO.ofExcept ((prunedBatch 1 1 1 [0] caps).run' data)
+  let occurrences ← IO.ofExcept ((occurrenceBatch 1 1 [0] caps).run' data)
+  let _ ← IO.ofExcept (prunedBatch 1 1 1 occurrences)
   check "empty subregion never reads backing storage"
     ((Span.mk 0 (fun _ => .error "empty region read")).cells 0 0 == .ok #[])
+
+/-- Coherent full leaves need not admit the compressed transport's omitted zero padding. -/
+def fullLeafRecoveryGap : IO Unit := do
+  let full : List K := 1 :: List.replicate 63 0
+  let restored : List K := List.replicate 64 0
+  let leaf := Commit.hashLeaf full
+  let parent := Commit.compress leaf leaf
+  let root := Commit.compress parent parent
+  let leafCells := (Commit.digestScalars leaf).toArray
+  let parentCells := (Commit.digestScalars parent).toArray
+  let caps : Span := ⟨16, fun i =>
+    if i == 10 || i == 11 then .ok leafCells[i - 10]!
+    else if i == 6 || i == 7 then .ok parentCells[i - 6]!
+    else .error "unused coherent cap cell read"⟩
+  let leafRows := List.replicate 4 (testSpan (full.map ofK).toArray)
+  let advice : Channels := ({} : Channels).insert "merkle_leaf_rows" leafRows
+    |>.insert "merkle_children" (List.replicate 4 (testSpan #[]))
+  let occurrences ← IO.ofExcept ((occurrenceBatch 2 64 [0, 0, 0, 0] caps).run' advice)
+  check "retain full nonzero leaf prefixes" (occurrences.paths.map (·.leaf) == List.replicate 4 full)
+  check "coherent full occurrence acceptance" (occurrences.accepts 2 64 root)
+  check "nonzero prefix prevents compressed recovery" (prunedBatch 2 46 64 occurrences).toOption.isNone
+  let paddedLeaf := Commit.hashLeaf restored
+  let paddedParent := Commit.compress paddedLeaf leaf
+  let paddedRoot := Commit.compress paddedParent parent
+  check "zero restoration changes the recovered path root" (root != paddedRoot)
+  let recoveredFull : Commit.Pruned := ⟨[List.replicate 46 0], [leaf, parent]⟩
+  check "coherent path compression rejects after zero restoration"
+    (!Commit.accepts 2 46 64 [0, 0, 0, 0] recoveredFull root)
+  let nodeBytes := fun left right : Commit.Digest => ByteArray.mk (left.toArray ++ right.toArray)
+  let inputs := [Commit.leafBytes full, Commit.leafBytes restored,
+    nodeBytes leaf leaf, nodeBytes parent parent, nodeBytes paddedLeaf leaf, nodeBytes paddedParent parent]
+  check "no collision in the full or zero-restored tree inputs"
+    (inputs.all fun left => inputs.all fun right => left == right || Commit.hash left != Commit.hash right)
+  let minimal : OccurrenceBatch := ⟨[⟨0, [1, 0], []⟩]⟩
+  let recovered : Commit.Pruned := ⟨[[0]], []⟩
+  check "minimal full occurrence accepts" (minimal.accepts 0 2 (Commit.hashLeaf [1, 0]))
+  check "minimal zero-restored compression rejects"
+    (!Commit.accepts 0 1 2 [0] recovered (Commit.hashLeaf [1, 0]))
 
 /-- Reject malformed addresses, scalar encodings and inconsistent duplicate Merkle advice. -/
 def rejectedEncodings : IO Unit := do
   lazyAdvice
+  fullLeafRecoveryGap
   if capacity : 24 * 64 < USize.size then
     let book ← IO.ofExcept ((Fast.WordBook.build 64 capacity).mapError (fun e => s!"{repr e}"))
     let memory : GuestReader.Memory := ⟨⟨Array.replicate (24 * 32) 0⟩, 32, 64, book⟩
@@ -60,9 +100,12 @@ def rejectedEncodings : IO Unit := do
     let malformed : Channels := ({} : Channels).insert "meta" [testSpan #[0]]
     check "wrong advice width" ((pop "meta" GuestLayout.metaCells).run' malformed).toOption.isNone
     let contradictory : Channels := ({} : Channels).insert "merkle_leaf_rows" [testSpan #[ofK 1], testSpan #[ofK 2]]
-      |>.insert "merkle_children" [testSpan #[]]
-    check "duplicate Merkle rows disagree"
-      ((prunedBatch 1 1 1 [0, 0] (testSpan (Array.replicate 8 0))).run' contradictory).toOption.isNone
+      |>.insert "merkle_children" [testSpan #[], testSpan #[]]
+    let occurrences ← IO.ofExcept
+      ((occurrenceBatch 1 1 [0, 0] (testSpan (Array.replicate 8 0))).run' contradictory)
+    check "decoded occurrences preserve disagreeing rows"
+      (occurrences.paths.map (·.leaf) == [[1], [2]])
+    check "compressed recovery rejects disagreeing rows" (prunedBatch 1 1 1 occurrences).toOption.isNone
     let table ← IO.ofExcept sites
     check "all compiler witness sites" (table.toList.foldl (fun total entry => total + entry.2.length) 0 == 43332)
   else throw (IO.userError "machine index size")
