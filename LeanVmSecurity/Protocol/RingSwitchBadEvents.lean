@@ -21,11 +21,26 @@ def BadRingFamily (width : ℕ) (family : Fin 64 → E) (x : E) : Prop :=
     ∀ k : Fin width, frobPair Finset.univ (fun i : Fin 64 => ofK (g ^ i.val))
       (fun i => family i + x * family i ^ 2 ^ width) k = 0
 
-/-- Finite Frobenius vanishing is decidable from the candidate values. -/
+/-- Retain each slice error once before evaluating its Frobenius moments. -/
+@[noinline, nospecialize] def cacheFamily (family : Fin 64 → E) : Vector E 64 :=
+  Vector.ofFn family
+
+/-- Materializing the finite family preserves every slice error exactly. -/
+theorem cacheFamily_eq (family : Fin 64 → E) :
+    (fun i : Fin 64 => (cacheFamily family)[i.val]) = family := by
+  funext i
+  simp only [cacheFamily, Vector.getElem_ofFn]
+
+/-- Finite Frobenius vanishing is decided from shared candidate values. -/
 instance (width : ℕ) (family : Fin 64 → E) (x : E) :
     Decidable (BadRingFamily width family x) := by
-  unfold BadRingFamily
-  infer_instance
+  let values := cacheFamily family
+  let cached := fun i : Fin 64 => values[i.val]
+  have same : cached = family := cacheFamily_eq family
+  have result : Decidable (BadRingFamily width cached x) := by
+    unfold BadRingFamily
+    infer_instance
+  exact same ▸ result
 
 /-- A prefix-fixed candidate family disappears at the sampled ring-switching coefficient. -/
 def BadRingSwitch (width : ℕ) (candidates : List (Fin 64 → E)) (x : E) : Prop :=
