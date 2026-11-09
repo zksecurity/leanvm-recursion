@@ -4,8 +4,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 
-public import LeanVmSecurity.Prover.Keccak.Native
-meta import LeanVmSecurity.Prover.Keccak.Native
+public import LeanVmSecurity.Prover.Keccak.SharedTable
+meta import LeanVmSecurity.Prover.Keccak.SharedTable
 meta import Lean.Util.CollectAxioms
 meta import Lean.Elab.Command
 

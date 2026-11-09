@@ -212,6 +212,38 @@ theorem weightedQuarticTailGeneral_eq (w a da b db c dc d dd : Scalar) :
   funext w a da b db c dc d dd
   exact (weightedQuarticTailGeneral_eq w a da b db c dc d dd).symm
 
+/-- Reconstruct quartic coefficients with explicit coordinate expressions at each shift. -/
+@[inline] def weightedQuarticTailUnboxed (w a da b db c dc d dd : Scalar) : Vector Scalar 4 :=
+  let mul := CompStark.Sumcheck.extMulFive
+  let a := mul w a
+  let da := mul w da
+  let l0 := mul a b
+  let l2 := mul da db
+  let lAtOne := mul (add a da) (add b db)
+  let l1 := add (add lAtOne l0) l2
+  let r0 := mul c d
+  let r2 := mul dc dd
+  let rAtOne := mul (add c dc) (add d dd)
+  let r1 := add (add rAtOne r0) r2
+  let lAtY := add l0 (quarticShift (add l1 (quarticShift l2)))
+  let rAtY := add r0 (quarticShift (add r1 (quarticShift r2)))
+  let c0 := mul l0 r0
+  let c4 := mul l2 r2
+  let atOne := mul lAtOne rAtOne
+  let atY := mul lAtY rAtY
+  let atYOne := mul (add (add lAtY l1) l2) (add (add rAtY r1) r2)
+  let c3Input := add (add atY atYOne) (add atOne c0)
+  let c3 := add c3Input (quarticShift c3Input)
+  let total := add (add atOne c0) c4
+  let c4Shift := add c4 (quarticShift c4)
+  let c2Input := add (add (add atY c0) c3) (quarticShift (add c4Shift total))
+  let c2 := add c2Input (quarticShift c2Input)
+  #v[add (add total c2) c3, c2, c3, c4]
+
+/-- Explicit shift expressions preserve every interpolation coefficient. -/
+@[csimp] theorem weightedQuarticTailGeneral_code :
+    @weightedQuarticTailGeneral = @weightedQuarticTailUnboxed := rfl
+
 /-- Endpoint reconstruction preserves every equality-weighted positive coefficient. -/
 theorem weightedQuarticTail_eq (w a da b db c dc d dd : Scalar) (i : Fin 4) :
     (weightedQuarticTail w a da b db c dc d dd)[i] =

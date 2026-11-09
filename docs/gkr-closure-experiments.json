@@ -1,0 +1,586 @@
+{
+  "experiments": [
+    {
+      "name": "boxed",
+      "configuration": "Specialized row cache with boxed render and expansion",
+      "provenance": {
+        "binary": "3239331451d2d8c9de13f7adb02cbd1510e3c10174a01a4f1a7c38e5e6f058b3",
+        "sources": {
+          "LeanVmSecurity/Prover/Keccak/SharedTable.lean": "14a5ee37be6bd8897b1d393fdd26b88f63d3313fb7d06dddb3b839efa5a14324"
+        }
+      },
+      "phases": {
+        "pcs-set": {
+          "pcs-set/bus": 785271076,
+          "pcs-set/keccak": 3110010620
+        },
+        "pcs-fibonacci": {
+          "pcs-fibonacci/bus": 857736307,
+          "pcs-fibonacci/keccak": 3109033672
+        }
+      }
+    },
+    {
+      "name": "direct",
+      "configuration": "Specialized row cache, direct packed render and expansion, three-word byte-map accumulator",
+      "provenance": {
+        "binary": "aa8cfc4300512901aa712274ded22ef69f1d1e5ed0156f935acac3f78e8190d5",
+        "source_sha256": "833e6cb4f2f0e5a68ae60437512d0f3aacb5efa6d2f978ae82c833ea7b1dfe9b"
+      },
+      "phases": {
+        "pcs-set": {
+          "pcs-set/bus": 785190624,
+          "pcs-set/keccak": 2932864646
+        },
+        "pcs-fibonacci": {
+          "pcs-fibonacci/bus": 857676242,
+          "pcs-fibonacci/keccak": 2932476159
+        }
+      }
+    },
+    {
+      "name": "hoisted",
+      "configuration": "Direct shared rows with layer, group count, and base hoisted out of the source-word callback",
+      "provenance": {
+        "binary": "933415da448bbe34d9e9ae7a2ab89219bf7184fb515df87892c8208a602e5971",
+        "source_sha256": "5cdaca6478d977d2641f09a990127a5ad54b70940423207c56d67aed7de0258a"
+      },
+      "phases": {
+        "pcs-set": {
+          "pcs-set/bus": 785235592,
+          "pcs-set/keccak": 2604903150
+        },
+        "pcs-fibonacci": {
+          "pcs-fibonacci/bus": 857676228,
+          "pcs-fibonacci/keccak": 2604797280
+        }
+      }
+    },
+    {
+      "name": "copy",
+      "configuration": "Hoisted direct boxed-reference source copy",
+      "provenance": {
+        "binary": "bd3d94dff7ab3069986f8765eaa6eb39789c98b573da6cde9d968c468f185c65",
+        "source_sha256": "c2c8a42d1249a7db8ecbadd582f2f56638e3b96b697a2296a10b44eefa3e5833"
+      },
+      "phases": {
+        "pcs-set": {
+          "pcs-set/bus": 785256512,
+          "pcs-set/keccak": 2503117982
+        },
+        "pcs-fibonacci": {
+          "pcs-fibonacci/bus": 857707291,
+          "pcs-fibonacci/keccak": 2503236221
+        }
+      }
+    }
+  ],
+  "generated_c_before": {
+    "Bus/Gkr": {
+      "lp_LeanVmSecurity_LeanVmSecurity_Prover_Bus_roundTailWordLoop___redArg": {
+        "lean_alloc_ctor": 16,
+        "lean_alloc_closure": 0,
+        "lean_apply_": 0,
+        "lean_box_uint64": 0,
+        "lean_nat_pow": 0,
+        "lean_array_get": 0,
+        "lean_array_set": 0,
+        "lines": 4598
+      },
+      "lp_LeanVmSecurity_LeanVmSecurity_Prover_Bus_foldChildren___lam__0": {
+        "lean_alloc_ctor": 0,
+        "lean_alloc_closure": 0,
+        "lean_apply_": 0,
+        "lean_box_uint64": 0,
+        "lean_nat_pow": 0,
+        "lean_array_get": 1,
+        "lean_array_set": 0,
+        "lines": 9
+      },
+      "lp_LeanVmSecurity_LeanVmSecurity_Prover_Bus_foldChildren": {
+        "lean_alloc_ctor": 0,
+        "lean_alloc_closure": 1,
+        "lean_apply_": 0,
+        "lean_box_uint64": 0,
+        "lean_nat_pow": 0,
+        "lean_array_get": 1,
+        "lean_array_set": 0,
+        "lines": 24
+      }
+    },
+    "Bus/Packed": {
+      "lp_LeanVmSecurity_LeanVmSecurity_Prover_Bus_ScalarBuffer_foldChildren": {
+        "lean_alloc_ctor": 1,
+        "lean_alloc_closure": 0,
+        "lean_apply_": 0,
+        "lean_box_uint64": 0,
+        "lean_nat_pow": 0,
+        "lean_array_get": 0,
+        "lean_array_set": 0,
+        "lines": 56
+      }
+    },
+    "Keccak/SharedRows": {
+      "lp_LeanVmSecurity_LeanVmSecurity_Prover_Keccak_reuseRow___redArg": {
+        "lean_alloc_ctor": 3,
+        "lean_alloc_closure": 0,
+        "lean_apply_": 3,
+        "lean_box_uint64": 0,
+        "lean_nat_pow": 0,
+        "lean_array_get": 0,
+        "lean_array_set": 0,
+        "lines": 99
+      },
+      "lp_LeanVmSecurity_LeanVmSecurity_Prover_Keccak_reuseRow": {
+        "lean_alloc_ctor": 0,
+        "lean_alloc_closure": 0,
+        "lean_apply_": 0,
+        "lean_box_uint64": 0,
+        "lean_nat_pow": 0,
+        "lean_array_get": 0,
+        "lean_array_set": 0,
+        "lines": 8
+      },
+      "lp_LeanVmSecurity_LeanVmSecurity_Prover_Keccak_foldSharedRow___lam__0": {
+        "lean_alloc_ctor": 3,
+        "lean_alloc_closure": 0,
+        "lean_apply_": 0,
+        "lean_box_uint64": 0,
+        "lean_nat_pow": 0,
+        "lean_array_get": 0,
+        "lean_array_set": 0,
+        "lines": 748
+      },
+      "lp_LeanVmSecurity_LeanVmSecurity_Prover_Keccak_foldSharedRow": {
+        "lean_alloc_ctor": 0,
+        "lean_alloc_closure": 1,
+        "lean_apply_": 0,
+        "lean_box_uint64": 0,
+        "lean_nat_pow": 0,
+        "lean_array_get": 0,
+        "lean_array_set": 0,
+        "lines": 13
+      },
+      "lp_LeanVmSecurity_LeanVmSecurity_Prover_Keccak_foldSharedRows___lam__0": {
+        "lean_alloc_ctor": 1,
+        "lean_alloc_closure": 0,
+        "lean_apply_": 0,
+        "lean_box_uint64": 0,
+        "lean_nat_pow": 0,
+        "lean_array_get": 2,
+        "lean_array_set": 0,
+        "lines": 20
+      },
+      "lp_LeanVmSecurity_LeanVmSecurity_Prover_Keccak_reuseRow___at___00LeanVmSecurity_Prover_Keccak_shareRowsLoop___at___00LeanVmSecurity_Prover_Keccak_shareRows___at___00LeanVmSecurity_Prover_Keccak_foldSharedRows_spec__0_spec__0_spec__1___redArg": {
+        "lean_alloc_ctor": 3,
+        "lean_alloc_closure": 0,
+        "lean_apply_": 2,
+        "lean_box_uint64": 0,
+        "lean_nat_pow": 0,
+        "lean_array_get": 0,
+        "lean_array_set": 0,
+        "lines": 158
+      },
+      "lp_LeanVmSecurity_LeanVmSecurity_Prover_Keccak_shareRowsLoop___at___00LeanVmSecurity_Prover_Keccak_shareRows___at___00LeanVmSecurity_Prover_Keccak_foldSharedRows_spec__0_spec__0___redArg": {
+        "lean_alloc_ctor": 1,
+        "lean_alloc_closure": 0,
+        "lean_apply_": 1,
+        "lean_box_uint64": 0,
+        "lean_nat_pow": 0,
+        "lean_array_get": 0,
+        "lean_array_set": 0,
+        "lines": 34
+      },
+      "lp_LeanVmSecurity_LeanVmSecurity_Prover_Keccak_shareRows___at___00LeanVmSecurity_Prover_Keccak_foldSharedRows_spec__0___redArg": {
+        "lean_alloc_ctor": 0,
+        "lean_alloc_closure": 0,
+        "lean_apply_": 0,
+        "lean_box_uint64": 0,
+        "lean_nat_pow": 0,
+        "lean_array_get": 0,
+        "lean_array_set": 0,
+        "lines": 11
+      },
+      "lp_LeanVmSecurity_LeanVmSecurity_Prover_Keccak_foldSharedRows": {
+        "lean_alloc_ctor": 0,
+        "lean_alloc_closure": 2,
+        "lean_apply_": 0,
+        "lean_box_uint64": 0,
+        "lean_nat_pow": 0,
+        "lean_array_get": 1,
+        "lean_array_set": 0,
+        "lines": 20
+      },
+      "lp_LeanVmSecurity_LeanVmSecurity_Prover_Keccak_shareRows___at___00LeanVmSecurity_Prover_Keccak_foldSharedRows_spec__0": {
+        "lean_alloc_ctor": 0,
+        "lean_alloc_closure": 0,
+        "lean_apply_": 0,
+        "lean_box_uint64": 0,
+        "lean_nat_pow": 0,
+        "lean_array_get": 0,
+        "lean_array_set": 0,
+        "lines": 8
+      },
+      "lp_LeanVmSecurity_LeanVmSecurity_Prover_Keccak_reuseRow___at___00LeanVmSecurity_Prover_Keccak_shareRowsLoop___at___00LeanVmSecurity_Prover_Keccak_shareRows___at___00LeanVmSecurity_Prover_Keccak_foldSharedRows_spec__0_spec__0_spec__1": {
+        "lean_alloc_ctor": 0,
+        "lean_alloc_closure": 0,
+        "lean_apply_": 0,
+        "lean_box_uint64": 0,
+        "lean_nat_pow": 0,
+        "lean_array_get": 0,
+        "lean_array_set": 0,
+        "lines": 8
+      },
+      "lp_LeanVmSecurity_LeanVmSecurity_Prover_Keccak_shareRowsLoop___at___00LeanVmSecurity_Prover_Keccak_shareRows___at___00LeanVmSecurity_Prover_Keccak_foldSharedRows_spec__0_spec__0": {
+        "lean_alloc_ctor": 0,
+        "lean_alloc_closure": 0,
+        "lean_apply_": 0,
+        "lean_box_uint64": 0,
+        "lean_nat_pow": 0,
+        "lean_array_get": 0,
+        "lean_array_set": 0,
+        "lines": 8
+      },
+      "lp_LeanVmSecurity_LeanVmSecurity_Prover_Keccak_blockWords___lam__0": {
+        "lean_alloc_ctor": 0,
+        "lean_alloc_closure": 0,
+        "lean_apply_": 0,
+        "lean_box_uint64": 1,
+        "lean_nat_pow": 1,
+        "lean_array_get": 2,
+        "lean_array_set": 0,
+        "lines": 42
+      },
+      "lp_LeanVmSecurity_LeanVmSecurity_Prover_Keccak_blockWords": {
+        "lean_alloc_ctor": 1,
+        "lean_alloc_closure": 1,
+        "lean_apply_": 0,
+        "lean_box_uint64": 0,
+        "lean_nat_pow": 0,
+        "lean_array_get": 0,
+        "lean_array_set": 0,
+        "lines": 29
+      },
+      "lp_LeanVmSecurity_Array_isEqvAux___at___00LeanVmSecurity_Prover_Keccak_reuseRow___at___00LeanVmSecurity_Prover_Keccak_shareRowsLoop___at___00LeanVmSecurity_Prover_Keccak_shareRows___at___00LeanVmSecurity_Prover_Keccak_packedSharedRows_spec__0_spec__0_spec__1_spec__2___redArg": {
+        "lean_alloc_ctor": 0,
+        "lean_alloc_closure": 0,
+        "lean_apply_": 0,
+        "lean_box_uint64": 0,
+        "lean_nat_pow": 0,
+        "lean_array_get": 0,
+        "lean_array_set": 0,
+        "lines": 35
+      },
+      "lp_LeanVmSecurity_LeanVmSecurity_Prover_Keccak_reuseRow___at___00LeanVmSecurity_Prover_Keccak_shareRowsLoop___at___00LeanVmSecurity_Prover_Keccak_shareRows___at___00LeanVmSecurity_Prover_Keccak_packedSharedRows_spec__0_spec__0_spec__1___redArg": {
+        "lean_alloc_ctor": 3,
+        "lean_alloc_closure": 0,
+        "lean_apply_": 2,
+        "lean_box_uint64": 0,
+        "lean_nat_pow": 0,
+        "lean_array_get": 2,
+        "lean_array_set": 0,
+        "lines": 100
+      },
+      "lp_LeanVmSecurity_LeanVmSecurity_Prover_Keccak_reuseRow___at___00LeanVmSecurity_Prover_Keccak_shareRowsLoop___at___00LeanVmSecurity_Prover_Keccak_shareRows___at___00LeanVmSecurity_Prover_Keccak_packedSharedRows_spec__0_spec__0_spec__1": {
+        "lean_alloc_ctor": 0,
+        "lean_alloc_closure": 0,
+        "lean_apply_": 0,
+        "lean_box_uint64": 0,
+        "lean_nat_pow": 0,
+        "lean_array_get": 0,
+        "lean_array_set": 0,
+        "lines": 8
+      },
+      "lp_LeanVmSecurity_Array_isEqvAux___at___00LeanVmSecurity_Prover_Keccak_reuseRow___at___00LeanVmSecurity_Prover_Keccak_shareRowsLoop___at___00LeanVmSecurity_Prover_Keccak_shareRows___at___00LeanVmSecurity_Prover_Keccak_packedSharedRows_spec__0_spec__0_spec__1_spec__2": {
+        "lean_alloc_ctor": 0,
+        "lean_alloc_closure": 0,
+        "lean_apply_": 0,
+        "lean_box_uint64": 0,
+        "lean_nat_pow": 0,
+        "lean_array_get": 0,
+        "lean_array_set": 0,
+        "lines": 8
+      },
+      "lp_LeanVmSecurity_LeanVmSecurity_Prover_Keccak_reuseRow___at___00LeanVmSecurity_Prover_Keccak_shareRowsLoop___at___00LeanVmSecurity_Prover_Keccak_shareRows___at___00LeanVmSecurity_Prover_Keccak_sharedFoldPairs_spec__0_spec__0_spec__1___redArg": {
+        "lean_alloc_ctor": 3,
+        "lean_alloc_closure": 0,
+        "lean_apply_": 2,
+        "lean_box_uint64": 0,
+        "lean_nat_pow": 0,
+        "lean_array_get": 0,
+        "lean_array_set": 0,
+        "lines": 250
+      },
+      "lp_LeanVmSecurity_LeanVmSecurity_Prover_Keccak_reuseRow___at___00LeanVmSecurity_Prover_Keccak_shareRowsLoop___at___00LeanVmSecurity_Prover_Keccak_shareRows___at___00LeanVmSecurity_Prover_Keccak_sharedFoldPairs_spec__0_spec__0_spec__1": {
+        "lean_alloc_ctor": 0,
+        "lean_alloc_closure": 0,
+        "lean_apply_": 0,
+        "lean_box_uint64": 0,
+        "lean_nat_pow": 0,
+        "lean_array_get": 0,
+        "lean_array_set": 0,
+        "lines": 8
+      }
+    }
+  },
+  "main_function_source_equivalence": {
+    "capture_revision": "9dc35d498118a528beb5778cd2cc1825dd9be845",
+    "main_revision": "14805dba1224802fc535f59b8010303fd49d8bf9",
+    "matching_sources": {
+      "LeanVmSecurity/Prover/Keccak/BinaryEvaluation.lean": true,
+      "LeanVmSecurity/Prover/Keccak/BinaryTensor.lean": true,
+      "LeanVmSecurity/Prover/Keccak/BinaryValues.lean": true,
+      "LeanVmSecurity/Prover/Keccak/BucketLoops.lean": true,
+      "LeanVmSecurity/Prover/Keccak/BucketProofs.lean": true,
+      "LeanVmSecurity/Prover/Keccak/Cofactor.lean": true,
+      "LeanVmSecurity/Prover/Keccak/CofactorBlocks.lean": true,
+      "LeanVmSecurity/Prover/Keccak/CofactorTransport.lean": true,
+      "LeanVmSecurity/Prover/Keccak/Completeness.lean": true,
+      "LeanVmSecurity/Prover/Keccak/EarlyPackTrace.lean": true,
+      "LeanVmSecurity/Prover/Keccak/EarlyRounds.lean": true,
+      "LeanVmSecurity/Prover/Keccak/FieldTransport.lean": true,
+      "LeanVmSecurity/Prover/Keccak/FoldedPackMaps.lean": true,
+      "LeanVmSecurity/Prover/Keccak/Honest.lean": true,
+      "LeanVmSecurity/Prover/Keccak/InputBitSemantics.lean": true,
+      "LeanVmSecurity/Prover/Keccak/InputColumns.lean": true,
+      "LeanVmSecurity/Prover/Keccak/InputOpeningHonest.lean": true,
+      "LeanVmSecurity/Prover/Keccak/InputOpeningSemantics.lean": true,
+      "LeanVmSecurity/Prover/Keccak/InputTableValues.lean": true,
+      "LeanVmSecurity/Prover/Keccak/InputTables.lean": true,
+      "LeanVmSecurity/Prover/Keccak/Kernels.lean": true,
+      "LeanVmSecurity/Prover/Keccak/LatePack.lean": true,
+      "LeanVmSecurity/Prover/Keccak/LayerTrace.lean": true,
+      "LeanVmSecurity/Prover/Keccak/Native.lean": true,
+      "LeanVmSecurity/Prover/Keccak/NativeBatching.lean": true,
+      "LeanVmSecurity/Prover/Keccak/NativeCompleteness.lean": true,
+      "LeanVmSecurity/Prover/Keccak/NativeEarlyRounds.lean": true,
+      "LeanVmSecurity/Prover/Keccak/NativeInitialClaim.lean": true,
+      "LeanVmSecurity/Prover/Keccak/NativeLayerHonest.lean": true,
+      "LeanVmSecurity/Prover/Keccak/NativeLayerSemantics.lean": true,
+      "LeanVmSecurity/Prover/Keccak/NativeOpening.lean": true,
+      "LeanVmSecurity/Prover/Keccak/NativePackSemantics.lean": true,
+      "LeanVmSecurity/Prover/Keccak/NativeReductionTrace.lean": true,
+      "LeanVmSecurity/Prover/Keccak/NativeSetup.lean": true,
+      "LeanVmSecurity/Prover/Keccak/NativeTensor.lean": true,
+      "LeanVmSecurity/Prover/Keccak/NativeTensorContraction.lean": true,
+      "LeanVmSecurity/Prover/Keccak/NativeWitnessCompleteness.lean": true,
+      "LeanVmSecurity/Prover/Keccak/OpeningSemantics.lean": true,
+      "LeanVmSecurity/Prover/Keccak/OpeningTrace.lean": true,
+      "LeanVmSecurity/Prover/Keccak/PackBoundary.lean": true,
+      "LeanVmSecurity/Prover/Keccak/PackHonest.lean": true,
+      "LeanVmSecurity/Prover/Keccak/PackSemantics.lean": true,
+      "LeanVmSecurity/Prover/Keccak/PackTerminal.lean": true,
+      "LeanVmSecurity/Prover/Keccak/PackTrace.lean": true,
+      "LeanVmSecurity/Prover/Keccak/Packed.lean": true,
+      "LeanVmSecurity/Prover/Keccak/PackedAccumulation.lean": true,
+      "LeanVmSecurity/Prover/Keccak/PackedBlocks.lean": true,
+      "LeanVmSecurity/Prover/Keccak/PackedProofs.lean": true,
+      "LeanVmSecurity/Prover/Keccak/PackedTableContraction.lean": true,
+      "LeanVmSecurity/Prover/Keccak/PackedTableValues.lean": true,
+      "LeanVmSecurity/Prover/Keccak/PayloadProofs.lean": true,
+      "LeanVmSecurity/Prover/Keccak/PositionHonest.lean": true,
+      "LeanVmSecurity/Prover/Keccak/PositionSemantics.lean": true,
+      "LeanVmSecurity/Prover/Keccak/PositionTerminal.lean": true,
+      "LeanVmSecurity/Prover/Keccak/PositionTrace.lean": true,
+      "LeanVmSecurity/Prover/Keccak/ProductAccumulation.lean": true,
+      "LeanVmSecurity/Prover/Keccak/ProductEvaluation.lean": true,
+      "LeanVmSecurity/Prover/Keccak/ProductProofs.lean": true,
+      "LeanVmSecurity/Prover/Keccak/ProductSemantics.lean": true,
+      "LeanVmSecurity/Prover/Keccak/ProductVertices.lean": true,
+      "LeanVmSecurity/Prover/Keccak/QuadraticHonest.lean": true,
+      "LeanVmSecurity/Prover/Keccak/QuadraticRounds.lean": true,
+      "LeanVmSecurity/Prover/Keccak/QuadraticTerminal.lean": true,
+      "LeanVmSecurity/Prover/Keccak/QuadraticTrace.lean": true,
+      "LeanVmSecurity/Prover/Keccak/QuadraticValues.lean": true,
+      "LeanVmSecurity/Prover/Keccak/Refinement.lean": true,
+      "LeanVmSecurity/Prover/Keccak/RetainedProducts.lean": true,
+      "LeanVmSecurity/Prover/Keccak/Rmfe.lean": true,
+      "LeanVmSecurity/Prover/Keccak/RmfeProofs.lean": true,
+      "LeanVmSecurity/Prover/Keccak/SubsetTables.lean": true,
+      "LeanVmSecurity/Prover/Keccak/SumcheckBlocks.lean": true,
+      "LeanVmSecurity/Prover/Keccak/TensorAccumulation.lean": true,
+      "LeanVmSecurity/Prover/Keccak/TensorBlocks.lean": true,
+      "LeanVmSecurity/Prover/Keccak/TensorContraction.lean": true,
+      "LeanVmSecurity/Prover/Keccak/TensorEndpoints.lean": true,
+      "LeanVmSecurity/Prover/Keccak/TensorHonest.lean": true,
+      "LeanVmSecurity/Prover/Keccak/TensorInterpolation.lean": true,
+      "LeanVmSecurity/Prover/Keccak/TensorLift.lean": true,
+      "LeanVmSecurity/Prover/Keccak/TensorProofs.lean": true,
+      "LeanVmSecurity/Prover/Keccak/TensorRmfe.lean": true,
+      "LeanVmSecurity/Prover/Keccak/TensorSuffix.lean": true,
+      "LeanVmSecurity/Prover/Keccak/TensorValues.lean": true,
+      "LeanVmSecurity/Prover/Keccak/TransposeSemantics.lean": true,
+      "LeanVmSecurity/Prover/Keccak/WeightMapEval.lean": true,
+      "LeanVmSecurity/Prover/Keccak/WeightMapProofs.lean": true,
+      "LeanVmSecurity/Prover/Keccak/WitnessTrace.lean": true,
+      "LeanVmSecurity/Prover/Keccak/WordOpeningSemantics.lean": true,
+      "LeanVmSecurity/Prover/Bus/Gkr.lean": true,
+      "LeanVmSecurity/Prover/Bus/Table.lean": true,
+      "LeanVmSecurity/Prover/Bus/Grouped.lean": true,
+      "LeanVmSecurity/Prover/Bus/GroupedRefinement.lean": true,
+      "LeanVmSecurity/Prover/Bus/FormSize.lean": true,
+      "LeanVmSecurity/Prover/Bus/PackedColumns.lean": true,
+      "LeanVmSecurity/Prover/Bus/Endpoint.lean": true
+    },
+    "CompPoly_revision_unchanged": "08a61676ebfa2eaea20538d841275bbaef82bc1f",
+    "CompStark_sumcheck_and_keccak_diff": ""
+  },
+  "generated_c_before_method": "Static call-site counts in exported C bodies; main bus at 9dc35d4 and rejected SharedRows source at 3b98263. Counts include exit paths and are not dynamic allocation totals.",
+  "generated_c_after": {
+    "Bus/Gkr": {
+      "sha256": "b97d44b6fa670beaa124917cfbeb874a95fd66628e63184c3fb0f15ee06d576c",
+      "functions": {
+        "lp_LeanVmSecurity_LeanVmSecurity_Prover_Bus_roundTailWordLoop___redArg": {
+          "lean_alloc_ctor": 8,
+          "lean_alloc_closure": 0,
+          "lean_apply_": 0,
+          "lean_box_uint64": 0,
+          "lean_nat_pow": 0,
+          "lean_array_get": 0,
+          "lean_array_set": 0,
+          "lines": 4593
+        }
+      }
+    },
+    "Bus/Packed": {
+      "sha256": "76450988153176dea52b667bb9169e7d4896a738ddf99331172e3565ff16c8df",
+      "functions": {
+        "lp_LeanVmSecurity_CompStark_Sumcheck_fillScalarsLoop___at___00CompStark_Sumcheck_fillScalars___at___00LeanVmSecurity_Prover_Bus_ScalarBuffer_foldChildrenFour_spec__0_spec__0___redArg": {
+          "lean_alloc_ctor": 4,
+          "lean_alloc_closure": 0,
+          "lean_apply_": 0,
+          "lean_box_uint64": 0,
+          "lean_nat_pow": 0,
+          "lean_array_get": 0,
+          "lean_array_set": 0,
+          "lines": 892
+        },
+        "lp_LeanVmSecurity_LeanVmSecurity_Prover_Bus_ScalarBuffer_foldChildrenFour": {
+          "lean_alloc_ctor": 1,
+          "lean_alloc_closure": 0,
+          "lean_apply_": 0,
+          "lean_box_uint64": 0,
+          "lean_nat_pow": 0,
+          "lean_array_get": 0,
+          "lean_array_set": 0,
+          "lines": 57
+        }
+      }
+    },
+    "Keccak/SharedTable": {
+      "sha256": "cc6bd103221279fe5c696af1f3c8cfdfa788257ac1c70d711b5cdc886ec4ee0f",
+      "functions": {
+        "lp_LeanVmSecurity_LeanVmSecurity_Prover_Keccak_blockValueWords": {
+          "lean_alloc_ctor": 1,
+          "lean_alloc_closure": 0,
+          "lean_apply_": 0,
+          "lean_box_uint64": 0,
+          "lean_nat_pow": 0,
+          "lean_array_get": 4,
+          "lean_array_set": 0,
+          "lines": 76
+        },
+        "lp_LeanVmSecurity_LeanVmSecurity_Prover_Keccak_renderBlockLoop": {
+          "lean_alloc_ctor": 2,
+          "lean_alloc_closure": 0,
+          "lean_apply_": 0,
+          "lean_box_uint64": 0,
+          "lean_nat_pow": 0,
+          "lean_array_get": 0,
+          "lean_array_set": 0,
+          "lines": 188
+        },
+        "lp_LeanVmSecurity_LeanVmSecurity_Prover_Keccak_blockWordsLoop": {
+          "lean_alloc_ctor": 0,
+          "lean_alloc_closure": 0,
+          "lean_apply_": 0,
+          "lean_box_uint64": 0,
+          "lean_nat_pow": 0,
+          "lean_array_get": 1,
+          "lean_array_set": 1,
+          "lines": 39
+        },
+        "lp_LeanVmSecurity_LeanVmSecurity_Prover_Keccak_blockWordsDirect": {
+          "lean_alloc_ctor": 0,
+          "lean_alloc_closure": 0,
+          "lean_apply_": 0,
+          "lean_box_uint64": 0,
+          "lean_nat_pow": 1,
+          "lean_array_get": 1,
+          "lean_array_set": 0,
+          "lines": 31
+        },
+        "lp_LeanVmSecurity_LeanVmSecurity_Prover_Keccak_reuseRow___at___00LeanVmSecurity_Prover_Keccak_shareRowsLoop___at___00LeanVmSecurity_Prover_Keccak_shareRows___at___00LeanVmSecurity_Prover_Keccak_packedSharedRowsDirect_spec__0_spec__0_spec__1___redArg": {
+          "lean_alloc_ctor": 3,
+          "lean_alloc_closure": 0,
+          "lean_apply_": 0,
+          "lean_box_uint64": 0,
+          "lean_nat_pow": 0,
+          "lean_array_get": 2,
+          "lean_array_set": 0,
+          "lines": 97
+        },
+        "lp_LeanVmSecurity_LeanVmSecurity_Prover_Keccak_shareRowsLoop___at___00LeanVmSecurity_Prover_Keccak_shareRows___at___00LeanVmSecurity_Prover_Keccak_packedSharedRowsDirect_spec__0_spec__0___redArg": {
+          "lean_alloc_ctor": 1,
+          "lean_alloc_closure": 0,
+          "lean_apply_": 0,
+          "lean_box_uint64": 0,
+          "lean_nat_pow": 0,
+          "lean_array_get": 0,
+          "lean_array_set": 0,
+          "lines": 31
+        },
+        "lp_LeanVmSecurity_LeanVmSecurity_Prover_Keccak_packedSharedRowsDirect": {
+          "lean_alloc_ctor": 0,
+          "lean_alloc_closure": 0,
+          "lean_apply_": 0,
+          "lean_box_uint64": 0,
+          "lean_nat_pow": 1,
+          "lean_array_get": 0,
+          "lean_array_set": 0,
+          "lines": 20
+        },
+        "lp_LeanVmSecurity_LeanVmSecurity_Prover_Keccak_shareRowsLoop___at___00LeanVmSecurity_Prover_Keccak_shareRows___at___00LeanVmSecurity_Prover_Keccak_packedSharedRowsDirect_spec__0_spec__0": {
+          "lean_alloc_ctor": 0,
+          "lean_alloc_closure": 0,
+          "lean_apply_": 0,
+          "lean_box_uint64": 0,
+          "lean_nat_pow": 0,
+          "lean_array_get": 0,
+          "lean_array_set": 0,
+          "lines": 8
+        },
+        "lp_LeanVmSecurity_LeanVmSecurity_Prover_Keccak_reuseRow___at___00LeanVmSecurity_Prover_Keccak_shareRowsLoop___at___00LeanVmSecurity_Prover_Keccak_shareRows___at___00LeanVmSecurity_Prover_Keccak_packedSharedRowsDirect_spec__0_spec__0_spec__1": {
+          "lean_alloc_ctor": 0,
+          "lean_alloc_closure": 0,
+          "lean_apply_": 0,
+          "lean_box_uint64": 0,
+          "lean_nat_pow": 0,
+          "lean_array_get": 0,
+          "lean_array_set": 0,
+          "lines": 8
+        },
+        "lp_LeanVmSecurity_LeanVmSecurity_Prover_Keccak_expandRowsLoop": {
+          "lean_alloc_ctor": 3,
+          "lean_alloc_closure": 0,
+          "lean_apply_": 0,
+          "lean_box_uint64": 0,
+          "lean_nat_pow": 0,
+          "lean_array_get": 1,
+          "lean_array_set": 0,
+          "lines": 269
+        },
+        "lp_LeanVmSecurity_LeanVmSecurity_Prover_Keccak_packedTableShared": {
+          "lean_alloc_ctor": 0,
+          "lean_alloc_closure": 0,
+          "lean_apply_": 0,
+          "lean_box_uint64": 0,
+          "lean_nat_pow": 0,
+          "lean_array_get": 0,
+          "lean_array_set": 0,
+          "lines": 10
+        }
+      }
+    }
+  }
+}

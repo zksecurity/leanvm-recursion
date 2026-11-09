@@ -13,8 +13,9 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 LEAN = [
     r'CompStark_Pcs_((CompactRows_create|occupiedWindowsCached|stripRunPlanned|tiledInduceSparse|prepareStripLayer)(___redArg)?|splitDotRowsPacked|inductionConstants___redArg|inductionFactors___redArg|roundCoefficientsDirect|foldMessageNative)$',
-    r'Prover_Bus_(proveGkr|proveTables___redArg|roundTailWordLoop___redArg)$',
-    r'Prover_Keccak_(earlyValues|proveLayerM___at___00LeanVmSecurity_Prover_Keccak_proveM___at___00LeanVmSecurity_Prover_Keccak_prove_spec__0_spec__0(___redArg)?)$',
+    r'Prover_Bus_(proveGkr|proveTables___redArg|roundTailWordLoop___redArg|ScalarBuffer_foldChildren(?:Four)?)$',
+    r'Prover_Keccak_(product|packedTable|packedTableShared|packedSharedRowsDirect|expandRowsLoop|renderBlockLoop|blockWordsLoop|packEndpoints|foldPacked|foldArrayShared|positionRows|earlyValues)$',
+    r'Prover_Keccak_proveLayerM(?:Shared)?___at___00LeanVmSecurity_Prover_Keccak_proveM(?:Shared)?___at___00LeanVmSecurity_Prover_Keccak_prove(?:Shared)?_spec__0_spec__0(?:___redArg)?$',
     r'Prover_PcsNative_(fold|foldRoundNative|round|induceDense|induceDensePacked|induceSparse)$',
 ]
 RUST = [
@@ -74,6 +75,9 @@ def main():
             Path('LeanVmSecurity/Prover/Retained.lean'),
             Path('tests/LeanVmSecurityTests/ProverStages.lean'),
             Path('LeanVmSecurity/Prover/Bus/Gkr.lean'),
+            Path('LeanVmSecurity/Prover/Bus/Scalar.lean'),
+            Path('LeanVmSecurity/Prover/Bus/Packed.lean'),
+            Path('LeanVmSecurity/Prover/PackedWords.lean'),
             Path('LeanVmSecurity/Prover/Bus/Table.lean'),
             Path('LeanVmSecurity/Prover/Bus/Grouped.lean'),
             Path('LeanVmSecurity/Prover/Bus/GroupedRefinement.lean'),
