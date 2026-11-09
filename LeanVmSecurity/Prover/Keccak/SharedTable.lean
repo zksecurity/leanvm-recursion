@@ -229,6 +229,92 @@ def blockValueDirect (maps : Array (Array W × Array W)) (bits : Array UInt64) (
   change (∑ q : Fin 16, blockTerm maps bits j q.val) = 0+_
   rw [zero_add,Fin.sum_univ_eq_sum_range]
 
+/-- One retained byte-map term with machine-indexed word and shift arithmetic. -/
+@[inline] def blockTermU (maps : Array (Array W × Array W)) (bits : Array UInt64)
+    (j q : USize) : W :=
+  let word := bits[(4*j+q/4).toNat]! >>> (16*(q%4)).toNat.toUInt64
+  let pair := maps[q.toNat]!
+  WordExt3.add pair.1[(word &&& 255).toNat]! pair.2[((word >>> 8) &&& 255).toNat]!
+
+/-- Native term addresses agree with bounded retained row coordinates. -/
+theorem blockTermU_eq (maps : Array (Array W × Array W)) (bits : Array UInt64)
+    (j q : USize) (hj : j.toNat < 1600) (hq : q.toNat < 16) :
+    blockTermU maps bits j q = blockTerm maps bits j.toNat q.toNat := by
+  have h4 : (4 : USize).toNat = 4 := usize_small 4 (by decide)
+  have h16 : (16 : USize).toNat = 16 := usize_small 16 (by decide)
+  have hs := USize.le_size
+  have hm : 4*j.toNat < USize.size := by omega
+  have ha : 4*j.toNat+q.toNat/4 < USize.size := by omega
+  have ht : 16*(q.toNat%4) < USize.size := by omega
+  simp only [blockTermU, blockTerm, USize.toNat_add, USize.toNat_mul,
+    USize.toNat_div, USize.toNat_mod, h4, h16,
+    Nat.mod_eq_of_lt hm, Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt ht]
+  rw [Nat.mul_comm 4]
+
+/-- Scalar byte-map accumulation with a native sixteen-term countdown. -/
+def blockValueWordsU (maps : Array (Array W × Array W)) (bits : Array UInt64)
+    (j : USize) (hj : j.toNat < 1600) (n : USize) (hn : n.toNat ≤ 16)
+    (a0 a1 a2 : UInt64) : W :=
+  if hz : n = 0 then ⟨⟨a0⟩,⟨a1⟩,⟨a2⟩⟩ else
+    have h1 : (1 : USize) ≤ n := by
+      rw [USize.le_iff_toNat_le, USize.toNat_one]
+      have hne : n.toNat ≠ 0 := fun h => hz (USize.toNat_inj.mp h)
+      omega
+    have he : (n-1).toNat+1 = n.toNat := by
+      rw [USize.toNat_sub_of_le _ _ h1, USize.toNat_one]
+      have hp : 1 ≤ n.toNat := by simpa only [USize.le_iff_toNat_le, USize.toNat_one] using h1
+      omega
+    let value := blockTermU maps bits j (n-1)
+    blockValueWordsU maps bits j hj (n-1) (by omega)
+      (a0 ^^^ value.c0.val) (a1 ^^^ value.c1.val) (a2 ^^^ value.c2.val)
+termination_by n.toNat
+decreasing_by omega
+
+/-- Native accumulation preserves every scalar word of the retained position. -/
+theorem blockValueWordsU_eq (maps : Array (Array W × Array W)) (bits : Array UInt64)
+    (j : USize) (hj : j.toNat < 1600) (n : USize) (hn : n.toNat ≤ 16)
+    (a0 a1 a2 : UInt64) :
+    blockValueWordsU maps bits j hj n hn a0 a1 a2 =
+      blockValueWords maps bits j.toNat n.toNat a0 a1 a2 := by
+  rw [blockValueWordsU]
+  split
+  · rename_i hz
+    subst n
+    rfl
+  · rename_i hz
+    have h1 : (1 : USize) ≤ n := by
+      rw [USize.le_iff_toNat_le, USize.toNat_one]
+      have hne : n.toNat ≠ 0 := fun h => hz (USize.toNat_inj.mp h)
+      omega
+    have he : (n-1).toNat+1 = n.toNat := by
+      rw [USize.toNat_sub_of_le _ _ h1, USize.toNat_one]
+      have hp : 1 ≤ n.toNat := by simpa only [USize.le_iff_toNat_le, USize.toNat_one] using h1
+      omega
+    rw [blockValueWordsU_eq, blockTermU_eq _ _ _ _ hj (by omega)]
+    conv_rhs => rw [← he, blockValueWords]
+termination_by n.toNat
+decreasing_by
+  rw [USize.toNat_sub_of_le _ _ (by assumption), USize.toNat_one]
+  have _hp : n.toNat ≠ 0 := fun h => (by assumption : n ≠ 0) (USize.toNat_inj.mp h)
+  omega
+
+/-- Use native addresses for physical retained positions. -/
+def blockValueNative (maps : Array (Array W × Array W)) (bits : Array UInt64) (j : Nat) : W :=
+  if hj : j < 1600 then
+    blockValueWordsU maps bits j.toUSize (by rw [usize_small j (by omega)]; exact hj)
+      16 (by change (16 : Nat).toUSize.toNat ≤ 16; rw [usize_small 16 (by decide)]) 0 0 0
+  else blockValueWords maps bits j 16 0 0 0
+
+/-- Machine-indexed reconstruction preserves all positions of the total scalar definition. -/
+@[csimp] theorem blockValueDirect_native_code : blockValueDirect = blockValueNative := by
+  funext maps bits j
+  unfold blockValueNative blockValueDirect
+  split
+  · rename_i hj
+    have h16 : (16 : USize).toNat = 16 := usize_small 16 (by decide)
+    rw [blockValueWordsU_eq, usize_small j (by omega), h16]
+  · rfl
+
 /-- Fill a physical retained row directly in packed storage. -/
 def renderBlockLoop (maps : Array (Array W × Array W)) (bits : Array UInt64) : Nat → PackedE → PackedE
   | 0, out => out

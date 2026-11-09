@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 LEAN = [
     r'CompStark_Pcs_((CompactRows_create|occupiedWindowsCached|stripRunPlanned|tiledInduceSparse|prepareStripLayer)(___redArg)?|splitDotRowsPacked|inductionConstants___redArg|inductionFactors___redArg|roundCoefficientsDirect|foldMessageNative)$',
     r'Prover_Bus_(proveGkr|proveTables___redArg|roundTailWordLoop(?:Direct)?___redArg|ScalarBuffer_foldChildren(?:Four)?)$',
-    r'Prover_Keccak_(product(?:Native|Columns)?|packedTable|packedTableShared|packedSharedRowsDirect|expandRowsLoop|renderBlockLoop|blockWordsLoop|packEndpoints|foldPacked|foldArrayShared|positionRows|earlyValues(?:Rows)?)$',
+    r'Prover_Keccak_(product(?:Native|Columns)?|packedTable|packedTableShared|packedSharedRowsDirect|expandRowsLoop|renderBlockLoop|blockWordsLoop|packEndpoints|foldPacked|foldArrayShared|positionRows|earlyValues(?:Rows)?|prepareWeightMaps|mixedEmbeddings|weightedPayloadNative)$',
     r'Prover_Keccak_proveLayerM(?:Shared)?___at___00LeanVmSecurity_Prover_Keccak_proveM(?:Shared)?___at___00LeanVmSecurity_Prover_Keccak_prove(?:Shared)?_spec__0_spec__0(?:___redArg)?$',
     r'Prover_PcsNative_(fold|foldRoundNative|round|induceDense|induceDensePacked|induceSparse)$',
 ]
@@ -26,6 +26,8 @@ RUST = [
     r'prover_reference::gkr::prove_product_triple$',
     r'prover_reference::constraints::prove$',
     r'keccak_gkr::prover::prove_layer$',
+    r'<keccak_gkr::kernels::SkipBlock>::run$',
+    r'<keccak_gkr::basis::PolyEval>::new$',
     r'<prover_reference::gkr::QuaternaryLayerState>::(round_message_scalar::\{closure#1\}|fold_and_message_scalar::\{closure#0\})$',
     r'<pcs::ntt::twiddles::AdditiveNttF64>::standard$',
 ]

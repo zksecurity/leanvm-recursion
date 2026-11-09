@@ -72,6 +72,55 @@ def scatterPayloadDirect (payload : FixedWords 1600) (weights : FixedWords 4800)
     rw [scatterPayloadLoop_eq, payloadIndex j (by omega)]
   · rename_i hj
     rw [scatterPayload, dite_eq_right hj]
+/-- Reduce a bucket column with a native countdown and scalar accumulators. -/
+def reduceBucketColumnU (digit width n : USize) (buckets : FixedWords (6*256*3))
+    (c0 c1 c2 : UInt64) : BucketColumn :=
+  if hz : n = 0 then ⟨buckets,c0,c1,c2⟩ else
+    have h1 : (1 : USize) ≤ n := by
+      rw [USize.le_iff_toNat_le, USize.toNat_one]
+      have hne : n.toNat ≠ 0 := fun h => hz (USize.toNat_inj.mp h)
+      omega
+    let low := 3*(256*digit+(n-1))
+    let high := low+3*width
+    let h0 := readUWord buckets high
+    let h1 := readUWord buckets (high+1)
+    let h2 := readUWord buckets (high+2)
+    let buckets := writeUWord buckets low (readUWord buckets low ^^^ h0)
+    let buckets := writeUWord buckets (low+1) (readUWord buckets (low+1) ^^^ h1)
+    let buckets := writeUWord buckets (low+2) (readUWord buckets (low+2) ^^^ h2)
+    reduceBucketColumnU digit width (n-1) buckets (c0 ^^^ h0) (c1 ^^^ h1) (c2 ^^^ h2)
+termination_by n.toNat
+decreasing_by
+  rw [USize.toNat_sub_of_le _ _ (by assumption), USize.toNat_one]
+  have _hp : 1 ≤ n.toNat := by simpa only [USize.le_iff_toNat_le, USize.toNat_one] using (by assumption : (1 : USize) ≤ n)
+  omega
+/-- Native reduction preserves the complete retained bucket state and all coordinates. -/
+theorem reduceBucketColumnU_eq (digit width n : USize) (buckets : FixedWords (6*256*3))
+    (c0 c1 c2 : UInt64) :
+    reduceBucketColumnU digit width n buckets c0 c1 c2 =
+      reduceBucketColumn digit width n.toNat buckets c0 c1 c2 := by
+  rw [reduceBucketColumnU]
+  split
+  · rename_i hz
+    subst n
+    rfl
+  · rename_i hz
+    have h1 : (1 : USize) ≤ n := by
+      rw [USize.le_iff_toNat_le, USize.toNat_one]
+      have hne : n.toNat ≠ 0 := fun h => hz (USize.toNat_inj.mp h)
+      omega
+    have he : n.toNat = (n-1).toNat+1 := by
+      rw [USize.toNat_sub_of_le _ _ h1, USize.toNat_one]
+      have _hp : 1 ≤ n.toNat := by simpa only [USize.le_iff_toNat_le, USize.toNat_one] using h1
+      omega
+    rw [reduceBucketColumnU_eq]
+    conv_rhs => rw [he, reduceBucketColumn]
+    simp only [Nat.toUSize, USize.ofNat_toNat]
+termination_by n.toNat
+decreasing_by
+  rw [USize.toNat_sub_of_le _ _ (by assumption), USize.toNat_one]
+  have _hp : 1 ≤ n.toNat := by simpa only [USize.le_iff_toNat_le, USize.toNat_one] using (by assumption : (1 : USize) ≤ n)
+  omega
 /-- Compile the weightedPayload driver with machine-indexed payload loops. -/
 def weightedPayloadNative (payload : FixedWords 1600) (weights : FixedWords 4800) : PackedE := Id.run do
   let mut buckets := scatterPayload payload weights 0 (zeroWords (6*256*3))
@@ -81,7 +130,7 @@ def weightedPayloadNative (payload : FixedWords 1600) (weights : FixedWords 4800
     let mut width : USize := 128
     let mut bit : USize := 7
     while width != 0 do
-      let column := reduceBucketColumn digit width width.toNat buckets 0 0 0
+      let column := reduceBucketColumnU digit width width buckets 0 0 0
       buckets := column.buckets
       if (8*digit+bit).toNat < 47 then
         out := out.set (8*digit+bit).toNat ⟨⟨column.c0⟩,⟨column.c1⟩,⟨column.c2⟩⟩
@@ -91,5 +140,8 @@ def weightedPayloadNative (payload : FixedWords 1600) (weights : FixedWords 4800
   return out
 
 /-- Native driver compilation preserves every weightedPayload result. -/
-@[csimp] theorem weightedPayload_native_code : weightedPayload = weightedPayloadNative := rfl
+@[csimp] theorem weightedPayload_native_code : weightedPayload = weightedPayloadNative := by
+  funext payload weights
+  unfold weightedPayload weightedPayloadNative
+  simp only [reduceBucketColumnU_eq]
 end LeanVmSecurity.Prover.Keccak
