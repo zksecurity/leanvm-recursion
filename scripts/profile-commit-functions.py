@@ -38,7 +38,9 @@ def main():
         "manifest": json.loads((ROOT / "lake-manifest.json").read_text()),
         "binary_sha256": {k: hashlib.sha256(p.read_bytes()).hexdigest()
                           for k, p in binaries.items()},
-        "threads": 1, "cpus": list(range(8)), "runs": []}
+        "threads": 1, "cpus": list(range(8)),
+        "counter": subprocess.check_output([valgrind, "--version"], text=True).strip() +
+            " Ir; inclusive functions and recursive contexts overlap; instruction-only", "runs": []}
     for engine, binary in binaries.items():
         directory = output / engine
         directory.mkdir()
@@ -107,17 +109,18 @@ def main():
                     if fixture.read_bytes() != (scratch / "rust/set" / fixture.name).read_bytes():
                         raise RuntimeError(f"Rust fixture differs: {fixture.name}")
             profiles = []
-            for path in sorted(directory.glob("callgrind.*")):
+            paths = sorted(p for p in directory.glob("callgrind.*") if p.suffix[1:].isdigit())
+            for phase, path in zip(samples, paths, strict=True):
                 listing = subprocess.check_output(
                     [annotate, "--inclusive=yes", "--threshold=100", str(path)], text=True)
                 path.with_suffix(path.suffix + ".txt").write_text(listing)
                 profiles.append({"file": str(path.relative_to(output)),
                     "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
-                    "inclusive_functions": [
+                    "phase": phase, "functions": [
                         {"name": match[2], "instructions": int(match[1].replace(",", ""))}
                         for line in listing.splitlines()
                         if (match := re.match(r"\s*([\d,]+)\s+\([^)]*\)\s+.*?:(.*?) \[", line))],
-                    "instructions": int(re.search(
+                    "total": int(re.search(
                         r"([\d,]+)\s+\(100\.0%\)\s+PROGRAM TOTALS", listing)[1].replace(",", ""))})
             record["runs"].append({"engine": engine, "samples": samples,
                                    "profiles": profiles, "output": stdout})

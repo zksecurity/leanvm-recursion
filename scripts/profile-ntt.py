@@ -112,7 +112,7 @@ def main():
         manifest=json.loads((ROOT / "lake-manifest.json").read_text()),
         rust_revision="9d8bce818aa7c7e18e67026e522a9b1539d0a57d",
         rust_flags="-C target-cpu=native", single_cpu=5, parallel_cpus=list(range(8)),
-        thread_counts=[1, 2, 4, 8], rounds=3,
+        thread_counts=[1, 2, 4, 8], rounds=1,
         phase_columns=["instructions:u", "cycles:u", "boundary_elapsed_ns"],
         phase_accounting="inclusive outermost interval per label; extension commitments summed",
         binaries={k: hashlib.sha256(v.read_bytes()).hexdigest() for k, v in binaries.items()},
@@ -124,7 +124,7 @@ def main():
     with open("/tmp/compstark-bench.lock", "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         with tempfile.TemporaryDirectory(prefix="ntt-phases-", dir=ROOT / ".lake") as scratch:
-            for repetition in range(3):
+            for repetition in range(1):
                 for threads in [1, 2, 4, 8]:
                     for fixture in ["set", "fibonacci"]:
                         engines = list(binaries) if repetition % 2 == 0 else list(reversed(binaries))
