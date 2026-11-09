@@ -5,6 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 public import LeanVmSecurity.Prover.PcsNativeDispatch
 public import LeanVmSecurity.Prover.PcsNativeRows
+public import CompStark.Keccak.MerkleGenerate
 public import LeanVmSecurity.Prover.Bus.Table
 public import LeanVmSecurity.Prover.Keccak.Native
 public import LeanVmSecurity.Instance.Claims
@@ -199,6 +200,28 @@ def commitExtension (vars rate : Nat) (table : Array Scalar) : Except String Ext
       else throw "extension commitment requires sixteen complete lanes"
     else throw "extension codeword exceeds the native address range"
   else throw "extension codeword exceeds the field dimension"
+
+/-- Authenticate contiguous extension leaves directly in cache-resident subtrees. -/
+def commitExtensionGenerated (vars rate : Nat) (table : Array Scalar) : Except String ExtensionLevel := do
+  if hd : vars+rate < 64 then
+    if hn : 8*(2^(vars+rate)*64) < 4294967296 then
+      if table.size = 2^vars*16 then
+        let plan := AdditiveNTT.Bitsliced.Plan.create AdditiveNTT.Packed.flatBasis (vars+rate) hd
+        let encoded := CompStark.Pcs.encodeExtensionRows hd plan 16 (by decide)
+          (extensionInput vars table) hn
+        let tree ← CompStark.Keccak.Merkle.commitGenerated (vars+rate) (fun i =>
+          packedMerkleRow encoded (i.val*48) 48 (by have := i.isLt; omega)
+            (lt_of_lt_of_le (by decide : 8*48 < 4294967296) USize.le_size))
+        return ⟨vars, rate, encoded, tree⟩
+      else throw "extension commitment requires sixteen complete lanes"
+    else throw "extension codeword exceeds the native address range"
+  else throw "extension codeword exceeds the field dimension"
+
+/-- Generated extension subtrees retain the complete certified commitment. -/
+@[csimp] theorem commitExtension_code : commitExtension = commitExtensionGenerated := by
+  funext vars rate table
+  simp only [commitExtension, commitExtensionGenerated, CompStark.Keccak.Merkle.commitGenerated_eq,
+    extensionCommitRows_code, extensionCommitRowsNative]
 
 /-- Bind a freshly computed Merkle root as the production's two digest scalars. -/
 def writeRoot (writer : Keccak.Writer) (tree : CompStark.Keccak.Merkle.Subtree) : Keccak.Writer :=
