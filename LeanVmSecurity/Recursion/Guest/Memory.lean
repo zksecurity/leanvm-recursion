@@ -43,12 +43,36 @@ def sites : Except String (Std.HashMap Nat (List Site)) := do
       | _ => throw "invalid compiled witness metadata"
   return result
 
-/-- A named expanded-advice occurrence read from committed memory, in execution order. -/
+/-- A bounded advice view reads cells only when a consumer demands them. -/
+structure Span where
+  /-- The source destination's advertised width. -/
+  size : Nat
+  /-- Resolve one destination cell in the fixed execution memory. -/
+  read : Nat → Except String E
+
+/-- Read a demanded cell, checking its position within the source destination. -/
+def Span.cell (span : Span) (index : Nat) : Except String E :=
+  if index < span.size then span.read index else .error "advice index outside destination"
+
+/-- Materialize only the demanded subregion of an advice view. -/
+def Span.cells (span : Span) (start count : Nat) : Except String (Array E) :=
+  (Array.range count).mapM fun i => span.cell (start + i)
+
+/-- A subregion preserves lazy address resolution, including for its unused cells. -/
+def Span.slice (span : Span) (start count : Nat) : Span :=
+  ⟨count, fun i => span.cell (start + i)⟩
+
+/-- Empty advice reads never demand a cell from their backing memory. -/
+theorem Span.cells_empty (span : Span) (start : Nat) : span.cells start 0 = .ok #[] := by
+  simp only [Span.cells, Array.range_eq_range', Array.range'_zero, Array.mapM_empty]
+  rfl
+
+/-- A named expanded-advice destination in execution order, without eager memory reads. -/
 structure Event where
   /-- Advice channel, or `da_result` for the direct DA function's return cells. -/
   name : String
-  /-- Exact extension cells at the compiled destination. -/
-  values : Array E
+  /-- Exact source destination, interpreted only by its consumer. -/
+  destination : Span
 
 /-- Packed extracted memory with a complete bounded generator-power inverse. -/
 structure Memory where
@@ -101,8 +125,7 @@ def Memory.count (memory : Memory) (value : E) (bound : Nat) : Except String Nat
   unless count < bound do throw s!"count exceeds bound: {count} >= {bound}"
   return count
 
-/-- Read every executed hint site from the final memory, without using a witness stream artifact.
-The ISA replay checks writes and source transitions before exposing any event. -/
+/-- Locate executed advice destinations after checked replay, without materializing their unused cells. -/
 def events (prog : Program) (memoryLog fuel : Nat) (input : PublicInput)
     (image : ByteArray) : Except String (Memory × Array Event) := do
   let originalSize := 2 ^ memoryLog
@@ -136,13 +159,16 @@ def events (prog : Program) (memoryLog fuel : Nat) (input : PublicInput)
         let some pc := book.lookup step.pc | throw "unresolved source pc"
         let some frame := book.lookup step.fp | throw "unresolved source frame"
         for site in (metadata[pc]?).getD [] do
-          let values ← if site.heap then do
+          let destination : Span := ⟨site.size, fun i => do
+            if site.heap then
               let pointer ← snapshot.cell (frame + site.offset)
-              snapshot.cellsAt pointer site.start site.size
-            else snapshot.cells (frame + site.offset + site.start) site.size
-          result := result.push ⟨site.name, values⟩
+              snapshot.cellAt pointer (site.start + i)
+            else
+              snapshot.cellAt (ofK (gpow frame)) (site.offset + site.start + i)⟩
+          result := result.push ⟨site.name, destination⟩
         if pc == GuestLayout.daVerifyEntry then
-          result := result.push ⟨"da_result", ← snapshot.cells (frame + GuestLayout.daReturnOffset) GuestLayout.daReturnCells⟩
+          result := result.push ⟨"da_result", ⟨GuestLayout.daReturnCells, fun i =>
+            snapshot.cellAt (ofK (gpow frame)) (GuestLayout.daReturnOffset + i)⟩⟩
       return (snapshot, result)
     else throw "memory exceeds machine indices"
   else throw "memory image width"

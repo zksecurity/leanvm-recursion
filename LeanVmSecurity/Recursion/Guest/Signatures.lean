@@ -17,7 +17,7 @@ namespace LeanVmSecurity.Recursion.GuestReader
 open LeanVmSecurity.Field LeanVmSecurity.Semantics
 
 /-- Per-channel occurrence queues, ordered by the ISA replay. -/
-abbrev Channels := Std.HashMap String (List (Array E))
+abbrev Channels := Std.HashMap String (List Span)
 
 /-- Decoder state consumes each named occurrence exactly once. -/
 abbrev Decode := StateT Channels (Except String)
@@ -25,23 +25,25 @@ abbrev Decode := StateT Channels (Except String)
 /-- Group executed events without reversing any channel's order. -/
 def channels (events : Array Event) : Channels :=
   let reversed := events.foldl (fun result event =>
-    result.insert event.name (event.values :: (result[event.name]?).getD [])) ({} : Channels)
+    result.insert event.name (event.destination :: (result[event.name]?).getD [])) ({} : Channels)
   reversed.map fun _ values => values.reverse
 
-/-- Pop an occurrence whose width is determined by the child proof's announced shape. -/
-def popAny (name : String) : Decode (Array E) := do
+/-- Pop an advice destination without reading any of its cells. -/
+def popSpan (name : String) : Decode Span := do
   let state ← get
   let entry :: rest := (state[name]?).getD [] | throw s!"missing advice: {name}"
   set (state.insert name rest)
   return entry
 
-/-- Pop one exact-width entry; a missing or malformed occurrence is a decoding error. -/
-def pop (name : String) (width : Nat) : Decode (Array E) := do
-  let state ← get
-  let entry :: rest := (state[name]?).getD [] | throw s!"missing advice: {name}"
+/-- Check the source destination's width without demanding its contents. -/
+def popRegion (name : String) (width : Nat) : Decode Span := do
+  let entry ← popSpan name
   unless entry.size == width do throw s!"advice width: {name}: {entry.size} != {width}"
-  set (state.insert name rest)
   return entry
+
+/-- Materialize a source destination whose entire contents are consumed by the guest. -/
+def pop (name : String) (width : Nat) : Decode (Array E) := do
+  (← popRegion name width).cells 0 width
 
 /-- Pop a scalar-valued advice occurrence. -/
 def popScalar (name : String) : Decode E := do return (← pop name 1)[0]!

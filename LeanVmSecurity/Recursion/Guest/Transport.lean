@@ -29,12 +29,64 @@ def cellsDigest (values : Array E) (offset : Nat) : Except String Commit.Digest 
   let bytes := (← cellBytes values[offset]!) ++ (← cellBytes values[offset + 1]!)
   return Vector.ofFn fun i : Fin 32 => bytes[i.val]!
 
+/-- Decode only the two consumed canonical digest cells of a lazy advice view. -/
+def spanDigest (span : Span) (offset : Nat) : Except String Commit.Digest := do
+  cellsDigest (← span.cells offset 2) 0
+
+/-- Read the scalar prefix until the production parser has consumed one complete value. -/
+def parseSpan {α : Type} (span : Span) (parser : List E → Option α) : Except String (α × List E) :=
+  loop span.size []
+where
+  /-- Extend a demanded prefix by one cell only when parsing needs more input. -/
+  loop : Nat → List E → Except String (α × List E)
+    | 0, reversed =>
+      match parser reversed.reverse with
+      | some value => .ok (value, reversed.reverse)
+      | none => .error "child scalar prefix cannot be parsed"
+    | remaining + 1, reversed =>
+      match parser reversed.reverse with
+      | some value => .ok (value, reversed.reverse)
+      | none => do
+          let value ← span.cell (span.size - (remaining + 1))
+          loop remaining (value :: reversed)
+
+/-- Successful incremental parsing returns a value accepted on the exact demanded prefix. -/
+theorem parseSpan_sound {α : Type} (span : Span) (parser : List E → Option α)
+    (value : α) (input : List E) (parsed : parseSpan span parser = .ok (value, input)) :
+    parser input = some value := by
+  suffices loopSound : ∀ remaining reversed value input,
+      parseSpan.loop span parser remaining reversed = .ok (value, input) → parser input = some value by
+    exact loopSound span.size [] value input parsed
+  intro remaining
+  induction remaining with
+  | zero =>
+    intro reversed value input result
+    cases hp : parser reversed.reverse with
+    | none => simp only [parseSpan.loop.eq_1, parseSpan.loop.eq_2, hp] at result; contradiction
+    | some found =>
+      simp only [parseSpan.loop.eq_1, parseSpan.loop.eq_2, hp, Except.ok.injEq, Prod.mk.injEq] at result
+      obtain ⟨rfl, rfl⟩ := result
+      exact hp
+  | succ remaining ih =>
+    intro reversed value input result
+    cases hp : parser reversed.reverse with
+    | some found =>
+      simp only [parseSpan.loop.eq_1, parseSpan.loop.eq_2, hp, Except.ok.injEq, Prod.mk.injEq] at result
+      obtain ⟨rfl, rfl⟩ := result
+      exact hp
+    | none =>
+      cases hr : span.cell (span.size - (remaining + 1)) with
+      | error message => simp only [parseSpan.loop.eq_1, parseSpan.loop.eq_2, hp, hr] at result; contradiction
+      | ok cell =>
+        simp only [parseSpan.loop.eq_1, parseSpan.loop.eq_2, hp, hr] at result
+        exact ih (cell :: reversed) value input result
+
 /-- The pinned shared-cap depth; aggregation.rs line 969 and guest line 1465. -/
 def capDepth (queries depth : Nat) : Nat := min (Nat.clog 2 queries) depth
 
 /-- Full paths supply each sibling once to the canonical level-order pruning algorithm. -/
 def prunedBatch (height rowWords leafWords : Nat) (queries : List Nat)
-    (caps : Array E) : Decode Wire.Batch := do
+    (caps : Span) : Decode Wire.Batch := do
   let cap := capDepth queries.length height
   unless caps.size == GuestLayout.orderedDigestCells * 2 ^ cap do throw "Merkle cap width"
   let mut rows : Std.HashMap Nat (List K) := {}
@@ -49,12 +101,12 @@ def prunedBatch (height rowWords leafWords : Nat) (queries : List Nat)
     if let some prior := rows[query]? then
       unless prior == row do throw "inconsistent duplicate Merkle row"
     rows := rows.insert query row
-    let path ← pop "merkle_children" (GuestLayout.orderedDigestCells * (height - cap))
+    let path ← popRegion "merkle_children" (GuestLayout.orderedDigestCells * (height - cap))
     for level in [:height] do
       let sibling ← if level < height - cap then
-          cellsDigest path (GuestLayout.orderedDigestCells * level + if query / 2 ^ level % 2 == 0 then 2 else 0)
+          spanDigest path (GuestLayout.orderedDigestCells * level + if query / 2 ^ level % 2 == 0 then 2 else 0)
         else
-          cellsDigest caps (2 * (((2 ^ height + query) / 2 ^ level) ^^^ 1))
+          spanDigest caps (2 * (((2 ^ height + query) / 2 ^ level) ^^^ 1))
       let key := (level, (query / 2 ^ level) ^^^ 1)
       if let some prior := nodes[key]? then
         unless prior == sibling do throw "inconsistent shared Merkle sibling"
@@ -86,14 +138,13 @@ The scalar parser fixes the prefix length; transcript replay fixes all query pos
 rows and bottom-up ordered path pairs plus the shared caps fix all transport bytes (guest
 lines 3343, 1465, 1359 and 1316; aggregation.rs lines 1261–1303). -/
 def childTransport (setup : Setup) (bytecode : ByteArray) (input : PublicInput) : Decode (Compiled.CheckedAnnouncement setup.program × ByteArray) := do
-  let stream ← pop "stream" GuestLayout.streamCells
-  let announcement ← streamAnnouncement stream
+  let stream ← popRegion "stream" GuestLayout.streamCells
+  let announcement ← streamAnnouncement (← stream.cells 0 8)
   if valid : announcement.Valid setup.program then
     let checked : Compiled.CheckedAnnouncement setup.program := ⟨announcement, valid⟩
     let params := checked.params setup.choices input
     let wire := Wire.setupData params
-    let some (messages, _) := (Wire.proofMessages wire).read stream.toList |
-      throw "child scalar prefix cannot be parsed"
+    let ((messages, _), _) ← parseSpan stream (Wire.proofMessages wire).read
     let written := (Wire.proofMessages wire).write messages
     if fits : written.length < 2 ^ 64 then
       let skeleton : Wire.ProofBody wire := ⟨messages, fits, ⟨[], by decide⟩⟩
@@ -103,14 +154,14 @@ def childTransport (setup : Setup) (bytecode : ByteArray) (input : PublicInput) 
       let queries := Compiled.whirQueries params.schedule parts.2
       let shapes := Compiled.treeShapes params.schedule params.initialRowWords
       unless queries.length == shapes.length do throw "child query phase count"
-      let caps ← popAny "merkle_caps"
-      let flags ← popAny "merkle_cap_active"
+      let caps ← popSpan "merkle_caps"
+      let flags ← popSpan "merkle_cap_active"
       let mut capOffset := 0
       let mut batches := []
       for (shape, positions) in shapes.zip queries do
         let width := GuestLayout.orderedDigestCells * 2 ^ capDepth positions.length shape.1
         let batch ← prunedBatch shape.1 shape.2.1 shape.2.2 positions
-          (caps.extract capOffset (capOffset + width))
+          (caps.slice capOffset width)
         batches := batch :: batches
         capOffset := capOffset + width
       unless capOffset == caps.size && flags.size * GuestLayout.orderedDigestCells == capOffset do throw "unused shared cap cells"
