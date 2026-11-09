@@ -49,9 +49,12 @@ def MleGrid {n : ℕ} (values : Fin (2 ^ n) → E) (fixed : Fin n → Option E) 
 /-- Restricted multilinear zero testing enumerates only the Boolean cube. -/
 instance {n : ℕ} (values : Fin (2 ^ n) → E) (fixed : Fin n → Option E) :
     Decidable (MleGrid values fixed) := by
-  let grid := ∀ i : Fin (2 ^ n), mleExecutable values
-    (fun k => (fixed k).getD (bit i.val k.val)) = 0
-  exact decidable_of_iff grid (by simp only [grid, MleGrid, mleExecutable_eq])
+  by_cases zero : ∀ i, values i = 0
+  · exact isTrue (fun _ => by
+      simp only [Keccak.Gkr.mle, zero, mul_zero, Finset.sum_const_zero])
+  · let grid := ∀ i : Fin (2 ^ n), mleExecutable values
+      (fun k => (fixed k).getD (bit i.val k.val)) = 0
+    exact decidable_of_iff grid (by simp only [grid, MleGrid, mleExecutable_eq])
 
 /-- Vanishing on the mixed Boolean grid is equivalent to vanishing at all compatible points. -/
 theorem zeroOn_mle_iff_grid {n : ℕ} (values : Fin (2 ^ n) → E) (fixed : Fin n → Option E) :
