@@ -1,0 +1,9 @@
+{
+  "revision": "9d8bce818aa7c7e18e67026e522a9b1539d0a57d",
+  "bytecode_sha256": "eed1c0a1d9dc19909b2a8069813b9e0ad17a9084ecd56aa0918894f0bc4b7305",
+  "raw_sha256": "d9a4a627652316ccbaa17c448ae3aed38210235f1042e801d7d99e51e9b5847d",
+  "emitted_slots": 488806,
+  "padded_slots": 524288,
+  "compiled_ranges": 992,
+  "compiled_edges": 2314
+}

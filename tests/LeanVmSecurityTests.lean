@@ -24,6 +24,7 @@ public import LeanVmSecurityTests.Completeness
 public import LeanVmSecurityTests.FastVerifier
 public import LeanVmSecurityTests.Aggregation
 public import LeanVmSecurityTests.LayoutRecursion
+public import LeanVmSecurityTests.GuestTranslation
 meta import LeanVmSecurity
 
 /-!

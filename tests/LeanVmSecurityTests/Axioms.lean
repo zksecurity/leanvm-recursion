@@ -8,13 +8,50 @@ public import LeanVmSecurity
 meta import Lean.Util.CollectAxioms
 meta import Lean.Elab.Command
 
-/-! Every library declaration, including private helpers and both protocol certificates, depends only on the kernel's three permitted logical axioms. -/
+/-! Every library declaration is audited; compiler-native trust is confined to two pinned guest checks and an exact declaration allowlist. -/
 
-open Lean Elab Command in
+open Lean Elab Command
+
+/-- Exact compiler-generated native axioms admitted for the two concrete guest certificates. -/
+private meta def guestNativeAxioms : List String :=
+  ["_private.LeanVmSecurity.Recursion.Guest.Translation.Bindings.0.LeanVmSecurity.Recursion.Translation.bindings_checked._native.native_decide.ax_1_1",
+   "_private.LeanVmSecurity.Recursion.Guest.Translation.Program.0.LeanVmSecurity.Recursion.Translation.Pinned.parsed_checked._native.native_decide.ax_1_1"]
+
+/-- Exact library declarations allowed to depend on the concrete guest certificates. -/
+private meta def guestNativeDeclarations : List String :=
+  ["LeanVmSecurity.Recursion.Translation.Pinned.parsed_checked",
+   "LeanVmSecurity.Recursion.Translation.Pinned.program",
+   "LeanVmSecurity.Recursion.Translation.Pinned.program._proof_2",
+   "LeanVmSecurity.Recursion.Translation.assert_contract",
+   "LeanVmSecurity.Recursion.Translation.assert_correct",
+   "LeanVmSecurity.Recursion.Translation.assert_vc",
+   "LeanVmSecurity.Recursion.Translation.bindings_checked",
+   "LeanVmSecurity.Recursion.Translation.bindings_checked._proof_10",
+   "LeanVmSecurity.Recursion.Translation.bindings_checked._proof_2",
+   "LeanVmSecurity.Recursion.Translation.bindings_checked._proof_6",
+   "LeanVmSecurity.Recursion.Translation.canonical_correct",
+   "LeanVmSecurity.Recursion.Translation.canonical_vc",
+   "LeanVmSecurity.Recursion.Translation.fetch_assert",
+   "LeanVmSecurity.Recursion.Translation.fetch_canonical",
+   "LeanVmSecurity.Recursion.Translation.fetch_pack",
+   "LeanVmSecurity.Recursion.Translation.pack_correct",
+   "LeanVmSecurity.Recursion.Translation.pack_vc",
+   "_private.LeanVmSecurity.Recursion.Guest.Translation.Bindings.0.LeanVmSecurity.Recursion.Translation.bindings_checked._native.native_decide.ax_1_1",
+   "_private.LeanVmSecurity.Recursion.Guest.Translation.Program.0.LeanVmSecurity.Recursion.Translation.Pinned.parsed_checked._native.native_decide.ax_1_1"]
+
 run_cmd do
   let env ← getEnv
+  let mut observed : List String := []
+  let mut observedAxioms : List String := []
   for (name, _) in env.constants.toList do
     if (name.toString.splitOn "LeanVmSecurity").length > 1 then
       for axiomName in ← collectAxioms name do
         unless [``propext, ``Classical.choice, ``Quot.sound].contains axiomName do
-          throwError "Unapproved axiom {axiomName} in {name}"
+          unless guestNativeAxioms.contains axiomName.toString &&
+              guestNativeDeclarations.contains name.toString do
+            throwError "Unapproved axiom {axiomName} in {name}"
+          observed := name.toString :: observed
+          observedAxioms := axiomName.toString :: observedAxioms
+  for name in guestNativeDeclarations do
+    unless (if guestNativeAxioms.contains name then observedAxioms.contains name else observed.contains name) do
+      throwError "Stale guest native-trust allowance: {name}"
