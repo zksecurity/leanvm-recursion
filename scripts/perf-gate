@@ -11,7 +11,8 @@ load.
 
 `scripts/perf-gate --update` runs the suite `UPDATE_RUNS` times and rewrites the baseline: per
 entry the median instructions, the largest relative deviation from it (`variation`) and the
-tolerance `max(TOLERANCE, 4 · variation)`.
+tolerance `max(TOLERANCE, 4 · variation)`. Updates reject regressions against
+`origin/main:bench/perf-baseline.json`, using main's tolerances.
 """
 
 import ctypes
@@ -114,7 +115,10 @@ def run_workload(workload, binary):
             phases, start, buf = {}, None, b""
             while status is None:
                 ready, _, _ = select.select([ctl_fd], [], [], 0.2)
-                chunk = os.read(ctl_fd, 4096) if ready else b""
+                try:
+                    chunk = os.read(ctl_fd, 4096) if ready else b""
+                except BlockingIOError:
+                    continue
                 if not chunk:
                     done, st, usage = os.wait4(pid, os.WNOHANG)
                     if done:
@@ -184,6 +188,28 @@ def build():
         sys.exit("perf-gate: building benchmark executables failed")
 
 
+def main_comparison(entries, main_entries):
+    """Compare every main phase using main's tolerance, independent of candidate tolerances."""
+    rows = []
+    for key, base in main_entries.items():
+        candidate = entries.get(key)
+        change = candidate["instructions"] / base["instructions"] - 1 if candidate else None
+        rows.append(dict(entry=key, main=base["instructions"],
+                         candidate=candidate["instructions"] if candidate else None,
+                         change=change, tolerance=base["tolerance"],
+                         passed=change is not None and change <= base["tolerance"]))
+    return rows
+
+
+def main_baseline():
+    """Read the published main baseline, failing closed when the ref is unavailable."""
+    result = subprocess.run(["git", "show", "origin/main:bench/perf-baseline.json"], cwd=ROOT,
+                            text=True, capture_output=True)
+    if result.returncode:
+        sys.exit("perf-gate: fetch origin/main before updating the baseline\n" + result.stderr)
+    return json.loads(result.stdout)["entries"]
+
+
 def update():
     runs = []
     for k in range(UPDATE_RUNS):
@@ -199,6 +225,14 @@ def update():
             "variation": round(variation, 6),
             "tolerance": round(max(TOLERANCE, 4 * variation), 4),
         }
+    comparison = main_comparison(entries, main_baseline())
+    failures = [row for row in comparison if not row["passed"]]
+    if failures:
+        for row in failures:
+            detail = (f"{row['change']:+.2%}, tolerance {row['tolerance']:.2%}"
+                      if row["change"] is not None else "not measured")
+            print(f"  {row['entry']}: {detail}", file=sys.stderr)
+        sys.exit("perf-gate: refusing baseline regressions against origin/main; baseline unchanged")
     with open(BASELINE, "w") as f:
         json.dump({
             "about": "User-space instructions per workload phase of scripts/perf-gate, single "
@@ -216,6 +250,12 @@ def gate():
         entries = json.load(f)["entries"]
     results = run_suite()
     failures = []
+    measured = {key: {"instructions": values[0]} for key, values in results.items()}
+    for row in main_comparison(measured, main_baseline()):
+        if not row["passed"]:
+            detail = (f"{row['change']:+.2%}, tolerance {row['tolerance']:.2%}"
+                      if row["change"] is not None else "not measured")
+            failures.append(f"origin/main {row['entry']}: {detail}")
     print(f"{'entry':40} {'instructions':>15} {'baseline':>15} {'change':>8} {'cycles':>15} "
           f"{'wall ms':>9}")
     for key, (ins, cyc, ns) in results.items():

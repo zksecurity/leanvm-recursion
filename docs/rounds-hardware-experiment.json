@@ -1,0 +1,233 @@
+{
+  "phase_experiment": {
+    "rust_revision": "9d8bce818aa7c7e18e67026e522a9b1539d0a57d",
+    "method": "Complete checked Rust proofs, one worker, Linux instructions:u around production tracing spans. Wall time is discarded on the loaded host.",
+    "flags": {
+      "native": "-C target-cpu=native",
+      "nosimd": "-C target-cpu=native -C target-feature=-avx512f,-vpclmulqdq",
+      "software": "-C target-cpu=native -C target-feature=-avx512f,-vpclmulqdq,-pclmulqdq"
+    },
+    "runs": [
+      {
+        "variant": "native",
+        "fixture": "set",
+        "phase": "induce",
+        "instructions": 5353217,
+        "binary_sha256": "69b39cdb0e50b378dcb015813f3cd3d01067aaac17ad95e0963b67c55f7af1ae",
+        "proof_bytes_identical": true,
+        "accepted": true
+      },
+      {
+        "variant": "native",
+        "fixture": "set",
+        "phase": "folds",
+        "instructions": 1135337,
+        "binary_sha256": "69b39cdb0e50b378dcb015813f3cd3d01067aaac17ad95e0963b67c55f7af1ae",
+        "proof_bytes_identical": true,
+        "accepted": true
+      },
+      {
+        "variant": "native",
+        "fixture": "fibonacci",
+        "phase": "induce",
+        "instructions": 5332754,
+        "binary_sha256": "69b39cdb0e50b378dcb015813f3cd3d01067aaac17ad95e0963b67c55f7af1ae",
+        "proof_bytes_identical": true,
+        "accepted": true
+      },
+      {
+        "variant": "native",
+        "fixture": "fibonacci",
+        "phase": "folds",
+        "instructions": 1134483,
+        "binary_sha256": "69b39cdb0e50b378dcb015813f3cd3d01067aaac17ad95e0963b67c55f7af1ae",
+        "proof_bytes_identical": true,
+        "accepted": true
+      },
+      {
+        "variant": "nosimd",
+        "fixture": "set",
+        "phase": "induce",
+        "instructions": 5353500,
+        "binary_sha256": "38e963fa3828cf8526e751e6f021cc93e89dfb8cbfae4342b1851691f264281e",
+        "proof_bytes_identical": true,
+        "accepted": true
+      },
+      {
+        "variant": "nosimd",
+        "fixture": "set",
+        "phase": "folds",
+        "instructions": 1135928,
+        "binary_sha256": "38e963fa3828cf8526e751e6f021cc93e89dfb8cbfae4342b1851691f264281e",
+        "proof_bytes_identical": true,
+        "accepted": true
+      },
+      {
+        "variant": "nosimd",
+        "fixture": "fibonacci",
+        "phase": "induce",
+        "instructions": 5326541,
+        "binary_sha256": "38e963fa3828cf8526e751e6f021cc93e89dfb8cbfae4342b1851691f264281e",
+        "proof_bytes_identical": true,
+        "accepted": true
+      },
+      {
+        "variant": "nosimd",
+        "fixture": "fibonacci",
+        "phase": "folds",
+        "instructions": 1134902,
+        "binary_sha256": "38e963fa3828cf8526e751e6f021cc93e89dfb8cbfae4342b1851691f264281e",
+        "proof_bytes_identical": true,
+        "accepted": true
+      },
+      {
+        "variant": "software",
+        "fixture": "set",
+        "phase": "induce",
+        "instructions": 361940867,
+        "binary_sha256": "e6a3aee80beb82f4dd9cda1d2f00b4b1467e48af52e6d7872b5757bccafe63d6",
+        "proof_bytes_identical": true,
+        "accepted": true
+      },
+      {
+        "variant": "software",
+        "fixture": "set",
+        "phase": "folds",
+        "instructions": 232041803,
+        "binary_sha256": "e6a3aee80beb82f4dd9cda1d2f00b4b1467e48af52e6d7872b5757bccafe63d6",
+        "proof_bytes_identical": true,
+        "accepted": true
+      },
+      {
+        "variant": "software",
+        "fixture": "fibonacci",
+        "phase": "induce",
+        "instructions": 360072993,
+        "binary_sha256": "e6a3aee80beb82f4dd9cda1d2f00b4b1467e48af52e6d7872b5757bccafe63d6",
+        "proof_bytes_identical": true,
+        "accepted": true
+      },
+      {
+        "variant": "software",
+        "fixture": "fibonacci",
+        "phase": "folds",
+        "instructions": 232041072,
+        "binary_sha256": "e6a3aee80beb82f4dd9cda1d2f00b4b1467e48af52e6d7872b5757bccafe63d6",
+        "proof_bytes_identical": true,
+        "accepted": true
+      }
+    ]
+  },
+  "function_experiment": {
+    "rust_revision": "9d8bce818aa7c7e18e67026e522a9b1539d0a57d",
+    "method": "Linux instructions:u at emitted function entries/returns in complete byte-checked accepted proofs. Inclusive rows overlap.",
+    "runs": {
+      "native": {
+        "binary_sha256": "69b39cdb0e50b378dcb015813f3cd3d01067aaac17ad95e0963b67c55f7af1ae",
+        "counts": {
+          "results": {
+            "prover_reference::gkr::prove_product_triple": {
+              "instructions": 95293267,
+              "calls": 2,
+              "stacks": {
+                "prover_reference::gkr::prove_product_triple / prover_reference::leaf::prove_balance / prover_reference::cpu::prove / prover_reference::cpu::prover_fixture::run / std::sys::backtrace::__rust_begin_short_backtrace::<fn(), ()> / std::rt::lang_start::<()>::{closure#0} / std::rt::lang_start_internal / main": 95293267
+              }
+            },
+            "prover_reference::constraints::prove": {
+              "instructions": 13570542,
+              "calls": 2,
+              "stacks": {
+                "prover_reference::constraints::prove / prover_reference::cpu::prove::{closure#5} / prover_reference::cpu::prove / prover_reference::cpu::prover_fixture::run / std::sys::backtrace::__rust_begin_short_backtrace::<fn(), ()> / std::rt::lang_start::<()>::{closure#0} / std::rt::lang_start_internal / main": 13570542
+              }
+            },
+            "keccak_gkr::prover::prove_layer": {
+              "instructions": 400268691,
+              "calls": 24,
+              "stacks": {
+                "keccak_gkr::prover::prove_layer / <keccak_gkr::witness::Witness>::prove / prover_reference::cpu::prove / prover_reference::cpu::prover_fixture::run / std::sys::backtrace::__rust_begin_short_backtrace::<fn(), ()> / std::rt::lang_start::<()>::{closure#0} / std::rt::lang_start_internal / main": 400268691
+              }
+            },
+            "pcs::whir::fold_and_msg_lsb::{closure#0}": {
+              "instructions": 2212102,
+              "calls": 28,
+              "stacks": {
+                "pcs::whir::fold_and_msg_lsb::{closure#0} / parallel::drain_into_slots::<((), (primitives::field::f192x8::portable::Acc8, primitives::field::f192x8::portable::Acc8)), parallel::map_reduce_with_state<(), (primitives::field::f192x8::portable::Acc8, primitives::field::f192x8::portable::Acc8), pcs::whir::accumulate_msg_chunks<pcs::whir::fold_and_msg_lsb::{closure#0}>::{closure#0}, pcs::whir::accumulate_msg_chunks<pcs::whir::fold_and_msg_lsb::{closure#0}>::{closure#1}, parallel::map_reduce_chunks_mut<primitives::field::gf2_64x3::F192, 2, (), (primitives::field::f192x8::portable::Acc8, primitives::field::f192x8::portable::Acc8), pcs::whir::accumulate_msg_chunks<pcs::whir::fold_and_msg_lsb::{closure#0}>::{closure#0}, pcs::whir::accumulate_msg_chunks<pcs::whir::fold_and_msg_lsb::{closure#0}>::{closure#1}, pcs::whir::accumulate_msg_chunks<pcs::whir::fold_and_msg_lsb::{closure#0}>::{closure#2}, pcs::whir::accumulate_msg_chunks<pcs::whir::fold_and_msg_lsb::{closure#0}>::{closure#3}>::{closure#0}, pcs::whir::accumulate_msg_chunks<pcs::whir::fold_and_msg_lsb::{closure#0}>::{closure#3}>::{closure#0}>::{closure#1} / <pcs::whir::SumcheckProver>::fold / pcs::whir::recursive_prover_with_prepared_basis / pcs::stack_open::open_batch_mixed_whir_stacked / prover_reference::pcs::open / prover_reference::cpu::prove / prover_reference::cpu::prover_fixture::run / std::sys::backtrace::__rust_begin_short_backtrace::<fn(), ()> / std::rt::lang_start::<()>::{closure#0} / std::rt::lang_start_internal / main": 1096264,
+                "pcs::whir::fold_and_msg_lsb::{closure#0} / <pcs::whir::SumcheckProver>::fold / pcs::whir::recursive_prover_with_prepared_basis / pcs::stack_open::open_batch_mixed_whir_stacked / prover_reference::pcs::open / prover_reference::cpu::prove / prover_reference::cpu::prover_fixture::run / std::sys::backtrace::__rust_begin_short_backtrace::<fn(), ()> / std::rt::lang_start::<()>::{closure#0} / std::rt::lang_start_internal / main": 1115838
+              }
+            },
+            "pcs::whir_induce::induce_basis": {
+              "instructions": 1372152,
+              "calls": 4,
+              "stacks": {
+                "pcs::whir_induce::induce_basis / pcs::whir_induce::induce_sumcheck_poly::<primitives::field::gf2_64x3::F192> / pcs::whir::recursive_prover_with_prepared_basis / pcs::stack_open::open_batch_mixed_whir_stacked / prover_reference::pcs::open / prover_reference::cpu::prove / prover_reference::cpu::prover_fixture::run / std::sys::backtrace::__rust_begin_short_backtrace::<fn(), ()> / std::rt::lang_start::<()>::{closure#0} / std::rt::lang_start_internal / main": 1372152
+              }
+            }
+          },
+          "errors": []
+        },
+        "byte_identical": true,
+        "accepted": true
+      },
+      "software": {
+        "binary_sha256": "e6a3aee80beb82f4dd9cda1d2f00b4b1467e48af52e6d7872b5757bccafe63d6",
+        "counts": {
+          "results": {
+            "prover_reference::gkr::prove_product_triple": {
+              "instructions": 16557022341,
+              "calls": 2,
+              "stacks": {
+                "prover_reference::gkr::prove_product_triple / prover_reference::leaf::prove_balance / prover_reference::cpu::prove / prover_reference::cpu::prover_fixture::run / std::sys::backtrace::__rust_begin_short_backtrace::<fn(), ()> / std::rt::lang_start::<()>::{closure#0} / std::rt::lang_start_internal / main": 16557022341
+              }
+            },
+            "prover_reference::constraints::prove": {
+              "instructions": 2485565991,
+              "calls": 2,
+              "stacks": {
+                "prover_reference::constraints::prove / prover_reference::cpu::prove::{closure#5} / prover_reference::cpu::prove / prover_reference::cpu::prover_fixture::run / std::sys::backtrace::__rust_begin_short_backtrace::<fn(), ()> / std::rt::lang_start::<()>::{closure#0} / std::rt::lang_start_internal / main": 2485565991
+              }
+            },
+            "keccak_gkr::prover::prove_layer": {
+              "instructions": 34535797650,
+              "calls": 24,
+              "stacks": {
+                "keccak_gkr::prover::prove_layer / <keccak_gkr::witness::Witness>::prove / prover_reference::cpu::prove / prover_reference::cpu::prover_fixture::run / std::sys::backtrace::__rust_begin_short_backtrace::<fn(), ()> / std::rt::lang_start::<()>::{closure#0} / std::rt::lang_start_internal / main": 34535797650
+              }
+            },
+            "pcs::whir::fold_and_msg_lsb::{closure#0}": {
+              "instructions": 465457490,
+              "calls": 28,
+              "stacks": {
+                "pcs::whir::fold_and_msg_lsb::{closure#0} / parallel::drain_into_slots::<((), (primitives::field::f192x8::portable::Acc8, primitives::field::f192x8::portable::Acc8)), parallel::map_reduce_with_state<(), (primitives::field::f192x8::portable::Acc8, primitives::field::f192x8::portable::Acc8), pcs::whir::accumulate_msg_chunks<pcs::whir::fold_and_msg_lsb::{closure#0}>::{closure#0}, pcs::whir::accumulate_msg_chunks<pcs::whir::fold_and_msg_lsb::{closure#0}>::{closure#1}, parallel::map_reduce_chunks_mut<primitives::field::gf2_64x3::F192, 2, (), (primitives::field::f192x8::portable::Acc8, primitives::field::f192x8::portable::Acc8), pcs::whir::accumulate_msg_chunks<pcs::whir::fold_and_msg_lsb::{closure#0}>::{closure#0}, pcs::whir::accumulate_msg_chunks<pcs::whir::fold_and_msg_lsb::{closure#0}>::{closure#1}, pcs::whir::accumulate_msg_chunks<pcs::whir::fold_and_msg_lsb::{closure#0}>::{closure#2}, pcs::whir::accumulate_msg_chunks<pcs::whir::fold_and_msg_lsb::{closure#0}>::{closure#3}>::{closure#0}, pcs::whir::accumulate_msg_chunks<pcs::whir::fold_and_msg_lsb::{closure#0}>::{closure#3}>::{closure#0}>::{closure#1} / <pcs::whir::SumcheckProver>::fold / pcs::whir::recursive_prover_with_prepared_basis / pcs::stack_open::open_batch_mixed_whir_stacked / prover_reference::pcs::open / prover_reference::cpu::prove / prover_reference::cpu::prover_fixture::run / std::sys::backtrace::__rust_begin_short_backtrace::<fn(), ()> / std::rt::lang_start::<()>::{closure#0} / std::rt::lang_start_internal / main": 232756706,
+                "pcs::whir::fold_and_msg_lsb::{closure#0} / <pcs::whir::SumcheckProver>::fold / pcs::whir::recursive_prover_with_prepared_basis / pcs::stack_open::open_batch_mixed_whir_stacked / prover_reference::pcs::open / prover_reference::cpu::prove / prover_reference::cpu::prover_fixture::run / std::sys::backtrace::__rust_begin_short_backtrace::<fn(), ()> / std::rt::lang_start::<()>::{closure#0} / std::rt::lang_start_internal / main": 232700784
+              }
+            },
+            "pcs::whir_induce::induce_basis": {
+              "instructions": 211990826,
+              "calls": 4,
+              "stacks": {
+                "pcs::whir_induce::induce_basis / pcs::whir_induce::induce_sumcheck_poly::<primitives::field::gf2_64x3::F192> / pcs::whir::recursive_prover_with_prepared_basis / pcs::stack_open::open_batch_mixed_whir_stacked / prover_reference::pcs::open / prover_reference::cpu::prove / prover_reference::cpu::prover_fixture::run / std::sys::backtrace::__rust_begin_short_backtrace::<fn(), ()> / std::rt::lang_start::<()>::{closure#0} / std::rt::lang_start_internal / main": 211990826
+              }
+            }
+          },
+          "errors": []
+        },
+        "byte_identical": true,
+        "accepted": true
+      }
+    }
+  },
+  "machine": {
+    "model": "AMD Ryzen 7 3700X",
+    "pclmulqdq": true,
+    "avx2": true,
+    "vpclmulqdq": false,
+    "avx512f": false
+  },
+  "lean_arithmetic": {
+    "binary": ".lake/build/bin/proverStages",
+    "symbol": "lp_CompPoly_BF64_Word_mulMasked",
+    "binary_sha256": "c1006e00901f66d2aa29b235833f117a44da8d65f311ec958e7edc5f90169644",
+    "static_instruction_count": 273,
+    "pclmul_instruction_count": 0
+  }
+}
