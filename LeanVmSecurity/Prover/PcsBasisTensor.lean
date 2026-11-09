@@ -6,6 +6,7 @@ module
 public import LeanVmSecurity.Prover.PcsBasisWordLanes
 public import CompStark.Pcs.WindowBitFold
 public import CompStark.Pcs.WindowScatter
+public import CompStark.Pcs.FusedTensor
 
 /-! Low/high point-pattern sharing for the production projected Basis. -/
 @[expose] public section
@@ -105,7 +106,7 @@ theorem pointBasisWindow_tensor (low high n offset : Nat) (point : Array Scalar)
     rw [highEq]
     congr 1
     funext i
-    rw [getElem!_pos _ i.val (by simpa only [Vector.size_toArray] using i.isLt)]
+    rw [getElem!_pos _ i.val (by simpa only [Vector.size_toArray, Nat.reducePow] using i.isLt)]
     rfl
   rw [highValue]
   have result := fullEq.trans (mul_comm _ _)
@@ -124,6 +125,108 @@ theorem pointBasisWindow_tensor_split (vars low high n offset : Nat) (dim : vars
       (highPattern low high offset point)[h.val].toField * window.expand[x.val].toField := by
   subst vars
   exact pointBasisWindow_tensor low high n offset point full window fullSuccess lowSuccess h x
+
+/-- Base witness materialization agrees with the general extension contraction. -/
+theorem materializeBaseLanes_eq (vars : Nat) (words : Vector Word (64*2^vars))
+    (rs : Vector Scalar 6) :
+    materializeWordLanes vars 6 (words.map base) rs =
+      materializeLanes vars 6 (words.map base).toArray rs := by
+  have rep : (Vector.ofFn fun i : Fin (2^6*2^vars) => (words.map base).toArray[i.val]!) =
+      words.map base := by
+    apply Vector.ext
+    intro i hi
+    simp only [Vector.getElem_ofFn]
+    rw [getElem!_pos _ i (by simpa only [Vector.size_toArray, Nat.reducePow] using hi)]
+    rfl
+  have same := materializeWordLanes_eq vars 6 (words.map base).toArray rs (by
+    intro i
+    rw [getElem!_pos _ i.val (by simpa only [Vector.size_toArray, Nat.reducePow] using i.isLt)]
+    simp only [Vector.getElem_toArray, Vector.getElem_map]
+    rfl)
+  rwa [rep] at same
+
+/-- Adjacent messages over complete generated vectors have no padded inputs. -/
+theorem round_ofFn (rows : Nat) (f b : Fin (2*rows) → Scalar) :
+    round (Vector.ofFn f).toArray (Vector.ofFn b).toArray 1 =
+      (roundCoefficients rows 1 ((Vector.ofFn f).cast (by omega))
+        ((Vector.ofFn b).cast (by omega))).toArray := by
+  unfold round
+  have rowsEq : (Vector.ofFn f).toArray.size/(2*1) = rows := by
+    rw [Vector.size_toArray]; omega
+  rw [rowsEq]
+  dsimp only
+  apply congrArg Vector.toArray
+  congr 1 <;> apply Vector.ext <;> intro i hi <;>
+    simp only [Vector.getElem_ofFn, Vector.getElem_cast]
+  all_goals
+    rw [getElem!_pos _ i (by simpa only [Vector.size_toArray, Nat.mul_one] using hi)]
+    simp only [Vector.getElem_toArray, Vector.getElem_ofFn]
+
+/-- Construct both survivor arrays and their residual message during one adjacent-pair visit. -/
+def finishOpeningTensor (vars low high count : Nat) (shape : 2^vars = high*low)
+    (words : Vector Word (64*2^vars)) (windows : Vector (BasisWindow low) count)
+    (gamma : Vector (Vector Scalar high) count) (ring : Vector Scalar (2^vars))
+    (a : Vector Scalar (count+192)) (rs : Vector Scalar 6) :
+    Array Scalar × Array Scalar × Array Scalar :=
+  match vars with
+  | 0 => finishBasis 0 (count+192) (words.map base).toArray
+      (liftTensorPointBinary _ low high count shape windows gamma ring) a rs
+  | vars+1 =>
+    let size : 2*2^vars = 2^(vars+1) := by rw [pow_succ]; omega
+    let mixed := prepareMixedDot
+      ((equalityTable rs.toArray).toVector.cast (by rw [equalityTable_size, Vector.size_toArray]; decide))
+    let lifted := prepareTensorLift low high count windows gamma a
+    let result := materializeTensorPairs 64 (2^(vars+1)) (2^vars) low high
+      shape size words mixed lifted ring
+    ((result.table.cast size).toArray, (result.weights.cast size).toArray, result.message.toArray)
+
+/-- Fused final construction preserves every survivor, reconstructed weight and message byte. -/
+theorem finishOpeningTensor_eq (vars low high count : Nat) (shape : 2^vars = high*low)
+    (words : Vector Word (64*2^vars)) (windows : Vector (BasisWindow low) count)
+    (gamma : Vector (Vector Scalar high) count) (ring : Vector Scalar (2^vars))
+    (a : Vector Scalar (count+192)) (rs : Vector Scalar 6) :
+    finishOpeningTensor vars low high count shape words windows gamma ring a rs =
+      finishBasis vars (count+192) (words.map base).toArray
+        (liftTensorPointBinary _ low high count shape windows gamma ring) a rs := by
+  cases vars with
+  | zero => rfl
+  | succ vars =>
+    let size : 2*2^vars = 2^(vars+1) := by rw [pow_succ]; omega
+    let mixed : MixedDotPlan 64 := prepareMixedDot
+      ((equalityTable rs.toArray).toVector.cast (by rw [equalityTable_size, Vector.size_toArray]; decide))
+    let lifted := prepareTensorLift low high count windows gamma a
+    let f := fun i : Fin (2*2^vars) =>
+      dotMixedPlan mixed fun lane : Fin 64 => words[basisAddress lane (i.cast size)]
+    let b := fun i : Fin (2*2^vars) => lifted.weightAt shape ring (i.cast size)
+    change ((materializePairs (2^vars) f b).table.cast size |>.toArray,
+      (materializePairs (2^vars) f b).weights.cast size |>.toArray,
+      (materializePairs (2^vars) f b).message.toArray) = _
+    rw [materializePairs_table, materializePairs_weights, materializePairs_message, ← round_ofFn]
+    have fEq : ((Vector.ofFn f).cast size).toArray = materializeLanes (vars+1) 6 (words.map base).toArray rs := by
+      rw [← materializeBaseLanes_eq]
+      apply Array.ext
+      · simp only [Vector.size_toArray, materializeWordLanes]
+      · intro i hi hj
+        simp only [Vector.getElem_toArray, Vector.getElem_cast, Vector.getElem_ofFn,
+          materializeWordLanes, mixed, f]
+        congr 1
+        funext lane
+        simp only [Fin.getElem_fin, Vector.getElem_map]
+        rfl
+    have bEq : ((Vector.ofFn b).cast size).toArray =
+        (liftTensorPointBinary _ low high count shape windows gamma ring a).toArray := by
+      apply Array.ext
+      · simp only [Vector.size_toArray]
+      · intro i hi hj
+        let j : Fin (2*2^vars) := ⟨i,by
+          have h : i < 2^(vars+1) := by simpa only [Vector.size_toArray] using hi
+          omega⟩
+        simpa only [Vector.getElem_toArray, Vector.getElem_cast, Vector.getElem_ofFn,
+          b, lifted, j, Fin.val_cast]
+          using prepareTensorLift_weightAt _ low high count shape windows gamma ring a (j.cast size)
+    change (((Vector.ofFn f).cast size).toArray, ((Vector.ofFn b).cast size).toArray,
+      round ((Vector.ofFn f).cast size).toArray ((Vector.ofFn b).cast size).toArray 1) = _
+    simp only [fEq, bEq, finishBasis]
 
 /-- Assemble point tensors using the same checked windows and retained physical witness. -/
 def combineOpeningBasisTensor {count : Nat} (vars n : Nat) (stack : ByteArray)
@@ -161,7 +264,9 @@ def combineOpeningBasisTensor {count : Nat} (vars n : Nat) (stack : ByteArray)
     by simp only [Vector.size_toArray, pow_add]; rfl,
     liftTensorPointBinary (2^vars) (2^low) (2^high) count shape lows gamma ringLow,
     fun a => (liftTensorPointBinary_eq _ _ _ _ shape lows gamma ringLow windows factor a).trans
-      (liftPointBinary_eq _ _ _ _ a)⟩
+      (liftPointBinary_eq _ _ _ _ a),
+    finishOpeningTensor vars (2^low) (2^high) count shape words lows gamma ringLow,
+    finishOpeningTensor_eq vars (2^low) (2^high) count shape words lows gamma ringLow⟩
 
 /-- Low/high point projections retain the entire checked Basis value. -/
 theorem combineOpeningBasisTensor_eq {count : Nat} (vars n : Nat) (stack : ByteArray)
@@ -178,16 +283,27 @@ theorem combineOpeningBasisTensor_eq {count : Nat} (vars n : Nat) (stack : ByteA
         (pointBasisWindow_valid vars n points[t.val].offset points[t.val].point windows[t.val] (correct t)).2.1)
       (correct t) (lowPattern_checked _ _ _ _
         (pointBasisWindow_valid vars n points[t.val].offset points[t.val].point windows[t.val] (correct t))) h x
+  have finishEq : @finishOpeningTensor = fun vars low high count shape words windows gamma ring a rs =>
+      finishBasis vars (count+192) (words.map base).toArray
+        (liftTensorPointBinary _ low high count shape windows gamma ring) a rs := by
+    funext vars low high count shape words windows gamma ring a rs
+    exact finishOpeningTensor_eq vars low high count shape words windows gamma ring a rs
   unfold combineOpeningBasisTensor combineOpeningBasisProjected
   dsimp only
-  simp only [projectTensorPointWindow_eq]
-  rw [projectPointBinary_eq, projectTensorPointBinary_eq]
-  · congr 1
-    funext a
-    apply liftTensorPointBinary_eq
-    intro t h x
-    simpa only [Fin.getElem_fin, Vector.getElem_ofFn, Vector.getElem_map, basisAddress, Fin.val_cast]
-      using factor t h x
+  simp only [projectTensorPointWindow_eq, finishEq]
+  rw [projectPointBinary_eq, projectTensorPointBinary_eq (full := windows)]
+  · have lifts : liftTensorPointBinary (2^vars) (2^(min vars 10)) (2^(vars-min vars 10)) count
+        (by rw [← pow_add]; congr 1; omega)
+        (Vector.ofFn fun i => lowPattern (min vars 10) points[i.val].offset points[i.val].point
+          (pointBasisWindow_valid vars n points[i.val].offset points[i.val].point windows[i.val] (correct i)).2.1)
+        (points.map fun claim => highPattern (min vars 10) (vars-min vars 10) claim.offset claim.point)
+        ringWindow.expand = liftPointBinary (2^vars) count windows ringWindow.expand := by
+      funext a
+      apply liftTensorPointBinary_eq
+      intro t h x
+      simpa only [Fin.getElem_fin, Vector.getElem_ofFn, Vector.getElem_map, basisAddress, Fin.val_cast]
+        using factor t h x
+    simp only [lifts]
   all_goals
     intro t h x
     simpa only [Fin.getElem_fin, Vector.getElem_ofFn, Vector.getElem_map, basisAddress, Fin.val_cast]

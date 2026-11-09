@@ -27,14 +27,6 @@ def basisLaneChallenges (terms count : Nat) (a p : Array Scalar) (writer : Kecca
     (a, writer, Vector.ofFn (Fin.cons r (fun i => rs[i])))
 termination_by structural count
 
-/-- Contract original lane rows once using shared prepared equality weights. -/
-def materializeLanes (vars count : Nat) (table : Array Scalar) (rs : Vector Scalar count) : Array Scalar :=
-  let weights : Vector Scalar (2^count) :=
-    (equalityTable rs.toArray).toVector.cast (by rw [equalityTable_size, Vector.size_toArray])
-  let maps := weights.map CompStark.Sumcheck.prepare
-  (Vector.ofFn fun x : Fin (2^vars) => sumExt (2^count) fun lane =>
-    maps[lane].mul table[lane.val*2^vars+x.val]!).toArray
-
 /-- One-pass contraction has exactly one complete residual lane. -/
 theorem materializeLanes_size (vars count : Nat) (table : Array Scalar) (rs : Vector Scalar count) :
     (materializeLanes vars count table rs).size = 2^vars := by

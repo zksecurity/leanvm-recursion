@@ -79,14 +79,13 @@ def factoredLaneRoundsShared {vars : Nat} (basis : OpeningBasis vars) (writer : 
     Array Scalar × Array Scalar × Keccak.Writer :=
   let small := basisLaneChallenges basis.terms 6 basis.coefficients basis.projections
     (writer.writeAll (round basis.projections basis.coefficients basis.terms))
-  let table := materializeLanesShared vars 6 basis.table small.2.2
-  let weight := (basis.lift (Vector.ofFn fun i => small.1[i.val]!)).toArray
-  (table, weight, small.2.1.writeAll (round table weight 1))
+  let result := basis.finish (Vector.ofFn fun i => small.1[i.val]!) small.2.2
+  (result.1, result.2.1, small.2.1.writeAll result.2.2)
 
 /-- Shared base-witness contraction preserves every deferred lane result and transcript byte. -/
 @[csimp] theorem factoredLaneRoundsDeferred_code :
     @factoredLaneRoundsDeferred = @factoredLaneRoundsShared := by
   funext vars basis writer
-  simp only [factoredLaneRoundsDeferred, factoredLaneRoundsShared, ← materializeLanes_code]
+  simp only [factoredLaneRoundsDeferred, factoredLaneRoundsShared, basis.finish_eq, finishBasis]
 
 end LeanVmSecurity.Prover.PcsNative
