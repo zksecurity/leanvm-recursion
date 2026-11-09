@@ -107,6 +107,18 @@ def HasShape : Shape → Value → Prop
   | .stackBuf n, .buffer _ m => m = n
   | _, _ => False
 
+/-- The compile-time length reading retains only stack and constant-array widths. -/
+def Value.staticLength : Value → Option Nat
+  | .buffer _ n => some n
+  | .array values => some values.length
+  | _ => none
+
+/-- Resolve a length using lexical shapes before consulting top-level arrays. -/
+def staticLength (ast : Ast) (env : Env) (name : String) : Option Nat :=
+  match (lookup env name).bind (fun binding => binding.value.staticLength) with
+  | some n => bounded n
+  | none => do bounded (← ast.array name).length
+
 /-- A compile-time interpretation is independent of the runtime arithmetic reading. -/
 def integer (ast : Ast) (env : Env) : Expr → Option Nat
   | .lit n => bounded n
@@ -130,11 +142,7 @@ def integer (ast : Ast) (env : Env) : Expr → Option Nat
     let y ← integer ast env b
     if y < 2 ^ 32 then bounded (x ^ y) else none
   | .call "const" [a] => integer ast env a
-  | .call "len" [.var name] => do
-    match (lookup env name).map Binding.value with
-    | some (.buffer _ n) => bounded n
-    | some (.array vs) => bounded vs.length
-    | _ => bounded (← ast.array name).length
+  | .call "len" [.var name] => staticLength ast env name
   | .index (.var name) idx => do
     let i ← integer ast env idx
     let value ← (← ast.arrays.find? (fun a => a.name == name)).values[i]?

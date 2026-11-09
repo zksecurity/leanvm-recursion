@@ -27,6 +27,7 @@ public import LeanVmSecurityTests.LayoutRecursion
 public import LeanVmSecurityTests.GuestTranslation
 public import LeanVmSecurityTests.GuestDsl
 public import LeanVmSecurityTests.GuestCompiler
+public import LeanVmSecurityTests.GuestFrameCheck
 public import LeanVmSecurityTests.GuestAllocation
 public import LeanVmSecurityTests.GuestReaderGuards
 meta import LeanVmSecurity
@@ -203,3 +204,4 @@ info: 'LeanVmSecurity.Keccak.Gkr.prefix_input_local_bound' depends on axioms: [p
 -/
 #guard_msgs in
 #print axioms LeanVmSecurity.Keccak.Gkr.prefix_input_local_bound
+

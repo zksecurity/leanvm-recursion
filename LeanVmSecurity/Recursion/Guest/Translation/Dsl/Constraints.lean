@@ -19,6 +19,10 @@ inductive Term where
   | constant (value : E)
   /-- A cell relative to the current frame pointer. -/
   | local (offset : K)
+  /-- The exact address of a frame-relative stack run. -/
+  | frame (offset : K)
+  /-- A pure field power with a checked compile-time exponent. -/
+  | pow (base : Term) (exponent : Nat)
   /-- An indirect read through a field-valued pointer. -/
   | load (pointer : Term) (offset : K)
   /-- Field addition of symbolic operands. -/
@@ -31,6 +35,8 @@ inductive Term where
 def Term.eval (read : K → Option E) (fp : K) : Term → Option E
   | .constant x => some x
   | .local offset => read (fp * offset)
+  | .frame offset => some (ofK (fp * offset))
+  | .pow base exponent => (base.eval read fp).map (· ^ exponent)
   | .load pointer offset => do
     let p ← pointer.eval read fp
     guard (IsInK p)
