@@ -2,12 +2,12 @@
   "about": "User-space instructions per workload phase of scripts/perf-gate, single threaded: the median of 3 runs, the largest relative deviation from it (variation) and the allowed relative increase (tolerance). Rewritten by scripts/perf-gate --update.",
   "entries": {
     "verifier/proof": {
-      "instructions": 500269624,
-      "variation": 2e-06,
+      "instructions": 500268403,
+      "variation": 3e-06,
       "tolerance": 0.005
     },
     "verifier/merkle-sibling": {
-      "instructions": 498431603,
+      "instructions": 498431584,
       "variation": 1e-06,
       "tolerance": 0.005
     },
@@ -22,22 +22,22 @@
       "tolerance": 0.005
     },
     "verifier-fibonacci/merkle-sibling": {
-      "instructions": 554493894,
-      "variation": 6.8e-05,
+      "instructions": 554493724,
+      "variation": 7.5e-05,
       "tolerance": 0.005
     },
     "verifier-fibonacci/zero-count-root": {
-      "instructions": 190626556,
-      "variation": 5.8e-05,
+      "instructions": 190626407,
+      "variation": 5.7e-05,
       "tolerance": 0.005
     },
     "pcs-set/initial-commit": {
-      "instructions": 684249739,
-      "variation": 6e-06,
+      "instructions": 684249709,
+      "variation": 2.8e-05,
       "tolerance": 0.005
     },
     "pcs-set/bus": {
-      "instructions": 677056704,
+      "instructions": 677056618,
       "variation": 1.1e-05,
       "tolerance": 0.005
     },
@@ -47,13 +47,13 @@
       "tolerance": 0.005
     },
     "pcs-set/keccak": {
-      "instructions": 2252754074,
-      "variation": 5.2e-05,
+      "instructions": 1059909748,
+      "variation": 1.9e-05,
       "tolerance": 0.005
     },
     "pcs-set/ring": {
-      "instructions": 2468476,
-      "variation": 1e-06,
+      "instructions": 2468472,
+      "variation": 2.3e-05,
       "tolerance": 0.005
     },
     "pcs-set/basis": {
@@ -62,18 +62,18 @@
       "tolerance": 0.005
     },
     "pcs-set/lanes": {
-      "instructions": 236512628,
-      "variation": 1e-06,
+      "instructions": 236510815,
+      "variation": 0.000128,
       "tolerance": 0.005
     },
     "pcs-set/commit": {
-      "instructions": 390669570,
-      "variation": 0.0,
+      "instructions": 390668107,
+      "variation": 0.000242,
       "tolerance": 0.005
     },
     "pcs-set/ood": {
-      "instructions": 5973633,
-      "variation": 8e-06,
+      "instructions": 5770171,
+      "variation": 0.000151,
       "tolerance": 0.005
     },
     "pcs-set/grind": {
@@ -97,12 +97,12 @@
       "tolerance": 0.005
     },
     "pcs-set/folds": {
-      "instructions": 14810825,
+      "instructions": 14807138,
       "variation": 0.0,
       "tolerance": 0.005
     },
     "pcs-set/final": {
-      "instructions": 3713225,
+      "instructions": 3713140,
       "variation": 0.0,
       "tolerance": 0.005
     },
@@ -122,13 +122,13 @@
       "tolerance": 0.005
     },
     "pcs-fibonacci/keccak": {
-      "instructions": 2252986342,
-      "variation": 6.7e-05,
+      "instructions": 1059729026,
+      "variation": 2e-05,
       "tolerance": 0.005
     },
     "pcs-fibonacci/ring": {
-      "instructions": 2468367,
-      "variation": 2.4e-05,
+      "instructions": 2468341,
+      "variation": 2.3e-05,
       "tolerance": 0.005
     },
     "pcs-fibonacci/basis": {
@@ -142,13 +142,13 @@
       "tolerance": 0.005
     },
     "pcs-fibonacci/commit": {
-      "instructions": 390704143,
-      "variation": 5e-06,
+      "instructions": 390702334,
+      "variation": 2.5e-05,
       "tolerance": 0.005
     },
     "pcs-fibonacci/ood": {
-      "instructions": 5969609,
-      "variation": 6e-06,
+      "instructions": 5736293,
+      "variation": 0.000141,
       "tolerance": 0.005
     },
     "pcs-fibonacci/grind": {
@@ -182,12 +182,12 @@
       "tolerance": 0.005
     },
     "commit-setup/load": {
-      "instructions": 1002063320,
-      "variation": 0.000187,
+      "instructions": 1002017061,
+      "variation": 0.000141,
       "tolerance": 0.005
     },
     "commit-setup/program": {
-      "instructions": 225124439,
+      "instructions": 225124421,
       "variation": 3e-06,
       "tolerance": 0.005
     },
