@@ -1,0 +1,526 @@
+{
+  "main_revision": "14805dba1224802fc535f59b8010303fd49d8bf9",
+  "function_main_revision": "9dc35d498118a528beb5778cd2cc1825dd9be845",
+  "capture_revision": "14805dba1224802fc535f59b8010303fd49d8bf9",
+  "pins": {
+    "CompPoly": "08a61676ebfa2eaea20538d841275bbaef82bc1f",
+    "CompStark": "b481c1010d364b0b820ea98eadbf29b9d1a27009"
+  },
+  "binaries": {
+    "lean": "c5c6b5661ce3f7f860fbe8d835e69598708c8251b55318357ae502e0de16b325",
+    "rust": "69b39cdb0e50b378dcb015813f3cd3d01067aaac17ad95e0963b67c55f7af1ae"
+  },
+  "baseline_sha256": "4bdbeaced0201e314e3d576e9994a186d2ecfbb29e3056d8ec9b8b0545f30c47",
+  "functions": [
+    {
+      "function": "Keccak product",
+      "main": 994982366,
+      "candidate": 995003817,
+      "rust": null
+    },
+    {
+      "function": "Keccak early values",
+      "main": 1079435865,
+      "candidate": 1079436051,
+      "rust": null
+    },
+    {
+      "function": "Keccak retained table",
+      "main": 430152416,
+      "candidate": 332323959,
+      "rust": null
+    },
+    {
+      "function": "Keccak endpoints",
+      "main": 104361450,
+      "candidate": 104361532,
+      "rust": null
+    },
+    {
+      "function": "Keccak packed folds",
+      "main": 95581204,
+      "candidate": 95584831,
+      "rust": null
+    },
+    {
+      "function": "Keccak position rows",
+      "main": 41421872,
+      "candidate": 41421967,
+      "rust": null
+    },
+    {
+      "function": "Keccak array folds",
+      "main": 38387816,
+      "candidate": 38385953,
+      "rust": null
+    },
+    {
+      "function": "Keccak layers (inclusive)",
+      "main": 4664773782,
+      "candidate": 4567082374,
+      "rust": 400233090
+    },
+    {
+      "function": "Bus message loop",
+      "main": 345561655,
+      "candidate": 242032909,
+      "rust": null
+    },
+    {
+      "function": "Bus child fold",
+      "main": 188960170,
+      "candidate": 156460415,
+      "rust": null
+    },
+    {
+      "function": "Bus messages + child folds",
+      "main": 534521825,
+      "candidate": 398493324,
+      "rust": 91256265
+    },
+    {
+      "function": "Bus GKR (inclusive)",
+      "main": 881979221,
+      "candidate": 746025267,
+      "rust": 95297761
+    },
+    {
+      "function": "Table constraints (inclusive)",
+      "main": 100465830,
+      "candidate": 100385967,
+      "rust": 13567986
+    }
+  ],
+  "phases": [
+    {
+      "function": "pcs-set/bus",
+      "main": 785210700,
+      "candidate": 716236248,
+      "rust": 80949069
+    },
+    {
+      "function": "pcs-set/tables",
+      "main": 40773012,
+      "candidate": 40747639,
+      "rust": 5496604
+    },
+    {
+      "function": "pcs-set/keccak",
+      "main": 2551878823,
+      "candidate": 2503119808,
+      "rust": 217660615
+    },
+    {
+      "function": "pcs-fibonacci/bus",
+      "main": 857675865,
+      "candidate": 790608653,
+      "rust": 94174872
+    },
+    {
+      "function": "pcs-fibonacci/tables",
+      "main": 59747650,
+      "candidate": 59694110,
+      "rust": 8228719
+    },
+    {
+      "function": "pcs-fibonacci/keccak",
+      "main": 2552037806,
+      "candidate": 2503234354,
+      "rust": 217791026
+    }
+  ],
+  "entries": [
+    {
+      "entry": "verifier/proof",
+      "main": 500272817,
+      "candidate": 500272390,
+      "change": -8.53534282696522e-07,
+      "tolerance": 0.005,
+      "passed": true
+    },
+    {
+      "entry": "verifier/merkle-sibling",
+      "main": 498800258,
+      "candidate": 498800352,
+      "change": 1.884521880768375e-07,
+      "tolerance": 0.005,
+      "passed": true
+    },
+    {
+      "entry": "verifier/zero-count-root",
+      "main": 174898572,
+      "candidate": 174898572,
+      "change": 0.0,
+      "tolerance": 0.005,
+      "passed": true
+    },
+    {
+      "entry": "verifier-fibonacci/proof",
+      "main": 569745872,
+      "candidate": 569721138,
+      "change": -4.341233735172256e-05,
+      "tolerance": 0.005,
+      "passed": true
+    },
+    {
+      "entry": "verifier-fibonacci/merkle-sibling",
+      "main": 567973995,
+      "candidate": 567985389,
+      "change": 2.006077760663416e-05,
+      "tolerance": 0.005,
+      "passed": true
+    },
+    {
+      "entry": "verifier-fibonacci/zero-count-root",
+      "main": 204093526,
+      "candidate": 204093688,
+      "change": 7.937537420676932e-07,
+      "tolerance": 0.005,
+      "passed": true
+    },
+    {
+      "entry": "pcs-set/initial-commit",
+      "main": 692647288,
+      "candidate": 692643453,
+      "change": -5.536728528987567e-06,
+      "tolerance": 0.005,
+      "passed": true
+    },
+    {
+      "entry": "pcs-set/bus",
+      "main": 785210700,
+      "candidate": 716236248,
+      "change": -0.08784196649383402,
+      "tolerance": 0.005,
+      "passed": true
+    },
+    {
+      "entry": "pcs-set/tables",
+      "main": 40773012,
+      "candidate": 40747639,
+      "change": -0.000622298887313022,
+      "tolerance": 0.005,
+      "passed": true
+    },
+    {
+      "entry": "pcs-set/keccak",
+      "main": 2551878823,
+      "candidate": 2503119808,
+      "change": -0.01910710436582508,
+      "tolerance": 0.005,
+      "passed": true
+    },
+    {
+      "entry": "pcs-set/ring",
+      "main": 2469376,
+      "candidate": 2469540,
+      "change": 6.641353929093263e-05,
+      "tolerance": 0.005,
+      "passed": true
+    },
+    {
+      "entry": "pcs-set/basis",
+      "main": 720602502,
+      "candidate": 720658220,
+      "change": 7.732140791261166e-05,
+      "tolerance": 0.005,
+      "passed": true
+    },
+    {
+      "entry": "pcs-set/lanes",
+      "main": 236528614,
+      "candidate": 236559399,
+      "change": 0.00013015338600852466,
+      "tolerance": 0.005,
+      "passed": true
+    },
+    {
+      "entry": "pcs-set/commit",
+      "main": 396884207,
+      "candidate": 396882420,
+      "change": -4.502572711340136e-06,
+      "tolerance": 0.005,
+      "passed": true
+    },
+    {
+      "entry": "pcs-set/ood",
+      "main": 5973633,
+      "candidate": 5976399,
+      "change": 0.00046303480645693007,
+      "tolerance": 0.005,
+      "passed": true
+    },
+    {
+      "entry": "pcs-set/grind",
+      "main": 2637027401,
+      "candidate": 2637002914,
+      "change": -9.285834493333311e-06,
+      "tolerance": 0.005,
+      "passed": true
+    },
+    {
+      "entry": "pcs-set/open",
+      "main": 26950515,
+      "candidate": 26951843,
+      "change": 4.927549621958072e-05,
+      "tolerance": 0.005,
+      "passed": true
+    },
+    {
+      "entry": "pcs-set/induce",
+      "main": 239694100,
+      "candidate": 239541121,
+      "change": -0.0006382259721871009,
+      "tolerance": 0.005,
+      "passed": true
+    },
+    {
+      "entry": "pcs-set/introduce",
+      "main": 25095282,
+      "candidate": 25095686,
+      "change": 1.609864356177937e-05,
+      "tolerance": 0.4413,
+      "passed": true
+    },
+    {
+      "entry": "pcs-set/folds",
+      "main": 14810825,
+      "candidate": 14816031,
+      "change": 0.00035149966325298543,
+      "tolerance": 0.005,
+      "passed": true
+    },
+    {
+      "entry": "pcs-set/final",
+      "main": 3807331,
+      "candidate": 3785975,
+      "change": -0.005609178713382179,
+      "tolerance": 0.005,
+      "passed": true
+    },
+    {
+      "entry": "pcs-fibonacci/initial-commit",
+      "main": 693027019,
+      "candidate": 693011779,
+      "change": -2.1990484616263295e-05,
+      "tolerance": 0.005,
+      "passed": true
+    },
+    {
+      "entry": "pcs-fibonacci/bus",
+      "main": 857675865,
+      "candidate": 790608653,
+      "change": -0.0781964547877303,
+      "tolerance": 0.005,
+      "passed": true
+    },
+    {
+      "entry": "pcs-fibonacci/tables",
+      "main": 59747650,
+      "candidate": 59694110,
+      "change": -0.0008961021897931909,
+      "tolerance": 0.005,
+      "passed": true
+    },
+    {
+      "entry": "pcs-fibonacci/keccak",
+      "main": 2552037806,
+      "candidate": 2503234354,
+      "change": -0.01912332641987513,
+      "tolerance": 0.005,
+      "passed": true
+    },
+    {
+      "entry": "pcs-fibonacci/ring",
+      "main": 2469442,
+      "candidate": 2469554,
+      "change": 4.535437560382327e-05,
+      "tolerance": 0.005,
+      "passed": true
+    },
+    {
+      "entry": "pcs-fibonacci/basis",
+      "main": 752832153,
+      "candidate": 752846646,
+      "change": 1.925130315205692e-05,
+      "tolerance": 0.005,
+      "passed": true
+    },
+    {
+      "entry": "pcs-fibonacci/lanes",
+      "main": 238276352,
+      "candidate": 238277091,
+      "change": 3.1014408010676675e-06,
+      "tolerance": 0.005,
+      "passed": true
+    },
+    {
+      "entry": "pcs-fibonacci/commit",
+      "main": 396888147,
+      "candidate": 396880350,
+      "change": -1.9645333474760385e-05,
+      "tolerance": 0.005,
+      "passed": true
+    },
+    {
+      "entry": "pcs-fibonacci/ood",
+      "main": 5972550,
+      "candidate": 5971993,
+      "change": -9.325999782339167e-05,
+      "tolerance": 0.005,
+      "passed": true
+    },
+    {
+      "entry": "pcs-fibonacci/grind",
+      "main": 2960365408,
+      "candidate": 2960368488,
+      "change": 1.0404121031371005e-06,
+      "tolerance": 0.005,
+      "passed": true
+    },
+    {
+      "entry": "pcs-fibonacci/open",
+      "main": 26969790,
+      "candidate": 26969296,
+      "change": -1.8316790749928202e-05,
+      "tolerance": 0.005,
+      "passed": true
+    },
+    {
+      "entry": "pcs-fibonacci/induce",
+      "main": 241419109,
+      "candidate": 241418885,
+      "change": -9.278470164408859e-07,
+      "tolerance": 0.005,
+      "passed": true
+    },
+    {
+      "entry": "pcs-fibonacci/introduce",
+      "main": 23621758,
+      "candidate": 22164676,
+      "change": -0.061683893298712156,
+      "tolerance": 0.2478,
+      "passed": true
+    },
+    {
+      "entry": "pcs-fibonacci/folds",
+      "main": 14144970,
+      "candidate": 13908321,
+      "change": -0.01673025817658147,
+      "tolerance": 0.005,
+      "passed": true
+    },
+    {
+      "entry": "pcs-fibonacci/final",
+      "main": 3791643,
+      "candidate": 3777901,
+      "change": -0.0036242863581830154,
+      "tolerance": 0.005,
+      "passed": true
+    },
+    {
+      "entry": "commit-setup/program",
+      "main": 7485528239,
+      "candidate": 7485524157,
+      "change": -5.453188965942601e-07,
+      "tolerance": 0.005,
+      "passed": true
+    },
+    {
+      "entry": "commit-setup/hash",
+      "main": 6313122666,
+      "candidate": 6313120582,
+      "change": -3.301060521598842e-07,
+      "tolerance": 0.005,
+      "passed": true
+    },
+    {
+      "entry": "extraction/inverse",
+      "main": 2420820169,
+      "candidate": 2420816181,
+      "change": -1.6473755676260637e-06,
+      "tolerance": 0.005,
+      "passed": true
+    },
+    {
+      "entry": "extraction/candidate-image",
+      "main": 1914483387,
+      "candidate": 1914480426,
+      "change": -1.5466313367795692e-06,
+      "tolerance": 0.005,
+      "passed": true
+    },
+    {
+      "entry": "extraction/generic-agreement",
+      "main": 40301616929,
+      "candidate": 40301629880,
+      "change": 3.2135187089110673e-07,
+      "tolerance": 0.005,
+      "passed": true
+    },
+    {
+      "entry": "extraction/packed-agreement",
+      "main": 6845011269,
+      "candidate": 6845011259,
+      "change": -1.4609179421753993e-09,
+      "tolerance": 0.005,
+      "passed": true
+    },
+    {
+      "entry": "extraction/dense-tensor",
+      "main": 233568091530,
+      "candidate": 233567851169,
+      "change": -1.029083204096004e-06,
+      "tolerance": 0.005,
+      "passed": true
+    },
+    {
+      "entry": "extraction/compressed-tensor",
+      "main": 2306817417,
+      "candidate": 2306814690,
+      "change": -1.1821481752383178e-06,
+      "tolerance": 0.005,
+      "passed": true
+    },
+    {
+      "entry": "extraction/field-inner-product",
+      "main": 7155041250,
+      "candidate": 7154924102,
+      "change": -1.6372791701191325e-05,
+      "tolerance": 0.005,
+      "passed": true
+    },
+    {
+      "entry": "extraction/word-inner-product",
+      "main": 1753894406,
+      "candidate": 1753894500,
+      "change": 5.3595016646923455e-08,
+      "tolerance": 0.005,
+      "passed": true
+    },
+    {
+      "entry": "extraction/index-list",
+      "main": 6298330673,
+      "candidate": 6298341738,
+      "change": 1.7568147139268575e-06,
+      "tolerance": 0.005,
+      "passed": true
+    },
+    {
+      "entry": "extraction/index-loop",
+      "main": 3512776014,
+      "candidate": 3512776172,
+      "change": 4.497867189812155e-08,
+      "tolerance": 0.005,
+      "passed": true
+    }
+  ],
+  "validation": {
+    "lake_test_exit_code": 0,
+    "lake_test_log_sha256": "425a464d4f110606bbbf1ed4fe2e0545909aa48c69cda69150a278af755515a3",
+    "gate_update_runs": 3,
+    "gate_update_exit_code": 0,
+    "gate_update_log_sha256": "6c29572d5c75964b9c07802bc4f35a82513ad1a9402f73a87c9be300cf9e19fa",
+    "complete_lean_and_rust_function_capture_exit_code": 0
+  }
+}
