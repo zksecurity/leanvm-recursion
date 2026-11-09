@@ -61,4 +61,4 @@ Basis and initial lanes remain above the five-times native Rust target. The [mat
 
 ## Counter provenance
 
-The [process-counter audit](prover-counter-audit.md) confirms that these Rust phase denominators include all process threads; their ratios remain valid for the recorded Lean revisions. It supplies the current SET/Fibonacci comparison and separate native grinding/OOD counts. The standalone 1.26× grinding comparison in CompStark lacks verified native dependency flags and worker-count provenance; the audit replaces its denominator.
+The [process-counter audit](prover-counter-audit.md) confirms that these Rust phase denominators include all process threads; their ratios remain valid for the recorded Lean revisions. It supplies the current SET/Fibonacci comparison and separate native grinding/OOD counts. The archived standalone 1.26× grinding comparison in CompStark lacks verified native dependency flags and worker-count provenance; the audit replaces its denominator.
