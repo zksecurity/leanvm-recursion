@@ -160,6 +160,8 @@ def runWith {prog : Program} {input : PublicInput} {M p : Nat}
     IO.println s!"witness-CI ranks: {Compiled.count params}"
     (← IO.getStdout).flush
     let checkRank (rank : Nat) : IO String := do
+      IO.println s!"rank {rank}: start"
+      (← IO.getStdout).flush
       let started ← IO.monoMsNow
       let some run := prepared[rank]? |
         throw (IO.userError s!"missing witness-CI rank {rank}")

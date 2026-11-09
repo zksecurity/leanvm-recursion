@@ -392,3 +392,5 @@ The shared Keccak rider captures the interpreted output rows once for its lane v
 Ring-switch decisions materialize each candidate's sixty-four slice errors in a vector before checking Frobenius moments. `RingSwitch.cacheFamily_eq` proves that the shared values equal the original family, so every moment checks the same bad event without repeating multilinear slice evaluations.
 
 `Instance.ringDirect` reads packed Keccak bits directly at their aligned physical coordinates. `packedCell_eq`, `ringDirect_eq` and `ring_code` certify equality with the vector-based layout, keeping complete stack and packed-vector construction outside individual bit lookups.
+
+The polymorphic WHIR claim histories materialize affine folds and retain batching powers before repeated coordinate reads. ArkLib's `Whir.foldMessageOne_code` and `Whir.batch_code` identify those shared implementations with the complete original operations, including the histories consumed by the final batching and closing bad-event checkers.
