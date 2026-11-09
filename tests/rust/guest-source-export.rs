@@ -8,7 +8,7 @@ fn list<T>(xs: &[T], f: impl Fn(&T) -> String) -> String {
     format!("(#[{}]).toList", xs.iter().map(f).collect::<Vec<_>>().join(", "))
 }
 fn quoted(s: &str) -> String { format!("{s:?}") }
-fn expr(e: &Expr) -> String {
+pub(crate) fn expr(e: &Expr) -> String {
     match e {
         Expr::Lit(n) => format!("(.lit {n})"),
         Expr::Gen => ".gen".into(),
@@ -35,7 +35,7 @@ fn bound(b: &ForBound) -> String {
     match b { ForBound::Const(n) => format!("(.const {n})"),
         ForBound::Runtime(e) => format!("(.runtime {})", expr(e)) }
 }
-fn stmt(s: &Stmt) -> String {
+pub(crate) fn stmt(s: &Stmt) -> String {
     let l = s.line;
     match &s.kind {
         StmtKind::Let(n,e) => format!("(.let_ {l} {} {})", quoted(n), expr(e)),
@@ -70,11 +70,15 @@ fn param(p: &Param) -> String {
         ParamKind::Runtime(s) => format!("(.runtime {})",shape(s)) };
     format!("⟨{}, {kind}⟩",quoted(&p.name))
 }
+/// Serialize one complete source function as untrusted Lean syntax.
+pub(crate) fn function(f: &Func) -> String {
+    format!("⟨{}, {}, {}, {}, {}⟩",quoted(&f.name),list(&f.params,param),list(&f.return_shapes,shape),list(&f.body,stmt),f.inline)
+}
 /// Write only untrusted syntax; acceptance requires the independent Lean validator.
 pub(crate) fn export(ast: &Ast, path: &str) {
     let mut out = String::from("/-\nCopyright (c) 2026 zkSecurity.\nReleased under Apache 2.0 license as described in the file LICENSE.\n-/\nmodule\n\npublic import LeanVmSecurity.Recursion.Guest.Translation.Dsl.Ast\n\n/-! Generated source AST; regenerate with tests/rust/generate-guest-translation.py. -/\n\nset_option autoImplicit false\nset_option maxRecDepth 10000\nset_option maxHeartbeats 0\n@[expose] public section\nnamespace LeanVmSecurity.Recursion.Translation.Dsl.Pinned\n");
     for (i,f) in ast.funcs.iter().enumerate() {
-        writeln!(out,"\n/-- The parsed body of `{}` before lowering. -/\ndef function{i} : Func :=\n  ⟨{}, {}, {}, {}, {}⟩", f.name,quoted(&f.name),list(&f.params,param),list(&f.return_shapes,shape),list(&f.body,stmt),f.inline).unwrap();
+        writeln!(out,"\n/-- The parsed body of `{}` before lowering. -/\ndef function{i} : Func :=\n  {}", f.name,function(f)).unwrap();
     }
     for (i,(name,vs)) in ast.const_arrays.iter().enumerate() {
         writeln!(out,"\n/-- The pinned `{name}` constant array. -/\ndef constantArray{i} : ConstantArray :=\n  ⟨{}, {}⟩",quoted(name),list(vs,|v|format!("({}, {}, {})",v.c0,v.c1,v.c2))).unwrap();

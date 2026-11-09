@@ -34,6 +34,137 @@ EDGE_HOOK = '''    println!("EDGEBEGIN");
 '''
 
 
+def replace_once(path, before, after):
+    """Refuse a compiler hook whose pinned anchor is absent or ambiguous."""
+    text = path.read_text()
+    assert text.count(before) == 1, (path, before)
+    path.write_text(text.replace(before, after))
+
+
+def instrument_certificates(compiler):
+    """Record untrusted source instances, frame maps and assembly cutpoints."""
+    src = compiler.parent
+    lower = src / 'lower.rs'
+    replace_once(lower, 'mod builtins;', 'mod builtins;\npub(crate) mod certificate;')
+    replace_once(lower, "struct FnLower<'a> {", "struct FnLower<'a> {\n    certificate_next: u64,\n    certificate_stack: Vec<u64>,\n    certificate_names: HashMap<String, String>,")
+    replace_once(lower, 'let mut lowerer = FnLower {', 'let mut lowerer = FnLower {\n        certificate_next: 0,\n        certificate_stack: Vec::new(),\n        certificate_names: HashMap::new(),')
+    replace_once(lower, '    fn stmt(&mut self, s: &Stmt) {', '    fn stmt_inner(&mut self, s: &Stmt) {')
+    replace_once(lower, '    for (i, s) in f.body.iter().enumerate() {', '    lowerer.certificate_function(f);\n    for (i, s) in f.body.iter().enumerate() {')
+    call = src / 'lower/call.rs'
+    replace_once(call, '        self.inline_calls.push(callee.to_string());', '        self.inline_calls.push(callee.to_string());\n        let certificate_inline_id = self.certificate_inline(&substs, dsts);')
+    replace_once(call, '        let popped = self.inline_calls.pop();', '        self.certificate_inline_exit(certificate_inline_id);\n        let popped = self.inline_calls.pop();')
+    replace_once(call, '        (name, runtime.map(|(_, a)| a).collect())', '        self.certificate_specialization(callee, &name, &substs);\n        (name, runtime.map(|(_, a)| a).collect())')
+    replace_once(lower, '        self.queue.push(Func {\n            name: loop_name.clone(),', '        self.certificate_loop(&loop_name, var, lo, hi, &captures);\n        self.queue.push(Func {\n            name: loop_name.clone(),')
+    shutil.copy2(ROOT / 'tests/rust/guest-certificate-export.rs', src / 'lower/certificate.rs')
+    replace_once(compiler, 'pub fn compile(ast: &Ast) -> Program {', 'pub fn compile(ast: &Ast) -> Program {\n    lower::certificate::begin();')
+    replace_once(compiler, '    // Resolve to bytecode + a hint map keyed by global pc.', '    lower::certificate::finish(&lowered, &tables, tables_base);\n    // Resolve to bytecode + a hint map keyed by global pc.')
+
+
+def inspect_certificate(path, ranges):
+    """Check export accounting and scope structure without claiming translation soundness."""
+    byname = {r['name']: r for r in ranges}
+    counts = collections.Counter()
+    functions, exported_ranges, lowered, slots = set(), set(), collections.Counter(), []
+    active_function, bindings, statements, inlines, next_id = None, {}, [], [], 0
+    main_bindings, frame_maxima = {}, collections.Counter()
+    with gzip.open(path, 'rt') as source:
+        for line in source:
+            event = json.loads(line)
+            kind = event['kind']
+            counts[kind] += 1
+            if kind == 'compilation':
+                assert counts[kind] == 1 and event['schema'] == 1
+                continue
+            if kind == 'complete':
+                assert event['instructions'] == sum(r['size'] for r in ranges)
+                assert event['ranges'] == len(ranges) and event['slots'] == len(slots)
+                continue
+            name = event['function']
+            assert name in byname, name
+            if kind == 'range':
+                assert name not in exported_ranges
+                exported_ranges.add(name)
+                assert (event['entry'], event['size']) == (byname[name]['entry'], byname[name]['size'])
+                assert frame_maxima[name] <= event['frame_size']
+                continue
+            if kind == 'lowered':
+                assert event['pc'] == lowered[name]
+                lowered[name] += 1
+                continue
+            if kind == 'jump_table':
+                assert event['pc'] < byname[name]['size']
+                slots.append(event['offset'])
+                continue
+            if kind == 'function':
+                assert not statements and not inlines and name not in functions
+                functions.add(name)
+                active_function, bindings, next_id = name, {}, 0
+                assert event['pc'] == 0 and not event['parents'] and not event['inline']
+            assert name == active_function
+            assert 0 <= event['pc'] <= byname[name]['size']
+            frame_maxima[name] = max(frame_maxima[name], event['next'])
+            for variable, value in event['bindings']:
+                if value is None:
+                    assert variable in bindings
+                    del bindings[variable]
+                else:
+                    bindings[variable] = value
+                    value = value['value']
+                    assert value['kind'] in ['scalar', 'stack', 'constant', 'address']
+                    if value['kind'] in ['scalar', 'stack']:
+                        width = value.get('size', 1)
+                        frame_maxima[name] = max(frame_maxima[name], value['offset'] + width)
+                    if value['kind'] == 'address' and value['base'] is not None:
+                        frame_maxima[name] = max(frame_maxima[name], value['base'] + 1)
+            if kind == 'function':
+                offset = 2
+                for arg in event['arguments']:
+                    assert arg['offset'] == offset
+                    assert bindings[arg['name']]['value']['offset'] == offset
+                    offset += arg['cells']
+                assert event['argument_cells'] == offset - 2
+                assert event['next'] >= offset + event['return_cells']
+            elif kind == 'enter':
+                assert event['parents'] == [s[0] for s in statements]
+                assert event['id'] == next_id
+                next_id += 1
+                statements.append((event['id'], event['pc']))
+            elif kind == 'exit':
+                ident, start = statements.pop()
+                assert event['id'] == ident and start <= event['pc']
+                assert event['parents'] == [s[0] for s in statements]
+            else:
+                assert event['parents'] == [s[0] for s in statements]
+                if kind == 'inline':
+                    assert event['id'] == next_id
+                    next_id += 1
+                    inlines.append(event['id'])
+                elif kind == 'inline_exit':
+                    assert inlines.pop() == event['id']
+                else:
+                    assert kind in ['specialization', 'loop'], kind
+            if name == 'main':
+                main_bindings = dict(bindings)
+    assert not statements and not inlines
+    assert exported_ranges == set(byname)
+    assert functions == set(byname) - {'__jump_tables'}
+    assert all(lowered[r['name']] == r['size'] for r in ranges)
+    assert counts['complete'] == 1 and counts['enter'] == counts['exit']
+    assert counts['inline'] == counts['inline_exit']
+    assert slots == list(range(slots[0], slots[0] + len(slots)))
+    expected = dict(meta=2, fs_seed=43, lx_table=51, lean_sphincs_table=54,
+                    cover=69, da_digests=385, child_pi=416, child_fresh=421,
+                    child_carried=422, defer_stmt=439)
+    reader_bindings = {}
+    for name, offset in expected.items():
+        assert main_bindings[name]['value']['offset'] == offset
+        reader_bindings[name] = main_bindings[name]
+    assert main_bindings['pub_ptr']['value'] == dict(kind='address', base=None, exponent=0, run=None)
+    reader_bindings['pub_ptr'] = main_bindings['pub_ptr']
+    return dict(schema=1, kind='untrusted-extraction-accounting', events=dict(sorted(counts.items())),
+                reader_main_bindings=reader_bindings, validated_ranges=0)
+
+
 def records(metadata):
     """Keep the fixed-point compilation's edges and the final program's records."""
     ops, ranges, edges = [], [], set()
@@ -224,6 +355,10 @@ def write_export(source, metadata, bytecode):
     assert bytecode == expected, 'compiler bytecode differs from the pinned fixture'
     ops, ranges, edges = records(metadata)
     assert tensor_bytes(ops) == expected, 'raw-instruction import differs from the full production tensor'
+    certificate_path = OUTPUT / 'certificate.jsonl.gz'
+    summary = inspect_certificate(certificate_path, ranges)
+    summary_path = OUTPUT / 'certificate-summary.json'
+    summary_path.write_text(json.dumps(summary, indent=2) + '\n')
     OUTPUT.mkdir(exist_ok=True)
     (OUTPUT / 'program.txt').write_text('\n'.join(','.join(map(str, op['raw'])) for op in ops))
     stable = ['EDGEBEGIN'] + [f'EDGE\t{a}\t{b}' for a, b in edges]
@@ -248,6 +383,8 @@ def write_export(source, metadata, bytecode):
         raw_sha256=hashlib.sha256((OUTPUT / 'program.txt').read_bytes()).hexdigest(),
         source_ast_sha256=hashlib.sha256((ROOT / 'LeanVmSecurity/Recursion/Guest/Translation/Dsl/Source.lean').read_bytes()).hexdigest(),
         validator_coverage_sha256=hashlib.sha256(coverage_path.read_bytes()).hexdigest(),
+        certificate_sha256=hashlib.sha256(certificate_path.read_bytes()).hexdigest(),
+        certificate_summary_sha256=hashlib.sha256(summary_path.read_bytes()).hexdigest(),
         emitted_slots=len(ops), padded_slots=2**19, compiled_ranges=len(ranges), compiled_edges=len(edges)), indent=2) + '\n')
 
 
@@ -271,14 +408,20 @@ def main():
         text = text.replace(source_hook, source_hook + '\n    if let Ok(path) = std::env::var("GUEST_SOURCE_EXPORT") { guest_source_export::export(ast, &path); }')
         compiler.write_text(text.replace('mod ast;', 'mod ast;\nmod guest_source_export;'))
         shutil.copy2(ROOT / 'tests/rust/guest-source-export.rs', compiler.parent / 'guest_source_export.rs')
+        instrument_certificates(compiler)
         examples = checkout / 'crates/rec_aggregation/examples'
         examples.mkdir(exist_ok=True)
         shutil.copy2(ROOT / 'tests/rust/guest-translation.rs', examples / 'guest-translation.rs')
-        env = dict(os.environ, RUSTFLAGS='-C target-cpu=native', GUEST_SOURCE_EXPORT=str(directory / 'Source.lean'))
+        env = dict(os.environ, RUSTFLAGS='-C target-cpu=native', GUEST_SOURCE_EXPORT=str(directory / 'Source.lean'),
+                   GUEST_CERTIFICATE_EXPORT=str(directory / 'certificate.jsonl'))
         subprocess.run(['cargo', 'build', '--release', '--jobs', '4', '-p', 'rec_aggregation', '--example', 'guest-translation'], cwd=checkout, env=env, check=True)
         metadata = subprocess.check_output([checkout / 'target/release/examples/guest-translation', directory], env=env, text=True)
         source_ast = ROOT / 'LeanVmSecurity/Recursion/Guest/Translation/Dsl/Source.lean'
         shutil.copy2(directory / 'Source.lean', source_ast)
+        with (directory / 'certificate.jsonl').open('rb') as raw:
+            with (OUTPUT / 'certificate.jsonl.gz').open('wb') as compressed:
+                with gzip.GzipFile(filename='', mode='wb', fileobj=compressed, mtime=0) as encoded:
+                    shutil.copyfileobj(raw, encoded)
         write_export(source, metadata, (directory / 'bytecode.bin').read_bytes())
     assert not subprocess.check_output(['git', '-C', source, 'status', '--porcelain'])
     print('Exported full program, source/compiled inventories and call graphs; both bytecode comparisons passed.')
