@@ -210,3 +210,34 @@ Complete table instructions fall 1.01%; the endpoint subset remains 28.386M beca
 | N=50,000 phase | Lean M | Rust native M | Ratio |
 | --- | ---: | ---: | ---: |
 | Table constraints | 2,349.979 | 124.255 | 18.91× |
+
+
+## Shared-row Keccak restrictions and messages
+
+[The complete function capture](rounds-keccak-functions.json) measures transposed eight-position endpoint and position closures, shared physical retained rows, consecutive repeated-endpoint runs, and local quartet restrictions that retain the next message endpoints. `proveLayerFusedM_eq` and `proveFusedM_eq` identify every output field and observer effect with the native protocol. `prove_code` selects the fused reduction in the retained prover; the complete-proof fixture driver calls `proveFused` directly, and its emitted C confirms that call. Complete-buffer projection theorems cover shared row generation, every restriction byte, and every following message.
+
+| Function, combined complete SET/Fibonacci | Lean before CLMUL M | Lean shared M | Rust native M | Ratio |
+| --- | ---: | ---: | ---: | ---: |
+| Complete Keccak layers | 4,664.178 | 6,692.854 | 400.370 | 16.72× |
+| Early tensor/cofactor subset | — | 1,079.435 | included above | — |
+
+The physical sharing and eight-position scratch increase the layer-function count by 43.49% relative to the preceding hardware-field capture. This is a measured layout cost, and does not establish a Lean limitation. Inclusive function rows overlap and must not be added. All complete SET/Fibonacci proofs retain byte identity and certified acceptance. Empty and ragged retained rows, repeated padding rows, odd row counts, and zero/unit/general challenges have separate complete-buffer and endpoint regressions. Full `lake test`, the axiom audit, the three-run gate update and the final gate pass.
+
+[The phase capture](rounds-keccak-phases.json) uses independent active/heavy Keccak fixtures and records every scalar, challenge, layer, claim and opening against Rust. These workload boundaries differ from the combined complete-proof function capture. Counts are millions of single-worker instructions; native Rust totals use the single-worker non-warmup medians in [the Rust comparison](keccak-gkr-benchmark.json). Child spans overlap their enclosing pack span.
+
+| Keccak phase | Active Lean M | Heavy Lean M |
+| --- | ---: | ---: |
+| Complete reduction | 3,710.936 | 11,668.377 |
+| RMFE and retained row generation | 1,048.607 | 4,074.003 |
+| Layer products | 500.271 | 1,986.963 |
+| Pack rounds | 1,757.918 | 4,740.119 |
+| Pack challenge maps | 817.701 | 817.421 |
+| Early tensors | 551.372 | 2,203.800 |
+| Retained message coefficients | 11.721 | 21.877 |
+| Fused row restrictions and endpoints | 285.248 | 1,604.888 |
+| Position rounds | 152.223 | 152.148 |
+| Openings | 191.568 | 592.106 |
+| Native Rust complete reduction | 291.411 | 796.304 |
+| Complete Lean / Rust | 12.73× | 14.65× |
+
+The active complete phase falls 7.86% from the 4,027.690M rounds baseline. The complete function capture and independent phase capture expose different costs; neither result implies the ≤5× target has been met.

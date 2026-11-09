@@ -4,8 +4,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 
-public import LeanVmSecurity.Prover.Keccak.Native
-meta import LeanVmSecurity.Prover.Keccak.Native
+public import LeanVmSecurity.Prover.Keccak.NativeFused
+meta import LeanVmSecurity.Prover.Keccak.NativeFused
 meta import Lean.Util.CollectAxioms
 meta import Lean.Elab.Command
 
@@ -53,6 +53,30 @@ def rustLayer (w : SlicedWitness) (r : Nat) : Array UInt64 :=
     let g := i.val%8
     (w.layers[r]!)[j*groups+8*block+g]!
 
+/-- Shared padding runs, odd row counts and boundary challenges retain complete fold buffers and messages. -/
+def sharedRowsRegression : IO Unit := do
+  let weights := Array.replicate 1600 (BF64.WordExt3.mk ⟨3⟩ ⟨7⟩ ⟨11⟩)
+  let constants := Array.replicate 1600 (BF64.WordExt3.mk ⟨5⟩ ⟨13⟩ ⟨17⟩)
+  for count in [0,1,2,3,4,5,8,9] do
+    let rows := Array.ofFn fun i : Fin count =>
+      PackedE.ofArray (Array.ofFn fun j : Fin 1600 =>
+        if i.val < count/2 then (lane 0 : W)
+        else ⟨⟨(j.val%7).toUInt64⟩,⟨(i.val%2).toUInt64⟩,⟨19⟩⟩)
+    let equality := Array.ofFn fun i : Fin (count/2) =>
+      (BF64.WordExt3.mk ⟨(i.val+1).toUInt64⟩ ⟨23⟩ ⟨29⟩)
+    let initial := sharedEndpoints rows weights constants equality
+    unless initial == packEndpoints (expandRows rows) weights constants equality do
+      throw (IO.userError s!"shared endpoint regression: {count}")
+    for r in [lane 0,lane 1,BF64.WordExt3.mk ⟨31⟩ ⟨37⟩ ⟨41⟩] do
+      let (folded,message) := foldSharedEndpoints rows r weights constants equality
+      let expected := foldPacked (expandRows rows) 1600 r
+      let actual := expandRows folded
+      unless actual.size == expected.size && actual.data.val.bytes.data == expected.data.val.bytes.data do
+        throw (IO.userError s!"shared fold bytes regression: {count}")
+      unless message == packEndpoints expected weights constants equality do
+        throw (IO.userError s!"shared folded message regression: {count}")
+  IO.println "shared Keccak row, fold and endpoint regressions passed"
+
 /-- Construct and compare the full reduction, with arbitrary nonzero spare-slot riders. -/
 def fixture (name : String) (mark : Phase → Bool → IO Unit) : IO Unit := do
   let dir : System.FilePath := s!"tests/fixtures/gkr/{name}"
@@ -70,7 +94,7 @@ def fixture (name : String) (mark : Phase → Bool → IO Unit) : IO Unit := do
   let writer := writer.writeAll output
   mark .total true
   let start ← IO.monoNanosNow
-  let result ← proveM mark writer witness committed batchPoint output
+  let result ← proveFusedM mark writer witness committed batchPoint output
   let retained ← IO.mkRef result
   let stop ← IO.monoNanosNow
   mark .total false

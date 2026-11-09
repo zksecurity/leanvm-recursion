@@ -3,12 +3,14 @@ Copyright (c) 2026 zkSecurity.
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
-public import LeanVmSecurity.Prover.Bus.Packed
+public import CompStark.Sumcheck.PackedFold
+public import CompStark.Sumcheck.IndexFold
 public import LeanVmSecurity.Prover.Eight
 
 /-! Eight extension scalars stored in three transposed native-word planes. -/
 @[expose] public section
 namespace LeanVmSecurity.Prover.Bus
+local notation "Scalar" => BF64.WordExt3
 
 /-- Three consecutive eight-word coefficient planes in one native scalar-field object. -/
 structure Scalar8 where
@@ -60,6 +62,7 @@ structure Scalar8 where
   c26 : UInt64
   /-- Coefficient 2 of lane 7. -/
   c27 : UInt64
+  deriving Inhabited
 
 /-- Reconstruct a complete scalar from one lane of the three machine-word planes. -/
 @[inline] def Scalar8.get (a : Scalar8) (i : Fin 8) : Scalar :=

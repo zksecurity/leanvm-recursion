@@ -5,7 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 public import LeanVmSecurity.Prover.Commitment
 public import LeanVmSecurityTests.ProverBus
-public import LeanVmSecurity.Prover.Keccak.Native
+public import LeanVmSecurity.Prover.Keccak.NativeFused
 public import LeanVmSecurity.Prover.PcsNativeRefinement
 public import LeanVmSecurity.Prover.PcsNativeDispatch
 public import LeanVmSecurity.Prover.PcsBasisOpen
@@ -63,7 +63,7 @@ def checkM (name : String) (mark : String → Bool → IO Unit) : IO Unit := do
   let sliced := Keccak.buildWitness nLog qkeccak
   let gkrWriter : Keccak.Writer :=
     ⟨PcsTransport.duplexState writer.state, writer.stream, writer.challenges⟩
-  let reduction := Keccak.prove gkrWriter sliced qkeccak
+  let reduction := Keccak.proveFused gkrWriter sliced qkeccak
     (tables.point.extract 0 nLog) ((tables.values[5]).extract 39 64)
   let full ← ProverBus.readScalars s!"tests/fixtures/prover/{name}/stream.bin"
   unless decide (reduction.writer.stream = full.extract 0 reduction.writer.stream.size) do

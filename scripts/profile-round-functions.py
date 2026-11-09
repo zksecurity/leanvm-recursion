@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 LEAN = [
     r'CompStark_Pcs_((CompactRows_create|occupiedWindowsCached|stripRunPlanned|tiledInduceSparse|prepareStripLayer)(___redArg)?|splitDotRowsPacked|inductionConstants___redArg|inductionFactors___redArg|roundCoefficientsDirect|foldMessageNative)$',
     r'Prover_Bus_(proveGkr|proveTables___redArg|roundTailWordLoop___redArg|roundTailEight|gkrRoundTracked|ScalarBuffer_foldTrackedEight|PackedColumns_endpointRoundEight|PackedColumns_bindHighEight|PackedColumns_bindHighEightWith___at___00LeanVmSecurity_Prover_Bus_PackedColumns_bindHighEight_spec__0)$',
-    r'Prover_Keccak_(earlyValues|proveLayerM___at___00LeanVmSecurity_Prover_Keccak_proveM___at___00LeanVmSecurity_Prover_Keccak_prove_spec__0_spec__0___redArg)$',
+    r'Prover_Keccak_(earlyValues|proveLayerFusedM___at___00LeanVmSecurity_Prover_Keccak_proveFusedM___at___00LeanVmSecurity_Prover_Keccak_proveFused_spec__0_spec__0(___redArg)?)$',
     r'Prover_PcsNative_(foldNative|foldRoundNative|round|induceDense|induceSparse)$',
 ]
 RUST = [
@@ -70,6 +70,10 @@ def main():
         binaries={engine: hashlib.sha256(binary.read_bytes()).hexdigest() for engine, binary in binaries.items()},
         fixtures=json.loads(Path('tests/fixtures/prover/manifest.json').read_text()),
         sources={str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in [
+            *sorted(Path('LeanVmSecurity/Prover/Keccak').glob('*.lean')),
+            Path('LeanVmSecurity/Prover/PackedWords.lean'),
+            Path('LeanVmSecurity/Prover/Retained.lean'),
+            Path('tests/LeanVmSecurityTests/ProverStages.lean'),
             Path('LeanVmSecurity/Prover/Bus/Gkr.lean'),
             Path('LeanVmSecurity/Prover/Bus/Table.lean'),
             Path('LeanVmSecurity/Prover/Bus/Table8.lean'),
@@ -104,9 +108,9 @@ def main():
             config.write_text(json.dumps(dict(symbols=symbols(binary, LEAN if engine == 'lean' else RUST), output=str(measured))))
             args = [str(scratch / 'rust')] if engine == 'rust' else []
             command = [*scope, 'gdb', '--batch', '-x', str(ROOT / 'scripts/round-functions-gdb.py'), '--args', str(binary), *args]
-            run = subprocess.run(command, text=True, capture_output=True, check=True,
+            run = subprocess.run(command, text=True, capture_output=True,
                 env=dict(os.environ, LEAN_NUM_THREADS='1', LEANVM_NUM_THREADS='1', ROUNDS_GDB_CONFIG=str(config)))
-            if 'exited normally' not in run.stdout:
+            if run.returncode or 'exited normally' not in run.stdout:
                 raise SystemExit(run.stdout + run.stderr)
             for fixture in ['set', 'fibonacci']:
                 if engine == 'rust':
