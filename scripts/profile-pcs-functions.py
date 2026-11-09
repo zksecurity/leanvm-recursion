@@ -15,9 +15,9 @@ ROOT = Path(__file__).resolve().parents[1]
 LEAN_PREFIX = 'lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_'
 LEAN_FUNCTIONS = [LEAN_PREFIX + name for name in [
     'prepareOpeningBasisTensor', 'combineOpeningBasisTensor', 'pointBasisWindow', 'openingBasisCellsPrepared',
-    'factoredLaneRoundsShared', 'basisLaneChallenges', 'finishOpeningTensor', 'foldMatrix', 'round']]
+    'factoredLaneRoundsShared', 'basisLaneChallenges', 'finishOpeningTensor', 'foldMatrixMachine', 'roundMachine']]
 LEAN_FUNCTIONS += ['lp_CompStark_CompStark_Pcs_' + name for name in [
-    'projectTensorPointWindow', 'tensorWindowMatrixPacked', 'prepareTensorLift']]
+    'projectTensorFactoredRing', 'tensorWindowMatrixScalar', 'prepareTensorLift']]
 RUST_FUNCTIONS = ['<pcs::stack_open::basis::Terms>::project::{closure#0}',
     '<primitives::bit_fold::BitFold>::new', 'pcs::stack_open::basis::extend_table',
     'pcs::whir::fold_blocks', 'pcs::whir::round_msg_blocks',
@@ -119,13 +119,15 @@ def main():
         'shared_sources': {str(p.relative_to(shared)): hashlib.sha256(p.read_bytes()).hexdigest()
             for p in sorted((shared / 'CompStark/Pcs').glob('*.lean'))},
         'binaries': {k: hashlib.sha256(p.read_bytes()).hexdigest() for k, p in binaries.items()},
-        'functions': {}, 'symbols': {}, 'outputs': {},
+        'functions': {}, 'symbols': {}, 'outputs': {}, 'hot_functions': {},
+        'diagnostics': 'Hot lists omit inclusive counts above 10^12 caused by Callgrind instrumentation-boundary counter wraparound in runtime handlers.',
         'sources': {str(p.relative_to(ROOT)): hashlib.sha256(p.read_bytes()).hexdigest()
             for p in sorted((ROOT / 'LeanVmSecurity/Prover').glob('PcsBasis*.lean'))}}
     with tempfile.TemporaryDirectory(prefix='pcs-functions-', dir=ROOT / '.lake') as directory:
         scratch = Path(directory)
         for engine, binary in binaries.items():
             functions, output_text = production_profile(bindir, binary, engine, scratch)
+            report['hot_functions'][engine] = dict(sorted(((k, v) for k, v in functions.items() if v < 10**12), key=lambda kv: kv[1], reverse=True)[:120])
             names = LEAN_FUNCTIONS if engine == 'lean' else RUST_FUNCTIONS
             symbols = {}
             for name in names:

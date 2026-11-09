@@ -1,0 +1,198 @@
+{
+  "measurement": "Single complete SET/Fibonacci proofs for diagnosis; final acceptance uses three-run main comparison",
+  "main_revision": "4e800925169cf2ffebb40cccedff711edb60a52e",
+  "after_revision": "6b74f15484c998a586d2926df7c053e6fd446291",
+  "before_configuration": "Main Bus/table/Keccak/scalar fold; packed induction at terminal dimensions; fused driver retained",
+  "after_configuration": "Only terminal induction switches to main scalar dense kernel; fused driver retained",
+  "before_phase_instructions": {
+    "pcs-set/initial-commit": 3552041651,
+    "pcs-set/bus": 785851443,
+    "pcs-set/tables": 40765191,
+    "pcs-set/keccak": 2551896509,
+    "pcs-set/ring": 2469439,
+    "pcs-set/basis": 1212690240,
+    "pcs-set/lanes": 296400590,
+    "pcs-set/commit": 2045843809,
+    "pcs-set/ood": 11936595,
+    "pcs-set/grind": 2641275174,
+    "pcs-set/open": 26968686,
+    "pcs-set/induce": 239920617,
+    "pcs-set/introduce": 24346900,
+    "pcs-set/folds": 15253932,
+    "pcs-set/final": 4354147,
+    "pcs-fibonacci/initial-commit": 3622999338,
+    "pcs-fibonacci/bus": 858221200,
+    "pcs-fibonacci/tables": 59754462,
+    "pcs-fibonacci/keccak": 2552102946,
+    "pcs-fibonacci/ring": 2468535,
+    "pcs-fibonacci/basis": 1311272613,
+    "pcs-fibonacci/lanes": 297485915,
+    "pcs-fibonacci/commit": 2048290668,
+    "pcs-fibonacci/ood": 9887947,
+    "pcs-fibonacci/grind": 2967629906,
+    "pcs-fibonacci/open": 27037770,
+    "pcs-fibonacci/induce": 241874081,
+    "pcs-fibonacci/introduce": 22259423,
+    "pcs-fibonacci/folds": 14150074,
+    "pcs-fibonacci/final": 4339053
+  },
+  "after": {
+    "binary_sha256": "82190fc79365fa8a77f7d5701df1282bf581a4e68ada19760726b8fc504eadc7",
+    "phases": {
+      "pcs-set/initial-commit": [
+        3552043089,
+        1776913745,
+        925328516
+      ],
+      "pcs-set/bus": [
+        785852538,
+        397320065,
+        244521384
+      ],
+      "pcs-set/tables": [
+        40765118,
+        19332014,
+        10180615
+      ],
+      "pcs-set/keccak": [
+        2551940584,
+        2098773397,
+        1058615294
+      ],
+      "pcs-set/ring": [
+        2469439,
+        2043270,
+        10171295
+      ],
+      "pcs-set/basis": [
+        1212690240,
+        588204604,
+        163020136
+      ],
+      "pcs-set/lanes": [
+        296400622,
+        212527195,
+        71795506
+      ],
+      "pcs-set/commit": [
+        2045896784,
+        1009809321,
+        300914137
+      ],
+      "pcs-set/ood": [
+        11936594,
+        8744569,
+        20359028
+      ],
+      "pcs-set/grind": [
+        2641275229,
+        1362983937,
+        421514451
+      ],
+      "pcs-set/open": [
+        26968658,
+        15850441,
+        20405790
+      ],
+      "pcs-set/induce": [
+        239920510,
+        108305251,
+        42549102
+      ],
+      "pcs-set/introduce": [
+        24346871,
+        22920783,
+        20381909
+      ],
+      "pcs-set/folds": [
+        15191718,
+        13765414,
+        81499929
+      ],
+      "pcs-set/final": [
+        3804486,
+        3248242,
+        10179205
+      ],
+      "pcs-fibonacci/initial-commit": [
+        3623002749,
+        1951848959,
+        840874335
+      ],
+      "pcs-fibonacci/bus": [
+        858226697,
+        459081965,
+        283917302
+      ],
+      "pcs-fibonacci/tables": [
+        59754480,
+        33287809,
+        13292018
+      ],
+      "pcs-fibonacci/keccak": [
+        2552095170,
+        2108537762,
+        1101530416
+      ],
+      "pcs-fibonacci/ring": [
+        2468536,
+        1920226,
+        10180085
+      ],
+      "pcs-fibonacci/basis": [
+        1311170138,
+        648198939,
+        203979405
+      ],
+      "pcs-fibonacci/lanes": [
+        297454418,
+        206526766,
+        63129163
+      ],
+      "pcs-fibonacci/commit": [
+        2048283635,
+        1015456154,
+        280177254
+      ],
+      "pcs-fibonacci/ood": [
+        9887136,
+        7005987,
+        20341320
+      ],
+      "pcs-fibonacci/grind": [
+        2967629318,
+        1445117354,
+        414495009
+      ],
+      "pcs-fibonacci/open": [
+        27037780,
+        16199296,
+        20339389
+      ],
+      "pcs-fibonacci/induce": [
+        241874069,
+        104201324,
+        40596507
+      ],
+      "pcs-fibonacci/introduce": [
+        22259421,
+        15708820,
+        20358199
+      ],
+      "pcs-fibonacci/folds": [
+        14150076,
+        11497853,
+        82740618
+      ],
+      "pcs-fibonacci/final": [
+        3789149,
+        2807477,
+        10166714
+      ]
+    }
+  },
+  "generated_c": "PcsNativeDispatch.c: induceDensePacked calls induceSplitRowsPacked; terminal branch of induceNative calls induceDense, which calls induceSplitRows. PcsNative.c: advance still specializes advanceMNative.",
+  "source_sha256": "069ae35babcfbcf309a39ff680923c8a0e09565b3c81ea73312a2223d5fe1e31",
+  "generated_c_sha256": "646f28787ac1929c90b5a1f29fdbabc6bc0cb414346c63a3dc8b66250f63d304",
+  "conformance": "Both captures use run_workload(pcs-set/pcs-fibonacci), which rejects failed complete-proof byte identity or certified acceptance."
+}

@@ -10,6 +10,7 @@ public import LeanVmSecurity.Prover.Keccak.Native
 public import CompStark.Pcs.BasisColumnPrepared
 public import CompStark.Pcs.DirectSums
 public import CompStark.Pcs.Projected
+public import CompStark.Pcs.MixedDot
 
 /-! Factored point and ring weights and projected production lane sumchecks. -/
 @[expose] public section
@@ -46,6 +47,18 @@ def round (table weight : Array Scalar) (width : Nat) : Array Scalar :=
   let rows := table.size / (2*width)
   (CompStark.Pcs.roundCoefficients rows width
     (Vector.ofFn fun i => table[i.val]!) (Vector.ofFn fun i => weight[i.val]!)).toArray
+
+/-- Author both lane coefficients directly from retained arrays in one scalar traversal. -/
+def roundScalar (table weight : Array Scalar) (width : Nat) : Array Scalar :=
+  let rows := table.size/(2*width)
+  (CompStark.Pcs.roundCoefficientsWith rows width
+    (fun i => table[i.val]!) (fun i => weight[i.val]!)).toArray
+
+/-- Fused array messages preserve zero padding and both reference coefficients. -/
+@[csimp] theorem round_code : round = roundScalar := by
+  funext table weight width
+  simp only [round, roundScalar, CompStark.Pcs.roundCoefficientsWith_eq,
+    CompStark.Pcs.roundCoefficients_code, CompStark.Pcs.roundCoefficientsDirect_code]
 
 /-- Fold a complete pair table with one multiplier shared by both witness and weight. -/
 def fold (table weight : Array Scalar) (width : Nat) (r : Scalar) : Array Scalar × Array Scalar :=
@@ -199,6 +212,20 @@ def prepareOpeningBasis (logN : Nat) (stack : ByteArray) (points : Array PointCl
 def foldMatrix (width : Nat) (values : Array Scalar) (r : Scalar) : Array Scalar :=
   (CompStark.Sumcheck.fold (CompStark.Sumcheck.prepare r) (values.size/(2*width)) width
     (Vector.ofFn fun i => values[i.val]!)).toArray
+
+/-- Restrict a lane matrix directly, retaining the input arrays through the product loop. -/
+def foldMatrixScalar (width : Nat) (values : Array Scalar) (r : Scalar) : Array Scalar :=
+  let rows := values.size/(2*width)
+  let map := CompStark.Sumcheck.prepare r
+  (Vector.ofFn fun i : Fin (rows*width) =>
+    let lo := 2*(i.val/width)*width+i.val%width
+    let hi := (2*(i.val/width)+1)*width+i.val%width
+    map.interpolate values[lo]! values[hi]!).toArray
+
+/-- Direct matrix restriction preserves every affine output coordinate. -/
+@[csimp] theorem foldMatrix_code : foldMatrix = foldMatrixScalar := by
+  funext width values r
+  simp only [foldMatrix, foldMatrixScalar, CompStark.Sumcheck.fold, Vector.getElem_ofFn]
 
 /-- Run projected lane rounds and lift the retained column factors exactly once at their boundary. -/
 def basisAdvance {vars terms : Nat} (columns : Vector (CompStark.Pcs.BasisColumn (2^vars)) terms)

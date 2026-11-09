@@ -3,6 +3,7 @@ Copyright (c) 2026 zkSecurity. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
+public import LeanVmSecurity.Prover.PcsBasisMachine
 public import LeanVmSecurity.Prover.PcsBasisReady
 
 /-! Projected lane challenges with one materialization of the retained witness. -/

@@ -1,0 +1,482 @@
+{
+  "binary_sha256": {
+    "bus-reference": "407062152e7f75733f383a0dbb5f9f2d57580fc0dc59c35046d32fbe68df5468",
+    "busBench": "ac8e9f94620abf6dca2331ca6561555c9bc7aaabbfbf1eaf246a9c2b45a3bbd2"
+  },
+  "source_sha256": "5d692a7c7cfdb98c913cff8500cb4f883043f9f4b0c94e093a9e50a36cfa840b",
+  "runtime_sources": [
+    "LeanVmSecurity/Arithmetization/Tables/Deref.lean",
+    "LeanVmSecurity/Prover/Bus/Completeness.lean",
+    "LeanVmSecurity/Prover/Bus/Endpoint.lean",
+    "LeanVmSecurity/Prover/Bus/Form.lean",
+    "LeanVmSecurity/Prover/Bus/FormSize.lean",
+    "LeanVmSecurity/Prover/Bus/Gkr.lean",
+    "LeanVmSecurity/Prover/Bus/GkrKernel.lean",
+    "LeanVmSecurity/Prover/Bus/GkrRuns.lean",
+    "LeanVmSecurity/Prover/Bus/GkrTotality.lean",
+    "LeanVmSecurity/Prover/Bus/Grouped.lean",
+    "LeanVmSecurity/Prover/Bus/IdentityRuns.lean",
+    "LeanVmSecurity/Prover/Bus/NativeBounds.lean",
+    "LeanVmSecurity/Prover/Bus/Opening.lean",
+    "LeanVmSecurity/Prover/Bus/Packed.lean",
+    "LeanVmSecurity/Prover/Bus/Packed8.lean",
+    "LeanVmSecurity/Prover/Bus/PackedColumns.lean",
+    "LeanVmSecurity/Prover/Bus/PreparedForm.lean",
+    "LeanVmSecurity/Prover/Bus/Prove.lean",
+    "LeanVmSecurity/Prover/Bus/RootBalance.lean",
+    "LeanVmSecurity/Prover/Bus/Scalar.lean",
+    "LeanVmSecurity/Prover/Bus/SourceTotality.lean",
+    "LeanVmSecurity/Prover/Bus/Table.lean",
+    "LeanVmSecurity/Prover/Bus/Table8.lean",
+    "LeanVmSecurity/Prover/Bus/TableTotality.lean",
+    "LeanVmSecurity/Prover/Bus/Totality.lean",
+    "LeanVmSecurity/Prover/Eight.lean",
+    "bench/Bus.lean",
+    "lake-manifest.json",
+    "lakefile.lean",
+    "tests/LeanVmSecurityTests/ProverBus.lean"
+  ],
+  "rust_revision": "9d8bce818aa7c7e18e67026e522a9b1539d0a57d",
+  "cpu": "AMD Ryzen 7 3700X 8-Core Processor",
+  "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+  "lean_toolchain": "leanprover/lean4:v4.35.0",
+  "affinity": "CPU 5; one worker for both engines",
+  "setup": "bytecode decode, execution, logical rows, statement seed and commitment prefix excluded",
+  "correctness": "native complete transcript bytes; Rust all exported binary buffers",
+  "records": [
+    {
+      "repetition": 0,
+      "fixture": "fibonacci-50000",
+      "phase": "bus",
+      "engine": "lean",
+      "threads": 1,
+      "counters": {
+        "instructions:u": 6509549165,
+        "cycles:u": 3142370721
+      },
+      "process_ns": 42443097140,
+      "stdout": "fibonacci-50000: bus_ns=22910594333 constraints_ns=1251641264\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\npeak_rss_kib=205004\n",
+      "load_before": [
+        "95.63",
+        "95.68",
+        "101.74"
+      ],
+      "load_after": [
+        "85.81",
+        "93.09",
+        "100.58"
+      ]
+    },
+    {
+      "repetition": 0,
+      "fixture": "fibonacci-50000",
+      "phase": "bus",
+      "engine": "rust",
+      "threads": 1,
+      "counters": {
+        "instructions:u": 556363173,
+        "cycles:u": 372394371
+      },
+      "process_ns": 576456972,
+      "stdout": "fibonacci-50000: cycles=51016 depth=19 bus_ns=153639687 gkr_ns=60334116 constraints_ns=53155344\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\npeak_rss_kib=87272\n",
+      "load_before": [
+        "85.81",
+        "93.09",
+        "100.58"
+      ],
+      "load_after": [
+        "85.81",
+        "93.09",
+        "100.58"
+      ]
+    },
+    {
+      "repetition": 0,
+      "fixture": "fibonacci-50000",
+      "phase": "gkr",
+      "engine": "lean",
+      "threads": 1,
+      "counters": {
+        "instructions:u": 4004299532,
+        "cycles:u": 1688597918
+      },
+      "process_ns": 50612342167,
+      "stdout": "fibonacci-50000: gkr_ns=8680462896 depth=19\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\npeak_rss_kib=184468\n",
+      "load_before": [
+        "85.81",
+        "93.09",
+        "100.58"
+      ],
+      "load_after": [
+        "84.05",
+        "91.46",
+        "99.62"
+      ]
+    },
+    {
+      "repetition": 0,
+      "fixture": "fibonacci-50000",
+      "phase": "gkr",
+      "engine": "rust",
+      "threads": 1,
+      "counters": {
+        "instructions:u": 279554208,
+        "cycles:u": 171528671
+      },
+      "process_ns": 736582046,
+      "stdout": "fibonacci-50000: cycles=51016 depth=19 bus_ns=130973307 gkr_ns=50199392 constraints_ns=24145445\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\npeak_rss_kib=87276\n",
+      "load_before": [
+        "84.05",
+        "91.46",
+        "99.62"
+      ],
+      "load_after": [
+        "84.05",
+        "91.46",
+        "99.62"
+      ]
+    },
+    {
+      "repetition": 0,
+      "fixture": "fibonacci-50000",
+      "phase": "constraints",
+      "engine": "lean",
+      "threads": 1,
+      "counters": {
+        "instructions:u": 2196662784,
+        "cycles:u": 1261878059
+      },
+      "process_ns": 22270766461,
+      "stdout": "fibonacci-50000: bus_ns=13874874892 constraints_ns=350401140\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\npeak_rss_kib=202280\n",
+      "load_before": [
+        "84.05",
+        "91.46",
+        "99.62"
+      ],
+      "load_after": [
+        "82.38",
+        "90.39",
+        "99.05"
+      ]
+    },
+    {
+      "repetition": 0,
+      "fixture": "fibonacci-50000",
+      "phase": "constraints",
+      "engine": "rust",
+      "threads": 1,
+      "counters": {
+        "instructions:u": 124271658,
+        "cycles:u": 93057933
+      },
+      "process_ns": 2330889593,
+      "stdout": "fibonacci-50000: cycles=51016 depth=19 bus_ns=126918728 gkr_ns=51640893 constraints_ns=34923562\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\npeak_rss_kib=87360\n",
+      "load_before": [
+        "82.38",
+        "90.39",
+        "99.05"
+      ],
+      "load_after": [
+        "82.38",
+        "90.39",
+        "99.05"
+      ]
+    },
+    {
+      "repetition": 1,
+      "fixture": "fibonacci-50000",
+      "phase": "bus",
+      "engine": "lean",
+      "threads": 1,
+      "counters": {
+        "instructions:u": 6509571567,
+        "cycles:u": 3274500336
+      },
+      "process_ns": 29390373587,
+      "stdout": "fibonacci-50000: bus_ns=8109688987 constraints_ns=830185084\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\npeak_rss_kib=210520\n",
+      "load_before": [
+        "82.38",
+        "90.39",
+        "99.05"
+      ],
+      "load_after": [
+        "75.74",
+        "88.07",
+        "98.00"
+      ]
+    },
+    {
+      "repetition": 1,
+      "fixture": "fibonacci-50000",
+      "phase": "bus",
+      "engine": "rust",
+      "threads": 1,
+      "counters": {
+        "instructions:u": 556335476,
+        "cycles:u": 323388225
+      },
+      "process_ns": 594855186,
+      "stdout": "fibonacci-50000: cycles=51016 depth=19 bus_ns=127929171 gkr_ns=65289790 constraints_ns=26938645\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\npeak_rss_kib=87364\n",
+      "load_before": [
+        "75.74",
+        "88.07",
+        "98.00"
+      ],
+      "load_after": [
+        "75.74",
+        "88.07",
+        "98.00"
+      ]
+    },
+    {
+      "repetition": 1,
+      "fixture": "fibonacci-50000",
+      "phase": "gkr",
+      "engine": "lean",
+      "threads": 1,
+      "counters": {
+        "instructions:u": 4004269887,
+        "cycles:u": 1824342266
+      },
+      "process_ns": 29701742600,
+      "stdout": "fibonacci-50000: gkr_ns=5971545017 depth=19\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\npeak_rss_kib=196420\n",
+      "load_before": [
+        "75.74",
+        "88.07",
+        "98.00"
+      ],
+      "load_after": [
+        "77.67",
+        "87.22",
+        "97.39"
+      ]
+    },
+    {
+      "repetition": 1,
+      "fixture": "fibonacci-50000",
+      "phase": "gkr",
+      "engine": "rust",
+      "threads": 1,
+      "counters": {
+        "instructions:u": 279532144,
+        "cycles:u": 142076430
+      },
+      "process_ns": 880940141,
+      "stdout": "fibonacci-50000: cycles=51016 depth=19 bus_ns=123040188 gkr_ns=47332691 constraints_ns=25924700\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\npeak_rss_kib=87368\n",
+      "load_before": [
+        "77.67",
+        "87.22",
+        "97.39"
+      ],
+      "load_after": [
+        "76.74",
+        "86.87",
+        "97.23"
+      ]
+    },
+    {
+      "repetition": 1,
+      "fixture": "fibonacci-50000",
+      "phase": "constraints",
+      "engine": "lean",
+      "threads": 1,
+      "counters": {
+        "instructions:u": 2196687860,
+        "cycles:u": 1189037404
+      },
+      "process_ns": 72555802626,
+      "stdout": "fibonacci-50000: bus_ns=19800626694 constraints_ns=1077559724\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\npeak_rss_kib=206588\n",
+      "load_before": [
+        "76.74",
+        "86.87",
+        "97.23"
+      ],
+      "load_after": [
+        "88.92",
+        "88.83",
+        "97.18"
+      ]
+    },
+    {
+      "repetition": 1,
+      "fixture": "fibonacci-50000",
+      "phase": "constraints",
+      "engine": "rust",
+      "threads": 1,
+      "counters": {
+        "instructions:u": 124245521,
+        "cycles:u": 119376527
+      },
+      "process_ns": 10471372714,
+      "stdout": "fibonacci-50000: cycles=51016 depth=19 bus_ns=1921561074 gkr_ns=211072428 constraints_ns=1582214236\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\npeak_rss_kib=87368\n",
+      "load_before": [
+        "88.92",
+        "88.83",
+        "97.18"
+      ],
+      "load_after": [
+        "90.72",
+        "89.22",
+        "97.21"
+      ]
+    },
+    {
+      "repetition": 2,
+      "fixture": "fibonacci-50000",
+      "phase": "bus",
+      "engine": "lean",
+      "threads": 1,
+      "counters": {
+        "instructions:u": 6509522049,
+        "cycles:u": 2992511575
+      },
+      "process_ns": 50691733423,
+      "stdout": "fibonacci-50000: bus_ns=14513125325 constraints_ns=866359302\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\npeak_rss_kib=214372\n",
+      "load_before": [
+        "90.72",
+        "89.22",
+        "97.21"
+      ],
+      "load_after": [
+        "94.56",
+        "90.88",
+        "97.38"
+      ]
+    },
+    {
+      "repetition": 2,
+      "fixture": "fibonacci-50000",
+      "phase": "bus",
+      "engine": "rust",
+      "threads": 1,
+      "counters": {
+        "instructions:u": 556375233,
+        "cycles:u": 320471863
+      },
+      "process_ns": 11093265954,
+      "stdout": "fibonacci-50000: cycles=51016 depth=19 bus_ns=7729652708 gkr_ns=55870506 constraints_ns=55144291\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\npeak_rss_kib=87404\n",
+      "load_before": [
+        "94.56",
+        "90.88",
+        "97.38"
+      ],
+      "load_after": [
+        "94.34",
+        "90.97",
+        "97.31"
+      ]
+    },
+    {
+      "repetition": 2,
+      "fixture": "fibonacci-50000",
+      "phase": "gkr",
+      "engine": "lean",
+      "threads": 1,
+      "counters": {
+        "instructions:u": 4004324883,
+        "cycles:u": 1759843679
+      },
+      "process_ns": 109467216091,
+      "stdout": "fibonacci-50000: gkr_ns=2233628197 depth=19\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\npeak_rss_kib=193032\n",
+      "load_before": [
+        "94.34",
+        "90.97",
+        "97.31"
+      ],
+      "load_after": [
+        "113.97",
+        "99.71",
+        "99.80"
+      ]
+    },
+    {
+      "repetition": 2,
+      "fixture": "fibonacci-50000",
+      "phase": "gkr",
+      "engine": "rust",
+      "threads": 1,
+      "counters": {
+        "instructions:u": 279521967,
+        "cycles:u": 180043229
+      },
+      "process_ns": 8808071416,
+      "stdout": "fibonacci-50000: cycles=51016 depth=19 bus_ns=2419648937 gkr_ns=60351983 constraints_ns=81207028\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\npeak_rss_kib=87288\n",
+      "load_before": [
+        "113.97",
+        "99.71",
+        "99.80"
+      ],
+      "load_after": [
+        "119.77",
+        "101.43",
+        "100.35"
+      ]
+    },
+    {
+      "repetition": 2,
+      "fixture": "fibonacci-50000",
+      "phase": "constraints",
+      "engine": "lean",
+      "threads": 1,
+      "counters": {
+        "instructions:u": 2196740620,
+        "cycles:u": 1211109496
+      },
+      "process_ns": 122002723671,
+      "stdout": "fibonacci-50000: bus_ns=13400530658 constraints_ns=11525481745\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\npeak_rss_kib=211136\n",
+      "load_before": [
+        "119.77",
+        "101.43",
+        "100.35"
+      ],
+      "load_after": [
+        "121.68",
+        "106.46",
+        "102.22"
+      ]
+    },
+    {
+      "repetition": 2,
+      "fixture": "fibonacci-50000",
+      "phase": "constraints",
+      "engine": "rust",
+      "threads": 1,
+      "counters": {
+        "instructions:u": 124268612,
+        "cycles:u": 111631135
+      },
+      "process_ns": 12078734530,
+      "stdout": "fibonacci-50000: cycles=51016 depth=19 bus_ns=756204752 gkr_ns=50915427 constraints_ns=2588255658\n",
+      "stderr": "Events disabled\nEvents enabled\nEvents disabled\npeak_rss_kib=87356\n",
+      "load_before": [
+        "121.68",
+        "106.46",
+        "102.22"
+      ],
+      "load_after": [
+        "121.85",
+        "107.99",
+        "102.86"
+      ]
+    }
+  ],
+  "capture_script": "#!/usr/bin/env python3\n\"\"\"Measure actual native bus/GKR/table spans with synchronized hardware counters and byte checks.\"\"\"\nimport fcntl\nimport hashlib\nimport json\nimport os\nimport shutil\nfrom pathlib import Path\nimport subprocess\nimport sys\nimport tempfile\nimport time\n\nROOT = Path('/home/agent/code/leanvm-wt/perf-rounds')\n\n\ndef main():\n    output, = sys.argv[1:]\n    os.chdir(ROOT)\n    for name in ['bus-reference', 'witness-reference']:\n        if not Path(f'.lake/{name}').exists():\n            raise SystemExit('Build the pinned Rust bus and witness reference harnesses first')\n    subprocess.run(['systemd-run', '--user', '--scope', '-p', 'MemoryMax=12G', '--',\n        'lake', 'build', 'busTests', 'busBench'], check=True)\n    subprocess.run(['.lake/witness-reference', '.lake/witness-workloads', 'fibonacci-50000'], check=True,\n        env=dict(os.environ, LEANVM_NUM_THREADS='1'))\n    subprocess.run(['.lake/bus-reference', '.lake/bus-workloads', 'fibonacci-50000'], check=True,\n        env=dict(os.environ, LEANVM_NUM_THREADS='1'))\n    subprocess.run(['.lake/build/bin/busTests', 'set', 'fibonacci', 'fibonacci-50000'], check=True)\n    sources = sorted([*(p for p in Path('LeanVmSecurity/Prover/Bus').rglob('*.lean') if not p.stem.endswith('Refinement') and p.name not in ['Honest.lean', 'Tree.lean']),\n        Path('LeanVmSecurity/Prover/Eight.lean'), Path('bench/Bus.lean'), Path('tests/LeanVmSecurityTests/ProverBus.lean'),\n        Path('LeanVmSecurity/Arithmetization/Tables/Deref.lean'), Path('lake-manifest.json'), Path('lakefile.lean')])\n    digest = hashlib.sha256()\n    for source in sources:\n        digest.update(str(source).encode() + b'\\0' + source.read_bytes() + b'\\0')\n    snapshot = Path(\"/tmp/rounds-integrated-binaries\")\n    snapshot.mkdir(exist_ok=True)\n    shutil.copy2(\".lake/build/bin/busBench\", snapshot / \"busBench\")\n    shutil.copy2(\".lake/bus-reference\", snapshot / \"bus-reference\")\n    binary_hashes = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in snapshot.iterdir()}\n    records = []\n    with open('/tmp/compstark-bench.lock', 'w') as lock:\n        fcntl.flock(lock, fcntl.LOCK_EX)\n        with tempfile.TemporaryDirectory(prefix='bus-perf-', dir='.lake') as temporary:\n            scratch = Path(temporary).resolve()\n            for repetition in range(3):\n                for name in ['fibonacci-50000']:\n                    for phase in ['bus', 'gkr', 'constraints']:\n                        for engine, threads in [('lean', 1), ('rust', 1)]:\n                            ctl, ack = scratch / 'control', scratch / 'ack'\n                            for fifo in [ctl, ack]:\n                                fifo.unlink(missing_ok=True)\n                                os.mkfifo(fifo)\n                            workload = ([str(snapshot / 'bus-reference'), str(scratch / 'dumps'), name, phase]\n                                if engine == 'rust' else [str(snapshot / 'busBench'), name, phase])\n                            workload += [str(ctl), str(ack)]\n                            counts = scratch / 'counts.csv'\n                            command = ['perf', 'stat', '--delay=-1', f'--control=fifo:{ctl},{ack}',\n                                '-x,', '-o', str(counts), '-e', 'instructions:u,cycles:u', '--']\n                            if threads == 1:\n                                command += ['taskset', '-c', '5']\n                            command += ['/usr/bin/time', '-f', 'peak_rss_kib=%M'] + workload\n                            before = Path('/proc/loadavg').read_text().split()[:3]\n                            start = time.monotonic_ns()\n                            result = subprocess.run(command, text=True, capture_output=True, timeout=900,\n                                env=dict(os.environ, LEANVM_NUM_THREADS=str(threads), LEAN_NUM_THREADS=str(threads)))\n                            elapsed = time.monotonic_ns() - start\n                            if result.returncode:\n                                raise SystemExit(result.stdout + result.stderr)\n                            if engine == 'rust':\n                                directory = Path('.lake/bus-workloads') if name == 'fibonacci-50000' else Path('tests/fixtures/bus')\n                                for expected in (directory / name).glob('*.bin'):\n                                    actual = scratch / 'dumps' / name / expected.name\n                                    if actual.read_bytes() != expected.read_bytes():\n                                        raise SystemExit(f'Rust byte mismatch: {actual}')\n                            events = {}\n                            for line in counts.read_text().splitlines():\n                                fields = line.split(',')\n                                if len(fields) >= 5 and fields[2] in ['instructions:u', 'cycles:u']:\n                                    if not fields[0].strip().isdigit() or float(fields[4]) < 99.99:\n                                        raise SystemExit(f'Unavailable or multiplexed counter: {line}')\n                                    events[fields[2]] = int(fields[0])\n                            if set(events) != {'instructions:u', 'cycles:u'}:\n                                raise SystemExit('Missing phase counters')\n                            entry = dict(repetition=repetition, fixture=name, phase=phase, engine=engine,\n                                threads=threads, counters=events, process_ns=elapsed, stdout=result.stdout,\n                                stderr=result.stderr, load_before=before,\n                                load_after=Path('/proc/loadavg').read_text().split()[:3])\n                            records.append(entry)\n                            print(f'{repetition} {name} {phase} {engine}/{threads}: {events}', flush=True)\n    report = dict(binary_sha256=binary_hashes,source_sha256=digest.hexdigest(), runtime_sources=[str(p) for p in sources], rust_revision='9d8bce818aa7c7e18e67026e522a9b1539d0a57d',\n        cpu=Path('/proc/cpuinfo').read_text().split('model name')[1].split('\\n')[0].strip(' :\\t'),\n        rustc=subprocess.check_output(['rustc', '--version'], text=True).strip(),\n        lean_toolchain=Path('lean-toolchain').read_text().strip(),\n        affinity='CPU 5; one worker for both engines',\n        setup='bytecode decode, execution, logical rows, statement seed and commitment prefix excluded',\n        correctness='native complete transcript bytes; Rust all exported binary buffers', records=records)\n    Path(output).write_text(json.dumps(report, indent=2) + '\\n')\n\n\nif __name__ == '__main__':\n    main()\n",
+  "capture_script_sha256": "72d7b6dba51b5fdfe3ef6090b4885f73e7345e23e24d2aa6080c61d7133bda96"
+}
