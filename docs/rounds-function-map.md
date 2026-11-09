@@ -204,3 +204,9 @@ The separate dense lane regression and initial Basis/lane rounds are excluded fr
 | Table constraints | 128.829 | 127.522 | 13.548 | 9.41× |
 
 Complete table instructions fall 1.01%; the endpoint subset remains 28.386M because these fixtures retain the same factor workload. Full `lake test`, byte identity, certified acceptance, the axiom audit, the three-run gate update and final gate pass.
+
+[The repeated greedy-table capture](rounds-greedy-table-phases.json) snapshots both executables before waiting for the shared benchmark lock and records their hashes. All three complete Fibonacci N=50,000 transcripts match the native Rust fixture.
+
+| N=50,000 phase | Lean M | Rust native M | Ratio |
+| --- | ---: | ---: | ---: |
+| Table constraints | 2,349.979 | 124.255 | 18.91× |
