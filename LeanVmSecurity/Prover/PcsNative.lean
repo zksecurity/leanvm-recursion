@@ -3,6 +3,7 @@ Copyright (c) 2026 zkSecurity.
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
+public import LeanVmSecurity.Prover.NttCommit
 public import LeanVmSecurity.Prover.PcsNativeDispatch
 public import LeanVmSecurity.Prover.PcsNativeRows
 public import CompStark.Keccak.MerkleGenerate
@@ -207,11 +208,11 @@ def commitExtensionGenerated (vars rate : Nat) (table : Array Scalar) : Except S
     if hn : 8*(2^(vars+rate)*64) < 4294967296 then
       if table.size = 2^vars*16 then
         let plan := AdditiveNTT.Bitsliced.Plan.create AdditiveNTT.Packed.flatBasis (vars+rate) hd
-        let encoded := CompStark.Pcs.encodeExtensionRows hd plan 16 (by decide)
-          (extensionInput vars table) hn
-        let tree ← CompStark.Keccak.Merkle.commitGenerated (vars+rate) (fun i =>
-          packedMerkleRow encoded (i.val*48) 48 (by have := i.isLt; omega)
-            (lt_of_lt_of_le (by decide : 8*48 < 4294967296) USize.le_size))
+        have hsize : 8 * (2 ^ (vars + rate) * 48) < 4294967296 := by nlinarith
+        let input := AdditiveNTT.Packed.Scalar.tileRows vars rate 48 (by decide)
+          (extensionInput vars table) hsize
+        let (encoded, tree) := NttCommit.commit plan vars 48 (by omega) (by decide)
+          (lt_of_lt_of_le (by decide : 8 * 48 < 4294967296) USize.le_size) input hsize
         return ⟨vars, rate, encoded, tree⟩
       else throw "extension commitment requires sixteen complete lanes"
     else throw "extension codeword exceeds the native address range"
@@ -220,8 +221,13 @@ def commitExtensionGenerated (vars rate : Nat) (table : Array Scalar) : Except S
 /-- Generated extension subtrees retain the complete certified commitment. -/
 @[csimp] theorem commitExtension_code : commitExtension = commitExtensionGenerated := by
   funext vars rate table
-  simp only [commitExtension, commitExtensionGenerated, CompStark.Keccak.Merkle.commitGenerated_eq,
-    extensionCommitRows_code, extensionCommitRowsNative]
+  simp only [commitExtension, commitExtensionGenerated, NttCommit.commit_eq,
+    CompStark.Pcs.encodeExtensionRows_code, CompStark.Pcs.encodeExtensionRowsScalar,
+    show 0 < 3 * 16 by decide, dite_true,
+    extensionCommitRows_code, extensionCommitRowsNative,
+    ← CompStark.Keccak.Merkle.commitGenerated_eq,
+    CompStark.Keccak.Merkle.commitGenerated]
+  rfl
 
 /-- Bind a freshly computed Merkle root as the production's two digest scalars. -/
 def writeRoot (writer : Keccak.Writer) (tree : CompStark.Keccak.Merkle.Subtree) : Keccak.Writer :=

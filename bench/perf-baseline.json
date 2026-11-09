@@ -92,9 +92,9 @@
       "tolerance": 0.005
     },
     "pcs-set/introduce": {
-      "instructions": 31054698,
-      "variation": 0.094003,
-      "tolerance": 0.376
+      "instructions": 24349100,
+      "variation": 6.2e-05,
+      "tolerance": 0.005
     },
     "pcs-set/folds": {
       "instructions": 19959226,
@@ -167,8 +167,8 @@
       "tolerance": 0.005
     },
     "pcs-fibonacci/introduce": {
-      "instructions": 28988960,
-      "variation": 5e-06,
+      "instructions": 22262213,
+      "variation": 0.000362,
       "tolerance": 0.005
     },
     "pcs-fibonacci/folds": {

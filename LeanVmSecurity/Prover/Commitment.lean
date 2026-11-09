@@ -7,7 +7,7 @@ public import LeanVmSecurity.Prover.Encoding
 public import LeanVmSecurity.Prover.PcsTransport
 public import LeanVmSecurity.Prover.PcsNativeRows
 public import CompPoly.Fields.Binary.BF64.Packed.Ext
-public import CompStark.Keccak.MerkleGenerate
+public import LeanVmSecurity.Prover.NttCommit
 
 /-! Native initial commitment with lane-major witness input and production leaf framing. -/
 set_option backward.isDefEq.respectTransparency false
@@ -122,17 +122,25 @@ def commitInitialPacked {vars rate : Nat} (h : vars + rate < 64)
     (stack : BF64.Packed.Buffer (2 ^ vars * live))
     (hn : 8 * (2 ^ (vars + rate) * 64) < 4294967296) :
     Except String CompStark.Keccak.Merkle.Subtree :=
-  let encoded := encodeInitial h plan live hlive stack hn
-  CompStark.Keccak.Merkle.commitGenerated (vars + rate) (fun row =>
-    PcsNative.packedMerkleRow encoded (row.val * 64) 64 (by have := row.isLt; omega)
-      (lt_of_lt_of_le (by decide : 8 * 64 < 4294967296) USize.le_size))
+  let columns : BF64.Packed.Buffer (live * 2 ^ vars) :=
+    ⟨stack.val, stack.property.trans (Nat.mul_comm _ _)⟩
+  let input := Packed.Scalar.tileLanes vars rate live 64 (by decide) hlive columns hn
+  .ok (NttCommit.commit plan vars 64 (by omega) (by decide)
+    (lt_of_lt_of_le (by decide : 8 * 64 < 4294967296) USize.le_size) input hn).2
 
 /-- Contiguous leaf slicing preserves every retained Merkle payload and digest. -/
 @[csimp] theorem commitInitial_code : @commitInitial = @commitInitialPacked := by
   funext vars rate h plan live hlive stack hn
-  simp only [commitInitial, commitInitialPacked, CompStark.Keccak.Merkle.commitGenerated_eq,
-    PcsNative.packedMerkleRow_eq,
-    Bitsliced.wordIndex]
+  simp only [commitInitialPacked, NttCommit.commit_eq]
+  change commitInitial h plan live hlive stack hn =
+    CompStark.Keccak.Merkle.commitGenerated (vars + rate)
+      (NttCommit.row (encodeInitialScalar h plan live hlive stack hn) _)
+  rw [← encodeInitial_code]
+  rw [commitInitial, CompStark.Keccak.Merkle.commitGenerated_eq]
+  apply congrArg CompStark.Keccak.Merkle.commit
+  apply congrArg Array.ofFn
+  funext i
+  simp only [NttCommit.row, PcsNative.packedMerkleRow_eq, Bitsliced.wordIndex]
 
 /-- Retained private initial commitment, including the exact native witness buffer. -/
 structure Initial where
