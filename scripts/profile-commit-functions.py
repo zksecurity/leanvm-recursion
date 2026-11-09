@@ -10,6 +10,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import select
 import shutil
@@ -111,7 +112,13 @@ def main():
                     [annotate, "--inclusive=yes", "--threshold=100", str(path)], text=True)
                 path.with_suffix(path.suffix + ".txt").write_text(listing)
                 profiles.append({"file": str(path.relative_to(output)),
-                    "sha256": hashlib.sha256(path.read_bytes()).hexdigest()})
+                    "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+                    "inclusive_functions": [
+                        {"name": match[2], "instructions": int(match[1].replace(",", ""))}
+                        for line in listing.splitlines()
+                        if (match := re.match(r"\s*([\d,]+)\s+\([^)]*\)\s+.*?:(.*?) \[", line))],
+                    "instructions": int(re.search(
+                        r"([\d,]+)\s+\(100\.0%\)\s+PROGRAM TOTALS", listing)[1].replace(",", ""))})
             record["runs"].append({"engine": engine, "samples": samples,
                                    "profiles": profiles, "output": stdout})
             (output / "record.json").write_text(json.dumps(record, indent=2) + "\n")
