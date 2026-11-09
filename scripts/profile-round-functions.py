@@ -13,8 +13,8 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 LEAN = [
     r'CompStark_Pcs_((CompactRows_create|occupiedWindowsCached|stripRunPlanned|tiledInduceSparse|prepareStripLayer)(___redArg)?|splitDotRowsPacked|inductionConstants___redArg|inductionFactors___redArg|roundCoefficientsDirect|foldMessageNative)$',
-    r'Prover_Bus_(proveGkr|proveTables___redArg|roundTailWordLoop___redArg|ScalarBuffer_foldChildren(?:Four)?)$',
-    r'Prover_Keccak_(product|packedTable|packedTableShared|packedSharedRowsDirect|expandRowsLoop|renderBlockLoop|blockWordsLoop|packEndpoints|foldPacked|foldArrayShared|positionRows|earlyValues)$',
+    r'Prover_Bus_(proveGkr|proveTables___redArg|roundTailWordLoop(?:Direct)?___redArg|ScalarBuffer_foldChildren(?:Four)?)$',
+    r'Prover_Keccak_(product(?:Native|Columns)?|packedTable|packedTableShared|packedSharedRowsDirect|expandRowsLoop|renderBlockLoop|blockWordsLoop|packEndpoints|foldPacked|foldArrayShared|positionRows|earlyValues(?:Rows)?)$',
     r'Prover_Keccak_proveLayerM(?:Shared)?___at___00LeanVmSecurity_Prover_Keccak_proveM(?:Shared)?___at___00LeanVmSecurity_Prover_Keccak_prove(?:Shared)?_spec__0_spec__0(?:___redArg)?$',
     r'Prover_PcsNative_(fold|foldRoundNative|round|induceDense|induceDensePacked|induceSparse)$',
 ]
@@ -84,6 +84,7 @@ def main():
             Path('LeanVmSecurity/Prover/Bus/FormSize.lean'),
             Path('LeanVmSecurity/Prover/Bus/PackedColumns.lean'),
             Path('LeanVmSecurity/Prover/Bus/Endpoint.lean'),
+            Path('LeanVmSecurity/Prover/Bus/ColumnWords.lean'),
             Path('tests/LeanVmSecurityTests/ProverBus.lean'),
             Path('LeanVmSecurity/Prover/PcsBasis.lean'),
             Path('LeanVmSecurity/Prover/PcsFusedRound.lean'),
