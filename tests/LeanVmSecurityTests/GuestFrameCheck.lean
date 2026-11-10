@@ -46,6 +46,13 @@ def clauses : List FrameClause := [
 #guard (checkFrameBlock ast [] [] body clauses).isNone
 #guard (checkFrameBlock ast premises [] body (clauses.take 4)).isNone
 
+#guard (checkFrameStep ast [("buffer", ⟨none, .stack 2 4⟩)] []
+  (.hintWitness 6 (.var "buffer") "stream") (.advice .pure)).isSome
+#guard (checkFrameStep ast [("pointer", ⟨none, .scalar 10⟩)] premises
+  (.hintWitness 6 (.var "pointer") "stream") (.advice (.scalar (.left (.premise 0))))).isSome
+#guard (checkFrameStep ast [("pointer", ⟨none, .scalar 11⟩)] premises
+  (.hintWitness 6 (.var "pointer") "stream") (.advice (.scalar (.left (.premise 0))))).isNone
+
 /-- Every accepted sample executes in any image satisfying its actual instruction constraint. -/
 theorem checked_body (read : K → Option E) (fp : K)
     (valid : ∀ eq ∈ premises, eq.Holds read fp) :

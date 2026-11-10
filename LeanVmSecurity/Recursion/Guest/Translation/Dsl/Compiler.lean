@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 
-public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.Semantics
+public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.Constraints
 public import LeanVmSecurity.Recursion.Guest.Translation.Program
 
 /-! Untrusted compiler certificates retain exact ABI locations, scope events and dispatch targets. -/
@@ -13,6 +13,39 @@ set_option autoImplicit false
 @[expose] public section
 namespace LeanVmSecurity.Recursion.Translation.Dsl.Compiler
 open LeanVmSecurity.Field LeanVmSecurity.Semantics
+
+/-- A saved-frame path follows actual pointer cells, with the nearest ancestor at the end. -/
+def frameTerm : List Nat → Term
+  | [] => .frame 1
+  | offset :: rest => .load (frameTerm rest) (gpow offset)
+
+/-- Resolve a symbolic frame only from its defined base-field pointer, without reading buffer contents. -/
+def resolveFrame (read : K → Option E) (fp : K) (frame : Term) : Option K := do
+  let pointer ← frame.eval read fp
+  guard (IsInK pointer)
+  pure (pointer.limb 0)
+
+/-- A defined base-field pointer resolves to its actual low limb without accessing the pointed-to run. -/
+theorem resolveFrame_of (read : K → Option E) (fp : K) (frame : Term) (pointer : E)
+    (accessed : frame.eval read fp = some pointer) (inside : IsInK pointer) :
+    resolveFrame read fp frame = some (pointer.limb 0) := by
+  unfold resolveFrame
+  rw [accessed]
+  change ((guard (IsInK pointer) : Option Unit) >>= fun _ => some (pointer.limb 0)) = _
+  simp only [guard, inside, ↓reduceIte]
+  rfl
+
+/-- Indirect scalar reads use precisely the same frame resolution as anchored locations. -/
+theorem load_resolveFrame (read : K → Option E) (fp : K) (frame : Term) (offset : K) :
+    (Term.load frame offset).eval read fp =
+      (resolveFrame read fp frame >>= fun parent => read (parent * offset)) := by
+  unfold Term.eval resolveFrame
+  cases accessed : frame.eval read fp with
+  | none => rfl
+  | some pointer =>
+    change ((guard (IsInK pointer) : Option Unit) >>= fun _ => read (pointer.limb 0 * offset)) =
+      (((guard (IsInK pointer) : Option Unit) >>= fun _ => some (pointer.limb 0)) >>= fun parent => read (parent * offset))
+    by_cases inside : IsInK pointer <;> simp only [guard, inside, ↓reduceIte] <;> rfl
 
 /-- A compiler location distinguishes scalar cells, stack aliases, constants and field-valued addresses. -/
 inductive Location where
@@ -24,6 +57,12 @@ inductive Location where
   | constant (limbs : Nat × Nat × Nat)
   /-- An address is a generator factor times an optional advised scalar cell. -/
   | address (base : Option Nat) (exponent : Nat) (run : Option (Nat × Nat))
+  /-- A scalar cell retains its exact enclosing frame through saved-pointer cells. -/
+  | anchoredScalar (path : List Nat) (offset : Nat)
+  /-- An enclosing stack run retains its original base across by-value helper copies. -/
+  | anchoredStack (path : List Nat) (offset size : Nat)
+  /-- A field-valued address is computed from a scalar cell in an enclosing frame. -/
+  | anchoredAddress (path : List Nat) (offset exponent : Nat) (run : Option (Nat × Nat))
   deriving Repr, BEq
 
 /-- A compiler binding keeps independent integer and runtime interpretations. -/
@@ -42,6 +81,30 @@ def Location.eval (read : K → Option E) (fp : K) : Location → Option Value
   | .address none exponent _ => some (.scalar (ofK (gpow exponent)))
   | .address (some offset) exponent _ =>
     (read (fp * gpow offset)).map fun base => .scalar (base * ofK (gpow exponent))
+
+  | .anchoredScalar path offset =>
+    ((resolveFrame read fp (frameTerm path)).bind fun parent => read (parent * gpow offset)).map Value.scalar
+  | .anchoredStack path offset size =>
+    (resolveFrame read fp (frameTerm path)).map fun parent => .buffer (parent * gpow offset) size
+  | .anchoredAddress path offset exponent _ =>
+    ((resolveFrame read fp (frameTerm path)).bind fun parent => read (parent * gpow offset)).map
+      fun value => .scalar (value * ofK (gpow exponent))
+
+/-- Unread anchored runs preserve their static width without asserting an available frame pointer. -/
+def Location.defaultValue : Location → Value
+  | .stack _ size | .anchoredStack _ _ size => .buffer 0 size
+  | _ => .scalar 0
+
+/-- Rebase a compiler descriptor through an exact saved-frame path. -/
+def Location.anchor (path : List Nat) : Location → Location
+  | .scalar offset => .anchoredScalar path offset
+  | .stack offset size => .anchoredStack path offset size
+  | .constant limbs => .constant limbs
+  | .address none exponent run => .address none exponent run
+  | .address (some offset) exponent run => .anchoredAddress path offset exponent run
+  | .anchoredScalar previous offset => .anchoredScalar (previous ++ path) offset
+  | .anchoredStack previous offset size => .anchoredStack (previous ++ path) offset size
+  | .anchoredAddress previous offset exponent run => .anchoredAddress (previous ++ path) offset exponent run
 
 /-- A frame binding's integer reading does not assert a property of its runtime value. -/
 def FrameBinding.eval (binding : FrameBinding) (read : K → Option E) (fp : K) : Option Binding :=
@@ -173,6 +236,7 @@ def FrameBinding.check (frameSize : Nat) (binding : FrameBinding) : Bool :=
   | .constant (a, b, c) => a < 2 ^ 64 && b < 2 ^ 64 && c < 2 ^ 64
   | .address base exponent run => base.all (· < frameSize) && exponent < 2 ^ 128 &&
     run.all fun (offset, size) => offset + size ≤ frameSize
+  | .anchoredScalar .. | .anchoredStack .. | .anchoredAddress .. => false
 
 /-- A compiler range has a complete ABI, a nonempty code interval and a bounded frame. -/
 def Function.check (f : Function) (next : Nat) : Bool :=

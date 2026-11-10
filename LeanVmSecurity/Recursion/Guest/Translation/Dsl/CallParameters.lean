@@ -17,6 +17,7 @@ open LeanVmSecurity.Field LeanVmSecurity.Semantics
 def ValueTerm.abi : ValueTerm → Option AbiValue
   | .scalar term => some (.scalar term)
   | .buffer offset size => some (.buffer (.frame 1) offset size)
+  | .bufferAt frame offset size => some (.buffer frame offset size)
   | _ => none
 
 /-- Caller ABI conversion preserves values without resolving unused buffer cells. -/
@@ -27,6 +28,7 @@ theorem ValueTerm.abi_sound (term : ValueTerm) (abi : AbiValue) (read : K → Op
   | buffer offset size =>
     cases converted
     exact AbiValue.buffer_eval read fp fp offset (.frame 1) size (by simp only [Term.eval, mul_one])
+  | bufferAt frame offset size => cases converted; exact AbiValue.buffer_resolve read fp frame offset size
   | heapRun | array => cases converted
 
 /-- A runtime call parameter certifies its Const substitution or transfer through the actual advised frame pointer. -/

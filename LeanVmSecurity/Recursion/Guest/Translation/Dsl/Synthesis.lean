@@ -19,6 +19,7 @@ open LeanVmSecurity.Field LeanVmSecurity.Semantics
 def value (premises : List Equation) : ValueTerm → Option ValueEvidence
   | .scalar t | .heapRun t _ => return .scalar (← Derive.equality premises t t)
   | .buffer .. | .array .. => some .pure
+  | .bufferAt .. => none
 
 /-- Construct an exact binding equality rather than accepting compiler frame metadata as a proof. -/
 def binding (premises : List Equation) (source target : ValueTerm) : Option ValueEvidence :=
@@ -41,6 +42,10 @@ def clause (ast : Ast) (premises : List Equation) (map : FrameMap) (stmt : Stmt)
     guard (line = hint.line)
     let ⟨_, .scalar offset⟩ ← hint.binding | none
     pure (.hint offset)
+  | .hintWitness line destination _ =>
+    guard (line = hint.line)
+    let source ← map.encode ast destination
+    pure (.advice (← value premises source))
   | .let_ line _ e =>
     guard (line = hint.line)
     let destination ← hint.binding

@@ -38,13 +38,14 @@ theorem Term.shift_sound (factor : K) (term : Term) (read : K → Option E) (fp 
 def ValueTerm.shift (factor : K) : ValueTerm → ValueTerm
   | .scalar term => .scalar (term.shift factor)
   | .buffer offset size => .buffer (factor * offset) size
+  | .bufferAt frame offset size => .bufferAt (frame.shift factor) offset size
   | .heapRun pointer size => .heapRun (pointer.shift factor) size
   | .array values => .array values
 
 /-- Value rebasing preserves exact buffer bases as well as runtime scalar values. -/
 theorem ValueTerm.shift_sound (factor : K) (term : ValueTerm) (read : K → Option E) (fp : K) :
     (term.shift factor).eval read fp = term.eval read (fp * factor) := by
-  cases term <;> simp only [shift, eval, Term.shift_sound, mul_assoc]
+  cases term <;> simp only [shift, eval, Compiler.resolveFrame, Term.shift_sound, mul_assoc]
 
 /-- A by-value transfer proves one scalar equality or every copied buffer cell. -/
 inductive TransferEvidence where

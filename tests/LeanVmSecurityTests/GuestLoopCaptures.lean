@@ -5,6 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.LoopCutpoints
+public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.Anchors
 
 /-! Equal contents of copied loop captures do not identify their distinct physical frame runs. -/
 
@@ -49,5 +50,16 @@ theorem address (ast : Ast) (fp : K) :
 /-- Equal-content by-value captures can expose different source addresses. -/
 theorem different_addresses (before after : K) (different : before * gpow 2 ≠ after * gpow 2) :
     ofK (before * gpow 2) ≠ ofK (after * gpow 2) := fun same => different (ofK_injective same)
+
+/-- The enclosing physical run remains exactly represented through a checked saved frame pointer. -/
+theorem anchored (image : K → Option E) (before after : K)
+    (saved : image (after * gpow 1) = some (ofK before)) :
+    (map.anchor [1]).Represents (map.environment image before) image after :=
+  (map.represents_environment image before).anchor [1]
+    (Compiler.resolveFrame_saved image after before 1 saved)
+
+/-- Anchored indexing reads the enclosing run at its original physical address. -/
+example : (map.anchor [1]).encode ⟨[], []⟩ (.index (.var "capture") (.lit 0)) =
+    some (.scalar (.load (Compiler.frameTerm [1]) (gpow 2 * gpow 0))) := by rfl
 
 end LeanVmSecurityTests.GuestLoopCaptures

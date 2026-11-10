@@ -58,6 +58,16 @@ theorem constArgument_congr (ast : Ast) (left right : Env) (same : StaticAgreeme
     (e : Expr) : constArgument ast left e = constArgument ast right e := by
   cases e <;> simp only [constArgument, integer_congr ast left right same]
 
+/-- Totalizing optional scalar advice cannot change its non-buffer static shape. -/
+theorem scalarAdvice_shape (advice : Option E) (value : E → E) :
+    ((advice.map fun x => Value.scalar (value x)).getD (.scalar 0)).staticLength = none := by
+  cases advice <;> rfl
+
+/-- An anchored buffer's static width is independent of whether its pointer is available. -/
+theorem bufferAdvice_shape (advice : Option K) (offset : K) (size : Nat) :
+    ((advice.map fun parent => Value.buffer (parent * offset) size).getD (.buffer 0 size)).staticLength = some size := by
+  cases advice <;> rfl
+
 /-- Compiler location totalization preserves the same static shape in every image and frame. -/
 theorem Compiler.FrameBinding.total_shape (binding : Compiler.FrameBinding)
     (left right : K → Option E) (fp gp : K) :
@@ -66,7 +76,7 @@ theorem Compiler.FrameBinding.total_shape (binding : Compiler.FrameBinding)
   cases location with
   | scalar offset =>
     cases hl : left (fp * gpow offset) <;> cases hr : right (gp * gpow offset) <;>
-      simp only [FrameBinding.total, Location.eval, hl, hr, Option.map_none, Option.map_some,
+      simp only [FrameBinding.total, Location.eval, Location.defaultValue, hl, hr, Option.map_none, Option.map_some,
         Option.getD_none, Option.getD_some, Value.staticLength]
   | stack | constant => rfl
   | address base exponent run =>
@@ -74,8 +84,16 @@ theorem Compiler.FrameBinding.total_shape (binding : Compiler.FrameBinding)
     | none => rfl
     | some offset =>
       cases hl : left (fp * gpow offset) <;> cases hr : right (gp * gpow offset) <;>
-      simp only [FrameBinding.total, Location.eval, hl, hr, Option.map_none, Option.map_some,
+      simp only [FrameBinding.total, Location.eval, Location.defaultValue, hl, hr, Option.map_none, Option.map_some,
         Option.getD_none, Option.getD_some, Value.staticLength]
+
+  | anchoredScalar path offset =>
+    exact (scalarAdvice_shape _ id).trans (scalarAdvice_shape _ id).symm
+  | anchoredStack path offset size =>
+    exact (bufferAdvice_shape _ _ _).trans (bufferAdvice_shape _ _ _).symm
+  | anchoredAddress path offset exponent run =>
+    exact (scalarAdvice_shape _ (· * ofK (gpow exponent))).trans
+      (scalarAdvice_shape _ (· * ofK (gpow exponent))).symm
 
 /-- Exact frame-map interpretations agree statically even when runtime cells are unreadable. -/
 theorem FrameMap.staticAgreement (map : FrameMap) (left right : K → Option E) (fp gp : K) :

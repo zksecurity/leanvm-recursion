@@ -209,7 +209,21 @@ theorem AbiValue.buffer_eval (read : K → Option E) (fp base offset : K) (frame
 def ValueTerm.inFrame (term : ValueTerm) (frame : Term) : Option AbiValue := match term with
   | .scalar term => some (.scalar (term.inFrame frame))
   | .buffer offset size => some (.buffer frame offset size)
+  | .bufferAt parent offset size => some (.buffer (parent.inFrame frame) offset size)
   | _ => none
+
+/-- Symbolic ABI runs use the same exact saved-frame resolution as anchored source buffers. -/
+theorem AbiValue.buffer_resolve (read : K → Option E) (fp : K) (frame : Term) (offset : K) (size : Nat) :
+    (AbiValue.buffer frame offset size).eval read fp =
+      (Compiler.resolveFrame read fp frame).map (fun parent => Value.buffer (parent * offset) size) := by
+  simp only [AbiValue.eval, Compiler.resolveFrame]
+  cases frame.eval read fp with
+  | none => rfl
+  | some pointer =>
+    change ((guard (IsInK pointer) : Option Unit) >>= fun _ => some (Value.buffer (pointer.limb 0 * offset) size)) =
+      (((guard (IsInK pointer) : Option Unit) >>= fun _ => some (pointer.limb 0)).map
+        (fun parent => Value.buffer (parent * offset) size))
+    by_cases inside : IsInK pointer <;> simp only [guard, inside, ↓reduceIte] <;> rfl
 
 /-- Rebased source ABI values preserve the exact advised callee base, including empty runs. -/
 theorem ValueTerm.inFrame_sound (frame : Term) (term : ValueTerm) (abi : AbiValue)
@@ -222,6 +236,11 @@ theorem ValueTerm.inFrame_sound (frame : Term) (term : ValueTerm) (abi : AbiValu
   | buffer offset size =>
     cases encoded
     exact AbiValue.buffer_eval read caller callee offset frame size pointer
+  | bufferAt parent offset size =>
+    cases encoded
+    rw [AbiValue.buffer_resolve]
+    simp only [ValueTerm.eval, Compiler.resolveFrame,
+      Term.inFrame_sound frame parent read caller callee pointer]
   | heapRun | array => cases encoded
 
 end LeanVmSecurity.Recursion.Translation.Dsl

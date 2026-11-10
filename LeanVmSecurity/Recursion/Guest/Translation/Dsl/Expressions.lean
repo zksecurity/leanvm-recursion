@@ -19,6 +19,8 @@ inductive ValueTerm where
   | scalar (term : Term)
   /-- An exact frame-relative stack run. -/
   | buffer (offset : K) (size : Nat)
+  /-- A stack run retains an explicitly resolved saved-frame base. -/
+  | bufferAt (frame : Term) (offset : K) (size : Nat)
   /-- An advised heap slice resolved only on access. -/
   | heapRun (base : Term) (size : Nat)
   /-- A top-level constant run. -/
@@ -29,6 +31,7 @@ inductive ValueTerm where
 def ValueTerm.eval (read : K → Option E) (fp : K) : ValueTerm → Option Value
   | .scalar term => (term.eval read fp).map Value.scalar
   | .buffer offset size => some (.buffer (fp * offset) size)
+  | .bufferAt frame offset size => (Compiler.resolveFrame read fp frame).map fun parent => .buffer (parent * offset) size
   | .heapRun base size => (base.eval read fp).map (fun pointer => .heapRun pointer size)
   | .array values => some (.array values)
 
@@ -41,6 +44,11 @@ def Compiler.Location.term : Compiler.Location → ValueTerm
   | .address (some offset) exponent _ =>
     .scalar (.mul (.local (gpow offset)) (.constant (ofK (gpow exponent))))
 
+  | .anchoredScalar path offset => .scalar (.load (Compiler.frameTerm path) (gpow offset))
+  | .anchoredStack path offset size => .bufferAt (Compiler.frameTerm path) (gpow offset) size
+  | .anchoredAddress path offset exponent _ =>
+    .scalar (.mul (.load (Compiler.frameTerm path) (gpow offset)) (.constant (ofK (gpow exponent))))
+
 /-- Location encoding preserves the partial reader exactly, including unreadable scalar cells. -/
 theorem Compiler.Location.term_sound (location : Compiler.Location) (read : K → Option E) (fp : K) :
     location.term.eval read fp = location.eval read fp := by
@@ -52,6 +60,19 @@ theorem Compiler.Location.term_sound (location : Compiler.Location) (read : K �
     | some offset =>
       simp only [Location.term, ValueTerm.eval, Term.eval, Location.eval]
       cases h : read (fp * gpow offset) <;> rfl
+
+  | anchoredStack => rfl
+  | anchoredScalar path offset =>
+    exact congrArg (Option.map Value.scalar) (Compiler.load_resolveFrame read fp (Compiler.frameTerm path) (gpow offset))
+  | anchoredAddress path offset exponent run =>
+    change ((Term.load (Compiler.frameTerm path) (gpow offset)).eval read fp >>= fun value =>
+      some (value * ofK (gpow exponent))).map Value.scalar = _
+    rw [Compiler.load_resolveFrame]
+    let advice := (Compiler.resolveFrame read fp (Compiler.frameTerm path)).bind
+      (fun parent => read (parent * gpow offset))
+    change (advice.bind (fun value => some (value * ofK (gpow exponent)))).map Value.scalar =
+      advice.map (fun value => Value.scalar (value * ofK (gpow exponent)))
+    cases advice <;> rfl
 
 /-- Defined compiler locations evaluate as source variables in an exactly represented environment. -/
 theorem FrameMap.Represents.variable {ast : Ast} {map : FrameMap} {env : Env}
@@ -117,6 +138,10 @@ def FrameMap.encode (map : FrameMap) (ast : Ast) : Expr → Option ValueTerm
       let k ← map.integer ast idx
       guard (k < size)
       pure (.scalar (.local (offset * gpow k)))
+    | .bufferAt frame offset size =>
+      let k ← map.integer ast idx
+      guard (k < size)
+      pure (.scalar (.load frame (offset * gpow k)))
     | .array values =>
       let k ← map.integer ast idx
       pure (.scalar (.constant (← values[k]?)))
@@ -132,6 +157,9 @@ def FrameMap.encode (map : FrameMap) (ast : Ast) : Expr → Option ValueTerm
     | .buffer offset size =>
       guard (h ≤ size)
       pure (.buffer (offset * gpow l) (h - l))
+    | .bufferAt frame offset size =>
+      guard (h ≤ size)
+      pure (.bufferAt frame (offset * gpow l) (h - l))
     | .scalar pointer => pure (.heapRun (.mul pointer (.constant (ofK (gpow l)))) (h - l))
     | _ => none
   | _ => none
@@ -197,8 +225,8 @@ theorem FrameMap.encode_sound (map : FrameMap) (ast : Ast) (env : Env) (read : K
         cases rest
         exact .add (map.encode_sound ast env read fp represents a _ _ ha (congrArg (Option.map Value.scalar) hva))
           (map.encode_sound ast env read fp represents b _ _ hb (congrArg (Option.map Value.scalar) hvb))
-      | buffer | heapRun | array => cases rest
-    | buffer | heapRun | array => cases rest
+      | buffer | bufferAt | heapRun | array => cases rest
+    | buffer | bufferAt | heapRun | array => cases rest
   | mul a b =>
     obtain ⟨left, ha, rest⟩ := Option.bind_eq_some_iff.mp encoded
     cases left with
@@ -214,8 +242,8 @@ theorem FrameMap.encode_sound (map : FrameMap) (ast : Ast) (env : Env) (read : K
         cases rest
         exact .mul (map.encode_sound ast env read fp represents a _ _ ha (congrArg (Option.map Value.scalar) hva))
           (map.encode_sound ast env read fp represents b _ _ hb (congrArg (Option.map Value.scalar) hvb))
-      | buffer | heapRun | array => cases rest
-    | buffer | heapRun | array => cases rest
+      | buffer | bufferAt | heapRun | array => cases rest
+    | buffer | bufferAt | heapRun | array => cases rest
   | pow a b =>
     obtain ⟨base, ha, rest⟩ := Option.bind_eq_some_iff.mp encoded
     cases base with
@@ -229,7 +257,7 @@ theorem FrameMap.encode_sound (map : FrameMap) (ast : Ast) (env : Env) (read : K
       cases same
       exact .pow (map.encode_sound ast env read fp represents a _ _ ha (congrArg (Option.map Value.scalar) hy))
         ((map.integer_sound ast b env read fp represents) ▸ hn) bound
-    | buffer | heapRun | array => cases rest
+    | buffer | bufferAt | heapRun | array => cases rest
   | sub a b | div a b | mod a b =>
     obtain ⟨n, hn, rest⟩ := Option.bind_eq_some_iff.mp encoded
     cases rest
@@ -248,6 +276,21 @@ theorem FrameMap.encode_sound (map : FrameMap) (ast : Ast) (env : Env) (read : K
       apply Eval.stackIndex (map.encode_sound ast env read fp represents base _ _ hb rfl)
         ((map.integer_sound ast idx env read fp represents) ▸ hk) bound
       simpa only [Term.eval, mul_assoc] using hx
+    | bufferAt frame offset size =>
+      obtain ⟨k, hk, rest⟩ := Option.bind_eq_some_iff.mp rest
+      obtain ⟨bound, rest⟩ := guard_some rest
+      cases rest
+      obtain ⟨x, hx, same⟩ := Option.map_eq_some_iff.mp evaluated
+      cases same
+      obtain ⟨pointer, pointerRead, remaining⟩ := Option.bind_eq_some_iff.mp hx
+      obtain ⟨inside, accessed⟩ := guard_some remaining
+      have baseEval : (ValueTerm.bufferAt frame offset size).eval read fp =
+          some (.buffer (pointer.limb 0 * offset) size) := by
+        rw [ValueTerm.eval, Compiler.resolveFrame_of read fp frame pointer pointerRead inside]
+        rfl
+      apply Eval.stackIndex (map.encode_sound ast env read fp represents base _ _ hb baseEval)
+        ((map.integer_sound ast idx env read fp represents) ▸ hk) bound
+      simpa only [mul_assoc] using accessed
     | array values =>
       obtain ⟨k, hk, rest⟩ := Option.bind_eq_some_iff.mp rest
       obtain ⟨x, hx, rest⟩ := Option.bind_eq_some_iff.mp rest
@@ -270,7 +313,7 @@ theorem FrameMap.encode_sound (map : FrameMap) (ast : Ast) (env : Env) (read : K
         apply Eval.heapIndex (map.encode_sound ast env read fp represents base _ _ hb (congrArg (Option.map Value.scalar) hpointer))
           (map.encode_sound ast env read fp represents idx _ _ hi (congrArg (Option.map Value.scalar) hindex)) inside
         simpa only [mul_one] using accessed
-      | buffer | heapRun | array => cases rest
+      | buffer | bufferAt | heapRun | array => cases rest
     | heapRun => cases rest
   | slice base lo hi =>
     obtain ⟨l, hl, rest⟩ := Option.bind_eq_some_iff.mp encoded
@@ -286,6 +329,17 @@ theorem FrameMap.encode_sound (map : FrameMap) (ast : Ast) (env : Env) (read : K
       cases evaluated
       simpa only [mul_assoc] using Eval.stackSlice
         (map.encode_sound ast env read fp represents base _ _ hb rfl) low high order bound
+    | bufferAt frame offset size =>
+      obtain ⟨bound, rest⟩ := guard_some rest
+      cases rest
+      obtain ⟨parent, parentRead, same⟩ := Option.map_eq_some_iff.mp evaluated
+      cases same
+      have baseEval : (ValueTerm.bufferAt frame offset size).eval read fp =
+          some (.buffer (parent * offset) size) := by
+        simp only [ValueTerm.eval, parentRead]
+        rfl
+      simpa only [mul_assoc] using Eval.stackSlice
+        (map.encode_sound ast env read fp represents base _ _ hb baseEval) low high order bound
     | scalar pointer =>
       cases rest
       obtain ⟨p, hp, same⟩ := Option.map_eq_some_iff.mp evaluated
@@ -337,7 +391,7 @@ theorem FrameMap.encode_sound (map : FrameMap) (ast : Ast) (env : Env) (read : K
                 cases rest
                 cases evaluated
                 exact .addr (map.encode_sound ast env read fp represents e _ _ hv rfl)
-              | scalar | heapRun | array => cases rest
+              | scalar | bufferAt | heapRun | array => cases rest
         · by_cases hf : name = "f192"
           · subst name
             simp only [hc, hl, ha, ↓reduceIte] at encoded

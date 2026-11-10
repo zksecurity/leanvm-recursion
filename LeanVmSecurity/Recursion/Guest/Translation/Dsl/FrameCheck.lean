@@ -135,6 +135,10 @@ def encodeStore (ast : Ast) (map : FrameMap) (base idx : Expr) : Option Term := 
     let k ← map.integer ast idx
     guard (k < size)
     pure (.local (offset * gpow k))
+  | .bufferAt frame offset size =>
+    let k ← map.integer ast idx
+    guard (k < size)
+    pure (.load frame (offset * gpow k))
   | .scalar pointer =>
     let .scalar index ← map.encode ast idx | none
     pure (.load (.mul pointer index) 1)
@@ -155,6 +159,19 @@ theorem encodeStore_sound (ast : Ast) (map : FrameMap) (read : K → Option E) (
     apply Statement.storeStack value (map.encode_sound ast env read fp represents base _ _ hb rfl)
       ((map.integer_sound ast idx env read fp represents) ▸ hk) bound
     simpa only [Term.eval, mul_assoc] using accessed
+  | bufferAt frame offset size =>
+    obtain ⟨k, hk, rest⟩ := Option.bind_eq_some_iff.mp rest
+    obtain ⟨bound, rest⟩ := guard_some rest
+    cases rest
+    obtain ⟨pointer, pointerRead, remaining⟩ := Option.bind_eq_some_iff.mp accessed
+    obtain ⟨inside, stored⟩ := guard_some remaining
+    have baseEval : (ValueTerm.bufferAt frame offset size).eval read fp =
+        some (.buffer (pointer.limb 0 * offset) size) := by
+      rw [ValueTerm.eval, Compiler.resolveFrame_of read fp frame pointer pointerRead inside]
+      rfl
+    apply Statement.storeStack value (map.encode_sound ast env read fp represents base _ _ hb baseEval)
+      ((map.integer_sound ast idx env read fp represents) ▸ hk) bound
+    simpa only [mul_assoc] using stored
   | scalar pointer =>
     obtain ⟨indexTerm, hi, rest⟩ := Option.bind_eq_some_iff.mp rest
     cases indexTerm with
@@ -169,7 +186,7 @@ theorem encodeStore_sound (ast : Ast) (map : FrameMap) (read : K → Option E) (
         (map.encode_sound ast env read fp represents base _ _ hb (congrArg (Option.map Value.scalar) hpointer))
         (map.encode_sound ast env read fp represents idx _ _ hi (congrArg (Option.map Value.scalar) hindex)) inside
       simpa only [mul_one] using accessed
-    | buffer | heapRun | array => cases rest
+    | buffer | bufferAt | heapRun | array => cases rest
   | heapRun | array => cases rest
 
 /-- Check the stored value against the exact writable address read by the instruction relation. -/
@@ -262,6 +279,8 @@ inductive FrameClause where
   | heap (offset : Nat)
   /-- Bind a scalar hint at its exact frame cell. -/
   | hint (offset : Nat)
+  /-- Evaluate an advice destination without asserting anything about its hinted contents. -/
+  | advice (evidence : ValueEvidence)
   /-- Bind a defined value or physical alias at its compiler location. -/
   | binding (destination : Compiler.FrameBinding) (evidence : ValueEvidence)
   /-- Prove a scalar source equality. -/
@@ -282,6 +301,12 @@ def checkFrameStep (ast : Ast) (map : FrameMap) (premises : List Equation) (stmt
     | _ => none
   | .hint offset => match stmt with
     | .letHintWitness _ name _ => some ((name, ⟨none, .scalar offset⟩) :: map)
+    | _ => none
+  | .advice evidence => match stmt with
+    | .hintWitness _ destination _ => do
+      let value ← map.encode ast destination
+      guard (value.checkEq premises value evidence)
+      pure map
     | _ => none
   | .binding destination evidence => match stmt with
     | .let_ _ name e => do
@@ -341,8 +366,17 @@ theorem checkFrameStep_sound (ast : Ast) (map : FrameMap) (premises : List Equat
     refine ⟨bind env name (.scalar value) none, .letHint, ?_⟩
     apply represents.bind name ⟨none, .scalar offset⟩ (.scalar value)
     cases h : read (fp * gpow offset) <;>
-      simp only [Compiler.FrameBinding.total, Compiler.Location.eval, h, Option.map_none,
+      simp only [Compiler.FrameBinding.total, Compiler.Location.eval, Compiler.Location.defaultValue, h, Option.map_none,
         Option.map_some, Option.getD_none, Option.getD_some, value]
+  | advice evidence =>
+    cases stmt <;> try (simp only [checkFrameStep] at checked; contradiction)
+    rename_i line destination stream
+    simp only [checkFrameStep] at checked
+    obtain ⟨term, encoded, rest⟩ := Option.bind_eq_some_iff.mp checked
+    obtain ⟨accepted, same⟩ := guard_some rest
+    cases same
+    obtain ⟨value, defined, _⟩ := ValueTerm.checkEq_sound premises read fp valid term term evidence accepted
+    exact ⟨env, .hint (map.encode_sound ast env read fp represents destination term value encoded defined), represents⟩
   | binding destination evidence =>
     cases stmt <;> try (simp only [checkFrameStep] at checked; contradiction)
     rename_i line name e

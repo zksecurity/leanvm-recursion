@@ -16,7 +16,7 @@ open LeanVmSecurity.Field LeanVmSecurity.Semantics
 
 /-- An unread scalar location is arbitrary advice until a source operation demands its value. -/
 def Compiler.FrameBinding.total (binding : Compiler.FrameBinding) (read : K → Option E) (fp : K) : Binding :=
-  ⟨(binding.location.eval read fp).getD (.scalar 0), binding.integer⟩
+  ⟨(binding.location.eval read fp).getD binding.location.defaultValue, binding.integer⟩
 
 /-- A successful location interpretation agrees with the totalized source binding. -/
 theorem Compiler.FrameBinding.total_value (binding : Compiler.FrameBinding) (read : K → Option E)
@@ -102,7 +102,7 @@ theorem heapAllocation_sound (ast : Ast) (read : K → Option E) (fp : K)
   refine ⟨bind env name (.scalar value) none, .let_ (by intro es h; cases h) .heap, ?_⟩
   apply represents.bind name ⟨none, .scalar offset⟩ (.scalar value)
   cases h : read (fp * gpow offset) <;> simp only [Compiler.FrameBinding.total,
-    Compiler.Location.eval, h, Option.map_none, Option.map_some, Option.getD_none, Option.getD_some, value]
+    Compiler.Location.eval, Compiler.Location.defaultValue, h, Option.map_none, Option.map_some, Option.getD_none, Option.getD_some, value]
 
 /-- An exact stack descriptor supplies a source variable denoting that physical run. -/
 theorem FrameMap.Represents.stack {ast : Ast} {map : FrameMap} {env : Env} {read : K → Option E} {fp : K}
