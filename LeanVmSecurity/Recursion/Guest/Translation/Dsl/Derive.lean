@@ -63,6 +63,10 @@ def arithmetic (term : Term) (proof : EqualityProof) : Normal :=
     let associate := EqualityProof.mulAssoc defined (.constant b) (.constant c)
     let combine := EqualityProof.mul defined (.constantMul b c)
     (.mul a (.constant (b * c)), .trans proof (.trans associate combine))
+  | .mul (.mul a (.constant b)) c =>
+    let defined := EqualityProof.right proof
+    let swap := EqualityProof.mulSwap (.operand 0 (.operand 0 defined)) (.constant b) (.operand 1 defined)
+    (.mul (.mul a c) (.constant b), .trans proof swap)
   | .mul a (.mul b c) =>
     let defined := EqualityProof.right proof
     let associate := EqualityProof.mulAssoc (.operand 0 defined)
@@ -74,7 +78,8 @@ def arithmetic (term : Term) (proof : EqualityProof) : Normal :=
   | .add (.constant a) b =>
     if a = 0 then (b, .trans proof (.zeroAdd (.operand 1 (.right proof)))) else (term, proof)
   | .mul (.constant a) b =>
-    if a = 1 then (b, .trans proof (.oneMul (.operand 1 (.right proof)))) else (term, proof)
+    if a = 1 then (b, .trans proof (.oneMul (.operand 1 (.right proof))))
+    else (.mul b (.constant a), .trans proof (.mulComm (.constant a) (.operand 1 (.right proof))))
   | .add a (.constant b) =>
     if b = 0 then (a, .trans proof (.addZero (.operand 0 (.right proof)))) else (term, proof)
   | .mul a (.constant b) =>
@@ -161,6 +166,29 @@ def normalize (premises : List Equation) (known : List Normal) (stops : List Ter
               let transport := EqualityProof.load (.symm address.2) offset (.left next.2)
               pure (next.1, .trans (.symm transport) next.2)
 
+/-- Close normalized arithmetic under actual whole-expression equations with a finite visited-term budget. -/
+def expand (premises : List Equation) (known : List Normal) (stops : List Term) :
+    Nat → List Term → Term → Option Normal
+  | 0, _, term => normalize premises known stops 8 [] term
+  | fuel + 1, visited, term => do
+    if stops.contains term || visited.contains term then return (term, ← reflexive known term)
+    let nextVisited := term :: visited
+    let normalized ← match term with
+      | .add a b => do
+        let left ← expand premises known stops fuel nextVisited a
+        let right ← expand premises known stops fuel nextVisited b
+        pure (arithmetic (.add left.1 right.1) (.add left.2 right.2))
+      | .mul a b => do
+        let left ← expand premises known stops fuel nextVisited a
+        let right ← expand premises known stops fuel nextVisited b
+        pure (arithmetic (.mul left.1 right.1) (.mul left.2 right.2))
+      | _ => normalize premises known stops 8 visited term
+    match rewrite premises nextVisited normalized.1 with
+    | none => pure normalized
+    | some edge =>
+      let final ← expand premises known stops fuel (normalized.1 :: nextVisited) edge.1
+      pure (final.1, .trans normalized.2 (.trans edge.2 final.2))
+
 /-- Traverse actual equality edges breadth first, visiting each symbolic endpoint at most once. -/
 def searchPath (premises : List Equation) (target : Term) :
     Nat → List Term → List Normal → Option EqualityProof
@@ -200,6 +228,11 @@ def equality (premises : List Equation) (left right : Term) : Option EqualityPro
     if let some finish := path premises right (forward.1, .right forward.2) then
       let proof := EqualityProof.trans forward.2 finish
       if checkTermEq premises left right proof then return proof
+  if let some forward := expand premises known (subterms right) 8 [] left then
+    if let some backward := expand premises known (subterms left) 8 [] right then
+      if let some finish := path premises backward.1 (forward.1, .right forward.2) then
+        let proof := EqualityProof.trans forward.2 (.trans finish (.symm backward.2))
+        if checkTermEq premises left right proof then return proof
   let fuel := premises.length + 1
   let a ← normalize premises known [] fuel [] left
   let b ← normalize premises known [] fuel [] right

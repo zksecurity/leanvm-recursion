@@ -27,6 +27,7 @@ public import LeanVmSecurityTests.LayoutRecursion
 public import LeanVmSecurityTests.GuestTranslation
 public import LeanVmSecurityTests.GuestDsl
 public import LeanVmSecurityTests.GuestCompiler
+public import LeanVmSecurityTests.GuestExponentRange
 public import LeanVmSecurityTests.GuestInequality
 public import LeanVmSecurityTests.GuestFrameCheck
 public import LeanVmSecurityTests.GuestAbi
