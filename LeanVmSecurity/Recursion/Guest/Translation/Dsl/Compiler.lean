@@ -63,6 +63,8 @@ inductive Location where
   | anchoredStack (path : List Nat) (offset size : Nat)
   /-- A field-valued address is computed from a scalar cell in an enclosing frame. -/
   | anchoredAddress (path : List Nat) (offset exponent : Nat) (run : Option (Nat × Nat))
+  /-- A pure symbolic scalar expression preserves computed inline argument values. -/
+  | computed (term : Term)
   deriving Repr, BEq
 
 /-- A compiler binding keeps independent integer and runtime interpretations. -/
@@ -75,6 +77,7 @@ structure FrameBinding where
 
 /-- Interpret compiler locations without resolving pointers or demanding unused buffer cells. -/
 def Location.eval (read : K → Option E) (fp : K) : Location → Option Value
+  | .computed term => (term.eval read fp).map Value.scalar
   | .scalar offset => (read (fp * gpow offset)).map Value.scalar
   | .stack offset size => some (.buffer (fp * gpow offset) size)
   | .constant limbs => some (.scalar (Dsl.constant limbs))
@@ -97,6 +100,7 @@ def Location.defaultValue : Location → Value
 
 /-- Rebase a compiler descriptor through an exact saved-frame path. -/
 def Location.anchor (path : List Nat) : Location → Location
+  | .computed term => .computed (term.inFrame (frameTerm path))
   | .scalar offset => .anchoredScalar path offset
   | .stack offset size => .anchoredStack path offset size
   | .constant limbs => .constant limbs
@@ -236,7 +240,7 @@ def FrameBinding.check (frameSize : Nat) (binding : FrameBinding) : Bool :=
   | .constant (a, b, c) => a < 2 ^ 64 && b < 2 ^ 64 && c < 2 ^ 64
   | .address base exponent run => base.all (· < frameSize) && exponent < 2 ^ 128 &&
     run.all fun (offset, size) => offset + size ≤ frameSize
-  | .anchoredScalar .. | .anchoredStack .. | .anchoredAddress .. => false
+  | .computed .. | .anchoredScalar .. | .anchoredStack .. | .anchoredAddress .. => false
 
 /-- A compiler range has a complete ABI, a nonempty code interval and a bounded frame. -/
 def Function.check (f : Function) (next : Nat) : Bool :=

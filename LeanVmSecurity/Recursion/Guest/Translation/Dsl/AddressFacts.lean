@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 
-public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.Constraints
+public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.ZeroSums
 
 /-! Readable indirect accesses justify the exact scaled-pointer form used by source heap indexing. -/
 
@@ -63,11 +63,12 @@ theorem Equation.addressFacts_sound (eq : Equation) (read : K → Option E) (fp 
 
 /-- Preserve original premise indices and append only proved scaled-pointer consequences of actual accesses. -/
 def addressClosure (premises : List Equation) : List Equation :=
-  premises ++ premises.flatMap Equation.addressFacts
+  zeroSumClosure (premises ++ premises.flatMap Equation.addressFacts)
 
 /-- Address closure retains only consequences of the established instruction relations. -/
 theorem addressClosure_sound (premises : List Equation) (read : K → Option E) (fp : K)
     (valid : ∀ eq ∈ premises, eq.Holds read fp) : ∀ eq ∈ addressClosure premises, eq.Holds read fp := by
+  apply zeroSumClosure_sound
   intro eq member
   rcases List.mem_append.mp member with original | derived
   · exact valid eq original

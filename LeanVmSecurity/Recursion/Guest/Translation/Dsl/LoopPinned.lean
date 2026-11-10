@@ -82,7 +82,7 @@ theorem candidate_checked (raw : Array Translation.Pinned.RawInstruction) (occur
   exact ⟨helper, selected, result, found, selectedProof, checked⟩
 
 /-- Explicit finite helper obligations cannot disappear when certificate synthesis fails. -/
-def checkedIndices : List Nat := [34, 35, 90, 262, 266, 268, 270, 407, 408, 409, 410, 411, 412, 413, 415]
+def checkedIndices : List Nat := [34, 35, 90, 91, 262, 266, 268, 269, 270, 387, 390, 407, 408, 409, 410, 411, 412, 413, 415, 486, 505, 551, 582, 594, 633, 662, 673, 711, 740, 751, 789]
 
 /-- Every selected finite loop obligation must resolve to its exact occurrence and independently accept. -/
 def check (raw : Array Translation.Pinned.RawInstruction) (index : Nat) : Bool :=

@@ -13,37 +13,6 @@ set_option autoImplicit false
 namespace LeanVmSecurity.Recursion.Translation.Dsl
 open LeanVmSecurity.Field LeanVmSecurity.Semantics
 
-/-- Interpret a callee-relative term through its advised frame pointer in the caller's frame. -/
-def Term.inFrame (term frame : Term) : Term := match term with
-  | .constant value => .constant value
-  | .local offset => .load frame offset
-  | .frame offset => .mul frame (.constant (ofK offset))
-  | .load pointer offset => .load (pointer.inFrame frame) offset
-  | .pow base exponent => .pow (base.inFrame frame) exponent
-  | .add left right => .add (left.inFrame frame) (right.inFrame frame)
-  | .mul left right => .mul (left.inFrame frame) (right.inFrame frame)
-
-/-- Symbolic rebasing uses the actual advised frame value, with no relative-placement or freshness premise. -/
-theorem Term.inFrame_sound (frame term : Term) (read : K → Option E) (caller callee : K)
-    (pointer : frame.eval read caller = some (ofK callee)) :
-    (term.inFrame frame).eval read caller = term.eval read callee := by
-  have inside : IsInK (ofK callee) := (isInK_iff _).mpr ⟨callee, rfl⟩
-  induction term with
-  | constant => rfl
-  | «local» offset =>
-    simp only [inFrame, eval, pointer]
-    change ((guard (IsInK (ofK callee)) : Option Unit) >>= fun _ =>
-      read ((ofK callee).limb 0 * offset)) = read (callee * offset)
-    simp only [guard, inside, ↓reduceIte, limb_ofK, ↓reduceIte]
-    rfl
-  | frame offset =>
-    simp only [inFrame, eval, pointer]
-    exact congrArg some (ofK_mul callee offset).symm
-  | load pointer offset ih => simp only [inFrame, eval, ih]
-  | pow base exponent ih => simp only [inFrame, eval, ih]
-  | add left right ihLeft ihRight | mul left right ihLeft ihRight =>
-    simp only [inFrame, eval, ihLeft, ihRight]
-
 /-- A defined term known to lie in the base field, including the actual read establishing that fact. -/
 def BaseFact (read : K → Option E) (fp : K) (term : Term) : Prop :=
   ∃ value, term.eval read fp = some value ∧ IsInK value

@@ -29,7 +29,7 @@ inductive Term where
   | add (left right : Term)
   /-- Field multiplication of symbolic operands. -/
   | mul (left right : Term)
-  deriving DecidableEq
+  deriving DecidableEq, Repr
 
 /-- Evaluate a symbolic value with the VM's exact reader and current frame pointer. -/
 def Term.eval (read : K → Option E) (fp : K) : Term → Option E
@@ -43,6 +43,37 @@ def Term.eval (read : K → Option E) (fp : K) : Term → Option E
     read (p.limb 0 * offset)
   | .add left right => do pure ((← left.eval read fp) + (← right.eval read fp))
   | .mul left right => do pure ((← left.eval read fp) * (← right.eval read fp))
+
+/-- Interpret a callee-relative term through its advised frame pointer in the caller's frame. -/
+def Term.inFrame (term frame : Term) : Term := match term with
+  | .constant value => .constant value
+  | .local offset => .load frame offset
+  | .frame offset => .mul frame (.constant (ofK offset))
+  | .load pointer offset => .load (pointer.inFrame frame) offset
+  | .pow base exponent => .pow (base.inFrame frame) exponent
+  | .add left right => .add (left.inFrame frame) (right.inFrame frame)
+  | .mul left right => .mul (left.inFrame frame) (right.inFrame frame)
+
+/-- Symbolic rebasing uses the actual advised frame value, with no relative-placement or freshness premise. -/
+theorem Term.inFrame_sound (frame term : Term) (read : K → Option E) (caller callee : K)
+    (pointer : frame.eval read caller = some (ofK callee)) :
+    (term.inFrame frame).eval read caller = term.eval read callee := by
+  have inside : IsInK (ofK callee) := (isInK_iff _).mpr ⟨callee, rfl⟩
+  induction term with
+  | constant => rfl
+  | «local» offset =>
+    simp only [inFrame, eval, pointer]
+    change ((guard (IsInK (ofK callee)) : Option Unit) >>= fun _ =>
+      read ((ofK callee).limb 0 * offset)) = read (callee * offset)
+    simp only [guard, inside, ↓reduceIte, limb_ofK, ↓reduceIte]
+    rfl
+  | frame offset =>
+    simp only [inFrame, eval, pointer]
+    exact congrArg some (ofK_mul callee offset).symm
+  | load pointer offset ih => simp only [inFrame, eval, ih]
+  | pow base exponent ih => simp only [inFrame, eval, ih]
+  | add left right ihLeft ihRight | mul left right ihLeft ihRight =>
+    simp only [inFrame, eval, ihLeft, ihRight]
 
 /-- Select a strict operand that must be defined when its enclosing term successfully evaluates. -/
 def Term.operand (term : Term) (index : Nat) : Option Term :=
@@ -111,6 +142,10 @@ inductive EqualityProof where
   | mul (first second : EqualityProof)
   /-- Reassociate three defined multiplicative operands without discarding any read. -/
   | mulAssoc (first second third : EqualityProof)
+  /-- Commute two defined multiplicative operands. -/
+  | mulComm (first second : EqualityProof)
+  /-- Exchange two defined factors following a shared defined prefix. -/
+  | mulSwap (first second third : EqualityProof)
   /-- A literal generator factor scales an exact frame address. -/
   | frameScale (offset factor : K)
   /-- A read at a pure frame address is the corresponding local read. -/
@@ -176,6 +211,15 @@ def EqualityProof.check (premises : List Equation) : EqualityProof → Option Eq
     let b ← second.check premises
     let c ← third.check premises
     pure ⟨.mul (.mul a.left b.left) c.left, .mul a.left (.mul b.left c.left)⟩
+  | .mulComm first second => do
+    let a ← first.check premises
+    let b ← second.check premises
+    pure ⟨.mul a.left b.left, .mul b.left a.left⟩
+  | .mulSwap first second third => do
+    let a ← first.check premises
+    let b ← second.check premises
+    let c ← third.check premises
+    pure ⟨.mul (.mul a.left b.left) c.left, .mul (.mul a.left c.left) b.left⟩
   | .frameScale offset factor => some ⟨.mul (.frame offset) (.constant (ofK factor)), .frame (offset * factor)⟩
   | .loadFrame offset index defined => do
     let eq ← defined.check premises
@@ -283,6 +327,26 @@ theorem EqualityProof.check_sound (premises : List Equation) (read : K → Optio
     · simp only [Term.eval, hx, hy, hz]; rfl
     · simp only [Term.eval, hx, hy, hz]
       exact congrArg some (mul_assoc x y z).symm
+  | mulComm first second ihFirst ihSecond =>
+    obtain ⟨a, ha, rest⟩ := Option.bind_eq_some_iff.mp checked
+    obtain ⟨b, hb, same⟩ := Option.bind_eq_some_iff.mp rest
+    cases same
+    obtain ⟨x, hx, _⟩ := ihFirst a ha
+    obtain ⟨y, hy, _⟩ := ihSecond b hb
+    refine ⟨x * y, by simp only [Term.eval, hx, hy]; rfl, ?_⟩
+    simp only [Term.eval, hx, hy]
+    exact congrArg some (mul_comm y x)
+  | mulSwap first second third ihFirst ihSecond ihThird =>
+    obtain ⟨a, ha, rest⟩ := Option.bind_eq_some_iff.mp checked
+    obtain ⟨b, hb, rest⟩ := Option.bind_eq_some_iff.mp rest
+    obtain ⟨c, hc, same⟩ := Option.bind_eq_some_iff.mp rest
+    cases same
+    obtain ⟨x, hx, _⟩ := ihFirst a ha
+    obtain ⟨y, hy, _⟩ := ihSecond b hb
+    obtain ⟨z, hz, _⟩ := ihThird c hc
+    refine ⟨(x * y) * z, by simp only [Term.eval, hx, hy, hz]; rfl, ?_⟩
+    simp only [Term.eval, hx, hy, hz]
+    exact congrArg some (by rw [mul_assoc x z y, mul_comm z y, ← mul_assoc])
   | frameScale offset factor =>
     cases checked
     refine ⟨ofK (fp * offset * factor), ?_, ?_⟩

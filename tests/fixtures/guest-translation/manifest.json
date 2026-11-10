@@ -3,7 +3,7 @@
   "bytecode_sha256": "eed1c0a1d9dc19909b2a8069813b9e0ad17a9084ecd56aa0918894f0bc4b7305",
   "raw_sha256": "d9a4a627652316ccbaa17c448ae3aed38210235f1042e801d7d99e51e9b5847d",
   "source_ast_sha256": "3db75d92d0f84a7617f92e67872577feeac9cdcfd7a9a2c51561700aa21403cd",
-  "validator_coverage_sha256": "892a526915142219a097c49d1c37e440a7e0dfb61bc42c899412f1af196aff85",
+  "validator_coverage_sha256": "05068e27e6fdfc116589212f64ba9664f22bdaf2420875725afcf873964ad0e2",
   "certificate_sha256": "30fff3ad4b71ae5778767e7f7ce515837c79e60b4a80b48b4a6c3d4dcc9ac3e0",
   "certificate_summary_sha256": "e8000581accf0a2beb4d409e6a71a591dee1797c154ebf093ec225a70dd907ee",
   "emitted_slots": 488806,

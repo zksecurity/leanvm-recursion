@@ -17,6 +17,8 @@ open LeanVmSecurity.Field LeanVmSecurity.Semantics
 inductive InlineParameterEvidence where
   /-- Resolve the actual Const expression using the caller's static environment. -/
   | const
+  /-- Reuse a lexical variable without resolving unread scalar or buffer locations. -/
+  | lexical
   /-- Transfer a runtime argument into the exact callee location. -/
   | runtime (location : Compiler.Location) (transfer : ValueEvidence)
 
@@ -31,6 +33,10 @@ def checkInlineParameters (ast : Ast) (caller : FrameMap) (premises : List Equat
       | .gpow n => some ⟨none, .address none n none⟩
       | _ => none
     pure ((name, binding) :: (← checkInlineParameters ast caller premises ps es certificates))
+  | ⟨name, .runtime .scalar⟩ :: ps, e :: es, .lexical :: certificates => do
+    let .var actual := e | none
+    let binding ← caller.lookup actual
+    pure ((name, ⟨none, binding.location⟩) :: (← checkInlineParameters ast caller premises ps es certificates))
   | ⟨name, .runtime .scalar⟩ :: ps, e :: es, .runtime location transfer :: certificates => do
     let actual ← caller.encode ast e
     guard (actual.checkEq premises location.term transfer)
@@ -65,12 +71,12 @@ theorem checkInlineParameters_sound (ast : Ast) (caller : FrameMap) (premises : 
       | nil =>
         cases kind with
         | const => cases checked
-        | runtime shape => cases shape <;> cases checked
+        | runtime shape => cases shape <;> cases e <;> cases checked
       | cons certificate certificates =>
         cases kind with
         | const =>
           cases certificate with
-          | runtime => cases checked
+          | runtime | lexical => cases checked
           | const =>
             obtain ⟨replacement, hc, rest⟩ := Option.bind_eq_some_iff.mp checked
             have sourceConst : constArgument ast env e = some replacement := by
@@ -105,7 +111,7 @@ theorem checkInlineParameters_sound (ast : Ast) (caller : FrameMap) (premises : 
           cases shape with
           | stackBuf n =>
               cases certificate with
-              | const => cases checked
+              | const | lexical => cases checked
               | runtime location transfer =>
                 cases location <;> try cases checked
                 rename_i offset size
@@ -125,6 +131,18 @@ theorem checkInlineParameters_sound (ast : Ast) (caller : FrameMap) (premises : 
           | scalar =>
               cases certificate with
               | const => cases checked
+              | lexical =>
+                cases e <;> try cases checked
+                rename_i actual
+                obtain ⟨binding, located, rest⟩ := Option.bind_eq_some_iff.mp checked
+                obtain ⟨tail, ht, same⟩ := Option.bind_eq_some_iff.mp rest
+                cases same
+                obtain ⟨formal, parameters, represented⟩ := ih es certificates tail ht
+                have found := represents actual
+                rw [located] at found
+                refine ⟨bind formal name (binding.total read fp).value none,
+                  .inlineScalar (.var found) parameters, ?_⟩
+                exact represented.bind name ⟨none, binding.location⟩ _ rfl
               | runtime location transfer =>
                 obtain ⟨actual, he, rest⟩ := Option.bind_eq_some_iff.mp checked
                 obtain ⟨accepted, rest⟩ := guard_some rest

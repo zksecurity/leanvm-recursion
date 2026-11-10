@@ -71,6 +71,9 @@ theorem Compiler.Location.anchor_eval (location : Location) (read : K → Option
     (location.anchor path).eval read fp = location.eval read parent := by
   cases location with
   | scalar offset | stack offset size => simp only [anchor, eval, resolved]; rfl
+  | computed term =>
+    exact congrArg (Option.map Value.scalar)
+      (Term.inFrame_sound (frameTerm path) term read fp parent (resolveFrame_exact read fp _ parent resolved))
   | constant => rfl
   | address base exponent run =>
     cases base with
