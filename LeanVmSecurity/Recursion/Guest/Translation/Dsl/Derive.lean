@@ -63,6 +63,11 @@ def arithmetic (term : Term) (proof : EqualityProof) : Normal :=
     let associate := EqualityProof.mulAssoc defined (.constant b) (.constant c)
     let combine := EqualityProof.mul defined (.constantMul b c)
     (.mul a (.constant (b * c)), .trans proof (.trans associate combine))
+  | .mul a (.mul b c) =>
+    let defined := EqualityProof.right proof
+    let associate := EqualityProof.mulAssoc (.operand 0 defined)
+      (.operand 0 (.operand 1 defined)) (.operand 1 (.operand 1 defined))
+    (.mul (.mul a b) c, .trans proof (.symm associate))
   | .add (.constant a) (.constant b) => (.constant (a + b), .trans proof (.constantAdd a b))
   | .mul (.constant a) (.constant b) => (.constant (a * b), .trans proof (.constantMul a b))
   | .pow (.constant a) n => (.constant (a ^ n), .trans proof (.constantPow a n))
@@ -202,5 +207,32 @@ def equality (premises : List Equation) (left right : Term) : Option EqualityPro
   let proof := EqualityProof.trans a.2 (.trans joined (.symm b.2))
   guard (checkTermEq premises left right proof)
   pure proof
+
+/-- Every factor of an established nonzero product inherits a checked nonzero derivation. -/
+def nonzeroFactors (term : Term) (proof : NonzeroProof) : List (Term × NonzeroProof) :=
+  (term, proof) :: match term with
+    | .mul a b => nonzeroFactors a (.left proof) ++ nonzeroFactors b (.right proof)
+    | _ => []
+
+/-- Find nonzero literals or factors of actual multiplication constraints with a nonzero literal result. -/
+def nonzero (premises : List Equation) (term : Term) : Option NonzeroProof := do
+  let known := defined premises
+  if let some normalized := normalize premises known [] 8 [] term then
+    if let .constant value := normalized.1 then
+      if value ≠ 0 then return .equal normalized.2 (.constant value)
+  premises.zipIdx.findSome? fun (eq, index) => Id.run do
+    for (product, result, equality) in [(eq.left, eq.right, EqualityProof.premise index),
+        (eq.right, eq.left, EqualityProof.symm (.premise index))] do
+      let .mul _ _ := product | continue
+      let some resultNormal := normalize premises known [] 8 [] result | continue
+      let .constant value := resultNormal.1 | continue
+      if value = 0 then continue
+      let productProof := NonzeroProof.equal (.trans equality resultNormal.2) (.constant value)
+      for (factor, proof) in nonzeroFactors product productProof do
+        let some normalized := normalize premises known (subterms term) 8 [] factor | continue
+        let some joined := path premises term (normalized.1, .right normalized.2) | continue
+        let certificate := NonzeroProof.equal (.symm (.trans normalized.2 joined)) proof
+        if certificate.check premises = some term then return some certificate
+    return none
 
 end LeanVmSecurity.Recursion.Translation.Dsl.Derive

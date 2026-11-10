@@ -1,7 +1,7 @@
 {
   "revision": "9d8bce818aa7c7e18e67026e522a9b1539d0a57d",
-  "validated_ranges": 158,
-  "unsupported_ranges": 834,
+  "validated_ranges": 171,
+  "unsupported_ranges": 821,
   "ranges": [
     {
       "name": "__jump_tables",
@@ -826,8 +826,8 @@
       "name": "__loop7",
       "entry": 186039,
       "size": 20,
-      "status": "unsupported",
-      "reason": "control-flow-simulation",
+      "status": "validated",
+      "reason": "finite-source-loop-contract",
       "jump_instructions": 2,
       "first_jump": 186057
     },
@@ -2374,8 +2374,8 @@
       "name": "__loop10",
       "entry": 202132,
       "size": 20,
-      "status": "unsupported",
-      "reason": "control-flow-simulation",
+      "status": "validated",
+      "reason": "finite-source-loop-contract",
       "jump_instructions": 2,
       "first_jump": 202150
     },
@@ -2410,8 +2410,8 @@
       "name": "__loop11",
       "entry": 205954,
       "size": 20,
-      "status": "unsupported",
-      "reason": "control-flow-simulation",
+      "status": "validated",
+      "reason": "finite-source-loop-contract",
       "jump_instructions": 2,
       "first_jump": 205972
     },
@@ -2428,8 +2428,8 @@
       "name": "__loop12",
       "entry": 206091,
       "size": 20,
-      "status": "unsupported",
-      "reason": "control-flow-simulation",
+      "status": "validated",
+      "reason": "finite-source-loop-contract",
       "jump_instructions": 2,
       "first_jump": 206109
     },
@@ -2446,8 +2446,8 @@
       "name": "__loop14",
       "entry": 206768,
       "size": 22,
-      "status": "unsupported",
-      "reason": "control-flow-simulation",
+      "status": "validated",
+      "reason": "finite-source-loop-contract",
       "jump_instructions": 2,
       "first_jump": 206788
     },
@@ -3679,8 +3679,8 @@
       "name": "__loop26",
       "entry": 309492,
       "size": 52,
-      "status": "unsupported",
-      "reason": "control-flow-simulation",
+      "status": "validated",
+      "reason": "finite-source-loop-contract",
       "jump_instructions": 2,
       "first_jump": 309542
     },
@@ -3688,8 +3688,8 @@
       "name": "__loop27",
       "entry": 309544,
       "size": 52,
-      "status": "unsupported",
-      "reason": "control-flow-simulation",
+      "status": "validated",
+      "reason": "finite-source-loop-contract",
       "jump_instructions": 2,
       "first_jump": 309594
     },
@@ -3697,8 +3697,8 @@
       "name": "__loop28",
       "entry": 309596,
       "size": 52,
-      "status": "unsupported",
-      "reason": "control-flow-simulation",
+      "status": "validated",
+      "reason": "finite-source-loop-contract",
       "jump_instructions": 2,
       "first_jump": 309646
     },
@@ -3706,8 +3706,8 @@
       "name": "__loop29",
       "entry": 309648,
       "size": 52,
-      "status": "unsupported",
-      "reason": "control-flow-simulation",
+      "status": "validated",
+      "reason": "finite-source-loop-contract",
       "jump_instructions": 2,
       "first_jump": 309698
     },
@@ -3715,8 +3715,8 @@
       "name": "__loop30",
       "entry": 309700,
       "size": 52,
-      "status": "unsupported",
-      "reason": "control-flow-simulation",
+      "status": "validated",
+      "reason": "finite-source-loop-contract",
       "jump_instructions": 2,
       "first_jump": 309750
     },
@@ -3724,8 +3724,8 @@
       "name": "__loop31",
       "entry": 309752,
       "size": 52,
-      "status": "unsupported",
-      "reason": "control-flow-simulation",
+      "status": "validated",
+      "reason": "finite-source-loop-contract",
       "jump_instructions": 2,
       "first_jump": 309802
     },
@@ -3733,8 +3733,8 @@
       "name": "__loop32",
       "entry": 309804,
       "size": 52,
-      "status": "unsupported",
-      "reason": "control-flow-simulation",
+      "status": "validated",
+      "reason": "finite-source-loop-contract",
       "jump_instructions": 2,
       "first_jump": 309854
     },
@@ -3751,8 +3751,8 @@
       "name": "__loop34",
       "entry": 310190,
       "size": 36,
-      "status": "unsupported",
-      "reason": "control-flow-simulation",
+      "status": "validated",
+      "reason": "finite-source-loop-contract",
       "jump_instructions": 2,
       "first_jump": 310224
     },

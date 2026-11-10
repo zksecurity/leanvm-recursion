@@ -55,7 +55,7 @@ def body (ast : Ast) (premises : List Equation) : Nat → FrameMap → List Stmt
         pure (.inlineCall parameters callee certificate, final, remaining)
     | stmt :: rest =>
       if let some (name, args, names) := inlineBinding stmt then
-        if name != "const" && name != "len" then
+        if name ∉ ["const", "len", "addr", "f192"] then
           let f ← ast.function name
           guard f.inline
           let parameters ← Synthesis.inlineParameters ast premises map f.params args
@@ -128,7 +128,7 @@ def candidate (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) (helpe
     (outer : FrameMap) (counter : String) (statements : List Stmt) (stop : Term)
     (premises : List Equation) (bases : List Term) (hints : List Synthesis.Hint) : Option LoopValidation.Certificate := do
   let edge ← tail raw helper stop premises bases
-  let (source, _, _) ← body ast (edge.facts helper.entry premises bases).1
+  let (source, _, _) ← body ast (addressClosure (edge.facts helper.entry premises bases).1)
     (hints.length + helper.size + 1) (LoopState.sourceMap outer counter) statements hints
   let certificate := LoopValidation.Certificate.mk edge source
   let _ ← LoopValidation.check ast raw helper outer counter statements stop premises bases certificate

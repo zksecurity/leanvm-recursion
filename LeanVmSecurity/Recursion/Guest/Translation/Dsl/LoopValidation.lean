@@ -26,7 +26,7 @@ def check (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) (helper : 
     (outer : FrameMap) (counter : String) (body : List Stmt) (stop : Term)
     (premises : List Equation) (bases : List Term) (certificate : Certificate) : Option FrameMap := do
   let _ ← LoopTail.check raw helper counter stop premises bases certificate.tail
-  Fallthrough.check ast (certificate.tail.facts helper.entry premises bases).1
+  Fallthrough.check ast (addressClosure (certificate.tail.facts helper.entry premises bases).1)
     (LoopState.sourceMap outer counter) body certificate.body
 
 /-- A loop cutpoint is either the exact stopped caller continuation or a fully established active helper frame. -/
@@ -61,7 +61,7 @@ theorem contracts (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) (h
         current bound pc parent valid baseValid counterRead stopRead savedPc savedFp execution
     have sourceMap := LoopState.sourceMap_represents outer env image.read parent fp current counter represented
       (by simpa only [pow_one] using savedFp) counterRead
-    obtain ⟨middle, source, _⟩ := Fallthrough.check_sound ast _ image.read fp equations certificate.body
+    obtain ⟨middle, source, _⟩ := Fallthrough.check_sound ast _ image.read fp (addressClosure_sound _ image.read fp equations) certificate.body
       (LoopState.sourceMap outer counter) result body _ sourceMap bodyChecked
     right
     rcases continuation with ⟨done, count, suffix⟩ | ⟨more, count, suffix⟩

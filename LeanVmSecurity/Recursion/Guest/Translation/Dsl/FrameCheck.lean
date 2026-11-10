@@ -6,6 +6,7 @@ module
 
 public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.Expressions
 public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.Division
+public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.Inequality
 public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.Validator
 
 /-! Computable checks for exact scalar and buffer bindings under executed instruction equalities. -/
@@ -324,6 +325,8 @@ inductive FrameClause where
   | division (destination : Compiler.FrameBinding) (multiplication : EqualityProof) (nonzero : NonzeroProof)
   /-- Prove a scalar source equality. -/
   | assertion (proof : EqualityProof)
+  /-- Prove a source inequality from its actual nonzero sum. -/
+  | inequality (proof : NonzeroProof)
   /-- Prove a write to an actual stack or heap cell. -/
   | store (proof : EqualityProof)
   /-- Allocate and constrain an initialized stack list at its exact frame run. -/
@@ -382,6 +385,12 @@ def checkFrameStep (ast : Ast) (map : FrameMap) (premises : List Equation) (stmt
   | .assertion proof => match stmt with
     | .assertEq _ a b => do
       guard (checkFrameAssertion ast map premises a b proof)
+      pure map
+    | _ => none
+
+  | .inequality proof => match stmt with
+    | .assertNe _ a b => do
+      let _ ← Inequality.check ast map premises a b proof
       pure map
     | _ => none
 
@@ -493,6 +502,13 @@ theorem checkFrameStep_sound (ast : Ast) (map : FrameMap) (premises : List Equat
     obtain ⟨accepted, same⟩ := guard_some checked
     cases same
     exact ⟨env, checkFrameAssertion_sound ast map premises read fp env represents valid line a b proof accepted, represents⟩
+
+  | inequality proof =>
+    cases stmt <;> try (simp only [checkFrameStep] at checked; contradiction)
+    rename_i line a b
+    obtain ⟨operands, accepted, same⟩ := Option.bind_eq_some_iff.mp checked
+    cases same
+    exact ⟨env, Inequality.check_sound ast map premises a b proof operands accepted read fp env represents valid line, represents⟩
 
   | store proof =>
     cases stmt <;> try (simp only [checkFrameStep] at checked; contradiction)

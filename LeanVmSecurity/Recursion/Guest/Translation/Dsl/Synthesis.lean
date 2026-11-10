@@ -58,10 +58,7 @@ def clause (ast : Ast) (premises : List Equation) (map : FrameMap) (stmt : Stmt)
     let .scalar numerator ← map.encode ast a | none
     let .scalar denominator ← map.encode ast b | none
     let multiplication ← Derive.equality premises (.mul quotient denominator) numerator
-    let normal ← Derive.normalize premises (Derive.defined premises) [] (premises.length + 1) [] numerator
-    let .constant literal := normal.1 | none
-    guard (literal ≠ 0)
-    pure (.division destination multiplication (.right (.equal multiplication (.equal normal.2 (.constant literal)))))
+    pure (.division destination multiplication (← Derive.nonzero premises denominator))
   | .let_ line _ e =>
     guard (line = hint.line)
     let [destination] := hint.bindings | none
@@ -76,6 +73,11 @@ def clause (ast : Ast) (premises : List Equation) (map : FrameMap) (stmt : Stmt)
     let .scalar left ← map.encode ast a | none
     let .scalar right ← map.encode ast b | none
     pure (.assertion (← Derive.equality premises left right))
+  | .assertNe line a b =>
+    guard (line = hint.line)
+    let .scalar left ← map.encode ast a | none
+    let .scalar right ← map.encode ast b | none
+    pure (.inequality (← Derive.nonzero premises (.add left right)))
   | .store line base index e =>
     guard (line = hint.line)
     let target ← encodeStore ast map base index
@@ -151,7 +153,7 @@ def body (ast : Ast) (premises : List Equation) :
         (unrollBody name inner l (h - l) ++ rest) hints
       pure (.unroll certificate, output, remaining)
     | stmt@(.let_ line destination (.call name args)) :: rest =>
-      if name == "const" || name == "len" then
+      if name ∈ ["const", "len", "addr", "f192"] then
         let hint :: hints := hints | none
         let step ← clause ast premises map stmt hint
         let next ← checkFrameStep ast map premises stmt step
