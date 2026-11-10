@@ -35,11 +35,17 @@ def reflexive (known : List Normal) (term : Term) : Option EqualityProof :=
   | .frame offset => some (.frame offset)
   | _ => (known.find? (fun p => decide (p.1 = term))).map Prod.snd
 
+/-- Saved-parent reads use copied helper ABI values as their stable normal form. -/
+def parentRead : Term → Bool
+  | .load (.local offset) _ => offset == g
+  | .load pointer _ => parentRead pointer
+  | _ => false
+
 /-- Rewriting follows only actual equalities and avoids terms already on the current derivation path. -/
 def rewrite (premises : List Equation) (visited : List Term) (term : Term) : Option Normal :=
   (premises.zipIdx.findSome? fun (eq, index) =>
     if eq.left = term ∧ eq.right ≠ term ∧ !visited.contains eq.right then some (eq.right, .premise index)
-    else if eq.right = term ∧ eq.left ≠ term ∧ !visited.contains eq.left then some (eq.left, .symm (.premise index))
+    else if eq.right = term ∧ eq.left ≠ term ∧ !parentRead eq.left ∧ !visited.contains eq.left then some (eq.left, .symm (.premise index))
     else none)
 
 /-- Normalize one arithmetic constructor using checked literal arithmetic and defined identity rules. -/

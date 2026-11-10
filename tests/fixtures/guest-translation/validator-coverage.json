@@ -1,7 +1,7 @@
 {
   "revision": "9d8bce818aa7c7e18e67026e522a9b1539d0a57d",
-  "validated_ranges": 120,
-  "unsupported_ranges": 872,
+  "validated_ranges": 122,
+  "unsupported_ranges": 870,
   "ranges": [
     {
       "name": "__jump_tables",
@@ -322,8 +322,8 @@
       "name": "__loop0",
       "entry": 60733,
       "size": 20,
-      "status": "unsupported",
-      "reason": "control-flow-simulation",
+      "status": "validated",
+      "reason": "finite-source-loop-contract",
       "jump_instructions": 2,
       "first_jump": 60751
     },
@@ -331,8 +331,8 @@
       "name": "__loop1",
       "entry": 60753,
       "size": 20,
-      "status": "unsupported",
-      "reason": "control-flow-simulation",
+      "status": "validated",
+      "reason": "finite-source-loop-contract",
       "jump_instructions": 2,
       "first_jump": 60771
     },

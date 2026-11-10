@@ -356,6 +356,10 @@ def write_coverage(ranges, ops):
     synthesis_source = (ROOT / 'LeanVmSecurity/Recursion/Guest/Translation/Dsl/SynthesisPinned.lean').read_text()
     selected = re.search(r'def checkedIndices : List Nat := \[(.*?)\]', synthesis_source, re.S)[1]
     indices.update(map(int, re.findall(r'\d+', selected)))
+    loop_source = (ROOT / 'LeanVmSecurity/Recursion/Guest/Translation/Dsl/LoopPinned.lean').read_text()
+    selected_loops = re.search(r'def checkedIndices : List Nat := \[(.*?)\]', loop_source, re.S)[1]
+    loop_indices = set(map(int, re.findall(r'\d+', selected_loops)))
+    indices.update(loop_indices)
     checked_names = {ranges[i + 1]['name'] for i in indices}
     coverage = []
     for row in ranges:
@@ -363,7 +367,7 @@ def write_coverage(ranges, ops):
         checked = row['name'] in checked_names
         coverage.append(dict(name=row['name'], entry=row['entry'], size=row['size'],
             status=('validated' if checked else 'unsupported'),
-            reason=('complete-source-range' if checked else ('control-flow-simulation' if jumps else 'source-dispatch-initialization')),
+            reason=(('finite-source-loop-contract' if row['name'] in {ranges[i + 1]['name'] for i in loop_indices} else 'complete-source-range') if checked else ('control-flow-simulation' if jumps else 'source-dispatch-initialization')),
             jump_instructions=len(jumps), first_jump=(jumps[0] if jumps else None)))
     path = OUTPUT / 'validator-coverage.json'
     path.write_text(json.dumps(dict(revision=REVISION, validated_ranges=len(checked_names),
