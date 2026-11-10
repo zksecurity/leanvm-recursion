@@ -87,6 +87,8 @@ theorem Compiler.FrameBinding.total_shape (binding : Compiler.FrameBinding)
       simp only [FrameBinding.total, Location.eval, Location.defaultValue, hl, hr, Option.map_none, Option.map_some,
         Option.getD_none, Option.getD_some, Value.staticLength]
 
+  | computed term =>
+    exact (scalarAdvice_shape _ id).trans (scalarAdvice_shape _ id).symm
   | anchoredScalar path offset =>
     exact (scalarAdvice_shape _ id).trans (scalarAdvice_shape _ id).symm
   | anchoredStack path offset size =>

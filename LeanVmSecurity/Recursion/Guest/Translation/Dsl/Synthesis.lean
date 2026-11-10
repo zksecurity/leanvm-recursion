@@ -86,7 +86,7 @@ def clause (ast : Ast) (premises : List Equation) (map : FrameMap) (stmt : Stmt)
   | _ => none
 
 /-- Reconstruct a caller-frame inline parameter descriptor without trusting an unchecked alias. -/
-def location (ast : Ast) (premises : List Equation) (map : FrameMap) (e : Expr) : Option Compiler.Location := do
+def location (ast : Ast) (_premises : List Equation) (map : FrameMap) (e : Expr) : Option Compiler.Location := do
   match e with
   | .var name => pure (← map.lookup name).location
   | .gen => pure (.address none 1 none)
@@ -107,10 +107,7 @@ def location (ast : Ast) (premises : List Equation) (map : FrameMap) (e : Expr) 
     pure (.stack (offset + l) (h - l))
   | _ =>
     let .scalar term ← map.encode ast e | none
-    let normal ← Derive.normalize premises (Derive.defined premises) [] (premises.length + 1) [] term
-    let .constant value := normal.1 | none
-    pure (.constant (value.limb 0 |>.toBitVec.toNat, value.limb 1 |>.toBitVec.toNat,
-      value.limb 2 |>.toBitVec.toNat))
+    pure (.computed term)
 
 /-- Construct exact inline aliases and Const instantiations with one independently checked argument equality. -/
 def inlineParameters (ast : Ast) (premises : List Equation) (map : FrameMap) :
@@ -118,6 +115,9 @@ def inlineParameters (ast : Ast) (premises : List Equation) (map : FrameMap) :
   | [], [] => some []
   | ⟨_, .const⟩ :: ps, _ :: es => return .const :: (← inlineParameters ast premises map ps es)
   | ⟨_, .runtime .scalar⟩ :: ps, e :: es => do
+    if let .var name := e then
+      let _ ← map.lookup name
+      return .lexical :: (← inlineParameters ast premises map ps es)
     let destination ← location ast premises map e
     let actual ← map.encode ast e
     let evidence ← binding premises actual destination.term

@@ -37,6 +37,7 @@ def ValueTerm.eval (read : K → Option E) (fp : K) : ValueTerm → Option Value
 
 /-- Encode an exact compiler location as a symbolic source value. -/
 def Compiler.Location.term : Compiler.Location → ValueTerm
+  | .computed term => .scalar term
   | .scalar offset => .scalar (.local (gpow offset))
   | .stack offset size => .buffer (gpow offset) size
   | .constant limbs => .scalar (.constant (Dsl.constant limbs))
@@ -53,7 +54,7 @@ def Compiler.Location.term : Compiler.Location → ValueTerm
 theorem Compiler.Location.term_sound (location : Compiler.Location) (read : K → Option E) (fp : K) :
     location.term.eval read fp = location.eval read fp := by
   cases location with
-  | scalar | stack | constant => rfl
+  | scalar | stack | constant | computed => rfl
   | address base exponent run =>
     cases base with
     | none => rfl

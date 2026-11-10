@@ -28,6 +28,7 @@ public import LeanVmSecurityTests.GuestTranslation
 public import LeanVmSecurityTests.GuestDsl
 public import LeanVmSecurityTests.GuestCompiler
 public import LeanVmSecurityTests.GuestExponentRange
+public import LeanVmSecurityTests.GuestComputedParameters
 public import LeanVmSecurityTests.GuestInequality
 public import LeanVmSecurityTests.GuestFrameCheck
 public import LeanVmSecurityTests.GuestAbi
@@ -210,4 +211,3 @@ info: 'LeanVmSecurity.Keccak.Gkr.prefix_input_local_bound' depends on axioms: [p
 -/
 #guard_msgs in
 #print axioms LeanVmSecurity.Keccak.Gkr.prefix_input_local_bound
-
