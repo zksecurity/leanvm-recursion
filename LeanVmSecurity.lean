@@ -116,5 +116,6 @@ public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.Expansion
 public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.RuntimeCalls
 
 public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.Flow
+public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.LoopCutpoints
 
 /-! Formal semantics and executable fixed-image checking for the binary-field, Keccak leanVM. -/
