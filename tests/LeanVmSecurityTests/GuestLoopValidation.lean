@@ -52,7 +52,7 @@ def candidate : Option LoopValidation.Certificate := do
       .buffer (.frame 1) (.premise 0)
         [← eq (.local (gpow 4)) (.load pointer (gpow 4)),
          ← eq (.local (gpow 4 * g)) (.load pointer (gpow 4 * g))]] }
-  pure ⟨tail, [.assertion (← eq (.local (gpow 2)) (.local (gpow 2)))]⟩
+  pure ⟨tail, .step (.assertion (← eq (.local (gpow 2)) (.local (gpow 2)))) .done⟩
 
 #guard candidate.isSome
 #guard candidate.any fun c => (LoopValidation.check ⟨[], []⟩ raw helper [] "i" body (.local (gpow 3)) [] [] c).isSome
@@ -64,6 +64,19 @@ def candidate : Option LoopValidation.Certificate := do
   { c with tail := { c.tail with captures := c.tail.captures.take 1 } }).isSome
 #guard candidate.any fun c => !(LoopValidation.check ⟨[], []⟩ raw helper [] "i" body (.local (gpow 3)) [] []
   { c with tail := { c.tail with equations := [.constant 1] } }).isSome
+/-- Static expansion still checks every body occurrence in a runtime iteration. -/
+def expandedBody : List Stmt := [.unroll 2 "j" (.lit 0) (.lit 2) [
+  .if_ 3 true (.var "j") (.lit 0) body body false]]
+
+/-- Every selected static branch has its own assertion evidence before fallthrough. -/
+def expanded (c : LoopValidation.Certificate) : LoopValidation.Certificate :=
+  { c with body := .unroll (.branch (.step (.assertion (.operand 0 (.symm (.premise 3))))
+    (.branch (.step (.assertion (.operand 0 (.symm (.premise 3)))) .done)))) }
+
+#guard candidate.any fun c => (LoopValidation.check ⟨[], []⟩ raw helper [] "i" expandedBody
+  (.local (gpow 3)) [] [] (expanded c)).isSome
+#guard candidate.any fun c => !(LoopValidation.check ⟨[], []⟩ raw helper [] "i" expandedBody
+  (.local (gpow 3)) [] [] c).isSome
 #guard !LoopState.checkEquations [] (.local 1) [⟨.constant 1, .constant 1⟩] []
 #guard !LoopState.checkBases [] (.local 1) [.constant 1] []
 

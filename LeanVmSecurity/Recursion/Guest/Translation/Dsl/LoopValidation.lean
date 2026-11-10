@@ -5,6 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.LoopTail
+public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.Fallthrough
 
 /-! Finite runtime-loop certificates compose exact anchored source iterations through checked recursive edges. -/
 
@@ -18,15 +19,15 @@ structure Certificate where
   /-- The actual complete helper instructions and recursive-edge preservation proofs. -/
   tail : LoopTail.Certificate
   /-- Each source operation in the iteration has its own exact frame-aware certificate. -/
-  clauses : List FrameClause
+  body : Fallthrough.Certificate
 
 /-- Check the iteration in the original anchored environment and every recursive frame transfer. -/
 def check (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) (helper : Compiler.Function)
     (outer : FrameMap) (counter : String) (body : List Stmt) (stop : Term)
     (premises : List Equation) (bases : List Term) (certificate : Certificate) : Option FrameMap := do
   let _ ← LoopTail.check raw helper counter stop premises bases certificate.tail
-  checkFrameBlock ast (certificate.tail.facts helper.entry premises bases).1
-    (LoopState.sourceMap outer counter) body certificate.clauses
+  Fallthrough.check ast (certificate.tail.facts helper.entry premises bases).1
+    (LoopState.sourceMap outer counter) body certificate.body
 
 /-- A loop cutpoint is either the exact stopped caller continuation or a fully established active helper frame. -/
 def Invariant (read : K → Option E) (helper : Compiler.Function) (stop : Term)
@@ -60,8 +61,8 @@ theorem contracts (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) (h
         current bound pc parent valid baseValid counterRead stopRead savedPc savedFp execution
     have sourceMap := LoopState.sourceMap_represents outer env image.read parent fp current counter represented
       (by simpa only [pow_one] using savedFp) counterRead
-    obtain ⟨middle, source, _⟩ := checkFrameBlock_sound ast _ image.read fp equations body certificate.clauses
-      (LoopState.sourceMap outer counter) result _ sourceMap bodyChecked
+    obtain ⟨middle, source, _⟩ := Fallthrough.check_sound ast _ image.read fp equations certificate.body
+      (LoopState.sourceMap outer counter) result body _ sourceMap bodyChecked
     right
     rcases continuation with ⟨done, count, suffix⟩ | ⟨more, count, suffix⟩
     · exact ⟨middle, ⟨pc, parent⟩, remaining, source, by omega, .inl ⟨done, rfl⟩, suffix⟩
