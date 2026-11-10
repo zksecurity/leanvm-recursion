@@ -90,7 +90,7 @@ theorem replayChecked_valid {original : Protocol} (presentation : Presentation o
     rw [ih]
   | challenge move shape draw next ih => exact ih readers _ messages.2
 /-- Attach WHIR query positions to a path reconstructed with its grinding checks. -/
-def compiledChecked {prog : Semantics.Program} {M p : Nat}
+def deployedChecked {prog : Semantics.Program} {M p : Nat}
     (setup : SetupData prog M p) (bytecode : ByteArray) (input : Semantics.PublicInput)
     (body : ProofBody setup) :
     StandardBcs.FSProof PUnit Commit.Digest Openings (fun _ => setup.presentation.coin) × Bool :=
@@ -103,18 +103,18 @@ def compiledChecked {prog : Semantics.Program} {M p : Nat}
     (fun (batch, index) => (⟨queries[index]?.getD [], batch.pruned⟩ : OpeningBatch))⟩, checked.2)
 
 /-- Combined compilation attaches exactly the specification path and query positions. -/
-theorem compiledChecked_proof {prog : Semantics.Program} {M p : Nat}
+theorem deployedChecked_proof {prog : Semantics.Program} {M p : Nat}
     (setup : SetupData prog M p) (bytecode : ByteArray) (input : Semantics.PublicInput)
     (body : ProofBody setup) :
-    (compiledChecked setup bytecode input body).1 = compiled setup bytecode input body := by
-  simp only [compiledChecked, compiled, executionPath, replayChecked_path]
+    (deployedChecked setup bytecode input body).1 = deployed setup bytecode input body := by
+  simp only [deployedChecked, deployed, executionPath, replayChecked_path]
 
 /-- Combined compilation retains the exact grinding decision on the compiled path. -/
-theorem compiledChecked_valid {prog : Semantics.Program} {M p : Nat}
+theorem deployedChecked_valid {prog : Semantics.Program} {M p : Nat}
     (setup : SetupData prog M p) (bytecode : ByteArray) (input : Semantics.PublicInput)
     (body : ProofBody setup) :
-    (compiledChecked setup bytecode input body).2 =
-      grindingCheck setup.presentation (readers setup) (compiled setup bytecode input body).2.1
+    (deployedChecked setup bytecode input body).2 =
+      grindingCheck setup.presentation (readers setup) (deployed setup bytecode input body).2.1
         (initialState bytecode input) := by
   change (replayChecked setup.presentation (readers setup) (initialState bytecode input) body.messages).2 = _
   rw [replayChecked_valid, replayChecked_path]

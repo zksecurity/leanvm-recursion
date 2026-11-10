@@ -154,11 +154,179 @@ def openingDecidable {prog : Semantics.Program} {M p : ℕ}
   unfold openingAccepted TreeOpening.accepts
   infer_instance
 
-/-- Runtime opening checks agree with the compiled typed predicate at certified parameters. -/
+/-- Commitments from an offset on read only the openings at and after it. -/
+theorem trees_congr {original : Protocol} (presentation : Presentation original)
+    (path : (StandardBcs.compile Commit.Digest presentation.coin).tree.ExecutionPath)
+    (openings other : Openings) (offset : ℕ)
+    (same : ∀ index, openingAt openings (offset + index) = openingAt other (offset + index)) :
+    presentation.trees path openings offset = presentation.trees path other offset := by
+  induction presentation generalizing offset with
+  | refine wire projection ih => exact ih path offset same
+  | done => rfl
+  | sender encode next ih => exact ih path.1 path.2 offset same
+  | reveal encode next ih => exact ih path.2 offset same
+  | merkle layout next ih =>
+      change (⟨path.1, layout.height, layout.rowWords, layout.leafWords, openingAt openings offset⟩ ::
+        next.trees path.2 openings (offset + 1)) =
+        ⟨path.1, layout.height, layout.rowWords, layout.leafWords, openingAt other offset⟩ ::
+          next.trees path.2 other (offset + 1)
+      have head : openingAt openings offset = openingAt other offset := same 0
+      rw [head, ih path.2 (offset + 1) fun index => by
+        simpa only [Nat.add_assoc, Nat.add_comm 1 index] using same (index + 1)]
+  | announce encode valid next ih => exact ih path.1 path.2 offset same
+  | grind bits next ih => exact ih path.2 offset same
+  | challenge move shape draw next ih => exact ih path.2 offset same
+
+/-- Oracle words from an offset on read only the openings at and after it. -/
+theorem openedMessages_congr {original : Protocol} (presentation : Presentation original)
+    (path : (StandardBcs.compile Commit.Digest presentation.coin).tree.ExecutionPath)
+    (openings other : Openings) (offset : ℕ)
+    (same : ∀ index, openingAt openings (offset + index) = openingAt other (offset + index)) :
+    presentation.openedMessages path openings offset = presentation.openedMessages path other offset := by
+  induction presentation generalizing offset with
+  | refine wire projection ih => exact ih path offset same
+  | done => rfl
+  | sender encode next ih => exact ih path.1 path.2 offset same
+  | reveal encode next ih => exact ih path.2 offset same
+  | merkle layout next ih =>
+      funext occurrence
+      rcases occurrence with occurrence | occurrence
+      · change layout.decode (TreeOpening.openedLeaves
+            ⟨path.1, layout.height, layout.rowWords, layout.leafWords, openingAt openings offset⟩) =
+          layout.decode (TreeOpening.openedLeaves
+            ⟨path.1, layout.height, layout.rowWords, layout.leafWords, openingAt other offset⟩)
+        have head : openingAt openings offset = openingAt other offset := same 0
+        rw [head]
+      · change next.openedMessages path.2 openings (offset + 1) occurrence =
+          next.openedMessages path.2 other (offset + 1) occurrence
+        rw [ih path.2 (offset + 1) fun index => by
+          simpa only [Nat.add_assoc, Nat.add_comm 1 index] using same (index + 1)]
+  | announce encode valid next ih => exact ih path.1 path.2 offset same
+  | grind bits next ih => exact ih path.2 offset same
+  | challenge move shape draw next ih => exact ih path.2 offset same
+
+/-- Full-width restoration changes only the initial batch. -/
+theorem openingAt_fullWidthOpenings (rowWords leafWords : ℕ) (openings : Openings) (index : ℕ) :
+    openingAt (fullWidthOpenings rowWords leafWords openings) index =
+      if index = 0 then ⟨(openingAt openings 0).queries, (openingAt openings 0).batch.fullWidth rowWords leafWords⟩
+      else openingAt openings index := by
+  cases openings with
+  | nil =>
+    cases index with
+    | zero => simp only [fullWidthOpenings, openingAt, List.getElem?_nil, Option.getD_none,
+        Commit.Pruned.fullWidth, List.not_mem_nil, false_imp_iff, implies_true, and_true,
+        List.map_nil, ite_self, ↓reduceIte]
+    | succ index => rfl
+  | cons batch rest =>
+    cases index with
+    | zero => rfl
+    | succ index => rfl
+
+/-- Restored commitments keep every query list. -/
+theorem fullWidthOpenings_queries (rowWords leafWords : ℕ) (openings : Openings) :
+    (fullWidthOpenings rowWords leafWords openings).map OpeningBatch.queries = openings.map OpeningBatch.queries := by
+  cases openings <;> rfl
+
+/-- Restored commitments keep their count. -/
+theorem fullWidthOpenings_length (rowWords leafWords : ℕ) (openings : Openings) :
+    (fullWidthOpenings rowWords leafWords openings).length = openings.length := by
+  cases openings <;> rfl
+
+/-- Full-width restoration keeps every later opening. -/
+theorem openingAt_fullWidthOpenings_succ (rowWords leafWords : ℕ) (openings : Openings) (index : ℕ) :
+    openingAt (fullWidthOpenings rowWords leafWords openings) (1 + index) = openingAt openings (1 + index) := by
+  rw [openingAt_fullWidthOpenings]
+  simp only [show 1 + index ≠ 0 by omega, ↓reduceIte]
+
+set_option smartUnfolding true in
+/-- The full-width commitments of a restored proof authenticate exactly when the deployed ones do. -/
+theorem trees_fullWidth {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
+    (params : Compose.Parameters prog input M p)
+    (path : (StandardBcs.compile Commit.Digest (setupData params).presentation.coin).tree.ExecutionPath)
+    (openings : Openings) :
+    (((presentation params).trees path
+        (fullWidthOpenings params.initialRowWords params.semanticRowWords openings) 0).length =
+      ((setupData params).presentation.trees path openings 0).length) ∧
+    ((∀ tree ∈ (presentation params).trees path
+        (fullWidthOpenings params.initialRowWords params.semanticRowWords openings) 0, tree.accepts) ↔
+      ∀ tree ∈ (setupData params).presentation.trees path openings 0, tree.accepts) := by
+  let restored := fullWidthOpenings params.initialRowWords params.semanticRowWords openings
+  let next := (outerPresentation prog params.layout p).append (whirPresentation params.schedule)
+  let rest : (StandardBcs.compile Commit.Digest next.coin).tree.ExecutionPath := path.2.2
+  have full : (presentation params).trees path restored 0 =
+      ⟨path.2.1, (baseLayout params.schedule params.semanticRowWords).height, params.semanticRowWords,
+        2 ^ params.schedule.lanes, openingAt restored 0⟩ :: next.trees rest restored 1 := rfl
+  have deployed : (setupData params).presentation.trees path openings 0 =
+      ⟨path.2.1, (baseLayout params.schedule params.semanticRowWords).height, params.initialRowWords,
+        2 ^ params.schedule.lanes, openingAt openings 0⟩ :: next.trees rest openings 1 := rfl
+  have tail : next.trees rest restored 1 = next.trees rest openings 1 :=
+    trees_congr next rest restored openings 1 (openingAt_fullWidthOpenings_succ _ _ openings)
+  rw [full, deployed, tail]
+  simp only [List.length_cons, List.forall_mem_cons, TreeOpening.accepts, true_and, restored,
+    openingAt_fullWidthOpenings, ↓reduceIte]
+  rw [show params.semanticRowWords = 2 ^ params.schedule.lanes from rfl, Commit.accepts_fullWidth]
+
+/-- An announced Merkle commitment reads the same oracle words under two layouts that decode its
+initial leaves alike and agree on every later word. -/
+theorem openedPath_announce_merkle {Moves : Type} [DecidableEq Moves] {Messages : Type} [DecidableEq Messages]
+    {interface : OracleInterface Messages} {rest : Protocol}
+    (encode : Moves → List Transcript.Event) (valid other : Moves → Prop)
+    (layout relaid : LeafLayout Messages) (next : Presentation rest)
+    (path : (StandardBcs.compile Commit.Digest (Presentation.announce encode valid fun _ =>
+      Presentation.merkle (interface := interface) layout next).coin).tree.ExecutionPath)
+    (openings restored : Openings)
+    (head : relaid.decode (TreeOpening.openedLeaves ⟨path.2.1, relaid.height, relaid.rowWords,
+        relaid.leafWords, openingAt restored 0⟩) =
+      layout.decode (TreeOpening.openedLeaves ⟨path.2.1, layout.height, layout.rowWords,
+        layout.leafWords, openingAt openings 0⟩))
+    (tail : next.openedMessages path.2.2 restored 1 = next.openedMessages path.2.2 openings 1) :
+    (Presentation.announce encode other fun _ =>
+        Presentation.merkle (interface := interface) relaid next).openedPath path restored =
+      (Presentation.announce encode valid fun _ =>
+        Presentation.merkle (interface := interface) layout next).openedPath path openings := by
+  have messages : (Presentation.merkle (interface := interface) relaid next).openedMessages path.2 restored 0 =
+      (Presentation.merkle (interface := interface) layout next).openedMessages path.2 openings 0 := by
+    funext occurrence
+    rcases occurrence with occurrence | occurrence
+    · exact head
+    · exact congrFun tail occurrence
+  unfold Presentation.openedPath
+  change Presentation.originalPath _ (StandardBcs.extractedPath _ path
+      ((Presentation.merkle (interface := interface) relaid next).openedMessages path.2 restored 0)) =
+    Presentation.originalPath _ (StandardBcs.extractedPath _ path
+      ((Presentation.merkle (interface := interface) layout next).openedMessages path.2 openings 0))
+  rw [messages]
+
+/-- The full-width oracle words of a restored proof are the deployed proof's words. -/
+theorem openedPath_fullWidth {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
+    (params : Compose.Parameters prog input M p)
+    (path : (StandardBcs.compile Commit.Digest (setupData params).presentation.coin).tree.ExecutionPath)
+    (openings : Openings) :
+    (presentation params).openedPath path
+        (fullWidthOpenings params.initialRowWords params.semanticRowWords openings) =
+      (setupData params).presentation.openedPath path openings := by
+  refine openedPath_announce_merkle _ _ _ _ _ _ path _ _ ?_
+    (openedMessages_congr _ _ _ openings 1 (openingAt_fullWidthOpenings_succ _ _ openings))
+  simp only [openingAt_fullWidthOpenings, ↓reduceIte, TreeOpening.openedLeaves]
+  rw [show params.semanticRowWords = 2 ^ params.schedule.lanes from rfl,
+    show (baseLayout params.schedule (2 ^ params.schedule.lanes)).rowWords = 2 ^ params.schedule.lanes from rfl,
+    show (baseLayout params.schedule (2 ^ params.schedule.lanes)).leafWords = 2 ^ params.schedule.lanes from rfl,
+    Commit.expand_fullWidth]
+  rfl
+
+/-- Runtime opening checks on deployed rows agree with the compiled typed predicate on the
+full-width restoration at certified parameters. -/
 theorem openingAccepted_iff {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
-    (params : Compose.Parameters prog input M p) (proof : Compiled.Proof params) :
-    openingAccepted (setupData params) input proof ↔ openingAccept params proof := by
-  unfold openingAccepted openingAccept Compose.Accepts
+    (params : Compose.Parameters prog input M p)
+    (proof : StandardBcs.FSProof PUnit Commit.Digest Openings (fun _ => (setupData params).presentation.coin)) :
+    openingAccepted (setupData params) input proof ↔
+      openingAccept params ⟨PUnit.unit, proof.2.1,
+        fullWidthOpenings params.initialRowWords params.semanticRowWords proof.2.2⟩ := by
+  obtain ⟨length, accepts⟩ := trees_fullWidth params proof.2.1 proof.2.2
+  unfold openingAccept trees
+  dsimp only
+  rw [openedPath_fullWidth, fullWidthOpenings_queries, fullWidthOpenings_length, length, accepts]
+  unfold openingAccepted Compose.Accepts
   dsimp only
   rw [openingClaims_eq, Pcs.acceptsCached_eq]
   simp only [setupData, ← outerOutput_eq, Compose.publicAccepted, publicAccepted]
@@ -168,7 +336,7 @@ theorem openingAccepted_iff {prog : Semantics.Program} {input : Semantics.Public
 def check {prog : Semantics.Program} {M p : ℕ}
     (setup : SetupData prog M p) (bytecode : ByteArray) (input : Semantics.PublicInput)
     (body : ProofBody setup) : Bool :=
-  let proof := compiled setup bytecode input body
+  let proof := deployed setup bytecode input body
   decide (bytecode = Commit.programBytes prog) &&
     grindingCheck setup.presentation (readers setup) proof.2.1 (initialState bytecode input) &&
     @decide (openingAccepted setup input proof) (openingDecidable setup input proof)

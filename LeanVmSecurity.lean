@@ -28,6 +28,7 @@ public import LeanVmSecurity.Compiled.TargetExtraction
 public import LeanVmSecurity.Recursion.Soundness
 public import LeanVmSecurity.Wire.Recursion
 public import LeanVmSecurity.Application
+public import LeanVmSecurity.Compiled.WitnessDensity
 public import LeanVmSecurity.Prover.Interpretation
 public import LeanVmSecurity.Prover.MemoryModel
 public import LeanVmSecurity.Prover.Bus.Honest

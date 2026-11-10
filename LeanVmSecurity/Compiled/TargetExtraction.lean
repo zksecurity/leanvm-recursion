@@ -55,9 +55,9 @@ decreasing_by exact Position.parent_rank_lt h inj _ _ _ hp
 def targetLeaf {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : Nat}
     (params : Compose.Parameters prog input M p) {Coins : Type} (A : Coins → Proof params)
     (predict : Commit.Digest → Op (List K) Commit.Digest)
-    (slot : Fin (treeShapes params.schedule params.initialRowWords).length) (c : Coins)
+    (slot : Fin (treeShapes params.schedule params.semanticRowWords).length) (c : Coins)
     (index : Nat) : Option (List K) :=
-  let shape := (treeShapes params.schedule params.initialRowWords)[slot]
+  let shape := (treeShapes params.schedule params.semanticRowWords)[slot]
   let cap := [(merkleAdversary params A slot c).1]
   let ops := fun v => predict (targetAt predict cap 0 (fun _ => false) v)
   if index < 2 ^ shape.1 then
@@ -71,18 +71,18 @@ def targetLeaf {prog : Semantics.Program} {input : Semantics.PublicInput} {M p :
 def targetImage {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : Nat}
     (params : Compose.Parameters prog input M p) {Coins : Type} (A : Coins → Proof params)
     (predict : Commit.Digest → Op (List K) Commit.Digest)
-    (slot : Fin (treeShapes params.schedule params.initialRowWords).length) (c : Coins) :
+    (slot : Fin (treeShapes params.schedule params.semanticRowWords).length) (c : Coins) :
     Array (Option (List K)) :=
-  Array.ofFn fun i : Fin (2 ^ (treeShapes params.schedule params.initialRowWords)[slot].1) =>
+  Array.ofFn fun i : Fin (2 ^ (treeShapes params.schedule params.semanticRowWords)[slot].1) =>
     targetLeaf params A predict slot c i.val
 
 /-- Materialize masks after resolving the commitment shape and root once. -/
 @[noinline, nospecialize] def targetImagePrepared {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : Nat}
     (params : Compose.Parameters prog input M p) {Coins : Type} (A : Coins → Proof params)
     (predict : Commit.Digest → Op (List K) Commit.Digest)
-    (slot : Fin (treeShapes params.schedule params.initialRowWords).length) (c : Coins) :
+    (slot : Fin (treeShapes params.schedule params.semanticRowWords).length) (c : Coins) :
     Array (Option (List K)) :=
-  let shape := (treeShapes params.schedule params.initialRowWords)[slot]
+  let shape := (treeShapes params.schedule params.semanticRowWords)[slot]
   let cap := [(merkleAdversary params A slot c).1]
   let ops := fun v => predict (targetAt predict cap 0 (fun _ => false) v)
   Array.ofFn fun i : Fin (2 ^ shape.1) =>
@@ -105,7 +105,7 @@ def targetImage {prog : Semantics.Program} {input : Semantics.PublicInput} {M p 
 @[macro_inline] def targetLeaves {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : Nat}
     (params : Compose.Parameters prog input M p) {Coins : Type} (A : Coins → Proof params)
     (predict : Commit.Digest → Op (List K) Commit.Digest)
-    (slot : Fin (treeShapes params.schedule params.initialRowWords).length) (c : Coins) :
+    (slot : Fin (treeShapes params.schedule params.semanticRowWords).length) (c : Coins) :
     Nat → Option (List K) :=
   targetRead (targetImage params A predict slot c)
 
@@ -122,11 +122,11 @@ theorem targetOperation_eq {Coins : Type}
 theorem targetLeaf_eq {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : Nat}
     (params : Compose.Parameters prog input M p) {Coins : Type} (A : Coins → Proof params)
     (predict : Commit.Digest → Op (List K) Commit.Digest)
-    (slot : Fin (treeShapes params.schedule params.initialRowWords).length) (c : Coins) :
+    (slot : Fin (treeShapes params.schedule params.semanticRowWords).length) (c : Coins) :
     targetLeaf params A predict slot c =
-      Commit.maskedLeaves (treeShapes params.schedule params.initialRowWords)[slot].1
-        (treeShapes params.schedule params.initialRowWords)[slot].2.1
-        (treeShapes params.schedule params.initialRowWords)[slot].2.2
+      Commit.maskedLeaves (treeShapes params.schedule params.semanticRowWords)[slot].1
+        (treeShapes params.schedule params.semanticRowWords)[slot].2.1
+        (treeShapes params.schedule params.semanticRowWords)[slot].2.2
         (merkleAdversary params A slot) (targetMap predict) c := by
   funext i
   unfold targetLeaf Commit.maskedLeaves
@@ -138,7 +138,7 @@ theorem targetLeaf_eq {prog : Semantics.Program} {input : Semantics.PublicInput}
 theorem targetLeaves_eq {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : Nat}
     (params : Compose.Parameters prog input M p) {Coins : Type} (A : Coins → Proof params)
     (predict : Commit.Digest → Op (List K) Commit.Digest)
-    (slot : Fin (treeShapes params.schedule params.initialRowWords).length) (c : Coins) :
+    (slot : Fin (treeShapes params.schedule params.semanticRowWords).length) (c : Coins) :
     targetLeaves params A predict slot c = merkleLeaves params A (targetMap predict) slot c := by
   rw [merkleLeaves_eq]
   funext i
@@ -153,7 +153,7 @@ theorem targetLeaves_eq {prog : Semantics.Program} {input : Semantics.PublicInpu
 theorem targetRead_image_eq {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : Nat}
     (params : Compose.Parameters prog input M p) {Coins : Type} (A : Coins → Proof params)
     (predict : Commit.Digest → Op (List K) Commit.Digest)
-    (slot : Fin (treeShapes params.schedule params.initialRowWords).length) (c : Coins) :
+    (slot : Fin (treeShapes params.schedule params.semanticRowWords).length) (c : Coins) :
     targetRead (targetImage params A predict slot c) =
       merkleLeaves params A (targetMap predict) slot c :=
   targetLeaves_eq params A predict slot c
@@ -163,10 +163,10 @@ theorem targetRead_image_eq {prog : Semantics.Program} {input : Semantics.Public
     (params : Compose.Parameters prog input M p) {Coins : Type} (A : Coins → Proof params)
     (predict : Commit.Digest → Op (List K) Commit.Digest) (c : Coins) :
     StandardBcs.ExtractedMessages (coin params) (A c).2.1 :=
-  let images := Vector.ofFn fun slot : Fin (treeShapes params.schedule params.initialRowWords).length =>
+  let images := Vector.ofFn fun slot : Fin (treeShapes params.schedule params.semanticRowWords).length =>
     targetImage params A predict slot c
   (presentation params).messages (A c).2.1 (fun index =>
-    if bound : index < (treeShapes params.schedule params.initialRowWords).length then
+    if bound : index < (treeShapes params.schedule params.semanticRowWords).length then
       targetRead images[index] else fun _ => none) 0
 
 /-- Target-only messages are precisely the original VCVio message extraction. -/

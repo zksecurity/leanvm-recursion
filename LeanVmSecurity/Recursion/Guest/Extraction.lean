@@ -18,31 +18,28 @@ set_option maxHeartbeats 800000
 namespace LeanVmSecurity.Application
 open LeanVmSecurity.Field LeanVmSecurity.Recursion MixedMerkleTree.Knowledge
 
-/-- The exact target extractor and witness tree for the pinned concrete guest reader. -/
-def extractGuestTargetsWithTree (setup : Setup)
-    (predict : Commit.Digest → Op (List K) Commit.Digest)
-    (fallback : NodeStatement setup × Proof setup) (parseFallback : Proof setup)
-    {Coins : Type} (A : Coins → Statement setup × Wire.ProofBytes) (depth : Nat) (c : Coins) :=
-  extractTargetsWithTree setup (GuestReader.interface setup) predict fallback parseFallback A depth c
+/-- The application extractor with shared physical guest reads and parallel child tasks. -/
+def extractPrepared {Coins : Type} (predict : Commit.Digest → Commit.Op)
+    (A : Coins → Statement Aggregation.setup × Wire.ProofBytes) (depth : ℕ) (c : Coins) :
+    Option (Extraction Aggregation.setup) :=
+  (Wire.Recursive.parseRoot Aggregation.setup (A c).1 (A c).2).map fun proof =>
+    let root := rootNode Aggregation.setup (A c).1 proof
+    let result := targetTreeReadWith Aggregation.setup (GuestReader.readWitness Aggregation.setup)
+      predict depth root
+    ⟨root.1, result.1, ⟨(A c).1.xmss, (A c).1.sphincs, result.2.1, result.2.2⟩⟩
 
-/-- Share physical guest reads, child tasks and signature readout in the concrete extractor. -/
-def extractGuestTargetsWithTreePrepared (setup : Setup)
-    (predict : Commit.Digest → Op (List K) Commit.Digest)
-    (_fallback : NodeStatement setup × Proof setup) (parseFallback : Proof setup)
-    {Coins : Type} (A : Coins → Statement setup × Wire.ProofBytes) (depth : Nat) (c : Coins) :=
-  let bytecode := setup.bytecode
-  let result := targetTreeReadWith setup (GuestReader.readWitness setup bytecode) predict depth
-    (rootAdversary setup (Wire.Recursive.parsedAdversary setup parseFallback A) c)
-  (result.1, (⟨(A c).1.xmss, (A c).1.sphincs, result.2.1, result.2.2⟩ : Output))
-
-/-- Concrete physical reads preserve the entire application output and extracted tree. -/
-@[csimp] theorem extractGuestTargetsWithTree_code :
-    @extractGuestTargetsWithTree = @extractGuestTargetsWithTreePrepared := by
-  funext setup predict fallback parseFallback Coins A depth c
-  rw [extractGuestTargetsWithTree, extractTargetsWithTree_code]
-  have read : GuestReader.readWitness setup setup.bytecode =
-      fun witness => (GuestReader.interface setup).read witness.interpret :=
-    funext (GuestReader.readWitness_eq setup)
-  simp only [extractTargetsWithTreePrepared, extractGuestTargetsWithTreePrepared, read, targetTreeRead]
+/-- Sharing physical reads preserves the application extraction exactly. -/
+@[csimp] theorem extract_code : @extract = @extractPrepared := by
+  funext Coins predict A depth c
+  have read : GuestReader.readWitness Aggregation.setup =
+      fun witness => (GuestReader.interface Aggregation.setup).read witness.interpret :=
+    funext (GuestReader.readWitness_eq Aggregation.setup)
+  simp only [extract, extractPrepared, Wire.Recursive.extractTree, read]
+  cases Wire.Recursive.parseRoot Aggregation.setup (A c).1 (A c).2 with
+  | none => rfl
+  | some proof =>
+    simp only [Option.map_some]
+    rw [← targetTreeRead, targetTreeRead_eq]
+    rfl
 
 end LeanVmSecurity.Application

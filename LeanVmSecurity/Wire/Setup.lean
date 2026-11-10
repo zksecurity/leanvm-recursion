@@ -51,9 +51,4 @@ def SetupData.presentation {prog : Semantics.Program} {M p : ℕ} (setup : Setup
     .merkle (baseLayout setup.schedule setup.initialRowWords)
       ((outerPresentation prog setup.layout p).append (whirPresentation setup.schedule))
 
-/-- The runtime presentation is precisely the compiled presentation of the certified setup. -/
-theorem setupData_presentation {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
-    (params : Compose.Parameters prog input M p) :
-    (setupData params).presentation = Compiled.presentation params := rfl
-
 end LeanVmSecurity.Wire

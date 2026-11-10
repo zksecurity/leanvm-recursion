@@ -197,14 +197,14 @@ theorem openingCheckFast_eq {prog : Semantics.Program} {M p : Nat}
 def checkFast {prog : Semantics.Program} {M p : Nat}
     (fast : FastSetup prog M p) (bytecode : ByteArray) (input : Semantics.PublicInput)
     (body : ProofBody fast.setup) : Bool :=
-  let checked := compiledChecked fast.setup bytecode input body
+  let checked := deployedChecked fast.setup bytecode input body
   decide (bytecode = fast.programImage) && checked.2 && openingCheckFast fast input checked.1
 
 /-- Native checking preserves the exact predicate used by compiled byte acceptance. -/
 theorem checkFast_eq {prog : Semantics.Program} {M p : Nat}
     (fast : FastSetup prog M p) (bytecode : ByteArray) (input : Semantics.PublicInput)
     (body : ProofBody fast.setup) : checkFast fast bytecode input body = check fast.setup bytecode input body := by
-  simp only [checkFast, check, compiledChecked_proof, compiledChecked_valid, openingCheckFast_eq, fast.programImage_eq]
+  simp only [checkFast, check, deployedChecked_proof, deployedChecked_valid, openingCheckFast_eq, fast.programImage_eq]
 
 /-- Verify exact production proof bytes without materializing WHIR opening-weight tables. -/
 def verifyBytesFast {prog : Semantics.Program} {M p : Nat}

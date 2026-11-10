@@ -158,7 +158,7 @@ message order. Rejection remains in the parsed composed acceptance predicate. -/
 def presentation {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
     (params : Compose.Parameters prog input M p) : Presentation (Compose.protocol params) :=
   .announce fieldEvents (setupValid params) fun _ =>
-    .merkle (baseLayout params.schedule params.initialRowWords)
+    .merkle (baseLayout params.schedule params.semanticRowWords)
     ((outerPresentation prog params.layout p).append (whirPresentation params.schedule))
 
 end LeanVmSecurity.Compiled

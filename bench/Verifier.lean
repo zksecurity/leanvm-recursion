@@ -60,7 +60,7 @@ def profileSetup {prog : Semantics.Program} {M p : Nat}
   let input := statementInput inputBytes
   let some body ← m.phase "parse" (fun _ => parse setup bytes) |
     throw (IO.userError "verifier: parse failed")
-  let checked ← m.phase "replay-and-grinding" fun _ => compiledChecked setup bytecode input body
+  let checked ← m.phase "replay-and-grinding" fun _ => deployedChecked setup bytecode input body
   let proof := checked.1
   requireTrue "grinding" checked.2
   let prepared ← m.phase "opened-path" fun _ => preparePath setup.presentation proof.2.1 proof.2.2 0

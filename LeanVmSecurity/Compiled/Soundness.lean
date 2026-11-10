@@ -567,7 +567,7 @@ theorem knowledgeSoundness_of_assumptions {S : Type} {prog : Semantics.Program}
       verify (paramsFor params (publicInput (A c).1)) bytecode (wireProof params (A c)) ∧
         ¬ (Compose.inputState (paramsFor params (publicInput (A c).1))).holds
           (compositeExtractor params publicInput A X c)] ≤
-      (∑ position ∈ merklePositions params.schedule params.initialRowWords,
+      (∑ position ∈ merklePositions params.schedule params.semanticRowWords,
         ε (nodeAdversary params (fun c => wireProof params (A c)) X position)) +
         ∑ rank ∈ Finset.range (count params), εr A rank := by
   refine (knowledgeSoundness params publicInput bytecode A X).trans (add_le_add ?_ ?_)

@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 
-public import LeanVmSecurity.Commit.Bytes
+public import LeanVmSecurity.Commit.Collision
 public import VCVio.CryptoFoundations.MerkleTree.Mixed.Masked
 
 /-! Executable Keccak authentication and binding for mixed Merkle masks. -/
@@ -45,9 +45,6 @@ theorem operationBytes_injective_at (v : Position)
       cases b with
       | inl b => cases hs : v.stage <;> simp only [Position.opShape, hs, Bool.false_eq_true] at ha hb
       | inr b => exact congrArg Sum.inr (pairBytes_injective same)
-
-/-- An explicit Keccak collision consists of distinct bytes with the same concrete digest. -/
-def KeccakCollision (a b : ByteArray) : Prop := a ≠ b ∧ hash a = hash b
 
 /-- Different typed operations on two checked cap paths exhibit distinct colliding Keccak inputs. -/
 theorem checkedPath_binding (height capHeight : ℕ) (injected : ℕ → Bool)

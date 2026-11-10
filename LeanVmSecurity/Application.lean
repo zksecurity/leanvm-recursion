@@ -4,7 +4,6 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 
-public import LeanVmSecurity.Application.Digest
 public import LeanVmSecurity.Signatures.Xmss.Security
 public import LeanVmSecurity.Signatures.Sphincs.Security
 public import LeanVmSecurity.Wire.Recursion
@@ -24,7 +23,6 @@ namespace LeanVmSecurity.Application
 
 open LeanVmSecurity.Field LeanVmSecurity.Recursion
 open Interaction Interaction.Oracle Interaction.Oracle.Security OracleComp
-open MixedMerkleTree.Knowledge (NodeAdversary)
 open scoped ENNReal
 
 /-- The claim-list preimages and raw signatures returned by the application extractor. -/
@@ -59,30 +57,31 @@ def readOutput (setup : Setup) (guest : GuestInterface setup) (statement : State
   let signatures := readSignatures setup guest depth tree
   ⟨statement.xmss, statement.sphincs, signatures.1, signatures.2⟩
 
-/-- The same-coins depth-bounded tree extractor used by the existing byte recursion theorem. -/
-def extractTree (setup : Setup) (guest : GuestInterface setup) (X : Extractors)
-    (fallback : NodeStatement setup × Proof setup) (parseFallback : Proof setup)
-    {Coins : Type} (A : Coins → Statement setup × Wire.ProofBytes)
-    (depth : Nat) (c : Coins) : Generic.WitnessTree (NodeStatement setup) (Witness setup) :=
-  Generic.treeExtractor (argument setup guest) (extractorFamily setup X) fallback depth
-    (rootAdversary setup (Wire.Recursive.parsedAdversary setup parseFallback A)) c
+/-- The root node statement, its extracted execution tree and the application output. -/
+structure Extraction (setup : Setup) where
+  /-- The root's node statement, with the fresh claim of its native bytecode evaluation. -/
+  root : NodeStatement setup
+  /-- The depth-bounded tree extracted from the root. -/
+  tree : Generic.WitnessTree (NodeStatement setup) (Witness setup)
+  /-- The root's claim lists and the signatures read from the tree. -/
+  output : Output
 
-/-- Named application extractor on explicit coins: extract the tree, then read its signatures. -/
-def extract (setup : Setup) (guest : GuestInterface setup) (X : Extractors)
-    (fallback : NodeStatement setup × Proof setup) (parseFallback : Proof setup)
-    {Coins : Type} (A : Coins → Statement setup × Wire.ProofBytes)
-    (depth : Nat) (c : Coins) : Output :=
-  readOutput setup guest (A c).1 depth
-    (extractTree setup guest X fallback parseFallback A depth c)
+/-- The application extractor on explicit coins: parse the root bytes, extract the deployed
+guest's tree with the prediction dictionary and read its signatures. Bytes that do not parse
+have no extraction. -/
+def extract {Coins : Type} (predict : Commit.Digest → Commit.Op)
+    (A : Coins → Statement Aggregation.setup × Wire.ProofBytes) (depth : ℕ) (c : Coins) :
+    Option (Extraction Aggregation.setup) :=
+  let guest := GuestReader.interface Aggregation.setup
+  (Wire.Recursive.extractTree Aggregation.setup guest predict (A c).1 (A c).2 depth).map
+    fun root => ⟨root.1, root.2, readOutput Aggregation.setup guest root.1.public depth root.2⟩
 
-/-- Root public-input bytes are Keccak of the production statement preimage with these lists. -/
+/-- The output lists are strictly ordered and are the lists committed in the root's public input. -/
 def Output.Matches {setup : Setup} (output : Output) (statement : Statement setup) : Prop :=
-  CanonicalClaims output.xmssClaims ∧ CanonicalClaims output.sphincsClaims ∧
-    claimListDigest output.xmssClaims = claimListDigest statement.xmss ∧
-    claimListDigest output.sphincsClaims = claimListDigest statement.sphincs ∧
+  output.xmssClaims.Pairwise (fun a b => a.orderKey < b.orderKey) ∧
+    output.sphincsClaims.Pairwise (fun a b => a.orderKey < b.orderKey) ∧
     Wire.publicInputBytes statement.publicInput =
-      ⟨(Commit.hash (Statement.preimage
-        { statement with xmss := output.xmssClaims, sphincs := output.sphincsClaims })).toArray⟩
+      ⟨({ statement with xmss := output.xmssClaims, sphincs := output.sphincsClaims }).digest.toArray⟩
 
 /-- Each extracted claim has an extracted raw signature accepted by its actual scheme verifier. -/
 def Output.Verified (output : Output) : Prop :=
@@ -93,73 +92,21 @@ def Output.Verified (output : Output) : Prop :=
     signature.claim = claim ∧
       Signatures.verifySphincs claim.publicKey claim.message signature.bytes = true)
 
-/-- A full extracted execution tree, and matching claim preimages and signatures when its
-frontier is closed. No validity or closure hypothesis constrains the extractor's output. -/
-def AppGood (setup : Setup) (guest : GuestInterface setup) (statement : NodeStatement setup)
-    (depth : Nat) (tree : Generic.WitnessTree (NodeStatement setup) (Witness setup))
-    (output : Output) : Prop :=
-  Generic.Deep (fullArgument setup guest) depth statement tree ∧
-    (FrontierClosed setup guest depth statement tree →
-      output.Matches statement.public ∧ output.Verified)
+/-- A full extracted execution tree with matching claim lists, and a verified signature for
+every published claim when its frontier is closed. No validity or closure hypothesis constrains
+the extractor's output. -/
+def AppGood (depth : ℕ) (extracted : Option (Extraction Aggregation.setup)) : Prop :=
+  let guest := GuestReader.interface Aggregation.setup
+  ∃ extraction ∈ extracted,
+    Generic.Deep (fullArgument Aggregation.setup guest) depth extraction.root extraction.tree ∧
+      extraction.output.Matches extraction.root.public ∧
+      (FrontierClosed Aggregation.setup guest depth extraction.root extraction.tree →
+        extraction.output.Verified)
 
-/-- One byte adversary runs once, with additive extraction cost for the single recursive tree game. -/
-noncomputable def recursiveError (setup : Setup) (guest : GuestInterface setup)
-    (X : Extractors)
-    (fallback : NodeStatement setup × Proof setup) (parseFallback : Proof setup)
-    {Coins : Type} [SampleableType Coins] (A : Coins → Statement setup × Wire.ProofBytes)
-    (depth fanout : Nat) : ℝ≥0∞ :=
-  treeError setup (treeAdversary setup guest X fallback
-    (Wire.Recursive.parsedAdversary setup parseFallback A) depth fanout)
-
-/-- Four budgets on one adversary's complete tree output charge additive extraction cost. -/
-noncomputable def recursiveBudget (setup : Setup) (guest : GuestInterface setup)
-    (X : Extractors)
-    (fallback : NodeStatement setup × Proof setup) (parseFallback : Proof setup)
-    {Coins : Type} (A : Coins → Statement setup × Wire.ProofBytes)
-    (depth fanout : Nat)
-    (ε_node ε_witness ε_query ε_batch : TreeAdversary setup Coins → ℝ≥0∞) : ℝ≥0∞ :=
-  let B := treeAdversary setup guest X fallback
-    (Wire.Recursive.parsedAdversary setup parseFallback A) depth fanout
-  ε_node B + ε_witness B + ε_query B + ε_batch B
-
-/-- The exact recursive Merkle, compiled-CI and batching-CI error at the derived byte adversaries. -/
-noncomputable def recursiveError_per_path (setup : Setup) (guest : GuestInterface setup)
-    (X : Extractors)
-    (fallback : NodeStatement setup × Proof setup) (parseFallback : Proof setup)
-    {Coins : Type} [SampleableType Coins] (A : Coins → Statement setup × Wire.ProofBytes)
-    (depth fanout : Nat) : ℝ≥0∞ :=
-  let root := rootAdversary setup (Wire.Recursive.parsedAdversary setup parseFallback A)
-  (∑ path ∈ Generic.paths fanout depth,
-    oneLevelError setup
-      (Generic.derivedAdversary (argument setup guest) (extractorFamily setup X) fallback root path) X) +
-  ∑ path ∈ Generic.paths fanout depth,
-    Batch.ciError setup (batchAdversary setup guest
-      (Generic.derivedAdversary (argument setup guest) (extractorFamily setup X) fallback root path) X)
-
-/-- The named node-extractability, compiled-CI and batching-CI budgets at the same adversaries. -/
-noncomputable def recursiveBudget_per_path (setup : Setup) (guest : GuestInterface setup)
-    (X : Extractors)
-    (fallback : NodeStatement setup × Proof setup) (parseFallback : Proof setup)
-    {Coins : Type} (A : Coins → Statement setup × Wire.ProofBytes)
-    (depth fanout : Nat)
-    (ε : NodeAdversary Coins (List K) Commit.Digest → ℝ≥0∞)
-    (εw εq : (Coins → NodeStatement setup × Proof setup) → Nat → ℝ≥0∞)
-    (εb : (Coins → Batch.Transcript setup) → ℝ≥0∞) : ℝ≥0∞ :=
-  let root := rootAdversary setup (Wire.Recursive.parsedAdversary setup parseFallback A)
-  (∑ path ∈ Generic.paths fanout depth,
-    let Ap := Generic.derivedAdversary (argument setup guest) (extractorFamily setup X) fallback root path
-    (∑' position : Compiled.Indexed.PositionIndex (compiledFamily setup) (compiledAdversary setup Ap),
-      ε (Compiled.Indexed.nodeAdversary (compiledFamily setup) (compiledAdversary setup Ap) X position.val.1 position.val.2)) +
-    (∑' rank : Compiled.Indexed.RankIndex (compiledFamily setup) (compiledAdversary setup Ap), εw Ap rank.val) +
-      ∑' rank : Compiled.Indexed.RankIndex (compiledFamily setup) (compiledAdversary setup Ap), εq Ap rank.val) +
-  ∑ path ∈ Generic.paths fanout depth,
-    εb (batchAdversary setup guest
-      (Generic.derivedAdversary (argument setup guest) (extractorFamily setup X) fallback root path) X)
-
-/-- Strict root ordering implies nondecreasing commitment ordering. -/
+/-- Root ordering checks strictly increasing claim keys. -/
 theorem claimsOrdered_pairwise (claims : List SignatureClaim)
     (ordered : Wire.Recursive.claimsOrdered claims = true) :
-    claims.Pairwise (fun a b => a.orderKey ≤ b.orderKey) := by
+    claims.Pairwise (fun a b => a.orderKey < b.orderKey) := by
   induction claims with
   | nil => exact List.Pairwise.nil
   | cons first rest ih =>
@@ -173,14 +120,8 @@ theorem claimsOrdered_pairwise (claims : List SignatureClaim)
           refine ⟨?_, restPairwise⟩
           intro claim member
           rcases List.mem_cons.mp member with same | member
-          · subst claim; exact firstBound.le
-          · exact firstBound.le.trans (List.rel_of_pairwise_cons restPairwise member)
-
-/-- Strictly ordered root lists already have commitment order. -/
-theorem claimsOrdered_canonical (claims : List SignatureClaim)
-    (ordered : Wire.Recursive.claimsOrdered claims = true) : CanonicalClaims claims := by
-  exact (List.mergeSort_of_pairwise (by
-    simpa only [decide_eq_true_eq] using claimsOrdered_pairwise claims ordered)).symm
+          · subst claim; exact firstBound
+          · exact firstBound.trans (List.rel_of_pairwise_cons restPairwise member)
 
 /-- Wire input words serialize to the transcript digest. -/
 theorem publicInputBytes_digest (input : Semantics.PublicInput) :
@@ -205,7 +146,7 @@ theorem publicInputBytes_digest (input : Semantics.PublicInput) :
     simpa only [Vector.getElem_toList, Compiled.publicInputDigest, Vector.getElem_ofFn]
       using byte
 
-/-- The accepted root's strict signer order gives canonical list preimages matching its bytes. -/
+/-- The accepted root's strict signer order gives ordered lists matching its public input. -/
 theorem readOutput_matches (setup : Setup) (guest : GuestInterface setup)
     (statement : Statement setup) (bytes : Wire.ProofBytes) (depth : Nat)
     (tree : Generic.WitnessTree (NodeStatement setup) (Witness setup))
@@ -213,9 +154,9 @@ theorem readOutput_matches (setup : Setup) (guest : GuestInterface setup)
     (readOutput setup guest statement depth tree).Matches statement := by
   have native := (Bool.and_eq_true_iff.mp accepted).1
   simp only [Wire.Recursive.nativeCheck, Bool.and_eq_true] at native
-  obtain ⟨⟨⟨⟨_, xmss⟩, sphincs⟩, _⟩, _⟩ := native
-  refine ⟨claimsOrdered_canonical _ xmss, claimsOrdered_canonical _ sphincs, rfl, rfl, ?_⟩
-  rw [publicInputBytes_digest, publicInput_digest]
+  obtain ⟨⟨⟨⟨⟨_, xmss⟩, sphincs⟩, _⟩, _⟩, _⟩ := native
+  refine ⟨claimsOrdered_pairwise _ xmss, claimsOrdered_pairwise _ sphincs, ?_⟩
+  rw [publicInputBytes_digest, Statement.publicInput, PublishedStatement.publicInput_digest]
   rfl
 
 /-- Appending signature pairs concatenates each scheme's occurrences in list order. -/
@@ -304,122 +245,30 @@ theorem readOutput_verified (setup : Setup) (guest : GuestInterface setup)
       exact readSignatures_sphincs_of_covered setup guest depth (.node witness subtrees) claim
         (covered.2.1 claim member)
 
-/-- One byte adversary and additive tree extraction certify execution and closed-frontier signature claims. -/
-theorem knowledgeSoundness (setup : Setup) (guest : GuestInterface setup)
-    (correct : GuestCorrect guest) (X : Extractors)
-    (fallback : NodeStatement setup × Proof setup) (parseFallback : Proof setup)
-    {Coins : Type} [SampleableType Coins] (A : Coins → Statement setup × Wire.ProofBytes)
-    (depth fanout : Nat)
-    (fanoutBound : ∀ s w, (argument setup guest).Relation s w →
-      ((argument setup guest).children w).length ≤ fanout) :
+/-- Recursive leanVM knowledge soundness for the deployed aggregation guest: from accepted root
+bytes, the application extractor returns a full execution tree, the committed claim lists and,
+at a closed frontier, a verified raw signature for every published claim, except with the five
+game advantages on one tree adversary. -/
+theorem knowledgeSoundness (correct : GuestCorrect (GuestReader.interface Aggregation.setup))
+    {Coins : Type} [SampleableType Coins] (predict : Commit.Digest → Commit.Op)
+    (A : Coins → Statement Aggregation.setup × Wire.ProofBytes) (depth : ℕ) :
+    let B := Wire.Recursive.treeAdversary Aggregation.setup
+      (GuestReader.interface Aggregation.setup) predict A depth
     Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[
-      Wire.Recursive.verifyRootBytes setup (A c).1 (A c).2 = true ∧
-      ¬ AppGood setup guest
-        (rootAdversary setup (Wire.Recursive.parsedAdversary setup parseFallback A) c).1 depth
-        (extractTree setup guest X fallback parseFallback A depth c)
-        (extract setup guest X fallback parseFallback A depth c)] ≤
-      recursiveError setup guest X fallback parseFallback A depth fanout := by
+      Wire.Recursive.verifyRootBytes Aggregation.setup (A c).1 (A c).2 = true ∧
+        ¬ AppGood depth (extract predict A depth c)] ≤
+      Adv.merkleExtract B + Adv.witnessCI B + Adv.queryCI B + Adv.batchCI B +
+        Adv.collision (collisionAdversary Aggregation.setup B) := by
+  intro B
   refine (prEvent_mono ($ᵗ Coins : ProbComp Coins) _ _ ?_).trans
-    (Wire.Recursive.knowledgeSoundness setup guest correct X fallback
-      parseFallback A depth fanout fanoutBound)
+    (Wire.Recursive.knowledgeSoundness correct predict A depth)
   intro c bad
-  refine ⟨bad.1, ?_⟩
-  intro good
-  apply bad.2
-  refine ⟨good.1, ?_⟩
-  intro closed
-  exact ⟨readOutput_matches setup guest (A c).1 (A c).2 depth _ bad.1,
-    readOutput_verified setup guest _ depth _ (good.2 closed)⟩
-
-/-- Four tree budgets charge one application adversary and additive extraction without path sums. -/
-theorem knowledgeSoundness_of_assumptions (setup : Setup) (guest : GuestInterface setup)
-    (correct : GuestCorrect guest) (X : Extractors)
-    (fallback : NodeStatement setup × Proof setup) (parseFallback : Proof setup)
-    {Coins : Type} [SampleableType Coins] (A : Coins → Statement setup × Wire.ProofBytes)
-    (depth fanout : Nat)
-    (fanoutBound : ∀ s w, (argument setup guest).Relation s w →
-      ((argument setup guest).children w).length ≤ fanout)
-    (ε_node ε_witness ε_query ε_batch : TreeAdversary setup Coins → ℝ≥0∞)
-    (nodes : TreeNodeExtractable setup guest X fallback ε_node)
-    (ci : TreeWitnessCI setup guest X fallback ε_witness)
-    (query : TreeQueryRel setup guest X fallback ε_query)
-    (batch : TreeBatchCI setup guest X fallback ε_batch) :
-    Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[
-      Wire.Recursive.verifyRootBytes setup (A c).1 (A c).2 = true ∧
-      ¬ AppGood setup guest
-        (rootAdversary setup (Wire.Recursive.parsedAdversary setup parseFallback A) c).1 depth
-        (extractTree setup guest X fallback parseFallback A depth c)
-        (extract setup guest X fallback parseFallback A depth c)] ≤
-      recursiveBudget setup guest X fallback parseFallback A depth fanout ε_node ε_witness ε_query ε_batch := by
-  refine (prEvent_mono ($ᵗ Coins : ProbComp Coins) _ _ ?_).trans
-    (Wire.Recursive.knowledgeSoundness_of_assumptions setup guest correct X fallback
-      parseFallback A depth fanout fanoutBound ε_node ε_witness ε_query ε_batch nodes ci query batch)
-  intro c bad
-  refine ⟨bad.1, ?_⟩
-  intro good
-  apply bad.2
-  refine ⟨good.1, ?_⟩
-  intro closed
-  exact ⟨readOutput_matches setup guest (A c).1 (A c).2 depth _ bad.1,
-    readOutput_verified setup guest _ depth _ (good.2 closed)⟩
-
-/-- The application per-path comparison is a finite union bound on the single tree game. -/
-theorem knowledgeSoundness_per_path (setup : Setup) (guest : GuestInterface setup)
-    (correct : GuestCorrect guest) (X : Extractors)
-    (fallback : NodeStatement setup × Proof setup) (parseFallback : Proof setup)
-    {Coins : Type} [SampleableType Coins] (A : Coins → Statement setup × Wire.ProofBytes)
-    (depth fanout : Nat)
-    (fanoutBound : ∀ s w, (argument setup guest).Relation s w →
-      ((argument setup guest).children w).length ≤ fanout) :
-    Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[
-      Wire.Recursive.verifyRootBytes setup (A c).1 (A c).2 = true ∧
-      ¬ AppGood setup guest
-        (rootAdversary setup (Wire.Recursive.parsedAdversary setup parseFallback A) c).1 depth
-        (extractTree setup guest X fallback parseFallback A depth c)
-        (extract setup guest X fallback parseFallback A depth c)] ≤
-      recursiveError_per_path setup guest X fallback parseFallback A depth fanout := by
-  refine (prEvent_mono ($ᵗ Coins : ProbComp Coins) _ _ ?_).trans
-    (Wire.Recursive.knowledgeSoundness_per_path setup guest correct X fallback
-      parseFallback A depth fanout fanoutBound)
-  intro c bad
-  refine ⟨bad.1, ?_⟩
-  intro good
-  apply bad.2
-  refine ⟨good.1, ?_⟩
-  intro closed
-  exact ⟨readOutput_matches setup guest (A c).1 (A c).2 depth _ bad.1,
-    readOutput_verified setup guest _ depth _ (good.2 closed)⟩
-
-/-- Per-node assumptions bound the application per-path comparison. -/
-theorem knowledgeSoundness_per_path_of_assumptions (setup : Setup) (guest : GuestInterface setup)
-    (correct : GuestCorrect guest) (X : Extractors)
-    (fallback : NodeStatement setup × Proof setup) (parseFallback : Proof setup)
-    {Coins : Type} [SampleableType Coins] (A : Coins → Statement setup × Wire.ProofBytes)
-    (depth fanout : Nat)
-    (fanoutBound : ∀ s w, (argument setup guest).Relation s w →
-      ((argument setup guest).children w).length ≤ fanout)
-    (ε : NodeAdversary Coins (List K) Commit.Digest → ℝ≥0∞)
-    (εw εq : (Coins → NodeStatement setup × Proof setup) → Nat → ℝ≥0∞)
-    (εb : (Coins → Batch.Transcript setup) → ℝ≥0∞)
-    (nodes : Compiled.KeccakNodeExtractable X ε)
-    (ci : LeanVmWitnessCI setup X εw) (query : LeanVmQueryRel setup X εq) (batch : Batch.BatchCI setup εb) :
-    Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[
-      Wire.Recursive.verifyRootBytes setup (A c).1 (A c).2 = true ∧
-      ¬ AppGood setup guest
-        (rootAdversary setup (Wire.Recursive.parsedAdversary setup parseFallback A) c).1 depth
-        (extractTree setup guest X fallback parseFallback A depth c)
-        (extract setup guest X fallback parseFallback A depth c)] ≤
-      recursiveBudget_per_path setup guest X fallback parseFallback A depth fanout ε εw εq εb := by
-  refine (prEvent_mono ($ᵗ Coins : ProbComp Coins) _ _ ?_).trans
-    (Wire.Recursive.knowledgeSoundness_per_path_of_assumptions setup guest correct X fallback
-      parseFallback A depth fanout fanoutBound ε εw εq εb nodes ci query batch)
-  intro c bad
-  refine ⟨bad.1, ?_⟩
-  intro good
-  apply bad.2
-  refine ⟨good.1, ?_⟩
-  intro closed
-  exact ⟨readOutput_matches setup guest (A c).1 (A c).2 depth _ bad.1,
-    readOutput_verified setup guest _ depth _ (good.2 closed)⟩
+  refine ⟨bad.1, fun extracted => bad.2 ?_⟩
+  obtain ⟨proof, parsed, _⟩ := Wire.Recursive.parseRoot_accepted Aggregation.setup (A c).1 (A c).2 bad.1
+  simp only [Wire.Recursive.Extracted, Wire.Recursive.extractTree, parsed, Option.map_some,
+    Option.mem_def, Option.some.injEq, exists_eq_left', TreeGood] at extracted
+  refine ⟨_, by simp only [extract, Wire.Recursive.extractTree, parsed, Option.map_some]; rfl,
+    extracted.1, readOutput_matches Aggregation.setup _ (A c).1 (A c).2 depth _ bad.1,
+    fun closed => readOutput_verified Aggregation.setup _ _ depth _ (extracted.2 closed)⟩
 
 end LeanVmSecurity.Application

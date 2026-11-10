@@ -24,6 +24,7 @@ namespace LeanVmSecurity.AggregationBench
 open Interaction Interaction.Oracle Interaction.Oracle.Security OracleComp
 open LeanVmSecurity.Field LeanVmSecurity.Semantics LeanVmSecurity.Prover BF64
 open LeanVmSecurity.Recursion MixedMerkleTree.Knowledge
+attribute [local irreducible] Aggregation.setup
 
 /-- Fail the executable at the first labelled mismatch. -/
 def check (label : String) (ok : Bool) : IO Unit := do
@@ -139,7 +140,7 @@ def node (root : String) (setup : Setup)
   timed "production verifier (paramsOf)" fun _ => check "Lean-generated proof accepted at its own paramsOf"
     (verify published bytecode proof.bytes)
   let decoded ← timed "source memory reader" fun _ => IO.ofExcept
-    (GuestReader.decodeImage setup bytecode memoryLog (2 ^ 32) input image)
+    (GuestReader.decodeImage setup memoryLog (2 ^ 32) input image)
   timed "reader differentials" fun _ => AggregationReaderBench.compare setup name decoded announcement
   return ⟨decoded.statement announcement, proof⟩
 
@@ -264,7 +265,7 @@ theorem profileSelection_eq {Result : Type} (label : String) (ι : K →+* E) {n
     (family : Compiled.Indexed.Family S) (A : Coins → Compiled.Indexed.Proof family)
     (predict : Commit.Digest → Op (List K) Commit.Digest) (c : Coins) (label : String)
     (finish : StandardBcs.ExtractedMessages (Com := Commit.Digest) (Compiled.coin (family.params (A c).1)) (A c).2.1 → Result) : Result :=
-  let count := (Compiled.treeShapes (family.params (A c).1).schedule (family.params (A c).1).initialRowWords).length
+  let count := (Compiled.treeShapes (family.params (A c).1).schedule (family.params (A c).1).semanticRowWords).length
   let images := Vector.ofFn fun slot : Fin count =>
     profileCall s!"{label} Merkle image {slot.val}" fun _ =>
       Compiled.Indexed.targetImage family A predict slot.val c
@@ -314,7 +315,7 @@ theorem profileFamily_eq (setup : Setup)
   rfl
 
 /-- Node-labelled extraction and guest-reader traces preserve the shared traversal order. -/
-def profileTree (setup : Setup) (bytecode : ByteArray) (predictor : Commit.Digest → Op (List K) Commit.Digest) :
+def profileTree (setup : Setup) (predictor : Commit.Digest → Op (List K) Commit.Digest) :
     Nat → NodeStatement setup × Proof setup →
       Generic.WitnessTree (NodeStatement setup) (Witness setup) ×
         (List RawSignature × List RawSignature)
@@ -323,16 +324,16 @@ def profileTree (setup : Setup) (bytecode : ByteArray) (predictor : Commit.Diges
     let witness := profileCall (label ++ " extraction") fun _ =>
       profileFamily setup predictor label current
     let data := profileCall (label ++ " guest reader") fun _ =>
-      GuestReader.readWitness setup bytecode witness
+      GuestReader.readWitness setup witness
     (.node witness [], (data.xmss, data.sphincs))
   | depth + 1, current =>
     let label := s!"depth={depth + 1} SET={current.2.announcement.val.layout.executed 2}"
     let witness := profileCall (label ++ " extraction") fun _ =>
       profileFamily setup predictor label current
     let data := profileCall (label ++ " guest reader") fun _ =>
-      GuestReader.readWitness setup bytecode witness
+      GuestReader.readWitness setup witness
     let jobs := (if witness.debt then [] else childPairs data).map fun child =>
-      (child.1, Task.spawn fun _ => profileTree setup bytecode predictor depth child)
+      (child.1, Task.spawn fun _ => profileTree setup predictor depth child)
     let children := jobs.map fun job => (job.1, job.2.get)
     let signatures := children.foldl (fun signatures next =>
       (signatures.1 ++ next.2.2.1, signatures.2 ++ next.2.2.2)) ([], [])
@@ -340,73 +341,70 @@ def profileTree (setup : Setup) (bytecode : ByteArray) (predictor : Commit.Diges
       (data.xmss ++ signatures.1, data.sphincs ++ signatures.2))
 
 /-- Profiling leaves the complete extracted tree and ordered signatures unchanged. -/
-theorem profileTree_eq (setup : Setup) (bytecode : ByteArray)
+theorem profileTree_eq (setup : Setup)
     (predictor : Commit.Digest → Op (List K) Commit.Digest) (depth : Nat)
     (current : NodeStatement setup × Proof setup) :
-    profileTree setup bytecode predictor depth current =
-      targetTreeReadWith setup (GuestReader.readWitness setup bytecode) predictor depth current := by
+    profileTree setup predictor depth current =
+      targetTreeReadWith setup (GuestReader.readWitness setup) predictor depth current := by
   induction depth generalizing current with
   | zero =>
     simp only [profileTree.eq_1, targetTreeReadWith.eq_1, profileFamily_eq, profileCall, profileValue, dbgTrace]
   | succ depth ih =>
     simp only [profileTree.eq_2, targetTreeReadWith.eq_2, profileFamily_eq, profileCall, profileValue, dbgTrace, ih]
 
-/-- The exact concrete application extractor with pure node-level benchmark traces. -/
-def profileExtract (setup : Setup)
-    (predictor : Commit.Digest → Op (List K) Commit.Digest)
-    (parseFallback : Proof setup) {Coins : Type}
-    (A : Coins → Statement setup × Wire.ProofBytes) (depth : Nat) (c : Coins) :=
-  let bytecode := setup.bytecode
-  let result := profileTree setup bytecode predictor depth
-    (rootAdversary setup (Wire.Recursive.parsedAdversary setup parseFallback A) c)
-  (result.1, (⟨(A c).1.xmss, (A c).1.sphincs, result.2.1, result.2.2⟩ : Application.Output))
+/-- The application extractor with pure node-level benchmark traces. -/
+def profileExtract (predictor : Commit.Digest → Commit.Op) {Coins : Type}
+    (A : Coins → Statement Aggregation.setup × Wire.ProofBytes) (depth : Nat) (c : Coins) :
+    Option (Application.Extraction Aggregation.setup) :=
+  (Wire.Recursive.parseRoot Aggregation.setup (A c).1 (A c).2).map fun proof =>
+    let root := rootNode Aggregation.setup (A c).1 proof
+    let result := profileTree Aggregation.setup predictor depth root
+    ⟨root.1, result.1, ⟨(A c).1.xmss, (A c).1.sphincs, result.2.1, result.2.2⟩⟩
 
-/-- The instrumented benchmark invokes precisely the certified application extraction result. -/
-theorem profileExtract_eq (setup : Setup)
-    (predictor : Commit.Digest → Op (List K) Commit.Digest)
-    (fallback : NodeStatement setup × Proof setup) (parseFallback : Proof setup) {Coins : Type}
-    (A : Coins → Statement setup × Wire.ProofBytes) (depth : Nat) (c : Coins) :
-    profileExtract setup predictor parseFallback A depth c =
-      Application.extractGuestTargetsWithTree setup predictor fallback parseFallback A depth c := by
-  rw [Application.extractGuestTargetsWithTree_code]
-  simp only [profileExtract, profileTree_eq, Application.extractGuestTargetsWithTreePrepared]
+/-- The instrumented benchmark returns precisely `Application.extract`. -/
+theorem profileExtract_eq (predictor : Commit.Digest → Commit.Op) {Coins : Type}
+    (A : Coins → Statement Aggregation.setup × Wire.ProofBytes) (depth : Nat) (c : Coins) :
+    profileExtract predictor A depth c = Application.extract predictor A depth c := by
+  rw [Application.extract_code]
+  simp only [profileExtract, profileTree_eq, Application.extractPrepared]
 
 /-- Full recursive extraction, exact child transports and a directly supported depth-one frontier. -/
-def recursive (setup : Setup) (bytecode : ByteArray)
-    (verify : ByteArray → ByteArray → Wire.ProofBytes → Bool) (left right parent : Node setup) : IO Unit := do
+def recursive (bytecode : ByteArray) (verify : ByteArray → ByteArray → Wire.ProofBytes → Bool)
+    (left right parent : Node Aggregation.setup) : IO Unit := do
+  let setup := Aggregation.setup
   let dict ← timed "honest X (all three Lean-retained trees)" fun _ => do
     let dict ← addNode setup left {}
     let dict ← addNode setup right dict
     let dict ← addNode setup parent dict
     IO.println s!"honest dictionary: {dict.size} distinct nodes"
     return dict
-  let some parsed := Wire.parseAnnounced setup.program setup.choices parent.retained.bytes |
+  let some typed := Wire.Recursive.parseRoot setup parent.statement parent.retained.bytes |
     throw (IO.userError "root parse")
-  let params := parsed.announcement.params setup.choices parent.statement.publicInput
-  let typed : Proof setup := ⟨parsed.announcement, ⟨
-    (Wire.compiled (Wire.setupData params) bytecode parent.statement.publicInput parsed.body).2, 0⟩⟩
-  let _root ← timed "native root adversary" fun _ => pure
-    (rootAdversary setup (fun _ : PUnit => (parent.statement, typed)) PUnit.unit)
+  let _root ← timed "native root node" fun _ => pure (rootNode setup parent.statement typed)
   timed "root native checks and fast verifier" fun _ => do
     check "root native checks" (Wire.Recursive.nativeCheck setup parent.statement)
     check "root fast verifier" (verify
       (Wire.publicInputBytes parent.statement.publicInput) bytecode parent.retained.bytes)
-  let (tree, output) ← timed "Application.extract depth 1" fun _ => pure
-    (profileExtract setup (predict dict) typed
-      (fun _ : PUnit => (parent.statement, parent.retained.bytes)) 1 PUnit.unit)
+  let some extraction ← timed "Application.extract depth 1" fun _ => pure
+      (profileExtract (predict dict) (fun _ : PUnit => (parent.statement, parent.retained.bytes)) 1
+        PUnit.unit) |
+    throw (IO.userError "aggregation: root extraction")
+  let output := extraction.output
   timed "extracted tree and closed frontier" fun _ => do
-    let .node witness subtrees := tree
-    let decoded ← IO.ofExcept (GuestReader.decodeWitness setup bytecode witness)
+    let .node witness subtrees := extraction.tree
+    let decoded ← IO.ofExcept (GuestReader.decodeWitness setup witness)
     AggregationReaderBench.compare setup "parent" decoded parent.statement.announcement
     check "extracted child count" (subtrees.length == 2)
     for ((child, bytes), actual) in (decoded.data.children.zip decoded.childBytes).zip [left, right] do
-      check "child equals actual Lean statement" (child.statement.preimage == actual.statement.preimage)
+      check "child equals actual Lean statement"
+        (child.statement.published.preimage == actual.statement.published.preimage)
       check "child equals actual Lean proof bytes" (bytes == actual.retained.bytes)
     for ((statement, subtree), (name, actual)) in subtrees.zip [("left", left), ("right", right)] do
       let .node leaf children := subtree
-      let decoded ← IO.ofExcept (GuestReader.decodeWitness setup bytecode leaf)
+      let decoded ← IO.ofExcept (GuestReader.decodeWitness setup leaf)
       AggregationReaderBench.compare setup name decoded actual.statement.announcement
-      check "leaf statement equals actual child" (statement.public.preimage == actual.statement.preimage)
+      check "leaf statement equals actual child"
+        (statement.public.published.preimage == actual.statement.published.preimage)
       check "leaf frontier has no guest children" (decoded.data.children.isEmpty && children.isEmpty)
       check "closed XMSS frontier" (statement.public.xmss.all fun claim =>
         decoded.data.xmss.any (fun signature => signature.claim == claim))
@@ -431,9 +429,9 @@ def recursive (setup : Setup) (bytecode : ByteArray)
 def run : IO Unit := do
   let root := "tests/fixtures/aggregation"
   let bytecode ← compressed s!"{root}/bytecode.bin.gz"
-  let setup ← timed "guest decode" fun _ => AggregationReaderBench.setup bytecode
-  check "fixed-point kbc=19" (setup.program.logSize == 19)
+  let setup := Aggregation.setup
   let loaded := Commit.LoadedProgram.load setup.program
+  check "fixture bytecode is the pinned program" (loaded.bytes == bytecode)
   let image : { bytes : ByteArray // bytes = Commit.programBytes setup.program } :=
     ⟨loaded.bytes, loaded.bytes_eq⟩
   let verify := Wire.productionVerifier loaded
@@ -444,7 +442,7 @@ def run : IO Unit := do
     (left.statement.announcement ≠ right.statement.announcement ∧
       parent.statement.announcement ≠ left.statement.announcement ∧
       parent.statement.announcement ≠ right.statement.announcement))
-  recursive setup bytecode verify left right parent
+  recursive bytecode verify left right parent
   IO.println "All three Lean-generated nodes verified and recursively extracted at depth 1."
 
 end LeanVmSecurity.AggregationBench

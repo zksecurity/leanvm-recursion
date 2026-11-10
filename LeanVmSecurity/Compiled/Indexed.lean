@@ -113,7 +113,7 @@ decreasing_by exact Position.parent_rank_lt 0 (fun _ => false) _ _ _ _hp
 /-- The finite commitment positions of the announcement selected on these coins. -/
 noncomputable def positions {S Coins : Type} (family : Family S) (A : Coins → Proof family)
     (c : Coins) : Finset (ℕ × MixedMerkleTree.Knowledge.Position) :=
-  (merklePositions (family.params (A c).1).schedule (family.params (A c).1).initialRowWords).image
+  (merklePositions (family.params (A c).1).schedule (family.params (A c).1).semanticRowWords).image
     (fun position => (position.1.val, position.2))
 
 /-- Extracted masks reveal exactly the paths whose uniform node predictions hash to the selected root. -/
@@ -160,12 +160,12 @@ theorem position_mem {S Coins : Type} (family : Family S) (A : Coins → Proof f
   have lengths := congrArg List.length shapes
   simp only [List.length_map] at lengths
   have shapeBound : slot < (treeShapes (family.params (A c).1).schedule
-      (family.params (A c).1).initialRowWords).length := lengths ▸ bound
+      (family.params (A c).1).semanticRowWords).length := lengths ▸ bound
   have shape := congrArg (fun xs : List (ℕ × ℕ × ℕ) => xs[slot]?.getD (0, 0, 0)) shapes
   simp only [List.getElem?_map, List.getElem?_eq_getElem bound,
     List.getElem?_eq_getElem shapeBound, Option.map_some, Option.getD_some] at shape
   have height : (treeAt family A slot c).height =
-      ((treeShapes (family.params (A c).1).schedule (family.params (A c).1).initialRowWords)[slot]).1 := by
+      ((treeShapes (family.params (A c).1).schedule (family.params (A c).1).semanticRowWords)[slot]).1 := by
     simpa only [treeAt, List.getElem?_eq_getElem bound, Option.getD_some] using congrArg Prod.fst shape
   apply Finset.mem_image.mpr
   refine ⟨(⟨slot, shapeBound⟩, v), ?_, rfl⟩

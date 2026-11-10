@@ -102,7 +102,7 @@ def run : IO Unit := do
   let memoryLog := (Commit.readWord layout 0).toNat
   let input := GuestReader.imageInput image
   let decoded ← AggregationReaderBench.timed "original reader" fun _ => IO.ofExcept
-    (GuestReader.decodeImage setup bytecode memoryLog (2 ^ 32) input image)
+    (GuestReader.decodeImage setup memoryLog (2 ^ 32) input image)
   AggregationReaderBench.check "empty SPHINCS region in accepted baseline" decoded.sphincs.isEmpty
   AggregationReaderBench.check "nonempty XMSS region in accepted baseline" (!decoded.xmss.isEmpty)
   AggregationReaderBench.check "empty child regions in accepted baseline" decoded.data.children.isEmpty
@@ -120,7 +120,7 @@ def run : IO Unit := do
     let (memory, executed) ← IO.ofExcept
       (GuestReader.events setup.program memoryLog (2 ^ 32) input changed)
     let result ← IO.ofExcept
-      ((GuestReader.decodeMemory setup bytecode input memory).run' (GuestReader.channels executed))
+      ((GuestReader.decodeMemory setup input memory).run' (GuestReader.channels executed))
     AggregationReaderBench.check "decoded published claims unchanged"
       (result.xmss == decoded.xmss && result.sphincs == decoded.sphincs)
     AggregationReaderBench.check "decoded signatures unchanged"

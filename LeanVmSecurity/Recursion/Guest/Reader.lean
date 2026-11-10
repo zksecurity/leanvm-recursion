@@ -35,7 +35,7 @@ structure Decoded (setup : Setup) where
 
 /-- Reattach the separately announced production parameters to the decoded public payload. -/
 def Decoded.statement {setup : Setup} (decoded : Decoded setup) (announcement : Compiled.Announcement) : Statement setup :=
-  ⟨announcement, decoded.xmss, decoded.sphincs, decoded.da, decoded.carried⟩
+  ⟨announcement, decoded.data.statement.iv, decoded.xmss, decoded.sphincs, decoded.da, decoded.carried⟩
 
 /-- Read the exact-width point and value allocation, source lines 4547 and 4572–4574. -/
 def readClaimAt (setup : Setup) (memory : Memory) (base : E) : Except String (Claim setup) := do
@@ -75,14 +75,15 @@ def batchPath (setup : Setup) (inputs : List (Batch.Input setup)) (messages : Ar
   let draw := Transcript.squeeze (Batch.initialState inputs)
   ⟨draw.1, roundPath setup.variables messages 0 star draw.2⟩
 
-/-- The empty path only totalizes rejected memory; `LayoutCorrect` requires successful decoding. -/
+/-- The empty path only totalizes rejected memory. -/
 def emptyRounds : (n : Nat) → (Batch.rounds n).tree.ExecutionPath
   | 0 => ⟨(0 : E), PUnit.unit⟩
   | n + 1 => ⟨((0 : E), (0 : E)), (0 : E), emptyRounds n⟩
 
-/-- Explicit rejection value for the total interface; never accepted by its layout contract. -/
+/-- Explicit rejection value for the total interface. -/
 def rejectedData (setup : Setup) : GuestData setup :=
-  ⟨[], [], [], ⟨[], []⟩, ⟨[], []⟩, ⟨(0 : E), emptyRounds setup.variables⟩, none⟩
+  ⟨⟨Vector.replicate 32 0, [], [], Vector.replicate 32 0, ⟨fun _ => 0, 0⟩⟩,
+    [], [], [], ⟨[], []⟩, ⟨[], []⟩, ⟨(0 : E), emptyRounds setup.variables⟩, none⟩
 
 /-- Decode a selected digest without claiming to invert an inherited DA hash. -/
 def publication (digest : Commit.Digest) : DaPublication :=
@@ -93,9 +94,11 @@ def coverageMark (memory : Memory) (base : E) (slot mark : Nat) : Except String 
   unless (← memory.cellAt base slot) == ofK (gpow mark) do throw "coverage mark differs from occurrence"
 
 /-- Decode all records after replay, with bounded pointers, counts, slot assignments and public binding. -/
-def decodeMemory (setup : Setup) (bytecode : ByteArray) (input : PublicInput) (memory : Memory) : Decode (Decoded setup) := do
+def decodeMemory (setup : Setup) (input : PublicInput) (memory : Memory) : Decode (Decoded setup) := do
   unless setup.variables == GuestLayout.bytecodeVariables do throw "pinned bytecode variable count"
   unless setup.program.logSize == GuestLayout.bytecodeLog do throw "pinned bytecode log"
+  let seed ← pop "fs_seed" GuestLayout.digestCells
+  let iv ← cellsDigest seed 0
   let counts ← pop "meta" GuestLayout.metaCells
   let nx ← memory.count counts[0]! GuestLayout.maxClaims
   let dx ← memory.count counts[1]! GuestLayout.maxClaims
@@ -168,14 +171,10 @@ def decodeMemory (setup : Setup) (bytecode : ByteArray) (input : PublicInput) (m
     let publicWords ← memory.cellsAt piBase (GuestLayout.digestCells * i) GuestLayout.digestCells
     let childInput : PublicInput := ⟨fun j => if h : j.val < 2 then publicWords[0]!.limb ⟨j.val, by omega⟩
       else publicWords[1]!.limb ⟨j.val - 2, by have := j.isLt; omega⟩⟩
-    let (announcement, bytes) ← childTransport setup bytecode childInput
-    let statement : Statement setup := ⟨announcement.val, childXmss, childSphincs, publication da, carried⟩
+    let (proof, bytes) ← childTransport setup iv childInput fresh.value
+    let statement : Statement setup :=
+      ⟨proof.announcement.val, iv, childXmss, childSphincs, publication da, carried⟩
     unless statement.publicInput == childInput do throw "child statement/public-input hash"
-    let some body := Wire.parse (Wire.setupData (announcement.params setup.choices childInput)) bytes |
-      throw "reconstructed child transport parse"
-    let proof : Proof setup := ⟨announcement, ⟨
-      (Wire.compiled (Wire.setupData (announcement.params setup.choices childInput)) bytecode childInput body).2,
-      fresh.value⟩⟩
     children := children ++ [⟨statement, proof, fresh⟩]
     transports := transports ++ [bytes]
   unless written == nx + dx + ns + ds do throw "coverage write count"
@@ -203,52 +202,37 @@ def decodeMemory (setup : Setup) (bytecode : ByteArray) (input : PublicInput) (m
       let parsed := Batch.result setup.variables [] (Batch.target inputs path.1) path.2
       unless parsed.2.1 == parsed.2.2 * Batch.weight inputs path.1 parsed.1 do throw "batching terminal relation"
       pure path
-  let data : GuestData setup := ⟨children, rawX, rawS, ⟨extrasX, slotsX⟩, ⟨extrasS, slotsS⟩, path, direct⟩
-  let decoded : Decoded setup := ⟨data, xmss, sphincs, da, carried, transports⟩
-  let seed ← pop "fs_seed" GuestLayout.digestCells
-  let iv := Transcript.programIV bytecode
-  unless iv.toList == GuestLayout.programIVBytes do throw "pinned program IV"
-  unless (← cellsDigest seed 0) == iv do throw "copied program IV"
+  let data : GuestData setup := ⟨⟨iv, xmss, sphincs, daDigest da, carried⟩, children, rawX, rawS,
+    ⟨extrasX, slotsX⟩, ⟨extrasS, slotsS⟩, path, direct⟩
   let header := seed.toList ++ Commit.digestScalars (claimListDigest xmss) ++
     Commit.digestScalars (claimListDigest sphincs) ++ Commit.digestScalars (daDigest da)
   let headerBytes ← header.foldlM (fun bytes cell => do return bytes ++ (← cellBytes cell)) ByteArray.empty
   let preimage := headerBytes ++ Commit.leafBytes (Commit.extensionLeaf carried.paddedWords)
   unless Wire.statementInput ⟨(Commit.hash preimage).toArray⟩ == input do throw "root statement/public-input hash"
-  return decoded
+  return ⟨data, xmss, sphincs, da, carried, transports⟩
 
 /-- Decode an execution memory image plus its public input, with no fixture artifacts. -/
-def decodeImage (setup : Setup) (bytecode : ByteArray) (memoryLog fuel : Nat)
+def decodeImage (setup : Setup) (memoryLog fuel : Nat)
     (input : PublicInput) (image : ByteArray) : Except String (Decoded setup) := do
   let (memory, executed) ← events setup.program memoryLog fuel input image
-  (decodeMemory setup bytecode input memory).run' (channels executed)
+  (decodeMemory setup input memory).run' (channels executed)
 
 /-- Read the public boundary directly from the first two extracted cells. -/
 def imageInput (image : ByteArray) : PublicInput :=
   ⟨fun i => wordLane (Commit.readWord image (if i.val < 2 then 8 * i.val else GuestLayout.cellBytes + GuestLayout.limbBytes * (i.val - 2)))⟩
 
 /-- Decode an interpreted stack, with source-replay fuel bounded by its executed row count. -/
-def decodeStack (setup : Setup) (bytecode : ByteArray) (stack : Stack setup.program) : Except String (Decoded setup) :=
+def decodeStack (setup : Setup) (stack : Stack setup.program) : Except String (Decoded setup) :=
   let image := stackImage stack
-  decodeImage setup bytecode (Arithmetization.imageOf stack.execution.data).1
+  decodeImage setup (Arithmetization.imageOf stack.execution.data).1
     (stack.execution.occurrences.length + 1) (imageInput image) image
 
-/-- Exact layout contract: the pinned reader succeeds, including all pointer, integer, canonical
-cell, signature-index, coverage-mark, child-transport, public-hash and batching checks above.
-`GuestCorrect` additionally supplies `GuestChecks`' semantic verification and coverage guarantees.
-This proposition is an explicit unproved hypothesis, not an axiom or an executable assumption. -/
-def layoutCorrect (setup : Setup) (bytecode : ByteArray) (stack : Stack setup.program) : Prop :=
-  setup.program.logSize = GuestLayout.bytecodeLog ∧
-    (Transcript.programIV bytecode).toList = GuestLayout.programIVBytes ∧
-    ∃ decoded, decodeStack setup bytecode stack = .ok decoded
-
-/-- Computable pinned-guest interface; its captured bytecode image is shared across node reads. -/
+/-- Computable pinned-guest interface. -/
 def interface (setup : Setup) : GuestInterface setup :=
-  let bytecode := setup.bytecode
-  { read := fun stack => match decodeStack setup bytecode stack with
+  { read := fun stack => match decodeStack setup stack with
       | .ok decoded => decoded.data
       | .error _ => rejectedData setup
     DaChecked := fun stack claim => ∃ decoded,
-      decodeStack setup bytecode stack = .ok decoded ∧ decoded.data.directDa = some claim
-    LayoutCorrect := layoutCorrect setup bytecode }
+      decodeStack setup stack = .ok decoded ∧ decoded.data.directDa = some claim }
 
 end LeanVmSecurity.Recursion.GuestReader

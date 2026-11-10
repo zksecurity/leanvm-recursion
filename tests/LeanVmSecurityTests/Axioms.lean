@@ -20,7 +20,18 @@ private meta def guestNativeAxioms : List String :=
 
 /-- Exact library declarations allowed to depend on the concrete guest certificates. -/
 private meta def guestNativeDeclarations : List String :=
-  ["LeanVmSecurity.Recursion.Translation.Dsl.Pinned.diagnostics_checked",
+  ["LeanVmSecurity.Application.AppGood",
+   "LeanVmSecurity.Application.extract",
+   "LeanVmSecurity.Application.extract.eq_1",
+   "LeanVmSecurity.Application.extractPrepared",
+   "LeanVmSecurity.Application.extractPrepared.eq_1",
+   "LeanVmSecurity.Application.extract_code",
+   "LeanVmSecurity.Application.knowledgeSoundness",
+   "LeanVmSecurity.Recursion.Aggregation.program_wellFormed",
+   "LeanVmSecurity.Recursion.Aggregation.setup",
+   "LeanVmSecurity.Recursion.knowledgeSoundness",
+   "LeanVmSecurity.Wire.Recursive.knowledgeSoundness",
+   "LeanVmSecurity.Recursion.Translation.Dsl.Pinned.diagnostics_checked",
    "_private.LeanVmSecurity.Recursion.Guest.Translation.Dsl.Pinned.0.LeanVmSecurity.Recursion.Translation.Dsl.Pinned.diagnostics_checked._native.native_decide.ax_1_1",
    "LeanVmSecurity.Recursion.Translation.Pinned.parsed_checked",
    "LeanVmSecurity.Recursion.Translation.Pinned.program",

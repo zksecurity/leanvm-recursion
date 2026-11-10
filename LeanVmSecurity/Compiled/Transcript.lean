@@ -83,13 +83,19 @@ def publicInputDigest (input : Semantics.PublicInput) : Commit.Digest :=
 def initialState (bytecode : ByteArray) (input : Semantics.PublicInput) : Transcript.State :=
   Transcript.seed bytecode (publicInputDigest input)
 
-/-- The concrete deterministic challenge table on every compiled challenge-erased key. -/
-def challengeTable {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
-    (params : Compose.Parameters prog input M p) (bytecode : ByteArray) :
+/-- The deterministic challenge table replayed from a given initial duplex state. -/
+def challengeTableFrom {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
+    (params : Compose.Parameters prog input M p) (initial : Transcript.State) :
     Table PUnit PUnit (fun _ => StandardBcs.compiledCoin Commit.Digest (coin params)) := fun key =>
   let observer := (presentation params).observer
   WireObserver.decode _ observer key.2
-    (Transcript.replay (initialState bytecode input) (WireObserver.encode (fun _ => observer) key).2)
+    (Transcript.replay initial (WireObserver.encode (fun _ => observer) key).2)
+
+/-- The concrete deterministic challenge table on every compiled challenge-erased key. -/
+def challengeTable {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
+    (params : Compose.Parameters prog input M p) (bytecode : ByteArray) :
+    Table PUnit PUnit (fun _ => StandardBcs.compiledCoin Commit.Digest (coin params)) :=
+  challengeTableFrom params (initialState bytecode input)
 
 /-- Check every setup announcement and grinding move at its actual prefix state. A grinding
 squeeze advances the transcript without contributing a verifier challenge rank. -/

@@ -59,8 +59,8 @@ where
 /-- The guest interface accepts two children with independently indexed transcript bodies. -/
 def heterogeneousChildren (setup : Recursion.Setup)
     (first second : Compiled.CheckedAnnouncement setup.program)
-    (firstBody : Recursion.Node.Proof (setup.node first))
-    (secondBody : Recursion.Node.Proof (setup.node second))
+    (firstBody : Recursion.Node.OccurrenceProof (setup.node first))
+    (secondBody : Recursion.Node.OccurrenceProof (setup.node second))
     (firstStatement secondStatement : Recursion.Statement setup)
     (firstEmitted secondEmitted : Recursion.Claim setup) : List (Recursion.Child setup) :=
   [⟨{ firstStatement with announcement := first.val }, ⟨first, firstBody⟩, firstEmitted⟩,

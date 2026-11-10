@@ -287,14 +287,27 @@ theorem deferredOuter_eq (setup : NodeSetup) (input : PublicInput) (value : E)
   simp only [tableOutput]
   rfl
 
-/-- Every compiled public and authenticated opening check, using the substituted outer endpoint. -/
+/-- The duplex state seeded by the statement's own IV and public input. -/
+def initialState (setup : NodeSetup) (statement : Statement setup) : Transcript.State :=
+  Transcript.seedDigests statement.iv (Compiled.publicInputDigest statement.publicInput)
+
+/-- At the deployment's IV, the statement's seed is the compiled verifier's seed. -/
+theorem initialState_pinned (setup : NodeSetup) (statement : Statement setup)
+    (pinned : statement.iv = Transcript.programIV setup.bytecode) :
+    initialState setup statement = Compiled.initialState setup.bytecode statement.publicInput := by
+  rw [initialState, pinned]
+  rfl
+
+/-- Every compiled public and authenticated opening check, using the substituted outer endpoint
+and the transcript seeded by the statement's IV. -/
 def deferredChecks (setup : NodeSetup) (statement : Statement setup) (proof : Proof setup) : Prop :=
   let parts := Compose.executionParts setup.base (openedPath setup proof)
   let out := deferredOuter setup proof.bytecodeValue parts.1
   let params := setup.params statement.publicInput
   CorrelationIntractable.Consistent
     (StandardBcs.compiledCoin Commit.Digest (Compiled.coin setup.base))
-    (StateRestoration.Table.fibre (Compiled.challengeTable params setup.bytecode) PUnit.unit)
+    (StateRestoration.Table.fibre
+      (Compiled.challengeTableFrom params (initialState setup statement)) PUnit.unit)
     proof.body.1 ∧
   Compose.publicAccepted params.stack out.1.1.1.2 out.1.2 ∧
   Whir.accepts (algebraMap K E) params.schedule (Whir.mapMasked ofK (openedPath setup proof).1)
@@ -302,8 +315,7 @@ def deferredChecks (setup : NodeSetup) (statement : Statement setup) (proof : Pr
   proof.body.2.map Compiled.OpeningBatch.queries = Compiled.whirQueries params.schedule parts.2 ∧
   proof.body.2.length = (Compiled.trees setup.base proof.compiled).length ∧
   (∀ tree ∈ Compiled.trees setup.base proof.compiled, tree.accepts) ∧
-  (Compiled.presentation setup.base).grindingChecks proof.body.1
-    (Compiled.initialState setup.bytecode statement.publicInput)
+  (Compiled.presentation setup.base).grindingChecks proof.body.1 (initialState setup statement)
 
 /-- Deferred verification decides only finite transcript, field, and authentication checks. -/
 def deferredChecksDecidable (setup : NodeSetup) (statement : Statement setup) (proof : Proof setup) :
@@ -315,16 +327,18 @@ def deferredChecksDecidable (setup : NodeSetup) (statement : Statement setup) (p
     Wire.publicDecidable setup.program params.layout out.1.1.1.2 out.1.2
   letI : Decidable (CorrelationIntractable.Consistent
       (StandardBcs.compiledCoin Commit.Digest (Compiled.coin setup.base))
-      (StateRestoration.Table.fibre (Compiled.challengeTable params setup.bytecode) PUnit.unit)
+      (StateRestoration.Table.fibre
+        (Compiled.challengeTableFrom params (initialState setup statement)) PUnit.unit)
       proof.body.1) :=
     Wire.consistentDecidable (Compiled.presentation setup.base)
-      (StateRestoration.Table.fibre (Compiled.challengeTable params setup.bytecode) PUnit.unit)
+      (StateRestoration.Table.fibre
+        (Compiled.challengeTableFrom params (initialState setup statement)) PUnit.unit)
       proof.body.1
   letI : Decidable ((Compiled.presentation setup.base).grindingChecks proof.body.1
-      (Compiled.initialState setup.bytecode statement.publicInput)) :=
+      (initialState setup statement)) :=
     decidable_of_iff (Wire.grindingCheck (Compiled.presentation setup.base)
       (Wire.readers (Wire.setupData setup.base)) proof.body.1
-      (Compiled.initialState setup.bytecode statement.publicInput) = true)
+      (initialState setup statement) = true)
       (Wire.grindingCheck_iff _ _ _ _)
   unfold deferredChecks
   dsimp only
@@ -369,13 +383,16 @@ theorem emittedPoint_exists (setup : NodeSetup) (statement : Statement setup) (p
 
 /-- With an honest emitted value, deferred checks are exactly full compiled verification. -/
 theorem deferredChecks_iff (setup : NodeSetup) (statement : Statement setup) (proof : Proof setup)
+    (pinned : statement.iv = Transcript.programIV setup.bytecode)
     (truth : ∀ point, emittedPoint setup proof.body = some point →
       setup.bytecodeMle point = proof.bytecodeValue) :
     deferredChecks setup statement proof ↔
       Compiled.verify (setup.params statement.publicInput) setup.bytecode proof.compiled := by
   have outer := deferredOuter_eq setup statement.publicInput proof.bytecodeValue
     (Compose.executionParts setup.base (openedPath setup proof)).1 truth
-  unfold deferredChecks Compiled.verify StandardBcs.verify Compiled.accept
+  unfold deferredChecks
+  rw [initialState_pinned setup statement pinned]
+  unfold Compiled.verify StandardBcs.verify Compiled.accept
     Compiled.openingAccept Compose.Accepts
   change (_ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _ ∧ _) ↔ (_ ∧ (_ ∧ _ ∧ _ ∧ _) ∧ _ ∧ _)
   erw [outer]
@@ -387,7 +404,8 @@ theorem deferredChecks_iff (setup : NodeSetup) (statement : Statement setup) (pr
 
 /-- For a hinted proof, full compiled acceptance is deferred acceptance plus truth of that hint.
 An arbitrary auxiliary hint cannot be ignored on the right side of this equivalence. -/
-theorem verifyDeferred_iff (setup : NodeSetup) (statement : Statement setup) (proof : Proof setup) :
+theorem verifyDeferred_iff (setup : NodeSetup) (statement : Statement setup) (proof : Proof setup)
+    (pinned : statement.iv = Transcript.programIV setup.bytecode) :
     (Compiled.verify (setup.params statement.publicInput) setup.bytecode proof.compiled ∧
       ∃ claim, emittedClaim setup proof = some claim ∧ claim.True) ↔
     ∃ claim, verifyDeferred setup statement proof = some claim ∧ claim.True := by
@@ -401,7 +419,7 @@ theorem verifyDeferred_iff (setup : NodeSetup) (statement : Statement setup) (pr
       simp only [emittedClaim, hp, Option.map_some, Option.some.injEq] at eq
       cases eq
       exact truth
-    have checked := (deferredChecks_iff setup statement proof pointTruth).mpr accepted
+    have checked := (deferredChecks_iff setup statement proof pinned pointTruth).mpr accepted
     exact ⟨claim, by simp only [verifyDeferred, ite_eq_left checked]; exact emitted, truth⟩
   · rintro ⟨claim, checked, truth⟩
     have checks : deferredChecks setup statement proof := by
@@ -417,11 +435,12 @@ theorem verifyDeferred_iff (setup : NodeSetup) (statement : Statement setup) (pr
       simp only [emittedClaim, hp, Option.map_some, Option.some.injEq] at eq
       cases eq
       exact truth
-    exact ⟨(deferredChecks_iff setup statement proof pointTruth).mp checks, claim, emitted, truth⟩
+    exact ⟨(deferredChecks_iff setup statement proof pinned pointTruth).mp checks, claim, emitted, truth⟩
 
 
 /-- Every full compiled proof admits the honest bytecode hint; the hint is not part of its wire body. -/
 theorem verify_iff_exists_hint (setup : NodeSetup) (statement : Statement setup)
+    (pinned : statement.iv = Transcript.programIV setup.bytecode)
     (body : Compiled.ProofBody setup.base) :
     Compiled.verify (setup.params statement.publicInput) setup.bytecode ⟨PUnit.unit, body⟩ ↔
       ∃ value claim, verifyDeferred setup statement ⟨body, value⟩ = some claim ∧ claim.True := by
@@ -434,12 +453,12 @@ theorem verify_iff_exists_hint (setup : NodeSetup) (statement : Statement setup)
     have truth : ∀ point, emittedPoint setup body = some point → setup.bytecodeMle point = value := by
       intro point hp
       simp only [value, hp]
-    have checked := (deferredChecks_iff setup statement ⟨body, value⟩ truth).mpr accepted
+    have checked := (deferredChecks_iff setup statement ⟨body, value⟩ pinned truth).mpr accepted
     obtain ⟨point, hp⟩ := emittedPoint_exists setup statement ⟨body, value⟩ checked
     refine ⟨value, ⟨point, value⟩, ?_, truth point hp⟩
     simp only [verifyDeferred, ite_eq_left checked, emittedClaim, hp, Option.map_some]
   · rintro ⟨value, claim, checked, truth⟩
-    exact ((verifyDeferred_iff setup statement ⟨body, value⟩).mpr ⟨claim, checked, truth⟩).1
+    exact ((verifyDeferred_iff setup statement ⟨body, value⟩ pinned).mpr ⟨claim, checked, truth⟩).1
 
 
 /-- Native verification supplies the actual evaluation at the root's emitted point. The proof
@@ -496,22 +515,24 @@ def emittedClaim (setup : Setup) (proof : Proof setup) : Option (Claim setup) :=
 def deferredChecks (setup : Setup) (statement : Statement setup) (proof : Proof setup) : Prop :=
   statement.announcement = proof.announcement.val ∧ Node.deferredChecks proof.node statement proof.local
 
-/-- Check the child's own announcement and run its own deferred verifier. -/
+/-- Check the child's own announcement and run its own deferred verifier at its own IV. -/
 def verifyDeferred (setup : Setup) (statement : Statement setup) (proof : Proof setup) : Option (Claim setup) :=
   if statement.announcement = proof.announcement.val then
     Node.verifyDeferred proof.node statement proof.local
   else none
 
-/-- Full verification with the correct announcement is deferred verification with a true hint. -/
-theorem verifyDeferred_iff (setup : Setup) (statement : Statement setup) (proof : Proof setup) :
+/-- At the deployment's IV, full verification with the correct announcement is deferred
+verification with a true hint. -/
+theorem verifyDeferred_iff (setup : Setup) (statement : Statement setup) (proof : Proof setup)
+    (pinned : statement.iv = Transcript.programIV setup.bytecode) :
     (statement.announcement = proof.announcement.val ∧
       Compiled.verify (proof.node.params statement.publicInput) setup.bytecode proof.compiled ∧
       ∃ claim, emittedClaim setup proof = some claim ∧ claim.True) ↔
     ∃ claim, verifyDeferred setup statement proof = some claim ∧ claim.True := by
   constructor
   · rintro ⟨same, verified, claim, emitted, truth⟩
-    obtain ⟨result, checked, resultTrue⟩ := (Node.verifyDeferred_iff proof.node statement proof.local).mp
-      ⟨verified, claim, emitted, truth⟩
+    obtain ⟨result, checked, resultTrue⟩ :=
+      (Node.verifyDeferred_iff proof.node statement proof.local pinned).mp ⟨verified, claim, emitted, truth⟩
     refine ⟨result, ?_, resultTrue⟩
     unfold verifyDeferred
     rw [ite_eq_left same]
@@ -521,7 +542,7 @@ theorem verifyDeferred_iff (setup : Setup) (statement : Statement setup) (proof 
       by_contra different
       simp only [verifyDeferred, different, ↓reduceIte] at checked
       cases checked
-    have deferred := (Node.verifyDeferred_iff proof.node statement proof.local).mpr
+    have deferred := (Node.verifyDeferred_iff proof.node statement proof.local pinned).mpr
       ⟨claim, by simpa only [verifyDeferred, same, ↓reduceIte] using checked, truth⟩
     exact ⟨same, deferred⟩
 
@@ -534,6 +555,7 @@ def nativeProof (setup : Setup) (proof : Proof setup) : Proof setup :=
 /-- Root acceptance binds the statement's announcement to this proof's production configuration. -/
 def rootAccepted (setup : Setup) (statement : Statement setup) (proof : Proof setup) : Prop :=
   statement.announcement = proof.announcement.val ∧
-    Compiled.verify (proof.node.params statement.publicInput) setup.bytecode proof.compiled ∧ statement.carried.True
+    Compiled.verify (proof.node.params statement.publicInput) setup.bytecode proof.compiled ∧
+      statement.carried.True ∧ statement.iv = Transcript.programIV setup.bytecode
 
 end LeanVmSecurity.Recursion
