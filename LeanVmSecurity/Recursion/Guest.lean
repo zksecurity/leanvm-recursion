@@ -5,6 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import LeanVmSecurity.Recursion.Batch
+public import LeanVmSecurity.Recursion.ChildProof
 public import LeanVmSecurity.Signatures.Verify
 
 /-! A single explicit guest-correctness hypothesis. Decoding is a fixed total function of the
@@ -35,8 +36,8 @@ structure RawSignature where
 structure Child (setup : Setup) where
   /-- The child's complete published statement. -/
   statement : Statement setup
-  /-- Its deferred proof and auxiliary bytecode value. -/
-  proof : Proof setup
+  /-- Its proof as consumed: transcript, every query occurrence and the auxiliary bytecode value. -/
+  proof : OccurrenceProof setup
   /-- The evaluation claim returned by checking that proof. -/
   emitted : Claim setup
 
@@ -109,7 +110,8 @@ without asserting deferred-claim truth. -/
 def GuestChecks {setup : Setup} (guest : GuestInterface setup) (stack : Stack setup.program) : Prop :=
   let data := guest.read stack
   (∀ child ∈ data.children, child.statement.iv = data.statement.iv ∧
-      verifyDeferred setup child.statement child.proof = some child.emitted) ∧
+      child.proof.Authenticated ∧ (child.proof.Represented →
+        verifyDeferred setup child.statement child.proof.pruned = some child.emitted)) ∧
     (∀ signature ∈ data.xmss, guest.XmssValid signature.claim signature.bytes) ∧
     (∀ signature ∈ data.sphincs, guest.SphincsValid signature.claim signature.bytes) ∧
     data.xmssCoverage.Valid data.statement.xmss data.xmssSupport ∧
@@ -157,7 +159,7 @@ def Witness.interpret {setup : Setup} (witness : Witness setup) : Stack setup.pr
 
 /-- The guest's actual child records projected to ArkLib's statement/proof interface. -/
 def childPairs {setup : Setup} (data : GuestData setup) : List (NodeStatement setup × Proof setup) :=
-  data.children.map fun child => (⟨child.statement, child.emitted⟩, child.proof)
+  data.children.map fun child => (⟨child.statement, child.emitted⟩, child.proof.pruned)
 
 /-- One-level extraction relation, with false emitted claims represented by explicit debt leaves.
 At a live node the same physical stack is valid, decodes the node's statement and passes the

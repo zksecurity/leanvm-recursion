@@ -38,8 +38,7 @@ def lazyAdvice : IO Unit := do
     if i == 2 || i == 3 then .ok 0 else .error "unused path half read"⟩
   let data : Channels := ({} : Channels).insert "merkle_leaf_rows" [testSpan #[ofK 1]]
     |>.insert "merkle_children" [path]
-  let occurrences ← IO.ofExcept ((occurrenceBatch 1 1 [0] caps).run' data)
-  let _ ← IO.ofExcept (prunedBatch 1 1 1 occurrences)
+  let _ ← IO.ofExcept ((occurrenceBatch 1 1 [0] caps).run' data)
   check "empty subregion never reads backing storage"
     ((Span.mk 0 (fun _ => .error "empty region read")).cells 0 0 == .ok #[])
 
@@ -62,7 +61,8 @@ def fullLeafRecoveryGap : IO Unit := do
   let occurrences ← IO.ofExcept ((occurrenceBatch 2 64 [0, 0, 0, 0] caps).run' advice)
   check "retain full nonzero leaf prefixes" (occurrences.paths.map (·.leaf) == List.replicate 4 full)
   check "coherent full occurrence acceptance" (occurrences.accepts 2 64 root)
-  check "nonzero prefix prevents compressed recovery" (prunedBatch 2 46 64 occurrences).toOption.isNone
+  check "full-width pruning keeps the authenticated root"
+    (Commit.accepts 2 64 64 occurrences.queries (Commit.prune 2 occurrences.paths) root)
   let paddedLeaf := Commit.hashLeaf restored
   let paddedParent := Commit.compress paddedLeaf leaf
   let paddedRoot := Commit.compress paddedParent parent
@@ -105,7 +105,8 @@ def rejectedEncodings : IO Unit := do
       ((occurrenceBatch 1 1 [0, 0] (testSpan (Array.replicate 8 0))).run' contradictory)
     check "decoded occurrences preserve disagreeing rows"
       (occurrences.paths.map (·.leaf) == [[1], [2]])
-    check "compressed recovery rejects disagreeing rows" (prunedBatch 1 1 1 occurrences).toOption.isNone
+    check "pruning keeps the first row at a position"
+      ((Commit.prune 1 occurrences.paths).leafData == [[1]])
     let table ← IO.ofExcept sites
     check "all compiler witness sites" (table.toList.foldl (fun total entry => total + entry.2.length) 0 == 43332)
   else throw (IO.userError "machine index size")

@@ -110,14 +110,17 @@ def extractedData (setup : Setup) (guest : GuestInterface setup) {Coins : Type}
     (X : ExtractorMap Coins (List K) Commit.Digest) (c : Coins) : GuestData setup :=
   guest.read ((A c).2.node.base.stack.interpret (compositeExtractor setup A X c))
 
-/-- The collision candidate between the step's typed statement and the one its stack decodes. -/
-def bindingCollision (setup : Setup) (guest : GuestInterface setup) {Coins : Type}
+/-- The first Keccak collision binding the step's typed statement to the one its stack decodes,
+or among the query occurrences of its decoded children. -/
+def nodeCollision (setup : Setup) (guest : GuestInterface setup) {Coins : Type}
     (A : Coins → NodeStatement setup × Proof setup)
     (X : ExtractorMap Coins (List K) Commit.Digest) (c : Coins) : ByteArray × ByteArray :=
-  (A c).1.public.published.collision (extractedData setup guest A X c).statement
+  let data := extractedData setup guest A X c
+  Commit.findCollision ((A c).1.public.published.collision data.statement ::
+    data.children.map fun child => child.proof.collision)
 
 /-- The one-level budget separates node extraction, authenticated algebraic CI, query CI and
-statement binding. -/
+a node collision. -/
 noncomputable def oneLevelError (setup : Setup) (guest : GuestInterface setup) {Coins : Type} [SampleableType Coins]
     (A : Coins → NodeStatement setup × Proof setup)
     (X : ExtractorMap Coins (List K) Commit.Digest) : ℝ≥0∞ :=
@@ -125,7 +128,7 @@ noncomputable def oneLevelError (setup : Setup) (guest : GuestInterface setup) {
     Compiled.Indexed.witnessError (compiledFamily setup) setup.bytecode (compiledAdversary setup A) X +
     Compiled.Indexed.queryError (compiledFamily setup) setup.bytecode (compiledAdversary setup A) X +
     Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[
-      Commit.KeccakCollision (bindingCollision setup guest A X c).1 (bindingCollision setup guest A X c).2]
+      Commit.KeccakCollision (nodeCollision setup guest A X c).1 (nodeCollision setup guest A X c).2]
 
 /-- Pack the dependent extracted stack with its announcement and its explicit emitted debt. -/
 def extractWitness (setup : Setup) {Coins : Type}
@@ -151,14 +154,14 @@ theorem stack_guestChecks (setup : Setup) (guest : GuestInterface setup)
       ((Compose.inputState_iff ((setup.node announcement).params input) _).mp known))
   exact correct input _ result.trace correctResult.valid correctResult.represents
 
-/-- A failed deferred step without a binding collision exposes failure of its compiled stack
+/-- A failed deferred step without a node collision exposes failure of its compiled stack
 extraction on the same coins. -/
 theorem oneLevel_failure (setup : Setup) (guest : GuestInterface setup)
     (correct : GuestCorrect guest) {Coins : Type}
     (A : Coins → NodeStatement setup × Proof setup)
     (X : ExtractorMap Coins (List K) Commit.Digest) (c : Coins)
-    (bound : ¬ Commit.KeccakCollision (bindingCollision setup guest A X c).1
-      (bindingCollision setup guest A X c).2)
+    (bound : ¬ Commit.KeccakCollision (nodeCollision setup guest A X c).1
+      (nodeCollision setup guest A X c).2)
     (bad : (argument setup guest).verify (A c).1 (A c).2 ∧
       ¬ (argument setup guest).Relation (A c).1 (extractWitness setup A X c)) :
     Compiled.Indexed.verify (compiledFamily setup) setup.bytecode (compiledAdversary setup A c) ∧
@@ -174,8 +177,14 @@ theorem oneLevel_failure (setup : Setup) (guest : GuestInterface setup)
     intro known
     obtain ⟨input, checks⟩ := stack_guestChecks setup guest correct (A c).1.public.publicInput
       (A c).2.announcement _ known
+    have free := fun pair (member : pair ∈ (A c).1.public.published.collision
+        (extractedData setup guest A X c).statement ::
+          (extractedData setup guest A X c).children.map fun child => child.proof.collision)
+        (found : Commit.KeccakCollision pair.1 pair.2) =>
+      bound ((Commit.findCollision_iff _).mpr ⟨pair, member, found⟩)
     have decoded : (extractedData setup guest A X c).statement = (A c).1.public.published :=
-      ((PublishedStatement.eq_or_collision _ _ input.symm).resolve_right bound).symm
+      ((PublishedStatement.eq_or_collision _ _ input.symm).resolve_right
+        (free _ List.mem_cons_self)).symm
     apply failed
     have debt : (extractWitness setup A X c).debt = false := by
       simp only [extractWitness, truth, not_true_eq_false, decide_false]
@@ -187,8 +196,10 @@ theorem oneLevel_failure (setup : Setup) (guest : GuestInterface setup)
       rw [debt]
       simp only [Bool.false_eq_true, ↓reduceIte, childPairs, List.forall_mem_map]
       intro child member
-      obtain ⟨iv, verified⟩ := checks.1 child member
-      exact ⟨iv.trans ((congrArg PublishedStatement.iv decoded).trans pinned), verified⟩
+      obtain ⟨iv, authenticated, verified⟩ := checks.1 child member
+      refine ⟨iv.trans ((congrArg PublishedStatement.iv decoded).trans pinned), verified ?_⟩
+      exact (child.proof.represented_or_collision authenticated).resolve_right
+        (free _ (List.mem_cons_of_mem _ (List.mem_map.mpr ⟨child, member, rfl⟩)))
   · exfalso
     apply failed
     have debt : (extractWitness setup A X c).debt = true := by
@@ -215,11 +226,11 @@ theorem oneLevelSoundness (setup : Setup) (guest : GuestInterface setup)
   refine (prEvent_mono ($ᵗ Coins : ProbComp Coins) _
     (fun c => (Compiled.Indexed.verify (compiledFamily setup) setup.bytecode (compiledAdversary setup A c) ∧
       ¬ (inputState setup (compiledStatement setup (A c))).holds (compositeExtractor setup A X c)) ∨
-      Commit.KeccakCollision (bindingCollision setup guest A X c).1
-        (bindingCollision setup guest A X c).2) ?_).trans ?_
+      Commit.KeccakCollision (nodeCollision setup guest A X c).1
+        (nodeCollision setup guest A X c).2) ?_).trans ?_
   · intro c bad
-    by_cases collision : Commit.KeccakCollision (bindingCollision setup guest A X c).1
-        (bindingCollision setup guest A X c).2
+    by_cases collision : Commit.KeccakCollision (nodeCollision setup guest A X c).1
+        (nodeCollision setup guest A X c).2
     · exact Or.inr collision
     · exact Or.inl (oneLevel_failure setup guest correct A X c collision bad)
   · exact (prEvent_or_le _ _ _).trans
@@ -351,11 +362,11 @@ theorem full_relation (setup : Setup) (guest : GuestInterface setup)
     apply List.mem_flatMap.mpr
     exact ⟨⟨child.statement, child.emitted⟩, List.mem_map.mpr ⟨child, childMember, rfl⟩,
       List.mem_cons_of_mem _ List.mem_cons_self⟩
-  have member : (⟨child.statement, child.emitted⟩, child.proof) ∈
+  have member : (⟨child.statement, child.emitted⟩, child.proof.pruned) ∈
       (argument setup guest).children witness := by
     simpa only [argument, debt, Bool.false_eq_true, ↓reduceIte, childPairs] using
       (List.mem_map.mpr ⟨child, childMember, rfl⟩ :
-        (⟨child.statement, child.emitted⟩, child.proof) ∈ childPairs (guest.read witness.interpret))
+        (⟨child.statement, child.emitted⟩, child.proof.pruned) ∈ childPairs (guest.read witness.interpret))
   exact ⟨(known.2 _ member).1, (known.2 _ member).2, inputs _ freshMember, inputs _ carriedMember⟩
 
 
@@ -616,7 +627,7 @@ theorem support_covered (setup : Setup) (guest : GuestInterface setup)
     exact Or.inl ⟨signature, signatureMember, same, same ▸ rawValid signature signatureMember⟩
   · obtain ⟨child, childMember, claimMember⟩ := List.mem_flatMap.mp child
     obtain ⟨subtree, subtreeMember, same, _⟩ := paired_member paired
-      (⟨⟨child.statement, child.emitted⟩, child.proof⟩)
+      (⟨⟨child.statement, child.emitted⟩, child.proof.pruned⟩)
       (List.mem_map.mpr ⟨child, childMember, rfl⟩)
     have publishedMember : claim ∈ published subtree.1.public := same ▸ claimMember
     exact Or.inr ⟨subtree, subtreeMember, publishedMember,
@@ -695,7 +706,7 @@ structure TreeNode (setup : Setup) where
   queries : NodeQueries
   /-- The batching transcript decoded from this step's extracted stack. -/
   batch : Batch.Transcript setup
-  /-- The collision candidate binding this step's typed statement to its decoded one. -/
+  /-- The step's statement-binding and child-occurrence collision candidate. -/
   collision : ByteArray × ByteArray
 
 /-- A single adversary outputs every extracted step's cryptographic game data on shared coins. -/
@@ -713,7 +724,7 @@ def nodeData (setup : Setup) (guest : GuestInterface setup) {Coins : Type}
         let B := Compiled.Indexed.nodeAdversary (compiledFamily setup)
           (compiledAdversary setup A) X position.1 position.2
         (B c, X B c)),
-    batchAdversary setup guest A X c, bindingCollision setup guest A X c⟩
+    batchAdversary setup guest A X c, nodeCollision setup guest A X c⟩
 
 /-- A revealed preimage at some extracted step escapes its assigned Merkle node prediction. -/
 def nodeFailTree (setup : Setup) {Coins : Type} (B : TreeAdversary setup Coins) (c : Coins) : Prop :=
@@ -800,8 +811,8 @@ theorem oneLevel_failure_events (setup : Setup) (guest : GuestInterface setup)
     Commit.KeccakCollision (nodeData setup guest A X c).collision.1
       (nodeData setup guest A X c).collision.2 := by
   classical
-  by_cases collision : Commit.KeccakCollision (bindingCollision setup guest A X c).1
-      (bindingCollision setup guest A X c).2
+  by_cases collision : Commit.KeccakCollision (nodeCollision setup guest A X c).1
+      (nodeCollision setup guest A X c).2
   · exact Or.inr (Or.inr (Or.inr collision))
   have failed := oneLevel_failure setup guest correct A X c collision bad
   rcases Compiled.Indexed.failure_witness_events (compiledFamily setup) setup.bytecode
@@ -813,7 +824,7 @@ theorem oneLevel_failure_events (setup : Setup) (guest : GuestInterface setup)
     exact Or.inr (Or.inr (Or.inl ⟨rank, Finset.mem_range.mpr bounded, escape⟩))
 
 /-- One recorded step fails through node extraction, authenticated algebraic CI, query CI,
-batching, or a binding collision. -/
+batching, or a node collision. -/
 def TreeNode.Bad (setup : Setup) (node : TreeNode setup) : Prop :=
   (∃ query ∈ node.queries,
     ∃ q ∈ query.1.2, Commit.answer q = query.1.1 ∧ q ≠ query.2) ∨

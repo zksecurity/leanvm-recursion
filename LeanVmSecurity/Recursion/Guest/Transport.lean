@@ -106,35 +106,6 @@ def occurrenceBatch (height leafWords : Nat) (queries : List Nat) (caps : Span) 
     paths := ⟨query, row, siblings.reverse⟩ :: paths
   return ⟨paths.reverse⟩
 
-/-- Recover a compressed transport only when full occurrences admit its zero padding and sharing. -/
-def prunedBatch (height rowWords leafWords : Nat) (batch : OccurrenceBatch) : Except String Wire.Batch := do
-  let mut rows : Std.HashMap Nat (List K) := {}
-  let mut nodes : Std.HashMap (Nat × Nat) Commit.Digest := {}
-  for path in batch.paths do
-    unless (path.leaf.take (leafWords - rowWords)).all (· == 0) do throw "nonzero omitted Merkle prefix"
-    let row := path.leaf.drop (leafWords - rowWords)
-    if let some prior := rows[path.index]? then
-      unless prior == row do throw "inconsistent duplicate Merkle row"
-    rows := rows.insert path.index row
-    for (sibling, level) in path.siblings.zipIdx do
-      let key := (level, (path.index / 2 ^ level) ^^^ 1)
-      if let some prior := nodes[key]? then
-        unless prior == sibling do throw "inconsistent shared Merkle sibling"
-      nodes := nodes.insert key sibling
-  let positions := Commit.positions batch.queries
-  let rowData ← positions.mapM fun index => do
-    let some row := rows[index]? | throw "missing queried Merkle row"
-    bounded row
-  let mut active := positions
-  let mut siblings := []
-  for level in [:height] do
-    for index in active do
-      unless active.contains (index ^^^ 1) do
-        let some sibling := nodes[(level, index ^^^ 1)]? | throw "missing pruned Merkle sibling"
-        siblings := sibling :: siblings
-    active := (active.map (· / 2)).eraseDups
-  return ⟨← bounded rowData, ← bounded siblings.reverse⟩
-
 /-- The announcement is integer-valued advice, rather than exponent-encoded metadata. -/
 def streamAnnouncement (stream : Array E) : Except String Compiled.Announcement := do
   unless 8 ≤ stream.size do throw "missing child announcement"
@@ -143,12 +114,12 @@ def streamAnnouncement (stream : Array E) : Except String Compiled.Announcement 
   let nat := fun i => (laneWord (stream[i]!.limb 0)).toNat
   return ⟨⟨fun i => nat (i.val + 1), nat 0⟩, nat 7⟩
 
-/-- Reconstruct the consumed scalar prefix and every canonically pruned Merkle batch.
-The scalar parser fixes the prefix length; transcript replay fixes all query positions. Expanded
-rows and bottom-up ordered path pairs plus the shared caps fix all transport bytes (guest
-lines 3343, 1465, 1359 and 1316; aggregation.rs lines 1261–1303). -/
+/-- Reconstruct the consumed scalar prefix and every query occurrence, and the canonical transport
+bytes of their pruned batches. The scalar parser fixes the prefix length; transcript replay fixes
+all query positions. Expanded rows and bottom-up ordered path pairs plus the shared caps fix all
+occurrences (guest lines 3343, 1465, 1359 and 1316; aggregation.rs lines 1261–1303). -/
 def childTransport (setup : Setup) (iv : Commit.Digest) (input : PublicInput)
-    (hint : E) : Decode (Proof setup × ByteArray) := do
+    (hint : E) : Decode (OccurrenceProof setup × ByteArray) := do
   let stream ← popRegion "stream" GuestLayout.streamCells
   let announcement ← streamAnnouncement (← stream.cells 0 8)
   if valid : announcement.Valid setup.program then
@@ -172,23 +143,18 @@ def childTransport (setup : Setup) (iv : Commit.Digest) (input : PublicInput)
       let mut batches := []
       for (shape, positions) in shapes.zip queries do
         let width := GuestLayout.orderedDigestCells * 2 ^ capDepth positions.length shape.1
-        let occurrences ← occurrenceBatch shape.1 shape.2.2 positions (caps.slice capOffset width)
-        let batch ← prunedBatch shape.1 shape.2.1 shape.2.2 occurrences
-        batches := batch :: batches
+        batches := (← occurrenceBatch shape.1 shape.2.2 positions (caps.slice capOffset width)) :: batches
         capOffset := capOffset + width
       unless capOffset == caps.size && flags.size * GuestLayout.orderedDigestCells == capOffset do throw "unused shared cap cells"
-      let orderedBatches := batches.reverse
-      let openings := (orderedBatches.zip queries).map fun (batch, query) =>
-        (⟨query, batch.pruned⟩ : Compiled.OpeningBatch)
-      let semantic : Proof setup := ⟨checked, ⟨⟨path, openings⟩, hint⟩⟩
-      let wireBatches ← orderedBatches.zipIdx.mapM fun (batch, index) => do
-        if index = 0 then
-          let rows ← batch.rows.val.mapM fun row => bounded
-            (row.val.drop (2 ^ params.schedule.lanes - params.initialRowWords))
-          return (⟨← bounded rows, batch.siblings⟩ : Wire.Batch)
-        else pure batch
-      let proof : Wire.ProofBody wire := ⟨messages, fits, ← bounded wireBatches⟩
-      return (semantic, Wire.serialize proof)
+      let proof : OccurrenceProof setup := ⟨checked, ⟨path, batches.reverse, hint⟩⟩
+      let wireBatches ← proof.pruned.body.2.zipIdx.mapM fun (opening, index) => do
+        let rows := if index = 0 then
+            opening.batch.leafData.map (·.drop (2 ^ params.schedule.lanes - params.initialRowWords))
+          else opening.batch.leafData
+        let rows ← rows.mapM fun row => bounded row
+        return (⟨← bounded rows, ← bounded opening.batch.siblingHashes⟩ : Wire.Batch)
+      let transport : Wire.ProofBody wire := ⟨messages, fits, ← bounded wireBatches⟩
+      return (proof, Wire.serialize transport)
     else throw "child scalar stream exceeds transport bound"
   else throw "invalid child announcement"
 

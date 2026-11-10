@@ -579,37 +579,36 @@ theorem missing_filter_cons (i : ℕ) (rest : List ℕ)
     omega
   simp only [List.contains_cons, beq_eq_false_iff_ne.mpr ne, Bool.false_or]
 
-/-- Honest hints reconstruct precisely the distinct honest parents in one level. -/
-theorem expandLevel_honest (leaves : ℕ → List K) (level fuel : ℕ) (active : List ℕ)
-    (hints : List Digest) (sorted : active.Pairwise (· < ·)) (length : active.length ≤ fuel) :
-    ∃ siblings, expandLevel fuel (active.map fun i ↦ (i, node leaves level i))
-      (((active.filter fun i ↦ !active.contains (i ^^^ 1)).map
-        fun i ↦ node leaves level (i ^^^ 1)) ++ hints) =
-      some ((((active.map (· / 2)).eraseDups).map fun i ↦ (i, node leaves (level + 1) i)),
-        siblings, hints) := by
+/-- Hints of the missing siblings reconstruct one level of any node values whose active nodes
+pair up to their parents, and every active node is paired with its sibling value. -/
+theorem expandLevel_eq (value next : ℕ → Digest) (fuel : ℕ) (active : List ℕ)
+    (hints : List Digest) (sorted : active.Pairwise (· < ·)) (length : active.length ≤ fuel)
+    (parent : ∀ i ∈ active, MixedMerkleTree.pairUp compress i (value i) (value (i ^^^ 1)) = next (i / 2)) :
+    expandLevel fuel (active.map fun i ↦ (i, value i))
+      (((active.filter fun i ↦ !active.contains (i ^^^ 1)).map fun i ↦ value (i ^^^ 1)) ++ hints) =
+      some ((((active.map (· / 2)).eraseDups).map fun i ↦ (i, next i)),
+        active.map (fun i ↦ (i, value (i ^^^ 1))), hints) := by
   induction fuel generalizing active hints with
   | zero =>
       have empty : active = [] := List.length_eq_zero_iff.mp (Nat.eq_zero_of_le_zero length)
       subst active
-      exact ⟨[], rfl⟩
+      rfl
   | succ fuel ih =>
       cases active with
-      | nil => exact ⟨[], rfl⟩
+      | nil => rfl
       | cons i rest =>
           cases rest with
           | nil =>
               have missing : [i].contains (i ^^^ 1) = false := by
                 simp only [List.contains_cons, List.contains_nil, Bool.or_false,
                   beq_eq_false_iff_ne.mpr (xor_one_facts i).1]
-              refine ⟨[(i, node leaves level (i ^^^ 1))], ?_⟩
               simp only [List.map_cons, List.map_nil, List.filter_cons, missing, Bool.not_false, ↓reduceIte,
                 List.filter_nil, List.cons_append, List.nil_append, expandLevel,
                 List.head?_cons, List.tail_cons]
               simp only [eraseDups_fresh _ [] (List.not_mem_nil), List.eraseDups_nil,
                 List.map_cons, List.map_nil]
-              change some ([(i / 2, MixedMerkleTree.pairUp compress i (node leaves level i)
-                  (node leaves level (i ^^^ 1)))], _, _) = some _
-              rw [pairUp_node]
+              change some ([(i / 2, MixedMerkleTree.pairUp compress i (value i) (value (i ^^^ 1)))], _, _) = some _
+              rw [parent i List.mem_cons_self]
           | cons j tail =>
               have hij := List.rel_of_pairwise_cons sorted List.mem_cons_self
               have tailAbove : ∀ k ∈ tail, j < k :=
@@ -637,23 +636,23 @@ theorem expandLevel_honest (leaves : ℕ → List K) (level fuel : ℕ) (active 
                     have := (xor_one_facts k).2
                     omega
                   simp only [List.contains_cons, beq_eq_false_iff_ne.mpr ne, Bool.false_or]
-                obtain ⟨ss, rec⟩ := ih tail hints sorted.of_cons.of_cons (by simp only [List.length_cons] at length; omega)
+                have recursive := ih tail hints sorted.of_cons.of_cons
+                  (by simp only [List.length_cons] at length; omega)
+                  (fun k hk ↦ parent k (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hk)))
                 have parentEq : j / 2 = i / 2 := by omega
                 have fresh : i / 2 ∉ tail.map (· / 2) := by
                   rintro mem
                   obtain ⟨k, hk, eq⟩ := List.mem_map.mp mem
                   have := above k hk
                   omega
-                refine ⟨(i, node leaves level j) :: (j, node leaves level i) :: ss, ?_⟩
                 rw [filter]
                 simp only [List.map_cons]
-                rw [expandLevel, ite_eq_left paired, rec]
+                rw [expandLevel, ite_eq_left paired, recursive]
                 rw [parentEq, eraseDups_repeat, eraseDups_fresh _ _ fresh]
-                have value : compress (node leaves level i) (node leaves level j) =
-                    node leaves (level + 1) (i / 2) := by
-                  rw [← eqi, ← pairUp_node]
+                have pairValue : compress (value i) (value j) = next (i / 2) := by
+                  rw [← eqi, ← parent i List.mem_cons_self]
                   simp only [MixedMerkleTree.pairUp, paired.1, ↓reduceIte]
-                simp only [List.map_cons, value]
+                simp only [List.map_cons, pairValue, eqi, eqj]
                 rfl
               · have above : ∀ k ∈ j :: tail, i / 2 < k / 2 := by
                   intro k hk
@@ -674,38 +673,40 @@ theorem expandLevel_honest (leaves : ℕ → List K) (level fuel : ℕ) (active 
                   rw [List.filter_cons]
                   simp only [missing, Bool.not_false, ↓reduceIte]
                   rw [missing_filter_cons i (j :: tail) above]
-                obtain ⟨ss, rec⟩ := ih (j :: tail) hints sorted.of_cons (by simp only [List.length_cons] at length ⊢; omega)
+                have recursive := ih (j :: tail) hints sorted.of_cons
+                  (by simp only [List.length_cons] at length ⊢; omega)
+                  (fun k hk ↦ parent k (List.mem_cons_of_mem _ hk))
                 have fresh : i / 2 ∉ (j :: tail).map (· / 2) := by
                   rintro mem
                   obtain ⟨k, hk, eq⟩ := List.mem_map.mp mem
                   have := above k hk
                   omega
-                simp only [List.map_cons] at rec fresh
-                refine ⟨(i, node leaves level (i ^^^ 1)) :: ss, ?_⟩
+                simp only [List.map_cons] at recursive fresh
                 rw [filter]
                 simp only [List.map_cons, List.cons_append]
                 rw [expandLevel, ite_eq_right paired]
                 simp only [List.head?_cons, List.tail_cons]
                 change (expandLevel fuel _ _).bind _ = _
-                rw [rec, eraseDups_fresh _ _ fresh]
+                rw [recursive, eraseDups_fresh _ _ fresh]
                 simp only [List.map_cons]
-                change some ((i / 2, MixedMerkleTree.pairUp compress i (node leaves level i)
-                    (node leaves level (i ^^^ 1))) :: _, _, _) = some _
-                rw [pairUp_node]
+                change some ((i / 2, MixedMerkleTree.pairUp compress i (value i)
+                    (value (i ^^^ 1))) :: _, _, _) = some _
+                rw [parent i List.mem_cons_self]
 
-/-- Siblings omitted by one pruning level, in ascending active-node order. -/
-def pruneLevels (height : ℕ) (leaves : ℕ → List K) : ℕ → List ℕ → List Digest
+/-- Siblings omitted by each remaining pruning level of the node values, in ascending active-node
+order. -/
+def pruneLevels (height : ℕ) (value : ℕ → ℕ → Digest) : ℕ → List ℕ → List Digest
   | 0, _ => []
   | remaining + 1, active =>
       let level := height - (remaining + 1)
       ((active.filter fun i ↦ !active.contains (i ^^^ 1)).map
-        fun i ↦ node leaves level (i ^^^ 1)) ++
-      pruneLevels height leaves remaining ((active.map (· / 2)).eraseDups)
+        fun i ↦ value level (i ^^^ 1)) ++
+      pruneLevels height value remaining ((active.map (· / 2)).eraseDups)
 
 /-- Honest pruned batch for wire-order rows, including shared siblings and omitted zero prefixes. -/
 def honestBatch (height leafWords : ℕ) (rows : ℕ → List K) (queries : List ℕ) : Pruned :=
   ⟨(positions queries).map rows,
-    pruneLevels height (fun i ↦ restoreLeaf leafWords (rows i)) height (positions queries)⟩
+    pruneLevels height (node fun i ↦ restoreLeaf leafWords (rows i)) height (positions queries)⟩
 
 /-- An option traversal succeeds when it succeeds on every input member. -/
 theorem mapM_exists {α β : Type} (f : α → Option β) (xs : List α)
@@ -717,20 +718,38 @@ theorem mapM_exists {α β : Type} (f : α → Option β) (xs : List α)
       obtain ⟨ys, hs⟩ := ih (fun z hz ↦ total z (List.mem_cons_of_mem _ hz))
       exact ⟨y :: ys, by simp [List.mapM_cons, hy, hs]⟩
 
-/-- Honest pruning supplies exactly the hints consumed while reconstructing to the root. -/
-theorem expandLevels_honest (height : ℕ) (leaves : ℕ → List K)
+/-- An option traversal returns the pointwise results when every step succeeds with them. -/
+theorem mapM_eq_some_map {α β : Type} (f : α → Option β) (g : α → β) (xs : List α)
+    (total : ∀ x ∈ xs, f x = some (g x)) : xs.mapM f = some (xs.map g) := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih =>
+      simp only [List.mapM_cons, total x List.mem_cons_self,
+        ih (fun z hz ↦ total z (List.mem_cons_of_mem _ hz)), List.map_cons]
+      rfl
+
+/-- Pruned hints of node values that pair up at every active node reconstruct all remaining
+levels: one root value, and every path extended by the values of its siblings. -/
+theorem expandLevels_eq (height : ℕ) (value : ℕ → ℕ → Digest) (Active : ℕ → ℕ → Prop)
+    (closed : ∀ m i, Active m i → Active (m + 1) (i / 2))
+    (parent : ∀ m i, m < height → Active m i →
+      MixedMerkleTree.pairUp compress i (value m i) (value m (i ^^^ 1)) = value (m + 1) (i / 2))
     (remaining level : ℕ) (active : List ℕ) (paths : List Path)
     (depth : level + remaining = height) (nonempty : active ≠ [])
-    (range : ∀ i ∈ active, i < 2 ^ remaining)
-    (frontier : Frontier height level (active.map fun i ↦ (i, node leaves level i)) paths) :
-    ∃ finalNodes finalPaths,
-      expandLevels remaining level (active.map fun i ↦ (i, node leaves level i)) paths
-          (pruneLevels height leaves remaining active) = some (finalNodes, finalPaths, []) ∧
-        finalNodes ≠ [] ∧ (∀ e ∈ finalNodes, e.2 = root height leaves) ∧
-          finalPaths.map Path.index = paths.map Path.index := by
+    (range : ∀ i ∈ active, i < 2 ^ remaining) (activeAll : ∀ i ∈ active, Active level i)
+    (frontier : Frontier height level (active.map fun i ↦ (i, value level i)) paths) :
+    ∃ finalNodes,
+      expandLevels remaining level (active.map fun i ↦ (i, value level i)) paths
+          (pruneLevels height value remaining active) =
+        some (finalNodes, paths.map (fun p ↦ { p with
+          siblings := p.siblings ++ (List.range' level remaining).map
+            (fun m ↦ value m ((p.index >>> m) ^^^ 1)) }), []) ∧
+        finalNodes ≠ [] ∧ ∀ e ∈ finalNodes, e.2 = value height 0 := by
   induction remaining generalizing level active paths with
   | zero =>
-      refine ⟨_, paths, rfl, ?_, ?_, rfl⟩
+      refine ⟨active.map fun i ↦ (i, value level i), ?_, ?_, ?_⟩
+      · simp only [expandLevels, pruneLevels, List.range'_zero, List.map_nil, List.append_nil]
+        exact congrArg (fun paths ↦ some (_, paths, [])) (List.map_id'' (fun _ ↦ rfl) paths).symm
       · exact fun empty ↦ nonempty (List.map_eq_nil_iff.mp empty)
       · intro e he
         obtain ⟨i, hi, rfl⟩ := List.mem_map.mp he
@@ -743,18 +762,26 @@ theorem expandLevels_honest (height : ℕ) (leaves : ℕ → List K)
       have sorted : active.Pairwise (· < ·) := by
         simpa only [Frontier, List.pairwise_map] using frontier.1
       let parents := (active.map (· / 2)).eraseDups
-      obtain ⟨siblings, expanded⟩ := expandLevel_honest leaves level _ active
-        (pruneLevels height leaves remaining parents) sorted (Nat.le_refl _)
+      have expanded := expandLevel_eq (value level) (value (level + 1)) _ active
+        (pruneLevels height value remaining parents) sorted (Nat.le_refl _)
+        (fun i hi ↦ parent level i (by omega) (activeAll i hi))
       have sound := expandLevel_sound _ _ _ _ _ _ frontier.1 expanded
-      have total : ∀ p ∈ paths, ∃ q, (do
-          let sibling ← siblings.lookup (p.index >>> level)
-          pure { p with siblings := p.siblings ++ [sibling] }) = some q := by
+      have siblingsSorted : (active.map fun i ↦ (i, value level (i ^^^ 1))).Pairwise
+          (fun a b ↦ a.1 < b.1) := by
+        simpa only [List.pairwise_map] using sorted
+      let extend := fun p : Path ↦ { p with siblings := p.siblings ++ [value level ((p.index >>> level) ^^^ 1)] }
+      have mapped : paths.mapM (fun p ↦ do
+          let sibling ← (active.map fun i ↦ (i, value level (i ^^^ 1))).lookup (p.index >>> level)
+          pure { p with siblings := p.siblings ++ [sibling] }) = some (paths.map extend) := by
+        apply mapM_eq_some_map
         intro p hp
-        obtain ⟨parent, mem, index, sibling, lookup, value⟩ :=
-          sound.children _ (lookup_mem (frontier.2 p hp).2.2)
-        exact ⟨{ p with siblings := p.siblings ++ [sibling] }, by simp [lookup]⟩
-      obtain ⟨updated, mapped⟩ := mapM_exists _ paths total
-      have next := advance_frontier height level _ _ siblings paths updated frontier sound mapped
+        have member : p.index >>> level ∈ active := by
+          obtain ⟨j, hj, eq⟩ := List.mem_map.mp (lookup_mem (frontier.2 p hp).2.2)
+          exact (Prod.mk.inj eq).1 ▸ hj
+        rw [lookup_of_mem siblingsSorted (e := (p.index >>> level, value level ((p.index >>> level) ^^^ 1)))
+          (List.mem_map.mpr ⟨_, member, rfl⟩)]
+        rfl
+      have next := advance_frontier height level _ _ _ paths (paths.map extend) frontier sound mapped
       have parentNonempty : parents ≠ [] := by
         intro empty
         obtain ⟨i, hi⟩ := List.exists_mem_of_ne_nil _ nonempty
@@ -767,9 +794,13 @@ theorem expandLevels_honest (height : ℕ) (leaves : ℕ → List K)
         have bound := range j hj
         rw [Nat.pow_succ] at bound
         omega
-      obtain ⟨finalNodes, finalPaths, rec, ne, values, indices⟩ := ih (level + 1) parents updated
-        (by omega) parentNonempty parentRange next.1
-      refine ⟨finalNodes, finalPaths, ?_, ne, values, indices.trans next.2⟩
+      have parentActive : ∀ i ∈ parents, Active (level + 1) i := by
+        intro i hi
+        obtain ⟨j, hj, rfl⟩ := List.mem_map.mp (List.mem_eraseDups.mp hi)
+        exact closed level j (activeAll j hj)
+      obtain ⟨finalNodes, recursive, ne, values⟩ := ih (level + 1) parents (paths.map extend)
+        (by omega) parentNonempty parentRange parentActive next.1
+      refine ⟨finalNodes, ?_, ne, values⟩
       have lev : height - (remaining + 1) = level := by omega
       rw [expandLevels, pruneLevels, lev]
       change Option.bind (expandLevel _ _ _) _ = _
@@ -777,7 +808,9 @@ theorem expandLevels_honest (height : ℕ) (leaves : ℕ → List K)
       rw [expanded]
       change Option.bind (paths.mapM (m := Option) _) _ = _
       rw [mapped]
-      exact rec
+      refine recursive.trans ?_
+      simp only [List.map_map, Function.comp_def, extend, List.append_assoc,
+        List.range'_succ, List.map_cons, List.singleton_append]
 
 /-- Every nonempty in-range honest query batch verifies against its honest root. -/
 theorem honest_accepts (height rowWords leafWords : ℕ) (rows : ℕ → List K)
@@ -813,9 +846,15 @@ theorem honest_accepts (height rowWords leafWords : ℕ) (rows : ℕ → List K)
     obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hp
     refine ⟨rfl, activeRange i hi, ?_⟩
     exact lookup_of_mem sortedNodes (List.mem_map.mpr ⟨i, hi, rfl⟩)
-  obtain ⟨finalNodes, finalPaths, reconstructed, finalNonempty, values, indices⟩ :=
-    expandLevels_honest height leaves height 0 (positions queries) initial (Nat.zero_add _) activeNonempty
-      activeRange initialFrontier
+  obtain ⟨finalNodes, reconstructed, finalNonempty, values⟩ :=
+    expandLevels_eq height (node leaves) (fun _ _ ↦ True) (fun _ _ _ ↦ trivial)
+      (fun m i _ _ ↦ pairUp_node leaves m i) height 0 (positions queries) initial (Nat.zero_add _)
+      activeNonempty activeRange (fun _ _ ↦ trivial) initialFrontier
+  let finalPaths := initial.map fun p ↦ { p with
+    siblings := p.siblings ++ (List.range' 0 height).map
+      (fun m ↦ node leaves m ((p.index >>> m) ^^^ 1)) }
+  have indices : finalPaths.map Path.index = initial.map Path.index := by
+    simp only [finalPaths, List.map_map, Function.comp_def]
   have total : ∀ i ∈ queries, ∃ p, finalPaths.find? (fun p ↦ p.index == i) = some p := by
     intro i hi
     have member : i ∈ finalPaths.map Path.index := by
