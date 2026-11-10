@@ -147,3 +147,5 @@ from leanEthereum/leanMultisig revision
 Copyright (c) 2026 leanEthereum.
 
 The projected opening Basis and deferred lane contraction under LeanVmSecurity/Prover/PcsBasis*.lean follow leanEthereum/leanMultisig revision 9d8bce818aa7c7e18e67026e522a9b1539d0a57d, crates/pcs/src/stack_open/basis.rs and crates/pcs/src/whir.rs, under Apache License 2.0.
+
+The compiler-exported aggregation program, source AST and functional packing mirrors under LeanVmSecurity/Recursion/Guest/Translation, and tests/fixtures/guest-translation, follow crates/rec_aggregation/guests/lean_ethereum.py and crates/lean_compiler from leanEthereum/leanMultisig revision 9d8bce818aa7c7e18e67026e522a9b1539d0a57d, under Apache License 2.0. Copyright (c) 2026 leanEthereum.

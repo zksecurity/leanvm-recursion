@@ -110,6 +110,16 @@ public import LeanVmSecurity.Prover.Retained
 public import LeanVmSecurity.Recursion.Guest.Reader
 public import LeanVmSecurity.Recursion.TargetExtraction
 public import LeanVmSecurity.Recursion.Guest.Extraction
+public import LeanVmSecurity.Recursion.Guest.Translation.Slice
+public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.Pinned
+public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.Environment
+public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.Expansion
+public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.RuntimeCalls
+
+public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.Flow
+public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.LoopCutpoints
+public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.Anchors
+public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.LoopValidation
 
 public import LeanVmSecurity.Compiled.WitnessSoundness
 public import LeanVmSecurity.Compiled.IndexedWitness
