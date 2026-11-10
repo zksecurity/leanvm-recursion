@@ -29,6 +29,7 @@ public import LeanVmSecurityTests.GuestDsl
 public import LeanVmSecurityTests.GuestCompiler
 public import LeanVmSecurityTests.GuestExponentRange
 public import LeanVmSecurityTests.GuestComputedParameters
+public import LeanVmSecurityTests.GuestInlineContexts
 public import LeanVmSecurityTests.GuestInequality
 public import LeanVmSecurityTests.GuestFrameCheck
 public import LeanVmSecurityTests.GuestAbi
@@ -37,6 +38,8 @@ public import LeanVmSecurityTests.GuestFrames
 public import LeanVmSecurityTests.GuestCalls
 public import LeanVmSecurityTests.GuestAllocation
 public import LeanVmSecurityTests.GuestReaderGuards
+public import LeanVmSecurityTests.GuestPowerSearch
+public import LeanVmSecurityTests.GuestZeroSums
 meta import LeanVmSecurity
 
 /-!

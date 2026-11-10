@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 
-public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.InlineInvocation
+public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.InlineContexts
 
 /-! Finite fallthrough derivations preserve source lexical environments through static branches and unrolls. -/
 
@@ -28,6 +28,10 @@ inductive Certificate where
   /-- Bind every result of a complete inline call to its exact caller-frame alias. -/
   | inlineBind (parameters : List InlineParameterEvidence) (callee : StaticCertificate)
       (targets : List Compiler.FrameBinding) (proofs : List ValueEvidence) (rest : Certificate)
+
+  /-- Evaluate a checked inline call inside the original scalar expression before binding its result. -/
+  | inlineContext (context : ScalarContext) (parameters : List InlineParameterEvidence)
+      (callee : StaticCertificate) (target : Compiler.FrameBinding) (proof : ValueEvidence) (rest : Certificate)
 
 /-- Check a complete fallthrough body against established instruction facts. -/
 def check (ast : Ast) (premises : List Equation) (map : FrameMap) (body : List Stmt) :
@@ -62,6 +66,11 @@ def check (ast : Ast) (premises : List Equation) (map : FrameMap) (body : List S
     guard (map.integer ast (.call name args) = none)
     let terms ← checkInlineInvocation ast premises map name args parameters callee
     let next ← checkInlineResults premises map names terms targets proofs
+    check ast premises next rest certificate
+
+  | .inlineContext context parameters callee target proof certificate => do
+    let stmt :: rest := body | none
+    let next ← checkContextInline ast premises map context parameters callee target proof stmt
     check ast premises next rest certificate
 
 /-- Fallthrough on an appended block factors into both complete blocks without an early return. -/
@@ -148,5 +157,15 @@ theorem check_sound (ast : Ast) (premises : List Equation) (read : K → Option 
         ((map.integer_sound ast (.call name args) env read fp represented).symm.trans noInteger) width bindings
       obtain ⟨final, source, finalMap⟩ := ih next rest middle middleMap tail
       exact ⟨final, .next sourceStep source, finalMap⟩
+
+  | inlineContext context parameters callee target proof certificate ih =>
+    cases body with
+    | nil => cases checked
+    | cons stmt rest =>
+      obtain ⟨next, contextChecked, tailChecked⟩ := Option.bind_eq_some_iff.mp checked
+      obtain ⟨middle, sourceStep, middleMap⟩ := checkContextInline_sound ast premises map context parameters callee
+        target proof stmt next contextChecked read fp env represented valid
+      obtain ⟨final, sourceTail, finalMap⟩ := ih next rest middle middleMap tailChecked
+      exact ⟨final, .next sourceStep sourceTail, finalMap⟩
 
 end LeanVmSecurity.Recursion.Translation.Dsl.Fallthrough

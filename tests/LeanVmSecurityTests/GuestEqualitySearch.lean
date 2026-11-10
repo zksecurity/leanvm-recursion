@@ -49,4 +49,52 @@ def capturedRead (offset : Nat) : Term :=
   | some proof => checkTermEq captures (capturedRead 8) (capturedRead 9) proof
   | none => false
 
+#guard match Derive.equality (addressClosure captures) (capturedRead 8) (capturedRead 9) with
+  | some proof => checkTermEq (addressClosure captures) (capturedRead 8) (capturedRead 9) proof
+  | none => false
+
+/-- Instruction aliases bind two heap reads and the sum stored in the destination. -/
+def sumPremises : List Equation := [
+  ⟨.load (.local (gpow 2)) 1, .local (gpow 4)⟩,
+  ⟨.load (.local (gpow 3)) 1, .local (gpow 5)⟩,
+  ⟨.add (.local (gpow 4)) (.local (gpow 5)), .local (gpow 6)⟩]
+
+/-- The source sum retains its two original heap operands. -/
+def sumSource : Term := .add (.load (.local (gpow 2)) 1) (.load (.local (gpow 3)) 1)
+
+/-- Successful search must prove the requested endpoints, including the final destination alias. -/
+def checkedSum (facts : List Equation) (left right : Term) : Bool :=
+  match Derive.equality facts left right with
+  | none => false
+  | some proof => checkTermEq facts left right proof
+
+#guard checkedSum sumPremises sumSource (.local (gpow 6))
+#guard checkedSum sumPremises (.local (gpow 6)) sumSource
+#guard !(checkedSum sumPremises.tail sumSource (.local (gpow 6)))
+#guard !(checkedSum sumPremises sumSource (.local (gpow 7)))
+
+/-- Compiler scalar aliases preserve their literal unit factor inside a source multiplication. -/
+def scaledPremises : List Equation := sumPremises.take 2 ++
+  [⟨.add (.mul (.local (gpow 4)) (.constant (literal 2))) (.local (gpow 5)), .local (gpow 6)⟩]
+
+/-- The original expression keeps the computed alias and enclosing scalar arithmetic. -/
+def scaledSource : Term := .add
+  (.mul (.mul (.local (gpow 4)) (.constant 1)) (.constant (literal 2))) (.local (gpow 5))
+
+#guard checkedSum scaledPremises scaledSource (.local (gpow 6))
+#guard !(checkedSum scaledPremises scaledSource (.local (gpow 7)))
+
+/-- Capturing an already scaled pointer checks the complete caller expression against its helper copy. -/
+def scaledCapture : List Equation := [
+  ⟨.mul (.load (.local g) (gpow 8)) (.constant (ofK (gpow 4))), .local (gpow 3)⟩,
+  ⟨.mul (.local (gpow 3)) (.local (gpow 2)), .local (gpow 5)⟩,
+  ⟨.load (.local (gpow 5)) 1, .local (gpow 7)⟩]
+
+/-- Source indexing retains the original enclosing pointer, scaling and loop counter. -/
+def scaledCaptureRead : Term := .load
+  (.mul (.mul (.load (.load (.frame 1) g) (gpow 8)) (.constant (ofK (gpow 4)))) (.local (gpow 2))) 1
+
+#guard checkedSum (addressClosure scaledCapture) scaledCaptureRead (.local (gpow 7))
+#guard !(checkedSum (addressClosure scaledCapture.tail) scaledCaptureRead (.local (gpow 7)))
+
 end LeanVmSecurityTests.GuestEqualitySearch

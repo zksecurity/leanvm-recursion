@@ -94,17 +94,26 @@ def location (ast : Ast) (_premises : List Equation) (map : FrameMap) (e : Expr)
   | .genPow e => pure (.address none (← map.integer ast e) none)
   | .index (.var name) index =>
     let binding ← map.lookup name
-    let .stack offset size := binding.location | none
-    let k ← map.integer ast index
-    guard (k < size)
-    pure (.scalar (offset + k))
+    match binding.location with
+    | .stack offset size =>
+      let k ← map.integer ast index
+      guard (k < size)
+      pure (.scalar (offset + k))
+    | _ =>
+      let .scalar term ← map.encode ast e | none
+      pure (.computed term)
   | .slice (.var name) lo hi =>
     let binding ← map.lookup name
-    let .stack offset size := binding.location | none
     let l ← map.integer ast lo
     let h ← map.integer ast hi
-    guard (l ≤ h ∧ h ≤ size)
-    pure (.stack (offset + l) (h - l))
+    match binding.location with
+    | .stack offset size =>
+      guard (l ≤ h ∧ h ≤ size)
+      pure (.stack (offset + l) (h - l))
+    | .anchoredStack path offset size =>
+      guard (l ≤ h ∧ h ≤ size)
+      pure (.anchoredStack path (offset + l) (h - l))
+    | _ => none
   | _ =>
     let .scalar term ← map.encode ast e | none
     pure (.computed term)

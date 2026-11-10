@@ -14,6 +14,19 @@ set_option autoImplicit false
 namespace LeanVmSecurity.Recursion.Translation.Dsl.LoopSynthesis
 open LeanVmSecurity.Field LeanVmSecurity.Semantics
 
+/-- Select an inline source call nested inside scalar addition or multiplication. -/
+def context : Expr → Option (ScalarContext × String × List Expr)
+  | .call name args => if name ∈ ["const", "len", "addr", "f192"] then none else some (.hole, name, args)
+  | .add left right =>
+    match context left with
+    | some (inner, name, args) => some (.addLeft inner, name, args)
+    | none => (context right).map fun (inner, name, args) => (.addRight inner, name, args)
+  | .mul left right =>
+    match context left with
+    | some (inner, name, args) => some (.mulLeft inner, name, args)
+    | none => (context right).map fun (inner, name, args) => (.mulRight inner, name, args)
+  | _ => none
+
 /-- Construct a finite fallthrough certificate while retaining all occurrence destinations. -/
 def body (ast : Ast) (premises : List Equation) : Nat → FrameMap → List Stmt → List Synthesis.Hint →
     Option (Fallthrough.Certificate × FrameMap × List Synthesis.Hint)
@@ -54,6 +67,24 @@ def body (ast : Ast) (premises : List Equation) : Nat → FrameMap → List Stmt
         let (certificate, final, remaining) ← body ast premises fuel map rest remaining
         pure (.inlineCall parameters callee certificate, final, remaining)
     | stmt :: rest =>
+      if let .let_ line _ expression := stmt then
+        if let some (selected, name, args) := context expression then
+          if let .hole := selected then pure () else
+            let f ← ast.function name
+            guard f.inline
+            let parameters ← Synthesis.inlineParameters ast premises map f.params args
+            let formal ← checkInlineParameters ast map premises f.params args parameters
+            let specialized ← map.specialize ast f.params args f.body
+            let (callee, actual, remaining) ← Synthesis.body ast premises fuel formal specialized hints
+            let [.scalar returned] := actual | none
+            let hint :: remaining := remaining | none
+            guard (hint.line = line)
+            let [target] := hint.bindings | none
+            let scalar ← selected.encode ast map returned expression
+            let proof ← Synthesis.binding premises (.scalar scalar) target.location.term
+            let next ← checkContextInline ast premises map selected parameters callee target proof stmt
+            let (certificate, final, remaining) ← body ast premises fuel next rest remaining
+            return (.inlineContext selected parameters callee target proof certificate, final, remaining)
       if let some (name, args, names) := inlineBinding stmt then
         if name ∉ ["const", "len", "addr", "f192"] then
           let f ← ast.function name
