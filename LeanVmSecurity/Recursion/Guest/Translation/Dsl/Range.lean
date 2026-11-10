@@ -55,21 +55,36 @@ def checkReturn (raw : Array Translation.Pinned.RawInstruction) (f : Function) (
   | some (.jump actual 0 1) => actual == condition
   | _ => false
 
-/-- Validate a whole source function against every instruction in its emitted range. -/
-def validate (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) (f : Function)
-    (certificate : Certificate) : Bool :=
+/-- Validate a complete source range from its exact caller-supplied entry environment. -/
+def validateAt (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) (f : Function)
+    (map : FrameMap) (certificate : Certificate) : Bool :=
   let code := linearCode raw f
   let premises := code.filterMap instructionEquation
   f.check f.entry && code.length + 1 == f.size &&
     checkInterval (program raw) f.entry code && checkReturn raw f certificate.condition &&
     (ValueTerm.scalar (.local (gpow certificate.condition))).checkEq premises
       (.scalar (.constant 1)) (.scalar certificate.conditionProof) &&
-    match parameters 2 f.source.params with
+    match checkStaticBody ast premises map f.source.body certificate.source with
     | none => false
-    | some map => match checkStaticBody ast premises map f.source.body certificate.source with
-      | none => false
-      | some actual => checkTransfers premises f.source.returns actual
-        (results (2 + f.argumentCells) f.source.returns) certificate.transfers
+    | some actual => checkTransfers premises f.source.returns actual
+      (results (2 + f.argumentCells) f.source.returns) certificate.transfers
+
+/-- A stand-alone range uses the compiler's exact consecutive runtime parameter cells. -/
+def validate (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) (f : Function)
+    (certificate : Certificate) : Bool :=
+  match parameters 2 f.source.params with
+  | none => false
+  | some map => validateAt ast raw f map certificate
+
+/-- Entry-environment range correctness retains every source value and exact ABI result on the fixed image. -/
+def CorrectAt (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) (f : Function) (map : FrameMap) : Prop :=
+  ∀ {κ : Nat} (image : MemImage κ) (steps : Nat) (fp : K),
+    run (program raw) image steps ⟨gpow f.entry, fp⟩ = some (Regs.final (program raw)) →
+    ∀ env, map.Represents env image.read fp →
+      ∃ actual output, Block ast image.read env f.source.body (.returned actual) ∧
+        valueTuple image.read fp (results (2 + f.argumentCells) f.source.returns) = some output ∧
+        List.Forall₂ (fun shape pair => Transfer image.read shape pair.1 pair.2) f.source.returns (actual.zip output) ∧
+        actual.length = f.source.returns.length ∧ output.length = f.source.returns.length
 
 /-- Complete range correctness retains source outputs, every ABI result and the exact initial frame interpretation. -/
 def Correct (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) (f : Function) : Prop :=
@@ -81,16 +96,16 @@ def Correct (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) (f : Fun
         List.Forall₂ (fun shape pair => Transfer image.read shape pair.1 pair.2) f.source.returns (actual.zip output) ∧
         actual.length = f.source.returns.length ∧ output.length = f.source.returns.length
 
-/-- Accepted range validation proves the complete source body and exact return ABI for every successful continuation. -/
-theorem validate_sound (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) (f : Function)
-    (certificate : Certificate) (checked : validate ast raw f certificate = true) : Correct ast raw f := by
-  simp only [validate, Bool.and_eq_true] at checked
+/-- Accepted entry-environment validation proves the complete source body and return ABI for every successful continuation. -/
+theorem validateAt_sound (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) (f : Function)
+    (map : FrameMap) (certificate : Certificate) (checked : validateAt ast raw f map certificate = true) :
+    CorrectAt ast raw f map := by
+  simp only [validateAt, Bool.and_eq_true] at checked
   have interval := checked.1.1.1.2
   obtain ⟨before, fetched⟩ := checkInterval_sound (program raw) f.entry (linearCode raw f) interval
-  intro κ image steps fp execution map hp env represented
+  intro κ image steps fp execution env represented
   have valid := prefixEquations_sound (program raw) image (linearCode raw f) f.entry steps fp before fetched execution
   have source := checked.2
-  rw [hp] at source
   cases hs : checkStaticBody ast ((linearCode raw f).filterMap instructionEquation) map f.source.body certificate.source with
   | none => simp only [hs] at source; contradiction
   | some actual =>
@@ -101,6 +116,14 @@ theorem validate_sound (ast : Ast) (raw : Array Translation.Pinned.RawInstructio
     have same : xs = values := Option.some.inj (hxs.symm.trans tuple)
     subst xs
     exact ⟨values, ys, body, hys, transfers, widthX, widthY⟩
+
+/-- Accepted stand-alone range validation proves source execution at the exact runtime ABI parameters. -/
+theorem validate_sound (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) (f : Function)
+    (certificate : Certificate) (checked : validate ast raw f certificate = true) : Correct ast raw f := by
+  intro κ image steps fp execution map hp env represented
+  unfold validate at checked
+  rw [hp] at checked
+  exact validateAt_sound ast raw f map certificate checked image steps fp execution env represented
 
 /-- A checked return has exactly the compiler's saved-PC/saved-frame operands. -/
 theorem checkReturn_sound (raw : Array Translation.Pinned.RawInstruction) (f : Function)
@@ -115,17 +138,29 @@ theorem checkReturn_sound (raw : Array Translation.Pinned.RawInstruction) (f : F
   · contradiction
 
 /-- The checked return condition is defined and nonzero in every successful function continuation. -/
-theorem returnCondition_sound (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) (f : Function)
-    (certificate : Certificate) (checked : validate ast raw f certificate = true)
+theorem returnConditionAt_sound (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) (f : Function)
+    (map : FrameMap) (certificate : Certificate) (checked : validateAt ast raw f map certificate = true)
     {κ : Nat} (image : MemImage κ) (steps : Nat) (fp : K)
     (execution : run (program raw) image steps ⟨gpow f.entry, fp⟩ = some (Regs.final (program raw))) :
     image.read (fp * gpow certificate.condition) = some 1 := by
-  simp only [validate, Bool.and_eq_true] at checked
+  simp only [validateAt, Bool.and_eq_true] at checked
   obtain ⟨before, fetched⟩ := checkInterval_sound (program raw) f.entry (linearCode raw f) checked.1.1.1.2
   have valid := prefixEquations_sound (program raw) image (linearCode raw f) f.entry steps fp before fetched execution
   obtain ⟨value, hl, hr⟩ := ValueTerm.checkEq_sound _ image.read fp valid
     (.scalar (.local (gpow certificate.condition))) (.scalar (.constant 1)) (.scalar certificate.conditionProof) checked.1.2
   cases hr
   exact Option.map_injective (fun _ _ h => Value.scalar.inj h) hl
+
+/-- A stand-alone accepted range has an unconditional return in every successful function continuation. -/
+theorem returnCondition_sound (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) (f : Function)
+    (certificate : Certificate) (checked : validate ast raw f certificate = true)
+    {κ : Nat} (image : MemImage κ) (steps : Nat) (fp : K)
+    (execution : run (program raw) image steps ⟨gpow f.entry, fp⟩ = some (Regs.final (program raw))) :
+    image.read (fp * gpow certificate.condition) = some 1 := by
+  cases hp : parameters 2 f.source.params with
+  | none => simp only [validate, hp] at checked; contradiction
+  | some map =>
+    simp only [validate, hp] at checked
+    exact returnConditionAt_sound ast raw f map certificate checked image steps fp execution
 
 end LeanVmSecurity.Recursion.Translation.Dsl.Range

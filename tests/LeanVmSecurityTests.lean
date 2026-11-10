@@ -31,6 +31,7 @@ public import LeanVmSecurityTests.GuestFrameCheck
 public import LeanVmSecurityTests.GuestAbi
 public import LeanVmSecurityTests.GuestRange
 public import LeanVmSecurityTests.GuestFrames
+public import LeanVmSecurityTests.GuestCalls
 public import LeanVmSecurityTests.GuestAllocation
 public import LeanVmSecurityTests.GuestReaderGuards
 meta import LeanVmSecurity

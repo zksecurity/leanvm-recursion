@@ -27,18 +27,18 @@ theorem fetch_raw (raw : Array Translation.Pinned.RawInstruction) (index : Nat)
 
 /-- A complete accepted static callee must return to its saved caller registers before the shorter continuation. -/
 theorem exit_sound (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) (f : Compiler.Function)
-    (certificate : Certificate) (checked : validate ast raw f certificate = true)
+    (map : FrameMap) (certificate : Certificate) (checked : validateAt ast raw f map certificate = true)
     {κ : Nat} (image : MemImage κ) (steps : Nat) (fp pc caller : K)
     (savedPc : image.read fp = some (ofK pc))
     (savedFp : image.read (fp * g) = some (ofK caller))
     (execution : run (program raw) image steps ⟨gpow f.entry, fp⟩ = some (Regs.final (program raw))) :
     ∃ remaining, steps = f.size + remaining ∧
       run (program raw) image remaining ⟨pc, caller⟩ = some (Regs.final (program raw)) := by
-  have condition := returnCondition_sound ast raw f certificate checked image steps fp execution
+  have condition := returnConditionAt_sound ast raw f map certificate checked image steps fp execution
   have finalJump := checkReturn_sound raw f certificate.condition (by
-    simp only [validate, Bool.and_eq_true] at checked
+    simp only [validateAt, Bool.and_eq_true] at checked
     exact checked.1.1.2)
-  simp only [validate, Bool.and_eq_true] at checked
+  simp only [validateAt, Bool.and_eq_true] at checked
   have size : (linearCode raw f).length + 1 = f.size := by
     simpa only [beq_iff_eq] using checked.1.1.1.1.2
   obtain ⟨before, fetched⟩ := checkInterval_sound (program raw) f.entry (linearCode raw f) checked.1.1.1.2

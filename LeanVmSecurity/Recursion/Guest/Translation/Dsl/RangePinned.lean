@@ -31,6 +31,8 @@ def certificates : List (Compiler.Function × Range.Certificate) := [
   (CompilerData.function193, ⟨.step bindOne (.unroll oneReturn), [.scalar (.symm (.premise 0))], 4, .premise 1⟩),
   (CompilerData.function420, ⟨.branch zeroReturn, [.scalar (.symm (.premise 0))], 5, .premise 1⟩),
   (CompilerData.function159, ⟨.step bindOne (.step bindOne (.unroll (.returned [.scalar (.constant 1), .scalar (.constant 1)]))),
+    [.scalar (.symm (.premise 0)), .scalar (.symm (.premise 1))], 7, .premise 2⟩),
+  (CompilerData.function227, ⟨.step bindOne (.step bindOne (.unroll (.returned [.scalar (.constant 1), .scalar (.constant 1)]))),
     [.scalar (.symm (.premise 0)), .scalar (.symm (.premise 1))], 7, .premise 2⟩)]
 
 /-- Complete range acceptance checks source semantics, every instruction, return copies and unconditional ABI returns. -/
