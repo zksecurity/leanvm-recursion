@@ -1,0 +1,814 @@
+{
+  "main_revision": "e8de5987ca26a3c22561926af8c808d02db2c558",
+  "candidate_revision": "b6d0897a905b41e22ea83745e605008a5f43b9b9",
+  "pins": {
+    "CompPoly": "14330de845bfeea480f865b5fb71c5e728ccee98",
+    "CompStark": "8fecf317aa88fa8ead0b0456292ec93896ff9e24"
+  },
+  "baseline_sha256": "4c00c4ffb3d2f92658cd2e3fe060ba90753adc564d2f1baa71309e4732922b0d",
+  "functions": [
+    {
+      "work": "Keccak weight-map preparation",
+      "main": 1616642481.0,
+      "branch": 0.0,
+      "rust": null
+    },
+    {
+      "work": "Keccak product",
+      "main": 756462177.5,
+      "branch": 726543014.0,
+      "rust": null
+    },
+    {
+      "work": "Product bucket weighting (included in product)",
+      "main": 532951443.5,
+      "branch": 503039665.5,
+      "rust": null
+    },
+    {
+      "work": "Keccak early values",
+      "main": 889488034.0,
+      "branch": 0.0,
+      "rust": null
+    },
+    {
+      "work": "Mixed embeddings (included in early values)",
+      "main": 284593694.5,
+      "branch": 0.0,
+      "rust": null
+    },
+    {
+      "work": "Keccak retained table",
+      "main": 332338302.5,
+      "branch": 290047843.5,
+      "rust": null
+    },
+    {
+      "work": "Keccak endpoints",
+      "main": 103984675.5,
+      "branch": 103984666.0,
+      "rust": null
+    },
+    {
+      "work": "Keccak packed folds",
+      "main": 95585927.5,
+      "branch": 95588168.0,
+      "rust": null
+    },
+    {
+      "work": "Keccak position rows",
+      "main": 41422804.0,
+      "branch": 41422919.5,
+      "rust": null
+    },
+    {
+      "work": "Keccak array folds",
+      "main": 38411476.5,
+      "branch": 38392760.5,
+      "rust": null
+    },
+    {
+      "work": "Keccak layers (inclusive)",
+      "main": 4132179475.5,
+      "branch": 1692392640.5,
+      "rust": 400120435
+    },
+    {
+      "work": "Bus message loop",
+      "main": 159751089.0,
+      "branch": 159751109.5,
+      "rust": null
+    },
+    {
+      "work": "Bus child fold",
+      "main": 156497993.5,
+      "branch": 156476567.0,
+      "rust": null
+    },
+    {
+      "work": "Bus messages and child folds",
+      "main": 316249082.5,
+      "branch": 316227676.5,
+      "rust": 91252671
+    },
+    {
+      "work": "Bus GKR (inclusive)",
+      "main": 663777015.0,
+      "branch": 663727335.5,
+      "rust": 95303653
+    },
+    {
+      "work": "Table constraints (inclusive)",
+      "main": 98739394.5,
+      "branch": 98736223.0,
+      "rust": 13570704
+    }
+  ],
+  "phases": [
+    {
+      "work": "pcs-set/bus",
+      "main": 677072203,
+      "branch": 677056618,
+      "rust": 80969048
+    },
+    {
+      "work": "pcs-set/tables",
+      "main": 40446244,
+      "branch": 40446244,
+      "rust": 5496310
+    },
+    {
+      "work": "pcs-set/keccak",
+      "main": 2288781557,
+      "branch": 1059909748,
+      "rust": 217667694
+    },
+    {
+      "work": "pcs-set/ood",
+      "main": 5973633,
+      "branch": 5770171,
+      "rust": null
+    },
+    {
+      "work": "pcs-set/induce",
+      "main": 239541121,
+      "branch": 239541121,
+      "rust": 5361888
+    },
+    {
+      "work": "pcs-set/folds",
+      "main": 14810825,
+      "branch": 14807138,
+      "rust": 1150888
+    },
+    {
+      "work": "pcs-set/final",
+      "main": 3713225,
+      "branch": 3713140,
+      "rust": 3306386
+    },
+    {
+      "work": "pcs-fibonacci/bus",
+      "main": 748565449,
+      "branch": 748565449,
+      "rust": 94186789
+    },
+    {
+      "work": "pcs-fibonacci/tables",
+      "main": 58342640,
+      "branch": 58342640,
+      "rust": 8228620
+    },
+    {
+      "work": "pcs-fibonacci/keccak",
+      "main": 2289012381,
+      "branch": 1059729026,
+      "rust": 217897597
+    },
+    {
+      "work": "pcs-fibonacci/ood",
+      "main": 5969609,
+      "branch": 5736293,
+      "rust": null
+    },
+    {
+      "work": "pcs-fibonacci/induce",
+      "main": 241418885,
+      "branch": 241418885,
+      "rust": 5329469
+    },
+    {
+      "work": "pcs-fibonacci/folds",
+      "main": 13908321,
+      "branch": 13908321,
+      "rust": 1150730
+    },
+    {
+      "work": "pcs-fibonacci/final",
+      "main": 3709957,
+      "branch": 3709957,
+      "rust": 3196876
+    }
+  ],
+  "active": [
+    {
+      "work": "active",
+      "main": 2365256244,
+      "branch": 2308354986,
+      "rust": 291408107
+    },
+    {
+      "work": "heavy",
+      "main": 6400901006,
+      "branch": 6172983765,
+      "rust": 796302223
+    }
+  ],
+  "rust_detail": [
+    {
+      "work": "Rust mixed-product block kernel",
+      "instructions": 0
+    },
+    {
+      "work": "Rust shared polynomial evaluation tables",
+      "instructions": 13680900
+    }
+  ],
+  "sites": [
+    {
+      "work": "Product bucket reduction",
+      "main": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 2,
+        "boxed_array": 0
+      },
+      "branch": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 0,
+        "boxed_array": 0
+      }
+    },
+    {
+      "work": "Retained byte-map accumulation",
+      "main": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 7,
+        "boxed_array": 4
+      },
+      "branch": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 0,
+        "boxed_array": 4
+      }
+    },
+    {
+      "work": "Weight-map extension",
+      "main": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 0,
+        "boxed_array": 0
+      },
+      "branch": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 0,
+        "boxed_array": 0
+      }
+    },
+    {
+      "work": "Early position sums",
+      "main": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 0,
+        "boxed_array": 0
+      },
+      "branch": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 0,
+        "boxed_array": 0
+      }
+    },
+    {
+      "work": "Payload scatter",
+      "main": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 0,
+        "boxed_array": 0
+      },
+      "branch": {
+        "box_uint64": 0,
+        "alloc_ctor": 0,
+        "apply": 0,
+        "nat": 0,
+        "boxed_array": 0
+      }
+    }
+  ],
+  "rust_instruction_mix": {
+    "<keccak_gkr::kernels::SkipBlock>::run": {
+      "static_instructions": 536,
+      "pclmul": 40,
+      "vector_xor": 90,
+      "byte_shuffle": 24,
+      "calls": 7,
+      "methods": "Static emitted function sites, not dynamic execution counts or isolated-loop counts."
+    },
+    "keccak_gkr::prover::prove_layer": {
+      "static_instructions": 9642,
+      "pclmul": 246,
+      "vector_xor": 944,
+      "byte_shuffle": 0,
+      "calls": 435,
+      "methods": "Static emitted function sites, not dynamic execution counts or isolated-loop counts."
+    }
+  },
+  "entries": [
+    {
+      "entry": "verifier/proof",
+      "main": 500269790,
+      "candidate": 500268403,
+      "change": -2.7725040122605904e-06,
+      "tolerance": 0.005,
+      "passed": true,
+      "measured_median": 500268403,
+      "measured_change": -2.7725040122605904e-06
+    },
+    {
+      "entry": "verifier/merkle-sibling",
+      "main": 498431758,
+      "candidate": 498431584,
+      "change": -3.4909493062951213e-07,
+      "tolerance": 0.005,
+      "passed": true,
+      "measured_median": 498431584,
+      "measured_change": -3.4909493062951213e-07
+    },
+    {
+      "entry": "verifier/zero-count-root",
+      "main": 174772106,
+      "candidate": 174772106,
+      "change": 0.0,
+      "tolerance": 0.005,
+      "passed": true,
+      "measured_median": 174772391,
+      "measured_change": 1.6306950034739032e-06
+    },
+    {
+      "entry": "verifier-fibonacci/proof",
+      "main": 556319187,
+      "candidate": 556319187,
+      "change": 0.0,
+      "tolerance": 0.005,
+      "passed": true,
+      "measured_median": 556319728,
+      "measured_change": 9.724633136531935e-07
+    },
+    {
+      "entry": "verifier-fibonacci/merkle-sibling",
+      "main": 554493894,
+      "candidate": 554493724,
+      "change": -3.0658588279219856e-07,
+      "tolerance": 0.005,
+      "passed": true,
+      "measured_median": 554493724,
+      "measured_change": -3.0658588279219856e-07
+    },
+    {
+      "entry": "verifier-fibonacci/zero-count-root",
+      "main": 190626556,
+      "candidate": 190626407,
+      "change": -7.816329641308073e-07,
+      "tolerance": 0.005,
+      "passed": true,
+      "measured_median": 190626407,
+      "measured_change": -7.816329641308073e-07
+    },
+    {
+      "entry": "pcs-set/initial-commit",
+      "main": 684250982,
+      "candidate": 684249709,
+      "change": -1.8604284589551767e-06,
+      "tolerance": 0.005,
+      "passed": true,
+      "measured_median": 684249709,
+      "measured_change": -1.8604284589551767e-06
+    },
+    {
+      "entry": "pcs-set/bus",
+      "main": 677072203,
+      "candidate": 677056618,
+      "change": -2.3018224542314947e-05,
+      "tolerance": 0.005,
+      "passed": true,
+      "measured_median": 677056618,
+      "measured_change": -2.3018224542314947e-05
+    },
+    {
+      "entry": "pcs-set/tables",
+      "main": 40446244,
+      "candidate": 40446244,
+      "change": 0.0,
+      "tolerance": 0.005,
+      "passed": true,
+      "measured_median": 40446244,
+      "measured_change": 0.0
+    },
+    {
+      "entry": "pcs-set/keccak",
+      "main": 2288781557,
+      "candidate": 1059909748,
+      "change": -0.5369109189304779,
+      "tolerance": 0.005,
+      "passed": true,
+      "measured_median": 1059909748,
+      "measured_change": -0.5369109189304779
+    },
+    {
+      "entry": "pcs-set/ring",
+      "main": 2468476,
+      "candidate": 2468472,
+      "change": -1.6204330121061261e-06,
+      "tolerance": 0.005,
+      "passed": true,
+      "measured_median": 2468472,
+      "measured_change": -1.6204330121061261e-06
+    },
+    {
+      "entry": "pcs-set/basis",
+      "main": 720602502,
+      "candidate": 720602502,
+      "change": 0.0,
+      "tolerance": 0.005,
+      "passed": true,
+      "measured_median": 720693386,
+      "measured_change": 0.0001261222376383042
+    },
+    {
+      "entry": "pcs-set/lanes",
+      "main": 236512629,
+      "candidate": 236510815,
+      "change": -7.669780711760943e-06,
+      "tolerance": 0.005,
+      "passed": true,
+      "measured_median": 236510815,
+      "measured_change": -7.669780711760943e-06
+    },
+    {
+      "entry": "pcs-set/commit",
+      "main": 390669670,
+      "candidate": 390668107,
+      "change": -4.000822485195066e-06,
+      "tolerance": 0.005,
+      "passed": true,
+      "measured_median": 390668107,
+      "measured_change": -4.000822485195066e-06
+    },
+    {
+      "entry": "pcs-set/ood",
+      "main": 5973633,
+      "candidate": 5770171,
+      "change": -0.034060010047487044,
+      "tolerance": 0.005,
+      "passed": true,
+      "measured_median": 5770171,
+      "measured_change": -0.034060010047487044
+    },
+    {
+      "entry": "pcs-set/grind",
+      "main": 1151759917,
+      "candidate": 1151759917,
+      "change": 0.0,
+      "tolerance": 0.005,
+      "passed": true,
+      "measured_median": 1151760983,
+      "measured_change": 9.255401096641691e-07
+    },
+    {
+      "entry": "pcs-set/open",
+      "main": 26681904,
+      "candidate": 26681904,
+      "change": 0.0,
+      "tolerance": 0.005,
+      "passed": true,
+      "measured_median": 26684943,
+      "measured_change": 0.00011389741901468575
+    },
+    {
+      "entry": "pcs-set/induce",
+      "main": 239541121,
+      "candidate": 239541121,
+      "change": 0.0,
+      "tolerance": 0.005,
+      "passed": true,
+      "measured_median": 239804449,
+      "measured_change": 0.00109930186057694
+    },
+    {
+      "entry": "pcs-set/introduce",
+      "main": 18365946,
+      "candidate": 18365946,
+      "change": 0.0,
+      "tolerance": 0.005,
+      "passed": true,
+      "measured_median": 18370049,
+      "measured_change": 0.0002234025952161378
+    },
+    {
+      "entry": "pcs-set/folds",
+      "main": 14810825,
+      "candidate": 14807138,
+      "change": -0.0002489395425305796,
+      "tolerance": 0.005,
+      "passed": true,
+      "measured_median": 14807138,
+      "measured_change": -0.0002489395425305796
+    },
+    {
+      "entry": "pcs-set/final",
+      "main": 3713225,
+      "candidate": 3713140,
+      "change": -2.2891152569481932e-05,
+      "tolerance": 0.005,
+      "passed": true,
+      "measured_median": 3713140,
+      "measured_change": -2.2891152569481932e-05
+    },
+    {
+      "entry": "pcs-fibonacci/initial-commit",
+      "main": 684689827,
+      "candidate": 684689827,
+      "change": 0.0,
+      "tolerance": 0.005,
+      "passed": true,
+      "measured_median": 684710763,
+      "measured_change": 3.0577349296567746e-05
+    },
+    {
+      "entry": "pcs-fibonacci/bus",
+      "main": 748565449,
+      "candidate": 748565449,
+      "change": 0.0,
+      "tolerance": 0.005,
+      "passed": true,
+      "measured_median": 748566686,
+      "measured_change": 1.6524941162110451e-06
+    },
+    {
+      "entry": "pcs-fibonacci/tables",
+      "main": 58342640,
+      "candidate": 58342640,
+      "change": 0.0,
+      "tolerance": 0.005,
+      "passed": true,
+      "measured_median": 58342647,
+      "measured_change": 1.1998085791553592e-07
+    },
+    {
+      "entry": "pcs-fibonacci/keccak",
+      "main": 2289012381,
+      "candidate": 1059729026,
+      "change": -0.5370365687856016,
+      "tolerance": 0.005,
+      "passed": true,
+      "measured_median": 1059729026,
+      "measured_change": -0.5370365687856016
+    },
+    {
+      "entry": "pcs-fibonacci/ring",
+      "main": 2468367,
+      "candidate": 2468341,
+      "change": -1.0533279694580067e-05,
+      "tolerance": 0.005,
+      "passed": true,
+      "measured_median": 2468341,
+      "measured_change": -1.0533279694580067e-05
+    },
+    {
+      "entry": "pcs-fibonacci/basis",
+      "main": 752832153,
+      "candidate": 752832153,
+      "change": 0.0,
+      "tolerance": 0.005,
+      "passed": true,
+      "measured_median": 752928282,
+      "measured_change": 0.00012768981720157058
+    },
+    {
+      "entry": "pcs-fibonacci/lanes",
+      "main": 238275248,
+      "candidate": 238275248,
+      "change": 0.0,
+      "tolerance": 0.005,
+      "passed": true,
+      "measured_median": 238302080,
+      "measured_change": 0.00011260926271283722
+    },
+    {
+      "entry": "pcs-fibonacci/commit",
+      "main": 390704143,
+      "candidate": 390702334,
+      "change": -4.630101913205564e-06,
+      "tolerance": 0.005,
+      "passed": true,
+      "measured_median": 390702334,
+      "measured_change": -4.630101913205564e-06
+    },
+    {
+      "entry": "pcs-fibonacci/ood",
+      "main": 5969609,
+      "candidate": 5736293,
+      "change": -0.03908396680586623,
+      "tolerance": 0.005,
+      "passed": true,
+      "measured_median": 5736293,
+      "measured_change": -0.03908396680586623
+    },
+    {
+      "entry": "pcs-fibonacci/grind",
+      "main": 1332862189,
+      "candidate": 1332862189,
+      "change": 0.0,
+      "tolerance": 0.005,
+      "passed": true,
+      "measured_median": 1332875410,
+      "measured_change": 9.919255050672149e-06
+    },
+    {
+      "entry": "pcs-fibonacci/open",
+      "main": 26748766,
+      "candidate": 26748766,
+      "change": 0.0,
+      "tolerance": 0.005,
+      "passed": true,
+      "measured_median": 26824620,
+      "measured_change": 0.0028357943689814036
+    },
+    {
+      "entry": "pcs-fibonacci/induce",
+      "main": 241418885,
+      "candidate": 241418885,
+      "change": 0.0,
+      "tolerance": 0.005,
+      "passed": true,
+      "measured_median": 241673977,
+      "measured_change": 0.001056636476471251
+    },
+    {
+      "entry": "pcs-fibonacci/introduce",
+      "main": 18343128,
+      "candidate": 18343128,
+      "change": 0.0,
+      "tolerance": 0.005,
+      "passed": true,
+      "measured_median": 18345899,
+      "measured_change": 0.00015106474751735988
+    },
+    {
+      "entry": "pcs-fibonacci/folds",
+      "main": 13908321,
+      "candidate": 13908321,
+      "change": 0.0,
+      "tolerance": 0.005,
+      "passed": true,
+      "measured_median": 13913097,
+      "measured_change": 0.0003433915567523371
+    },
+    {
+      "entry": "pcs-fibonacci/final",
+      "main": 3709957,
+      "candidate": 3709957,
+      "change": 0.0,
+      "tolerance": 0.005,
+      "passed": true,
+      "measured_median": 3710116,
+      "measured_change": 4.285763958988831e-05
+    },
+    {
+      "entry": "commit-setup/load",
+      "main": 1002063320,
+      "candidate": 1002017061,
+      "change": -4.6163749412575505e-05,
+      "tolerance": 0.005,
+      "passed": true,
+      "measured_median": 1002017061,
+      "measured_change": -4.6163749412575505e-05
+    },
+    {
+      "entry": "commit-setup/program",
+      "main": 225124439,
+      "candidate": 225124421,
+      "change": -7.99557794417538e-08,
+      "tolerance": 0.005,
+      "passed": true,
+      "measured_median": 225124421,
+      "measured_change": -7.99557794417538e-08
+    },
+    {
+      "entry": "commit-setup/hash",
+      "main": 2884612904,
+      "candidate": 2884612904,
+      "change": 0.0,
+      "tolerance": 0.005,
+      "passed": true,
+      "measured_median": 2884625637,
+      "measured_change": 4.414110462480636e-06
+    },
+    {
+      "entry": "extraction/inverse",
+      "main": 2420815563,
+      "candidate": 2420815550,
+      "change": -5.370091038514602e-09,
+      "tolerance": 0.005,
+      "passed": true,
+      "measured_median": 2420815565,
+      "measured_change": 8.261678008381068e-10
+    },
+    {
+      "entry": "extraction/candidate-image",
+      "main": 1914458123,
+      "candidate": 1914458123,
+      "change": 0.0,
+      "tolerance": 0.005,
+      "passed": true,
+      "measured_median": 1914458468,
+      "measured_change": 1.802076503576444e-07
+    },
+    {
+      "entry": "extraction/generic-agreement",
+      "main": 40301576772,
+      "candidate": 40301490644,
+      "change": -2.137087600551091e-06,
+      "tolerance": 0.005,
+      "passed": true,
+      "measured_median": 40301746949,
+      "measured_change": 4.222589129909693e-06
+    },
+    {
+      "entry": "extraction/packed-agreement",
+      "main": 6845009815,
+      "candidate": 6845009632,
+      "change": -2.6734804592365435e-08,
+      "tolerance": 0.005,
+      "passed": true,
+      "measured_median": 6845010244,
+      "measured_change": 6.267339447418863e-08
+    },
+    {
+      "entry": "extraction/dense-tensor",
+      "main": 233567657998,
+      "candidate": 233566818066,
+      "change": -3.5960971960236066e-06,
+      "tolerance": 0.005,
+      "passed": true,
+      "measured_median": 233567572511,
+      "measured_change": -3.660052968479377e-07
+    },
+    {
+      "entry": "extraction/compressed-tensor",
+      "main": 2306716112,
+      "candidate": 2306716112,
+      "change": 0.0,
+      "tolerance": 0.005,
+      "passed": true,
+      "measured_median": 2306816810,
+      "measured_change": 4.365426654628912e-05
+    },
+    {
+      "entry": "extraction/field-inner-product",
+      "main": 7154907462,
+      "candidate": 7154907462,
+      "change": 0.0,
+      "tolerance": 0.005,
+      "passed": true,
+      "measured_median": 7154922294,
+      "measured_change": 2.0729827854282235e-06
+    },
+    {
+      "entry": "extraction/word-inner-product",
+      "main": 1753894324,
+      "candidate": 1753894324,
+      "change": 0.0,
+      "tolerance": 0.005,
+      "passed": true,
+      "measured_median": 1753894336,
+      "measured_change": 6.8419172549738505e-09
+    },
+    {
+      "entry": "extraction/index-list",
+      "main": 6298307545,
+      "candidate": 6298307545,
+      "change": 0.0,
+      "tolerance": 0.005,
+      "passed": true,
+      "measured_median": 6298366889,
+      "measured_change": 9.422213757659392e-06
+    },
+    {
+      "entry": "extraction/index-loop",
+      "main": 3512775989,
+      "candidate": 3512775989,
+      "change": 0.0,
+      "tolerance": 0.005,
+      "passed": true,
+      "measured_median": 3512776010,
+      "measured_change": 5.978177952670194e-09
+    }
+  ]
+}

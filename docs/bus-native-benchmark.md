@@ -776,3 +776,7 @@ The [large-workload marked profile](../bench/bus-profile-word-table.json) checks
 | tree-binary | 23,017 |
 
 Per-round table-summand counts, from remaining coordinate 15 down to 0, are 266,705,895; 176,201,681; 88,105,239; 44,057,868; 22,033,133; 11,020,436; 5,517,250; 3,540,562; 3,441,924; 2,009,410; 1,396,515; 841,657; 431,663; 243,898; 150,058; 85,083 instructions.
+
+## Counter provenance
+
+The [process-counter audit](prover-counter-audit.md) traces the bus captures to default-inherited `perf stat` FIFO intervals and confirms the complete-prover native bus denominator with independent per-TID sums. These component fixtures and their phase boundaries are distinct from the audit’s complete SET/Fibonacci proofs; their denominators must not be interchanged.

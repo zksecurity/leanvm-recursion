@@ -1,0 +1,1648 @@
+{
+  "lean": {
+    "binary_sha256": "8386ce35949a492abe2042d0889d6e6a25925ff6c118f51ee5dcb6f2ba17deae",
+    "runs": [
+      {
+        "commit-setup/load": [
+          1001955516,
+          510758932,
+          22714613971
+        ],
+        "commit-setup/program": [
+          225124435,
+          100399220,
+          318614875
+        ],
+        "commit-setup/hash": [
+          2884634020,
+          1323512819,
+          3333155286
+        ]
+      },
+      {
+        "commit-setup/load": [
+          1001950360,
+          553661435,
+          7911951479
+        ],
+        "commit-setup/program": [
+          225124450,
+          97195838,
+          250854761
+        ],
+        "commit-setup/hash": [
+          2884632070,
+          1588732158,
+          5351281152
+        ]
+      },
+      {
+        "commit-setup/load": [
+          1002033871,
+          527435299,
+          18366176878
+        ],
+        "commit-setup/program": [
+          225124462,
+          97897219,
+          663709539
+        ],
+        "commit-setup/hash": [
+          2884662600,
+          1249274172,
+          8633006381
+        ]
+      }
+    ]
+  },
+  "rust": {
+    "binary_sha256": "6d553a89d9144e28127687361184183caddcd5d8b5b4f2c05cd3a68eef2a72cb",
+    "runs": [
+      {
+        "commit-setup/load": [
+          44867580,
+          88415420,
+          4458470436
+        ],
+        "commit-setup/program": [
+          7398997,
+          33557890,
+          471974325
+        ],
+        "commit-setup/hash": [
+          2343270046,
+          951844320,
+          437166020
+        ]
+      },
+      {
+        "commit-setup/load": [
+          44867504,
+          86615812,
+          145007851
+        ],
+        "commit-setup/program": [
+          7398919,
+          31073517,
+          45073060
+        ],
+        "commit-setup/hash": [
+          2343269606,
+          859517632,
+          331746769
+        ]
+      },
+      {
+        "commit-setup/load": [
+          44867533,
+          94109371,
+          116174390
+        ],
+        "commit-setup/program": [
+          7398995,
+          32262846,
+          53079889
+        ],
+        "commit-setup/hash": [
+          2343269589,
+          956624766,
+          303143329
+        ]
+      }
+    ]
+  },
+  "main": {
+    "verifier/proof": {
+      "instructions": 500269790,
+      "variation": 3e-06,
+      "tolerance": 0.005
+    },
+    "verifier/merkle-sibling": {
+      "instructions": 498431802,
+      "variation": 1e-06,
+      "tolerance": 0.005
+    },
+    "verifier/zero-count-root": {
+      "instructions": 174772106,
+      "variation": 2e-06,
+      "tolerance": 0.005
+    },
+    "verifier-fibonacci/proof": {
+      "instructions": 556319187,
+      "variation": 3.8e-05,
+      "tolerance": 0.005
+    },
+    "verifier-fibonacci/merkle-sibling": {
+      "instructions": 554493894,
+      "variation": 6.8e-05,
+      "tolerance": 0.005
+    },
+    "verifier-fibonacci/zero-count-root": {
+      "instructions": 190626556,
+      "variation": 5.8e-05,
+      "tolerance": 0.005
+    },
+    "pcs-set/initial-commit": {
+      "instructions": 684254326,
+      "variation": 3e-06,
+      "tolerance": 0.005
+    },
+    "pcs-set/bus": {
+      "instructions": 677072203,
+      "variation": 0.000117,
+      "tolerance": 0.005
+    },
+    "pcs-set/tables": {
+      "instructions": 40446244,
+      "variation": 0.0,
+      "tolerance": 0.005
+    },
+    "pcs-set/keccak": {
+      "instructions": 2288781557,
+      "variation": 2.8e-05,
+      "tolerance": 0.005
+    },
+    "pcs-set/ring": {
+      "instructions": 2468483,
+      "variation": 0.0,
+      "tolerance": 0.005
+    },
+    "pcs-set/basis": {
+      "instructions": 720602502,
+      "variation": 2e-06,
+      "tolerance": 0.005
+    },
+    "pcs-set/lanes": {
+      "instructions": 236512629,
+      "variation": 1e-06,
+      "tolerance": 0.005
+    },
+    "pcs-set/commit": {
+      "instructions": 390669670,
+      "variation": 0.0,
+      "tolerance": 0.005
+    },
+    "pcs-set/ood": {
+      "instructions": 5973633,
+      "variation": 8e-06,
+      "tolerance": 0.005
+    },
+    "pcs-set/grind": {
+      "instructions": 1151761931,
+      "variation": 3e-06,
+      "tolerance": 0.005
+    },
+    "pcs-set/open": {
+      "instructions": 26681904,
+      "variation": 0.003181,
+      "tolerance": 0.005
+    },
+    "pcs-set/induce": {
+      "instructions": 239541121,
+      "variation": 5e-06,
+      "tolerance": 0.005
+    },
+    "pcs-set/introduce": {
+      "instructions": 18365946,
+      "variation": 0.000107,
+      "tolerance": 0.005
+    },
+    "pcs-set/folds": {
+      "instructions": 14810825,
+      "variation": 0.0,
+      "tolerance": 0.005
+    },
+    "pcs-set/final": {
+      "instructions": 3713227,
+      "variation": 2e-06,
+      "tolerance": 0.005
+    },
+    "pcs-fibonacci/initial-commit": {
+      "instructions": 684689827,
+      "variation": 5e-05,
+      "tolerance": 0.005
+    },
+    "pcs-fibonacci/bus": {
+      "instructions": 748587603,
+      "variation": 9.4e-05,
+      "tolerance": 0.005
+    },
+    "pcs-fibonacci/tables": {
+      "instructions": 58342653,
+      "variation": 2.2e-05,
+      "tolerance": 0.005
+    },
+    "pcs-fibonacci/keccak": {
+      "instructions": 2289012381,
+      "variation": 2.3e-05,
+      "tolerance": 0.005
+    },
+    "pcs-fibonacci/ring": {
+      "instructions": 2468433,
+      "variation": 2.3e-05,
+      "tolerance": 0.005
+    },
+    "pcs-fibonacci/basis": {
+      "instructions": 752832153,
+      "variation": 6.6e-05,
+      "tolerance": 0.005
+    },
+    "pcs-fibonacci/lanes": {
+      "instructions": 238275248,
+      "variation": 0.0,
+      "tolerance": 0.005
+    },
+    "pcs-fibonacci/commit": {
+      "instructions": 390704143,
+      "variation": 5e-06,
+      "tolerance": 0.005
+    },
+    "pcs-fibonacci/ood": {
+      "instructions": 5969610,
+      "variation": 6e-06,
+      "tolerance": 0.005
+    },
+    "pcs-fibonacci/grind": {
+      "instructions": 1332875595,
+      "variation": 2e-06,
+      "tolerance": 0.005
+    },
+    "pcs-fibonacci/open": {
+      "instructions": 26748766,
+      "variation": 1e-06,
+      "tolerance": 0.005
+    },
+    "pcs-fibonacci/induce": {
+      "instructions": 241418885,
+      "variation": 0.000275,
+      "tolerance": 0.005
+    },
+    "pcs-fibonacci/introduce": {
+      "instructions": 18343128,
+      "variation": 3e-06,
+      "tolerance": 0.005
+    },
+    "pcs-fibonacci/folds": {
+      "instructions": 13908321,
+      "variation": 2e-06,
+      "tolerance": 0.005
+    },
+    "pcs-fibonacci/final": {
+      "instructions": 3709960,
+      "variation": 0.0,
+      "tolerance": 0.005
+    },
+    "commit-setup/program": {
+      "instructions": 6528156357,
+      "variation": 8e-06,
+      "tolerance": 0.005
+    },
+    "commit-setup/hash": {
+      "instructions": 2884612904,
+      "variation": 6e-06,
+      "tolerance": 0.005
+    },
+    "extraction/inverse": {
+      "instructions": 2420815563,
+      "variation": 3e-06,
+      "tolerance": 0.005
+    },
+    "extraction/candidate-image": {
+      "instructions": 1914458123,
+      "variation": 1.3e-05,
+      "tolerance": 0.005
+    },
+    "extraction/generic-agreement": {
+      "instructions": 40301576772,
+      "variation": 4e-06,
+      "tolerance": 0.005
+    },
+    "extraction/packed-agreement": {
+      "instructions": 6845009815,
+      "variation": 0.0,
+      "tolerance": 0.005
+    },
+    "extraction/dense-tensor": {
+      "instructions": 233567657998,
+      "variation": 7e-06,
+      "tolerance": 0.005
+    },
+    "extraction/compressed-tensor": {
+      "instructions": 2306716411,
+      "variation": 4.3e-05,
+      "tolerance": 0.005
+    },
+    "extraction/field-inner-product": {
+      "instructions": 7154921892,
+      "variation": 3e-06,
+      "tolerance": 0.005
+    },
+    "extraction/word-inner-product": {
+      "instructions": 1753894324,
+      "variation": 0.0,
+      "tolerance": 0.005
+    },
+    "extraction/index-list": {
+      "instructions": 6298307545,
+      "variation": 9e-06,
+      "tolerance": 0.005
+    },
+    "extraction/index-loop": {
+      "instructions": 3512775989,
+      "variation": 0.0,
+      "tolerance": 0.005
+    }
+  },
+  "main_revision": "e629bdae3a7d67306e9636490d1a3e6e57807882",
+  "rust_revision": "9d8bce818aa7c7e18e67026e522a9b1539d0a57d",
+  "cached_read_repetitions": 1000000,
+  "manifest": {
+    "version": "1.3.0",
+    "packagesDir": ".lake/packages",
+    "packages": [
+      {
+        "url": "https://github.com/leanprover-community/mathlib4",
+        "type": "git",
+        "subDir": null,
+        "scope": "",
+        "rev": "56a005855ea17e0b0958f73ec801ae140b0a1679",
+        "name": "mathlib",
+        "manifestFile": "lake-manifest.json",
+        "inputRev": "v4.35.0",
+        "inherited": false,
+        "configFile": "lakefile.lean"
+      },
+      {
+        "url": "https://github.com/Verified-zkEVM/clean.git",
+        "type": "git",
+        "subDir": null,
+        "scope": "",
+        "rev": "2ca265f5c402d71911e4a2c865ea29c8e03fbef2",
+        "name": "Clean",
+        "manifestFile": "lake-manifest.json",
+        "inputRev": "2ca265f5c402d71911e4a2c865ea29c8e03fbef2",
+        "inherited": false,
+        "configFile": "lakefile.lean"
+      },
+      {
+        "url": "https://github.com/mitschabaude-bot/CompPoly.git",
+        "type": "git",
+        "subDir": null,
+        "scope": "",
+        "rev": "14330de845bfeea480f865b5fb71c5e728ccee98",
+        "name": "CompPoly",
+        "manifestFile": "lake-manifest.json",
+        "inputRev": "14330de845bfeea480f865b5fb71c5e728ccee98",
+        "inherited": false,
+        "configFile": "lakefile.lean"
+      },
+      {
+        "url": "https://github.com/mitschabaude-bot/VCVio.git",
+        "type": "git",
+        "subDir": null,
+        "scope": "",
+        "rev": "b15b5fb1f627daf1bf913c0ba30b6dc5c92128b5",
+        "name": "VCVio",
+        "manifestFile": "lake-manifest.json",
+        "inputRev": "b15b5fb1f627daf1bf913c0ba30b6dc5c92128b5",
+        "inherited": false,
+        "configFile": "lakefile.lean"
+      },
+      {
+        "url": "https://github.com/mitschabaude-bot/ArkLib.git",
+        "type": "git",
+        "subDir": null,
+        "scope": "",
+        "rev": "ba43933c0a8a6028180afda19f4b883802f70093",
+        "name": "Arklib",
+        "manifestFile": "lake-manifest.json",
+        "inputRev": "ba43933c0a8a6028180afda19f4b883802f70093",
+        "inherited": false,
+        "configFile": "lakefile.toml"
+      },
+      {
+        "url": "https://github.com/zksecurity/CompStark.git",
+        "type": "git",
+        "subDir": null,
+        "scope": "",
+        "rev": "8fecf317aa88fa8ead0b0456292ec93896ff9e24",
+        "name": "CompStark",
+        "manifestFile": "lake-manifest.json",
+        "inputRev": "8fecf317aa88fa8ead0b0456292ec93896ff9e24",
+        "inherited": false,
+        "configFile": "lakefile.lean"
+      },
+      {
+        "url": "https://github.com/leanprover-community/plausible",
+        "type": "git",
+        "subDir": null,
+        "scope": "leanprover-community",
+        "rev": "dfa4f38190d07c37e315953e08b90fe2d95b3c24",
+        "name": "plausible",
+        "manifestFile": "lake-manifest.json",
+        "inputRev": "main",
+        "inherited": true,
+        "configFile": "lakefile.toml"
+      },
+      {
+        "url": "https://github.com/leanprover-community/LeanSearchClient",
+        "type": "git",
+        "subDir": null,
+        "scope": "leanprover-community",
+        "rev": "d6b4c7be5be75ec4917c873ac50c756dc1436372",
+        "name": "LeanSearchClient",
+        "manifestFile": "lake-manifest.json",
+        "inputRev": "main",
+        "inherited": true,
+        "configFile": "lakefile.toml"
+      },
+      {
+        "url": "https://github.com/leanprover-community/import-graph",
+        "type": "git",
+        "subDir": null,
+        "scope": "leanprover-community",
+        "rev": "a41f0e9a4dea23188ea9cc1c41ac9f8bbafe0b93",
+        "name": "importGraph",
+        "manifestFile": "lake-manifest.json",
+        "inputRev": "main",
+        "inherited": true,
+        "configFile": "lakefile.toml"
+      },
+      {
+        "url": "https://github.com/leanprover-community/ProofWidgets4",
+        "type": "git",
+        "subDir": null,
+        "scope": "leanprover-community",
+        "rev": "df72b022e558978a1c50264cfc4d7fec86fa8e04",
+        "name": "proofwidgets",
+        "manifestFile": "lake-manifest.json",
+        "inputRev": "main",
+        "inherited": true,
+        "configFile": "lakefile.lean"
+      },
+      {
+        "url": "https://github.com/leanprover-community/aesop",
+        "type": "git",
+        "subDir": null,
+        "scope": "leanprover-community",
+        "rev": "4a174c490d8707121c4a9290800489f105d85e07",
+        "name": "aesop",
+        "manifestFile": "lake-manifest.json",
+        "inputRev": "master",
+        "inherited": true,
+        "configFile": "lakefile.toml"
+      },
+      {
+        "url": "https://github.com/leanprover-community/quote4",
+        "type": "git",
+        "subDir": null,
+        "scope": "leanprover-community",
+        "rev": "dce0ad79c486cb1fb504af04f953c3466b0c6db8",
+        "name": "Qq",
+        "manifestFile": "lake-manifest.json",
+        "inputRev": "master",
+        "inherited": true,
+        "configFile": "lakefile.toml"
+      },
+      {
+        "url": "https://github.com/leanprover-community/batteries",
+        "type": "git",
+        "subDir": null,
+        "scope": "leanprover-community",
+        "rev": "66e469188fe07963e5cf666c7d4433f45b8131c5",
+        "name": "batteries",
+        "manifestFile": "lake-manifest.json",
+        "inputRev": "main",
+        "inherited": true,
+        "configFile": "lakefile.toml"
+      },
+      {
+        "url": "https://github.com/lean-crypto-foundations/QuantumFoundations",
+        "type": "git",
+        "subDir": null,
+        "scope": "",
+        "rev": "901aaab7967ceecd2240d0b38bbde7cf3e2c14ac",
+        "name": "QuantumFoundations",
+        "manifestFile": "lake-manifest.json",
+        "inputRev": "901aaab7967ceecd2240d0b38bbde7cf3e2c14ac",
+        "inherited": true,
+        "configFile": "lakefile.toml"
+      },
+      {
+        "url": "https://github.com/Verified-zkEVM/PolyFun",
+        "type": "git",
+        "subDir": null,
+        "scope": "",
+        "rev": "4181c82238142d9b73403fbf4c4b13e1a801e400",
+        "name": "PolyFun",
+        "manifestFile": "lake-manifest.json",
+        "inputRev": "4181c82238142d9b73403fbf4c4b13e1a801e400",
+        "inherited": true,
+        "configFile": "lakefile.toml"
+      },
+      {
+        "url": "https://github.com/PatrickMassot/checkdecls.git",
+        "type": "git",
+        "subDir": null,
+        "scope": "",
+        "rev": "3d425859e73fcfbef85b9638c2a91708ef4a22d4",
+        "name": "checkdecls",
+        "manifestFile": "lake-manifest.json",
+        "inputRev": "lean4.18.0",
+        "inherited": true,
+        "configFile": "lakefile.lean"
+      },
+      {
+        "url": "https://github.com/leanprover/doc-gen4",
+        "type": "git",
+        "subDir": null,
+        "scope": "",
+        "rev": "0e1ffe2e4ba5ecfdfaf15c65b8d3805dbb7134ae",
+        "name": "\u00abdoc-gen4\u00bb",
+        "manifestFile": "lake-manifest.json",
+        "inputRev": "v4.35.0",
+        "inherited": true,
+        "configFile": "lakefile.lean"
+      },
+      {
+        "url": "https://github.com/leanprover/lean4-cli",
+        "type": "git",
+        "subDir": null,
+        "scope": "leanprover",
+        "rev": "c24fe6078c630e89b489bffe59b3e20ac30d12c8",
+        "name": "Cli",
+        "manifestFile": "lake-manifest.json",
+        "inputRev": "v4.35.0",
+        "inherited": true,
+        "configFile": "lakefile.toml"
+      },
+      {
+        "url": "https://github.com/leanprover/cslib",
+        "type": "git",
+        "subDir": null,
+        "scope": "leanprover",
+        "rev": "5b56df99362532c46e1175381fbbdd755bd56030",
+        "name": "cslib",
+        "manifestFile": "lake-manifest.json",
+        "inputRev": "v4.35.0",
+        "inherited": true,
+        "configFile": "lakefile.toml"
+      },
+      {
+        "url": "https://github.com/leanprover/leansqlite",
+        "type": "git",
+        "subDir": null,
+        "scope": "",
+        "rev": "4ed2f27ecf81792abc8ff848670ac4356d0c4794",
+        "name": "leansqlite",
+        "manifestFile": "lake-manifest.json",
+        "inputRev": "main",
+        "inherited": true,
+        "configFile": "lakefile.lean"
+      },
+      {
+        "url": "https://github.com/fgdorais/lean4-unicode-basic",
+        "type": "git",
+        "subDir": null,
+        "scope": "",
+        "rev": "6e48acac3a91665fcdc4a20d50b7ce6b7b41711f",
+        "name": "UnicodeBasic",
+        "manifestFile": "lake-manifest.json",
+        "inputRev": "main",
+        "inherited": true,
+        "configFile": "lakefile.lean"
+      },
+      {
+        "url": "https://github.com/dupuisf/BibtexQuery",
+        "type": "git",
+        "subDir": null,
+        "scope": "",
+        "rev": "876b844aa52183cbcc0d82fdd4d1fc349f0dac34",
+        "name": "BibtexQuery",
+        "manifestFile": "lake-manifest.json",
+        "inputRev": "master",
+        "inherited": true,
+        "configFile": "lakefile.toml"
+      },
+      {
+        "url": "https://github.com/acmepjz/md4lean",
+        "type": "git",
+        "subDir": null,
+        "scope": "",
+        "rev": "31907cc18f48a95384f99cee5582c00fb39e0f67",
+        "name": "MD4Lean",
+        "manifestFile": "lake-manifest.json",
+        "inputRev": "main",
+        "inherited": true,
+        "configFile": "lakefile.lean"
+      }
+    ],
+    "name": "LeanVmSecurity",
+    "lakeDir": ".lake",
+    "fixedToolchain": false
+  },
+  "threads": 1,
+  "sources": {
+    "bench/CommitSetup.lean": "89d8b0c54a4bd9cc8c268f0d02bf1bc4f5c5e533b846b0dff2107a48fb1b7ef7",
+    "tests/rust/commit-setup.rs": "b11dfa255b00974e5ab9772d7225b971aeba6f91d4160a982b0b00d00339aa14",
+    "LeanVmSecurity/Commit/Program.lean": "f15ceafd5baf848cd5ca643c94a2dedbed21afcd066f1db365ec30adde2b412d",
+    "LeanVmSecurity/Commit/WordBuffer.lean": "d76768ff179a3c4ce024579778ade3b13a5180b96293d35b6348091a5dd10735"
+  },
+  "method": "Single-worker instructions:u and cycles:u through scripts/perf-gate acknowledged FIFO marks; each row also retains elapsed nanoseconds. Cached Lean reads are batched one million times; native Rust copies once. Every run asserts the complete image digest. Shared-host wall times do not establish quiet-host latency.",
+  "gate_runs": [
+    {
+      "verifier/proof": [
+        500296764,
+        336505900,
+        2834.98
+      ],
+      "verifier/merkle-sibling": [
+        498470478,
+        347173701,
+        582.819
+      ],
+      "verifier/zero-count-root": [
+        174782811,
+        121012503,
+        81.15
+      ],
+      "verifier-fibonacci/proof": [
+        556321135,
+        316355330,
+        154.363
+      ],
+      "verifier-fibonacci/merkle-sibling": [
+        554494567,
+        334086900,
+        494.018
+      ],
+      "verifier-fibonacci/zero-count-root": [
+        190666491,
+        127600850,
+        174.772
+      ],
+      "pcs-set/initial-commit": [
+        684250102,
+        370100660,
+        171.989
+      ],
+      "pcs-set/bus": [
+        677056654,
+        338911905,
+        427.938
+      ],
+      "pcs-set/tables": [
+        40446243,
+        24729202,
+        66.585
+      ],
+      "pcs-set/keccak": [
+        2288903543,
+        3338327724,
+        6929.696
+      ],
+      "pcs-set/ring": [
+        2468533,
+        1959203,
+        10.667
+      ],
+      "pcs-set/basis": [
+        720785310,
+        327784628,
+        415.19
+      ],
+      "pcs-set/lanes": [
+        236543005,
+        169944335,
+        177.974
+      ],
+      "pcs-set/commit": [
+        390679678,
+        219849192,
+        358.685
+      ],
+      "pcs-set/ood": [
+        5990622,
+        5382546,
+        20.375
+      ],
+      "pcs-set/grind": [
+        1151759450,
+        523130919,
+        485.324
+      ],
+      "pcs-set/open": [
+        26682559,
+        17169090,
+        68.918
+      ],
+      "pcs-set/induce": [
+        239846781,
+        123965370,
+        618.085
+      ],
+      "pcs-set/introduce": [
+        18369347,
+        16812323,
+        45.777
+      ],
+      "pcs-set/folds": [
+        14822349,
+        14078847,
+        101.141
+      ],
+      "pcs-set/final": [
+        3713224,
+        2392890,
+        0.657
+      ],
+      "pcs-fibonacci/initial-commit": [
+        684693890,
+        387423092,
+        239.399
+      ],
+      "pcs-fibonacci/bus": [
+        748565449,
+        393960354,
+        200.385
+      ],
+      "pcs-fibonacci/tables": [
+        58342638,
+        30756802,
+        22.014
+      ],
+      "pcs-fibonacci/keccak": [
+        2289146207,
+        3150552672,
+        1795.98
+      ],
+      "pcs-fibonacci/ring": [
+        2468367,
+        1881311,
+        13.771
+      ],
+      "pcs-fibonacci/basis": [
+        752888639,
+        352477200,
+        259.796
+      ],
+      "pcs-fibonacci/lanes": [
+        238275549,
+        170246846,
+        61.844
+      ],
+      "pcs-fibonacci/commit": [
+        390704259,
+        185965551,
+        112.557
+      ],
+      "pcs-fibonacci/ood": [
+        5969608,
+        5044593,
+        20.325
+      ],
+      "pcs-fibonacci/grind": [
+        1332836232,
+        663089120,
+        904.474
+      ],
+      "pcs-fibonacci/open": [
+        26820861,
+        18312597,
+        47.92
+      ],
+      "pcs-fibonacci/induce": [
+        241658198,
+        110519956,
+        214.917
+      ],
+      "pcs-fibonacci/introduce": [
+        18343704,
+        16547552,
+        25.763
+      ],
+      "pcs-fibonacci/folds": [
+        13909931,
+        12276992,
+        90.201
+      ],
+      "pcs-fibonacci/final": [
+        3709958,
+        2796249,
+        0.78
+      ],
+      "commit-setup/load": [
+        1002081103,
+        535824024,
+        1576.059
+      ],
+      "commit-setup/program": [
+        225124439,
+        97814298,
+        78.557
+      ],
+      "commit-setup/hash": [
+        2884625688,
+        1529789859,
+        505.791
+      ],
+      "extraction/inverse": [
+        2420819558,
+        1114639080,
+        375.763
+      ],
+      "extraction/candidate-image": [
+        1914481362,
+        728042562,
+        265.729
+      ],
+      "extraction/generic-agreement": [
+        40301668108,
+        22062702908,
+        8312.273
+      ],
+      "extraction/packed-agreement": [
+        6845085030,
+        3208045275,
+        1932.453
+      ],
+      "extraction/dense-tensor": [
+        233568905321,
+        131526607638,
+        49621.149
+      ],
+      "extraction/compressed-tensor": [
+        2306870229,
+        1259776124,
+        441.336
+      ],
+      "extraction/field-inner-product": [
+        7154907462,
+        4374624473,
+        1349.172
+      ],
+      "extraction/word-inner-product": [
+        1753894578,
+        792313130,
+        1342.652
+      ],
+      "extraction/index-list": [
+        6298309941,
+        2402545168,
+        2580.334
+      ],
+      "extraction/index-loop": [
+        3512776218,
+        1229353172,
+        1145.265
+      ]
+    },
+    {
+      "verifier/proof": [
+        500270038,
+        310048360,
+        115.634
+      ],
+      "verifier/merkle-sibling": [
+        498431594,
+        314756729,
+        82.697
+      ],
+      "verifier/zero-count-root": [
+        174785083,
+        123178645,
+        343.421
+      ],
+      "verifier-fibonacci/proof": [
+        556319947,
+        358306027,
+        109.119
+      ],
+      "verifier-fibonacci/merkle-sibling": [
+        554493934,
+        369048953,
+        209.409
+      ],
+      "verifier-fibonacci/zero-count-root": [
+        190626421,
+        131014416,
+        162.88
+      ],
+      "pcs-set/initial-commit": [
+        684250982,
+        401746242,
+        665.738
+      ],
+      "pcs-set/bus": [
+        677135586,
+        375063485,
+        262.014
+      ],
+      "pcs-set/tables": [
+        40446327,
+        23689600,
+        23.374
+      ],
+      "pcs-set/keccak": [
+        2288749005,
+        3088860683,
+        841.712
+      ],
+      "pcs-set/ring": [
+        2468475,
+        1868373,
+        10.154
+      ],
+      "pcs-set/basis": [
+        720675334,
+        345607038,
+        113.598
+      ],
+      "pcs-set/lanes": [
+        236512627,
+        159093786,
+        40.857
+      ],
+      "pcs-set/commit": [
+        390669822,
+        200910401,
+        94.557
+      ],
+      "pcs-set/ood": [
+        5989821,
+        5247793,
+        30.186
+      ],
+      "pcs-set/grind": [
+        1151759917,
+        538654822,
+        371.823
+      ],
+      "pcs-set/open": [
+        26681942,
+        14735681,
+        33.283
+      ],
+      "pcs-set/induce": [
+        239804578,
+        102067076,
+        113.506
+      ],
+      "pcs-set/introduce": [
+        18454817,
+        16832901,
+        36.107
+      ],
+      "pcs-set/folds": [
+        14821400,
+        12151340,
+        93.854
+      ],
+      "pcs-set/final": [
+        3713225,
+        2408068,
+        2.537
+      ],
+      "pcs-fibonacci/initial-commit": [
+        684689694,
+        381205376,
+        179.14
+      ],
+      "pcs-fibonacci/bus": [
+        748565039,
+        350487997,
+        106.109
+      ],
+      "pcs-fibonacci/tables": [
+        58342640,
+        31635447,
+        24.79
+      ],
+      "pcs-fibonacci/keccak": [
+        2289150775,
+        3461055176,
+        3461.268
+      ],
+      "pcs-fibonacci/ring": [
+        2468367,
+        1963204,
+        10.343
+      ],
+      "pcs-fibonacci/basis": [
+        752962894,
+        367251457,
+        2490.208
+      ],
+      "pcs-fibonacci/lanes": [
+        238294627,
+        183714905,
+        923.524
+      ],
+      "pcs-fibonacci/commit": [
+        390705861,
+        218515375,
+        204.618
+      ],
+      "pcs-fibonacci/ood": [
+        5969644,
+        5733709,
+        20.5
+      ],
+      "pcs-fibonacci/grind": [
+        1332862189,
+        592087322,
+        1729.41
+      ],
+      "pcs-fibonacci/open": [
+        26770598,
+        16669841,
+        29.77
+      ],
+      "pcs-fibonacci/induce": [
+        241658213,
+        105047933,
+        144.24
+      ],
+      "pcs-fibonacci/introduce": [
+        18343703,
+        14363010,
+        29.997
+      ],
+      "pcs-fibonacci/folds": [
+        13909933,
+        13495993,
+        102.65
+      ],
+      "pcs-fibonacci/final": [
+        3709957,
+        2496510,
+        12.8
+      ],
+      "commit-setup/load": [
+        1001876073,
+        516435667,
+        477.554
+      ],
+      "commit-setup/program": [
+        225123737,
+        106523369,
+        427.988
+      ],
+      "commit-setup/hash": [
+        2884617776,
+        1325537378,
+        620.699
+      ],
+      "extraction/inverse": [
+        2420843200,
+        1097698820,
+        2049.101
+      ],
+      "extraction/candidate-image": [
+        1914475705,
+        787438659,
+        5369.244
+      ],
+      "extraction/generic-agreement": [
+        40301802269,
+        21755347622,
+        11054.549
+      ],
+      "extraction/packed-agreement": [
+        6845083416,
+        3138781708,
+        3935.782
+      ],
+      "extraction/dense-tensor": [
+        233569178608,
+        129868574220,
+        45149.042
+      ],
+      "extraction/compressed-tensor": [
+        2306716112,
+        1150582361,
+        312.553
+      ],
+      "extraction/field-inner-product": [
+        7154893584,
+        4084575591,
+        1144.582
+      ],
+      "extraction/word-inner-product": [
+        1753894464,
+        719869612,
+        224.096
+      ],
+      "extraction/index-list": [
+        6298308492,
+        2545264963,
+        681.034
+      ],
+      "extraction/index-loop": [
+        3512776163,
+        1486139267,
+        635.185
+      ]
+    },
+    {
+      "verifier/proof": [
+        500271959,
+        324022189,
+        179.435
+      ],
+      "verifier/merkle-sibling": [
+        498431758,
+        310660710,
+        83.106
+      ],
+      "verifier/zero-count-root": [
+        174772435,
+        105119320,
+        32.338
+      ],
+      "verifier-fibonacci/proof": [
+        556334422,
+        348805443,
+        92.487
+      ],
+      "verifier-fibonacci/merkle-sibling": [
+        554533100,
+        364412417,
+        257.915
+      ],
+      "verifier-fibonacci/zero-count-root": [
+        190637613,
+        135142897,
+        169.457
+      ],
+      "pcs-set/initial-commit": [
+        684268653,
+        341678785,
+        222.891
+      ],
+      "pcs-set/bus": [
+        677132689,
+        326140091,
+        247.242
+      ],
+      "pcs-set/tables": [
+        40446261,
+        19862687,
+        10.172
+      ],
+      "pcs-set/keccak": [
+        2288805117,
+        3510566043,
+        2021.838
+      ],
+      "pcs-set/ring": [
+        2468476,
+        2014371,
+        10.24
+      ],
+      "pcs-set/basis": [
+        720676367,
+        351176472,
+        104.624
+      ],
+      "pcs-set/lanes": [
+        236512635,
+        165110041,
+        42.998
+      ],
+      "pcs-set/commit": [
+        390783309,
+        216339056,
+        86.969
+      ],
+      "pcs-set/ood": [
+        5989810,
+        5438644,
+        20.351
+      ],
+      "pcs-set/grind": [
+        1151762858,
+        559352757,
+        200.649
+      ],
+      "pcs-set/open": [
+        26681926,
+        16035946,
+        14.465
+      ],
+      "pcs-set/induce": [
+        239804403,
+        107817692,
+        46.764
+      ],
+      "pcs-set/introduce": [
+        18366037,
+        17222656,
+        20.889
+      ],
+      "pcs-set/folds": [
+        14821357,
+        12010254,
+        82.644
+      ],
+      "pcs-set/final": [
+        3713225,
+        2746022,
+        12.451
+      ],
+      "pcs-fibonacci/initial-commit": [
+        684694112,
+        349126133,
+        164.819
+      ],
+      "pcs-fibonacci/bus": [
+        748570931,
+        413164999,
+        763.234
+      ],
+      "pcs-fibonacci/tables": [
+        58442353,
+        33462000,
+        77.904
+      ],
+      "pcs-fibonacci/keccak": [
+        2288935186,
+        3599310803,
+        2718.285
+      ],
+      "pcs-fibonacci/ring": [
+        2468367,
+        2094932,
+        10.182
+      ],
+      "pcs-fibonacci/basis": [
+        752888794,
+        364723734,
+        122.813
+      ],
+      "pcs-fibonacci/lanes": [
+        238275506,
+        195360705,
+        100.78
+      ],
+      "pcs-fibonacci/commit": [
+        390704233,
+        250950120,
+        78.017
+      ],
+      "pcs-fibonacci/ood": [
+        5969609,
+        5316128,
+        37.842
+      ],
+      "pcs-fibonacci/grind": [
+        1332876722,
+        681078160,
+        306.414
+      ],
+      "pcs-fibonacci/open": [
+        26748786,
+        17730022,
+        13.03
+      ],
+      "pcs-fibonacci/induce": [
+        241658074,
+        117769456,
+        59.58
+      ],
+      "pcs-fibonacci/introduce": [
+        18427499,
+        15966943,
+        36.135
+      ],
+      "pcs-fibonacci/folds": [
+        13909933,
+        12278404,
+        88.193
+      ],
+      "pcs-fibonacci/final": [
+        3709957,
+        2513455,
+        0.702
+      ],
+      "commit-setup/load": [
+        1002063320,
+        573262300,
+        3096.091
+      ],
+      "commit-setup/program": [
+        225124440,
+        98986985,
+        32.213
+      ],
+      "commit-setup/hash": [
+        2884633848,
+        1252692696,
+        537.796
+      ],
+      "extraction/inverse": [
+        2420821392,
+        1105919335,
+        816.502
+      ],
+      "extraction/candidate-image": [
+        1914480088,
+        745428267,
+        651.189
+      ],
+      "extraction/generic-agreement": [
+        40301674275,
+        21737953047,
+        7494.019
+      ],
+      "extraction/packed-agreement": [
+        6845011337,
+        3263543121,
+        916.157
+      ],
+      "extraction/dense-tensor": [
+        233568131661,
+        127254833522,
+        35691.568
+      ],
+      "extraction/compressed-tensor": [
+        2306715889,
+        1117499753,
+        263.994
+      ],
+      "extraction/field-inner-product": [
+        7154947012,
+        4314414459,
+        1477.726
+      ],
+      "extraction/word-inner-product": [
+        1753894355,
+        840347068,
+        225.0
+      ],
+      "extraction/index-list": [
+        6298307325,
+        2671931339,
+        693.114
+      ],
+      "extraction/index-loop": [
+        3512776033,
+        1500822826,
+        386.468
+      ]
+    }
+  ],
+  "ratcheted_baseline": {
+    "verifier/proof": {
+      "instructions": 500269790,
+      "variation": 3e-06,
+      "tolerance": 0.005
+    },
+    "verifier/merkle-sibling": {
+      "instructions": 498431758,
+      "variation": 7.8e-05,
+      "tolerance": 0.005
+    },
+    "verifier/zero-count-root": {
+      "instructions": 174772106,
+      "variation": 2e-06,
+      "tolerance": 0.005
+    },
+    "verifier-fibonacci/proof": {
+      "instructions": 556319187,
+      "variation": 3.8e-05,
+      "tolerance": 0.005
+    },
+    "verifier-fibonacci/merkle-sibling": {
+      "instructions": 554493894,
+      "variation": 6.8e-05,
+      "tolerance": 0.005
+    },
+    "verifier-fibonacci/zero-count-root": {
+      "instructions": 190626556,
+      "variation": 5.8e-05,
+      "tolerance": 0.005
+    },
+    "pcs-set/initial-commit": {
+      "instructions": 684250982,
+      "variation": 2.6e-05,
+      "tolerance": 0.005
+    },
+    "pcs-set/bus": {
+      "instructions": 677072203,
+      "variation": 0.000117,
+      "tolerance": 0.005
+    },
+    "pcs-set/tables": {
+      "instructions": 40446244,
+      "variation": 0.0,
+      "tolerance": 0.005
+    },
+    "pcs-set/keccak": {
+      "instructions": 2288781557,
+      "variation": 2.8e-05,
+      "tolerance": 0.005
+    },
+    "pcs-set/ring": {
+      "instructions": 2468476,
+      "variation": 2.3e-05,
+      "tolerance": 0.005
+    },
+    "pcs-set/basis": {
+      "instructions": 720602502,
+      "variation": 2e-06,
+      "tolerance": 0.005
+    },
+    "pcs-set/lanes": {
+      "instructions": 236512629,
+      "variation": 1e-06,
+      "tolerance": 0.005
+    },
+    "pcs-set/commit": {
+      "instructions": 390669670,
+      "variation": 0.0,
+      "tolerance": 0.005
+    },
+    "pcs-set/ood": {
+      "instructions": 5973633,
+      "variation": 8e-06,
+      "tolerance": 0.005
+    },
+    "pcs-set/grind": {
+      "instructions": 1151759917,
+      "variation": 3e-06,
+      "tolerance": 0.005
+    },
+    "pcs-set/open": {
+      "instructions": 26681904,
+      "variation": 0.003181,
+      "tolerance": 0.005
+    },
+    "pcs-set/induce": {
+      "instructions": 239541121,
+      "variation": 5e-06,
+      "tolerance": 0.005
+    },
+    "pcs-set/introduce": {
+      "instructions": 18365946,
+      "variation": 0.000107,
+      "tolerance": 0.005
+    },
+    "pcs-set/folds": {
+      "instructions": 14810825,
+      "variation": 0.0,
+      "tolerance": 0.005
+    },
+    "pcs-set/final": {
+      "instructions": 3713225,
+      "variation": 0.0,
+      "tolerance": 0.005
+    },
+    "pcs-fibonacci/initial-commit": {
+      "instructions": 684689827,
+      "variation": 5e-05,
+      "tolerance": 0.005
+    },
+    "pcs-fibonacci/bus": {
+      "instructions": 748565449,
+      "variation": 7e-06,
+      "tolerance": 0.005
+    },
+    "pcs-fibonacci/tables": {
+      "instructions": 58342640,
+      "variation": 0.001709,
+      "tolerance": 0.005
+    },
+    "pcs-fibonacci/keccak": {
+      "instructions": 2289012381,
+      "variation": 2.3e-05,
+      "tolerance": 0.005
+    },
+    "pcs-fibonacci/ring": {
+      "instructions": 2468367,
+      "variation": 0.0,
+      "tolerance": 0.005
+    },
+    "pcs-fibonacci/basis": {
+      "instructions": 752832153,
+      "variation": 6.6e-05,
+      "tolerance": 0.005
+    },
+    "pcs-fibonacci/lanes": {
+      "instructions": 238275248,
+      "variation": 0.0,
+      "tolerance": 0.005
+    },
+    "pcs-fibonacci/commit": {
+      "instructions": 390704143,
+      "variation": 5e-06,
+      "tolerance": 0.005
+    },
+    "pcs-fibonacci/ood": {
+      "instructions": 5969609,
+      "variation": 6e-06,
+      "tolerance": 0.005
+    },
+    "pcs-fibonacci/grind": {
+      "instructions": 1332862189,
+      "variation": 1.9e-05,
+      "tolerance": 0.005
+    },
+    "pcs-fibonacci/open": {
+      "instructions": 26748766,
+      "variation": 1e-06,
+      "tolerance": 0.005
+    },
+    "pcs-fibonacci/induce": {
+      "instructions": 241418885,
+      "variation": 0.000275,
+      "tolerance": 0.005
+    },
+    "pcs-fibonacci/introduce": {
+      "instructions": 18343128,
+      "variation": 3e-06,
+      "tolerance": 0.005
+    },
+    "pcs-fibonacci/folds": {
+      "instructions": 13908321,
+      "variation": 2e-06,
+      "tolerance": 0.005
+    },
+    "pcs-fibonacci/final": {
+      "instructions": 3709957,
+      "variation": 0.0,
+      "tolerance": 0.005
+    },
+    "commit-setup/load": {
+      "instructions": 1002063320,
+      "variation": 0.000187,
+      "tolerance": 0.005
+    },
+    "commit-setup/program": {
+      "instructions": 225124439,
+      "variation": 3e-06,
+      "tolerance": 0.005
+    },
+    "commit-setup/hash": {
+      "instructions": 2884612904,
+      "variation": 6e-06,
+      "tolerance": 0.005
+    },
+    "extraction/inverse": {
+      "instructions": 2420815563,
+      "variation": 3e-06,
+      "tolerance": 0.005
+    },
+    "extraction/candidate-image": {
+      "instructions": 1914458123,
+      "variation": 1.3e-05,
+      "tolerance": 0.005
+    },
+    "extraction/generic-agreement": {
+      "instructions": 40301576772,
+      "variation": 4e-06,
+      "tolerance": 0.005
+    },
+    "extraction/packed-agreement": {
+      "instructions": 6845009815,
+      "variation": 0.0,
+      "tolerance": 0.005
+    },
+    "extraction/dense-tensor": {
+      "instructions": 233567657998,
+      "variation": 7e-06,
+      "tolerance": 0.005
+    },
+    "extraction/compressed-tensor": {
+      "instructions": 2306716112,
+      "variation": 6.7e-05,
+      "tolerance": 0.005
+    },
+    "extraction/field-inner-product": {
+      "instructions": 7154907462,
+      "variation": 6e-06,
+      "tolerance": 0.005
+    },
+    "extraction/word-inner-product": {
+      "instructions": 1753894324,
+      "variation": 0.0,
+      "tolerance": 0.005
+    },
+    "extraction/index-list": {
+      "instructions": 6298307545,
+      "variation": 9e-06,
+      "tolerance": 0.005
+    },
+    "extraction/index-loop": {
+      "instructions": 3512775989,
+      "variation": 0.0,
+      "tolerance": 0.005
+    }
+  },
+  "validation": {
+    "build": "lake build: passed",
+    "integration": "lake build nativeExtraction aggregationFixture LeanVmSecurityTests: passed",
+    "tests": "lake test: passed, including the axiom audit, complete retained-prover SET/Fibonacci Rust byte identity and all 49 gate entries",
+    "main_ceilings": "All 48 existing instruction and tolerance ceilings are at or below e629bdae; one new loader entry."
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "head": "e629bdae3a7d67306e9636490d1a3e6e57807882",
+  "method": "Acknowledged FIFO load-phase instructions assigned to the load entry symbol for static call-graph reachability. This is a phase measurement including marks and wrapper work, not a separate per-function instruction measurement.",
+  "binary_sha256": "8386ce35949a492abe2042d0889d6e6a25925ff6c118f51ee5dcb6f2ba17deae",
+  "sources": {
+    "LeanVmSecurity/Commit/Program.lean": "f15ceafd5baf848cd5ca643c94a2dedbed21afcd066f1db365ec30adde2b412d",
+    "LeanVmSecurity/Commit/WordBuffer.lean": "d76768ff179a3c4ce024579778ade3b13a5180b96293d35b6348091a5dd10735",
+    "bench/CommitSetup.lean": "89d8b0c54a4bd9cc8c268f0d02bf1bc4f5c5e533b846b0dff2107a48fb1b7ef7"
+  },
+  "runs": {
+    "lean": {
+      "results": {
+        "lp_LeanVmSecurity_LeanVmSecurity_Commit_LoadedProgram_load": {
+          "instructions": 1001955516,
+          "calls": 1
+        }
+      }
+    }
+  }
+}

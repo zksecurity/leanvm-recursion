@@ -1,0 +1,2429 @@
+{
+  "metadata": {
+    "affinity_cpu": 5,
+    "workers": 1,
+    "repetitions": 3,
+    "head": "4e800925169cf2ffebb40cccedff711edb60a52e",
+    "rust_revision": "9d8bce818aa7c7e18e67026e522a9b1539d0a57d",
+    "method": "User instructions at acknowledged nested boundaries of complete checked proofs; each parent includes its children. Loaded-host clocks are diagnostic.",
+    "manifest": {
+      "version": "1.3.0",
+      "packagesDir": ".lake/packages",
+      "packages": [
+        {
+          "url": "https://github.com/leanprover-community/mathlib4",
+          "type": "git",
+          "subDir": null,
+          "scope": "",
+          "rev": "56a005855ea17e0b0958f73ec801ae140b0a1679",
+          "name": "mathlib",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "v4.35.0",
+          "inherited": false,
+          "configFile": "lakefile.lean"
+        },
+        {
+          "url": "https://github.com/Verified-zkEVM/clean.git",
+          "type": "git",
+          "subDir": null,
+          "scope": "",
+          "rev": "2ca265f5c402d71911e4a2c865ea29c8e03fbef2",
+          "name": "Clean",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "2ca265f5c402d71911e4a2c865ea29c8e03fbef2",
+          "inherited": false,
+          "configFile": "lakefile.lean"
+        },
+        {
+          "url": "https://github.com/mitschabaude-bot/CompPoly.git",
+          "type": "git",
+          "subDir": null,
+          "scope": "",
+          "rev": "5f494a0ffa3913ee41fd1ed2535351c2e1f38d3f",
+          "name": "CompPoly",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "5f494a0ffa3913ee41fd1ed2535351c2e1f38d3f",
+          "inherited": false,
+          "configFile": "lakefile.lean"
+        },
+        {
+          "url": "https://github.com/mitschabaude-bot/VCVio.git",
+          "type": "git",
+          "subDir": null,
+          "scope": "",
+          "rev": "b15b5fb1f627daf1bf913c0ba30b6dc5c92128b5",
+          "name": "VCVio",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "b15b5fb1f627daf1bf913c0ba30b6dc5c92128b5",
+          "inherited": false,
+          "configFile": "lakefile.lean"
+        },
+        {
+          "url": "https://github.com/mitschabaude-bot/ArkLib.git",
+          "type": "git",
+          "subDir": null,
+          "scope": "",
+          "rev": "ba43933c0a8a6028180afda19f4b883802f70093",
+          "name": "Arklib",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "ba43933c0a8a6028180afda19f4b883802f70093",
+          "inherited": false,
+          "configFile": "lakefile.toml"
+        },
+        {
+          "type": "path",
+          "scope": "",
+          "name": "CompStark",
+          "manifestFile": "lake-manifest.json",
+          "inherited": false,
+          "dir": "../CompStark-wt/pcs-scalar-loops",
+          "copy": false,
+          "configFile": "lakefile.lean"
+        },
+        {
+          "url": "https://github.com/leanprover-community/plausible",
+          "type": "git",
+          "subDir": null,
+          "scope": "leanprover-community",
+          "rev": "dfa4f38190d07c37e315953e08b90fe2d95b3c24",
+          "name": "plausible",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "main",
+          "inherited": true,
+          "configFile": "lakefile.toml"
+        },
+        {
+          "url": "https://github.com/leanprover-community/LeanSearchClient",
+          "type": "git",
+          "subDir": null,
+          "scope": "leanprover-community",
+          "rev": "d6b4c7be5be75ec4917c873ac50c756dc1436372",
+          "name": "LeanSearchClient",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "main",
+          "inherited": true,
+          "configFile": "lakefile.toml"
+        },
+        {
+          "url": "https://github.com/leanprover-community/import-graph",
+          "type": "git",
+          "subDir": null,
+          "scope": "leanprover-community",
+          "rev": "a41f0e9a4dea23188ea9cc1c41ac9f8bbafe0b93",
+          "name": "importGraph",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "main",
+          "inherited": true,
+          "configFile": "lakefile.toml"
+        },
+        {
+          "url": "https://github.com/leanprover-community/ProofWidgets4",
+          "type": "git",
+          "subDir": null,
+          "scope": "leanprover-community",
+          "rev": "df72b022e558978a1c50264cfc4d7fec86fa8e04",
+          "name": "proofwidgets",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "main",
+          "inherited": true,
+          "configFile": "lakefile.lean"
+        },
+        {
+          "url": "https://github.com/leanprover-community/aesop",
+          "type": "git",
+          "subDir": null,
+          "scope": "leanprover-community",
+          "rev": "4a174c490d8707121c4a9290800489f105d85e07",
+          "name": "aesop",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "master",
+          "inherited": true,
+          "configFile": "lakefile.toml"
+        },
+        {
+          "url": "https://github.com/leanprover-community/quote4",
+          "type": "git",
+          "subDir": null,
+          "scope": "leanprover-community",
+          "rev": "dce0ad79c486cb1fb504af04f953c3466b0c6db8",
+          "name": "Qq",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "master",
+          "inherited": true,
+          "configFile": "lakefile.toml"
+        },
+        {
+          "url": "https://github.com/leanprover-community/batteries",
+          "type": "git",
+          "subDir": null,
+          "scope": "leanprover-community",
+          "rev": "66e469188fe07963e5cf666c7d4433f45b8131c5",
+          "name": "batteries",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "main",
+          "inherited": true,
+          "configFile": "lakefile.toml"
+        },
+        {
+          "url": "https://github.com/lean-crypto-foundations/QuantumFoundations",
+          "type": "git",
+          "subDir": null,
+          "scope": "",
+          "rev": "901aaab7967ceecd2240d0b38bbde7cf3e2c14ac",
+          "name": "QuantumFoundations",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "901aaab7967ceecd2240d0b38bbde7cf3e2c14ac",
+          "inherited": true,
+          "configFile": "lakefile.toml"
+        },
+        {
+          "url": "https://github.com/Verified-zkEVM/PolyFun",
+          "type": "git",
+          "subDir": null,
+          "scope": "",
+          "rev": "4181c82238142d9b73403fbf4c4b13e1a801e400",
+          "name": "PolyFun",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "4181c82238142d9b73403fbf4c4b13e1a801e400",
+          "inherited": true,
+          "configFile": "lakefile.toml"
+        },
+        {
+          "url": "https://github.com/PatrickMassot/checkdecls.git",
+          "type": "git",
+          "subDir": null,
+          "scope": "",
+          "rev": "3d425859e73fcfbef85b9638c2a91708ef4a22d4",
+          "name": "checkdecls",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "lean4.18.0",
+          "inherited": true,
+          "configFile": "lakefile.lean"
+        },
+        {
+          "url": "https://github.com/leanprover/doc-gen4",
+          "type": "git",
+          "subDir": null,
+          "scope": "",
+          "rev": "0e1ffe2e4ba5ecfdfaf15c65b8d3805dbb7134ae",
+          "name": "\u00abdoc-gen4\u00bb",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "v4.35.0",
+          "inherited": true,
+          "configFile": "lakefile.lean"
+        },
+        {
+          "url": "https://github.com/leanprover/lean4-cli",
+          "type": "git",
+          "subDir": null,
+          "scope": "leanprover",
+          "rev": "c24fe6078c630e89b489bffe59b3e20ac30d12c8",
+          "name": "Cli",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "v4.35.0",
+          "inherited": true,
+          "configFile": "lakefile.toml"
+        },
+        {
+          "url": "https://github.com/leanprover/cslib",
+          "type": "git",
+          "subDir": null,
+          "scope": "leanprover",
+          "rev": "5b56df99362532c46e1175381fbbdd755bd56030",
+          "name": "cslib",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "v4.35.0",
+          "inherited": true,
+          "configFile": "lakefile.toml"
+        },
+        {
+          "url": "https://github.com/leanprover/leansqlite",
+          "type": "git",
+          "subDir": null,
+          "scope": "",
+          "rev": "4ed2f27ecf81792abc8ff848670ac4356d0c4794",
+          "name": "leansqlite",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "main",
+          "inherited": true,
+          "configFile": "lakefile.lean"
+        },
+        {
+          "url": "https://github.com/fgdorais/lean4-unicode-basic",
+          "type": "git",
+          "subDir": null,
+          "scope": "",
+          "rev": "6e48acac3a91665fcdc4a20d50b7ce6b7b41711f",
+          "name": "UnicodeBasic",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "main",
+          "inherited": true,
+          "configFile": "lakefile.lean"
+        },
+        {
+          "url": "https://github.com/dupuisf/BibtexQuery",
+          "type": "git",
+          "subDir": null,
+          "scope": "",
+          "rev": "876b844aa52183cbcc0d82fdd4d1fc349f0dac34",
+          "name": "BibtexQuery",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "master",
+          "inherited": true,
+          "configFile": "lakefile.toml"
+        },
+        {
+          "url": "https://github.com/acmepjz/md4lean",
+          "type": "git",
+          "subDir": null,
+          "scope": "",
+          "rev": "31907cc18f48a95384f99cee5582c00fb39e0f67",
+          "name": "MD4Lean",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "main",
+          "inherited": true,
+          "configFile": "lakefile.lean"
+        }
+      ],
+      "name": "LeanVmSecurity",
+      "lakeDir": ".lake",
+      "fixedToolchain": false
+    },
+    "binaries": {
+      "before": "c85dda7b3cd44e81ef19ac9560b5c50faa124641ac22b40024e2cdae877c3c82",
+      "after": "aef69d6dd12aecf9d4623f725ace6d78310efc7b39fa1b7db1fdd7c54592f48f",
+      "rust": "afa442b1f7a66e24ae6df826e7f58b183958612671eedb7aec0389991ac707df"
+    },
+    "sources": {
+      "LeanVmSecurity/Prover/PcsBasis.lean": "c580638761dfd34a8df2deae8465aaf5846ccd7d9d4c5702051362fb769655ef",
+      "LeanVmSecurity/Prover/PcsBasisDeferred.lean": "97a6de0668b685271cedc2ac06747471d02f595e1910fcdb201493bcda056659",
+      "LeanVmSecurity/Prover/PcsBasisFactors.lean": "74250f3aae0a7d815a49d3df6a501ffb503dddc0a50959ee1197e8827f73f90a",
+      "LeanVmSecurity/Prover/PcsBasisLanes.lean": "8433121b30d1fe7c2587a4d11fe078d92e5e08bb05bbd5513338b19b68418c8d",
+      "LeanVmSecurity/Prover/PcsBasisMachine.lean": "59b646f7a4dc55da820bd459ce51134f4a0401eaaa555bdcde029f2f3dd0e691",
+      "LeanVmSecurity/Prover/PcsBasisOpen.lean": "d96574b51a88310e8126b19f64e692553168963aee91575044b1ea48b9a48630",
+      "LeanVmSecurity/Prover/PcsBasisPoint.lean": "98e726dff4b20f2f737d83e2552a8a962f30e2b64bed7badc56682b024582d96",
+      "LeanVmSecurity/Prover/PcsBasisReady.lean": "eebead113dc203831df6a074569c1123bd62474beb85356f1652288093d38a2d",
+      "LeanVmSecurity/Prover/PcsBasisTensor.lean": "1fb24af5e65796dacbc5ee68ec6f53ab8e9f68ecc7867fad2cee675d32c1fce2",
+      "LeanVmSecurity/Prover/PcsBasisWordLanes.lean": "0965ae3e20581f88c1d7b84bc8b53423b4f1213d743d75d0d732c62536d6d2e5"
+    },
+    "shared_sources": {
+      "CompStark/Pcs/Accumulated.lean": "458daeecbd811280648f165a64948b304778be341cebec121cbb11586c3404a4",
+      "CompStark/Pcs/Basis.lean": "84bf3a35c4db13a0e708a1a55fe32633e679c63163ebaf9c7c67234913c0cd64",
+      "CompStark/Pcs/BasisColumn.lean": "5b0fd8b190833ff4b65a763460022d8d9f489d0096d80d38c4d23f72dc34edc1",
+      "CompStark/Pcs/BasisColumnPrepared.lean": "5e17d8f76984e10494f63d11dd2050db3c75ce372ff845c202f0a0cd2597231b",
+      "CompStark/Pcs/BasisWindow.lean": "fb4e8a41fc287e71cfc016918133d7bc1bd031035dcc6e211b625ca68bce9a8a",
+      "CompStark/Pcs/BitFold.lean": "47e263d8e53fe8bc6b072b1a3e9bbee986a0591541183132aa4bee16c1df739f",
+      "CompStark/Pcs/ByteFoldRows.lean": "35d0fb6f1222dce19983201566fc06da3b10b2cb3f3b618e4f384a9511aa3026",
+      "CompStark/Pcs/ChallengeFold.lean": "e8f437762ed1759f313f7f8651b6ea88f0930f201ed65d00b43c1a565c1de3a8",
+      "CompStark/Pcs/CompactInduction.lean": "4da95ae9c85a68548d310e0508fa9188cb03aa8302fde450362c86b49190d733",
+      "CompStark/Pcs/CoordinateMap.lean": "3ea6f8c9cdc7d9644a3be0b36bfdad34a13eacfa7449becb0698cbef49bf72fb",
+      "CompStark/Pcs/DenseInduction.lean": "2bfed9cfb70115fdecaa4d3531de5204be6c6eb698d28d9db1ee9860ff07ad65",
+      "CompStark/Pcs/DirectSums.lean": "57824558f57bd49d9a988a4a831e66f8bd2a7f8b99a71922a4af61c16a097ff0",
+      "CompStark/Pcs/Encoding.lean": "8eb035228af79419d1d435eed0cf593be339da3583ff301127c7e11a7656115e",
+      "CompStark/Pcs/FusedPairs.lean": "3984b3577f495e0cef01d024ddf269864cba6cf4ae2fddcf0eea49454b99287e",
+      "CompStark/Pcs/FusedRound.lean": "caad3c904de7751aa1a82201d52e21cbb18e3d5bb3123aea8d61248798a1387f",
+      "CompStark/Pcs/FusedTensor.lean": "ab0495c820f815bf1e04f947b8f1d32988c5c6365980af3911b57cb1ff11b738",
+      "CompStark/Pcs/HonestRound.lean": "9aeac378de623432da14b1744dfef29de266d74240ceec32d27661b74d7eb4ee",
+      "CompStark/Pcs/HonestWhir.lean": "d46935a38edc5c6d49f6a5f7417950d235b84552c14f2adaec1815dce02e4540",
+      "CompStark/Pcs/Induction.lean": "1413b4b4a8990a4b125100bcc5d4f0d5a6618c9c1f847c271bbec24ca2f6039a",
+      "CompStark/Pcs/InductionDot.lean": "e9f8ee229ad2f21e214ea2969fb3e9dd041eab262805040c2b6a16311adf1405",
+      "CompStark/Pcs/MixedDot.lean": "c0361c08cad48c5798f02260df5155da4f7ff5a43572009d7abae6b7ffeb87aa",
+      "CompStark/Pcs/NativeBasis.lean": "442d8c9c5956c53e540ec1ddc0b6ffe9d9e34789a7c55cdddbddbedd23c1e820",
+      "CompStark/Pcs/NativeRound.lean": "64d3dc420c1c27b2aa31f5e9d91c21ebfa77da7f40435f8fccb719c2e76defdf",
+      "CompStark/Pcs/PackedInductionDot.lean": "13c886b501d35bb63612503442bf11c8e4d1531f2bda3b6f3208c903ff88bb10",
+      "CompStark/Pcs/Projected.lean": "fb931e238d5a814ecf284752045ec40f9eb59037067472e2115d4cd6c299ec42",
+      "CompStark/Pcs/RingSwitch.lean": "f49db3c565988706d0f77a5e7076802e39069fcb2872dfd233e895f9e6985634",
+      "CompStark/Pcs/SparseInduction.lean": "acc8506e330fcbaa55b13dfef00b51d578d997a184f37a4b44d8ea74e69ed379",
+      "CompStark/Pcs/SparseStrip.lean": "2f0210e6ec04d789a7fdbf6129df208652cf276cb4705d18055a31fce867a39d",
+      "CompStark/Pcs/Tensor.lean": "75346006123ee95f81991b8d434d8f267c9a7a8e9781680af4acbf49019c798c",
+      "CompStark/Pcs/TensorProjection.lean": "6c392a1c75212eaddbe89045688c8f773b3a3268c7bb2d50c1cd9b5677350703",
+      "CompStark/Pcs/TensorProjectionActive.lean": "37aa8b94754a05d9a318370eb688042e6bc2c341ecf5ff685f1c358709ab225f",
+      "CompStark/Pcs/TensorProjectionPacked.lean": "1a89fbae405ff0484279c2adb9f4f729a52f49eca0b72755c13f21aaed297554",
+      "CompStark/Pcs/TensorRing.lean": "2fe1c3b6dbbe5434bd6d8f6a174ab8b10d5158fc4a9db2367bfaa7f29f81db02",
+      "CompStark/Pcs/TiledInduction.lean": "6e1626c4f747f323fef02f935439fc7332c98f5b0433a4a8f4731d985c26ba58",
+      "CompStark/Pcs/TwiddleRow.lean": "361c456851af018884a1a752fd1630274334ee09883dbff8cf64189fea2a036b",
+      "CompStark/Pcs/WindowBitFold.lean": "9e7560a57ebf375b41e3d1068672d87c8c6a3aa3dbbadc61b8d8e15e8f7c4c7a",
+      "CompStark/Pcs/WindowFold.lean": "3a7c2eed6fa081a7648c3018e170cdae5626d186783669a514b9dc70fc1fc86b",
+      "CompStark/Pcs/WindowScatter.lean": "33f57f3e11db4cb51c3c7a58f7c0ae04145032a8544af9095563836e142014e8"
+    },
+    "fixtures": {
+      "revision": "9d8bce818aa7c7e18e67026e522a9b1539d0a57d",
+      "files": {
+        "fibonacci/merkle-0-hashes.bin": {
+          "bytes": 38336,
+          "sha256": "594221ee7ba1bed14aa18531affa5d14239735905bbe5d2ebcc668a3ff45ed15"
+        },
+        "fibonacci/merkle-0-rows.bin": {
+          "bytes": 71040,
+          "sha256": "6d504738e63e6fbd0b2a2538662541d3a8562c8ae2757c221403775cd3976b15"
+        },
+        "fibonacci/merkle-1-hashes.bin": {
+          "bytes": 11520,
+          "sha256": "58ea137a9ddc2e77a1d4704ddd35cd67ccfd15c136f7e36bed2d20c63c584660"
+        },
+        "fibonacci/merkle-1-rows.bin": {
+          "bytes": 21504,
+          "sha256": "41a8d84784ead55ed4e6fdeab4cc0426b47474bea12aaead65938b121af62729"
+        },
+        "fibonacci/merkle-2-hashes.bin": {
+          "bytes": 6144,
+          "sha256": "0ecfb817c3dd6ff48ecfe9b586edf067e63d083b90c0b54ac02a45e7a006ec0d"
+        },
+        "fibonacci/merkle-2-rows.bin": {
+          "bytes": 12288,
+          "sha256": "db65aba70e5f901d768d750d9899e17e0fd1dfe3864930c4ba331e320b22429a"
+        },
+        "fibonacci/proof.bin": {
+          "bytes": 208712,
+          "sha256": "84e69b0cf5d6fa8e865d1a0460b27e60068acfc46f16531fbde25ae5a4ff6ddc"
+        },
+        "fibonacci/stream.bin": {
+          "bytes": 45336,
+          "sha256": "6f23370d47915236522344567fe599c40e9047e0ca9f8c8ecd8774dc832fd72b"
+        },
+        "set/merkle-0-hashes.bin": {
+          "bytes": 36928,
+          "sha256": "6b31e430cc936aa9e5432b128df4799b9d95e30f1786bd7a91b00e702838acfc"
+        },
+        "set/merkle-0-rows.bin": {
+          "bytes": 67792,
+          "sha256": "413540945d80b5378f03246f577c1fa474e158e2b7d3cced213f11468ab6c555"
+        },
+        "set/merkle-1-hashes.bin": {
+          "bytes": 10720,
+          "sha256": "efbeaa9ac20337582d8c1533e25745a5f310a120f954d2387c67487279c1c574"
+        },
+        "set/merkle-1-rows.bin": {
+          "bytes": 21504,
+          "sha256": "bd61df6c1e3ce6d7ab4e5dcefcdaffbbc34f8e1b156bdba99a360fb2a1132f99"
+        },
+        "set/merkle-2-hashes.bin": {
+          "bytes": 6080,
+          "sha256": "f4fe8d35935333c1d80663d4b6441a26dbb5563ad3a7b6e77857a60ef26d17d8"
+        },
+        "set/merkle-2-rows.bin": {
+          "bytes": 12288,
+          "sha256": "3f54bbb1bca0f13d65a959f11c59f6cb6778b997d47e5ae273e23713905b1259"
+        },
+        "set/proof.bin": {
+          "bytes": 203128,
+          "sha256": "794b694bc4da753d303226a74c46cc32e4a5c8f32cad06a73247e380b57b83d9"
+        },
+        "set/stream.bin": {
+          "bytes": 45264,
+          "sha256": "9a38621d9f22b017986f0f0011fee3a61151905d1c6fae5e313e7e0b120658ae"
+        }
+      }
+    },
+    "before_revision": "4e800925169cf2ffebb40cccedff711edb60a52e",
+    "before_manifest": {
+      "version": "1.3.0",
+      "packagesDir": ".lake/packages",
+      "packages": [
+        {
+          "url": "https://github.com/leanprover-community/mathlib4",
+          "type": "git",
+          "subDir": null,
+          "scope": "",
+          "rev": "56a005855ea17e0b0958f73ec801ae140b0a1679",
+          "name": "mathlib",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "v4.35.0",
+          "inherited": false,
+          "configFile": "lakefile.lean"
+        },
+        {
+          "url": "https://github.com/Verified-zkEVM/clean.git",
+          "type": "git",
+          "subDir": null,
+          "scope": "",
+          "rev": "2ca265f5c402d71911e4a2c865ea29c8e03fbef2",
+          "name": "Clean",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "2ca265f5c402d71911e4a2c865ea29c8e03fbef2",
+          "inherited": false,
+          "configFile": "lakefile.lean"
+        },
+        {
+          "url": "https://github.com/mitschabaude-bot/CompPoly.git",
+          "type": "git",
+          "subDir": null,
+          "scope": "",
+          "rev": "5f494a0ffa3913ee41fd1ed2535351c2e1f38d3f",
+          "name": "CompPoly",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "5f494a0ffa3913ee41fd1ed2535351c2e1f38d3f",
+          "inherited": false,
+          "configFile": "lakefile.lean"
+        },
+        {
+          "url": "https://github.com/mitschabaude-bot/VCVio.git",
+          "type": "git",
+          "subDir": null,
+          "scope": "",
+          "rev": "b15b5fb1f627daf1bf913c0ba30b6dc5c92128b5",
+          "name": "VCVio",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "b15b5fb1f627daf1bf913c0ba30b6dc5c92128b5",
+          "inherited": false,
+          "configFile": "lakefile.lean"
+        },
+        {
+          "url": "https://github.com/mitschabaude-bot/ArkLib.git",
+          "type": "git",
+          "subDir": null,
+          "scope": "",
+          "rev": "ba43933c0a8a6028180afda19f4b883802f70093",
+          "name": "Arklib",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "ba43933c0a8a6028180afda19f4b883802f70093",
+          "inherited": false,
+          "configFile": "lakefile.toml"
+        },
+        {
+          "url": "https://github.com/zksecurity/CompStark.git",
+          "type": "git",
+          "subDir": null,
+          "scope": "",
+          "rev": "9803313c9974a1a7f06728c8e4dae53fa45c16a0",
+          "name": "CompStark",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "9803313c9974a1a7f06728c8e4dae53fa45c16a0",
+          "inherited": false,
+          "configFile": "lakefile.lean"
+        },
+        {
+          "url": "https://github.com/leanprover-community/plausible",
+          "type": "git",
+          "subDir": null,
+          "scope": "leanprover-community",
+          "rev": "dfa4f38190d07c37e315953e08b90fe2d95b3c24",
+          "name": "plausible",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "main",
+          "inherited": true,
+          "configFile": "lakefile.toml"
+        },
+        {
+          "url": "https://github.com/leanprover-community/LeanSearchClient",
+          "type": "git",
+          "subDir": null,
+          "scope": "leanprover-community",
+          "rev": "d6b4c7be5be75ec4917c873ac50c756dc1436372",
+          "name": "LeanSearchClient",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "main",
+          "inherited": true,
+          "configFile": "lakefile.toml"
+        },
+        {
+          "url": "https://github.com/leanprover-community/import-graph",
+          "type": "git",
+          "subDir": null,
+          "scope": "leanprover-community",
+          "rev": "a41f0e9a4dea23188ea9cc1c41ac9f8bbafe0b93",
+          "name": "importGraph",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "main",
+          "inherited": true,
+          "configFile": "lakefile.toml"
+        },
+        {
+          "url": "https://github.com/leanprover-community/ProofWidgets4",
+          "type": "git",
+          "subDir": null,
+          "scope": "leanprover-community",
+          "rev": "df72b022e558978a1c50264cfc4d7fec86fa8e04",
+          "name": "proofwidgets",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "main",
+          "inherited": true,
+          "configFile": "lakefile.lean"
+        },
+        {
+          "url": "https://github.com/leanprover-community/aesop",
+          "type": "git",
+          "subDir": null,
+          "scope": "leanprover-community",
+          "rev": "4a174c490d8707121c4a9290800489f105d85e07",
+          "name": "aesop",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "master",
+          "inherited": true,
+          "configFile": "lakefile.toml"
+        },
+        {
+          "url": "https://github.com/leanprover-community/quote4",
+          "type": "git",
+          "subDir": null,
+          "scope": "leanprover-community",
+          "rev": "dce0ad79c486cb1fb504af04f953c3466b0c6db8",
+          "name": "Qq",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "master",
+          "inherited": true,
+          "configFile": "lakefile.toml"
+        },
+        {
+          "url": "https://github.com/leanprover-community/batteries",
+          "type": "git",
+          "subDir": null,
+          "scope": "leanprover-community",
+          "rev": "66e469188fe07963e5cf666c7d4433f45b8131c5",
+          "name": "batteries",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "main",
+          "inherited": true,
+          "configFile": "lakefile.toml"
+        },
+        {
+          "url": "https://github.com/lean-crypto-foundations/QuantumFoundations",
+          "type": "git",
+          "subDir": null,
+          "scope": "",
+          "rev": "901aaab7967ceecd2240d0b38bbde7cf3e2c14ac",
+          "name": "QuantumFoundations",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "901aaab7967ceecd2240d0b38bbde7cf3e2c14ac",
+          "inherited": true,
+          "configFile": "lakefile.toml"
+        },
+        {
+          "url": "https://github.com/Verified-zkEVM/PolyFun",
+          "type": "git",
+          "subDir": null,
+          "scope": "",
+          "rev": "4181c82238142d9b73403fbf4c4b13e1a801e400",
+          "name": "PolyFun",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "4181c82238142d9b73403fbf4c4b13e1a801e400",
+          "inherited": true,
+          "configFile": "lakefile.toml"
+        },
+        {
+          "url": "https://github.com/PatrickMassot/checkdecls.git",
+          "type": "git",
+          "subDir": null,
+          "scope": "",
+          "rev": "3d425859e73fcfbef85b9638c2a91708ef4a22d4",
+          "name": "checkdecls",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "lean4.18.0",
+          "inherited": true,
+          "configFile": "lakefile.lean"
+        },
+        {
+          "url": "https://github.com/leanprover/doc-gen4",
+          "type": "git",
+          "subDir": null,
+          "scope": "",
+          "rev": "0e1ffe2e4ba5ecfdfaf15c65b8d3805dbb7134ae",
+          "name": "\u00abdoc-gen4\u00bb",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "v4.35.0",
+          "inherited": true,
+          "configFile": "lakefile.lean"
+        },
+        {
+          "url": "https://github.com/leanprover/lean4-cli",
+          "type": "git",
+          "subDir": null,
+          "scope": "leanprover",
+          "rev": "c24fe6078c630e89b489bffe59b3e20ac30d12c8",
+          "name": "Cli",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "v4.35.0",
+          "inherited": true,
+          "configFile": "lakefile.toml"
+        },
+        {
+          "url": "https://github.com/leanprover/cslib",
+          "type": "git",
+          "subDir": null,
+          "scope": "leanprover",
+          "rev": "5b56df99362532c46e1175381fbbdd755bd56030",
+          "name": "cslib",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "v4.35.0",
+          "inherited": true,
+          "configFile": "lakefile.toml"
+        },
+        {
+          "url": "https://github.com/leanprover/leansqlite",
+          "type": "git",
+          "subDir": null,
+          "scope": "",
+          "rev": "4ed2f27ecf81792abc8ff848670ac4356d0c4794",
+          "name": "leansqlite",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "main",
+          "inherited": true,
+          "configFile": "lakefile.lean"
+        },
+        {
+          "url": "https://github.com/fgdorais/lean4-unicode-basic",
+          "type": "git",
+          "subDir": null,
+          "scope": "",
+          "rev": "6e48acac3a91665fcdc4a20d50b7ce6b7b41711f",
+          "name": "UnicodeBasic",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "main",
+          "inherited": true,
+          "configFile": "lakefile.lean"
+        },
+        {
+          "url": "https://github.com/dupuisf/BibtexQuery",
+          "type": "git",
+          "subDir": null,
+          "scope": "",
+          "rev": "876b844aa52183cbcc0d82fdd4d1fc349f0dac34",
+          "name": "BibtexQuery",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "master",
+          "inherited": true,
+          "configFile": "lakefile.toml"
+        },
+        {
+          "url": "https://github.com/acmepjz/md4lean",
+          "type": "git",
+          "subDir": null,
+          "scope": "",
+          "rev": "31907cc18f48a95384f99cee5582c00fb39e0f67",
+          "name": "MD4Lean",
+          "manifestFile": "lake-manifest.json",
+          "inputRev": "main",
+          "inherited": true,
+          "configFile": "lakefile.lean"
+        }
+      ],
+      "name": "LeanVmSecurity",
+      "lakeDir": ".lake",
+      "fixedToolchain": false
+    }
+  },
+  "runs": [
+    {
+      "phases": {
+        "initial-commit": {
+          "instructions": 3551999377,
+          "cycles": 1887282466,
+          "boundary_ns": 630222113
+        },
+        "bus": {
+          "instructions": 785813432,
+          "cycles": 417655906,
+          "boundary_ns": 310898562
+        },
+        "tables": {
+          "instructions": 40761620,
+          "cycles": 23894439,
+          "boundary_ns": 6815957
+        },
+        "keccak": {
+          "instructions": 2552045636,
+          "cycles": 2227670500,
+          "boundary_ns": 668233567
+        },
+        "ring": {
+          "instructions": 2467601,
+          "cycles": 1728893,
+          "boundary_ns": 495683
+        },
+        "basis": {
+          "instructions": 1212597680,
+          "cycles": 601993312,
+          "boundary_ns": 154689816
+        },
+        "lanes": {
+          "instructions": 296394523,
+          "cycles": 200367082,
+          "boundary_ns": 51598228
+        },
+        "commit": {
+          "instructions": 2045954156,
+          "cycles": 1066881803,
+          "boundary_ns": 289305652
+        },
+        "ood": {
+          "instructions": 11932019,
+          "cycles": 8890920,
+          "boundary_ns": 2477978
+        },
+        "grind": {
+          "instructions": 2643617264,
+          "cycles": 1415463535,
+          "boundary_ns": 376293978
+        },
+        "open": {
+          "instructions": 26964965,
+          "cycles": 15899322,
+          "boundary_ns": 4374930
+        },
+        "induce": {
+          "instructions": 338766674,
+          "cycles": 177535323,
+          "boundary_ns": 48407857
+        },
+        "introduce": {
+          "instructions": 24347082,
+          "cycles": 19733096,
+          "boundary_ns": 5373258
+        },
+        "folds": {
+          "instructions": 19945534,
+          "cycles": 12982509,
+          "boundary_ns": 3961855
+        },
+        "final": {
+          "instructions": 3811865,
+          "cycles": 2800645,
+          "boundary_ns": 847836
+        },
+        "pcs": {
+          "instructions": 6642533088,
+          "cycles": 3545965954,
+          "boundary_ns": 946046810
+        }
+      },
+      "output": "set: factored Basis and all six lane rounds match dense production; terms=333 shared_point_windows=87\nset: native proof accepted by certified byte verifier\nset: complete proof bytes identical to Rust (203128 bytes)\nset: native witness \u2192 commitment \u2192 bus \u2192 tables \u2192 Keccak GKR \u2192 PCS match Rust; commit_ns=629772500 downstream_ns=2723598202\nphase=all phase_ns=0\n",
+      "load_before": [
+        111.107421875,
+        105.76513671875,
+        105.6220703125
+      ],
+      "load_after": [
+        110.3447265625,
+        105.78662109375,
+        105.63134765625
+      ],
+      "max_rss_kib": 277312,
+      "engine": "before",
+      "fixture": "set",
+      "repetition": 0
+    },
+    {
+      "phases": {
+        "initial-commit": {
+          "instructions": 3552031092,
+          "cycles": 1879851557,
+          "boundary_ns": 953642033
+        },
+        "bus": {
+          "instructions": 785825712,
+          "cycles": 429697547,
+          "boundary_ns": 318354025
+        },
+        "tables": {
+          "instructions": 40761665,
+          "cycles": 23232997,
+          "boundary_ns": 6147063
+        },
+        "keccak": {
+          "instructions": 2551944403,
+          "cycles": 2171354942,
+          "boundary_ns": 1601191168
+        },
+        "ring": {
+          "instructions": 2467705,
+          "cycles": 1866043,
+          "boundary_ns": 563314
+        },
+        "basis": {
+          "instructions": 720571670,
+          "cycles": 341516019,
+          "boundary_ns": 116400469
+        },
+        "lanes": {
+          "instructions": 236523716,
+          "cycles": 169119007,
+          "boundary_ns": 43437152
+        },
+        "commit": {
+          "instructions": 2045833964,
+          "cycles": 1007265923,
+          "boundary_ns": 261779281
+        },
+        "ood": {
+          "instructions": 5967726,
+          "cycles": 5590466,
+          "boundary_ns": 1615341
+        },
+        "grind": {
+          "instructions": 2643600798,
+          "cycles": 1134781719,
+          "boundary_ns": 290387170
+        },
+        "open": {
+          "instructions": 26959312,
+          "cycles": 14205237,
+          "boundary_ns": 3852758
+        },
+        "induce": {
+          "instructions": 338751159,
+          "cycles": 158910137,
+          "boundary_ns": 42144324
+        },
+        "introduce": {
+          "instructions": 18362682,
+          "cycles": 12547138,
+          "boundary_ns": 3398653
+        },
+        "folds": {
+          "instructions": 14364395,
+          "cycles": 5500801,
+          "boundary_ns": 1698760
+        },
+        "final": {
+          "instructions": 3777063,
+          "cycles": 2551990,
+          "boundary_ns": 735895
+        },
+        "pcs": {
+          "instructions": 6072901311,
+          "cycles": 2873519466,
+          "boundary_ns": 773127058
+        }
+      },
+      "output": "set: factored Basis and all six lane rounds match dense production; terms=333 shared_point_windows=87\nset: native proof accepted by certified byte verifier\nset: complete proof bytes identical to Rust (203128 bytes)\nset: native witness \u2192 commitment \u2192 bus \u2192 tables \u2192 Keccak GKR \u2192 PCS match Rust; commit_ns=953406582 downstream_ns=3357814297\nphase=all phase_ns=0\n",
+      "load_before": [
+        110.3447265625,
+        105.78662109375,
+        105.63134765625
+      ],
+      "load_after": [
+        111.2529296875,
+        106.125,
+        105.7431640625
+      ],
+      "max_rss_kib": 263860,
+      "engine": "after",
+      "fixture": "set",
+      "repetition": 0
+    },
+    {
+      "phases": {
+        "initial-commit": {
+          "instructions": 155398361,
+          "cycles": 67965089,
+          "boundary_ns": 26609595
+        },
+        "bus": {
+          "instructions": 80956934,
+          "cycles": 46838019,
+          "boundary_ns": 23201052
+        },
+        "tables": {
+          "instructions": 5496337,
+          "cycles": 3899227,
+          "boundary_ns": 1087477
+        },
+        "keccak": {
+          "instructions": 217596782,
+          "cycles": 134953415,
+          "boundary_ns": 47723692
+        },
+        "ring": {
+          "instructions": 849703,
+          "cycles": 11199286,
+          "boundary_ns": 3029631
+        },
+        "basis": {
+          "instructions": 88808687,
+          "cycles": 62945535,
+          "boundary_ns": 20075389
+        },
+        "lanes": {
+          "instructions": 12510400,
+          "cycles": 9387481,
+          "boundary_ns": 5943641
+        },
+        "commit": {
+          "instructions": 101020299,
+          "cycles": 50307294,
+          "boundary_ns": 18304847
+        },
+        "open": {
+          "instructions": 50581392,
+          "cycles": 27152458,
+          "boundary_ns": 7963296
+        },
+        "induce": {
+          "instructions": 5353711,
+          "cycles": 3194964,
+          "boundary_ns": 980717
+        },
+        "introduce": {
+          "instructions": 1086497,
+          "cycles": 685715,
+          "boundary_ns": 255123
+        },
+        "folds": {
+          "instructions": 1137216,
+          "cycles": 849103,
+          "boundary_ns": 666502
+        },
+        "final": {
+          "instructions": 3305656,
+          "cycles": 1756335,
+          "boundary_ns": 515933
+        },
+        "pcs": {
+          "instructions": 502159693,
+          "cycles": 276693313,
+          "boundary_ns": 95369244
+        }
+      },
+      "output": "set: complete Rust proof accepted; scalars=1886 merkle_phases=3\nphase_ns=0\n",
+      "load_before": [
+        111.2529296875,
+        106.125,
+        105.7431640625
+      ],
+      "load_after": [
+        111.2529296875,
+        106.125,
+        105.7431640625
+      ],
+      "max_rss_kib": 23056,
+      "engine": "rust",
+      "fixture": "set",
+      "repetition": 0
+    },
+    {
+      "phases": {
+        "initial-commit": {
+          "instructions": 3622995841,
+          "cycles": 1866907417,
+          "boundary_ns": 602328430
+        },
+        "bus": {
+          "instructions": 858207707,
+          "cycles": 443415251,
+          "boundary_ns": 151335153
+        },
+        "tables": {
+          "instructions": 59743661,
+          "cycles": 31803390,
+          "boundary_ns": 8469379
+        },
+        "keccak": {
+          "instructions": 2552101179,
+          "cycles": 1978469148,
+          "boundary_ns": 1220520641
+        },
+        "ring": {
+          "instructions": 2466778,
+          "cycles": 1592292,
+          "boundary_ns": 459343
+        },
+        "basis": {
+          "instructions": 1311140595,
+          "cycles": 665039135,
+          "boundary_ns": 173435437
+        },
+        "lanes": {
+          "instructions": 297480684,
+          "cycles": 207704948,
+          "boundary_ns": 65368784
+        },
+        "commit": {
+          "instructions": 2048334182,
+          "cycles": 1012009669,
+          "boundary_ns": 278077175
+        },
+        "ood": {
+          "instructions": 9886393,
+          "cycles": 6679732,
+          "boundary_ns": 1873083
+        },
+        "grind": {
+          "instructions": 2967557151,
+          "cycles": 1507700599,
+          "boundary_ns": 447011640
+        },
+        "open": {
+          "instructions": 27032194,
+          "cycles": 15617713,
+          "boundary_ns": 4210539
+        },
+        "induce": {
+          "instructions": 340033701,
+          "cycles": 165997827,
+          "boundary_ns": 42758969
+        },
+        "introduce": {
+          "instructions": 22257756,
+          "cycles": 15530772,
+          "boundary_ns": 4204320
+        },
+        "folds": {
+          "instructions": 18460967,
+          "cycles": 8911412,
+          "boundary_ns": 2786618
+        },
+        "final": {
+          "instructions": 3802543,
+          "cycles": 2527808,
+          "boundary_ns": 715635
+        },
+        "pcs": {
+          "instructions": 7064142185,
+          "cycles": 3630048867,
+          "boundary_ns": 1028360974
+        }
+      },
+      "output": "fibonacci: factored Basis and all six lane rounds match dense production; terms=333 shared_point_windows=80\nfibonacci: native proof accepted by certified byte verifier\nfibonacci: complete proof bytes identical to Rust (208712 bytes)\nfibonacci: native witness \u2192 commitment \u2192 bus \u2192 tables \u2192 Keccak GKR \u2192 PCS match Rust; commit_ns=602118039 downstream_ns=3425170919\nphase=all phase_ns=0\n",
+      "load_before": [
+        111.2529296875,
+        106.125,
+        105.7431640625
+      ],
+      "load_after": [
+        111.63330078125,
+        106.2890625,
+        105.79833984375
+      ],
+      "max_rss_kib": 322776,
+      "engine": "before",
+      "fixture": "fibonacci",
+      "repetition": 0
+    },
+    {
+      "phases": {
+        "initial-commit": {
+          "instructions": 3622982014,
+          "cycles": 1924033196,
+          "boundary_ns": 659809961
+        },
+        "bus": {
+          "instructions": 858233520,
+          "cycles": 447542482,
+          "boundary_ns": 193086514
+        },
+        "tables": {
+          "instructions": 59743431,
+          "cycles": 31746742,
+          "boundary_ns": 8324047
+        },
+        "keccak": {
+          "instructions": 2552097186,
+          "cycles": 2085098245,
+          "boundary_ns": 1021132945
+        },
+        "ring": {
+          "instructions": 2466882,
+          "cycles": 1777888,
+          "boundary_ns": 516353
+        },
+        "basis": {
+          "instructions": 752743692,
+          "cycles": 360991720,
+          "boundary_ns": 92899656
+        },
+        "lanes": {
+          "instructions": 238291246,
+          "cycles": 177255780,
+          "boundary_ns": 45575267
+        },
+        "commit": {
+          "instructions": 2048270891,
+          "cycles": 1048003088,
+          "boundary_ns": 273356981
+        },
+        "ood": {
+          "instructions": 5969554,
+          "cycles": 5158192,
+          "boundary_ns": 1492980
+        },
+        "grind": {
+          "instructions": 2967316062,
+          "cycles": 1494230592,
+          "boundary_ns": 407002252
+        },
+        "open": {
+          "instructions": 27050525,
+          "cycles": 15889428,
+          "boundary_ns": 4324220
+        },
+        "induce": {
+          "instructions": 340026468,
+          "cycles": 164527502,
+          "boundary_ns": 45720038
+        },
+        "introduce": {
+          "instructions": 18348564,
+          "cycles": 14694828,
+          "boundary_ns": 4017628
+        },
+        "folds": {
+          "instructions": 14814112,
+          "cycles": 7610235,
+          "boundary_ns": 2409008
+        },
+        "final": {
+          "instructions": 3775358,
+          "cycles": 2559042,
+          "boundary_ns": 719335
+        },
+        "pcs": {
+          "instructions": 6434760781,
+          "cycles": 3313164080,
+          "boundary_ns": 885469171
+        }
+      },
+      "output": "fibonacci: factored Basis and all six lane rounds match dense production; terms=333 shared_point_windows=80\nfibonacci: native proof accepted by certified byte verifier\nfibonacci: complete proof bytes identical to Rust (208712 bytes)\nfibonacci: native witness \u2192 commitment \u2192 bus \u2192 tables \u2192 Keccak GKR \u2192 PCS match Rust; commit_ns=659577210 downstream_ns=3075213378\nphase=all phase_ns=0\n",
+      "load_before": [
+        111.63330078125,
+        106.2890625,
+        105.79833984375
+      ],
+      "load_after": [
+        114.9541015625,
+        107.15771484375,
+        106.08544921875
+      ],
+      "max_rss_kib": 313556,
+      "engine": "after",
+      "fixture": "fibonacci",
+      "repetition": 0
+    },
+    {
+      "phases": {
+        "initial-commit": {
+          "instructions": 155463664,
+          "cycles": 78145258,
+          "boundary_ns": 24096877
+        },
+        "bus": {
+          "instructions": 94175066,
+          "cycles": 55514081,
+          "boundary_ns": 20257801
+        },
+        "tables": {
+          "instructions": 8232332,
+          "cycles": 5749030,
+          "boundary_ns": 1594551
+        },
+        "keccak": {
+          "instructions": 217675411,
+          "cycles": 135161756,
+          "boundary_ns": 35070754
+        },
+        "ring": {
+          "instructions": 848817,
+          "cycles": 11224335,
+          "boundary_ns": 3057202
+        },
+        "basis": {
+          "instructions": 88669554,
+          "cycles": 64330739,
+          "boundary_ns": 17610853
+        },
+        "lanes": {
+          "instructions": 12311066,
+          "cycles": 9839573,
+          "boundary_ns": 3131303
+        },
+        "commit": {
+          "instructions": 101020573,
+          "cycles": 49958108,
+          "boundary_ns": 17133509
+        },
+        "open": {
+          "instructions": 52053373,
+          "cycles": 28292502,
+          "boundary_ns": 8313387
+        },
+        "induce": {
+          "instructions": 5327017,
+          "cycles": 3329599,
+          "boundary_ns": 998507
+        },
+        "introduce": {
+          "instructions": 1086797,
+          "cycles": 737059,
+          "boundary_ns": 355312
+        },
+        "folds": {
+          "instructions": 1138834,
+          "cycles": 796247,
+          "boundary_ns": 705106
+        },
+        "final": {
+          "instructions": 3195395,
+          "cycles": 1744909,
+          "boundary_ns": 547513
+        },
+        "pcs": {
+          "instructions": 532009647,
+          "cycles": 299005353,
+          "boundary_ns": 87866291
+        }
+      },
+      "output": "fibonacci: complete Rust proof accepted; scalars=1889 merkle_phases=3\nphase_ns=0\n",
+      "load_before": [
+        114.9541015625,
+        107.15771484375,
+        106.08544921875
+      ],
+      "load_after": [
+        114.9541015625,
+        107.15771484375,
+        106.08544921875
+      ],
+      "max_rss_kib": 24088,
+      "engine": "rust",
+      "fixture": "fibonacci",
+      "repetition": 0
+    },
+    {
+      "phases": {
+        "initial-commit": {
+          "instructions": 3552000506,
+          "cycles": 1850571171,
+          "boundary_ns": 597918441
+        },
+        "bus": {
+          "instructions": 785814626,
+          "cycles": 407623944,
+          "boundary_ns": 198615622
+        },
+        "tables": {
+          "instructions": 40763073,
+          "cycles": 21675701,
+          "boundary_ns": 5732280
+        },
+        "keccak": {
+          "instructions": 2551920925,
+          "cycles": 2191334834,
+          "boundary_ns": 1947266772
+        },
+        "ring": {
+          "instructions": 2467601,
+          "cycles": 1719052,
+          "boundary_ns": 496294
+        },
+        "basis": {
+          "instructions": 1212597925,
+          "cycles": 620777979,
+          "boundary_ns": 164555375
+        },
+        "lanes": {
+          "instructions": 296394562,
+          "cycles": 200819625,
+          "boundary_ns": 51607679
+        },
+        "commit": {
+          "instructions": 2045827024,
+          "cycles": 1060318361,
+          "boundary_ns": 273659764
+        },
+        "ood": {
+          "instructions": 11932020,
+          "cycles": 8499717,
+          "boundary_ns": 2372327
+        },
+        "grind": {
+          "instructions": 2643679900,
+          "cycles": 1333341301,
+          "boundary_ns": 354020744
+        },
+        "open": {
+          "instructions": 26963510,
+          "cycles": 15876900,
+          "boundary_ns": 4587782
+        },
+        "induce": {
+          "instructions": 338767235,
+          "cycles": 168168244,
+          "boundary_ns": 44239178
+        },
+        "introduce": {
+          "instructions": 24347085,
+          "cycles": 19337650,
+          "boundary_ns": 5261876
+        },
+        "folds": {
+          "instructions": 19946987,
+          "cycles": 10678440,
+          "boundary_ns": 3254270
+        },
+        "final": {
+          "instructions": 3811868,
+          "cycles": 2540519,
+          "boundary_ns": 753765
+        },
+        "pcs": {
+          "instructions": 6642456758,
+          "cycles": 3464185224,
+          "boundary_ns": 912957544
+        }
+      },
+      "output": "set: factored Basis and all six lane rounds match dense production; terms=333 shared_point_windows=87\nset: native proof accepted by certified byte verifier\nset: complete proof bytes identical to Rust (203128 bytes)\nset: native witness \u2192 commitment \u2192 bus \u2192 tables \u2192 Keccak GKR \u2192 PCS match Rust; commit_ns=597707989 downstream_ns=3892183158\nphase=all phase_ns=0\n",
+      "load_before": [
+        114.9541015625,
+        107.15771484375,
+        106.08544921875
+      ],
+      "load_after": [
+        116.7490234375,
+        107.80908203125,
+        106.31005859375
+      ],
+      "max_rss_kib": 269908,
+      "engine": "before",
+      "fixture": "set",
+      "repetition": 1
+    },
+    {
+      "phases": {
+        "initial-commit": {
+          "instructions": 3552026078,
+          "cycles": 1860258517,
+          "boundary_ns": 602895506
+        },
+        "bus": {
+          "instructions": 785825347,
+          "cycles": 406782513,
+          "boundary_ns": 374770939
+        },
+        "tables": {
+          "instructions": 40761661,
+          "cycles": 21566559,
+          "boundary_ns": 6036582
+        },
+        "keccak": {
+          "instructions": 2552143988,
+          "cycles": 2075523380,
+          "boundary_ns": 1852143842
+        },
+        "ring": {
+          "instructions": 2467646,
+          "cycles": 1692614,
+          "boundary_ns": 499364
+        },
+        "basis": {
+          "instructions": 720476583,
+          "cycles": 347445776,
+          "boundary_ns": 89438473
+        },
+        "lanes": {
+          "instructions": 236523736,
+          "cycles": 183349627,
+          "boundary_ns": 48880200
+        },
+        "commit": {
+          "instructions": 2045833227,
+          "cycles": 1014487651,
+          "boundary_ns": 263236903
+        },
+        "ood": {
+          "instructions": 5967724,
+          "cycles": 5821964,
+          "boundary_ns": 1679872
+        },
+        "grind": {
+          "instructions": 2643602357,
+          "cycles": 1281535336,
+          "boundary_ns": 340744882
+        },
+        "open": {
+          "instructions": 26960780,
+          "cycles": 15524391,
+          "boundary_ns": 4435281
+        },
+        "induce": {
+          "instructions": 338749548,
+          "cycles": 167323439,
+          "boundary_ns": 44298239
+        },
+        "introduce": {
+          "instructions": 18362730,
+          "cycles": 15080567,
+          "boundary_ns": 7423941
+        },
+        "folds": {
+          "instructions": 14364387,
+          "cycles": 7714679,
+          "boundary_ns": 2475300
+        },
+        "final": {
+          "instructions": 3777063,
+          "cycles": 2604694,
+          "boundary_ns": 728945
+        },
+        "pcs": {
+          "instructions": 6072805436,
+          "cycles": 3063444594,
+          "boundary_ns": 811542599
+        }
+      },
+      "output": "set: factored Basis and all six lane rounds match dense production; terms=333 shared_point_windows=87\nset: native proof accepted by certified byte verifier\nset: complete proof bytes identical to Rust (203128 bytes)\nset: native witness \u2192 commitment \u2192 bus \u2192 tables \u2192 Keccak GKR \u2192 PCS match Rust; commit_ns=602714525 downstream_ns=3775759531\nphase=all phase_ns=0\n",
+      "load_before": [
+        116.7490234375,
+        107.80908203125,
+        106.31005859375
+      ],
+      "load_after": [
+        117.056640625,
+        108.17626953125,
+        106.4462890625
+      ],
+      "max_rss_kib": 268216,
+      "engine": "after",
+      "fixture": "set",
+      "repetition": 1
+    },
+    {
+      "phases": {
+        "initial-commit": {
+          "instructions": 155399030,
+          "cycles": 76824039,
+          "boundary_ns": 40501152
+        },
+        "bus": {
+          "instructions": 80973525,
+          "cycles": 48943009,
+          "boundary_ns": 27766843
+        },
+        "tables": {
+          "instructions": 5498678,
+          "cycles": 3997827,
+          "boundary_ns": 1121958
+        },
+        "keccak": {
+          "instructions": 217708867,
+          "cycles": 137390672,
+          "boundary_ns": 53910295
+        },
+        "ring": {
+          "instructions": 849717,
+          "cycles": 11096989,
+          "boundary_ns": 5553409
+        },
+        "basis": {
+          "instructions": 88810691,
+          "cycles": 66504983,
+          "boundary_ns": 22392526
+        },
+        "lanes": {
+          "instructions": 12511170,
+          "cycles": 9937795,
+          "boundary_ns": 6305015
+        },
+        "commit": {
+          "instructions": 101019151,
+          "cycles": 51187180,
+          "boundary_ns": 18431589
+        },
+        "open": {
+          "instructions": 50609092,
+          "cycles": 28097462,
+          "boundary_ns": 8271347
+        },
+        "induce": {
+          "instructions": 5354553,
+          "cycles": 3233543,
+          "boundary_ns": 953636
+        },
+        "introduce": {
+          "instructions": 1086843,
+          "cycles": 767380,
+          "boundary_ns": 295052
+        },
+        "folds": {
+          "instructions": 1137820,
+          "cycles": 923999,
+          "boundary_ns": 3806377
+        },
+        "final": {
+          "instructions": 3304295,
+          "cycles": 1722569,
+          "boundary_ns": 534844
+        },
+        "pcs": {
+          "instructions": 502189480,
+          "cycles": 285341600,
+          "boundary_ns": 107090975
+        }
+      },
+      "output": "set: complete Rust proof accepted; scalars=1886 merkle_phases=3\nphase_ns=0\n",
+      "load_before": [
+        117.056640625,
+        108.17626953125,
+        106.4462890625
+      ],
+      "load_after": [
+        117.056640625,
+        108.17626953125,
+        106.4462890625
+      ],
+      "max_rss_kib": 22828,
+      "engine": "rust",
+      "fixture": "set",
+      "repetition": 1
+    },
+    {
+      "phases": {
+        "initial-commit": {
+          "instructions": 3622978907,
+          "cycles": 1897981735,
+          "boundary_ns": 16680213614
+        },
+        "bus": {
+          "instructions": 858212070,
+          "cycles": 461760233,
+          "boundary_ns": 7291675258
+        },
+        "tables": {
+          "instructions": 59742333,
+          "cycles": 31596669,
+          "boundary_ns": 14867543
+        },
+        "keccak": {
+          "instructions": 2552114424,
+          "cycles": 2251510956,
+          "boundary_ns": 21597968040
+        },
+        "ring": {
+          "instructions": 2466784,
+          "cycles": 1835740,
+          "boundary_ns": 531123
+        },
+        "basis": {
+          "instructions": 1311140987,
+          "cycles": 637103152,
+          "boundary_ns": 163344357
+        },
+        "lanes": {
+          "instructions": 297480724,
+          "cycles": 198938076,
+          "boundary_ns": 53915926
+        },
+        "commit": {
+          "instructions": 2048334651,
+          "cycles": 1008563269,
+          "boundary_ns": 292123165
+        },
+        "ood": {
+          "instructions": 9887017,
+          "cycles": 6968435,
+          "boundary_ns": 2025575
+        },
+        "grind": {
+          "instructions": 2967554879,
+          "cycles": 1413642579,
+          "boundary_ns": 362435285
+        },
+        "open": {
+          "instructions": 27030937,
+          "cycles": 15387718,
+          "boundary_ns": 4577522
+        },
+        "induce": {
+          "instructions": 340030454,
+          "cycles": 159700652,
+          "boundary_ns": 51178326
+        },
+        "introduce": {
+          "instructions": 22256191,
+          "cycles": 15774215,
+          "boundary_ns": 4241979
+        },
+        "folds": {
+          "instructions": 18460345,
+          "cycles": 8040777,
+          "boundary_ns": 3166372
+        },
+        "final": {
+          "instructions": 3802544,
+          "cycles": 2429407,
+          "boundary_ns": 677955
+        },
+        "pcs": {
+          "instructions": 7064136210,
+          "cycles": 3489318169,
+          "boundary_ns": 945683208
+        }
+      },
+      "output": "fibonacci: factored Basis and all six lane rounds match dense production; terms=333 shared_point_windows=80\nfibonacci: native proof accepted by certified byte verifier\nfibonacci: complete proof bytes identical to Rust (208712 bytes)\nfibonacci: native witness \u2192 commitment \u2192 bus \u2192 tables \u2192 Keccak GKR \u2192 PCS match Rust; commit_ns=16679956972 downstream_ns=31207113093\nphase=all phase_ns=0\n",
+      "load_before": [
+        117.056640625,
+        108.17626953125,
+        106.4462890625
+      ],
+      "load_after": [
+        104.7607421875,
+        106.49169921875,
+        105.98388671875
+      ],
+      "max_rss_kib": 272760,
+      "engine": "before",
+      "fixture": "fibonacci",
+      "repetition": 1
+    },
+    {
+      "phases": {
+        "initial-commit": {
+          "instructions": 3622980733,
+          "cycles": 1770127448,
+          "boundary_ns": 718549867
+        },
+        "bus": {
+          "instructions": 858233498,
+          "cycles": 434126248,
+          "boundary_ns": 341414099
+        },
+        "tables": {
+          "instructions": 59743431,
+          "cycles": 31760367,
+          "boundary_ns": 8221657
+        },
+        "keccak": {
+          "instructions": 2552114061,
+          "cycles": 2105914645,
+          "boundary_ns": 1868536810
+        },
+        "ring": {
+          "instructions": 2466882,
+          "cycles": 1866398,
+          "boundary_ns": 555124
+        },
+        "basis": {
+          "instructions": 752747435,
+          "cycles": 359610380,
+          "boundary_ns": 150388548
+        },
+        "lanes": {
+          "instructions": 238291440,
+          "cycles": 183792423,
+          "boundary_ns": 56224561
+        },
+        "commit": {
+          "instructions": 2048352750,
+          "cycles": 1034368568,
+          "boundary_ns": 361423149
+        },
+        "ood": {
+          "instructions": 5969555,
+          "cycles": 4852330,
+          "boundary_ns": 1435060
+        },
+        "grind": {
+          "instructions": 2967318144,
+          "cycles": 1415343521,
+          "boundary_ns": 408094784
+        },
+        "open": {
+          "instructions": 27050295,
+          "cycles": 15405139,
+          "boundary_ns": 7709684
+        },
+        "induce": {
+          "instructions": 340027180,
+          "cycles": 163162634,
+          "boundary_ns": 45590009
+        },
+        "introduce": {
+          "instructions": 18353040,
+          "cycles": 13959154,
+          "boundary_ns": 3841437
+        },
+        "folds": {
+          "instructions": 14811204,
+          "cycles": 6709482,
+          "boundary_ns": 2192217
+        },
+        "final": {
+          "instructions": 3775358,
+          "cycles": 2462151,
+          "boundary_ns": 689335
+        },
+        "pcs": {
+          "instructions": 6434862770,
+          "cycles": 3221160599,
+          "boundary_ns": 1047893832
+        }
+      },
+      "output": "fibonacci: factored Basis and all six lane rounds match dense production; terms=333 shared_point_windows=80\nfibonacci: native proof accepted by certified byte verifier\nfibonacci: complete proof bytes identical to Rust (208712 bytes)\nfibonacci: native witness \u2192 commitment \u2192 bus \u2192 tables \u2192 Keccak GKR \u2192 PCS match Rust; commit_ns=718375525 downstream_ns=4202617114\nphase=all phase_ns=0\n",
+      "load_before": [
+        104.7607421875,
+        106.49169921875,
+        105.98388671875
+      ],
+      "load_after": [
+        105.93798828125,
+        106.67578125,
+        106.048828125
+      ],
+      "max_rss_kib": 300660,
+      "engine": "after",
+      "fixture": "fibonacci",
+      "repetition": 1
+    },
+    {
+      "phases": {
+        "initial-commit": {
+          "instructions": 155462811,
+          "cycles": 76561344,
+          "boundary_ns": 28406788
+        },
+        "bus": {
+          "instructions": 94155219,
+          "cycles": 57680190,
+          "boundary_ns": 30630294
+        },
+        "tables": {
+          "instructions": 8222178,
+          "cycles": 5555210,
+          "boundary_ns": 1531131
+        },
+        "keccak": {
+          "instructions": 217763212,
+          "cycles": 132059373,
+          "boundary_ns": 40412961
+        },
+        "ring": {
+          "instructions": 848911,
+          "cycles": 11225538,
+          "boundary_ns": 3022141
+        },
+        "basis": {
+          "instructions": 88670557,
+          "cycles": 63378160,
+          "boundary_ns": 17641793
+        },
+        "lanes": {
+          "instructions": 12311846,
+          "cycles": 9330208,
+          "boundary_ns": 2950203
+        },
+        "commit": {
+          "instructions": 101020410,
+          "cycles": 50076086,
+          "boundary_ns": 16896698
+        },
+        "open": {
+          "instructions": 52050626,
+          "cycles": 28893196,
+          "boundary_ns": 9015003
+        },
+        "induce": {
+          "instructions": 5327537,
+          "cycles": 3348269,
+          "boundary_ns": 1010267
+        },
+        "introduce": {
+          "instructions": 1086503,
+          "cycles": 716061,
+          "boundary_ns": 320733
+        },
+        "folds": {
+          "instructions": 1138671,
+          "cycles": 774638,
+          "boundary_ns": 747576
+        },
+        "final": {
+          "instructions": 3195821,
+          "cycles": 1850843,
+          "boundary_ns": 546113
+        },
+        "pcs": {
+          "instructions": 532008314,
+          "cycles": 296069973,
+          "boundary_ns": 87911813
+        }
+      },
+      "output": "fibonacci: complete Rust proof accepted; scalars=1889 merkle_phases=3\nphase_ns=0\n",
+      "load_before": [
+        105.93798828125,
+        106.67578125,
+        106.048828125
+      ],
+      "load_after": [
+        105.93798828125,
+        106.67578125,
+        106.048828125
+      ],
+      "max_rss_kib": 24028,
+      "engine": "rust",
+      "fixture": "fibonacci",
+      "repetition": 1
+    },
+    {
+      "phases": {
+        "initial-commit": {
+          "instructions": 3552024886,
+          "cycles": 1871579700,
+          "boundary_ns": 683521733
+        },
+        "bus": {
+          "instructions": 785841254,
+          "cycles": 422844505,
+          "boundary_ns": 224578175
+        },
+        "tables": {
+          "instructions": 40761676,
+          "cycles": 22044256,
+          "boundary_ns": 8943123
+        },
+        "keccak": {
+          "instructions": 2551977287,
+          "cycles": 2020972991,
+          "boundary_ns": 1684339887
+        },
+        "ring": {
+          "instructions": 2467601,
+          "cycles": 1538496,
+          "boundary_ns": 450243
+        },
+        "basis": {
+          "instructions": 1212597631,
+          "cycles": 608566985,
+          "boundary_ns": 194476326
+        },
+        "lanes": {
+          "instructions": 296394627,
+          "cycles": 212628133,
+          "boundary_ns": 66699644
+        },
+        "commit": {
+          "instructions": 2045828301,
+          "cycles": 990503794,
+          "boundary_ns": 298259079
+        },
+        "ood": {
+          "instructions": 11932020,
+          "cycles": 9685826,
+          "boundary_ns": 2667288
+        },
+        "grind": {
+          "instructions": 2643616669,
+          "cycles": 1300855964,
+          "boundary_ns": 356058762
+        },
+        "open": {
+          "instructions": 26964953,
+          "cycles": 15578436,
+          "boundary_ns": 4374471
+        },
+        "induce": {
+          "instructions": 338817469,
+          "cycles": 182316637,
+          "boundary_ns": 62087503
+        },
+        "introduce": {
+          "instructions": 24345053,
+          "cycles": 19561472,
+          "boundary_ns": 8221127
+        },
+        "folds": {
+          "instructions": 19945533,
+          "cycles": 11728885,
+          "boundary_ns": 3375255
+        },
+        "final": {
+          "instructions": 3811864,
+          "cycles": 2393842,
+          "boundary_ns": 662085
+        },
+        "pcs": {
+          "instructions": 6642442745,
+          "cycles": 3376895217,
+          "boundary_ns": 1004782792
+        }
+      },
+      "output": "set: factored Basis and all six lane rounds match dense production; terms=333 shared_point_windows=87\nset: native proof accepted by certified byte verifier\nset: complete proof bytes identical to Rust (203128 bytes)\nset: native witness \u2192 commitment \u2192 bus \u2192 tables \u2192 Keccak GKR \u2192 PCS match Rust; commit_ns=680309001 downstream_ns=4237681012\nphase=all phase_ns=0\n",
+      "load_before": [
+        105.93798828125,
+        106.67578125,
+        106.048828125
+      ],
+      "load_after": [
+        107.25830078125,
+        106.93408203125,
+        106.1396484375
+      ],
+      "max_rss_kib": 266960,
+      "engine": "before",
+      "fixture": "set",
+      "repetition": 2
+    },
+    {
+      "phases": {
+        "initial-commit": {
+          "instructions": 3552005518,
+          "cycles": 1677862845,
+          "boundary_ns": 692401055
+        },
+        "bus": {
+          "instructions": 785801813,
+          "cycles": 387098389,
+          "boundary_ns": 363487113
+        },
+        "tables": {
+          "instructions": 40760152,
+          "cycles": 19831004,
+          "boundary_ns": 5214776
+        },
+        "keccak": {
+          "instructions": 2551935353,
+          "cycles": 2138719629,
+          "boundary_ns": 2904161531
+        },
+        "ring": {
+          "instructions": 2467647,
+          "cycles": 1762615,
+          "boundary_ns": 505784
+        },
+        "basis": {
+          "instructions": 720476480,
+          "cycles": 360728026,
+          "boundary_ns": 92022362
+        },
+        "lanes": {
+          "instructions": 236523735,
+          "cycles": 174835926,
+          "boundary_ns": 44711702
+        },
+        "commit": {
+          "instructions": 2045833570,
+          "cycles": 1070270719,
+          "boundary_ns": 294636914
+        },
+        "ood": {
+          "instructions": 5967726,
+          "cycles": 5608478,
+          "boundary_ns": 1564420
+        },
+        "grind": {
+          "instructions": 2643602659,
+          "cycles": 1330124637,
+          "boundary_ns": 348113985
+        },
+        "open": {
+          "instructions": 26959311,
+          "cycles": 15460952,
+          "boundary_ns": 4367740
+        },
+        "induce": {
+          "instructions": 338751030,
+          "cycles": 167390452,
+          "boundary_ns": 52962759
+        },
+        "introduce": {
+          "instructions": 18362679,
+          "cycles": 15262855,
+          "boundary_ns": 4107210
+        },
+        "folds": {
+          "instructions": 14364388,
+          "cycles": 7113889,
+          "boundary_ns": 2237184
+        },
+        "final": {
+          "instructions": 3777063,
+          "cycles": 2468830,
+          "boundary_ns": 687605
+        },
+        "pcs": {
+          "instructions": 6072805940,
+          "cycles": 3171581806,
+          "boundary_ns": 853159937
+        }
+      },
+      "output": "set: factored Basis and all six lane rounds match dense production; terms=333 shared_point_windows=87\nset: native proof accepted by certified byte verifier\nset: complete proof bytes identical to Rust (203128 bytes)\nset: native witness \u2192 commitment \u2192 bus \u2192 tables \u2192 Keccak GKR \u2192 PCS match Rust; commit_ns=692192434 downstream_ns=4740743671\nphase=all phase_ns=0\n",
+      "load_before": [
+        107.25830078125,
+        106.93408203125,
+        106.1396484375
+      ],
+      "load_after": [
+        108.634765625,
+        107.234375,
+        106.24609375
+      ],
+      "max_rss_kib": 259164,
+      "engine": "after",
+      "fixture": "set",
+      "repetition": 2
+    },
+    {
+      "phases": {
+        "initial-commit": {
+          "instructions": 155397598,
+          "cycles": 79149634,
+          "boundary_ns": 27850984
+        },
+        "bus": {
+          "instructions": 80978744,
+          "cycles": 50520251,
+          "boundary_ns": 19455296
+        },
+        "tables": {
+          "instructions": 5491311,
+          "cycles": 3939666,
+          "boundary_ns": 1098798
+        },
+        "keccak": {
+          "instructions": 217615423,
+          "cycles": 140105379,
+          "boundary_ns": 36078882
+        },
+        "ring": {
+          "instructions": 849884,
+          "cycles": 11550946,
+          "boundary_ns": 3093321
+        },
+        "basis": {
+          "instructions": 88809451,
+          "cycles": 67987262,
+          "boundary_ns": 19565056
+        },
+        "lanes": {
+          "instructions": 12510663,
+          "cycles": 9829448,
+          "boundary_ns": 3245044
+        },
+        "commit": {
+          "instructions": 101019460,
+          "cycles": 52225188,
+          "boundary_ns": 15898331
+        },
+        "open": {
+          "instructions": 50611884,
+          "cycles": 29047139,
+          "boundary_ns": 8367689
+        },
+        "induce": {
+          "instructions": 5354377,
+          "cycles": 3476149,
+          "boundary_ns": 1049808
+        },
+        "introduce": {
+          "instructions": 1086790,
+          "cycles": 773351,
+          "boundary_ns": 323063
+        },
+        "folds": {
+          "instructions": 1138164,
+          "cycles": 866186,
+          "boundary_ns": 724874
+        },
+        "final": {
+          "instructions": 3304198,
+          "cycles": 1896765,
+          "boundary_ns": 541444
+        },
+        "pcs": {
+          "instructions": 502191812,
+          "cycles": 289346496,
+          "boundary_ns": 84346838
+        }
+      },
+      "output": "set: complete Rust proof accepted; scalars=1886 merkle_phases=3\nphase_ns=0\n",
+      "load_before": [
+        108.634765625,
+        107.234375,
+        106.24609375
+      ],
+      "load_after": [
+        108.634765625,
+        107.234375,
+        106.24609375
+      ],
+      "max_rss_kib": 23052,
+      "engine": "rust",
+      "fixture": "set",
+      "repetition": 2
+    },
+    {
+      "phases": {
+        "initial-commit": {
+          "instructions": 3622996139,
+          "cycles": 1777682882,
+          "boundary_ns": 855739425
+        },
+        "bus": {
+          "instructions": 858210448,
+          "cycles": 430533717,
+          "boundary_ns": 306333035
+        },
+        "tables": {
+          "instructions": 59743663,
+          "cycles": 31855809,
+          "boundary_ns": 8448859
+        },
+        "keccak": {
+          "instructions": 2552222030,
+          "cycles": 2109186022,
+          "boundary_ns": 1529731573
+        },
+        "ring": {
+          "instructions": 2466778,
+          "cycles": 1796298,
+          "boundary_ns": 505853
+        },
+        "basis": {
+          "instructions": 1311037514,
+          "cycles": 662241317,
+          "boundary_ns": 173928862
+        },
+        "lanes": {
+          "instructions": 297449206,
+          "cycles": 204810535,
+          "boundary_ns": 52506266
+        },
+        "commit": {
+          "instructions": 2048323847,
+          "cycles": 1052981932,
+          "boundary_ns": 286880150
+        },
+        "ood": {
+          "instructions": 9886980,
+          "cycles": 7400394,
+          "boundary_ns": 2154215
+        },
+        "grind": {
+          "instructions": 2967558160,
+          "cycles": 1484876019,
+          "boundary_ns": 389102273
+        },
+        "open": {
+          "instructions": 27031672,
+          "cycles": 14372770,
+          "boundary_ns": 4655053
+        },
+        "induce": {
+          "instructions": 340028071,
+          "cycles": 170893357,
+          "boundary_ns": 44185528
+        },
+        "introduce": {
+          "instructions": 22257755,
+          "cycles": 16468080,
+          "boundary_ns": 4380221
+        },
+        "folds": {
+          "instructions": 18460329,
+          "cycles": 9777469,
+          "boundary_ns": 3144213
+        },
+        "final": {
+          "instructions": 3802543,
+          "cycles": 2225207,
+          "boundary_ns": 612654
+        },
+        "pcs": {
+          "instructions": 7064002762,
+          "cycles": 3648180497,
+          "boundary_ns": 975798822
+        }
+      },
+      "output": "fibonacci: factored Basis and all six lane rounds match dense production; terms=333 shared_point_windows=80\nfibonacci: native proof accepted by certified byte verifier\nfibonacci: complete proof bytes identical to Rust (208712 bytes)\nfibonacci: native witness \u2192 commitment \u2192 bus \u2192 tables \u2192 Keccak GKR \u2192 PCS match Rust; commit_ns=855543993 downstream_ns=3966756822\nphase=all phase_ns=0\n",
+      "load_before": [
+        108.634765625,
+        107.234375,
+        106.24609375
+      ],
+      "load_after": [
+        109.1201171875,
+        107.39013671875,
+        106.30810546875
+      ],
+      "max_rss_kib": 318396,
+      "engine": "before",
+      "fixture": "fibonacci",
+      "repetition": 2
+    },
+    {
+      "phases": {
+        "initial-commit": {
+          "instructions": 3622980270,
+          "cycles": 1824863299,
+          "boundary_ns": 619792821
+        },
+        "bus": {
+          "instructions": 858233547,
+          "cycles": 460229740,
+          "boundary_ns": 196689111
+        },
+        "tables": {
+          "instructions": 59743431,
+          "cycles": 33313898,
+          "boundary_ns": 8816501
+        },
+        "keccak": {
+          "instructions": 2552094916,
+          "cycles": 2086447095,
+          "boundary_ns": 1329451939
+        },
+        "ring": {
+          "instructions": 2466883,
+          "cycles": 1667727,
+          "boundary_ns": 486473
+        },
+        "basis": {
+          "instructions": 752745204,
+          "cycles": 367726319,
+          "boundary_ns": 94268157
+        },
+        "lanes": {
+          "instructions": 238291245,
+          "cycles": 177802505,
+          "boundary_ns": 45432596
+        },
+        "commit": {
+          "instructions": 2048273599,
+          "cycles": 1089974400,
+          "boundary_ns": 291307421
+        },
+        "ood": {
+          "instructions": 5969554,
+          "cycles": 5500263,
+          "boundary_ns": 1782212
+        },
+        "grind": {
+          "instructions": 2967319879,
+          "cycles": 1509736291,
+          "boundary_ns": 396978427
+        },
+        "open": {
+          "instructions": 27051743,
+          "cycles": 15387239,
+          "boundary_ns": 4575021
+        },
+        "induce": {
+          "instructions": 340127246,
+          "cycles": 178897847,
+          "boundary_ns": 57553461
+        },
+        "introduce": {
+          "instructions": 18351754,
+          "cycles": 13492094,
+          "boundary_ns": 3635366
+        },
+        "folds": {
+          "instructions": 14814808,
+          "cycles": 7845740,
+          "boundary_ns": 2426076
+        },
+        "final": {
+          "instructions": 3775359,
+          "cycles": 2141402,
+          "boundary_ns": 595564
+        },
+        "pcs": {
+          "instructions": 6434883849,
+          "cycles": 3389691441,
+          "boundary_ns": 906031136
+        }
+      },
+      "output": "fibonacci: factored Basis and all six lane rounds match dense production; terms=333 shared_point_windows=80\nfibonacci: native proof accepted by certified byte verifier\nfibonacci: complete proof bytes identical to Rust (208712 bytes)\nfibonacci: native witness \u2192 commitment \u2192 bus \u2192 tables \u2192 Keccak GKR \u2192 PCS match Rust; commit_ns=619572049 downstream_ns=3363892502\nphase=all phase_ns=0\n",
+      "load_before": [
+        109.1201171875,
+        107.39013671875,
+        106.30810546875
+      ],
+      "load_after": [
+        109.8994140625,
+        107.6220703125,
+        106.39599609375
+      ],
+      "max_rss_kib": 288148,
+      "engine": "after",
+      "fixture": "fibonacci",
+      "repetition": 2
+    },
+    {
+      "phases": {
+        "initial-commit": {
+          "instructions": 155463561,
+          "cycles": 77802704,
+          "boundary_ns": 31339098
+        },
+        "bus": {
+          "instructions": 94189809,
+          "cycles": 57755485,
+          "boundary_ns": 23743276
+        },
+        "tables": {
+          "instructions": 8234390,
+          "cycles": 5896873,
+          "boundary_ns": 1608291
+        },
+        "keccak": {
+          "instructions": 217720714,
+          "cycles": 137597665,
+          "boundary_ns": 37441221
+        },
+        "ring": {
+          "instructions": 849774,
+          "cycles": 11727308,
+          "boundary_ns": 3110081
+        },
+        "basis": {
+          "instructions": 88672956,
+          "cycles": 67079566,
+          "boundary_ns": 17737014
+        },
+        "lanes": {
+          "instructions": 12311453,
+          "cycles": 9816223,
+          "boundary_ns": 3011662
+        },
+        "commit": {
+          "instructions": 101020304,
+          "cycles": 50076652,
+          "boundary_ns": 16670486
+        },
+        "open": {
+          "instructions": 52053615,
+          "cycles": 28660466,
+          "boundary_ns": 8156187
+        },
+        "induce": {
+          "instructions": 5327084,
+          "cycles": 3349311,
+          "boundary_ns": 990747
+        },
+        "introduce": {
+          "instructions": 1086487,
+          "cycles": 726816,
+          "boundary_ns": 285692
+        },
+        "folds": {
+          "instructions": 1139075,
+          "cycles": 773996,
+          "boundary_ns": 641255
+        },
+        "final": {
+          "instructions": 3194169,
+          "cycles": 1605822,
+          "boundary_ns": 484113
+        },
+        "pcs": {
+          "instructions": 532013343,
+          "cycles": 294667979,
+          "boundary_ns": 84701651
+        }
+      },
+      "output": "fibonacci: complete Rust proof accepted; scalars=1889 merkle_phases=3\nphase_ns=0\n",
+      "load_before": [
+        109.8994140625,
+        107.6220703125,
+        106.39599609375
+      ],
+      "load_after": [
+        109.8994140625,
+        107.6220703125,
+        106.39599609375
+      ],
+      "max_rss_kib": 23948,
+      "engine": "rust",
+      "fixture": "fibonacci",
+      "repetition": 2
+    }
+  ]
+}

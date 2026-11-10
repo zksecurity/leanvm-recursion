@@ -200,3 +200,7 @@ The ternary assignment tensor uses packed 32-bit cells for its sixteen-bit assig
 
 
 The [rounds workload profile](keccak-gkr-phases-rounds-baseline.json) records 4,027,689,835 active and 10,433,431,785 heavy reduction instructions, with complete Rust byte conformance after each measured replay. Its nested pack counters separate map preparation (952,279,222 active; 952,544,951 heavy), ternary tensors (604,280,428; 2,413,796,675), coefficient generation (410,873,409; 1,956,893,343), and folds (82,524,634; 334,707,879). The profile retains the executable and source hashes and the loaded-host phase clocks; these are instruction diagnostics, not quiet-host wall-time claims.
+
+## Counter provenance
+
+The [process-counter audit](prover-counter-audit.md) traces these component captures to default-inherited `perf stat` FIFO intervals and confirms the complete-prover Keccak denominator with independent per-TID sums. The component harness compiles its dependencies with native CPU flags. Its active/heavy reduction fixtures are distinct from complete SET/Fibonacci proof intervals.

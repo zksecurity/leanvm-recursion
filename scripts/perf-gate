@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The performance gate: user-space instruction counts of single-threaded runs of every hot path.
 
-`scripts/perf-gate` builds `verifierBench`, `proverStages` and `commitSetupBench`, runs each workload once on one thread
+`scripts/perf-gate` builds `verifierBench`, `proverStages`, `commitSetupBench` and `extractionKernels`, runs each workload once on one thread
 (`BINARY gate WORKLOAD DIR`, `LEAN_NUM_THREADS=1`) and reads the run's `instructions:u` and
 `cycles:u` counters at every phase mark the workload writes to the FIFOs in `DIR`. It compares each
 phase's instructions with `bench/perf-baseline.json` and fails if one exceeds its baseline by more
@@ -11,7 +11,8 @@ load.
 
 `scripts/perf-gate --update` runs the suite `UPDATE_RUNS` times and rewrites the baseline: per
 entry the median instructions, the largest relative deviation from it (`variation`) and the
-tolerance `max(TOLERANCE, 4 · variation)`.
+tolerance `max(TOLERANCE, 4 · variation)`. Updates reject regressions against
+`origin/main:bench/perf-baseline.json`, using main's tolerances.
 """
 
 import ctypes
@@ -29,11 +30,17 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 VERIFIER_BENCH = os.path.join(ROOT, ".lake", "build", "bin", "verifierBench")
 PCS_BENCH = os.path.join(ROOT, ".lake", "build", "bin", "proverStages")
+EXTRACTION_BENCH = os.path.join(ROOT, ".lake", "build", "bin", "extractionKernels")
 SETUP_BENCH = os.path.join(ROOT, ".lake", "build", "bin", "commitSetupBench")
 BASELINE = os.path.join(ROOT, "bench", "perf-baseline.json")
-VERIFIER_WORKLOADS = ["verifier", "verifier-fibonacci"]
-PCS_WORKLOADS = ["pcs-set", "pcs-fibonacci"]
-WORKLOADS = VERIFIER_WORKLOADS + PCS_WORKLOADS + ["commit-setup"]
+WORKLOADS = {
+    "verifier": VERIFIER_BENCH,
+    "verifier-fibonacci": VERIFIER_BENCH,
+    "pcs-set": PCS_BENCH,
+    "pcs-fibonacci": PCS_BENCH,
+    "commit-setup": SETUP_BENCH,
+    "extraction": EXTRACTION_BENCH,
+}
 TOLERANCE = 0.005
 RATCHET = 0.02
 UPDATE_RUNS = 3
@@ -108,7 +115,10 @@ def run_workload(workload, binary):
             phases, start, buf = {}, None, b""
             while status is None:
                 ready, _, _ = select.select([ctl_fd], [], [], 0.2)
-                chunk = os.read(ctl_fd, 4096) if ready else b""
+                try:
+                    chunk = os.read(ctl_fd, 4096) if ready else b""
+                except BlockingIOError:
+                    continue
                 if not chunk:
                     done, st, usage = os.wait4(pid, os.WNOHANG)
                     if done:
@@ -158,9 +168,8 @@ def run_workload(workload, binary):
 
 def run_suite():
     results = {}
-    for w in WORKLOADS:
+    for w, binary in WORKLOADS.items():
         t = time.monotonic()
-        binary = SETUP_BENCH if w == "commit-setup" else PCS_BENCH if w in PCS_WORKLOADS else VERIFIER_BENCH
         results.update(run_workload(w, binary))
         print(f"  {w}: {time.monotonic() - t:.1f} s", file=sys.stderr)
     return results
@@ -168,7 +177,8 @@ def run_suite():
 
 def build():
     cmd = ["systemd-run", "--user", "--scope", "-q", "-p", "MemoryMax=12G",
-           "-p", "MemorySwapMax=0", "--", "lake", "build", "verifierBench", "proverStages", "commitSetupBench"]
+           "-p", "MemorySwapMax=0", "--", "lake", "build", "verifierBench", "proverStages", "commitSetupBench",
+           "extractionKernels"]
     # Lake runs git in the dependencies' checkouts: the repository variables a git hook exports
     # would point those commands at this repository.
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
@@ -178,7 +188,40 @@ def build():
         sys.exit("perf-gate: building benchmark executables failed")
 
 
+def main_comparison(entries, main_entries):
+    """Compare every main phase using main's tolerance, independent of candidate tolerances."""
+    rows = []
+    for key, base in main_entries.items():
+        candidate = entries.get(key)
+        change = candidate["instructions"] / base["instructions"] - 1 if candidate else None
+        rows.append(dict(entry=key, main=base["instructions"],
+                         candidate=candidate["instructions"] if candidate else None,
+                         change=change, tolerance=base["tolerance"],
+                         passed=change is not None and change <= base["tolerance"]))
+    return rows
+
+
+def main_baseline():
+    """Read the published main baseline, failing closed when the ref is unavailable."""
+    result = subprocess.run(["git", "show", "origin/main:bench/perf-baseline.json"], cwd=ROOT,
+                            text=True, capture_output=True)
+    if result.returncode:
+        sys.exit("perf-gate: fetch origin/main before updating the baseline\n" + result.stderr)
+    return json.loads(result.stdout)["entries"]
+
+
 def update():
+    with open(BASELINE) as f:
+        previous = json.load(f)["entries"]
+    ceilings = main_baseline()
+    for key, entry in previous.items():
+        if key not in ceilings:
+            ceilings[key] = entry
+        else:
+            published = ceilings[key]
+            ceiling = dict(min((entry, published), key=lambda row: row["instructions"]))
+            ceiling["tolerance"] = min(entry["tolerance"], published["tolerance"])
+            ceilings[key] = ceiling
     runs = []
     for k in range(UPDATE_RUNS):
         print(f"run {k + 1} of {UPDATE_RUNS}", file=sys.stderr)
@@ -193,6 +236,22 @@ def update():
             "variation": round(variation, 6),
             "tolerance": round(max(TOLERANCE, 4 * variation), 4),
         }
+    comparison = main_comparison(entries, ceilings)
+    failures = [row for row in comparison if not row["passed"]]
+    if failures:
+        for row in failures:
+            detail = (f"{row['change']:+.2%}, tolerance {row['tolerance']:.2%}"
+                      if row["change"] is not None else "not measured")
+            print(f"  {row['entry']}: {detail}", file=sys.stderr)
+        sys.exit("perf-gate: refusing baseline regressions against origin/main; baseline unchanged")
+    for key, entry in entries.items():
+        ceiling = ceilings.get(key)
+        if ceiling is None:
+            continue
+        if entry["instructions"] >= ceiling["instructions"]:
+            entries[key] = ceiling
+        else:
+            entry["tolerance"] = min(entry["tolerance"], ceiling["tolerance"])
     with open(BASELINE, "w") as f:
         json.dump({
             "about": "User-space instructions per workload phase of scripts/perf-gate, single "
@@ -210,6 +269,12 @@ def gate():
         entries = json.load(f)["entries"]
     results = run_suite()
     failures = []
+    measured = {key: {"instructions": values[0]} for key, values in results.items()}
+    for row in main_comparison(measured, main_baseline()):
+        if not row["passed"]:
+            detail = (f"{row['change']:+.2%}, tolerance {row['tolerance']:.2%}"
+                      if row["change"] is not None else "not measured")
+            failures.append(f"origin/main {row['entry']}: {detail}")
     print(f"{'entry':40} {'instructions':>15} {'baseline':>15} {'change':>8} {'cycles':>15} "
           f"{'wall ms':>9}")
     for key, (ins, cyc, ns) in results.items():

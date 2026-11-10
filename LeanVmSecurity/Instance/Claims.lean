@@ -362,4 +362,25 @@ theorem columnClaimFast_weight (prog : Program) (layout : Layout) (claim : Colum
     simpa only [columnClaim, columnClaimFast, h] using
       congrArg (fun weight => (⟨weight, claim.value⟩ : Whir.Claim E (stackVars prog layout))) weights.symm
 
+/-- Prepare a physical column's numeric bounds, tensor and zero before coordinate lookups. -/
+@[noinline, nospecialize] def columnClaimNumeric (prog : Program) (layout : Layout) (claim : ColumnClaim) :
+    Whir.Claim E (stackVars prog layout) :=
+  let origin := columnOrigin prog layout claim.column
+  let width := 2 ^ columnHeight prog layout claim.column
+  let weights := Pcs.sparseCubeWeights (fun i : Fin (columnHeight prog layout claim.column) =>
+    claim.point.getD i.val 0)
+  let zero : E := 0
+  { weight := fun u => match origin with
+      | none => zero
+      | some base =>
+        let index := (Pcs.cubeIndex (stackVars prog layout) u).val
+        if h : base ≤ index ∧ index - base < width then
+          weights[(⟨index - base, h.2⟩ : Fin (2 ^ columnHeight prog layout claim.column))] else zero
+    value := claim.value }
+
+/-- Numeric lookup preserves the complete physical column claim. -/
+@[csimp] theorem columnClaimFast_numeric : @columnClaimFast = @columnClaimNumeric := by
+  funext prog layout claim
+  rfl
+
 end LeanVmSecurity.Instance

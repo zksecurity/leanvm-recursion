@@ -6,7 +6,7 @@ module
 
 public import LeanVmSecurity.Prover.Bus.Scalar
 public import LeanVmSecurity.Compiled.Presentation
-public import CompStark.Keccak.Duplex
+public import CompStark.Keccak.Prepared
 public import CompStark.Keccak.Merkle
 
 /-! Production PCS challenge draws and authenticated transport. -/
@@ -152,6 +152,24 @@ def openingRows (zeroPrefix : Nat) (opening : CompStark.Keccak.Merkle.Opening) :
 def openingHashes (opening : CompStark.Keccak.Merkle.Opening) : ByteArray :=
   opening.siblingHashes.foldl (fun bytes hash => bytes ++ hash.val) ByteArray.empty
 
+open CompStark.Keccak.Merkle BinaryTree in
+/-- Authenticate a query batch with one shared domain-size calculation. -/
+def openPrepared {depth : Nat} (tree : Tree depth) (queries : List Nat) :
+    Except String Opening :=
+  let domain := 2 ^ depth
+  if queries.isEmpty || !(queries.all (· < domain)) then
+    .error "Merkle queries must be nonempty and within the committed domain"
+  else
+    let qs := positions queries
+    .ok ⟨qs.map fun q => tree.rows.get (SkeletonLeafIndex.ofNat depth q),
+      MixedMerkleTree.prune ⟨ByteArray.mk (Array.replicate 32 0), by rfl⟩ depth qs
+        (qs.map tree.path)⟩
+
+/-- Sharing the domain size preserves rejection, rows and every authentication byte. -/
+@[csimp] theorem open_prepared_code :
+    @CompStark.Keccak.Merkle.Tree.open = @openPrepared := by
+  rfl
+
 /-- Honest nonce frames use only the low word and domain four. -/
 def nonceFrame (nonce : Nat) : Array UInt64 := #[nonce.toUInt64, 0, 0, 4]
 
@@ -163,6 +181,17 @@ def acceptNonce (bits : Nat) (output : Array UInt64) : Bool :=
 def grind (bits : Nat) (state : CompStark.Keccak.Duplex.State rate Unit) :
     Option (Nat × CompStark.Keccak.Duplex.State rate Unit) :=
   CompStark.Keccak.Duplex.grind rate (fun _ _ _ => ()) state nonceFrame (acceptNonce bits) (2 ^ 64)
+
+/-- Production nonce search with a prepared frame and deterministic parallel chunks. -/
+def grindPrepared (bits : Nat) (state : CompStark.Keccak.Duplex.State rate Unit) :
+    Option (Nat × CompStark.Keccak.Duplex.State rate Unit) :=
+  CompStark.Keccak.Duplex.grindNonce rate (fun _ _ _ => ()) state bits (2 ^ 64)
+
+/-- Prepared probing retains the exact smallest nonce, carried state and transcript framing. -/
+@[csimp] theorem grind_prepared_code : grind = grindPrepared := by
+  funext bits state
+  rw [grindPrepared, CompStark.Keccak.Duplex.grindNonce_eq]
+  rfl
 
 /-- The complete native grind, including its carried capacity, refines the VCVio permutation. -/
 theorem grind_refines (bits : Nat) (state : CompStark.Keccak.Duplex.State rate Unit) :

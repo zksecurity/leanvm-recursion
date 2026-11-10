@@ -104,10 +104,12 @@ public import LeanVmSecurity.Prover.PcsNativeBoundary
 public import LeanVmSecurity.Prover.PcsNativePhase
 public import LeanVmSecurity.Prover.PcsNativeInitial
 public import LeanVmSecurity.Prover.PcsBasisOpen
+public import LeanVmSecurity.Prover.PcsBasisMachine
 public import LeanVmSecurity.Prover.Retained
 
 public import LeanVmSecurity.Recursion.Guest.Reader
 public import LeanVmSecurity.Recursion.TargetExtraction
+public import LeanVmSecurity.Recursion.Guest.Extraction
 
 public import LeanVmSecurity.Compiled.WitnessSoundness
 public import LeanVmSecurity.Compiled.IndexedWitness

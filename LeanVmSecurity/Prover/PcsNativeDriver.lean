@@ -52,7 +52,7 @@ theorem openWhir_trace (logN : Nat) (initial : Commitment.Initial) (table weight
 theorem openM_trace (logN : Nat) (initial : Commitment.Initial) (stack : ByteArray)
     (points : Array PointClaim) (ringPoint : Array Scalar) (offset : Nat)
     (writer : Keccak.Writer) (output : WhirResult)
-    (result : (openM (M := Id) (fun _ _ => pure ()) logN initial stack points ringPoint offset writer).run =
+    (result : (openM (M := Id) (fun _ _ => pure ()) 1 logN initial stack points ringPoint offset writer).run =
       .ok output) :
     let prepared := setup points.size writer
     let weight := buildWeight logN points ringPoint offset prepared.1

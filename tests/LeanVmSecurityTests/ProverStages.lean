@@ -4,8 +4,9 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 public import LeanVmSecurity.Prover.Commitment
+public import LeanVmSecurity.Prover.Retained
 public import LeanVmSecurityTests.ProverBus
-public import LeanVmSecurity.Prover.Keccak.Native
+public import LeanVmSecurity.Prover.Keccak.SharedTable
 public import LeanVmSecurity.Prover.PcsNativeRefinement
 public import LeanVmSecurity.Prover.PcsNativeDispatch
 public import LeanVmSecurity.Prover.PcsBasisOpen
@@ -17,33 +18,56 @@ namespace LeanVmSecurityTests.ProverStages
 open LeanVmSecurity LeanVmSecurity.Field LeanVmSecurity.Prover
 open Bus
 
+/-- Compare deferred lane contractions with repeated exact folds for base and extension inputs. -/
+def checkLaneMaterialization : IO Unit := do
+  for vars in [0, 1, 3] do
+    for count in [0, 1, 6] do
+      let challenges : Vector Scalar count := Vector.ofFn fun i =>
+        ⟨⟨(i.val+7).toUInt64⟩, ⟨(i.val+11).toUInt64⟩, ⟨(i.val+17).toUInt64⟩⟩
+      for extension in [false, true] do
+        let table := Array.ofFn fun i : Fin (2^count*2^vars) =>
+          if extension then (⟨⟨(i.val+1).toUInt64⟩, ⟨(i.val+3).toUInt64⟩, ⟨(i.val+5).toUInt64⟩⟩ : Scalar)
+          else base ⟨((i.val+1)*0x9e3779b97f4a7c15).toUInt64⟩
+        let reference := challenges.toArray.foldl (fun acc r => PcsNative.foldMatrix (2^vars) acc r) table
+        unless PcsNative.materializeLanes vars count table challenges == reference do
+          throw (IO.userError "deferred lane materialization differs from repeated folds")
+
 /-- Generate the commitment prefix and bus/table proof from one native witness and writer. -/
 def checkM (name : String) (mark : String → Bool → IO Unit) : IO Unit := do
+  checkLaneMaterialization
+  let workers := ((← IO.getEnv "LEAN_NUM_THREADS").bind String.toNat?).getD 1
   let directory := s!"tests/fixtures/witness/{name}"
   let bytecode ← IO.FS.readBinFile s!"{directory}/bytecode.bin"
-  let some prog := Commit.decodeProgram bytecode | throw (IO.userError "invalid fixture bytecode")
+  let some loaded := Commit.LoadedProgram.decode bytecode | throw (IO.userError "invalid fixture bytecode")
+  let prog := loaded.program
   let publicInput ← ProverBus.fixtureInput directory
   let code ← ProverBus.fixtureExecutable directory prog
   let machine ← IO.ofExcept ((Fast.Native.execute code publicInput 16 (2 ^ 32)).mapError (fun e => s!"{repr e}"))
   let input := inputOfMachine prog 16 machine
   let stack ← IO.ofExcept ((Fast.Native.stack 16 prog machine).mapError (fun e => s!"{repr e}"))
   let log := Fast.stackLog prog input.layout
+  let warm ← (List.range workers).mapM fun _ => IO.asTask (IO.sleep 50)
+  for task in warm do IO.ofExcept task.get
   mark "initial-commit" true
   let start ← IO.monoNanosNow
-  let initial ← IO.ofExcept (Commitment.fromBytes (log - 6) 1 stack)
+  let initial ← IO.ofExcept (Commitment.fromBytes workers (log - 6) 1 stack)
   let committed ← IO.monoNanosNow
   mark "initial-commit" false
   let digest : Commit.Digest :=
     ⟨initial.tree.2.root.val.data, by simpa only [ByteArray.size] using initial.tree.2.root.property⟩
-  let seed := Transcript.seed bytecode (Vector.ofFn fun i : Fin 32 =>
+  let seed := Transcript.seed loaded.bytes (Vector.ofFn fun i : Fin 32 =>
     (Commit.wordBytes (publicInput.lanes ⟨i.val / 8, by omega⟩))[i.val % 8]!)
   let announcements := #[base ⟨16⟩] ++
     (Array.ofFn fun i : Fin 6 => base ⟨(input.layout.executed i).toUInt64⟩) ++ #[one]
   let writer := (Writer.mk seed #[] #[]).writeAll announcements
   let writer := writer.writeAll ((Commit.digestScalars digest).map BF64.WordExt3.ofField).toArray
   ProverBus.compareScalars s!"tests/fixtures/bus/{name}/prefix.bin" writer.stream
+  mark "bus" true
   let (bus, writer) ← IO.ofExcept (prove prog input writer)
+  mark "bus" false
+  mark "tables" true
   let (tables, writer) ← IO.ofExcept (proveTables prog input bus writer)
+  mark "tables" false
   let expected ← ProverBus.readScalars s!"tests/fixtures/bus/{name}/stream.bin"
   unless decide (writer.stream.extract 10 writer.stream.size = expected) do
     throw (IO.userError "assembled bus/table stream mismatch")
@@ -59,8 +83,10 @@ def checkM (name : String) (mark : String → Bool → IO Unit) : IO Unit := do
   let sliced := Keccak.buildWitness nLog qkeccak
   let gkrWriter : Keccak.Writer :=
     ⟨PcsTransport.duplexState writer.state, writer.stream, writer.challenges⟩
+  mark "keccak" true
   let reduction := Keccak.prove gkrWriter sliced qkeccak
     (tables.point.extract 0 nLog) ((tables.values[5]).extract 39 64)
+  mark "keccak" false
   let full ← ProverBus.readScalars s!"tests/fixtures/prover/{name}/stream.bin"
   unless decide (reduction.writer.stream = full.extract 0 reduction.writer.stream.size) do
     for i in [:reduction.writer.stream.size] do
@@ -83,7 +109,9 @@ def checkM (name : String) (mark : String → Bool → IO Unit) : IO Unit := do
       projected.2.2.state.pending = dense.2.2.state.pending) do
     throw (IO.userError "projected production Basis differs from dense lane rounds")
   IO.println s!"{name}: factored Basis and all six lane rounds match dense production; terms={basis.terms} shared_point_windows={(CompStark.Pcs.projectionWindows basis.columns).length}"
-  let result ← IO.ofExcept (← (PcsNative.openM mark log initial stack points ringPoint offset reduction.writer).run)
+  mark "pcs" true
+  let result ← IO.ofExcept (← (PcsNative.openM mark workers log initial stack points ringPoint offset reduction.writer).run)
+  mark "pcs" false
   for i in [:result.writer.stream.size] do
     unless equal result.writer.stream[i]! full[i]! do
       let boundary := result.boundaries.find? fun x => i < x.2
@@ -117,7 +145,20 @@ def checkM (name : String) (mark : String → Bool → IO Unit) : IO Unit := do
   IO.println s!"{name}: native witness → commitment → bus → tables → Keccak GKR → PCS match Rust; commit_ns={committed-start} downstream_ns={stop-committed}"
 
 /-- Execute both complete native proofs with every Rust byte checked. -/
-def check (name : String) : IO Unit := checkM name (fun _ _ => pure ())
+def check (name : String) : IO Unit := do
+  checkM name (fun _ _ => pure ())
+  let directory := s!"tests/fixtures/witness/{name}"
+  let some loaded := Commit.LoadedProgram.decode (← IO.FS.readBinFile s!"{directory}/bytecode.bin") |
+    throw (IO.userError "invalid retained-prover bytecode")
+  let publicInput ← ProverBus.fixtureInput directory
+  let code ← ProverBus.fixtureExecutable directory loaded.program
+  let machine ← IO.ofExcept ((Fast.Native.execute code publicInput 16 (2 ^ 32)).mapError (fun e => s!"{repr e}"))
+  let stack ← IO.ofExcept ((Fast.Native.stack 16 loaded.program machine).mapError (fun e => s!"{repr e}"))
+  let workers := ((← IO.getEnv "LEAN_NUM_THREADS").bind String.toNat?).getD 1
+  let retained ← IO.ofExcept (proveRetained workers 16 loaded publicInput machine stack)
+  unless retained.bytes == (← IO.FS.readBinFile s!"tests/fixtures/prover/{name}/proof.bin") do
+    throw (IO.userError "retained loaded-program proof differs from Rust")
+  IO.println s!"{name}: retained prover reuses loaded image; complete proof bytes identical to Rust"
 
 end LeanVmSecurityTests.ProverStages
 
@@ -126,7 +167,8 @@ run_cmd do
   let env ← getEnv
   for (name, _) in env.constants.toList do
     if name.toString.startsWith "LeanVmSecurity.Prover.PcsNative." ||
-        name.toString.startsWith "LeanVmSecurity.Prover.PcsTransport." then
+        name.toString.startsWith "LeanVmSecurity.Prover.PcsTransport." ||
+        name == ``LeanVmSecurity.Commit.readWord_code then
       for axiomName in ← collectAxioms name do
         unless [``propext, ``Classical.choice, ``Quot.sound].contains axiomName do
           throwError "Unapproved axiom {axiomName} in {name}"

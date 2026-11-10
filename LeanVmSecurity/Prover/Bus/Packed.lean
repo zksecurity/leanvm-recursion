@@ -59,6 +59,30 @@ def ScalarBuffer.foldChildren (buffer : ScalarBuffer) (r : Prepared) : ScalarBuf
     foldPacked r (buffer.length / 8) 4 buffer.length buffer.data buffer.bounded hp,
     by have := buffer.bounded; omega⟩
 
+/-- Four-column child restriction specializes native pair addressing before filling the output. -/
+def ScalarBuffer.foldChildrenFour (buffer : ScalarBuffer) (r : Prepared) : ScalarBuffer :=
+  have hp : 2 * (buffer.length / 8) * 4 ≤ buffer.length := by omega
+  have hn : 8 * (buffer.length / 8 * 4) < USize.size := by have := buffer.bounded; omega
+  ⟨buffer.length / 8 * 4,
+    fillScalars (buffer.length / 8 * 4) hn fun i hi =>
+      let low := 2 * i - i % 4
+      let high := low + 4
+      r.interpolate
+        (buffer.data.read low (by
+          change (2 * i - i % (4 : Nat).toUSize).toNat < buffer.length
+          rw [(packedPairIndices (buffer.length / 8) 4 buffer.length buffer.bounded hp i hi).1]
+          have := pairIndex_lt (buffer.length / 8) 4 ⟨i.toNat, hi⟩
+          dsimp only at *; omega) buffer.bounded)
+        (buffer.data.read high (by
+          change (2 * i - i % (4 : Nat).toUSize + (4 : Nat).toUSize).toNat < buffer.length
+          rw [(packedPairIndices (buffer.length / 8) 4 buffer.length buffer.bounded hp i hi).2]
+          have := pairIndex_lt (buffer.length / 8) 4 ⟨i.toNat, hi⟩
+          dsimp only at *; omega) buffer.bounded), hn⟩
+
+/-- Fixed-width native addressing preserves the complete packed child fold. -/
+@[csimp] theorem ScalarBuffer.foldChildren_code :
+    ScalarBuffer.foldChildren = ScalarBuffer.foldChildrenFour := rfl
+
 /-- Packed child restriction has exactly the scalar fold's logical table. -/
 theorem ScalarBuffer.foldChildren_refines (buffer : ScalarBuffer) (r : Prepared) :
     (buffer.foldChildren r).toArray =

@@ -10,7 +10,7 @@ Build with `systemd-run --user --scope -p MemoryMax=12G -- lake build`. Dependen
 
 The stopping test compares the complete final register pair before fetching, including at step zero. A state at the final program counter with a different frame pointer may continue executing. Registers need not themselves index memory; every memory access must do so.
 
-Run regressions with `systemd-run --user --scope -p MemoryMax=12G -- lake test`. The tests cover Keccak’s zero-state answer and cell layouts, canonical padding, address bounds, and the complete halting pair.
+Run regressions with `systemd-run --user --scope -p MemoryMax=12G -- lake test`. The tests cover Keccak’s zero-state answer and cell layouts, canonical padding, address bounds, and the complete halting pair. The test library loads CompPoly’s ByteArray accessor module as a dynamic library so interpreter regressions can execute the approved word loads and stores.
 
 `LeanVmSecurity/Keccak/Embedding.lean` proves the exact sixteen-coordinate RMFE, its CRT correspondence, irreducibility and coprimality certificates, degree bounds, and characteristic-two coefficient extension. `LeanVmSecurity/Keccak/Gkr.lean` exports the two-segment, twelve-layer public-coin reduction. Its `Protocol` module proves the linear transpose, layer projection, and annex C error total `(37*kbatch+902)/|E|`. Its `Knowledge` module binds every state to the table supplied by PCS extraction and defines a named certificate with identity backward maps and the concrete challenge schedule; prover preservation and every fixed-prefix local bound are proven, with the sumcheck phases using ArkLib’s bound-summand knowledge certificate. Its `Soundness` module proves fixed-table polynomial collision bounds, bounded sumcheck successor bounds, and an adaptive wire union bound. The `soundness` theorem bounds acceptance for a wrong committed table by `(37*kbatch+902)/|E|`.
 
@@ -45,3 +45,5 @@ The complete native SET and Fibonacci proof fixtures are generated from executio
 The [real aggregation fixtures](docs/aggregation-fixture.md) use the fixed-point production guest, two leaves with production XMSS signatures, and a parent verifying both child proofs. Their differing per-node layouts are represented by announcement-indexed proofs and physical witnesses. The concrete guest memory reader remains an explicit integration obligation.
 
 The [commitment preparation measurements](docs/commitment-performance.md) separate bytecode serialization from hashing, document reusable production-verifier setup, and compare Basis and extension commitment instruction counts with Rust.
+
+The [commitment instruction comparison](docs/prover-ntt.md) maps production Lean and native Rust functions, records complete-proof phase counts, and measures commitment thread scaling.

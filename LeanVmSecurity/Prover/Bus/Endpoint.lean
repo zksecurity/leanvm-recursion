@@ -3,7 +3,7 @@ Copyright (c) 2026 zkSecurity.
 Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
-public import LeanVmSecurity.Prover.Bus.PackedColumns
+public import LeanVmSecurity.Prover.Bus.ColumnWords
 public import LeanVmSecurity.Prover.Fast.NativeExecute
 
 /-! Two-point quadratic table messages and running-claim endpoint reconstruction. -/
@@ -188,6 +188,58 @@ decreasing_by
     have := USize.lt_iff_toNat_lt.mp _hg
     omega
 
+/-- Deliver both row products directly to their six native accumulators. -/
+def PackedColumns.endpointRowCpsLoop (table : PackedColumns) (count half i : USize)
+    (atOne : Bool) (g : USize) (e0 e1 e2 s0 s1 s2 : UInt64) : Scalar × Scalar :=
+  if _hg : g < count then
+    let left := 1+2*g
+    let a := table.getD i left
+    let b := table.getD (i+half) left
+    if equal a zero && equal b zero then
+      table.endpointRowCpsLoop count half i atOne (g+1) e0 e1 e2 s0 s1 s2
+    else
+      let c := table.getD i (left+1)
+      let d := table.getD (i+half) (left+1)
+      if atOne then
+        withProduct b d fun p0 p1 p2 => withProduct (add a b) (add c d) fun t0 t1 t2 =>
+          table.endpointRowCpsLoop count half i atOne (g+1)
+            (e0 ^^^ p0) (e1 ^^^ p1) (e2 ^^^ p2) (s0 ^^^ t0) (s1 ^^^ t1) (s2 ^^^ t2)
+      else
+        withProduct a c fun p0 p1 p2 => withProduct (add a b) (add c d) fun t0 t1 t2 =>
+          table.endpointRowCpsLoop count half i atOne (g+1)
+            (e0 ^^^ p0) (e1 ^^^ p1) (e2 ^^^ p2) (s0 ^^^ t0) (s1 ^^^ t1) (s2 ^^^ t2)
+  else (⟨⟨e0⟩,⟨e1⟩,⟨e2⟩⟩,⟨⟨s0⟩,⟨s1⟩,⟨s2⟩⟩)
+termination_by count.toNat-g.toNat
+decreasing_by
+  all_goals
+    rw [index_successor count g _hg]
+    have := USize.lt_iff_toNat_lt.mp _hg
+    omega
+/-- Native continuation state preserves the endpoint and slope of every factor prefix. -/
+theorem PackedColumns.endpointRowCpsLoop_eq (table : PackedColumns) (count half i : USize)
+    (atOne : Bool) (g : USize) (e0 e1 e2 s0 s1 s2 : UInt64) :
+    table.endpointRowCpsLoop count half i atOne g e0 e1 e2 s0 s1 s2 =
+      table.endpointRowWordLoop count half i atOne g e0 e1 e2 s0 s1 s2 := by
+  rw [endpointRowCpsLoop, endpointRowWordLoop]
+  split
+  · dsimp only
+    split
+    · exact endpointRowCpsLoop_eq ..
+    · cases atOne <;> simp only [Bool.false_eq_true, ↓reduceIte, withProduct_eq]
+      all_goals exact endpointRowCpsLoop_eq ..
+  · rfl
+termination_by count.toNat-g.toNat
+decreasing_by
+  all_goals
+    rw [index_successor count g (by assumption)]
+    have hg : g < count := by assumption
+    have := USize.lt_iff_toNat_lt.mp hg
+    omega
+/-- Native table factor loops construct scalar results only when leaving the row. -/
+@[csimp] theorem PackedColumns.endpointRowWordLoop_code : endpointRowWordLoop = endpointRowCpsLoop := by
+  funext table count half i atOne g e0 e1 e2 s0 s1 s2
+  exact (endpointRowCpsLoop_eq ..).symm
+
 /-- Start a packed row with its selected affine value and zero slope. -/
 def PackedColumns.endpointRowWords (table : PackedColumns) (count half i : USize)
     (atOne : Bool) : Scalar × Scalar :=
@@ -204,6 +256,52 @@ def PackedColumns.endpointRoundWords (table : PackedColumns) (count : USize)
     let w := equality.getD i zero
     (add p.1 (mul w row.1), add p.2 (mul w row.2))) 0 (zero, zero)
   #v[p.1, p.2]
+
+/-- Carry both table-message coefficients as six unboxed recursive words. -/
+def PackedColumns.endpointRoundWordLoop (table : PackedColumns) (count half : USize)
+    (equality : ScalarBuffer) (atOne : Bool) (i : USize)
+    (e0 e1 e2 s0 s1 s2 : UInt64) : Scalar × Scalar :=
+  if _hi : i < half then
+    let row := table.endpointRowWords count half i atOne
+    let w := equality.getD i zero
+    let endpoint := mul w row.1
+    let slope := mul w row.2
+    table.endpointRoundWordLoop count half equality atOne (i+1)
+      (e0 ^^^ endpoint.c0.val) (e1 ^^^ endpoint.c1.val) (e2 ^^^ endpoint.c2.val)
+      (s0 ^^^ slope.c0.val) (s1 ^^^ slope.c1.val) (s2 ^^^ slope.c2.val)
+  else (⟨⟨e0⟩,⟨e1⟩,⟨e2⟩⟩,⟨⟨s0⟩,⟨s1⟩,⟨s2⟩⟩)
+termination_by half.toNat-i.toNat
+decreasing_by
+  rw [index_successor half i _hi]
+  have := USize.lt_iff_toNat_lt.mp _hi
+  omega
+/-- Scalar table-message state is exactly the ordered equality-weighted row fold. -/
+theorem PackedColumns.endpointRoundWordLoop_eq (table : PackedColumns) (count half : USize)
+    (equality : ScalarBuffer) (atOne : Bool) (i : USize) (e0 e1 e2 s0 s1 s2 : UInt64) :
+    table.endpointRoundWordLoop count half equality atOne i e0 e1 e2 s0 s1 s2 =
+      indexFold half (fun i p =>
+        let row := table.endpointRowWords count half i atOne
+        let w := equality.getD i zero
+        (add p.1 (mul w row.1), add p.2 (mul w row.2))) i
+        (⟨⟨e0⟩,⟨e1⟩,⟨e2⟩⟩,⟨⟨s0⟩,⟨s1⟩,⟨s2⟩⟩) := by
+  fun_induction endpointRoundWordLoop table count half equality atOne i e0 e1 e2 s0 s1 s2 with
+  | case1 i e0 e1 e2 s0 s1 s2 hi row w endpoint slope ih =>
+    rw [indexFold, dite_eq_left hi, ih]
+    rfl
+  | case2 i e0 e1 e2 s0 s1 s2 hi => rw [indexFold, dite_eq_right hi]
+/-- Materialize the two table coefficients only after every row has been accumulated. -/
+def PackedColumns.endpointRoundDirect (table : PackedColumns) (count : USize)
+    (equality : ScalarBuffer) (atOne : Bool) : Vector Scalar 2 :=
+  let half := (table.height/2).toUSize
+  let p := table.endpointRoundWordLoop count half equality atOne 0 0 0 0 0 0 0
+  #v[p.1,p.2]
+/-- Unboxed table-message accumulation preserves both transmitted coefficients. -/
+@[csimp] theorem PackedColumns.endpointRoundWords_code : endpointRoundWords = endpointRoundDirect := by
+  funext table count equality atOne
+  unfold endpointRoundWords endpointRoundDirect
+  dsimp only
+  rw [endpointRoundWordLoop_eq]
+  rfl
 
 /-- Projection of the complete ordered row fold to its selected endpoint and slope. -/
 theorem PackedColumns.endpointRowWordLoop_eq (table : PackedColumns) (count half i : USize)

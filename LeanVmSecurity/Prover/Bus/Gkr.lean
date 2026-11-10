@@ -212,6 +212,38 @@ theorem weightedQuarticTailGeneral_eq (w a da b db c dc d dd : Scalar) :
   funext w a da b db c dc d dd
   exact (weightedQuarticTailGeneral_eq w a da b db c dc d dd).symm
 
+/-- Reconstruct quartic coefficients with explicit coordinate expressions at each shift. -/
+@[inline] def weightedQuarticTailUnboxed (w a da b db c dc d dd : Scalar) : Vector Scalar 4 :=
+  let mul := CompStark.Sumcheck.extMulFive
+  let a := mul w a
+  let da := mul w da
+  let l0 := mul a b
+  let l2 := mul da db
+  let lAtOne := mul (add a da) (add b db)
+  let l1 := add (add lAtOne l0) l2
+  let r0 := mul c d
+  let r2 := mul dc dd
+  let rAtOne := mul (add c dc) (add d dd)
+  let r1 := add (add rAtOne r0) r2
+  let lAtY := add l0 (quarticShift (add l1 (quarticShift l2)))
+  let rAtY := add r0 (quarticShift (add r1 (quarticShift r2)))
+  let c0 := mul l0 r0
+  let c4 := mul l2 r2
+  let atOne := mul lAtOne rAtOne
+  let atY := mul lAtY rAtY
+  let atYOne := mul (add (add lAtY l1) l2) (add (add rAtY r1) r2)
+  let c3Input := add (add atY atYOne) (add atOne c0)
+  let c3 := add c3Input (quarticShift c3Input)
+  let total := add (add atOne c0) c4
+  let c4Shift := add c4 (quarticShift c4)
+  let c2Input := add (add (add atY c0) c3) (quarticShift (add c4Shift total))
+  let c2 := add c2Input (quarticShift c2Input)
+  #v[add (add total c2) c3, c2, c3, c4]
+
+/-- Explicit shift expressions preserve every interpolation coefficient. -/
+@[csimp] theorem weightedQuarticTailGeneral_code :
+    @weightedQuarticTailGeneral = @weightedQuarticTailUnboxed := rfl
+
 /-- Endpoint reconstruction preserves every equality-weighted positive coefficient. -/
 theorem weightedQuarticTail_eq (w a da b db c dc d dd : Scalar) (i : Fin 4) :
     (weightedQuarticTail w a da b db c dc d dd)[i] =
@@ -449,6 +481,119 @@ decreasing_by
   rw [CompStark.Sumcheck.index_successor equality.length.toUSize i hi]
   have := USize.lt_iff_toNat_lt.mp hi
   omega
+
+/-- Named quartic coefficients projected without a runtime array. -/
+structure QuarticFields where
+  /-- Linear coefficient. -/
+  linear : Scalar
+  /-- Quadratic coefficient. -/
+  quadratic : Scalar
+  /-- Cubic coefficient. -/
+  cubic : Scalar
+  /-- Quartic coefficient. -/
+  quartic : Scalar
+/-- Evaluate quartic interpolation with direct coefficient fields. -/
+@[inline] def weightedQuarticTailFields (w a da b db c dc d dd : Scalar) : QuarticFields :=
+  let mul := CompStark.Sumcheck.extMulFive
+  let a := mul w a
+  let da := mul w da
+  let l0 := mul a b
+  let l2 := mul da db
+  let lAtOne := mul (add a da) (add b db)
+  let l1 := add (add lAtOne l0) l2
+  let r0 := mul c d
+  let r2 := mul dc dd
+  let rAtOne := mul (add c dc) (add d dd)
+  let r1 := add (add rAtOne r0) r2
+  let lAtY := add l0 (quarticShift (add l1 (quarticShift l2)))
+  let rAtY := add r0 (quarticShift (add r1 (quarticShift r2)))
+  let c0 := mul l0 r0
+  let c4 := mul l2 r2
+  let atOne := mul lAtOne rAtOne
+  let atY := mul lAtY rAtY
+  let atYOne := mul (add (add lAtY l1) l2) (add (add rAtY r1) r2)
+  let c3Input := add (add atY atYOne) (add atOne c0)
+  let c3 := add c3Input (quarticShift c3Input)
+  let total := add (add atOne c0) c4
+  let c4Shift := add c4 (quarticShift c4)
+  let c2Input := add (add (add atY c0) c3) (quarticShift (add c4Shift total))
+  let c2 := add c2Input (quarticShift c2Input)
+  ⟨add (add total c2) c3, c2, c3, c4⟩
+
+/-- Direct coefficient fields have exactly the reference ordered vector. -/
+theorem weightedQuarticTailFields_eq (w a da b db c dc d dd : Scalar) :
+    let f := weightedQuarticTailFields w a da b db c dc d dd
+    #v[f.linear, f.quadratic, f.cubic, f.quartic] = weightedQuarticTail w a da b db c dc d dd :=
+  weightedQuarticTailGeneral_eq w a da b db c dc d dd
+
+/-- Keep each quartic result inside its branch until native accumulator projection. -/
+def roundTailWordLoopDirect (values equality : ScalarBuffer) (enough : 8 * equality.length ≤ values.length)
+    (i : USize) (a00 a01 a02 a10 a11 a12 a20 a21 a22 a30 a31 a32 : UInt64) : Vector Scalar 4 :=
+  if hi : i < equality.length.toUSize then
+    have row : i.toNat < equality.length := by
+      rw [USize.lt_iff_toNat_lt, USize.toNat_ofNat_of_lt' (by have := equality.bounded; omega)] at hi
+      exact hi
+    let w := equality.data.read i row equality.bounded
+    let a := readPackedChild values equality enough i row 0
+    let ah := readPackedChild values equality enough i row 4
+    let b := readPackedChild values equality enough i row 1
+    let bh := readPackedChild values equality enough i row 5
+    let c := readPackedChild values equality enough i row 2
+    let ch := readPackedChild values equality enough i row 6
+    let d := readPackedChild values equality enough i row 3
+    let dh := readPackedChild values equality enough i row 7
+    if equal a ah && equal b bh && equal c ch && equal d dh then
+      roundTailWordLoopDirect values equality enough (i+1)
+        a00 a01 a02 a10 a11 a12 a20 a21 a22 a30 a31 a32
+    else
+      let tail := weightedQuarticTailFields w a (add a ah) b (add b bh) c (add c ch) d (add d dh)
+      roundTailWordLoopDirect values equality enough (i + 1)
+        (a00 ^^^ tail.linear.c0.val) (a01 ^^^ tail.linear.c1.val) (a02 ^^^ tail.linear.c2.val)
+        (a10 ^^^ tail.quadratic.c0.val) (a11 ^^^ tail.quadratic.c1.val) (a12 ^^^ tail.quadratic.c2.val)
+        (a20 ^^^ tail.cubic.c0.val) (a21 ^^^ tail.cubic.c1.val) (a22 ^^^ tail.cubic.c2.val)
+        (a30 ^^^ tail.quartic.c0.val) (a31 ^^^ tail.quartic.c1.val) (a32 ^^^ tail.quartic.c2.val)
+  else #v[⟨⟨a00⟩, ⟨a01⟩, ⟨a02⟩⟩, ⟨⟨a10⟩, ⟨a11⟩, ⟨a12⟩⟩, ⟨⟨a20⟩, ⟨a21⟩, ⟨a22⟩⟩, ⟨⟨a30⟩, ⟨a31⟩, ⟨a32⟩⟩]
+termination_by equality.length.toUSize.toNat - i.toNat
+decreasing_by
+  all_goals
+    rw [CompStark.Sumcheck.index_successor equality.length.toUSize i hi]
+    have := USize.lt_iff_toNat_lt.mp hi
+    omega
+
+/-- Branch-local coefficient projection eliminates temporary result constructors. -/
+theorem roundTailWordLoopDirect_eq (values equality : ScalarBuffer)
+    (enough : 8 * equality.length ≤ values.length) (i : USize)
+    (a00 a01 a02 a10 a11 a12 a20 a21 a22 a30 a31 a32 : UInt64) :
+    roundTailWordLoopDirect values equality enough i a00 a01 a02 a10 a11 a12 a20 a21 a22 a30 a31 a32 =
+      roundTailWordLoop values equality enough i a00 a01 a02 a10 a11 a12 a20 a21 a22 a30 a31 a32 := by
+  rw [roundTailWordLoopDirect, roundTailWordLoop]
+  split
+  · rename_i hi
+    dsimp only
+    split
+    · rename_i same
+      simp only [pairTail, same, ite_true, Vector.getElem_mk,
+        List.getElem_toArray, List.getElem_cons_zero, List.getElem_cons_succ,
+        zero,
+        UInt64.xor_zero]
+      exact roundTailWordLoopDirect_eq ..
+    · rename_i different
+      simp only [pairTail, different, Bool.false_eq_true, ite_false]
+      simp only [← weightedQuarticTailFields_eq, Vector.getElem_mk, List.getElem_toArray, List.getElem_cons_zero, List.getElem_cons_succ]
+      exact roundTailWordLoopDirect_eq ..
+  · rfl
+termination_by equality.length.toUSize.toNat - i.toNat
+decreasing_by
+  all_goals
+    rw [CompStark.Sumcheck.index_successor equality.length.toUSize i (by assumption)]
+    have hn : i < equality.length.toUSize := by assumption
+    have := USize.lt_iff_toNat_lt.mp hn
+    omega
+
+/-- Accumulate every branch directly into native quartic coefficient words. -/
+@[csimp] theorem roundTailWordLoop_code : @roundTailWordLoop = @roundTailWordLoopDirect := by
+  funext values equality enough i a00 a01 a02 a10 a11 a12 a20 a21 a22 a30 a31 a32
+  exact (roundTailWordLoopDirect_eq ..).symm
 
 /-- Unboxed accumulation preserves the complete ordered GKR coefficient vector. -/
 theorem roundTailWordLoop_eq (values equality : ScalarBuffer) (enough : 8 * equality.length ≤ values.length)

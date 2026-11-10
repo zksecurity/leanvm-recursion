@@ -144,20 +144,23 @@ def verifyProductionBytes (prog : Program) (statement bytecode : ByteArray) (byt
     else false
 
 /-- Prepare a program's canonical image once before verifying any of its statements. -/
-@[macro_inline] def productionVerifier (prog : Program) : ByteArray → ByteArray → ProofBytes → Bool :=
-  let image := Commit.programBytes prog
+@[macro_inline] def productionVerifier (loaded : Commit.LoadedProgram) : ByteArray → ByteArray → ProofBytes → Bool :=
+  let prog := loaded.program
+  let image := loaded.bytes
   fun statement bytecode bytes =>
     match parseAnnouncement bytes with
     | none => false
     | some announcement =>
       if valid : announcement.Valid prog then
-        let fast := productionFastSetupFromImage prog image rfl ⟨announcement, valid⟩
+        let fast := productionFastSetupFromImage prog image loaded.bytes_eq ⟨announcement, valid⟩
         verifyBytesFast fast (setupBytes fast.setup) statement bytecode bytes
       else false
 
 /-- The reusable program verifier makes the original decision on every supplied byte string. -/
-theorem productionVerifier_eq (prog : Program) : productionVerifier prog = verifyProductionBytes prog := by
-  rfl
+theorem productionVerifier_eq (loaded : Commit.LoadedProgram) :
+    productionVerifier loaded = verifyProductionBytes loaded.program := by
+  funext statement bytecode bytes
+  simp only [productionVerifier, loaded.bytes_eq, verifyProductionBytes, productionFastSetup]
 
 /-- Factored verification accepts only proofs verified under their own successful `paramsOf`. -/
 theorem verifyProductionBytes_acceptance (prog : Program) (choices : Instance.JohnsonChoices)

@@ -25,11 +25,8 @@ def modules(text, directory):
     return re.sub(r'(?m)^(pub(?:\([^)]*\))? |)mod (\w+);$', path, text)
 
 
-def main():
-    source = Path(sys.argv[1]).resolve()
-    assert subprocess.check_output(['git', '-C', source, 'rev-parse', 'HEAD'], text=True).strip() == REVISION
-    assert not subprocess.check_output(['git', '-C', source, 'status', '--porcelain', '--untracked-files=no'])
-    destination = ROOT / 'tests/fixtures/prover'
+def build_reference(source, binary):
+    """Compile the diagnostic driver and every production dependency for the native CPU."""
     with tempfile.TemporaryDirectory(prefix='prover-reference-', dir=ROOT / '.lake') as temp:
         temp = Path(temp)
         (temp / 'src').mkdir()
@@ -62,11 +59,23 @@ pub fn bus_programs() -> Vec<(String, Program, [F192; 2])> {
         shutil.copy2(source / 'Cargo.lock', temp / 'Cargo.lock')
         env = dict(os.environ, PROVER_HARNESS_ROOT=str(ROOT), RUSTFLAGS='-C target-cpu=native', LEANVM_NUM_THREADS='1')
         subprocess.run(['cargo', 'build', '--release', '--jobs', '4', '--manifest-path', temp / 'Cargo.toml'], check=True, env=env)
-        shutil.copy2(temp / 'target/release/prover-reference', ROOT / '.lake/prover-reference')
-        subprocess.run([ROOT / '.lake/prover-reference', destination], check=True, env=env)
-        many = temp / 'many'
-        subprocess.run([ROOT / '.lake/prover-reference', many], check=True,
-                       env={**env, 'LEANVM_NUM_THREADS': '16'})
+        target = Path(env.get('CARGO_TARGET_DIR', temp / 'target')).resolve()
+        shutil.copy2(target / 'release/prover-reference', binary)
+
+
+def main():
+    """Build the pinned production driver and check complete proofs at one and sixteen workers."""
+    source = Path(sys.argv[1]).resolve()
+    assert subprocess.check_output(['git', '-C', source, 'rev-parse', 'HEAD'], text=True).strip() == REVISION
+    assert not subprocess.check_output(['git', '-C', source, 'status', '--porcelain', '--untracked-files=no'])
+    destination = ROOT / 'tests/fixtures/prover'
+    binary = ROOT / '.lake/prover-reference'
+    build_reference(source, binary)
+    env = dict(os.environ, LEANVM_NUM_THREADS='1')
+    subprocess.run([binary, destination], check=True, env=env)
+    with tempfile.TemporaryDirectory(prefix='prover-many-', dir=ROOT / '.lake') as temp:
+        many = Path(temp)
+        subprocess.run([binary, many], check=True, env={**env, 'LEANVM_NUM_THREADS': '16'})
         for fixture in destination.rglob('*.bin'):
             assert fixture.read_bytes() == (many / fixture.relative_to(destination)).read_bytes(), fixture
 

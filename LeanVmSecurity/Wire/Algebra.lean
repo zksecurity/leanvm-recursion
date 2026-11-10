@@ -101,4 +101,17 @@ def outerClaims {prog : Semantics.Program} {layout : Layout} {M p : ℕ}
   funext prog layout M p out stack input
   rfl
 
+/-- Keep the packed-word claim boundary intact so its tensor is shared across coordinate reads. -/
+def outerClaimsShared {prog : Semantics.Program} {layout : Layout} {M p : ℕ}
+    (out : Compose.OuterOutput p) (stack : Compose.StackLayout prog layout M p)
+    (input : Semantics.PublicInput) : List (Whir.Claim E M) :=
+  dsimp% only [Compose.OuterOutput.claims, Compose.openingClaims,
+    Compose.sliceStatement, Keccak.Gkr.nextClaim, RingSwitch.outputClaim]
+    (out.claims stack input)
+
+/-- Sharing the packed-word tensor preserves every retained claim and its order. -/
+@[csimp] theorem outerClaims_shared : @outerClaims = @outerClaimsShared := by
+  funext prog layout M p out stack input
+  rfl
+
 end LeanVmSecurity.Wire

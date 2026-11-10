@@ -13,9 +13,9 @@ The [instruction records](commitment-performance.json) separate program-image se
 
 Serialization and hashing are medians of three samples. The synthetic program has `2^19` identical SET instructions and produces the same 64 MiB table shape as the aggregation guest. This isolates allocation and conversion overhead; it is not a separate Rust serialization comparison. Peak RSS in the direct-serialization screening sample was about 316 MiB, compared with about 2.06 GiB for the list-based serializer.
 
-`Wire.productionVerifier prog` computes the canonical program image before returning a verifier closure. Aggregation constructs this closure once and shares it across the three heterogeneous announcements and the root check. Announcement-dependent parameters are still checked for each proof. `productionFastSetupFromImage_eq` and `productionVerifier_eq` identify the retained setup and every verification decision with their public definitions. The aggregation executable’s generated C serializes the image before allocating the shared verifier closure and captures that image in the closure. Retaining the closure avoids serializing the image again for each verification; it does not memoize arbitrary announcements or proofs.
+`Wire.productionVerifier loaded` receives a `Commit.LoadedProgram` with its canonical image and equality proof. Aggregation creates the loaded program once and shares its image with the retained prover, all three heterogeneous verifier announcements and the root check. Announcement-dependent parameters are checked for each proof. `productionFastSetupFromImage_eq` and `productionVerifier_eq` identify the retained setup and every verification decision with their public definitions. The closure captures the image; per-proof serialization reads this immutable buffer. [The program-image measurements](keccak-performance.md#public-program-image) separate one-time encoding from per-proof reads and compare both with native Rust.
 
-The `commit-setup/program` and `commit-setup/hash` phases are part of `scripts/perf-gate` and `lake test`. Build the standalone workload with `systemd-run --user --scope -p MemoryMax=12G -- lake build commitSetupBench`. Its FIFO counter protocol is the same one used by the production prover and verifier gates.
+The `commit-setup/load`, `commit-setup/program` and `commit-setup/hash` phases are part of `scripts/perf-gate` and `lake test`. The read phase batches one million reads for a stable counter interval. Build the standalone workload with `systemd-run --user --scope -p MemoryMax=12G -- lake build commitSetupBench`. Its FIFO counter protocol is the same one used by the production prover and verifier gates.
 
 ## NTT plan preparation
 
@@ -39,3 +39,7 @@ These PCS rows are one instruction-counter replay per fixture on each side; the 
 ## Remaining work
 
 The NTT transform itself remains about 15–26× Rust, as documented in CompPoly's additive NTT breakdown. Table preparation and matrix application dominate its inner loop; the existing breakdown bounds the total benefit of eliminating long-span movement/control at about 17%, before accounting for work retained by tile fusion. This pass improves plan preparation rather than implementing stage fusion. Merkle remains about 4× Rust without batched hashing. Basis remains above the 5× target despite its instruction reduction. This pass does not establish production aggregation wall times or improved multi-thread scaling.
+
+## Counter provenance
+
+The [process-counter audit](prover-counter-audit.md) traces the Rust PCS denominators here to `pcs-native-production.json`, confirms inherited thread coverage, and gives the current phase comparison. The program-image rows above contain only Lean measurements. Commitment function captures use combined-thread Callgrind `Ir`; those counts are distinct from the hardware phase denominators.

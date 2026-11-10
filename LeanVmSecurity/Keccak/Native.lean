@@ -18,12 +18,16 @@ namespace LeanVmSecurity.Keccak
 
 /-- Total Keccak-256 using scalar absorption and the reference digest framing. -/
 def hashNative (bytes : ByteArray) : ByteArray :=
-  VCVio.Algorithms.Keccak.squeeze (CompStark.Keccak.absorb bytes) 32
+  if hu : bytes.size < USize.size then CompStark.Keccak.keccak256 bytes hu
+  else VCVio.Algorithms.Keccak.squeeze (CompStark.Keccak.absorb bytes) 32
 
 /-- The scalar hash preserves every digest byte, including padding-only final blocks. -/
 @[csimp] theorem hash_native : VCVio.Algorithms.Keccak.keccak256 = hashNative := by
   funext bytes
-  simp only [hashNative, CompStark.Keccak.absorb_eq]
-  rfl
+  unfold hashNative
+  split
+  · exact (CompStark.Keccak.keccak256_eq bytes _).symm
+  · simp only [CompStark.Keccak.absorb_eq]
+    rfl
 
 end LeanVmSecurity.Keccak

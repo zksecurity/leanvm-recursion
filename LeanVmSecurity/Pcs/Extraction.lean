@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 
-public import LeanVmSecurity.Pcs.ExtractorCache
+public import LeanVmSecurity.Pcs.ParallelClaims
 
 /-! Shared evaluation of WHIR selection and every suffix backward map. -/
 
@@ -22,7 +22,7 @@ open Interaction.Oracle.Security
     (claims : List (Whir.Claim E (lanes + vars))) : Whir.Table K (lanes + vars) :=
   let images := (decoder.decode word).map fun f =>
     (f, Vector.ofFn fun i : Fin (2 ^ (lanes + vars)) => ι (f (mask (lanes + vars) i)))
-  (firstChecked images (fun entry => imageClaimsCheck claims entry.2)
+  (firstChecked images (fun entry => imageClaimsCheckParallel claims entry.2)
     (0, Vector.replicate (2 ^ (lanes + vars)) 0)).1
 
 /-- Sparse claim checks preserve the exact original selector, including its zero default. -/
@@ -32,10 +32,10 @@ theorem initialExtractorCached_eq {vars lanes : Nat} {enc : Whir.Encoding K vars
     (claims : List (Whir.Claim E (lanes + vars))) :
     initialExtractorCached decoder ι word claims = Whir.initialExtractor decoder ι word claims := by
   have check (f : Whir.Table K (lanes + vars)) :
-      imageClaimsCheck claims (Vector.ofFn fun i : Fin (2 ^ (lanes + vars)) =>
+      imageClaimsCheckParallel claims (Vector.ofFn fun i : Fin (2 ^ (lanes + vars)) =>
         ι (f (mask (lanes + vars) i))) =
       (claims.all fun claim => decide ((∑ u, claim.weight u * ι (f u)) = claim.value)) := by
-    simpa only [innerProduct_eq] using imageClaimsCheck_ofFn claims (fun u => ι (f u))
+    simpa only [imageClaimsCheckParallel_eq, innerProduct_eq] using imageClaimsCheck_ofFn claims (fun u => ι (f u))
   simp only [initialExtractorCached, firstChecked, List.find?_map, Function.comp_def,
     check, Whir.initialExtractor, Whir.Claim.Holds]
   cases (decoder.decode word).find? (fun f => claims.all fun claim =>

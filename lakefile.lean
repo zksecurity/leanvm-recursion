@@ -4,17 +4,18 @@ open Lake DSL
 
 package LeanVmSecurity where
   version := v!"0.1.0"
+  moreLeancArgs := #["-march=native"]
   testDriver := "testLocal"
   moreLeanArgs := #["-DwarningAsError=true"]
 
 require CompStark from git "https://github.com/zksecurity/CompStark.git" @
-  "0fcf5dece7a4090cf389e2323e626ac22b16a057"
+  "e450a7c54100e25442e49a4d21478d1fbd0de72b"
 require Arklib from git "https://github.com/mitschabaude-bot/ArkLib.git" @
   "c40ddafde0f1d04b080cdb73369f8c48ec7da91e"
 require VCVio from git "https://github.com/mitschabaude-bot/VCVio.git" @
   "1f70059fc842ea67c59918fd458f4589a1eb85c1"
 require CompPoly from git "https://github.com/mitschabaude-bot/CompPoly.git" @
-  "f2fab061b77b08eedcb7a9927419a963959f375a"
+  "14330de845bfeea480f865b5fb71c5e728ccee98"
 require Clean from git "https://github.com/Verified-zkEVM/clean.git" @ "2ca265f5c402d71911e4a2c865ea29c8e03fbef2"
 
 -- Mathlib is last so that its shared dependencies take precedence.
@@ -28,6 +29,7 @@ lean_lib LeanVmSecurity where
 lean_lib LeanVmSecurityTests where
   srcDir := "tests"
   requiresModuleSystem := true
+  dynlibs := #[{ key := .facet (.module `CompPoly.Data.ByteArray.Pack) `dynlib }]
 
 lean_exe LeanVmExtraction where
   srcDir := "tests"
@@ -45,8 +47,11 @@ lean_exe fastWitnessTests where
 lean_exe pcsTests where
   root := `bench.PcsTest
 
-/-- Check proofs, compiled prover/verifier regressions, and the instruction gates. -/
+/-- Check proofs, compiled prover/verifier regressions, and the prover, verifier, setup and extraction instruction gates. -/
 script testLocal do
+  let policy ← IO.Process.spawn { cmd := "python3", args := #["tests/perf-gate.py"] }
+  let policyStatus ← policy.wait
+  if policyStatus != 0 then return policyStatus
   let child ← IO.Process.spawn {
     cmd := "lake"
     args := #["build", "LeanVmSecurityTests", "fastWitnessTests", "pcsTests", "busTests", "keccakGkrTests", "guestReaderTests", "proverStages", "verifierBench"] }
@@ -115,6 +120,10 @@ lean_exe guestReaderFixture where
 /-- Compiled guest-reader rejection and DA-publication regressions. -/
 lean_exe guestReaderTests where
   root := `bench.GuestReaderTest
+
+/-- Isolated extraction codeword and sparse tensor measurements. -/
+lean_exe extractionKernels where
+  root := `bench.ExtractionKernels
 
 /-- Counter-marked full-size program serialization and Keccak hashing. -/
 lean_exe commitSetupBench where

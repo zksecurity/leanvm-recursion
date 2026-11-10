@@ -47,6 +47,19 @@ theorem equal_iff (a b : Scalar) : equal a b = true ↔ a.toField = b.toField :=
   simp only [equal, decide_eq_true_eq]
   exact ⟨congrArg BF64.WordExt3.toField, fun h => BF64.WordExt3.toField_injective h⟩
 
+/-- Compare word coordinates directly without constructing extension operands for decidable equality. -/
+@[inline] def equalWords (a b : Scalar) : Bool :=
+  a.c0.val == b.c0.val && a.c1.val == b.c1.val && a.c2.val == b.c2.val
+
+/-- Unboxed coordinate comparison preserves complete scalar equality. -/
+@[csimp] theorem equal_code : equal = equalWords := by
+  funext a b
+  apply Bool.eq_iff_iff.mpr
+  simp only [equal, decide_eq_true_eq, equalWords, Bool.and_eq_true, beq_iff_eq]
+  rcases a with ⟨⟨a0⟩, ⟨a1⟩, ⟨a2⟩⟩
+  rcases b with ⟨⟨b0⟩, ⟨b1⟩, ⟨b2⟩⟩
+  simp only [BF64.WordExt3.mk.injEq, BF64.Word.mk.injEq, and_assoc]
+
 /-- Production coefficient encoding. -/
 def scalarBytes (a : Scalar) : ByteArray :=
   Commit.leafBytes [a.c0.toField, a.c1.toField, a.c2.toField]

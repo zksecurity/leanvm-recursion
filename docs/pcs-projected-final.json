@@ -1,0 +1,239 @@
+{
+  "head": "e7bb36fb9454ee5930161609d2e8300bb896ad3a",
+  "rust_revision": "9d8bce818aa7c7e18e67026e522a9b1539d0a57d",
+  "compstark_source_commit": "56e59c8ff73018d9fff911409286b5fd5ce30855",
+  "comppoly_source_commit": "f2fab061b77b08eedcb7a9927419a963959f375a",
+  "scope": "SET plus Fibonacci, one worker; inclusive Callgrind Ir, Lean duplicate conformance replay divided by two",
+  "binaries": {
+    "lean": "97c74ed2474b70323f623a59ac5f3304fb022e8cc7939c5ecd77c73e077b24f1",
+    "rust": "5da40a5073052f83b03632fdac914d444f58413f3bfad3911fe64390c464fcd1"
+  },
+  "functions": {
+    "lean": {
+      "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_prepareOpeningBasisTensor": 4744877116.5,
+      "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_combineOpeningBasisTensor": 4458062310.5,
+      "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_pointBasisWindow": 286704765.0,
+      "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_openingBasisCellsPrepared": 85769348.0,
+      "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_factoredLaneRoundsShared": 1296320673.0,
+      "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_basisLaneChallenges": 329469605.0,
+      "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_materializeWordLanes": 446477258.0,
+      "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_materializeLanesShared": 615832223.0,
+      "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_foldMatrix": 93401580.5,
+      "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_round": 130579649.0,
+      "lp_CompStark_CompStark_Pcs_projectTensorPointWindow": 3639472556.5,
+      "lp_CompStark_CompStark_Pcs_tensorWindowMatrixPacked": 2549543601.0,
+      "lp_CompStark_CompStark_Pcs_liftTensorPointBinaryScatter": 450425624.5,
+      "lp_CompStark_CompStark_Pcs_dotMixedPlan": 2709849166.5
+    },
+    "rust": {
+      "<pcs::stack_open::basis::Terms>::project::{closure#0}": 170462451.0,
+      "<primitives::bit_fold::BitFold>::new": 2651677.0,
+      "pcs::stack_open::basis::extend_table": 6197344.0,
+      "pcs::whir::fold_blocks": 2541708.0,
+      "pcs::whir::round_msg_blocks": 2158016.0,
+      "pcs::whir::fold_all_lanes::<<pcs::stack_open::basis::Terms>::blocks::{closure#2}>::{closure#0}::{closure#0}": 20264042.0
+    }
+  },
+  "symbols": {
+    "lean": {
+      "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_prepareOpeningBasisTensor": "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_prepareOpeningBasisTensor",
+      "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_combineOpeningBasisTensor": "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_combineOpeningBasisTensor___redArg",
+      "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_pointBasisWindow": "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_pointBasisWindow",
+      "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_openingBasisCellsPrepared": "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_openingBasisCellsPrepared",
+      "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_factoredLaneRoundsShared": "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_factoredLaneRoundsShared",
+      "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_basisLaneChallenges": "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_basisLaneChallenges",
+      "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_materializeWordLanes": "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_materializeWordLanes",
+      "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_materializeLanesShared": "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_materializeLanesShared",
+      "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_foldMatrix": "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_foldMatrix",
+      "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_round": "lp_LeanVmSecurity_LeanVmSecurity_Prover_PcsNative_round",
+      "lp_CompStark_CompStark_Pcs_projectTensorPointWindow": "lp_CompStark_CompStark_Pcs_projectTensorPointWindow___redArg",
+      "lp_CompStark_CompStark_Pcs_tensorWindowMatrixPacked": "lp_CompStark_CompStark_Pcs_tensorWindowMatrixPacked___redArg",
+      "lp_CompStark_CompStark_Pcs_liftTensorPointBinaryScatter": "lp_CompStark_CompStark_Pcs_liftTensorPointBinaryScatter___redArg",
+      "lp_CompStark_CompStark_Pcs_dotMixedPlan": "lp_CompStark_CompStark_Pcs_dotMixedPlan"
+    },
+    "rust": {
+      "<pcs::stack_open::basis::Terms>::project::{closure#0}": "<pcs::stack_open::basis::Terms>::project::{closure#0}",
+      "<primitives::bit_fold::BitFold>::new": "<primitives::bit_fold::BitFold>::new",
+      "pcs::stack_open::basis::extend_table": "pcs::stack_open::basis::extend_table",
+      "pcs::whir::fold_blocks": "pcs::whir::fold_blocks",
+      "pcs::whir::round_msg_blocks": "pcs::whir::round_msg_blocks",
+      "pcs::whir::fold_all_lanes::<<pcs::stack_open::basis::Terms>::blocks::{closure#2}>::{closure#0}::{closure#0}": "pcs::whir::fold_all_lanes::<<pcs::stack_open::basis::Terms>::blocks::{closure#2}>::{closure#0}::{closure#0}"
+    }
+  },
+  "outputs": {
+    "lean": "set: factored Basis and all six lane rounds match dense production; terms=333 shared_point_windows=87\nset: native proof accepted by certified byte verifier\nset: complete proof bytes identical to Rust (203128 bytes)\nset: native witness \u2192 commitment \u2192 bus \u2192 tables \u2192 Keccak GKR \u2192 PCS match Rust; commit_ns=24754615573 downstream_ns=159596573801\nfibonacci: factored Basis and all six lane rounds match dense production; terms=333 shared_point_windows=80\nfibonacci: native proof accepted by certified byte verifier\nfibonacci: complete proof bytes identical to Rust (208712 bytes)\nfibonacci: native witness \u2192 commitment \u2192 bus \u2192 tables \u2192 Keccak GKR \u2192 PCS match Rust; commit_ns=25402099168 downstream_ns=180747550306\n",
+    "rust": "set: complete Rust proof accepted; scalars=1886 merkle_phases=3\nfibonacci: complete Rust proof accepted; scalars=1889 merkle_phases=3\n"
+  },
+  "phase_gate": {
+    "about": "User-space instructions per workload phase of scripts/perf-gate, single threaded: the median of 3 runs, the largest relative deviation from it (variation) and the allowed relative increase (tolerance). Rewritten by scripts/perf-gate --update.",
+    "entries": {
+      "verifier/proof": {
+        "instructions": 607171540,
+        "variation": 3.7e-05,
+        "tolerance": 0.005
+      },
+      "verifier/merkle-sibling": {
+        "instructions": 605715940,
+        "variation": 4.8e-05,
+        "tolerance": 0.005
+      },
+      "verifier/zero-count-root": {
+        "instructions": 175076397,
+        "variation": 0.000113,
+        "tolerance": 0.005
+      },
+      "verifier-fibonacci/proof": {
+        "instructions": 683294466,
+        "variation": 4.7e-05,
+        "tolerance": 0.005
+      },
+      "verifier-fibonacci/merkle-sibling": {
+        "instructions": 681530959,
+        "variation": 2.1e-05,
+        "tolerance": 0.005
+      },
+      "verifier-fibonacci/zero-count-root": {
+        "instructions": 204251780,
+        "variation": 5.2e-05,
+        "tolerance": 0.005
+      },
+      "pcs-set/initial-commit": {
+        "instructions": 3554139125,
+        "variation": 3e-06,
+        "tolerance": 0.005
+      },
+      "pcs-set/ring": {
+        "instructions": 6815449,
+        "variation": 0.0,
+        "tolerance": 0.005
+      },
+      "pcs-set/basis": {
+        "instructions": 2150072913,
+        "variation": 3.4e-05,
+        "tolerance": 0.005
+      },
+      "pcs-set/lanes": {
+        "instructions": 663219778,
+        "variation": 8.3e-05,
+        "tolerance": 0.005
+      },
+      "pcs-set/commit": {
+        "instructions": 2046417675,
+        "variation": 4e-06,
+        "tolerance": 0.005
+      },
+      "pcs-set/ood": {
+        "instructions": 38248366,
+        "variation": 2.2e-05,
+        "tolerance": 0.005
+      },
+      "pcs-set/grind": {
+        "instructions": 2643568850,
+        "variation": 7e-06,
+        "tolerance": 0.005
+      },
+      "pcs-set/open": {
+        "instructions": 26968127,
+        "variation": 3.5e-05,
+        "tolerance": 0.005
+      },
+      "pcs-set/induce": {
+        "instructions": 372482293,
+        "variation": 3.8e-05,
+        "tolerance": 0.005
+      },
+      "pcs-set/introduce": {
+        "instructions": 37912835,
+        "variation": 5.5e-05,
+        "tolerance": 0.005
+      },
+      "pcs-set/folds": {
+        "instructions": 36478707,
+        "variation": 1e-06,
+        "tolerance": 0.005
+      },
+      "pcs-set/final": {
+        "instructions": 12138461,
+        "variation": 0.0,
+        "tolerance": 0.005
+      },
+      "pcs-fibonacci/initial-commit": {
+        "instructions": 3625371699,
+        "variation": 3e-06,
+        "tolerance": 0.005
+      },
+      "pcs-fibonacci/ring": {
+        "instructions": 6814767,
+        "variation": 0.0,
+        "tolerance": 0.005
+      },
+      "pcs-fibonacci/basis": {
+        "instructions": 2581961842,
+        "variation": 1.4e-05,
+        "tolerance": 0.005
+      },
+      "pcs-fibonacci/lanes": {
+        "instructions": 670624266,
+        "variation": 8.9e-05,
+        "tolerance": 0.005
+      },
+      "pcs-fibonacci/commit": {
+        "instructions": 2048811625,
+        "variation": 1.8e-05,
+        "tolerance": 0.005
+      },
+      "pcs-fibonacci/ood": {
+        "instructions": 40681790,
+        "variation": 0.0,
+        "tolerance": 0.005
+      },
+      "pcs-fibonacci/grind": {
+        "instructions": 2967011462,
+        "variation": 4e-06,
+        "tolerance": 0.005
+      },
+      "pcs-fibonacci/open": {
+        "instructions": 27046092,
+        "variation": 6.7e-05,
+        "tolerance": 0.005
+      },
+      "pcs-fibonacci/induce": {
+        "instructions": 373980606,
+        "variation": 1e-05,
+        "tolerance": 0.005
+      },
+      "pcs-fibonacci/introduce": {
+        "instructions": 40348004,
+        "variation": 0.000171,
+        "tolerance": 0.005
+      },
+      "pcs-fibonacci/folds": {
+        "instructions": 39915441,
+        "variation": 1.3e-05,
+        "tolerance": 0.005
+      },
+      "pcs-fibonacci/final": {
+        "instructions": 12146168,
+        "variation": 0.0,
+        "tolerance": 0.005
+      },
+      "commit-setup/program": {
+        "instructions": 7493901592,
+        "variation": 2e-06,
+        "tolerance": 0.005
+      },
+      "commit-setup/hash": {
+        "instructions": 6313035401,
+        "variation": 6e-06,
+        "tolerance": 0.005
+      }
+    }
+  },
+  "phase_gate_binary_sha256": "97c74ed2474b70323f623a59ac5f3304fb022e8cc7939c5ecd77c73e077b24f1",
+  "native_rust_phase_instructions": {
+    "pcs-set/basis": 88816198,
+    "pcs-set/lanes": 12506304,
+    "pcs-fibonacci/basis": 88671993,
+    "pcs-fibonacci/lanes": 12306778
+  }
+}
