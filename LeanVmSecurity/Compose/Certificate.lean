@@ -144,6 +144,11 @@ def Parameters.initialRowWords {prog : Program} {input : PublicInput} {vars pack
   (params.placed + 2 ^ (vars - params.schedule.lanes) - 1) /
     2 ^ (vars - params.schedule.lanes)
 
+/-- Semantic child proofs authenticate every limb, including the wire's omitted prefix. -/
+def Parameters.semanticRowWords {prog : Program} {input : PublicInput} {vars packs : ℕ}
+    (params : Parameters prog input vars packs) : ℕ :=
+  2 ^ params.schedule.lanes
+
 /-- The checked live prefix requires at most the full folding row width. -/
 theorem Parameters.initialRowWords_le {prog : Program} {input : PublicInput} {vars packs : ℕ}
     (params : Parameters prog input vars packs) :

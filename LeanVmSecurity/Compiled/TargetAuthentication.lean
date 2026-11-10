@@ -22,7 +22,7 @@ open Interaction Interaction.Oracle Interaction.Oracle.Security StandardBcs Stat
     {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
     (params : Compose.Parameters prog input M p) {Coins : Type} (A : Coins → Proof params)
     (c : Coins) : Array Commit.Digest :=
-  Array.ofFn fun slot : Fin (treeShapes params.schedule params.initialRowWords).length =>
+  Array.ofFn fun slot : Fin (treeShapes params.schedule params.semanticRowWords).length =>
     (merkleAdversary params A slot c).1
 
 /-- Read shared target-only authentication operations, with an empty operation beyond the commitment list. -/

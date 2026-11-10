@@ -18,7 +18,7 @@ The node bound depends on its node adversary, and the CI bound depends on both i
 
 ## Wire and recursion integration
 
-`Compose.Parameters.placed` and `placed_le` determine `initialRowWords`, the ceiling of the live stack prefix divided by the initial message size. `baseLayout`, `treeShapes` and `merklePositions` take that live-row count explicitly; restored leaves retain their full width and reverse-index into the live values followed by zeros. `baseLayout_decode_restored` proves agreement.
+`Compose.Parameters.placed` and `placed_le` determine the deployed `initialRowWords`, the ceiling of the live stack prefix divided by the initial message size. Compiled proofs authenticate `semanticRowWords = 2^schedule.lanes` words per initial leaf, including arbitrary prefix limbs. The wire parser retains short rows; `Pruned.fullWidth` restores their omitted zeros before constructing a semantic proof. `expand_fullWidth` and `accepts_fullWidth` preserve successful expansion and malformed-proof rejection. Knowledge soundness uses the full-width format and imposes no zero-padding condition on semantic children.
 
 `Commit.programBytes` serializes all sixteen coordinate-major columns as little-endian words. `decodeProgram_eq_some_iff` characterizes canonical decoding exactly, including the program dimension, unused slots and instruction flags. `accept_program` binds every accepting transcript seed to that same semantic program.
 

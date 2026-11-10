@@ -64,7 +64,7 @@ theorem targetRead_eq {S Coins : Type} (family : Family S) (A : Coins → Proof 
 /-- All selected commitment images are shared across the original presentation's coordinate reads. -/
 @[macro_inline] def targetMessages {S Coins : Type} (family : Family S) (A : Coins → Proof family)
     (predict : Commit.Digest → Op (List K) Commit.Digest) (c : Coins) :=
-  let count := (treeShapes (family.params (A c).1).schedule (family.params (A c).1).initialRowWords).length
+  let count := (treeShapes (family.params (A c).1).schedule (family.params (A c).1).semanticRowWords).length
   let images := Vector.ofFn fun slot : Fin count => targetImage family A predict slot.val c
   let read := fun slot => if h : slot < count then targetRead images[slot]
     else leaves family A (targetMap predict) c slot
@@ -75,7 +75,7 @@ theorem targetRead_eq {S Coins : Type} (family : Family S) (A : Coins → Proof 
     (family : Family S) (A : Coins → Proof family)
     (predict : Commit.Digest → Op (List K) Commit.Digest) (c : Coins)
     (finish : StandardBcs.ExtractedMessages (Com := Commit.Digest) (Compiled.coin (family.params (A c).1)) (A c).2.1 → Result) : Result :=
-  let count := (treeShapes (family.params (A c).1).schedule (family.params (A c).1).initialRowWords).length
+  let count := (treeShapes (family.params (A c).1).schedule (family.params (A c).1).semanticRowWords).length
   let images := Vector.ofFn fun slot : Fin count => targetImage family A predict slot.val c
   let read := fun slot => if h : slot < count then targetRead images[slot]
     else leaves family A (targetMap predict) c slot

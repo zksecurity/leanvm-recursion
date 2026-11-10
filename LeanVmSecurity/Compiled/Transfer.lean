@@ -388,17 +388,17 @@ theorem leafAgreement {prog : Semantics.Program} {input : Semantics.PublicInput}
     (X : MixedMerkleTree.Knowledge.ExtractorMap Coins (List K) Commit.Digest) (c : Coins)
     (accepted : openingAccept params (A c)) (agreement : ¬ Disagree params A X c) :
     LeafAgreement (fun _ tree => tree.openedLeaves)
-      (fun index _ => if bound : index < (treeShapes params.schedule params.initialRowWords).length then
+      (fun index _ => if bound : index < (treeShapes params.schedule params.semanticRowWords).length then
         merkleLeaves params A X ⟨index, bound⟩ c else fun _ => none) 0 (trees params (A c)) := by
   apply LeafAgreement.of_forall
   intro index bound query queried
   have shapes := trees_shapes params (A c)
   have lengths := congrArg List.length shapes
   simp only [List.length_map] at lengths
-  have shapeBound : index < (treeShapes params.schedule params.initialRowWords).length := lengths ▸ bound
-  let slot : Fin (treeShapes params.schedule params.initialRowWords).length := ⟨index, shapeBound⟩
+  have shapeBound : index < (treeShapes params.schedule params.semanticRowWords).length := lengths ▸ bound
+  let slot : Fin (treeShapes params.schedule params.semanticRowWords).length := ⟨index, shapeBound⟩
   let tree := (trees params (A c))[index]
-  have shape : (tree.height, tree.rowWords, tree.leafWords) = (treeShapes params.schedule params.initialRowWords)[slot] := by
+  have shape : (tree.height, tree.rowWords, tree.leafWords) = (treeShapes params.schedule params.semanticRowWords)[slot] := by
     have eq := congrArg (fun xs : List (ℕ × ℕ × ℕ) => xs[index]?.getD (0, 0, 0)) shapes
     simp only [List.getElem?_map, List.getElem?_eq_getElem bound,
       List.getElem?_eq_getElem shapeBound, Option.map_some, Option.getD_some] at eq
@@ -412,7 +412,7 @@ theorem leafAgreement {prog : Semantics.Program} {input : Semantics.PublicInput}
     (accepted.2.2.2 tree (List.getElem_mem bound)) (fun bad => agreement ⟨slot, by
       simpa only [← height, ← row, ← leaf] using bad⟩) query queried
   simp only [Nat.zero_add]
-  change tree.openedLeaves query = (if h : index < (treeShapes params.schedule params.initialRowWords).length then
+  change tree.openedLeaves query = (if h : index < (treeShapes params.schedule params.semanticRowWords).length then
     merkleLeaves params A X ⟨index, h⟩ c else fun _ => none) query
   rw [dite_eq_left shapeBound]
   change tree.openedLeaves query = merkleLeaves params A X slot c query

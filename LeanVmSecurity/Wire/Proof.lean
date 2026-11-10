@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 
+public import LeanVmSecurity.Commit.FullWidth
 public import LeanVmSecurity.Wire.Transport
 public import LeanVmSecurity.Wire.Readers
 
@@ -73,7 +74,8 @@ def compiled {prog : Semantics.Program} {M p : ℕ}
   let parts := Compose.splitPath (Compose.outerProtocol prog setup.layout p) (Whir.opening E setup.schedule) (setup.presentation.openedPath path []).2
   let queries := whirQueries setup.schedule parts.2
   ⟨PUnit.unit, path, proof.merkle.val.zipIdx.map
-    (fun (batch, index) => (⟨queries[index]?.getD [], batch.pruned⟩ : OpeningBatch))⟩
+    (fun (batch, index) => (⟨queries[index]?.getD [], (if index = 0 then batch.pruned.fullWidth setup.initialRowWords (2 ^ setup.schedule.lanes)
+        else batch.pruned)⟩ : OpeningBatch))⟩
 
 end
 end LeanVmSecurity.Wire

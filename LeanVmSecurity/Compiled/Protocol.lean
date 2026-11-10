@@ -276,7 +276,7 @@ theorem whirPresentation_shapes {n : ℕ} (schedule : Whir.Schedule K n) :
 theorem trees_shapes {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
     (params : Compose.Parameters prog input M p) (proof : Proof params) :
     (trees params proof).map (fun tree => (tree.height, tree.rowWords, tree.leafWords)) =
-      treeShapes params.schedule params.initialRowWords := by
+      treeShapes params.schedule params.semanticRowWords := by
   apply Presentation.HasShapes.trees
   exact fun _ => ⟨_, rfl, (outerPresentation_shapes prog params.layout p).append _ _
     (whirPresentation_shapes params.schedule)⟩
@@ -284,7 +284,7 @@ theorem trees_shapes {prog : Semantics.Program} {input : Semantics.PublicInput} 
 /-- One same-coins wire adversary for an explicitly indexed commitment occurrence. -/
 def merkleAdversary {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
     (params : Compose.Parameters prog input M p) {Coins : Type} (A : Coins → Proof params)
-    (slot : Fin (treeShapes params.schedule params.initialRowWords).length) : Commit.Adversary Coins := fun c =>
+    (slot : Fin (treeShapes params.schedule params.semanticRowWords).length) : Commit.Adversary Coins := fun c =>
   let tree := (trees params (A c))[slot.val]?.getD
     ⟨Vector.replicate 32 0, 0, 0, 0, ⟨[], ⟨[], []⟩⟩⟩
   (tree.root, tree.opening.queries, tree.opening.batch)
@@ -300,8 +300,8 @@ noncomputable def merklePositions {n : ℕ} (schedule : Whir.Schedule K n) (live
 def nodeAdversary {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
     (params : Compose.Parameters prog input M p) {Coins : Type} (A : Coins → Proof params)
     (X : ExtractorMap Coins (List K) Commit.Digest)
-    (position : Fin (treeShapes params.schedule params.initialRowWords).length × MixedMerkleTree.Knowledge.Position) :=
-  let shape := (treeShapes params.schedule params.initialRowWords)[position.1]
+    (position : Fin (treeShapes params.schedule params.semanticRowWords).length × MixedMerkleTree.Knowledge.Position) :=
+  let shape := (treeShapes params.schedule params.semanticRowWords)[position.1]
   derivedAdversary Commit.hashLeaf Commit.compress [] shape.1 0 (fun _ => false)
     (Commit.mixedAdversary shape.1 shape.2.1 shape.2.2
       (merkleAdversary params A position.1)) X position.2
@@ -310,9 +310,9 @@ def nodeAdversary {prog : Semantics.Program} {input : Semantics.PublicInput} {M 
 @[macro_inline] def merkleLeaves {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
     (params : Compose.Parameters prog input M p) {Coins : Type} (A : Coins → Proof params)
     (X : ExtractorMap Coins (List K) Commit.Digest)
-    (slot : Fin (treeShapes params.schedule params.initialRowWords).length) (c : Coins) :
+    (slot : Fin (treeShapes params.schedule params.semanticRowWords).length) (c : Coins) :
     ℕ → Option (List K) :=
-  let shape := (treeShapes params.schedule params.initialRowWords)[slot]
+  let shape := (treeShapes params.schedule params.semanticRowWords)[slot]
   let extracted := MixedMerkleTree.Knowledge.extractedMask Commit.hashLeaf Commit.compress []
     shape.1 0 (fun _ => false)
     (Commit.mixedAdversary shape.1 shape.2.1 shape.2.2 (merkleAdversary params A slot)) X c
@@ -323,9 +323,9 @@ def nodeAdversary {prog : Semantics.Program} {input : Semantics.PublicInput} {M 
 theorem merkleLeaves_eq {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
     (params : Compose.Parameters prog input M p) {Coins : Type} (A : Coins → Proof params)
     (X : ExtractorMap Coins (List K) Commit.Digest)
-    (slot : Fin (treeShapes params.schedule params.initialRowWords).length) (c : Coins) :
+    (slot : Fin (treeShapes params.schedule params.semanticRowWords).length) (c : Coins) :
     merkleLeaves params A X slot c =
-      let shape := (treeShapes params.schedule params.initialRowWords)[slot]
+      let shape := (treeShapes params.schedule params.semanticRowWords)[slot]
       fun i => if bound : i < 2 ^ shape.1 then
         MixedMerkleTree.Knowledge.extractedMask Commit.hashLeaf Commit.compress [] shape.1 0
           (fun _ => false) (Commit.mixedAdversary shape.1 shape.2.1 shape.2.2
@@ -357,10 +357,10 @@ def Presentation.messages : {original : Protocol} → (presentation : Presentati
     (params : Compose.Parameters prog input M p) {Coins : Type} (A : Coins → Proof params)
     (X : ExtractorMap Coins (List K) Commit.Digest) (c : Coins) :
     ExtractedMessages (coin params) (A c).2.1 :=
-  let images := Vector.ofFn fun slot : Fin (treeShapes params.schedule params.initialRowWords).length =>
+  let images := Vector.ofFn fun slot : Fin (treeShapes params.schedule params.semanticRowWords).length =>
     merkleLeaves params A X slot c
   (presentation params).messages (A c).2.1 (fun index =>
-    if bound : index < (treeShapes params.schedule params.initialRowWords).length then
+    if bound : index < (treeShapes params.schedule params.semanticRowWords).length then
       images[index] else fun _ => none) 0
 
 /-- Sharing complete occurrence images preserves the original message map. -/
@@ -369,7 +369,7 @@ theorem messages_eq {prog : Semantics.Program} {input : Semantics.PublicInput} {
     (X : ExtractorMap Coins (List K) Commit.Digest) (c : Coins) :
     messages params A X c =
       (presentation params).messages (A c).2.1 (fun index =>
-        if bound : index < (treeShapes params.schedule params.initialRowWords).length then
+        if bound : index < (treeShapes params.schedule params.semanticRowWords).length then
           merkleLeaves params A X ⟨index, bound⟩ c else fun _ => none) 0 := by
   simp only [messages, Vector.getElem_ofFn]
 
@@ -377,8 +377,8 @@ theorem messages_eq {prog : Semantics.Program} {input : Semantics.PublicInput} {
 def Disagree {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
     (params : Compose.Parameters prog input M p) {Coins : Type} (A : Coins → Proof params)
     (X : ExtractorMap Coins (List K) Commit.Digest) (c : Coins) : Prop :=
-  ∃ slot : Fin (treeShapes params.schedule params.initialRowWords).length,
-    let shape := (treeShapes params.schedule params.initialRowWords)[slot]
+  ∃ slot : Fin (treeShapes params.schedule params.semanticRowWords).length,
+    let shape := (treeShapes params.schedule params.semanticRowWords)[slot]
     Commit.Disagree shape.1 shape.2.1 shape.2.2 (merkleAdversary params A slot) X c
 
 /-- Compiled disagreement exposes a node failure in the fixed commitment schedule. -/
@@ -386,14 +386,14 @@ theorem disagreement_implies_nodeBad {prog : Semantics.Program} {input : Semanti
     {M p : ℕ} (params : Compose.Parameters prog input M p) {Coins : Type}
     (A : Coins → Proof params) (X : ExtractorMap Coins (List K) Commit.Digest) (c : Coins)
     (disagree : Disagree params A X c) :
-    ∃ position ∈ merklePositions params.schedule params.initialRowWords,
+    ∃ position ∈ merklePositions params.schedule params.semanticRowWords,
       MixedMerkleTree.Knowledge.NodeBad Commit.answer (nodeAdversary params A X position)
         (X (nodeAdversary params A X position)) c := by
   obtain ⟨slot, disagree⟩ := disagree
   obtain ⟨position, member, bad⟩ := Commit.disagreement_implies_nodeBad
-    ((treeShapes params.schedule params.initialRowWords)[slot]).1
-    ((treeShapes params.schedule params.initialRowWords)[slot]).2.1
-    ((treeShapes params.schedule params.initialRowWords)[slot]).2.2
+    ((treeShapes params.schedule params.semanticRowWords)[slot]).1
+    ((treeShapes params.schedule params.semanticRowWords)[slot]).2.1
+    ((treeShapes params.schedule params.semanticRowWords)[slot]).2.2
     (merkleAdversary params A slot) X c disagree
   exact ⟨(slot, position), Finset.mem_biUnion.mpr
     ⟨slot, Finset.mem_univ _, Finset.mem_image.mpr ⟨position, member, rfl⟩⟩, bad⟩
@@ -402,7 +402,7 @@ theorem disagreement_implies_nodeBad {prog : Semantics.Program} {input : Semanti
 noncomputable def merkleError {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
     (params : Compose.Parameters prog input M p) {Coins : Type} [SampleableType Coins]
     (A : Coins → Proof params) (X : ExtractorMap Coins (List K) Commit.Digest) : ℝ≥0∞ :=
-  ∑ position ∈ merklePositions params.schedule params.initialRowWords,
+  ∑ position ∈ merklePositions params.schedule params.semanticRowWords,
     nodeFail Commit.answer (nodeAdversary params A X position) (X (nodeAdversary params A X position))
 
 /-- The pruned-opening transfer lemmas and VCVio's mixed-tree knowledge bound bound disagreement
@@ -412,25 +412,25 @@ theorem disagreement_bound {prog : Semantics.Program} {input : Semantics.PublicI
     (A : Coins → Proof params) (X : ExtractorMap Coins (List K) Commit.Digest) :
     Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[Disagree params A X c] ≤ merkleError params A X := by
   classical
-  let slots := Finset.univ (α := Fin (treeShapes params.schedule params.initialRowWords).length)
+  let slots := Finset.univ (α := Fin (treeShapes params.schedule params.semanticRowWords).length)
   calc
     _ ≤ ∑ slot ∈ slots, Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[
-        let shape := (treeShapes params.schedule params.initialRowWords)[slot]
+        let shape := (treeShapes params.schedule params.semanticRowWords)[slot]
         Commit.Disagree shape.1 shape.2.1 shape.2.2 (merkleAdversary params A slot) X c] := by
       refine (prEvent_mono ($ᵗ Coins : ProbComp Coins) _ _ ?_).trans
         (prEvent_exists_finset_le slots ($ᵗ Coins : ProbComp Coins)
-          (fun slot c => let shape := (treeShapes params.schedule params.initialRowWords)[slot]
+          (fun slot c => let shape := (treeShapes params.schedule params.semanticRowWords)[slot]
             Commit.Disagree shape.1 shape.2.1 shape.2.2 (merkleAdversary params A slot) X c))
       intro c disagree
       obtain ⟨slot, failure⟩ := disagree
       exact ⟨slot, Finset.mem_univ slot, failure⟩
     _ ≤ ∑ slot ∈ slots, ∑ v ∈ MixedMerkleTree.Knowledge.positions
-        ((treeShapes params.schedule params.initialRowWords)[slot]).1 0 (fun _ => false),
+        ((treeShapes params.schedule params.semanticRowWords)[slot]).1 0 (fun _ => false),
         nodeFail Commit.answer (nodeAdversary params A X (slot, v))
           (X (nodeAdversary params A X (slot, v))) :=
       Finset.sum_le_sum fun slot _ => Commit.disagreement_bound
-        ((treeShapes params.schedule params.initialRowWords)[slot]).1 ((treeShapes params.schedule params.initialRowWords)[slot]).2.1
-        ((treeShapes params.schedule params.initialRowWords)[slot]).2.2 (merkleAdversary params A slot) X
+        ((treeShapes params.schedule params.semanticRowWords)[slot]).1 ((treeShapes params.schedule params.semanticRowWords)[slot]).2.1
+        ((treeShapes params.schedule params.semanticRowWords)[slot]).2.2 (merkleAdversary params A slot) X
     _ = merkleError params A X := by
       unfold merkleError merklePositions
       rw [Finset.sum_biUnion]

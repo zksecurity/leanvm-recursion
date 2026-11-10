@@ -204,8 +204,8 @@ def authenticationOperations {prog : Semantics.Program} {input : Semantics.Publi
     (params : Compose.Parameters prog input M p) {Coins : Type} (A : Coins → Proof params)
     (X : ExtractorMap Coins (List K) Commit.Digest) (c : Coins) (slot : ℕ) :
     MixedMerkleTree.Knowledge.Position → MixedMerkleTree.Knowledge.Op (List K) Commit.Digest :=
-  if bound : slot < (treeShapes params.schedule params.initialRowWords).length then
-    let shape := (treeShapes params.schedule params.initialRowWords)[slot]
+  if bound : slot < (treeShapes params.schedule params.semanticRowWords).length then
+    let shape := (treeShapes params.schedule params.semanticRowWords)[slot]
     fun v => extractedOp Commit.hashLeaf Commit.compress [] shape.1 0 (fun _ => false)
       (Commit.mixedAdversary shape.1 shape.2.1 shape.2.2
         (merkleAdversary params A ⟨slot, bound⟩)) X v c
@@ -216,16 +216,16 @@ theorem messages_masksCompatible {prog : Semantics.Program} {input : Semantics.P
     (params : Compose.Parameters prog input M p) {Coins : Type} (A : Coins → Proof params)
     (X : ExtractorMap Coins (List K) Commit.Digest) (c : Coins) :
     (presentation params).MasksCompatible (A c).2.1 (A c).2.2
-      (fun slot => if bound : slot < (treeShapes params.schedule params.initialRowWords).length then
+      (fun slot => if bound : slot < (treeShapes params.schedule params.semanticRowWords).length then
         merkleLeaves params A X ⟨slot, bound⟩ c else fun _ => none)
       (authenticationOperations params A X c) 0 := by
   intro j tree member
   change (trees params (A c))[j]? = some tree at member
   have boundTrees : j < (trees params (A c)).length := List.getElem?_eq_some_iff.mp member |>.1
-  have bound : j < (treeShapes params.schedule params.initialRowWords).length := by
+  have bound : j < (treeShapes params.schedule params.semanticRowWords).length := by
     rw [← trees_shapes params (A c), List.length_map]
     exact boundTrees
-  have shape : (treeShapes params.schedule params.initialRowWords)[j] =
+  have shape : (treeShapes params.schedule params.semanticRowWords)[j] =
       (tree.height, tree.rowWords, tree.leafWords) := by
     have mapped := congrArg (fun ts => ts[j]?) (trees_shapes params (A c))
     rw [List.getElem?_map, member, Option.map_some] at mapped

@@ -100,7 +100,8 @@ def compiledChecked {prog : Semantics.Program} {M p : Nat}
     (setup.presentation.openedPath path []).2
   let queries := whirQueries setup.schedule parts.2
   (⟨PUnit.unit, path, body.merkle.val.zipIdx.map
-    (fun (batch, index) => (⟨queries[index]?.getD [], batch.pruned⟩ : OpeningBatch))⟩, checked.2)
+    (fun (batch, index) => (⟨queries[index]?.getD [], (if index = 0 then batch.pruned.fullWidth setup.initialRowWords (2 ^ setup.schedule.lanes)
+        else batch.pruned)⟩ : OpeningBatch))⟩, checked.2)
 
 /-- Combined compilation attaches exactly the specification path and query positions. -/
 theorem compiledChecked_proof {prog : Semantics.Program} {M p : Nat}

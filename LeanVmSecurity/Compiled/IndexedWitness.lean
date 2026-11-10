@@ -52,7 +52,7 @@ theorem mem_rootPositions (height : ℕ) (v : MixedMerkleTree.Knowledge.Position
 /-- Commitment occurrences and their concrete root-only node positions have a canonical finite list. -/
 def positionList {S Coins : Type} (family : Family S) (A : Coins → Proof family) (c : Coins) :
     List (ℕ × MixedMerkleTree.Knowledge.Position) :=
-  let shapes := treeShapes (family.params (A c).1).schedule (family.params (A c).1).initialRowWords
+  let shapes := treeShapes (family.params (A c).1).schedule (family.params (A c).1).semanticRowWords
   (List.finRange shapes.length).flatMap fun slot =>
     (rootPositions (shapes[slot]).1).map fun v => (slot.val, v)
 
