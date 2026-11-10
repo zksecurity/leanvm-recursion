@@ -364,6 +364,15 @@ def write_coverage(ranges, ops):
     selected_memory = re.search(r'def checkedIndices : List Nat := \[(.*?)\]', memory_source, re.S)[1]
     memory_indices = set(map(int, re.findall(r'\d+', selected_memory)))
     indices.update(memory_indices)
+    flow_source = (ROOT / 'LeanVmSecurity/Recursion/Guest/Translation/Dsl/FlowPinned.lean').read_text()
+    selected_flow = re.search(r'def checkedIndices : List Nat := \[(.*?)\]', flow_source, re.S)[1]
+    flow_indices = set(map(int, re.findall(r'\d+', selected_flow)))
+    indices.update(flow_indices)
+    source_loop_source = (ROOT / 'LeanVmSecurity/Recursion/Guest/Translation/Dsl/SourceLoopPinned.lean').read_text()
+    selected_source_loops = re.search(r'def checkedIndices : List Nat := \[(.*?)\]', source_loop_source, re.S)[1]
+    source_loop_indices = set(map(int, re.findall(r'\d+', selected_source_loops)))
+    indices.update(source_loop_indices)
+    loop_indices.update(source_loop_indices)
     checked_names = {ranges[i + 1]['name'] for i in indices}
     coverage = []
     for row in ranges:
@@ -371,7 +380,7 @@ def write_coverage(ranges, ops):
         checked = row['name'] in checked_names
         coverage.append(dict(name=row['name'], entry=row['entry'], size=row['size'],
             status=('validated' if checked else 'unsupported'),
-            reason=(('finite-source-loop-contract' if row['name'] in {ranges[i + 1]['name'] for i in loop_indices} else ('complete-memory-bounded-source-range' if row['name'] in {ranges[i + 1]['name'] for i in memory_indices} else 'complete-source-range')) if checked else ('control-flow-simulation' if jumps else 'source-dispatch-initialization')),
+            reason=(('finite-source-loop-contract' if row['name'] in {ranges[i + 1]['name'] for i in loop_indices} else ('complete-memory-bounded-source-range' if row['name'] in {ranges[i + 1]['name'] for i in memory_indices} else ('complete-source-flow-range' if row['name'] in {ranges[i + 1]['name'] for i in flow_indices} else 'complete-source-range'))) if checked else ('control-flow-simulation' if jumps else 'source-dispatch-initialization')),
             jump_instructions=len(jumps), first_jump=(jumps[0] if jumps else None)))
     path = OUTPUT / 'validator-coverage.json'
     path.write_text(json.dumps(dict(revision=REVISION, validated_ranges=len(checked_names),

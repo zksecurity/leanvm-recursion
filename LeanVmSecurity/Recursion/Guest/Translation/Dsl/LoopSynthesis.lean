@@ -16,7 +16,7 @@ open LeanVmSecurity.Field LeanVmSecurity.Semantics
 
 /-- Select an inline source call nested inside scalar addition or multiplication. -/
 def context : Expr → Option (ScalarContext × String × List Expr)
-  | .call name args => if name ∈ ["const", "len", "addr", "f192"] then none else some (.hole, name, args)
+  | .call name args => if name ∈ ["const", "len", "addr", "f192", "hint_log2_ceil"] then none else some (.hole, name, args)
   | .add left right =>
     match context left with
     | some (inner, name, args) => some (.addLeft inner, name, args)
@@ -86,7 +86,7 @@ def body (ast : Ast) (premises : List Equation) : Nat → FrameMap → List Stmt
             let (certificate, final, remaining) ← body ast premises fuel next rest remaining
             return (.inlineContext selected parameters callee target proof certificate, final, remaining)
       if let some (name, args, names) := inlineBinding stmt then
-        if name ∉ ["const", "len", "addr", "f192"] then
+        if name ∉ ["const", "len", "addr", "f192", "hint_log2_ceil"] then
           let f ← ast.function name
           guard f.inline
           let parameters ← Synthesis.inlineParameters ast premises map f.params args

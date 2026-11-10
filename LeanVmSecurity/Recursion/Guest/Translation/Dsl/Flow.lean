@@ -5,6 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.Branches
+public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.Membership
 
 /-! Compositional complete source-body validation across actual VM prefixes and checked ordinary calls. -/
 
@@ -21,6 +22,8 @@ inductive Certificate where
   | step (code : List Instr) (clause : FrameClause) (rest : Certificate)
   /-- Execute an ordinary source call through its checked VM setup, callee and return. -/
   | call (certificate : RuntimeCallCertificate) (rest : Certificate)
+  /-- Execute an untaken membership jump and preserve both exact source operands. -/
+  | membership (certificate : MembershipCertificate) (rest : Certificate)
   /-- Select a statically determined branch without changing its lexical environment. -/
   | branch (rest : Certificate)
   /-- Check both runtime arms at their exact same-frame join, then restore the enclosing source environment. -/
@@ -50,6 +53,11 @@ def check (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) (home : Co
       | none => false
       | some _ => check ast raw home (start + call.code.length + 1) map
           (call.facts start premises bases).1 (call.facts start premises bases).2 rest certificate
+    | _ => false
+  | .membership membership certificate => match body with
+    | stmt :: rest => checkMembership ast raw start map premises bases stmt membership &&
+        check ast raw home (start + membership.code.length + 1) map
+          (membership.facts start premises bases).1 (membership.facts start premises bases).2 rest certificate
     | _ => false
   | .branch certificate => match body with
     | .if_ _ eq a b yes no _ :: rest => match map.integer ast a, map.integer ast b with
@@ -152,6 +160,19 @@ theorem check_sound (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) 
           ih (start + call.code.length + 1) map _ _ rest checked image restSteps fp pc caller env represents
             established.1 established.2 savedPc savedFp suffix
         exact ⟨actual, output, remaining, .next (.call invocation) source, tuple, transfers, widthX, widthY, by omega, continuation⟩
+  | membership membership certificate ih =>
+    cases body with
+    | nil => cases checked
+    | cons stmt rest =>
+      simp only [check, Bool.and_eq_true] at checked
+      intro κ image steps fp pc caller env represents valid baseValid savedPc savedFp execution
+      obtain ⟨equations, memberships, sourceStep, restSteps, count, suffix⟩ :=
+        checkMembership_sound ast raw start map premises bases stmt membership checked.1
+          image steps fp env represents valid baseValid execution
+      obtain ⟨actual, output, remaining, source, tuple, transfers, widthX, widthY, decrease, continuation⟩ :=
+        ih (start + membership.code.length + 1) map _ _ rest checked.2 image restSteps fp pc caller env represents
+          equations memberships savedPc savedFp suffix
+      exact ⟨actual, output, remaining, .next sourceStep source, tuple, transfers, widthX, widthY, by omega, continuation⟩
   | branch certificate ih =>
     cases body with
     | nil => cases checked

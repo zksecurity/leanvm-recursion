@@ -65,7 +65,7 @@ def body (ast : Ast) (premises : List Equation) :
         (unrollBody name inner l (h - l) ++ rest) hints
       pure (.unroll certificate, output, remaining)
     | stmt@(.let_ line destination (.call name args)) :: rest =>
-      if name ∈ ["const", "len", "addr", "f192"] then
+      if name ∈ ["const", "len", "addr", "f192", "hint_log2_ceil"] then
         let hint :: hints := hints | none
         let step ← clause ast premises map stmt hint
         let next ← checkFrameStep ast map premises stmt step

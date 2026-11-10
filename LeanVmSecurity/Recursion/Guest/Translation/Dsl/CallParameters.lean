@@ -5,6 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.FrameTransfers
+public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.Argument
 
 /-! Source parameter environments for calls through arbitrary advised frame pointers. -/
 
@@ -36,7 +37,7 @@ inductive CallParameterEvidence where
   /-- Resolve the actual Const expression using the caller's static environment. -/
   | const
   /-- Transfer a runtime argument into the exact callee location. -/
-  | runtime (location : Compiler.Location) (transfer : AbiTransferEvidence)
+  | runtime (location : Compiler.Location) (expression : ArgumentEvidence) (transfer : AbiTransferEvidence)
 
 /-- Check exact callee bindings using caller expressions and cross-frame ABI transfers. -/
 def checkCallParameters (ast : Ast) (caller : FrameMap) (frame : Term) (premises : List Equation) (bases : List Term) :
@@ -49,8 +50,8 @@ def checkCallParameters (ast : Ast) (caller : FrameMap) (frame : Term) (premises
       | .gpow n => some ⟨none, .address none n none⟩
       | _ => none
     pure ((name, binding) :: (← checkCallParameters ast caller frame premises bases ps es certificates))
-  | ⟨name, .runtime shape⟩ :: ps, e :: es, .runtime location transfer :: certificates => do
-    let actual ← caller.encode ast e
+  | ⟨name, .runtime shape⟩ :: ps, e :: es, .runtime location expression transfer :: certificates => do
+    let actual ← expression.check ast caller premises e
     let direct ← actual.abi
     let formal ← location.term.inFrame frame
     guard (checkAbiTransfer premises bases shape direct formal transfer)
@@ -115,7 +116,7 @@ theorem checkCallParameters_sound (ast : Ast) (caller : FrameMap) (frame : Term)
         | runtime shape =>
           cases certificate with
           | const => cases checked
-          | runtime location transfer =>
+          | runtime location expression transfer =>
             obtain ⟨actual, he, rest⟩ := Option.bind_eq_some_iff.mp checked
             obtain ⟨direct, hd, rest⟩ := Option.bind_eq_some_iff.mp rest
             obtain ⟨indirect, hi, rest⟩ := Option.bind_eq_some_iff.mp rest
@@ -124,7 +125,8 @@ theorem checkCallParameters_sound (ast : Ast) (caller : FrameMap) (frame : Term)
             cases same
             obtain ⟨a, b, ha, hb, transferred⟩ := checkAbiTransfer_sound premises bases read fp valid baseValid shape direct indirect transfer accepted
             obtain ⟨formal, parameters, represented⟩ := ih es certificates tail ht
-            have sourceArg := caller.encode_sound ast env read fp represents e actual a he (actual.abi_sound direct read fp hd ▸ ha)
+            have sourceArg := expression.check_sound ast caller premises e actual he read fp env represents valid a
+              (actual.abi_sound direct read fp hd ▸ ha)
             refine ⟨bind formal name b none, .runtime sourceArg transferred parameters, ?_⟩
             apply represented.bind name ⟨none, location⟩ b
             exact Compiler.FrameBinding.total_value ⟨none, location⟩ read callee b (location.term_sound read callee ▸

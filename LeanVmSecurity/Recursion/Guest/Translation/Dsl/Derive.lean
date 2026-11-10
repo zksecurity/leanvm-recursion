@@ -305,14 +305,12 @@ def align (index : DerivationIndex) (budget : Nat) : Nat → Term → Term → O
       let proof := match first with | none => core | some proof => .trans proof core
       pure (match last with | none => proof | some last => .trans proof (.symm last))
 
-/-- Construct an equality certificate and reject it unless its checked endpoints are exact. -/
-def equality (premises : List Equation) (left right : Term) : Option EqualityProof := do
+/-- Reuse one untrusted premise index while independently checking every derived equality and its exact endpoints. -/
+def equalityIndexed (premises : List Equation) (index : DerivationIndex) (left right : Term) : Option EqualityProof := do
   let direct := premises.zipIdx.findSome? fun (eq, index) =>
     if eq.left = left ∧ eq.right = right then some (.premise index)
     else if eq.left = right ∧ eq.right = left then some (.symm (.premise index)) else none
   if let some proof := direct then return proof
-  let known := defined premises
-  let index := searchIndex premises known
   if left = right then
     if let some proof := index.reflexive left then return proof
   if let some proof := align index premises.length 8 left right then
@@ -341,6 +339,10 @@ def equality (premises : List Equation) (left right : Term) : Option EqualityPro
   let proof := EqualityProof.trans a.2 (.trans joined (.symm b.2))
   guard (checkTermEq premises left right proof)
   pure proof
+
+/-- Build an untrusted premise index for one independently checked equality derivation. -/
+def equality (premises : List Equation) (left right : Term) : Option EqualityProof :=
+  equalityIndexed premises (searchIndex premises (defined premises)) left right
 
 /-- Every factor of an established nonzero product inherits a checked nonzero derivation. -/
 def nonzeroFactors (term : Term) (proof : NonzeroProof) : List (Term × NonzeroProof) :=

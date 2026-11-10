@@ -46,7 +46,7 @@ def certificate : RuntimeCallCertificate := {
   fpProof := .premise 3
   callee := {
     compiled := compiled
-    parameters := [.const, .runtime (.scalar 2) (.scalar (.symm (.premise 2)))]
+    parameters := [.const, .runtime (.scalar 2) .encoded (.scalar (.symm (.premise 2)))]
     body := ⟨.returned [.scalar (.constant (literal 7))], [.scalar (.symm (.premise 0))], 4, .premise 1⟩ } }
 
 #guard (checkRuntimeCall ⟨[source], []⟩ raw 0 caller [] [] "f" [.lit 7, .var "arg"] certificate).isSome

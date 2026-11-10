@@ -39,6 +39,11 @@ public import LeanVmSecurityTests.GuestCalls
 public import LeanVmSecurityTests.GuestAllocation
 public import LeanVmSecurityTests.GuestReaderGuards
 public import LeanVmSecurityTests.GuestPowerSearch
+public import LeanVmSecurityTests.GuestMembership
+public import LeanVmSecurityTests.GuestSourceFlow
+public import LeanVmSecurityTests.GuestSourceTrace
+public import LeanVmSecurityTests.GuestContracts
+public import LeanVmSecurityTests.GuestArguments
 public import LeanVmSecurityTests.GuestZeroSums
 meta import LeanVmSecurity
 
@@ -214,3 +219,5 @@ info: 'LeanVmSecurity.Keccak.Gkr.prefix_input_local_bound' depends on axioms: [p
 -/
 #guard_msgs in
 #print axioms LeanVmSecurity.Keccak.Gkr.prefix_input_local_bound
+
+import LeanVmSecurityTests.GuestLoopEntry

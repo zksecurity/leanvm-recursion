@@ -315,6 +315,8 @@ inductive FrameClause where
   | heapDynamic (offset : Nat) (size : ValueEvidence)
   /-- Bind a scalar hint at its exact frame cell. -/
   | hint (offset : Nat)
+  /-- Bind arbitrary scalar advice after checking every computed hint argument. -/
+  | hintLog (offset : Nat) (arguments : List ValueEvidence)
   /-- Evaluate an advice destination without asserting anything about its hinted contents. -/
   | advice (evidence : ValueEvidence)
   /-- Evaluate every argument of a source advice intrinsic without assuming advice correctness. -/
@@ -349,6 +351,12 @@ def checkFrameStep (ast : Ast) (map : FrameMap) (premises : List Equation) (stmt
     | _ => none
   | .hint offset => match stmt with
     | .letHintWitness _ name _ => some ((name, ⟨none, .scalar offset⟩) :: map)
+    | _ => none
+  | .hintLog offset evidence => match stmt with
+    | .let_ _ name (.call intrinsic args) => do
+      guard (intrinsic = "hint_log2_ceil")
+      guard (checkAdviceArguments ast map premises args evidence)
+      pure ((name, ⟨none, .scalar offset⟩) :: map)
     | _ => none
   | .advice evidence => match stmt with
     | .hintWitness _ destination _ => do
@@ -454,6 +462,21 @@ theorem checkFrameStep_sound (ast : Ast) (map : FrameMap) (premises : List Equat
     cases h : read (fp * gpow offset) <;>
       simp only [Compiler.FrameBinding.total, Compiler.Location.eval, Compiler.Location.defaultValue, h, Option.map_none,
         Option.map_some, Option.getD_none, Option.getD_some, value]
+  | hintLog offset evidence =>
+    cases stmt <;> try (simp only [checkFrameStep] at checked; contradiction)
+    rename_i line name expression
+    cases expression <;> try (simp only [checkFrameStep] at checked; contradiction)
+    rename_i intrinsic args
+    obtain ⟨rfl, tail⟩ := guard_some checked
+    obtain ⟨arguments, same⟩ := guard_some tail
+    cases same
+    obtain ⟨values, evaluated⟩ := checkAdviceArguments_sound ast map premises read fp env represents valid args evidence arguments
+    let value := (read (fp * gpow offset)).getD 0
+    refine ⟨bind env name (.scalar value) none, .let_ (by intro es impossible; cases impossible) (.hintLog evaluated), ?_⟩
+    apply represents.bind name ⟨none, .scalar offset⟩ (.scalar value)
+    cases h : read (fp * gpow offset) <;>
+      simp only [Compiler.FrameBinding.total, Compiler.Location.eval, Compiler.Location.defaultValue, h,
+        Option.map_none, Option.map_some, Option.getD_none, Option.getD_some, value]
   | advice evidence =>
     cases stmt <;> try (simp only [checkFrameStep] at checked; contradiction)
     rename_i line destination stream

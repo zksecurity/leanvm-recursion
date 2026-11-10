@@ -15,7 +15,7 @@ open LeanVmSecurity.Recursion.Translation
 set_option maxRecDepth 16384
 set_option maxHeartbeats 0
 
-#guard Dsl.SynthesisPinned.checkedIndices.length == 158
+#guard Dsl.SynthesisPinned.checkedIndices.length == 168
 
 #guard match Pinned.parsed with
   | none => false
