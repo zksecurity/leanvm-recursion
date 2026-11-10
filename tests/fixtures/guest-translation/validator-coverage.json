@@ -1,7 +1,7 @@
 {
   "revision": "9d8bce818aa7c7e18e67026e522a9b1539d0a57d",
-  "validated_ranges": 122,
-  "unsupported_ranges": 870,
+  "validated_ranges": 125,
+  "unsupported_ranges": 867,
   "ranges": [
     {
       "name": "__jump_tables",
@@ -853,8 +853,8 @@
       "name": "sel_partial_nibble__L1",
       "entry": 186192,
       "size": 11,
-      "status": "unsupported",
-      "reason": "control-flow-simulation",
+      "status": "validated",
+      "reason": "complete-source-range",
       "jump_instructions": 1,
       "first_jump": 186202
     },
@@ -862,8 +862,8 @@
       "name": "sel_partial_nibble__L2",
       "entry": 186203,
       "size": 26,
-      "status": "unsupported",
-      "reason": "control-flow-simulation",
+      "status": "validated",
+      "reason": "complete-source-range",
       "jump_instructions": 1,
       "first_jump": 186228
     },
@@ -871,8 +871,8 @@
       "name": "sel_partial_nibble__L3",
       "entry": 186229,
       "size": 53,
-      "status": "unsupported",
-      "reason": "control-flow-simulation",
+      "status": "validated",
+      "reason": "complete-source-range",
       "jump_instructions": 1,
       "first_jump": 186281
     },

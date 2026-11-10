@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 
-public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.Abi
+public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.Inline
 
 /-! Source-control certificates preserve lexical bindings while expanding checked static branches and unrolls. -/
 
@@ -23,6 +23,8 @@ inductive StaticCertificate where
   | branch (rest : StaticCertificate)
   /-- Expand a complete static unroll after checking both bounds. -/
   | unroll (rest : StaticCertificate)
+  /-- Execute an exact inline source call in its fresh parameter scope before restoring the caller. -/
+  | inlineCall (parameters : List InlineParameterEvidence) (callee rest : StaticCertificate)
 
 /-- Check static control flow and every reachable source assertion until the first return. -/
 def checkStaticBody (ast : Ast) (premises : List Equation) (map : FrameMap) (body : List Stmt) :
@@ -52,6 +54,28 @@ def checkStaticBody (ast : Ast) (premises : List Equation) (map : FrameMap) (bod
       checkStaticBody ast premises map (unrollBody name inner l (h - l) ++ rest) certificate
     | _ => none
 
+  | .inlineCall parameters callee certificate => do
+    let .call _ name args :: rest := body | none
+    let f ← ast.function name
+    guard f.inline
+    let formal ← checkInlineParameters ast map premises f.params args parameters
+    let specialized ← map.specialize ast f.params args f.body
+    let actual ← checkStaticBody ast premises formal specialized callee
+    guard (actual.length = f.returns.length)
+    checkStaticBody ast premises map rest certificate
+
+/-- A successfully interpreted symbolic tuple retains its exact source arity. -/
+theorem valueTuple_length (read : K → Option E) (fp : K) (terms : List ValueTerm) (values : List Value)
+    (evaluated : valueTuple read fp terms = some values) : values.length = terms.length := by
+  induction terms generalizing values with
+  | nil => cases evaluated; rfl
+  | cons term terms ih =>
+    simp only [valueTuple, List.mapM_cons] at evaluated
+    obtain ⟨value, _, rest⟩ := Option.bind_eq_some_iff.mp evaluated
+    obtain ⟨tail, readTail, same⟩ := Option.bind_eq_some_iff.mp rest
+    cases same
+    exact congrArg Nat.succ (ih tail readTail)
+
 /-- Accepted static-control checking executes the original source body with exact tuple values. -/
 theorem checkStaticBody_sound (ast : Ast) (premises : List Equation)
     (read : K → Option E) (fp : K) (valid : ∀ eq ∈ premises, eq.Holds read fp)
@@ -59,7 +83,7 @@ theorem checkStaticBody_sound (ast : Ast) (premises : List Equation)
     (represents : map.Represents env read fp) (terms : List ValueTerm)
     (checked : checkStaticBody ast premises map body certificate = some terms) :
     ∃ values, Block ast read env body (.returned values) ∧ valueTuple read fp terms = some values := by
-  induction certificate generalizing map body env with
+  induction certificate generalizing map body env terms with
   | returned evidence =>
     cases body with
     | nil => cases checked
@@ -74,7 +98,7 @@ theorem checkStaticBody_sound (ast : Ast) (premises : List Equation)
     | cons stmt rest =>
       obtain ⟨next, hs, ht⟩ := Option.bind_eq_some_iff.mp checked
       obtain ⟨middle, sourceStep, represented⟩ := checkFrameStep_sound ast map premises read fp env represents valid stmt clause next hs
-      obtain ⟨values, tail, tuple⟩ := ih next rest middle represented ht
+      obtain ⟨values, tail, tuple⟩ := ih next rest middle represented terms ht
       exact ⟨values, .next sourceStep tail, tuple⟩
   | branch certificate ih =>
     cases body with
@@ -86,7 +110,7 @@ theorem checkStaticBody_sound (ast : Ast) (premises : List Equation)
       obtain ⟨y, hy, tail⟩ := Option.bind_eq_some_iff.mp tail
       have left := (map.integer_sound ast a env read fp represents) ▸ hx
       have right := (map.integer_sound ast b env read fp represents) ▸ hy
-      obtain ⟨values, selected, tuple⟩ := ih map _ env represents tail
+      obtain ⟨values, selected, tuple⟩ := ih map _ env represents terms tail
       refine ⟨values, ?_, tuple⟩
       rcases Block.append_cases _ rest (.returned values) selected with ⟨middle, arm, continuation⟩ | ⟨out, same, arm⟩
       · exact .next (.ifConst left right arm) continuation
@@ -103,7 +127,7 @@ theorem checkStaticBody_sound (ast : Ast) (premises : List Equation)
       obtain ⟨order, tail⟩ := guard_some tail
       have low := (map.integer_sound ast lo env read fp represents) ▸ hl
       have high := (map.integer_sound ast hi env read fp represents) ▸ hh
-      obtain ⟨values, expanded, tuple⟩ := ih map _ env represents tail
+      obtain ⟨values, expanded, tuple⟩ := ih map _ env represents terms tail
       have width : l + (h - l) = h := Nat.add_sub_of_le order
       refine ⟨values, ?_, tuple⟩
       rcases Block.append_cases _ rest (.returned values) expanded with ⟨middle, iterations, continuation⟩ | ⟨out, same, iterations⟩
@@ -114,5 +138,27 @@ theorem checkStaticBody_sound (ast : Ast) (premises : List Equation)
         have loop := unrollBody_sound ast read name inner l (h - l) env (.returned values) iterations
         rw [width] at loop
         exact .returned (.unroll low high order loop)
+  | inlineCall parameters callee certificate ihCallee ihRest =>
+    cases body with
+    | nil => cases checked
+    | cons stmt rest =>
+      cases stmt <;> try cases checked
+      rename_i line name args
+      obtain ⟨f, found, tail⟩ := Option.bind_eq_some_iff.mp checked
+      obtain ⟨inline, tail⟩ := guard_some tail
+      obtain ⟨formal, parametersChecked, tail⟩ := Option.bind_eq_some_iff.mp tail
+      obtain ⟨specialized, specializedChecked, tail⟩ := Option.bind_eq_some_iff.mp tail
+      obtain ⟨actual, bodyChecked, tail⟩ := Option.bind_eq_some_iff.mp tail
+      obtain ⟨width, tailChecked⟩ := guard_some tail
+      obtain ⟨formalEnv, parametersSource, formalRepresented⟩ := checkInlineParameters_sound ast map premises
+        read fp env represents valid f.params args parameters formal parametersChecked
+      obtain ⟨values, calleeSource, calleeTuple⟩ := ihCallee formal specialized formalEnv formalRepresented actual bodyChecked
+      have widthValues : values.length = f.returns.length :=
+        (valueTuple_length read fp actual values calleeTuple).trans width
+      have invocation : Invoke ast read env name args values := .body found (inline ▸ parametersSource)
+        ((map.specialize_sound ast f.params args f.body env read fp represents) ▸ specializedChecked)
+        calleeSource (by simp only [inline, ↓reduceIte]) widthValues widthValues
+      obtain ⟨output, callerSource, tuple⟩ := ihRest map rest env represents terms tailChecked
+      exact ⟨output, .next (.call invocation) callerSource, tuple⟩
 
 end LeanVmSecurity.Recursion.Translation.Dsl

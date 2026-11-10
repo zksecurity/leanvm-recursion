@@ -83,6 +83,45 @@ def clause (ast : Ast) (premises : List Equation) (map : FrameMap) (stmt : Stmt)
     pure (.store (← Derive.equality premises target source))
   | _ => none
 
+/-- Reconstruct a caller-frame inline parameter descriptor without trusting an unchecked alias. -/
+def location (ast : Ast) (premises : List Equation) (map : FrameMap) (e : Expr) : Option Compiler.Location := do
+  match e with
+  | .var name => pure (← map.lookup name).location
+  | .gen => pure (.address none 1 none)
+  | .gpow exponent => pure (.address none exponent none)
+  | .genPow e => pure (.address none (← map.integer ast e) none)
+  | .index (.var name) index =>
+    let binding ← map.lookup name
+    let .stack offset size := binding.location | none
+    let k ← map.integer ast index
+    guard (k < size)
+    pure (.scalar (offset + k))
+  | .slice (.var name) lo hi =>
+    let binding ← map.lookup name
+    let .stack offset size := binding.location | none
+    let l ← map.integer ast lo
+    let h ← map.integer ast hi
+    guard (l ≤ h ∧ h ≤ size)
+    pure (.stack (offset + l) (h - l))
+  | _ =>
+    let .scalar term ← map.encode ast e | none
+    let normal ← Derive.normalize premises (Derive.defined premises) (premises.length + 1) [] term
+    let .constant value := normal.1 | none
+    pure (.constant (value.limb 0 |>.toBitVec.toNat, value.limb 1 |>.toBitVec.toNat,
+      value.limb 2 |>.toBitVec.toNat))
+
+/-- Construct exact inline aliases and Const instantiations with one independently checked argument equality. -/
+def inlineParameters (ast : Ast) (premises : List Equation) (map : FrameMap) :
+    List Param → List Expr → Option (List InlineParameterEvidence)
+  | [], [] => some []
+  | ⟨_, .const⟩ :: ps, _ :: es => return .const :: (← inlineParameters ast premises map ps es)
+  | ⟨_, .runtime .scalar⟩ :: ps, e :: es => do
+    let destination ← location ast premises map e
+    let actual ← map.encode ast e
+    let evidence ← binding premises actual destination.term
+    pure (.runtime destination evidence :: (← inlineParameters ast premises map ps es))
+  | _, _ => none
+
 /-- Expand static source control and construct a complete checked body certificate, retaining every hint occurrence. -/
 def body (ast : Ast) (premises : List Equation) :
     Nat → FrameMap → List Stmt → List Hint → Option (StaticCertificate × List ValueTerm × List Hint)
@@ -106,6 +145,25 @@ def body (ast : Ast) (premises : List Equation) :
       let (certificate, output, remaining) ← body ast premises fuel map
         (unrollBody name inner l (h - l) ++ rest) hints
       pure (.unroll certificate, output, remaining)
+    | stmt@(.call line name args) :: rest =>
+      if name ∈ adviceNames then
+        let hint :: hints := hints | none
+        let step ← clause ast premises map stmt hint
+        let next ← checkFrameStep ast map premises stmt step
+        let (certificate, output, remaining) ← body ast premises fuel next rest hints
+        pure (.step step certificate, output, remaining)
+      else
+        let f ← ast.function name
+        guard f.inline
+        let parameters ← inlineParameters ast premises map f.params args
+        let formal ← checkInlineParameters ast map premises f.params args parameters
+        let specialized ← map.specialize ast f.params args f.body
+        let (callee, actual, remaining) ← body ast premises fuel formal specialized hints
+        guard (actual.length = f.returns.length)
+        let hint :: remaining := remaining | none
+        guard (hint.line = line)
+        let (certificate, output, remaining) ← body ast premises fuel map rest remaining
+        pure (.inlineCall parameters callee certificate, output, remaining)
     | stmt :: rest =>
       let hint :: hints := hints | none
       let step ← clause ast premises map stmt hint
