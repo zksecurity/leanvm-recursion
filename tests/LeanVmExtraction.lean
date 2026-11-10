@@ -7,7 +7,9 @@ module
 public import LeanVmSecurityTests.Wire
 public import LeanVmSecurityTests.FastVerifier
 public import LeanVmSecurity.Wire.Soundness
-public import LeanVmSecurity.Compiled.TargetExtraction
+public import LeanVmSecurity.Compiled.TargetAuthentication
+public import LeanVmSecurity.Compiled.WitnessSoundness
+public import LeanVmSecurity.Compiled.PreparedWitnessCheck
 public import LeanVmSecurity.Semantics.AddressLookup
 public import LeanVmSecurity.Instance.Cached
 public import Std.Data.HashMap
@@ -84,8 +86,10 @@ def dictionaryPredict (dict : Dictionary) (target : Commit.Digest) : Op (List K)
 def timed (label : String) (action : Unit → IO α) : IO α := do
   let start ← IO.monoMsNow
   IO.println s!"{label}: start"
+  (← IO.getStdout).flush
   let result ← action ()
   IO.println s!"{label}: {((← IO.monoMsNow) - start)} ms"
+  (← IO.getStdout).flush
   return result
 
 /-- Check equality with an explicit phase label and fail the executable on mismatch. -/
@@ -97,6 +101,25 @@ def hex (digest : Commit.Digest) : String :=
   String.join (digest.toList.map fun byte =>
     let digits := String.ofList (Nat.toDigits 16 byte.toNat)
     if digits.length = 1 then "0" ++ digits else digits)
+
+/-- Every authenticated Merkle leaf in an honest extracted prefix is revealed. -/
+def prefixMasksFull : {original : Interaction.Oracle.Protocol} →
+    (presentation : Compiled.Presentation original) →
+    (pre : Interaction.Oracle.Security.StateRestoration.Prefix PUnit
+      (Interaction.Oracle.Security.StandardBcs.compiledCoin Commit.Digest presentation.coin)) →
+    presentation.PrefixAuthentication pre → Bool
+  | _, .refine wire _, pre, auth => prefixMasksFull wire pre auth
+  | _, .done, pre, _ => nomatch pre
+  | _, @Compiled.Presentation.sender _ _ _ _ next, pre, auth => prefixMasksFull (next pre.1) pre.2 auth
+  | _, @Compiled.Presentation.reveal _ _ _ _ _ next, pre, auth => prefixMasksFull next pre.2 auth
+  | _, @Compiled.Presentation.merkle _ _ _ _ layout next, pre, auth =>
+      (List.finRange (2 ^ layout.height)).all (fun i => (auth.1.leaves.word i).isSome) &&
+        prefixMasksFull next pre.2 auth.2
+  | _, @Compiled.Presentation.announce _ _ _ _ _ next, pre, auth => prefixMasksFull (next pre.1) pre.2 auth
+  | _, .grind _ next, pre, auth => prefixMasksFull next pre.2 auth
+  | _, @Compiled.Presentation.challenge _ _ _ _ _ _ _ _ next, pre, auth => match pre with
+      | .inl _ => true
+      | .inr ⟨_, pre⟩ => prefixMasksFull next pre auth
 
 /-- Run the exact theorem extractor and compare every recovered artifact with the source run. -/
 def runWith {prog : Program} {input : PublicInput} {M p : Nat}
@@ -122,10 +145,46 @@ def runWith {prog : Program} {input : PublicInput} {M p : Nat}
       dict := next
       roots := roots.push root
     return (dict, roots)
-  let parsed := Wire.parsedAdversary params body bytecode (fun _ : PUnit => (inputBytes, proofBytes)) PUnit.unit
-  let adversary := fun _ : PUnit => parsed
+  let adversary := fun _ : PUnit => (inputBytes, body)
   let typed := Compiled.wireProof params (adversary PUnit.unit)
   check "commitment roots" ((Compiled.trees params typed).map (·.root) == roots.toList)
+  timed "full witness-CI checker at every rank" fun _ => do
+    let A := fun _ : PUnit => typed
+    let extracted := Compiled.targetMessages params A (dictionaryPredict dict) PUnit.unit
+    let operations := Compiled.targetAuthenticationOperations params A (dictionaryPredict dict) PUnit.unit
+    let table := Compiled.challengeTable params bytecode
+    let prepared ← timed "prepare shared witness-CI checkers" fun _ => pure
+      ((Compiled.preparedWitnessChecks params typed.2.1 extracted table
+        (fun pre => (Compiled.presentation params).prefixAuthentication pre operations 0)).toArray)
+    check "prepared rank count" (prepared.size == Compiled.count params)
+    IO.println s!"witness-CI ranks: {Compiled.count params}"
+    (← IO.getStdout).flush
+    let checkRank (rank : Nat) : IO String := do
+      IO.println s!"rank {rank}: start"
+      (← IO.getStdout).flush
+      let started ← IO.monoMsNow
+      let some run := prepared[rank]? |
+        throw (IO.userError s!"missing witness-CI rank {rank}")
+      let (output, result) := run ()
+      let gameMs := (← IO.monoMsNow) - started
+      let full := prefixMasksFull (Compiled.presentation params) output.1.2 output.2.2
+      let won := result.wins
+      check s!"rank {rank} authentication" result.authenticated
+      check s!"rank {rank} full mask" full
+      check s!"rank {rank} prefix consistency" result.consistent
+      check s!"rank {rank} Bad" (!result.bad)
+      check s!"rank {rank} witness-CI game" (!won)
+      return s!"rank {rank}: auth={result.authenticated} full={full} consistent={result.consistent} Bad={result.bad} win={won} gameMs={gameMs} time={((← IO.monoMsNow) - started)} ms"
+    for batch in [:(Compiled.count params + 15) / 16] do
+      let mut jobs := #[]
+      for offset in [:16] do
+        let position := 16 * batch + offset
+        if position < Compiled.count params then
+          let rank := Compiled.count params - 1 - position
+          jobs := jobs.push (← IO.asTask (checkRank rank) .dedicated)
+      for job in jobs do
+        IO.println (← IO.ofExcept job.get)
+        (← IO.getStdout).flush
   let stack ← timed "compiled extractor (Merkle + GS + backward maps)" fun _ => do
     let relation := Compiled.argument params Wire.statementInput bytecode
     let family : Interaction.Oracle.Security.Recursion.ExtractorFamily ByteArray

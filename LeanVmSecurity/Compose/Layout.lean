@@ -166,9 +166,10 @@ structure StackLayout (prog : Program) (layout : Layout) (stackVars packs : ℕ)
       (bits q) → (interpret q).execution.KeccakRowsValid
 
 /-- The logical output-lane table is fixed by the same physical candidate as the bus and AIR summands. -/
-def StackLayout.outputs {prog : Program} {layout : Layout} {M p : ℕ}
+@[macro_inline] def StackLayout.outputs {prog : Program} {layout : Layout} {M p : ℕ}
     (stack : StackLayout prog layout M p) (q : Whir.Table K M) : Fin (2 ^ (p + 4)) → Fin 25 → E :=
-  fun b lane => ofK ((((stack.interpret q).rows 5)[b.val]?.getD #[])[90 + lane.val]?.getD 0)
+  let rows := (stack.interpret q).rows 5
+  fun b lane => ofK (((rows[b.val]?.getD #[])[90 + lane.val]?.getD 0))
 
 /-- Claims on the three memory limbs at the fresh public-input line point; no prover value is sent. -/
 def publicInputClaims (layout : Layout) (input : PublicInput) (r : E) : List ColumnClaim :=

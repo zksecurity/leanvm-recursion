@@ -21,12 +21,12 @@ open LeanVmSecurity.Field LeanVmSecurity.Compiled
 open Interaction Interaction.Oracle Interaction.Oracle.Security StandardBcs
 
 /-- One expanded tree supplies both its complete leaf image and its root check. -/
-def prepareTree (tree : TreeOpening) : (Nat → List K) × Thunk Bool :=
+def prepareTree (tree : TreeOpening) : (Nat → Option (List K)) × Thunk Bool :=
   let expanded := Thunk.mk fun _ => Commit.expand tree.height tree.rowWords tree.leafWords tree.opening.queries tree.opening.batch
   (fun index => match expanded.get with
-    | none => []
+    | none => none
     | some (_, paths) =>
-      ((paths.find? fun path => path.index == index).map Commit.Path.leaf).getD [],
+      (paths.find? fun path => path.index == index).map Commit.Path.leaf,
    Thunk.mk fun _ => match expanded.get with
     | none => false
     | some (digest, _) => digest == tree.root)
@@ -60,12 +60,12 @@ theorem openedLeafIndex_get (paths : List Commit.Path) (i : Nat) :
     · simp only [Nat.compare_eq_eq, same, beq_eq_false_iff_ne.mpr same, ite_false]
       exact ih
 /-- Reuse one ordered leaf index and one authenticated expansion. -/
-def prepareTreeIndexed (tree : TreeOpening) : (Nat → List K) × Thunk Bool :=
+def prepareTreeIndexed (tree : TreeOpening) : (Nat → Option (List K)) × Thunk Bool :=
   let expanded := Thunk.mk fun _ => Commit.expand tree.height tree.rowWords tree.leafWords tree.opening.queries tree.opening.batch
   let index := Thunk.mk fun _ => match expanded.get with
     | none => openedLeafIndex []
     | some (_, paths) => openedLeafIndex paths
-  (fun row => (index.get[row]?).getD [],
+  (fun row => index.get[row]?,
    Thunk.mk fun _ => match expanded.get with
     | none => false
     | some (digest, _) => digest == tree.root)

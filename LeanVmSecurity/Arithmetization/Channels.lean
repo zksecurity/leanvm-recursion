@@ -32,7 +32,7 @@ structure MemMsg (F : Type) where
   count : F
   /-- The three limbs of the word. -/
   v : Vector F 3
-  deriving ProvableStruct
+  deriving ProvableStruct, DecidableEq
 
 /-- The bytecode tuple after its separator: `(pc, count, opcode, op₁, …, op₁₀)`, a read of the
 entry `(opcode, op₁, …, op₁₀)` of the canonical encoding at counter `pc` (specification §6.4). -/
@@ -45,7 +45,7 @@ structure BytecodeMsg (F : Type) where
   opcode : F
   /-- The ten operand slots. -/
   op : Vector F 10
-  deriving ProvableStruct
+  deriving ProvableStruct, DecidableEq
 
 /-- The prover-data table holding the memory image: one row of three limbs per word. The
 program has no table: it is public. -/

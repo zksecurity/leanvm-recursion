@@ -18,7 +18,7 @@ open Interaction.Oracle.Security
 /-- Select the same ordered decoded candidate using sparse numeric claim accumulation. -/
 @[macro_inline] def initialExtractorCached {vars lanes : Nat} {enc : Whir.Encoding K vars}
     (decoder : Whir.ListDecoder (E := K) enc lanes) (ι : K →+* E)
-    (word : Whir.Word K lanes (2 ^ (vars + enc.rate)))
+    (word : Whir.MaskedWord K lanes (2 ^ (vars + enc.rate)))
     (claims : List (Whir.Claim E (lanes + vars))) : Whir.Table K (lanes + vars) :=
   let images := (decoder.decode word).map fun f =>
     (f, Vector.ofFn fun i : Fin (2 ^ (lanes + vars)) => ι (f (mask (lanes + vars) i)))
@@ -28,7 +28,7 @@ open Interaction.Oracle.Security
 /-- Sparse claim checks preserve the exact original selector, including its zero default. -/
 theorem initialExtractorCached_eq {vars lanes : Nat} {enc : Whir.Encoding K vars}
     (decoder : Whir.ListDecoder (E := K) enc lanes) (ι : K →+* E)
-    (word : Whir.Word K lanes (2 ^ (vars + enc.rate)))
+    (word : Whir.MaskedWord K lanes (2 ^ (vars + enc.rate)))
     (claims : List (Whir.Claim E (lanes + vars))) :
     initialExtractorCached decoder ι word claims = Whir.initialExtractor decoder ι word claims := by
   have check (f : Whir.Table K (lanes + vars)) :
@@ -49,11 +49,11 @@ def openingExtractorCached (ι : K →+* E) : {n : Nat} → (s : Whir.Schedule K
     RoundExtractor (Whir.opening E s).tree (⟨Whir.Table K n, input⟩)
   | _, .last lanes tail enc queries, nearby, input, decoders, word, claims, decoder =>
     Whir.rootSelection (levelExtractorCached ι (.last lanes tail enc queries) nearby decoders
-      (fun x u => ι (word x u)) claims true) ⟨_, input⟩
+      (Whir.mapMasked ι word) claims true) ⟨_, input⟩
       (initialExtractorCached decoder ι word claims)
   | _, .more lanes enc queries rest, nearby, input, decoders, word, claims, decoder =>
     Whir.rootSelection (levelExtractorCached ι (.more lanes enc queries rest) nearby decoders
-      (fun x u => ι (word x u)) claims true) ⟨_, input⟩
+      (Whir.mapMasked ι word) claims true) ⟨_, input⟩
       (initialExtractorCached decoder ι word claims)
 
 /-- The cached selector leaves the complete WHIR extractor exactly equal to its specification. -/

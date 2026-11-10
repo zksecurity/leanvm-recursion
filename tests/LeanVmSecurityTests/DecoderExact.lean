@@ -41,21 +41,22 @@ def run : IO Unit := do
             (recoveredTable 3 2 candidate) == 16))
   require "finite scalar parameters"
     (CompPoly.GuruswamiSudan.finiteGSParamSelector.choose 8 16 1).isSome
-  let exact := (checkedBaseDecoder 3 1 2 (by decide) 15).decode word
+  let exact := (checkedBaseDecoder 3 1 2 (by decide) 15).decode (Whir.fullWord word)
   require "exact singleton" (exact.length == 1)
   let corrupted := fun x row => if x.val == 0 then word x row + 1 else word x row
   let damaged := recoveredTable 3 2 (recoverCodeword 3 1 2 (by decide) corrupted)
   require "corruption fails exact recognition"
     (candidateAgreementCount (RingHom.id K) 3 1 2 (by decide) baseGsContext corrupted damaged != 16)
-  let decoded := (checkedBaseDecoder 3 1 2 (by decide) 15).decode corrupted
+  let decoded := (checkedBaseDecoder 3 1 2 (by decide) 15).decode (Whir.fullWord corrupted)
   let [restored] := decoded | throw (IO.userError "exact decoder: corrupted word singleton")
   require "general decoder restores the original"
     (List.ofFn (fun i : Fin 32 => restored (mask 5 i)) == List.ofFn (fun i : Fin 32 => original (mask 5 i)))
   let perm : Fin 5 ≃ Fin 5 := Equiv.swap 0 4
   let ordered : Whir.ListDecoder (E := K) (encoding 3 1 (by decide)) 2 :=
-    ⟨fun _ => [0, original, fun u => if u 4 then original u else original u + 1]⟩
+    { decode := fun _ => [0, original, fun u => if u 4 then original u else original u + 1]
+      encodeColumns := fun f => Vector.ofFn ((encoding 3 1 (by decide)).interleave (RingHom.id K) f) }
   let select := fun (claims : List (Whir.Claim E 5)) =>
-    initialExtractorReindexed ordered (algebraMap K E) perm word claims
+    initialExtractorReindexed ordered (algebraMap K E) perm (Whir.fullWord word) claims
   let claim : Whir.Claim E 5 :=
     ⟨fun u => if cubeIndex 5 u == 3 then 1 else 0, ofK (K.ofBits 129)⟩
   require "physical claims preserve ordered candidate selection in original coordinates"

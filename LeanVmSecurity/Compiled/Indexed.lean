@@ -116,11 +116,18 @@ noncomputable def positions {S Coins : Type} (family : Family S) (A : Coins → 
   (merklePositions (family.params (A c).1).schedule (family.params (A c).1).initialRowWords).image
     (fun position => (position.1.val, position.2))
 
-/-- Extracted leaves use each selected tree's height with the uniform node adversaries. -/
+/-- Extracted masks reveal exactly the paths whose uniform node predictions hash to the selected root. -/
 def leaves {S Coins : Type} (family : Family S) (A : Coins → Proof family)
-    (X : ExtractorMap Coins (List K) Commit.Digest) (c : Coins) (slot index : ℕ) : List K :=
-  MixedMerkleTree.Knowledge.opPayload []
-    (X (nodeAdversary family A X slot ⟨(treeAt family A slot c).height, index, .leaf⟩) c)
+    (X : ExtractorMap Coins (List K) Commit.Digest) (c : Coins) (slot index : ℕ) : Option (List K) :=
+  let tree := treeAt family A slot c
+  let operations := fun v => X (nodeAdversary family A X slot v) c
+  if index < 2 ^ tree.height then
+    if MixedMerkleTree.Knowledge.checkPositionPath Commit.hashLeaf Commit.compress []
+        tree.height 0 (fun _ => false) (merkleAdversary family A slot c).1 operations
+        ⟨tree.height, index, .leaf⟩ then
+      some (MixedMerkleTree.Knowledge.opPayload [] (operations ⟨tree.height, index, .leaf⟩))
+    else none
+  else none
 
 /-- Reconstruct the selected protocol's oracle messages from the same-coins leaf image. -/
 def messages {S Coins : Type} (family : Family S) (A : Coins → Proof family)
@@ -251,9 +258,75 @@ theorem openedLeaves_eq {S Coins : Type} (family : Family S) (A : Coins → Proo
       ⟨tree.height, selected.index, .leaf⟩ ((MixedMerkleTree.Knowledge.mem_positions _ _ _ _).mpr valid)
       (.inl selected.leaf) (by simp only [MixedMerkleTree.Knowledge.Opening.ops, Commit.Path.toMixed, tree,
         Nat.sub_self, Nat.shiftRight_zero, ↓reduceIte, List.mem_singleton])
+    have checked : MixedMerkleTree.Knowledge.checkPositionPath Commit.hashLeaf Commit.compress []
+        tree.height 0 (fun _ => false) (merkleAdversary family A slot c).1
+        (fun v => X (nodeAdversary family A X slot v) c)
+        ⟨tree.height, selected.index, .leaf⟩ = true := by
+      open MixedMerkleTree.Knowledge in
+      simp only [checkPositionPath, Bool.and_eq_true_iff, decide_eq_true_eq, List.all_eq_true]
+      refine ⟨⟨Nat.zero_le _, ?_⟩, ?_⟩
+      · simp only [merkleAdversary, Commit.mixedAdversary, List.length_singleton, Nat.pow_zero]
+      · intro u hu
+        have verifies : selected.toMixed.Verifies Commit.hashLeaf Commit.compress tree.height 0
+            (fun _ => false) (merkleAdversary family A slot c).1 := by
+          simpa only [merkleAdversary, Commit.mixedAdversary, tree] using verified
+        obtain ⟨uv, ui⟩ := selected.toMixed.extractionPath_valid tree.height 0 (fun _ => false)
+          ⟨tree.height, selected.index, .leaf⟩ valid
+          (by simp only [Commit.Path.toMixed, Nat.sub_self, Nat.shiftRight_zero]) u hu
+        have opMember : selected.toMixed.opAt Commit.hashLeaf Commit.compress [] tree.height 0 u ∈
+            selected.toMixed.ops Commit.hashLeaf Commit.compress [] tree.height 0 u := by
+          rw [selected.toMixed.ops_eq_singleton Commit.hashLeaf Commit.compress [] tree.height 0
+            (fun _ => false) _ verifies u uv ui]
+          exact List.mem_singleton_self _
+        have equal := opening_op_eq_prediction family A X c slot bound good selected.toMixed inMixed
+          verifies u ((mem_positions _ _ _ _).mpr uv) _ opMember
+        refine ⟨?_, ?_⟩
+        · rw [← equal]
+          cases u with | mk depth index stage => cases stage <;> rfl
+        · have target : answer Commit.hashLeaf Commit.compress
+              (X (nodeAdversary family A X slot u) c) = (nodeAdversary family A X slot u c).1 := by
+            rw [← equal]
+            rw [nodeAdversary]
+            dsimp only
+            cases hp : u.parent 0 (fun _ => false) with
+            | none =>
+                exact selected.toMixed.cap_answer Commit.hashLeaf Commit.compress []
+                  tree.height 0 (fun _ => false) _ verifies u uv ui hp
+            | some pair =>
+              obtain ⟨parent, right⟩ := pair
+              have pv := parent_mem_positions tree.height 0 (fun _ => false) u parent right
+                ((mem_positions _ _ _ _).mpr uv) hp
+              have pi := selected.toMixed.parent_path tree.height 0 (fun _ => false)
+                u parent right uv ui hp
+              have pm : selected.toMixed.opAt Commit.hashLeaf Commit.compress [] tree.height 0 parent ∈
+                  selected.toMixed.ops Commit.hashLeaf Commit.compress [] tree.height 0 parent := by
+                rw [selected.toMixed.ops_eq_singleton Commit.hashLeaf Commit.compress [] tree.height 0
+                  (fun _ => false) _ verifies parent ((mem_positions _ _ _ _).mp pv) pi]
+                exact List.mem_singleton_self _
+              have pe := opening_op_eq_prediction family A X c slot bound good selected.toMixed inMixed
+                verifies parent pv _ pm
+              dsimp only
+              rw [← pe]
+              exact selected.toMixed.parent_edge Commit.hashLeaf Commit.compress [] tree.height 0
+                (fun _ => false) _ verifies u parent right uv ui hp
+          exact target.trans (by rw [nodeAdversary]; cases u.parent 0 (fun _ => false) <;> rfl)
     have payload := congrArg (MixedMerkleTree.Knowledge.opPayload ([] : List K)) predicted
-    simpa only [TreeOpening.openedLeaves, expanded, selectedEq, Option.map_some, Option.getD_some,
-      leaves, tree, selectedIndex, MixedMerkleTree.Knowledge.opPayload] using payload
+    have indexBound : index < 2 ^ tree.height := selectedIndex ▸ verified.2.2.1
+    rw [selectedIndex] at checked
+    dsimp only [leaves]
+    change tree.openedLeaves index =
+      if index < 2 ^ tree.height then
+        if MixedMerkleTree.Knowledge.checkPositionPath Commit.hashLeaf Commit.compress []
+            tree.height 0 (fun _ => false) (merkleAdversary family A slot c).1
+            (fun v => X (nodeAdversary family A X slot v) c) ⟨tree.height, index, .leaf⟩ then
+          some (MixedMerkleTree.Knowledge.opPayload []
+            (X (nodeAdversary family A X slot ⟨tree.height, index, .leaf⟩) c))
+        else none
+      else none
+    simp only [TreeOpening.openedLeaves, expanded, selectedEq, Option.map_some,
+      indexBound, ↓reduceIte, checked]
+    rw [selectedIndex] at payload
+    exact congrArg some payload
 
 /-- Absence of selected node failures gives every sampled-column agreement required by WHIR. -/
 theorem leafAgreement {S Coins : Type} (family : Family S) (A : Coins → Proof family)
@@ -352,7 +425,7 @@ abbrev RankIndex {S Coins : Type} (family : Family S) (A : Coins → Proof famil
   {rank : ℕ // ∃ c, rank < count (family.params (A c).1)}
 
 /-- The union of finite selected index sets over a finite coin carrier is a finite type. -/
-private noncomputable abbrev attainableFintype {ι Coins : Type} [Finite Coins]
+noncomputable abbrev attainableFintype {ι Coins : Type} [Finite Coins]
     (indices : Coins → Finset ι) : Fintype {i : ι // ∃ c, i ∈ indices c} := by
   classical
   let : Fintype Coins := Fintype.ofFinite Coins

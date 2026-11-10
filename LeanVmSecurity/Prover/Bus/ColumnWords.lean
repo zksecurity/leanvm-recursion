@@ -44,10 +44,8 @@ open CompStark.Sumcheck
 theorem withBaseProduct_eq {A : Type} (a : BF64.Word) (b : Scalar)
     (next : UInt64 → UInt64 → UInt64 → A) :
     withBaseProduct a b next = next (mulBaseWord a b).c0.val (mulBaseWord a b).c1.val (mulBaseWord a b).c2.val := by
-  unfold withBaseProduct mulBaseWord
-  split
-  · rfl
-  · split <;> rfl
+  simp only [withBaseProduct, mulBaseWord]
+  split_ifs <;> rfl
 /-- Keep dispatch branches outside the scalar product's native-word continuation. -/
 @[inline] def withProduct {A : Type} (a b : Scalar)
     (next : UInt64 → UInt64 → UInt64 → A) : A :=

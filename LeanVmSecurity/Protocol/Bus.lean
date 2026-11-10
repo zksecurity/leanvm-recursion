@@ -29,6 +29,28 @@ open Interaction Interaction.Oracle Interaction.Oracle.Security OracleComp MvPol
 def indexColumn (κ : ℕ) (z : List E) : E :=
   ∏ k : Fin κ, ((1 - z.getD k.val 0) + z.getD k.val 0 * ofK (gpow (2 ^ k.val)))
 
+/-- Compute a public generator power with the certified word multiplication. -/
+def generatorPower (n : Nat) : K :=
+  BF64.Word.toField (BF64.wordPow (BF64.Word.ofField 1) BF64.Word.mulMasked
+    (BF64.Word.ofField g) n)
+
+/-- Word generator powers equal the base-field power specification. -/
+theorem generatorPower_eq (n : Nat) : generatorPower n = gpow n := by
+  unfold generatorPower
+  rw [BF64.map_wordPow BF64.Word.toField BF64.Word.toField_injective (BF64.Word.ofField 1)
+    BF64.Word.mulMasked (BF64.Word.toField_ofField 1) BF64.Word.toField_mulMasked,
+    BF64.Word.toField_ofField]
+
+/-- Evaluate the public index column with certified word generator powers. -/
+def indexColumnNative (n : Nat) (point : List E) : E :=
+  ∏ k : Fin n, ((1 - point.getD k.val 0) +
+    point.getD k.val 0 * ofK (generatorPower (2 ^ k.val)))
+
+/-- Compiled public index columns retain their exact field evaluation. -/
+@[csimp] theorem indexColumn_native : indexColumn = indexColumnNative := by
+  funext n point
+  simp only [indexColumn, indexColumnNative, generatorPower_eq]
+
 /-- The side's table polynomial, before the public padding correction. -/
 def form (α : Fin 4 → E) (β : E) (s : Source) (v : ℕ → E) : E :=
   match s with

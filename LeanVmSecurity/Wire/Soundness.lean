@@ -5,6 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import LeanVmSecurity.Wire.Announcement
+public import LeanVmSecurity.Compiled.IndexedWitness
 
 /-! Same-coins byte extraction with adversarial announcement and public-input selection. -/
 
@@ -85,10 +86,11 @@ theorem knowledgeSoundness (prog : Semantics.Program) (choices : Instance.Johnso
       verifyAnnouncedBytes prog choices (A c).1 bytecode (A c).2 = true ∧
         ¬ (Compose.inputState (family.params (parsed c).1)).holds
           (Compiled.Indexed.compositeExtractor family parsed X c)] ≤
-      Compiled.Indexed.merkleError family parsed X + Compiled.Indexed.ciError family bytecode parsed X := by
+      Compiled.Indexed.merkleError family parsed X +
+      Compiled.Indexed.witnessError family bytecode parsed X + Compiled.Indexed.queryError family bytecode parsed X := by
   dsimp only
   refine (prEvent_mono ($ᵗ Coins : ProbComp Coins) _ _ ?_).trans
-    (Compiled.Indexed.knowledgeSoundness (byteFamily prog choices) bytecode
+    (Compiled.Indexed.knowledgeSoundness_witness (byteFamily prog choices) bytecode
       (parsedAdversary prog choices fallback bytecode A) X)
   intro c bad
   exact ⟨parsedAdversary_verifies prog choices fallback bytecode A c bad.1, bad.2⟩
@@ -99,9 +101,10 @@ theorem knowledgeSoundness_of_assumptions (prog : Semantics.Program) (choices : 
     {Coins : Type} [SampleableType Coins] (A : Coins → ByteArray × ProofBytes)
     (X : ExtractorMap Coins (List K) Commit.Digest)
     (ε : MixedMerkleTree.Knowledge.NodeAdversary Coins (List K) Commit.Digest → ℝ≥0∞)
-    (εr : (Coins → Compiled.Indexed.Proof (byteFamily prog choices)) → ℕ → ℝ≥0∞)
+    (εw εq : (Coins → Compiled.Indexed.Proof (byteFamily prog choices)) → ℕ → ℝ≥0∞)
     (nodes : Compiled.KeccakNodeExtractable X ε)
-    (ci : Compiled.Indexed.LeanVmCIRel (byteFamily prog choices) bytecode X εr) :
+    (ci : Compiled.Indexed.LeanVmWitnessCI (byteFamily prog choices) bytecode X εw)
+    (query : Compiled.Indexed.LeanVmQueryRel (byteFamily prog choices) bytecode X εq) :
     let family := byteFamily prog choices
     let parsed := parsedAdversary prog choices fallback bytecode A
     Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[
@@ -110,11 +113,12 @@ theorem knowledgeSoundness_of_assumptions (prog : Semantics.Program) (choices : 
           (Compiled.Indexed.compositeExtractor family parsed X c)] ≤
       (∑' position : Compiled.Indexed.PositionIndex family parsed,
         ε (Compiled.Indexed.nodeAdversary family parsed X position.val.1 position.val.2)) +
-        ∑' rank : Compiled.Indexed.RankIndex family parsed, εr parsed rank.val := by
+        (∑' rank : Compiled.Indexed.RankIndex family parsed, εw parsed rank.val) +
+        ∑' rank : Compiled.Indexed.RankIndex family parsed, εq parsed rank.val := by
   dsimp only
   refine (prEvent_mono ($ᵗ Coins : ProbComp Coins) _ _ ?_).trans
-    (Compiled.Indexed.knowledgeSoundness_of_assumptions (byteFamily prog choices) bytecode
-      (parsedAdversary prog choices fallback bytecode A) X ε εr nodes ci)
+    (Compiled.Indexed.knowledgeSoundness_witness_of_assumptions (byteFamily prog choices) bytecode
+      (parsedAdversary prog choices fallback bytecode A) X ε εw εq nodes ci query)
   intro c bad
   exact ⟨parsedAdversary_verifies prog choices fallback bytecode A c bad.1, bad.2⟩
 

@@ -20,7 +20,6 @@ open LeanVmSecurity.Field LeanVmSecurity.Semantics LeanVmSecurity.Arithmetizatio
 open LeanVmSecurity.Protocol
 open Interaction Interaction.Oracle Interaction.Oracle.Security OracleComp
 
-noncomputable section
 
 /-- The standalone Keccak sampler and any authored uniform sampler have the same event probabilities. -/
 theorem uniformField_prEvent {F : Type} [Fintype F] [Nonempty F] [SampleableType F]
@@ -255,5 +254,4 @@ theorem publicInput_local_le {prog : Program} (q : Stack prog) (layout : Layout)
     rw [uniformField_prEvent] at bound
     simpa only [overE, Nat.cast_one] using bound
 
-end
 end LeanVmSecurity.Compose

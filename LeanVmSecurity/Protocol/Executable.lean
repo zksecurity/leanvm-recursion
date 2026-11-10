@@ -66,11 +66,6 @@ theorem mleWord_eq (n : Nat) (values : Nat → E) (point : List E) :
         show ∀ a, BF64.WordExt3.ringEquiv (BF64.WordExt3.ofField a) = a from BF64.WordExt3.toField_ofField]
     simp only [Fin.getElem_fin, Vector.getElem_ofFn]
     rw [weights, eqWeight_bit]
-/-- Compiled public-table evaluation uses certified word-only accumulation. -/
-@[csimp] theorem mleFast_code : mleFast = mleWord := by
-  funext n values point
-  rw [← mle_code, mleWord_eq]
-
 /-- Evaluate the bus tuple against one shared equality tensor, omitting zero coordinates. -/
 def fingerprintFast (alpha : Fin 4 → E) (tuple : Fin 16 → E) : E :=
   let weights := Keccak.Gkr.cubeWeights alpha

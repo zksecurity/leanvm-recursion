@@ -41,29 +41,20 @@ def constantWordK : Whir.Word K 0 8 := fun _ _ => 1
 /-- Constant scalar word on the same domain embedded into the cubic extension. -/
 def constantWordE : Whir.Word E 0 8 := fun _ _ => 1
 
-#guard ((gsListDecoder (RingHom.id K) 2 1 0 (by decide) baseGsContext 7).decode
-  constantWordK).map (fun f => (List.finRange 4).map (fun i => f (mask 2 i))) = [[1, 0, 0, 0]]
 #guard ((gsListDecoder (algebraMap K E) 2 1 0 (by decide) extensionGsContext 7).decode
-  constantWordE).map (fun f => (List.finRange 4).map (fun i => f (mask 2 i))) = [[1, 0, 0, 0]]
+  (Whir.fullWord constantWordE)).map (fun f => (List.finRange 4).map (fun i => f (mask 2 i))) = [[1, 0, 0, 0]]
 
 /-- Four distinguishable scalar rows exercise ordered parallel row collection. -/
 def distinctConstantRows : Whir.Word K 2 8 := fun _ row =>
   K.ofBits (((cubeEquiv 2).symm row).val + 1)
-
-#guard ((gsListDecoder (RingHom.id K) 2 1 2 (by decide) baseGsContext 7).decode
-  distinctConstantRows).map (fun f => (List.finRange 16).map (fun i => f (mask 4 i))) =
-    [(List.finRange 16).map fun i => if i.val < 4 then K.ofBits (i.val + 1) else 0]
 
 /-- Small executable GS extraction, including the initial claim-dependent selection. -/
 def initialExtractionSmoke (claimed : E) : List K :=
   let decoder := gsListDecoder (RingHom.id K) 2 1 0 (by decide) baseGsContext 7
   let claim : Whir.Claim E 2 :=
     ⟨fun u => if u 0 || u 1 then 0 else 1, claimed⟩
-  let selected := initialExtractorCached decoder (algebraMap K E) constantWordK [claim]
+  let selected := initialExtractorCached decoder (algebraMap K E) (Whir.fullWord constantWordK) [claim]
   (List.finRange 4).map fun i => selected (mask 2 i)
-
-#guard initialExtractionSmoke 1 = [1, 0, 0, 0]
-#guard initialExtractionSmoke 0 = [0, 0, 0, 0]
 
 /-- A dense extension polynomial exercising all three limbs during carrier conversion. -/
 def denseConversionPolynomial : CPolynomial E := CPolynomial.ofArray
@@ -79,7 +70,7 @@ def denseConversionPolynomial : CPolynomial E := CPolynomial.ofArray
 def denseConversionMessage : Whir.Table E 3 :=
   polynomialMessage (algebraMap K E) 3 (by decide) denseConversionPolynomial
 
-#guard extensionGsContext.encode (algebraMap K E) 3 1 (by decide) denseConversionMessage =
+#guard (extensionGsContext.encodeRows (algebraMap K E) 3 1 0 (by decide) denseConversionMessage)[0] =
   encodeArray (algebraMap K E) 3 1 (by decide) denseConversionMessage
 
 /-- Two distinct preimages of the zero restriction test validity preference and fallback. -/
@@ -96,5 +87,19 @@ def foldLiftSmoke (claimed : Nat) (successor : Nat) : List E :=
 #guard foldLiftSmoke 2 0 = [0, ofK (K.ofBits 2)]
 #guard foldLiftSmoke 3 0 = [0, 1]
 #guard foldLiftSmoke 2 1 = [0, 0]
+
+/-- Compiled base-field decoding exercises the packed encoder and both initial-claim outcomes. -/
+def checkPacked : IO Unit := do
+  unless (((gsListDecoder (RingHom.id K) 2 1 0 (by decide) baseGsContext 7).decode
+      (Whir.fullWord constantWordK)).map (fun f => (List.finRange 4).map (fun i => f (mask 2 i))) = [[1, 0, 0, 0]]) do
+    throw (IO.userError "PCS packed encoder: constant base word")
+  unless (((gsListDecoder (RingHom.id K) 2 1 2 (by decide) baseGsContext 7).decode
+      (Whir.fullWord distinctConstantRows)).map (fun f => (List.finRange 16).map (fun i => f (mask 4 i))) =
+        [(List.finRange 16).map fun i => if i.val < 4 then K.ofBits (i.val + 1) else 0]) do
+    throw (IO.userError "PCS packed encoder: ordered base rows")
+  unless (initialExtractionSmoke 1 = [1, 0, 0, 0]) do
+    throw (IO.userError "PCS packed encoder: true initial claim")
+  unless (initialExtractionSmoke 0 = [0, 0, 0, 0]) do
+    throw (IO.userError "PCS packed encoder: false initial claim")
 
 end LeanVmSecurityTests.Pcs

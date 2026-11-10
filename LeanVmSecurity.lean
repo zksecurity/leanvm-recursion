@@ -23,6 +23,7 @@ public import LeanVmSecurity.Compiled.Indexed
 public import LeanVmSecurity.Wire.Announcement
 public import LeanVmSecurity.Compiled.Leaves
 public import LeanVmSecurity.Compiled.Terminal
+public import LeanVmSecurity.Compiled.TargetAuthentication
 public import LeanVmSecurity.Compiled.TargetExtraction
 public import LeanVmSecurity.Recursion.Soundness
 public import LeanVmSecurity.Wire.Recursion
@@ -119,5 +120,10 @@ public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.Flow
 public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.LoopCutpoints
 public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.Anchors
 public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.LoopValidation
+
+public import LeanVmSecurity.Compiled.WitnessSoundness
+public import LeanVmSecurity.Compiled.IndexedWitness
+
+public import LeanVmSecurity.Compiled.PreparedWitnessCheck
 
 /-! Formal semantics and executable fixed-image checking for the binary-field, Keccak leanVM. -/

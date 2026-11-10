@@ -7,6 +7,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import LeanVmSecurity.Arithmetization.Soundness
+public import LeanVmSecurity.Field.WordProduct
 public import Clean.Circuit.ExpressionPolynomial
 public import ArkLib.Data.MvPolynomial.Multilinear
 public import LeanVmSecurity.Protocol.Algebra.GrandProduct
@@ -213,6 +214,76 @@ theorem mle_snoc (values : ℕ → E) (u : List E) (r : E) :
     CompPoly.CMlPolynomialEval.evalMle (Algebra.slice T j) v) = _
   rw [Fin.sum_univ_two, he, he, hw0, hw1]
   simp only [Fin.val_zero, Fin.val_one, Nat.mul_zero, Nat.mul_one, Nat.add_zero]
+
+/-- Materializing the used coordinates preserves the exact extension. -/
+theorem mle_ofFn_point (n : Nat) (values : Nat → E) (point : List E) :
+    mle n values (List.ofFn fun k : Fin n => point.getD k.val 0) = mle n values point := by
+  apply mle_congr
+  intro k bound
+  rw [List.getD_eq_getElem _ 0 (by simpa only [List.length_ofFn] using bound), List.getElem_ofFn]
+/-- The last used coordinate interpolates the two contiguous table halves. -/
+theorem mle_succ_last (n : Nat) (values : Nat → E) (point : List E) :
+    mle (n+1) values point =
+      (1-point.getD n 0) * mle n values point +
+        point.getD n 0 * mle n (fun i => values (i+2^n)) point := by
+  rw [← mle_ofFn_point (n+1) values point, List.ofFn_succ']
+  rw [List.concat_eq_append]
+  simp only [Fin.val_castSucc, Fin.val_last]
+  have split := mle_snoc values (List.ofFn fun k : Fin n => point.getD k.val 0) (point.getD n 0)
+  simpa only [List.length_ofFn, mle_ofFn_point] using split
+
+/-- Prune Boolean coordinates while retaining interpolation arithmetic in the word carrier. -/
+def mlePrunedWord : (n : Nat) → (Nat → E) → List E → BF64.WordExt3
+  | 0, values, _ => BF64.WordExt3.ofField (values 0)
+  | n+1, values, point =>
+    let r := BF64.WordExt3.ofField (point.getD n 0)
+    if r = 0 then mlePrunedWord n values point
+    else if r = 1 then mlePrunedWord n (fun i => values (i+2^n)) point
+    else
+      let low := mlePrunedWord n values point
+      let high := mlePrunedWord n (fun i => values (i+2^n)) point
+      low + r * (high-low)
+/-- Pruned word interpolation evaluates the exact multilinear extension at every point. -/
+theorem mlePrunedWord_eq (n : Nat) (values : Nat → E) (point : List E) :
+    (mlePrunedWord n values point).toField = mle n values point := by
+  induction n generalizing values with
+  | zero =>
+    simp only [mlePrunedWord, BF64.WordExt3.toField_ofField, mle, Fin.prod_univ_zero, mul_one]
+    change values 0 = ∑ i : Fin 1, values i.val
+    rw [Fin.sum_univ_one]
+    rfl
+  | succ n ih =>
+    rw [mlePrunedWord]
+    dsimp only
+    split_ifs with zero one
+    · have hz : point.getD n 0 = 0 := by
+        simpa only [BF64.WordExt3.toField_ofField, show BF64.WordExt3.toField 0 = 0 from rfl] using
+          congrArg BF64.WordExt3.toField zero
+      rw [ih, mle_succ_last, hz]
+      simp only [sub_zero, one_mul, zero_mul, add_zero]
+    · have ho : point.getD n 0 = 1 := by
+        simpa only [BF64.WordExt3.toField_ofField, show BF64.WordExt3.toField 1 = 1 from rfl] using
+          congrArg BF64.WordExt3.toField one
+      rw [ih, mle_succ_last, ho]
+      simp only [sub_self, zero_mul, one_mul, zero_add]
+    · change BF64.WordExt3.ringEquiv (_ + _ * (_-_)) = _
+      rw [map_add, map_mul, map_sub]
+      change (mlePrunedWord n values point).toField +
+        (BF64.WordExt3.ofField (point.getD n 0)).toField *
+          ((mlePrunedWord n (fun i => values (i+2^n)) point).toField -
+            (mlePrunedWord n values point).toField) = _
+      rw [BF64.WordExt3.toField_ofField, ih, ih, mle_succ_last]
+      ring
+
+/-- Evaluate only the table slices selected by Boolean coordinates. -/
+def mleSparse (n : Nat) (values : Nat → E) (point : List E) : E :=
+  (mlePrunedWord n values point).toField
+
+/-- Compiled list-point evaluation prunes Boolean slices and retains word interpolation. -/
+@[csimp] theorem mleFast_code : mleFast = mleSparse := by
+  funext n values point
+  rw [← mle_code]
+  exact (mlePrunedWord_eq n values point).symm
 
 /-- Extension of a column of a logical padded table. -/
 def column {prog : Program} (q : Stack prog) (l : Layout) (t : Fin 6) (c : ℕ)

@@ -222,7 +222,7 @@ def predict (dict : Dictionary) (target : Commit.Digest) : Op (List K) Commit.Di
 @[macro_inline] def profileInitial {vars lanes : Nat} {enc : Whir.Encoding K vars}
     (label : String) (decoder : Whir.ListDecoder (E := K) enc lanes) (ι : K →+* E)
     (perm : Fin (lanes+vars) ≃ Fin (lanes+vars))
-    (word : Whir.Word K lanes (2^(vars+enc.rate)))
+    (word : Whir.MaskedWord K lanes (2^(vars+enc.rate)))
     (claims : List (Whir.Claim E (lanes+vars))) : Whir.Table K (lanes+vars) :=
   let candidates := profileCall (label ++ " codeword / GS decoding") fun _ => decoder.decode word
   Pcs.firstChecked candidates (fun candidate =>
@@ -234,7 +234,7 @@ def predict (dict : Dictionary) (target : Commit.Digest) : Op (List K) Commit.Di
 theorem profileInitial_eq {vars lanes : Nat} {enc : Whir.Encoding K vars}
     (label : String) (decoder : Whir.ListDecoder (E := K) enc lanes) (ι : K →+* E)
     (perm : Fin (lanes+vars) ≃ Fin (lanes+vars))
-    (word : Whir.Word K lanes (2^(vars+enc.rate)))
+    (word : Whir.MaskedWord K lanes (2^(vars+enc.rate)))
     (claims : List (Whir.Claim E (lanes+vars))) :
     profileInitial label decoder ι perm word claims =
       Pcs.initialExtractorReindexed decoder ι perm word claims := by
@@ -268,7 +268,7 @@ theorem profileSelection_eq {Result : Type} (label : String) (ι : K →+* E) {n
   let images := Vector.ofFn fun slot : Fin count =>
     profileCall s!"{label} Merkle image {slot.val}" fun _ =>
       Compiled.Indexed.targetImage family A predict slot.val c
-  let read := fun slot => if h : slot < count then Compiled.Indexed.targetRead family A predict slot c images[slot]
+  let read := fun slot => if h : slot < count then Compiled.Indexed.targetRead images[slot]
     else Compiled.Indexed.leaves family A (Compiled.targetMap predict) c slot
   finish ((Compiled.presentation (family.params (A c).1)).messages (A c).2.1 read 0)
 

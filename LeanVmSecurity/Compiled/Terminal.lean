@@ -48,7 +48,7 @@ def whirTerminal : {n : ℕ} → (schedule : Whir.Schedule K n) →
         (Whir.batch claims path.1).value path.2
       let after := round.2.2.2
       let residual : Whir.Claim E tail := ⟨Whir.restrict (Whir.batch claims path.1).weight round.2.1, round.1⟩
-      let final := Whir.batch (residual :: queryClaims enc after.2.1 (Whir.foldWord word round.2.1)) after.2.2.1
+      let final := Whir.batch (residual :: queryClaims enc after.2.1 (fun column => (Whir.foldMaskedWord word round.2.1 column).getD 0)) after.2.2.1
       let closing := Whir.readRounds .done tail final.value after.2.2.2
       (Whir.mle final.weight closing.2.1, Whir.mle after.1 closing.2.1, closing.1)
   | _, .more lanes enc queries rest, word, claims, path =>
@@ -58,22 +58,41 @@ def whirTerminal : {n : ℕ} → (schedule : Whir.Schedule K n) →
       let residual := ⟨Whir.restrict (Whir.batch claims path.1).weight round.2.1, round.1⟩
       whirTerminal rest after.1
         (Whir.nextClaims enc (algebraMap K E) residual after.2.1 after.2.2.1 after.2.2.2.1
-          (Whir.foldWord word round.2.1)) after.2.2.2.2
+          (fun column => (Whir.foldMaskedWord word round.2.1 column).getD 0)) after.2.2.2.2
+
+/-- Every queried column is known in its level's extracted mask. -/
+def whirQueriesKnown : {n : ℕ} → (schedule : Whir.Schedule K n) →
+    Whir.oracleMessage E schedule → List (Whir.Claim E n) →
+    (Whir.opening E schedule).tree.ExecutionPath → Bool
+  | _, .last lanes tail enc queries, word, claims, path =>
+      let round := Whir.readRounds (Whir.transition E (.last lanes tail enc queries)) lanes
+        (Whir.batch claims path.1).value path.2
+      Whir.queriesKnown word round.2.2.2.2.1
+  | _, .more lanes enc queries rest, word, claims, path =>
+      let round := Whir.readRounds (Whir.transition E (.more lanes enc queries rest)) lanes
+        (Whir.batch claims path.1).value path.2
+      let after := round.2.2.2
+      let residual := ⟨Whir.restrict (Whir.batch claims path.1).weight round.2.1, round.1⟩
+      Whir.queriesKnown word after.2.2.2.1 && whirQueriesKnown rest after.1
+        (Whir.nextClaims enc (algebraMap K E) residual after.2.1 after.2.2.1 after.2.2.2.1
+          (fun column => (Whir.foldMaskedWord word round.2.1 column).getD 0)) after.2.2.2.2
 
 /-- The ideal acceptance predicate is exactly the terminal multiplication equation. -/
 theorem whir_accepts_terminal {n : ℕ} (schedule : Whir.Schedule K n)
     (word : Whir.oracleMessage E schedule) (claims : List (Whir.Claim E n))
     (path : (Whir.opening E schedule).tree.ExecutionPath) :
     Whir.accepts (algebraMap K E) schedule word claims path =
+      (whirQueriesKnown schedule word claims path &&
       decide ((whirTerminal schedule word claims path).1 *
-        (whirTerminal schedule word claims path).2.1 = (whirTerminal schedule word claims path).2.2) := by
+        (whirTerminal schedule word claims path).2.1 = (whirTerminal schedule word claims path).2.2)) := by
   induction schedule with
   | last lanes tail enc queries =>
       rw [Whir.accepts]
-      simp only [whirTerminal, readRounds_checks, Bool.true_and, queryClaims]
+      simp only [whirTerminal, whirQueriesKnown, readRounds_checks, Bool.true_and, Bool.and_true, queryClaims]
   | more lanes enc queries rest ih =>
       rw [Whir.accepts]
-      simpa only [whirTerminal, readRounds_checks, Bool.true_and] using ih _ _ _
+      simpa only [whirTerminal, whirQueriesKnown, readRounds_checks, Bool.true_and, Bool.and_assoc] using
+        congrArg (fun result => Whir.queriesKnown word _ && result) (ih _ _ _)
 
 /-- The actual parsed folds and boundary introductions, retaining every older weight at coefficient one. -/
 def whirWeightEvolution : {n : ℕ} → (schedule : Whir.Schedule K n) →
@@ -84,11 +103,11 @@ def whirWeightEvolution : {n : ℕ} → (schedule : Whir.Schedule K n) →
         (Whir.batch claims path.1).value path.2
       let after := round.2.2.2
       let residual : Whir.Claim E tail := ⟨Whir.restrict (Whir.batch claims path.1).weight round.2.1, round.1⟩
-      let final := Whir.batch (residual :: queryClaims enc after.2.1 (Whir.foldWord word round.2.1)) after.2.2.1
+      let final := Whir.batch (residual :: queryClaims enc after.2.1 (fun column => (Whir.foldMaskedWord word round.2.1 column).getD 0)) after.2.2.1
       let closing := Whir.readRounds .done tail final.value after.2.2.2
       let lam : E := after.2.2.1
       .glue (folds := lanes) (tail := tail) round.2.1 (fun u => lam *
-        (Whir.batch (queryClaims enc after.2.1 (Whir.foldWord word round.2.1)) after.2.2.1).weight u)
+        (Whir.batch (queryClaims enc after.2.1 (fun column => (Whir.foldMaskedWord word round.2.1 column).getD 0)) after.2.2.1).weight u)
         (.close closing.2.1)
   | _, .more lanes enc queries rest, word, claims, path =>
       let round := Whir.readRounds (Whir.transition E (.more lanes enc queries rest)) lanes
@@ -98,7 +117,7 @@ def whirWeightEvolution : {n : ℕ} → (schedule : Whir.Schedule K n) →
       .glue round.2.1 (boundaryWeight enc after.2.1 after.2.2.2.1 (whirLambda rest after.2.2.2.2))
         (whirWeightEvolution rest after.1
           (Whir.nextClaims enc (algebraMap K E) residual after.2.1 after.2.2.1 after.2.2.2.1
-            (Whir.foldWord word round.2.1)) after.2.2.2.2)
+            (fun column => (Whir.foldMaskedWord word round.2.1 column).getD 0)) after.2.2.2.2)
 
 /-- The ideal terminal weight is the nested restriction-and-glue computation. -/
 theorem whir_terminal_evolution {n : ℕ} (schedule : Whir.Schedule K n)
@@ -132,8 +151,9 @@ theorem whir_projection_acceptance {n : ℕ} (schedule : Whir.Schedule K n)
     let ideal := (whirProjection schedule (fun _ => id)).path path
     let trace := whirWeightEvolution schedule word claims ideal
     Whir.accepts (algebraMap K E) schedule word claims ideal =
+      (whirQueriesKnown schedule word claims ideal &&
       decide ((Whir.mle (Whir.batch claims (whirLambda schedule ideal)).weight trace.point + trace.introduced) *
-        (whirTerminal schedule word claims ideal).2.1 = (whirTerminal schedule word claims ideal).2.2) := by
+        (whirTerminal schedule word claims ideal).2.1 = (whirTerminal schedule word claims ideal).2.2)) := by
   dsimp only
   rw [whir_accepts_terminal, whir_terminal_weight]
 

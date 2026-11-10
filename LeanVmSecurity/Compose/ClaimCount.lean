@@ -20,8 +20,6 @@ namespace LeanVmSecurity.Compose
 open LeanVmSecurity.Field LeanVmSecurity.Semantics LeanVmSecurity.Arithmetization
 open LeanVmSecurity.Protocol
 
-noncomputable section
-
 /-- Five bus boundaries, all physical table columns, three public limbs, one GKR word, and the switched claim. -/
 def openingClaimBound : ℕ :=
   (((List.finRange 6).map fun table => tableValueWidth table).sum - 25) + 10
@@ -114,5 +112,4 @@ theorem outer_openingClaims_length_le {prog : Program} {layout : Layout} {M p : 
     (((outerReduction stack input).output path).claims stack input).length ≤ openingClaimBound :=
   openingClaims_length_of_canonical stack input _ _ _ _ (outer_table_canonical stack input path)
 
-end
 end LeanVmSecurity.Compose

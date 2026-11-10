@@ -70,21 +70,6 @@ theorem batchCached_eq {n : Nat} (claims : List (Whir.Claim E n)) (r : E) :
     batchCached claims r = Whir.batch claims r := by
   simp only [batchCached, Whir.batch, sparseSum_eq, List.map_map, Function.comp_def, sparseMul_eq]
 
-/-- Construct sampled consistency claims with one encoding image per query. -/
-def nextClaimsCached {tail queries : Nat} (enc : Whir.Encoding K tail) (ι : K →+* E)
-    (residual : Whir.Claim E tail) (z : Fin tail → E) (answer : E)
-    (xs : Fin queries → enc.Columns) (folded : enc.Columns → E) : List (Whir.Claim E tail) :=
-  residual :: ⟨Whir.eqWeight z, answer⟩ ::
-    List.ofFn (fun q => ⟨queryWeightCached enc ι (xs q), folded (xs q)⟩)
-
-/-- Shared sampled-query images preserve the ordered boundary claim list. -/
-theorem nextClaimsCached_eq {tail queries : Nat} (enc : Whir.Encoding K tail)
-    (ι : K →+* E) (residual : Whir.Claim E tail) (z : Fin tail → E) (answer : E)
-    (xs : Fin queries → enc.Columns) (folded : enc.Columns → E) :
-    nextClaimsCached enc ι residual z answer xs folded =
-      Whir.nextClaims enc ι residual z answer xs folded := by
-  simp only [nextClaimsCached, Whir.nextClaims, queryWeightCached_eq]
-
 /-- Verify the exact WHIR transcript with cached batches and prefix folds. -/
 def acceptsCached (ι : K →+* E) : {n : Nat} → (schedule : Whir.Schedule K n) →
     Whir.oracleMessage E schedule → List (Whir.Claim E n) →
@@ -97,10 +82,10 @@ def acceptsCached (ι : K →+* E) : {n : Nat} → (schedule : Whir.Schedule K n
       let finalTable := round.2.2.2.1
       let xs := round.2.2.2.2.1
       let finalClaims := residual :: List.ofFn (fun q : Fin queries =>
-        (⟨queryWeightCached enc ι (xs q), Whir.foldWord word round.2.1 (xs q)⟩ : Whir.Claim E tail))
+        (⟨queryWeightCached enc ι (xs q), (Whir.foldMaskedWord word round.2.1 (xs q)).getD 0⟩ : Whir.Claim E tail))
       let finalBatch := batchCached finalClaims round.2.2.2.2.2.1
       let closing := Whir.readRounds .done tail finalBatch.value round.2.2.2.2.2.2
-      round.2.2.1 && closing.2.2.1 &&
+      round.2.2.1 && Whir.queriesKnown word xs && closing.2.2.1 &&
         decide (mleCached finalBatch.weight closing.2.1 * mleCached finalTable closing.2.1 = closing.1)
   | _, .more lanes enc queries rest, word, claims, path =>
       let batched := batchCached claims path.1
@@ -108,9 +93,9 @@ def acceptsCached (ι : K →+* E) : {n : Nat} → (schedule : Whir.Schedule K n
         lanes batched.value path.2
       let residual := ⟨restrictCached batched.weight round.2.1, round.1⟩
       let after := round.2.2.2
-      let claims' := nextClaimsCached enc ι residual after.2.1 after.2.2.1 after.2.2.2.1
-        (Whir.foldWord word round.2.1)
-      round.2.2.1 && acceptsCached ι rest after.1 claims' after.2.2.2.2
+      let claims' := Whir.nextClaimsPrepared enc ι residual after.2.1 after.2.2.1 after.2.2.2.1
+        (fun x => (Whir.foldMaskedWord word round.2.1 x).getD 0)
+      round.2.2.1 && Whir.queriesKnown word after.2.2.2.1 && acceptsCached ι rest after.1 claims' after.2.2.2.2
 
 /-- Cached verification agrees with every original WHIR acceptance decision. -/
 theorem acceptsCached_eq (ι : K →+* E) {n : Nat} (schedule : Whir.Schedule K n)
@@ -123,6 +108,6 @@ theorem acceptsCached_eq (ι : K →+* E) {n : Nat} (schedule : Whir.Schedule K 
     simp only [batchCached_eq, restrictCached_eq, mleCached_eq, queryWeightCached_eq]
   | more lanes enc queries rest ih =>
     rw [acceptsCached, Whir.accepts]
-    simp only [batchCached_eq, restrictCached_eq, nextClaimsCached_eq, ih]
+    simp only [batchCached_eq, restrictCached_eq, ← Whir.nextClaims_code, ih]
 
 end LeanVmSecurity.Pcs

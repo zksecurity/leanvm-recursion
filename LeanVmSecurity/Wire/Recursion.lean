@@ -126,16 +126,17 @@ theorem knowledgeSoundness (setup : Setup) (guest : GuestInterface setup)
   intro c bad
   exact ⟨parsedAdversary_accepted setup parseFallback A c bad.1, bad.2⟩
 
-/-- Three tree assumptions charge one byte adversary and additive extraction without path sums. -/
+/-- Four tree assumptions charge one byte adversary and additive extraction without path sums. -/
 theorem knowledgeSoundness_of_assumptions (setup : Setup) (guest : GuestInterface setup)
     (correct : GuestCorrect guest) (X : Extractors)
     (fallback : NodeStatement setup × Proof setup) (parseFallback : Proof setup) {Coins : Type} [SampleableType Coins]
     (A : Coins → Statement setup × ProofBytes) (depth fanout : ℕ)
     (fanoutBound : ∀ s w, (argument setup guest).Relation s w →
       ((argument setup guest).children w).length ≤ fanout)
-    (ε_node ε_ci ε_batch : TreeAdversary setup Coins → ℝ≥0∞)
+    (ε_node ε_witness ε_query ε_batch : TreeAdversary setup Coins → ℝ≥0∞)
     (nodes : TreeNodeExtractable setup guest X fallback ε_node)
-    (ci : TreeCIRel setup guest X fallback ε_ci)
+    (ci : TreeWitnessCI setup guest X fallback ε_witness)
+    (query : TreeQueryRel setup guest X fallback ε_query)
     (batch : TreeBatchCI setup guest X fallback ε_batch) :
     Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[
       verifyRootBytes setup (A c).1 (A c).2 = true ∧
@@ -150,10 +151,10 @@ theorem knowledgeSoundness_of_assumptions (setup : Setup) (guest : GuestInterfac
               (rootAdversary setup (parsedAdversary setup parseFallback A)) c)))] ≤
     let B := treeAdversary setup guest X fallback
       (parsedAdversary setup parseFallback A) depth fanout
-    ε_node B + ε_ci B + ε_batch B := by
+    ε_node B + ε_witness B + ε_query B + ε_batch B := by
   refine (prEvent_mono ($ᵗ Coins : ProbComp Coins) _ _ ?_).trans
     (Recursion.knowledgeSoundness_of_assumptions setup guest correct X fallback
-      (parsedAdversary setup parseFallback A) depth fanout fanoutBound ε_node ε_ci ε_batch nodes ci batch)
+      (parsedAdversary setup parseFallback A) depth fanout fanoutBound ε_node ε_witness ε_query ε_batch nodes ci query batch)
   intro c bad
   exact ⟨parsedAdversary_accepted setup parseFallback A c bad.1, bad.2⟩
 
@@ -196,10 +197,10 @@ theorem knowledgeSoundness_per_path_of_assumptions (setup : Setup) (guest : Gues
     (fanoutBound : ∀ s w, (argument setup guest).Relation s w →
       ((argument setup guest).children w).length ≤ fanout)
     (ε : NodeAdversary Coins (List K) Commit.Digest → ℝ≥0∞)
-    (εr : (Coins → NodeStatement setup × Proof setup) → ℕ → ℝ≥0∞)
+    (εw εq : (Coins → NodeStatement setup × Proof setup) → ℕ → ℝ≥0∞)
     (εb : (Coins → Batch.Transcript setup) → ℝ≥0∞)
     (nodes : Compiled.KeccakNodeExtractable X ε)
-    (ci : LeanVmCIRel setup X εr) (batch : Batch.BatchCI setup εb) :
+    (ci : LeanVmWitnessCI setup X εw) (query : LeanVmQueryRel setup X εq) (batch : Batch.BatchCI setup εb) :
     Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[
       verifyRootBytes setup (A c).1 (A c).2 = true ∧
       ¬ (Generic.Deep (fullArgument setup guest) depth (rootAdversary setup (parsedAdversary setup parseFallback A) c).1
@@ -216,14 +217,15 @@ theorem knowledgeSoundness_per_path_of_assumptions (setup : Setup) (guest : Gues
         fallback (rootAdversary setup (parsedAdversary setup parseFallback A)) path
       (∑' position : Compiled.Indexed.PositionIndex (compiledFamily setup) (compiledAdversary setup Ap),
         ε (Compiled.Indexed.nodeAdversary (compiledFamily setup) (compiledAdversary setup Ap) X position.val.1 position.val.2)) +
-      ∑' rank : Compiled.Indexed.RankIndex (compiledFamily setup) (compiledAdversary setup Ap), εr Ap rank.val) +
+      (∑' rank : Compiled.Indexed.RankIndex (compiledFamily setup) (compiledAdversary setup Ap), εw Ap rank.val) +
+      ∑' rank : Compiled.Indexed.RankIndex (compiledFamily setup) (compiledAdversary setup Ap), εq Ap rank.val) +
     ∑ path ∈ Generic.paths fanout depth,
       εb (batchAdversary setup guest
         (Generic.derivedAdversary (argument setup guest) (extractorFamily setup X)
           fallback (rootAdversary setup (parsedAdversary setup parseFallback A)) path) X) := by
   refine (prEvent_mono ($ᵗ Coins : ProbComp Coins) _ _ ?_).trans
     (Recursion.knowledgeSoundness_per_path_of_assumptions setup guest correct X fallback
-      (parsedAdversary setup parseFallback A) depth fanout fanoutBound ε εr εb nodes ci batch)
+      (parsedAdversary setup parseFallback A) depth fanout fanoutBound ε εw εq εb nodes ci query batch)
   intro c bad
   exact ⟨parsedAdversary_accepted setup parseFallback A c bad.1, bad.2⟩
 

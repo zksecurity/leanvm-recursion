@@ -26,8 +26,8 @@ theorem fiveProduct_eq (a b : BF64.WordExt3) :
 @[csimp] theorem wordField_five : BF64.WordExt3.instField = fiveProductField :=
   (fieldWithProduct_eq _ _ _ _).symm
 
-/-- Native cubic word products use the certified five-point interpolation kernel. -/
-@[csimp] theorem wordProduct_five : BF64.WordExt3.mul = CompStark.Sumcheck.extMulFive := by
+/-- The native cubic product agrees with five-point interpolation. -/
+theorem wordProduct_five : BF64.WordExt3.mul = CompStark.Sumcheck.extMulFive := by
   funext a b
   exact (CompStark.Sumcheck.extMulFive_eq a b).symm
 

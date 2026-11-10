@@ -115,15 +115,28 @@ theorem normalizedValueFast_eq (i : Fin 64) (x : K) :
     div_eq_mul_inv, one_mul]
   exact mul_comm _ _
 
-/-- Build a query image before returning its generic lookup result to coordinate readers. -/
-@[noinline, nospecialize] def prepareQuery {A B C : Type}
-    (build : A → B) (read : B → C) (query : A) : C :=
-  read (build query)
+/-- Fixed subspace recurrence coefficients and inverse normalizers for the binary basis. -/
+def normalizedValueData : Vector (Array K × K) 64 :=
+  Vector.ofFn fun i =>
+    let constants := AdditiveNTT.subspacePolynomialConstantsArray
+      (β := basis) (ℓ := 0) (R_rate := 0) i
+    (constants, (AdditiveNTT.evalWAtCachedConstants constants (basis i))⁻¹)
+
+/-- Evaluate with the shared basis constants and inverse normalizer. -/
+def normalizedValueCached (i : Fin 64) (x : K) : K :=
+  let data := normalizedValueData[i.val]
+  AdditiveNTT.evalWAtCachedConstants data.1 x * data.2
+
+/-- Sharing fixed basis data preserves every normalized query factor. -/
+@[csimp] theorem normalizedValueFast_code : normalizedValueFast = normalizedValueCached := by
+  funext i x
+  simp only [normalizedValueFast, normalizedValueCached, normalizedValueData,
+    Vector.getElem_ofFn, div_eq_mul_inv]
 
 /-- Share the encoding's query image before embedding its coordinate values. -/
 @[macro_inline] def queryWeightCached {F S : Type} [Semiring F] [Semiring S] {n : Nat}
     (enc : Whir.Encoding F n) (ι : F →+* S) (query : enc.Columns) : Whir.Table S n :=
-  prepareQuery enc.weight (fun weight u => ι (weight u)) query
+  Whir.prepareQuery enc.weight (fun weight u => ι (weight u)) query
 
 /-- Preparing the query once preserves its exact embedded weight table. -/
 theorem queryWeightCached_eq {F S : Type} [Semiring F] [Semiring S] {n : Nat}
@@ -134,7 +147,7 @@ theorem queryWeightCached_eq {F S : Type} [Semiring F] [Semiring S] {n : Nat}
 def encodingFast (vars rate : Nat) (h : vars + rate ≤ 64) : Whir.Encoding K vars where
   rate := rate
   domain := domain h
-  weight := prepareQuery
+  weight := Whir.prepareQuery
     (fun x => Vector.ofFn fun i : Fin vars =>
       BF64.Word.ringEquiv.symm (normalizedValueFast ⟨i.val, by omega⟩ (domain h x)))
     (fun values u => BF64.Word.ringEquiv (∏ i : Fin vars, if u i then values[i] else 1))
@@ -145,7 +158,7 @@ def encodingFast (vars rate : Nat) (h : vars + rate ≤ 64) : Whir.Encoding K va
   unfold encoding encodingFast
   congr 1
   funext x u
-  simp only [prepareQuery, map_prod, Fin.getElem_fin, Vector.getElem_ofFn]
+  simp only [Whir.prepareQuery, map_prod, Fin.getElem_fin, Vector.getElem_ofFn]
   apply Finset.prod_congr rfl
   intro i _
   split_ifs <;> simp only [map_one, RingEquiv.apply_symm_apply, normalizedValueFast_eq]

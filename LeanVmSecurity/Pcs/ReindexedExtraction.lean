@@ -30,7 +30,7 @@ theorem candidateEntries_eq {n : Nat} (ι : K →+* E) (perm : Fin n ≃ Fin n)
 @[macro_inline] def initialExtractorReindexed {vars lanes : Nat} {enc : Whir.Encoding K vars}
     (decoder : Whir.ListDecoder (E := K) enc lanes) (ι : K →+* E)
     (perm : Fin (lanes+vars) ≃ Fin (lanes+vars))
-    (word : Whir.Word K lanes (2^(vars+enc.rate)))
+    (word : Whir.MaskedWord K lanes (2^(vars+enc.rate)))
     (claims : List (Whir.Claim E (lanes+vars))) : Whir.Table K (lanes+vars) :=
   firstChecked (decoder.decode word) (fun f =>
     entriesClaimsCheckParallel claims
@@ -39,7 +39,7 @@ theorem candidateEntries_eq {n : Nat} (ι : K →+* E) (perm : Fin n ≃ Fin n)
 theorem initialExtractorReindexed_eq {vars lanes : Nat} {enc : Whir.Encoding K vars}
     (decoder : Whir.ListDecoder (E := K) enc lanes) (ι : K →+* E)
     (perm : Fin (lanes+vars) ≃ Fin (lanes+vars))
-    (word : Whir.Word K lanes (2^(vars+enc.rate)))
+    (word : Whir.MaskedWord K lanes (2^(vars+enc.rate)))
     (claims : List (Whir.Claim E (lanes+vars))) :
     initialExtractorReindexed decoder ι perm word claims =
       Whir.initialExtractor decoder ι word (claims.map (Compose.permuteClaim perm)) := by

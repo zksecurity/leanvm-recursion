@@ -51,55 +51,90 @@ theorem targetAt_eq_derived {Coins : Type}
 termination_by v.rank
 decreasing_by exact Position.parent_rank_lt h inj _ _ _ hp
 
-/-- One exact leaf obtained from its target-only same-coins ancestor traversal. -/
+/-- One hash-consistent leaf mask from the same-coins target-only ancestor traversal. -/
 def targetLeaf {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : Nat}
     (params : Compose.Parameters prog input M p) {Coins : Type} (A : Coins → Proof params)
     (predict : Commit.Digest → Op (List K) Commit.Digest)
     (slot : Fin (treeShapes params.schedule params.initialRowWords).length) (c : Coins)
-    (index : Nat) : List K :=
+    (index : Nat) : Option (List K) :=
   let shape := (treeShapes params.schedule params.initialRowWords)[slot]
-  opPayload [] (predict (targetAt predict [(merkleAdversary params A slot c).1]
-    0 (fun _ => false) ⟨shape.1, index, .leaf⟩))
+  let cap := [(merkleAdversary params A slot c).1]
+  let ops := fun v => predict (targetAt predict cap 0 (fun _ => false) v)
+  if index < 2 ^ shape.1 then
+    if checkPositionPath Commit.hashLeaf Commit.compress [] shape.1 0 (fun _ => false)
+        cap ops ⟨shape.1, index, .leaf⟩ then
+      some (opPayload [] (ops ⟨shape.1, index, .leaf⟩))
+    else none
+  else none
 
-/-- Materialized leaf data for one occurrence, independent of subsequent coordinate lookups. -/
+/-- Materialized masked leaf data for one occurrence. -/
 def targetImage {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : Nat}
     (params : Compose.Parameters prog input M p) {Coins : Type} (A : Coins → Proof params)
     (predict : Commit.Digest → Op (List K) Commit.Digest)
-    (slot : Fin (treeShapes params.schedule params.initialRowWords).length) (c : Coins) : Array (List K) :=
+    (slot : Fin (treeShapes params.schedule params.initialRowWords).length) (c : Coins) :
+    Array (Option (List K)) :=
   Array.ofFn fun i : Fin (2 ^ (treeShapes params.schedule params.initialRowWords)[slot].1) =>
     targetLeaf params A predict slot c i.val
 
-/-- Materialize leaves after resolving the commitment shape and root once. -/
+/-- Materialize masks after resolving the commitment shape and root once. -/
 @[noinline, nospecialize] def targetImagePrepared {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : Nat}
     (params : Compose.Parameters prog input M p) {Coins : Type} (A : Coins → Proof params)
     (predict : Commit.Digest → Op (List K) Commit.Digest)
-    (slot : Fin (treeShapes params.schedule params.initialRowWords).length) (c : Coins) : Array (List K) :=
+    (slot : Fin (treeShapes params.schedule params.initialRowWords).length) (c : Coins) :
+    Array (Option (List K)) :=
   let shape := (treeShapes params.schedule params.initialRowWords)[slot]
   let cap := [(merkleAdversary params A slot c).1]
+  let ops := fun v => predict (targetAt predict cap 0 (fun _ => false) v)
   Array.ofFn fun i : Fin (2 ^ shape.1) =>
-    opPayload [] (predict (targetAt predict cap 0 (fun _ => false) ⟨shape.1, i.val, .leaf⟩))
+    if i.val < 2 ^ shape.1 then
+      if checkPositionPath Commit.hashLeaf Commit.compress [] shape.1 0 (fun _ => false)
+          cap ops ⟨shape.1, i.val, .leaf⟩ then
+        some (opPayload [] (ops ⟨shape.1, i.val, .leaf⟩))
+      else none
+    else none
 
-/-- Sharing the public shape and root preserves the original exact leaf image. -/
+/-- Sharing the public shape and root preserves the exact leaf mask. -/
 @[csimp] theorem targetImage_code : @targetImage = @targetImagePrepared := by
   rfl
 
-/-- Read a materialized image while preserving exact out-of-range traversal. -/
-@[macro_inline] def targetRead {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : Nat}
-    (params : Compose.Parameters prog input M p) {Coins : Type} (A : Coins → Proof params)
-    (predict : Commit.Digest → Op (List K) Commit.Digest)
-    (slot : Fin (treeShapes params.schedule params.initialRowWords).length) (c : Coins)
-    (image : Array (List K)) (index : Nat) : List K :=
-  if bound : index < image.size then image[index] else targetLeaf params A predict slot c index
+/-- Read a materialized mask, hiding positions outside the image. -/
+@[macro_inline] def targetRead (image : Array (Option (List K))) (index : Nat) : Option (List K) :=
+  image[index]?.getD none
 
-/-- Share the full extracted image for a target-only node extractor. -/
+/-- Share the extracted leaf mask for a target-only node extractor. -/
 @[macro_inline] def targetLeaves {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : Nat}
     (params : Compose.Parameters prog input M p) {Coins : Type} (A : Coins → Proof params)
     (predict : Commit.Digest → Op (List K) Commit.Digest)
-    (slot : Fin (treeShapes params.schedule params.initialRowWords).length) (c : Coins) : Nat → List K :=
-  let image := targetImage params A predict slot c
-  targetRead params A predict slot c image
+    (slot : Fin (treeShapes params.schedule params.initialRowWords).length) (c : Coins) :
+    Nat → Option (List K) :=
+  targetRead (targetImage params A predict slot c)
 
-/-- Sharing and omission of unused opening computations preserve every extracted leaf. -/
+/-- Target-only prediction computes every operation used by the VCVio path checker. -/
+theorem targetOperation_eq {Coins : Type}
+    (predict : Commit.Digest → Op (List K) Commit.Digest) (height h : Nat) (inj : Nat → Bool)
+    (A : MerkleAdversary Coins (List K) Commit.Digest) (v : MixedMerkleTree.Knowledge.Position) (c : Coins) :
+    predict (targetAt predict (A c).1 h inj v) =
+      extractedOp Commit.hashLeaf Commit.compress [] height h inj A (targetMap predict) v c := by
+  rw [targetAt_eq_derived predict height h inj A v c]
+  rfl
+
+/-- Target-only mask extraction agrees exactly with VCVio, including failed path checks. -/
+theorem targetLeaf_eq {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : Nat}
+    (params : Compose.Parameters prog input M p) {Coins : Type} (A : Coins → Proof params)
+    (predict : Commit.Digest → Op (List K) Commit.Digest)
+    (slot : Fin (treeShapes params.schedule params.initialRowWords).length) (c : Coins) :
+    targetLeaf params A predict slot c =
+      Commit.maskedLeaves (treeShapes params.schedule params.initialRowWords)[slot].1
+        (treeShapes params.schedule params.initialRowWords)[slot].2.1
+        (treeShapes params.schedule params.initialRowWords)[slot].2.2
+        (merkleAdversary params A slot) (targetMap predict) c := by
+  funext i
+  unfold targetLeaf Commit.maskedLeaves
+  simp only [extractedMask, extractedLeaves, pathConsistent, positionConsistent]
+  simp only [← targetOperation_eq predict, Commit.mixedAdversary]
+  split_ifs <;> rfl
+
+/-- Materialized target masks preserve every VCVio-revealed and hidden leaf. -/
 theorem targetLeaves_eq {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : Nat}
     (params : Compose.Parameters prog input M p) {Coins : Type} (A : Coins → Proof params)
     (predict : Commit.Digest → Op (List K) Commit.Digest)
@@ -107,22 +142,19 @@ theorem targetLeaves_eq {prog : Semantics.Program} {input : Semantics.PublicInpu
     targetLeaves params A predict slot c = merkleLeaves params A (targetMap predict) slot c := by
   rw [merkleLeaves_eq]
   funext i
-  simp only [targetLeaves, targetRead, targetImage, Array.size_ofFn]
-  split_ifs <;> try simp only [Array.getElem_ofFn]
-  all_goals
-    unfold targetLeaf
-    let shape := (treeShapes params.schedule params.initialRowWords)[slot]
-    exact congrArg (fun digest => opPayload [] (predict digest))
-      (targetAt_eq_derived predict shape.1 0 (fun _ => false)
-        (Commit.mixedAdversary shape.1 shape.2.1 shape.2.2 (merkleAdversary params A slot))
-        ⟨shape.1, i, .leaf⟩ c)
+  simp only [targetLeaves, targetRead, targetImage, Array.getElem?_ofFn]
+  split_ifs with bound
+  · simp only [Option.getD_some]
+    rw [targetLeaf_eq]
+    simp only [Commit.maskedLeaves, dite_eq_left bound]
+  · simp only [Option.getD_none]
 
 /-- Reading the materialized target image preserves the full original leaf function. -/
 theorem targetRead_image_eq {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : Nat}
     (params : Compose.Parameters prog input M p) {Coins : Type} (A : Coins → Proof params)
     (predict : Commit.Digest → Op (List K) Commit.Digest)
     (slot : Fin (treeShapes params.schedule params.initialRowWords).length) (c : Coins) :
-    targetRead params A predict slot c (targetImage params A predict slot c) =
+    targetRead (targetImage params A predict slot c) =
       merkleLeaves params A (targetMap predict) slot c :=
   targetLeaves_eq params A predict slot c
 
@@ -135,7 +167,7 @@ theorem targetRead_image_eq {prog : Semantics.Program} {input : Semantics.Public
     targetImage params A predict slot c
   (presentation params).messages (A c).2.1 (fun index =>
     if bound : index < (treeShapes params.schedule params.initialRowWords).length then
-      targetRead params A predict ⟨index, bound⟩ c images[index] else fun _ => []) 0
+      targetRead images[index] else fun _ => none) 0
 
 /-- Target-only messages are precisely the original VCVio message extraction. -/
 theorem targetMessages_eq {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : Nat}

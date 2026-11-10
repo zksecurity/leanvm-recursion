@@ -5,6 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import LeanVmSecurity.Instance.Semantics
+public import LeanVmSecurity.Instance.Ring
 
 /-! Shared physical reads and materialized Keccak rounds for execution recovery. -/
 
@@ -216,12 +217,14 @@ theorem logicalRowsShared_eq (prog : Program) (layout : Layout)
 def interpretShared (prog : Program) (layout : Layout)
     (q : Whir.Table K (stackVars prog layout)) : Stack prog :=
   let tables := Vector.ofFn (logicalRowsShared prog layout q)
+  let memoryFinal := cellReader prog layout q .memoryFinalize
+  let bytecodeFinal := cellReader prog layout q .bytecodeFinalize
   { execution := {
       data := proverData prog layout q
       rows op := (tables[(opcodeTable op).val]).take (layout.executed (opcodeTable op))
-      memoryFinalize i := readCell prog layout q .memoryFinalize
+      memoryFinalize i := memoryFinal.read
         ⟨i.val % 2 ^ layout.memoryLog, Nat.mod_lt _ (Nat.two_pow_pos _)⟩
-      bytecodeFinalize i := readCell prog layout q .bytecodeFinalize i }
+      bytecodeFinalize i := bytecodeFinal.read i }
     padding table := (tables[table.val]).drop (layout.executed table) }
 
 /-- The shared interpreter returns exactly the stack named by the semantic certificate. -/
@@ -231,7 +234,47 @@ theorem interpretShared_eq (prog : Program) (layout : Layout)
   have reads (piece : Piece) : readCell prog layout q piece =
       (fun i => (readPiece prog layout q piece)[i.val]) :=
     funext fun i => readCell_eq prog layout q piece i
-  simp only [interpretShared, reads, Vector.getElem_ofFn, logicalRowsShared_eq, Fin.eta,
+  simp only [interpretShared, cellReader_eq, reads, Vector.getElem_ofFn, logicalRowsShared_eq, Fin.eta,
     interpret]
+
+/-- Read one packed Keccak word directly from its aligned physical coordinate. -/
+def packedCell (prog : Program) (layout : Layout)
+    (q : Whir.Table K (stackVars prog layout)) (u : Whir.Cube (packs layout + 10)) : K :=
+  let index := (Pcs.cubeEquiv (packs layout + 10)).symm u
+  readCell prog layout q .keccak ⟨index.val, by simpa only [packed_height] using index.isLt⟩
+
+/-- A direct packed read equals the corresponding complete specification-vector entry. -/
+theorem packedCell_eq (prog : Program) (layout : Layout)
+    (q : Whir.Table K (stackVars prog layout)) (u : Whir.Cube (packs layout + 10)) :
+    packedCell prog layout q u = vectorTable (packedWords prog layout q) u := by
+  simp only [packedCell, readCell_eq, vectorTable, packedWords, Vector.getElem_cast]
+
+/-- Ring switching reads each bit from one physical cell without rebuilding its packed vector. -/
+def ringDirect (prog : Program) (layout : Layout) :
+    RingSwitch.Layout (packs layout + 10) (stackVars prog layout) where
+  packed q := packedCell prog layout q
+  slices q bit u := ZMod.castHom (dvd_refl 2) E (wordBits (packedCell prog layout q u) bit)
+  lift := packedLift prog layout
+  boolean q bit u := by
+    simp only [packedCell_eq]
+    exact (ring prog layout).boolean q bit u
+  packing q u := by
+    simp only [packedCell_eq]
+    exact (ring prog layout).packing q u
+  read q point := by
+    simp only [packedCell_eq]
+    exact (ring prog layout).read q point
+
+/-- Direct physical reads preserve the entire certified ring-switching layout. -/
+theorem ringDirect_eq (prog : Program) (layout : Layout) : ringDirect prog layout = ring prog layout := by
+  have cells : packedCell prog layout = fun q => vectorTable (packedWords prog layout q) := by
+    funext q u
+    exact packedCell_eq prog layout q u
+  simp only [ringDirect, cells, ring]
+
+/-- The native ring layout uses the kernel-equal direct physical cell reader. -/
+@[csimp] theorem ring_code : @ring = @ringDirect := by
+  funext prog layout
+  exact (ringDirect_eq prog layout).symm
 
 end LeanVmSecurity.Instance

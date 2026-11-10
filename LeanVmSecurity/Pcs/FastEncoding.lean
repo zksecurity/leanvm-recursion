@@ -68,4 +68,20 @@ theorem interleaveFast_correct [Fintype S] [DecidableEq S] [Algebra (ZMod 2) S]
   simp only [interleaveFast, Vector.getElem_ofFn, encodeArray_correct,
     ← cubeEquiv_apply, Fin.eta, Equiv.apply_symm_apply, Whir.Encoding.interleave]
 
+/-- Encode all candidate lanes through their executable scalar-field carrier. -/
+def scalarEncodingRows {T : Type} [Field T] (e : S ≃+* T) (phi : K →+* S)
+    (vars rate lanes : Nat) (h : vars + rate < 64) (f : Whir.Table S (lanes + vars)) :
+    Vector (Array S) (2 ^ lanes) :=
+  Vector.ofFn fun row : Fin (2 ^ lanes) =>
+    encodeArrayMapped e phi vars rate h (fun u => f (Fin.addCases (mask lanes row) u))
+
+/-- Scalar carrier row images preserve every mathematical encoded column. -/
+theorem scalarEncodingRows_correct [Fintype S] [DecidableEq S] [Algebra (ZMod 2) S]
+    {T : Type} [Field T] (e : S ≃+* T) (phi : K →+* S) (vars rate lanes : Nat)
+    (h : vars + rate < 64) (f : Whir.Table S (lanes + vars))
+    (row : Fin (2 ^ lanes)) (x : Fin (2 ^ (vars + rate))) :
+    ((scalarEncodingRows e phi vars rate lanes h f)[row.val]).getD x.val 0 =
+      (encoding vars rate h.le).encode phi (fun u => f (Fin.addCases (mask lanes row) u)) x := by
+  simp only [scalarEncodingRows, Vector.getElem_ofFn, encodeArrayMapped_correct]
+
 end LeanVmSecurity.Pcs

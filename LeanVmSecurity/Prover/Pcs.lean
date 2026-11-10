@@ -32,10 +32,10 @@ theorem prove_accepts {n : Nat} (schedule : Whir.Schedule K n) (table : Whir.Tab
     (claims : List (Whir.Claim E n)) (coins : CompStark.Pcs.WhirCoins K E schedule)
     (holds : ∀ claim ∈ claims, claim.Holds (fun u => ofK (table u))) :
     Whir.accepts (algebraMap K E) schedule
-      (fun x u => ofK ((prove schedule table claims coins).initial x u)) claims
+      (Whir.mapMasked ofK (prove schedule table claims coins).initial) claims
       (prove schedule table claims coins).transcript = true := by
   change Whir.accepts (algebraMap K E) schedule
-    (fun x u => (algebraMap K E) (CompStark.Pcs.encodeLevel (RingHom.id K) schedule table x u))
+    (Whir.mapMasked (algebraMap K E) (CompStark.Pcs.encodeLevel (RingHom.id K) schedule table))
     claims (CompStark.Pcs.honestWhir (algebraMap K E) schedule (fun u => ofK (table u)) claims coins) = true
   rw [CompStark.Pcs.encodeLevel_map]
   exact CompStark.Pcs.honestWhir_accepts _ _ _ _ _ holds
@@ -54,7 +54,7 @@ theorem proveRing_accepts {n lo hi : Nat} (layout : Protocol.RingSwitch.Layout n
     (coins : CompStark.Pcs.WhirCoins K E schedule)
     (holds : ∀ claim ∈ points, claim.Holds (fun u => ofK (table u))) :
     Whir.accepts (algebraMap K E) schedule
-      (fun x u => ofK ((proveRing layout schedule table point maps points coins).initial x u))
+      (Whir.mapMasked ofK (proveRing layout schedule table point maps points coins).initial)
       (RingSwitch.opening layout (RingSwitch.prepare layout table point) maps :: points)
       (proveRing layout schedule table point maps points coins).transcript = true := by
   apply prove_accepts
@@ -90,7 +90,7 @@ theorem proveWire_accepts {n : Nat} (schedule : Whir.Schedule K n) (table : Whir
     (claims : List (Whir.Claim E n)) (coins : CompStark.Pcs.WhirCoins K E schedule)
     (holds : ∀ claim ∈ claims, claim.Holds (fun u => ofK (table u))) :
     Whir.accepts (algebraMap K E) schedule
-      (fun x u => ofK ((proveWire schedule table claims coins).initial x u)) claims
+      (Whir.mapMasked ofK (proveWire schedule table claims coins).initial) claims
       ((Compiled.whirProjection schedule (fun _ => id)).path
         (proveWire schedule table claims coins).transcript) = true := by
   rw [proveWire_projects]

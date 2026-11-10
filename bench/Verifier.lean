@@ -145,7 +145,7 @@ def profileWhir : {n : Nat} → (schedule : Pcs.EvaluatedSchedule n) →
     let residual : Pcs.EvaluatedClaim tail := ⟨batched.weight.restrict round.2.1, round.1⟩
     let xs := round.2.2.2.2.1
     let values ← m.phase "whir-fold" fun _ =>
-      let folded := Pcs.foldWordEvaluated word round.2.1
+      let folded := Pcs.foldWordEvaluated (Whir.zeroFill word) round.2.1
       Vector.ofFn fun q : Fin queries => folded (xs q)
     let weights ← m.phase "whir-query" fun _ => Vector.ofFn fun q : Fin queries => enc.query (xs q)
     let finalClaims := residual :: List.ofFn (fun q : Fin queries =>
@@ -156,7 +156,7 @@ def profileWhir : {n : Nat} → (schedule : Pcs.EvaluatedSchedule n) →
     let weight ← m.phase "whir-weight" fun _ => BF64.WordExt3.toField
       (finalBatch.weight.evaluatePoint closing.2.1)
     let value ← m.phase "whir-plaintext" fun _ => Pcs.mleCached round.2.2.2.1 closing.2.1
-    return round.2.2.1 && closing.2.2.1 && decide (Pcs.sparseMul weight value = closing.1)
+    return round.2.2.1 && Whir.queriesKnown word xs && closing.2.2.1 && decide (Pcs.sparseMul weight value = closing.1)
   | _, .more lanes enc queries rest, word, claims, path, m => do
     let batched ← m.phase "whir-batch" fun _ => Pcs.batchEvaluated claims path.1
     let round ← m.phase "whir-rounds" fun _ =>
@@ -164,14 +164,14 @@ def profileWhir : {n : Nat} → (schedule : Pcs.EvaluatedSchedule n) →
     let after := round.2.2.2
     let residual := (⟨batched.weight.restrict round.2.1, round.1⟩ : Pcs.EvaluatedClaim _)
     let values ← m.phase "whir-fold" fun _ =>
-      let folded := Pcs.foldWordEvaluated word round.2.1
+      let folded := Pcs.foldWordEvaluated (Whir.zeroFill word) round.2.1
       Vector.ofFn fun q : Fin queries => folded (after.2.2.2.1 q)
     let weights ← m.phase "whir-query" fun _ =>
       Vector.ofFn fun q : Fin queries => enc.query (after.2.2.2.1 q)
     let claims' := residual :: (⟨.eq after.2.1, after.2.2.1⟩ : Pcs.EvaluatedClaim _) ::
       List.ofFn (fun q : Fin queries => (⟨weights[q], values[q]⟩ : Pcs.EvaluatedClaim _))
     let accepted ← profileWhir rest after.1 claims' after.2.2.2.2 m
-    return round.2.2.1 && accepted
+    return round.2.2.1 && Whir.queriesKnown word after.2.2.2.1 && accepted
 
 /-- Partition the initial base-word WHIR fold and its extension-word continuation. -/
 def profileBaseWhir : {n : Nat} → (schedule : Pcs.EvaluatedSchedule n) →
@@ -184,7 +184,7 @@ def profileBaseWhir : {n : Nat} → (schedule : Pcs.EvaluatedSchedule n) →
     let residual : Pcs.EvaluatedClaim tail := ⟨batched.weight.restrict round.2.1, round.1⟩
     let xs := round.2.2.2.2.1
     let values ← m.phase "whir-fold" fun _ =>
-      let folded := Pcs.foldBaseWordEvaluated word round.2.1
+      let folded := Pcs.foldBaseWordEvaluated (Whir.zeroFill word) round.2.1
       Vector.ofFn fun q : Fin queries => folded (xs q)
     let weights ← m.phase "whir-query" fun _ => Vector.ofFn fun q : Fin queries => enc.query (xs q)
     let finalClaims := residual :: List.ofFn (fun q : Fin queries =>
@@ -195,7 +195,7 @@ def profileBaseWhir : {n : Nat} → (schedule : Pcs.EvaluatedSchedule n) →
     let weight ← m.phase "whir-weight" fun _ => BF64.WordExt3.toField
       (finalBatch.weight.evaluatePoint closing.2.1)
     let value ← m.phase "whir-plaintext" fun _ => Pcs.mleCached round.2.2.2.1 closing.2.1
-    return round.2.2.1 && closing.2.2.1 && decide (Pcs.sparseMul weight value = closing.1)
+    return round.2.2.1 && Whir.queriesKnown word xs && closing.2.2.1 && decide (Pcs.sparseMul weight value = closing.1)
   | _, .more lanes enc queries rest, word, claims, path, m => do
     let batched ← m.phase "whir-batch" fun _ => Pcs.batchEvaluated claims path.1
     let round ← m.phase "whir-rounds" fun _ =>
@@ -203,14 +203,14 @@ def profileBaseWhir : {n : Nat} → (schedule : Pcs.EvaluatedSchedule n) →
     let after := round.2.2.2
     let residual := (⟨batched.weight.restrict round.2.1, round.1⟩ : Pcs.EvaluatedClaim _)
     let values ← m.phase "whir-fold" fun _ =>
-      let folded := Pcs.foldBaseWordEvaluated word round.2.1
+      let folded := Pcs.foldBaseWordEvaluated (Whir.zeroFill word) round.2.1
       Vector.ofFn fun q : Fin queries => folded (after.2.2.2.1 q)
     let weights ← m.phase "whir-query" fun _ =>
       Vector.ofFn fun q : Fin queries => enc.query (after.2.2.2.1 q)
     let claims' := residual :: (⟨.eq after.2.1, after.2.2.1⟩ : Pcs.EvaluatedClaim _) ::
       List.ofFn (fun q : Fin queries => (⟨weights[q], values[q]⟩ : Pcs.EvaluatedClaim _))
     let accepted ← profileWhir rest after.1 claims' after.2.2.2.2 m
-    return round.2.2.1 && accepted
+    return round.2.2.1 && Whir.queriesKnown word after.2.2.2.1 && accepted
 
 /-- Prepare one exact opened transcript before measuring the WHIR subphases. -/
 def profileWhirSetup {prog : Semantics.Program} {M p : Nat}
