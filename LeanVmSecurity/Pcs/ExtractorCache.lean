@@ -311,7 +311,7 @@ def boundaryExtractorCached {tail : ℕ} (lanes queries : ℕ) (enc : Encoding K
         ⟨separatedState, id, fun xs =>
           let residual : Claim E tail :=
             ⟨castTable (Nat.zero_add tail) claim.weight, claim.value⟩
-          let claims := nextClaimsCached enc ι residual z answer xs (fun x => zeroFill word x Fin.elim0)
+          let claims := Whir.nextClaimsPrepared enc ι residual z answer xs (fun x => zeroFill word x Fin.elim0)
           ⟨relationLevelState rest nextNearby nextWord claims (active && queriesKnown word xs),
             boundaryLiftChecked oldList
               (castTable (Nat.zero_add tail)) claim.Holds (claimCheck claim) (claimCheck_eq claim) newList z,

@@ -26,7 +26,7 @@ The ring-switching endpoint is `Protocol.RingSwitch.outputClaim`, an E-valued `W
 
 `Whir.prepareQuery` uses a generic result to keep normalized query-factor construction before coordinate lookup in the compiled encoding. `Encoding.queryWeights_code` retains prepared functions and their source columns as data, and `encoding_code` proves that shared evaluation preserves every weight.
 
-`queryWeightCached_eq` and `nextClaimsCached_eq` preserve embedded query weights and ordered boundary claim lists. Extraction and verification store each prepared table when constructing its claim, sharing it across weighted sums and prefix folds.
+`queryWeightCached_eq` and `Whir.nextClaims_code` preserve embedded query weights and ordered boundary claim lists. Extraction and verification store each prepared table when constructing its claim, sharing it across weighted sums and prefix folds.
 
 `candidateColumns` materializes the certified scalar-context row encodings into indexed columns. `gsListDecoder_correct` certifies these columns through ArkLib’s `ListDecoder.Correct.encodeColumns_eq` contract. The MCA checker reuses each candidate’s materialized encoding and tests agreement pointwise, so checking one column does not rebuild the entire agreement set.
 
