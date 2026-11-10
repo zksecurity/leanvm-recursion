@@ -385,7 +385,7 @@ The candidate encoder batches base-field lanes in one packed additive transform 
 
 `Compiled.preparedWitnessChecks` traverses the actual extracted path once and retains the decoded candidate lists in per-rank checker closures. `preparedWitnessChecks_wins` proves each closure equal to `StandardBcs.witnessCheck` on the identical key, masked messages, authentication and challenge table. Candidate unions retain each candidate annotation once and advance their prefixes together. The SET sweep executes these complete certified checkers and records authentication, prefix consistency, Bad, the game result and full-mask diagnostics at every rank.
 
-`Whir.TableCache.ofTable` constructs Boolean coordinates with `Cube.prepend`, which matches the natural index directly. `Cube.prepend_eq_cons` identifies it with `Fin.cons`; direct indexing avoids evaluating discarded predecessor coordinates through `Fin.induction` while materializing shared claim tables.
+`Whir.TableCache.ofTable` constructs Boolean coordinates with `Cube.prepend`, which matches the natural index directly. `Cube.prepend_eq_cons` identifies it with `Fin.cons`; direct indexing avoids evaluating discarded predecessor coordinates through `Fin.induction` while materializing shared claim tables. `Encoding.queryWeights_code` retains a vector of prepared query weights, including their source columns, before their Boolean coordinates are evaluated.
 
 Annotation transports and projection and normalization maps carry their extractor indices in `Erased`. Runtime continuation traversal advances the annotation alone; the indexed extractors appear only in the kernel-checked escape containment.
 

@@ -358,7 +358,8 @@ theorem foldExtractorCached_eq : @foldExtractorCached = @Whir.foldExtractor K E 
 /-- Cached final preimage checks preserve the original last-level extractor. -/
 theorem lastExtractorCached_eq : @lastExtractorCached = @Whir.lastExtractor K E _ _ _ := by
   funext tail lanes queries enc ι nearby decoder word claim active
-  simp only [lastExtractorCached, Whir.lastExtractor, checkedLift_eq, queryWeightCached_eq]
+  simp only [lastExtractorCached, Whir.lastExtractor, Whir.Encoding.queryWeights,
+    checkedLift_eq, queryWeightCached_eq]
 
 /-- Cached boundary checks preserve old-list, collision and zero-default behavior. -/
 theorem boundaryExtractorCached_eq :

@@ -24,7 +24,7 @@ The ring-switching endpoint is `Protocol.RingSwitch.outputClaim`, an E-valued `W
 
 `imageInnerProduct_ofFn` and `imageClaimsCheck_ofFn` certify numeric table images shared across retained claims. The initial selector stores each decoded K table together with its E-valued numeric image, and the extraction driver shares the recovered image when checking every retained opening claim.
 
-`Pcs.prepareQuery` uses a generic result to keep normalized query-factor construction before coordinate lookup in the compiled encoding. `encoding_code` proves that this shared evaluation preserves every weight.
+`Whir.prepareQuery` uses a generic result to keep normalized query-factor construction before coordinate lookup in the compiled encoding. `Encoding.queryWeights_code` retains prepared functions and their source columns as data, and `encoding_code` proves that shared evaluation preserves every weight.
 
 `queryWeightCached_eq` and `nextClaimsCached_eq` preserve embedded query weights and ordered boundary claim lists. Extraction and verification store each prepared table when constructing its claim, sharing it across weighted sums and prefix folds.
 
