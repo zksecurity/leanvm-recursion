@@ -66,16 +66,29 @@ def executionPath {prog : Semantics.Program} {M p : ℕ}
     (setup : SetupData prog M p) (bytecode : ByteArray) (input : Semantics.PublicInput) (proof : ProofBody setup) :=
   WireObserver.execute _ setup.presentation.observer (initialState bytecode input) proof.messages
 
-/-- Attach exactly the WHIR query positions sampled by the reconstructed path. -/
-def compiled {prog : Semantics.Program} {M p : ℕ}
+/-- Attach exactly the WHIR query positions sampled by the reconstructed path, keeping the
+deployed short initial rows. -/
+def deployed {prog : Semantics.Program} {M p : ℕ}
     (setup : SetupData prog M p) (bytecode : ByteArray) (input : Semantics.PublicInput) (proof : ProofBody setup) :
     StandardBcs.FSProof PUnit Commit.Digest Openings (fun _ => setup.presentation.coin) :=
   let path := executionPath setup bytecode input proof
   let parts := Compose.splitPath (Compose.outerProtocol prog setup.layout p) (Whir.opening E setup.schedule) (setup.presentation.openedPath path []).2
   let queries := whirQueries setup.schedule parts.2
   ⟨PUnit.unit, path, proof.merkle.val.zipIdx.map
-    (fun (batch, index) => (⟨queries[index]?.getD [], (if index = 0 then batch.pruned.fullWidth setup.initialRowWords (2 ^ setup.schedule.lanes)
-        else batch.pruned)⟩ : OpeningBatch))⟩
+    (fun (batch, index) => (⟨queries[index]?.getD [], batch.pruned⟩ : OpeningBatch))⟩
+
+/-- Restore the initial commitment's rows to full width; later commitments are unchanged. -/
+def fullWidthOpenings (rowWords leafWords : ℕ) : Openings → Openings
+  | [] => []
+  | batch :: rest => ⟨batch.queries, batch.batch.fullWidth rowWords leafWords⟩ :: rest
+
+/-- The typed compiled proof: the deployed openings with full-width initial rows. -/
+def compiled {prog : Semantics.Program} {M p : ℕ}
+    (setup : SetupData prog M p) (bytecode : ByteArray) (input : Semantics.PublicInput) (proof : ProofBody setup) :
+    StandardBcs.FSProof PUnit Commit.Digest Openings (fun _ => setup.presentation.coin) :=
+  let transport := deployed setup bytecode input proof
+  ⟨PUnit.unit, transport.2.1,
+    fullWidthOpenings setup.initialRowWords (2 ^ setup.schedule.lanes) transport.2.2⟩
 
 end
 end LeanVmSecurity.Wire

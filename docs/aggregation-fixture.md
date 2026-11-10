@@ -97,7 +97,7 @@ The 2026-11-08 run on server `main` exited successfully under the 12 GiB scope. 
 | Recursive phase | Milliseconds |
 | --- | ---: |
 | honest X (all three Lean-retained trees) | 149,677 |
-| native root adversary | 10,128 |
+| native root node | 10,128 |
 | root native checks and fast verifier | 22,106 |
 | Application.extract depth 1 | 6,938,601 |
 | extracted tree and closed frontier | 697,564 |

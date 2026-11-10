@@ -510,7 +510,7 @@ The outer diagnostics materialize each bus remainder once before the table phase
 
 ## Combined transcript replay and grinding
 
-The kernel-certified `replayChecked` reconstructs verifier challenges and validates every announcement and tagged nonce in one duplex traversal. `replayChecked_path` proves exact observer-path equality; `replayChecked_valid` proves the exact grinding decision on that path. `compiledChecked_proof` and `compiledChecked_valid` transfer both facts to the compiled proof and sampled WHIR queries. `checkFast_eq` preserves every original byte-verifier decision. The diagnostic `replay-and-grinding` phase measures the shared traversal once.
+The kernel-certified `replayChecked` reconstructs verifier challenges and validates every announcement and tagged nonce in one duplex traversal. `replayChecked_path` proves exact observer-path equality; `replayChecked_valid` proves the exact grinding decision on that path. `deployedChecked_proof` and `deployedChecked_valid` transfer both facts to the deployed proof and sampled WHIR queries. `checkFast_eq` preserves every original byte-verifier decision. The diagnostic `replay-and-grinding` phase measures the shared traversal once.
 
 | Fixture / decision | Lean instructions | Rust instructions | Ratio | Lean ms | Rust ms |
 | --- | ---: | ---: | ---: | ---: | ---: |
