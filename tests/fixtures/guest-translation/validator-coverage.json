@@ -1,7 +1,7 @@
 {
   "revision": "9d8bce818aa7c7e18e67026e522a9b1539d0a57d",
-  "validated_ranges": 119,
-  "unsupported_ranges": 873,
+  "validated_ranges": 120,
+  "unsupported_ranges": 872,
   "ranges": [
     {
       "name": "__jump_tables",
@@ -43,8 +43,8 @@
       "name": "g_power_of_word",
       "entry": 17817,
       "size": 48,
-      "status": "unsupported",
-      "reason": "control-flow-simulation",
+      "status": "validated",
+      "reason": "complete-source-range",
       "jump_instructions": 1,
       "first_jump": 17864
     },

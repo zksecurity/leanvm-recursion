@@ -38,6 +38,11 @@ def clause (ast : Ast) (premises : List Equation) (map : FrameMap) (stmt : Stmt)
     guard (line = hint.line)
     let ⟨_, .scalar offset⟩ ← hint.binding | none
     pure (.heap offset)
+  | .let_ line _ (.heapBufDyn e) =>
+    guard (line = hint.line)
+    let ⟨_, .scalar offset⟩ ← hint.binding | none
+    let size ← map.encode ast e
+    pure (.heapDynamic offset (← value premises size))
   | .letHintWitness line _ _ =>
     guard (line = hint.line)
     let ⟨_, .scalar offset⟩ ← hint.binding | none
@@ -46,11 +51,26 @@ def clause (ast : Ast) (premises : List Equation) (map : FrameMap) (stmt : Stmt)
     guard (line = hint.line)
     let source ← map.encode ast destination
     pure (.advice (← value premises source))
+  | .let_ line _ (.fieldDiv a b) =>
+    guard (line = hint.line)
+    let destination ← hint.binding
+    let .scalar quotient := destination.location.term | none
+    let .scalar numerator ← map.encode ast a | none
+    let .scalar denominator ← map.encode ast b | none
+    let multiplication ← Derive.equality premises (.mul quotient denominator) numerator
+    let normal ← Derive.normalize premises (Derive.defined premises) (premises.length + 1) [] numerator
+    let .constant literal := normal.1 | none
+    guard (literal ≠ 0)
+    pure (.division destination multiplication (.right (.equal multiplication (.equal normal.2 (.constant literal)))))
   | .let_ line _ e =>
     guard (line = hint.line)
     let destination ← hint.binding
     let source ← map.encode ast e
     pure (.binding destination (← binding premises source destination.location.term))
+  | .call line name args =>
+    guard (line = hint.line ∧ name ∈ adviceNames)
+    let terms ← args.mapM (map.encode ast)
+    pure (.hintCall (← terms.mapM (value premises)))
   | .assertEq line a b =>
     guard (line = hint.line)
     let .scalar left ← map.encode ast a | none

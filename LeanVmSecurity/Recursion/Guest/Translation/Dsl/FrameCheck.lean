@@ -5,6 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.Expressions
+public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.Division
 public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.Validator
 
 /-! Computable checks for exact scalar and buffer bindings under executed instruction equalities. -/
@@ -70,6 +71,38 @@ theorem ValueTerm.checkEq_sound (premises : List Equation) (read : K → Option 
       have hb' : b.eval read fp = some x := hb ▸ hy
       exact ⟨.heapRun x n, congrArg (Option.map (fun x => Value.heapRun x n)) ha',
         congrArg (Option.map (fun x => Value.heapRun x n)) hb'⟩
+
+/-- The source advice intrinsics evaluate their arguments but assert nothing about hinted contents. -/
+def adviceNames : List String := ["hint_decompose_bits", "hint_decompose_bits_exponent",
+  "hint_decompose_digits_exponent", "hint_windows_exponent", "hint_f192_limbs"]
+
+/-- Evaluate all advice arguments without reading the contents of destination buffers. -/
+def checkAdviceArguments (ast : Ast) (map : FrameMap) (premises : List Equation) :
+    List Expr → List ValueEvidence → Bool
+  | [], [] => true
+  | e :: es, evidence :: rest => match map.encode ast e with
+    | some term => term.checkEq premises term evidence && checkAdviceArguments ast map premises es rest
+    | none => false
+  | _, _ => false
+
+/-- Checked advice arguments supply the source argument judgment with no eager region reads. -/
+theorem checkAdviceArguments_sound (ast : Ast) (map : FrameMap) (premises : List Equation)
+    (read : K → Option E) (fp : K) (env : Env) (represented : map.Represents env read fp)
+    (valid : ∀ eq ∈ premises, eq.Holds read fp) (args : List Expr) (evidence : List ValueEvidence)
+    (checked : checkAdviceArguments ast map premises args evidence = true) : ∃ values, Args ast read env args values := by
+  induction args generalizing evidence with
+  | nil => exact ⟨[], .nil⟩
+  | cons e es ih =>
+    cases evidence with
+    | nil => cases checked
+    | cons head rest =>
+      cases encoded : map.encode ast e with
+      | none => simp only [checkAdviceArguments, encoded] at checked; contradiction
+      | some term =>
+        simp only [checkAdviceArguments, encoded, Bool.and_eq_true] at checked
+        obtain ⟨value, evaluated, _⟩ := term.checkEq_sound premises read fp valid term head checked.1
+        obtain ⟨values, tail⟩ := ih rest checked.2
+        exact ⟨value :: values, .cons (map.encode_sound ast env read fp represented e term value encoded evaluated) tail⟩
 
 /-- A let certificate fixes its destination location and independent integer reading. -/
 def checkBinding (ast : Ast) (map : FrameMap) (premises : List Equation)
@@ -277,12 +310,18 @@ inductive FrameClause where
   | stack (offset : Nat)
   /-- Bind a static heap allocation's advised pointer cell. -/
   | heap (offset : Nat)
+  /-- Allocate an advised heap pointer after checking the actually evaluated dynamic size. -/
+  | heapDynamic (offset : Nat) (size : ValueEvidence)
   /-- Bind a scalar hint at its exact frame cell. -/
   | hint (offset : Nat)
   /-- Evaluate an advice destination without asserting anything about its hinted contents. -/
   | advice (evidence : ValueEvidence)
+  /-- Evaluate every argument of a source advice intrinsic without assuming advice correctness. -/
+  | hintCall (arguments : List ValueEvidence)
   /-- Bind a defined value or physical alias at its compiler location. -/
   | binding (destination : Compiler.FrameBinding) (evidence : ValueEvidence)
+  /-- Bind a source quotient using its multiplication constraint and nonzero denominator evidence. -/
+  | division (destination : Compiler.FrameBinding) (multiplication : EqualityProof) (nonzero : NonzeroProof)
   /-- Prove a scalar source equality. -/
   | assertion (proof : EqualityProof)
   /-- Prove a write to an actual stack or heap cell. -/
@@ -299,6 +338,12 @@ def checkFrameStep (ast : Ast) (map : FrameMap) (premises : List Equation) (stmt
   | .heap offset => match stmt with
     | .let_ _ name (.heapBuf _) => some (heapAllocation map name (.scalar offset))
     | _ => none
+  | .heapDynamic offset evidence => match stmt with
+    | .let_ _ name (.heapBufDyn e) => do
+      let .scalar size ← map.encode ast e | none
+      guard ((ValueTerm.scalar size).checkEq premises (.scalar size) evidence)
+      pure (heapAllocation map name (.scalar offset))
+    | _ => none
   | .hint offset => match stmt with
     | .letHintWitness _ name _ => some ((name, ⟨none, .scalar offset⟩) :: map)
     | _ => none
@@ -307,6 +352,17 @@ def checkFrameStep (ast : Ast) (map : FrameMap) (premises : List Equation) (stmt
       let value ← map.encode ast destination
       guard (value.checkEq premises value evidence)
       pure map
+    | _ => none
+  | .hintCall evidence => match stmt with
+    | .call _ name args => do
+      guard (name ∈ adviceNames)
+      guard (checkAdviceArguments ast map premises args evidence)
+      pure map
+    | _ => none
+  | .division destination multiplication nonzero => match stmt with
+    | .let_ _ name (.fieldDiv a b) => do
+      let _ ← Division.check ast map premises a b destination multiplication nonzero
+      pure ((name, destination) :: map)
     | _ => none
   | .binding destination evidence => match stmt with
     | .let_ _ name e => do
@@ -357,6 +413,27 @@ theorem checkFrameStep_sound (ast : Ast) (map : FrameMap) (premises : List Equat
     simp only [checkFrameStep] at checked
     cases checked
     exact heapAllocation_sound ast read fp map env represents _ _ _ _
+  | heapDynamic offset evidence =>
+    cases stmt <;> try (simp only [checkFrameStep] at checked; contradiction)
+    rename_i line name e
+    cases e <;> try (simp only [checkFrameStep] at checked; contradiction)
+    rename_i sizeExpr
+    obtain ⟨size, encoded, rest⟩ := Option.bind_eq_some_iff.mp checked
+    cases size with
+    | buffer | bufferAt | heapRun | array => cases rest
+    | scalar size =>
+      obtain ⟨accepted, same⟩ := guard_some rest
+      cases same
+      obtain ⟨value, defined, _⟩ := ValueTerm.checkEq_sound premises read fp valid (.scalar size) (.scalar size) evidence accepted
+      obtain ⟨sizeValue, sizeRead, rfl⟩ := Option.map_eq_some_iff.mp defined
+      have sizeEval := map.encode_sound ast env read fp represents sizeExpr (.scalar size) (.scalar sizeValue)
+        encoded (congrArg (Option.map Value.scalar) sizeRead)
+      let pointer := (read (fp * gpow offset)).getD 0
+      refine ⟨bind env name (.scalar pointer) none, .let_ (by intro es impossible; cases impossible) (.heapDyn sizeEval), ?_⟩
+      apply represents.bind name ⟨none, .scalar offset⟩ (.scalar pointer)
+      cases accessed : read (fp * gpow offset) <;>
+        simp only [Compiler.FrameBinding.total, Compiler.Location.eval, Compiler.Location.defaultValue,
+          accessed, Option.map_none, Option.map_some, Option.getD_none, Option.getD_some, pointer]
   | hint offset =>
     cases stmt <;> try (simp only [checkFrameStep] at checked; contradiction)
     rename_i line name stream
@@ -377,6 +454,26 @@ theorem checkFrameStep_sound (ast : Ast) (map : FrameMap) (premises : List Equat
     cases same
     obtain ⟨value, defined, _⟩ := ValueTerm.checkEq_sound premises read fp valid term term evidence accepted
     exact ⟨env, .hint (map.encode_sound ast env read fp represents destination term value encoded defined), represents⟩
+  | hintCall evidence =>
+    cases stmt <;> try (simp only [checkFrameStep] at checked; contradiction)
+    rename_i line name args
+    obtain ⟨advice, rest⟩ := guard_some checked
+    obtain ⟨arguments, same⟩ := guard_some rest
+    cases same
+    obtain ⟨values, evaluated⟩ := checkAdviceArguments_sound ast map premises read fp env represents valid args evidence arguments
+    have intrinsic : Intrinsic read name values := by
+      simp only [adviceNames, List.mem_cons, List.not_mem_nil, or_false] at advice
+      rcases advice with rfl | rfl | rfl | rfl | rfl <;> trivial
+    exact ⟨env, .intrinsic evaluated intrinsic, represents⟩
+  | division destination multiplication nonzero =>
+    cases stmt <;> try (simp only [checkFrameStep] at checked; contradiction)
+    rename_i line name e
+    cases e <;> try (simp only [checkFrameStep] at checked; contradiction)
+    rename_i a b
+    obtain ⟨selected, divisionChecked, same⟩ := Option.bind_eq_some_iff.mp checked
+    cases selected
+    cases same
+    exact Division.check_sound ast map premises a b destination multiplication nonzero read fp env represents valid line name divisionChecked
   | binding destination evidence =>
     cases stmt <;> try (simp only [checkFrameStep] at checked; contradiction)
     rename_i line name e

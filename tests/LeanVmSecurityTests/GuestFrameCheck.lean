@@ -100,4 +100,13 @@ def unrollClauses : List FrameClause := [
 #guard (staticMap.specialize ast [⟨"N", .const⟩] [.add (.var "n") (.lit 5)]
   [.let_ 1 "x" (.var "N")]).isSome
 
+/-- Dynamic allocations evaluate the size but leave the advised pointer origin unread. -/
+example : (heapAllocation [] "heap" (.scalar 20)).environment (fun _ => none) 1 =
+    [("heap", ⟨.scalar 0, none⟩)] := rfl
+
+#guard (checkFrameStep ast [] [] (.let_ 1 "heap" (.heapBufDyn (.lit 8)))
+  (.heapDynamic 20 (.scalar (.constant (literal 8))))).isSome
+#guard (checkFrameStep ast [("size", ⟨none, .scalar 2⟩)] []
+  (.let_ 1 "heap" (.heapBufDyn (.var "size"))) (.heapDynamic 20 (.scalar (.constant 8)))).isNone
+
 end LeanVmSecurityTests.GuestFrameCheck

@@ -45,6 +45,15 @@ def rewrite (premises : List Equation) (visited : List Term) (term : Term) : Opt
 /-- Normalize one arithmetic constructor using checked literal arithmetic and defined identity rules. -/
 def arithmetic (term : Term) (proof : EqualityProof) : Normal :=
   match term with
+  | .mul (.frame offset) (.constant factor) =>
+    if IsInK factor then
+      (.frame (offset * factor.limb 0), .trans proof (.frameScale offset (factor.limb 0)))
+    else (term, proof)
+  | .mul (.mul a (.constant b)) (.constant c) =>
+    let defined := EqualityProof.operand 0 (.operand 0 (.right proof))
+    let associate := EqualityProof.mulAssoc defined (.constant b) (.constant c)
+    let combine := EqualityProof.mul defined (.constantMul b c)
+    (.mul a (.constant (b * c)), .trans proof (.trans associate combine))
   | .add (.constant a) (.constant b) => (.constant (a + b), .trans proof (.constantAdd a b))
   | .mul (.constant a) (.constant b) => (.constant (a * b), .trans proof (.constantMul a b))
   | .pow (.constant a) n => (.constant (a ^ n), .trans proof (.constantPow a n))
@@ -77,7 +86,39 @@ def normalize (premises : List Equation) (known : List Normal) : Nat → List Te
         pure (arithmetic (.mul left.1 right.1) (.mul left.2 right.2))
       | .pow a n =>
         let base ← normalize premises known fuel visited a
-        pure (arithmetic (.pow base.1 n) (.pow base.2 n))
+        let proof := EqualityProof.pow base.2 n
+        match base.1 with
+        | .constant _ => pure (arithmetic (.pow base.1 n) proof)
+        | _ =>
+          if n = 0 then pure (.constant 1, .trans proof (.powZero (.right base.2)))
+          else if n = 1 then pure (base.1, .trans proof (.powOne (.right base.2)))
+          else
+            let half ← normalize premises known fuel visited (.pow base.1 (n / 2))
+            let square := arithmetic (.mul half.1 half.1)
+              (.trans (.powEven (.right base.2) (n / 2)) (.mul half.2 half.2))
+            if n % 2 = 0 then pure (square.1, .trans proof square.2)
+            else pure (arithmetic (.mul square.1 base.1)
+              (.trans proof (.trans (.powOdd (.right base.2) (n / 2)) (.mul square.2 (.right base.2)))))
+      | .load pointer offset =>
+        match rewrite premises visited term with
+        | some edge =>
+          match normalize premises known fuel visited edge.1 with
+          | some next => pure (next.1, .trans edge.2 next.2)
+          | none => pure (term, ← reflexive known term)
+        | none =>
+          let address ← normalize premises known fuel visited pointer
+          let rebased := Term.load address.1 offset
+          if let .frame origin := address.1 then
+            let localTerm := Term.local (origin * offset)
+            let result ← normalize premises known fuel visited localTerm
+            let access := EqualityProof.loadFrame origin offset (.left result.2)
+            let transported := EqualityProof.load (.symm address.2) offset (.left access)
+            pure (result.1, .trans (.symm transported) (.trans access result.2))
+          else if rebased = term then pure (term, ← reflexive known term)
+          else
+            let next ← normalize premises known fuel visited rebased
+            let transport := EqualityProof.load (.symm address.2) offset (.left next.2)
+            pure (next.1, .trans (.symm transport) next.2)
       | _ =>
         match rewrite premises visited term with
         | some edge =>

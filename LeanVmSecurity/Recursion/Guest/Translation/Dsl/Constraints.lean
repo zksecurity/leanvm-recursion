@@ -109,6 +109,20 @@ inductive EqualityProof where
   | add (first second : EqualityProof)
   /-- Multiply two pairs of equal symbolic values. -/
   | mul (first second : EqualityProof)
+  /-- Reassociate three defined multiplicative operands without discarding any read. -/
+  | mulAssoc (first second third : EqualityProof)
+  /-- A literal generator factor scales an exact frame address. -/
+  | frameScale (offset factor : K)
+  /-- A read at a pure frame address is the corresponding local read. -/
+  | loadFrame (offset index : K) (defined : EqualityProof)
+  /-- A defined base raised to zero is one. -/
+  | powZero (defined : EqualityProof)
+  /-- A defined base raised to one is itself. -/
+  | powOne (defined : EqualityProof)
+  /-- An even power is the product of its two equal half powers. -/
+  | powEven (defined : EqualityProof) (half : Nat)
+  /-- An odd power is its base times the next even power. -/
+  | powOdd (defined : EqualityProof) (half : Nat)
   /-- A literal is defined and equal to itself. -/
   | constant (value : E)
   /-- Evaluate the addition of two literal field values. -/
@@ -157,6 +171,28 @@ def EqualityProof.check (premises : List Equation) : EqualityProof → Option Eq
     let a ← first.check premises
     let b ← second.check premises
     pure ⟨.mul a.left b.left, .mul a.right b.right⟩
+  | .mulAssoc first second third => do
+    let a ← first.check premises
+    let b ← second.check premises
+    let c ← third.check premises
+    pure ⟨.mul (.mul a.left b.left) c.left, .mul a.left (.mul b.left c.left)⟩
+  | .frameScale offset factor => some ⟨.mul (.frame offset) (.constant (ofK factor)), .frame (offset * factor)⟩
+  | .loadFrame offset index defined => do
+    let eq ← defined.check premises
+    guard (eq.left = .local (offset * index))
+    pure ⟨.load (.frame offset) index, .local (offset * index)⟩
+  | .powZero defined => do
+    let eq ← defined.check premises
+    pure ⟨.pow eq.left 0, .constant 1⟩
+  | .powOne defined => do
+    let eq ← defined.check premises
+    pure ⟨.pow eq.left 1, eq.left⟩
+  | .powEven defined half => do
+    let eq ← defined.check premises
+    pure ⟨.pow eq.left (2 * half), .mul (.pow eq.left half) (.pow eq.left half)⟩
+  | .powOdd defined half => do
+    let eq ← defined.check premises
+    pure ⟨.pow eq.left (2 * half + 1), .mul (.pow eq.left (2 * half)) eq.left⟩
   | .constant x => some ⟨.constant x, .constant x⟩
   | .constantAdd x y => some ⟨.add (.constant x) (.constant y), .constant (x + y)⟩
   | .constantMul x y => some ⟨.mul (.constant x) (.constant y), .constant (x * y)⟩
@@ -235,6 +271,65 @@ theorem EqualityProof.check_sound (premises : List Equation) (read : K → Optio
     obtain ⟨y, hyl, hyr⟩ := ihSecond _ hb
     exact ⟨x * y, by simp only [Term.eval, hxl, hyl]; rfl,
       by simp only [Term.eval, hxr, hyr]; rfl⟩
+  | mulAssoc first second third ihFirst ihSecond ihThird =>
+    obtain ⟨a, ha, rest⟩ := Option.bind_eq_some_iff.mp checked
+    obtain ⟨b, hb, rest⟩ := Option.bind_eq_some_iff.mp rest
+    obtain ⟨c, hc, same⟩ := Option.bind_eq_some_iff.mp rest
+    cases same
+    obtain ⟨x, hx, _⟩ := ihFirst a ha
+    obtain ⟨y, hy, _⟩ := ihSecond b hb
+    obtain ⟨z, hz, _⟩ := ihThird c hc
+    refine ⟨(x * y) * z, ?_, ?_⟩
+    · simp only [Term.eval, hx, hy, hz]; rfl
+    · simp only [Term.eval, hx, hy, hz]
+      exact congrArg some (mul_assoc x y z).symm
+  | frameScale offset factor =>
+    cases checked
+    refine ⟨ofK (fp * offset * factor), ?_, ?_⟩
+    · simp only [Term.eval]
+      exact congrArg some (ofK_mul (fp * offset) factor).symm
+    · simp only [Term.eval, mul_assoc]
+  | loadFrame offset index defined ih =>
+    obtain ⟨eq, accepted, rest⟩ := Option.bind_eq_some_iff.mp checked
+    have same : eq.left = .local (offset * index) := by
+      by_contra h
+      simp only [guard, h, ↓reduceIte] at rest
+      contradiction
+    simp only [guard, same, ↓reduceIte, pure] at rest
+    cases rest
+    obtain ⟨value, accessed, _⟩ := ih eq accepted
+    rw [same] at accessed
+    refine ⟨value, ?_, accessed⟩
+    have inside : IsInK (ofK (fp * offset)) := (isInK_iff _).mpr ⟨_, rfl⟩
+    change ((guard (IsInK (ofK (fp * offset))) : Option Unit) >>=
+      fun _ => read ((ofK (fp * offset)).limb 0 * index)) = some value
+    simp only [guard, inside, ↓reduceIte, pure]
+    change read (fp * offset * index) = some value
+    simpa only [Term.eval, mul_assoc] using accessed
+  | powZero defined ih =>
+    obtain ⟨eq, accepted, same⟩ := Option.bind_eq_some_iff.mp checked
+    cases same
+    obtain ⟨value, accessed, _⟩ := ih eq accepted
+    exact ⟨1, by simp only [Term.eval, accessed, Option.map_some, pow_zero], rfl⟩
+  | powOne defined ih =>
+    obtain ⟨eq, accepted, same⟩ := Option.bind_eq_some_iff.mp checked
+    cases same
+    obtain ⟨value, accessed, _⟩ := ih eq accepted
+    exact ⟨value, by simp only [Term.eval, accessed, Option.map_some, pow_one], accessed⟩
+  | powEven defined half ih =>
+    obtain ⟨eq, accepted, same⟩ := Option.bind_eq_some_iff.mp checked
+    cases same
+    obtain ⟨value, accessed, _⟩ := ih eq accepted
+    refine ⟨value ^ (2 * half), by simp only [Term.eval, accessed, Option.map_some], ?_⟩
+    simp only [Term.eval, accessed, Option.map_some]
+    exact congrArg some (by rw [two_mul, pow_add])
+  | powOdd defined half ih =>
+    obtain ⟨eq, accepted, same⟩ := Option.bind_eq_some_iff.mp checked
+    cases same
+    obtain ⟨value, accessed, _⟩ := ih eq accepted
+    refine ⟨value ^ (2 * half + 1), by simp only [Term.eval, accessed, Option.map_some], ?_⟩
+    simp only [Term.eval, accessed, Option.map_some]
+    exact congrArg some (pow_succ value (2 * half)).symm
   | constant x => cases checked; exact ⟨x, rfl, rfl⟩
   | constantAdd x y => cases checked; exact ⟨x + y, rfl, rfl⟩
   | constantMul x y => cases checked; exact ⟨x * y, rfl, rfl⟩
