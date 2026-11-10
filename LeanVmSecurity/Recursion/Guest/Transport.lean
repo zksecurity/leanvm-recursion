@@ -147,7 +147,8 @@ def streamAnnouncement (stream : Array E) : Except String Compiled.Announcement 
 The scalar parser fixes the prefix length; transcript replay fixes all query positions. Expanded
 rows and bottom-up ordered path pairs plus the shared caps fix all transport bytes (guest
 lines 3343, 1465, 1359 and 1316; aggregation.rs lines 1261–1303). -/
-def childTransport (setup : Setup) (bytecode : ByteArray) (input : PublicInput) : Decode (Compiled.CheckedAnnouncement setup.program × ByteArray) := do
+def childTransport (setup : Setup) (iv : Commit.Digest) (input : PublicInput)
+    (hint : E) : Decode (Proof setup × ByteArray) := do
   let stream ← popRegion "stream" GuestLayout.streamCells
   let announcement ← streamAnnouncement (← stream.cells 0 8)
   if valid : announcement.Valid setup.program then
@@ -158,11 +159,12 @@ def childTransport (setup : Setup) (bytecode : ByteArray) (input : PublicInput) 
     let written := (Wire.proofMessages wire).write messages
     if fits : written.length < 2 ^ 64 then
       let skeleton : Wire.ProofBody wire := ⟨messages, fits, ⟨[], by decide⟩⟩
-      let path := Wire.executionPath wire bytecode input skeleton
+      let path := Compiled.WireObserver.execute _ wire.presentation.observer
+        (Transcript.seedDigests iv (Compiled.publicInputDigest input)) skeleton.messages
       let parts := Compose.splitPath (Compose.outerProtocol setup.program params.layout _)
         (Whir.opening E params.schedule) (wire.presentation.openedPath path []).2
       let queries := Compiled.whirQueries params.schedule parts.2
-      let shapes := Compiled.treeShapes params.schedule params.initialRowWords
+      let shapes := Compiled.treeShapes params.schedule params.semanticRowWords
       unless queries.length == shapes.length do throw "child query phase count"
       let caps ← popSpan "merkle_caps"
       let flags ← popSpan "merkle_cap_active"
@@ -175,8 +177,18 @@ def childTransport (setup : Setup) (bytecode : ByteArray) (input : PublicInput) 
         batches := batch :: batches
         capOffset := capOffset + width
       unless capOffset == caps.size && flags.size * GuestLayout.orderedDigestCells == capOffset do throw "unused shared cap cells"
-      let proof : Wire.ProofBody wire := ⟨messages, fits, ← bounded batches.reverse⟩
-      return (checked, Wire.serialize proof)
+      let orderedBatches := batches.reverse
+      let openings := (orderedBatches.zip queries).map fun (batch, query) =>
+        (⟨query, batch.pruned⟩ : Compiled.OpeningBatch)
+      let semantic : Proof setup := ⟨checked, ⟨⟨path, openings⟩, hint⟩⟩
+      let wireBatches ← orderedBatches.zipIdx.mapM fun (batch, index) => do
+        if index = 0 then
+          let rows ← batch.rows.val.mapM fun row => bounded
+            (row.val.drop (2 ^ params.schedule.lanes - params.initialRowWords))
+          return (⟨← bounded rows, batch.siblings⟩ : Wire.Batch)
+        else pure batch
+      let proof : Wire.ProofBody wire := ⟨messages, fits, ← bounded wireBatches⟩
+      return (semantic, Wire.serialize proof)
     else throw "child scalar stream exceeds transport bound"
   else throw "invalid child announcement"
 

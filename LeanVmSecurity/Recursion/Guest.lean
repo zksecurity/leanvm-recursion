@@ -58,6 +58,8 @@ def CoverageTable.Valid (table : CoverageTable) (published support : List Signat
 
 /-- All aggregation data decoded from one stack, including explicit batching protocol moves. -/
 structure GuestData (setup : Setup) where
+  /-- The statement this execution publishes, as it holds it in memory. -/
+  statement : PublishedStatement setup
   /-- Ordered child statements, proofs, and the emitted claims used by this execution. -/
   children : List (Child setup)
   /-- Every raw leanXMSS signature checked here, including omitted claims. -/
@@ -79,8 +81,6 @@ structure GuestInterface (setup : Setup) where
   read : Stack setup.program → GuestData setup
   /-- The direct DA check exposed by the guest; DA soundness is a separate statement. -/
   DaChecked : Stack setup.program → DaClaim → Prop
-  /-- The concrete decoder's memory-layout and successful-decoding obligations. -/
-  LayoutCorrect : Stack setup.program → Prop
 
 /-- Actual leanMultisig XMSS verification, including its raw signature's leaf index. -/
 def GuestInterface.XmssValid {setup : Setup} (_guest : GuestInterface setup)
@@ -104,34 +104,33 @@ def GuestData.xmssSupport {setup : Setup} (data : GuestData setup) : List Signat
 def GuestData.sphincsSupport {setup : Setup} (data : GuestData setup) : List SignatureClaim :=
   data.sphincs.map RawSignature.claim ++ data.children.flatMap (fun child => child.statement.sphincs)
 
-/-- Conditions exposed by a correct aggregation execution, without asserting deferred-claim truth. -/
-def GuestChecks {setup : Setup} (guest : GuestInterface setup) (statement : Statement setup)
-    (stack : Stack setup.program) : Prop :=
+/-- Conditions exposed by a correct aggregation execution about the statement it decodes,
+without asserting deferred-claim truth. -/
+def GuestChecks {setup : Setup} (guest : GuestInterface setup) (stack : Stack setup.program) : Prop :=
   let data := guest.read stack
-  (∀ child ∈ data.children,
+  (∀ child ∈ data.children, child.statement.iv = data.statement.iv ∧
       verifyDeferred setup child.statement child.proof = some child.emitted) ∧
     (∀ signature ∈ data.xmss, guest.XmssValid signature.claim signature.bytes) ∧
     (∀ signature ∈ data.sphincs, guest.SphincsValid signature.claim signature.bytes) ∧
-    data.xmssCoverage.Valid statement.xmss data.xmssSupport ∧
-    data.sphincsCoverage.Valid statement.sphincs data.sphincsSupport ∧
-    (if data.children.isEmpty then statement.carried.point = fun _ => 0
+    data.xmssCoverage.Valid data.statement.xmss data.xmssSupport ∧
+    data.sphincsCoverage.Valid data.statement.sphincs data.sphincsSupport ∧
+    (if data.children.isEmpty then data.statement.carried.point = fun _ => 0
      else CorrelationIntractable.verify (Batch.coin setup) (Batch.challengeTable setup)
        Batch.accepts ⟨data.batchInputs, data.batch⟩ ∧
-       statement.carried = Batch.outputClaim data.batchInputs data.batch) ∧
+       data.statement.carried = Batch.outputClaim data.batchInputs data.batch) ∧
     (∀ claim, data.directDa = some claim → guest.DaChecked stack claim) ∧
-    (daDigest statement.da ≠ daDigest .none →
-      (∃ claim, data.directDa = some claim ∧ daDigest (.some claim) = daDigest statement.da) ∨
-      ∃ child ∈ data.children, daDigest child.statement.da = daDigest statement.da)
+    (data.statement.da ≠ daDigest .none →
+      (∃ claim, data.directDa = some claim ∧ daDigest (.some claim) = data.statement.da) ∨
+      ∃ child ∈ data.children, daDigest child.statement.da = data.statement.da)
 
-/-- Guest correctness for the fixed program and §10.1.1 public-input encoding. Every represented
-valid execution exposes these exact decoded records; the hypothesis assumes neither true
-deferred claims, full child verification, recursive extraction, nor a depth bound. Quantification
-over the public claim lists also includes their binding through the statement digest. -/
+/-- Guest correctness for the fixed program: every represented valid execution publishes the
+statement it decodes at its public input and satisfies its checks. The hypothesis assumes neither
+true deferred claims, full child verification, recursive extraction, nor a depth bound. -/
 def GuestCorrect {setup : Setup} (guest : GuestInterface setup) : Prop :=
-  ∀ (statement : Statement setup) (stack : Stack setup.program) (trace : Trace setup.program),
-    ValidExecution setup.program statement.publicInput trace →
+  ∀ (input : PublicInput) (stack : Stack setup.program) (trace : Trace setup.program),
+    ValidExecution setup.program input trace →
     Arithmetization.AssignmentRepresents stack.execution trace →
-      guest.LayoutCorrect stack ∧ GuestChecks guest statement stack
+      (guest.read stack).statement.publicInput = input ∧ GuestChecks guest stack
 
 /-- The recursive statement includes the fresh verification debt as well as its public statement. -/
 structure NodeStatement (setup : Setup) where
@@ -161,16 +160,19 @@ def childPairs {setup : Setup} (data : GuestData setup) : List (NodeStatement se
   data.children.map fun child => (⟨child.statement, child.emitted⟩, child.proof)
 
 /-- One-level extraction relation, with false emitted claims represented by explicit debt leaves.
-At a live node the same physical stack is valid and every actual child passes deferred checking. -/
+At a live node the same physical stack is valid, decodes the node's statement and passes the
+guest checks. Only verification pins the program IV. -/
 def argument (setup : Setup) (guest : GuestInterface setup) :
     Interaction.Oracle.Security.Recursion.RecursiveRelation
       (NodeStatement setup) (Proof setup) (Witness setup) where
-  verify statement proof := verifyDeferred setup statement.public proof = some statement.emitted
+  verify statement proof := statement.public.iv = Transcript.programIV setup.bytecode ∧
+    verifyDeferred setup statement.public proof = some statement.emitted
   localCheck statement witness :=
     statement.public.announcement = witness.announcement.val ∧
     if witness.debt then ¬ statement.emitted.True else
       (Compose.inputState (witness.node.params statement.public.publicInput)).holds witness.stack ∧
-        GuestChecks guest statement.public witness.interpret
+        (guest.read witness.interpret).statement = statement.public.published ∧
+        GuestChecks guest witness.interpret
   children witness :=
     if witness.debt then [] else childPairs (guest.read witness.interpret)
 
@@ -179,14 +181,15 @@ with every child passing full verification, using its exact emitted hint. -/
 def fullArgument (setup : Setup) (guest : GuestInterface setup) :
     Interaction.Oracle.Security.Recursion.RecursiveRelation
       (NodeStatement setup) (Proof setup) (Witness setup) where
-  verify statement proof :=
+  verify statement proof := statement.public.iv = Transcript.programIV setup.bytecode ∧
     verifyDeferred setup statement.public proof = some statement.emitted ∧
       statement.emitted.True ∧ statement.public.carried.True
   localCheck statement witness := statement.public.announcement = witness.announcement.val ∧
     statement.emitted.True ∧ statement.public.carried.True ∧
     witness.debt = false ∧
     (Compose.inputState (witness.node.params statement.public.publicInput)).holds witness.stack ∧
-    GuestChecks guest statement.public witness.interpret
+    (guest.read witness.interpret).statement = statement.public.published ∧
+    GuestChecks guest witness.interpret
   children witness := childPairs (guest.read witness.interpret)
 
 end LeanVmSecurity.Recursion

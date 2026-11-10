@@ -56,7 +56,7 @@ def compare (setup : Setup) (name : String) (decoded : GuestReader.Decoded setup
   check "published XMSS lists" (decoded.xmss == claims (← IO.FS.readBinFile s!"{directory}/xmss-claims.bin"))
   check "published SPHINCS lists" (decoded.sphincs == claims (← IO.FS.readBinFile s!"{directory}/sphincs-claims.bin"))
   let statement := decoded.statement announcement
-  check "statement preimage" (statement.preimage == (← IO.FS.readBinFile s!"{directory}/statement.bin"))
+  check "statement preimage" (statement.published.preimage == (← IO.FS.readBinFile s!"{directory}/statement.bin"))
   check "public input" (⟨statement.digest.toArray⟩ == (← IO.FS.readBinFile s!"{directory}/public_input.bin"))
   for (signature, i) in decoded.data.xmss.zipIdx do
     let expected ← IO.FS.readBinFile s!"{directory}/xmss-{i}.bin"
@@ -66,7 +66,7 @@ def compare (setup : Setup) (name : String) (decoded : GuestReader.Decoded setup
   check "child count" (decoded.data.children.length == children.length)
   check "reconstructed transport count" (decoded.childBytes.length == children.length)
   for ((child, bytes), childName) in (decoded.data.children.zip decoded.childBytes).zip children do
-    check "child statement preimage" (child.statement.preimage == (← IO.FS.readBinFile s!"tests/fixtures/aggregation/{childName}/statement.bin"))
+    check "child statement preimage" (child.statement.published.preimage == (← IO.FS.readBinFile s!"tests/fixtures/aggregation/{childName}/statement.bin"))
     check "child proof transport byte equality" (bytes == (← IO.FS.readBinFile s!"tests/fixtures/aggregation/{childName}/proof.bin"))
   let coverage := fun (table : CoverageTable) published support =>
     let all := published ++ table.extras
@@ -91,7 +91,7 @@ def run : IO Unit := do
     let expected ← IO.FS.readBinFile s!"{directory}/proof.bin"
     let some announcement := Wire.parseAnnouncement expected | throw (IO.userError "announcement")
     let decoded ← timed s!"{name} memory reader" fun _ => IO.ofExcept
-      (GuestReader.decodeImage setup bytecode (Commit.readWord layout 0).toNat (2 ^ 32) input image)
+      (GuestReader.decodeImage setup (Commit.readWord layout 0).toNat (2 ^ 32) input image)
     timed s!"{name} reader comparisons" fun _ => compare setup name decoded announcement
   IO.println "all guest-reader comparisons passed"
 

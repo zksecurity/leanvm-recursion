@@ -51,12 +51,12 @@ def checkScheme (scheme : String) (verify : Commit.Digest → Commit.Digest → 
 #eval checkScheme "xmss" verifyXmss [0, 4, 20, 948, 1204, 1220, 2148, 2388]
 #eval checkScheme "sphincs" verifySphincs [0, 16, 32, 4240, 4244, 5268, 5396, 6424, 6552, 7580]
 
-/-- A repeated-byte claim makes the commitment's fixed-width ordering visible. -/
+/-- A repeated-byte claim makes the commitment's claim order visible. -/
 def repeatedClaim (byte : UInt8) : SignatureClaim :=
   ⟨Vector.replicate 32 byte, Vector.replicate 32 byte⟩
 
 #guard (claimListBytes [repeatedClaim 2, repeatedClaim 1]).size = 128
-#guard claimListBytes [repeatedClaim 2, repeatedClaim 1] =
+#guard claimListBytes [repeatedClaim 2, repeatedClaim 1] ≠
   claimListBytes [repeatedClaim 1, repeatedClaim 2]
 #guard claimListDigest [repeatedClaim 1] ≠ claimListDigest [repeatedClaim 1, repeatedClaim 1]
 #guard claimListDigest [] = #v[0xc5, 0xd2, 0x46, 0x01, 0x86, 0xf7, 0x23, 0x3c,

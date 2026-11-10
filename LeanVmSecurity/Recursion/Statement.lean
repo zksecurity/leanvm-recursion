@@ -103,6 +103,7 @@ structure Claim (setup : Setup) where
   point : Fin setup.variables → E
   /-- The claimed bytecode value. -/
   value : E
+  deriving DecidableEq
 
 /-- Native truth of a deferred bytecode claim. -/
 def Claim.True {setup : Setup} (claim : Claim setup) : Prop :=
@@ -133,15 +134,12 @@ def SignatureClaim.bytes (claim : SignatureClaim) : List UInt8 :=
 def SignatureClaim.orderKey (claim : SignatureClaim) : ℕ :=
   claim.bytes.foldl (fun value byte => 256 * value + byte.toNat) 0
 
-/-- Claims in lexicographic byte order, retaining their multiplicities. -/
-def sortedClaims (claims : List SignatureClaim) : List SignatureClaim :=
-  claims.mergeSort (fun a b => decide (a.orderKey ≤ b.orderKey))
-
-/-- The sorted claim-list preimage, with exactly 64 bytes per occurrence and no length prefix. -/
+/-- The claim-list preimage in the given order, with exactly 64 bytes per occurrence and no
+length prefix. -/
 def claimListBytes (claims : List SignatureClaim) : ByteArray :=
-  ⟨((sortedClaims claims).flatMap SignatureClaim.bytes).toArray⟩
+  ⟨(claims.flatMap SignatureClaim.bytes).toArray⟩
 
-/-- Keccak-256 of the sorted, fixed-width claim list. -/
+/-- Keccak-256 of the fixed-width claim list in the given order. -/
 def claimListDigest (claims : List SignatureClaim) : Commit.Digest :=
   Commit.hash (claimListBytes claims)
 
@@ -170,10 +168,26 @@ def daDigest : DaPublication → Commit.Digest
       Commit.leafBytes [claim.challenge.limb 0, claim.challenge.limb 1,
         claim.challenge.limb 2, 0])
 
+/-- The statement a guest execution publishes, as it holds it in memory. -/
+structure PublishedStatement (setup : Setup) where
+  /-- The program IV, supplied to the guest as advice. -/
+  iv : Commit.Digest
+  /-- Published leanXMSS assertions, in memory order. -/
+  xmss : List SignatureClaim
+  /-- Published leanSPHINCS assertions, in memory order. -/
+  sphincs : List SignatureClaim
+  /-- The selected DA digest. -/
+  da : Commit.Digest
+  /-- The claim discharged by the parent, or natively at the root. -/
+  carried : Claim setup
+  deriving DecidableEq
+
 /-- A node's setup announcement, published claims and carried evaluation claim. -/
 structure Statement (setup : Setup) where
   /-- The eight setup integers absorbed before this node's commitment. -/
   announcement : Compiled.Announcement
+  /-- The program IV; only the root verifier pins it to the deployment's. -/
+  iv : Commit.Digest
   /-- Published leanXMSS assertions. -/
   xmss : List SignatureClaim
   /-- Published leanSPHINCS assertions. -/
@@ -183,40 +197,48 @@ structure Statement (setup : Setup) where
   /-- The claim discharged by the parent, or natively at the root. -/
   carried : Claim setup
 
+/-- The hashed part of a statement, with the DA publication reduced to its digest. -/
+def Statement.published {setup : Setup} (statement : Statement setup) : PublishedStatement setup :=
+  ⟨statement.iv, statement.xmss, statement.sphincs, daDigest statement.da, statement.carried⟩
+
 /-- Rust pairs the deferred point and value cells, appending one zero scalar at odd length. -/
 def Claim.paddedWords {setup : Setup} (claim : Claim setup) : List E :=
   claim.words ++ if claim.words.length % 2 = 1 then [0] else []
 
 /-- Production public-input preimage: four digests followed by the paired deferred scalars. -/
-def Statement.preimage {setup : Setup} (statement : Statement setup) : ByteArray :=
-  ⟨(Transcript.programIV setup.bytecode).toArray ++
+def PublishedStatement.preimage {setup : Setup} (statement : PublishedStatement setup) : ByteArray :=
+  ⟨statement.iv.toArray ++
     (claimListDigest statement.xmss).toArray ++ (claimListDigest statement.sphincs).toArray ++
-    (daDigest statement.da).toArray⟩ ++
+    statement.da.toArray⟩ ++
       Commit.leafBytes (Commit.extensionLeaf statement.carried.paddedWords)
 
-/-- The VM public input is Keccak of the ordered aggregation claim payload. -/
-def Statement.digest {setup : Setup} (statement : Statement setup) : Commit.Digest :=
+/-- Keccak of the statement preimage. -/
+def PublishedStatement.digest {setup : Setup} (statement : PublishedStatement setup) : Commit.Digest :=
   Commit.hash statement.preimage
 
 /-- Decode an already computed digest, sharing its bytes across every public-word lookup. -/
 @[noinline, nospecialize] def digestInput (digest : Commit.Digest) : PublicInput :=
   ⟨fun i => wordLane (Commit.readWord ⟨digest.toArray⟩ (8 * i.val))⟩
 
-/-- Decode the digest to exactly the VM's four little-endian public-input words. -/
-def Statement.publicInput {setup : Setup} (statement : Statement setup) : PublicInput :=
+/-- The digest as the VM's four little-endian public-input words. -/
+def PublishedStatement.publicInput {setup : Setup} (statement : PublishedStatement setup) :
+    PublicInput :=
   digestInput statement.digest
+
+/-- The VM public input is Keccak of the ordered aggregation claim payload. -/
+def Statement.digest {setup : Setup} (statement : Statement setup) : Commit.Digest :=
+  statement.published.digest
+
+/-- The statement's digest as the VM's four public-input words. -/
+def Statement.publicInput {setup : Setup} (statement : Statement setup) : PublicInput :=
+  statement.published.publicInput
 
 /-- The compiled statement pairs the separately absorbed setup with the aggregation public input. -/
 def Statement.compiled {setup : Setup} (statement : Statement setup) : Compiled.Statement :=
   ⟨statement.announcement, statement.publicInput⟩
 
-/-- Both published lists use the order bound by their digests. -/
-def Statement.Canonical {setup : Setup} (statement : Statement setup) : Prop :=
-  statement.xmss = sortedClaims statement.xmss ∧
-    statement.sphincs = sortedClaims statement.sphincs
-
 /-- The production preimage pads its `kbc + 5` deferred scalars to an even count. -/
-theorem statement_preimage_size {setup : Setup} (statement : Statement setup) :
+theorem PublishedStatement.preimage_size {setup : Setup} (statement : PublishedStatement setup) :
     statement.preimage.size = 128 +
       (setup.program.logSize + 5 + if (setup.program.logSize + 5) % 2 = 1 then 1 else 0) * 24 := by
   have limbs (words : List E) : (Commit.extensionLeaf words).length = words.length * 3 := by
@@ -232,19 +254,19 @@ theorem statement_preimage_size {setup : Setup} (statement : Statement setup) :
         Commit.wordBytes_length, List.length_cons] at *; omega
   have pointLength : (List.ofFn statement.carried.point).length = setup.program.logSize + 4 :=
     List.length_ofFn
-  unfold Statement.preimage
+  unfold PublishedStatement.preimage
   rw [ByteArray.size_append, bytes, limbs]
   simp only [ByteArray.size, Array.size_append, Vector.size_toArray, Claim.paddedWords, Claim.words,
     List.length_append, List.length_cons, List.length_nil]
   rw [pointLength]
   split_ifs <;> simp only [List.length_cons, List.length_nil] <;> omega
 
-/-- The four-limb public input round-trips to the same digest used by the compiled transcript. -/
-theorem publicInput_digest {setup : Setup} (statement : Statement setup) :
-    Compiled.publicInputDigest statement.publicInput = statement.digest := by
+/-- Every four-word VM input reconstructed from a digest recovers that exact digest. -/
+theorem digestInput_digest (digest : Commit.Digest) :
+    Compiled.publicInputDigest (digestInput digest) = digest := by
   apply Vector.ext
   intro i hi
-  simp only [Compiled.publicInputDigest, Statement.publicInput, digestInput, Vector.getElem_ofFn,
+  simp only [Compiled.publicInputDigest, digestInput, Vector.getElem_ofFn,
     Commit.wordBytes, laneWord_wordLane, List.getElem?_map,
     List.getElem?_range (Nat.mod_lt i (by decide : 0 < 8)), Option.map_some,
     Option.getD_some]
@@ -252,5 +274,10 @@ theorem publicInput_digest {setup : Setup} (statement : Statement setup) :
   have address : 8 * (i / 8) + i % 8 = i := by omega
   rw [address, getElem!_pos _ i (by simpa only [ByteArray.size, Vector.size_toArray] using hi)]
   rfl
+
+/-- The four-limb public input round-trips to the statement's digest. -/
+theorem PublishedStatement.publicInput_digest {setup : Setup} (statement : PublishedStatement setup) :
+    Compiled.publicInputDigest statement.publicInput = statement.digest :=
+  digestInput_digest statement.digest
 
 end LeanVmSecurity.Recursion

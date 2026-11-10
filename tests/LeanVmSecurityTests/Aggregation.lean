@@ -41,7 +41,8 @@ def node (name : String) (rawCount : Nat) : IO (ByteArray × List SignatureClaim
   let input ← IO.FS.readBinFile s!"{directory}/public_input.bin"
   check "statement digest" (⟨(Commit.hash statement).toArray⟩ == input)
   let published ← claims (← IO.FS.readBinFile s!"{directory}/xmss-claims.bin")
-  check "canonical XMSS claims" (published == sortedClaims published)
+  check "strictly ordered XMSS claims"
+    ((published.zip published.tail).all fun (a, b) => decide (a.orderKey < b.orderKey))
   check "empty SPHINCS list" ((← IO.FS.readBinFile s!"{directory}/sphincs-claims.bin").isEmpty)
   for i in [:rawCount] do
     let signature ← IO.FS.readBinFile s!"{directory}/xmss-{i}.bin"

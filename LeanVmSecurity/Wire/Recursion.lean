@@ -5,7 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import LeanVmSecurity.Wire.Soundness
-public import LeanVmSecurity.Recursion.Soundness
+public import LeanVmSecurity.Recursion.Deployed
 
 /-! Production root checks and same-coins recursive soundness for root proof bytes. -/
 
@@ -17,7 +17,6 @@ set_option maxRecDepth 8192
 namespace LeanVmSecurity.Wire.Recursive
 open LeanVmSecurity LeanVmSecurity.Field LeanVmSecurity.Protocol LeanVmSecurity.Recursion
 open Interaction Interaction.Oracle Interaction.Oracle.Security OracleComp
-open MixedMerkleTree.Knowledge (ExtractorMap NodeAdversary)
 open scoped ENNReal
 
 section
@@ -36,11 +35,13 @@ def daBound : DaPublication → Bool
       (Transcript.squeeze (Transcript.seedDigests
         (Commit.hash "leanDA/rs-membership/v1".toUTF8) claim.root)).1
 
-/-- Final native statement checks: bounded strict signer lists, DA binding and carried evaluation. -/
+/-- Final native statement checks: bounded strict signer lists, DA binding, carried evaluation and
+the deployment's program IV. -/
 def nativeCheck (setup : Setup) (statement : Statement setup) : Bool :=
   decide (statement.xmss.length + statement.sphincs.length < 2 ^ 16) &&
     claimsOrdered statement.xmss && claimsOrdered statement.sphincs && daBound statement.da &&
-    decide (setup.bytecodeMle statement.carried.point = statement.carried.value)
+    decide (setup.bytecodeMle statement.carried.point = statement.carried.value) &&
+    decide (statement.iv = Transcript.programIV setup.bytecode)
 
 /-- Root verification uses the padded statement digest, the byte verifier and native claim check. -/
 def verifyRootBytes (setup : Setup) (statement : Statement setup) (bytes : ProofBytes) : Bool :=
@@ -54,179 +55,92 @@ def verifyRootBytes (setup : Setup) (statement : Statement setup) (bytes : Proof
 
 end
 
-/-- Total typed root parsing; the supplied fixed body only totalizes rejected proof bytes. -/
-def parsedRoot (setup : Setup) (fallback : Proof setup) (statement : Statement setup)
-    (bytes : ProofBytes) : Proof setup :=
+/-- The full-width typed proof of root bytes; rejected bytes have none. -/
+def parseRoot (setup : Setup) (statement : Statement setup) (bytes : ProofBytes) :
+    Option (Proof setup) :=
   match parseAnnounced setup.program setup.choices bytes with
-  | none => fallback
-  | some parsed =>
-    ⟨parsed.announcement, ⟨
+  | none => none
+  | some parsed => some ⟨parsed.announcement, ⟨
       (compiled (setupData (parsed.announcement.params setup.choices ⟨fun _ => 0⟩))
         setup.bytecode statement.publicInput parsed.body).2, 0⟩⟩
 
-/-- The byte adversary's root statement and proof on the identical explicit coins. -/
-def parsedAdversary (setup : Setup) (fallback : Proof setup) {Coins : Type}
-    (A : Coins → Statement setup × ProofBytes) : Coins → Statement setup × Proof setup :=
-  fun c => ((A c).1, parsedRoot setup fallback (A c).1 (A c).2)
-
-/-- Every accepted root byte proof passes typed root acceptance with its native carried claim. -/
-theorem parsedAdversary_accepted (setup : Setup) (fallback : Proof setup) {Coins : Type}
-    (A : Coins → Statement setup × ProofBytes) (c : Coins)
-    (accepted : verifyRootBytes setup (A c).1 (A c).2 = true) :
-    rootAccepted setup (parsedAdversary setup fallback A c).1
-      (parsedAdversary setup fallback A c).2 := by
+/-- Accepted root bytes parse to a typed proof with typed root acceptance. -/
+theorem parseRoot_accepted (setup : Setup) (statement : Statement setup) (bytes : ProofBytes)
+    (accepted : verifyRootBytes setup statement bytes = true) :
+    ∃ proof, parseRoot setup statement bytes = some proof ∧ rootAccepted setup statement proof := by
   obtain ⟨native, wire⟩ := Bool.and_eq_true_iff.mp accepted
-  cases parsedEq : parseAnnounced setup.program setup.choices (A c).2 with
+  cases parsedEq : parseAnnounced setup.program setup.choices bytes with
   | none => simp only [verifyRootBytes, parsedEq, Bool.and_false, Bool.false_eq_true] at accepted
   | some parsed =>
-    have checks : (A c).1.announcement = parsed.announcement.val ∧
+    have checks : statement.announcement = parsed.announcement.val ∧
         check (setupData (parsed.announcement.params setup.choices ⟨fun _ => 0⟩))
-          setup.bytecode (A c).1.publicInput parsed.body = true := by
+          setup.bytecode statement.publicInput parsed.body = true := by
       simpa only [parsedEq, Bool.and_eq_true, decide_eq_true_eq] using wire
-    have verified := (check_iff (parsed.announcement.params setup.choices (A c).1.publicInput)
+    have verified := (check_iff (parsed.announcement.params setup.choices statement.publicInput)
       setup.bytecode parsed.body).mp checks.2
-    have eta : compiled (setupData (parsed.announcement.params setup.choices (A c).1.publicInput))
-        setup.bytecode (A c).1.publicInput parsed.body =
-      ⟨PUnit.unit, (compiled (setupData (parsed.announcement.params setup.choices (A c).1.publicInput))
-        setup.bytecode (A c).1.publicInput parsed.body).2⟩ := by
-      cases compiled (setupData (parsed.announcement.params setup.choices (A c).1.publicInput))
-        setup.bytecode (A c).1.publicInput parsed.body with
+    have eta : compiled (setupData (parsed.announcement.params setup.choices statement.publicInput))
+        setup.bytecode statement.publicInput parsed.body =
+      ⟨PUnit.unit, (compiled (setupData (parsed.announcement.params setup.choices statement.publicInput))
+        setup.bytecode statement.publicInput parsed.body).2⟩ := by
+      cases compiled (setupData (parsed.announcement.params setup.choices statement.publicInput))
+        setup.bytecode statement.publicInput parsed.body with
       | mk statement proof => cases statement; rfl
     rw [eta] at verified
-    simp only [parsedAdversary, parsedRoot, parsedEq]
-    change (A c).1.announcement = parsed.announcement.val ∧
-      Compiled.verify (parsed.announcement.params setup.choices (A c).1.publicInput) setup.bytecode
+    have statementChecks := Bool.and_eq_true_iff.mp native
+    simp only [parseRoot, parsedEq]
+    refine ⟨_, rfl, ?_⟩
+    change statement.announcement = parsed.announcement.val ∧
+      Compiled.verify (parsed.announcement.params setup.choices statement.publicInput) setup.bytecode
         ⟨PUnit.unit, (compiled (setupData (parsed.announcement.params setup.choices ⟨fun _ => 0⟩))
-          setup.bytecode (A c).1.publicInput parsed.body).2⟩ ∧ _
-    exact ⟨checks.1, verified, of_decide_eq_true (Bool.and_eq_true_iff.mp native).2⟩
+          setup.bytecode statement.publicInput parsed.body).2⟩ ∧ _
+    exact ⟨checks.1, verified, of_decide_eq_true (Bool.and_eq_true_iff.mp statementChecks.1).2,
+      of_decide_eq_true statementChecks.2⟩
 
-/-- One byte adversary runs once and charges additive extraction in the complete tree game. -/
-theorem knowledgeSoundness (setup : Setup) (guest : GuestInterface setup)
-    (correct : GuestCorrect guest) (X : Extractors)
-    (fallback : NodeStatement setup × Proof setup) (parseFallback : Proof setup) {Coins : Type} [SampleableType Coins]
-    (A : Coins → Statement setup × ProofBytes) (depth fanout : ℕ)
-    (fanoutBound : ∀ s w, (argument setup guest).Relation s w →
-      ((argument setup guest).children w).length ≤ fanout) :
-    Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[
-      verifyRootBytes setup (A c).1 (A c).2 = true ∧
-      ¬ (Generic.Deep (fullArgument setup guest) depth (rootAdversary setup (parsedAdversary setup parseFallback A) c).1
-        (Generic.treeExtractor (argument setup guest) (extractorFamily setup X) fallback depth
-          (rootAdversary setup (parsedAdversary setup parseFallback A)) c) ∧
-        (FrontierClosed setup guest depth (rootAdversary setup (parsedAdversary setup parseFallback A) c).1
-          (Generic.treeExtractor (argument setup guest) (extractorFamily setup X) fallback depth
-            (rootAdversary setup (parsedAdversary setup parseFallback A)) c) →
-          PublicationsCovered setup guest depth (rootAdversary setup (parsedAdversary setup parseFallback A) c).1
-            (Generic.treeExtractor (argument setup guest) (extractorFamily setup X) fallback depth
-              (rootAdversary setup (parsedAdversary setup parseFallback A)) c)))] ≤
-    treeError setup (treeAdversary setup guest X fallback
-      (parsedAdversary setup parseFallback A) depth fanout) := by
-  refine (prEvent_mono ($ᵗ Coins : ProbComp Coins) _ _ ?_).trans
-    (Recursion.knowledgeSoundness setup guest correct X fallback
-      (parsedAdversary setup parseFallback A) depth fanout fanoutBound)
-  intro c bad
-  exact ⟨parsedAdversary_accepted setup parseFallback A c bad.1, bad.2⟩
+/-- The root node and its target-extracted tree, when the root bytes parse. -/
+def extractTree (setup : Setup) (guest : GuestInterface setup)
+    (predict : Commit.Digest → Commit.Op) (statement : Statement setup) (bytes : ProofBytes)
+    (depth : ℕ) : Option (NodeStatement setup × Generic.WitnessTree (NodeStatement setup) (Witness setup)) :=
+  (parseRoot setup statement bytes).map fun proof =>
+    let root := rootNode setup statement proof
+    (root.1, targetTree setup guest predict depth root)
 
-/-- Four tree assumptions charge one byte adversary and additive extraction without path sums. -/
-theorem knowledgeSoundness_of_assumptions (setup : Setup) (guest : GuestInterface setup)
-    (correct : GuestCorrect guest) (X : Extractors)
-    (fallback : NodeStatement setup × Proof setup) (parseFallback : Proof setup) {Coins : Type} [SampleableType Coins]
-    (A : Coins → Statement setup × ProofBytes) (depth fanout : ℕ)
-    (fanoutBound : ∀ s w, (argument setup guest).Relation s w →
-      ((argument setup guest).children w).length ≤ fanout)
-    (ε_node ε_witness ε_query ε_batch : TreeAdversary setup Coins → ℝ≥0∞)
-    (nodes : TreeNodeExtractable setup guest X fallback ε_node)
-    (ci : TreeWitnessCI setup guest X fallback ε_witness)
-    (query : TreeQueryRel setup guest X fallback ε_query)
-    (batch : TreeBatchCI setup guest X fallback ε_batch) :
-    Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[
-      verifyRootBytes setup (A c).1 (A c).2 = true ∧
-      ¬ (Generic.Deep (fullArgument setup guest) depth (rootAdversary setup (parsedAdversary setup parseFallback A) c).1
-        (Generic.treeExtractor (argument setup guest) (extractorFamily setup X) fallback depth
-          (rootAdversary setup (parsedAdversary setup parseFallback A)) c) ∧
-        (FrontierClosed setup guest depth (rootAdversary setup (parsedAdversary setup parseFallback A) c).1
-          (Generic.treeExtractor (argument setup guest) (extractorFamily setup X) fallback depth
-            (rootAdversary setup (parsedAdversary setup parseFallback A)) c) →
-          PublicationsCovered setup guest depth (rootAdversary setup (parsedAdversary setup parseFallback A) c).1
-            (Generic.treeExtractor (argument setup guest) (extractorFamily setup X) fallback depth
-              (rootAdversary setup (parsedAdversary setup parseFallback A)) c)))] ≤
-    let B := treeAdversary setup guest X fallback
-      (parsedAdversary setup parseFallback A) depth fanout
-    ε_node B + ε_witness B + ε_query B + ε_batch B := by
-  refine (prEvent_mono ($ᵗ Coins : ProbComp Coins) _ _ ?_).trans
-    (Recursion.knowledgeSoundness_of_assumptions setup guest correct X fallback
-      (parsedAdversary setup parseFallback A) depth fanout fanoutBound ε_node ε_witness ε_query ε_batch nodes ci query batch)
-  intro c bad
-  exact ⟨parsedAdversary_accepted setup parseFallback A c bad.1, bad.2⟩
+/-- One adversary records the game data of every actual node extracted from parsed root bytes. -/
+def treeAdversary (setup : Setup) (guest : GuestInterface setup)
+    (predict : Commit.Digest → Commit.Op) {Coins : Type}
+    (A : Coins → Statement setup × ProofBytes) (depth : ℕ) : TreeAdversary setup Coins := fun c =>
+  ((parseRoot setup (A c).1 (A c).2).map fun proof =>
+    targetNodes setup guest predict depth (rootNode setup (A c).1 proof)).getD []
 
-/-- Byte-level per-path comparison follows from the tree game by the finite union bound. -/
-theorem knowledgeSoundness_per_path (setup : Setup) (guest : GuestInterface setup)
-    (correct : GuestCorrect guest) (X : Extractors)
-    (fallback : NodeStatement setup × Proof setup) (parseFallback : Proof setup) {Coins : Type} [SampleableType Coins]
-    (A : Coins → Statement setup × ProofBytes) (depth fanout : ℕ)
-    (fanoutBound : ∀ s w, (argument setup guest).Relation s w →
-      ((argument setup guest).children w).length ≤ fanout) :
-    Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[
-      verifyRootBytes setup (A c).1 (A c).2 = true ∧
-      ¬ (Generic.Deep (fullArgument setup guest) depth (rootAdversary setup (parsedAdversary setup parseFallback A) c).1
-        (Generic.treeExtractor (argument setup guest) (extractorFamily setup X) fallback depth
-          (rootAdversary setup (parsedAdversary setup parseFallback A)) c) ∧
-        (FrontierClosed setup guest depth (rootAdversary setup (parsedAdversary setup parseFallback A) c).1
-          (Generic.treeExtractor (argument setup guest) (extractorFamily setup X) fallback depth
-            (rootAdversary setup (parsedAdversary setup parseFallback A)) c) →
-          PublicationsCovered setup guest depth (rootAdversary setup (parsedAdversary setup parseFallback A) c).1
-            (Generic.treeExtractor (argument setup guest) (extractorFamily setup X) fallback depth
-              (rootAdversary setup (parsedAdversary setup parseFallback A)) c)))] ≤
-    (∑ path ∈ Generic.paths fanout depth,
-      oneLevelError setup (Generic.derivedAdversary (argument setup guest) (extractorFamily setup X)
-        fallback (rootAdversary setup (parsedAdversary setup parseFallback A)) path) X) +
-    ∑ path ∈ Generic.paths fanout depth,
-      Batch.ciError setup (batchAdversary setup guest
-        (Generic.derivedAdversary (argument setup guest) (extractorFamily setup X)
-          fallback (rootAdversary setup (parsedAdversary setup parseFallback A)) path) X) := by
-  refine (prEvent_mono ($ᵗ Coins : ProbComp Coins) _ _ ?_).trans
-    (Recursion.knowledgeSoundness_per_path setup guest correct X fallback
-      (parsedAdversary setup parseFallback A) depth fanout fanoutBound)
-  intro c bad
-  exact ⟨parsedAdversary_accepted setup parseFallback A c bad.1, bad.2⟩
+/-- The root bytes parse and their extracted tree is good. -/
+def Extracted (setup : Setup) (guest : GuestInterface setup) (depth : ℕ)
+    (extracted : Option (NodeStatement setup × Generic.WitnessTree (NodeStatement setup) (Witness setup))) :
+    Prop :=
+  ∃ root ∈ extracted, TreeGood setup guest depth root.1 root.2
 
-/-- Per-node assumptions bound the byte-level per-path comparison. -/
-theorem knowledgeSoundness_per_path_of_assumptions (setup : Setup) (guest : GuestInterface setup)
-    (correct : GuestCorrect guest) (X : Extractors)
-    (fallback : NodeStatement setup × Proof setup) (parseFallback : Proof setup) {Coins : Type} [SampleableType Coins]
-    (A : Coins → Statement setup × ProofBytes) (depth fanout : ℕ)
-    (fanoutBound : ∀ s w, (argument setup guest).Relation s w →
-      ((argument setup guest).children w).length ≤ fanout)
-    (ε : NodeAdversary Coins (List K) Commit.Digest → ℝ≥0∞)
-    (εw εq : (Coins → NodeStatement setup × Proof setup) → ℕ → ℝ≥0∞)
-    (εb : (Coins → Batch.Transcript setup) → ℝ≥0∞)
-    (nodes : Compiled.KeccakNodeExtractable X ε)
-    (ci : LeanVmWitnessCI setup X εw) (query : LeanVmQueryRel setup X εq) (batch : Batch.BatchCI setup εb) :
+/-- Accepted root bytes of the deployed guest have a full extracted execution tree and, at a
+closed frontier, publication coverage, except with the five game advantages. -/
+theorem knowledgeSoundness (correct : GuestCorrect (GuestReader.interface Aggregation.setup))
+    {Coins : Type} [SampleableType Coins] (predict : Commit.Digest → Commit.Op)
+    (A : Coins → Statement Aggregation.setup × ProofBytes) (depth : ℕ) :
+    let guest := GuestReader.interface Aggregation.setup
+    let B := treeAdversary Aggregation.setup guest predict A depth
     Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[
-      verifyRootBytes setup (A c).1 (A c).2 = true ∧
-      ¬ (Generic.Deep (fullArgument setup guest) depth (rootAdversary setup (parsedAdversary setup parseFallback A) c).1
-        (Generic.treeExtractor (argument setup guest) (extractorFamily setup X) fallback depth
-          (rootAdversary setup (parsedAdversary setup parseFallback A)) c) ∧
-        (FrontierClosed setup guest depth (rootAdversary setup (parsedAdversary setup parseFallback A) c).1
-          (Generic.treeExtractor (argument setup guest) (extractorFamily setup X) fallback depth
-            (rootAdversary setup (parsedAdversary setup parseFallback A)) c) →
-          PublicationsCovered setup guest depth (rootAdversary setup (parsedAdversary setup parseFallback A) c).1
-            (Generic.treeExtractor (argument setup guest) (extractorFamily setup X) fallback depth
-              (rootAdversary setup (parsedAdversary setup parseFallback A)) c)))] ≤
-    (∑ path ∈ Generic.paths fanout depth,
-      let Ap := Generic.derivedAdversary (argument setup guest) (extractorFamily setup X)
-        fallback (rootAdversary setup (parsedAdversary setup parseFallback A)) path
-      (∑' position : Compiled.Indexed.PositionIndex (compiledFamily setup) (compiledAdversary setup Ap),
-        ε (Compiled.Indexed.nodeAdversary (compiledFamily setup) (compiledAdversary setup Ap) X position.val.1 position.val.2)) +
-      (∑' rank : Compiled.Indexed.RankIndex (compiledFamily setup) (compiledAdversary setup Ap), εw Ap rank.val) +
-      ∑' rank : Compiled.Indexed.RankIndex (compiledFamily setup) (compiledAdversary setup Ap), εq Ap rank.val) +
-    ∑ path ∈ Generic.paths fanout depth,
-      εb (batchAdversary setup guest
-        (Generic.derivedAdversary (argument setup guest) (extractorFamily setup X)
-          fallback (rootAdversary setup (parsedAdversary setup parseFallback A)) path) X) := by
-  refine (prEvent_mono ($ᵗ Coins : ProbComp Coins) _ _ ?_).trans
-    (Recursion.knowledgeSoundness_per_path_of_assumptions setup guest correct X fallback
-      (parsedAdversary setup parseFallback A) depth fanout fanoutBound ε εw εq εb nodes ci query batch)
+      verifyRootBytes Aggregation.setup (A c).1 (A c).2 = true ∧
+        ¬ Extracted Aggregation.setup guest depth
+          (extractTree Aggregation.setup guest predict (A c).1 (A c).2 depth)] ≤
+      Adv.merkleExtract B + Adv.witnessCI B + Adv.queryCI B + Adv.batchCI B +
+        Adv.collision (collisionAdversary Aggregation.setup B) := by
+  intro guest B
+  refine (prEvent_mono ($ᵗ Coins : ProbComp Coins) _ _ ?_).trans (bad_le_adv Aggregation.setup B)
   intro c bad
-  exact ⟨parsedAdversary_accepted setup parseFallback A c bad.1, bad.2⟩
+  obtain ⟨proof, parsed, accepted⟩ := parseRoot_accepted Aggregation.setup (A c).1 (A c).2 bad.1
+  by_contra good
+  obtain ⟨verified, fresh, carried⟩ := rootNode_verifies Aggregation.setup guest _ _ accepted
+  have deep := targetTree_sound Aggregation.setup guest correct predict depth
+    (rootNode Aggregation.setup (A c).1 proof) verified fresh carried
+    fun node member nodeBad => good ⟨node, by simpa only [B, treeAdversary, parsed, Option.map_some,
+      Option.getD_some] using member, nodeBad⟩
+  exact bad.2 ⟨_, by simp only [extractTree, parsed, Option.map_some]; rfl,
+    deep, coverage_propagates Aggregation.setup guest depth _ _ deep⟩
 
 end LeanVmSecurity.Wire.Recursive
