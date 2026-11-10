@@ -85,6 +85,20 @@ theorem instructionBaseFacts_sound (read : K → Option E) (r next : Regs K) (in
     · exact ⟨y, hy, inside.2.1⟩
     · exact ⟨z, hz, inside.2.2⟩
 
+/-- Successful membership checks also certify definedness of their actual instruction operands. -/
+def instructionReadEquations (ins : Instr) : List Equation :=
+  (instructionBaseFacts ins).map fun term => ⟨term, term⟩
+
+/-- Every extracted read equality includes the actual successful operand read. -/
+theorem instructionReadEquations_sound (read : K → Option E) (r next : Regs K) (ins : Instr)
+    (execution : executeWith read r ins = some next) :
+    ∀ eq ∈ instructionReadEquations ins, eq.Holds read r.fp := by
+  intro eq member
+  obtain ⟨term, selected, same⟩ := List.mem_map.mp member
+  cases same
+  obtain ⟨value, hv, _⟩ := instructionBaseFacts_sound read r next ins execution term selected
+  exact ⟨value, hv, hv⟩
+
 /-- Finite base-field certificates reference instruction facts or use pure field closure. -/
 inductive BaseProof where
   /-- Refer to a base-field fact established by an executed instruction. -/

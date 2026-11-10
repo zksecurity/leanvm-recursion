@@ -5,6 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.Control
+public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.AddressFacts
 
 /-! Complete straight-line function-range validation with exact source parameters and return ABI. -/
 
@@ -59,7 +60,7 @@ def checkReturn (raw : Array Translation.Pinned.RawInstruction) (f : Function) (
 def validateAt (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) (f : Function)
     (map : FrameMap) (certificate : Certificate) : Bool :=
   let code := linearCode raw f
-  let premises := code.filterMap instructionEquation
+  let premises := addressClosure (code.filterMap instructionEquation)
   f.check f.entry && code.length + 1 == f.size &&
     checkInterval (program raw) f.entry code && checkReturn raw f certificate.condition &&
     (ValueTerm.scalar (.local (gpow certificate.condition))).checkEq premises
@@ -104,9 +105,10 @@ theorem validateAt_sound (ast : Ast) (raw : Array Translation.Pinned.RawInstruct
   have interval := checked.1.1.1.2
   obtain ⟨before, fetched⟩ := checkInterval_sound (program raw) f.entry (linearCode raw f) interval
   intro κ image steps fp execution env represented
-  have valid := prefixEquations_sound (program raw) image (linearCode raw f) f.entry steps fp before fetched execution
+  have instructionValid := prefixEquations_sound (program raw) image (linearCode raw f) f.entry steps fp before fetched execution
+  have valid := addressClosure_sound _ image.read fp instructionValid
   have source := checked.2
-  cases hs : checkStaticBody ast ((linearCode raw f).filterMap instructionEquation) map f.source.body certificate.source with
+  cases hs : checkStaticBody ast (addressClosure ((linearCode raw f).filterMap instructionEquation)) map f.source.body certificate.source with
   | none => simp only [hs] at source; contradiction
   | some actual =>
     simp only [hs] at source
@@ -145,7 +147,8 @@ theorem returnConditionAt_sound (ast : Ast) (raw : Array Translation.Pinned.RawI
     image.read (fp * gpow certificate.condition) = some 1 := by
   simp only [validateAt, Bool.and_eq_true] at checked
   obtain ⟨before, fetched⟩ := checkInterval_sound (program raw) f.entry (linearCode raw f) checked.1.1.1.2
-  have valid := prefixEquations_sound (program raw) image (linearCode raw f) f.entry steps fp before fetched execution
+  have instructionValid := prefixEquations_sound (program raw) image (linearCode raw f) f.entry steps fp before fetched execution
+  have valid := addressClosure_sound _ image.read fp instructionValid
   obtain ⟨value, hl, hr⟩ := ValueTerm.checkEq_sound _ image.read fp valid
     (.scalar (.local (gpow certificate.condition))) (.scalar (.constant 1)) (.scalar certificate.conditionProof) checked.1.2
   cases hr

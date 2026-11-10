@@ -44,6 +44,48 @@ def Term.eval (read : K → Option E) (fp : K) : Term → Option E
   | .add left right => do pure ((← left.eval read fp) + (← right.eval read fp))
   | .mul left right => do pure ((← left.eval read fp) * (← right.eval read fp))
 
+/-- Select a strict operand that must be defined when its enclosing term successfully evaluates. -/
+def Term.operand (term : Term) (index : Nat) : Option Term :=
+  match term, index with
+  | .add left _, 0 | .mul left _, 0 | .pow left _, 0 | .load left _, 0 => some left
+  | .add _ right, 1 | .mul _ right, 1 => some right
+  | _, _ => none
+
+/-- Successful compound evaluation certifies each selected operand's actual defined value. -/
+theorem Term.operand_defined (read : K → Option E) (fp : K) (term part : Term) (index : Nat) (value : E)
+    (evaluated : term.eval read fp = some value) (selected : term.operand index = some part) :
+    ∃ x, part.eval read fp = some x := by
+  cases term with
+  | constant | «local» | frame => cases index <;> cases selected
+  | add left right | mul left right =>
+    cases index with
+    | zero =>
+      cases selected
+      obtain ⟨x, hx, _⟩ := Option.bind_eq_some_iff.mp evaluated
+      exact ⟨x, hx⟩
+    | succ index =>
+      cases index with
+      | zero =>
+        cases selected
+        obtain ⟨x, _, rest⟩ := Option.bind_eq_some_iff.mp evaluated
+        obtain ⟨y, hy, _⟩ := Option.bind_eq_some_iff.mp rest
+        exact ⟨y, hy⟩
+      | succ => cases selected
+  | pow base exponent =>
+    cases index with
+    | zero =>
+      cases selected
+      obtain ⟨x, hx, _⟩ := Option.map_eq_some_iff.mp evaluated
+      exact ⟨x, hx⟩
+    | succ => cases selected
+  | load pointer offset =>
+    cases index with
+    | zero =>
+      cases selected
+      obtain ⟨x, hx, _⟩ := Option.bind_eq_some_iff.mp evaluated
+      exact ⟨x, hx⟩
+    | succ => cases selected
+
 /-- A checked equality requires both operands to be defined and equal. -/
 structure Equation where
   /-- The left symbolic operand. -/
@@ -77,6 +119,20 @@ inductive EqualityProof where
   | left (proof : EqualityProof)
   /-- An established right operand is defined and equal to itself. -/
   | right (proof : EqualityProof)
+  /-- Select a defined operand of an established left-hand expression. -/
+  | operand (index : Nat) (proof : EqualityProof)
+  /-- Eliminate the additive zero for a defined term. -/
+  | addZero (proof : EqualityProof)
+  /-- Eliminate the multiplicative identity for a defined term. -/
+  | mulOne (proof : EqualityProof)
+  /-- An exact frame address is a pure defined value. -/
+  | frame (offset : K)
+  /-- Raise both sides of a defined equality to the same natural power. -/
+  | pow (proof : EqualityProof) (exponent : Nat)
+  /-- Evaluate a literal field power. -/
+  | constantPow (value : E) (exponent : Nat)
+  /-- Transport a successfully read indirect cell along a defined pointer equality. -/
+  | load (pointer : EqualityProof) (offset : K) (read : EqualityProof)
 
 /-- Check a finite equality derivation without inspecting memory or accepting semantic assumptions. -/
 def EqualityProof.check (premises : List Equation) : EqualityProof → Option Equation
@@ -106,6 +162,28 @@ def EqualityProof.check (premises : List Equation) : EqualityProof → Option Eq
   | .right proof => do
     let eq ← proof.check premises
     pure ⟨eq.right, eq.right⟩
+
+  | .operand index proof => do
+    let eq ← proof.check premises
+    let part ← eq.left.operand index
+    pure ⟨part, part⟩
+  | .addZero proof => do
+    let eq ← proof.check premises
+    pure ⟨.add eq.left (.constant 0), eq.left⟩
+  | .mulOne proof => do
+    let eq ← proof.check premises
+    pure ⟨.mul eq.left (.constant 1), eq.left⟩
+  | .frame offset => some ⟨.frame offset, .frame offset⟩
+  | .pow proof exponent => do
+    let eq ← proof.check premises
+    pure ⟨.pow eq.left exponent, .pow eq.right exponent⟩
+  | .constantPow value exponent => some ⟨.pow (.constant value) exponent, .constant (value ^ exponent)⟩
+
+  | .load pointer offset read => do
+    let address ← pointer.check premises
+    let cell ← read.check premises
+    guard (cell.left = .load address.left offset)
+    pure ⟨.load address.left offset, .load address.right offset⟩
 
 /-- Every accepted equality certificate establishes a defined equality in the identical memory image. -/
 theorem EqualityProof.check_sound (premises : List Equation) (read : K → Option E) (fp : K)
@@ -160,6 +238,50 @@ theorem EqualityProof.check_sound (premises : List Equation) (read : K → Optio
     cases hresult
     obtain ⟨x, _, hr⟩ := ih _ heq
     exact ⟨x, hr, hr⟩
+
+  | operand index proof ih =>
+    obtain ⟨eq, checkedEq, rest⟩ := Option.bind_eq_some_iff.mp checked
+    obtain ⟨part, selected, same⟩ := Option.bind_eq_some_iff.mp rest
+    cases same
+    obtain ⟨value, defined, _⟩ := ih eq checkedEq
+    obtain ⟨x, hx⟩ := Term.operand_defined read fp eq.left part index value defined selected
+    exact ⟨x, hx, hx⟩
+  | addZero proof ih =>
+    obtain ⟨eq, checkedEq, same⟩ := Option.bind_eq_some_iff.mp checked
+    cases same
+    obtain ⟨value, defined, _⟩ := ih eq checkedEq
+    refine ⟨value, ?_, defined⟩
+    simp only [Term.eval, defined]
+    exact congrArg some (add_zero value)
+  | mulOne proof ih =>
+    obtain ⟨eq, checkedEq, same⟩ := Option.bind_eq_some_iff.mp checked
+    cases same
+    obtain ⟨value, defined, _⟩ := ih eq checkedEq
+    refine ⟨value, ?_, defined⟩
+    simp only [Term.eval, defined]
+    exact congrArg some (mul_one value)
+  | frame offset => cases checked; exact ⟨ofK (fp * offset), rfl, rfl⟩
+  | pow proof exponent ih =>
+    obtain ⟨eq, checkedEq, same⟩ := Option.bind_eq_some_iff.mp checked
+    cases same
+    obtain ⟨value, left, right⟩ := ih eq checkedEq
+    exact ⟨value ^ exponent, by simp only [Term.eval, left]; rfl, by simp only [Term.eval, right]; rfl⟩
+  | constantPow value exponent => cases checked; exact ⟨value ^ exponent, rfl, rfl⟩
+
+  | load pointer offset readProof ihPointer ihRead =>
+    obtain ⟨address, checkedAddress, rest⟩ := Option.bind_eq_some_iff.mp checked
+    obtain ⟨cell, checkedCell, rest⟩ := Option.bind_eq_some_iff.mp rest
+    have sameLeft : cell.left = .load address.left offset := by
+      by_contra h
+      simp only [guard, h, ↓reduceIte] at rest
+      contradiction
+    simp only [guard, sameLeft, ↓reduceIte, pure] at rest
+    cases rest
+    obtain ⟨p, left, right⟩ := ihPointer address checkedAddress
+    obtain ⟨value, cellRead, _⟩ := ihRead cell checkedCell
+    rw [sameLeft] at cellRead
+    refine ⟨value, cellRead, ?_⟩
+    simpa only [Term.eval, left, right] using cellRead
 
 /-- Extract the directly asserted field equality of an arithmetic or cell-dereference instruction. -/
 def instructionEquation : Instr → Option Equation
