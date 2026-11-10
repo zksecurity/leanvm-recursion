@@ -123,6 +123,10 @@ inductive EqualityProof where
   | operand (index : Nat) (proof : EqualityProof)
   /-- Eliminate the additive zero for a defined term. -/
   | addZero (proof : EqualityProof)
+  /-- Eliminate a leading additive zero for a defined term. -/
+  | zeroAdd (proof : EqualityProof)
+  /-- Eliminate a leading multiplicative identity for a defined term. -/
+  | oneMul (proof : EqualityProof)
   /-- Eliminate the multiplicative identity for a defined term. -/
   | mulOne (proof : EqualityProof)
   /-- An exact frame address is a pure defined value. -/
@@ -170,6 +174,12 @@ def EqualityProof.check (premises : List Equation) : EqualityProof → Option Eq
   | .addZero proof => do
     let eq ← proof.check premises
     pure ⟨.add eq.left (.constant 0), eq.left⟩
+  | .zeroAdd proof => do
+    let eq ← proof.check premises
+    pure ⟨.add (.constant 0) eq.left, eq.left⟩
+  | .oneMul proof => do
+    let eq ← proof.check premises
+    pure ⟨.mul (.constant 1) eq.left, eq.left⟩
   | .mulOne proof => do
     let eq ← proof.check premises
     pure ⟨.mul eq.left (.constant 1), eq.left⟩
@@ -253,6 +263,20 @@ theorem EqualityProof.check_sound (premises : List Equation) (read : K → Optio
     refine ⟨value, ?_, defined⟩
     simp only [Term.eval, defined]
     exact congrArg some (add_zero value)
+  | zeroAdd proof ih =>
+    obtain ⟨eq, checkedEq, same⟩ := Option.bind_eq_some_iff.mp checked
+    cases same
+    obtain ⟨value, defined, _⟩ := ih eq checkedEq
+    refine ⟨value, ?_, defined⟩
+    simp only [Term.eval, defined]
+    exact congrArg some (zero_add value)
+  | oneMul proof ih =>
+    obtain ⟨eq, checkedEq, same⟩ := Option.bind_eq_some_iff.mp checked
+    cases same
+    obtain ⟨value, defined, _⟩ := ih eq checkedEq
+    refine ⟨value, ?_, defined⟩
+    simp only [Term.eval, defined]
+    exact congrArg some (one_mul value)
   | mulOne proof ih =>
     obtain ⟨eq, checkedEq, same⟩ := Option.bind_eq_some_iff.mp checked
     cases same

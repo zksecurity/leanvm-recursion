@@ -353,6 +353,9 @@ def inventory(source, ops, ranges, edges):
 def write_coverage(ranges, ops):
     certificate_source = (ROOT / 'LeanVmSecurity/Recursion/Guest/Translation/Dsl/RangePinned.lean').read_text()
     indices = {int(i) for i in re.findall(r'CompilerData\.function(\d+)', certificate_source)}
+    synthesis_source = (ROOT / 'LeanVmSecurity/Recursion/Guest/Translation/Dsl/SynthesisPinned.lean').read_text()
+    selected = re.search(r'def checkedIndices : List Nat := \[(.*?)\]', synthesis_source, re.S)[1]
+    indices.update(map(int, re.findall(r'\d+', selected)))
     checked_names = {ranges[i + 1]['name'] for i in indices}
     coverage = []
     for row in ranges:
