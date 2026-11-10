@@ -12,8 +12,6 @@ MODULE = ROOT / 'LeanVmSecurity/Recursion/Guest/Translation/Dsl/SynthesisHints.l
 
 
 def binding(b):
-    if b is None:
-        return 'none'
     value = b['value']
     kind = value['kind']
     option = lambda x: 'none' if x is None else f'(some {x})'
@@ -28,7 +26,7 @@ def binding(b):
         if run is not None:
             run = f'({run[0]}, {run[1]})'
         location = f"(.address {option(value['base'])} {value['exponent']} {option(run)})"
-    return f"(some ⟨{option(b['integer'])}, {location}⟩)"
+    return f"⟨{option(b['integer'])}, {location}⟩"
 
 
 def main():
@@ -57,15 +55,18 @@ def main():
             if kind == 'enter':
                 statement = event['source']
                 tag, source_line = re.match(r'\(\.(\w+) (\d+)', statement).groups()
-                variable = None
+                variables = []
                 if tag in ['let_', 'letHintWitness']:
-                    variable = json.loads(re.match(r'\(\.\w+ \d+ ("(?:[^"\\]|\\.)*")', statement)[1])
-                stack.append((event['id'], tag, int(source_line), variable))
+                    variables = [json.loads(re.match(r'\(\.\w+ \d+ ("(?:[^"\\]|\\.)*")', statement)[1])]
+                elif tag == 'letTuple':
+                    variables = json.loads(re.match(r'\(\.letTuple \d+ (\[.*?\])', statement)[1])
+                stack.append((event['id'], tag, int(source_line), variables))
             elif kind == 'exit':
-                ident, tag, source_line, variable = stack.pop()
+                ident, tag, source_line, variables = stack.pop()
                 assert ident == event['id']
                 if tag not in ['if_', 'unroll', 'for_', 'return_']:
-                    hints[name].append(f'⟨{source_line}, {binding(state.get(variable))}⟩')
+                    destinations = ', '.join(binding(state[variable]) for variable in variables)
+                    hints[name].append(f'⟨{source_line}, [{destinations}]⟩')
     assert not stack
     output = ['/-', 'Copyright (c) 2026 zkSecurity.',
               'Released under Apache 2.0 license as described in the file LICENSE.', '-/', 'module', '',

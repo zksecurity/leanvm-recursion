@@ -40,4 +40,4 @@ set_option maxHeartbeats 0
   | none => false
   | some raw => (Dsl.Synthesis.range Dsl.Pinned.source raw Dsl.CompilerData.function194
       (Dsl.SynthesisHints.function194.map fun hint =>
-        { hint with binding := hint.binding.map fun binding => { binding with location := .scalar 0 } })).isNone
+        { hint with bindings := hint.bindings.map fun binding => { binding with location := .scalar 0 } })).isNone

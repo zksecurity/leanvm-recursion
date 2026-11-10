@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 
-public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.Inline
+public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.InlineResults
 
 /-! Source-control certificates preserve lexical bindings while expanding checked static branches and unrolls. -/
 
@@ -25,6 +25,9 @@ inductive StaticCertificate where
   | unroll (rest : StaticCertificate)
   /-- Execute an exact inline source call in its fresh parameter scope before restoring the caller. -/
   | inlineCall (parameters : List InlineParameterEvidence) (callee rest : StaticCertificate)
+  /-- Bind every scalar or tuple result of an exact inline invocation before checking its caller continuation. -/
+  | inlineBind (parameters : List InlineParameterEvidence) (callee : StaticCertificate)
+      (targets : List Compiler.FrameBinding) (proofs : List ValueEvidence) (rest : StaticCertificate)
 
 /-- Check static control flow and every reachable source assertion until the first return. -/
 def checkStaticBody (ast : Ast) (premises : List Equation) (map : FrameMap) (body : List Stmt) :
@@ -63,6 +66,19 @@ def checkStaticBody (ast : Ast) (premises : List Equation) (map : FrameMap) (bod
     let actual ← checkStaticBody ast premises formal specialized callee
     guard (actual.length = f.returns.length)
     checkStaticBody ast premises map rest certificate
+
+  | .inlineBind parameters callee targets proofs certificate => do
+    let stmt :: rest := body | none
+    let (name, args, names) ← inlineBinding stmt
+    guard (map.integer ast (.call name args) = none)
+    let f ← ast.function name
+    guard f.inline
+    let formal ← checkInlineParameters ast map premises f.params args parameters
+    let specialized ← map.specialize ast f.params args f.body
+    let actual ← checkStaticBody ast premises formal specialized callee
+    guard (actual.length = f.returns.length)
+    let next ← checkInlineResults premises map names actual targets proofs
+    checkStaticBody ast premises next rest certificate
 
 /-- A successfully interpreted symbolic tuple retains its exact source arity. -/
 theorem valueTuple_length (read : K → Option E) (fp : K) (terms : List ValueTerm) (values : List Value)
@@ -160,5 +176,33 @@ theorem checkStaticBody_sound (ast : Ast) (premises : List Equation)
         calleeSource (by simp only [inline, ↓reduceIte]) widthValues widthValues
       obtain ⟨output, callerSource, tuple⟩ := ihRest map rest env represents terms tailChecked
       exact ⟨output, .next (.call invocation) callerSource, tuple⟩
+  | inlineBind parameters callee targets proofs certificate ihCallee ihRest =>
+    cases body with
+    | nil => cases checked
+    | cons stmt rest =>
+      obtain ⟨decoded, foundBinding, tail⟩ := Option.bind_eq_some_iff.mp checked
+      rcases decoded with ⟨name, args, names⟩
+      obtain ⟨noInteger, tail⟩ := guard_some tail
+      obtain ⟨f, found, tail⟩ := Option.bind_eq_some_iff.mp tail
+      obtain ⟨inline, tail⟩ := guard_some tail
+      obtain ⟨formal, parametersChecked, tail⟩ := Option.bind_eq_some_iff.mp tail
+      obtain ⟨specialized, specializedChecked, tail⟩ := Option.bind_eq_some_iff.mp tail
+      obtain ⟨actual, bodyChecked, tail⟩ := Option.bind_eq_some_iff.mp tail
+      obtain ⟨width, tail⟩ := guard_some tail
+      obtain ⟨next, resultsChecked, tailChecked⟩ := Option.bind_eq_some_iff.mp tail
+      obtain ⟨formalEnv, parametersSource, formalRepresented⟩ := checkInlineParameters_sound ast map premises
+        read fp env represents valid f.params args parameters formal parametersChecked
+      obtain ⟨values, calleeSource, calleeTuple⟩ := ihCallee formal specialized formalEnv formalRepresented actual bodyChecked
+      have widthValues : values.length = f.returns.length :=
+        (valueTuple_length read fp actual values calleeTuple).trans width
+      have invocation : Invoke ast read env name args values := .body found (inline ▸ parametersSource)
+        ((map.specialize_sound ast f.params args f.body env read fp represents) ▸ specializedChecked)
+        calleeSource (by simp only [inline, ↓reduceIte]) widthValues widthValues
+      obtain ⟨count, middle, bindings, represented⟩ := checkInlineResults_sound ast premises read fp valid names actual
+        targets proofs map next env represents values calleeTuple resultsChecked
+      have step := inlineBinding_sound ast read env middle stmt name args names values foundBinding invocation
+        ((map.integer_sound ast (.call name args) env read fp represents).symm.trans noInteger) count bindings
+      obtain ⟨output, callerSource, tuple⟩ := ihRest next rest middle represented terms tailChecked
+      exact ⟨output, .next step callerSource, tuple⟩
 
 end LeanVmSecurity.Recursion.Translation.Dsl

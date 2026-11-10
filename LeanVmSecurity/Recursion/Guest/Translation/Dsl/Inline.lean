@@ -35,6 +35,11 @@ def checkInlineParameters (ast : Ast) (caller : FrameMap) (premises : List Equat
     let actual ← caller.encode ast e
     guard (actual.checkEq premises location.term transfer)
     pure ((name, ⟨none, location⟩) :: (← checkInlineParameters ast caller premises ps es certificates))
+  | ⟨name, .runtime (.stackBuf n)⟩ :: ps, e :: es, .runtime (.stack offset size) transfer :: certificates => do
+    guard (size = n)
+    let actual ← caller.encode ast e
+    guard (actual.checkEq premises (.buffer (gpow offset) size) transfer)
+    pure ((name, ⟨none, .stack offset size⟩) :: (← checkInlineParameters ast caller premises ps es certificates))
   | _, _, _ => none
 
 /-- Computed inline parameters satisfy the source calling convention at the exact exported locations. -/
@@ -98,7 +103,25 @@ theorem checkInlineParameters_sound (ast : Ast) (caller : FrameMap) (premises : 
               exact represented.bind name ⟨none, .address none n none⟩ _ rfl
         | runtime shape =>
           cases shape with
-          | stackBuf => cases certificate <;> cases checked
+          | stackBuf n =>
+              cases certificate with
+              | const => cases checked
+              | runtime location transfer =>
+                cases location <;> try cases checked
+                rename_i offset size
+                obtain ⟨sizeChecked, rest⟩ := guard_some checked
+                obtain ⟨actual, he, rest⟩ := Option.bind_eq_some_iff.mp rest
+                obtain ⟨accepted, rest⟩ := guard_some rest
+                obtain ⟨tail, ht, same⟩ := Option.bind_eq_some_iff.mp rest
+                cases same
+                obtain ⟨a, ha, hb⟩ := ValueTerm.checkEq_sound premises read fp valid actual (.buffer (gpow offset) size) transfer accepted
+                have actualValue : a = .buffer (fp * gpow offset) size := (Option.some.inj hb).symm
+                subst a
+                obtain ⟨formal, parameters, represented⟩ := ih es certificates tail ht
+                have sourceArg := caller.encode_sound ast env read fp represents e actual (.buffer (fp * gpow offset) size) he ha
+                subst size
+                refine ⟨bind formal name (.buffer (fp * gpow offset) n) none, .inlineStack sourceArg parameters, ?_⟩
+                exact represented.bind name ⟨none, .stack offset n⟩ _ rfl
           | scalar =>
               cases certificate with
               | const => cases checked

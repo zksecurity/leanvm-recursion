@@ -16,7 +16,7 @@ namespace LeanVmSecurity.Recursion.Translation.Dsl.Synthesis
 structure Hint where
   /-- Source line of this expanded occurrence. -/
   line : Nat
-  /-- Exact destination descriptor for a binding occurrence. -/
-  binding : Option Compiler.FrameBinding
+  /-- Exact destination descriptors in source tuple order, or an empty list for a nonbinding occurrence. -/
+  bindings : List Compiler.FrameBinding
 
 end LeanVmSecurity.Recursion.Translation.Dsl.Synthesis

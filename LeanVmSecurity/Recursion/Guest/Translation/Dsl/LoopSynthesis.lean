@@ -34,7 +34,43 @@ def body (ast : Ast) (premises : List Equation) : Nat → FrameMap → List Stmt
       let (certificate, final, remaining) ← body ast premises fuel map
         (unrollBody name inner l (h - l) ++ rest) hints
       pure (.unroll certificate, final, remaining)
+    | stmt@(.call line name args) :: rest =>
+      if name ∈ adviceNames then
+        let hint :: hints := hints | none
+        let clause ← Synthesis.clause ast premises map stmt hint
+        let next ← checkFrameStep ast map premises stmt clause
+        let (certificate, final, remaining) ← body ast premises fuel next rest hints
+        pure (.step clause certificate, final, remaining)
+      else
+        let f ← ast.function name
+        guard f.inline
+        let parameters ← Synthesis.inlineParameters ast premises map f.params args
+        let formal ← checkInlineParameters ast map premises f.params args parameters
+        let specialized ← map.specialize ast f.params args f.body
+        let (callee, actual, remaining) ← Synthesis.body ast premises fuel formal specialized hints
+        guard (actual.length = f.returns.length)
+        let hint :: remaining := remaining | none
+        guard (hint.line = line)
+        let (certificate, final, remaining) ← body ast premises fuel map rest remaining
+        pure (.inlineCall parameters callee certificate, final, remaining)
     | stmt :: rest =>
+      if let some (name, args, names) := inlineBinding stmt then
+        if name != "const" && name != "len" then
+          let f ← ast.function name
+          guard f.inline
+          let parameters ← Synthesis.inlineParameters ast premises map f.params args
+          let formal ← checkInlineParameters ast map premises f.params args parameters
+          let specialized ← map.specialize ast f.params args f.body
+          let (callee, actual, remaining) ← Synthesis.body ast premises fuel formal specialized hints
+          guard (actual.length = f.returns.length)
+          let hint :: remaining := remaining | none
+          let line := match stmt with | .let_ line .. | .letTuple line .. => line | _ => 0
+          guard (hint.line = line ∧ hint.bindings.length = actual.length)
+          let proofs ← (actual.zip hint.bindings).mapM fun (source, target) =>
+            Synthesis.binding premises source target.location.term
+          let next ← checkInlineResults premises map names actual hint.bindings proofs
+          let (certificate, final, remaining) ← body ast premises fuel next rest remaining
+          return (.inlineBind parameters callee hint.bindings proofs certificate, final, remaining)
       let hint :: hints := hints | none
       let clause ← Synthesis.clause ast premises map stmt hint
       let next ← checkFrameStep ast map premises stmt clause

@@ -32,20 +32,20 @@ def clause (ast : Ast) (premises : List Equation) (map : FrameMap) (stmt : Stmt)
   match stmt with
   | .let_ line _ (.stackBuf _) =>
     guard (line = hint.line)
-    let ⟨_, .stack offset _⟩ ← hint.binding | none
+    let [⟨_, .stack offset _⟩] := hint.bindings | none
     pure (.stack offset)
   | .let_ line _ (.heapBuf _) =>
     guard (line = hint.line)
-    let ⟨_, .scalar offset⟩ ← hint.binding | none
+    let [⟨_, .scalar offset⟩] := hint.bindings | none
     pure (.heap offset)
   | .let_ line _ (.heapBufDyn e) =>
     guard (line = hint.line)
-    let ⟨_, .scalar offset⟩ ← hint.binding | none
+    let [⟨_, .scalar offset⟩] := hint.bindings | none
     let size ← map.encode ast e
     pure (.heapDynamic offset (← value premises size))
   | .letHintWitness line _ _ =>
     guard (line = hint.line)
-    let ⟨_, .scalar offset⟩ ← hint.binding | none
+    let [⟨_, .scalar offset⟩] := hint.bindings | none
     pure (.hint offset)
   | .hintWitness line destination _ =>
     guard (line = hint.line)
@@ -53,7 +53,7 @@ def clause (ast : Ast) (premises : List Equation) (map : FrameMap) (stmt : Stmt)
     pure (.advice (← value premises source))
   | .let_ line _ (.fieldDiv a b) =>
     guard (line = hint.line)
-    let destination ← hint.binding
+    let [destination] := hint.bindings | none
     let .scalar quotient := destination.location.term | none
     let .scalar numerator ← map.encode ast a | none
     let .scalar denominator ← map.encode ast b | none
@@ -64,7 +64,7 @@ def clause (ast : Ast) (premises : List Equation) (map : FrameMap) (stmt : Stmt)
     pure (.division destination multiplication (.right (.equal multiplication (.equal normal.2 (.constant literal)))))
   | .let_ line _ e =>
     guard (line = hint.line)
-    let destination ← hint.binding
+    let [destination] := hint.bindings | none
     let source ← map.encode ast e
     pure (.binding destination (← binding premises source destination.location.term))
   | .call line name args =>
@@ -120,6 +120,11 @@ def inlineParameters (ast : Ast) (premises : List Equation) (map : FrameMap) :
     let actual ← map.encode ast e
     let evidence ← binding premises actual destination.term
     pure (.runtime destination evidence :: (← inlineParameters ast premises map ps es))
+  | ⟨_, .runtime (.stackBuf _)⟩ :: ps, e :: es => do
+    let destination ← location ast premises map e
+    let actual ← map.encode ast e
+    let evidence ← binding premises actual destination.term
+    pure (.runtime destination evidence :: (← inlineParameters ast premises map ps es))
   | _, _ => none
 
 /-- Expand static source control and construct a complete checked body certificate, retaining every hint occurrence. -/
@@ -145,6 +150,44 @@ def body (ast : Ast) (premises : List Equation) :
       let (certificate, output, remaining) ← body ast premises fuel map
         (unrollBody name inner l (h - l) ++ rest) hints
       pure (.unroll certificate, output, remaining)
+    | stmt@(.let_ line destination (.call name args)) :: rest =>
+      if name == "const" || name == "len" then
+        let hint :: hints := hints | none
+        let step ← clause ast premises map stmt hint
+        let next ← checkFrameStep ast map premises stmt step
+        let (certificate, output, remaining) ← body ast premises fuel next rest hints
+        pure (.step step certificate, output, remaining)
+      else
+        let f ← ast.function name
+        guard f.inline
+        let parameters ← inlineParameters ast premises map f.params args
+        let formal ← checkInlineParameters ast map premises f.params args parameters
+        let specialized ← map.specialize ast f.params args f.body
+        let (callee, actual, remaining) ← body ast premises fuel formal specialized hints
+        guard (actual.length = f.returns.length)
+        let hint :: remaining := remaining | none
+        guard (hint.line = line)
+        let [target] := hint.bindings | none
+        let [source] := actual | none
+        let proof ← binding premises source target.location.term
+        let next ← checkInlineResults premises map [destination] actual [target] [proof]
+        let (certificate, output, remaining) ← body ast premises fuel next rest remaining
+        pure (.inlineBind parameters callee [target] [proof] certificate, output, remaining)
+    | .letTuple line names name args :: rest =>
+      let f ← ast.function name
+      guard f.inline
+      let parameters ← inlineParameters ast premises map f.params args
+      let formal ← checkInlineParameters ast map premises f.params args parameters
+      let specialized ← map.specialize ast f.params args f.body
+      let (callee, actual, remaining) ← body ast premises fuel formal specialized hints
+      guard (actual.length = f.returns.length)
+      let hint :: remaining := remaining | none
+      guard (hint.line = line ∧ hint.bindings.length = actual.length)
+      let proofs ← (actual.zip hint.bindings).mapM fun (source, target) =>
+        binding premises source target.location.term
+      let next ← checkInlineResults premises map names actual hint.bindings proofs
+      let (certificate, output, remaining) ← body ast premises fuel next rest remaining
+      pure (.inlineBind parameters callee hint.bindings proofs certificate, output, remaining)
     | stmt@(.call line name args) :: rest =>
       if name ∈ adviceNames then
         let hint :: hints := hints | none

@@ -105,8 +105,8 @@ def obligation (outer : FrameMap) (helper : Compiler.Function) (statement : Stmt
     ⟨bound, .local (gpow 3)⟩ :: captures
   let hints ← body.mapM fun statement => match statement with
     | .let_ line name _ =>
-      if name = "dup" then some (⟨line, some ⟨none, .scalar 10⟩⟩ : Synthesis.Hint) else none
-    | .hintWitness line .. => some ⟨line, none⟩
+      if name = "dup" then some (⟨line, [⟨none, .scalar 10⟩]⟩ : Synthesis.Hint) else none
+    | .hintWitness line .. => some ⟨line, []⟩
     | _ => none
   pure ⟨counter, body, .local (gpow 3), equations, hints⟩
 

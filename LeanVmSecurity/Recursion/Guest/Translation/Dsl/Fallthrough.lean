@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 
-public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.Control
+public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.InlineInvocation
 
 /-! Finite fallthrough derivations preserve source lexical environments through static branches and unrolls. -/
 
@@ -23,6 +23,11 @@ inductive Certificate where
   | branch (rest : Certificate)
   /-- Expand every statically bounded iteration by counter substitution. -/
   | unroll (rest : Certificate)
+  /-- Execute a complete inline statement call without altering the caller scope. -/
+  | inlineCall (parameters : List InlineParameterEvidence) (callee : StaticCertificate) (rest : Certificate)
+  /-- Bind every result of a complete inline call to its exact caller-frame alias. -/
+  | inlineBind (parameters : List InlineParameterEvidence) (callee : StaticCertificate)
+      (targets : List Compiler.FrameBinding) (proofs : List ValueEvidence) (rest : Certificate)
 
 /-- Check a complete fallthrough body against established instruction facts. -/
 def check (ast : Ast) (premises : List Equation) (map : FrameMap) (body : List Stmt) :
@@ -46,6 +51,18 @@ def check (ast : Ast) (premises : List Equation) (map : FrameMap) (body : List S
       guard (l ≤ h)
       check ast premises map (unrollBody name inner l (h - l) ++ rest) certificate
     | _ => none
+
+  | .inlineCall parameters callee certificate => do
+    let .call _ name args :: rest := body | none
+    let _ ← checkInlineInvocation ast premises map name args parameters callee
+    check ast premises map rest certificate
+  | .inlineBind parameters callee targets proofs certificate => do
+    let stmt :: rest := body | none
+    let (name, args, names) ← inlineBinding stmt
+    guard (map.integer ast (.call name args) = none)
+    let terms ← checkInlineInvocation ast premises map name args parameters callee
+    let next ← checkInlineResults premises map names terms targets proofs
+    check ast premises next rest certificate
 
 /-- Fallthrough on an appended block factors into both complete blocks without an early return. -/
 theorem append {ast : Ast} {read : K → Option E} {env final : Env} (first rest : List Stmt)
@@ -103,5 +120,33 @@ theorem check_sound (ast : Ast) (premises : List Equation) (read : K → Option 
       rw [Nat.add_sub_of_le order] at source
       exact ⟨final, .next (.unroll ((map.integer_sound ast lo env read fp represented) ▸ left)
         ((map.integer_sound ast hi env read fp represented) ▸ right) order source) continuation, finalMap⟩
+  | inlineCall parameters callee certificate ih =>
+    cases body with
+    | nil => cases checked
+    | cons stmt rest =>
+      cases stmt <;> try cases checked
+      rename_i line name args
+      obtain ⟨terms, invocationChecked, tail⟩ := Option.bind_eq_some_iff.mp checked
+      obtain ⟨values, invocation, _⟩ := checkInlineInvocation_sound ast premises map name args parameters callee terms
+        invocationChecked read fp env represented valid
+      obtain ⟨final, source, finalMap⟩ := ih map rest env represented tail
+      exact ⟨final, .next (.call invocation) source, finalMap⟩
+  | inlineBind parameters callee targets proofs certificate ih =>
+    cases body with
+    | nil => cases checked
+    | cons stmt rest =>
+      obtain ⟨decoded, decodedProof, tail⟩ := Option.bind_eq_some_iff.mp checked
+      rcases decoded with ⟨name, args, names⟩
+      obtain ⟨noInteger, tail⟩ := guard_some tail
+      obtain ⟨terms, invocationChecked, tail⟩ := Option.bind_eq_some_iff.mp tail
+      obtain ⟨next, resultsChecked, tail⟩ := Option.bind_eq_some_iff.mp tail
+      obtain ⟨values, invocation, tuple⟩ := checkInlineInvocation_sound ast premises map name args parameters callee terms
+        invocationChecked read fp env represented valid
+      obtain ⟨width, middle, bindings, middleMap⟩ := checkInlineResults_sound ast premises read fp valid names terms
+        targets proofs map next env represented values tuple resultsChecked
+      have sourceStep := inlineBinding_sound ast read env middle stmt name args names values decodedProof invocation
+        ((map.integer_sound ast (.call name args) env read fp represented).symm.trans noInteger) width bindings
+      obtain ⟨final, source, finalMap⟩ := ih next rest middle middleMap tail
+      exact ⟨final, .next sourceStep source, finalMap⟩
 
 end LeanVmSecurity.Recursion.Translation.Dsl.Fallthrough
