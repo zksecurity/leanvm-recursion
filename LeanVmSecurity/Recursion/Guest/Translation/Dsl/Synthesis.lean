@@ -58,7 +58,7 @@ def clause (ast : Ast) (premises : List Equation) (map : FrameMap) (stmt : Stmt)
     let .scalar numerator ← map.encode ast a | none
     let .scalar denominator ← map.encode ast b | none
     let multiplication ← Derive.equality premises (.mul quotient denominator) numerator
-    let normal ← Derive.normalize premises (Derive.defined premises) (premises.length + 1) [] numerator
+    let normal ← Derive.normalize premises (Derive.defined premises) [] (premises.length + 1) [] numerator
     let .constant literal := normal.1 | none
     guard (literal ≠ 0)
     pure (.division destination multiplication (.right (.equal multiplication (.equal normal.2 (.constant literal)))))
@@ -105,7 +105,7 @@ def location (ast : Ast) (premises : List Equation) (map : FrameMap) (e : Expr) 
     pure (.stack (offset + l) (h - l))
   | _ =>
     let .scalar term ← map.encode ast e | none
-    let normal ← Derive.normalize premises (Derive.defined premises) (premises.length + 1) [] term
+    let normal ← Derive.normalize premises (Derive.defined premises) [] (premises.length + 1) [] term
     let .constant value := normal.1 | none
     pure (.constant (value.limb 0 |>.toBitVec.toNat, value.limb 1 |>.toBitVec.toNat,
       value.limb 2 |>.toBitVec.toNat))
