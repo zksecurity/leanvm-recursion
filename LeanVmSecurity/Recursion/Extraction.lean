@@ -88,7 +88,7 @@ theorem sound (setup : Setup) (guest : GuestInterface setup) (correct : GuestCor
     · exact rootGood (Or.inr (Or.inl algebraic))
     · exact rootGood (Or.inr (Or.inr (Or.inl query)))
     · exact rootGood (Or.inr (Or.inr (Or.inr (Or.inr collision))))
-  have noEscape : ¬ BatchEscape setup
+  have noEscape : ¬ BatchEscape setup (Batch.challengeTable setup)
       ⟨(guest.read (extractWitness setup A X c).interpret).batchInputs,
         (guest.read (extractWitness setup A X c).interpret).batch⟩ :=
     fun escaped => rootGood (Or.inr (Or.inr (Or.inr (Or.inl escaped))))

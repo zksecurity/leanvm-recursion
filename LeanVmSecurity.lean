@@ -140,5 +140,6 @@ public import LeanVmSecurity.Compiled.ComposedWitnessOrder
 public import LeanVmSecurity.Compiled.AuthenticatedRandomOracle
 public import LeanVmSecurity.Compiled.AwareRandomOracle
 public import LeanVmSecurity.Commit.CollisionOracle
+public import LeanVmSecurity.Recursion.BatchOracle
 
 /-! Formal semantics and executable fixed-image checking for the binary-field, Keccak leanVM. -/

@@ -293,16 +293,18 @@ def batchAdversary (setup : Setup) (guest : GuestInterface setup) {Coins : Type}
   let data := guest.read ((A c).2.node.base.stack.interpret (compositeExtractor setup A X c))
   ⟨data.batchInputs, data.batch⟩
 
-/-- A batching escape is a rank-selected bad challenge on this actual explicit-message path. -/
-def BatchEscape (setup : Setup) (transcript : Batch.Transcript setup) : Prop :=
+/-- A batching escape is a rank-selected bad challenge of a challenge table on this explicit-message path. -/
+def BatchEscape (setup : Setup)
+    (challenges : StateRestoration.Table (List (Batch.Input setup)) PUnit (Batch.coin setup))
+    (transcript : Batch.Transcript setup) : Prop :=
   ∃ r ∈ Finset.range (setup.variables + 1), ∃ key,
     (CorrelationIntractable.proofKeys (Batch.coin setup) transcript)[r]? = some key ∧
-      Batch.Bad setup (Batch.challengeTable setup) r key (Batch.challengeTable setup key)
+      Batch.Bad setup challenges r key (challenges key)
 
 /-- A checked batch with a true carried claim has true inputs unless its explicit path escapes. -/
 theorem batch_inputs_true (setup : Setup) (guest : GuestInterface setup) (stack : Stack setup.program)
     (checks : GuestChecks guest stack) (carried : (guest.read stack).statement.carried.True)
-    (noEscape : ¬ BatchEscape setup ⟨(guest.read stack).batchInputs, (guest.read stack).batch⟩) :
+    (noEscape : ¬ BatchEscape setup (Batch.challengeTable setup) ⟨(guest.read stack).batchInputs, (guest.read stack).batch⟩) :
     Batch.AllTrue (guest.read stack).batchInputs := by
   classical
   let data := guest.read stack
@@ -346,7 +348,7 @@ theorem full_relation (setup : Setup) (guest : GuestInterface setup)
     (statement : NodeStatement setup) (witness : Witness setup)
     (known : (argument setup guest).Relation statement witness)
     (fresh : statement.emitted.True) (carried : statement.public.carried.True)
-    (noEscape : ¬ BatchEscape setup
+    (noEscape : ¬ BatchEscape setup (Batch.challengeTable setup)
       ⟨(guest.read witness.interpret).batchInputs,
         (guest.read witness.interpret).batch⟩) :
     (fullArgument setup guest).Relation statement witness := by
@@ -376,7 +378,7 @@ theorem full_relation (setup : Setup) (guest : GuestInterface setup)
 /-- The exact selected-key batching CI sum bounds any escape on the produced path. -/
 theorem batchEscape_bound (setup : Setup) {Coins : Type} [SampleableType Coins]
     (A : Coins → Batch.Transcript setup) :
-    Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[BatchEscape setup (A c)] ≤ Batch.ciError setup A := by
+    Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[BatchEscape setup (Batch.challengeTable setup) (A c)] ≤ Batch.ciError setup A := by
   refine (prEvent_exists_finset_le (Finset.range (setup.variables + 1))
     ($ᵗ Coins : ProbComp Coins) _).trans ?_
   unfold Batch.ciError
@@ -402,7 +404,7 @@ def NoBatchEscape (setup : Setup) (guest : GuestInterface setup)
     (depth fanout : ℕ) (c : Coins) : Prop :=
   ∀ path ∈ Generic.paths fanout depth,
     pathPresent setup guest (extractorFamily setup X) fallback A path c →
-    ¬ BatchEscape setup (batchAdversary setup guest
+    ¬ BatchEscape setup (Batch.challengeTable setup) (batchAdversary setup guest
       (Generic.derivedAdversary (argument setup guest) (extractorFamily setup X) fallback A path) X c)
 
 /-- Generic recursion yields a tree of deferred witnesses with explicit debt leaves. -/
@@ -447,7 +449,7 @@ theorem accumulation_deep (setup : Setup) (guest : GuestInterface setup)
     (noEscape : ∀ path ∈ Generic.paths fanout depth,
       pathPresent setup guest ext fallback A path c →
       let witness := ext (Generic.derivedAdversary (argument setup guest) ext fallback A path) c
-      ¬ BatchEscape setup ⟨(guest.read witness.interpret).batchInputs,
+      ¬ BatchEscape setup (Batch.challengeTable setup) ⟨(guest.read witness.interpret).batchInputs,
         (guest.read witness.interpret).batch⟩) :
     Generic.Deep (fullArgument setup guest) depth (A c).1
       (Generic.treeExtractor (argument setup guest) ext fallback depth A c) := by
@@ -782,7 +784,7 @@ theorem treeWitnessCheck_iff (setup : Setup) {Coins : Type} (B : TreeAdversary s
 
 /-- Some batching transcript in the single extracted tree has a selected-key CI escape. -/
 def batchTree (setup : Setup) {Coins : Type} (B : TreeAdversary setup Coins) (c : Coins) : Prop :=
-  ∃ node ∈ B c, BatchEscape setup node.batch
+  ∃ node ∈ B c, BatchEscape setup (Batch.challengeTable setup) node.batch
 
 /-- A typed payload disagrees with its decoded opening at some extracted node. -/
 def collisionTree (setup : Setup) {Coins : Type} (B : TreeAdversary setup Coins) (c : Coins) : Prop :=
@@ -879,7 +881,7 @@ theorem oneLevel_failure_events (setup : Setup) (guest : GuestInterface setup)
 incomplete-prefix query escape, batching, or a node collision. -/
 def TreeNode.Bad (setup : Setup) (node : TreeNode setup) : Prop :=
   node.Unexplained setup ∨ node.WitnessBad setup ∨ node.IncompleteQuery setup ∨
-    BatchEscape setup node.batch ∨ Commit.Collision Commit.hash node.collision.1 node.collision.2
+    BatchEscape setup (Batch.challengeTable setup) node.batch ∨ Commit.Collision Commit.hash node.collision.1 node.collision.2
 
 /-- One collision adversary: the first colliding candidate among all recorded steps. -/
 def collisionAdversary (setup : Setup) {Coins : Type} (B : TreeAdversary setup Coins)
@@ -962,7 +964,7 @@ theorem knowledgeSoundness_per_path (setup : Setup) (guest : GuestInterface setu
     (fun c => ((argument setup guest).verify (root c).1 (root c).2 ∧
       ¬ Generic.Deep (argument setup guest) depth (root c).1
         (Generic.treeExtractor (argument setup guest) (extractorFamily setup X) fallback depth root c)) ∨
-      ∃ path ∈ Generic.paths fanout depth, BatchEscape setup (batchAdversary setup guest (derived path) X c))
+      ∃ path ∈ Generic.paths fanout depth, BatchEscape setup (Batch.challengeTable setup) (batchAdversary setup guest (derived path) X c))
     ?_).trans ((prEvent_or_le _ _ _).trans (add_le_add
       (deferredTreeSoundness setup guest correct X fallback root depth fanout fanoutBound)
       ((prEvent_exists_finset_le _ _ _).trans
