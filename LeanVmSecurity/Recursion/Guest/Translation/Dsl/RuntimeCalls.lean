@@ -13,19 +13,6 @@ set_option autoImplicit false
 namespace LeanVmSecurity.Recursion.Translation.Dsl
 open LeanVmSecurity.Field LeanVmSecurity.Semantics
 
-/-- Scalar equality checking supplies defined symbolic terms before exposing their underlying field values. -/
-def checkTermEq (premises : List Equation) (left right : Term) (proof : EqualityProof) : Bool :=
-  (ValueTerm.scalar left).checkEq premises (.scalar right) (.scalar proof)
-
-/-- Accepted scalar equality yields defined equal field values in the exact VM frame. -/
-theorem checkTermEq_sound (premises : List Equation) (left right : Term) (proof : EqualityProof)
-    (read : K → Option E) (fp : K) (valid : ∀ eq ∈ premises, eq.Holds read fp)
-    (checked : checkTermEq premises left right proof = true) :
-    ∃ value, left.eval read fp = some value ∧ right.eval read fp = some value := by
-  obtain ⟨value, hl, hr⟩ := ValueTerm.checkEq_sound premises read fp valid (.scalar left) (.scalar right) (.scalar proof) checked
-  obtain ⟨x, hx, rfl⟩ := Option.map_eq_some_iff.mp hl
-  exact ⟨x, hx, Option.map_injective (fun _ _ h => Value.scalar.inj h) hr⟩
-
 /-- A runtime call certificate checks all setup instructions, jump operands, saves and the callee's complete body. -/
 structure RuntimeCallCertificate where
   /-- Exact nonjump setup instructions, which may also establish caller-side facts. -/

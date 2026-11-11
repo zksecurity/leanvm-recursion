@@ -56,17 +56,25 @@ theorem instructionBaseFacts_sound (read : K → Option E) (r next : Regs K) (in
 
 /-- Successful membership checks also certify definedness of their actual instruction operands. -/
 def instructionReadEquations (ins : Instr) : List Equation :=
-  (instructionBaseFacts ins).map fun term => ⟨term, term⟩
+  (instructionBaseFacts ins).map (fun term => ⟨term, term⟩) ++
+    (instructionBaseFacts ins).flatMap fun term => [⟨.limb term 1, .constant 0⟩, ⟨.limb term 2, .constant 0⟩]
 
 /-- Every extracted read equality includes the actual successful operand read. -/
 theorem instructionReadEquations_sound (read : K → Option E) (r next : Regs K) (ins : Instr)
     (execution : executeWith read r ins = some next) :
     ∀ eq ∈ instructionReadEquations ins, eq.Holds read r.fp := by
   intro eq member
-  obtain ⟨term, selected, same⟩ := List.mem_map.mp member
-  cases same
-  obtain ⟨value, hv, _⟩ := instructionBaseFacts_sound read r next ins execution term selected
-  exact ⟨value, hv, hv⟩
+  rcases List.mem_append.mp member with original | coefficient
+  · obtain ⟨term, selected, same⟩ := List.mem_map.mp original
+    cases same
+    obtain ⟨value, hv, _⟩ := instructionBaseFacts_sound read r next ins execution term selected
+    exact ⟨value, hv, hv⟩
+  · obtain ⟨term, selected, member⟩ := List.mem_flatMap.mp coefficient
+    obtain ⟨value, accessed, inside⟩ := instructionBaseFacts_sound read r next ins execution term selected
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at member
+    rcases member with rfl | rfl
+    · exact ⟨0, by simp only [Term.eval, accessed, Option.map_some, inside.1]; rfl, rfl⟩
+    · exact ⟨0, by simp only [Term.eval, accessed, Option.map_some, inside.2]; rfl, rfl⟩
 
 /-- Finite base-field certificates reference instruction facts or use pure field closure. -/
 inductive BaseProof where

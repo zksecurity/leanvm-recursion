@@ -20,6 +20,8 @@ def Term.shift (factor : K) : Term → Term
   | .frame offset => .frame (factor * offset)
   | .load pointer offset => .load (pointer.shift factor) offset
   | .pow base exponent => .pow (base.shift factor) exponent
+  | .limb value index => .limb (value.shift factor) index
+  | .roots value start count => .roots (value.shift factor) start count
   | .add left right => .add (left.shift factor) (right.shift factor)
   | .mul left right => .mul (left.shift factor) (right.shift factor)
 
@@ -31,6 +33,8 @@ theorem Term.shift_sound (factor : K) (term : Term) (read : K → Option E) (fp 
   | «local» | frame => simp only [shift, eval, mul_assoc]
   | load pointer offset ih => simp only [shift, eval, ih]
   | pow base exponent ih => simp only [shift, eval, ih]
+  | limb value index ih => simp only [shift, eval, ih]
+  | roots value start count ih => simp only [shift, eval, ih]
   | add left right ihLeft ihRight | mul left right ihLeft ihRight =>
     simp only [shift, eval, ihLeft, ihRight]
 

@@ -4,6 +4,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 
+public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.EquationCasesSynthesis
+
 public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.SourceLoopValidation
 public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.SourceTraceSynthesis
 public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.LoopSynthesis
@@ -26,7 +28,8 @@ def tail (raw : Array Translation.Pinned.RawInstruction) (helper : Compiler.Func
   let jump := Instr.jump (gpow condition) (gpow destination) (gpow frame)
   let facts := (facts.1 ++ instructionReadEquations jump, facts.2 ++ instructionBaseFacts jump)
   let pointer := Term.local (gpow frame)
-  let eq := Derive.equality facts.1
+  let index := Derive.searchIndex facts.1 (Derive.defined facts.1)
+  let eq := Derive.equalityIndexed facts.1 index
   pure {
     code := code, condition := condition, destination := destination, frame := frame,
     returnCondition := returnCondition
@@ -37,29 +40,34 @@ def tail (raw : Array Translation.Pinned.RawInstruction) (helper : Compiler.Func
     fpProof := ← eq (.load pointer g) (.local g)
     counterProof := ← eq (.load pointer (gpow 2)) LoopTail.advanced
     stopProof := ← eq (stop.inFrame pointer) stop
-    equations := ← invariants.mapM fun invariant => eq (invariant.left.inFrame pointer) (invariant.right.inFrame pointer)
+    equations := ← invariants.mapM fun invariant =>
+      EquationCasesSynthesis.candidate facts.1 index ⟨invariant.left.inFrame pointer, invariant.right.inFrame pointer⟩
     bases := ← invariantBases.mapM fun term => LoopSynthesis.base facts.2 (term.inFrame pointer)
-    captures := ← LoopSynthesis.captures facts.1 facts.2 pointer 3 helper.source.params.tail }
+    captures := ← LoopSynthesis.captures facts.1 index facts.2 pointer 3 helper.source.params.tail }
 
 /-- Construct and independently check one complete compositional source-loop certificate. -/
 def candidate (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) (contracts : Array ContractCalls.Contract) (loops : Array LoopContract.Contract)
     (helper : Compiler.Function) (outer : FrameMap) (counter : String) (statements : List Stmt) (stop : Term)
-    (premises : List Equation) (bases : List Term) (hints : List FlowOccurrence) : Option SourceLoopValidation.Certificate := do
+    (premises : List Equation) (bases : List Term) (postconditions : List Equation) (hints : List FlowOccurrence) : Option SourceLoopValidation.Certificate := do
   let (source, result) ← SourceTraceSynthesis.body ast raw contracts loops helper.entry (helper.entry + helper.size - 2)
-    (helper.size + 10000) helper.entry (LoopState.sourceMap outer counter) premises bases statements hints
+    (SourceTraceSynthesis.workBudget helper.size) helper.entry (LoopState.sourceMap outer counter) premises bases statements hints
   let edge ← tail raw helper result.stop stop premises bases result.equations result.bases
-  let certificate : SourceLoopValidation.Certificate := ⟨edge, source⟩
-  let _ ← SourceLoopValidation.check ast raw contracts loops helper outer counter statements stop premises bases certificate
+  let exitFacts := (edge.facts result.stop result.equations result.bases).1 ++ [⟨LoopTail.advanced, stop⟩]
+  let posts ← postconditions.mapM fun equation =>
+    PreconditionSynthesis.established exitFacts (Postconditions.inFrame (.local g) equation)
+  let certificate : SourceLoopValidation.Certificate := ⟨edge, source, posts⟩
+  let _ ← SourceLoopValidation.check ast raw contracts loops helper outer counter statements stop premises bases postconditions certificate
   pure certificate
 
 /-- Successful synthesis exports independent acceptance of every source operation and recursive frame transfer. -/
 theorem candidate_checked (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) (contracts : Array ContractCalls.Contract) (loops : Array LoopContract.Contract)
     (helper : Compiler.Function) (outer : FrameMap) (counter : String) (statements : List Stmt) (stop : Term)
-    (premises : List Equation) (bases : List Term) (hints : List FlowOccurrence) (certificate : SourceLoopValidation.Certificate)
-    (generated : candidate ast raw contracts loops helper outer counter statements stop premises bases hints = some certificate) :
-    ∃ result, SourceLoopValidation.check ast raw contracts loops helper outer counter statements stop premises bases certificate = some result := by
+    (premises : List Equation) (bases : List Term) (postconditions : List Equation) (hints : List FlowOccurrence) (certificate : SourceLoopValidation.Certificate)
+    (generated : candidate ast raw contracts loops helper outer counter statements stop premises bases postconditions hints = some certificate) :
+    ∃ result, SourceLoopValidation.check ast raw contracts loops helper outer counter statements stop premises bases postconditions certificate = some result := by
   obtain ⟨source, _, tail⟩ := Option.bind_eq_some_iff.mp generated
   obtain ⟨edge, _, tail⟩ := Option.bind_eq_some_iff.mp tail
+  obtain ⟨posts, _, tail⟩ := Option.bind_eq_some_iff.mp tail
   obtain ⟨result, accepted, same⟩ := Option.bind_eq_some_iff.mp tail
   cases same
   exact ⟨result, accepted⟩

@@ -16,10 +16,10 @@ open LeanVmSecurity.Field LeanVmSecurity.Semantics
 
 /-- Complete bounded range acceptance proves every source assertion, ABI result and exact saved-caller continuation. -/
 theorem sound (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) (contract : ContractCalls.Contract)
-    (certificate : MemoryRange.Certificate)
+    (certificate : MemoryRange.Certificate) (noPost : contract.postconditions = [])
     (checked : MemoryRange.validateAt ast raw contract.home contract.map certificate = true) :
     ContractCalls.Correct ast raw contract := by
-  intro κ image memoryBound steps fp pc caller env represented valid baseValid savedPc savedFp execution
+  intro κ image memoryBound initialized steps fp pc caller env represented valid baseValid savedPc savedFp execution
   obtain ⟨actual, output, source, tuple, transfers, widthX, widthY⟩ :=
     MemoryRange.checkAt_sound ast raw contract.home contract.map certificate checked image memoryBound steps fp execution env represented
   simp only [MemoryRange.validateAt, Bool.and_eq_true] at checked
@@ -48,6 +48,7 @@ theorem sound (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) (contr
     (gpow 0) (gpow 1) pc caller (beforeSentinel (Range.program raw) _ fp before) finalFetch hc
     (by simpa only [pow_zero, mul_one] using savedPc)
     (by simpa only [pow_one] using savedFp) suffix
-  exact ⟨actual, output, remaining, source, tuple, transfers, widthX, widthY, by omega, continuation⟩
+  exact ⟨actual, output, remaining, Or.inl source, tuple, transfers, widthX, widthY, by omega, continuation,
+    by rw [noPost]; intro equation member; cases member⟩
 
 end LeanVmSecurity.Recursion.Translation.Dsl.MemoryContract

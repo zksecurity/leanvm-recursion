@@ -34,8 +34,10 @@ def exponentRange (ast : Ast) (premises : List Equation) (map : FrameMap)
     guard (ExponentRange.checkStatement ast map premises statement evidence)
     pure evidence
 
+namespace Indexed
+
 /-- Expand static source control and construct a complete checked body certificate, retaining every hint occurrence. -/
-def body (ast : Ast) (premises : List Equation) :
+def body (ast : Ast) (premises : List Equation) (index : DerivationIndex) :
     Nat → FrameMap → List Stmt → List Hint → Option (MemoryCertificate × List ValueTerm × List Hint)
   | 0, _, _, _ => none
   | fuel + 1, map, statements, hints => do
@@ -45,7 +47,7 @@ def body (ast : Ast) (premises : List Equation) :
       let .assertLt line _ _ := statement | none
       guard (hint.line = line)
       let evidence ← exponentRange ast premises map statement
-      let (certificate, output, remaining) ← body ast premises fuel map rest hints
+      let (certificate, output, remaining) ← body ast premises index fuel map rest hints
       pure (.exponentRange evidence certificate, output, remaining)
     | .return_ _ es :: _ =>
       let actual ← es.mapM (map.encode ast)
@@ -54,80 +56,86 @@ def body (ast : Ast) (premises : List Equation) :
     | .if_ _ eq a b yes no _ :: rest =>
       let x ← map.integer ast a
       let y ← map.integer ast b
-      let (certificate, output, remaining) ← body ast premises fuel map
+      let (certificate, output, remaining) ← body ast premises index fuel map
         ((if (x == y) == eq then yes else no) ++ rest) hints
       pure (.branch certificate, output, remaining)
     | .unroll _ name lo hi inner :: rest =>
       let l ← map.integer ast lo
       let h ← map.integer ast hi
       guard (l ≤ h)
-      let (certificate, output, remaining) ← body ast premises fuel map
+      let (certificate, output, remaining) ← body ast premises index fuel map
         (unrollBody name inner l (h - l) ++ rest) hints
       pure (.unroll certificate, output, remaining)
     | stmt@(.let_ line destination (.call name args)) :: rest =>
       if name ∈ ["const", "len", "addr", "f192", "hint_log2_ceil"] then
         let hint :: hints := hints | none
-        let step ← clause ast premises map stmt hint
+        let step ← Synthesis.Indexed.clause ast premises index map stmt hint
         let next ← checkFrameStep ast map premises stmt step
-        let (certificate, output, remaining) ← body ast premises fuel next rest hints
+        let (certificate, output, remaining) ← body ast premises index fuel next rest hints
         pure (.step step certificate, output, remaining)
       else
         let f ← ast.function name
         guard f.inline
-        let parameters ← inlineParameters ast premises map f.params args
+        let parameters ← Synthesis.Indexed.inlineParameters ast premises index map f.params args
         let formal ← checkInlineParameters ast map premises f.params args parameters
         let specialized ← map.specialize ast f.params args f.body
-        let (callee, actual, remaining) ← body ast premises fuel formal specialized hints
+        let (callee, actual, remaining) ← body ast premises index fuel formal specialized hints
         guard (actual.length = f.returns.length)
         let hint :: remaining := remaining | none
         guard (hint.line = line)
         let [target] := hint.bindings | none
         let [source] := actual | none
-        let proof ← binding premises source target.location.term
+        let proof ← Synthesis.Indexed.binding premises index source target.location.term
         let next ← checkInlineResults premises map [destination] actual [target] [proof]
-        let (certificate, output, remaining) ← body ast premises fuel next rest remaining
+        let (certificate, output, remaining) ← body ast premises index fuel next rest remaining
         pure (.inlineBind parameters callee [target] [proof] certificate, output, remaining)
     | .letTuple line names name args :: rest =>
       let f ← ast.function name
       guard f.inline
-      let parameters ← inlineParameters ast premises map f.params args
+      let parameters ← Synthesis.Indexed.inlineParameters ast premises index map f.params args
       let formal ← checkInlineParameters ast map premises f.params args parameters
       let specialized ← map.specialize ast f.params args f.body
-      let (callee, actual, remaining) ← body ast premises fuel formal specialized hints
+      let (callee, actual, remaining) ← body ast premises index fuel formal specialized hints
       guard (actual.length = f.returns.length)
       let hint :: remaining := remaining | none
       guard (hint.line = line ∧ hint.bindings.length = actual.length)
       let proofs ← (actual.zip hint.bindings).mapM fun (source, target) =>
-        binding premises source target.location.term
+        Synthesis.Indexed.binding premises index source target.location.term
       let next ← checkInlineResults premises map names actual hint.bindings proofs
-      let (certificate, output, remaining) ← body ast premises fuel next rest remaining
+      let (certificate, output, remaining) ← body ast premises index fuel next rest remaining
       pure (.inlineBind parameters callee hint.bindings proofs certificate, output, remaining)
     | stmt@(.call line name args) :: rest =>
-      if name ∈ adviceNames then
+      if name ∈ "assert_gpow" :: adviceNames then
         let hint :: hints := hints | none
-        let step ← clause ast premises map stmt hint
+        let step ← Synthesis.Indexed.clause ast premises index map stmt hint
         let next ← checkFrameStep ast map premises stmt step
-        let (certificate, output, remaining) ← body ast premises fuel next rest hints
+        let (certificate, output, remaining) ← body ast premises index fuel next rest hints
         pure (.step step certificate, output, remaining)
       else
         let f ← ast.function name
         guard f.inline
-        let parameters ← inlineParameters ast premises map f.params args
+        let parameters ← Synthesis.Indexed.inlineParameters ast premises index map f.params args
         let formal ← checkInlineParameters ast map premises f.params args parameters
         let specialized ← map.specialize ast f.params args f.body
-        let (callee, actual, remaining) ← body ast premises fuel formal specialized hints
+        let (callee, actual, remaining) ← body ast premises index fuel formal specialized hints
         guard (actual.length = f.returns.length)
         let hint :: remaining := remaining | none
         guard (hint.line = line)
-        let (certificate, output, remaining) ← body ast premises fuel map rest remaining
+        let (certificate, output, remaining) ← body ast premises index fuel map rest remaining
         pure (.inlineCall parameters callee certificate, output, remaining)
     | stmt :: rest =>
       let hint :: hints := hints | none
-      let step ← clause ast premises map stmt hint
+      let step ← Synthesis.Indexed.clause ast premises index map stmt hint
       let next ← checkFrameStep ast map premises stmt step
-      let (certificate, output, remaining) ← body ast premises fuel next rest hints
+      let (certificate, output, remaining) ← body ast premises index fuel next rest hints
       pure (.step step certificate, output, remaining)
     | [] => none
+
+end Indexed
+
+/-- Complete bounded-memory synthesis shares its original-premise search index across all source clauses. -/
+def body (ast : Ast) (premises : List Equation) :=
+  Indexed.body ast premises (Derive.searchIndex premises (Derive.defined premises))
 
 /-- Construct a complete memory-bounded range certificate with exact return copies. -/
 def candidate (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) (f : Compiler.Function)

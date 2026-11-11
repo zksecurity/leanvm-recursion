@@ -36,11 +36,11 @@ def accepted (raw : Array Translation.Pinned.RawInstruction) : Bool := checkedIn
 theorem candidate_sound (raw : Array Translation.Pinned.RawInstruction) (index : Nat) (certificate : SourceRange.Certificate)
     (constructed : candidate raw index = some certificate) :
     ∃ f map, CompilerData.functions[index]? = some f ∧ Range.parameters 2 f.source.params = some map ∧
-      ContractCalls.Correct Pinned.source raw ⟨f, map⟩ := by
+      ContractCalls.Correct Pinned.source raw ⟨f, map, [], []⟩ := by
   unfold candidate at constructed
   obtain ⟨f, found, tail⟩ := Option.bind_eq_some_iff.mp constructed
   obtain ⟨occurrences, _, generated⟩ := Option.bind_eq_some_iff.mp tail
   obtain ⟨map, result, parameters, checked⟩ := SourceSynthesis.candidate_checked Pinned.source raw f #[] #[] occurrences certificate generated
-  exact ⟨f, map, found, parameters, SourceRange.check_sound Pinned.source raw f #[] #[] (by intro contract member; cases member) (by intro contract member; cases member) map certificate result checked⟩
+  exact ⟨f, map, found, parameters, SourceRange.check_sound Pinned.source raw f #[] #[] (by intro contract member; cases member) (by intro contract member; cases member) map [] [] certificate result checked⟩
 
 end LeanVmSecurity.Recursion.Translation.Dsl.FlowPinned

@@ -25,11 +25,13 @@ inductive ScalarContext where
   | mulLeft (inner : ScalarContext)
   /-- The selected call occurs in the right multiplication operand. -/
   | mulRight (inner : ScalarContext)
+  /-- The selected call is divided by an independently encoded nonzero literal. -/
+  | divLeft (inner : ScalarContext)
 
 /-- Recover the exact source callee and arguments at the certified arithmetic path. -/
 def ScalarContext.select : ScalarContext → Expr → Option (String × List Expr)
   | .hole, .call name args => some (name, args)
-  | .addLeft inner, .add left _ | .mulLeft inner, .mul left _ => inner.select left
+  | .addLeft inner, .add left _ | .mulLeft inner, .mul left _ | .divLeft inner, .fieldDiv left _ => inner.select left
   | .addRight inner, .add _ right | .mulRight inner, .mul _ right => inner.select right
   | _, _ => none
 
@@ -58,6 +60,11 @@ def ScalarContext.encode (ast : Ast) (map : FrameMap) (returned : Term) : Scalar
     pure (.mul (← inner.encode ast map returned left) (← map.encodeScalar ast right))
   | .mulRight inner, .mul left right => do
     pure (.mul (← map.encodeScalar ast left) (← inner.encode ast map returned right))
+  | .divLeft inner, .fieldDiv left right => do
+    let numerator ← inner.encode ast map returned left
+    let .constant denominator ← map.encodeScalar ast right | none
+    guard (denominator ≠ 0)
+    pure (.mul numerator (.constant denominator⁻¹))
   | _, _ => none
 
 /-- Context substitution reconstructs source evaluation without rewriting its AST or lexical environment. -/
@@ -118,6 +125,26 @@ theorem ScalarContext.encode_sound (ast : Ast) (map : FrameMap) (env : Env) (rea
     cases same
     exact .mul (map.encodeScalar_sound ast env read fp represented left a u ha hu)
       (ih right selected b v hb hv)
+
+  | divLeft inner ih =>
+    cases e <;> try cases selected
+    rename_i left right
+    obtain ⟨numerator, numeratorEncoded, tail⟩ := Option.bind_eq_some_iff.mp encoded
+    obtain ⟨denominator, denominatorEncoded, tail⟩ := Option.bind_eq_some_iff.mp tail
+    cases denominator <;> try cases tail
+    rename_i denominator
+    obtain ⟨nonzero, same⟩ := guard_some tail
+    cases same
+    obtain ⟨u, numeratorRead, tail⟩ := Option.bind_eq_some_iff.mp evaluated
+    obtain ⟨v, inverseRead, same⟩ := Option.bind_eq_some_iff.mp tail
+    change some denominator⁻¹ = some v at inverseRead
+    have inverseSame := Option.some.inj inverseRead
+    subst v
+    cases same
+    simpa only [div_eq_mul_inv] using
+      Eval.fieldDiv (ih left selected numerator u numeratorEncoded numeratorRead)
+        (map.encodeScalar_sound ast env read fp represented right (.constant denominator) denominator denominatorEncoded rfl)
+        nonzero
 
 /-- A selected scalar call context cannot be a source list-allocation expression. -/
 theorem ScalarContext.notList (context : ScalarContext) (e : Expr) (name : String) (args : List Expr)

@@ -8,6 +8,9 @@ public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.Expressions
 public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.Division
 public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.Inequality
 public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.Validator
+public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.LexicalScale
+public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.GpowAssertion
+public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.Argument
 
 /-! Computable checks for exact scalar and buffer bindings under executed instruction equalities. -/
 
@@ -73,23 +76,123 @@ theorem ValueTerm.checkEq_sound (premises : List Equation) (read : K → Option 
       exact ⟨.heapRun x n, congrArg (Option.map (fun x => Value.heapRun x n)) ha',
         congrArg (Option.map (fun x => Value.heapRun x n)) hb'⟩
 
+/-- Scalar equality checking supplies defined symbolic terms before exposing their underlying field values. -/
+def checkTermEq (premises : List Equation) (left right : Term) (proof : EqualityProof) : Bool :=
+  (ValueTerm.scalar left).checkEq premises (.scalar right) (.scalar proof)
+
+/-- Accepted scalar equality yields defined equal field values in the exact VM frame. -/
+theorem checkTermEq_sound (premises : List Equation) (left right : Term) (proof : EqualityProof)
+    (read : K → Option E) (fp : K) (valid : ∀ eq ∈ premises, eq.Holds read fp)
+    (checked : checkTermEq premises left right proof = true) :
+    ∃ value, left.eval read fp = some value ∧ right.eval read fp = some value := by
+  obtain ⟨value, hl, hr⟩ := ValueTerm.checkEq_sound premises read fp valid (.scalar left) (.scalar right) (.scalar proof) checked
+  obtain ⟨x, hx, rfl⟩ := Option.map_eq_some_iff.mp hl
+  exact ⟨x, hx, Option.map_injective (fun _ _ h => Value.scalar.inj h) hr⟩
+
 /-- The source advice intrinsics evaluate their arguments but assert nothing about hinted contents. -/
 def adviceNames : List String := ["hint_decompose_bits", "hint_decompose_bits_exponent",
   "hint_decompose_digits_exponent", "hint_windows_exponent", "hint_f192_limbs"]
 
-/-- Evaluate all advice arguments without reading the contents of destination buffers. -/
-def checkAdviceArguments (ast : Ast) (map : FrameMap) (premises : List Equation) :
-    List Expr → List ValueEvidence → Bool
-  | [], [] => true
-  | e :: es, evidence :: rest => match map.encode ast e with
-    | some term => term.checkEq premises term evidence && checkAdviceArguments ast map premises es rest
+/-- Advice arguments use an existing lexical value or prove a computed operand's demanded reads. -/
+inductive AdviceArgument where
+  /-- A lexical source binding already has a value even when its advised frame cell is unread. -/
+  | lexical
+  /-- A static heap slice uses its lexical scalar pointer without demanding that pointer cell. -/
+  | lexicalSlice
+  /-- Computed source expressions retain their independently checked definedness evidence. -/
+  | computed (evidence : ValueEvidence)
+
+/-- Scalar descriptors retain a scalar total value even when their physical cell is unread. -/
+theorem Compiler.FrameBinding.total_scalar (binding : Compiler.FrameBinding) (term : Term)
+    (encoded : binding.location.term = .scalar term) (read : K → Option E) (fp : K) :
+    ∃ value, (binding.total read fp).value = .scalar value := by
+  have fallback : binding.location.defaultValue = .scalar 0 := by
+    rcases binding with ⟨int, location⟩
+    cases location <;> try rfl
+    all_goals simp only [Compiler.Location.term] at encoded
+    all_goals cases encoded
+  have actual : binding.location.eval read fp = (term.eval read fp).map Value.scalar := by
+    rw [← Compiler.Location.term_sound, encoded]
+    rfl
+  cases evaluated : term.eval read fp with
+  | none => exact ⟨0, by simp only [Compiler.FrameBinding.total, actual, evaluated, Option.map_none, fallback, Option.getD_none]⟩
+  | some value => exact ⟨value, by simp only [Compiler.FrameBinding.total, actual, evaluated, Option.map_some, Option.getD_some]⟩
+
+/-- A lexical heap slice retains its original integer endpoints and scalar descriptor. -/
+def checkAdviceSlice (ast : Ast) (map : FrameMap) (expression : Expr) : Option (Compiler.FrameBinding × Nat × Nat) := do
+  let .slice (.var name) lo hi := expression | none
+  let binding ← map.lookup name
+  let .scalar _ := binding.location.term | none
+  let l ← map.integer ast lo
+  let h ← map.integer ast hi
+  guard (l ≤ h)
+  pure (binding, l, h)
+
+/-- A lexical argument never forces an unread advised pointer into a physical read. -/
+def checkAdviceArgument (ast : Ast) (map : FrameMap) (premises : List Equation)
+    (expression : Expr) (evidence : AdviceArgument) : Bool :=
+  match evidence with
+  | .lexical => match expression with
+    | .var name => (map.lookup name).isSome
+    | _ => false
+  | .lexicalSlice => (checkAdviceSlice ast map expression).isSome
+  | .computed proof => match map.encode ast expression with
+    | some term => term.checkEq premises term proof
     | none => false
+
+/-- Every accepted advice argument evaluates in the identical source environment without extra reads. -/
+theorem checkAdviceArgument_sound (ast : Ast) (map : FrameMap) (premises : List Equation)
+    (read : K → Option E) (fp : K) (env : Env) (represented : map.Represents env read fp)
+    (valid : ∀ eq ∈ premises, eq.Holds read fp) (expression : Expr) (evidence : AdviceArgument)
+    (checked : checkAdviceArgument ast map premises expression evidence = true) :
+    ∃ value, Eval ast read env expression value := by
+  cases evidence with
+  | lexical =>
+    cases expression <;> try cases checked
+    rename_i name
+    obtain ⟨binding, found⟩ := Option.isSome_iff_exists.mp checked
+    have located := represented name
+    rw [found] at located
+    exact ⟨_, .var located⟩
+  | lexicalSlice =>
+    obtain ⟨result, accepted⟩ := Option.isSome_iff_exists.mp checked
+    cases expression <;> try cases accepted
+    rename_i base lo hi
+    cases base <;> try cases accepted
+    rename_i name
+    obtain ⟨binding, found, tail⟩ := Option.bind_eq_some_iff.mp accepted
+    cases encoded : binding.location.term <;> simp only [encoded] at tail <;> try cases tail
+    rename_i term
+    obtain ⟨l, lower, tail⟩ := Option.bind_eq_some_iff.mp tail
+    obtain ⟨h, upper, tail⟩ := Option.bind_eq_some_iff.mp tail
+    obtain ⟨bounded, same⟩ := guard_some tail
+    obtain ⟨value, scalar⟩ := binding.total_scalar term encoded read fp
+    have located := represented name
+    rw [found] at located
+    refine ⟨.heapRun (value * ofK (gpow l)) (h - l), .heapSlice (p := value) ?_ ?_ ?_ bounded⟩
+    · simpa only [scalar] using (Eval.var located : Eval ast read env (.var name) (binding.total read fp).value)
+    · exact (map.integer_sound ast lo env read fp represented).symm.trans lower
+    · exact (map.integer_sound ast hi env read fp represented).symm.trans upper
+  | computed proof =>
+    cases encoded : map.encode ast expression with
+    | none => simp only [checkAdviceArgument, encoded] at checked; contradiction
+    | some term =>
+      obtain ⟨value, evaluated, _⟩ := term.checkEq_sound premises read fp valid term proof
+        (by simpa only [checkAdviceArgument, encoded] using checked)
+      exact ⟨value, map.encode_sound ast env read fp represented expression term value encoded evaluated⟩
+
+/-- Evaluate advice arguments without requiring reads of their destination pointers or contents. -/
+def checkAdviceArguments (ast : Ast) (map : FrameMap) (premises : List Equation) :
+    List Expr → List AdviceArgument → Bool
+  | [], [] => true
+  | e :: es, evidence :: rest => checkAdviceArgument ast map premises e evidence &&
+      checkAdviceArguments ast map premises es rest
   | _, _ => false
 
 /-- Checked advice arguments supply the source argument judgment with no eager region reads. -/
 theorem checkAdviceArguments_sound (ast : Ast) (map : FrameMap) (premises : List Equation)
     (read : K → Option E) (fp : K) (env : Env) (represented : map.Represents env read fp)
-    (valid : ∀ eq ∈ premises, eq.Holds read fp) (args : List Expr) (evidence : List ValueEvidence)
+    (valid : ∀ eq ∈ premises, eq.Holds read fp) (args : List Expr) (evidence : List AdviceArgument)
     (checked : checkAdviceArguments ast map premises args evidence = true) : ∃ values, Args ast read env args values := by
   induction args generalizing evidence with
   | nil => exact ⟨[], .nil⟩
@@ -97,13 +200,61 @@ theorem checkAdviceArguments_sound (ast : Ast) (map : FrameMap) (premises : List
     cases evidence with
     | nil => cases checked
     | cons head rest =>
-      cases encoded : map.encode ast e with
-      | none => simp only [checkAdviceArguments, encoded] at checked; contradiction
-      | some term =>
-        simp only [checkAdviceArguments, encoded, Bool.and_eq_true] at checked
-        obtain ⟨value, evaluated, _⟩ := term.checkEq_sound premises read fp valid term head checked.1
-        obtain ⟨values, tail⟩ := ih rest checked.2
-        exact ⟨value :: values, .cons (map.encode_sound ast env read fp represented e term value encoded evaluated) tail⟩
+      simp only [checkAdviceArguments, Bool.and_eq_true] at checked
+      obtain ⟨value, evaluated⟩ := checkAdviceArgument_sound ast map premises read fp env represented valid e head checked.1
+      obtain ⟨values, tail⟩ := ih rest checked.2
+      exact ⟨value :: values, .cons evaluated tail⟩
+
+/-- Scalar advice arguments retain either an exact lexical descriptor or an actual defined expression. -/
+inductive ScalarAdvice where
+  /-- A lexical scalar has its environment value even when its physical cell is unused. -/
+  | lexical
+  /-- A computed expression retains its complete defined equality derivation. -/
+  | computed (proof : EqualityProof)
+
+/-- Only scalar locations or independently defined scalar expressions supply allocation sizes. -/
+def ScalarAdvice.check (ast : Ast) (map : FrameMap) (premises : List Equation)
+    (expression : Expr) : ScalarAdvice → Bool
+  | .lexical => match expression with
+    | .var name => match map.lookup name with
+      | some binding => match binding.location.term with | .scalar _ => true | _ => false
+      | none => false
+    | _ => false
+  | .computed proof => match map.encode ast expression with
+    | some (.scalar term) => checkTermEq premises term term proof
+    | _ => false
+
+/-- Accepted scalar advice evaluates the original expression without imposing allocation addressability. -/
+theorem ScalarAdvice.sound (ast : Ast) (map : FrameMap) (premises : List Equation)
+    (expression : Expr) (evidence : ScalarAdvice) (checked : evidence.check ast map premises expression = true)
+    (read : K → Option E) (fp : K) (env : Env) (represented : map.Represents env read fp)
+    (valid : ∀ equation ∈ premises, equation.Holds read fp) :
+    ∃ size, Eval ast read env expression (.scalar size) := by
+  cases evidence with
+  | lexical =>
+    cases expression <;> try cases checked
+    rename_i name
+    cases found : map.lookup name with
+    | none => simp only [check, found] at checked; contradiction
+    | some binding =>
+      cases encoded : binding.location.term <;> simp only [check, found, encoded] at checked <;> try cases checked
+      rename_i term
+      obtain ⟨size, scalar⟩ := binding.total_scalar term encoded read fp
+      have located := represented name
+      rw [found] at located
+      refine ⟨size, ?_⟩
+      rw [← scalar]
+      exact .var located
+  | computed proof =>
+    cases encoded : map.encode ast expression with
+    | none => simp only [check, encoded] at checked; contradiction
+    | some value =>
+      cases value <;> simp only [check, encoded] at checked <;> try cases checked
+      rename_i term
+      obtain ⟨size, accessed, _⟩ := checkTermEq_sound premises term term proof read fp valid checked
+      exact ⟨size, map.encode_sound ast env read fp represented expression (.scalar term) (.scalar size) encoded
+        (congrArg (Option.map Value.scalar) accessed)⟩
+
 
 /-- A let certificate fixes its destination location and independent integer reading. -/
 def checkBinding (ast : Ast) (map : FrameMap) (premises : List Equation)
@@ -132,6 +283,36 @@ theorem checkBinding_sound (ast : Ast) (map : FrameMap) (premises : List Equatio
     refine ⟨bind env name value binding.integer, ?_, represents.bind name binding value same⟩
     rw [hint]
     exact .let_ notList runtime
+
+/-- A recursive argument binding checks its original value, physical destination and integer interpretation. -/
+def checkArgumentBinding (ast : Ast) (map : FrameMap) (premises : List Equation)
+    (expression : Expr) (binding : Compiler.FrameBinding) (argument : ArgumentEvidence)
+    (evidence : ValueEvidence) : Bool :=
+  match argument.check ast map premises expression with
+  | none => false
+  | some source => decide (binding.integer = map.integer ast expression) &&
+      source.checkEq premises binding.location.term evidence
+
+/-- Recursive argument evidence binds the original expression at the exact represented compiler location. -/
+theorem checkArgumentBinding_sound (ast : Ast) (map : FrameMap) (premises : List Equation)
+    (read : K → Option E) (fp : K) (env : Env) (represented : map.Represents env read fp)
+    (valid : ∀ eq ∈ premises, eq.Holds read fp) (line : Nat) (name : String)
+    (expression : Expr) (binding : Compiler.FrameBinding) (argument : ArgumentEvidence)
+    (evidence : ValueEvidence) (checked : checkArgumentBinding ast map premises expression binding argument evidence = true) :
+    ∃ next, Statement ast read env (.let_ line name expression) (.next next) ∧
+      FrameMap.Represents ((name, binding) :: map) next read fp := by
+  cases encoded : argument.check ast map premises expression with
+  | none => simp only [checkArgumentBinding, encoded] at checked; contradiction
+  | some source =>
+    simp only [checkArgumentBinding, encoded, Bool.and_eq_true, decide_eq_true_eq] at checked
+    obtain ⟨value, sourceRead, destinationRead⟩ :=
+      source.checkEq_sound premises read fp valid binding.location.term evidence checked.2
+    have runtime := argument.check_sound ast map premises expression source encoded read fp env represented valid value sourceRead
+    have same := binding.total_value read fp value (binding.location.term_sound read fp ▸ destinationRead)
+    have integer := checked.1.trans (map.integer_sound ast expression env read fp represented)
+    refine ⟨bind env name value binding.integer, ?_, represented.bind name binding value same⟩
+    rw [integer]
+    exact .let_ (argument.check_notList ast map premises expression source encoded) runtime
 
 /-- A scalar assertion compares the exact encodings of both source operands. -/
 def checkFrameAssertion (ast : Ast) (map : FrameMap) (premises : List Equation)
@@ -305,6 +486,91 @@ theorem checkInitializers_sound (ast : Ast) (map : FrameMap) (premises : List Eq
         apply Stores.cons hx
         simpa only [mul_assoc] using stored
 
+/-- Heap-store operands retain their complete original expression certificates, including divided indices. -/
+def checkArgumentStore (ast : Ast) (map : FrameMap) (premises : List Equation)
+    (base index value : Expr) (baseProof indexProof valueProof : ArgumentEvidence) (stored : EqualityProof) : Bool :=
+  match baseProof.check ast map premises base, indexProof.check ast map premises index,
+      valueProof.check ast map premises value with
+  | some (.scalar pointer), some (.scalar offset), some (.scalar word) =>
+    checkTermEq premises (.load (.mul pointer offset) 1) word stored
+  | _, _, _ => false
+
+/-- A checked heap store reconstructs all source operands and the exact actual memory access. -/
+theorem checkArgumentStore_sound (ast : Ast) (map : FrameMap) (premises : List Equation)
+    (base index value : Expr) (baseProof indexProof valueProof : ArgumentEvidence) (stored : EqualityProof)
+    (checked : checkArgumentStore ast map premises base index value baseProof indexProof valueProof stored = true)
+    (read : K → Option E) (fp : K) (env : Env) (represented : map.Represents env read fp)
+    (valid : ∀ equation ∈ premises, equation.Holds read fp) (line : Nat) :
+    Statement ast read env (.store line base index value) (.next env) := by
+  cases hb : baseProof.check ast map premises base with
+  | none => simp only [checkArgumentStore, hb] at checked; contradiction
+  | some pointer =>
+    cases pointer <;> try (simp only [checkArgumentStore, hb] at checked; contradiction)
+    rename_i pointer
+    cases hi : indexProof.check ast map premises index with
+    | none => simp only [checkArgumentStore, hb, hi] at checked; contradiction
+    | some offset =>
+      cases offset <;> try (simp only [checkArgumentStore, hb, hi] at checked; contradiction)
+      rename_i offset
+      cases hv : valueProof.check ast map premises value with
+      | none => simp only [checkArgumentStore, hb, hi, hv] at checked; contradiction
+      | some word =>
+        cases word <;> try (simp only [checkArgumentStore, hb, hi, hv] at checked; contradiction)
+        rename_i word
+        simp only [checkArgumentStore, hb, hi, hv] at checked
+        obtain ⟨x, accessed, evaluated⟩ := checkTermEq_sound premises _ _ stored read fp valid checked
+        obtain ⟨address, addressRead, tail⟩ := Option.bind_eq_some_iff.mp accessed
+        obtain ⟨inside, actualRead⟩ := guard_some tail
+        obtain ⟨p, pointerRead, tail⟩ := Option.bind_eq_some_iff.mp addressRead
+        obtain ⟨i, indexRead, same⟩ := Option.bind_eq_some_iff.mp tail
+        cases same
+        apply Statement.storeHeap
+          (valueProof.check_sound ast map premises value (.scalar word) hv read fp env represented valid (.scalar x)
+            (congrArg (Option.map Value.scalar) evaluated))
+          (baseProof.check_sound ast map premises base (.scalar pointer) hb read fp env represented valid (.scalar p)
+            (congrArg (Option.map Value.scalar) pointerRead))
+          (indexProof.check_sound ast map premises index (.scalar offset) hi read fp env represented valid (.scalar i)
+            (congrArg (Option.map Value.scalar) indexRead)) inside
+        simpa only [mul_one] using actualRead
+
+/-- A division store checks its actual demanded destination and nonzero denominator. -/
+def checkDivisionStore (ast : Ast) (map : FrameMap) (premises : List Equation)
+    (base index a b : Expr) (multiplication : EqualityProof) (nonzero : NonzeroProof) : Bool :=
+  match encodeStore ast map base index, map.encode ast a, map.encode ast b with
+  | some quotient, some (.scalar numerator), some (.scalar denominator) =>
+    Division.checkTerms premises numerator denominator quotient multiplication nonzero
+  | _, _, _ => false
+
+/-- Stored quotients satisfy the source division at the exact accessed cell. -/
+theorem checkDivisionStore_sound (ast : Ast) (map : FrameMap) (premises : List Equation)
+    (base index a b : Expr) (multiplication : EqualityProof) (nonzero : NonzeroProof)
+    (checked : checkDivisionStore ast map premises base index a b multiplication nonzero = true)
+    (read : K → Option E) (fp : K) (env : Env) (represented : map.Represents env read fp)
+    (valid : ∀ eq ∈ premises, eq.Holds read fp) (line : Nat) :
+    Statement ast read env (.store line base index (.fieldDiv a b)) (.next env) := by
+  cases target : encodeStore ast map base index with
+  | none => simp only [checkDivisionStore, target] at checked; contradiction
+  | some quotient =>
+    cases left : map.encode ast a with
+    | none => simp only [checkDivisionStore, target, left] at checked; contradiction
+    | some numerator =>
+      cases numerator <;> try (simp only [checkDivisionStore, target, left] at checked; contradiction)
+      rename_i numerator
+      cases right : map.encode ast b with
+      | none => simp only [checkDivisionStore, target, left, right] at checked; contradiction
+      | some denominator =>
+        cases denominator <;> try (simp only [checkDivisionStore, target, left, right] at checked; contradiction)
+        rename_i denominator
+        simp only [checkDivisionStore, target, left, right] at checked
+        obtain ⟨x, y, hx, hy, nonzeroValue, stored⟩ := Division.checkTerms_sound premises numerator denominator quotient
+          multiplication nonzero read fp valid checked
+        have aEval := map.encode_sound ast env read fp represented a (.scalar numerator) (.scalar x) left
+          (congrArg (Option.map Value.scalar) hx)
+        have bEval := map.encode_sound ast env read fp represented b (.scalar denominator) (.scalar y) right
+          (congrArg (Option.map Value.scalar) hy)
+        exact encodeStore_sound ast map read fp env represented line base index (.fieldDiv a b) quotient (x / y)
+          target stored (.fieldDiv aEval bEval nonzeroValue)
+
 /-- A source-step certificate fixes exact allocation offsets or checks a value derivation. -/
 inductive FrameClause where
   /-- Allocate an unused or later-constrained physical stack run. -/
@@ -312,17 +578,23 @@ inductive FrameClause where
   /-- Bind a static heap allocation's advised pointer cell. -/
   | heap (offset : Nat)
   /-- Allocate an advised heap pointer after checking the actually evaluated dynamic size. -/
-  | heapDynamic (offset : Nat) (size : ValueEvidence)
+  | heapDynamic (offset : Nat) (size : ScalarAdvice)
   /-- Bind a scalar hint at its exact frame cell. -/
   | hint (offset : Nat)
   /-- Bind arbitrary scalar advice after checking every computed hint argument. -/
-  | hintLog (offset : Nat) (arguments : List ValueEvidence)
+  | hintLog (offset : Nat) (arguments : List AdviceArgument)
   /-- Evaluate an advice destination without asserting anything about its hinted contents. -/
-  | advice (evidence : ValueEvidence)
+  | advice (evidence : AdviceArgument)
   /-- Evaluate every argument of a source advice intrinsic without assuming advice correctness. -/
-  | hintCall (arguments : List ValueEvidence)
+  | hintCall (arguments : List AdviceArgument)
+  /-- Prove the source generator-power assertion from its exact demanded indirect read. -/
+  | gpow (proof : EqualityProof)
   /-- Bind a defined value or physical alias at its compiler location. -/
   | binding (destination : Compiler.FrameBinding) (evidence : ValueEvidence)
+  /-- Bind a recursively checked source argument at its exact scalar or buffer destination. -/
+  | argumentBinding (destination : Compiler.FrameBinding) (argument : ArgumentEvidence) (evidence : ValueEvidence)
+  /-- Scale an existing lexical scalar without demanding an unused allocation pointer. -/
+  | lexicalScale (destination : Compiler.FrameBinding)
   /-- Bind a source quotient using its multiplication constraint and nonzero denominator evidence. -/
   | division (destination : Compiler.FrameBinding) (multiplication : EqualityProof) (nonzero : NonzeroProof)
   /-- Prove a scalar source equality. -/
@@ -331,6 +603,10 @@ inductive FrameClause where
   | inequality (proof : NonzeroProof)
   /-- Prove a write to an actual stack or heap cell. -/
   | store (proof : EqualityProof)
+  /-- Store a checked quotient through the original demanded destination. -/
+  | storeDivision (multiplication : EqualityProof) (nonzero : NonzeroProof)
+  /-- Check every scalar source operand of an actual heap store. -/
+  | argumentStore (base index value : ArgumentEvidence) (stored : EqualityProof)
   /-- Allocate and constrain an initialized stack list at its exact frame run. -/
   | initialized (offset : Nat) (proofs : List EqualityProof)
 
@@ -340,13 +616,21 @@ def checkFrameStep (ast : Ast) (map : FrameMap) (premises : List Equation) (stmt
   | .stack offset => match stmt with
     | .let_ _ name (.stackBuf size) => some (stackAllocation map name offset size)
     | _ => none
+  | .argumentStore baseProof indexProof valueProof stored => do
+    let .store _ base index value := stmt | none
+    guard (checkArgumentStore ast map premises base index value baseProof indexProof valueProof stored)
+    pure map
+  | .storeDivision multiplication nonzero => do
+    let .store _ base index (.fieldDiv a b) := stmt | none
+    guard (checkDivisionStore ast map premises base index a b multiplication nonzero)
+    pure map
+  | .lexicalScale destination => checkLexicalScale ast map stmt destination
   | .heap offset => match stmt with
     | .let_ _ name (.heapBuf _) => some (heapAllocation map name (.scalar offset))
     | _ => none
   | .heapDynamic offset evidence => match stmt with
     | .let_ _ name (.heapBufDyn e) => do
-      let .scalar size ← map.encode ast e | none
-      guard ((ValueTerm.scalar size).checkEq premises (.scalar size) evidence)
+      guard (evidence.check ast map premises e)
       pure (heapAllocation map name (.scalar offset))
     | _ => none
   | .hint offset => match stmt with
@@ -360,8 +644,7 @@ def checkFrameStep (ast : Ast) (map : FrameMap) (premises : List Equation) (stmt
     | _ => none
   | .advice evidence => match stmt with
     | .hintWitness _ destination _ => do
-      let value ← map.encode ast destination
-      guard (value.checkEq premises value evidence)
+      guard (checkAdviceArgument ast map premises destination evidence)
       pure map
     | _ => none
   | .hintCall evidence => match stmt with
@@ -370,6 +653,9 @@ def checkFrameStep (ast : Ast) (map : FrameMap) (premises : List Equation) (stmt
       guard (checkAdviceArguments ast map premises args evidence)
       pure map
     | _ => none
+  | .gpow proof => do
+    let _ ← GpowAssertion.check ast map premises stmt proof
+    pure map
   | .division destination multiplication nonzero => match stmt with
     | .let_ _ name (.fieldDiv a b) => do
       let _ ← Division.check ast map premises a b destination multiplication nonzero
@@ -378,6 +664,11 @@ def checkFrameStep (ast : Ast) (map : FrameMap) (premises : List Equation) (stmt
   | .binding destination evidence => match stmt with
     | .let_ _ name e => do
       guard (checkBinding ast map premises e destination evidence)
+      pure ((name, destination) :: map)
+    | _ => none
+  | .argumentBinding destination argument evidence => match stmt with
+    | .let_ _ name expression => do
+      guard (checkArgumentBinding ast map premises expression destination argument evidence)
       pure ((name, destination) :: map)
     | _ => none
   | .initialized offset proofs => match stmt with
@@ -423,6 +714,24 @@ theorem checkFrameStep_sound (ast : Ast) (map : FrameMap) (premises : List Equat
     simp only [checkFrameStep] at checked
     cases checked
     exact stackAllocation_sound ast read fp map env represents _ _ _ _
+  | argumentStore baseProof indexProof valueProof stored =>
+    cases stmt <;> try cases checked
+    rename_i line base index value
+    obtain ⟨accepted, same⟩ := guard_some checked
+    cases same
+    exact ⟨env, checkArgumentStore_sound ast map premises base index value baseProof indexProof valueProof stored
+      accepted read fp env represents valid line, represents⟩
+  | storeDivision multiplication nonzero =>
+    cases stmt <;> try cases checked
+    rename_i line base index expression
+    cases expression <;> try cases checked
+    rename_i a b
+    obtain ⟨accepted, same⟩ := guard_some checked
+    cases same
+    exact ⟨env, checkDivisionStore_sound ast map premises base index a b multiplication nonzero accepted
+      read fp env represents valid line, represents⟩
+  | lexicalScale destination =>
+    exact checkLexicalScale_sound ast map stmt destination result checked read fp env represents
   | heap offset =>
     cases stmt <;> try (simp only [checkFrameStep] at checked; contradiction)
     rename_i line name e
@@ -435,22 +744,15 @@ theorem checkFrameStep_sound (ast : Ast) (map : FrameMap) (premises : List Equat
     rename_i line name e
     cases e <;> try (simp only [checkFrameStep] at checked; contradiction)
     rename_i sizeExpr
-    obtain ⟨size, encoded, rest⟩ := Option.bind_eq_some_iff.mp checked
-    cases size with
-    | buffer | bufferAt | heapRun | array => cases rest
-    | scalar size =>
-      obtain ⟨accepted, same⟩ := guard_some rest
-      cases same
-      obtain ⟨value, defined, _⟩ := ValueTerm.checkEq_sound premises read fp valid (.scalar size) (.scalar size) evidence accepted
-      obtain ⟨sizeValue, sizeRead, rfl⟩ := Option.map_eq_some_iff.mp defined
-      have sizeEval := map.encode_sound ast env read fp represents sizeExpr (.scalar size) (.scalar sizeValue)
-        encoded (congrArg (Option.map Value.scalar) sizeRead)
-      let pointer := (read (fp * gpow offset)).getD 0
-      refine ⟨bind env name (.scalar pointer) none, .let_ (by intro es impossible; cases impossible) (.heapDyn sizeEval), ?_⟩
-      apply represents.bind name ⟨none, .scalar offset⟩ (.scalar pointer)
-      cases accessed : read (fp * gpow offset) <;>
-        simp only [Compiler.FrameBinding.total, Compiler.Location.eval, Compiler.Location.defaultValue,
-          accessed, Option.map_none, Option.map_some, Option.getD_none, Option.getD_some, pointer]
+    obtain ⟨accepted, same⟩ := guard_some checked
+    cases same
+    obtain ⟨size, sizeEval⟩ := evidence.sound ast map premises sizeExpr accepted read fp env represents valid
+    let pointer := (read (fp * gpow offset)).getD 0
+    refine ⟨bind env name (.scalar pointer) none, .let_ (by intro es impossible; cases impossible) (.heapDyn sizeEval), ?_⟩
+    apply represents.bind name ⟨none, .scalar offset⟩ (.scalar pointer)
+    cases accessed : read (fp * gpow offset) <;>
+      simp only [Compiler.FrameBinding.total, Compiler.Location.eval, Compiler.Location.defaultValue,
+        accessed, Option.map_none, Option.map_some, Option.getD_none, Option.getD_some, pointer]
   | hint offset =>
     cases stmt <;> try (simp only [checkFrameStep] at checked; contradiction)
     rename_i line name stream
@@ -481,11 +783,10 @@ theorem checkFrameStep_sound (ast : Ast) (map : FrameMap) (premises : List Equat
     cases stmt <;> try (simp only [checkFrameStep] at checked; contradiction)
     rename_i line destination stream
     simp only [checkFrameStep] at checked
-    obtain ⟨term, encoded, rest⟩ := Option.bind_eq_some_iff.mp checked
-    obtain ⟨accepted, same⟩ := guard_some rest
+    obtain ⟨accepted, same⟩ := guard_some checked
     cases same
-    obtain ⟨value, defined, _⟩ := ValueTerm.checkEq_sound premises read fp valid term term evidence accepted
-    exact ⟨env, .hint (map.encode_sound ast env read fp represents destination term value encoded defined), represents⟩
+    obtain ⟨value, evaluated⟩ := checkAdviceArgument_sound ast map premises read fp env represents valid destination evidence accepted
+    exact ⟨env, .hint evaluated, represents⟩
   | hintCall evidence =>
     cases stmt <;> try (simp only [checkFrameStep] at checked; contradiction)
     rename_i line name args
@@ -497,6 +798,10 @@ theorem checkFrameStep_sound (ast : Ast) (map : FrameMap) (premises : List Equat
       simp only [adviceNames, List.mem_cons, List.not_mem_nil, or_false] at advice
       rcases advice with rfl | rfl | rfl | rfl | rfl <;> trivial
     exact ⟨env, .intrinsic evaluated intrinsic, represents⟩
+  | gpow proof =>
+    obtain ⟨term, accepted, same⟩ := Option.bind_eq_some_iff.mp checked
+    cases same
+    exact ⟨env, GpowAssertion.sound ast map premises stmt proof term accepted read fp env represents valid, represents⟩
   | division destination multiplication nonzero =>
     cases stmt <;> try (simp only [checkFrameStep] at checked; contradiction)
     rename_i line name e
@@ -518,6 +823,13 @@ theorem checkFrameStep_sound (ast : Ast) (map : FrameMap) (premises : List Equat
       | none => simp only [checkBinding, he] at accepted; contradiction
       | some source => exact FrameMap.encode_notList he
     exact checkBinding_sound ast map premises read fp env represents valid line name e destination evidence notList accepted
+  | argumentBinding destination argument evidence =>
+    cases stmt <;> try (simp only [checkFrameStep] at checked; contradiction)
+    rename_i line name expression
+    obtain ⟨accepted, same⟩ := guard_some checked
+    cases same
+    exact checkArgumentBinding_sound ast map premises read fp env represents valid line name expression
+      destination argument evidence accepted
   | assertion proof =>
     cases stmt <;> try (simp only [checkFrameStep] at checked; contradiction)
     rename_i line a b

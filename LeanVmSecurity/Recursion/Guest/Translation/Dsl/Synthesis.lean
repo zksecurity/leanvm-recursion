@@ -7,6 +7,7 @@ module
 public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.Occurrence
 public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.Derive
 public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.Range
+public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.ArgumentSynthesis
 
 /-! Untrusted source certificates are reconstructed from compiler cutpoints and checked independently. -/
 
@@ -29,13 +30,27 @@ def binding (premises : List Equation) (index : DerivationIndex) (source target 
   | .scalar a, .scalar b | .heapRun a _, .heapRun b _ => return .scalar (← Derive.equalityIndexed premises index a b)
   | _, _ => if source = target then some .pure else none
 
+/-- Existing lexical hint arguments require no materialized frame-cell read. -/
+def adviceArgument (ast : Ast) (premises : List Equation) (index : DerivationIndex) (map : FrameMap)
+    (expression : Expr) : Option AdviceArgument := do
+  if let .var name := expression then
+    if (map.lookup name).isSome then return .lexical
+  if (checkAdviceSlice ast map expression).isSome then return .lexicalSlice
+  pure (.computed (← value premises index (← map.encode ast expression)))
+
 /-- Construct one complete ordinary source-step certificate from its actual destination descriptor. -/
 def clause (ast : Ast) (premises : List Equation) (index : DerivationIndex) (map : FrameMap) (stmt : Stmt) (hint : Hint) : Option FrameClause := do
   match stmt with
-  | .let_ line _ (.stackBuf _) =>
+  | .let_ line _ (.stackBuf size) =>
     guard (line = hint.line)
-    let [⟨_, .stack offset _⟩] := hint.bindings | none
-    pure (.stack offset)
+    match hint.bindings with
+    | [⟨_, .stack offset width⟩] =>
+      guard (width == size)
+      pure (.stack offset)
+    | [⟨_, .scalar offset⟩] =>
+      guard (size == 1)
+      pure (.stack offset)
+    | _ => none
   | .let_ line _ (.heapBuf _) =>
     guard (line = hint.line)
     let [⟨_, .scalar offset⟩] := hint.bindings | none
@@ -43,21 +58,43 @@ def clause (ast : Ast) (premises : List Equation) (index : DerivationIndex) (map
   | .let_ line _ (.heapBufDyn e) =>
     guard (line = hint.line)
     let [⟨_, .scalar offset⟩] := hint.bindings | none
-    let size ← map.encode ast e
-    pure (.heapDynamic offset (← value premises index size))
+    let evidence ← if (ScalarAdvice.lexical.check ast map premises e) then pure ScalarAdvice.lexical else do
+      let .scalar size ← map.encode ast e | none
+      pure (.computed (← Derive.equalityIndexed premises index size size))
+    pure (.heapDynamic offset evidence)
   | .letHintWitness line _ _ =>
     guard (line = hint.line)
     let [⟨_, .scalar offset⟩] := hint.bindings | none
     pure (.hint offset)
   | .hintWitness line destination _ =>
     guard (line = hint.line)
-    let source ← map.encode ast destination
-    pure (.advice (← value premises index source))
+    pure (.advice (← adviceArgument ast premises index map destination))
   | .let_ line _ (.call "hint_log2_ceil" args) =>
     guard (line = hint.line)
     let [⟨_, .scalar offset⟩] := hint.bindings | none
-    let terms ← args.mapM (map.encode ast)
-    pure (.hintLog offset (← terms.mapM (value premises index)))
+    pure (.hintLog offset (← args.mapM (adviceArgument ast premises index map)))
+  | .let_ line _ (.listLit values) =>
+    guard (line = hint.line)
+    let [⟨_, .stack offset width⟩] := hint.bindings | none
+    guard (width = values.length)
+    let proofs ← values.zipIdx.mapM fun (expression, i) => do
+      let .scalar value ← map.encode ast expression | none
+      Derive.equalityIndexed premises index (.local (gpow (offset + i))) value
+    pure (.initialized offset proofs)
+  | .store line base offset@(.fieldDiv ..) expression =>
+    guard (line = hint.line)
+    let (baseProof, .scalar pointer) ← ArgumentSynthesis.expression ast map premises base | none
+    let (indexProof, .scalar indexTerm) ← ArgumentSynthesis.expression ast map premises offset | none
+    let (valueProof, .scalar valueTerm) ← ArgumentSynthesis.expression ast map premises expression | none
+    pure (.argumentStore baseProof indexProof valueProof
+      (← Derive.equalityIndexed premises index (.load (.mul pointer indexTerm) 1) valueTerm))
+  | .store line base offset (.fieldDiv a b) =>
+    guard (line = hint.line)
+    let quotient ← encodeStore ast map base offset
+    let .scalar numerator ← map.encode ast a | none
+    let .scalar denominator ← map.encode ast b | none
+    let multiplication ← Derive.equalityIndexed premises index (.mul quotient denominator) numerator
+    pure (.storeDivision multiplication (← NonzeroCasesSynthesis.division premises index numerator denominator quotient))
   | .let_ line _ (.fieldDiv a b) =>
     guard (line = hint.line)
     let [destination] := hint.bindings | none
@@ -65,16 +102,28 @@ def clause (ast : Ast) (premises : List Equation) (index : DerivationIndex) (map
     let .scalar numerator ← map.encode ast a | none
     let .scalar denominator ← map.encode ast b | none
     let multiplication ← Derive.equalityIndexed premises index (.mul quotient denominator) numerator
-    pure (.division destination multiplication (← Derive.nonzero premises denominator))
+    pure (.division destination multiplication (← NonzeroCasesSynthesis.division premises index numerator denominator quotient))
   | .let_ line _ e =>
     guard (line = hint.line)
     let [destination] := hint.bindings | none
+    if (checkLexicalScale ast map stmt destination).isSome then return .lexicalScale destination
+    if (map.encode ast e).isNone then
+      let (argument, source) ← ArgumentSynthesis.expression ast map premises e
+      return .argumentBinding destination argument (← binding premises index source destination.location.term)
     let source ← map.encode ast e
-    pure (.binding destination (← binding premises index source destination.location.term))
+    if let some evidence := binding premises index source destination.location.term then
+      return .binding destination evidence
+    let .scalar term := source | none
+    let integer ← map.integer ast e
+    let symbolic : Compiler.FrameBinding := ⟨some integer, .computed term⟩
+    pure (.binding symbolic (← binding premises index source symbolic.location.term))
+  | .call line "assert_gpow" [expression] =>
+    guard (line = hint.line)
+    let .scalar value ← map.encode ast expression | none
+    pure (.gpow (← Derive.equalityIndexed premises index (.load value 1) (.load value 1)))
   | .call line name args =>
     guard (line = hint.line ∧ name ∈ adviceNames)
-    let terms ← args.mapM (map.encode ast)
-    pure (.hintCall (← terms.mapM (value premises index)))
+    pure (.hintCall (← args.mapM (adviceArgument ast premises index map)))
   | .assertEq line a b =>
     guard (line = hint.line)
     let .scalar left ← map.encode ast a | none
@@ -126,11 +175,64 @@ def location (ast : Ast) (_premises : List Equation) (_index : DerivationIndex) 
     pure (.computed term)
 
 /-- Construct exact inline aliases and Const instantiations with one independently checked argument equality. -/
+def directInlineParameters (ast : Ast) (premises : List Equation) (index : DerivationIndex) (map : FrameMap) :
+    List Param → List Expr → Option (List InlineParameterEvidence)
+  | [], [] => some []
+  | ⟨_, .const⟩ :: ps, _ :: es => return .const :: (← directInlineParameters ast premises index map ps es)
+  | ⟨_, .runtime .scalar⟩ :: ps, e :: es => do
+    if let .var name := e then
+      let _ ← map.lookup name
+      return .lexical :: (← directInlineParameters ast premises index map ps es)
+    let destination ← location ast premises index map e
+    let actual ← map.encode ast e
+    let evidence ← binding premises index actual destination.term
+    pure (.runtime destination evidence :: (← directInlineParameters ast premises index map ps es))
+  | ⟨_, .runtime (.stackBuf _)⟩ :: ps, e :: es => do
+    let destination ← location ast premises index map e
+    let actual ← map.encode ast e
+    let evidence ← binding premises index actual destination.term
+    pure (.runtime destination evidence :: (← directInlineParameters ast premises index map ps es))
+  | _, _ => none
+
+/-- Scalar argument construction retains ordinary source steps and exact static branch choices. -/
+def scalarBody (ast : Ast) (premises : List Equation) (index : DerivationIndex) :
+    Nat → FrameMap → List Stmt → Option (PureBody.Certificate × Term)
+  | 0, _, _ => none
+  | fuel + 1, map, statements => do
+    match statements with
+    | .return_ _ [expression] :: _ =>
+      let .scalar term ← map.encode ast expression | none
+      pure (.returned (← Derive.equalityIndexed premises index term term), term)
+    | .if_ _ eq left right yes no _ :: rest =>
+      let a ← map.integer ast left
+      let b ← map.integer ast right
+      let (certificate, term) ← scalarBody ast premises index fuel map ((if (a == b) == eq then yes else no) ++ rest)
+      pure (.branch certificate, term)
+    | stmt@(.let_ line _ expression) :: rest =>
+      let .scalar term ← map.encode ast expression | none
+      let target : Compiler.FrameBinding := ⟨map.integer ast expression, .computed term⟩
+      let evidence ← clause ast premises index map stmt ⟨line, [target]⟩
+      let next ← checkFrameStep ast map premises stmt evidence
+      let (certificate, term) ← scalarBody ast premises index fuel next rest
+      pure (.step evidence certificate, term)
+    | _ => none
+
+/-- Construct exact inline aliases and Const instantiations with one independently checked argument equality. -/
 def inlineParameters (ast : Ast) (premises : List Equation) (index : DerivationIndex) (map : FrameMap) :
     List Param → List Expr → Option (List InlineParameterEvidence)
   | [], [] => some []
   | ⟨_, .const⟩ :: ps, _ :: es => return .const :: (← inlineParameters ast premises index map ps es)
   | ⟨_, .runtime .scalar⟩ :: ps, e :: es => do
+    if let .call name args := e then
+      if let some source := ast.function name then
+        guard (source.inline = true ∧ source.returns.length = 1)
+        let parameters ← directInlineParameters ast premises index map source.params args
+        let formal ← checkDirectInlineParameters ast map premises source.params args parameters
+        let specialized ← map.specialize ast source.params args source.body
+        let (certificate, _) ← scalarBody ast premises index 10000 formal specialized
+        let evidence := InlineParameterEvidence.scalarCall parameters certificate
+        let _ ← checkScalarArgument ast map premises e parameters certificate
+        return evidence :: (← inlineParameters ast premises index map ps es)
     if let .var name := e then
       let _ ← map.lookup name
       return .lexical :: (← inlineParameters ast premises index map ps es)
@@ -207,7 +309,7 @@ def body (ast : Ast) (premises : List Equation) (index : DerivationIndex) :
       let (certificate, output, remaining) ← body ast premises index fuel next rest remaining
       pure (.inlineBind parameters callee hint.bindings proofs certificate, output, remaining)
     | stmt@(.call line name args) :: rest =>
-      if name ∈ adviceNames then
+      if name ∈ "assert_gpow" :: adviceNames then
         let hint :: hints := hints | none
         let step ← clause ast premises index map stmt hint
         let next ← checkFrameStep ast map premises stmt step

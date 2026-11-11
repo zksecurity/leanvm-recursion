@@ -5,6 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.Control
+public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.NativeInstructions
 public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.AddressFacts
 
 /-! Complete straight-line function-range validation with exact source parameters and return ABI. -/

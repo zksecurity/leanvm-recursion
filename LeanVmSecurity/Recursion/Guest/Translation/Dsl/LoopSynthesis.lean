@@ -4,6 +4,8 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 
+public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.EquationCasesSynthesis
+
 public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.LoopValidation
 public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.Synthesis
 
@@ -14,7 +16,7 @@ set_option autoImplicit false
 namespace LeanVmSecurity.Recursion.Translation.Dsl.LoopSynthesis
 open LeanVmSecurity.Field LeanVmSecurity.Semantics
 
-/-- Select an inline source call nested inside scalar addition or multiplication. -/
+/-- Select a scalar source call through addition, multiplication or literal-denominator division. -/
 def context : Expr → Option (ScalarContext × String × List Expr)
   | .call name args => if name ∈ ["const", "len", "addr", "f192", "hint_log2_ceil"] then none else some (.hole, name, args)
   | .add left right =>
@@ -25,6 +27,7 @@ def context : Expr → Option (ScalarContext × String × List Expr)
     match context left with
     | some (inner, name, args) => some (.mulLeft inner, name, args)
     | none => (context right).map fun (inner, name, args) => (.mulRight inner, name, args)
+  | .fieldDiv left _ => (context left).map fun (inner, name, args) => (.divLeft inner, name, args)
   | _ => none
 
 /-- Construct a finite fallthrough certificate while retaining all occurrence destinations. -/
@@ -48,7 +51,7 @@ def body (ast : Ast) (premises : List Equation) : Nat → FrameMap → List Stmt
         (unrollBody name inner l (h - l) ++ rest) hints
       pure (.unroll certificate, final, remaining)
     | stmt@(.call line name args) :: rest =>
-      if name ∈ adviceNames then
+      if name ∈ "assert_gpow" :: adviceNames then
         let hint :: hints := hints | none
         let clause ← Synthesis.clause ast premises map stmt hint
         let next ← checkFrameStep ast map premises stmt clause
@@ -116,17 +119,17 @@ def base (bases : List Term) (term : Term) : Option BaseProof :=
   | _ => (bases.zipIdx.find? (fun pair => pair.1 == term)).map fun pair => .premise pair.2
 
 /-- Construct every by-value capture equality, including all cells of a captured buffer. -/
-def captures (premises : List Equation) (bases : List Term) (frame : Term) :
+def captures (premises : List Equation) (index : DerivationIndex) (bases : List Term) (frame : Term) :
     Nat → List Param → Option (List AbiTransferEvidence)
   | _, [] => some []
   | offset, ⟨_, .runtime shape⟩ :: rest => do
     let proof ← match shape with
-      | .scalar => pure (.scalar (← Derive.equality premises (.local (gpow offset)) (frame.cell (gpow offset))))
+      | .scalar => pure (.scalar (← Derive.equalityIndexed premises index (.local (gpow offset)) (frame.cell (gpow offset))))
       | .stackBuf size => do
         let cells ← (List.range size).mapM fun i => Derive.equality premises
           (.local (gpow offset * gpow i)) (frame.cell (gpow offset * gpow i))
         pure (.buffer (.frame 1) (← base bases frame) cells)
-    pure (proof :: (← captures premises bases frame (offset + Compiler.shapeCells shape) rest))
+    pure (proof :: (← captures premises index bases frame (offset + Compiler.shapeCells shape) rest))
   | _, _ => none
 
 /-- Construct all tail obligations from the actual bound instructions and explicit invariant premises. -/
@@ -139,7 +142,8 @@ def tail (raw : Array Translation.Pinned.RawInstruction) (helper : Compiler.Func
   let jump := Instr.jump (gpow condition) (gpow destination) (gpow frame)
   let facts := (facts.1 ++ instructionReadEquations jump, facts.2 ++ instructionBaseFacts jump)
   let pointer := Term.local (gpow frame)
-  let eq := Derive.equality facts.1
+  let index := Derive.searchIndex facts.1 (Derive.defined facts.1)
+  let eq := Derive.equalityIndexed facts.1 index
   pure {
     code := code, condition := condition, destination := destination, frame := frame,
     returnCondition := returnCondition
@@ -150,9 +154,9 @@ def tail (raw : Array Translation.Pinned.RawInstruction) (helper : Compiler.Func
     fpProof := ← eq (.load pointer g) (.local g)
     counterProof := ← eq (.load pointer (gpow 2)) LoopTail.advanced
     stopProof := ← eq (stop.inFrame pointer) stop
-    equations := ← premises.mapM fun invariant => eq (invariant.left.inFrame pointer) (invariant.right.inFrame pointer)
+    equations := ← premises.mapM fun invariant => EquationCasesSynthesis.candidate facts.1 index ⟨invariant.left.inFrame pointer, invariant.right.inFrame pointer⟩
     bases := ← bases.mapM fun term => base facts.2 (term.inFrame pointer)
-    captures := ← captures facts.1 facts.2 pointer 3 helper.source.params.tail }
+    captures := ← captures facts.1 index facts.2 pointer 3 helper.source.params.tail }
 
 /-- A constructed finite loop certificate is accepted only by the independent sound checker. -/
 def candidate (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) (helper : Compiler.Function)

@@ -20,12 +20,12 @@ def checkedIndices : List Nat := [449, 450, 451, 465, 466, 467, 484, 485, 503, 5
 
 /-- Construct one complete finite helper certificate from its exact source loop and nested occurrences. -/
 def candidate (raw : Array Translation.Pinned.RawInstruction) (index : Nat) : Option SourceLoopValidation.Certificate := do
-  let occurrence ← LoopHints.candidates.find? (fun occurrence => occurrence.index == index)
+  let occurrence ← LoopHints.candidates.lookup index
   let helper ← CompilerData.functions[index]?
   let selected ← LoopPinned.obligation occurrence.outer helper occurrence.statement
   let hints ← LoopFlowHints.candidates.lookup index
   SourceLoopSynthesis.candidate Pinned.source raw #[] #[] helper occurrence.outer selected.counter selected.body
-    selected.stop selected.equations [] hints
+    selected.stop selected.equations [] selected.postconditions hints
 
 /-- Accepted synthesis supplies the exact compiler range, original source loop and independently checked complete trace. -/
 theorem candidate_checked (raw : Array Translation.Pinned.RawInstruction) (index : Nat)
@@ -33,14 +33,14 @@ theorem candidate_checked (raw : Array Translation.Pinned.RawInstruction) (index
     ∃ (occurrence : LoopOccurrence) (helper : Compiler.Function) (selected : LoopPinned.Obligation) (result : FrameMap), CompilerData.functions[index]? = some helper ∧
       LoopPinned.obligation occurrence.outer helper occurrence.statement = some selected ∧
       SourceLoopValidation.check Pinned.source raw #[] #[] helper occurrence.outer selected.counter selected.body selected.stop
-        selected.equations [] certificate = some result := by
+        selected.equations [] selected.postconditions certificate = some result := by
   unfold candidate at generated
   obtain ⟨occurrence, _, tail⟩ := Option.bind_eq_some_iff.mp generated
   obtain ⟨helper, found, tail⟩ := Option.bind_eq_some_iff.mp tail
   obtain ⟨selected, source, tail⟩ := Option.bind_eq_some_iff.mp tail
   obtain ⟨hints, _, constructed⟩ := Option.bind_eq_some_iff.mp tail
   obtain ⟨result, checked⟩ := SourceLoopSynthesis.candidate_checked Pinned.source raw #[] #[] helper occurrence.outer
-    selected.counter selected.body selected.stop selected.equations [] hints certificate constructed
+    selected.counter selected.body selected.stop selected.equations [] selected.postconditions hints certificate constructed
   exact ⟨occurrence, helper, selected, result, found, source, checked⟩
 
 /-- Failed construction rejects an explicit complete-range obligation rather than removing it from coverage. -/

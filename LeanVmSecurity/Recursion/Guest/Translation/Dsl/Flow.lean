@@ -216,7 +216,7 @@ theorem check_sound (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) 
             | some nonzeroMap =>
               simp only [check, hb, hz, hn] at checked
               intro κ image steps fp pc caller env represents valid baseValid savedPc savedFp execution
-              obtain ⟨equations, memberships, x, y, branchSteps, runtime, left, right, count, branchRun⟩ :=
+              obtain ⟨equations, memberships, x, y, branchSteps, runtime, left, right, _, count, branchRun⟩ :=
                 checkBranch_sound ast raw start map premises bases a b setup comparison.1 comparison.2 hb
                   image steps fp env represents valid baseValid execution
               have selected : ∃ middle armSteps,

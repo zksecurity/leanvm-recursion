@@ -40,7 +40,7 @@ structure Certificate where
   /-- The stopping bound has the same value in the next frame. -/
   stopProof : EqualityProof
   /-- Every invariant equation is re-established in the next frame. -/
-  equations : List EqualityProof
+  equations : List EquationCases.Evidence
   /-- Every invariant base-field fact is re-established in the next frame. -/
   bases : List BaseProof
   /-- Every carried bound and capture is copied in full to its actual ABI location. -/

@@ -8,6 +8,7 @@ public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.ContractTable
 public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.Synthesis
 public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.SourceSynthesis
 public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.SourceTraceSynthesis
+public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.PreconditionSynthesis
 
 /-! Complete contract candidates retain original Const bindings and exact runtime ABI locations. -/
 
@@ -38,7 +39,7 @@ def contract (ast : Ast) (f : Compiler.Function) (template : String) (constants 
   guard (!source.inline)
   let runtime ← Range.parameters 2 f.source.params
   let map ← parameters ast runtime constants source.params
-  pure ⟨f, map⟩
+  pure ⟨f, map, PreconditionSynthesis.required ast map template, PreconditionSynthesis.exported ast map template⟩
 
 /-- Construct a complete static contract in its original parameter scope; independent table checking decides acceptance. -/
 def staticEntry (ast : Ast) (raw : Array Translation.Pinned.RawInstruction)
@@ -65,17 +66,38 @@ def memoryEntry (ast : Ast) (raw : Array Translation.Pinned.RawInstruction)
   pure ⟨home, .memory certificate⟩
 
 /-- Construct a complete source-flow contract with access only to already checked callee contracts. -/
-def sourceEntry (ast : Ast) (raw : Array Translation.Pinned.RawInstruction)
-    (contracts : Array ContractCalls.Contract) (loops : Array LoopContract.Contract) (home : ContractCalls.Contract) (occurrences : List FlowOccurrence) :
-    Option ContractTable.Entry := do
+def sourceCertificate (ast : Ast) (raw : Array Translation.Pinned.RawInstruction)
+    (contracts : Array ContractCalls.Contract) (loops : Array LoopContract.Contract) (home : ContractCalls.Contract) (premises : List Equation) (occurrences : List FlowOccurrence) :
+    Option SourceRange.Certificate := do
   let (source, result) ← SourceSynthesis.body ast raw contracts loops home.home.entry (home.home.entry + home.home.size - 1)
-    (home.home.size + 10000) home.home.entry home.map [] [] home.home.source.body occurrences
+    (SourceTraceSynthesis.workBudget home.home.size) home.home.entry home.map premises [] home.home.source.body occurrences
   let .jump condition 0 1 ← raw[result.stop]? | none
+  let search := Derive.searchIndex result.equations (Derive.defined result.equations)
   let certificate : SourceRange.Certificate := ⟨source,
     ← Synthesis.transfers result.equations home.home.source.returns result.terms
       (Range.results (2 + home.home.argumentCells) home.home.source.returns),
-    condition, ← Derive.equality result.equations (.local (gpow condition)) (.constant 1)⟩
-  pure ⟨home, .source certificate⟩
+    condition, ← Derive.equality result.equations (.local (gpow condition)) (.constant 1),
+    ← home.postconditions.mapM (fun equation => PreconditionSynthesis.establishedIndexed result.equations search equation)⟩
+  pure certificate
+
+/-- Construct a complete source-flow contract under its independently established original requirements. -/
+def sourceEntry (ast : Ast) (raw : Array Translation.Pinned.RawInstruction)
+    (contracts : Array ContractCalls.Contract) (loops : Array LoopContract.Contract)
+    (home : ContractCalls.Contract) (occurrences : List FlowOccurrence) : Option ContractTable.Entry := do
+  pure ⟨home, .source (← sourceCertificate ast raw contracts loops home home.equations occurrences)⟩
+
+/-- Construct an auxiliary same-entry trace before independently validating the complete unchanged original body. -/
+def retrospectiveEntry (ast : Ast) (raw : Array Translation.Pinned.RawInstruction)
+    (contracts : Array ContractCalls.Contract) (loops : Array LoopContract.Contract)
+    (home : ContractCalls.Contract) (stop : Nat) (statements : List Stmt)
+    (observations occurrences : List FlowOccurrence) : Option ContractTable.Entry := do
+  let (observation, observed) ← SourceTraceSynthesis.body ast raw contracts loops home.home.entry
+    stop (SourceTraceSynthesis.workBudget home.home.size) home.home.entry home.map home.equations [] statements observations
+  let exports := home.postconditions
+  let search := Derive.searchIndex observed.equations (Derive.defined observed.equations)
+  let exportEvidence ← exports.mapM (PreconditionSynthesis.establishedIndexed observed.equations search)
+  let original ← sourceCertificate ast raw contracts loops home (home.equations ++ exports) occurrences
+  pure ⟨home, .retrospective ⟨statements, observation, exports, exportEvidence, original⟩⟩
 
 /-- Each explicit table obligation retains complete function metadata and either flat or nested source hints. -/
 structure Hint where

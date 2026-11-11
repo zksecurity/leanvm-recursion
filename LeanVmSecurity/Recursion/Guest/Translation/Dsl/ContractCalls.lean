@@ -5,7 +5,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.Flow
+public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.GlobalInitialization
 public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.SyntaxEquality
+public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.Preconditions
+public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.Postconditions
 
 /-! Ordinary calls use already checked complete source contracts with exact specialization and ABI bindings. -/
 
@@ -25,20 +28,47 @@ structure Contract where
   home : Compiler.Function
   /-- Every original formal, including its checked Const reading and exact runtime ABI location. -/
   map : FrameMap
+  /-- Every source-side assumption must be discharged independently at each exact caller frame. -/
+  equations : List Equation := []
+  /-- Every caller-visible consequence must be proved by the complete function body. -/
+  postconditions : List Equation := []
+
+/-- A complete function body returns explicitly or falls through with no results. -/
+def Completed (ast : Ast) (read : K → Option E) (env : Env) (body : List Stmt) (values : List Value) : Prop :=
+  Block ast read env body (.returned values) ∨ values = [] ∧ ∃ final, Block ast read env body (.next final)
+
+/-- Complete bodies reconstruct invocation using the source's existing explicit or implicit return constructor. -/
+theorem Completed.invoke (ast : Ast) (read : K → Option E) (caller env : Env) (name : String)
+    (args : List Expr) (source : Func) (specialized : List Stmt) (actual output : List Value)
+    (found : ast.function name = some source) (notInline : source.inline = false)
+    (parameters : Parameters ast read caller false source.params args env)
+    (specialization : specializeBody ast caller source.params args source.body = some specialized)
+    (body : Completed ast read env specialized actual)
+    (transfers : List.Forall₂ (fun shape pair => Transfer read shape pair.1 pair.2) source.returns (actual.zip output))
+    (widthX : actual.length = source.returns.length) (widthY : output.length = source.returns.length) :
+    Invoke ast read caller name args output := by
+  rcases body with explicit | ⟨rfl, final, fallthrough⟩
+  · exact .body found (notInline ▸ parameters) specialization explicit
+      (by simpa only [notInline, Bool.false_eq_true, ↓reduceIte] using transfers) widthX widthY
+  · have empty : source.returns = [] := List.eq_nil_of_length_eq_zero widthX.symm
+    have outputEmpty : output = [] := List.eq_nil_of_length_eq_zero (widthY.trans (congrArg List.length empty))
+    rw [outputEmpty]
+    exact .fallthrough found empty (notInline ▸ parameters) specialization fallthrough
 
 /-- Contract correctness includes every source assertion, result transfer and actual shorter saved-caller continuation. -/
 def Correct (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) (contract : Contract) : Prop :=
-  ∀ {κ : Nat} (image : MemImage κ), κ ≤ maxLogMem → ∀ (steps : Nat) (fp pc caller : K) (env : Env),
+  ∀ {κ : Nat} (image : MemImage κ), κ ≤ maxLogMem → GlobalInitialization.Facts raw image.read → ∀ (steps : Nat) (fp pc caller : K) (env : Env),
     contract.map.Represents env image.read fp →
-    (∀ eq ∈ ([] : List Equation), eq.Holds image.read fp) →
+    (∀ eq ∈ contract.equations, eq.Holds image.read fp) →
     (∀ term ∈ ([] : List Term), BaseFact image.read fp term) →
     image.read fp = some (ofK pc) → image.read (fp * g) = some (ofK caller) →
     run (Range.program raw) image steps ⟨gpow contract.home.entry, fp⟩ = some (Regs.final (Range.program raw)) →
-    ∃ actual output remaining, Block ast image.read env contract.home.source.body (.returned actual) ∧
+    ∃ actual output remaining, Completed ast image.read env contract.home.source.body actual ∧
       valueTuple image.read fp (Range.results (2 + contract.home.argumentCells) contract.home.source.returns) = some output ∧
       List.Forall₂ (fun shape pair => Transfer image.read shape pair.1 pair.2) contract.home.source.returns (actual.zip output) ∧
       actual.length = contract.home.source.returns.length ∧ output.length = contract.home.source.returns.length ∧ remaining < steps ∧
-      run (Range.program raw) image remaining ⟨pc, caller⟩ = some (Regs.final (Range.program raw))
+      run (Range.program raw) image remaining ⟨pc, caller⟩ = some (Regs.final (Range.program raw)) ∧
+      (∀ equation ∈ contract.postconditions, equation.Holds image.read fp)
 
 /-- Check the named source invocation against one exact previously validated specialized contract. -/
 def target (ast : Ast) (caller : FrameMap) (frame : Term) (premises : List Equation) (bases : List Term)
@@ -74,6 +104,8 @@ structure Certificate where
   fpProof : EqualityProof
   /-- Every source parameter has its exact Const substitution or runtime transfer. -/
   parameters : List CallParameterEvidence
+  /-- Every contract assumption is proved on the actual caller image before invoking the callee. -/
+  preconditions : List Preconditions.Evidence := []
 
 /-- A call exports its setup constraints and every demanded read and base operand of the actual jump. -/
 def Certificate.facts (certificate : Certificate) (start : Nat) (premises : List Equation) (bases : List Term) :
@@ -81,6 +113,12 @@ def Certificate.facts (certificate : Certificate) (start : Nat) (premises : List
   let setup := extendFacts start certificate.code premises bases
   let jump := Instr.jump (gpow certificate.condition) (gpow certificate.destination) (gpow certificate.frame)
   (setup.1 ++ instructionReadEquations jump, setup.2 ++ instructionBaseFacts jump)
+
+/-- Complete calls export only the setup facts and independently proved callee postconditions at its actual frame. -/
+def Certificate.established (certificate : Certificate) (contract : Contract) (start : Nat)
+    (premises : List Equation) (bases : List Term) : List Equation × List Term :=
+  let setup := certificate.facts start premises bases
+  (setup.1 ++ contract.postconditions.map (Postconditions.inFrame (.local (gpow certificate.frame))), setup.2)
 
 /-- Check one ordinary call through a finite previously validated contract table. -/
 def check (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) (contracts : Array Contract)
@@ -94,6 +132,7 @@ def check (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) (contracts
   let pointer := Term.local (gpow certificate.frame)
   guard (checkBase facts.2 pointer certificate.frameProof)
   guard (target ast caller pointer facts.1 facts.2 contract name args certificate.parameters)
+  guard (Preconditions.check facts.1 pointer contract.equations certificate.preconditions)
   guard (checkTermEq facts.1 (.local (gpow certificate.condition)) (.constant 1) certificate.conditionProof)
   guard (checkTermEq facts.1 (.local (gpow certificate.destination))
     (.constant (ofK (gpow contract.home.entry))) certificate.destinationProof)
@@ -170,13 +209,13 @@ theorem check_sound (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) 
     (start : Nat) (caller : FrameMap) (premises : List Equation) (bases : List Term) (name : String) (args : List Expr)
     (certificate : Certificate) (contract : Contract)
     (checked : check ast raw contracts start caller premises bases name args certificate = some contract)
-    {κ : Nat} (image : MemImage κ) (memoryBound : κ ≤ maxLogMem) (fp : K) (env : Env) (represented : caller.Represents env image.read fp)
+    {κ : Nat} (image : MemImage κ) (memoryBound : κ ≤ maxLogMem) (initialized : GlobalInitialization.Facts raw image.read) (fp : K) (env : Env) (represented : caller.Represents env image.read fp)
     (valid : ∀ eq ∈ premises, eq.Holds image.read fp) (baseValid : ∀ term ∈ bases, BaseFact image.read fp term)
     (steps : Nat) (execution : run (Range.program raw) image steps ⟨gpow start, fp⟩ = some (Regs.final (Range.program raw))) :
     ∃ values remaining, Invoke ast image.read env name args values ∧
       valueTuple image.read fp (results (.local (gpow certificate.frame)) (2 + contract.home.argumentCells) contract.home.source.returns) = some values ∧
-      (∀ eq ∈ (certificate.facts start premises bases).1, eq.Holds image.read fp) ∧
-      (∀ term ∈ (certificate.facts start premises bases).2, BaseFact image.read fp term) ∧
+      (∀ eq ∈ (certificate.established contract start premises bases).1, eq.Holds image.read fp) ∧
+      (∀ term ∈ (certificate.established contract start premises bases).2, BaseFact image.read fp term) ∧
       remaining < steps ∧ run (Range.program raw) image remaining ⟨gpow (start + certificate.code.length + 1), fp⟩ =
         some (Regs.final (Range.program raw)) := by
   obtain ⟨selected, found, tail⟩ := Option.bind_eq_some_iff.mp checked
@@ -184,6 +223,7 @@ theorem check_sound (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) 
   obtain ⟨jumpChecked, tail⟩ := guard_some tail
   obtain ⟨baseChecked, tail⟩ := guard_some tail
   obtain ⟨targetChecked, tail⟩ := guard_some tail
+  obtain ⟨preconditionsChecked, tail⟩ := guard_some tail
   obtain ⟨conditionChecked, tail⟩ := guard_some tail
   obtain ⟨destinationChecked, tail⟩ := guard_some tail
   obtain ⟨pcChecked, tail⟩ := guard_some tail
@@ -240,14 +280,22 @@ theorem check_sound (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) 
   have member : contract ∈ contracts.toList := by
     obtain ⟨bound, same⟩ := Array.getElem?_eq_some_iff.mp found
     exact List.mem_toArray.mp (Array.mem_of_getElem same)
-  obtain ⟨actualValues, output, remaining, body, tuple, transfers, widthX, widthY, decrease, continuation⟩ :=
-    sound contract member image memoryBound calleeSteps callee _ fp formal formalRepresented (by intro eq member; cases member)
+  obtain ⟨actualValues, output, remaining, body, tuple, transfers, widthX, widthY, decrease, continuation, postconditions⟩ :=
+    sound contract member image memoryBound initialized calleeSteps callee _ fp formal formalRepresented
+      (Preconditions.sound _ _ contract.equations certificate.preconditions preconditionsChecked image memoryBound fp callee pointer established.1)
       (by intro eq member; cases member) savedPc savedFp calleeRun
-  have invocation : Invoke ast image.read env name args output := .body sourceFound (notInline ▸ parameters)
-    specialized body (by simpa only [notInline, Bool.false_eq_true, ↓reduceIte, shapes] using transfers)
-    (shapes.symm ▸ widthX) (shapes.symm ▸ widthY)
+  have invocation : Invoke ast image.read env name args output :=
+    Completed.invoke ast image.read env formal name args source contract.home.source.body actualValues output
+      sourceFound notInline parameters specialized body (shapes.symm ▸ transfers)
+      (shapes.symm ▸ widthX) (shapes.symm ▸ widthY)
   exact ⟨output, remaining, invocation,
     (results_sound (.local (gpow certificate.frame)) _ _ image.read fp callee pointer).trans tuple,
-    established.1, established.2, by omega, continuation⟩
+    (by
+      intro equation member
+      rcases List.mem_append.mp member with old | exported
+      · exact established.1 equation old
+      · exact Postconditions.rebase_sound contract.postconditions (.local (gpow certificate.frame))
+          image.read fp callee pointer postconditions equation exported),
+    established.2, by omega, continuation⟩
 
 end LeanVmSecurity.Recursion.Translation.Dsl.ContractCalls

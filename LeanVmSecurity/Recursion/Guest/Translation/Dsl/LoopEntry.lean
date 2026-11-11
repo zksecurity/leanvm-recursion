@@ -5,7 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.LoopContract
-public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.LoopTail
+public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.LoopComparison
 public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.MapAgreement
 
 /-! Source loop entries check the actual conditional helper jump and every first-frame invariant. -/
@@ -54,8 +54,8 @@ structure Certificate where
   boundProof : BaseProof
   /-- The advised helper frame is a defined base-field value. -/
   frameProof : BaseProof
-  /-- The condition is exactly the initial source counter XOR its stopping value. -/
-  comparison : EqualityProof
+  /-- The actual condition has precisely the source counter difference's zero decision. -/
+  comparison : LoopComparison.Evidence
   /-- The helper target is its complete compiled entry. -/
   destinationProof : EqualityProof
   /-- The first helper frame saves the exact caller successor. -/
@@ -67,15 +67,27 @@ structure Certificate where
   /-- The helper's stopping term is the source's exact stopping value. -/
   stopProof : EqualityProof
   /-- Every first-frame invariant equation is established. -/
-  equations : List EqualityProof
+  equations : List EquationCases.Evidence
   /-- Every first-frame base-field invariant is established. -/
   bases : List BaseProof
+  /-- An untaken entry proves every postcondition from the caller facts and exact empty-loop equality. -/
+  emptyPostconditions : List Preconditions.Evidence := []
+  /-- The actual initial counter and stopping value establish every finite helper domain. -/
+  domain : List Preconditions.Evidence := []
+  /-- Every equation at the initial finite cutpoint is derived at the actual advised helper frame. -/
+  cutpoint : List Preconditions.Evidence := []
 
 /-- Even an untaken loop-entry jump demands its actual condition, destination and advised frame operands. -/
 def Certificate.facts (certificate : Certificate) (premises : List Equation) (bases : List Term) :
     List Equation × List Term :=
   let jump := Instr.jump (gpow certificate.condition) (gpow certificate.destination) (gpow certificate.frame)
   (premises ++ instructionReadEquations jump, bases ++ instructionBaseFacts jump)
+
+/-- A complete source loop exports its exact enclosing-frame postconditions after the checked helper returns. -/
+def Certificate.established (certificate : Certificate) (contract : LoopContract.Contract)
+    (premises : List Equation) (bases : List Term) : List Equation × List Term :=
+  let setup := certificate.facts premises bases
+  (setup.1 ++ contract.postconditions, setup.2)
 
 /-- A loop entry binds the complete original source iteration, exact enclosing environment and every first-frame fact. -/
 def check (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) (contracts : Array LoopContract.Contract)
@@ -92,7 +104,7 @@ def check (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) (contracts
   let pointer := Term.local (gpow certificate.frame)
   guard (checkBase facts.2 stop certificate.boundProof)
   guard (checkBase facts.2 pointer certificate.frameProof)
-  guard (checkTermEq facts.1 (.local (gpow certificate.condition)) (.add (.constant (ofK (gpow lo))) stop) certificate.comparison)
+  guard (LoopComparison.check facts.1 (.local (gpow certificate.condition)) (.constant (ofK (gpow lo))) stop certificate.comparison)
   guard (checkTermEq facts.1 (.local (gpow certificate.destination)) (.constant (ofK (gpow contract.helper.entry))) certificate.destinationProof)
   guard (checkTermEq facts.1 (.load pointer 1) (.constant (ofK (gpow (start + 1)))) certificate.pcProof)
   guard (checkTermEq facts.1 (.load pointer g) (.frame 1) certificate.fpProof)
@@ -100,6 +112,10 @@ def check (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) (contracts
   guard (checkTermEq facts.1 (contract.stop.inFrame pointer) stop certificate.stopProof)
   guard (LoopState.checkEquations facts.1 pointer contract.equations certificate.equations)
   guard (LoopState.checkBases facts.2 pointer contract.bases certificate.bases)
+  guard (Postconditions.check (facts.1 ++ [⟨.constant (ofK (gpow lo)), stop⟩])
+    contract.postconditions certificate.emptyPostconditions)
+  guard (CounterDomain.check contract.domain facts.1 lo stop certificate.domain)
+  guard (Postconditions.check facts.1 ((contract.cutpoint lo).map (Postconditions.inFrame pointer)) certificate.cutpoint)
   pure (contract, stop)
 
 /-- Checked helper entry and complete loop contracts execute the original loop and resume the exact caller successor. -/
@@ -108,13 +124,13 @@ theorem check_sound (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) 
     (start : Nat) (map : FrameMap) (premises : List Equation) (bases : List Term)
     (statement : Stmt) (certificate : Certificate) (contract : LoopContract.Contract) (stop : Term)
     (checked : check ast raw contracts start map premises bases statement certificate = some (contract, stop))
-    {κ : Nat} (image : MemImage κ) (memoryBound : κ ≤ maxLogMem) (steps : Nat) (fp : K) (env : Env)
+    {κ : Nat} (image : MemImage κ) (memoryBound : κ ≤ maxLogMem) (initialized : GlobalInitialization.Facts raw image.read) (steps : Nat) (fp : K) (env : Env)
     (represented : map.Represents env image.read fp)
     (valid : ∀ eq ∈ premises, eq.Holds image.read fp) (baseValid : ∀ term ∈ bases, BaseFact image.read fp term)
     (execution : run (Range.program raw) image steps ⟨gpow start, fp⟩ = some (Regs.final (Range.program raw))) :
     ∃ remaining, Statement ast image.read env statement (.next env) ∧ remaining < steps ∧
-      (∀ eq ∈ (certificate.facts premises bases).1, eq.Holds image.read fp) ∧
-      (∀ term ∈ (certificate.facts premises bases).2, BaseFact image.read fp term) ∧
+      (∀ eq ∈ (certificate.established contract premises bases).1, eq.Holds image.read fp) ∧
+      (∀ term ∈ (certificate.established contract premises bases).2, BaseFact image.read fp term) ∧
       run (Range.program raw) image remaining ⟨gpow (start + 1), fp⟩ = some (Regs.final (Range.program raw)) := by
   obtain ⟨selected, found, tail⟩ := Option.bind_eq_some_iff.mp checked
   cases statement <;> try cases tail
@@ -133,7 +149,10 @@ theorem check_sound (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) 
   obtain ⟨counterChecked, tail⟩ := guard_some tail
   obtain ⟨stopChecked, tail⟩ := guard_some tail
   obtain ⟨equationsChecked, tail⟩ := guard_some tail
-  obtain ⟨basesChecked, same⟩ := guard_some tail
+  obtain ⟨basesChecked, tail⟩ := guard_some tail
+  obtain ⟨emptyPostChecked, tail⟩ := guard_some tail
+  obtain ⟨domainChecked, tail⟩ := guard_some tail
+  obtain ⟨cutpointChecked, same⟩ := guard_some tail
   cases same
   subst counter
   have bodySame := (SyntaxEquality.statements_iff body contract.body).mp bodyChecked
@@ -168,23 +187,31 @@ theorem check_sound (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) 
     let pointer := Term.local (gpow certificate.frame)
     obtain ⟨boundValue, upperRead⟩ := checkBase_sound _ _ certificate.boundProof image.read fp established.2 boundChecked
     obtain ⟨callee, frameRead⟩ := checkBase_sound _ _ certificate.frameProof image.read fp established.2 frameChecked
-    obtain ⟨condition, hc, sum⟩ := checkTermEq_sound _ _ _ certificate.comparison image.read fp established.1 comparisonChecked
-    have sumValue : ofK (gpow lo) + ofK boundValue = condition := by
-      simpa [Term.eval, upperRead] using sum
-    have conditionRead : image.read (fp * gpow certificate.condition) = some (ofK (gpow lo) + ofK boundValue) :=
-      hc.trans (congrArg some sumValue.symm)
+    obtain ⟨condition, conditionRead, conditionZero⟩ := LoopComparison.sound _ _ _ _ certificate.comparison
+      image.read fp established.1 (ofK (gpow lo)) (ofK boundValue) rfl upperRead comparisonChecked
     obtain ⟨target, destinationRead, destination⟩ := checkTermEq_sound _ _ _ certificate.destinationProof image.read fp established.1 destinationChecked
     cases destination
-    have successor := LoopTail.execute_compare image.read ⟨gpow start, fp⟩ next
+    have successor := LoopComparison.execute image.read ⟨gpow start, fp⟩ next
       (gpow certificate.condition) (gpow certificate.destination) (gpow certificate.frame)
-      (gpow contract.helper.entry) callee (ofK (gpow lo)) (ofK boundValue) conditionRead destinationRead frameRead executed
+      (gpow contract.helper.entry) callee condition (ofK (gpow lo)) (ofK boundValue) conditionRead conditionZero destinationRead frameRead executed
     have finish : ∃ remaining, Loop ast image.read env contract.counter contract.body (gpow lo) boundValue (.next env) ∧
-        remaining ≤ restSteps ∧ run (Range.program raw) image remaining ⟨gpow (start + 1), fp⟩ = some (Regs.final (Range.program raw)) := by
+        remaining ≤ restSteps ∧ run (Range.program raw) image remaining ⟨gpow (start + 1), fp⟩ = some (Regs.final (Range.program raw)) ∧
+        (∀ equation ∈ contract.postconditions, equation.Holds image.read fp) := by
       by_cases stopped : gpow lo = boundValue
       · have equal := congrArg ofK stopped
         rw [ite_eq_left equal] at successor
         subst next
-        exact ⟨restSteps, stopped ▸ Loop.done, Nat.le_refl _, by simpa only [Regs.next, gpow_succ] using suffix⟩
+        have emptyValid : ∀ equation ∈ (certificate.facts premises bases).1 ++ [⟨.constant (ofK (gpow lo)), stop⟩],
+            equation.Holds image.read fp := by
+          intro equation member
+          rcases List.mem_append.mp member with old | current
+          · exact established.1 equation old
+          · have same : equation = ⟨.constant (ofK (gpow lo)), stop⟩ := List.mem_singleton.mp current
+            subst equation
+            exact ⟨ofK boundValue, congrArg some equal, upperRead⟩
+        exact ⟨restSteps, stopped ▸ Loop.done, Nat.le_refl _,
+          by simpa only [Regs.next, gpow_succ] using suffix,
+          Postconditions.sound _ _ _ emptyPostChecked image memoryBound fp emptyValid⟩
       · have different : ofK (gpow lo) ≠ ofK boundValue := fun same => stopped (ofK_injective same)
         rw [ite_eq_right different] at successor
         subst next
@@ -208,10 +235,32 @@ theorem check_sound (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) 
         have actualStop := (Term.inFrame_sound pointer contract.stop image.read fp callee frameRead).symm.trans stopRead
         have equations := LoopState.checkEquations_sound _ _ _ _ equationsChecked image.read fp callee established.1 frameRead
         have bases := LoopState.checkBases_sound _ _ _ _ basesChecked image.read fp callee established.2 frameRead
-        exact helperSound image memoryBound env restSteps callee (gpow lo) boundValue (gpow (start + 1)) fp
-          outerRepresents stopped equations bases actualCounter actualStop actualPc actualFp suffix
-    obtain ⟨remaining, loop, count, continuation⟩ := finish
+        have domain : contract.CounterHolds image.read callee (gpow lo) boundValue := by
+          cases selectedDomain : contract.domain with
+          | all => simp only [LoopContract.Contract.CounterHolds, selectedDomain]
+          | finite capacity =>
+            simp only [LoopContract.Contract.CounterHolds, selectedDomain]
+            have domainCheck := domainChecked
+            simp only [CounterDomain.check, selectedDomain, Bool.and_eq_true, beq_iff_eq] at domainCheck
+            have ordered := CounterDomain.sound contract.domain _ lo stop certificate.domain domainChecked
+              image memoryBound fp boundValue established.1 upperRead
+            rw [selectedDomain] at ordered
+            obtain ⟨index, limit, _, upper, _, boundSame⟩ := ordered
+            refine ⟨lo, limit, by rw [domainCheck.1]; exact Nat.zero_le _, upper, rfl, boundSame, ?_⟩
+            intro equation member
+            exact (Postconditions.inFrame_iff pointer equation image.read fp callee frameRead).mp
+              ((Postconditions.sound _ _ certificate.cutpoint cutpointChecked image memoryBound fp established.1)
+                _ (List.mem_map.mpr ⟨equation, member, rfl⟩))
+        exact helperSound image memoryBound initialized env restSteps callee (gpow lo) boundValue (gpow (start + 1)) fp
+          outerRepresents stopped domain equations bases actualCounter actualStop actualPc actualFp suffix
+    obtain ⟨remaining, loop, count, continuation, postconditions⟩ := finish
     exact ⟨remaining, upper_sound ast map bound stop upperChecked image.read fp boundValue env represented upperRead
-      line contract.counter lo contract.body loop, by omega, established.1, established.2, continuation⟩
+      line contract.counter lo contract.body loop, by omega,
+      (by
+        intro equation member
+        rcases List.mem_append.mp member with old | exported
+        · exact established.1 equation old
+        · exact postconditions equation exported),
+      established.2, continuation⟩
 
 end LeanVmSecurity.Recursion.Translation.Dsl.LoopEntry

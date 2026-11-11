@@ -7,16 +7,17 @@ module
 public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.InlineContexts
 public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.RuntimeCalls
 
-/-! Scalar call results reconstruct their exact enclosing source binding or store expression. -/
+/-! Scalar call results reconstruct their exact enclosing source binding, store or assertion expression. -/
 
 set_option autoImplicit false
 @[expose] public section
 namespace LeanVmSecurity.Recursion.Translation.Dsl.ContextStatement
 open LeanVmSecurity.Field LeanVmSecurity.Semantics
 
-/-- The scalar expression belonging to a source binding or memory store. -/
+/-- The scalar expression belonging to a source binding, memory store or equality assertion. -/
 def expression : Stmt → Option Expr
   | .let_ _ _ e | .store _ _ _ e => some e
+  | .assertEq _ a b => some (.add a b)
   | _ => none
 
 /-- A scalar source expression binds one exact destination or stores through one checked address. -/
@@ -25,6 +26,8 @@ inductive Evidence where
   | binding (target : Compiler.FrameBinding) (proof : ValueEvidence)
   /-- A memory store equates its actual demanded cell with the complete scalar expression. -/
   | store (proof : EqualityProof)
+  /-- Equality assertions retain both original expressions through their characteristic-two sum. -/
+  | assertion (proof : EqualityProof)
 
 /-- Check the complete enclosing source statement after substituting its returned scalar term. -/
 def check (ast : Ast) (map : FrameMap) (premises : List Equation) (context : ScalarContext)
@@ -39,6 +42,11 @@ def check (ast : Ast) (map : FrameMap) (premises : List Equation) (context : Sca
     let actual ← context.encode ast map returned e
     let target ← encodeStore ast map base index
     guard (checkTermEq premises target actual proof)
+    pure map
+  | .assertion proof => do
+    let .assertEq _ a b := stmt | none
+    let actual ← context.encode ast map returned (.add a b)
+    guard (checkTermEq premises actual (.constant 0) proof)
     pure map
 
 /-- Checked scalar substitution preserves the original source expression and every exact memory access. -/
@@ -80,5 +88,39 @@ theorem check_sound (ast : Ast) (map : FrameMap) (premises : List Equation) (con
     have source := context.encode_sound ast map env read fp represented returned x returnedRead e name args
       selected invocation actual value encoded evaluated
     exact ⟨env, encodeStore_sound ast map read fp env represented line base index e target value address stored source, represented⟩
+  | assertion proof =>
+    cases stmt <;> try cases checked
+    rename_i line a b
+    cases found
+    obtain ⟨actual, encoded, tail⟩ := Option.bind_eq_some_iff.mp checked
+    obtain ⟨accepted, same⟩ := guard_some tail
+    cases same
+    obtain ⟨value, evaluated, zero⟩ := checkTermEq_sound premises actual (.constant 0) proof read fp valid accepted
+    have valueZero : value = 0 := (Option.some.inj zero).symm
+    subst value
+    cases context with
+    | addLeft inner =>
+      obtain ⟨lhs, leftEncoded, tail⟩ := Option.bind_eq_some_iff.mp encoded
+      obtain ⟨rhs, rightEncoded, same⟩ := Option.bind_eq_some_iff.mp tail
+      cases same
+      obtain ⟨u, leftRead, tail⟩ := Option.bind_eq_some_iff.mp evaluated
+      obtain ⟨v, rightRead, sum⟩ := Option.bind_eq_some_iff.mp tail
+      exact ⟨env, .assertEq
+        (inner.encode_sound ast map env read fp represented returned x returnedRead a name args
+          selected invocation lhs u leftEncoded leftRead)
+        (map.encodeScalar_sound ast env read fp represented b rhs v rightEncoded rightRead)
+        (CharTwo.add_eq_zero.mp (Option.some.inj sum)), represented⟩
+    | addRight inner =>
+      obtain ⟨lhs, leftEncoded, tail⟩ := Option.bind_eq_some_iff.mp encoded
+      obtain ⟨rhs, rightEncoded, same⟩ := Option.bind_eq_some_iff.mp tail
+      cases same
+      obtain ⟨u, leftRead, tail⟩ := Option.bind_eq_some_iff.mp evaluated
+      obtain ⟨v, rightRead, sum⟩ := Option.bind_eq_some_iff.mp tail
+      exact ⟨env, .assertEq
+        (map.encodeScalar_sound ast env read fp represented a lhs u leftEncoded leftRead)
+        (inner.encode_sound ast map env read fp represented returned x returnedRead b name args
+          selected invocation rhs v rightEncoded rightRead)
+        (CharTwo.add_eq_zero.mp (Option.some.inj sum)), represented⟩
+    | hole | mulLeft _ | mulRight _ | divLeft _ => cases selected
 
 end LeanVmSecurity.Recursion.Translation.Dsl.ContextStatement

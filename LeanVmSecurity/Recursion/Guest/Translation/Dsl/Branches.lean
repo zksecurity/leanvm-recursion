@@ -104,6 +104,7 @@ theorem checkBranch_sound (ast : Ast) (raw : Array Translation.Pinned.RawInstruc
     (∀ term ∈ (certificate.facts start premises bases).2, BaseFact image.read fp term) ∧
     ∃ x y remaining, (integer ast env a = none ∨ integer ast env b = none) ∧
       Eval ast image.read env a (.scalar x) ∧ Eval ast image.read env b (.scalar y) ∧
+      (Term.local (gpow certificate.condition)).eval image.read fp = some (x + y) ∧
       steps = certificate.code.length + 1 + remaining ∧
       run (Range.program raw) image remaining
         ⟨gpow (if x = y then start + certificate.code.length + 1 else certificate.target), fp⟩ =
@@ -167,6 +168,6 @@ theorem checkBranch_sound (ast : Ast) (raw : Array Translation.Pinned.RawInstruc
       · simp only [same, ↓reduceIte, Regs.next, gpow_succ]
       · simp only [same, ↓reduceIte]
     rw [registers] at tail
-    exact ⟨x, y, remaining, runtimeSource, sourceLeft, sourceRight, by omega, tail⟩
+    exact ⟨x, y, remaining, runtimeSource, sourceLeft, sourceRight, hc, by omega, tail⟩
 
 end LeanVmSecurity.Recursion.Translation.Dsl

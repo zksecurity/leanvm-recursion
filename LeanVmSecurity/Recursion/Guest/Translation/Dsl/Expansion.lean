@@ -67,6 +67,16 @@ theorem Block.append_cases {ast : Ast} {read : K → Option E} {env : Env}
       · exact .inr ⟨values, same, .next step firstRun⟩
     | returned step => exact .inr ⟨_, rfl, .returned step⟩
 
+/-- A successful fallthrough prefix composes with the exact remaining source block. -/
+theorem Block.append_next {ast : Ast} {read : K → Option E} {env middle : Env}
+    {first rest : List Stmt} {out : Outcome} (firstRun : Block ast read env first (.next middle))
+    (suffix : Block ast read middle rest out) : Block ast read env (first ++ rest) out := by
+  induction first generalizing env with
+  | nil => cases firstRun; exact suffix
+  | cons statement first ih =>
+    cases firstRun with
+    | next step tail => exact .next step (ih tail)
+
 /-- Expand a static unroll by textual counter substitution, preserving statement order and bindings. -/
 def unrollBody (name : String) (body : List Stmt) : Nat → Nat → List Stmt
   | _, 0 => []

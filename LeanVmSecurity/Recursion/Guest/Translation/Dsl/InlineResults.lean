@@ -61,6 +61,46 @@ theorem checkInlineResults_sound (ast : Ast) (premises : List Equation) (read : 
             (bind env name value none) bound tail tailRead rest
           exact ⟨congrArg Nat.succ width, final, .cons bindings, finalMap⟩
 
+/-- Common scalar join destinations retain their actual defined reads after every selected arm. -/
+def inlineResultFacts (targets : List Compiler.FrameBinding) : List Equation := targets.flatMap fun binding =>
+  match binding.location.term with
+  | .scalar term => [⟨term, term⟩]
+  | _ => []
+
+/-- Every exported join read follows from its independently checked original result equality. -/
+theorem inlineResultFacts_sound (premises : List Equation) (map : FrameMap) (names : List String)
+    (terms : List ValueTerm) (targets : List Compiler.FrameBinding) (proofs : List ValueEvidence) (next : FrameMap)
+    (checked : checkInlineResults premises map names terms targets proofs = some next)
+    (read : K → Option E) (fp : K) (valid : ∀ eq ∈ premises, eq.Holds read fp) :
+    ∀ eq ∈ inlineResultFacts targets, eq.Holds read fp := by
+  induction names generalizing map terms targets proofs with
+  | nil => cases terms <;> cases targets <;> cases proofs <;> cases checked; intro eq member; cases member
+  | cons name names ih =>
+    cases terms with
+    | nil => cases targets <;> cases proofs <;> cases checked
+    | cons term terms =>
+      cases targets with
+      | nil => cases proofs <;> cases checked
+      | cons target targets =>
+        cases proofs with
+        | nil => cases checked
+        | cons proof proofs =>
+          obtain ⟨accepted, tail⟩ := guard_some checked
+          have restValid := ih ((name, target) :: map) terms targets proofs tail
+          intro eq member
+          simp only [inlineResultFacts, List.flatMap_cons, List.mem_append] at member
+          rcases member with current | later
+          · obtain ⟨value, _, access⟩ := ValueTerm.checkEq_sound premises read fp valid term target.location.term proof accepted.2
+            cases selected : target.location.term with
+            | scalar operand =>
+              simp only [selected, List.mem_singleton] at current
+              subst eq
+              rw [selected] at access
+              obtain ⟨x, accessed, rfl⟩ := Option.map_eq_some_iff.mp access
+              exact ⟨x, accessed, accessed⟩
+            | buffer | bufferAt | heapRun | array => simp only [selected] at current; cases current
+          · exact restValid eq later
+
 /-- Identify exactly the scalar-call or tuple-call binding statement represented by a certificate. -/
 def inlineBinding : Stmt → Option (String × List Expr × List String)
   | .let_ _ destination (.call name args) => some (name, args, [destination])

@@ -265,3 +265,9 @@ import LeanVmSecurityTests.GuestAnyResidual
 import LeanVmSecurityTests.GuestMonoResidual
 
 import LeanVmSecurityTests.GuestChildDigestRegion
+
+import LeanVmSecurityTests.GuestGlobalInitialization
+
+import LeanVmSecurityTests.GuestDemand
+
+import LeanVmSecurityTests.GuestProgramValidation

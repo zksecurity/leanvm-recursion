@@ -5,9 +5,13 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.LoopSynthesis
+public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.LoopEntry
 public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.CompilerData
 public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.Source
 public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.LoopHints
+public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.RankTable
+public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.ByteTable
+public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.AddressPowers
 
 /-! Finite loop obligations preserve original enclosing bases and every copied scalar or buffer cell. -/
 
@@ -45,10 +49,17 @@ structure Obligation where
   stop : Term
   /-- Every invariant equality required at the helper entry. -/
   equations : List Equation
+  /-- Exact enclosing-frame equations exported at loop exit, including an empty iteration range. -/
+  postconditions : List Equation := []
+
+/-- A carried sponge state requires canonical coefficients for all thirteen actual state cells. -/
+def stateEquations (map : FrameMap) (expression : Expr) : Option (List Equation) := do
+  let .scalar pointer ← map.encode Pinned.source expression | none
+  pure ((List.range 13).map fun i => ⟨.limb (.load pointer (gpow i)) 2, .constant 0⟩)
 
 /-- Constant and runtime bounds use their exact helper ABI layouts and complete capture lists. -/
 def obligation (outer : FrameMap) (helper : Compiler.Function) (statement : Stmt) : Option Obligation := do
-  let .for_ _ counter _ hi body := statement | none
+  let .for_ line counter _ hi body := statement | none
   let setup : Option (Term × List Equation × Nat × List Param) := match hi with
     | .const exponent => pure (.constant (ofK (gpow exponent)), [], 3, helper.source.params.drop 1)
     | .runtime hi => do
@@ -57,8 +68,33 @@ def obligation (outer : FrameMap) (helper : Compiler.Function) (statement : Stmt
       pure (.local (gpow 3), [⟨bound, .local (gpow 3)⟩], 4, helper.source.params.drop 2)
   let (stop, boundEquations, offset, parameters) ← setup
   let captures ← captureEquations outer offset parameters
-  let equations := ⟨.local (gpow (2 + helper.argumentCells)), .frame 1⟩ :: boundEquations ++ captures
-  pure ⟨counter, body, stop, equations⟩
+  let mut equations := ⟨.local (gpow (2 + helper.argumentCells)), .frame 1⟩ :: boundEquations ++ captures
+  if line == 4507 then
+    let .scalar pointer ← outer.encode Pinned.source (.var "byte_bits") | none
+    equations := equations ++ (ByteTable.equations pointer).map (Postconditions.inFrame (.local g))
+  if line == 4531 then
+    for name in ["lx_slots_g", "lean_sphincs_slots_g"] do
+      let .scalar count ← outer.encode Pinned.source (.var name) | none
+      equations := equations ++ [Postconditions.inFrame (.local g) (AddressPowers.equation count)]
+    let .scalar pointer ← outer.encode Pinned.source (.var "g_squares") | none
+    equations := equations ++ (RankTable.equations pointer).map (Postconditions.inFrame (.local g))
+  if line == 1856 then
+    let map := LoopState.sourceMap outer counter
+    let layer := Expr.mul (.var "layers") (.pow
+      (.mul (.mul (.var counter) (.var counter)) (.index (.var "depth_shift") (.var "g_bus_mu"))) (.lit 17))
+    let .scalar parity ← map.encode Pinned.source (.index layer (.gpow 12)) | none
+    equations := equations ++ [⟨FiniteRoots.term parity 0 4, .constant 0⟩]
+    for i in List.range 8 do
+      let .scalar cell ← map.encode Pinned.source (.index (.var "k_mod_next") (.gpow i)) | none
+      equations := equations ++ [⟨cell, .constant (ofK (gpow (if i < 4 then (i + 1) % 4 else (i - 3) / 4)))⟩]
+  if let some (.let_ _ name expression) := body.head? then
+    if name == "st" || name == "rec" then
+      let invariants ← stateEquations (LoopState.sourceMap outer counter) expression
+      let upper ← LoopEntry.upper Pinned.source outer hi
+      let finalMap := (counter, ⟨none, .computed upper⟩) :: outer
+      let postconditions ← stateEquations finalMap expression
+      return ⟨counter, body, stop, equations ++ invariants, postconditions⟩
+  pure ⟨counter, body, stop, equations, []⟩
 
 /-- Construct a complete finite loop contract from the exported source occurrence and exact helper range. -/
 def candidate (raw : Array Translation.Pinned.RawInstruction) (occurrence : LoopOccurrence) : Option LoopValidation.Certificate := do
@@ -86,7 +122,7 @@ def checkedIndices : List Nat := [34, 35, 90, 91, 262, 266, 268, 269, 270, 387, 
 
 /-- Every selected finite loop obligation must resolve to its exact occurrence and independently accept. -/
 def check (raw : Array Translation.Pinned.RawInstruction) (index : Nat) : Bool :=
-  match LoopHints.candidates.find? (fun occurrence => occurrence.index == index) with
+  match LoopHints.candidates.lookup index with
   | some occurrence => (candidate raw occurrence).isSome
   | none => false
 

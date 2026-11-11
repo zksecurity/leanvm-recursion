@@ -6,6 +6,8 @@ module
 
 public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.ContractConstruction
 public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.SourceLoopSynthesis
+public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.SourceLoopCasesSynthesis
+public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.SourceLoopDomainSynthesis
 
 /-! Ordered mixed contract registries establish complete function and loop bodies before their callers. -/
 
@@ -26,12 +28,72 @@ def State.Sound (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) (sta
   (∀ contract ∈ state.functions.toList, ContractCalls.Correct ast raw contract) ∧
   (∀ contract ∈ state.loops.toList, LoopContract.Correct ast raw contract)
 
+/-- Every finite helper variant is independently checked before it becomes available to callers. -/
+def checkCases (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) (functions : Array ContractCalls.Contract) :
+    Array LoopContract.Contract → List (LoopContract.Contract × SourceLoopCases.Certificate) → Option (Array LoopContract.Contract)
+  | loops, [] => some loops
+  | loops, (contract, certificate) :: rest => do
+    guard (SourceLoopCases.check ast raw functions loops contract certificate)
+    checkCases ast raw functions (loops.push contract) rest
+
+/-- Checked helper families export only proved complete source contracts. -/
+theorem checkCases_sound (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) (functions : Array ContractCalls.Contract)
+    (functionsSound : ∀ contract ∈ functions.toList, ContractCalls.Correct ast raw contract)
+    (entries : List (LoopContract.Contract × SourceLoopCases.Certificate)) (loops result : Array LoopContract.Contract)
+    (loopsSound : ∀ contract ∈ loops.toList, LoopContract.Correct ast raw contract)
+    (checked : checkCases ast raw functions loops entries = some result) :
+    ∀ contract ∈ result.toList, LoopContract.Correct ast raw contract := by
+  induction entries generalizing loops with
+  | nil => cases checked; exact loopsSound
+  | cons entry rest ih =>
+    obtain ⟨accepted, tail⟩ := guard_some checked
+    apply ih (loops.push entry.1) ?_ tail
+    intro contract member
+    simp only [Array.toList_push, List.mem_append, List.mem_singleton] at member
+    rcases member with old | rfl
+    · exact loopsSound contract old
+    · exact SourceLoopCases.sound ast raw functions loops functionsSound loopsSound entry.1 entry.2 accepted
+
+/-- Each symbolic bounded alternative checks its complete body under the exact active counter interval. -/
+def checkBounded (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) (functions : Array ContractCalls.Contract) :
+    Array LoopContract.Contract → List (LoopContract.Contract × SourceLoopDomain.Certificate) → Option (Array LoopContract.Contract)
+  | loops, [] => some loops
+  | loops, (contract, certificate) :: rest => do
+    guard (SourceLoopDomain.check ast raw functions loops contract certificate)
+    checkBounded ast raw functions (loops.push contract) rest
+
+/-- Every accepted bounded alternative supplies the unchanged complete loop contract. -/
+theorem checkBounded_sound (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) (functions : Array ContractCalls.Contract)
+    (functionsSound : ∀ contract ∈ functions.toList, ContractCalls.Correct ast raw contract)
+    (entries : List (LoopContract.Contract × SourceLoopDomain.Certificate)) (loops result : Array LoopContract.Contract)
+    (loopsSound : ∀ contract ∈ loops.toList, LoopContract.Correct ast raw contract)
+    (checked : checkBounded ast raw functions loops entries = some result) :
+    ∀ contract ∈ result.toList, LoopContract.Correct ast raw contract := by
+  induction entries generalizing loops with
+  | nil => cases checked; exact loopsSound
+  | cons entry rest ih =>
+    obtain ⟨accepted, tail⟩ := guard_some checked
+    apply ih (loops.push entry.1) ?_ tail
+    intro contract member
+    simp only [Array.toList_push, List.mem_append, List.mem_singleton] at member
+    rcases member with old | rfl
+    · exact loopsSound contract old
+    · exact SourceLoopDomain.sound ast raw functions loops functionsSound loopsSound entry.1 entry.2 accepted
+
 /-- One explicit obligation checks an entire ordinary function or one complete invariant-preserving recursive helper. -/
 inductive Entry where
   /-- Ordinary functions retain every specialized source statement and ABI transfer. -/
   | function (entry : ContractTable.Entry)
   /-- Recursive helpers retain their complete source iteration and every recursive-frame copy. -/
   | loop (contract : LoopContract.Contract) (certificate : SourceLoopValidation.Certificate)
+  /-- Finite counter cases preserve the same complete recursive helper contract. -/
+  | loopCases (contract : LoopContract.Contract) (certificate : SourceLoopCases.Certificate)
+  /-- Every alternative has the same original source range and a fully checked exact caller premise. -/
+  | functions (entries : List ContractTable.Entry)
+  /-- Finite loop alternatives retain their exact count and occurrence-specific memory facts. -/
+  | cases (entries : List (LoopContract.Contract × SourceLoopCases.Certificate))
+  /-- Symbolic bounded alternatives preserve the same exact count-specific caller requirements. -/
+  | bounded (entries : List (LoopContract.Contract × SourceLoopDomain.Certificate))
 
 /-- Independently check a complete body using only contracts already established in the registry. -/
 def checkEntry (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) (state : State) : Entry → Option State
@@ -40,20 +102,32 @@ def checkEntry (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) (stat
     pure ⟨state.functions.push entry.contract, state.loops⟩
   | .loop contract certificate => do
     let _ ← SourceLoopValidation.check ast raw state.functions state.loops contract.helper contract.outer
-      contract.counter contract.body contract.stop contract.equations contract.bases certificate
+      contract.counter contract.body contract.stop contract.equations contract.bases contract.postconditions certificate
     pure ⟨state.functions, state.loops.push contract⟩
+  | .loopCases contract certificate => do
+    guard (SourceLoopCases.check ast raw state.functions state.loops contract certificate)
+    pure ⟨state.functions, state.loops.push contract⟩
+  | .functions entries => do
+    let functions ← ContractTable.check ast raw state.loops state.functions entries
+    pure ⟨functions, state.loops⟩
+  | .cases entries => do
+    let loops ← checkCases ast raw state.functions state.loops entries
+    pure ⟨state.functions, loops⟩
+  | .bounded entries => do
+    let loops ← checkBounded ast raw state.functions state.loops entries
+    pure ⟨state.functions, loops⟩
 
 /-- Complete helper checking exports a fallthrough source loop in its exact original enclosing environment. -/
 theorem loop_sound (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) (state : State)
     (sound : state.Sound ast raw) (contract : LoopContract.Contract) (certificate : SourceLoopValidation.Certificate)
     (result : FrameMap)
     (checked : SourceLoopValidation.check ast raw state.functions state.loops contract.helper contract.outer
-      contract.counter contract.body contract.stop contract.equations contract.bases certificate = some result) :
+      contract.counter contract.body contract.stop contract.equations contract.bases contract.postconditions certificate = some result) :
     LoopContract.Correct ast raw contract := by
-  intro κ image memoryBound env steps fp current bound pc parent represented different valid baseValid counterRead stopRead savedPc savedFp execution
+  intro κ image memoryBound initialized env steps fp current bound pc parent represented different _domain valid baseValid counterRead stopRead savedPc savedFp execution
   exact SourceLoopValidation.check_sound ast raw state.functions state.loops contract.helper contract.outer
-    contract.counter contract.body contract.stop contract.equations contract.bases certificate result sound.1 sound.2 checked
-    image memoryBound env steps fp current bound pc parent represented different valid baseValid counterRead stopRead savedPc savedFp execution
+    contract.counter contract.body contract.stop contract.equations contract.bases contract.postconditions certificate result sound.1 sound.2 checked
+    image memoryBound initialized env steps fp current bound pc parent represented different valid baseValid counterRead stopRead savedPc savedFp execution
 
 /-- A successful registry step preserves every earlier contract and proves the complete newly added body. -/
 theorem checkEntry_sound (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) (state : State)
@@ -78,6 +152,29 @@ theorem checkEntry_sound (ast : Ast) (raw : Array Translation.Pinned.RawInstruct
     rcases member with old | rfl
     · exact sound.2 selected old
     · exact loop_sound ast raw state sound selected certificate map accepted
+
+  | loopCases contract certificate =>
+    obtain ⟨accepted, same⟩ := guard_some checked
+    cases same
+    refine ⟨sound.1, ?_⟩
+    intro selected member
+    simp only [Array.toList_push, List.mem_append, List.mem_singleton] at member
+    rcases member with old | rfl
+    · exact sound.2 selected old
+    · exact SourceLoopCases.sound ast raw state.functions state.loops sound.1 sound.2 selected certificate accepted
+  | functions entries =>
+    obtain ⟨functions, accepted, same⟩ := Option.bind_eq_some_iff.mp checked
+    cases same
+    exact ⟨ContractTable.check_sound ast raw state.loops entries state.functions functions sound.1 sound.2 accepted, sound.2⟩
+  | cases entries =>
+    obtain ⟨loops, accepted, same⟩ := Option.bind_eq_some_iff.mp checked
+    cases same
+    exact ⟨sound.1, checkCases_sound ast raw state.functions sound.1 entries state.loops loops sound.2 accepted⟩
+
+  | bounded entries =>
+    obtain ⟨loops, accepted, same⟩ := Option.bind_eq_some_iff.mp checked
+    cases same
+    exact ⟨sound.1, checkBounded_sound ast raw state.functions sound.1 entries state.loops loops sound.2 accepted⟩
 
 /-- Validate every explicit complete-body obligation in dependency order without discarding failed entries. -/
 def check (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) : State → List Entry → Option State

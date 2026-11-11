@@ -6,6 +6,7 @@ module
 
 public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.Anchors
 public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.LoopCutpoints
+public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.EquationCases
 
 /-! Finite preservation certificates bind loop invariants and every capture copy to actual frame terms. -/
 
@@ -15,14 +16,16 @@ namespace LeanVmSecurity.Recursion.Translation.Dsl.LoopState
 open LeanVmSecurity.Field LeanVmSecurity.Semantics
 
 /-- Re-establish every invariant equation in the actual next helper frame. -/
-def checkEquations (premises : List Equation) (frame : Term) : List Equation → List EqualityProof → Bool
+def checkEquations (premises : List Equation) (frame : Term) : List Equation → List EquationCases.Evidence → Bool
   | [], [] => true
-  | eq :: rest, proof :: proofs => checkTermEq premises (eq.left.inFrame frame) (eq.right.inFrame frame) proof &&
-      checkEquations premises frame rest proofs
+  | eq :: rest, proof :: proofs =>
+    (match proof.check premises with
+      | some actual => actual.left == eq.left.inFrame frame && actual.right == eq.right.inFrame frame
+      | none => false) && checkEquations premises frame rest proofs
   | _, _ => false
 
 /-- Checked invariant preservation proves every next-frame equation without assuming frame placement. -/
-theorem checkEquations_sound (premises facts : List Equation) (frame : Term) (proofs : List EqualityProof)
+theorem checkEquations_sound (premises facts : List Equation) (frame : Term) (proofs : List EquationCases.Evidence)
     (checked : checkEquations premises frame facts proofs = true) (read : K → Option E) (fp next : K)
     (valid : ∀ eq ∈ premises, eq.Holds read fp) (pointer : frame.eval read fp = some (ofK next)) :
     ∀ eq ∈ facts, eq.Holds read next := by
@@ -33,14 +36,21 @@ theorem checkEquations_sound (premises facts : List Equation) (frame : Term) (pr
     | nil => cases checked
     | cons proof proofs =>
       simp only [checkEquations, Bool.and_eq_true] at checked
-      obtain ⟨value, left, right⟩ := checkTermEq_sound _ _ _ proof read fp valid checked.1
-      have current : eq.Holds read next := ⟨value,
-        (Term.inFrame_sound frame eq.left read fp next pointer).symm.trans left,
-        (Term.inFrame_sound frame eq.right read fp next pointer).symm.trans right⟩
-      intro actual member
-      cases member with
-      | head => exact current
-      | tail _ member => exact ih proofs checked.2 actual member
+      cases found : proof.check premises with
+      | none => simp only [found, Bool.false_eq_true] at checked; exact False.elim checked.1
+      | some actual =>
+        have endpoints : actual.left = eq.left.inFrame frame ∧ actual.right = eq.right.inFrame frame := by
+          simpa only [found, Bool.and_eq_true, beq_iff_eq] using checked.1
+        obtain ⟨value, left, right⟩ := proof.sound premises actual found read fp valid
+        rw [endpoints.1] at left
+        rw [endpoints.2] at right
+        have current : eq.Holds read next := ⟨value,
+          (Term.inFrame_sound frame eq.left read fp next pointer).symm.trans left,
+          (Term.inFrame_sound frame eq.right read fp next pointer).symm.trans right⟩
+        intro original member
+        cases member with
+        | head => exact current
+        | tail _ member => exact ih proofs checked.2 original member
 
 /-- Re-establish every required base-field fact in the actual next helper frame. -/
 def checkBases (premises : List Term) (frame : Term) : List Term → List BaseProof → Bool
