@@ -166,3 +166,52 @@ theorem decodeOperationInput_bytes (stage : Stage) (input : ByteArray) (op : Op 
     exact decodePairInput_bytes input pair found
 
 end LeanVmSecurity.Wire
+
+namespace LeanVmSecurity.Compiled.MerkleTrace
+open LeanVmSecurity.Field MixedMerkleTree.Knowledge
+open OracleComp OracleSpec Interaction.Oracle.Security
+open Commit.RandomOracleTrace
+
+variable {Key : Type} {Response : Key → Type}
+
+/-- Every ancestor of a recovered position is recovered as a child compression. -/
+theorem recover_parent (log : QueryLog (Spec Response)) (root : Commit.Digest) (v parent : Position) (right : Bool)
+    (edge : v.parent 0 (fun _ => false) = some (parent, right)) (op : Op (List K) Commit.Digest)
+    (recovered : recover log root v = some op) :
+    ∃ pair, recover log root parent = some (.inr pair) ∧
+      (lookup log (if right then pair.2 else pair.1)).bind (Wire.decodeOperationInput v.stage) = some op := by
+  rw [recover] at recovered
+  revert recovered
+  rw [edge]
+  intro recovered
+  dsimp only at recovered
+  obtain ⟨value, target, found⟩ := Option.bind_eq_some_iff.mp recovered
+  obtain ⟨parentOp, parentRecovered, child⟩ := Option.bind_eq_some_iff.mp target
+  cases parentOp with
+  | inl payload => cases child
+  | inr pair =>
+      refine ⟨pair, parentRecovered, ?_⟩
+      rw [show (if right = true then pair.2 else pair.1) = value from Option.some.inj child]
+      exact found
+
+/-- Every position on the ancestor chain of a recovered position is recovered. -/
+theorem recover_ancestors (log : QueryLog (Spec Response)) (root : Commit.Digest) :
+    ∀ (v : Position) (op : Op (List K) Commit.Digest), recover log root v = some op →
+      ∀ u ∈ v :: v.ancestors 0 (fun _ => false), ∃ op', recover log root u = some op' := by
+  intro v
+  induction v using (measure Position.rank).wf.induction with
+  | h v ih =>
+    intro op recovered u member
+    rcases List.mem_cons.mp member with rfl | member
+    · exact ⟨op, recovered⟩
+    · rw [Position.ancestors] at member
+      revert member
+      cases edge : v.parent 0 (fun _ => false) with
+      | none => intro member; cases member
+      | some pair =>
+          obtain ⟨parent, right⟩ := pair
+          intro member
+          obtain ⟨parentPair, parentRecovered, -⟩ := recover_parent log root v parent right edge op recovered
+          exact ih parent (Position.parent_rank_lt 0 (fun _ => false) v parent right edge) _ parentRecovered u member
+
+end LeanVmSecurity.Compiled.MerkleTrace
