@@ -6,8 +6,8 @@ module
 
 public import ArkLib.Interaction.Oracle.Security.StandardBcs
 
-/-! The challenge keys of a compiled path: a selected prefix is the path's key at its rank, and the
-path's keys are closed under strict ancestors. -/
+/-! The challenge keys of a compiled path: a selected prefix is the path's key at its rank, the path's
+keys are closed under strict ancestors, and challenge consistency reads the table only at them. -/
 
 set_option autoImplicit false
 
@@ -73,5 +73,21 @@ theorem strictAncestors_mem {protocol : Protocol} (coin : PublicCoin protocol) (
         · exact List.mem_cons_self
         · obtain ⟨a, aMember, rfl⟩ := List.mem_map.mp ancestorMember
           exact List.mem_cons_of_mem _ (List.mem_map.mpr ⟨a, ih rest inner innerMember a aMember, rfl⟩)
+
+/-- Challenge consistency of a path reads the table only at the path's challenge keys. -/
+theorem consistent_congr {protocol : Protocol} (coin : PublicCoin protocol) (path : protocol.tree.ExecutionPath)
+    (table other : PrefixTable PUnit coin)
+    (agree : ∀ pre ∈ prefixKeys coin (CorrelationIntractable.erasePath coin path), table pre = other pre) :
+    CorrelationIntractable.Consistent coin table path ↔ CorrelationIntractable.Consistent coin other path := by
+  induction coin with
+  | done => exact Iff.rfl
+  | sender next ih =>
+      exact ih path.1 path.2 _ _ (fun pre member => agree ⟨path.1, pre⟩ (List.mem_map.mpr ⟨pre, member, rfl⟩))
+  | oracle next ih =>
+      exact ih path.2 _ _ (fun pre member => agree ⟨path.1, pre⟩ (List.mem_map.mpr ⟨pre, member, rfl⟩))
+  | challenge next ih =>
+      exact and_congr (by rw [agree (.inl PUnit.unit) List.mem_cons_self])
+        (ih path.2 _ _ (fun pre member => agree (.inr ⟨PUnit.unit, pre⟩)
+          (List.mem_cons_of_mem _ (List.mem_map.mpr ⟨pre, member, rfl⟩))))
 
 end LeanVmSecurity.Compiled.PathKeys

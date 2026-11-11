@@ -130,6 +130,7 @@ public import LeanVmSecurity.Compiled.DictionaryTrace
 public import LeanVmSecurity.Compiled.OracleReads
 public import LeanVmSecurity.Compiled.RootGuard
 public import LeanVmSecurity.Compiled.PathKeys
+public import LeanVmSecurity.Compiled.AcceptCongr
 public import LeanVmSecurity.Compiled.RecordOracle
 
 public import LeanVmSecurity.Compiled.PreparedWitnessCheck

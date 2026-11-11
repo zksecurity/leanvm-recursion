@@ -8,6 +8,7 @@ public import LeanVmSecurity.Compiled.OracleReads
 public import LeanVmSecurity.Compiled.RootGuard
 public import LeanVmSecurity.Compiled.PathKeys
 public import LeanVmSecurity.Compiled.AuthenticatedRandomOracle
+public import LeanVmSecurity.Compiled.AcceptCongr
 
 /-! The record games against the shared random oracle. An adversary outputs compiled proofs; the
 game reads, for every record, its challenge keys, the empty-leaf digest, every Merkle expansion
@@ -763,6 +764,37 @@ theorem incompleteQuery_table (entries : List (Commit.Digest × ByteArray)) (pro
       (PathKeys.strictAncestors_mem _ _ selected.1 keyMember ancestor ancestorMember))
     (logTable_key family table entries proofs proof member selected.1 keyMember)).mp escaped
 
+/-- Verification at the logged answers is verification at the oracle's answers. -/
+theorem verify_table (entries : List (Commit.Digest × ByteArray)) (proofs : List (Indexed.Proof family))
+    (proof : Indexed.Proof family) (member : proof ∈ proofs) (bytecode : ByteArray) :
+    Indexed.verify (logHash family (tableQueryLog (recordsReads family entries proofs) table)) family
+      (logTable family (tableQueryLog (recordsReads family entries proofs) table)) bytecode proof ↔
+    Indexed.verify (fun input => table (.inl input)) family (fun key => table (.inr key)) bytecode proof := by
+  unfold Indexed.verify StandardBcs.verify Indexed.accept
+  apply and_congr
+  · exact PathKeys.consistent_congr _ _ _ _
+      (fun pre preMember => logTable_key family table entries proofs proof member pre preMember)
+  · apply accept_congr
+    intro tree treeMember
+    unfold ExpandsAgree
+    rw [OracleReads.expandQ_eq _ table tree.height tree.rowWords tree.leafWords tree.opening.queries
+        tree.opening.batch (logHash_agrees family (recordsReads family entries proofs) table _
+          (fun entry entryMember => hashReads_mem family table entries proofs _
+            ((hashReads_log family table entries _ proofs proof member).1 entry
+              ((treesQ_log family table _ tree treeMember).1 entry entryMember)))),
+      OracleReads.expandQ_eq _ table tree.height tree.rowWords tree.leafWords tree.opening.queries
+        tree.opening.batch (table_agrees family table _)]
+
+/-- The extracted stack at the logged answers is the extracted stack at the oracle's answers. -/
+theorem compositeExtractor_table (entries : List (Commit.Digest × ByteArray)) (proofs : List (Indexed.Proof family))
+    (proof : Indexed.Proof family) (member : proof ∈ proofs) :
+    Indexed.compositeExtractor (logHash family (tableQueryLog (recordsReads family entries proofs) table)) family
+      (fun _ : PUnit => proof) (Indexed.dictionaryExtractor entries) PUnit.unit =
+    Indexed.compositeExtractor (fun input => table (.inl input)) family
+      (fun _ : PUnit => proof) (Indexed.dictionaryExtractor entries) PUnit.unit := by
+  unfold Indexed.compositeExtractor
+  rw [messages_table family table entries proofs proof member]
+
 end Congruence
 
 omit [DecidableEq (JointWitnessOracle.Key family)] in
@@ -1303,6 +1335,30 @@ theorem fails_win (bytecode : ByteArray) (result : List (Indexed.Proof family) �
   · exact Or.inl (Or.inl node)
   · exact Or.inr witness
   · exact Or.inl (Or.inr query)
+
+/-- On every run, accepted extraction failure at the logged answers is accepted extraction failure at the
+oracle's answers: some listed proof verifies against the oracle while the extractor reading the dictionary
+of the adversary's log fails the input relation. -/
+theorem fails_table
+    (table : (query : ByteArray ⊕ JointWitnessOracle.Key family) → (JointWitnessOracle.Spec family).Range query)
+    (A : OracleComp (JointWitnessOracle.Spec family) (List (Indexed.Proof family))) (bytecode : ByteArray) :
+    Fails family bytecode (evalWithAnswerFn (QueryImpl.ofFn table) (experiment family A)) ↔
+      ∃ proof ∈ evalWithAnswerFn (QueryImpl.ofFn table) A,
+        Indexed.verify (fun input => table (.inl input)) family (fun key => table (.inr key)) bytecode proof ∧
+          ¬ (Compose.inputState (family.params proof.1)).holds
+            (Indexed.compositeExtractor (fun input => table (.inl input)) family (fun _ : PUnit => proof)
+              (Indexed.dictionaryExtractor (MerkleTrace.logEntries (freshen (tableQueryLog A table) [])))
+              PUnit.unit) := by
+  rw [experiment_eval]
+  apply exists_congr
+  intro proof
+  constructor
+  · rintro ⟨member, verified, fails⟩
+    exact ⟨member, (verify_table family table _ _ proof member bytecode).mp verified,
+      by rwa [← compositeExtractor_table family table _ _ proof member]⟩
+  · rintro ⟨member, verified, fails⟩
+    exact ⟨member, (verify_table family table _ _ proof member bytecode).mpr verified,
+      by rwa [compositeExtractor_table family table _ _ proof member]⟩
 
 /-- Random-oracle knowledge soundness of one compiled proof: it verifies while the extractor reading the
 dictionary of the adversary's own commitment-query log fails the input relation with probability at most
