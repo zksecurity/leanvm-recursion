@@ -187,4 +187,22 @@ theorem caller_output (read : K → Option E) (input : PublicInput) (final : Env
   rw [finalSame, lookup_other _ _ _ _ _ notPointer.symm,
     lookup_other _ _ _ _ _ notSecond.symm, lookup_other _ _ _ _ _ notFirst.symm]
 
+/-- Checked main execution binds the public result and the final allocation map to the same actual hash call. -/
+theorem of_bound (read : K → Option E) (input : PublicInput) (map : FrameMap)
+    (bound : ProgramValidation.BoundMain Pinned.source read input map) :
+    ∃ final caller, map.Represents final read 1 ∧
+      Invoke Pinned.source read caller "statement_digest"
+        (.var "seed_0" :: .var "seed_1" :: List.ofFn MainStatement.digestOther)
+        [.scalar input.word0, .scalar input.word1] ∧
+      ∀ name, name ≠ "pub_ptr" → name ≠ "own_1" → name ≠ "own_0" →
+        lookup caller name = lookup final name := by
+  obtain ⟨main, body, line, final, found, _, _, sourceBody, source, represented, first, second⟩ := bound
+  have expected : Pinned.source.function "main" = some Pinned.function118 := by rfl
+  have mainSame := Option.some.inj (found.symm.trans expected)
+  have exactBody := (congrArg Func.body mainSame).symm.trans sourceBody
+  have same := List.append_inj_left' (exactBody.symm.trans MainStatement.main_body) (by rfl)
+  rw [same] at source
+  obtain ⟨caller, invoked, preserved⟩ := caller_output read input final first second source
+  exact ⟨final, caller, represented, invoked, preserved⟩
+
 end LeanVmSecurity.Recursion.GuestReader.MainOutput

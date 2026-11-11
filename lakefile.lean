@@ -132,3 +132,8 @@ lean_exe extractionKernels where
 /-- Counter-marked full-size program serialization and Keccak hashing. -/
 lean_exe commitSetupBench where
   root := `bench.CommitSetup
+
+/-- Production opening-prefix candidate and complete-entry checker regression. -/
+lean_exe guestOpeningPrefix where
+  srcDir := "tests"
+  root := `GuestOpeningPrefix

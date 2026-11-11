@@ -59,6 +59,16 @@ def childDigestEvidence (raw : Array Translation.Pinned.RawInstruction) (start :
   guard ((ChildDigestObservation.check raw start premises evidence).isSome)
   pure evidence
 
+/-- The original opening prefix uses existing demanded pointers and shared-table equations. -/
+def openingEvidence (ast : Ast) (map : FrameMap) (premises : List Equation)
+    (index : DerivationIndex) : Option OpeningFacts.Evidence := do
+  let pointer ← OpeningFacts.scalarBinding map "kappa_base"
+  let squares ← OpeningFacts.scalarBinding map "g_squares"
+  let evidence : OpeningFacts.Evidence := ⟨← index.reflexive pointer, ← index.reflexive squares,
+    ← (RankTable.equations squares).mapM (PreconditionSynthesis.establishedIndexed premises index)⟩
+  guard ((OpeningFacts.check ast map premises evidence).isSome)
+  pure evidence
+
 /-- Select advisory body locations after nested scalar arguments have their own complete certificates. -/
 def bodyHints (statements : List Stmt) (hints : List FlowOccurrence) : List FlowOccurrence :=
   let line := statements.head?.map fun statement => match statement with
@@ -142,6 +152,20 @@ def body (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) (contracts 
       return (.edge stop edge, ⟨stop, [], premises, bases, some map⟩)
     let .node line _ finish bindings children :: remaining := occurrences | failure
     let stmt :: rest := statements | failure
+    if line == 3491 && !(statements.drop 4).isEmpty &&
+        SyntaxEquality.statements (statements.take 4) GuestReader.OpeningBounds.fragment then
+      let evidence ← openingEvidence ast map premises index
+      let pointer ← OpeningFacts.scalarBinding map "kappa_base"
+      let .node _ _ prefixFinish _ _ ← occurrences[3]?
+      let prefixStop := entry + prefixFinish
+      guard (start ≤ prefixStop ∧ prefixStop ≤ stop)
+      let (leading, observed) ← body ast raw contracts loops entry prefixStop fuel start map premises bases
+        (statements.take 4) (occurrences.take 4)
+      let next ← observed.finalMap
+      let (certificate, result) ← body ast raw contracts loops entry stop fuel observed.stop next
+        (observed.equations ++ OpeningFacts.equations pointer) observed.bases
+        (statements.drop 4) (occurrences.drop 4)
+      return (.openingBounds evidence leading certificate, result)
     let invocation := (inlineBinding stmt).map (fun (name, args, _) => (name, args)) |>.orElse fun _ => match stmt with
       | .call _ name args => some (name, args)
       | _ => do
