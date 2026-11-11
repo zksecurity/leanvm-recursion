@@ -139,15 +139,19 @@ def pathsQ : List Commit.Path → OracleComp (JointWitnessOracle.Spec family) Un
       let _ ← OracleReads.pathQ path
       pathsQ rest
 
+/-- Expand one commitment's pruned batch and climb each expanded path. -/
+def treeQ (tree : TreeOpening) : OracleComp (JointWitnessOracle.Spec family) Unit := do
+  let expanded ← OracleReads.expandQ tree.height tree.rowWords tree.leafWords tree.opening.queries
+    tree.opening.batch
+  match expanded with
+  | none => pure ()
+  | some (_, paths) => pathsQ family paths
+
 /-- Expand every listed commitment's pruned batch and climb each expanded path. -/
 def treesQ : List TreeOpening → OracleComp (JointWitnessOracle.Spec family) Unit
   | [] => pure ()
   | tree :: rest => do
-      let expanded ← OracleReads.expandQ tree.height tree.rowWords tree.leafWords tree.opening.queries
-        tree.opening.batch
-      match expanded with
-      | none => pure ()
-      | some (_, paths) => pathsQ family paths
+      treeQ family tree
       treesQ rest
 
 /-- The hash reads of the listed records: each record's Merkle expansions and climbs and every
@@ -185,5 +189,120 @@ def Win (result : List (Indexed.Proof family) × List (Commit.Digest × ByteArra
   ∃ proof ∈ result.1,
     Indexed.Aware (logHash family result.2.2) family result.2.1 (logTable family result.2.2) proof ∨
       Indexed.WitnessBad (logHash family result.2.2) family result.2.1 (logTable family result.2.2) proof
+
+section Logs
+variable (table : (query : ByteArray ⊕ JointWitnessOracle.Key family) → (JointWitnessOracle.Spec family).Range query)
+
+omit [DecidableEq (JointWitnessOracle.Key family)] in
+/-- Reading keys logs each key with its answer. -/
+theorem queryKeys_log (keys : List (JointWitnessOracle.Key family)) :
+    tableQueryLog (queryKeys family keys) table = keys.map fun key => ⟨.inr key, table (.inr key)⟩ := by
+  induction keys with
+  | nil => rfl
+  | cons key rest ih =>
+      rw [queryKeys]
+      simp only [tableQueryLog_query_bind, ih, List.map_cons]
+
+omit [DecidableEq (JointWitnessOracle.Key family)] in
+/-- Reading inputs logs each input with its answer. -/
+theorem queryInputs_log (inputs : List ByteArray) :
+    tableQueryLog (queryInputs family inputs) table = inputs.map fun input => ⟨.inl input, table (.inl input)⟩ := by
+  induction inputs with
+  | nil => rfl
+  | cons input rest ih =>
+      rw [queryInputs]
+      simp only [OracleReads.hashQ, tableQueryLog_query_bind, ih, List.map_cons]
+
+omit [DecidableEq (JointWitnessOracle.Key family)] in
+/-- Every listed path climb belongs to the paths' log. -/
+theorem pathsQ_log (paths : List Commit.Path) (path : Commit.Path) (member : path ∈ paths) :
+    ∀ entry ∈ tableQueryLog (OracleReads.pathQ path) table, entry ∈ tableQueryLog (pathsQ family paths) table := by
+  intro entry entryMember
+  induction paths with
+  | nil => cases member
+  | cons head rest ih =>
+      rw [pathsQ, tableQueryLog_bind]
+      rcases List.mem_cons.mp member with rfl | member
+      · exact List.mem_append_left _ entryMember
+      · exact List.mem_append_right _ (ih member)
+
+omit [DecidableEq (JointWitnessOracle.Key family)] in
+/-- Every listed tree's expansion reads and the climbs of its expanded paths belong to the trees' log. -/
+theorem treesQ_log (trees : List TreeOpening) (tree : TreeOpening) (member : tree ∈ trees) :
+    (∀ entry ∈ tableQueryLog (OracleReads.expandQ tree.height tree.rowWords tree.leafWords tree.opening.queries
+      tree.opening.batch) table, entry ∈ tableQueryLog (treesQ family trees) table) ∧
+    ∀ root paths, evalWithAnswerFn (QueryImpl.ofFn table) (OracleReads.expandQ tree.height tree.rowWords
+      tree.leafWords tree.opening.queries tree.opening.batch) = some (root, paths) →
+      ∀ path ∈ paths, ∀ entry ∈ tableQueryLog (OracleReads.pathQ path) table,
+        entry ∈ tableQueryLog (treesQ family trees) table := by
+  induction trees with
+  | nil => cases member
+  | cons head rest ih =>
+      rw [treesQ, tableQueryLog_bind]
+      rcases List.mem_cons.mp member with rfl | member
+      · rw [treeQ, tableQueryLog_bind]
+        refine ⟨fun entry entryMember => List.mem_append_left _ (List.mem_append_left _ entryMember), ?_⟩
+        intro root paths expanded path pathMember entry entryMember
+        apply List.mem_append_left
+        apply List.mem_append_right
+        rw [expanded]
+        exact pathsQ_log family table paths path pathMember entry entryMember
+      · obtain ⟨expansion, climbs⟩ := ih member
+        exact ⟨fun entry entryMember => List.mem_append_right _ (expansion entry entryMember),
+          fun root paths expanded path pathMember entry entryMember => List.mem_append_right _
+            (climbs root paths expanded path pathMember entry entryMember)⟩
+
+omit [DecidableEq (JointWitnessOracle.Key family)] in
+/-- Every listed record's tree reads and predicted-operation reads belong to the hash reads' log. -/
+theorem hashReads_log (entries : List (Commit.Digest × ByteArray)) (empty : Commit.Digest)
+    (proofs : List (Indexed.Proof family)) (proof : Indexed.Proof family) (member : proof ∈ proofs) :
+    (∀ entry ∈ tableQueryLog (treesQ family (recordTrees family proof)) table,
+      entry ∈ tableQueryLog (hashReads family entries empty proofs) table) ∧
+    ∀ input ∈ extractionInputs family empty entries proof,
+      (⟨.inl input, table (.inl input)⟩ : (query : ByteArray ⊕ JointWitnessOracle.Key family) ×
+        (JointWitnessOracle.Spec family).Range query) ∈ tableQueryLog (hashReads family entries empty proofs) table := by
+  induction proofs with
+  | nil => cases member
+  | cons head rest ih =>
+      rw [hashReads, tableQueryLog_bind, tableQueryLog_bind]
+      rcases List.mem_cons.mp member with rfl | member
+      · refine ⟨fun entry entryMember => List.mem_append_left _ entryMember, fun input inputMember => ?_⟩
+        apply List.mem_append_right
+        apply List.mem_append_left
+        rw [queryInputs_log]
+        exact List.mem_map.mpr ⟨input, inputMember, rfl⟩
+      · obtain ⟨trees, inputs⟩ := ih member
+        exact ⟨fun entry entryMember => List.mem_append_right _ (List.mem_append_right _ (trees entry entryMember)),
+          fun input inputMember => List.mem_append_right _ (List.mem_append_right _ (inputs input inputMember))⟩
+
+omit [DecidableEq (JointWitnessOracle.Key family)] in
+/-- The record reads log every record's keys, then the empty-leaf digest, then the hash reads. -/
+theorem recordsReads_log (entries : List (Commit.Digest × ByteArray)) (proofs : List (Indexed.Proof family)) :
+    tableQueryLog (recordsReads family entries proofs) table =
+      (proofs.flatMap (recordKeys family)).map (fun key => ⟨.inr key, table (.inr key)⟩) ++
+        ⟨.inl (Commit.leafBytes []), table (.inl (Commit.leafBytes []))⟩ ::
+          tableQueryLog (hashReads family entries (table (.inl (Commit.leafBytes []))) proofs) table := by
+  rw [recordsReads, tableQueryLog_bind, queryKeys_log]
+  simp only [OracleReads.hashQ, tableQueryLog_query_bind]
+
+/-- Replaying the record game returns the adversary's records, its log's entries and the game reads. -/
+theorem experiment_eval (A : OracleComp (JointWitnessOracle.Spec family) (List (Indexed.Proof family))) :
+    evalWithAnswerFn (QueryImpl.ofFn table) (experiment family A) =
+      (evalWithAnswerFn (QueryImpl.ofFn table) A,
+        MerkleTrace.logEntries (freshen (tableQueryLog A table) []),
+        tableQueryLog (recordsReads family (MerkleTrace.logEntries (freshen (tableQueryLog A table) []))
+          (evalWithAnswerFn (QueryImpl.ofFn table) A)) table) := by
+  simp only [experiment, evalWithAnswerFn_bind, eval_withQueryLog, evalWithAnswerFn_pure]
+
+/-- The record game's log is the adversary's log followed by the game reads. -/
+theorem experiment_log (A : OracleComp (JointWitnessOracle.Spec family) (List (Indexed.Proof family))) :
+    tableQueryLog (experiment family A) table =
+      tableQueryLog A table ++ tableQueryLog (recordsReads family
+        (MerkleTrace.logEntries (freshen (tableQueryLog A table) [])) (evalWithAnswerFn (QueryImpl.ofFn table) A))
+        table := by
+  simp only [experiment, tableQueryLog_bind, tableLog_withQueryLog, eval_withQueryLog, tableQueryLog_pure,
+    List.append_nil]
+
+end Logs
 
 end LeanVmSecurity.Compiled.RecordOracle
