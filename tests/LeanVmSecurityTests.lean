@@ -323,3 +323,4 @@ public import LeanVmSecurityTests.GuestMainClaims
 public import LeanVmSecurityTests.GuestFsPacking
 
 public import LeanVmSecurityTests.GuestDaPacking
+public import LeanVmSecurityTests.GuestMainDa
