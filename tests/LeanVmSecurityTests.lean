@@ -225,3 +225,4 @@ info: 'LeanVmSecurity.Keccak.Gkr.prefix_input_local_bound' depends on axioms: [p
 import LeanVmSecurityTests.GuestLoopEntry
 public import LeanVmSecurityTests.MerkleTrace
 public import LeanVmSecurityTests.WitnessHistory
+public import LeanVmSecurityTests.OracleAuthentication

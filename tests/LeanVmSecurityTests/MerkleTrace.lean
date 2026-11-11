@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 
-public import LeanVmSecurity.Compiled.ChallengeSnapshot
+public import LeanVmSecurity.Compiled.AuthenticatedRandomOracle
 public import LeanVmSecurityTests.WitnessHistory
 public import LeanVmSecurity.Compiled.ComposedWitnessOrder
 public import LeanVmSecurity.Compiled.RefinementOrder
@@ -96,6 +96,11 @@ run_cmd do
   for (name, _) in (← getEnv).constants.toList do
     if ["LeanVmSecurity.Commit.RandomOracleTrace.",
         "LeanVmSecurity.Compiled.MerkleTrace.", "LeanVmSecurity.Compiled.ChallengeSnapshot.",
+        "LeanVmSecurity.Compiled.JointWitnessOracle.", "LeanVmSecurity.Compiled.OracleAuthentication.",
+        "LeanVmSecurity.Compiled.Presentation.snapshotMessages", "LeanVmSecurity.Compiled.Presentation.DecodingOrdered",
+        "LeanVmSecurity.Compiled.Presentation.prefixRoots", "LeanVmSecurity.Compiled.Presentation.authenticated_first_snapshot",
+        "LeanVmSecurity.Compiled.Presentation.append_decodingOrdered", "LeanVmSecurity.Compiled.Presentation.appendOrders_equality",
+        "LeanVmSecurity.Compiled.Presentation.equalityDecoding_append",
         "LeanVmSecurity.Compiled.WhirOrder.",
         "LeanVmSecurity.Compiled.Projection.AnnotationMap.Ordered",
         "LeanVmSecurity.Compiled.Projection.AnnotationMap.ordered_",
@@ -109,6 +114,13 @@ run_cmd do
         (fun namespaceName => name.toString.startsWith namespaceName) ||
         ["LeanVmSecurity.Wire.decodeLeafInput_encode", "LeanVmSecurity.Wire.decodePairInput_encode",
          "LeanVmSecurity.Wire.decodeOperationInput_encode", "LeanVmSecurity.Compiled.initialCandidates_mono",
+         "LeanVmSecurity.Compiled.composed_authenticated_first_snapshot", "LeanVmSecurity.Compiled.leafMaskNat_mono",
+         "LeanVmSecurity.Compiled.composed_decodingOrdered", "LeanVmSecurity.Compiled.whirPresentation_decodingOrdered",
+         "LeanVmSecurity.Compiled.whirRounds_decodingOrdered", "LeanVmSecurity.Compiled.baseLayout_decodingOrdered",
+         "LeanVmSecurity.Compiled.outerPresentation_decodingOrdered", "LeanVmSecurity.Compiled.busPresentation_decodingOrdered",
+         "LeanVmSecurity.Compiled.tableRounds_decodingOrdered", "LeanVmSecurity.Compiled.gkrPresentation_decodingOrdered",
+         "LeanVmSecurity.Compiled.ringPresentation_decodingOrdered", "LeanVmSecurity.Compiled.grandProduct_decodingOrdered",
+         "LeanVmSecurity.Compiled.interpolation_decodingOrdered", "LeanVmSecurity.Compiled.grandRounds_decodingOrdered",
          "LeanVmSecurity.Compiled.composed_input_ordered", "LeanVmSecurity.Compiled.composedAnnotation_ordered",
          "LeanVmSecurity.Compiled.liftedOuterAnnotation_ordered", "LeanVmSecurity.Compiled.composedOpeningAnnotation_ordered",
          "LeanVmSecurity.Compiled.append_ordered", "LeanVmSecurity.Compiled.transport_ordered",
