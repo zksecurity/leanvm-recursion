@@ -129,4 +129,7 @@ public import LeanVmSecurity.Compiled.IndexedWitness
 public import LeanVmSecurity.Compiled.PreparedWitnessCheck
 public import LeanVmSecurity.Compiled.IndexedRandomOracle
 
+public import LeanVmSecurity.Compiled.ChallengeSnapshot
+public import LeanVmSecurity.Compiled.WitnessMaskOrder
+
 /-! Formal semantics and executable fixed-image checking for the binary-field, Keccak leanVM. -/

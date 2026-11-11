@@ -216,3 +216,6 @@ info: 'LeanVmSecurity.Keccak.Gkr.prefix_input_local_bound' depends on axioms: [p
 -/
 #guard_msgs in
 #print axioms LeanVmSecurity.Keccak.Gkr.prefix_input_local_bound
+
+public import LeanVmSecurityTests.MerkleTrace
+public import LeanVmSecurityTests.WitnessHistory
