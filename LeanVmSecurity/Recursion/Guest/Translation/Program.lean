@@ -384,7 +384,81 @@ def childControlWindows : List (Nat × Array RawInstruction) := [
     .set 46 6227055702906142924 0 0,
     .deref 45 0 46 .cell,
     .deref 8 2112 47 .cell,
-    .jump 22 47 45])]
+    .jump 22 47 45]),
+  (294662, #[
+    .mul 2 2 10,
+    .mul 10 2 11,
+    .mul 11 11 12,
+    .mul 12 12 13,
+    .mul 13 2 14,
+    .mul 4 14 15,
+    .mul 10 10 560,
+    .mul 560 560 561,
+    .mul 561 561 562,
+    .mul 562 2 563,
+    .mul 563 563 564,
+    .mul 564 564 565,
+    .mul 565 565 566,
+    .mul 7 566 567,
+    .deref 568 0 570 .cell,
+    .mul 568 569 8,
+    .deref 569 0 571 .cell,
+    .mul 6 568 572,
+    .deref 572 0 567 .cell]),
+  (297128, #[
+    .mul 2 2 10,
+    .mul 10 2 11,
+    .mul 11 11 12,
+    .mul 12 12 13,
+    .mul 13 2 14,
+    .mul 4 14 15,
+    .mul 10 10 84,
+    .mul 84 84 85,
+    .mul 85 85 86,
+    .mul 86 2 87,
+    .mul 7 87 88,
+    .deref 89 0 91 .cell,
+    .mul 89 90 8,
+    .deref 90 0 92 .cell,
+    .mul 6 89 93,
+    .deref 93 0 88 .cell])]
+
+/-- Exact initializer stores for the seventeen residual targets of each child encoding. -/
+def childTableRaw : Array RawInstruction := #[
+  .set 2095 17551601445008998111 0 0,
+  .set 2096 806703974741848059 0 0,
+  .set 2097 2521944856231875754 0 0,
+  .set 2098 3051120248885819191 0 0,
+  .set 2099 12173462232778310268 0 0,
+  .set 2100 9841049943498772621 0 0,
+  .set 2101 18090458726866227140 0 0,
+  .set 2102 7638752051072613141 0 0,
+  .set 2103 7821931906388808389 0 0,
+  .set 2104 4511049670052325978 0 0,
+  .set 2105 8091138583792396783 0 0,
+  .set 2106 18191716086734741115 0 0,
+  .set 2107 18237476399790265815 0 0,
+  .set 2108 1530321236868543779 0 0,
+  .set 2109 11576221955666560789 0 0,
+  .set 2110 8292669174933120158 0 0,
+  .set 2111 1688165628987839186 0 0,
+  .set 2112 6315850155593886815 0 0,
+  .set 2113 4373341679096160176 0 0,
+  .set 2114 18097350693112847167 0 0,
+  .set 2115 15679516023809149204 0 0,
+  .set 2116 6701469997882999918 0 0,
+  .set 2117 7481423914290741079 0 0,
+  .set 2118 8711349199530098682 0 0,
+  .set 2119 7285284180966277120 0 0,
+  .set 2120 6359526377692251431 0 0,
+  .set 2121 9810016161574117180 0 0,
+  .set 2122 1256360249279610456 0 0,
+  .set 2123 4515143786338768326 0 0,
+  .set 2124 16857682502317487680 0 0,
+  .set 2125 10794072030639400947 0 0,
+  .set 2126 13966808414070875034 0 0,
+  .set 2127 10056045144950969410 0 0,
+  .set 2128 17245988063450160944 0 0]
 
 /-- Identify raw jump records without interpreting field operands. -/
 def RawInstruction.isJump : RawInstruction → Bool
@@ -399,7 +473,8 @@ theorem parsed_checked : parsed.isSome = true ∧ parsed.map Array.size = some 4
       raw.extract start (start + code.size) == code)) = some true ∧
     parsed.map (fun raw => raw.extract 58340 58372) = some childSplitRaw ∧
     parsed.map (fun raw => childControlWindows.all (fun (start, code) =>
-      raw.extract start (start + code.size) == code)) = some true := by
+      raw.extract start (start + code.size) == code)) = some true ∧
+    parsed.map (fun raw => raw.extract 1640 1674) = some childTableRaw := by
   native_decide
 
 /-- The deployed aggregation program, including compiler padding and the halt sentinel. -/

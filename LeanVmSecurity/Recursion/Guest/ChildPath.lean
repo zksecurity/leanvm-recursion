@@ -24,7 +24,7 @@ theorem raw_control (start : Nat) (code : Array Pinned.RawInstruction)
     MetaPrefix.raw.extract start (start + code.size) = code := by
   have checked := MetaPrefix.imported
     (fun raw => Pinned.childControlWindows.all (fun (start, code) =>
-      raw.extract start (start + code.size) == code)) true Pinned.parsed_checked.2.2.2.2.2.2
+      raw.extract start (start + code.size) == code)) true Pinned.parsed_checked.2.2.2.2.2.2.1
   exact eq_of_beq (List.all_eq_true.mp checked (start, code) member)
 
 /-- Control instructions, including jumps, fetch at their exact physical positions. -/
