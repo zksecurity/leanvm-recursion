@@ -28,6 +28,7 @@ public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.BoundedRead
 public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.BranchFacts
 public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.PathObservation
 public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.ChildDigestObservation
+public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.OpeningFacts
 
 /-! Compositional source bodies retain exact instruction cursors through inline scopes and membership jumps. -/
 
@@ -82,6 +83,8 @@ inductive Certificate where
   | paths (equations : List Equation) (proof : PathObservation.Certificate) (rest : Certificate)
   /-- The actual pinned child call proves its conditional region requirement without a source premise. -/
   | childDigest (evidence : ChildDigestObservation.Evidence) (rest : Certificate)
+  /-- Execute the exact original placement and size prefix, then retain its proved column bounds. -/
+  | openingBounds (evidence : OpeningFacts.Evidence) (leading rest : Certificate)
   /-- Transport base-field membership along an independently checked defined equality. -/
   | baseTransport (evidence : BaseTransport.Certificate) (rest : Certificate)
   /-- Check one source statement without consuming additional instructions. -/
@@ -173,6 +176,13 @@ def check (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) (contracts
   | .childDigest evidence certificate => do
     let extra ← ChildDigestObservation.check raw start premises evidence
     check ast raw contracts loops start map (premises ++ [extra]) bases body certificate
+  | .openingBounds evidence leading certificate => do
+    let (pointer, _) ← OpeningFacts.check ast map premises evidence
+    guard (SyntaxEquality.statements (body.take 4) GuestReader.OpeningBounds.fragment)
+    let observed ← check ast raw contracts loops start map premises bases (body.take 4) leading
+    let next ← observed.finalMap
+    check ast raw contracts loops observed.stop next
+      (observed.equations ++ OpeningFacts.equations pointer) observed.bases (body.drop 4) certificate
   | .baseTransport evidence certificate => do
     guard (BaseTransport.check premises bases evidence)
     check ast raw contracts loops start map premises (bases ++ [evidence.target]) body certificate
@@ -449,6 +459,37 @@ theorem check_sound (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) 
       · obtain rfl := List.mem_singleton.mp added
         exact fresh
     exact ih start map _ bases body result restChecked image memoryBound initialized steps fp env represented facts baseValid execution
+  | openingBounds evidence leading certificate ihPrefix ihRest =>
+    obtain ⟨inputs, inputsChecked, checked⟩ := Option.bind_eq_some_iff.mp checked
+    rcases inputs with ⟨pointer, squares⟩
+    obtain ⟨sameBody, checked⟩ := guard_some checked
+    have sameBody := (SyntaxEquality.statements_iff _ _).mp sameBody
+    obtain ⟨observed, prefixChecked, checked⟩ := Option.bind_eq_some_iff.mp checked
+    obtain ⟨next, finalMap, restChecked⟩ := Option.bind_eq_some_iff.mp checked
+    intro κ image memoryBound initialized steps fp env represented valid baseValid execution
+    obtain ⟨prefixOut, afterSteps, prefixSource, matched, prefixCount, prefixFacts, prefixBases, atEnd⟩ :=
+      ihPrefix start map premises bases (body.take 4) observed prefixChecked
+        image memoryBound initialized steps fp env represented valid baseValid execution
+    obtain ⟨middle, sameOut, middleRepresented⟩ : ∃ middle, prefixOut = .next middle ∧
+        next.Represents middle image.read fp := by
+      simpa only [Result.Holds, finalMap] using matched
+    subst prefixOut
+    have originalPrefix : Block ast image.read env GuestReader.OpeningBounds.fragment (.next middle) :=
+      sameBody ▸ prefixSource
+    obtain ⟨_, _, roots⟩ := OpeningFacts.check_sound ast map premises evidence pointer squares inputsChecked
+      image memoryBound fp env represented valid (.next middle) originalPrefix
+    have facts : ∀ equation ∈ observed.equations ++ OpeningFacts.equations pointer,
+        equation.Holds image.read fp := by
+      intro equation member
+      rcases List.mem_append.mp member with old | fresh
+      · exact prefixFacts equation old
+      · exact roots equation fresh
+    obtain ⟨outcome, remaining, restSource, matched, count, facts, bases, suffix⟩ :=
+      ihRest observed.stop next _ observed.bases (body.drop 4) result restChecked
+        image memoryBound initialized afterSteps fp middle middleRepresented facts prefixBases atEnd
+    refine ⟨outcome, remaining, ?_, matched, by omega, facts, bases, suffix⟩
+    have combined := Block.append_next prefixSource restSource
+    simpa only [List.take_append_drop] using combined
   | baseTransport evidence certificate ih =>
     obtain ⟨accepted, restChecked⟩ := guard_some checked
     intro κ image memoryBound initialized steps fp env represented valid baseValid execution

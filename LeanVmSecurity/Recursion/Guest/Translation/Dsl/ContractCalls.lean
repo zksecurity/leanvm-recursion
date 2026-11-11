@@ -152,23 +152,26 @@ theorem target_sound (ast : Ast) (caller : FrameMap) (frame : Term) (premises : 
       specializeBody ast env source.params args source.body = some contract.home.source.body ∧
       source.returns = contract.home.source.returns := by
   unfold target at checked
-  cases found : ast.function name with
-  | none => simp only [found] at checked; contradiction
-  | some source =>
-    simp only [found, Option.map_some, Option.getD_some, Option.bind_some] at checked
-    cases hp : checkCallParameters ast caller frame premises bases source.params args parameters with
-    | none => simp only [hp] at checked; contradiction
-    | some formal =>
-      cases hs : caller.specialize ast source.params args source.body with
-      | none => simp only [hp, hs] at checked; contradiction
-      | some specialized =>
-        simp only [hp, hs, Bool.and_eq_true, Bool.not_eq_true', decide_eq_true_eq, SyntaxEquality.statements_iff] at checked
-        rcases checked with ⟨⟨⟨inline, rfl⟩, same⟩, shapes⟩
-        subst specialized
-        obtain ⟨formalEnv, sourceParameters, formalRepresented⟩ := checkCallParameters_sound ast caller frame premises bases
-          read fp callee env represented valid baseValid pointer source.params args parameters contract.map hp
-        exact ⟨source, formalEnv, rfl, inline, sourceParameters, formalRepresented,
-          ((caller.specialize_sound ast source.params args source.body env read fp represented) ▸ hs), shapes⟩
+  split at checked
+  next source formal specialized found params specializedAt =>
+    have params : checkCallParameters ast caller frame premises bases source.params args parameters = some formal := by
+      simpa only [found, Option.map_some, Option.getD_some] using params
+    have specializedAt : caller.specialize ast source.params args source.body = some specialized := by
+      simpa only [found, Option.bind_some] using specializedAt
+    obtain ⟨checks, shapes⟩ := Bool.and_eq_true_iff.mp checked
+    obtain ⟨checks, same⟩ := Bool.and_eq_true_iff.mp checks
+    obtain ⟨inline, formalSame⟩ := Bool.and_eq_true_iff.mp checks
+    have inline : source.inline = false := by simpa only [Bool.not_eq_true'] using inline
+    have formalSame := of_decide_eq_true formalSame
+    have same := (SyntaxEquality.statements_iff _ _).mp same
+    have shapes := of_decide_eq_true shapes
+    rw [formalSame] at params
+    obtain ⟨formalEnv, sourceParameters, formalRepresented⟩ := checkCallParameters_sound ast caller frame premises bases
+      read fp callee env represented valid baseValid pointer source.params args parameters contract.map params
+    refine ⟨source, formalEnv, found, inline, sourceParameters, formalRepresented, ?_, shapes⟩
+    have sourceSame := caller.specialize_sound ast source.params args source.body env read fp represented
+    exact sourceSame ▸ (specializedAt.trans (congrArg some same))
+  next => cases checked
 
 
 /-- Caller-visible results retain the actual advised callee frame and every ABI offset. -/
@@ -183,7 +186,7 @@ theorem results_sound (frame : Term) (offset : Nat) (shapes : List Shape)
     (read : K → Option E) (caller callee : K) (pointer : frame.eval read caller = some (ofK callee)) :
     valueTuple read caller (results frame offset shapes) = valueTuple read callee (Range.results offset shapes) := by
   induction shapes generalizing offset with
-  | nil => rfl
+  | nil => simp only [results, Range.results, valueTuple, List.mapM_nil]
   | cons shape shapes ih =>
     have tuple (left right : ValueTerm) (same : left.eval read caller = right.eval read callee)
         (next : Nat) :

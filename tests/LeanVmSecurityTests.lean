@@ -288,3 +288,7 @@ import LeanVmSecurityTests.GuestOpeningBounds
 import LeanVmSecurityTests.GuestRankTableFacts
 
 import LeanVmSecurityTests.GuestOpeningFacts
+
+import LeanVmSecurityTests.GuestMainStatement
+
+import LeanVmSecurityTests.GuestMainOutput

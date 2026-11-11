@@ -5,6 +5,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.ContractRegistry
+public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.ContractConstruction
+public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.SourceLoopSynthesis
+public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.SourceLoopCasesSynthesis
+public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.SourceLoopDomainSynthesis
 public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.ContractHints
 public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.SynthesisHints
 public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.FlowHints

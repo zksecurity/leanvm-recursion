@@ -4,10 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 
-public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.ContractConstruction
-public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.SourceLoopSynthesis
-public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.SourceLoopCasesSynthesis
-public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.SourceLoopDomainSynthesis
+public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.ContractTable
+public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.SourceLoopValidation
+public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.SourceLoopCases
+public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.SourceLoopDomain
 
 /-! Ordered mixed contract registries establish complete function and loop bodies before their callers. -/
 
