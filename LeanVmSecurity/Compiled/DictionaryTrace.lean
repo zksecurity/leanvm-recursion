@@ -264,7 +264,8 @@ theorem recover_checkPositionPath (table : (query : ByteArray ⊕ Key) → (Spec
   intro u member
   obtain ⟨uValid, -⟩ := (Opening.mk index ([] : List K) (fun _ => none) ([] : List Commit.Digest)).extractionPath_valid
     height 0 (fun _ => false) _ leafValid (by simp only [Nat.sub_self, Nat.shiftRight_zero]) u member
-  have onChain : u ∈ (Position.mk height index .leaf) :: (Position.mk height index .leaf).ancestors 0 (fun _ => false) := by
+  have onChain :
+      u ∈ (Position.mk height index .leaf) :: (Position.mk height index .leaf).ancestors 0 (fun _ => false) := by
     simp only [extractionPathPositions, List.mem_append, List.mem_filterMap] at member
     rcases member with member | ⟨w, -, equal⟩
     · exact member

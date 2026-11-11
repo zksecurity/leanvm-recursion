@@ -108,7 +108,8 @@ theorem prediction_congr (hash other : ByteArray → Commit.Digest)
     | some pair =>
         obtain ⟨parent, right⟩ := pair
         dsimp only
-        have parentEq := ih parent (MixedMerkleTree.Knowledge.Position.parent_rank_lt 0 (fun _ => false) v parent right edge)
+        have parentEq := ih parent
+          (MixedMerkleTree.Knowledge.Position.parent_rank_lt 0 (fun _ => false) v parent right edge)
         unfold prediction at parentEq
         rw [parentEq, show Commit.leafWith hash [] = Commit.leafWith other [] from empty]
 
@@ -262,7 +263,8 @@ theorem hashReads_log (entries : List (Commit.Digest × ByteArray)) (empty : Com
       entry ∈ tableQueryLog (hashReads family entries empty proofs) table) ∧
     ∀ input ∈ extractionInputs family empty entries proof,
       (⟨.inl input, table (.inl input)⟩ : (query : ByteArray ⊕ JointWitnessOracle.Key family) ×
-        (JointWitnessOracle.Spec family).Range query) ∈ tableQueryLog (hashReads family entries empty proofs) table := by
+        (JointWitnessOracle.Spec family).Range query) ∈
+        tableQueryLog (hashReads family entries empty proofs) table := by
   induction proofs with
   | nil => cases member
   | cons head rest ih =>
@@ -542,7 +544,8 @@ theorem unexplained_table (entries : List (Commit.Digest × ByteArray)) (proofs 
   let hash := logHash family (tableQueryLog (recordsReads family entries proofs) table)
   let tableHash := fun input => table (.inl input)
   have agree : ∀ part : QueryLog (JointWitnessOracle.Spec family),
-      (∀ entry ∈ part, entry ∈ tableQueryLog (hashReads family entries (table (.inl (Commit.leafBytes []))) proofs) table) →
+      (∀ entry ∈ part,
+        entry ∈ tableQueryLog (hashReads family entries (table (.inl (Commit.leafBytes []))) proofs) table) →
       OracleReads.HashAgrees hash part := fun part contained =>
     logHash_agrees family (recordsReads family entries proofs) table part
       (fun entry entryMember => hashReads_mem family table entries proofs entry (contained entry entryMember))
@@ -665,7 +668,8 @@ theorem leaves_table (entries : List (Commit.Digest × ByteArray)) (proofs : Lis
         have read := (hashReads_log family table entries (table (.inl (Commit.leafBytes []))) proofs proof member).2
           (Commit.operationBytes (prediction family (fun _ => table (.inl (Commit.leafBytes []))) entries proof slot u))
           (List.mem_flatMap.mpr ⟨slot, List.mem_range.mpr bound, List.mem_map.mpr ⟨u,
-            (Indexed.mem_rootPositions _ u).mpr ((MixedMerkleTree.Knowledge.mem_positions _ 0 (fun _ => false) u).mpr uValid),
+            (Indexed.mem_rootPositions _ u).mpr
+              ((MixedMerkleTree.Knowledge.mem_positions _ 0 (fun _ => false) u).mpr uValid),
             rfl⟩⟩)
         have sameOp : prediction family (fun _ => table (.inl (Commit.leafBytes []))) entries proof slot u =
             prediction family tableHash entries proof slot u :=
@@ -808,7 +812,8 @@ theorem leafPath_rootPositions (height index : ℕ) (inRange : index < 2 ^ heigh
   obtain ⟨uValid, -⟩ := (MixedMerkleTree.Knowledge.Opening.mk index ([] : List K) (fun _ => none)
     ([] : List Commit.Digest)).extractionPath_valid height 0 (fun _ => false) _ leafValid
     (by simp only [Nat.sub_self, Nat.shiftRight_zero]) u member
-  exact (Indexed.mem_rootPositions _ u).mpr ((MixedMerkleTree.Knowledge.mem_positions _ 0 (fun _ => false) u).mpr uValid)
+  exact (Indexed.mem_rootPositions _ u).mpr
+    ((MixedMerkleTree.Knowledge.mem_positions _ 0 (fun _ => false) u).mpr uValid)
 
 omit [DecidableEq (JointWitnessOracle.Key family)] in
 /-- Every hash input the root checker reads in a selected prefix's authentication is the empty leaf or an
@@ -819,7 +824,8 @@ theorem _root_.LeanVmSecurity.Compiled.Presentation.selected_authenticationInput
     (messages : ExtractedMessages presentation.coin path)
     (ops : ℕ → MixedMerkleTree.Knowledge.Position → MixedMerkleTree.Knowledge.Op (List K) Commit.Digest)
     (slot rank : ℕ)
-    (selected : (pre : Prefix PUnit (compiledCoin Commit.Digest presentation.coin)) × PrefixMessages presentation.coin pre)
+    (selected : (pre : Prefix PUnit (compiledCoin Commit.Digest presentation.coin)) ×
+      PrefixMessages presentation.coin pre)
     (found : selectedPrefix presentation.coin path messages rank = some selected) :
     ∀ input ∈ presentation.authenticationInputs selected.1 (presentation.prefixAuthentication hash selected.1 ops slot),
       input = Commit.leafBytes [] ∨ ∃ j tree, (presentation.trees path openings slot)[j]? = some tree ∧
@@ -1125,10 +1131,12 @@ theorem leaves_snapshot (A : OracleComp (JointWitnessOracle.Spec family) (List (
               some (table (.inl (Commit.operationBytes (prediction family hash entries proof slot u)))) := by
           intro u uMember
           have read := (hashReads_log family table entries (table (.inl (Commit.leafBytes []))) proofs proof member).2
-            (Commit.operationBytes (prediction family (fun _ => table (.inl (Commit.leafBytes []))) entries proof slot u))
+            (Commit.operationBytes
+              (prediction family (fun _ => table (.inl (Commit.leafBytes []))) entries proof slot u))
             (List.mem_flatMap.mpr ⟨slot, List.mem_range.mpr bound, List.mem_map.mpr ⟨u,
               leafPath_rootPositions tree.height index inRange u uMember, rfl⟩⟩)
-          rw [← prediction_congr family hash (fun _ => table (.inl (Commit.leafBytes []))) rfl entries proof slot u] at read
+          rw [← prediction_congr family hash (fun _ => table (.inl (Commit.leafBytes []))) rfl entries proof slot u]
+            at read
           rw [← split]
           exact freshen_tableLog_known (experiment family A) table _
             (reads_mem family table A _ (hashReads_mem family table entries proofs _ read))
@@ -1169,7 +1177,8 @@ theorem _root_.LeanVmSecurity.Compiled.Presentation.selected_snapshot {Key : Typ
   | merkle layout next ih =>
       obtain ⟨⟨pre, words⟩, inner, rfl⟩ := Option.map_eq_some_iff.mp found
       refine Prod.ext ?_ (ih path.2 (slot + 1) (fun j tree member => ?_) rank ⟨pre, words⟩ inner _ _ consistent)
-      · show layout.decode (leaves slot) = layout.decode (leafMaskNat (MerkleTrace.snapshotMask log layout.height path.1))
+      · show layout.decode (leaves slot) =
+          layout.decode (leafMaskNat (MerkleTrace.snapshotMask log layout.height path.1))
         rw [← Nat.add_zero slot, masks 0 _ rfl]
       · rw [Nat.add_assoc, Nat.add_comm 1 j]
         exact masks (j + 1) tree member
@@ -1237,9 +1246,11 @@ theorem query_frozenBad (A : OracleComp (JointWitnessOracle.Spec family) (List (
   have goodSplit := good
   rw [split] at goodSplit
   have frozen : (presentation (family.params proof.1)).snapshotMessages full selected.1
-      (fun pre => table (.inr ⟨proof.1, pre⟩)) = JointWitnessOracle.frozenWords family (experiment family A) table key := by
+      (fun pre => table (.inr ⟨proof.1, pre⟩)) =
+        JointWitnessOracle.frozenWords family (experiment family A) table key := by
     unfold JointWitnessOracle.frozenWords
-    rw [show full = _ from split, Presentation.snapshotMessages_append (JointWitnessOracle.roots family) _ later goodSplit
+    rw [show full = _ from split,
+      Presentation.snapshotMessages_append (JointWitnessOracle.roots family) _ later goodSplit
       _ _ _ (fun root rooted => MerkleTrace.challenge_root_protected _ _ key _ root rooted),
       Presentation.snapshotMessages_cons_challenge]
   unfold JointWitnessOracle.FrozenBad
