@@ -383,4 +383,63 @@ theorem verifies_checkPositionPath {Payload Digest : Type} [DecidableEq Digest]
         obtain ⟨up, right⟩ := pair
         exact o.parent_edge hash compress p₀ height 0 (fun _ => false) [root] verified u up right uValid uIndex parent
 
+/-- In a root-only tree, a valid position on a leaf's index path is that leaf or one of its ancestors. -/
+theorem mem_leafAncestors (height index : ℕ) :
+    (n : ℕ) → (w : MixedMerkleTree.Knowledge.Position) → w.Valid height 0 (fun _ => false) →
+      height - w.depth = n → index >>> (height - w.depth) = w.index →
+      w ∈ (⟨height, index, .leaf⟩ : MixedMerkleTree.Knowledge.Position) ::
+        MixedMerkleTree.Knowledge.Position.ancestors 0 (fun _ => false) ⟨height, index, .leaf⟩
+  | 0, ⟨depth, windex, stage⟩, valid, distance, onPath => by
+      obtain ⟨-, depthLe, -, stageValid⟩ := valid
+      have depthEq : depth = height := by simp only at distance depthLe; omega
+      subst depthEq
+      cases stage with
+      | leaf =>
+          simp only [Nat.sub_self, Nat.shiftRight_zero] at onPath
+          subst onPath
+          exact List.mem_cons_self
+      | children => exact absurd stageValid (Nat.lt_irrefl _)
+      | payload => exact absurd stageValid.2 Bool.false_ne_true
+      | injection => exact absurd stageValid.2 Bool.false_ne_true
+  | n + 1, ⟨depth, windex, stage⟩, valid, distance, onPath => by
+      obtain ⟨-, depthLe, indexBound, stageValid⟩ := valid
+      simp only at distance depthLe indexBound onPath
+      have below : depth < height := by omega
+      have isChildren : stage = .children := by
+        cases stage with
+        | leaf => exact absurd stageValid (by simp only; omega)
+        | children => rfl
+        | payload => exact absurd stageValid.2 Bool.false_ne_true
+        | injection => exact absurd stageValid.2 Bool.false_ne_true
+      subst isChildren
+      let childIndex := index >>> (height - depth - 1)
+      have halve : childIndex / 2 = windex := by
+        rw [← onPath]
+        simp only [childIndex, Nat.shiftRight_eq_div_pow, Nat.div_div_eq_div_mul]
+        congr 1
+        rw [← Nat.pow_succ]
+        congr 1
+        omega
+      have childBound : childIndex < 2 ^ (depth + 1) := by
+        have : childIndex / 2 < 2 ^ depth := halve ▸ indexBound
+        rw [Nat.pow_succ]
+        omega
+      let child : MixedMerkleTree.Knowledge.Position :=
+        ⟨depth + 1, childIndex, if depth + 1 = height then .leaf else .children⟩
+      have childValid : child.Valid height 0 (fun _ => false) := by
+        refine ⟨Nat.zero_le _, by simp only [child]; omega, childBound, ?_⟩
+        by_cases last : depth + 1 = height
+        · simp only [child, last, ↓reduceIte]
+        · simp only [child, last, ↓reduceIte]; omega
+      have childMember := mem_leafAncestors height index n child childValid
+        (by simp only [child]; omega) (by simp only [child]; congr 1)
+      have parentEq : child.parent 0 (fun _ => false) = some (⟨depth, windex, .children⟩, childIndex % 2 != 0) := by
+        have positive : height ≠ 0 := by omega
+        by_cases last : depth + 1 = height
+        · simp [child, last, MixedMerkleTree.Knowledge.Position.parent, positive, ← halve]
+          omega
+        · simp [child, last, MixedMerkleTree.Knowledge.Position.parent, ← halve]
+      exact MixedMerkleTree.Knowledge.Position.parent_mem_path 0 (fun _ => false) ⟨height, index, .leaf⟩ child
+        ⟨depth, windex, .children⟩ childMember _ parentEq
+
 end LeanVmSecurity.Compiled.OracleReads
