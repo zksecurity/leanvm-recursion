@@ -249,3 +249,7 @@ import LeanVmSecurityTests.GuestMonoRegion
 import LeanVmSecurityTests.GuestBranchStep
 
 import LeanVmSecurityTests.GuestChildPath
+
+import LeanVmSecurityTests.GuestChildSplitCall
+
+import LeanVmSecurityTests.GuestMonoCall
