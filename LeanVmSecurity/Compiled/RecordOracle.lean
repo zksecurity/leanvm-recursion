@@ -1215,6 +1215,70 @@ theorem query_frozenBad (A : OracleComp (JointWitnessOracle.Spec family) (List (
   rw [snapshot] at selectedBad
   exact selectedBad
 
+/-- On a nonexceptional trace, a record-game win is a bad event at a queried key on the prefix frozen before
+its first query. -/
+theorem experiment_frozenBad (A : OracleComp (JointWitnessOracle.Spec family) (List (Indexed.Proof family)))
+    (good : ¬ Bad (MerkleTrace.references (JointWitnessOracle.roots family))
+      (freshen (tableQueryLog (experiment family A) table) []))
+    (won : Win family (evalWithAnswerFn (QueryImpl.ofFn table) (experiment family A))) :
+    ∃ key, ⟨.inr key, table (.inr key)⟩ ∈ tableQueryLog (experiment family A) table ∧
+      JointWitnessOracle.FrozenBad family (experiment family A) key table := by
+  rw [experiment_eval] at won
+  obtain ⟨proof, member, (unexplained | escape) | witness⟩ := won
+  · exact (unexplained_false family table A good proof member
+      (unexplained_table family table _ _ proof member unexplained)).elim
+  · exact query_frozenBad family table A good proof member (incompleteQuery_table family table _ _ proof member escape)
+  · exact witness_frozenBad family table A good proof member (witnessBad_table family table _ _ proof member witness)
+
 end Frozen
+
+/-- Good-trace record-game wins are bounded by the summed key-dependent charges along each run. -/
+theorem good_experiment_le_weighted (A : OracleComp (JointWitnessOracle.Spec family) (List (Indexed.Proof family)))
+    (budget : ℝ≥0∞)
+    (bounded : WorstCaseCostBound (experiment family A) ⟨JointWitnessOracle.queryError family⟩ budget) :
+    Pr{let result ← (simulateQ randomOracle (experiment family A).withQueryLog).run' ∅}[
+      Win family result.1 ∧
+        ¬ Bad (MerkleTrace.references (JointWitnessOracle.roots family)) (freshen result.2 [])] ≤ budget := by
+  classical
+  apply prEvent_randomOracle_le_of_bad_queries_weighted (experiment family A).withQueryLog
+    (JointWitnessOracle.queryError family) budget ((costBound_withQueryLog_iff _ _ _).mpr bounded) _
+    (fun query table => match query with
+      | .inl _ => False
+      | .inr key => JointWitnessOracle.FrozenBad family (experiment family A) key table)
+  · intro query table
+    cases query with
+    | inl input => exact (prEvent_eq_zero_of_forall_not _ _ (fun _ => id)).le
+    | inr key => exact JointWitnessOracle.frozenBad_density family (experiment family A) key table
+  · intro table event
+    rw [eval_withQueryLog] at event
+    obtain ⟨key, queried, bad⟩ := experiment_frozenBad family table A event.2 event.1
+    refine ⟨⟨.inr key, table (.inr key)⟩, ?_, bad⟩
+    rw [tableLog_withQueryLog]
+    exact queried
+
+/-- Some listed record is unaware or wins the witness game with probability at most the summed per-key
+errors of the challenge calls plus the chronological hash-exception bound. -/
+theorem experiment_le_weighted (A : OracleComp (JointWitnessOracle.Spec family) (List (Indexed.Proof family)))
+    (queries : ℕ) (bounded : IsTotalQueryBound (experiment family A) queries)
+    (rootCount : ℕ) (boundedRoots : ∀ key, (JointWitnessOracle.roots family key).length ≤ rootCount)
+    (budget : ℝ≥0∞)
+    (weighted : WorstCaseCostBound (experiment family A) ⟨JointWitnessOracle.queryError family⟩ budget) :
+    Pr{let result ← (simulateQ randomOracle (experiment family A)).run' ∅}[Win family result] ≤
+      budget + ((max 2 rootCount + 1) * queries * queries : ℕ) / (2 ^ 256 : ℝ≥0∞) := by
+  classical
+  let run := (simulateQ randomOracle (experiment family A).withQueryLog).run' ∅
+  have projection : Prod.fst <$> run = (simulateQ randomOracle (experiment family A)).run' ∅ := by
+    have eq := congrArg (fun computation => Prod.fst <$> computation) (randomOracle_fresh_log (experiment family A))
+    simpa only [Functor.map_map, Function.comp_def, handler_output, Bcs.cacheOf_nil, run] using eq
+  have split := prEvent_le_prEvent_add_prEvent_and_not run
+    (fun result => Win family result.1)
+    (fun result => Bad (MerkleTrace.references (JointWitnessOracle.roots family)) (freshen result.2 []))
+  have exception := MerkleTrace.exception_probability_le (JointWitnessOracle.roots family) rootCount boundedRoots
+    (experiment family A) queries bounded
+  rw [← randomOracle_fresh_log] at exception
+  have bound := split.trans (add_le_add (by simpa only [prEvent_map] using exception)
+    (good_experiment_le_weighted family A budget weighted))
+  rw [← projection, prEvent_map]
+  exact bound.trans_eq (add_comm _ _)
 
 end LeanVmSecurity.Compiled.RecordOracle
