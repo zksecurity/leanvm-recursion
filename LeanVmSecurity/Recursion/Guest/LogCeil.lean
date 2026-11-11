@@ -76,13 +76,11 @@ private theorem square_eval (read : K → Option E) (env : Env) (squares : E) (l
     (n : Option Nat) (value : E)
     (squareBinding : lookup env "g_squares" = some ⟨.scalar squares, none⟩)
     (logBinding : lookup env "g_log" = some ⟨.scalar (ofK (gpow log.val)), n⟩)
-    (table : ∀ eq ∈ RankTable.equations (.constant squares), eq.Holds read 1)
+    (table : ∀ eq ∈ RankTable.squares (.constant squares), eq.Holds read 1)
     (evaluated : Eval Dsl.Pinned.source read env (.index (.var "g_squares") (.var "g_log")) (.scalar value)) :
     value = ofK (gpow (2 ^ log.val)) := by
   have member : (⟨.load (.constant squares) (gpow log.val), .constant (ofK (gpow (2 ^ log.val)))⟩ : Equation)
-      ∈ RankTable.equations (.constant squares) := by
-    apply List.mem_append_left
-    apply List.mem_append_left
+      ∈ RankTable.squares (.constant squares) := by
     exact List.mem_map.mpr ⟨log.val, List.mem_range.mpr log.isLt, rfl⟩
   obtain ⟨expected, accessed, literal⟩ := table _ member
   have expectedSame := Option.some.inj literal
@@ -114,7 +112,7 @@ private theorem quotient_eval (read : K → Option E) (env : Env) (squares : E) 
     (original : lookup env "g_N" = some ⟨.scalar (ofK (gpow T)), none⟩)
     (squareBinding : lookup env "g_squares" = some ⟨.scalar squares, none⟩)
     (logBinding : lookup env "g_log" = some ⟨.scalar (ofK (gpow log.val)), n⟩)
-    (table : ∀ eq ∈ RankTable.equations (.constant squares), eq.Holds read 1)
+    (table : ∀ eq ∈ RankTable.squares (.constant squares), eq.Holds read 1)
     (evaluated : Eval Dsl.Pinned.source read env
       (.fieldDiv (.index (.var "g_squares") (.var "g_log")) (.var "g_N")) value) :
     value = .scalar (ofK (gpow (2 ^ log.val)) / ofK (gpow T)) := by
@@ -131,7 +129,7 @@ private theorem upper_call (read : K → Option E) (env : Env) (squares : E) (T 
     (original : lookup env "g_N" = some ⟨.scalar (ofK (gpow T)), none⟩)
     (squareBinding : lookup env "g_squares" = some ⟨.scalar squares, none⟩)
     (logBinding : lookup env "g_log" = some ⟨.scalar (ofK (gpow log.val)), n⟩)
-    (table : ∀ eq ∈ RankTable.equations (.constant squares), eq.Holds read 1)
+    (table : ∀ eq ∈ RankTable.squares (.constant squares), eq.Holds read 1)
     (shares : SmallPower.Shares read squares)
     (checked : Dsl.Statement Dsl.Pinned.source read env (.call 768 "assert_small_g_power"
       [.fieldDiv (.index (.var "g_squares") (.var "g_log")) (.var "g_N"), .var "g_squares"]) (.next env)) :
@@ -172,7 +170,7 @@ theorem body_upper (read : K → Option E) (env : Env) (squares : E) (T floor nb
     (totalBound : T < 99 * 2 ^ 34)
     (original : lookup env "g_N" = some ⟨.scalar (ofK (gpow T)), none⟩)
     (squareBinding : lookup env "g_squares" = some ⟨.scalar squares, none⟩)
-    (table : ∀ eq ∈ RankTable.equations (.constant squares), eq.Holds read 1)
+    (table : ∀ eq ∈ RankTable.squares (.constant squares), eq.Holds read 1)
     (shares : SmallPower.Shares read squares)
     (checked : Block Dsl.Pinned.source read env (body floor nbits) (.returned result)) :
     ∃ log < 34, result = [.scalar (ofK (gpow log))] ∧ T ≤ 2 ^ log := by
@@ -240,7 +238,7 @@ theorem invoke_upper (read : K → Option E) (caller : Env) (xExpr squaresExpr :
     (totalBound : T < 99 * 2 ^ 34)
     (xValue : ∀ value, Eval Dsl.Pinned.source read caller xExpr value → value = .scalar (ofK (gpow T)))
     (squaresValue : ∀ value, Eval Dsl.Pinned.source read caller squaresExpr value → value = .scalar squares)
-    (table : ∀ eq ∈ RankTable.equations (.constant squares), eq.Holds read 1)
+    (table : ∀ eq ∈ RankTable.squares (.constant squares), eq.Holds read 1)
     (shares : SmallPower.Shares read squares)
     (checked : Invoke Dsl.Pinned.source read caller "log2_ceil_in_the_exponent"
       [xExpr, squaresExpr, .lit floor, .lit nbits] result) :
