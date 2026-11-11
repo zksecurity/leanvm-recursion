@@ -5,6 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import LeanVmSecurity.Recursion.Guest.MetaPrefix
+public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.GlobalInitialization
 
 /-! Actual pinned execution initializes both complete child residual dispatch tables. -/
 
@@ -89,6 +90,73 @@ theorem mono_of_valid (input : PublicInput) (trace : Trace Pinned.program)
     ⟨.local (gpow (2112 + k.val)), .constant (ofK (gpow (monoTarget k)))⟩ (by rw [mono_record]; rfl)
   have same := stored.trans literal.symm
   change trace.image.read (1 * gpow _) = some _ at same
+  simpa only [one_mul] using same
+
+/-- Every original initializer record belongs to the global initialization equation scan. -/
+theorem initial_member (index : Nat) (before : index < 16555)
+    (bound : index < MetaPrefix.raw.size) :
+    MetaPrefix.raw[index].instruction ∈ GlobalInitialization.initialCode MetaPrefix.raw := by
+  have allowed : ∀ record ∈ MetaPrefix.raw.toList.take 16555,
+      (record.instruction.opcode != .jump) = true := by
+    intro record member
+    obtain ⟨j, inside, same⟩ := List.mem_iff_getElem.mp member
+    have short : j < 16555 := by
+      simp only [List.length_take, Array.length_toList, MetaPrefix.raw_size] at inside
+      omega
+    have rawBound : j < MetaPrefix.raw.size := by rw [MetaPrefix.raw_size]; omega
+    have original : MetaPrefix.raw[j] = record := by
+      simpa only [List.getElem_take, Array.getElem_toList] using same
+    have extractBound : j < (MetaPrefix.raw.extract 0 16555).size := by
+      simp only [Array.size_extract, MetaPrefix.raw_size]; omega
+    have checked := Array.all_eq_true.mp MetaPrefix.raw_initializer j extractBound
+    have nonjump : MetaPrefix.raw[j].isJump = false := by
+      simpa only [Array.getElem_extract, Nat.zero_add, Bool.not_eq_true'] using checked
+    rw [← original]
+    exact bne_iff_ne.mpr (MetaPrefix.nonjump _ nonjump)
+  have selected : MetaPrefix.raw[index] ∈ MetaPrefix.raw.toList.take 16555 := by
+    apply List.mem_of_getElem? (i := index)
+    rw [List.getElem?_take_of_lt before, Array.getElem?_toList, Array.getElem?_eq_getElem bound]
+  apply List.mem_map.mpr
+  refine ⟨MetaPrefix.raw[index], ?_, rfl⟩
+  have split := List.take_append_drop 16555 MetaPrefix.raw.toList
+  rw [← split, List.takeWhile_append_of_pos allowed]
+  exact List.mem_append_left _ selected
+
+/-- Every exact table-store equation is among the established global initialization facts. -/
+theorem table_equation_of_facts (read : K → Option E)
+    (facts : GlobalInitialization.Facts MetaPrefix.raw read) (i : Fin 34) (equation : Equation)
+    (selected : instructionEquation Pinned.childTableRaw[i.val].instruction = some equation) :
+    equation.Holds read 1 := by
+  have rawBound : 1640 + i.val < MetaPrefix.raw.size := by rw [MetaPrefix.raw_size]; have := i.isLt; omega
+  have codeBound : 1640 + i.val < 2 ^ 19 := by have := i.isLt; omega
+  have actual : MetaPrefix.raw[1640 + i.val].instruction = Pinned.childTableRaw[i.val].instruction :=
+    (MetaPrefix.code_raw _ rawBound codeBound).symm.trans (table_instruction i)
+  apply facts
+  apply List.mem_filterMap.mpr
+  refine ⟨_, ?_, selected⟩
+  rw [← actual]
+  exact initial_member _ (by have := i.isLt; omega) rawBound
+
+/-- Established initialization facts fix every any residual table cell to its actual helper entry. -/
+theorem any_of_facts (read : K → Option E)
+    (facts : GlobalInitialization.Facts MetaPrefix.raw read) (k : Fin 17) :
+    read (gpow (2095 + k.val)) = some (ofK (gpow (anyTarget k))) := by
+  have bound : k.val < 34 := by have := k.isLt; omega
+  obtain ⟨value, stored, literal⟩ := table_equation_of_facts read facts ⟨k.val, bound⟩
+    ⟨.local (gpow (2095 + k.val)), .constant (ofK (gpow (anyTarget k)))⟩ (by rw [any_record]; rfl)
+  have same := stored.trans literal.symm
+  change read (1 * gpow _) = some _ at same
+  simpa only [one_mul] using same
+
+/-- Established initialization facts fix every mono residual table cell to its actual helper entry. -/
+theorem mono_of_facts (read : K → Option E)
+    (facts : GlobalInitialization.Facts MetaPrefix.raw read) (k : Fin 17) :
+    read (gpow (2112 + k.val)) = some (ofK (gpow (monoTarget k))) := by
+  have bound : 17 + k.val < 34 := by have := k.isLt; omega
+  obtain ⟨value, stored, literal⟩ := table_equation_of_facts read facts ⟨17 + k.val, bound⟩
+    ⟨.local (gpow (2112 + k.val)), .constant (ofK (gpow (monoTarget k)))⟩ (by rw [mono_record]; rfl)
+  have same := stored.trans literal.symm
+  change read (1 * gpow _) = some _ at same
   simpa only [one_mul] using same
 
 end LeanVmSecurity.Recursion.GuestReader.ChildTables

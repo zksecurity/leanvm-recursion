@@ -236,6 +236,27 @@ theorem residual_call {κ : Nat} (image : MemImage κ) (steps : Nat) (fp : K) (k
     (beforeSentinel Pinned.program 58701 fp (by decide)) branchFetch oneAt one_ne_zero destination pointer suffix
   exact ⟨rest, callee, chain, region, regionRead, chainRead, firstChain, stored, reached⟩
 
+/-- A positive residual run certifies the original region from its exact initialized table cell. -/
+theorem rest_region_of_table {κ : Nat} (image : MemImage κ) (small : κ < 64) (steps : Nat) (fp : K)
+    (k : Fin 17) (positive : 0 < k.val)
+    (empty : image.read (fp * gpow 6) = some 1)
+    (emptyGroups : image.read (fp * gpow 7) = some 1)
+    (count : image.read (fp * gpow 8) = some (ofK (gpow k.val)))
+    (table : image.read (gpow (2112 + k.val)) = some (ofK (gpow (ChildTables.monoTarget k))))
+    (execution : run Pinned.program image steps ⟨gpow 58633, fp⟩ = some (Regs.final Pinned.program)) :
+    ∃ region, image.read (fp * gpow 3) = some region ∧ region ^ (2 ^ 64 - 1) = 1 := by
+  obtain ⟨remaining, callee, chain, region, regionRead, chainRead, calleeChain, stored, reached⟩ :=
+    residual_call image steps fp k empty emptyGroups count table execution
+  obtain ⟨actual, accessed, group⟩ := first_group image small k positive remaining callee reached
+  have original : (Term.load (.local (gpow 2)) (gpow 13)).eval image.read callee = some region := by
+    change (image.read (callee * gpow 2) >>= _) = some region
+    change (image.read (fp * gpow 20) >>= _) = some region at stored
+    rw [calleeChain]
+    rw [show image.read (fp * gpow 20) = some chain from chainRead] at stored
+    exact stored
+  have same : actual = region := Option.some.inj (accessed.symm.trans original)
+  exact ⟨region, regionRead, same ▸ group⟩
+
 /-- A positive residual count certifies the original region using the actual initialized target table. -/
 theorem rest_region (input : PublicInput) (trace : Trace Pinned.program)
     (valid : ValidExecution Pinned.program input trace) (steps : Nat) (fp : K)
@@ -245,30 +266,21 @@ theorem rest_region (input : PublicInput) (trace : Trace Pinned.program)
     (count : trace.image.read (fp * gpow 8) = some (ofK (gpow k.val)))
     (execution : run Pinned.program trace.image steps ⟨gpow 58633, fp⟩ = some (Regs.final Pinned.program)) :
     ∃ region, trace.image.read (fp * gpow 3) = some region ∧ region ^ (2 ^ 64 - 1) = 1 := by
-  obtain ⟨remaining, callee, chain, region, regionRead, chainRead, calleeChain, stored, reached⟩ :=
-    residual_call trace.image steps fp k empty emptyGroups count (ChildTables.mono_of_valid input trace valid k) execution
-  have small : trace.κ < 64 := lt_of_le_of_lt valid.1.2.1 (by decide)
-  obtain ⟨actual, accessed, group⟩ := first_group trace.image small k positive remaining callee reached
-  have original : (Term.load (.local (gpow 2)) (gpow 13)).eval trace.image.read callee = some region := by
-    change (trace.image.read (callee * gpow 2) >>= _) = some region
-    change (trace.image.read (fp * gpow 20) >>= _) = some region at stored
-    rw [calleeChain]
-    rw [show trace.image.read (fp * gpow 20) = some chain from chainRead] at stored
-    exact stored
-  have same : actual = region := Option.some.inj (accessed.symm.trans original)
-  exact ⟨region, regionRead, same ▸ group⟩
+  exact rest_region_of_table trace.image (lt_of_le_of_lt valid.1.2.1 (by decide)) steps fp k positive
+    empty emptyGroups count (ChildTables.mono_of_valid input trace valid k) execution
 
-/-- Every nonempty mono child-list run certifies its original coverage region from actual execution. -/
-theorem region (input : PublicInput) (trace : Trace Pinned.program)
-    (valid : ValidExecution Pinned.program input trace) (steps : Nat) (fp : K) (bigs groups rest : E)
-    (bigsRead : trace.image.read (fp * gpow 6) = some bigs)
-    (groupsRead : trace.image.read (fp * gpow 7) = some groups)
-    (restRead : trace.image.read (fp * gpow 8) = some rest)
+/-- Every nonempty mono run certifies its original region from memory bounds and the initialized residual table. -/
+theorem region_of_tables {κ : Nat} (image : MemImage κ) (memoryBound : κ ≤ maxLogMem)
+    (tables : ∀ k : Fin 17, image.read (gpow (2112 + k.val)) = some (ofK (gpow (ChildTables.monoTarget k))))
+    (steps : Nat) (fp : K) (bigs groups rest : E)
+    (bigsRead : image.read (fp * gpow 6) = some bigs)
+    (groupsRead : image.read (fp * gpow 7) = some groups)
+    (restRead : image.read (fp * gpow 8) = some rest)
     (nonempty : bigs ≠ 1 ∨ groups ≠ 1 ∨ rest ≠ 1)
     (bounded : ∃ r < 17, rest = ofK (gpow r))
-    (execution : run Pinned.program trace.image steps ⟨gpow 58633, fp⟩ = some (Regs.final Pinned.program)) :
-    ∃ region, trace.image.read (fp * gpow 3) = some region ∧ region ^ (2 ^ 64 - 1) = 1 := by
-  have small : trace.κ < 64 := lt_of_le_of_lt valid.1.2.1 (by decide)
+    (execution : run Pinned.program image steps ⟨gpow 58633, fp⟩ = some (Regs.final Pinned.program)) :
+    ∃ region, image.read (fp * gpow 3) = some region ∧ region ^ (2 ^ 64 - 1) = 1 := by
+  have small : κ < 64 := lt_of_le_of_lt memoryBound (by decide)
   by_cases bigsEmpty : bigs = 1
   · subst bigs
     by_cases groupsEmpty : groups = 1
@@ -280,9 +292,22 @@ theorem region (input : PublicInput) (trace : Trace Pinned.program)
         have zero : r = 0 := by omega
         rw [zero] at equal
         exact restNonempty (equal.trans (by decide +kernel))
-      exact rest_region input trace valid steps fp ⟨r, bound⟩ positive bigsRead groupsRead
-        (restRead.trans (congrArg some equal)) execution
-    · exact MonoCall.groups_region trace.image small steps fp groups bigsRead groupsRead groupsEmpty execution
-  · exact MonoCall.bigs_region trace.image small steps fp bigs bigsRead bigsEmpty execution
+      exact rest_region_of_table image small steps fp ⟨r, bound⟩ positive bigsRead groupsRead
+        (restRead.trans (congrArg some equal)) (tables ⟨r, bound⟩) execution
+    · exact MonoCall.groups_region image small steps fp groups bigsRead groupsRead groupsEmpty execution
+  · exact MonoCall.bigs_region image small steps fp bigs bigsRead bigsEmpty execution
+
+/-- Every nonempty mono child-list run certifies its original coverage region from actual execution. -/
+theorem region (input : PublicInput) (trace : Trace Pinned.program)
+    (valid : ValidExecution Pinned.program input trace) (steps : Nat) (fp : K) (bigs groups rest : E)
+    (bigsRead : trace.image.read (fp * gpow 6) = some bigs)
+    (groupsRead : trace.image.read (fp * gpow 7) = some groups)
+    (restRead : trace.image.read (fp * gpow 8) = some rest)
+    (nonempty : bigs ≠ 1 ∨ groups ≠ 1 ∨ rest ≠ 1)
+    (bounded : ∃ r < 17, rest = ofK (gpow r))
+    (execution : run Pinned.program trace.image steps ⟨gpow 58633, fp⟩ = some (Regs.final Pinned.program)) :
+    ∃ region, trace.image.read (fp * gpow 3) = some region ∧ region ^ (2 ^ 64 - 1) = 1 := by
+  exact region_of_tables trace.image valid.1.2.1 (ChildTables.mono_of_valid input trace valid)
+    steps fp bigs groups rest bigsRead groupsRead restRead nonempty bounded execution
 
 end LeanVmSecurity.Recursion.GuestReader.MonoResidual
