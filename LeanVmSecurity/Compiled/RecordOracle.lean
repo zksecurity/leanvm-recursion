@@ -459,4 +459,137 @@ theorem unexplained_false (A : OracleComp (JointWitnessOracle.Spec family) (List
 
 end Unexplained
 
+omit [DecidableEq (JointWitnessOracle.Key family)] in
+/-- Node targets read the hash only through the empty-leaf digest. -/
+theorem target_congr (hash other : ByteArray → Commit.Digest)
+    (empty : hash (Commit.leafBytes []) = other (Commit.leafBytes []))
+    (entries : List (Commit.Digest × ByteArray)) (proof : Indexed.Proof family) (slot : ℕ)
+    (v : MixedMerkleTree.Knowledge.Position) :
+    (Indexed.nodeAdversary hash family (fun _ : PUnit => proof) (Indexed.dictionaryExtractor entries) slot v
+      PUnit.unit).1 =
+    (Indexed.nodeAdversary other family (fun _ : PUnit => proof) (Indexed.dictionaryExtractor entries) slot v
+      PUnit.unit).1 := by
+  rw [Indexed.nodeAdversary, Indexed.nodeAdversary]
+  cases v.parent 0 (fun _ => false) with
+  | none =>
+      dsimp only
+      rw [show Commit.leafWith hash [] = Commit.leafWith other [] from empty]
+      rfl
+  | some pair =>
+      obtain ⟨parent, right⟩ := pair
+      dsimp only
+      have parentEq := prediction_congr family hash other empty entries proof slot parent
+      unfold prediction at parentEq
+      rw [parentEq, show Commit.leafWith hash [] = Commit.leafWith other [] from empty]
+
+section Congruence
+variable (table : (query : ByteArray ⊕ JointWitnessOracle.Key family) → (JointWitnessOracle.Spec family).Range query)
+
+/-- Every hash read of the listed records belongs to the game reads' log. -/
+theorem hashReads_mem (entries : List (Commit.Digest × ByteArray)) (proofs : List (Indexed.Proof family)) :
+    ∀ entry ∈ tableQueryLog (hashReads family entries (table (.inl (Commit.leafBytes []))) proofs) table,
+      entry ∈ tableQueryLog (recordsReads family entries proofs) table := by
+  intro entry member
+  rw [recordsReads_log]
+  exact List.mem_append_right _ (List.mem_cons_of_mem _ member)
+
+/-- The empty-leaf read belongs to the game reads' log. -/
+theorem empty_mem (entries : List (Commit.Digest × ByteArray)) (proofs : List (Indexed.Proof family)) :
+    (⟨.inl (Commit.leafBytes []), table (.inl (Commit.leafBytes []))⟩ :
+      (query : ByteArray ⊕ JointWitnessOracle.Key family) × (JointWitnessOracle.Spec family).Range query) ∈
+      tableQueryLog (recordsReads family entries proofs) table := by
+  rw [recordsReads_log]
+  exact List.mem_append_right _ List.mem_cons_self
+
+/-- An unexplained opening at the logged answers is an unexplained opening at the oracle's answers. -/
+theorem unexplained_table (entries : List (Commit.Digest × ByteArray)) (proofs : List (Indexed.Proof family))
+    (proof : Indexed.Proof family) (member : proof ∈ proofs)
+    (unexplained : Indexed.Unexplained (logHash family (tableQueryLog (recordsReads family entries proofs) table))
+      family entries proof) :
+    Indexed.Unexplained (fun input => table (.inl input)) family entries proof := by
+  classical
+  let hash := logHash family (tableQueryLog (recordsReads family entries proofs) table)
+  let tableHash := fun input => table (.inl input)
+  have agree : ∀ part : QueryLog (JointWitnessOracle.Spec family),
+      (∀ entry ∈ part, entry ∈ tableQueryLog (hashReads family entries (table (.inl (Commit.leafBytes []))) proofs) table) →
+      OracleReads.HashAgrees hash part := fun part contained =>
+    logHash_agrees family (recordsReads family entries proofs) table part
+      (fun entry entryMember => hashReads_mem family table entries proofs entry (contained entry entryMember))
+  have emptyAgree : hash (Commit.leafBytes []) = tableHash (Commit.leafBytes []) :=
+    logHash_eq family (recordsReads family entries proofs) table _ (empty_mem family table entries proofs)
+  obtain ⟨⟨slot, v⟩, positionMember, q, qMember, answerEq, different⟩ := unexplained
+  obtain ⟨treeMember, valid⟩ := position_tree family proof slot v positionMember
+  set tree := Indexed.treeAt family (fun _ : PUnit => proof) slot PUnit.unit with treeDef
+  have treeReads := treesQ_log family table (recordTrees family proof) tree treeMember
+  have hashedTrees := (hashReads_log family table entries (table (.inl (Commit.leafBytes []))) proofs proof member).1
+  have expandAgree := agree _ (fun entry entryMember => hashedTrees entry (treeReads.1 entry entryMember))
+  have expandHash := OracleReads.expandQ_eq hash table tree.height tree.rowWords tree.leafWords
+    tree.opening.queries tree.opening.batch expandAgree
+  have expandTable := OracleReads.expandQ_eq tableHash table tree.height tree.rowWords tree.leafWords
+    tree.opening.queries tree.opening.batch (table_agrees family table _)
+  have revealed := qMember
+  rw [Indexed.nodeAdversary] at revealed
+  simp only [MixedMerkleTree.Knowledge.revealedOps, List.mem_flatMap, List.mem_filter,
+    decide_eq_true_eq] at revealed
+  obtain ⟨o, ⟨openingMember, verified⟩, opMember⟩ := revealed
+  rw [← treeDef] at opMember verified
+  change o ∈ (Commit.mixedAdversary hash tree.height tree.rowWords tree.leafWords
+    (fun _ => (tree.root, tree.opening.queries, tree.opening.batch)) PUnit.unit).2 at openingMember
+  simp only [Commit.mixedAdversary] at openingMember
+  rw [expandHash] at openingMember
+  cases expanded : evalWithAnswerFn (QueryImpl.ofFn table) (OracleReads.expandQ tree.height tree.rowWords
+      tree.leafWords tree.opening.queries tree.opening.batch) with
+  | none => rw [expanded] at openingMember; cases openingMember
+  | some result =>
+    obtain ⟨digest, paths⟩ := result
+    rw [expanded] at openingMember
+    obtain ⟨path, pathMember, rfl⟩ := List.mem_map.mp openingMember
+    have pathAgree := agree _ (fun entry entryMember => hashedTrees entry
+      (treeReads.2 digest paths expanded path pathMember entry entryMember))
+    have length : path.siblings.length = tree.height := by
+      simpa only [Commit.Path.toMixed, Nat.sub_zero] using verified.2.2.2.1
+    have digestEq : path.digest hash = path.digest tableHash :=
+      (OracleReads.pathQ_eq hash table path pathAgree).trans
+        (OracleReads.pathQ_eq tableHash table path (table_agrees family table _)).symm
+    have verifiedTable : path.toMixed.Verifies (Commit.leafWith tableHash) (Commit.pairWith tableHash)
+        tree.height 0 (fun _ => false) [tree.root] := by
+      obtain ⟨v1, v2, v3, v4, v5, v6⟩ := verified
+      exact ⟨v1, v2, v3, v4, v5, v6.trans (congrArg some digestEq)⟩
+    have onPath : path.toMixed.index >>> (tree.height - v.depth) = v.index := by
+      by_contra off
+      simp only [MixedMerkleTree.Knowledge.Opening.ops, off, ↓reduceIte, List.not_mem_nil] at opMember
+    rw [path.toMixed.ops_eq_singleton _ _ [] _ 0 (fun _ => false) _ verified v valid onPath,
+      List.mem_singleton] at opMember
+    have opEq : q = path.toMixed.opAt (Commit.leafWith tableHash) (Commit.pairWith tableHash) [] tree.height 0 v :=
+      opMember.trans (OracleReads.pathQ_opAt hash table path pathAgree tree.height length v valid)
+    have leafValid : (MixedMerkleTree.Knowledge.Position.mk tree.height path.index .leaf).Valid tree.height 0
+        (fun _ => false) := ⟨Nat.zero_le _, le_rfl, verified.2.2.1, rfl⟩
+    have opLogged := OracleReads.pathQ_ops table path tree.height length v valid onPath
+    have answerAgree : hash (Commit.operationBytes q) = tableHash (Commit.operationBytes q) := by
+      rw [opEq]
+      exact pathAgree _ _ opLogged
+    refine ⟨⟨slot, v⟩, positionMember, q, ?_, ?_, ?_⟩
+    · rw [Indexed.nodeAdversary]
+      simp only [MixedMerkleTree.Knowledge.revealedOps, List.mem_flatMap, List.mem_filter, decide_eq_true_eq]
+      refine ⟨path.toMixed, ⟨?_, verifiedTable⟩, ?_⟩
+      · change path.toMixed ∈ (Commit.mixedAdversary tableHash tree.height tree.rowWords tree.leafWords
+          (fun _ => (tree.root, tree.opening.queries, tree.opening.batch)) PUnit.unit).2
+        simp only [Commit.mixedAdversary]
+        rw [expandTable, expanded]
+        exact List.mem_map.mpr ⟨path, pathMember, rfl⟩
+      · rw [path.toMixed.ops_eq_singleton _ _ [] _ 0 (fun _ => false) _ verifiedTable v valid onPath,
+          List.mem_singleton]
+        exact opEq
+    · rw [← target_congr family hash tableHash emptyAgree entries proof slot v]
+      refine Eq.trans ?_ answerEq
+      unfold Commit.answerWith
+      rw [Commit.answer_eq_hash_operationBytes, Commit.answer_eq_hash_operationBytes]
+      exact answerAgree.symm
+    · have predictionEq := prediction_congr family hash tableHash emptyAgree entries proof slot v
+      unfold prediction at predictionEq
+      rw [← predictionEq]
+      exact different
+
+end Congruence
+
 end LeanVmSecurity.Compiled.RecordOracle
