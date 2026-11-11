@@ -128,6 +128,7 @@ public import LeanVmSecurity.Compiled.IndexedWitness
 public import LeanVmSecurity.Compiled.RecordGames
 public import LeanVmSecurity.Compiled.DictionaryTrace
 public import LeanVmSecurity.Compiled.OracleReads
+public import LeanVmSecurity.Compiled.RootGuard
 
 public import LeanVmSecurity.Compiled.PreparedWitnessCheck
 public import LeanVmSecurity.Compiled.IndexedRandomOracle
