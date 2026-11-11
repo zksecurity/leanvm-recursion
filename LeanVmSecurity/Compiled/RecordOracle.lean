@@ -763,4 +763,87 @@ theorem incompleteQuery_table (entries : List (Commit.Digest × ByteArray)) (pro
 
 end Congruence
 
+omit [DecidableEq (JointWitnessOracle.Key family)] in
+/-- Every leaf-path position of a root-only tree is one of its positions. -/
+theorem leafPath_rootPositions (height index : ℕ) (inRange : index < 2 ^ height)
+    (u : MixedMerkleTree.Knowledge.Position)
+    (member : u ∈ MixedMerkleTree.Knowledge.extractionPathPositions 0 (fun _ => false) ⟨height, index, .leaf⟩) :
+    u ∈ Indexed.rootPositions height := by
+  have leafValid : (MixedMerkleTree.Knowledge.Position.mk height index .leaf).Valid height 0 (fun _ => false) :=
+    ⟨Nat.zero_le _, le_rfl, inRange, rfl⟩
+  obtain ⟨uValid, -⟩ := (MixedMerkleTree.Knowledge.Opening.mk index ([] : List K) (fun _ => none)
+    ([] : List Commit.Digest)).extractionPath_valid height 0 (fun _ => false) _ leafValid
+    (by simp only [Nat.sub_self, Nat.shiftRight_zero]) u member
+  exact (Indexed.mem_rootPositions _ u).mpr ((MixedMerkleTree.Knowledge.mem_positions _ 0 (fun _ => false) u).mpr uValid)
+
+omit [DecidableEq (JointWitnessOracle.Key family)] in
+/-- Every hash input the root checker reads in a selected prefix's authentication is the empty leaf or an
+operation at a position of one of the path's commitments. -/
+theorem _root_.LeanVmSecurity.Compiled.Presentation.selected_authenticationInputs (hash : ByteArray → Commit.Digest)
+    {original : Protocol} (presentation : Presentation original)
+    (path : (compile Commit.Digest presentation.coin).tree.ExecutionPath) (openings : Openings)
+    (messages : ExtractedMessages presentation.coin path)
+    (ops : ℕ → MixedMerkleTree.Knowledge.Position → MixedMerkleTree.Knowledge.Op (List K) Commit.Digest)
+    (slot rank : ℕ)
+    (selected : (pre : Prefix PUnit (compiledCoin Commit.Digest presentation.coin)) × PrefixMessages presentation.coin pre)
+    (found : selectedPrefix presentation.coin path messages rank = some selected) :
+    ∀ input ∈ presentation.authenticationInputs selected.1 (presentation.prefixAuthentication hash selected.1 ops slot),
+      input = Commit.leafBytes [] ∨ ∃ j tree, (presentation.trees path openings slot)[j]? = some tree ∧
+        ∃ u ∈ Indexed.rootPositions tree.height, input = Commit.operationBytes (ops (slot + j) u) := by
+  induction presentation generalizing slot rank with
+  | refine wire projection ih => exact ih path messages slot rank selected found
+  | done => cases found
+  | sender encode next ih =>
+      change (selectedPrefix (next path.1).coin path.2 messages rank).map
+          (fun x => ⟨⟨path.1, x.1⟩, x.2⟩) = some selected at found
+      obtain ⟨⟨pre, words⟩, inner, rfl⟩ := Option.map_eq_some_iff.mp found
+      exact ih path.1 path.2 messages slot rank ⟨pre, words⟩ inner
+  | reveal encode next ih =>
+      change (selectedPrefix next.coin path.2 messages rank).map
+        (fun x => ⟨⟨path.1, x.1⟩, x.2⟩) = some selected at found
+      obtain ⟨⟨pre, words⟩, inner, rfl⟩ := Option.map_eq_some_iff.mp found
+      exact ih path.2 messages slot rank ⟨pre, words⟩ inner
+  | merkle layout next ih =>
+      change (selectedPrefix next.coin path.2 (fun i => messages (.inr i)) rank).map
+        (fun x => ⟨⟨path.1, x.1⟩, messages (.inl ()), x.2⟩) = some selected at found
+      obtain ⟨⟨pre, words⟩, inner, rfl⟩ := Option.map_eq_some_iff.mp found
+      intro input member
+      change input ∈ OracleAuthentication.rootInputs layout.height
+          (Commit.rootAuthentication hash layout.height path.1 (ops slot)) ++
+        next.authenticationInputs pre (next.prefixAuthentication hash pre ops (slot + 1)) at member
+      rcases List.mem_append.mp member with member | member
+      · simp only [OracleAuthentication.rootInputs, List.mem_cons, List.mem_flatMap] at member
+        rcases member with equal | ⟨index, -, indexMember⟩
+        · exact Or.inl equal
+        · split at indexMember
+          · cases indexMember
+          · obtain ⟨u, uMember, rfl⟩ := List.mem_map.mp indexMember
+            exact Or.inr ⟨0, _, rfl, u, leafPath_rootPositions layout.height index.val index.isLt u uMember, rfl⟩
+      · rcases ih path.2 (fun i => messages (.inr i)) (slot + 1) rank ⟨pre, words⟩ inner input member with
+          equal | ⟨j, tree, treeAt, u, uMember, equal⟩
+        · exact Or.inl equal
+        · exact Or.inr ⟨j + 1, tree, treeAt, u, uMember, by rw [equal, Nat.add_assoc, Nat.add_comm 1 j]⟩
+  | announce encode valid next ih =>
+      change (selectedPrefix (next path.1).coin path.2 messages rank).map
+          (fun x => ⟨⟨path.1, x.1⟩, x.2⟩) = some selected at found
+      obtain ⟨⟨pre, words⟩, inner, rfl⟩ := Option.map_eq_some_iff.mp found
+      exact ih path.1 path.2 messages slot rank ⟨pre, words⟩ inner
+  | grind bits next ih =>
+      change (selectedPrefix next.coin path.2 messages rank).map
+        (fun x => ⟨⟨path.1, x.1⟩, x.2⟩) = some selected at found
+      obtain ⟨⟨pre, words⟩, inner, rfl⟩ := Option.map_eq_some_iff.mp found
+      exact ih path.2 messages slot rank ⟨pre, words⟩ inner
+  | challenge move shape draw next ih =>
+      cases rank with
+      | zero =>
+          change some ⟨Sum.inl PUnit.unit, PUnit.unit⟩ = some selected at found
+          cases Option.some.inj found
+          intro input member
+          cases member
+      | succ rank =>
+          change (selectedPrefix next.coin path.2 messages rank).map
+            (fun x => ⟨Sum.inr ⟨PUnit.unit, x.1⟩, path.1, x.2⟩) = some selected at found
+          obtain ⟨⟨pre, words⟩, inner, rfl⟩ := Option.map_eq_some_iff.mp found
+          exact ih path.2 messages slot rank ⟨pre, words⟩ inner
+
 end LeanVmSecurity.Compiled.RecordOracle
