@@ -4,12 +4,12 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 
-public import LeanVmSecurity.Recursion.Soundness
+public import LeanVmSecurity.Recursion.Extraction
 public import LeanVmSecurity.Compiled.TargetTraversal
 public import LeanVmSecurity.Compiled.ReindexedExtraction
 
 /-! Target-only extraction: the layout-indexed extractor on an explicit prediction dictionary,
-its tree over the actual extracted nodes, and soundness of that tree on one tree game. -/
+and its equality with general adversary-dependent recursive extraction. -/
 
 set_option autoImplicit false
 set_option smartUnfolding false
@@ -199,6 +199,35 @@ def targetTree (setup : Setup) (guest : GuestInterface setup)
     .node witness (((argument setup guest).children witness).map fun child =>
       (child.1, targetTree setup guest predict depth child))
 
+set_option maxHeartbeats 100000 in
+/-- Dictionary traversal is the general extractor instantiated with target-only node maps. -/
+theorem extraction_tree_target (setup : Setup) (guest : GuestInterface setup)
+    (predict : Commit.Digest → Commit.Op) (depth : Nat) {Coins : Type}
+    (A : Coins → NodeStatement setup × Proof setup) (c : Coins) :
+    Extraction.tree setup guest (targetExtractors predict) depth A c =
+      targetTree setup guest predict depth (A c) := by
+  induction depth generalizing Coins with
+  | zero =>
+    simp only [Extraction.tree.eq_1, targetTree.eq_1]
+    rw [targetFamily_frozen, targetFamily_eq]
+    rfl
+  | succ depth ih =>
+    rw [Extraction.tree.eq_2, targetTree.eq_2]
+    have witness : extractWitness setup A (targetExtractors predict) c =
+        targetFamily setup predict (fun _ : PUnit => A c) PUnit.unit := by
+      rw [targetFamily_frozen, targetFamily_eq]
+      rfl
+    rw [← witness]
+    apply congrArg (fun subtrees =>
+      (.node (extractWitness setup A (targetExtractors predict) c) subtrees :
+        Generic.WitnessTree (NodeStatement setup) (Witness setup)))
+    change List.ofFn _ = (Extraction.children setup guest (targetExtractors predict) A c).map _
+    rw [← List.ofFn_getElem_eq_map]
+    apply congrArg List.ofFn
+    funext i
+    rw [ih]
+    rfl
+
 /-- Sharing current-node extraction preserves the generic same-coins tree at every depth. -/
 theorem targetTree_eq (setup : Setup) (guest : GuestInterface setup)
     (predict : Commit.Digest → Op (List K) Commit.Digest)
@@ -222,86 +251,5 @@ theorem targetTree_eq (setup : Setup) (guest : GuestInterface setup)
     rw [← Interaction.Oracle.Security.Recursion.childAdversary_of_mem_zipIdx
       (targetFamily setup predict) fallback A c entry member]
     exact ih _
-
-/-- Retain game data at every actual extracted node, without default roots or absent children. -/
-def targetNodes (setup : Setup) (guest : GuestInterface setup)
-    (predict : Commit.Digest → Op (List K) Commit.Digest) :
-    Nat → NodeStatement setup × Proof setup → List (TreeNode setup)
-  | 0, current => [nodeData setup guest (fun _ : PUnit => current) (targetExtractors predict) PUnit.unit]
-  | depth + 1, current =>
-    let witness := targetFamily setup predict (fun _ : PUnit => current) PUnit.unit
-    nodeData setup guest (fun _ : PUnit => current) (targetExtractors predict) PUnit.unit ::
-      ((argument setup guest).children witness).flatMap (targetNodes setup guest predict depth)
-
-/-- Every actual extracted step is sound unless one of its recorded games is won. -/
-theorem targetTree_sound (setup : Setup) (guest : GuestInterface setup)
-    (correct : GuestCorrect guest) (predict : Commit.Digest → Op (List K) Commit.Digest)
-    (depth : Nat) (current : NodeStatement setup × Proof setup)
-    (accepted : (argument setup guest).verify current.1 current.2)
-    (fresh : current.1.emitted.True) (carried : current.1.public.carried.True)
-    (good : ∀ node ∈ targetNodes setup guest predict depth current, ¬ node.Bad setup) :
-    Generic.Deep (fullArgument setup guest) depth current.1
-      (targetTree setup guest predict depth current) := by
-  let A := fun _ : PUnit => current
-  let witness := targetFamily setup predict A PUnit.unit
-  have rootGood := good _ (by cases depth <;> exact List.mem_cons_self)
-  have extracted : witness = extractWitness setup A (targetExtractors predict) PUnit.unit := by
-    simp only [witness, targetFamily_eq, extractorFamily]
-  have known : (argument setup guest).Relation current.1 witness := by
-    by_contra failed
-    rw [extracted] at failed
-    rcases oneLevel_failure_events setup guest correct A (targetExtractors predict) PUnit.unit
-        ⟨accepted, failed⟩ with
-      merkle | algebraic | query | collision
-    · exact rootGood (Or.inl merkle)
-    · exact rootGood (Or.inr (Or.inl algebraic))
-    · exact rootGood (Or.inr (Or.inr (Or.inl query)))
-    · exact rootGood (Or.inr (Or.inr (Or.inr (Or.inr collision))))
-  have noEscape : ¬ BatchEscape setup
-      ⟨(guest.read witness.interpret).batchInputs, (guest.read witness.interpret).batch⟩ := by
-    rw [extracted]
-    exact fun escaped => rootGood (Or.inr (Or.inr (Or.inr (Or.inl escaped))))
-  have full := full_relation setup guest current.1 witness known fresh carried noEscape
-  cases depth with
-  | zero => exact full
-  | succ depth =>
-    have children : (fullArgument setup guest).children witness =
-        (argument setup guest).children witness := by
-      simp only [fullArgument, argument, full.1.2.2.2.1, Bool.false_eq_true, ↓reduceIte]
-    refine ⟨full, ?_⟩
-    rw [children]
-    refine List.forall₂_map_right_iff.mpr (List.forall₂_same.mpr ?_)
-    intro child member
-    obtain ⟨_, childAccepted, childFresh, childCarried⟩ := full.2 child (children ▸ member)
-    exact ⟨rfl, targetTree_sound setup guest correct predict depth child
-      ⟨(full.2 child (children ▸ member)).1, childAccepted⟩ childFresh childCarried
-      fun node nodeMember => good node
-        (List.mem_cons_of_mem _ (List.mem_flatMap.mpr ⟨child, member, nodeMember⟩))⟩
-
-/-- One adversary records the game data of every actual node extracted from the root. -/
-def targetAdversary (setup : Setup) (guest : GuestInterface setup)
-    (predict : Commit.Digest → Op (List K) Commit.Digest) {Coins : Type}
-    (A : Coins → Statement setup × Proof setup) (depth : Nat) : TreeAdversary setup Coins :=
-  fun c => targetNodes setup guest predict depth (rootNode setup (A c).1 (A c).2)
-
-/-- Target extraction from an accepted root yields a full execution tree and, at a closed
-frontier, publication coverage, except with the five game advantages on one tree adversary. -/
-theorem treeSoundness (setup : Setup) (guest : GuestInterface setup) (correct : GuestCorrect guest)
-    {Coins : Type} [SampleableType Coins] (predict : Commit.Digest → Op (List K) Commit.Digest)
-    (A : Coins → Statement setup × Proof setup) (depth : Nat) :
-    let B := targetAdversary setup guest predict A depth
-    Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[
-      rootAccepted setup (A c).1 (A c).2 ∧
-        ¬ TreeGood setup guest depth (rootNode setup (A c).1 (A c).2).1
-          (targetTree setup guest predict depth (rootNode setup (A c).1 (A c).2))] ≤
-      Adv.merkleExtract B + Adv.witnessCI B + Adv.queryCI B + Adv.batchCI B +
-        Adv.collision (collisionAdversary setup B) := by
-  refine (prEvent_mono ($ᵗ Coins : ProbComp Coins) _ _ ?_).trans (bad_le_adv setup _)
-  intro c bad
-  by_contra good
-  obtain ⟨verified, fresh, carried⟩ := rootNode_verifies setup guest _ _ bad.1
-  have deep := targetTree_sound setup guest correct predict depth (rootNode setup (A c).1 (A c).2)
-    verified fresh carried fun node member nodeBad => good ⟨node, member, nodeBad⟩
-  exact bad.2 ⟨deep, coverage_propagates setup guest depth _ _ deep⟩
 
 end LeanVmSecurity.Recursion

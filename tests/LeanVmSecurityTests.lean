@@ -45,6 +45,7 @@ public import LeanVmSecurityTests.GuestSourceTrace
 public import LeanVmSecurityTests.GuestContracts
 public import LeanVmSecurityTests.GuestArguments
 public import LeanVmSecurityTests.GuestZeroSums
+public import LeanVmSecurityTests.GeneralExtraction
 meta import LeanVmSecurity
 
 /-!

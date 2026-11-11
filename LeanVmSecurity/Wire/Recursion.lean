@@ -96,51 +96,95 @@ theorem parseRoot_accepted (setup : Setup) (statement : Statement setup) (bytes 
     exact ⟨checks.1, verified, of_decide_eq_true (Bool.and_eq_true_iff.mp statementChecks.1).2,
       of_decide_eq_true statementChecks.2⟩
 
-/-- The root node and its target-extracted tree, when the root bytes parse. -/
-def extractTree (setup : Setup) (guest : GuestInterface setup)
-    (predict : Commit.Digest → Commit.Op) (statement : Statement setup) (bytes : ProofBytes)
-    (depth : ℕ) : Option (NodeStatement setup × Generic.WitnessTree (NodeStatement setup) (Witness setup)) :=
-  (parseRoot setup statement bytes).map fun proof =>
-    let root := rootNode setup statement proof
-    (root.1, targetTree setup guest predict depth root)
+/-- Original coins on which the root proof parses. -/
+abbrev ParsedCoins (setup : Setup) {Coins : Type}
+    (A : Coins → Statement setup × ProofBytes) :=
+  {c : Coins // (parseRoot setup (A c).1 (A c).2).isSome}
 
-/-- One adversary records the game data of every actual node extracted from parsed root bytes. -/
-def treeAdversary (setup : Setup) (guest : GuestInterface setup)
+/-- The parsed root adversary retains the byte adversary and its original randomness. -/
+def parsedAdversary (setup : Setup) {Coins : Type}
+    (A : Coins → Statement setup × ProofBytes) (c : ParsedCoins setup A) :
+    NodeStatement setup × Proof setup :=
+  rootNode setup (A c.val).1 ((parseRoot setup (A c.val).1 (A c.val).2).get c.property)
+
+/-- Successful parsing identifies the exact typed root on the restricted original coins. -/
+theorem parsedAdversary_eq (setup : Setup) {Coins : Type}
+    (A : Coins → Statement setup × ProofBytes) (c : ParsedCoins setup A) (proof : Proof setup)
+    (parsed : parseRoot setup (A c.val).1 (A c.val).2 = some proof) :
+    parsedAdversary setup A c = rootNode setup (A c.val).1 proof := by
+  simp only [parsedAdversary, parsed, Option.get_some]
+
+/-- Extract the parsed root using the supplied adversary-dependent node extractors. -/
+def extractTree (setup : Setup) (guest : GuestInterface setup) (X : Extractors) {Coins : Type}
+    (A : Coins → Statement setup × ProofBytes) (depth : Nat) (c : Coins) :
+    Option (NodeStatement setup × Generic.WitnessTree (NodeStatement setup) (Witness setup)) :=
+  if parsed : (parseRoot setup (A c).1 (A c).2).isSome then
+    some ((parsedAdversary setup A ⟨c, parsed⟩).1,
+      Extraction.tree setup guest X depth (parsedAdversary setup A) ⟨c, parsed⟩)
+  else none
+
+/-- Record the games on the same adversaries and coins as the parsed-root extraction. -/
+def treeAdversary (setup : Setup) (guest : GuestInterface setup) (X : Extractors) {Coins : Type}
+    (A : Coins → Statement setup × ProofBytes) (depth : Nat) : TreeAdversary setup Coins := fun c =>
+  if parsed : (parseRoot setup (A c).1 (A c).2).isSome then
+    Extraction.nodes setup guest X depth (parsedAdversary setup A) ⟨c, parsed⟩
+  else []
+
+/-- Target-only dictionaries recover the same parsed tree as the general extractor. -/
+theorem extractTree_target (setup : Setup) (guest : GuestInterface setup)
     (predict : Commit.Digest → Commit.Op) {Coins : Type}
-    (A : Coins → Statement setup × ProofBytes) (depth : ℕ) : TreeAdversary setup Coins := fun c =>
-  ((parseRoot setup (A c).1 (A c).2).map fun proof =>
-    targetNodes setup guest predict depth (rootNode setup (A c).1 proof)).getD []
+    (A : Coins → Statement setup × ProofBytes) (depth : Nat) (c : Coins) :
+    extractTree setup guest (targetExtractors predict) A depth c =
+      (parseRoot setup (A c).1 (A c).2).map (fun proof =>
+        let root := rootNode setup (A c).1 proof
+        (root.1, targetTree setup guest predict depth root)) := by
+  simp only [extractTree]
+  split
+  · rename_i parsed
+    rw [extraction_tree_target]
+    obtain ⟨proof, eq⟩ := Option.isSome_iff_exists.mp parsed
+    rw [parsedAdversary_eq setup A ⟨c, parsed⟩ proof eq, eq]
+    rfl
+  · rename_i rejected
+    cases eq : parseRoot setup (A c).1 (A c).2 with
+    | none => rfl
+    | some proof => simp only [eq, Option.isSome_some, not_true_eq_false] at rejected
 
 /-- The root bytes parse and their extracted tree is good. -/
-def Extracted (setup : Setup) (guest : GuestInterface setup) (depth : ℕ)
+def Extracted (setup : Setup) (guest : GuestInterface setup) (depth : Nat)
     (extracted : Option (NodeStatement setup × Generic.WitnessTree (NodeStatement setup) (Witness setup))) :
     Prop :=
   ∃ root ∈ extracted, TreeGood setup guest depth root.1 root.2
 
-/-- Accepted root bytes of the deployed guest have a full extracted execution tree and, at a
-closed frontier, publication coverage, except with the five game advantages. -/
+/-- Accepted root bytes yield a full execution tree and closed-frontier publication coverage,
+except with the five game advantages for the supplied general node extractors. -/
 theorem knowledgeSoundness (correct : GuestCorrect (GuestReader.interface Aggregation.setup))
-    {Coins : Type} [SampleableType Coins] (predict : Commit.Digest → Commit.Op)
+    {Coins : Type} [SampleableType Coins] (X : Extractors)
     (A : Coins → Statement Aggregation.setup × ProofBytes) (depth : ℕ) :
     let guest := GuestReader.interface Aggregation.setup
-    let B := treeAdversary Aggregation.setup guest predict A depth
+    let B := treeAdversary Aggregation.setup guest X A depth
     Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[
       verifyRootBytes Aggregation.setup (A c).1 (A c).2 = true ∧
         ¬ Extracted Aggregation.setup guest depth
-          (extractTree Aggregation.setup guest predict (A c).1 (A c).2 depth)] ≤
+          (extractTree Aggregation.setup guest X A depth c)] ≤
       Adv.merkleExtract B + Adv.witnessCI B + Adv.queryCI B + Adv.batchCI B +
         Adv.collision (collisionAdversary Aggregation.setup B) := by
   intro guest B
   refine (prEvent_mono ($ᵗ Coins : ProbComp Coins) _ _ ?_).trans (bad_le_adv Aggregation.setup B)
   intro c bad
   obtain ⟨proof, parsed, accepted⟩ := parseRoot_accepted Aggregation.setup (A c).1 (A c).2 bad.1
+  have present : (parseRoot Aggregation.setup (A c).1 (A c).2).isSome := by
+    simp only [parsed, Option.isSome_some]
+  let coins : ParsedCoins Aggregation.setup A := ⟨c, present⟩
+  have root := parsedAdversary_eq Aggregation.setup A coins proof parsed
   by_contra good
   obtain ⟨verified, fresh, carried⟩ := rootNode_verifies Aggregation.setup guest _ _ accepted
-  have deep := targetTree_sound Aggregation.setup guest correct predict depth
-    (rootNode Aggregation.setup (A c).1 proof) verified fresh carried
-    fun node member nodeBad => good ⟨node, by simpa only [B, treeAdversary, parsed, Option.map_some,
-      Option.getD_some] using member, nodeBad⟩
-  exact bad.2 ⟨_, by simp only [extractTree, parsed, Option.map_some]; rfl,
+  have deep := Extraction.sound Aggregation.setup guest correct X depth
+    (parsedAdversary Aggregation.setup A) coins
+    (root.symm ▸ verified) (root.symm ▸ fresh) (root.symm ▸ carried)
+    fun node member nodeBad => good ⟨node, by
+      simpa only [B, treeAdversary, present, ↓reduceDIte] using member, nodeBad⟩
+  exact bad.2 ⟨_, by simp only [extractTree, present, ↓reduceDIte]; rfl,
     deep, coverage_propagates Aggregation.setup guest depth _ _ deep⟩
 
 end LeanVmSecurity.Wire.Recursive

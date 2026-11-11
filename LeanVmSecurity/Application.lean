@@ -67,14 +67,20 @@ structure Extraction (setup : Setup) where
   output : Output
 
 /-- The application extractor on explicit coins: parse the root bytes, extract the deployed
-guest's tree with the prediction dictionary and read its signatures. Bytes that do not parse
+guest's tree with the supplied node extractors and read its signatures. Bytes that do not parse
 have no extraction. -/
-def extract {Coins : Type} (predict : Commit.Digest → Commit.Op)
+def extract {Coins : Type} (X : Extractors)
     (A : Coins → Statement Aggregation.setup × Wire.ProofBytes) (depth : ℕ) (c : Coins) :
     Option (Extraction Aggregation.setup) :=
   let guest := GuestReader.interface Aggregation.setup
-  (Wire.Recursive.extractTree Aggregation.setup guest predict (A c).1 (A c).2 depth).map
+  (Wire.Recursive.extractTree Aggregation.setup guest X A depth c).map
     fun root => ⟨root.1, root.2, readOutput Aggregation.setup guest root.1.public depth root.2⟩
+
+/-- Dictionary-backed specialization of the general application extractor. -/
+def extractTargets {Coins : Type} (predict : Commit.Digest → Commit.Op)
+    (A : Coins → Statement Aggregation.setup × Wire.ProofBytes) (depth : Nat) (c : Coins) :
+    Option (Extraction Aggregation.setup) :=
+  extract (targetExtractors predict) A depth c
 
 /-- The output lists are strictly ordered and are the lists committed in the root's public input. -/
 def Output.Matches {setup : Setup} (output : Output) (statement : Statement setup) : Prop :=
@@ -250,24 +256,26 @@ bytes, the application extractor returns a full execution tree, the committed cl
 at a closed frontier, a verified raw signature for every published claim, except with the five
 game advantages on one tree adversary. -/
 theorem knowledgeSoundness (correct : GuestCorrect (GuestReader.interface Aggregation.setup))
-    {Coins : Type} [SampleableType Coins] (predict : Commit.Digest → Commit.Op)
+    {Coins : Type} [SampleableType Coins] (X : Extractors)
     (A : Coins → Statement Aggregation.setup × Wire.ProofBytes) (depth : ℕ) :
     let B := Wire.Recursive.treeAdversary Aggregation.setup
-      (GuestReader.interface Aggregation.setup) predict A depth
+      (GuestReader.interface Aggregation.setup) X A depth
     Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[
       Wire.Recursive.verifyRootBytes Aggregation.setup (A c).1 (A c).2 = true ∧
-        ¬ AppGood depth (extract predict A depth c)] ≤
+        ¬ AppGood depth (extract X A depth c)] ≤
       Adv.merkleExtract B + Adv.witnessCI B + Adv.queryCI B + Adv.batchCI B +
         Adv.collision (collisionAdversary Aggregation.setup B) := by
   intro B
   refine (prEvent_mono ($ᵗ Coins : ProbComp Coins) _ _ ?_).trans
-    (Wire.Recursive.knowledgeSoundness correct predict A depth)
+    (Wire.Recursive.knowledgeSoundness correct X A depth)
   intro c bad
   refine ⟨bad.1, fun extracted => bad.2 ?_⟩
   obtain ⟨proof, parsed, _⟩ := Wire.Recursive.parseRoot_accepted Aggregation.setup (A c).1 (A c).2 bad.1
-  simp only [Wire.Recursive.Extracted, Wire.Recursive.extractTree, parsed, Option.map_some,
+  have present : (Wire.Recursive.parseRoot Aggregation.setup (A c).1 (A c).2).isSome := by
+    simp only [parsed, Option.isSome_some]
+  simp only [Wire.Recursive.Extracted, Wire.Recursive.extractTree, present, ↓reduceDIte,
     Option.mem_def, Option.some.injEq, exists_eq_left', TreeGood] at extracted
-  refine ⟨_, by simp only [extract, Wire.Recursive.extractTree, parsed, Option.map_some]; rfl,
+  refine ⟨_, by simp only [extract, Wire.Recursive.extractTree, present, ↓reduceDIte, Option.map_some]; rfl,
     extracted.1, readOutput_matches Aggregation.setup _ (A c).1 (A c).2 depth _ bad.1,
     fun closed => readOutput_verified Aggregation.setup _ _ depth _ (extracted.2 closed)⟩
 
