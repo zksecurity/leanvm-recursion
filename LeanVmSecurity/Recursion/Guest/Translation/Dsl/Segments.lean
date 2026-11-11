@@ -63,47 +63,6 @@ def prefixFacts (start : Nat) (code : List Instr) : List Equation × List Term :
   ((code.zipIdx).filterMap fun (ins, i) => instructionEquationAt (gpow (start + i)) ins,
     code.flatMap instructionBaseFacts)
 
-/-- Successful runs through a checked nonjump prefix execute its exact length and leave the exact fallthrough registers. -/
-theorem linearPrefix_split {κ : Nat} (prog : Program) (image : MemImage κ)
-    (code : List Instr) (start steps : Nat) (fp : K)
-    (before : start + code.length < 2 ^ prog.logSize - 1)
-    (fetched : ∀ i ins, code[i]? = some ins →
-      prog.fetch (gpow (start + i)) = some ins ∧ ins.opcode ≠ .jump)
-    (execution : run prog image steps ⟨gpow start, fp⟩ = some (Regs.final prog)) :
-    ∃ remaining, steps = code.length + remaining ∧
-      run prog image code.length ⟨gpow start, fp⟩ = some ⟨gpow (start + code.length), fp⟩ ∧
-      run prog image remaining ⟨gpow (start + code.length), fp⟩ = some (Regs.final prog) := by
-  induction code generalizing start steps with
-  | nil => exact ⟨steps, (Nat.zero_add steps).symm, rfl, execution⟩
-  | cons ins rest ih =>
-    have hs : start < 2 ^ prog.logSize - 1 := by simp only [List.length_cons] at before; omega
-    have hn := beforeSentinel prog start fp hs
-    cases steps with
-    | zero => exact False.elim (hn (Option.some.inj execution))
-    | succ steps =>
-      rw [run_succ_of_ne hn] at execution
-      obtain ⟨next, step, tail⟩ := Option.bind_eq_some_iff.mp execution
-      have head := fetched 0 ins (by simp only [List.getElem?_cons_zero])
-      simp only [Nat.add_zero] at head
-      have he := execute_of_step head.1 step
-      have hnext := executeWith_fallthrough image.read _ next ins head.2 he
-      have hregs : next = ⟨gpow (start + 1), fp⟩ := by
-        rw [hnext]; simp only [Regs.next, gpow_succ]
-      rw [hregs] at tail step
-      have restBefore : start + 1 + rest.length < 2 ^ prog.logSize - 1 := by
-        simp only [List.length_cons] at before; omega
-      have restFetched : ∀ i chosen, rest[i]? = some chosen →
-          prog.fetch (gpow (start + 1 + i)) = some chosen ∧ chosen.opcode ≠ .jump := by
-        intro i chosen hi
-        have h := fetched (i + 1) chosen hi
-        simpa only [Nat.add_assoc, Nat.add_comm 1 i] using h
-      obtain ⟨remaining, width, firstRun, suffix⟩ := ih (start + 1) steps restBefore restFetched tail
-      refine ⟨remaining, by simp only [List.length_cons]; omega, ?_, ?_⟩
-      · rw [List.length_cons, run_succ_of_ne hn, step]
-        change run prog image rest.length ⟨gpow (start + 1), fp⟩ = _
-        simpa only [List.length_cons, Nat.add_assoc, Nat.add_comm 1 rest.length] using firstRun
-      · simpa only [List.length_cons, Nat.add_assoc, Nat.add_comm 1 rest.length] using suffix
-
 /-- Every fact extracted from a nonjump prefix is established by the actual instructions in any successful continuation. -/
 theorem prefixFacts_sound {κ : Nat} (prog : Program) (image : MemImage κ)
     (code : List Instr) (start steps : Nat) (fp : K)

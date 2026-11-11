@@ -18,7 +18,7 @@ open LeanVmSecurity.Semantics
 theorem program_wellFormed : Arithmetization.WellFormedBytecode Translation.Pinned.program := by
   apply (Arithmetization.wellFormedBytecode_iff _).mpr
   have count : (Translation.Pinned.parsed.get Translation.Pinned.parsed_checked.1).size = 488806 := by
-    obtain ⟨raw, parsed, size⟩ := Option.map_eq_some_iff.mp Translation.Pinned.parsed_checked.2
+    obtain ⟨raw, parsed, size⟩ := Option.map_eq_some_iff.mp Translation.Pinned.parsed_checked.2.1
     have getEq : Translation.Pinned.parsed.get Translation.Pinned.parsed_checked.1 = raw := by
       apply Option.some.inj
       exact (Option.some_get _).trans parsed

@@ -6,6 +6,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import LeanVmSecurity.Recursion.Guest.Translation.VC
+public meta import LeanVmSecurity.Semantics.Instruction
 
 /-! Compiler-exported aggregation bytecode at leanMultisig revision 9d8bce818aa7c7e18e67026e522a9b1539d0a57d. -/
 
@@ -28,6 +29,7 @@ inductive RawInstruction where
   | jump (oc od of : Nat)
   /-- A Keccak permutation with separately addressed message cells. -/
   | keccak (m0 m1 m2 m3 tail b8 cap out : Nat) (oddIn oddOut : Bool)
+  deriving DecidableEq
 
 /-- Interpret compiler offsets as generator powers and immediates as polynomial-basis words. -/
 def RawInstruction.instruction : RawInstruction → Instr
@@ -64,8 +66,51 @@ def parsed : Option (Array RawInstruction) := do
     let numbers ← (line.splitOn ",").mapM String.toNat?
     rawInstruction numbers
 
-/-- The entire compiler export parses and leaves room for the final sentinel. -/
-theorem parsed_checked : parsed.isSome = true ∧ parsed.map Array.size = some 488806 := by
+/-- The exact compiler-exported main instructions which check the eight metadata counts and their total. -/
+def metaRaw : Array RawInstruction := #[
+  .set 10 9272771591053052074 0 0,
+  .deref 2 0 12 .cell,
+  .mul 2 11 10,
+  .deref 11 0 13 .cell,
+  .deref 3 0 15 .cell,
+  .mul 3 14 10,
+  .deref 14 0 16 .cell,
+  .deref 4 0 18 .cell,
+  .mul 4 17 10,
+  .deref 17 0 19 .cell,
+  .deref 5 0 21 .cell,
+  .mul 5 20 10,
+  .deref 20 0 22 .cell,
+  .deref 6 0 24 .cell,
+  .mul 6 23 10,
+  .deref 23 0 25 .cell,
+  .deref 7 0 27 .cell,
+  .mul 7 26 10,
+  .deref 26 0 28 .cell,
+  .set 29 65536 0 0,
+  .deref 8 0 31 .cell,
+  .mul 8 30 29,
+  .deref 30 0 32 .cell,
+  .set 33 2 0 0,
+  .deref 9 0 35 .cell,
+  .mul 9 34 33,
+  .deref 34 0 36 .cell,
+  .mul 2 3 37,
+  .mul 5 6 38,
+  .mul 37 38 39,
+  .deref 39 0 41 .cell,
+  .mul 39 40 10,
+  .deref 40 0 42 .cell]
+
+/-- Identify raw jump records without interpreting field operands. -/
+def RawInstruction.isJump : RawInstruction → Bool
+  | .jump .. => true
+  | _ => false
+
+/-- The concrete imported data retains its size, straight initializer and exact main metadata slice. -/
+theorem parsed_checked : parsed.isSome = true ∧ parsed.map Array.size = some 488806 ∧
+    parsed.map (fun raw => (raw.extract 0 16555).all (fun instruction => !instruction.isJump)) = some true ∧
+    parsed.map (fun raw => raw.extract 16555 16588) = some metaRaw := by
   native_decide
 
 /-- The deployed aggregation program, including compiler padding and the halt sentinel. -/
