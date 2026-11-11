@@ -17,7 +17,7 @@ open LeanVmSecurity.Field LeanVmSecurity.Semantics
 open LeanVmSecurity.Recursion.Translation LeanVmSecurity.Recursion.Translation.Dsl
 
 /-- Pointwise successful span reads materialize exactly the corresponding finite array. -/
-private theorem cells_ofFn (span : Span) (start count : Nat) (values : Fin count → E)
+theorem cells_ofFn (span : Span) (start count : Nat) (values : Fin count → E)
     (accessed : ∀ i, span.cell (start + i.val) = .ok (values i)) :
     span.cells start count = .ok (Array.ofFn values) := by
   have range : Array.range count = (Array.ofFn (fun i : Fin count => i)).map Fin.val := by
