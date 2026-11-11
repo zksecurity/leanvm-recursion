@@ -846,4 +846,95 @@ theorem _root_.LeanVmSecurity.Compiled.Presentation.selected_authenticationInput
           obtain ⟨⟨pre, words⟩, inner, rfl⟩ := Option.map_eq_some_iff.mp found
           exact ih path.2 messages slot rank ⟨pre, words⟩ inner
 
+section Frozen
+variable (table : (query : ByteArray ⊕ JointWitnessOracle.Key family) → (JointWitnessOracle.Spec family).Range query)
+
+/-- Every game read of the record game belongs to its execution log. -/
+theorem reads_mem (A : OracleComp (JointWitnessOracle.Spec family) (List (Indexed.Proof family)))
+    (entry : (query : ByteArray ⊕ JointWitnessOracle.Key family) × (JointWitnessOracle.Spec family).Range query)
+    (member : entry ∈ tableQueryLog (recordsReads family (MerkleTrace.logEntries (freshen (tableQueryLog A table) []))
+      (evalWithAnswerFn (QueryImpl.ofFn table) A)) table) :
+    entry ∈ tableQueryLog (experiment family A) table := by
+  rw [experiment_log]
+  exact List.mem_append_right _ member
+
+/-- On a nonexceptional record-game trace, a record's authenticated witness win at the oracle's answers
+is a bad event at a queried key on the prefix frozen before its first query. -/
+theorem witness_frozenBad (A : OracleComp (JointWitnessOracle.Spec family) (List (Indexed.Proof family)))
+    (good : ¬ Bad (MerkleTrace.references (JointWitnessOracle.roots family))
+      (freshen (tableQueryLog (experiment family A) table) []))
+    (proof : Indexed.Proof family) (member : proof ∈ evalWithAnswerFn (QueryImpl.ofFn table) A)
+    (win : Indexed.WitnessBad (fun input => table (.inl input)) family
+      (MerkleTrace.logEntries (freshen (tableQueryLog A table) [])) (fun key => table (.inr key)) proof) :
+    ∃ key, ⟨.inr key, table (.inr key)⟩ ∈ tableQueryLog (experiment family A) table ∧
+      JointWitnessOracle.FrozenBad family (experiment family A) key table := by
+  classical
+  let entries := MerkleTrace.logEntries (freshen (tableQueryLog A table) [])
+  let proofs := evalWithAnswerFn (QueryImpl.ofFn table) A
+  obtain ⟨rank, -, win⟩ := win
+  unfold Indexed.witnessAdversary reductionAdversary at win
+  dsimp only [Indexed.toProof] at win
+  cases selected : selectedPrefix (Indexed.coin family proof.1) proof.2.1
+      (Indexed.messages (fun input => table (.inl input)) family (fun _ : PUnit => proof)
+        (Indexed.dictionaryExtractor entries) PUnit.unit) rank with
+  | none => rw [selected] at win; cases win
+  | some result =>
+    obtain ⟨pre, words⟩ := result
+    rw [selected] at win
+    simp only [Option.map_some, Indexed.checkWith, Bool.and_eq_true] at win
+    obtain ⟨⟨⟨admitted, consistent⟩, authenticated⟩, check⟩ := win
+    let key : JointWitnessOracle.Key family := ⟨proof.1, pre⟩
+    have keyMember : pre ∈ prefixKeys (compiledCoin Commit.Digest (Indexed.coin family proof.1))
+        (CorrelationIntractable.erasePath _ proof.2.1) :=
+      List.mem_of_getElem? (PathKeys.selectedPrefix_key _ _ _ rank ⟨pre, words⟩ selected)
+    have target : ⟨.inr key, table (.inr key)⟩ ∈ tableQueryLog (experiment family A) table := by
+      apply reads_mem family table A
+      rw [recordsReads_log]
+      exact List.mem_append_left _ (List.mem_map.mpr ⟨key,
+        List.mem_flatMap.mpr ⟨proof, member, List.mem_map.mpr ⟨pre, keyMember, rfl⟩⟩, rfl⟩)
+    refine ⟨key, target, ?_⟩
+    let ops := Indexed.authenticationOperations (fun input => table (.inl input)) family (fun _ : PUnit => proof)
+      (Indexed.dictionaryExtractor entries) PUnit.unit
+    have related := composed_authenticated_first_snapshot (JointWitnessOracle.roots family) (experiment family A)
+      table key target good (family.params proof.1) pre words
+      ((presentation (family.params proof.1)).prefixAuthentication (fun input => table (.inl input)) pre ops 0)
+      (fun _ member => member) (fun pre => table (.inr ⟨proof.1, pre⟩))
+      (fun pre => (Indexed.witnessRefinement family).toWitnessCIRelation.challengeEq ⟨proof.1, pre⟩)
+      consistent (by rw [OracleAuthentication.checkPrefix_eq]; exact authenticated) (by
+        intro entry entryMember
+        simp only [OracleAuthentication.checkPrefix, tableQueryLog_bind, tableQueryLog_pure, List.append_nil,
+          OracleAuthentication.readHashes_log] at entryMember
+        obtain ⟨input, inputMember, rfl⟩ := List.mem_map.mp entryMember
+        apply reads_mem family table A
+        rcases (presentation (family.params proof.1)).selected_authenticationInputs _ proof.2.1 proof.2.2 _ ops 0 rank
+            ⟨pre, words⟩ selected input inputMember with equal | ⟨j, tree, treeAt, u, uMember, equal⟩
+        · subst equal
+          exact empty_mem family table entries proofs
+        · subst equal
+          have bound : j < (recordTrees family proof).length := (List.getElem?_eq_some_iff.mp treeAt).1
+          have treeEq : Indexed.treeAt family (fun _ : PUnit => proof) j PUnit.unit = tree := by
+            simp only [Indexed.treeAt]
+            change (trees (family.params proof.1) ⟨PUnit.unit, proof.2⟩)[j]?.getD _ = tree
+            rw [show (trees (family.params proof.1) ⟨PUnit.unit, proof.2⟩)[j]? = some tree from treeAt]
+            rfl
+          have read := (hashReads_log family table entries (table (.inl (Commit.leafBytes []))) proofs proof member).2
+            (Commit.operationBytes (prediction family (fun _ => table (.inl (Commit.leafBytes []))) entries proof j u))
+            (List.mem_flatMap.mpr ⟨j, List.mem_range.mpr bound, List.mem_map.mpr ⟨u, by rw [treeEq]; exact uMember,
+              rfl⟩⟩)
+          have sameOp : prediction family (fun _ => table (.inl (Commit.leafBytes []))) entries proof j u =
+              ops (0 + j) u := by
+            rw [Nat.zero_add]
+            exact prediction_congr family _ (fun input => table (.inl input)) rfl entries proof j u
+          rw [sameOp] at read
+          exact hashReads_mem family table entries proofs _ read)
+    exact (Indexed.witnessRefinement family).toWitnessCIRelation.monotone key words
+      (JointWitnessOracle.frozenWords family (experiment family A) table key) related
+      (fun query => by
+        have query' : (Indexed.witnessRefinement family).isQuery ⟨proof.1, pre⟩ = true := query
+        simpa only [query', Bool.not_true, Bool.false_or] using admitted)
+      (table (.inr key))
+      (((Indexed.witnessRefinement family).toWitnessCIRelation.check_iff _ _ _).mp check)
+
+end Frozen
+
 end LeanVmSecurity.Compiled.RecordOracle
