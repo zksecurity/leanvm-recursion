@@ -22,6 +22,7 @@ public import LeanVmSecurity.Compiled.Statement
 public import LeanVmSecurity.Compiled.Indexed
 public import LeanVmSecurity.Compiled.ErrorLevels
 public import LeanVmSecurity.Compiled.RecordOracleBits
+public import LeanVmSecurity.Compiled.GrindKeys
 public import LeanVmSecurity.Wire.Announcement
 public import LeanVmSecurity.Compiled.Leaves
 public import LeanVmSecurity.Compiled.Terminal
