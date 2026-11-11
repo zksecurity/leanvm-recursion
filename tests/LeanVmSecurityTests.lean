@@ -280,3 +280,7 @@ import LeanVmSecurityTests.GuestSmallPower
 import LeanVmSecurityTests.GuestPlacement
 
 import LeanVmSecurityTests.GuestLogCeil
+
+import LeanVmSecurityTests.GuestDigitShares
+
+import LeanVmSecurityTests.GuestOpeningBounds
