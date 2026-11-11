@@ -1156,6 +1156,65 @@ theorem _root_.LeanVmSecurity.Compiled.Presentation.selected_snapshot {Key : Typ
           exact Prod.ext (@of_decide_eq_true _ (equality (.inl PUnit.unit) _ _) equal)
             (ih path.2 slot masks rank ⟨pre, words⟩ inner _ _ rest)
 
+/-- On a nonexceptional record-game trace, a record's incomplete-prefix query escape at the oracle's
+answers is a bad event at a queried key on the prefix frozen before its first query. -/
+theorem query_frozenBad (A : OracleComp (JointWitnessOracle.Spec family) (List (Indexed.Proof family)))
+    (good : ¬ Bad (MerkleTrace.references (JointWitnessOracle.roots family))
+      (freshen (tableQueryLog (experiment family A) table) []))
+    (proof : Indexed.Proof family) (member : proof ∈ evalWithAnswerFn (QueryImpl.ofFn table) A)
+    (win : Indexed.IncompleteQuery (fun input => table (.inl input)) family
+      (MerkleTrace.logEntries (freshen (tableQueryLog A table) [])) (fun key => table (.inr key)) proof) :
+    ∃ key, ⟨.inr key, table (.inr key)⟩ ∈ tableQueryLog (experiment family A) table ∧
+      JointWitnessOracle.FrozenBad family (experiment family A) key table := by
+  classical
+  let entries := MerkleTrace.logEntries (freshen (tableQueryLog A table) [])
+  let proofs := evalWithAnswerFn (QueryImpl.ofFn table) A
+  let full := freshen (tableQueryLog (experiment family A) table) []
+  obtain ⟨rank, -, ⟨selected, found, -⟩, escape⟩ := win
+  let relation := (Indexed.witnessRefinement family).toWitnessCIRelation
+  have bad := (Indexed.witnessRefinement family).escape_subset _ _ _ _ rank selected found escape
+  have consistent := prefixConsistent_of_escape _ _ _ _ _
+    (fun pre => relation.challengeEq ⟨proof.1, pre⟩) rank selected found escape
+  let key : JointWitnessOracle.Key family := ⟨proof.1, selected.1⟩
+  have keyMember : selected.1 ∈ prefixKeys (compiledCoin Commit.Digest (Indexed.coin family proof.1))
+      (CorrelationIntractable.erasePath _ proof.2.1) :=
+    List.mem_of_getElem? (PathKeys.selectedPrefix_key _ _ _ rank selected found)
+  have target : ⟨.inr key, table (.inr key)⟩ ∈ tableQueryLog (experiment family A) table := by
+    apply reads_mem family table A
+    rw [recordsReads_log]
+    exact List.mem_append_left _ (List.mem_map.mpr ⟨key,
+      List.mem_flatMap.mpr ⟨proof, member, List.mem_map.mpr ⟨selected.1, keyMember, rfl⟩⟩, rfl⟩)
+  refine ⟨key, target, ?_⟩
+  -- The selected words are the snapshot reconstruction from the final log.
+  have snapshot := (presentation (family.params proof.1)).selected_snapshot full proof.2.2
+    (Indexed.leaves (fun input => table (.inl input)) family (fun _ : PUnit => proof)
+      (Indexed.dictionaryExtractor entries) PUnit.unit) proof.2.1 0 (by
+      intro j tree treeAt
+      have bound : j < (recordTrees family proof).length := (List.getElem?_eq_some_iff.mp treeAt).1
+      have treeEq : Indexed.treeAt family (fun _ : PUnit => proof) j PUnit.unit = tree := by
+        simp only [Indexed.treeAt]
+        change (trees (family.params proof.1) ⟨PUnit.unit, proof.2⟩)[j]?.getD _ = tree
+        rw [show (trees (family.params proof.1) ⟨PUnit.unit, proof.2⟩)[j]? = some tree from treeAt]
+        rfl
+      rw [Nat.zero_add, leaves_snapshot family table A good proof member j bound, treeEq])
+    rank selected found _ _ consistent
+  -- The final log's snapshot is the snapshot frozen before the key's first query.
+  obtain ⟨later, split⟩ := ChallengeSnapshot.freshen_tableLog_split (experiment family A) table (.inr key) target
+  have goodSplit := good
+  rw [split] at goodSplit
+  have frozen : (presentation (family.params proof.1)).snapshotMessages full selected.1
+      (fun pre => table (.inr ⟨proof.1, pre⟩)) = JointWitnessOracle.frozenWords family (experiment family A) table key := by
+    unfold JointWitnessOracle.frozenWords
+    change (presentation (family.params proof.1)).snapshotMessages full selected.1 _ = _
+    rw [show full = _ from split, Presentation.snapshotMessages_append (JointWitnessOracle.roots family) _ later goodSplit
+      _ _ _ (fun root rooted => MerkleTrace.challenge_root_protected _ _ key _ root rooted),
+      Presentation.snapshotMessages_cons_challenge]
+  unfold JointWitnessOracle.FrozenBad
+  rw [← frozen]
+  have selectedBad : relation.Bad key selected.2 (table (.inr key)) := bad
+  rw [snapshot] at selectedBad
+  exact selectedBad
+
 end Frozen
 
 end LeanVmSecurity.Compiled.RecordOracle
