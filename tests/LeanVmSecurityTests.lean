@@ -321,3 +321,5 @@ public import LeanVmSecurityTests.GuestClaimListSource
 
 public import LeanVmSecurityTests.GuestMainClaims
 public import LeanVmSecurityTests.GuestFsPacking
+
+public import LeanVmSecurityTests.GuestDaPacking
