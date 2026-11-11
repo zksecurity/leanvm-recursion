@@ -18,7 +18,7 @@ open LeanVmSecurity.Recursion.Translation.Dsl
 
 /-- The list-split instructions retain their exact imported positions. -/
 theorem raw_split : MetaPrefix.raw.extract 58340 58372 = Pinned.childSplitRaw :=
-  MetaPrefix.imported (fun raw => raw.extract 58340 58372) Pinned.childSplitRaw Pinned.parsed_checked.2.2.2.2.2
+  MetaPrefix.imported (fun raw => raw.extract 58340 58372) Pinned.childSplitRaw Pinned.parsed_checked.2.2.2.2.2.1
 
 /-- The retained list-split prefix is nonjump and precedes its original return. -/
 theorem split_shape : 58340 + Pinned.childSplitRaw.size < 488806 ∧

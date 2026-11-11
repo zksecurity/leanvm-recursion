@@ -245,3 +245,7 @@ import LeanVmSecurityTests.GuestChildRegion
 
 import LeanVmSecurityTests.GuestChildSplit
 import LeanVmSecurityTests.GuestMonoRegion
+
+import LeanVmSecurityTests.GuestBranchStep
+
+import LeanVmSecurityTests.GuestChildPath
