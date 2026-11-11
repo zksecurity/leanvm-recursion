@@ -482,6 +482,33 @@ theorem target_congr (hash other : ByteArray → Commit.Digest)
       unfold prediction at parentEq
       rw [parentEq, show Commit.leafWith hash [] = Commit.leafWith other [] from empty]
 
+
+omit [DecidableEq (JointWitnessOracle.Key family)] in
+/-- Decoded messages read the leaf images only at the path's commitment occurrences. -/
+theorem _root_.LeanVmSecurity.Compiled.Presentation.messages_congr {original : Protocol}
+    (presentation : Presentation original)
+    (path : (compile Commit.Digest presentation.coin).tree.ExecutionPath) (openings : Openings)
+    (leaves other : ℕ → ℕ → Option (List K)) (slot : ℕ)
+    (agree : ∀ j < (presentation.trees path openings slot).length, leaves (slot + j) = other (slot + j)) :
+    presentation.messages path leaves slot = presentation.messages path other slot := by
+  induction presentation generalizing slot with
+  | refine wire projection ih => exact ih path slot agree
+  | done => funext i; exact nomatch i
+  | sender encode next ih => exact ih path.1 path.2 slot agree
+  | reveal encode next ih => exact ih path.2 slot agree
+  | merkle layout next ih =>
+      funext i
+      cases i with
+      | inl i =>
+          change layout.decode (leaves slot) = layout.decode (other slot)
+          rw [show leaves slot = other slot by simpa only [Nat.add_zero] using agree 0 (Nat.zero_lt_succ _)]
+      | inr i =>
+          refine congrFun (ih path.2 (slot + 1) fun j bound => ?_) i
+          simpa only [Nat.add_assoc, Nat.add_comm 1 j] using agree (j + 1) (Nat.succ_lt_succ bound)
+  | announce encode valid next ih => exact ih path.1 path.2 slot agree
+  | grind bits next ih => exact ih path.2 slot agree
+  | challenge move shape draw next ih => exact ih path.2 slot agree
+
 section Congruence
 variable (table : (query : ByteArray ⊕ JointWitnessOracle.Key family) → (JointWitnessOracle.Spec family).Range query)
 
@@ -589,6 +616,79 @@ theorem unexplained_table (entries : List (Commit.Digest × ByteArray)) (proofs 
       unfold prediction at predictionEq
       rw [← predictionEq]
       exact different
+
+/-- At a record commitment, the extracted leaf image at the logged answers is the image at the oracle's
+answers. -/
+theorem leaves_table (entries : List (Commit.Digest × ByteArray)) (proofs : List (Indexed.Proof family))
+    (proof : Indexed.Proof family) (member : proof ∈ proofs) (slot : ℕ)
+    (bound : slot < (recordTrees family proof).length) :
+    Indexed.leaves (logHash family (tableQueryLog (recordsReads family entries proofs) table)) family
+      (fun _ : PUnit => proof) (Indexed.dictionaryExtractor entries) PUnit.unit slot =
+    Indexed.leaves (fun input => table (.inl input)) family
+      (fun _ : PUnit => proof) (Indexed.dictionaryExtractor entries) PUnit.unit slot := by
+  classical
+  let hash := logHash family (tableQueryLog (recordsReads family entries proofs) table)
+  let tableHash := fun input => table (.inl input)
+  have emptyAgree : hash (Commit.leafBytes []) = tableHash (Commit.leafBytes []) :=
+    logHash_eq family (recordsReads family entries proofs) table _ (empty_mem family table entries proofs)
+  have predictions : (fun v => Indexed.dictionaryExtractor entries v
+      (Indexed.nodeAdversary hash family (fun _ : PUnit => proof) (Indexed.dictionaryExtractor entries) slot v)
+      PUnit.unit) = fun v => prediction family tableHash entries proof slot v := by
+    funext v
+    exact prediction_congr family hash tableHash emptyAgree entries proof slot v
+  funext index
+  unfold Indexed.leaves
+  dsimp only
+  rw [predictions]
+  have tablePredictions : (fun v => Indexed.dictionaryExtractor entries v
+      (Indexed.nodeAdversary tableHash family (fun _ : PUnit => proof) (Indexed.dictionaryExtractor entries) slot v)
+      PUnit.unit) = fun v => prediction family tableHash entries proof slot v := rfl
+  rw [tablePredictions, Indexed.merkleAdversary_cap, Indexed.merkleAdversary_cap]
+  by_cases inRange : index < 2 ^ (Indexed.treeAt family (fun _ : PUnit => proof) slot PUnit.unit).height
+  · have check := OracleAuthentication.pathCheck_congr hash tableHash
+      (Indexed.treeAt family (fun _ : PUnit => proof) slot PUnit.unit).height
+      (Indexed.treeAt family (fun _ : PUnit => proof) slot PUnit.unit).root
+      (fun v => prediction family tableHash entries proof slot v)
+      ⟨(Indexed.treeAt family (fun _ : PUnit => proof) slot PUnit.unit).height, index, .leaf⟩ emptyAgree (by
+        intro u uMember
+        have leafValid : (MixedMerkleTree.Knowledge.Position.mk
+            (Indexed.treeAt family (fun _ : PUnit => proof) slot PUnit.unit).height index .leaf).Valid
+            (Indexed.treeAt family (fun _ : PUnit => proof) slot PUnit.unit).height 0 (fun _ => false) :=
+          ⟨Nat.zero_le _, le_rfl, inRange, rfl⟩
+        obtain ⟨uValid, -⟩ := (MixedMerkleTree.Knowledge.Opening.mk index ([] : List K) (fun _ => none)
+          ([] : List Commit.Digest)).extractionPath_valid _ 0 (fun _ => false) _ leafValid
+          (by simp only [Nat.sub_self, Nat.shiftRight_zero]) u uMember
+        have read := (hashReads_log family table entries (table (.inl (Commit.leafBytes []))) proofs proof member).2
+          (Commit.operationBytes (prediction family (fun _ => table (.inl (Commit.leafBytes []))) entries proof slot u))
+          (List.mem_flatMap.mpr ⟨slot, List.mem_range.mpr bound, List.mem_map.mpr ⟨u,
+            (Indexed.mem_rootPositions _ u).mpr ((MixedMerkleTree.Knowledge.mem_positions _ 0 (fun _ => false) u).mpr uValid),
+            rfl⟩⟩)
+        have sameOp : prediction family (fun _ => table (.inl (Commit.leafBytes []))) entries proof slot u =
+            prediction family tableHash entries proof slot u :=
+          prediction_congr family (fun _ => table (.inl (Commit.leafBytes []))) tableHash rfl entries proof slot u
+        rw [sameOp] at read
+        exact logHash_eq family (recordsReads family entries proofs) table _
+          (hashReads_mem family table entries proofs _ read))
+    simp only [inRange, ↓reduceIte]
+    rw [check]
+    have pointwise := prediction_congr family hash tableHash emptyAgree entries proof slot
+      ⟨(Indexed.treeAt family (fun _ : PUnit => proof) slot PUnit.unit).height, index, .leaf⟩
+    unfold prediction at pointwise
+    rw [pointwise]
+  · simp only [inRange, ↓reduceIte]
+
+/-- The record's extracted messages at the logged answers are its messages at the oracle's answers. -/
+theorem messages_table (entries : List (Commit.Digest × ByteArray)) (proofs : List (Indexed.Proof family))
+    (proof : Indexed.Proof family) (member : proof ∈ proofs) :
+    Indexed.messages (logHash family (tableQueryLog (recordsReads family entries proofs) table)) family
+      (fun _ : PUnit => proof) (Indexed.dictionaryExtractor entries) PUnit.unit =
+    Indexed.messages (fun input => table (.inl input)) family
+      (fun _ : PUnit => proof) (Indexed.dictionaryExtractor entries) PUnit.unit := by
+  unfold Indexed.messages
+  apply Presentation.messages_congr _ _ proof.2.2
+  intro j bound
+  simp only [Nat.zero_add]
+  exact leaves_table family table entries proofs proof member j bound
 
 end Congruence
 
