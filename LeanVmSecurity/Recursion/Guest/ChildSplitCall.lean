@@ -172,7 +172,7 @@ theorem results_of_run {κ : Nat} (image : MemImage κ) (steps : Nat) (fp callee
     gCopy.trans (gRead.symm.trans groupsAt), rCopy.trans (rRead.symm.trans restAt), suffix⟩
 
 /-- The actual nonempty digest path calls and returns from the split with nonempty exact caller outputs. -/
-theorem nonempty_split {κ : Nat} (image : MemImage κ) (steps : Nat) (fp : K) (count : E)
+theorem nonempty_split {κ : Nat} (image : MemImage κ) (memoryBound : κ ≤ maxLogMem) (steps : Nat) (fp : K) (count : E)
     (input : image.read (fp * gpow 6) = some count) (nonempty : count ≠ 1)
     (execution : run Pinned.program image steps ⟨gpow 58481, fp⟩ = some (Regs.final Pinned.program)) :
     ∃ remaining bigs groups rest, steps = 47 + remaining ∧
@@ -183,6 +183,7 @@ theorem nonempty_split {κ : Nat} (image : MemImage κ) (steps : Nat) (fp : K) (
       image.read (fp * gpow 36) = some rest ∧
       bigs ^ 136 * groups ^ 17 * rest = count ∧
       (bigs ≠ 1 ∨ groups ≠ 1 ∨ rest ≠ 1) ∧
+      (∃ residual, residual < 17 ∧ rest = ofK (gpow residual)) ∧
       run Pinned.program image remaining ⟨gpow 58504, fp⟩ = some (Regs.final Pinned.program) := by
   obtain ⟨atCall, entryWidth, one, savedFrame, entrySuffix⟩ :=
     ChildPath.nonempty_entry image steps fp count input nonempty execution
@@ -190,11 +191,15 @@ theorem nonempty_split {κ : Nat} (image : MemImage κ) (steps : Nat) (fp : K) (
     call_of_run image atCall fp count one input entrySuffix
   obtain ⟨bigs, groups, rest, bigsAt, groupsAt, restAt, reconstruction, nonemptyOutputs⟩ :=
     ChildSplit.nonempty_of_run image atSplit callee count calleeInput nonempty callSuffix
+  obtain ⟨residual, residualBound, residualRead⟩ :=
+    ChildSplit.rest_bound_of_run image memoryBound atSplit callee callSuffix
+  have residualExact : rest = ofK (gpow residual) := Option.some.inj (restAt.symm.trans residualRead)
   obtain ⟨atResults, returnWidth, returnSuffix⟩ :=
     return_of_run image atSplit callee fp returnPC returnFrame callSuffix
   obtain ⟨remaining, resultsWidth, bigsRead, groupsRead, restRead, reached⟩ :=
     results_of_run image atResults fp callee bigs groups rest frame bigsAt groupsAt restAt returnSuffix
   exact ⟨remaining, bigs, groups, rest, by omega, one, savedFrame,
-    bigsRead, groupsRead, restRead, reconstruction, nonemptyOutputs, reached⟩
+    bigsRead, groupsRead, restRead, reconstruction, nonemptyOutputs,
+    ⟨residual, residualBound, residualExact⟩, reached⟩
 
 end LeanVmSecurity.Recursion.GuestReader.ChildSplitCall

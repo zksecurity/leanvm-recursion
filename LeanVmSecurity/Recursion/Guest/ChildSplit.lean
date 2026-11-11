@@ -5,6 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import LeanVmSecurity.Recursion.Guest.ChildRegionPinned
+public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.ExponentRange
 
 /-! The actual list-split prefix fixes the three outputs and reconstructs its input count. -/
 
@@ -143,5 +144,42 @@ theorem nonempty_of_run {κ : Nat} (image : MemImage κ) (steps : Nat) (fp : K) 
       exact nonempty (by simpa only [bigsEmpty, groupsEmpty, restEmpty, one_pow, one_mul] using relation.symm)
     · exact Or.inr (Or.inl groupsEmpty)
   · exact Or.inl bigsEmpty
+
+/-- The split's actual residual gadget defines its output as a generator power with exponent below seventeen. -/
+theorem rest_bound_of_run {κ : Nat} (image : MemImage κ) (memoryBound : κ ≤ maxLogMem)
+    (steps : Nat) (fp : K)
+    (execution : run Pinned.program image steps ⟨gpow 58340, fp⟩ = some (Regs.final Pinned.program)) :
+    ∃ count, count < 17 ∧ image.read (fp * gpow 5) = some (ofK (gpow count)) := by
+  have small : κ < 64 := lt_of_le_of_lt memoryBound (by decide)
+  have equations := equations_of_run image steps fp execution
+  obtain ⟨leftWord, leftLoad, _⟩ := equations
+    ⟨.load (.local (gpow 8)) 1, .local (gpow 11)⟩
+    (List.mem_filterMap.mpr ⟨.deref (gpow 8) 1 (gpow 11) .cell, by decide +kernel, rfl⟩)
+  obtain ⟨rightWord, rightLoad, _⟩ := equations
+    ⟨.load (.local (gpow 10)) 1, .local (gpow 12)⟩
+    (List.mem_filterMap.mpr ⟨.deref (gpow 10) 1 (gpow 12) .cell, by decide +kernel, rfl⟩)
+  obtain ⟨leftIndex, leftAt⟩ := ExponentRange.read_exponent image small fp _ _ leftLoad
+  obtain ⟨rightIndex, rightAt⟩ := ExponentRange.read_exponent image small fp _ _ rightLoad
+  obtain ⟨literal, literalAt, literalValue⟩ := equations
+    ⟨.local (gpow 9), .constant (ofK (K.ofBits 65536))⟩
+    (List.mem_filterMap.mpr ⟨.setConstant (gpow 9) (ofK (K.ofBits 65536)), by decide +kernel, rfl⟩)
+  have boundRead : image.read (fp * gpow 9) = some (ofK (K.ofBits 65536)) := literalAt.trans literalValue.symm
+  have multiplied := multiply image.read fp equations 2 8 10 9 rfl _ _ leftAt rightAt
+  have base : gpow leftIndex.val * gpow rightIndex.val = K.ofBits 65536 :=
+    ofK_injective ((ofK_mul _ _).trans (Option.some.inj (multiplied.symm.trans boundRead)))
+  have literalBound : K.ofBits 65536 * g = gpow 17 := by decide +kernel
+  have encoded : gpow (leftIndex.val + rightIndex.val + 1) = gpow 17 := by
+    rw [gpow, pow_succ, pow_add, base, literalBound]
+  have capacity : 2 ^ κ ≤ (2 : Nat) ^ 32 := Nat.pow_le_pow_right (by decide) memoryBound
+  have bounded : leftIndex.val + rightIndex.val + 1 < 2 ^ 64 - 1 := by
+    have := leftIndex.isLt
+    have := rightIndex.isLt
+    omega
+  have exactBound := gpow_injOn bounded (by decide : 17 < 2 ^ 64 - 1) encoded
+  obtain ⟨oneValue, oneAt, oneLiteral⟩ := equations ⟨.local (gpow 36), .constant 1⟩
+    (List.mem_filterMap.mpr ⟨.setConstant (gpow 36) 1, by decide +kernel, rfl⟩)
+  have one : image.read (fp * gpow 36) = some 1 := oneAt.trans oneLiteral.symm
+  have output := multiply image.read fp equations 31 8 36 5 rfl _ _ leftAt one
+  exact ⟨leftIndex.val, by omega, by simpa only [mul_one] using output⟩
 
 end LeanVmSecurity.Recursion.GuestReader.ChildSplit

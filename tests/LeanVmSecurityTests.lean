@@ -253,3 +253,9 @@ import LeanVmSecurityTests.GuestChildPath
 import LeanVmSecurityTests.GuestChildSplitCall
 
 import LeanVmSecurityTests.GuestMonoCall
+
+import LeanVmSecurityTests.GuestChildTables
+
+import LeanVmSecurityTests.GuestChildEncoding
+
+import LeanVmSecurityTests.GuestAnyCall
