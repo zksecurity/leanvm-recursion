@@ -5,6 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import LeanVmSecurity.Recursion.Guest.Coverage
+public import LeanVmSecurity.Recursion.Guest.ChildSlots
 meta import Lean.Util.CollectAxioms
 meta import Lean.Elab.Command
 
@@ -63,7 +64,7 @@ end LeanVmSecurityTests.GuestCoverage
 open Lean Elab Command in
 run_cmd do
   for (name, _) in (← getEnv).constants.toList do
-    if ["LeanVmSecurity.Recursion.CoverageTable.", "LeanVmSecurityTests.GuestCoverage."].any
+    if ["LeanVmSecurity.Recursion.CoverageTable.", "LeanVmSecurity.Recursion.GuestReader.childSlots_spec", "LeanVmSecurityTests.GuestCoverage."].any
         (fun namespaceName => name.toString.startsWith namespaceName) then
       for axiomName in ← collectAxioms name do
         unless [``propext, ``Classical.choice, ``Quot.sound].contains axiomName do

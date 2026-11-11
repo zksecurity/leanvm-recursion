@@ -5,7 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 
-public import LeanVmSecurity.Recursion.Guest.Transport
+public import LeanVmSecurity.Recursion.Guest.DecodeFacts
 
 /-! The pinned aggregation guest's concrete execution-to-application reader. -/
 
@@ -94,11 +94,14 @@ def coverageMark (memory : Memory) (base : E) (slot mark : Nat) : Except String 
   unless (← memory.cellAt base slot) == ofK (gpow mark) do throw "coverage mark differs from occurrence"
 
 /-- Decode all records after replay, with bounded pointers, counts, slot assignments and public binding. -/
-def decodeMemory (setup : Setup) (input : PublicInput) (memory : Memory) : Decode (Decoded setup) := do
+def decodeMemoryBound (setup : Setup) (input : PublicInput) (memory : Memory) :
+    Decode {decoded : Decoded setup // decoded.data.statement.publicInput = input} := do
   unless setup.variables == GuestLayout.bytecodeVariables do throw "pinned bytecode variable count"
   unless setup.program.logSize == GuestLayout.bytecodeLog do throw "pinned bytecode log"
-  let seed ← pop "fs_seed" GuestLayout.digestCells
-  let iv ← cellsDigest seed 0
+  let seedResult ← Decode.withResultProof (pop "fs_seed" GuestLayout.digestCells)
+  let seed := seedResult.val
+  let ivResult ← withResultProof (cellsDigest seed 0)
+  let iv := ivResult.val
   let counts ← pop "meta" GuestLayout.metaCells
   let nx ← memory.count counts[0]! GuestLayout.maxClaims
   let dx ← memory.count counts[1]! GuestLayout.maxClaims
@@ -204,12 +207,17 @@ def decodeMemory (setup : Setup) (input : PublicInput) (memory : Memory) : Decod
       pure path
   let data : GuestData setup := ⟨⟨iv, xmss, sphincs, daDigest da, carried⟩, children, rawX, rawS,
     ⟨extrasX, slotsX⟩, ⟨extrasS, slotsS⟩, path, direct⟩
-  let header := seed.toList ++ Commit.digestScalars (claimListDigest xmss) ++
-    Commit.digestScalars (claimListDigest sphincs) ++ Commit.digestScalars (daDigest da)
-  let headerBytes ← header.foldlM (fun bytes cell => do return bytes ++ (← cellBytes cell)) ByteArray.empty
-  let preimage := headerBytes ++ Commit.leafBytes (Commit.extensionLeaf carried.paddedWords)
-  unless Wire.statementInput ⟨(Commit.hash preimage).toArray⟩ == input do throw "root statement/public-input hash"
-  return ⟨data, xmss, sphincs, da, carried, transports⟩
+  let inputResult ← withResultProof (checkStatementInput input data.statement seed.toList)
+  have seedWidth : seed.size = 2 := by
+    obtain ⟨before, after, consumed⟩ := seedResult.property
+    exact pop_size "fs_seed" GuestLayout.digestCells before after seed consumed
+  have seedBytes := cellsDigest_seed_bytes seed iv seedWidth ivResult.property
+  return ⟨⟨data, xmss, sphincs, da, carried, transports⟩,
+    checkStatementInput_sound input data.statement seed.toList seedBytes inputResult.property⟩
+
+/-- Decode application records while retaining successful public-input equality only as erased proof data. -/
+def decodeMemory (setup : Setup) (input : PublicInput) (memory : Memory) : Decode (Decoded setup) := do
+  return (← decodeMemoryBound setup input memory).val
 
 /-- Decode an execution memory image plus its public input, with no fixture artifacts. -/
 def decodeImage (setup : Setup) (memoryLog fuel : Nat)

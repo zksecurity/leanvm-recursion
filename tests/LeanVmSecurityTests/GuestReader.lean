@@ -85,31 +85,35 @@ def fullLeafRecoveryGap : IO Unit := do
 def rejectedEncodings : IO Unit := do
   lazyAdvice
   fullLeafRecoveryGap
-  if capacity : 24 * 64 < USize.size then
-    let book ← IO.ofExcept ((Fast.WordBook.build 64 capacity).mapError (fun e => s!"{repr e}"))
-    let memory : GuestReader.Memory := ⟨⟨Array.replicate (24 * 32) 0⟩, 32, 64, book⟩
-    check "last bounded generator power" ((memory.log (ofK (gpow 31))).toOption == some 31)
-    check "code capacity cannot widen memory pointers" (memory.log (ofK (gpow 32))).toOption.isNone
-    check "extension-valued pointer" (memory.log (E.ofLimbs 1 1 0)).toOption.isNone
-    check "zero is not a generator power" (memory.log 0).toOption.isNone
-    check "bounded child count" ((memory.count (ofK (gpow 16)) GuestLayout.maxChildren).toOption == some 16)
-    check "exclusive child cap" (memory.count (ofK (gpow 17)) GuestLayout.maxChildren).toOption.isNone
-    check "read crosses memory boundary" (memory.cells 31 2).toOption.isNone
-    check "canonical digest cells" (cellBytes (E.ofLimbs 0 0 1)).toOption.isNone
-    check "missing advice" ((pop "meta" GuestLayout.metaCells).run' {}).toOption.isNone
-    let malformed : Channels := ({} : Channels).insert "meta" [testSpan #[0]]
-    check "wrong advice width" ((pop "meta" GuestLayout.metaCells).run' malformed).toOption.isNone
-    let contradictory : Channels := ({} : Channels).insert "merkle_leaf_rows" [testSpan #[ofK 1], testSpan #[ofK 2]]
-      |>.insert "merkle_children" [testSpan #[], testSpan #[]]
-    let occurrences ← IO.ofExcept
-      ((occurrenceBatch 1 1 [0, 0] (testSpan (Array.replicate 8 0))).run' contradictory)
-    check "decoded occurrences preserve disagreeing rows"
-      (occurrences.paths.map (·.leaf) == [[1], [2]])
-    check "pruning keeps the first row at a position"
-      ((Commit.prune 1 occurrences.paths).leafData == [[1]])
-    let table ← IO.ofExcept sites
-    check "all compiler witness sites" (table.toList.foldl (fun total entry => total + entry.2.length) 0 == 43332)
-  else throw (IO.userError "machine index size")
+  let memory : GuestReader.Memory := ⟨⟨Array.replicate (24 * 32) 0⟩, 5⟩
+  let unused : Site := ⟨"unused", false, 1000, 0, 0⟩
+  let metadata := ({} : Std.HashMap Nat (List Site)).insert 0 [unused]
+  let recovered ← IO.ofExcept (eventsAt memory metadata 1 [⟨gpow 0, 0⟩])
+  check "event recovery does not resolve an unused frame"
+    (recovered.size == 1 && match recovered[0]? with
+      | some event => event.destination.cells 0 0 == .ok #[]
+      | none => false)
+  check "last bounded generator power" ((memory.log (ofK (gpow 31))).toOption == some 31)
+  check "outside the semantic memory domain" (memory.log (ofK (gpow 32))).toOption.isNone
+  check "extension-valued pointer" (memory.log (E.ofLimbs 1 1 0)).toOption.isNone
+  check "zero is not a generator power" (memory.log 0).toOption.isNone
+  check "bounded child count" ((memory.count (ofK (gpow 16)) GuestLayout.maxChildren).toOption == some 16)
+  check "exclusive child cap" (memory.count (ofK (gpow 17)) GuestLayout.maxChildren).toOption.isNone
+  check "read crosses memory boundary" (memory.cells 31 2).toOption.isNone
+  check "canonical digest cells" (cellBytes (E.ofLimbs 0 0 1)).toOption.isNone
+  check "missing advice" ((pop "meta" GuestLayout.metaCells).run' {}).toOption.isNone
+  let malformed : Channels := ({} : Channels).insert "meta" [testSpan #[0]]
+  check "wrong advice width" ((pop "meta" GuestLayout.metaCells).run' malformed).toOption.isNone
+  let contradictory : Channels := ({} : Channels).insert "merkle_leaf_rows" [testSpan #[ofK 1], testSpan #[ofK 2]]
+    |>.insert "merkle_children" [testSpan #[], testSpan #[]]
+  let occurrences ← IO.ofExcept
+    ((occurrenceBatch 1 1 [0, 0] (testSpan (Array.replicate 8 0))).run' contradictory)
+  check "decoded occurrences preserve disagreeing rows"
+    (occurrences.paths.map (·.leaf) == [[1], [2]])
+  check "pruning keeps the first row at a position"
+    ((Commit.prune 1 occurrences.paths).leafData == [[1]])
+  let table := sites
+  check "all compiler witness sites" (table.toList.foldl (fun total entry => total + entry.2.length) 0 == 43332)
 
 /-- Inherited digests bind the same public bytes while native verification demands their preimage. -/
 def inheritedDa : IO Unit := do

@@ -226,3 +226,7 @@ import LeanVmSecurityTests.GuestLoopEntry
 public import LeanVmSecurityTests.MerkleTrace
 public import LeanVmSecurityTests.WitnessHistory
 public import LeanVmSecurityTests.OracleAuthentication
+
+import LeanVmSecurityTests.GuestCoverage
+import LeanVmSecurityTests.GuestLayout
+import LeanVmSecurityTests.GuestBoundary

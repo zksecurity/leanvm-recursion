@@ -51,17 +51,16 @@ theorem imageBytes_size {κ : Nat} (image : MemImage κ) :
     List.length_nil]
   omega
 
-/-- Reading the serialized logical image recovers its exact extension cell for any address book. -/
-theorem memory_cell_imageBytes {κ capacity : Nat} (image : MemImage κ)
-    (book : LeanVmSecurity.Prover.Fast.WordBook capacity) (i : Fin (2 ^ κ)) :
-    (Memory.mk (imageBytes image) (2 ^ κ) capacity book).cell i.val = .ok (image i) := by
+/-- Reading the serialized logical image recovers its exact extension cell. -/
+theorem memory_cell_imageBytes {κ : Nat} (image : MemImage κ) (i : Fin (2 ^ κ)) :
+    (Memory.mk (imageBytes image) κ).cell i.val = .ok (image i) := by
   have first := imageBytes_readWord image i 0
   have second := imageBytes_readWord image i 1
   have third := imageBytes_readWord image i 2
   simp only [Fin.val_zero, Nat.mul_zero, Nat.add_zero] at first
   simp only [Fin.val_one, Nat.mul_one] at second
   change Commit.readWord (imageBytes image) (24 * i.val + 16) = _ at third
-  simp only [Memory.cell, i.isLt, ↓reduceIte]
+  simp only [Memory.cell, Memory.size, i.isLt, ↓reduceIte]
   change Except.ok (E.ofLimbs
     (wordLane (Commit.readWord (imageBytes image) (24 * i.val)))
     (wordLane (Commit.readWord (imageBytes image) (24 * i.val + 8)))
