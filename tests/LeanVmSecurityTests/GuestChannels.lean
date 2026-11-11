@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 -/
 module
 
-public import LeanVmSecurity.Recursion.Guest.EventFacts
+public import LeanVmSecurity.Recursion.Guest.SiteFacts
 meta import Lean.Util.CollectAxioms
 meta import Lean.Elab.Command
 
@@ -41,7 +41,9 @@ end LeanVmSecurityTests.GuestChannels
 
 open Lean Elab Command in
 run_cmd do
-  for name in [``LeanVmSecurity.Recursion.GuestReader.eventList_append,
+  for name in [``LeanVmSecurity.Recursion.GuestReader.instructionEvents_meta,
+      ``LeanVmSecurity.Recursion.GuestReader.instructionEvents_seed,
+      ``LeanVmSecurity.Recursion.GuestReader.eventList_append,
       ``LeanVmSecurity.Recursion.GuestReader.eventList_at,
       ``LeanVmSecurity.Recursion.GuestReader.channels_at,
       ``LeanVmSecurity.Recursion.GuestReader.channels_order,
