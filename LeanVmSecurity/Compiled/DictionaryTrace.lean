@@ -129,18 +129,18 @@ theorem decodePairInput_bytes (input : ByteArray) (pair : Commit.Digest × Commi
   simp only [Codec.prod, bytes] at decoded
   by_cases first : (input.data.toList.take 32).length = 32
   · by_cases second : ((input.data.toList.drop 32).take 32).length = 32
-    · simp only [first, second, dite_true, Option.bind_some, Option.map_some, bind, Option.bind] at decoded
+    · simp only [first, second, dite_true, Option.map_some, bind, Option.bind] at decoded
       split at decoded
       · rename_i empty
         cases Option.some.inj decoded
         cases input with | mk data =>
         congr 1
         apply Array.ext'
-        simp only [Array.toList_append, Vector.toList_toArray, List.isEmpty_iff, List.drop_drop] at empty ⊢
+        simp only [Array.toList_append, List.isEmpty_iff, List.drop_drop] at empty ⊢
         conv_rhs => rw [← List.take_append_drop 32 data.toList, ← List.take_append_drop 32 (data.toList.drop 32)]
         rw [List.drop_drop, empty, List.append_nil]
       · cases decoded
-    · simp only [first, second, dite_true, dite_false, Option.bind_some, Option.map_none, bind,
+    · simp only [first, second, dite_true, dite_false, Option.map_none, bind,
         Option.bind] at decoded
       cases decoded
   · simp only [first, dite_false, bind, Option.bind] at decoded
