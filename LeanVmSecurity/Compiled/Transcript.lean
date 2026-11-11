@@ -116,6 +116,119 @@ def Presentation.grindingChecks : {original : Protocol} → (presentation : Pres
         next.grindingChecks path.2 (Transcript.grindCheck state bits path.1).2
   | _, @Presentation.challenge _ _ _ _ _ _ _ draw next, path, state => next.grindingChecks path.2 (draw.run state).2
 
+/-- The grinding bits of the nonce immediately before the challenge a key ends at, if any. -/
+def Presentation.keyGrind : {original : Protocol} → (presentation : Presentation original) →
+    Prefix PUnit (StandardBcs.compiledCoin Commit.Digest presentation.coin) → Option ℕ → Option ℕ
+  | _, .refine wire _, pre, before => wire.keyGrind pre before
+  | _, .done, pre, _ => nomatch pre
+  | _, @Presentation.sender _ _ _ _ next, pre, _ => (next pre.1).keyGrind pre.2 none
+  | _, @Presentation.reveal _ _ _ _ _ next, pre, _ => next.keyGrind pre.2 none
+  | _, @Presentation.merkle _ _ _ _ _ next, pre, _ => next.keyGrind pre.2 none
+  | _, @Presentation.announce _ _ _ _ _ next, pre, _ => (next pre.1).keyGrind pre.2 none
+  | _, .grind bits next, pre, _ => next.keyGrind pre.2 (some bits)
+  | _, @Presentation.challenge _ _ _ _ _ _ _ _ next, pre, before => match pre with
+      | .inl _ => before
+      | .inr pair => next.keyGrind pair.2 none
+
+/-- The low seventeen bits of a grinding squeeze. -/
+abbrev GrindProbe := Fin (2 ^ 17)
+
+/-- The low seventeen bits of a squeeze's first limb, the window the verifier's grinding test reads. -/
+def grindProbe (squeeze : E) : GrindProbe :=
+  ⟨(Semantics.laneWord (squeeze.limb 0)).toNat % 2 ^ 17, Nat.mod_lt _ (Nat.two_pow_pos 17)⟩
+
+/-- The grinding probe a key reads from a duplex state: the squeeze of the nonce immediately before the
+challenge it ends at, replayed along the key's prefix as `grindingChecks` replays it. -/
+def Presentation.keyProbe : {original : Protocol} → (presentation : Presentation original) →
+    Prefix PUnit (StandardBcs.compiledCoin Commit.Digest presentation.coin) → Transcript.State →
+      GrindProbe → GrindProbe
+  | _, .refine wire _, pre, state, before => wire.keyProbe pre state before
+  | _, .done, pre, _, _ => nomatch pre
+  | _, @Presentation.sender _ _ _ encode next, pre, state, _ =>
+      (next pre.1).keyProbe pre.2 (Transcript.replay state (encode pre.1)) 0
+  | _, @Presentation.reveal _ _ _ _ encode next, pre, state, _ =>
+      next.keyProbe pre.2 (Transcript.replay state (encode pre.1)) 0
+  | _, @Presentation.merkle _ _ _ _ _ next, pre, state, _ =>
+      next.keyProbe pre.2 (Transcript.replay state (Transcript.digestEvents pre.1)) 0
+  | _, @Presentation.announce _ _ _ encode _ next, pre, state, _ =>
+      (next pre.1).keyProbe pre.2 (Transcript.replay state (encode pre.1)) 0
+  | _, .grind bits next, pre, state, _ =>
+      next.keyProbe pre.2 (Transcript.grindCheck state bits pre.1).2
+        (grindProbe (Transcript.squeeze (Transcript.absorb state (.nonce pre.1))).1)
+  | _, @Presentation.challenge _ _ _ _ _ _ _ draw next, pre, state, before => match pre with
+      | .inl _ => before
+      | .inr pair => next.keyProbe pair.2 (draw.run state).2 0
+
+/-- A passing grinding test has `bits` low zero bits in its probe. -/
+theorem grindProbe_passes (state : Transcript.State) (bits : ℕ) (nonce : E)
+    (passed : (Transcript.grindCheck state bits nonce).1 = true) :
+    (grindProbe (Transcript.squeeze (Transcript.absorb state (.nonce nonce))).1).val % 2 ^ bits = 0 := by
+  by_cases zero : bits = 0
+  · subst zero
+    exact Nat.mod_one _
+  have low := of_decide_eq_true ((Transcript.grind_acceptance state bits nonce passed).2 zero)
+  change (Semantics.laneWord _).toNat % 2 ^ 17 % 2 ^ bits = 0
+  generalize (Semantics.laneWord ((Transcript.squeeze (Transcript.absorb state (.nonce nonce))).1.limb 0)).toNat = a
+    at low ⊢
+  by_cases small : bits ≤ 17
+  · rw [Nat.mod_mod_of_dvd _ (Nat.pow_dvd_pow 2 small)]
+    rwa [Nat.min_eq_left (by omega)] at low
+  · have divides : 2 ^ 17 ∣ a := (Nat.pow_dvd_pow 2 (by omega : 17 ≤ min bits 64)).trans
+      (Nat.dvd_of_mod_eq_zero low)
+    rw [Nat.mod_eq_zero_of_dvd divides, Nat.zero_mod]
+
+/-- Along a path whose grinding checks pass, every key drawn after a grinding nonce of `bits` bits reads
+a probe with `bits` low zero bits. -/
+theorem Presentation.grindingChecks_keyProbe {original : Protocol} (presentation : Presentation original)
+    (path : (StandardBcs.compile Commit.Digest presentation.coin).tree.ExecutionPath) (state : Transcript.State)
+    (checks : presentation.grindingChecks path state) (before : Option ℕ) (probe : GrindProbe)
+    (passes : ∀ bits, before = some bits → probe.val % 2 ^ bits = 0) :
+    ∀ pre ∈ prefixKeys (StandardBcs.compiledCoin Commit.Digest presentation.coin)
+        (CorrelationIntractable.erasePath _ path), ∀ bits,
+      presentation.keyGrind pre before = some bits → (presentation.keyProbe pre state probe).val % 2 ^ bits = 0 := by
+  induction presentation generalizing state before probe with
+  | refine wire projection ih => exact ih path state checks before probe passes
+  | done => intro pre member; exact nomatch pre
+  | sender encode next ih =>
+      intro pre member
+      change pre ∈ (prefixKeys (StandardBcs.compiledCoin Commit.Digest (next path.1).coin)
+        (CorrelationIntractable.erasePath _ path.2)).map (Sigma.mk path.1) at member
+      obtain ⟨q, inner, rfl⟩ := List.mem_map.mp member
+      exact ih path.1 path.2 _ checks none 0 nofun q inner
+  | reveal encode next ih =>
+      intro pre member
+      change pre ∈ (prefixKeys (StandardBcs.compiledCoin Commit.Digest next.coin)
+        (CorrelationIntractable.erasePath _ path.2)).map (Sigma.mk path.1) at member
+      obtain ⟨q, inner, rfl⟩ := List.mem_map.mp member
+      exact ih path.2 _ checks none 0 nofun q inner
+  | merkle layout next ih =>
+      intro pre member
+      change pre ∈ (prefixKeys (StandardBcs.compiledCoin Commit.Digest next.coin)
+        (CorrelationIntractable.erasePath _ path.2)).map (Sigma.mk path.1) at member
+      obtain ⟨q, inner, rfl⟩ := List.mem_map.mp member
+      exact ih path.2 _ checks none 0 nofun q inner
+  | announce encode valid next ih =>
+      intro pre member
+      change pre ∈ (prefixKeys (StandardBcs.compiledCoin Commit.Digest (next path.1).coin)
+        (CorrelationIntractable.erasePath _ path.2)).map (Sigma.mk path.1) at member
+      obtain ⟨q, inner, rfl⟩ := List.mem_map.mp member
+      exact ih path.1 path.2 _ checks.2 none 0 nofun q inner
+  | grind bits next ih =>
+      intro pre member
+      change pre ∈ (prefixKeys (StandardBcs.compiledCoin Commit.Digest next.coin)
+        (CorrelationIntractable.erasePath _ path.2)).map (Sigma.mk path.1) at member
+      obtain ⟨q, inner, rfl⟩ := List.mem_map.mp member
+      exact ih path.2 _ checks.2 (some bits) _
+        (fun _ same => Option.some.inj same ▸ grindProbe_passes state bits path.1 checks.1) q inner
+  | challenge move shape draw next ih =>
+      intro pre member
+      change pre ∈ .inl PUnit.unit :: (prefixKeys (StandardBcs.compiledCoin Commit.Digest next.coin)
+        (CorrelationIntractable.erasePath _ path.2)).map (fun q => .inr ⟨PUnit.unit, q⟩) at member
+      rcases List.mem_cons.mp member with rfl | member
+      · exact passes
+      · obtain ⟨q, inner, rfl⟩ := List.mem_map.mp member
+        exact ih path.2 _ checks none 0 nofun q inner
+
 /-- Compiled acceptance checks the IOP, setup and grinding, and binds seed bytes to the indexed program. -/
 def accept (hash : ByteArray → Commit.Digest) {prog : Semantics.Program} {input : Semantics.PublicInput}
     {M p : ℕ} (params : Compose.Parameters prog input M p) (bytecode : ByteArray) (proof : Proof params) :

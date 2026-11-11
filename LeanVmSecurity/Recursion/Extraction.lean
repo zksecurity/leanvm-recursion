@@ -82,16 +82,13 @@ theorem sound (setup : Setup) (guest : GuestInterface setup) (correct : GuestCor
     good _ (by cases depth <;> exact List.mem_cons_self)
   have known : (argument setup guest).Relation (A c).1 (extractWitness setup A X c) := by
     by_contra failed
-    rcases oneLevel_failure_events setup guest correct A X c ⟨accepted, failed⟩ with
-      merkle | algebraic | query | collision
-    · exact rootGood (Or.inl merkle)
-    · exact rootGood (Or.inr (Or.inl algebraic))
-    · exact rootGood (Or.inr (Or.inr (Or.inl query)))
-    · exact rootGood (Or.inr (Or.inr (Or.inr (Or.inr collision))))
+    rcases oneLevel_failure_events setup guest correct A X c ⟨accepted, failed⟩ with events | collision
+    · exact rootGood (Or.inl events)
+    · exact rootGood (Or.inr (Or.inr collision))
   have noEscape : ¬ BatchEscape setup (Batch.challengeTable setup)
       ⟨(guest.read (extractWitness setup A X c).interpret).batchInputs,
         (guest.read (extractWitness setup A X c).interpret).batch⟩ :=
-    fun escaped => rootGood (Or.inr (Or.inr (Or.inr (Or.inl escaped))))
+    fun escaped => rootGood (Or.inr (Or.inl escaped))
   have full := full_relation setup guest (A c).1 (extractWitness setup A X c)
     known fresh carried noEscape
   cases depth with

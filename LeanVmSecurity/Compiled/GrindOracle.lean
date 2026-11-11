@@ -10,9 +10,9 @@ public import VCVio.OracleComp.EvalDist.Sum
 
 /-! Query grinding in the record game. In the random-oracle model, the squeeze that WHIR grinding
 discards before a challenge is part of that challenge's oracle answer: its low seventeen bits are the
-answer's grinding probe. A record grinds when every challenge drawn after a grinding nonce has a probe
-with the nonce's number of low zero bits. A record that grinds and wins is bad at a key of its own path
-whose probe passed, so a key drawn after a 17-bit nonce pays `2^-17` times its error. -/
+answer's grinding probe, and a record grinds (`Indexed.Grinds`) at the probes the log records. A record
+that grinds and wins is bad at a key of its own path whose probe passed, so a key drawn after a 17-bit
+nonce pays `2^-17` times its error. -/
 
 set_option autoImplicit false
 set_option smartUnfolding false
@@ -42,21 +42,21 @@ def Presentation.announced : {original : Protocol} → (presentation : Presentat
 /-- A uniform 17-bit probe is zero with probability `2^-17`, independently of the challenge. -/
 theorem prEvent_probe_le {α : Type} [SampleableType α] (event : α → Prop) (error : ℝ≥0∞)
     (bounded : Pr{let x ← ($ᵗ α : ProbComp α)}[event x] ≤ error) :
-    Pr{let z ← ($ᵗ (α × JointWitnessOracle.GrindProbe) : ProbComp _)}[event z.1 ∧ z.2 = 0] ≤
+    Pr{let z ← ($ᵗ (α × GrindProbe) : ProbComp _)}[event z.1 ∧ z.2 = 0] ≤
       error * ((2 : ℝ≥0∞) ^ 17)⁻¹ := by
   classical
   rw [← SampleableType.prEvent_uniformSample_pair_of_bijective (g := fun y x => (x, y))
-    (Equiv.prodComm JointWitnessOracle.GrindProbe α).bijective]
+    (Equiv.prodComm GrindProbe α).bijective]
   rw [prEvent_bind_eq_tsum_prEvent]
-  have each : ∀ y : JointWitnessOracle.GrindProbe,
+  have each : ∀ y : GrindProbe,
       Pr{let x ← ($ᵗ α : ProbComp α)}[event x ∧ y = 0] ≤ if y = 0 then error else 0 := by
     intro y
     split
     · exact (prEvent_mono _ _ _ fun _ both => both.1).trans bounded
     · exact (prEvent_eq_zero_of_forall_not _ _ fun _ both => by simp_all).le
-  calc _ ≤ ∑' y, Pr{let z ← ($ᵗ JointWitnessOracle.GrindProbe : ProbComp _)}[z = y] *
+  calc _ ≤ ∑' y, Pr{let z ← ($ᵗ GrindProbe : ProbComp _)}[z = y] *
           (if y = 0 then error else 0) := ENNReal.tsum_le_tsum fun y => by gcongr; exact each y
-    _ = Pr{let z ← ($ᵗ JointWitnessOracle.GrindProbe : ProbComp _)}[z = 0] * error := by
+    _ = Pr{let z ← ($ᵗ GrindProbe : ProbComp _)}[z = 0] * error := by
         simp only [mul_ite, mul_zero]
         exact tsum_ite_eq 0 _
     _ = error * ((2 : ℝ≥0∞) ^ 17)⁻¹ := by
@@ -71,7 +71,7 @@ variable {S : Type} (family : Indexed.Family S) [DecidableEq (JointWitnessOracle
 
 /-- The grinding probes recorded in a log; unrecorded keys read zero. -/
 noncomputable def logProbes (log : QueryLog (JointWitnessOracle.Spec family)) :
-    JointWitnessOracle.Key family → JointWitnessOracle.GrindProbe :=
+    JointWitnessOracle.Key family → GrindProbe :=
   fun key => ((Bcs.cacheOf (freshen log []) (.inr key)).getD (Classical.arbitrary _)).2
 
 /-- The logged probes return every recorded probe of an actual execution. -/
@@ -84,13 +84,6 @@ theorem logProbes_eq {α : Type} (program : OracleComp (JointWitnessOracle.Spec 
   rw [freshen_tableLog_known program table _ member]
   rfl
 
-/-- A record grinds at the given probes: every challenge of its path drawn after a grinding nonce of
-`bits` bits has a probe with `bits` low zero bits. -/
-def GrindPasses (probes : JointWitnessOracle.Key family → JointWitnessOracle.GrindProbe)
-    (proof : Indexed.Proof family) : Prop :=
-  ∀ key ∈ recordKeys family proof, ∀ bits,
-    (presentation (family.params key.1)).keyGrind key.2 none = some bits → (probes key).val % 2 ^ bits = 0
-
 /-- Accepted extraction failure in the grinding record game: some listed proof's transcript and opening
 verify at the logged answers, its announcement is valid, its seed is the program's, it grinds at the
 logged probes, and the extractor reading the dictionary of the adversary's log fails the input relation. -/
@@ -100,7 +93,7 @@ def FailsGrind (bytecode : ByteArray) (result : List (Indexed.Proof family) ×
     Indexed.openingVerify (logHash family result.2.2) family (logTable family result.2.2) proof ∧
       (presentation (family.params proof.1)).announced proof.2.1 ∧
       bytecode = Commit.programBytes family.program ∧
-      GrindPasses family (logProbes family result.2.2) proof ∧
+      Indexed.Grinds family (logProbes family result.2.2) proof ∧
       ¬ (Compose.inputState (family.params proof.1)).holds
         (Indexed.compositeExtractor (logHash family result.2.2) family (fun _ : PUnit => proof)
           (Indexed.dictionaryExtractor result.2.1) PUnit.unit)
@@ -109,7 +102,7 @@ def FailsGrind (bytecode : ByteArray) (result : List (Indexed.Proof family) ×
 the witness game. -/
 def WinGrind (result : List (Indexed.Proof family) × List (Commit.Digest × ByteArray) ×
     QueryLog (JointWitnessOracle.Spec family)) : Prop :=
-  ∃ proof ∈ result.1, GrindPasses family (logProbes family result.2.2) proof ∧
+  ∃ proof ∈ result.1, Indexed.Grinds family (logProbes family result.2.2) proof ∧
     (Indexed.Aware (logHash family result.2.2) family result.2.1 (logTable family result.2.2) proof ∨
       Indexed.WitnessBad (logHash family result.2.2) family result.2.1 (logTable family result.2.2) proof)
 
@@ -143,8 +136,8 @@ noncomputable def grindQueryError : ByteArray ⊕ JointWitnessOracle.Key family 
 theorem grindBad_density {α : Type} (program : OracleComp (JointWitnessOracle.Spec family) α)
     (key : JointWitnessOracle.Key family)
     (table : (query : ByteArray ⊕ JointWitnessOracle.Key family) → (JointWitnessOracle.Spec family).Range query) :
-    Pr{let value ← ($ᵗ (key.Challenge × JointWitnessOracle.GrindProbe) :
-        ProbComp (key.Challenge × JointWitnessOracle.GrindProbe))}[
+    Pr{let value ← ($ᵗ (key.Challenge × GrindProbe) :
+        ProbComp (key.Challenge × GrindProbe))}[
       GrindBad family program key (Function.update table (.inr key) value)] ≤ grindError family key := by
   classical
   unfold grindError
@@ -170,7 +163,7 @@ theorem experiment_grindBad (A : OracleComp (JointWitnessOracle.Spec family) (Li
       GrindBad family (experiment family A) key table := by
   rw [experiment_eval] at won
   obtain ⟨proof, member, grinds, events⟩ := won
-  have found : ∃ key ∈ recordKeys family proof,
+  have found : ∃ key ∈ Indexed.recordKeys family proof,
       ⟨.inr key, table (.inr key)⟩ ∈ tableQueryLog (experiment family A) table ∧
         JointWitnessOracle.FrozenBad family (experiment family A) key table := by
     rcases events with (unexplained | escape) | witness
@@ -241,6 +234,21 @@ theorem experimentGrind_le_weighted
     (good_experimentGrind_le_weighted family A budget weighted))
   rw [← projection, prEvent_map]
   exact bound.trans_eq (add_comm _ _)
+
+/-- Some listed record grinds and is unaware with probability at most the grinding record-game bound. -/
+theorem awareGrind_le_weighted
+    (A : OracleComp (JointWitnessOracle.Spec family) (List (Indexed.Proof family)))
+    (queries : ℕ) (bounded : IsTotalQueryBound (experiment family A) queries)
+    (rootCount : ℕ) (boundedRoots : ∀ key, (JointWitnessOracle.roots family key).length ≤ rootCount)
+    (budget : ℝ≥0∞)
+    (weighted : WorstCaseCostBound (experiment family A) ⟨grindQueryError family⟩ budget) :
+    Pr{let result ← (simulateQ randomOracle (experiment family A)).run' ∅}[
+      ∃ proof ∈ result.1, Indexed.Grinds family (logProbes family result.2.2) proof ∧
+        Indexed.Aware (logHash family result.2.2) family result.2.1 (logTable family result.2.2) proof] ≤
+      budget + ((max 2 rootCount + 1) * queries * queries : ℕ) / (2 ^ 256 : ℝ≥0∞) :=
+  (prEvent_mono _ _ _ (fun _ aware =>
+    let ⟨proof, member, grinds, unaware⟩ := aware; ⟨proof, member, grinds, Or.inl unaware⟩)).trans
+    (experimentGrind_le_weighted family A queries bounded rootCount boundedRoots budget weighted)
 
 /-- Random-oracle knowledge soundness of one compiled proof with grinding at the oracle's probes: it
 verifies and grinds while the extractor reading the dictionary of the adversary's own commitment-query

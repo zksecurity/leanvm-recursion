@@ -20,20 +20,6 @@ namespace LeanVmSecurity.Compiled
 open LeanVmSecurity.Field LeanVmSecurity.Protocol
 open Interaction Interaction.Oracle Interaction.Oracle.Security StandardBcs StateRestoration
 
-/-- The grinding bits of the nonce immediately before the challenge a key ends at, if any. -/
-def Presentation.keyGrind : {original : Protocol} → (presentation : Presentation original) →
-    Prefix PUnit (compiledCoin Commit.Digest presentation.coin) → Option ℕ → Option ℕ
-  | _, .refine wire _, pre, before => wire.keyGrind pre before
-  | _, .done, pre, _ => nomatch pre
-  | _, @Presentation.sender _ _ _ _ next, pre, _ => (next pre.1).keyGrind pre.2 none
-  | _, @Presentation.reveal _ _ _ _ _ next, pre, _ => next.keyGrind pre.2 none
-  | _, @Presentation.merkle _ _ _ _ _ next, pre, _ => next.keyGrind pre.2 none
-  | _, @Presentation.announce _ _ _ _ _ next, pre, _ => (next pre.1).keyGrind pre.2 none
-  | _, .grind bits next, pre, _ => next.keyGrind pre.2 (some bits)
-  | _, @Presentation.challenge _ _ _ _ _ _ _ _ next, pre, before => match pre with
-      | .inl _ => before
-      | .inr pair => next.keyGrind pair.2 none
-
 /-- Every challenge flagged in rank order directly follows a 17-bit grind. -/
 def Presentation.Labeled : {original : Protocol} → Presentation original → List Bool → Option ℕ → Prop
   | _, .refine wire _, labels, before => wire.Labeled labels before

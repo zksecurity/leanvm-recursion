@@ -731,6 +731,16 @@ def nodeData (setup : Setup) (guest : GuestInterface setup) {Coins : Type}
         (B c, X position.2 B c)),
     batchAdversary setup guest A X c, nodeCollision setup guest A X c⟩
 
+/-- A recorded step's compiled statement and proof as one record. -/
+def compiledProof (setup : Setup) (pair : NodeStatement setup × Proof setup) :
+    Compiled.Indexed.Proof (compiledFamily setup) :=
+  ⟨compiledStatement setup pair, pair.2.body⟩
+
+/-- The node grinds at the production probes replayed from its own statement's seed. -/
+def TreeNode.Grinds (setup : Setup) (node : TreeNode setup) : Prop :=
+  Compiled.Indexed.Grinds (compiledFamily setup)
+    (Compiled.Indexed.grindProbes (compiledFamily setup) setup.bytecode) (compiledProof setup node.pair)
+
 /-- An unexplained opening: a revealed operation hashes to its target but differs from the
 node's prediction for that target. -/
 def TreeNode.Unexplained (setup : Setup) (node : TreeNode setup) : Prop :=
@@ -762,25 +772,28 @@ def TreeNode.IncompleteQuery (setup : Setup) (node : TreeNode setup) : Prop :=
       (certificate setup (compiledStatement setup node.pair)).extractor node.pair.2.body.1 node.messages
       (StateRestoration.Table.fibre (challengeTable setup) (compiledStatement setup node.pair)) rank
 
-/-- Some recorded node has an unexplained opening or an incomplete-prefix query escape. -/
+/-- Some recorded node grinds and has an unexplained opening or an incomplete-prefix query escape. -/
 def awareTree (setup : Setup) {Coins : Type} (B : TreeAdversary setup Coins) (c : Coins) : Prop :=
-  ∃ node ∈ B c, node.Unexplained setup ∨ node.IncompleteQuery setup
+  ∃ node ∈ B c, node.Grinds setup ∧ (node.Unexplained setup ∨ node.IncompleteQuery setup)
 
-/-- Some node of the single supplied tree wins the falsifiable authenticated witness game. -/
+/-- Some grinding node of the single supplied tree wins the falsifiable authenticated witness game. -/
 def witnessCITree (setup : Setup) {Coins : Type} (B : TreeAdversary setup Coins) (c : Coins) : Prop :=
-  ∃ node ∈ B c, node.WitnessBad setup
+  ∃ node ∈ B c, node.Grinds setup ∧ node.WitnessBad setup
 
 /-- The witness tree experiment is a computable checker over the adversary's supplied nodes. -/
 def treeWitnessCheck (setup : Setup) {Coins : Type} (B : TreeAdversary setup Coins) (c : Coins) : Bool :=
-  (B c).any fun node => (List.range (Compiled.count node.pair.2.node.base)).any fun rank =>
-    StandardBcs.witnessCheck (Compiled.Indexed.witnessRefinement (compiledFamily setup)).toWitnessCIRelation
-      (challengeTable setup) (node.witnessOutput setup rank)
+  (B c).any fun node =>
+    Compiled.Indexed.grindsCheck (compiledFamily setup)
+        (Compiled.Indexed.grindProbes (compiledFamily setup) setup.bytecode) (compiledProof setup node.pair) &&
+      (List.range (Compiled.count node.pair.2.node.base)).any fun rank =>
+        StandardBcs.witnessCheck (Compiled.Indexed.witnessRefinement (compiledFamily setup)).toWitnessCIRelation
+          (challengeTable setup) (node.witnessOutput setup rank)
 
 /-- The executable witness tree experiment decides the named witness-CI event exactly. -/
 theorem treeWitnessCheck_iff (setup : Setup) {Coins : Type} (B : TreeAdversary setup Coins) (c : Coins) :
     treeWitnessCheck setup B c = true ↔ witnessCITree setup B c := by
-  simp only [treeWitnessCheck, List.any_eq_true, List.mem_range, witnessCITree, TreeNode.WitnessBad,
-    Finset.mem_range]
+  simp only [treeWitnessCheck, List.any_eq_true, List.mem_range, Bool.and_eq_true,
+    Compiled.Indexed.grindsCheck_iff, witnessCITree, TreeNode.Grinds, TreeNode.WitnessBad, Finset.mem_range]
 
 /-- Some batching transcript in the single extracted tree has a selected-key CI escape. -/
 def batchTree (setup : Setup) {Coins : Type} (B : TreeAdversary setup Coins) (c : Coins) : Prop :=
@@ -805,10 +818,13 @@ theorem nodeData_nodeBad_iff (setup : Setup) (guest : GuestInterface setup) {Coi
     exact ⟨_, List.mem_map.mpr ⟨position, (Compiled.Indexed.mem_positionList _ _ _ _).mpr member, rfl⟩, bad⟩
 
 
-/-- A recorded step's compiled statement and proof as one record. -/
-def compiledProof (setup : Setup) (pair : NodeStatement setup × Proof setup) :
-    Compiled.Indexed.Proof (compiledFamily setup) :=
-  ⟨compiledStatement setup pair, pair.2.body⟩
+/-- A step grinds exactly when its record grinds at the production probes. -/
+theorem nodeData_grinds_iff (setup : Setup) (guest : GuestInterface setup) {Coins : Type}
+    (A : Coins → NodeStatement setup × Proof setup) (X : ExtractorMap Coins (List K) Commit.Digest) (c : Coins) :
+    (nodeData setup guest A X c).Grinds setup ↔
+      Compiled.Indexed.Grinds (compiledFamily setup)
+        (Compiled.Indexed.grindProbes (compiledFamily setup) setup.bytecode) (compiledProof setup (A c)) :=
+  Iff.rfl
 
 /-- With a dictionary extractor, a step's unexplained opening is the generic record event at
 Keccak-256 on the step's own proof. -/
@@ -850,23 +866,27 @@ theorem nodeData_incompleteQuery_iff (setup : Setup) (guest : GuestInterface set
   apply and_congr Iff.rfl
   exact Compiled.Indexed.queryBad_single Commit.hash (compiledFamily setup) (compiledAdversary setup A) _ c _ rank
 
-/-- A failed deferred step exposes an unexplained opening, a witness-check win, or a query escape
-on an incomplete prefix. -/
+/-- A failed deferred step grinds and exposes an unexplained opening, a witness-check win, or a query
+escape on an incomplete prefix, or exposes a node collision. -/
 theorem oneLevel_failure_events (setup : Setup) (guest : GuestInterface setup)
     (correct : GuestCorrect guest) {Coins : Type}
     (A : Coins → NodeStatement setup × Proof setup)
     (X : ExtractorMap Coins (List K) Commit.Digest) (c : Coins)
     (bad : (argument setup guest).verify (A c).1 (A c).2 ∧
       ¬ (argument setup guest).Relation (A c).1 (extractWitness setup A X c)) :
-    (nodeData setup guest A X c).Unexplained setup ∨
-    (nodeData setup guest A X c).WitnessBad setup ∨ (nodeData setup guest A X c).IncompleteQuery setup ∨
+    ((nodeData setup guest A X c).Grinds setup ∧
+      ((nodeData setup guest A X c).Unexplained setup ∨
+        (nodeData setup guest A X c).WitnessBad setup ∨ (nodeData setup guest A X c).IncompleteQuery setup)) ∨
     Commit.Collision Commit.hash (nodeData setup guest A X c).collision.1
       (nodeData setup guest A X c).collision.2 := by
   classical
   by_cases collision : Commit.Collision Commit.hash (nodeCollision setup guest A X c).1
       (nodeCollision setup guest A X c).2
-  · exact Or.inr (Or.inr (Or.inr collision))
+  · exact Or.inr collision
   have failed := oneLevel_failure setup guest correct A X c collision bad
+  have grinds : (nodeData setup guest A X c).Grinds setup :=
+    Compiled.Indexed.verify_grinds Commit.hash (compiledFamily setup) _ setup.bytecode _ failed.1
+  refine Or.inl ⟨grinds, ?_⟩
   rcases Compiled.Indexed.failure_witness_events Commit.hash (compiledFamily setup)
       (Compiled.Indexed.challengeTable (compiledFamily setup) setup.bytecode)
       (compiledAdversary setup A) X c
@@ -876,12 +896,12 @@ theorem oneLevel_failure_events (setup : Setup) (guest : GuestInterface setup)
     exact Or.inr (Or.inl ⟨rank, Finset.mem_range.mpr bounded, by
       rw [← Compiled.Indexed.checkWith_concrete]; exact win⟩)
   · obtain ⟨rank, bounded, escape⟩ := query
-    exact Or.inr (Or.inr (Or.inl ⟨rank, Finset.mem_range.mpr bounded, escape⟩))
+    exact Or.inr (Or.inr ⟨rank, Finset.mem_range.mpr bounded, escape⟩)
 
-/-- One recorded step fails through an unexplained opening, the authenticated witness game, an
-incomplete-prefix query escape, batching, or a node collision. -/
+/-- One recorded step fails through grinding with an unexplained opening, the authenticated witness game or
+an incomplete-prefix query escape, or through batching or a node collision. -/
 def TreeNode.Bad (setup : Setup) (node : TreeNode setup) : Prop :=
-  node.Unexplained setup ∨ node.WitnessBad setup ∨ node.IncompleteQuery setup ∨
+  (node.Grinds setup ∧ (node.Unexplained setup ∨ node.WitnessBad setup ∨ node.IncompleteQuery setup)) ∨
     BatchEscape setup (Batch.challengeTable setup) node.batch ∨ Commit.Collision Commit.hash node.collision.1 node.collision.2
 
 /-- One collision adversary: the first colliding candidate among all recorded steps. -/
@@ -891,13 +911,13 @@ def collisionAdversary (setup : Setup) {Coins : Type} (B : TreeAdversary setup C
 
 namespace Adv
 
-/-- Probability that the recorded tree has an unexplained opening or an incomplete-prefix query
-escape; preimage awareness of the listed hash inputs makes it small. -/
+/-- Probability that the recorded tree has a grinding node with an unexplained opening or an
+incomplete-prefix query escape; preimage awareness of the listed hash inputs makes it small. -/
 noncomputable def aware {setup : Setup} {Coins : Type} [SampleableType Coins]
     (B : TreeAdversary setup Coins) : ℝ≥0∞ :=
   Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[awareTree setup B c]
 
-/-- Win probability of the authenticated witness-CI game on the recorded tree. -/
+/-- Win probability of the authenticated witness-CI game at a grinding node of the recorded tree. -/
 noncomputable def witnessCI {setup : Setup} {Coins : Type} [SampleableType Coins]
     (B : TreeAdversary setup Coins) : ℝ≥0∞ :=
   Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[witnessCITree setup B c]
@@ -924,10 +944,10 @@ theorem bad_le_adv (setup : Setup) {Coins : Type} [SampleableType Coins]
     (fun c => awareTree setup B c ∨ witnessCITree setup B c ∨ batchTree setup B c ∨
       Commit.Collision Commit.hash (collisionAdversary setup B c).1
         (collisionAdversary setup B c).2) ?_).trans ?_
-  · rintro c ⟨node, member, unexplained | algebraic | query | batch | collision⟩
-    · exact Or.inl ⟨node, member, Or.inl unexplained⟩
-    · exact Or.inr (Or.inl ⟨node, member, algebraic⟩)
-    · exact Or.inl ⟨node, member, Or.inr query⟩
+  · rintro c ⟨node, member, ⟨grinds, unexplained | algebraic | query⟩ | batch | collision⟩
+    · exact Or.inl ⟨node, member, grinds, Or.inl unexplained⟩
+    · exact Or.inr (Or.inl ⟨node, member, grinds, algebraic⟩)
+    · exact Or.inl ⟨node, member, grinds, Or.inr query⟩
     · exact Or.inr (Or.inr (Or.inl ⟨node, member, batch⟩))
     · exact Or.inr (Or.inr (Or.inr ((Commit.findCollision_iff _).mpr
         ⟨node.collision, List.mem_map.mpr ⟨node, member, rfl⟩, collision⟩)))

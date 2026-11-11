@@ -71,11 +71,6 @@ theorem logHash_agrees {α : Type} (program : OracleComp (JointWitnessOracle.Spe
   subst value_eq
   exact logHash_eq family program table input logged
 
-/-- The challenge keys of a record's own compiled path. -/
-def recordKeys (proof : Indexed.Proof family) : List (JointWitnessOracle.Key family) :=
-  (prefixKeys (compiledCoin Commit.Digest (Indexed.coin family proof.1))
-    (CorrelationIntractable.erasePath _ proof.2.1)).map (Sigma.mk proof.1)
-
 /-- The Merkle commitments of a record. -/
 def recordTrees (proof : Indexed.Proof family) : List TreeOpening :=
   trees (family.params proof.1) ⟨PUnit.unit, proof.2⟩
@@ -171,7 +166,7 @@ noncomputable def hashReads (entries : List (Commit.Digest × ByteArray)) (empty
 digest and the hash reads, so every commitment root is bound before any game hash read. -/
 noncomputable def recordsReads (entries : List (Commit.Digest × ByteArray))
     (proofs : List (Indexed.Proof family)) : OracleComp (JointWitnessOracle.Spec family) Unit := do
-  queryKeys family (proofs.flatMap (recordKeys family))
+  queryKeys family (proofs.flatMap (Indexed.recordKeys family))
   let empty ← OracleReads.hashQ (Commit.leafBytes [])
   hashReads family entries empty proofs
 
@@ -184,14 +179,6 @@ noncomputable def experiment (A : OracleComp (JointWitnessOracle.Spec family) (L
   let entries := MerkleTrace.logEntries (freshen adversaryLog [])
   let (_, readLog) ← (recordsReads family entries proofs).withQueryLog
   return (proofs, entries, readLog)
-
-/-- A record game win: some listed record has an unexplained opening, an incomplete-prefix query
-escape or an authenticated witness win, at the logged hash and challenge answers. -/
-def Win (result : List (Indexed.Proof family) × List (Commit.Digest × ByteArray) ×
-    QueryLog (JointWitnessOracle.Spec family)) : Prop :=
-  ∃ proof ∈ result.1,
-    Indexed.Aware (logHash family result.2.2) family result.2.1 (logTable family result.2.2) proof ∨
-      Indexed.WitnessBad (logHash family result.2.2) family result.2.1 (logTable family result.2.2) proof
 
 section Logs
 variable (table : (query : ByteArray ⊕ JointWitnessOracle.Key family) → (JointWitnessOracle.Spec family).Range query)
@@ -283,7 +270,7 @@ omit [DecidableEq (JointWitnessOracle.Key family)] in
 /-- The record reads log every record's keys, then the empty-leaf digest, then the hash reads. -/
 theorem recordsReads_log (entries : List (Commit.Digest × ByteArray)) (proofs : List (Indexed.Proof family)) :
     tableQueryLog (recordsReads family entries proofs) table =
-      (proofs.flatMap (recordKeys family)).map (fun key => ⟨.inr key, table (.inr key)⟩) ++
+      (proofs.flatMap (Indexed.recordKeys family)).map (fun key => ⟨.inr key, table (.inr key)⟩) ++
         ⟨.inl (Commit.leafBytes []), table (.inl (Commit.leafBytes []))⟩ ::
           tableQueryLog (hashReads family entries (table (.inl (Commit.leafBytes []))) proofs) table := by
   rw [recordsReads, tableQueryLog_bind, queryKeys_log]
@@ -362,7 +349,7 @@ theorem unexplained_false (A : OracleComp (JointWitnessOracle.Spec family) (List
   let hash := fun input => table (.inl input)
   let entries := MerkleTrace.logEntries (freshen (tableQueryLog A table) [])
   let proofs := evalWithAnswerFn (QueryImpl.ofFn table) A
-  let keysLog := (proofs.flatMap (recordKeys family)).map
+  let keysLog := (proofs.flatMap (Indexed.recordKeys family)).map
     (fun key => (⟨.inr key, table (.inr key)⟩ : (query : ByteArray ⊕ JointWitnessOracle.Key family) ×
       (JointWitnessOracle.Spec family).Range query))
   let hashLog := ⟨.inl (Commit.leafBytes []), table (.inl (Commit.leafBytes []))⟩ ::
@@ -768,37 +755,6 @@ theorem incompleteQuery_table (entries : List (Commit.Digest × ByteArray)) (pro
       (PathKeys.strictAncestors_mem _ _ selected.1 keyMember ancestor ancestorMember))
     (logTable_key family table entries proofs proof member selected.1 keyMember)).mp escaped
 
-/-- Verification at the logged answers is verification at the oracle's answers. -/
-theorem verify_table (entries : List (Commit.Digest × ByteArray)) (proofs : List (Indexed.Proof family))
-    (proof : Indexed.Proof family) (member : proof ∈ proofs) (bytecode : ByteArray) :
-    Indexed.verify (logHash family (tableQueryLog (recordsReads family entries proofs) table)) family
-      (logTable family (tableQueryLog (recordsReads family entries proofs) table)) bytecode proof ↔
-    Indexed.verify (fun input => table (.inl input)) family (fun key => (table (.inr key)).1) bytecode proof := by
-  unfold Indexed.verify StandardBcs.verify Indexed.accept
-  apply and_congr
-  · exact PathKeys.consistent_congr _ _ _ _
-      (fun pre preMember => logTable_key family table entries proofs proof member pre preMember)
-  · apply accept_congr
-    intro tree treeMember
-    unfold ExpandsAgree
-    rw [OracleReads.expandQ_eq _ table tree.height tree.rowWords tree.leafWords tree.opening.queries
-        tree.opening.batch (logHash_agrees family (recordsReads family entries proofs) table _
-          (fun entry entryMember => hashReads_mem family table entries proofs _
-            ((hashReads_log family table entries _ proofs proof member).1 entry
-              ((treesQ_log family table _ tree treeMember).1 entry entryMember)))),
-      OracleReads.expandQ_eq _ table tree.height tree.rowWords tree.leafWords tree.opening.queries
-        tree.opening.batch (table_agrees family table _)]
-
-/-- The extracted stack at the logged answers is the extracted stack at the oracle's answers. -/
-theorem compositeExtractor_table (entries : List (Commit.Digest × ByteArray)) (proofs : List (Indexed.Proof family))
-    (proof : Indexed.Proof family) (member : proof ∈ proofs) :
-    Indexed.compositeExtractor (logHash family (tableQueryLog (recordsReads family entries proofs) table)) family
-      (fun _ : PUnit => proof) (Indexed.dictionaryExtractor entries) PUnit.unit =
-    Indexed.compositeExtractor (fun input => table (.inl input)) family
-      (fun _ : PUnit => proof) (Indexed.dictionaryExtractor entries) PUnit.unit := by
-  unfold Indexed.compositeExtractor
-  rw [messages_table family table entries proofs proof member]
-
 end Congruence
 
 omit [DecidableEq (JointWitnessOracle.Key family)] in
@@ -906,7 +862,7 @@ theorem witness_frozenBad (A : OracleComp (JointWitnessOracle.Spec family) (List
     (proof : Indexed.Proof family) (member : proof ∈ evalWithAnswerFn (QueryImpl.ofFn table) A)
     (win : Indexed.WitnessBad (fun input => table (.inl input)) family
       (MerkleTrace.logEntries (freshen (tableQueryLog A table) [])) (fun key => (table (.inr key)).1) proof) :
-    ∃ key ∈ recordKeys family proof, ⟨.inr key, table (.inr key)⟩ ∈ tableQueryLog (experiment family A) table ∧
+    ∃ key ∈ Indexed.recordKeys family proof, ⟨.inr key, table (.inr key)⟩ ∈ tableQueryLog (experiment family A) table ∧
       JointWitnessOracle.FrozenBad family (experiment family A) key table := by
   classical
   let entries := MerkleTrace.logEntries (freshen (tableQueryLog A table) [])
@@ -1050,7 +1006,7 @@ theorem leaves_snapshot (A : OracleComp (JointWitnessOracle.Spec family) (List (
   let adversaryLog := freshen (tableQueryLog A table) []
   let entries := MerkleTrace.logEntries adversaryLog
   let proofs := evalWithAnswerFn (QueryImpl.ofFn table) A
-  let keysLog := (proofs.flatMap (recordKeys family)).map
+  let keysLog := (proofs.flatMap (Indexed.recordKeys family)).map
     (fun key => (⟨.inr key, table (.inr key)⟩ : (query : ByteArray ⊕ JointWitnessOracle.Key family) ×
       (JointWitnessOracle.Spec family).Range query))
   let hashLog := ⟨.inl (Commit.leafBytes []), table (.inl (Commit.leafBytes []))⟩ ::
@@ -1207,7 +1163,7 @@ theorem query_frozenBad (A : OracleComp (JointWitnessOracle.Spec family) (List (
     (proof : Indexed.Proof family) (member : proof ∈ evalWithAnswerFn (QueryImpl.ofFn table) A)
     (win : Indexed.IncompleteQuery (fun input => table (.inl input)) family
       (MerkleTrace.logEntries (freshen (tableQueryLog A table) [])) (fun key => (table (.inr key)).1) proof) :
-    ∃ key ∈ recordKeys family proof, ⟨.inr key, table (.inr key)⟩ ∈ tableQueryLog (experiment family A) table ∧
+    ∃ key ∈ Indexed.recordKeys family proof, ⟨.inr key, table (.inr key)⟩ ∈ tableQueryLog (experiment family A) table ∧
       JointWitnessOracle.FrozenBad family (experiment family A) key table := by
   classical
   let entries := MerkleTrace.logEntries (freshen (tableQueryLog A table) [])
@@ -1259,85 +1215,7 @@ theorem query_frozenBad (A : OracleComp (JointWitnessOracle.Spec family) (List (
   rw [snapshot] at selectedBad
   exact selectedBad
 
-/-- On a nonexceptional trace, a record-game win is a bad event at a queried key on the prefix frozen before
-its first query. -/
-theorem experiment_frozenBad (A : OracleComp (JointWitnessOracle.Spec family) (List (Indexed.Proof family)))
-    (good : ¬ Bad (MerkleTrace.references (JointWitnessOracle.roots family))
-      (freshen (tableQueryLog (experiment family A) table) []))
-    (won : Win family (evalWithAnswerFn (QueryImpl.ofFn table) (experiment family A))) :
-    ∃ key, ⟨.inr key, table (.inr key)⟩ ∈ tableQueryLog (experiment family A) table ∧
-      JointWitnessOracle.FrozenBad family (experiment family A) key table := by
-  rw [experiment_eval] at won
-  obtain ⟨proof, member, (unexplained | escape) | witness⟩ := won
-  · exact (unexplained_false family table A good proof member
-      (unexplained_table family table _ _ proof member unexplained)).elim
-  · obtain ⟨key, -, logged, bad⟩ :=
-      query_frozenBad family table A good proof member (incompleteQuery_table family table _ _ proof member escape)
-    exact ⟨key, logged, bad⟩
-  · obtain ⟨key, -, logged, bad⟩ :=
-      witness_frozenBad family table A good proof member (witnessBad_table family table _ _ proof member witness)
-    exact ⟨key, logged, bad⟩
-
 end Frozen
-
-/-- Good-trace record-game wins are bounded by the summed key-dependent charges along each run. -/
-theorem good_experiment_le_weighted (A : OracleComp (JointWitnessOracle.Spec family) (List (Indexed.Proof family)))
-    (budget : ℝ≥0∞)
-    (bounded : WorstCaseCostBound (experiment family A) ⟨JointWitnessOracle.queryError family⟩ budget) :
-    Pr{let result ← (simulateQ randomOracle (experiment family A).withQueryLog).run' ∅}[
-      Win family result.1 ∧
-        ¬ Bad (MerkleTrace.references (JointWitnessOracle.roots family)) (freshen result.2 [])] ≤ budget := by
-  classical
-  apply prEvent_randomOracle_le_of_bad_queries_weighted (experiment family A).withQueryLog
-    (JointWitnessOracle.queryError family) budget ((costBound_withQueryLog_iff _ _ _).mpr bounded) _
-    (fun query table => match query with
-      | .inl _ => False
-      | .inr key => JointWitnessOracle.FrozenBad family (experiment family A) key table)
-  · intro query table
-    cases query with
-    | inl input => exact (prEvent_eq_zero_of_forall_not _ _ (fun _ => id)).le
-    | inr key => exact JointWitnessOracle.frozenBad_density family (experiment family A) key table
-  · intro table event
-    rw [eval_withQueryLog] at event
-    obtain ⟨key, queried, bad⟩ := experiment_frozenBad family table A event.2 event.1
-    refine ⟨⟨.inr key, table (.inr key)⟩, ?_, bad⟩
-    rw [tableLog_withQueryLog]
-    exact queried
-
-/-- Some listed record is unaware or wins the witness game with probability at most the summed per-key
-errors of the challenge calls plus the chronological hash-exception bound. -/
-theorem experiment_le_weighted (A : OracleComp (JointWitnessOracle.Spec family) (List (Indexed.Proof family)))
-    (queries : ℕ) (bounded : IsTotalQueryBound (experiment family A) queries)
-    (rootCount : ℕ) (boundedRoots : ∀ key, (JointWitnessOracle.roots family key).length ≤ rootCount)
-    (budget : ℝ≥0∞)
-    (weighted : WorstCaseCostBound (experiment family A) ⟨JointWitnessOracle.queryError family⟩ budget) :
-    Pr{let result ← (simulateQ randomOracle (experiment family A)).run' ∅}[Win family result] ≤
-      budget + ((max 2 rootCount + 1) * queries * queries : ℕ) / (2 ^ 256 : ℝ≥0∞) := by
-  classical
-  let run := (simulateQ randomOracle (experiment family A).withQueryLog).run' ∅
-  have projection : Prod.fst <$> run = (simulateQ randomOracle (experiment family A)).run' ∅ := by
-    have eq := congrArg (fun computation => Prod.fst <$> computation) (randomOracle_fresh_log (experiment family A))
-    simpa only [Functor.map_map, Function.comp_def, handler_output, Bcs.cacheOf_nil, run] using eq
-  have split := prEvent_le_prEvent_add_prEvent_and_not run
-    (fun result => Win family result.1)
-    (fun result => Bad (MerkleTrace.references (JointWitnessOracle.roots family)) (freshen result.2 []))
-  have exception := MerkleTrace.exception_probability_le (JointWitnessOracle.roots family) rootCount boundedRoots
-    (experiment family A) queries bounded
-  rw [← randomOracle_fresh_log] at exception
-  have bound := split.trans (add_le_add (by simpa only [prEvent_map] using exception)
-    (good_experiment_le_weighted family A budget weighted))
-  rw [← projection, prEvent_map]
-  exact bound.trans_eq (add_comm _ _)
-
-/-- Accepted extraction failure at the logged answers: some listed proof verifies, and the extractor reading
-the dictionary of the adversary's commitment-query log fails the input relation. -/
-def Fails (bytecode : ByteArray) (result : List (Indexed.Proof family) × List (Commit.Digest × ByteArray) ×
-    QueryLog (JointWitnessOracle.Spec family)) : Prop :=
-  ∃ proof ∈ result.1,
-    Indexed.verify (logHash family result.2.2) family (logTable family result.2.2) bytecode proof ∧
-      ¬ (Compose.inputState (family.params proof.1)).holds
-        (Indexed.compositeExtractor (logHash family result.2.2) family (fun _ : PUnit => proof)
-          (Indexed.dictionaryExtractor result.2.1) PUnit.unit)
 
 /-- Extraction failure of a record whose transcript and opening verify at the logged answers is an
 unexplained opening, an incomplete-prefix query escape or a witness win, by the decomposition of the
@@ -1356,65 +1234,5 @@ theorem failure_win (result : List (Indexed.Proof family) × List (Commit.Digest
   · exact Or.inl (Or.inl node)
   · exact Or.inr witness
   · exact Or.inl (Or.inr query)
-
-/-- Accepted extraction failure is an unexplained opening, an incomplete-prefix query escape or a witness
-win, by the decomposition of the headline. -/
-theorem fails_win (bytecode : ByteArray) (result : List (Indexed.Proof family) × List (Commit.Digest × ByteArray) ×
-    QueryLog (JointWitnessOracle.Spec family)) (fails : Fails family bytecode result) : Win family result := by
-  obtain ⟨proof, member, bad⟩ := fails
-  exact ⟨proof, member, failure_win family result proof
-    ⟨Indexed.verify_openingVerify _ family _ bytecode proof bad.1, bad.2⟩⟩
-
-/-- On every run, accepted extraction failure at the logged answers is accepted extraction failure at the
-oracle's answers: some listed proof verifies against the oracle while the extractor reading the dictionary
-of the adversary's log fails the input relation. -/
-theorem fails_table
-    (table : (query : ByteArray ⊕ JointWitnessOracle.Key family) → (JointWitnessOracle.Spec family).Range query)
-    (A : OracleComp (JointWitnessOracle.Spec family) (List (Indexed.Proof family))) (bytecode : ByteArray) :
-    Fails family bytecode (evalWithAnswerFn (QueryImpl.ofFn table) (experiment family A)) ↔
-      ∃ proof ∈ evalWithAnswerFn (QueryImpl.ofFn table) A,
-        Indexed.verify (fun input => table (.inl input)) family (fun key => (table (.inr key)).1) bytecode proof ∧
-          ¬ (Compose.inputState (family.params proof.1)).holds
-            (Indexed.compositeExtractor (fun input => table (.inl input)) family (fun _ : PUnit => proof)
-              (Indexed.dictionaryExtractor (MerkleTrace.logEntries (freshen (tableQueryLog A table) [])))
-              PUnit.unit) := by
-  rw [experiment_eval]
-  apply exists_congr
-  intro proof
-  constructor
-  · rintro ⟨member, verified, fails⟩
-    exact ⟨member, (verify_table family table _ _ proof member bytecode).mp verified,
-      by rwa [← compositeExtractor_table family table _ _ proof member]⟩
-  · rintro ⟨member, verified, fails⟩
-    exact ⟨member, (verify_table family table _ _ proof member bytecode).mpr verified,
-      by rwa [compositeExtractor_table family table _ _ proof member]⟩
-
-/-- Random-oracle knowledge soundness of one compiled proof: it verifies while the extractor reading the
-dictionary of the adversary's own commitment-query log fails the input relation with probability at most
-the summed per-key errors of the challenge calls plus the chronological hash-exception bound. -/
-theorem knowledgeSoundness_le_weighted (bytecode : ByteArray)
-    (A : OracleComp (JointWitnessOracle.Spec family) (Indexed.Proof family))
-    (queries : ℕ) (bounded : IsTotalQueryBound (experiment family ((fun proof => [proof]) <$> A)) queries)
-    (rootCount : ℕ) (boundedRoots : ∀ key, (JointWitnessOracle.roots family key).length ≤ rootCount)
-    (budget : ℝ≥0∞) (weighted : WorstCaseCostBound (experiment family ((fun proof => [proof]) <$> A))
-      ⟨JointWitnessOracle.queryError family⟩ budget) :
-    Pr{let result ← (simulateQ randomOracle (experiment family ((fun proof => [proof]) <$> A))).run' ∅}[
-      Fails family bytecode result] ≤
-      budget + ((max 2 rootCount + 1) * queries * queries : ℕ) / (2 ^ 256 : ℝ≥0∞) :=
-  (prEvent_mono _ _ _ (fun result fails => fails_win family bytecode result fails)).trans
-    (experiment_le_weighted family _ queries bounded rootCount boundedRoots budget weighted)
-
-/-- Some listed record is unaware with probability at most the record-game bound. -/
-theorem aware_le_weighted (A : OracleComp (JointWitnessOracle.Spec family) (List (Indexed.Proof family)))
-    (queries : ℕ) (bounded : IsTotalQueryBound (experiment family A) queries)
-    (rootCount : ℕ) (boundedRoots : ∀ key, (JointWitnessOracle.roots family key).length ≤ rootCount)
-    (budget : ℝ≥0∞)
-    (weighted : WorstCaseCostBound (experiment family A) ⟨JointWitnessOracle.queryError family⟩ budget) :
-    Pr{let result ← (simulateQ randomOracle (experiment family A)).run' ∅}[
-      ∃ proof ∈ result.1, Indexed.Aware (logHash family result.2.2) family result.2.1
-        (logTable family result.2.2) proof] ≤
-      budget + ((max 2 rootCount + 1) * queries * queries : ℕ) / (2 ^ 256 : ℝ≥0∞) :=
-  (prEvent_mono _ _ _ (fun _ aware => let ⟨proof, member, unaware⟩ := aware; ⟨proof, member, Or.inl unaware⟩)).trans
-    (experiment_le_weighted family A queries bounded rootCount boundedRoots budget weighted)
 
 end LeanVmSecurity.Compiled.RecordOracle

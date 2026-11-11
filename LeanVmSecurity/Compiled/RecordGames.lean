@@ -12,7 +12,8 @@ public import LeanVmSecurity.Wire.MerkleCodec
 record is one compiled statement and proof; extraction reads only a dictionary of digest-preimage
 entries. At Keccak-256, the production challenge table and the entries of the listed hash inputs these
 are the headline's node events; at oracle answers they are the games bounded in the random-oracle
-model. -/
+model. A record grinds at a probe table; its Keccak instance replays each grinding squeeze from the
+statement's seed and holds for every accepted record. -/
 
 set_option autoImplicit false
 set_option smartUnfolding false
@@ -102,6 +103,57 @@ end Freeze
 section Games
 variable (hash : ByteArray → Commit.Digest) {S : Type} (family : Family S)
   (entries : List (Commit.Digest × ByteArray))
+
+/-- The challenge keys of a record's own compiled path. -/
+def recordKeys (proof : Proof family) :
+    List (StateRestoration.Key S PUnit (fun s => compiledCoin Commit.Digest (coin family s))) :=
+  (StateRestoration.prefixKeys (compiledCoin Commit.Digest (coin family proof.1))
+    (CorrelationIntractable.erasePath _ proof.2.1)).map (Sigma.mk proof.1)
+
+/-- The record grinds at the given probes: every key of its path drawn after a grinding nonce of `bits`
+bits has a probe with `bits` low zero bits. -/
+def Grinds (probes : StateRestoration.Key S PUnit (fun s => compiledCoin Commit.Digest (coin family s)) →
+    GrindProbe) (proof : Proof family) : Prop :=
+  ∀ key ∈ recordKeys family proof, ∀ bits,
+    (presentation (family.params key.1)).keyGrind key.2 none = some bits → (probes key).val % 2 ^ bits = 0
+
+/-- Decide `Grinds` key by key. -/
+def grindsCheck (probes : StateRestoration.Key S PUnit (fun s => compiledCoin Commit.Digest (coin family s)) →
+    GrindProbe) (proof : Proof family) : Bool :=
+  (recordKeys family proof).all fun key => match (presentation (family.params key.1)).keyGrind key.2 none with
+    | some bits => decide ((probes key).val % 2 ^ bits = 0)
+    | none => true
+
+/-- The grinding checker decides `Grinds`. -/
+theorem grindsCheck_iff (probes : StateRestoration.Key S PUnit (fun s => compiledCoin Commit.Digest (coin family s)) →
+    GrindProbe) (proof : Proof family) :
+    grindsCheck family probes proof = true ↔ Grinds family probes proof := by
+  simp only [grindsCheck, Grinds, List.all_eq_true]
+  apply forall₂_congr
+  intro key _
+  cases (presentation (family.params key.1)).keyGrind key.2 none with
+  | none => simp only [reduceCtorEq, false_imp_iff, implies_true]
+  | some bits => simp only [decide_eq_true_eq, Option.some.injEq, forall_eq']
+
+/-- The production grinding probes: each key's grinding squeeze replayed from its statement's seed. -/
+def grindProbes (bytecode : ByteArray) :
+    StateRestoration.Key S PUnit (fun s => compiledCoin Commit.Digest (coin family s)) → GrindProbe :=
+  fun key => (presentation (family.params key.1)).keyProbe key.2
+    (initialState bytecode (family.publicInput key.1)) 0
+
+/-- Every accepted record grinds at the production probes. -/
+theorem accept_grinds (bytecode : ByteArray) (proof : Proof family)
+    (accepted : accept hash family bytecode (toProof family proof)) :
+    Grinds family (grindProbes family bytecode) proof := by
+  intro key member bits grind
+  obtain ⟨pre, inner, rfl⟩ := List.mem_map.mp member
+  exact Presentation.grindingChecks_keyProbe _ proof.2.1 _ accepted.2.1 none 0 nofun pre inner bits grind
+
+/-- Every verified record grinds at the production probes. -/
+theorem verify_grinds (challenges : Challenges family) (bytecode : ByteArray) (proof : Proof family)
+    (verified : verify hash family challenges bytecode proof) :
+    Grinds family (grindProbes family bytecode) proof :=
+  accept_grinds hash family bytecode proof verified.2
 
 /-- The stack extracted from one record by the dictionary of its entries. -/
 def recordExtract (proof : Proof family) : Whir.Table K (family.vars proof.1) :=

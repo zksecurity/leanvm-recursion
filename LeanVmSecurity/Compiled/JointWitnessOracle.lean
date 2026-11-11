@@ -26,9 +26,6 @@ variable {S : Type} (family : Indexed.Family S)
 /-- Keys retain their statement, announcement and exact strict production prefix. -/
 abbrev Key := WitnessRandomOracle.ChallengeKey (Com := Commit.Digest) (Indexed.coin family)
 
-/-- The low seventeen bits of the duplex squeeze that WHIR grinding discards right before a challenge. -/
-abbrev GrindProbe := Fin (2 ^ 17)
-
 /-- One oracle handles raw commitment bytes and the protocol's typed challenges. Each challenge answer
 carries the grinding probe of its key, which only the grinding check reads. -/
 abbrev Spec := MerkleTrace.Spec (fun key : Key family => key.Challenge × GrindProbe)

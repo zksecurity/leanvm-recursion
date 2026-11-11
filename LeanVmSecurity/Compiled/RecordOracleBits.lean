@@ -10,9 +10,9 @@ public import LeanVmSecurity.Compiled.RootCount
 public import LeanVmSecurity.Compiled.CostScale
 public import LeanVmSecurity.Compiled.GrindOracle
 
-/-! The random-oracle record games at the production parameters, in bits. Every challenge call costs
-at most `2^-111`; with grinding at the oracle's probes, at most `2^-128`. Every challenge key
-references at most six roots, so the hash-exception term is `7 Q² / 2^256`. -/
+/-! The grinding random-oracle record games at the production parameters, in bits. With grinding at the
+oracle's probes every challenge call costs at most `2^-128`. Every challenge key references at most six
+roots, so the hash-exception term is `7 Q² / 2^256`. -/
 
 set_option autoImplicit false
 set_option smartUnfolding false
@@ -41,66 +41,6 @@ theorem challengeCalls_finite (query : ByteArray ⊕ JointWitnessOracle.Key (Pro
     challengeCalls prog query ≠ ⊤ := by
   cases query <;> simp [challengeCalls]
 
-/-- Every production charge is at most `2^-111` per challenge call. -/
-theorem production_queryError_le (query : ByteArray ⊕ JointWitnessOracle.Key (Production prog)) :
-    JointWitnessOracle.queryError (Production prog) query ≤
-      ((2 : ℝ≥0∞) ^ 111)⁻¹ * challengeCalls prog query := by
-  cases query with
-  | inl input => simp only [JointWitnessOracle.queryError, challengeCalls, mul_zero, le_refl]
-  | inr key =>
-    simp only [JointWitnessOracle.queryError, challengeCalls, mul_one]
-    refine (production_witnessQueryError_le prog key).trans ?_
-    apply ENNReal.inv_le_inv.mpr
-    apply pow_le_pow_right₀ (by norm_num)
-    unfold productionLevel
-    split <;> decide
-
-variable [DecidableEq (JointWitnessOracle.Key (Production prog))]
-
-/-- Random-oracle knowledge soundness of one compiled production proof, in bits: with at most
-`queries` oracle calls of which at most `challenges` are challenge calls, accepted extraction failure
-has probability at most `challenges · 2^-111 + 7 queries² / 2^256`. -/
-theorem knowledgeSoundness_bits (bytecode : ByteArray)
-    (A : OracleComp (JointWitnessOracle.Spec (Production prog)) (Indexed.Proof (Production prog)))
-    (queries : ℕ) (bounded : IsTotalQueryBound (experiment _ ((fun proof => [proof]) <$> A)) queries)
-    (challenges : ℝ≥0∞)
-    (calls : WorstCaseCostBound (experiment _ ((fun proof => [proof]) <$> A)) ⟨challengeCalls prog⟩ challenges) :
-    Pr{let result ← (simulateQ randomOracle (experiment _ ((fun proof => [proof]) <$> A))).run' ∅}[
-      Fails _ bytecode result] ≤
-      challenges * ((2 : ℝ≥0∞) ^ 111)⁻¹ + (7 * queries * queries : ℕ) / (2 ^ 256 : ℝ≥0∞) := by
-  have bound := knowledgeSoundness_le_weighted _ bytecode A queries bounded 6 (production_roots_le prog)
-    _ (worstCaseCostBound_scale _ _ _ (challengeCalls_finite prog) _ (production_queryError_le prog) _ calls)
-  rw [mul_comm] at bound
-  simpa only [show max 2 6 + 1 = 7 by decide] using bound
-
-/-- Some listed production record is unaware or wins the witness game with probability at most
-`challenges · 2^-111 + 7 queries² / 2^256`. -/
-theorem experiment_bits
-    (A : OracleComp (JointWitnessOracle.Spec (Production prog)) (List (Indexed.Proof (Production prog))))
-    (queries : ℕ) (bounded : IsTotalQueryBound (experiment _ A) queries)
-    (challenges : ℝ≥0∞) (calls : WorstCaseCostBound (experiment _ A) ⟨challengeCalls prog⟩ challenges) :
-    Pr{let result ← (simulateQ randomOracle (experiment _ A)).run' ∅}[Win _ result] ≤
-      challenges * ((2 : ℝ≥0∞) ^ 111)⁻¹ + (7 * queries * queries : ℕ) / (2 ^ 256 : ℝ≥0∞) := by
-  have bound := experiment_le_weighted _ A queries bounded 6 (production_roots_le prog)
-    _ (worstCaseCostBound_scale _ _ _ (challengeCalls_finite prog) _ (production_queryError_le prog) _ calls)
-  rw [mul_comm] at bound
-  simpa only [show max 2 6 + 1 = 7 by decide] using bound
-
-/-- Some listed production record is unaware with probability at most
-`challenges · 2^-111 + 7 queries² / 2^256`. -/
-theorem aware_bits
-    (A : OracleComp (JointWitnessOracle.Spec (Production prog)) (List (Indexed.Proof (Production prog))))
-    (queries : ℕ) (bounded : IsTotalQueryBound (experiment _ A) queries)
-    (challenges : ℝ≥0∞) (calls : WorstCaseCostBound (experiment _ A) ⟨challengeCalls prog⟩ challenges) :
-    Pr{let result ← (simulateQ randomOracle (experiment _ A)).run' ∅}[
-      ∃ proof ∈ result.1, Indexed.Aware (logHash _ result.2.2) _ result.2.1 (logTable _ result.2.2) proof] ≤
-      challenges * ((2 : ℝ≥0∞) ^ 111)⁻¹ + (7 * queries * queries : ℕ) / (2 ^ 256 : ℝ≥0∞) := by
-  have bound := aware_le_weighted _ A queries bounded 6 (production_roots_le prog)
-    _ (worstCaseCostBound_scale _ _ _ (challengeCalls_finite prog) _ (production_queryError_le prog) _ calls)
-  rw [mul_comm] at bound
-  simpa only [show max 2 6 + 1 = 7 by decide] using bound
-
-omit [DecidableEq (JointWitnessOracle.Key (Production prog))] in
 /-- With grinding, every production charge is at most `2^-128` per challenge call: a column query pays
 `2^-111` times the `2^-17` of its grinding probe, and every other key at most `2^-128`. -/
 theorem production_grindQueryError_le (query : ByteArray ⊕ JointWitnessOracle.Key (Production prog)) :
@@ -140,6 +80,8 @@ theorem production_grindQueryError_le (query : ByteArray ⊕ JointWitnessOracle.
             apply ENNReal.inv_le_inv.mpr
             exact pow_le_pow_right₀ (by norm_num) (by decide)
 
+variable [DecidableEq (JointWitnessOracle.Key (Production prog))]
+
 /-- Random-oracle knowledge soundness of one compiled production proof with grinding at the oracle's
 probes, in bits: with at most `queries` oracle calls of which at most `challenges` are challenge calls,
 accepted, grinding extraction failure has probability at most
@@ -166,6 +108,21 @@ theorem experimentGrind_bits
     Pr{let result ← (simulateQ randomOracle (experiment _ A)).run' ∅}[WinGrind _ result] ≤
       challenges * ((2 : ℝ≥0∞) ^ 128)⁻¹ + (7 * queries * queries : ℕ) / (2 ^ 256 : ℝ≥0∞) := by
   have bound := experimentGrind_le_weighted _ A queries bounded 6 (production_roots_le prog)
+    _ (worstCaseCostBound_scale _ _ _ (challengeCalls_finite prog) _ (production_grindQueryError_le prog) _ calls)
+  rw [mul_comm] at bound
+  simpa only [show max 2 6 + 1 = 7 by decide] using bound
+
+/-- Some listed production record grinds at the oracle's probes and is unaware with probability at most
+`challenges · 2^-128 + 7 queries² / 2^256`. -/
+theorem awareGrind_bits
+    (A : OracleComp (JointWitnessOracle.Spec (Production prog)) (List (Indexed.Proof (Production prog))))
+    (queries : ℕ) (bounded : IsTotalQueryBound (experiment _ A) queries)
+    (challenges : ℝ≥0∞) (calls : WorstCaseCostBound (experiment _ A) ⟨challengeCalls prog⟩ challenges) :
+    Pr{let result ← (simulateQ randomOracle (experiment _ A)).run' ∅}[
+      ∃ proof ∈ result.1, Indexed.Grinds _ (logProbes _ result.2.2) proof ∧
+        Indexed.Aware (logHash _ result.2.2) _ result.2.1 (logTable _ result.2.2) proof] ≤
+      challenges * ((2 : ℝ≥0∞) ^ 128)⁻¹ + (7 * queries * queries : ℕ) / (2 ^ 256 : ℝ≥0∞) := by
+  have bound := awareGrind_le_weighted _ A queries bounded 6 (production_roots_le prog)
     _ (worstCaseCostBound_scale _ _ _ (challengeCalls_finite prog) _ (production_grindQueryError_le prog) _ calls)
   rw [mul_comm] at bound
   simpa only [show max 2 6 + 1 = 7 by decide] using bound

@@ -137,12 +137,14 @@ def targetExtractors (predict : Commit.Predict) : Extractors :=
 def listed (inputs : List ByteArray) : Extractors :=
   targetExtractors (Wire.dictionary (Wire.listedEntries Commit.hash inputs))
 
-/-- Every step recorded by listed-input extraction has its unexplained-opening, witness and
+/-- Every step recorded by listed-input extraction has its grinding, unexplained-opening, witness and
 incomplete-query events equal to the generic record events at Keccak-256, the production challenge
 table and the entries of the listed inputs. -/
 theorem listed_nodes_events (setup : Setup) (guest : GuestInterface setup) (inputs : List ByteArray)
     (depth : Nat) {Coins : Type} (A : Coins → NodeStatement setup × Proof setup) (c : Coins) :
     ∀ node ∈ Extraction.nodes setup guest (listed inputs) depth A c,
+      (node.Grinds setup ↔ Compiled.Indexed.Grinds (compiledFamily setup)
+        (Compiled.Indexed.grindProbes (compiledFamily setup) setup.bytecode) (compiledProof setup node.pair)) ∧
       (node.Unexplained setup ↔ Compiled.Indexed.Unexplained Commit.hash (compiledFamily setup)
         (Wire.listedEntries Commit.hash inputs) (compiledProof setup node.pair)) ∧
       (node.WitnessBad setup ↔ Compiled.Indexed.WitnessBad Commit.hash (compiledFamily setup)
@@ -153,8 +155,8 @@ theorem listed_nodes_events (setup : Setup) (guest : GuestInterface setup) (inpu
         (Compiled.Indexed.challengeTable (compiledFamily setup) setup.bytecode) (compiledProof setup node.pair)) := by
   intro node member
   obtain ⟨_, B, c', rfl⟩ := Extraction.mem_nodes setup guest (listed inputs) depth A c node member
-  exact ⟨nodeData_unexplained_iff setup guest B _ c', nodeData_witnessBad_iff setup guest B _ c',
-    nodeData_incompleteQuery_iff setup guest B _ c'⟩
+  exact ⟨nodeData_grinds_iff setup guest B _ c', nodeData_unexplained_iff setup guest B _ c',
+    nodeData_witnessBad_iff setup guest B _ c', nodeData_incompleteQuery_iff setup guest B _ c'⟩
 
 /-- Layout-indexed same-coins extraction with shared target-only commitment images. -/
 def targetFamily (setup : Setup) (predict : Commit.Predict) :
