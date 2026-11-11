@@ -358,4 +358,29 @@ theorem pathQ_ops (table : (query : ByteArray ⊕ Key) → (MerkleTrace.Spec Res
   | payload => exact absurd stage.2 Bool.false_ne_true
   | injection => exact absurd stage.2 Bool.false_ne_true
 
+/-- A verifying root-only opening's own operations pass the path check at its leaf. -/
+theorem verifies_checkPositionPath {Payload Digest : Type} [DecidableEq Digest]
+    (hash : Payload → Digest) (compress : Digest → Digest → Digest) (p₀ : Payload) (height : ℕ)
+    (root : Digest) (o : MixedMerkleTree.Knowledge.Opening Payload Digest)
+    (verified : o.Verifies hash compress height 0 (fun _ => false) [root]) :
+    MixedMerkleTree.Knowledge.checkPositionPath hash compress p₀ height 0 (fun _ => false) [root]
+      (fun u => o.opAt hash compress p₀ height 0 u) ⟨height, o.index, .leaf⟩ = true := by
+  open MixedMerkleTree.Knowledge in
+  have valid : (Position.mk height o.index .leaf).Valid height 0 (fun _ => false) :=
+    ⟨Nat.zero_le _, le_rfl, verified.2.2.1, rfl⟩
+  simp only [checkPositionPath, Bool.and_eq_true_iff, decide_eq_true_eq, List.all_eq_true]
+  refine ⟨⟨Nat.zero_le _, by simp only [List.length_singleton, Nat.pow_zero]⟩, ?_⟩
+  intro u member
+  obtain ⟨uValid, uIndex⟩ := o.extractionPath_valid height 0 (fun _ => false) ⟨height, o.index, .leaf⟩ valid
+    (by simp only [Nat.sub_self, Nat.shiftRight_zero]) u member
+  refine ⟨?_, ?_⟩
+  · rcases u with ⟨depth, index, stage⟩
+    cases stage <;> simp only [Position.opShape, Opening.opAt]
+  · cases parent : u.parent 0 (fun _ => false) with
+    | none =>
+        exact o.cap_answer hash compress p₀ height 0 (fun _ => false) [root] verified u uValid uIndex parent
+    | some pair =>
+        obtain ⟨up, right⟩ := pair
+        exact o.parent_edge hash compress p₀ height 0 (fun _ => false) [root] verified u up right uValid uIndex parent
+
 end LeanVmSecurity.Compiled.OracleReads
