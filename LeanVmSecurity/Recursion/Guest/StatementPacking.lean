@@ -423,4 +423,52 @@ theorem body_bytes (read : K → Option E) (env : Env) (deferred : E) (out : Out
   · rw [input_length, List.length_ofFn]
   · rw [message_bytes_size, List.length_ofFn]
 
+
+/-- Scalar parameter transfer preserves the complete deferred pointer. -/
+private theorem transfer_scalar (read : K → Option E) (actual : E) (formal : Value)
+    (checked : Transfer read .scalar (.scalar actual) formal) : formal = .scalar actual := by
+  cases formal with
+  | scalar value => exact congrArg Value.scalar checked.symm
+  | buffer | heapRun | array | keyword => cases checked
+
+/-- The actual statement-digest invocation supplies all carried reads and packed cells from its ninth argument. -/
+theorem invoke_pairs (read : K → Option E) (caller : Env) (header : Fin 8 → Expr)
+    (deferredExpr : Expr) (deferred : E) (result : List Value)
+    (deferredValue : ∀ value, Eval Dsl.Pinned.source read caller deferredExpr value → value = .scalar deferred)
+    (checked : Invoke Dsl.Pinned.source read caller "statement_digest"
+      (List.ofFn header ++ [deferredExpr]) result) :
+    ∃ base, ∃ pairs : Fin 12 → E × E,
+      ∀ p, PairAt read base deferred p.val (pairs p).1 (pairs p).2 := by
+  have expected : Dsl.Pinned.source.function "statement_digest" = some Dsl.Pinned.function97 := by rfl
+  cases checked with
+  | fallthrough found returns _ _ _ =>
+    cases Option.some.inj (found.symm.trans expected)
+    cases returns
+  | body found params specialized source _ _ _ =>
+    cases Option.some.inj (found.symm.trans expected)
+    change some Dsl.Pinned.function97.body = some _ at specialized
+    rw [← Option.some.inj specialized] at source
+    cases params with
+    | runtime _ _ rest =>
+      cases rest with
+      | runtime _ _ rest =>
+        cases rest with
+        | runtime _ _ rest =>
+          cases rest with
+          | runtime _ _ rest =>
+            cases rest with
+            | runtime _ _ rest =>
+              cases rest with
+              | runtime _ _ rest =>
+                cases rest with
+                | runtime _ _ rest =>
+                  cases rest with
+                  | runtime _ _ rest =>
+                    cases rest with
+                    | runtime evaluated transfer rest =>
+                      rw [deferredValue _ evaluated] at transfer
+                      cases transfer_scalar read deferred _ transfer
+                      apply body_pairs read _ deferred _ ?_ source
+                      rfl
+
 end LeanVmSecurity.Recursion.GuestReader.StatementPacking
