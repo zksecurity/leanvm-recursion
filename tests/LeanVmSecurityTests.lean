@@ -315,3 +315,6 @@ public import LeanVmSecurityTests.GuestZeroState
 public import LeanVmSecurityTests.GuestListSplitSource
 public import LeanVmSecurityTests.GuestClaimListEmpty
 public import LeanVmSecurityTests.GuestClaimListHash
+
+public import LeanVmSecurityTests.GuestClaimListTail
+public import LeanVmSecurityTests.GuestClaimListSource
