@@ -1107,6 +1107,55 @@ theorem leaves_snapshot (A : OracleComp (JointWitnessOracle.Spec family) (List (
         cases found
   · simp only [inRange, ↓reduceIte, dite_false]
 
+omit [DecidableEq (JointWitnessOracle.Key family)] in
+/-- A prefix selected from messages decoded from snapshot leaf masks, with table-consistent challenges, is
+the snapshot reconstruction of its key. -/
+theorem _root_.LeanVmSecurity.Compiled.Presentation.selected_snapshot {Key : Type} {Response : Key → Type}
+    (log : QueryLog (MerkleTrace.Spec Response)) (openings : Openings) (leaves : ℕ → ℕ → Option (List K))
+    {original : Protocol} (presentation : Presentation original)
+    (path : (compile Commit.Digest presentation.coin).tree.ExecutionPath) (slot : ℕ)
+    (masks : ∀ j tree, (presentation.trees path openings slot)[j]? = some tree →
+      leaves (slot + j) = leafMaskNat (MerkleTrace.snapshotMask log tree.height tree.root))
+    (rank : ℕ) (selected : (pre : Prefix PUnit (compiledCoin Commit.Digest presentation.coin)) ×
+      PrefixMessages presentation.coin pre)
+    (found : selectedPrefix presentation.coin path (presentation.messages path leaves slot) rank = some selected)
+    (challenges : PrefixTable PUnit (compiledCoin Commit.Digest presentation.coin))
+    (equality : (q : Prefix PUnit (compiledCoin Commit.Digest presentation.coin)) → DecidableEq q.Challenge)
+    (consistent : prefixConsistent presentation.coin selected.1 selected.2 challenges equality = true) :
+    selected.2 = presentation.snapshotMessages log selected.1 challenges := by
+  induction presentation generalizing slot rank with
+  | refine wire projection ih => exact ih path slot masks rank selected found challenges equality consistent
+  | done => cases found
+  | sender encode next ih =>
+      obtain ⟨⟨pre, words⟩, inner, rfl⟩ := Option.map_eq_some_iff.mp found
+      exact ih path.1 path.2 slot masks rank ⟨pre, words⟩ inner _ _ consistent
+  | reveal encode next ih =>
+      obtain ⟨⟨pre, words⟩, inner, rfl⟩ := Option.map_eq_some_iff.mp found
+      exact ih path.2 slot masks rank ⟨pre, words⟩ inner _ _ consistent
+  | merkle layout next ih =>
+      obtain ⟨⟨pre, words⟩, inner, rfl⟩ := Option.map_eq_some_iff.mp found
+      refine Prod.ext ?_ (ih path.2 (slot + 1) (fun j tree member => ?_) rank ⟨pre, words⟩ inner _ _ consistent)
+      · show layout.decode (leaves slot) = layout.decode (leafMaskNat (MerkleTrace.snapshotMask log layout.height path.1))
+        rw [← Nat.add_zero slot, masks 0 _ rfl]
+      · rw [Nat.add_assoc, Nat.add_comm 1 j]
+        exact masks (j + 1) tree member
+  | announce encode valid next ih =>
+      obtain ⟨⟨pre, words⟩, inner, rfl⟩ := Option.map_eq_some_iff.mp found
+      exact ih path.1 path.2 slot masks rank ⟨pre, words⟩ inner _ _ consistent
+  | grind bits next ih =>
+      obtain ⟨⟨pre, words⟩, inner, rfl⟩ := Option.map_eq_some_iff.mp found
+      exact ih path.2 slot masks rank ⟨pre, words⟩ inner _ _ consistent
+  | challenge move shape draw next ih =>
+      cases rank with
+      | zero =>
+          cases Option.some.inj found
+          rfl
+      | succ rank =>
+          obtain ⟨⟨pre, words⟩, inner, rfl⟩ := Option.map_eq_some_iff.mp found
+          obtain ⟨equal, rest⟩ := Bool.and_eq_true_iff.mp consistent
+          exact Prod.ext (@of_decide_eq_true _ (equality (.inl PUnit.unit) _ _) equal)
+            (ih path.2 slot masks rank ⟨pre, words⟩ inner _ _ rest)
+
 end Frozen
 
 end LeanVmSecurity.Compiled.RecordOracle
