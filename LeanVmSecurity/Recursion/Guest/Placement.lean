@@ -341,9 +341,10 @@ private theorem square_value (read : K → Option E) (pointer : E) (k : Fin 34)
     IsInK pointer ∧ read ((pointer * ofK (gpow k.val)).limb 0) = some (ofK (gpow (2 ^ k.val))) := by
   have member : (⟨.load (.constant pointer) (gpow k.val), .constant (ofK (gpow (2 ^ k.val)))⟩ : Equation)
       ∈ RankTable.equations (.constant pointer) := by
-    apply List.mem_append_left
-    apply List.mem_append_left
-    exact List.mem_map.mpr ⟨k.val, List.mem_range.mpr k.isLt, rfl⟩
+    have squareMember : (⟨.load (.constant pointer) (gpow k.val),
+        .constant (ofK (gpow (2 ^ k.val)))⟩ : Equation) ∈ RankTable.squares (.constant pointer) :=
+      List.mem_map.mpr ⟨k.val, List.mem_range.mpr k.isLt, rfl⟩
+    simp only [RankTable.equations, List.mem_append, squareMember, true_or]
   obtain ⟨value, accessed, literal⟩ := table _ member
   have same := Option.some.inj literal
   change ((guard (IsInK pointer) : Option Unit) >>= fun _ =>
