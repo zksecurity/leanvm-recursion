@@ -442,4 +442,50 @@ theorem mem_leafAncestors (height index : ℕ) :
       exact MixedMerkleTree.Knowledge.Position.parent_mem_path 0 (fun _ => false) ⟨height, index, .leaf⟩ child
         ⟨depth, windex, .children⟩ childMember _ parentEq
 
+/-- Any hash agreeing with a climb's reads climbs every prefix of the path exactly as the table. -/
+theorem climbQ_take (hash : ByteArray → Commit.Digest)
+    (table : (query : ByteArray ⊕ Key) → (MerkleTrace.Spec Response).Range query) :
+    (i : ℕ) → (x : Commit.Digest) → (path : List Commit.Digest) →
+    HashAgrees hash (tableQueryLog (climbQ i x path) table) → (l : ℕ) →
+    MixedMerkleTree.climb (Commit.leafWith hash) (Commit.pairWith hash) (fun _ => none) i x (path.take l) =
+      MixedMerkleTree.climb (Commit.leafWith fun input => table (.inl input))
+        (Commit.pairWith fun input => table (.inl input)) (fun _ => none) i x (path.take l)
+  | _, _, [], _, l => by cases l <;> rfl
+  | _, _, _ :: _, _, 0 => rfl
+  | i, x, s :: rest, agree, l + 1 => by
+      simp only [climbQ, hashQ, tableQueryLog_query, tableQueryLog_bind] at agree
+      obtain ⟨head, agree⟩ := (hashAgrees_append hash _ _).mp agree
+      simp only [List.take_succ_cons, MixedMerkleTree.climb, MixedMerkleTree.inject, pairUp_pairWith,
+        hashQ_agree hash _ table head]
+      exact climbQ_take hash table (i / 2) _ rest agree l
+
+/-- Any hash agreeing with a path's reads computes the path's operations exactly as the table. -/
+theorem pathQ_opAt (hash : ByteArray → Commit.Digest)
+    (table : (query : ByteArray ⊕ Key) → (MerkleTrace.Spec Response).Range query) (path : Commit.Path)
+    (agree : HashAgrees hash (tableQueryLog (pathQ path) table)) (height : ℕ)
+    (length : path.siblings.length = height) (u : MixedMerkleTree.Knowledge.Position)
+    (valid : u.Valid height 0 (fun _ => false)) :
+    path.toMixed.opAt (Commit.leafWith hash) (Commit.pairWith hash) [] height 0 u =
+      path.toMixed.opAt (Commit.leafWith fun input => table (.inl input))
+        (Commit.pairWith fun input => table (.inl input)) [] height 0 u := by
+  simp only [pathQ, hashQ, tableQueryLog_query, tableQueryLog_bind, evalWithAnswerFn_liftM_query,
+    QueryImpl.ofFn_apply] at agree
+  obtain ⟨head, agree⟩ := (hashAgrees_append hash _ _).mp agree
+  obtain ⟨-, -, -, stage⟩ := valid
+  rcases u with ⟨depth, index, stage'⟩
+  cases stage' with
+  | leaf => rfl
+  | children =>
+      have below : depth < height := stage
+      have siblingAt (default : Commit.Digest) :
+          path.siblings.getD (height - depth - 1) default = path.siblings[height - depth - 1]'(by omega) := by
+        rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega), Option.getD_some]
+      simp only [MixedMerkleTree.Knowledge.Opening.opAt, MixedMerkleTree.Knowledge.Opening.childPair,
+        MixedMerkleTree.Knowledge.Opening.digest, Commit.Path.toMixed, Nat.sub_zero, siblingAt]
+      have start : Commit.leafWith hash path.leaf = table (.inl (Commit.leafBytes path.leaf)) :=
+        hashQ_agree hash _ table head
+      rw [start, climbQ_take hash table path.index _ path.siblings agree]
+  | payload => exact absurd stage.2 Bool.false_ne_true
+  | injection => exact absurd stage.2 Bool.false_ne_true
+
 end LeanVmSecurity.Compiled.OracleReads
