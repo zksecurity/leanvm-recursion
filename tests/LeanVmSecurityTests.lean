@@ -259,3 +259,9 @@ import LeanVmSecurityTests.GuestChildTables
 import LeanVmSecurityTests.GuestChildEncoding
 
 import LeanVmSecurityTests.GuestAnyCall
+
+import LeanVmSecurityTests.GuestAnyResidual
+
+import LeanVmSecurityTests.GuestMonoResidual
+
+import LeanVmSecurityTests.GuestChildDigestRegion
