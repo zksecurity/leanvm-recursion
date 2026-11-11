@@ -272,3 +272,9 @@ import LeanVmSecurityTests.GuestDemand
 
 import LeanVmSecurityTests.GuestProgramValidation
 import LeanVmSecurityTests.GuestMatchDispatch
+
+import LeanVmSecurityTests.GuestOpeningSize
+
+import LeanVmSecurityTests.GuestSmallPower
+
+import LeanVmSecurityTests.GuestPlacement
