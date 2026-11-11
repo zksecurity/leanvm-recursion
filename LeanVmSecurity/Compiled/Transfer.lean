@@ -68,12 +68,13 @@ theorem Presentation.reconstruct_messages {original : Protocol} (presentation : 
         (ih path.2 slot))
 
 /-- The opening-based parsed path is reconstruction from the expanded authentication batches. -/
-theorem Presentation.reconstruct_opened {original : Protocol} (presentation : Presentation original)
+theorem Presentation.reconstruct_opened (hash : ByteArray → Commit.Digest) {original : Protocol}
+    (presentation : Presentation original)
     (path : (compile Commit.Digest presentation.coin).tree.ExecutionPath) (openings : Openings)
     (slot : ℕ) :
     presentation.originalPath (StandardBcs.extractedPath presentation.coin path
-      (presentation.openedMessages path openings slot)) =
-      presentation.reconstruct path openings (fun _ tree => tree.openedLeaves) slot := by
+      (presentation.openedMessages hash path openings slot)) =
+      presentation.reconstruct path openings (fun _ tree => tree.openedLeaves hash) slot := by
   induction presentation generalizing slot with
   | refine wire projection ih => exact congrArg projection.path (ih path slot)
   | done => rfl
@@ -285,13 +286,13 @@ theorem TreeOpening.openedLeaves_eq_extracted {Coins : Type} (A : Commit.Adversa
     (X : MixedMerkleTree.Knowledge.ExtractorMap Coins (List K) Commit.Digest)
     (tree : TreeOpening) (c : Coins)
     (output : A c = (tree.root, tree.opening.queries, tree.opening.batch))
-    (accepted : tree.accepts)
-    (agreement : ¬ Commit.Disagree tree.height tree.rowWords tree.leafWords A X c)
+    (accepted : tree.accepts Commit.hash)
+    (agreement : ¬ Commit.Disagree Commit.hash tree.height tree.rowWords tree.leafWords A X c)
     (index : ℕ) (queried : index ∈ tree.opening.queries) :
-    tree.openedLeaves index = Commit.maskedLeaves tree.height tree.rowWords tree.leafWords A X c index := by
-  change Commit.accepts tree.height tree.rowWords tree.leafWords tree.opening.queries
+    tree.openedLeaves Commit.hash index = Commit.maskedLeaves Commit.hash tree.height tree.rowWords tree.leafWords A X c index := by
+  change Commit.accepts Commit.hash tree.height tree.rowWords tree.leafWords tree.opening.queries
     tree.opening.batch tree.root = true at accepted
-  cases expanded : Commit.expand tree.height tree.rowWords tree.leafWords
+  cases expanded : Commit.expand Commit.hash tree.height tree.rowWords tree.leafWords
       tree.opening.queries tree.opening.batch with
   | none =>
       simp only [Commit.accepts, expanded] at accepted
@@ -301,7 +302,7 @@ theorem TreeOpening.openedLeaves_eq_extracted {Coins : Type} (A : Commit.Adversa
       have same : digest = tree.root := by
         simpa only [Commit.accepts, expanded, beq_iff_eq] using accepted
       subst digest
-      have indices := (Commit.accepted_openings_verify _ _ _ _ _ _ paths expanded).1
+      have indices := (Commit.accepted_openings_verify Commit.hash _ _ _ _ _ _ paths expanded).1
       obtain ⟨path, member, position⟩ := List.mem_map.mp (indices.symm ▸ queried)
       have found : (paths.find? (fun p => p.index == index)).isSome :=
         List.find?_isSome.mpr ⟨path, member, beq_iff_eq.mpr position⟩
@@ -309,7 +310,7 @@ theorem TreeOpening.openedLeaves_eq_extracted {Coins : Type} (A : Commit.Adversa
       have selected_mem := List.mem_of_find?_eq_some selected_eq
       have selected_pred : (selected.index == index) = true := List.find?_some (p := fun p : Commit.Path => p.index == index) (a := selected) selected_eq
       have selected_index : selected.index = index := beq_iff_eq.mp selected_pred
-      have leaf : Commit.maskedLeaves tree.height tree.rowWords tree.leafWords A X c
+      have leaf : Commit.maskedLeaves Commit.hash tree.height tree.rowWords tree.leafWords A X c
           selected.index = some selected.leaf := by
         by_contra different
         apply agreement
@@ -386,8 +387,8 @@ theorem LeafAgreement.of_forall (first second : ℕ → TreeOpening → ℕ → 
 theorem leafAgreement {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
     (params : Compose.Parameters prog input M p) {Coins : Type} (A : Coins → Proof params)
     (X : MixedMerkleTree.Knowledge.ExtractorMap Coins (List K) Commit.Digest) (c : Coins)
-    (accepted : openingAccept params (A c)) (agreement : ¬ Disagree params A X c) :
-    LeafAgreement (fun _ tree => tree.openedLeaves)
+    (accepted : openingAccept Commit.hash params (A c)) (agreement : ¬ Disagree params A X c) :
+    LeafAgreement (fun _ tree => tree.openedLeaves Commit.hash)
       (fun index _ => if bound : index < (treeShapes params.schedule params.semanticRowWords).length then
         merkleLeaves params A X ⟨index, bound⟩ c else fun _ => none) 0 (trees params (A c)) := by
   apply LeafAgreement.of_forall
@@ -412,10 +413,10 @@ theorem leafAgreement {prog : Semantics.Program} {input : Semantics.PublicInput}
     (accepted.2.2.2 tree (List.getElem_mem bound)) (fun bad => agreement ⟨slot, by
       simpa only [← height, ← row, ← leaf] using bad⟩) query queried
   simp only [Nat.zero_add]
-  change tree.openedLeaves query = (if h : index < (treeShapes params.schedule params.semanticRowWords).length then
+  change tree.openedLeaves Commit.hash query = (if h : index < (treeShapes params.schedule params.semanticRowWords).length then
     merkleLeaves params A X ⟨index, h⟩ c else fun _ => none) query
   rw [dite_eq_left shapeBound]
-  change tree.openedLeaves query = merkleLeaves params A X slot c query
+  change tree.openedLeaves Commit.hash query = merkleLeaves params A X slot c query
   rw [merkleLeaves_eq]
   dsimp only
   rw [← height, ← row, ← leaf]

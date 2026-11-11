@@ -120,7 +120,7 @@ theorem extractTree_target (setup : Setup) (guest : GuestInterface setup) {Coins
     extractTree setup guest A depth c =
       (parseRoot setup (A c).1 (A c).2.1).map (fun proof =>
         let root := rootNode setup (A c).1 proof
-        (root.1, targetTree setup guest (Wire.dictionary (A c).2.2) depth root)) := by
+        (root.1, targetTree setup guest (Wire.dictionary (Wire.listedEntries Commit.hash (A c).2.2)) depth root)) := by
   simp only [extractTree, listed, extraction_tree_target]
 
 /-- The root bytes parse and their extracted tree is good. -/

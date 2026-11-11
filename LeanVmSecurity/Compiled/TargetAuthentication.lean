@@ -49,7 +49,7 @@ theorem targetAuthenticationOperations_eq
   split_ifs with bound
   · funext v
     exact targetOperation_eq predict _ 0 (fun _ => false)
-      (Commit.mixedAdversary _ _ _ (merkleAdversary params A ⟨slot, bound⟩)) v c
+      (Commit.mixedAdversary Commit.hash _ _ _ (merkleAdversary params A ⟨slot, bound⟩)) v c
   · rfl
 
 /-- Every selected target-only prefix authenticates as the identical VCVio extraction. -/
@@ -59,8 +59,8 @@ theorem targetMessages_authenticate {prog : Semantics.Program} {input : Semantic
     (c : Coins) (rank : ℕ)
     (selected : (pre : Prefix PUnit (compiledCoin Commit.Digest (coin params))) × PrefixMessages (coin params) pre)
     (hs : selectedPrefix (coin params) (A c).2.1 (targetMessages params A predict c) rank = some selected) :
-    (presentation params).authenticatePrefix selected.1 selected.2
-      ((presentation params).prefixAuthentication selected.1
+    (presentation params).authenticatePrefix Commit.hash selected.1 selected.2
+      ((presentation params).prefixAuthentication Commit.hash selected.1
         (targetAuthenticationOperations params A predict c) 0) = true := by
   rw [targetAuthenticationOperations_eq]
   rw [targetMessages_eq] at hs

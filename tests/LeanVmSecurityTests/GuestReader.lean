@@ -62,14 +62,14 @@ def fullLeafRecoveryGap : IO Unit := do
   check "retain full nonzero leaf prefixes" (occurrences.paths.map (·.leaf) == List.replicate 4 full)
   check "coherent full occurrence acceptance" (occurrences.accepts 2 64 root)
   check "full-width pruning keeps the authenticated root"
-    (Commit.accepts 2 64 64 occurrences.queries (Commit.prune 2 occurrences.paths) root)
+    (Commit.accepts Commit.hash 2 64 64 occurrences.queries (Commit.prune 2 occurrences.paths) root)
   let paddedLeaf := Commit.hashLeaf restored
   let paddedParent := Commit.compress paddedLeaf leaf
   let paddedRoot := Commit.compress paddedParent parent
   check "zero restoration changes the recovered path root" (root != paddedRoot)
   let recoveredFull : Commit.Pruned := ⟨[List.replicate 46 0], [leaf, parent]⟩
   check "coherent path compression rejects after zero restoration"
-    (!Commit.accepts 2 46 64 [0, 0, 0, 0] recoveredFull root)
+    (!Commit.accepts Commit.hash 2 46 64 [0, 0, 0, 0] recoveredFull root)
   let nodeBytes := fun left right : Commit.Digest => ByteArray.mk (left.toArray ++ right.toArray)
   let inputs := [Commit.leafBytes full, Commit.leafBytes restored,
     nodeBytes leaf leaf, nodeBytes parent parent, nodeBytes paddedLeaf leaf, nodeBytes paddedParent parent]
@@ -79,7 +79,7 @@ def fullLeafRecoveryGap : IO Unit := do
   let recovered : Commit.Pruned := ⟨[[0]], []⟩
   check "minimal full occurrence accepts" (minimal.accepts 0 2 (Commit.hashLeaf [1, 0]))
   check "minimal zero-restored compression rejects"
-    (!Commit.accepts 0 1 2 [0] recovered (Commit.hashLeaf [1, 0]))
+    (!Commit.accepts Commit.hash 0 1 2 [0] recovered (Commit.hashLeaf [1, 0]))
 
 /-- Reject malformed addresses, scalar encodings and inconsistent duplicate Merkle advice. -/
 def rejectedEncodings : IO Unit := do

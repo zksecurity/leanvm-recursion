@@ -49,7 +49,8 @@ theorem parsedAdversary_verifies (prog : Semantics.Program) (choices : Instance.
     (fallback : Compiled.Indexed.Proof (byteFamily prog choices)) (bytecode : ByteArray)
     {Coins : Type} (A : Coins → ByteArray × ProofBytes) (c : Coins)
     (accepted : verifyAnnouncedBytes prog choices (A c).1 bytecode (A c).2 = true) :
-    Compiled.Indexed.verify (byteFamily prog choices) bytecode
+    Compiled.Indexed.verify Commit.hash (byteFamily prog choices)
+      (Compiled.Indexed.challengeTable (byteFamily prog choices) bytecode) bytecode
       (parsedAdversary prog choices fallback bytecode A c) := by
   cases inputEq : parsePublicInput (A c).1 with
   | none => simp only [verifyAnnouncedBytes, inputEq, Bool.false_eq_true] at accepted
@@ -85,7 +86,7 @@ theorem knowledgeSoundness (prog : Semantics.Program) (choices : Instance.Johnso
     Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[
       verifyAnnouncedBytes prog choices (A c).1 bytecode (A c).2 = true ∧
         ¬ (Compose.inputState (family.params (parsed c).1)).holds
-          (Compiled.Indexed.compositeExtractor family parsed X c)] ≤
+          (Compiled.Indexed.compositeExtractor Commit.hash family parsed X c)] ≤
       Compiled.Indexed.merkleError family parsed X +
       Compiled.Indexed.witnessError family bytecode parsed X + Compiled.Indexed.queryError family bytecode parsed X := by
   dsimp only
@@ -110,9 +111,9 @@ theorem knowledgeSoundness_of_assumptions (prog : Semantics.Program) (choices : 
     Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[
       verifyAnnouncedBytes prog choices (A c).1 bytecode (A c).2 = true ∧
         ¬ (Compose.inputState (family.params (parsed c).1)).holds
-          (Compiled.Indexed.compositeExtractor family parsed X c)] ≤
+          (Compiled.Indexed.compositeExtractor Commit.hash family parsed X c)] ≤
       (∑' position : Compiled.Indexed.PositionIndex family parsed,
-        ε (Compiled.Indexed.nodeAdversary family parsed X position.val.1 position.val.2)) +
+        ε (Compiled.Indexed.nodeAdversary Commit.hash family parsed X position.val.1 position.val.2)) +
         (∑' rank : Compiled.Indexed.RankIndex family parsed, εw parsed rank.val) +
         ∑' rank : Compiled.Indexed.RankIndex family parsed, εq parsed rank.val := by
   dsimp only

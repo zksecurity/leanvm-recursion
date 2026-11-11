@@ -37,15 +37,16 @@ def pathCollision (paths : List Path) : ByteArray × ByteArray :=
 
 /-- A path accepted at a height: in range, of that depth, and reaching the root. -/
 def Path.Accepted (p : Path) (height : ℕ) (root : Digest) : Prop :=
-  p.index < 2 ^ height ∧ p.siblings.length = height ∧ p.digest = root
+  p.index < 2 ^ height ∧ p.siblings.length = height ∧ p.digest hash = root
 
 /-- The leaf is the ancestor at level zero. -/
 theorem Path.ancestor_zero (p : Path) : p.ancestor 0 = hashLeaf p.leaf := by
   simp only [Path.ancestor, List.take_zero, MixedMerkleTree.climb_nil]
 
 /-- The full climb is the path's digest. -/
-theorem Path.ancestor_length (p : Path) : p.ancestor p.siblings.length = p.digest := by
-  simp only [Path.ancestor, List.take_length, Path.digest]
+theorem Path.ancestor_length (p : Path) : p.ancestor p.siblings.length = p.digest hash := by
+  simp only [Path.ancestor, List.take_length, Path.digest, leafWith_hash, pairWith_hash,
+    leafWith_hash_apply]
 
 /-- Each ancestor is the hash of the input formed one level below. -/
 theorem Path.ancestor_succ (p : Path) (level : ℕ) (bound : level < p.siblings.length) :
@@ -283,7 +284,7 @@ theorem find?_index (positions : List ℕ) (mk : ℕ → Path) (index : ∀ i, (
 theorem Consistent.expand_prune {paths : List Path} {height leafWords : ℕ} {root : Digest}
     (consistent : Consistent paths height root) (nonempty : paths ≠ [])
     (width : ∀ p ∈ paths, p.leaf.length = leafWords) :
-    expand height leafWords leafWords (paths.map Path.index) (prune height paths) = some (root, paths) := by
+    expand hash height leafWords leafWords (paths.map Path.index) (prune height paths) = some (root, paths) := by
   have positionsMem : ∀ i, i ∈ positions (paths.map Path.index) ↔ ∃ p ∈ paths, p.index = i := by
     intro i
     simp only [positions, List.mem_eraseDups, List.mem_mergeSort, List.mem_map]
@@ -319,29 +320,30 @@ theorem Consistent.expand_prune {paths : List Path} {height leafWords : ℕ} {ro
     have through := consistent.value_through hp 0 (Nat.zero_le _)
     rw [Nat.shiftRight_zero] at through
     rw [through, p.ancestor_zero, consistent.leaf_at hp]
-  have initialNodes : (initial.map fun p ↦ (p.index, hashLeaf p.leaf)) =
+  have initialNodes : (initial.map fun p ↦ (p.index, leafWith hash p.leaf)) =
       active.map fun i ↦ (i, pathValue paths 0 i) := by
     simp only [initial, List.map_map, Function.comp_def]
-    exact List.map_congr_left fun i hi ↦ by rw [leafValue i hi]
+    exact List.map_congr_left fun i hi ↦ by rw [leafWith_hash_apply, leafValue i hi]
   have sortedNodes : (active.map fun i ↦ (i, pathValue paths 0 i)).Pairwise
       (fun a b ↦ a.1 < b.1) := by
     simpa only [List.pairwise_map] using sorted
-  have initialFrontier : Frontier height 0 (active.map fun i ↦ (i, pathValue paths 0 i)) initial := by
+  have initialFrontier : Frontier hash height 0 (active.map fun i ↦ (i, pathValue paths 0 i)) initial := by
     refine ⟨sortedNodes, ?_⟩
     intro p hp
     obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hp
     refine ⟨rfl, activeRange i hi, ?_⟩
     have lookup := lookup_of_mem sortedNodes (List.mem_map.mpr ⟨i, hi, rfl⟩)
-    simpa only [Nat.shiftRight_zero, Path.digest, MixedMerkleTree.climb_nil, leafValue i hi] using lookup
+    simpa only [Nat.shiftRight_zero, Path.digest, MixedMerkleTree.climb_nil, leafWith_hash_apply,
+      leafValue i hi] using lookup
   have parent : ∀ m i, m < height → (∃ p ∈ paths, p.index >>> m = i) →
-      MixedMerkleTree.pairUp compress i (pathValue paths m i) (pathValue paths m (i ^^^ 1)) =
+      MixedMerkleTree.pairUp (pairWith hash) i (pathValue paths m i) (pathValue paths m (i ^^^ 1)) =
         pathValue paths (m + 1) (i / 2) := by
     rintro m i bound ⟨p, hp, rfl⟩
-    rw [consistent.value_through hp m bound.le, consistent.value_beside hp m bound,
+    rw [pairWith_hash, consistent.value_through hp m bound.le, consistent.value_beside hp m bound,
       p.ancestor_pairUp m ((consistent.accepted p hp).2.1 ▸ bound), ← Nat.shiftRight_succ,
       consistent.value_through hp (m + 1) bound]
   obtain ⟨finalNodes, reconstructed, finalNonempty, values⟩ :=
-    expandLevels_eq height (pathValue paths) (fun m i ↦ ∃ p ∈ paths, p.index >>> m = i)
+    expandLevels_eq hash height (pathValue paths) (fun m i ↦ ∃ p ∈ paths, p.index >>> m = i)
       (fun m i ⟨p, hp, index⟩ ↦ ⟨p, hp, by rw [Nat.shiftRight_succ, index]⟩) parent
       height 0 active initial (Nat.zero_add _) activeNonempty activeRange
       (fun i hi ↦ by
@@ -396,7 +398,7 @@ theorem Consistent.expand_prune {paths : List Path} {height leafWords : ℕ} {ro
   | nil => exact absurd rfl finalNonempty
   | cons top rest =>
     simp only [guard, Bool.false_eq_true, ↓reduceIte, firstPaths, initialNodes]
-    change Option.bind (expandLevels height 0 _ initial _) _ = _
+    change Option.bind (expandLevels hash height 0 _ initial _) _ = _
     rw [reconstructed]
     change Option.bind ((paths.map Path.index).mapM
       (fun q ↦ (initial.map extend).find? (fun p ↦ p.index == q))) _ = _

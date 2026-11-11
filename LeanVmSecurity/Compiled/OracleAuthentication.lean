@@ -18,15 +18,6 @@ namespace LeanVmSecurity.Compiled.OracleAuthentication
 open LeanVmSecurity.Field MixedMerkleTree.Knowledge
 open OracleComp OracleSpec Interaction.Oracle.Security
 
-/-- The raw-byte oracle is applied to the exact production leaf and pair encodings. -/
-def rootCheck (hash : ByteArray → Commit.Digest) (height : ℕ) (root : Commit.Digest)
-    (auth : Commit.MixedAuthentication height) : Bool :=
-  auth.leaves.check (fun payload => hash (Commit.leafBytes payload))
-    (fun left right => hash ⟨left.toArray ++ right.toArray⟩) [] height 0 (fun _ => false) [root] &&
-  (List.range height).all fun depth =>
-    (auth.injections depth).check (fun payload => hash (Commit.leafBytes payload))
-      (fun left right => hash ⟨left.toArray ++ right.toArray⟩) [] height 0 depth (fun _ => false) [root]
-
 /-- Verification reads every operation on every revealed leaf path, together with its default digest. -/
 def rootInputs (height : ℕ) (auth : Commit.MixedAuthentication height) : List ByteArray :=
   Commit.leafBytes [] :: (List.finRange (2 ^ height)).flatMap fun index =>
@@ -47,22 +38,16 @@ theorem rootInputs_contains (height : ℕ) (auth : Commit.MixedAuthentication he
   rw [known]
   exact List.mem_map.mpr ⟨position, member, rfl⟩
 
-/-- One operation's abstract answer is its exact raw-byte query. -/
-theorem operation_answer (hash : ByteArray → Commit.Digest) (operation : Op (List K) Commit.Digest) :
-    answer (fun payload => hash (Commit.leafBytes payload))
-      (fun left right => hash ⟨left.toArray ++ right.toArray⟩) operation = hash (Commit.operationBytes operation) := by
-  cases operation <;> rfl
-
 /-- A root path depends only on its listed operation hashes and the fixed empty-payload hash. -/
 theorem pathCheck_congr (hash other : ByteArray → Commit.Digest) (height : ℕ) (root : Commit.Digest)
     (operations : Position → Op (List K) Commit.Digest) (position : Position)
     (empty : hash (Commit.leafBytes []) = other (Commit.leafBytes []))
     (agree : ∀ p ∈ extractionPathPositions 0 (fun _ => false) position,
       hash (Commit.operationBytes (operations p)) = other (Commit.operationBytes (operations p))) :
-    checkPositionPath (fun payload => hash (Commit.leafBytes payload))
-      (fun left right => hash ⟨left.toArray ++ right.toArray⟩) [] height 0 (fun _ => false) [root] operations position =
-    checkPositionPath (fun payload => other (Commit.leafBytes payload))
-      (fun left right => other ⟨left.toArray ++ right.toArray⟩) [] height 0 (fun _ => false) [root] operations position := by
+    checkPositionPath (Commit.leafWith hash) (Commit.pairWith hash) [] height 0 (fun _ => false) [root]
+      operations position =
+    checkPositionPath (Commit.leafWith other) (Commit.pairWith other) [] height 0 (fun _ => false) [root]
+      operations position := by
   unfold checkPositionPath
   apply congrArg (Bool.and _)
   apply Bool.eq_iff_iff.mpr
@@ -71,15 +56,13 @@ theorem pathCheck_congr (hash other : ByteArray → Commit.Digest) (height : ℕ
   intro p
   apply forall_congr'
   intro member
-  simp only [operation_answer, agree p member, empty]
+  simp only [Commit.answer_eq_hash_operationBytes, agree p member, empty]
 
 /-- Root-only injection checks reject all revealed injections without consulting the hash. -/
 theorem injectionCheck_congr (hash other : ByteArray → Commit.Digest) (height depth : ℕ)
     (root : Commit.Digest) (auth : InjectionMaskAuthentication (List K) Commit.Digest depth) :
-    auth.check (fun payload => hash (Commit.leafBytes payload))
-      (fun left right => hash ⟨left.toArray ++ right.toArray⟩) [] height 0 depth (fun _ => false) [root] =
-    auth.check (fun payload => other (Commit.leafBytes payload))
-      (fun left right => other ⟨left.toArray ++ right.toArray⟩) [] height 0 depth (fun _ => false) [root] := by
+    auth.check (Commit.leafWith hash) (Commit.pairWith hash) [] height 0 depth (fun _ => false) [root] =
+    auth.check (Commit.leafWith other) (Commit.pairWith other) [] height 0 depth (fun _ => false) [root] := by
   unfold InjectionMaskAuthentication.check
   congr 1
   apply congrArg List.ofFn
@@ -87,10 +70,11 @@ theorem injectionCheck_congr (hash other : ByteArray → Commit.Digest) (height 
   cases auth.word index <;> simp only [Bool.false_eq_true, and_false, decide_false, Bool.false_and]
 
 /-- The complete root checker depends only on the explicitly enumerated verification hash inputs. -/
-theorem rootCheck_congr (hash other : ByteArray → Commit.Digest) (height : ℕ) (root : Commit.Digest)
-    (auth : Commit.MixedAuthentication height)
+theorem rootMerkleAuthenticate_congr (hash other : ByteArray → Commit.Digest) (height : ℕ)
+    (root : Commit.Digest) (auth : Commit.MixedAuthentication height)
     (agree : ∀ input ∈ rootInputs height auth, hash input = other input) :
-    rootCheck hash height root auth = rootCheck other height root auth := by
+    Commit.rootMerkleAuthenticate hash height root auth = Commit.rootMerkleAuthenticate other height root auth := by
+  unfold Commit.rootMerkleAuthenticate Commit.mixedMerkleAuthenticate
   apply congrArg₂ Bool.and
   · unfold MaskAuthentication.check
     congr 1
@@ -107,56 +91,12 @@ theorem rootCheck_congr (hash other : ByteArray → Commit.Digest) (height : ℕ
     intro depth
     exact injectionCheck_congr hash other height depth root (auth.injections depth)
 
-/-- Instantiating the raw-byte hash with Keccak gives the production root checker exactly. -/
-theorem rootCheck_concrete (height : ℕ) (root : Commit.Digest) (auth : Commit.MixedAuthentication height) :
-    rootCheck Commit.hash height root auth = Commit.rootMerkleAuthenticate height root auth := rfl
-
 end LeanVmSecurity.Compiled.OracleAuthentication
 
 namespace LeanVmSecurity.Compiled
 open LeanVmSecurity.Field MixedMerkleTree.Knowledge
 open Interaction Interaction.Oracle Interaction.Oracle.Security StandardBcs StateRestoration
 open OracleAuthentication
-
-/-- Prefix authentication with an explicit shared raw-byte hash oracle. -/
-def Presentation.authenticatePrefixWith (hash : ByteArray → Commit.Digest) :
-    {original : Protocol} → (presentation : Presentation original) →
-    (pre : Prefix PUnit (compiledCoin Commit.Digest presentation.coin)) →
-    PrefixMessages presentation.coin pre → presentation.PrefixAuthentication pre → Bool
-  | _, .refine wire _, pre, words, auth => wire.authenticatePrefixWith hash pre words auth
-  | _, .done, pre, _, _ => nomatch pre
-  | _, @Presentation.sender _ _ _ _ next, pre, words, auth =>
-      (next pre.1).authenticatePrefixWith hash pre.2 words auth
-  | _, @Presentation.reveal _ _ _ _ _ next, pre, words, auth =>
-      next.authenticatePrefixWith hash pre.2 words auth
-  | _, @Presentation.merkle _ _ _ _ layout next, pre, words, auth =>
-      rootCheck hash layout.height pre.1 auth.1 &&
-        decide (words.1 = layout.decode (leafMaskNat auth.1.leaves.word)) &&
-        next.authenticatePrefixWith hash pre.2 words.2 auth.2
-  | _, @Presentation.announce _ _ _ _ _ next, pre, words, auth =>
-      (next pre.1).authenticatePrefixWith hash pre.2 words auth
-  | _, .grind _ next, pre, words, auth => next.authenticatePrefixWith hash pre.2 words auth
-  | _, @Presentation.challenge _ _ _ _ _ _ _ _ next, pre, words, auth => match pre with
-      | .inl _ => true
-      | .inr ⟨_, pre⟩ => next.authenticatePrefixWith hash pre words.2 auth
-
-/-- The oracle-parameterized prefix checker specializes to the exact production authentication. -/
-theorem Presentation.authenticatePrefixWith_concrete {original : Protocol} (presentation : Presentation original)
-    (pre : Prefix PUnit (compiledCoin Commit.Digest presentation.coin))
-    (words : PrefixMessages presentation.coin pre) (auth : presentation.PrefixAuthentication pre) :
-    presentation.authenticatePrefixWith Commit.hash pre words auth = presentation.authenticatePrefix pre words auth := by
-  induction presentation with
-  | refine wire projection ih => exact ih pre words auth
-  | done => exact nomatch pre
-  | sender encode next ih => exact ih pre.1 pre.2 words auth
-  | reveal encode next ih => exact ih pre.2 words auth
-  | merkle layout next ih => exact congrArg (fun b => _ && b) (ih pre.2 words.2 auth.2)
-  | announce encode valid next ih => exact ih pre.1 pre.2 words auth
-  | grind bits next ih => exact ih pre.2 words auth
-  | challenge move shape draw next ih =>
-      cases pre with
-      | inl => rfl
-      | inr pair => exact ih pair.2 words.2 auth
 
 /-- Every raw hash input read by the root checkers in an authenticated strict prefix. -/
 def Presentation.authenticationInputs : {original : Protocol} → (presentation : Presentation original) →
@@ -175,13 +115,13 @@ def Presentation.authenticationInputs : {original : Protocol} → (presentation 
       | .inr ⟨_, pre⟩ => next.authenticationInputs pre auth
 
 /-- Agreement on the finite verification read set preserves the exact prefix authentication result. -/
-theorem Presentation.authenticatePrefixWith_congr {original : Protocol} (presentation : Presentation original)
+theorem Presentation.authenticatePrefix_congr {original : Protocol} (presentation : Presentation original)
     (pre : Prefix PUnit (compiledCoin Commit.Digest presentation.coin))
     (words : PrefixMessages presentation.coin pre) (auth : presentation.PrefixAuthentication pre)
     (hash other : ByteArray → Commit.Digest)
     (agree : ∀ input ∈ presentation.authenticationInputs pre auth, hash input = other input) :
-    presentation.authenticatePrefixWith hash pre words auth =
-      presentation.authenticatePrefixWith other pre words auth := by
+    presentation.authenticatePrefix hash pre words auth =
+      presentation.authenticatePrefix other pre words auth := by
   induction presentation with
   | refine wire projection ih => exact ih pre words auth agree
   | done => exact nomatch pre
@@ -190,7 +130,7 @@ theorem Presentation.authenticatePrefixWith_congr {original : Protocol} (present
   | merkle layout next ih =>
       apply congrArg₂ Bool.and
       · apply congrArg (fun b => b && _)
-        exact rootCheck_congr hash other layout.height pre.1 auth.1
+        exact rootMerkleAuthenticate_congr hash other layout.height pre.1 auth.1
           (fun input member => agree input (List.mem_append_left _ member))
       · exact ih pre.2 words.2 auth.2 (fun input member => agree input (List.mem_append_right _ member))
   | announce encode valid next ih => exact ih pre.1 pre.2 words auth agree
@@ -264,7 +204,7 @@ def checkPrefix {Key : Type} {Response : Key → Type} {original : Protocol}
     (words : PrefixMessages presentation.coin pre) (auth : presentation.PrefixAuthentication pre) :
     OracleComp (MerkleTrace.Spec Response) Bool := do
   let hashes ← readHashes (fun _ => Vector.replicate 32 0) (presentation.authenticationInputs pre auth)
-  return presentation.authenticatePrefixWith hashes pre words auth
+  return presentation.authenticatePrefix hashes pre words auth
 
 /-- Replaying the executable oracle verifier is the exact hash-parameterized authentication. -/
 theorem checkPrefix_eq {Key : Type} {Response : Key → Type} {original : Protocol}
@@ -273,9 +213,9 @@ theorem checkPrefix_eq {Key : Type} {Response : Key → Type} {original : Protoc
     (words : PrefixMessages presentation.coin pre) (auth : presentation.PrefixAuthentication pre)
     (table : (query : ByteArray ⊕ Key) → (MerkleTrace.Spec Response).Range query) :
     evalWithAnswerFn (QueryImpl.ofFn table) (checkPrefix presentation pre words auth) =
-      presentation.authenticatePrefixWith (fun input => table (.inl input)) pre words auth := by
+      presentation.authenticatePrefix (fun input => table (.inl input)) pre words auth := by
   simp only [checkPrefix, evalWithAnswerFn_bind, evalWithAnswerFn_pure]
-  exact presentation.authenticatePrefixWith_congr pre words auth _ _
+  exact presentation.authenticatePrefix_congr pre words auth _ _
     (readHashes_agrees _ _ table)
 
 /-- Every declared verification input appears in the actual deterministic execution log. -/

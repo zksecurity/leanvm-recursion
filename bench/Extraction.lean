@@ -148,7 +148,7 @@ def extract {prog : Program} {publicInput : PublicInput}
     check "live physical stack" (Commit.leafBytes (physical.extract 0 live).toList == sourceStack)
     check "physical zero tail" ((physical.extract live physical.size).all (· == 0))
   timed "retained opening claims" fun _ => do
-    let path := (Compiled.presentation params).openedPath typed.2.1 typed.2.2
+    let path := (Compiled.presentation params).openedPath Commit.hash typed.2.1 typed.2.2
     let parts := Compose.splitPath (Compose.outerProtocol prog params.layout 5)
       (Whir.opening E params.schedule) path.2
     let out := Wire.outerOutput prog params.layout 5 parts.1

@@ -117,22 +117,25 @@ def Presentation.grindingChecks : {original : Protocol} → (presentation : Pres
   | _, @Presentation.challenge _ _ _ _ _ _ _ draw next, path, state => next.grindingChecks path.2 (draw.run state).2
 
 /-- Compiled acceptance checks the IOP, setup and grinding, and binds seed bytes to the indexed program. -/
-def accept {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
-    (params : Compose.Parameters prog input M p) (bytecode : ByteArray) (proof : Proof params) : Prop :=
-  openingAccept params proof ∧
+def accept (hash : ByteArray → Commit.Digest) {prog : Semantics.Program} {input : Semantics.PublicInput}
+    {M p : ℕ} (params : Compose.Parameters prog input M p) (bytecode : ByteArray) (proof : Proof params) :
+    Prop :=
+  openingAccept hash params proof ∧
     (presentation params).grindingChecks proof.2.1 (initialState bytecode input) ∧
     bytecode = Commit.programBytes prog
 
 /-- Every accepting proof announces exactly its indexed, capped setup before the initial root. -/
-theorem accept_setup {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
+theorem accept_setup (hash : ByteArray → Commit.Digest) {prog : Semantics.Program}
+    {input : Semantics.PublicInput} {M p : ℕ}
     (params : Compose.Parameters prog input M p) (bytecode : ByteArray) (proof : Proof params)
-    (accepted : accept params bytecode proof) : setupValid params proof.2.1.1 :=
+    (accepted : accept hash params bytecode proof) : setupValid params proof.2.1.1 :=
   accepted.2.1.1
 
 /-- Every accepting proof uses the canonical bytes of its indexed semantic program. -/
-theorem accept_program {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
+theorem accept_program (hash : ByteArray → Commit.Digest) {prog : Semantics.Program}
+    {input : Semantics.PublicInput} {M p : ℕ}
     (params : Compose.Parameters prog input M p) (bytecode : ByteArray) (proof : Proof params)
-    (accepted : accept params bytecode proof) : Commit.decodeProgram bytecode = some prog :=
+    (accepted : accept hash params bytecode proof) : Commit.decodeProgram bytecode = some prog :=
   (Commit.decodeProgram_eq_some_iff bytecode prog).mpr accepted.2.2
 
 /-- Actual replay derives the challenges in their typed blocks and consumes all their squeezes. -/

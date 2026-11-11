@@ -22,7 +22,7 @@ open Interaction Interaction.Oracle Interaction.Oracle.Security StandardBcs
 
 /-- One expanded tree supplies both its complete leaf image and its root check. -/
 def prepareTree (tree : TreeOpening) : (Nat → Option (List K)) × Thunk Bool :=
-  let expanded := Thunk.mk fun _ => Commit.expand tree.height tree.rowWords tree.leafWords tree.opening.queries tree.opening.batch
+  let expanded := Thunk.mk fun _ => Commit.Scalar.expandScalar tree.height tree.rowWords tree.leafWords tree.opening.queries tree.opening.batch
   (fun index => match expanded.get with
     | none => none
     | some (_, paths) =>
@@ -32,17 +32,24 @@ def prepareTree (tree : TreeOpening) : (Nat → Option (List K)) × Thunk Bool :
     | some (digest, _) => digest == tree.root)
 
 /-- Shared tree expansion recovers the exact specification leaf image. -/
-theorem prepareTree_leaves (tree : TreeOpening) : (prepareTree tree).1 = tree.openedLeaves := by
+theorem prepareTree_leaves (tree : TreeOpening) : (prepareTree tree).1 = tree.openedLeaves Commit.hash := by
   funext index
-  cases expanded : Commit.expand tree.height tree.rowWords tree.leafWords tree.opening.queries tree.opening.batch with
-  | none => simp only [prepareTree, Thunk.get_mk, TreeOpening.openedLeaves, expanded]
+  cases expanded : Commit.expand Commit.hash tree.height tree.rowWords tree.leafWords tree.opening.queries tree.opening.batch with
+  | none => simp only [prepareTree, Thunk.get_mk, TreeOpening.openedLeaves, Commit.Scalar.expandScalar_eq,
+      expanded]
   | some value =>
     rcases value with ⟨root, paths⟩
-    simp only [prepareTree, Thunk.get_mk, TreeOpening.openedLeaves, expanded]
+    simp only [prepareTree, Thunk.get_mk, TreeOpening.openedLeaves, Commit.Scalar.expandScalar_eq,
+      expanded]
 
 /-- Shared tree expansion performs the exact authenticated-root check. -/
 theorem prepareTree_root (tree : TreeOpening) : (prepareTree tree).2.get =
-    Commit.accepts tree.height tree.rowWords tree.leafWords tree.opening.queries tree.opening.batch tree.root := by
+    Commit.accepts Commit.hash tree.height tree.rowWords tree.leafWords tree.opening.queries tree.opening.batch tree.root := by
+  change (match Commit.Scalar.expandScalar tree.height tree.rowWords tree.leafWords tree.opening.queries
+      tree.opening.batch with
+    | none => false
+    | some (digest, _) => digest == tree.root) = _
+  rw [Commit.Scalar.expandScalar_eq]
   rfl
 
 /-- Index opened rows once, preserving the first supplied row at each index. -/
@@ -61,7 +68,7 @@ theorem openedLeafIndex_get (paths : List Commit.Path) (i : Nat) :
       exact ih
 /-- Reuse one ordered leaf index and one authenticated expansion. -/
 def prepareTreeIndexed (tree : TreeOpening) : (Nat → Option (List K)) × Thunk Bool :=
-  let expanded := Thunk.mk fun _ => Commit.expand tree.height tree.rowWords tree.leafWords tree.opening.queries tree.opening.batch
+  let expanded := Thunk.mk fun _ => Commit.Scalar.expandScalar tree.height tree.rowWords tree.leafWords tree.opening.queries tree.opening.batch
   let index := Thunk.mk fun _ => match expanded.get with
     | none => openedLeafIndex []
     | some (_, paths) => openedLeafIndex paths
@@ -75,7 +82,7 @@ theorem prepareTreeIndexed_eq (tree : TreeOpening) : prepareTreeIndexed tree = p
   simp only [Thunk.get_mk]
   congr 1
   funext row
-  cases expanded : Commit.expand tree.height tree.rowWords tree.leafWords tree.opening.queries tree.opening.batch with
+  cases expanded : Commit.Scalar.expandScalar tree.height tree.rowWords tree.leafWords tree.opening.queries tree.opening.batch with
   | none => rfl
   | some value =>
     rcases value with ⟨digest, paths⟩
@@ -123,7 +130,7 @@ def preparePath : {original : Protocol} → (presentation : Presentation origina
 theorem preparePath_path {original : Protocol} (presentation : Presentation original)
     (path : (compile Commit.Digest presentation.coin).tree.ExecutionPath) (openings : Openings) (slot : Nat) :
     (preparePath presentation path openings slot).path =
-      presentation.reconstruct path openings (fun _ tree => tree.openedLeaves) slot := by
+      presentation.reconstruct path openings (fun _ tree => tree.openedLeaves Commit.hash) slot := by
   induction presentation generalizing slot with
   | refine wire projection ih => exact congrArg projection.path (ih path slot)
   | done => rfl
@@ -144,9 +151,9 @@ theorem preparePath_path {original : Protocol} (presentation : Presentation orig
 /-- Preparation reconstructs the exact opening-based protocol path at its first commitment. -/
 theorem preparePath_opened {original : Protocol} (presentation : Presentation original)
     (path : (compile Commit.Digest presentation.coin).tree.ExecutionPath) (openings : Openings) :
-    (preparePath presentation path openings 0).path = presentation.openedPath path openings := by
+    (preparePath presentation path openings 0).path = presentation.openedPath Commit.hash path openings := by
   rw [preparePath_path]
-  exact (presentation.reconstruct_opened path openings 0).symm
+  exact (presentation.reconstruct_opened Commit.hash path openings 0).symm
 
 /-- Prepared commitment counts equal the exact presentation tree list's length. -/
 theorem preparePath_count {original : Protocol} (presentation : Presentation original)
@@ -168,18 +175,18 @@ theorem preparePath_count {original : Protocol} (presentation : Presentation ori
 theorem preparePath_authenticated {original : Protocol} (presentation : Presentation original)
     (path : (compile Commit.Digest presentation.coin).tree.ExecutionPath) (openings : Openings) (slot : Nat) :
     (preparePath presentation path openings slot).authenticated.get = true ↔
-      ∀ tree ∈ presentation.trees path openings slot, tree.accepts := by
+      ∀ tree ∈ presentation.trees path openings slot, tree.accepts Commit.hash := by
   induction presentation generalizing slot with
   | refine wire projection ih => exact ih path slot
   | done =>
-    change true = true ↔ ∀ tree ∈ ([] : List TreeOpening), tree.accepts
+    change true = true ↔ ∀ tree ∈ ([] : List TreeOpening), tree.accepts Commit.hash
     simp only [List.not_mem_nil, false_implies, implies_true]
   | sender encode next ih => exact ih path.1 path.2 slot
   | reveal encode next ih => exact ih path.2 slot
   | merkle layout next ih =>
     let tree : TreeOpening := ⟨path.1, layout.height, layout.rowWords, layout.leafWords, openingAt openings slot⟩
     change ((prepareTree tree).2.get && (preparePath next path.2 openings (slot+1)).authenticated.get) = true ↔
-      ∀ item ∈ tree :: next.trees path.2 openings (slot+1), item.accepts
+      ∀ item ∈ tree :: next.trees path.2 openings (slot+1), item.accepts Commit.hash
     rw [Bool.and_eq_true, ih, List.forall_mem_cons, prepareTree_root]
     rfl
   | announce encode valid next ih => exact ih path.1 path.2 slot

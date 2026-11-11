@@ -166,6 +166,9 @@ theorem lookup_of_mem {nodes : List (ℕ × Digest)}
       · have ne := Nat.ne_of_gt (List.rel_of_pairwise_cons sorted he)
         simpa only [List.lookup_cons, beq_eq_false_iff_ne.mpr ne] using ih sorted.of_cons he
 
+section Generic
+variable (hash : ByteArray → Digest)
+
 /-- One bottom-up level: parents, the sibling of each active node, and unused hints. -/
 def expandLevel : ℕ → List (ℕ × Digest) → List Digest →
     Option (List (ℕ × Digest) × List (ℕ × Digest) × List Digest)
@@ -176,15 +179,15 @@ def expandLevel : ℕ → List (ℕ × Digest) → List Digest →
       | (j, y) :: tail =>
         if i % 2 = 0 ∧ j = i + 1 then
           let (parents, siblings, unused) ← expandLevel fuel tail hints
-          pure ((i / 2, compress x y) :: parents, (i, y) :: (j, x) :: siblings, unused)
+          pure ((i / 2, (pairWith hash) x y) :: parents, (i, y) :: (j, x) :: siblings, unused)
         else
           let sibling ← hints.head?
           let (parents, siblings, unused) ← expandLevel fuel rest hints.tail
-          pure ((i / 2, MixedMerkleTree.pairUp compress i x sibling) :: parents,
+          pure ((i / 2, MixedMerkleTree.pairUp (pairWith hash) i x sibling) :: parents,
             (i, sibling) :: siblings, unused)
       | [] =>
         let sibling ← hints.head?
-        pure ([(i / 2, MixedMerkleTree.pairUp compress i x sibling)], [(i, sibling)], hints.tail)
+        pure ([(i / 2, MixedMerkleTree.pairUp (pairWith hash) i x sibling)], [(i, sibling)], hints.tail)
 
 /-- A successful level keeps its parents sorted, records their origins, and assigns each
 active child the sibling actually used to form its parent. -/
@@ -196,14 +199,14 @@ structure LevelSound (nodes parents siblings : List (ℕ × Digest)) : Prop wher
   /-- Every child has a parent formed with its recorded sibling. -/
   children : ∀ e ∈ nodes, ∃ p ∈ parents, p.1 = e.1 / 2 ∧
     ∃ sibling, siblings.lookup e.1 = some sibling ∧
-      p.2 = MixedMerkleTree.pairUp compress e.1 e.2 sibling
+      p.2 = MixedMerkleTree.pairUp (pairWith hash) e.1 e.2 sibling
 
 /-- Successful shared-sibling reconstruction preserves the binary parent relation. -/
 theorem expandLevel_sound (fuel : ℕ) (nodes : List (ℕ × Digest)) (hints : List Digest)
     (parents siblings : List (ℕ × Digest)) (unused : List Digest)
     (sorted : nodes.Pairwise fun a b ↦ a.1 < b.1)
-    (expanded : expandLevel fuel nodes hints = some (parents, siblings, unused)) :
-    LevelSound nodes parents siblings := by
+    (expanded : expandLevel hash fuel nodes hints = some (parents, siblings, unused)) :
+    LevelSound hash nodes parents siblings := by
   induction fuel generalizing nodes hints parents siblings unused with
   | zero =>
       cases nodes with
@@ -242,7 +245,7 @@ theorem expandLevel_sound (fuel : ℕ) (nodes : List (ℕ × Digest)) (hints : L
               have htail : ∀ e ∈ tail, j < e.1 :=
                 fun e he ↦ List.rel_of_pairwise_cons sorted.of_cons he
               by_cases paired : i % 2 = 0 ∧ j = i + 1
-              · cases rec : expandLevel fuel tail hints with
+              · cases rec : expandLevel hash fuel tail hints with
                 | none => simp [expandLevel, paired, rec] at expanded
                 | some result =>
                     obtain ⟨ps, ss, uu⟩ := result
@@ -281,7 +284,7 @@ theorem expandLevel_sound (fuel : ℕ) (nodes : List (ℕ × Digest)) (hints : L
               · cases hints with
                 | nil => simp [expandLevel, paired] at expanded
                 | cons sibling hints =>
-                    cases rec : expandLevel fuel ((j,y)::tail) hints with
+                    cases rec : expandLevel hash fuel ((j,y)::tail) hints with
                     | none => simp [expandLevel, paired, rec] at expanded
                     | some result =>
                         obtain ⟨ps, ss, uu⟩ := result
@@ -317,7 +320,7 @@ def expandLevels : ℕ → ℕ → List (ℕ × Digest) → List Path → List D
     Option (List (ℕ × Digest) × List Path × List Digest)
   | 0, _, nodes, paths, hints => some (nodes, paths, hints)
   | remaining + 1, level, nodes, paths, hints => do
-      let (parents, siblings, unused) ← expandLevel nodes.length nodes hints
+      let (parents, siblings, unused) ← expandLevel hash nodes.length nodes hints
       let paths ← paths.mapM fun p ↦ do
         let sibling ← siblings.lookup (p.index >>> level)
         pure { p with siblings := p.siblings ++ [sibling] }
@@ -325,12 +328,12 @@ def expandLevels : ℕ → ℕ → List (ℕ × Digest) → List Path → List D
 
 /-- The digest reached by a reconstructed path without injections. -/
 def Path.digest (p : Path) : Digest :=
-  MixedMerkleTree.climb hashLeaf compress (fun _ ↦ none) p.index (hashLeaf p.leaf) p.siblings
+  MixedMerkleTree.climb (leafWith hash) (pairWith hash) (fun _ ↦ none) p.index ((leafWith hash) p.leaf) p.siblings
 
 /-- Appending one sibling forms the next binary parent. -/
 theorem Path.digest_append (p : Path) (s : Digest) :
-    ({ p with siblings := p.siblings ++ [s] } : Path).digest =
-      MixedMerkleTree.pairUp compress (p.index >>> p.siblings.length) p.digest s := by
+    ({ p with siblings := p.siblings ++ [s] } : Path).digest hash =
+      MixedMerkleTree.pairUp (pairWith hash) (p.index >>> p.siblings.length) (p.digest hash) s := by
   simp only [Path.digest, MixedMerkleTree.climb_append, MixedMerkleTree.climb_cons,
     MixedMerkleTree.inject, MixedMerkleTree.climb_nil]
 
@@ -338,16 +341,16 @@ theorem Path.digest_append (p : Path) (s : Digest) :
 def Frontier (height level : ℕ) (nodes : List (ℕ × Digest)) (paths : List Path) : Prop :=
   (nodes.Pairwise fun a b ↦ a.1 < b.1) ∧ ∀ p ∈ paths,
     p.siblings.length = level ∧ p.index < 2 ^ height ∧
-      nodes.lookup (p.index >>> level) = some p.digest
+      nodes.lookup (p.index >>> level) = some (p.digest hash)
 
 /-- Recording a successful level preserves the frontier and the original query positions. -/
 theorem advance_frontier (height level : ℕ) (nodes parents siblings : List (ℕ × Digest))
-    (paths updated : List Path) (frontier : Frontier height level nodes paths)
-    (sound : LevelSound nodes parents siblings)
+    (paths updated : List Path) (frontier : Frontier hash height level nodes paths)
+    (sound : LevelSound hash nodes parents siblings)
     (mapped : paths.mapM (fun p ↦ do
       let sibling ← siblings.lookup (p.index >>> level)
       pure { p with siblings := p.siblings ++ [sibling] }) = some updated) :
-    Frontier height (level + 1) parents updated ∧ updated.map Path.index = paths.map Path.index := by
+    Frontier hash height (level + 1) parents updated ∧ updated.map Path.index = paths.map Path.index := by
   have rel := mapM_some_rel _ _ _ mapped
   have step : ∀ (p q : Path), (do
       let sibling ← siblings.lookup (p.index >>> level)
@@ -380,9 +383,9 @@ theorem advance_frontier (height level : ℕ) (nodes parents siblings : List (�
 theorem expandLevels_sound (remaining level height : ℕ)
     (nodes : List (ℕ × Digest)) (paths : List Path) (hints : List Digest)
     (outNodes : List (ℕ × Digest)) (outPaths : List Path) (unused : List Digest)
-    (frontier : Frontier height level nodes paths)
-    (expanded : expandLevels remaining level nodes paths hints = some (outNodes, outPaths, unused)) :
-    Frontier height (level + remaining) outNodes outPaths ∧
+    (frontier : Frontier hash height level nodes paths)
+    (expanded : expandLevels hash remaining level nodes paths hints = some (outNodes, outPaths, unused)) :
+    Frontier hash height (level + remaining) outNodes outPaths ∧
       outPaths.map Path.index = paths.map Path.index := by
   induction remaining generalizing level nodes paths hints with
   | zero =>
@@ -391,12 +394,12 @@ theorem expandLevels_sound (remaining level height : ℕ)
       exact ⟨frontier, rfl⟩
   | succ remaining ih =>
       simp only [expandLevels] at expanded
-      change (expandLevel nodes.length nodes hints).bind _ = _ at expanded
+      change (expandLevel hash nodes.length nodes hints).bind _ = _ at expanded
       obtain ⟨⟨parents, siblings, rest⟩, he, expanded⟩ := Option.bind_eq_some_iff.mp expanded
       change Option.bind (paths.mapM (m := Option) _) _ = _ at expanded
       obtain ⟨updated, hm, expanded⟩ := Option.bind_eq_some_iff.mp expanded
-      have next := advance_frontier height level nodes parents siblings paths updated frontier
-        (expandLevel_sound _ _ _ _ _ _ frontier.1 he) hm
+      have next := advance_frontier hash height level nodes parents siblings paths updated frontier
+        (expandLevel_sound hash _ _ _ _ _ _ frontier.1 he) hm
       obtain ⟨final, indices⟩ := ih (level + 1) parents updated rest next.1 expanded
       exact ⟨by simpa only [Nat.add_assoc, Nat.add_comm 1 remaining] using final,
         indices.trans next.2⟩
@@ -424,8 +427,8 @@ def expand (height rowWords leafWords : ℕ) (queries : List ℕ) (batch : Prune
   else do
     let paths := (ps.zip batch.leafData).map fun (i, row) ↦
       Path.mk i (restoreLeaf leafWords row) []
-    let nodes := paths.map fun p ↦ (p.index, hashLeaf p.leaf)
-    let (nodes, paths, unused) ← expandLevels height 0 nodes paths batch.siblingHashes
+    let nodes := paths.map fun p ↦ (p.index, (leafWith hash) p.leaf)
+    let (nodes, paths, unused) ← expandLevels hash height 0 nodes paths batch.siblingHashes
     if !unused.isEmpty then none else do
       let top ← nodes.head?
       let ordered ← queries.mapM fun i ↦ paths.find? (fun p ↦ p.index == i)
@@ -434,16 +437,16 @@ def expand (height rowWords leafWords : ℕ) (queries : List ℕ) (batch : Prune
 /-- Acceptance authenticates the reconstructed batch root against the announced commitment. -/
 def accepts (height rowWords leafWords : ℕ) (queries : List ℕ) (batch : Pruned)
     (commitment : Digest) : Bool :=
-  match expand height rowWords leafWords queries batch with
+  match expand hash height rowWords leafWords queries batch with
   | none => false
   | some (digest, _) => digest == commitment
 
 /-- Accepted shared-sibling openings transfer to verifying individual VCVio openings. -/
 theorem accepted_openings_verify (height rowWords leafWords : ℕ) (queries : List ℕ)
     (batch : Pruned) (commitment : Digest) (paths : List Path)
-    (expanded : expand height rowWords leafWords queries batch = some (commitment, paths)) :
+    (expanded : expand hash height rowWords leafWords queries batch = some (commitment, paths)) :
     paths.map Path.index = queries ∧ ∀ p ∈ paths,
-      p.toMixed.Verifies hashLeaf compress height 0 (fun _ ↦ false) [commitment] := by
+      p.toMixed.Verifies (leafWith hash) (pairWith hash) height 0 (fun _ ↦ false) [commitment] := by
   unfold expand at expanded
   dsimp only at expanded
   split at expanded
@@ -457,8 +460,8 @@ theorem accepted_openings_verify (height rowWords leafWords : ℕ) (queries : Li
     have count : (positions queries).length = batch.leafData.length := checks.1.1.2
     let initial := ((positions queries).zip batch.leafData).map fun (i, row) ↦
       Path.mk i (restoreLeaf leafWords row) []
-    have initialFrontier : Frontier height 0
-        (initial.map fun p ↦ (p.index, hashLeaf p.leaf)) initial := by
+    have initialFrontier : Frontier hash height 0
+        (initial.map fun p ↦ (p.index, (leafWith hash) p.leaf)) initial := by
       have proj : initial.map Path.index = ((positions queries).zip batch.leafData).map Prod.fst := by
         simp only [initial, List.map_map, Function.comp_def]
       have sorted : initial.Pairwise fun a b ↦ a.index < b.index := by
@@ -466,7 +469,7 @@ theorem accepted_openings_verify (height rowWords leafWords : ℕ) (queries : Li
         rw [proj]
         rw [List.map_fst_zip (Nat.le_of_eq count)]
         exact positions_sorted queries
-      have sortedNodes : (initial.map fun p ↦ (p.index, hashLeaf p.leaf)).Pairwise
+      have sortedNodes : (initial.map fun p ↦ (p.index, (leafWith hash) p.leaf)).Pairwise
           (fun a b ↦ a.1 < b.1) := by simpa only [List.pairwise_map] using sorted
       refine ⟨sortedNodes, ?_⟩
       intro p hp
@@ -474,9 +477,9 @@ theorem accepted_openings_verify (height rowWords leafWords : ℕ) (queries : Li
       refine ⟨rfl, range i (List.of_mem_zip mem).1, ?_⟩
       exact lookup_of_mem sortedNodes
         (List.mem_map.mpr ⟨_, List.mem_map.mpr ⟨_, mem, rfl⟩, rfl⟩)
-    change Option.bind (expandLevels height 0 _ initial batch.siblingHashes) _ = _ at expanded
+    change Option.bind (expandLevels hash height 0 _ initial batch.siblingHashes) _ = _ at expanded
     obtain ⟨⟨nodes, finalPaths, unused⟩, levels, expanded⟩ := Option.bind_eq_some_iff.mp expanded
-    have frontier := (expandLevels_sound height 0 height _ initial _ nodes finalPaths unused
+    have frontier := (expandLevels_sound hash height 0 height _ initial _ nodes finalPaths unused
       initialFrontier levels).1
     simp only [Nat.zero_add] at frontier
     split at expanded
@@ -498,13 +501,15 @@ theorem accepted_openings_verify (height rowWords leafWords : ℕ) (queries : Li
         obtain ⟨length, inRange, lookup⟩ := frontier.2 p (List.mem_of_find?_eq_some found)
         have shift : p.index >>> height = 0 := by
           rw [Nat.shiftRight_eq_div_pow, Nat.div_eq_of_lt inRange]
-        have rootValue : commitment = p.digest := by
+        have rootValue : commitment = (p.digest hash) := by
           rw [shift] at lookup
-          exact topValue ▸ head_lookup_zero nodes top p.digest frontier.1 head lookup
+          exact topValue ▸ head_lookup_zero nodes top (p.digest hash) frontier.1 head lookup
         refine ⟨Nat.zero_le _, rfl, inRange, length, fun _ _ ↦ rfl, ?_⟩
         simpa only [Path.toMixed, Nat.sub_zero, shift, List.getElem?_cons_zero, Path.digest]
           using congrArg some rootValue
 
+
+end Generic
 
 /-- An honest individual opening uses the same binary-tree sibling order as the wire paths. -/
 def honestOpening (height : ℕ) (leaves : ℕ → List K) (index : ℕ) :
@@ -579,12 +584,15 @@ theorem missing_filter_cons (i : ℕ) (rest : List ℕ)
     omega
   simp only [List.contains_cons, beq_eq_false_iff_ne.mpr ne, Bool.false_or]
 
+section Generic
+variable (hash : ByteArray → Digest)
+
 /-- Hints of the missing siblings reconstruct one level of any node values whose active nodes
 pair up to their parents, and every active node is paired with its sibling value. -/
 theorem expandLevel_eq (value next : ℕ → Digest) (fuel : ℕ) (active : List ℕ)
     (hints : List Digest) (sorted : active.Pairwise (· < ·)) (length : active.length ≤ fuel)
-    (parent : ∀ i ∈ active, MixedMerkleTree.pairUp compress i (value i) (value (i ^^^ 1)) = next (i / 2)) :
-    expandLevel fuel (active.map fun i ↦ (i, value i))
+    (parent : ∀ i ∈ active, MixedMerkleTree.pairUp (pairWith hash) i (value i) (value (i ^^^ 1)) = next (i / 2)) :
+    expandLevel hash fuel (active.map fun i ↦ (i, value i))
       (((active.filter fun i ↦ !active.contains (i ^^^ 1)).map fun i ↦ value (i ^^^ 1)) ++ hints) =
       some ((((active.map (· / 2)).eraseDups).map fun i ↦ (i, next i)),
         active.map (fun i ↦ (i, value (i ^^^ 1))), hints) := by
@@ -607,7 +615,7 @@ theorem expandLevel_eq (value next : ℕ → Digest) (fuel : ℕ) (active : List
                 List.head?_cons, List.tail_cons]
               simp only [eraseDups_fresh _ [] (List.not_mem_nil), List.eraseDups_nil,
                 List.map_cons, List.map_nil]
-              change some ([(i / 2, MixedMerkleTree.pairUp compress i (value i) (value (i ^^^ 1)))], _, _) = some _
+              change some ([(i / 2, MixedMerkleTree.pairUp (pairWith hash) i (value i) (value (i ^^^ 1)))], _, _) = some _
               rw [parent i List.mem_cons_self]
           | cons j tail =>
               have hij := List.rel_of_pairwise_cons sorted List.mem_cons_self
@@ -649,7 +657,7 @@ theorem expandLevel_eq (value next : ℕ → Digest) (fuel : ℕ) (active : List
                 simp only [List.map_cons]
                 rw [expandLevel, ite_eq_left paired, recursive]
                 rw [parentEq, eraseDups_repeat, eraseDups_fresh _ _ fresh]
-                have pairValue : compress (value i) (value j) = next (i / 2) := by
+                have pairValue : (pairWith hash) (value i) (value j) = next (i / 2) := by
                   rw [← eqi, ← parent i List.mem_cons_self]
                   simp only [MixedMerkleTree.pairUp, paired.1, ↓reduceIte]
                 simp only [List.map_cons, pairValue, eqi, eqj]
@@ -686,10 +694,10 @@ theorem expandLevel_eq (value next : ℕ → Digest) (fuel : ℕ) (active : List
                 simp only [List.map_cons, List.cons_append]
                 rw [expandLevel, ite_eq_right paired]
                 simp only [List.head?_cons, List.tail_cons]
-                change (expandLevel fuel _ _).bind _ = _
+                change (expandLevel hash fuel _ _).bind _ = _
                 rw [recursive, eraseDups_fresh _ _ fresh]
                 simp only [List.map_cons]
-                change some ((i / 2, MixedMerkleTree.pairUp compress i (value i)
+                change some ((i / 2, MixedMerkleTree.pairUp (pairWith hash) i (value i)
                     (value (i ^^^ 1))) :: _, _, _) = some _
                 rw [parent i List.mem_cons_self]
 
@@ -733,13 +741,13 @@ levels: one root value, and every path extended by the values of its siblings. -
 theorem expandLevels_eq (height : ℕ) (value : ℕ → ℕ → Digest) (Active : ℕ → ℕ → Prop)
     (closed : ∀ m i, Active m i → Active (m + 1) (i / 2))
     (parent : ∀ m i, m < height → Active m i →
-      MixedMerkleTree.pairUp compress i (value m i) (value m (i ^^^ 1)) = value (m + 1) (i / 2))
+      MixedMerkleTree.pairUp (pairWith hash) i (value m i) (value m (i ^^^ 1)) = value (m + 1) (i / 2))
     (remaining level : ℕ) (active : List ℕ) (paths : List Path)
     (depth : level + remaining = height) (nonempty : active ≠ [])
     (range : ∀ i ∈ active, i < 2 ^ remaining) (activeAll : ∀ i ∈ active, Active level i)
-    (frontier : Frontier height level (active.map fun i ↦ (i, value level i)) paths) :
+    (frontier : Frontier hash height level (active.map fun i ↦ (i, value level i)) paths) :
     ∃ finalNodes,
-      expandLevels remaining level (active.map fun i ↦ (i, value level i)) paths
+      expandLevels hash remaining level (active.map fun i ↦ (i, value level i)) paths
           (pruneLevels height value remaining active) =
         some (finalNodes, paths.map (fun p ↦ { p with
           siblings := p.siblings ++ (List.range' level remaining).map
@@ -762,10 +770,10 @@ theorem expandLevels_eq (height : ℕ) (value : ℕ → ℕ → Digest) (Active 
       have sorted : active.Pairwise (· < ·) := by
         simpa only [Frontier, List.pairwise_map] using frontier.1
       let parents := (active.map (· / 2)).eraseDups
-      have expanded := expandLevel_eq (value level) (value (level + 1)) _ active
+      have expanded := expandLevel_eq hash (value level) (value (level + 1)) _ active
         (pruneLevels height value remaining parents) sorted (Nat.le_refl _)
         (fun i hi ↦ parent level i (by omega) (activeAll i hi))
-      have sound := expandLevel_sound _ _ _ _ _ _ frontier.1 expanded
+      have sound := expandLevel_sound hash _ _ _ _ _ _ frontier.1 expanded
       have siblingsSorted : (active.map fun i ↦ (i, value level (i ^^^ 1))).Pairwise
           (fun a b ↦ a.1 < b.1) := by
         simpa only [List.pairwise_map] using sorted
@@ -781,7 +789,7 @@ theorem expandLevels_eq (height : ℕ) (value : ℕ → ℕ → Digest) (Active 
         rw [lookup_of_mem siblingsSorted (e := (p.index >>> level, value level ((p.index >>> level) ^^^ 1)))
           (List.mem_map.mpr ⟨_, member, rfl⟩)]
         rfl
-      have next := advance_frontier height level _ _ _ paths (paths.map extend) frontier sound mapped
+      have next := advance_frontier hash height level _ _ _ paths (paths.map extend) frontier sound mapped
       have parentNonempty : parents ≠ [] := by
         intro empty
         obtain ⟨i, hi⟩ := List.exists_mem_of_ne_nil _ nonempty
@@ -803,7 +811,7 @@ theorem expandLevels_eq (height : ℕ) (value : ℕ → ℕ → Digest) (Active 
       refine ⟨finalNodes, ?_, ne, values⟩
       have lev : height - (remaining + 1) = level := by omega
       rw [expandLevels, pruneLevels, lev]
-      change Option.bind (expandLevel _ _ _) _ = _
+      change Option.bind (expandLevel hash _ _ _) _ = _
       simp only [List.length_map]
       rw [expanded]
       change Option.bind (paths.mapM (m := Option) _) _ = _
@@ -812,11 +820,13 @@ theorem expandLevels_eq (height : ℕ) (value : ℕ → ℕ → Digest) (Active 
       simp only [List.map_map, Function.comp_def, extend, List.append_assoc,
         List.range'_succ, List.map_cons, List.singleton_append]
 
+end Generic
+
 /-- Every nonempty in-range honest query batch verifies against its honest root. -/
 theorem honest_accepts (height rowWords leafWords : ℕ) (rows : ℕ → List K)
     (width : rowWords ≤ leafWords) (shape : ∀ i < 2 ^ height, (rows i).length = rowWords)
     (queries : List ℕ) (nonempty : queries ≠ []) (range : ∀ i ∈ queries, i < 2 ^ height) :
-    accepts height rowWords leafWords queries (honestBatch height leafWords rows queries)
+    accepts Commit.hash height rowWords leafWords queries (honestBatch height leafWords rows queries)
       (root height (fun i ↦ restoreLeaf leafWords (rows i))) = true := by
   let leaves := fun i ↦ restoreLeaf leafWords (rows i)
   let initial := (positions queries).map fun i ↦ Path.mk i (leaves i) []
@@ -831,15 +841,16 @@ theorem honest_accepts (height rowWords leafWords : ℕ) (rows : ℕ → List K)
     exact List.not_mem_nil mem
   have activeRange : ∀ i ∈ positions queries, i < 2 ^ height :=
     fun i hi ↦ range i ((positionsMem i).mp hi)
-  have initialNodes : (initial.map fun p ↦ (p.index, hashLeaf p.leaf)) =
+  have initialNodes : (initial.map fun p ↦ (p.index, leafWith Commit.hash p.leaf)) =
       ((positions queries).map fun i ↦ (i, node leaves 0 i)) := by
     simp only [initial, List.map_map, Function.comp_def, node]
+    rfl
   have initialIndices : initial.map Path.index = positions queries := by
     simp only [initial, List.map_map, Function.comp_def, List.map_id']
   have sortedNodes : ((positions queries).map fun i ↦ (i, node leaves 0 i)).Pairwise
       (fun a b ↦ a.1 < b.1) := by
     simpa only [List.pairwise_map] using positions_sorted queries
-  have initialFrontier : Frontier height 0
+  have initialFrontier : Frontier Commit.hash height 0
       ((positions queries).map fun i ↦ (i, node leaves 0 i)) initial := by
     refine ⟨sortedNodes, ?_⟩
     intro p hp
@@ -847,7 +858,7 @@ theorem honest_accepts (height rowWords leafWords : ℕ) (rows : ℕ → List K)
     refine ⟨rfl, activeRange i hi, ?_⟩
     exact lookup_of_mem sortedNodes (List.mem_map.mpr ⟨i, hi, rfl⟩)
   obtain ⟨finalNodes, reconstructed, finalNonempty, values⟩ :=
-    expandLevels_eq height (node leaves) (fun _ _ ↦ True) (fun _ _ _ ↦ trivial)
+    expandLevels_eq Commit.hash height (node leaves) (fun _ _ ↦ True) (fun _ _ _ ↦ trivial)
       (fun m i _ _ ↦ pairUp_node leaves m i) height 0 (positions queries) initial (Nat.zero_add _)
       activeNonempty activeRange (fun _ _ ↦ trivial) initialFrontier
   let finalPaths := initial.map fun p ↦ { p with
@@ -889,19 +900,20 @@ theorem honest_accepts (height rowWords leafWords : ℕ) (rows : ℕ → List K)
   | nil => exact False.elim (finalNonempty rfl)
   | cons top rest =>
       have value := values top List.mem_cons_self
-      have ex : expand height rowWords leafWords queries
+      have ex : expand Commit.hash height rowWords leafWords queries
           (honestBatch height leafWords rows queries) = some (root height leaves, ordered) := by
         unfold expand
         dsimp only [honestBatch]
         simp only [guard, Bool.false_eq_true, ↓reduceIte, firstPaths, initialNodes]
-        change Option.bind (expandLevels height 0 _ initial _) _ = _
+        change Option.bind (expandLevels Commit.hash height 0 _ initial _) _ = _
         rw [reconstructed]
         change Option.bind (queries.mapM (fun i ↦ finalPaths.find? (fun p ↦ p.index == i))) _ = _
         rw [mapped]
         exact congrArg (fun d ↦ some (d, ordered)) value
-      change accepts height rowWords leafWords queries (honestBatch height leafWords rows queries)
+      change accepts Commit.hash height rowWords leafWords queries (honestBatch height leafWords rows queries)
         (root height leaves) = true
       simp only [accepts, ex, beq_self_eq_true]
+
 
 
 /-- The fixed Keccak primitive includes leaf byte preimages and ordered digest-pair preimages. -/
@@ -910,6 +922,17 @@ abbrev Op := MixedMerkleTree.Knowledge.Op (List K) Digest
 /-- Keccak's combined leaf/node operation used by the node-knowledge games. -/
 def answer : Op → Digest := MixedMerkleTree.Knowledge.answer hashLeaf compress
 
+/-- The combined leaf/node operation under a raw-byte hash. -/
+abbrev answerWith (hash : ByteArray → Digest) : Op → Digest :=
+  MixedMerkleTree.Knowledge.answer (leafWith hash) (pairWith hash)
+
+/-- The Keccak node operation is the generic operation at Keccak-256. -/
+theorem answerWith_hash : answerWith hash = answer := rfl
+
+
+section Generic
+variable (hash : ByteArray → Digest)
+
 /-- Wire adversary output for one fixed public tree/row shape. -/
 abbrev Adversary (Coins : Type) := Coins → Digest × List ℕ × Pruned
 
@@ -917,7 +940,7 @@ abbrev Adversary (Coins : Type) := Coins → Digest × List ℕ × Pruned
 def mixedAdversary {Coins : Type} (height rowWords leafWords : ℕ) (A : Adversary Coins) :
     MerkleAdversary Coins (List K) Digest := fun c ↦
   let (commitment, queries, batch) := A c
-  ([commitment], match expand height rowWords leafWords queries batch with
+  ([commitment], match expand hash height rowWords leafWords queries batch with
     | none => []
     | some (_, paths) => paths.map Path.toMixed)
 
@@ -925,19 +948,19 @@ def mixedAdversary {Coins : Type} (height rowWords leafWords : ℕ) (A : Adversa
 def maskedLeaves {Coins : Type} (height rowWords leafWords : ℕ) (A : Adversary Coins)
     (X : ExtractorMap Coins (List K) Digest) (c : Coins) (i : ℕ) : Option (List K) :=
   if bound : i < 2 ^ height then
-    extractedMask hashLeaf compress [] height 0 (fun _ => false)
-      (mixedAdversary height rowWords leafWords A) X c ⟨i, bound⟩
+    extractedMask (leafWith hash) (pairWith hash) [] height 0 (fun _ => false)
+      (mixedAdversary hash height rowWords leafWords A) X c ⟨i, bound⟩
   else none
 
 /-- Every expanded opening in an accepted wire batch verifies against its transmitted root. -/
 theorem accepted_mixed_verifies {Coins : Type} (height rowWords leafWords : ℕ)
     (A : Adversary Coins) (c : Coins)
-    (accepted : accepts height rowWords leafWords (A c).2.1 (A c).2.2 (A c).1 = true) :
-    ∀ o ∈ (mixedAdversary height rowWords leafWords A c).2,
-      o.Verifies hashLeaf compress height 0 (fun _ => false)
-        (mixedAdversary height rowWords leafWords A c).1 := by
+    (accepted : accepts hash height rowWords leafWords (A c).2.1 (A c).2.2 (A c).1 = true) :
+    ∀ o ∈ (mixedAdversary hash height rowWords leafWords A c).2,
+      o.Verifies (leafWith hash) (pairWith hash) height 0 (fun _ => false)
+        (mixedAdversary hash height rowWords leafWords A c).1 := by
   rcases output : A c with ⟨commitment, queries, batch⟩
-  cases expanded : expand height rowWords leafWords queries batch with
+  cases expanded : expand hash height rowWords leafWords queries batch with
   | none => simp [accepts, output, expanded] at accepted
   | some pair =>
       obtain ⟨digest, paths⟩ := pair
@@ -948,63 +971,65 @@ theorem accepted_mixed_verifies {Coins : Type} (height rowWords leafWords : ℕ)
       have member : opening ∈ paths.map Path.toMixed := by
         simpa only [mixedAdversary, output, expanded] using member
       obtain ⟨p, hp, rfl⟩ := List.mem_map.mp member
-      simpa only [mixedAdversary, output] using (accepted_openings_verify height rowWords leafWords queries batch commitment paths
+      simpa only [mixedAdversary, output] using (accepted_openings_verify hash height rowWords leafWords queries batch commitment paths
         expanded).2 p hp
 
 /-- An accepted wire batch disagrees when a supplied leaf is hidden or has a different revealed payload. -/
 def Disagree {Coins : Type} (height rowWords leafWords : ℕ) (A : Adversary Coins)
     (X : ExtractorMap Coins (List K) Digest) (c : Coins) : Prop :=
-  accepts height rowWords leafWords (A c).2.1 (A c).2.2 (A c).1 = true ∧
-    ∃ o ∈ (mixedAdversary height rowWords leafWords A c).2,
-      maskedLeaves height rowWords leafWords A X c o.index ≠ some o.payload
+  accepts hash height rowWords leafWords (A c).2.1 (A c).2.2 (A c).1 = true ∧
+    ∃ o ∈ (mixedAdversary hash height rowWords leafWords A c).2,
+      maskedLeaves hash height rowWords leafWords A X c o.index ≠ some o.payload
 
 /-- Wire disagreement exposes a same-coins node failure at a concrete Merkle position. -/
 theorem disagreement_implies_nodeBad {Coins : Type}
     (height rowWords leafWords : ℕ) (A : Adversary Coins)
     (X : ExtractorMap Coins (List K) Digest) (c : Coins)
-    (disagree : Disagree height rowWords leafWords A X c) :
+    (disagree : Disagree hash height rowWords leafWords A X c) :
     ∃ v ∈ MixedMerkleTree.Knowledge.positions height 0 (fun _ ↦ false),
-      NodeBad answer
-        (derivedAdversary hashLeaf compress [] height 0 (fun _ ↦ false)
-          (mixedAdversary height rowWords leafWords A) X v)
-        (X v (derivedAdversary hashLeaf compress [] height 0 (fun _ ↦ false)
-          (mixedAdversary height rowWords leafWords A) X v)) c := by
+      NodeBad (answerWith hash)
+        (derivedAdversary (leafWith hash) (pairWith hash) [] height 0 (fun _ ↦ false)
+          (mixedAdversary hash height rowWords leafWords A) X v)
+        (X v (derivedAdversary (leafWith hash) (pairWith hash) [] height 0 (fun _ ↦ false)
+          (mixedAdversary hash height rowWords leafWords A) X v)) c := by
   obtain ⟨accepted, o, member, mismatch⟩ := disagree
-  have verified := accepted_mixed_verifies height rowWords leafWords A c accepted o member
+  have verified := accepted_mixed_verifies hash height rowWords leafWords A c accepted o member
   have index := verified.2.2.1
   simp only [maskedLeaves, dite_eq_left index] at mismatch
-  exact opening_mask_disagree_implies_nodeBad hashLeaf compress [] height 0
-    (fun _ => false) (mixedAdversary height rowWords leafWords A) X c o member verified mismatch
+  exact opening_mask_disagree_implies_nodeBad (leafWith hash) (pairWith hash) [] height 0
+    (fun _ => false) (mixedAdversary hash height rowWords leafWords A) X c o member verified mismatch
 
 /-- One Merkle game uses the adversary once and adds extraction across its positions. -/
 theorem disagreement_bound_union {Coins : Type} [SampleableType Coins]
     (height rowWords leafWords : ℕ) (A : Adversary Coins)
     (X : ExtractorMap Coins (List K) Digest) :
-    Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[Disagree height rowWords leafWords A X c] ≤
+    Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[Disagree hash height rowWords leafWords A X c] ≤
       Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[
         ∃ v ∈ MixedMerkleTree.Knowledge.positions height 0 (fun _ ↦ false),
-          NodeBad answer
-            (derivedAdversary hashLeaf compress [] height 0 (fun _ ↦ false)
-              (mixedAdversary height rowWords leafWords A) X v)
-            (X v (derivedAdversary hashLeaf compress [] height 0 (fun _ ↦ false)
-              (mixedAdversary height rowWords leafWords A) X v)) c] := by
-  exact prEvent_mono _ _ _ (disagreement_implies_nodeBad height rowWords leafWords A X)
+          NodeBad (answerWith hash)
+            (derivedAdversary (leafWith hash) (pairWith hash) [] height 0 (fun _ ↦ false)
+              (mixedAdversary hash height rowWords leafWords A) X v)
+            (X v (derivedAdversary (leafWith hash) (pairWith hash) [] height 0 (fun _ ↦ false)
+              (mixedAdversary hash height rowWords leafWords A) X v)) c] := by
+  exact prEvent_mono _ _ _ (disagreement_implies_nodeBad hash height rowWords leafWords A X)
 
 /-- Keccak-specialized disagreement bound, conditional on the same-coins node extractor assignment.
 No collision-resistance or concrete-Keccak knowledge assumption is silently discharged. -/
 theorem disagreement_bound {Coins : Type} [SampleableType Coins]
     (height rowWords leafWords : ℕ) (A : Adversary Coins)
     (X : ExtractorMap Coins (List K) Digest) :
-    Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[Disagree height rowWords leafWords A X c] ≤
+    Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[Disagree hash height rowWords leafWords A X c] ≤
       ∑ v ∈ MixedMerkleTree.Knowledge.positions height 0 (fun _ ↦ false),
-        nodeFail answer
-          (derivedAdversary hashLeaf compress [] height 0 (fun _ ↦ false)
-            (mixedAdversary height rowWords leafWords A) X v)
-          (X v (derivedAdversary hashLeaf compress [] height 0 (fun _ ↦ false)
-            (mixedAdversary height rowWords leafWords A) X v)) := by
-  exact (disagreement_bound_union height rowWords leafWords A X).trans
+        nodeFail (answerWith hash)
+          (derivedAdversary (leafWith hash) (pairWith hash) [] height 0 (fun _ ↦ false)
+            (mixedAdversary hash height rowWords leafWords A) X v)
+          (X v (derivedAdversary (leafWith hash) (pairWith hash) [] height 0 (fun _ ↦ false)
+            (mixedAdversary hash height rowWords leafWords A) X v)) := by
+  exact (disagreement_bound_union hash height rowWords leafWords A X).trans
     (prEvent_exists_finset_le _ ($ᵗ Coins : ProbComp Coins) _)
 
+
+end Generic
 
 end
 end LeanVmSecurity.Commit

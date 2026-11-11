@@ -62,9 +62,19 @@ def expandLevelScalar : ℕ → List (ℕ × Digest) → List Digest →
         let sibling ← hints.head?
         pure ([(i / 2, MixedMerkleTree.pairUp compress i x sibling)], [(i, sibling)], hints.tail)
 
+/-- Scalar node hashing is the generic pair hash at Keccak-256. -/
+theorem compress_eq : compress = pairWith Commit.hash := by
+  funext left right
+  exact hash_eq _
+
+/-- Scalar leaf hashing is the generic leaf hash at Keccak-256. -/
+theorem hashLeaf_eq : hashLeaf = leafWith Commit.hash := by
+  funext xs
+  exact hash_eq _
+
 /-- Scalar expansion retains every parent, sibling and unused hint, including failures. -/
 theorem expandLevelScalar_eq (fuel : Nat) (nodes : List (Nat × Digest)) (hints : List Digest) :
-    expandLevelScalar fuel nodes hints = expandLevel fuel nodes hints := by
+    expandLevelScalar fuel nodes hints = expandLevel Commit.hash fuel nodes hints := by
   induction fuel generalizing nodes hints with
   | zero => cases nodes <;> rfl
   | succ fuel ih =>
@@ -73,20 +83,17 @@ theorem expandLevelScalar_eq (fuel : Nat) (nodes : List (Nat × Digest)) (hints 
     | cons head rest =>
       rcases head with ⟨i, x⟩
       cases rest with
-      | nil => simp only [expandLevelScalar.eq_4, expandLevel.eq_4, compress_code]
+      | nil => simp only [expandLevelScalar.eq_4, expandLevel.eq_4, compress_eq]
       | cons next tail =>
         rcases next with ⟨j, y⟩
-        simp only [expandLevelScalar.eq_3, expandLevel.eq_3, ih, compress_code]
-/-- Compile level expansion with scalar hashing and its exact branch behavior. -/
-@[csimp] theorem expandLevel_code : expandLevel = expandLevelScalar := by
-  funext fuel nodes hints
-  exact (expandLevelScalar_eq fuel nodes hints).symm
+        simp only [expandLevelScalar.eq_3, expandLevel.eq_3, ih, compress_eq]
+
 /-- Expand successive shared-sibling levels with scalar node hashing. -/
 def expandLevelsScalar : ℕ → ℕ → List (ℕ × Digest) → List Path → List Digest →
     Option (List (ℕ × Digest) × List Path × List Digest)
   | 0, _, nodes, paths, hints => some (nodes, paths, hints)
   | remaining + 1, level, nodes, paths, hints => do
-      let (parents, siblings, unused) ← expandLevel nodes.length nodes hints
+      let (parents, siblings, unused) ← expandLevelScalar nodes.length nodes hints
       let paths ← paths.mapM fun p ↦ do
         let sibling ← siblings.lookup (p.index >>> level)
         pure { p with siblings := p.siblings ++ [sibling] }
@@ -95,20 +102,31 @@ def expandLevelsScalar : ℕ → ℕ → List (ℕ × Digest) → List Path → 
 /-- Scalar multi-level expansion preserves all paths and failures. -/
 theorem expandLevelsScalar_eq (remaining level : Nat) (nodes : List (Nat × Digest))
     (paths : List Path) (hints : List Digest) :
-    expandLevelsScalar remaining level nodes paths hints = expandLevels remaining level nodes paths hints := by
+    expandLevelsScalar remaining level nodes paths hints =
+      expandLevels Commit.hash remaining level nodes paths hints := by
   induction remaining generalizing level nodes paths hints with
   | zero => rfl
-  | succ remaining ih => simp only [expandLevelsScalar.eq_2, expandLevels.eq_2, ih]
-/-- Compile recursive Merkle expansion through the equal scalar level checker. -/
-@[csimp] theorem expandLevels_code : expandLevels = expandLevelsScalar := by
-  funext remaining level nodes paths hints
-  exact (expandLevelsScalar_eq remaining level nodes paths hints).symm
+  | succ remaining ih => simp only [expandLevelsScalar.eq_2, expandLevels.eq_2, ih, expandLevelScalar_eq]
+
 /-- Check shape and expand a pruned opening with scalar leaf and node hashes. -/
 def expandScalar (height rowWords leafWords : Nat) (queries : List Nat) (batch : Pruned) :
-    Option (Digest × List Path) :=
-  dsimp% only [Commit.expand] (Commit.expand height rowWords leafWords queries batch)
+    Option (Digest × List Path) := do
+  let ps := positions queries
+  if ps.isEmpty || !(ps.all (· < 2 ^ height)) || ps.length != batch.leafData.length ||
+      rowWords > leafWords || !(batch.leafData.all (fun row ↦ row.length == rowWords)) then none
+  else do
+    let paths := (ps.zip batch.leafData).map fun (i, row) ↦
+      Path.mk i (restoreLeaf leafWords row) []
+    let nodes := paths.map fun p ↦ (p.index, hashLeaf p.leaf)
+    let (nodes, paths, unused) ← expandLevelsScalar height 0 nodes paths batch.siblingHashes
+    if !unused.isEmpty then none else do
+      let top ← nodes.head?
+      let ordered ← queries.mapM fun i ↦ paths.find? (fun p ↦ p.index == i)
+      pure (top.2, ordered)
+
 /-- The scalar batch checker preserves every accepted and rejected opening. -/
-@[csimp] theorem expand_code : Commit.expand = expandScalar := by
-  funext height rowWords leafWords queries batch
-  rfl
+theorem expandScalar_eq (height rowWords leafWords : Nat) (queries : List Nat) (batch : Pruned) :
+    expandScalar height rowWords leafWords queries batch =
+      Commit.expand Commit.hash height rowWords leafWords queries batch := by
+  simp only [expandScalar, Commit.expand, expandLevelsScalar_eq, hashLeaf_eq]
 end LeanVmSecurity.Commit.Scalar

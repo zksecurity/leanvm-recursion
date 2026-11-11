@@ -254,7 +254,7 @@ all WHIR queried columns, so its parsed composed execution accepts. -/
 theorem acceptance_transfer {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
     (params : Compose.Parameters prog input M p) {Coins : Type} (A : Coins → Proof params)
     (X : ExtractorMap Coins (List K) Commit.Digest) (c : Coins)
-    (accepted : openingAccept params (A c)) (agreement : ¬ Disagree params A X c) :
+    (accepted : openingAccept Commit.hash params (A c)) (agreement : ¬ Disagree params A X c) :
     Compose.Accepts params ((presentation params).originalPath (extractedPath params A X c)) := by
   exact authenticated_acceptance params A X c accepted agreement
 
@@ -262,13 +262,13 @@ theorem acceptance_transfer {prog : Semantics.Program} {input : Semantics.Public
 opening-based verifier predicate. -/
 def verify {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
     (params : Compose.Parameters prog input M p) (bytecode : ByteArray) (proof : Proof params) : Prop :=
-  StandardBcs.verify (fun _ => coin params) (challengeTable params bytecode) (accept params bytecode) proof
+  StandardBcs.verify (fun _ => coin params) (challengeTable params bytecode) (accept Commit.hash params bytecode) proof
 
 /-- A verified transcript seeds the sponge with the unique canonical bytes of its semantic program. -/
 theorem verify_program {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
     (params : Compose.Parameters prog input M p) (bytecode : ByteArray) (proof : Proof params)
     (verified : verify params bytecode proof) : Commit.decodeProgram bytecode = some prog :=
-  accept_program params bytecode proof verified.2
+  accept_program Commit.hash params bytecode proof verified.2
 
 /-- The acceptance-transfer hypothesis required by StandardBcs, with its supplied terminal witness. -/
 theorem transfer {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
@@ -351,7 +351,7 @@ def statementAccept {S : Type} {prog : Semantics.Program} {input : Semantics.Pub
     (params : Compose.Parameters prog input M p) (publicInput : S → Semantics.PublicInput)
     (bytecode : ByteArray)
     (proof : StandardBcs.FSProof S Commit.Digest Openings (fun _ => coin params)) : Prop :=
-  accept (paramsFor params (publicInput proof.1)) bytecode ⟨PUnit.unit, proof.2⟩
+  accept Commit.hash (paramsFor params (publicInput proof.1)) bytecode ⟨PUnit.unit, proof.2⟩
 
 /-- Statement-family verification agrees with the original verifier at the selected input. -/
 theorem statement_verify_iff {S : Type} {prog : Semantics.Program} {input : Semantics.PublicInput}

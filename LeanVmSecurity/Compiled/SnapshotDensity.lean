@@ -77,12 +77,12 @@ theorem experiment_frozenBad (A : OracleComp (Spec family) (Option (Output famil
   classical
   simp only [experiment, evalWithAnswerFn_bind, check_eq] at won
   cases result : evalWithAnswerFn (QueryImpl.ofFn table) A with
-  | none => simp only [result, checkWith, Bool.false_eq_true] at won
+  | none => simp only [result, Indexed.checkWith, Bool.false_eq_true] at won
   | some output =>
       rw [result] at won
       obtain ⟨key, words, auth⟩ := output
       have win := won
-      simp only [checkWith, Bool.and_eq_true] at win
+      simp only [Indexed.checkWith, Bool.and_eq_true] at win
       have target : ⟨.inr key, table (.inr key)⟩ ∈ tableQueryLog (experiment family A) table := by
         rw [experiment, tableQueryLog_bind, result]
         exact List.mem_append_right _ (check_target_queried family ⟨key, words, auth⟩ table)

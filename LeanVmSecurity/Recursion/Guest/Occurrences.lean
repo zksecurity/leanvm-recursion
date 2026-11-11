@@ -28,7 +28,7 @@ def OccurrenceBatch.accepts (batch : OccurrenceBatch) (height leafWords : Nat)
     (commitment : Commit.Digest) : Bool :=
   !batch.paths.isEmpty && batch.paths.all fun path =>
     path.index < 2 ^ height && path.leaf.length == leafWords &&
-      path.siblings.length == height && path.digest == commitment
+      path.siblings.length == height && path.digest Commit.hash == commitment
 
 /-- The guest's occurrence chain uses its checked inverse challenge and final challenge power. -/
 def weightedOccurrences (inverseChallenge challengePower : E) (rowValue : List K → E)
@@ -45,31 +45,31 @@ theorem weightedOccurrences_duplicate (inverseChallenge challengePower : E)
 /-- Exact compression restores the same full leaves and paths in the original occurrence order. -/
 def OccurrenceBatch.Represents (batch : OccurrenceBatch) (height rowWords leafWords : Nat)
     (compressed : Commit.Pruned) (commitment : Commit.Digest) : Prop :=
-  Commit.expand height rowWords leafWords batch.queries compressed = some (commitment, batch.paths)
+  Commit.expand Commit.hash height rowWords leafWords batch.queries compressed = some (commitment, batch.paths)
 
 /-- Exact recovery makes the compressed verifier accept the same commitment. -/
 theorem OccurrenceBatch.Represents.accepts {batch : OccurrenceBatch} {height rowWords leafWords : Nat}
     {compressed : Commit.Pruned} {commitment : Commit.Digest}
     (represents : batch.Represents height rowWords leafWords compressed commitment) :
-    Commit.accepts height rowWords leafWords batch.queries compressed commitment = true := by
-  change Commit.expand height rowWords leafWords batch.queries compressed = some (commitment, batch.paths) at represents
+    Commit.accepts Commit.hash height rowWords leafWords batch.queries compressed commitment = true := by
+  change Commit.expand Commit.hash height rowWords leafWords batch.queries compressed = some (commitment, batch.paths) at represents
   simp only [Commit.accepts, represents, beq_self_eq_true]
 
 /-- A height-zero full leaf is accepted under its directly computed digest. -/
 theorem singleton_full_leaf_accepts (leaf : List K) :
     (OccurrenceBatch.mk [⟨0, leaf, []⟩]).accepts 0 leaf.length (Commit.hashLeaf leaf) = true := by
-  simp [OccurrenceBatch.accepts, Commit.Path.digest, MixedMerkleTree.climb_nil]
+  simp [OccurrenceBatch.accepts, Commit.Path.digest, MixedMerkleTree.climb_nil, Commit.leafWith_hash_apply]
 
 /-- A compressed singleton reconstructs its omitted leading limb as zero. -/
 theorem compressed_singleton_expands (live : K) :
-    Commit.expand 0 1 2 [0] ⟨[[live]], []⟩ =
+    Commit.expand Commit.hash 0 1 2 [0] ⟨[[live]], []⟩ =
       some (Commit.hashLeaf [0, live], [⟨0, [0, live], []⟩]) := by
   have pos : Commit.positions [0] = [0] := by simp [Commit.positions, List.eraseDups_cons]
-  simp [Commit.expand, pos, Commit.expandLevels, Commit.restoreLeaf]
+  simp [Commit.expand, pos, Commit.expandLevels, Commit.restoreLeaf, Commit.leafWith_hash_apply]
 
 /-- The compressed singleton with one live limb authenticates its zero-restored image. -/
 theorem compressed_singleton_root (live : K) (commitment : Commit.Digest) :
-    Commit.accepts 0 1 2 [0] ⟨[[live]], []⟩ commitment =
+    Commit.accepts Commit.hash 0 1 2 [0] ⟨[[live]], []⟩ commitment =
       (Commit.hashLeaf [0, live] == commitment) := by
   simp only [Commit.accepts, compressed_singleton_expands]
 
@@ -78,7 +78,7 @@ theorem nonzero_prefix_not_represented (leading live : K) (nonzero : leading ≠
     (commitment : Commit.Digest) :
     ¬ (OccurrenceBatch.mk [⟨0, [leading, live], []⟩]).Represents 0 1 2 ⟨[[live]], []⟩ commitment := by
   intro represents
-  change Commit.expand 0 1 2 [0] ⟨[[live]], []⟩ = some (commitment, [⟨0, [leading, live], []⟩]) at represents
+  change Commit.expand Commit.hash 0 1 2 [0] ⟨[[live]], []⟩ = some (commitment, [⟨0, [leading, live], []⟩]) at represents
   rw [compressed_singleton_expands] at represents
   have leaves := congrArg (fun result : Commit.Digest × List Commit.Path => result.2.map (·.leaf))
     (Option.some.inj represents)
@@ -89,7 +89,7 @@ theorem nonzero_prefix_not_represented (leading live : K) (nonzero : leading ≠
 theorem prefix_acceptance_gap (leading live : K)
     (different : Commit.hashLeaf [0, live] ≠ Commit.hashLeaf [leading, live]) :
     (OccurrenceBatch.mk [⟨0, [leading, live], []⟩]).accepts 0 2 (Commit.hashLeaf [leading, live]) = true ∧
-      Commit.accepts 0 1 2 [0] ⟨[[live]], []⟩ (Commit.hashLeaf [leading, live]) = false := by
+      Commit.accepts Commit.hash 0 1 2 [0] ⟨[[live]], []⟩ (Commit.hashLeaf [leading, live]) = false := by
   refine ⟨singleton_full_leaf_accepts _, ?_⟩
   rw [compressed_singleton_root]
   exact beq_eq_false_iff_ne.mpr different
@@ -102,6 +102,7 @@ theorem two_level_full_leaf_accepts (leaf : List K) :
         (Commit.compress (Commit.hashLeaf leaf) (Commit.hashLeaf leaf))
         (Commit.compress (Commit.hashLeaf leaf) (Commit.hashLeaf leaf))) = true := by
   simp [OccurrenceBatch.accepts, Commit.Path.digest, MixedMerkleTree.climb_cons,
-    MixedMerkleTree.climb_nil, MixedMerkleTree.inject, MixedMerkleTree.pairUp]
+    MixedMerkleTree.climb_nil, MixedMerkleTree.inject, MixedMerkleTree.pairUp, Commit.leafWith_hash_apply,
+    Commit.pairWith_hash_apply]
 
 end LeanVmSecurity.Recursion.GuestReader

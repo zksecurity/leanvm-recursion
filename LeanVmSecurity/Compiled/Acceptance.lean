@@ -24,16 +24,16 @@ open StandardBcs
 noncomputable section
 
 /-- Authentication transfers acceptance to any complete leaf images agreeing at the sampled columns. -/
-theorem authenticated_acceptance_of_leafAgreement {prog : Semantics.Program} {input : Semantics.PublicInput}
+theorem authenticated_acceptance_of_leafAgreement (hash : ByteArray → Commit.Digest) {prog : Semantics.Program} {input : Semantics.PublicInput}
     {M p : ℕ} (params : Compose.Parameters prog input M p) (proof : Proof params)
-    (leafImage : ℕ → ℕ → Option (List K)) (accepted : openingAccept params proof)
-    (agreement : LeafAgreement (fun _ tree => tree.openedLeaves)
+    (leafImage : ℕ → ℕ → Option (List K)) (accepted : openingAccept hash params proof)
+    (agreement : LeafAgreement (fun _ tree => tree.openedLeaves hash)
       (fun index _ => leafImage index) 0 (trees params proof)) :
     Compose.Accepts params ((presentation params).originalPath
       (StandardBcs.extractedPath (coin params) proof.2.1
         ((presentation params).messages proof.2.1 leafImage 0))) := by
   let openings := proof.2.2
-  let first : ℕ → TreeOpening → ℕ → Option (List K) := fun _ tree => tree.openedLeaves
+  let first : ℕ → TreeOpening → ℕ → Option (List K) := fun _ tree => tree.openedLeaves hash
   let leaves := leafImage
   let second : ℕ → TreeOpening → ℕ → Option (List K) := fun index _ => leaves index
   let rootTree : TreeOpening := ⟨proof.2.1.2.1, (baseLayout params.schedule params.semanticRowWords).height,
@@ -55,7 +55,7 @@ theorem authenticated_acceptance_of_leafAgreement {prog : Semantics.Program} {in
   change (trees params proof).map (fun tree => tree.opening.queries) =
     whirQueries params.schedule (Compose.executionParts params
       ((presentation params).originalPath (StandardBcs.extractedPath (coin params) proof.2.1
-        ((presentation params).openedMessages proof.2.1 openings 0)))).2 at queryLists
+        ((presentation params).openedMessages hash proof.2.1 openings 0)))).2 at queryLists
   erw [Presentation.reconstruct_opened] at queryLists
   change (rootTree :: ((outerPresentation prog params.layout p).append (whirPresentation params.schedule)).trees
       proof.2.1.2.2 openings 1).map (fun tree => tree.opening.queries) =
@@ -76,7 +76,7 @@ theorem authenticated_acceptance_of_leafAgreement {prog : Semantics.Program} {in
   have acceptedOriginal := accepted.1
   change Compose.Accepts params ((presentation params).originalPath
     (StandardBcs.extractedPath (coin params) proof.2.1
-      ((presentation params).openedMessages proof.2.1 openings 0))) at acceptedOriginal
+      ((presentation params).openedMessages hash proof.2.1 openings 0))) at acceptedOriginal
   erw [Presentation.reconstruct_opened] at acceptedOriginal
   simp only [Compose.Accepts, Compose.executionParts] at acceptedOriginal
   erw [parsed first] at acceptedOriginal
@@ -98,11 +98,11 @@ theorem authenticated_acceptance_of_leafAgreement {prog : Semantics.Program} {in
 theorem authenticated_acceptance {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
     (params : Compose.Parameters prog input M p) {Coins : Type} (A : Coins → Proof params)
     (X : MixedMerkleTree.Knowledge.ExtractorMap Coins (List K) Commit.Digest) (c : Coins)
-    (accepted : openingAccept params (A c)) (agreement : ¬ Disagree params A X c) :
+    (accepted : openingAccept Commit.hash params (A c)) (agreement : ¬ Disagree params A X c) :
     Compose.Accepts params ((presentation params).originalPath
       (StandardBcs.extractedPath (coin params) (A c).2.1 (messages params A X c))) := by
   rw [messages_eq]
-  exact authenticated_acceptance_of_leafAgreement params (A c) _ accepted
+  exact authenticated_acceptance_of_leafAgreement Commit.hash params (A c) _ accepted
     (leafAgreement params A X c accepted agreement)
 
 

@@ -30,7 +30,7 @@ abbrev Key := WitnessRandomOracle.ChallengeKey (Com := Commit.Digest) (Indexed.c
 abbrev Spec := MerkleTrace.Spec (fun key : Key family => key.Challenge)
 
 /-- The exact authenticated output accepted by the production witness-CI game. -/
-abbrev Output := WitnessCIOutput (Indexed.witnessRefinement family).toWitnessCIRelation
+abbrev Output := Indexed.WitnessOutput family
 
 /-- Every earlier root in a selected key becomes protected when that key is queried. -/
 def roots (key : Key family) : List Commit.Digest :=
@@ -77,31 +77,6 @@ theorem readChallenges_queryBound (key : Key family) :
         OracleComp (Spec family) q.Challenge)) (step := 1)
       (fun _ => ⟨Nat.zero_lt_one, fun _ => trivial⟩)
 
-/-- Deterministic witness checking with the same raw hash used for every commitment. -/
-def checkWith (hash : ByteArray → Commit.Digest)
-    (challenges : Table S PUnit (fun s => compiledCoin Commit.Digest (Indexed.coin family s)))
-    (output : Option (Output family)) : Bool := match output with
-  | none => false
-  | some ⟨key, words, auth⟩ =>
-      let relation := (Indexed.witnessRefinement family).toWitnessCIRelation
-      (!relation.isQuery key || relation.complete key words) &&
-        prefixConsistent (Indexed.coin family key.1) key.2 words (Table.fibre challenges key.1)
-          (fun pre => relation.challengeEq ⟨key.1, pre⟩) &&
-        (presentation (family.params key.1)).authenticatePrefixWith hash key.2 words auth &&
-        relation.check key words (challenges key)
-
-/-- The joint checker specializes exactly to the concrete production witness checker. -/
-theorem checkWith_concrete
-    (challenges : Table S PUnit (fun s => compiledCoin Commit.Digest (Indexed.coin family s)))
-    (output : Option (Output family)) :
-    checkWith family Commit.hash challenges output =
-      witnessCheck (Indexed.witnessRefinement family).toWitnessCIRelation challenges output := by
-  cases output with
-  | none => rfl
-  | some output =>
-      simp only [checkWith, witnessCheck, Presentation.authenticatePrefixWith_concrete]
-      rfl
-
 /-- Authentication and all challenge checks run on the adversary's shared cached oracle. -/
 noncomputable def check (output : Option (Output family)) : OracleComp (Spec family) Bool :=
   match output with
@@ -119,12 +94,12 @@ noncomputable def check (output : Option (Output family)) : OracleComp (Spec fam
 theorem check_eq (output : Option (Output family))
     (table : (query : ByteArray ⊕ Key family) → (Spec family).Range query) :
     evalWithAnswerFn (QueryImpl.ofFn table) (check family output) =
-      checkWith family (fun input => table (.inl input)) (fun key => table (.inr key)) output := by
+      Indexed.checkWith family (fun input => table (.inl input)) (fun key => table (.inr key)) output := by
   cases output with
   | none => rfl
   | some output =>
       obtain ⟨key, words, auth⟩ := output
-      simp only [check, evalWithAnswerFn_bind, evalWithAnswerFn_pure, OracleAuthentication.checkPrefix_eq, checkWith]
+      simp only [check, evalWithAnswerFn_bind, evalWithAnswerFn_pure, OracleAuthentication.checkPrefix_eq, Indexed.checkWith]
       apply congrArg₂ Bool.and
       · apply congrArg (fun b => ((!((Indexed.witnessRefinement family).toWitnessCIRelation.isQuery key) ||
           (Indexed.witnessRefinement family).toWitnessCIRelation.complete key words) && b) && _)

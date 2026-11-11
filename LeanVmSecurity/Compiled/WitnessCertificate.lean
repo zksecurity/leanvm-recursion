@@ -169,7 +169,7 @@ def witnessCertificate {prog : Program} {input : PublicInput} {M p : ℕ}
   toWitnessCIRelation := BadAnnotation.relation (fun _ => coin params) (fun _ => Compose.inputState params)
     (fun _ => extractor params) (fun _ => composedSchemas params) (fun _ => composedAnnotation params)
     (fun key => (presentation params).PrefixAuthentication key.2)
-    (fun key words auth => (presentation params).authenticatePrefix key.2 words auth)
+    (fun key words auth => (presentation params).authenticatePrefix Commit.hash key.2 words auth)
   escape_subset _ path messages table rank selected hs escape := by
     rw [certificate_extractor] at escape
     exact annotated_escape_subset (coin params) (composedSchemas params) _ (composedAnnotation params)

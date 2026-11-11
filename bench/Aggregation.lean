@@ -244,7 +244,7 @@ theorem profileSelection_eq {Result : Type} (label : String) (ι : K →+* E) {n
     profileCall s!"{label} Merkle image {slot.val}" fun _ =>
       Compiled.Indexed.targetImage family A predict slot.val c
   let read := fun slot => if h : slot < count then Compiled.Indexed.targetRead images[slot]
-    else Compiled.Indexed.leaves family A (Compiled.targetMap predict) c slot
+    else Compiled.Indexed.leaves Commit.hash family A (Compiled.targetMap predict) c slot
   finish ((Compiled.presentation (family.params (A c).1)).messages (A c).2.1 read 0)
 
 /-- Per-image tracing preserves the complete shared message consumer. -/
@@ -332,7 +332,7 @@ def profileExtract {Coins : Type}
     (c : Coins) : Option (Application.Extraction Aggregation.setup) :=
   (Wire.Recursive.parseRoot Aggregation.setup (A c).1 (A c).2.1).map fun proof =>
     let root := rootNode Aggregation.setup (A c).1 proof
-    let result := profileTree Aggregation.setup (Wire.dictionary (A c).2.2) depth root
+    let result := profileTree Aggregation.setup (Wire.dictionary (Wire.listedEntries Commit.hash (A c).2.2)) depth root
     ⟨root.1, result.1, ⟨(A c).1.xmss, (A c).1.sphincs, result.2.1, result.2.2⟩⟩
 
 /-- The instrumented benchmark returns precisely `Application.extract`. -/

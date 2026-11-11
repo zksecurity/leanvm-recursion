@@ -236,7 +236,7 @@ theorem Presentation.unexplained_false {Key : Type} [DecidableEq Key] {Response 
     {original : Protocol} (presentation : Presentation original)
     (pre : Prefix PUnit (compiledCoin Commit.Digest presentation.coin))
     (words : PrefixMessages presentation.coin pre) (auth : presentation.PrefixAuthentication pre)
-    (checked : presentation.authenticatePrefixWith (fun input => table (.inl input)) pre words auth = true)
+    (checked : presentation.authenticatePrefix (fun input => table (.inl input)) pre words auth = true)
     (retained : ∀ root ∈ presentation.prefixRoots pre, root ∈ targets (MerkleTrace.references roots) before)
     (queried : ∀ input ∈ presentation.authenticationInputs pre auth,
       Bcs.cacheOf (later ++ before) (.inl input) = some (table (.inl input))) :
@@ -553,7 +553,7 @@ theorem openingAware_exception (A : OracleComp (Spec family) (Output family))
     simp only [readChallenges_log, tableQueryLog_pure, List.append_nil]
     rfl
   have result : evalWithAnswerFn (QueryImpl.ofFn table) (openingAwareExperiment family A) =
-      (present.authenticatePrefixWith (fun input => table (.inl input)) key.2 output.2.1 output.2.2 &&
+      (present.authenticatePrefix (fun input => table (.inl input)) key.2 output.2.1 output.2.2 &&
         present.unexplained (freshen logA []) key.2 output.2.2) := by
     simp only [openingAwareExperiment, evalWithAnswerFn_bind]
     rw [named]

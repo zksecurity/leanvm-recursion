@@ -25,7 +25,7 @@ def extractPrepared {Coins : Type}
   (Wire.Recursive.parseRoot Aggregation.setup (A c).1 (A c).2.1).map fun proof =>
     let root := rootNode Aggregation.setup (A c).1 proof
     let result := targetTreeReadWith Aggregation.setup (GuestReader.readWitness Aggregation.setup)
-      (Wire.dictionary (A c).2.2) depth root
+      (Wire.dictionary (Wire.listedEntries Commit.hash (A c).2.2)) depth root
     ⟨root.1, result.1, ⟨(A c).1.xmss, (A c).1.sphincs, result.2.1, result.2.2⟩⟩
 
 /-- Sharing physical reads preserves the application extraction exactly. -/

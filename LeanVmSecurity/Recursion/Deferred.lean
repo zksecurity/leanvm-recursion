@@ -237,7 +237,7 @@ def deferredOuter (setup : NodeSetup) (bytecodeValue : E)
 
 /-- The verifier's original path reconstructed from its own supplied opening rows. -/
 def openedPath (setup : NodeSetup) (proof : Proof setup) :=
-  (Compiled.presentation setup.base).openedPath proof.body.1 proof.body.2
+  (Compiled.presentation setup.base).openedPath Commit.hash proof.body.1 proof.body.2
 
 /-- The bus path is read from the same outer path used by every later verifier check. -/
 def outerBusPath (setup : NodeSetup)
@@ -255,7 +255,7 @@ def outerBusPath (setup : NodeSetup)
 /-- The emitted point depends only on the wire body, independently of the evaluation hint. -/
 def emittedPoint (setup : NodeSetup) (body : Compiled.ProofBody setup.base) :
     Option (Fin setup.variables → E) :=
-  let path := (Compiled.presentation setup.base).openedPath body.1 body.2
+  let path := (Compiled.presentation setup.base).openedPath Commit.hash body.1 body.2
   let parts := Compose.executionParts setup.base path
   (deferredBus setup 0 (outerBusPath setup parts.1)).map fun bus =>
     bytecodePoint setup bus.point bus.alpha
@@ -314,7 +314,7 @@ def deferredChecks (setup : NodeSetup) (statement : Statement setup) (proof : Pr
     (out.claims params.stack statement.publicInput) parts.2 = true ∧
   proof.body.2.map Compiled.OpeningBatch.queries = Compiled.whirQueries params.schedule parts.2 ∧
   proof.body.2.length = (Compiled.trees setup.base proof.compiled).length ∧
-  (∀ tree ∈ Compiled.trees setup.base proof.compiled, tree.accepts) ∧
+  (∀ tree ∈ Compiled.trees setup.base proof.compiled, tree.accepts Commit.hash) ∧
   (Compiled.presentation setup.base).grindingChecks proof.body.1 (initialState setup statement)
 
 /-- Deferred verification decides only finite transcript, field, and authentication checks. -/

@@ -57,8 +57,8 @@ theorem actual_oracle_accepts :
     evalWithAnswerFn (QueryImpl.ofFn table)
       (checkPrefix toyPresentation (targetPrefix zeroDigest) (some [], PUnit.unit) (emptyAuthentication, PUnit.unit)) = true := by
   rw [checkPrefix_eq]
-  change (rootCheck (fun _ => zeroDigest) 0 zeroDigest emptyAuthentication && true && true) = true
-  simp [rootCheck, emptyAuthentication, MixedMerkleTree.Knowledge.MaskAuthentication.check,
+  change (Commit.rootMerkleAuthenticate (fun _ => zeroDigest) 0 zeroDigest emptyAuthentication && true && true) = true
+  simp [Commit.rootMerkleAuthenticate, Commit.mixedMerkleAuthenticate, emptyAuthentication, MixedMerkleTree.Knowledge.MaskAuthentication.check,
     MixedMerkleTree.Knowledge.checkPositionPath, MixedMerkleTree.Knowledge.extractionPathPositions,
     MixedMerkleTree.Knowledge.Position.ancestors, MixedMerkleTree.Knowledge.Position.parent,
     MixedMerkleTree.Knowledge.Position.opShape,
@@ -70,8 +70,8 @@ theorem wrong_root_rejected :
       (checkPrefix toyPresentation (targetPrefix (Vector.replicate 32 1)) (some [], PUnit.unit)
         (emptyAuthentication, PUnit.unit)) = false := by
   rw [checkPrefix_eq]
-  change (rootCheck (fun _ => zeroDigest) 0 (Vector.replicate 32 1) emptyAuthentication && true && true) = false
-  simp [rootCheck, emptyAuthentication, MixedMerkleTree.Knowledge.MaskAuthentication.check,
+  change (Commit.rootMerkleAuthenticate (fun _ => zeroDigest) 0 (Vector.replicate 32 1) emptyAuthentication && true && true) = false
+  simp [Commit.rootMerkleAuthenticate, Commit.mixedMerkleAuthenticate, emptyAuthentication, MixedMerkleTree.Knowledge.MaskAuthentication.check,
     MixedMerkleTree.Knowledge.checkPositionPath, MixedMerkleTree.Knowledge.extractionPathPositions,
     MixedMerkleTree.Knowledge.Position.ancestors, MixedMerkleTree.Knowledge.Position.parent,
     MixedMerkleTree.Knowledge.Position.opShape,
@@ -83,7 +83,7 @@ theorem wrong_decoded_word_rejected :
       (checkPrefix toyPresentation (targetPrefix zeroDigest) (some [0], PUnit.unit)
         (emptyAuthentication, PUnit.unit)) = false := by
   rw [checkPrefix_eq]
-  change (rootCheck (fun _ => zeroDigest) 0 zeroDigest emptyAuthentication && false && true) = false
+  change (Commit.rootMerkleAuthenticate (fun _ => zeroDigest) 0 zeroDigest emptyAuthentication && false && true) = false
   simp only [Bool.and_false, Bool.false_and]
 
 /-- The default digest and the revealed empty leaf are two charged calls to the same raw coordinate. -/
@@ -120,7 +120,7 @@ open Lean Elab Command in
 run_cmd do
   for (name, _) in (← getEnv).constants.toList do
     if ["LeanVmSecurity.Compiled.OracleAuthentication.", "LeanVmSecurity.Compiled.ChallengeSnapshot.",
-        "LeanVmSecurityTests.OracleAuthentication.", "LeanVmSecurity.Compiled.Presentation.authenticatePrefixWith",
+        "LeanVmSecurityTests.OracleAuthentication.", "LeanVmSecurity.Compiled.Presentation.authenticatePrefix",
         "LeanVmSecurity.Compiled.Presentation.authenticationInputs"].any (fun namespaceName => name.toString.startsWith namespaceName) then
       for axiomName in ← collectAxioms name do
         unless [``propext, ``Classical.choice, ``Quot.sound].contains axiomName do

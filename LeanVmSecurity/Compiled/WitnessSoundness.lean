@@ -34,7 +34,7 @@ def witnessRefinement {S : Type} {prog : Semantics.Program} {input : Semantics.P
     (fun s => composedSchemas (paramsFor params (publicInput s)))
     (fun s => composedAnnotation (paramsFor params (publicInput s)))
     (fun key => (presentation params).PrefixAuthentication key.2)
-    (fun key words auth => (presentation params).authenticatePrefix key.2 words auth)
+    (fun key words auth => (presentation params).authenticatePrefix Commit.hash key.2 words auth)
   escape_subset s path messages table rank selected hs escape := by
     rw [certificate_extractor] at escape
     exact annotated_escape_subset (coin params) (composedSchemas (paramsFor params (publicInput s))) _
@@ -46,7 +46,7 @@ def witnessAuthentication {S Coins : Type} {prog : Semantics.Program} {input : S
     (X : ExtractorMap Coins (List K) Commit.Digest) (c : Coins)
     (pre : Prefix PUnit (compiledCoin Commit.Digest (coin params))) :
     (presentation params).PrefixAuthentication pre :=
-  (presentation params).prefixAuthentication pre
+  (presentation params).prefixAuthentication Commit.hash pre
     (authenticationOperations params (fun c => wireProof params (A c)) X c) 0
 
 /-- A selected algebraic rank produces its key, masked prefix and concrete Keccak authentication. -/

@@ -21,9 +21,10 @@ def operationBytes : MixedMerkleTree.Knowledge.Op (List K) Digest → ByteArray
   | .inl payload => leafBytes payload
   | .inr (left, right) => ⟨left.toArray ++ right.toArray⟩
 
-/-- The mixed-tree answer is Keccak of the operation's exact transport bytes. -/
-theorem answer_eq_hash_operationBytes (op : MixedMerkleTree.Knowledge.Op (List K) Digest) :
-    MixedMerkleTree.Knowledge.answer hashLeaf compress op = hash (operationBytes op) := by
+/-- The mixed-tree answer is the raw-byte hash of the operation's exact transport bytes. -/
+theorem answer_eq_hash_operationBytes (hash : ByteArray → Digest)
+    (op : MixedMerkleTree.Knowledge.Op (List K) Digest) :
+    MixedMerkleTree.Knowledge.answer (leafWith hash) (pairWith hash) op = hash (operationBytes op) := by
   cases op <;> rfl
 
 /-- The fixed-width child-pair encoding is injective. -/
@@ -67,7 +68,7 @@ theorem checkedPath_binding (height capHeight : ℕ) (injected : ℕ → Bool)
     exact (checked.2 u member).1
   refine ⟨u, member, ?_, ?_⟩
   · exact fun bytes => unequal (operationBytes_injective_at u _ _ (shape left hl) (shape right hr) bytes)
-  · simpa only [answer_eq_hash_operationBytes] using same
+  · simpa only [← leafWith_hash, ← pairWith_hash, answer_eq_hash_operationBytes] using same
 
 /-- Authentication carries both the revealed leaf mask and every injected-payload mask. -/
 structure MixedAuthentication (height : ℕ) where
@@ -76,37 +77,39 @@ structure MixedAuthentication (height : ℕ) where
   /-- Revealed injected payloads and their predicted path operations at each depth. -/
   injections : (depth : ℕ) → InjectionMaskAuthentication (List K) Digest depth
 
-/-- Verify all revealed leaves and injected payloads against the indexed mixed-Merkle cap using Keccak. -/
-def mixedMerkleAuthenticate (height capHeight : ℕ) (injected : ℕ → Bool)
+/-- Verify all revealed leaves and injected payloads against the indexed mixed-Merkle cap. -/
+def mixedMerkleAuthenticate (hash : ByteArray → Digest) (height capHeight : ℕ) (injected : ℕ → Bool)
     (cap : List Digest) (authentication : MixedAuthentication height) : Bool :=
-  authentication.leaves.check hashLeaf compress [] height capHeight injected cap &&
+  authentication.leaves.check (leafWith hash) (pairWith hash) [] height capHeight injected cap &&
     (List.range height).all fun depth =>
-      (authentication.injections depth).check hashLeaf compress [] height capHeight depth injected cap
+      (authentication.injections depth).check (leafWith hash) (pairWith hash) [] height capHeight depth
+        injected cap
 
 /-- Construct concrete authentication from the same-coins VCVio extractor. -/
-def extractedMixedAuthentication {Coins : Type} (height capHeight : ℕ) (injected : ℕ → Bool)
-    (A : MixedMerkleTree.Knowledge.MerkleAdversary Coins (List K) Digest)
+def extractedMixedAuthentication {Coins : Type} (hash : ByteArray → Digest) (height capHeight : ℕ)
+    (injected : ℕ → Bool) (A : MixedMerkleTree.Knowledge.MerkleAdversary Coins (List K) Digest)
     (X : ExtractorMap Coins (List K) Digest) (coins : Coins) : MixedAuthentication height where
-  leaves := extractedAuthentication hashLeaf compress [] height capHeight injected A X coins
-  injections depth := extractedInjectionAuthentication hashLeaf compress []
+  leaves := extractedAuthentication (leafWith hash) (pairWith hash) [] height capHeight injected A X coins
+  injections depth := extractedInjectionAuthentication (leafWith hash) (pairWith hash) []
     height capHeight depth injected A X coins
 
 /-- Concrete extracted masks authenticate unconditionally, including injected payloads. -/
-theorem extractedMixedAuthentication_check {Coins : Type} (height capHeight : ℕ)
-    (injected : ℕ → Bool) (A : MerkleAdversary Coins (List K) Digest)
+theorem extractedMixedAuthentication_check {Coins : Type} (hash : ByteArray → Digest)
+    (height capHeight : ℕ) (injected : ℕ → Bool) (A : MerkleAdversary Coins (List K) Digest)
     (X : ExtractorMap Coins (List K) Digest) (coins : Coins) :
-    mixedMerkleAuthenticate height capHeight injected (A coins).1
-      (extractedMixedAuthentication height capHeight injected A X coins) = true := by
+    mixedMerkleAuthenticate hash height capHeight injected (A coins).1
+      (extractedMixedAuthentication hash height capHeight injected A X coins) = true := by
   simp only [mixedMerkleAuthenticate, extractedMixedAuthentication, extractedAuthentication_check,
     Bool.true_and, List.all_eq_true]
   intro depth _
-  exact extractedInjectionAuthentication_check hashLeaf compress [] height capHeight depth injected A X coins
+  exact extractedInjectionAuthentication_check (leafWith hash) (pairWith hash) [] height capHeight depth
+    injected A X coins
 
 /-- Two authenticated leaf masks under one cap cannot disagree on a common revelation without a Keccak collision. -/
 theorem mixedMerkleAuthenticate_leaf_binding (height capHeight : ℕ) (injected : ℕ → Bool)
     (cap : List Digest) (left right : MixedAuthentication height)
-    (hl : mixedMerkleAuthenticate height capHeight injected cap left = true)
-    (hr : mixedMerkleAuthenticate height capHeight injected cap right = true)
+    (hl : mixedMerkleAuthenticate hash height capHeight injected cap left = true)
+    (hr : mixedMerkleAuthenticate hash height capHeight injected cap right = true)
     (i : Fin (2 ^ height)) (a b : List K)
     (ha : left.leaves.word i = some a) (hb : right.leaves.word i = some b) (different : a ≠ b) :
     ∃ u ∈ maskPositions height capHeight injected i,
@@ -123,8 +126,8 @@ theorem mixedMerkleAuthenticate_leaf_binding (height capHeight : ℕ) (injected 
 /-- Two authenticated injected masks cannot disagree on a common revelation without a Keccak collision. -/
 theorem mixedMerkleAuthenticate_injection_binding (height capHeight depth : ℕ)
     (injected : ℕ → Bool) (cap : List Digest) (left right : MixedAuthentication height)
-    (hl : mixedMerkleAuthenticate height capHeight injected cap left = true)
-    (hr : mixedMerkleAuthenticate height capHeight injected cap right = true)
+    (hl : mixedMerkleAuthenticate hash height capHeight injected cap left = true)
+    (hr : mixedMerkleAuthenticate hash height capHeight injected cap right = true)
     (hd : depth < height) (i : Fin (2 ^ depth)) (a b : List K)
     (ha : (left.injections depth).word i = some a)
     (hb : (right.injections depth).word i = some b) (different : a ≠ b) :
@@ -132,7 +135,7 @@ theorem mixedMerkleAuthenticate_injection_binding (height capHeight depth : ℕ)
       KeccakCollision (operationBytes ((left.injections depth).operations u))
         (operationBytes ((right.injections depth).operations u)) := by
   have checked (w : MixedAuthentication height)
-      (hw : mixedMerkleAuthenticate height capHeight injected cap w = true) :
+      (hw : mixedMerkleAuthenticate hash height capHeight injected cap w = true) :
       (w.injections depth).check hashLeaf compress [] height capHeight depth injected cap = true :=
     (List.all_eq_true.mp (Bool.and_eq_true_iff.mp hw).2) depth (List.mem_range.mpr hd)
   obtain ⟨_, lpath, lvalue⟩ := (left.injections depth).check_known hashLeaf compress []
@@ -143,25 +146,25 @@ theorem mixedMerkleAuthenticate_injection_binding (height capHeight depth : ℕ)
   intro same
   exact different (lvalue.symm.trans ((congrArg (opPayload []) same).trans rvalue))
 
-/-- The maximal hash-consistent leaf mask of a concrete root-only Keccak tree. -/
-def rootAuthentication (height : ℕ) (root : Digest)
+/-- The maximal hash-consistent leaf mask of a root-only tree under a raw-byte hash. -/
+def rootAuthentication (hash : ByteArray → Digest) (height : ℕ) (root : Digest)
     (operations : Position → MixedMerkleTree.Knowledge.Op (List K) Digest) : MixedAuthentication height where
-  leaves := ⟨fun i => if checkPositionPath hashLeaf compress [] height 0 (fun _ => false)
+  leaves := ⟨fun i => if checkPositionPath (leafWith hash) (pairWith hash) [] height 0 (fun _ => false)
       [root] operations ⟨height, i, .leaf⟩ then some (opPayload [] (operations ⟨height, i, .leaf⟩))
       else none, operations⟩
   injections _ := ⟨fun _ => none, operations⟩
 
 /-- The maximal mask of arbitrary predicted operations authenticates against its concrete root. -/
-theorem rootAuthentication_check (height : ℕ) (root : Digest)
+theorem rootAuthentication_check (hash : ByteArray → Digest) (height : ℕ) (root : Digest)
     (operations : Position → MixedMerkleTree.Knowledge.Op (List K) Digest) :
-    mixedMerkleAuthenticate height 0 (fun _ => false) [root]
-      (rootAuthentication height root operations) = true := by
+    mixedMerkleAuthenticate hash height 0 (fun _ => false) [root]
+      (rootAuthentication hash height root operations) = true := by
   simp only [mixedMerkleAuthenticate, rootAuthentication, MaskAuthentication.check,
     InjectionMaskAuthentication.check, List.all_eq_true, List.forall_mem_ofFn_iff,
     Bool.and_eq_true_iff]
   constructor
   · intro i
-    by_cases checked : checkPositionPath hashLeaf compress [] height 0 (fun _ => false)
+    by_cases checked : checkPositionPath (leafWith hash) (pairWith hash) [] height 0 (fun _ => false)
         [root] operations ⟨height, i, .leaf⟩ = true <;> simp [checked]
   · intro depth _ i
     rfl
@@ -169,8 +172,8 @@ theorem rootAuthentication_check (height : ℕ) (root : Digest)
 /-- Conflicting revealed columns of production root-only Keccak trees yield an explicit hash collision. -/
 theorem rootMerkleAuthentication_binding (height : ℕ) (root : Digest)
     (left right : MixedAuthentication height)
-    (left_checked : mixedMerkleAuthenticate height 0 (fun _ => false) [root] left = true)
-    (right_checked : mixedMerkleAuthenticate height 0 (fun _ => false) [root] right = true)
+    (left_checked : mixedMerkleAuthenticate hash height 0 (fun _ => false) [root] left = true)
+    (right_checked : mixedMerkleAuthenticate hash height 0 (fun _ => false) [root] right = true)
     (column : Fin (2 ^ height)) (a b : List K)
     (left_known : left.leaves.word column = some a)
     (right_known : right.leaves.word column = some b) (different : a ≠ b) :

@@ -78,13 +78,13 @@ def compiledAdversary (setup : Setup) {Coins : Type}
 /-- Same-coins Merkle messages are reconstructed in the selected protocol's carrier. -/
 def messages (setup : Setup) {Coins : Type} (A : Coins → NodeStatement setup × Proof setup)
     (X : ExtractorMap Coins (List K) Commit.Digest) (c : Coins) :=
-  Compiled.Indexed.messages (compiledFamily setup) (compiledAdversary setup A) X c
+  Compiled.Indexed.messages Commit.hash (compiledFamily setup) (compiledAdversary setup A) X c
 
 /-- The extracted stack has the dimension announced by this coin-selected proof. -/
 def compositeExtractor (setup : Setup) {Coins : Type}
     (A : Coins → NodeStatement setup × Proof setup)
     (X : ExtractorMap Coins (List K) Commit.Digest) (c : Coins) : Whir.Table K (A c).2.node.stackLog :=
-  Compiled.Indexed.compositeExtractor (compiledFamily setup) (compiledAdversary setup A) X c
+  Compiled.Indexed.compositeExtractor Commit.hash (compiledFamily setup) (compiledAdversary setup A) X c
 
 /-- Exact Merkle failure probability over the adversary's varying announced layouts. -/
 noncomputable def merkleError (setup : Setup) {Coins : Type} [SampleableType Coins]
@@ -164,7 +164,8 @@ theorem oneLevel_failure (setup : Setup) (guest : GuestInterface setup)
       (nodeCollision setup guest A X c).2)
     (bad : (argument setup guest).verify (A c).1 (A c).2 ∧
       ¬ (argument setup guest).Relation (A c).1 (extractWitness setup A X c)) :
-    Compiled.Indexed.verify (compiledFamily setup) setup.bytecode (compiledAdversary setup A c) ∧
+    Compiled.Indexed.verify Commit.hash (compiledFamily setup)
+      (Compiled.Indexed.challengeTable (compiledFamily setup) setup.bytecode) setup.bytecode (compiledAdversary setup A c) ∧
       ¬ (inputState setup (compiledStatement setup (A c))).holds (compositeExtractor setup A X c) := by
   classical
   obtain ⟨⟨pinned, checked⟩, failed⟩ := bad
@@ -224,7 +225,8 @@ theorem oneLevelSoundness (setup : Setup) (guest : GuestInterface setup)
       oneLevelError setup guest A X := by
   classical
   refine (prEvent_mono ($ᵗ Coins : ProbComp Coins) _
-    (fun c => (Compiled.Indexed.verify (compiledFamily setup) setup.bytecode (compiledAdversary setup A c) ∧
+    (fun c => (Compiled.Indexed.verify Commit.hash (compiledFamily setup)
+      (Compiled.Indexed.challengeTable (compiledFamily setup) setup.bytecode) setup.bytecode (compiledAdversary setup A c) ∧
       ¬ (inputState setup (compiledStatement setup (A c))).holds (compositeExtractor setup A X c)) ∨
       Commit.KeccakCollision (nodeCollision setup guest A X c).1
         (nodeCollision setup guest A X c).2) ?_).trans ?_
@@ -718,10 +720,10 @@ def nodeData (setup : Setup) (guest : GuestInterface setup) {Coins : Type}
     (X : ExtractorMap Coins (List K) Commit.Digest) (c : Coins) : TreeNode setup :=
   ⟨A c, messages setup A X c,
     (fun pre => (Compiled.presentation ((compiledFamily setup).params (compiledStatement setup (A c)))).prefixAuthentication
-      pre (Compiled.Indexed.authenticationOperations (compiledFamily setup) (compiledAdversary setup A) X c) 0),
+      Commit.hash pre (Compiled.Indexed.authenticationOperations Commit.hash (compiledFamily setup) (compiledAdversary setup A) X c) 0),
     (Compiled.Indexed.positionList (compiledFamily setup) (compiledAdversary setup A) c).map
       (fun position =>
-        let B := Compiled.Indexed.nodeAdversary (compiledFamily setup)
+        let B := Compiled.Indexed.nodeAdversary Commit.hash (compiledFamily setup)
           (compiledAdversary setup A) X position.1 position.2
         (B c, X position.2 B c)),
     batchAdversary setup guest A X c, nodeCollision setup guest A X c⟩
@@ -790,7 +792,7 @@ theorem nodeData_nodeBad_iff (setup : Setup) (guest : GuestInterface setup) {Coi
     (A : Coins → NodeStatement setup × Proof setup)
     (X : ExtractorMap Coins (List K) Commit.Digest) (c : Coins) :
     (nodeData setup guest A X c).Unexplained setup ↔
-    Compiled.Indexed.NodeBad (compiledFamily setup) (compiledAdversary setup A) X c := by
+    Compiled.Indexed.NodeBad Commit.hash (compiledFamily setup) (compiledAdversary setup A) X c := by
   constructor
   · rintro ⟨query, queryMember, bad⟩
     dsimp only [nodeData] at queryMember
@@ -817,11 +819,13 @@ theorem oneLevel_failure_events (setup : Setup) (guest : GuestInterface setup)
       (nodeCollision setup guest A X c).2
   · exact Or.inr (Or.inr (Or.inr collision))
   have failed := oneLevel_failure setup guest correct A X c collision bad
-  rcases Compiled.Indexed.failure_witness_events (compiledFamily setup) setup.bytecode
+  rcases Compiled.Indexed.failure_witness_events Commit.hash (compiledFamily setup)
+      (Compiled.Indexed.challengeTable (compiledFamily setup) setup.bytecode) setup.bytecode
       (compiledAdversary setup A) X c failed with node | algebraic | query
   · exact Or.inl ((nodeData_nodeBad_iff setup guest A X c).mpr node)
   · obtain ⟨rank, bounded, win⟩ := algebraic
-    exact Or.inr (Or.inl ⟨rank, Finset.mem_range.mpr bounded, win⟩)
+    exact Or.inr (Or.inl ⟨rank, Finset.mem_range.mpr bounded, by
+      rw [← Compiled.Indexed.checkWith_concrete]; exact win⟩)
   · obtain ⟨rank, bounded, escape⟩ := query
     exact Or.inr (Or.inr (Or.inl ⟨rank, Finset.mem_range.mpr bounded, escape⟩))
 

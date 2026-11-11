@@ -98,7 +98,7 @@ theorem Presentation.snapshotMessages_related {Key : Type} [DecidableEq Key] {Re
     (challenges : PrefixTable PUnit (compiledCoin Commit.Digest presentation.coin))
     (equality : (q : Prefix PUnit (compiledCoin Commit.Digest presentation.coin)) → DecidableEq q.Challenge)
     (consistent : prefixConsistent presentation.coin pre words challenges equality = true)
-    (checked : presentation.authenticatePrefixWith (fun input => table (.inl input)) pre words auth = true)
+    (checked : presentation.authenticatePrefix (fun input => table (.inl input)) pre words auth = true)
     (retained : ∀ root ∈ presentation.prefixRoots pre, root ∈ targets (MerkleTrace.references roots) before)
     (queried : ∀ input ∈ presentation.authenticationInputs pre auth,
       Bcs.cacheOf (later ++ before) (.inl input) = some (table (.inl input))) :

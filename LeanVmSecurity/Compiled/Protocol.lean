@@ -53,14 +53,15 @@ structure TreeOpening where
   /-- Authentication data for this commitment. -/
   opening : OpeningBatch
 
-/-- Acceptance of a single root's checked pruned batch. -/
-def TreeOpening.accepts (tree : TreeOpening) : Prop :=
-  Commit.accepts tree.height tree.rowWords tree.leafWords tree.opening.queries
+/-- Acceptance of a single root's checked pruned batch under a raw-byte hash. -/
+def TreeOpening.accepts (hash : ByteArray → Commit.Digest) (tree : TreeOpening) : Prop :=
+  Commit.accepts hash tree.height tree.rowWords tree.leafWords tree.opening.queries
     tree.opening.batch tree.root = true
 
 /-- Reconstructed leaves preserve the absence of missing or malformed paths. -/
-@[macro_inline] def TreeOpening.openedLeaves (tree : TreeOpening) : ℕ → Option (List K) :=
-  match Commit.expand tree.height tree.rowWords tree.leafWords tree.opening.queries tree.opening.batch with
+@[macro_inline] def TreeOpening.openedLeaves (hash : ByteArray → Commit.Digest) (tree : TreeOpening) :
+    ℕ → Option (List K) :=
+  match Commit.expand hash tree.height tree.rowWords tree.leafWords tree.opening.queries tree.opening.batch with
   | none => fun _ => none
   | some (_, paths) => fun index =>
       (paths.find? fun path => path.index == index).map Commit.Path.leaf
@@ -81,30 +82,31 @@ def Presentation.trees : {original : Protocol} → (presentation : Presentation 
   | _, @Presentation.challenge _ _ _ _ _ _ _ _ next, path, openings, index => next.trees path.2 openings index
 
 /-- Reconstruct the original oracle words solely from the supplied authentication rows. -/
-def Presentation.openedMessages : {original : Protocol} → (presentation : Presentation original) →
+def Presentation.openedMessages (hash : ByteArray → Commit.Digest) : {original : Protocol} → (presentation : Presentation original) →
     (path : (compile Commit.Digest presentation.coin).tree.ExecutionPath) →
     Openings → ℕ → ExtractedMessages presentation.coin path
-  | _, .refine wire _, path, openings, index => wire.openedMessages path openings index
+  | _, .refine wire _, path, openings, index => wire.openedMessages hash path openings index
   | _, .done, _, _, _ => fun index => nomatch index
   | _, @Presentation.sender _ _ _ _ next, path, openings, index =>
-      (next path.1).openedMessages path.2 openings index
-  | _, @Presentation.reveal _ _ _ _ _ next, path, openings, index => next.openedMessages path.2 openings index
+      (next path.1).openedMessages hash path.2 openings index
+  | _, @Presentation.reveal _ _ _ _ _ next, path, openings, index => next.openedMessages hash path.2 openings index
   | _, @Presentation.merkle _ _ _ _ layout next, path, openings, index => fun occurrence =>
       match occurrence with
       | .inl _ => layout.decode
-          (TreeOpening.openedLeaves
+          (TreeOpening.openedLeaves hash
             ⟨path.1, layout.height, layout.rowWords, layout.leafWords, openingAt openings index⟩)
-      | .inr occurrence => next.openedMessages path.2 openings (index + 1) occurrence
-  | _, @Presentation.announce _ _ _ _ _ next, path, openings, index => (next path.1).openedMessages path.2 openings index
-  | _, .grind _ next, path, openings, index => next.openedMessages path.2 openings index
-  | _, @Presentation.challenge _ _ _ _ _ _ _ _ next, path, openings, index => next.openedMessages path.2 openings index
+      | .inr occurrence => next.openedMessages hash path.2 openings (index + 1) occurrence
+  | _, @Presentation.announce _ _ _ _ _ next, path, openings, index => (next path.1).openedMessages hash path.2 openings index
+  | _, .grind _ next, path, openings, index => next.openedMessages hash path.2 openings index
+  | _, @Presentation.challenge _ _ _ _ _ _ _ _ next, path, openings, index => next.openedMessages hash path.2 openings index
 
 /-- The verifier's ideal path, using its own decoded opening rows for oracle answers. -/
-def Presentation.openedPath {original : Protocol} (presentation : Presentation original)
+def Presentation.openedPath (hash : ByteArray → Commit.Digest) {original : Protocol}
+    (presentation : Presentation original)
     (path : (compile Commit.Digest presentation.coin).tree.ExecutionPath) (openings : Openings) :
     original.tree.ExecutionPath :=
   presentation.originalPath
-    (extractedPath presentation.coin path (presentation.openedMessages path openings 0))
+    (extractedPath presentation.coin path (presentation.openedMessages hash path openings 0))
 
 /-- The authored WHIR query list for each encoded word, in commitment order. -/
 def whirQueries : {n : ℕ} → (schedule : Whir.Schedule K n) →
@@ -136,14 +138,15 @@ def trees {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
 
 /-- Run the composed verifier using only the authenticated rows, and check the exact query
 positions and number of batches, so no prover-selected oracle queries are trusted. -/
-def openingAccept {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
+def openingAccept (hash : ByteArray → Commit.Digest) {prog : Semantics.Program}
+    {input : Semantics.PublicInput} {M p : ℕ}
     (params : Compose.Parameters prog input M p) (proof : Proof params) : Prop :=
-  let path := (presentation params).openedPath proof.2.1 proof.2.2
+  let path := (presentation params).openedPath hash proof.2.1 proof.2.2
   let parts := Compose.executionParts params path
   Compose.Accepts params path ∧
     proof.2.2.map OpeningBatch.queries = whirQueries params.schedule parts.2 ∧
     proof.2.2.length = (trees params proof).length ∧
-    ∀ tree ∈ trees params proof, tree.accepts
+    ∀ tree ∈ trees params proof, tree.accepts hash
 
 /-- Fixed public height and widths at each commitment occurrence. -/
 def treeShapes {n : ℕ} (schedule : Whir.Schedule K n) (liveRows : ℕ) : List (ℕ × ℕ × ℕ) :=
@@ -303,7 +306,7 @@ def nodeAdversary {prog : Semantics.Program} {input : Semantics.PublicInput} {M 
     (position : Fin (treeShapes params.schedule params.semanticRowWords).length × MixedMerkleTree.Knowledge.Position) :=
   let shape := (treeShapes params.schedule params.semanticRowWords)[position.1]
   derivedAdversary Commit.hashLeaf Commit.compress [] shape.1 0 (fun _ => false)
-    (Commit.mixedAdversary shape.1 shape.2.1 shape.2.2
+    (Commit.mixedAdversary Commit.hash shape.1 shape.2.1 shape.2.2
       (merkleAdversary params A position.1)) X position.2
 
 /-- Extract and materialize VCVio's hash-consistent leaf mask for one commitment occurrence. -/
@@ -315,7 +318,7 @@ def nodeAdversary {prog : Semantics.Program} {input : Semantics.PublicInput} {M 
   let shape := (treeShapes params.schedule params.semanticRowWords)[slot]
   let extracted := MixedMerkleTree.Knowledge.extractedMask Commit.hashLeaf Commit.compress []
     shape.1 0 (fun _ => false)
-    (Commit.mixedAdversary shape.1 shape.2.1 shape.2.2 (merkleAdversary params A slot)) X c
+    (Commit.mixedAdversary Commit.hash shape.1 shape.2.1 shape.2.2 (merkleAdversary params A slot)) X c
   let leaves := Array.ofFn extracted
   fun i => if h : i < 2 ^ shape.1 then leaves[i]'(by simpa only [leaves, Array.size_ofFn] using h) else none
 
@@ -328,7 +331,7 @@ theorem merkleLeaves_eq {prog : Semantics.Program} {input : Semantics.PublicInpu
       let shape := (treeShapes params.schedule params.semanticRowWords)[slot]
       fun i => if bound : i < 2 ^ shape.1 then
         MixedMerkleTree.Knowledge.extractedMask Commit.hashLeaf Commit.compress [] shape.1 0
-          (fun _ => false) (Commit.mixedAdversary shape.1 shape.2.1 shape.2.2
+          (fun _ => false) (Commit.mixedAdversary Commit.hash shape.1 shape.2.1 shape.2.2
             (merkleAdversary params A slot)) X c ⟨i, bound⟩
       else none := by
   funext i
@@ -379,7 +382,7 @@ def Disagree {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : �
     (X : ExtractorMap Coins (List K) Commit.Digest) (c : Coins) : Prop :=
   ∃ slot : Fin (treeShapes params.schedule params.semanticRowWords).length,
     let shape := (treeShapes params.schedule params.semanticRowWords)[slot]
-    Commit.Disagree shape.1 shape.2.1 shape.2.2 (merkleAdversary params A slot) X c
+    Commit.Disagree Commit.hash shape.1 shape.2.1 shape.2.2 (merkleAdversary params A slot) X c
 
 /-- Compiled disagreement exposes a node failure in the fixed commitment schedule. -/
 theorem disagreement_implies_nodeBad {prog : Semantics.Program} {input : Semantics.PublicInput}
@@ -390,7 +393,7 @@ theorem disagreement_implies_nodeBad {prog : Semantics.Program} {input : Semanti
       MixedMerkleTree.Knowledge.NodeBad Commit.answer (nodeAdversary params A X position)
         (X position.2 (nodeAdversary params A X position)) c := by
   obtain ⟨slot, disagree⟩ := disagree
-  obtain ⟨position, member, bad⟩ := Commit.disagreement_implies_nodeBad
+  obtain ⟨position, member, bad⟩ := Commit.disagreement_implies_nodeBad Commit.hash
     ((treeShapes params.schedule params.semanticRowWords)[slot]).1
     ((treeShapes params.schedule params.semanticRowWords)[slot]).2.1
     ((treeShapes params.schedule params.semanticRowWords)[slot]).2.2
@@ -416,11 +419,11 @@ theorem disagreement_bound {prog : Semantics.Program} {input : Semantics.PublicI
   calc
     _ ≤ ∑ slot ∈ slots, Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[
         let shape := (treeShapes params.schedule params.semanticRowWords)[slot]
-        Commit.Disagree shape.1 shape.2.1 shape.2.2 (merkleAdversary params A slot) X c] := by
+        Commit.Disagree Commit.hash shape.1 shape.2.1 shape.2.2 (merkleAdversary params A slot) X c] := by
       refine (prEvent_mono ($ᵗ Coins : ProbComp Coins) _ _ ?_).trans
         (prEvent_exists_finset_le slots ($ᵗ Coins : ProbComp Coins)
           (fun slot c => let shape := (treeShapes params.schedule params.semanticRowWords)[slot]
-            Commit.Disagree shape.1 shape.2.1 shape.2.2 (merkleAdversary params A slot) X c))
+            Commit.Disagree Commit.hash shape.1 shape.2.1 shape.2.2 (merkleAdversary params A slot) X c))
       intro c disagree
       obtain ⟨slot, failure⟩ := disagree
       exact ⟨slot, Finset.mem_univ slot, failure⟩
@@ -428,7 +431,7 @@ theorem disagreement_bound {prog : Semantics.Program} {input : Semantics.PublicI
         ((treeShapes params.schedule params.semanticRowWords)[slot]).1 0 (fun _ => false),
         nodeFail Commit.answer (nodeAdversary params A X (slot, v))
           (X v (nodeAdversary params A X (slot, v))) :=
-      Finset.sum_le_sum fun slot _ => Commit.disagreement_bound
+      Finset.sum_le_sum fun slot _ => Commit.disagreement_bound Commit.hash
         ((treeShapes params.schedule params.semanticRowWords)[slot]).1 ((treeShapes params.schedule params.semanticRowWords)[slot]).2.1
         ((treeShapes params.schedule params.semanticRowWords)[slot]).2.2 (merkleAdversary params A slot) X
     _ = merkleError params A X := by

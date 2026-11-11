@@ -97,7 +97,7 @@ def deployedChecked {prog : Semantics.Program} {M p : Nat}
   let checked := replayChecked setup.presentation (readers setup) (initialState bytecode input) body.messages
   let path := checked.1
   let parts := Compose.splitPath (Compose.outerProtocol prog setup.layout p) (Whir.opening LeanVmSecurity.Field.E setup.schedule)
-    (setup.presentation.openedPath path []).2
+    (setup.presentation.openedPath Commit.hash path []).2
   let queries := whirQueries setup.schedule parts.2
   (⟨PUnit.unit, path, body.merkle.val.zipIdx.map
     (fun (batch, index) => (⟨queries[index]?.getD [], batch.pruned⟩ : OpeningBatch))⟩, checked.2)

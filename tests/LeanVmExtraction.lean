@@ -155,7 +155,7 @@ def runWith {prog : Program} {input : PublicInput} {M p : Nat}
     let table := Compiled.challengeTable params bytecode
     let prepared ← timed "prepare shared witness-CI checkers" fun _ => pure
       ((Compiled.preparedWitnessChecks params typed.2.1 extracted table
-        (fun pre => (Compiled.presentation params).prefixAuthentication pre operations 0)).toArray)
+        (fun pre => (Compiled.presentation params).prefixAuthentication Commit.hash pre operations 0)).toArray)
     check "prepared rank count" (prepared.size == Compiled.count params)
     IO.println s!"witness-CI ranks: {Compiled.count params}"
     (← IO.getStdout).flush
@@ -205,7 +205,7 @@ def runWith {prog : Program} {input : PublicInput} {M p : Nat}
     check "physical zero tail" ((values.extract source.size values.size).all (· == 0))
     return table
   timed "retained opening claims" fun _ => do
-    let path := (Compiled.presentation params).openedPath typed.2.1 typed.2.2
+    let path := (Compiled.presentation params).openedPath Commit.hash typed.2.1 typed.2.2
     let parts := Compose.splitPath (Compose.outerProtocol prog params.layout p)
       (Whir.opening E params.schedule) path.2
     let out := Wire.outerOutput prog params.layout p parts.1

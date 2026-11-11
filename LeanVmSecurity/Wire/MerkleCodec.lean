@@ -83,69 +83,59 @@ theorem decodeOperationInput_encode (position : Position) (operation : Op (List 
     all_goals simp only [decodeOperationInput, Commit.operationBytes, decodeLeafInput_encode,
       ↓reduceIte, decodePairInput_encode, Option.map_some]
 
-/-- The first listed raw Keccak-256 input with a digest. -/
-def lookupInput (inputs : List ByteArray) (digest : Commit.Digest) : Option ByteArray :=
-  (inputs.find? fun input => Commit.hash input == digest)
+/-- Digest-preimage entries of listed raw hash inputs under a raw-byte hash. -/
+def listedEntries (hash : ByteArray → Commit.Digest) (inputs : List ByteArray) :
+    List (Commit.Digest × ByteArray) :=
+  inputs.map fun input => (hash input, input)
 
-/-- The dictionary of listed hash inputs: a digest's first listed preimage, decoded at the requested
+/-- The preimage of the first entry with a digest. -/
+def lookupEntry (entries : List (Commit.Digest × ByteArray)) (digest : Commit.Digest) : Option ByteArray :=
+  (entries.find? fun entry => entry.1 == digest).map Prod.snd
+
+/-- The dictionary of digest-preimage entries: a digest's first preimage, decoded at the requested
 node stage. A missing or malformed preimage predicts the empty leaf. -/
-def dictionary (inputs : List ByteArray) : Commit.Predict :=
-  let hashed := inputs.map fun input => (Commit.hash input, input)
-  fun stage digest =>
-    (((hashed.find? fun entry => entry.1 == digest).map Prod.snd).bind
-      (decodeOperationInput stage)).getD (.inl [])
+def dictionary (entries : List (Commit.Digest × ByteArray)) : Commit.Predict :=
+  fun stage digest => ((lookupEntry entries digest).bind (decodeOperationInput stage)).getD (.inl [])
 
-/-- Hashing every listed input once preserves the first-preimage lookup. -/
-theorem dictionary_eq (inputs : List ByteArray) (stage : Stage) (digest : Commit.Digest) :
-    dictionary inputs stage digest =
-      ((lookupInput inputs digest).bind (decodeOperationInput stage)).getD (.inl []) := by
-  have predicate : ((fun entry : Commit.Digest × ByteArray => entry.1 == digest) ∘
-      fun input => (Commit.hash input, input)) = fun input => Commit.hash input == digest := rfl
-  have projection : (Prod.snd ∘ fun input : ByteArray => (Commit.hash input, input)) = id := rfl
-  simp only [dictionary, lookupInput, List.find?_map, Option.map_map, predicate, projection,
-    Option.map_id]
-  rfl
-
-/-- Index listed inputs by digest bytes, keeping each digest's first listed preimage. -/
-def inputIndex (inputs : List ByteArray) : Std.HashMap (List UInt8) ByteArray :=
-  inputs.foldl (fun index input => index.insertIfNew (Commit.hash input).toList input) ∅
+/-- Index entries by digest bytes, keeping each digest's first preimage. -/
+def entryIndex (entries : List (Commit.Digest × ByteArray)) : Std.HashMap (List UInt8) ByteArray :=
+  entries.foldl (fun index entry => index.insertIfNew entry.1.toList entry.2) ∅
 
 /-- Folding first-preimage insertions keeps every earlier entry and adds the first new match. -/
-theorem inputIndex_fold (inputs : List ByteArray) (index : Std.HashMap (List UInt8) ByteArray)
-    (key : List UInt8) :
-    (inputs.foldl (fun index input => index.insertIfNew (Commit.hash input).toList input) index)[key]? =
-      index[key]?.or (inputs.find? fun input => (Commit.hash input).toList == key) := by
-  induction inputs generalizing index with
-  | nil => simp only [List.foldl_nil, List.find?_nil, Option.or_none]
-  | cons input rest ih =>
+theorem entryIndex_fold (entries : List (Commit.Digest × ByteArray))
+    (index : Std.HashMap (List UInt8) ByteArray) (key : List UInt8) :
+    (entries.foldl (fun index entry => index.insertIfNew entry.1.toList entry.2) index)[key]? =
+      index[key]?.or ((entries.find? fun entry => entry.1.toList == key).map Prod.snd) := by
+  induction entries generalizing index with
+  | nil => simp only [List.foldl_nil, List.find?_nil, Option.map_none, Option.or_none]
+  | cons entry rest ih =>
     rw [List.foldl_cons, ih, Std.HashMap.getElem?_insertIfNew, List.find?_cons]
-    by_cases same : (Commit.hash input).toList = key
+    by_cases same : entry.1.toList = key
     · subst same
-      by_cases present : (Commit.hash input).toList ∈ index
+      by_cases present : entry.1.toList ∈ index
       · simp [present]
       · simp [present]
-    · have different : ((Commit.hash input).toList == key) = false := by simpa using same
+    · have different : (entry.1.toList == key) = false := by simpa using same
       simp [different]
 
-/-- The digest index answers exactly the first listed preimage. -/
-theorem inputIndex_get (inputs : List ByteArray) (digest : Commit.Digest) :
-    (inputIndex inputs)[digest.toList]? = lookupInput inputs digest := by
-  have predicate : (fun input => (Commit.hash input).toList == digest.toList) =
-      fun input => Commit.hash input == digest := by
-    funext input
+/-- The digest index answers exactly the first entry's preimage. -/
+theorem entryIndex_get (entries : List (Commit.Digest × ByteArray)) (digest : Commit.Digest) :
+    (entryIndex entries)[digest.toList]? = lookupEntry entries digest := by
+  have predicate : (fun entry : Commit.Digest × ByteArray => entry.1.toList == digest.toList) =
+      fun entry => entry.1 == digest := by
+    funext entry
     rw [Bool.eq_iff_iff, beq_iff_eq, beq_iff_eq, Vector.toList_inj]
-  simp only [inputIndex, inputIndex_fold, Std.HashMap.getElem?_empty, Option.none_or, lookupInput,
+  simp only [entryIndex, entryIndex_fold, Std.HashMap.getElem?_empty, Option.none_or, lookupEntry,
     predicate]
 
-/-- The dictionary reads a digest index built once from the listed inputs. -/
-def dictionaryIndexed (inputs : List ByteArray) : Commit.Predict :=
-  let index := inputIndex inputs
+/-- The dictionary reads a digest index built once from the entries. -/
+def dictionaryIndexed (entries : List (Commit.Digest × ByteArray)) : Commit.Predict :=
+  let index := entryIndex entries
   fun stage digest => ((index[digest.toList]?).bind (decodeOperationInput stage)).getD (.inl [])
 
 /-- Indexing preserves every dictionary answer. -/
 @[csimp] theorem dictionary_code : @dictionary = @dictionaryIndexed := by
-  funext inputs stage digest
-  rw [dictionary_eq]
-  simp only [dictionaryIndexed, inputIndex_get]
+  funext entries stage digest
+  simp only [dictionary, dictionaryIndexed, entryIndex_get]
 
 end LeanVmSecurity.Wire

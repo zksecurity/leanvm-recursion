@@ -72,7 +72,7 @@ def deployed {prog : Semantics.Program} {M p : ℕ}
     (setup : SetupData prog M p) (bytecode : ByteArray) (input : Semantics.PublicInput) (proof : ProofBody setup) :
     StandardBcs.FSProof PUnit Commit.Digest Openings (fun _ => setup.presentation.coin) :=
   let path := executionPath setup bytecode input proof
-  let parts := Compose.splitPath (Compose.outerProtocol prog setup.layout p) (Whir.opening E setup.schedule) (setup.presentation.openedPath path []).2
+  let parts := Compose.splitPath (Compose.outerProtocol prog setup.layout p) (Whir.opening E setup.schedule) (setup.presentation.openedPath Commit.hash path []).2
   let queries := whirQueries setup.schedule parts.2
   ⟨PUnit.unit, path, proof.merkle.val.zipIdx.map
     (fun (batch, index) => (⟨queries[index]?.getD [], batch.pruned⟩ : OpeningBatch))⟩

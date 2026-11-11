@@ -31,9 +31,9 @@ theorem restoreLeaf_full {width : Nat} {row : List K} (full : row.length = width
   simp only [restoreLeaf, full, Nat.sub_self, List.replicate_zero, List.nil_append]
 
 /-- Full-width embedding preserves both successful expansion and rejection. -/
-theorem expand_fullWidth (height rowWords leafWords : Nat) (queries : List Nat) (batch : Pruned) :
-    expand height leafWords leafWords queries (batch.fullWidth rowWords leafWords) =
-      expand height rowWords leafWords queries batch := by
+theorem expand_fullWidth (hash : ByteArray → Digest) (height rowWords leafWords : Nat) (queries : List Nat) (batch : Pruned) :
+    expand hash height leafWords leafWords queries (batch.fullWidth rowWords leafWords) =
+      expand hash height rowWords leafWords queries batch := by
   classical
   by_cases valid : rowWords ≤ leafWords ∧ ∀ row ∈ batch.leafData, row.length = rowWords
   · have widths : ∀ row ∈ batch.leafData,
@@ -86,10 +86,10 @@ theorem expand_fullWidth (height rowWords leafWords : Nat) (queries : List Nat) 
         rw [ite_eq_left emptyReject])
 
 /-- Full-width embedding preserves the exact root-authentication decision. -/
-theorem accepts_fullWidth (height rowWords leafWords : Nat) (queries : List Nat)
+theorem accepts_fullWidth (hash : ByteArray → Digest) (height rowWords leafWords : Nat) (queries : List Nat)
     (batch : Pruned) (commitment : Digest) :
-    accepts height leafWords leafWords queries (batch.fullWidth rowWords leafWords) commitment =
-      accepts height rowWords leafWords queries batch commitment := by
+    accepts hash height leafWords leafWords queries (batch.fullWidth rowWords leafWords) commitment =
+      accepts hash height rowWords leafWords queries batch commitment := by
   simp only [accepts, expand_fullWidth]
 
 end LeanVmSecurity.Commit

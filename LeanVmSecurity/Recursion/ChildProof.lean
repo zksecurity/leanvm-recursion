@@ -137,7 +137,7 @@ theorem OccurrenceProof.represented_or_collision {setup : Setup} (proof : Occurr
     ⟨fun p member => ⟨(pathsAccepted p member).1.1.1, (pathsAccepted p member).1.2,
         (pathsAccepted p member).2⟩,
       Commit.pathCollision_injective _ (batchFree _ (List.getElem_mem batchBound))⟩
-  change Commit.expand (proof.trees[k]).height (proof.trees[k]).rowWords (proof.trees[k]).leafWords
+  change Commit.expand Commit.hash (proof.trees[k]).height (proof.trees[k]).rowWords (proof.trees[k]).leafWords
     (proof.occurrences[k]).queries (proof.trees[k]).opening.batch =
       some ((proof.trees[k]).root, (proof.occurrences[k]).paths)
   rw [opening, full, ← height]

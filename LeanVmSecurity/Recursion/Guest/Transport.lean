@@ -133,7 +133,7 @@ def childTransport (setup : Setup) (iv : Commit.Digest) (input : PublicInput)
       let path := Compiled.WireObserver.execute _ wire.presentation.observer
         (Transcript.seedDigests iv (Compiled.publicInputDigest input)) skeleton.messages
       let parts := Compose.splitPath (Compose.outerProtocol setup.program params.layout _)
-        (Whir.opening E params.schedule) (wire.presentation.openedPath path []).2
+        (Whir.opening E params.schedule) (wire.presentation.openedPath Commit.hash path []).2
       let queries := Compiled.whirQueries params.schedule parts.2
       let shapes := Compiled.treeShapes params.schedule params.semanticRowWords
       unless queries.length == shapes.length do throw "child query phase count"

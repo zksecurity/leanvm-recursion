@@ -130,7 +130,7 @@ theorem openingClaims_eq {prog : Semantics.Program} {input : Semantics.PublicInp
 def openingAccepted {prog : Semantics.Program} {M p : ℕ}
     (setup : SetupData prog M p) (input : Semantics.PublicInput)
     (proof : StandardBcs.FSProof PUnit Commit.Digest Openings (fun _ => setup.presentation.coin)) : Prop :=
-  let path := setup.presentation.openedPath proof.2.1 proof.2.2
+  let path := setup.presentation.openedPath Commit.hash proof.2.1 proof.2.2
   let parts := Compose.splitPath (Compose.outerProtocol prog setup.layout p)
     (Whir.opening E setup.schedule) path.2
   let out := outerOutput prog setup.layout p parts.1
@@ -139,14 +139,14 @@ def openingAccepted {prog : Semantics.Program} {M p : ℕ}
       (openingClaims setup input out) parts.2 = true ∧
     proof.2.2.map OpeningBatch.queries = whirQueries setup.schedule parts.2 ∧
     proof.2.2.length = (setup.presentation.trees proof.2.1 proof.2.2 0).length ∧
-    ∀ tree ∈ setup.presentation.trees proof.2.1 proof.2.2 0, tree.accepts
+    ∀ tree ∈ setup.presentation.trees proof.2.1 proof.2.2 0, tree.accepts Commit.hash
 
 /-- Decide the opened-word verifier without constructing analysis-only parameter fields. -/
 def openingDecidable {prog : Semantics.Program} {M p : ℕ}
     (setup : SetupData prog M p) (input : Semantics.PublicInput)
     (proof : StandardBcs.FSProof PUnit Commit.Digest Openings (fun _ => setup.presentation.coin)) :
     Decidable (openingAccepted setup input proof) := by
-  let path := setup.presentation.openedPath proof.2.1 proof.2.2
+  let path := setup.presentation.openedPath Commit.hash proof.2.1 proof.2.2
   let parts := Compose.splitPath (Compose.outerProtocol prog setup.layout p)
     (Whir.opening E setup.schedule) path.2
   let out := outerOutput prog setup.layout p parts.1
@@ -182,7 +182,7 @@ theorem openedMessages_congr {original : Protocol} (presentation : Presentation 
     (path : (StandardBcs.compile Commit.Digest presentation.coin).tree.ExecutionPath)
     (openings other : Openings) (offset : ℕ)
     (same : ∀ index, openingAt openings (offset + index) = openingAt other (offset + index)) :
-    presentation.openedMessages path openings offset = presentation.openedMessages path other offset := by
+    presentation.openedMessages Commit.hash path openings offset = presentation.openedMessages Commit.hash path other offset := by
   induction presentation generalizing offset with
   | refine wire projection ih => exact ih path offset same
   | done => rfl
@@ -191,14 +191,14 @@ theorem openedMessages_congr {original : Protocol} (presentation : Presentation 
   | merkle layout next ih =>
       funext occurrence
       rcases occurrence with occurrence | occurrence
-      · change layout.decode (TreeOpening.openedLeaves
+      · change layout.decode (TreeOpening.openedLeaves Commit.hash
             ⟨path.1, layout.height, layout.rowWords, layout.leafWords, openingAt openings offset⟩) =
-          layout.decode (TreeOpening.openedLeaves
+          layout.decode (TreeOpening.openedLeaves Commit.hash
             ⟨path.1, layout.height, layout.rowWords, layout.leafWords, openingAt other offset⟩)
         have head : openingAt openings offset = openingAt other offset := same 0
         rw [head]
-      · change next.openedMessages path.2 openings (offset + 1) occurrence =
-          next.openedMessages path.2 other (offset + 1) occurrence
+      · change next.openedMessages Commit.hash path.2 openings (offset + 1) occurrence =
+          next.openedMessages Commit.hash path.2 other (offset + 1) occurrence
         rw [ih path.2 (offset + 1) fun index => by
           simpa only [Nat.add_assoc, Nat.add_comm 1 index] using same (index + 1)]
   | announce encode valid next ih => exact ih path.1 path.2 offset same
@@ -248,8 +248,8 @@ theorem trees_fullWidth {prog : Semantics.Program} {input : Semantics.PublicInpu
         (fullWidthOpenings params.initialRowWords params.semanticRowWords openings) 0).length =
       ((setupData params).presentation.trees path openings 0).length) ∧
     ((∀ tree ∈ (presentation params).trees path
-        (fullWidthOpenings params.initialRowWords params.semanticRowWords openings) 0, tree.accepts) ↔
-      ∀ tree ∈ (setupData params).presentation.trees path openings 0, tree.accepts) := by
+        (fullWidthOpenings params.initialRowWords params.semanticRowWords openings) 0, tree.accepts Commit.hash) ↔
+      ∀ tree ∈ (setupData params).presentation.trees path openings 0, tree.accepts Commit.hash) := by
   let restored := fullWidthOpenings params.initialRowWords params.semanticRowWords openings
   let next := (outerPresentation prog params.layout p).append (whirPresentation params.schedule)
   let rest : (StandardBcs.compile Commit.Digest next.coin).tree.ExecutionPath := path.2.2
@@ -275,26 +275,26 @@ theorem openedPath_announce_merkle {Moves : Type} [DecidableEq Moves] {Messages 
     (path : (StandardBcs.compile Commit.Digest (Presentation.announce encode valid fun _ =>
       Presentation.merkle (interface := interface) layout next).coin).tree.ExecutionPath)
     (openings restored : Openings)
-    (head : relaid.decode (TreeOpening.openedLeaves ⟨path.2.1, relaid.height, relaid.rowWords,
+    (head : relaid.decode (TreeOpening.openedLeaves Commit.hash ⟨path.2.1, relaid.height, relaid.rowWords,
         relaid.leafWords, openingAt restored 0⟩) =
-      layout.decode (TreeOpening.openedLeaves ⟨path.2.1, layout.height, layout.rowWords,
+      layout.decode (TreeOpening.openedLeaves Commit.hash ⟨path.2.1, layout.height, layout.rowWords,
         layout.leafWords, openingAt openings 0⟩))
-    (tail : next.openedMessages path.2.2 restored 1 = next.openedMessages path.2.2 openings 1) :
+    (tail : next.openedMessages Commit.hash path.2.2 restored 1 = next.openedMessages Commit.hash path.2.2 openings 1) :
     (Presentation.announce encode other fun _ =>
-        Presentation.merkle (interface := interface) relaid next).openedPath path restored =
+        Presentation.merkle (interface := interface) relaid next).openedPath Commit.hash path restored =
       (Presentation.announce encode valid fun _ =>
-        Presentation.merkle (interface := interface) layout next).openedPath path openings := by
-  have messages : (Presentation.merkle (interface := interface) relaid next).openedMessages path.2 restored 0 =
-      (Presentation.merkle (interface := interface) layout next).openedMessages path.2 openings 0 := by
+        Presentation.merkle (interface := interface) layout next).openedPath Commit.hash path openings := by
+  have messages : (Presentation.merkle (interface := interface) relaid next).openedMessages Commit.hash path.2 restored 0 =
+      (Presentation.merkle (interface := interface) layout next).openedMessages Commit.hash path.2 openings 0 := by
     funext occurrence
     rcases occurrence with occurrence | occurrence
     · exact head
     · exact congrFun tail occurrence
   unfold Presentation.openedPath
   change Presentation.originalPath _ (StandardBcs.extractedPath _ path
-      ((Presentation.merkle (interface := interface) relaid next).openedMessages path.2 restored 0)) =
+      ((Presentation.merkle (interface := interface) relaid next).openedMessages Commit.hash path.2 restored 0)) =
     Presentation.originalPath _ (StandardBcs.extractedPath _ path
-      ((Presentation.merkle (interface := interface) layout next).openedMessages path.2 openings 0))
+      ((Presentation.merkle (interface := interface) layout next).openedMessages Commit.hash path.2 openings 0))
   rw [messages]
 
 /-- The full-width oracle words of a restored proof are the deployed proof's words. -/
@@ -302,9 +302,9 @@ theorem openedPath_fullWidth {prog : Semantics.Program} {input : Semantics.Publi
     (params : Compose.Parameters prog input M p)
     (path : (StandardBcs.compile Commit.Digest (setupData params).presentation.coin).tree.ExecutionPath)
     (openings : Openings) :
-    (presentation params).openedPath path
+    (presentation params).openedPath Commit.hash path
         (fullWidthOpenings params.initialRowWords params.semanticRowWords openings) =
-      (setupData params).presentation.openedPath path openings := by
+      (setupData params).presentation.openedPath Commit.hash path openings := by
   refine openedPath_announce_merkle _ _ _ _ _ _ path _ _ ?_
     (openedMessages_congr _ _ _ openings 1 (openingAt_fullWidthOpenings_succ _ _ openings))
   simp only [openingAt_fullWidthOpenings, ↓reduceIte, TreeOpening.openedLeaves]
@@ -320,7 +320,7 @@ theorem openingAccepted_iff {prog : Semantics.Program} {input : Semantics.Public
     (params : Compose.Parameters prog input M p)
     (proof : StandardBcs.FSProof PUnit Commit.Digest Openings (fun _ => (setupData params).presentation.coin)) :
     openingAccepted (setupData params) input proof ↔
-      openingAccept params ⟨PUnit.unit, proof.2.1,
+      openingAccept Commit.hash params ⟨PUnit.unit, proof.2.1,
         fullWidthOpenings params.initialRowWords params.semanticRowWords proof.2.2⟩ := by
   obtain ⟨length, accepts⟩ := trees_fullWidth params proof.2.1 proof.2.2
   unfold openingAccept trees

@@ -36,113 +36,114 @@ def Presentation.PrefixAuthentication : {original : Protocol} → (presentation 
       | .inl _ => PUnit
       | .inr ⟨_, pre⟩ => next.PrefixAuthentication pre
 
-/-- Verify the authenticated raw masks and their exact decoded oracle words against the roots in the key. -/
-def Presentation.authenticatePrefix : {original : Protocol} → (presentation : Presentation original) →
+/-- Verify the authenticated raw masks and their exact decoded oracle words against the roots in the key,
+under a raw-byte hash. -/
+def Presentation.authenticatePrefix (hash : ByteArray → Commit.Digest) : {original : Protocol} → (presentation : Presentation original) →
     (pre : Prefix PUnit (compiledCoin Commit.Digest presentation.coin)) →
     PrefixMessages presentation.coin pre → presentation.PrefixAuthentication pre → Bool
-  | _, .refine wire _, pre, words, auth => wire.authenticatePrefix pre words auth
+  | _, .refine wire _, pre, words, auth => wire.authenticatePrefix hash pre words auth
   | _, .done, pre, _, _ => nomatch pre
   | _, @Presentation.sender _ _ _ _ next, pre, words, auth =>
-      (next pre.1).authenticatePrefix pre.2 words auth
+      (next pre.1).authenticatePrefix hash pre.2 words auth
   | _, @Presentation.reveal _ _ _ _ _ next, pre, words, auth =>
-      next.authenticatePrefix pre.2 words auth
+      next.authenticatePrefix hash pre.2 words auth
   | _, @Presentation.merkle _ _ _ _ layout next, pre, words, auth =>
-      Commit.rootMerkleAuthenticate layout.height pre.1 auth.1 &&
+      Commit.rootMerkleAuthenticate hash layout.height pre.1 auth.1 &&
         decide (words.1 = layout.decode (leafMaskNat auth.1.leaves.word)) &&
-        next.authenticatePrefix pre.2 words.2 auth.2
+        next.authenticatePrefix hash pre.2 words.2 auth.2
   | _, @Presentation.announce _ _ _ _ _ next, pre, words, auth =>
-      (next pre.1).authenticatePrefix pre.2 words auth
-  | _, .grind _ next, pre, words, auth => next.authenticatePrefix pre.2 words auth
+      (next pre.1).authenticatePrefix hash pre.2 words auth
+  | _, .grind _ next, pre, words, auth => next.authenticatePrefix hash pre.2 words auth
   | _, @Presentation.challenge _ _ _ _ _ _ _ _ next, pre, words, auth => match pre with
       | .inl _ => true
-      | .inr ⟨_, pre⟩ => next.authenticatePrefix pre words.2 auth
+      | .inr ⟨_, pre⟩ => next.authenticatePrefix hash pre words.2 auth
 
 /-- Construct the authenticated prefix masks from concrete node predictions and the key's earlier roots. -/
-def Presentation.prefixAuthentication : {original : Protocol} → (presentation : Presentation original) →
+def Presentation.prefixAuthentication (hash : ByteArray → Commit.Digest) : {original : Protocol} → (presentation : Presentation original) →
     (pre : Prefix PUnit (compiledCoin Commit.Digest presentation.coin)) →
     (ℕ → MixedMerkleTree.Knowledge.Position → MixedMerkleTree.Knowledge.Op (List K) Commit.Digest) → ℕ →
     presentation.PrefixAuthentication pre
-  | _, .refine wire _, pre, ops, slot => wire.prefixAuthentication pre ops slot
+  | _, .refine wire _, pre, ops, slot => wire.prefixAuthentication hash pre ops slot
   | _, .done, pre, _, _ => nomatch pre
   | _, @Presentation.sender _ _ _ _ next, pre, ops, slot =>
-      (next pre.1).prefixAuthentication pre.2 ops slot
-  | _, @Presentation.reveal _ _ _ _ _ next, pre, ops, slot => next.prefixAuthentication pre.2 ops slot
+      (next pre.1).prefixAuthentication hash pre.2 ops slot
+  | _, @Presentation.reveal _ _ _ _ _ next, pre, ops, slot => next.prefixAuthentication hash pre.2 ops slot
   | _, @Presentation.merkle _ _ _ _ layout next, pre, ops, slot =>
-      (Commit.rootAuthentication layout.height pre.1 (ops slot), next.prefixAuthentication pre.2 ops (slot + 1))
+      (Commit.rootAuthentication hash layout.height pre.1 (ops slot), next.prefixAuthentication hash pre.2 ops (slot + 1))
   | _, @Presentation.announce _ _ _ _ _ next, pre, ops, slot =>
-      (next pre.1).prefixAuthentication pre.2 ops slot
-  | _, .grind _ next, pre, ops, slot => next.prefixAuthentication pre.2 ops slot
+      (next pre.1).prefixAuthentication hash pre.2 ops slot
+  | _, .grind _ next, pre, ops, slot => next.prefixAuthentication hash pre.2 ops slot
   | _, @Presentation.challenge _ _ _ _ _ _ _ _ next, pre, ops, slot => match pre with
       | .inl _ => PUnit.unit
-      | .inr ⟨_, pre⟩ => next.prefixAuthentication pre ops slot
+      | .inr ⟨_, pre⟩ => next.prefixAuthentication hash pre ops slot
 
 /-- Extract each maximal hash-consistent word from the root and node predictions on this compiled path. -/
-def Presentation.maskedMessages : {original : Protocol} → (presentation : Presentation original) →
+def Presentation.maskedMessages (hash : ByteArray → Commit.Digest) : {original : Protocol} → (presentation : Presentation original) →
     (path : (compile Commit.Digest presentation.coin).tree.ExecutionPath) →
     (ℕ → MixedMerkleTree.Knowledge.Position → MixedMerkleTree.Knowledge.Op (List K) Commit.Digest) → ℕ →
     ExtractedMessages presentation.coin path
-  | _, .refine wire _, path, ops, slot => wire.maskedMessages path ops slot
+  | _, .refine wire _, path, ops, slot => wire.maskedMessages hash path ops slot
   | _, .done, _, _, _ => fun i => nomatch i
   | _, @Presentation.sender _ _ _ _ next, path, ops, slot =>
-      (next path.1).maskedMessages path.2 ops slot
-  | _, @Presentation.reveal _ _ _ _ _ next, path, ops, slot => next.maskedMessages path.2 ops slot
+      (next path.1).maskedMessages hash path.2 ops slot
+  | _, @Presentation.reveal _ _ _ _ _ next, path, ops, slot => next.maskedMessages hash path.2 ops slot
   | _, @Presentation.merkle _ _ _ _ layout next, path, ops, slot => fun i => match i with
-      | .inl _ => layout.decode (leafMaskNat (Commit.rootAuthentication layout.height path.1 (ops slot)).leaves.word)
-      | .inr i => next.maskedMessages path.2 ops (slot + 1) i
+      | .inl _ => layout.decode (leafMaskNat (Commit.rootAuthentication hash layout.height path.1 (ops slot)).leaves.word)
+      | .inr i => next.maskedMessages hash path.2 ops (slot + 1) i
   | _, @Presentation.announce _ _ _ _ _ next, path, ops, slot =>
-      (next path.1).maskedMessages path.2 ops slot
-  | _, .grind _ next, path, ops, slot => next.maskedMessages path.2 ops slot
-  | _, @Presentation.challenge _ _ _ _ _ _ _ _ next, path, ops, slot => next.maskedMessages path.2 ops slot
+      (next path.1).maskedMessages hash path.2 ops slot
+  | _, .grind _ next, path, ops, slot => next.maskedMessages hash path.2 ops slot
+  | _, @Presentation.challenge _ _ _ _ _ _ _ _ next, path, ops, slot => next.maskedMessages hash path.2 ops slot
 
 /-- The reduction's maximal masked messages authenticate unconditionally at every selected rank. -/
-theorem Presentation.maskedMessages_authenticate {original : Protocol} (presentation : Presentation original)
+theorem Presentation.maskedMessages_authenticate (hash : ByteArray → Commit.Digest) {original : Protocol} (presentation : Presentation original)
     (path : (compile Commit.Digest presentation.coin).tree.ExecutionPath)
     (ops : ℕ → MixedMerkleTree.Knowledge.Position → MixedMerkleTree.Knowledge.Op (List K) Commit.Digest) (slot rank : ℕ)
     (selected : (pre : Prefix PUnit (compiledCoin Commit.Digest presentation.coin)) ×
       PrefixMessages presentation.coin pre)
-    (hs : selectedPrefix presentation.coin path (presentation.maskedMessages path ops slot) rank = some selected) :
-    presentation.authenticatePrefix selected.1 selected.2
-      (presentation.prefixAuthentication selected.1 ops slot) = true := by
+    (hs : selectedPrefix presentation.coin path (presentation.maskedMessages hash path ops slot) rank = some selected) :
+    presentation.authenticatePrefix hash selected.1 selected.2
+      (presentation.prefixAuthentication hash selected.1 ops slot) = true := by
   induction presentation generalizing slot rank with
   | refine wire projection ih => exact ih path slot rank selected hs
   | done => cases hs
   | sender encode next ih =>
       change (selectedPrefix (next path.1).coin path.2
-        ((next path.1).maskedMessages path.2 ops slot) rank).map
+        ((next path.1).maskedMessages hash path.2 ops slot) rank).map
           (fun x => ⟨⟨path.1, x.1⟩, x.2⟩) = some selected at hs
       obtain ⟨⟨pre, words⟩, hsub, heq⟩ := Option.map_eq_some_iff.mp hs
       cases heq
       exact ih path.1 path.2 slot rank ⟨pre, words⟩ hsub
   | reveal encode next ih =>
-      change (selectedPrefix next.coin path.2 (next.maskedMessages path.2 ops slot) rank).map
+      change (selectedPrefix next.coin path.2 (next.maskedMessages hash path.2 ops slot) rank).map
         (fun x => ⟨⟨path.1, x.1⟩, x.2⟩) = some selected at hs
       obtain ⟨⟨pre, words⟩, hsub, heq⟩ := Option.map_eq_some_iff.mp hs
       cases heq
       exact ih path.2 slot rank ⟨pre, words⟩ hsub
   | merkle layout next ih =>
-      change (selectedPrefix next.coin path.2 (next.maskedMessages path.2 ops (slot + 1)) rank).map
+      change (selectedPrefix next.coin path.2 (next.maskedMessages hash path.2 ops (slot + 1)) rank).map
         (fun x => ⟨⟨path.1, x.1⟩,
-          layout.decode (leafMaskNat (Commit.rootAuthentication layout.height path.1 (ops slot)).leaves.word),
+          layout.decode (leafMaskNat (Commit.rootAuthentication hash layout.height path.1 (ops slot)).leaves.word),
           x.2⟩) = some selected at hs
       obtain ⟨⟨pre, words⟩, hsub, heq⟩ := Option.map_eq_some_iff.mp hs
       cases heq
-      change ((Commit.mixedMerkleAuthenticate layout.height 0 (fun _ => false) [path.1]
-        (Commit.rootAuthentication layout.height path.1 (ops slot)) &&
-        decide (layout.decode (leafMaskNat (Commit.rootAuthentication layout.height path.1 (ops slot)).leaves.word) =
-          layout.decode (leafMaskNat (Commit.rootAuthentication layout.height path.1 (ops slot)).leaves.word))) &&
-        next.authenticatePrefix pre words (next.prefixAuthentication pre ops (slot + 1))) = true
-      rw [Commit.rootAuthentication_check]
+      change ((Commit.mixedMerkleAuthenticate hash layout.height 0 (fun _ => false) [path.1]
+        (Commit.rootAuthentication hash layout.height path.1 (ops slot)) &&
+        decide (layout.decode (leafMaskNat (Commit.rootAuthentication hash layout.height path.1 (ops slot)).leaves.word) =
+          layout.decode (leafMaskNat (Commit.rootAuthentication hash layout.height path.1 (ops slot)).leaves.word))) &&
+        next.authenticatePrefix hash pre words (next.prefixAuthentication hash pre ops (slot + 1))) = true
+      rw [Commit.rootAuthentication_check hash]
       simp only [decide_true, Bool.true_and]
       exact ih path.2 (slot + 1) rank ⟨pre, words⟩ hsub
   | announce encode valid next ih =>
       change (selectedPrefix (next path.1).coin path.2
-        ((next path.1).maskedMessages path.2 ops slot) rank).map
+        ((next path.1).maskedMessages hash path.2 ops slot) rank).map
           (fun x => ⟨⟨path.1, x.1⟩, x.2⟩) = some selected at hs
       obtain ⟨⟨pre, words⟩, hsub, heq⟩ := Option.map_eq_some_iff.mp hs
       cases heq
       exact ih path.1 path.2 slot rank ⟨pre, words⟩ hsub
   | grind bits next ih =>
-      change (selectedPrefix next.coin path.2 (next.maskedMessages path.2 ops slot) rank).map
+      change (selectedPrefix next.coin path.2 (next.maskedMessages hash path.2 ops slot) rank).map
         (fun x => ⟨⟨path.1, x.1⟩, x.2⟩) = some selected at hs
       obtain ⟨⟨pre, words⟩, hsub, heq⟩ := Option.map_eq_some_iff.mp hs
       cases heq
@@ -154,27 +155,27 @@ theorem Presentation.maskedMessages_authenticate {original : Protocol} (presenta
           cases Option.some.inj hs
           rfl
       | succ rank =>
-          change (selectedPrefix next.coin path.2 (next.maskedMessages path.2 ops slot) rank).map
+          change (selectedPrefix next.coin path.2 (next.maskedMessages hash path.2 ops slot) rank).map
             (fun x => ⟨Sum.inr ⟨PUnit.unit, x.1⟩, path.1, x.2⟩) = some selected at hs
           obtain ⟨⟨pre, words⟩, hsub, heq⟩ := Option.map_eq_some_iff.mp hs
           cases heq
           exact ih path.2 slot rank ⟨pre, words⟩ hsub
 
 /-- The decoded source masks coincide with the maximal masks at every commitment on this path. -/
-def Presentation.MasksCompatible {original : Protocol} (presentation : Presentation original)
+def Presentation.MasksCompatible (hash : ByteArray → Commit.Digest) {original : Protocol} (presentation : Presentation original)
     (path : (compile Commit.Digest presentation.coin).tree.ExecutionPath) (openings : Openings)
     (leaves : ℕ → ℕ → Option (List K))
     (ops : ℕ → MixedMerkleTree.Knowledge.Position → MixedMerkleTree.Knowledge.Op (List K) Commit.Digest) (slot : ℕ) : Prop :=
   ∀ (j : ℕ) (tree : TreeOpening), (presentation.trees path openings slot)[j]? = some tree →
-    leaves (slot + j) = leafMaskNat (Commit.rootAuthentication tree.height tree.root (ops (slot + j))).leaves.word
+    leaves (slot + j) = leafMaskNat (Commit.rootAuthentication hash tree.height tree.root (ops (slot + j))).leaves.word
 
 /-- Decoding compatible masks gives the same messages as concrete maximal-path authentication. -/
-theorem Presentation.messages_eq_maskedMessages {original : Protocol} (presentation : Presentation original)
+theorem Presentation.messages_eq_maskedMessages (hash : ByteArray → Commit.Digest) {original : Protocol} (presentation : Presentation original)
     (path : (compile Commit.Digest presentation.coin).tree.ExecutionPath) (openings : Openings)
     (leaves : ℕ → ℕ → Option (List K))
     (ops : ℕ → MixedMerkleTree.Knowledge.Position → MixedMerkleTree.Knowledge.Op (List K) Commit.Digest) (slot : ℕ)
-    (compatible : presentation.MasksCompatible path openings leaves ops slot) :
-    presentation.messages path leaves slot = presentation.maskedMessages path ops slot := by
+    (compatible : presentation.MasksCompatible hash path openings leaves ops slot) :
+    presentation.messages path leaves slot = presentation.maskedMessages hash path ops slot := by
   induction presentation generalizing slot with
   | refine wire projection ih => exact ih path slot compatible
   | done => funext i; exact nomatch i
@@ -186,11 +187,11 @@ theorem Presentation.messages_eq_maskedMessages {original : Protocol} (presentat
       | inl i =>
           change layout.decode (leaves slot) = _
           rw [show leaves slot = leafMaskNat
-            (Commit.rootAuthentication layout.height path.1 (ops slot)).leaves.word from
+            (Commit.rootAuthentication hash layout.height path.1 (ops slot)).leaves.word from
               by simpa only [Nat.add_zero] using compatible 0 _ rfl]
           rfl
       | inr i =>
-          have tail : next.MasksCompatible path.2 openings leaves ops (slot + 1) := by
+          have tail : next.MasksCompatible hash path.2 openings leaves ops (slot + 1) := by
             intro j tree member
             have same := compatible (j + 1) tree member
             simpa only [Nat.add_assoc, Nat.add_comm 1 j] using same
@@ -207,7 +208,7 @@ def authenticationOperations {prog : Semantics.Program} {input : Semantics.Publi
   if bound : slot < (treeShapes params.schedule params.semanticRowWords).length then
     let shape := (treeShapes params.schedule params.semanticRowWords)[slot]
     fun v => extractedOp Commit.hashLeaf Commit.compress [] shape.1 0 (fun _ => false)
-      (Commit.mixedAdversary shape.1 shape.2.1 shape.2.2
+      (Commit.mixedAdversary Commit.hash shape.1 shape.2.1 shape.2.2
         (merkleAdversary params A ⟨slot, bound⟩)) X v c
   else fun _ => .inl []
 
@@ -215,7 +216,7 @@ def authenticationOperations {prog : Semantics.Program} {input : Semantics.Publi
 theorem messages_masksCompatible {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
     (params : Compose.Parameters prog input M p) {Coins : Type} (A : Coins → Proof params)
     (X : ExtractorMap Coins (List K) Commit.Digest) (c : Coins) :
-    (presentation params).MasksCompatible (A c).2.1 (A c).2.2
+    (presentation params).MasksCompatible Commit.hash (A c).2.1 (A c).2.2
       (fun slot => if bound : slot < (treeShapes params.schedule params.semanticRowWords).length then
         merkleLeaves params A X ⟨slot, bound⟩ c else fun _ => none)
       (authenticationOperations params A X c) 0 := by
@@ -237,16 +238,17 @@ theorem messages_masksCompatible {prog : Semantics.Program} {input : Semantics.P
   funext i
   simp only [Fin.getElem_fin, shape]
   simp only [leafMaskNat, Commit.rootAuthentication, extractedMask, extractedLeaves,
-    pathConsistent, positionConsistent, shape, Commit.mixedAdversary, root]
+    pathConsistent, positionConsistent, shape, Commit.mixedAdversary, root, Commit.leafWith_hash,
+    Commit.pairWith_hash]
 
 /-- Concrete extractor messages are exactly the maximal masks used by prefix authentication. -/
 theorem messages_eq_authenticatedMasks {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
     (params : Compose.Parameters prog input M p) {Coins : Type} (A : Coins → Proof params)
     (X : ExtractorMap Coins (List K) Commit.Digest) (c : Coins) :
     messages params A X c =
-      (presentation params).maskedMessages (A c).2.1 (authenticationOperations params A X c) 0 := by
+      (presentation params).maskedMessages Commit.hash (A c).2.1 (authenticationOperations params A X c) 0 := by
   rw [messages_eq]
-  exact (presentation params).messages_eq_maskedMessages _ (A c).2.2 _ _ 0
+  exact (presentation params).messages_eq_maskedMessages Commit.hash _ (A c).2.2 _ _ 0
     (messages_masksCompatible params A X c)
 
 /-- Every selected strict prefix of the concrete VCVio extraction authenticates without an acceptance premise. -/
@@ -255,10 +257,10 @@ theorem messages_authenticate {prog : Semantics.Program} {input : Semantics.Publ
     (X : ExtractorMap Coins (List K) Commit.Digest) (c : Coins) (rank : ℕ)
     (selected : (pre : Prefix PUnit (compiledCoin Commit.Digest (coin params))) × PrefixMessages (coin params) pre)
     (hs : selectedPrefix (coin params) (A c).2.1 (messages params A X c) rank = some selected) :
-    (presentation params).authenticatePrefix selected.1 selected.2
-      ((presentation params).prefixAuthentication selected.1 (authenticationOperations params A X c) 0) = true := by
+    (presentation params).authenticatePrefix Commit.hash selected.1 selected.2
+      ((presentation params).prefixAuthentication Commit.hash selected.1 (authenticationOperations params A X c) 0) = true := by
   rw [messages_eq_authenticatedMasks] at hs
-  exact (presentation params).maskedMessages_authenticate _ _ 0 rank selected hs
+  exact (presentation params).maskedMessages_authenticate Commit.hash _ _ 0 rank selected hs
 
 /-- Different decoded oracle words force a difference in some raw authenticated leaf. -/
 theorem LeafLayout.decode_difference {Messages : Type} (layout : LeafLayout Messages)
@@ -297,8 +299,8 @@ theorem Presentation.authenticatePrefix_binding : {original : Protocol} →
     (pre : Prefix PUnit (compiledCoin Commit.Digest presentation.coin)) →
     (leftWords rightWords : PrefixMessages presentation.coin pre) →
     (left right : presentation.PrefixAuthentication pre) →
-    presentation.authenticatePrefix pre leftWords left = true →
-    presentation.authenticatePrefix pre rightWords right = true →
+    presentation.authenticatePrefix Commit.hash pre leftWords left = true →
+    presentation.authenticatePrefix Commit.hash pre rightWords right = true →
     presentation.PrefixConflict pre left right → ∃ a b, Commit.KeccakCollision a b
   | _, .refine wire _, pre, lw, rw, left, right, hl, hr, conflict =>
       wire.authenticatePrefix_binding pre lw rw left right hl hr conflict

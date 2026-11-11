@@ -170,6 +170,25 @@ def hashLeaf (xs : List K) : Digest := hash (leafBytes xs)
 /-- Node hashing has no tag: Keccak-256 of the ordered 64-byte concatenation. -/
 def compress (left right : Digest) : Digest := hash ⟨left.toArray ++ right.toArray⟩
 
+/-- Leaf hashing with an arbitrary raw-byte hash on the exact production leaf encoding. -/
+abbrev leafWith (hash : ByteArray → Digest) (xs : List K) : Digest := hash (leafBytes xs)
+
+/-- Untagged child-pair hashing with an arbitrary raw-byte hash. -/
+abbrev pairWith (hash : ByteArray → Digest) (left right : Digest) : Digest :=
+  hash ⟨left.toArray ++ right.toArray⟩
+
+/-- Keccak leaf hashing is the generic leaf hash at Keccak-256. -/
+theorem leafWith_hash : leafWith hash = hashLeaf := rfl
+
+/-- Keccak compression is the generic pair hash at Keccak-256. -/
+theorem pairWith_hash : pairWith hash = compress := rfl
+
+/-- Pointwise Keccak leaf hashing is the generic leaf hash at Keccak-256. -/
+theorem leafWith_hash_apply (xs : List K) : leafWith hash xs = hashLeaf xs := rfl
+
+/-- Pointwise Keccak compression is the generic pair hash at Keccak-256. -/
+theorem pairWith_hash_apply (left right : Digest) : pairWith hash left right = compress left right := rfl
+
 /-- Initial leaf image: reversed live interleaving, preceded by the omitted zero lanes. -/
 def initialLeaf (width : ℕ) (live : List K) : List K :=
   List.replicate (width - live.length) 0 ++ live.reverse

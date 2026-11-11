@@ -125,13 +125,14 @@ theorem targetLeaf_eq {prog : Semantics.Program} {input : Semantics.PublicInput}
     (predict : Commit.Predict)
     (slot : Fin (treeShapes params.schedule params.semanticRowWords).length) (c : Coins) :
     targetLeaf params A predict slot c =
-      Commit.maskedLeaves (treeShapes params.schedule params.semanticRowWords)[slot].1
+      Commit.maskedLeaves Commit.hash (treeShapes params.schedule params.semanticRowWords)[slot].1
         (treeShapes params.schedule params.semanticRowWords)[slot].2.1
         (treeShapes params.schedule params.semanticRowWords)[slot].2.2
         (merkleAdversary params A slot) (targetMap predict) c := by
   funext i
   unfold targetLeaf Commit.maskedLeaves
-  simp only [extractedMask, extractedLeaves, pathConsistent, positionConsistent]
+  simp only [extractedMask, extractedLeaves, pathConsistent, positionConsistent, Commit.leafWith_hash,
+    Commit.pairWith_hash]
   simp only [← targetOperation_eq predict, Commit.mixedAdversary]
   split_ifs <;> rfl
 
@@ -147,7 +148,7 @@ theorem targetLeaves_eq {prog : Semantics.Program} {input : Semantics.PublicInpu
   split_ifs with bound
   · simp only [Option.getD_some]
     rw [targetLeaf_eq]
-    simp only [Commit.maskedLeaves, dite_eq_left bound]
+    simp only [Commit.maskedLeaves, dite_eq_left bound, Commit.leafWith_hash, Commit.pairWith_hash]
   · simp only [Option.getD_none]
 
 /-- Reading the materialized target image preserves the full original leaf function. -/
