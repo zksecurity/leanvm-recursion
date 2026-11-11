@@ -5,6 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import LeanVmSecurity.Recursion.Guest.StatementHelper
+public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.ProgramValidation
 
 /-! Main's final statement hash consumes the two seed cells of its checked physical allocation. -/
 
@@ -326,5 +327,29 @@ theorem cellsDigest_of_canonical_reads (read : K → Option E) (seed : Array E)
     show seed0.limb 2 = 0 from canonical0, show seed1.limb 2 = 0 from canonical1,
     beq_self_eq_true]
   exact ⟨_, rfl⟩
+
+/-- A complete checked main execution proves canonicality at the reader's two physical seed cells. -/
+theorem seed_canonical (read : K → Option E) (input : PublicInput) (map : FrameMap)
+    (bound : ProgramValidation.BoundMain Pinned.source read input map)
+    (seedBinding : map.lookup "fs_seed" = some ⟨none, .stack 43 2⟩) :
+    ∃ seed0 seed1, read (gpow 43) = some seed0 ∧ read (gpow 44) = some seed1 ∧
+      IsCanonical128 seed0 ∧ IsCanonical128 seed1 := by
+  obtain ⟨main, body, line, final, found, _, _, sourceBody, source, represented, _, _⟩ := bound
+  have expected : Pinned.source.function "main" = some Pinned.function118 := by rfl
+  have mainSame := Option.some.inj (found.symm.trans expected)
+  have exactBody := (congrArg Func.body mainSame).symm.trans sourceBody
+  have same := List.append_inj_left' (exactBody.symm.trans main_body) (by rfl)
+  rw [same] at source
+  exact seed_canonical_of_frame read map final source represented seedBinding
+
+/-- The seed advice's exact physical reads and checked main execution discharge the digest decoder's guards. -/
+theorem seed_digest (read : K → Option E) (input : PublicInput) (map : FrameMap)
+    (bound : ProgramValidation.BoundMain Pinned.source read input map)
+    (seedBinding : map.lookup "fs_seed" = some ⟨none, .stack 43 2⟩)
+    (seed : Array E) (width : seed.size = 2)
+    (reads : ∀ i : Fin 2, read (gpow (43 + i.val)) = some seed[i.val]!) :
+    ∃ digest, cellsDigest seed 0 = .ok digest := by
+  obtain ⟨seed0, seed1, first, second, canonical0, canonical1⟩ := seed_canonical read input map bound seedBinding
+  exact cellsDigest_of_canonical_reads read seed reads width seed0 seed1 first second canonical0 canonical1
 
 end LeanVmSecurity.Recursion.GuestReader.MainStatement
