@@ -935,6 +935,178 @@ theorem witness_frozenBad (A : OracleComp (JointWitnessOracle.Spec family) (List
       (table (.inr key))
       (((Indexed.witnessRefinement family).toWitnessCIRelation.check_iff _ _ _).mp check)
 
+omit [DecidableEq (JointWitnessOracle.Key family)] in
+/-- The path check reads the operations only on the checked path. -/
+theorem checkPositionPath_ops_congr (hash : ByteArray → Commit.Digest) (height : ℕ) (root : Commit.Digest)
+    (ops other : MixedMerkleTree.Knowledge.Position → MixedMerkleTree.Knowledge.Op (List K) Commit.Digest)
+    (v : MixedMerkleTree.Knowledge.Position)
+    (agree : ∀ u ∈ MixedMerkleTree.Knowledge.extractionPathPositions 0 (fun _ => false) v, ops u = other u) :
+    MixedMerkleTree.Knowledge.checkPositionPath (Commit.leafWith hash) (Commit.pairWith hash) [] height 0
+      (fun _ => false) [root] ops v =
+    MixedMerkleTree.Knowledge.checkPositionPath (Commit.leafWith hash) (Commit.pairWith hash) [] height 0
+      (fun _ => false) [root] other v := by
+  unfold MixedMerkleTree.Knowledge.checkPositionPath
+  congr 1
+  rw [Bool.eq_iff_iff, List.all_eq_true, List.all_eq_true]
+  apply forall₂_congr
+  intro u member
+  rw [agree u member]
+  cases edge : u.parent 0 (fun _ => false) with
+  | none => exact Iff.rfl
+  | some pair =>
+      obtain ⟨parent, right⟩ := pair
+      dsimp only
+      simp only [agree parent (MixedMerkleTree.Knowledge.extractionPath_parent_mem 0 (fun _ => false) v u parent member
+        right edge)]
+
+omit [DecidableEq (JointWitnessOracle.Key family)] in
+/-- Wherever a log recovers a leaf below a record's root, the dictionary predicts the recovered operation at
+every position of the leaf's path. -/
+theorem prediction_recovered (hash : ByteArray → Commit.Digest) (log : QueryLog (JointWitnessOracle.Spec family))
+    (proof : Indexed.Proof family) (slot index : ℕ)
+    (inRange : index < 2 ^ (Indexed.treeAt family (fun _ : PUnit => proof) slot PUnit.unit).height)
+    (op : MixedMerkleTree.Knowledge.Op (List K) Commit.Digest)
+    (recovered : MerkleTrace.recover log (Indexed.treeAt family (fun _ : PUnit => proof) slot PUnit.unit).root
+      ⟨(Indexed.treeAt family (fun _ : PUnit => proof) slot PUnit.unit).height, index, .leaf⟩ = some op) :
+    ∀ u ∈ MixedMerkleTree.Knowledge.extractionPathPositions 0 (fun _ => false)
+        ⟨(Indexed.treeAt family (fun _ : PUnit => proof) slot PUnit.unit).height, index, .leaf⟩,
+      prediction family hash (MerkleTrace.logEntries log) proof slot u =
+        (MerkleTrace.recover log (Indexed.treeAt family (fun _ : PUnit => proof) slot PUnit.unit).root u).getD
+          (.inl []) := by
+  set tree := Indexed.treeAt family (fun _ : PUnit => proof) slot PUnit.unit with treeDef
+  have leafValid : (MixedMerkleTree.Knowledge.Position.mk tree.height index .leaf).Valid tree.height 0
+      (fun _ => false) := ⟨Nat.zero_le _, le_rfl, inRange, rfl⟩
+  intro u member
+  obtain ⟨uValid, -⟩ := (MixedMerkleTree.Knowledge.Opening.mk index ([] : List K) (fun _ => none)
+    ([] : List Commit.Digest)).extractionPath_valid tree.height 0 (fun _ => false) _ leafValid
+    (by simp only [Nat.sub_self, Nat.shiftRight_zero]) u member
+  have onChain : u ∈ (MixedMerkleTree.Knowledge.Position.mk tree.height index .leaf) ::
+      (MixedMerkleTree.Knowledge.Position.mk tree.height index .leaf).ancestors 0 (fun _ => false) := by
+    simp only [MixedMerkleTree.Knowledge.extractionPathPositions, List.mem_append, List.mem_filterMap] at member
+    rcases member with member | ⟨w, -, equal⟩
+    · exact member
+    · split at equal
+      · cases Option.some.inj equal
+        exact absurd uValid.2.2.2.2 Bool.false_ne_true
+      · cases equal
+  obtain ⟨uOp, uRecovered⟩ := MerkleTrace.recover_ancestors log tree.root _ op recovered u onChain
+  rw [uRecovered, Option.getD_some]
+  exact Indexed.recover_prediction hash family proof log slot u uValid uOp uRecovered
+
+/-- On a nonexceptional record-game trace, a record's extracted leaf image at the oracle's answers is
+the leaf mask recovered from the final log below the commitment's root. -/
+theorem leaves_snapshot (A : OracleComp (JointWitnessOracle.Spec family) (List (Indexed.Proof family)))
+    (good : ¬ Bad (MerkleTrace.references (JointWitnessOracle.roots family))
+      (freshen (tableQueryLog (experiment family A) table) []))
+    (proof : Indexed.Proof family) (member : proof ∈ evalWithAnswerFn (QueryImpl.ofFn table) A)
+    (slot : ℕ) (bound : slot < (recordTrees family proof).length) :
+    Indexed.leaves (fun input => table (.inl input)) family (fun _ : PUnit => proof)
+      (Indexed.dictionaryExtractor (MerkleTrace.logEntries (freshen (tableQueryLog A table) []))) PUnit.unit slot =
+    leafMaskNat (MerkleTrace.snapshotMask (freshen (tableQueryLog (experiment family A) table) [])
+      (Indexed.treeAt family (fun _ : PUnit => proof) slot PUnit.unit).height
+      (Indexed.treeAt family (fun _ : PUnit => proof) slot PUnit.unit).root) := by
+  classical
+  let hash : ByteArray → Commit.Digest := fun input => table (.inl input)
+  let adversaryLog := freshen (tableQueryLog A table) []
+  let entries := MerkleTrace.logEntries adversaryLog
+  let proofs := evalWithAnswerFn (QueryImpl.ofFn table) A
+  let keysLog := (proofs.flatMap (recordKeys family)).map
+    (fun key => (⟨.inr key, table (.inr key)⟩ : (query : ByteArray ⊕ JointWitnessOracle.Key family) ×
+      (JointWitnessOracle.Spec family).Range query))
+  let hashLog := ⟨.inl (Commit.leafBytes []), table (.inl (Commit.leafBytes []))⟩ ::
+    tableQueryLog (hashReads family entries (table (.inl (Commit.leafBytes []))) proofs) table
+  have fullLog : tableQueryLog (experiment family A) table = tableQueryLog A table ++ (keysLog ++ hashLog) := by
+    rw [experiment_log, recordsReads_log]
+  set tree := Indexed.treeAt family (fun _ : PUnit => proof) slot PUnit.unit with treeDef
+  have treeMember : tree ∈ recordTrees family proof := by
+    rw [treeDef]
+    simp only [Indexed.treeAt]
+    simp only [recordTrees] at bound ⊢
+    rw [List.getElem?_eq_getElem bound, Option.getD_some]
+    exact List.getElem_mem bound
+  obtain ⟨keysFresh, keysEq, keysMember⟩ := freshen_prepends keysLog adversaryLog
+  obtain ⟨later, laterEq, -⟩ := freshen_prepends hashLog (freshen keysLog adversaryLog)
+  have split : freshen (tableQueryLog (experiment family A) table) [] = later ++ (keysFresh ++ adversaryLog) := by
+    rw [fullLog, ← List.append_assoc, freshen_append, freshen_append, laterEq, keysEq]
+  have coherentFull := freshen_agrees table (tableQueryLog (experiment family A) table) []
+    (tableLog_agrees _ table) (fun _ h => nomatch h)
+  have coherentAdversary : ∀ entry ∈ adversaryLog, table entry.1 = entry.2 := by
+    intro entry entryMember
+    apply coherentFull
+    rw [split]
+    exact List.mem_append_right _ (List.mem_append_right _ entryMember)
+  obtain ⟨pre, preMember, rooted⟩ := (presentation (family.params proof.1)).trees_root_protected
+    (presentation_guarded (family.params proof.1)) proof.2.1 proof.2.2 0 tree treeMember
+  let key : JointWitnessOracle.Key family := ⟨proof.1, pre⟩
+  have keyLogged : (⟨.inr key, table (.inr key)⟩ : (query : ByteArray ⊕ JointWitnessOracle.Key family) ×
+      (JointWitnessOracle.Spec family).Range query) ∈ keysLog :=
+    List.mem_map.mpr ⟨key, List.mem_flatMap.mpr ⟨proof, member, List.mem_map.mpr ⟨pre, preMember, rfl⟩⟩, rfl⟩
+  have keyCached : Bcs.cacheOf (keysFresh ++ adversaryLog) (.inr key) ≠ none := by
+    rw [← keysEq]
+    exact freshen_records_key keysLog _ _ keyLogged
+  have retained := JointWitnessOracle.roots_protected family _ key keyCached tree.root rooted
+  have goodSplit := good
+  rw [split] at goodSplit
+  have challengesOnly : ∀ entry ∈ keysFresh, entry.1.isRight = true := by
+    intro entry entryMember
+    obtain ⟨key, -, rfl⟩ := List.mem_map.mp (keysMember entry entryMember)
+    rfl
+  have recoverEq : ∀ u, MerkleTrace.recover (freshen (tableQueryLog (experiment family A) table) []) tree.root u =
+      MerkleTrace.recover adversaryLog tree.root u := by
+    intro u
+    rw [split, MerkleTrace.recover_append (JointWitnessOracle.roots family) _ later goodSplit tree.root retained u,
+      MerkleTrace.recover_challenges _ keysFresh challengesOnly]
+  funext index
+  unfold Indexed.leaves leafMaskNat
+  dsimp only
+  rw [← treeDef]
+  by_cases inRange : index < 2 ^ tree.height
+  · simp only [inRange, ↓reduceIte, dite_true, MerkleTrace.snapshotMask, Indexed.merkleAdversary_cap]
+    change (if MixedMerkleTree.Knowledge.checkPositionPath (Commit.leafWith hash) (Commit.pairWith hash) []
+        tree.height 0 (fun _ => false) [tree.root] (prediction family hash entries proof slot)
+        ⟨tree.height, index, .leaf⟩ = true then
+        some (MixedMerkleTree.Knowledge.opPayload [] (prediction family hash entries proof slot
+          ⟨tree.height, index, .leaf⟩)) else none) =
+      (MerkleTrace.recover (freshen (tableQueryLog (experiment family A) table) []) tree.root
+        ⟨tree.height, index, .leaf⟩).map (MixedMerkleTree.Knowledge.opPayload [])
+    rw [recoverEq]
+    have leafValid : (MixedMerkleTree.Knowledge.Position.mk tree.height index .leaf).Valid tree.height 0
+        (fun _ => false) := ⟨Nat.zero_le _, le_rfl, inRange, rfl⟩
+    cases recovered : MerkleTrace.recover adversaryLog tree.root ⟨tree.height, index, .leaf⟩ with
+    | some op =>
+        have checked := MerkleTrace.recover_checkPositionPath table adversaryLog coherentAdversary tree.height index
+          inRange tree.root op recovered
+        rw [← checkPositionPath_ops_congr hash tree.height tree.root _ _ _
+          (prediction_recovered family hash adversaryLog proof slot index inRange op recovered)] at checked
+        rw [if_pos checked, Option.map_some]
+        exact congrArg (fun op => some (MixedMerkleTree.Knowledge.opPayload [] op))
+          (Indexed.recover_prediction hash family proof adversaryLog slot _ leafValid op recovered)
+    | none =>
+        rw [Option.map_none, ite_eq_right_iff]
+        intro checked
+        have queried : ∀ u ∈ MixedMerkleTree.Knowledge.extractionPathPositions 0 (fun _ => false)
+            ⟨tree.height, index, .leaf⟩,
+            Bcs.cacheOf (later ++ (keysFresh ++ adversaryLog))
+              (.inl (Commit.operationBytes (prediction family hash entries proof slot u))) =
+              some (table (.inl (Commit.operationBytes (prediction family hash entries proof slot u)))) := by
+          intro u uMember
+          have read := (hashReads_log family table entries (table (.inl (Commit.leafBytes []))) proofs proof member).2
+            (Commit.operationBytes (prediction family (fun _ => table (.inl (Commit.leafBytes []))) entries proof slot u))
+            (List.mem_flatMap.mpr ⟨slot, List.mem_range.mpr bound, List.mem_map.mpr ⟨u,
+              leafPath_rootPositions tree.height index inRange u uMember, rfl⟩⟩)
+          rw [← prediction_congr family hash (fun _ => table (.inl (Commit.leafBytes []))) rfl entries proof slot u] at read
+          rw [← split]
+          exact freshen_tableLog_known (experiment family A) table _
+            (reads_mem family table A _ (hashReads_mem family table entries proofs _ read))
+        have coherent : Agrees table (later ++ (keysFresh ++ adversaryLog)) := split ▸ coherentFull
+        have found := MerkleTrace.checkedPath_recover (JointWitnessOracle.roots family) table
+          (keysFresh ++ adversaryLog) later coherent goodSplit tree.height tree.root retained
+          (prediction family hash entries proof slot) ⟨tree.height, index, .leaf⟩ checked queried
+          ⟨tree.height, index, .leaf⟩ (List.mem_append_left _ List.mem_cons_self) leafValid
+        rw [MerkleTrace.recover_challenges _ keysFresh challengesOnly, recovered] at found
+        cases found
+  · simp only [inRange, ↓reduceIte, dite_false]
+
 end Frozen
 
 end LeanVmSecurity.Compiled.RecordOracle
