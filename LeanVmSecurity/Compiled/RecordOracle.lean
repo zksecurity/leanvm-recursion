@@ -6,6 +6,7 @@ module
 
 public import LeanVmSecurity.Compiled.OracleReads
 public import LeanVmSecurity.Compiled.RootGuard
+public import LeanVmSecurity.Compiled.PathKeys
 public import LeanVmSecurity.Compiled.AuthenticatedRandomOracle
 
 /-! The record games against the shared random oracle. An adversary outputs compiled proofs; the
@@ -689,6 +690,76 @@ theorem messages_table (entries : List (Commit.Digest × ByteArray)) (proofs : L
   intro j bound
   simp only [Nat.zero_add]
   exact leaves_table family table entries proofs proof member j bound
+
+/-- A record's path key is read with its table answer. -/
+theorem logTable_key (entries : List (Commit.Digest × ByteArray)) (proofs : List (Indexed.Proof family))
+    (proof : Indexed.Proof family) (member : proof ∈ proofs)
+    (pre : Prefix PUnit (compiledCoin Commit.Digest (Indexed.coin family proof.1)))
+    (preMember : pre ∈ prefixKeys (compiledCoin Commit.Digest (Indexed.coin family proof.1))
+      (CorrelationIntractable.erasePath _ proof.2.1)) :
+    logTable family (tableQueryLog (recordsReads family entries proofs) table) ⟨proof.1, pre⟩ =
+      table (.inr ⟨proof.1, pre⟩) := by
+  apply logTable_eq family (recordsReads family entries proofs) table
+  rw [recordsReads_log]
+  exact List.mem_append_left _ (List.mem_map.mpr ⟨⟨proof.1, pre⟩,
+    List.mem_flatMap.mpr ⟨proof, member, List.mem_map.mpr ⟨pre, preMember, rfl⟩⟩, rfl⟩)
+
+/-- A witness-game win at the logged answers is a witness-game win at the oracle's answers. -/
+theorem witnessBad_table (entries : List (Commit.Digest × ByteArray)) (proofs : List (Indexed.Proof family))
+    (proof : Indexed.Proof family) (member : proof ∈ proofs)
+    (win : Indexed.WitnessBad (logHash family (tableQueryLog (recordsReads family entries proofs) table))
+      family entries (logTable family (tableQueryLog (recordsReads family entries proofs) table)) proof) :
+    Indexed.WitnessBad (fun input => table (.inl input)) family entries (fun key => table (.inr key)) proof := by
+  classical
+  obtain ⟨rank, bound, win⟩ := win
+  refine ⟨rank, bound, ?_⟩
+  unfold Indexed.witnessAdversary reductionAdversary at win ⊢
+  dsimp only [Indexed.toProof] at win ⊢
+  rw [messages_table family table entries proofs proof member] at win
+  cases selected : selectedPrefix (Indexed.coin family proof.1) proof.2.1
+      (Indexed.messages (fun input => table (.inl input)) family (fun _ : PUnit => proof)
+        (Indexed.dictionaryExtractor entries) PUnit.unit) rank with
+  | none => rw [selected] at win; cases win
+  | some result =>
+    obtain ⟨pre, words⟩ := result
+    rw [selected] at win
+    simp only [Option.map_some, Indexed.checkWith, Bool.and_eq_true] at win ⊢
+    obtain ⟨⟨⟨admitted, consistent⟩, -⟩, check⟩ := win
+    have key := PathKeys.selectedPrefix_key _ _ _ rank ⟨pre, words⟩ selected
+    have keyMember : pre ∈ prefixKeys (compiledCoin Commit.Digest (Indexed.coin family proof.1))
+        (CorrelationIntractable.erasePath _ proof.2.1) := List.mem_of_getElem? key
+    refine ⟨⟨⟨admitted, ?_⟩, ?_⟩, ?_⟩
+    · rw [← consistent]
+      apply WitnessRandomOracle.prefixConsistent_congr
+      intro ancestor ancestorMember
+      exact (logTable_key family table entries proofs proof member ancestor
+        (PathKeys.strictAncestors_mem _ _ pre keyMember ancestor ancestorMember)).symm
+    · exact Indexed.messages_authenticate _ family (fun _ : PUnit => proof) (Indexed.dictionaryExtractor entries)
+        PUnit.unit rank ⟨pre, words⟩ selected
+    · rw [← logTable_key family table entries proofs proof member pre keyMember]
+      exact check
+
+/-- An incomplete-prefix query escape at the logged answers is one at the oracle's answers. -/
+theorem incompleteQuery_table (entries : List (Commit.Digest × ByteArray)) (proofs : List (Indexed.Proof family))
+    (proof : Indexed.Proof family) (member : proof ∈ proofs)
+    (escape : Indexed.IncompleteQuery (logHash family (tableQueryLog (recordsReads family entries proofs) table))
+      family entries (logTable family (tableQueryLog (recordsReads family entries proofs) table)) proof) :
+    Indexed.IncompleteQuery (fun input => table (.inl input)) family entries (fun key => table (.inr key)) proof := by
+  classical
+  obtain ⟨rank, bound, query⟩ := escape
+  refine ⟨rank, bound, ?_⟩
+  unfold Indexed.QueryBad QueryEscape at query ⊢
+  dsimp only [Indexed.toProof] at query ⊢
+  rw [messages_table family table entries proofs proof member] at query
+  obtain ⟨⟨selected, found, isQuery, incomplete⟩, escaped⟩ := query
+  refine ⟨⟨selected, found, isQuery, incomplete⟩, ?_⟩
+  have key := PathKeys.selectedPrefix_key _ _ _ rank selected found
+  have keyMember : selected.1 ∈ prefixKeys (compiledCoin Commit.Digest (Indexed.coin family proof.1))
+      (CorrelationIntractable.erasePath _ proof.2.1) := List.mem_of_getElem? key
+  exact (escapeAt_congr _ _ _ _ _ _ rank selected.1 key
+    (fun ancestor ancestorMember => logTable_key family table entries proofs proof member ancestor
+      (PathKeys.strictAncestors_mem _ _ selected.1 keyMember ancestor ancestorMember))
+    (logTable_key family table entries proofs proof member selected.1 keyMember)).mp escaped
 
 end Congruence
 
