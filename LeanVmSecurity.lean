@@ -26,6 +26,7 @@ public import LeanVmSecurity.Compiled.Terminal
 public import LeanVmSecurity.Compiled.TargetAuthentication
 public import LeanVmSecurity.Compiled.TargetExtraction
 public import LeanVmSecurity.Recursion.Soundness
+public import LeanVmSecurity.Recursion.Extraction
 public import LeanVmSecurity.Wire.Recursion
 public import LeanVmSecurity.Application
 public import LeanVmSecurity.Compiled.WitnessDensity

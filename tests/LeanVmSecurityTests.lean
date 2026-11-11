@@ -40,6 +40,7 @@ public import LeanVmSecurityTests.GuestAllocation
 public import LeanVmSecurityTests.GuestReaderGuards
 public import LeanVmSecurityTests.GuestPowerSearch
 public import LeanVmSecurityTests.GuestZeroSums
+public import LeanVmSecurityTests.GeneralExtraction
 meta import LeanVmSecurity
 
 /-!

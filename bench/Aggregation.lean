@@ -364,9 +364,10 @@ def profileExtract (predictor : Commit.Digest → Commit.Op) {Coins : Type}
 /-- The instrumented benchmark returns precisely `Application.extract`. -/
 theorem profileExtract_eq (predictor : Commit.Digest → Commit.Op) {Coins : Type}
     (A : Coins → Statement Aggregation.setup × Wire.ProofBytes) (depth : Nat) (c : Coins) :
-    profileExtract predictor A depth c = Application.extract predictor A depth c := by
-  rw [Application.extract_code]
-  simp only [profileExtract, profileTree_eq, Application.extractPrepared]
+    profileExtract predictor A depth c = Application.extract (targetExtractors predictor) A depth c := by
+  change profileExtract predictor A depth c = Application.extractTargets predictor A depth c
+  rw [Application.extractTargets_code]
+  simp only [profileExtract, profileTree_eq, Application.extractTargetsPrepared]
 
 /-- Full recursive extraction, exact child transports and a directly supported depth-one frontier. -/
 def recursive (bytecode : ByteArray) (verify : ByteArray → ByteArray → Wire.ProofBytes → Bool)
