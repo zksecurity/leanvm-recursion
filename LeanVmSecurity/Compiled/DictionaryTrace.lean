@@ -118,3 +118,51 @@ theorem recover_prediction (log : QueryLog (MerkleTrace.Spec Response)) (slot : 
             rw [side, found, Option.getD_some]
 
 end LeanVmSecurity.Compiled.Indexed
+
+namespace LeanVmSecurity.Wire
+open LeanVmSecurity.Field MixedMerkleTree.Knowledge
+
+/-- A decoded child pair re-encodes to its raw input. -/
+theorem decodePairInput_bytes (input : ByteArray) (pair : Commit.Digest × Commit.Digest)
+    (decoded : decodePairInput input = some pair) : (⟨pair.1.toArray ++ pair.2.toArray⟩ : ByteArray) = input := by
+  unfold decodePairInput at decoded
+  simp only [Codec.prod, bytes] at decoded
+  by_cases first : (input.data.toList.take 32).length = 32
+  · by_cases second : ((input.data.toList.drop 32).take 32).length = 32
+    · simp only [first, second, dite_true, Option.bind_some, Option.map_some, bind, Option.bind] at decoded
+      split at decoded
+      · rename_i empty
+        cases Option.some.inj decoded
+        cases input with | mk data =>
+        congr 1
+        apply Array.ext'
+        simp only [Array.toList_append, Vector.toList_toArray, List.isEmpty_iff, List.drop_drop] at empty ⊢
+        conv_rhs => rw [← List.take_append_drop 32 data.toList, ← List.take_append_drop 32 (data.toList.drop 32)]
+        rw [List.drop_drop, empty, List.append_nil]
+      · cases decoded
+    · simp only [first, second, dite_true, dite_false, Option.bind_some, Option.map_none, bind,
+        Option.bind] at decoded
+      cases decoded
+  · simp only [first, dite_false, bind, Option.bind] at decoded
+    cases decoded
+
+/-- A decoded operation re-encodes to its raw input. -/
+theorem decodeOperationInput_bytes (stage : Stage) (input : ByteArray) (op : Op (List K) Commit.Digest)
+    (decoded : decodeOperationInput stage input = some op) : Commit.operationBytes op = input := by
+  cases stage <;> simp only [decodeOperationInput] at decoded
+  · split at decoded
+    · rename_i same
+      cases Option.some.inj decoded
+      exact same
+    · cases decoded
+  · obtain ⟨pair, found, rfl⟩ := Option.map_eq_some_iff.mp decoded
+    exact decodePairInput_bytes input pair found
+  · split at decoded
+    · rename_i same
+      cases Option.some.inj decoded
+      exact same
+    · cases decoded
+  · obtain ⟨pair, found, rfl⟩ := Option.map_eq_some_iff.mp decoded
+    exact decodePairInput_bytes input pair found
+
+end LeanVmSecurity.Wire
