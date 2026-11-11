@@ -143,7 +143,7 @@ public import LeanVmSecurity.Compiled.RefinementOrder
 public import LeanVmSecurity.Compiled.WhirProductionOrder
 public import LeanVmSecurity.Compiled.ComposedWitnessOrder
 public import LeanVmSecurity.Compiled.AuthenticatedRandomOracle
-public import LeanVmSecurity.Compiled.AwareRandomOracle
+public import LeanVmSecurity.Compiled.ProtectedRecovery
 public import LeanVmSecurity.Commit.CollisionOracle
 public import LeanVmSecurity.Recursion.BatchOracle
 

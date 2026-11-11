@@ -5,7 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import LeanVmSecurity.Compiled.RecordGames
-public import LeanVmSecurity.Compiled.AwareRandomOracle
+public import LeanVmSecurity.Compiled.ProtectedRecovery
 
 /-! The dictionary of an oracle query log and its agreement with `MerkleTrace.recover`. In the
 random-oracle instance of the record games, the listed hash inputs are the adversary's commitment
