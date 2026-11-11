@@ -133,3 +133,7 @@ public import LeanVmSecurity.Compiled.ChallengeSnapshot
 public import LeanVmSecurity.Compiled.WitnessMaskOrder
 
 /-! Formal semantics and executable fixed-image checking for the binary-field, Keccak leanVM. -/
+public import LeanVmSecurity.Compiled.WhirWitnessOrder
+public import LeanVmSecurity.Compiled.RefinementOrder
+public import LeanVmSecurity.Compiled.WhirProductionOrder
+public import LeanVmSecurity.Compiled.ComposedWitnessOrder

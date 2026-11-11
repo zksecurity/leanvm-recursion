@@ -6,7 +6,8 @@ module
 
 public import LeanVmSecurity.Compiled.ChallengeSnapshot
 public import LeanVmSecurityTests.WitnessHistory
-public import LeanVmSecurity.Compiled.WitnessMaskOrder
+public import LeanVmSecurity.Compiled.ComposedWitnessOrder
+public import LeanVmSecurity.Compiled.RefinementOrder
 public import VCVio.OracleComp.Constructions.SampleableType.Measure
 meta import Lean.Util.CollectAxioms
 meta import Lean.Elab.Command
@@ -95,11 +96,25 @@ run_cmd do
   for (name, _) in (← getEnv).constants.toList do
     if ["LeanVmSecurity.Commit.RandomOracleTrace.",
         "LeanVmSecurity.Compiled.MerkleTrace.", "LeanVmSecurity.Compiled.ChallengeSnapshot.",
+        "LeanVmSecurity.Compiled.WhirOrder.",
+        "LeanVmSecurity.Compiled.Projection.AnnotationMap.Ordered",
+        "LeanVmSecurity.Compiled.Projection.AnnotationMap.ordered_",
+        "LeanVmSecurity.Compiled.NormalizationMap.Ordered",
+        "LeanVmSecurity.Compiled.NormalizationMap.ordered_",
+        "Interaction.Oracle.Security.StandardBcs.BadAnnotation.Ordered",
+        "Interaction.Oracle.Security.StandardBcs.MessageOrders",
+        "Interaction.Oracle.Security.StandardBcs.PrefixRelated",
+        "Interaction.Oracle.Security.StandardBcs.annotatedInput_ordered",
         "LeanVmSecurityTests.WitnessHistory.", "LeanVmSecurityTests.MerkleTrace."].any
         (fun namespaceName => name.toString.startsWith namespaceName) ||
         ["LeanVmSecurity.Wire.decodeLeafInput_encode", "LeanVmSecurity.Wire.decodePairInput_encode",
          "LeanVmSecurity.Wire.decodeOperationInput_encode", "LeanVmSecurity.Compiled.initialCandidates_mono",
-         "LeanVmSecurity.Compiled.baseLayout_mask_mono", "LeanVmSecurity.Compiled.extensionLayout_mask_mono"].contains
+         "LeanVmSecurity.Compiled.composed_input_ordered", "LeanVmSecurity.Compiled.composedAnnotation_ordered",
+         "LeanVmSecurity.Compiled.liftedOuterAnnotation_ordered", "LeanVmSecurity.Compiled.composedOpeningAnnotation_ordered",
+         "LeanVmSecurity.Compiled.append_ordered", "LeanVmSecurity.Compiled.transport_ordered",
+         "LeanVmSecurity.Compiled.whirAnnotation_ordered", "LeanVmSecurity.Compiled.whirProjection_ordered",
+         "LeanVmSecurity.Compiled.normalizedWhir_ordered", "LeanVmSecurity.Compiled.queriesKnown_extend", "LeanVmSecurity.Compiled.nextClaims_mask_eq",
+         "LeanVmSecurity.Compiled.mapMasked_mono", "LeanVmSecurity.Compiled.baseLayout_mask_mono", "LeanVmSecurity.Compiled.extensionLayout_mask_mono"].contains
           name.toString then
       for axiomName in ← collectAxioms name do
         unless [``propext, ``Classical.choice, ``Quot.sound].contains axiomName do

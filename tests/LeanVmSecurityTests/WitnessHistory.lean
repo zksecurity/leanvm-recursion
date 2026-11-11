@@ -53,4 +53,13 @@ theorem final_word_order_insufficient :
   rw [revealed_history_not_root] at impossible
   cases impossible
 
+/-- The final-batch schema rejects the inactive history that introduced a zero-filled residual. -/
+theorem inactive_history_rejected :
+    (Whir.finalBatchSchema (E := ZMod 2) 0 1 1).check (⟨laterPrefix hidden, rfl⟩, false) 0 = false := rfl
+
+/-- A live final-batch input retains the ordinary guarded fixed-prefix predicate. -/
+theorem active_history_check :
+    (Whir.finalBatchSchema (E := ZMod 2) 0 1 1).check (⟨laterPrefix revealed, rfl⟩, true) 0 = false :=
+  revealed_history_not_root
+
 end LeanVmSecurityTests.WitnessHistory
