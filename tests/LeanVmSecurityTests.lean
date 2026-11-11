@@ -46,6 +46,7 @@ public import LeanVmSecurityTests.GuestContracts
 public import LeanVmSecurityTests.GuestArguments
 public import LeanVmSecurityTests.GuestZeroSums
 public import LeanVmSecurityTests.GeneralExtraction
+public import LeanVmSecurityTests.WitnessRandomOracle
 meta import LeanVmSecurity
 
 /-!
