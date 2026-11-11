@@ -310,3 +310,8 @@ public import LeanVmSecurityTests.GuestCarriedWords
 public import LeanVmSecurityTests.GuestHashStream
 public import LeanVmSecurityTests.GuestClaimWords
 public import LeanVmSecurityTests.GuestClaimListLast
+
+public import LeanVmSecurityTests.GuestZeroState
+public import LeanVmSecurityTests.GuestListSplitSource
+public import LeanVmSecurityTests.GuestClaimListEmpty
+public import LeanVmSecurityTests.GuestClaimListHash
