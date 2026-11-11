@@ -70,7 +70,7 @@ def inputRegression : IO Unit := do
 #eval inputRegression
 
 /-- The runtime schedule agrees with certification. -/
-theorem schedule_eq : (productionSchedule standardChoices 19 1 (by decide) (by decide)).schedule = schedule := by
+theorem schedule_eq : (productionSchedule productionChoices 19 1 (by decide) (by decide)).schedule = schedule := by
   unfold productionSchedule
   rw [ladder]
   simp only [Nat.reduceSub, Nat.reduceAdd, Nat.reduceLeDiff, ↓reduceDIte]
@@ -82,7 +82,7 @@ theorem schedule_eq : (productionSchedule standardChoices 19 1 (by decide) (by d
 
 /-- Certified parameters at the fixture's concrete dimensions and production ladder. -/
 def params : Compose.Parameters program ⟨fun _ => 0⟩ 19 5 := by
-  let certified := productionSchedule standardChoices 19 1 (by decide) (by decide)
+  let certified := productionSchedule productionChoices 19 1 (by decide) (by decide)
   have heq : certified.schedule = schedule := schedule_eq
   let stack : Compose.StackLayout program layout 19 5 :=
     stack_eq ▸ stackLayout program layout layout_valid

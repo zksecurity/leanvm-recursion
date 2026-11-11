@@ -40,7 +40,7 @@ def compressed (path : String) : IO ByteArray := do
 def setup (bytecode : ByteArray) : IO Setup := do
   let some program := Commit.decodeProgram bytecode | throw (IO.userError "invalid bytecode")
   if safe : SentinelSafe program then
-    return ⟨program, Instance.standardChoices, (Arithmetization.wellFormedBytecode_iff program).mpr safe⟩
+    return ⟨program, Instance.productionChoices, (Arithmetization.wellFormedBytecode_iff program).mpr safe⟩
   else throw (IO.userError "invalid sentinel")
 
 /-- Exact fixture claim decoding, used only as the expected comparison value. -/

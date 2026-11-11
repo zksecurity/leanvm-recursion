@@ -379,10 +379,24 @@ theorem compositeExtractor_eq {S Coins : Type} (family : Family S) (A : Coins �
         (terminalForPath (family.params (A c).1) _) :=
   extractWitness_cast _ _ (certificate_extractor (family.params (A c).1)) _ _
 
+/-- The parts of verification that extraction reads: consistency of the transcript with the challenge
+table and authenticated acceptance of the opening. -/
+def openingVerify {S : Type} (family : Family S) (challenges : Challenges family) (proof : Proof family) :
+    Prop :=
+  CorrelationIntractable.Consistent (StandardBcs.compiledCoin Commit.Digest (coin family proof.1))
+      (StateRestoration.Table.fibre challenges proof.1) proof.2.1 ∧
+    openingAccept hash (family.params proof.1) ⟨PUnit.unit, proof.2⟩
+
+/-- Verification includes the parts that extraction reads. -/
+theorem verify_openingVerify {S : Type} (family : Family S) (challenges : Challenges family)
+    (bytecode : ByteArray) (proof : Proof family) (verified : verify hash family challenges bytecode proof) :
+    openingVerify hash family challenges proof :=
+  ⟨verified.1, verified.2.1⟩
+
 /-- Acceptance with invalid extracted knowledge exposes a node or CI escape on the same coins. -/
 theorem failure_events {S Coins : Type} (family : Family S) (challenges : Challenges family)
-    (bytecode : ByteArray) (A : Coins → Proof family) (X : ExtractorMap Coins (List K) Commit.Digest)
-    (c : Coins) (bad : verify hash family challenges bytecode (A c) ∧
+    (A : Coins → Proof family) (X : ExtractorMap Coins (List K) Commit.Digest)
+    (c : Coins) (bad : openingVerify hash family challenges (A c) ∧
       ¬ (Compose.inputState (family.params (A c).1)).holds (compositeExtractor hash family A X c)) :
     NodeBad hash family A X c ∨ CIBad hash family challenges A X c := by
   classical
@@ -392,7 +406,7 @@ theorem failure_events {S Coins : Type} (family : Family S) (challenges : Challe
   have terminal := (terminal_holds_iff (family.params (A c).1) _
     (terminalForPath (family.params (A c).1) _)).mpr
     (authenticated_acceptance_of_leafAgreement hash (family.params (A c).1) ⟨PUnit.unit, (A c).2⟩
-      (leaves hash family A X c) accepted.2.1 (leafAgreement hash family A X c accepted.2.1 failed))
+      (leaves hash family A X c) accepted.2 (leafAgreement hash family A X c accepted.2 failed))
   have failure := bad.2
   rw [compositeExtractor_eq] at failure
   obtain ⟨rank, bounded, escape⟩ := StandardBcs.extraction_failure_implies_escapeAt
@@ -418,7 +432,8 @@ theorem knowledgeSoundness {S Coins : Type} [SampleableType Coins] (family : Fam
         ¬ (Compose.inputState (family.params (A c).1)).holds (compositeExtractor Commit.hash family A X c)] ≤
       merkleError family A X + ciError family bytecode A X := by
   exact (prEvent_mono ($ᵗ Coins : ProbComp Coins) _ _
-    (failure_events Commit.hash family (challengeTable family bytecode) bytecode A X)).trans
+    (fun c bad => failure_events Commit.hash family (challengeTable family bytecode) A X c
+      ⟨verify_openingVerify Commit.hash family _ bytecode _ bad.1, bad.2⟩)).trans
     (prEvent_or_le _ _ _)
 
 /-- Indexed CI budgets apply to the complete dependent adversary at every challenge rank. -/

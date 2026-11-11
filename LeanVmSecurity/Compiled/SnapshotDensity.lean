@@ -28,12 +28,12 @@ noncomputable def frozenWords (program : OracleComp (Spec family) α)
     PrefixMessages (Indexed.coin family key.1) key.2 := by
   classical
   exact (presentation (family.params key.1)).snapshotMessages
-    (freshen (before program table (.inr key)) []) key.2 (fun pre => table (.inr ⟨key.1, pre⟩))
+    (freshen (before program table (.inr key)) []) key.2 (fun pre => (table (.inr ⟨key.1, pre⟩)).1)
 
 /-- Resampling the selected challenge leaves the entire frozen production prefix unchanged. -/
 theorem frozenWords_update (program : OracleComp (Spec family) α)
     (table : (query : ByteArray ⊕ Key family) → (Spec family).Range query)
-    (key : Key family) (value : key.Challenge) :
+    (key : Key family) (value : key.Challenge × GrindProbe) :
     frozenWords family program (Function.update table (.inr key) value) key =
       frozenWords family program table key := by
   classical
@@ -41,6 +41,7 @@ theorem frozenWords_update (program : OracleComp (Spec family) α)
   rw [freshen_before_update]
   apply Presentation.snapshotMessages_congr
   intro ancestor member
+  apply congrArg Prod.fst
   apply Function.update_of_ne
   intro same
   have sameKey := Sum.inr.inj same
@@ -53,16 +54,18 @@ theorem frozenWords_update (program : OracleComp (Spec family) α)
 def FrozenBad (program : OracleComp (Spec family) α) (key : Key family)
     (table : (query : ByteArray ⊕ Key family) → (Spec family).Range query) : Prop :=
   (Indexed.witnessRefinement family).toWitnessCIRelation.Bad key
-    (frozenWords family program table key) (table (.inr key))
+    (frozenWords family program table key) (table (.inr key)).1
 
 /-- The actual frozen-prefix bad event has the authored density under cell resampling. -/
 theorem frozenBad_density (program : OracleComp (Spec family) α) (key : Key family)
     (table : (query : ByteArray ⊕ Key family) → (Spec family).Range query) :
-    Pr{let value ← ($ᵗ key.Challenge : ProbComp key.Challenge)}[
+    Pr{let value ← ($ᵗ (key.Challenge × GrindProbe) : ProbComp (key.Challenge × GrindProbe))}[
       FrozenBad family program key (Function.update table (.inr key) value)] ≤
         Indexed.witnessQueryError family key := by
   classical
   simp only [FrozenBad, frozenWords_update, Function.update_self]
+  apply SampleableType.prEvent_uniformSample_prod_le_of_forall_snd
+  intro _
   exact ((Indexed.witnessRefinement family).toWitnessCIRelation.bad_bound key
     (frozenWords family program table key)).trans (Indexed.witness_error_le family key)
 
@@ -90,7 +93,7 @@ theorem experiment_frozenBad (A : OracleComp (Spec family) (List (Output family)
   refine ⟨key, target, ?_⟩
   have related := composed_authenticated_first_snapshot (roots family) (experiment family A) table key
     target good (family.params key.1) key.2 words auth (fun _ member => member)
-    (fun pre => table (.inr ⟨key.1, pre⟩))
+    (fun pre => (table (.inr ⟨key.1, pre⟩)).1)
     (fun pre => (Indexed.witnessRefinement family).toWitnessCIRelation.challengeEq ⟨key.1, pre⟩)
     win.1.1.2
     (by rw [OracleAuthentication.checkPrefix_eq]; exact win.1.2)
@@ -98,7 +101,7 @@ theorem experiment_frozenBad (A : OracleComp (Spec family) (List (Output family)
   exact (Indexed.witnessRefinement family).toWitnessCIRelation.monotone key words
     (frozenWords family (experiment family A) table key) related
     (fun query => by simpa only [query, Bool.not_true, Bool.false_or] using win.1.1.1)
-    (table (.inr key))
+    (table (.inr key)).1
     (((Indexed.witnessRefinement family).toWitnessCIRelation.check_iff _ _ _).mp win.2)
 
 end LeanVmSecurity.Compiled.JointWitnessOracle

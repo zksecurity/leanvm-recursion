@@ -133,7 +133,7 @@ def node (root : String) (setup : Setup)
     (announcement.layout.memoryLog == layout.memoryLog &&
       List.ofFn announcement.layout.executed == List.ofFn layout.executed &&
       announcement.rate == (Commit.readWord announced 56).toNat)
-  let some params := Compiled.paramsOf prog Instance.standardChoices input announcement |
+  let some params := Compiled.paramsOf prog Instance.productionChoices input announcement |
     throw (IO.userError "aggregation: paramsOf rejected the proof's announcement")
   check "paramsOf physical dimension" (params.1 == Instance.stackVars prog layout)
   IO.println s!"paramsOf: stackLog={params.1} packs={params.2.1} rate={announcement.rate}"

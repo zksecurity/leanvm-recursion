@@ -189,14 +189,14 @@ theorem escape_split {S Coins : Type} (family : Family S) (challenges : Challeng
 /-- Accepted indexed extraction failure exposes node failure, an authenticated witness-game win, or
 a query escape on an incomplete prefix. -/
 theorem failure_witness_events {S Coins : Type} (family : Family S) (challenges : Challenges family)
-    (bytecode : ByteArray) (A : Coins → Proof family) (X : ExtractorMap Coins (List K) Commit.Digest)
-    (c : Coins) (bad : verify hash family challenges bytecode (A c) ∧
+    (A : Coins → Proof family) (X : ExtractorMap Coins (List K) Commit.Digest)
+    (c : Coins) (bad : openingVerify hash family challenges (A c) ∧
       ¬ (Compose.inputState (family.params (A c).1)).holds (compositeExtractor hash family A X c)) :
     NodeBad hash family A X c ∨
     (∃ rank < count (family.params (A c).1),
       checkWith family hash challenges (witnessAdversary hash family A X rank c) = true) ∨
     ∃ rank < count (family.params (A c).1), QueryBad hash family challenges A X rank c := by
-  rcases failure_events hash family challenges bytecode A X c bad with node | ⟨rank, bound, escape⟩
+  rcases failure_events hash family challenges A X c bad with node | ⟨rank, bound, escape⟩
   · exact Or.inl node
   · rcases escape_split hash family challenges A X rank c escape with algebraic | query
     · exact Or.inr (Or.inl ⟨rank, bound, algebraic⟩)
@@ -244,7 +244,8 @@ theorem knowledgeSoundness_witness_union {S Coins : Type} [SampleableType Coins]
         QueryBad Commit.hash family (challengeTable family bytecode) A X rank c] := by
   refine prEvent_mono _ _ _ fun c bad => ?_
   simpa only [checkWith_concrete] using
-    failure_witness_events Commit.hash family (challengeTable family bytecode) bytecode A X c bad
+    failure_witness_events Commit.hash family (challengeTable family bytecode) A X c
+      ⟨verify_openingVerify Commit.hash family _ bytecode _ bad.1, bad.2⟩
 
 /-- The indexed decomposition charges no mask penalty and leaves only incomplete query escapes
 extractor-relative. -/

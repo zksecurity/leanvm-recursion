@@ -28,9 +28,9 @@ def announcementRegression : IO Unit := do
   for announcement in [first, second] do
     unless decide (parse announcement = some announcement) do
       throw (IO.userError "announcement round trip changed a setup integer")
-  let some firstParams := Compiled.paramsOf program Instance.standardChoices ⟨fun _ => 0⟩ first |
+  let some firstParams := Compiled.paramsOf program Instance.productionChoices ⟨fun _ => 0⟩ first |
     throw (IO.userError "first valid layout rejected")
-  let some secondParams := Compiled.paramsOf program Instance.standardChoices ⟨fun _ => 0⟩ second |
+  let some secondParams := Compiled.paramsOf program Instance.productionChoices ⟨fun _ => 0⟩ second |
     throw (IO.userError "second valid layout rejected")
   unless firstParams.1 != secondParams.1 do
     throw (IO.userError "different memory dimensions share a fixed parameter setup")
@@ -41,7 +41,7 @@ def announcementRegression : IO Unit := do
     { first with layout := { first.layout with executed := fun _ => 2 ^ 32 + 1 } },
     { first with rate := 0 }, { first with rate := 5 }]
   for announcement in invalid do
-    unless (Compiled.paramsOf program Instance.standardChoices ⟨fun _ => 0⟩ announcement).isNone do
+    unless (Compiled.paramsOf program Instance.productionChoices ⟨fun _ => 0⟩ announcement).isNone do
       throw (IO.userError "invalid production cap accepted")
   let upper := fun i : Fin 8 => if i.val = 0 then E.ofLimbs (K.ofBits 16) 1 0 else first.scalars i
   unless (Wire.parseAnnouncement (announcementBytes upper)).isNone do

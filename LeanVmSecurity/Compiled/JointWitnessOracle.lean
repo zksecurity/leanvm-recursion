@@ -26,8 +26,12 @@ variable {S : Type} (family : Indexed.Family S)
 /-- Keys retain their statement, announcement and exact strict production prefix. -/
 abbrev Key := WitnessRandomOracle.ChallengeKey (Com := Commit.Digest) (Indexed.coin family)
 
-/-- One oracle handles raw commitment bytes and the protocol's typed challenges. -/
-abbrev Spec := MerkleTrace.Spec (fun key : Key family => key.Challenge)
+/-- The low seventeen bits of the duplex squeeze that WHIR grinding discards right before a challenge. -/
+abbrev GrindProbe := Fin (2 ^ 17)
+
+/-- One oracle handles raw commitment bytes and the protocol's typed challenges. Each challenge answer
+carries the grinding probe of its key, which only the grinding check reads. -/
+abbrev Spec := MerkleTrace.Spec (fun key : Key family => key.Challenge × GrindProbe)
 
 /-- The exact authenticated output accepted by the production witness-CI game. -/
 abbrev Output := Indexed.WitnessOutput family
@@ -40,19 +44,25 @@ def roots (key : Key family) : List Commit.Digest :=
 noncomputable def readChallenges (key : Key family) :
     OracleComp (Spec family) (Table S PUnit (fun s => compiledCoin Commit.Digest (Indexed.coin family s))) := by
   classical
-  exact simulateQ (fun q => liftM ((Spec family).query (.inr q)))
-    (WitnessRandomOracle.readTable (fun q => Classical.arbitrary q.Challenge)
-      (WitnessRandomOracle.verificationKeys key))
+  exact do
+    let answers ← simulateQ (fun q => liftM ((Spec family).query (.inr q)))
+      (WitnessRandomOracle.readTable (fun q => (Classical.arbitrary q.Challenge, 0))
+        (WitnessRandomOracle.verificationKeys key))
+    return fun q => (answers q).1
 
 /-- Deterministic challenge reads recover all coordinates needed by the exact checker. -/
 theorem readChallenges_agrees (key : Key family)
     (table : (query : ByteArray ⊕ Key family) → (Spec family).Range query) :
     ∀ q ∈ WitnessRandomOracle.verificationKeys key,
-      evalWithAnswerFn (QueryImpl.ofFn table) (readChallenges family key) q = table (.inr q) := by
+      evalWithAnswerFn (QueryImpl.ofFn table) (readChallenges family key) q = (table (.inr q)).1 := by
   classical
-  simpa only [readChallenges, evalWithAnswerFn_simulateQ, evalWithAnswerFn_liftM_query, QueryImpl.ofFn_apply, QueryImpl.ofFn] using
-    WitnessRandomOracle.readTable_agrees (fun q : Key family => Classical.arbitrary q.Challenge)
-      (fun q => table (.inr q)) (WitnessRandomOracle.verificationKeys key)
+  intro q member
+  have agrees := WitnessRandomOracle.readTable_agrees
+    (fun q : Key family => ((Classical.arbitrary q.Challenge, 0) : q.Challenge × GrindProbe))
+    (fun q => table (.inr q)) (WitnessRandomOracle.verificationKeys key) q member
+  simp only [readChallenges, evalWithAnswerFn_bind, evalWithAnswerFn_pure, evalWithAnswerFn_simulateQ,
+    evalWithAnswerFn_liftM_query, QueryImpl.ofFn] at agrees ⊢
+  rw [agrees]
 
 /-- The challenge verification log contains exactly the strict ancestors and target. -/
 theorem readChallenges_log (key : Key family)
@@ -60,7 +70,7 @@ theorem readChallenges_log (key : Key family)
     tableQueryLog (readChallenges family key) table =
       (WitnessRandomOracle.verificationKeys key).map (fun q => ⟨.inr q, table (.inr q)⟩) := by
   classical
-  simp only [readChallenges, tableQueryLog_simulateQ, evalWithAnswerFn_liftM_query,
+  simp only [readChallenges, tableQueryLog_bind, tableQueryLog_pure, List.append_nil, tableQueryLog_simulateQ, evalWithAnswerFn_liftM_query,
     QueryImpl.ofFn_apply, WitnessRandomOracle.readTable_log, List.flatMap_map, tableQueryLog_query]
   exact (List.map_eq_flatMap ..).symm
 
@@ -69,12 +79,14 @@ theorem readChallenges_queryBound (key : Key family) :
     IsTotalQueryBound (readChallenges family key) (WitnessRandomOracle.verificationKeys key).length := by
   classical
   unfold readChallenges
+  refine (isTotalQueryBound_bind (n₁ := (WitnessRandomOracle.verificationKeys key).length) (n₂ := 0) ?_
+    (fun _ => by trivial)).mono (by omega)
   simpa only [Nat.mul_one] using
     (WitnessRandomOracle.readTable_queryBound
-      (fun q : Key family => Classical.arbitrary q.Challenge)
+      (fun q : Key family => ((Classical.arbitrary q.Challenge, 0) : q.Challenge × GrindProbe))
       (WitnessRandomOracle.verificationKeys key)).simulateQ_of_step_le
       (impl := fun q : Key family => (liftM ((Spec family).query (.inr q)) :
-        OracleComp (Spec family) q.Challenge)) (step := 1)
+        OracleComp (Spec family) (q.Challenge × GrindProbe))) (step := 1)
       (fun _ => ⟨Nat.zero_lt_one, fun _ => trivial⟩)
 
 /-- Authentication and all challenge checks run on the adversary's shared cached oracle. -/
@@ -94,7 +106,7 @@ noncomputable def check (output : Option (Output family)) : OracleComp (Spec fam
 theorem check_eq (output : Option (Output family))
     (table : (query : ByteArray ⊕ Key family) → (Spec family).Range query) :
     evalWithAnswerFn (QueryImpl.ofFn table) (check family output) =
-      Indexed.checkWith family (fun input => table (.inl input)) (fun key => table (.inr key)) output := by
+      Indexed.checkWith family (fun input => table (.inl input)) (fun key => (table (.inr key)).1) output := by
   cases output with
   | none => rfl
   | some output =>
@@ -141,7 +153,7 @@ theorem checkAll_eq (outputs : List (Output family))
     (table : (query : ByteArray ⊕ Key family) → (Spec family).Range query) :
     evalWithAnswerFn (QueryImpl.ofFn table) (checkAll family outputs) =
       outputs.any fun output =>
-        Indexed.checkWith family (fun input => table (.inl input)) (fun key => table (.inr key)) (some output) := by
+        Indexed.checkWith family (fun input => table (.inl input)) (fun key => (table (.inr key)).1) (some output) := by
   induction outputs with
   | nil => rfl
   | cons output rest ih =>

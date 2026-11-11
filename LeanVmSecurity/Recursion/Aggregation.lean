@@ -32,6 +32,6 @@ theorem program_wellFormed : Arithmetization.WellFormedBytecode Translation.Pinn
 
 /-- The deployed bytecode and standard production Johnson profile. -/
 def setup : Setup :=
-  ⟨Translation.Pinned.program, Instance.standardChoices, program_wellFormed⟩
+  ⟨Translation.Pinned.program, Instance.productionChoices, program_wellFormed⟩
 
 end LeanVmSecurity.Recursion.Aggregation
