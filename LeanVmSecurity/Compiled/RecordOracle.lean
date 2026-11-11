@@ -513,6 +513,7 @@ theorem _root_.LeanVmSecurity.Compiled.Presentation.messages_congr {original : P
 section Congruence
 variable (table : (query : ByteArray ⊕ JointWitnessOracle.Key family) → (JointWitnessOracle.Spec family).Range query)
 
+omit [DecidableEq (JointWitnessOracle.Key family)] in
 /-- Every hash read of the listed records belongs to the game reads' log. -/
 theorem hashReads_mem (entries : List (Commit.Digest × ByteArray)) (proofs : List (Indexed.Proof family)) :
     ∀ entry ∈ tableQueryLog (hashReads family entries (table (.inl (Commit.leafBytes []))) proofs) table,
@@ -521,6 +522,7 @@ theorem hashReads_mem (entries : List (Commit.Digest × ByteArray)) (proofs : Li
   rw [recordsReads_log]
   exact List.mem_append_right _ (List.mem_cons_of_mem _ member)
 
+omit [DecidableEq (JointWitnessOracle.Key family)] in
 /-- The empty-leaf read belongs to the game reads' log. -/
 theorem empty_mem (entries : List (Commit.Digest × ByteArray)) (proofs : List (Indexed.Proof family)) :
     (⟨.inl (Commit.leafBytes []), table (.inl (Commit.leafBytes []))⟩ :
@@ -1078,7 +1080,7 @@ theorem leaves_snapshot (A : OracleComp (JointWitnessOracle.Spec family) (List (
           inRange tree.root op recovered
         rw [← checkPositionPath_ops_congr hash tree.height tree.root _ _ _
           (prediction_recovered family hash adversaryLog proof slot index inRange op recovered)] at checked
-        rw [if_pos checked, Option.map_some]
+        rw [ite_eq_left checked, Option.map_some]
         exact congrArg (fun op => some (MixedMerkleTree.Knowledge.opPayload [] op))
           (Indexed.recover_prediction hash family proof adversaryLog slot _ leafValid op recovered)
     | none =>
@@ -1205,7 +1207,6 @@ theorem query_frozenBad (A : OracleComp (JointWitnessOracle.Spec family) (List (
   have frozen : (presentation (family.params proof.1)).snapshotMessages full selected.1
       (fun pre => table (.inr ⟨proof.1, pre⟩)) = JointWitnessOracle.frozenWords family (experiment family A) table key := by
     unfold JointWitnessOracle.frozenWords
-    change (presentation (family.params proof.1)).snapshotMessages full selected.1 _ = _
     rw [show full = _ from split, Presentation.snapshotMessages_append (JointWitnessOracle.roots family) _ later goodSplit
       _ _ _ (fun root rooted => MerkleTrace.challenge_root_protected _ _ key _ root rooted),
       Presentation.snapshotMessages_cons_challenge]
@@ -1280,5 +1281,55 @@ theorem experiment_le_weighted (A : OracleComp (JointWitnessOracle.Spec family) 
     (good_experiment_le_weighted family A budget weighted))
   rw [← projection, prEvent_map]
   exact bound.trans_eq (add_comm _ _)
+
+/-- Accepted extraction failure at the logged answers: some listed proof verifies, and the extractor reading
+the dictionary of the adversary's commitment-query log fails the input relation. -/
+def Fails (bytecode : ByteArray) (result : List (Indexed.Proof family) × List (Commit.Digest × ByteArray) ×
+    QueryLog (JointWitnessOracle.Spec family)) : Prop :=
+  ∃ proof ∈ result.1,
+    Indexed.verify (logHash family result.2.2) family (logTable family result.2.2) bytecode proof ∧
+      ¬ (Compose.inputState (family.params proof.1)).holds
+        (Indexed.compositeExtractor (logHash family result.2.2) family (fun _ : PUnit => proof)
+          (Indexed.dictionaryExtractor result.2.1) PUnit.unit)
+
+/-- Accepted extraction failure is an unexplained opening, an incomplete-prefix query escape or a witness
+win, by the decomposition of the headline. -/
+theorem fails_win (bytecode : ByteArray) (result : List (Indexed.Proof family) × List (Commit.Digest × ByteArray) ×
+    QueryLog (JointWitnessOracle.Spec family)) (fails : Fails family bytecode result) : Win family result := by
+  obtain ⟨proof, member, bad⟩ := fails
+  refine ⟨proof, member, ?_⟩
+  rcases Indexed.failure_witness_events (logHash family result.2.2) family (logTable family result.2.2) bytecode
+      (fun _ : PUnit => proof) (Indexed.dictionaryExtractor result.2.1) PUnit.unit bad with node | witness | query
+  · exact Or.inl (Or.inl node)
+  · exact Or.inr witness
+  · exact Or.inl (Or.inr query)
+
+/-- Random-oracle knowledge soundness of one compiled proof: it verifies while the extractor reading the
+dictionary of the adversary's own commitment-query log fails the input relation with probability at most
+the summed per-key errors of the challenge calls plus the chronological hash-exception bound. -/
+theorem knowledgeSoundness_le_weighted (bytecode : ByteArray)
+    (A : OracleComp (JointWitnessOracle.Spec family) (Indexed.Proof family))
+    (queries : ℕ) (bounded : IsTotalQueryBound (experiment family ((fun proof => [proof]) <$> A)) queries)
+    (rootCount : ℕ) (boundedRoots : ∀ key, (JointWitnessOracle.roots family key).length ≤ rootCount)
+    (budget : ℝ≥0∞) (weighted : WorstCaseCostBound (experiment family ((fun proof => [proof]) <$> A))
+      ⟨JointWitnessOracle.queryError family⟩ budget) :
+    Pr{let result ← (simulateQ randomOracle (experiment family ((fun proof => [proof]) <$> A))).run' ∅}[
+      Fails family bytecode result] ≤
+      budget + ((max 2 rootCount + 1) * queries * queries : ℕ) / (2 ^ 256 : ℝ≥0∞) :=
+  (prEvent_mono _ _ _ (fun result fails => fails_win family bytecode result fails)).trans
+    (experiment_le_weighted family _ queries bounded rootCount boundedRoots budget weighted)
+
+/-- Some listed record is unaware with probability at most the record-game bound. -/
+theorem aware_le_weighted (A : OracleComp (JointWitnessOracle.Spec family) (List (Indexed.Proof family)))
+    (queries : ℕ) (bounded : IsTotalQueryBound (experiment family A) queries)
+    (rootCount : ℕ) (boundedRoots : ∀ key, (JointWitnessOracle.roots family key).length ≤ rootCount)
+    (budget : ℝ≥0∞)
+    (weighted : WorstCaseCostBound (experiment family A) ⟨JointWitnessOracle.queryError family⟩ budget) :
+    Pr{let result ← (simulateQ randomOracle (experiment family A)).run' ∅}[
+      ∃ proof ∈ result.1, Indexed.Aware (logHash family result.2.2) family result.2.1
+        (logTable family result.2.2) proof] ≤
+      budget + ((max 2 rootCount + 1) * queries * queries : ℕ) / (2 ^ 256 : ℝ≥0∞) :=
+  (prEvent_mono _ _ _ (fun _ aware => let ⟨proof, member, unaware⟩ := aware; ⟨proof, member, Or.inl unaware⟩)).trans
+    (experiment_le_weighted family A queries bounded rootCount boundedRoots budget weighted)
 
 end LeanVmSecurity.Compiled.RecordOracle
