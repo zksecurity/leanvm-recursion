@@ -18,8 +18,7 @@ open LeanVmSecurity.Field
 
 open LeanVmSecurity.Pcs (johnsonSlack)
 
-/-- One level's integer Johnson search result.
-The inequalities are exactly the slack conditions of `Whir.LevelSecurity.Valid`. -/
+/-- One level's integer Johnson search result; `gap` is the upper slack condition of `Whir.LevelSecurity.Valid`. -/
 structure JohnsonChoice (vars rate : ℕ) where
   /-- Integer selected by the reduced-rate Johnson search. -/
   m : ℕ
@@ -27,16 +26,14 @@ structure JohnsonChoice (vars rate : ℕ) where
   positive_m : 0 < m
   /-- The certified finite selector searches this multiplicity. -/
   bounded_m : m ≤ 2 ^ (vars + rate)
-  /-- The radius lies strictly inside the dimension-rate Johnson radius. -/
-  positive : 0 < johnsonSlack vars rate m
   /-- The analysis radius is positive. -/
   gap : johnsonSlack vars rate m <
-    1 - Real.sqrt ((2 ^ vars : ℝ) / 2 ^ (vars + rate))
+    1 - Real.sqrt (((2 ^ vars - 1 : ℕ) : ℝ) / 2 ^ (vars + rate))
 
 /-- Search results are needed only at positive-rate levels with at least two variables. -/
 abbrev JohnsonChoices := ∀ vars rate : ℕ, 2 ≤ vars → 0 < rate → JohnsonChoice vars rate
 
-/-- The level's dimension-rate security parameter, at the production reduced-rate radius. -/
+/-- The level's reduced-rate security parameter. -/
 noncomputable def JohnsonChoice.security {vars rate : ℕ} (choice : JohnsonChoice vars rate) :
     Whir.LevelSecurity := Pcs.johnsonLevelSecurity vars rate choice.m
 
@@ -44,7 +41,7 @@ noncomputable def JohnsonChoice.security {vars rate : ℕ} (choice : JohnsonChoi
 theorem JohnsonChoice.valid {vars rate : ℕ} (choice : JohnsonChoice vars rate)
     (hv : 0 < vars) (hr : 0 < rate) (hd : vars + rate ≤ 64) :
     choice.security.Valid (Pcs.encoding vars rate hd) :=
-  ⟨hv, hr, hd, choice.positive, choice.gap⟩
+  ⟨hv, hr, hd, Pcs.johnsonSlack_pos rate hv choice.positive_m, choice.gap⟩
 
 /-- The converted security parameter has exactly the production reduced-rate radius. -/
 theorem JohnsonChoice.radius {vars rate : ℕ} (choice : JohnsonChoice vars rate)
@@ -52,8 +49,7 @@ theorem JohnsonChoice.radius {vars rate : ℕ} (choice : JohnsonChoice vars rate
     Whir.radius (Pcs.encoding vars rate hd) choice.security =
       1 - Real.sqrt (((2 ^ vars - 1 : ℕ) : ℝ) / 2 ^ (vars + rate)) -
         Real.sqrt (((2 ^ vars - 1 : ℕ) : ℝ) / 2 ^ (vars + rate)) / (choice.m : ℝ) := by
-  dsimp [Whir.radius, Whir.dimensionRate, JohnsonChoice.security, Pcs.johnsonLevelSecurity, johnsonSlack, Pcs.encoding]
-  ring
+  dsimp [Whir.radius, Whir.reducedRate, JohnsonChoice.security, Pcs.johnsonLevelSecurity, johnsonSlack, Pcs.encoding]
 
 /-- The cutoff has exact integer coverage and makes the finite GS selector succeed. -/
 theorem JohnsonChoice.cutoff_spec {vars rate : ℕ} (choice : JohnsonChoice vars rate)
@@ -75,6 +71,9 @@ theorem JohnsonChoice.cutoff_spec {vars rate : ℕ} (choice : JohnsonChoice vars
     dsimp only [johnsonSlack] at gap
     dsimp only [length]
     push_cast
+    have : (1 + 1 / (choice.m : ℝ)) * Real.sqrt (((2 ^ vars - 1 : ℕ) : ℝ) / 2 ^ (vars + rate)) =
+        Real.sqrt (((2 ^ vars - 1 : ℕ) : ℝ) / 2 ^ (vars + rate)) +
+          Real.sqrt (((2 ^ vars - 1 : ℕ) : ℝ) / 2 ^ (vars + rate)) / choice.m := by ring
     linarith
   have full : Pcs.johnsonAgreement (2 ^ vars) length choice.m length :=
     (Pcs.johnsonAgreement_iff_real _ _ _ _ choice.positive_m hlen).mpr

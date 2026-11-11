@@ -9,8 +9,8 @@ public import LeanVmSecurity.Prover.Bus.NativeBounds
 public import LeanVmSecurity.Compiled.IndexedRandomOracle
 
 /-! Certified numbers for every authored error at the production parameters: each algebraic
-challenge's error is at most `2^-132`, and each WHIR column-query challenge's error is at most
-`2^-104`, `2^-107`, `2^-107` or `2^-109` at initial inverse-rate exponents one to four. -/
+challenge's error is at most `2^-128`, and each WHIR column-query challenge's error is at most
+`2^-111`. -/
 
 @[expose] public section
 
@@ -84,16 +84,15 @@ theorem outerErrorRows_le (prog : Semantics.Program) (layout : Layout) (valid : 
     cases found
     exact outerCharge_of ((keccak_numerator_le kind).trans (by decide)) nofun
 
-/-- Every authored error of a production parameter set is at most its certified level: `2^-132`
-for algebraic challenges and the rate's column-query level for column queries. -/
+/-- Every authored error of a production parameter set is at most its certified level: `2^-128`
+for algebraic challenges and `2^-111` for column queries. -/
 theorem production_errorTable_le (layout : Layout) (prog : Semantics.Program)
     (input : Semantics.PublicInput) (valid : layout.Valid) (rate : ℕ) (hrate : 1 ≤ rate ∧ rate ≤ 4)
     (hstack : 15 ≤ Instance.stackVars prog layout ∧ Instance.stackVars prog layout ≤ 28) :
     let params := Instance.parameters layout prog input valid rate hrate hstack Instance.productionChoices
     ∀ row ∈ Compose.errorTable prog layout (Instance.packs layout) params.schedule params.security
         Compose.openingClaimBound,
-      row.error ≤ Instance.rowBound Instance.algebraicLevel
-        (Instance.queryLevel ⟨rate - 1, by omega⟩) row.challenge := by
+      row.error ≤ Instance.rowBound Instance.algebraicLevel Instance.queryLevel row.challenge := by
   intro params row member
   have levels : Instance.scheduleLevels params.schedule params.johnson =
       Instance.productionLevels ⟨rate - 1, by omega⟩ ⟨Instance.stackVars prog layout - 15, by omega⟩ :=
@@ -107,8 +106,8 @@ theorem production_errorTable_le (layout : Layout) (prog : Semantics.Program)
     have charge := Instance.initialOuterError_le params.schedule params.johnson _ (2 ^ 42) le_rfl list outer
     refine bound.trans (charge.trans (le_of_eq ?_))
     cases challenge : row.challenge <;> first
-      | rfl
       | exact absurd challenge (other _)
+      | rfl
   · exact Instance.whirErrorRows_le _ _ params.schedule params.johnson _ 0 whir row member
 
 /-- The error-table challenges of a parameter set, in challenge-rank order. -/
@@ -148,15 +147,13 @@ theorem witnessQueryError_le_of_rows {S : Type} (family : Family S)
 
 end Indexed
 
-/-- The certified error level of a production key: `2^-132` for algebraic challenges, and the
-statement's column-query level for column queries. -/
+/-- The certified error level of a production key: `2^-128` for algebraic challenges and `2^-111`
+for column queries. -/
 noncomputable def productionLevel (prog : Semantics.Program)
     (key : WitnessRandomOracle.ChallengeKey (Com := Commit.Digest)
       (Indexed.coin (Indexed.productionFamily prog Instance.productionChoices))) : ℕ :=
   open Classical in
-  if Indexed.ColumnQuery _ key then
-    Instance.queryLevel ⟨key.1.val.announcement.rate - 1, by have := key.1.property.2.1; omega⟩
-  else Instance.algebraicLevel
+  if Indexed.ColumnQuery _ key then Instance.queryLevel else Instance.algebraicLevel
 
 /-- Every production key's authored error is at most `2^-κ` at its certified level `κ`. -/
 theorem production_witnessQueryError_le (prog : Semantics.Program)

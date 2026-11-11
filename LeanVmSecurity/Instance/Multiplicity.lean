@@ -7,9 +7,9 @@ module
 public import LeanVmSecurity.Instance.Schedule
 public import LeanVmSecurity.Instance.LevelBounds
 
-/-! The production Johnson multiplicities. Each production level's integer `m` maximizes the
-column-query level subject to every algebraic error at that level being at most `2^-132`; levels
-off the production ladder use `m = 3`. -/
+/-! The production Johnson multiplicities. Each production level's integer `m` is the largest one
+with every algebraic error at that level at most `2^-128` at every production configuration, up to
+the cap `m ≤ 2^(vars + rate)`; levels off the production ladder use `m = 3`. -/
 
 @[expose] public section
 
@@ -18,25 +18,25 @@ namespace LeanVmSecurity.Instance
 /-- Multiplicities by inverse-rate exponent from `1`: the first tabulated encoded dimension and the
 multiplicities of consecutive dimensions from there. -/
 def multiplicityTable : List (ℕ × List ℕ) :=
-  [(9, [900, 784, 682, 594, 517, 450, 392, 341, 297, 258, 224, 195, 170, 148]),
-   (9, [636, 554, 482, 420, 365, 318, 277, 241, 209, 182, 158, 138, 120, 104]),
-   (9, [450, 391, 341, 297, 258, 224, 195, 170, 148, 129, 112, 97, 84, 73]),
-   (5, [62, 126, 254, 365, 318, 277, 241, 209, 182, 158, 138, 120, 104, 91, 79, 68, 59, 52]),
-   (5, [62, 126, 254, 258, 224, 195, 170, 148, 129, 112, 97, 84, 73, 64]),
-   (5, [62, 126, 209, 182, 158, 138, 120, 104, 91, 79, 68, 59, 52, 45]),
-   (2, [6, 14, 30, 62, 126, 147, 128, 112, 97, 84, 73, 64, 55, 48, 42, 36, 31]),
-   (2, [6, 14, 30, 62, 119, 104, 90, 79, 68, 59, 52, 45, 39]),
-   (2, [6, 14, 30, 62, 84, 73, 64, 55, 48, 42, 36, 31, 27]),
-   (2, [6, 14, 30, 62, 59, 51, 45, 39, 34, 29, 25, 22, 19]),
-   (2, [6, 14, 30, 48, 42, 36, 31, 27, 24]),
-   (2, [6, 14, 30, 33, 29, 25, 22, 19, 16]),
-   (2, [6, 14, 27, 23, 20, 18, 15, 13, 11]),
-   (2, [6, 14, 19, 16, 14]),
-   (2, [6, 14, 13, 11, 10]),
-   (2, [6, 10, 9, 8, 7]),
-   (2, [6]),
-   (2, [5]),
-   (2, [3])]
+  [(9, [1024, 1366, 1189, 1035, 901, 784, 683, 594, 517, 450, 392, 341, 297, 258]),
+   (9, [1109, 965, 840, 732, 637, 554, 482, 420, 365, 318, 277, 241, 209, 182]),
+   (9, [784, 682, 594, 517, 450, 392, 341, 297, 258, 224, 195, 170, 148, 129]),
+   (5, [512, 837, 730, 636, 554, 482, 420, 365, 318, 277, 241, 209, 182, 158, 138, 120, 104, 91]),
+   (5, [676, 591, 516, 449, 391, 341, 296, 258, 224, 195, 170, 148, 129, 112]),
+   (5, [478, 418, 364, 318, 276, 241, 209, 182, 158, 138, 120, 104, 91, 79]),
+   (2, [474, 432, 384, 338, 295, 257, 224, 195, 170, 148, 129, 112, 97, 84, 73, 64, 55]),
+   (2, [335, 305, 271, 238, 208, 182, 158, 138, 120, 104, 91, 79, 68]),
+   (2, [237, 216, 192, 168, 147, 128, 112, 97, 84, 73, 64, 55, 48]),
+   (2, [167, 152, 135, 119, 104, 90, 79, 68, 59, 52, 45, 39, 34]),
+   (2, [118, 107, 95, 84, 73, 64, 55, 48, 42]),
+   (2, [83, 76, 67, 59, 51, 45, 39, 34, 29]),
+   (2, [58, 53, 47, 41, 36, 31, 27, 24, 20]),
+   (2, [41, 37, 33, 29, 25]),
+   (2, [29, 26, 23, 20, 18]),
+   (2, [20, 18, 16, 14, 12]),
+   (2, [14]),
+   (2, [10]),
+   (2, [6])]
 
 /-- The production multiplicity at an encoded dimension and inverse-rate exponent. -/
 def productionMultiplicity (vars rate : ℕ) : ℕ :=
@@ -46,8 +46,7 @@ def productionMultiplicity (vars rate : ℕ) : ℕ :=
 
 /-- Natural-number form of the admissibility of a multiplicity at least three. -/
 def Admissible (vars rate m : ℕ) : Prop :=
-  3 ≤ m ∧ m ≤ 2 ^ (vars + rate) ∧ m ^ 2 * 2 ^ vars < (m + 1) ^ 2 * (2 ^ vars - 1) ∧
-    (m + 1) ^ 2 * (2 ^ vars - 1) < m ^ 2 * 2 ^ (vars + rate)
+  3 ≤ m ∧ m ≤ 2 ^ (vars + rate) ∧ (m + 1) ^ 2 * (2 ^ vars - 1) < m ^ 2 * 2 ^ (vars + rate)
 
 /-- Admissibility is decided by natural-number comparisons. -/
 instance (vars rate m : ℕ) : Decidable (Admissible vars rate m) :=
@@ -62,7 +61,7 @@ theorem admissible_three (vars rate : ℕ) (hv : 2 ≤ vars) (hr : 0 < rate) : A
     have : 2 ≤ 2 ^ rate := by
       simpa only [Nat.pow_one] using Nat.pow_le_pow_right (by decide : 0 < 2) hr
     nlinarith
-  refine ⟨le_rfl, ?_, ?_, ?_⟩ <;> omega
+  refine ⟨le_rfl, ?_, ?_⟩ <;> omega
 
 set_option maxRecDepth 8192 in
 /-- Every tabulated multiplicity is admissible at its own level. -/
@@ -98,7 +97,6 @@ def productionChoices : JohnsonChoices := fun vars rate hv hr =>
   { m := productionMultiplicity vars rate
     positive_m := by have := admissible.1; omega
     bounded_m := admissible.2.1
-    positive := johnsonSlack_pos _ rate (by have := admissible.1; omega) admissible.2.2.1
-    gap := johnsonSlack_lt _ rate (by have := admissible.1; omega) admissible.2.2.2 }
+    gap := johnsonSlack_lt _ rate (by have := admissible.1; omega) admissible.2.2 }
 
 end LeanVmSecurity.Instance

@@ -7,8 +7,7 @@ module
 public import LeanVmSecurity.Instance.Levels
 
 /-! The encoded levels of every production schedule and their kernel-checked error levels: every
-algebraic WHIR row is at most `2^-132`, and the column-query rows are at most `2^-104`, `2^-107`,
-`2^-107` and `2^-109` at initial inverse-rate exponents one to four. -/
+algebraic WHIR row is at most `2^-128` and every column-query row at most `2^-111`. -/
 
 @[expose] public section
 
@@ -69,17 +68,17 @@ theorem productionSchedule_levels (vars rate : ℕ)
     rfl
 
 /-- The certified level of every algebraic error row. -/
-def algebraicLevel : ℕ := 132
+def algebraicLevel : ℕ := 128
 
-/-- The certified level of the column-query rows, by initial inverse-rate exponent from one. -/
-def queryLevel : Fin 4 → ℕ := ![104, 107, 107, 109]
+/-- The certified level of every column-query row. -/
+def queryLevel : ℕ := 111
 
 set_option maxRecDepth 16384 in
 /-- Every production configuration passes the level check with the initial claim-pool length, and
 its first level bounds the outer rows. -/
 theorem productionLevels_check : ∀ r : Fin 4, ∀ n : Fin 14,
-    levelsCheck algebraicLevel (queryLevel r) (productionLevels r n) 142 = true ∧
-      (productionLevels r n).head!.listCheck = true ∧
+    levelsCheck algebraicLevel queryLevel (productionLevels r n) 142 = true ∧
+      (productionLevels r n).head!.admissibleCheck = true ∧
       (productionLevels r n).head!.outerCheck algebraicLevel = true := by
   decide +kernel
 

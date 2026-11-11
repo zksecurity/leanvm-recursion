@@ -103,10 +103,19 @@ def JohnsonParameters : {n : ℕ} → Whir.Schedule LeanVmSecurity.Field.K n →
   | _, .last _ _ _ _ => ℕ
   | _, .more _ _ _ rest => ℕ × JohnsonParameters rest
 
-/-- The reduced-rate Johnson slack attached to one discrete level. -/
+/-- The reduced-rate Johnson slack `√ρ⁻ / m` attached to one discrete level. -/
 noncomputable def johnsonSlack (vars rate m : ℕ) : ℝ :=
-  Real.sqrt (((2 ^ vars - 1 : ℕ) : ℝ) / 2 ^ (vars + rate)) *
-    (1 + 1 / (m : ℝ)) - Real.sqrt ((2 ^ vars : ℝ) / 2 ^ (vars + rate))
+  Real.sqrt (((2 ^ vars - 1 : ℕ) : ℝ) / 2 ^ (vars + rate)) / m
+
+/-- The Johnson slack is positive at a positive multiplicity and positive message dimension. -/
+theorem johnsonSlack_pos {vars : ℕ} (rate : ℕ) {m : ℕ} (hv : 0 < vars) (hm : 0 < m) :
+    0 < johnsonSlack vars rate m := by
+  have hD : (0 : ℝ) < ((2 ^ vars - 1 : ℕ) : ℝ) := by
+    have : 1 < 2 ^ vars := Nat.one_lt_two_pow (Nat.ne_of_gt hv)
+    exact_mod_cast (by omega : 0 < 2 ^ vars - 1)
+  have hmR : (0 : ℝ) < m := by exact_mod_cast hm
+  unfold johnsonSlack
+  exact div_pos (Real.sqrt_pos.mpr (by positivity)) hmR
 
 /-- Analytical level security computed from the discrete Johnson integer. -/
 noncomputable def johnsonLevelSecurity (vars rate m : ℕ) : Whir.LevelSecurity :=

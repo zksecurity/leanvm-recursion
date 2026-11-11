@@ -31,7 +31,7 @@ theorem reducedRate_eq :
 theorem one_sub_radius :
     1 - Whir.radius enc (johnsonLevelSecurity n enc.rate m) =
       Real.sqrt (((2 ^ n - 1 : ℕ) : ℝ) / 2 ^ (n + enc.rate)) * (1 + 1 / (m : ℝ)) := by
-  simp only [Whir.radius, Whir.dimensionRate, johnsonLevelSecurity, johnsonSlack]
+  simp only [Whir.radius, Whir.reducedRate, johnsonLevelSecurity, johnsonSlack]
   ring
 
 /-- The square of the query base is a ratio of natural numbers. -/
@@ -43,35 +43,10 @@ theorem queryBase_sq (hm : 0 < m) :
   push_cast
   field_simp
 
-/-- Natural-number admissibility gives a positive Johnson slack. -/
-theorem johnsonSlack_pos (rate : ℕ) (hm : 0 < m)
-    (h : m ^ 2 * 2 ^ n < (m + 1) ^ 2 * (2 ^ n - 1)) : 0 < johnsonSlack n rate m := by
-  have hmR : (0 : ℝ) < m := by exact_mod_cast hm
-  have hN : (0 : ℝ) < 2 ^ (n + rate) := by positivity
-  have hρ : (0 : ℝ) ≤ ((2 ^ n - 1 : ℕ) : ℝ) / 2 ^ (n + rate) := by positivity
-  have hfac : (0 : ℝ) ≤ 1 + 1 / (m : ℝ) := by positivity
-  have hsq : Real.sqrt (((2 ^ n - 1 : ℕ) : ℝ) / 2 ^ (n + rate)) * (1 + 1 / (m : ℝ)) =
-      Real.sqrt (((2 ^ n - 1 : ℕ) : ℝ) / 2 ^ (n + rate) * (1 + 1 / (m : ℝ)) ^ 2) := by
-    rw [Real.sqrt_mul hρ, Real.sqrt_sq hfac]
-  unfold johnsonSlack
-  rw [hsq, sub_pos]
-  apply Real.sqrt_lt_sqrt (by positivity)
-  have hcast : ((m ^ 2 * 2 ^ n : ℕ) : ℝ) < (((m + 1) ^ 2 * (2 ^ n - 1) : ℕ) : ℝ) := by
-    exact_mod_cast h
-  have key : (2 : ℝ) ^ n * m ^ 2 < ((2 ^ n - 1 : ℕ) : ℝ) * (m + 1) ^ 2 := by
-    push_cast at hcast ⊢
-    linarith
-  rw [div_lt_iff₀ hN]
-  have : ((2 ^ n - 1 : ℕ) : ℝ) / 2 ^ (n + rate) * (1 + 1 / (m : ℝ)) ^ 2 * 2 ^ (n + rate) =
-      ((2 ^ n - 1 : ℕ) : ℝ) * (m + 1) ^ 2 / m ^ 2 := by
-    field_simp
-  rw [this, lt_div_iff₀ (by positivity)]
-  exact key
-
-/-- Natural-number admissibility keeps the Johnson slack below the dimension-rate radius. -/
+/-- Natural-number admissibility keeps the Johnson slack below the reduced-rate Johnson radius. -/
 theorem johnsonSlack_lt (rate : ℕ) (hm : 0 < m)
     (h : (m + 1) ^ 2 * (2 ^ n - 1) < m ^ 2 * 2 ^ (n + rate)) :
-    johnsonSlack n rate m < 1 - Real.sqrt ((2 ^ n : ℝ) / 2 ^ (n + rate)) := by
+    johnsonSlack n rate m < 1 - Real.sqrt (((2 ^ n - 1 : ℕ) : ℝ) / 2 ^ (n + rate)) := by
   have hmR : (0 : ℝ) < m := by exact_mod_cast hm
   have hN : (0 : ℝ) < 2 ^ (n + rate) := by positivity
   have hρ : (0 : ℝ) ≤ ((2 ^ n - 1 : ℕ) : ℝ) / 2 ^ (n + rate) := by positivity
@@ -89,8 +64,11 @@ theorem johnsonSlack_lt (rate : ℕ) (hm : 0 < m)
     rw [this, div_lt_one (by positivity)]
     push_cast at hcast
     linarith
-  unfold johnsonSlack
-  rw [hsq]
+  have expand : Real.sqrt (((2 ^ n - 1 : ℕ) : ℝ) / 2 ^ (n + rate)) * (1 + 1 / (m : ℝ)) =
+      Real.sqrt (((2 ^ n - 1 : ℕ) : ℝ) / 2 ^ (n + rate)) + johnsonSlack n rate m := by
+    unfold johnsonSlack
+    ring
+  rw [hsq] at expand
   linarith
 
 /-- The column-query error is at most `2^-κ` when the squared base, raised to `t`, is at most `4^-κ`. -/
@@ -116,70 +94,21 @@ theorem queryError_le (t κ : ℕ) (hm : 0 < m)
       rw [ENNReal.ofReal_inv_of_pos (by positivity), ENNReal.ofReal_pow (by norm_num),
         ENNReal.ofReal_ofNat]
 
-/-- A rational lower bound on `√((2^n - 1) 2^n)` bounds the real Johnson list size from above. -/
-theorem listBound_le (lo P : ℕ) (hm : 0 < m)
-    (hlo : lo ^ 2 ≤ (2 ^ n - 1) * 2 ^ n * 4 ^ P)
-    (hgap : 2 ^ n * m * 2 ^ P < lo * (m + 1)) :
-    0 ≤ Whir.listBound enc (johnsonLevelSecurity n enc.rate m) ∧
-      Whir.listBound enc (johnsonLevelSecurity n enc.rate m) ≤
-        ((m * 2 ^ P * 2 ^ (n + enc.rate) : ℕ) : ℝ) /
-          ((2 * (lo * (m + 1) - 2 ^ n * m * 2 ^ P) : ℕ) : ℝ) := by
-  set N : ℝ := 2 ^ (n + enc.rate) with hN
-  have hNpos : 0 < N := by positivity
+/-- At slack `√ρ / m` the real Johnson list bound is the rational `m 2^(n + rate) / (2 (2^n - 1))`. -/
+theorem listBound_eq (hn : 0 < n) (hm : 0 < m) :
+    Whir.listBound enc (johnsonLevelSecurity n enc.rate m) =
+      ((m * 2 ^ (n + enc.rate) : ℕ) : ℝ) / ((2 * (2 ^ n - 1) : ℕ) : ℝ) := by
+  have hD : (0 : ℝ) < ((2 ^ n - 1 : ℕ) : ℝ) := by
+    have : 1 < 2 ^ n := Nat.one_lt_two_pow (Nat.ne_of_gt hn)
+    exact_mod_cast (by omega : 0 < 2 ^ n - 1)
   have hmR : (0 : ℝ) < m := by exact_mod_cast hm
-  have h2P : (0 : ℝ) < 2 ^ P := by positivity
-  set ρ : ℝ := ((2 ^ n - 1 : ℕ) : ℝ) / N
-  set D : ℝ := (2 ^ n : ℝ) / N
-  have hρ : 0 ≤ ρ := by positivity
-  have hD : 0 < D := by positivity
-  -- `√ρ √D = √((2^n - 1) 2^n) / N`.
-  have prod : Real.sqrt ρ * Real.sqrt D = Real.sqrt (((2 ^ n - 1 : ℕ) : ℝ) * 2 ^ n) / N := by
-    rw [← Real.sqrt_mul hρ, show ρ * D = (((2 ^ n - 1 : ℕ) : ℝ) * 2 ^ n) / N ^ 2 by
-      simp only [ρ, D]; field_simp, Real.sqrt_div' _ (by positivity), Real.sqrt_sq hNpos.le]
-  have loR : (lo : ℝ) / 2 ^ P ≤ Real.sqrt (((2 ^ n - 1 : ℕ) : ℝ) * 2 ^ n) := by
-    apply Real.le_sqrt_of_sq_le
-    rw [div_pow, div_le_iff₀ (by positivity), ← pow_mul, mul_comm P 2, pow_mul,
-      show (2 : ℝ) ^ 2 = 4 by norm_num]
-    exact_mod_cast hlo
-  have gapR : (2 : ℝ) ^ n * m * 2 ^ P < lo * (m + 1) := by exact_mod_cast hgap
-  set σ : ℝ := ((lo : ℝ) * (m + 1) - 2 ^ n * m * 2 ^ P) / (m * 2 ^ P * N)
-  have σpos : 0 < σ := by
-    apply div_pos (by linarith) (by positivity)
-  have slackD : σ ≤ johnsonSlack n enc.rate m * Real.sqrt D := by
-    unfold johnsonSlack
-    change σ ≤ (Real.sqrt ρ * (1 + 1 / (m : ℝ)) - Real.sqrt D) * Real.sqrt D
-    have hDD : Real.sqrt D * Real.sqrt D = D := Real.mul_self_sqrt hD.le
-    have expand : (Real.sqrt ρ * (1 + 1 / (m : ℝ)) - Real.sqrt D) * Real.sqrt D =
-        Real.sqrt ρ * Real.sqrt D * (1 + 1 / (m : ℝ)) - D := by
-      linear_combination -hDD
-    rw [expand, prod]
-    have lower : (lo : ℝ) / 2 ^ P / N * (1 + 1 / (m : ℝ)) - D ≤
-        Real.sqrt (((2 ^ n - 1 : ℕ) : ℝ) * 2 ^ n) / N * (1 + 1 / (m : ℝ)) - D := by
-      have : (lo : ℝ) / 2 ^ P / N ≤ Real.sqrt (((2 ^ n - 1 : ℕ) : ℝ) * 2 ^ n) / N :=
-        div_le_div_of_nonneg_right loR hNpos.le
-      nlinarith [show (0 : ℝ) ≤ 1 + 1 / (m : ℝ) by positivity]
-    refine le_trans (le_of_eq ?_) lower
-    simp only [σ, D]
-    field_simp
-  have sD_pos : 0 < johnsonSlack n enc.rate m * Real.sqrt D := σpos.trans_le slackD
-  have listEq : Whir.listBound enc (johnsonLevelSecurity n enc.rate m) =
-      1 / (2 * (johnsonSlack n enc.rate m * Real.sqrt D)) := by
-    simp only [Whir.listBound, Whir.dimensionRate, johnsonLevelSecurity, D, N]
-    ring
-  rw [listEq]
-  refine ⟨by positivity, ?_⟩
-  have hsub : ((lo * (m + 1) - 2 ^ n * m * 2 ^ P : ℕ) : ℝ) = (lo : ℝ) * (m + 1) - 2 ^ n * m * 2 ^ P := by
-    rw [Nat.cast_sub hgap.le]
-    push_cast
-    ring
-  calc 1 / (2 * (johnsonSlack n enc.rate m * Real.sqrt D)) ≤ 1 / (2 * σ) := by
-        apply one_div_le_one_div_of_le (by positivity)
-        linarith
-    _ = _ := by
-        rw [Nat.cast_mul 2, hsub]
-        simp only [σ, N]
-        push_cast
-        field_simp
+  have hρ : (0 : ℝ) < ((2 ^ n - 1 : ℕ) : ℝ) / 2 ^ (n + enc.rate) := by positivity
+  set x := Real.sqrt (((2 ^ n - 1 : ℕ) : ℝ) / 2 ^ (n + enc.rate)) with hx
+  have hs : x * x = ((2 ^ n - 1 : ℕ) : ℝ) / 2 ^ (n + enc.rate) := Real.mul_self_sqrt hρ.le
+  simp only [Whir.listBound, Whir.reducedRate, johnsonLevelSecurity, johnsonSlack, ← hx]
+  rw [show 2 * (x / m) * x = 2 * (x * x) / m by ring, hs]
+  push_cast
+  field_simp
 
 /-- At a positive slack and `m ≥ 3`, the MCA parameter `θ` is the multiplicity itself, and a rational
 lower bound `X / Y ≤ √ρ` bounds Annex B's MCA numerator. -/
@@ -225,12 +154,9 @@ theorem mcaNumerator_le (X Y : ℕ) (hm : 3 ≤ m) (hX : 0 < X)
     have := one_sub_radius enc m
     rw [← hρeq] at this
     linarith
-  have ηEq : 1 - Real.sqrt ρ - Whir.radius enc (johnsonLevelSecurity n enc.rate m) =
-      Real.sqrt ρ / m := by
-    rw [radiusEq]; field_simp; ring
-  have θEq : (max (⌈Real.sqrt ρ / (1 - Real.sqrt ρ -
-      Whir.radius enc (johnsonLevelSecurity n enc.rate m))⌉₊ : ℝ) 3) = m := by
-    rw [ηEq, div_div_cancel₀ sρpos.ne', Nat.ceil_natCast, max_eq_left hmR]
+  have θEq : (max (⌈Real.sqrt ρ / (johnsonLevelSecurity n enc.rate m).slack⌉₊ : ℝ) 3) = m := by
+    change (max (⌈Real.sqrt ρ / (Real.sqrt ρ / m)⌉₊ : ℝ) 3) = m
+    rw [div_div_cancel₀ sρpos.ne', Nat.ceil_natCast, max_eq_left hmR]
   have radius_le : Whir.radius enc (johnsonLevelSecurity n enc.rate m) ≤ 1 := by
     rw [radiusEq]
     have : 0 ≤ Real.sqrt ρ * (1 + 1 / (m : ℝ)) := by positivity
@@ -292,47 +218,52 @@ theorem div_card_le {x : ℝ} {A B κ : ℕ} (hB : 0 < B) (hx : x ≤ (A : ℝ) 
 
 section Errors
 
-variable {n : ℕ} (enc : Whir.Encoding K n) (m lo P : ℕ)
+variable {n : ℕ} (enc : Whir.Encoding K n) (m : ℕ)
 
-/-- Numerator of the rational list-size bound of `listBound_le`. -/
-def listNumerator (n rate m P : ℕ) : ℕ := m * 2 ^ P * 2 ^ (n + rate)
+/-- Numerator of the rational list size of `listBound_eq`. -/
+def listNumerator (n rate m : ℕ) : ℕ := m * 2 ^ (n + rate)
 
-/-- Denominator of the rational list-size bound of `listBound_le`. -/
-def listDenominator (n m lo P : ℕ) : ℕ := 2 * (lo * (m + 1) - 2 ^ n * m * 2 ^ P)
+/-- Denominator of the rational list size of `listBound_eq`. -/
+def listDenominator (n : ℕ) : ℕ := 2 * (2 ^ n - 1)
 
-/-- The rational list-size bound has a positive denominator. -/
-theorem listDenominator_pos {n m lo P : ℕ} (hgap : 2 ^ n * m * 2 ^ P < lo * (m + 1)) :
-    0 < listDenominator n m lo P := by
+/-- The rational list size has a positive denominator. -/
+theorem listDenominator_pos {n : ℕ} (hn : 0 < n) : 0 < listDenominator n := by
+  have : 1 < 2 ^ n := Nat.one_lt_two_pow (Nat.ne_of_gt hn)
   unfold listDenominator
   omega
 
+/-- The list bound is nonnegative and at most its rational value. -/
+theorem listBound_le (hn : 0 < n) (hm : 0 < m) :
+    0 ≤ Whir.listBound enc (johnsonLevelSecurity n enc.rate m) ∧
+      Whir.listBound enc (johnsonLevelSecurity n enc.rate m) ≤
+        ((listNumerator n enc.rate m : ℕ) : ℝ) / ((listDenominator n : ℕ) : ℝ) := by
+  rw [listBound_eq enc m hn hm]
+  exact ⟨by positivity, le_rfl⟩
+
 /-- The batching error is at most `2^-κ` under the rational list bound. -/
-theorem batchError_le (claims κ : ℕ) (hm : 0 < m)
-    (hlo : lo ^ 2 ≤ (2 ^ n - 1) * 2 ^ n * 4 ^ P) (hgap : 2 ^ n * m * 2 ^ P < lo * (m + 1))
-    (check : (claims - 1) * listNumerator n enc.rate m P * 2 ^ κ ≤
-      listDenominator n m lo P * 2 ^ 192) :
+theorem batchError_le (claims κ : ℕ) (hm : 0 < m) (hn : 0 < n)
+    (check : (claims - 1) * listNumerator n enc.rate m * 2 ^ κ ≤
+      listDenominator n * 2 ^ 192) :
     Whir.batchError (E := E) enc (johnsonLevelSecurity n enc.rate m) claims ≤ ((2 : ℝ≥0∞) ^ κ)⁻¹ := by
-  obtain ⟨nonneg, bound⟩ := listBound_le enc m lo P hm hlo hgap
+  obtain ⟨nonneg, bound⟩ := listBound_le enc m hn hm
   apply ofReal_le_inv_two_pow
-  apply div_card_le (listDenominator_pos hgap) _ check
-  push_cast [listNumerator, listDenominator] at bound ⊢
-  rw [mul_div_assoc]
+  apply div_card_le (listDenominator_pos hn) _ check
+  rw [Nat.cast_mul, mul_div_assoc]
   exact mul_le_mul_of_nonneg_left bound (by positivity)
 
 /-- The fold error is at most `2^-κ` under the rational list and MCA bounds. -/
-theorem foldError_le (X Y κ : ℕ) (hm : 3 ≤ m)
-    (hlo : lo ^ 2 ≤ (2 ^ n - 1) * 2 ^ n * 4 ^ P) (hgap : 2 ^ n * m * 2 ^ P < lo * (m + 1))
+theorem foldError_le (X Y κ : ℕ) (hm : 3 ≤ m) (hn : 0 < n)
     (hX : 0 < X) (hxy : X ^ 2 * 2 ^ (n + enc.rate) ≤ (2 ^ n - 1) * Y ^ 2)
-    (check : (2 * listNumerator n enc.rate m P * (48 * X ^ 3) * (2 * X) +
+    (check : (2 * listNumerator n enc.rate m * (48 * X ^ 3) * (2 * X) +
         ((2 * m + 1) ^ 5 + 24 * (2 * m + 1)) * Y ^ 3 * 2 ^ (n + enc.rate) *
-          listDenominator n m lo P * (2 * X) +
-        (2 * m + 1) * Y * listDenominator n m lo P * (48 * X ^ 3)) * 2 ^ κ ≤
-      listDenominator n m lo P * (48 * X ^ 3) * (2 * X) * 2 ^ 192) :
+          listDenominator n * (2 * X) +
+        (2 * m + 1) * Y * listDenominator n * (48 * X ^ 3)) * 2 ^ κ ≤
+      listDenominator n * (48 * X ^ 3) * (2 * X) * 2 ^ 192) :
     Whir.foldError (E := E) enc (johnsonLevelSecurity n enc.rate m) ≤ ((2 : ℝ≥0∞) ^ κ)⁻¹ := by
-  obtain ⟨nonneg, bound⟩ := listBound_le enc m lo P (by omega) hlo hgap
+  obtain ⟨nonneg, bound⟩ := listBound_le enc m hn (by omega)
   have mca := mcaNumerator_le enc m X Y hm hX hxy
-  have hB := listDenominator_pos hgap
-  have hBR : (0 : ℝ) < listDenominator n m lo P := by exact_mod_cast hB
+  have hB := listDenominator_pos hn
+  have hBR : (0 : ℝ) < listDenominator n := by exact_mod_cast hB
   have hXR : (0 : ℝ) < X := by exact_mod_cast hX
   set mcaHi : ℝ := (((((2 * m + 1) ^ 5 + 24 * (2 * m + 1)) * Y ^ 3 * 2 ^ (n + enc.rate) : ℕ) : ℝ) /
       ((48 * X ^ 3 : ℕ) : ℝ) + (((2 * m + 1) * Y : ℕ) : ℝ) / ((2 * X : ℕ) : ℝ))
@@ -342,11 +273,8 @@ theorem foldError_le (X Y κ : ℕ) (hm : 3 ≤ m)
     rw [← add_div]
     apply div_card_le (by positivity) _ check
     have combined : 2 * Whir.listBound enc (johnsonLevelSecurity n enc.rate m) + mcaHi ≤
-        2 * ((listNumerator n enc.rate m P : ℕ) : ℝ) / (listDenominator n m lo P : ℕ) + mcaHi := by
-      have : (listNumerator n enc.rate m P : ℝ) / (listDenominator n m lo P : ℝ) =
-          ((m * 2 ^ P * 2 ^ (n + enc.rate) : ℕ) : ℝ) /
-            ((2 * (lo * (m + 1) - 2 ^ n * m * 2 ^ P) : ℕ) : ℝ) := rfl
-      rw [mul_div_assoc, this]
+        2 * ((listNumerator n enc.rate m : ℕ) : ℝ) / (listDenominator n : ℕ) + mcaHi := by
+      rw [mul_div_assoc]
       linarith
     refine combined.trans (le_of_eq ?_)
     simp only [mcaHi]
@@ -365,26 +293,25 @@ theorem foldError_le (X Y κ : ℕ) (hm : 3 ≤ m)
     _ ≤ _ := ofReal_le_inv_two_pow total
 
 /-- The out-of-domain error at an entering level is at most `2^-κ` under the rational list bound. -/
-theorem oodError_le (nvars κ : ℕ) (hm : 0 < m)
-    (hlo : lo ^ 2 ≤ (2 ^ n - 1) * 2 ^ n * 4 ^ P) (hgap : 2 ^ n * m * 2 ^ P < lo * (m + 1))
-    (check : listNumerator n enc.rate m P ^ 2 * nvars * 2 ^ κ ≤
-      2 * listDenominator n m lo P ^ 2 * 2 ^ 192) :
+theorem oodError_le (nvars κ : ℕ) (hm : 0 < m) (hn : 0 < n)
+    (check : listNumerator n enc.rate m ^ 2 * nvars * 2 ^ κ ≤
+      2 * listDenominator n ^ 2 * 2 ^ 192) :
     Whir.oodError (E := E) enc (johnsonLevelSecurity n enc.rate m) nvars ≤ ((2 : ℝ≥0∞) ^ κ)⁻¹ := by
-  obtain ⟨nonneg, bound⟩ := listBound_le enc m lo P hm hlo hgap
-  have hB := listDenominator_pos hgap
-  have hBR : (0 : ℝ) < listDenominator n m lo P := by exact_mod_cast hB
+  obtain ⟨nonneg, bound⟩ := listBound_le enc m hn hm
+  have hB := listDenominator_pos hn
+  have hBR : (0 : ℝ) < listDenominator n := by exact_mod_cast hB
   apply ofReal_le_inv_two_pow
   apply div_card_le (by positivity) _ check
   set L := Whir.listBound enc (johnsonLevelSecurity n enc.rate m)
-  have bound' : L ≤ (listNumerator n enc.rate m P : ℝ) / listDenominator n m lo P := by
-    simpa only [listNumerator, listDenominator] using bound
-  have sq : L * L ≤ ((listNumerator n enc.rate m P : ℝ) / listDenominator n m lo P) ^ 2 := by
+  have bound' : L ≤ (listNumerator n enc.rate m : ℝ) / listDenominator n := by
+    exact bound
+  have sq : L * L ≤ ((listNumerator n enc.rate m : ℝ) / listDenominator n) ^ 2 := by
     rw [sq]; exact mul_le_mul bound' bound' nonneg (le_trans nonneg bound')
   calc L * (L - 1) / 2 * nvars ≤ L * L / 2 * nvars := by
         apply mul_le_mul_of_nonneg_right _ (by positivity)
         apply div_le_div_of_nonneg_right _ (by norm_num)
         nlinarith
-    _ ≤ ((listNumerator n enc.rate m P : ℝ) / listDenominator n m lo P) ^ 2 / 2 * nvars := by
+    _ ≤ ((listNumerator n enc.rate m : ℝ) / listDenominator n) ^ 2 / 2 * nvars := by
         apply mul_le_mul_of_nonneg_right _ (by positivity)
         exact div_le_div_of_nonneg_right sq (by norm_num)
     _ = _ := by
@@ -400,12 +327,11 @@ theorem overE_le (d κ : ℕ) (check : d * 2 ^ κ ≤ 2 ^ 192) : overE d ≤ ((2
   exact_mod_cast check
 
 /-- An outer charge `L₀ d / |E|` at the initial list bound is at most `2^-κ`. -/
-theorem outerError_le (d κ : ℕ) (hm : 0 < m)
-    (hlo : lo ^ 2 ≤ (2 ^ n - 1) * 2 ^ n * 4 ^ P) (hgap : 2 ^ n * m * 2 ^ P < lo * (m + 1))
-    (check : d * listNumerator n enc.rate m P * 2 ^ κ ≤ listDenominator n m lo P * 2 ^ 192) :
+theorem outerError_le (d κ : ℕ) (hm : 0 < m) (hn : 0 < n)
+    (check : d * listNumerator n enc.rate m * 2 ^ κ ≤ listDenominator n * 2 ^ 192) :
     ENNReal.ofReal (Whir.listBound enc (johnsonLevelSecurity n enc.rate m)) * overE d ≤
       ((2 : ℝ≥0∞) ^ κ)⁻¹ := by
-  obtain ⟨nonneg, bound⟩ := listBound_le enc m lo P hm hlo hgap
+  obtain ⟨nonneg, bound⟩ := listBound_le enc m hn hm
   have hE : (0 : ℝ) < Fintype.card E := by exact_mod_cast Fintype.card_pos
   have eq : ENNReal.ofReal (Whir.listBound enc (johnsonLevelSecurity n enc.rate m)) * overE d =
       ENNReal.ofReal (d * Whir.listBound enc (johnsonLevelSecurity n enc.rate m) / Fintype.card E) := by
@@ -414,9 +340,8 @@ theorem outerError_le (d κ : ℕ) (hm : 0 < m)
       ENNReal.ofReal_div_of_pos hE, ENNReal.ofReal_natCast, ENNReal.ofReal_natCast]
   rw [eq]
   apply ofReal_le_inv_two_pow
-  apply div_card_le (A := d * listNumerator n enc.rate m P) (listDenominator_pos hgap) _ check
-  push_cast [listNumerator, listDenominator] at bound ⊢
-  rw [mul_div_assoc]
+  apply div_card_le (A := d * listNumerator n enc.rate m) (listDenominator_pos hn) _ check
+  rw [Nat.cast_mul, mul_div_assoc]
   exact mul_le_mul_of_nonneg_left bound (by positivity)
 
 end Errors

@@ -41,7 +41,7 @@ def scheduleLevels : {vars : ℕ} → (schedule : Whir.Schedule K vars) →
   | _, @Whir.Schedule.more _ tail lanes encoding queries rest, ms =>
       ⟨lanes, tail, encoding.rate, queries, ms.1⟩ :: scheduleLevels rest ms.2
 
-/-- Binary precision of the square-root lower bounds. -/
+/-- Binary precision of the square-root lower bounds behind `√ρ`. -/
 def precision : ℕ := 20
 
 /-- Lower bounds `⌊√((2^n - 1) 2^n) 2^20⌋` for `n = 2, …, 22`. -/
@@ -61,11 +61,11 @@ namespace Level
 /-- Scaled lower bound on `√((2^tail - 1) 2^tail)`. -/
 def lo (level : Level) : ℕ := sqrtLower level.tail
 
-/-- Numerator of the level's rational list-size bound. -/
-def listNum (level : Level) : ℕ := listNumerator level.tail level.rate level.m precision
+/-- Numerator of the level's rational list size. -/
+def listNum (level : Level) : ℕ := listNumerator level.tail level.rate level.m
 
-/-- Denominator of the level's rational list-size bound. -/
-def listDen (level : Level) : ℕ := listDenominator level.tail level.m level.lo precision
+/-- Denominator of the level's rational list size. -/
+def listDen (level : Level) : ℕ := listDenominator level.tail
 
 /-- Numerator of the rational lower bound `X / Y ≤ √ρ`. -/
 def rootNum (level : Level) : ℕ := level.lo * (rootUpper level.rate).2
@@ -73,11 +73,9 @@ def rootNum (level : Level) : ℕ := level.lo * (rootUpper level.rate).2
 /-- Denominator of the rational lower bound `X / Y ≤ √ρ`. -/
 def rootDen (level : Level) : ℕ := 2 ^ precision * 2 ^ level.tail * (rootUpper level.rate).1
 
-/-- The multiplicity is admissible and the list-size bound is valid. -/
-def listCheck (level : Level) : Bool :=
-  decide (Admissible level.tail level.rate level.m) &&
-    decide (level.lo ^ 2 ≤ (2 ^ level.tail - 1) * 2 ^ level.tail * 4 ^ precision) &&
-    decide (2 ^ level.tail * level.m * 2 ^ precision < level.lo * (level.m + 1))
+/-- The level has message variables and an admissible multiplicity. -/
+def admissibleCheck (level : Level) : Bool :=
+  decide (0 < level.tail) && decide (Admissible level.tail level.rate level.m)
 
 /-- The batching row with `claims` claims is at most `2^-κ`. -/
 def batchCheck (κ claims : ℕ) (level : Level) : Bool :=
@@ -116,10 +114,10 @@ end Level
 `2^-κ`, column queries at most `2^-κq`. -/
 def levelsCheck (κ κq : ℕ) : List Level → ℕ → Bool
   | [], _ => true
-  | [level], claims => level.listCheck && level.batchCheck κ claims && level.foldCheck κ &&
+  | [level], claims => level.admissibleCheck && level.batchCheck κ claims && level.foldCheck κ &&
       level.queryCheck κq && level.closeCheck κ
-  | level :: next :: rest, claims => level.listCheck && level.batchCheck κ claims &&
-      level.foldCheck κ && level.queryCheck κq && next.listCheck && next.oodCheck κ &&
+  | level :: next :: rest, claims => level.admissibleCheck && level.batchCheck κ claims &&
+      level.foldCheck κ && level.queryCheck κq && next.admissibleCheck && next.oodCheck κ &&
       levelsCheck κ κq (next :: rest) (level.queries + 2)
 
 /-- The certified bound of a row: `2^-κq` for column queries and `2^-κ` otherwise. -/
@@ -131,61 +129,60 @@ section Generic
 
 variable {tail : ℕ} (encoding : Whir.Encoding K tail)
 
-/-- A level's list check yields the hypotheses of the rational list-size bound. -/
-theorem Level.listCheck_spec {lanes queries m : ℕ}
-    (check : (Level.mk lanes tail encoding.rate queries m).listCheck = true) :
-    3 ≤ m ∧ sqrtLower tail ^ 2 ≤ (2 ^ tail - 1) * 2 ^ tail * 4 ^ precision ∧
-      2 ^ tail * m * 2 ^ precision < sqrtLower tail * (m + 1) := by
-  simp only [Level.listCheck, Level.lo, Bool.and_eq_true] at check
-  exact ⟨(of_decide_eq_true check.1.1).1, of_decide_eq_true check.1.2, of_decide_eq_true check.2⟩
+/-- A level's admissibility check yields the hypotheses of the rational error bounds. -/
+theorem Level.admissibleCheck_spec {lanes queries m : ℕ}
+    (check : (Level.mk lanes tail encoding.rate queries m).admissibleCheck = true) :
+    0 < tail ∧ 3 ≤ m := by
+  simp only [Level.admissibleCheck, Bool.and_eq_true] at check
+  exact ⟨of_decide_eq_true check.1, (of_decide_eq_true check.2).1⟩
 
 /-- Fold rows at a checked level are at most `2^-κ`. -/
 theorem foldError_le_of_check {lanes queries m κ : ℕ}
-    (list : (Level.mk lanes tail encoding.rate queries m).listCheck = true)
+    (list : (Level.mk lanes tail encoding.rate queries m).admissibleCheck = true)
     (check : (Level.mk lanes tail encoding.rate queries m).foldCheck κ = true) :
     Whir.foldError (E := E) encoding (johnsonLevelSecurity tail encoding.rate m) ≤ ((2 : ℝ≥0∞) ^ κ)⁻¹ := by
-  obtain ⟨hm, hlo, hgap⟩ := Level.listCheck_spec encoding list
+  obtain ⟨hn, hm⟩ := Level.admissibleCheck_spec encoding list
   simp only [Level.foldCheck, Bool.and_eq_true, decide_eq_true_eq] at check
-  exact foldError_le encoding m _ precision _ _ κ hm hlo hgap check.1.1 check.1.2 check.2
+  exact foldError_le encoding m _ _ κ hm hn check.1.1 check.1.2 check.2
 
 /-- The batching row at a checked level is at most `2^-κ`. -/
 theorem batchError_le_of_check {lanes queries m κ claims : ℕ}
-    (list : (Level.mk lanes tail encoding.rate queries m).listCheck = true)
+    (list : (Level.mk lanes tail encoding.rate queries m).admissibleCheck = true)
     (check : (Level.mk lanes tail encoding.rate queries m).batchCheck κ claims = true) :
     Whir.batchError (E := E) encoding (johnsonLevelSecurity tail encoding.rate m) claims ≤
       ((2 : ℝ≥0∞) ^ κ)⁻¹ := by
-  obtain ⟨hm, hlo, hgap⟩ := Level.listCheck_spec encoding list
+  obtain ⟨hn, hm⟩ := Level.admissibleCheck_spec encoding list
   simp only [Level.batchCheck, decide_eq_true_eq] at check
-  exact batchError_le encoding m _ precision claims κ (by omega) hlo hgap check
+  exact batchError_le encoding m claims κ (by omega) hn check
 
 /-- The OOD row entering a checked level is at most `2^-κ`. -/
 theorem oodError_le_of_check {lanes queries m κ : ℕ}
-    (list : (Level.mk lanes tail encoding.rate queries m).listCheck = true)
+    (list : (Level.mk lanes tail encoding.rate queries m).admissibleCheck = true)
     (check : (Level.mk lanes tail encoding.rate queries m).oodCheck κ = true) :
     Whir.oodError (E := E) encoding (johnsonLevelSecurity tail encoding.rate m) (lanes + tail) ≤
       ((2 : ℝ≥0∞) ^ κ)⁻¹ := by
-  obtain ⟨hm, hlo, hgap⟩ := Level.listCheck_spec encoding list
+  obtain ⟨hn, hm⟩ := Level.admissibleCheck_spec encoding list
   simp only [Level.oodCheck, decide_eq_true_eq] at check
-  exact oodError_le encoding m _ precision (lanes + tail) κ (by omega) hlo hgap check
+  exact oodError_le encoding m (lanes + tail) κ (by omega) hn check
 
 /-- The column-query row at a checked level is at most `2^-κ`. -/
 theorem queryError_le_of_check {lanes queries m κ : ℕ}
-    (list : (Level.mk lanes tail encoding.rate queries m).listCheck = true)
+    (list : (Level.mk lanes tail encoding.rate queries m).admissibleCheck = true)
     (check : (Level.mk lanes tail encoding.rate queries m).queryCheck κ = true) :
     Whir.queryError encoding (johnsonLevelSecurity tail encoding.rate m) queries ≤ ((2 : ℝ≥0∞) ^ κ)⁻¹ := by
-  obtain ⟨hm, -, -⟩ := Level.listCheck_spec encoding list
+  obtain ⟨-, hm⟩ := Level.admissibleCheck_spec encoding list
   simp only [Level.queryCheck, decide_eq_true_eq] at check
   exact queryError_le encoding m queries κ (by omega) check
 
 /-- An outer row with numerator at most `2^42` at a checked initial level is at most `2^-κ`. -/
 theorem outerError_le_of_check {lanes queries m κ d : ℕ} (hd : d ≤ 2 ^ 42)
-    (list : (Level.mk lanes tail encoding.rate queries m).listCheck = true)
+    (list : (Level.mk lanes tail encoding.rate queries m).admissibleCheck = true)
     (check : (Level.mk lanes tail encoding.rate queries m).outerCheck κ = true) :
     Compose.outerError (Whir.listBound encoding (johnsonLevelSecurity tail encoding.rate m)) d ≤
       ((2 : ℝ≥0∞) ^ κ)⁻¹ := by
-  obtain ⟨hm, hlo, hgap⟩ := Level.listCheck_spec encoding list
+  obtain ⟨hn, hm⟩ := Level.admissibleCheck_spec encoding list
   simp only [Level.outerCheck, decide_eq_true_eq] at check
-  exact outerError_le encoding m _ precision d κ (by omega) hlo hgap
+  exact outerError_le encoding m d κ (by omega) hn
     ((Nat.mul_le_mul_right _ (Nat.mul_le_mul_right _ hd)).trans check)
 
 end Generic
@@ -200,7 +197,7 @@ theorem close_le_of_check {level : Level} {κ : ℕ} (check : level.closeCheck �
 theorem enteringOodError_le {vars : ℕ} (schedule : Whir.Schedule K vars)
     (johnson : Pcs.JohnsonParameters schedule) (next : Level) (rest : List Level) (κ : ℕ)
     (levels : scheduleLevels schedule johnson = next :: rest)
-    (list : next.listCheck = true) (check : next.oodCheck κ = true) :
+    (list : next.admissibleCheck = true) (check : next.oodCheck κ = true) :
     Whir.enteringOodError (E := E) schedule (Pcs.johnsonSecurity schedule johnson) ≤
       ((2 : ℝ≥0∞) ^ κ)⁻¹ := by
   cases schedule with
@@ -273,7 +270,7 @@ theorem initialListBound_eq {vars : ℕ} (schedule : Whir.Schedule K vars)
 /-- Every outer row at a checked initial level is at most `2^-κ` when its numerator is at most `2^42`. -/
 theorem initialOuterError_le {vars : ℕ} (schedule : Whir.Schedule K vars)
     (johnson : Pcs.JohnsonParameters schedule) (κ d : ℕ) (hd : d ≤ 2 ^ 42)
-    (list : ((scheduleLevels schedule johnson).head!).listCheck = true)
+    (list : ((scheduleLevels schedule johnson).head!).admissibleCheck = true)
     (check : ((scheduleLevels schedule johnson).head!).outerCheck κ = true) :
     Compose.outerError (Compose.initialListBound schedule (Pcs.johnsonSecurity schedule johnson)) d ≤
       ((2 : ℝ≥0∞) ^ κ)⁻¹ := by
