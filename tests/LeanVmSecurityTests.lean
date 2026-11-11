@@ -271,3 +271,4 @@ import LeanVmSecurityTests.GuestGlobalInitialization
 import LeanVmSecurityTests.GuestDemand
 
 import LeanVmSecurityTests.GuestProgramValidation
+import LeanVmSecurityTests.GuestMatchDispatch
