@@ -116,4 +116,33 @@ theorem pop_of_first_event (events : Array Event) (name : String) (before after 
   · exact size
   · exact accessed
 
+/-- A successful advice read changes only its own channel queue. -/
+theorem pop_preserves_other (name other : String) (width : Nat) (before after : Channels)
+    (cells : Array LeanVmSecurity.Field.E) (different : name ≠ other)
+    (checked : pop name width before = .ok (cells, after)) : after[other]? = before[other]? := by
+  cases queue : (before[name]?).getD [] with
+  | nil =>
+      simp only [pop, popRegion, popSpan, get, getThe, MonadStateOf.get, StateT.get,
+        bind, StateT.bind, Except.bind, pure, Except.pure, queue] at checked
+      cases checked
+  | cons first rest =>
+      have firstRead := popSpan_of_queue before name first rest queue
+      by_cases size : first.size = width
+      · have region := popRegion_of_queue before name first rest width queue size
+        simp only [pop, bind, StateT.bind, region, liftM, monadLift, MonadLift.monadLift,
+          StateT.lift, Except.bind, pure, Except.pure] at checked
+        cases accessed : first.cells 0 width with
+        | error message => rw [accessed] at checked; cases checked
+        | ok values =>
+            rw [accessed] at checked
+            have same := congrArg Prod.snd (Except.ok.inj checked)
+            change before.insert name rest = after at same
+            rw [← same, Std.HashMap.getElem?_insert,
+              show (name == other) = false from beq_eq_false_iff_ne.mpr different]
+            rfl
+      · simp only [pop, popRegion, bind, StateT.bind, firstRead, Except.bind,
+          show (first.size == width) = false from beq_eq_false_iff_ne.mpr size,
+          Bool.false_eq_true, ↓reduceIte] at checked
+        cases checked
+
 end LeanVmSecurity.Recursion.GuestReader

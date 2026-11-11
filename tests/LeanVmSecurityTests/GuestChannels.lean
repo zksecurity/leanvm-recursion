@@ -41,7 +41,8 @@ end LeanVmSecurityTests.GuestChannels
 
 open Lean Elab Command in
 run_cmd do
-  for name in [``LeanVmSecurity.Recursion.GuestReader.instructionEvents_meta,
+  for name in [``LeanVmSecurity.Recursion.GuestReader.pop_preserves_other,
+      ``LeanVmSecurity.Recursion.GuestReader.instructionEvents_meta,
       ``LeanVmSecurity.Recursion.GuestReader.instructionEvents_seed,
       ``LeanVmSecurity.Recursion.GuestReader.eventList_append,
       ``LeanVmSecurity.Recursion.GuestReader.eventList_at,
