@@ -230,3 +230,13 @@ public import LeanVmSecurityTests.OracleAuthentication
 import LeanVmSecurityTests.GuestCoverage
 import LeanVmSecurityTests.GuestLayout
 import LeanVmSecurityTests.GuestBoundary
+
+import LeanVmSecurityTests.GuestChannels
+
+import LeanVmSecurityTests.GuestMetaPrefix
+
+import LeanVmSecurityTests.GuestMetaAdvice
+
+import LeanVmSecurityTests.GuestSeedAdvice
+
+import LeanVmSecurityTests.GuestStatementHelper
