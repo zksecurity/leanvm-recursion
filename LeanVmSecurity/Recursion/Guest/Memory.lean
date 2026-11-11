@@ -173,8 +173,17 @@ def events (prog : Program) (memoryLog fuel : Nat) (input : PublicInput)
     else throw "memory exceeds machine indices"
   else throw "memory image width"
 
-/-- Materialize only committed memory limbs from the interpreted extracted stack. -/
+/-- Serialize exactly one logical memory image, including all three limbs of every cell. -/
+def imageBytes {κ : Nat} (image : MemImage κ) : ByteArray :=
+  Commit.leafBytes (Commit.extensionLeaf (List.ofFn image))
+
+/-- Normalize supplied memory rows by the same capped image and zero restoration as arithmetization. -/
+def memoryBytes (rows : Array (Vector K 3)) : ByteArray :=
+  imageBytes (κ := min (Nat.log 2 rows.size) maxLogMem)
+    (fun i => ((rows[i.val]?).map fun row => E.ofLimbs row[0] row[1] row[2]).getD 0)
+
+/-- Materialize the logical committed image fixed by assignment representation. -/
 def stackImage {prog : Program} (stack : LeanVmSecurity.Protocol.Stack prog) : ByteArray :=
-  Commit.leafBytes ((Arithmetization.memRows stack.execution.data).toList.flatMap fun row => row.toList)
+  memoryBytes (Arithmetization.memRows stack.execution.data)
 
 end LeanVmSecurity.Recursion.GuestReader

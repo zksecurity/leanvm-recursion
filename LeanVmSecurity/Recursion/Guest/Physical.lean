@@ -25,7 +25,7 @@ theorem interpreted_occurrence_count (prog : Program) (layout : Layout)
 def decodePhysical (setup : Setup) (layout : Layout)
     (q : Whir.Table K (Instance.stackVars setup.program layout)) : Except String (Decoded setup) :=
   let memory := Instance.memoryRowsShared setup.program layout q
-  let image := Commit.leafBytes (memory.toList.flatMap fun row => row.toList)
+  let image := memoryBytes memory
   let fuel := (opcodes.map fun op => layout.executed (Instance.opcodeTable op)).sum + 1
   decodeImage setup (min layout.memoryLog maxLogMem) fuel (imageInput image) image
 /-- Physical decoding preserves every reader check, error and decoded record. -/
