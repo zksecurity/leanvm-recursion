@@ -284,3 +284,7 @@ import LeanVmSecurityTests.GuestLogCeil
 import LeanVmSecurityTests.GuestDigitShares
 
 import LeanVmSecurityTests.GuestOpeningBounds
+
+import LeanVmSecurityTests.GuestRankTableFacts
+
+import LeanVmSecurityTests.GuestOpeningFacts
