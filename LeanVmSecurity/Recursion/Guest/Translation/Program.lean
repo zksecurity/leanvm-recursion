@@ -102,6 +102,45 @@ def metaRaw : Array RawInstruction := #[
   .mul 39 40 10,
   .deref 40 0 42 .cell]
 
+/-- Exact nonjump windows containing each possible first child coverage mark, in both encoding arms. -/
+def childMarkWindows : List (Nat × Array RawInstruction) := [
+  (294676, #[.deref 568 0 570 .cell, .mul 568 569 8, .deref 569 0 571 .cell, .mul 6 568 572, .deref 572 0 567 .cell]),
+  (297139, #[.deref 89 0 91 .cell, .mul 89 90 8, .deref 90 0 92 .cell, .mul 6 89 93, .deref 93 0 88 .cell]),
+  (297509, #[.deref 90 0 92 .cell, .mul 90 91 6, .deref 91 0 93 .cell, .mul 4 90 94, .deref 94 0 5 .cell]),
+  (297553, #[.deref 90 0 92 .cell, .mul 90 91 6, .deref 91 0 93 .cell, .mul 4 90 94, .deref 94 0 5 .cell]),
+  (297607, #[.deref 90 0 92 .cell, .mul 90 91 6, .deref 91 0 93 .cell, .mul 4 90 94, .deref 94 0 5 .cell]),
+  (297688, #[.deref 90 0 92 .cell, .mul 90 91 6, .deref 91 0 93 .cell, .mul 4 90 94, .deref 94 0 5 .cell]),
+  (297778, #[.deref 90 0 92 .cell, .mul 90 91 6, .deref 91 0 93 .cell, .mul 4 90 94, .deref 94 0 5 .cell]),
+  (297891, #[.deref 90 0 92 .cell, .mul 90 91 6, .deref 91 0 93 .cell, .mul 4 90 94, .deref 94 0 5 .cell]),
+  (298021, #[.deref 90 0 92 .cell, .mul 90 91 6, .deref 91 0 93 .cell, .mul 4 90 94, .deref 94 0 5 .cell]),
+  (298170, #[.deref 90 0 92 .cell, .mul 90 91 6, .deref 91 0 93 .cell, .mul 4 90 94, .deref 94 0 5 .cell]),
+  (298336, #[.deref 90 0 92 .cell, .mul 90 91 6, .deref 91 0 93 .cell, .mul 4 90 94, .deref 94 0 5 .cell]),
+  (298520, #[.deref 90 0 92 .cell, .mul 90 91 6, .deref 91 0 93 .cell, .mul 4 90 94, .deref 94 0 5 .cell]),
+  (298722, #[.deref 90 0 92 .cell, .mul 90 91 6, .deref 91 0 93 .cell, .mul 4 90 94, .deref 94 0 5 .cell]),
+  (298942, #[.deref 90 0 92 .cell, .mul 90 91 6, .deref 91 0 93 .cell, .mul 4 90 94, .deref 94 0 5 .cell]),
+  (299180, #[.deref 90 0 92 .cell, .mul 90 91 6, .deref 91 0 93 .cell, .mul 4 90 94, .deref 94 0 5 .cell]),
+  (299435, #[.deref 90 0 92 .cell, .mul 90 91 6, .deref 91 0 93 .cell, .mul 4 90 94, .deref 94 0 5 .cell]),
+  (299709, #[.deref 90 0 92 .cell, .mul 90 91 6, .deref 91 0 93 .cell, .mul 4 90 94, .deref 94 0 5 .cell]),
+  (300000, #[.deref 90 0 92 .cell, .mul 90 91 6, .deref 91 0 93 .cell, .mul 4 90 94, .deref 94 0 5 .cell]),
+  (300310, #[.mul 2 2 7, .mul 7 2 8, .mul 8 8 9, .mul 9 2 10, .mul 10 10 11, .mul 11 2 12, .mul 4 12 13, .deref 13 13 560 .cell, .deref 13 14 561 .cell, .deref 562 0 563 .cell, .mul 560 562 564, .mul 562 562 565, .mul 565 565 566, .mul 561 566 567, .deref 564 0 5 .cell]),
+  (302367, #[.mul 2 2 7, .mul 7 2 8, .mul 8 8 9, .mul 9 2 10, .mul 10 10 11, .mul 11 2 12, .mul 4 12 13, .deref 13 13 84 .cell, .deref 13 14 85 .cell, .deref 86 0 87 .cell, .mul 84 86 88, .mul 86 86 89, .mul 89 89 90, .mul 85 90 91, .deref 88 0 5 .cell]),
+  (302706, #[.deref 93 0 94 .cell, .mul 91 93 95, .mul 93 93 96, .mul 96 96 97, .mul 92 97 98, .deref 95 0 4 .cell]),
+  (302758, #[.deref 93 0 94 .cell, .mul 91 93 95, .mul 93 93 96, .mul 96 96 97, .mul 92 97 98, .deref 95 0 4 .cell]),
+  (302816, #[.deref 93 0 94 .cell, .mul 91 93 95, .mul 93 93 96, .mul 96 96 97, .mul 92 97 98, .deref 95 0 4 .cell]),
+  (302898, #[.deref 93 0 94 .cell, .mul 91 93 95, .mul 93 93 96, .mul 96 96 97, .mul 92 97 98, .deref 95 0 4 .cell]),
+  (302986, #[.deref 93 0 94 .cell, .mul 91 93 95, .mul 93 93 96, .mul 96 96 97, .mul 92 97 98, .deref 95 0 4 .cell]),
+  (303094, #[.deref 93 0 94 .cell, .mul 91 93 95, .mul 93 93 96, .mul 96 96 97, .mul 92 97 98, .deref 95 0 4 .cell]),
+  (303216, #[.deref 93 0 94 .cell, .mul 91 93 95, .mul 93 93 96, .mul 96 96 97, .mul 92 97 98, .deref 95 0 4 .cell]),
+  (303354, #[.deref 93 0 94 .cell, .mul 91 93 95, .mul 93 93 96, .mul 96 96 97, .mul 92 97 98, .deref 95 0 4 .cell]),
+  (303506, #[.deref 93 0 94 .cell, .mul 91 93 95, .mul 93 93 96, .mul 96 96 97, .mul 92 97 98, .deref 95 0 4 .cell]),
+  (303673, #[.deref 93 0 94 .cell, .mul 91 93 95, .mul 93 93 96, .mul 96 96 97, .mul 92 97 98, .deref 95 0 4 .cell]),
+  (303855, #[.deref 93 0 94 .cell, .mul 91 93 95, .mul 93 93 96, .mul 96 96 97, .mul 92 97 98, .deref 95 0 4 .cell]),
+  (304052, #[.deref 93 0 94 .cell, .mul 91 93 95, .mul 93 93 96, .mul 96 96 97, .mul 92 97 98, .deref 95 0 4 .cell]),
+  (304264, #[.deref 93 0 94 .cell, .mul 91 93 95, .mul 93 93 96, .mul 96 96 97, .mul 92 97 98, .deref 95 0 4 .cell]),
+  (304490, #[.deref 93 0 94 .cell, .mul 91 93 95, .mul 93 93 96, .mul 96 96 97, .mul 92 97 98, .deref 95 0 4 .cell]),
+  (304732, #[.deref 93 0 94 .cell, .mul 91 93 95, .mul 93 93 96, .mul 96 96 97, .mul 92 97 98, .deref 95 0 4 .cell]),
+  (304988, #[.deref 93 0 94 .cell, .mul 91 93 95, .mul 93 93 96, .mul 96 96 97, .mul 92 97 98, .deref 95 0 4 .cell])]
+
 /-- Identify raw jump records without interpreting field operands. -/
 def RawInstruction.isJump : RawInstruction → Bool
   | .jump .. => true
@@ -110,7 +149,9 @@ def RawInstruction.isJump : RawInstruction → Bool
 /-- The concrete imported data retains its size, straight initializer and exact main metadata slice. -/
 theorem parsed_checked : parsed.isSome = true ∧ parsed.map Array.size = some 488806 ∧
     parsed.map (fun raw => (raw.extract 0 16555).all (fun instruction => !instruction.isJump)) = some true ∧
-    parsed.map (fun raw => raw.extract 16555 16588) = some metaRaw := by
+    parsed.map (fun raw => raw.extract 16555 16588) = some metaRaw ∧
+    parsed.map (fun raw => childMarkWindows.all (fun (start, code) =>
+      raw.extract start (start + code.size) == code)) = some true := by
   native_decide
 
 /-- The deployed aggregation program, including compiler padding and the halt sentinel. -/

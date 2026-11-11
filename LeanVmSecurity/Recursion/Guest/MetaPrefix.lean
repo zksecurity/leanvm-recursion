@@ -40,7 +40,7 @@ theorem raw_initializer : (raw.extract 0 16555).all (fun instruction => !instruc
 
 /-- The metadata block is exactly the imported main slice, with all offsets retained. -/
 theorem raw_meta : raw.extract 16555 16588 = Pinned.metaRaw :=
-  imported (fun data => data.extract 16555 16588) Pinned.metaRaw Pinned.parsed_checked.2.2.2
+  imported (fun data => data.extract 16555 16588) Pinned.metaRaw Pinned.parsed_checked.2.2.2.1
 
 /-- A nonjump raw record decodes to a nonjump instruction without inspecting field arithmetic. -/
 theorem nonjump (instruction : Pinned.RawInstruction) (checked : instruction.isJump = false) :

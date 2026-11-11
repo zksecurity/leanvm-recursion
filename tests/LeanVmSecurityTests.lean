@@ -240,3 +240,5 @@ import LeanVmSecurityTests.GuestMetaAdvice
 import LeanVmSecurityTests.GuestSeedAdvice
 
 import LeanVmSecurityTests.GuestStatementHelper
+
+import LeanVmSecurityTests.GuestChildRegion
