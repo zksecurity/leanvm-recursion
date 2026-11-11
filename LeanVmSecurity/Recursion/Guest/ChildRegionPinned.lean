@@ -22,7 +22,7 @@ theorem raw_window (start : Nat) (code : Array Pinned.RawInstruction)
     MetaPrefix.raw.extract start (start + code.size) = code := by
   have checked := MetaPrefix.imported
     (fun raw => Pinned.childMarkWindows.all (fun (start, code) =>
-      raw.extract start (start + code.size) == code)) true Pinned.parsed_checked.2.2.2.2
+      raw.extract start (start + code.size) == code)) true Pinned.parsed_checked.2.2.2.2.1
   exact eq_of_beq (List.all_eq_true.mp checked (start, code) member)
 
 /-- All finite window positions precede the sentinel and contain only nonjump instructions. -/
@@ -35,22 +35,23 @@ theorem window_shape (start : Nat) (code : Array Pinned.RawInstruction)
     decide +kernel
   simpa only [Bool.and_eq_true, decide_eq_true_eq] using List.all_eq_true.mp checked (start, code) member
 
-/-- Each concrete window fetches its exact instructions at the stated pinned PCs. -/
-theorem window_fetched (start : Nat) (code : Array Pinned.RawInstruction)
-    (member : (start, code) ∈ Pinned.childMarkWindows) (index : Nat) (instruction : Instr)
+/-- A bound exact imported slice fetches its original nonjump instructions at their physical PCs. -/
+theorem slice_fetched (start : Nat) (code : Array Pinned.RawInstruction)
+    (slice : MetaPrefix.raw.extract start (start + code.size) = code)
+    (shape : start + code.size < 488806 ∧ code.all (fun instruction => !instruction.isJump) = true)
+    (index : Nat) (instruction : Instr)
     (found : (code.toList.map (·.instruction))[index]? = some instruction) :
     Pinned.program.fetch (gpow (start + index)) = some instruction ∧ instruction.opcode ≠ .jump := by
   have bound : index < code.size := by
     have := (List.getElem?_eq_some_iff.mp found).1
     simpa only [List.length_map, Array.length_toList] using this
-  have shape := window_shape start code member
   have codeBound : start + index < 2 ^ 19 := by omega
   have selected : code[index].instruction = instruction := by
     simpa only [List.getElem?_map, Array.getElem?_toList, Array.getElem?_eq_getElem bound,
       Option.map_some, Option.some.injEq] using found
   have rawBound : start + index < MetaPrefix.raw.size := by rw [MetaPrefix.raw_size]; omega
   have actual : MetaPrefix.raw[start + index] = code[index] := by
-    have copied := congrArg (fun array : Array Pinned.RawInstruction => array[index]?) (raw_window start code member)
+    have copied := congrArg (fun array : Array Pinned.RawInstruction => array[index]?) slice
     have inside : index < (MetaPrefix.raw.extract start (start + code.size)).size := by
       simp only [Array.size_extract, MetaPrefix.raw_size]
       omega
@@ -63,6 +64,13 @@ theorem window_fetched (start : Nat) (code : Array Pinned.RawInstruction)
     apply MetaPrefix.nonjump
     have allowed := Array.all_eq_true.mp shape.2 index bound
     simpa only [Bool.not_eq_true'] using allowed
+
+/-- Each concrete window fetches its exact instructions at the stated pinned PCs. -/
+theorem window_fetched (start : Nat) (code : Array Pinned.RawInstruction)
+    (member : (start, code) ∈ Pinned.childMarkWindows) (index : Nat) (instruction : Instr)
+    (found : (code.toList.map (·.instruction))[index]? = some instruction) :
+    Pinned.program.fetch (gpow (start + index)) = some instruction ∧ instruction.opcode ≠ .jump :=
+  slice_fetched start code (raw_window start code member) (window_shape start code member) index instruction found
 
 /-- An actual successful run through a retained window establishes its original pointer, without source execution. -/
 theorem mark_of_run {κ : Nat} (image : MemImage κ) (small : κ < 64)

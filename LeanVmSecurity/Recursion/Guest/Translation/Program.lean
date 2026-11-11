@@ -141,6 +141,41 @@ def childMarkWindows : List (Nat × Array RawInstruction) := [
   (304732, #[.deref 93 0 94 .cell, .mul 91 93 95, .mul 93 93 96, .mul 96 96 97, .mul 92 97 98, .deref 95 0 4 .cell]),
   (304988, #[.deref 93 0 94 .cell, .mul 91 93 95, .mul 93 93 96, .mul 96 96 97, .mul 92 97 98, .deref 95 0 4 .cell])]
 
+/-- The exact nonjump list-split prefix fixes its outputs and count reconstruction before returning. -/
+def childSplitRaw : Array RawInstruction := #[
+  .set 9 65536 0 0,
+  .deref 8 0 11 .cell,
+  .mul 8 10 9,
+  .deref 10 0 12 .cell,
+  .set 13 128 0 0,
+  .deref 7 0 15 .cell,
+  .mul 7 14 13,
+  .deref 14 0 16 .cell,
+  .set 17 9272771591053052074 0 0,
+  .deref 6 0 19 .cell,
+  .mul 6 18 17,
+  .deref 18 0 20 .cell,
+  .mul 6 6 21,
+  .mul 21 21 22,
+  .mul 22 22 23,
+  .mul 23 23 24,
+  .mul 24 6 25,
+  .mul 25 25 26,
+  .mul 26 26 27,
+  .mul 27 27 28,
+  .mul 7 7 29,
+  .mul 29 29 30,
+  .mul 30 30 31,
+  .mul 31 31 32,
+  .mul 32 7 33,
+  .mul 28 33 34,
+  .mul 34 8 35,
+  .set 36 1 0 0,
+  .mul 35 36 2,
+  .mul 6 36 3,
+  .mul 7 36 4,
+  .mul 8 36 5]
+
 /-- Identify raw jump records without interpreting field operands. -/
 def RawInstruction.isJump : RawInstruction → Bool
   | .jump .. => true
@@ -151,7 +186,8 @@ theorem parsed_checked : parsed.isSome = true ∧ parsed.map Array.size = some 4
     parsed.map (fun raw => (raw.extract 0 16555).all (fun instruction => !instruction.isJump)) = some true ∧
     parsed.map (fun raw => raw.extract 16555 16588) = some metaRaw ∧
     parsed.map (fun raw => childMarkWindows.all (fun (start, code) =>
-      raw.extract start (start + code.size) == code)) = some true := by
+      raw.extract start (start + code.size) == code)) = some true ∧
+    parsed.map (fun raw => raw.extract 58340 58372) = some childSplitRaw := by
   native_decide
 
 /-- The deployed aggregation program, including compiler padding and the halt sentinel. -/
