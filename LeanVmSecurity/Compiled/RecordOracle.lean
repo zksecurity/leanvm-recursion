@@ -345,6 +345,118 @@ theorem position_tree (proof : Indexed.Proof family) (slot : ℕ) (v : MixedMerk
   exact (MixedMerkleTree.Knowledge.mem_positions _ 0 (fun _ => false) u).mp
     ((Indexed.mem_rootPositions _ u).mp uMember)
 
+/-- On a nonexceptional record-game trace, no record has an unexplained opening at the oracle's
+answers: every operation a verifying opening reveals was hashed by the adversary under a bound root,
+so the dictionary of its log predicts it. -/
+theorem unexplained_false (A : OracleComp (JointWitnessOracle.Spec family) (List (Indexed.Proof family)))
+    (good : ¬ Bad (MerkleTrace.references (JointWitnessOracle.roots family))
+      (freshen (tableQueryLog (experiment family A) table) []))
+    (proof : Indexed.Proof family) (member : proof ∈ evalWithAnswerFn (QueryImpl.ofFn table) A) :
+    ¬ Indexed.Unexplained (fun input => table (.inl input)) family
+      (MerkleTrace.logEntries (freshen (tableQueryLog A table) [])) proof := by
+  classical
+  let hash := fun input => table (.inl input)
+  let entries := MerkleTrace.logEntries (freshen (tableQueryLog A table) [])
+  let proofs := evalWithAnswerFn (QueryImpl.ofFn table) A
+  let keysLog := (proofs.flatMap (recordKeys family)).map
+    (fun key => (⟨.inr key, table (.inr key)⟩ : (query : ByteArray ⊕ JointWitnessOracle.Key family) ×
+      (JointWitnessOracle.Spec family).Range query))
+  let hashLog := ⟨.inl (Commit.leafBytes []), table (.inl (Commit.leafBytes []))⟩ ::
+    tableQueryLog (hashReads family entries (table (.inl (Commit.leafBytes []))) proofs) table
+  have fullLog : tableQueryLog (experiment family A) table = tableQueryLog A table ++ (keysLog ++ hashLog) := by
+    rw [experiment_log, recordsReads_log]
+  rintro ⟨⟨slot, v⟩, positionMember, q, qMember, -, different⟩
+  obtain ⟨treeMember, valid⟩ := position_tree family proof slot v positionMember
+  set tree := Indexed.treeAt family (fun _ : PUnit => proof) slot PUnit.unit with treeDef
+  rw [Indexed.nodeAdversary] at qMember
+  simp only [MixedMerkleTree.Knowledge.revealedOps, List.mem_flatMap, List.mem_filter,
+    decide_eq_true_eq] at qMember
+  obtain ⟨o, ⟨openingMember, verified⟩, opMember⟩ := qMember
+  rw [← treeDef] at opMember verified
+  -- The opening is an expanded path of the record's tree.
+  have expandEq := OracleReads.expandQ_eq hash table tree.height tree.rowWords tree.leafWords
+    tree.opening.queries tree.opening.batch (table_agrees family table _)
+  change o ∈ (Commit.mixedAdversary hash tree.height tree.rowWords tree.leafWords
+    (fun _ => (tree.root, tree.opening.queries, tree.opening.batch)) PUnit.unit).2 at openingMember
+  simp only [Commit.mixedAdversary] at openingMember
+  rw [expandEq] at openingMember
+  cases expanded : evalWithAnswerFn (QueryImpl.ofFn table) (OracleReads.expandQ tree.height tree.rowWords
+      tree.leafWords tree.opening.queries tree.opening.batch) with
+  | none => rw [expanded] at openingMember; cases openingMember
+  | some result =>
+    obtain ⟨digest, paths⟩ := result
+    rw [expanded] at openingMember
+    obtain ⟨path, pathMember, rfl⟩ := List.mem_map.mp openingMember
+    -- The revealed operation is the opening's operation at the position.
+    have onPath : path.toMixed.index >>> (tree.height - v.depth) = v.index := by
+      by_contra off
+      simp only [MixedMerkleTree.Knowledge.Opening.ops, off, ↓reduceIte, List.not_mem_nil] at opMember
+    rw [path.toMixed.ops_eq_singleton _ _ [] _ 0 (fun _ => false) _ verified v valid onPath,
+      List.mem_singleton] at opMember
+    subst opMember
+    -- Every operation of the opening's path is in the final log.
+    have climbed : ∀ entry ∈ tableQueryLog (OracleReads.pathQ path) table,
+        entry ∈ tableQueryLog (experiment family A) table := by
+      intro entry entryMember
+      rw [fullLog]
+      apply List.mem_append_right
+      apply List.mem_append_right
+      apply List.mem_cons_of_mem
+      exact (hashReads_log family table entries _ proofs proof member).1 entry
+        ((treesQ_log family table (recordTrees family proof) tree treeMember).2 digest paths expanded path
+          pathMember entry entryMember)
+    have leafValid : (MixedMerkleTree.Knowledge.Position.mk tree.height path.index .leaf).Valid tree.height 0
+        (fun _ => false) := ⟨Nat.zero_le _, le_rfl, verified.2.2.1, rfl⟩
+    have queried : ∀ u ∈ MixedMerkleTree.Knowledge.extractionPathPositions 0 (fun _ => false)
+        ⟨tree.height, path.index, .leaf⟩,
+        Bcs.cacheOf (freshen (tableQueryLog (experiment family A) table) [])
+          (.inl (Commit.operationBytes (path.toMixed.opAt (Commit.leafWith hash) (Commit.pairWith hash) []
+            tree.height 0 u))) =
+          some (table (.inl (Commit.operationBytes (path.toMixed.opAt (Commit.leafWith hash) (Commit.pairWith hash) []
+            tree.height 0 u)))) := by
+      intro u uMember
+      obtain ⟨uValid, uIndex⟩ := path.toMixed.extractionPath_valid tree.height 0 (fun _ => false) _ leafValid
+        (by simp only [Commit.Path.toMixed, Nat.sub_self, Nat.shiftRight_zero]) u uMember
+      have length : path.siblings.length = tree.height := by
+        simpa only [Commit.Path.toMixed, Nat.sub_zero] using verified.2.2.2.1
+      exact freshen_tableLog_known (experiment family A) table _
+        (climbed _ (OracleReads.pathQ_ops table path tree.height length u uValid uIndex))
+    -- Split the final log at the end of the challenge reads.
+    obtain ⟨keysFresh, keysEq, keysMember⟩ := freshen_prepends keysLog (freshen (tableQueryLog A table) [])
+    obtain ⟨later, laterEq, -⟩ := freshen_prepends hashLog (freshen keysLog (freshen (tableQueryLog A table) []))
+    have split : freshen (tableQueryLog (experiment family A) table) [] =
+        later ++ (keysFresh ++ freshen (tableQueryLog A table) []) := by
+      rw [fullLog, ← List.append_assoc, freshen_append, freshen_append, laterEq, keysEq]
+    have coherent := freshen_agrees table (tableQueryLog (experiment family A) table) []
+      (tableLog_agrees _ table) (fun _ h => nomatch h)
+    rw [split] at coherent good queried
+    -- The record's root is bound by one of its challenge keys.
+    obtain ⟨pre, preMember, rooted⟩ := (presentation (family.params proof.1)).trees_root_protected
+      (presentation_guarded (family.params proof.1)) proof.2.1 proof.2.2 0 tree treeMember
+    let key : JointWitnessOracle.Key family := ⟨proof.1, pre⟩
+    have keyLogged : (⟨.inr key, table (.inr key)⟩ : (query : ByteArray ⊕ JointWitnessOracle.Key family) ×
+        (JointWitnessOracle.Spec family).Range query) ∈ keysLog :=
+      List.mem_map.mpr ⟨key, List.mem_flatMap.mpr ⟨proof, member, List.mem_map.mpr ⟨pre, preMember, rfl⟩⟩, rfl⟩
+    have keyCached : Bcs.cacheOf (keysFresh ++ freshen (tableQueryLog A table) []) (.inr key) ≠ none := by
+      rw [← keysEq]
+      exact freshen_records_key keysLog _ _ keyLogged
+    have retained := JointWitnessOracle.roots_protected family _ key keyCached tree.root rooted
+    -- Recover every path operation from the adversary's log and compare with the dictionary.
+    have recovered := MerkleTrace.checkedPath_recover (JointWitnessOracle.roots family) table
+      (keysFresh ++ freshen (tableQueryLog A table) []) later coherent good tree.height tree.root retained
+      (fun u => path.toMixed.opAt (Commit.leafWith hash) (Commit.pairWith hash) [] tree.height 0 u)
+      ⟨tree.height, path.index, .leaf⟩
+      (OracleReads.verifies_checkPositionPath _ _ [] tree.height tree.root path.toMixed verified) queried
+      v (by
+        apply List.mem_append_left
+        exact OracleReads.mem_leafAncestors tree.height path.index _ v valid rfl onPath) valid
+    have challengesOnly : ∀ entry ∈ keysFresh, entry.1.isRight = true := by
+      intro entry entryMember
+      obtain ⟨key, -, rfl⟩ := List.mem_map.mp (keysMember entry entryMember)
+      rfl
+    rw [MerkleTrace.recover_challenges _ keysFresh challengesOnly] at recovered
+    exact different (Indexed.recover_prediction hash family proof _ slot v valid _ recovered).symm
+
 end Unexplained
 
 end LeanVmSecurity.Compiled.RecordOracle
