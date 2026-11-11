@@ -427,14 +427,15 @@ def body (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) (contracts 
               let [.scalar value] := ContractCalls.results (.local (gpow call.frame))
                 (2 + contract.home.argumentCells) contract.home.source.returns | failure
               let actual ← context.encode ast map value e
+              let callIndex ← getIndex facts.1
               let evidence ← match stmt with
                 | .let_ .. => do
                   let [target] := bindings | failure
-                  pure (ContextStatement.Evidence.binding target (← Synthesis.binding facts.1 (.scalar actual) target.location.term))
+                  pure (ContextStatement.Evidence.binding target (← Synthesis.Indexed.binding facts.1 callIndex (.scalar actual) target.location.term))
                 | .store _ base offset _ => do
                   let target ← encodeStore ast map base offset
-                  pure (ContextStatement.Evidence.store (← Derive.equality facts.1 target actual))
-                | .assertEq .. => pure (.assertion (← Derive.equality facts.1 actual (.constant 0)))
+                  pure (ContextStatement.Evidence.store (← Derive.equalityIndexed facts.1 callIndex target actual))
+                | .assertEq .. => pure (.assertion (← Derive.equalityIndexed facts.1 callIndex actual (.constant 0)))
                 | _ => failure
               let next ← ContextStatement.check ast map facts.1 context value stmt evidence
               let (certificate, result) ← body ast raw contracts loops entry stop fuel (afterCall + copies.length)
@@ -446,14 +447,15 @@ def body (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) (contracts 
             let (callee, returned) ← body ast raw contracts loops entry stop fuel start formal premises bases specialized (bodyHints specialized children)
             let [.scalar value] := returned.terms | failure
             let actual ← context.encode ast map value e
+            let returnedIndex ← getIndex returned.equations
             let evidence ← match stmt with
               | .let_ .. => do
                 let [target] := bindings | failure
-                pure (ContextStatement.Evidence.binding target (← Synthesis.binding returned.equations (.scalar actual) target.location.term))
+                pure (ContextStatement.Evidence.binding target (← Synthesis.Indexed.binding returned.equations returnedIndex (.scalar actual) target.location.term))
               | .store _ base index _ => do
                 let target ← encodeStore ast map base index
-                pure (ContextStatement.Evidence.store (← Derive.equality returned.equations target actual))
-              | .assertEq .. => pure (.assertion (← Derive.equality returned.equations actual (.constant 0)))
+                pure (ContextStatement.Evidence.store (← Derive.equalityIndexed returned.equations returnedIndex target actual))
+              | .assertEq .. => pure (.assertion (← Derive.equalityIndexed returned.equations returnedIndex actual (.constant 0)))
               | _ => failure
             let next ← ContextStatement.check ast map returned.equations context value stmt evidence
             let (certificate, result) ← body ast raw contracts loops entry stop fuel returned.stop next returned.equations returned.bases rest remaining
@@ -481,7 +483,8 @@ def body (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) (contracts 
           let specialized ← map.specialize ast f.params args f.body
           let (callee, returned) ← body ast raw contracts loops entry stop fuel start formal premises bases specialized (bodyHints specialized children)
           guard (returned.terms.length = f.returns.length ∧ returned.terms.length = bindings.length)
-          let proofs ← (returned.terms.zip bindings).mapM fun (source, target) => Synthesis.binding returned.equations source target.location.term
+          let returnedIndex ← getIndex returned.equations
+          let proofs ← (returned.terms.zip bindings).mapM fun (source, target) => Synthesis.Indexed.binding returned.equations returnedIndex source target.location.term
           let next ← checkInlineResults returned.equations map names returned.terms bindings proofs
           let (certificate, result) ← body ast raw contracts loops entry stop fuel returned.stop next returned.equations returned.bases rest remaining
           return (.inlineBind parameters callee bindings proofs certificate, result)
