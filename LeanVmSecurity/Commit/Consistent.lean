@@ -173,7 +173,7 @@ theorem Path.leaf_eq {p q : Path} {height : ℕ} {root : Digest}
 
 /-- Without a collision among all paths' inputs, Keccak is injective on them. -/
 theorem pathCollision_injective (paths : List Path)
-    (absent : ¬ KeccakCollision (pathCollision paths).1 (pathCollision paths).2) :
+    (absent : ¬ Collision hash (pathCollision paths).1 (pathCollision paths).2) :
     ∀ p ∈ paths, ∀ q ∈ paths, ∀ a ∈ p.inputs, ∀ b ∈ q.inputs, hash a = hash b → a = b := by
   intro p hp q hq a ha b hb same
   by_contra different

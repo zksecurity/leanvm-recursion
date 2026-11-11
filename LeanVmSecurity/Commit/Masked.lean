@@ -58,7 +58,7 @@ theorem checkedPath_binding (height capHeight : ℕ) (injected : ℕ → Bool)
     (hr : checkPositionPath hashLeaf compress [] height capHeight injected cap right v = true)
     (different : left v ≠ right v) :
     ∃ u ∈ extractionPathPositions capHeight injected v,
-      KeccakCollision (operationBytes (left u)) (operationBytes (right u)) := by
+      Collision hash (operationBytes (left u)) (operationBytes (right u)) := by
   obtain ⟨u, member, unequal, same⟩ := checkPositionPath_binding hashLeaf compress []
     height capHeight injected cap left right v hl hr different
   have shape (ops : Position → MixedMerkleTree.Knowledge.Op (List K) Digest)
@@ -113,7 +113,7 @@ theorem mixedMerkleAuthenticate_leaf_binding (height capHeight : ℕ) (injected 
     (i : Fin (2 ^ height)) (a b : List K)
     (ha : left.leaves.word i = some a) (hb : right.leaves.word i = some b) (different : a ≠ b) :
     ∃ u ∈ maskPositions height capHeight injected i,
-      KeccakCollision (operationBytes (left.leaves.operations u))
+      Collision hash (operationBytes (left.leaves.operations u))
         (operationBytes (right.leaves.operations u)) := by
   obtain ⟨lpath, lvalue⟩ := left.leaves.check_known hashLeaf compress [] height capHeight
     injected cap (Bool.and_eq_true_iff.mp hl).1 i a ha
@@ -132,7 +132,7 @@ theorem mixedMerkleAuthenticate_injection_binding (height capHeight depth : ℕ)
     (ha : (left.injections depth).word i = some a)
     (hb : (right.injections depth).word i = some b) (different : a ≠ b) :
     ∃ u ∈ extractionPathPositions capHeight injected ⟨depth, i, .payload⟩,
-      KeccakCollision (operationBytes ((left.injections depth).operations u))
+      Collision hash (operationBytes ((left.injections depth).operations u))
         (operationBytes ((right.injections depth).operations u)) := by
   have checked (w : MixedAuthentication height)
       (hw : mixedMerkleAuthenticate hash height capHeight injected cap w = true) :
@@ -178,7 +178,7 @@ theorem rootMerkleAuthentication_binding (height : ℕ) (root : Digest)
     (left_known : left.leaves.word column = some a)
     (right_known : right.leaves.word column = some b) (different : a ≠ b) :
     ∃ position ∈ maskPositions height 0 (fun _ => false) column,
-      KeccakCollision (operationBytes (left.leaves.operations position))
+      Collision hash (operationBytes (left.leaves.operations position))
         (operationBytes (right.leaves.operations position)) :=
   mixedMerkleAuthenticate_leaf_binding height 0 (fun _ => false) [root] left right
     left_checked right_checked column a b left_known right_known different

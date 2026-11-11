@@ -89,12 +89,12 @@ theorem treeShapes_full {n : ℕ} (schedule : Whir.Schedule K n) :
 /-- Authenticated occurrences are exactly represented by the pruned proof, or collide in Keccak. -/
 theorem OccurrenceProof.represented_or_collision {setup : Setup} (proof : OccurrenceProof setup)
     (authenticated : proof.Authenticated) :
-    proof.Represented ∨ Commit.KeccakCollision proof.collision.1 proof.collision.2 := by
-  by_cases collision : Commit.KeccakCollision proof.collision.1 proof.collision.2
+    proof.Represented ∨ Commit.Collision Commit.hash proof.collision.1 proof.collision.2 := by
+  by_cases collision : Commit.Collision Commit.hash proof.collision.1 proof.collision.2
   · exact Or.inr collision
   left
   have batchFree : ∀ batch ∈ proof.occurrences,
-      ¬ Commit.KeccakCollision (Commit.pathCollision batch.paths).1 (Commit.pathCollision batch.paths).2 :=
+      ¬ Commit.Collision Commit.hash (Commit.pathCollision batch.paths).1 (Commit.pathCollision batch.paths).2 :=
     fun batch member found => collision ((Commit.findCollision_iff _).mpr
       ⟨_, List.mem_map.mpr ⟨batch, member, rfl⟩, found⟩)
   let base := (setup.node proof.announcement).base

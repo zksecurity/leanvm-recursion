@@ -148,18 +148,18 @@ def PublishedStatement.collision {setup : Setup} (left right : PublishedStatemen
 /-- Two payloads at the same VM public input are equal or exhibit explicit Keccak collision bytes. -/
 theorem PublishedStatement.eq_or_collision {setup : Setup} (left right : PublishedStatement setup)
     (same : left.publicInput = right.publicInput) :
-    left = right ∨ KeccakCollision (left.collision right).1 (left.collision right).2 := by
+    left = right ∨ Collision hash (left.collision right).1 (left.collision right).2 := by
   have hashed : Commit.hash left.preimage = Commit.hash right.preimage := by
     simpa only [PublishedStatement.publicInput_digest, PublishedStatement.digest] using
       congrArg Compiled.publicInputDigest same
   by_cases xmss : claimListDigest left.xmss = claimListDigest right.xmss ∧ left.xmss ≠ right.xmss
   · right
-    simp only [PublishedStatement.collision, ite_eq_left xmss, KeccakCollision]
+    simp only [PublishedStatement.collision, ite_eq_left xmss, Collision]
     exact ⟨fun equal => xmss.2 (claimListBytes_injective equal), xmss.1⟩
   by_cases sphincs : claimListDigest left.sphincs = claimListDigest right.sphincs ∧ left.sphincs ≠ right.sphincs
   · right
     simp only [PublishedStatement.collision, ite_eq_right xmss, ite_eq_left sphincs,
-      KeccakCollision]
+      Collision]
     exact ⟨fun equal => sphincs.2 (claimListBytes_injective equal), sphincs.1⟩
   by_cases preimages : left.preimage = right.preimage
   · obtain ⟨iv, x, s, da, carried⟩ := left.preimage_fields right preimages

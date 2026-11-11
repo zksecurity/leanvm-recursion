@@ -301,7 +301,7 @@ theorem Presentation.authenticatePrefix_binding : {original : Protocol} →
     (left right : presentation.PrefixAuthentication pre) →
     presentation.authenticatePrefix Commit.hash pre leftWords left = true →
     presentation.authenticatePrefix Commit.hash pre rightWords right = true →
-    presentation.PrefixConflict pre left right → ∃ a b, Commit.KeccakCollision a b
+    presentation.PrefixConflict pre left right → ∃ a b, Commit.Collision Commit.hash a b
   | _, .refine wire _, pre, lw, rw, left, right, hl, hr, conflict =>
       wire.authenticatePrefix_binding pre lw rw left right hl hr conflict
   | _, .done, pre, _, _, _, _, _, _, _ => nomatch pre

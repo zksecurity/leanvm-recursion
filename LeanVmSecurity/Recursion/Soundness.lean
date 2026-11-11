@@ -129,7 +129,7 @@ noncomputable def oneLevelError (setup : Setup) (guest : GuestInterface setup) {
     Compiled.Indexed.witnessError (compiledFamily setup) setup.bytecode (compiledAdversary setup A) X +
     Compiled.Indexed.queryError (compiledFamily setup) setup.bytecode (compiledAdversary setup A) X +
     Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[
-      Commit.KeccakCollision (nodeCollision setup guest A X c).1 (nodeCollision setup guest A X c).2]
+      Commit.Collision Commit.hash (nodeCollision setup guest A X c).1 (nodeCollision setup guest A X c).2]
 
 /-- Pack the dependent extracted stack with its announcement and its explicit emitted debt. -/
 def extractWitness (setup : Setup) {Coins : Type}
@@ -161,7 +161,7 @@ theorem oneLevel_failure (setup : Setup) (guest : GuestInterface setup)
     (correct : GuestCorrect guest) {Coins : Type}
     (A : Coins → NodeStatement setup × Proof setup)
     (X : ExtractorMap Coins (List K) Commit.Digest) (c : Coins)
-    (bound : ¬ Commit.KeccakCollision (nodeCollision setup guest A X c).1
+    (bound : ¬ Commit.Collision Commit.hash (nodeCollision setup guest A X c).1
       (nodeCollision setup guest A X c).2)
     (bad : (argument setup guest).verify (A c).1 (A c).2 ∧
       ¬ (argument setup guest).Relation (A c).1 (extractWitness setup A X c)) :
@@ -182,7 +182,7 @@ theorem oneLevel_failure (setup : Setup) (guest : GuestInterface setup)
     have free := fun pair (member : pair ∈ (A c).1.public.published.collision
         (extractedData setup guest A X c).statement ::
           (extractedData setup guest A X c).children.map fun child => child.proof.collision)
-        (found : Commit.KeccakCollision pair.1 pair.2) =>
+        (found : Commit.Collision Commit.hash pair.1 pair.2) =>
       bound ((Commit.findCollision_iff _).mpr ⟨pair, member, found⟩)
     have decoded : (extractedData setup guest A X c).statement = (A c).1.public.published :=
       ((PublishedStatement.eq_or_collision _ _ input.symm).resolve_right
@@ -229,10 +229,10 @@ theorem oneLevelSoundness (setup : Setup) (guest : GuestInterface setup)
     (fun c => (Compiled.Indexed.verify Commit.hash (compiledFamily setup)
       (Compiled.Indexed.challengeTable (compiledFamily setup) setup.bytecode) setup.bytecode (compiledAdversary setup A c) ∧
       ¬ (inputState setup (compiledStatement setup (A c))).holds (compositeExtractor setup A X c)) ∨
-      Commit.KeccakCollision (nodeCollision setup guest A X c).1
+      Commit.Collision Commit.hash (nodeCollision setup guest A X c).1
         (nodeCollision setup guest A X c).2) ?_).trans ?_
   · intro c bad
-    by_cases collision : Commit.KeccakCollision (nodeCollision setup guest A X c).1
+    by_cases collision : Commit.Collision Commit.hash (nodeCollision setup guest A X c).1
         (nodeCollision setup guest A X c).2
     · exact Or.inr collision
     · exact Or.inl (oneLevel_failure setup guest correct A X c collision bad)
@@ -786,7 +786,7 @@ def batchTree (setup : Setup) {Coins : Type} (B : TreeAdversary setup Coins) (c 
 
 /-- A typed payload disagrees with its decoded opening at some extracted node. -/
 def collisionTree (setup : Setup) {Coins : Type} (B : TreeAdversary setup Coins) (c : Coins) : Prop :=
-  ∃ node ∈ B c, Commit.KeccakCollision node.collision.1 node.collision.2
+  ∃ node ∈ B c, Commit.Collision Commit.hash node.collision.1 node.collision.2
 
 /-- A step's recorded Merkle data test exactly the assigned node failures. -/
 theorem nodeData_nodeBad_iff (setup : Setup) (guest : GuestInterface setup) {Coins : Type}
@@ -858,10 +858,10 @@ theorem oneLevel_failure_events (setup : Setup) (guest : GuestInterface setup)
       ¬ (argument setup guest).Relation (A c).1 (extractWitness setup A X c)) :
     (nodeData setup guest A X c).Unexplained setup ∨
     (nodeData setup guest A X c).WitnessBad setup ∨ (nodeData setup guest A X c).IncompleteQuery setup ∨
-    Commit.KeccakCollision (nodeData setup guest A X c).collision.1
+    Commit.Collision Commit.hash (nodeData setup guest A X c).collision.1
       (nodeData setup guest A X c).collision.2 := by
   classical
-  by_cases collision : Commit.KeccakCollision (nodeCollision setup guest A X c).1
+  by_cases collision : Commit.Collision Commit.hash (nodeCollision setup guest A X c).1
       (nodeCollision setup guest A X c).2
   · exact Or.inr (Or.inr (Or.inr collision))
   have failed := oneLevel_failure setup guest correct A X c collision bad
@@ -879,7 +879,7 @@ theorem oneLevel_failure_events (setup : Setup) (guest : GuestInterface setup)
 incomplete-prefix query escape, batching, or a node collision. -/
 def TreeNode.Bad (setup : Setup) (node : TreeNode setup) : Prop :=
   node.Unexplained setup ∨ node.WitnessBad setup ∨ node.IncompleteQuery setup ∨
-    BatchEscape setup node.batch ∨ Commit.KeccakCollision node.collision.1 node.collision.2
+    BatchEscape setup node.batch ∨ Commit.Collision Commit.hash node.collision.1 node.collision.2
 
 /-- One collision adversary: the first colliding candidate among all recorded steps. -/
 def collisionAdversary (setup : Setup) {Coins : Type} (B : TreeAdversary setup Coins)
@@ -907,7 +907,7 @@ noncomputable def batchCI {setup : Setup} {Coins : Type} [SampleableType Coins]
 /-- Win probability of the Keccak-256 collision game. -/
 noncomputable def collision {Coins : Type} [SampleableType Coins]
     (B : Coins → ByteArray × ByteArray) : ℝ≥0∞ :=
-  Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[Commit.KeccakCollision (B c).1 (B c).2]
+  Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[Commit.Collision Commit.hash (B c).1 (B c).2]
 
 end Adv
 
@@ -919,7 +919,7 @@ theorem bad_le_adv (setup : Setup) {Coins : Type} [SampleableType Coins]
         Adv.collision (collisionAdversary setup B) := by
   refine (prEvent_mono ($ᵗ Coins : ProbComp Coins) _
     (fun c => awareTree setup B c ∨ witnessCITree setup B c ∨ batchTree setup B c ∨
-      Commit.KeccakCollision (collisionAdversary setup B c).1
+      Commit.Collision Commit.hash (collisionAdversary setup B c).1
         (collisionAdversary setup B c).2) ?_).trans ?_
   · rintro c ⟨node, member, unexplained | algebraic | query | batch | collision⟩
     · exact Or.inl ⟨node, member, Or.inl unexplained⟩
@@ -930,7 +930,7 @@ theorem bad_le_adv (setup : Setup) {Coins : Type} [SampleableType Coins]
         ⟨node.collision, List.mem_map.mpr ⟨node, member, rfl⟩, collision⟩)))
   · have bound := (prEvent_or_le ($ᵗ Coins : ProbComp Coins) (awareTree setup B)
       (fun c => witnessCITree setup B c ∨ batchTree setup B c ∨
-        Commit.KeccakCollision (collisionAdversary setup B c).1 (collisionAdversary setup B c).2)).trans
+        Commit.Collision Commit.hash (collisionAdversary setup B c).1 (collisionAdversary setup B c).2)).trans
       (add_le_add le_rfl ((prEvent_or_le _ _ _).trans
         (add_le_add le_rfl (prEvent_or_le _ _ _))))
     simpa only [Adv.aware, Adv.witnessCI, Adv.batchCI, Adv.collision, add_assoc] using bound
