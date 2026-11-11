@@ -36,63 +36,6 @@ structure JohnsonChoice (vars rate : ℕ) where
 /-- Search results are needed only at positive-rate levels with at least two variables. -/
 abbrev JohnsonChoices := ∀ vars rate : ℕ, 2 ≤ vars → 0 < rate → JohnsonChoice vars rate
 
-/-- Three is an admissible reduced-rate Johnson integer at every level of the ladder. -/
-theorem johnsonSlack_three (vars rate : ℕ) (hv : 2 ≤ vars) (hr : 0 < rate) :
-    0 < johnsonSlack vars rate 3 ∧ johnsonSlack vars rate 3 <
-      1 - Real.sqrt ((2 ^ vars : ℝ) / 2 ^ (vars + rate)) := by
-  have hpow : (4 : ℕ) ≤ 2 ^ vars := by
-    simpa only [show (2 ^ 2 : ℕ) = 4 by decide] using
-      Nat.pow_le_pow_right (by decide : 1 ≤ 2) hv
-  have hpowR : (4 : ℝ) ≤ 2 ^ vars := by exact_mod_cast hpow
-  have hN : (0 : ℝ) < 2 ^ (vars + rate) := by positivity
-  have hNrate : (2 : ℝ) * 2 ^ vars ≤ 2 ^ (vars + rate) := by
-    rw [pow_add]
-    have : (2 : ℝ) ≤ 2 ^ rate := by
-      simpa using pow_le_pow_right₀ (by norm_num : (1 : ℝ) ≤ 2) hr
-    nlinarith [show (0 : ℝ) < 2 ^ vars by positivity]
-  let D : ℝ := (2 ^ vars : ℝ) / 2 ^ (vars + rate)
-  let R : ℝ := ((2 ^ vars - 1 : ℕ) : ℝ) / 2 ^ (vars + rate)
-  have hD : 0 < D := by dsimp [D]; positivity
-  have hDhalf : D ≤ 1 / 2 := by
-    dsimp [D]
-    apply (div_le_iff₀ hN).mpr
-    linarith
-  have hR : 0 ≤ R := by dsimp [R]; positivity
-  have hRD : R ≤ D := by
-    dsimp [R, D]
-    apply div_le_div_of_nonneg_right _ hN.le
-    exact_mod_cast Nat.sub_le (2 ^ vars) 1
-  have hRlower : 3 * D ≤ 4 * R := by
-    dsimp [D, R]
-    rw [Nat.cast_sub (by omega : 1 ≤ 2 ^ vars), Nat.cast_pow, Nat.cast_ofNat, Nat.cast_one]
-    apply (le_of_mul_le_mul_right _ hN)
-    field_simp
-    nlinarith
-  have hsD := Real.sqrt_nonneg D
-  have hsR := Real.sqrt_nonneg R
-  have hsDsq := Real.sq_sqrt hD.le
-  have hsRsq := Real.sq_sqrt hR
-  have hpos : 0 < (4 / 3 : ℝ) * Real.sqrt R - Real.sqrt D := by
-    by_contra h
-    have hle : (4 / 3 : ℝ) * Real.sqrt R ≤ Real.sqrt D := by linarith
-    have := mul_self_le_mul_self (by positivity : 0 ≤ (4 / 3 : ℝ) * Real.sqrt R) hle
-    nlinarith
-  have hgap : (4 / 3 : ℝ) * Real.sqrt R < 1 := by nlinarith
-  change 0 < Real.sqrt R * (1 + 1 / (3 : ℝ)) - Real.sqrt D ∧
-    Real.sqrt R * (1 + 1 / (3 : ℝ)) - Real.sqrt D < 1 - Real.sqrt D
-  constructor <;> nlinarith
-
-/-- A universally admissible Johnson choice for the production ladder. -/
-def standardChoices : JohnsonChoices := fun vars rate hv hr =>
-  { m := 3
-    positive_m := by decide
-    bounded_m := (by
-      have hpow := Nat.pow_le_pow_right (n := 2) (by decide : 1 ≤ 2)
-        (show 2 ≤ vars + rate by omega)
-      exact (by decide : 3 ≤ 2 ^ 2).trans hpow)
-    positive := (johnsonSlack_three vars rate hv hr).1
-    gap := (johnsonSlack_three vars rate hv hr).2 }
-
 /-- The level's dimension-rate security parameter, at the production reduced-rate radius. -/
 noncomputable def JohnsonChoice.security {vars rate : ℕ} (choice : JohnsonChoice vars rate) :
     Whir.LevelSecurity := Pcs.johnsonLevelSecurity vars rate choice.m

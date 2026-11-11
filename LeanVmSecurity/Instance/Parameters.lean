@@ -7,7 +7,7 @@ module
 public import LeanVmSecurity.Instance.Bounds
 public import LeanVmSecurity.Instance.Ring
 public import LeanVmSecurity.Instance.Cached
-public import LeanVmSecurity.Instance.Schedule
+public import LeanVmSecurity.Instance.Multiplicity
 public import LeanVmSecurity.Compose.Certificate
 public import LeanVmSecurity.Compose.Coordinates
 
@@ -129,13 +129,13 @@ theorem parameters_queries (layout : Layout) (prog : Program) (input : PublicInp
 theorem knowledgeSoundness (layout : Layout) (prog : Program) (input : PublicInput)
     (valid : layout.Valid) (rate : ℕ) (hrate : 1 ≤ rate ∧ rate ≤ 4)
     (hstack : 15 ≤ stackVars prog layout ∧ stackVars prog layout ≤ 28)
-    (prover : Retained.Strategy (Compose.protocol (parameters layout prog input valid rate hrate hstack standardChoices)).tree
-      (Compose.protocol (parameters layout prog input valid rate hrate hstack standardChoices)).roles) :
-    Pr{let path ← Retained.play (Compose.protocol (parameters layout prog input valid rate hrate hstack standardChoices)).roles (Compose.certificate (parameters layout prog input valid rate hrate hstack standardChoices)).challenges prover}[
-      Retained.Failure (Compose.certificate (parameters layout prog input valid rate hrate hstack standardChoices)).extractor path] ≤
-      Compose.totalError prog layout (packs layout) (parameters layout prog input valid rate hrate hstack standardChoices).schedule
-        (parameters layout prog input valid rate hrate hstack standardChoices).security Compose.openingClaimBound :=
-  Compose.knowledgeSoundness (parameters layout prog input valid rate hrate hstack standardChoices) prover
+    (prover : Retained.Strategy (Compose.protocol (parameters layout prog input valid rate hrate hstack productionChoices)).tree
+      (Compose.protocol (parameters layout prog input valid rate hrate hstack productionChoices)).roles) :
+    Pr{let path ← Retained.play (Compose.protocol (parameters layout prog input valid rate hrate hstack productionChoices)).roles (Compose.certificate (parameters layout prog input valid rate hrate hstack productionChoices)).challenges prover}[
+      Retained.Failure (Compose.certificate (parameters layout prog input valid rate hrate hstack productionChoices)).extractor path] ≤
+      Compose.totalError prog layout (packs layout) (parameters layout prog input valid rate hrate hstack productionChoices).schedule
+        (parameters layout prog input valid rate hrate hstack productionChoices).security Compose.openingClaimBound :=
+  Compose.knowledgeSoundness (parameters layout prog input valid rate hrate hstack productionChoices) prover
 
 /-- A good extraction path yields a valid execution represented by the same extracted physical stack. -/
 theorem extracted_execution (layout : Layout) (prog : Program) (input : PublicInput)

@@ -47,7 +47,7 @@ def smallInput : PublicInput := ⟨fun _ => 0⟩
 noncomputable def smallParameters :
     LeanVmSecurity.Compose.Parameters smallProgram smallInput
       (stackVars smallProgram smallLayout) (packs smallLayout) :=
-  parameters smallLayout smallProgram smallInput smallLayout_valid 1 (by decide) smallLayout_stack standardChoices
+  parameters smallLayout smallProgram smallInput smallLayout_valid 1 (by decide) smallLayout_stack productionChoices
 
 example : Nonempty (LeanVmSecurity.Compose.Parameters smallProgram smallInput
     (stackVars smallProgram smallLayout) (packs smallLayout)) := ⟨smallParameters⟩
@@ -56,11 +56,11 @@ example : Nonempty (LeanVmSecurity.Compose.Parameters smallProgram smallInput
 noncomputable def smallParametersAtRate (rate : ℕ) (hrate : 1 ≤ rate ∧ rate ≤ 4) :
     LeanVmSecurity.Compose.Parameters smallProgram smallInput
       (stackVars smallProgram smallLayout) (packs smallLayout) :=
-  parameters smallLayout smallProgram smallInput smallLayout_valid rate hrate smallLayout_stack standardChoices
+  parameters smallLayout smallProgram smallInput smallLayout_valid rate hrate smallLayout_stack productionChoices
 
 example : LeanVmSecurity.Compose.initialRate (smallParametersAtRate 4 (by decide)).schedule = 4 :=
   parameters_initialRate smallLayout smallProgram smallInput smallLayout_valid 4 (by decide)
-    smallLayout_stack standardChoices
+    smallLayout_stack productionChoices
 
 example : (List.ofFn (tableValueColumn 5)) =
     List.range 13 ++ (List.range 25).map (40 + ·) ++ (List.range 25).map (90 + ·) ++
