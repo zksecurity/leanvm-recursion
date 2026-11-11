@@ -1,0 +1,120 @@
+/-
+Copyright (c) 2026 zkSecurity.
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
+module
+
+public import LeanVmSecurity.Compiled.RecordGames
+public import LeanVmSecurity.Compiled.AwareRandomOracle
+
+/-! The dictionary of an oracle query log and its agreement with `MerkleTrace.recover`. In the
+random-oracle instance of the record games, the listed hash inputs are the adversary's commitment
+queries: the dictionary entries are the logged (answer, input) pairs. Wherever `recover` finds an
+operation below a root, the dictionary-driven node extraction predicts exactly that operation. -/
+
+set_option autoImplicit false
+set_option smartUnfolding false
+set_option backward.isDefEq.respectTransparency false
+set_option maxRecDepth 8192
+set_option maxHeartbeats 1600000
+
+@[expose] public section
+namespace LeanVmSecurity.Compiled.MerkleTrace
+open LeanVmSecurity.Field MixedMerkleTree.Knowledge
+open OracleComp OracleSpec Interaction.Oracle.Security
+open Commit.RandomOracleTrace
+
+variable {Key : Type} {Response : Key → Type}
+
+/-- The digest-preimage entries of the commitment queries in a log, in log order. -/
+def logEntries : QueryLog (Spec Response) → List (Commit.Digest × ByteArray)
+  | [] => []
+  | ⟨.inl input, value⟩ :: log => (value, input) :: logEntries log
+  | ⟨.inr _, _⟩ :: log => logEntries log
+
+/-- Reverse lookup in the logged entries is the log's reverse lookup. -/
+theorem lookupEntry_logEntries (log : QueryLog (Spec Response)) (value : Commit.Digest) :
+    Wire.lookupEntry (logEntries log) value = lookup log value := by
+  induction log with
+  | nil => rfl
+  | cons entry log ih =>
+      rcases entry with ⟨query, answer⟩
+      cases query with
+      | inl input =>
+          change Wire.lookupEntry ((answer, input) :: logEntries log) value = _
+          rw [lookup.eq_2]
+          unfold Wire.lookupEntry at ih ⊢
+          rw [List.find?_cons]
+          by_cases same : (answer : Commit.Digest) = value
+          · simp only [same, beq_self_eq_true, Option.map_some, ↓reduceIte]
+          · have different : (@BEq.beq Commit.Digest _ answer value) = false :=
+              beq_eq_false_iff_ne.mpr same
+            simp only [different, ih, same, ↓reduceIte]
+      | inr key =>
+          change Wire.lookupEntry (logEntries log) value = _
+          rw [lookup.eq_3, ih]
+
+/-- The log dictionary decodes the log's reverse lookup at the requested stage. -/
+theorem dictionary_logEntries (log : QueryLog (Spec Response)) (stage : Stage) (value : Commit.Digest) :
+    Wire.dictionary (logEntries log) stage value =
+      ((lookup log value).bind (Wire.decodeOperationInput stage)).getD (.inl []) := by
+  simp only [Wire.dictionary, lookupEntry_logEntries]
+
+end LeanVmSecurity.Compiled.MerkleTrace
+
+namespace LeanVmSecurity.Compiled.Indexed
+open LeanVmSecurity.Field MixedMerkleTree.Knowledge
+open OracleComp OracleSpec Interaction.Oracle.Security
+open Commit.RandomOracleTrace
+
+variable {Key : Type} {Response : Key → Type} (hash : ByteArray → Commit.Digest) {S : Type}
+  (family : Family S) (proof : Proof family)
+
+/-- A record's tree at an occurrence commits to the single root in its cap. -/
+theorem merkleAdversary_cap (slot : ℕ) :
+    (merkleAdversary hash family (fun _ : PUnit => proof) slot PUnit.unit).1 =
+      [(treeAt family (fun _ : PUnit => proof) slot PUnit.unit).root] := rfl
+
+/-- Wherever `recover` finds an operation below a record's root in a log, the node extraction driven by
+that log's dictionary predicts exactly that operation. -/
+theorem recover_prediction (log : QueryLog (MerkleTrace.Spec Response)) (slot : ℕ)
+    (v : MixedMerkleTree.Knowledge.Position)
+    (valid : v.Valid (treeAt family (fun _ : PUnit => proof) slot PUnit.unit).height 0 (fun _ => false))
+    (op : Op (List K) Commit.Digest)
+    (recovered : MerkleTrace.recover log (treeAt family (fun _ : PUnit => proof) slot PUnit.unit).root v = some op) :
+    dictionaryExtractor (MerkleTrace.logEntries log) v
+      (nodeAdversary hash family (fun _ : PUnit => proof) (dictionaryExtractor (MerkleTrace.logEntries log)) slot v)
+        PUnit.unit = op := by
+  induction v using (measure MixedMerkleTree.Knowledge.Position.rank).wf.induction generalizing op with
+  | h v ih =>
+    simp only [targetMap, MerkleTrace.dictionary_logEntries]
+    rw [MerkleTrace.recover] at recovered
+    rw [nodeAdversary]
+    revert recovered
+    cases edge : v.parent 0 (fun _ => false) with
+    | none =>
+        intro recovered
+        have index := MerkleTrace.root_index _ v valid edge
+        simp only [Option.bind_some] at recovered
+        simp only [merkleAdversary_cap, index, List.getD_cons_zero, recovered, Option.getD_some]
+    | some pair =>
+        obtain ⟨parent, right⟩ := pair
+        intro recovered
+        obtain ⟨value, target, found⟩ := Option.bind_eq_some_iff.mp recovered
+        obtain ⟨parentOp, parentRecovered, child⟩ := Option.bind_eq_some_iff.mp target
+        cases parentOp with
+        | inl payload => cases child
+        | inr children =>
+            have parentValid := (MixedMerkleTree.Knowledge.mem_positions _ 0 (fun _ => false) parent).mp
+              (MixedMerkleTree.Knowledge.parent_mem_positions _ 0 (fun _ => false) v parent right
+                ((MixedMerkleTree.Knowledge.mem_positions _ 0 (fun _ => false) v).mpr valid) edge)
+            have parentPrediction := ih parent
+              (MixedMerkleTree.Knowledge.Position.parent_rank_lt 0 (fun _ => false) v parent right edge)
+              parentValid (.inr children) parentRecovered
+            dsimp only
+            rw [parentPrediction]
+            dsimp only [opChildren]
+            have side : (if right = true then children.2 else children.1) = value := Option.some.inj child
+            rw [side, found, Option.getD_some]
+
+end LeanVmSecurity.Compiled.Indexed

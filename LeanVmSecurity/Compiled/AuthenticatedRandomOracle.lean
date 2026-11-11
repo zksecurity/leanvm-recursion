@@ -23,7 +23,7 @@ open scoped ENNReal
 variable {S : Type} (family : Indexed.Family S) [DecidableEq (Key family)]
 
 /-- On nonexceptional traces, adaptive success pays the actual program's query budget. -/
-theorem good_experiment_le (A : OracleComp (Spec family) (Option (Output family)))
+theorem good_experiment_le (A : OracleComp (Spec family) (List (Output family)))
     (queries : ℕ) (bounded : IsTotalQueryBound (experiment family A) queries)
     (error : ℝ≥0∞) (errors : ∀ key, Indexed.witnessQueryError family key ≤ error) :
     Pr{let result ← (simulateQ randomOracle (experiment family A).withQueryLog).run' ∅}[
@@ -52,7 +52,7 @@ noncomputable def queryError : ByteArray ⊕ Key family → ℝ≥0∞
   | .inr key => Indexed.witnessQueryError family key
 
 /-- Good-trace success is bounded by the sum of actual key-dependent charges along each run. -/
-theorem good_experiment_le_weighted (A : OracleComp (Spec family) (Option (Output family)))
+theorem good_experiment_le_weighted (A : OracleComp (Spec family) (List (Output family)))
     (budget : ℝ≥0∞)
     (bounded : WorstCaseCostBound (experiment family A) ⟨queryError family⟩ budget) :
     Pr{let result ← (simulateQ randomOracle (experiment family A).withQueryLog).run' ∅}[
@@ -76,7 +76,7 @@ theorem good_experiment_le_weighted (A : OracleComp (Spec family) (Option (Outpu
     exact queried
 
 /-- Hash exceptions in the exact same logged execution have the explicit 256-bit birthday bound. -/
-theorem experiment_exception_le (A : OracleComp (Spec family) (Option (Output family)))
+theorem experiment_exception_le (A : OracleComp (Spec family) (List (Output family)))
     (queries : ℕ) (bounded : IsTotalQueryBound (experiment family A) queries)
     (rootCount : ℕ) (boundedRoots : ∀ key, (roots family key).length ≤ rootCount) :
     Pr{let result ← (simulateQ randomOracle (experiment family A).withQueryLog).run' ∅}[
@@ -89,7 +89,7 @@ theorem experiment_exception_le (A : OracleComp (Spec family) (Option (Output fa
 
 /-- The shared-oracle authenticated witness game pays rank density plus chronological hash exceptions.
 The budget includes adversary and verifier queries; no global authentication envelope is assumed. -/
-theorem experiment_le (A : OracleComp (Spec family) (Option (Output family)))
+theorem experiment_le (A : OracleComp (Spec family) (List (Output family)))
     (queries : ℕ) (bounded : IsTotalQueryBound (experiment family A) queries)
     (rootCount : ℕ) (boundedRoots : ∀ key, (roots family key).length ≤ rootCount)
     (error : ℝ≥0∞) (errors : ∀ key, Indexed.witnessQueryError family key ≤ error) :
@@ -111,7 +111,7 @@ theorem experiment_le (A : OracleComp (Spec family) (Option (Output family)))
 
 /-- The authenticated game's key-dependent budget uses each queried statement and rank separately,
 column queries included. Hashes contribute only to the chronological hash-exception term. -/
-theorem experiment_le_weighted (A : OracleComp (Spec family) (Option (Output family)))
+theorem experiment_le_weighted (A : OracleComp (Spec family) (List (Output family)))
     (queries : ℕ) (bounded : IsTotalQueryBound (experiment family A) queries)
     (rootCount : ℕ) (boundedRoots : ∀ key, (roots family key).length ≤ rootCount)
     (budget : ℝ≥0∞)
@@ -134,7 +134,7 @@ theorem experiment_le_weighted (A : OracleComp (Spec family) (Option (Output fam
 
 /-- Independent private random tapes preserve uniform total and weighted oracle-budget bounds. -/
 theorem randomized_experiment_le_weighted {Coins : Type} [SampleableType Coins]
-    (A : Coins → OracleComp (Spec family) (Option (Output family)))
+    (A : Coins → OracleComp (Spec family) (List (Output family)))
     (queries : ℕ) (bounded : ∀ coins, IsTotalQueryBound (experiment family (A coins)) queries)
     (rootCount : ℕ) (boundedRoots : ∀ key, (roots family key).length ≤ rootCount)
     (budget : ℝ≥0∞)

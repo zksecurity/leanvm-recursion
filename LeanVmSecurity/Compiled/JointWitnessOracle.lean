@@ -128,9 +128,46 @@ theorem check_target_queried (output : Output family)
   exact List.mem_append_right _ (List.mem_map.mpr
     ⟨output.1, WitnessRandomOracle.target_mem_verificationKeys output.1, rfl⟩)
 
-/-- The adversary and verification share one random-oracle cache for both namespaces. -/
-noncomputable def experiment (A : OracleComp (Spec family) (Option (Output family))) : OracleComp (Spec family) Bool :=
-  A >>= check family
+/-- Check every record through the shared oracle; the game is won when some record passes. -/
+noncomputable def checkAll : List (Output family) → OracleComp (Spec family) Bool
+  | [] => pure false
+  | output :: rest => do
+      let won ← check family (some output)
+      let others ← checkAll rest
+      return won || others
+
+/-- Replaying the record checker decides whether some record passes the hash-parameterized checker. -/
+theorem checkAll_eq (outputs : List (Output family))
+    (table : (query : ByteArray ⊕ Key family) → (Spec family).Range query) :
+    evalWithAnswerFn (QueryImpl.ofFn table) (checkAll family outputs) =
+      outputs.any fun output =>
+        Indexed.checkWith family (fun input => table (.inl input)) (fun key => table (.inr key)) (some output) := by
+  induction outputs with
+  | nil => rfl
+  | cons output rest ih =>
+      rw [checkAll.eq_2]
+      simp only [evalWithAnswerFn_bind, evalWithAnswerFn_pure, check_eq, ih, List.any_cons]
+
+/-- Every query of a listed record's check belongs to the record checker's log. -/
+theorem checkAll_log (outputs : List (Output family))
+    (table : (query : ByteArray ⊕ Key family) → (Spec family).Range query)
+    (output : Output family) (member : output ∈ outputs) :
+    ∀ entry ∈ tableQueryLog (check family (some output)) table,
+      entry ∈ tableQueryLog (checkAll family outputs) table := by
+  intro entry entryMember
+  induction outputs with
+  | nil => cases member
+  | cons head rest ih =>
+      rw [checkAll.eq_2]
+      simp only [tableQueryLog_bind, tableQueryLog_pure, List.append_nil]
+      rcases List.mem_cons.mp member with rfl | member
+      · exact List.mem_append_left _ entryMember
+      · exact List.mem_append_right _ (ih member)
+
+/-- The adversary outputs a list of records; the verifier checks each on the shared cache. -/
+noncomputable def experiment (A : OracleComp (Spec family) (List (Output family))) :
+    OracleComp (Spec family) Bool :=
+  A >>= checkAll family
 
 /-- The verifier charges all raw authentication inputs and all ancestor/target challenge reads. -/
 def verificationQueries (output : Output family) : ℕ :=
@@ -147,15 +184,25 @@ theorem check_queryBound (output : Output family) :
   simpa only [Nat.add_zero] using
     isTotalQueryBound_bind (readChallenges_queryBound family key) (n₂ := 0) (fun _ => by trivial)
 
-/-- A uniform cap on output verification adds to the adversary's budget, including rejected outputs. -/
-theorem experiment_queryBound (A : OracleComp (Spec family) (Option (Output family)))
+/-- Checking a list of records costs the sum of the records' verifier budgets. -/
+theorem checkAll_queryBound (outputs : List (Output family)) :
+    IsTotalQueryBound (checkAll family outputs) (outputs.map (verificationQueries family)).sum := by
+  induction outputs with
+  | nil => trivial
+  | cons output rest ih =>
+      rw [checkAll.eq_2]
+      simp only [List.map_cons, List.sum_cons]
+      apply isTotalQueryBound_bind (check_queryBound family output)
+      intro won
+      simpa only [Nat.add_zero] using isTotalQueryBound_bind ih (n₂ := 0) (fun _ => by trivial)
+
+/-- A uniform cap on the verification of every output list adds to the adversary's budget. -/
+theorem experiment_queryBound (A : OracleComp (Spec family) (List (Output family)))
     (adversaryQueries verifierQueries : ℕ) (bounded : IsTotalQueryBound A adversaryQueries)
-    (cap : ∀ output, verificationQueries family output ≤ verifierQueries) :
+    (cap : ∀ outputs : List (Output family), (outputs.map (verificationQueries family)).sum ≤ verifierQueries) :
     IsTotalQueryBound (experiment family A) (adversaryQueries + verifierQueries) := by
   apply isTotalQueryBound_bind bounded
-  intro output
-  cases output with
-  | none => trivial
-  | some output => exact (check_queryBound family output).mono (cap output)
+  intro outputs
+  exact (checkAll_queryBound family outputs).mono (cap outputs)
 
 end LeanVmSecurity.Compiled.JointWitnessOracle

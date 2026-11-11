@@ -66,8 +66,9 @@ theorem frozenBad_density (program : OracleComp (Spec family) α) (key : Key fam
   exact ((Indexed.witnessRefinement family).toWitnessCIRelation.bad_bound key
     (frozenWords family program table key)).trans (Indexed.witness_error_le family key)
 
-/-- On a nonexceptional trace, winning the exact oracle game yields a frozen-prefix bad event. -/
-theorem experiment_frozenBad (A : OracleComp (Spec family) (Option (Output family)))
+/-- On a nonexceptional trace, winning the exact oracle game with some listed record yields a
+frozen-prefix bad event. -/
+theorem experiment_frozenBad (A : OracleComp (Spec family) (List (Output family)))
     (table : (query : ByteArray ⊕ Key family) → (Spec family).Range query)
     (good : ¬ Bad (MerkleTrace.references (roots family))
       (freshen (tableQueryLog (experiment family A) table) []))
@@ -75,31 +76,29 @@ theorem experiment_frozenBad (A : OracleComp (Spec family) (Option (Output famil
     ∃ key, ⟨.inr key, table (.inr key)⟩ ∈ tableQueryLog (experiment family A) table ∧
       FrozenBad family (experiment family A) key table := by
   classical
-  simp only [experiment, evalWithAnswerFn_bind, check_eq] at won
-  cases result : evalWithAnswerFn (QueryImpl.ofFn table) A with
-  | none => simp only [result, Indexed.checkWith, Bool.false_eq_true] at won
-  | some output =>
-      rw [result] at won
-      obtain ⟨key, words, auth⟩ := output
-      have win := won
-      simp only [Indexed.checkWith, Bool.and_eq_true] at win
-      have target : ⟨.inr key, table (.inr key)⟩ ∈ tableQueryLog (experiment family A) table := by
-        rw [experiment, tableQueryLog_bind, result]
-        exact List.mem_append_right _ (check_target_queried family ⟨key, words, auth⟩ table)
-      refine ⟨key, target, ?_⟩
-      have related := composed_authenticated_first_snapshot (roots family) (experiment family A) table key
-        target good (family.params key.1) key.2 words auth (fun _ member => member)
-        (fun pre => table (.inr ⟨key.1, pre⟩))
-        (fun pre => (Indexed.witnessRefinement family).toWitnessCIRelation.challengeEq ⟨key.1, pre⟩)
-        win.1.1.2
-        (by rw [OracleAuthentication.checkPrefix_eq]; exact win.1.2)
-        (fun entry member => by
-          rw [experiment, tableQueryLog_bind, result]
-          exact List.mem_append_right _ (check_authentication_log family ⟨key, words, auth⟩ table entry member))
-      exact (Indexed.witnessRefinement family).toWitnessCIRelation.monotone key words
-        (frozenWords family (experiment family A) table key) related
-        (fun query => by simpa only [query, Bool.not_true, Bool.false_or] using win.1.1.1)
-        (table (.inr key))
-        (((Indexed.witnessRefinement family).toWitnessCIRelation.check_iff _ _ _).mp win.2)
+  simp only [experiment, evalWithAnswerFn_bind, checkAll_eq] at won
+  obtain ⟨output, member, win⟩ := List.any_eq_true.mp won
+  have logged : ∀ entry ∈ tableQueryLog (check family (some output)) table,
+      entry ∈ tableQueryLog (experiment family A) table := by
+    intro entry entryMember
+    rw [experiment, tableQueryLog_bind]
+    exact List.mem_append_right _ (checkAll_log family _ table output member entry entryMember)
+  obtain ⟨key, words, auth⟩ := output
+  simp only [Indexed.checkWith, Bool.and_eq_true] at win
+  have target : ⟨.inr key, table (.inr key)⟩ ∈ tableQueryLog (experiment family A) table :=
+    logged _ (check_target_queried family ⟨key, words, auth⟩ table)
+  refine ⟨key, target, ?_⟩
+  have related := composed_authenticated_first_snapshot (roots family) (experiment family A) table key
+    target good (family.params key.1) key.2 words auth (fun _ member => member)
+    (fun pre => table (.inr ⟨key.1, pre⟩))
+    (fun pre => (Indexed.witnessRefinement family).toWitnessCIRelation.challengeEq ⟨key.1, pre⟩)
+    win.1.1.2
+    (by rw [OracleAuthentication.checkPrefix_eq]; exact win.1.2)
+    (fun entry entryMember => logged entry (check_authentication_log family ⟨key, words, auth⟩ table entry entryMember))
+  exact (Indexed.witnessRefinement family).toWitnessCIRelation.monotone key words
+    (frozenWords family (experiment family A) table key) related
+    (fun query => by simpa only [query, Bool.not_true, Bool.false_or] using win.1.1.1)
+    (table (.inr key))
+    (((Indexed.witnessRefinement family).toWitnessCIRelation.check_iff _ _ _).mp win.2)
 
 end LeanVmSecurity.Compiled.JointWitnessOracle
