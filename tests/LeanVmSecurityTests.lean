@@ -318,3 +318,6 @@ public import LeanVmSecurityTests.GuestClaimListHash
 
 public import LeanVmSecurityTests.GuestClaimListTail
 public import LeanVmSecurityTests.GuestClaimListSource
+
+public import LeanVmSecurityTests.GuestMainClaims
+public import LeanVmSecurityTests.GuestFsPacking
