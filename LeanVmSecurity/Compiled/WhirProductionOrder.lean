@@ -119,8 +119,14 @@ def roundOrders {rest : Protocol} (suffix : Presentation rest) (orders : Message
 def whirOrders : {n : ℕ} → (s : Whir.Schedule K n) → MessageOrders (whirPresentation s).coin
   | _, .last lanes tail _ _ => roundOrders _
       (fun _ _ _ => roundOrders .done PUnit.unit tail) lanes
-  | _, .more lanes _ _ rest => roundOrders _
-      (fun _ => (oracleOrder rest, fun _ _ _ => whirOrders rest)) lanes
+  | _, @Whir.Schedule.more _ tail lanes encoding queries rest =>
+      roundOrders (.sender quadraticEvents fun _ => .merkle (extensionLayout rest)
+        (.challenge id (fun _ => rfl) (vectorDraw tail)
+          (.sender (fun value => fieldEvents ![value]) (fun _ =>
+            .sender quadraticEvents fun _ =>
+              .grind 17 (.challenge id (fun _ => rfl) (queryDraw queries (tail + encoding.rate))
+                (whirWirePresentation rest))))))
+        (fun _ => (oracleOrder rest, fun _ _ _ => whirOrders rest)) lanes
 
 /-- Encoded fold normalization preserves the actual suffix order under every public quadratic. -/
 theorem normalizedFolds_ordered {vars : ℕ} (enc : Whir.Encoding K vars) (ι : K →+* E)

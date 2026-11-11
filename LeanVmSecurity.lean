@@ -137,3 +137,4 @@ public import LeanVmSecurity.Compiled.WhirWitnessOrder
 public import LeanVmSecurity.Compiled.RefinementOrder
 public import LeanVmSecurity.Compiled.WhirProductionOrder
 public import LeanVmSecurity.Compiled.ComposedWitnessOrder
+public import LeanVmSecurity.Compiled.AuthenticatedRandomOracle
