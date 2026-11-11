@@ -6,6 +6,7 @@ module
 
 public import LeanVmSecurity.Recursion.BatchOracle
 public import ArkLib.Data.Probability.Instances
+public import LeanVmSecurity.Compiled.CostScale
 
 /-! The batching relation's density at every challenge key. The lambda draw over `2n` claims of
 `n` children is bad with probability at most `(2n - 1) / |E|`: the batched discrepancy is a nonzero
@@ -342,6 +343,120 @@ theorem lambda_bad_le (inputs : List (Input setup)) (false_input : ¬ AllTrue in
   refine (prEvent_mono _ _ _ (fun lambda equal => ?_)).trans bound
   rw [eval, equal, sub_self, eval_zero]
 
+/-- Every input contributes its fresh and carried claims. -/
+theorem claims_length (inputs : List (Input setup)) : (claims inputs).length = 2 * inputs.length := by
+  induction inputs with
+  | nil => rfl
+  | cons input inputs ih =>
+    simp only [claims, List.flatMap_cons, List.length_append, List.length_cons, List.length_nil] at ih ⊢
+    omega
+
+/-- The root predicate of the round labels is the running residual claim. -/
+theorem roundLabels_input (inputs : List (Input setup)) (lambda : E) (n : ℕ) (point : List E)
+    (current : E) (witness : PUnit) :
+    Retained.input (roundLabels inputs lambda n point current) witness ↔
+      current = residual inputs lambda point := by
+  cases n <;> exact Iff.rfl
+
+/-- Every sumcheck key draws a field element. -/
+theorem roundsChallenge_eq : (n : ℕ) → (pre : Prefix PUnit (roundsCoin n)) → pre.Challenge = E
+  | 0, ⟨_, pre⟩ => nomatch pre
+  | _ + 1, ⟨_, .inl _⟩ => rfl
+  | n + 1, ⟨_, .inr ⟨_, pre⟩⟩ => roundsChallenge_eq n pre
+
+/-- A quadratic sumcheck key is bad only at a root of a degree-two discrepancy that is nonzero
+somewhere, fixed by the strict prefix. -/
+theorem rounds_bad (inputs : List (Input setup)) (lambda : E) : (n : ℕ) → (point : List E) →
+    (current : E) → (pre : Prefix PUnit (roundsCoin n)) → (table : PrefixTable PUnit (roundsCoin n)) →
+    ∃ f : E → E, PolyLE 2 f ∧ ∀ value : pre.Challenge,
+      ¬ roundState inputs lambda n point current
+          (CorrelationIntractable.prefixBefore (roundsCoin n) pre table) →
+        roundState inputs lambda n point current
+          (CorrelationIntractable.prefixAfter (roundsCoin n) pre table value) →
+        (∃ r, f r ≠ 0) ∧ f (cast (roundsChallenge_eq n pre) value) = 0
+  | 0, _, _, ⟨_, pre⟩, _ => nomatch pre
+  | n + 1, point, current, ⟨message, .inl _⟩, _ => by
+    refine ⟨fun r => evaluate current message r - residual inputs lambda (point ++ [r]),
+      (PolyLE.evaluate_quadratic current message).sub (PolyLE.residual_quadratic inputs lambda point),
+      fun value before after => ⟨?_, ?_⟩⟩
+    · by_contra zero
+      apply before
+      refine ⟨PUnit.unit, rfl, fun r => ?_⟩
+      by_contra ne
+      exact zero ⟨r, sub_ne_zero.mpr ne⟩
+    · obtain ⟨_, _, equal⟩ := after
+      exact sub_eq_zero.mpr ((roundLabels_input inputs lambda n _ _ _).mp equal)
+  | n + 1, point, current, ⟨message, .inr ⟨_, pre⟩⟩, table =>
+    rounds_bad inputs lambda n (point ++ [(show E from table ⟨message, .inl PUnit.unit⟩)])
+      (evaluate current message (show E from table ⟨message, .inl PUnit.unit⟩)) pre
+      (fun q => table ⟨message, .inr ⟨PUnit.unit, q⟩⟩)
+
+/-- The batching density at a key with `n` children is at most `2 max(1, n) / |E|`: the lambda draw
+pays at most `2n - 1` roots and each sumcheck round at most two. -/
+theorem density_le (key : Key setup) :
+    density setup key ≤ ((2 * max 1 key.1.length : ℕ) : ℝ≥0∞) / Fintype.card E := by
+  classical
+  unfold density
+  refine iSup_le fun table => ?_
+  obtain ⟨inputs, pre⟩ := key
+  have bound : ∀ (event : E → Prop) (d : ℕ), d ≤ 2 * max 1 inputs.length →
+      Pr{let value ← ($ᵗ E : ProbComp E)}[event value] ≤ (d : ℝ≥0∞) / Fintype.card E →
+      Pr{let value ← ($ᵗ E : ProbComp E)}[event value] ≤
+        ((2 * max 1 inputs.length : ℕ) : ℝ≥0∞) / Fintype.card E :=
+    fun _ d le h => h.trans (ENNReal.div_le_div_right (by exact_mod_cast le) _)
+  match pre with
+  | .inl _ =>
+    by_cases allTrue : AllTrue inputs
+    · refine le_trans (le_of_eq (prEvent_eq_zero_of_forall_not _ _ fun value bad => ?_)) zero_le
+      obtain ⟨_, -, before, -⟩ := bad
+      exact before ⟨PUnit.unit, rfl, allTrue⟩
+    · refine bound _ ((claims inputs).length - 1) ((Nat.sub_le _ _).trans (by rw [claims_length]; omega)) ?_
+      refine (prEvent_mono _ _ _ fun value bad => ?_).trans (lambda_bad_le inputs allTrue)
+      obtain ⟨_, -, -, ⟨_, _, equal⟩⟩ := bad
+      exact equal
+  | .inr ⟨_, sub⟩ =>
+    let fibre := Table.fibre table inputs
+    obtain ⟨f, degree, roots⟩ := rounds_bad inputs (fibre (.inl PUnit.unit)) setup.variables []
+      (target inputs (fibre (.inl PUnit.unit))) sub (fun q => fibre (.inr ⟨PUnit.unit, q⟩))
+    by_cases nonzero : ∃ r, f r ≠ 0
+    · have zeros := degree.prob_zero_le nonzero
+      rw [← SampleableType.prEvent_map_cast_uniformSample (roundsChallenge_eq setup.variables (sub : Prefix PUnit (roundsCoin setup.variables))), prEvent_map] at zeros
+      refine (prEvent_mono _ _ _ (fun value bad => ?_)).trans
+        (zeros.trans (ENNReal.div_le_div_right (by exact_mod_cast (show 2 ≤ 2 * max 1 inputs.length by omega)) _))
+      obtain ⟨_, -, before, after⟩ := bad
+      exact (roots value before after).2
+    · refine le_trans (le_of_eq (prEvent_eq_zero_of_forall_not _ _ fun value bad => ?_)) zero_le
+      obtain ⟨_, -, before, after⟩ := bad
+      exact nonzero (roots value before after).1
+
 end Algebra
+
+variable (setup : Setup)
+
+/-- The child weight of a challenge call: its number of children, at least one. -/
+def childWeight {setup : Setup} (key : Key setup) : ℝ≥0∞ := (max 1 key.1.length : ℕ)
+
+variable [DecidableEq (Key setup)]
+
+/-- With a lazily sampled challenge oracle, some listed batching transcript escapes with probability
+at most `2 · children / 2^192`, where `children` bounds the summed child weights of the challenge
+calls along every execution: at most the number of calls times the largest child count. -/
+theorem escape_randomOracle_children (A : OracleComp (Spec setup) (List (Transcript setup)))
+    (children : ℝ≥0∞)
+    (bounded : WorstCaseCostBound (experiment setup A) ⟨childWeight⟩ children) :
+    Pr{let result ← (simulateQ randomOracle (experiment setup A)).run' ∅}[
+      ∃ transcript ∈ result.1, BatchEscape setup result.2 transcript] ≤ 2 * children / 2 ^ 192 := by
+  have card : (Fintype.card E : ℝ≥0∞) = 2 ^ 192 := by
+    rw [show Fintype.card E = 2 ^ 192 from BF64.card_ext3]
+    norm_num
+  have charge (key : Key setup) : density setup key ≤ (2 / 2 ^ 192) * childWeight key := by
+    refine (density_le key).trans (le_of_eq ?_)
+    rw [card, childWeight, ENNReal.div_eq_inv_mul, ENNReal.div_eq_inv_mul, Nat.cast_mul]
+    push_cast
+    ring
+  have scaled := Compiled.worstCaseCostBound_scale _ _ _ (fun key => by simp [childWeight]) _ charge _ bounded
+  refine (escape_randomOracle_le_weighted setup A _ scaled).trans (le_of_eq ?_)
+  rw [ENNReal.div_eq_inv_mul, ENNReal.div_eq_inv_mul]
+  ring
 
 end LeanVmSecurity.Recursion.Batch

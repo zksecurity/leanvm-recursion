@@ -21,12 +21,14 @@ public import LeanVmSecurity.Compiled.Soundness
 public import LeanVmSecurity.Compiled.Statement
 public import LeanVmSecurity.Compiled.Indexed
 public import LeanVmSecurity.Compiled.ErrorLevels
+public import LeanVmSecurity.Compiled.RecordOracleBits
 public import LeanVmSecurity.Wire.Announcement
 public import LeanVmSecurity.Compiled.Leaves
 public import LeanVmSecurity.Compiled.Terminal
 public import LeanVmSecurity.Compiled.TargetAuthentication
 public import LeanVmSecurity.Compiled.TargetExtraction
 public import LeanVmSecurity.Recursion.Soundness
+public import LeanVmSecurity.Recursion.BatchDensity
 public import LeanVmSecurity.Recursion.Extraction
 public import LeanVmSecurity.Wire.Recursion
 public import LeanVmSecurity.Application
