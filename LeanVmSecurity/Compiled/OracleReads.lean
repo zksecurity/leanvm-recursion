@@ -291,4 +291,71 @@ theorem pathQ_eq (hash : ByteArray → Commit.Digest)
     QueryImpl.ofFn_apply, Commit.leafWith, hashQ_agree hash _ table head]
   exact climbQ_eq hash table path.index _ path.siblings agree
 
+/-- Every compression of a climb is a logged read with its table answer. -/
+theorem climbQ_reads (table : (query : ByteArray ⊕ Key) → (MerkleTrace.Spec Response).Range query) :
+    (i : ℕ) → (x : Commit.Digest) → (path : List Commit.Digest) → (l : ℕ) → (bound : l < path.length) →
+    (⟨.inl (pairInput (i >>> l)
+        (MixedMerkleTree.climb (Commit.leafWith fun input => table (.inl input))
+          (Commit.pairWith fun input => table (.inl input)) (fun _ => none) i x (path.take l)) path[l]),
+      table (.inl _)⟩ : (query : ByteArray ⊕ Key) × (MerkleTrace.Spec Response).Range query) ∈
+      tableQueryLog (climbQ i x path) table
+  | _, _, [], _, bound => absurd bound (Nat.not_lt_zero _)
+  | i, x, s :: rest, 0, _ => by
+      simp only [climbQ, hashQ, tableQueryLog_query_bind, Nat.shiftRight_zero, List.take_zero,
+        MixedMerkleTree.climb, List.getElem_cons_zero]
+      exact List.mem_cons_self
+  | i, x, s :: rest, l + 1, bound => by
+      simp only [climbQ, hashQ, tableQueryLog_query_bind]
+      apply List.mem_cons_of_mem
+      have recursive := climbQ_reads table (i / 2) (table (.inl (pairInput i x s))) rest l
+        (by simpa only [List.length_cons, Nat.add_lt_add_iff_right] using bound)
+      have shift : i >>> (l + 1) = (i / 2) >>> l := by
+        rw [Nat.shiftRight_eq_div_pow, Nat.shiftRight_eq_div_pow, Nat.pow_succ, Nat.div_div_eq_div_mul,
+          Nat.mul_comm]
+      have step : MixedMerkleTree.climb (Commit.leafWith fun input => table (.inl input))
+          (Commit.pairWith fun input => table (.inl input)) (fun _ => none) i x (s :: rest.take l) =
+          MixedMerkleTree.climb (Commit.leafWith fun input => table (.inl input))
+            (Commit.pairWith fun input => table (.inl input)) (fun _ => none) (i / 2)
+            (table (.inl (pairInput i x s))) (rest.take l) := by
+        rw [MixedMerkleTree.climb, MixedMerkleTree.inject, pairUp_pairWith]
+      rw [List.take_succ_cons, step, shift]
+      exact recursive
+
+/-- Every operation of a wire path at a valid position on its own leaf path is a logged read. -/
+theorem pathQ_ops (table : (query : ByteArray ⊕ Key) → (MerkleTrace.Spec Response).Range query)
+    (path : Commit.Path) (height : ℕ) (length : path.siblings.length = height)
+    (u : MixedMerkleTree.Knowledge.Position) (valid : u.Valid height 0 (fun _ => false))
+    (onPath : path.index >>> (height - u.depth) = u.index) :
+    (⟨.inl (Commit.operationBytes (path.toMixed.opAt (Commit.leafWith fun input => table (.inl input))
+        (Commit.pairWith fun input => table (.inl input)) [] height 0 u)), table (.inl _)⟩ :
+      (query : ByteArray ⊕ Key) × (MerkleTrace.Spec Response).Range query) ∈
+      tableQueryLog (pathQ path) table := by
+  obtain ⟨-, depthLe, -, stage⟩ := valid
+  rcases u with ⟨depth, index, stage'⟩
+  cases stage' with
+  | leaf =>
+      simp only [pathQ, hashQ, tableQueryLog_query_bind]
+      exact List.mem_cons_self
+  | children =>
+      have below : depth < height := stage
+      simp only [pathQ, hashQ, tableQueryLog_query_bind]
+      apply List.mem_cons_of_mem
+      have reads := climbQ_reads table path.index (table (.inl (Commit.leafBytes path.leaf))) path.siblings
+        (height - depth - 1) (by omega)
+      have sibling : path.siblings.getD (height - depth - 1) (Commit.leafWith (fun input => table (.inl input)) []) =
+          path.siblings[height - depth - 1]'(by omega) := by
+        rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega), Option.getD_some]
+      simp only [MixedMerkleTree.Knowledge.Opening.opAt, MixedMerkleTree.Knowledge.Opening.childPair,
+        MixedMerkleTree.Knowledge.Opening.digest, Commit.Path.toMixed, Nat.sub_zero]
+      unfold pairInput at reads
+      by_cases even : (path.index >>> (height - depth - 1)) % 2 = 0
+      · rw [ite_eq_left even] at reads
+        rw [ite_eq_left even, sibling]
+        exact reads
+      · rw [ite_eq_right even] at reads
+        rw [ite_eq_right even, sibling]
+        exact reads
+  | payload => exact absurd stage.2 Bool.false_ne_true
+  | injection => exact absurd stage.2 Bool.false_ne_true
+
 end LeanVmSecurity.Compiled.OracleReads
