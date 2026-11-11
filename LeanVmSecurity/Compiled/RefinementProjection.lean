@@ -21,14 +21,12 @@ structure SchemaMap {Challenge : Type} [SampleableType Challenge]
     (source : BadSchema Challenge) (target : BadSchema Challenge) where
   /-- Runtime input transport. -/
   input : target.Input → source.Input
-  /-- Algebraic source keys are algebraic target keys. -/
-  algebraic : source.isQuery = false → target.isQuery = false
   /-- The source checker contains the transported target event. -/
   contains : ∀ data r, target.Bad data r → source.Bad (input data) r
 
 /-- A schema retains its input, classifier and exact event under identity transport. -/
 def SchemaMap.refl {Challenge : Type} [SampleableType Challenge] (schema : BadSchema Challenge) :
-    SchemaMap schema schema := ⟨id, id, fun _ _ bad => bad⟩
+    SchemaMap schema schema := ⟨id, fun _ _ bad => bad⟩
 
 /-- Equal public syntax and schemas need only proof transport of their annotations. -/
 structure CoinSchemaEq {protocol : Protocol} (first second : PublicCoin protocol)
@@ -113,8 +111,7 @@ def Projection.AnnotationMap.challenge {Challenge : Type} [sampler : SampleableT
         (sourceSchema, sourceSchemas) (targetSchema, targetSchemas) :=
   ⟨fun extractor annotation =>
     ⟨schemaMap.input annotation.1,
-      (fun r algebraic escape => schemaMap.contains annotation.1 r
-        (annotation.2.1 r (schemaMap.algebraic algebraic) escape)),
+      (fun r escape => schemaMap.contains annotation.1 r (annotation.2.1 r escape)),
       fun r => by
         have result := (maps r).erasedAnnotation
           (Erased.mk ⟨(extractor.out.2 r).1, (extractor.out.2 r).2.2⟩)

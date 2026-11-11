@@ -153,7 +153,8 @@ theorem check_eq (h : Table Statement PUnit (fun s => compiledCoin Com (coin s))
       rcases output with ⟨key, words, auth⟩
       simp only [witnessCheck]
       apply congrArg₂ Bool.and
-      · apply congrArg (fun b => (!relation.isQuery key && b) && relation.authenticate key words auth)
+      · apply congrArg (fun b => ((!relation.isQuery key || relation.complete key words) && b) &&
+          relation.authenticate key words auth)
         apply prefixConsistent_congr
         intro p hp
         exact agrees ⟨key.1, p⟩ (List.mem_append_left _ (List.mem_map.mpr ⟨p, hp, rfl⟩))
@@ -222,20 +223,14 @@ theorem authenticatedBad_density (envelope : Envelope relation)
     Pr{let value ← ($ᵗ key.Challenge : ProbComp key.Challenge)}[
       AuthenticatedBad relation key (Function.update h key value)] ≤ (relation.error key).out := by
   classical
-  by_cases algebraic : relation.isQuery key = false
-  · refine (prEvent_mono _ _ _ (fun value won => ?_)).trans (relation.bad_bound key (envelope.words key h) algebraic)
-    obtain ⟨masked, auth, won⟩ := won
-    simp only [witnessCheck, Bool.and_eq_true, Bool.not_eq_true'] at won
-    have dominated := envelope.dominates key (Function.update h key value) masked auth won.1.1.2 won.1.2
-    rw [envelope.independent] at dominated
-    exact relation.monotone key masked (envelope.words key h) dominated value
-      ((relation.check_iff _ _ _).mp (by simpa only [Function.update_self] using won.2))
-  · have empty : ∀ value, ¬ AuthenticatedBad relation key (Function.update h key value) := by
-      rintro value ⟨masked, auth, won⟩
-      simp only [witnessCheck, Bool.and_eq_true, Bool.not_eq_true'] at won
-      exact algebraic won.1.1.1
-    calc _ = 0 := prEvent_eq_zero_of_forall_not _ _ empty
-         _ ≤ _ := zero_le
+  refine (prEvent_mono _ _ _ (fun value won => ?_)).trans (relation.bad_bound key (envelope.words key h))
+  obtain ⟨masked, auth, won⟩ := won
+  simp only [witnessCheck, Bool.and_eq_true] at won
+  have dominated := envelope.dominates key (Function.update h key value) masked auth won.1.1.2 won.1.2
+  rw [envelope.independent] at dominated
+  exact relation.monotone key masked (envelope.words key h) dominated
+    (fun query => by simpa only [query, Bool.not_true, Bool.false_or] using won.1.1.1) value
+    ((relation.check_iff _ _ _).mp (by simpa only [Function.update_self] using won.2))
 
 /-- Adaptive success is bounded by the total queried-cell budget, including verification.
 The envelope hypothesis is the authentication bridge, not a consequence of per-prefix density. -/

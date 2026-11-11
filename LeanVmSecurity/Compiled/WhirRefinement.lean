@@ -44,7 +44,7 @@ def whirWireSchemas (ι : K →+* E) : {n : ℕ} → (s : Whir.Schedule K n) →
       ⟨Whir.batchSchema enc ι sec (decoders lanes) (correct lanes) count,
         Whir.foldSchemas enc ι sec valid.2.2.2 valid.2.1 decoders correct
           (.sender fun _ => whirBoundaryCoin (.last lanes tail enc queries))
-          (fun _ => fun _ => ⟨Whir.querySchema (Fin queries → enc.Columns),
+          (fun _ => fun _ => ⟨Whir.lastQuerySchema queries enc ι sec valid.2.1 (decoders 0) (correct 0),
             ⟨Whir.finalBatchSchema tail (2 ^ (tail + enc.rate)) queries,
               Whir.closingSchemas tail (2 ^ (tail + enc.rate)) queries tail⟩⟩) lanes⟩
   | _, .more lanes enc queries rest, sec, decoders, correct, valid, count =>
@@ -57,7 +57,10 @@ def whirWireSchemas (ι : K →+* E) : {n : ℕ} → (s : Whir.Schedule K n) →
           (fun _ => ⟨Whir.enteringOodSchema ι rest (Erased.mk sec.out.2) decoders.2
               (by simpa only [Erased.out_mk] using correct.2)
               (by simpa only [Erased.out_mk] using valid.2.2.2.2),
-            fun _ => fun _ => ⟨Whir.querySchema (Fin queries → enc.Columns),
+            fun _ => fun _ => ⟨Whir.boundaryQuerySchema queries enc ι (Erased.mk sec.out.1)
+                (by simpa only [Erased.out_mk] using valid.2.1) (decoders.1 0)
+                (by simpa only [Erased.out_mk] using correct.1 0) rest (Erased.mk sec.out.2) decoders.2
+                (by simpa only [Erased.out_mk] using correct.2),
               whirWireSchemas ι rest (Erased.mk sec.out.2) decoders.2
                 (by simpa only [Erased.out_mk] using correct.2)
                 (by simpa only [Erased.out_mk] using valid.2.2.2.2) (queries + 2)⟩⟩) lanes⟩
@@ -170,7 +173,7 @@ def normalizedWhir (ι : K →+* E) : {n : ℕ} → (s : Whir.Schedule K n) →
       apply NormalizedSchemas.challenge scalarDraw (Whir.batchSchema enc ι sec (decoders lanes) (correct lanes) count)
       refine normalizedFolds enc ι sec valid.2.2.2 valid.2.1 decoders correct ?_ lanes
       exact .sender quadraticEvents fun _ => .sender _ fun _ => .grind 17
-            (.challenge (queryDraw queries (tail + enc.rate)) (Whir.querySchema (Fin queries → enc.Columns))
+            (.challenge (queryDraw queries (tail + enc.rate)) (Whir.lastQuerySchema queries enc ι sec valid.2.1 (decoders 0) (correct 0))
               (.challenge scalarDraw (Whir.finalBatchSchema tail (2 ^ (tail + enc.rate)) queries)
                 (normalizedClosing tail (2 ^ (tail + enc.rate)) queries tail)))
   | _, .more lanes enc queries rest, sec, decoders, correct, valid, count => by
@@ -185,7 +188,10 @@ def normalizedWhir (ι : K →+* E) : {n : ℕ} → (s : Whir.Schedule K n) →
               (by simpa only [Erased.out_mk] using correct.2)
               (by simpa only [Erased.out_mk] using valid.2.2.2.2))
               (.sender _ fun _ => .sender quadraticEvents fun _ => .grind 17
-                (.challenge (queryDraw queries _) (Whir.querySchema (Fin queries → enc.Columns))
+                (.challenge (queryDraw queries _) (Whir.boundaryQuerySchema queries enc ι (Erased.mk sec.out.1)
+                (by simpa only [Erased.out_mk] using valid.2.1) (decoders.1 0)
+                (by simpa only [Erased.out_mk] using correct.1 0) rest (Erased.mk sec.out.2) decoders.2
+                (by simpa only [Erased.out_mk] using correct.2))
                   (normalizedWhir ι rest (Erased.mk sec.out.2) decoders.2
                     (by simpa only [Erased.out_mk] using correct.2)
                     (by simpa only [Erased.out_mk] using valid.2.2.2.2) (queries + 2)))))

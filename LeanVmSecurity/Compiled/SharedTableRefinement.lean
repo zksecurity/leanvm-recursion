@@ -47,9 +47,9 @@ def sharedTableSchema {prog : Program} {layout : Layout} {M p : ℕ}
   check data r := decide (Compose.BadTableCandidate stack data.bus data.xi data.draws data.current
     data.active data.message data.candidate r)
   check_iff _ _ := decide_eq_true_iff
-  monotone _ _ same _ bad := same ▸ bad
+  monotone _ _ same _ _ bad := same ▸ bad
   error := Erased.mk (overE 3)
-  bad_bound data _ := by
+  bad_bound data := by
     simpa only [Erased.out_mk] using Compose.prob_badTableCandidate_le stack data.bus data.xi
       data.draws data.current data.active data.message data.candidate data.remaining
 
@@ -75,7 +75,7 @@ def sharedTableRoundAnnotation {prog : Program} {layout : Layout} {M p : ℕ}
   | 0, _, _, _, _ => fun _ => PUnit.unit
   | count + 1, draws, current, active, length => fun message =>
       ⟨⟨bus, xi, draws, current, active, message, fixed, by omega⟩,
-        (fun r _ escape => Compose.table_round_escape_subset stack input bus xi fixed count
+        (fun r escape => Compose.table_round_escape_subset stack input bus xi fixed count
           draws current active message r escape),
         fun r => sharedTableRoundAnnotation stack input bus fixed xi count (draws ++ [r])
           (TableSumcheck.messageOps.evaluate current message r)
@@ -91,7 +91,7 @@ def sharedTableAnnotation {prog : Program} {layout : Layout} {M p : ℕ}
         (ListLift.retained (ListLift.map (fun predicate q => q = fixed ∧ predicate q)
           (Compose.tableLabels stack input bus)))) :=
   ⟨⟨TableSumcheck.xiCoefficients layout bus (stack.interpret fixed), 0⟩,
-    (fun xi _ escape => by
+    (fun xi escape => by
       change Sumcheck.Interaction.Knowledge.BadSummand
         [TableSumcheck.xiCoefficients layout bus (stack.interpret fixed)] 0 xi
       have source := Compose.table_xi_bad_subset stack input bus fixed xi escape

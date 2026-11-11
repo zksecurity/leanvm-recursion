@@ -50,7 +50,7 @@ def transportAnnotationErased : {protocol : Protocol} → (coin : PublicCoin pro
           (by rw [Erased.out_mk]; exact annotation word)
         rw [Erased.out_mk] at result; exact result
   | _, @PublicCoin.challenge _ _ _ next, schemas, first, second, subset, annotation =>
-      ⟨annotation.1, (fun r query escape => annotation.2.1 r query (subset.1 r escape)),
+      ⟨annotation.1, (fun r escape => annotation.2.1 r (subset.1 r escape)),
         fun r => by
           have result := transportAnnotationErased next schemas.2
             (Erased.mk ⟨(first.out.2 r).1, (first.out.2 r).2.2⟩)

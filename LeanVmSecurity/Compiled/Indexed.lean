@@ -102,7 +102,7 @@ def nodeAdversary {S Coins : Type} (family : Family S) (A : Coins → Proof fami
     | none => (merkleAdversary family A slot c).1.getD position.index (Commit.hashLeaf [])
     | some (parent, right) =>
       let children := MixedMerkleTree.Knowledge.opChildren (Commit.hashLeaf [])
-        (X (nodeAdversary family A X slot parent) c)
+        (X parent (nodeAdversary family A X slot parent) c)
       if right then children.2 else children.1
   (target, MixedMerkleTree.Knowledge.revealedOps Commit.hashLeaf Commit.compress []
     (treeAt family A slot c).height 0 (fun _ => false)
@@ -120,7 +120,7 @@ noncomputable def positions {S Coins : Type} (family : Family S) (A : Coins → 
 def leaves {S Coins : Type} (family : Family S) (A : Coins → Proof family)
     (X : ExtractorMap Coins (List K) Commit.Digest) (c : Coins) (slot index : ℕ) : Option (List K) :=
   let tree := treeAt family A slot c
-  let operations := fun v => X (nodeAdversary family A X slot v) c
+  let operations := fun v => X v (nodeAdversary family A X slot v) c
   if index < 2 ^ tree.height then
     if MixedMerkleTree.Knowledge.checkPositionPath Commit.hashLeaf Commit.compress []
         tree.height 0 (fun _ => false) (merkleAdversary family A slot c).1 operations
@@ -146,7 +146,7 @@ def NodeBad {S Coins : Type} (family : Family S) (A : Coins → Proof family)
   ∃ position ∈ positions family A c,
     MixedMerkleTree.Knowledge.NodeBad Commit.answer
       (nodeAdversary family A X position.1 position.2)
-      (X (nodeAdversary family A X position.1 position.2)) c
+      (X position.2 (nodeAdversary family A X position.1 position.2)) c
 
 /-- A coin-selected tree position is among the selected protocol's commitment positions. -/
 theorem position_mem {S Coins : Type} (family : Family S) (A : Coins → Proof family)
@@ -186,7 +186,7 @@ theorem opening_op_eq_prediction {S Coins : Type} (family : Family S) (A : Coins
     (member : v ∈ MixedMerkleTree.Knowledge.positions (treeAt family A slot c).height 0 (fun _ => false))
     (q : Commit.Op)
     (hq : q ∈ o.ops Commit.hashLeaf Commit.compress [] (treeAt family A slot c).height 0 v) :
-    q = X (nodeAdversary family A X slot v) c := by
+    q = X v (nodeAdversary family A X slot v) c := by
   classical
   induction v using (measure Position.rank).wf.induction generalizing q with
   | h v ih =>
@@ -260,7 +260,7 @@ theorem openedLeaves_eq {S Coins : Type} (family : Family S) (A : Coins → Proo
         Nat.sub_self, Nat.shiftRight_zero, ↓reduceIte, List.mem_singleton])
     have checked : MixedMerkleTree.Knowledge.checkPositionPath Commit.hashLeaf Commit.compress []
         tree.height 0 (fun _ => false) (merkleAdversary family A slot c).1
-        (fun v => X (nodeAdversary family A X slot v) c)
+        (fun v => X v (nodeAdversary family A X slot v) c)
         ⟨tree.height, selected.index, .leaf⟩ = true := by
       open MixedMerkleTree.Knowledge in
       simp only [checkPositionPath, Bool.and_eq_true_iff, decide_eq_true_eq, List.all_eq_true]
@@ -284,7 +284,7 @@ theorem openedLeaves_eq {S Coins : Type} (family : Family S) (A : Coins → Proo
         · rw [← equal]
           cases u with | mk depth index stage => cases stage <;> rfl
         · have target : answer Commit.hashLeaf Commit.compress
-              (X (nodeAdversary family A X slot u) c) = (nodeAdversary family A X slot u c).1 := by
+              (X u (nodeAdversary family A X slot u) c) = (nodeAdversary family A X slot u c).1 := by
             rw [← equal]
             rw [nodeAdversary]
             dsimp only
@@ -318,9 +318,9 @@ theorem openedLeaves_eq {S Coins : Type} (family : Family S) (A : Coins → Proo
       if index < 2 ^ tree.height then
         if MixedMerkleTree.Knowledge.checkPositionPath Commit.hashLeaf Commit.compress []
             tree.height 0 (fun _ => false) (merkleAdversary family A slot c).1
-            (fun v => X (nodeAdversary family A X slot v) c) ⟨tree.height, index, .leaf⟩ then
+            (fun v => X v (nodeAdversary family A X slot v) c) ⟨tree.height, index, .leaf⟩ then
           some (MixedMerkleTree.Knowledge.opPayload []
-            (X (nodeAdversary family A X slot ⟨tree.height, index, .leaf⟩) c))
+            (X ⟨tree.height, index, .leaf⟩ (nodeAdversary family A X slot ⟨tree.height, index, .leaf⟩) c))
         else none
       else none
     simp only [TreeOpening.openedLeaves, expanded, selectedEq, Option.map_some,
@@ -450,8 +450,8 @@ theorem merkleError_le {S Coins : Type} [SampleableType Coins] (family : Family 
     (fun c => ∃ position : PositionIndex family A,
       MixedMerkleTree.Knowledge.NodeBad Commit.answer
         (nodeAdversary family A X position.val.1 position.val.2)
-        (X (nodeAdversary family A X position.val.1 position.val.2)) c) ?_).trans
-    ((prEvent_exists_le _ _).trans (Finset.sum_le_sum fun position _ => nodes _))
+        (X position.val.2 (nodeAdversary family A X position.val.1 position.val.2)) c) ?_).trans
+    ((prEvent_exists_le _ _).trans (Finset.sum_le_sum fun position _ => nodes _ _))
   intro c ⟨position, member, bad⟩
   exact ⟨⟨position, c, member⟩, bad⟩
 

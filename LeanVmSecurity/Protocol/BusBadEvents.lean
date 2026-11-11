@@ -98,8 +98,8 @@ def fingerprintSchema (prog : Program) (l : Layout) : BadSchema ((Fin 4 → E) �
   Bad := BadFingerprintCandidate l
   check q ab := decide (BadFingerprintCandidate l q ab)
   check_iff _ _ := decide_eq_true_iff
-  monotone _ _ same _ bad := same ▸ bad
+  monotone _ _ same _ _ bad := same ▸ bad
   error := Erased.mk (overE (4 * 2 ^ l.busDepth prog))
-  bad_bound q _ := by simpa only [Erased.out_mk] using prob_badFingerprintCandidate_le l q
+  bad_bound q := by simpa only [Erased.out_mk] using prob_badFingerprintCandidate_le l q
 
 end LeanVmSecurity.Protocol.Bus

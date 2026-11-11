@@ -544,7 +544,7 @@ theorem knowledgeSoundness {S : Type} {prog : Semantics.Program} {input : Semant
 def KeccakNodeExtractable {Coins : Type} [SampleableType Coins]
     (X : ExtractorMap Coins (List K) Commit.Digest)
     (ε : NodeAdversary Coins (List K) Commit.Digest → ℝ≥0∞) : Prop :=
-  ∀ B, nodeFail Commit.answer B (X B) ≤ ε B
+  ∀ v B, nodeFail Commit.answer B (X v B) ≤ ε B
 
 /-- Compiled CI is uniform over adversaries choosing their statement and proof. -/
 def LeanVmCIRel {S : Type} {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
@@ -571,7 +571,7 @@ theorem knowledgeSoundness_of_assumptions {S : Type} {prog : Semantics.Program}
         ε (nodeAdversary params (fun c => wireProof params (A c)) X position)) +
         ∑ rank ∈ Finset.range (count params), εr A rank := by
   refine (knowledgeSoundness params publicInput bytecode A X).trans (add_le_add ?_ ?_)
-  · exact Finset.sum_le_sum fun position _ => nodes _
+  · exact Finset.sum_le_sum fun position _ => nodes _ _
   · exact Finset.sum_le_sum fun rank member => ci A rank (Finset.mem_range.mp member)
 
 /-- Valid extracted stack knowledge represents an execution at the chosen statement's input. -/

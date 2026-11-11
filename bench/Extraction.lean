@@ -67,7 +67,7 @@ def absorb (width : Nat) : {shape : BinaryTree.Skeleton} →
       return (← insert dict value (.inr (left, right)), value)
 
 /-- Exact same-coins target prediction from actual honest node preimages. -/
-def predict (dict : Dictionary) (target : Commit.Digest) : Op (List K) Commit.Digest :=
+def predict (dict : Dictionary) : Commit.Predict := fun _ target =>
   (dict[target.toList]?).getD (.inl [])
 
 /-- Canonical lowercase hexadecimal digest. -/

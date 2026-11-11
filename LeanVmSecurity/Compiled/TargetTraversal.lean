@@ -16,17 +16,17 @@ set_option maxHeartbeats 800000
 namespace LeanVmSecurity.Compiled
 open LeanVmSecurity.Field MixedMerkleTree.Knowledge
 /-- Materialize one binary level, sharing each parent prediction between both children. -/
-def targetLevel (predict : Commit.Digest → Op (List K) Commit.Digest) (cap : List Commit.Digest) :
+def targetLevel (predict : Commit.Predict) (cap : List Commit.Digest) :
     (depth : Nat) → Vector Commit.Digest (2 ^ depth)
   | 0 => #v[cap.getD 0 (Commit.hashLeaf [])]
   | depth + 1 =>
     let parents := (targetLevel predict cap depth).map fun digest =>
-      opChildren (Commit.hashLeaf []) (predict digest)
+      opChildren (Commit.hashLeaf []) (predict .children digest)
     Vector.ofFn fun i =>
       let pair := parents[i.val / 2]'(by have := i.isLt; simp only [pow_succ] at this; omega)
       if i.val % 2 != 0 then pair.2 else pair.1
 /-- Every level entry is the original exact ancestor target. -/
-theorem targetLevel_get (predict : Commit.Digest → Op (List K) Commit.Digest)
+theorem targetLevel_get (predict : Commit.Predict)
     (cap : List Commit.Digest) (depth : Nat) (i : Fin (2 ^ depth)) :
     (targetLevel predict cap depth)[i] = targetAt predict cap 0 (fun _ => false) ⟨depth, i.val, .children⟩ := by
   induction depth with
@@ -49,21 +49,21 @@ theorem targetLevel_get (predict : Commit.Digest → Op (List K) Commit.Digest)
     simp only [Fin.getElem_fin] at prior
     rw [prior]
 /-- Leaf and compression positions have the same target in a noninjecting tree. -/
-theorem targetAt_leaf_children (predict : Commit.Digest → Op (List K) Commit.Digest)
+theorem targetAt_leaf_children (predict : Commit.Predict)
     (cap : List Commit.Digest) (depth index : Nat) :
     targetAt predict cap 0 (fun _ => false) ⟨depth, index, .leaf⟩ =
       targetAt predict cap 0 (fun _ => false) ⟨depth, index, .children⟩ := by
   rw [targetAt, targetAt]
   rfl
 /-- Read every payload from a shared binary level. -/
-def targetPayloads (predict : Commit.Digest → Op (List K) Commit.Digest)
+def targetPayloads (predict : Commit.Predict)
     (cap : List Commit.Digest) (height : Nat) : Array (List K) :=
-  ((targetLevel predict cap height).map fun digest => opPayload [] (predict digest)).toArray
+  ((targetLevel predict cap height).map fun digest => opPayload [] (predict .leaf digest)).toArray
 /-- Shared level traversal preserves every payload and its numeric order. -/
-theorem targetPayloads_eq (predict : Commit.Digest → Op (List K) Commit.Digest)
+theorem targetPayloads_eq (predict : Commit.Predict)
     (cap : List Commit.Digest) (height : Nat) :
     targetPayloads predict cap height = Array.ofFn (fun i : Fin (2 ^ height) =>
-      opPayload [] (predict (targetAt predict cap 0 (fun _ => false) ⟨height, i.val, .leaf⟩))) := by
+      opPayload [] (predict .leaf (targetAt predict cap 0 (fun _ => false) ⟨height, i.val, .leaf⟩))) := by
   apply Array.ext
   · simp only [targetPayloads, Vector.size_toArray, Array.size_ofFn]
   · intro i hi hj

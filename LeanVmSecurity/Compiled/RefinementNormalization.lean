@@ -83,8 +83,7 @@ def NormalizationMap.challenge {Challenge : Type} [sampler : SampleableType Chal
         (schema, schemas) (targetSchema, target) :=
   ⟨fun extractor annotation =>
     ⟨schemaMap.input annotation.1,
-      (fun r algebraic escape => schemaMap.contains annotation.1 r
-        (annotation.2.1 r (schemaMap.algebraic algebraic) escape)),
+      (fun r escape => schemaMap.contains annotation.1 r (annotation.2.1 r escape)),
       fun r => by
         have result := map.erasedAnnotation
           (Erased.mk ⟨(extractor.out.2 r).1, (extractor.out.2 r).2.2⟩)

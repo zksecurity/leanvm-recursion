@@ -723,13 +723,13 @@ def nodeData (setup : Setup) (guest : GuestInterface setup) {Coins : Type}
       (fun position =>
         let B := Compiled.Indexed.nodeAdversary (compiledFamily setup)
           (compiledAdversary setup A) X position.1 position.2
-        (B c, X B c)),
+        (B c, X position.2 B c)),
     batchAdversary setup guest A X c, nodeCollision setup guest A X c⟩
 
-/-- A revealed preimage at some extracted step escapes its assigned Merkle node prediction. -/
-def nodeFailTree (setup : Setup) {Coins : Type} (B : TreeAdversary setup Coins) (c : Coins) : Prop :=
-  ∃ node ∈ B c, ∃ query ∈ node.queries,
-    ∃ q ∈ query.1.2, Commit.answer q = query.1.1 ∧ q ≠ query.2
+/-- An unexplained opening: a revealed operation hashes to its target but differs from the
+node's prediction for that target. -/
+def TreeNode.Unexplained (setup : Setup) (node : TreeNode setup) : Prop :=
+  ∃ query ∈ node.queries, ∃ q ∈ query.1.2, Commit.answer q = query.1.1 ∧ q ≠ query.2
 
 /-- A recorded node outputs its actual strict masked prefix and Keccak authentication at a rank. -/
 def TreeNode.witnessOutput (setup : Setup) (node : TreeNode setup) (rank : ℕ) :
@@ -743,36 +743,39 @@ def TreeNode.WitnessBad (setup : Setup) (node : TreeNode setup) : Prop :=
     StandardBcs.witnessCheck (Compiled.Indexed.witnessRefinement (compiledFamily setup)).toWitnessCIRelation
       (challengeTable setup) (node.witnessOutput setup rank) = true
 
-/-- The retained extractor-relative event is restricted to classified column queries. -/
-def TreeNode.QueryBad (setup : Setup) (node : TreeNode setup) : Prop :=
+/-- A column-query escape on an incomplete prefix: some committed word read by the query event
+hides a column. -/
+def TreeNode.IncompleteQuery (setup : Setup) (node : TreeNode setup) : Prop :=
   ∃ rank ∈ Finset.range (Compiled.count node.pair.2.node.base),
     (∃ selected, StandardBcs.selectedPrefix (coin setup (compiledStatement setup node.pair))
       node.pair.2.body.1 node.messages rank = some selected ∧
       (Compiled.Indexed.witnessRefinement (compiledFamily setup)).isQuery
-        ⟨compiledStatement setup node.pair, selected.1⟩ = true) ∧
+        ⟨compiledStatement setup node.pair, selected.1⟩ = true ∧
+      (Compiled.Indexed.witnessRefinement (compiledFamily setup)).complete
+        ⟨compiledStatement setup node.pair, selected.1⟩ selected.2 = false) ∧
     StandardBcs.escapeAt (coin setup (compiledStatement setup node.pair))
       (certificate setup (compiledStatement setup node.pair)).extractor node.pair.2.body.1 node.messages
       (StateRestoration.Table.fibre (challengeTable setup) (compiledStatement setup node.pair)) rank
 
-/-- Some node of the single supplied tree wins the falsifiable authenticated algebraic game. -/
+/-- Some recorded node has an unexplained opening or an incomplete-prefix query escape. -/
+def awareTree (setup : Setup) {Coins : Type} (B : TreeAdversary setup Coins) (c : Coins) : Prop :=
+  ∃ node ∈ B c, node.Unexplained setup ∨ node.IncompleteQuery setup
+
+/-- Some node of the single supplied tree wins the falsifiable authenticated witness game. -/
 def witnessCITree (setup : Setup) {Coins : Type} (B : TreeAdversary setup Coins) (c : Coins) : Prop :=
   ∃ node ∈ B c, node.WitnessBad setup
 
-/-- The algebraic tree experiment is a computable checker over the adversary's supplied nodes. -/
+/-- The witness tree experiment is a computable checker over the adversary's supplied nodes. -/
 def treeWitnessCheck (setup : Setup) {Coins : Type} (B : TreeAdversary setup Coins) (c : Coins) : Bool :=
   (B c).any fun node => (List.range (Compiled.count node.pair.2.node.base)).any fun rank =>
     StandardBcs.witnessCheck (Compiled.Indexed.witnessRefinement (compiledFamily setup)).toWitnessCIRelation
       (challengeTable setup) (node.witnessOutput setup rank)
 
-/-- The executable algebraic tree experiment decides the named witness-CI event exactly. -/
+/-- The executable witness tree experiment decides the named witness-CI event exactly. -/
 theorem treeWitnessCheck_iff (setup : Setup) {Coins : Type} (B : TreeAdversary setup Coins) (c : Coins) :
     treeWitnessCheck setup B c = true ↔ witnessCITree setup B c := by
   simp only [treeWitnessCheck, List.any_eq_true, List.mem_range, witnessCITree, TreeNode.WitnessBad,
     Finset.mem_range]
-
-/-- Some node of the single extracted tree has a classified query-round escape. -/
-def queryRelTree (setup : Setup) {Coins : Type} (B : TreeAdversary setup Coins) (c : Coins) : Prop :=
-  ∃ node ∈ B c, node.QueryBad setup
 
 /-- Some batching transcript in the single extracted tree has a selected-key CI escape. -/
 def batchTree (setup : Setup) {Coins : Type} (B : TreeAdversary setup Coins) (c : Coins) : Prop :=
@@ -786,8 +789,7 @@ def collisionTree (setup : Setup) {Coins : Type} (B : TreeAdversary setup Coins)
 theorem nodeData_nodeBad_iff (setup : Setup) (guest : GuestInterface setup) {Coins : Type}
     (A : Coins → NodeStatement setup × Proof setup)
     (X : ExtractorMap Coins (List K) Commit.Digest) (c : Coins) :
-    (∃ query ∈ (nodeData setup guest A X c).queries,
-      ∃ q ∈ query.1.2, Commit.answer q = query.1.1 ∧ q ≠ query.2) ↔
+    (nodeData setup guest A X c).Unexplained setup ↔
     Compiled.Indexed.NodeBad (compiledFamily setup) (compiledAdversary setup A) X c := by
   constructor
   · rintro ⟨query, queryMember, bad⟩
@@ -798,16 +800,16 @@ theorem nodeData_nodeBad_iff (setup : Setup) (guest : GuestInterface setup) {Coi
     exact ⟨_, List.mem_map.mpr ⟨position, (Compiled.Indexed.mem_positionList _ _ _ _).mpr member, rfl⟩, bad⟩
 
 
-/-- A failed deferred step exposes node failure, a witness-check win, or a classified query escape. -/
+/-- A failed deferred step exposes an unexplained opening, a witness-check win, or a query escape
+on an incomplete prefix. -/
 theorem oneLevel_failure_events (setup : Setup) (guest : GuestInterface setup)
     (correct : GuestCorrect guest) {Coins : Type}
     (A : Coins → NodeStatement setup × Proof setup)
     (X : ExtractorMap Coins (List K) Commit.Digest) (c : Coins)
     (bad : (argument setup guest).verify (A c).1 (A c).2 ∧
       ¬ (argument setup guest).Relation (A c).1 (extractWitness setup A X c)) :
-    (∃ query ∈ (nodeData setup guest A X c).queries,
-      ∃ q ∈ query.1.2, Commit.answer q = query.1.1 ∧ q ≠ query.2) ∨
-    (nodeData setup guest A X c).WitnessBad setup ∨ (nodeData setup guest A X c).QueryBad setup ∨
+    (nodeData setup guest A X c).Unexplained setup ∨
+    (nodeData setup guest A X c).WitnessBad setup ∨ (nodeData setup guest A X c).IncompleteQuery setup ∨
     Commit.KeccakCollision (nodeData setup guest A X c).collision.1
       (nodeData setup guest A X c).collision.2 := by
   classical
@@ -823,13 +825,11 @@ theorem oneLevel_failure_events (setup : Setup) (guest : GuestInterface setup)
   · obtain ⟨rank, bounded, escape⟩ := query
     exact Or.inr (Or.inr (Or.inl ⟨rank, Finset.mem_range.mpr bounded, escape⟩))
 
-/-- One recorded step fails through node extraction, authenticated algebraic CI, query CI,
-batching, or a node collision. -/
+/-- One recorded step fails through an unexplained opening, the authenticated witness game, an
+incomplete-prefix query escape, batching, or a node collision. -/
 def TreeNode.Bad (setup : Setup) (node : TreeNode setup) : Prop :=
-  (∃ query ∈ node.queries,
-    ∃ q ∈ query.1.2, Commit.answer q = query.1.1 ∧ q ≠ query.2) ∨
-  node.WitnessBad setup ∨ node.QueryBad setup ∨ BatchEscape setup node.batch ∨
-    Commit.KeccakCollision node.collision.1 node.collision.2
+  node.Unexplained setup ∨ node.WitnessBad setup ∨ node.IncompleteQuery setup ∨
+    BatchEscape setup node.batch ∨ Commit.KeccakCollision node.collision.1 node.collision.2
 
 /-- One collision adversary: the first colliding candidate among all recorded steps. -/
 def collisionAdversary (setup : Setup) {Coins : Type} (B : TreeAdversary setup Coins)
@@ -838,20 +838,16 @@ def collisionAdversary (setup : Setup) {Coins : Type} (B : TreeAdversary setup C
 
 namespace Adv
 
-/-- Win probability of the Merkle node-extraction game on the recorded tree. -/
-noncomputable def merkleExtract {setup : Setup} {Coins : Type} [SampleableType Coins]
+/-- Probability that the recorded tree has an unexplained opening or an incomplete-prefix query
+escape; preimage awareness of the listed hash inputs makes it small. -/
+noncomputable def aware {setup : Setup} {Coins : Type} [SampleableType Coins]
     (B : TreeAdversary setup Coins) : ℝ≥0∞ :=
-  Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[nodeFailTree setup B c]
+  Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[awareTree setup B c]
 
-/-- Win probability of the authenticated algebraic witness-CI game on the recorded tree. -/
+/-- Win probability of the authenticated witness-CI game on the recorded tree. -/
 noncomputable def witnessCI {setup : Setup} {Coins : Type} [SampleableType Coins]
     (B : TreeAdversary setup Coins) : ℝ≥0∞ :=
   Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[witnessCITree setup B c]
-
-/-- Win probability of the WHIR column-query CI game on the recorded tree. -/
-noncomputable def queryCI {setup : Setup} {Coins : Type} [SampleableType Coins]
-    (B : TreeAdversary setup Coins) : ℝ≥0∞ :=
-  Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[queryRelTree setup B c]
 
 /-- Win probability of the batching CI game on the recorded tree. -/
 noncomputable def batchCI {setup : Setup} {Coins : Type} [SampleableType Coins]
@@ -865,31 +861,29 @@ noncomputable def collision {Coins : Type} [SampleableType Coins]
 
 end Adv
 
-/-- A bad recorded step costs the five game advantages on the one tree adversary. -/
+/-- A bad recorded step costs the four game advantages on the one tree adversary. -/
 theorem bad_le_adv (setup : Setup) {Coins : Type} [SampleableType Coins]
     (B : TreeAdversary setup Coins) :
     Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[∃ node ∈ B c, node.Bad setup] ≤
-      Adv.merkleExtract B + Adv.witnessCI B + Adv.queryCI B + Adv.batchCI B +
+      Adv.aware B + Adv.witnessCI B + Adv.batchCI B +
         Adv.collision (collisionAdversary setup B) := by
   refine (prEvent_mono ($ᵗ Coins : ProbComp Coins) _
-    (fun c => nodeFailTree setup B c ∨ witnessCITree setup B c ∨ queryRelTree setup B c ∨
-      batchTree setup B c ∨ Commit.KeccakCollision (collisionAdversary setup B c).1
+    (fun c => awareTree setup B c ∨ witnessCITree setup B c ∨ batchTree setup B c ∨
+      Commit.KeccakCollision (collisionAdversary setup B c).1
         (collisionAdversary setup B c).2) ?_).trans ?_
-  · rintro c ⟨node, member, merkle | algebraic | query | batch | collision⟩
-    · exact Or.inl ⟨node, member, merkle⟩
+  · rintro c ⟨node, member, unexplained | algebraic | query | batch | collision⟩
+    · exact Or.inl ⟨node, member, Or.inl unexplained⟩
     · exact Or.inr (Or.inl ⟨node, member, algebraic⟩)
-    · exact Or.inr (Or.inr (Or.inl ⟨node, member, query⟩))
-    · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨node, member, batch⟩)))
-    · exact Or.inr (Or.inr (Or.inr (Or.inr ((Commit.findCollision_iff _).mpr
-        ⟨node.collision, List.mem_map.mpr ⟨node, member, rfl⟩, collision⟩))))
-  · have bound := (prEvent_or_le ($ᵗ Coins : ProbComp Coins) (nodeFailTree setup B)
-      (fun c => witnessCITree setup B c ∨ queryRelTree setup B c ∨ batchTree setup B c ∨
+    · exact Or.inl ⟨node, member, Or.inr query⟩
+    · exact Or.inr (Or.inr (Or.inl ⟨node, member, batch⟩))
+    · exact Or.inr (Or.inr (Or.inr ((Commit.findCollision_iff _).mpr
+        ⟨node.collision, List.mem_map.mpr ⟨node, member, rfl⟩, collision⟩)))
+  · have bound := (prEvent_or_le ($ᵗ Coins : ProbComp Coins) (awareTree setup B)
+      (fun c => witnessCITree setup B c ∨ batchTree setup B c ∨
         Commit.KeccakCollision (collisionAdversary setup B c).1 (collisionAdversary setup B c).2)).trans
       (add_le_add le_rfl ((prEvent_or_le _ _ _).trans
-        (add_le_add le_rfl ((prEvent_or_le _ _ _).trans
-          (add_le_add le_rfl (prEvent_or_le _ _ _))))))
-    simpa only [Adv.merkleExtract, Adv.witnessCI, Adv.queryCI, Adv.batchCI, Adv.collision,
-      add_assoc] using bound
+        (add_le_add le_rfl (prEvent_or_le _ _ _))))
+    simpa only [Adv.aware, Adv.witnessCI, Adv.batchCI, Adv.collision, add_assoc] using bound
 
 /-- Per-path comparison: ArkLib's finite union bound over bounded paths of the same-coins tree,
 with the batching escapes of the actual derived steps. -/

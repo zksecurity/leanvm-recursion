@@ -170,8 +170,10 @@ open Interaction Interaction.Oracle Interaction.Oracle.Security StandardBcs
 
 /-- The complete executable factors of one authenticated witness-CI game. -/
 structure WitnessCheckResult where
-  /-- Query ranks are excluded from the algebraic game. -/
+  /-- Query ranks enter the game only on complete prefixes. -/
   isQuery : Bool
+  /-- Every committed word read by a query event reveals all of its columns. -/
+  complete : Bool
   /-- Every earlier retained challenge matches the table. -/
   consistent : Bool
   /-- All revealed columns authenticate under the key. -/
@@ -181,7 +183,7 @@ structure WitnessCheckResult where
 
 /-- The complete game accepts exactly when every required factor accepts. -/
 def WitnessCheckResult.wins (result : WitnessCheckResult) : Bool :=
-  !result.isQuery && result.consistent && result.authenticated && result.bad
+  (!result.isQuery || result.complete) && result.consistent && result.authenticated && result.bad
 
 /-- Prepare full game checks while sharing the decoded candidate lists along the actual masked path. -/
 @[noinline, nospecialize] def preparedWitnessChecks {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : Nat}
@@ -201,6 +203,7 @@ def WitnessCheckResult.wins (result : WitnessCheckResult) : Bool :=
       let relation := (witnessCertificate params).toWitnessCIRelation
       (⟨key, words, auth⟩,
         { isQuery := relation.isQuery key
+          complete := relation.complete key words
           consistent := prefixConsistent (coin params) pre words
             (StateRestoration.Table.fibre table PUnit.unit) (fun pre => relation.challengeEq ⟨PUnit.unit, pre⟩)
           authenticated := relation.authenticate key words auth

@@ -75,7 +75,7 @@ def physicalWireAnnotation {W : Type} {p : ℕ}
   | (.challenge kind, cut) :: rest, history, current, aligned, root, chain => by
       rw [Keccak.Gkr.PrefixRefinementChain] at chain
       change (input : (Keccak.Gkr.gkrSchema p kind).Input) × _
-      exact ⟨chain.1.refinement.input history, (fun r _ escape => by
+      exact ⟨chain.1.refinement.input history, (fun r escape => by
           have nonempty : (rest.map Prod.fst).isEmpty = false := by
             cases rest with
             | nil => cases chain.1.head

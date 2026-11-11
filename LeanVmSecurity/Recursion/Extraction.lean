@@ -8,7 +8,8 @@ public import LeanVmSecurity.Recursion.Soundness
 import Mathlib.Data.List.OfFn
 
 /-! Recursive extraction with adversary-dependent node extractors. Child adversaries retain
-the parent randomness, restricted to executions in which their child index exists. -/
+the parent randomness, restricted to executions in which their child index exists. The security
+statement extracts each coin's root on a one-point carrier with that coin's node extractors. -/
 
 set_option autoImplicit false
 set_option smartUnfolding false
@@ -47,7 +48,7 @@ def tree (setup : Setup) (guest : GuestInterface setup) (X : Extractors) :
         ((children setup guest X A c)[i].1,
           tree setup guest X depth (childAdversary setup guest X A i.val) ⟨c, i.isLt⟩))
 
-/-- Record the five games at precisely the adversaries and coins used by recursive extraction. -/
+/-- Record the four games at precisely the adversaries and coins used by recursive extraction. -/
 def nodes (setup : Setup) (guest : GuestInterface setup) (X : Extractors) :
     (depth : Nat) → {Coins : Type} → (Coins → NodeStatement setup × Proof setup) →
       Coins → List (TreeNode setup)
@@ -105,29 +106,37 @@ theorem sound (setup : Setup) (guest : GuestInterface setup) (correct : GuestCor
     apply List.mem_cons_of_mem
     exact List.mem_flatten.mpr ⟨_, List.mem_ofFn.mpr ⟨i, rfl⟩, nodeMember⟩
 
-/-- One typed-root adversary records every actual extracted node on the original root coins. -/
-def adversary (setup : Setup) (guest : GuestInterface setup) (X : Extractors) {Coins : Type}
-    (A : Coins → Statement setup × Proof setup) (depth : Nat) : TreeAdversary setup Coins :=
-  nodes setup guest X depth (rootAdversary setup A)
+/-- Each coin's typed root extracted with that coin's own node extractors on its one-point
+carrier; children never need a derived coin type. -/
+def extract (setup : Setup) (guest : GuestInterface setup) {Coins : Type} (X : Coins → Extractors)
+    (A : Coins → Statement setup × Proof setup) (depth : Nat) (c : Coins) :
+    Generic.WitnessTree (NodeStatement setup) (Witness setup) :=
+  tree setup guest (X c) depth (fun _ : PUnit => rootNode setup (A c).1 (A c).2) PUnit.unit
 
-/-- General same-coins extraction fails only through the five games on its recorded tree. -/
+/-- One typed-root adversary records every node of each coin's own extraction. -/
+def adversary (setup : Setup) (guest : GuestInterface setup) {Coins : Type} (X : Coins → Extractors)
+    (A : Coins → Statement setup × Proof setup) (depth : Nat) : TreeAdversary setup Coins :=
+  fun c => nodes setup guest (X c) depth (fun _ : PUnit => rootNode setup (A c).1 (A c).2) PUnit.unit
+
+/-- Extraction with per-coin node extractors fails only through the four games on its recorded
+tree. -/
 theorem knowledgeSoundness (setup : Setup) (guest : GuestInterface setup)
-    (correct : GuestCorrect guest) (X : Extractors) {Coins : Type}
-    [SampleableType Coins] (A : Coins → Statement setup × Proof setup) (depth : Nat) :
+    (correct : GuestCorrect guest) {Coins : Type} [SampleableType Coins] (X : Coins → Extractors)
+    (A : Coins → Statement setup × Proof setup) (depth : Nat) :
     let B := adversary setup guest X A depth
     Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[
       rootAccepted setup (A c).1 (A c).2 ∧
-        ¬ TreeGood setup guest depth (rootAdversary setup A c).1
-          (tree setup guest X depth (rootAdversary setup A) c)] ≤
-      Adv.merkleExtract B + Adv.witnessCI B + Adv.queryCI B + Adv.batchCI B +
+        ¬ TreeGood setup guest depth (rootNode setup (A c).1 (A c).2).1
+          (extract setup guest X A depth c)] ≤
+      Adv.aware B + Adv.witnessCI B + Adv.batchCI B +
         Adv.collision (collisionAdversary setup B) := by
   refine (prEvent_mono ($ᵗ Coins : ProbComp Coins) _ _ ?_).trans
     (bad_le_adv setup _)
   intro c bad
   by_contra good
   obtain ⟨verified, fresh, carried⟩ := rootNode_verifies setup guest _ _ bad.1
-  have deep := sound setup guest correct X depth (rootAdversary setup A) c
-    verified fresh carried fun node member nodeBad => good ⟨node, member, nodeBad⟩
+  have deep := sound setup guest correct (X c) depth (fun _ : PUnit => rootNode setup (A c).1 (A c).2)
+    PUnit.unit verified fresh carried fun node member nodeBad => good ⟨node, member, nodeBad⟩
   exact bad.2 ⟨deep, coverage_propagates setup guest depth _ _ deep⟩
 
 end LeanVmSecurity.Recursion.Extraction

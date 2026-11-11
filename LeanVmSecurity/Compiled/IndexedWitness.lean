@@ -80,16 +80,16 @@ def witnessRefinement {S : Type} (family : Family S) :
     (fun s => composedSchemas (family.params s)) (fun s => composedAnnotation (family.params s))
     (fun key => (presentation (family.params key.1)).PrefixAuthentication key.2)
     (fun key words auth => (presentation (family.params key.1)).authenticatePrefix key.2 words auth)
-  escape_subset s path messages table rank selected hs hq escape := by
+  escape_subset s path messages table rank selected hs escape := by
     rw [certificate_extractor] at escape
     exact annotated_escape_subset (coin family s) (composedSchemas (family.params s)) _
-      (composedAnnotation (family.params s)) path messages table rank selected hs hq escape
+      (composedAnnotation (family.params s)) path messages table rank selected hs escape
 
 /-- The same uniform node adversaries supply all paths used by indexed authentication. -/
 def authenticationOperations {S Coins : Type} (family : Family S) (A : Coins → Proof family)
     (X : ExtractorMap Coins (List K) Commit.Digest) (c : Coins) (slot : ℕ) :
     MixedMerkleTree.Knowledge.Position → MixedMerkleTree.Knowledge.Op (List K) Commit.Digest :=
-  fun v => X (nodeAdversary family A X slot v) c
+  fun v => X v (nodeAdversary family A X slot v) c
 
 /-- Every indexed mask is the maximal authenticated mask of the root in the selected proof. -/
 theorem messages_eq_authenticatedMasks {S Coins : Type} (family : Family S) (A : Coins → Proof family)
@@ -134,20 +134,21 @@ noncomputable def witnessCI {S Coins : Type} [SampleableType Coins] (family : Fa
   StandardBcs.witnessCI (witnessRefinement family).toWitnessCIRelation (challengeTable family bytecode)
     (witnessAdversary family A X rank)
 
-/-- Query escape retains extractor dependence only at the classified column-query keys. -/
+/-- Query escape retains extractor dependence only at column-query keys with incomplete prefixes. -/
 def QueryBad {S Coins : Type} (family : Family S) (bytecode : ByteArray) (A : Coins → Proof family)
     (X : ExtractorMap Coins (List K) Commit.Digest) (rank : ℕ) (c : Coins) : Prop :=
   QueryEscape (witnessRefinement family).toWitnessCIRelation
     (fun s => Compose.inputState (family.params s)) (fun s => certificate (family.params s))
     (fun c => toProof family (A c)) (messages family A X) (challengeTable family bytecode) rank c
 
-/-- The residual query game is restricted to column-query ranks. -/
+/-- The residual query game is restricted to column queries on incomplete prefixes. -/
 noncomputable def queryRel {S Coins : Type} [SampleableType Coins] (family : Family S)
     (bytecode : ByteArray) (A : Coins → Proof family) (X : ExtractorMap Coins (List K) Commit.Digest)
     (rank : ℕ) : ℝ≥0∞ :=
   Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[QueryBad family bytecode A X rank c]
 
-/-- Every indexed algebraic escape wins the authenticated game on precisely the same coins. -/
+/-- Every indexed escape outside an incomplete query prefix wins the authenticated game on
+precisely the same coins. -/
 theorem escape_split {S Coins : Type} (family : Family S) (bytecode : ByteArray)
     (A : Coins → Proof family) (X : ExtractorMap Coins (List K) Commit.Digest) (rank : ℕ) (c : Coins)
     (escape : escapeAt (coin family (A c).1) (certificate (family.params (A c).1)).extractor
@@ -155,19 +156,24 @@ theorem escape_split {S Coins : Type} (family : Family S) (bytecode : ByteArray)
     witnessCheck (witnessRefinement family).toWitnessCIRelation (challengeTable family bytecode)
       (witnessAdversary family A X rank c) = true ∨ QueryBad family bytecode A X rank c := by
   obtain ⟨selected, hs⟩ := selectedPrefix_some_of_escape _ _ _ _ _ rank escape
-  cases hq : (witnessRefinement family).isQuery ⟨(A c).1, selected.1⟩ with
-  | true => exact Or.inr ⟨⟨selected, hs, hq⟩, escape⟩
-  | false =>
-      left
-      have bad := (witnessRefinement family).escape_subset _ _ _ _ rank selected hs hq escape
-      have consistent := prefixConsistent_of_escape _ _ _ _ _
-        (fun pre => (witnessRefinement family).challengeEq ⟨(A c).1, pre⟩) rank selected hs escape
-      have authenticated := messages_authenticate family A X c rank selected hs
-      simp only [witnessAdversary, reductionAdversary, toProof, hs, Option.map_some, witnessCheck,
-        hq, Bool.not_false, consistent, Bool.true_and]
-      exact Bool.and_eq_true_iff.mpr ⟨authenticated, ((witnessRefinement family).check_iff _ _ _).mpr bad⟩
+  by_cases residual : (witnessRefinement family).isQuery ⟨(A c).1, selected.1⟩ = true ∧
+      (witnessRefinement family).complete ⟨(A c).1, selected.1⟩ selected.2 = false
+  · exact Or.inr ⟨⟨selected, hs, residual⟩, escape⟩
+  · left
+    have admitted : (!(witnessRefinement family).isQuery ⟨(A c).1, selected.1⟩ ||
+        (witnessRefinement family).complete ⟨(A c).1, selected.1⟩ selected.2) = true := by
+      cases hq : (witnessRefinement family).isQuery ⟨(A c).1, selected.1⟩ <;>
+        cases hc : (witnessRefinement family).complete ⟨(A c).1, selected.1⟩ selected.2 <;> simp_all
+    have bad := (witnessRefinement family).escape_subset _ _ _ _ rank selected hs escape
+    have consistent := prefixConsistent_of_escape _ _ _ _ _
+      (fun pre => (witnessRefinement family).challengeEq ⟨(A c).1, pre⟩) rank selected hs escape
+    have authenticated := messages_authenticate family A X c rank selected hs
+    simp only [witnessAdversary, reductionAdversary, toProof, hs, Option.map_some, witnessCheck,
+      admitted, consistent, Bool.true_and]
+    exact Bool.and_eq_true_iff.mpr ⟨authenticated, ((witnessRefinement family).check_iff _ _ _).mpr bad⟩
 
-/-- Accepted indexed extraction failure exposes node failure, authenticated algebraic CI, or a query escape. -/
+/-- Accepted indexed extraction failure exposes node failure, an authenticated witness-game win, or
+a query escape on an incomplete prefix. -/
 theorem failure_witness_events {S Coins : Type} (family : Family S) (bytecode : ByteArray)
     (A : Coins → Proof family) (X : ExtractorMap Coins (List K) Commit.Digest) (c : Coins)
     (bad : verify family bytecode (A c) ∧
@@ -182,20 +188,20 @@ theorem failure_witness_events {S Coins : Type} (family : Family S) (bytecode : 
     · exact Or.inr (Or.inl ⟨rank, bound, algebraic⟩)
     · exact Or.inr (Or.inr ⟨rank, bound, query⟩)
 
-/-- The algebraic union runs the same adversary and extractor once for all attained ranks. -/
+/-- The witness-game union runs the same adversary and extractor once for all attained ranks. -/
 noncomputable def witnessError {S Coins : Type} [SampleableType Coins] (family : Family S)
     (bytecode : ByteArray) (A : Coins → Proof family) (X : ExtractorMap Coins (List K) Commit.Digest) : ℝ≥0∞ :=
   Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[∃ rank < count (family.params (A c).1),
     witnessCheck (witnessRefinement family).toWitnessCIRelation (challengeTable family bytecode)
       (witnessAdversary family A X rank c) = true]
 
-/-- The query union retains only attained ranks classified as column queries. -/
+/-- The residual query union retains only attained column-query ranks with incomplete prefixes. -/
 noncomputable def queryError {S Coins : Type} [SampleableType Coins] (family : Family S)
     (bytecode : ByteArray) (A : Coins → Proof family) (X : ExtractorMap Coins (List K) Commit.Digest) : ℝ≥0∞ :=
   Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[∃ rank < count (family.params (A c).1),
     QueryBad family bytecode A X rank c]
 
-/-- Indexed knowledge failure is contained in the same-coins node, witness-CI and query union. -/
+/-- Indexed knowledge failure is contained in the same-coins node, witness-game and residual query union. -/
 theorem knowledgeSoundness_witness_union {S Coins : Type} [SampleableType Coins] (family : Family S)
     (bytecode : ByteArray) (A : Coins → Proof family) (X : ExtractorMap Coins (List K) Commit.Digest) :
     Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[
@@ -208,7 +214,8 @@ theorem knowledgeSoundness_witness_union {S Coins : Type} [SampleableType Coins]
       ∃ rank < count (family.params (A c).1), QueryBad family bytecode A X rank c] :=
   prEvent_mono _ _ _ (failure_witness_events family bytecode A X)
 
-/-- The indexed decomposition charges no algebraic mask penalty and leaves only query extraction. -/
+/-- The indexed decomposition charges no mask penalty and leaves only incomplete query escapes
+extractor-relative. -/
 theorem knowledgeSoundness_witness {S Coins : Type} [SampleableType Coins] (family : Family S)
     (bytecode : ByteArray) (A : Coins → Proof family) (X : ExtractorMap Coins (List K) Commit.Digest) :
     Pr{let c ← ($ᵗ Coins : ProbComp Coins)}[
@@ -253,17 +260,17 @@ theorem queryError_le {S Coins : Type} [SampleableType Coins] (family : Family S
   intro c ⟨rank, bounded, bad⟩
   exact ⟨⟨rank, c, bounded⟩, bad⟩
 
-/-- Algebraic assumptions bound the actual authenticated output game at each rank. -/
+/-- Witness-game assumptions bound the actual authenticated output game at each rank. -/
 def LeanVmWitnessCI {S Coins : Type} [SampleableType Coins] (family : Family S) (bytecode : ByteArray)
     (X : ExtractorMap Coins (List K) Commit.Digest) (ε : (Coins → Proof family) → ℕ → ℝ≥0∞) : Prop :=
   ∀ A rank, witnessCI family bytecode A X rank ≤ ε A rank
 
-/-- Extractor-relative assumptions apply only to classified query games. -/
+/-- Extractor-relative assumptions apply only to residual query games. -/
 def LeanVmQueryRel {S Coins : Type} [SampleableType Coins] (family : Family S) (bytecode : ByteArray)
     (X : ExtractorMap Coins (List K) Commit.Digest) (ε : (Coins → Proof family) → ℕ → ℝ≥0∞) : Prop :=
   ∀ A rank, queryRel family bytecode A X rank ≤ ε A rank
 
-/-- Node, authenticated algebraic and query assumptions bound the selected finite schedules. -/
+/-- Node, witness-game and residual query assumptions bound the selected finite schedules. -/
 theorem knowledgeSoundness_witness_of_assumptions {S Coins : Type} [SampleableType Coins] (family : Family S)
     (bytecode : ByteArray) (A : Coins → Proof family) (X : ExtractorMap Coins (List K) Commit.Digest)
     (ε : MixedMerkleTree.Knowledge.NodeAdversary Coins (List K) Commit.Digest → ℝ≥0∞)

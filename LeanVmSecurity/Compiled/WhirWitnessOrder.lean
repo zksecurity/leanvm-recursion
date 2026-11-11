@@ -62,21 +62,22 @@ theorem closing_ordered {E : Type} [Field E] [DecidableEq E] [Finite E] [Samplea
 /-- Final batching keeps the live residual claim and passes the same sampled equations to closing. -/
 theorem last_ordered {K E : Type} [Field K] [Field E] [DecidableEq E]
     [Finite E] [SampleableType E] {tail : ℕ} (lanes queries : ℕ)
-    (enc : Encoding K tail) (ι : K →+* E) (sec : Erased LevelSecurity)
+    (enc : Encoding K tail) (ι : K →+* E) (sec : Erased LevelSecurity) (valid : sec.out.Valid enc)
     (decoder : ListDecoder (E := E) enc 0)
+    (correct : decoder.Correct ι (radius enc sec.out) (listBound enc sec.out))
     (small large : MaskedWord E 0 (2 ^ (tail + enc.rate))) (masks : Whir.MaskLE small large)
     (left right : Claim E (0 + tail)) (a b : Bool) (live : LiveLE left right a b) :
     BadAnnotation.Ordered
       (protocol := transition E (.last lanes tail enc queries))
       (.sender fun _ => .challenge (.challenge (scalarRoundsPublicCoin (E := E) tail .done)))
-      (fun _ => (querySchema (Fin queries → enc.Columns),
+      (fun _ => (lastQuerySchema queries enc ι sec valid decoder correct,
         (finalBatchSchema tail (2 ^ (tail + enc.rate)) queries,
           closingSchemas tail (2 ^ (tail + enc.rate)) queries tail)))
       (fun _ => scalarOrders .done PUnit.unit tail) _ _
-      (lastAnnotation lanes queries enc ι sec decoder small left a)
-      (lastAnnotation lanes queries enc ι sec decoder large right b) := by
+      (lastAnnotation lanes queries enc ι sec valid decoder correct small left a)
+      (lastAnnotation lanes queries enc ι sec valid decoder correct large right b) := by
   intro candidate
-  refine ⟨True.intro, fun xs => ?_⟩
+  refine ⟨fun active => ⟨(live active).1, masks, (live active).2, rfl⟩, fun xs => ?_⟩
   let pre (word : MaskedWord E 0 (2 ^ (tail + enc.rate))) (claim : Claim E (0 + tail)) :
       PlaintextPrefix E tail (2 ^ (tail + enc.rate)) queries :=
     ⟨⟨candidate, [⟨castTable (Nat.zero_add tail) claim.weight, claim.value⟩],
@@ -141,10 +142,8 @@ theorem fold_ordered {K E : Type} [Field K] [Field E] [DecidableEq E]
         exact ⟨Bool.and_eq_true_iff.mpr ⟨hb, accepted⟩, rfl⟩
 
 /-- A schedule's oracle messages retain all previously known columns. -/
-def oracleOrder {K E : Type} : {n : ℕ} → (s : Schedule K n) →
-    oracleMessage E s → oracleMessage E s → Prop
-  | _, .last _ _ _ _, small, large => Whir.MaskLE small large
-  | _, .more _ _ _ _, small, large => Whir.MaskLE small large
+abbrev oracleOrder {K E : Type} {n : ℕ} (s : Schedule K n) (small large : oracleMessage E s) : Prop :=
+  Whir.MaskLE small large
 
 /-- Each later commitment is ordered by revealing additional consistent columns. -/
 def openingOrders {K E : Type} [Field E] [DecidableEq E] [SampleableType E] :
@@ -185,7 +184,8 @@ theorem level_ordered {K E : Type} [Field K] [Field E] [DecidableEq E]
       · intro r
         apply fold_ordered
         · exact fun small large masks left right a b live =>
-            last_ordered lanes queries enc ι sec (decoders 0) small large masks left right a b live
+            last_ordered lanes queries enc ι sec valid.2.1 (decoders 0) (correct 0) small large masks
+              left right a b live
         · exact masks
         · intro active
           exact ⟨(live active).1, congrArg (fun claims => batch claims r) (live active).2⟩
@@ -204,8 +204,9 @@ theorem level_ordered {K E : Type} [Field K] [Field E] [DecidableEq E]
             (fun w f => Close (radius enc (Erased.mk sec.out.1).out) w (enc.interleave ι f))
             rest (proximityFamily ι rest (Erased.mk sec.out.2).out) (decoders.1 0) decoders.2
             (levelExtractor ι rest (proximityFamily ι rest (Erased.mk sec.out.2).out) decoders.2))
-          (boundaryAnnotation lanes queries enc ι (Erased.mk sec.out.1) (decoders.1 0)
-            rest (Erased.mk sec.out.2) decoders.2
+          (boundaryAnnotation lanes queries enc ι (Erased.mk sec.out.1)
+            (by simpa only [Erased.out_mk] using valid.2.1) (decoders.1 0)
+            (by simpa only [Erased.out_mk] using correct.1 0) rest (Erased.mk sec.out.2) decoders.2
             (by simpa only [Erased.out_mk] using correct.2)
             (by simpa only [Erased.out_mk] using valid.2.2.2.2)
             (fun word claims active length => levelAnnotation ι rest (Erased.mk sec.out.2)
@@ -216,7 +217,8 @@ theorem level_ordered {K E : Type} [Field K] [Field E] [DecidableEq E]
             intro small large masks left right a b live nextSmall nextLarge nextMasks
             refine ⟨entering_ordered ι rest _ _ _ _ nextSmall nextLarge nextMasks, ?_⟩
             intro z answer
-            refine ⟨True.intro, fun xs => ?_⟩
+            refine ⟨fun active => ⟨(live active).1, masks, nextMasks, (live active).2, rfl, rfl⟩,
+              fun xs => ?_⟩
             apply ih
             · exact nextMasks
             · change (a && queriesKnown small xs) = true →

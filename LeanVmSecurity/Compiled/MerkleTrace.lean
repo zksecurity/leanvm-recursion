@@ -66,9 +66,9 @@ theorem root_index (height : ℕ) (position : Position)
   rw [depthZero, pow_zero] at indexed
   omega
 
-/-- A later checked path is recovered identically from a good snapshot containing its root.
-Every checked hash must occur in the shared final cache, including verification queries. -/
-theorem checkedPath_snapshot [DecidableEq Key]
+/-- Every node of a later checked path is recovered identically from a good snapshot containing its
+root. Every checked hash must occur in the shared final cache, including verification queries. -/
+theorem checkedPath_recover [DecidableEq Key]
     (roots : Key → List Commit.Digest)
     (table : (query : ByteArray ⊕ Key) → (Spec Response).Range query)
     (before later : QueryLog (Spec Response))
@@ -77,14 +77,14 @@ theorem checkedPath_snapshot [DecidableEq Key]
     (height : ℕ) (root : Commit.Digest)
     (retained : root ∈ targets (references roots) before)
     (operations : Position → Op (List K) Commit.Digest) (position : Position)
-    (valid : position.Valid height 0 (fun _ => false))
     (checked : checkPositionPath (fun payload => table (.inl (Commit.leafBytes payload)))
       (fun left right => table (.inl ⟨left.toArray ++ right.toArray⟩)) [] height 0
       (fun _ => false) [root] operations position = true)
     (queried : ∀ u ∈ extractionPathPositions 0 (fun _ => false) position,
       Bcs.cacheOf (later ++ before) (.inl (Commit.operationBytes (operations u))) =
         some (table (.inl (Commit.operationBytes (operations u))))) :
-    recover before root position = some (operations position) := by
+    ∀ u ∈ extractionPathPositions 0 (fun _ => false) position, u.Valid height 0 (fun _ => false) →
+      recover before root u = some (operations u) := by
   let leafHash := fun payload => table (.inl (Commit.leafBytes payload))
   let compress := fun (left right : Commit.Digest) => table (.inl ⟨left.toArray ++ right.toArray⟩)
   have answer_eq (operation : Op (List K) Commit.Digest) :
@@ -153,7 +153,29 @@ theorem checkedPath_snapshot [DecidableEq Key]
               rw [recover, edge]
               simp only [parentRecovered, op, bind, Option.bind_some, found,
                 Wire.decodeOperationInput_encode u _ shape]
-  exact (aux position (List.mem_append_left _ List.mem_cons_self) valid).2
+  exact fun u member uvalid => (aux u member uvalid).2
+
+/-- A later checked path is recovered identically from a good snapshot containing its root.
+Every checked hash must occur in the shared final cache, including verification queries. -/
+theorem checkedPath_snapshot [DecidableEq Key]
+    (roots : Key → List Commit.Digest)
+    (table : (query : ByteArray ⊕ Key) → (Spec Response).Range query)
+    (before later : QueryLog (Spec Response))
+    (coherent : Agrees table (later ++ before))
+    (good : ¬ Bad (references roots) (later ++ before))
+    (height : ℕ) (root : Commit.Digest)
+    (retained : root ∈ targets (references roots) before)
+    (operations : Position → Op (List K) Commit.Digest) (position : Position)
+    (valid : position.Valid height 0 (fun _ => false))
+    (checked : checkPositionPath (fun payload => table (.inl (Commit.leafBytes payload)))
+      (fun left right => table (.inl ⟨left.toArray ++ right.toArray⟩)) [] height 0
+      (fun _ => false) [root] operations position = true)
+    (queried : ∀ u ∈ extractionPathPositions 0 (fun _ => false) position,
+      Bcs.cacheOf (later ++ before) (.inl (Commit.operationBytes (operations u))) =
+        some (table (.inl (Commit.operationBytes (operations u))))) :
+    recover before root position = some (operations position) :=
+  checkedPath_recover roots table before later coherent good height root retained operations position
+    checked queried position (List.mem_append_left _ List.mem_cons_self) valid
 
 /-- The finite-domain leaf mask recovered below one root from a fixed query snapshot. -/
 def snapshotMask (log : QueryLog (Spec Response)) (height : ℕ) (root : Commit.Digest) :

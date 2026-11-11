@@ -144,47 +144,29 @@ def node (root : String) (setup : Setup)
   timed "reader differentials" fun _ => AggregationReaderBench.compare setup name decoded announcement
   return ⟨decoded.statement announcement, proof⟩
 
-/-- Compact actual preimages; leaf bytes share the retained prover row allocation. -/
-inductive Preimage where
-  /-- Exact base-field row bytes. -/
-  | leaf (bytes : ByteArray)
-  /-- Exact ordered child digests. -/
-  | node (children : Commit.Digest × Commit.Digest)
-  deriving BEq
-
-/-- Actual retained hash preimages keyed by all 32 digest bytes. -/
-abbrev Dictionary := Std.HashMap ByteArray Preimage
-
 /-- Convert the prover's cached digest into the public digest carrier. -/
 def digest (value : CompStark.Keccak.Merkle.Digest) : Commit.Digest :=
   ⟨value.val.data, by simpa only [ByteArray.size] using value.property⟩
 
-/-- Insert an honest preimage, rejecting distinct preimages of the same digest. -/
-def insert (dict : Dictionary) (value : Commit.Digest) (op : Preimage) : IO Dictionary := do
-  let key : ByteArray := ⟨value.toArray⟩
-  if let some prior := dict[key]? then check "honest dictionary collision" (prior == op)
-  return dict.insert key op
-
-/-- Recompute every retained leaf and internal hash before admitting its preimage to honest X. -/
+/-- Recompute every retained leaf and internal hash and list its raw Keccak input. -/
 def absorb (width : Nat) : {shape : BinaryTree.Skeleton} →
     BinaryTree.LeafData CompStark.Keccak.Merkle.Row shape →
     BinaryTree.FullData CompStark.Keccak.Merkle.Digest shape →
-    Dictionary → IO (Dictionary × Commit.Digest)
-  | _, .leaf row, .leaf cached, dict => do
+    Array ByteArray → IO (Array ByteArray × Commit.Digest)
+  | _, .leaf row, .leaf cached, inputs => do
       check "complete retained leaf width" (row.bytes.size == 8 * width)
-      let payload := (Array.range width).toList.map fun i => wordLane (Commit.readWord row.bytes (8 * i))
-      let value := Commit.hashLeaf payload
+      let value := Commit.hash row.bytes
       check "cached leaf hash" (value == digest cached)
-      return (← insert dict value (.leaf row.bytes), value)
-  | _, .internal left right, .internal cached leftNodes rightNodes, dict => do
-      let (dict, left) ← absorb width left leftNodes dict
-      let (dict, right) ← absorb width right rightNodes dict
+      return (inputs.push row.bytes, value)
+  | _, .internal left right, .internal cached leftNodes rightNodes, inputs => do
+      let (inputs, left) ← absorb width left leftNodes inputs
+      let (inputs, right) ← absorb width right rightNodes inputs
       let value := Commit.compress left right
       check "cached internal hash" (value == digest cached)
-      return (← insert dict value (.node (left, right)), value)
+      return (inputs.push ⟨left.toArray ++ right.toArray⟩, value)
 
-/-- Admit every retained tree, checking its dimensions and public proof root. -/
-def addNode (setup : Setup) (node : Node setup) (dict : Dictionary) : IO Dictionary := do
+/-- List every retained tree's hash inputs, checking its dimensions and public proof root. -/
+def addNode (setup : Setup) (node : Node setup) (inputs : Array ByteArray) : IO (Array ByteArray) := do
   let some parsed := Wire.parseAnnounced setup.program setup.choices node.retained.bytes |
     throw (IO.userError "retained proof parse")
   let params := parsed.announcement.params setup.choices node.statement.publicInput
@@ -192,24 +174,16 @@ def addNode (setup : Setup) (node : Node setup) (dict : Dictionary) : IO Diction
   let shapes := Compiled.treeShapes params.schedule params.initialRowWords
   let openings := Compiled.trees params typed
   check "retained commitment count" (node.retained.trees.size == shapes.length && openings.length == shapes.length)
-  let mut dict := dict
+  let mut inputs := inputs
   for slot in List.finRange node.retained.trees.size do
     let tree := node.retained.trees[slot.val]
     let some shape := shapes[slot.val]? | throw (IO.userError "retained tree shape")
     let some opening := openings[slot.val]? | throw (IO.userError "retained commitment opening")
     check "retained tree height" (tree.1 == shape.1)
-    let (next, root) ← absorb shape.2.2 tree.2.rows tree.2.nodes dict
+    let (next, root) ← absorb shape.2.2 tree.2.rows tree.2.nodes inputs
     check "retained root in proof" (root == opening.root)
-    dict := next
-  return dict
-
-/-- Exact target-only same-coins prediction from the union of the three honest dictionaries. -/
-def predict (dict : Dictionary) (target : Commit.Digest) : Op (List K) Commit.Digest :=
-  match dict[(⟨target.toArray⟩ : ByteArray)]? with
-  | some (.leaf bytes) => .inl ((List.range (bytes.size / 8)).map fun i =>
-      wordLane (Commit.readWord bytes (8 * i)))
-  | some (.node children) => .inr children
-  | none => .inl []
+    inputs := next
+  return inputs
 
 /-- Force a profiled value before printing its completion marker. -/
 @[noinline, nospecialize] def profileValue {α : Type} (label : String) (value : α) : α :=
@@ -263,7 +237,7 @@ theorem profileSelection_eq {Result : Type} (label : String) (ι : K →+* E) {n
 /-- Trace each commitment image before consuming the shared dependent message function. -/
 @[noinline, nospecialize] def profileMessagesWith {S Coins Result : Type}
     (family : Compiled.Indexed.Family S) (A : Coins → Compiled.Indexed.Proof family)
-    (predict : Commit.Digest → Op (List K) Commit.Digest) (c : Coins) (label : String)
+    (predict : Commit.Predict) (c : Coins) (label : String)
     (finish : StandardBcs.ExtractedMessages (Com := Commit.Digest) (Compiled.coin (family.params (A c).1)) (A c).2.1 → Result) : Result :=
   let count := (Compiled.treeShapes (family.params (A c).1).schedule (family.params (A c).1).semanticRowWords).length
   let images := Vector.ofFn fun slot : Fin count =>
@@ -276,14 +250,14 @@ theorem profileSelection_eq {Result : Type} (label : String) (ι : K →+* E) {n
 /-- Per-image tracing preserves the complete shared message consumer. -/
 theorem profileMessagesWith_eq {S Coins Result : Type}
     (family : Compiled.Indexed.Family S) (A : Coins → Compiled.Indexed.Proof family)
-    (predict : Commit.Digest → Op (List K) Commit.Digest) (c : Coins) (label : String)
+    (predict : Commit.Predict) (c : Coins) (label : String)
     (finish : StandardBcs.ExtractedMessages (Com := Commit.Digest) (Compiled.coin (family.params (A c).1)) (A c).2.1 → Result) :
     profileMessagesWith family A predict c label finish =
       Compiled.Indexed.withTargetMessages family A predict c finish := by
   simp only [profileMessagesWith, Compiled.Indexed.withTargetMessages, profileCall, profileValue, dbgTrace]
 
 /-- Profile a node's Merkle images, outer maps, decoding and retained-claim checks. -/
-def profileFamily (setup : Setup) (predictor : Commit.Digest → Op (List K) Commit.Digest)
+def profileFamily (setup : Setup) (predictor : Commit.Predict)
     (label : String) (current : NodeStatement setup × Proof setup) : Witness setup :=
   let body := compiledAdversary setup (fun _ : PUnit => current) PUnit.unit
   let params := (compiledFamily setup).params body.1
@@ -304,7 +278,7 @@ def profileFamily (setup : Setup) (predictor : Commit.Digest → Op (List K) Com
 
 /-- Phase instrumentation preserves the exact same-coins node witness. -/
 theorem profileFamily_eq (setup : Setup)
-    (predictor : Commit.Digest → Op (List K) Commit.Digest) (label : String)
+    (predictor : Commit.Predict) (label : String)
     (current : NodeStatement setup × Proof setup) :
     profileFamily setup predictor label current =
       targetFamily setup predictor (fun _ : PUnit => current) PUnit.unit := by
@@ -315,7 +289,7 @@ theorem profileFamily_eq (setup : Setup)
   rfl
 
 /-- Node-labelled extraction and guest-reader traces preserve the shared traversal order. -/
-def profileTree (setup : Setup) (predictor : Commit.Digest → Op (List K) Commit.Digest) :
+def profileTree (setup : Setup) (predictor : Commit.Predict) :
     Nat → NodeStatement setup × Proof setup →
       Generic.WitnessTree (NodeStatement setup) (Witness setup) ×
         (List RawSignature × List RawSignature)
@@ -342,7 +316,7 @@ def profileTree (setup : Setup) (predictor : Commit.Digest → Op (List K) Commi
 
 /-- Profiling leaves the complete extracted tree and ordered signatures unchanged. -/
 theorem profileTree_eq (setup : Setup)
-    (predictor : Commit.Digest → Op (List K) Commit.Digest) (depth : Nat)
+    (predictor : Commit.Predict) (depth : Nat)
     (current : NodeStatement setup × Proof setup) :
     profileTree setup predictor depth current =
       targetTreeReadWith setup (GuestReader.readWitness setup) predictor depth current := by
@@ -353,32 +327,31 @@ theorem profileTree_eq (setup : Setup)
     simp only [profileTree.eq_2, targetTreeReadWith.eq_2, profileFamily_eq, profileCall, profileValue, dbgTrace, ih]
 
 /-- The application extractor with pure node-level benchmark traces. -/
-def profileExtract (predictor : Commit.Digest → Commit.Op) {Coins : Type}
-    (A : Coins → Statement Aggregation.setup × Wire.ProofBytes) (depth : Nat) (c : Coins) :
-    Option (Application.Extraction Aggregation.setup) :=
-  (Wire.Recursive.parseRoot Aggregation.setup (A c).1 (A c).2).map fun proof =>
+def profileExtract {Coins : Type}
+    (A : Coins → Statement Aggregation.setup × Wire.ProofBytes × List ByteArray) (depth : Nat)
+    (c : Coins) : Option (Application.Extraction Aggregation.setup) :=
+  (Wire.Recursive.parseRoot Aggregation.setup (A c).1 (A c).2.1).map fun proof =>
     let root := rootNode Aggregation.setup (A c).1 proof
-    let result := profileTree Aggregation.setup predictor depth root
+    let result := profileTree Aggregation.setup (Wire.dictionary (A c).2.2) depth root
     ⟨root.1, result.1, ⟨(A c).1.xmss, (A c).1.sphincs, result.2.1, result.2.2⟩⟩
 
 /-- The instrumented benchmark returns precisely `Application.extract`. -/
-theorem profileExtract_eq (predictor : Commit.Digest → Commit.Op) {Coins : Type}
-    (A : Coins → Statement Aggregation.setup × Wire.ProofBytes) (depth : Nat) (c : Coins) :
-    profileExtract predictor A depth c = Application.extract (targetExtractors predictor) A depth c := by
-  change profileExtract predictor A depth c = Application.extractTargets predictor A depth c
-  rw [Application.extractTargets_code]
-  simp only [profileExtract, profileTree_eq, Application.extractTargetsPrepared]
+theorem profileExtract_eq {Coins : Type}
+    (A : Coins → Statement Aggregation.setup × Wire.ProofBytes × List ByteArray) (depth : Nat)
+    (c : Coins) : profileExtract A depth c = Application.extract A depth c := by
+  rw [Application.extract_code]
+  simp only [profileExtract, profileTree_eq, Application.extractPrepared]
 
 /-- Full recursive extraction, exact child transports and a directly supported depth-one frontier. -/
 def recursive (bytecode : ByteArray) (verify : ByteArray → ByteArray → Wire.ProofBytes → Bool)
     (left right parent : Node Aggregation.setup) : IO Unit := do
   let setup := Aggregation.setup
-  let dict ← timed "honest X (all three Lean-retained trees)" fun _ => do
-    let dict ← addNode setup left {}
-    let dict ← addNode setup right dict
-    let dict ← addNode setup parent dict
-    IO.println s!"honest dictionary: {dict.size} distinct nodes"
-    return dict
+  let inputs ← timed "honest hash inputs (all three Lean-retained trees)" fun _ => do
+    let inputs ← addNode setup left #[]
+    let inputs ← addNode setup right inputs
+    let inputs ← addNode setup parent inputs
+    IO.println s!"honest hash inputs: {inputs.size}"
+    return inputs
   let some typed := Wire.Recursive.parseRoot setup parent.statement parent.retained.bytes |
     throw (IO.userError "root parse")
   let _root ← timed "native root node" fun _ => pure (rootNode setup parent.statement typed)
@@ -387,7 +360,7 @@ def recursive (bytecode : ByteArray) (verify : ByteArray → ByteArray → Wire.
     check "root fast verifier" (verify
       (Wire.publicInputBytes parent.statement.publicInput) bytecode parent.retained.bytes)
   let some extraction ← timed "Application.extract depth 1" fun _ => pure
-      (profileExtract (predict dict) (fun _ : PUnit => (parent.statement, parent.retained.bytes)) 1
+      (profileExtract (fun _ : PUnit => (parent.statement, parent.retained.bytes, inputs.toList)) 1
         PUnit.unit) |
     throw (IO.userError "aggregation: root extraction")
   let output := extraction.output

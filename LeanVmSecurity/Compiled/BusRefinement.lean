@@ -62,9 +62,9 @@ def normalizedSchema (prog : Program) (ρ : ℕ) : BadSchema E where
   check data r := decide (GrandProduct.BadNormalizedCandidate data.layout data.depth data.parent ρ data.leaves
     data.last data.point data.history data.batch data.current data.active data.message data.candidate r)
   check_iff _ _ := decide_eq_true_iff
-  monotone _ _ same _ bad := same ▸ bad
+  monotone _ _ same _ _ bad := same ▸ bad
   error := Erased.mk (overE (2 ^ ρ))
-  bad_bound data _ := by
+  bad_bound data := by
     have bound := GrandProduct.prob_badNormalizedCandidate_le data.layout data.depth
       data.parent ρ data.leaves data.last data.point data.history data.batch data.current data.active
       data.message data.candidate data.radix data.point_length data.history_length
@@ -114,9 +114,9 @@ def interpolationSchema (prog : Program) : BadSchema E where
   check data r := decide (GrandProduct.BadInterpolationCandidate data.layout data.depth data.parent data.lanes
     data.leaves data.last data.parentPoint data.history data.children data.active data.candidate r)
   check_iff _ _ := decide_eq_true_iff
-  monotone _ _ same _ bad := same ▸ bad
+  monotone _ _ same _ _ bad := same ▸ bad
   error := Erased.mk (overE 1)
-  bad_bound data _ := by
+  bad_bound data := by
     have bound := GrandProduct.prob_badInterpolationCandidate_le data.layout data.depth
       data.parent data.lanes data.leaves data.last data.parentPoint data.history data.children data.active
       data.candidate data.parent_length data.history_length data.cover
@@ -159,7 +159,7 @@ def interpolationAnnotation {prog : Program} (l : Layout) (fixed : Stack prog) (
   | count + 1, history, length =>
       ⟨⟨l, μ, m, ρ, leaves, last, χ, history, children, active, fixed, sum_length,
           (by omega), cover⟩,
-        (fun r _ escape => by
+        (fun r escape => by
           have bad := GrandProduct.interpolation_escape_subset_badInterpolation l fixed μ m ρ count
             leaves last χ history children active tail out sum_length length cover endpoint
             [fixed] (List.mem_singleton_self _) r escape
@@ -189,7 +189,7 @@ def grandRoundAnnotation {prog : Program} (l : Layout) (fixed : Stack prog) (μ 
   | count + 1, history, current, active, length => fun message =>
       ⟨⟨l, μ, m, leaves, last, point, history, lam, current, active, message, fixed,
           radix, point_length, (by omega)⟩,
-        (fun r _ escape => by
+        (fun r escape => by
           have bad := GrandProduct.normalized_escape_subset_badNormalizedRound l fixed μ m ρ count
             leaves last point history lam current active message tail out [fixed]
             (List.mem_singleton_self _) r escape
@@ -211,9 +211,9 @@ def combinerSchema : BadSchema E where
   Bad data lam := data.1 ≠ data.2 ∧ GrandProduct.batch lam data.1 = GrandProduct.batch lam data.2
   check data lam := decide (data.1 ≠ data.2 ∧ GrandProduct.batch lam data.1 = GrandProduct.batch lam data.2)
   check_iff _ _ := decide_eq_true_iff
-  monotone _ _ same _ bad := same ▸ bad
+  monotone _ _ same _ _ bad := same ▸ bad
   error := Erased.mk (overE 2)
-  bad_bound data _ := by
+  bad_bound data := by
     simp only [Erased.out_mk]
     by_cases unequal : data.1 ≠ data.2
     · have bound := GrandProduct.combiner_local_le data.1 data.2 unequal
@@ -251,9 +251,9 @@ def busFingerprintSchema (prog : Program) (l : Layout) : BadSchema ((Fin 4 → E
   Bad := Bus.BadFingerprintCandidate l
   check q ab := decide (Bus.BadFingerprintCandidate l q ab)
   check_iff _ _ := decide_eq_true_iff
-  monotone _ _ same _ bad := same ▸ bad
+  monotone _ _ same _ _ bad := same ▸ bad
   error := Erased.mk (overE (4 * 2 ^ l.busDepth prog))
-  bad_bound q _ := by
+  bad_bound q := by
     have bound := Bus.prob_badFingerprintCandidate_le l q
     rw [SampleableType.prEvent_uniformSample_inst_irrel _
       (inferInstance : SampleableType ((Fin 4 → E) × E))] at bound
@@ -313,7 +313,7 @@ def grandProductAnnotation {prog : Program} (l : Layout) (fixed : Stack prog) (�
       annotation claim active (by simp only [List.sum_nil, Nat.add_zero] at finish; omega)
   | ρ :: rest, m, claim, active, radices, length, finish =>
       ⟨(fun side => mle m (GrandProduct.level μ m (leaves fixed) side) claim.point, claim.values),
-        (fun lam _ escape => combiner_escape l fixed μ m ρ leaves rest claim active tail out length
+        (fun lam escape => combiner_escape l fixed μ m ρ leaves rest claim active tail out length
           (by simp only [List.sum_cons] at finish; omega) lam escape),
         fun lam => grandRoundAnnotation l fixed μ m ρ leaves rest.isEmpty claim.point lam
           (fun next nextActive => GrandProduct.labels l μ leaves tail out rest (m + ρ) next nextActive)
@@ -351,7 +351,7 @@ def grandProductAnnotation {prog : Program} (l : Layout) (fixed : Stack prog) (�
 def busAnnotation {prog : Program} (layout : Layout) (fixed : Stack prog) :
     BadAnnotation (busPresentation prog layout).coin (busSchemas prog layout)
       ((busPresentation prog layout).extractor (Bus.extractor prog layout fixed)) :=
-  ⟨fixed, (fun ab _ escape => by
+  ⟨fixed, (fun ab escape => by
     obtain ⟨q, member, bad⟩ := Bus.fingerprint_escape_subset_badFingerprint layout fixed [fixed]
       (List.mem_singleton_self _) ab escape
     cases List.mem_singleton.mp member

@@ -200,7 +200,7 @@ theorem closing_schemaBounds (n columns queries : Nat) : (count : Nat) →
          simp only [Whir.closingSchema, Erased.out_mk, overE, Nat.cast_ofNat, le_refl],
       closing_schemaBounds n columns queries count⟩
 
-/-- Every WHIR draw keeps its Annex B error, and column queries are bounded trivially. -/
+/-- Every WHIR draw keeps its Annex B error, including the `(1 - γ)^t` column-query error. -/
 theorem whir_schemaBounds (ι : K →+* E) : {n : Nat} → (s : Whir.Schedule K n) →
     (sec : Erased (Whir.SecurityParameters s)) → (decoders : Whir.DecoderFamily (E := E) s) →
     (correct : Whir.DecoderFamily.Correct ι s decoders sec.out) → (valid : s.Valid ι sec.out) →
@@ -216,8 +216,8 @@ theorem whir_schemaBounds (ι : K →+* E) : {n : Nat} → (s : Whir.Schedule K 
     · simp only [Whir.batchSchema, Erased.out_mk, le_refl]
     refine folds_schemaBounds _ _ _ _ _ _ _ _ _ ?_ _ le_rfl lanes
     exact fun _ _ _ => ⟨_, _, rfl,
-      by show (Whir.querySchema (Fin queries → enc.Columns)).error.out ≤ _
-         simp only [Whir.querySchema, Erased.out_mk, zero_le],
+      by show (Whir.lastQuerySchema queries enc ι sec valid.2.1 (decoders 0) (correct 0)).error.out ≤ _
+         simp only [Whir.lastQuerySchema, Erased.out_mk, le_refl],
       ⟨_, _, rfl,
         by show (Whir.finalBatchSchema (E := E) tail (2 ^ (tail + enc.rate)) queries).error.out ≤ _
            simp only [Whir.finalBatchSchema, Erased.out_mk, overE, le_refl],
@@ -236,8 +236,11 @@ theorem whir_schemaBounds (ι : K →+* E) : {n : Nat} → (s : Whir.Schedule K 
         (by simpa only [Erased.out_mk] using valid.2.2.2.2)).error.out ≤ _
       cases rest <;> simp only [Whir.enteringOodSchema, Whir.oodSchema, Whir.enteringOodError,
         Erased.out_mk, le_refl]
-    · show (Whir.querySchema (Fin queries → enc.Columns)).error.out ≤ _
-      simp only [Whir.querySchema, Erased.out_mk, zero_le]
+    · show (Whir.boundaryQuerySchema queries enc ι (Erased.mk sec.out.1)
+        (by simpa only [Erased.out_mk] using valid.2.1) (decoders.1 0)
+        (by simpa only [Erased.out_mk] using correct.1 0) rest (Erased.mk sec.out.2) decoders.2
+        (by simpa only [Erased.out_mk] using correct.2)).error.out ≤ _
+      simp only [Whir.boundaryQuerySchema, Erased.out_mk, le_refl]
     · have recursive := whir_schemaBounds ι rest (Erased.mk sec.out.2) decoders.2
         (by simpa only [Erased.out_mk] using correct.2)
         (by simpa only [Erased.out_mk] using valid.2.2.2.2) (queries + 2) (level + 1)
@@ -352,19 +355,17 @@ theorem composed_schemaBounds {prog : Program} {input : PublicInput} {M p : Nat}
 
 namespace Indexed
 
-/-- For every algebraic key of the composed refinement and every masked prefix, the
-uniform-challenge density of the bad event is at most the error-table entry of the key's
-challenge rank. -/
+/-- For every key of the composed refinement and every masked prefix, the uniform-challenge
+density of the bad event is at most the error-table entry of the key's challenge rank. -/
 theorem witness_density {S : Type} (family : Family S)
     (key : Key S PUnit (fun s => compiledCoin Commit.Digest (coin family s)))
-    (words : PrefixMessages (coin family key.1) key.2)
-    (algebraic : (witnessRefinement family).isQuery key = false) :
+    (words : PrefixMessages (coin family key.1) key.2) :
     prefixRank (coin family key.1) key.2 < (errorBounds (family.params key.1)).length ∧
       Pr{let α ← ($ᵗ key.Challenge : ProbComp key.Challenge)}[(witnessRefinement family).Bad key words α] ≤
         (errorBounds (family.params key.1))[prefixRank (coin family key.1) key.2]?.getD 0 := by
   have bounds := SchemaBounds.at (coin family key.1) (composedSchemas (family.params key.1))
     _ (composed_schemaBounds (family.params key.1)) key.2
-  exact ⟨bounds.1, ((witnessRefinement family).bad_bound key words algebraic).trans bounds.2⟩
+  exact ⟨bounds.1, ((witnessRefinement family).bad_bound key words).trans bounds.2⟩
 
 end Indexed
 

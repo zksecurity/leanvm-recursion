@@ -141,9 +141,9 @@ def ringSchema (width : ℕ) : BadSchema E where
   Bad := BadRingFamily width
   check family x := decide (BadRingFamily width family x)
   check_iff _ _ := decide_eq_true_iff
-  monotone _ _ same _ bad := same ▸ bad
+  monotone _ _ same _ _ bad := same ▸ bad
   error := Erased.mk ((1 : ENNReal) / Fintype.card E)
-  bad_bound family _ := by
+  bad_bound family := by
     simpa only [Erased.out_mk] using prob_badRingFamily_le width family
 
 /-- The ring classifier marks all six public draws as algebraic. -/
@@ -159,7 +159,7 @@ def ringStageAnnotation {n m : ℕ} (layout : Layout n m)
   | 0, _, _, _ => PUnit.unit
   | count + 1, p, fs, bound =>
       ⟨candidateFamily layout statement fs committed,
-        (fun x _ escape => by
+        (fun x escape => by
           have bad := stage_escape_subset_badRingSwitch layout statement fs (by omega)
             committed [committed] (List.mem_singleton_self _) x escape
           obtain ⟨family, member, bad⟩ := bad

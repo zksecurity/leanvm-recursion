@@ -967,7 +967,7 @@ theorem disagreement_implies_nodeBad {Coins : Type}
       NodeBad answer
         (derivedAdversary hashLeaf compress [] height 0 (fun _ ↦ false)
           (mixedAdversary height rowWords leafWords A) X v)
-        (X (derivedAdversary hashLeaf compress [] height 0 (fun _ ↦ false)
+        (X v (derivedAdversary hashLeaf compress [] height 0 (fun _ ↦ false)
           (mixedAdversary height rowWords leafWords A) X v)) c := by
   obtain ⟨accepted, o, member, mismatch⟩ := disagree
   have verified := accepted_mixed_verifies height rowWords leafWords A c accepted o member
@@ -986,7 +986,7 @@ theorem disagreement_bound_union {Coins : Type} [SampleableType Coins]
           NodeBad answer
             (derivedAdversary hashLeaf compress [] height 0 (fun _ ↦ false)
               (mixedAdversary height rowWords leafWords A) X v)
-            (X (derivedAdversary hashLeaf compress [] height 0 (fun _ ↦ false)
+            (X v (derivedAdversary hashLeaf compress [] height 0 (fun _ ↦ false)
               (mixedAdversary height rowWords leafWords A) X v)) c] := by
   exact prEvent_mono _ _ _ (disagreement_implies_nodeBad height rowWords leafWords A X)
 
@@ -1000,7 +1000,7 @@ theorem disagreement_bound {Coins : Type} [SampleableType Coins]
         nodeFail answer
           (derivedAdversary hashLeaf compress [] height 0 (fun _ ↦ false)
             (mixedAdversary height rowWords leafWords A) X v)
-          (X (derivedAdversary hashLeaf compress [] height 0 (fun _ ↦ false)
+          (X v (derivedAdversary hashLeaf compress [] height 0 (fun _ ↦ false)
             (mixedAdversary height rowWords leafWords A) X v)) := by
   exact (disagreement_bound_union height rowWords leafWords A X).trans
     (prEvent_exists_finset_le _ ($ᵗ Coins : ProbComp Coins) _)

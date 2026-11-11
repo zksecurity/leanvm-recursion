@@ -29,9 +29,9 @@ def summandSchema (degree : ℕ) : BadSchema E where
   Bad input := BadSummand [input.1] input.2
   check input := checkBadSummand [input.1] input.2
   check_iff input := checkBadSummand_iff [input.1] input.2
-  monotone _ _ same _ bad := same ▸ bad
+  monotone _ _ same _ _ bad := same ▸ bad
   error := Erased.mk ((degree : ENNReal) / Fintype.card E)
-  bad_bound input _ := by
+  bad_bound input := by
     simpa only [Erased.out_mk] using prob_badSummand_singleton_le input.1 input.2
 
 /-- Every normalized cubic table draw is algebraic and reads its preceding compressed message. -/
@@ -54,7 +54,7 @@ def tableRoundAnnotation {prog : Program} (layout : Layout) (bus : Bus.Output)
   | count + 1, history, current, active, length => fun message =>
       ⟨⟨TableSumcheck.trueRoundCoefficients layout bus ξ fixed history,
           compressedCoefficients current message⟩,
-        (fun r _ escape => by
+        (fun r escape => by
           change BadSummand [TableSumcheck.trueRoundCoefficients layout bus ξ fixed history]
             (compressedCoefficients current message) r
           simpa only [TableSumcheck.BadTableRound, List.map_singleton] using
@@ -70,7 +70,7 @@ def tableAnnotation {prog : Program} (layout : Layout) (bus : Bus.Output) (fixed
     BadAnnotation (tablePresentation layout).coin (tableSchemas layout)
       ((tablePresentation layout).extractor (TableSumcheck.extractor layout bus fixed)) :=
   ⟨⟨TableSumcheck.xiCoefficients layout bus fixed, 0⟩,
-    (fun ξ _ escape => by
+    (fun ξ escape => by
       change BadSummand [TableSumcheck.xiCoefficients layout bus fixed] 0 ξ
       simpa only [TableSumcheck.BadTableXi, List.map_singleton] using
         TableSumcheck.xi_escape_subset_badTableXi layout bus fixed [fixed]

@@ -29,18 +29,18 @@ open Interaction Interaction.Oracle Interaction.Oracle.Security StandardBcs Stat
 @[macro_inline] def targetAuthenticationOperations
     {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
     (params : Compose.Parameters prog input M p) {Coins : Type} (A : Coins → Proof params)
-    (predict : Commit.Digest → MixedMerkleTree.Knowledge.Op (List K) Commit.Digest) (c : Coins) :
+    (predict : Commit.Predict) (c : Coins) :
     ℕ → MixedMerkleTree.Knowledge.Position → MixedMerkleTree.Knowledge.Op (List K) Commit.Digest :=
   let roots := targetAuthenticationRoots params A c
   fun slot => if bound : slot < roots.size then
-    fun v => predict (targetAt predict [roots[slot]] 0 (fun _ => false) v)
+    fun v => predict v.stage (targetAt predict [roots[slot]] 0 (fun _ => false) v)
   else fun _ => .inl []
 
 /-- Target-only authentication retains every operation of the original same-coins reduction. -/
 theorem targetAuthenticationOperations_eq
     {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
     (params : Compose.Parameters prog input M p) {Coins : Type} (A : Coins → Proof params)
-    (predict : Commit.Digest → MixedMerkleTree.Knowledge.Op (List K) Commit.Digest) (c : Coins) :
+    (predict : Commit.Predict) (c : Coins) :
     targetAuthenticationOperations params A predict c =
       authenticationOperations params A (targetMap predict) c := by
   funext slot
@@ -55,7 +55,7 @@ theorem targetAuthenticationOperations_eq
 /-- Every selected target-only prefix authenticates as the identical VCVio extraction. -/
 theorem targetMessages_authenticate {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
     (params : Compose.Parameters prog input M p) {Coins : Type} (A : Coins → Proof params)
-    (predict : Commit.Digest → MixedMerkleTree.Knowledge.Op (List K) Commit.Digest)
+    (predict : Commit.Predict)
     (c : Coins) (rank : ℕ)
     (selected : (pre : Prefix PUnit (compiledCoin Commit.Digest (coin params))) × PrefixMessages (coin params) pre)
     (hs : selectedPrefix (coin params) (A c).2.1 (targetMessages params A predict c) rank = some selected) :

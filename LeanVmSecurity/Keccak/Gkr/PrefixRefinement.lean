@@ -34,13 +34,13 @@ def gkrSchema [SampleableType E] (p : ℕ) (kind : Challenge) : BadSchema E wher
     | .inl initial => decide (initial.Bad r)
     | .inr root => decide (root.Bad r)
   check_iff data r := by cases data <;> exact decide_eq_true_iff
-  monotone _ _ same _ bad := same ▸ bad
+  monotone _ _ same _ _ bad := same ▸ bad
   error := Erased.mk (overE kind.numerator)
-  bad_bound data _ := by
+  bad_bound data := by
     simp only [Erased.out_mk]
     cases data with
     | inl initial =>
-        refine ((initialSchema p).bad_bound initial rfl).trans ?_
+        refine ((initialSchema p).bad_bound initial).trans ?_
         simp only [initialSchema, Erased.out_mk, overE]
         apply ENNReal.div_le_div_right
         have positive : 1 ≤ kind.numerator := by cases kind <;> simp only [Challenge.numerator] <;> omega

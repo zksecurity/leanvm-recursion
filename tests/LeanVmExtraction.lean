@@ -79,7 +79,7 @@ def readTree (slot expectedCount expectedWidth : Nat) (dict : Dictionary) : IO (
   return (dict, root)
 
 /-- The same-coins honest dictionary extractor passed to the compiled theorem. -/
-def dictionaryPredict (dict : Dictionary) (target : Commit.Digest) : Op (List K) Commit.Digest :=
+def dictionaryPredict (dict : Dictionary) : Commit.Predict := fun _ target =>
   (dict[target.toList]?).getD (.inl [])
 
 /-- Report one measured phase in milliseconds. -/

@@ -13,6 +13,9 @@ public import VCVio.CryptoFoundations.MerkleTree.Mixed.Masked
 namespace LeanVmSecurity.Commit
 open LeanVmSecurity.Field MixedMerkleTree.Knowledge
 
+/-- A digest dictionary decodes its answer at the requested node stage. -/
+abbrev Predict := Stage → Digest → MixedMerkleTree.Knowledge.Op (List K) Digest
+
 /-- The concrete bytes hashed by a leaf, payload, child-pair or injection operation. -/
 def operationBytes : MixedMerkleTree.Knowledge.Op (List K) Digest → ByteArray
   | .inl payload => leafBytes payload

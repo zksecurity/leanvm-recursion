@@ -24,7 +24,7 @@ structure BoundedInputs {Challenge : Type} [SampleableType Challenge]
 
 /-- A finite candidate union pays the list length times the fixed-input error. -/
 theorem prob_list_bad_le {Challenge : Type} [SampleableType Challenge]
-    (schema : BadSchema Challenge) (query : schema.isQuery = false) (inputs : List schema.Input) :
+    (schema : BadSchema Challenge) (inputs : List schema.Input) :
     Pr{let α ←$ᵗ Challenge}[∃ input ∈ inputs, schema.Bad input α] ≤
       (inputs.length : ENNReal) * schema.error.out := by
   induction inputs with
@@ -34,7 +34,7 @@ theorem prob_list_bad_le {Challenge : Type} [SampleableType Challenge]
       simp only [List.mem_cons, exists_eq_or_imp]
       refine (prEvent_or_le _ _ _).trans ?_
       simpa only [List.length_cons, Nat.cast_add, Nat.cast_one, add_mul, one_mul, add_comm]
-        using add_le_add (schema.bad_bound head query) ih
+        using add_le_add (schema.bad_bound head) ih
 
 /-- Candidate unions preserve each local event, revealing order, executable decision and real bound. -/
 def BadSchema.listUnion {Challenge : Type} [SampleableType Challenge]
@@ -42,18 +42,20 @@ def BadSchema.listUnion {Challenge : Type} [SampleableType Challenge]
   Input := BoundedInputs schema bound
   equality := schema.equality
   isQuery := schema.isQuery
+  complete input := input.inputs.all schema.complete
   MaskLE small large := ∀ input ∈ small.inputs, ∃ next ∈ large.inputs, schema.MaskLE input next
   Bad input α := ∃ candidate ∈ input.inputs, schema.Bad candidate α
   check input α := input.inputs.any fun candidate => schema.check candidate α
   check_iff input α := by simp only [List.any_eq_true, schema.check_iff]
-  monotone _ _ subset α bad := by
+  monotone _ _ subset complete α bad := by
     obtain ⟨input, member, bad⟩ := bad
-    obtain ⟨next, member, larger⟩ := subset input member
-    exact ⟨next, member, schema.monotone input next larger α bad⟩
+    obtain ⟨next, nextMember, larger⟩ := subset input member
+    exact ⟨next, nextMember, schema.monotone input next larger
+      (fun query => List.all_eq_true.mp (complete query) input member) α bad⟩
   error := Erased.mk (ENNReal.ofReal bound.out * schema.error.out)
-  bad_bound input query := by
+  bad_bound input := by
     simp only [Erased.out_mk]
-    exact (prob_list_bad_le schema query input.inputs).trans
+    exact (prob_list_bad_le schema input.inputs).trans
       (mul_le_mul' (by
         rw [← ENNReal.ofReal_natCast]
         exact ENNReal.ofReal_le_ofReal input.length_le) le_rfl)
@@ -104,13 +106,13 @@ def BadAnnotation.listUnionEntries {I : Type} [DecidableEq I] (candidates : List
   | _, @PublicCoin.challenge _ _ _ next, schemas, _, family, entries, length, covers =>
       ⟨⟨entries.map (fun entry => entry.2.1), by
           simpa only [List.length_map] using length⟩,
-        (fun α query bad => by
+        (fun α bad => by
           obtain ⟨i, member, escape⟩ := ListLift.badChallenge_subset candidates.toFinset family α bad
           obtain ⟨⟨j, annotation⟩, present, same⟩ := covers i (List.mem_toFinset.mp member)
           dsimp only at same
           subst j
           exact ⟨annotation.1, List.mem_map.mpr ⟨⟨i, annotation⟩, present, rfl⟩,
-            annotation.2.1 α query escape⟩),
+            annotation.2.1 α escape⟩),
         fun α => listUnionEntries candidates bound next schemas.2
           (fun i => (family i α).2.2) (entries.map fun entry => ⟨entry.1, entry.2.2.2 α⟩)
           (by simpa only [List.length_map] using length)
@@ -145,8 +147,7 @@ def BadAnnotation.frame (gate : Prop) : {protocol : Protocol} → (coin : Public
   | _, @PublicCoin.oracle _ _ _ _ next, schemas, _, extractor, annotation =>
       fun word => frame gate next schemas (extractor word).2.2 (annotation word)
   | _, @PublicCoin.challenge _ _ _ next, schemas, _, extractor, annotation =>
-      ⟨annotation.1, (fun α query bad => annotation.2.1 α query
-        (ListLift.frame_bad_subset gate extractor α bad)),
+      ⟨annotation.1, (fun α bad => annotation.2.1 α (ListLift.frame_bad_subset gate extractor α bad)),
         fun α => frame gate next schemas.2 (extractor α).2.2 (annotation.2.2 α)⟩
 
 /-- Root rebasing changes no local event when its backward map preserves true knowledge. -/
@@ -161,9 +162,9 @@ def BadAnnotation.rebase {state target : KnowledgeState}
   | _, @PublicCoin.sender _ _ _ _, _, _, _, annotation => annotation
   | _, @PublicCoin.oracle _ _ _ _ _, _, _, _, annotation => annotation
   | _, @PublicCoin.challenge _ _ _ _, _, _, _, annotation =>
-      ⟨annotation.1, (fun α query bad => by
+      ⟨annotation.1, (fun α bad => by
         obtain ⟨witness, absent, good⟩ := bad
-        exact annotation.2.1 α query ⟨witness, (fun known => absent (preserves _ known)), good⟩),
+        exact annotation.2.1 α ⟨witness, (fun known => absent (preserves _ known)), good⟩),
         annotation.2.2⟩
 
 end Interaction.Oracle.Security.StandardBcs

@@ -22,12 +22,10 @@ open scoped ENNReal
 
 variable {S : Type} (family : Indexed.Family S) [DecidableEq (Key family)]
 
-/-- On nonexceptional traces, adaptive algebraic success pays the actual program's query budget. -/
+/-- On nonexceptional traces, adaptive success pays the actual program's query budget. -/
 theorem good_experiment_le (A : OracleComp (Spec family) (Option (Output family)))
     (queries : ℕ) (bounded : IsTotalQueryBound (experiment family A) queries)
-    (error : ℝ≥0∞) (errors : ∀ key,
-      (Indexed.witnessRefinement family).toWitnessCIRelation.isQuery key = false →
-        Indexed.witnessQueryError family key ≤ error) :
+    (error : ℝ≥0∞) (errors : ∀ key, Indexed.witnessQueryError family key ≤ error) :
     Pr{let result ← (simulateQ randomOracle (experiment family A).withQueryLog).run' ∅}[
       result.1 = true ∧ ¬ Bad (MerkleTrace.references (roots family)) (freshen result.2 [])] ≤
         queries * error := by
@@ -40,12 +38,7 @@ theorem good_experiment_le (A : OracleComp (Spec family) (Option (Output family)
   · intro query table
     cases query with
     | inl input => exact (prEvent_eq_zero_of_forall_not _ _ (fun _ => id)).le.trans (zero_le)
-    | inr key =>
-        by_cases algebraic : (Indexed.witnessRefinement family).toWitnessCIRelation.isQuery key = false
-        · exact (frozenBad_density family (experiment family A) key table).trans (errors key algebraic)
-        · have empty : ∀ value, ¬ FrozenBad family (experiment family A) key
-              (Function.update table (.inr key) value) := fun _ bad => algebraic bad.1
-          exact (prEvent_eq_zero_of_forall_not _ _ empty).le.trans zero_le
+    | inr key => exact (frozenBad_density family (experiment family A) key table).trans (errors key)
   · intro table event
     rw [eval_withQueryLog] at event
     obtain ⟨key, queried, bad⟩ := experiment_frozenBad family A table event.2 event.1
@@ -53,13 +46,12 @@ theorem good_experiment_le (A : OracleComp (Spec family) (Option (Output family)
     rw [tableLog_withQueryLog]
     exact queried
 
-/-- Algebraic challenges carry their authored rank error; hashes and column-query ranks have zero charge. -/
+/-- Every challenge carries its authored rank error, column queries included; hashes have zero charge. -/
 noncomputable def queryError : ByteArray ⊕ Key family → ℝ≥0∞
   | .inl _ => 0
-  | .inr key => if (Indexed.witnessRefinement family).toWitnessCIRelation.isQuery key then 0
-      else Indexed.witnessQueryError family key
+  | .inr key => Indexed.witnessQueryError family key
 
-/-- Good-trace success is bounded by the sum of actual key-dependent algebraic charges along each run. -/
+/-- Good-trace success is bounded by the sum of actual key-dependent charges along each run. -/
 theorem good_experiment_le_weighted (A : OracleComp (Spec family) (Option (Output family)))
     (budget : ℝ≥0∞)
     (bounded : WorstCaseCostBound (experiment family A) ⟨queryError family⟩ budget) :
@@ -75,18 +67,7 @@ theorem good_experiment_le_weighted (A : OracleComp (Spec family) (Option (Outpu
   · intro query table
     cases query with
     | inl input => exact (prEvent_eq_zero_of_forall_not _ _ (fun _ => id)).le
-    | inr key =>
-        cases kind : (Indexed.witnessRefinement family).toWitnessCIRelation.isQuery key with
-        | false =>
-            rw [queryError, kind]
-            exact frozenBad_density family (experiment family A) key table
-        | true =>
-            have empty : ∀ value, ¬ FrozenBad family (experiment family A) key
-                (Function.update table (.inr key) value) := by
-              intro value bad
-              exact Bool.noConfusion (kind.symm.trans bad.1)
-            simpa only [queryError, kind, ↓reduceIte] using
-              (prEvent_eq_zero_of_forall_not _ _ empty).le
+    | inr key => exact frozenBad_density family (experiment family A) key table
   · intro table event
     rw [eval_withQueryLog] at event
     obtain ⟨key, queried, bad⟩ := experiment_frozenBad family A table event.2 event.1
@@ -106,14 +87,12 @@ theorem experiment_exception_le (A : OracleComp (Spec family) (Option (Output fa
   rw [← randomOracle_fresh_log] at bound
   simpa only [prEvent_map] using bound
 
-/-- The shared-oracle authenticated witness game pays algebraic density plus chronological hash exceptions.
+/-- The shared-oracle authenticated witness game pays rank density plus chronological hash exceptions.
 The budget includes adversary and verifier queries; no global authentication envelope is assumed. -/
 theorem experiment_le (A : OracleComp (Spec family) (Option (Output family)))
     (queries : ℕ) (bounded : IsTotalQueryBound (experiment family A) queries)
     (rootCount : ℕ) (boundedRoots : ∀ key, (roots family key).length ≤ rootCount)
-    (error : ℝ≥0∞) (errors : ∀ key,
-      (Indexed.witnessRefinement family).toWitnessCIRelation.isQuery key = false →
-        Indexed.witnessQueryError family key ≤ error) :
+    (error : ℝ≥0∞) (errors : ∀ key, Indexed.witnessQueryError family key ≤ error) :
     Pr{let won ← (simulateQ randomOracle (experiment family A)).run' ∅}[won = true] ≤
       queries * error + ((max 2 rootCount + 1) * queries * queries : ℕ) / (2 ^ 256 : ℝ≥0∞) := by
   classical
@@ -130,8 +109,8 @@ theorem experiment_le (A : OracleComp (Spec family) (Option (Output family)))
   rw [← projection, prEvent_map]
   exact bound.trans_eq (add_comm _ _)
 
-/-- The authenticated game's key-dependent algebraic budget uses each queried statement and rank separately.
-Hashes and column-query ranks contribute only to the chronological hash-exception term. -/
+/-- The authenticated game's key-dependent budget uses each queried statement and rank separately,
+column queries included. Hashes contribute only to the chronological hash-exception term. -/
 theorem experiment_le_weighted (A : OracleComp (Spec family) (Option (Output family)))
     (queries : ℕ) (bounded : IsTotalQueryBound (experiment family A) queries)
     (rootCount : ℕ) (boundedRoots : ∀ key, (roots family key).length ≤ rootCount)

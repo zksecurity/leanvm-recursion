@@ -89,9 +89,9 @@ def rootEvaluatorSchema [SampleableType E] (degree : ℕ) : BadSchema E where
   Bad := RootEvaluator.Bad
   check data r := decide (data.Bad r)
   check_iff _ _ := decide_eq_true_iff
-  monotone _ _ same _ bad := by simpa only [RootEvaluator.Bad, same] using bad
+  monotone _ _ same _ _ bad := by simpa only [RootEvaluator.Bad, same] using bad
   error := Erased.mk ((degree : ENNReal) / Fintype.card E)
-  bad_bound data _ := by simpa only [Erased.out_mk] using data.bad_bound
+  bad_bound data := by simpa only [Erased.out_mk] using data.bad_bound
 
 /-- Subtract two computable bounded scalar functions at the same public degree cap. -/
 def RootEvaluator.sub {degree : ℕ} (left right : RootEvaluator degree) : RootEvaluator degree where
@@ -114,8 +114,8 @@ def rootFamilySchema [SampleableType E] (degree : ℕ) : BadSchema E where
   Bad := BadRootFamily
   check data r := decide (BadRootFamily data r)
   check_iff _ _ := decide_eq_true_iff
-  monotone _ _ same _ bad := same ▸ bad
+  monotone _ _ same _ _ bad := same ▸ bad
   error := Erased.mk ((degree : ENNReal) / Fintype.card E)
-  bad_bound data _ := by simpa only [Erased.out_mk] using prob_badRootFamily_le data
+  bad_bound data := by simpa only [Erased.out_mk] using prob_badRootFamily_le data
 
 end LeanVmSecurity.Protocol

@@ -49,29 +49,24 @@ theorem frozenWords_update (program : OracleComp (Spec family) α)
   subst ancestor
   exact CorrelationIntractable.not_mem_strictAncestors _ pre member
 
-/-- A queried algebraic cell is bad for the single prefix fixed before its first answer. -/
+/-- A queried cell is bad for the single prefix fixed before its first answer. -/
 def FrozenBad (program : OracleComp (Spec family) α) (key : Key family)
     (table : (query : ByteArray ⊕ Key family) → (Spec family).Range query) : Prop :=
-  (Indexed.witnessRefinement family).toWitnessCIRelation.isQuery key = false ∧
-    (Indexed.witnessRefinement family).toWitnessCIRelation.Bad key
-      (frozenWords family program table key) (table (.inr key))
+  (Indexed.witnessRefinement family).toWitnessCIRelation.Bad key
+    (frozenWords family program table key) (table (.inr key))
 
-/-- The actual frozen-prefix bad event has the authored algebraic density under cell resampling. -/
+/-- The actual frozen-prefix bad event has the authored density under cell resampling. -/
 theorem frozenBad_density (program : OracleComp (Spec family) α) (key : Key family)
     (table : (query : ByteArray ⊕ Key family) → (Spec family).Range query) :
     Pr{let value ← ($ᵗ key.Challenge : ProbComp key.Challenge)}[
       FrozenBad family program key (Function.update table (.inr key) value)] ≤
         Indexed.witnessQueryError family key := by
   classical
-  by_cases algebraic : (Indexed.witnessRefinement family).toWitnessCIRelation.isQuery key = false
-  · simp only [FrozenBad, algebraic, true_and, frozenWords_update, Function.update_self]
-    exact ((Indexed.witnessRefinement family).toWitnessCIRelation.bad_bound key
-      (frozenWords family program table key) algebraic).trans (Indexed.witness_error_le family key)
-  · have empty : ∀ value, ¬ FrozenBad family program key (Function.update table (.inr key) value) :=
-      fun _ bad => algebraic bad.1
-    exact (prEvent_eq_zero_of_forall_not _ _ empty).le.trans (zero_le)
+  simp only [FrozenBad, frozenWords_update, Function.update_self]
+  exact ((Indexed.witnessRefinement family).toWitnessCIRelation.bad_bound key
+    (frozenWords family program table key)).trans (Indexed.witness_error_le family key)
 
-/-- On a nonexceptional trace, winning the exact oracle game yields a frozen-prefix algebraic event. -/
+/-- On a nonexceptional trace, winning the exact oracle game yields a frozen-prefix bad event. -/
 theorem experiment_frozenBad (A : OracleComp (Spec family) (Option (Output family)))
     (table : (query : ByteArray ⊕ Key family) → (Spec family).Range query)
     (good : ¬ Bad (MerkleTrace.references (roots family))
@@ -87,11 +82,11 @@ theorem experiment_frozenBad (A : OracleComp (Spec family) (Option (Output famil
       rw [result] at won
       obtain ⟨key, words, auth⟩ := output
       have win := won
-      simp only [checkWith, Bool.and_eq_true, Bool.not_eq_true'] at win
+      simp only [checkWith, Bool.and_eq_true] at win
       have target : ⟨.inr key, table (.inr key)⟩ ∈ tableQueryLog (experiment family A) table := by
         rw [experiment, tableQueryLog_bind, result]
         exact List.mem_append_right _ (check_target_queried family ⟨key, words, auth⟩ table)
-      refine ⟨key, target, win.1.1.1, ?_⟩
+      refine ⟨key, target, ?_⟩
       have related := composed_authenticated_first_snapshot (roots family) (experiment family A) table key
         target good (family.params key.1) key.2 words auth (fun _ member => member)
         (fun pre => table (.inr ⟨key.1, pre⟩))
@@ -102,7 +97,9 @@ theorem experiment_frozenBad (A : OracleComp (Spec family) (Option (Output famil
           rw [experiment, tableQueryLog_bind, result]
           exact List.mem_append_right _ (check_authentication_log family ⟨key, words, auth⟩ table entry member))
       exact (Indexed.witnessRefinement family).toWitnessCIRelation.monotone key words
-        (frozenWords family (experiment family A) table key) related (table (.inr key))
+        (frozenWords family (experiment family A) table key) related
+        (fun query => by simpa only [query, Bool.not_true, Bool.false_or] using win.1.1.1)
+        (table (.inr key))
         (((Indexed.witnessRefinement family).toWitnessCIRelation.check_iff _ _ _).mp win.2)
 
 end LeanVmSecurity.Compiled.JointWitnessOracle

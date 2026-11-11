@@ -21,7 +21,7 @@ open LeanVmSecurity.Field LeanVmSecurity.Protocol
 open MixedMerkleTree.Knowledge
 /-- Extract each node and read its guest records once for both traversal and application output. -/
 def targetTreeReadWith (setup : Setup) (read : Witness setup → GuestData setup)
-    (predict : Commit.Digest → Op (List K) Commit.Digest) :
+    (predict : Commit.Predict) :
     Nat → NodeStatement setup × Proof setup →
       Generic.WitnessTree (NodeStatement setup) (Witness setup) ×
         (List RawSignature × List RawSignature)
@@ -42,12 +42,12 @@ def targetTreeReadWith (setup : Setup) (read : Witness setup → GuestData setup
 
 /-- Read an extracted tree through the supplied guest interface. -/
 def targetTreeRead (setup : Setup) (guest : GuestInterface setup)
-    (predict : Commit.Digest → Op (List K) Commit.Digest) :=
+    (predict : Commit.Predict) :=
   targetTreeReadWith setup (fun witness => guest.read witness.interpret) predict
 
 /-- Sharing guest records preserves the exact witness tree and both ordered signature lists. -/
 theorem targetTreeRead_eq (setup : Setup) (guest : GuestInterface setup)
-    (predict : Commit.Digest → Op (List K) Commit.Digest) (depth : Nat)
+    (predict : Commit.Predict) (depth : Nat)
     (current : NodeStatement setup × Proof setup) :
     targetTreeRead setup guest predict depth current =
       (targetTree setup guest predict depth current,

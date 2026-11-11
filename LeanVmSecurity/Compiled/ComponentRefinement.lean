@@ -84,7 +84,7 @@ def physicalPublicAnnotation {prog : Program} {layout : Layout} {M p : ℕ}
     BadAnnotation publicInputPresentation.coin ⟨rootFamilySchema 1, PUnit.unit⟩
       (publicInputPresentation.extractor ((Compose.publicMaps stack input out).extractor fixed)) :=
   ⟨List.ofFn (Compose.publicLimbCoefficients (stack.interpret fixed) input),
-    (fun r _ escape => by
+    (fun r escape => by
       obtain ⟨family, member, bad⟩ := Compose.public_escape_subset_badPublicInput stack input out
         fixed [fixed] (List.mem_singleton_self _) r escape
       cases List.mem_singleton.mp member
@@ -105,7 +105,7 @@ def physicalRingCoreAnnotation {n M : ℕ} (layout : RingSwitch.Layout n M)
   | 0, _, _, _ => PUnit.unit
   | count + 1, used, coefficients, bound =>
       ⟨RingSwitch.candidateFamily layout statement coefficients fixed,
-        (fun r _ escape => by
+        (fun r escape => by
           have source : RoundExtractor.badChallenge
               (RingSwitch.stageExtractor layout fixed statement (count + 1) used coefficients) r := by
             obtain ⟨q, bad, good⟩ := escape

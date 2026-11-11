@@ -7,6 +7,7 @@ module
 public import LeanVmSecurity.Recursion.Extraction
 public import LeanVmSecurity.Compiled.TargetTraversal
 public import LeanVmSecurity.Compiled.ReindexedExtraction
+public import LeanVmSecurity.Wire.MerkleCodec
 
 /-! Target-only extraction: the layout-indexed extractor on an explicit prediction dictionary,
 and its equality with general adversary-dependent recursive extraction. -/
@@ -23,7 +24,7 @@ open MixedMerkleTree.Knowledge
 
 /-- The indexed node adversary's target follows only the exact same-coins ancestor predictions. -/
 theorem target_node {S Coins : Type} (family : Family S) (A : Coins → Proof family)
-    (predict : Commit.Digest → Op (List K) Commit.Digest) (slot : Nat) (position : Position) (c : Coins) :
+    (predict : Commit.Predict) (slot : Nat) (position : Position) (c : Coins) :
     (nodeAdversary family A (targetMap predict) slot position c).1 =
       targetAt predict (merkleAdversary family A slot c).1 0 (fun _ => false) position := by
   rw [nodeAdversary, targetAt]
@@ -38,12 +39,12 @@ decreasing_by exact Position.parent_rank_lt 0 (fun _ => false) _ _ _ hp
 
 /-- Materialize each masked leaf while sharing the selected root and height. -/
 @[noinline, nospecialize] def targetImage {S Coins : Type} (family : Family S) (A : Coins → Proof family)
-    (predict : Commit.Digest → Op (List K) Commit.Digest) (slot : Nat) (c : Coins) :
+    (predict : Commit.Predict) (slot : Nat) (c : Coins) :
     Array (Option (List K)) :=
   let tree := treeAt family A slot c
   let cap := (merkleAdversary family A slot c).1
   let payloads := Compiled.targetPayloads predict cap tree.height
-  let operations := fun v => predict (targetAt predict cap 0 (fun _ => false) v)
+  let operations := fun v => predict v.stage (targetAt predict cap 0 (fun _ => false) v)
   Array.ofFn fun i : Fin (2 ^ tree.height) =>
     if checkPositionPath Commit.hashLeaf Commit.compress [] tree.height 0 (fun _ => false)
         cap operations ⟨tree.height, i.val, .leaf⟩ then
@@ -56,7 +57,7 @@ def targetRead (image : Array (Option (List K))) (index : Nat) : Option (List K)
 
 /-- Every materialized coordinate preserves the original indexed path check and prediction. -/
 theorem targetRead_eq {S Coins : Type} (family : Family S) (A : Coins → Proof family)
-    (predict : Commit.Digest → Op (List K) Commit.Digest) (slot : Nat) (c : Coins) :
+    (predict : Commit.Predict) (slot : Nat) (c : Coins) :
     targetRead (targetImage family A predict slot c) = leaves family A (targetMap predict) c slot := by
   funext index
   simp only [targetRead, targetImage, Array.getElem?_ofFn, Compiled.targetPayloads_eq, Fin.getElem_fin, Array.getElem_ofFn, leaves, targetMap, target_node]
@@ -64,7 +65,7 @@ theorem targetRead_eq {S Coins : Type} (family : Family S) (A : Coins → Proof 
 
 /-- All selected commitment images are shared across the original presentation's coordinate reads. -/
 @[macro_inline] def targetMessages {S Coins : Type} (family : Family S) (A : Coins → Proof family)
-    (predict : Commit.Digest → Op (List K) Commit.Digest) (c : Coins) :=
+    (predict : Commit.Predict) (c : Coins) :=
   let count := (treeShapes (family.params (A c).1).schedule (family.params (A c).1).semanticRowWords).length
   let images := Vector.ofFn fun slot : Fin count => targetImage family A predict slot.val c
   let read := fun slot => if h : slot < count then targetRead images[slot]
@@ -74,7 +75,7 @@ theorem targetRead_eq {S Coins : Type} (family : Family S) (A : Coins → Proof 
 /-- Materialize commitment images before invoking an opaque consumer of function-valued messages. -/
 @[noinline, nospecialize] def withTargetMessages {S Coins Result : Type}
     (family : Family S) (A : Coins → Proof family)
-    (predict : Commit.Digest → Op (List K) Commit.Digest) (c : Coins)
+    (predict : Commit.Predict) (c : Coins)
     (finish : StandardBcs.ExtractedMessages (Com := Commit.Digest) (Compiled.coin (family.params (A c).1)) (A c).2.1 → Result) : Result :=
   let count := (treeShapes (family.params (A c).1).schedule (family.params (A c).1).semanticRowWords).length
   let images := Vector.ofFn fun slot : Fin count => targetImage family A predict slot.val c
@@ -85,13 +86,13 @@ theorem targetRead_eq {S Coins : Type} (family : Family S) (A : Coins → Proof 
 /-- The materialization boundary preserves every dependent message and its consumer's result. -/
 theorem withTargetMessages_eq {S Coins Result : Type}
     (family : Family S) (A : Coins → Proof family)
-    (predict : Commit.Digest → Op (List K) Commit.Digest) (c : Coins)
+    (predict : Commit.Predict) (c : Coins)
     (finish : StandardBcs.ExtractedMessages (Com := Commit.Digest) (Compiled.coin (family.params (A c).1)) (A c).2.1 → Result) :
     withTargetMessages family A predict c finish = finish (targetMessages family A predict c) := rfl
 
 /-- Sharing exact images preserves the theorem's challenge-indexed extracted messages. -/
 theorem targetMessages_eq {S Coins : Type} (family : Family S) (A : Coins → Proof family)
-    (predict : Commit.Digest → Op (List K) Commit.Digest) (c : Coins) :
+    (predict : Commit.Predict) (c : Coins) :
     targetMessages family A predict c = messages family A (targetMap predict) c := by
   simp only [targetMessages, messages, Vector.getElem_ofFn, targetRead_eq]
   congr 1
@@ -100,7 +101,7 @@ theorem targetMessages_eq {S Coins : Type} (family : Family S) (A : Coins → Pr
 
 /-- A target-only reader can share the current adversary value without changing any same-coins prediction. -/
 theorem targetMessages_frozen {S Coins : Type} (family : Family S) (A : Coins → Proof family)
-    (predict : Commit.Digest → Op (List K) Commit.Digest) (c : Coins) :
+    (predict : Commit.Predict) (c : Coins) :
     targetMessages family (fun _ : PUnit => A c) predict PUnit.unit =
       targetMessages family A predict c := by
   simp only [targetMessages_eq, messages]
@@ -111,12 +112,12 @@ theorem targetMessages_frozen {S Coins : Type} (family : Family S) (A : Coins �
 
 /-- Return the original exact witness after target-only message reconstruction. -/
 def targetComposite {S Coins : Type} (family : Family S) (A : Coins → Proof family)
-    (predict : Commit.Digest → Op (List K) Commit.Digest) (c : Coins) : Whir.Table K (family.vars (A c).1) :=
+    (predict : Commit.Predict) (c : Coins) : Whir.Table K (family.vars (A c).1) :=
   extractMessages (family.params (A c).1) (A c).2.1 (targetMessages family A predict c)
 
 /-- The optimized indexed witness is precisely the existing extractor's witness. -/
 theorem targetComposite_eq {S Coins : Type} (family : Family S) (A : Coins → Proof family)
-    (predict : Commit.Digest → Op (List K) Commit.Digest) (c : Coins) :
+    (predict : Commit.Predict) (c : Coins) :
     targetComposite family A predict c = compositeExtractor family A (targetMap predict) c := by
   unfold targetComposite compositeExtractor
   rw [targetMessages_eq]
@@ -127,12 +128,16 @@ namespace LeanVmSecurity.Recursion
 open LeanVmSecurity.Field MixedMerkleTree.Knowledge OracleComp
 open scoped ENNReal
 
-/-- The uniform honest dictionary map, independent of the explicit coin carrier. -/
-def targetExtractors (predict : Commit.Digest → Op (List K) Commit.Digest) : Extractors :=
+/-- The uniform dictionary map, independent of the explicit coin carrier. -/
+def targetExtractors (predict : Commit.Predict) : Extractors :=
   fun {_} => Compiled.targetMap predict
 
+/-- Node extractors reading only a list of raw Keccak-256 inputs through its dictionary. -/
+def listed (inputs : List ByteArray) : Extractors :=
+  targetExtractors (Wire.dictionary inputs)
+
 /-- Layout-indexed same-coins extraction with shared target-only commitment images. -/
-def targetFamily (setup : Setup) (predict : Commit.Digest → Op (List K) Commit.Digest) :
+def targetFamily (setup : Setup) (predict : Commit.Predict) :
     Generic.ExtractorFamily (NodeStatement setup) (Proof setup) (Witness setup) :=
   fun A c =>
     let selected := A c
@@ -143,7 +148,7 @@ def targetFamily (setup : Setup) (predict : Commit.Digest → Op (List K) Commit
       (fun stack => ⟨selected.2.announcement, stack, decide (¬ selected.1.emitted.True)⟩)
 
 /-- The specialized family keeps every announcement, physical stack and debt bit unchanged. -/
-theorem targetFamily_eq (setup : Setup) (predict : Commit.Digest → Op (List K) Commit.Digest) :
+theorem targetFamily_eq (setup : Setup) (predict : Commit.Predict) :
     @targetFamily setup predict = @extractorFamily setup (targetExtractors predict) := by
   funext Coins A c
   change Compiled.extractMessagesWith
@@ -160,7 +165,7 @@ theorem targetFamily_eq (setup : Setup) (predict : Commit.Digest → Op (List K)
 
 /-- Check original physical weights against one reindexed candidate image per decoded table. -/
 def targetFamilyReindexed (setup : Setup)
-    (predict : Commit.Digest → Op (List K) Commit.Digest) :
+    (predict : Commit.Predict) :
     Generic.ExtractorFamily (NodeStatement setup) (Proof setup) (Witness setup) :=
   fun A c =>
     let selected := A c
@@ -183,14 +188,14 @@ def targetFamilyReindexed (setup : Setup)
 
 /-- The uniform target family depends only on the current adversary value. -/
 theorem targetFamily_frozen (setup : Setup)
-    (predict : Commit.Digest → Op (List K) Commit.Digest) {Coins : Type}
+    (predict : Commit.Predict) {Coins : Type}
     (A : Coins → NodeStatement setup × Proof setup) (c : Coins) :
     targetFamily setup predict (fun _ : PUnit => A c) PUnit.unit = targetFamily setup predict A c := by
   rfl
 
 /-- Extract each actual node once, passing its already selected child value to the next level. -/
 def targetTree (setup : Setup) (guest : GuestInterface setup)
-    (predict : Commit.Digest → Op (List K) Commit.Digest) :
+    (predict : Commit.Predict) :
     (depth : Nat) → NodeStatement setup × Proof setup →
       Generic.WitnessTree (NodeStatement setup) (Witness setup)
   | 0, current => .node (targetFamily setup predict (fun _ : PUnit => current) PUnit.unit) []
@@ -202,7 +207,7 @@ def targetTree (setup : Setup) (guest : GuestInterface setup)
 set_option maxHeartbeats 100000 in
 /-- Dictionary traversal is the general extractor instantiated with target-only node maps. -/
 theorem extraction_tree_target (setup : Setup) (guest : GuestInterface setup)
-    (predict : Commit.Digest → Commit.Op) (depth : Nat) {Coins : Type}
+    (predict : Commit.Predict) (depth : Nat) {Coins : Type}
     (A : Coins → NodeStatement setup × Proof setup) (c : Coins) :
     Extraction.tree setup guest (targetExtractors predict) depth A c =
       targetTree setup guest predict depth (A c) := by
@@ -230,7 +235,7 @@ theorem extraction_tree_target (setup : Setup) (guest : GuestInterface setup)
 
 /-- Sharing current-node extraction preserves the generic same-coins tree at every depth. -/
 theorem targetTree_eq (setup : Setup) (guest : GuestInterface setup)
-    (predict : Commit.Digest → Op (List K) Commit.Digest)
+    (predict : Commit.Predict)
     (fallback : NodeStatement setup × Proof setup) (depth : Nat) {Coins : Type}
     (A : Coins → NodeStatement setup × Proof setup) (c : Coins) :
     targetTree setup guest predict depth (A c) =

@@ -46,9 +46,9 @@ def initialSchema [SampleableType E] (p : ℕ) : BadSchema E where
   Bad := InitialInput.Bad
   check data r := decide (data.Bad r)
   check_iff _ _ := decide_eq_true_iff
-  monotone _ _ same _ bad := same ▸ bad
+  monotone _ _ same _ _ bad := same ▸ bad
   error := Erased.mk (overE 1)
-  bad_bound data _ := by
+  bad_bound data := by
     have bound := zeroOn_coordinate_le (mle data.values)
       (by
         simpa only [mle_eq_eval] using coordinateDegree_eval

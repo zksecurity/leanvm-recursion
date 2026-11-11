@@ -388,7 +388,7 @@ theorem disagreement_implies_nodeBad {prog : Semantics.Program} {input : Semanti
     (disagree : Disagree params A X c) :
     ∃ position ∈ merklePositions params.schedule params.semanticRowWords,
       MixedMerkleTree.Knowledge.NodeBad Commit.answer (nodeAdversary params A X position)
-        (X (nodeAdversary params A X position)) c := by
+        (X position.2 (nodeAdversary params A X position)) c := by
   obtain ⟨slot, disagree⟩ := disagree
   obtain ⟨position, member, bad⟩ := Commit.disagreement_implies_nodeBad
     ((treeShapes params.schedule params.semanticRowWords)[slot]).1
@@ -403,7 +403,7 @@ noncomputable def merkleError {prog : Semantics.Program} {input : Semantics.Publ
     (params : Compose.Parameters prog input M p) {Coins : Type} [SampleableType Coins]
     (A : Coins → Proof params) (X : ExtractorMap Coins (List K) Commit.Digest) : ℝ≥0∞ :=
   ∑ position ∈ merklePositions params.schedule params.semanticRowWords,
-    nodeFail Commit.answer (nodeAdversary params A X position) (X (nodeAdversary params A X position))
+    nodeFail Commit.answer (nodeAdversary params A X position) (X position.2 (nodeAdversary params A X position))
 
 /-- The pruned-opening transfer lemmas and VCVio's mixed-tree knowledge bound bound disagreement
 by the explicit sum over commitment occurrences and their node positions. -/
@@ -427,7 +427,7 @@ theorem disagreement_bound {prog : Semantics.Program} {input : Semantics.PublicI
     _ ≤ ∑ slot ∈ slots, ∑ v ∈ MixedMerkleTree.Knowledge.positions
         ((treeShapes params.schedule params.semanticRowWords)[slot]).1 0 (fun _ => false),
         nodeFail Commit.answer (nodeAdversary params A X (slot, v))
-          (X (nodeAdversary params A X (slot, v))) :=
+          (X v (nodeAdversary params A X (slot, v))) :=
       Finset.sum_le_sum fun slot _ => Commit.disagreement_bound
         ((treeShapes params.schedule params.semanticRowWords)[slot]).1 ((treeShapes params.schedule params.semanticRowWords)[slot]).2.1
         ((treeShapes params.schedule params.semanticRowWords)[slot]).2.2 (merkleAdversary params A slot) X

@@ -19,23 +19,23 @@ namespace LeanVmSecurity.Application
 open LeanVmSecurity.Field LeanVmSecurity.Recursion MixedMerkleTree.Knowledge
 
 /-- The application extractor with shared physical guest reads and parallel child tasks. -/
-def extractTargetsPrepared {Coins : Type} (predict : Commit.Digest → Commit.Op)
-    (A : Coins → Statement Aggregation.setup × Wire.ProofBytes) (depth : ℕ) (c : Coins) :
-    Option (Extraction Aggregation.setup) :=
-  (Wire.Recursive.parseRoot Aggregation.setup (A c).1 (A c).2).map fun proof =>
+def extractPrepared {Coins : Type}
+    (A : Coins → Statement Aggregation.setup × Wire.ProofBytes × List ByteArray) (depth : ℕ)
+    (c : Coins) : Option (Extraction Aggregation.setup) :=
+  (Wire.Recursive.parseRoot Aggregation.setup (A c).1 (A c).2.1).map fun proof =>
     let root := rootNode Aggregation.setup (A c).1 proof
     let result := targetTreeReadWith Aggregation.setup (GuestReader.readWitness Aggregation.setup)
-      predict depth root
+      (Wire.dictionary (A c).2.2) depth root
     ⟨root.1, result.1, ⟨(A c).1.xmss, (A c).1.sphincs, result.2.1, result.2.2⟩⟩
 
 /-- Sharing physical reads preserves the application extraction exactly. -/
-@[csimp] theorem extractTargets_code : @extractTargets = @extractTargetsPrepared := by
-  funext Coins predict A depth c
+@[csimp] theorem extract_code : @extract = @extractPrepared := by
+  funext Coins A depth c
   have read : GuestReader.readWitness Aggregation.setup =
       fun witness => (GuestReader.interface Aggregation.setup).read witness.interpret :=
     funext (GuestReader.readWitness_eq Aggregation.setup)
-  simp only [extractTargets, extract, extractTargetsPrepared, Wire.Recursive.extractTree_target, read]
-  cases Wire.Recursive.parseRoot Aggregation.setup (A c).1 (A c).2 with
+  simp only [extract, extractPrepared, Wire.Recursive.extractTree_target, read]
+  cases Wire.Recursive.parseRoot Aggregation.setup (A c).1 (A c).2.1 with
   | none => rfl
   | some proof =>
     simp only [Option.map_some]

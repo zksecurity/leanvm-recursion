@@ -35,10 +35,10 @@ def witnessRefinement {S : Type} {prog : Semantics.Program} {input : Semantics.P
     (fun s => composedAnnotation (paramsFor params (publicInput s)))
     (fun key => (presentation params).PrefixAuthentication key.2)
     (fun key words auth => (presentation params).authenticatePrefix key.2 words auth)
-  escape_subset s path messages table rank selected hs hq escape := by
+  escape_subset s path messages table rank selected hs escape := by
     rw [certificate_extractor] at escape
     exact annotated_escape_subset (coin params) (composedSchemas (paramsFor params (publicInput s))) _
-      (composedAnnotation (paramsFor params (publicInput s))) path messages table rank selected hs hq escape
+      (composedAnnotation (paramsFor params (publicInput s))) path messages table rank selected hs escape
 
 /-- The reduction outputs the VCVio operations that authenticate the maximal extracted mask. -/
 def witnessAuthentication {S Coins : Type} {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
@@ -65,7 +65,7 @@ noncomputable def witnessCI {S Coins : Type} [SampleableType Coins]
   StandardBcs.witnessCI (witnessRefinement params publicInput).toWitnessCIRelation
     (statementTable params publicInput bytecode) (witnessAdversary params publicInput A X rank)
 
-/-- Only WHIR's column-query ranks retain the extractor-relative residual. -/
+/-- Only WHIR column queries on incomplete prefixes retain the extractor-relative residual. -/
 noncomputable def queryRel {S Coins : Type} [SampleableType Coins]
     {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
     (params : Compose.Parameters prog input M p) (publicInput : S → Semantics.PublicInput) (bytecode : ByteArray)
@@ -75,7 +75,8 @@ noncomputable def queryRel {S Coins : Type} [SampleableType Coins]
     (fun s => certificate (paramsFor params (publicInput s))) (fun c => toProof params (A c))
     (messages params (fun c => wireProof params (A c)) X) (statementTable params publicInput bytecode) rank
 
-/-- The same-coins union contains only Merkle disagreement, authenticated algebraic wins and query escapes. -/
+/-- The same-coins union contains only Merkle disagreement, authenticated witness-game wins and
+query escapes on incomplete prefixes. -/
 theorem knowledgeSoundness_witness_union {S Coins : Type} [SampleableType Coins]
     {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
     (params : Compose.Parameters prog input M p) (publicInput : S → Semantics.PublicInput) (bytecode : ByteArray)
@@ -108,19 +109,10 @@ theorem knowledgeSoundness_witness_union {S Coins : Type} [SampleableType Coins]
     (fun c rank selected hs => messages_authenticate params (fun c => wireProof params (A c)) X c rank selected hs)
     (count params) (fun _ path => challenge_bound params PUnit.unit path)
   simp only [← compositeExtractor_eq, statement_verify_iff, toProof_statement] at bound
-  refine bound.trans (prEvent_mono _ _ _ ?_)
-  intro c bad
-  rcases bad with disagree | algebraic | query
-  · exact Or.inl disagree
-  · right; left
-    obtain ⟨rank, member, output, selected, algebraic, consistent, authenticated, bad⟩ := algebraic
-    refine ⟨rank, member, ?_⟩
-    simp only [witnessAdversary, selected, witnessCheck, Bool.and_eq_true, Bool.not_eq_true']
-    exact ⟨⟨⟨algebraic, consistent⟩, authenticated⟩,
-      ((witnessRefinement params publicInput).check_iff _ _ _).mpr bad⟩
-  · exact Or.inr (Or.inr query)
+  exact bound.trans (prEvent_mono _ _ _ fun _ bad => bad)
 
-/-- Compiled knowledge failure is bounded by Merkle extraction, falsifiable algebraic CI and query CI. -/
+/-- Compiled knowledge failure is bounded by Merkle extraction, the authenticated witness game and
+the residual query escapes. -/
 theorem knowledgeSoundness_witness {S Coins : Type} [SampleableType Coins]
     {prog : Semantics.Program} {input : Semantics.PublicInput} {M p : ℕ}
     (params : Compose.Parameters prog input M p) (publicInput : S → Semantics.PublicInput) (bytecode : ByteArray)

@@ -42,6 +42,9 @@ public import LeanVmSecurityTests.GuestPowerSearch
 public import LeanVmSecurityTests.GuestZeroSums
 public import LeanVmSecurityTests.GeneralExtraction
 public import LeanVmSecurityTests.WitnessRandomOracle
+public import LeanVmSecurityTests.MerkleTrace
+public import LeanVmSecurityTests.WitnessHistory
+public import LeanVmSecurityTests.OracleAuthentication
 meta import LeanVmSecurity
 
 /-!
@@ -216,7 +219,3 @@ info: 'LeanVmSecurity.Keccak.Gkr.prefix_input_local_bound' depends on axioms: [p
 -/
 #guard_msgs in
 #print axioms LeanVmSecurity.Keccak.Gkr.prefix_input_local_bound
-
-public import LeanVmSecurityTests.MerkleTrace
-public import LeanVmSecurityTests.WitnessHistory
-public import LeanVmSecurityTests.OracleAuthentication

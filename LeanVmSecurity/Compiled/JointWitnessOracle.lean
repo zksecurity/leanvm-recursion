@@ -84,7 +84,7 @@ def checkWith (hash : ByteArray → Commit.Digest)
   | none => false
   | some ⟨key, words, auth⟩ =>
       let relation := (Indexed.witnessRefinement family).toWitnessCIRelation
-      !relation.isQuery key &&
+      (!relation.isQuery key || relation.complete key words) &&
         prefixConsistent (Indexed.coin family key.1) key.2 words (Table.fibre challenges key.1)
           (fun pre => relation.challengeEq ⟨key.1, pre⟩) &&
         (presentation (family.params key.1)).authenticatePrefixWith hash key.2 words auth &&
@@ -110,7 +110,7 @@ noncomputable def check (output : Option (Output family)) : OracleComp (Spec fam
       let authenticated ← OracleAuthentication.checkPrefix (presentation (family.params key.1)) key.2 words auth
       let challenges ← readChallenges family key
       let relation := (Indexed.witnessRefinement family).toWitnessCIRelation
-      return !relation.isQuery key &&
+      return (!relation.isQuery key || relation.complete key words) &&
         prefixConsistent (Indexed.coin family key.1) key.2 words (Table.fibre challenges key.1)
           (fun pre => relation.challengeEq ⟨key.1, pre⟩) &&
         authenticated && relation.check key words (challenges key)
@@ -126,7 +126,8 @@ theorem check_eq (output : Option (Output family))
       obtain ⟨key, words, auth⟩ := output
       simp only [check, evalWithAnswerFn_bind, evalWithAnswerFn_pure, OracleAuthentication.checkPrefix_eq, checkWith]
       apply congrArg₂ Bool.and
-      · apply congrArg (fun b => (!((Indexed.witnessRefinement family).toWitnessCIRelation.isQuery key) && b) && _)
+      · apply congrArg (fun b => ((!((Indexed.witnessRefinement family).toWitnessCIRelation.isQuery key) ||
+          (Indexed.witnessRefinement family).toWitnessCIRelation.complete key words) && b) && _)
         apply WitnessRandomOracle.prefixConsistent_congr
         intro pre member
         exact readChallenges_agrees family key table ⟨key.1, pre⟩

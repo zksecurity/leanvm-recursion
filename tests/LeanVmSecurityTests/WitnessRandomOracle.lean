@@ -43,15 +43,16 @@ def unboundRelation : WitnessCIRelation (Com := Fin 8) toyCoin where
     | ⟨_, _, .inl _⟩ => inferInstanceAs (DecidableEq (Fin 8))
     | ⟨_, _, .inr ⟨_, impossible⟩⟩ => nomatch impossible
   isQuery _ := false
+  complete _ _ := true
   Authentication _ := Unit
   authenticate _ _ _ := true
   MaskLE _ left right := left = right
   Bad key words value := words.1 = response key value
   check key words value := decide (words.1 = response key value)
   check_iff _ _ _ := by simp only [decide_eq_true_eq]
-  monotone _ _ _ equal _ bad := equal ▸ bad
+  monotone _ _ _ equal _ _ bad := equal ▸ bad
   error _ := Erased.mk (8 : ℝ≥0∞)⁻¹
-  bad_bound key words _ := by
+  bad_bound key words := by
     rcases key with ⟨statement, root, pre⟩
     cases pre with
     | inl salt =>
@@ -97,7 +98,7 @@ theorem adaptive_wins (h : Table Unit PUnit (fun s => compiledCoin (Fin 8) (toyC
   simp only [experiment, evalWithAnswerFn_bind, adaptive, evalWithAnswerFn_liftM_query,
     QueryImpl.ofFn_apply, evalWithAnswerFn_pure, check_eq]
   simp only [witnessCheck, unboundRelation, toyCoin, prefixConsistent.eq_2, response, target,
-    Bool.not_false, Bool.true_and, decide_true]
+    Bool.not_false, decide_true]
   erw [prefixConsistent.eq_3]
   rfl
 
@@ -131,7 +132,7 @@ theorem every_answer_bad (h : Table Unit PUnit (fun s => compiledCoin (Fin 8) (t
   ⟨(h target, PUnit.unit), (), by
     classical
     simp only [witnessCheck, unboundRelation, toyCoin, prefixConsistent.eq_2, response, target,
-      Bool.not_false, Bool.true_and, decide_true]
+      Bool.not_false, decide_true]
     erw [prefixConsistent.eq_3]
     rfl⟩
 
