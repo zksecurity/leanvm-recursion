@@ -6,7 +6,7 @@ module
 
 public import LeanVmSecurity.Compiled.ChallengeSnapshot
 public import LeanVmSecurityTests.WitnessHistory
-public import LeanVmSecurity.Compiled.WhirProductionOrder
+public import LeanVmSecurity.Compiled.ComposedWitnessOrder
 public import LeanVmSecurity.Compiled.RefinementOrder
 public import VCVio.OracleComp.Constructions.SampleableType.Measure
 meta import Lean.Util.CollectAxioms
@@ -109,6 +109,9 @@ run_cmd do
         (fun namespaceName => name.toString.startsWith namespaceName) ||
         ["LeanVmSecurity.Wire.decodeLeafInput_encode", "LeanVmSecurity.Wire.decodePairInput_encode",
          "LeanVmSecurity.Wire.decodeOperationInput_encode", "LeanVmSecurity.Compiled.initialCandidates_mono",
+         "LeanVmSecurity.Compiled.composed_input_ordered", "LeanVmSecurity.Compiled.composedAnnotation_ordered",
+         "LeanVmSecurity.Compiled.liftedOuterAnnotation_ordered", "LeanVmSecurity.Compiled.composedOpeningAnnotation_ordered",
+         "LeanVmSecurity.Compiled.append_ordered", "LeanVmSecurity.Compiled.transport_ordered",
          "LeanVmSecurity.Compiled.whirAnnotation_ordered", "LeanVmSecurity.Compiled.whirProjection_ordered",
          "LeanVmSecurity.Compiled.normalizedWhir_ordered", "LeanVmSecurity.Compiled.queriesKnown_extend", "LeanVmSecurity.Compiled.nextClaims_mask_eq",
          "LeanVmSecurity.Compiled.mapMasked_mono", "LeanVmSecurity.Compiled.baseLayout_mask_mono", "LeanVmSecurity.Compiled.extensionLayout_mask_mono"].contains
