@@ -298,3 +298,11 @@ public import LeanVmSecurityTests.GuestPairPacking
 public import LeanVmSecurityTests.GuestStatementPacking
 
 public import LeanVmSecurityTests.GuestDeferredAdvice
+
+public import LeanVmSecurityTests.GuestHashBytes
+
+public import LeanVmSecurityTests.GuestStatementHash
+
+public import LeanVmSecurityTests.GuestMainHash
+
+public import LeanVmSecurityTests.GuestCarriedWords
