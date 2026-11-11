@@ -5,6 +5,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 module
 
 public import LeanVmSecurity.Compiled.WitnessCertificate
+public import LeanVmSecurity.Compose.WitnessOrder
 
 /-! Revealing-order facts for production leaf decoding and initial candidate lists. -/
 
@@ -58,5 +59,49 @@ theorem initialCandidates_mono {n : ℕ} (schedule : Whir.Schedule K n)
       candidate ∈ initialCandidates schedule decoder large := by
   cases schedule <;> intro candidate member
   all_goals exact (correct.mem_iff large candidate).mpr (((correct.mem_iff small candidate).mp member).mono ordered)
+
+/-- Revealing more columns preserves query availability and every sampled column value. -/
+theorem queriesKnown_extend {F : Type} [Zero F] {lanes columns queries : ℕ}
+    (small large : Whir.MaskedWord F lanes columns) (ordered : Whir.MaskLE small large)
+    (positions : Fin queries → Fin columns) (known : Whir.queriesKnown small positions = true) :
+    Whir.queriesKnown large positions = true ∧
+      ∀ query, Whir.zeroFill small (positions query) = Whir.zeroFill large (positions query) := by
+  have sampled := (Whir.queriesKnown_iff small positions).mp known
+  have equal (query : Fin queries) : small (positions query) = large (positions query) := by
+    obtain ⟨column, present⟩ := Option.isSome_iff_exists.mp (sampled query)
+    exact present.trans (ordered _ _ present).symm
+  constructor
+  · apply (Whir.queriesKnown_iff large positions).mpr
+    intro query
+    rw [← equal query]
+    exact sampled query
+  · intro query
+    simp only [Whir.zeroFill, equal query]
+
+/-- Active boundary queries carry identical equations after consistent mask extension. -/
+theorem nextClaims_mask_eq {F G : Type} [Semiring F] [CommRing G] {tail queries : ℕ}
+    (encoding : Whir.Encoding F tail) (embedding : F →+* G) (residual : Whir.Claim G tail)
+    (point : Fin tail → G) (answer : G) (positions : Fin queries → encoding.Columns)
+    (small large : Whir.MaskedWord G 0 (2 ^ (tail + encoding.rate)))
+    (ordered : Whir.MaskLE small large) (known : Whir.queriesKnown small positions = true) :
+    Whir.nextClaims encoding embedding residual point answer positions
+      (fun column => Whir.zeroFill small column Fin.elim0) =
+    Whir.nextClaims encoding embedding residual point answer positions
+      (fun column => Whir.zeroFill large column Fin.elim0) := by
+  have equal := (queriesKnown_extend small large ordered positions known).2
+  simp only [Whir.nextClaims]
+  congr 2
+  apply congrArg List.ofFn
+  funext query
+  rw [equal query]
+
+/-- Scalar extension preserves the known-column order used by the initial WHIR round. -/
+theorem mapMasked_mono {F G : Type} {lanes columns : ℕ}
+    (map : F → G) (small large : Whir.MaskedWord F lanes columns)
+    (ordered : Whir.MaskLE small large) :
+    Whir.MaskLE (Whir.mapMasked map small) (Whir.mapMasked map large) := by
+  intro index column known
+  obtain ⟨payload, present, equal⟩ := Option.map_eq_some_iff.mp known
+  simp only [Whir.mapMasked, ordered index payload present, Option.map_some, equal]
 
 end LeanVmSecurity.Compiled
