@@ -215,3 +215,87 @@ theorem recover_ancestors (log : QueryLog (Spec Response)) (root : Commit.Digest
           exact ih parent (Position.parent_rank_lt 0 (fun _ => false) v parent right edge) _ parentRecovered u member
 
 end LeanVmSecurity.Compiled.MerkleTrace
+
+namespace LeanVmSecurity.Compiled.MerkleTrace
+open LeanVmSecurity.Field MixedMerkleTree.Knowledge
+open OracleComp OracleSpec Interaction.Oracle.Security
+open Commit.RandomOracleTrace
+
+variable {Key : Type} {Response : Key → Type}
+
+/-- A decoded operation has its stage's shape. -/
+theorem decode_shape (v : Position) (input : ByteArray) (op : Op (List K) Commit.Digest)
+    (decoded : Wire.decodeOperationInput v.stage input = some op) : v.opShape op = true := by
+  rcases v with ⟨depth, index, stage⟩
+  cases stage <;> simp only [Wire.decodeOperationInput] at decoded
+  · split at decoded
+    · cases Option.some.inj decoded; rfl
+    · cases decoded
+  · obtain ⟨pair, -, rfl⟩ := Option.map_eq_some_iff.mp decoded; rfl
+  · split at decoded
+    · cases Option.some.inj decoded; rfl
+    · cases decoded
+  · obtain ⟨pair, -, rfl⟩ := Option.map_eq_some_iff.mp decoded; rfl
+
+/-- A logged reverse-lookup preimage decoded at a stage hashes to the looked-up digest under a coherent
+table. -/
+theorem lookup_answer (table : (query : ByteArray ⊕ Key) → (Spec Response).Range query)
+    (log : QueryLog (Spec Response)) (coherent : ∀ entry ∈ log, table entry.1 = entry.2)
+    (value : Commit.Digest) (stage : Stage) (op : Op (List K) Commit.Digest)
+    (found : (lookup log value).bind (Wire.decodeOperationInput stage) = some op) :
+    Commit.answerWith (fun input => table (.inl input)) op = value := by
+  obtain ⟨input, lookedUp, decoded⟩ := Option.bind_eq_some_iff.mp found
+  unfold Commit.answerWith
+  rw [Commit.answer_eq_hash_operationBytes, Wire.decodeOperationInput_bytes stage input op decoded]
+  exact coherent _ (lookup_mem log value input lookedUp)
+
+/-- A recovered leaf of a coherent log passes the path check with the recovered operations. -/
+theorem recover_checkPositionPath (table : (query : ByteArray ⊕ Key) → (Spec Response).Range query)
+    (log : QueryLog (Spec Response)) (coherent : ∀ entry ∈ log, table entry.1 = entry.2)
+    (height index : ℕ) (inRange : index < 2 ^ height) (root : Commit.Digest) (op : Op (List K) Commit.Digest)
+    (recovered : recover log root ⟨height, index, .leaf⟩ = some op) :
+    checkPositionPath (Commit.leafWith fun input => table (.inl input))
+      (Commit.pairWith fun input => table (.inl input)) [] height 0 (fun _ => false) [root]
+      (fun u => (recover log root u).getD (.inl [])) ⟨height, index, .leaf⟩ = true := by
+  have leafValid : (Position.mk height index .leaf).Valid height 0 (fun _ => false) :=
+    ⟨Nat.zero_le _, le_rfl, inRange, rfl⟩
+  simp only [checkPositionPath, Bool.and_eq_true_iff, decide_eq_true_eq, List.all_eq_true]
+  refine ⟨⟨Nat.zero_le _, by simp only [List.length_singleton, Nat.pow_zero]⟩, ?_⟩
+  intro u member
+  obtain ⟨uValid, -⟩ := (Opening.mk index ([] : List K) (fun _ => none) ([] : List Commit.Digest)).extractionPath_valid
+    height 0 (fun _ => false) _ leafValid (by simp only [Nat.sub_self, Nat.shiftRight_zero]) u member
+  have onChain : u ∈ (Position.mk height index .leaf) :: (Position.mk height index .leaf).ancestors 0 (fun _ => false) := by
+    simp only [extractionPathPositions, List.mem_append, List.mem_filterMap] at member
+    rcases member with member | ⟨w, -, equal⟩
+    · exact member
+    · split at equal
+      · cases Option.some.inj equal
+        exact absurd uValid.2.2.2.2 Bool.false_ne_true
+      · cases equal
+  obtain ⟨uOp, uRecovered⟩ := recover_ancestors log root _ op recovered u onChain
+  simp only [uRecovered, Option.getD_some]
+  have recoveredAt := uRecovered
+  rw [recover] at recoveredAt
+  revert recoveredAt
+  cases edge : u.parent 0 (fun _ => false) with
+  | none =>
+      intro recoveredAt
+      dsimp only at recoveredAt
+      simp only [Option.bind_some] at recoveredAt
+      have index0 := root_index height u uValid edge
+      refine ⟨?_, ?_⟩
+      · obtain ⟨input, -, decoded⟩ := Option.bind_eq_some_iff.mp recoveredAt
+        exact decode_shape u input uOp decoded
+      · rw [index0, List.getD_cons_zero]
+        exact lookup_answer table log coherent root u.stage uOp recoveredAt
+  | some pair =>
+      obtain ⟨parent, right⟩ := pair
+      intro _
+      obtain ⟨parentPair, parentRecovered, found⟩ := recover_parent log root u parent right edge uOp uRecovered
+      refine ⟨?_, ?_⟩
+      · obtain ⟨input, -, decoded⟩ := Option.bind_eq_some_iff.mp found
+        exact decode_shape u input uOp decoded
+      · simp only [parentRecovered, Option.getD_some, opChildren]
+        exact lookup_answer table log coherent _ u.stage uOp found
+
+end LeanVmSecurity.Compiled.MerkleTrace
