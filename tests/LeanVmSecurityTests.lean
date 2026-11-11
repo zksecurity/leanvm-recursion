@@ -278,3 +278,5 @@ import LeanVmSecurityTests.GuestOpeningSize
 import LeanVmSecurityTests.GuestSmallPower
 
 import LeanVmSecurityTests.GuestPlacement
+
+import LeanVmSecurityTests.GuestLogCeil
