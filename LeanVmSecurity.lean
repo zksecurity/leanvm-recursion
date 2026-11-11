@@ -125,6 +125,7 @@ public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.LoopValidation
 
 public import LeanVmSecurity.Compiled.WitnessSoundness
 public import LeanVmSecurity.Compiled.IndexedWitness
+public import LeanVmSecurity.Compiled.RecordGames
 
 public import LeanVmSecurity.Compiled.PreparedWitnessCheck
 public import LeanVmSecurity.Compiled.IndexedRandomOracle

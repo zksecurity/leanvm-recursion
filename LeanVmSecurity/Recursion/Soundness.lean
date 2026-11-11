@@ -7,6 +7,7 @@ module
 public import LeanVmSecurity.Recursion.Guest
 public import LeanVmSecurity.Recursion.Binding
 public import LeanVmSecurity.Compiled.IndexedWitness
+public import LeanVmSecurity.Compiled.RecordGames
 
 /-! Depth-bounded aggregation knowledge soundness. False emitted claims are explicit debts
 in the generic recursion adapter; root truth and accumulation discharge them. Finite-depth
@@ -801,6 +802,51 @@ theorem nodeData_nodeBad_iff (setup : Setup) (guest : GuestInterface setup) {Coi
   · rintro ⟨position, member, bad⟩
     exact ⟨_, List.mem_map.mpr ⟨position, (Compiled.Indexed.mem_positionList _ _ _ _).mpr member, rfl⟩, bad⟩
 
+
+/-- A recorded step's compiled statement and proof as one record. -/
+def compiledProof (setup : Setup) (pair : NodeStatement setup × Proof setup) :
+    Compiled.Indexed.Proof (compiledFamily setup) :=
+  ⟨compiledStatement setup pair, pair.2.body⟩
+
+/-- With a dictionary extractor, a step's unexplained opening is the generic record event at
+Keccak-256 on the step's own proof. -/
+theorem nodeData_unexplained_iff (setup : Setup) (guest : GuestInterface setup) {Coins : Type}
+    (A : Coins → NodeStatement setup × Proof setup) (entries : List (Commit.Digest × ByteArray)) (c : Coins) :
+    (nodeData setup guest A (Compiled.Indexed.dictionaryExtractor entries) c).Unexplained setup ↔
+      Compiled.Indexed.Unexplained Commit.hash (compiledFamily setup) entries (compiledProof setup (A c)) :=
+  (nodeData_nodeBad_iff setup guest A _ c).trans
+    (Compiled.Indexed.nodeBad_single Commit.hash (compiledFamily setup) (compiledAdversary setup A) _ c)
+
+/-- With a dictionary extractor, a step's witness-game win is the generic record event at
+Keccak-256 and the production challenge table. -/
+theorem nodeData_witnessBad_iff (setup : Setup) (guest : GuestInterface setup) {Coins : Type}
+    (A : Coins → NodeStatement setup × Proof setup) (entries : List (Commit.Digest × ByteArray)) (c : Coins) :
+    (nodeData setup guest A (Compiled.Indexed.dictionaryExtractor entries) c).WitnessBad setup ↔
+      Compiled.Indexed.WitnessBad Commit.hash (compiledFamily setup) entries
+        (Compiled.Indexed.challengeTable (compiledFamily setup) setup.bytecode) (compiledProof setup (A c)) := by
+  simp only [TreeNode.WitnessBad, Compiled.Indexed.WitnessBad, Finset.mem_range,
+    Compiled.Indexed.checkWith_concrete]
+  apply exists_congr
+  intro rank
+  apply and_congr Iff.rfl
+  have frozen := Compiled.Indexed.witnessAdversary_single Commit.hash (compiledFamily setup)
+    (compiledAdversary setup A) (Wire.dictionary entries) c rank
+  exact Iff.of_eq (congrArg (fun output => StandardBcs.witnessCheck
+    (Compiled.Indexed.witnessRefinement (compiledFamily setup)).toWitnessCIRelation
+    (challengeTable setup) output = true) frozen)
+
+/-- With a dictionary extractor, a step's incomplete-prefix query escape is the generic record event
+at Keccak-256 and the production challenge table. -/
+theorem nodeData_incompleteQuery_iff (setup : Setup) (guest : GuestInterface setup) {Coins : Type}
+    (A : Coins → NodeStatement setup × Proof setup) (entries : List (Commit.Digest × ByteArray)) (c : Coins) :
+    (nodeData setup guest A (Compiled.Indexed.dictionaryExtractor entries) c).IncompleteQuery setup ↔
+      Compiled.Indexed.IncompleteQuery Commit.hash (compiledFamily setup) entries
+        (Compiled.Indexed.challengeTable (compiledFamily setup) setup.bytecode) (compiledProof setup (A c)) := by
+  simp only [TreeNode.IncompleteQuery, Compiled.Indexed.IncompleteQuery, Finset.mem_range]
+  apply exists_congr
+  intro rank
+  apply and_congr Iff.rfl
+  exact Compiled.Indexed.queryBad_single Commit.hash (compiledFamily setup) (compiledAdversary setup A) _ c _ rank
 
 /-- A failed deferred step exposes an unexplained opening, a witness-check win, or a query escape
 on an incomplete prefix. -/

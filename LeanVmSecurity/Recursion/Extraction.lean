@@ -57,6 +57,19 @@ def nodes (setup : Setup) (guest : GuestInterface setup) (X : Extractors) :
       nodeData setup guest A X c :: (List.ofFn fun i : Fin (children setup guest X A c).length =>
         nodes setup guest X depth (childAdversary setup guest X A i.val) ⟨c, i.isLt⟩).flatten
 
+/-- Every recorded game step is the node data of some adversary on some coins. -/
+theorem mem_nodes (setup : Setup) (guest : GuestInterface setup) (X : Extractors) :
+    (depth : Nat) → {Coins : Type} → (A : Coins → NodeStatement setup × Proof setup) → (c : Coins) →
+      ∀ node ∈ nodes setup guest X depth A c, ∃ (Coins' : Type) (B : Coins' → NodeStatement setup × Proof setup)
+        (c' : Coins'), node = nodeData setup guest B X c'
+  | 0, _, A, c, node, member => ⟨_, A, c, List.mem_singleton.mp member⟩
+  | depth + 1, _, A, c, node, member => by
+      rcases List.mem_cons.mp member with rfl | member
+      · exact ⟨_, A, c, rfl⟩
+      · obtain ⟨list, listMember, nodeMember⟩ := List.mem_flatten.mp member
+        obtain ⟨i, rfl⟩ := List.mem_ofFn.mp listMember
+        exact mem_nodes setup guest X depth _ _ node nodeMember
+
 /-- If none of the recorded games is won, the extracted tree satisfies the full argument. -/
 theorem sound (setup : Setup) (guest : GuestInterface setup) (correct : GuestCorrect guest)
     (X : Extractors) (depth : Nat) {Coins : Type}

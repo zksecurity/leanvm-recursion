@@ -123,6 +123,57 @@ theorem extractTree_target (setup : Setup) (guest : GuestInterface setup) {Coins
         (root.1, targetTree setup guest (Wire.dictionary (Wire.listedEntries Commit.hash (A c).2.2)) depth root)) := by
   simp only [extractTree, listed, extraction_tree_target]
 
+/-- Every step recorded on these coins has its headline events equal to the generic record events at
+Keccak-256, the production challenge table and the entries of the adversary's listed inputs. -/
+theorem treeAdversary_events (setup : Setup) (guest : GuestInterface setup) {Coins : Type}
+    (A : Coins → Statement setup × ProofBytes × List ByteArray) (depth : Nat) (c : Coins) :
+    ∀ node ∈ treeAdversary setup guest A depth c,
+      (node.Unexplained setup ↔ Compiled.Indexed.Unexplained Commit.hash (compiledFamily setup)
+        (Wire.listedEntries Commit.hash (A c).2.2) (compiledProof setup node.pair)) ∧
+      (node.WitnessBad setup ↔ Compiled.Indexed.WitnessBad Commit.hash (compiledFamily setup)
+        (Wire.listedEntries Commit.hash (A c).2.2)
+        (Compiled.Indexed.challengeTable (compiledFamily setup) setup.bytecode) (compiledProof setup node.pair)) ∧
+      (node.IncompleteQuery setup ↔ Compiled.Indexed.IncompleteQuery Commit.hash (compiledFamily setup)
+        (Wire.listedEntries Commit.hash (A c).2.2)
+        (Compiled.Indexed.challengeTable (compiledFamily setup) setup.bytecode) (compiledProof setup node.pair)) := by
+  intro node member
+  unfold treeAdversary at member
+  split at member
+  · exact listed_nodes_events setup guest (A c).2.2 depth _ PUnit.unit node member
+  · exact (List.not_mem_nil member).elim
+
+/-- The headline awareness event is the generic record awareness event of some recorded step. -/
+theorem awareTree_iff (setup : Setup) (guest : GuestInterface setup) {Coins : Type}
+    (A : Coins → Statement setup × ProofBytes × List ByteArray) (depth : Nat) (c : Coins) :
+    awareTree setup (treeAdversary setup guest A depth) c ↔
+      ∃ node ∈ treeAdversary setup guest A depth c,
+        Compiled.Indexed.Aware Commit.hash (compiledFamily setup) (Wire.listedEntries Commit.hash (A c).2.2)
+          (Compiled.Indexed.challengeTable (compiledFamily setup) setup.bytecode) (compiledProof setup node.pair) := by
+  apply exists_congr
+  intro node
+  constructor
+  · rintro ⟨member, event⟩
+    obtain ⟨unexplained, -, query⟩ := treeAdversary_events setup guest A depth c node member
+    exact ⟨member, event.imp unexplained.mp query.mp⟩
+  · rintro ⟨member, event⟩
+    obtain ⟨unexplained, -, query⟩ := treeAdversary_events setup guest A depth c node member
+    exact ⟨member, event.imp unexplained.mpr query.mpr⟩
+
+/-- The headline witness event is the generic record witness event of some recorded step. -/
+theorem witnessCITree_iff (setup : Setup) (guest : GuestInterface setup) {Coins : Type}
+    (A : Coins → Statement setup × ProofBytes × List ByteArray) (depth : Nat) (c : Coins) :
+    witnessCITree setup (treeAdversary setup guest A depth) c ↔
+      ∃ node ∈ treeAdversary setup guest A depth c,
+        Compiled.Indexed.WitnessBad Commit.hash (compiledFamily setup) (Wire.listedEntries Commit.hash (A c).2.2)
+          (Compiled.Indexed.challengeTable (compiledFamily setup) setup.bytecode) (compiledProof setup node.pair) := by
+  apply exists_congr
+  intro node
+  constructor
+  · rintro ⟨member, event⟩
+    exact ⟨member, (treeAdversary_events setup guest A depth c node member).2.1.mp event⟩
+  · rintro ⟨member, event⟩
+    exact ⟨member, (treeAdversary_events setup guest A depth c node member).2.1.mpr event⟩
+
 /-- The root bytes parse and their extracted tree is good. -/
 def Extracted (setup : Setup) (guest : GuestInterface setup) (depth : Nat)
     (extracted : Option (NodeStatement setup × Generic.WitnessTree (NodeStatement setup) (Witness setup))) :
