@@ -305,4 +305,46 @@ theorem experiment_log (A : OracleComp (JointWitnessOracle.Spec family) (List (I
 
 end Logs
 
+section Unexplained
+variable (table : (query : ByteArray ⊕ JointWitnessOracle.Key family) → (JointWitnessOracle.Spec family).Range query)
+
+omit [DecidableEq (JointWitnessOracle.Key family)] in
+/-- The table's own raw-byte answers agree with every actual execution log. -/
+theorem table_agrees {α : Type} (program : OracleComp (JointWitnessOracle.Spec family) α) :
+    OracleReads.HashAgrees (fun input => table (.inl input)) (tableQueryLog program table) := by
+  intro input value member
+  exact tableLog_agrees program table _ member
+
+omit [DecidableEq (JointWitnessOracle.Key family)] in
+/-- A coin-selected position of a record names a commitment of the record and a valid position of
+its tree. -/
+theorem position_tree (proof : Indexed.Proof family) (slot : ℕ) (v : MixedMerkleTree.Knowledge.Position)
+    (member : (slot, v) ∈ Indexed.positions family (fun _ : PUnit => proof) PUnit.unit) :
+    Indexed.treeAt family (fun _ : PUnit => proof) slot PUnit.unit ∈ recordTrees family proof ∧
+      v.Valid (Indexed.treeAt family (fun _ : PUnit => proof) slot PUnit.unit).height 0 (fun _ => false) := by
+  rw [← Indexed.mem_positionList] at member
+  simp only [Indexed.positionList, List.mem_flatMap, List.mem_finRange, true_and, List.mem_map,
+    Prod.mk.injEq] at member
+  obtain ⟨index, u, uMember, rfl, rfl⟩ := member
+  have shapes := trees_shapes (family.params proof.1) ⟨PUnit.unit, proof.2⟩
+  have lengths := congrArg List.length shapes
+  simp only [List.length_map] at lengths
+  have bound : index.val < (trees (family.params proof.1) ⟨PUnit.unit, proof.2⟩).length := by
+    rw [lengths]; exact index.isLt
+  have treeEq : Indexed.treeAt family (fun _ : PUnit => proof) index.val PUnit.unit =
+      (trees (family.params proof.1) ⟨PUnit.unit, proof.2⟩)[index.val] := by
+    simp only [Indexed.treeAt, List.getElem?_eq_getElem bound, Option.getD_some]
+  have height : (Indexed.treeAt family (fun _ : PUnit => proof) index.val PUnit.unit).height =
+      ((treeShapes (family.params proof.1).schedule (family.params proof.1).semanticRowWords)[index]).1 := by
+    have shape := List.getElem_of_eq shapes (by rw [List.length_map]; exact bound)
+    rw [List.getElem_map] at shape
+    rw [treeEq]
+    exact congrArg Prod.fst shape
+  refine ⟨by rw [treeEq]; exact List.getElem_mem bound, ?_⟩
+  rw [height]
+  exact (MixedMerkleTree.Knowledge.mem_positions _ 0 (fun _ => false) u).mp
+    ((Indexed.mem_rootPositions _ u).mp uMember)
+
+end Unexplained
+
 end LeanVmSecurity.Compiled.RecordOracle
