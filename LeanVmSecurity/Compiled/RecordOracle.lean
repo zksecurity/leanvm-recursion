@@ -37,7 +37,7 @@ def logHash (log : QueryLog (JointWitnessOracle.Spec family)) (input : ByteArray
 
 /-- The challenge answers recorded in a log; unrecorded keys read an arbitrary challenge. -/
 noncomputable def logTable (log : QueryLog (JointWitnessOracle.Spec family)) : Indexed.Challenges family :=
-  fun key => (Bcs.cacheOf (freshen log []) (.inr key)).getD (Classical.arbitrary _)
+  fun key => ((Bcs.cacheOf (freshen log []) (.inr key)).getD (Classical.arbitrary _)).1
 
 /-- The logged hash returns every recorded raw-byte answer of an actual execution. -/
 theorem logHash_eq {α : Type} (program : OracleComp (JointWitnessOracle.Spec family) α)
@@ -54,7 +54,7 @@ theorem logTable_eq {α : Type} (program : OracleComp (JointWitnessOracle.Spec f
     (table : (query : ByteArray ⊕ JointWitnessOracle.Key family) → (JointWitnessOracle.Spec family).Range query)
     (key : JointWitnessOracle.Key family)
     (member : ⟨.inr key, table (.inr key)⟩ ∈ tableQueryLog program table) :
-    logTable family (tableQueryLog program table) key = table (.inr key) := by
+    logTable family (tableQueryLog program table) key = (table (.inr key)).1 := by
   unfold logTable
   rw [freshen_tableLog_known program table _ member]
   rfl
@@ -705,7 +705,7 @@ theorem logTable_key (entries : List (Commit.Digest × ByteArray)) (proofs : Lis
     (preMember : pre ∈ prefixKeys (compiledCoin Commit.Digest (Indexed.coin family proof.1))
       (CorrelationIntractable.erasePath _ proof.2.1)) :
     logTable family (tableQueryLog (recordsReads family entries proofs) table) ⟨proof.1, pre⟩ =
-      table (.inr ⟨proof.1, pre⟩) := by
+      (table (.inr ⟨proof.1, pre⟩)).1 := by
   apply logTable_eq family (recordsReads family entries proofs) table
   rw [recordsReads_log]
   exact List.mem_append_left _ (List.mem_map.mpr ⟨⟨proof.1, pre⟩,
@@ -716,7 +716,7 @@ theorem witnessBad_table (entries : List (Commit.Digest × ByteArray)) (proofs :
     (proof : Indexed.Proof family) (member : proof ∈ proofs)
     (win : Indexed.WitnessBad (logHash family (tableQueryLog (recordsReads family entries proofs) table))
       family entries (logTable family (tableQueryLog (recordsReads family entries proofs) table)) proof) :
-    Indexed.WitnessBad (fun input => table (.inl input)) family entries (fun key => table (.inr key)) proof := by
+    Indexed.WitnessBad (fun input => table (.inl input)) family entries (fun key => (table (.inr key)).1) proof := by
   classical
   obtain ⟨rank, bound, win⟩ := win
   refine ⟨rank, bound, ?_⟩
@@ -751,7 +751,7 @@ theorem incompleteQuery_table (entries : List (Commit.Digest × ByteArray)) (pro
     (proof : Indexed.Proof family) (member : proof ∈ proofs)
     (escape : Indexed.IncompleteQuery (logHash family (tableQueryLog (recordsReads family entries proofs) table))
       family entries (logTable family (tableQueryLog (recordsReads family entries proofs) table)) proof) :
-    Indexed.IncompleteQuery (fun input => table (.inl input)) family entries (fun key => table (.inr key)) proof := by
+    Indexed.IncompleteQuery (fun input => table (.inl input)) family entries (fun key => (table (.inr key)).1) proof := by
   classical
   obtain ⟨rank, bound, query⟩ := escape
   refine ⟨rank, bound, ?_⟩
@@ -773,7 +773,7 @@ theorem verify_table (entries : List (Commit.Digest × ByteArray)) (proofs : Lis
     (proof : Indexed.Proof family) (member : proof ∈ proofs) (bytecode : ByteArray) :
     Indexed.verify (logHash family (tableQueryLog (recordsReads family entries proofs) table)) family
       (logTable family (tableQueryLog (recordsReads family entries proofs) table)) bytecode proof ↔
-    Indexed.verify (fun input => table (.inl input)) family (fun key => table (.inr key)) bytecode proof := by
+    Indexed.verify (fun input => table (.inl input)) family (fun key => (table (.inr key)).1) bytecode proof := by
   unfold Indexed.verify StandardBcs.verify Indexed.accept
   apply and_congr
   · exact PathKeys.consistent_congr _ _ _ _
@@ -905,8 +905,8 @@ theorem witness_frozenBad (A : OracleComp (JointWitnessOracle.Spec family) (List
       (freshen (tableQueryLog (experiment family A) table) []))
     (proof : Indexed.Proof family) (member : proof ∈ evalWithAnswerFn (QueryImpl.ofFn table) A)
     (win : Indexed.WitnessBad (fun input => table (.inl input)) family
-      (MerkleTrace.logEntries (freshen (tableQueryLog A table) [])) (fun key => table (.inr key)) proof) :
-    ∃ key, ⟨.inr key, table (.inr key)⟩ ∈ tableQueryLog (experiment family A) table ∧
+      (MerkleTrace.logEntries (freshen (tableQueryLog A table) [])) (fun key => (table (.inr key)).1) proof) :
+    ∃ key ∈ recordKeys family proof, ⟨.inr key, table (.inr key)⟩ ∈ tableQueryLog (experiment family A) table ∧
       JointWitnessOracle.FrozenBad family (experiment family A) key table := by
   classical
   let entries := MerkleTrace.logEntries (freshen (tableQueryLog A table) [])
@@ -932,13 +932,13 @@ theorem witness_frozenBad (A : OracleComp (JointWitnessOracle.Spec family) (List
       rw [recordsReads_log]
       exact List.mem_append_left _ (List.mem_map.mpr ⟨key,
         List.mem_flatMap.mpr ⟨proof, member, List.mem_map.mpr ⟨pre, keyMember, rfl⟩⟩, rfl⟩)
-    refine ⟨key, target, ?_⟩
+    refine ⟨key, List.mem_map.mpr ⟨pre, keyMember, rfl⟩, target, ?_⟩
     let ops := Indexed.authenticationOperations (fun input => table (.inl input)) family (fun _ : PUnit => proof)
       (Indexed.dictionaryExtractor entries) PUnit.unit
     have related := composed_authenticated_first_snapshot (JointWitnessOracle.roots family) (experiment family A)
       table key target good (family.params proof.1) pre words
       ((presentation (family.params proof.1)).prefixAuthentication (fun input => table (.inl input)) pre ops 0)
-      (fun _ member => member) (fun pre => table (.inr ⟨proof.1, pre⟩))
+      (fun _ member => member) (fun pre => (table (.inr ⟨proof.1, pre⟩)).1)
       (fun pre => (Indexed.witnessRefinement family).toWitnessCIRelation.challengeEq ⟨proof.1, pre⟩)
       consistent (by rw [OracleAuthentication.checkPrefix_eq]; exact authenticated) (by
         intro entry entryMember
@@ -972,7 +972,7 @@ theorem witness_frozenBad (A : OracleComp (JointWitnessOracle.Spec family) (List
       (fun query => by
         have query' : (Indexed.witnessRefinement family).isQuery ⟨proof.1, pre⟩ = true := query
         simpa only [query', Bool.not_true, Bool.false_or] using admitted)
-      (table (.inr key))
+      (table (.inr key)).1
       (((Indexed.witnessRefinement family).toWitnessCIRelation.check_iff _ _ _).mp check)
 
 omit [DecidableEq (JointWitnessOracle.Key family)] in
@@ -1206,8 +1206,8 @@ theorem query_frozenBad (A : OracleComp (JointWitnessOracle.Spec family) (List (
       (freshen (tableQueryLog (experiment family A) table) []))
     (proof : Indexed.Proof family) (member : proof ∈ evalWithAnswerFn (QueryImpl.ofFn table) A)
     (win : Indexed.IncompleteQuery (fun input => table (.inl input)) family
-      (MerkleTrace.logEntries (freshen (tableQueryLog A table) [])) (fun key => table (.inr key)) proof) :
-    ∃ key, ⟨.inr key, table (.inr key)⟩ ∈ tableQueryLog (experiment family A) table ∧
+      (MerkleTrace.logEntries (freshen (tableQueryLog A table) [])) (fun key => (table (.inr key)).1) proof) :
+    ∃ key ∈ recordKeys family proof, ⟨.inr key, table (.inr key)⟩ ∈ tableQueryLog (experiment family A) table ∧
       JointWitnessOracle.FrozenBad family (experiment family A) key table := by
   classical
   let entries := MerkleTrace.logEntries (freshen (tableQueryLog A table) [])
@@ -1227,7 +1227,7 @@ theorem query_frozenBad (A : OracleComp (JointWitnessOracle.Spec family) (List (
     rw [recordsReads_log]
     exact List.mem_append_left _ (List.mem_map.mpr ⟨key,
       List.mem_flatMap.mpr ⟨proof, member, List.mem_map.mpr ⟨selected.1, keyMember, rfl⟩⟩, rfl⟩)
-  refine ⟨key, target, ?_⟩
+  refine ⟨key, List.mem_map.mpr ⟨selected.1, keyMember, rfl⟩, target, ?_⟩
   -- The selected words are the snapshot reconstruction from the final log.
   have snapshot := (presentation (family.params proof.1)).selected_snapshot full proof.2.2
     (Indexed.leaves (fun input => table (.inl input)) family (fun _ : PUnit => proof)
@@ -1246,7 +1246,7 @@ theorem query_frozenBad (A : OracleComp (JointWitnessOracle.Spec family) (List (
   have goodSplit := good
   rw [split] at goodSplit
   have frozen : (presentation (family.params proof.1)).snapshotMessages full selected.1
-      (fun pre => table (.inr ⟨proof.1, pre⟩)) =
+      (fun pre => (table (.inr ⟨proof.1, pre⟩)).1) =
         JointWitnessOracle.frozenWords family (experiment family A) table key := by
     unfold JointWitnessOracle.frozenWords
     rw [show full = _ from split,
@@ -1255,7 +1255,7 @@ theorem query_frozenBad (A : OracleComp (JointWitnessOracle.Spec family) (List (
       Presentation.snapshotMessages_cons_challenge]
   unfold JointWitnessOracle.FrozenBad
   rw [← frozen]
-  have selectedBad : relation.Bad key selected.2 (table (.inr key)) := bad
+  have selectedBad : relation.Bad key selected.2 (table (.inr key)).1 := bad
   rw [snapshot] at selectedBad
   exact selectedBad
 
@@ -1271,8 +1271,12 @@ theorem experiment_frozenBad (A : OracleComp (JointWitnessOracle.Spec family) (L
   obtain ⟨proof, member, (unexplained | escape) | witness⟩ := won
   · exact (unexplained_false family table A good proof member
       (unexplained_table family table _ _ proof member unexplained)).elim
-  · exact query_frozenBad family table A good proof member (incompleteQuery_table family table _ _ proof member escape)
-  · exact witness_frozenBad family table A good proof member (witnessBad_table family table _ _ proof member witness)
+  · obtain ⟨key, -, logged, bad⟩ :=
+      query_frozenBad family table A good proof member (incompleteQuery_table family table _ _ proof member escape)
+    exact ⟨key, logged, bad⟩
+  · obtain ⟨key, -, logged, bad⟩ :=
+      witness_frozenBad family table A good proof member (witnessBad_table family table _ _ proof member witness)
+    exact ⟨key, logged, bad⟩
 
 end Frozen
 
@@ -1335,17 +1339,31 @@ def Fails (bytecode : ByteArray) (result : List (Indexed.Proof family) × List (
         (Indexed.compositeExtractor (logHash family result.2.2) family (fun _ : PUnit => proof)
           (Indexed.dictionaryExtractor result.2.1) PUnit.unit)
 
+/-- Extraction failure of a record whose transcript and opening verify at the logged answers is an
+unexplained opening, an incomplete-prefix query escape or a witness win, by the decomposition of the
+headline. -/
+theorem failure_win (result : List (Indexed.Proof family) × List (Commit.Digest × ByteArray) ×
+    QueryLog (JointWitnessOracle.Spec family)) (proof : Indexed.Proof family)
+    (failure : Indexed.openingVerify (logHash family result.2.2) family (logTable family result.2.2) proof ∧
+      ¬ (Compose.inputState (family.params proof.1)).holds
+        (Indexed.compositeExtractor (logHash family result.2.2) family (fun _ : PUnit => proof)
+          (Indexed.dictionaryExtractor result.2.1) PUnit.unit)) :
+    Indexed.Aware (logHash family result.2.2) family result.2.1 (logTable family result.2.2) proof ∨
+      Indexed.WitnessBad (logHash family result.2.2) family result.2.1 (logTable family result.2.2) proof := by
+  rcases Indexed.failure_witness_events (logHash family result.2.2) family (logTable family result.2.2)
+      (fun _ : PUnit => proof) (Indexed.dictionaryExtractor result.2.1) PUnit.unit failure with
+    node | witness | query
+  · exact Or.inl (Or.inl node)
+  · exact Or.inr witness
+  · exact Or.inl (Or.inr query)
+
 /-- Accepted extraction failure is an unexplained opening, an incomplete-prefix query escape or a witness
 win, by the decomposition of the headline. -/
 theorem fails_win (bytecode : ByteArray) (result : List (Indexed.Proof family) × List (Commit.Digest × ByteArray) ×
     QueryLog (JointWitnessOracle.Spec family)) (fails : Fails family bytecode result) : Win family result := by
   obtain ⟨proof, member, bad⟩ := fails
-  refine ⟨proof, member, ?_⟩
-  rcases Indexed.failure_witness_events (logHash family result.2.2) family (logTable family result.2.2) bytecode
-      (fun _ : PUnit => proof) (Indexed.dictionaryExtractor result.2.1) PUnit.unit bad with node | witness | query
-  · exact Or.inl (Or.inl node)
-  · exact Or.inr witness
-  · exact Or.inl (Or.inr query)
+  exact ⟨proof, member, failure_win family result proof
+    ⟨Indexed.verify_openingVerify _ family _ bytecode proof bad.1, bad.2⟩⟩
 
 /-- On every run, accepted extraction failure at the logged answers is accepted extraction failure at the
 oracle's answers: some listed proof verifies against the oracle while the extractor reading the dictionary
@@ -1355,7 +1373,7 @@ theorem fails_table
     (A : OracleComp (JointWitnessOracle.Spec family) (List (Indexed.Proof family))) (bytecode : ByteArray) :
     Fails family bytecode (evalWithAnswerFn (QueryImpl.ofFn table) (experiment family A)) ↔
       ∃ proof ∈ evalWithAnswerFn (QueryImpl.ofFn table) A,
-        Indexed.verify (fun input => table (.inl input)) family (fun key => table (.inr key)) bytecode proof ∧
+        Indexed.verify (fun input => table (.inl input)) family (fun key => (table (.inr key)).1) bytecode proof ∧
           ¬ (Compose.inputState (family.params proof.1)).holds
             (Indexed.compositeExtractor (fun input => table (.inl input)) family (fun _ : PUnit => proof)
               (Indexed.dictionaryExtractor (MerkleTrace.logEntries (freshen (tableQueryLog A table) [])))

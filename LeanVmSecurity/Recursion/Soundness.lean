@@ -868,8 +868,9 @@ theorem oneLevel_failure_events (setup : Setup) (guest : GuestInterface setup)
   · exact Or.inr (Or.inr (Or.inr collision))
   have failed := oneLevel_failure setup guest correct A X c collision bad
   rcases Compiled.Indexed.failure_witness_events Commit.hash (compiledFamily setup)
-      (Compiled.Indexed.challengeTable (compiledFamily setup) setup.bytecode) setup.bytecode
-      (compiledAdversary setup A) X c failed with node | algebraic | query
+      (Compiled.Indexed.challengeTable (compiledFamily setup) setup.bytecode)
+      (compiledAdversary setup A) X c
+      ⟨Compiled.Indexed.verify_openingVerify Commit.hash _ _ setup.bytecode _ failed.1, failed.2⟩ with node | algebraic | query
   · exact Or.inl ((nodeData_nodeBad_iff setup guest A X c).mpr node)
   · obtain ⟨rank, bounded, win⟩ := algebraic
     exact Or.inr (Or.inl ⟨rank, Finset.mem_range.mpr bounded, by
