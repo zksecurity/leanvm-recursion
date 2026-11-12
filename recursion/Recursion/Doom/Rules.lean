@@ -127,10 +127,23 @@ theorem decides_fail : Decides Dom (fun _ _ ↦ true) (VerifierProgram.fail : Ve
   trivial
 
 /-- **A return.** -/
-theorem decides_ret {a : α} {post : List Ev → Bool} (hp : ∀ h₀, Dom h₀ → (post h₀ = true ↔ Post a h₀)) :
-    Decides Dom (fun h₀ _ ↦ post h₀) (VerifierProgram.ret a)
-      (Spec.ret (Post := Post) (εmax := εmax) (T := T) a).D :=
-  fun h₀ _ hD _ ↦ hp h₀ hD
+theorem decides_ret {a : α} {d : List Ev → List Ev → Bool}
+    (hp : ∀ h₀ l, Dom h₀ → (d h₀ l = true ↔ Post a h₀)) :
+    Decides Dom d (VerifierProgram.ret a) (Spec.ret (Post := Post) (εmax := εmax) (T := T) a).D :=
+  fun h₀ l hD _ ↦ hp h₀ l hD
+
+/-- **A consequence.** -/
+theorem decides_mono {Pre' : List Ev → Prop} {Post' : α → List Ev → Prop} {εmax' L' T' : ENNReal}
+    {S : Spec p Pre Post εmax L T} {hPre : ∀ h, Pre' h → Pre h} {hPost : ∀ a h, Post a h → Post' a h}
+    {hε : εmax ≤ εmax'} {hL : L ≤ L'} {hT : T' ≤ T} {d : List Ev → List Ev → Bool}
+    (hS : Decides Dom d p S.D) : Decides Dom d p (S.mono hPre hPost hε hL hT).D :=
+  hS
+
+/-- **A return invariant.** -/
+theorem decides_retInv {S : Spec p Pre Post εmax L T} {Q : α → Prop}
+    {hQ : ∀ l a, p.after l = some (.ret a) → Q a} {d : List Ev → List Ev → Bool}
+    (hS : Decides Dom d p S.D) : Decides Dom d p (Spec.retInv S Q hQ).D :=
+  hS
 
 /-- **A read.** -/
 theorem decides_readE {Post : E → List Ev → Prop}
@@ -215,6 +228,45 @@ theorem decides_noMoveD {post : α → List Ev → Bool}
     cases q with
     | ret a => exact hpost h₀ l a hD hl hq
     | _ => simp
+
+/-- **A case split on a specification.** -/
+theorem decides_dite {c : Prop} [Decidable c] {S₁ : c → Spec p Pre Post εmax L T}
+    {S₂ : ¬ c → Spec p Pre Post εmax L T} {d₁ d₂ : List Ev → List Ev → Bool}
+    (h₁ : ∀ hc, Decides Dom d₁ p (S₁ hc).D) (h₂ : ∀ hc, Decides Dom d₂ p (S₂ hc).D) :
+    Decides Dom (if c then d₁ else d₂) p (if hc : c then S₁ hc else S₂ hc).D := by
+  by_cases hc : c
+  · simp only [hc, ↓reduceIte, ↓reduceDIte]
+    exact h₁ hc
+  · simp only [hc, ↓reduceIte, ↓reduceDIte]
+    exact h₂ hc
+
+/-- **A case split on the program** (`Spec.ite`). -/
+theorem decides_ite {c : Prop} [Decidable c] {p₁ p₂ : VerifierProgram α}
+    {S₁ : c → Spec p₁ Pre Post εmax L T} {S₂ : ¬ c → Spec p₂ Pre Post εmax L T}
+    {d₁ d₂ : List Ev → List Ev → Bool}
+    (h₁ : ∀ hc, Decides Dom d₁ p₁ (S₁ hc).D) (h₂ : ∀ hc, Decides Dom d₂ p₂ (S₂ hc).D) :
+    Decides Dom (if c then d₁ else d₂) (if c then p₁ else p₂) (Spec.ite S₁ S₂).D := by
+  intro h₀ l hD hl
+  unfold Spec.ite
+  by_cases hc : c
+  · have hl' : p₁.Reach h₀ l := by simpa only [hc, ↓reduceIte] using hl
+    simp only [hc, ↓reduceIte, ↓reduceDIte, Spec.congr_D]
+    exact h₁ hc h₀ l hD hl'
+  · have hl' : p₂.Reach h₀ l := by simpa only [hc, ↓reduceIte] using hl
+    simp only [hc, ↓reduceIte, ↓reduceDIte, Spec.congr_D]
+    exact h₂ hc h₀ l hD hl'
+
+open Classical in
+/-- **A challenge** (`Spec.sampleE`). -/
+theorem decides_sampleE {Post : E → List Ev → Prop} {e : ENNReal}
+    {h : ∀ h₀, Pre h₀ → (Fintype.card E : ENNReal)⁻¹ *
+      ((Finset.univ.filter fun c ↦ ¬ Post c (h₀ ++ [Ev.sample c])).card : ENNReal) ≤ e}
+    {pre : List Ev → Bool} {post : E → List Ev → Bool}
+    (hpre : ∀ h₀, Dom h₀ → (pre h₀ = true ↔ Pre h₀))
+    (hpost : ∀ h₀ c, Dom h₀ → (post c (h₀ ++ [Ev.sample c]) = true ↔ Post c (h₀ ++ [Ev.sample c]))) :
+    Decides Dom (sampleB pre post) VerifierProgram.sampleChallenge
+      (Spec.sampleE (εmax := εmax) (T := T) e h).D :=
+  decides_sampleD hpre hpost
 
 end
 end Recursion.Doom
