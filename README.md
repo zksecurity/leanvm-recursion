@@ -135,32 +135,13 @@ Q \cdot \max(M, 1) \cdot 2^{-191} \;+\; 5\,Q^2 \cdot 2^{-256} \;+\; \big(Q_A + N
 
 In each bound the first terms come from leanVM's analysis against a random oracle, $2^{-128}$ per query being the soundness error of its proof system, and the last term is the price of moving from random oracles to the random permutation underneath Keccak. The number of records enters only through the queries needed to check them, never as a factor in front.
 
-## A break can be checked by running a program
-
-An assumption is easier to trust when a claimed break can be checked. For the escape over complete words this project gives the check as a program.
-
-```lean
-def escapeGame (prog : LeanIsaProgram) (input : PublicInput) (hash : Bytes → Option Digest)
-    (perm : KeccakState → Option KeccakState) (L : List Bytes) (π : Proof) : Bool :=
-  escapeCheck prog input (leanVmDoom prog input) hash perm L π
-
-theorem escapeGameDecides (prog : LeanIsaProgram) (input : PublicInput)
-    (hash : Bytes → Option Digest) (perm : KeccakState → Option KeccakState) (L : List Bytes)
-    (π : Proof) :
-    escapeGame prog input hash perm L π = true ↔
-      ¬ Collision prog hash L ∧ CompleteEscape prog input hash perm L π
-```
-
-The game takes the adversary's output, with the hash and the permutation as parameters, and answers whether it is an escape over complete words with no collision in the list. leanVM states doom as a mathematical predicate with quantifiers over candidate witnesses and codewords. To run it, every rule of that predicate has a Boolean counterpart here that enumerates the finite set in question, with a proof that the two agree on every transcript the verifier can reach.
-
-The game is executable but far from efficient: it enumerates field elements and, in the WHIR rounds, all messages.
-
 ## What the theorems rest on
 
 - **Lean's kernel and its three standard axioms.** There is no `sorry` and no `native_decide`, and the final file checks the axioms of the end theorems.
 - **leanVM's formalization as the model.** The verifier, the extractor, the guest program and the relation a node must satisfy are leanVM's definitions. Whether they match the deployed Rust code is a question for that formalization, which compares itself against the implementation on test vectors.
 - **Guest soundness as a hypothesis.** The tree theorems assume leanVM's statement that the guest program, when it runs to the end, has checked what a node must check. leanVM's formalization proves that statement for its decoder. That proof is large and is not rebuilt by this project's build.
 - **The awareness events are broad.** Any escape that involves a partly listed word counts as an awareness failure, and awareness is an assumption about provers that no experiment can refute.
+- **The escape event is decidable, but not efficiently.** The repository contains a program that decides, from the adversary's output, whether an escape over complete words happened, with a proof that it agrees with leanVM's definition of doom. It works by brute-force enumeration, so it shows that the escape assumption is a well-defined game with a yes-or-no outcome, and not that a claimed break can be checked in practice.
 - **The ideal-model bounds are evidence, not part of the tree theorem.** They bound each event separately. There is no statement about the whole tree against an ideal hash, because the tree's statements are about a guest that computes the real Keccak.
 - **The batching bound needs a bound on the children.** It covers nodes with fewer than $M$ children, and a limit on the number of children is not part of the guest soundness statement that the tree theorems use.
 - **The extractor's running time is not bounded.** It is a computable, deterministic function, with no theorem about its cost.
@@ -177,7 +158,7 @@ Statements and proofs are kept apart, as in leanVM's formalization. `RecursionSt
 | `RecursionStatement/Events.lean`, `Core.lean` | The events and the single-proof theorem. |
 | `RecursionStatement/Tree.lean` | The tree extractor and the three tree theorems. |
 | `RecursionStatement/Ideal.lean` | The bounds against an ideal permutation. |
-| `RecursionStatement/Check.lean`, `Game.lean`, `Doom/` | The escape game and the executable doom. |
+| `RecursionStatement/Check.lean`, `Game.lean`, `Doom/` | The program that decides the escape event. |
 | `Recursion/Theorems.lean`, `Recursion/IdealTheorems.lean` | The end theorems checked against their statements, with the axiom checks. |
 
 ## Building
