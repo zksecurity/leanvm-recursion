@@ -71,6 +71,38 @@ def AcceptedWith (σ : Seeds X) (P : VerifierProgram Bool) (bad : X × Proof →
     (z : X × Proof) (ℓ : Log) : Prop :=
   verify (lookH ℓ) (lookF ℓ) (σ.seed z.1) (nodeAt P (σ.root z.1)) z.2 = some true ∧ bad z ℓ
 
+/-- **leanVM's random-oracle theorem for a list of records, any experiment**: an adversary of `QA`
+queries outputs a list of records, then any computation of `QV` queries runs on it; the
+probability that one of the first `N` records is accepted by its seeded verifier with every query
+answered by the final log while `bad` holds of it is at most `(QA + QV) · (εmax + failBound σ
+(QA + QV))`, if `bad` on such a record implies, without failure, doom on its extracted history. -/
+theorem romSound_any {β : Type} (P : VerifierProgram Bool) (C : Cert P) (σ : Seeds X)
+    (hroot : ∀ x, RootOk P (σ.root x)) (εmax : ℝ≥0∞) (hεlt : εmax < 1)
+    (hε : ∀ h, (2 : ℝ≥0∞)⁻¹ ^ min (grindBits h) 64 * C.ε h ≤ εmax)
+    (A : OracleComp KeccakCalls (List (X × Proof))) (QA : ℕ) (hA : IsTotalQueryBound A QA)
+    (V : List (X × Proof) → OracleComp KeccakCalls β) (QV : ℕ)
+    (hV : ∀ zs, IsTotalQueryBound (V zs) QV) (N : ℕ) (bad : X × Proof → Log → Prop)
+    (hbad : ∀ z ℓ, ¬ Fail σ ℓ →
+      verify (lookH ℓ) (lookF ℓ) (σ.seed z.1) (nodeAt P (σ.root z.1)) z.2 = some true →
+        bad z ℓ → Doomed C σ z (cacheOf ℓ)) :
+    Pr{let w ← (simulateQ loggedRO (A >>= fun zs ↦ (fun b ↦ (zs, b)) <$> V zs)).run []}[
+      ∃ z ∈ w.1.1.take N, AcceptedWith σ P bad z w.2] ≤
+      (QA + QV : ℕ) * (εmax + failBound σ (QA + QV)) := by
+  have hε1 : ∀ h, grindBits h = 0 → C.ε h < 1 := fun h hg ↦ by
+    have := hε h
+    rw [hg, Nat.zero_min, pow_zero, one_mul] at this
+    exact this.trans_lt hεlt
+  have hb := prEvent_run_loggedRO_le_of_freshStepBelow (QA + QV)
+    (pot_logStepBelow C σ hε _) (A >>= fun zs ↦ (fun b ↦ (zs, b)) <$> V zs) (QA + QV)
+    (isTotalQueryBound_bind hA fun zs ↦ (isQueryBound_map_iff (V zs) _ QV _ _).mpr (hV zs)) []
+    (by simp) (fun (r : List (X × Proof) × β) ℓ ↦ ∃ z ∈ r.1.take N, AcceptedWith σ P bad z ℓ)
+    (fun w _ ⟨z, _, hv, hz⟩ ↦ by
+      by_cases hf : Fail σ w.2
+      · simp only [pot, hf, ↓reduceIte, le_refl]
+      · exact final_ineq C hf hε1 (hroot _) hv (hbad z w.2 hf hv hz))
+  rw [pot_nil, zero_add] at hb
+  exact hb
+
 /-- **leanVM's random-oracle theorem for a list of records.** For a verifier program with a doom
 certificate and a family of seedings, an adversary of at most `QA` queries that outputs a list of
 records, and the experiment verifying its first `N` records: the probability that one of them is
