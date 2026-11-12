@@ -41,6 +41,17 @@ A committed word is complete when every position is read by an opening that clim
 
 The tree extractor runs, at each node, leanVM's extractor on the list and the decoder program within its size bound and budget, and reads its output with leanVM's parse (`Cost.decodeDecoded`); the decoded witness's children are the next nodes. It is computable and makes no choice.
 
+## Against an ideal hash
+
+The tree theorem's advantages are assumptions about Keccak. Their ideal-model counterparts are proved in leanVM's two-oracle random-oracle model (Keccak-256 and Keccak-f[1600] independent random oracles), the step of leanVM's own proofs before the random-permutation model, for an adversary that outputs a list of records, with one budget over its queries and every query the experiment makes, and no factor in the number of records. Each event is the tree's definition with the hash's and the permutation's answers swapped: the core's events take the answers as parameters, and `BatchBadWith`, `HasCollisionWith` (`RecursionStatement/Generic.lean`) are the batching's and the digest's, the tree's events their Keccak instances by `batchBadAt_eq` and `digestCollisionAt_eq`. The escape events require the run to accept; the tree theorem charges them only on accepted runs.
+
+- `romSound_list`: leanVM's `romSound_log` for a list of records. Its potential already reads every statement; only the experiment was of one record.
+- `coreEvents_rom`: with the list of hash inputs the adversary's own log, `Unlisted`, `IncompleteEscape` or `CompleteEscape` at some record has probability at most `Q · 2^-128 + 9 Q² · 2^-256` (`coreBound_le`), `Q` the adversary's queries plus `12674` per record. Without a failure of the log and without a fresh answer of the verifier equal to a root some proof carries, the listed run is the run of the log (`listed_eq`, from leanVM's word stability for every root), so `Unlisted` never holds and an escape is doom on an accepted run.
+- `listCollision_rom`, `digestCollision_rom`: a collision among the listed inputs, or among a pair of seeded statements' candidates, at the log's answers, is a failure of the log: `5 Q² · 2^-256`.
+- `batching_rom`: leanVM's `batch_rom` for a list of batching proofs of fewer than `M` children: `Q · max(M, 1) · 2^-191 + 5 Q² · 2^-256`.
+
+No tree-level statement exists in an ideal model: a node's statement is about a guest that computes the deployed Keccak.
+
 leanVM's doom predicate is not executable: `leanVmCert` is a classical specification, so an executable `d` for it is not part of this project.
 
 ## Building
