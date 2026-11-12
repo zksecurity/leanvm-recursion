@@ -13,8 +13,9 @@ public import LeanVM.Protocol.EndToEnd.Front.TableFidLeanIsa
 /-!
 # Doom on a relation
 
-`hdoomB cl R x h`: the history has a first commitment `W`, and no candidate of `cl W` puts `x` in
-`R` (leanVM's `HDoom`, its candidates listed). Every relation the phases are doomed on is a finite
+`hdoomB cl r x h`: the history has a first commitment `W`, and no candidate of `cl W` puts `x` in
+the relation `r` decides (leanVM's `HDoom`, its candidates listed); `memB R` decides `R` by its
+instance. Every relation the phases are doomed on is a finite
 check on the candidate: the instances below decide them, each by the computation the relation
 states.
 -/
@@ -26,12 +27,18 @@ open LeanVM.Protocol.EndToEnd.Front CompPoly
 
 @[expose] public section
 
-/-- **`HDoom`, computed** over the listed candidates `cl W` of the history's first commitment. -/
+/-- **`HDoom`, computed** over the listed candidates `cl W` of the history's first commitment,
+for a relation decided by `r`. -/
 def hdoomB {ι : Type} {O : ι → Type} (cl : Word → List (∀ i, O i)) {S : Type}
-    (R : Set ((S × ∀ i, O i) × Unit)) [DecidablePred (· ∈ R)] (x : S) (h : List Ev) : Bool :=
+    (r : S → (∀ i, O i) → Bool) (x : S) (h : List Ev) : Bool :=
   match firstWord h with
-  | some W => (cl W).all fun o ↦ !decide (((x, o), ()) ∈ R)
+  | some W => (cl W).all fun o ↦ !r x o
   | none => false
+
+/-- A relation decided by its instance. -/
+def memB {ι : Type} {O : ι → Type} {S : Type} (R : Set ((S × ∀ i, O i) × Unit))
+    [DecidablePred (· ∈ R)] (x : S) (o : ∀ i, O i) : Bool :=
+  decide (((x, o), ()) ∈ R)
 
 /-! ## The relations, decided -/
 

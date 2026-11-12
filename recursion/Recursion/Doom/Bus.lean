@@ -34,14 +34,23 @@ def ListsCands {ι : Type} {O : ι → Type} (cl : Word → List (∀ i, O i))
 /-- **`HDoom`, decided.** -/
 theorem hdoomB_iff {ι : Type} {O : ι → Type} {cl : Word → List (∀ i, O i)}
     {cands : Word → Set (∀ i, O i)} (hcl : ListsCands cl cands) {S : Type}
-    (R : Set ((S × ∀ i, O i) × Unit)) [DecidablePred (· ∈ R)] (x : S) (h : List Ev) :
-    hdoomB cl R x h = true ↔ HDoom cands R x h := by
+    {R : Set ((S × ∀ i, O i) × Unit)} {r : S → (∀ i, O i) → Bool}
+    (hr : ∀ x o, r x o = true ↔ ((x, o), ()) ∈ R) (x : S) (h : List Ev) :
+    hdoomB cl r x h = true ↔ HDoom cands R x h := by
   unfold hdoomB HDoom RelDoom
   rcases hW : firstWord h with _ | W
   · simp
-  · simp only [List.all_eq_true, Bool.not_eq_true', decide_eq_false_iff_not, Option.some.injEq,
-      exists_eq_left']
-    exact forall_congr' fun o ↦ imp_congr_left (hcl W o)
+  · simp only [List.all_eq_true, Bool.not_eq_true', Option.some.injEq, exists_eq_left']
+    refine forall_congr' fun o ↦ ?_
+    rw [hcl W o]
+    exact imp_congr_right fun _ ↦ by rw [← hr x o]; simp
+
+/-- **`HDoom`, decided** by the relation's instance. -/
+theorem hdoomB_memB_iff {ι : Type} {O : ι → Type} {cl : Word → List (∀ i, O i)}
+    {cands : Word → Set (∀ i, O i)} (hcl : ListsCands cl cands) {S : Type}
+    (R : Set ((S × ∀ i, O i) × Unit)) [DecidablePred (· ∈ R)] (x : S) (h : List Ev) :
+    hdoomB cl (memB R) x h = true ↔ HDoom cands R x h :=
+  hdoomB_iff hcl (fun _ _ ↦ decide_eq_true_iff) x h
 
 variable {Dom : List Ev → Prop} {εmax T : ENNReal}
 
@@ -71,24 +80,26 @@ section Sumcheck
 
 variable {I : M3Instance} {cl : Word → List (∀ i, TheOracle I i)}
   {cands : Word → Set (∀ i, TheOracle I i)} (hcl : ListsCands cl cands) {X : Type} {d : ℕ}
-  (Φ : SumcheckRound.Family E X (TheOracle I) Unit d) [∀ ctx j c, Decidable (Φ.inv ctx j c)]
+  (Φ : SumcheckRound.Family E X (TheOracle I) Unit d)
+  {rel : (j : ℕ) → SumcheckRound.Stmt X E j → (∀ i, TheOracle I i) → Bool}
+  (hrel : ∀ j x o, rel j x o = true ↔ ((x, o), ()) ∈ SumcheckRound.rel Φ j)
 
-include hcl
+include hcl hrel
 
 /-- **`wireRoundPolySpec`, decided.** -/
 theorem decides_wireRoundPoly (hd : 1 ≤ d) (j : ℕ) (s : SumcheckRound.Stmt X E j) (eq : Option E)
     (hT : T ≤ εmax) :
-    Decides Dom (wireRoundPolyB cl Φ j s eq) (sumcheckRoundPoly (d + 1) s.2.2 eq)
+    Decides Dom (wireRoundPolyB cl d rel j s eq) (sumcheckRoundPoly (d + 1) s.2.2 eq)
       (wireRoundPolySpec Φ cands hd j s eq hT).D := by
   cases eq with
   | none =>
-    exact decides_bind' (decides_readE fun h₀ _ _ ↦ hdoomB_iff hcl _ _ _) fun _ ↦
-      decides_bind' (decides_readN (fun h ↦ hdoomB_iff hcl _ _ h) _) fun _ ↦
+    exact decides_bind' (decides_readE fun h₀ _ _ ↦ hdoomB_iff hcl (hrel _) _ _) fun _ ↦
+      decides_bind' (decides_readN (fun h ↦ hdoomB_iff hcl (hrel _) _ h) _) fun _ ↦
         decides_mono decides_ret
   | some r =>
     rw [wireRoundPolySpec, wireRoundPolyB]
     exact decides_congr (decides_bind' (decides_readNSucc
-      (fun h ↦ hdoomB_iff hcl (SumcheckRound.rel Φ j) s h) (d - 1)) fun _ ↦
+      (fun h ↦ hdoomB_iff hcl (hrel j) s h) (d - 1)) fun _ ↦
         decides_mono decides_ret)
 
 /-- **`roundChallengeSpec`, decided.** -/
@@ -96,14 +107,14 @@ theorem decides_roundChallenge {m : ℕ} (H : Φ.Consistent m) (S : Φ.Sound m) 
     (hfin : ∀ W, (cands W).Finite) (hcard : ∀ W, (cands W).ncard ≤ L₀) (j : ℕ) (hj : j < m)
     (s : SumcheckRound.Stmt X E j) (eq : Option E) (hw : Φ.weight s.1 j = wireDomain eq)
     (msg : List E) :
-    Decides Dom (roundChallengeB cl Φ j s msg) VerifierProgram.sampleChallenge
+    Decides Dom (roundChallengeB cl rel j s msg) VerifierProgram.sampleChallenge
       (roundChallengeSpec (εmax := εmax) (T := T) Φ cands H S hfin hcard j hj s eq hw msg).D :=
-  decides_sampleD fun _ _ _ ↦ hdoomB_iff hcl _ _ _
+  decides_sampleD fun _ _ _ ↦ hdoomB_iff hcl (hrel _) _ _
 
 theorem sumcheckPostB_iff (x : X) (m : ℕ) {j : ℕ} (cv : Vector E j) (r : List E × E)
     (h : List Ev) :
-    sumcheckPostB cl Φ x m cv r h = true ↔ SumcheckPost Φ cands x m cv r h := by
-  simp only [sumcheckPostB, SumcheckPost, Bool.and_eq_true, decide_eq_true_eq, hdoomB_iff hcl]
+    sumcheckPostB cl rel x m cv r h = true ↔ SumcheckPost Φ cands x m cv r h := by
+  simp only [sumcheckPostB, SumcheckPost, Bool.and_eq_true, decide_eq_true_eq, hdoomB_iff hcl (hrel _)]
 
 /-- **`wireSumcheckSpec`, decided.** -/
 theorem decides_wireSumcheck {m : ℕ} (H : Φ.Consistent m) (S : Φ.Sound m) {L₀ : ℕ}
@@ -112,12 +123,12 @@ theorem decides_wireSumcheck {m : ℕ} (H : Φ.Consistent m) (S : Φ.Sound m) {L
     ∀ (eqs : List (Option E)) (j : ℕ) (cv : Vector E j) (claim : E) (hj : j + eqs.length = m)
       (hw : ∀ k (hk : k < eqs.length), Φ.weight x (j + k) = wireDomain eqs[k])
       {Dom : List Ev → Prop},
-      Decides Dom (wireSumcheckB cl Φ x m eqs j cv claim) (sumcheck claim (d + 1) eqs)
+      Decides Dom (wireSumcheckB cl d rel x m eqs j cv claim) (sumcheck claim (d + 1) eqs)
         (wireSumcheckSpec Φ cands H S hfin hcard hd he x eqs j cv claim hj hw).D
   | [], j, cv, claim, hj, hw, _ => decides_mono decides_ret
   | eq :: eqs, j, cv, claim, hj, hw, _ =>
-    decides_bind' (decides_wireRoundPoly hcl Φ hd j _ eq _) fun msg ↦
-      decides_bind' (decides_roundChallenge hcl Φ H S hfin hcard j _ _ eq _ msg) fun c ↦
+    decides_bind' (decides_wireRoundPoly hcl Φ hrel hd j _ eq _) fun msg ↦
+      decides_bind' (decides_roundChallenge hcl Φ hrel H S hfin hcard j _ _ eq _ msg) fun c ↦
         decides_bind' (decides_wireSumcheck H S hfin hcard hd he x eqs (j + 1) (cv.push c)
           (polyEval msg c) _ _) fun r ↦ by
           obtain ⟨pt, fin⟩ := r
@@ -146,7 +157,7 @@ theorem decides_interp {ρ m : ℕ} (T : Gkr.RiderTrack μ riders ρ m)
         (interpSpec leaves riders cands T (εmax := εmax) (T' := T') hfin hcard base n i pre).D
   | 0, _, _, _ => decides_mono decides_ret
   | n + 1, i, pre, _ =>
-    decides_bind' (decides_sampleE fun _ _ _ ↦ hdoomB_iff hcl _ _ _) fun c ↦
+    decides_bind' (decides_sampleE fun _ _ _ ↦ hdoomB_memB_iff hcl _ _ _) fun c ↦
       decides_bind' (decides_interp T hfin hcard base n (i + 1) (pre.push c)) fun _ ↦
         decides_mono decides_ret
 
@@ -162,12 +173,13 @@ theorem decides_step {ρ m : ℕ} (T : Gkr.RiderTrack μ riders ρ m)
       (stepSpec leaves riders cands data T hfin hcard hm he hT s).D := by
   unfold stepSpec stepB
   refine decides_dite (fun hs ↦ ?_) fun _ ↦ decides_mono decides_dead
-  refine decides_bind' (decides_sampleE fun _ _ _ ↦ hdoomB_iff hcl _ _ _) fun combiner ↦ ?_
-  refine decides_bind' (decides_mono (decides_wireSumcheck hcl _ _ _ hfin hcard _ he _ _ _ _ _ _
-    _)) fun r ↦ ?_
+  refine decides_bind' (decides_sampleE fun _ _ _ ↦ hdoomB_memB_iff hcl _ _ _) fun combiner ↦ ?_
+  refine decides_bind' (decides_mono (decides_wireSumcheck hcl _
+    (fun _ _ _ ↦ decide_eq_true_iff) _ _ hfin hcard _ he _ _ _ _ _ _ _)) fun r ↦ ?_
   obtain ⟨x, claim⟩ := r
   have hP0 := sumcheckPostB_iff hcl (Gkr.familyT 3 μ leaves riders ρ m T)
-    (layerStmtOf data m s, combiner) m #v[] (x, claim)
+    (rel := fun j ↦ memB (SumcheckRound.rel (Gkr.familyT 3 μ leaves riders ρ m T) j))
+    (fun _ _ _ ↦ decide_eq_true_iff) (layerStmtOf data m s, combiner) m #v[] (x, claim)
   refine decides_bind' (decides_congr (decides_readNSucc hP0 _)) fun child0 ↦ ?_
   refine decides_bind' (decides_congr (decides_readNSucc (fun h ↦ by
     simp only [Bool.and_eq_true, decide_eq_true_eq, hP0]) _)) fun child1 ↦ ?_
@@ -227,7 +239,7 @@ theorem decides_ab {L₀ : ℕ} (hfin : ∀ W, (cands W).Finite) (hcard : ∀ W,
       (abSpec I cands input (εmax := εmax) hI hfin hcard hlt (T := T)).D := by
   unfold abSpec abB
   show Decides Dom _ abProg (Spec.noMoveD abProg _)
-  exact decides_noMoveD fun _ _ _ _ _ _ ↦ hdoomB_iff hcl _ _ _
+  exact decides_noMoveD fun _ _ _ _ _ _ ↦ hdoomB_memB_iff hcl _ _ _
 
 omit hcl in
 theorem decides_abGuard (ab : List E × E) {d : List Ev → List Ev → Bool}
@@ -259,9 +271,9 @@ theorem decides_gkr (data : Bus.Data I) {L₀ : ℕ} (hfin : ∀ W, (cands W).Fi
     Decides Dom (gkrB I cl data) (verifyGkrGrandProducts I.μBus)
       (gkrSpec I cands data hI hfin hcard hμ he hT hlam).D := by
   unfold gkrSpec gkrB
-  refine decides_bind' (decides_readE fun _ _ _ ↦ hdoomB_iff hcl _ _ _) fun shared ↦ ?_
+  refine decides_bind' (decides_readE fun _ _ _ ↦ hdoomB_memB_iff hcl _ _ _) fun shared ↦ ?_
   refine decides_bind' (decides_readE fun _ _ _ ↦ by
-    simp only [Bool.or_eq_true, decide_eq_true_eq, hdoomB_iff hcl]) fun count ↦ ?_
+    simp only [Bool.or_eq_true, decide_eq_true_eq, hdoomB_memB_iff hcl]) fun count ↦ ?_
   exact decides_dite
     (fun _ ↦ decides_mono (decides_bind' decides_always0 fun _ ↦ decides_mono decides_ret))
     fun _ ↦ decides_mono (decides_bind'
@@ -270,7 +282,7 @@ theorem decides_gkr (data : Bus.Data I) {L₀ : ℕ} (hfin : ∀ W, (cands W).Fi
 
 theorem busAtB_iff (w : BusWit) (h : List Ev) :
     busAtB I hI cl input w h = true ↔ BusAt I hI cands input w h := by
-  simp only [busAtB, BusAt, Bool.and_eq_true, decide_eq_true_eq, hdoomB_iff hcl, and_assoc]
+  simp only [busAtB, BusAt, Bool.and_eq_true, decide_eq_true_eq, hdoomB_memB_iff hcl, and_assoc]
 
 /-- **`busTailSpec4`, decided.** -/
 theorem decides_busTail4 {β : Type} {k : BusWit → VerifierProgram β} {Q : β → List Ev → Prop}
@@ -283,12 +295,12 @@ theorem decides_busTail4 {β : Type} {k : BusWit → VerifierProgram β} {Q : β
       (busTailSpec4 I hI cands input hLk K alphas halpha beta r).D := by
   obtain ⟨countRoot, point, values⟩ := r
   have hP : ∀ h, (decide (point.length = I.μBus) && decide (values.length = 3) &&
-      hdoomB cl (Gkr.relOut 3 I.μBus (Bus.leaves I) (Bus.riders I))
+      hdoomB cl (memB (Gkr.relOut 3 I.μBus (Bus.leaves I) (Bus.riders I)))
         (layerStmtOf (input, (toAlpha alphas, beta)) I.μBus ⟨values, point⟩) h) = true ↔
       (point.length = I.μBus ∧ values.length = 3 ∧
         HDoom cands (Gkr.relOut 3 I.μBus (Bus.leaves I) (Bus.riders I))
           (layerStmtOf (input, (toAlpha alphas, beta)) I.μBus ⟨values, point⟩) h) := fun h ↦ by
-    simp only [Bool.and_eq_true, decide_eq_true_eq, hdoomB_iff hcl, and_assoc]
+    simp only [Bool.and_eq_true, decide_eq_true_eq, hdoomB_memB_iff hcl, and_assoc]
   unfold busTailSpec4 busTailB4
   refine decides_bind' decides_require fun _ ↦ ?_
   refine decides_bind' (decides_readNSucc hP 2) fun memory ↦ ?_

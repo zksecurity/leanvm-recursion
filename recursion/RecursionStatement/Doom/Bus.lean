@@ -42,38 +42,38 @@ def readNB (P : List Ev → Bool) : ℕ → List Ev → List Ev → Bool
 
 section Sumcheck
 
-variable {I : M3Instance} (cl : Word → List (∀ i, TheOracle I i)) {X : Type} {d : ℕ}
-  (Φ : SumcheckRound.Family E X (TheOracle I) Unit d) [∀ ctx j c, Decidable (Φ.inv ctx j c)]
+variable {I : M3Instance} (cl : Word → List (∀ i, TheOracle I i)) {X : Type} (d : ℕ)
+  (rel : (j : ℕ) → SumcheckRound.Stmt X E j → (∀ i, TheOracle I i) → Bool)
 
 /-- **`wireRoundPolySpec`'s doom.** -/
 def wireRoundPolyB (j : ℕ) (s : SumcheckRound.Stmt X E j) :
     Option E → List Ev → List Ev → Bool
   | none => bindB VerifierProgram.readScalar
-      (readB fun _ h ↦ hdoomB cl (SumcheckRound.rel Φ j) s h) fun _ ↦
+      (readB fun _ h ↦ hdoomB cl (rel j) s h) fun _ ↦
         bindB (VerifierProgram.readScalars (d + 1 - 2))
-          (readNB (hdoomB cl (SumcheckRound.rel Φ j) s) (d + 1 - 2)) fun _ ↦ noneB
+          (readNB (hdoomB cl (rel j) s) (d + 1 - 2)) fun _ ↦ noneB
   | some _ => bindB (VerifierProgram.readScalars (d - 1 + 1))
-      (readNB (hdoomB cl (SumcheckRound.rel Φ j) s) (d - 1 + 1)) fun _ ↦ noneB
+      (readNB (hdoomB cl (rel j) s) (d - 1 + 1)) fun _ ↦ noneB
 
 /-- **`roundChallengeSpec`'s doom.** -/
 def roundChallengeB (j : ℕ) (s : SumcheckRound.Stmt X E j) (msg : List E) :
     List Ev → List Ev → Bool :=
   sampleB fun c h ↦
-    hdoomB cl (SumcheckRound.rel Φ (j + 1)) (s.1, (s.2.1.push c, polyEval msg c)) h
+    hdoomB cl (rel (j + 1)) (s.1, (s.2.1.push c, polyEval msg c)) h
 
 /-- `SumcheckPost`, computed. -/
 def sumcheckPostB (x : X) (m : ℕ) {j : ℕ} (cv : Vector E j) (r : List E × E) (h : List Ev) : Bool :=
   decide (j + r.1.length = m) &&
-    hdoomB cl (SumcheckRound.rel Φ m) (x, (vecOf m (cv.toList ++ r.1), r.2)) h
+    hdoomB cl (rel m) (x, (vecOf m (cv.toList ++ r.1), r.2)) h
 
 /-- **`wireSumcheckSpec`'s doom.** -/
 def wireSumcheckB (x : X) (m : ℕ) :
     List (Option E) → (j : ℕ) → Vector E j → E → List Ev → List Ev → Bool
   | [], _, _, _ => noneB
   | eq :: eqs, j, cv, claim =>
-    bindB (sumcheckRoundPoly (d + 1) claim eq) (wireRoundPolyB cl Φ j (x, (cv, claim)) eq)
+    bindB (sumcheckRoundPoly (d + 1) claim eq) (wireRoundPolyB cl d rel j (x, (cv, claim)) eq)
       fun msg ↦ bindB VerifierProgram.sampleChallenge
-        (roundChallengeB cl Φ j (x, (cv, claim)) msg) fun c ↦
+        (roundChallengeB cl rel j (x, (cv, claim)) msg) fun c ↦
           bindB (sumcheck (polyEval msg c) (d + 1) eqs)
             (wireSumcheckB x m eqs (j + 1) (cv.push c) (polyEval msg c)) fun _ ↦ noneB
 
@@ -142,7 +142,7 @@ def interpB (base : X × (Vector E m × (Fin 3 → CMlPolynomialEval E ρ))) :
   | 0, _, _ => noneB
   | n + 1, i, pre => bindB VerifierProgram.sampleChallenge
       (sampleB fun c h ↦
-        hdoomB cl (Gkr.childRelT 3 μ leaves riders ρ m T (i + 1)) (base, pre.push c) h) fun c ↦
+        hdoomB cl (memB (Gkr.childRelT 3 μ leaves riders ρ m T (i + 1))) (base, pre.push c) h) fun c ↦
       bindB (VerifierProgram.sampleChallenges n) (interpB base n (i + 1) (pre.push c)) fun _ ↦
         noneB
 
@@ -153,12 +153,13 @@ def stepB (s : GkrState) : List Ev → List Ev → Bool :=
   if s.point.length = m ∧ s.values.length = 3 then
     bindB VerifierProgram.sampleChallenge
       (sampleB fun c h ↦
-        hdoomB cl (SumcheckRound.rel (Gkr.familyT 3 μ leaves riders ρ m T) 0)
+        hdoomB cl (memB (SumcheckRound.rel (Gkr.familyT 3 μ leaves riders ρ m T) 0))
           (Gkr.lambdaNext 3 m (layerStmtOf data m s) c) h) fun combiner ↦
     bindB (sumcheck (polyEval s.values combiner) (2 ^ ρ + 1) (s.point.map some))
-      (wireSumcheckB cl (Gkr.familyT 3 μ leaves riders ρ m T) (layerStmtOf data m s, combiner) m
+      (wireSumcheckB cl (2 ^ ρ) (fun j ↦ memB (SumcheckRound.rel (Gkr.familyT 3 μ leaves riders ρ m T) j))
+        (layerStmtOf data m s, combiner) m
         (s.point.map some) 0 #v[] (polyEval s.values combiner)) fun r ↦
-    let P0 := sumcheckPostB cl (Gkr.familyT 3 μ leaves riders ρ m T)
+    let P0 := sumcheckPostB cl (fun j ↦ memB (SumcheckRound.rel (Gkr.familyT 3 μ leaves riders ρ m T) j))
       (layerStmtOf data m s, combiner) m #v[] r
     bindB (VerifierProgram.readScalars (2 ^ ρ)) (readNB P0 (2 ^ ρ - 1 + 1)) fun child0 ↦
     let P1 := fun h ↦ decide (child0.length = 2 ^ ρ - 1 + 1) && P0 h
@@ -212,7 +213,7 @@ variable (I : M3Instance) (hI : Bus.Conditions I) (cl : Word → List (∀ i, Th
 
 /-- **`abSpec`'s doom**: the doom after the challenges at the return. -/
 def abB : List Ev → List Ev → Bool :=
-  noMoveB abProg fun ab h ↦ hdoomB cl (Bus.afterChallenge I) (input, (toAlpha ab.1, ab.2)) h
+  noMoveB abProg fun ab h ↦ hdoomB cl (memB (Bus.afterChallenge I)) (input, (toAlpha ab.1, ab.2)) h
 
 /-- **`abSpec4`'s doom.** -/
 def abB4 : List Ev → List Ev → Bool :=
@@ -221,10 +222,10 @@ def abB4 : List Ev → List Ev → Bool :=
 /-- **`gkrSpec`'s doom.** -/
 def gkrB (data : Bus.Data I) : List Ev → List Ev → Bool :=
   bindB VerifierProgram.readScalar
-    (readB fun _ h ↦ hdoomB cl (Bus.afterChallenge I) data h) fun shared ↦
+    (readB fun _ h ↦ hdoomB cl (memB (Bus.afterChallenge I)) data h) fun shared ↦
   bindB VerifierProgram.readScalar
     (readB fun count h ↦ decide (count = 0) ||
-      hdoomB cl (Gkr.relIn 3 I.μBus (Bus.leaves I) (Bus.riders I)) (data, ![shared, shared, count])
+      hdoomB cl (memB (Gkr.relIn 3 I.μBus (Bus.leaves I) (Bus.riders I))) (data, ![shared, shared, count])
         h) fun count ↦
   if count = 0 then
     bindB (gkrLayers I.μBus ⟨[shared, shared, count], []⟩) (fun _ _ ↦ true) fun _ ↦ noneB
@@ -237,14 +238,14 @@ def gkrB (data : Bus.Data I) : List Ev → List Ev → Bool :=
 def busAtB (w : BusWit) (h : List Ev) : Bool :=
   decide (w.point.length = I.μBus) && decide (w.values.length = 3) &&
     decide (w.memory.length = 3) &&
-    hdoomB cl (Seam.bus I) (input, Bus.busOut hI (w.layer I input) (w.vals I)) h
+    hdoomB cl (memB (Seam.bus I)) (input, Bus.busOut hI (w.layer I input) (w.vals I)) h
 
 /-- **`busTailSpec4`'s doom**, for a continuation of doom `dK`. -/
 def busTailB4 (dK : BusWit → List Ev → List Ev → Bool) (alphas : List E) (beta : E) :
     E × List E × List E → List Ev → List Ev → Bool
   | (countRoot, point, values) =>
     let P : List Ev → Bool := fun h ↦ decide (point.length = I.μBus) && decide (values.length = 3) &&
-      hdoomB cl (Gkr.relOut 3 I.μBus (Bus.leaves I) (Bus.riders I))
+      hdoomB cl (memB (Gkr.relOut 3 I.μBus (Bus.leaves I) (Bus.riders I)))
         (layerStmtOf (input, (toAlpha alphas, beta)) I.μBus ⟨values, point⟩) h
     bindB (VerifierProgram.require (countRoot ≠ 0)) noneB fun _ ↦
     bindB (VerifierProgram.readScalars (2 + 1)) (readNB P (2 + 1)) fun memory ↦
