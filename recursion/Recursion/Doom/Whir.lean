@@ -149,5 +149,74 @@ theorem decides_tail {ℓ₀ : ℕ} {w : List E → E} (s : WhirStateT) (res : L
       fun _ hd ↦ RetDom.shapedHist (fun _ hd' ↦ RetDom.shapedHist hD hd') hd)) fun _ ↦
       decides_mono decides_ret
 
+section Level
+
+variable {μ ℓ₀ : ℕ} {w : List E → E} {i' : ℕ} {P P' : LevelCode} {c c' : Params.Cert}
+  (hP : CertOf P c) (hP' : CertOf P' c') {level next : Whir.Level} {rest : List Whir.Level}
+  {pre : ℕ}
+
+theorem shaped_reach {α : Type} {p : VerifierProgram α} {h₀ l : List Ev}
+    (hD : ∀ h, Dom h → ShapedHist h) (hd : Dom h₀) (hl : p.Reach h₀ l) :
+    ∀ x ∈ commits (h₀ ++ l), WellShaped x.2.1 x.2.2 :=
+  shapedHist_of_reach hl (hD h₀ hd)
+
+include hP hP'
+
+/-- **`midQuerySpec`, decided.** -/
+theorem decides_midQuery (H : MidHyp μ ℓ₀ w P P' level next pre)
+    (hQlt : eQuery P P' level.queries < 1)
+    {K : ∀ s', Spec (whirLevelsT μ ℓ₀ w (i' + 1) (next :: rest) s')
+      (fun h ↦ LevelPre μ ℓ₀ w (i' + 1) P' next.fold (pre + level.fold) s' (commits h))
+      (fun _ _ ↦ False) εmax εmax 0}
+    {dK : WhirStateT → List Ev → List Ev → Bool}
+    (hK : ∀ s' {Dom : List Ev → Prop}, (∀ h, Dom h → ShapedHist h) →
+      Decides Dom (dK s') (whirLevelsT μ ℓ₀ w (i' + 1) (next :: rest) s') (K s').D)
+    (r : WhirStateT × List E) (z : List E) (y : E) (hy : List E)
+    (hD : ∀ h, Dom h → ShapedHist h) :
+    Decides Dom (midQueryB μ ℓ₀ w i' c c' level next pre dK r z y hy)
+      ((queryFrag (μ - r.1.folds.length + level.logInvRate) level.queries i').bind fun g ↦
+        midFinish μ ℓ₀ w i' next rest r z y hy g.1 g.2.1 g.2.2)
+      (midQuerySpec H hQlt K r z y hy).D := by
+  unfold midQuerySpec midQueryB
+  refine decides_bind' (decides_mono ?_) fun g ↦ ?_
+  · exact decides_noMoveD (Post := fun g h ↦
+      GlueC μ ℓ₀ w i' P P' level.fold next.fold pre r z y hy g (commits h))
+      fun h₀ l g hd hl _ ↦ glueCB_iff hP hP' r z y hy g (shaped_reach hD hd hl)
+  · refine decides_bind' (decides_roundPolyInv (fun _ hd ↦ RetDom.shapedHist hD hd)
+      (fun cs hcs ↦ glueCB_iff hP hP' r z y hy g hcs) _ _) fun hq ↦ ?_
+    exact decides_mono (hK _ fun _ hd ↦ RetDom.shapedHist (fun _ hd' ↦ RetDom.shapedHist hD hd') hd)
+
+/-- **`midTailSpec`, decided.** -/
+theorem decides_midTail (H : MidHyp μ ℓ₀ w P P' level next pre)
+    (hεO : eOod P' P.κ ≤ εmax) (hOlt : eOod P' P.κ < 1) (hQlt : eQuery P P' level.queries < 1)
+    (hεQ : (2 : ENNReal)⁻¹ ^ Whir.queryGrindingBits * eQuery P P' level.queries ≤ εmax)
+    {K : ∀ s', Spec (whirLevelsT μ ℓ₀ w (i' + 1) (next :: rest) s')
+      (fun h ↦ LevelPre μ ℓ₀ w (i' + 1) P' next.fold (pre + level.fold) s' (commits h))
+      (fun _ _ ↦ False) εmax εmax 0}
+    {dK : WhirStateT → List Ev → List Ev → Bool}
+    (hK : ∀ s' {Dom : List Ev → Prop}, (∀ h, Dom h → ShapedHist h) →
+      Decides Dom (dK s') (whirLevelsT μ ℓ₀ w (i' + 1) (next :: rest) s') (K s').D)
+    (r : WhirStateT × List E) (hD : ∀ h, Dom h → ShapedHist h) :
+    Decides Dom (midTailB μ ℓ₀ w i' c c' level next pre dK r) (midTail μ ℓ₀ w i' level next rest r)
+      (midTailSpec H hεO hOlt hQlt hεQ K r).D := by
+  unfold midTailSpec midTailB
+  have hD1 : ∀ {β : Type} {p : VerifierProgram β} {a : β} {Dom' : List Ev → Prop},
+      (∀ h, Dom' h → ShapedHist h) → ∀ h, RetDom Dom' p a h → ShapedHist h :=
+    fun hD' _ hd ↦ RetDom.shapedHist hD' hd
+  refine decides_bind' (decides_commitInv hD (fun cs hcs ↦ midCB_iff hP hP' r hcs) _ _) fun _ ↦ ?_
+  refine decides_bind' (decides_mono ?_) fun z ↦ ?_
+  · exact decides_noMoveD (Post := fun z h ↦
+      OodC μ ℓ₀ w i' P P' level.fold next.fold pre r z (commits h)) fun h₀ l z hd hl _ ↦
+      oodCB_iff hP hP' r z (shaped_reach (hD1 hD) hd hl)
+  refine decides_bind' (decides_readInv (hD1 (hD1 hD)) (fun cs hcs ↦ oodCB_iff hP hP' r z hcs) _)
+    fun y ↦ ?_
+  refine decides_bind' (decides_roundPolyInv (hD1 (hD1 (hD1 hD)))
+    (fun cs hcs ↦ oodCB_iff hP hP' r z hcs) _ _) fun hy ↦ ?_
+  refine decides_bind' (decides_grindInv (hD1 (hD1 (hD1 (hD1 hD)))) (fun cs hcs ↦ by
+    simp only [Bool.and_eq_true, quadOKB_iff, oodCB_iff hP hP' r z hcs]) (by decide) _) fun _ ↦ ?_
+  exact decides_congr (decides_midQuery hP hP' H hQlt hK r z y hy (hD1 (hD1 (hD1 (hD1 (hD1 hD))))))
+
+end Level
+
 end
 end Recursion.Doom
