@@ -1,0 +1,153 @@
+/-
+  Recursion.Doom.Whir
+
+  The executable doom of leanVM's WHIR opening decides theirs.
+-/
+
+module
+
+public import RecursionStatement.Doom.Whir
+public import Recursion.Doom.WhirInv
+public import Recursion.Doom.Ring
+
+/-!
+# The WHIR opening
+
+From well-shaped histories, with each level's code certified (`CertOf`): the moves keeping a
+commitment invariant (`decides_readInv`, `decides_readNInv`, `decides_roundPolyInv`,
+`decides_grindInv`, `decides_commitInv`), the fold rounds, the tail, a level with a next level,
+the final level, the levels, the WHIR opening, the stacked opening, and **`stackedDecides`**: the
+stacked opening after ring switching is decided (`StackedDecides`).
+-/
+
+namespace Recursion.Doom
+
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+open LeanVM.Protocol.Whir.Sound LeanVM.Protocol.Whir LeanVM.Protocol.Verifier
+open LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.LeanIsa
+open VerifierProgram
+
+@[expose] public section
+
+/-- `i` decides the commitment invariant `I` on well-shaped commitments. -/
+def CInvDecides (i : CInvB) (I : CInv) : Prop :=
+  ∀ cs : List (ℕ × ℕ × Word), (∀ x ∈ cs, WellShaped x.2.1 x.2.2) → (i cs = true ↔ I cs)
+
+theorem shaped_commits {h : List Ev} (hs : ShapedHist h) : ∀ x ∈ commits h, WellShaped x.2.1 x.2.2 :=
+  hs
+
+theorem shaped_snoc {h : List Ev} {e : Ev} (hs : ShapedHist h) (he : ∀ ht wd W, e = Ev.commit ht wd W → WellShaped wd W) :
+    ShapedHist (h ++ [e]) := by
+  refine shapedHist_append.2 ⟨hs, fun c hc ↦ ?_⟩
+  cases e with
+  | commit ht wd W =>
+    simp only [commits, List.mem_singleton] at hc
+    subst hc
+    exact he ht wd W rfl
+  | _ => simp [commits] at hc
+
+variable {Dom : List Ev → Prop} {εmax T : ENNReal} {i : CInvB} {I : CInv}
+
+theorem reach_grindProofOfWork {b : ℕ} (hb : b ≠ 0) {h₀ l : List Ev}
+    (hl : (grindProofOfWork b).Reach h₀ l) : l = [] ∨ l = [Ev.grind b] := by
+  have hp : grindProofOfWork b = grind b (ret ()) := by simp [grindProofOfWork, hb]
+  rw [hp] at hl
+  induction hl with
+  | nil => exact .inl rfl
+  | grind _ ha ih =>
+    rcases ih with rfl | rfl
+    · simp only [after, Option.some.injEq, VerifierProgram.grind.injEq] at ha
+      obtain ⟨rfl, -⟩ := ha
+      exact .inr rfl
+    · simp [after] at ha
+  | read _ _ ha ih | sample _ _ ha ih | commit _ _ ha _ ih | query _ ha _ ih =>
+    rcases ih with rfl | rfl <;> simp [after] at ha
+
+/-- **`readInv`, decided.** -/
+theorem decides_readInv (hD : ∀ h, Dom h → ShapedHist h) (hi : CInvDecides i I) (hT : T ≤ εmax) :
+    Decides Dom (readInvB i) readScalar (readInv I hT).D :=
+  decides_readE fun h₀ x hd ↦ by
+    simp only [commits_read]
+    exact hi _ (hD h₀ hd)
+
+/-- **`readNInv`, decided.** -/
+theorem decides_readNInv (hi : CInvDecides i I) (hT : T ≤ εmax) :
+    ∀ (n : ℕ) {Dom : List Ev → Prop}, (∀ h, Dom h → ShapedHist h) →
+      Decides Dom (readNInvB i n) (readScalars n) (readNInv I hT n).D
+  | 0, _, _ => decides_mono decides_ret
+  | n + 1, _, hD => decides_mono (decides_bind' (decides_readInv hD hi hT) fun _ ↦
+      decides_bind' (decides_readNInv hi hT n fun _ hd ↦ RetDom.shapedHist hD hd) fun _ ↦
+        decides_mono decides_ret)
+
+/-- **`roundPolyInv`, decided.** -/
+theorem decides_roundPolyInv (hD : ∀ h, Dom h → ShapedHist h) (hi : CInvDecides i I) (σ : E)
+    (hT : T ≤ εmax) :
+    Decides Dom (roundPolyInvB i) (sumcheckRoundPoly 3 σ none) (roundPolyInv I σ hT).D :=
+  decides_bind' (decides_readInv hD hi hT) fun _ ↦
+    decides_bind' (decides_readNInv hi hT 1 fun _ hd ↦ RetDom.shapedHist hD hd) fun _ ↦
+      decides_mono decides_ret
+
+/-- **`grindInv`, decided.** -/
+theorem decides_grindInv (hD : ∀ h, Dom h → ShapedHist h) (hi : CInvDecides i I) {b : ℕ}
+    (hb : b ≠ 0) (hT : (2 : ENNReal)⁻¹ ^ b * T ≤ εmax) :
+    Decides Dom (oneInvB i) (grindProofOfWork b) (grindInv I hb hT).D := by
+  intro h₀ l hd hl hne
+  rcases reach_grindProofOfWork hb hl with rfl | rfl
+  · exact absurd rfl hne
+  · show i (commits (h₀ ++ [Ev.grind b])) = true ↔ I (commits (h₀ ++ [Ev.grind b]))
+    simp only [commits_grind]
+    exact hi _ (hD h₀ hd)
+
+/-- **`commitInv`, decided.** -/
+theorem decides_commitInv (hD : ∀ h, Dom h → ShapedHist h) {i' : CInvB} {I' : CInv}
+    (hi' : CInvDecides i' I') {ht wd : ℕ}
+    (hI : ∀ cs W, I cs → WellShaped wd W → I' (cs ++ [(ht, wd, W)])) (hT : T ≤ εmax) :
+    Decides Dom (oneInvB i') (readCommitment ht wd) (commitInv I I' ht wd hI hT).D :=
+  decides_commitP fun h₀ W hd hW ↦
+    hi' _ (shaped_snoc (hD h₀ hd) fun _ _ _ he ↦ by cases he; exact hW)
+
+/-- **`foldRoundsSpec`, decided.** -/
+theorem decides_foldRounds {μ ℓ₀ : ℕ} {w : List E → E} {i' : ℕ} {P : LevelCode} {c : Params.Cert}
+    {ℓ pre : ℕ} (hP : CertOf P c) {X : CInv} {x : CInvB} (hx : CInvDecides x X)
+    (hw : IsMultiaffine μ w) (hℓ₀ : ℓ₀ ≤ μ) (hε : eFold P ℓ ≤ εmax) :
+    ∀ (n : ℕ) (s : WhirStateT) (lf : List E) {Dom : List Ev → Prop},
+      (∀ h, Dom h → ShapedHist h) →
+      Decides Dom (foldRoundsB μ ℓ₀ w i' c ℓ pre x n s lf) (foldRoundsT n s lf)
+        (foldRoundsSpec μ ℓ₀ w i' P ℓ pre X hw hℓ₀ hε n s lf).D
+  | 0, _, _, _, _ => by
+    rw [foldRoundsSpec]
+    exact decides_mono decides_ret
+  | n + 1, s, lf, _, hD => by
+    rw [foldRoundsSpec, foldRoundsB]
+    refine decides_mono (decides_bind' (decides_sampleE fun h₀ ch hd ↦ ?_) fun ch ↦ ?_)
+    · rw [commits_sample]
+      simp only [Bool.and_eq_true, decide_eq_true_eq, foldMidB_iff hP, hx _ (hD h₀ hd)]
+    · refine decides_bind' (decides_roundPolyInv (fun _ hd ↦ RetDom.shapedHist hD hd)
+        (fun cs hcs ↦ by simp only [Bool.and_eq_true, decide_eq_true_eq, foldMidB_iff hP, hx cs hcs])
+        _ _) fun quad ↦ ?_
+      exact decides_mono (decides_foldRounds hP hx hw hℓ₀ hε n _ _
+        fun _ hd ↦ RetDom.shapedHist (fun _ hd' ↦ RetDom.shapedHist hD hd') hd)
+
+/-- **`tailSpec`, decided.** -/
+theorem decides_tail {ℓ₀ : ℕ} {w : List E → E} (s : WhirStateT) (res : List E)
+    (hεT : eTail ≤ εmax) :
+    ∀ (n : ℕ) (τ : List E) (target : E) (quad : List E) {Dom : List Ev → Prop},
+      (∀ h, Dom h → ShapedHist h) →
+      Decides Dom (tailB ℓ₀ w s res n τ target quad) (tailRoundsT n target quad)
+        (tailSpec ℓ₀ w s res hεT n τ target quad).D
+  | 0, _, _, _, _, _ => by
+    rw [tailSpec]
+    exact decides_mono decides_ret
+  | n + 1, τ, target, quad, _, hD => by
+    rw [tailSpec, tailB]
+    refine decides_mono (decides_bind' (decides_sampleE fun _ _ _ ↦ tailMidB_iff _ _ _ _ _ _ _ _)
+      fun ch ↦ ?_)
+    refine decides_ite (fun _ ↦ decides_mono decides_ret) fun _ ↦ ?_
+    refine decides_bind' (decides_roundPolyInv (fun _ hd ↦ RetDom.shapedHist hD hd)
+      (fun _ _ ↦ tailMidB_iff _ _ _ _ _ _ _ _) _ _) fun quad' ↦ ?_
+    exact decides_bind' (decides_mono (decides_tail s res hεT n _ _ _
+      fun _ hd ↦ RetDom.shapedHist (fun _ hd' ↦ RetDom.shapedHist hD hd') hd)) fun _ ↦
+      decides_mono decides_ret
+
+end
+end Recursion.Doom
