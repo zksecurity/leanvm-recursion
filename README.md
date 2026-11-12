@@ -1,82 +1,183 @@
-# leanerVM recursion
+# leanVM recursion
 
-A theory of full recursion for leanVM with concrete Keccak, in Lean 4, on top of leanVM's own Lean formalization (`formal/` in [leanEthereum/leanVM](https://github.com/leanEthereum/leanVM), pinned in `lakefile.toml`). It imports leanVM's `Statement`, `common` and `lean_vm` projects at the pinned commit and their dependency revisions. leanVM's formalization proves single-proof knowledge soundness in the random-permutation model; this project adds soundness across recursion levels at the deployed Keccak: what acceptance without extraction means when the extractor reads a list of hash inputs that the adversary outputs, instead of a random oracle's query log, at one proof and then at every node of the recursion tree.
+A Lean 4 proof that recursive proof aggregation in [leanVM](https://github.com/leanEthereum/leanVM) is sound with the real hash function: if the verifier accepts the root of a tree of proofs, a valid witness can be extracted for every proof in the tree, unless one of a short list of named things went wrong with Keccak.
 
-## Layout
+leanVM is a minimal hash-based zkVM for post-quantum Ethereum. Its main job is aggregation: one proof attests to a batch of signatures, and proofs are verified inside further proofs, so that a single root proof stands for a whole tree. leanVM comes with its own [Lean formalization](https://github.com/leanEthereum/leanVM/tree/main/formal), which proves that one proof is knowledge sound when Keccak is modelled as a random permutation. This project imports that formalization as a dependency and adds the step from one proof to the tree.
 
-`RecursionStatement/` holds definitions and end statements only, as leanVM's `Statement/` does; `Recursion/` holds the proofs, and `Recursion/Theorems.lean` checks the end theorems against their statements and pins their axioms to Lean's three.
+## Why recursion needs its own theory
 
-- `RecursionStatement/Events.lean`: the events, each one definition generic in the hash's and the permutation's answers.
-- `RecursionStatement/Core.lean`: `SingleProofCore`, the core at the deployed Keccak.
-- `RecursionStatement/Check.lean`: the escape checker `escapeCheck` and `EscapeCheckDecides`.
-- `Recursion/Escape.lean`: escape from doom.
-- `Recursion/ListExtraction.lean`: extraction from a fixed list.
-- `Recursion/Total.lean`: the random-oracle reading of the verifier with total answers is the deployed verifier.
-- `RecursionStatement/Tree.lean`: the tree extractor `extractTree`, `TreeSoundness`, `ApplicationSoundness` and `TreeBound`.
-- `Recursion/Core.lean`, `Recursion/Check.lean`, `Recursion/Tree.lean`: the proofs of the end statements.
-- `RecursionStatement/Game.lean`: the executable doom `leanVmDoom`, the escape game `escapeGame`, `LeanVmDoomDecides` and `EscapeGameDecides`; `RecursionStatement/Doom/`: the executable doom, rule by rule and phase by phase; `Recursion/Doom/`, `Recursion/Game.lean`: its agreement with leanVM's.
+Soundness proofs for hash-based proof systems usually model the hash as a random oracle. The extractor, the algorithm that recovers a witness from a convincing prover, reads the log of the prover's oracle queries, because the Merkle trees the prover built are all in that log.
 
-## The model
+Recursion breaks this. A recursive proof proves the statement "the verifier accepted a child proof", and the verifier is a program that computes Keccak. A program cannot call an oracle, so the statement is about the actual Keccak function. Extracting the child's witness, and then its children's, needs extraction for proofs checked with the actual Keccak, and there is no query log to read.
 
-The adversary outputs a program, a public input, a proof and the list `L` of the Keccak-256 inputs it computed. The verifier is leanVM's `leanVmVerifier` with Keccak-f[1600]; the extractor is leanVM's `Extraction.extract`, reading Keccak-256's answers at the listed inputs and the list.
+## The approach
 
-The events read the verifier's run with the hash answering only what the list explains (`listedTable`): the listed inputs and the verifier's IV input, which the verifier hashes before it reads the proof. Its extracted history (`listedHistory`, leanVM's `extractedHistory`) holds the words the listed inputs commit to and the challenges the permutation produced, and leanVM's doom certificate `leanVmCert` reads it.
+The adversary gives one more output. Next to its proof $\pi$ it outputs a list $L$ of the Keccak-256 inputs it computed, and the extractor is leanVM's own extractor reading only $L$ and Keccak's values on it.
 
-- `Unlisted`: the run accepts under the hash's answers and not under the listed ones, so an accepted opening climbs through an unlisted input.
-- `Collision`: two distinct listed inputs, the IV input among them, have one digest.
-- `IncompleteEscape`: a group of challenges leaves doom at a boundary one of whose committed words the list leaves incomplete.
-- `CompleteEscape`: a group of challenges leaves doom at a boundary whose committed words are complete.
+Keccak is a fixed function here, so the main theorems are not about probabilities. They are implications of the form
 
-A committed word is complete when every position is read by an opening that climbs through listed inputs. Without a collision a complete word is the word its root commits to, whatever else the list holds; a word with an unlisted column is not fixed by its root, since the list can be chosen after the challenges, and so can every doom predicate that reads the word. So only complete words enter `CompleteEscape`, the event a correlation-intractability assumption can bound.
+```math
+\text{verifier accepts} \;\wedge\; \text{extraction from } L \text{ fails} \;\Longrightarrow\; \text{one of the named events happened,}
+```
 
-## The theorems
+and each event is a concrete statement about Keccak and the adversary's output, of the kind a standard assumption rules out.
 
-- **Escape from doom** (`escape_of_doomedRun`): with injective hash answers, a doomed boundary on the extracted history of an accepted run is followed by a group of challenges that starts at a doomed boundary and ends outside doom (`GroupEnd`: at the next prover move or the verdict). It follows from the certificate's fields along the history (`escape_of_reachable`).
-- **Extraction from a list** (`extract_of_extracted_listed`): leanVM's `Sound.extractor_of_extracted` with a fixed answer table and a list of inputs in place of a prefix of the ordered log: if the answers at the listed inputs are injective and the announced root's accepted openings climb through listed inputs only, a good candidate makes the extractor return a valid execution.
-- **The single-proof core** (`singleProofCore_holds : SingleProofCore`): acceptance by leanVM's verifier at the deployed Keccak, with the extractor on the list returning no valid execution, implies `Unlisted`, `Collision`, `IncompleteEscape` or `CompleteEscape` at the deployed Keccak.
-- **The escape checker** (`escapeCheckDecides_holds : EscapeCheckDecides`): `escapeCheck d` decides "no collision and `CompleteEscape`" from the adversary's output, for any executable doom predicate `d` that agrees with `leanVmCert`'s on the listed history. Everything but the doom predicate is computed: the collision test, the listed history with leanVM's computed committed words, boundaries and groups, and completeness by leanVM's top-down descent.
+## One proof
 
-- **Soundness across recursion levels** (`treeSoundness_holds : TreeSoundness`): for a guest witness decoder program `D` with leanVM's `GuestKnowledgeSoundness D`, if the outer verifier accepts the root (leanVM's verifier accepts the root proof of the guest program on the root statement's digest under the deployed seed, and the root's deferred claim holds), then every node of `extractTree D L d s π` is explained (`NodeRelation` under the deployed seed, of the statement its parent gives it), or a named event holds at a node: awareness (`Unlisted` or `IncompleteEscape`), a collision among the listed inputs, an escape over complete words, a bad batching challenge (leanVM's `BatchBad`), or a Keccak-256 collision among leanVM's `collisionCandidates`.
-- **The application** (`applicationSoundness_holds : ApplicationSoundness`): on the same terms, every signature claim of the root has a verifying raw signature in the tree or sits in a frontier node's list, and every claim has one where the frontier is closed (`FrontierClosed`); a root DA digest that is the digest of a DA claim `c` is opened by some node's matrix at `c`'s root and challenge, or passed to the frontier, or shared by another DA claim, or the zero digest. That the rows are then codewords needs the outer verifier's derivation of the membership challenge, which is not modelled.
-- **The bound** (`treeBound_holds : TreeBound`): for an adversary given as a function of coins under any distribution, the probability that the root is accepted and the tree is not good is at most the sum of five advantages, each the probability that one event holds at some node of the same extracted tree.
+The first theorem is about a single proof. The adversary outputs a program, a public input, a proof and its list.
 
-The tree extractor runs, at each node, leanVM's extractor on the list and the decoder program within its size bound and budget, and reads its output with leanVM's parse (`Cost.decodeDecoded`); the decoded witness's children are the next nodes. It is computable and makes no choice.
+```lean
+def SingleProofCore : Prop :=
+  ∀ (prog : LeanIsaProgram) (input : PublicInput) (π : Proof) (L : List Bytes),
+    Id.run (LeanVM.leanVmVerifier keccakF1600 prog input π) = true →
+    (¬ ∃ t, Extraction.extract prog input (bytecodeWords prog) (listedAnswers keccakAnswers L) L π =
+      some t ∧ ValidExecution prog input t) →
+    Unlisted prog input keccakAnswers keccakPermAnswers L π ∨
+      Collision prog keccakAnswers L ∨
+      IncompleteEscape prog input keccakAnswers keccakPermAnswers L π ∨
+      CompleteEscape prog input keccakAnswers keccakPermAnswers L π
+```
 
-## Against an ideal hash
+The first hypothesis says that leanVM's verifier, run with Keccak-f[1600], accepts. The second says that leanVM's extractor, given only the list, does not return a valid execution of the program. The conclusion is one of four events.
 
-The tree theorem's advantages are assumptions about Keccak. Their ideal-model counterparts are end statements in leanVM's random-permutation model (`RecursionStatement/Ideal.lean`, proved by `idealTheorems` in `Recursion/IdealTheorems.lean`), for an adversary with coins of `Q` queries to `π` and `π⁻¹` that outputs a list of records of the event's kind, with one budget over its queries and the experiment's and no factor in the number of records. Each event is the tree's definition at the answers the experiment saw, the list of hash inputs the inputs of the Keccak-256 evaluations of the adversary's own transcript (`transcriptInputs`), as leanVM's extractor reads it. The tree's batching and digest events are the Keccak instances of `BatchBadWith` and `HasCollisionWith` (`batchBadAt_eq`, `digestCollisionAt_eq`); the escape events require the run to accept, which the tree theorem charges them only on.
+| Event | What happened | What rules it out |
+|---|---|---|
+| Unlisted input | The verifier accepts, but would not if Keccak answered only on the listed inputs: an accepted Merkle opening passes through a hash input missing from $L$. | Awareness: a prover knows the hash inputs behind its proof. |
+| List collision | Two different listed inputs have the same digest. | Collision resistance of Keccak-256. |
+| Escape over an incomplete word | A group of challenges takes the transcript out of doom while a committed word is only partly listed. | Awareness. |
+| Escape over complete words | The same, with every committed word fully listed. | Correlation intractability of Keccak. |
 
-- `CoreEventsRpm` (awareness and escape, `N` records): `Q · 2^-128 + 9 Q² · 2^-256 + Q'² · 2^-508`, `Q = QA + 12674 N`, `Q' = QA + 12674 · 2^30 · N` (`coreEvents_rpm_closed`).
-- `ListCollisionRpm`: `5 (QA + N)² · 2^-256 + (QA + N (b/136 + 1))² · 2^-508`, for IV inputs of at most `b` bytes.
-- `DigestCollisionRpm`: `5 (QA + 6N)² · 2^-256 + (QA + 6N (b/136 + 1))² · 2^-508`, for candidate inputs of at most `b` bytes.
-- `BatchingRpm` (bounded batching, fewer than `M` children): `Q · max(M, 1) · 2^-191 + 5 Q² · 2^-256 + (QA + N · QB · 2^32)² · 2^-508`, `Q = QA + N · QB`, `QB = batchingQueryBound bytecode M`.
+The last two rows use the notion at the centre of leanVM's soundness proof. A transcript prefix is *doomed* when, roughly, no candidate for the committed data satisfies all the claims made so far. When the extractor finds no valid execution, the transcript is doomed as soon as the prover has committed, and an accepted transcript is not doomed at the end, so somewhere a group of verifier challenges must take the transcript from doomed to not doomed: an *escape*. For random challenges an escape is unlikely. With a real hash the challenges are computed by Keccak from the transcript, and an escape means the adversary found a transcript on which Keccak's output lands in a small bad set.
 
-The proofs go through leanVM's two-oracle random-oracle model: `romSound_list`, `romSound_any` (leanVM's potential, which already reads every statement, for a list), `listed_eq` (word stability for every root a run reads), `prEvent_logged2_hits_le` (a fresh verifier answer equal to a root some proof carries), the failure event for collisions, and leanVM's transfer, here kept generic in the adversary's output with its transcript (`rpmT_le_rom`, `transcriptHashes_eq_generic`).
+Whether that is a break of a falsifiable assumption depends on the list. A committed word is *complete* when the list holds its whole Merkle tree. Then, without a collision, the root fixes the word, the bad set of challenges is determined before the challenges are computed, and the escape is a break of correlation intractability. If part of the tree is missing from the list, the word is not fixed by its root, and the adversary may choose what to list after seeing the challenges. An escape of that kind says something about what the adversary knows and not about Keccak alone, so it is counted as an awareness event.
 
-The tree charges `BatchBadAt` at a node whose batching accepts, whose claim holds and with a false child claim; with fewer than `M` children that node is the bounded batching's event at Keccak (`boundedBatchFalse_of_node`). Nothing in leanVM's end statements bounds a decoded witness's children: `GuestKnowledgeSoundness` leaves the decoder a parameter and `NodeRelation` admits any number. leanVM's guest proof has the bound (`B1.Main.MainFacts.kids`: `lg σ 6 ≤ 16`); adding `witness.children.length ≤ 16` to `NodeRelation` would make the batching bound unconditional at `M = 17`.
+## A tree of proofs
 
-No tree-level statement exists in an ideal model: a node's statement is about a guest that computes the deployed Keccak.
+In the recursive setting the program is leanVM's aggregation program, the *guest*. A node of the tree has a statement, a list of signature claims and a data-availability claim, and its witness holds raw signatures, a data matrix and child nodes with their own statements and proofs.
 
-## The executable escape game
+The tree extractor repeats the single-proof extraction level by level. At a node it runs leanVM's extractor on the list to get an execution of the guest, runs a decoder program on that execution to read off the node's witness, and continues with the witness's children.
 
-`leanVmDoom prog input` (`RecursionStatement/Game.lean`) computes the predicate of leanVM's doom certificate, `(leanVmCert prog input).D`, and `escapeGame` is the escape checker at it: a closed program from the adversary's output, with the answers as parameters, to the verdict "no collision among the listed inputs, and `CompleteEscape`" (`escapeGameDecides_holds : EscapeGameDecides`). At Keccak its event is the tree theorem's `CompleteEscape`, so a claimed break of the correlation-intractability assumption can be checked by running it.
+```lean
+def treeNodes (D : Cost.MachineProgram) (L : List Bytes) :
+    ℕ → ℕ → NodeStatement → Proof → List TreeNode
+  | level, 0, s, π => [⟨level, s, π, nodeDecoding D L s π⟩]
+  | level, depth + 1, s, π => ⟨level, s, π, nodeDecoding D L s π⟩ ::
+      match nodeDecoding D L s π with
+      | some decoding => decoding.witness.children.flatMap fun child ↦
+          treeNodes D L (level + 1) depth child.statement child.proof
+      | none => []
+```
 
-The doom is computed rule by rule (`RecursionStatement/Doom/`): each of leanVM's specification rules and leaves has a Bool counterpart, each phase's specification a Bool definition of the same structure, and `Recursion/Doom/` proves that each decides leanVM's doom on the runs of its program (`Decides`), so `leanVmDoom` is leanVM's doom on every reachable history (`leanVmDoomDecides_holds : LeanVmDoomDecides`). The escape checker reads the doom only on prefixes of the listed history; with no collision among the listed inputs that history is a run of the verifier (`reachable_extractedHistory_any`), and with a collision the game answers `false`. This is the domain of agreement.
+It is an ordinary computable function of the adversary's output: no randomness, no search and no rewinding. The decoder `D` is a program of leanVM's cost machine, and the theorems hold for every decoder for which leanVM's guest soundness statement holds.
 
-At a return of `p` in `p.bind f` the start doom of `f` is implied by `p`'s doom, so a specification's doom is read on its non-empty runs only, and the postconditions read only at returns, the existential ones among them, drop out. The sets the dooms range over are finite and listed: the candidates of the stack's word are the list decoder's (`candList`, through leanVM's `candidates_subset_decodeStacks`), a WHIR level's list of close interleaved codewords is the encodings of the close messages among all of them (`allMsgs`, `violB`), and multiaffinity of a running weight is checked at every point. Where the specifications choose, the choice is computed: the sizes are read back from the announced layout (`sizesOf`, through `verifierLayout_injective`); the table point is the point of the claim on column `113`, which the bus phase and the table sumcheck return once (`retOK_busTable_point`), and every point the specification may choose agrees with it where the doom reads it (`auxAt_take`); the WHIR ladder is the one the shape computes. leanVM's noncomputable families of the Keccak reduction are copied computably and proved equal (`Recursion/Doom/KeccakFam.lean`), and a WHIR level's code is read off its checked certificate (`deployed_certs`).
+```lean
+def TreeSoundness : Prop :=
+  ∀ (D : Cost.MachineProgram), GuestKnowledgeSoundness D →
+    ∀ (L : List Bytes) (d : ℕ) (s : NodeStatement) (π : Proof), RootAccepted s π →
+      TreeGood (extractTree D L d s π) ∨ ∃ n ∈ extractTree D L d s π, NodeEvent L n
+```
 
-The predicate enumerates field elements and messages: it is executable and not fast.
+If the root is accepted, then to every depth $d$ the extracted tree is *good*, or a named event holds at one of its nodes. Good means that every node's decoded witness satisfies leanVM's relation for the statement its parent gave it: every signature claim is backed by a raw signature that verifies or is passed to a child, the data-availability claim is opened here, empty or passed to a child, every child's proof is accepted, and the children's claims about the program are folded correctly into the node's own.
+
+The events at a node are the four above, at that node's proof, and two that belong to the recursion.
+
+| Event | What happened | What rules it out |
+|---|---|---|
+| Bad batching challenge | A node folds its children's claims about the program into one, with challenges computed by Keccak, and the folded claim holds although a child's claim is false. | Correlation intractability of Keccak. |
+| Statement-digest collision | A node's public input is the digest of its statement, and the decoded statement differs from the one the parent gave while their digests agree. | Collision resistance of Keccak-256. |
+
+A second theorem states what a good tree means for the application. Every signature claim of the root has a raw signature that verifies somewhere in the tree, or was passed down to depth $d$, where extraction stopped. The root's data-availability claim is opened by some node's matrix or was passed down to depth $d$, unless it is empty or two such claims have the same digest.
+
+A third turns the implication into a bound. For an adversary $\mathcal{A}$ with coins from any distribution, where each $\mathsf{Adv}$ is the probability that the event holds at some node of the same extracted tree,
+
+```math
+\Pr\big[\,\text{root accepted} \,\wedge\, \text{tree not good}\,\big] \;\le\; \mathsf{Adv}^{\text{aware}}_{\mathcal{A}} + \mathsf{Adv}^{\text{list-coll}}_{\mathcal{A}} + \mathsf{Adv}^{\text{escape}}_{\mathcal{A}} + \mathsf{Adv}^{\text{batch}}_{\mathcal{A}} + \mathsf{Adv}^{\text{digest-coll}}_{\mathcal{A}}.
+```
+
+## How rare the events are for an ideal hash
+
+The five advantages are assumptions about Keccak. As evidence that they are reasonable, each is bounded in leanVM's random-permutation model, where Keccak-f[1600] is a uniformly random permutation that the adversary queries in both directions. The adversary makes $Q_A$ permutation queries and outputs $N$ records of the event's kind, for example $N$ proofs, and the bound is on the probability that the event holds at any of them.
+
+Awareness and escape together, with $Q = Q_A + 12674\,N$ and $Q' = Q_A + 12674 \cdot 2^{30} \cdot N$:
+
+```math
+Q \cdot 2^{-128} \;+\; 9\,Q^2 \cdot 2^{-256} \;+\; Q'^2 \cdot 2^{-508}
+```
+
+A collision among the listed inputs, for programs whose encoding has at most $b$ bytes:
+
+```math
+5\,(Q_A + N)^2 \cdot 2^{-256} \;+\; \big(Q_A + N\,(\lfloor b/136 \rfloor + 1)\big)^2 \cdot 2^{-508}
+```
+
+A statement-digest collision, for statements whose encodings have at most $b$ bytes:
+
+```math
+5\,(Q_A + 6N)^2 \cdot 2^{-256} \;+\; \big(Q_A + 6N\,(\lfloor b/136 \rfloor + 1)\big)^2 \cdot 2^{-508}
+```
+
+A bad batching challenge at nodes with fewer than $M$ children, where $Q_B$ is the number of queries of one batching check and $Q = Q_A + N\,Q_B$:
+
+```math
+Q \cdot \max(M, 1) \cdot 2^{-191} \;+\; 5\,Q^2 \cdot 2^{-256} \;+\; \big(Q_A + N\,Q_B \cdot 2^{32}\big)^2 \cdot 2^{-508}
+```
+
+In each bound the first terms come from leanVM's analysis against a random oracle, $2^{-128}$ per query being the soundness error of its proof system, and the last term is the price of moving from random oracles to the random permutation underneath Keccak. The number of records enters only through the queries needed to check them, never as a factor in front.
+
+## A break can be checked by running a program
+
+An assumption is easier to trust when a claimed break can be checked. For the escape over complete words this project gives the check as a program.
+
+```lean
+def escapeGame (prog : LeanIsaProgram) (input : PublicInput) (hash : Bytes → Option Digest)
+    (perm : KeccakState → Option KeccakState) (L : List Bytes) (π : Proof) : Bool :=
+  escapeCheck prog input (leanVmDoom prog input) hash perm L π
+
+def EscapeGameDecides : Prop :=
+  ∀ (prog : LeanIsaProgram) (input : PublicInput) (hash : Bytes → Option Digest)
+    (perm : KeccakState → Option KeccakState) (L : List Bytes) (π : Proof),
+    escapeGame prog input hash perm L π = true ↔
+      ¬ Collision prog hash L ∧ CompleteEscape prog input hash perm L π
+```
+
+The game takes the adversary's output, with the hash and the permutation as parameters, and answers whether it is an escape over complete words with no collision in the list. leanVM states doom as a mathematical predicate with quantifiers over candidate witnesses and codewords. To run it, every rule of that predicate has a Boolean counterpart here that enumerates the finite set in question, with a proof that the two agree on every transcript the verifier can reach.
+
+The game is executable but far from efficient: it enumerates field elements and, in the WHIR rounds, all messages.
+
+## What the theorems rest on
+
+- **Lean's kernel and its three standard axioms.** There is no `sorry` and no `native_decide`, and the final file checks the axioms of the end theorems.
+- **leanVM's formalization as the model.** The verifier, the extractor, the guest program and the relation a node must satisfy are leanVM's definitions. Whether they match the deployed Rust code is a question for that formalization, which compares itself against the implementation on test vectors.
+- **Guest soundness as a hypothesis.** The tree theorems assume leanVM's statement that the guest program, when it runs to the end, has checked what a node must check. leanVM's formalization proves that statement for its decoder. That proof is large and is not rebuilt by this project's build.
+- **The awareness events are broad.** Any escape that involves a partly listed word counts as an awareness failure, and awareness is an assumption about provers that no experiment can refute.
+- **The ideal-model bounds are evidence, not part of the tree theorem.** They bound each event separately. There is no statement about the whole tree against an ideal hash, because the tree's statements are about a guest that computes the real Keccak.
+- **The batching bound needs a bound on the children.** It covers nodes with fewer than $M$ children, and a limit on the number of children is not part of the guest soundness statement that the tree theorems use.
+- **The extractor's running time is not bounded.** It is a computable, deterministic function, with no theorem about its cost.
+- **One step of data availability is outside the model.** The theorems show that a node's matrix opens the committed root at the claimed challenge. That the rows are then codewords depends on how the outer verifier derives that challenge, which is not modelled.
+
+Completeness, that honest proofs are accepted, is part of leanVM's formalization and is not treated here.
+
+## Reading the code
+
+Statements and proofs are kept apart, as in leanVM's formalization. `RecursionStatement/` contains only definitions and the statements of the end theorems, and can be read without any proof. `Recursion/` contains the proofs.
+
+| Where | What |
+|---|---|
+| `RecursionStatement/Events.lean`, `Core.lean` | The events and the single-proof theorem. |
+| `RecursionStatement/Tree.lean` | The tree extractor and the three tree theorems. |
+| `RecursionStatement/Ideal.lean` | The bounds against an ideal permutation. |
+| `RecursionStatement/Check.lean`, `Game.lean`, `Doom/` | The escape game and the executable doom. |
+| `Recursion/Theorems.lean`, `Recursion/IdealTheorems.lean` | The end theorems proved against their statements, with the axiom checks. |
 
 ## Building
 
-Every command below runs under a memory cap. After `lake exe cache get`, build with leanVM's admission script from the dependency checkout:
+leanVM's proofs need a lot of memory, so the build goes through leanVM's own build script, which admits modules by the memory they need, here under a 12 GB cap.
 
 ```sh
+lake exe cache get
 systemd-run --user --scope -p MemoryMax=12G -- python3 -I .lake/packages/lean-vm/formal/lake-build.py . --no-scope --mem 10
 ```
 
-The build needs leanVM's protocol proofs and its light guest modules (batching, statement binding, the decoding's parse), not its guest certificates.
-
 ## The earlier model
 
-Tag `compstark-leanvm-protocol` holds a self-contained Lean model of leanVM's proof system with a prover, a verifier and a soundness analysis. Its table-independent components are part of [CompStark](https://github.com/zksecurity/CompStark).
+Tag `compstark-leanvm-protocol` holds a self-contained Lean model of leanVM's proof system with a prover, a verifier and a soundness analysis. Its components that do not depend on leanVM's tables are part of [CompStark](https://github.com/zksecurity/CompStark).
