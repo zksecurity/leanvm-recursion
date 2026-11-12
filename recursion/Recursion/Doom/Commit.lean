@@ -1,0 +1,170 @@
+/-
+  Recursion.Doom.Commit
+
+  The executable doom of the stack's root decides leanVM's.
+-/
+
+module
+
+public import RecursionStatement.Doom.Commit
+public import Recursion.Doom.Rules
+public import LeanVM.Protocol.Extraction.Prune
+public import LeanVM.Protocol.EndToEnd.Sound.Extractor
+
+/-!
+# The stack's root
+
+* `mem_candList`: at the deployed shapes, the computed candidates are `Candidates` at the Johnson
+  threshold (leanVM's `candidates_subset_decodeStacks`, `mem_candidates`, `candidates_of_values`).
+* `sizesOf_verifierLayout`: the sizes are read back from the verifier's layout; `sizesOf_good`: an
+  announced value's sizes are the computed ones, the choice of `bodySpec`.
+* `commitDoomB_iff`, `stackShapeB_iff`, `commitPostB_iff`: the commitment's doom, the stack's shape
+  on well-shaped words, and their conjunction; `decides_commitSpec`: the stack's root.
+-/
+
+namespace Recursion.Doom
+
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier
+open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Front
+open LeanVM.Protocol.EndToEnd.Sound
+
+@[expose] public section
+
+/-! ## Candidates -/
+
+/-- **The computed candidates are the candidates at the Johnson threshold**, at the deployed
+shapes. -/
+theorem mem_candList {μ R : ℕ} (hμ : 16 ≤ μ ∧ μ ≤ 30) (hR : 1 ≤ R ∧ R ≤ 4) (W : Word)
+    (q : Column μ) : q ∈ candList μ R W ↔ q ∈ Candidates μ R (Extraction.johnsonThreshold μ R) W := by
+  obtain ⟨q⟩ := q
+  simp only [candList, List.mem_map, List.mem_filter, decide_eq_true_eq, Column.mk.injEq]
+  constructor
+  · rintro ⟨v, ⟨-, hv⟩, rfl⟩
+    exact Sound.candidates_of_values hv
+  · intro hq
+    have hv : q ∈ Extraction.Candidates μ R (Extraction.johnsonThreshold μ R) W :=
+      Sound.mem_candidates hq le_rfl
+    have hd := Extraction.PruneProofs.candidates_subset_decodeStacks hμ hR W hv
+    simp only [Set.mem_ofPred_eq] at hd
+    exact ⟨q, ⟨hd, hv⟩, rfl⟩
+
+theorem admissible_bounds {μ R : ℕ} (h : Whir.Admissible μ R) : (16 ≤ μ ∧ μ ≤ 30) ∧ 1 ≤ R ∧ R ≤ 4 :=
+  ⟨⟨h.1, h.2.1⟩, h.2.2.1, h.2.2.2⟩
+
+/-- At an admissible shape, `thrOf` is the Johnson threshold. -/
+theorem thrOf_eq {μ R : ℕ} (h : Whir.Admissible μ R) : thrOf μ R = Extraction.johnsonThreshold μ R := by
+  obtain ⟨level, rest, hc⟩ := Sound.exists_ladder h
+  exact thrOf_eq_johnsonThreshold h hc
+
+/-- **The computed candidates are the candidates at `thrOf`**, at an admissible shape. -/
+theorem mem_candList_thrOf {μ R : ℕ} (h : Whir.Admissible μ R) (W : Word) (q : Column μ) :
+    q ∈ candList μ R W ↔ q ∈ Candidates μ R (thrOf μ R) W := by
+  rw [thrOf_eq h]
+  exact mem_candList (admissible_bounds h).1 (admissible_bounds h).2 W q
+
+/-! ## Sizes -/
+
+theorem logMemory_verifierLayout (prog : LeanIsaProgram) (s : Sizes) :
+    (verifierLayout prog s).logMemory = s.logMem := rfl
+
+theorem rowsOf_verifierLayout (prog : LeanIsaProgram) (s : Sizes) (t : Fin 6) :
+    rowsOf (verifierLayout prog s) t = s.rows t := by
+  rw [rowsOf, Complete.layout_push]
+  obtain ⟨b, hb, ho, -⟩ := exists_pushBlock s t
+  have hex : ((Complete.pushBlocks s).find? fun b ↦ decide (b.owner = t.val)).isSome := by
+    rw [List.find?_isSome]
+    exact ⟨b, hb, decide_eq_true ho⟩
+  obtain ⟨b', hf⟩ := Option.isSome_iff_exists.mp hex
+  rw [hf]
+  have hm := List.mem_of_find?_eq_some hf
+  have ho' : b'.owner = t.val := by simpa using List.find?_some hf
+  exact rows_of_mem_pushBlocks s hm t ho'
+
+/-- **The sizes are read back from the verifier's layout.** -/
+theorem sizesOf_verifierLayout (prog : LeanIsaProgram) (s : Sizes) :
+    sizesOf (verifierLayout prog s) = some s := by
+  have hpos : 0 < (verifierLayout prog s).logMemory := s.logMem_pos
+  simp only [sizesOf, hpos, ↓reduceDIte]
+  obtain ⟨m, hm, r⟩ := s
+  congr
+  funext t
+  exact rowsOf_verifierLayout prog ⟨m, hm, r⟩ t
+
+/-- **An announced value's sizes are the computed ones.** -/
+theorem sizesOf_good {prog : LeanIsaProgram} {a : Verifier.Layout × ℕ} {s : Sizes}
+    (h : Good prog a s) : sizesOf a.1 = some s := by
+  rw [h.1]
+  exact sizesOf_verifierLayout prog s
+
+/-! ## The commitment's doom -/
+
+/-- **`CommitDoom`, decided**, at sizes `s` with an admissible stack. -/
+theorem commitDoomB_iff (prog : LeanIsaProgram) (input : PublicInput) {s : Sizes} {ρ : ℕ}
+    (hw : Whir.Admissible (verifierLayout prog s).stackLog ρ) (h : List Ev) :
+    commitDoomB prog input (verifierLayout prog s, ρ) h = true ↔
+      CommitDoom prog input thrOf (verifierLayout prog s, ρ) h := by
+  rw [stackLog_verifierLayout] at hw
+  simp only [commitDoomB, sizesOf_verifierLayout, Bool.and_eq_true, List.all_eq_true,
+    Bool.not_eq_true', decide_eq_false_iff_not, Option.isSome_iff_exists]
+  constructor
+  · rintro ⟨⟨W, hW⟩, hq⟩
+    refine ⟨s, W, rfl, hW, fun q hq' ↦ hq q ?_⟩
+    simp only [firstCands, hW]
+    exact (mem_candList_thrOf hw W q).2 hq'
+  · rintro ⟨s', W, hs, hW, hq⟩
+    obtain rfl := verifierLayout_injective prog hs
+    refine ⟨⟨W, hW⟩, fun q hq' ↦ hq q ?_⟩
+    simp only [firstCands, hW] at hq'
+    exact (mem_candList_thrOf hw W q).1 hq'
+
+/-- **`StackShape`, decided** on well-shaped words, at an admissible shape. -/
+theorem stackShapeB_iff {μ R : ℕ} (hw : Whir.Admissible μ R) {h : List Ev} (hs : ShapedHist h) :
+    stackShapeB μ R h = true ↔ StackShape μ R h := by
+  obtain ⟨level, rest, hc⟩ := Sound.exists_ladder hw
+  obtain ⟨-, -, hκ, hR, -⟩ := Whir.Params.deployed_spec_hyps hw hc
+  simp only [stackShapeB, StackShape, Whir.Sound.ShapeOK, code₀, hκ, hR, Whir.Sound.wdOf,
+    ↓reduceIte]
+  rcases hcs : commits h with _ | ⟨⟨ht, w, W⟩, _ | ⟨c, cs⟩⟩
+  · simp
+  · simp only [Bool.and_eq_true, decide_eq_true_eq, List.length_singleton, zero_add,
+      List.getElem?_cons_zero, Option.some.injEq, Prod.mk.injEq, true_and]
+    constructor
+    · rintro ⟨rfl, rfl⟩
+      exact ⟨W, ⟨rfl, rfl, rfl⟩, hs _ (by rw [hcs]; exact List.mem_singleton_self _)⟩
+    · rintro ⟨W', ⟨h1, h2, -⟩, -⟩
+      exact ⟨h1, h2⟩
+  · simp
+
+/-- **`CommitPost`, decided** on well-shaped words, at sizes `s` with an admissible stack. -/
+theorem commitPostB_iff (prog : LeanIsaProgram) (input : PublicInput) {s : Sizes} {ρ : ℕ}
+    (hw : Whir.Admissible (verifierLayout prog s).stackLog ρ) {h : List Ev} (hs : ShapedHist h) :
+    commitPostB prog input (verifierLayout prog s, ρ) h = true ↔
+      CommitPost prog input (verifierLayout prog s, ρ) () h := by
+  simp only [commitPostB, Bool.and_eq_true, CommitPost, commitDoomB_iff prog input hw,
+    stackShapeB_iff hw hs]
+
+/-! ## The stack's root -/
+
+/-- **The stack's root, decided**, from well-shaped histories. -/
+theorem decides_commitSpec (prog : LeanIsaProgram) (input : PublicInput) {s : Sizes} {ρ : ℕ}
+    (hw : Whir.Admissible (verifierLayout prog s).stackLog ρ) {εmax T : ENNReal} (hT : T ≤ εmax)
+    {Dom : List Ev → Prop} (hD : ∀ h₀, Dom h₀ → ShapedHist h₀) :
+    Decides Dom (commitB prog input (verifierLayout prog s, ρ))
+      (commitStack (verifierLayout prog s).stackLog ρ)
+      (commitSpec (CommitPost prog input (verifierLayout prog s, ρ))
+        (verifierLayout prog s).stackLog ρ hT).D := by
+  refine decides_bind decides_dead fun config ↦ ?_
+  cases config with
+  | nil => exact decides_fail
+  | cons level rest =>
+    refine decides_commitP (fun _ _ ↦ by simp) fun h₀ word h0 hword ↦ ?_
+    refine commitPostB_iff prog input hw ?_
+    obtain ⟨h₁, l, h1, hl, -, rfl⟩ := h0
+    refine (shapedHist_of_reach hl (hD h₁ h1)) |> fun H ↦ shapedHist_append.2 ⟨H, fun c hc ↦ ?_⟩
+    simp only [commits, List.mem_singleton] at hc
+    subst hc
+    exact hword
+
+end
+end Recursion.Doom
