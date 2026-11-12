@@ -227,9 +227,77 @@ public import LeanVmSecurityTests.MerkleTrace
 public import LeanVmSecurityTests.WitnessHistory
 public import LeanVmSecurityTests.OracleAuthentication
 
-import LeanVmSecurityTests.GuestCoverage
+import LeanVmSecurityTests.GuestEqualitySearch
+
+import LeanVmSecurityTests.GuestDuplex
+
+import LeanVmSecurityTests.GuestOccurrenceData
+
+import LeanVmSecurityTests.GuestFullDuplex
+
+import LeanVmSecurityTests.GuestCongruenceSearch
+
+import LeanVmSecurityTests.GuestDemand
+
+import LeanVmSecurityTests.GuestHash64
+import LeanVmSecurityTests.GuestCompileTime
+
+import LeanVmSecurityTests.GuestCounterHash
+import LeanVmSecurityTests.GuestHashShort
+import LeanVmSecurityTests.GuestDivisionComplement
+import LeanVmSecurityTests.GuestNonzeroCases
+import LeanVmSecurityTests.GuestInitialized
+
+import LeanVmSecurityTests.GuestGlobalInitialization
+
+import LeanVmSecurityTests.GuestMatchDispatch
+import LeanVmSecurityTests.GuestExponentBound
+import LeanVmSecurityTests.GuestTargetBindings
+
+import LeanVmSecurityTests.GuestReturnCopies
+
+import LeanVmSecurityTests.GuestEmptySponge
+import LeanVmSecurityTests.GuestImageFacts
+import LeanVmSecurityTests.GuestWholeSponge
+import LeanVmSecurityTests.GuestPreconditions
+import LeanVmSecurityTests.GuestInvariantCases
+
+import LeanVmSecurityTests.GuestInlineDispatch
+
+import LeanVmSecurityTests.GuestGpowAssertion
+import LeanVmSecurityTests.GuestLookahead
+
+import LeanVmSecurityTests.GuestNativeArithmetic
+
+import LeanVmSecurityTests.GuestLoopCases
+
+import LeanVmSecurityTests.GuestCanonicalPostconditions
+
+public import LeanVmSecurityTests.GuestHashTail
+
+public import LeanVmSecurityTests.GuestChainedDispatch
+
+public import LeanVmSecurityTests.GuestScalarMessage
+import LeanVmSecurityTests.GuestInlineArguments
+
+import LeanVmSecurityTests.GuestProgramValidation
+
+import LeanVmSecurityTests.GuestRetrospective
+import LeanVmSecurityTests.GuestPathObservation
+
+import LeanVmSecurityTests.GuestByteBound
+
+import LeanVmSecurityTests.GuestExecution
+
+import LeanVmSecurityTests.GuestBoundedRead
+
+import LeanVmSecurityTests.GuestReaderBindings
+
 import LeanVmSecurityTests.GuestLayout
+
 import LeanVmSecurityTests.GuestBoundary
+
+import LeanVmSecurityTests.GuestCoverage
 
 import LeanVmSecurityTests.GuestChannels
 
@@ -244,6 +312,7 @@ import LeanVmSecurityTests.GuestStatementHelper
 import LeanVmSecurityTests.GuestChildRegion
 
 import LeanVmSecurityTests.GuestChildSplit
+
 import LeanVmSecurityTests.GuestMonoRegion
 
 import LeanVmSecurityTests.GuestBranchStep
@@ -266,13 +335,6 @@ import LeanVmSecurityTests.GuestMonoResidual
 
 import LeanVmSecurityTests.GuestChildDigestRegion
 
-import LeanVmSecurityTests.GuestGlobalInitialization
-
-import LeanVmSecurityTests.GuestDemand
-
-import LeanVmSecurityTests.GuestProgramValidation
-import LeanVmSecurityTests.GuestMatchDispatch
-
 import LeanVmSecurityTests.GuestOpeningSize
 
 import LeanVmSecurityTests.GuestSmallPower
@@ -288,6 +350,14 @@ import LeanVmSecurityTests.GuestOpeningBounds
 import LeanVmSecurityTests.GuestRankTableFacts
 
 import LeanVmSecurityTests.GuestOpeningFacts
+import LeanVmSecurityTests.GuestMainStatement
+
+import LeanVmSecurityTests.GuestMainOutput
+
+public import LeanVmSecurityTests.GuestPairPacking
+
+public import LeanVmSecurityTests.GuestStatementPacking
+public import LeanVmSecurityTests.GuestDeferredAdvice
 
 public import LeanVmSecurityTests.GuestHashBytes
 

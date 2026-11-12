@@ -48,4 +48,12 @@ def readFacts : List Equation := [⟨.load (.local (gpow 10)) g, .local (gpow 12
 #guard (Derive.nonzero readFacts (.local (gpow 10))).isNone
 #guard (NonzeroProof.power (.constant 1)).check [] == none
 
+/-- A checked finite-root equation supplies group membership even when its interval is large. -/
+def boundedFacts : List Equation := [⟨.roots (.local (gpow 10)) 0 65536, .constant 0⟩]
+
+#guard (Derive.nonzero (AddressPowers.facts boundedFacts) (.local (gpow 10))).isSome
+#guard (AddressPowers.rootFacts ⟨.roots (.local (gpow 10)) 0 17, .constant 1⟩).isEmpty
+#guard (AddressPowers.rootFacts ⟨.roots (.local (gpow 10)) 1 17, .constant 0⟩).isEmpty
+#guard (AddressPowers.rootFacts ⟨.local (gpow 10), .constant 0⟩).isEmpty
+
 end LeanVmSecurityTests.GuestImageFacts

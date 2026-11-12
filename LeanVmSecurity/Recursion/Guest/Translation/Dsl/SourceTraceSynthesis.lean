@@ -130,7 +130,7 @@ def body (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) (contracts 
       return (.consume code (.closure (.imageClosure certificate)), result)
     if let some actual := raw[start]? then
       if actual.instruction.opcode == .keccak then
-        let observed := ((raw.extract start stop).toList.takeWhile fun ins => ins.instruction.opcode != .jump).map (·.instruction)
+        let observed := actual.instruction :: nonjumpCode raw (start + 1) stop
         let facts := Lookahead.facts start observed premises
         if facts.length > premises.length then
           let (certificate, result) ← body ast raw contracts loops entry stop fuel start map facts bases statements occurrences

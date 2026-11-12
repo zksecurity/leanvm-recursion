@@ -270,4 +270,43 @@ def checkedSavedReturn (premises : List Equation) : Bool :=
 #guard checkedSavedReturn savedReturnFacts
 #guard !checkedSavedReturn (savedReturnFacts.take 1)
 
+/-- Cached composite definedness retains an original checked premise at the complete endpoint. -/
+def cachedComposite : Option EqualityProof :=
+  (Derive.searchIndex sumPremises (Derive.defined sumPremises)).reflexive
+    (.add (.local (gpow 4)) (.local (gpow 5)))
+
+#guard cachedComposite.any (checkTermEq sumPremises
+  (.add (.local (gpow 4)) (.local (gpow 5))) (.add (.local (gpow 4)) (.local (gpow 5))))
+
+/-- A lexical overlay shadows an original endpoint without making its unbound reference acceptable. -/
+def scopedComposite : Option EqualityProof :=
+  let index := Derive.searchIndex sumPremises (Derive.defined sumPremises)
+  (Derive.retainNormal index
+    (.add (.local (gpow 4)) (.local (gpow 5)), .reference 77)).reflexive
+      (.add (.local (gpow 4)) (.local (gpow 5)))
+
+#guard scopedComposite.any (fun proof => (proof.check sumPremises).isNone)
+#guard scopedComposite.any (fun proof => checkTermEq sumPremises
+  (.add (.local (gpow 4)) (.local (gpow 5))) (.add (.local (gpow 4)) (.local (gpow 5)))
+    (.share 77 (.left (.premise 2)) proof))
+
+/-- A copied product's group equation requires the independently checked order of both factors. -/
+def groupFacts : List Equation := [
+  ⟨.pow (.local (gpow 10)) (2 ^ 64 - 1), .constant 1⟩,
+  ⟨.pow (.local (gpow 11)) (2 ^ 64 - 1), .constant 1⟩,
+  ⟨.mul (.local (gpow 10)) (.local (gpow 11)), .local (gpow 12)⟩]
+
+#guard checkedSum groupFacts (.pow (.local (gpow 12)) (2 ^ 64 - 1)) (.constant 1)
+#guard !(checkedSum groupFacts.tail (.pow (.local (gpow 12)) (2 ^ 64 - 1)) (.constant 1))
+#guard !(checkedSum groupFacts (.pow (.local (gpow 13)) (2 ^ 64 - 1)) (.constant 1))
+
+/-- Defined range-read aliases cannot displace the factors' exact original group certificates. -/
+def groupAliases : List Equation := groupFacts ++ [
+  ⟨.load (.local (gpow 20)) 1, .local (gpow 10)⟩,
+  ⟨.load (.local (gpow 21)) 1, .local (gpow 11)⟩,
+  ⟨.load (.local (gpow 22)) 1, .local (gpow 12)⟩]
+
+#guard checkedSum groupAliases (.pow (.load (.local (gpow 22)) 1) (2 ^ 64 - 1)) (.constant 1)
+#guard !(checkedSum (groupAliases.drop 1) (.pow (.local (gpow 12)) (2 ^ 64 - 1)) (.constant 1))
+
 end LeanVmSecurityTests.GuestEqualitySearch

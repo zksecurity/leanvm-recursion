@@ -139,4 +139,18 @@ def conditionalPointer : Equation := AddressPowers.whenNonempty (.local (gpow 2)
   (AddressPowers.equation (.mul (.local (gpow 3)) (.local (gpow 2))) :: factoredPointer.drop 1)
   conditionalPointer).isSome
 
+/-- A copied bit-select coefficient is resolved once before its exact bounded certificate is checked. -/
+def copiedChoice : Term := .add (.constant 1) (.mul (.local (gpow 10)) (.local (gpow 11)))
+
+/-- Both the idempotent selector and the copied literal remain original checked equations. -/
+def copiedChoiceFacts : List Equation := bitFacts ++
+  [⟨.local (gpow 11), .constant (1 + ofK (gpow 3))⟩]
+
+#guard (ExponentBoundSynthesis.candidate copiedChoiceFacts copiedChoice 4).isSome
+#guard (ExponentBoundSynthesis.candidate copiedChoiceFacts copiedChoice 3).isNone
+#guard (ExponentBoundSynthesis.candidate (copiedChoiceFacts.drop 1) copiedChoice 4).isNone
+#guard (ExponentBoundSynthesis.candidate bitFacts copiedChoice 4).isNone
+#guard ExponentBoundSynthesis.literalExponent 0 1 == none
+#guard ExponentBoundSynthesis.literalExponent 4 (ofK (gpow 3)) == some 3
+
 end LeanVmSecurityTests.GuestPreconditions

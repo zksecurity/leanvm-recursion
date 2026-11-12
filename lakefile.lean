@@ -208,3 +208,13 @@ lean_exe guestChildProbe where
 lean_exe guestDispatchDebug where
   srcDir := "tests"
   root := `GuestDispatchDebug
+
+/-- Temporary diagnostic of exact remaining child-path observations. -/
+lean_exe guestPathTraceProbe where
+  srcDir := "tests"
+  root := `GuestPathTraceProbe
+
+/-- Production opening-prefix candidate and complete-entry checker regression. -/
+lean_exe guestOpeningPrefix where
+  srcDir := "tests"
+  root := `GuestOpeningPrefix

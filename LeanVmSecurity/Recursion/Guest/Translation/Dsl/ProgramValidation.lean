@@ -61,8 +61,9 @@ theorem BoundMain.main (ast : Ast) (read : K → Option E) (input : PublicInput)
   · rw [returns]
     rfl
 
-/-- Check initialization and complete contracts before exporting main's exact frame-one allocation map. -/
-def check (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) (certificate : Certificate) : Option FrameMap := do
+/-- Check initialization and complete contracts before retaining main's exact allocation map and demanded-read facts. -/
+def checkDetailed (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) (certificate : Certificate) :
+    Option (FrameMap × List Equation) := do
   let main ← ast.function "main"
   guard (main.params.isEmpty && main.returns.isEmpty)
   guard (SyntaxEquality.statements main.body (certificate.statements ++ [.return_ certificate.returnLine []]))
@@ -70,17 +71,23 @@ def check (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) (certifica
   let state ← ContractRegistry.check ast raw ⟨#[], #[]⟩ certificate.contracts
   let result ← SourceTrace.check ast raw state.functions state.loops 0 [] initialFacts [] certificate.statements certificate.main
   guard (result.terms.isEmpty)
-  result.finalMap
+  let map ← result.finalMap
+  pure (map, result.equations)
+
+/-- Whole-program acceptance exports the original exact frame-one allocation map. -/
+def check (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) (certificate : Certificate) : Option FrameMap := do
+  pure (← checkDetailed ast raw certificate).1
 
 /-- Whole-program acceptance retains a successful checked source environment rather than an unbound image witness. -/
 def validate (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) (certificate : Certificate) : Bool :=
   (check ast raw certificate).isSome
 
-/-- Every checked final environment belongs to the original main execution at the actual public-input run. -/
-theorem check_sound (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) (certificate : Certificate)
-    (map : FrameMap) (checked : check ast raw certificate = some map)
+/-- Both the final environment and retained read equations hold on the original public-input execution. -/
+theorem checkDetailed_sound (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) (certificate : Certificate)
+    (detail : FrameMap × List Equation) (checked : checkDetailed ast raw certificate = some detail)
     (input : PublicInput) (trace : Trace (Range.program raw))
-    (valid : ValidExecution (Range.program raw) input trace) : BoundMain ast trace.image.read input map := by
+    (valid : ValidExecution (Range.program raw) input trace) : BoundMain ast trace.image.read input detail.1 ∧
+      ∀ equation ∈ detail.2, equation.Holds trace.image.read 1 := by
   obtain ⟨main, found, checked⟩ := Option.bind_eq_some_iff.mp checked
   obtain ⟨signature, checked⟩ := guard_some checked
   have signature : main.params = [] ∧ main.returns = [] := by
@@ -90,20 +97,31 @@ theorem check_sound (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) 
   obtain ⟨initialized, checked⟩ := guard_some checked
   obtain ⟨state, registered, checked⟩ := Option.bind_eq_some_iff.mp checked
   obtain ⟨result, sourceChecked, checked⟩ := Option.bind_eq_some_iff.mp checked
-  obtain ⟨_, finalMap⟩ := guard_some checked
+  obtain ⟨_, checked⟩ := guard_some checked
+  obtain ⟨map, finalMap, finished⟩ := Option.bind_eq_some_iff.mp checked
+  cases finished
   have sound := ContractRegistry.check_sound ast raw certificate.contracts ⟨#[], #[]⟩ state
     (by constructor <;> intro contract member <;> cases member) registered
   have execution : run (Range.program raw) trace.image trace.steps ⟨gpow 0, 1⟩ =
       some (Regs.final (Range.program raw)) := valid.2
   have globals := GlobalInitialization.established raw initialized trace.image trace.steps execution
-  obtain ⟨outcome, _, source, matched, _⟩ :=
+  obtain ⟨outcome, _, source, matched, _, equations, _⟩ :=
     SourceTrace.check_sound ast raw state.functions state.loops sound.1 sound.2 certificate.main
       0 [] initialFacts [] certificate.statements result sourceChecked trace.image valid.1.2.1 globals trace.steps 1 []
       (by intro name; rfl) (initialFacts_sound trace.image.read) (by intro term member; cases member) execution
   obtain ⟨env, rfl, represented⟩ : ∃ env, outcome = .next env ∧ map.Represents env trace.image.read 1 := by
     simpa only [SourceTrace.Result.Holds, finalMap] using matched
-  exact ⟨main, certificate.statements, certificate.returnLine, env, found, signature.1, signature.2, body,
-    source, represented, valid.1.2.2.1, valid.1.2.2.2⟩
+  exact ⟨⟨main, certificate.statements, certificate.returnLine, env, found, signature.1, signature.2, body,
+    source, represented, valid.1.2.2.1, valid.1.2.2.2⟩, equations⟩
+
+/-- Every checked final environment belongs to the original main execution at the actual public-input run. -/
+theorem check_sound (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) (certificate : Certificate)
+    (map : FrameMap) (checked : check ast raw certificate = some map)
+    (input : PublicInput) (trace : Trace (Range.program raw))
+    (valid : ValidExecution (Range.program raw) input trace) : BoundMain ast trace.image.read input map := by
+  obtain ⟨detail, accepted, checked⟩ := Option.bind_eq_some_iff.mp checked
+  cases checked
+  exact (checkDetailed_sound ast raw certificate detail accepted input trace valid).1
 
 /-- Accepted whole-program checking reconstructs main on the same image for every valid public-input execution. -/
 theorem validate_sound (ast : Ast) (raw : Array Translation.Pinned.RawInstruction) (certificate : Certificate)
