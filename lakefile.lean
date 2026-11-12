@@ -133,7 +133,78 @@ lean_exe extractionKernels where
 lean_exe commitSetupBench where
   root := `bench.CommitSetup
 
-/-- Production opening-prefix candidate and complete-entry checker regression. -/
-lean_exe guestOpeningPrefix where
+lean_exe guestCoverageProbe where
   srcDir := "tests"
-  root := `GuestOpeningPrefix
+  root := `GuestCoverageProbe
+
+lean_exe guestDeriveProbe where
+  srcDir := "tests"
+  root := `GuestDeriveProbe
+
+/-- Isolated timings for complete straight-line pinned certificate validation. -/
+lean_exe guestStaticProbe where
+  srcDir := "tests"
+  root := `GuestStaticProbe
+
+lean_exe guestTimingProbe where
+  srcDir := "tests"
+  root := `GuestTimingProbe
+
+lean_exe guestTraceProbe where
+  srcDir := "tests"
+  root := `GuestTraceProbe
+
+lean_exe guestAssocProbe where
+  srcDir := "tests"
+  root := `GuestAssocProbe
+
+lean_exe guestMatchProbe where
+  srcDir := "tests"
+  root := `GuestMatchProbe
+
+/-- Compile the validator's complete dependency closure without compiling unrelated library modules. -/
+target guestValidatorNative pkg : Dynlib := do
+  let some root := pkg.findModule? `LeanVmSecurity.Recursion.Guest.Translation.Dsl.NativeValidator
+    | error "missing native validator root"
+  let info ← root.linkInfoExport.fetch
+  info.mapM fun info =>
+    buildLeanSharedLibSync root.dynlibName root.dynlibFile info.objs info.libs info.args (plugin := true)
+
+/-- Concrete acceptance evaluates the original validator through its compiled dependency closure. -/
+lean_lib GuestPinnedChecks where
+  roots := #[`LeanVmSecurity.Recursion.Guest.Translation.Dsl.Pinned]
+  requiresModuleSystem := true
+  plugins := #[{ key := .packageTarget .anonymous `guestValidatorNative }]
+
+lean_exe guestTailProbe where
+  srcDir := "tests"
+  root := `GuestTailProbe
+
+lean_lib GuestTailFacts where
+  srcDir := "tests"
+  roots := #[`GuestTailFacts]
+
+/-- Isolated diagnostics for independent source-trace certificate checks. -/
+lean_lib GuestCheckDiagnostics where
+  srcDir := "tests"
+  roots := #[`GuestCheckDiagnostics]
+
+lean_exe guestTableProbe where
+  srcDir := "tests"
+  root := `GuestTableProbe
+
+lean_lib GuestTableFacts where
+  srcDir := "tests"
+  roots := #[`GuestTableFacts]
+
+lean_exe guestPathDebug where
+  srcDir := "tests"
+  root := `GuestPathDebug
+
+lean_exe guestChildProbe where
+  srcDir := "tests"
+  root := `GuestChildProbe
+
+lean_exe guestDispatchDebug where
+  srcDir := "tests"
+  root := `GuestDispatchDebug

@@ -97,4 +97,177 @@ def scaledCaptureRead : Term := .load
 #guard checkedSum (addressClosure scaledCapture) scaledCaptureRead (.local (gpow 7))
 #guard !(checkedSum (addressClosure scaledCapture.tail) scaledCaptureRead (.local (gpow 7)))
 
+/-- Literal aliases in an asserted product retain the alternative path to an already constrained result. -/
+def assertedProduct : List Equation := [
+  ⟨.local (gpow 7), .constant 1⟩,
+  ⟨.add (.local (gpow 2)) (.local (gpow 7)), .local (gpow 8)⟩,
+  ⟨.local (gpow 44), .constant 2⟩,
+  ⟨.mul (.local (gpow 10)) (.local (gpow 44)), .local (gpow 45)⟩,
+  ⟨.add (.local (gpow 9)) (.local (gpow 45)), .local (gpow 46)⟩,
+  ⟨.mul (.local (gpow 46)) (.local (gpow 7)), .local (gpow 8)⟩]
+
+#guard (Derive.equality assertedProduct
+  (.add (.local (gpow 9)) (.mul (.local (gpow 10)) (.pow (.constant 2) 1))) (.local (gpow 8))).any fun proof =>
+    checkTermEq assertedProduct (.add (.local (gpow 9)) (.mul (.local (gpow 10)) (.pow (.constant 2) 1))) (.local (gpow 8)) proof
+#guard (Derive.equality (assertedProduct.take 5)
+  (.add (.local (gpow 9)) (.mul (.local (gpow 10)) (.pow (.constant 2) 1))) (.local (gpow 8))).isNone
+
+/-- A source sum and its lowered instruction order must preserve both defined operands. -/
+def commutedSum : List Equation := [
+  ⟨.local (gpow 7), .constant 1⟩,
+  ⟨.add (.local (gpow 2)) (.local (gpow 7)), .local (gpow 8)⟩,
+  ⟨.mul (.local (gpow 8)) (.local (gpow 3)), .local (gpow 9)⟩]
+
+#guard checkedSum commutedSum
+  (.mul (.add (.constant 1) (.local (gpow 2))) (.local (gpow 3))) (.local (gpow 9))
+#guard !(checkedSum (commutedSum.take 1)
+  (.add (.constant 1) (.local (gpow 2))) (.add (.local (gpow 2)) (.constant 1)))
+
+/-- A checked unit multiplication connects an asserted product to its actual zero destination. -/
+def zeroProduct : List Equation := [
+  ⟨.local (gpow 7), .constant 3⟩,
+  ⟨.local (gpow 50), .constant 1⟩,
+  ⟨.add (.local (gpow 49)) (.local (gpow 7)), .local (gpow 58)⟩,
+  ⟨.mul (.local (gpow 11)) (.local (gpow 58)), .local (gpow 59)⟩,
+  ⟨.local (gpow 60), .constant 0⟩,
+  ⟨.mul (.local (gpow 59)) (.local (gpow 50)), .local (gpow 60)⟩]
+
+#guard checkedSum zeroProduct
+  (.mul (.local (gpow 11)) (.add (.local (gpow 49)) (.constant 3))) (.constant 0)
+#guard !(checkedSum (zeroProduct.take 5)
+  (.mul (.local (gpow 11)) (.add (.local (gpow 49)) (.constant 3))) (.constant 0))
+#guard !(checkedSum (zeroProduct.take 1 ++ zeroProduct.drop 2)
+  (.mul (.local (gpow 11)) (.add (.local (gpow 49)) (.constant 3))) (.constant 0))
+
+/-- Repeated address closure retains one scaled consequence and preserves the original premise positions. -/
+def scaledFacts : List Equation := [⟨.load (.local (gpow 2)) g, .local (gpow 3)⟩]
+
+#guard (addressClosure scaledFacts).length == 2
+#guard (addressClosure (addressClosure scaledFacts)).length == 2
+#guard ((addressClosure scaledFacts).head?.map (·.left)) == some (.load (.local (gpow 2)) g)
+#guard (addressClosure [⟨.load (.local (gpow 2)) 1, .local (gpow 3)⟩]).length == 1
+
+/-- The executed store scales a previously accessed pointer while source indexing scales the counter first. -/
+def reassociatedStore : List Equation := captures ++ [
+  ⟨.load (.local (gpow 5)) g, .local (gpow 8)⟩,
+  ⟨.local (gpow 8), .mul (.local (gpow 7)) (.local (gpow 7))⟩]
+
+/-- Source heap indexing preserves the enclosing pointer and the original counter product. -/
+def reassociatedTarget : Term := .load
+  (.mul (.load (.load (.frame 1) g) (gpow 8)) (.mul (.local (gpow 2)) (.constant (ofK g)))) 1
+
+#guard checkedSum (addressClosure reassociatedStore) reassociatedTarget
+  (.mul (capturedRead 8) (capturedRead 9))
+#guard !(checkedSum (addressClosure captures) reassociatedTarget
+  (.mul (capturedRead 8) (capturedRead 9)))
+
+/-- A physical mark accumulates three generator factors through distinct actual aliases. -/
+def doubledMark : List Equation := [
+  ⟨.load (.local (gpow 9)) 1, .local (gpow 3)⟩,
+  ⟨.local (gpow 4), .constant (ofK (gpow 1))⟩,
+  ⟨.local (gpow 5), .mul (.local (gpow 3)) (.local (gpow 4))⟩,
+  ⟨.local (gpow 6), .mul (.local (gpow 5)) (.local (gpow 4))⟩,
+  ⟨.local (gpow 7), .mul (.local (gpow 6)) (.local (gpow 4))⟩,
+  ⟨.load (.local (gpow 10)) 1, .local (gpow 7)⟩]
+
+#guard checkedSum doubledMark (.load (.local (gpow 10)) 1)
+  (.mul (.local (gpow 3)) (.constant (ofK (gpow 3))))
+#guard !(checkedSum (doubledMark.take 4 ++ doubledMark.drop 5) (.load (.local (gpow 10)) 1)
+  (.mul (.local (gpow 3)) (.constant (ofK (gpow 3)))))
+#guard !(checkedSum doubledMark (.load (.local (gpow 10)) 1)
+  (.mul (.local (gpow 3)) (.constant (ofK (gpow 2)))))
+
+/-- Different indirect offsets require the exact nonzero scaled pointer and an actual original read. -/
+def offsetFacts : List Equation := [
+  ⟨.local (gpow 3), .mul (.local (gpow 2)) (.constant (ofK (gpow 5)))⟩,
+  ⟨.load (.local (gpow 3)) 1, .local (gpow 4)⟩]
+
+#guard (Derive.equality offsetFacts (.load (.local (gpow 2)) (gpow 5)) (.local (gpow 4))).isSome
+#guard (Derive.equality (offsetFacts.eraseIdx 0) (.load (.local (gpow 2)) (gpow 5)) (.local (gpow 4))).isNone
+#guard (Derive.equality (offsetFacts.eraseIdx 1) (.load (.local (gpow 2)) (gpow 5)) (.local (gpow 4))).isNone
+#guard (EqualityProof.loadScale (.local (gpow 2)) 0 (.premise 1)).check offsetFacts |>.isNone
+
+/-- A heap sum uses consecutive large offsets on the same actual pointer. -/
+def heapSum : List Equation := [
+  ⟨.load (.local (gpow 9)) (gpow 512), .local (gpow 3)⟩,
+  ⟨.add (.local (gpow 3)) (.local (gpow 4)), .local (gpow 5)⟩,
+  ⟨.load (.local (gpow 9)) (gpow 513), .local (gpow 5)⟩]
+
+/-- The source scales each pointer before reading its actual heap word. -/
+def heapWord (offset : Nat) : Term := .load (.mul (.local (gpow 9)) (.constant (ofK (gpow offset)))) 1
+
+#guard checkedSum heapSum (heapWord 513) (.add (heapWord 512) (.local (gpow 4)))
+#guard !(checkedSum (heapSum.eraseIdx 0) (heapWord 513) (.add (heapWord 512) (.local (gpow 4))))
+#guard !(checkedSum heapSum (heapWord 514) (.add (heapWord 512) (.local (gpow 4))))
+
+/-- A copied counter scales the exact next sponge state while the stored word retains its coefficient fact. -/
+def copiedState : List Equation := [
+  ⟨.local (gpow 9), .frame (gpow 100)⟩,
+  ⟨.local (gpow 102), .mul (.local (gpow 2)) (.constant (ofK g))⟩,
+  ⟨.load (.mul (.local (gpow 3)) (.pow (.local (gpow 2)) 13)) (gpow 13), .local (gpow 4)⟩,
+  ⟨.limb (.local (gpow 4)) 2, .constant 0⟩]
+
+/-- The demanded next-state cell uses the actual copied frame and source exponent. -/
+def copiedStateTarget : Term := .limb (.load
+  (.mul (.local (gpow 3)) (.pow (.load (.local (gpow 9)) (gpow 2)) 13)) 1) 2
+
+#guard checkedSum copiedState copiedStateTarget (.constant 0)
+#guard !(checkedSum (copiedState.eraseIdx 2) copiedStateTarget (.constant 0))
+#guard !(checkedSum (copiedState.eraseIdx 3) copiedStateTarget (.constant 0))
+
+/-- An actual indirect read stays defined when its normalized frame cell has no separate premise. -/
+def indirectFrame : List Equation := [
+  ⟨.local (gpow 7), .frame 1⟩,
+  ⟨.load (.local (gpow 7)) (gpow 3), .constant 9⟩]
+
+#guard (Derive.normalize indirectFrame (Derive.defined indirectFrame) [] 64 []
+  (.load (.local (gpow 7)) (gpow 3))).any fun (normal, proof) =>
+    checkTermEq indirectFrame (.load (.local (gpow 7)) (gpow 3)) normal proof
+#guard (Derive.normalize (indirectFrame.take 1) (Derive.defined (indirectFrame.take 1)) [] 64 []
+  (.load (.local (gpow 7)) (gpow 3))).isNone
+
+/-- Lexical intermediates are independently checked once and remain valid under additional original premises. -/
+def sharedIdentity : EqualityProof := .share 19 (.premise 0)
+  (.trans (.reference 19) (.symm (.reference 19)))
+
+#guard checkTermEq sumPremises (.load (.local (gpow 2)) 1) (.load (.local (gpow 2)) 1) sharedIdentity
+#guard checkTermEq (sumPremises ++ [⟨.constant 0, .constant 0⟩]) (.load (.local (gpow 2)) 1) (.load (.local (gpow 2)) 1) sharedIdentity
+#guard (EqualityProof.reference 19 |>.check sumPremises).isNone
+#guard (EqualityProof.share 19 (.reference 19) (.premise 0) |>.check sumPremises).isNone
+#guard (EqualityProof.share 19 (.premise 0) (.reference 20) |>.check sumPremises).isNone
+
+/-- Compiler division by a literal retains the original multiplication constraint. -/
+def literalDivision : List Equation := [⟨.mul (.local (gpow 2)) (.constant (ofK g)), .local (gpow 3)⟩]
+
+#guard checkedSum literalDivision (.local (gpow 2)) (.mul (.local (gpow 3)) (.constant ((ofK g)⁻¹)))
+#guard checkedSum literalDivision (.mul (.local (gpow 3)) (.constant ((ofK g)⁻¹))) (.local (gpow 2))
+#guard !checkedSum [] (.local (gpow 2)) (.mul (.local (gpow 3)) (.constant ((ofK g)⁻¹)))
+#guard !checkedSum [⟨.mul (.local (gpow 2)) (.constant 0), .local (gpow 3)⟩]
+  (.local (gpow 2)) (.mul (.local (gpow 3)) (.constant 0))
+
+/-- Literal division follows the actual defined scale cell rather than requiring an immediate operand. -/
+def advisedLiteralDivision : List Equation := [⟨.local (gpow 4), .constant (ofK g)⟩,
+  ⟨.mul (.local (gpow 2)) (.local (gpow 4)), .local (gpow 3)⟩]
+
+#guard checkedSum advisedLiteralDivision (.local (gpow 2)) (.mul (.local (gpow 3)) (.constant ((ofK g)⁻¹)))
+#guard !checkedSum advisedLiteralDivision.tail (.local (gpow 2)) (.mul (.local (gpow 3)) (.constant ((ofK g)⁻¹)))
+
+/-- A saved return cell is read through the exact advised helper frame. -/
+def savedReturnFacts : List Equation := [
+  ⟨.load (.local (gpow 33)) (gpow 37), .local (gpow 50)⟩,
+  ⟨.load (.load (.local (gpow 33)) (gpow 37)) 1, .constant (ofK (gpow 58501))⟩]
+
+/-- Scaling the enclosing frame access preserves the saved return address. -/
+def savedReturnTarget : Term := .load
+  (.load (.mul (.local (gpow 33)) (.constant (ofK (gpow 37)))) 1) 1
+
+/-- Literal-read lookup must retain an independently checked equality at the original requested endpoints. -/
+def checkedSavedReturn (premises : List Equation) : Bool :=
+  let index := { Derive.searchIndex premises (Derive.defined premises) with refinedReads := true }
+  (Derive.normalizeClosed index 16 8 savedReturnTarget).any fun (value, proof) =>
+    value == .constant (ofK (gpow 58501)) && checkTermEq premises savedReturnTarget value proof
+
+#guard checkedSavedReturn savedReturnFacts
+#guard !checkedSavedReturn (savedReturnFacts.take 1)
+
 end LeanVmSecurityTests.GuestEqualitySearch

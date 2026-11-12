@@ -36,14 +36,18 @@ def emptyRows : StaticCertificate :=
   .step (.binding ⟨none, .address (some 2) 64 none⟩ (.scalar (.mul copiedArgument (.constant (ofK (gpow 64))))))
     (.branch (.step (.binding ⟨none, .scalar 2⟩ (.scalar copiedArgument)) (.returned [.scalar copiedArgument])))
 
+/-- A unit-scaled pointer transports an actual checked access without a redundant derived premise. -/
+def unitAccess (index : Nat) : EqualityProof :=
+  .trans (.symm (.load (.symm (.mulOne (.operand 0 (.premise index)))) 1 (.premise index))) (.premise index)
+
 /-- Pointer multiplication by one transports the actual checked indirect store without introducing an unread origin. -/
-def initialStore : EqualityProof :=
-  .trans (.symm (.load (.symm (.mulOne (.operand 0 (.premise 0)))) 1 (.premise 0))) (.premise 0)
+def initialStore : EqualityProof := unitAccess 0
 
 /-- A plus-one store combines both checked indirect accesses with the actual addition relation. -/
 def plusOneStore (total index : Nat) : EqualityProof :=
-  .trans (.trans (.premise (3 * total + 2 + 2 * index + 1)) (.premise (3 * index + 2)))
-    (.add (.premise 0) (.symm (.premise (3 * total + 2 + 2 * index))))
+  let read := if index == 0 then unitAccess 1 else .premise (3 * total + 2 + 2 * (index - 1))
+  let store := if index == 0 then unitAccess 3 else .premise (3 * total + 2 + 2 * (index - 1) + 1)
+  .trans (.trans store (.premise (3 * index + 2))) (.add (.premise 0) (.symm read))
 
 /-- Every expanded plus-one iteration checks its exact source heap store in order. -/
 def plusOneBody (total : Nat) : Nat → Nat → StaticCertificate

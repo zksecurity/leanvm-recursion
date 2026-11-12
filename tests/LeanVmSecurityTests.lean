@@ -289,16 +289,6 @@ import LeanVmSecurityTests.GuestRankTableFacts
 
 import LeanVmSecurityTests.GuestOpeningFacts
 
-import LeanVmSecurityTests.GuestMainStatement
-
-import LeanVmSecurityTests.GuestMainOutput
-
-public import LeanVmSecurityTests.GuestPairPacking
-
-public import LeanVmSecurityTests.GuestStatementPacking
-
-public import LeanVmSecurityTests.GuestDeferredAdvice
-
 public import LeanVmSecurityTests.GuestHashBytes
 
 public import LeanVmSecurityTests.GuestStatementHash

@@ -12,6 +12,7 @@ public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.SynthesisPinned
 public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.MemoryPinned
 public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.FlowPinned
 public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.SourceLoopPinned
+public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.RegistryPinned
 public import LeanVmSecurity.Recursion.Guest.Translation.Dsl.LoopPinned
 public import LeanVmSecurity.Recursion.Guest.Translation.Program
 public meta import LeanVmSecurity.Recursion.Guest.Translation.Dsl.CompilerPinned
@@ -20,6 +21,7 @@ public meta import LeanVmSecurity.Recursion.Guest.Translation.Dsl.SynthesisPinne
 public meta import LeanVmSecurity.Recursion.Guest.Translation.Dsl.MemoryPinned
 public meta import LeanVmSecurity.Recursion.Guest.Translation.Dsl.FlowPinned
 public meta import LeanVmSecurity.Recursion.Guest.Translation.Dsl.SourceLoopPinned
+public meta import LeanVmSecurity.Recursion.Guest.Translation.Dsl.RegistryPinned
 public meta import LeanVmSecurity.Recursion.Guest.Translation.Dsl.LoopPinned
 public meta import LeanVmSecurity.Recursion.Guest.Translation.Dsl.Source
 public meta import LeanVmSecurity.Recursion.Guest.Translation.Program
@@ -64,17 +66,15 @@ def jumpCount (code : Array Translation.Pinned.RawInstruction) (row : CompiledRa
     match ins with | .jump .. => count + 1 | _ => count) 0
 
 /-- The explicit complete-range obligations retain their compiler identities without counting repeated checks twice. -/
-def supportedIndices : List Nat :=
-  (SynthesisPinned.checkedIndices ++ MemoryPinned.checkedIndices ++ FlowPinned.checkedIndices ++
-    LoopPinned.checkedIndices ++ SourceLoopPinned.checkedIndices).eraseDups
+def supportedIndices : List Nat := RegistryPinned.checkedIndices.eraseDups
 
 /-- Scan every range and distinguish dispatcher initialization from unsupported control flow. -/
 def diagnostics : Bool :=
   match Translation.Pinned.parsed, ranges with
   | some code, some rows => code.size == 488806 && rows.length == 992 &&
       source.funcs.length == 120 && source.arrays.length == 85 &&
-      supportedIndices.length == 337 && supportedIndices.all (· < 991) &&
-      CompilerPinned.diagnostics code && RangePinned.accepted code && SynthesisPinned.accepted code && LoopPinned.accepted code && MemoryPinned.accepted code && FlowPinned.accepted code && SourceLoopPinned.accepted code &&
+      supportedIndices.length == 985 && supportedIndices.all (· < 991) &&
+      CompilerPinned.diagnostics code && RegistryPinned.accepted code &&
       partition code.size 0 rows &&
       (rows.filter (fun row => jumpCount code row > 0)).length == 991 &&
       (rows.filter (fun row => jumpCount code row == 0)).all

@@ -44,7 +44,7 @@ def setup : BranchCertificate := {
 /-- The equal arm reaches the shared join by a checked unconditional same-frame jump. -/
 def zeroArm : Chunk.Certificate := .step [.setConstant (gpow 8) 1]
   (.binding ⟨some 1, .constant (1, 0, 0)⟩ (.scalar (.constant 1)))
-  (.jump ⟨[.setConstant (gpow 9) (ofK (gpow 9))], 4, 9, 6, .premise 0, .premise 8, .trans (.symm (.premise 2)) (.premise 1)⟩)
+  (.jump ⟨[.setConstant (gpow 9) (ofK (gpow 9))], 4, 9, 6, .premise 0, .premise 14, .trans (.symm (.premise 2)) (.premise 1)⟩)
 
 /-- The unequal arm falls through at the shared join after its scoped binding. -/
 def nonzeroArm : Chunk.Certificate := .step [.setConstant (gpow 10) (literal 2)]

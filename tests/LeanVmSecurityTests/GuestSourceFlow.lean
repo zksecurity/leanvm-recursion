@@ -47,14 +47,14 @@ def trace : SourceFlow.Certificate := .consume [.setConstant (gpow 4) 0]
 def home : Compiler.Function := ⟨caller, 0, 4, 6, [("x", 2, 1), ("y", 3, 1)], 2, 0⟩
 
 /-- The complete range evidence fixes the actual unconditional return condition. -/
-def certificate : SourceRange.Certificate := ⟨trace, [], 5, .premise 4⟩
+def certificate : SourceRange.Certificate := ⟨trace, [], 5, .premise 10, []⟩
 
 example : (SourceFlow.check ast raw #[] #[] 0 map [] [] caller.body trace).isSome = true := by decide +kernel
-example : (SourceRange.check ast raw home #[] #[] map certificate).isSome = true := by decide +kernel
-example : (SourceRange.check ast (raw.set! 1 (.jump 4 3 2)) home #[] #[] map certificate).isSome = false := by decide +kernel
-example : (SourceRange.check ast (raw.set! 3 (.jump 5 1 0)) home #[] #[] map certificate).isSome = false := by decide +kernel
-example : (SourceRange.check ast raw { home with size := 3 } #[] #[] map certificate).isSome = false := by decide +kernel
-example : (SourceRange.check ast raw home #[] #[] map { certificate with condition := 4 }).isSome = false := by decide +kernel
+example : (SourceRange.check ast raw home #[] #[] map [] [] certificate).isSome = true := by decide +kernel
+example : (SourceRange.check ast (raw.set! 1 (.jump 4 3 2)) home #[] #[] map [] [] certificate).isSome = false := by decide +kernel
+example : (SourceRange.check ast (raw.set! 3 (.jump 5 1 0)) home #[] #[] map [] [] certificate).isSome = false := by decide +kernel
+example : (SourceRange.check ast raw { home with size := 3 } #[] #[] map [] [] certificate).isSome = false := by decide +kernel
+example : (SourceRange.check ast raw home #[] #[] map [] [] { certificate with condition := 4 }).isSome = false := by decide +kernel
 example : (SourceFlow.check ast raw #[] #[] 0 map [] [] caller.body (.consume [.setConstant (gpow 4) 0]
   (.inlineBind [.lexical, .lexical] invocation [⟨none, .scalar 3⟩] [.scalar (.left (.premise 2))]
     (.finish (.returned []))))).isSome = false := by decide +kernel
@@ -62,5 +62,42 @@ example : (SourceFlow.check ast raw #[] #[] 0 map [] [] caller.body (.consume [.
   (.inlineBind [.lexical, .lexical] invocation [⟨some 7, .scalar 2⟩] [.scalar (.left (.premise 2))]
     (.finish (.returned []))))).isSome = false := by decide +kernel
 example : (SourceFlow.check ⟨[{ callee with inline := false }, caller], []⟩ raw #[] #[] 0 map [] [] caller.body trace).isSome = false := by decide +kernel
+
+/-- The complete body exports the actual return-condition cell proved by its original instructions. -/
+def postconditions : List Equation := [⟨.local (gpow 5), .constant 1⟩]
+
+/-- The independent proof refers to the complete trace's established instruction relation. -/
+def exported : SourceRange.Certificate := { certificate with postconditions := [.equality (.premise 10)] }
+
+example : (SourceRange.check ast raw home #[] #[] map [] postconditions exported).isSome = true := by decide +kernel
+example : (SourceRange.check ast raw home #[] #[] map [] postconditions certificate).isSome = false := by decide +kernel
+example : (SourceRange.check ast raw home #[] #[] map [] [⟨.local (gpow 6), .constant 1⟩] exported).isSome = false := by decide +kernel
+example : (SourceRange.check ast raw home #[] #[] map [] [⟨.local (gpow 5), .constant 0⟩] exported).isSome = false := by decide +kernel
+example : (SourceRange.check ast raw home #[] #[] map [] postconditions
+  { exported with postconditions := [.equality (.premise 10), .equality (.constant 1)] }).isSome = false := by decide +kernel
+
+/-- A result-free source function can finish at the end of its body. -/
+def implicitSource : Func := ⟨"implicit", [], [], [], false⟩
+
+/-- The implicit return still consumes the complete actual unconditional ABI jump. -/
+def implicitRaw : Array Pinned.RawInstruction := #[.set 2 1 0 0, .jump 2 0 1]
+
+/-- Compiler metadata retains the result-free body without inserting source statements. -/
+def implicitHome : Compiler.Function := ⟨implicitSource, 0, 2, 3, [], 0, 0⟩
+
+/-- The empty source suffix falls through only after the original VM prefix. -/
+def implicitCertificate : SourceRange.Certificate :=
+  ⟨.consume [.setConstant (gpow 2) 1] .done, [], 2, .premise 0, []⟩
+
+example : (SourceRange.check ⟨[implicitSource], []⟩ implicitRaw implicitHome #[] #[] [] [] []
+    implicitCertificate).isSome = true := by decide +kernel
+example : (SourceRange.check ⟨[implicitSource], []⟩ implicitRaw
+    {implicitHome with source := {implicitSource with returns := [.scalar]}, returnCells := 1}
+    #[] #[] [] [] [] implicitCertificate).isSome = false := by decide +kernel
+example : (SourceRange.check ⟨[implicitSource], []⟩ implicitRaw
+    {implicitHome with source := {implicitSource with body := [.assertEq 1 (.lit 0) (.lit 1)]}}
+    #[] #[] [] [] [] implicitCertificate).isSome = false := by decide +kernel
+example : (SourceRange.check ⟨[implicitSource], []⟩ (implicitRaw.set! 1 (.jump 2 1 0))
+    implicitHome #[] #[] [] [] [] implicitCertificate).isSome = false := by decide +kernel
 
 end LeanVmSecurityTests.GuestSourceFlow

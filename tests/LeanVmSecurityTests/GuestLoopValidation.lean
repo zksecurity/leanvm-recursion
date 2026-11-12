@@ -63,7 +63,7 @@ def candidate : Option LoopValidation.Certificate := do
 #guard candidate.any fun c => !(LoopValidation.check ⟨[], []⟩ raw helper [] "i" body (.local (gpow 3)) [] []
   { c with tail := { c.tail with captures := c.tail.captures.take 1 } }).isSome
 #guard candidate.any fun c => !(LoopValidation.check ⟨[], []⟩ raw helper [] "i" body (.local (gpow 3)) [] []
-  { c with tail := { c.tail with equations := [.constant 1] } }).isSome
+  { c with tail := { c.tail with equations := [.equality (.constant 1)] } }).isSome
 /-- Static expansion still checks every body occurrence in a runtime iteration. -/
 def expandedBody : List Stmt := [.unroll 2 "j" (.lit 0) (.lit 2) [
   .if_ 3 true (.var "j") (.lit 0) body body false]]

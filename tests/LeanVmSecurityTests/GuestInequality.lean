@@ -35,6 +35,14 @@ def accepted (facts : List Equation) (statement : Stmt) : Bool :=
 #guard !(checkFrameStep ⟨[], []⟩ map premises (.assertNe 7 (.var "x") (.lit 1))
   (.inequality (.constant 1))).isSome
 
+/-- A checked inverse certifies the original nonzero assertion through the compiler's zero-XOR alias. -/
+def zeroAliasFacts : List Equation := [
+  ⟨.local (gpow 4), .add (.local (gpow 2)) (.constant 0)⟩,
+  ⟨.mul (.local (gpow 4)) (.local (gpow 3)), .constant 1⟩]
+
+#guard accepted zeroAliasFacts (.assertNe 7 (.var "x") (.lit 0))
+#guard !(accepted (zeroAliasFacts.take 1) (.assertNe 7 (.var "x") (.lit 0)))
+
 /-- A numerator may be zero when an independently constrained inverse establishes a nonzero denominator. -/
 def divisionFacts : List Equation := [
   ⟨.mul (.local (gpow 5)) (.local (gpow 3)), .local (gpow 2)⟩,
@@ -64,5 +72,15 @@ def builtinAccepted : Bool := Id.run do
   return (checkStaticBody ⟨[], []⟩ facts env builtinBody certificate).isSome
 
 #guard builtinAccepted
+
+/-- The product destination is pinned after its inverse constraint at the same immutable cell. -/
+def pinnedInverse : List Equation := [
+  ⟨.local (gpow 4), .add (.local (gpow 2)) (.constant 0)⟩,
+  ⟨.mul (.local (gpow 4)) (.local (gpow 3)), .local (gpow 7)⟩,
+  ⟨.local (gpow 7), .constant 1⟩]
+
+#guard accepted pinnedInverse (.assertNe 7 (.var "x") (.lit 0))
+#guard !(accepted (pinnedInverse.take 2) (.assertNe 7 (.var "x") (.lit 0)))
+#guard !(accepted (pinnedInverse.set 2 ⟨.local (gpow 7), .constant 0⟩) (.assertNe 7 (.var "x") (.lit 0)))
 
 end LeanVmSecurityTests.GuestInequality

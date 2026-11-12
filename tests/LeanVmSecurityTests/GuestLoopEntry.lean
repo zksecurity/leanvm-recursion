@@ -23,7 +23,7 @@ open LeanVmSecurity.Recursion.Translation.Dsl
 /-- A local helper contract retains one demanded captured cell in its first-frame invariant. -/
 def contract : LoopContract.Contract :=
   ⟨GuestLoopValidation.helper, [], "i", GuestLoopValidation.body, .local (gpow 3),
-    [⟨.local (gpow 5), .constant 7⟩], []⟩
+    [⟨.local (gpow 5), .constant 7⟩], [], [], .all, []⟩
 
 /-- The actual conditional helper jump demands all three advised operands. -/
 def raw : Array LeanVmSecurity.Recursion.Translation.Pinned.RawInstruction := #[.jump 2 3 4]
@@ -47,6 +47,12 @@ def accepted (raw : Array LeanVmSecurity.Recursion.Translation.Pinned.RawInstruc
   (LoopEntrySynthesis.candidate ⟨[], []⟩ raw #[contract] 0 [] premises [] source).isSome
 
 #guard accepted raw statement facts
+#guard accepted raw statement (facts.set 0 ⟨.local (gpow 2), .constant 1⟩)
+#guard !accepted raw statement (facts.set 0 ⟨.local (gpow 2), .constant 0⟩)
+#guard !(LoopComparison.check [] (.constant 1) (.constant 1) (.constant 1)
+  (.nonzero (.constant 1) (.constant 0)))
+#guard !(LoopComparison.check [] (.constant 0) (.constant 1) (.constant (ofK g))
+  (.nonzero (.constant 0) (.constant (1 + ofK g))))
 #guard !accepted (raw.set! 0 (.jump 2 3 5)) statement facts
 #guard !accepted raw (.for_ 2 "i" 1 (.const 2) GuestLoopValidation.body) facts
 #guard !accepted raw (.for_ 2 "j" 0 (.const 2) GuestLoopValidation.body) facts
@@ -64,12 +70,30 @@ def composed : Bool := Id.run do
 
 /-- The accepted finite helper registers only after checking its complete source body and every capture copy. -/
 def completeHelper : LoopContract.Contract :=
-  ⟨GuestLoopValidation.helper, [], "i", GuestLoopValidation.body, .local (gpow 3), [], []⟩
+  ⟨GuestLoopValidation.helper, [], "i", GuestLoopValidation.body, .local (gpow 3), [], [], [], .all, []⟩
 
 #guard GuestSourceTrace.loopCandidate.any fun certificate =>
   (ContractRegistry.checkEntry ⟨[], []⟩ GuestLoopValidation.raw ⟨#[], #[]⟩ (.loop completeHelper certificate)).isSome
 #guard GuestSourceTrace.loopCandidate.any fun certificate =>
   !(ContractRegistry.checkEntry ⟨[], []⟩ GuestLoopValidation.raw ⟨#[], #[]⟩
     (.loop completeHelper { certificate with tail := { certificate.tail with captures := [] } })).isSome
+
+/-- A complete helper may export only its checked enclosing-frame equations at the final cutpoint. -/
+def exportingHelper : LoopContract.Contract :=
+  { completeHelper with postconditions := [⟨.constant 1, .constant 1⟩] }
+
+#guard GuestSourceTrace.loopCandidate.any fun certificate =>
+  !(ContractRegistry.checkEntry ⟨[], []⟩ GuestLoopValidation.raw ⟨#[], #[]⟩ (.loop exportingHelper certificate)).isSome
+#guard GuestSourceTrace.loopCandidate.any fun certificate =>
+  (ContractRegistry.checkEntry ⟨[], []⟩ GuestLoopValidation.raw ⟨#[], #[]⟩
+    (.loop exportingHelper { certificate with postconditions := [.equality (.constant 1)] })).isSome
+#guard GuestSourceTrace.loopCandidate.any fun certificate =>
+  !(ContractRegistry.checkEntry ⟨[], []⟩ GuestLoopValidation.raw ⟨#[], #[]⟩
+    (.loop exportingHelper { certificate with postconditions := [.equality (.constant 0)] })).isSome
+#guard (LoopEntrySynthesis.candidate ⟨[], []⟩ raw
+  #[{ contract with postconditions := [⟨.local (gpow 5), .constant 7⟩] }] 0 [] facts [] statement).isSome
+#guard !(LoopEntrySynthesis.candidate ⟨[], []⟩ raw
+  #[{ contract with postconditions := [⟨.local (gpow 5), .constant 7⟩] }] 0 [] facts []
+  (.for_ 2 "i" 0 (.const 0) GuestLoopValidation.body)).isSome
 
 end LeanVmSecurityTests.GuestLoopEntry

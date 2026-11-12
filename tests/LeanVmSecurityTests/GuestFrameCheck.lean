@@ -47,11 +47,11 @@ def clauses : List FrameClause := [
 #guard (checkFrameBlock ast premises [] body (clauses.take 4)).isNone
 
 #guard (checkFrameStep ast [("buffer", ⟨none, .stack 2 4⟩)] []
-  (.hintWitness 6 (.var "buffer") "stream") (.advice .pure)).isSome
+  (.hintWitness 6 (.var "buffer") "stream") (.advice (.computed .pure))).isSome
 #guard (checkFrameStep ast [("pointer", ⟨none, .scalar 10⟩)] premises
-  (.hintWitness 6 (.var "pointer") "stream") (.advice (.scalar (.left (.premise 0))))).isSome
+  (.hintWitness 6 (.var "pointer") "stream") (.advice (.computed (.scalar (.left (.premise 0)))))).isSome
 #guard (checkFrameStep ast [("pointer", ⟨none, .scalar 11⟩)] premises
-  (.hintWitness 6 (.var "pointer") "stream") (.advice (.scalar (.left (.premise 0))))).isNone
+  (.hintWitness 6 (.var "pointer") "stream") (.advice (.computed (.scalar (.left (.premise 0)))))).isNone
 
 /-- Every accepted sample executes in any image satisfying its actual instruction constraint. -/
 theorem checked_body (read : K → Option E) (fp : K)
@@ -105,8 +105,33 @@ example : (heapAllocation [] "heap" (.scalar 20)).environment (fun _ => none) 1 
     [("heap", ⟨.scalar 0, none⟩)] := rfl
 
 #guard (checkFrameStep ast [] [] (.let_ 1 "heap" (.heapBufDyn (.lit 8)))
-  (.heapDynamic 20 (.scalar (.constant (literal 8))))).isSome
+  (.heapDynamic 20 (.computed (.constant (literal 8))))).isSome
 #guard (checkFrameStep ast [("size", ⟨none, .scalar 2⟩)] []
-  (.let_ 1 "heap" (.heapBufDyn (.var "size"))) (.heapDynamic 20 (.scalar (.constant 8)))).isNone
+  (.let_ 1 "heap" (.heapBufDyn (.var "size"))) (.heapDynamic 20 (.computed (.constant 8)))).isNone
+
+/-- An unread allocation pointer can be scaled at its exact lexical location. -/
+def lexicalPointer : FrameMap := [("allocation", ⟨none, .scalar 10⟩)]
+
+/-- The destination preserves the compiler's original base and generator offset. -/
+def lexicalTarget : Compiler.FrameBinding := ⟨none, .address (some 10) 4 none⟩
+
+/-- Scaling does not introduce an addressability premise for an unused pointer. -/
+def lexicalStatement : Stmt := .let_ 1 "slice" (.mul (.var "allocation") (.gpow 4))
+
+#guard (checkFrameStep ⟨[], []⟩ lexicalPointer [] lexicalStatement (.lexicalScale lexicalTarget)).isSome
+#guard (checkFrameStep ⟨[], []⟩ lexicalPointer [] lexicalStatement
+  (.lexicalScale ⟨none, .address (some 11) 4 none⟩)).isNone
+#guard (checkFrameStep ⟨[], []⟩ lexicalPointer [] lexicalStatement
+  (.lexicalScale ⟨none, .address (some 10) 5 none⟩)).isNone
+#guard (checkFrameStep ⟨[], []⟩ lexicalPointer [] lexicalStatement
+  (.lexicalScale { lexicalTarget with integer := some 4 })).isNone
+#guard (checkFrameStep ⟨[], []⟩ [] [] lexicalStatement (.lexicalScale lexicalTarget)).isNone
+
+#guard (checkFrameStep ast [("size", ⟨none, .scalar 2⟩)] []
+  (.let_ 1 "heap" (.heapBufDyn (.var "size"))) (.heapDynamic 20 .lexical)).isSome
+#guard (checkFrameStep ast [("size", ⟨none, .stack 2 1⟩)] []
+  (.let_ 1 "heap" (.heapBufDyn (.var "size"))) (.heapDynamic 20 .lexical)).isNone
+#guard (checkFrameStep ast [] []
+  (.let_ 1 "heap" (.heapBufDyn (.var "missing"))) (.heapDynamic 20 .lexical)).isNone
 
 end LeanVmSecurityTests.GuestFrameCheck

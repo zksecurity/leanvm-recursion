@@ -373,6 +373,11 @@ def write_coverage(ranges, ops):
     source_loop_indices = set(map(int, re.findall(r'\d+', selected_source_loops)))
     indices.update(source_loop_indices)
     loop_indices.update(source_loop_indices)
+    registry_source = (ROOT / 'LeanVmSecurity/Recursion/Guest/Translation/Dsl/RegistryPinned.lean').read_text()
+    selected_registry = re.search(r'def checkedIndices : List Nat := \[(.*?)\]', registry_source, re.S)[1]
+    registry_indices = set(map(int, re.findall(r'\d+', selected_registry)))
+    indices = registry_indices
+    loop_indices.update(i for i in registry_indices if ranges[i + 1]['name'].startswith('__loop'))
     checked_names = {ranges[i + 1]['name'] for i in indices}
     coverage = []
     for row in ranges:

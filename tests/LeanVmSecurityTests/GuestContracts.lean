@@ -19,7 +19,7 @@ open Dsl GuestCalls
 
 /-- The complete callee source is the exact literal specialization of its original template. -/
 def contract : ContractCalls.Contract := ⟨{ compiled with source := { compiled.source with body := [.return_ 1 [.lit 7]] } },
-  [("N", ⟨some 7, .constant (7, 0, 0)⟩), ("x", ⟨none, .scalar 2⟩)]⟩
+  [("N", ⟨some 7, .constant (7, 0, 0)⟩), ("x", ⟨none, .scalar 2⟩)], [], []⟩
 
 /-- The call references a complete contract while retaining all original argument and register-save checks. -/
 def call : ContractCalls.Certificate := {
