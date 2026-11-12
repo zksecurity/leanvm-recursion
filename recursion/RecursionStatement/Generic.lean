@@ -8,6 +8,7 @@
 module
 
 public import RecursionStatement.Tree
+public import LeanVM.Guest.Batch.Rom
 
 /-!
 # The tree's events, generic in the answers
@@ -24,12 +25,17 @@ Here each is one definition generic in the answers; `Recursion/Generic.lean` pro
   challenges) reaches its challenges, and `λ`'s powers are bad for the gaps (`LambdaBad`) or a round
   of the sumcheck is bad (`BadRoundWith`), as in leanVM's `BatchBad`.
 * `HasCollisionWith hash pairs`: two different inputs of a pair with one answer.
+* `BoundedBatchFalse hash perm M bytecode π`: leanVM's bounded batching program, from its seeding,
+  accepts `π` with the answers while its stream begins with fewer than `M` children of the
+  bytecode's shapes one of whose claims is false: the event of leanVM's `batch_rom` and
+  `BatchingSound`.
 -/
 
 namespace Recursion
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node LeanVM.Guest.Batch
+open LeanVM.Protocol.Compile.Rom
 
 @[expose] public section
 
@@ -102,6 +108,16 @@ end Batching
 /-- **A collision with the answers** among `pairs`: a pair of different inputs with one answer. -/
 def HasCollisionWith (hash : Bytes → Option Digest) (pairs : List (Bytes × Bytes)) : Prop :=
   ∃ p ∈ pairs, p.1 ≠ p.2 ∧ ∃ d, hash p.1 = some d ∧ hash p.2 = some d
+
+/-! ## The bounded batching's event with the answers -/
+
+/-- **The bounded batching accepts a false child claim, with the answers**: leanVM's bounded
+batching program accepts the proof from its seeding, and the proof's stream begins with fewer than
+`M` children of the bytecode's shapes one of whose claims is false. -/
+def BoundedBatchFalse (hash : Bytes → Option Digest) (perm : KeccakState → Option KeccakState)
+    (M : ℕ) (bytecode : List K) (π : Proof) : Prop :=
+  Rom.verify hash perm batchSeedOf (boundedBatchingProgram M bytecode) π = some true ∧
+    SomeChildClaimFalse bytecode M π
 
 /-! ## The tree's events with the answers -/
 
