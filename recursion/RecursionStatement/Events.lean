@@ -1,0 +1,187 @@
+/-
+  RecursionStatement.Events
+
+  The events of the single-proof core at a concrete hash: one definition each, generic in the
+  hash's and the permutation's answers.
+-/
+
+module
+
+public import LeanVM.Protocol.Compile.Rom.Final
+public import LeanVM.Protocol.EndToEnd.Sound.Assemble
+public import LeanVM.Protocol.Verifier.Cost
+public import LeanVM.Protocol.Extraction.Extractor
+
+/-!
+# The events of the single-proof core
+
+With a real hash there is no query log. The adversary outputs, next to its program, public input
+and proof, the list `L` of the hash inputs it computed. Extraction reads only that list:
+leanVM's extractor `Extraction.extract` on the hash's answers at the listed inputs. Every event
+below takes the hash's answers `hash : Bytes → Option Digest` and the permutation's answers
+`perm : KeccakState → Option KeccakState` as parameters: at the deployed Keccak they are
+`keccakAnswers` and `keccakPermAnswers`, in the random-oracle model the oracle's.
+
+The run the events read is the verifier's run with the hash answering only what the list
+explains (`listedTable`): the listed inputs and the verifier's own IV input (`ivInput`), which the
+verifier hashes before it reads the proof. Its extracted history (`listedHistory`, leanVM's
+`extractedHistory`) holds the words the listed inputs commit to and the challenges the
+permutation produced; leanVM's doom certificate `leanVmCert` reads it.
+
+* `Unlisted`: the run accepts under the full answers but not under the listed ones, so it hashes
+  an input outside the list: an accepted opening climbs through an unlisted input.
+* `Collision`: two distinct listed inputs (the IV input among them) have one digest.
+* `IncompleteEscape`: a group of challenges leaves doom at a boundary one of whose committed
+  words the list leaves incomplete (`Complete`: every position of the word is read by an opening
+  that climbs through listed inputs).
+* `CompleteEscape`: a group of challenges leaves doom at a boundary whose committed words are
+  complete.
+
+A word under a root is complete exactly when the list holds its whole tree; without a collision
+it is then the word the root commits to, whatever else the list holds. A word with an unlisted
+column is not fixed by its root: the list can be chosen after the challenges, and so can every
+doom predicate that reads the word. An honest prover that lists only the columns it opens makes
+such a doom predicate hold before its query group and fail after it. So only complete words
+enter `CompleteEscape`, the event a correlation-intractability assumption can bound, and an
+escape over an incomplete word is the awareness event `IncompleteEscape`.
+-/
+
+namespace Recursion
+
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+open LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Rom
+open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
+
+@[expose] public section
+
+/-! ## Groups -/
+
+/-- **The group from `h` ends at `h_e`**: `h_e` extends `h` by samples and openings only, and
+there the program makes a prover move or accepts. -/
+def GroupEnd (P : VerifierProgram Bool) (h h_e : List Ev) : Prop :=
+  h <+: h_e ∧ NoBnd h h_e ∧ ∃ p, P.after h_e = some p ∧ Move p
+
+/-! ## Answers -/
+
+/-- The answers of `H` at the listed inputs. -/
+def listedAnswers (H : Bytes → Option Digest) (keys : List Bytes) : Bytes → Option Digest :=
+  fun x ↦ if x ∈ keys then H x else none
+
+/-- Keccak-256's answers: every input answered. -/
+def keccakAnswers : Bytes → Option Digest := fun x ↦ some (keccak256 x)
+
+/-- Keccak-f[1600]'s answers: every state answered. -/
+def keccakPermAnswers : KeccakState → Option KeccakState := fun s ↦ some (keccakF1600 s)
+
+/-- The inputs a climb from `node` at position `q` hashes through the answers `H`, until one is
+unanswered. -/
+def climbInputs (H : Bytes → Option Digest) : Digest → ℕ → List Digest → List Bytes
+  | _, _, [] => []
+  | node, q, s :: ss => nodeInput node s q ::
+      match H (nodeInput node s q) with
+      | some p => climbInputs H p (q / 2) ss
+      | none => []
+
+/-- The inputs an opening at position `q` hashes through the answers `H`: its leaf, then its
+climb. -/
+def openingInputs (H : Bytes → Option Digest) (q : ℕ) (o : Opening) : List Bytes :=
+  o.leaf.flatMap K.toBytes ::
+    match H (o.leaf.flatMap K.toBytes) with
+    | some ld => climbInputs H ld q o.path
+    | none => []
+
+/-- **The root's accepted openings are listed**: every opening that the answers `H` accept
+against the root, at any position, hashes only listed inputs. -/
+def RootListed (H : Bytes → Option Digest) (keys : List Bytes) (root : Digest) (ht w : ℕ) :
+    Prop :=
+  ∀ q o, openOneWithHash (m := Option) H root ht w q o = some true →
+    ∀ x ∈ openingInputs H q o, x ∈ keys
+
+/-- **The word under a root is complete** under the answers `H`: every position is read by an
+accepted opening. -/
+def Complete (H : Bytes → Option Digest) (r : Digest × ℕ × ℕ) : Prop :=
+  ∀ p < 2 ^ r.2.1, ∃ o, openOneWithHash (m := Option) H r.1 r.2.1 r.2.2 p o = some true
+
+/-! ## The listed run -/
+
+variable (prog : LeanIsaProgram) (input : PublicInput)
+
+/-- The verifier's program on the statement. -/
+abbrev programOf : VerifierProgram Bool :=
+  leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)
+
+/-- The verifier's seeding on the statement. -/
+abbrev seedOf : Seed := leanVmSeed (bytecodeWords prog) (publicInputDigest input)
+
+/-- The input the verifier hashes into its IV: the version tag, then the bytecode's words. -/
+def ivInput : Bytes := versionTag ++ (bytecodeWords prog).flatMap K.toBytes
+
+/-- **The answers the list explains**: the hash's answers at the IV input and the listed
+inputs. -/
+def listedTable (hash : Bytes → Option Digest) (L : List Bytes) : Bytes → Option Digest :=
+  listedAnswers hash (ivInput prog :: L)
+
+/-- **The listed history**: the extracted history of the verifier's run with the hash answering
+what the list explains. -/
+noncomputable def listedHistory (hash : Bytes → Option Digest)
+    (perm : KeccakState → Option KeccakState) (L : List Bytes) (π : Proof) : List Ev :=
+  extractedHistory (listedTable prog hash L) perm (seedOf prog input) (programOf prog input) π
+
+/-- **The listed roots**: the roots, with their shapes, that the verifier's run reads with the
+hash answering what the list explains, in the order of their commitments; `[]` if the run does
+not end. -/
+def listedRoots (hash : Bytes → Option Digest) (perm : KeccakState → Option KeccakState)
+    (L : List Bytes) (π : Proof) : List (Digest × ℕ × ℕ) :=
+  match (seedOf prog input).run (listedTable prog hash L) perm with
+  | some seed =>
+    match runWithHash (m := Option) (listedTable prog hash L) perm (programOf prog input)
+        ⟨⟨seed, []⟩, π.stream, π.openings, []⟩ with
+    | some (some (_, s)) => s.roots
+    | _ => []
+  | none => []
+
+/-- **The committed words at `h` are complete**: the roots of the commitments of `h`, the first
+of the listed roots, are complete under the answers the list explains. -/
+def CompleteAt (hash : Bytes → Option Digest) (perm : KeccakState → Option KeccakState)
+    (L : List Bytes) (π : Proof) (h : List Ev) : Prop :=
+  ∀ r ∈ (listedRoots prog input hash perm L π).take (commits h).length,
+    Complete (listedTable prog hash L) r
+
+/-- **A group leaves doom** on the listed history, from the boundary `h` to its end `h_e`. -/
+def LeavesDoom (hash : Bytes → Option Digest) (perm : KeccakState → Option KeccakState)
+    (L : List Bytes) (π : Proof) (h h_e : List Ev) : Prop :=
+  h_e <+: listedHistory prog input hash perm L π ∧ Boundary h ∧
+    GroupEnd (programOf prog input) h h_e ∧
+    (LeanVM.Protocol.EndToEnd.Sound.leanVmCert prog input).D h ∧
+    ¬ (LeanVM.Protocol.EndToEnd.Sound.leanVmCert prog input).D h_e
+
+/-! ## The events -/
+
+/-- **An unlisted input**: the verifier accepts with the hash's answers, and not with the answers
+the list explains: the accepted run hashes an input outside the list and the IV input. -/
+def Unlisted (hash : Bytes → Option Digest) (perm : KeccakState → Option KeccakState)
+    (L : List Bytes) (π : Proof) : Prop :=
+  Rom.verify hash perm (seedOf prog input) (programOf prog input) π = some true ∧
+    Rom.verify (listedTable prog hash L) perm (seedOf prog input) (programOf prog input) π ≠
+      some true
+
+/-- **A collision among the listed inputs**: two distinct ones, the IV input among them, with
+one digest. -/
+def Collision (hash : Bytes → Option Digest) (L : List Bytes) : Prop :=
+  ∃ x ∈ ivInput prog :: L, ∃ y ∈ ivInput prog :: L, x ≠ y ∧ ∃ d, hash x = some d ∧ hash y = some d
+
+/-- **An escape over an incomplete word**: a group of the listed history leaves doom at a
+boundary one of whose committed words the list leaves incomplete. -/
+def IncompleteEscape (hash : Bytes → Option Digest) (perm : KeccakState → Option KeccakState)
+    (L : List Bytes) (π : Proof) : Prop :=
+  ∃ h h_e, LeavesDoom prog input hash perm L π h h_e ∧ ¬ CompleteAt prog input hash perm L π h
+
+/-- **An escape over complete words**: a group of the listed history, its challenges the ones
+the permutation produced, leaves doom at a boundary whose committed words are complete. -/
+def CompleteEscape (hash : Bytes → Option Digest) (perm : KeccakState → Option KeccakState)
+    (L : List Bytes) (π : Proof) : Prop :=
+  ∃ h h_e, LeavesDoom prog input hash perm L π h h_e ∧ CompleteAt prog input hash perm L π h
+
+end
+end Recursion
