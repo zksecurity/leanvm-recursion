@@ -1,0 +1,328 @@
+/-
+  Recursion.Tree
+
+  Soundness across recursion levels at the deployed Keccak: the tree theorem, the application
+  statement and the bound by advantages.
+-/
+
+module
+
+public import RecursionStatement.Tree
+public import Recursion.Core
+public import LeanVM.Guest.Binding
+
+/-!
+# Soundness across recursion levels, proved
+
+Truth propagates from the root down. At a node whose proof the deployed verifier accepts and
+whose deferred claim holds (`node_sound`):
+
+1. the single-proof core (`singleProofCore_holds`) gives the node's execution from the list, or
+   one of its four events;
+2. `GuestKnowledgeSoundness` decodes the execution into a seed, a statement of the node's digest
+   and a witness holding it, and leanVM's parse reads the decoder's output back
+   (`Cost.decodeDecoded_enc`);
+3. leanVM's `Guest.Binding.decoded_binds` makes the decoded seed the deployed one and the decoded
+   statement the node's, or gives a Keccak-256 collision among the candidates.
+
+Then leanVM's `Guest.Batch.children_sound`, from `batch_sound` and `verify_of_verifyDeferred`, makes
+every child's proof one the deployed verifier accepts and its deferred claim true, or a batching
+challenge of the node bad (`tree_sound`, by induction on the depth). The application follows from
+a good tree by the same induction (`xmss_held`, `sphincs_held`, `da_held`), and the bound is a union
+bound over the five events (`treeBound_holds`).
+-/
+
+namespace Recursion
+
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
+open scoped ENNReal
+
+@[expose] public section
+
+/-! ## The deployed verifier on a node -/
+
+/-- The public input of a digest has that digest. -/
+theorem publicInputDigest_ofDigest (d : Digest) :
+    publicInputDigest (PublicInput.ofDigest d) = d := by
+  apply Vector.ext
+  intro i hi
+  interval_cases i <;> rfl
+
+/-- leanVM's verifier with Keccak-f[1600] is the deployed verifier. -/
+theorem leanVmVerifier_eq_verify (prog : LeanIsaProgram) (input : PublicInput) (π : Proof) :
+    Id.run (leanVmVerifier keccakF1600 prog input π) =
+      Verifier.verify (bytecodeWords prog) (publicInputDigest input) π := by
+  rw [verifier_eq_withHash, keccak256With_keccakF1600]
+  rfl
+
+/-- The deployed verifier's acceptance on a node's digest is acceptance on its public input. -/
+theorem accepts_of_verify {s : NodeStatement} {π : Proof}
+    (h : Verifier.verify guestBytecode (statementDigest guestSeed s) π = true) :
+    Id.run (leanVmVerifier keccakF1600 Guest.guestProgram (nodeInput s) π) = true := by
+  rw [leanVmVerifier_eq_verify, nodeInput, publicInputDigest_ofDigest]
+  exact h
+
+/-! ## A node -/
+
+variable {D : Cost.MachineProgram}
+
+/-- **A node is explained, or an event holds at it**: at a node whose proof the deployed verifier
+accepts and whose deferred claim holds. -/
+theorem node_sound (hG : GuestKnowledgeSoundness D) {L : List Bytes} {s : NodeStatement}
+    {π : Proof} (level : ℕ)
+    (hacc : Verifier.verify guestBytecode (statementDigest guestSeed s) π = true)
+    (hs : s.deferredClaim.HoldsWithShape guestBytecode) :
+    Explained ⟨level, s, π, nodeDecoding D L s π⟩ ∨
+      NodeEvent L ⟨level, s, π, nodeDecoding D L s π⟩ := by
+  rcases hx : nodeExecution L s π with _ | t
+  · have hcore := singleProofCore_holds Guest.guestProgram (nodeInput s) π L (accepts_of_verify hacc)
+      (by
+        rintro ⟨t, ht, -⟩
+        have ht' : nodeExecution L s π = some t := ht
+        rw [hx] at ht'
+        cases ht')
+    rcases hcore with h | h | h | h
+    · exact Or.inr (Or.inl (Or.inl h))
+    · exact Or.inr (Or.inr (Or.inl h))
+    · exact Or.inr (Or.inl (Or.inr h))
+    · exact Or.inr (Or.inr (Or.inr (Or.inl h)))
+  · have hv : ValidExecution Guest.guestProgram (nodeInput s) t :=
+      Extraction.ExtractProofs.extract_valid hx
+    obtain ⟨dec, hout, hexp⟩ := hG _ t hv
+    have hdec : nodeDecoding D L s π = some dec := by
+      simp only [nodeDecoding, hx, Option.bind_some, hout, Cost.decodeDecoded_enc]
+    rcases Guest.Binding.decoded_binds (input := nodeInput s) (iv := guestSeed) hs.1
+        hexp.2.hasBytecodeShape (publicInputDigest_ofDigest _) hexp.1 with ⟨h1, h2⟩ | hc
+    · refine Or.inl ⟨dec, hdec, h1, h2, ?_⟩
+      have hrel := hexp.2
+      rw [h1, h2] at hrel
+      exact hrel
+    · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨dec, hdec, hc⟩))))
+
+/-! ## The tree -/
+
+/-- The nodes under a child of a decoded node are nodes of the tree. -/
+theorem mem_treeNodes_child {L : List Bytes} {level depth : ℕ} {s : NodeStatement} {π : Proof}
+    {dec : SeedStatementAndWitness} (hdec : nodeDecoding D L s π = some dec) {c : Child}
+    (hc : c ∈ dec.witness.children) {n : TreeNode}
+    (hn : n ∈ treeNodes D L (level + 1) depth c.statement c.proof) :
+    n ∈ treeNodes D L level (depth + 1) s π := by
+  simp only [treeNodes, hdec, List.mem_cons, List.mem_flatMap]
+  exact Or.inr ⟨c, hc, hn⟩
+
+/-- The root is a node of the tree. -/
+theorem root_mem_treeNodes (L : List Bytes) (level depth : ℕ) (s : NodeStatement) (π : Proof) :
+    (⟨level, s, π, nodeDecoding D L s π⟩ : TreeNode) ∈ treeNodes D L level depth s π := by
+  cases depth <;> simp [treeNodes]
+
+/-- **The tree from an accepted node**: good, or an event at one of its nodes. -/
+theorem tree_sound (hG : GuestKnowledgeSoundness D) (L : List Bytes) :
+    ∀ (depth level : ℕ) (s : NodeStatement) (π : Proof),
+      Verifier.verify guestBytecode (statementDigest guestSeed s) π = true →
+      s.deferredClaim.HoldsWithShape guestBytecode →
+      TreeGood (treeNodes D L level depth s π) ∨
+        ∃ n ∈ treeNodes D L level depth s π, NodeEvent L n
+  | 0, level, s, π, hacc, hs => by
+    rcases node_sound hG (L := L) level hacc hs with h | h
+    · refine Or.inl fun n hn ↦ ?_
+      simp only [treeNodes, List.mem_singleton] at hn
+      subst hn
+      exact h
+    · exact Or.inr ⟨_, root_mem_treeNodes L level 0 s π, h⟩
+  | depth + 1, level, s, π, hacc, hs => by
+    rcases node_sound hG (L := L) level hacc hs with ⟨dec, hdec, hseed, hst, hrel⟩ | h
+    · have hdec : nodeDecoding D L s π = some dec := hdec
+      rcases Guest.Batch.children_sound (bytecode := guestBytecode) hrel hs with hch | hbad
+      · by_cases hev : ∃ c ∈ dec.witness.children,
+            ∃ n ∈ treeNodes D L (level + 1) depth c.statement c.proof, NodeEvent L n
+        · obtain ⟨c, hc, n, hn, he⟩ := hev
+          exact Or.inr ⟨n, mem_treeNodes_child hdec hc hn, he⟩
+        · refine Or.inl fun n hn ↦ ?_
+          simp only [treeNodes, hdec, List.mem_cons, List.mem_flatMap] at hn
+          rcases hn with rfl | ⟨c, hc, hn⟩
+          · exact ⟨dec, rfl, hseed, hst, hrel⟩
+          · rcases tree_sound hG L depth (level + 1) c.statement c.proof (hch c hc).1
+                (hch c hc).2 with hg | ⟨m, hm, he⟩
+            · exact hg n hn
+            · exact absurd ⟨c, hc, m, hm, he⟩ hev
+      · exact Or.inr ⟨_, root_mem_treeNodes L level (depth + 1) s π,
+          Or.inr (Or.inr (Or.inr (Or.inl ⟨dec, hdec, hbad⟩)))⟩
+    · exact Or.inr ⟨_, root_mem_treeNodes L level (depth + 1) s π, h⟩
+
+/-- The outer verifier's acceptance is the deployed verifier's on the root's digest. -/
+theorem verify_of_rootAccepted {s : NodeStatement} {π : Proof} (h : RootAccepted s π) :
+    Verifier.verify guestBytecode (statementDigest guestSeed s) π = true := by
+  have h1 := h.1
+  rw [leanVmVerifier_eq_verify, nodeInput, publicInputDigest_ofDigest] at h1
+  exact h1
+
+/-- **Soundness across recursion levels.** -/
+theorem treeSoundness_holds : TreeSoundness := fun _ hG L d s π h ↦
+  tree_sound hG L d 0 s π (verify_of_rootAccepted h) h.2
+
+/-! ## The application -/
+
+/-- A good tree's subtree under a child is good. -/
+theorem treeGood_child {L : List Bytes} {level depth : ℕ} {s : NodeStatement} {π : Proof}
+    {dec : SeedStatementAndWitness} (hdec : nodeDecoding D L s π = some dec) {c : Child}
+    (hc : c ∈ dec.witness.children) (hg : TreeGood (treeNodes D L level (depth + 1) s π)) :
+    TreeGood (treeNodes D L (level + 1) depth c.statement c.proof) :=
+  fun _ hn ↦ hg _ (mem_treeNodes_child hdec hc hn)
+
+/-- **A good tree holds the root's leanXMSS claims**: by a raw signature or at the frontier. -/
+theorem xmss_held (L : List Bytes) :
+    ∀ (depth level : ℕ) (s : NodeStatement) (π : Proof),
+      TreeGood (treeNodes D L level depth s π) → ∀ claim ∈ s.claims.xmss,
+        XmssBacked (treeNodes D L level depth s π) claim ∨
+          ∃ n ∈ treeNodes D L level depth s π, n.level = level + depth ∧
+            claim ∈ n.statement.claims.xmss
+  | 0, level, s, π, _, _, hc => Or.inr ⟨_, root_mem_treeNodes L level 0 s π, rfl, hc⟩
+  | depth + 1, level, s, π, hg, claim, hc => by
+    obtain ⟨dec, hdec, -, -, hrel⟩ := hg _ (root_mem_treeNodes L level (depth + 1) s π)
+    obtain ⟨hx, -, hxc, -⟩ := hrel.1
+    rcases hxc claim hc with hraw | ⟨c, hcm, hcl⟩
+    · obtain ⟨raw, hmem, rfl⟩ := List.mem_map.mp hraw
+      exact Or.inl ⟨_, root_mem_treeNodes L level (depth + 1) s π, dec, hdec, raw.2, hmem,
+        hx raw hmem⟩
+    · rcases xmss_held L depth (level + 1) c.statement c.proof (treeGood_child hdec hcm hg) claim
+          hcl with ⟨n, hn, h⟩ | ⟨n, hn, hl, h⟩
+      · exact Or.inl ⟨n, mem_treeNodes_child hdec hcm hn, h⟩
+      · exact Or.inr ⟨n, mem_treeNodes_child hdec hcm hn, by rw [hl]; omega, h⟩
+
+/-- **A good tree holds the root's leanSPHINCS claims**: by a raw signature or at the frontier. -/
+theorem sphincs_held (L : List Bytes) :
+    ∀ (depth level : ℕ) (s : NodeStatement) (π : Proof),
+      TreeGood (treeNodes D L level depth s π) → ∀ claim ∈ s.claims.sphincs,
+        SphincsBacked (treeNodes D L level depth s π) claim ∨
+          ∃ n ∈ treeNodes D L level depth s π, n.level = level + depth ∧
+            claim ∈ n.statement.claims.sphincs
+  | 0, level, s, π, _, _, hc => Or.inr ⟨_, root_mem_treeNodes L level 0 s π, rfl, hc⟩
+  | depth + 1, level, s, π, hg, claim, hc => by
+    obtain ⟨dec, hdec, -, -, hrel⟩ := hg _ (root_mem_treeNodes L level (depth + 1) s π)
+    obtain ⟨-, hx, -, hxc⟩ := hrel.1
+    rcases hxc claim hc with hraw | ⟨c, hcm, hcl⟩
+    · obtain ⟨raw, hmem, rfl⟩ := List.mem_map.mp hraw
+      exact Or.inl ⟨_, root_mem_treeNodes L level (depth + 1) s π, dec, hdec, raw.2, hmem,
+        hx raw hmem⟩
+    · rcases sphincs_held L depth (level + 1) c.statement c.proof (treeGood_child hdec hcm hg)
+          claim hcl with ⟨n, hn, h⟩ | ⟨n, hn, hl, h⟩
+      · exact Or.inl ⟨n, mem_treeNodes_child hdec hcm hn, h⟩
+      · exact Or.inr ⟨n, mem_treeNodes_child hdec hcm hn, by rw [hl]; omega, h⟩
+
+/-- **A good tree holds the root's DA digest**: zero, a node's matrix's DA claim, or a frontier
+node's digest. -/
+theorem da_held (L : List Bytes) :
+    ∀ (depth level : ℕ) (s : NodeStatement) (π : Proof),
+      TreeGood (treeNodes D L level depth s π) →
+        s.claims.daDigest = zeroDigest ∨
+          (∃ n ∈ treeNodes D L level depth s π, ∃ dec, n.decoding = some dec ∧ ∃ c matrix,
+            dec.witness.daMatrix = some (c, matrix) ∧ s.claims.daDigest = daClaimDigest c ∧
+            Da.MatrixWitness.Opens c.daRoot c.membershipChallenge matrix) ∨
+          ∃ n ∈ treeNodes D L level depth s π, n.level = level + depth ∧
+            n.statement.claims.daDigest = s.claims.daDigest
+  | 0, level, s, π, _ => Or.inr (Or.inr ⟨_, root_mem_treeNodes L level 0 s π, rfl, rfl⟩)
+  | depth + 1, level, s, π, hg => by
+    obtain ⟨dec, hdec, -, -, hrel⟩ := hg _ (root_mem_treeNodes L level (depth + 1) s π)
+    have hda := hrel.2.1
+    unfold DaDigestHeld at hda
+    rcases hm : dec.witness.daMatrix with _ | ⟨c, matrix⟩
+    · rw [hm] at hda
+      rcases hda with hz | ⟨child, hcm, hcd⟩
+      · exact Or.inl hz
+      · rcases da_held L depth (level + 1) child.statement child.proof
+            (treeGood_child hdec hcm hg) with hz | ⟨n, hn, d', hd', c', m', hm', he, ho⟩ |
+            ⟨n, hn, hl, he⟩
+        · exact Or.inl (hcd ▸ hz)
+        · exact Or.inr (Or.inl ⟨n, mem_treeNodes_child hdec hcm hn, d', hd', c', m', hm',
+            hcd ▸ he, ho⟩)
+        · exact Or.inr (Or.inr ⟨n, mem_treeNodes_child hdec hcm hn, by rw [hl]; omega,
+            he.trans hcd⟩)
+    · rw [hm] at hda
+      exact Or.inr (Or.inl ⟨_, root_mem_treeNodes L level (depth + 1) s π, dec, hdec, c, matrix,
+        hm, hda.1, hda.2⟩)
+
+/-- **The signature conclusions of a good tree.** -/
+theorem signaturesHeld_of_good {L : List Bytes} {d : ℕ} {s : NodeStatement} {π : Proof}
+    (hg : TreeGood (extractTree D L d s π)) : SignaturesHeld d s (extractTree D L d s π) := by
+  have hx := xmss_held (D := D) L d 0 s π hg
+  have hp := sphincs_held (D := D) L d 0 s π hg
+  simp only [Nat.zero_add] at hx hp
+  refine ⟨hx, hp, fun hf ↦ ⟨fun claim hc ↦ ?_, fun claim hc ↦ ?_⟩⟩
+  · rcases hx claim hc with h | ⟨n, hn, hl, hcl⟩
+    · exact h
+    · obtain ⟨dec, hdec, hraw, -⟩ := hf n hn hl
+      obtain ⟨dec', hdec', -, -, hrel⟩ := hg n hn
+      rw [hdec] at hdec'
+      cases hdec'
+      obtain ⟨raw, hmem, rfl⟩ := List.mem_map.mp (hraw claim hcl)
+      exact ⟨n, hn, dec, hdec, raw.2, hmem, hrel.1.1 raw hmem⟩
+  · rcases hp claim hc with h | ⟨n, hn, hl, hcl⟩
+    · exact h
+    · obtain ⟨dec, hdec, -, hraw⟩ := hf n hn hl
+      obtain ⟨dec', hdec', -, -, hrel⟩ := hg n hn
+      rw [hdec] at hdec'
+      cases hdec'
+      obtain ⟨raw, hmem, rfl⟩ := List.mem_map.mp (hraw claim hcl)
+      exact ⟨n, hn, dec, hdec, raw.2, hmem, hrel.1.2.1 raw hmem⟩
+
+/-- **The DA conclusion of a good tree.** -/
+theorem daHeld_of_good {L : List Bytes} {d : ℕ} {s : NodeStatement} {π : Proof}
+    (hg : TreeGood (extractTree D L d s π)) : DaHeld d s (extractTree D L d s π) := by
+  intro c hc
+  rcases da_held (D := D) L d 0 s π hg with hz | ⟨n, hn, dec, hdec, c', m, hm, he, ho⟩ |
+      ⟨n, hn, hl, he⟩
+  · exact Or.inr (Or.inr (Or.inr (hc ▸ hz)))
+  · by_cases hcc : c' = c
+    · subst hcc
+      exact Or.inl ⟨n, hn, dec, hdec, m, hm, ho⟩
+    · exact Or.inr (Or.inr (Or.inl ⟨c', hcc, he.symm.trans hc⟩))
+  · exact Or.inr (Or.inl ⟨n, hn, by rw [hl, Nat.zero_add], he⟩)
+
+/-- **The application statement.** -/
+theorem applicationSoundness_holds : ApplicationSoundness := by
+  intro D hG L d s π h
+  rcases treeSoundness_holds D hG L d s π h with hg | he
+  · exact Or.inl ⟨signaturesHeld_of_good hg, daHeld_of_good hg⟩
+  · exact Or.inr he
+
+/-! ## The bound -/
+
+/-- **The bound with advantages**: a union bound over the five events, on the same tree. -/
+theorem treeBound_holds : TreeBound := by
+  intro D hG Ω μ A d
+  set m := μ.toOuterMeasure
+  let S : (List Bytes → TreeNode → Prop) → Set Ω :=
+    fun E ↦ {ω | ∃ n ∈ treeOf A D d ω, E (A ω).list n}
+  have hsub : {ω | RootAccepted (A ω).statement (A ω).proof ∧ ¬ TreeGood (treeOf A D d ω)} ⊆
+      S Unaware ∪ S (fun L _ ↦ ListCollision L) ∪ S EscapeAt ∪ S (fun _ n ↦ BatchBadAt n) ∪
+        S (fun _ n ↦ DigestCollisionAt n) := by
+    rintro ω ⟨hacc, hng⟩
+    rcases treeSoundness_holds D hG (A ω).list d (A ω).statement (A ω).proof hacc with hg | ⟨n, hn, he⟩
+    · exact absurd hg hng
+    · rcases he with h | h | h | h | h
+      · exact Or.inl (Or.inl (Or.inl (Or.inl ⟨n, hn, h⟩)))
+      · exact Or.inl (Or.inl (Or.inl (Or.inr ⟨n, hn, h⟩)))
+      · exact Or.inl (Or.inl (Or.inr ⟨n, hn, h⟩))
+      · exact Or.inl (Or.inr ⟨n, hn, h⟩)
+      · exact Or.inr ⟨n, hn, h⟩
+  calc m {ω | RootAccepted (A ω).statement (A ω).proof ∧ ¬ TreeGood (treeOf A D d ω)}
+      ≤ m (S Unaware ∪ S (fun L _ ↦ ListCollision L) ∪ S EscapeAt ∪ S (fun _ n ↦ BatchBadAt n) ∪
+          S (fun _ n ↦ DigestCollisionAt n)) := MeasureTheory.measure_mono hsub
+    _ ≤ m (S Unaware ∪ S (fun L _ ↦ ListCollision L) ∪ S EscapeAt ∪ S (fun _ n ↦ BatchBadAt n)) +
+          m (S (fun _ n ↦ DigestCollisionAt n)) := MeasureTheory.measure_union_le _ _
+    _ ≤ m (S Unaware ∪ S (fun L _ ↦ ListCollision L) ∪ S EscapeAt) +
+          m (S (fun _ n ↦ BatchBadAt n)) + m (S (fun _ n ↦ DigestCollisionAt n)) := by
+      gcongr
+      exact MeasureTheory.measure_union_le _ _
+    _ ≤ m (S Unaware ∪ S (fun L _ ↦ ListCollision L)) + m (S EscapeAt) +
+          m (S (fun _ n ↦ BatchBadAt n)) + m (S (fun _ n ↦ DigestCollisionAt n)) := by
+      gcongr
+      exact MeasureTheory.measure_union_le _ _
+    _ ≤ m (S Unaware) + m (S (fun L _ ↦ ListCollision L)) + m (S EscapeAt) +
+          m (S (fun _ n ↦ BatchBadAt n)) + m (S (fun _ n ↦ DigestCollisionAt n)) := by
+      gcongr
+      exact MeasureTheory.measure_union_le _ _
+
+end
+end Recursion

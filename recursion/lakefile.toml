@@ -1,0 +1,59 @@
+name = "recursion"
+version = "0.1.0"
+defaultTargets = ["RecursionStatement", "Recursion"]
+
+[leanOptions]
+warningAsError = true
+autoImplicit = false
+relaxedAutoImplicit = false
+pp.unicode.fun = true
+
+# leanVM's formalization, `formal/lean_vm` at a pinned leanMultisig commit; it brings its path
+# requirements (`Statement`, `common`, the scheme projects) from the same checkout.
+[[require]]
+name = "lean-vm"
+git = "https://github.com/leanEthereum/leanMultisig"
+rev = "e4dcb8d5436c9bf76398d890c57c59613af12956"
+subDir = "formal/lean_vm"
+
+# lean_vm's pins, repeated so that they take precedence over inherited manifests.
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+git = "https://github.com/leanprover-community/mathlib4"
+rev = "v4.35.0"
+
+[[require]]
+name = "CompPoly"
+git = "https://github.com/Verified-zkEVM/CompPoly"
+rev = "e28da34817c3775cfb935376acf5d416f555d64f"
+
+[[require]]
+name = "Clean"
+git = "https://github.com/Verified-zkEVM/clean"
+rev = "b41c196b10cf0f389d2badf5e19e1435e78e6d98"
+
+[[require]]
+name = "Arklib"
+git = "https://github.com/Verified-zkEVM/ArkLib"
+rev = "31ff7ddf9bc209ffaeab516359cd17f47d9bd6f1"
+
+[[require]]
+name = "VCVio"
+git = "https://github.com/Verified-zkEVM/VCVio"
+rev = "5f9baf12d29d25ef7e754765d28030d53e728aac"
+
+[[require]]
+name = "PolyFun"
+git = "https://github.com/Verified-zkEVM/PolyFun"
+rev = "d3ec3a414c233203e2050ed0f33fae8647f57eb7"
+
+# The end statements: definitions only, as leanVM's `Statement/`.
+[[lean_lib]]
+name = "RecursionStatement"
+globs = ["RecursionStatement.+"]
+
+# The proofs.
+[[lean_lib]]
+name = "Recursion"
+globs = ["Recursion.+"]
