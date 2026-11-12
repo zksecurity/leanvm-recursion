@@ -11,14 +11,16 @@ public import Recursion.Check
 public import Recursion.Tree
 public import Recursion.Generic
 public import Recursion.Rom.Numbers
+public import Recursion.Game
 
 /-!
 # The end theorems
 
 `theorems` proves the end statements of `RecursionStatement`: the single-proof core at the
 deployed Keccak (`SingleProofCore`), the escape checker's decision (`EscapeCheckDecides`), soundness
-across recursion levels (`TreeSoundness`), the application statement (`ApplicationSoundness`) and
-the bound with advantages (`TreeBound`).
+across recursion levels (`TreeSoundness`), the application statement (`ApplicationSoundness`), the
+bound with advantages (`TreeBound`), the executable doom (`LeanVmDoomDecides`) and the closed
+escape game's decision (`EscapeGameDecides`).
 Their axioms are Lean's three. So are those of the ideal-model steps: the tree's events as the
 deployed-Keccak instances of generic ones (`batchBadAt_eq`, `digestCollisionAt_eq`) and the bounds
 against two random oracles (`Recursion.Rom`), which, as in leanVM, are proof steps and not end
@@ -31,9 +33,9 @@ namespace Recursion
 
 /-- **The end theorems.** -/
 theorem theorems : SingleProofCore ∧ EscapeCheckDecides ∧ TreeSoundness ∧ ApplicationSoundness ∧
-    TreeBound :=
+    TreeBound ∧ LeanVmDoomDecides ∧ EscapeGameDecides :=
   ⟨singleProofCore_holds, escapeCheckDecides_holds, treeSoundness_holds,
-    applicationSoundness_holds, treeBound_holds⟩
+    applicationSoundness_holds, treeBound_holds, leanVmDoomDecides_holds, escapeGameDecides_holds⟩
 
 end
 end Recursion

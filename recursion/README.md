@@ -14,6 +14,7 @@ A Lake project on top of leanVM's own Lean formalization (`leanEthereum/leanMult
 - `Recursion/Total.lean`: the random-oracle reading of the verifier with total answers is the deployed verifier.
 - `RecursionStatement/Tree.lean`: the tree extractor `extractTree`, `TreeSoundness`, `ApplicationSoundness` and `TreeBound`.
 - `Recursion/Core.lean`, `Recursion/Check.lean`, `Recursion/Tree.lean`: the proofs of the end statements.
+- `RecursionStatement/Game.lean`: the executable doom `leanVmDoom`, the escape game `escapeGame`, `LeanVmDoomDecides` and `EscapeGameDecides`; `RecursionStatement/Doom/`: the executable doom, rule by rule and phase by phase; `Recursion/Doom/`, `Recursion/Game.lean`: its agreement with leanVM's.
 
 ## The model
 
@@ -56,7 +57,15 @@ The tree charges `BatchBadAt` at a node whose batching accepts, whose claim hold
 
 No tree-level statement exists in an ideal model: a node's statement is about a guest that computes the deployed Keccak.
 
-leanVM's doom predicate is not executable: `leanVmCert` is a classical specification, so an executable `d` for it is not part of this project.
+## The executable escape game
+
+`leanVmDoom prog input` (`RecursionStatement/Game.lean`) computes the predicate of leanVM's doom certificate, `(leanVmCert prog input).D`, and `escapeGame` is the escape checker at it: a closed program from the adversary's output, with the answers as parameters, to the verdict "no collision among the listed inputs, and `CompleteEscape`" (`escapeGameDecides_holds : EscapeGameDecides`). At Keccak its event is the tree theorem's `CompleteEscape`, so a claimed break of the correlation-intractability assumption can be checked by running it.
+
+The doom is computed rule by rule (`RecursionStatement/Doom/`): each of leanVM's specification rules and leaves has a Bool counterpart, each phase's specification a Bool definition of the same structure, and `Recursion/Doom/` proves that each decides leanVM's doom on the runs of its program (`Decides`), so `leanVmDoom` is leanVM's doom on every reachable history (`leanVmDoomDecides_holds : LeanVmDoomDecides`). The escape checker reads the doom only on prefixes of the listed history; with no collision among the listed inputs that history is a run of the verifier (`reachable_extractedHistory_any`), and with a collision the game answers `false`. This is the domain of agreement.
+
+At a return of `p` in `p.bind f` the start doom of `f` is implied by `p`'s doom, so a specification's doom is read on its non-empty runs only, and the postconditions read only at returns, the existential ones among them, drop out. The sets the dooms range over are finite and listed: the candidates of the stack's word are the list decoder's (`candList`, through leanVM's `candidates_subset_decodeStacks`), a WHIR level's list of close interleaved codewords is the encodings of the close messages among all of them (`allMsgs`, `violB`), and multiaffinity of a running weight is checked at every point. Where the specifications choose, the choice is computed: the sizes are read back from the announced layout (`sizesOf`, through `verifierLayout_injective`); the table point is the point of the claim on column `113`, which the bus phase and the table sumcheck return once (`retOK_busTable_point`), and every point the specification may choose agrees with it where the doom reads it (`auxAt_take`); the WHIR ladder is the one the shape computes. leanVM's noncomputable families of the Keccak reduction are copied computably and proved equal (`Recursion/Doom/KeccakFam.lean`), and a WHIR level's code is read off its checked certificate (`deployed_certs`).
+
+The predicate enumerates field elements and messages: it is executable and not fast.
 
 ## Building
 
