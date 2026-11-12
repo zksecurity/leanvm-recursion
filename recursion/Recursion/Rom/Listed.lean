@@ -479,24 +479,25 @@ theorem seedRun_listed (prog : LeanIsaProgram) (input : PublicInput) (H : Bytes 
   simp [Seed.run, Seed.hsRun, Recursion.seedOf, leanVmSeed, listedTable, listedAnswers, ivInput]
 
 /-- **The listed run is the run of the log**: without failure, if no entry past the `k`-th answers
-a root of the proof, a proof accepted with the log's answers is accepted with the answers the
-adversary's list explains, with the same history. -/
+a root of the proof, a proof accepted with the log's hash answers, and any permutation answers, is
+accepted with the hash answers the adversary's list explains, with the same history. -/
 theorem listed_eq {Y : Type} {σ : Seeds Y} {x : Statement} {π : Proof} {ℓ : Log} {k : ℕ}
+    {F : KeccakState → Option KeccakState}
     (hf : ¬ Fail σ ℓ) (hb : RootsBefore π ℓ k)
-    (hacc : Rom.verify (lookH ℓ) (lookF ℓ) (Recursion.seedOf x.1 x.2) (Recursion.programOf x.1 x.2) π =
+    (hacc : Rom.verify (lookH ℓ) F (Recursion.seedOf x.1 x.2) (Recursion.programOf x.1 x.2) π =
       some true) :
-    Rom.verify (listedTable x.1 (lookH ℓ) (hIns (ℓ.take k))) (lookF ℓ) (Recursion.seedOf x.1 x.2)
+    Rom.verify (listedTable x.1 (lookH ℓ) (hIns (ℓ.take k))) F (Recursion.seedOf x.1 x.2)
         (Recursion.programOf x.1 x.2) π = some true ∧
-      listedHistory x.1 x.2 (lookH ℓ) (lookF ℓ) (hIns (ℓ.take k)) π =
-        extractedHistory (lookH ℓ) (lookF ℓ) (Recursion.seedOf x.1 x.2) (Recursion.programOf x.1 x.2) π := by
+      listedHistory x.1 x.2 (lookH ℓ) F (hIns (ℓ.take k)) π =
+        extractedHistory (lookH ℓ) F (Recursion.seedOf x.1 x.2) (Recursion.programOf x.1 x.2) π := by
   set Hl := listedTable x.1 (lookH ℓ) (hIns (ℓ.take k))
   have hmoves : ∀ {b : Bool} {s' : VerifierProgramState} {hist : List Ev} {seed : KeccakState},
-      xrun (lookH ℓ) (lookF ℓ) (Recursion.programOf x.1 x.2)
+      xrun (lookH ℓ) F (Recursion.programOf x.1 x.2)
         ⟨⟨seed, []⟩, π.stream, π.openings, []⟩ [] = some (b, s', hist) →
       ∀ r ∈ s'.roots, Moves (lookH ℓ) Hl r := fun hx r hr ↦
     moves_listed x.1 hf (hEntriesBefore_of (hb r.1 (roots_mem_proofRoots hx r hr)))
-  have hseed : (Recursion.seedOf x.1 x.2).run Hl (lookF ℓ) =
-      (Recursion.seedOf x.1 x.2).run (lookH ℓ) (lookF ℓ) := seedRun_listed _ _ _ _ _
+  have hseed : (Recursion.seedOf x.1 x.2).run Hl F =
+      (Recursion.seedOf x.1 x.2).run (lookH ℓ) F := seedRun_listed _ _ _ _ _
   refine ⟨?_, ?_⟩
   · simp only [Rom.verify, bind, Option.bind_eq_some_iff] at hacc ⊢
     obtain ⟨seed, hs, hacc⟩ := hacc
@@ -505,16 +506,16 @@ theorem listed_eq {Y : Type} {σ : Seeds Y} {x : Statement} {π : Proof} {ℓ : 
     obtain ⟨o, ho, hacc⟩ := hacc
     rcases o with _ | ⟨b, s'⟩
     · simp [pure] at hacc
-    · obtain ⟨hist, hx⟩ := xrun_of_run (lookH ℓ) (lookF ℓ) _ _ [] ho
-      exact ⟨some (b, s'), runWithHash_transfer (lookF ℓ) _ _ ho (hmoves hx), hacc⟩
+    · obtain ⟨hist, hx⟩ := xrun_of_run (lookH ℓ) F _ _ [] ho
+      exact ⟨some (b, s'), runWithHash_transfer F _ _ ho (hmoves hx), hacc⟩
   · obtain ⟨seed, s, hs, hx⟩ := xrun_of_verify hacc
-    have hx' : xrun (listedTable x.1 (lookH ℓ) (hIns (ℓ.take k))) (lookF ℓ)
+    have hx' : xrun (listedTable x.1 (lookH ℓ) (hIns (ℓ.take k))) F
         (Recursion.programOf x.1 x.2) ⟨⟨seed, []⟩, π.stream, π.openings, []⟩ [] = some (true, s,
-          extractedHistory (lookH ℓ) (lookF ℓ) (Recursion.seedOf x.1 x.2)
+          extractedHistory (lookH ℓ) F (Recursion.seedOf x.1 x.2)
             (Recursion.programOf x.1 x.2) π) :=
-      xrun_transfer (lookF ℓ) _ _ _ hx (hmoves hx)
+      xrun_transfer F _ _ _ hx (hmoves hx)
     have hseed' : (Recursion.seedOf x.1 x.2).run (listedTable x.1 (lookH ℓ) (hIns (ℓ.take k)))
-        (lookF ℓ) = some seed := hseed.trans hs
+        F = some seed := hseed.trans hs
     have hx2 := hx
     unfold extractedHistory at hx2
     unfold listedHistory extractedHistory extractedFrom
