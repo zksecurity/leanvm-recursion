@@ -214,7 +214,8 @@ def midKB (inst segment lanesPt output : List E) (committed : E) : List Ev → L
         (readB fun _ h ↦ doomedB cl (fun q ↦
           decide (x.2.2 = foB (P + 4) (qk q) inst segment lanesPt x.1) && r' q) h) fun word ↦
       bindB (VerifierProgram.require (x.2.1.headD 0 * word = x.2.2)) noneB fun _ ↦
-      inputKB cl r qk P claim
+      inputKB cl (fun q ↦ ([(⟨qkeccak, inst.take 4 ++ inst.drop 4 ++ x.1, word⟩ : ColumnClaim)].all
+        fun c ↦ decide (colTrue (P + 4) (qk q) c)) && r q) qk P claim
     else fun _ _ ↦ false
   else fun _ _ ↦ false
 

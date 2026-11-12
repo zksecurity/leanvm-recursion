@@ -299,11 +299,11 @@ theorem decides_noMoveD {post : α → List Ev → Bool}
 
 /-! ## Case splits -/
 
-/-- **A case split on a specification.** -/
-theorem decides_dite {c : Prop} [Decidable c] {S₁ : c → Spec p Pre Post εmax L T}
+/-- **A case split on a specification**, by any decision of its condition on either side. -/
+theorem decides_dite {c : Prop} {i₁ i₂ : Decidable c} {S₁ : c → Spec p Pre Post εmax L T}
     {S₂ : ¬ c → Spec p Pre Post εmax L T} {d₁ d₂ : List Ev → List Ev → Bool}
     (h₁ : ∀ hc, Decides Dom d₁ p (S₁ hc).D) (h₂ : ∀ hc, Decides Dom d₂ p (S₂ hc).D) :
-    Decides Dom (if c then d₁ else d₂) p (if hc : c then S₁ hc else S₂ hc).D := by
+    Decides Dom (@ite _ c i₁ d₁ d₂) p (@dite _ c i₂ S₁ S₂).D := by
   by_cases hc : c
   · simp only [hc, ↓reduceIte, ↓reduceDIte]
     exact h₁ hc

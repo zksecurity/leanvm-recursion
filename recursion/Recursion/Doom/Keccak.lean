@@ -171,5 +171,146 @@ theorem decides_packK (hst : Stable C) (hcard : ∀ h, (C h).ncard ≤ L₀) {rr
 
 end Generic
 
+/-! ## The reduction -/
+
+section Reduction
+
+variable {β : Type} [Finite β] {cl : List Ev → List β} {C : List Ev → Set β} (hcl : ListsC cl C)
+  {r : β → Bool} {R : β → Prop} (hr : ∀ q, r q = true ↔ R q) {L₀ : ℕ} {εmax T : ENNReal}
+  {Dom : List Ev → Prop}
+
+omit [Finite β] in
+theorem claimTrueB_iff (Tq : States) (P : ℕ) (c : KeccakClaim) :
+    claimTrueB Tq P c = true ↔ ClaimTrue Tq P c :=
+  decide_eq_true_iff
+
+include hcl hr
+
+/-- **`tailSpec`, decided.** -/
+theorem decides_tailK (hst : Stable C) (hcard : ∀ h, (C h).ncard ≤ L₀) (tq : β → States) (P : ℕ)
+    (claim : KeccakClaim) (hshape : ClaimShape P claim) (s : E) (res : E × E × List E)
+    (hres : res.2.2.length = P + 1) (res2 : List E × E) (hres2 : res2.1.length = 11)
+    (hβ : (L₀ : ENNReal) * errE 2 + T ≤ εmax) :
+    Decides Dom (tailKB cl r tq P claim s res res2) (layerTail claim s res res2)
+      (tailSpec hst hcard R tq P claim hshape s res hres res2 hres2 hβ).D := by
+  unfold tailSpec tailKB
+  refine decides_bind' (decides_doomReadN hcl hst (fun q ↦ by
+    simp only [Bool.and_eq_true, decide_eq_true_eq, phiB_eq, hr]) _ 2) fun t ↦ ?_
+  refine decides_bind' decides_require fun _ ↦ ?_
+  exact decides_bind' (decides_doomSample hcl hst hcard _ (fun b q ↦ by
+    simp only [Bool.and_eq_true, decide_eq_true_eq, tkB_eq, hr]) _ _) fun _ ↦
+    decides_mono decides_ret
+
+/-- **`layerSpec`, decided.** -/
+theorem decides_layerK (hst : Stable C) (hcard : ∀ h, (C h).ncard ≤ L₀) (tq : β → States)
+    (step P : ℕ) (claim : KeccakClaim) (hshape : ClaimShape P claim)
+    (h46 : (L₀ : ENNReal) * errE 46 ≤ εmax) (hβ : (L₀ : ENNReal) * errE 2 + T ≤ εmax) :
+    Decides Dom (layerKB cl r tq step P claim) (verifyKeccakLayer (P + 4) step claim)
+      (layerSpec hst hcard R tq step P claim hshape h46 hβ).D := by
+  unfold layerSpec layerKB
+  refine decides_congr (decides_bind' (decides_doomReadN hcl hst (fun q ↦ by
+    simp only [Bool.and_eq_true, claimTrueB_iff, hr]) _ 46) fun product ↦ ?_)
+  refine decides_bind' decides_require fun _ ↦ ?_
+  refine decides_dite (fun _ ↦ ?_) fun _ ↦ decides_mono decides_dead
+  refine decides_bind' (decides_mono (decides_doomSample hcl hst hcard _ (fun s q ↦ by
+    simp only [Bool.and_eq_true, decide_eq_true_eq, gEvalB_eq, hr]) _ _)) fun s ↦ ?_
+  refine decides_bind' (decides_mono (decides_packK hcl (fun q acc ↦ fpB_eq _ _ _ _ _ _) hr hst
+    hcard _ le_rfl _ _ claim.point [] _ 1 rfl)) fun res ↦ ?_
+  refine decides_dite (fun hres ↦ ?_) fun _ ↦ decides_mono decides_dead
+  refine decides_bind' (decides_mono (decides_sumcheckK hcl (fun q acc ↦ fxB_eq _ _ _ _ _ _ _) hr
+    hst hcard _ (by norm_num) (by norm_num) _ _ 11 [] res.1 (by simp))) fun res2 ↦ ?_
+  exact decides_dite (fun hres2 ↦ decides_mono (decides_tailK hcl hr hst hcard tq P claim hshape s
+    res hres res2 hres2 hβ)) fun _ ↦ decides_mono decides_dead
+
+variable (qk : β → ℕ → K) (P : ℕ)
+
+/-- **`layersSpec`, decided.** -/
+theorem decides_layersK (hst : Stable C) (hcard : ∀ h, (C h).ncard ≤ L₀)
+    (h46 : (L₀ : ENNReal) * errE 46 ≤ εmax) (hβ : (L₀ : ENNReal) * errE 2 + T ≤ εmax) :
+    ∀ (n d : ℕ) (hd : d + n = 12) (claim : KeccakClaim) (hs : ClaimShape P claim)
+      {Dom : List Ev → Prop},
+      Decides Dom (layersKB cl r qk P n d claim) (keccakLayers (P + 4) (List.range' d n) claim)
+        (layersSpec hst hcard R qk P h46 hβ n d hd claim hs).D
+  | 0, _, _, _, _, _ => by
+    rw [layersSpec]
+    exact decides_mono decides_ret
+  | n + 1, d, hd, claim, hs, _ => by
+    rw [layersSpec, layersKB]
+    exact decides_bind' (decides_mono (decides_layerK hcl hr hst hcard _ d P claim hs h46 hβ))
+      fun c ↦ decides_dite (fun hc ↦ decides_mono (decides_layersK hst hcard h46 hβ n (d + 1)
+        (by omega) c hc)) fun _ ↦ decides_mono decides_dead
+
+/-- **`inputSpec`, decided.** -/
+theorem decides_inputK (hst : Stable C) (hcard : ∀ h, (C h).ncard ≤ L₀) (claim : KeccakClaim)
+    (hshape : ClaimShape P claim) (outs : List ColumnClaim) (hT : T ≤ εmax)
+    (h2 : (L₀ : ENNReal) * errE 2 ≤ εmax) :
+    Decides Dom (inputKB cl r qk P claim) (inputTail (P + 4) claim outs)
+      (inputSpec hst hcard R qk P claim hshape outs hT h2).D := by
+  unfold inputSpec inputKB
+  refine decides_bind' (decides_mono (decides_sumcheckK hcl (fun q acc ↦ flB_eq _ _ _ _) hr hst
+    hcard _ _ _ _ _ 4 [] _ _)) fun y ↦ ?_
+  refine decides_dite (fun hy ↦ ?_) fun _ ↦ decides_mono decides_dead
+  refine decides_bind' (decides_congr (decides_congr (decides_bind' (decides_mono
+    (decides_sumcheckK hcl (fun q acc ↦ fsB_eq _ _ _ _ _) hr hst hcard _ _ _ _ _ 6 [] _ _))
+    fun _ ↦ decides_mono decides_ret))) fun x ↦ ?_
+  refine decides_dite (fun hx ↦ ?_) fun _ ↦ decides_mono decides_dead
+  exact decides_bind' (decides_mono (decides_doomReadN hcl hst (fun q ↦ by
+    rw [Bool.and_eq_true, decide_eq_true_iff, fsB_eq, hr]) _ 63)) fun _ ↦
+    decides_noEvents (noEvents_bind (noEvents_require _) fun _ ↦ noEvents_ret _)
+
+/-- **`midSpec`, decided.** -/
+theorem decides_midK (hst : Stable C) (hcard : ∀ h, (C h).ncard ≤ L₀) {inst segment lanesPt : List E}
+    (output : List E) (hi : inst.length = P + 4) (hs : segment.length = 1)
+    (hl : lanesPt.length = 5) (committed : E) (hT : T ≤ εmax)
+    (h46 : (L₀ : ENNReal) * errE 46 ≤ εmax) :
+    Decides Dom (midKB cl r qk P inst segment lanesPt output committed)
+      (keccakLayers (P + 4) (List.range keccakDepth)
+          (firstClaim inst segment lanesPt output committed) >>= fun claim ↦
+        keccakOpen (P + 4) (firstClaim inst segment lanesPt output committed) 1
+          (keccakSegments - 1) committed >>= fun x ↦
+        VerifierProgram.readScalar >>= fun word ↦
+        VerifierProgram.require (x.2.1.headD 0 * word = x.2.2) >>= fun _ ↦
+        inputTail (P + 4) claim [(⟨qkeccak, inst.take 4 ++ inst.drop 4 ++ x.1, word⟩ : ColumnClaim)])
+      (midSpec hst hcard R qk P output hi hs hl committed hT h46).D := by
+  unfold midSpec midKB
+  refine decides_bind' (decides_congr (decides_layersK hcl (r := fun q ↦
+    decide (OpenTrue (P + 4) (qk q) inst segment lanesPt committed) && r q) (fun q ↦ by
+      simp only [Bool.and_eq_true, decide_eq_true_eq, hr]) qk P hst hcard _ _ 12 0 rfl _ _))
+    fun claim ↦ ?_
+  refine decides_dite (fun hc ↦ ?_) fun _ ↦ decides_mono decides_dead
+  have hr' : ∀ q, (claimTrueB (statesAt (P + 4) (qk q) 12) P claim && r q) = true ↔
+      (ClaimTrue (statesAt (P + 4) (qk q) 12) P claim ∧ R q) := fun q ↦ by
+    simp only [Bool.and_eq_true, claimTrueB_iff, hr]
+  refine decides_bind' (decides_congr (decides_congr (decides_bind' (decides_mono
+    (decides_sumcheckK hcl (fun q acc ↦ foB_eq _ _ _ _ _ _) hr' hst hcard _ _ _ _ _ 6 [] _ _))
+    fun _ ↦ decides_mono decides_ret))) fun x ↦ ?_
+  refine decides_dite (fun hx ↦ ?_) fun _ ↦ decides_mono decides_dead
+  refine decides_bind' (decides_mono (decides_doomRead hcl hst (fun q ↦ by
+    rw [Bool.and_eq_true, decide_eq_true_iff, foB_eq, hr']) _)) fun word ↦ ?_
+  refine decides_bind' decides_require fun _ ↦ ?_
+  exact decides_mono (decides_inputK hcl (fun q ↦ by
+    simp only [Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq, hr]) qk P hst hcard claim hc
+    _ hT _)
+
+/-- **`gkrSpec`, decided.** -/
+theorem decides_gkrK (hst : Stable C) (hcard : ∀ h, (C h).ncard ≤ L₀) {inst output : List E}
+    (hi : inst.length = P + 4) (ho : output.length = 25) (hT : T ≤ εmax)
+    (h46 : (L₀ : ENNReal) * errE 46 ≤ εmax) :
+    Decides Dom (gkrKB cl r qk P inst output) (verifyKeccak (P + 4) inst output)
+      (KeccakGkr.gkrSpec hst hcard R qk P hi ho hT h46).D := by
+  unfold KeccakGkr.gkrSpec gkrKB
+  refine decides_congr (decides_congr (decides_bind' (decides_mono (decides_doomSampleN hcl hst
+    hcard (fun acc q ↦ by simp only [Bool.and_eq_true, decide_eq_true_eq, hr]) _ _ 1 []))
+    fun segment ↦ ?_))
+  refine decides_dite (fun hs ↦ ?_) fun _ ↦ decides_mono decides_dead
+  refine decides_bind' (decides_mono (decides_doomSampleN hcl hst hcard (fun acc q ↦ by
+    simp only [Bool.and_eq_true, decide_eq_true_eq, hr]) _ _ 5 [])) fun lanesPt ↦ ?_
+  refine decides_dite (fun hl ↦ ?_) fun _ ↦ decides_mono decides_dead
+  exact decides_bind' (decides_readE fun _ c _ ↦ doomedB_iff hcl (fun q ↦ by
+    simp only [Bool.and_eq_true, decide_eq_true_eq, claimTrueB_iff, hr, AliveC]) _) fun committed ↦
+    decides_midK hcl hr qk P hst hcard output hi hs hl committed hT h46
+
+end Reduction
+
 end
 end Recursion.Doom
