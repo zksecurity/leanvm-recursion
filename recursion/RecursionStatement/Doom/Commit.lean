@@ -77,10 +77,10 @@ def commitPostB (prog : LeanIsaProgram) (input : PublicInput) (a : Verifier.Layo
 /-- The doom of the stack's root, computed. -/
 def commitB (prog : LeanIsaProgram) (input : PublicInput) (a : Verifier.Layout × ℕ) :
     List Ev → List Ev → Bool :=
-  bindB (liftOption (Whir.ladder a.1.stackLog a.2)) (fun _ _ ↦ false) fun config ↦
+  bindB (liftOption (Whir.ladder a.1.stackLog a.2)) noneB fun config ↦
     match config with
-    | [] => fun _ _ ↦ true
-    | _ :: _ => oneB (fun _ ↦ false) (commitPostB prog input a)
+    | [] => noneB
+    | _ :: _ => oneB (commitPostB prog input a)
 
 end
 end Recursion.Doom

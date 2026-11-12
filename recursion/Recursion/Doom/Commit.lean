@@ -154,11 +154,14 @@ theorem decides_commitSpec (prog : LeanIsaProgram) (input : PublicInput) {s : Si
       (commitStack (verifierLayout prog s).stackLog ρ)
       (commitSpec (CommitPost prog input (verifierLayout prog s, ρ))
         (verifierLayout prog s).stackLog ρ hT).D := by
-  refine decides_bind decides_dead fun config ↦ ?_
+  refine decides_bind ?_ fun config ↦ ?_
+  · cases Whir.ladder (verifierLayout prog s).stackLog ρ with
+    | none => exact decides_fail
+    | some c => exact decides_ret
   cases config with
   | nil => exact decides_fail
   | cons level rest =>
-    refine decides_commitP (fun _ _ ↦ by simp) fun h₀ word h0 hword ↦ ?_
+    refine decides_commitP fun h₀ word h0 hword ↦ ?_
     refine commitPostB_iff prog input hw ?_
     obtain ⟨h₁, l, h1, hl, -, rfl⟩ := h0
     refine (shapedHist_of_reach hl (hD h₁ h1)) |> fun H ↦ shapedHist_append.2 ⟨H, fun c hc ↦ ?_⟩

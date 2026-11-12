@@ -16,7 +16,7 @@ public import Recursion.Doom.Rules
 the bus phase's executable dooms decide leanVM's, from any history: `decides_readN`,
 `decides_wireRoundPoly`, `decides_roundChallenge`, `decides_wireSumcheck`, `decides_interp`,
 `decides_step`, `decides_gkrLayers`, `decides_ab`, `decides_ab4`, `decides_gkr`,
-`decides_busTail4`, `decides_busThen4`.
+`decides_busTail4`, `decides_busThen4` (for a continuation decided from any history).
 -/
 
 namespace Recursion.Doom
@@ -45,41 +45,25 @@ theorem hdoomB_iff {ι : Type} {O : ι → Type} {cl : Word → List (∀ i, O i
 
 variable {Dom : List Ev → Prop} {εmax T : ENNReal}
 
-/-! ## Reads and requirements -/
+/-! ## Reads -/
 
 /-- **`readNSpec`, decided.** -/
 theorem decides_readN {P : List Ev → Prop} {hP : ∀ h x, P h → P (h ++ [Ev.read x])}
     {hT : T ≤ εmax} {p : List Ev → Bool} (hp : ∀ h, p h = true ↔ P h) :
     ∀ (n : ℕ) {Dom : List Ev → Prop},
       Decides Dom (readNB p n) (VerifierProgram.readScalars n) (readNSpec P hP hT n).D
-  | 0, _ => decides_mono (decides_ret fun h₀ _ _ ↦ by simp [readNB, hp])
+  | 0, _ => decides_mono decides_ret
   | n + 1, _ =>
-    decides_mono (decides_bind' (decides_readE (fun h₀ _ ↦ hp h₀) fun h₀ _ _ ↦ hp _) fun x ↦
-      decides_bind' (decides_readN hp n) fun xs ↦ decides_mono (decides_ret fun h₀ _ _ ↦ by
-        simp only [Bool.and_eq_true, decide_eq_true_eq, hp]))
+    decides_mono (decides_bind' (decides_readE fun _ _ _ ↦ hp _) fun _ ↦
+      decides_bind' (decides_readN hp n) fun _ ↦ decides_mono decides_ret)
 
 /-- **`readNSuccSpec`, decided.** -/
 theorem decides_readNSucc {P : List Ev → Prop} {hP : ∀ h x, P h → P (h ++ [Ev.read x])}
     {hT : T ≤ εmax} {p : List Ev → Bool} (hp : ∀ h, p h = true ↔ P h) (n : ℕ) :
     Decides Dom (readNB p (n + 1)) (VerifierProgram.readScalars (n + 1))
       (readNSuccSpec P hP hT n).D :=
-  decides_bind' (decides_readE (fun h₀ _ ↦ hp h₀) fun h₀ _ _ ↦ hp _) fun x ↦
-    decides_bind' (decides_readN hp n) fun xs ↦ decides_mono (decides_ret fun h₀ _ _ ↦ by
-      simp only [Bool.and_eq_true, decide_eq_true_eq, hp])
-
-/-- **`Spec.require`, decided.** -/
-theorem decides_require {Pre : List Ev → Prop} {c : Prop} [Decidable c]
-    {Post : Unit → List Ev → Prop} {h : ∀ h₀, Pre h₀ → c → Post () h₀} {post : List Ev → Bool}
-    (hp : ∀ h₀, post h₀ = true ↔ Post () h₀) :
-    Decides Dom (requireB c post) (VerifierProgram.require c)
-      (Spec.require (εmax := εmax) (T := T) h).D := by
-  intro h₀ l _ _
-  unfold requireB Spec.require Spec.ite
-  by_cases hc : c
-  · simp only [hc, ↓reduceIte, ↓reduceDIte, Spec.congr_D, hp]
-    exact Iff.rfl
-  · simp only [hc, ↓reduceIte, ↓reduceDIte, Spec.congr_D, true_iff]
-    exact trivial
+  decides_bind' (decides_readE fun _ _ _ ↦ hp _) fun _ ↦
+    decides_bind' (decides_readN hp n) fun _ ↦ decides_mono decides_ret
 
 /-! ## The wire's sumcheck -/
 
@@ -91,11 +75,6 @@ variable {I : M3Instance} {cl : Word → List (∀ i, TheOracle I i)}
 
 include hcl
 
-theorem roundPolyPostB_iff (j : ℕ) (s : SumcheckRound.Stmt X E j) (eq : Option E) (msg : List E)
-    (h : List Ev) : roundPolyPostB cl Φ j s eq msg h = true ↔ RoundPolyPost Φ cands j s eq msg h := by
-  simp only [roundPolyPostB, RoundPolyPost, Bool.and_eq_true, decide_eq_true_eq,
-    hdoomB_iff hcl, and_assoc]
-
 /-- **`wireRoundPolySpec`, decided.** -/
 theorem decides_wireRoundPoly (hd : 1 ≤ d) (j : ℕ) (s : SumcheckRound.Stmt X E j) (eq : Option E)
     (hT : T ≤ εmax) :
@@ -103,26 +82,23 @@ theorem decides_wireRoundPoly (hd : 1 ≤ d) (j : ℕ) (s : SumcheckRound.Stmt X
       (wireRoundPolySpec Φ cands hd j s eq hT).D := by
   cases eq with
   | none =>
-    exact decides_bind' (decides_readE (fun h₀ _ ↦ hdoomB_iff hcl _ _ _)
-      fun h₀ _ _ ↦ hdoomB_iff hcl _ _ _) fun c ↦
-      decides_bind' (decides_readN (fun h ↦ hdoomB_iff hcl _ _ h) _) fun tail ↦
-        decides_mono (decides_ret fun h₀ _ _ ↦ roundPolyPostB_iff hcl Φ j s none _ h₀)
+    exact decides_bind' (decides_readE fun h₀ _ _ ↦ hdoomB_iff hcl _ _ _) fun _ ↦
+      decides_bind' (decides_readN (fun h ↦ hdoomB_iff hcl _ _ h) _) fun _ ↦
+        decides_mono decides_ret
   | some r =>
     rw [wireRoundPolySpec, wireRoundPolyB]
-    refine decides_congr ?_
-    refine decides_bind' ?_ fun tail ↦ ?_
-    · exact decides_readNSucc (fun h ↦ hdoomB_iff hcl (SumcheckRound.rel Φ j) s h) (d - 1)
-    · exact decides_mono (decides_ret fun h₀ _ _ ↦ roundPolyPostB_iff hcl Φ j s (some r) _ h₀)
+    exact decides_congr (decides_bind' (decides_readNSucc
+      (fun h ↦ hdoomB_iff hcl (SumcheckRound.rel Φ j) s h) (d - 1)) fun _ ↦
+        decides_mono decides_ret)
 
 /-- **`roundChallengeSpec`, decided.** -/
 theorem decides_roundChallenge {m : ℕ} (H : Φ.Consistent m) (S : Φ.Sound m) {L₀ : ℕ}
     (hfin : ∀ W, (cands W).Finite) (hcard : ∀ W, (cands W).ncard ≤ L₀) (j : ℕ) (hj : j < m)
     (s : SumcheckRound.Stmt X E j) (eq : Option E) (hw : Φ.weight s.1 j = wireDomain eq)
     (msg : List E) :
-    Decides Dom (roundChallengeB cl Φ j s eq msg) VerifierProgram.sampleChallenge
+    Decides Dom (roundChallengeB cl Φ j s msg) VerifierProgram.sampleChallenge
       (roundChallengeSpec (εmax := εmax) (T := T) Φ cands H S hfin hcard j hj s eq hw msg).D :=
-  decides_sampleD (fun h₀ _ ↦ roundPolyPostB_iff hcl Φ j s eq msg h₀)
-    fun _ _ _ ↦ hdoomB_iff hcl _ _ _
+  decides_sampleD fun _ _ _ ↦ hdoomB_iff hcl _ _ _
 
 theorem sumcheckPostB_iff (x : X) (m : ℕ) {j : ℕ} (cv : Vector E j) (r : List E × E)
     (h : List Ev) :
@@ -138,15 +114,14 @@ theorem decides_wireSumcheck {m : ℕ} (H : Φ.Consistent m) (S : Φ.Sound m) {L
       {Dom : List Ev → Prop},
       Decides Dom (wireSumcheckB cl Φ x m eqs j cv claim) (sumcheck claim (d + 1) eqs)
         (wireSumcheckSpec Φ cands H S hfin hcard hd he x eqs j cv claim hj hw).D
-  | [], j, cv, claim, hj, hw, _ =>
-    decides_mono (decides_ret fun h₀ _ _ ↦ sumcheckPostB_iff hcl Φ x m cv _ h₀)
+  | [], j, cv, claim, hj, hw, _ => decides_mono decides_ret
   | eq :: eqs, j, cv, claim, hj, hw, _ =>
     decides_bind' (decides_wireRoundPoly hcl Φ hd j _ eq _) fun msg ↦
       decides_bind' (decides_roundChallenge hcl Φ H S hfin hcard j _ _ eq _ msg) fun c ↦
         decides_bind' (decides_wireSumcheck H S hfin hcard hd he x eqs (j + 1) (cv.push c)
           (polyEval msg c) _ _) fun r ↦ by
           obtain ⟨pt, fin⟩ := r
-          exact decides_mono (decides_ret fun h₀ _ _ ↦ sumcheckPostB_iff hcl Φ x m cv _ h₀)
+          exact decides_mono decides_ret
 
 end Sumcheck
 
@@ -169,26 +144,13 @@ theorem decides_interp {ρ m : ℕ} (T : Gkr.RiderTrack μ riders ρ m)
     ∀ (n i : ℕ) (pre : Vector E i) {Dom : List Ev → Prop},
       Decides Dom (interpB cl leaves riders T base n i pre) (VerifierProgram.sampleChallenges n)
         (interpSpec leaves riders cands T (εmax := εmax) (T' := T') hfin hcard base n i pre).D
-  | 0, i, pre, _ => decides_mono (decides_ret fun h₀ _ _ ↦ by
-      simp only [interpB, Bool.and_eq_true, decide_eq_true_eq, hdoomB_iff hcl])
+  | 0, _, _, _ => decides_mono decides_ret
   | n + 1, i, pre, _ =>
-    decides_bind' (decides_sampleE (fun _ _ ↦ hdoomB_iff hcl _ _ _)
-      fun _ _ _ ↦ hdoomB_iff hcl _ _ _) fun c ↦
-      decides_bind' (decides_interp T hfin hcard base n (i + 1) (pre.push c)) fun ys ↦
-        decides_mono (decides_ret fun h₀ _ _ ↦ by
-          simp only [Bool.and_eq_true, decide_eq_true_eq, hdoomB_iff hcl])
+    decides_bind' (decides_sampleE fun _ _ _ ↦ hdoomB_iff hcl _ _ _) fun c ↦
+      decides_bind' (decides_interp T hfin hcard base n (i + 1) (pre.push c)) fun _ ↦
+        decides_mono decides_ret
 
 variable (data : X)
-
-theorem stepPreB_iff {m : ℕ} (s : GkrState) (h : List Ev) :
-    stepPreB cl leaves riders data (m := m) s h = true ↔
-      StepPre (m := m) leaves riders cands data s h := by
-  simp only [stepPreB, StepPre, Bool.and_eq_true, decide_eq_true_eq, hdoomB_iff hcl, and_assoc]
-
-theorem stepPostB_iff {ρ m : ℕ} (T : Gkr.RiderTrack μ riders ρ m)
-    [∀ x o ζ, Decidable (T.out x o ζ)] (s : GkrState) (h : List Ev) :
-    stepPostB cl leaves riders T data s h = true ↔ StepPost leaves riders cands data T s h := by
-  simp only [stepPostB, StepPost, Bool.and_eq_true, decide_eq_true_eq, hdoomB_iff hcl, and_assoc]
 
 /-- **`stepSpec`, decided.** -/
 theorem decides_step {ρ m : ℕ} (T : Gkr.RiderTrack μ riders ρ m)
@@ -200,8 +162,7 @@ theorem decides_step {ρ m : ℕ} (T : Gkr.RiderTrack μ riders ρ m)
       (stepSpec leaves riders cands data T hfin hcard hm he hT s).D := by
   unfold stepSpec stepB
   refine decides_dite (fun hs ↦ ?_) fun _ ↦ decides_mono decides_dead
-  refine decides_bind' (decides_sampleE (fun h₀ _ ↦ stepPreB_iff hcl leaves riders data s h₀)
-    fun _ _ _ ↦ hdoomB_iff hcl _ _ _) fun combiner ↦ ?_
+  refine decides_bind' (decides_sampleE fun _ _ _ ↦ hdoomB_iff hcl _ _ _) fun combiner ↦ ?_
   refine decides_bind' (decides_mono (decides_wireSumcheck hcl _ _ _ hfin hcard _ he _ _ _ _ _ _
     _)) fun r ↦ ?_
   obtain ⟨x, claim⟩ := r
@@ -213,18 +174,9 @@ theorem decides_step {ρ m : ℕ} (T : Gkr.RiderTrack μ riders ρ m)
   refine decides_bind' (decides_congr (decides_readNSucc (fun h ↦ by
     simp only [Bool.and_eq_true, decide_eq_true_eq, hP0]) _)) fun child2 ↦ ?_
   refine decides_dite (fun hq ↦ ?_) fun _ ↦ decides_mono decides_dead
-  refine decides_bind' (decides_require fun h₀ ↦ hdoomB_iff hcl _ _ _) fun _ ↦ ?_
-  refine decides_bind' (decides_interp hcl leaves riders T hfin hcard _ ρ 0 #v[]) fun y ↦ ?_
-  exact decides_dite (fun _ ↦ decides_mono (decides_ret fun h₀ _ _ ↦
-    stepPostB_iff hcl leaves riders data T _ h₀)) fun _ ↦ decides_mono decides_dead
-
-theorem layersPreB_iff (n m : ℕ) (hnm : m + n = μ) (s : GkrState) (h : List Ev) :
-    layersPreB cl leaves riders data n m s h = true ↔
-      LayersPre leaves riders cands data n m hnm s h := by
-  unfold layersPreB LayersPre
-  split
-  · simp only [Bool.and_eq_true, decide_eq_true_eq, hdoomB_iff hcl, and_assoc]
-  · exact stepPreB_iff hcl leaves riders data s h
+  refine decides_bind' decides_require fun _ ↦ ?_
+  exact decides_bind' (decides_interp hcl leaves riders T hfin hcard _ ρ 0 #v[]) fun _ ↦
+    decides_ret
 
 /-- **`walkStepSpec`, decided.** -/
 theorem decides_walkStep {L₀ : ℕ} (hfin : ∀ W, (cands W).Finite)
@@ -242,8 +194,7 @@ theorem decides_gkrLayers {L₀ : ℕ} (hfin : ∀ W, (cands W).Finite)
     ∀ (n m : ℕ) (h : m + n = μ) (s : GkrState) {Dom : List Ev → Prop},
       Decides Dom (gkrLayersB cl leaves riders data n m h s) (gkrLayers n s)
         (gkrLayersSpec leaves riders cands data hfin hcard he hT n m h s).D
-  | 0, m, h, s, _ => decides_mono (decides_ret fun h₀ _ _ ↦
-      layersPreB_iff hcl leaves riders data 0 μ (by simp) s h₀)
+  | 0, m, h, s, _ => decides_mono decides_ret
   | 1, m, h, s, _ => decides_mono (decides_bind'
       (decides_walkStep hcl leaves riders data hfin hcard he hT 1 m h one_ne_zero s) fun s' ↦
         decides_mono (decides_gkrLayers hfin hcard he hT 0 (m + 1) (by omega) s'))
@@ -278,33 +229,28 @@ theorem decides_ab {L₀ : ℕ} (hfin : ∀ W, (cands W).Finite) (hcard : ∀ W,
   show Decides Dom _ abProg (Spec.noMoveD abProg _)
   exact decides_noMoveD fun _ _ _ _ _ _ ↦ hdoomB_iff hcl _ _ _
 
+omit hcl in
+theorem decides_abGuard (ab : List E × E) {d : List Ev → List Ev → Bool}
+    {D : List Ev → List Ev → Prop} : Decides Dom d (abGuard ab) D := by
+  unfold abGuard
+  split
+  · exact decides_ret
+  · exact decides_fail
+
 /-- **`abSpec4`, decided.** -/
 theorem decides_ab4 {L₀ : ℕ} (hfin : ∀ W, (cands W).Finite) (hcard : ∀ W, (cands W).ncard ≤ L₀)
     (hlt : abError I L₀ < 1) :
     Decides Dom (abB4 I cl input) abProg (abSpec4 (εmax := εmax) I hI cands input hfin hcard hlt).D := by
   unfold abSpec4 abB4
   exact decides_congr (decides_bind' (decides_ab I hI hcl input hfin hcard hlt) fun ab ↦
-    decides_dite (fun _ ↦ decides_congr (decides_mono (decides_ret fun h₀ _ _ ↦ by
-      simp only [Bool.and_eq_true, decide_eq_true_eq, hdoomB_iff hcl])))
-      fun _ ↦ decides_congr decides_fail)
-
-theorem gkrPostB_iff (data : Bus.Data I) (r : E × List E × List E) (h : List Ev) :
-    gkrPostB I cl data r h = true ↔ GkrPost I cands data r h := by
-  simp only [gkrPostB, GkrPost, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq,
-    hdoomB_iff hcl, and_assoc]
+    decides_abGuard ab)
 
 omit hcl in
-/-- **`alwaysSpec`, decided.** -/
-theorem decides_always {α : Type} {p : VerifierProgram α} {Pre : List Ev → Prop}
-    {Post : α → List Ev → Prop} {T : ENNReal} {hpost : ∀ a h, Post a h} {hT : min 1 T ≤ εmax} :
-    Decides Dom (fun _ _ ↦ true) p (alwaysSpec (p := p) (Pre := Pre) hpost hT).D :=
-  fun _ _ _ _ ↦ by simp only [true_iff]; trivial
-
-omit hcl in
+/-- **`alwaysSpec0`, decided.** -/
 theorem decides_always0 {α : Type} {p : VerifierProgram α} {Pre : List Ev → Prop}
     {Post : α → List Ev → Prop} {hpost : ∀ a h, Post a h} :
     Decides Dom (fun _ _ ↦ true) p (alwaysSpec0 (εmax := εmax) (p := p) (Pre := Pre) hpost).D :=
-  fun _ _ _ _ ↦ by simp only [true_iff]; trivial
+  fun _ _ _ _ _ ↦ by simp only [true_iff]; trivial
 
 /-- **`gkrSpec`, decided.** -/
 theorem decides_gkr (data : Bus.Data I) {L₀ : ℕ} (hfin : ∀ W, (cands W).Finite)
@@ -313,16 +259,14 @@ theorem decides_gkr (data : Bus.Data I) {L₀ : ℕ} (hfin : ∀ W, (cands W).Fi
     Decides Dom (gkrB I cl data) (verifyGkrGrandProducts I.μBus)
       (gkrSpec I cands data hI hfin hcard hμ he hT hlam).D := by
   unfold gkrSpec gkrB
-  refine decides_bind' (decides_readE (fun _ _ ↦ hdoomB_iff hcl _ _ _)
-    fun _ _ _ ↦ hdoomB_iff hcl _ _ _) fun shared ↦ ?_
-  refine decides_bind' (decides_readE (fun _ _ ↦ hdoomB_iff hcl _ _ _) fun _ _ _ ↦ by
+  refine decides_bind' (decides_readE fun _ _ _ ↦ hdoomB_iff hcl _ _ _) fun shared ↦ ?_
+  refine decides_bind' (decides_readE fun _ _ _ ↦ by
     simp only [Bool.or_eq_true, decide_eq_true_eq, hdoomB_iff hcl]) fun count ↦ ?_
   exact decides_dite
-    (fun _ ↦ decides_mono (decides_bind' decides_always0 fun s ↦
-      decides_mono (decides_ret fun h₀ _ _ ↦ gkrPostB_iff I hcl data _ h₀)))
+    (fun _ ↦ decides_mono (decides_bind' decides_always0 fun _ ↦ decides_mono decides_ret))
     fun _ ↦ decides_mono (decides_bind'
-      (decides_gkrLayers hcl (Bus.leaves I) (Bus.riders I) data hfin hcard he hT _ 0 _ _) fun s ↦
-      decides_mono (decides_ret fun h₀ _ _ ↦ gkrPostB_iff I hcl data _ h₀))
+      (decides_gkrLayers hcl (Bus.leaves I) (Bus.riders I) data hfin hcard he hT _ 0 _ _) fun _ ↦
+      decides_mono decides_ret)
 
 theorem busAtB_iff (w : BusWit) (h : List Ev) :
     busAtB I hI cl input w h = true ↔ BusAt I hI cands input w h := by
@@ -346,14 +290,11 @@ theorem decides_busTail4 {β : Type} {k : BusWit → VerifierProgram β} {Q : β
           (layerStmtOf (input, (toAlpha alphas, beta)) I.μBus ⟨values, point⟩) h) := fun h ↦ by
     simp only [Bool.and_eq_true, decide_eq_true_eq, hdoomB_iff hcl, and_assoc]
   unfold busTailSpec4 busTailB4
-  refine decides_bind' (decides_require hP) fun _ ↦ ?_
+  refine decides_bind' decides_require fun _ ↦ ?_
   refine decides_bind' (decides_readNSucc hP 2) fun memory ↦ ?_
-  refine decides_bind' (decides_readE (fun h₀ _ ↦ by
-    simp only [Bool.and_eq_true, decide_eq_true_eq, hP]) fun h₀ _ _ ↦ by
+  refine decides_bind' (decides_readE fun h₀ _ _ ↦ by
     simp only [Bool.and_eq_true, decide_eq_true_eq, hP]) fun mf ↦ ?_
-  refine decides_bind' (decides_readE (fun h₀ _ ↦ by
-    simp only [Bool.and_eq_true, decide_eq_true_eq, hP]) fun h₀ _ _ ↦
-    busAtB_iff I hI hcl input _ _) fun bf ↦ ?_
+  refine decides_bind' (decides_readE fun h₀ _ _ ↦ busAtB_iff I hI hcl input _ _) fun bf ↦ ?_
   exact hK _ halpha
 
 /-- **`busThenSpec4`, decided.** -/
@@ -368,7 +309,8 @@ theorem decides_busThen4 {β : Type} {f : BusResult → VerifierProgram β}
     (hdepth : (busLayout [0, layout.logMemory, layout.logBytecode] layout.push).depth = I.μBus)
     (hab : abError I L₀ < 1) (he : roundError L₀ 4 ≤ εmax)
     (hT : interpLead L₀ 2 (lambdaError L₀) ≤ εmax) (hlam : lambdaError L₀ + 0 ≤ εmax) :
-    Decides Dom (busThenB4 I hI cl input layout dK) ((verifyBusBalance computedBytecodeValue layout).bind f)
+    Decides Dom (busThenB4 I hI cl input layout dK)
+      ((verifyBusBalance computedBytecodeValue layout).bind f)
       (busThenSpec4 I hI cands input layout hLk K hfin hcard hμ hdepth hab he hT hlam).D := by
   unfold busThenSpec4 busThenB4
   exact decides_congr (decides_bind' (decides_ab4 I hI hcl input hfin hcard hab) fun ab ↦
