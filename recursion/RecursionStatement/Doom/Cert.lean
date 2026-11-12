@@ -1,0 +1,76 @@
+/-
+  RecursionStatement.Doom.Cert
+
+  The executable doom of leanVM's certificate, assembled from the phases' up to the public input,
+  for a decided continuation from the Keccak reduction on.
+-/
+
+module
+
+public import RecursionStatement.Doom.Pub
+
+/-!
+# The certificate's doom
+
+`leanVmCert prog input` is `leanVmSpec`'s doom from the empty history. Its executable counterpart
+follows `leanVmSpec`: the announced sizes (dead), then, at the sizes the announced layout was built
+from (`sizesOf`, the choice of `bodySpec`), the stack's root (`commitB`), the bus phase and the
+table sumcheck framed with the stack's shape (`busTableB`), and the public input at the table
+point (`restPubB`), followed by `dK s ρ`, the doom of the Keccak reduction, ring switching and the
+opening from the claims.
+
+* `candsOfList`: the candidates of a committed word as oracles of the leanISA instance (`candsOf`).
+* `restB`, `realB`: `restSpec`, `realSpec`; `leanVmB`: `leanVmSpec`.
+* `doomFrom dK h`: the certificate's doom at the history `h`.
+-/
+
+namespace Recursion.Doom
+
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Front
+open LeanVM.Protocol.EndToEnd.Sound LeanVM.Protocol.LeanIsa
+open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
+
+@[expose] public section
+
+variable (prog : LeanIsaProgram) (input : PublicInput)
+
+/-- The candidates of a committed word as oracles of the leanISA instance, computed. -/
+def candsOfList (s : Sizes) (ρ : ℕ) (W : Word) :
+    List (∀ i, TheOracle (leanIsaInstance prog s) i) :=
+  (candList (leanIsaμ prog s) ρ W).map fun q _ ↦ q
+
+/-- **`restSpec`'s doom**: the bus phase and the table sumcheck with the stack's shape, then the
+public input at the table point, followed by `dK`. -/
+def restB (s : Sizes) (ρ : ℕ) (dK : List Verifier.ColumnClaim → List Ev → List Ev → Bool) :
+    List Ev → List Ev → Bool :=
+  bindB ((verifyBusBalance computedBytecodeValue (verifierLayout prog s)).bind
+      (tablePhaseClaims (verifierLayout prog s)))
+    (frameB (stackShapeB (verifierLayout prog s).stackLog ρ)
+      (busTableB prog s (some (keccakRegion prog s)) (candsOfList prog s ρ) input)) fun cl ↦
+    if cl.length ≤ 545 then restPubB prog s ρ input cl dK else fun _ _ ↦ false
+
+/-- **`realSpec`'s doom**: the stack's root, then `restB`. -/
+def realB (s : Sizes) (ρ : ℕ) (dK : List Verifier.ColumnClaim → List Ev → List Ev → Bool) :
+    List Ev → List Ev → Bool :=
+  bindB (commitStack (verifierLayout prog s).stackLog ρ)
+    (commitB prog input (verifierLayout prog s, ρ)) fun _ ↦ restB prog input s ρ dK
+
+/-- **`leanVmSpec`'s doom**, for the doom `dK s ρ` of what follows the public input at sizes `s`
+and rate `ρ`. -/
+def leanVmB (dK : Sizes → ℕ → List Verifier.ColumnClaim → List Ev → List Ev → Bool) :
+    List Ev → List Ev → Bool :=
+  bindB (verifyExecutionClaims computedBytecodeValue (bytecodeWords prog) (publicInputDigest input))
+    (bindB (readAnnouncedSizes (bytecodeWords prog)) (fun _ _ ↦ false) fun a ↦
+      match sizesOf a.1 with
+      | some s => realB prog input s a.2 (dK s a.2)
+      | none => fun _ _ ↦ false)
+    fun _ ↦ noneB
+
+/-- **The certificate's doom at a history**, for the doom `dK` of what follows the public input. -/
+def doomFrom (dK : Sizes → ℕ → List Verifier.ColumnClaim → List Ev → List Ev → Bool)
+    (h : List Ev) : Bool :=
+  leanVmB prog input dK [] h
+
+end
+end Recursion.Doom
