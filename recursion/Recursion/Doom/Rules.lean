@@ -169,6 +169,31 @@ theorem decides_require {c : Prop} [Decidable c] {d : List Ev → List Ev → Bo
   · exact decides_ret
   · exact decides_fail
 
+/-- The program has no events: its runs are empty. -/
+def NoEvents (p : VerifierProgram α) : Prop := ∀ h₀ l, p.Reach h₀ l → l = []
+
+theorem noEvents_ret (a : α) : NoEvents (VerifierProgram.ret a) := fun _ _ ↦ reach_ret
+
+theorem noEvents_fail : NoEvents (VerifierProgram.fail : VerifierProgram α) := fun _ _ ↦ reach_fail
+
+theorem noEvents_require (c : Prop) [Decidable c] : NoEvents (VerifierProgram.require c) := by
+  unfold VerifierProgram.require
+  split
+  · exact noEvents_ret ()
+  · exact noEvents_fail
+
+theorem noEvents_bind {f : α → VerifierProgram β} (hp : NoEvents p) (hf : ∀ a, NoEvents (f a)) :
+    NoEvents (p.bind f) := by
+  intro h₀ l hl
+  rcases VerifierProgram.reach_bind_pos hl with ⟨-, hr, -⟩ | ⟨a, l₁, l₂, -, rfl, h1, -, h2, -⟩
+  · exact hp _ _ hr
+  · rw [hp _ _ h1, hf a _ _ h2, List.append_nil]
+
+/-- **A program without events**: no decider needed. -/
+theorem decides_noEvents (hp : NoEvents p) {d : List Ev → List Ev → Bool}
+    {D : List Ev → List Ev → Prop} : Decides Dom d p D :=
+  fun _ _ _ hl hne ↦ absurd (hp _ _ hl) hne
+
 /-! ## Leaves -/
 
 /-- **A read.** -/
