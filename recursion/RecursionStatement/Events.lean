@@ -31,11 +31,11 @@ permutation produced; leanVM's doom certificate `leanVmCert` reads it.
 * `Unlisted`: the run accepts under the full answers but not under the listed ones, so it hashes
   an input outside the list: an accepted opening climbs through an unlisted input.
 * `Collision`: two distinct listed inputs (the IV input among them) have one digest.
-* `IncompleteEscape`: a group of challenges leaves doom at a boundary one of whose committed
-  words the list leaves incomplete (`Complete`: every position of the word is read by an opening
+* `IncompleteEscape`: on an accepted run, a group of challenges leaves doom at a boundary one of
+  whose committed words the list leaves incomplete (`Complete`: every position of the word is read by an opening
   that climbs through listed inputs).
-* `CompleteEscape`: a group of challenges leaves doom at a boundary whose committed words are
-  complete.
+* `CompleteEscape`: on an accepted run, a group of challenges leaves doom at a boundary whose
+  committed words are complete.
 
 A word under a root is complete exactly when the list holds its whole tree; without a collision
 it is then the word the root commits to, whatever else the list holds. A word with an unlisted
@@ -158,30 +158,33 @@ def LeavesDoom (hash : Bytes → Option Digest) (perm : KeccakState → Option K
 
 /-! ## The events -/
 
+/-- **The run accepts** with the hash's and the permutation's answers. -/
+def Accepted (hash : Bytes → Option Digest) (perm : KeccakState → Option KeccakState)
+    (π : Proof) : Prop :=
+  Rom.verify hash perm (seedOf prog input) (programOf prog input) π = some true
+
 /-- **An unlisted input**: the verifier accepts with the hash's answers, and not with the answers
 the list explains: the accepted run hashes an input outside the list and the IV input. -/
 def Unlisted (hash : Bytes → Option Digest) (perm : KeccakState → Option KeccakState)
     (L : List Bytes) (π : Proof) : Prop :=
-  Rom.verify hash perm (seedOf prog input) (programOf prog input) π = some true ∧
-    Rom.verify (listedTable prog hash L) perm (seedOf prog input) (programOf prog input) π ≠
-      some true
+  Accepted prog input hash perm π ∧ ¬ Accepted prog input (listedTable prog hash L) perm π
 
 /-- **A collision among the listed inputs**: two distinct ones, the IV input among them, with
 one digest. -/
 def Collision (hash : Bytes → Option Digest) (L : List Bytes) : Prop :=
   ∃ x ∈ ivInput prog :: L, ∃ y ∈ ivInput prog :: L, x ≠ y ∧ ∃ d, hash x = some d ∧ hash y = some d
 
-/-- **An escape over an incomplete word**: a group of the listed history leaves doom at a
+/-- **An escape over an incomplete word**: the run accepts, and a group of the listed history leaves doom at a
 boundary one of whose committed words the list leaves incomplete. -/
 def IncompleteEscape (hash : Bytes → Option Digest) (perm : KeccakState → Option KeccakState)
     (L : List Bytes) (π : Proof) : Prop :=
-  ∃ h h_e, LeavesDoom prog input hash perm L π h h_e ∧ ¬ CompleteAt prog input hash perm L π h
+  Accepted prog input hash perm π ∧ ∃ h h_e, LeavesDoom prog input hash perm L π h h_e ∧ ¬ CompleteAt prog input hash perm L π h
 
-/-- **An escape over complete words**: a group of the listed history, its challenges the ones
+/-- **An escape over complete words**: the run accepts, and a group of the listed history, its challenges the ones
 the permutation produced, leaves doom at a boundary whose committed words are complete. -/
 def CompleteEscape (hash : Bytes → Option Digest) (perm : KeccakState → Option KeccakState)
     (L : List Bytes) (π : Proof) : Prop :=
-  ∃ h h_e, LeavesDoom prog input hash perm L π h h_e ∧ CompleteAt prog input hash perm L π h
+  Accepted prog input hash perm π ∧ ∃ h h_e, LeavesDoom prog input hash perm L π h h_e ∧ CompleteAt prog input hash perm L π h
 
 end
 end Recursion

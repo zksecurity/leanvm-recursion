@@ -143,8 +143,8 @@ theorem singleProofCore_holds : SingleProofCore := by
   obtain ⟨h₀, hp, hb, hD⟩ := doomed_of_not_extracted prog input hv hne
   obtain ⟨h, h_e, -, hpe, hbh, hg, hDh, hDe⟩ := escape_of_doomedRun _ hinj hv hp hb hD
   by_cases hc : CompleteAt prog input keccakAnswers keccakPermAnswers L π h
-  · exact Or.inr (Or.inr (Or.inr ⟨h, h_e, ⟨hpe, hbh, hg, hDh, hDe⟩, hc⟩))
-  · exact Or.inr (Or.inr (Or.inl ⟨h, h_e, ⟨hpe, hbh, hg, hDh, hDe⟩, hc⟩))
+  · exact Or.inr (Or.inr (Or.inr ⟨hfull, h, h_e, ⟨hpe, hbh, hg, hDh, hDe⟩, hc⟩))
+  · exact Or.inr (Or.inr (Or.inl ⟨hfull, h, h_e, ⟨hpe, hbh, hg, hDh, hDe⟩, hc⟩))
 
 end
 end Recursion

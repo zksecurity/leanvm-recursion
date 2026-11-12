@@ -143,12 +143,13 @@ def collisionB (hash : Bytes → Option Digest) (L : List Bytes) : Bool :=
   (ivInput prog :: L).any fun x ↦ (ivInput prog :: L).any fun y ↦
     decide (x ≠ y) && sameDigestB hash x y
 
-/-- **The escape checker**, for the doom predicate `d`: no collision among the listed inputs, and
-some group of the computed listed history leaves `d` from a boundary whose committed words are
-complete. -/
+/-- **The escape checker**, for the doom predicate `d`: no collision among the listed inputs, the
+run accepts, and some group of the computed listed history leaves `d` from a boundary whose
+committed words are complete. -/
 def escapeCheck (d : List Ev → Bool) (hash : Bytes → Option Digest)
     (perm : KeccakState → Option KeccakState) (L : List Bytes) (π : Proof) : Bool :=
   !collisionB prog hash L &&
+    decide (Rom.verify hash perm (seedOf prog input) (programOf prog input) π = some true) &&
     (historyC prog input hash perm L π).inits.any fun h_e ↦ h_e.inits.any fun h ↦
       boundaryB h && groupEndB (programOf prog input) h h_e && d h && !d h_e &&
         ((listedRoots prog input hash perm L π).take (commits h).length).all

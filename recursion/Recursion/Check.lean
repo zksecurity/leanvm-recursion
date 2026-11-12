@@ -178,17 +178,18 @@ theorem escapeCheckDecides_holds : EscapeCheckDecides := by
   have hcov : Extraction.MerkleProofs.KeysCover (listedTable prog hash L) (ivInput prog :: L) :=
     keysCover_listedAnswers hash (ivInput prog :: L)
   simp only [escapeCheck, hb, Bool.not_false, Bool.true_and, historyC_eq hcol,
-    List.any_eq_true, List.mem_inits, Bool.and_eq_true, Bool.not_eq_true', List.all_eq_true]
-  simp only [hcol, not_false_eq_true, true_and, CompleteEscape, LeavesDoom, CompleteAt]
+    List.any_eq_true, List.mem_inits, Bool.and_eq_true, Bool.not_eq_true', List.all_eq_true,
+    decide_eq_true_eq]
+  simp only [hcol, not_false_eq_true, true_and, CompleteEscape, LeavesDoom, CompleteAt, Accepted]
   constructor
-  · rintro ⟨h_e, hpe, h, hp, ⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩⟩
-    refine ⟨h, h_e, ⟨hpe, (boundaryB_iff h).mp h1, (groupEndB_iff _ hp).mp h2,
+  · rintro ⟨hacc, h_e, hpe, h, hp, ⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩⟩
+    refine ⟨hacc, h, h_e, ⟨hpe, (boundaryB_iff h).mp h1, (groupEndB_iff _ hp).mp h2,
       (hd h (hp.trans hpe)).mp h3, fun hD ↦ ?_⟩, fun r hr ↦ (completeB_iff hinj hcov r).mp (h5 r hr)⟩
     rw [← hd h_e hpe] at hD
     rw [hD] at h4
     cases h4
-  · rintro ⟨h, h_e, ⟨hpe, h1, h2, h3, h4⟩, h5⟩
-    refine ⟨h_e, hpe, h, h2.1, ⟨⟨⟨⟨(boundaryB_iff h).mpr h1, (groupEndB_iff _ h2.1).mpr h2⟩,
+  · rintro ⟨hacc, h, h_e, ⟨hpe, h1, h2, h3, h4⟩, h5⟩
+    refine ⟨hacc, h_e, hpe, h, h2.1, ⟨⟨⟨⟨(boundaryB_iff h).mpr h1, (groupEndB_iff _ h2.1).mpr h2⟩,
       (hd h (h2.1.trans hpe)).mpr h3⟩, ?_⟩, fun r hr ↦ (completeB_iff hinj hcov r).mpr (h5 r hr)⟩⟩
     cases hdh : d h_e
     · rfl
