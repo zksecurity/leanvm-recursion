@@ -14,7 +14,8 @@ public import LeanVM.Protocol.Errors
 /-!
 # The events against an ideal permutation
 
-The tree theorem (`TreeBound`) charges five advantages at the deployed Keccak. Each is bounded
+Knowledge soundness of the recursion (`RecursionKnowledgeSoundness`) charges five advantages at the
+deployed Keccak. Each is bounded
 here in leanVM's random-permutation model (`Rpm.runAdversaryThen`: an adversary with coins
 querying `π` and `π⁻¹`, then a computation with Keccak-256 the sponge over `π` and Keccak-f[1600]
 `π`), for an adversary that outputs a list of records of the event's kind, with one budget over the

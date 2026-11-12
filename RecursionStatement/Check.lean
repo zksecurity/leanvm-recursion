@@ -27,7 +27,7 @@ among the listed inputs and a group leaves doom over complete words. On a list w
 the committed words are a classical choice; that case is the event `Collision`, and the checker
 answers `false`.
 
-Proved: `Recursion.escapeCheckDecides_holds` (`Recursion/Check.lean`).
+Proved: `Recursion.escapeCheckDecides` (`Recursion/Check.lean`).
 -/
 
 namespace Recursion

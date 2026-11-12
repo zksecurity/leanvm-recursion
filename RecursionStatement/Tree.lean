@@ -2,7 +2,7 @@
   RecursionStatement.Tree
 
   Soundness across recursion levels at the deployed Keccak: the tree extractor, the tree theorem,
-  the application statement and the bound by advantages over one tree adversary.
+  the application statement and knowledge soundness, a bound by advantages over one tree adversary.
 -/
 
 module
@@ -59,9 +59,10 @@ to the frontier, or two DA claims have one digest, or `c`'s digest is the zero d
 rows are then codewords needs the membership challenge's derivation, which no statement here
 models.
 
-**`TreeBound`**: for an adversary given as a function `A` of coins drawn from `μ`, the probability
-that the outer verifier accepts and the tree is not good is at most the sum of five advantages,
-each the probability that one event holds at some node of the extracted tree, on the same coins.
+**`RecursionKnowledgeSoundness`**: for an adversary given as a function `A` of coins drawn from
+`μ`, the probability that the outer verifier accepts and the tree is not good is at most the sum of
+five advantages, each the probability that one event holds at some node of the extracted tree, on
+the same coins.
 -/
 
 namespace Recursion
@@ -241,7 +242,7 @@ def ApplicationSoundness : Prop :=
       (SignaturesHeld d s (extractTree D L d s π) ∧ DaHeld d s (extractTree D L d s π)) ∨
         ∃ n ∈ extractTree D L d s π, NodeEvent L n
 
-/-! ## The bound -/
+/-! ## Knowledge soundness -/
 
 /-- What a tree adversary outputs: a root statement, a root proof and a list of hash inputs. -/
 structure TreeOutput where
@@ -267,10 +268,11 @@ noncomputable def advantage (E : List Bytes → TreeNode → Prop) : ℝ≥0∞ 
 
 end Bound
 
-/-- **The bound with advantages**: for a decoder program satisfying `GuestKnowledgeSoundness`, the
-probability that the outer verifier accepts and the tree is not good is at most the awareness,
-list-collision, escape, batching and digest-collision advantages over the same tree. -/
-def TreeBound : Prop :=
+/-- **Knowledge soundness of the recursion**: for a decoder program satisfying
+`GuestKnowledgeSoundness`, the probability that the outer verifier accepts and the tree is not good
+is at most the awareness, list-collision, escape, batching and digest-collision advantages over the
+same tree. -/
+def RecursionKnowledgeSoundness : Prop :=
   ∀ (D : Cost.MachineProgram), GuestKnowledgeSoundness D →
     ∀ {Ω : Type} (μ : PMF Ω) (A : Ω → TreeOutput) (d : ℕ),
       μ.toOuterMeasure {ω | RootAccepted (A ω).statement (A ω).proof ∧ ¬ TreeGood (treeOf A D d ω)} ≤

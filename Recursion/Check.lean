@@ -19,7 +19,7 @@ public import Recursion.Core
 * `completeB_iff`: the top-down descent reaching a leaf at every position is completeness
   (`descend_of_openOne`, `openOne_of_descend`).
 * `boundaryB_iff`, `groupEndB_iff`, `collisionB_iff`: the other checks.
-* `escapeCheckDecides_holds : EscapeCheckDecides`.
+* `escapeCheckDecides`, the statement `EscapeCheckDecides`.
 -/
 
 namespace Recursion
@@ -203,8 +203,14 @@ theorem escapeCheck_iff (d : List Ev → Bool) (prog : LeanIsaProgram) (input : 
     · exact absurd ((hd h_e hpe).mp hdh) h4
 
 /-- **The escape checker decides the escape over complete words.** -/
-theorem escapeCheckDecides_holds : EscapeCheckDecides :=
-  fun d prog input hash perm L π hd ↦ escapeCheck_iff d prog input hash perm L π fun _ ↦ hd
+theorem escapeCheckDecides (d : List Ev → Bool) (prog : LeanIsaProgram) (input : PublicInput)
+    (hash : Bytes → Option Digest) (perm : KeccakState → Option KeccakState) (L : List Bytes)
+    (π : Proof)
+    (hd : ∀ h, h <+: listedHistory prog input hash perm L π →
+      (d h = true ↔ (LeanVM.Protocol.EndToEnd.Sound.leanVmCert prog input).D h)) :
+    escapeCheck prog input d hash perm L π = true ↔
+      ¬ Collision prog hash L ∧ CompleteEscape prog input hash perm L π :=
+  escapeCheck_iff d prog input hash perm L π fun _ ↦ hd
 
 end
 end Recursion

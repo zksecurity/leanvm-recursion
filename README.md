@@ -27,18 +27,17 @@ and each event is a concrete statement about Keccak and the adversary's output, 
 The first theorem is about a single proof. The adversary outputs a program, a public input, a proof and its list.
 
 ```lean
-def SingleProofCore : Prop :=
-  ∀ (prog : LeanIsaProgram) (input : PublicInput) (π : Proof) (L : List Bytes),
-    Id.run (LeanVM.leanVmVerifier keccakF1600 prog input π) = true →
-    (¬ ∃ t, Extraction.extract prog input (bytecodeWords prog) (listedAnswers keccakAnswers L) L π =
-      some t ∧ ValidExecution prog input t) →
+theorem singleProofCore (prog : LeanIsaProgram) (input : PublicInput) (π : Proof) (L : List Bytes)
+    (hacc : Id.run (LeanVM.leanVmVerifier keccakF1600 prog input π) = true)
+    (hext : ¬ ∃ t, Extraction.extract prog input (bytecodeWords prog)
+      (listedAnswers keccakAnswers L) L π = some t ∧ ValidExecution prog input t) :
     Unlisted prog input keccakAnswers keccakPermAnswers L π ∨
       Collision prog keccakAnswers L ∨
       IncompleteEscape prog input keccakAnswers keccakPermAnswers L π ∨
       CompleteEscape prog input keccakAnswers keccakPermAnswers L π
 ```
 
-The first hypothesis says that leanVM's verifier, run with Keccak-f[1600], accepts. The second says that leanVM's extractor, given only the list, does not return a valid execution of the program. The conclusion is one of four events.
+The hypothesis `hacc` says that leanVM's verifier, run with Keccak-f[1600], accepts. The hypothesis `hext` says that leanVM's extractor, given only the list, does not return a valid execution of the program. The conclusion is one of four events.
 
 | Event | What happened | What rules it out |
 |---|---|---|
@@ -71,10 +70,9 @@ def treeNodes (D : Cost.MachineProgram) (L : List Bytes) :
 It is an ordinary computable function of the adversary's output: no randomness, no search and no rewinding. The decoder `D` is a program of leanVM's cost machine, and the theorems hold for every decoder for which leanVM's guest soundness statement holds.
 
 ```lean
-def TreeSoundness : Prop :=
-  ∀ (D : Cost.MachineProgram), GuestKnowledgeSoundness D →
-    ∀ (L : List Bytes) (d : ℕ) (s : NodeStatement) (π : Proof), RootAccepted s π →
-      TreeGood (extractTree D L d s π) ∨ ∃ n ∈ extractTree D L d s π, NodeEvent L n
+theorem treeSoundness (D : Cost.MachineProgram) (hG : GuestKnowledgeSoundness D) (L : List Bytes)
+    (d : ℕ) (s : NodeStatement) (π : Proof) (h : RootAccepted s π) :
+    TreeGood (extractTree D L d s π) ∨ ∃ n ∈ extractTree D L d s π, NodeEvent L n
 ```
 
 If the root is accepted, then to every depth $d$ the extracted tree is *good*, or a named event holds at one of its nodes. Good means that every node's decoded witness satisfies leanVM's relation for the statement its parent gave it: every signature claim is backed by a raw signature that verifies or is passed to a child, the data-availability claim is opened here, empty or passed to a child, every child's proof is accepted, and the children's claims about the program are folded correctly into the node's own.
@@ -88,7 +86,7 @@ The events at a node are the four above, at that node's proof, and two that belo
 
 A second theorem states what a good tree means for the application. Every signature claim of the root has a raw signature that verifies somewhere in the tree, or was passed down to depth $d$, where extraction stopped. The root's data-availability claim is opened by some node's matrix or was passed down to depth $d$, unless it is empty or two such claims have the same digest.
 
-A third theorem turns the implication into a bound, and is the statement to quote. Take any adversary $\mathcal{A}$ that draws coins from some distribution and outputs a root statement, a root proof and its list. Then
+The headline theorem is knowledge soundness of the recursion, which turns the implication into a bound. Take any adversary $\mathcal{A}$ that draws coins from some distribution and outputs a root statement, a root proof and its list. Then
 
 ```math
 \Pr\big[\,\text{root accepted} \,\wedge\, \text{tree not good}\,\big] \;\le\; \mathsf{Adv}^{\text{aware}}_{\mathcal{A}} + \mathsf{Adv}^{\text{list-coll}}_{\mathcal{A}} + \mathsf{Adv}^{\text{escape}}_{\mathcal{A}} + \mathsf{Adv}^{\text{batch}}_{\mathcal{A}} + \mathsf{Adv}^{\text{digest-coll}}_{\mathcal{A}},
@@ -97,16 +95,15 @@ A third theorem turns the implication into a bound, and is the statement to quot
 where each $\mathsf{Adv}$ is the probability, over the same coins, that the event holds at some node of the extracted tree. In Lean:
 
 ```lean
-def TreeBound : Prop :=
-  ∀ (D : Cost.MachineProgram), GuestKnowledgeSoundness D →
-    ∀ {Ω : Type} (μ : PMF Ω) (A : Ω → TreeOutput) (d : ℕ),
-      μ.toOuterMeasure {ω | RootAccepted (A ω).statement (A ω).proof ∧ ¬ TreeGood (treeOf A D d ω)} ≤
-        advantage μ A D d Unaware + advantage μ A D d (fun L _ ↦ ListCollision L) +
-          advantage μ A D d EscapeAt + advantage μ A D d (fun _ n ↦ BatchBadAt n) +
-          advantage μ A D d (fun _ n ↦ DigestCollisionAt n)
+theorem recursionKnowledgeSoundness (D : Cost.MachineProgram) (hG : GuestKnowledgeSoundness D)
+    {Ω : Type} (μ : PMF Ω) (A : Ω → TreeOutput) (d : ℕ) :
+    μ.toOuterMeasure {ω | RootAccepted (A ω).statement (A ω).proof ∧ ¬ TreeGood (treeOf A D d ω)} ≤
+      advantage μ A D d Unaware + advantage μ A D d (fun L _ ↦ ListCollision L) +
+        advantage μ A D d EscapeAt + advantage μ A D d (fun _ n ↦ BatchBadAt n) +
+        advantage μ A D d (fun _ n ↦ DigestCollisionAt n)
 ```
 
-Here `μ` is the distribution of the coins `ω`, `A ω` is the adversary's output on them and `treeOf A D d ω` is the tree extracted from that output to depth `d`. The five terms are the five kinds of event, the two awareness events counted together, and `advantage μ A D d E` is the probability that the event `E` holds at some node of that tree. The adversary is an arbitrary function of its coins, so the bound holds for every adversary, and it says that breaking recursion is no easier than causing one of the five events.
+Here `hG` is the guest soundness hypothesis, `μ` is the distribution of the coins `ω`, `A ω` is the adversary's output on them and `treeOf A D d ω` is the tree extracted from that output to depth `d`. The five terms are the five kinds of event, the two awareness events counted together, and `advantage μ A D d E` is the probability that the event `E` holds at some node of that tree. The adversary is an arbitrary function of its coins, so the bound holds for every adversary, and it says that breaking recursion is no easier than causing one of the five events.
 
 ## How rare the events are for an ideal hash
 
@@ -147,9 +144,9 @@ def escapeGame (prog : LeanIsaProgram) (input : PublicInput) (hash : Bytes → O
     (perm : KeccakState → Option KeccakState) (L : List Bytes) (π : Proof) : Bool :=
   escapeCheck prog input (leanVmDoom prog input) hash perm L π
 
-def EscapeGameDecides : Prop :=
-  ∀ (prog : LeanIsaProgram) (input : PublicInput) (hash : Bytes → Option Digest)
-    (perm : KeccakState → Option KeccakState) (L : List Bytes) (π : Proof),
+theorem escapeGameDecides (prog : LeanIsaProgram) (input : PublicInput)
+    (hash : Bytes → Option Digest) (perm : KeccakState → Option KeccakState) (L : List Bytes)
+    (π : Proof) :
     escapeGame prog input hash perm L π = true ↔
       ¬ Collision prog hash L ∧ CompleteEscape prog input hash perm L π
 ```
@@ -173,7 +170,7 @@ Completeness, that honest proofs are accepted, is part of leanVM's formalization
 
 ## Reading the code
 
-Statements and proofs are kept apart, as in leanVM's formalization. `RecursionStatement/` contains only definitions and the statements of the end theorems, and can be read without any proof. `Recursion/` contains the proofs.
+Statements and proofs are kept apart, as in leanVM's formalization. `RecursionStatement/` contains only definitions, with each end statement written out as a definition of its own, and can be read without any proof. `Recursion/` contains the proofs, and its last file checks every end theorem against its statement.
 
 | Where | What |
 |---|---|
@@ -181,7 +178,7 @@ Statements and proofs are kept apart, as in leanVM's formalization. `RecursionSt
 | `RecursionStatement/Tree.lean` | The tree extractor and the three tree theorems. |
 | `RecursionStatement/Ideal.lean` | The bounds against an ideal permutation. |
 | `RecursionStatement/Check.lean`, `Game.lean`, `Doom/` | The escape game and the executable doom. |
-| `Recursion/Theorems.lean`, `Recursion/IdealTheorems.lean` | The end theorems proved against their statements, with the axiom checks. |
+| `Recursion/Theorems.lean`, `Recursion/IdealTheorems.lean` | The end theorems checked against their statements, with the axiom checks. |
 
 ## Building
 

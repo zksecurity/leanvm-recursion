@@ -21,17 +21,24 @@ game (`Doom.escapeGameWith_iff`).
 namespace Recursion
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Rom LeanVM.Protocol.Verifier
+open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
 
 @[expose] public section
 
 /-- **The computed doom is leanVM's.** -/
-theorem leanVmDoomDecides_holds : LeanVmDoomDecides :=
-  fun prog _ _ hr ↦ Doom.doomFrom_iff (Doom.keccakDecides (Doom.stackedDecides prog)) hr
+theorem leanVmDoomDecides (prog : LeanIsaProgram) (input : PublicInput) (h : List Ev)
+    (hr : (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)).Reachable h) :
+    leanVmDoom prog input h = true ↔ (LeanVM.Protocol.EndToEnd.Sound.leanVmCert prog input).D h :=
+  Doom.doomFrom_iff (Doom.keccakDecides (Doom.stackedDecides prog)) hr
 
 /-- **The escape game decides the escape over complete words.** -/
-theorem escapeGameDecides_holds : EscapeGameDecides :=
-  fun prog input hash perm L π ↦
-    Doom.escapeGameWith_iff prog input (Doom.keccakDecides (Doom.stackedDecides prog)) hash perm L π
+theorem escapeGameDecides (prog : LeanIsaProgram) (input : PublicInput)
+    (hash : Bytes → Option Digest) (perm : KeccakState → Option KeccakState) (L : List Bytes)
+    (π : Proof) :
+    escapeGame prog input hash perm L π = true ↔
+      ¬ Collision prog hash L ∧ CompleteEscape prog input hash perm L π :=
+  Doom.escapeGameWith_iff prog input (Doom.keccakDecides (Doom.stackedDecides prog)) hash perm L π
 
 end
 end Recursion

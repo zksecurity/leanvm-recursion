@@ -21,7 +21,7 @@ inputs and the list, returns no valid execution, then one of the events of
 run, a collision among the listed inputs, an escape from doom over an incomplete word, or an
 escape from doom over complete words.
 
-Proved: `Recursion.singleProofCore_holds` (`Recursion/Core.lean`).
+Proved: `Recursion.singleProofCore` (`Recursion/Core.lean`).
 -/
 
 namespace Recursion

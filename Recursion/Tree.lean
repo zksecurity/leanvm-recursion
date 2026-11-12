@@ -17,7 +17,7 @@ public import LeanVM.Guest.Binding
 Truth propagates from the root down. At a node whose proof the deployed verifier accepts and
 whose deferred claim holds (`node_sound`):
 
-1. the single-proof core (`singleProofCore_holds`) gives the node's execution from the list, or
+1. the single-proof core (`singleProofCore`) gives the node's execution from the list, or
    one of its four events;
 2. `GuestKnowledgeSoundness` decodes the execution into a seed, a statement of the node's digest
    and a witness holding it, and leanVM's parse reads the decoder's output back
@@ -28,8 +28,8 @@ whose deferred claim holds (`node_sound`):
 Then leanVM's `Guest.Batch.children_sound`, from `batch_sound` and `verify_of_verifyDeferred`, makes
 every child's proof one the deployed verifier accepts and its deferred claim true, or a batching
 challenge of the node bad (`tree_sound`, by induction on the depth). The application follows from
-a good tree by the same induction (`xmss_held`, `sphincs_held`, `da_held`), and the bound is a union
-bound over the five events (`treeBound_holds`).
+a good tree by the same induction (`xmss_held`, `sphincs_held`, `da_held`), and knowledge soundness
+is a union bound over the five events (`recursionKnowledgeSoundness`).
 -/
 
 namespace Recursion
@@ -76,7 +76,7 @@ theorem node_sound (hG : GuestKnowledgeSoundness D) {L : List Bytes} {s : NodeSt
     Explained ⟨level, s, π, nodeDecoding D L s π⟩ ∨
       NodeEvent L ⟨level, s, π, nodeDecoding D L s π⟩ := by
   rcases hx : nodeExecution L s π with _ | t
-  · have hcore := singleProofCore_holds Guest.guestProgram (nodeInput s) π L (accepts_of_verify hacc)
+  · have hcore := singleProofCore Guest.guestProgram (nodeInput s) π L (accepts_of_verify hacc)
       (by
         rintro ⟨t, ht, -⟩
         have ht' : nodeExecution L s π = some t := ht
@@ -158,7 +158,9 @@ theorem verify_of_rootAccepted {s : NodeStatement} {π : Proof} (h : RootAccepte
   exact h1
 
 /-- **Soundness across recursion levels.** -/
-theorem treeSoundness_holds : TreeSoundness := fun _ hG L d s π h ↦
+theorem treeSoundness (D : Cost.MachineProgram) (hG : GuestKnowledgeSoundness D) (L : List Bytes)
+    (d : ℕ) (s : NodeStatement) (π : Proof) (h : RootAccepted s π) :
+    TreeGood (extractTree D L d s π) ∨ ∃ n ∈ extractTree D L d s π, NodeEvent L n :=
   tree_sound hG L d 0 s π (verify_of_rootAccepted h) h.2
 
 /-! ## The application -/
@@ -280,17 +282,24 @@ theorem daHeld_of_good {L : List Bytes} {d : ℕ} {s : NodeStatement} {π : Proo
   · exact Or.inr (Or.inl ⟨n, hn, by rw [hl, Nat.zero_add], he⟩)
 
 /-- **The application statement.** -/
-theorem applicationSoundness_holds : ApplicationSoundness := by
-  intro D hG L d s π h
-  rcases treeSoundness_holds D hG L d s π h with hg | he
+theorem applicationSoundness (D : Cost.MachineProgram) (hG : GuestKnowledgeSoundness D)
+    (L : List Bytes) (d : ℕ) (s : NodeStatement) (π : Proof) (h : RootAccepted s π) :
+    (SignaturesHeld d s (extractTree D L d s π) ∧ DaHeld d s (extractTree D L d s π)) ∨
+      ∃ n ∈ extractTree D L d s π, NodeEvent L n := by
+  rcases treeSoundness D hG L d s π h with hg | he
   · exact Or.inl ⟨signaturesHeld_of_good hg, daHeld_of_good hg⟩
   · exact Or.inr he
 
-/-! ## The bound -/
+/-! ## Knowledge soundness -/
 
-/-- **The bound with advantages**: a union bound over the five events, on the same tree. -/
-theorem treeBound_holds : TreeBound := by
-  intro D hG Ω μ A d
+/-- **Knowledge soundness of the recursion**: a union bound over the five events, on the same
+tree. -/
+theorem recursionKnowledgeSoundness (D : Cost.MachineProgram) (hG : GuestKnowledgeSoundness D)
+    {Ω : Type} (μ : PMF Ω) (A : Ω → TreeOutput) (d : ℕ) :
+    μ.toOuterMeasure {ω | RootAccepted (A ω).statement (A ω).proof ∧ ¬ TreeGood (treeOf A D d ω)} ≤
+      advantage μ A D d Unaware + advantage μ A D d (fun L _ ↦ ListCollision L) +
+        advantage μ A D d EscapeAt + advantage μ A D d (fun _ n ↦ BatchBadAt n) +
+        advantage μ A D d (fun _ n ↦ DigestCollisionAt n) := by
   set m := μ.toOuterMeasure
   let S : (List Bytes → TreeNode → Prop) → Set Ω :=
     fun E ↦ {ω | ∃ n ∈ treeOf A D d ω, E (A ω).list n}
@@ -298,7 +307,7 @@ theorem treeBound_holds : TreeBound := by
       S Unaware ∪ S (fun L _ ↦ ListCollision L) ∪ S EscapeAt ∪ S (fun _ n ↦ BatchBadAt n) ∪
         S (fun _ n ↦ DigestCollisionAt n) := by
     rintro ω ⟨hacc, hng⟩
-    rcases treeSoundness_holds D hG (A ω).list d (A ω).statement (A ω).proof hacc with hg | ⟨n, hn, he⟩
+    rcases treeSoundness D hG (A ω).list d (A ω).statement (A ω).proof hacc with hg | ⟨n, hn, he⟩
     · exact absurd hg hng
     · rcases he with h | h | h | h | h
       · exact Or.inl (Or.inl (Or.inl (Or.inl ⟨n, hn, h⟩)))

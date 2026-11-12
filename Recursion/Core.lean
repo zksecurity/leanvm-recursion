@@ -16,8 +16,8 @@ public import Recursion.Total
 /-!
 # The single-proof core
 
-`singleProofCore_holds : SingleProofCore`. Let the verifier accept at Keccak and the extractor
-fail on the list `L`. Write `Hl` for the answers the list explains (`listedTable`).
+`singleProofCore`, the statement `SingleProofCore`. Let the verifier accept at Keccak and the
+extractor fail on the list `L`. Write `Hl` for the answers the list explains (`listedTable`).
 
 1. Unless `Unlisted`, the run accepts with `Hl` (`verify_keccak` for the full answers).
 2. Unless `Collision`, `Hl` is injective.
@@ -118,8 +118,14 @@ theorem collision_of_not_answersInj {prog : LeanIsaProgram} {hash : Bytes → Op
 /-! ## The core -/
 
 /-- **The single-proof core at the deployed Keccak.** -/
-theorem singleProofCore_holds : SingleProofCore := by
-  intro prog input π L hacc hext
+theorem singleProofCore (prog : LeanIsaProgram) (input : PublicInput) (π : Proof) (L : List Bytes)
+    (hacc : Id.run (LeanVM.leanVmVerifier keccakF1600 prog input π) = true)
+    (hext : ¬ ∃ t, Extraction.extract prog input (bytecodeWords prog)
+      (listedAnswers keccakAnswers L) L π = some t ∧ ValidExecution prog input t) :
+    Unlisted prog input keccakAnswers keccakPermAnswers L π ∨
+      Collision prog keccakAnswers L ∨
+      IncompleteEscape prog input keccakAnswers keccakPermAnswers L π ∨
+      CompleteEscape prog input keccakAnswers keccakPermAnswers L π := by
   have hfull := verify_keccak hacc
   by_cases hU : Rom.verify (listedTable prog keccakAnswers L) keccakPermAnswers (seedOf prog input)
       (programOf prog input) π = some true

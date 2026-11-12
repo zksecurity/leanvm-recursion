@@ -32,7 +32,7 @@ the listed inputs is a run (the domain of agreement; with a collision the game a
 **`EscapeGameDecides`**: `escapeGame` is `true` exactly when there is no collision among the listed
 inputs and `CompleteEscape` holds.
 
-Proved: `Recursion.leanVmDoomDecides_holds`, `Recursion.escapeGameDecides_holds`
+Proved: `Recursion.leanVmDoomDecides`, `Recursion.escapeGameDecides`
 (`Recursion/Game.lean`).
 -/
 
