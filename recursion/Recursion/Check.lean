@@ -165,12 +165,19 @@ theorem collisionB_iff (hash : Bytes → Option Digest) (L : List Bytes) :
 
 /-! ## The checker -/
 
-/-- **The escape checker decides the escape over complete words.** -/
-theorem escapeCheckDecides_holds : EscapeCheckDecides := by
-  intro d prog input hash perm L π hd
+/-- **The escape checker decides the escape over complete words**, for a doom predicate that
+agrees with leanVM's on the listed history when the list has no collision. -/
+theorem escapeCheck_iff (d : List Ev → Bool) (prog : LeanIsaProgram) (input : PublicInput)
+    (hash : Bytes → Option Digest) (perm : KeccakState → Option KeccakState) (L : List Bytes)
+    (π : Proof)
+    (hd : ¬ Collision prog hash L → ∀ h, h <+: listedHistory prog input hash perm L π →
+      (d h = true ↔ (LeanVM.Protocol.EndToEnd.Sound.leanVmCert prog input).D h)) :
+    escapeCheck prog input d hash perm L π = true ↔
+      ¬ Collision prog hash L ∧ CompleteEscape prog input hash perm L π := by
   by_cases hcol : Collision prog hash L
   · have : collisionB prog hash L = true := (collisionB_iff hash L).mpr hcol
     simp [escapeCheck, this, hcol]
+  have hd := hd hcol
   have hb : collisionB prog hash L = false := by
     rw [← Bool.not_eq_true, collisionB_iff]
     exact hcol
@@ -194,6 +201,10 @@ theorem escapeCheckDecides_holds : EscapeCheckDecides := by
     cases hdh : d h_e
     · rfl
     · exact absurd ((hd h_e hpe).mp hdh) h4
+
+/-- **The escape checker decides the escape over complete words.** -/
+theorem escapeCheckDecides_holds : EscapeCheckDecides :=
+  fun d prog input hash perm L π hd ↦ escapeCheck_iff d prog input hash perm L π fun _ ↦ hd
 
 end
 end Recursion

@@ -8,6 +8,7 @@
 module
 
 public import RecursionStatement.Doom.Pub
+public import RecursionStatement.Check
 
 /-!
 # The certificate's doom
@@ -22,6 +23,7 @@ opening from the claims.
 * `candsOfList`: the candidates of a committed word as oracles of the leanISA instance (`candsOf`).
 * `restB`, `realB`: `restSpec`, `realSpec`; `leanVmB`: `leanVmSpec`.
 * `doomFrom dK h`: the certificate's doom at the history `h`.
+* `escapeGameWith dK`: the escape checker at `doomFrom dK`.
 -/
 
 namespace Recursion.Doom
@@ -30,6 +32,7 @@ open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.C
 open LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Front
 open LeanVM.Protocol.EndToEnd.Sound LeanVM.Protocol.LeanIsa
 open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
+open LeanVM.Protocol.KeccakHash
 
 @[expose] public section
 
@@ -71,6 +74,13 @@ def leanVmB (dK : Sizes → ℕ → List Verifier.ColumnClaim → List Ev → Li
 def doomFrom (dK : Sizes → ℕ → List Verifier.ColumnClaim → List Ev → List Ev → Bool)
     (h : List Ev) : Bool :=
   leanVmB prog input dK [] h
+
+/-- **The escape game** at the doom `doomFrom dK`: no collision among the listed inputs, the run
+accepts, and a group of the listed history leaves the doom from a boundary over complete words. -/
+def escapeGameWith (dK : Sizes → ℕ → List Verifier.ColumnClaim → List Ev → List Ev → Bool)
+    (hash : Bytes → Option Digest) (perm : KeccakState → Option KeccakState) (L : List Bytes)
+    (π : Proof) : Bool :=
+  escapeCheck prog input (doomFrom prog input dK) hash perm L π
 
 end
 end Recursion.Doom
