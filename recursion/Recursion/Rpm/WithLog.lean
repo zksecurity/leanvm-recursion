@@ -26,19 +26,6 @@ open OracleComp OracleSpec
 
 variable {β : Type}
 
-/-- A call and its answer, as an entry of a log. -/
-def toEntry : (t : KeccakCalls.Domain) → KeccakCalls.Range t → Entry
-  | .inl x, u => .inl (x, u)
-  | .inr s, u => .inr (s, u)
-
-/-- Answer a call by the oracle and record it. -/
-def logImpl : QueryImpl KeccakCalls (StateT Log (OracleComp KeccakCalls)) := fun t ↦
-  StateT.mk fun ℓ ↦ (fun u ↦ (u, ℓ ++ [toEntry t u])) <$> liftM (KeccakCalls.query t)
-
-/-- **The computation with the answers it was given.** -/
-def withLog (X : OracleComp KeccakCalls β) : OracleComp KeccakCalls (β × Log) :=
-  (simulateQ logImpl X).run []
-
 theorem run_logImpl_query_bind (t : KeccakCalls.Domain)
     (k : KeccakCalls.Range t → OracleComp KeccakCalls β) (ℓ₀ : Log) :
     (simulateQ logImpl (liftM (KeccakCalls.query t) >>= k)).run ℓ₀ =

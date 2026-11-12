@@ -33,17 +33,6 @@ open LeanVM.Protocol.EndToEnd.Sound LeanVM.Rpm LeanVM.Node Recursion.Rom
 open OracleComp OracleSpec
 open scoped ENNReal
 
-/-- A pair of seeded statements, the record of a digest collision. -/
-abbrev DigestRecord : Type := Digest × NodeStatement × Digest × NodeStatement
-
-/-- The first `N` records whose candidate inputs have at most `b` bytes. -/
-def shortRecords (b N : ℕ) (rs : List DigestRecord) : List DigestRecord :=
-  (rs.take N).filter fun r ↦ (candidateInputs r).all fun x ↦ decide (x.length ≤ b)
-
-/-- Their candidate inputs. -/
-def shortInputs (b N : ℕ) (rs : List DigestRecord) : List Bytes :=
-  (shortRecords b N rs).flatMap candidateInputs
-
 theorem length_shortInputs_le (b N : ℕ) (rs : List DigestRecord) :
     (shortInputs b N rs).length ≤ 6 * N := by
   rw [shortInputs, List.length_flatMap]

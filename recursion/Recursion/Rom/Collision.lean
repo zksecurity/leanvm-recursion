@@ -7,7 +7,7 @@
 
 module
 
-public import RecursionStatement.Generic
+public import RecursionStatement.Ideal
 public import Recursion.Rom.List
 public import Recursion.Rom.Hits
 public import LeanVM.Protocol.EndToEnd.Sound.Statements
@@ -104,10 +104,6 @@ theorem listCollision_rom (A : OracleComp KeccakCalls (List LeanIsaProgram)) (QA
   rw [← e, logExperiment_eq_logged2, prEvent_map] at h
   refine (prEvent_mono _ _ _ fun w ⟨prog, _, x, _, y, _, hne, d, hx, hy⟩ ↦ ?_).trans h
   exact fail_of_two leanVmSeeds hne hx hy
-
-/-- The six inputs of a pair of seeded statements' candidates. -/
-def candidateInputs (r : Digest × NodeStatement × Digest × NodeStatement) : List Bytes :=
-  (collisionCandidates r.1 r.2.1 r.2.2.1 r.2.2.2).flatMap fun p ↦ [p.1, p.2]
 
 theorem length_candidateInputs (r : Digest × NodeStatement × Digest × NodeStatement) :
     (candidateInputs r).length = 6 := by

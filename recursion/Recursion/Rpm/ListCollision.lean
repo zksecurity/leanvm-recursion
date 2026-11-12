@@ -30,19 +30,6 @@ open LeanVM.Protocol.EndToEnd.Sound LeanVM.Rpm Recursion.Rom
 open OracleComp OracleSpec
 open scoped ENNReal
 
-/-- The inputs of a transcript's Keccak-256 evaluations, the list leanVM's extractor reads. -/
-def transcriptInputs (T : PermutationTranscript) : List Bytes :=
-  (keccakEvaluationsOfTranscript T).map (·.1)
-
-/-- The answers the experiment reads: its hashes, then the transcript's evaluations. -/
-def viewAnswers (xs : List Bytes) (ds : List Digest) (T : PermutationTranscript) :
-    Bytes → Option Digest :=
-  fun x ↦ (answersOf xs ds x).or (lookupEvaluation (keccakEvaluationsOfTranscript T) x)
-
-/-- The first `N` programs whose IV input has at most `b` bytes. -/
-def shortPrograms (b N : ℕ) (ps : List LeanIsaProgram) : List LeanIsaProgram :=
-  (ps.take N).filter fun p ↦ decide ((ivInput p).length ≤ b)
-
 theorem mem_inputs_iff (P : List (Bytes × Digest)) (x : Bytes) :
     x ∈ P.map (·.1) ↔ lookupEvaluation P x ≠ none := by
   simp only [lookupEvaluation, ne_eq, Option.map_eq_none_iff, List.find?_eq_none, not_forall,

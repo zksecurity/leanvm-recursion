@@ -23,15 +23,6 @@ open LeanVM.Protocol.Compile LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Rom
 open LeanVM.Rpm
 open OracleComp OracleSpec
 
-/-- **Hash every input**, keeping the digests. -/
-def hashEach : List Bytes → OracleComp KeccakCalls (List Digest)
-  | [] => pure []
-  | x :: xs => callKeccak256 x >>= fun d ↦ (fun ds ↦ d :: ds) <$> hashEach xs
-
-/-- The answer table of inputs and their digests. -/
-def answersOf (xs : List Bytes) (ds : List Digest) : Bytes → Option Digest :=
-  fun x ↦ ((xs.zip ds).find? (·.1 = x)).map (·.2)
-
 theorem mem_of_answersOf {xs : List Bytes} {ds : List Digest} {x : Bytes} {d : Digest}
     (h : answersOf xs ds x = some d) : (x, d) ∈ xs.zip ds := by
   obtain ⟨p, hp, rfl⟩ := Option.map_eq_some_iff.mp h

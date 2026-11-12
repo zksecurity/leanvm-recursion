@@ -1,0 +1,59 @@
+/-
+  Recursion.IdealTheorems
+
+  The end file of the ideal-model statements: their proofs against `RecursionStatement.Ideal`,
+  the numbers, and their axioms.
+-/
+
+import Recursion.Rpm.Core
+import Recursion.Rpm.Batching
+import Recursion.Rpm.DigestCollision
+import Recursion.Rom.Numbers
+import Recursion.BatchingNode
+
+/-!
+# The ideal-model theorems
+
+`idealTheorems` proves the end statements of `RecursionStatement.Ideal`: the five event kinds
+the tree theorem charges, bounded in leanVM's random-permutation model. This file is not a
+`module`: it imports leanVM's transfer to the random-permutation model, whose files are not
+modules. `coreEvents_rpm_closed` is the awareness and escape bound in closed form,
+`Q · 2^-128 + 9 Q² · 2^-256 + Q'² · 2^-508` for `Q = QA + 12674 N` and
+`Q' = QA + 12674 · 2^30 · N`. The axioms are Lean's three.
+-/
+
+namespace Recursion
+
+open LeanVM LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile.Rom
+open LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd.Sound Recursion.Rom Recursion.Rpm
+open scoped ENNReal
+
+/-- **The ideal-model theorems.** -/
+theorem idealTheorems : CoreEventsRpm ∧ ListCollisionRpm ∧ DigestCollisionRpm ∧ BatchingRpm :=
+  ⟨fun B Q hB N ↦ coreEvents_rpm B Q hB N, fun b B Q hB N ↦ listCollision_rpm b B Q hB N,
+    fun b B Q hB N ↦ digestCollision_rpm b B Q hB N,
+    fun _ _ hb hM B Q hB N ↦ batching_rpm hb hM B Q hB N⟩
+
+/-- **Awareness and escape against an ideal permutation, in closed form.** -/
+theorem coreEvents_rpm_closed (QA N : ℕ) :
+    (QA + N * leanVmQueryBound : ℕ) * (εLean + failBound leanVmSeeds (QA + N * leanVmQueryBound)) +
+        (N * leanVmQueryBound : ℕ) * (((N * leanVmCost : ℕ) : ℝ≥0∞) / 2 ^ 256) +
+        rpmError (QA + N * verifierPermCalls) ≤
+      ((QA + N * leanVmQueryBound : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 128 +
+        ((9 * (QA + N * leanVmQueryBound) ^ 2 : ℕ) : ℝ≥0∞) / 2 ^ 256 +
+        ((QA + N * verifierPermCalls : ℕ) : ℝ≥0∞) ^ 2 / 2 ^ 508 := by
+  exact add_le_add (coreBound_le QA N) (le_of_eq rfl)
+
+end Recursion
+
+/-- info: 'Recursion.idealTheorems' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.idealTheorems
+
+/-- info: 'Recursion.coreEvents_rpm_closed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.coreEvents_rpm_closed
+
+/-- info: 'Recursion.boundedBatchFalse_of_node' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.boundedBatchFalse_of_node

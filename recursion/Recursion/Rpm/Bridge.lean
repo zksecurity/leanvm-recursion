@@ -6,6 +6,7 @@
 -/
 
 import Recursion.Rom.List
+import RecursionStatement.Ideal
 import LeanVM.Protocol.Rpm.Generic
 
 /-!
@@ -17,7 +18,8 @@ leanVM's transfer to the random-oracle model (`Rpm.detRun_le_rom`) ends at the e
 if every outcome of `V` that the event allows forces it when `V` is answered from the log
 (`simulateQ_look_of_mem_support`).
 
-`verifyEach σ P zs` verifies every record and keeps the verdicts; with the verdicts read from the
+`verifyEach σ P zs` (`RecursionStatement.Ideal`) verifies every record and keeps the verdicts;
+with the verdicts read from the
 log, an accepted record is accepted by its seeded verifier with every query answered by the log
 (`verify_of_verifyEach`). It keeps the duplex discipline and costs a verification per record.
 -/
@@ -56,12 +58,6 @@ theorem romStep_le_logged {α β : Type} (A : OracleComp KeccakCalls α)
   exact hEG a b w.2 hb hE
 
 variable {X : Type}
-
-/-- **Verify every record, keeping the verdicts.** -/
-def verifyEach (σ : Seeds X) (P : VerifierProgram Bool) :
-    List (X × Proof) → OracleComp KeccakCalls (List Bool)
-  | [] => pure []
-  | z :: zs => verifierFam σ P z >>= fun b ↦ (fun bs ↦ b :: bs) <$> verifyEach σ P zs
 
 /-- **A verdict read from the log is a verification with the log's answers.** -/
 theorem verify_of_verifyEach (σ : Seeds X) (P : VerifierProgram Bool) (ℓ : Log) :

@@ -43,21 +43,6 @@ open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
 open OracleComp OracleSpec
 open scoped ENNReal
 
-/-- A core event at a record, at the hash answers `H`, the permutation answers `F` and the list
-`L`. -/
-def CoreEventAt (z : Statement × Proof) (H : Bytes → Option Digest)
-    (F : KeccakState → Option KeccakState) (L : List Bytes) : Prop :=
-  Unlisted z.1.1 z.1.2 H F L z.2 ∨ IncompleteEscape z.1.1 z.1.2 H F L z.2 ∨
-    CompleteEscape z.1.1 z.1.2 H F L z.2
-
-/-- The hash answers the experiment saw: its own, then the adversary's table. -/
-def coreViewHash (ℓV : Log) (t : Bytes → Option Digest) : Bytes → Option Digest :=
-  fun x ↦ (lookH ℓV x).or (t x)
-
-/-- The experiment: verify the first `N` records, recording the answers. -/
-def coreCheck (N : ℕ) (zs : List (Statement × Proof)) : OracleComp KeccakCalls (Bool × Log) :=
-  withLog (verifyAll leanVmSeeds anyProgram (zs.take N))
-
 /-! ## The verifier's discipline and cost -/
 
 theorem duplexVm_verifierFam (z : Statement × Proof) :
@@ -69,19 +54,6 @@ theorem cost_verifierFam (z : Statement × Proof) :
     Common.QueryCostAtMost (verifierFam leanVmSeeds anyProgram z) hashBlocks verifierPermCalls := by
   rw [verifierFam_leanVm, verifierComp_leanVm]
   exact isWeightBound_verifier z.1.1 z.1.2 z.2
-
-theorem duplexVm_verifyAll : ∀ zs : List (Statement × Proof),
-    DuplexVm (verifyAll leanVmSeeds anyProgram zs) []
-  | [] => trivial
-  | z :: zs => (duplexVm_verifierFam z).bind fun _ ↦ duplexVm_verifyAll zs
-
-theorem cost_verifyAll : ∀ zs : List (Statement × Proof),
-    Common.QueryCostAtMost (verifyAll leanVmSeeds anyProgram zs) hashBlocks
-      (zs.length * verifierPermCalls)
-  | [] => trivial
-  | z :: zs => by
-    rw [verifyAll, List.length_cons, Nat.succ_mul, Nat.add_comm]
-    exact (cost_verifierFam z).bind fun _ ↦ cost_verifyAll zs
 
 /-! ## The hits on the two-stage log -/
 
@@ -250,19 +222,20 @@ theorem coreEvents_rpm
       (Q + N * leanVmQueryBound : ℕ) * (εLean + failBound leanVmSeeds (Q + N * leanVmQueryBound)) +
         (N * leanVmQueryBound : ℕ) * (((N * leanVmCost : ℕ) : ℝ≥0∞) / 2 ^ 256) +
         rpmError (Q + N * verifierPermCalls) := by
-  set E := fun (zs : List (Statement × Proof)) (v : Bool × Log) (t : Bytes → Option Digest) ↦
+  set E := fun (zs : List (Statement × Proof)) (v : List Bool × Log) (t : Bytes → Option Digest) ↦
     ∃ L : List Bytes, (∀ x, x ∈ L ↔ t x ≠ none) ∧
       ∃ r ∈ zs.take N, CoreEventAt r (coreViewHash v.2 t) (lookF v.2) L
   have hcost : ∀ zs, Common.QueryCostAtMost (coreCheck N zs) hashBlocks (N * verifierPermCalls) :=
-    fun zs ↦ cost_withLog hashBlocks ((cost_verifyAll _).mono
-      (Nat.mul_le_mul_right _ (List.length_take_le _ _)))
+    fun zs ↦ cost_withLog hashBlocks ((cost_verifyEach leanVmSeeds anyProgram cost_verifierFam
+      _).mono (Nat.mul_le_mul_right _ (List.length_take_le _ _)))
   obtain ⟨A', hA', h1⟩ := rpmT_le_rom B Q hB (coreCheck N)
-    (fun zs ↦ duplexVm_withLog (duplexVm_verifyAll _)) _ hcost E
+    (fun zs ↦ duplexVm_withLog (duplexVm_verifyEach leanVmSeeds anyProgram duplexVm_verifierFam _))
+    _ hcost E
   refine le_trans (prEvent_mono _ _ _ fun z hz ↦
     ⟨transcriptInputs z.2, fun x ↦ mem_inputs_iff _ x, hz⟩) (h1.trans (add_le_add ?_ le_rfl))
   have hV : ∀ zs, IsTotalQueryBound (coreCheck N zs) (N * leanVmQueryBound) := fun zs ↦
-    isTotalQueryBound_withLog
-      (isTotalQueryBound_verifyAll_take _ _ isTotalQueryBound_leanVmFam N zs)
+    isTotalQueryBound_withLog ((isTotalQueryBound_verifyEach leanVmSeeds anyProgram
+      isTotalQueryBound_leanVmFam _).mono (Nat.mul_le_mul_right _ (List.length_take_le _ _)))
   rw [roExpT_eq_logged, prEvent_map]
   have hH := prEvent_logged2T_hits_le A' (coreCheck N) _ hV (recordRoots N) (N * leanVmCost)
     (length_recordRoots_le N)
