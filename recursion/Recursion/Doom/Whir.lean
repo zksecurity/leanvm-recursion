@@ -216,7 +216,105 @@ theorem decides_midTail (H : MidHyp μ ℓ₀ w P P' level next pre)
     simp only [Bool.and_eq_true, quadOKB_iff, oodCB_iff hP hP' r z hcs]) (by decide) _) fun _ ↦ ?_
   exact decides_congr (decides_midQuery hP hP' H hQlt hK r z y hy (hD1 (hD1 (hD1 (hD1 (hD1 hD))))))
 
+/-- **`midSpec`, decided.** -/
+theorem decides_mid (H : MidHyp μ ℓ₀ w P P' level next pre) (hεF : eFold P level.fold ≤ εmax)
+    (hεO : eOod P' P.κ ≤ εmax) (hOlt : eOod P' P.κ < 1) (hQlt : eQuery P P' level.queries < 1)
+    (hεQ : (2 : ENNReal)⁻¹ ^ Whir.queryGrindingBits * eQuery P P' level.queries ≤ εmax)
+    {K : ∀ s', Spec (whirLevelsT μ ℓ₀ w (i' + 1) (next :: rest) s')
+      (fun h ↦ LevelPre μ ℓ₀ w (i' + 1) P' next.fold (pre + level.fold) s' (commits h))
+      (fun _ _ ↦ False) εmax εmax 0}
+    {dK : WhirStateT → List Ev → List Ev → Bool}
+    (hK : ∀ s' {Dom : List Ev → Prop}, (∀ h, Dom h → ShapedHist h) →
+      Decides Dom (dK s') (whirLevelsT μ ℓ₀ w (i' + 1) (next :: rest) s') (K s').D)
+    (s : WhirStateT) (hD : ∀ h, Dom h → ShapedHist h) :
+    Decides Dom (midB μ ℓ₀ w i' c c' level next pre dK s)
+      (whirLevelsT μ ℓ₀ w i' (level :: next :: rest) s)
+      (midSpec H hεF hεO hOlt hQlt hεQ K s).D := by
+  unfold midSpec midB
+  exact decides_congr (decides_mono (decides_bind' (decides_foldRounds hP
+    (x := shapeOKB i' (c.κ + c.R) (wdOf i' level.fold))
+    (fun cs hcs ↦ by rw [← hP.κ, ← hP.R]; exact shapeOKB_iff hcs) H.hw H.hℓ₀ hεF level.fold s []
+    hD) fun r ↦ decides_midTail hP hP' H hεO hOlt hQlt hεQ hK r
+      fun _ hd ↦ RetDom.shapedHist hD hd))
+
+omit hP' in
+/-- **`finQuerySpec`, decided.** -/
+theorem decides_finQuery (H : FinHyp μ ℓ₀ w P level pre) (hQlt : eQueryFinal P level.queries < 1)
+    (hεT : eTail ≤ εmax) (r : WhirStateT × List E) (res : List E)
+    (hD : ∀ h, Dom h → ShapedHist h) :
+    Decides Dom (finQueryB μ ℓ₀ w i' c level pre r res)
+      ((queryFrag (μ - r.1.folds.length + level.logInvRate) level.queries i').bind fun g ↦
+        finFinish μ ℓ₀ w i' r res g.1 g.2.1 g.2.2)
+      (finQuerySpec (i := i') H hQlt hεT r res).D := by
+  unfold finQuerySpec finQueryB
+  refine decides_bind' (decides_mono (decides_noMoveD (Post := fun g h ↦
+    GlueFinC μ ℓ₀ w i' P level.fold pre r res g (commits h))
+    fun h₀ l g hd hl _ ↦ glueFinCB_iff hP r res g (shaped_reach hD hd hl))) fun g ↦ ?_
+  refine decides_bind' (decides_roundPolyInv (fun _ hd ↦ RetDom.shapedHist hD hd)
+    (fun cs hcs ↦ glueFinCB_iff hP r res g hcs) _ _) fun hq ↦ ?_
+  exact decides_bind' (decides_mono (decides_tail _ res hεT _ [] _ _
+    fun _ hd ↦ RetDom.shapedHist (fun _ hd' ↦ RetDom.shapedHist hD hd') hd)) fun _ ↦
+    decides_require
+
+omit hP' in
+/-- **`finTailSpec`, decided.** -/
+theorem decides_finTail (H : FinHyp μ ℓ₀ w P level pre) (hQlt : eQueryFinal P level.queries < 1)
+    (hεQ : (2 : ENNReal)⁻¹ ^ Whir.queryGrindingBits * eQueryFinal P level.queries ≤ εmax)
+    (hεT : eTail ≤ εmax) (r : WhirStateT × List E) (hD : ∀ h, Dom h → ShapedHist h) :
+    Decides Dom (finTailB μ ℓ₀ w i' c level pre r) (finTail μ ℓ₀ w i' level r)
+      (finTailSpec (i := i') H hQlt hεQ hεT r).D := by
+  unfold finTailSpec finTailB
+  refine decides_bind' (decides_readNInv (fun cs hcs ↦ afterFoldB_iff hP r hcs) _ _ hD)
+    fun res ↦ ?_
+  refine decides_bind' (decides_grindInv (fun _ hd ↦ RetDom.shapedHist hD hd) (fun cs hcs ↦ by
+    simp only [Bool.and_eq_true, decide_eq_true_eq, afterFoldB_iff hP r hcs]) (by decide) _)
+    fun _ ↦ ?_
+  exact decides_congr (decides_finQuery hP H hQlt hεT r res
+    fun _ hd ↦ RetDom.shapedHist (fun _ hd' ↦ RetDom.shapedHist hD hd') hd)
+
+omit hP' in
+/-- **`finSpec`, decided.** -/
+theorem decides_fin (H : FinHyp μ ℓ₀ w P level pre) (hεF : eFold P level.fold ≤ εmax)
+    (hQlt : eQueryFinal P level.queries < 1)
+    (hεQ : (2 : ENNReal)⁻¹ ^ Whir.queryGrindingBits * eQueryFinal P level.queries ≤ εmax)
+    (hεT : eTail ≤ εmax) (s : WhirStateT) (hD : ∀ h, Dom h → ShapedHist h) :
+    Decides Dom (finB μ ℓ₀ w i' c level pre s) (whirLevelsT μ ℓ₀ w i' [level] s)
+      (finSpec (i := i') H hεF hQlt hεQ hεT s).D := by
+  unfold finSpec finB
+  exact decides_congr (decides_mono (decides_bind' (decides_foldRounds hP
+    (x := shapeOKB i' (c.κ + c.R) (wdOf i' level.fold))
+    (fun cs hcs ↦ by rw [← hP.κ, ← hP.R]; exact shapeOKB_iff hcs) H.hw H.hℓ₀ hεF level.fold s []
+    hD) fun r ↦ decides_finTail hP H hQlt hεQ hεT r fun _ hd ↦ RetDom.shapedHist hD hd))
+
 end Level
+
+/-- **`levelsSpec`, decided**, every level's code certified. -/
+theorem decides_levels {μ ℓ₀ : ℕ} {w : List E → E} {codes : ℕ → LevelCode}
+    {cert : ℕ → Params.Cert} (hw : IsMultiaffine μ w) (hℓ₀ : ℓ₀ ≤ μ) :
+    ∀ (levels : List Whir.Level) (i pre : ℕ) (hA : LadderArith μ codes i pre levels)
+      (hε : levelEps codes i levels ≤ εmax) (s : WhirStateT) {Dom : List Ev → Prop},
+      (∀ k < levels.length, CertOf (codes (i + k)) (cert (i + k))) →
+      (∀ h, Dom h → ShapedHist h) →
+      Decides Dom (levelsB μ ℓ₀ w cert levels i pre s) (whirLevelsT μ ℓ₀ w i levels s)
+        (levelsSpec hw hℓ₀ levels i pre hA hε s).D
+  | [], _, _, _, _, _, _, _, _ => by
+    rw [levelsSpec]
+    exact decides_mono decides_fail
+  | [level], i, pre, hA, hε, s, _, hc, hD => by
+    rw [levelsSpec, levelsB]
+    exact decides_fin (by simpa using hc 0 (by simp)) _ _ _ _ _ s hD
+  | level :: next :: rest, i, pre, hA, hε, s, _, hc, hD => by
+    rw [levelsSpec, levelsB]
+    exact decides_mid (by simpa using hc 0 (by simp)) (by simpa using hc 1 (by simp)) _ _ _ _ _ _
+      (fun s' _ hD' ↦ decides_levels hw hℓ₀ (next :: rest) (i + 1) (pre + level.fold) _ _ s'
+        (fun k hk ↦ by
+          have := hc (k + 1) (by simp at hk ⊢; omega)
+          rwa [show i + (k + 1) = i + 1 + k by omega] at this) hD') s hD
+
+theorem decides_anyT {α : Type} {p : VerifierProgram α} {Pre : List Ev → Prop} {L T : ENNReal}
+    {S : Spec p Pre (fun _ _ ↦ False) εmax L T} {d : List Ev → List Ev → Bool}
+    (hS : Decides Dom d p S.D) (T' : ENNReal) : Decides Dom d p (anyT S T').D :=
+  hS
 
 end
 end Recursion.Doom
