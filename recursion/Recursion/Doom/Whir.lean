@@ -316,5 +316,112 @@ theorem decides_anyT {α : Type} {p : VerifierProgram α} {Pre : List Ev → Pro
     (hS : Decides Dom d p S.D) (T' : ENNReal) : Decides Dom d p (anyT S T').D :=
   hS
 
+theorem whirB_eq {μ R : ℕ} {w : List E → E} {t : E} {level : Whir.Level}
+    {rest : List Whir.Level} (hc : Whir.ladder μ R = some (level :: rest)) :
+    whirB μ w R t = bindB (sumcheckRoundPoly 3 t none) (roundPolyInvB (whirPreB μ w R t))
+      fun quad ↦ levelsB μ laneBits w (Params.certOf μ R) (level :: rest) 0 0 ⟨t, quad, [], []⟩ := by
+  unfold whirB
+  rw [hc]
+
+/-- **`whirSpec`, decided**, every level's code certified. -/
+theorem decides_whir {μ R : ℕ} {codes : ℕ → LevelCode} {t : E} {w : List E → E}
+    {level : Whir.Level} {rest : List Whir.Level} (hc : Whir.ladder μ R = some (level :: rest))
+    (hℓ : level.fold = laneBits) (hμ : laneBits ≤ μ) (hκ₀ : (codes 0).κ = μ - laneBits)
+    (hR₀ : (codes 0).R = R) (hw : IsMultiaffine μ w) (hA : LadderArith μ codes 0 0 (level :: rest))
+    (hε : whirEps codes (level :: rest) ≤ εmax) (T : ENNReal) (hwA : Whir.Admissible μ R)
+    (hthr : (codes 0).thr = EndToEnd.Sound.thrOf μ R)
+    (hcert : ∀ k < (level :: rest).length, CertOf (codes k) (Params.certOf μ R k))
+    (hD : ∀ h, Dom h → ShapedHist h) :
+    Decides Dom (whirB μ w R t) (verifyWhirT μ R t w)
+      (whirSpec (codes := codes) (t := t) hc hℓ hμ hκ₀ hR₀ hw hA hε T).D := by
+  rw [whirB_eq hc]
+  unfold whirSpec
+  refine decides_anyT (decides_congr (decides_bind' (decides_roundPolyInv hD
+    (fun cs hcs ↦ whirPreB_iff hwA hκ₀ hR₀ hthr w t hcs) _ _) fun quad ↦ ?_)) T
+  exact decides_mono (decides_levels hw hμ (level :: rest) 0 0 hA hε _
+    (fun k hk ↦ by simpa using hcert k hk) fun _ hd ↦ RetDom.shapedHist hD hd)
+
+/-- **`stackedSpec`, decided**, every level's code certified. -/
+theorem decides_stacked {μ R : ℕ} {codes : ℕ → LevelCode} {level : Whir.Level}
+    {rest : List Whir.Level} (claims : List StackClaim) (hcl : ∀ c ∈ claims, IsMultiaffine μ c.1)
+    (hc : Whir.ladder μ R = some (level :: rest)) (hℓ : level.fold = laneBits) (hμ : laneBits ≤ μ)
+    (hκ₀ : (codes 0).κ = μ - laneBits) (hR₀ : (codes 0).R = R)
+    (hA : LadderArith μ codes 0 0 (level :: rest)) (hε : whirEps codes (level :: rest) ≤ εmax)
+    (T : ENNReal) (hwA : Whir.Admissible μ R) (hthr : (codes 0).thr = EndToEnd.Sound.thrOf μ R)
+    (hcert : ∀ k < (level :: rest).length, CertOf (codes k) (Params.certOf μ R k))
+    (hD : ∀ h, Dom h → ShapedHist h) :
+    Decides Dom (stackedB μ R claims) (verifyStackedOpening μ R claims)
+      (stackedSpec claims hcl hc hℓ hμ hκ₀ hR₀ hA hε T).D := by
+  unfold stackedSpec stackedB
+  exact decides_anyT (decides_congr (decides_mono (decides_bind (decides_sampleE fun h₀ ρ hd ↦ by
+    rw [commits_sample]
+    exact whirPreB_iff hwA hκ₀ hR₀ hthr _ _ (hD h₀ hd)) fun ρ ↦
+    decides_whir hc hℓ hμ hκ₀ hR₀ _ hA hε 0 hwA hthr hcert fun _ hd ↦ RetDom.shapedHist hD hd))) T
+
+/-- A checked ladder's certificates check. -/
+theorem chkLevels_ok {B μ : ℕ} {cs : ℕ → Params.Cert} :
+    ∀ (levels : List Whir.Level) (i pre : ℕ), Params.chkLevels B μ cs i pre levels = true →
+      ∀ k < levels.length, (cs (i + k)).OK
+  | [], _, _, _, k, hk => absurd hk (by simp)
+  | [_], i, _, h, k, hk => by
+    obtain rfl : k = 0 := by simpa using hk
+    exact Params.chkLevels_head h
+  | l :: l' :: rest, i, pre, h, k, hk => by
+    cases k with
+    | zero => exact Params.chkLevels_head h
+    | succ k =>
+      have h' : Params.chkLevels B μ cs (i + 1) (pre + l.fold) (l' :: rest) = true := by
+        simp only [Params.chkLevels, Bool.and_eq_true] at h
+        exact h.2
+      have := chkLevels_ok (l' :: rest) (i + 1) (pre + l.fold) h' k (by simp at hk ⊢; omega)
+      rwa [show i + 1 + k = i + (k + 1) by omega] at this
+
+/-- **The deployed codes are their certificates'**, along the ladder of an admissible shape. -/
+theorem deployed_certs {μ R : ℕ} (hw : Whir.Admissible μ R) {level : Whir.Level}
+    {rest : List Whir.Level} (hc : Whir.ladder μ R = some (level :: rest)) :
+    ∀ k < (level :: rest).length,
+      CertOf (Params.deployedCodes μ R k) (Params.certOf μ R k) := by
+  have hμ : μ < 31 := by have := hw.2.1; unfold Whir.maxLogStack at this; omega
+  have hR : R < 5 := by have := hw.2.2.2; omega
+  have hok := Params.shapeOK_all μ hμ R hR hw
+  rw [Params.shapeOK, hc, Bool.and_eq_true] at hok
+  intro k hk
+  have hk' := chkLevels_ok _ 0 0 hok.1 k hk
+  rw [Nat.zero_add] at hk'
+  have he : Params.deployedCodes μ R k = (Params.certOf μ R k).toCode hk' :=
+    Params.mkCode_eq hk'
+  rw [he]
+  exact ⟨rfl, rfl, certThr_eq _ hk'⟩
+
+/-- **`stackedGen`, decided.** -/
+theorem decides_stackedGen {μ R : ℕ} (hw : Whir.Admissible μ R) (claims : List StackClaim)
+    (hcl : ∀ c ∈ claims, IsMultiaffine μ c.1) (hD : ∀ h, Dom h → ShapedHist h) :
+    Decides Dom (stackedB μ R claims) (verifyStackedOpening μ R claims)
+      (EndToEnd.Sound.stackedGen hw claims hcl).D := by
+  unfold EndToEnd.Sound.stackedGen
+  exact decides_stacked claims hcl _ _ _ _ _ _ _ 0 hw rfl
+    (deployed_certs hw (Whir.Complete.exists_ladder hw).choose_spec.choose_spec.1) hD
+
+/-- **`stackedPart`, decided**, when ring switching's claim is multilinear. -/
+theorem decides_stackedPart {prog : LeanIsaProgram} {s : Sizes} {ρ : ℕ}
+    (hw : Whir.Admissible (verifierLayout prog s).stackLog ρ) (cl : List ColumnClaim)
+    (y : E × (List E → E)) (hD : ∀ h, Dom h → ShapedHist h)
+    (hm : IsMultilinearFn (verifierLayout prog s).stackLog
+      (ringSwitchClaim (verifierLayout prog s) y.1 y.2).1) :
+    Decides Dom (stackedPartB prog s ρ cl y)
+      (verifyStackedOpening (verifierLayout prog s).stackLog ρ
+        (ringSwitchClaim (verifierLayout prog s) y.1 y.2 ::
+          cl.map (·.stackClaim (verifierLayout prog s))))
+      (EndToEnd.Sound.stackedPart (prog := prog) (s := s) (ρ := ρ) hw cl y).D := by
+  unfold EndToEnd.Sound.stackedPart
+  split
+  · exact decides_mono (decides_stackedGen hw _ _ hD)
+  · contradiction
+
+/-- **The stacked opening after ring switching is decided.** -/
+theorem stackedDecides (prog : LeanIsaProgram) :
+    StackedDecides prog fun s ρ ↦ stackedPartB prog s ρ :=
+  fun _ _ hw cl y _ hD hm ↦ decides_stackedPart hw cl y hD hm
+
 end
 end Recursion.Doom
