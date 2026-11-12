@@ -88,11 +88,25 @@ The events at a node are the four above, at that node's proof, and two that belo
 
 A second theorem states what a good tree means for the application. Every signature claim of the root has a raw signature that verifies somewhere in the tree, or was passed down to depth $d$, where extraction stopped. The root's data-availability claim is opened by some node's matrix or was passed down to depth $d$, unless it is empty or two such claims have the same digest.
 
-A third turns the implication into a bound. For an adversary $\mathcal{A}$ with coins from any distribution, where each $\mathsf{Adv}$ is the probability that the event holds at some node of the same extracted tree,
+A third theorem turns the implication into a bound, and is the statement to quote. Take any adversary $\mathcal{A}$ that draws coins from some distribution and outputs a root statement, a root proof and its list. Then
 
 ```math
-\Pr\big[\,\text{root accepted} \,\wedge\, \text{tree not good}\,\big] \;\le\; \mathsf{Adv}^{\text{aware}}_{\mathcal{A}} + \mathsf{Adv}^{\text{list-coll}}_{\mathcal{A}} + \mathsf{Adv}^{\text{escape}}_{\mathcal{A}} + \mathsf{Adv}^{\text{batch}}_{\mathcal{A}} + \mathsf{Adv}^{\text{digest-coll}}_{\mathcal{A}}.
+\Pr\big[\,\text{root accepted} \,\wedge\, \text{tree not good}\,\big] \;\le\; \mathsf{Adv}^{\text{aware}}_{\mathcal{A}} + \mathsf{Adv}^{\text{list-coll}}_{\mathcal{A}} + \mathsf{Adv}^{\text{escape}}_{\mathcal{A}} + \mathsf{Adv}^{\text{batch}}_{\mathcal{A}} + \mathsf{Adv}^{\text{digest-coll}}_{\mathcal{A}},
 ```
+
+where each $\mathsf{Adv}$ is the probability, over the same coins, that the event holds at some node of the extracted tree. In Lean:
+
+```lean
+def TreeBound : Prop :=
+  ∀ (D : Cost.MachineProgram), GuestKnowledgeSoundness D →
+    ∀ {Ω : Type} (μ : PMF Ω) (A : Ω → TreeOutput) (d : ℕ),
+      μ.toOuterMeasure {ω | RootAccepted (A ω).statement (A ω).proof ∧ ¬ TreeGood (treeOf A D d ω)} ≤
+        advantage μ A D d Unaware + advantage μ A D d (fun L _ ↦ ListCollision L) +
+          advantage μ A D d EscapeAt + advantage μ A D d (fun _ n ↦ BatchBadAt n) +
+          advantage μ A D d (fun _ n ↦ DigestCollisionAt n)
+```
+
+Here `μ` is the distribution of the coins `ω`, `A ω` is the adversary's output on them and `treeOf A D d ω` is the tree extracted from that output to depth `d`. The five terms are the five kinds of event, the two awareness events counted together, and `advantage μ A D d E` is the probability that the event `E` holds at some node of that tree. The adversary is an arbitrary function of its coins, so the bound holds for every adversary, and it says that breaking recursion is no easier than causing one of the five events.
 
 ## How rare the events are for an ideal hash
 
