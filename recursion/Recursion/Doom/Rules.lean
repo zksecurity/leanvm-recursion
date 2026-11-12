@@ -310,6 +310,20 @@ theorem decides_dite {c : Prop} [Decidable c] {S₁ : c → Spec p Pre Post εma
   · simp only [hc, ↓reduceIte, ↓reduceDIte]
     exact h₂ hc
 
+/-- **A case split on a specification**, its condition decided by a Bool. -/
+theorem decides_dite_of {c : Prop} [Decidable c] {b : Bool} (hb : b = true ↔ c)
+    {S₁ : c → Spec p Pre Post εmax L T} {S₂ : ¬ c → Spec p Pre Post εmax L T}
+    {d₁ d₂ : List Ev → List Ev → Bool}
+    (h₁ : ∀ hc, Decides Dom d₁ p (S₁ hc).D) (h₂ : ∀ hc, Decides Dom d₂ p (S₂ hc).D) :
+    Decides Dom (if b then d₁ else d₂) p (if hc : c then S₁ hc else S₂ hc).D := by
+  by_cases hc : c
+  · have : b = true := hb.2 hc
+    simp only [this, hc, ↓reduceIte, ↓reduceDIte]
+    exact h₁ hc
+  · have : b = false := Bool.eq_false_iff.2 fun h ↦ hc (hb.1 h)
+    simp only [this, hc, Bool.false_eq_true, ↓reduceIte, ↓reduceDIte]
+    exact h₂ hc
+
 /-- **A case split on the program** (`Spec.ite`). -/
 theorem decides_ite {c : Prop} [Decidable c] {p₁ p₂ : VerifierProgram α}
     {S₁ : c → Spec p₁ Pre Post εmax L T} {S₂ : ¬ c → Spec p₂ Pre Post εmax L T}
