@@ -12,7 +12,8 @@ A Lake project on top of leanVM's own Lean formalization (`leanEthereum/leanMult
 - `Recursion/Escape.lean`: escape from doom.
 - `Recursion/ListExtraction.lean`: extraction from a fixed list.
 - `Recursion/Total.lean`: the random-oracle reading of the verifier with total answers is the deployed verifier.
-- `Recursion/Core.lean`, `Recursion/Check.lean`: the proofs of the end statements.
+- `RecursionStatement/Tree.lean`: the tree extractor `extractTree`, `TreeSoundness`, `ApplicationSoundness` and `TreeBound`.
+- `Recursion/Core.lean`, `Recursion/Check.lean`, `Recursion/Tree.lean`: the proofs of the end statements.
 
 ## The model
 
@@ -34,6 +35,12 @@ A committed word is complete when every position is read by an opening that clim
 - **The single-proof core** (`singleProofCore_holds : SingleProofCore`): acceptance by leanVM's verifier at the deployed Keccak, with the extractor on the list returning no valid execution, implies `Unlisted`, `Collision`, `IncompleteEscape` or `CompleteEscape` at the deployed Keccak.
 - **The escape checker** (`escapeCheckDecides_holds : EscapeCheckDecides`): `escapeCheck d` decides "no collision and `CompleteEscape`" from the adversary's output, for any executable doom predicate `d` that agrees with `leanVmCert`'s on the listed history. Everything but the doom predicate is computed: the collision test, the listed history with leanVM's computed committed words, boundaries and groups, and completeness by leanVM's top-down descent.
 
+- **Soundness across recursion levels** (`treeSoundness_holds : TreeSoundness`): for a guest witness decoder program `D` with leanVM's `GuestKnowledgeSoundness D`, if the outer verifier accepts the root (leanVM's verifier accepts the root proof of the guest program on the root statement's digest under the deployed seed, and the root's deferred claim holds), then every node of `extractTree D L d s π` is explained (`NodeRelation` under the deployed seed, of the statement its parent gives it), or a named event holds at a node: awareness (`Unlisted` or `IncompleteEscape`), a collision among the listed inputs, an escape over complete words, a bad batching challenge (leanVM's `BatchBad`), or a Keccak-256 collision among leanVM's `collisionCandidates`.
+- **The application** (`applicationSoundness_holds : ApplicationSoundness`): on the same terms, every signature claim of the root has a verifying raw signature in the tree or sits in a frontier node's list, and every claim has one where the frontier is closed (`FrontierClosed`); a root DA digest that is the digest of a DA claim `c` is opened by some node's matrix at `c`'s root and challenge, or passed to the frontier, or shared by another DA claim, or the zero digest. That the rows are then codewords needs the outer verifier's derivation of the membership challenge, which is not modelled.
+- **The bound** (`treeBound_holds : TreeBound`): for an adversary given as a function of coins under any distribution, the probability that the root is accepted and the tree is not good is at most the sum of five advantages, each the probability that one event holds at some node of the same extracted tree.
+
+The tree extractor runs, at each node, leanVM's extractor on the list and the decoder program within its size bound and budget, and reads its output with leanVM's parse (`Cost.decodeDecoded`); the decoded witness's children are the next nodes. It is computable and makes no choice.
+
 leanVM's doom predicate is not executable: `leanVmCert` is a classical specification, so an executable `d` for it is not part of this project.
 
 ## Building
@@ -44,4 +51,4 @@ Every command below runs under a memory cap. After `lake exe cache get`, build w
 systemd-run --user --scope -p MemoryMax=12G -- python3 -I .lake/packages/lean-vm/formal/lake-build.py . --no-scope --mem 10
 ```
 
-The build needs leanVM's protocol proofs, not its guest proofs.
+The build needs leanVM's protocol proofs and its light guest modules (batching, statement binding, the decoding's parse), not its guest certificates.
