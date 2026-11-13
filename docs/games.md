@@ -129,12 +129,12 @@ leanVM's own statement of what it proves makes the same point from the other sid
 
 ## Summary
 
-| Game | A win is | Assumption on Keccak | Can a win be checked? | Ideal-model bound |
-|---|---|---|---|---|
-| Collision | an explicit colliding pair | collision resistance | yes, with two hash evaluations | proved |
-| Batching CI | a bad challenge in the folding of child claims | correlation intractability for a relation whose bad challenges are efficiently computable | yes, by recomputation | proved |
-| Witness CI | a bad challenge in a proof, other than the case below | correlation intractability for a sparse relation fixed by the transcript, whose bad challenges are not efficiently computable |  | proved, jointly with awareness |
-| Awareness | an accepted opening through an unlisted input, or a bad column query over a partly listed word | none on Keccak alone: a knowledge assumption on provers | not applicable: any adversary can win on purpose | proved, jointly with witness CI |
+| Game | A win is | Assumption on Keccak | Ideal-model bound |
+|---|---|---|---|
+| Collision | an explicit colliding pair | collision resistance | proved |
+| Batching CI | a bad challenge in the folding of child claims | correlation intractability for a relation whose bad challenges are efficiently computable | proved |
+| Witness CI | a bad challenge in a proof, other than the case below | correlation intractability for a sparse relation fixed by the transcript, whose bad challenges are not efficiently computable | proved, jointly with awareness |
+| Awareness | an accepted opening through an unlisted input, or a bad column query over a partly listed word | none on Keccak alone: a knowledge assumption on provers | proved, jointly with witness CI |
 
 No statement about the whole tree is proved in the random-permutation model. The tree's statements are about a program that computes the real Keccak, and a program cannot query an ideal permutation. The ideal-model bounds are evidence for each game separately.
 
