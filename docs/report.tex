@@ -69,7 +69,7 @@ Game & $\A$ wins if, at some node, \dots & Assumption on Keccak \\
 \midrule
 coll & two listed inputs, or two statement encodings, collide & collision resistance \\\addlinespace[3pt]
 bCI & a challenge that folds the child proofs' claims is bad for those claims & CI, bad set efficiently computable \\\addlinespace[3pt]
-wCI & a Fiat--Shamir challenge of the proof is bad for the committed witness (except the case below) & CI, bad set sparse and fixed by the transcript, not efficiently computable \\\addlinespace[3pt]
+wCI & a Fiat--Shamir challenge of the proof is bad for the committed witness (except the case below) & CI, bad set sparse and fixed by the transcript, not computable from the transcript alone \\\addlinespace[3pt]
 aware & an accepted Merkle opening uses an unlisted input, or a column query is bad over a partly listed word & none on Keccak alone: a knowledge assumption \\
 \bottomrule
 \end{tabular}
@@ -93,11 +93,12 @@ Some non-falsifiable assumption is unavoidable for succinct arguments under blac
 \begin{itemize}
 \item \textbf{Ideal model.} Each game is bounded when Keccak-f is a random permutation and $L$ is the query log. For $Q_A$ queries and $N$ proofs, with $Q = Q_A + 12674N$: aware and wCI together are at most $Q\,2^{-128} + 9Q^2 2^{-256}$ plus a $2^{-508}$-scaled sponge term; bCI is at most $17\,Q\,2^{-191}$ plus terms of the same kind.
 \item \textbf{Extractor cost.} A node has at most 16 children, so $\Ext_d$ visits at most $(16^{d+1}{-}1)/15$ nodes. In the cost model of~\cite{leanVM}, which counts 64-bit word operations, the cost per node is at most about $2^{82}$, the worst case of list decoding at the largest proof size. The bound is polynomial, not practical.
+\item \textbf{Deciding the witness game.} Given the output of $\A$, including its list, a win in wCI can be decided by list-decoding the committed words. We formalize this procedure and prove that it decides the game. Its running time is polynomial in the committed sizes; we argue this from the code and do not prove it.
 \item \textbf{Diagonalization attacks.} The preconditions of the attacks in which a statement computes its own challenge~\cite{KRS25,Fen26} fail for leanVM. We prove two facts behind this: every commitment's root is absorbed before each later challenge, and the games read Keccak only where the verifier does.
 \end{itemize}
 
 \section{Formalization}
-The development is about 6{,}400 lines of Lean~4 and builds on the Lean formalization of leanVM~\cite{leanVM}, which provides the verifier, the single-proof extractor with its cost bound, the aggregation program and the proof that this program checks what a node must check.
+The development is about 12{,}200 lines of Lean~4 and builds on the Lean formalization of leanVM~\cite{leanVM}, which provides the verifier, the single-proof extractor with its cost bound, the aggregation program and the proof that this program checks what a node must check.
 We changed that formalization in two places that affect statements: the candidates of the state function are counted on listed columns, and the correctness statement of the aggregation program also gives the bound of 16 children.
 The theorem above is \texttt{aggregationSoundness}; it and the other results depend only on Lean's axioms \texttt{propext}, \texttt{Classical.choice} and \texttt{Quot.sound}.
 
