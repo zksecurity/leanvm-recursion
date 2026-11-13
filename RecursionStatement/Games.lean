@@ -93,9 +93,9 @@ Together, with `c` the number of claims, a referee run costs the tree's runs plu
 `N · (ℓ + 1) · (O(ℓ³) + 2·(O(ℓ²) + 256·T_GS + 256·L²·n₀ + L·(c·2^μ + 192·n₀·2^(μ−6) + 2^μ) + L²))`
 
 operations in `K` and `E`, evaluations of the running weight, and operations on lists of events. The
-cost is dominated by list decoding. leanVM proves a
-budget for its own use of the same decoder: its extractor runs it on the stack's `64` lanes within
-`Cost.leanVmKnowledgeExtractorBudget`, whose term `2^max(81, 2μ+22)` is the decoding's worst case.
+cost is dominated by list decoding. leanVM proves a budget for its own use of the same decoder: its
+extractor runs it on the stack's `64` lanes within `Cost.leanVmKnowledgeExtractorBudget`, whose term
+`2^max(81, 2μ+22)` is the decoding's worst case.
 -/
 
 namespace Recursion

@@ -179,6 +179,7 @@ In each bound the first terms come from leanVM's analysis against a random oracl
 - **leanVM's formalization as the model.** The verifier, the extractor, the guest program and the relation a node must satisfy are leanVM's definitions. Whether they match the deployed Rust code is a question for that formalization, which compares itself against the implementation on test vectors.
 - **leanVM's proofs, rebuilt here.** This project's build checks leanVM's proof of guest soundness along with its own. The dependency is pinned at a [fork branch](https://github.com/mitschabaude-bot/leanVM/tree/zks/recursion) that is leanVM's formalization with four changes: one large kernel check split into twelve, so that it builds in 12 GB of memory; the guest program's limit of 16 children added to what its guest soundness statement gives; its soundness argument reading committed words on their listed columns; and its compiled extractor entered where the hash evaluations are already computed, with its price. No statement of leanVM's end theorems weakens.
 - **Awareness is an assumption about provers.** Its events are an unlisted hash input and a bad column query over a word the list holds only in part, and no experiment can refute it. Every other bad challenge, over any list, is in the witness game.
+- **The witness game can be decided by list decoding.** The repository contains a referee program that decides, from the adversary's output and on a list without a collision, whether the witness game is won, with a proof that it agrees with leanVM's definition of doom. It finds the codewords that doom reads with leanVM's list decoder and enumerates no field element and no message. Its running time is polynomial in the committed sizes; this is argued from the code and not proved.
 - **The ideal-model bounds are evidence, not part of the theorem.** They bound each game separately. There is no statement about the whole tree against an ideal hash, because the tree's statements are about a guest that computes the real Keccak.
 - **The child count comes from leanVM's guest soundness.** The batching bound covers every node of the tree because the guest soundness statement gives every decoded witness at most 16 children, the guest program's own range check, a statement of the pinned fork branch.
 - **Signatures below the extraction depth are not recovered.** Extraction stops at a chosen depth $d$, and a claim that a node at that depth passes further down is reported as passed down, not as backed by a signature.
@@ -195,10 +196,11 @@ Statements and proofs are kept apart, as in leanVM's formalization. `RecursionSt
 |---|---|
 | `RecursionStatement/Events.lean` | The events of one proof. |
 | `RecursionStatement/Tree.lean` | The tree adversary, the tree extractor, and what a good tree and an accepted root are. |
-| `RecursionStatement/Games.lean` | The four games and their advantages. |
+| `RecursionStatement/Games.lean` | The four games, their advantages and the witness game's referee, with its running time argued. |
 | `RecursionStatement/Aggregation.lean` | The statement of the theorem, with the decoder as a parameter. |
 | `RecursionStatement/Cost.lean` | The statement on the extractor's running time, with the two programs as parameters, and what it does not count. |
 | `RecursionStatement/Generic.lean`, `Ideal.lean` | The games against an ideal permutation, one bound per game. |
+| `RecursionStatement/Check.lean`, `Doom.lean`, `Doom/` | leanVM's doom as a program, the parts of the referee. |
 | `Recursion/Tree.lean`, `Recursion/Aggregation.lean` | The main lemma and the step to the root's claims. |
 | `Recursion/Cost.lean` | The running time: each node's extraction as a run, the decoder's budget, and the node count. |
 | `Recursion/RootGuard.lean`, `Recursion/HashReads.lean` | Every commitment's root is absorbed before the challenges that follow it, and the games read Keccak only where the verifier's runs do. |
