@@ -7,6 +7,7 @@
 module
 
 public import RecursionStatement.Generic
+public import RecursionStatement.Games
 public import Recursion.Total
 
 /-!

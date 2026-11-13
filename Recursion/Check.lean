@@ -19,7 +19,7 @@ public import Recursion.Core
 * `completeB_iff`: the top-down descent reaching a leaf at every position is completeness
   (`descend_of_openOne`, `openOne_of_descend`).
 * `boundaryB_iff`, `groupEndB_iff`, `collisionB_iff`: the other checks.
-* `escapeCheckDecides`, the statement `EscapeCheckDecides`.
+* `escapeCheckDecides`: the checker decides the escape over complete words.
 -/
 
 namespace Recursion

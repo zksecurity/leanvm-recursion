@@ -1,48 +1,75 @@
 /-
   Recursion.Theorems
 
-  The end file: the end theorems against their statements, and their axioms.
+  The end file: soundness of aggregation against its statement, and the axioms of it and of the
+  lemmas behind it.
 -/
 
 module
 
-public import Recursion.Core
+public import Recursion.Aggregation
+public import Recursion.Games
 public import Recursion.Check
-public import Recursion.Tree
 public import Recursion.Generic
 public import Recursion.Rom.Numbers
-public import Recursion.Game
 
 /-!
-# The end theorems
+# The end theorem
 
-`theorems` proves the end statements of `RecursionStatement`: the single-proof core at the
-deployed Keccak (`SingleProofCore`), the escape checker's decision (`EscapeCheckDecides`), soundness
-across recursion levels (`TreeSoundness`), the application statement (`ApplicationSoundness`),
-knowledge soundness of the recursion (`RecursionKnowledgeSoundness`), the executable doom
-(`LeanVmDoomDecides`) and the closed escape game's decision (`EscapeGameDecides`).
-Their axioms are Lean's three. So are those of the ideal-model steps: the tree's events as the
-deployed-Keccak instances of generic ones (`batchBadAt_eq`, `digestCollisionAt_eq`) and the bounds
-against two random oracles (`Recursion.Rom`), which, as in leanVM, are proof steps and not end
-statements.
+`aggregationSoundness_of` proves `AggregationSoundness D` (`RecursionStatement/Aggregation.lean`)
+for every decoder program `D` with leanVM's guest soundness. Its axioms are Lean's three, and so
+are those of the lemmas behind it: the main lemma `recursionKnowledgeSoundness`, the pointwise tree
+and application lemmas, the single-proof core, the escape checker and the computed doom with the
+witness-CI referee, the tree's events as the deployed-Keccak instances of generic ones
+(`batchBadAt_eq`, `digestCollisionAt_eq`) and the bounds against two random oracles
+(`Recursion.Rom`).
 -/
 
 namespace Recursion
 
-@[expose] public section
+open LeanVM LeanVM.Node
 
-/-- **The end theorems.** -/
-theorem theorems : SingleProofCore ∧ EscapeCheckDecides ∧ TreeSoundness ∧ ApplicationSoundness ∧
-    RecursionKnowledgeSoundness ∧ LeanVmDoomDecides ∧ EscapeGameDecides :=
-  ⟨singleProofCore, escapeCheckDecides, treeSoundness, applicationSoundness,
-    fun D hG ↦ recursionKnowledgeSoundness D hG, leanVmDoomDecides, escapeGameDecides⟩
+/-- The end statement, checked against the statement library. -/
+example (D : Cost.MachineProgram) (hG : GuestKnowledgeSoundness D) : AggregationSoundness D :=
+  aggregationSoundness_of D hG
 
-end
 end Recursion
 
-/-- info: 'Recursion.theorems' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Recursion.aggregationSoundness_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms Recursion.theorems
+#print axioms Recursion.aggregationSoundness_of
+
+/-- info: 'Recursion.recursionKnowledgeSoundness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.recursionKnowledgeSoundness
+
+/-- info: 'Recursion.treeSoundness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.treeSoundness
+
+/-- info: 'Recursion.applicationSoundness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.applicationSoundness
+
+/-- info: 'Recursion.singleProofCore' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.singleProofCore
+
+/-- info: 'Recursion.escapeCheckDecides' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.escapeCheckDecides
+
+/-- info: 'Recursion.leanVmDoomDecides' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.leanVmDoomDecides
+
+/-- info: 'Recursion.escapeGameDecides' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.escapeGameDecides
+
+/-- info: 'Recursion.witnessCIReferee_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.witnessCIReferee_iff
 
 /-- info: 'Recursion.batchBadAt_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

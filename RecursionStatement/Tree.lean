@@ -1,8 +1,8 @@
 /-
   RecursionStatement.Tree
 
-  Soundness across recursion levels at the deployed Keccak: the tree extractor, the tree theorem,
-  the application statement and knowledge soundness, a bound by advantages over one tree adversary.
+  The recursion tree: the tree adversary's output, the tree extractor, and what a good tree and an
+  accepted root are.
 -/
 
 module
@@ -14,55 +14,33 @@ public import LeanVM.Guest.Batch.Children
 public import Mathlib.Probability.ProbabilityMassFunction.Basic
 
 /-!
-# Soundness across recursion levels
+# The recursion tree
 
-An adversary outputs a root statement `s`, a root proof `π` and the list `L` of the Keccak-256
-inputs it computed. The outer verifier accepts when leanVM's verifier accepts `π` as a proof of the
-guest program on the digest of `s` under the deployed seed, and `s`'s deferred claim holds
-(`RootAccepted`).
+A tree adversary outputs a root statement, a root proof and the list of the Keccak-256 inputs it
+computed (`TreeOutput`). The outer verifier accepts when leanVM's verifier accepts the proof as a
+proof of the guest program on the digest of the statement under the deployed seed, and the
+statement's deferred claim holds (`RootAccepted`).
 
 **The tree extractor** (`extractTree D L d s π`). At a node with statement `s` and proof `π`,
-leanVM's extractor on `L` (`nodeExecution`) gives an execution of the guest program, the guest
-witness decoder program `D` (the cost-machine program of `GuestKnowledgeSoundness`) run on it within
-its size bound and budget gives an output, and leanVM's parse of the decoding's encoding
-(`Cost.decodeDecoded`) gives the node's seed, statement and witness (`nodeDecoding`). The children
-of the decoded witness, each with its statement and proof, are the next nodes, to depth `d`. The
-extractor is a computable function of `D`, `L`, `d`, `s` and `π`: no randomness and no search. Its
-nodes are listed root first (`TreeNode`, with its level).
+leanVM's extractor on the list `L` (`nodeExecution`) gives an execution of the guest program; the
+guest witness decoder program `D`, a program of leanVM's cost machine, run on it within its size
+bound and budget gives an output, and leanVM's parse of that output gives the node's seed,
+statement and witness (`nodeDecoding`). The children of the decoded witness, each with its
+statement and proof, are the next nodes, to depth `d`. The extractor is a computable function of
+`D`, `L`, `d`, `s` and `π`: no randomness and no search. Its nodes are listed root first, each with
+its level (`TreeNode`).
 
-**The tree is good** (`TreeGood`): every node is explained (`Explained`): its decoding is the
-deployed seed, the node's statement and a witness holding it (`NodeRelation`), whose children are
-the node's children in the tree.
+**A good tree** (`TreeGood`): every node is explained (`Explained`): its decoding is the deployed
+seed, the node's statement and a witness that satisfies leanVM's node relation (`NodeRelation`) for
+that statement; the witness's children are the node's children in the tree.
 
-**The events at a node** (`NodeEvent`):
-
-* the awareness events of the core at the node's proof (`Unaware`: `Unlisted` or
-  `IncompleteEscape`);
-* a collision among the listed inputs (`Collision`, the same at every node);
-* an escape from doom over complete words at the node's proof (`CompleteEscape`);
-* a bad challenge of the node's batching at the deployed Keccak (`BatchBadAt`, leanVM's
-  `BatchBad`);
-* a Keccak-256 collision among the candidates of the node's decoded and given statements
-  (`DigestCollisionAt`, leanVM's `HasCollision` of `collisionCandidates`).
-
-**`TreeSoundness`**: for a decoder program `D` satisfying `GuestKnowledgeSoundness D` (a field of
-`Statement.Theorems`), if the outer verifier accepts, the tree is good or a named event holds at one
-of its nodes.
-
-**`ApplicationSoundness`**: on the same terms, every signature claim of the root statement has a
-raw signature that verifies at some node of the tree, or sits in the claim list of a node at depth
-`d` (the frontier); where the frontier is closed (`FrontierClosed`: every frontier claim is a raw
-signature's at its node) every root claim has a raw signature. For the DA digest, if it is the
-digest of the DA claim `c` (what the outer verifier checks, with the membership challenge it
-derives from the root), a node's matrix opens `c`'s root at `c`'s challenge, or the digest is passed
-to the frontier, or two DA claims have one digest, or `c`'s digest is the zero digest. That the
-rows are then codewords needs the membership challenge's derivation, which no statement here
-models.
-
-**`RecursionKnowledgeSoundness`**: for an adversary given as a function `A` of coins drawn from
-`μ`, the probability that the outer verifier accepts and the tree is not good is at most the sum of
-five advantages, each the probability that one event holds at some node of the extracted tree, on
-the same coins.
+**What an accepted root should give** to the application: every signature claim of the root
+statement has a raw signature that verifies at some node of the tree, or sits in the claim list of
+a node at depth `d`, the frontier (`SignaturesHeld`); and if the root's DA digest is the digest of
+a DA claim, a node's matrix opens that claim, or the digest is passed to the frontier, or two DA
+claims have one digest, or the digest is the zero digest (`DaHeld`). That the opened rows are
+codewords needs the outer verifier's derivation of the membership challenge, which is not
+modelled.
 -/
 
 namespace Recursion
@@ -141,54 +119,13 @@ def Explained (n : TreeNode) : Prop :=
 /-- **The tree is good**: every node is explained. -/
 def TreeGood (nodes : List TreeNode) : Prop := ∀ n ∈ nodes, Explained n
 
-/-! ## The events at a node -/
-
-/-- **Awareness fails at a node**: an unlisted input on its accepted run, or an escape from doom
-over an incomplete word. -/
-def Unaware (L : List Bytes) (n : TreeNode) : Prop :=
-  Unlisted Guest.guestProgram (nodeInput n.statement) keccakAnswers keccakPermAnswers L n.proof ∨
-    IncompleteEscape Guest.guestProgram (nodeInput n.statement) keccakAnswers keccakPermAnswers L
-      n.proof
-
-/-- **A collision among the listed inputs.** -/
-def ListCollision (L : List Bytes) : Prop := Collision Guest.guestProgram keccakAnswers L
-
-/-- **An escape from doom over complete words at a node.** -/
-def EscapeAt (L : List Bytes) (n : TreeNode) : Prop :=
-  CompleteEscape Guest.guestProgram (nodeInput n.statement) keccakAnswers keccakPermAnswers L
-    n.proof
-
-/-- **A bad batching challenge at a node**, at the deployed Keccak. -/
-def BatchBadAt (n : TreeNode) : Prop :=
-  ∃ decoding, n.decoding = some decoding ∧
-    Guest.Batch.BatchBad guestBytecode (Guest.Batch.childClaimsOf guestSeed decoding.witness)
-      decoding.witness.batchingHints
-
-/-- **A statement-digest collision at a node**: a Keccak-256 collision among the candidates of the
-decoded seed and statement and the deployed seed and the node's statement. -/
-def DigestCollisionAt (n : TreeNode) : Prop :=
-  ∃ decoding, n.decoding = some decoding ∧
-    HasCollision (collisionCandidates decoding.seed decoding.statement guestSeed n.statement)
-
-/-- **A named event at a node.** -/
-def NodeEvent (L : List Bytes) (n : TreeNode) : Prop :=
-  Unaware L n ∨ ListCollision L ∨ EscapeAt L n ∨ BatchBadAt n ∨ DigestCollisionAt n
-
-/-! ## The tree theorem -/
+/-! ## The accepted root -/
 
 /-- **The outer verifier accepts**: leanVM's verifier accepts the proof of the guest program on
 the statement's digest under the deployed seed, and the statement's deferred claim holds. -/
 def RootAccepted (s : NodeStatement) (π : Proof) : Prop :=
   Id.run (leanVmVerifier keccakF1600 Guest.guestProgram (nodeInput s) π) = true ∧
     s.deferredClaim.HoldsWithShape guestBytecode
-
-/-- **Soundness across recursion levels**, pointwise: for a decoder program satisfying
-`GuestKnowledgeSoundness`, an accepted root gives a good tree to every depth, or a named event at
-one of its nodes. -/
-def TreeSoundness : Prop :=
-  ∀ (D : Cost.MachineProgram), GuestKnowledgeSoundness D →
-    ∀ (L : List Bytes) (d : ℕ) (s : NodeStatement) (π : Proof), RootAccepted s π →
-      TreeGood (extractTree D L d s π) ∨ ∃ n ∈ extractTree D L d s π, NodeEvent L n
 
 /-! ## The application -/
 
@@ -234,15 +171,7 @@ def DaHeld (d : ℕ) (s : NodeStatement) (nodes : List TreeNode) : Prop :=
       (∃ c' : DaClaim, c' ≠ c ∧ daClaimDigest c' = daClaimDigest c) ∨
       daClaimDigest c = zeroDigest
 
-/-- **The application statement**: an accepted root gives the signature and DA conclusions of a
-good tree, or a named event at one of its nodes. -/
-def ApplicationSoundness : Prop :=
-  ∀ (D : Cost.MachineProgram), GuestKnowledgeSoundness D →
-    ∀ (L : List Bytes) (d : ℕ) (s : NodeStatement) (π : Proof), RootAccepted s π →
-      (SignaturesHeld d s (extractTree D L d s π) ∧ DaHeld d s (extractTree D L d s π)) ∨
-        ∃ n ∈ extractTree D L d s π, NodeEvent L n
-
-/-! ## Knowledge soundness -/
+/-! ## The tree adversary -/
 
 /-- What a tree adversary outputs: a root statement, a root proof and a list of hash inputs. -/
 structure TreeOutput where
@@ -260,26 +189,7 @@ variable {Ω : Type} (μ : PMF Ω) (A : Ω → TreeOutput) (D : Cost.MachineProg
 /-- The tree extracted from the adversary's output on the coins `ω`. -/
 def treeOf (ω : Ω) : List TreeNode :=
   extractTree D (A ω).list d (A ω).statement (A ω).proof
-
-/-- **The advantage of an event**: the probability, over the coins, that it holds at some node of
-the extracted tree. -/
-noncomputable def advantage (E : List Bytes → TreeNode → Prop) : ℝ≥0∞ :=
-  μ.toOuterMeasure {ω | ∃ n ∈ treeOf A D d ω, E (A ω).list n}
-
 end Bound
-
-/-- **Knowledge soundness of the recursion**: for a decoder program satisfying
-`GuestKnowledgeSoundness`, the probability that the outer verifier accepts and the tree is not good
-is at most the awareness, list-collision, escape, batching and digest-collision advantages over the
-same tree. -/
-def RecursionKnowledgeSoundness : Prop :=
-  ∀ (D : Cost.MachineProgram), GuestKnowledgeSoundness D →
-    ∀ {Ω : Type} (μ : PMF Ω) (A : Ω → TreeOutput) (d : ℕ),
-      μ.toOuterMeasure {ω | RootAccepted (A ω).statement (A ω).proof ∧ ¬ TreeGood (treeOf A D d ω)} ≤
-        advantage μ A D d Unaware + advantage μ A D d (fun L _ ↦ ListCollision L) +
-          advantage μ A D d EscapeAt + advantage μ A D d (fun _ n ↦ BatchBadAt n) +
-          advantage μ A D d (fun _ n ↦ DigestCollisionAt n)
-
 
 end
 end Recursion

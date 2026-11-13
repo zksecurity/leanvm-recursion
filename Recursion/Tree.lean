@@ -1,18 +1,18 @@
 /-
   Recursion.Tree
 
-  Soundness across recursion levels at the deployed Keccak: the tree theorem, the application
-  statement and the bound by advantages.
+  Knowledge soundness of the recursion, the main lemma: the pointwise tree and application lemmas,
+  and the bound by the four games' advantages.
 -/
 
 module
 
-public import RecursionStatement.Tree
+public import RecursionStatement.Games
 public import Recursion.Core
 public import LeanVM.Guest.Binding
 
 /-!
-# Soundness across recursion levels, proved
+# Knowledge soundness of the recursion
 
 Truth propagates from the root down. At a node whose proof the deployed verifier accepts and
 whose deferred claim holds (`node_sound`):
@@ -28,8 +28,13 @@ whose deferred claim holds (`node_sound`):
 Then leanVM's `Guest.Batch.children_sound`, from `batch_sound` and `verify_of_verifyDeferred`, makes
 every child's proof one the deployed verifier accepts and its deferred claim true, or a batching
 challenge of the node bad (`tree_sound`, by induction on the depth). The application follows from
-a good tree by the same induction (`xmss_held`, `sphincs_held`, `da_held`), and knowledge soundness
-is a union bound over the five events (`recursionKnowledgeSoundness`).
+a good tree by the same induction (`xmss_held`, `sphincs_held`, `da_held`).
+
+**The main lemma**, `recursionKnowledgeSoundness`: for any decoder program with leanVM's guest
+soundness, the probability that the root is accepted and the extracted tree is not good is at most
+the sum of the four games' advantages. A node event is a break of one game (`le_advantages`, a union
+bound), and the headline `aggregationSoundness_of` follows from the application lemma the same
+way.
 -/
 
 namespace Recursion
@@ -64,6 +69,10 @@ theorem accepts_of_verify {s : NodeStatement} {π : Proof}
   exact h
 
 /-! ## A node -/
+
+/-- **A named event at a node**: a break of one of the four games there. -/
+def NodeEvent (L : List Bytes) (n : TreeNode) : Prop :=
+  Unaware L n ∨ ListCollision L ∨ EscapeAt L n ∨ BatchBadAt n ∨ DigestCollisionAt n
 
 variable {D : Cost.MachineProgram}
 
@@ -292,46 +301,43 @@ theorem applicationSoundness (D : Cost.MachineProgram) (hG : GuestKnowledgeSound
 
 /-! ## Knowledge soundness -/
 
-/-- **Knowledge soundness of the recursion**: a union bound over the five events, on the same
-tree. -/
+/-- **A node event bounds by the games**: the probability of coins at which some node of the
+extracted tree has an event is at most the sum of the four advantages. -/
+theorem le_advantages {Ω : Type} (μ : PMF Ω) (A : Ω → TreeOutput) (D : Cost.MachineProgram) (d : ℕ)
+    (P : Ω → Prop) (h : ∀ ω, P ω → ∃ n ∈ treeOf A D d ω, NodeEvent (A ω).list n) :
+    μ.toOuterMeasure {ω | P ω} ≤
+      Adv.aware μ A D d + Adv.witnessCI μ A D d + Adv.batchCI μ A D d + Adv.collision μ A D d := by
+  set m := μ.toOuterMeasure
+  let S1 := {ω | BreaksAwareness D d (A ω)}
+  let S2 := {ω | BreaksWitnessCI D d (A ω)}
+  let S3 := {ω | BreaksBatchCI D d (A ω)}
+  let S4 := {ω | FindsCollision D d (A ω)}
+  have hsub : {ω | P ω} ⊆ S1 ∪ S2 ∪ S3 ∪ S4 := by
+    intro ω hω
+    obtain ⟨n, hn, he⟩ := h ω hω
+    rcases he with h | h | h | h | h
+    · exact Or.inl (Or.inl (Or.inl ⟨n, hn, h⟩))
+    · exact Or.inr (Or.inl h)
+    · exact Or.inl (Or.inl (Or.inr ⟨n, hn, h⟩))
+    · exact Or.inl (Or.inr ⟨n, hn, h⟩)
+    · exact Or.inr (Or.inr ⟨n, hn, h⟩)
+  calc m {ω | P ω} ≤ m (S1 ∪ S2 ∪ S3 ∪ S4) := MeasureTheory.measure_mono hsub
+    _ ≤ m (S1 ∪ S2 ∪ S3) + m S4 := MeasureTheory.measure_union_le _ _
+    _ ≤ m (S1 ∪ S2) + m S3 + m S4 := by
+      gcongr
+      exact MeasureTheory.measure_union_le _ _
+    _ ≤ m S1 + m S2 + m S3 + m S4 := by
+      gcongr
+      exact MeasureTheory.measure_union_le _ _
+
+/-- **Knowledge soundness of the recursion**, the main lemma: for a decoder program with leanVM's
+guest soundness, an accepted root whose extracted tree is not good is one of the four breaks. -/
 theorem recursionKnowledgeSoundness (D : Cost.MachineProgram) (hG : GuestKnowledgeSoundness D)
     {Ω : Type} (μ : PMF Ω) (A : Ω → TreeOutput) (d : ℕ) :
     μ.toOuterMeasure {ω | RootAccepted (A ω).statement (A ω).proof ∧ ¬ TreeGood (treeOf A D d ω)} ≤
-      advantage μ A D d Unaware + advantage μ A D d (fun L _ ↦ ListCollision L) +
-        advantage μ A D d EscapeAt + advantage μ A D d (fun _ n ↦ BatchBadAt n) +
-        advantage μ A D d (fun _ n ↦ DigestCollisionAt n) := by
-  set m := μ.toOuterMeasure
-  let S : (List Bytes → TreeNode → Prop) → Set Ω :=
-    fun E ↦ {ω | ∃ n ∈ treeOf A D d ω, E (A ω).list n}
-  have hsub : {ω | RootAccepted (A ω).statement (A ω).proof ∧ ¬ TreeGood (treeOf A D d ω)} ⊆
-      S Unaware ∪ S (fun L _ ↦ ListCollision L) ∪ S EscapeAt ∪ S (fun _ n ↦ BatchBadAt n) ∪
-        S (fun _ n ↦ DigestCollisionAt n) := by
-    rintro ω ⟨hacc, hng⟩
-    rcases treeSoundness D hG (A ω).list d (A ω).statement (A ω).proof hacc with hg | ⟨n, hn, he⟩
-    · exact absurd hg hng
-    · rcases he with h | h | h | h | h
-      · exact Or.inl (Or.inl (Or.inl (Or.inl ⟨n, hn, h⟩)))
-      · exact Or.inl (Or.inl (Or.inl (Or.inr ⟨n, hn, h⟩)))
-      · exact Or.inl (Or.inl (Or.inr ⟨n, hn, h⟩))
-      · exact Or.inl (Or.inr ⟨n, hn, h⟩)
-      · exact Or.inr ⟨n, hn, h⟩
-  calc m {ω | RootAccepted (A ω).statement (A ω).proof ∧ ¬ TreeGood (treeOf A D d ω)}
-      ≤ m (S Unaware ∪ S (fun L _ ↦ ListCollision L) ∪ S EscapeAt ∪ S (fun _ n ↦ BatchBadAt n) ∪
-          S (fun _ n ↦ DigestCollisionAt n)) := MeasureTheory.measure_mono hsub
-    _ ≤ m (S Unaware ∪ S (fun L _ ↦ ListCollision L) ∪ S EscapeAt ∪ S (fun _ n ↦ BatchBadAt n)) +
-          m (S (fun _ n ↦ DigestCollisionAt n)) := MeasureTheory.measure_union_le _ _
-    _ ≤ m (S Unaware ∪ S (fun L _ ↦ ListCollision L) ∪ S EscapeAt) +
-          m (S (fun _ n ↦ BatchBadAt n)) + m (S (fun _ n ↦ DigestCollisionAt n)) := by
-      gcongr
-      exact MeasureTheory.measure_union_le _ _
-    _ ≤ m (S Unaware ∪ S (fun L _ ↦ ListCollision L)) + m (S EscapeAt) +
-          m (S (fun _ n ↦ BatchBadAt n)) + m (S (fun _ n ↦ DigestCollisionAt n)) := by
-      gcongr
-      exact MeasureTheory.measure_union_le _ _
-    _ ≤ m (S Unaware) + m (S (fun L _ ↦ ListCollision L)) + m (S EscapeAt) +
-          m (S (fun _ n ↦ BatchBadAt n)) + m (S (fun _ n ↦ DigestCollisionAt n)) := by
-      gcongr
-      exact MeasureTheory.measure_union_le _ _
+      Adv.aware μ A D d + Adv.witnessCI μ A D d + Adv.batchCI μ A D d + Adv.collision μ A D d :=
+  le_advantages μ A D d _ fun ω ⟨hacc, hng⟩ ↦
+    (treeSoundness D hG (A ω).list d (A ω).statement (A ω).proof hacc).resolve_left hng
 
 end
 end Recursion

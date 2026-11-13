@@ -8,7 +8,8 @@
 
 module
 
-public import RecursionStatement.Core
+public import RecursionStatement.Events
+public import Statement.LeanVm
 public import Recursion.Escape
 public import Recursion.ListExtraction
 public import Recursion.Total
@@ -16,7 +17,7 @@ public import Recursion.Total
 /-!
 # The single-proof core
 
-`singleProofCore`, the statement `SingleProofCore`. Let the verifier accept at Keccak and the
+`singleProofCore`. Let the verifier accept at Keccak and the
 extractor fail on the list `L`. Write `Hl` for the answers the list explains (`listedTable`).
 
 1. Unless `Unlisted`, the run accepts with `Hl` (`verify_keccak` for the full answers).

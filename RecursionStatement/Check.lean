@@ -21,13 +21,11 @@ their groups (`boundaryB`, `groupEndB`), and the completeness of the committed w
 (`completeB`, leanVM's top-down `descend` at every position). The doom predicate is a parameter
 `d : List Ev → Bool`.
 
-**`EscapeCheckDecides`**: if `d` agrees with leanVM's doom `(leanVmCert prog input).D` on the
-prefixes of the listed history, then `escapeCheck d` is `true` exactly when there is no collision
-among the listed inputs and a group leaves doom over complete words. On a list with a collision
+If `d` agrees with leanVM's doom `(leanVmCert prog input).D` on the prefixes of the listed history,
+then `escapeCheck d` is `true` exactly when there is no collision among the listed inputs and a
+group leaves doom over complete words (`Recursion.escapeCheckDecides`). On a list with a collision
 the committed words are a classical choice; that case is the event `Collision`, and the checker
 answers `false`.
-
-Proved: `Recursion.escapeCheckDecides` (`Recursion/Check.lean`).
 -/
 
 namespace Recursion
@@ -154,17 +152,6 @@ def escapeCheck (d : List Ev → Bool) (hash : Bytes → Option Digest)
       boundaryB h && groupEndB (programOf prog input) h h_e && d h && !d h_e &&
         ((listedRoots prog input hash perm L π).take (commits h).length).all
           (completeB (Extraction.answerPairs (listedTable prog hash L) (ivInput prog :: L)))
-
-/-- **The escape checker decides the escape over complete words**, given a doom predicate that
-agrees with leanVM's on the listed history. -/
-def EscapeCheckDecides : Prop :=
-  ∀ (d : List Ev → Bool) (prog : LeanIsaProgram) (input : PublicInput)
-    (hash : Bytes → Option Digest) (perm : KeccakState → Option KeccakState) (L : List Bytes)
-    (π : Proof),
-    (∀ h, h <+: listedHistory prog input hash perm L π →
-      (d h = true ↔ (LeanVM.Protocol.EndToEnd.Sound.leanVmCert prog input).D h)) →
-    (escapeCheck prog input d hash perm L π = true ↔
-      ¬ Collision prog hash L ∧ CompleteEscape prog input hash perm L π)
 
 end
 end Recursion

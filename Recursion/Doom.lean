@@ -1,12 +1,12 @@
 /-
-  Recursion.Game
+  Recursion.Doom
 
-  The closed escape game decides the escape over complete words.
+  The computed doom is leanVM's, and the escape game decides the escape over complete words.
 -/
 
 module
 
-public import RecursionStatement.Game
+public import RecursionStatement.Doom
 public import Recursion.Doom.Game
 public import Recursion.Doom.Whir
 
