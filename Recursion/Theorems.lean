@@ -11,6 +11,8 @@ public import Recursion.Aggregation
 public import Recursion.Cost
 public import Recursion.RootGuard
 public import Recursion.HashReads
+public import Recursion.Games
+public import Recursion.Check
 public import Recursion.Generic
 public import Recursion.Rom.Numbers
 public import LeanVM.Cost.Bounds.Guest.Budget
@@ -139,6 +141,22 @@ end Recursion
 /-- info: 'Recursion.singleProofCore' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Recursion.singleProofCore
+
+/-- info: 'Recursion.escapeCheckDecides' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.escapeCheckDecides
+
+/-- info: 'Recursion.leanVmDoomDecides' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.leanVmDoomDecides
+
+/-- info: 'Recursion.escapeGameDecides' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.escapeGameDecides
+
+/-- info: 'Recursion.witnessCIReferee_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.witnessCIReferee_iff
 
 /-- info: 'Recursion.batchBadAt_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

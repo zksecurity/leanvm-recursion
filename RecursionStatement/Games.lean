@@ -7,6 +7,7 @@
 module
 
 public import RecursionStatement.Tree
+public import RecursionStatement.Doom
 
 /-!
 # The four games
@@ -138,6 +139,15 @@ noncomputable def batchCI : ℝ≥0∞ := μ.toOuterMeasure {ω | BreaksBatchCI 
 noncomputable def collision : ℝ≥0∞ := μ.toOuterMeasure {ω | FindsCollision D d (A ω)}
 
 end Adv
+
+/-! ## The referee of the witness-CI game -/
+
+/-- **The witness-CI referee**: the escape game at leanVM's computed doom, at every node of the
+computed tree; on a list without a collision it decides `BreaksWitnessCI`, by enumeration. -/
+def witnessCIReferee (D : Cost.MachineProgram) (d : ℕ) (o : TreeOutput) : Bool :=
+  (o.tree D d).any fun n ↦
+    escapeGame Guest.guestProgram (nodeInput n.statement) keccakAnswers keccakPermAnswers o.list
+      n.proof
 
 end
 end Recursion
