@@ -117,6 +117,19 @@ theorem recursionKnowledgeSoundness (D : Cost.MachineProgram) (hG : GuestKnowled
 
 It is proved for every decoder program `D` that satisfies leanVM's guest soundness statement, the hypothesis `hG`. The theorem at the top is this lemma at leanVM's own decoder, for which leanVM proves `hG`, followed by the step from a good tree to the root's claims.
 
+## The extractor's running time
+
+leanVM's formalization has a cost machine: a small functional language whose steps are priced in 64-bit word operations, with programs of bounded size that run within a budget. leanVM's single-proof extractor and its witness decoder are programs of it, with proved prices. The tree extractor runs both at every node: the extractor on the node's statement digest, its proof and the Keccak-256 evaluations at the listed inputs, and the decoder on the execution the extractor returns. The extractor program is leanVM's own, entered at the point where it has already turned hash queries into hash evaluations.
+
+```lean
+theorem extractorRunningTime :
+    ExtractorRunningTime LeanVM.Cost.compiledEvaluationsExtractor compiledGuestWitnessDecoder
+```
+
+It says three things. The extractor program computes exactly the execution the tree extractor uses at each node, within the budget `nodeExtractorBudget L`, leanVM's extractor budget at the largest stack its verifier admits ($2^{30}$ rows) and at the list's length. A tree of depth $d$ has at most $(16^{d+1} - 1)/15$ nodes, because leanVM's guest soundness gives every decoded node at most 16 children, and every execution leanVM's extractor returns is one guest soundness speaks about. The budgets of all runs behind the tree add up to at most that many nodes times `nodeExtractorBudget L + nodeDecoderBudget`, where the decoder's budget is leanVM's at $2^{35}$ steps and $2^{30}$ words of memory, the largest an extracted execution has.
+
+For a list of $2^{20}$ inputs, a node's extractor budget is $2^{82} + 2^{54.1}$ word operations, the first term being leanVM's worst-case price for list decoding at the largest stack, and its decoder budget is about $2^{56.3}$. A tree of depth 2 has at most 273 nodes, about $2^{90.1}$ word operations in all.
+
 ## How rare the events are for an ideal hash
 
 The four advantages are assumptions about Keccak. As evidence that they are reasonable, each game is bounded in leanVM's random-permutation model, where Keccak-f[1600] is a uniformly random permutation that the adversary queries in both directions. The adversary makes $Q_A$ permutation queries and outputs $N$ records of the event's kind, for example $N$ proofs, and the bound is on the probability that the event holds at any of them.
@@ -151,13 +164,13 @@ In each bound the first terms come from leanVM's analysis against a random oracl
 
 - **Lean's kernel and its three standard axioms.** There is no `sorry` and no `native_decide`, and the final file checks the axioms of the theorem and of the lemmas behind it.
 - **leanVM's formalization as the model.** The verifier, the extractor, the guest program and the relation a node must satisfy are leanVM's definitions. Whether they match the deployed Rust code is a question for that formalization, which compares itself against the implementation on test vectors.
-- **leanVM's proofs, rebuilt here.** This project's build checks leanVM's proof of guest soundness along with its own. The dependency is pinned at a [fork branch](https://github.com/mitschabaude-bot/leanVM/tree/zks/recursion) that is leanVM's formalization with three changes: one large kernel check split into twelve, so that it builds in 12 GB of memory; the guest program's limit of 16 children added to what its guest soundness statement gives; and its soundness argument reading committed words on their listed columns. No statement of leanVM's end theorems weakens.
+- **leanVM's proofs, rebuilt here.** This project's build checks leanVM's proof of guest soundness along with its own. The dependency is pinned at a [fork branch](https://github.com/mitschabaude-bot/leanVM/tree/zks/extractor-entry) that is leanVM's formalization with four changes: one large kernel check split into twelve, so that it builds in 12 GB of memory; the guest program's limit of 16 children added to what its guest soundness statement gives; its soundness argument reading committed words on their listed columns; and its compiled extractor entered where the hash evaluations are already computed, with its price. No statement of leanVM's end theorems weakens.
 - **Awareness is an assumption about provers.** Its events are an unlisted hash input and a bad column query over a word the list holds only in part, and no experiment can refute it. Every other bad challenge, over any list, is in the witness game.
 - **The witness game is decidable, but not efficiently.** The repository contains a referee program that decides, from the adversary's output and on a list without a collision, whether the witness game is won, with a proof that it agrees with leanVM's definition of doom. It works by brute-force enumeration, so it shows that the game has a yes-or-no outcome, and not that a claimed break can be checked in practice.
 - **The ideal-model bounds are evidence, not part of the theorem.** They bound each game separately. There is no statement about the whole tree against an ideal hash, because the tree's statements are about a guest that computes the real Keccak.
 - **The child count comes from leanVM's guest soundness.** The batching bound covers every node of the tree because the guest soundness statement gives every decoded witness at most 16 children, the guest program's own range check, a statement of the pinned fork branch.
 - **Signatures below the extraction depth are not recovered.** Extraction stops at a chosen depth $d$, and a claim that a node at that depth passes further down is reported as passed down, not as backed by a signature.
-- **The extractor's running time is not bounded.** It is a computable, deterministic function, with no theorem about its cost.
+- **The extractor's running time is bounded up to the work between program runs.** The bound counts the runs of leanVM's two cost-machine programs, the extractor and the witness decoder, each within its proved budget (see the section above). The work between runs is not counted: computing Keccak-256 on the listed inputs of at most 512 bytes (at most four Keccak-f[1600] calls per input, linear in the list's length), each node's statement digest (linear in the statement's encoding), encoding each run's input (linear in the proof, the list, and the execution's memory of at most $2^{30}$ words), and parsing each run's output (linear in its size).
 - **One step of data availability is outside the model.** The theorem shows that a node's matrix opens the committed root at the claimed challenge. That the rows are then codewords depends on how the outer verifier derives that challenge, which is not modelled.
 
 Completeness, that honest proofs are accepted, is part of leanVM's formalization and is not treated here.
@@ -172,11 +185,13 @@ Statements and proofs are kept apart, as in leanVM's formalization. `RecursionSt
 | `RecursionStatement/Tree.lean` | The tree adversary, the tree extractor, and what a good tree and an accepted root are. |
 | `RecursionStatement/Games.lean` | The four games, their advantages and the witness game's referee. |
 | `RecursionStatement/Aggregation.lean` | The statement of the theorem, with the decoder as a parameter. |
+| `RecursionStatement/Cost.lean` | The statement on the extractor's running time, with the two programs as parameters, and what it does not count. |
 | `RecursionStatement/Generic.lean`, `Ideal.lean` | The games against an ideal permutation, one bound per game. |
 | `RecursionStatement/Check.lean`, `Doom.lean`, `Doom/` | leanVM's doom as a program, the parts of the referee. |
 | `Recursion/Tree.lean`, `Recursion/Aggregation.lean` | The main lemma and the step to the root's claims. |
+| `Recursion/Cost.lean` | The running time: each node's extraction as a run, the decoder's budget, and the node count. |
 | `docs/games.md` | The four games in detail, with the argument for each assumption. |
-| `Recursion/Theorems.lean`, `Recursion/IdealTheorems.lean` | The theorem for the deployed leanVM, checked against its statement, with the axiom checks. |
+| `Recursion/Theorems.lean`, `Recursion/IdealTheorems.lean` | The theorems for the deployed leanVM, checked against their statements, with the axiom checks. |
 
 ## Building
 

@@ -8,6 +8,7 @@
 module
 
 public import Recursion.Aggregation
+public import Recursion.Cost
 public import Recursion.Games
 public import Recursion.Check
 public import Recursion.Generic
@@ -27,6 +28,11 @@ Lean's three, and so are those of the lemmas behind it: the main lemma
 escape checker and the computed doom with the witness-CI referee, the tree's events as the
 deployed-Keccak instances of generic ones (`batchBadAt_eq`, `digestCollisionAt_eq`) and the bounds
 against two random oracles (`Recursion.Rom`).
+
+`extractorRunningTime` is the tree extractor's running time for the deployed leanVM: the statement
+`ExtractorRunningTime` (`RecursionStatement/Cost.lean`) at leanVM's compiled extractor on
+evaluations and its compiled guest witness decoder, `extractorRunningTime_of` at leanVM's guest
+soundness. Its axioms are Lean's three.
 -/
 
 namespace Recursion
@@ -58,6 +64,14 @@ theorem aggregationSoundness {Ω : Type} (μ : PMF Ω) (A : Ω → TreeOutput) (
 /-- The end statement, checked against the statement library. -/
 example : AggregationSoundness compiledGuestWitnessDecoder := aggregationSoundness
 
+/-- **The tree extractor's running time for the deployed leanVM**: leanVM's compiled extractor on
+evaluations computes every node's execution within `nodeExtractorBudget`, a tree of depth `d` has
+at most `maxTreeNodes d` nodes, and the budgets of the runs behind it sum to at most
+`maxTreeNodes d * (nodeExtractorBudget L + nodeDecoderBudget)`. -/
+theorem extractorRunningTime :
+    ExtractorRunningTime LeanVM.Cost.compiledEvaluationsExtractor compiledGuestWitnessDecoder :=
+  extractorRunningTime_of _ compiledGuestKnowledgeSoundness
+
 /-- The main lemma at the compiled decoder. -/
 theorem recursionKnowledgeSoundness_compiled {Ω : Type} (μ : PMF Ω) (A : Ω → TreeOutput)
     (d : ℕ) :
@@ -75,6 +89,10 @@ end Recursion
 /-- info: 'Recursion.aggregationSoundness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Recursion.aggregationSoundness
+
+/-- info: 'Recursion.extractorRunningTime' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.extractorRunningTime
 
 /-- info: 'Recursion.recursionKnowledgeSoundness_compiled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
