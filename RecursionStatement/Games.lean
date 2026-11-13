@@ -1,7 +1,8 @@
 /-
   RecursionStatement.Games
 
-  The four games of a tree adversary against Keccak and their advantages.
+  The four games of a tree adversary against Keccak, their advantages, and the program that
+  referees the witness-CI game.
 -/
 
 module
@@ -55,6 +56,46 @@ program `D` and a depth `d`:
 
 The advantage of each game (`Adv.aware`, `Adv.witnessCI`, `Adv.batchCI`, `Adv.collision`) is its
 probability over the adversary's coins.
+
+**The referee.** The witness-CI game is decided by a program: `witnessCIReferee` runs the computable
+tree extractor and, at every node, the escape game at leanVM's computed doom (`escapeGame`,
+`RecursionStatement/Doom.lean`). On a list without a collision it answers `true` exactly when the
+game is broken (`Recursion.witnessCIReferee_iff`). The codewords doom reads are found by list
+decoding; no field element and no message is enumerated.
+
+**Its running time**, argued from the code; this is an argument and not a theorem. Write `N` for
+the number of nodes of the tree, at most `(16^(d+1) − 1)/15` (`Recursion.extractorRunningTime`),
+`ℓ` for the length of a node's listed history (its scalars, challenges, commitments and openings),
+`μ ≤ 30` for the stack's log-size and `R ≤ 4` for its rate, `n₀ = 2^(μ−6+R)` for the columns of
+the stack's commitment, `L ≤ 2^12` for leanVM's list bound, and `T_GS` for one run of leanVM's lane
+decoder (Guruswami–Sudan over `K`) on `n₀` points with messages of `2^(μ−6)` coefficients. The
+WHIR levels after the first have fewer columns and shorter messages.
+
+* The tree: computing it costs the runs of `Recursion.extractorRunningTime`, at most `N` times the
+  extractor's and the decoder's node budgets.
+* At a node, the escape checker (`escapeCheck`): the collision test over the listed inputs, the
+  verifier's run with the listed answers recording its history, and then, for each of the `ℓ + 1`
+  prefixes, the boundary test and the search for its group's end (`groupEndAt`: at most `ℓ`
+  candidates, each `groupEndB` in `O(ℓ²)`), two doom evaluations, and, where the group opens
+  columns, the completeness of the committed words (`completeB`: one descent of at most `μ + R`
+  lookups at each of at most `n₀` positions per word).
+* One doom evaluation (`leanVmDoom`) walks leanVM's specification along the prefix, `O(ℓ²)`, and
+  checks the invariant where the prefix ends. The invariants that cost most are: the stack's
+  candidates (`candList`: `64` runs of the lane decoder and the pruning, at most `64·L²·n₀`
+  comparisons), each relation on the at most `L` candidates (linear in `2^μ` times the number of
+  claims), and at a WHIR level one interleaved decoding (`decodeMsgs`: at most `3·2^6 = 192` runs
+  of the lane decoder and the pruning), with, for each of the at most `L` decoded messages, a
+  closeness check through the encoding (`192·n₀·2^(μ−6)` operations) and a claim sum
+  (`2^(6+μ−6)` evaluations of the running weight); `OodSep` compares at most `L²` pairs.
+
+Together, with `c` the number of claims, a referee run costs the tree's runs plus at most
+
+`N · (ℓ + 1) · (O(ℓ³) + 2·(O(ℓ²) + 256·T_GS + 256·L²·n₀ + L·(c·2^μ + 192·n₀·2^(μ−6) + 2^μ) + L²))`
+
+operations in `K` and `E`, evaluations of the running weight, and operations on lists of events. The
+cost is dominated by list decoding. leanVM proves a
+budget for its own use of the same decoder: its extractor runs it on the stack's `64` lanes within
+`Cost.leanVmKnowledgeExtractorBudget`, whose term `2^max(81, 2μ+22)` is the decoding's worst case.
 -/
 
 namespace Recursion
@@ -143,7 +184,8 @@ end Adv
 /-! ## The referee of the witness-CI game -/
 
 /-- **The witness-CI referee**: the escape game at leanVM's computed doom, at every node of the
-computed tree; on a list without a collision it decides `BreaksWitnessCI`, by enumeration. -/
+computed tree; on a list without a collision it decides `BreaksWitnessCI`. The codewords doom reads
+are found by list decoding. -/
 def witnessCIReferee (D : Cost.MachineProgram) (d : ℕ) (o : TreeOutput) : Bool :=
   (o.tree D d).any fun n ↦
     escapeGame Guest.guestProgram (nodeInput n.statement) keccakAnswers keccakPermAnswers o.list

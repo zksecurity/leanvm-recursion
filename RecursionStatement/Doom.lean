@@ -15,13 +15,15 @@ public import RecursionStatement.Doom.Cert
 `leanVmDoom prog input h` computes leanVM's doom `(leanVmCert prog input).D h`, phase by phase in
 the order of the verifier's run (`Doom.doomFrom`): the announced sizes, the stack's root, the bus
 phase, the table sumcheck, the public input at the table point, the Keccak reduction, ring
-switching and the WHIR levels. It is an ordinary computable definition; it enumerates candidates
-and, at the WHIR levels, every interleaved message, so it is executable and not fast. On every
-reachable history of the verifier it is leanVM's doom (`Recursion.leanVmDoomDecides`).
+switching and the WHIR levels. The codewords it reads are found by list decoding: the stack's
+candidates by leanVM's decoder (`candList`, through `decodeStacks`), and the lists of the WHIR
+levels by the same lane decoder on the levels' `K`-lanes (`violB`, `oodSepC`, through
+`decodeMsgs`). On every reachable history of the verifier it is leanVM's doom
+(`Recursion.leanVmDoomDecides`).
 
 `escapeGame prog input hash perm L π` is the escape checker (`escapeCheck`) at `leanVmDoom`: no
-collision among the listed inputs, the run accepts, and a group of the listed history leaves doom
-from a boundary whose committed words are complete. It is `true` exactly when there is no
+collision among the listed inputs, the run accepts, and the group from a boundary of the listed
+history to its end leaves doom, opening no column or over committed words that are complete. It is `true` exactly when there is no
 collision among the listed inputs and `WitnessEscape` holds (`Recursion.escapeGameDecides`).
 -/
 
