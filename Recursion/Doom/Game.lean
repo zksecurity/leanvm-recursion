@@ -1,7 +1,7 @@
 /-
   Recursion.Doom.Game
 
-  The escape game at an executable doom decides `CompleteEscape`.
+  The escape game at an executable doom decides `WitnessEscape`.
 -/
 
 module
@@ -17,7 +17,7 @@ With no collision among the listed inputs the listed answers are injective, so t
 is a run of the verifier (`reachable_extractedHistory_any`: the extracted history of any run, the
 empty history where the run stops), and so are its prefixes, on which `doomFrom dK` is leanVM's
 doom (`doomFrom_iff`). **`escapeGameWith_iff`**: the escape game at `doomFrom dK` is `true`
-exactly when there is no listed collision and `CompleteEscape` holds.
+exactly when there is no listed collision and `WitnessEscape` holds.
 -/
 
 namespace Recursion.Doom
@@ -41,14 +41,14 @@ theorem reachable_extractedHistory_any {H : Bytes → Option Digest}
     · exact .nil
   · exact .nil
 
-/-- **The escape game decides `CompleteEscape`**, for a doom `dK` deciding the
+/-- **The escape game decides `WitnessEscape`**, for a doom `dK` deciding the
 Keccak reduction and what follows it. -/
 theorem escapeGameWith_iff {dK : Sizes → ℕ → List ColumnClaim → List Ev → List Ev → Bool}
     (prog : LeanIsaProgram) (input : PublicInput) (hK : KeccakDecides prog dK)
     (hash : Bytes → Option Digest) (perm : KeccakState → Option KeccakState) (L : List Bytes)
     (π : Proof) :
     escapeGameWith prog input dK hash perm L π = true ↔
-      ¬ Collision prog hash L ∧ CompleteEscape prog input hash perm L π := by
+      ¬ Collision prog hash L ∧ WitnessEscape prog input hash perm L π := by
   refine escapeCheck_iff _ prog input hash perm L π fun hcol h hp ↦ ?_
   have hr := reachable_extractedHistory_any (F := perm) (σ := seedOf prog input)
     (P := programOf prog input) π (answersInj_of_not_collision hcol)

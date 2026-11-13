@@ -34,11 +34,11 @@ program `D` and a depth `d`:
 * **Awareness** (`BreaksAwareness`): the adversary knows what it hashes. It is broken when, at some
   node of the extracted tree, the accepted run hashes an input outside the list (`Unlisted`), or a
   group of challenges that opens columns leaves doom over a committed word the list leaves
-  incomplete (`IncompleteEscape`). A word is complete when the list holds its whole Merkle tree. A
-  prover that lists only the columns it opens is doomed before its query positions and not after
-  them, with nothing wrong with Keccak: such an escape is about what the prover knows.
+  incomplete (`IncompleteQueryEscape`). A word is complete when the list holds its whole Merkle
+  tree. A prover that lists only the columns it opens is doomed before its query positions and not
+  after them, with nothing wrong with Keccak: such an escape is about what the prover knows.
 * **Witness correlation intractability** (`BreaksWitnessCI`): Keccak's outputs are not correlated
-  with the bad challenges of a fixed relation. It is broken by every other escape (`CompleteEscape`):
+  with the bad challenges of a fixed relation. It is broken by every other escape (`WitnessEscape`):
   a group without column openings, over any listing, or a column query over complete words. Doom
   reads the words on their listed columns, and a smaller listing has fewer candidates. Without a
   collision a listed column's leaf is the one the root fixes, so the candidates of any listing are
@@ -74,18 +74,18 @@ open scoped ENNReal
 /-! ## The events at a node -/
 
 /-- **Awareness fails at a node**: an unlisted input on its accepted run, or an escape from doom
-over an incomplete word. -/
+at a column query over an incomplete word. -/
 def Unaware (L : List Bytes) (n : TreeNode) : Prop :=
   Unlisted Guest.guestProgram (nodeInput n.statement) keccakAnswers keccakPermAnswers L n.proof ∨
-    IncompleteEscape Guest.guestProgram (nodeInput n.statement) keccakAnswers keccakPermAnswers L
-      n.proof
+    IncompleteQueryEscape Guest.guestProgram (nodeInput n.statement) keccakAnswers
+      keccakPermAnswers L n.proof
 
 /-- **A collision among the listed inputs.** -/
 def ListCollision (L : List Bytes) : Prop := Collision Guest.guestProgram keccakAnswers L
 
 /-- **An escape from doom at a node** other than a column query over an incomplete word. -/
 def EscapeAt (L : List Bytes) (n : TreeNode) : Prop :=
-  CompleteEscape Guest.guestProgram (nodeInput n.statement) keccakAnswers keccakPermAnswers L
+  WitnessEscape Guest.guestProgram (nodeInput n.statement) keccakAnswers keccakPermAnswers L
     n.proof
 
 /-- **A bad batching challenge at a node**, at the deployed Keccak. -/

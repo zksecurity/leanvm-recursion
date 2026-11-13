@@ -22,7 +22,7 @@ the final log's answers (`lookH ℓ`, `lookF ℓ`), the list of hash inputs the 
 (`hIns ℓ_A`, the inputs of its entries).
 
 **`coreEvents_rom`**: the probability that some record of the first `N` is `Unlisted`, an
-`IncompleteEscape` or a `CompleteEscape` is at most
+`IncompleteQueryEscape` or a `WitnessEscape` is at most
 
   `(QA + N · 12674) · (2^-128 + failBound (QA + N · 12674)) + N · 12674 · N · leanVmCost / 2^256`.
 
@@ -52,8 +52,8 @@ attribute [local irreducible] instFintypeDigest instFintypeKState
 at a column query over an incomplete word, or any other escape. -/
 def CoreEvent (z : Statement × Proof) (ℓ : Log) (L : List Bytes) : Prop :=
   Unlisted z.1.1 z.1.2 (lookH ℓ) (lookF ℓ) L z.2 ∨
-    IncompleteEscape z.1.1 z.1.2 (lookH ℓ) (lookF ℓ) L z.2 ∨
-    CompleteEscape z.1.1 z.1.2 (lookH ℓ) (lookF ℓ) L z.2
+    IncompleteQueryEscape z.1.1 z.1.2 (lookH ℓ) (lookF ℓ) L z.2 ∨
+    WitnessEscape z.1.1 z.1.2 (lookH ℓ) (lookF ℓ) L z.2
 
 /-- The roots the first `N` records' proofs can carry. -/
 def recordRoots (N : ℕ) (zs : List (Statement × Proof)) : List Digest :=

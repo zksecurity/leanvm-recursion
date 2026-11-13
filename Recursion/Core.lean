@@ -125,8 +125,8 @@ theorem singleProofCore (prog : LeanIsaProgram) (input : PublicInput) (π : Proo
       (listedAnswers keccakAnswers L) L π = some t ∧ ValidExecution prog input t) :
     Unlisted prog input keccakAnswers keccakPermAnswers L π ∨
       Collision prog keccakAnswers L ∨
-      IncompleteEscape prog input keccakAnswers keccakPermAnswers L π ∨
-      CompleteEscape prog input keccakAnswers keccakPermAnswers L π := by
+      IncompleteQueryEscape prog input keccakAnswers keccakPermAnswers L π ∨
+      WitnessEscape prog input keccakAnswers keccakPermAnswers L π := by
   have hfull := verify_keccak hacc
   by_cases hU : Rom.verify (listedTable prog keccakAnswers L) keccakPermAnswers (seedOf prog input)
       (programOf prog input) π = some true

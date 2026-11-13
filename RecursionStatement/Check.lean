@@ -1,7 +1,7 @@
 /-
   RecursionStatement.Check
 
-  An executable checker for `CompleteEscape`, given an executable doom predicate,
+  An executable checker for `WitnessEscape`, given an executable doom predicate,
   and the statement that it decides the event.
 -/
 
@@ -13,7 +13,7 @@ public import LeanVM.Protocol.Extraction.Merkle
 /-!
 # Checking an escape
 
-`CompleteEscape` reads leanVM's doom predicate on the listed history. The checker below
+`WitnessEscape` reads leanVM's doom predicate on the listed history. The checker below
 (`escapeCheck d`) computes everything else from the adversary's output: the collision test
 (`collisionB`), the listed history with the computed committed words (`historyC`, the leaves
 leanVM's top-down `descend` reaches in place of the classical choice, `listedWordC`), the
@@ -24,7 +24,7 @@ position). The doom predicate is a parameter
 
 If `d` agrees with leanVM's doom `(leanVmCert prog input).D` on the prefixes of the listed history,
 then `escapeCheck d` is `true` exactly when there is no collision among the listed inputs and
-`CompleteEscape` holds (`Recursion.escapeCheckDecides`). On a list with a collision
+`WitnessEscape` holds (`Recursion.escapeCheckDecides`). On a list with a collision
 the committed words are a classical choice; that case is the event `Collision`, and the checker
 answers `false`.
 -/

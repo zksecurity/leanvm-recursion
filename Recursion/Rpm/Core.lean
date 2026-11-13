@@ -20,7 +20,7 @@ answers the events read are those the experiment saw: its answers, then the Kecc
 of the adversary's transcript (`viewAnswers`-style, `coreViewHash`); the permutation's are the
 experiment's; the list is the transcript's evaluations' inputs (`transcriptInputs`), as leanVM's
 extractor reads it. **`coreEvents_rpm`**: the probability that some record of the first `N` is
-`Unlisted`, an `IncompleteEscape` or a `CompleteEscape` at those answers is at most
+`Unlisted`, an `IncompleteQueryEscape` or a `WitnessEscape` at those answers is at most
 
   `(Q + 12674 N) · (2^-128 + failBound (Q + 12674 N)) + 12674 N · N · leanVmCost / 2^256`
   `+ rpmError (Q + N · 12674 · 2^30)`.

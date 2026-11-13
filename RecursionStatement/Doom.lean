@@ -22,7 +22,7 @@ reachable history of the verifier it is leanVM's doom (`Recursion.leanVmDoomDeci
 `escapeGame prog input hash perm L π` is the escape checker (`escapeCheck`) at `leanVmDoom`: no
 collision among the listed inputs, the run accepts, and a group of the listed history leaves doom
 from a boundary whose committed words are complete. It is `true` exactly when there is no
-collision among the listed inputs and `CompleteEscape` holds (`Recursion.escapeGameDecides`).
+collision among the listed inputs and `WitnessEscape` holds (`Recursion.escapeGameDecides`).
 -/
 
 namespace Recursion

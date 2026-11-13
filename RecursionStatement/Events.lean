@@ -32,11 +32,11 @@ left empty (unlisted), and the challenges the permutation produced; leanVM's doo
 * `Unlisted`: the run accepts under the full answers but not under the listed ones, so it hashes
   an input outside the list: an accepted opening climbs through an unlisted input.
 * `Collision`: two distinct listed inputs (the IV input among them) have one digest.
-* `IncompleteEscape`: on an accepted run, a group of challenges that opens columns
+* `IncompleteQueryEscape`: on an accepted run, a group of challenges that opens columns
   (`OpensColumns`) leaves doom at a boundary one of whose committed words the list leaves
   incomplete (`Complete`: every position of the word is read by an opening that climbs through
   listed inputs).
-* `CompleteEscape`: on an accepted run, any other group of challenges leaves doom: one that opens
+* `WitnessEscape`: on an accepted run, any other group of challenges leaves doom: one that opens
   no column, or one over committed words that are complete.
 
 Doom reads a committed word only on its listed columns, and listing fewer columns only removes
@@ -46,7 +46,7 @@ leaves doom only at challenges that are bad for one of these: a set the root fix
 challenges are computed, whatever the list. A group that opens columns is different: an honest
 prover that lists only the columns it opens is doomed before its query positions and not after
 them, with nothing wrong with the hash. So an escape at a column query over an incomplete word is
-the awareness event `IncompleteEscape`, and every other escape is `CompleteEscape`, the event a
+the awareness event `IncompleteQueryEscape`, and every other escape is `WitnessEscape`, the event a
 correlation-intractability assumption can bound.
 -/
 
@@ -184,7 +184,7 @@ def OpensColumns (h h_e : List Ev) : Prop := ∃ rows, Ev.query rows ∈ h_e.dro
 /-- **An escape at a column query over an incomplete word**: the run accepts, and a group of the
 listed history that opens columns leaves doom at a boundary one of whose committed words the list
 leaves incomplete. -/
-def IncompleteEscape (hash : Bytes → Option Digest) (perm : KeccakState → Option KeccakState)
+def IncompleteQueryEscape (hash : Bytes → Option Digest) (perm : KeccakState → Option KeccakState)
     (L : List Bytes) (π : Proof) : Prop :=
   Accepted prog input hash perm π ∧ ∃ h h_e, LeavesDoom prog input hash perm L π h h_e ∧
     OpensColumns h h_e ∧ ¬ CompleteAt prog input hash perm L π h
@@ -192,7 +192,7 @@ def IncompleteEscape (hash : Bytes → Option Digest) (perm : KeccakState → Op
 /-- **Any other escape**: the run accepts, and a group of the listed history, its challenges the
 ones the permutation produced, leaves doom at a boundary, opening no column or over committed words
 that are complete. -/
-def CompleteEscape (hash : Bytes → Option Digest) (perm : KeccakState → Option KeccakState)
+def WitnessEscape (hash : Bytes → Option Digest) (perm : KeccakState → Option KeccakState)
     (L : List Bytes) (π : Proof) : Prop :=
   Accepted prog input hash perm π ∧ ∃ h h_e, LeavesDoom prog input hash perm L π h h_e ∧
     (OpensColumns h h_e → CompleteAt prog input hash perm L π h)

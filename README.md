@@ -85,8 +85,8 @@ theorem singleProofCore (prog : LeanIsaProgram) (input : PublicInput) (π : Proo
       (listedAnswers keccakAnswers L) L π = some t ∧ ValidExecution prog input t) :
     Unlisted prog input keccakAnswers keccakPermAnswers L π ∨
       Collision prog keccakAnswers L ∨
-      IncompleteEscape prog input keccakAnswers keccakPermAnswers L π ∨
-      CompleteEscape prog input keccakAnswers keccakPermAnswers L π
+      IncompleteQueryEscape prog input keccakAnswers keccakPermAnswers L π ∨
+      WitnessEscape prog input keccakAnswers keccakPermAnswers L π
 ```
 
 The four events are an unlisted hash input, a collision among the listed inputs, a bad column query over a word the list leaves incomplete, and every other bad challenge. The first and third make up the awareness game, the fourth is the witness game.
@@ -151,7 +151,7 @@ In each bound the first terms come from leanVM's analysis against a random oracl
 
 - **Lean's kernel and its three standard axioms.** There is no `sorry` and no `native_decide`, and the final file checks the axioms of the theorem and of the lemmas behind it.
 - **leanVM's formalization as the model.** The verifier, the extractor, the guest program and the relation a node must satisfy are leanVM's definitions. Whether they match the deployed Rust code is a question for that formalization, which compares itself against the implementation on test vectors.
-- **leanVM's proofs, rebuilt here.** This project's build checks leanVM's proof of guest soundness along with its own. The dependency is pinned at a [fork branch](https://github.com/mitschabaude-bot/leanVM/tree/zks/listed-candidates) that is leanVM's formalization with three changes: one large kernel check split into twelve, so that it builds in 12 GB of memory; the guest program's limit of 16 children added to what its guest soundness statement gives; and its soundness argument reading committed words on their listed columns. No statement of leanVM's end theorems weakens.
+- **leanVM's proofs, rebuilt here.** This project's build checks leanVM's proof of guest soundness along with its own. The dependency is pinned at a [fork branch](https://github.com/mitschabaude-bot/leanVM/tree/zks/recursion) that is leanVM's formalization with three changes: one large kernel check split into twelve, so that it builds in 12 GB of memory; the guest program's limit of 16 children added to what its guest soundness statement gives; and its soundness argument reading committed words on their listed columns. No statement of leanVM's end theorems weakens.
 - **Awareness is an assumption about provers.** Its events are an unlisted hash input and a bad column query over a word the list holds only in part, and no experiment can refute it. Every other bad challenge, over any list, is in the witness game.
 - **The witness game is decidable, but not efficiently.** The repository contains a referee program that decides, from the adversary's output and on a list without a collision, whether the witness game is won, with a proof that it agrees with leanVM's definition of doom. It works by brute-force enumeration, so it shows that the game has a yes-or-no outcome, and not that a claimed break can be checked in practice.
 - **The ideal-model bounds are evidence, not part of the theorem.** They bound each game separately. There is no statement about the whole tree against an ideal hash, because the tree's statements are about a guest that computes the real Keccak.

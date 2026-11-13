@@ -1,7 +1,7 @@
 /-
   Recursion.Check
 
-  The escape checker decides `CompleteEscape`, given a doom predicate that agrees
+  The escape checker decides `WitnessEscape`, given a doom predicate that agrees
   with leanVM's on the listed history.
 -/
 
@@ -19,7 +19,7 @@ public import Recursion.Core
 * `completeB_iff`: the top-down descent reaching a leaf at every position is completeness
   (`descend_of_openOne`, `openOne_of_descend`).
 * `boundaryB_iff`, `groupEndB_iff`, `opensB_iff`, `collisionB_iff`: the other checks.
-* `escapeCheckDecides`: the checker decides `CompleteEscape`.
+* `escapeCheckDecides`: the checker decides `WitnessEscape`.
 -/
 
 namespace Recursion
@@ -185,7 +185,7 @@ theorem collisionB_iff (hash : Bytes → Option Digest) (L : List Bytes) :
 
 /-! ## The checker -/
 
-/-- **The escape checker decides `CompleteEscape`**, for a doom predicate that
+/-- **The escape checker decides `WitnessEscape`**, for a doom predicate that
 agrees with leanVM's on the listed history when the list has no collision. -/
 theorem escapeCheck_iff (d : List Ev → Bool) (prog : LeanIsaProgram) (input : PublicInput)
     (hash : Bytes → Option Digest) (perm : KeccakState → Option KeccakState) (L : List Bytes)
@@ -193,7 +193,7 @@ theorem escapeCheck_iff (d : List Ev → Bool) (prog : LeanIsaProgram) (input : 
     (hd : ¬ Collision prog hash L → ∀ h, h <+: listedHistory prog input hash perm L π →
       (d h = true ↔ (LeanVM.Protocol.EndToEnd.Sound.leanVmCert prog input).D h)) :
     escapeCheck prog input d hash perm L π = true ↔
-      ¬ Collision prog hash L ∧ CompleteEscape prog input hash perm L π := by
+      ¬ Collision prog hash L ∧ WitnessEscape prog input hash perm L π := by
   by_cases hcol : Collision prog hash L
   · have : collisionB prog hash L = true := (collisionB_iff hash L).mpr hcol
     simp [escapeCheck, this, hcol]
@@ -207,7 +207,7 @@ theorem escapeCheck_iff (d : List Ev → Bool) (prog : LeanIsaProgram) (input : 
   simp only [escapeCheck, hb, Bool.not_false, Bool.true_and, historyC_eq hcol,
     List.any_eq_true, List.mem_inits, Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true',
     List.all_eq_true, decide_eq_true_eq]
-  simp only [hcol, not_false_eq_true, true_and, CompleteEscape, LeavesDoom, CompleteAt, Accepted]
+  simp only [hcol, not_false_eq_true, true_and, WitnessEscape, LeavesDoom, CompleteAt, Accepted]
   constructor
   · rintro ⟨hacc, h_e, hpe, h, hp, ⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩⟩
     refine ⟨hacc, h, h_e, ⟨hpe, (boundaryB_iff h).mp h1, (groupEndB_iff _ hp).mp h2,
@@ -232,14 +232,14 @@ theorem escapeCheck_iff (d : List Ev → Bool) (prog : LeanIsaProgram) (input : 
         · rfl
         · exact absurd ((opensB_iff h h_e).mp hb) ho
 
-/-- **The escape checker decides `CompleteEscape`.** -/
+/-- **The escape checker decides `WitnessEscape`.** -/
 theorem escapeCheckDecides (d : List Ev → Bool) (prog : LeanIsaProgram) (input : PublicInput)
     (hash : Bytes → Option Digest) (perm : KeccakState → Option KeccakState) (L : List Bytes)
     (π : Proof)
     (hd : ∀ h, h <+: listedHistory prog input hash perm L π →
       (d h = true ↔ (LeanVM.Protocol.EndToEnd.Sound.leanVmCert prog input).D h)) :
     escapeCheck prog input d hash perm L π = true ↔
-      ¬ Collision prog hash L ∧ CompleteEscape prog input hash perm L π :=
+      ¬ Collision prog hash L ∧ WitnessEscape prog input hash perm L π :=
   escapeCheck_iff d prog input hash perm L π fun _ ↦ hd
 
 end

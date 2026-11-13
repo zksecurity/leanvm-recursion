@@ -13,7 +13,7 @@ public import LeanVM.Guest.Batch.Rom
 /-!
 # The tree's events, generic in the answers
 
-The events of the core (`Unlisted`, `Collision`, `IncompleteEscape`, `CompleteEscape`) take the
+The events of the core (`Unlisted`, `Collision`, `IncompleteQueryEscape`, `WitnessEscape`) take the
 hash's and the permutation's answers as parameters. The tree's two other events are stated at the
 deployed Keccak, through leanVM's definitions: `BatchBadAt` through `Guest.Batch.BatchBad`, whose
 challenges come from Keccak-f[1600], and `DigestCollisionAt` through `HasCollision`, of Keccak-256.

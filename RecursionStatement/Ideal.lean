@@ -23,8 +23,8 @@ experiment saw, the list of hash inputs the inputs of the Keccak-256 evaluations
 adversary's own transcript (`transcriptInputs`, as leanVM's extractor reads it):
 
 * `AwarenessWitnessCIRpm`, awareness and witness correlation intractability together, as one bound:
-  `Unlisted`, `IncompleteEscape` or `CompleteEscape` at a record, the experiment verifying the first
-  `N` records and recording its answers (`coreCheck`);
+  `Unlisted`, `IncompleteQueryEscape` or `WitnessEscape` at a record, the experiment verifying the
+  first `N` records and recording its answers (`coreCheck`);
 * `BatchCIRpm`, batching correlation intractability: the bounded batching's event
   (`BoundedBatchFalse`'s), the experiment running the bounded batching program for fewer than `M`
   children (`bound`); and every node of the tree whose decoding's deferred claim holds and one of
@@ -86,8 +86,8 @@ def transcriptInputs (T : PermutationTranscript) : List Bytes :=
 `L`. -/
 def CoreEventAt (z : Statement × Proof) (H : Bytes → Option Digest)
     (F : KeccakState → Option KeccakState) (L : List Bytes) : Prop :=
-  Unlisted z.1.1 z.1.2 H F L z.2 ∨ IncompleteEscape z.1.1 z.1.2 H F L z.2 ∨
-    CompleteEscape z.1.1 z.1.2 H F L z.2
+  Unlisted z.1.1 z.1.2 H F L z.2 ∨ IncompleteQueryEscape z.1.1 z.1.2 H F L z.2 ∨
+    WitnessEscape z.1.1 z.1.2 H F L z.2
 
 /-- The hash answers the experiment saw: its own, then the adversary's table. -/
 def coreViewHash (ℓV : Log) (t : Bytes → Option Digest) : Bytes → Option Digest :=

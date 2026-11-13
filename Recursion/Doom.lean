@@ -1,7 +1,7 @@
 /-
   Recursion.Doom
 
-  The computed doom is leanVM's, and the escape game decides `CompleteEscape`.
+  The computed doom is leanVM's, and the escape game decides `WitnessEscape`.
 -/
 
 module
@@ -32,12 +32,12 @@ theorem leanVmDoomDecides (prog : LeanIsaProgram) (input : PublicInput) (h : Lis
     leanVmDoom prog input h = true ↔ (LeanVM.Protocol.EndToEnd.Sound.leanVmCert prog input).D h :=
   Doom.doomFrom_iff (Doom.keccakDecides (Doom.stackedDecides prog)) hr
 
-/-- **The escape game decides `CompleteEscape`.** -/
+/-- **The escape game decides `WitnessEscape`.** -/
 theorem escapeGameDecides (prog : LeanIsaProgram) (input : PublicInput)
     (hash : Bytes → Option Digest) (perm : KeccakState → Option KeccakState) (L : List Bytes)
     (π : Proof) :
     escapeGame prog input hash perm L π = true ↔
-      ¬ Collision prog hash L ∧ CompleteEscape prog input hash perm L π :=
+      ¬ Collision prog hash L ∧ WitnessEscape prog input hash perm L π :=
   Doom.escapeGameWith_iff prog input (Doom.keccakDecides (Doom.stackedDecides prog)) hash perm L π
 
 end
