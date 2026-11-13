@@ -206,7 +206,7 @@ Statements and proofs are kept apart, as in leanVM's formalization. `RecursionSt
 | `Recursion/RootGuard.lean`, `Recursion/HashReads.lean` | Every commitment's root is absorbed before the challenges that follow it, and the games read Keccak only where the verifier's runs do. |
 | `docs/games.md` | The four games in detail, with the argument for each assumption. |
 | `docs/report.pdf`, `docs/report.tex` | A short report in the style of a paper. |
-| `Recursion/Theorems.lean`, `Recursion/IdealTheorems.lean` | The theorems for the deployed leanVM, checked against their statements, with the axiom checks. |
+| `Recursion/Theorems.lean`, `Recursion/IdealTheorems.lean` | The theorems for leanVM's verifier and aggregation program, checked against their statements, with the axiom checks. |
 
 ## Building
 

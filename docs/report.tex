@@ -28,7 +28,7 @@
 \noindent leanVM is a hash-based zkVM whose main use is recursive aggregation of post-quantum signatures.
 The leanVM team proved, in Lean~4, that one proof is knowledge sound when Keccak-f is a random permutation.
 That does not cover recursion: a recursive statement says that a program which \emph{computes} Keccak accepted a proof, and a program cannot query an oracle.
-We prove, also in Lean~4 and on top of their formalization, that an accepted aggregate proof yields the signatures it claims, for the deployed verifier with concrete Keccak, except with probability at most the sum of four advantages of the same adversary in four security games.
+We prove, also in Lean~4 and on top of their formalization, that an accepted aggregate proof yields the signatures it claims, for the Lean model of leanVM's verifier with concrete Keccak, except with probability at most the sum of four advantages of the same adversary in four security games.
 Two games are correlation intractability, one is collision resistance, and one is a knowledge assumption.
 \end{abstract}
 
@@ -43,7 +43,7 @@ The adversary $\A$ draws coins and outputs a root statement $s$, a root proof $\
 A computable tree extractor $\Ext_d$ applies leanVM's straight-line extractor at every node down to depth $d$, reading only $s$, $\pi$, $L$ and Keccak on~$L$.
 
 \smallskip\noindent\textbf{Theorem} (aggregation soundness, Lean: \texttt{aggregationSoundness}).
-\emph{For leanVM's deployed verifier $V$ and aggregation program, every $\A$ and every $d$,}
+\emph{For the Lean model $V$ of leanVM's verifier and its aggregation program, every $\A$ and every $d$,}
 \[
 \Pr\bigl[V(s,\pi)=1 \,\wedge\, \neg\mathsf{Held}_d\bigl(s,\Ext_d(s,\pi,L)\bigr)\bigr]
 \;\le\; \Adv^{\mathrm{aware}}_{\A} + \Adv^{\mathrm{wCI}}_{\A} + \Adv^{\mathrm{bCI}}_{\A} + \Adv^{\mathrm{coll}}_{\A}.
@@ -98,6 +98,7 @@ Statements are kept in a separate library that contains no proofs.
 \section{Limits}
 \begin{itemize}
 \item No hash function is known to satisfy wCI under a standard assumption; it is the assumption implicit in every Fiat--Shamir use of list-decoding-regime IOPs such as WHIR~\cite{WHIR}. That an escape lies in a root-determined set is argued from the lemma above, not stated as a theorem.
+\item The verifier and the aggregation program are the definitions of leanVM's Lean formalization. Their agreement with the Rust implementation is tested by the leanVM team on test vectors, not proved.
 \item There is no ideal-model theorem for the whole tree, only for each game.
 \item A referee program decides wCI from $\A$'s output, by brute force.
 \item Claims passed below depth $d$ are not recovered; one step of the data-availability check is outside the model.
