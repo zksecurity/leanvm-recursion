@@ -1,8 +1,7 @@
 /-
   RecursionStatement.Games
 
-  The four games of a tree adversary against Keccak, their advantages, and the program that
-  referees the witness-CI game.
+  The four games of a tree adversary against Keccak and their advantages.
 -/
 
 module
@@ -23,9 +22,9 @@ when the statement is false, no prover message can make it fail, and it fails at
 accepting transcript. Only a verifier challenge can leave doom, and the probability that a random
 challenge does is the round's error. Under Fiat–Shamir the challenges are Keccak outputs, so
 *leaving doom* is the bad-challenge relation of the Fiat–Shamir transform: a challenge computed by
-Keccak that falls into the set of bad challenges of its round. leanVM's doom is `leanVmCert`'s, and
-`leanVmDoom` (`RecursionStatement/Doom.lean`) computes it. It reads each committed word on its
-listed columns, those with an opening the list explains; the other columns are left empty.
+Keccak that falls into the set of bad challenges of its round. leanVM's doom is `leanVmCert`'s. It
+reads each committed word on its listed columns, those with an opening the list explains; the other
+columns are left empty.
 
 **The games**, each a predicate on the tree adversary's output (`TreeOutput`), for a decoder
 program `D` and a depth `d`:
@@ -55,11 +54,6 @@ program `D` and a depth `d`:
 
 The advantage of each game (`Adv.aware`, `Adv.witnessCI`, `Adv.batchCI`, `Adv.collision`) is its
 probability over the adversary's coins.
-
-**The referee.** The witness-CI game is decided by a program: `witnessCIReferee` runs the computable
-tree extractor and, at every node, the escape game at leanVM's computed doom. On a list without a
-collision it answers `true` exactly when the game is broken (`Recursion.witnessCIReferee_iff`). It
-enumerates candidates and messages, so it is a definition of the game, not an efficient check.
 -/
 
 namespace Recursion

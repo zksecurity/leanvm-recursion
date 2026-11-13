@@ -24,9 +24,8 @@ decoder, with no hypothesis. Guest soundness enters as leanVM's theorem
 (`compiledGuestKnowledgeSoundness`: leanVM's `guestKnowledge_of_decode`, from the compiled decoder's
 specification within its budget), and the bound is `aggregationSoundness_of` at it. Its axioms are
 Lean's three, and so are those of the lemmas behind it: the main lemma
-`recursionKnowledgeSoundness`, the pointwise tree and application lemmas, the single-proof core, the
-escape checker and the computed doom with the witness-CI referee, the tree's events as the
-deployed-Keccak instances of generic ones (`batchBadAt_eq`, `digestCollisionAt_eq`) and the bounds
+`recursionKnowledgeSoundness`, the pointwise tree and application lemmas, the single-proof core,
+the tree's events as the deployed-Keccak instances of generic ones (`batchBadAt_eq`, `digestCollisionAt_eq`) and the bounds
 against two random oracles (`Recursion.Rom`).
 
 `nodeExtractionComputed` and `extractorRunningTime` are the tree extractor's running time for the

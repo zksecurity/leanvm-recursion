@@ -90,7 +90,7 @@ Q \cdot 2^{-128} \;+\; 9\,Q^2 \cdot 2^{-256} \;+\; Q'^2 \cdot 2^{-508}.
 
 The number 12674 is the most oracle queries the verifier makes on one proof.
 
-**Status.** The game is defined in Lean. Step 1 is leanVM's theorem. The fact behind step 2, that a smaller list has fewer candidates, is proved on our branch of leanVM's formalization, for the main commitment and for the folded commitments of the later rounds. The conclusion of step 2, that every escape lies in a set determined by the root, is the argument above and is not stated as a theorem. The ideal-model bound is proved. A referee program that decides the game from the adversary's output exists, with a proof that it agrees with leanVM's definition of doom, but it works by brute-force enumeration and could not be run on a real proof.
+**Status.** The game is defined in Lean. Step 1 is leanVM's theorem. The fact behind step 2, that a smaller list has fewer candidates, is proved on our branch of leanVM's formalization, for the main commitment and for the folded commitments of the later rounds. The conclusion of step 2, that every escape lies in a set determined by the root, is the argument above and is not stated as a theorem. The ideal-model bound is proved.
 
 ## Awareness
 
@@ -133,7 +133,7 @@ leanVM's own statement of what it proves makes the same point from the other sid
 |---|---|---|---|---|
 | Collision | an explicit colliding pair | collision resistance | yes, with two hash evaluations | proved |
 | Batching CI | a bad challenge in the folding of child claims | correlation intractability for a relation whose bad challenges are efficiently computable | yes, by recomputation | proved |
-| Witness CI | a bad challenge in a proof, other than the case below | correlation intractability for a sparse relation fixed by the transcript, whose bad challenges are not efficiently computable | in principle; the referee here is brute force | proved, jointly with awareness |
+| Witness CI | a bad challenge in a proof, other than the case below | correlation intractability for a sparse relation fixed by the transcript, whose bad challenges are not efficiently computable |  | proved, jointly with awareness |
 | Awareness | an accepted opening through an unlisted input, or a bad column query over a partly listed word | none on Keccak alone: a knowledge assumption on provers | not applicable: any adversary can win on purpose | proved, jointly with witness CI |
 
 No statement about the whole tree is proved in the random-permutation model. The tree's statements are about a program that computes the real Keccak, and a program cannot query an ideal permutation. The ideal-model bounds are evidence for each game separately.

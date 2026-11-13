@@ -97,7 +97,7 @@ Some non-falsifiable assumption is unavoidable for succinct arguments under blac
 \end{itemize}
 
 \section{Formalization}
-The development is about 11{,}700 lines of Lean~4 and builds on the Lean formalization of leanVM~\cite{leanVM}, which provides the verifier, the single-proof extractor with its cost bound, the aggregation program and the proof that this program checks what a node must check.
+The development is about 6{,}400 lines of Lean~4 and builds on the Lean formalization of leanVM~\cite{leanVM}, which provides the verifier, the single-proof extractor with its cost bound, the aggregation program and the proof that this program checks what a node must check.
 We changed that formalization in two places that affect statements: the candidates of the state function are counted on listed columns, and the correctness statement of the aggregation program also gives the bound of 16 children.
 The theorem above is \texttt{aggregationSoundness}; it and the other results depend only on Lean's axioms \texttt{propext}, \texttt{Classical.choice} and \texttt{Quot.sound}.
 
@@ -106,7 +106,6 @@ The theorem above is \texttt{aggregationSoundness}; it and the other results dep
 \item No hash function is known to satisfy wCI under a standard assumption; it is the assumption implicit in every Fiat--Shamir use of list-decoding-regime IOPs such as WHIR~\cite{WHIR}. That every bad challenge lies in a set determined by the root is argued in Section~3 from the monotonicity of candidates, which is proved; the conclusion itself is not formalized.
 \item $V$ and the aggregation program are Lean definitions. Their agreement with leanVM's Rust implementation is tested by its authors on test vectors, not proved.
 \item There is no ideal-model theorem for the whole tree, only for each game.
-\item The wCI game is decidable from $\A$'s output, but the decision procedure we formalize enumerates candidates and is not efficient.
 \item Claims passed below depth $d$ are not recovered; one step of the data-availability check is outside the model.
 \end{itemize}
 
