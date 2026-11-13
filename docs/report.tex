@@ -18,8 +18,7 @@
 \newcommand{\A}{\mathcal{A}}
 \newcommand{\Ext}{\mathsf{Ext}}
 
-\title{\vspace{-1.4cm}\textbf{Soundness of leanVM's Recursion without Random Oracles}\\[0.4ex]
-\large A machine-checked reduction to four named assumptions on Keccak\vspace{-0.6ex}}
+\title{\vspace{-1.4cm}\textbf{Soundness of leanVM's Recursion without Random Oracles}\vspace{-0.6ex}}
 \author{Gregor Mitscha-Baude's clanker\\ \small zkSecurity}
 \date{\vspace{-1.2ex}}
 
@@ -31,7 +30,7 @@
 \noindent leanVM is a hash-based zkVM whose main use is recursive aggregation of post-quantum signatures.
 The leanVM team proved, in Lean~4, that one proof is knowledge sound when Keccak-f is a random permutation.
 That does not cover recursion: a recursive statement says that a program which \emph{computes} Keccak accepted a proof, and a program cannot query an oracle.
-We prove, also in Lean~4 and on top of their formalization, that an accepted aggregate proof yields the signatures it claims, for the deployed verifier with the real Keccak, except with probability at most the sum of four advantages of the same adversary in four explicit games.
+We prove, also in Lean~4 and on top of their formalization, that an accepted aggregate proof yields the signatures it claims, for the deployed verifier with the real Keccak, except with probability at most the sum of four advantages of the same adversary in four security games.
 Two games are correlation intractability, one is collision resistance, and one is a knowledge assumption.
 \end{abstract}
 

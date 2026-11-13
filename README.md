@@ -1,6 +1,6 @@
 # leanVM recursion
 
-A Lean 4 proof that recursive signature aggregation in [leanVM](https://github.com/leanEthereum/leanVM) is sound with the real hash function: if the verifier accepts an aggregate proof, the signatures it claims can be extracted, unless one of four named things went wrong with Keccak.
+A Lean 4 proof that recursive signature aggregation in [leanVM](https://github.com/leanEthereum/leanVM) is sound with the real hash function: if the verifier accepts an aggregate proof, the signatures it claims can be extracted, unless the adversary wins one of four security games against Keccak.
 
 leanVM is a minimal hash-based zkVM for post-quantum Ethereum. Its main job is aggregation: one proof attests to a batch of signatures, and proofs are verified inside further proofs, so that a single root proof stands for a whole tree. leanVM comes with its own [Lean formalization](https://github.com/leanEthereum/leanVM/tree/main/formal), which proves that one proof is knowledge sound when Keccak is modelled as a random permutation. This project imports that formalization as a dependency and adds the step from one proof to the tree. A [one-page summary](docs/report.pdf) is written in the style of a paper.
 
