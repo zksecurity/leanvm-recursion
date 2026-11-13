@@ -8,7 +8,7 @@ autoImplicit = false
 relaxedAutoImplicit = false
 pp.unicode.fun = true
 
-# leanVM's formalization, `formal/lean_vm`, at branch `zks/extractor-entry` of the fork
+# leanVM's formalization, `formal/lean_vm`, at branch `zks/recursion` of the fork
 # mitschabaude-bot/leanVM: leanVM's e4dcb8d54 with one kernel check of `Guest/SoundFacts.lean` split
 # so that it fits in 12 GB, with at most 16 children in what `GuestKnowledgeSoundness` gives, with
 # its soundness argument's candidates and lists agreeing with a committed word on the columns the

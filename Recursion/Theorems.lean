@@ -29,16 +29,17 @@ escape checker and the computed doom with the witness-CI referee, the tree's eve
 deployed-Keccak instances of generic ones (`batchBadAt_eq`, `digestCollisionAt_eq`) and the bounds
 against two random oracles (`Recursion.Rom`).
 
-`extractorRunningTime` is the tree extractor's running time for the deployed leanVM: the statement
-`ExtractorRunningTime` (`RecursionStatement/Cost.lean`) at leanVM's compiled extractor on
-evaluations and its compiled guest witness decoder, `extractorRunningTime_of` at leanVM's guest
-soundness. Its axioms are Lean's three.
+`nodeExtractionComputed` and `extractorRunningTime` are the tree extractor's running time for the
+deployed leanVM: the two parts of the statement `ExtractorRunningTime` (`RecursionStatement/Cost.lean`)
+at leanVM's compiled extractor on evaluations and its compiled guest witness decoder,
+`extractorRunningTime_of` at leanVM's guest soundness. Their axioms are Lean's three.
 -/
 
 namespace Recursion
 
 open LeanVM LeanVM.Node
-open LeanVM.Cost (compiledGuestWitnessDecoder)
+open LeanVM.Cost (compiledGuestWitnessDecoder compiledEvaluationsExtractor)
+open LeanVM.Protocol.Compile (Bytes Proof)
 open scoped ENNReal
 
 @[expose] public section
@@ -64,13 +65,24 @@ theorem aggregationSoundness {Ω : Type} (μ : PMF Ω) (A : Ω → TreeOutput) (
 /-- The end statement, checked against the statement library. -/
 example : AggregationSoundness compiledGuestWitnessDecoder := aggregationSoundness
 
-/-- **The tree extractor's running time for the deployed leanVM**: leanVM's compiled extractor on
-evaluations computes every node's execution within `nodeExtractorBudget`, a tree of depth `d` has
-at most `maxTreeNodes d` nodes, and the budgets of the runs behind it sum to at most
+/-- **Every node's extraction is a run of leanVM's compiled extractor on evaluations**, within
+`nodeExtractorBudget`: its output, parsed, is the node's execution. -/
+theorem nodeExtractionComputed (L : List Bytes) (s : NodeStatement) (π : Proof) :
+    nodeExtractionRun compiledEvaluationsExtractor L s π = nodeExecution L s π :=
+  nodeExtractionRun_eq L s π
+
+/-- **The tree extractor's running time for the deployed leanVM**: a tree of depth `d` has at most
+`maxTreeNodes d` nodes, and the budgets of the extractor and decoder runs behind it sum to at most
 `maxTreeNodes d * (nodeExtractorBudget L + nodeDecoderBudget)`. -/
-theorem extractorRunningTime :
-    ExtractorRunningTime LeanVM.Cost.compiledEvaluationsExtractor compiledGuestWitnessDecoder :=
-  extractorRunningTime_of _ compiledGuestKnowledgeSoundness
+theorem extractorRunningTime (L : List Bytes) (d : ℕ) (s : NodeStatement) (π : Proof) :
+    (extractTree compiledGuestWitnessDecoder L d s π).length ≤ maxTreeNodes d ∧
+      treeRunsBudget compiledGuestWitnessDecoder L d s π ≤
+        maxTreeNodes d * (nodeExtractorBudget L + nodeDecoderBudget) :=
+  (extractorRunningTime_of _ compiledGuestKnowledgeSoundness).2 L d s π
+
+/-- The running-time statement, checked against the statement library. -/
+example : ExtractorRunningTime compiledEvaluationsExtractor compiledGuestWitnessDecoder :=
+  ⟨nodeExtractionComputed, extractorRunningTime⟩
 
 /-- The main lemma at the compiled decoder. -/
 theorem recursionKnowledgeSoundness_compiled {Ω : Type} (μ : PMF Ω) (A : Ω → TreeOutput)
@@ -89,6 +101,10 @@ end Recursion
 /-- info: 'Recursion.aggregationSoundness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Recursion.aggregationSoundness
+
+/-- info: 'Recursion.nodeExtractionComputed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.nodeExtractionComputed
 
 /-- info: 'Recursion.extractorRunningTime' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

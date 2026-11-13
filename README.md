@@ -121,12 +121,25 @@ It is proved for every decoder program `D` that satisfies leanVM's guest soundne
 
 leanVM's formalization has a cost machine: a small functional language whose steps are priced in 64-bit word operations, with programs of bounded size that run within a budget. leanVM's single-proof extractor and its witness decoder are programs of it, with proved prices. The tree extractor runs both at every node: the extractor on the node's statement digest, its proof and the Keccak-256 evaluations at the listed inputs, and the decoder on the execution the extractor returns. The extractor program is leanVM's own, entered at the point where it has already turned hash queries into hash evaluations.
 
-```lean
-theorem extractorRunningTime :
-    ExtractorRunningTime LeanVM.Cost.compiledEvaluationsExtractor compiledGuestWitnessDecoder
+For an adversary's list $L$ and a tree of depth $d$, the runs of the two programs cost at most
+
+```math
+\frac{16^{d+1} - 1}{15} \cdot \Big(\mathsf{ExtractorBudget}\big(2^{30}\text{ rows}, |L|\big) + \mathsf{DecoderBudget}\big(2^{35}\text{ steps}, 2^{30}\text{ words}\big)\Big)
 ```
 
-It says three things. The extractor program computes exactly the execution the tree extractor uses at each node, within the budget `nodeExtractorBudget L`, leanVM's extractor budget at the largest stack its verifier admits ($2^{30}$ rows) and at the list's length. A tree of depth $d$ has at most $(16^{d+1} - 1)/15$ nodes, because leanVM's guest soundness gives every decoded node at most 16 children, and every execution leanVM's extractor returns is one guest soundness speaks about. The budgets of all runs behind the tree add up to at most that many nodes times `nodeExtractorBudget L + nodeDecoderBudget`, where the decoder's budget is leanVM's at $2^{35}$ steps and $2^{30}$ words of memory, the largest an extracted execution has.
+word operations. In Lean:
+
+```lean
+theorem nodeExtractionComputed (L : List Bytes) (s : NodeStatement) (π : Proof) :
+    nodeExtractionRun compiledEvaluationsExtractor L s π = nodeExecution L s π
+
+theorem extractorRunningTime (L : List Bytes) (d : ℕ) (s : NodeStatement) (π : Proof) :
+    (extractTree compiledGuestWitnessDecoder L d s π).length ≤ maxTreeNodes d ∧
+      treeRunsBudget compiledGuestWitnessDecoder L d s π ≤
+        maxTreeNodes d * (nodeExtractorBudget L + nodeDecoderBudget)
+```
+
+The first theorem says that the extractor program computes exactly the execution the tree extractor uses at each node, within the budget `nodeExtractorBudget L`, leanVM's extractor budget at the largest stack its verifier admits ($2^{30}$ rows) and at the list's length. The second says that a tree of depth $d$ has at most `maxTreeNodes d` $= (16^{d+1} - 1)/15$ nodes, because leanVM's guest soundness gives every decoded node at most 16 children, and every execution leanVM's extractor returns is one guest soundness speaks about. It also says that the budgets of all runs behind the tree add up to at most that many nodes times `nodeExtractorBudget L + nodeDecoderBudget`, where the decoder's budget is leanVM's at $2^{35}$ steps and $2^{30}$ words of memory, the largest an extracted execution has.
 
 For a list of $2^{20}$ inputs, a node's extractor budget is $2^{82} + 2^{54.1}$ word operations, the first term being leanVM's worst-case price for list decoding at the largest stack, and its decoder budget is about $2^{56.3}$. A tree of depth 2 has at most 273 nodes, about $2^{90.1}$ word operations in all.
 
@@ -164,7 +177,7 @@ In each bound the first terms come from leanVM's analysis against a random oracl
 
 - **Lean's kernel and its three standard axioms.** There is no `sorry` and no `native_decide`, and the final file checks the axioms of the theorem and of the lemmas behind it.
 - **leanVM's formalization as the model.** The verifier, the extractor, the guest program and the relation a node must satisfy are leanVM's definitions. Whether they match the deployed Rust code is a question for that formalization, which compares itself against the implementation on test vectors.
-- **leanVM's proofs, rebuilt here.** This project's build checks leanVM's proof of guest soundness along with its own. The dependency is pinned at a [fork branch](https://github.com/mitschabaude-bot/leanVM/tree/zks/extractor-entry) that is leanVM's formalization with four changes: one large kernel check split into twelve, so that it builds in 12 GB of memory; the guest program's limit of 16 children added to what its guest soundness statement gives; its soundness argument reading committed words on their listed columns; and its compiled extractor entered where the hash evaluations are already computed, with its price. No statement of leanVM's end theorems weakens.
+- **leanVM's proofs, rebuilt here.** This project's build checks leanVM's proof of guest soundness along with its own. The dependency is pinned at a [fork branch](https://github.com/mitschabaude-bot/leanVM/tree/zks/recursion) that is leanVM's formalization with four changes: one large kernel check split into twelve, so that it builds in 12 GB of memory; the guest program's limit of 16 children added to what its guest soundness statement gives; its soundness argument reading committed words on their listed columns; and its compiled extractor entered where the hash evaluations are already computed, with its price. No statement of leanVM's end theorems weakens.
 - **Awareness is an assumption about provers.** Its events are an unlisted hash input and a bad column query over a word the list holds only in part, and no experiment can refute it. Every other bad challenge, over any list, is in the witness game.
 - **The witness game is decidable, but not efficiently.** The repository contains a referee program that decides, from the adversary's output and on a list without a collision, whether the witness game is won, with a proof that it agrees with leanVM's definition of doom. It works by brute-force enumeration, so it shows that the game has a yes-or-no outcome, and not that a claimed break can be checked in practice.
 - **The ideal-model bounds are evidence, not part of the theorem.** They bound each game separately. There is no statement about the whole tree against an ideal hash, because the tree's statements are about a guest that computes the real Keccak.
