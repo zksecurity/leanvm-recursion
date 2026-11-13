@@ -36,12 +36,15 @@ Two games are correlation intractability, one is collision resistance, and one i
 In the random-oracle model an extractor reads the prover's query log, which contains the Merkle trees behind a proof.
 In a tree of proofs, every statement below the root is about a verifier run by a program, hence about the concrete hash, and there is no log.
 Relativizing instead, by proving statements about oracle computations, is impossible in the random-oracle model~\cite{BCG24}.
-Deployed systems therefore argue soundness in the oracle model and instantiate it heuristically at each level.
+It is possible for oracles with algebraic structure~\cite{CCS22,CCGOS23}, which do not describe a system built on a standard hash function.
+Deployed systems therefore argue soundness in the oracle model and instantiate it heuristically at each level, and in oracle models recursion is known to cost essentially no security when the proof system has a straight-line extractor~\cite{CGSY24}.
+We give a statement of that shape for the concrete hash: a list output by the adversary takes the place of the query log, and assumptions on Keccak take the place of the oracle's randomness.
 
 \section{The result}
 A node of the aggregation tree has a statement $s$, which lists signature claims and a data-availability claim, and a proof $\pi$ that the aggregation program accepts a witness for $s$: signatures, and child nodes whose proofs it verifies.
 A proof carries Keccak-256 Merkle roots of Reed--Solomon encoded columns, and the verifier $V$ derives its challenges from a duplex sponge over Keccak-f[1600].
 $V$ and the aggregation program are those of the Lean formalization of leanVM~\cite{leanVM}.
+In this section and the next, Keccak is the function and not an oracle: nothing is random except the coins of the adversary.
 
 The adversary $\A$ draws coins and outputs a root statement $s$, a root proof $\pi$, and a list $L$ of byte strings, the inputs on which it evaluated Keccak-256.
 The extractor $\Ext_d$ is straight-line and deterministic, and reads only $s$, $\pi$, $L$ and Keccak on~$L$.
@@ -85,8 +88,11 @@ This puts every algebraic challenge in wCI regardless of $L$.
 Column queries are different: an honest prover that lists only what it opens is doomed before its queries and not after, with nothing wrong with Keccak.
 That case is charged to awareness.
 
-Awareness is not falsifiable, since any adversary can win it by outputting an empty list.
-The assumption is that every efficient attack can be made to list its hash inputs, the concrete-hash counterpart of preimage awareness~\cite{DRS09} and a relative of extractable hashes~\cite{BCCT12}.
+The awareness game alone is not an assumption, since an adversary that outputs an empty list wins it.
+The assumption is: for every efficient adversary that outputs $(s,\pi)$ there is an efficient $\A$ that outputs $(s,\pi)$ with the same distribution, and a list $L$, such that $\Adv^{\mathrm{aware}}_{\A}$ is small.
+The theorem is applied to this $\A$.
+This is a knowledge assumption and cannot be refuted by exhibiting an adversary.
+It is the concrete-hash counterpart of preimage awareness~\cite{DRS09} and a relative of extractable hashes~\cite{BCCT12}; with a random oracle it holds with $L$ the query log.
 Some non-falsifiable assumption is unavoidable for succinct arguments under black-box reductions~\cite{GW11}.
 
 \section{Evidence and further theorems}
@@ -104,20 +110,26 @@ The theorem above is \texttt{aggregationSoundness}; it and the other results dep
 
 \section{Limits}
 \begin{itemize}
-\item No hash function is known to satisfy wCI under a standard assumption; it is the assumption implicit in every Fiat--Shamir use of list-decoding-regime IOPs such as WHIR~\cite{WHIR}. That every bad challenge lies in a set determined by the root is argued in Section~3 from the monotonicity of candidates, which is proved; the conclusion itself is not formalized.
+\item wCI is correlation intractability for the bad-challenge relation of leanVM's round-by-round soundness proof. That such an assumption gives soundness of the Fiat--Shamir transform at one proof is the argument of~\cite{CCH19}, and it is close to assuming that one leanVM proof is sound with Keccak. What the theorem adds is extraction from the list and the passage from one proof to a tree of any depth, with the same events at every node.
+\item No hash function is known to satisfy wCI under a standard assumption; it is the assumption implicit in every Fiat--Shamir use of list-decoding-regime IOPs such as WHIR~\cite{WHIR}. It has to rely on the structure of Keccak and of the protocol: there are contrived hash functions and contrived IOPs for which the Fiat--Shamir transform of a Merkle-committed protocol is unsound~\cite{BBHMR19}. That every bad challenge lies in a set determined by the root is argued in Section~3 from the monotonicity of candidates, which is proved; the conclusion itself is not formalized.
+\item The extractor decodes by list decoding, as in~\cite{leanVM}. This requires parameters within the Johnson bound, which leanVM has, and it accounts for the extractor's cost. An extractor that locates the errors of a committed word from the later rounds and then decodes from erasures may need neither; we have not formalized one.
 \item $V$ and the aggregation program are Lean definitions. Their agreement with leanVM's Rust implementation is tested by its authors on test vectors, not proved.
 \item There is no ideal-model theorem for the whole tree, only for each game.
 \item Claims passed below depth $d$ are not recovered; one step of the data-availability check is outside the model.
 \end{itemize}
 
 {\footnotesize
-\begin{thebibliography}{9}
+\begin{thebibliography}{99}
 \setlength{\itemsep}{0pt}
 \bibitem{WHIR} G.~Arnon, A.~Chiesa, G.~Fenzi, E.~Yogev. WHIR: Reed--Solomon proximity testing with super-fast verification. EUROCRYPT 2025.
 \bibitem{BCG24} A.~Barbara, A.~Chiesa, Z.~Guan. Relativized succinct arguments in the ROM do not exist. ePrint 2024/728.
+\bibitem{BBHMR19} J.~Bartusek, L.~Bronfman, J.~Holmgren, F.~Ma, R.~Rothblum. On the (in)security of Kilian-based SNARGs. TCC 2019.
 \bibitem{BCCT12} N.~Bitansky, R.~Canetti, A.~Chiesa, E.~Tromer. From extractable collision resistance to SNARKs, and back again. ITCS 2012.
 \bibitem{CCH19} R.~Canetti et al. Fiat--Shamir: from practice to theory. STOC 2019.
 \bibitem{CGH98} R.~Canetti, O.~Goldreich, S.~Halevi. The random oracle methodology, revisited. STOC 1998.
+\bibitem{CCGOS23} M.~Chen, A.~Chiesa, T.~Gur, J.~O'Connor, N.~Spooner. Proof-carrying data from arithmetized random oracles. EUROCRYPT 2023.
+\bibitem{CCS22} M.~Chen, A.~Chiesa, N.~Spooner. On succinct non-interactive arguments in relativized worlds. EUROCRYPT 2022.
+\bibitem{CGSY24} A.~Chiesa, Z.~Guan, S.~Samocha, E.~Yogev. Security bounds for proof-carrying data from straightline extractors. TCC 2024.
 \bibitem{DRS09} Y.~Dodis, T.~Ristenpart, T.~Shrimpton. Salvaging Merkle--Damg{\aa}rd for practical applications. EUROCRYPT 2009.
 \bibitem{Fen26} G.~Fenzi. How to prove more false statements. ePrint 2026/1838.
 \bibitem{GW11} C.~Gentry, D.~Wichs. Separating succinct non-interactive arguments from all falsifiable assumptions. STOC 2011.
@@ -126,7 +138,6 @@ The theorem above is \texttt{aggregationSoundness}; it and the other results dep
 \bibitem{Rog06} P.~Rogaway. Formalizing human ignorance. VIETCRYPT 2006.
 \end{thebibliography}}
 
-\clearpage
 \appendix
 \section{Definitions}
 This appendix defines the objects in the theorem and in the four games.
