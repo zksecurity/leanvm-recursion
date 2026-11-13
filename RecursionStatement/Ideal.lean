@@ -1,7 +1,7 @@
 /-
   RecursionStatement.Ideal
 
-  The tree theorem's events against an ideal permutation: the experiments and the end statements
+  The four games against an ideal permutation: the experiments and one end statement per game,
   in leanVM's random-permutation model.
 -/
 

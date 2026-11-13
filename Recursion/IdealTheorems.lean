@@ -32,7 +32,8 @@ open scoped ENNReal
 /-- **The ideal-model theorems**: one bound per game. -/
 theorem idealTheorems : AwarenessWitnessCIRpm ∧ BatchCIRpm ∧ CollisionRpm :=
   ⟨fun B Q hB N ↦ coreEvents_rpm B Q hB N, fun _ _ hb hM B Q hB N ↦ batching_rpm hb hM B Q hB N,
-    ⟨fun b B Q hB N ↦ listCollision_rpm b B Q hB N, fun b B Q hB N ↦ digestCollision_rpm b B Q hB N⟩⟩
+    ⟨fun b B Q hB N ↦ listCollision_rpm b B Q hB N,
+      fun b B Q hB N ↦ digestCollision_rpm b B Q hB N⟩⟩
 
 /-- **Awareness and witness correlation intractability against an ideal permutation, in closed
 form.** -/
