@@ -73,8 +73,9 @@ def nodeExtractionRun (E : Cost.MachineProgram) (L : List Bytes) (s : NodeStatem
       (Cost.encodeEvaluationsExtractorInput Guest.guestProgram (nodeInput s) (listedEvaluations L)
         π)).bind (Cost.decodeExecution Guest.guestProgram)
 
-/-- **The decoder program's budget at a node**: leanVM's decoder budget (`guestWitnessDecoderBudget`)
-at `2^35` steps and a memory of `2^30` words, with `log2 (2^35 + 1) = 35`. -/
+/-- **The decoder program's budget at a node**: leanVM's decoder budget
+(`guestWitnessDecoderBudget`) at `2^35` steps and a memory of `2^30` words, with
+`log2 (2^35 + 1) = 35`. -/
 def nodeDecoderBudget : ℕ :=
   (2 ^ 35 + 1) * (2 ^ 21 + 2 ^ 13 * 35) + (70 * 30 + 374 + 2 ^ 23 + 2 ^ 14 * 35) * 2 ^ 30 +
     2 ^ 37 * (35 + 16)

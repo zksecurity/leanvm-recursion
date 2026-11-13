@@ -9,6 +9,8 @@ module
 
 public import Recursion.Aggregation
 public import Recursion.Cost
+public import Recursion.RootGuard
+public import Recursion.HashReads
 public import Recursion.Games
 public import Recursion.Check
 public import Recursion.Generic
@@ -30,9 +32,16 @@ deployed-Keccak instances of generic ones (`batchBadAt_eq`, `digestCollisionAt_e
 against two random oracles (`Recursion.Rom`).
 
 `nodeExtractionComputed` and `extractorRunningTime` are the tree extractor's running time for the
-deployed leanVM: the two parts of the statement `ExtractorRunningTime` (`RecursionStatement/Cost.lean`)
-at leanVM's compiled extractor on evaluations and its compiled guest witness decoder,
-`extractorRunningTime_of` at leanVM's guest soundness. Their axioms are Lean's three.
+deployed leanVM: the two parts of the statement `ExtractorRunningTime`
+(`RecursionStatement/Cost.lean`) at leanVM's compiled extractor on evaluations and its compiled
+guest witness decoder, `extractorRunningTime_of` at leanVM's guest soundness. Their axioms are
+Lean's three.
+
+The two facts about where the hash enters, which are not end statements, have their axioms checked
+here too: every commitment's root is absorbed before the challenges that follow it
+(`verifier_root_absorbed_before_challenge`, `Recursion/RootGuard.lean`), and the events and the
+batching's bad challenge read the answers only where the runs evaluate them
+(`Recursion/HashReads.lean`).
 -/
 
 namespace Recursion
@@ -181,3 +190,43 @@ end Recursion
 /-- info: 'Recursion.Rom.batching_rom' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Recursion.Rom.batching_rom
+
+/-- info: 'Recursion.verifier_root_absorbed_before_challenge' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.verifier_root_absorbed_before_challenge
+
+/-- info: 'Recursion.root_absorbed_before_challenge' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.root_absorbed_before_challenge
+
+/-- info: 'Recursion.challenge_eq_challengeAfter' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.challenge_eq_challengeAfter
+
+/-- info: 'Recursion.powWork_eq_challengeAfter' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.powWork_eq_challengeAfter
+
+/-- info: 'Recursion.leanVmVerifier_eq_verifierTrace' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.leanVmVerifier_eq_verifierTrace
+
+/-- info: 'Recursion.simulateQ_congr' depends on axioms: [propext] -/
+#guard_msgs in
+#print axioms Recursion.simulateQ_congr
+
+/-- info: 'Recursion.unlisted_congr' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.unlisted_congr
+
+/-- info: 'Recursion.incompleteQueryEscape_congr' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.incompleteQueryEscape_congr
+
+/-- info: 'Recursion.witnessEscape_congr' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.witnessEscape_congr
+
+/-- info: 'Recursion.batchBadWith_congr' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.batchBadWith_congr

@@ -203,6 +203,7 @@ Statements and proofs are kept apart, as in leanVM's formalization. `RecursionSt
 | `RecursionStatement/Check.lean`, `Doom.lean`, `Doom/` | leanVM's doom as a program, the parts of the referee. |
 | `Recursion/Tree.lean`, `Recursion/Aggregation.lean` | The main lemma and the step to the root's claims. |
 | `Recursion/Cost.lean` | The running time: each node's extraction as a run, the decoder's budget, and the node count. |
+| `Recursion/RootGuard.lean`, `Recursion/HashReads.lean` | Every commitment's root is absorbed before the challenges that follow it, and the games read Keccak only where the verifier's runs do. |
 | `docs/games.md` | The four games in detail, with the argument for each assumption. |
 | `Recursion/Theorems.lean`, `Recursion/IdealTheorems.lean` | The theorems for the deployed leanVM, checked against their statements, with the axiom checks. |
 
