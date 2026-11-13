@@ -2,12 +2,13 @@
   Recursion.BatchingNode
 
   At a node of the tree, the batching's bad case is the bounded batching's event at the deployed
-  Keccak, for a node of fewer than `M` children.
+  Keccak, for `17` children.
 -/
 
 module
 
-public import RecursionStatement.Generic
+public import RecursionStatement.Ideal
+public import Recursion.Tree
 public import Recursion.Total
 public import LeanVM.Guest.Batch.Children
 public import LeanVM.Guest.Batch.Prog
@@ -21,16 +22,14 @@ There the node's batching accepts (`nodeRel_iff`: `batch` defers the node's clai
 have the bytecode's shapes (`ChildrenProven`, `verifyDeferred_shaped`), and its rounds the
 bytecode's size (`batch_point_length`). leanVM's `runProof_batchAny` then says that the bounded
 batching program, with Keccak-256 and Keccak-f[1600], accepts the node's stream if the node has
-fewer than `M` children: **`boundedBatchFalse_of_node`**, the node's situation is
+fewer than `M` children: `boundedBatchFalse_of_node`, the node's situation is
 `BoundedBatchFalse keccakAnswers keccakPermAnswers M` on the node's batching stream, the event that
 `Recursion.Rom.batching_rom` bounds. Bad challenges (`BatchBad`) are not needed for it: the false
 child claim and the accepting batching are.
 
-The child count is a condition, not a consequence: `NodeRelation` admits any number of children,
-and `GuestKnowledgeSoundness` leaves the decoder a parameter, so nothing in leanVM's end statements
-bounds a decoded witness's children. leanVM's guest proof does (`B1.Main.MainFacts.kids`,
-`lg σ 6 ≤ 16`, the exponent of `main`'s `n_children_g`), but `ExplainsPublicInput` does not export
-it.
+**`batchingAtNodes`**: at every node of the extracted tree, `GuestKnowledgeSoundness` gives
+the decoding `NodeRelation` and at most `16` children (`ExplainsPublicInput`,
+`explains_of_nodeDecoding`), so the node is the bounded batching's record for `M = 17`.
 -/
 
 namespace Recursion
@@ -68,6 +67,26 @@ theorem boundedBatchFalse_of_node {M : ℕ} (hM : M ≤ 2 ^ 64 - 1) {bytecode : 
     rw [← hacc]
     rfl
   · simp [batchingStream, cellsBeforeChallenge]
+
+/-- **Every node of the tree is the bounded batching's record for `17` children.** -/
+theorem batchingAtNodes (D : Cost.MachineProgram) (hG : GuestKnowledgeSoundness D)
+    (L : List Bytes) (d : ℕ) (s : NodeStatement) (π : Proof) (n : TreeNode)
+    (hn : n ∈ extractTree D L d s π) (dec : SeedStatementAndWitness) (hdec : n.decoding = some dec)
+    (hs : dec.statement.deferredClaim.HoldsWithShape guestBytecode)
+    (hfalse : ¬ ∀ c ∈ childClaimsOf dec.seed dec.witness,
+      c.freshClaim.Holds guestBytecode ∧ c.carriedClaim.HoldsWithShape guestBytecode) :
+    BoundedBatchFalse keccakAnswers keccakPermAnswers 17 guestBytecode
+      ⟨batchingStream (childClaimsOf dec.seed dec.witness) dec.witness.batchingHints, []⟩ := by
+  rw [decoding_of_mem_treeNodes hn] at hdec
+  obtain ⟨-, hrel, hkids⟩ := explains_of_nodeDecoding hG hdec
+  have hne : dec.witness.children ≠ [] := by
+    intro h
+    apply hfalse
+    simp only [childClaimsOf, h, List.map_nil, List.not_mem_nil, false_implies, implies_true]
+  have hn : (childClaimsOf dec.seed dec.witness).length < 17 := by
+    rw [childClaimsOf, List.length_map]
+    omega
+  exact boundedBatchFalse_of_node (by norm_num) hrel hs hne hn hfalse
 
 end
 end Recursion

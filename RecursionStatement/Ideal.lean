@@ -27,8 +27,9 @@ adversary's own transcript (`transcriptInputs`, as leanVM's extractor reads it):
   `N` records and recording its answers (`coreCheck`);
 * `BatchCIRpm`, batching correlation intractability: the bounded batching's event
   (`BoundedBatchFalse`'s), the experiment running the bounded batching program for fewer than `M`
-  children; a node of the tree with fewer than `M` children and a false child claim is such a record
-  at Keccak (`Recursion.boundedBatchFalse_of_node`);
+  children (`bound`); and every node of the tree whose decoding's deferred claim holds and one of
+  whose child claims is false is such a record at Keccak for `M = 17`, leanVM's guest soundness
+  giving every decoded witness at most `16` children (`nodes`);
 * `CollisionRpm`, collision resistance, its two parts: `Collision` for a program, the experiment
   hashing its IV input (`listed`), and `HasCollisionWith` among a pair of seeded statements'
   candidates, the experiment hashing their inputs (`statements`).
@@ -136,9 +137,11 @@ def AwarenessWitnessCIRpm : Prop :=
         (N * leanVmQueryBound : ℕ) * (((N * leanVmCost : ℕ) : ℝ≥0∞) / 2 ^ 256) +
         rpmError (Q + N * verifierPermCalls)
 
-/-- **Batching correlation intractability against an ideal permutation.** -/
-def BatchCIRpm : Prop :=
-  ∀ (M : ℕ) (bytecode : List K), bytecode.length = 2 ^ Nat.log2 bytecode.length →
+/-- **Batching correlation intractability against an ideal permutation**, and the tree's nodes as
+its records. -/
+structure BatchCIRpm : Prop where
+  /-- The bounded batching's event against an ideal permutation, for fewer than `M` children. -/
+  bound : ∀ (M : ℕ) (bytecode : List K), bytecode.length = 2 ^ Nat.log2 bytecode.length →
     M ≤ 2 ^ 64 - 1 →
     ∀ (B : OracleComp (unifSpec + Common.permutationOracleSpec KeccakState) (List (Unit × Proof)))
       (Q : ℕ), Common.QueryCostAtMost B Common.permutationCallCost Q → ∀ N : ℕ,
@@ -148,6 +151,17 @@ def BatchCIRpm : Prop :=
       (Q + N * batchingQueryBound bytecode M : ℕ) *
           (batchε M + failBound batchSeeds (Q + N * batchingQueryBound bytecode M)) +
         rpmError (Q + N * (batchingQueryBound bytecode M * 2 ^ 32))
+  /-- Every node of the tree whose decoding's deferred claim holds and one of whose child claims is
+  false is a record of the bounded batching for `17` children, at Keccak. -/
+  nodes : ∀ (D : Cost.MachineProgram), GuestKnowledgeSoundness D →
+    ∀ (L : List Bytes) (d : ℕ) (s : NodeStatement) (π : Proof), ∀ n ∈ extractTree D L d s π,
+    ∀ decoding, n.decoding = some decoding →
+      decoding.statement.deferredClaim.HoldsWithShape guestBytecode →
+      (¬ ∀ c ∈ childClaimsOf decoding.seed decoding.witness,
+        c.freshClaim.Holds guestBytecode ∧ c.carriedClaim.HoldsWithShape guestBytecode) →
+      BoundedBatchFalse keccakAnswers keccakPermAnswers 17 guestBytecode
+        ⟨batchingStream (childClaimsOf decoding.seed decoding.witness)
+          decoding.witness.batchingHints, []⟩
 
 /-- **Collision resistance against an ideal permutation**: for the listed inputs and for the
 statement digests' candidates. -/

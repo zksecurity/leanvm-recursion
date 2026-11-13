@@ -10,12 +10,13 @@ pp.unicode.fun = true
 
 # leanVM's formalization, `formal/lean_vm`, at branch `zks/recursion` of the fork
 # mitschabaude-bot/leanVM: leanVM's e4dcb8d54 with one kernel check of `Guest/SoundFacts.lean` split
-# so that it fits in 12 GB, no statement changed. It brings its path requirements (`Statement`,
-# `common`, the scheme projects) from the same checkout.
+# so that it fits in 12 GB, and with at most 16 children in what `GuestKnowledgeSoundness` gives.
+# It brings its path requirements (`Statement`, `common`, the scheme projects) from the same
+# checkout.
 [[require]]
 name = "lean-vm"
 git = "https://github.com/mitschabaude-bot/leanVM"
-rev = "63cad6f77ec3e6ee0d3fae5aa44f95340c71be10"
+rev = "1a05bfd5bca4331f580cdb14c0ac706edf3cc9be"
 subDir = "formal/lean_vm"
 
 # lean_vm's pins, repeated so that they take precedence over inherited manifests.

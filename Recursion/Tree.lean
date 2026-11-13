@@ -102,14 +102,49 @@ theorem node_sound (hG : GuestKnowledgeSoundness D) {L : List Bytes} {s : NodeSt
     have hdec : nodeDecoding D L s π = some dec := by
       simp only [nodeDecoding, hx, Option.bind_some, hout, Cost.decodeDecoded_enc]
     rcases Guest.Binding.decoded_binds (input := nodeInput s) (iv := guestSeed) hs.1
-        hexp.2.hasBytecodeShape (publicInputDigest_ofDigest _) hexp.1 with ⟨h1, h2⟩ | hc
+        hexp.2.1.hasBytecodeShape (publicInputDigest_ofDigest _) hexp.1 with ⟨h1, h2⟩ | hc
     · refine Or.inl ⟨dec, hdec, h1, h2, ?_⟩
-      have hrel := hexp.2
+      have hrel := hexp.2.1
       rw [h1, h2] at hrel
       exact hrel
     · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨dec, hdec, hc⟩))))
 
+/-- **A node's decoding explains its input**: the decoder program's output on a valid execution
+is the one `GuestKnowledgeSoundness` names. -/
+theorem explains_of_nodeDecoding (hG : GuestKnowledgeSoundness D) {L : List Bytes}
+    {s : NodeStatement} {π : Proof} {dec : SeedStatementAndWitness}
+    (h : nodeDecoding D L s π = some dec) :
+    ExplainsPublicInput Guest.guestProgram (nodeInput s) dec := by
+  rcases hx : nodeExecution L s π with _ | t
+  · simp only [nodeDecoding, hx, Option.bind_none, reduceCtorEq] at h
+  · obtain ⟨dec', hout, hexp⟩ := hG _ t (Extraction.ExtractProofs.extract_valid hx)
+    have h' : nodeDecoding D L s π = some dec' := by
+      simp only [nodeDecoding, hx, Option.bind_some, hout, Cost.decodeDecoded_enc]
+    rw [h'] at h
+    cases h
+    exact hexp
+
 /-! ## The tree -/
+
+/-- A node of the tree carries its own decoding. -/
+theorem decoding_of_mem_treeNodes {L : List Bytes} {n : TreeNode} :
+    ∀ {level depth : ℕ} {s : NodeStatement} {π : Proof}, n ∈ treeNodes D L level depth s π →
+      n.decoding = nodeDecoding D L n.statement n.proof
+  | level, 0, s, π, hn => by
+    simp only [treeNodes, List.mem_singleton] at hn
+    subst hn
+    rfl
+  | level, depth + 1, s, π, hn => by
+    simp only [treeNodes, List.mem_cons] at hn
+    rcases hn with rfl | hn
+    · rfl
+    · cases hd : nodeDecoding D L s π with
+      | none => simp only [hd, List.not_mem_nil] at hn
+      | some dec =>
+        simp only [hd, List.mem_flatMap] at hn
+        obtain ⟨c, -, hn⟩ := hn
+        exact decoding_of_mem_treeNodes hn
+
 
 /-- The nodes under a child of a decoded node are nodes of the tree. -/
 theorem mem_treeNodes_child {L : List Bytes} {level depth : ℕ} {s : NodeStatement} {π : Proof}

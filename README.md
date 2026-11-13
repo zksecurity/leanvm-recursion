@@ -127,7 +127,7 @@ Awareness and witness correlation intractability together, with $Q = Q_A + 12674
 Q \cdot 2^{-128} \;+\; 9\,Q^2 \cdot 2^{-256} \;+\; Q'^2 \cdot 2^{-508}
 ```
 
-Batching correlation intractability at nodes with fewer than $M$ children, where $Q_B$ is the number of queries of one batching check and $Q = Q_A + N\,Q_B$:
+Batching correlation intractability at nodes with fewer than $M$ children, where $Q_B$ is the number of queries of one batching check and $Q = Q_A + N\,Q_B$. leanVM's guest soundness gives every decoded node at most 16 children, so every node of the tree is covered with $M = 17$:
 
 ```math
 Q \cdot \max(M, 1) \cdot 2^{-191} \;+\; 5\,Q^2 \cdot 2^{-256} \;+\; \big(Q_A + N\,Q_B \cdot 2^{32}\big)^2 \cdot 2^{-508}
@@ -151,11 +151,11 @@ In each bound the first terms come from leanVM's analysis against a random oracl
 
 - **Lean's kernel and its three standard axioms.** There is no `sorry` and no `native_decide`, and the final file checks the axioms of the theorem and of the lemmas behind it.
 - **leanVM's formalization as the model.** The verifier, the extractor, the guest program and the relation a node must satisfy are leanVM's definitions. Whether they match the deployed Rust code is a question for that formalization, which compares itself against the implementation on test vectors.
-- **leanVM's proofs, rebuilt here.** This project's build checks leanVM's proof of guest soundness along with its own. The dependency is pinned at a [fork branch](https://github.com/mitschabaude-bot/leanVM/tree/zks/recursion) that is leanVM's formalization with one large kernel check split into twelve, so that it builds in 12 GB of memory. No statement is changed.
+- **leanVM's proofs, rebuilt here.** This project's build checks leanVM's proof of guest soundness along with its own. The dependency is pinned at a [fork branch](https://github.com/mitschabaude-bot/leanVM/tree/zks/recursion) that is leanVM's formalization with two changes: one large kernel check split into twelve, so that it builds in 12 GB of memory, and the guest program's limit of 16 children added to what its guest soundness statement gives.
 - **The awareness game is broad.** Any bad challenge that involves a partly listed word counts as an awareness break, and awareness is an assumption about provers that no experiment can refute.
 - **The witness game is decidable, but not efficiently.** The repository contains a referee program that decides, from the adversary's output and on a list without a collision, whether the witness game is won, with a proof that it agrees with leanVM's definition of doom. It works by brute-force enumeration, so it shows that the game has a yes-or-no outcome, and not that a claimed break can be checked in practice.
 - **The ideal-model bounds are evidence, not part of the theorem.** They bound each game separately. There is no statement about the whole tree against an ideal hash, because the tree's statements are about a guest that computes the real Keccak.
-- **The batching bound needs a bound on the children.** It covers nodes with fewer than $M$ children, and a limit on the number of children is not part of the guest soundness statement that the theorem uses.
+- **The child count comes from leanVM's guest soundness.** The batching bound covers every node of the tree because the guest soundness statement gives every decoded witness at most 16 children, the guest program's own range check, a statement of the pinned fork branch.
 - **Signatures below the extraction depth are not recovered.** Extraction stops at a chosen depth $d$, and a claim that a node at that depth passes further down is reported as passed down, not as backed by a signature.
 - **The extractor's running time is not bounded.** It is a computable, deterministic function, with no theorem about its cost.
 - **One step of data availability is outside the model.** The theorem shows that a node's matrix opens the committed root at the claimed challenge. That the rows are then codewords depends on how the outer verifier derives that challenge, which is not modelled.
