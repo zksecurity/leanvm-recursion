@@ -186,7 +186,3 @@ leanVM's proofs need a lot of memory, so the build goes through leanVM's own bui
 lake exe cache get
 systemd-run --user --scope -p MemoryMax=12G -- python3 -I .lake/packages/lean-vm/formal/lake-build.py . --no-scope --mem 10
 ```
-
-## The earlier model
-
-Tag `compstark-leanvm-protocol` holds a self-contained Lean model of leanVM's proof system with a prover, a verifier and a soundness analysis. Its components that do not depend on leanVM's tables are part of [CompStark](https://github.com/zksecurity/CompStark).
