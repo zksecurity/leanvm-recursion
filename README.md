@@ -45,7 +45,7 @@ So the adversary gives one more output: the list $L$ of the Keccak-256 inputs it
 
 ## The four games
 
-Each game is a yes-or-no property of the adversary's output, and its advantage is the probability, over the adversary's coins, that the answer is yes.
+Each game is a yes-or-no property of the adversary's output, and its advantage is the probability, over the adversary's coins, that the answer is yes. [The four games](docs/games.md) describes each one in detail: what the adversary has to do to win, why we believe that is hard for a secure hash function, and what is proved and what is argued.
 
 | Game | The adversary wins when, at some proof in the extracted tree, … | The assumption behind it |
 |---|---|---|
@@ -175,6 +175,7 @@ Statements and proofs are kept apart, as in leanVM's formalization. `RecursionSt
 | `RecursionStatement/Generic.lean`, `Ideal.lean` | The games against an ideal permutation, one bound per game. |
 | `RecursionStatement/Check.lean`, `Doom.lean`, `Doom/` | leanVM's doom as a program, the parts of the referee. |
 | `Recursion/Tree.lean`, `Recursion/Aggregation.lean` | The main lemma and the step to the root's claims. |
+| `docs/games.md` | The four games in detail, with the argument for each assumption. |
 | `Recursion/Theorems.lean`, `Recursion/IdealTheorems.lean` | The theorem for the deployed leanVM, checked against its statement, with the axiom checks. |
 
 ## Building

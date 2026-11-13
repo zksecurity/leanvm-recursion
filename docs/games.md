@@ -1,0 +1,121 @@
+# The four games
+
+The theorem of this project bounds the probability that an accepted aggregate proof cannot be explained by four advantages. Each advantage is the probability that an adversary wins a game against Keccak. This document says, for each game, what the adversary has to do to win, why we believe that is hard for a secure hash function, and what exactly is proved and what is argued.
+
+## The setting
+
+The adversary $\mathcal{A}$ draws coins and outputs three things: a root statement, a root proof, and a list $L$ of byte strings, the inputs on which it computed Keccak-256. From that output a fixed, deterministic procedure, the tree extractor, computes a tree of proofs and witnesses. It reads only the statement, the proof, $L$ and Keccak's values on $L$.
+
+A game is a yes-or-no property of the adversary's output, and all four are checked on the same extracted tree. Keccak is the real, fixed function throughout: nothing in the games is random except the adversary's coins.
+
+Two parts of Keccak appear. Merkle trees and statement digests use the hash function Keccak-256. Verifier challenges are computed by a duplex sponge over the permutation Keccak-f[1600], fed with the transcript so far, as in any Fiat–Shamir transform.
+
+For each game we give evidence of two kinds. The first is an argument for the real Keccak, in prose. The second is a theorem in the *random-permutation model*, where Keccak-f[1600] is replaced by a uniformly random permutation that the adversary can query in both directions, and where the list is the adversary's own query log. The model is the standard idealization of a sponge hash (Bertoni, Daemen, Peeters and Van Assche, 2008). In these bounds $Q_A$ is the number of permutation queries the adversary makes and $N$ the number of proofs, or other records, it outputs.
+
+## Collision
+
+**The game.** The adversary wins if its output exhibits two different byte strings with the same Keccak-256 digest, in one of two places.
+
+- Among the listed inputs, together with one input the verifier hashes itself, its description of the program.
+- At some node of the tree, between the statement the node was given and the statement decoded from its witness. A node's public input is the digest of its statement, computed with three hash calls, one for the statement and one for each of its two lists of signature claims. The game compares the three pairs of inputs.
+
+**Why it is in the theorem.** A Merkle root binds the committed data only if no two different inputs hash to the same node. A statement digest binds the statement only if no two statements share it.
+
+**Why we believe it is hard.** This is collision resistance of Keccak-256, with nothing added. A win hands over an explicit colliding pair, which anyone can check with two hash evaluations. The generic attack on a 256-bit digest costs about $2^{128}$ evaluations, and no attack on the full 24-round Keccak-f comes close to that.
+
+**In the random-permutation model.** For $N$ programs whose encodings have at most $b$ bytes, a collision among the listed inputs has probability at most
+
+```math
+5\,(Q_A + N)^2 \cdot 2^{-256} \;+\; \big(Q_A + N\,(\lfloor b/136 \rfloor + 1)\big)^2 \cdot 2^{-508},
+```
+
+and for $N$ pairs of statements whose encodings have at most $b$ bytes, a collision between statement digests has the same bound with $6N$ in place of $N$.
+
+**Status.** The game is defined in Lean, a win can be checked efficiently, and the ideal-model bound is proved.
+
+## Batching correlation intractability
+
+**The game.** A node of the tree verifies up to 16 child proofs. Each child leaves behind two claims about the program being run, of the form "the program's encoding, read as a polynomial, takes this value at this point". The node does not check these claims one by one. It folds them into a single claim, in two steps: a random linear combination of all the claims, then a sumcheck protocol that reduces the combination to one evaluation. The coefficients are the powers of one challenge, and that challenge and the sumcheck's challenges are computed by the Keccak-f sponge from the children's claims and the prover's messages.
+
+The adversary wins if, at some node, one of these challenges is *bad*:
+
+- at least one child claim is false, yet the linear combination of the errors is zero; or
+- in some round of the sumcheck the prover's polynomial is not the true one, yet the two agree at the challenge.
+
+**Why it is in the theorem.** If no challenge is bad, a true folded claim implies that every child claim is true. This is how the truth of the root's claim reaches every node of the tree.
+
+**Why we believe it is hard.** In both cases the set of bad challenges is determined by data that is absorbed into the sponge before the challenge is squeezed out: the children's claims in the first case, and the claims, the coefficients and the earlier messages in the second. The set is tiny. In both cases it is the set of roots of a nonzero polynomial of low degree in one challenge, out of a field of $2^{192}$ elements. It is also easy to compute from the transcript.
+
+Asking that a hash function's output does not land in such a set is *correlation intractability* (Canetti, Goldreich and Halevi, 1998) for a sparse relation that can be decided efficiently. This is the best understood kind: it is what the Fiat–Shamir transform of a sumcheck needs, a random function has it trivially, and for relations of this kind there are hash functions with a proof of it from standard assumptions (Canetti et al., 2019; Peikert and Shiehian, 2019). For Keccak it is a conjecture, as it is wherever Fiat–Shamir is used with a concrete hash.
+
+**In the random-permutation model.** With $Q_B$ the number of queries of one batching check and $Q = Q_A + N\,Q_B$, the probability of a bad batching challenge at any of $N$ nodes is at most
+
+```math
+Q \cdot 17 \cdot 2^{-191} \;+\; 5\,Q^2 \cdot 2^{-256} \;+\; \big(Q_A + N\,Q_B \cdot 2^{32}\big)^2 \cdot 2^{-508}.
+```
+
+The 17 is one more than the largest number of children, which leanVM's proof of its aggregation program gives for every node.
+
+**Status.** The game is defined in Lean and the ideal-model bound is proved. A win can be checked by recomputing the batching, though this repository contains no program that does so.
+
+## Witness correlation intractability
+
+**The game.** This is the same idea for the proof system itself. leanVM's verifier draws many challenges: for its sumchecks, for folding the committed data, for checking it at points outside the evaluation domain, and for choosing which columns of a committed word to open. All are computed by the Keccak-f sponge from the transcript.
+
+What makes a challenge bad is defined through leanVM's soundness proof. That proof follows a transcript round by round and calls a prefix *doomed* when no candidate witness satisfies all the claims made so far. A candidate is a valid codeword that agrees with a committed word on enough of its columns. When extraction fails, the transcript is doomed once the prover has committed. No prover message can undo that, and an accepted transcript is not doomed at the end. So in every accepted run from which nothing can be extracted, some group of challenges takes a doomed transcript out of doom. We call that an *escape*.
+
+The adversary wins the witness game if, at some proof in the tree, there is an escape that is not of the one kind assigned to the awareness game below. So it wins by an escape at any challenge that is not a column query, whatever its list contains, or by an escape at a column query over committed words whose whole Merkle trees are in $L$.
+
+**Why it is in the theorem.** It is the exact content of "the Fiat–Shamir challenges were bad": the place where the interactive soundness argument, which assumes random challenges, meets the real hash.
+
+**Why we believe it is hard.** The argument has three steps.
+
+1. *The bad set is small.* leanVM proves that from a doomed prefix a uniformly random group of challenges escapes with small probability. Where a round's error is larger than $2^{-128}$, the protocol puts a proof of work in front of it, and leanVM proves that the error times the discount of the proof of work is at most $2^{-128}$ at every round.
+2. *The bad set is fixed before the challenge is computed.* An escape means that some candidate fails the claims before the challenge and satisfies them after it. So the bad challenges are those that are bad for some candidate, and it is enough that the set of candidates is fixed by what has been absorbed. For a committed word whose whole Merkle tree is in $L$ this is immediate: without a collision the root determines the word, and the root is absorbed before the challenge. For a word that $L$ holds only in part, the argument uses how leanVM's doom is defined on our branch of its formalization. A candidate has to agree with the word on enough *listed* columns, those with an opening that $L$ explains. Listing fewer columns can then only remove candidates. Without a collision, a listed column holds what the root determines, so the candidates for any list are among the candidates for the fullest list the root admits, and that set depends on the root alone.
+3. *So an escape is a correlation-intractability break.* The adversary has produced a transcript on which the sponge's output lies in a small set that the transcript had already fixed.
+
+This assumption is stronger than the one for batching in one respect, and we want to be plain about it. The bad set is small and fixed, but it is not easy to compute: finding the candidates means list-decoding the committed word, and for a partly listed word "the fullest list the root admits" is a mathematical object, not something anyone holds. Correlation intractability for relations that cannot be decided efficiently holds for a random function, but no hash function is known to have it under a standard assumption. Every proof system that applies Fiat–Shamir with a concrete hash to a protocol analysed in the list-decoding regime, which includes FRI, STIR and WHIR, relies on the same assumption. Usually this is left implicit, and here it is a named game.
+
+Step 2 does not apply to column queries, which is why they are treated separately below.
+
+**In the random-permutation model.** The witness game and the awareness game are bounded together. With $Q = Q_A + 12674\,N$ and $Q' = Q_A + 12674 \cdot 2^{30} \cdot N$, the probability that either is won at any of $N$ proofs is at most
+
+```math
+Q \cdot 2^{-128} \;+\; 9\,Q^2 \cdot 2^{-256} \;+\; Q'^2 \cdot 2^{-508}.
+```
+
+The number 12674 is the most oracle queries the verifier makes on one proof.
+
+**Status.** The game is defined in Lean. Step 1 is leanVM's theorem. The fact behind step 2, that a smaller list has fewer candidates, is proved on our branch of leanVM's formalization, for the main commitment and for the folded commitments of the later rounds. The conclusion of step 2, that every escape lies in a set determined by the root, is the argument above and is not stated as a theorem. The ideal-model bound is proved. A referee program that decides the game from the adversary's output exists, with a proof that it agrees with leanVM's definition of doom, but it works by brute-force enumeration and could not be run on a real proof.
+
+## Awareness
+
+**The game.** The adversary wins if, at some proof in the tree, one of two things happens.
+
+- *An unlisted input.* The verifier accepts, but would not accept if Keccak-256 answered only on the inputs in $L$. So some Merkle opening that the verifier checked passes through a hash input that the adversary did not list.
+- *A bad column query over a partly listed word.* The challenges that choose which columns to open take the transcript out of doom, while $L$ does not hold the whole Merkle tree of one of the committed words.
+
+**Why it is in the theorem.** With a real hash function there is no query log. The only way an extractor can learn what a Merkle root commits to is to be shown the hash inputs. The list is how the adversary shows them, and this game is lost exactly when the list does not cover what the proof relies on.
+
+The second event belongs here and not in the witness game because it can happen with nothing wrong with Keccak. Take an honest prover with a valid witness that lists only the columns it later opens. Read on that list, its committed word has too few listed columns to have any candidate, so the transcript is doomed before the column queries and is no longer doomed after them. The "escape" comes from the incomplete list, not from the challenge.
+
+**What kind of assumption this is.** It is not an assumption about Keccak alone, and it cannot be refuted by an experiment: any adversary can win this game on purpose by outputting an empty list. The claim behind the game is about what a prover can be made to do: *every efficient attack on the proof system can be turned into one that succeeds as often and also outputs a list for which the awareness advantage is small.* This is a knowledge assumption, in the same family as extractable hash functions (Bitansky, Canetti, Chiesa and Tromer, 2012) and preimage awareness (Dodis, Ristenpart and Shrimpton, 2009). The quantification over attacks is in the sentence above and not in Lean: the theorem holds for every adversary and carries its awareness advantage as a term.
+
+**Why we believe it.** The only known way to produce a digest that later opens to a given leaf is to compute the hash of that leaf and of every node above it. An adversary that gets an opening accepted without having computed one of the hash inputs on its path has produced the digest of an input it does not hold, which for a random function is a matter of guessing a 256-bit value. And an adversary that did compute the inputs can simply write them down.
+
+In the random-permutation model this is a theorem and not an assumption. The list is the adversary's query log, nothing has to be assumed about how it computes, and the probability of winning this game is covered by the bound stated for the witness game above.
+
+**Where it could fail.** Knowledge assumptions are known to be delicate when the adversary receives input from elsewhere (Bitansky, Canetti, Paneth and Rosen, 2014). An adversary that is handed digests whose preimages it never sees, for example part of someone else's Merkle tree, can build on them without being able to list them. That is as it should be: such an adversary does not know the witness, and a knowledge soundness theorem must not credit it with one. But it means the assumption is about adversaries that compute their proofs themselves.
+
+**Status.** The game is defined in Lean and the ideal-model bound is proved, jointly with the witness game. The claim that every efficient attack can be made aware is an assumption stated in words.
+
+## Summary
+
+| Game | A win is | Assumption on Keccak | Can a win be checked? | Ideal-model bound |
+|---|---|---|---|---|
+| Collision | an explicit colliding pair | collision resistance | yes, with two hash evaluations | proved |
+| Batching CI | a bad challenge in the folding of child claims | correlation intractability for an efficiently decidable relation | yes, by recomputation | proved |
+| Witness CI | a bad challenge in a proof, other than the case below | correlation intractability for a sparse relation fixed by the transcript, not efficiently decidable | in principle; the referee here is brute force | proved, jointly with awareness |
+| Awareness | an accepted opening through an unlisted input, or a bad column query over a partly listed word | none on Keccak alone: a knowledge assumption on provers | not applicable: any adversary can win on purpose | proved, jointly with witness CI |
+
+No statement about the whole tree is proved in the random-permutation model. The tree's statements are about a program that computes the real Keccak, and a program cannot query an ideal permutation. The ideal-model bounds are evidence for each game separately.
