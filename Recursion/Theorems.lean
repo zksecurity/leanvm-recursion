@@ -32,13 +32,14 @@ against two random oracles (`Recursion.Rom`).
 namespace Recursion
 
 open LeanVM LeanVM.Node
+open LeanVM.Cost (compiledGuestWitnessDecoder)
 open scoped ENNReal
 
 @[expose] public section
 
 /-- **Guest soundness of leanVM's compiled decoder**, leanVM's theorem. -/
 theorem compiledGuestKnowledgeSoundness :
-    GuestKnowledgeSoundness LeanVM.Cost.compiledGuestWitnessDecoder :=
+    GuestKnowledgeSoundness compiledGuestWitnessDecoder :=
   LeanVM.Guest.End.guestKnowledge_of_decode
     (LeanVM.Cost.decoderProgram_spec LeanVM.Cost.Bounds.Guest.decoderPriceWithinBudget)
 
@@ -46,27 +47,26 @@ theorem compiledGuestKnowledgeSoundness :
 claims are not held by the extracted tree is one of the four breaks. -/
 theorem aggregationSoundness {Ω : Type} (μ : PMF Ω) (A : Ω → TreeOutput) (d : ℕ) :
     μ.toOuterMeasure {ω | RootAccepted (A ω).statement (A ω).proof ∧
-        ¬ (SignaturesHeld d (A ω).statement
-            (treeOf A LeanVM.Cost.compiledGuestWitnessDecoder d ω) ∧
-          DaHeld d (A ω).statement (treeOf A LeanVM.Cost.compiledGuestWitnessDecoder d ω))} ≤
-      Adv.aware μ A LeanVM.Cost.compiledGuestWitnessDecoder d +
-        Adv.witnessCI μ A LeanVM.Cost.compiledGuestWitnessDecoder d +
-        Adv.batchCI μ A LeanVM.Cost.compiledGuestWitnessDecoder d +
-        Adv.collision μ A LeanVM.Cost.compiledGuestWitnessDecoder d :=
+        ¬ (SignaturesHeld d (A ω).statement (treeOf A compiledGuestWitnessDecoder d ω) ∧
+          DaHeld d (A ω).statement (treeOf A compiledGuestWitnessDecoder d ω))} ≤
+      Adv.aware μ A compiledGuestWitnessDecoder d +
+        Adv.witnessCI μ A compiledGuestWitnessDecoder d +
+        Adv.batchCI μ A compiledGuestWitnessDecoder d +
+        Adv.collision μ A compiledGuestWitnessDecoder d :=
   aggregationSoundness_of _ compiledGuestKnowledgeSoundness μ A d
 
 /-- The end statement, checked against the statement library. -/
-example : AggregationSoundness LeanVM.Cost.compiledGuestWitnessDecoder := aggregationSoundness
+example : AggregationSoundness compiledGuestWitnessDecoder := aggregationSoundness
 
 /-- The main lemma at the compiled decoder. -/
 theorem recursionKnowledgeSoundness_compiled {Ω : Type} (μ : PMF Ω) (A : Ω → TreeOutput)
     (d : ℕ) :
     μ.toOuterMeasure {ω | RootAccepted (A ω).statement (A ω).proof ∧
-        ¬ TreeGood (treeOf A LeanVM.Cost.compiledGuestWitnessDecoder d ω)} ≤
-      Adv.aware μ A LeanVM.Cost.compiledGuestWitnessDecoder d +
-        Adv.witnessCI μ A LeanVM.Cost.compiledGuestWitnessDecoder d +
-        Adv.batchCI μ A LeanVM.Cost.compiledGuestWitnessDecoder d +
-        Adv.collision μ A LeanVM.Cost.compiledGuestWitnessDecoder d :=
+        ¬ TreeGood (treeOf A compiledGuestWitnessDecoder d ω)} ≤
+      Adv.aware μ A compiledGuestWitnessDecoder d +
+        Adv.witnessCI μ A compiledGuestWitnessDecoder d +
+        Adv.batchCI μ A compiledGuestWitnessDecoder d +
+        Adv.collision μ A compiledGuestWitnessDecoder d :=
   recursionKnowledgeSoundness _ compiledGuestKnowledgeSoundness μ A d
 
 end
