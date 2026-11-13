@@ -1,8 +1,8 @@
 /-
   Recursion.Theorems
 
-  The end file: soundness of aggregation against its statement, and the axioms of it and of the
-  lemmas behind it.
+  The end file: soundness of aggregation for the deployed leanVM, against its statement, and the
+  axioms of it and of the lemmas behind it.
 -/
 
 module
@@ -12,28 +12,73 @@ public import Recursion.Games
 public import Recursion.Check
 public import Recursion.Generic
 public import Recursion.Rom.Numbers
+public import LeanVM.Cost.Bounds.Guest.Budget
 
 /-!
 # The end theorem
 
-`aggregationSoundness_of` proves `AggregationSoundness D` (`RecursionStatement/Aggregation.lean`)
-for every decoder program `D` with leanVM's guest soundness. Its axioms are Lean's three, and so
-are those of the lemmas behind it: the main lemma `recursionKnowledgeSoundness`, the pointwise tree
-and application lemmas, the single-proof core, the escape checker and the computed doom with the
-witness-CI referee, the tree's events as the deployed-Keccak instances of generic ones
-(`batchBadAt_eq`, `digestCollisionAt_eq`) and the bounds against two random oracles
-(`Recursion.Rom`).
+`aggregationSoundness` is soundness of aggregation for the deployed leanVM: the statement
+`AggregationSoundness` (`RecursionStatement/Aggregation.lean`) at leanVM's compiled guest witness
+decoder, with no hypothesis. Guest soundness enters as leanVM's theorem
+(`compiledGuestKnowledgeSoundness`: leanVM's `guestKnowledge_of_decode`, from the compiled decoder's
+specification within its budget), and the bound is `aggregationSoundness_of` at it. Its axioms are
+Lean's three, and so are those of the lemmas behind it: the main lemma
+`recursionKnowledgeSoundness`, the pointwise tree and application lemmas, the single-proof core, the
+escape checker and the computed doom with the witness-CI referee, the tree's events as the
+deployed-Keccak instances of generic ones (`batchBadAt_eq`, `digestCollisionAt_eq`) and the bounds
+against two random oracles (`Recursion.Rom`).
 -/
 
 namespace Recursion
 
 open LeanVM LeanVM.Node
+open scoped ENNReal
+
+@[expose] public section
+
+/-- **Guest soundness of leanVM's compiled decoder**, leanVM's theorem. -/
+theorem compiledGuestKnowledgeSoundness :
+    GuestKnowledgeSoundness LeanVM.Cost.compiledGuestWitnessDecoder :=
+  LeanVM.Guest.End.guestKnowledge_of_decode
+    (LeanVM.Cost.decoderProgram_spec LeanVM.Cost.Bounds.Guest.decoderPriceWithinBudget)
+
+/-- **Soundness of aggregation for the deployed leanVM**: an accepted root whose signature and DA
+claims are not held by the extracted tree is one of the four breaks. -/
+theorem aggregationSoundness {Ω : Type} (μ : PMF Ω) (A : Ω → TreeOutput) (d : ℕ) :
+    μ.toOuterMeasure {ω | RootAccepted (A ω).statement (A ω).proof ∧
+        ¬ (SignaturesHeld d (A ω).statement
+            (treeOf A LeanVM.Cost.compiledGuestWitnessDecoder d ω) ∧
+          DaHeld d (A ω).statement (treeOf A LeanVM.Cost.compiledGuestWitnessDecoder d ω))} ≤
+      Adv.aware μ A LeanVM.Cost.compiledGuestWitnessDecoder d +
+        Adv.witnessCI μ A LeanVM.Cost.compiledGuestWitnessDecoder d +
+        Adv.batchCI μ A LeanVM.Cost.compiledGuestWitnessDecoder d +
+        Adv.collision μ A LeanVM.Cost.compiledGuestWitnessDecoder d :=
+  aggregationSoundness_of _ compiledGuestKnowledgeSoundness μ A d
 
 /-- The end statement, checked against the statement library. -/
-example (D : Cost.MachineProgram) (hG : GuestKnowledgeSoundness D) : AggregationSoundness D :=
-  aggregationSoundness_of D hG
+example : AggregationSoundness LeanVM.Cost.compiledGuestWitnessDecoder := aggregationSoundness
 
+/-- The main lemma at the compiled decoder. -/
+theorem recursionKnowledgeSoundness_compiled {Ω : Type} (μ : PMF Ω) (A : Ω → TreeOutput)
+    (d : ℕ) :
+    μ.toOuterMeasure {ω | RootAccepted (A ω).statement (A ω).proof ∧
+        ¬ TreeGood (treeOf A LeanVM.Cost.compiledGuestWitnessDecoder d ω)} ≤
+      Adv.aware μ A LeanVM.Cost.compiledGuestWitnessDecoder d +
+        Adv.witnessCI μ A LeanVM.Cost.compiledGuestWitnessDecoder d +
+        Adv.batchCI μ A LeanVM.Cost.compiledGuestWitnessDecoder d +
+        Adv.collision μ A LeanVM.Cost.compiledGuestWitnessDecoder d :=
+  recursionKnowledgeSoundness _ compiledGuestKnowledgeSoundness μ A d
+
+end
 end Recursion
+
+/-- info: 'Recursion.aggregationSoundness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.aggregationSoundness
+
+/-- info: 'Recursion.recursionKnowledgeSoundness_compiled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.recursionKnowledgeSoundness_compiled
 
 /-- info: 'Recursion.aggregationSoundness_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

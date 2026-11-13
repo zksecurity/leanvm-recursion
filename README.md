@@ -2,7 +2,7 @@
 
 A Lean 4 proof that recursive proof aggregation in [leanVM](https://github.com/leanEthereum/leanVM) is sound with the real hash function: if the verifier accepts the root of a tree of proofs, a valid witness can be extracted for every proof in the tree, unless one of a short list of named things went wrong with Keccak.
 
-leanVM is a minimal hash-based zkVM for post-quantum Ethereum. Its main job is aggregation: one proof attests to a batch of signatures, and proofs are verified inside further proofs, so that a single root proof stands for a whole tree. leanVM comes with its own [Lean formalization](https://github.com/leanEthereum/leanVM/tree/main/formal), which proves that one proof is knowledge sound when Keccak is modelled as a random permutation. This project imports that formalization as a dependency and adds the step from one proof to the tree.
+leanVM is a minimal hash-based zkVM for post-quantum Ethereum. Its main job is aggregation: one proof attests to a batch of signatures, and proofs are verified inside further proofs, so that a single root proof stands for a whole tree. leanVM comes with its own [Lean formalization](https://github.com/leanEthereum/leanVM/tree/main/formal), which proves that one proof is knowledge sound when Keccak is modelled as a random permutation. This project imports that formalization as a dependency and adds the step from one proof to the tree. The dependency is pinned at branch `sound-facts-chunks` of the fork [mitschabaude-bot/leanVM](https://github.com/mitschabaude-bot/leanVM/tree/sound-facts-chunks): leanVM's formalization at the commit this project was written against, with one kernel check of the guest proof split into twelve so that it builds in 12 GB of memory. No statement is changed.
 
 ## Why recursion needs its own theory
 
@@ -116,14 +116,21 @@ def AggregationSoundness (D : Cost.MachineProgram) : Prop :=
       Adv.aware μ A D d + Adv.witnessCI μ A D d + Adv.batchCI μ A D d + Adv.collision μ A D d
 ```
 
-Here `μ` is the distribution of the coins `ω`, `A ω` is the adversary's output on them and `treeOf A D d ω` is the tree extracted from that output to depth `d` with the decoder `D`. The adversary is an arbitrary function of its coins, so the bound holds for every adversary. It is proved for every decoder for which leanVM's guest soundness statement holds:
+Here `μ` is the distribution of the coins `ω`, `A ω` is the adversary's output on them and `treeOf A D d ω` is the tree extracted from that output to depth `d` with the decoder `D`. The adversary is an arbitrary function of its coins, so the bound holds for every adversary. The theorem is this statement for the deployed leanVM: at leanVM's compiled decoder program, for which leanVM proves guest soundness, with no hypothesis.
 
 ```lean
-theorem aggregationSoundness_of (D : Cost.MachineProgram) (hG : GuestKnowledgeSoundness D) :
-    AggregationSoundness D
+theorem aggregationSoundness {Ω : Type} (μ : PMF Ω) (A : Ω → TreeOutput) (d : ℕ) :
+    μ.toOuterMeasure {ω | RootAccepted (A ω).statement (A ω).proof ∧
+        ¬ (SignaturesHeld d (A ω).statement
+            (treeOf A LeanVM.Cost.compiledGuestWitnessDecoder d ω) ∧
+          DaHeld d (A ω).statement (treeOf A LeanVM.Cost.compiledGuestWitnessDecoder d ω))} ≤
+      Adv.aware μ A LeanVM.Cost.compiledGuestWitnessDecoder d +
+        Adv.witnessCI μ A LeanVM.Cost.compiledGuestWitnessDecoder d +
+        Adv.batchCI μ A LeanVM.Cost.compiledGuestWitnessDecoder d +
+        Adv.collision μ A LeanVM.Cost.compiledGuestWitnessDecoder d
 ```
 
-The main lemma behind it is knowledge soundness of the recursion: the same bound on an accepted root whose extracted tree is not good.
+The main lemma behind it is knowledge soundness of the recursion: the same bound on an accepted root whose extracted tree is not good, for every decoder for which leanVM's guest soundness statement holds.
 
 ```lean
 theorem recursionKnowledgeSoundness (D : Cost.MachineProgram) (hG : GuestKnowledgeSoundness D)
@@ -166,7 +173,7 @@ In each bound the first terms come from leanVM's analysis against a random oracl
 
 - **Lean's kernel and its three standard axioms.** There is no `sorry` and no `native_decide`, and the final file checks the axioms of the headline and the lemmas behind it.
 - **leanVM's formalization as the model.** The verifier, the extractor, the guest program and the relation a node must satisfy are leanVM's definitions. Whether they match the deployed Rust code is a question for that formalization, which compares itself against the implementation on test vectors.
-- **Guest soundness as a hypothesis.** The headline and its lemmas assume leanVM's statement that the guest program, when it runs to the end, has checked what a node must check. leanVM's formalization proves that statement for its decoder. That proof is large and is not rebuilt by this project's build.
+- **Guest soundness is leanVM's theorem.** The headline is proved for leanVM's compiled decoder program, with leanVM's proof that the guest program, when it runs to the end, has checked what a node must check. That proof is large, and this project's build rebuilds it.
 - **The awareness events are broad.** Any escape that involves a partly listed word counts as an awareness failure, and awareness is an assumption about provers that no experiment can refute.
 - **The witness-CI game is decidable, but not efficiently.** The repository contains a referee program that decides, from the adversary's output and on a list without a collision, whether the witness-CI game is broken, with a proof that it agrees with leanVM's definition of doom. It works by brute-force enumeration, so it shows that the game has a yes-or-no outcome, and not that a claimed break can be checked in practice.
 - **The ideal-model bounds are evidence, not part of the headline.** They bound each game separately. There is no statement about the whole tree against an ideal hash, because the tree's statements are about a guest that computes the real Keccak.
