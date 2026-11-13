@@ -84,38 +84,65 @@ The events at a node are the four above, at that node's proof, and two that belo
 | Bad batching challenge | A node folds its children's claims about the program into one, with challenges computed by Keccak, and the folded claim holds although a child's claim is false. | Correlation intractability of Keccak. |
 | Statement-digest collision | A node's public input is the digest of its statement, and the decoded statement differs from the one the parent gave while their digests agree. | Collision resistance of Keccak-256. |
 
-A second theorem states what a good tree means for the application. Every signature claim of the root has a raw signature that verifies somewhere in the tree, or was passed down to depth $d$, where extraction stopped. The root's data-availability claim is opened by some node's matrix or was passed down to depth $d$, unless it is empty or two such claims have the same digest.
+A second lemma states what a good tree means for the application. Every signature claim of the root has a raw signature that verifies somewhere in the tree, or was passed down to depth $d$, where extraction stopped. The root's data-availability claim is opened by some node's matrix or was passed down to depth $d$, unless it is empty or two such claims have the same digest.
 
-The headline theorem is knowledge soundness of the recursion, which turns the implication into a bound. Take any adversary $\mathcal{A}$ that draws coins from some distribution and outputs a root statement, a root proof and its list. Then
+## Four games
+
+The events sort into four games that a tree adversary plays against Keccak. The adversary draws coins from some distribution and outputs a root statement, a root proof and its list, and each game is broken when its events happen at some node of the tree extracted from that output.
+
+- **Awareness** is broken when an accepted run hashes an unlisted input, or escapes over an incomplete word. It says that the adversary knows the hash inputs behind its proofs.
+- **Witness correlation intractability** is broken by an escape over complete words. The doom that the escape leaves is the state function of leanVM's round-by-round soundness proof, so leaving it means that a challenge computed by Keccak fell into the bad set of its round, a set fixed before the challenge was computed.
+- **Batching correlation intractability** is broken by a bad batching challenge: the same assumption, for the relation of the batching that folds a node's children's claims.
+- **Collision resistance** is broken by a collision among the listed inputs or between two statement digests.
+
+The advantage of a game is the probability, over the adversary's coins, that the adversary breaks it.
+
+## The headline theorem
+
+The headline is what an accepted root means for the application. For any adversary $\mathcal{A}$,
 
 ```math
-\Pr\big[\,\text{root accepted} \,\wedge\, \text{tree not good}\,\big] \;\le\; \mathsf{Adv}^{\text{aware}}_{\mathcal{A}} + \mathsf{Adv}^{\text{list-coll}}_{\mathcal{A}} + \mathsf{Adv}^{\text{escape}}_{\mathcal{A}} + \mathsf{Adv}^{\text{batch}}_{\mathcal{A}} + \mathsf{Adv}^{\text{digest-coll}}_{\mathcal{A}},
+\Pr\big[\,\text{root accepted} \,\wedge\, \text{claims not held by the tree}\,\big] \;\le\; \mathsf{Adv}^{\text{aware}}_{\mathcal{A}} + \mathsf{Adv}^{\text{witness-CI}}_{\mathcal{A}} + \mathsf{Adv}^{\text{batch-CI}}_{\mathcal{A}} + \mathsf{Adv}^{\text{collision}}_{\mathcal{A}},
 ```
 
-where each $\mathsf{Adv}$ is the probability, over the same coins, that the event holds at some node of the extracted tree. In Lean:
+where the claims are the root's signature and data-availability claims, held as described above. In Lean the statement takes the decoder as a parameter:
+
+```lean
+def AggregationSoundness (D : Cost.MachineProgram) : Prop :=
+  ∀ {Ω : Type} (μ : PMF Ω) (A : Ω → TreeOutput) (d : ℕ),
+    μ.toOuterMeasure {ω | RootAccepted (A ω).statement (A ω).proof ∧
+        ¬ (SignaturesHeld d (A ω).statement (treeOf A D d ω) ∧
+          DaHeld d (A ω).statement (treeOf A D d ω))} ≤
+      Adv.aware μ A D d + Adv.witnessCI μ A D d + Adv.batchCI μ A D d + Adv.collision μ A D d
+```
+
+Here `μ` is the distribution of the coins `ω`, `A ω` is the adversary's output on them and `treeOf A D d ω` is the tree extracted from that output to depth `d` with the decoder `D`. The adversary is an arbitrary function of its coins, so the bound holds for every adversary. It is proved for every decoder for which leanVM's guest soundness statement holds:
+
+```lean
+theorem aggregationSoundness_of (D : Cost.MachineProgram) (hG : GuestKnowledgeSoundness D) :
+    AggregationSoundness D
+```
+
+The main lemma behind it is knowledge soundness of the recursion: the same bound on an accepted root whose extracted tree is not good.
 
 ```lean
 theorem recursionKnowledgeSoundness (D : Cost.MachineProgram) (hG : GuestKnowledgeSoundness D)
     {Ω : Type} (μ : PMF Ω) (A : Ω → TreeOutput) (d : ℕ) :
     μ.toOuterMeasure {ω | RootAccepted (A ω).statement (A ω).proof ∧ ¬ TreeGood (treeOf A D d ω)} ≤
-      advantage μ A D d Unaware + advantage μ A D d (fun L _ ↦ ListCollision L) +
-        advantage μ A D d EscapeAt + advantage μ A D d (fun _ n ↦ BatchBadAt n) +
-        advantage μ A D d (fun _ n ↦ DigestCollisionAt n)
+      Adv.aware μ A D d + Adv.witnessCI μ A D d + Adv.batchCI μ A D d + Adv.collision μ A D d
 ```
-
-Here `hG` is the guest soundness hypothesis, `μ` is the distribution of the coins `ω`, `A ω` is the adversary's output on them and `treeOf A D d ω` is the tree extracted from that output to depth `d`. The five terms are the five kinds of event, the two awareness events counted together, and `advantage μ A D d E` is the probability that the event `E` holds at some node of that tree. The adversary is an arbitrary function of its coins, so the bound holds for every adversary, and it says that breaking recursion is no easier than causing one of the five events.
 
 ## How rare the events are for an ideal hash
 
-The five advantages are assumptions about Keccak. As evidence that they are reasonable, each is bounded in leanVM's random-permutation model, where Keccak-f[1600] is a uniformly random permutation that the adversary queries in both directions. The adversary makes $Q_A$ permutation queries and outputs $N$ records of the event's kind, for example $N$ proofs, and the bound is on the probability that the event holds at any of them.
+The four advantages are assumptions about Keccak. As evidence that they are reasonable, each game is bounded in leanVM's random-permutation model, where Keccak-f[1600] is a uniformly random permutation that the adversary queries in both directions. The adversary makes $Q_A$ permutation queries and outputs $N$ records of the event's kind, for example $N$ proofs, and the bound is on the probability that the event holds at any of them.
 
-Awareness and escape together, with $Q = Q_A + 12674\,N$ and $Q' = Q_A + 12674 \cdot 2^{30} \cdot N$:
+Awareness and witness correlation intractability together, with $Q = Q_A + 12674\,N$ and $Q' = Q_A + 12674 \cdot 2^{30} \cdot N$:
 
 ```math
 Q \cdot 2^{-128} \;+\; 9\,Q^2 \cdot 2^{-256} \;+\; Q'^2 \cdot 2^{-508}
 ```
 
-A collision among the listed inputs, for programs whose encoding has at most $b$ bytes:
+Collision resistance, in two parts. A collision among the listed inputs, for programs whose encoding has at most $b$ bytes:
 
 ```math
 5\,(Q_A + N)^2 \cdot 2^{-256} \;+\; \big(Q_A + N\,(\lfloor b/136 \rfloor + 1)\big)^2 \cdot 2^{-508}
@@ -127,7 +154,7 @@ A statement-digest collision, for statements whose encodings have at most $b$ by
 5\,(Q_A + 6N)^2 \cdot 2^{-256} \;+\; \big(Q_A + 6N\,(\lfloor b/136 \rfloor + 1)\big)^2 \cdot 2^{-508}
 ```
 
-A bad batching challenge at nodes with fewer than $M$ children, where $Q_B$ is the number of queries of one batching check and $Q = Q_A + N\,Q_B$:
+Batching correlation intractability at nodes with fewer than $M$ children, where $Q_B$ is the number of queries of one batching check and $Q = Q_A + N\,Q_B$:
 
 ```math
 Q \cdot \max(M, 1) \cdot 2^{-191} \;+\; 5\,Q^2 \cdot 2^{-256} \;+\; \big(Q_A + N\,Q_B \cdot 2^{32}\big)^2 \cdot 2^{-508}
@@ -137,13 +164,13 @@ In each bound the first terms come from leanVM's analysis against a random oracl
 
 ## What the theorems rest on
 
-- **Lean's kernel and its three standard axioms.** There is no `sorry` and no `native_decide`, and the final file checks the axioms of the end theorems.
+- **Lean's kernel and its three standard axioms.** There is no `sorry` and no `native_decide`, and the final file checks the axioms of the headline and the lemmas behind it.
 - **leanVM's formalization as the model.** The verifier, the extractor, the guest program and the relation a node must satisfy are leanVM's definitions. Whether they match the deployed Rust code is a question for that formalization, which compares itself against the implementation on test vectors.
-- **Guest soundness as a hypothesis.** The tree theorems assume leanVM's statement that the guest program, when it runs to the end, has checked what a node must check. leanVM's formalization proves that statement for its decoder. That proof is large and is not rebuilt by this project's build.
+- **Guest soundness as a hypothesis.** The headline and its lemmas assume leanVM's statement that the guest program, when it runs to the end, has checked what a node must check. leanVM's formalization proves that statement for its decoder. That proof is large and is not rebuilt by this project's build.
 - **The awareness events are broad.** Any escape that involves a partly listed word counts as an awareness failure, and awareness is an assumption about provers that no experiment can refute.
-- **The escape event is decidable, but not efficiently.** The repository contains a program that decides, from the adversary's output, whether an escape over complete words happened, with a proof that it agrees with leanVM's definition of doom. It works by brute-force enumeration, so it shows that the escape assumption is a well-defined game with a yes-or-no outcome, and not that a claimed break can be checked in practice.
-- **The ideal-model bounds are evidence, not part of the tree theorem.** They bound each event separately. There is no statement about the whole tree against an ideal hash, because the tree's statements are about a guest that computes the real Keccak.
-- **The batching bound needs a bound on the children.** It covers nodes with fewer than $M$ children, and a limit on the number of children is not part of the guest soundness statement that the tree theorems use.
+- **The witness-CI game is decidable, but not efficiently.** The repository contains a referee program that decides, from the adversary's output and on a list without a collision, whether the witness-CI game is broken, with a proof that it agrees with leanVM's definition of doom. It works by brute-force enumeration, so it shows that the game has a yes-or-no outcome, and not that a claimed break can be checked in practice.
+- **The ideal-model bounds are evidence, not part of the headline.** They bound each game separately. There is no statement about the whole tree against an ideal hash, because the tree's statements are about a guest that computes the real Keccak.
+- **The batching bound needs a bound on the children.** It covers nodes with fewer than $M$ children, and a limit on the number of children is not part of the guest soundness statement that the headline uses.
 - **The extractor's running time is not bounded.** It is a computable, deterministic function, with no theorem about its cost.
 - **One step of data availability is outside the model.** The theorems show that a node's matrix opens the committed root at the claimed challenge. That the rows are then codewords depends on how the outer verifier derives that challenge, which is not modelled.
 
@@ -151,14 +178,17 @@ Completeness, that honest proofs are accepted, is part of leanVM's formalization
 
 ## Reading the code
 
-Statements and proofs are kept apart, as in leanVM's formalization. `RecursionStatement/` contains only definitions, with each end statement written out as a definition of its own, and can be read without any proof. `Recursion/` contains the proofs, and its last file checks every end theorem against its statement.
+Statements and proofs are kept apart, as in leanVM's formalization. `RecursionStatement/` contains only definitions and the end statements, and reads top-down: the events of one proof, the tree and its extractor, the four games, the headline, and the ideal-model bounds. `Recursion/` contains the proofs, and its last files check the end theorems against their statements.
 
 | Where | What |
 |---|---|
-| `RecursionStatement/Events.lean`, `Core.lean` | The events and the single-proof theorem. |
-| `RecursionStatement/Tree.lean` | The tree extractor and the three tree theorems. |
-| `RecursionStatement/Ideal.lean` | The bounds against an ideal permutation. |
-| `RecursionStatement/Check.lean`, `Game.lean`, `Doom/` | The program that decides the escape event. |
+| `RecursionStatement/Events.lean` | The events of one proof. |
+| `RecursionStatement/Tree.lean` | The tree adversary, the tree extractor, and what a good tree and an accepted root are. |
+| `RecursionStatement/Games.lean` | The four games, their advantages and the witness-CI referee. |
+| `RecursionStatement/Aggregation.lean` | The headline statement. |
+| `RecursionStatement/Generic.lean`, `Ideal.lean` | The games against an ideal permutation, one bound per game. |
+| `RecursionStatement/Check.lean`, `Doom.lean`, `Doom/` | leanVM's doom computed and the escape game, the parts of the referee. |
+| `Recursion/Tree.lean`, `Recursion/Aggregation.lean` | The main lemma and the headline, proved. |
 | `Recursion/Theorems.lean`, `Recursion/IdealTheorems.lean` | The end theorems checked against their statements, with the axiom checks. |
 
 ## Building
