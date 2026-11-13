@@ -28,7 +28,7 @@
 \noindent leanVM is a hash-based zkVM whose main use is recursive aggregation of post-quantum signatures.
 The leanVM team proved, in Lean~4, that one proof is knowledge sound when Keccak-f is a random permutation.
 That does not cover recursion: a recursive statement says that a program which \emph{computes} Keccak accepted a proof, and a program cannot query an oracle.
-We prove, also in Lean~4 and on top of their formalization, that an accepted aggregate proof yields the signatures it claims, for the deployed verifier with the real Keccak, except with probability at most the sum of four advantages of the same adversary in four security games.
+We prove, also in Lean~4 and on top of their formalization, that an accepted aggregate proof yields the signatures it claims, for the deployed verifier with concrete Keccak, except with probability at most the sum of four advantages of the same adversary in four security games.
 Two games are correlation intractability, one is collision resistance, and one is a knowledge assumption.
 \end{abstract}
 
@@ -40,7 +40,7 @@ Deployed systems therefore argue soundness in the oracle model and instantiate i
 
 \section{The result}
 The adversary $\A$ draws coins and outputs a root statement $s$, a root proof $\pi$, and a list $L$ of the Keccak-256 inputs it computed.
-A deterministic, computable tree extractor $\Ext_d$ applies leanVM's straight-line extractor at every node down to depth $d$, reading only $s$, $\pi$, $L$ and Keccak on~$L$.
+A computable tree extractor $\Ext_d$ applies leanVM's straight-line extractor at every node down to depth $d$, reading only $s$, $\pi$, $L$ and Keccak on~$L$.
 
 \smallskip\noindent\textbf{Theorem} (aggregation soundness, Lean: \texttt{aggregationSoundness}).
 \emph{For leanVM's deployed verifier $V$ and aggregation program, every $\A$ and every $d$,}
@@ -53,7 +53,7 @@ A deterministic, computable tree extractor $\Ext_d$ applies leanVM's straight-li
 \smallskip
 The theorem has no hypothesis: that the aggregation program checks what it should is leanVM's theorem, imported.
 Keccak is unkeyed, so the statement is constructive in Rogaway's sense~\cite{Rog06}: the right-hand side is about the same adversary.
-Each game is a yes-or-no property of $(s,\pi,L)$, checked at the nodes of the extracted tree.
+Each game is a predicate on $(s,\pi,L)$, evaluated at the nodes of the extracted tree.
 
 \begin{table}[h]
 \centering\small

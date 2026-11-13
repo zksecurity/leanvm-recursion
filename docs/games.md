@@ -6,7 +6,7 @@ The theorem of this project bounds the probability that an accepted aggregate pr
 
 The adversary $\mathcal{A}$ draws coins and outputs three things: a root statement, a root proof, and a list $L$ of byte strings, the inputs on which it computed Keccak-256. From that output a fixed, deterministic procedure, the tree extractor, computes a tree of proofs and witnesses. It reads only the statement, the proof, $L$ and Keccak's values on $L$.
 
-A game is a yes-or-no property of the adversary's output, and all four are checked on the same extracted tree. Keccak is the real, fixed function throughout: nothing in the games is random except the adversary's coins.
+A game is a property of the adversary's output, and all four are checked on the same extracted tree. Keccak is a fixed function throughout: nothing in the games is random except the adversary's coins.
 
 Keccak has no key. For a fixed function, an adversary that wins any of these games exists as a mathematical object, just as a colliding pair exists for every hash function. As with collision resistance of any deployed hash, each assumption below says that nobody knows how to write such an adversary down [Rog06]. The theorem fits this reading: it bounds an adversary's success by the advantages of that same adversary, with no other adversary constructed along the way.
 
