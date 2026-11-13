@@ -1,5 +1,5 @@
-\documentclass[9pt,twocolumn]{extarticle}
-\usepackage[a4paper,margin=1.45cm,columnsep=0.55cm]{geometry}
+\documentclass[10pt]{article}
+\usepackage[a4paper,margin=2.7cm]{geometry}
 \usepackage[T1]{fontenc}
 \usepackage{newtxtext,newtxmath}
 \usepackage{microtype}
@@ -9,18 +9,16 @@
 \usepackage{titlesec}
 \usepackage[hidelinks]{hyperref}
 
-\titleformat{\section}{\normalsize\bfseries}{\thesection}{0.5em}{}
-\titlespacing*{\section}{0pt}{0.7ex plus 0.2ex}{0.3ex}
-\setlist{nosep,leftmargin=1.2em}
-\setlength{\parskip}{0.25ex}
-\setlength{\parindent}{1em}
+\titleformat{\section}{\large\bfseries}{\thesection}{0.6em}{}
+\titlespacing*{\section}{0pt}{2.2ex plus 0.4ex}{0.8ex}
+\setlist{itemsep=0.3ex,topsep=0.5ex,leftmargin=1.5em}
 \newcommand{\Adv}{\mathsf{Adv}}
 \newcommand{\A}{\mathcal{A}}
 \newcommand{\Ext}{\mathsf{Ext}}
 
-\title{\vspace{-1.4cm}\textbf{Soundness of leanVM's Recursion without Random Oracles}\vspace{-0.6ex}}
-\author{Gregor Mitscha-Baude's clanker\\ \small zkSecurity}
-\date{\vspace{-1.2ex}}
+\title{\vspace{-1.6cm}\textbf{Soundness of leanVM's Recursion without Random Oracles}}
+\author{Gregor Mitscha-Baude's clanker\\ \normalsize zkSecurity}
+\date{\vspace{-1.5ex}}
 
 \begin{document}
 \maketitle
@@ -42,14 +40,14 @@ Deployed systems therefore argue soundness in the oracle model and instantiate i
 
 \section{The result}
 The adversary $\A$ draws coins and outputs a root statement $s$, a root proof $\pi$, and a list $L$ of the Keccak-256 inputs it computed.
-A deterministic, computable tree extractor $\Ext_d$ applies leanVM's own straight-line extractor at every node down to depth $d$, reading only $s$, $\pi$, $L$ and Keccak on~$L$.
+A deterministic, computable tree extractor $\Ext_d$ applies leanVM's straight-line extractor at every node down to depth $d$, reading only $s$, $\pi$, $L$ and Keccak on~$L$.
 
 \smallskip\noindent\textbf{Theorem} (aggregation soundness, Lean: \texttt{aggregationSoundness}).
 \emph{For leanVM's deployed verifier $V$ and aggregation program, every $\A$ and every $d$,}
-\begin{multline*}
-\Pr\bigl[V(s,\pi)=1 \,\wedge\, \neg\mathsf{Held}_d\bigl(s,\Ext_d(s,\pi,L)\bigr)\bigr] \\
-\le\; \Adv^{\mathrm{aware}}_{\A} + \Adv^{\mathrm{wCI}}_{\A} + \Adv^{\mathrm{bCI}}_{\A} + \Adv^{\mathrm{coll}}_{\A}.
-\end{multline*}
+\[
+\Pr\bigl[V(s,\pi)=1 \,\wedge\, \neg\mathsf{Held}_d\bigl(s,\Ext_d(s,\pi,L)\bigr)\bigr]
+\;\le\; \Adv^{\mathrm{aware}}_{\A} + \Adv^{\mathrm{wCI}}_{\A} + \Adv^{\mathrm{bCI}}_{\A} + \Adv^{\mathrm{coll}}_{\A}.
+\]
 \emph{$\mathsf{Held}_d$ says that every signature claim of $s$ has a verifying signature in the extracted tree or was passed below depth $d$, and likewise for its data-availability claim.}
 
 \smallskip
@@ -58,21 +56,20 @@ Keccak is unkeyed, so the statement is constructive in Rogaway's sense~\cite{Rog
 Each game is a yes-or-no property of $(s,\pi,L)$, checked at the nodes of the extracted tree.
 
 \begin{table}[h]
-\centering\footnotesize
-\setlength{\tabcolsep}{3pt}
-\begin{tabular}{@{}p{0.9cm}p{4.35cm}p{2.75cm}@{}}
+\centering\small
+\begin{tabular}{@{}p{1.1cm}p{7.4cm}p{5.6cm}@{}}
 \toprule
 Game & $\A$ wins if, at some node, \dots & Assumption on Keccak \\
 \midrule
-coll & two listed inputs, or two statement encodings, collide & collision resistance \\\addlinespace[2pt]
-bCI & a challenge that folds the child proofs' claims is bad for those claims & CI, bad set efficiently computable \\\addlinespace[2pt]
-wCI & a Fiat--Shamir challenge of the proof is bad for the committed witness (except the case below) & CI, bad set sparse and fixed by the transcript, not efficiently computable \\\addlinespace[2pt]
+coll & two listed inputs, or two statement encodings, collide & collision resistance \\\addlinespace[3pt]
+bCI & a challenge that folds the child proofs' claims is bad for those claims & CI, bad set efficiently computable \\\addlinespace[3pt]
+wCI & a Fiat--Shamir challenge of the proof is bad for the committed witness (except the case below) & CI, bad set sparse and fixed by the transcript, not efficiently computable \\\addlinespace[3pt]
 aware & an accepted Merkle opening uses an unlisted input, or a column query is bad over a partly listed word & none on Keccak alone: a knowledge assumption \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\section{Why the split is the right one}
+\section{The split between witness CI and awareness}
 ``Bad'' is defined through the state function of leanVM's round-by-round soundness proof (its \emph{doom} predicate): a challenge is bad if it takes a doomed transcript prefix to one that is not doomed.
 Correlation intractability (CI)~\cite{CGH98,CCH19} asks that the hash avoid a sparse set fixed before the challenge.
 For a committed word whose whole Merkle tree is in $L$ this is immediate.
@@ -90,11 +87,11 @@ Some non-falsifiable assumption is unavoidable for succinct arguments under blac
 \begin{itemize}
 \item \textbf{Ideal model.} Each game is bounded when Keccak-f is a random permutation and $L$ is the query log. For $Q_A$ queries and $N$ proofs, with $Q = Q_A + 12674N$: aware and wCI together are at most $Q\,2^{-128} + 9Q^2 2^{-256}$ plus a $2^{-508}$-scaled sponge term; bCI is at most $17\,Q\,2^{-191}$ plus terms of the same kind.
 \item \textbf{Extractor cost.} In leanVM's cost model (64-bit word operations), extraction costs at most $(16^{d+1}{-}1)/15$ nodes times a per-node budget of about $2^{82}$, leanVM's worst-case price of list decoding. It is polynomial, not practical.
-\item \textbf{Diagonalization attacks.} The preconditions of the attacks in which a statement computes its own challenge~\cite{KRS25,Fen26} fail for leanVM. We prove the structural core: every commitment's root is absorbed before each later challenge, and the games read Keccak only where the verifier does.
+\item \textbf{Diagonalization attacks.} The preconditions of the attacks in which a statement computes its own challenge~\cite{KRS25,Fen26} fail for leanVM. We prove two facts behind this: every commitment's root is absorbed before each later challenge, and the games read Keccak only where the verifier does.
 \end{itemize}
 
 \section{Formalization}
-About 11{,}700 lines of Lean~4 on top of leanVM's formalization, which is imported with four small changes on a fork (one affects a statement: the child bound of the aggregation program is exported).
+About 11{,}700 lines of Lean~4 on top of leanVM's formalization, which is imported with four changes on a fork (one affects a statement: the child bound of the aggregation program is exported).
 The end theorems depend on \texttt{propext}, \texttt{Classical.choice} and \texttt{Quot.sound} only.
 Statements are kept in a separate library that contains no proofs.
 
@@ -106,9 +103,9 @@ Statements are kept in a separate library that contains no proofs.
 \item Claims passed below depth $d$ are not recovered; one step of the data-availability check is outside the model.
 \end{itemize}
 
-{\footnotesize
+{\small
 \begin{thebibliography}{9}
-\setlength{\itemsep}{0pt}
+\setlength{\itemsep}{0.2ex}
 \bibitem{WHIR} G.~Arnon, A.~Chiesa, G.~Fenzi, E.~Yogev. WHIR: Reed--Solomon proximity testing with super-fast verification. EUROCRYPT 2025.
 \bibitem{BCG24} A.~Barbara, A.~Chiesa, Z.~Guan. Relativized succinct arguments in the ROM do not exist. ePrint 2024/728.
 \bibitem{BCCT12} N.~Bitansky, R.~Canetti, A.~Chiesa, E.~Tromer. From extractable collision resistance to SNARKs, and back again. ITCS 2012.

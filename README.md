@@ -2,7 +2,7 @@
 
 A Lean 4 proof that recursive signature aggregation in [leanVM](https://github.com/leanEthereum/leanVM) is sound with the real hash function: if the verifier accepts an aggregate proof, the signatures it claims can be extracted, unless the adversary wins one of four security games against Keccak.
 
-leanVM is a minimal hash-based zkVM for post-quantum Ethereum. Its main job is aggregation: one proof attests to a batch of signatures, and proofs are verified inside further proofs, so that a single root proof stands for a whole tree. leanVM comes with its own [Lean formalization](https://github.com/leanEthereum/leanVM/tree/main/formal), which proves that one proof is knowledge sound when Keccak is modelled as a random permutation. This project imports that formalization as a dependency and adds the step from one proof to the tree. A [one-page summary](docs/report.pdf) is written in the style of a paper.
+leanVM is a minimal hash-based zkVM for post-quantum Ethereum. Its main job is aggregation: one proof attests to a batch of signatures, and proofs are verified inside further proofs, so that a single root proof stands for a whole tree. leanVM comes with its own [Lean formalization](https://github.com/leanEthereum/leanVM/tree/main/formal), which proves that one proof is knowledge sound when Keccak is modelled as a random permutation. This project imports that formalization as a dependency and adds the step from one proof to the tree. A [short report](docs/report.pdf) summarizes the work in the style of a paper.
 
 ## The theorem
 
@@ -205,7 +205,7 @@ Statements and proofs are kept apart, as in leanVM's formalization. `RecursionSt
 | `Recursion/Cost.lean` | The running time: each node's extraction as a run, the decoder's budget, and the node count. |
 | `Recursion/RootGuard.lean`, `Recursion/HashReads.lean` | Every commitment's root is absorbed before the challenges that follow it, and the games read Keccak only where the verifier's runs do. |
 | `docs/games.md` | The four games in detail, with the argument for each assumption. |
-| `docs/report.pdf`, `docs/report.tex` | A one-page summary in the style of a paper. |
+| `docs/report.pdf`, `docs/report.tex` | A short report in the style of a paper. |
 | `Recursion/Theorems.lean`, `Recursion/IdealTheorems.lean` | The theorems for the deployed leanVM, checked against their statements, with the axiom checks. |
 
 ## Building
