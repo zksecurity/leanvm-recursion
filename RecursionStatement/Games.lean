@@ -25,21 +25,26 @@ accepting transcript. Only a verifier challenge can leave doom, and the probabil
 challenge does is the round's error. Under Fiat–Shamir the challenges are Keccak outputs, so
 *leaving doom* is the bad-challenge relation of the Fiat–Shamir transform: a challenge computed by
 Keccak that falls into the set of bad challenges of its round. leanVM's doom is `leanVmCert`'s, and
-`leanVmDoom` (`RecursionStatement/Doom.lean`) computes it.
+`leanVmDoom` (`RecursionStatement/Doom.lean`) computes it. It reads each committed word on its
+listed columns, those with an opening the list explains; the other columns are left empty.
 
 **The games**, each a predicate on the tree adversary's output (`TreeOutput`), for a decoder
 program `D` and a depth `d`:
 
 * **Awareness** (`BreaksAwareness`): the adversary knows what it hashes. It is broken when, at some
-  node of the extracted tree, the accepted run hashes an input outside the list (`Unlisted`), or its
-  challenges leave doom over a committed word that the list leaves incomplete (`IncompleteEscape`).
-  A word is complete when the list holds its whole Merkle tree; only then does its root fix it
-  before its challenges are computed.
+  node of the extracted tree, the accepted run hashes an input outside the list (`Unlisted`), or a
+  group of challenges that opens columns leaves doom over a committed word the list leaves
+  incomplete (`IncompleteEscape`). A word is complete when the list holds its whole Merkle tree. A
+  prover that lists only the columns it opens is doomed before its query positions and not after
+  them, with nothing wrong with Keccak: such an escape is about what the prover knows.
 * **Witness correlation intractability** (`BreaksWitnessCI`): Keccak's outputs are not correlated
-  with the bad challenges of a fixed relation. It is broken when, at some node, challenges computed
-  by Keccak leave doom over words the list holds completely (`CompleteEscape`). There the bad set is
-  fixed before the challenges, so this is a break of correlation intractability for leanVM's
-  round-by-round relation.
+  with the bad challenges of a fixed relation. It is broken by every other escape (`CompleteEscape`):
+  a group without column openings, over any listing, or a column query over complete words. Doom
+  reads the words on their listed columns, and a smaller listing has fewer candidates. Without a
+  collision a listed column's leaf is the one the root fixes, so the candidates of any listing are
+  among those of the fullest listing the root allows; a challenge without openings leaves doom only
+  if it is bad for one of these, a set the root fixes before the challenge is computed. So this is a
+  break of correlation intractability for leanVM's round-by-round relation.
 * **Batching correlation intractability** (`BreaksBatchCI`): the same assumption for the relation
   of the batching inside the guest program, which folds a node's children's claims into one with
   challenges computed by Keccak-f[1600]. It is broken when, at some node, a batching challenge is
@@ -78,7 +83,7 @@ def Unaware (L : List Bytes) (n : TreeNode) : Prop :=
 /-- **A collision among the listed inputs.** -/
 def ListCollision (L : List Bytes) : Prop := Collision Guest.guestProgram keccakAnswers L
 
-/-- **An escape from doom over complete words at a node.** -/
+/-- **An escape from doom at a node** other than a column query over an incomplete word. -/
 def EscapeAt (L : List Bytes) (n : TreeNode) : Prop :=
   CompleteEscape Guest.guestProgram (nodeInput n.statement) keccakAnswers keccakPermAnswers L
     n.proof

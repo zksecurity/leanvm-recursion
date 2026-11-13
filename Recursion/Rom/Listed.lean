@@ -465,7 +465,7 @@ theorem moves_listed {Y : Type} {σ : Seeds Y} (prog : LeanIsaProgram) {ℓ : Lo
     fun q o h ↦ openOne_mono (take_le_listed prog ℓ k) (openOne_take hf hr h)
   refine ⟨h1, ?_⟩
   funext p
-  show pickLeaf _ r.2.2 = pickLeaf _ r.2.2
+  show pickLeaf _ = pickLeaf _
   have heq : (fun o ↦ openOneWithHash (m := Option) (listedTable prog (lookH ℓ) (hIns (ℓ.take k)))
       r.1 r.2.1 r.2.2 p o = some true) =
       (fun o ↦ openOneWithHash (m := Option) (lookH ℓ) r.1 r.2.1 r.2.2 p o = some true) :=

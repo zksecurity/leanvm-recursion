@@ -68,9 +68,9 @@ theorem reachable_of_prefix {h h' : List Ev} (hr : P.Reachable h') (hp : h <+: h
     rw [← List.append_assoc] at hr
     exact ih (reachable_of_snoc hr)
 
-/-- A committed word of an interactive run is well shaped. -/
+/-- A committed word of an interactive run is partly shaped. -/
 theorem wellShaped_of_reachable {h : List Ev} {ht w : ℕ} {W : Word}
-    (hr : P.Reachable (h ++ [Ev.commit ht w W])) : WellShaped w W := by
+    (hr : P.Reachable (h ++ [Ev.commit ht w W])) : PartShaped w W := by
   generalize hx : h ++ [Ev.commit ht w W] = x at hr
   cases hr with
   | nil => simp at hx
@@ -266,7 +266,7 @@ theorem reachable_xrun (hH : AnswersInj H) :
       split at hx
       · rename_i root _
         exact reachable_xrun hH k _ _ hx (rootsInv_append_commit hR root ht w sp1 xs)
-          (hr.commit (extract H root ht w) ha (wellShaped_extract _ _ _ _))
+          (hr.commit (extract H root ht w) ha (partShaped_extract _ _ _ _))
           (after_commit_step ha _)
       · simp at hx
     · simp at hx

@@ -31,15 +31,15 @@ open LeanVM.Protocol.EndToEnd.Sound
 variable {α β : Type} {p : VerifierProgram α} {Pre : List Ev → Prop} {Post : α → List Ev → Prop}
   {εmax L T : ENNReal} {Dom : List Ev → Prop}
 
-/-- Every commitment of the history holds a well-shaped word. -/
-def ShapedHist (h : List Ev) : Prop := ∀ c ∈ commits h, WellShaped c.2.1 c.2.2
+/-- Every commitment of the history holds a partly shaped word. -/
+def ShapedHist (h : List Ev) : Prop := ∀ c ∈ commits h, PartShaped c.2.1 c.2.2
 
 theorem shapedHist_append {h l : List Ev} : ShapedHist (h ++ l) ↔ ShapedHist h ∧ ShapedHist l := by
   simp only [ShapedHist, EndToEnd.Front.commits_append_hist, List.mem_append]
   exact ⟨fun H ↦ ⟨fun c hc ↦ H c (.inl hc), fun c hc ↦ H c (.inr hc)⟩,
     fun H c hc ↦ hc.elim (H.1 c) (H.2 c)⟩
 
-/-- **Runs commit well-shaped words.** -/
+/-- **Runs commit partly shaped words.** -/
 theorem shapedHist_of_reach {h₀ l : List Ev} (hl : p.Reach h₀ l) (h : ShapedHist h₀) :
     ShapedHist (h₀ ++ l) := by
   induction hl with
@@ -210,7 +210,7 @@ theorem decides_readE {Post : E → List Ev → Prop}
 
 theorem reach_readCommitment {ht w : ℕ} {h₀ l : List Ev}
     (hl : (VerifierProgram.readCommitment ht w).Reach h₀ l) :
-    l = [] ∨ ∃ word, WellShaped w word ∧ l = [Ev.commit ht w word] := by
+    l = [] ∨ ∃ word, PartShaped w word ∧ l = [Ev.commit ht w word] := by
   induction hl with
   | nil => exact .inl rfl
   | commit word _ ha hw ih =>
@@ -224,11 +224,11 @@ theorem reach_readCommitment {ht w : ℕ} {h₀ l : List Ev}
     rcases ih with rfl | ⟨y, -, rfl⟩ <;>
       simp [VerifierProgram.readCommitment, VerifierProgram.after] at ha
 
-/-- **A commitment**, from a decider of the postcondition after well-shaped words. -/
+/-- **A commitment**, from a decider of the postcondition after partly shaped words. -/
 theorem decides_commitP {Post : Unit → List Ev → Prop} {ht w : ℕ}
-    {h : ∀ h₀ word, Pre h₀ → WellShaped w word → Post () (h₀ ++ [Ev.commit ht w word])}
+    {h : ∀ h₀ word, Pre h₀ → PartShaped w word → Post () (h₀ ++ [Ev.commit ht w word])}
     {hT : T ≤ εmax} {post : List Ev → Bool}
-    (hpost : ∀ h₀ word, Dom h₀ → WellShaped w word →
+    (hpost : ∀ h₀ word, Dom h₀ → PartShaped w word →
       (post (h₀ ++ [Ev.commit ht w word]) = true ↔ Post () (h₀ ++ [Ev.commit ht w word]))) :
     Decides Dom (oneB post) (VerifierProgram.readCommitment ht w) (Spec.commitP ht w h hT).D := by
   intro h₀ l hD hl hne

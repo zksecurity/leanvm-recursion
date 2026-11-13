@@ -57,20 +57,23 @@ def quadOKB (quad : List E) (σ : E) : Bool :=
 def laneOI (i : ℕ) (cs : List (ℕ × ℕ × Word)) : ℕ → ℕ → E :=
   fun j v ↦ (lanesOf i (wordOf cs i v)).getD j 0
 
-/-- `Viol` at the level of certificate `c`, for an integer-indexed oracle. -/
-def violC (c : Params.Cert) {m : ℕ} (O : (Fin m → Bool) → ℕ → E) (Φ : List E → E) (σ : E) :
-    Bool :=
-  violB c.κ c.R (certThr c) (fun u (x : Fin (2 ^ (c.κ + c.R))) ↦ O u x) Φ σ
+/-- `Viol` at the level of certificate `c`, for an integer-indexed oracle on the listed columns
+`Λ`. -/
+def violC (c : Params.Cert) (Λ : Finset (Fin (2 ^ (c.κ + c.R)))) {m : ℕ}
+    (O : (Fin m → Bool) → ℕ → E) (Φ : List E → E) (σ : E) : Bool :=
+  violB c.κ c.R (certThr c) Λ (fun u (x : Fin (2 ^ (c.κ + c.R))) ↦ O u x) Φ σ
 
-/-- `OodSep` at the level of certificate `c`, for an integer-indexed oracle. -/
-def oodSepC (c : Params.Cert) {m : ℕ} (Q : (Fin m → Bool) → ℕ → E) (z : List E) : Bool :=
+/-- `OodSep` at the level of certificate `c`, for an integer-indexed oracle on the listed columns
+`Λ`. -/
+def oodSepC (c : Params.Cert) (Λ : Finset (Fin (2 ^ (c.κ + c.R)))) {m : ℕ}
+    (Q : (Fin m → Bool) → ℕ → E) (z : List E) : Bool :=
   let Q' := fun u (x : Fin (2 ^ (c.κ + c.R))) ↦ Q u x
   (allMsgs m c.κ).all fun g ↦ (allMsgs m c.κ).all fun g' ↦
-    !closeB (certThr c) Q' (fun u ↦ enc c.κ c.R (g u)) ||
-      !closeB (certThr c) Q' (fun u ↦ enc c.κ c.R (g' u)) || decide (g = g') ||
+    !closeB (certThr c) Λ Q' (fun u ↦ enc c.κ c.R (g u)) ||
+      !closeB (certThr c) Λ Q' (fun u ↦ enc c.κ c.R (g' u)) || decide (g = g') ||
       decide (oodVal z g ≠ oodVal z g')
 
-/-- `ShapeOK` on well-shaped words, computed. -/
+/-- `ShapeOK` on partly shaped words, computed. -/
 def shapeOKB (i ht wd : ℕ) (cs : List (ℕ × ℕ × Word)) : Bool :=
   decide (cs.length = i + 1) &&
     match cs[i]? with
@@ -83,41 +86,42 @@ variable (μ ℓ₀ : ℕ) (w : List E → E) (i : ℕ) (c c' : Params.Cert) (�
 def foldInvB (s : WhirStateT) (lf : List E) (cs : List (ℕ × ℕ × Word)) : Bool :=
   decide (s.folds.length = pre + lf.length) && decide (lf.length ≤ ℓ) &&
     decide (c.κ + pre + ℓ = μ) && gluedOKB μ s && quadOKB s.quad s.target &&
-    violC c (Whir.Sound.rowsOf (ℓ - lf.length) (foldsN lf (laneOI i cs))) (runW w ℓ₀ s) s.target
+    violC c (listedO i cs _) (Whir.Sound.rowsOf (ℓ - lf.length) (foldsN lf (laneOI i cs)))
+      (runW w ℓ₀ s) s.target
 
 /-- `FoldMid`, computed. -/
 def foldMidB (s : WhirStateT) (lf : List E) (ch : E) (cs : List (ℕ × ℕ × Word)) : Bool :=
   decide (s.folds.length = pre + lf.length) && decide (lf.length < ℓ) &&
     decide (c.κ + pre + ℓ = μ) && gluedOKB μ s &&
-    violC c (Whir.Sound.rowsOf (ℓ - (lf.length + 1)) (foldsN (lf ++ [ch]) (laneOI i cs)))
+    violC c (listedO i cs _) (Whir.Sound.rowsOf (ℓ - (lf.length + 1)) (foldsN (lf ++ [ch]) (laneOI i cs)))
       (fun r ↦ runW w ℓ₀ s (ch :: r)) (polyEval s.quad ch)
 
-/-- `AfterFold`, computed on well-shaped words. -/
+/-- `AfterFold`, computed on partly shaped words. -/
 def afterFoldB (r : WhirStateT × List E) (cs : List (ℕ × ℕ × Word)) : Bool :=
   (foldInvB μ ℓ₀ w i c ℓ pre r.1 r.2 cs && shapeOKB i (c.κ + c.R) (wdOf i ℓ) cs) &&
     decide (r.2.length = ℓ)
 
-/-- `MidC`, computed on well-shaped words. -/
+/-- `MidC`, computed on partly shaped words. -/
 def midCB (r : WhirStateT × List E) (cs : List (ℕ × ℕ × Word)) : Bool :=
   match cs.getLast? with
   | some (ht, wd, _) => decide (ht = c'.κ + c'.R) && decide (wd = 3 * 2 ^ ℓ') &&
       afterFoldB μ ℓ₀ w i c ℓ pre r cs.dropLast
   | none => false
 
-/-- `OodC`, computed on well-shaped words. -/
+/-- `OodC`, computed on partly shaped words. -/
 def oodCB (r : WhirStateT × List E) (z : List E) (cs : List (ℕ × ℕ × Word)) : Bool :=
   midCB μ ℓ₀ w i c c' ℓ ℓ' pre r cs && decide (z.length = c.κ) &&
-    oodSepC c' (Whir.Sound.rowsOf ℓ' (laneOI (i + 1) cs)) z
+    oodSepC c' (listedO (i + 1) cs _) (Whir.Sound.rowsOf ℓ' (laneOI (i + 1) cs)) z
 
-/-- `GlueC`, computed on well-shaped words. -/
+/-- `GlueC`, computed on partly shaped words. -/
 def glueCB (r : WhirStateT × List E) (z : List E) (y : E) (hy : List E)
     (g : List ℕ × E × List (List K)) (cs : List (ℕ × ℕ × Word)) : Bool :=
   (quadOKB hy y && oodCB μ ℓ₀ w i c c' ℓ ℓ' pre r z cs) &&
-    violC c' (Whir.Sound.rowsOf ℓ' (laneOI (i + 1) cs))
+    violC c' (listedO (i + 1) cs _) (Whir.Sound.rowsOf ℓ' (laneOI (i + 1) cs))
       (runW w ℓ₀ (glueMid μ i r z y hy g.1 g.2.1 g.2.2 []))
       (glueMid μ i r z y hy g.1 g.2.1 g.2.2 []).target
 
-/-- `GlueFinC`, computed on well-shaped words. -/
+/-- `GlueFinC`, computed on partly shaped words. -/
 def glueFinCB (r : WhirStateT × List E) (res : List E) (g : List ℕ × E × List (List K))
     (cs : List (ℕ × ℕ × Word)) : Bool :=
   (decide (res.length = 2 ^ (μ - r.1.folds.length)) && afterFoldB μ ℓ₀ w i c ℓ pre r cs) &&
@@ -139,7 +143,7 @@ def tailMidB (τ : List E) (n : ℕ) (ch : E) (quad : List E) : Bool :=
     decide (claimSum (fun r ↦ runW w ℓ₀ s ((τ ++ [ch]) ++ r)) (tailMsg (τ ++ [ch]) res n) ≠
       polyEval quad ch)
 
-/-- `WhirPre` at the stack's level-0 code, computed on well-shaped words. -/
+/-- `WhirPre` at the stack's level-0 code, computed on partly shaped words. -/
 def whirPreB (R : ℕ) (t : E) (cs : List (ℕ × ℕ × Word)) : Bool :=
   shapeOKB 0 (μ - EndToEnd.laneBits + R) (2 ^ EndToEnd.laneBits) cs &&
     (candList μ R (wordOf cs 0)).all fun q ↦ !decide (EndToEnd.StackClaim.Holds μ (w, t) q)

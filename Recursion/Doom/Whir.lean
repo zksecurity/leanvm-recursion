@@ -13,7 +13,7 @@ public import Recursion.Doom.Ring
 /-!
 # The WHIR opening
 
-From well-shaped histories, with each level's code certified (`CertOf`): the moves keeping a
+From partly shaped histories, with each level's code certified (`CertOf`): the moves keeping a
 commitment invariant (`decides_readInv`, `decides_readNInv`, `decides_roundPolyInv`,
 `decides_grindInv`, `decides_commitInv`), the fold rounds, the tail, a level with a next level,
 the final level, the levels, the WHIR opening, the stacked opening, and **`stackedDecides`**: the
@@ -29,14 +29,14 @@ open VerifierProgram
 
 @[expose] public section
 
-/-- `i` decides the commitment invariant `I` on well-shaped commitments. -/
+/-- `i` decides the commitment invariant `I` on partly shaped commitments. -/
 def CInvDecides (i : CInvB) (I : CInv) : Prop :=
-  ∀ cs : List (ℕ × ℕ × Word), (∀ x ∈ cs, WellShaped x.2.1 x.2.2) → (i cs = true ↔ I cs)
+  ∀ cs : List (ℕ × ℕ × Word), (∀ x ∈ cs, PartShaped x.2.1 x.2.2) → (i cs = true ↔ I cs)
 
-theorem shaped_commits {h : List Ev} (hs : ShapedHist h) : ∀ x ∈ commits h, WellShaped x.2.1 x.2.2 :=
+theorem shaped_commits {h : List Ev} (hs : ShapedHist h) : ∀ x ∈ commits h, PartShaped x.2.1 x.2.2 :=
   hs
 
-theorem shaped_snoc {h : List Ev} {e : Ev} (hs : ShapedHist h) (he : ∀ ht wd W, e = Ev.commit ht wd W → WellShaped wd W) :
+theorem shaped_snoc {h : List Ev} {e : Ev} (hs : ShapedHist h) (he : ∀ ht wd W, e = Ev.commit ht wd W → PartShaped wd W) :
     ShapedHist (h ++ [e]) := by
   refine shapedHist_append.2 ⟨hs, fun c hc ↦ ?_⟩
   cases e with
@@ -101,7 +101,7 @@ theorem decides_grindInv (hD : ∀ h, Dom h → ShapedHist h) (hi : CInvDecides 
 /-- **`commitInv`, decided.** -/
 theorem decides_commitInv (hD : ∀ h, Dom h → ShapedHist h) {i' : CInvB} {I' : CInv}
     (hi' : CInvDecides i' I') {ht wd : ℕ}
-    (hI : ∀ cs W, I cs → WellShaped wd W → I' (cs ++ [(ht, wd, W)])) (hT : T ≤ εmax) :
+    (hI : ∀ cs W, I cs → PartShaped wd W → I' (cs ++ [(ht, wd, W)])) (hT : T ≤ εmax) :
     Decides Dom (oneInvB i') (readCommitment ht wd) (commitInv I I' ht wd hI hT).D :=
   decides_commitP fun h₀ W hd hW ↦
     hi' _ (shaped_snoc (hD h₀ hd) fun _ _ _ he ↦ by cases he; exact hW)
@@ -157,7 +157,7 @@ variable {μ ℓ₀ : ℕ} {w : List E → E} {i' : ℕ} {P P' : LevelCode} {c c
 
 theorem shaped_reach {α : Type} {p : VerifierProgram α} {h₀ l : List Ev}
     (hD : ∀ h, Dom h → ShapedHist h) (hd : Dom h₀) (hl : p.Reach h₀ l) :
-    ∀ x ∈ commits (h₀ ++ l), WellShaped x.2.1 x.2.2 :=
+    ∀ x ∈ commits (h₀ ++ l), PartShaped x.2.1 x.2.2 :=
   shapedHist_of_reach hl (hD h₀ hd)
 
 include hP hP'

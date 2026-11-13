@@ -96,8 +96,15 @@ theorem extract_listed {H : Bytes → Option Digest} {keys : List Bytes} {r : Di
     fun p ↦ funext fun o ↦ propext ⟨fun h ↦ openOne_listed (hl p o h) h,
       openOne_mono listedAnswers_le⟩
   funext p
-  show pickLeaf _ w = pickLeaf _ w
+  show pickLeaf _ = pickLeaf _
   rw [heq p]
+
+/-- The extractor's word reads the lanes of the extracted word: the two differ only at the
+unlisted columns, zeros in the one and empty in the other. -/
+theorem committedWord_getD_extract (H : Bytes → Option Digest) (r : Digest) (ht w v u : ℕ) :
+    (Extraction.committedWord H r ht w v).reverse.getD u 0 = (extract H r ht w v).reverse.getD u 0 := by
+  unfold Extraction.committedWord extract pickLeaf
+  split <;> simp
 
 /-! ## Extraction from a list -/
 
@@ -134,9 +141,21 @@ theorem extract_of_extracted_listed {c : KeccakCalls.QueryCache} {π : Proof} {k
       simp only [stackLog_verifierLayout] at hadm hcfg
       have hcand := mem_candidates (A' := Extraction.johnsonThreshold (leanIsaμ prog s) ρ) hqc
         (thrOf_eq_johnsonThreshold hadm hcfg).ge
-      have hWk : W = Extraction.committedWord (listedAnswers (fun x ↦ c (.inl x)) keys) root ht w :=
+      have hWk : W = extract (listedAnswers (fun x ↦ c (.inl x)) keys) root ht w :=
         hW.trans (extract_listed (hlisted _ _ _ _ _ _ haf hhead))
-      rw [hWk] at hcand
+      have hagr : ∀ q : Vector K (2 ^ leanIsaμ prog s), Extraction.agreement ρ W q =
+          Extraction.agreement ρ
+            (Extraction.committedWord (listedAnswers (fun x ↦ c (.inl x)) keys) root ht w) q := by
+        intro q
+        unfold Extraction.agreement
+        refine Finset.filter_congr fun v _ ↦ forall_congr' fun u ↦ ?_
+        rw [committedWord_getD_extract, hWk]
+      replace hcand : q.values ∈ Extraction.Candidates (leanIsaμ prog s) ρ
+          (Extraction.johnsonThreshold (leanIsaμ prog s) ρ)
+          (Extraction.committedWord (listedAnswers (fun x ↦ c (.inl x)) keys) root ht w) := by
+        show _ ≤ (Extraction.agreement ρ _ q.values).card
+        rw [← hagr]
+        exact hcand
       have hμ : 16 ≤ leanIsaμ prog s ∧ leanIsaμ prog s ≤ 30 := by
         have h1 := hadm.1
         have h2 := hadm.2.1

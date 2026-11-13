@@ -163,7 +163,7 @@ abbrev pubProg (input : PublicInput) (cl : List Verifier.ColumnClaim) : Verifier
     keccakProg (prog := prog) (s := s) (ρ := ρ) (cl ++ pc)
 
 open Classical in
-/-- **`pubPartAt`, decided**, from well-shaped histories, given a decided Keccak reduction. -/
+/-- **`pubPartAt`, decided**, from partly shaped histories, given a decided Keccak reduction. -/
 theorem decides_pubPartAt {Dom : List Ev → Prop} (hD : ∀ h, Dom h → ShapedHist h)
     (input : PublicInput) (hw : Whir.Admissible (verifierLayout prog s).stackLog ρ)
     (hlb : LayoutBounds (verifierLayout prog s)) (cl : List Verifier.ColumnClaim)

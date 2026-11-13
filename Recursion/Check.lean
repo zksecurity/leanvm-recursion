@@ -1,7 +1,7 @@
 /-
   Recursion.Check
 
-  The escape checker decides the escape over complete words, given a doom predicate that agrees
+  The escape checker decides `CompleteEscape`, given a doom predicate that agrees
   with leanVM's on the listed history.
 -/
 
@@ -14,12 +14,12 @@ public import Recursion.Core
 # The escape checker, proved
 
 * `historyC_eq`: without a collision among the listed inputs, the computed listed history is the
-  listed history: the computed committed words are leanVM's extracted ones
-  (`Extraction.MerkleProofs.committedWordC_eq`).
+  listed history: the computed words are leanVM's extracted ones (`listedWordC_eq_extract`, from
+  `descend_of_openOne` and `openOne_of_descend`).
 * `completeB_iff`: the top-down descent reaching a leaf at every position is completeness
   (`descend_of_openOne`, `openOne_of_descend`).
-* `boundaryB_iff`, `groupEndB_iff`, `collisionB_iff`: the other checks.
-* `escapeCheckDecides`: the checker decides the escape over complete words.
+* `boundaryB_iff`, `groupEndB_iff`, `opensB_iff`, `collisionB_iff`: the other checks.
+* `escapeCheckDecides`: the checker decides `CompleteEscape`.
 -/
 
 namespace Recursion
@@ -61,12 +61,23 @@ theorem xrunW_extract (H : Bytes → Option Digest) (F : KeccakState → Option 
       rcases ho : s.openings with _ | ⟨phase, rest⟩ <;> simp only [xrunW, xrun, hr, ho]
     rcases openPhaseWithHash H root ht w ps phase with _ | _ | rows <;> simp only [ih]
 
-/-- Without a collision, the computed committed words are the extracted ones. -/
-theorem committedWordC_eq_extract {H : Bytes → Option Digest} {keys : List Bytes}
+/-- Without a collision, the computed words are the extracted ones: the descent reaches the leaf of
+an accepted opening, and no leaf where there is none. -/
+theorem listedWordC_eq_extract {H : Bytes → Option Digest} {keys : List Bytes}
     (hinj : AnswersInj H) (hc : Extraction.MerkleProofs.KeysCover H keys) :
-    Extraction.committedWordC H keys = extract H := by
-  funext r ht w
-  exact Extraction.MerkleProofs.committedWordC_eq (fun x y v hx hy ↦ hinj x y v hx hy) hc r ht w
+    listedWordC H keys = extract H := by
+  funext r ht w v
+  unfold listedWordC extract pickLeaf
+  split
+  · rename_i h
+    rw [Extraction.MerkleProofs.descend_of_openOne (fun x y v hx hy ↦ hinj x y v hx hy) hc w v
+      (Classical.choose_spec h)]
+    rfl
+  · rename_i h
+    rcases hd : Extraction.MerkleProofs.descend (Extraction.answerPairs H keys) w ht r v with _ | l
+    · rfl
+    · obtain ⟨o, ho, -⟩ := Extraction.MerkleProofs.openOne_of_descend hc w v hd
+      exact absurd ⟨o, ho⟩ h
 
 /-- No collision among the listed inputs makes the answers the list explains injective. -/
 theorem answersInj_of_not_collision {prog : LeanIsaProgram} {hash : Bytes → Option Digest}
@@ -83,7 +94,7 @@ variable {prog : LeanIsaProgram} {input : PublicInput}
 theorem historyC_eq {hash : Bytes → Option Digest} {perm : KeccakState → Option KeccakState}
     {L : List Bytes} {π : Proof} (h : ¬ Collision prog hash L) :
     historyC prog input hash perm L π = listedHistory prog input hash perm L π := by
-  rw [historyC, committedWordC_eq_extract (answersInj_of_not_collision h)
+  rw [historyC, listedWordC_eq_extract (answersInj_of_not_collision h)
     (keysCover_listedAnswers _ _)]
   simp only [listedHistory, extractedHistory, extractedFrom, xrunW_extract]
   rcases (seedOf prog input).run (listedTable prog hash L) perm with _ | seed
@@ -153,6 +164,15 @@ theorem completeB_iff {H : Bytes → Option Digest} {keys : List Bytes} (hinj : 
       r.2.2 v ho]
     rfl
 
+theorem opensB_iff (h h_e : List Ev) : opensB h h_e = true ↔ OpensColumns h h_e := by
+  simp only [opensB, List.any_eq_true, OpensColumns]
+  constructor
+  · rintro ⟨e, he, hq⟩
+    cases e <;> simp at hq
+    exact ⟨_, he⟩
+  · rintro ⟨rows, hr⟩
+    exact ⟨_, hr, rfl⟩
+
 theorem sameDigestB_iff (hash : Bytes → Option Digest) (x y : Bytes) :
     sameDigestB hash x y = true ↔ ∃ d, hash x = some d ∧ hash y = some d := by
   rcases hx : hash x with _ | d <;> rcases hy : hash y with _ | d' <;>
@@ -165,7 +185,7 @@ theorem collisionB_iff (hash : Bytes → Option Digest) (L : List Bytes) :
 
 /-! ## The checker -/
 
-/-- **The escape checker decides the escape over complete words**, for a doom predicate that
+/-- **The escape checker decides `CompleteEscape`**, for a doom predicate that
 agrees with leanVM's on the listed history when the list has no collision. -/
 theorem escapeCheck_iff (d : List Ev → Bool) (prog : LeanIsaProgram) (input : PublicInput)
     (hash : Bytes → Option Digest) (perm : KeccakState → Option KeccakState) (L : List Bytes)
@@ -185,24 +205,34 @@ theorem escapeCheck_iff (d : List Ev → Bool) (prog : LeanIsaProgram) (input : 
   have hcov : Extraction.MerkleProofs.KeysCover (listedTable prog hash L) (ivInput prog :: L) :=
     keysCover_listedAnswers hash (ivInput prog :: L)
   simp only [escapeCheck, hb, Bool.not_false, Bool.true_and, historyC_eq hcol,
-    List.any_eq_true, List.mem_inits, Bool.and_eq_true, Bool.not_eq_true', List.all_eq_true,
-    decide_eq_true_eq]
+    List.any_eq_true, List.mem_inits, Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true',
+    List.all_eq_true, decide_eq_true_eq]
   simp only [hcol, not_false_eq_true, true_and, CompleteEscape, LeavesDoom, CompleteAt, Accepted]
   constructor
   · rintro ⟨hacc, h_e, hpe, h, hp, ⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩⟩
     refine ⟨hacc, h, h_e, ⟨hpe, (boundaryB_iff h).mp h1, (groupEndB_iff _ hp).mp h2,
-      (hd h (hp.trans hpe)).mp h3, fun hD ↦ ?_⟩, fun r hr ↦ (completeB_iff hinj hcov r).mp (h5 r hr)⟩
-    rw [← hd h_e hpe] at hD
-    rw [hD] at h4
-    cases h4
+      (hd h (hp.trans hpe)).mp h3, fun hD ↦ ?_⟩, fun ho r hr ↦ ?_⟩
+    · rw [← hd h_e hpe] at hD
+      rw [hD] at h4
+      cases h4
+    · rcases h5 with h5 | h5
+      · rw [(opensB_iff h h_e).mpr ho] at h5
+        cases h5
+      · exact (completeB_iff hinj hcov r).mp (h5 r hr)
   · rintro ⟨hacc, h, h_e, ⟨hpe, h1, h2, h3, h4⟩, h5⟩
     refine ⟨hacc, h_e, hpe, h, h2.1, ⟨⟨⟨⟨(boundaryB_iff h).mpr h1, (groupEndB_iff _ h2.1).mpr h2⟩,
-      (hd h (h2.1.trans hpe)).mpr h3⟩, ?_⟩, fun r hr ↦ (completeB_iff hinj hcov r).mpr (h5 r hr)⟩⟩
-    cases hdh : d h_e
-    · rfl
-    · exact absurd ((hd h_e hpe).mp hdh) h4
+      (hd h (h2.1.trans hpe)).mpr h3⟩, ?_⟩, ?_⟩⟩
+    · cases hdh : d h_e
+      · rfl
+      · exact absurd ((hd h_e hpe).mp hdh) h4
+    · by_cases ho : OpensColumns h h_e
+      · exact .inr fun r hr ↦ (completeB_iff hinj hcov r).mpr (h5 ho r hr)
+      · refine .inl ?_
+        cases hb : opensB h h_e
+        · rfl
+        · exact absurd ((opensB_iff h h_e).mp hb) ho
 
-/-- **The escape checker decides the escape over complete words.** -/
+/-- **The escape checker decides `CompleteEscape`.** -/
 theorem escapeCheckDecides (d : List Ev → Bool) (prog : LeanIsaProgram) (input : PublicInput)
     (hash : Bytes → Option Digest) (perm : KeccakState → Option KeccakState) (L : List Bytes)
     (π : Proof)

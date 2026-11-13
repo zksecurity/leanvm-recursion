@@ -1,7 +1,7 @@
 /-
   RecursionStatement.Check
 
-  An executable checker for the escape over complete words, given an executable doom predicate,
+  An executable checker for `CompleteEscape`, given an executable doom predicate,
   and the statement that it decides the event.
 -/
 
@@ -15,15 +15,16 @@ public import LeanVM.Protocol.Extraction.Merkle
 
 `CompleteEscape` reads leanVM's doom predicate on the listed history. The checker below
 (`escapeCheck d`) computes everything else from the adversary's output: the collision test
-(`collisionB`), the listed history with the computed committed words (`historyC`, leanVM's
-`Extraction.committedWordC` in place of the classical choice), the boundaries and the ends of
-their groups (`boundaryB`, `groupEndB`), and the completeness of the committed words
-(`completeB`, leanVM's top-down `descend` at every position). The doom predicate is a parameter
+(`collisionB`), the listed history with the computed committed words (`historyC`, the leaves
+leanVM's top-down `descend` reaches in place of the classical choice, `listedWordC`), the
+boundaries and the ends of their groups (`boundaryB`, `groupEndB`), whether a group opens columns
+(`opensB`), and the completeness of the committed words (`completeB`, `descend` at every
+position). The doom predicate is a parameter
 `d : List Ev → Bool`.
 
 If `d` agrees with leanVM's doom `(leanVmCert prog input).D` on the prefixes of the listed history,
-then `escapeCheck d` is `true` exactly when there is no collision among the listed inputs and a
-group leaves doom over complete words (`Recursion.escapeCheckDecides`). On a list with a collision
+then `escapeCheck d` is `true` exactly when there is no collision among the listed inputs and
+`CompleteEscape` holds (`Recursion.escapeCheckDecides`). On a list with a collision
 the committed words are a classical choice; that case is the event `Collision`, and the checker
 answers `false`.
 -/
@@ -81,6 +82,12 @@ def xrunW {α : Type} : VerifierProgram α → VerifierProgramState → List Ev 
 
 end XRun
 
+/-- **The word under a root, computed**: at each position, the leaf the top-down descent from the
+root reaches through the answers, and an empty row, an unlisted column, where it reaches none. -/
+def listedWordC (answers : Bytes → Option Digest) (keys : List Bytes) (root : Digest)
+    (height width : ℕ) : Word := fun v ↦
+  (Extraction.MerkleProofs.descend (Extraction.answerPairs answers keys) width height root v).getD []
+
 variable (prog : LeanIsaProgram) (input : PublicInput)
 
 /-- **The listed history, computed**: the verifier's run with the hash answering what the list
@@ -90,7 +97,7 @@ def historyC (hash : Bytes → Option Digest) (perm : KeccakState → Option Kec
   match (seedOf prog input).run (listedTable prog hash L) perm with
   | some seed =>
     match xrunW (listedTable prog hash L) perm
-        (Extraction.committedWordC (listedTable prog hash L) (ivInput prog :: L))
+        (listedWordC (listedTable prog hash L) (ivInput prog :: L))
         (programOf prog input) ⟨⟨seed, []⟩, π.stream, π.openings, []⟩ [] with
     | some (_, _, hist) => hist
     | none => []
@@ -130,6 +137,12 @@ def completeB (pairs : List (Bytes × Digest)) (r : Digest × ℕ × ℕ) : Bool
   (List.range (2 ^ r.2.1)).all fun v ↦
     (Extraction.MerkleProofs.descend pairs r.2.2 r.2.1 r.1 v).isSome
 
+/-- `OpensColumns`, computed. -/
+def opensB (h h_e : List Ev) : Bool :=
+  (h_e.drop h.length).any fun e ↦ match e with
+    | Ev.query _ => true
+    | _ => false
+
 /-- Two inputs with one digest, computed. -/
 def sameDigestB (hash : Bytes → Option Digest) (x y : Bytes) : Bool :=
   match hash x, hash y with
@@ -142,16 +155,16 @@ def collisionB (hash : Bytes → Option Digest) (L : List Bytes) : Bool :=
     decide (x ≠ y) && sameDigestB hash x y
 
 /-- **The escape checker**, for the doom predicate `d`: no collision among the listed inputs, the
-run accepts, and some group of the computed listed history leaves `d` from a boundary whose
-committed words are complete. -/
+run accepts, and some group of the computed listed history leaves `d` from a boundary, opening no
+column or over committed words that are complete. -/
 def escapeCheck (d : List Ev → Bool) (hash : Bytes → Option Digest)
     (perm : KeccakState → Option KeccakState) (L : List Bytes) (π : Proof) : Bool :=
   !collisionB prog hash L &&
     decide (Rom.verify hash perm (seedOf prog input) (programOf prog input) π = some true) &&
     (historyC prog input hash perm L π).inits.any fun h_e ↦ h_e.inits.any fun h ↦
       boundaryB h && groupEndB (programOf prog input) h h_e && d h && !d h_e &&
-        ((listedRoots prog input hash perm L π).take (commits h).length).all
-          (completeB (Extraction.answerPairs (listedTable prog hash L) (ivInput prog :: L)))
+        (!opensB h h_e || ((listedRoots prog input hash perm L π).take (commits h).length).all
+          (completeB (Extraction.answerPairs (listedTable prog hash L) (ivInput prog :: L))))
 
 end
 end Recursion

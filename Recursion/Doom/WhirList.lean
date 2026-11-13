@@ -12,7 +12,7 @@ public import RecursionStatement.Doom.WhirList
 # The WHIR lists, enumerated
 
 `mem_allE`, `mem_allBits`, `mem_allMsgs`: every element and every message is listed. A member of a
-level's list is the encoding of its message (`mem_iList_iff`, through leanVM's `range_enc` and
+level's list is the encoding of its message (`mem_iListOn_iff`, through leanVM's `range_enc` and
 `decode_enc`), so **`violB_iff`**: `violB` is `Viol`.
 -/
 
@@ -65,12 +65,24 @@ theorem mem_allMsgs {m κ : ℕ} (g : (Fin m → Bool) → (Fin κ → Bool) →
   simp only [List.mem_flatMap, List.mem_map]
   exact ⟨u, mem_allBits m u, x, mem_allBits κ x, rfl⟩
 
-/-- **A member of a level's list is the encoding of a close message.** -/
-theorem mem_iList_iff (P : LevelCode) {m : ℕ} (O V : (Fin m → Bool) → Fin P.n → E) :
-    V ∈ iList P.code P.thr O ↔ ∃ g : (Fin m → Bool) → (Fin P.κ → Bool) → E,
-      V = (fun u ↦ enc P.κ P.R (g u)) ∧ P.thr ≤ (agreeSet O V).card := by
+/-- Closeness on `Λ` is agreement on at least `A` coordinates of `Λ`. -/
+theorem isCloseOn_iff {ι ρ : Type*} [Fintype ι] [Fintype ρ] [DecidableEq ι] (A : ℕ)
+    (Λ : Finset ι) (O U : ρ → ι → E) : IsCloseOn A Λ O U ↔ A ≤ (Λ ∩ agreeSet O U).card := by
+  constructor
+  · rintro ⟨S, hSΛ, hS, hag⟩
+    exact hS.trans (Finset.card_le_card fun x hx ↦ Finset.mem_inter.mpr
+      ⟨hSΛ hx, (agreeOn_iff_subset_agreeSet O U S).mp hag hx⟩)
+  · intro h
+    exact ⟨Λ ∩ agreeSet O U, Finset.inter_subset_left, h,
+      (agreeOn_iff_subset_agreeSet O U _).mpr Finset.inter_subset_right⟩
+
+/-- **A member of a level's list on `Λ` is the encoding of a close message.** -/
+theorem mem_iListOn_iff (P : LevelCode) {m : ℕ} (Λ : Finset (Fin P.n))
+    (O V : (Fin m → Bool) → Fin P.n → E) :
+    V ∈ iListOn P.code P.thr Λ O ↔ ∃ g : (Fin m → Bool) → (Fin P.κ → Bool) → E,
+      V = (fun u ↦ enc P.κ P.R (g u)) ∧ P.thr ≤ (Λ ∩ agreeSet O V).card := by
   classical
-  rw [mem_iList, isClose_iff_le_card_agreeSet]
+  rw [mem_iListOn, isCloseOn_iff]
   constructor
   · rintro ⟨hcw, hcl⟩
     have hex : ∀ u, ∃ g, enc P.κ P.R g = V u := fun u ↦ by
@@ -85,21 +97,22 @@ theorem mem_iList_iff (P : LevelCode) {m : ℕ} (O V : (Fin m → Bool) → Fin 
     exact LinearMap.mem_range_self _ _
 
 /-- **`Viol`, decided.** -/
-theorem violB_iff (P : LevelCode) {m : ℕ} (O : (Fin m → Bool) → Fin P.n → E) (Φ : List E → E)
-    (σ : E) : violB P.κ P.R P.thr O Φ σ = true ↔ Viol P O Φ σ := by
+theorem violB_iff (P : LevelCode) {m : ℕ} (Λ : Finset (Fin P.n))
+    (O : (Fin m → Bool) → Fin P.n → E) (Φ : List E → E) (σ : E) :
+    violB P.κ P.R P.thr Λ O Φ σ = true ↔ Viol P Λ O Φ σ := by
   simp only [violB, List.all_eq_true, Bool.or_eq_true, Bool.not_eq_true', closeB,
     decide_eq_false_iff_not, Viol]
   constructor
   · intro H V hV
-    obtain ⟨g, rfl, hcl⟩ := (mem_iList_iff P O V).1 hV
+    obtain ⟨g, rfl, hcl⟩ := (mem_iListOn_iff P Λ O V).1 hV
     rw [decode_enc]
     rcases H g (mem_allMsgs g) with h | h
     · exact absurd hcl h
     · exact of_decide_eq_true h
   · intro H g _
-    by_cases hc : P.thr ≤ (agreeSet O fun u ↦ enc P.κ P.R (g u)).card
+    by_cases hc : P.thr ≤ (Λ ∩ agreeSet O fun u ↦ enc P.κ P.R (g u)).card
     · refine .inr (decide_eq_true ?_)
-      have := H _ ((mem_iList_iff P O _).2 ⟨g, rfl, hc⟩)
+      have := H _ ((mem_iListOn_iff P Λ O _).2 ⟨g, rfl, hc⟩)
       rwa [decode_enc] at this
     · exact .inl hc
 

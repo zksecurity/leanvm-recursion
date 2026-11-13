@@ -49,7 +49,7 @@ open scoped ENNReal
 attribute [local irreducible] instFintypeDigest instFintypeKState
 
 /-- **A core event at a record**, at the answers of the log `ℓ`, the list `L`: unlisted, an escape
-over an incomplete word, or an escape over complete words. -/
+at a column query over an incomplete word, or any other escape. -/
 def CoreEvent (z : Statement × Proof) (ℓ : Log) (L : List Bytes) : Prop :=
   Unlisted z.1.1 z.1.2 (lookH ℓ) (lookF ℓ) L z.2 ∨
     IncompleteEscape z.1.1 z.1.2 (lookH ℓ) (lookF ℓ) L z.2 ∨

@@ -19,7 +19,7 @@ public import LeanVM.Protocol.EndToEnd.Sound.Extractor
 * `sizesOf_verifierLayout`: the sizes are read back from the verifier's layout; `sizesOf_good`: an
   announced value's sizes are the computed ones, the choice of `bodySpec`.
 * `commitDoomB_iff`, `stackShapeB_iff`, `commitPostB_iff`: the commitment's doom, the stack's shape
-  on well-shaped words, and their conjunction; `decides_commitSpec`: the stack's root.
+  on partly shaped words, and their conjunction; `decides_commitSpec`: the stack's root.
 -/
 
 namespace Recursion.Doom
@@ -33,6 +33,37 @@ open LeanVM.Protocol.EndToEnd.Sound
 
 /-! ## Candidates -/
 
+/-- **A candidate agrees on enough listed columns**: the listed agreement of a candidate has at
+least the threshold's columns. -/
+theorem le_card_listedAgreement {μ R A : ℕ} {W : Word} {q : Column μ}
+    (hq : q ∈ Candidates μ R A W) : A ≤ (listedAgreement R W q.values).card := by
+  obtain ⟨S, hS, hl, hag⟩ := hq
+  refine hS.trans ?_
+  rw [← Finset.card_map Fin.valEmbedding]
+  refine Finset.card_le_card fun v hv ↦ ?_
+  obtain ⟨v, hvS, rfl⟩ := Finset.mem_map.mp hv
+  refine Finset.mem_filter.mpr ⟨Finset.mem_filter.mpr ⟨Finset.mem_range.mpr v.isLt, fun u ↦ ?_⟩,
+    hl v hvS⟩
+  have h : laneOf W u v = ofK (Extraction.encode (μ := μ) q.values u v) :=
+    (hag v hvS u).trans (Sound.encode_eq q u v)
+  exact ofK_injective h
+
+/-- **Enough listed agreement makes a candidate.** -/
+theorem candidate_of_listedAgreement {μ R A : ℕ} {W : Word} {q : Vector K (2 ^ μ)}
+    (hq : A ≤ (listedAgreement R W q).card) : (⟨q⟩ : Column μ) ∈ Candidates μ R A W := by
+  let S : Finset (Fin (2 ^ (μ - laneBits + R))) :=
+    Finset.univ.filter fun v ↦ (v : ℕ) ∈ listedAgreement R W q
+  refine ⟨S, hq.trans ?_, fun v hv ↦ ?_, fun v hv u ↦ ?_⟩
+  · rw [← Finset.card_map Fin.valEmbedding]
+    refine Finset.card_le_card fun v hv ↦ ?_
+    have hlt : v < 2 ^ (μ - laneBits + R) :=
+      Finset.mem_range.mp (Finset.mem_filter.mp (Finset.mem_filter.mp hv).1).1
+    exact Finset.mem_map.mpr ⟨⟨v, hlt⟩, Finset.mem_filter.mpr ⟨Finset.mem_univ _, hv⟩, rfl⟩
+  · exact (Finset.mem_filter.mp (Finset.mem_filter.mp hv).2).2
+  · have h := (Finset.mem_filter.mp (Finset.mem_filter.mp (Finset.mem_filter.mp hv).2).1).2 u
+    refine Eq.trans ?_ (Sound.encode_eq (R := R) ⟨q⟩ u v).symm
+    exact congrArg ofK h
+
 /-- **The computed candidates are the candidates at the Johnson threshold**, at the deployed
 shapes. -/
 theorem mem_candList {μ R : ℕ} (hμ : 16 ≤ μ ∧ μ ≤ 30) (hR : 1 ≤ R ∧ R ≤ 4) (W : Word)
@@ -41,13 +72,13 @@ theorem mem_candList {μ R : ℕ} (hμ : 16 ≤ μ ∧ μ ≤ 30) (hR : 1 ≤ R 
   simp only [candList, List.mem_map, List.mem_filter, decide_eq_true_eq, Column.mk.injEq]
   constructor
   · rintro ⟨v, ⟨-, hv⟩, rfl⟩
-    exact Sound.candidates_of_values hv
+    exact candidate_of_listedAgreement hv
   · intro hq
     have hv : q ∈ Extraction.Candidates μ R (Extraction.johnsonThreshold μ R) W :=
       Sound.mem_candidates hq le_rfl
     have hd := Extraction.PruneProofs.candidates_subset_decodeStacks hμ hR W hv
     simp only [Set.mem_ofPred_eq] at hd
-    exact ⟨q, ⟨hd, hv⟩, rfl⟩
+    exact ⟨q, ⟨hd, le_card_listedAgreement hq⟩, rfl⟩
 
 theorem admissible_bounds {μ R : ℕ} (h : Whir.Admissible μ R) : (16 ≤ μ ∧ μ ≤ 30) ∧ 1 ≤ R ∧ R ≤ 4 :=
   ⟨⟨h.1, h.2.1⟩, h.2.2.1, h.2.2.2⟩
@@ -118,7 +149,7 @@ theorem commitDoomB_iff (prog : LeanIsaProgram) (input : PublicInput) {s : Sizes
     simp only [firstCands, hW] at hq'
     exact (mem_candList_thrOf hw W q).1 hq'
 
-/-- **`StackShape`, decided** on well-shaped words, at an admissible shape. -/
+/-- **`StackShape`, decided** on partly shaped words, at an admissible shape. -/
 theorem stackShapeB_iff {μ R : ℕ} (hw : Whir.Admissible μ R) {h : List Ev} (hs : ShapedHist h) :
     stackShapeB μ R h = true ↔ StackShape μ R h := by
   obtain ⟨level, rest, hc⟩ := Sound.exists_ladder hw
@@ -136,7 +167,7 @@ theorem stackShapeB_iff {μ R : ℕ} (hw : Whir.Admissible μ R) {h : List Ev} (
       exact ⟨h1, h2⟩
   · simp
 
-/-- **`CommitPost`, decided** on well-shaped words, at sizes `s` with an admissible stack. -/
+/-- **`CommitPost`, decided** on partly shaped words, at sizes `s` with an admissible stack. -/
 theorem commitPostB_iff (prog : LeanIsaProgram) (input : PublicInput) {s : Sizes} {ρ : ℕ}
     (hw : Whir.Admissible (verifierLayout prog s).stackLog ρ) {h : List Ev} (hs : ShapedHist h) :
     commitPostB prog input (verifierLayout prog s, ρ) h = true ↔
@@ -146,7 +177,7 @@ theorem commitPostB_iff (prog : LeanIsaProgram) (input : PublicInput) {s : Sizes
 
 /-! ## The stack's root -/
 
-/-- **The stack's root, decided**, from well-shaped histories. -/
+/-- **The stack's root, decided**, from partly shaped histories. -/
 theorem decides_commitSpec (prog : LeanIsaProgram) (input : PublicInput) {s : Sizes} {ρ : ℕ}
     (hw : Whir.Admissible (verifierLayout prog s).stackLog ρ) {εmax T : ENNReal} (hT : T ≤ εmax)
     {Dom : List Ev → Prop} (hD : ∀ h₀, Dom h₀ → ShapedHist h₀) :

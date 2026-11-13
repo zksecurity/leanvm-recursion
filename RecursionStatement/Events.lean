@@ -25,25 +25,29 @@ below takes the hash's answers `hash : Bytes → Option Digest` and the permutat
 The run the events read is the verifier's run with the hash answering only what the list
 explains (`listedTable`): the listed inputs and the verifier's own IV input (`ivInput`), which the
 verifier hashes before it reads the proof. Its extracted history (`listedHistory`, leanVM's
-`extractedHistory`) holds the words the listed inputs commit to and the challenges the
-permutation produced; leanVM's doom certificate `leanVmCert` reads it.
+`extractedHistory`) holds the words the listed inputs commit to, a column no listed opening reaches
+left empty (unlisted), and the challenges the permutation produced; leanVM's doom certificate
+`leanVmCert` reads it, its candidates agreeing with the words on listed columns.
 
 * `Unlisted`: the run accepts under the full answers but not under the listed ones, so it hashes
   an input outside the list: an accepted opening climbs through an unlisted input.
 * `Collision`: two distinct listed inputs (the IV input among them) have one digest.
-* `IncompleteEscape`: on an accepted run, a group of challenges leaves doom at a boundary one of
-  whose committed words the list leaves incomplete (`Complete`: every position of the word is read by an opening
-  that climbs through listed inputs).
-* `CompleteEscape`: on an accepted run, a group of challenges leaves doom at a boundary whose
-  committed words are complete.
+* `IncompleteEscape`: on an accepted run, a group of challenges that opens columns
+  (`OpensColumns`) leaves doom at a boundary one of whose committed words the list leaves
+  incomplete (`Complete`: every position of the word is read by an opening that climbs through
+  listed inputs).
+* `CompleteEscape`: on an accepted run, any other group of challenges leaves doom: one that opens
+  no column, or one over committed words that are complete.
 
-A word under a root is complete exactly when the list holds its whole tree; without a collision
-it is then the word the root commits to, whatever else the list holds. A word with an unlisted
-column is not fixed by its root: the list can be chosen after the challenges, and so can every
-doom predicate that reads the word. An honest prover that lists only the columns it opens makes
-such a doom predicate hold before its query group and fail after it. So only complete words
-enter `CompleteEscape`, the event a correlation-intractability assumption can bound, and an
-escape over an incomplete word is the awareness event `IncompleteEscape`.
+Doom reads a committed word only on its listed columns, and listing fewer columns only removes
+candidates. Without a collision a listed column's leaf is the one the root fixes, so the candidates
+of any listing are among those of the fullest listing the root allows, and a group without openings
+leaves doom only at challenges that are bad for one of these: a set the root fixes before the
+challenges are computed, whatever the list. A group that opens columns is different: an honest
+prover that lists only the columns it opens is doomed before its query positions and not after
+them, with nothing wrong with the hash. So an escape at a column query over an incomplete word is
+the awareness event `IncompleteEscape`, and every other escape is `CompleteEscape`, the event a
+correlation-intractability assumption can bound.
 -/
 
 namespace Recursion
@@ -174,17 +178,24 @@ one digest. -/
 def Collision (hash : Bytes → Option Digest) (L : List Bytes) : Prop :=
   ∃ x ∈ ivInput prog :: L, ∃ y ∈ ivInput prog :: L, x ≠ y ∧ ∃ d, hash x = some d ∧ hash y = some d
 
-/-- **An escape over an incomplete word**: the run accepts, and a group of the listed history leaves doom at a
-boundary one of whose committed words the list leaves incomplete. -/
+/-- **The group from `h` to `h_e` opens columns**: an opening lies between the two. -/
+def OpensColumns (h h_e : List Ev) : Prop := ∃ rows, Ev.query rows ∈ h_e.drop h.length
+
+/-- **An escape at a column query over an incomplete word**: the run accepts, and a group of the
+listed history that opens columns leaves doom at a boundary one of whose committed words the list
+leaves incomplete. -/
 def IncompleteEscape (hash : Bytes → Option Digest) (perm : KeccakState → Option KeccakState)
     (L : List Bytes) (π : Proof) : Prop :=
-  Accepted prog input hash perm π ∧ ∃ h h_e, LeavesDoom prog input hash perm L π h h_e ∧ ¬ CompleteAt prog input hash perm L π h
+  Accepted prog input hash perm π ∧ ∃ h h_e, LeavesDoom prog input hash perm L π h h_e ∧
+    OpensColumns h h_e ∧ ¬ CompleteAt prog input hash perm L π h
 
-/-- **An escape over complete words**: the run accepts, and a group of the listed history, its challenges the ones
-the permutation produced, leaves doom at a boundary whose committed words are complete. -/
+/-- **Any other escape**: the run accepts, and a group of the listed history, its challenges the
+ones the permutation produced, leaves doom at a boundary, opening no column or over committed words
+that are complete. -/
 def CompleteEscape (hash : Bytes → Option Digest) (perm : KeccakState → Option KeccakState)
     (L : List Bytes) (π : Proof) : Prop :=
-  Accepted prog input hash perm π ∧ ∃ h h_e, LeavesDoom prog input hash perm L π h h_e ∧ CompleteAt prog input hash perm L π h
+  Accepted prog input hash perm π ∧ ∃ h h_e, LeavesDoom prog input hash perm L π h h_e ∧
+    (OpensColumns h h_e → CompleteAt prog input hash perm L π h)
 
 end
 end Recursion

@@ -149,9 +149,10 @@ theorem singleProofCore (prog : LeanIsaProgram) (input : PublicInput) (π : Proo
     exact hext ⟨t, by rwa [listedAnswers_listedTable] at ht, hvalid⟩
   obtain ⟨h₀, hp, hb, hD⟩ := doomed_of_not_extracted prog input hv hne
   obtain ⟨h, h_e, -, hpe, hbh, hg, hDh, hDe⟩ := escape_of_doomedRun _ hinj hv hp hb hD
-  by_cases hc : CompleteAt prog input keccakAnswers keccakPermAnswers L π h
+  by_cases hc : OpensColumns h h_e → CompleteAt prog input keccakAnswers keccakPermAnswers L π h
   · exact Or.inr (Or.inr (Or.inr ⟨hfull, h, h_e, ⟨hpe, hbh, hg, hDh, hDe⟩, hc⟩))
-  · exact Or.inr (Or.inr (Or.inl ⟨hfull, h, h_e, ⟨hpe, hbh, hg, hDh, hDe⟩, hc⟩))
+  · rw [Classical.not_imp] at hc
+    exact Or.inr (Or.inr (Or.inl ⟨hfull, h, h_e, ⟨hpe, hbh, hg, hDh, hDe⟩, hc⟩))
 
 end
 end Recursion

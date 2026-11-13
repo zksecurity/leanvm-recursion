@@ -15,8 +15,8 @@ public import LeanVM.Protocol.Extraction.Defs
 # The stack's root
 
 * `candList μ R W`: the candidates of the committed word `W` at the Johnson threshold, the list
-  decoder's stacks (`decodeStacks`) whose encoding agrees with `W` on enough columns. At the
-  deployed shapes they are exactly `Candidates μ R (thrOf μ R) W`.
+  decoder's stacks (`decodeStacks`) whose encoding agrees with `W` on enough listed columns
+  (`listedAgreement`). At the deployed shapes they are exactly `Candidates μ R (thrOf μ R) W`.
 * `sizesOf layout`: the sizes the verifier's layout was built from, the memory's log-size and the
   row counts its push blocks carry (`verifierLayout_injective`).
 * `commitDoomB`, `stackShapeB`, `commitPostB`: `CommitDoom`, `StackShape` and `CommitPost`,
@@ -32,11 +32,15 @@ open LeanVM.Protocol.EndToEnd.Sound
 
 @[expose] public section
 
+/-- The listed columns at which the word `W` agrees with the encoding of `q` on every lane. -/
+def listedAgreement {μ : ℕ} (R : ℕ) (W : Word) (q : Vector K (2 ^ μ)) : Finset ℕ :=
+  (Extraction.agreement R W q).filter fun v ↦ (W v).length = 2 ^ laneBits
+
 /-- **The candidates of a committed word**, computed: the decoded stacks agreeing with `W` on at
-least the Johnson threshold of columns. -/
+least the Johnson threshold of listed columns. -/
 def candList (μ R : ℕ) (W : Word) : List (Column μ) :=
   ((Extraction.decodeStacks μ R W).filter fun q ↦
-    decide (Extraction.johnsonThreshold μ R ≤ (Extraction.agreement R W q).card)).map fun q ↦ ⟨q⟩
+    decide (Extraction.johnsonThreshold μ R ≤ (listedAgreement R W q).card)).map fun q ↦ ⟨q⟩
 
 /-- The row count an opcode table's push blocks carry. -/
 def rowsOf (layout : Verifier.Layout) (t : Fin 6) : ℕ :=
@@ -63,7 +67,7 @@ def commitDoomB (prog : LeanIsaProgram) (input : PublicInput) (a : Verifier.Layo
       (firstCands prog s a.2 h).all fun q ↦ !decide (M3Holds (leanIsaInstance prog s) input q)
   | none => false
 
-/-- **`StackShape`, computed** on well-shaped words: one commitment, of level 0's shape. -/
+/-- **`StackShape`, computed** on partly shaped words: one commitment, of level 0's shape. -/
 def stackShapeB (μ R : ℕ) (h : List Ev) : Bool :=
   match commits h with
   | [(ht, w, _)] => decide (ht = μ - laneBits + R) && decide (w = 2 ^ laneBits)

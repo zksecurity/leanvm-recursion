@@ -33,7 +33,7 @@ open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
 variable (prog : LeanIsaProgram) (input : PublicInput)
 
 /-- `dK s ρ` decides the Keccak reduction, ring switching and the opening (`keccakPart`) after
-any claims, from well-shaped histories, at admissible sizes. -/
+any claims, from partly shaped histories, at admissible sizes. -/
 def KeccakDecides (dK : Sizes → ℕ → List Verifier.ColumnClaim → List Ev → List Ev → Bool) : Prop :=
   ∀ (s : Sizes) (ρ : ℕ) (hw : Whir.Admissible (verifierLayout prog s).stackLog ρ)
     (hlb : LayoutBounds (verifierLayout prog s)) (cl : List Verifier.ColumnClaim)
@@ -58,7 +58,7 @@ theorem onePoint113_of_retDom {Dom : List Ev → Prop} {layout : Verifier.Layout
   obtain ⟨_, l, _, _, ha, _⟩ := hd
   exact retOK_busTable_point layout l cl ha
 
-/-- **`restSpec`, decided**, from well-shaped histories. -/
+/-- **`restSpec`, decided**, from partly shaped histories. -/
 theorem decides_restSpec {s : Sizes} {ρ : ℕ} {Dom : List Ev → Prop}
     (hD : ∀ h, Dom h → ShapedHist h) (hw : Whir.Admissible (verifierLayout prog s).stackLog ρ)
     (hlb : LayoutBounds (verifierLayout prog s))
@@ -80,7 +80,7 @@ theorem decides_restSpec {s : Sizes} {ρ : ℕ} {Dom : List Ev → Prop}
   exact decides_exPrePub (fun _ hd' ↦ RetDom.shapedHist hD hd') input hw hlb cl hcl
     (onePoint113_of_retDom hd) (hK s ρ hw hlb) h₀ l hd
 
-/-- **`realSpec`, decided**, from well-shaped histories. -/
+/-- **`realSpec`, decided**, from partly shaped histories. -/
 theorem decides_realSpec {s : Sizes} {ρ : ℕ} {Dom : List Ev → Prop}
     (hD : ∀ h, Dom h → ShapedHist h) (hw : Whir.Admissible (verifierLayout prog s).stackLog ρ)
     (hlb : LayoutBounds (verifierLayout prog s))

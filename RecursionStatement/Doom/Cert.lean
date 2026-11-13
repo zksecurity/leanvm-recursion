@@ -76,7 +76,8 @@ def doomFrom (dK : Sizes → ℕ → List Verifier.ColumnClaim → List Ev → L
   leanVmB prog input dK [] h
 
 /-- **The escape game** at the doom `doomFrom dK`: no collision among the listed inputs, the run
-accepts, and a group of the listed history leaves the doom from a boundary over complete words. -/
+accepts, and a group of the listed history leaves the doom from a boundary, opening no column or
+over complete words. -/
 def escapeGameWith (dK : Sizes → ℕ → List Verifier.ColumnClaim → List Ev → List Ev → Bool)
     (hash : Bytes → Option Digest) (perm : KeccakState → Option KeccakState) (L : List Bytes)
     (π : Proof) : Bool :=

@@ -1,7 +1,7 @@
 /-
   Recursion.Doom.Game
 
-  The escape game at an executable doom decides the escape over complete words.
+  The escape game at an executable doom decides `CompleteEscape`.
 -/
 
 module
@@ -17,7 +17,7 @@ With no collision among the listed inputs the listed answers are injective, so t
 is a run of the verifier (`reachable_extractedHistory_any`: the extracted history of any run, the
 empty history where the run stops), and so are its prefixes, on which `doomFrom dK` is leanVM's
 doom (`doomFrom_iff`). **`escapeGameWith_iff`**: the escape game at `doomFrom dK` is `true`
-exactly when there is no listed collision and a group leaves doom over complete words.
+exactly when there is no listed collision and `CompleteEscape` holds.
 -/
 
 namespace Recursion.Doom
@@ -41,7 +41,7 @@ theorem reachable_extractedHistory_any {H : Bytes → Option Digest}
     · exact .nil
   · exact .nil
 
-/-- **The escape game decides the escape over complete words**, for a doom `dK` deciding the
+/-- **The escape game decides `CompleteEscape`**, for a doom `dK` deciding the
 Keccak reduction and what follows it. -/
 theorem escapeGameWith_iff {dK : Sizes → ℕ → List ColumnClaim → List Ev → List Ev → Bool}
     (prog : LeanIsaProgram) (input : PublicInput) (hK : KeccakDecides prog dK)

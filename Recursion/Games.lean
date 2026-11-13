@@ -12,7 +12,7 @@ public import Recursion.Doom
 /-!
 # The referee of the witness-CI game
 
-At every node the escape game decides the escape over complete words with no collision among the
+At every node the escape game decides `CompleteEscape` with no collision among the
 listed inputs (`escapeGameDecides`); the collision is the same at every node, so the referee, which
 asks it at every node of the computed tree, decides the game on a list without a collision.
 -/

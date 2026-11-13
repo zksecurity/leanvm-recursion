@@ -64,7 +64,7 @@ theorem decides_ring (hw : Whir.Admissible (verifierLayout prog s).stackLog ρ)
 
 variable (prog s ρ) in
 /-- `dS s ρ` decides the stacked opening (`stackedPart`) after the claims `cl` and ring
-switching's value `y`, from well-shaped histories, when the ring claim is multilinear. -/
+switching's value `y`, from partly shaped histories, when the ring claim is multilinear. -/
 def StackedDecides
     (dS : Sizes → ℕ → List ColumnClaim → E × (List E → E) → List Ev → List Ev → Bool) : Prop :=
   ∀ (s : Sizes) (ρ : ℕ) (hw : Whir.Admissible (verifierLayout prog s).stackLog ρ)
@@ -78,7 +78,7 @@ def StackedDecides
           cl.map (·.stackClaim (verifierLayout prog s))))
       (stackedPart (prog := prog) (s := s) (ρ := ρ) hw cl y).D
 
-/-- **`ringPart`, decided**, from well-shaped histories, given a decided stacked opening. -/
+/-- **`ringPart`, decided**, from partly shaped histories, given a decided stacked opening. -/
 theorem decides_ringPart (hD : ∀ h, Dom h → ShapedHist h)
     (hw : Whir.Admissible (verifierLayout prog s).stackLog ρ)
     {dS : Sizes → ℕ → List ColumnClaim → E × (List E → E) → List Ev → List Ev → Bool}
@@ -96,7 +96,7 @@ theorem decides_ringPart (hD : ∀ h, Dom h → ShapedHist h)
   exact hS s ρ hw cl y (fun _ hd' ↦ RetDom.shapedHist hD hd')
     (ringSwitch_ret_multilinear _ pt sv l₀ y ha) h₀ l hd
 
-/-- **`keccakPart`, decided**, from well-shaped histories, given a decided stacked opening. -/
+/-- **`keccakPart`, decided**, from partly shaped histories, given a decided stacked opening. -/
 theorem decides_keccakPart (hD : ∀ h, Dom h → ShapedHist h)
     (hw : Whir.Admissible (verifierLayout prog s).stackLog ρ)
     (hlb : LayoutBounds (verifierLayout prog s))
