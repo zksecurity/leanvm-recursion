@@ -17,10 +17,12 @@ public import LeanVM.Protocol.Extraction.Merkle
 (`escapeCheck d`) computes everything else from the adversary's output: the collision test
 (`collisionB`), the listed history with the computed committed words (`historyC`, the leaves
 leanVM's top-down `descend` reaches in place of the classical choice, `listedWordC`), the
-boundaries and the ends of their groups (`boundaryB`, `groupEndB`), whether a group opens columns
-(`opensB`), and the completeness of the committed words (`completeB`, `descend` at every
-position). The doom predicate is a parameter
-`d : List Ev → Bool`.
+boundaries and the ends of their groups (`boundaryB`, `groupEndB`, `groupEndAt`), whether a group
+opens columns (`opensB`), and the completeness of the committed words (`completeB`, `descend` at
+every position). The doom predicate is a parameter `d : List Ev → Bool`. A group is read from each
+boundary of the listed history to its end, the first prefix past it at which the verifier waits
+for a prover move, which is the only one (`Recursion.groupEndB_unique`): the doom is read twice
+per boundary.
 
 If `d` agrees with leanVM's doom `(leanVmCert prog input).D` on the prefixes of the listed history,
 then `escapeCheck d` is `true` exactly when there is no collision among the listed inputs and
@@ -154,17 +156,28 @@ def collisionB (hash : Bytes → Option Digest) (L : List Bytes) : Bool :=
   (ivInput prog :: L).any fun x ↦ (ivInput prog :: L).any fun y ↦
     decide (x ≠ y) && sameDigestB hash x y
 
+/-- **The end of the group from the boundary at `n`** in the history `hist`: the first `e ≥ n`,
+`e ≤ |hist|`, at which `hist.take e` ends the group from `hist.take n`. -/
+def groupEndAt (P : VerifierProgram Bool) (hist : List Ev) (n : ℕ) : Option ℕ :=
+  ((List.range (hist.length + 1)).filter fun e ↦ decide (n ≤ e)).find? fun e ↦
+    groupEndB P (hist.take n) (hist.take e)
+
 /-- **The escape checker**, for the doom predicate `d`: no collision among the listed inputs, the
-run accepts, and some group of the computed listed history leaves `d` from a boundary, opening no
-column or over committed words that are complete. -/
+run accepts, and from some boundary of the computed listed history the group to its end leaves
+`d`, opening no column or over committed words that are complete. -/
 def escapeCheck (d : List Ev → Bool) (hash : Bytes → Option Digest)
     (perm : KeccakState → Option KeccakState) (L : List Bytes) (π : Proof) : Bool :=
+  let hist := historyC prog input hash perm L π
   !collisionB prog hash L &&
     decide (Rom.verify hash perm (seedOf prog input) (programOf prog input) π = some true) &&
-    (historyC prog input hash perm L π).inits.any fun h_e ↦ h_e.inits.any fun h ↦
-      boundaryB h && groupEndB (programOf prog input) h h_e && d h && !d h_e &&
-        (!opensB h h_e || ((listedRoots prog input hash perm L π).take (commits h).length).all
-          (completeB (Extraction.answerPairs (listedTable prog hash L) (ivInput prog :: L))))
+    (List.range (hist.length + 1)).any fun n ↦
+      boundaryB (hist.take n) && d (hist.take n) &&
+        match groupEndAt (programOf prog input) hist n with
+        | some e => !d (hist.take e) &&
+            (!opensB (hist.take n) (hist.take e) ||
+              ((listedRoots prog input hash perm L π).take (commits (hist.take n)).length).all
+                (completeB (Extraction.answerPairs (listedTable prog hash L) (ivInput prog :: L))))
+        | none => false
 
 end
 end Recursion
