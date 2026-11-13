@@ -17,9 +17,12 @@ public import LeanVM.Protocol.Whir.Sound.LevelMidSpec
 A level's code is read off its certificate `c` (`Whir.Params.Cert`): `c.κ` message variables,
 rate `2^-c.R`, and the agreement threshold `certThr c` (the ceiling of the Johnson agreement at the
 certificate's slack, in integers). Each definition computes the WHIR invariant of the same name
-with `B` (`FoldInv`, `FoldMid`, `AfterFold`, `MidC`, `OodC`, `GlueC`, `GlueFinC`, `TailInv`,
-`TailMid`, `WhirPre`), the lists through the enumeration (`violC`, `oodSepC`), and the
-multiaffinity of the running weights by exhausting the points (`isMultiaffineB`).
+with `B` (`FoldInv`, `FoldMid`, `AfterFold`, `MidC`, `OodC`, `GlueC`, `GlueFinC`, `TailMid`,
+`WhirPre`), the lists through the list decoder (`violC`, `oodSepC`). The multiaffinity of the
+running weights that `FoldInv`, `FoldMid` and `TailMid` ask (`GluedOK`, `IsMultiaffine`) is not
+computed: it holds at every state the verifier builds, the weights being leanVM's multiaffine
+ones (`Recursion.Doom.decides_levels`, through `gluedOK_foldRoundsT`, `gluedOK_glueMid` and
+`gluedOK_glueFin`).
 -/
 
 namespace Recursion.Doom
@@ -32,20 +35,6 @@ open LeanVM.Protocol.Whir LeanVM.Protocol.Verifier
 /-- A level's agreement threshold from its certificate. -/
 def certThr (c : Params.Cert) : ℕ :=
   (Extraction.ceilSqrt (2 ^ 44 * c.D * c.n) + c.e * c.n + 2 ^ 22 - 1) / 2 ^ 22
-
-/-- Every list of `n` elements of `E`. -/
-def allLists : ℕ → List (List E)
-  | 0 => [[]]
-  | n + 1 => (allLists n).flatMap fun l ↦ allE.map fun x ↦ x :: l
-
-/-- `IsMultiaffine`, computed over every point. -/
-def isMultiaffineB (n : ℕ) (Φ : List E → E) : Bool :=
-  (allLists n).all fun l ↦ (List.range n).all fun k ↦ allE.all fun X ↦
-    decide (Φ (l.set k X) = (1 - X) * Φ (l.set k 0) + X * Φ (l.set k 1))
-
-/-- `GluedOK`, computed. -/
-def gluedOKB (μ : ℕ) (s : WhirStateT) : Bool :=
-  s.glued.all fun c ↦ decide (c.foldStart ≤ s.folds.length) && isMultiaffineB (μ - c.foldStart) c.weightAt
 
 /-- `QuadOK`, computed. -/
 def quadOKB (quad : List E) (σ : E) : Bool :=
@@ -68,7 +57,8 @@ def violC (c : Params.Cert) (Λ : Finset (Fin (2 ^ (c.κ + c.R)))) {m : ℕ}
 def oodSepC (c : Params.Cert) (Λ : Finset (Fin (2 ^ (c.κ + c.R)))) {m : ℕ}
     (Q : (Fin m → Bool) → ℕ → E) (z : List E) : Bool :=
   let Q' := fun u (x : Fin (2 ^ (c.κ + c.R))) ↦ Q u x
-  (allMsgs m c.κ).all fun g ↦ (allMsgs m c.κ).all fun g' ↦
+  let L := decodeMsgs c.κ c.R (certThr c) m (natOracle Q')
+  L.all fun g ↦ L.all fun g' ↦
     !closeB (certThr c) Λ Q' (fun u ↦ enc c.κ c.R (g u)) ||
       !closeB (certThr c) Λ Q' (fun u ↦ enc c.κ c.R (g' u)) || decide (g = g') ||
       decide (oodVal z g ≠ oodVal z g')
@@ -85,14 +75,14 @@ variable (μ ℓ₀ : ℕ) (w : List E → E) (i : ℕ) (c c' : Params.Cert) (�
 /-- `FoldInv`, computed. -/
 def foldInvB (s : WhirStateT) (lf : List E) (cs : List (ℕ × ℕ × Word)) : Bool :=
   decide (s.folds.length = pre + lf.length) && decide (lf.length ≤ ℓ) &&
-    decide (c.κ + pre + ℓ = μ) && gluedOKB μ s && quadOKB s.quad s.target &&
+    decide (c.κ + pre + ℓ = μ) && quadOKB s.quad s.target &&
     violC c (listedO i cs _) (Whir.Sound.rowsOf (ℓ - lf.length) (foldsN lf (laneOI i cs)))
       (runW w ℓ₀ s) s.target
 
 /-- `FoldMid`, computed. -/
 def foldMidB (s : WhirStateT) (lf : List E) (ch : E) (cs : List (ℕ × ℕ × Word)) : Bool :=
   decide (s.folds.length = pre + lf.length) && decide (lf.length < ℓ) &&
-    decide (c.κ + pre + ℓ = μ) && gluedOKB μ s &&
+    decide (c.κ + pre + ℓ = μ) &&
     violC c (listedO i cs _) (Whir.Sound.rowsOf (ℓ - (lf.length + 1)) (foldsN (lf ++ [ch]) (laneOI i cs)))
       (fun r ↦ runW w ℓ₀ s (ch :: r)) (polyEval s.quad ch)
 
@@ -130,16 +120,9 @@ def glueFinCB (r : WhirStateT × List E) (res : List E) (g : List ℕ × E × Li
 
 variable (s : WhirStateT) (res : List E)
 
-/-- `TailInv`, computed. -/
-def tailInvB (τ : List E) (n : ℕ) (target : E) (quad : List E) : Bool :=
-  decide (res.length = 2 ^ (τ.length + n)) && isMultiaffineB (τ.length + n) (runW w ℓ₀ s) &&
-    quadOKB quad target &&
-    decide (claimSum (fun r ↦ runW w ℓ₀ s (τ ++ r)) (tailMsg τ res n) ≠ target)
-
 /-- `TailMid`, computed. -/
 def tailMidB (τ : List E) (n : ℕ) (ch : E) (quad : List E) : Bool :=
   decide (res.length = 2 ^ (τ.length + 1 + n)) &&
-    isMultiaffineB (τ.length + 1 + n) (runW w ℓ₀ s) &&
     decide (claimSum (fun r ↦ runW w ℓ₀ s ((τ ++ [ch]) ++ r)) (tailMsg (τ ++ [ch]) res n) ≠
       polyEval quad ch)
 

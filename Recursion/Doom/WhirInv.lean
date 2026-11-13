@@ -17,8 +17,10 @@ public import LeanVM.Protocol.Extraction.Params
 `certThr_eq`: a certified code's threshold is `certThr`. For a level code `P` with the
 certificate's variables, rate and threshold (`CertOf P c`), each computed invariant is leanVM's:
 `violC_iff`, `oodSepC_iff`, `foldInvB_iff`, `foldMidB_iff`, `afterFoldB_iff`, `midCB_iff`,
-`oodCB_iff`, `glueCB_iff`, `glueFinCB_iff`, and `tailInvB_iff`, `tailMidB_iff`, `whirPreB_iff`;
-the shapes on partly shaped words.
+`oodCB_iff`, `glueCB_iff`, `glueFinCB_iff`, and `tailMidB_iff`, `whirPreB_iff`; the shapes on
+partly shaped words. The invariants that read the state's weights hold given that the weights are
+multiaffine (`GluedOK` for the glued claims, `IsMultiaffine` for the running weight in the tail),
+which `Recursion.Doom.Whir` establishes for every state the verifier builds.
 -/
 
 namespace Recursion.Doom
@@ -41,29 +43,6 @@ structure CertOf (P : LevelCode) (c : Params.Cert) : Prop where
   κ : P.κ = c.κ
   R : P.R = c.R
   thr : P.thr = certThr c
-
-theorem mem_allLists : ∀ (n : ℕ) (l : List E), l.length = n → l ∈ allLists n
-  | 0, [], _ => List.mem_singleton_self _
-  | n + 1, x :: l, h => by
-    simp only [allLists, List.mem_flatMap, List.mem_map]
-    exact ⟨l, mem_allLists n l (by simpa using h), x, mem_allE x, rfl⟩
-
-theorem length_of_mem_allLists : ∀ (n : ℕ) (l : List E), l ∈ allLists n → l.length = n
-  | 0, l, h => by simpa [allLists] using h
-  | n + 1, l, h => by
-    simp only [allLists, List.mem_flatMap, List.mem_map] at h
-    obtain ⟨l', hl', x, -, rfl⟩ := h
-    simp [length_of_mem_allLists n l' hl']
-
-theorem isMultiaffineB_iff (n : ℕ) (Φ : List E → E) :
-    isMultiaffineB n Φ = true ↔ IsMultiaffine n Φ := by
-  simp only [isMultiaffineB, List.all_eq_true, List.mem_range, decide_eq_true_eq, IsMultiaffine]
-  exact ⟨fun H l hl k hk X ↦ H l (mem_allLists n l hl) k hk X (mem_allE X),
-    fun H l hl k hk X _ ↦ H l (length_of_mem_allLists n l hl) k hk X⟩
-
-theorem gluedOKB_iff (μ : ℕ) (s : WhirStateT) : gluedOKB μ s = true ↔ GluedOK μ s := by
-  simp only [gluedOKB, List.all_eq_true, Bool.and_eq_true, decide_eq_true_eq, isMultiaffineB_iff,
-    GluedOK]
 
 theorem quadOKB_iff (quad : List E) (σ : E) : quadOKB quad σ = true ↔ QuadOK quad σ := by
   unfold quadOKB QuadOK
@@ -110,6 +89,7 @@ theorem oodSepC_iff {P : LevelCode} {c : Params.Cert} (hP : CertOf P c)
   set P : LevelCode := ⟨c.κ, c.R, η, h64, hκ1, hR1, hη, hagr⟩
   unfold oodSepC
   rw [← ht]
+  dsimp only
   simp only [List.all_eq_true, Bool.or_eq_true, Bool.not_eq_true', closeB, decide_eq_false_iff_not,
     decide_eq_true_eq, OodSep]
   constructor
@@ -117,7 +97,8 @@ theorem oodSepC_iff {P : LevelCode} {c : Params.Cert} (hP : CertOf P c)
     obtain ⟨g, rfl, hcl⟩ := (mem_iListOn_iff P _ _ V).1 hV
     obtain ⟨g', rfl, hcl'⟩ := (mem_iListOn_iff P _ _ V').1 hV'
     rw [decode_enc, decode_enc]
-    rcases H g (mem_allMsgs g) g' (mem_allMsgs g') with ((h | h) | h) | h
+    rcases H g (mem_decodeMsgs_level P _ _ g hcl) g' (mem_decodeMsgs_level P _ _ g' hcl') with
+      ((h | h) | h) | h
     · exact absurd hcl h
     · exact absurd hcl' h
     · exact absurd (by rw [h]) hne
@@ -159,25 +140,26 @@ variable {μ ℓ₀ : ℕ} {w : List E → E} {i : ℕ} {P P' : LevelCode} {c c'
 
 include hP
 
-theorem foldInvB_iff (s : WhirStateT) (lf : List E) (cs : List (ℕ × ℕ × Word)) :
+theorem foldInvB_iff {s : WhirStateT} (hg : GluedOK μ s) (lf : List E) (cs : List (ℕ × ℕ × Word)) :
     foldInvB μ ℓ₀ w i c ℓ pre s lf cs = true ↔ FoldInv μ ℓ₀ w i P ℓ pre s lf cs := by
-  simp only [foldInvB, FoldInv, Bool.and_eq_true, decide_eq_true_eq, gluedOKB_iff, quadOKB_iff,
-    hP.κ, rowsOf_laneO, violC_iff hP (listedO i cs), and_assoc]
+  simp only [foldInvB, FoldInv, Bool.and_eq_true, decide_eq_true_eq, quadOKB_iff,
+    hP.κ, rowsOf_laneO, violC_iff hP (listedO i cs), hg, true_and, and_assoc]
 
-theorem foldMidB_iff (s : WhirStateT) (lf : List E) (ch : E) (cs : List (ℕ × ℕ × Word)) :
+theorem foldMidB_iff {s : WhirStateT} (hg : GluedOK μ s) (lf : List E) (ch : E)
+    (cs : List (ℕ × ℕ × Word)) :
     foldMidB μ ℓ₀ w i c ℓ pre s lf ch cs = true ↔ FoldMid μ ℓ₀ w i P ℓ pre s lf ch cs := by
-  simp only [foldMidB, FoldMid, Bool.and_eq_true, decide_eq_true_eq, gluedOKB_iff, hP.κ,
-    rowsOf_laneO, violC_iff hP (listedO i cs), and_assoc]
+  simp only [foldMidB, FoldMid, Bool.and_eq_true, decide_eq_true_eq, hP.κ,
+    rowsOf_laneO, violC_iff hP (listedO i cs), hg, true_and, and_assoc]
 
-theorem afterFoldB_iff (r : WhirStateT × List E) {cs : List (ℕ × ℕ × Word)}
+theorem afterFoldB_iff {r : WhirStateT × List E} (hg : GluedOK μ r.1) {cs : List (ℕ × ℕ × Word)}
     (hs : ∀ x ∈ cs, PartShaped x.2.1 x.2.2) :
     afterFoldB μ ℓ₀ w i c ℓ pre r cs = true ↔ AfterFold μ ℓ₀ w i P ℓ pre r cs := by
-  simp only [afterFoldB, AfterFold, Bool.and_eq_true, decide_eq_true_eq, foldInvB_iff hP,
+  simp only [afterFoldB, AfterFold, Bool.and_eq_true, decide_eq_true_eq, foldInvB_iff hP hg,
     ← hP.κ, ← hP.R, shapeOKB_iff hs]
 
 include hP'
 
-theorem midCB_iff (r : WhirStateT × List E) {cs : List (ℕ × ℕ × Word)}
+theorem midCB_iff {r : WhirStateT × List E} (hg : GluedOK μ r.1) {cs : List (ℕ × ℕ × Word)}
     (hs : ∀ x ∈ cs, PartShaped x.2.1 x.2.2) :
     midCB μ ℓ₀ w i c c' ℓ ℓ' pre r cs = true ↔ MidC μ ℓ₀ w i P P' ℓ ℓ' pre r cs := by
   unfold midCB MidC
@@ -190,7 +172,7 @@ theorem midCB_iff (r : WhirStateT × List E) {cs : List (ℕ × ℕ × Word)}
       ⟨cs.dropLast, (List.dropLast_append_getLast? _ hl).symm⟩
     subst hcs
     have hs₀ : ∀ x ∈ cs₀, PartShaped x.2.1 x.2.2 := fun x hx ↦ hs x (List.mem_append_left _ hx)
-    simp only [List.dropLast_concat, Bool.and_eq_true, decide_eq_true_eq, afterFoldB_iff hP r hs₀,
+    simp only [List.dropLast_concat, Bool.and_eq_true, decide_eq_true_eq, afterFoldB_iff hP hg hs₀,
       ← hP'.κ, ← hP'.R]
     constructor
     · rintro ⟨⟨rfl, rfl⟩, haf⟩
@@ -202,25 +184,26 @@ theorem midCB_iff (r : WhirStateT × List E) {cs : List (ℕ × ℕ × Word)}
       obtain ⟨h1, h2⟩ := Prod.mk.inj hh
       exact ⟨⟨h1, (Prod.mk.inj h2).1⟩, haf⟩
 
-theorem oodCB_iff (r : WhirStateT × List E) (z : List E) {cs : List (ℕ × ℕ × Word)}
-    (hs : ∀ x ∈ cs, PartShaped x.2.1 x.2.2) :
+theorem oodCB_iff {r : WhirStateT × List E} (hg : GluedOK μ r.1) (z : List E)
+    {cs : List (ℕ × ℕ × Word)} (hs : ∀ x ∈ cs, PartShaped x.2.1 x.2.2) :
     oodCB μ ℓ₀ w i c c' ℓ ℓ' pre r z cs = true ↔ OodC μ ℓ₀ w i P P' ℓ ℓ' pre r z cs := by
-  simp only [oodCB, OodC, Bool.and_eq_true, decide_eq_true_eq, midCB_iff hP hP' r hs, ← hP.κ,
+  simp only [oodCB, OodC, Bool.and_eq_true, decide_eq_true_eq, midCB_iff hP hP' hg hs, ← hP.κ,
     rowsOf_laneO0, oodSepC_iff hP' (listedO (i + 1) cs), and_assoc]
 
-theorem glueCB_iff (r : WhirStateT × List E) (z : List E) (y : E) (hy : List E)
-    (g : List ℕ × E × List (List K)) {cs : List (ℕ × ℕ × Word)}
+theorem glueCB_iff {r : WhirStateT × List E} (hg : GluedOK μ r.1) (z : List E) (y : E)
+    (hy : List E) (g : List ℕ × E × List (List K)) {cs : List (ℕ × ℕ × Word)}
     (hs : ∀ x ∈ cs, PartShaped x.2.1 x.2.2) :
     glueCB μ ℓ₀ w i c c' ℓ ℓ' pre r z y hy g cs = true ↔
       GlueC μ ℓ₀ w i P P' ℓ ℓ' pre r z y hy g cs := by
-  simp only [glueCB, GlueC, Bool.and_eq_true, quadOKB_iff, oodCB_iff hP hP' r z hs, rowsOf_laneO0,
+  simp only [glueCB, GlueC, Bool.and_eq_true, quadOKB_iff, oodCB_iff hP hP' hg z hs, rowsOf_laneO0,
     violC_iff hP' (listedO (i + 1) cs)]
 
 omit hP' in
-theorem glueFinCB_iff (r : WhirStateT × List E) (res : List E) (g : List ℕ × E × List (List K))
-    {cs : List (ℕ × ℕ × Word)} (hs : ∀ x ∈ cs, PartShaped x.2.1 x.2.2) :
+theorem glueFinCB_iff {r : WhirStateT × List E} (hg : GluedOK μ r.1) (res : List E)
+    (g : List ℕ × E × List (List K)) {cs : List (ℕ × ℕ × Word)}
+    (hs : ∀ x ∈ cs, PartShaped x.2.1 x.2.2) :
     glueFinCB μ ℓ₀ w i c ℓ pre r res g cs = true ↔ GlueFinC μ ℓ₀ w i P ℓ pre r res g cs := by
-  have haf := afterFoldB_iff (μ := μ) (ℓ₀ := ℓ₀) (w := w) (i := i) (ℓ := ℓ) (pre := pre) hP r hs
+  have haf := afterFoldB_iff (μ := μ) (ℓ₀ := ℓ₀) (w := w) (i := i) (ℓ := ℓ) (pre := pre) hP hg hs
   cases P with
   | mk κ R η h64 hκ1 hR1 hη hagr =>
     have hκ : κ = c.κ := hP.κ
@@ -229,16 +212,10 @@ theorem glueFinCB_iff (r : WhirStateT × List E) (res : List E) (g : List ℕ ×
 
 end Inv
 
-theorem tailInvB_iff (ℓ₀ : ℕ) (w : List E → E) (s : WhirStateT) (res τ : List E) (n : ℕ)
-    (target : E) (quad : List E) :
-    tailInvB ℓ₀ w s res τ n target quad = true ↔ TailInv ℓ₀ w s res τ n target quad := by
-  simp only [tailInvB, TailInv, Bool.and_eq_true, decide_eq_true_eq, isMultiaffineB_iff,
-    quadOKB_iff, and_assoc]
-
 theorem tailMidB_iff (ℓ₀ : ℕ) (w : List E → E) (s : WhirStateT) (res τ : List E) (n : ℕ)
-    (ch : E) (quad : List E) :
+    (ch : E) (quad : List E) (hma : IsMultiaffine (τ.length + 1 + n) (runW w ℓ₀ s)) :
     tailMidB ℓ₀ w s res τ n ch quad = true ↔ TailMid ℓ₀ w s res τ n ch quad := by
-  simp only [tailMidB, TailMid, Bool.and_eq_true, decide_eq_true_eq, isMultiaffineB_iff, and_assoc]
+  simp only [tailMidB, TailMid, Bool.and_eq_true, decide_eq_true_eq, hma, true_and]
 
 /-- **`WhirPre`, decided** on partly shaped words, at the stack's level-0 code. -/
 theorem whirPreB_iff {μ R : ℕ} (hw : Whir.Admissible μ R) {P₀ : LevelCode}
