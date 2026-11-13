@@ -12,29 +12,29 @@ public import LeanVM.Protocol.EndToEnd.Sound.Statements
 public import LeanVM.Protocol.Errors
 
 /-!
-# The events against an ideal permutation
+# The games against an ideal permutation
 
-Knowledge soundness of the recursion (`RecursionKnowledgeSoundness`) charges five advantages at the
-deployed Keccak. Each is bounded
-here in leanVM's random-permutation model (`Rpm.runAdversaryThen`: an adversary with coins
-querying `π` and `π⁻¹`, then a computation with Keccak-256 the sponge over `π` and Keccak-f[1600]
-`π`), for an adversary that outputs a list of records of the event's kind, with one budget over the
-adversary's queries and the experiment's, and no factor in the number of records. The events are
-the tree's definitions at the answers the experiment saw, the list of hash inputs the inputs of the
-Keccak-256 evaluations of the adversary's own transcript (`transcriptInputs`, as leanVM's
-extractor reads it):
+Each game of `RecursionStatement/Games.lean` is bounded here in leanVM's random-permutation model
+(`Rpm.runAdversaryThen`: an adversary with coins querying `π` and `π⁻¹`, then a computation with
+Keccak-256 the sponge over `π` and Keccak-f[1600] `π`), for an adversary that outputs a list of
+records of the game's kind, with one budget over the adversary's queries and the experiment's, and
+no factor in the number of records. The events are the games' components at the answers the
+experiment saw, the list of hash inputs the inputs of the Keccak-256 evaluations of the
+adversary's own transcript (`transcriptInputs`, as leanVM's extractor reads it):
 
-* `CoreEventsRpm`: `Unlisted`, `IncompleteEscape` or `CompleteEscape` at a record, the experiment
-  verifying the first `N` records and recording its answers (`coreCheck`);
-* `ListCollisionRpm`: `Collision` for a program, the experiment hashing its IV input;
-* `DigestCollisionRpm`: `HasCollisionWith` among a pair of seeded statements' candidates, the
-  experiment hashing their inputs (`DigestCollisionAtWith`'s event);
-* `BatchingRpm`: the bounded batching's event (`BoundedBatchFalse`'s), the experiment running the
-  bounded batching program; a node of the tree with fewer than `M` children is such a record at
-  Keccak (`Recursion.boundedBatchFalse_of_node`).
+* `AwarenessWitnessCIRpm`, awareness and witness correlation intractability together, as one bound:
+  `Unlisted`, `IncompleteEscape` or `CompleteEscape` at a record, the experiment verifying the first
+  `N` records and recording its answers (`coreCheck`);
+* `BatchCIRpm`, batching correlation intractability: the bounded batching's event
+  (`BoundedBatchFalse`'s), the experiment running the bounded batching program for fewer than `M`
+  children; a node of the tree with fewer than `M` children and a false child claim is such a record
+  at Keccak (`Recursion.boundedBatchFalse_of_node`);
+* `CollisionRpm`, collision resistance, its two parts: `Collision` for a program, the experiment
+  hashing its IV input (`listed`), and `HasCollisionWith` among a pair of seeded statements'
+  candidates, the experiment hashing their inputs (`statements`).
 
-Hashing an input costs permutation calls by its length; the two collision experiments hash only
-records whose inputs have at most `b` bytes.
+Hashing an input costs permutation calls by its length; the collision experiments hash only records
+whose inputs have at most `b` bytes.
 -/
 
 namespace Recursion
@@ -123,8 +123,8 @@ def shortInputs (b N : ℕ) (rs : List DigestRecord) : List Bytes :=
 
 /-! ## The end statements -/
 
-/-- **Awareness and escape against an ideal permutation.** -/
-def CoreEventsRpm : Prop :=
+/-- **Awareness and witness correlation intractability against an ideal permutation.** -/
+def AwarenessWitnessCIRpm : Prop :=
   ∀ (B : OracleComp (unifSpec + Common.permutationOracleSpec KeccakState)
       (List (Statement × Proof))) (Q : ℕ),
     Common.QueryCostAtMost B Common.permutationCallCost Q → ∀ N : ℕ,
@@ -136,30 +136,8 @@ def CoreEventsRpm : Prop :=
         (N * leanVmQueryBound : ℕ) * (((N * leanVmCost : ℕ) : ℝ≥0∞) / 2 ^ 256) +
         rpmError (Q + N * verifierPermCalls)
 
-/-- **The list's collision against an ideal permutation.** -/
-def ListCollisionRpm : Prop :=
-  ∀ (b : ℕ) (B : OracleComp (unifSpec + Common.permutationOracleSpec KeccakState)
-      (List LeanIsaProgram)) (Q : ℕ),
-    Common.QueryCostAtMost B Common.permutationCallCost Q → ∀ N : ℕ,
-    Pr{let z ← Rpm.runAdversaryThen B (fun ps ↦ hashEach ((shortPrograms b N ps).map ivInput))}[
-      ∃ prog ∈ shortPrograms b N z.1.1,
-        Collision prog (viewAnswers ((shortPrograms b N z.1.1).map ivInput) z.1.2 z.2)
-          (transcriptInputs z.2)] ≤
-      (Q + N : ℕ) * failBound leanVmSeeds (Q + N) + rpmError (Q + N * (b / 136 + 1))
-
-/-- **The statement digest's collision against an ideal permutation.** -/
-def DigestCollisionRpm : Prop :=
-  ∀ (b : ℕ) (B : OracleComp (unifSpec + Common.permutationOracleSpec KeccakState)
-      (List DigestRecord)) (Q : ℕ),
-    Common.QueryCostAtMost B Common.permutationCallCost Q → ∀ N : ℕ,
-    Pr{let z ← Rpm.runAdversaryThen B (fun rs ↦ hashEach (shortInputs b N rs))}[
-      ∃ r ∈ shortRecords b N z.1.1, HasCollisionWith (answersOf (shortInputs b N z.1.1) z.1.2)
-        (collisionCandidates r.1 r.2.1 r.2.2.1 r.2.2.2)] ≤
-      (Q + 6 * N : ℕ) * failBound leanVmSeeds (Q + 6 * N) +
-        rpmError (Q + 6 * N * (b / 136 + 1))
-
-/-- **The batching against an ideal permutation.** -/
-def BatchingRpm : Prop :=
+/-- **Batching correlation intractability against an ideal permutation.** -/
+def BatchCIRpm : Prop :=
   ∀ (M : ℕ) (bytecode : List K), bytecode.length = 2 ^ Nat.log2 bytecode.length →
     M ≤ 2 ^ 64 - 1 →
     ∀ (B : OracleComp (unifSpec + Common.permutationOracleSpec KeccakState) (List (Unit × Proof)))
@@ -170,6 +148,30 @@ def BatchingRpm : Prop :=
       (Q + N * batchingQueryBound bytecode M : ℕ) *
           (batchε M + failBound batchSeeds (Q + N * batchingQueryBound bytecode M)) +
         rpmError (Q + N * (batchingQueryBound bytecode M * 2 ^ 32))
+
+/-- **Collision resistance against an ideal permutation**: for the listed inputs and for the
+statement digests' candidates. -/
+structure CollisionRpm : Prop where
+  /-- A collision among a program's IV input and the listed inputs. -/
+  listed :
+    ∀ (b : ℕ) (B : OracleComp (unifSpec + Common.permutationOracleSpec KeccakState)
+        (List LeanIsaProgram)) (Q : ℕ),
+      Common.QueryCostAtMost B Common.permutationCallCost Q → ∀ N : ℕ,
+      Pr{let z ← Rpm.runAdversaryThen B (fun ps ↦ hashEach ((shortPrograms b N ps).map ivInput))}[
+        ∃ prog ∈ shortPrograms b N z.1.1,
+          Collision prog (viewAnswers ((shortPrograms b N z.1.1).map ivInput) z.1.2 z.2)
+            (transcriptInputs z.2)] ≤
+        (Q + N : ℕ) * failBound leanVmSeeds (Q + N) + rpmError (Q + N * (b / 136 + 1))
+  /-- A collision among a pair of seeded statements' candidates. -/
+  statements :
+    ∀ (b : ℕ) (B : OracleComp (unifSpec + Common.permutationOracleSpec KeccakState)
+        (List DigestRecord)) (Q : ℕ),
+      Common.QueryCostAtMost B Common.permutationCallCost Q → ∀ N : ℕ,
+      Pr{let z ← Rpm.runAdversaryThen B (fun rs ↦ hashEach (shortInputs b N rs))}[
+        ∃ r ∈ shortRecords b N z.1.1, HasCollisionWith (answersOf (shortInputs b N z.1.1) z.1.2)
+          (collisionCandidates r.1 r.2.1 r.2.2.1 r.2.2.2)] ≤
+        (Q + 6 * N : ℕ) * failBound leanVmSeeds (Q + 6 * N) +
+          rpmError (Q + 6 * N * (b / 136 + 1))
 
 end
 end Recursion
