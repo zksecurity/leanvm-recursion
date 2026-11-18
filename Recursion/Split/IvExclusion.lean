@@ -31,6 +31,7 @@ namespace Recursion.Split
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Rom LeanVM.Rpm LeanVM.Protocol.EndToEnd.Sound
+open scoped ENNReal
 
 attribute [local irreducible] instFintypeDigest instFintypeKState
 
@@ -306,5 +307,124 @@ theorem ivCall_desc {T : Tables} {L : SplitLog} (hc : Consistent T L) (hf : ¬ F
         exact ⟨fun h he ↦ hroot'.mono (List.prefix_refl _) (hA h he),
           fun u inf hi ↦ hroot'.mono (List.prefix_refl _) (hB u inf hi)⟩
       · exact ⟨fun h he ↦ by simp [shapeHist] at he, fun u inf hi ↦ by simp at hi⟩
+
+/-! ## No trial at the IV's calls -/
+
+theorem one_le_term_hist {D : List Ev → Prop} {ℓ : Log} {κ : Compile.Rom.Shape} {u : KeccakState}
+    (h : 1 ≤ term D ℓ (κ, u)) : ∃ h', shapeHist κ = some h' ∧ D h' := by
+  rcases κ with _ | ⟨h', p, pw⟩ | ⟨h', p⟩
+  · simp [term] at h
+  · refine ⟨h', rfl, ?_⟩
+    by_contra hD
+    simp [term, ind_of_not hD] at h
+  · refine ⟨h', rfl, ?_⟩
+    by_contra hD
+    simp [term, ind_of_not hD] at h
+
+theorem mem_leftOf_of_lookH {ℓ : Log} {x : Bytes} {v : Digest} (h : lookH ℓ x = some v) :
+    (x, v) ∈ leftOf ℓ := by
+  obtain ⟨i, hi, hei, -⟩ := (lookH_eq_some_iff ℓ x v).mp h
+  simp only [leftOf, List.mem_filterMap]
+  exact ⟨_, List.getElem_mem hi, by rw [hei]⟩
+
+theorem newV_unique {ℓ : SplitLog} {m : KeccakState} {j j' : ℕ} (hj : j < ℓ.length)
+    (hj' : j' < ℓ.length) {y y' : KeccakState} (he : ℓ[j] = (.fwd .v m, y))
+    (he' : ℓ[j'] = (.fwd .v m, y')) (hn : m ∉ vDom (ℓ.take j)) (hn' : m ∉ vDom (ℓ.take j')) :
+    j = j' := by
+  rcases lt_trichotomy j j' with h | h | h
+  · exact absurd (mem_vDom_take_of_lt h hj (by rw [he]; rfl)) hn'
+  · exact h
+  · exact absurd (mem_vDom_take_of_lt h hj' (by rw [he']; rfl)) hn
+
+/-- **The IV's calls charge no trial.** Off the flags, no record the decoder gives a block input of
+the program's IV, at any point of the log, has term at least one for the test of every statement
+of the program. -/
+theorem ivCall_term_zero {T : Tables} {L : SplitLog} (hc : Consistent T L) (hf : ¬ Flags L)
+    (cut : ℕ) (prog : LeanIsaProgram) {w : ℕ} {δ : ℝ≥0∞}
+    (G : (input : PublicInput) → GroupTest (programOf prog input) w δ)
+    (hcalls : ∀ y ∈ absorbCalls T.perm ((ivInput prog).length / rate) (Vector.replicate 25 0)
+      (ivInput prog), (.fwd .u y, T.1 y) ∈ L ∧ (.fwd .v (T.1 y), T.perm y) ∈ L)
+    {c : ℕ} (hc' : c < ((ivInput prog).length / rate) + 1) {m : ℕ} (hm : m ≤ L.length)
+    {ℓ' : Log} {u : KeccakState}
+    (h1 : 1 ≤ term (anyTestD prog G T) ℓ'
+      ((stepF leanVmSeeds anyProgram (derivedLog cut (ivInput prog) (L.take m))
+        (decode leanVmSeeds anyProgram (derivedLog cut (ivInput prog) (L.take m)))
+        ((absorbCalls T.perm ((ivInput prog).length / rate) (Vector.replicate 25 0)
+          (ivInput prog))[c]'(by rw [absorbCalls_length]; exact hc'))).1, u)) : False := by
+  set iv := ivInput prog
+  set n := iv.length / rate
+  let s := absSt T.perm n (Vector.replicate 25 0) iv
+  let x : ℕ → KeccakState := fun c ↦ blockInput (s c) (absBlk n iv c)
+  have hxc : ∀ c' (hc' : c' ≤ n), (absorbCalls T.perm n (Vector.replicate 25 0) iv)[c']'(by
+      rw [absorbCalls_length]; omega) = x c' := fun c' hc' ↦
+    absorbCalls_getElem T.perm n _ iv c' _
+  have hmem : ∀ c' ≤ n, x c' ∈ absorbCalls T.perm n (Vector.replicate 25 0) iv := fun c' hc' ↦ by
+    rw [← hxc c' hc']; exact List.getElem_mem _
+  have hcap : ∀ c' ≤ n, cap8 (x c') = cap8 (s c') := fun c' _ ↦ cap8_blockInput _ _
+  have hcp := chain_paths hc hf s x n rfl (fun c' _ ↦ rfl) hcap
+    (fun c' hc' ↦ mem_uDom_of_mem (hcalls _ (hmem c' hc')).1)
+    (fun c' hc' ↦ mem_vDom_of_mem (hcalls _ (hmem c' hc')).2)
+  rw [hxc c (by omega)] at h1
+  -- the record's history is past the root of a statement of the program
+  obtain ⟨h', hh', hD⟩ := one_le_term_hist h1
+  obtain ⟨input', h'', rfl, -⟩ := hD
+  have hdesc := (ivCall_desc hc hf cut iv s x n rfl (fun c' _ ↦ rfl) hcap
+    (fun c' hc' ↦ (hcp c' hc').1) c (by omega) m hm).1 _ hh'
+  obtain ⟨x'', ds, hans, hfin, hpre⟩ := hdesc
+  have hx'' : x'' = (prog, input') := stmt_eq_of_prefix hpre (List.prefix_append _ _)
+  subst hx''
+  -- its seed input is the first block, carrying the IV
+  have hds : ds.length = 1 := hans.1
+  obtain ⟨f, hf', hv⟩ := hans.2 0 (by omega)
+  simp only [leanVmSeeds, leanVmSeed, List.getElem?_cons_zero, Option.some.injEq] at hf'
+  subst hf'
+  have hlane : laneDigest (x 0) = ds[0] := by
+    rw [← hfin]
+    simp only [leanVmSeeds, leanVmSeed]
+    rw [laneDigest_seedInput, List.getD_eq_getElem _ _ (by omega)]
+  have hsound := hEntry_sound (hc.take m) (mem_leftOf_of_lookH hv)
+  -- the IV is the last block's output
+  obtain ⟨-, jn, hjn, hejn, hnjn, hnp⟩ := hcp n le_rfl
+  have hbytes : chainBytes s x n = keccakPadded iv := by
+    rw [← flatMap_absBlk]
+    exact flatMap_congr' fun c _ ↦ blockBytes_blockInput _ (length_absBlk iv c)
+  rw [hbytes] at hnp
+  have hiv := hEntry_sound hc ((mem_leftOf_derivedLog hc cut iv).mpr
+    ⟨jn, hjn, _, _, hnp, keccakUnpadded_padded iv, rfl, Or.inr rfl⟩)
+  have heq : laneDigest (T.perm (x n)) = laneDigest (x 0) := by
+    rw [hlane, ← hsound, ← hiv]; rfl
+  -- the first block's issue comes before the last block's answer
+  obtain ⟨i₀, k₀, hik₀, hk₀, hei₀, -, hek₀, hnk₀⟩ := fwdEdge_issue hc (hcp 0 (Nat.zero_le _)).1
+  have hord : ∀ c' ≤ n, ∀ j (hj : j < L.length), L[j] = (.fwd .v (T.1 (x c')), T.perm (x c')) →
+      T.1 (x c') ∉ vDom (L.take j) → i₀ < j := by
+    intro c'
+    induction c' with
+    | zero =>
+      intro _ j hj hej hnj
+      have := newV_unique hj hk₀ hej hek₀ hnj hnk₀
+      omega
+    | succ c' ih =>
+      intro hcn j hj hej hnj
+      obtain ⟨-, jc, hjc, hejc, hnjc, -⟩ := hcp c' (by omega)
+      have hic := ih (by omega) jc hjc hejc hnjc
+      obtain ⟨i', k', hik', hk', hei', -, hek', hnk'⟩ := fwdEdge_issue hc (hcp (c' + 1) hcn).1
+      have hkj := newV_unique hj hk' hej hek' hnj hnk'
+      have hlt := completion_lt_firstU (i := i') hf hjc (by omega) hejc hnjc (by rw [hei']; rfl)
+        (by rw [hcap _ hcn]; rfl)
+      omega
+  have hi₀ := hord n le_rfl jn hjn hejn hnjn
+  -- so the flags compare the IV with a pointer
+  have hed : edgeSem T (L.take jn) L[jn] = some (.forward (x n), T.perm (x n)) := by
+    obtain ⟨k, hk, hed', hek, hnk⟩ := chain_completion hc (hcp n le_rfl).1
+    have := newV_unique hjn hk hejn hek hnjn hnk
+    subst this
+    exact hed'
+  have hA := atCompletion hc hf hjn hed
+  apply hA.noflag
+  right
+  simp only [digSet, List.mem_cons, List.mem_append]
+  right; left
+  rw [heq]
+  exact ptrs_sub_allPtrs hi₀ hjn.le hei₀ _ (List.mem_append_right _ List.mem_cons_self)
 
 end Recursion.Split
