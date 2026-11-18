@@ -46,7 +46,10 @@ batching's bad challenge read the answers only where the runs evaluate them
 `freshMessageSoundness` is the bound with a number for claims on a fresh message: the statement
 `FreshMessageSoundness` (`RecursionStatement/Fresh.lean`) at leanVM's compiled guest witness
 decoder, `freshMessageSoundness_of` at leanVM's guest soundness, under the hypothesis
-`ZeroTestingIdeal`. Its axioms are Lean's three.
+`ZeroTestingIdeal`. Its attempts are counted on the output, in their mean over the message
+(`expectedAttempts`); `expectedAttemptsDepth` bounds them by the attempts at `maxTreeNodes d` nodes,
+and `expectedAttempts_le` by those at `N` nodes where no output has more than `N` nodes carrying
+the message. Its axioms are Lean's three.
 -/
 
 namespace Recursion
@@ -101,16 +104,23 @@ example : ExtractorRunningTime compiledEvaluationsExtractor compiledGuestWitness
 
 /-- **Soundness for fresh messages for the deployed leanVM**: under `ZeroTestingIdeal`, a
 leanXMSS, leanSPHINCS or DA claim on a uniformly random message is broken with probability at most
-the awareness and collision advantages plus `κ` times the attempts times
+the awareness and collision advantages plus `κ` times the expected attempts times
 `2^-128 + 17·2^-191 + (2^14 - 1)·2^-192`, plus `3·s·t·2^-256`. -/
-theorem freshMessageSoundness (d N s t : ℕ) (κ : ℝ≥0∞)
-    (hZT : ZeroTestingIdeal compiledGuestWitnessDecoder d N κ s t) (A : Cost.MachineProgram) :
-    saltProb A s t (FreshClaimBroken compiledGuestWitnessDecoder d N) ≤
+theorem freshMessageSoundness (d s t : ℕ) (κ : ℝ≥0∞)
+    (hZT : ZeroTestingIdeal compiledGuestWitnessDecoder d κ s t) (A : Cost.MachineProgram) :
+    saltProb A s t (FreshClaimBroken compiledGuestWitnessDecoder d) ≤
       Adv.aware uniformMessage (outputOn A s t) compiledGuestWitnessDecoder d +
         Adv.collision uniformMessage (outputOn A s t) compiledGuestWitnessDecoder d +
-        κ * attempts N t * (2⁻¹ ^ 128 + 17 * 2⁻¹ ^ 191 + (2 ^ 14 - 1) * 2⁻¹ ^ 192) +
+        κ * expectedAttempts compiledGuestWitnessDecoder d A s t *
+          (2⁻¹ ^ 128 + 17 * 2⁻¹ ^ 191 + (2 ^ 14 - 1) * 2⁻¹ ^ 192) +
         3 * (s : ℝ≥0∞) * t * 2⁻¹ ^ 256 :=
-  freshMessageSoundness_of _ compiledGuestKnowledgeSoundness d N s t κ hZT A
+  freshMessageSoundness_of _ compiledGuestKnowledgeSoundness d s t κ hZT A
+
+/-- **The expected attempts in a tree of depth `d` for the deployed leanVM** are at most the
+program's budget in Keccak-f evaluations and the verifier's calls at `maxTreeNodes d` nodes. -/
+theorem expectedAttemptsDepth (d : ℕ) (A : Cost.MachineProgram) (s t : ℕ) :
+    expectedAttempts compiledGuestWitnessDecoder d A s t ≤ attempts (maxTreeNodes d) t :=
+  expectedAttempts_le_depth compiledGuestKnowledgeSoundness d A s t
 
 /-- The fresh-message statement, checked against the statement library. -/
 example : FreshMessageSoundness compiledGuestWitnessDecoder := freshMessageSoundness
@@ -276,3 +286,19 @@ end Recursion
 /-- info: 'Recursion.witnessDensity_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Recursion.witnessDensity_le
+
+/-- info: 'Recursion.da_digest_event' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.da_digest_event
+
+/-- info: 'Recursion.membershipDensity_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.membershipDensity_le
+
+/-- info: 'Recursion.expectedAttemptsDepth' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.expectedAttemptsDepth
+
+/-- info: 'Recursion.expectedAttempts_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.expectedAttempts_le

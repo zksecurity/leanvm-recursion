@@ -9,6 +9,7 @@ module
 
 public import RecursionStatement.Fresh
 public import Recursion.Tree
+public import Recursion.Cost
 public import LeanVM.Protocol.EndToEnd.Sound.Theorem
 public import LeanVM.Guest.Batch.Rom
 public import LeanVM.Cost.Bounds.Step
@@ -39,6 +40,10 @@ public import LeanDa.Security
   batchings and bad membership challenges at such nodes, without a list collision, on the
   hypothesis, whose densities `witnessDensity_le`, leanVM's `batchε_eq_pow` and
   `membershipDensity_le` bound.
+* `expectedAttempts_le`, `expectedAttempts_le_depth`: the expected attempts are at most the
+  attempts at `N` nodes where no output has more than `N` nodes carrying `ρ`, and at
+  `maxTreeNodes d` nodes for a decoder program with leanVM's guest soundness (the tree's size,
+  `extractorRunningTime_of`).
 -/
 
 namespace Recursion
@@ -219,28 +224,28 @@ theorem da_digest_event (hG : GuestKnowledgeSoundness D) (L : List Bytes) {δ : 
 
 /-- A broken claim on `ρ` is an awareness break, a collision, or one of the three salted
 events. -/
-theorem freshClaimBroken_cases (hG : GuestKnowledgeSoundness D) {d N : ℕ} {ρ : HashSig.Message}
-    {o : TreeOutput} (h : FreshClaimBroken D d N ρ o) :
-    BreaksAwareness D d o ∨ FindsCollision D d o ∨ SaltedEscape D d N ρ o ∨
-      SaltedBatchBad D d N ρ o ∨ SaltedMembership D d N ρ o := by
-  obtain ⟨hacc, hfew, hcl⟩ := h
+theorem freshClaimBroken_cases (hG : GuestKnowledgeSoundness D) {d : ℕ} {ρ : HashSig.Message}
+    {o : TreeOutput} (h : FreshClaimBroken D d ρ o) :
+    BreaksAwareness D d o ∨ FindsCollision D d o ∨ SaltedEscape D d ρ o ∨
+      SaltedBatchBad D d ρ o ∨ SaltedMembership D d ρ o := by
+  obtain ⟨hacc, hcl⟩ := h
   by_cases hlc : ListCollision o.list
   · exact Or.inr (Or.inl (Or.inl hlc))
   have hv := verify_of_rootAccepted hacc
   have hcases : ∀ {P : NodeStatement → Prop},
       (∀ st, P st → CarriesMessage o.list ρ o.daRoot st) →
       (ListCollision o.list ∨ ∃ n ∈ o.tree D d, P n.statement ∧ PathEvent o.list P n) →
-      BreaksAwareness D d o ∨ FindsCollision D d o ∨ SaltedEscape D d N ρ o ∨
-        SaltedBatchBad D d N ρ o ∨ SaltedMembership D d N ρ o := by
+      BreaksAwareness D d o ∨ FindsCollision D d o ∨ SaltedEscape D d ρ o ∨
+        SaltedBatchBad D d ρ o ∨ SaltedMembership D d ρ o := by
     intro P hP he
     rcases he with hlc' | ⟨n, hn, hpn, he⟩
     · exact absurd hlc' hlc
     rcases he with h | h | h | ⟨dec, hdec, ⟨c, hc, hpc⟩, hbad⟩
     · exact Or.inl ⟨n, hn, h⟩
-    · exact Or.inr (Or.inr (Or.inl ⟨hlc, hfew, n, hn, hP _ hpn, h⟩))
+    · exact Or.inr (Or.inr (Or.inl ⟨hlc, n, hn, hP _ hpn, h⟩))
     · exact Or.inr (Or.inl (Or.inr (Or.inl ⟨n, hn, h⟩)))
     · exact Or.inr (Or.inr (Or.inr (Or.inl
-        ⟨hlc, hfew, n, hn, dec, hdec, ⟨c, hc, hP _ hpc⟩, hbad⟩)))
+        ⟨hlc, n, hn, dec, hdec, ⟨c, hc, hP _ hpc⟩, hbad⟩)))
   rcases hcl with ⟨claim, hcm, hρ, hnb, hnf⟩ | ⟨claim, hcm, hρ, hnb, hnf⟩ |
       ⟨R, hR, hreach, hnd⟩
   · exact hcases (fun st h ↦ Or.inl (Or.inl ⟨claim, h, hρ⟩))
@@ -276,7 +281,7 @@ theorem freshClaimBroken_cases (hG : GuestKnowledgeSoundness D) {d N : ℕ} {ρ 
       · obtain rfl := daClaimPreimage_injective hpre
         by_cases hcw : RowsAreCodewords m
         · exact absurd ⟨n, hn, dec, hdec, m, hm, ho, hcw⟩ hA
-        · exact Or.inr (Or.inr (Or.inr (Or.inr ⟨hlc, hfew, n, hn, dec, hdec, R, m, hm, hreach,
+        · exact Or.inr (Or.inr (Or.inr (Or.inr ⟨hlc, n, hn, dec, hdec, R, m, hm, hreach,
             ho, hcw⟩)))
       · exact Or.inr (Or.inl (Or.inr (Or.inr ⟨R, hR, n, hn, dec, hdec, c, m, hm, hpre, hcd⟩)))
     · exact hcases hcarry (Or.inr ⟨n, hn, hcn, he⟩)
@@ -284,14 +289,14 @@ theorem freshClaimBroken_cases (hG : GuestKnowledgeSoundness D) {d N : ℕ} {ρ 
 /-- **Soundness for fresh messages** for a decoder program with leanVM's guest soundness. -/
 theorem freshMessageSoundness_of (D : Cost.MachineProgram) (hG : GuestKnowledgeSoundness D) :
     FreshMessageSoundness D := by
-  intro d N s t κ hZT A
+  intro d s t κ hZT A
   set m := uniformMessage.toOuterMeasure
   let S1 := {ρ | BreaksAwareness D d (outputOn A s t ρ)}
   let S2 := {ρ | FindsCollision D d (outputOn A s t ρ)}
-  let S3 := {ρ | ∃ o, runOn A s t ρ = some o ∧ SaltedEscape D d N ρ o}
-  let S4 := {ρ | ∃ o, runOn A s t ρ = some o ∧ SaltedBatchBad D d N ρ o}
-  let S5 := {ρ | ∃ o, runOn A s t ρ = some o ∧ SaltedMembership D d N ρ o}
-  have hsub : {ρ | ∃ o, runOn A s t ρ = some o ∧ FreshClaimBroken D d N ρ o} ⊆
+  let S3 := {ρ | ∃ o, runOn A s t ρ = some o ∧ SaltedEscape D d ρ o}
+  let S4 := {ρ | ∃ o, runOn A s t ρ = some o ∧ SaltedBatchBad D d ρ o}
+  let S5 := {ρ | ∃ o, runOn A s t ρ = some o ∧ SaltedMembership D d ρ o}
+  have hsub : {ρ | ∃ o, runOn A s t ρ = some o ∧ FreshClaimBroken D d ρ o} ⊆
       S1 ∪ S2 ∪ S3 ∪ S4 ∪ S5 := by
     rintro ρ ⟨o, ho, hb⟩
     have hout : outputOn A s t ρ = o := by simp [outputOn, ho]
@@ -304,16 +309,16 @@ theorem freshMessageSoundness_of (D : Cost.MachineProgram) (hG : GuestKnowledgeS
     · exact Or.inl (Or.inr ⟨o, ho, h⟩)
     · exact Or.inr ⟨o, ho, h⟩
   obtain ⟨hw, hbt, hmb⟩ := hZT A
-  have h3 : m S3 ≤ κ * attempts N t * 2⁻¹ ^ 128 + (s : ℝ≥0∞) * t * 2⁻¹ ^ 256 :=
+  have h3 : m S3 ≤ κ * expectedAttempts D d A s t * 2⁻¹ ^ 128 + (s : ℝ≥0∞) * t * 2⁻¹ ^ 256 :=
     hw.trans (by gcongr; exact witnessDensity_le)
-  have h4 : m S4 ≤ κ * attempts N t * (17 * 2⁻¹ ^ 191) + (s : ℝ≥0∞) * t * 2⁻¹ ^ 256 := by
+  have h4 : m S4 ≤ κ * expectedAttempts D d A s t * (17 * 2⁻¹ ^ 191) + (s : ℝ≥0∞) * t * 2⁻¹ ^ 256 := by
     refine hbt.trans (le_of_eq ?_)
     rw [Guest.Batch.batchε_eq_pow]
     norm_num
-  have h5 : m S5 ≤ κ * attempts N t * ((2 ^ 14 - 1) * 2⁻¹ ^ 192) +
+  have h5 : m S5 ≤ κ * expectedAttempts D d A s t * ((2 ^ 14 - 1) * 2⁻¹ ^ 192) +
       (s : ℝ≥0∞) * t * 2⁻¹ ^ 256 :=
     hmb.trans (by gcongr; exact membershipDensity_le)
-  calc m {ρ | ∃ o, runOn A s t ρ = some o ∧ FreshClaimBroken D d N ρ o}
+  calc m {ρ | ∃ o, runOn A s t ρ = some o ∧ FreshClaimBroken D d ρ o}
       ≤ m (S1 ∪ S2 ∪ S3 ∪ S4 ∪ S5) := MeasureTheory.measure_mono hsub
     _ ≤ m S1 + m S2 + m S3 + m S4 + m S5 := by
       refine (MeasureTheory.measure_union_le _ _).trans ?_
@@ -323,16 +328,66 @@ theorem freshMessageSoundness_of (D : Cost.MachineProgram) (hG : GuestKnowledgeS
       refine (MeasureTheory.measure_union_le _ _).trans ?_
       gcongr
       exact MeasureTheory.measure_union_le _ _
-    _ ≤ m S1 + m S2 + (κ * attempts N t * 2⁻¹ ^ 128 + (s : ℝ≥0∞) * t * 2⁻¹ ^ 256) +
-        (κ * attempts N t * (17 * 2⁻¹ ^ 191) + (s : ℝ≥0∞) * t * 2⁻¹ ^ 256) +
-        (κ * attempts N t * ((2 ^ 14 - 1) * 2⁻¹ ^ 192) + (s : ℝ≥0∞) * t * 2⁻¹ ^ 256) := by
+    _ ≤ m S1 + m S2 + (κ * expectedAttempts D d A s t * 2⁻¹ ^ 128 + (s : ℝ≥0∞) * t * 2⁻¹ ^ 256) +
+        (κ * expectedAttempts D d A s t * (17 * 2⁻¹ ^ 191) + (s : ℝ≥0∞) * t * 2⁻¹ ^ 256) +
+        (κ * expectedAttempts D d A s t * ((2 ^ 14 - 1) * 2⁻¹ ^ 192) + (s : ℝ≥0∞) * t * 2⁻¹ ^ 256) := by
       gcongr
     _ = Adv.aware uniformMessage (outputOn A s t) D d +
           Adv.collision uniformMessage (outputOn A s t) D d +
-          κ * attempts N t * (2⁻¹ ^ 128 + 17 * 2⁻¹ ^ 191 + (2 ^ 14 - 1) * 2⁻¹ ^ 192) +
+          κ * expectedAttempts D d A s t * (2⁻¹ ^ 128 + 17 * 2⁻¹ ^ 191 + (2 ^ 14 - 1) * 2⁻¹ ^ 192) +
           3 * (s : ℝ≥0∞) * t * 2⁻¹ ^ 256 := by
       simp only [Adv.aware, Adv.collision]
       ring
+
+/-! ## The expected attempts -/
+
+/-- The attempts grow with the number of nodes. -/
+theorem attempts_mono {N N' : ℕ} (h : N ≤ N') (t : ℕ) : attempts N t ≤ attempts N' t := by
+  unfold attempts
+  gcongr
+
+/-- **The expected attempts are at most the attempts at `N` nodes** where every output of the
+program has at most `N` nodes carrying `ρ`, distinct as statement and proof. -/
+theorem expectedAttempts_le {d N : ℕ} {A : Cost.MachineProgram} {s t : ℕ}
+    (h : ∀ ρ o, runOn A s t ρ = some o → (messageNodes D d ρ o).ncard ≤ N) :
+    expectedAttempts D d A s t ≤ attempts N t := by
+  unfold expectedAttempts
+  calc ∑' ρ, uniformMessage ρ *
+        attempts ((runOn A s t ρ).elim 0 fun o ↦ (messageNodes D d ρ o).ncard) t
+      ≤ ∑' ρ, uniformMessage ρ * attempts N t := by
+        refine ENNReal.tsum_le_tsum fun ρ ↦ ?_
+        gcongr
+        refine attempts_mono ?_ t
+        cases hr : runOn A s t ρ with
+        | none => exact Nat.zero_le N
+        | some o => exact h ρ o hr
+    _ = attempts N t := by rw [ENNReal.tsum_mul_right, PMF.tsum_coe, one_mul]
+
+/-- **A tree of depth `d` has at most `maxTreeNodes d` nodes carrying `ρ`**, for a decoder program
+with leanVM's guest soundness. -/
+theorem messageNodes_ncard_le (hG : GuestKnowledgeSoundness D) (d : ℕ) (ρ : HashSig.Message)
+    (o : TreeOutput) : (messageNodes D d ρ o).ncard ≤ maxTreeNodes d := by
+  classical
+  have hsub : messageNodes D d ρ o ⊆
+      ↑(((o.tree D d).map fun n ↦ (n.statement, n.proof)).toFinset) := by
+    rintro p ⟨n, hn, -, rfl⟩
+    simp only [Finset.mem_coe, List.mem_toFinset, List.mem_map]
+    exact ⟨n, hn, rfl⟩
+  calc (messageNodes D d ρ o).ncard
+      ≤ (↑(((o.tree D d).map fun n ↦ (n.statement, n.proof)).toFinset) :
+          Set (NodeStatement × Proof)).ncard := Set.ncard_le_ncard hsub (Finset.finite_toSet _)
+    _ = (((o.tree D d).map fun n ↦ (n.statement, n.proof)).toFinset).card := Set.ncard_coe_finset _
+    _ ≤ ((o.tree D d).map fun n ↦ (n.statement, n.proof)).length := List.toFinset_card_le _
+    _ = (o.tree D d).length := List.length_map _
+    _ ≤ maxTreeNodes d :=
+      ((extractorRunningTime_of D hG).2 o.list d o.statement o.proof).1
+
+/-- **The expected attempts in a tree of depth `d`** are at most the attempts at `maxTreeNodes d`
+nodes. -/
+theorem expectedAttempts_le_depth (hG : GuestKnowledgeSoundness D) (d : ℕ)
+    (A : Cost.MachineProgram) (s t : ℕ) :
+    expectedAttempts D d A s t ≤ attempts (maxTreeNodes d) t :=
+  expectedAttempts_le fun ρ o _ ↦ messageNodes_ncard_le hG d ρ o
 
 end
 end Recursion
