@@ -1,8 +1,8 @@
 /-
   Recursion.Theorems
 
-  The end file: soundness of aggregation for the deployed leanVM, against its statement, and the
-  axioms of it and of the lemmas behind it.
+  The end file: soundness of aggregation for the Lean model of leanVM, against its statement, and
+  the axioms of it and of the lemmas behind it.
 -/
 
 module
@@ -24,7 +24,7 @@ public import LeanVM.Cost.Bounds.Guest.Budget
 /-!
 # The end theorem
 
-`aggregationSoundness` is soundness of aggregation for the deployed leanVM: the statement
+`aggregationSoundness` is soundness of aggregation for the Lean model of leanVM: the statement
 `AggregationSoundness` (`RecursionStatement/Aggregation.lean`) at leanVM's compiled guest witness
 decoder, with no hypothesis. Guest soundness enters as leanVM's theorem
 (`compiledGuestKnowledgeSoundness`: leanVM's `guestKnowledge_of_decode`, from the compiled decoder's
@@ -35,7 +35,7 @@ the tree's events as the deployed-Keccak instances of generic ones (`batchBadAt_
 against two random oracles (`Recursion.Rom`).
 
 `nodeExtractionComputed` and `extractorRunningTime` are the tree extractor's running time for the
-deployed leanVM: the two parts of the statement `ExtractorRunningTime`
+Lean model of leanVM: the two parts of the statement `ExtractorRunningTime`
 (`RecursionStatement/Cost.lean`) at leanVM's compiled extractor on evaluations and its compiled
 guest witness decoder, `extractorRunningTime_of` at leanVM's guest soundness. Their axioms are
 Lean's three.
@@ -86,8 +86,8 @@ theorem compiledGuestKnowledgeSoundness :
   LeanVM.Guest.End.guestKnowledge_of_decode
     (LeanVM.Cost.decoderProgram_spec LeanVM.Cost.Bounds.Guest.decoderPriceWithinBudget)
 
-/-- **Soundness of aggregation for the deployed leanVM**: an accepted root whose signature and DA
-claims are not held by the extracted tree is one of the five breaks. -/
+/-- **Soundness of aggregation for the Lean model of leanVM**: an accepted root whose signature and
+DA claims are not held by the extracted tree is one of the five breaks. -/
 theorem aggregationSoundness {Ω : Type} (μ : PMF Ω) (A : Ω → TreeOutput) (d : ℕ) :
     μ.toOuterMeasure {ω | RootAccepted (A ω).statement (A ω).proof (A ω).daRoot ∧
         ¬ (SignaturesHeld d (A ω).statement (treeOf A compiledGuestWitnessDecoder d ω) ∧
@@ -108,9 +108,9 @@ theorem nodeExtractionComputed (L : List Bytes) (s : NodeStatement) (π : Proof)
     nodeExtractionRun compiledEvaluationsExtractor L s π = nodeExecution L s π :=
   nodeExtractionRun_eq L s π
 
-/-- **The tree extractor's running time for the deployed leanVM**: a tree of depth `d` has at most
-`maxTreeNodes d` nodes, and the budgets of the extractor and decoder runs behind it sum to at most
-`maxTreeNodes d * (nodeExtractorBudget L + nodeDecoderBudget)`. -/
+/-- **The tree extractor's running time for the Lean model of leanVM**: a tree of depth `d` has at
+most `maxTreeNodes d` nodes, and the budgets of the extractor and decoder runs behind it sum to at
+most `maxTreeNodes d * (nodeExtractorBudget L + nodeDecoderBudget)`. -/
 theorem extractorRunningTime (L : List Bytes) (d : ℕ) (s : NodeStatement) (π : Proof) :
     (extractTree compiledGuestWitnessDecoder L d s π).length ≤ maxTreeNodes d ∧
       treeRunsBudget compiledGuestWitnessDecoder L d s π ≤
@@ -134,7 +134,7 @@ theorem treeExtractorRunningTime (L : List Bytes) (d : ℕ) (s : NodeStatement) 
 /-- The tree extractor's statement, checked against the statement library. -/
 example : TreeExtractorRunningTime TreeProgram.treeExtractorProgram := treeExtractorRunningTime
 
-/-- **Soundness for fresh messages for the deployed leanVM**: under `ZeroTestingIdeal`, a
+/-- **Soundness for fresh messages for the Lean model of leanVM**: under `ZeroTestingIdeal`, a
 leanXMSS, leanSPHINCS or DA claim on a uniformly random message is broken with probability at most
 the awareness and collision advantages plus `κ` times the expected attempts times
 `2^-128 + 17·2^-191 + (2^14 - 1)·2^-192`, plus `3·s·t·2^-256`. -/
@@ -148,7 +148,7 @@ theorem freshMessageSoundness (d s t : ℕ) (κ : ℝ≥0∞)
         3 * (s : ℝ≥0∞) * t * 2⁻¹ ^ 256 :=
   freshMessageSoundness_of _ compiledGuestKnowledgeSoundness d s t κ hZT A
 
-/-- **The expected attempts in a tree of depth `d` for the deployed leanVM** are at most the
+/-- **The expected attempts in a tree of depth `d` for the Lean model of leanVM** are at most the
 program's budget in Keccak-f evaluations and the verifier's calls at `maxTreeNodes d` nodes. -/
 theorem expectedAttemptsDepth (d : ℕ) (A : Cost.MachineProgram) (s t : ℕ) :
     expectedAttempts compiledGuestWitnessDecoder d A s t ≤ attempts (maxTreeNodes d) t :=

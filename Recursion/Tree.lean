@@ -15,7 +15,7 @@ public import LeanDa.Security
 /-!
 # Knowledge soundness of the recursion
 
-Truth propagates from the root down. At a node whose proof the deployed verifier accepts and
+Truth propagates from the root down. At a node whose proof leanVM's verifier accepts and
 whose deferred claim holds (`node_sound`):
 
 1. the single-proof core (`singleProofCore`) gives the node's execution from the list, or
@@ -27,7 +27,7 @@ whose deferred claim holds (`node_sound`):
    statement the node's, or gives a Keccak-256 collision among the candidates.
 
 Then leanVM's `Guest.Batch.children_sound`, from `batch_sound` and `verify_of_verifyDeferred`, makes
-every child's proof one the deployed verifier accepts and its deferred claim true, or a batching
+every child's proof one leanVM's verifier accepts and its deferred claim true, or a batching
 challenge of the node bad (`tree_sound`, by induction on the depth). The application follows from
 a good tree by the same induction (`xmss_held`, `sphincs_held`, `da_held`).
 
@@ -48,7 +48,7 @@ open scoped ENNReal
 
 @[expose] public section
 
-/-! ## The deployed verifier on a node -/
+/-! ## leanVM's verifier on a node -/
 
 /-- The public input of a digest has that digest. -/
 theorem publicInputDigest_ofDigest (d : Digest) :
@@ -57,14 +57,15 @@ theorem publicInputDigest_ofDigest (d : Digest) :
   intro i hi
   interval_cases i <;> rfl
 
-/-- leanVM's verifier with Keccak-f[1600] is the deployed verifier. -/
+/-- leanVM's verifier over Keccak-f[1600] is `Verifier.verify`, the Lean model of leanVM's verifier
+with its hash fixed. -/
 theorem leanVmVerifier_eq_verify (prog : LeanIsaProgram) (input : PublicInput) (π : Proof) :
     Id.run (leanVmVerifier keccakF1600 prog input π) =
       Verifier.verify (bytecodeWords prog) (publicInputDigest input) π := by
   rw [verifier_eq_withHash, keccak256With_keccakF1600]
   rfl
 
-/-- The deployed verifier's acceptance on a node's digest is acceptance on its public input. -/
+/-- `Verifier.verify`'s acceptance on a node's digest is acceptance on its public input. -/
 theorem accepts_of_verify {s : NodeStatement} {π : Proof}
     (h : Verifier.verify guestBytecode (statementDigest guestSeed s) π = true) :
     Id.run (leanVmVerifier keccakF1600 Guest.guestProgram (nodeInput s) π) = true := by
@@ -91,8 +92,8 @@ theorem nodeEvent_of_proofEvent {L : List Bytes} {n : TreeNode} (h : ProofEvent 
   · exact Or.inr (Or.inr (Or.inl h))
   · exact Or.inr (Or.inr (Or.inr (Or.inr h)))
 
-/-- **A node is explained, or an event of its proof or decoding holds**: at a node whose proof the
-deployed verifier accepts and whose deferred claim holds. -/
+/-- **A node is explained, or an event of its proof or decoding holds**: at a node whose proof
+leanVM's verifier accepts and whose deferred claim holds. -/
 theorem node_sound (hG : GuestKnowledgeSoundness D) {L : List Bytes} {s : NodeStatement}
     {π : Proof} (level : ℕ)
     (hacc : Verifier.verify guestBytecode (statementDigest guestSeed s) π = true)
@@ -209,7 +210,7 @@ theorem tree_sound (hG : GuestKnowledgeSoundness D) (L : List Bytes) :
           Or.inr (Or.inr (Or.inr (Or.inl ⟨dec, hdec, hbad⟩)))⟩
     · exact Or.inr ⟨_, root_mem_treeNodes L level (depth + 1) s π, nodeEvent_of_proofEvent h⟩
 
-/-- The outer verifier's acceptance is the deployed verifier's on the root's digest. -/
+/-- The outer verifier's acceptance is leanVM's verifier's on the root's digest. -/
 theorem verify_of_rootAccepted {s : NodeStatement} {π : Proof} {daRoot : Option Digest}
     (h : RootAccepted s π daRoot) :
     Verifier.verify guestBytecode (statementDigest guestSeed s) π = true := by

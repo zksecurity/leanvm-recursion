@@ -14,8 +14,8 @@ public import LeanVM.Protocol.WithHashBridge
 # Total answers
 
 The random-oracle reading of the verifier (`Rom.verify` in `Option`) answers its calls from
-partial tables. With tables that answer every call it is the deployed verifier, run in `Id`
-(`verify_total`), and at Keccak-256 and Keccak-f[1600] it is leanVM's verifier
+partial tables. With tables that answer every call it is `Verifier.verify`, run in `Id`
+(`verify_total`), and at Keccak-256 and Keccak-f[1600] it is the Lean model of leanVM's verifier
 (`verify_keccak`).
 -/
 
