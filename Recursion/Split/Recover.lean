@@ -134,4 +134,163 @@ theorem length_flatMap_callHalves (T : Tables) (l : List KeccakState) :
   | nil => rfl
   | cons a l ih => simp [callHalves, ih]; ring
 
+/-! ## The inclusion -/
+
+/-- **A split escape off the flags is a trial's hit**: at one of the adversary's half queries, or
+at the `U` query of one of the referee's calls after the IV. -/
+theorem recover (prog : LeanIsaProgram) {w : ℕ} {δ : ℝ≥0∞}
+    (G : (input : PublicInput) → GroupTest (programOf prog input) w δ) (hδ : δ < 1) {T : Tables}
+    {input : PublicInput} {π : Proof} {ℓA : SplitLog} (hcA : Consistent T ℓA) {Q : ℕ}
+    (hQ : ℓA.length ≤ Q) (hesc : SplitEscape prog input (G input) T ℓA π)
+    (hf : ¬ Flags (mainLog T prog (input, π) ℓA)) :
+    (∃ s < Q, TrialAt (anyTest prog G) T s (ivInput prog) ℓA s) ∨
+      ∃ c, ivBlocks prog ≤ c ∧ c < ivBlocks prog + verifierQueries ∧
+        TrialAt (anyTest prog G) T ℓA.length (ivInput prog) (mainLog T prog (input, π) ℓA)
+          (ℓA.length + 2 * c) := by
+  obtain ⟨hacc, h, he, hpre, hbd, ⟨hhe, hnb, pe, hae, hme⟩, hDh, hnDhe⟩ := hesc
+  set L := mainLog T prog (input, π) ℓA with hL
+  have hc := consistent_mainLog hcA prog (input, π)
+  set iv := ivInput prog
+  set Dd := derivedLog ℓA.length iv L
+  set Hl := listedTable prog (splitHash T) (splitListed ℓA)
+  have hlook : lookH Dd = Hl := lookH_derivedLog_main hcA prog (input, π) hf
+  have hne : listedHistory prog input (splitHash T) (splitPerm T) (splitListed ℓA) π ≠ [] := by
+    intro h0
+    rw [h0, List.prefix_nil] at hpre
+    subst hpre
+    rw [List.prefix_nil] at hhe
+    subst hhe
+    exact hnDhe hDh
+  have hlacc := listed_accepted hacc hne
+  have hxv := xverifyM_derived hcA π hf Hl
+  have hvd : Rom.verify (lookH Dd) (lookF Dd) (seedOf prog input) (programOf prog input) π =
+      some true := by
+    rw [verify_eq_map Hl, hxv, ← verify_eq_map Hl]; exact hlacc
+  have hhist : extractedHistory (lookH Dd) (lookF Dd) (seedOf prog input) (programOf prog input) π =
+      listedHistory prog input (splitHash T) (splitPerm T) (splitListed ℓA) π := by
+    rw [extractedHistory_eq, listedHistory, extractedHistory_eq, hlook]
+    rw [hlook] at hxv
+    rw [hxv]
+  have hfd := noFail_derivedLog hc hf ℓA.length iv
+  have hroot := rootOk_stmtHistory (prog, input)
+  have hv' : Rom.verify (lookH Dd) (lookF Dd) (leanVmSeeds.seed (prog, input))
+      (nodeAt anyProgram (leanVmSeeds.root (prog, input))) π = some true := by
+    rw [show leanVmSeeds.root (prog, input) = stmtHistory (prog, input) from rfl,
+      nodeAt_stmtHistory]
+    exact hvd
+  have hEF := extractedFrom_eq (lookH Dd) (lookF Dd) _ _ (leanVmSeeds.root (prog, input)) π hv'
+  have hacc' : (anyProgram.after (extractedFrom (lookH Dd) (lookF Dd) (leanVmSeeds.seed (prog, input))
+      (nodeAt anyProgram (leanVmSeeds.root (prog, input))) (leanVmSeeds.root (prog, input)) π)).isSome := by
+    rw [hEF, show leanVmSeeds.root (prog, input) = rootOf prog input from rfl, after_rootOf_append,
+      nodeAt_stmtHistory]
+    exact (by rw [(after_extractedHistory _ _ hvd).1]; rfl :
+      ((programOf prog input).after (extractedHistory (lookH Dd) (lookF Dd) (seedOf prog input)
+        (programOf prog input) π)).isSome)
+  have hD := anyTestD_iff prog G T input h
+  have hD' := anyTestD_iff prog G T input he
+  rcases final_escape (σ := leanVmSeeds) (P := anyProgram) (anyTestD prog G T) hfd hroot hv' hacc'
+      (hb := rootOf prog input ++ h) (h_b := rootOf prog input ++ he) (p_b := pe)
+      ((List.prefix_append_right_inj _).mpr hhe)
+      (by rw [hEF, show leanVmSeeds.root (prog, input) = rootOf prog input from rfl,
+            nodeAt_stmtHistory]
+          change _ <+: rootOf prog input ++
+            extractedHistory (lookH Dd) (lookF Dd) (seedOf prog input) (programOf prog input) π
+          rw [hhist]
+          exact (List.prefix_append_right_inj _).mpr hpre)
+      (by show (rootOf prog input).length ≤ _; simp) ((boundary_rootOf_append prog).mpr hbd) ((noBnd_rootOf_append prog).mpr hnb)
+      (by rw [after_rootOf_append]; exact hae) hme (hD.mpr hDh) (fun h1 ↦ hnDhe (hD'.mp h1))
+    with ⟨κ, hκ, hterm⟩ | ⟨p₀, hr, ha, hg, he1⟩
+  swap
+  · exfalso
+    have := (anyTest prog G).sparse T hr ((boundary_rootOf_append prog).mpr hbd) ha (hD.mpr hDh)
+    change _ * esc (anyTestD prog G T) _ p₀ ≤ δ at this
+    rw [hg, he1] at this
+    simp at this
+    exact absurd this (not_le.mpr hδ)
+  -- the record at its completion, and at its issue
+  rw [← hL, ← List.take_length (l := L)] at hκ
+  obtain ⟨k, hk, x, hed, rfl⟩ := mem_kinds_derivedLog hc ℓA.length iv L.length le_rfl hκ
+  have hfe : FwdEdge T L x := ⟨k, hk, (fwdStep_of_edgeSem hed).1, (fwdStep_of_edgeSem hed).2.2⟩
+  obtain ⟨i, k', hik', hk', hei, hni, hek', hnk'⟩ := fwdEdge_issue hc hfe
+  have hkk : k' = k := by
+    have hA := atCompletion hc hf hk hed
+    exact newV_unique hk' hA.hk hek' hA.query hnk' hA.new
+  subst hkk
+  have hstep := stepF_issue hc hf (lt_trans hik' hk') hei ℓA.length iv hik'.le hk'.le
+  have hhit : HitT (anyTest prog G) T (recAt ℓA.length iv (L.take i) x) x := by
+    unfold HitT recAt
+    rw [← hstep]
+    refine termF_of_term (ht := costHeight) (anyTestD prog G T) T.perm Dd
+      (fun s u hs ↦ ((lookF_derivedLog hc _ _ s u).mp hs).2) _ _ ?_ leanVmCost_le hterm
+    intro h₁ p₁ hκ'
+    have hok := stepF_shapeOk (σ := leanVmSeeds) (P := anyProgram)
+      (derivedLog ℓA.length iv (L.take k')) x
+    obtain ⟨h', hh', hDh'⟩ := one_le_term_hist hterm
+    have hsame : h' = h₁ := by
+      rcases hκ' with heq | ⟨pw, heq⟩ <;> rw [heq] at hh' <;> simpa [shapeHist] using hh'.symm
+    subst hsame
+    have hafter : anyProgram.after h' = some p₁ := by
+      rcases hκ' with heq | ⟨pw, heq⟩ <;> rw [heq] at hok <;> exact hok.2.2.1
+    obtain ⟨input', h'', rfl, -⟩ := hDh'
+    rw [after_rootOf_append] at hafter
+    exact costLE_after _ h'' (costLE_leanVmProgram _ _) hafter
+  by_cases hiA : i < ℓA.length
+  · -- one of the adversary's queries
+    left
+    have hLi : L.take i = ℓA.take i := by
+      rw [hL, mainLog, List.take_append_of_le_length hiA.le]
+    refine ⟨i, by omega, x, T.1 x, ?_, ?_, ?_⟩
+    · have : L[i]? = some (.fwd .u x, T.1 x) := by rw [List.getElem?_eq_getElem (lt_trans hik' hk'), hei]
+      rwa [hL, mainLog, List.getElem?_append_left hiA] at this
+    · show x ∉ uDom (ℓA.take i)
+      rw [← hLi]; exact hni
+    · have hrec : recAt i iv (ℓA.take i) x = recAt ℓA.length iv (L.take i) x := by
+        unfold recAt
+        rw [hLi, derivedLog_cut iv (ℓA.take i) (cut := i) (cut' := ℓA.length) (by simp) (by simp)]
+      rw [hrec]; exact hhit
+  · -- the `U` query of a referee call
+    right
+    obtain ⟨calls, hcalls⟩ : ∃ l, refereeCalls T prog input π ℓA = l := ⟨_, rfl⟩
+    have hRL : refereeLog T prog input π ℓA = calls.flatMap (callHalves T) := by
+      rw [refereeLog, hcalls]
+    have hilt : i < L.length := lt_trans hik' hk'
+    have hLlen : L.length = ℓA.length + 2 * calls.length := by
+      rw [hL, mainLog, List.length_append, hRL, length_flatMap_callHalves]
+    obtain ⟨c, hj | hj⟩ := Nat.even_or_odd' (i - ℓA.length)
+    · have hcl : c < calls.length := by omega
+      have hiq : i = ℓA.length + 2 * c := by omega
+      have hget : L[i]? = some (.fwd .u calls[c], T.1 calls[c]) := by
+        rw [hL, mainLog, List.getElem?_append_right (by omega), hRL, hj]
+        exact (getElem?_flatMap_callHalves T calls c hcl).1
+      have hx : x = calls[c] := by
+        rw [List.getElem?_eq_getElem hilt, hei] at hget
+        simp only [Option.some.injEq, Prod.mk.injEq, HalfQuery.fwd.injEq, true_and] at hget
+        exact hget.1
+      have hcallsle : calls.length ≤ ivBlocks prog + verifierQueries := by
+        rw [← hcalls, refereeCalls_def]
+        exact pcalls_length_le _ _ _ (isTotalQueryBound_refereeP prog input π ℓA)
+      refine ⟨c, ?_, by omega, x, T.1 x, ?_, by rw [← hiq]; exact hni, by rw [← hiq]; exact hhit⟩
+      · by_contra hcc
+        rw [not_le] at hcc
+        have habs : (absorbCalls T.perm ((ivInput prog).length / rate) (Vector.replicate 25 0)
+            (ivInput prog)).length = ivBlocks prog := by rw [absorbCalls_length]; rfl
+        have hcalls_eq := refereeCalls_eq T prog input π ℓA
+        rw [hcalls] at hcalls_eq
+        have hxc : x = (absorbCalls T.perm ((ivInput prog).length / rate) (Vector.replicate 25 0)
+            (ivInput prog))[c]'(by omega) := by
+          rw [hx, List.getElem_of_eq hcalls_eq hcl, List.getElem_append_left]
+        apply ivCall_term_zero hc hf ℓA.length prog G (fun y hy ↦ halves_mem_mainLog T prog
+          (input, π) ℓA (by rw [refereeCalls_eq]; exact List.mem_append_left _ hy))
+          (c := c) (lt_of_lt_of_eq hcc rfl) hk'.le (ℓ' := Dd) (u := T.perm x)
+        rw [← hxc]
+        exact hterm
+      · rw [← hiq, hget, hx]
+    · exfalso
+      have hcl : c < calls.length := by omega
+      have hget : L[i]? = some (.fwd .v (T.1 calls[c]), T.perm calls[c]) := by
+        rw [hL, mainLog, List.getElem?_append_right (by omega), hRL, hj]
+        exact (getElem?_flatMap_callHalves T calls c hcl).2
+      rw [List.getElem?_eq_getElem hilt, hei] at hget
+      simp at hget
+
 end Recursion.Split
