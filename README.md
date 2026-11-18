@@ -149,6 +149,19 @@ The first theorem says that the extractor program computes exactly the execution
 
 For a list of $2^{20}$ inputs, a node's extractor budget is $2^{82} + 2^{54.1}$ word operations, the first term being leanVM's worst-case price for list decoding at the largest stack, and its decoder budget is about $2^{56.3}$. A tree of depth 2 has at most 273 nodes, about $2^{90.1}$ word operations in all.
 
+These two theorems count the runs and leave out the work between them. A second statement counts it, for the tree extractor written as one program of the cost machine. The program contains leanVM's compiled extractor and decoder and calls them at each node. The rest is compiled with leanVM's compiler: the guest's seed and the Keccak-256 evaluations at the listed inputs, computed once; at each node, the statement's digest, the copy of the execution's memory into the decoder's input, and the node's children. Keccak-256 over bytes is compiled on top of leanVM's compiled Keccak-f[1600]. In Lean:
+
+```lean
+theorem treeExtractorRunningTime (L : List Bytes) (d : ℕ) (s : NodeStatement) (π : Proof) :
+    (Cost.outputWithin TreeProgram.treeExtractorProgram treeExtractorSizeBound
+        (treeExtractorBudget L d s) (encodeTreeExtractorInput L d s π)).bind decodeTree =
+      some (extractTree compiledGuestWitnessDecoder L d s π)
+```
+
+The program's input is the guest program, the list, the depth, the root statement and its proof. Its size, 473982, is within `treeExtractorSizeBound`, the sum of leanVM's two size bounds. Its output, parsed, is the tree the extractor defines. The budget `treeExtractorBudget L d s` has four parts: the seed; the listed evaluations, at most four blocks of Keccak-256 per input; the root statement's digest at the root statement's size; and `maxTreeNodes d` times a node's budget. A node's budget is the two budgets above, plus the digest of a statement that a decoded witness can hold (at most $2^{30}$ claims and 24 deferred cells), the memory copy, and a constant and a term in the limbs of $d$ for building the tree. Each Keccak-256 call is priced per block of 136 bytes, at most 774000 for a block, of which leanVM's Keccak-f costs 335259. The root statement's size enters because the program hashes the root statement. Every other statement is read off a decoded witness.
+
+For a list of $2^{20}$ inputs, a node's budget is $2^{82} + 2^{56.6}$ word operations. The seed adds $2^{38.5}$ and the listed evaluations $2^{41.6}$. A tree of depth 2 costs about $2^{90.1}$ word operations in all.
+
 ## A bound with a number for fresh messages
 
 The theorem bounds the failure probability by five advantages, and that they are small for Keccak is an assumption stated in words. A bound with a number needs a hypothesis on Keccak, and for a fixed hash without a salt no such bound holds for every program: a program can have an accepted proof of a false statement written into it. A statement's digest is the public input of its proof, so a statement that lists a claim on a message chosen at random after the program is fixed has a salted transcript. For such claims there is a bound with a number.
@@ -232,7 +245,7 @@ In each bound the first terms come from leanVM's analysis against a random oracl
 - **The ideal-model bounds are evidence, not part of the theorem.** They bound each game separately. There is no statement about the whole tree against an ideal hash, because the tree's statements are about a guest that computes the real Keccak.
 - **The child count comes from leanVM's guest soundness.** The batching bound covers every node of the tree because the guest soundness statement gives every decoded witness at most 16 children, the guest program's own range check, a statement of the pinned fork branch.
 - **Signatures below the extraction depth are not recovered.** Extraction stops at a chosen depth $d$, and a claim that a node at that depth passes further down is reported as passed down, not as backed by a signature.
-- **The extractor's running time is bounded up to the work between program runs.** The bound counts the runs of leanVM's two cost-machine programs, the extractor and the witness decoder, each within its proved budget (see the section above). The work between runs is not counted: computing Keccak-256 on the listed inputs of at most 512 bytes (at most four Keccak-f[1600] calls per input, linear in the list's length), each node's statement digest (linear in the statement's encoding), encoding each run's input (linear in the proof, the list, and the execution's memory of at most $2^{30}$ words), and parsing each run's output (linear in its size).
+- **The extractor's running time is bounded for the whole program.** The tree extractor is one program of leanVM's cost machine, with a proved budget for its whole run: the runs of leanVM's extractor and decoder, Keccak-256 at the listed inputs and the guest's seed, each node's statement digest, and the work between the runs (see the section above). The budget depends on the root statement's size, because the program hashes the root statement.
 - **Data availability as leanDA defines it.** Where `DaHeld` holds through a node's matrix, the cells the DA root commits to are a codeword of leanDA's erasure code, the encoding of one payload per row (`daMatrix_encodes`). That cells served later for the root agree with this codeword is leanDA's position binding, a theorem of leanDA's formalization in the random-permutation model, not restated here.
 
 Completeness, that honest proofs are accepted, is part of leanVM's formalization and is not treated here.
@@ -247,13 +260,14 @@ Statements and proofs are kept apart, as in leanVM's formalization. `RecursionSt
 | `RecursionStatement/Tree.lean` | The tree adversary, the tree extractor, and what a good tree and an accepted root are. |
 | `RecursionStatement/Games.lean` | The five games, their advantages and the witness game's referee, with its running time argued. |
 | `RecursionStatement/Aggregation.lean` | The statement of the theorem, with the decoder as a parameter. |
-| `RecursionStatement/Cost.lean` | The statement on the extractor's running time, with the two programs as parameters, and what it does not count. |
+| `RecursionStatement/Cost.lean` | The statements on the extractor's running time: the runs at each node, with the two programs as parameters, and the tree extractor as one program with its budget. |
 | `RecursionStatement/Fresh.lean` | The bound with a number for claims on a fresh message, and its hypothesis on Keccak. |
 | `RecursionStatement/Generic.lean`, `Ideal.lean` | The games against an ideal permutation, one bound per game. |
 | `RecursionStatement/Check.lean`, `Doom.lean`, `Doom/` | leanVM's doom as a program, the parts of the referee. |
 | `Recursion/Tree.lean`, `Recursion/Aggregation.lean` | The main lemma and the step to the root's claims. |
 | `Recursion/Fresh.lean` | The bound for fresh messages: a broken claim gives an event at a node that carries it. |
 | `Recursion/Cost.lean` | The running time: each node's extraction as a run, the decoder's budget, and the node count. |
+| `Recursion/TreeProgram/` | The tree extractor as one program: its compiled functions, their prices, and that its output is the tree. |
 | `Recursion/RootGuard.lean`, `Recursion/HashReads.lean` | Every commitment's root is absorbed before the challenges that follow it, and the games read Keccak only where the verifier's runs do. |
 | `docs/games.md` | The five games in detail, with the argument for each assumption. |
 | `docs/report.pdf`, `docs/report.tex` | A short report in the style of a paper. |

@@ -9,6 +9,7 @@ module
 
 public import Recursion.Aggregation
 public import Recursion.Cost
+public import Recursion.TreeProgram.Run
 public import Recursion.RootGuard
 public import Recursion.HashReads
 public import Recursion.Fresh
@@ -37,6 +38,13 @@ against two random oracles (`Recursion.Rom`).
 deployed leanVM: the two parts of the statement `ExtractorRunningTime`
 (`RecursionStatement/Cost.lean`) at leanVM's compiled extractor on evaluations and its compiled
 guest witness decoder, `extractorRunningTime_of` at leanVM's guest soundness. Their axioms are
+Lean's three.
+
+`treeExtractorRunningTime` is the tree extractor as one program of the cost machine: the statement
+`TreeExtractorRunningTime` (`RecursionStatement/Cost.lean`) at `treeExtractorProgram`
+(`Recursion/TreeProgram/`), which holds leanVM's compiled extractor on evaluations and compiled
+guest decoder and computes, besides their runs, the guest's seed, the listed evaluations and each
+node's statement digest with Keccak-256 compiled on leanVM's compiled Keccak-f. Its axioms are
 Lean's three.
 
 The two facts about where the hash enters, which are not end statements, have their axioms checked
@@ -113,6 +121,19 @@ theorem extractorRunningTime (L : List Bytes) (d : ℕ) (s : NodeStatement) (π 
 example : ExtractorRunningTime compiledEvaluationsExtractor compiledGuestWitnessDecoder :=
   ⟨nodeExtractionComputed, extractorRunningTime⟩
 
+/-- **The tree extractor as one program of leanVM's cost machine**: `treeExtractorProgram`, of
+size at most `treeExtractorSizeBound`, run on the guest program, the list, the depth, the root
+statement and its proof within `treeExtractorBudget L d s`, outputs the tree: its output, parsed,
+is `extractTree compiledGuestWitnessDecoder L d s π`. -/
+theorem treeExtractorRunningTime (L : List Bytes) (d : ℕ) (s : NodeStatement) (π : Proof) :
+    (Cost.outputWithin TreeProgram.treeExtractorProgram treeExtractorSizeBound
+        (treeExtractorBudget L d s) (encodeTreeExtractorInput L d s π)).bind decodeTree =
+      some (extractTree compiledGuestWitnessDecoder L d s π) :=
+  TreeProgram.treeExtractorRunningTime_of L d s π
+
+/-- The tree extractor's statement, checked against the statement library. -/
+example : TreeExtractorRunningTime TreeProgram.treeExtractorProgram := treeExtractorRunningTime
+
 /-- **Soundness for fresh messages for the deployed leanVM**: under `ZeroTestingIdeal`, a
 leanXMSS, leanSPHINCS or DA claim on a uniformly random message is broken with probability at most
 the awareness and collision advantages plus `κ` times the expected attempts times
@@ -175,6 +196,10 @@ end Recursion
 /-- info: 'Recursion.extractorRunningTime' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Recursion.extractorRunningTime
+
+/-- info: 'Recursion.treeExtractorRunningTime' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.treeExtractorRunningTime
 
 /-- info: 'Recursion.recursionKnowledgeSoundness_compiled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
