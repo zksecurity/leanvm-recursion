@@ -345,4 +345,153 @@ theorem hEntry_sound {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ) {cut 
   have hp := (replayAt_suffix ℓ (by omega : j + 1 ≤ ℓ.length)).subset (newPath_mem hn)
   exact eval_sound (projectLog_consistent hc) (mem_evals_of_path hp hu)
 
+/-! ## The IV's hash entry -/
+
+theorem mem_uDom_of_mem {ℓ : SplitLog} {x a : KeccakState} (h : (.fwd .u x, a) ∈ ℓ) :
+    x ∈ uDom ℓ := by
+  simp only [uDom, uEdges, List.mem_map, List.mem_filterMap]
+  exact ⟨(x, a), ⟨_, h, rfl⟩, rfl⟩
+
+theorem mem_vDom_of_mem {ℓ : SplitLog} {m a : KeccakState} (h : (.fwd .v m, a) ∈ ℓ) :
+    m ∈ vDom ℓ := by
+  simp only [vDom, vEdges, List.mem_map, List.mem_filterMap]
+  exact ⟨(m, a), ⟨_, h, rfl⟩, rfl⟩
+
+theorem length_absBlk (data : Bytes) (c : ℕ) :
+    (absBlk (data.length / rate) data c).length = rate := by
+  have hr : rate = 136 := rfl
+  have hdiv : rate * (data.length / rate) ≤ data.length := Nat.mul_div_le _ _
+  unfold absBlk
+  split
+  · rename_i hlt
+    have : rate * c + rate ≤ data.length := by
+      have : rate * (c + 1) ≤ rate * (data.length / rate) := Nat.mul_le_mul_left _ (by omega)
+      rw [Nat.mul_succ] at this; omega
+    simp only [List.length_take, List.length_drop]; omega
+  · rw [length_padBlock _ ?_]
+    · rfl
+    · simp only [List.length_drop]
+      have := Nat.mod_lt data.length (show 0 < rate by rw [hr]; norm_num)
+      rw [Nat.mod_eq_sub_mul_div] at this
+      rw [hr] at this ⊢
+      omega
+
+theorem keccakUnpadded_padded (m : Bytes) : keccakUnpadded (keccakPadded m) = some m :=
+  (unpad_eq_some_iff _ _).mpr rfl
+
+/-- **The IV's hash entry.** Off the flags, if a log holds both halves of every call of the IV's
+absorption over `V ∘ U`, its derived log has a hash entry at the IV input. -/
+theorem iv_hEntry {T : Tables} {ℓ : SplitLog} (hc : Consistent T ℓ) (hf : ¬ Flags ℓ) (cut : ℕ)
+    (iv : Bytes)
+    (hcalls : ∀ x ∈ absorbCalls T.perm (iv.length / rate) (Vector.replicate 25 0) iv,
+      (.fwd .u x, T.1 x) ∈ ℓ ∧ (.fwd .v (T.1 x), T.perm x) ∈ ℓ) :
+    ∃ u, (iv, u) ∈ leftOf (derivedLog cut iv ℓ) := by
+  set n := iv.length / rate
+  let s := absSt T.perm n (Vector.replicate 25 0) iv
+  let x : ℕ → KeccakState := fun c ↦ blockInput (s c) (absBlk n iv c)
+  have hxc : ∀ c ≤ n, x c ∈ absorbCalls T.perm n (Vector.replicate 25 0) iv := by
+    intro c hc
+    have hlen : c < (absorbCalls T.perm n (Vector.replicate 25 0) iv).length := by
+      rw [absorbCalls_length]; omega
+    have he := absorbCalls_getElem T.perm n (Vector.replicate 25 0) iv c hlen
+    rw [show x c = _ from he.symm]
+    exact List.getElem_mem hlen
+  obtain ⟨-, j, hj, -, -, hn⟩ := chain_paths hc hf s x n rfl (fun c _ ↦ rfl)
+    (fun c _ ↦ cap8_blockInput _ _) (fun c hc ↦ mem_uDom_of_mem (hcalls _ (hxc c hc)).1)
+    (fun c hc ↦ mem_vDom_of_mem (hcalls _ (hxc c hc)).2) n le_rfl
+  have hbytes : chainBytes s x n = keccakPadded iv := by
+    rw [← flatMap_absBlk]
+    exact flatMap_congr' fun c _ ↦ blockBytes_blockInput _ (length_absBlk iv c)
+  rw [hbytes] at hn
+  exact ⟨_, (mem_leftOf_derivedLog hc cut iv).mpr
+    ⟨j, hj, _, _, hn, keccakUnpadded_padded iv, rfl, Or.inr rfl⟩⟩
+
+/-! ## The derived log's hash is the listed hash -/
+
+theorem consistent_refereeLog (T : Tables) (prog : LeanIsaProgram) (input : PublicInput) (π : Proof)
+    (ℓA : SplitLog) : Consistent T (refereeLog T prog input π ℓA) := by
+  intro e he
+  simp only [refereeLog, List.mem_flatMap, callHalves, List.mem_cons, List.not_mem_nil,
+    or_false] at he
+  obtain ⟨x, -, rfl | rfl⟩ := he <;> simp [Tables.ans, Tables.perm]
+
+theorem consistent_mainLog {T : Tables} {ℓA : SplitLog} (h : Consistent T ℓA) (prog : LeanIsaProgram)
+    (z : PublicInput × Proof) : Consistent T (mainLog T prog z ℓA) := by
+  intro e he
+  rcases List.mem_append.mp he with he | he
+  · exact h e he
+  · exact consistent_refereeLog T prog z.1 z.2 ℓA e he
+
+/-- Both halves of every referee call are in the main log. -/
+theorem halves_mem_mainLog (T : Tables) (prog : LeanIsaProgram) (z : PublicInput × Proof)
+    (ℓA : SplitLog) {x : KeccakState} (hx : x ∈ refereeCalls T prog z.1 z.2 ℓA) :
+    (.fwd .u x, T.1 x) ∈ mainLog T prog z ℓA ∧ (.fwd .v (T.1 x), T.perm x) ∈ mainLog T prog z ℓA := by
+  constructor <;> refine List.mem_append_right _ (List.mem_flatMap.mpr ⟨x, hx, ?_⟩) <;>
+    simp [callHalves]
+
+theorem lookH_of_sound {ℓ' : Log} {hash : Bytes → Digest}
+    (h : ∀ m u, (m, u) ∈ leftOf ℓ' → hash m = u) (x : Bytes) :
+    lookH ℓ' x = if x ∈ (leftOf ℓ').map Prod.fst then some (hash x) else none := by
+  split
+  · rename_i hx
+    rcases hl : lookH ℓ' x with _ | u
+    · exact absurd hx ((pairLookup_eq_none_iff _ x).mp hl)
+    · obtain ⟨i, hi, hei, -⟩ := (pairLookup_eq_some_iff _ x u).mp hl
+      rw [h x u (by rw [← hei]; exact List.getElem_mem hi)]
+  · exact (pairLookup_eq_none_iff _ x).mpr (by assumption)
+
+theorem keccakUnpadded_nil : keccakUnpadded [] = none := by
+  rcases h : keccakUnpadded [] with _ | m
+  · rfl
+  · have := congrArg List.length ((unpad_eq_some_iff _ _).mp h)
+    rw [length_padded] at this
+    simp at this
+
+/-- **The derived log of the main log answers the hash as the list explains it**, off the flags. -/
+theorem lookH_derivedLog_main {T : Tables} {ℓA : SplitLog} (hcA : Consistent T ℓA)
+    (prog : LeanIsaProgram) (z : PublicInput × Proof) (hf : ¬ Flags (mainLog T prog z ℓA)) :
+    lookH (derivedLog ℓA.length (ivInput prog) (mainLog T prog z ℓA)) =
+      listedTable prog (splitHash T) (splitListed ℓA) := by
+  have hc := consistent_mainLog hcA prog z
+  set ℓ := mainLog T prog z ℓA with hℓ
+  have hre : ∀ j ≤ ℓA.length, replayAt ℓ j = replayAt ℓA j := fun j hj ↦ by
+    rw [replayAt, replayAt, hℓ, mainLog, List.take_append_of_le_length hj]
+  funext x
+  rw [lookH_of_sound (hash := fun m ↦ Id.run (keccak256With (fun s ↦ pure (T.perm s)) m))
+    (fun m u h ↦ hEntry_sound hc h)]
+  simp only [listedTable, listedAnswers, splitHash]
+  congr 1
+  apply propext
+  rw [List.mem_map]
+  constructor
+  · rintro ⟨⟨m, u⟩, hmu, rfl⟩
+    obtain ⟨j, hj, s', bs, hn, hu, rfl, hcut⟩ := (mem_leftOf_derivedLog hc _ _).mp hmu
+    rcases hcut with hcut | rfl
+    · right
+      rw [hre _ hcut.le, hre _ hcut] at hn
+      have hp := (replayAt_suffix ℓA (by omega : j + 1 ≤ ℓA.length)).subset (newPath_mem hn)
+      exact List.mem_map.mpr ⟨_, mem_evals_of_path hp hu, rfl⟩
+    · exact List.mem_cons_self
+  · intro hx
+    rcases List.mem_cons.mp hx with rfl | hx
+    · obtain ⟨u, hu⟩ := iv_hEntry hc hf ℓA.length (ivInput prog) fun y hy ↦
+        halves_mem_mainLog T prog z ℓA (by rw [refereeCalls_eq]; exact List.mem_append_left _ hy)
+      exact ⟨_, hu, rfl⟩
+    · simp only [splitListed, List.mem_map] at hx
+      obtain ⟨⟨m, d⟩, hmd, rfl⟩ := hx
+      simp only [keccakEvaluationsOfTranscript, List.mem_filterMap, Option.map_eq_some_iff,
+        Prod.mk.injEq] at hmd
+      obtain ⟨⟨s', bs⟩, hp, m', hm', rfl, -⟩ := hmd
+      have hp' : (s', bs) ∈ (replayAt ℓA ℓA.length).spongePaths := by
+        rw [replayAt, List.take_length, dstates_replay]; exact hp
+      clear hp
+      have hp := hp'
+      rcases mem_replayAt hcA _ hp with h0 | ⟨j, hj, -, hn⟩
+      · simp only [Prod.mk.injEq] at h0
+        rw [h0.2, keccakUnpadded_nil] at hm'
+        cases hm'
+      · rw [← hre _ hj.le, ← hre _ hj] at hn
+        refine ⟨_, (mem_leftOf_derivedLog hc _ _).mpr ⟨j, ?_, _, _, hn, hm', rfl, Or.inl hj⟩, rfl⟩
+        simp only [hℓ, mainLog, List.length_append]; omega
+
 end Recursion.Split
