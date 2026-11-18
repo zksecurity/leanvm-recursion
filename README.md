@@ -190,7 +190,7 @@ Batching correlation intractability at nodes with fewer than $M$ children, where
 Q \cdot \max(M, 1) \cdot 2^{-191} \;+\; 5\,Q^2 \cdot 2^{-256} \;+\; \big(Q_A + N\,Q_B \cdot 2^{32}\big)^2 \cdot 2^{-508}
 ```
 
-Collision, in two parts. A collision among the listed inputs, for programs whose encoding has at most $b$ bytes:
+Collision, in three parts. A collision among the listed inputs, for programs whose encoding has at most $b$ bytes:
 
 ```math
 5\,(Q_A + N)^2 \cdot 2^{-256} \;+\; \big(Q_A + N\,(\lfloor b/136 \rfloor + 1)\big)^2 \cdot 2^{-508}
@@ -201,6 +201,20 @@ A collision between statement digests, for statements whose encodings have at mo
 ```math
 5\,(Q_A + 6N)^2 \cdot 2^{-256} \;+\; \big(Q_A + 6N\,(\lfloor b/136 \rfloor + 1)\big)^2 \cdot 2^{-508}
 ```
+
+A collision between two different DA claims:
+
+```math
+5\,(Q_A + 2N)^2 \cdot 2^{-256} \;+\; (Q_A + 2N)^2 \cdot 2^{-508}
+```
+
+Membership correlation intractability, for $N$ matrices of at most 1024 rows, with $Q = Q_A + 263171\,N$ and $Q' = Q_A + 2229251\,N$, the queries and the permutation calls of committing to a matrix and deriving its challenge:
+
+```math
+Q \cdot 2^{-178} \;+\; 65\,Q^2 \cdot 2^{-256} \;+\; Q'^2 \cdot 2^{-508}
+```
+
+Every node of the tree with a bad membership challenge gives such a record at Keccak.
 
 In each bound the first terms come from leanVM's analysis against a random oracle, $2^{-128}$ per query being the soundness error of its proof system, and the last term is the price of moving from random oracles to the random permutation underneath Keccak. The number of records enters only through the queries needed to check them, never as a factor in front.
 

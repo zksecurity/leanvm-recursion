@@ -17,6 +17,38 @@ public import LeanVM.Protocol.Compile.Rom.Bridge
 /-!
 # Membership against two random oracles
 
+In leanVM's two-oracle model (Keccak-256 `H` and Keccak-f[1600] `F` independent random oracles),
+an adversary outputs records, a DA root and the rows of a matrix, and the experiment computes for
+each of the first `N` of the DA shape the root its rows commit to and its root's membership
+challenge (`membershipCheck`): `H` of LeanDA's label, then `F` of the sponge's input seeded with it
+and the root, then `F` of that answer's duplex input, whose first three lanes are the challenge.
+
+The argument is `lean_da`'s straight-line one (`StraightBad.lean`) on leanVM's ordered log. A log is
+**good** (`DaGood`) when its hash answers are injective, its permutation answers have distinct
+capacities, and every root whose challenge the log fixes (`daChal`) accepts it (`Accepts`): every
+matrix whose commitment's inputs the log answers, which commits to the root and passes the test at
+the challenge, is a matrix of codewords.
+
+* **One root, one padded matrix** (`paddedCell_eq_of_commit`): over a hash injective on the inputs,
+  two matrices of any row counts with one root have the same padded cells. Trees of different
+  depths have different roots, a cell's bytes being longer than a node's (`not_lt_logPaddedRowCount`).
+* **A fresh hash answer** keeps a log good unless it collides with an answer, is a digest an input
+  carries, or is the IV or the root of a fresh sponge input among the permutation inputs
+  (`daGood_append_inl`), at most `65 (|ℓ| + 1)` digests (`sum_badHDa_le`).
+* **A fresh permutation answer** keeps a log good unless its capacity collides with or predicts one
+  of the log's (leanVM's `BadF`), or it is the second sample of a root committed to a matrix with a
+  row off the code, at which that row passes (`daGood_append_inr`). The root is unique by the
+  distinct capacities, and the row by the padded matrix's uniqueness, so this has probability at
+  most `(2^14 - 1) / 2^192` (`step_inr_le`, through leanVM's uniform challenge `sum_challengeOf_div`
+  and `lean_da`'s `card_acceptSet_le`).
+* So a log run of `Q` queries ends good except with probability at most
+  `Q · (membershipε + membershipFailBound Q)` (`prob_not_daGood_le`, leanVM's potential bound
+  `prEvent_run_loggedRO_le_of_freshStepBelow`), and at a good log no record of the experiment is bad
+  (`not_membershipBad_of_good`). **`membership_rom`** is this bound for the experiment, of at most
+  `membershipQueryBound` calls per record (`isTotalQueryBound_membershipCheck`).
+
+`membershipBad_of_node`: a node with a bad membership challenge gives a record of the DA shape that
+is bad at Keccak.
 -/
 
 namespace Recursion.Rom
@@ -463,6 +495,13 @@ theorem sum_ind_eq_card {γ : Type} [Fintype γ] (p : γ → Prop) [DecidablePre
         rw [Finset.sum_ite, Finset.sum_const_zero, add_zero, Finset.sum_const, nsmul_eq_mul,
           mul_one]
 
+/-- An indicator sum is at most the size of a set holding the predicate. -/
+theorem sum_ind_le_card {γ : Type} {_ : Fintype γ} (p : γ → Prop) (S : Finset γ)
+    (hS : ∀ c, p c → c ∈ S) : ∑ c, ind (p c) ≤ S.card := by
+  classical
+  rw [sum_ind_eq_card]
+  exact_mod_cast Finset.card_le_card fun c hc ↦ hS c (Finset.mem_filter.mp hc).2
+
 /-- At most `64` digests are blocks of an input. -/
 theorem sum_chunks_le (y : List UInt8) : ∑ u : Digest, ind (u.toBytes ∈ LeanDa.chunks y) ≤ 64 := by
   rw [sum_ind_eq_card]
@@ -523,6 +562,409 @@ theorem sum_badHDa_le (ℓ : Log) (x : Bytes) :
         have : (leftOf ℓ).length * 1 + ((leftOf ℓ).length + 1) * 64 + (rightOf ℓ).length * 2 ≤
             65 * (ℓ.length + 1) := by omega
         exact_mod_cast this
+
+/-! ## A fresh permutation answer -/
+
+/-- **A fresh permutation answer keeps a log good** unless its capacity is bad (`BadF`) or it is the
+sample of a root whose matrices then pass the test without being codewords. -/
+theorem daGood_append_inr {ℓ : Log} (hg : DaGood ℓ) {s : KeccakState} (hs : lookF ℓ s = none)
+    {u : KeccakState} (hb : ¬ BadF ℓ s u)
+    (hacc : ∀ hd R s₁, lookH ℓ LeanDa.membershipLabel = some hd →
+      lookF ℓ (LeanDa.freshSpongeInput hd.toBytes R) = some s₁ →
+      LeanDa.duplexInput ⟨s₁, []⟩ = s → Accepts ℓ R (zOf u)) :
+    DaGood (ℓ ++ [.inr (s, u)]) := by
+  have hH : lookH (ℓ ++ [.inr (s, u)]) = lookH ℓ := funext (lookH_append_inr ℓ (s, u))
+  have hF := lookF_append_inr hs u
+  have hdh : daHashOf (ℓ ++ [.inr (s, u)]) = daHashOf ℓ := by
+    funext a
+    simp only [daHashOf, hH]
+  have hA : ∀ R z, Accepts (ℓ ++ [.inr (s, u)]) R z ↔ Accepts ℓ R z := fun R z ↦ by
+    unfold Accepts daDom
+    rw [hdh, hH]
+  refine ⟨hH ▸ hg.1, fun y y' v v' hy hy' hc ↦ ?_, fun R z hR ↦ ?_⟩
+  · rw [hF] at hy hy'
+    by_cases h1 : y = s <;> by_cases h2 : y' = s
+    · rw [h1, h2]
+    · simp only [h1, h2, ↓reduceIte, Option.some.injEq] at hy hy'
+      subst hy
+      exact absurd (Or.inl ⟨v', mem_fOuts_of_lookF hy', hc.symm⟩) hb
+    · simp only [h1, h2, ↓reduceIte, Option.some.injEq] at hy hy'
+      subst hy'
+      exact absurd (Or.inl ⟨v, mem_fOuts_of_lookF hy, hc⟩) hb
+    · simp only [h1, h2, ↓reduceIte] at hy hy'
+      exact hg.2.1 y y' v v' hy hy' hc
+  rw [hA]
+  obtain ⟨hd, s₁, t, hhd, hs₁, ht, rfl⟩ := daChal_eq_some hR
+  rw [hH] at hhd
+  rw [hF] at hs₁ ht
+  by_cases hfs : LeanDa.freshSpongeInput hd.toBytes R = s
+  · simp only [hfs, ↓reduceIte, Option.some.injEq] at hs₁
+    subst hs₁
+    exfalso
+    by_cases hds : LeanDa.duplexInput ⟨u, []⟩ = s
+    · refine hb (Or.inr (Or.inl ⟨s, List.mem_cons_self, ?_⟩))
+      rw [← hds, capOf_duplexInput]
+    · simp only [hds, ↓reduceIte] at ht
+      refine hb (Or.inr (Or.inl ⟨_, List.mem_cons_of_mem _ (mem_fIns_of_lookF ht), ?_⟩))
+      rw [capOf_duplexInput]
+  simp only [hfs, ↓reduceIte] at hs₁
+  by_cases hds : LeanDa.duplexInput ⟨s₁, []⟩ = s
+  · simp only [hds, ↓reduceIte, Option.some.injEq] at ht
+    subst ht
+    exact hacc hd R s₁ hhd hs₁ hds
+  · simp only [hds, ↓reduceIte] at ht
+    exact hg.2.2 R _ (by simp [daChal, hhd, hs₁, ht])
+
+/-- The challenge of a uniform state falls into the accepting set of a row off the code with
+probability at most `(2^14 - 1) / 2^192`. -/
+theorem sum_zOf_accept_le {w : LeanDa.Row} (hw : w ∉ LeanDa.rsCode) :
+    (∑ u : KeccakState, ind (LeanDa.innerProduct (LeanDa.dualCodewordAt (zOf u)) w = 0)) /
+      Fintype.card KeccakState ≤ membershipε := by
+  have hz : (∑ u : KeccakState, ind (LeanDa.innerProduct (LeanDa.dualCodewordAt (zOf u)) w = 0)) =
+      ∑ u : KeccakState, ind (LeanDa.innerProduct (LeanDa.dualCodewordAt (challengeOf u)) w = 0) :=
+    Finset.sum_congr rfl fun u _ ↦ by rw [LeanDa.challengeOf_eq u]; rfl
+  have hA := (Nat.cast_le (α := ℝ≥0∞)).mpr (LeanDa.card_acceptSet_le hw)
+  have hc := sum_challengeOf_div (fun c ↦ ind (LeanDa.innerProduct (LeanDa.dualCodewordAt c) w = 0))
+  rw [hz, hc, card_E]
+  refine (ENNReal.div_le_div_right ((sum_ind_le_card _ (LeanDa.acceptSet w)
+    fun _ hc ↦ by rw [LeanDa.mem_acceptSet]; exact hc).trans hA) _).trans (le_of_eq ?_)
+  rw [membershipε, ENNReal.natCast_sub]
+  norm_num
+
+/-- **A fresh permutation answer spoils a good log** with probability at most
+`(2 |ℓ| + 2) · 2^-256 + (2^14 - 1) / 2^192`. -/
+theorem step_inr_le {ℓ : Log} (hg : DaGood ℓ) {s : KeccakState} (hs : lookF ℓ s = none) :
+    (∑ u, ind (¬ DaGood (ℓ ++ [.inr (s, u)]))) / Fintype.card KeccakState ≤
+      ((2 * ℓ.length + 2 : ℕ) : ℝ≥0∞) * 2⁻¹ ^ 256 + membershipε := by
+  classical
+  by_cases hex : ∃ hd R s₁ rows₀ i₀, lookH ℓ LeanDa.membershipLabel = some hd ∧
+      lookF ℓ (LeanDa.freshSpongeInput hd.toBytes R) = some s₁ ∧
+      LeanDa.duplexInput ⟨s₁, []⟩ = s ∧
+      LeanDa.commitIn (daHashOf ℓ) (LeanDa.cellsOfRows rows₀) ⊆ daDom ℓ ∧
+      LeanDa.commitCellsWithHash (daHashOf ℓ) (LeanDa.cellsOfRows rows₀) = R ∧
+      i₀ < rows₀.length ∧ rowFn (rows₀.getD i₀ []) ∉ LeanDa.rsCode
+  · obtain ⟨hd, R, s₁, rows₀, i₀, hhd, hs₁, hds, h₀, hR₀, hi₀, hcode⟩ := hex
+    set w := rowFn (rows₀.getD i₀ [])
+    have hpt : ∀ u, ind (¬ DaGood (ℓ ++ [.inr (s, u)])) ≤
+        ind (BadF ℓ s u) + ind (LeanDa.innerProduct (LeanDa.dualCodewordAt (zOf u)) w = 0) := by
+      intro u
+      refine (ind_mono fun hng ↦ ?_).trans (ind_or_le _ _)
+      by_contra hno
+      push Not at hno
+      refine hng (daGood_append_inr hg hs hno.1 fun hd' R' s₁' hhd' hs₁' hds' ↦ ?_)
+      rw [hhd] at hhd'
+      cases hhd'
+      have hc : capOf s₁' = capOf s₁ := by
+        rw [← capOf_duplexInput s₁' [], ← capOf_duplexInput s₁ [], hds, hds']
+      have hR := freshSpongeInput_root (hg.2.1 _ _ _ _ hs₁' hs₁ hc)
+      subst hR
+      exact accepts_of_row hg.1 h₀ hR₀ hi₀ hcode hno.2
+    calc (∑ u, ind (¬ DaGood (ℓ ++ [.inr (s, u)]))) / Fintype.card KeccakState
+        ≤ (∑ u, (ind (BadF ℓ s u) +
+            ind (LeanDa.innerProduct (LeanDa.dualCodewordAt (zOf u)) w = 0))) /
+            Fintype.card KeccakState := by gcongr with u; exact hpt u
+      _ = (∑ u, ind (BadF ℓ s u)) / Fintype.card KeccakState +
+            (∑ u, ind (LeanDa.innerProduct (LeanDa.dualCodewordAt (zOf u)) w = 0)) /
+              Fintype.card KeccakState := by rw [Finset.sum_add_distrib, ENNReal.add_div]
+      _ ≤ _ := add_le_add (sum_badF_div_le ℓ s) (sum_zOf_accept_le hcode)
+  · have hpt : ∀ u, ind (¬ DaGood (ℓ ++ [.inr (s, u)])) ≤ ind (BadF ℓ s u) := by
+      intro u
+      refine ind_mono fun hng ↦ ?_
+      by_contra hno
+      refine hng (daGood_append_inr hg hs hno fun hd R s₁ hhd hs₁ hds rows₁ h₁ hR₁ _ ↦ ?_)
+      intro row hrow
+      by_contra hcode
+      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hrow
+      exact hex ⟨hd, R, s₁, rows₁, i, hhd, hs₁, hds, h₁, hR₁, hi,
+        by rwa [List.getD_eq_getElem _ _ hi]⟩
+    calc (∑ u, ind (¬ DaGood (ℓ ++ [.inr (s, u)]))) / Fintype.card KeccakState
+        ≤ (∑ u, ind (BadF ℓ s u)) / Fintype.card KeccakState := by gcongr with u; exact hpt u
+      _ ≤ _ := (sum_badF_div_le ℓ s).trans le_self_add
+
+/-! ## The bound -/
+
+/-- The potential: `1` on a log that is not good. -/
+noncomputable def daPot (ℓ : Log) : ℝ≥0∞ := ind (¬ DaGood ℓ)
+
+/-- **The potential's step**: below `n` entries, a fresh answer raises it by at most
+`membershipε + membershipFailBound n` in expectation. -/
+theorem daPot_logStepBelow (n : ℕ) :
+    LogStepBelow n daPot (membershipε + membershipFailBound n) := by
+  have hfb : ∀ ℓ : Log, ℓ.length < n →
+      ((65 * (ℓ.length + 1) : ℕ) : ℝ≥0∞) / 2 ^ 256 ≤ membershipFailBound n := fun ℓ hl ↦ by
+    unfold membershipFailBound
+    gcongr
+    omega
+  refine ⟨fun ℓ x hl hx ↦ ?_, fun ℓ s hl hs ↦ ?_⟩
+  · by_cases hg : DaGood ℓ
+    · have hx' : lookH ℓ x = none := (lookL_eq_none_iff ℓ x).mpr hx
+      have hpt : ∀ u, daPot (ℓ ++ [.inl (x, u)]) ≤ ind (BadHDa ℓ x u) := fun u ↦
+        ind_mono fun hng ↦ by_contra fun hb ↦ hng (daGood_append_inl hg hx' hb)
+      calc (∑ u, daPot (ℓ ++ [.inl (x, u)])) / Fintype.card Digest
+          ≤ (∑ u, ind (BadHDa ℓ x u)) / Fintype.card Digest := by gcongr with u; exact hpt u
+        _ ≤ ((65 * (ℓ.length + 1) : ℕ) : ℝ≥0∞) / 2 ^ 256 := by
+            rw [card_digest, Nat.cast_pow, Nat.cast_ofNat]
+            gcongr
+            exact sum_badHDa_le ℓ x
+        _ ≤ daPot ℓ + (membershipε + membershipFailBound n) :=
+            (hfb ℓ hl).trans (le_add_self.trans le_add_self)
+    · rw [daPot, ind_of hg]
+      exact (avg_le_of_le fun u ↦ ind_le_one _).trans le_self_add
+  · by_cases hg : DaGood ℓ
+    · have hs' : lookF ℓ s = none := (lookR_eq_none_iff ℓ s).mpr hs
+      refine (step_inr_le hg hs').trans ?_
+      rw [add_comm (membershipε)]
+      refine le_add_left (add_le_add ?_ le_rfl)
+      refine le_trans ?_ (hfb ℓ hl)
+      rw [div_eq_mul_inv, ENNReal.inv_pow]
+      gcongr
+      omega
+    · rw [daPot, ind_of hg]
+      exact (avg_le_of_le fun u ↦ ind_le_one _).trans le_self_add
+
+/-- **A log run of `Q` queries ends good** except with probability at most
+`Q · (membershipε + membershipFailBound Q)`. -/
+theorem prob_not_daGood_le {α : Type} (X : OracleComp KeccakCalls α) (Q : ℕ)
+    (hX : IsTotalQueryBound X Q) :
+    Pr{let w ← (simulateQ loggedRO X).run []}[¬ DaGood w.2] ≤
+      Q * (membershipε + membershipFailBound Q) := by
+  have h := prEvent_run_loggedRO_le_of_freshStepBelow Q (daPot_logStepBelow Q) X Q hX []
+    (by simp) (fun _ ℓ ↦ ¬ DaGood ℓ) (fun z _ hz ↦ by rw [daPot, ind_of hz])
+  rwa [daPot, ind_of_not (not_not.mpr daGood_nil), zero_add] at h
+
+/-! ## The experiment at a log's answers -/
+
+theorem simulateQ_merkleRootM {m : Type → Type} [Monad m] [LawfulMonad m]
+    (impl : QueryImpl KeccakCalls m) (H : Bytes → OracleComp KeccakCalls Common.DigestBytes) :
+    ∀ (d : ℕ) (f : ℕ → OracleComp KeccakCalls Common.DigestBytes),
+      simulateQ impl (LeanDa.merkleRootMWithHash H d f) =
+        LeanDa.merkleRootMWithHash (fun a ↦ simulateQ impl (H a)) d (fun i ↦ simulateQ impl (f i))
+  | 0, _ => rfl
+  | d + 1, f => by
+    show simulateQ impl (LeanDa.merkleRootMWithHash H d (LeanDa.upMWithHash H f)) =
+      LeanDa.merkleRootMWithHash _ d (LeanDa.upMWithHash _ _)
+    rw [simulateQ_merkleRootM impl H d]
+    congr 1
+    funext i
+    simp only [LeanDa.upMWithHash, simulateQ_bind]
+
+theorem simulateQ_commitCellsM {m : Type → Type} [Monad m] [LawfulMonad m]
+    (impl : QueryImpl KeccakCalls m) (H : Bytes → OracleComp KeccakCalls Common.DigestBytes)
+    {r : ℕ} (c : Fin (r * 128) → LeanDa.Cell) :
+    simulateQ impl (LeanDa.commitCellsMWithHash H c) =
+      LeanDa.commitCellsMWithHash (fun a ↦ simulateQ impl (H a)) c := by
+  rw [LeanDa.commitCellsMWithHash, LeanDa.commitCellsMWithHash, simulateQ_merkleRootM]
+  congr 1
+  funext i
+  rw [LeanDa.blobRootMWithHash, LeanDa.blobRootMWithHash, simulateQ_merkleRootM]
+  rfl
+
+theorem simulateQ_daHash (ℓ : Log) (a : Bytes) :
+    simulateQ (lookImpl ℓ) (daHash a) = (lookH ℓ a).map Digest.toBytes := by
+  simp only [daHash, simulateQ_map, simulateQ_queryH]
+  rfl
+
+theorem simulateQ_challenge (ℓ : Log) (R : Common.DigestBytes) :
+    simulateQ (lookImpl ℓ) (LeanDa.membershipChallengeMWithHash daHash callKeccakF1600 R) =
+      daChal ℓ R := by
+  simp only [LeanDa.membershipChallengeMWithHash, LeanDa.Sponge.newWith,
+    LeanDa.Sponge.sampleWith, LeanDa.Sponge.duplexWith, simulateQ_bind, simulateQ_pure,
+    simulateQ_queryF, simulateQ_daHash, daChal]
+  rcases lookH ℓ LeanDa.membershipLabel with _ | hd
+  · rfl
+  simp only [implF, lookImpl, Option.map_some, Option.bind_eq_bind, Option.bind_some,
+    Option.pure_def]
+  have e : ∀ s, logLookup ℓ (.inr s) = lookF ℓ s := fun _ ↦ rfl
+  simp only [e]
+  rcases lookF ℓ (LeanDa.freshSpongeInput hd.toBytes R) with _ | s₁
+  · rfl
+  simp only [Option.bind_some]
+  rcases lookF ℓ (LeanDa.duplexInput ⟨s₁, []⟩) with _ | t <;> rfl
+
+/-- **A record's root and challenge at a log's answers**: the root is the commitment of the rows
+under the log's hash, every input of it answered, and the challenge is the log's for the record's
+root. -/
+theorem of_simulateQ_checkOne {ℓ : Log} {r : MembershipRecord} {root : Common.DigestBytes} {z : E}
+    (h : simulateQ (lookImpl ℓ) (membershipCheckOne r) = some (root, z)) :
+    root = LeanDa.commitCellsWithHash (daHashOf ℓ) (LeanDa.cellsOfRows r.2) ∧
+      LeanDa.commitIn (daHashOf ℓ) (LeanDa.cellsOfRows r.2) ⊆ daDom ℓ ∧
+      daChal ℓ r.1.toBytes = some z := by
+  simp only [membershipCheckOne, simulateQ_bind, simulateQ_pure, simulateQ_commitCellsM,
+    simulateQ_challenge] at h
+  obtain ⟨root', h1, h⟩ := Option.bind_eq_some_iff.mp h
+  obtain ⟨z', h2, h3⟩ := Option.bind_eq_some_iff.mp h
+  cases h3
+  have hg : ∀ a u, simulateQ (lookImpl ℓ) (daHash a) = some u → u = daHashOf ℓ a := by
+    intro a u hu
+    rw [simulateQ_daHash] at hu
+    obtain ⟨v, hv, rfl⟩ := Option.map_eq_some_iff.mp hu
+    simp [daHashOf, hv]
+  obtain ⟨hr, hin⟩ := LeanDa.commitCellsM_some (daHashOf ℓ) hg _ _ h1
+  refine ⟨hr, fun a ha hn ↦ hin a ha ?_, h2⟩
+  rw [simulateQ_daHash]
+  have : lookH ℓ a = none := by simpa [daDom] using hn
+  rw [this]
+  rfl
+
+theorem of_simulateQ_mapM {ℓ : Log} :
+    ∀ (rs : List MembershipRecord) (outs : List (Common.DigestBytes × E)),
+      simulateQ (lookImpl ℓ) (rs.mapM membershipCheckOne) = some outs →
+        ∀ p ∈ rs.zip outs, simulateQ (lookImpl ℓ) (membershipCheckOne p.1) = some p.2
+  | [], _, _, p, hp => by simp at hp
+  | r :: rs, outs, h, p, hp => by
+    rw [List.mapM_cons, simulateQ_bind] at h
+    obtain ⟨o, ho, h⟩ := Option.bind_eq_some_iff.mp h
+    rw [simulateQ_bind] at h
+    obtain ⟨os, hos, h⟩ := Option.bind_eq_some_iff.mp h
+    rw [simulateQ_pure] at h
+    cases h
+    rcases List.mem_cons.mp (by simpa using hp) with rfl | hp'
+    · exact ho
+    · exact of_simulateQ_mapM rs os hos p (by simpa using hp')
+
+/-- **No bad record at a good log**: the experiment's answers read from a good log make no record
+bad. -/
+theorem not_membershipBad_of_good {ℓ : Log} (hg : DaGood ℓ) {N : ℕ} {rs : List MembershipRecord}
+    {outs : List (Common.DigestBytes × E)}
+    (h : simulateQ (lookImpl ℓ) (membershipCheck N rs) = some outs) :
+    ∀ p ∈ (daRecords N rs).zip outs, ¬ MembershipBad p.1 p.2 := by
+  intro p hp ⟨hroot, horth, hcode⟩
+  obtain ⟨hr, hin, hz⟩ := of_simulateQ_checkOne (of_simulateQ_mapM _ outs h p hp)
+  exact hcode (hg.2.2 _ _ hz p.1.2 hin (hr.symm.trans hroot) horth)
+
+/-! ## The experiment's calls -/
+
+section Cost
+
+variable (w : KeccakCalls.Domain → ℕ)
+
+theorem cost_daHash (a : Bytes) : Common.QueryCostAtMost (daHash a) w (w (.inl a)) :=
+  Common.isWeightBound_map _ (Common.isWeightBound_query w (.inl a))
+
+theorem cost_merkleRootM (hw : ∀ a b, w (.inl (LeanDa.pairBytes a b)) ≤ 1) :
+    ∀ (d : ℕ) (f : ℕ → OracleComp KeccakCalls Common.DigestBytes) (c : ℕ),
+      (∀ i, Common.QueryCostAtMost (f i) w c) →
+        Common.QueryCostAtMost (LeanDa.merkleRootMWithHash daHash d f) w (2 ^ d * (c + 1))
+  | 0, f, c, hf => (hf 0).mono (by omega)
+  | d + 1, f, c, hf => by
+    have hup : ∀ i, Common.QueryCostAtMost (LeanDa.upMWithHash daHash f i) w (c + (c + 1)) :=
+      fun i ↦ (hf _).bind fun a ↦ (hf _).bind fun b ↦ (cost_daHash w _).mono (hw a b)
+    exact (cost_merkleRootM hw d _ _ hup).mono (le_of_eq (by ring))
+
+theorem cost_commitCellsM (hw : ∀ a b, w (.inl (LeanDa.pairBytes a b)) ≤ 1) (cc : ℕ)
+    (hcell : ∀ x, w (.inl (LeanDa.cellBytes x)) ≤ cc) {r : ℕ} (c : Fin (r * 128) → LeanDa.Cell) :
+    Common.QueryCostAtMost (LeanDa.commitCellsMWithHash daHash c) w
+      (LeanDa.paddedRowCount r * (2 ^ 7 * (cc + 1) + 1)) :=
+  cost_merkleRootM w hw _ _ _ fun _ ↦ cost_merkleRootM w hw 7 _ _ fun _ ↦
+    (cost_daHash w _).mono (hcell _)
+
+theorem cost_challenge (hlab : w (.inl LeanDa.membershipLabel) ≤ 1)
+    (hF : ∀ s, w (.inr s) ≤ 1) (R : Common.DigestBytes) :
+    Common.QueryCostAtMost (LeanDa.membershipChallengeMWithHash daHash callKeccakF1600 R) w
+      (1 + (1 + (1 + 0))) := by
+  unfold LeanDa.membershipChallengeMWithHash LeanDa.Sponge.newWith LeanDa.Sponge.sampleWith
+    LeanDa.Sponge.duplexWith
+  refine ((cost_daHash w _).mono hlab).bind fun iv ↦ ?_
+  simp only [bind_assoc, pure_bind]
+  refine ((Common.isWeightBound_query w (.inr _)).mono (hF _)).bind fun s ↦ ?_
+  refine ((Common.isWeightBound_query w (.inr _)).mono (hF _)).bind fun t ↦ ?_
+  exact Common.isWeightBound_pure _ w 0
+
+theorem paddedRowCount_le {r : ℕ} (hr : r ≤ LeanDa.maxRows) :
+    LeanDa.paddedRowCount r ≤ LeanDa.maxRows := by
+  unfold LeanDa.paddedRowCount LeanDa.logPaddedRowCount
+  have h : Nat.clog 2 r ≤ 10 := Nat.clog_le_of_le_pow (by simpa [LeanDa.maxRows] using hr)
+  calc 2 ^ Nat.clog 2 r ≤ 2 ^ 10 := Nat.pow_le_pow_right (by norm_num) h
+    _ = LeanDa.maxRows := rfl
+
+theorem cost_checkOne (hw : ∀ a b, w (.inl (LeanDa.pairBytes a b)) ≤ 1) (cc : ℕ)
+    (hcell : ∀ x, w (.inl (LeanDa.cellBytes x)) ≤ cc)
+    (hlab : w (.inl LeanDa.membershipLabel) ≤ 1) (hF : ∀ s, w (.inr s) ≤ 1)
+    {r : MembershipRecord} (hr : DaShape r.2) :
+    Common.QueryCostAtMost (membershipCheckOne r) w
+      (LeanDa.maxRows * (2 ^ 7 * (cc + 1) + 1) + 3) := by
+  refine ((cost_commitCellsM w hw cc hcell _).mono
+    (Nat.mul_le_mul_right _ (paddedRowCount_le hr.2.1))).bind fun _ ↦ ?_
+  exact (cost_challenge w hlab hF _).bind fun _ ↦ Common.isWeightBound_pure _ w 0
+
+theorem cost_mapM {c : ℕ} (rs : List MembershipRecord)
+    (h : ∀ r ∈ rs, Common.QueryCostAtMost (membershipCheckOne r) w c) :
+    Common.QueryCostAtMost (rs.mapM membershipCheckOne) w (rs.length * c) := by
+  induction rs with
+  | nil => exact Common.isWeightBound_pure _ w _
+  | cons r rs ih =>
+    rw [List.mapM_cons, List.length_cons, Nat.succ_mul, Nat.add_comm]
+    exact (h r List.mem_cons_self).bind fun _ ↦
+      (ih fun r' hr' ↦ h r' (List.mem_cons_of_mem _ hr')).bind fun _ ↦
+        Common.isWeightBound_pure _ w 0
+
+theorem length_daRecords_le (N : ℕ) (rs : List MembershipRecord) : (daRecords N rs).length ≤ N :=
+  (List.length_filter_le _ _).trans (List.length_take_le _ _)
+
+theorem daShape_of_mem_daRecords {N : ℕ} {rs : List MembershipRecord} {r : MembershipRecord}
+    (h : r ∈ daRecords N rs) : DaShape r.2 := by
+  simpa using (List.mem_filter.mp h).2
+
+/-- **The experiment's calls**, for a weight with the hashes of nodes and of the label and the
+permutation at most one, a cell's hash at most `cc`. -/
+theorem cost_membershipCheck (hw : ∀ a b, w (.inl (LeanDa.pairBytes a b)) ≤ 1) (cc : ℕ)
+    (hcell : ∀ x, w (.inl (LeanDa.cellBytes x)) ≤ cc)
+    (hlab : w (.inl LeanDa.membershipLabel) ≤ 1) (hF : ∀ s, w (.inr s) ≤ 1)
+    (N : ℕ) (rs : List MembershipRecord) :
+    Common.QueryCostAtMost (membershipCheck N rs) w
+      (N * (LeanDa.maxRows * (2 ^ 7 * (cc + 1) + 1) + 3)) :=
+  (cost_mapM w _ fun _ hr ↦ cost_checkOne w hw cc hcell hlab hF (daShape_of_mem_daRecords hr)).mono
+    (Nat.mul_le_mul_right _ (length_daRecords_le N rs))
+
+end Cost
+
+theorem isTotalQueryBound_of_cost {α : Type} :
+    ∀ {X : OracleComp KeccakCalls α} {n : ℕ}, Common.QueryCostAtMost X (fun _ ↦ 1) n →
+      IsTotalQueryBound X n := by
+  intro X
+  induction X using OracleComp.inductionOn with
+  | pure a => intro _ _; trivial
+  | query_bind t k ih =>
+    intro n h
+    rw [Common.isWeightBound_query_bind_iff] at h
+    exact isTotalQueryBound_query_bind_iff.mpr ⟨h.1, fun u ↦ ih u (h.2 u)⟩
+
+
+/-- The experiment makes at most `membershipQueryBound` calls per record. -/
+theorem isTotalQueryBound_membershipCheck (N : ℕ) (rs : List MembershipRecord) :
+    IsTotalQueryBound (membershipCheck N rs) (N * membershipQueryBound) :=
+  isTotalQueryBound_of_cost (cost_membershipCheck _ (fun _ _ ↦ le_rfl) 1 (fun _ ↦ le_rfl) le_rfl
+    (fun _ ↦ le_rfl) N rs)
+
+/-! ## The bound -/
+
+/-- **Membership against two random oracles**: an adversary of `QA` queries outputs records, and
+the experiment computes the roots and challenges of the first `N` of the DA shape. The probability
+that one of them is bad at the answers it read is at most
+`(QA + N · membershipQueryBound) · (membershipε + membershipFailBound (QA + N · membershipQueryBound))`.
+-/
+theorem membership_rom (A : OracleComp KeccakCalls (List MembershipRecord)) (QA : ℕ)
+    (hA : IsTotalQueryBound A QA) (N : ℕ) :
+    Pr{let w ← (simulateQ loggedRO
+        (A >>= fun rs ↦ (fun b ↦ (rs, b)) <$> membershipCheck N rs)).run []}[
+      ¬ DaGood w.2] ≤
+      (QA + N * membershipQueryBound : ℕ) *
+        (membershipε + membershipFailBound (QA + N * membershipQueryBound)) :=
+  prob_not_daGood_le _ _ (isTotalQueryBound_bind hA fun rs ↦
+    (isQueryBound_map_iff _ _ _ _ _).mpr (isTotalQueryBound_membershipCheck N rs))
+
+/-! ## The tree's nodes -/
+
+/-- **A node with a bad membership challenge is a bad record at Keccak**: its claim's root and its
+matrix's rows. -/
+theorem membershipBad_of_node (n : TreeNode) (h : MembershipBadAt n) :
+    ∃ r : MembershipRecord, DaShape r.2 ∧
+      MembershipBad r (LeanDa.commitCells keccakF1600 (LeanDa.cellsOfRows r.2),
+        Da.membershipChallengeOf r.1) := by
+  obtain ⟨_, -, claim, matrix, -, hclaim, ⟨h1, h2, h3, h4, h5⟩, hcode⟩ := h
+  refine ⟨(claim.daRoot, matrix.rows), ⟨h1, h2, h3⟩, h4, fun row hrow ↦ ?_, hcode⟩
+  have := h5 row hrow
+  rwa [hclaim] at this
 
 end
 end Recursion.Rom

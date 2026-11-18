@@ -1,7 +1,7 @@
 /-
   RecursionStatement.Games
 
-  The four games of a tree adversary against Keccak, their advantages, and the program that
+  The five games of a tree adversary against Keccak, their advantages, and the program that
   referees the witness-CI game.
 -/
 
@@ -11,12 +11,14 @@ public import RecursionStatement.Tree
 public import RecursionStatement.Doom
 
 /-!
-# The four games
+# The five games
 
 Knowledge soundness with a real hash cannot read a random oracle's query log. Here the adversary
 outputs, next to its root statement and proof, the list of the Keccak-256 inputs it computed, and
 the tree extractor reads only that list. An accepted root whose extracted tree is not good is then
-one of four breaks of Keccak, each a game the same tree adversary plays.
+one of four breaks of Keccak, and one whose claims the tree does not hold is one of five, each a
+game the same tree adversary plays: the fifth is the membership challenge the outer verifier
+derives from the DA root.
 
 **Doom.** leanVM proves its verifier sound round by round. Its proof defines a *doom* predicate on
 the prefixes of a transcript, the state function of round-by-round soundness: it holds at the start

@@ -10,6 +10,7 @@ module
 public import RecursionStatement.Games
 public import Recursion.Core
 public import LeanVM.Guest.Binding
+public import LeanDa.Security
 
 /-!
 # Knowledge soundness of the recursion
@@ -34,7 +35,9 @@ a good tree by the same induction (`xmss_held`, `sphincs_held`, `da_held`).
 soundness, the probability that the root is accepted and the extracted tree is not good is at most
 the sum of the four games' advantages. A node event is a break of one game (`le_advantages`, a union
 bound), and the headline `aggregationSoundness_of` follows from the application lemma the same
-way.
+way, with the membership game and the DA claims' collision as the fifth advantage and a part of
+the collision advantage (`le_advantages_da`). A held DA matrix is LeanDA's encoding of a message
+(`daMatrix_encodes`).
 -/
 
 namespace Recursion
@@ -363,6 +366,25 @@ theorem daHeld_of_good {L : List Bytes} {d : ℕ} {s : NodeStatement} {π : Proo
   · exact Or.inl fun R' hR ↦ by
       cases hR
       exact Or.inr (Or.inl ⟨n, hn, by rw [hl, Nat.zero_add], he⟩)
+
+/-- **A matrix of codewords is LeanDA's encoding of a message**: the cells of a matrix whose rows
+are codewords form a codeword of LeanDA's erasure code, the encoding of one payload per row. -/
+theorem daMatrix_encodes {m : Da.MatrixWitness} (hc : RowsAreCodewords m) :
+    LeanDa.cellsOfRows m.rows ∈ (LeanDa.leanDaErasureCode m.rows.length).code := by
+  rw [LeanDa.mem_code_iff]
+  intro i
+  have hrow : LeanDa.matrixRow (LeanDa.cellsOfRows m.rows) i =
+      fun b : Fin (2 ^ 15) ↦ (m.rows[i]).getD b 0 := by
+    funext b
+    have hb := b.isLt
+    have h1 : (128 * (i : ℕ) + (b : ℕ) / 256) / 128 = i := by omega
+    have h2 : (128 * (i : ℕ) + (b : ℕ) / 256) % 128 = (b : ℕ) / 256 := by omega
+    have h3 : 256 * ((b : ℕ) / 256) + (b : ℕ) % 256 = b := by omega
+    simp only [LeanDa.matrixRow, LeanDa.cellsOfRows, LeanDa.cellPosition, h1, h2, h3,
+      List.getD_eq_getElem _ _ i.isLt]
+    rfl
+  rw [hrow]
+  exact hc _ (List.getElem_mem _)
 
 /-- **The application statement**: an accepted root's tree holds its signature and DA claims, or
 an event holds at one of its nodes, or a node's DA claim collides with the one the outer verifier

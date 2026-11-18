@@ -31,7 +31,7 @@ open scoped ENNReal
 @[expose] public section
 
 /-- **Soundness of aggregation**: an accepted root whose signature and DA claims are not held by
-the extracted tree is one of the four breaks. -/
+the extracted tree is one of the five breaks. -/
 def AggregationSoundness (D : Cost.MachineProgram) : Prop :=
   ∀ {Ω : Type} (μ : PMF Ω) (A : Ω → TreeOutput) (d : ℕ),
     μ.toOuterMeasure {ω | RootAccepted (A ω).statement (A ω).proof (A ω).daRoot ∧

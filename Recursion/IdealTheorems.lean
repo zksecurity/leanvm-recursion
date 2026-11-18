@@ -8,6 +8,8 @@
 import Recursion.Rpm.Core
 import Recursion.Rpm.Batching
 import Recursion.Rpm.DigestCollision
+import Recursion.Rpm.DaClaimCollision
+import Recursion.Rpm.Membership
 import Recursion.Rom.Numbers
 import Recursion.BatchingNode
 
@@ -20,7 +22,9 @@ intractability as one. This file is not a
 `module`: it imports leanVM's transfer to the random-permutation model, whose files are not
 modules. `coreEvents_rpm_closed` is the awareness and witness-CI bound in closed form,
 `Q · 2^-128 + 9 Q² · 2^-256 + Q'² · 2^-508` for `Q = QA + 12674 N` and
-`Q' = QA + 12674 · 2^30 · N`. The axioms are Lean's three.
+`Q' = QA + 12674 · 2^30 · N`; `membership_rpm_closed` is the membership bound in closed form,
+`Q · 2^-178 + 65 Q² · 2^-256 + Q'² · 2^-508` for `Q = QA + 263171 N` and `Q' = QA + 2229251 N`.
+The axioms are Lean's three.
 -/
 
 namespace Recursion
@@ -30,10 +34,11 @@ open LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd.Sound Recursion.Rom Recur
 open scoped ENNReal
 
 /-- **The ideal-model theorems**: one bound per game. -/
-theorem idealTheorems : AwarenessWitnessCIRpm ∧ BatchCIRpm ∧ CollisionRpm :=
+theorem idealTheorems : AwarenessWitnessCIRpm ∧ BatchCIRpm ∧ CollisionRpm ∧ MembershipCIRpm :=
   ⟨fun B Q hB N ↦ coreEvents_rpm B Q hB N, ⟨fun _ _ hb hM B Q hB N ↦ batching_rpm hb hM B Q hB N, batchingAtNodes⟩,
     ⟨fun b B Q hB N ↦ listCollision_rpm b B Q hB N,
-      fun b B Q hB N ↦ digestCollision_rpm b B Q hB N⟩⟩
+      fun b B Q hB N ↦ digestCollision_rpm b B Q hB N, fun B Q hB N ↦ daClaimCollision_rpm B Q hB N⟩,
+    ⟨fun B Q hB N ↦ membership_rpm B Q hB N, membershipBad_of_node⟩⟩
 
 /-- **Awareness and witness correlation intractability against an ideal permutation, in closed
 form.** -/
@@ -45,6 +50,17 @@ theorem coreEvents_rpm_closed (QA N : ℕ) :
         ((9 * (QA + N * leanVmQueryBound) ^ 2 : ℕ) : ℝ≥0∞) / 2 ^ 256 +
         ((QA + N * verifierPermCalls : ℕ) : ℝ≥0∞) ^ 2 / 2 ^ 508 := by
   exact add_le_add (coreBound_le QA N) (le_of_eq rfl)
+
+/-- **Membership correlation intractability against an ideal permutation, in closed form.** -/
+theorem membership_rpm_closed (QA N : ℕ) :
+    (QA + N * membershipQueryBound : ℕ) *
+          (membershipε + membershipFailBound (QA + N * membershipQueryBound)) +
+        rpmError (QA + N * membershipPermCalls) ≤
+      ((QA + 263171 * N : ℕ) : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 178 +
+        ((65 * (QA + 263171 * N) ^ 2 : ℕ) : ℝ≥0∞) / 2 ^ 256 +
+        ((QA + 2229251 * N : ℕ) : ℝ≥0∞) ^ 2 / 2 ^ 508 := by
+  rw [membershipQueryBound_eq, membershipPermCalls_eq, Nat.mul_comm N, Nat.mul_comm N]
+  exact add_le_add (membershipBound_le _) (le_of_eq rfl)
 
 end Recursion
 
@@ -59,3 +75,7 @@ end Recursion
 /-- info: 'Recursion.boundedBatchFalse_of_node' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Recursion.boundedBatchFalse_of_node
+
+/-- info: 'Recursion.membership_rpm_closed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.membership_rpm_closed

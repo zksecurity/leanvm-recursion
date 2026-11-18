@@ -32,7 +32,7 @@ For each game we give evidence of two kinds. The first is an argument for the re
 5\,(Q_A + N)^2 \cdot 2^{-256} \;+\; \big(Q_A + N\,(\lfloor b/136 \rfloor + 1)\big)^2 \cdot 2^{-508},
 ```
 
-and for $N$ pairs of statements whose encodings have at most $b$ bytes, a collision between statement digests has the same bound with $6N$ in place of $N$.
+for $N$ pairs of statements whose encodings have at most $b$ bytes, a collision between statement digests has the same bound with $6N$ in place of $N$, and for $N$ pairs of DA claims a collision between them has probability at most $5\,(Q_A + 2N)^2 \cdot 2^{-256} + (Q_A + 2N)^2 \cdot 2^{-508}$.
 
 **Status.** The game is defined in Lean, a win can be checked efficiently, and the ideal-model bound is proved.
 
@@ -71,7 +71,15 @@ The 17 is one more than the largest number of children, which leanVM's proof of 
 
 **Why we believe it is hard.** For a row that is not a codeword, the inner product with the dual codeword of $z$ is a nonzero polynomial in $z$ of degree below $2^{14}$, so at most $2^{14} - 1$ of the $2^{192}$ challenges are bad (leanDA's `card_acceptSet_le`). Without a collision the root determines the matrix, and the root enters the sponge before $z$ comes out. Given the matrix, the bad challenges are the roots of a polynomial that can be computed. As for the batching, this is correlation intractability for a sparse relation whose bad challenges are efficiently computable, here from the committed data, and it is zero-testing at the opening in the sense of [LS24, FS26], the test being the membership test.
 
-**Status.** The game is defined in Lean.
+**In the random-permutation model.** For $N$ matrices of at most 1024 rows, with $Q = Q_A + 263171\,N$ and $Q' = Q_A + 2229251\,N$, the queries and the permutation calls of committing to a matrix and deriving its challenge, the probability that a matrix commits to its root and passes the test at the root's challenge while a row is not a codeword is at most
+
+```math
+Q \cdot 2^{-178} \;+\; 65\,Q^2 \cdot 2^{-256} \;+\; Q'^2 \cdot 2^{-508}.
+```
+
+The first term is the test's error, $(2^{14} - 1) \cdot 2^{-192}$, per query. The argument is leanDA's for its code binding: without a collision a root determines its matrix, and a challenge is drawn only after the root is fixed.
+
+**Status.** The game is defined in Lean and the ideal-model bound is proved, with every node of the tree whose membership challenge is bad a record of it at Keccak. A win can be checked from the matrix and the root.
 
 ## Witness correlation intractability
 

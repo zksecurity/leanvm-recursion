@@ -31,9 +31,10 @@ adversary's own transcript (`transcriptInputs`, as leanVM's extractor reads it):
   children (`bound`); and every node of the tree whose decoding's deferred claim holds and one of
   whose child claims is false is such a record at Keccak for `M = 17`, leanVM's guest soundness
   giving every decoded witness at most `16` children (`nodes`);
-* `CollisionRpm`, collision resistance, its two parts: `Collision` for a program, the experiment
-  hashing its IV input (`listed`), and `HasCollisionWith` among a pair of seeded statements'
-  candidates, the experiment hashing their inputs (`statements`);
+* `CollisionRpm`, collision resistance, its three parts: `Collision` for a program, the experiment
+  hashing its IV input (`listed`), `HasCollisionWith` among a pair of seeded statements'
+  candidates, the experiment hashing their inputs (`statements`), and two different DA claims
+  with one digest, the experiment hashing their digests' inputs (`daClaims`);
 * `MembershipCIRpm`, membership correlation intractability: a record is a DA root and the rows of a
   matrix of the DA shape (`DaShape`), the experiment computing for each of the first `N` the root
   its rows commit to and the challenge of its root (`membershipCheck`), the event that the rows
@@ -128,6 +129,13 @@ def shortRecords (b N : ℕ) (rs : List DigestRecord) : List DigestRecord :=
 /-- Their candidate inputs. -/
 def shortInputs (b N : ℕ) (rs : List DigestRecord) : List Bytes :=
   (shortRecords b N rs).flatMap candidateInputs
+
+/-- A pair of DA claims, the record of a DA claim collision. -/
+abbrev DaClaimRecord : Type := DaClaim × DaClaim
+
+/-- The digests' inputs of the first `N` pairs of DA claims (`daClaimPreimage`, `64` bytes each). -/
+def daClaimInputs (N : ℕ) (rs : List DaClaimRecord) : List Bytes :=
+  (rs.take N).flatMap fun r ↦ [daClaimPreimage r.1, daClaimPreimage r.2]
 
 /-- A DA root and the rows of a matrix, the record of the membership game. -/
 abbrev MembershipRecord : Type := Digest × List (List K)
@@ -251,6 +259,16 @@ structure CollisionRpm : Prop where
           (collisionCandidates r.1 r.2.1 r.2.2.1 r.2.2.2)] ≤
         (Q + 6 * N : ℕ) * failBound leanVmSeeds (Q + 6 * N) +
           rpmError (Q + 6 * N * (b / 136 + 1))
+  /-- Two different DA claims with one digest. -/
+  daClaims :
+    ∀ (B : OracleComp (unifSpec + Common.permutationOracleSpec KeccakState)
+        (List DaClaimRecord)) (Q : ℕ),
+      Common.QueryCostAtMost B Common.permutationCallCost Q → ∀ N : ℕ,
+      Pr{let z ← Rpm.runAdversaryThen B (fun rs ↦ hashEach (daClaimInputs N rs))}[
+        ∃ r ∈ z.1.1.take N, daClaimPreimage r.1 ≠ daClaimPreimage r.2 ∧ ∃ d,
+          answersOf (daClaimInputs N z.1.1) z.1.2 (daClaimPreimage r.1) = some d ∧
+          answersOf (daClaimInputs N z.1.1) z.1.2 (daClaimPreimage r.2) = some d] ≤
+        (Q + 2 * N : ℕ) * failBound leanVmSeeds (Q + 2 * N) + rpmError (Q + 2 * N)
 
 /-- **Membership correlation intractability against an ideal permutation**, and the tree's nodes
 as its records. -/

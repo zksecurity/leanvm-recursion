@@ -9,6 +9,7 @@ module
 public import Recursion.Rom.Core
 public import Recursion.Rom.Collision
 public import Recursion.Rom.Batching
+public import Recursion.Rom.Membership
 
 /-!
 # The numbers
@@ -20,7 +21,8 @@ With `Q` the total number of queries (the adversary's and the experiment's):
 * each collision event (`failure_le`): `5 Q² · 2^-256`, `Q = QA + N` for the list's collision and
   `Q = QA + 6 N` for the statement digest's;
 * the batching (`batching_rom` with leanVM's `batchε_eq_pow` and `failBound_batchSeeds`),
-  `Q = QA + N · batchingQueryBound bytecode M`: `Q · max(M, 1) · 2^-191 + 5 Q² · 2^-256`.
+  `Q = QA + N · batchingQueryBound bytecode M`: `Q · max(M, 1) · 2^-191 + 5 Q² · 2^-256`;
+* membership (`membershipBound_le`), `Q = QA + 263171 N`: `Q · 2^-178 + 65 Q² · 2^-256`.
 -/
 
 namespace Recursion.Rom
@@ -80,6 +82,28 @@ theorem coreBound_le (QA N : ℕ) :
       rw [add_assoc, ENNReal.div_add_div_same, ← Nat.cast_add]
       congr 3
       ring
+
+/-- **The membership bound**: at most `Q · 2^-178 + 65 Q² · 2^-256`. -/
+theorem membershipBound_le (Q : ℕ) :
+    (Q : ℝ≥0∞) * (membershipε + membershipFailBound Q) ≤
+      (Q : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 178 + ((65 * Q ^ 2 : ℕ) : ℝ≥0∞) / 2 ^ 256 := by
+  rw [mul_add]
+  refine add_le_add (mul_le_mul_right ?_ _) (le_of_eq ?_)
+  · rw [membershipε]
+    calc ((2 : ℝ≥0∞) ^ 14 - 1) / 2 ^ 192 ≤ 2 ^ 14 / 2 ^ 192 := by gcongr; exact tsub_le_self
+      _ = (2 : ℝ≥0∞)⁻¹ ^ 178 := by
+        rw [← ENNReal.inv_pow, show (2 : ℝ≥0∞) ^ 192 = 2 ^ 14 * 2 ^ 178 by rw [← pow_add],
+          ENNReal.div_eq_inv_mul, ENNReal.mul_inv (by simp) (by simp), mul_right_comm,
+          ENNReal.inv_mul_cancel (by simp) (by simp), one_mul]
+  · rw [membershipFailBound, ← mul_div_assoc, ← Nat.cast_mul]
+    congr 2
+    ring
+
+/-- `membershipQueryBound = 263171`. -/
+theorem membershipQueryBound_eq : membershipQueryBound = 263171 := rfl
+
+/-- `membershipPermCalls = 2229251`. -/
+theorem membershipPermCalls_eq : membershipPermCalls = 2229251 := rfl
 
 end
 end Recursion.Rom
