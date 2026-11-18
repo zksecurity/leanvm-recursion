@@ -273,7 +273,7 @@ def refereeR (prog : LeanIsaProgram) (input : PublicInput) (π : Proof) (ℓA : 
     OracleComp SplitOracles Unit :=
   simulateQ halfP (refereeP prog input π ℓA)
 
-theorem run_simulateQ_recordP (T : Tables) {β : Type} (oa : OracleComp PSpec β) :
+theorem run_simulateQ_recordP_from (T : Tables) {β : Type} (oa : OracleComp PSpec β) :
     ∀ xs : List KeccakState, ((simulateQ (recordP T) oa).run xs).run =
       (((simulateQ (recordP T) oa).run []).run.1, xs ++ ((simulateQ (recordP T) oa).run []).run.2) := by
   induction oa using OracleComp.inductionOn with
@@ -308,7 +308,7 @@ theorem run_simulateQ_halfP (T : Tables) {β : Type} (oa : OracleComp PSpec β) 
       StateT.run_bind, run_loggedSplit_halfP, pure_bind, ih]
     simp only [simulateQ_query, OracleQuery.input_query, OracleQuery.cont_query,
       id_map, recordP, StateT.run_mk, pure_bind]
-    rw [run_simulateQ_recordP T (k (T.perm s)) ([] ++ [s])]
+    rw [run_simulateQ_recordP_from T (k (T.perm s)) ([] ++ [s])]
     simp only [List.nil_append, List.singleton_append, List.flatMap_cons, List.append_assoc]
 
 /-- An event of the referee's final log, against the tables. -/

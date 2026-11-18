@@ -228,12 +228,12 @@ theorem ans_notMem_knownAns {ℓ : SplitLog} {q : HalfQuery} (hq : IsNew ℓ q) 
   · exact symm_apply_notMem_fst hT.1 hq
   · exact symm_apply_notMem_fst hT.2 hq
 
-theorem uEdges_append (ℓ : SplitLog) (e : HalfQuery × KeccakState) :
+theorem uEdges_concat (ℓ : SplitLog) (e : HalfQuery × KeccakState) :
     uEdges (ℓ ++ [e]) = uEdges ℓ ++ (uEdge e).toList := by
   simp only [uEdges, List.filterMap_append, List.filterMap_cons, List.filterMap_nil]
   cases uEdge e <;> rfl
 
-theorem vEdges_append (ℓ : SplitLog) (e : HalfQuery × KeccakState) :
+theorem vEdges_concat (ℓ : SplitLog) (e : HalfQuery × KeccakState) :
     vEdges (ℓ ++ [e]) = vEdges ℓ ++ (vEdge e).toList := by
   simp only [vEdges, List.filterMap_append, List.filterMap_cons, List.filterMap_nil]
   cases vEdge e <;> rfl
@@ -242,7 +242,7 @@ theorem vEdges_append (ℓ : SplitLog) (e : HalfQuery × KeccakState) :
 theorem card_ext_append_eq {ℓ : SplitLog} (q : HalfQuery) {y y' : KeccakState}
     (hy : y ∉ knownAns ℓ q) (hy' : y' ∉ knownAns ℓ q) :
     (ext (ℓ ++ [(q, y)])).card = (ext (ℓ ++ [(q, y')])).card := by
-  simp only [ext, uEdges_append, vEdges_append, Finset.card_product]
+  simp only [ext, uEdges_concat, vEdges_concat, Finset.card_product]
   rcases q with ⟨_ | _, x⟩ | ⟨_ | _, m⟩ <;>
     simp only [uEdge, vEdge, Option.toList_some, Option.toList_none, List.append_nil] <;>
     simp only [knownAns, uRan, vRan, uDom, vDom] at hy hy'

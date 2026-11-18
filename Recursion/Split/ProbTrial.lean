@@ -213,21 +213,21 @@ theorem grp1F_congr {D D' : List Ev → Prop} {h₀ : List Ev} (hA : Agree D D' 
   | .commit _ _ _, _, _, h, hp, hn => by simp only [grp1F]; exact esc_congr hA h _ hp hn
 
 /-- The boundary history of a record. -/
-def shapeHist : Rom.Shape → List Ev
+def shapeHistory : Rom.Shape → List Ev
   | .none => []
   | .st h _ _ => h
   | .sq h _ => h
 
 theorem termF_congr {D D' : List Ev → Prop} (g : ℕ) (κ : Rom.Shape) (u : KeccakState)
-    (hA : Agree D D' (shapeHist κ)) : termF D F g (κ, u) = termF D' F g (κ, u) := by
+    (hA : Agree D D' (shapeHistory κ)) : termF D F g (κ, u) = termF D' F g (κ, u) := by
   cases κ with
   | none => rfl
   | st h p pw =>
-    simp only [termF, shapeHist] at hA ⊢
+    simp only [termF, shapeHistory] at hA ⊢
     rw [grpF_congr F hA p _ u h (List.prefix_refl h) (noBnd_refl h),
       show D h ↔ D' h from hA h (List.prefix_refl h) (noBnd_refl h)]
   | sq h p =>
-    simp only [termF, shapeHist] at hA ⊢
+    simp only [termF, shapeHistory] at hA ⊢
     rw [grp1F_congr F hA p _ u h (List.prefix_refl h) (noBnd_refl h),
       show D h ↔ D' h from hA h (List.prefix_refl h) (noBnd_refl h)]
 
@@ -297,21 +297,21 @@ theorem avg_sqIn_mem_le (l : List KeccakState) :
 
 /-! ## Domains of logs -/
 
-theorem uDom_append (a b : SplitLog) : uDom (a ++ b) = uDom a ++ uDom b := by
+theorem uDom_append_log (a b : SplitLog) : uDom (a ++ b) = uDom a ++ uDom b := by
   simp only [uDom, uEdges, List.filterMap_append, List.map_append]
 
-theorem vDom_append (a b : SplitLog) : vDom (a ++ b) = vDom a ++ vDom b := by
+theorem vDom_append_log (a b : SplitLog) : vDom (a ++ b) = vDom a ++ vDom b := by
   simp only [vDom, vEdges, List.filterMap_append, List.map_append]
 
 theorem vDom_append_u (L : SplitLog) (t m : KeccakState) :
     vDom (L ++ [(.fwd .u t, m)]) = vDom L := by
-  rw [vDom_append]
+  rw [vDom_append_log]
   simp only [vDom, vEdges, List.filterMap_cons, vEdge, List.filterMap_nil, List.map_nil,
     List.append_nil]
 
 theorem uDom_append_v (L : SplitLog) (m u : KeccakState) :
     uDom (L ++ [(.fwd .v m, u)]) = uDom L := by
-  rw [uDom_append]
+  rw [uDom_append_log]
   simp only [uDom, uEdges, List.filterMap_cons, uEdge, List.filterMap_nil, List.map_nil,
     List.append_nil]
 
@@ -690,10 +690,10 @@ theorem sum_ext_alias_le (ℓ : SplitLog) (x : KeccakState) (hx : x ∉ uDom ℓ
   let S : Equiv.Perm KeccakState → List KeccakState := fun V ↦
     vDom (ℓ ++ viewOf K (Equiv.refl _, V))
   have hS : ∀ T : Tables, vDom (ℓ ++ viewOf K T) = S T.2 := fun T ↦ by
-    simp only [S, vDom_append]
+    simp only [S, vDom_append_log]
     rw [vDom_viewOf_congr K (T := T) (T' := (Equiv.refl _, T.2)) rfl]
   have hSlen : ∀ V, (S V).length ≤ ℓ.length + K.card := fun V ↦ by
-    simp only [S, vDom_append, List.length_append]
+    simp only [S, vDom_append_log, List.length_append]
     have h1 := length_vDom_le ℓ
     have h2 := length_vDom_le (viewOf K (Equiv.refl _, V))
     rw [length_viewOf] at h2
@@ -741,7 +741,7 @@ theorem rho_le {w : ℕ} {δ : ℝ≥0∞} (G : GroupTest anyProgram w δ) (T0 :
     · rw [ind_of_not hD, zero_mul]; exact zero_le
 
 theorem shapeOk_hist {κ : Rom.Shape} (hκ : ShapeOk anyProgram κ) (hne : κ ≠ .none) :
-    anyProgram.Reachable (shapeHist κ) ∧ Boundary (shapeHist κ) := by
+    anyProgram.Reachable (shapeHistory κ) ∧ Boundary (shapeHistory κ) := by
   cases κ with
   | none => exact absurd rfl hne
   | st h p pw => exact ⟨hκ.1, hκ.2.1⟩
@@ -766,10 +766,10 @@ theorem sum_ext_hitT_le {w : ℕ} {δ : ℝ≥0∞} (G : GroupTest anyProgram w 
       _ = 0 := Finset.sum_const_zero
       _ ≤ _ := zero_le
   obtain ⟨hr, hb⟩ := shapeOk_hist hκ hne
-  set K := G.keys (shapeHist κ)
+  set K := G.keys (shapeHistory κ)
   have hK : K.card ≤ w := G.card_keys _ hr hb
   have hagree : ∀ T T0 : Tables, viewOf K T = viewOf K T0 →
-      Agree (G.D T) (G.D T0) (shapeHist κ) := fun T T0 hv h' hp hn ↦
+      Agree (G.D T) (G.D T0) (shapeHistory κ) := fun T T0 hv h' hp hn ↦
     G.reads _ hr hb T T0 (ans_eq_of_view hv) h' hp hn
   -- the alias
   have part1 : ∑ T ∈ ext ℓ, ind (T.1 x ∈ vDom (ℓ ++ viewOf K T)) ≤ aDisc M * (ext ℓ).card := by
