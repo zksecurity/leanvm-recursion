@@ -207,7 +207,8 @@ theorem tree_sound (hG : GuestKnowledgeSoundness D) (L : List Bytes) :
     · exact Or.inr ⟨_, root_mem_treeNodes L level (depth + 1) s π, nodeEvent_of_proofEvent h⟩
 
 /-- The outer verifier's acceptance is the deployed verifier's on the root's digest. -/
-theorem verify_of_rootAccepted {s : NodeStatement} {π : Proof} (h : RootAccepted s π) :
+theorem verify_of_rootAccepted {s : NodeStatement} {π : Proof} {daRoot : Option Digest}
+    (h : RootAccepted s π daRoot) :
     Verifier.verify guestBytecode (statementDigest guestSeed s) π = true := by
   have h1 := h.1
   rw [leanVmVerifier_eq_verify, nodeInput, publicInputDigest_ofDigest] at h1
@@ -215,9 +216,9 @@ theorem verify_of_rootAccepted {s : NodeStatement} {π : Proof} (h : RootAccepte
 
 /-- **Soundness across recursion levels.** -/
 theorem treeSoundness (D : Cost.MachineProgram) (hG : GuestKnowledgeSoundness D) (L : List Bytes)
-    (d : ℕ) (s : NodeStatement) (π : Proof) (h : RootAccepted s π) :
+    (d : ℕ) (s : NodeStatement) (π : Proof) {daRoot : Option Digest} (h : RootAccepted s π daRoot) :
     TreeGood (extractTree D L d s π) ∨ ∃ n ∈ extractTree D L d s π, NodeEvent L n :=
-  tree_sound hG L d 0 s π (verify_of_rootAccepted h) h.2
+  tree_sound hG L d 0 s π (verify_of_rootAccepted h) h.2.1
 
 /-! ## The application -/
 
@@ -324,29 +325,100 @@ theorem signaturesHeld_of_good {L : List Bytes} {d : ℕ} {s : NodeStatement} {�
       obtain ⟨raw, hmem, rfl⟩ := List.mem_map.mp (hraw claim hcl)
       exact ⟨n, hn, dec, hdec, raw.2, hmem, hrel.1.2.1 raw hmem⟩
 
-/-- **The DA conclusion of a good tree.** -/
-theorem daHeld_of_good {L : List Bytes} {d : ℕ} {s : NodeStatement} {π : Proof}
-    (hg : TreeGood (extractTree D L d s π)) : DaHeld d s (extractTree D L d s π) := by
-  intro c hc
-  rcases da_held (D := D) L d 0 s π hg with hz | ⟨n, hn, dec, hdec, c', m, hm, he, ho⟩ |
-      ⟨n, hn, hl, he⟩
-  · exact Or.inr (Or.inr (Or.inr (hc ▸ hz)))
-  · by_cases hcc : c' = c
-    · subst hcc
-      exact Or.inl ⟨n, hn, dec, hdec, m, hm, ho⟩
-    · exact Or.inr (Or.inr (Or.inl ⟨c', hcc, he.symm.trans hc⟩))
-  · exact Or.inr (Or.inl ⟨n, hn, by rw [hl, Nat.zero_add], he⟩)
+/-- Two DA claims whose digests hash the same bytes are the same claim. -/
+theorem daClaimPreimage_injective {c c' : DaClaim} (h : daClaimPreimage c = daClaimPreimage c') :
+    c = c' := by
+  unfold daClaimPreimage at h
+  obtain ⟨h12, -⟩ := List.append_inj h (by simp [digestBytes_length, Guest.Binding.length_eBytes])
+  obtain ⟨h1, h2⟩ := List.append_inj h12 (by simp [digestBytes_length])
+  cases c; cases c'
+  simp only [DaClaim.mk.injEq]
+  exact ⟨digestBytes_injective h1, Guest.Binding.eBytes_inj h2⟩
 
-/-- **The application statement.** -/
+/-- **The DA conclusion of a good tree** whose root's digest is the one the outer verifier derives
+from the DA root: the DA root is held, or a node's DA claim collides with the derived one, or a
+node's membership challenge is bad. -/
+theorem daHeld_of_good {L : List Bytes} {d : ℕ} {s : NodeStatement} {π : Proof}
+    {daRoot : Option Digest} (hg : TreeGood (extractTree D L d s π))
+    (hda : s.claims.daDigest = daDigestOf daRoot) :
+    DaHeld d daRoot s (extractTree D L d s π) ∨
+      DaClaimCollisionIn daRoot (extractTree D L d s π) ∨
+      ∃ n ∈ extractTree D L d s π, MembershipBadAt n := by
+  rcases daRoot with _ | R
+  · exact Or.inl fun R h ↦ absurd h (by simp)
+  rcases da_held (D := D) L d 0 s π hg with hz | ⟨n, hn, dec, hdec, c, m, hm, he, ho⟩ |
+      ⟨n, hn, hl, he⟩
+  · exact Or.inl fun R' hR ↦ by
+      cases hR
+      exact Or.inr (Or.inr (hda ▸ hz))
+  · by_cases hpre : daClaimPreimage c = daClaimPreimage (daClaimOf R)
+    · obtain rfl := daClaimPreimage_injective hpre
+      by_cases hcw : RowsAreCodewords m
+      · exact Or.inl fun R' hR ↦ by
+          cases hR
+          exact Or.inl ⟨n, hn, dec, hdec, m, hm, ho, hcw⟩
+      · exact Or.inr (Or.inr ⟨n, hn, dec, hdec, _, m, hm, rfl, ho, hcw⟩)
+    · refine Or.inr (Or.inl ⟨R, rfl, n, hn, dec, hdec, c, m, hm, hpre, ?_⟩)
+      exact he.symm.trans hda
+  · exact Or.inl fun R' hR ↦ by
+      cases hR
+      exact Or.inr (Or.inl ⟨n, hn, by rw [hl, Nat.zero_add], he⟩)
+
+/-- **The application statement**: an accepted root's tree holds its signature and DA claims, or
+an event holds at one of its nodes, or a node's DA claim collides with the one the outer verifier
+derives, or a node's membership challenge is bad. -/
 theorem applicationSoundness (D : Cost.MachineProgram) (hG : GuestKnowledgeSoundness D)
-    (L : List Bytes) (d : ℕ) (s : NodeStatement) (π : Proof) (h : RootAccepted s π) :
-    (SignaturesHeld d s (extractTree D L d s π) ∧ DaHeld d s (extractTree D L d s π)) ∨
-      ∃ n ∈ extractTree D L d s π, NodeEvent L n := by
+    (L : List Bytes) (d : ℕ) (s : NodeStatement) (π : Proof) {daRoot : Option Digest}
+    (h : RootAccepted s π daRoot) :
+    (SignaturesHeld d s (extractTree D L d s π) ∧ DaHeld d daRoot s (extractTree D L d s π)) ∨
+      (∃ n ∈ extractTree D L d s π, NodeEvent L n) ∨
+      DaClaimCollisionIn daRoot (extractTree D L d s π) ∨
+      ∃ n ∈ extractTree D L d s π, MembershipBadAt n := by
   rcases treeSoundness D hG L d s π h with hg | he
-  · exact Or.inl ⟨signaturesHeld_of_good hg, daHeld_of_good hg⟩
-  · exact Or.inr he
+  · rcases daHeld_of_good hg h.2.2 with hd | hc | hm
+    · exact Or.inl ⟨signaturesHeld_of_good hg, hd⟩
+    · exact Or.inr (Or.inr (Or.inl hc))
+    · exact Or.inr (Or.inr (Or.inr hm))
+  · exact Or.inr (Or.inl he)
 
 /-! ## Knowledge soundness -/
+
+/-- **An event of the tree bounds by the five games**: the probability of coins at which some
+node of the extracted tree has an event, or the tree has a DA claim collision or a bad membership
+challenge, is at most the sum of the five advantages. -/
+theorem le_advantages_da {Ω : Type} (μ : PMF Ω) (A : Ω → TreeOutput) (D : Cost.MachineProgram)
+    (d : ℕ) (P : Ω → Prop)
+    (h : ∀ ω, P ω → (∃ n ∈ treeOf A D d ω, NodeEvent (A ω).list n) ∨
+      DaClaimCollision D d (A ω) ∨ BreaksMembershipCI D d (A ω)) :
+    μ.toOuterMeasure {ω | P ω} ≤
+      Adv.aware μ A D d + Adv.witnessCI μ A D d + Adv.batchCI μ A D d + Adv.membershipCI μ A D d +
+        Adv.collision μ A D d := by
+  set m := μ.toOuterMeasure
+  let S1 := {ω | BreaksAwareness D d (A ω)}
+  let S2 := {ω | BreaksWitnessCI D d (A ω)}
+  let S3 := {ω | BreaksBatchCI D d (A ω)}
+  let S4 := {ω | BreaksMembershipCI D d (A ω)}
+  let S5 := {ω | FindsCollision D d (A ω)}
+  have hsub : {ω | P ω} ⊆ S1 ∪ S2 ∪ S3 ∪ S4 ∪ S5 := by
+    intro ω hω
+    rcases h ω hω with ⟨n, hn, he⟩ | hc | hm
+    · rcases he with h | h | h | h | h
+      · exact Or.inl (Or.inl (Or.inl (Or.inl ⟨n, hn, h⟩)))
+      · exact Or.inr (Or.inl h)
+      · exact Or.inl (Or.inl (Or.inl (Or.inr ⟨n, hn, h⟩)))
+      · exact Or.inl (Or.inl (Or.inr ⟨n, hn, h⟩))
+      · exact Or.inr (Or.inr (Or.inl ⟨n, hn, h⟩))
+    · exact Or.inr (Or.inr (Or.inr hc))
+    · exact Or.inl (Or.inr hm)
+  calc m {ω | P ω} ≤ m (S1 ∪ S2 ∪ S3 ∪ S4 ∪ S5) := MeasureTheory.measure_mono hsub
+    _ ≤ m S1 + m S2 + m S3 + m S4 + m S5 := by
+      refine (MeasureTheory.measure_union_le _ _).trans ?_
+      gcongr
+      refine (MeasureTheory.measure_union_le _ _).trans ?_
+      gcongr
+      refine (MeasureTheory.measure_union_le _ _).trans ?_
+      gcongr
+      exact MeasureTheory.measure_union_le _ _
 
 /-- **A node event bounds by the games**: the probability of coins at which some node of the
 extracted tree has an event is at most the sum of the four advantages. -/
@@ -367,7 +439,7 @@ theorem le_advantages {Ω : Type} (μ : PMF Ω) (A : Ω → TreeOutput) (D : Cos
     · exact Or.inr (Or.inl h)
     · exact Or.inl (Or.inl (Or.inr ⟨n, hn, h⟩))
     · exact Or.inl (Or.inr ⟨n, hn, h⟩)
-    · exact Or.inr (Or.inr ⟨n, hn, h⟩)
+    · exact Or.inr (Or.inr (Or.inl ⟨n, hn, h⟩))
   calc m {ω | P ω} ≤ m (S1 ∪ S2 ∪ S3 ∪ S4) := MeasureTheory.measure_mono hsub
     _ ≤ m (S1 ∪ S2 ∪ S3) + m S4 := MeasureTheory.measure_union_le _ _
     _ ≤ m (S1 ∪ S2) + m S3 + m S4 := by
@@ -381,7 +453,8 @@ theorem le_advantages {Ω : Type} (μ : PMF Ω) (A : Ω → TreeOutput) (D : Cos
 guest soundness, an accepted root whose extracted tree is not good is one of the four breaks. -/
 theorem recursionKnowledgeSoundness (D : Cost.MachineProgram) (hG : GuestKnowledgeSoundness D)
     {Ω : Type} (μ : PMF Ω) (A : Ω → TreeOutput) (d : ℕ) :
-    μ.toOuterMeasure {ω | RootAccepted (A ω).statement (A ω).proof ∧ ¬ TreeGood (treeOf A D d ω)} ≤
+    μ.toOuterMeasure {ω | RootAccepted (A ω).statement (A ω).proof (A ω).daRoot ∧
+        ¬ TreeGood (treeOf A D d ω)} ≤
       Adv.aware μ A D d + Adv.witnessCI μ A D d + Adv.batchCI μ A D d + Adv.collision μ A D d :=
   le_advantages μ A D d _ fun ω ⟨hacc, hng⟩ ↦
     (treeSoundness D hG (A ω).list d (A ω).statement (A ω).proof hacc).resolve_left hng

@@ -1,13 +1,14 @@
 /-
   RecursionStatement.Ideal
 
-  The four games against an ideal permutation: the experiments and one end statement per game,
+  The five games against an ideal permutation: the experiments and one end statement per game,
   in leanVM's random-permutation model.
 -/
 
 module
 
 public import RecursionStatement.Generic
+public import RecursionStatement.Games
 public import LeanVM.Protocol.EndToEnd.Sound.Statements
 public import LeanVM.Protocol.Errors
 
@@ -32,7 +33,13 @@ adversary's own transcript (`transcriptInputs`, as leanVM's extractor reads it):
   giving every decoded witness at most `16` children (`nodes`);
 * `CollisionRpm`, collision resistance, its two parts: `Collision` for a program, the experiment
   hashing its IV input (`listed`), and `HasCollisionWith` among a pair of seeded statements'
-  candidates, the experiment hashing their inputs (`statements`).
+  candidates, the experiment hashing their inputs (`statements`);
+* `MembershipCIRpm`, membership correlation intractability: a record is a DA root and the rows of a
+  matrix of the DA shape (`DaShape`), the experiment computing for each of the first `N` the root
+  its rows commit to and the challenge of its root (`membershipCheck`), the event that the rows
+  commit to the root, pass the membership test at the challenge, and are not all codewords
+  (`MembershipBad`) (`bound`); and every node whose matrix opens a claim with the root's challenge
+  while some row is not a codeword (`MembershipBadAt`) gives such a record at Keccak (`nodes`).
 
 Hashing an input costs permutation calls by its length; the collision experiments hash only records
 whose inputs have at most `b` bytes.
@@ -122,6 +129,64 @@ def shortRecords (b N : ℕ) (rs : List DigestRecord) : List DigestRecord :=
 def shortInputs (b N : ℕ) (rs : List DigestRecord) : List Bytes :=
   (shortRecords b N rs).flatMap candidateInputs
 
+/-- A DA root and the rows of a matrix, the record of the membership game. -/
+abbrev MembershipRecord : Type := Digest × List (List K)
+
+/-- The shape of a DA matrix (`Da.MatrixWitness.Opens`): `1` to `LeanDa.maxRows` rows of
+`2 ^ LeanDa.logM` symbols each. -/
+def DaShape (rows : List (List K)) : Prop :=
+  1 ≤ rows.length ∧ rows.length ≤ LeanDa.maxRows ∧ ∀ row ∈ rows, row.length = 2 ^ LeanDa.logM
+
+instance (rows : List (List K)) : Decidable (DaShape rows) := by
+  unfold DaShape
+  infer_instance
+
+/-- The first `N` records whose rows have the DA shape. -/
+def daRecords (N : ℕ) (rs : List MembershipRecord) : List MembershipRecord :=
+  (rs.take N).filter fun r ↦ decide (DaShape r.2)
+
+/-- LeanDA's hash as a call: Keccak-256, its digest as 32 bytes. -/
+def daHash (x : Bytes) : OracleComp KeccakCalls Common.DigestBytes :=
+  Digest.toBytes <$> callKeccak256 x
+
+/-- The root a record's rows commit to, and the membership challenge of the record's root. -/
+def membershipCheckOne (r : MembershipRecord) : OracleComp KeccakCalls (Common.DigestBytes × E) := do
+  let root ← LeanDa.commitCellsMWithHash daHash (LeanDa.cellsOfRows r.2)
+  let z ← LeanDa.membershipChallengeMWithHash daHash callKeccakF1600 r.1.toBytes
+  pure (root, z)
+
+/-- **The membership experiment**: for each of the first `N` records of the DA shape, the root its
+rows commit to and the challenge of its root. -/
+def membershipCheck (N : ℕ) (rs : List MembershipRecord) :
+    OracleComp KeccakCalls (List (Common.DigestBytes × E)) :=
+  (daRecords N rs).mapM membershipCheckOne
+
+/-- **A bad membership record** at the experiment's root and challenge `out`: the rows commit to
+the record's root, every row is orthogonal to the challenge's dual codeword, and some row is not a
+codeword. -/
+def MembershipBad (r : MembershipRecord) (out : Common.DigestBytes × E) : Prop :=
+  out.1 = r.1.toBytes ∧
+    (∀ row ∈ r.2, LeanDa.innerProduct (LeanDa.dualCodewordAt out.2) (fun b ↦ row.getD b 0) = 0) ∧
+    ¬ RowsAreCodewords ⟨r.2⟩
+
+/-- The calls of the membership experiment per record: at most `257` per padded row for the
+commitment (`2^lpr r` rows of `128` cells, `255` hashes each, and the tree over them), then the
+label's hash and two permutation calls. -/
+def membershipQueryBound : ℕ := 257 * LeanDa.maxRows + 3
+
+/-- The permutation calls of the membership experiment per record: a cell's `2048` bytes cost `16`,
+every other input one; at most `2177` per padded row, and `3`. -/
+def membershipPermCalls : ℕ := 2177 * LeanDa.maxRows + 3
+
+/-- The membership test's error: a row that is not a codeword passes at most `2^14 - 1` of the
+`2^192` challenges (`LeanDa.card_acceptSet_le`). -/
+noncomputable def membershipε : ℝ≥0∞ := (2 ^ 14 - 1) / 2 ^ 192
+
+/-- The collision and prediction term of the membership game: `65 n / 2^256` bounds the
+probability that one fresh answer collides with or predicts one of the values a log of fewer than
+`n` entries refers to. -/
+noncomputable def membershipFailBound (n : ℕ) : ℝ≥0∞ := ((65 * n : ℕ) : ℝ≥0∞) / 2 ^ 256
+
 /-! ## The end statements -/
 
 /-- **Awareness and witness correlation intractability against an ideal permutation.** -/
@@ -186,6 +251,26 @@ structure CollisionRpm : Prop where
           (collisionCandidates r.1 r.2.1 r.2.2.1 r.2.2.2)] ≤
         (Q + 6 * N : ℕ) * failBound leanVmSeeds (Q + 6 * N) +
           rpmError (Q + 6 * N * (b / 136 + 1))
+
+/-- **Membership correlation intractability against an ideal permutation**, and the tree's nodes
+as its records. -/
+structure MembershipCIRpm : Prop where
+  /-- A record whose rows commit to its root, pass the test at its root's challenge and are not all
+  codewords, against an ideal permutation. -/
+  bound :
+    ∀ (B : OracleComp (unifSpec + Common.permutationOracleSpec KeccakState)
+        (List MembershipRecord)) (Q : ℕ),
+      Common.QueryCostAtMost B Common.permutationCallCost Q → ∀ N : ℕ,
+      Pr{let z ← Rpm.runAdversaryThen B (membershipCheck N)}[
+        ∃ p ∈ (daRecords N z.1.1).zip z.1.2, MembershipBad p.1 p.2] ≤
+        (Q + N * membershipQueryBound : ℕ) *
+            (membershipε + membershipFailBound (Q + N * membershipQueryBound)) +
+          rpmError (Q + N * membershipPermCalls)
+  /-- Every node with a bad membership challenge gives a record of the DA shape that is bad at
+  Keccak. -/
+  nodes : ∀ n : TreeNode, MembershipBadAt n → ∃ r : MembershipRecord, DaShape r.2 ∧
+    MembershipBad r (LeanDa.commitCells keccakF1600 (LeanDa.cellsOfRows r.2),
+      Da.membershipChallengeOf r.1)
 
 end
 end Recursion

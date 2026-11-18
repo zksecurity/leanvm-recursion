@@ -49,13 +49,22 @@ program `D` and a depth `d`:
   of the batching inside the guest program, which folds a node's children's claims into one with
   challenges computed by Keccak-f[1600]. It is broken when, at some node, a batching challenge is
   bad for the children's claims (leanVM's `BatchBad`).
+* **Membership correlation intractability** (`BreaksMembershipCI`): the same assumption for
+  LeanDA's membership test. The outer verifier draws a DA claim's challenge from its root
+  (`daClaimOf`); a node's matrix whose root is that claim's passes the test at that challenge
+  (leanVM's `Opens`: every row orthogonal to the challenge's dual codeword) while some row is not a
+  codeword (`MembershipBadAt`). The root is computed from the matrix before the challenge, and a row
+  that is not a codeword passes at fewer than `2^14` of the `2^192` challenges (`lean_da`'s
+  `card_acceptSet_le`).
 * **Collision resistance** (`FindsCollision`): it is broken by two different listed inputs with one
   Keccak-256 digest (`Collision`, the verifier's IV input among them), or, at some node, two
   different candidate inputs of the decoded and the given statement's digests with one digest
-  (leanVM's `HasCollision` of `collisionCandidates`).
+  (leanVM's `HasCollision` of `collisionCandidates`), or a node's DA claim different from the one
+  the outer verifier derives from the DA root with the same digest (`DaClaimCollision`, two
+  different inputs of Keccak-256 with one digest).
 
-The advantage of each game (`Adv.aware`, `Adv.witnessCI`, `Adv.batchCI`, `Adv.collision`) is its
-probability over the adversary's coins.
+The advantage of each game (`Adv.aware`, `Adv.witnessCI`, `Adv.batchCI`, `Adv.membershipCI`,
+`Adv.collision`) is its probability over the adversary's coins.
 
 **The referee.** The witness-CI game is decided by a program: `witnessCIReferee` runs the computable
 tree extractor and, at every node, the escape game at leanVM's computed doom (`escapeGame`,
@@ -135,6 +144,18 @@ def DigestCollisionAt (n : TreeNode) : Prop :=
   ∃ decoding, n.decoding = some decoding ∧
     HasCollision (collisionCandidates decoding.seed decoding.statement guestSeed n.statement)
 
+/-- **A bad membership challenge at a node**: the node's matrix opens a DA claim whose challenge is
+the one the outer verifier draws from the claim's root, and some row is not a codeword. -/
+def MembershipBadAt (n : TreeNode) : Prop :=
+  ∃ decoding, n.decoding = some decoding ∧ ∃ claim matrix,
+    decoding.witness.daMatrix = some (claim, matrix) ∧ claim = daClaimOf claim.daRoot ∧
+    Da.MatrixWitness.Opens claim.daRoot claim.membershipChallenge matrix ∧
+    ¬ RowsAreCodewords matrix
+
+/-- The bytes a DA claim's digest hashes: the root, the challenge's three limbs and a zero word. -/
+def daClaimPreimage (claim : DaClaim) : Bytes :=
+  digestBytes claim.daRoot ++ E.toBytes claim.membershipChallenge ++ List.replicate 8 0
+
 /-! ## The games -/
 
 /-- The tree extracted from a tree output. -/
@@ -156,10 +177,28 @@ computed by Keccak is bad for the children's claims. -/
 def BreaksBatchCI (D : Cost.MachineProgram) (d : ℕ) (o : TreeOutput) : Prop :=
   ∃ n ∈ o.tree D d, BatchBadAt n
 
+/-- **Membership correlation intractability is broken**: at some node, the membership challenge the
+outer verifier draws from a root is bad for the matrix committed to it. -/
+def BreaksMembershipCI (D : Cost.MachineProgram) (d : ℕ) (o : TreeOutput) : Prop :=
+  ∃ n ∈ o.tree D d, MembershipBadAt n
+
+/-- **A DA claim collision among the nodes**: a node's matrix opens a DA claim whose digest hashes
+different bytes from, and has the digest of, the claim the outer verifier derives from the DA
+root. -/
+def DaClaimCollisionIn (daRoot : Option Digest) (nodes : List TreeNode) : Prop :=
+  ∃ R, daRoot = some R ∧ ∃ n ∈ nodes, ∃ decoding, n.decoding = some decoding ∧
+    ∃ claim matrix, decoding.witness.daMatrix = some (claim, matrix) ∧
+      daClaimPreimage claim ≠ daClaimPreimage (daClaimOf R) ∧
+      keccak256 (daClaimPreimage claim) = keccak256 (daClaimPreimage (daClaimOf R))
+
+/-- **A DA claim collision** in the extracted tree. -/
+def DaClaimCollision (D : Cost.MachineProgram) (d : ℕ) (o : TreeOutput) : Prop :=
+  DaClaimCollisionIn o.daRoot (o.tree D d)
+
 /-- **A collision is found**: two listed inputs with one Keccak-256 digest, or at some node two
-statement-digest candidates with one digest. -/
+statement-digest candidates with one digest, or a DA claim collision. -/
 def FindsCollision (D : Cost.MachineProgram) (d : ℕ) (o : TreeOutput) : Prop :=
-  ListCollision o.list ∨ ∃ n ∈ o.tree D d, DigestCollisionAt n
+  ListCollision o.list ∨ (∃ n ∈ o.tree D d, DigestCollisionAt n) ∨ DaClaimCollision D d o
 
 /-! ## The advantages -/
 
@@ -175,6 +214,9 @@ noncomputable def witnessCI : ℝ≥0∞ := μ.toOuterMeasure {ω | BreaksWitnes
 
 /-- The probability that the adversary breaks batching correlation intractability. -/
 noncomputable def batchCI : ℝ≥0∞ := μ.toOuterMeasure {ω | BreaksBatchCI D d (A ω)}
+
+/-- The probability that the adversary breaks membership correlation intractability. -/
+noncomputable def membershipCI : ℝ≥0∞ := μ.toOuterMeasure {ω | BreaksMembershipCI D d (A ω)}
 
 /-- The probability that the adversary finds a collision. -/
 noncomputable def collision : ℝ≥0∞ := μ.toOuterMeasure {ω | FindsCollision D d (A ω)}

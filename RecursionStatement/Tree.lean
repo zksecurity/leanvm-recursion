@@ -12,14 +12,19 @@ public import Statement.Theorems
 public import LeanVM.Cost.GuestDecoding
 public import LeanVM.Guest.Batch.Children
 public import Mathlib.Probability.ProbabilityMassFunction.Basic
+public import LeanVM.Facts.DaWith
+public import LeanDa.ReedSolomon
 
 /-!
 # The recursion tree
 
-A tree adversary outputs a root statement, a root proof and the list of the Keccak-256 inputs it
-computed (`TreeOutput`). The outer verifier accepts when leanVM's verifier accepts the proof as a
-proof of the guest program on the digest of the statement under the deployed seed, and the
-statement's deferred claim holds (`RootAccepted`).
+A tree adversary outputs a root statement, a root proof, the list of the Keccak-256 inputs it
+computed, and the DA root, if any, the root is to be accepted for (`TreeOutput`). The outer verifier
+accepts when leanVM's verifier accepts the proof as a proof of the guest program on the digest of
+the statement under the deployed seed, the statement's deferred claim holds, and the statement's DA
+digest is the one the outer verifier derives from the DA root (`RootAccepted`): the digest of the
+root with its membership challenge, which the outer verifier draws from the root (`daClaimOf`,
+leanVM's `membershipChallengeOf`), or the zero digest without a DA root (`daDigestOf`).
 
 **The tree extractor** (`extractTree D L d s π`). At a node with statement `s` and proof `π`,
 leanVM's extractor on the list `L` (`nodeExecution`) gives an execution of the guest program; the
@@ -36,11 +41,11 @@ that statement; the witness's children are the node's children in the tree.
 
 **What an accepted root should give** to the application: every signature claim of the root
 statement has a raw signature that verifies at some node of the tree, or sits in the claim list of
-a node at depth `d`, the frontier (`SignaturesHeld`); and if the root's DA digest is the digest of
-a DA claim, a node's matrix opens that claim, or the digest is passed to the frontier, or two DA
-claims have one digest, or the digest is the zero digest (`DaHeld`). That the opened rows are
-codewords needs the outer verifier's derivation of the membership challenge, which is not
-modelled.
+a node at depth `d`, the frontier (`SignaturesHeld`); and for the DA root `R`, some node's matrix
+opens the claim the outer verifier derives from `R`, and the matrix's rows are codewords of
+LeanDA's Reed–Solomon code (`RowsAreCodewords`), so that `R` is the commitment to a matrix of
+codewords; or the digest is passed to the frontier; or the derived claim's digest is the zero
+digest (`DaHeld`).
 -/
 
 namespace Recursion
@@ -121,11 +126,24 @@ def TreeGood (nodes : List TreeNode) : Prop := ∀ n ∈ nodes, Explained n
 
 /-! ## The accepted root -/
 
-/-- **The outer verifier accepts**: leanVM's verifier accepts the proof of the guest program on
-the statement's digest under the deployed seed, and the statement's deferred claim holds. -/
-def RootAccepted (s : NodeStatement) (π : Proof) : Prop :=
+/-- **The DA claim the outer verifier derives from a root**: the root, with the membership
+challenge the outer verifier draws from it (leanVM's `membershipChallengeOf`, the sponge seeded
+with LeanDA's label and the root, squeezed once). -/
+def daClaimOf (root : Digest) : DaClaim := ⟨root, Da.membershipChallengeOf root⟩
+
+/-- **The DA digest the outer verifier expects**: the digest of the claim it derives from the DA
+root, or the zero digest without one (`verifier::da::digest`). -/
+def daDigestOf : Option Digest → Digest
+  | none => zeroDigest
+  | some root => daClaimDigest (daClaimOf root)
+
+/-- **The outer verifier accepts** the root for the DA root `daRoot`: leanVM's verifier accepts the
+proof of the guest program on the statement's digest under the deployed seed, the statement's
+deferred claim holds, and the statement's DA digest is the one the outer verifier derives from
+`daRoot`. -/
+def RootAccepted (s : NodeStatement) (π : Proof) (daRoot : Option Digest) : Prop :=
   Id.run (leanVmVerifier keccakF1600 Guest.guestProgram (nodeInput s) π) = true ∧
-    s.deferredClaim.HoldsWithShape guestBytecode
+    s.deferredClaim.HoldsWithShape guestBytecode ∧ s.claims.daDigest = daDigestOf daRoot
 
 /-! ## The application -/
 
@@ -159,21 +177,28 @@ def SignaturesHeld (d : ℕ) (s : NodeStatement) (nodes : List TreeNode) : Prop 
       (∀ claim ∈ s.claims.xmss, XmssBacked nodes claim) ∧
       ∀ claim ∈ s.claims.sphincs, SphincsBacked nodes claim)
 
-/-- **What a good tree gives of the root's DA digest**, if it is the digest of the DA claim `c`:
-some node's matrix opens `c`'s root at `c`'s challenge, or the digest sits at a frontier node, or
-another DA claim has `c`'s digest, or `c`'s digest is the zero digest. -/
-def DaHeld (d : ℕ) (s : NodeStatement) (nodes : List TreeNode) : Prop :=
-  ∀ c : DaClaim, s.claims.daDigest = daClaimDigest c →
+/-- **A matrix's rows are codewords** of LeanDA's Reed–Solomon code (`LeanDa.rsCode`: the
+evaluations of polynomials of degree below `2^14` on the domain of `2^15` points). -/
+def RowsAreCodewords (matrix : Da.MatrixWitness) : Prop :=
+  ∀ row ∈ matrix.rows, (fun b : Fin (2 ^ 15) ↦ row.getD b 0) ∈ LeanDa.rsCode
+
+/-- **What the tree gives of the DA root** `R`: some node's matrix opens the claim the outer
+verifier derives from `R` and its rows are codewords, so that `R` is the commitment to a matrix of
+codewords; or the root's digest sits at a frontier node; or the derived claim's digest is the zero
+digest. -/
+def DaHeld (d : ℕ) (daRoot : Option Digest) (s : NodeStatement) (nodes : List TreeNode) : Prop :=
+  ∀ R, daRoot = some R →
     (∃ n ∈ nodes, ∃ decoding, n.decoding = some decoding ∧ ∃ matrix,
-        decoding.witness.daMatrix = some (c, matrix) ∧
-        Da.MatrixWitness.Opens c.daRoot c.membershipChallenge matrix) ∨
+        decoding.witness.daMatrix = some (daClaimOf R, matrix) ∧
+        Da.MatrixWitness.Opens R (daClaimOf R).membershipChallenge matrix ∧
+        RowsAreCodewords matrix) ∨
       (∃ n ∈ nodes, n.level = d ∧ n.statement.claims.daDigest = s.claims.daDigest) ∨
-      (∃ c' : DaClaim, c' ≠ c ∧ daClaimDigest c' = daClaimDigest c) ∨
-      daClaimDigest c = zeroDigest
+      daDigestOf (some R) = zeroDigest
 
 /-! ## The tree adversary -/
 
-/-- What a tree adversary outputs: a root statement, a root proof and a list of hash inputs. -/
+/-- What a tree adversary outputs: a root statement, a root proof, a list of hash inputs, and the
+DA root, if any, the root is to be accepted for. -/
 structure TreeOutput where
   /-- The root statement. -/
   statement : NodeStatement
@@ -181,6 +206,8 @@ structure TreeOutput where
   proof : Proof
   /-- The hash inputs it computed. -/
   list : List Bytes
+  /-- The DA root. -/
+  daRoot : Option Digest
 
 section Bound
 

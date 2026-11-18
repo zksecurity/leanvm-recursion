@@ -27,7 +27,7 @@ open LeanVM LeanVM.Node
 /-- **Soundness of aggregation** for a decoder program with leanVM's guest soundness. -/
 theorem aggregationSoundness_of (D : Cost.MachineProgram) (hG : GuestKnowledgeSoundness D) :
     AggregationSoundness D := fun μ A d ↦
-  le_advantages μ A D d _ fun ω ⟨hacc, hno⟩ ↦
+  le_advantages_da μ A D d _ fun ω ⟨hacc, hno⟩ ↦
     (applicationSoundness D hG (A ω).list d (A ω).statement (A ω).proof hacc).resolve_left hno
 
 end

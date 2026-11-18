@@ -172,14 +172,14 @@ theorem freshClaimBroken_cases (hG : GuestKnowledgeSoundness D) {d N : ℕ} {ρ 
     rcases he with h | h | h | ⟨dec, hdec, ⟨c, hc, hpc⟩, hbad⟩
     · exact Or.inl ⟨n, hn, h⟩
     · exact Or.inr (Or.inr (Or.inl ⟨hlc, hfew, n, hn, hP _ hpn, h⟩))
-    · exact Or.inr (Or.inl (Or.inr ⟨n, hn, h⟩))
+    · exact Or.inr (Or.inl (Or.inr (Or.inl ⟨n, hn, h⟩)))
     · exact Or.inr (Or.inr (Or.inr ⟨hlc, hfew, n, hn, dec, hdec, ⟨c, hc, hP _ hpc⟩, hbad⟩))
   rcases hcl with ⟨claim, hcm, hρ, hnb, hnf⟩ | ⟨claim, hcm, hρ, hnb, hnf⟩
   · exact hcases (fun st h ↦ Or.inl ⟨claim, h, hρ⟩)
-      (xmss_claim_event hG o.list claim d 0 o.statement o.proof hv hacc.2 hcm hnb
+      (xmss_claim_event hG o.list claim d 0 o.statement o.proof hv hacc.2.1 hcm hnb
         fun ⟨n, hn, hl, h⟩ ↦ hnf ⟨n, hn, by simpa using hl, h⟩)
   · exact hcases (fun st h ↦ Or.inr ⟨claim, h, hρ⟩)
-      (sphincs_claim_event hG o.list claim d 0 o.statement o.proof hv hacc.2 hcm hnb
+      (sphincs_claim_event hG o.list claim d 0 o.statement o.proof hv hacc.2.1 hcm hnb
         fun ⟨n, hn, hl, h⟩ ↦ hnf ⟨n, hn, by simpa using hl, h⟩)
 
 /-- **Soundness for fresh messages** for a decoder program with leanVM's guest soundness. -/

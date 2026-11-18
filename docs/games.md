@@ -1,12 +1,12 @@
-# The four games
+# The five games
 
-The theorem of this project bounds the probability that an accepted aggregate proof cannot be explained by four advantages. Each advantage is the probability that an adversary wins a game against Keccak. This document says, for each game, what the adversary has to do to win, why we believe that is hard for a secure hash function, and what exactly is proved and what is argued.
+The theorem of this project bounds the probability that an accepted aggregate proof cannot be explained by five advantages. Each advantage is the probability that an adversary wins a game against Keccak. This document says, for each game, what the adversary has to do to win, why we believe that is hard for a secure hash function, and what exactly is proved and what is argued.
 
 ## The setting
 
-The adversary $\mathcal{A}$ draws coins and outputs three things: a root statement, a root proof, and a list $L$ of byte strings, the inputs on which it computed Keccak-256. From that output a fixed, deterministic procedure, the tree extractor, computes a tree of proofs and witnesses. It reads only the statement, the proof, $L$ and Keccak's values on $L$.
+The adversary $\mathcal{A}$ draws coins and outputs four things: a root statement, a root proof, the data-availability root it presents with them, and a list $L$ of byte strings, the inputs on which it computed Keccak-256. From that output a fixed, deterministic procedure, the tree extractor, computes a tree of proofs and witnesses. It reads only the statement, the proof, $L$ and Keccak's values on $L$.
 
-A game is a property of the adversary's output, and all four are checked on the same extracted tree. Keccak is a fixed function throughout: nothing in the games is random except the adversary's coins.
+A game is a property of the adversary's output, and all five are checked on the same extracted tree. Keccak is a fixed function throughout: nothing in the games is random except the adversary's coins.
 
 Keccak has no key. For a fixed function, an adversary that wins any of these games exists as a mathematical object, just as a colliding pair exists for every hash function. As with collision resistance of any deployed hash, each assumption below says that nobody knows how to write such an adversary down [Rog06]. The theorem fits this reading: it bounds an adversary's success by the advantages of that same adversary, with no other adversary constructed along the way.
 
@@ -20,8 +20,9 @@ For each game we give evidence of two kinds. The first is an argument for the re
 
 - Among the listed inputs, together with one input the verifier hashes itself, its description of the program.
 - At some node of the tree, between the statement the node was given and the statement decoded from its witness. A node's public input is the digest of its statement, computed with three hash calls, one for the statement and one for each of its two lists of signature claims. The game compares the three pairs of inputs.
+- Between the data-availability claim a node's witness opens and the claim the outer verifier derives from the DA root: two different claims whose digests are the DA digest the root statement carries.
 
-**Why it is in the theorem.** A Merkle root binds the committed data only if no two different inputs hash to the same node. A statement digest binds the statement only if no two statements share it.
+**Why it is in the theorem.** A Merkle root binds the committed data only if no two different inputs hash to the same node. A statement digest binds the statement only if no two statements share it, and a DA digest binds the claim the outer verifier derived only if no other claim shares it.
 
 **Why we believe it is hard.** This is collision resistance of Keccak-256, with nothing added. A win hands over an explicit colliding pair, which anyone can check with two hash evaluations. The generic attack on a 256-bit digest costs about $2^{128}$ evaluations. Published collision attacks on hash functions built from Keccak-f reach 5 or 6 of the permutation's 24 rounds, 5 for a 256-bit digest [DDS13, ZHL24].
 
@@ -61,6 +62,16 @@ Q \cdot 17 \cdot 2^{-191} \;+\; 5\,Q^2 \cdot 2^{-256} \;+\; \big(Q_A + N\,Q_B \c
 The 17 is one more than the largest number of children, which leanVM's proof of its aggregation program gives for every node.
 
 **Status.** The game is defined in Lean and the ideal-model bound is proved. A win can be checked by recomputing the batching, though this repository contains no program that does so.
+
+## Membership correlation intractability
+
+**The game.** The root statement carries a data-availability digest, and the outer verifier accepts it only for the DA root $R$ of the data it is shown: it computes a challenge $z$ from $R$ with a Keccak sponge, seeded with the hash of a label and with $R$ and squeezed once (leanDA's `membership_challenge`), and expects the digest of the claim $(R, z)$. A node of the tree that opens the claim holds a matrix of one to 1024 rows of $2^{15}$ symbols, whose Merkle tree has root $R$ and each of whose rows has inner product zero with the dual codeword of $z$, a vector computed from $z$. The adversary wins if, at some node, the matrix opens the claim the outer verifier derives from its root while some row is not a codeword of leanDA's Reed–Solomon code, the evaluations of a polynomial of degree below $2^{14}$ on $2^{15}$ points.
+
+**Why it is in the theorem.** A codeword passes the test at every challenge. If no challenge is bad, a matrix that passes it consists of codewords, so the DA root commits to the encoding of one payload per row under leanDA's erasure code. This is what `DaHeld` gives.
+
+**Why we believe it is hard.** For a row that is not a codeword, the inner product with the dual codeword of $z$ is a nonzero polynomial in $z$ of degree below $2^{14}$, so at most $2^{14} - 1$ of the $2^{192}$ challenges are bad (leanDA's `card_acceptSet_le`). Without a collision the root determines the matrix, and the root enters the sponge before $z$ comes out. Given the matrix, the bad challenges are the roots of a polynomial that can be computed. As for the batching, this is correlation intractability for a sparse relation whose bad challenges are efficiently computable, here from the committed data, and it is zero-testing at the opening in the sense of [LS24, FS26], the test being the membership test.
+
+**Status.** The game is defined in Lean.
 
 ## Witness correlation intractability
 
@@ -137,6 +148,7 @@ leanVM's own statement of what it proves makes the same point from the other sid
 |---|---|---|---|
 | Collision | an explicit colliding pair | collision resistance | proved |
 | Batching CI | a bad challenge in the folding of child claims | correlation intractability for a relation whose bad challenges are efficiently computable | proved |
+| Membership CI | a bad membership challenge for the matrix the DA root commits to | correlation intractability for a relation whose bad challenges are efficiently computable from the committed matrix | proved |
 | Witness CI | a bad challenge in a proof, other than the case below | correlation intractability for a sparse relation fixed by the transcript, whose bad challenges are not computable from the transcript alone | proved, jointly with awareness |
 | Awareness | an accepted opening through an unlisted input, or a bad column query over a partly listed word | none on Keccak alone: a knowledge assumption on provers | proved, jointly with witness CI |
 

@@ -65,14 +65,15 @@ theorem compiledGuestKnowledgeSoundness :
     (LeanVM.Cost.decoderProgram_spec LeanVM.Cost.Bounds.Guest.decoderPriceWithinBudget)
 
 /-- **Soundness of aggregation for the deployed leanVM**: an accepted root whose signature and DA
-claims are not held by the extracted tree is one of the four breaks. -/
+claims are not held by the extracted tree is one of the five breaks. -/
 theorem aggregationSoundness {Ω : Type} (μ : PMF Ω) (A : Ω → TreeOutput) (d : ℕ) :
-    μ.toOuterMeasure {ω | RootAccepted (A ω).statement (A ω).proof ∧
+    μ.toOuterMeasure {ω | RootAccepted (A ω).statement (A ω).proof (A ω).daRoot ∧
         ¬ (SignaturesHeld d (A ω).statement (treeOf A compiledGuestWitnessDecoder d ω) ∧
-          DaHeld d (A ω).statement (treeOf A compiledGuestWitnessDecoder d ω))} ≤
+          DaHeld d (A ω).daRoot (A ω).statement (treeOf A compiledGuestWitnessDecoder d ω))} ≤
       Adv.aware μ A compiledGuestWitnessDecoder d +
         Adv.witnessCI μ A compiledGuestWitnessDecoder d +
         Adv.batchCI μ A compiledGuestWitnessDecoder d +
+        Adv.membershipCI μ A compiledGuestWitnessDecoder d +
         Adv.collision μ A compiledGuestWitnessDecoder d :=
   aggregationSoundness_of _ compiledGuestKnowledgeSoundness μ A d
 
@@ -115,7 +116,7 @@ example : FreshMessageSoundness compiledGuestWitnessDecoder := freshMessageSound
 /-- The main lemma at the compiled decoder. -/
 theorem recursionKnowledgeSoundness_compiled {Ω : Type} (μ : PMF Ω) (A : Ω → TreeOutput)
     (d : ℕ) :
-    μ.toOuterMeasure {ω | RootAccepted (A ω).statement (A ω).proof ∧
+    μ.toOuterMeasure {ω | RootAccepted (A ω).statement (A ω).proof (A ω).daRoot ∧
         ¬ TreeGood (treeOf A compiledGuestWitnessDecoder d ω)} ≤
       Adv.aware μ A compiledGuestWitnessDecoder d +
         Adv.witnessCI μ A compiledGuestWitnessDecoder d +

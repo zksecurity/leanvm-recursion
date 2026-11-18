@@ -75,11 +75,12 @@ noncomputable def uniformMessage : PMF HashSig.Message :=
 instance : Cost.MachineDecoding UInt8 where
   decodeValue | .nat n => some n.toUInt8 | _ => none
 
-/-- A tree output: its statement, its proof and its list. -/
+/-- A tree output: its statement, its proof, its list and its DA root. -/
 instance : Cost.MachineDecoding TreeOutput where
   decodeValue
-    | .constructor 0 [s, π, L] =>
-      do pure ⟨← Cost.decodeValue s, ← Cost.decodeValue π, ← Cost.decodeValue L⟩
+    | .constructor 0 [s, π, L, r] =>
+      do pure ⟨← Cost.decodeValue s, ← Cost.decodeValue π, ← Cost.decodeValue L,
+        ← Cost.decodeValue r⟩
     | _ => none
 
 /-- **The adversary's output** on the message `ρ`: the program `A`, of size at most `s`, run on
@@ -89,7 +90,7 @@ def runOn (A : Cost.MachineProgram) (s t : ℕ) (ρ : HashSig.Message) : Option 
 
 /-- A tree output to read the advantages on: the adversary's, or a fixed one where it outputs
 none. -/
-instance : Inhabited TreeOutput := ⟨⟨⟨⟨[], [], default⟩, ⟨[], 0⟩⟩, ⟨[], []⟩, []⟩⟩
+instance : Inhabited TreeOutput := ⟨⟨⟨⟨[], [], default⟩, ⟨[], 0⟩⟩, ⟨[], []⟩, [], none⟩⟩
 
 /-- The adversary's output as a function of the message, for the advantages. -/
 def outputOn (A : Cost.MachineProgram) (s t : ℕ) (ρ : HashSig.Message) : TreeOutput :=
@@ -121,7 +122,7 @@ claim on `ρ`, and a leanXMSS or leanSPHINCS claim of the root on `ρ` has no ra
 extracted tree and is in no frontier node's list. -/
 def FreshClaimBroken (D : Cost.MachineProgram) (d N : ℕ) (ρ : HashSig.Message) (o : TreeOutput) :
     Prop :=
-  RootAccepted o.statement o.proof ∧ FewMessageNodes D d N ρ o ∧
+  RootAccepted o.statement o.proof o.daRoot ∧ FewMessageNodes D d N ρ o ∧
     ((∃ claim ∈ o.statement.claims.xmss, claim.2 = ρ ∧ ¬ XmssBacked (o.tree D d) claim ∧
         ¬ ∃ n ∈ o.tree D d, n.level = d ∧ claim ∈ n.statement.claims.xmss) ∨
       ∃ claim ∈ o.statement.claims.sphincs, claim.2 = ρ ∧ ¬ SphincsBacked (o.tree D d) claim ∧

@@ -1,37 +1,38 @@
 # leanVM recursion
 
-A Lean 4 proof that recursive signature aggregation in [leanVM](https://github.com/leanEthereum/leanVM) is sound with the real hash function: if the verifier accepts an aggregate proof, the signatures it claims can be extracted, unless the adversary wins one of four security games against Keccak.
+A Lean 4 proof that recursive signature aggregation in [leanVM](https://github.com/leanEthereum/leanVM) is sound with the real hash function: if the verifier accepts an aggregate proof, the signatures it claims can be extracted, unless the adversary wins one of five security games against Keccak.
 
 leanVM is a minimal hash-based zkVM for post-quantum Ethereum. Its main job is aggregation: one proof attests to a batch of signatures, and proofs are verified inside further proofs, so that a single root proof stands for a whole tree. leanVM comes with its own [Lean formalization](https://github.com/leanEthereum/leanVM/tree/main/formal), which proves that one proof is knowledge sound when Keccak is modelled as a random permutation. This project imports that formalization as a dependency and adds the step from one proof to the tree. A [short report](docs/report.pdf) summarizes the work in the style of a paper.
 
 ## The theorem
 
-Take any adversary $\mathcal{A}$ that draws coins from some distribution and outputs a root statement, a root proof, and the list of Keccak-256 inputs it computed. Then
+Take any adversary $\mathcal{A}$ that draws coins from some distribution and outputs a root statement, a root proof, the data-availability root it presents with them, and the list of Keccak-256 inputs it computed. Then
 
 ```math
-\Pr\big[\,\text{root accepted} \,\wedge\, \text{claims not held by the extracted tree}\,\big] \;\le\; \mathsf{Adv}^{\text{aware}}_{\mathcal{A}} + \mathsf{Adv}^{\text{witness-CI}}_{\mathcal{A}} + \mathsf{Adv}^{\text{batch-CI}}_{\mathcal{A}} + \mathsf{Adv}^{\text{collision}}_{\mathcal{A}}.
+\Pr\big[\,\text{root accepted} \,\wedge\, \text{claims not held by the extracted tree}\,\big] \;\le\; \mathsf{Adv}^{\text{aware}}_{\mathcal{A}} + \mathsf{Adv}^{\text{witness-CI}}_{\mathcal{A}} + \mathsf{Adv}^{\text{batch-CI}}_{\mathcal{A}} + \mathsf{Adv}^{\text{membership-CI}}_{\mathcal{A}} + \mathsf{Adv}^{\text{collision}}_{\mathcal{A}}.
 ```
 
 In Lean:
 
 ```lean
 theorem aggregationSoundness {Ω : Type} (μ : PMF Ω) (A : Ω → TreeOutput) (d : ℕ) :
-    μ.toOuterMeasure {ω | RootAccepted (A ω).statement (A ω).proof ∧
+    μ.toOuterMeasure {ω | RootAccepted (A ω).statement (A ω).proof (A ω).daRoot ∧
         ¬ (SignaturesHeld d (A ω).statement (treeOf A compiledGuestWitnessDecoder d ω) ∧
-          DaHeld d (A ω).statement (treeOf A compiledGuestWitnessDecoder d ω))} ≤
+          DaHeld d (A ω).daRoot (A ω).statement (treeOf A compiledGuestWitnessDecoder d ω))} ≤
       Adv.aware μ A compiledGuestWitnessDecoder d +
         Adv.witnessCI μ A compiledGuestWitnessDecoder d +
         Adv.batchCI μ A compiledGuestWitnessDecoder d +
+        Adv.membershipCI μ A compiledGuestWitnessDecoder d +
         Adv.collision μ A compiledGuestWitnessDecoder d
 ```
 
 Reading it from the left:
 
 - `μ` is the distribution of the coins `ω`, and `A ω` is what the adversary outputs on them. The adversary is an arbitrary function of its coins, so the bound holds for every adversary.
-- `RootAccepted` says that leanVM's verifier, run with the real Keccak, accepts the root proof for the root statement.
+- `RootAccepted` says that leanVM's verifier, run with the real Keccak, accepts the root proof for the root statement, and that the statement's data-availability digest is the one the outer verifier expects for the DA root: the digest of the root with its membership challenge, which the outer verifier computes from the root with a Keccak sponge, as leanDA's `membership_challenge` does. Without a DA root the expected digest is zero.
 - `treeOf A … d ω` is the tree of proofs and witnesses that a fixed, computable extractor recovers from the adversary's output, down to depth `d`. The name `compiledGuestWitnessDecoder` is a program from leanVM's formalization that the extractor uses to read a witness out of an execution.
-- `SignaturesHeld` says that every signature claim of the root statement has an actual signature in that tree which verifies, or was passed down to depth `d`, where extraction stopped. `DaHeld` says the corresponding thing for the root's data-availability claim.
-- The four terms on the right are the probabilities that the adversary wins one of four games against Keccak, described below.
+- `SignaturesHeld` says that every signature claim of the root statement has an actual signature in that tree which verifies, or was passed down to depth `d`, where extraction stopped. `DaHeld` says that some node of the tree holds a matrix that commits to the DA root, passes the membership test at the root's challenge, and has rows that are codewords of leanDA's Reed–Solomon code; or that the claim was passed down to depth `d`.
+- The five terms on the right are the probabilities that the adversary wins one of five games against Keccak, described below.
 
 The theorem has no hypothesis. In particular, the fact that leanVM's aggregation program checks what it should is leanVM's own theorem, imported here.
 
@@ -43,18 +44,19 @@ Recursion breaks this. A recursive proof proves the statement "the verifier acce
 
 So the adversary gives one more output: the list $L$ of the Keccak-256 inputs it computed. The extractor is leanVM's own extractor, reading only $L$ and Keccak's values on it. Keccak is a fixed function throughout, and the theorem says exactly what must have gone wrong with it if the verifier accepts and extraction from $L$ does not deliver.
 
-## The four games
+## The five games
 
-Each game is a property of the adversary's output, and its advantage is the probability, over the adversary's coins, that the property holds. [The four games](docs/games.md) describes each one in detail: what the adversary has to do to win, why we believe that is hard for a secure hash function, and what is proved and what is argued.
+Each game is a property of the adversary's output, and its advantage is the probability, over the adversary's coins, that the property holds. [The five games](docs/games.md) describes each one in detail: what the adversary has to do to win, why we believe that is hard for a secure hash function, and what is proved and what is argued.
 
 | Game | The adversary wins when, at some proof in the extracted tree, … | The assumption behind it |
 |---|---|---|
 | Awareness | the verifier relies on a hash input that is missing from $L$, or its column queries come out bad for a word that $L$ holds only in part | A prover knows the hash inputs behind its proofs. |
 | Witness correlation intractability | any other Keccak challenge comes out bad for the witness: an algebraic challenge, whatever $L$ holds, or a column query over words that $L$ pins down completely | Keccak's outputs do not land in a small set of bad challenges that was fixed beforehand. |
 | Batching correlation intractability | Keccak's challenge for combining the child proofs' claims comes out bad for those claims | The same, for the step that folds child claims into one. |
+| Membership correlation intractability | the outer verifier's challenge for the DA root comes out bad for the matrix the root commits to: the matrix passes the membership test, but a row is not a codeword | The same, for the challenge derived from the DA root. |
 | Collision | two different inputs have the same Keccak-256 digest | Keccak-256 is collision resistant. |
 
-In Lean the games are four one-line definitions over the extracted tree:
+In Lean the games are five one-line definitions over the extracted tree:
 
 ```lean
 def BreaksAwareness (D : Cost.MachineProgram) (d : ℕ) (o : TreeOutput) : Prop :=
@@ -66,8 +68,11 @@ def BreaksWitnessCI (D : Cost.MachineProgram) (d : ℕ) (o : TreeOutput) : Prop 
 def BreaksBatchCI (D : Cost.MachineProgram) (d : ℕ) (o : TreeOutput) : Prop :=
   ∃ n ∈ o.tree D d, BatchBadAt n
 
+def BreaksMembershipCI (D : Cost.MachineProgram) (d : ℕ) (o : TreeOutput) : Prop :=
+  ∃ n ∈ o.tree D d, MembershipBadAt n
+
 def FindsCollision (D : Cost.MachineProgram) (d : ℕ) (o : TreeOutput) : Prop :=
-  ListCollision o.list ∨ ∃ n ∈ o.tree D d, DigestCollisionAt n
+  ListCollision o.list ∨ (∃ n ∈ o.tree D d, DigestCollisionAt n) ∨ DaClaimCollision D d o
 ```
 
 What "bad challenge" means is taken from leanVM's soundness proof. That proof follows a transcript round by round and calls a prefix *doomed* when, roughly, no candidate for the committed data satisfies all the claims made so far. When no valid execution can be extracted, the transcript is doomed as soon as the prover has committed, no later prover message changes that, and an accepted transcript is not doomed at the end. So some group of verifier challenges must take the transcript from doomed to not doomed, and for random challenges that is unlikely. With a real hash the challenges are computed by Keccak from the transcript, and a challenge is *bad* when it takes a doomed transcript out of doom.
@@ -111,11 +116,12 @@ It is an ordinary computable function of the adversary's output: no randomness, 
 ```lean
 theorem recursionKnowledgeSoundness (D : Cost.MachineProgram) (hG : GuestKnowledgeSoundness D)
     {Ω : Type} (μ : PMF Ω) (A : Ω → TreeOutput) (d : ℕ) :
-    μ.toOuterMeasure {ω | RootAccepted (A ω).statement (A ω).proof ∧ ¬ TreeGood (treeOf A D d ω)} ≤
+    μ.toOuterMeasure {ω | RootAccepted (A ω).statement (A ω).proof (A ω).daRoot ∧
+        ¬ TreeGood (treeOf A D d ω)} ≤
       Adv.aware μ A D d + Adv.witnessCI μ A D d + Adv.batchCI μ A D d + Adv.collision μ A D d
 ```
 
-It is proved for every decoder program `D` that satisfies leanVM's guest soundness statement, the hypothesis `hG`. The theorem at the top is this lemma at leanVM's own decoder, for which leanVM proves `hG`, followed by the step from a good tree to the root's claims.
+It is proved for every decoder program `D` that satisfies leanVM's guest soundness statement, the hypothesis `hG`. The theorem at the top is this lemma at leanVM's own decoder, for which leanVM proves `hG`, followed by the step from a good tree to the root's claims. That step is where the two other events enter: a node's DA claim whose digest equals the expected one without being the claim the outer verifier derives is a collision, and a matrix that opens the derived claim with a row that is not a codeword breaks the membership game.
 
 ## The extractor's running time
 
@@ -145,7 +151,7 @@ For a list of $2^{20}$ inputs, a node's extractor budget is $2^{82} + 2^{54.1}$ 
 
 ## A bound with a number for fresh messages
 
-The theorem bounds the failure probability by four advantages, and that they are small for Keccak is an assumption stated in words. A bound with a number needs a hypothesis on Keccak, and for a fixed hash without a salt no such bound holds for every program: a program can have an accepted proof of a false statement written into it. A statement's digest is the public input of its proof, so a statement that lists a claim on a message chosen at random after the program is fixed has a salted transcript. For such claims there is a bound with a number.
+The theorem bounds the failure probability by five advantages, and that they are small for Keccak is an assumption stated in words. A bound with a number needs a hypothesis on Keccak, and for a fixed hash without a salt no such bound holds for every program: a program can have an accepted proof of a false statement written into it. A statement's digest is the public input of its proof, so a statement that lists a claim on a message chosen at random after the program is fixed has a salted transcript. For such claims there is a bound with a number.
 
 Take a program $\mathcal{A}$ of leanVM's cost machine, of size at most $s$, run within budget $t$ on a uniformly random leanXMSS message $\rho$. Count the outputs whose extracted tree has at most $N$ nodes (distinct as statement and proof) that list a claim on $\rho$. Under the hypothesis below, the probability that the root is accepted while one of its leanXMSS or leanSPHINCS claims on $\rho$ has no signature in the tree and does not sit at the frontier is at most
 
@@ -170,7 +176,7 @@ Awareness and collisions stay advantages. Awareness is a knowledge assumption on
 
 ## How rare the events are for an ideal hash
 
-The four advantages are assumptions about Keccak. As evidence that they are reasonable, each game is bounded in leanVM's random-permutation model, where Keccak-f[1600] is a uniformly random permutation that the adversary queries in both directions. The adversary makes $Q_A$ permutation queries and outputs $N$ records of the event's kind, for example $N$ proofs, and the bound is on the probability that the event holds at any of them.
+The five advantages are assumptions about Keccak. As evidence that they are reasonable, each game is bounded in leanVM's random-permutation model, where Keccak-f[1600] is a uniformly random permutation that the adversary queries in both directions. The adversary makes $Q_A$ permutation queries and outputs $N$ records of the event's kind, for example $N$ proofs, and the bound is on the probability that the event holds at any of them.
 
 Awareness and witness correlation intractability together, with $Q = Q_A + 12674\,N$ and $Q' = Q_A + 12674 \cdot 2^{30} \cdot N$:
 
@@ -209,7 +215,7 @@ In each bound the first terms come from leanVM's analysis against a random oracl
 - **The child count comes from leanVM's guest soundness.** The batching bound covers every node of the tree because the guest soundness statement gives every decoded witness at most 16 children, the guest program's own range check, a statement of the pinned fork branch.
 - **Signatures below the extraction depth are not recovered.** Extraction stops at a chosen depth $d$, and a claim that a node at that depth passes further down is reported as passed down, not as backed by a signature.
 - **The extractor's running time is bounded up to the work between program runs.** The bound counts the runs of leanVM's two cost-machine programs, the extractor and the witness decoder, each within its proved budget (see the section above). The work between runs is not counted: computing Keccak-256 on the listed inputs of at most 512 bytes (at most four Keccak-f[1600] calls per input, linear in the list's length), each node's statement digest (linear in the statement's encoding), encoding each run's input (linear in the proof, the list, and the execution's memory of at most $2^{30}$ words), and parsing each run's output (linear in its size).
-- **One step of data availability is outside the model.** The theorem shows that a node's matrix opens the committed root at the claimed challenge. That the rows are then codewords depends on how the outer verifier derives that challenge, which is not modelled.
+- **Data availability as leanDA defines it.** Where `DaHeld` holds through a node's matrix, the cells the DA root commits to are a codeword of leanDA's erasure code, the encoding of one payload per row (`daMatrix_encodes`). That cells served later for the root agree with this codeword is leanDA's position binding, a theorem of leanDA's formalization in the random-permutation model, not restated here.
 
 Completeness, that honest proofs are accepted, is part of leanVM's formalization and is not treated here.
 
@@ -221,7 +227,7 @@ Statements and proofs are kept apart, as in leanVM's formalization. `RecursionSt
 |---|---|
 | `RecursionStatement/Events.lean` | The events of one proof. |
 | `RecursionStatement/Tree.lean` | The tree adversary, the tree extractor, and what a good tree and an accepted root are. |
-| `RecursionStatement/Games.lean` | The four games, their advantages and the witness game's referee, with its running time argued. |
+| `RecursionStatement/Games.lean` | The five games, their advantages and the witness game's referee, with its running time argued. |
 | `RecursionStatement/Aggregation.lean` | The statement of the theorem, with the decoder as a parameter. |
 | `RecursionStatement/Cost.lean` | The statement on the extractor's running time, with the two programs as parameters, and what it does not count. |
 | `RecursionStatement/Fresh.lean` | The bound with a number for claims on a fresh message, and its hypothesis on Keccak. |
@@ -231,7 +237,7 @@ Statements and proofs are kept apart, as in leanVM's formalization. `RecursionSt
 | `Recursion/Fresh.lean` | The bound for fresh messages: a broken claim gives an event at a node that lists it. |
 | `Recursion/Cost.lean` | The running time: each node's extraction as a run, the decoder's budget, and the node count. |
 | `Recursion/RootGuard.lean`, `Recursion/HashReads.lean` | Every commitment's root is absorbed before the challenges that follow it, and the games read Keccak only where the verifier's runs do. |
-| `docs/games.md` | The four games in detail, with the argument for each assumption. |
+| `docs/games.md` | The five games in detail, with the argument for each assumption. |
 | `docs/report.pdf`, `docs/report.tex` | A short report in the style of a paper. |
 | `Recursion/Theorems.lean`, `Recursion/IdealTheorems.lean` | The theorems for leanVM's verifier and aggregation program, checked against their statements, with the axiom checks. |
 
