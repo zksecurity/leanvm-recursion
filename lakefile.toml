@@ -8,18 +8,19 @@ autoImplicit = false
 relaxedAutoImplicit = false
 pp.unicode.fun = true
 
-# leanVM's formalization, `formal/lean_vm`, at branch `zks/recursion` of the fork
+# leanVM's formalization, `formal/lean_vm`, at branch `zks/split` of the fork
 # mitschabaude-bot/leanVM: leanVM's e4dcb8d54 with one kernel check of `Guest/SoundFacts.lean` split
 # so that it fits in 12 GB, with at most 16 children in what `GuestKnowledgeSoundness` gives, with
 # its soundness argument's candidates and lists agreeing with a committed word on the columns the
 # extraction lists, and with its compiled extractor entered on a list of evaluations
-# (`Cost/EvaluationsExtractor.lean`).
+# (`Cost/EvaluationsExtractor.lean`), and with the group walk of its random-oracle theorem at any
+# doom (`Compile/Rom/Final.lean`).
 # It brings its path requirements (`Statement`, `common`, the scheme projects) from the same
 # checkout.
 [[require]]
 name = "lean-vm"
 git = "https://github.com/mitschabaude-bot/leanVM"
-rev = "5e87e276eaad0bb2511ca480d3936e246bfb17b9"
+rev = "8d96fc4365211e821f4c0b7fe4e8de80816725e8"
 subDir = "formal/lean_vm"
 
 # lean_vm's pins, repeated so that they take precedence over inherited manifests.
