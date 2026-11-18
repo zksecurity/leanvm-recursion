@@ -12,7 +12,7 @@ import Recursion.Rpm.DaClaimCollision
 import Recursion.Rpm.Membership
 import Recursion.Rom.Numbers
 import Recursion.BatchingNode
-import Recursion.Split.Theorem
+import Recursion.Split.CertTest
 
 /-!
 # The ideal-model theorems
@@ -25,7 +25,7 @@ modules. `coreEvents_rpm_closed` is the awareness and witness-CI bound in closed
 `Q · 2^-128 + 9 Q² · 2^-256 + Q'² · 2^-508` for `Q = QA + 12674 N` and
 `Q' = QA + 12674 · 2^30 · N`; `membership_rpm_closed` is the membership bound in closed form,
 `Q · 2^-178 + 65 Q² · 2^-256 + Q'² · 2^-508` for `Q = QA + 263171 N` and `Q' = QA + 2229251 N`.
-`Split.splitGroupEscape` is the split-permutation bound on group escapes, `SplitGroupEscape` of `RecursionStatement.Split`, and `Split.guestSplitGroupEscape` its form for leanVM's guest with a test of `w = 2^37` and `δ = 2^-128`. The axioms are Lean's three.
+`Split.splitGroupEscape` is the split-permutation bound on group escapes, `SplitGroupEscape` of `RecursionStatement.Split`, `Split.guestSplitGroupEscape` its form for leanVM's guest with a test of `w = 2^37` and `δ = 2^-128`, and `Split.certSplitGroupEscape` and `Split.witnessEscape_split` its form for leanVM's own doom, a test that reads no table. The axioms are Lean's three.
 -/
 
 namespace Recursion
@@ -88,3 +88,11 @@ end Recursion
 /-- info: 'Recursion.Split.guestSplitGroupEscape' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Recursion.Split.guestSplitGroupEscape
+
+/-- info: 'Recursion.Split.certSplitGroupEscape' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.Split.certSplitGroupEscape
+
+/-- info: 'Recursion.Split.witnessEscape_split' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.Split.witnessEscape_split
