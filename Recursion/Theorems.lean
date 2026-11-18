@@ -99,15 +99,17 @@ theorem extractorRunningTime (L : List Bytes) (d : ℕ) (s : NodeStatement) (π 
 example : ExtractorRunningTime compiledEvaluationsExtractor compiledGuestWitnessDecoder :=
   ⟨nodeExtractionComputed, extractorRunningTime⟩
 
-/-- **Soundness for fresh messages for the deployed leanVM**: under `ZeroTestingIdeal`, a claim on a
-uniformly random message is broken with probability at most the awareness and collision advantages
-plus `κ` times the attempts times `2^-128 + 17·2^-191`, plus `2·s·t·2^-256`. -/
+/-- **Soundness for fresh messages for the deployed leanVM**: under `ZeroTestingIdeal`, a
+leanXMSS, leanSPHINCS or DA claim on a uniformly random message is broken with probability at most
+the awareness and collision advantages plus `κ` times the attempts times
+`2^-128 + 17·2^-191 + (2^14 - 1)·2^-192`, plus `3·s·t·2^-256`. -/
 theorem freshMessageSoundness (d N s t : ℕ) (κ : ℝ≥0∞)
     (hZT : ZeroTestingIdeal compiledGuestWitnessDecoder d N κ s t) (A : Cost.MachineProgram) :
     saltProb A s t (FreshClaimBroken compiledGuestWitnessDecoder d N) ≤
       Adv.aware uniformMessage (outputOn A s t) compiledGuestWitnessDecoder d +
         Adv.collision uniformMessage (outputOn A s t) compiledGuestWitnessDecoder d +
-        κ * attempts N t * (2⁻¹ ^ 128 + 17 * 2⁻¹ ^ 191) + 2 * (s : ℝ≥0∞) * t * 2⁻¹ ^ 256 :=
+        κ * attempts N t * (2⁻¹ ^ 128 + 17 * 2⁻¹ ^ 191 + (2 ^ 14 - 1) * 2⁻¹ ^ 192) +
+        3 * (s : ℝ≥0∞) * t * 2⁻¹ ^ 256 :=
   freshMessageSoundness_of _ compiledGuestKnowledgeSoundness d N s t κ hZT A
 
 /-- The fresh-message statement, checked against the statement library. -/

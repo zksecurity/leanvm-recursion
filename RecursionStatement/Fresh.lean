@@ -8,6 +8,7 @@ module
 
 public import RecursionStatement.Games
 public import RecursionStatement.Generic
+public import LeanDa.Membership
 
 /-!
 # A bound with a number for fresh messages
@@ -23,22 +24,39 @@ claims.
 `t` on a uniformly random leanXMSS message `ρ` (`uniformMessage`), its output parsed as a tree
 output (`runOn`).
 
+**A fresh DA root.** A DA root is fresh when it reaches `ρ` through the listed inputs
+(`ReachesMessage`): it is the Keccak-256 digest of a listed input that contains `ρ`'s bytes, or that
+contains a digest that reaches `ρ`. A matrix with `ρ` in a cell has a root that reaches `ρ` when the
+inputs of the cell's Merkle path are listed; any other chain of listed inputs counts as well.
+
 **The event** `FreshClaimBroken D d N ρ o`: the root is accepted, and a leanXMSS or leanSPHINCS
 claim of the root on the message `ρ` has no raw signature in the extracted tree and is in no
-frontier node's list. It is counted only on outputs whose tree has at most `N` nodes, distinct as
-statement and proof, that list a claim on `ρ` (`FewMessageNodes`).
+frontier node's list, or the DA root is fresh and the tree does not hold it (`DaHeld`). It is
+counted only on outputs whose tree has at most `N` nodes, distinct as statement and proof, that
+carry `ρ` (`FewMessageNodes`). A statement carries `ρ` (`CarriesMessage`) when it lists a claim on
+`ρ`, or when its DA digest is the one the outer verifier expects for a fresh DA root, and not the
+zero digest.
 
 **The hypothesis** `ZeroTestingIdeal D d N κ s t`: for every such program, the probability that
-at a node listing a claim on `ρ` a challenge of its proof leaves doom (`SaltedEscape`), or that a
-node passing such a claim to a child has a bad batching challenge (`SaltedBatchBad`), with no
-collision among the listed inputs, is at most `κ` times the attempts (`attempts N t`: the
-program's budget in Keccak-f evaluations, `keccakCost`, plus the verifier's `12674` permutation
-calls at each of the `N` nodes) times the density of bad challenges, plus `s·t·2^-256`. The
-witness game's density is leanVM's certificate's (`witnessDensity`), the batching's is leanVM's
-`batchε 17`. The witness and batching games are zero-testing at the opening, and this is their
-quantitative form.
+at a node carrying `ρ` a challenge of its proof leaves doom (`SaltedEscape`), that a node with a
+child carrying `ρ` has a bad batching challenge (`SaltedBatchBad`), or that a node's matrix opens
+the claim the outer verifier derives from a fresh DA root while a row is not a codeword
+(`SaltedMembership`), with no collision among the listed inputs, is at most `κ` times the attempts
+(`attempts N t`: the program's budget in Keccak-f evaluations, `keccakCost`, plus the verifier's
+`12674` permutation calls at each of the `N` nodes) times the density of bad challenges, plus
+`s·t·2^-256`. The witness game's density is leanVM's certificate's (`witnessDensity`), the
+batching's is leanVM's `batchε 17`, the membership test's is the largest share of challenges at
+which a row that is not a codeword passes it (`membershipDensity`). The three games are
+zero-testing at the opening, and this is their quantitative form.
 
-**The shape of the hypothesis.** It is made against three scenarios.
+**What is salted.** A statement's digest is its proof's public input, so every challenge of the
+proof of a statement carrying `ρ` depends on `ρ`. The batching absorbs the children's statement
+digests, so its challenges depend on `ρ` at a node with a child carrying `ρ`. The membership
+challenge is computed from the DA root, and the expected DA digest from the root and the
+challenge, so both depend on `ρ` for a fresh root. Merkle nodes and the listed inputs do not
+absorb a statement.
+
+**The shape of the hypothesis.** It is made against six scenarios.
 
 * *A stored batching solution.* A node can hold a claim on `ρ` by a raw signature of a key the
   program generates, and have children with hints that give a bad batching challenge, found once
@@ -50,14 +68,28 @@ quantitative form.
   besides the program's budget.
 * *Stored answers.* A program of size `s` can contain winning outputs for about `s` messages,
   found offline. The term `s·t·2^-256` is the price of such advice over a salt of `256` bits.
+* *A DA root fixed in advance.* A program can store a matrix that fails the membership test's
+  soundness, with its root. The event counts a DA root only when it reaches `ρ` through listed
+  inputs, and a stored root reaches `ρ` only through a listed input with that digest, found after
+  `ρ`: a preimage.
+* *A stored opening.* A node can open a DA claim on a root that is not fresh, with a stored matrix
+  whose membership challenge is bad. The claim's digest is then the root statement's DA digest only
+  by a collision with the claim the outer verifier derives, which the collision advantage counts;
+  the membership event is salted only at claims whose root is fresh.
+* *The DA tree outside the list.* The extraction does not read a matrix's Merkle tree through the
+  list: the matrix is part of the decoded witness and the guest program hashes it. The list enters
+  the DA part only to say which roots are fresh.
 
-**What stays an advantage.** Awareness is a knowledge assumption on provers, and the collisions are
-about Merkle nodes and the listed inputs, which do not absorb the statement, so neither is salted.
+**What stays an advantage.** Awareness is a knowledge assumption on provers. The collisions among
+Merkle nodes and among the listed inputs do not absorb the statement, so they are not salted; the
+collision of a node's DA claim with the derived one is counted with them in the collision
+advantage.
 -/
 
 namespace Recursion
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash
 open LeanVM.Node
 open scoped ENNReal
 
@@ -107,44 +139,78 @@ noncomputable def saltProb (A : Cost.MachineProgram) (s t : ℕ)
 def ListsMessage (ρ : HashSig.Message) (s : NodeStatement) : Prop :=
   (∃ claim ∈ s.claims.xmss, claim.2 = ρ) ∨ ∃ claim ∈ s.claims.sphincs, claim.2 = ρ
 
-/-- The nodes of the extracted tree that list a claim on `ρ`, as statement and proof. -/
+/-- The message's `32` bytes, as a claim's bytes end in it (`claimBytes`). -/
+def messageBytes (ρ : HashSig.Message) : List UInt8 := HashSig.littleEndianBytes 32 ρ
+
+/-- **A digest reaches the message through the listed inputs**: it is the Keccak-256 digest of a
+listed input that contains the message's bytes, or that contains the bytes of a digest that
+reaches the message. -/
+inductive ReachesMessage (L : List Bytes) (ρ : HashSig.Message) : Digest → Prop
+  | message {x : Bytes} : x ∈ L → messageBytes ρ <:+: x → ReachesMessage L ρ (keccak256 x)
+  | digest {x : Bytes} {e : Digest} : x ∈ L → digestBytes e <:+: x → ReachesMessage L ρ e →
+      ReachesMessage L ρ (keccak256 x)
+
+/-- **A statement carries the message**: it lists a claim on `ρ`, or its DA digest is the one the
+outer verifier expects for a DA root that reaches `ρ` through the listed inputs, and not the zero
+digest. -/
+def CarriesMessage (L : List Bytes) (ρ : HashSig.Message) (daRoot : Option Digest)
+    (s : NodeStatement) : Prop :=
+  ListsMessage ρ s ∨ ∃ R, daRoot = some R ∧ ReachesMessage L ρ R ∧
+    s.claims.daDigest = daDigestOf (some R) ∧ daDigestOf (some R) ≠ zeroDigest
+
+/-- The nodes of the extracted tree that carry `ρ`, as statement and proof. -/
 def messageNodes (D : Cost.MachineProgram) (d : ℕ) (ρ : HashSig.Message) (o : TreeOutput) :
     Set (NodeStatement × Proof) :=
-  {p | ∃ n ∈ o.tree D d, ListsMessage ρ n.statement ∧ p = (n.statement, n.proof)}
+  {p | ∃ n ∈ o.tree D d, CarriesMessage o.list ρ o.daRoot n.statement ∧
+    p = (n.statement, n.proof)}
 
-/-- **At most `N` nodes list a claim on `ρ`**, distinct as statement and proof. -/
+/-- **At most `N` nodes carry `ρ`**, distinct as statement and proof. -/
 def FewMessageNodes (D : Cost.MachineProgram) (d N : ℕ) (ρ : HashSig.Message) (o : TreeOutput) :
     Prop :=
   (messageNodes D d ρ o).ncard ≤ N
 
-/-- **A claim on the fresh message is broken**: the root is accepted, at most `N` nodes list a
-claim on `ρ`, and a leanXMSS or leanSPHINCS claim of the root on `ρ` has no raw signature in the
-extracted tree and is in no frontier node's list. -/
+/-- **A claim on the fresh message is broken**: the root is accepted, at most `N` nodes carry `ρ`,
+and a leanXMSS or leanSPHINCS claim of the root on `ρ` has no raw signature in the extracted tree
+and is in no frontier node's list, or the DA root reaches `ρ` through the listed inputs and the tree
+does not hold it. -/
 def FreshClaimBroken (D : Cost.MachineProgram) (d N : ℕ) (ρ : HashSig.Message) (o : TreeOutput) :
     Prop :=
   RootAccepted o.statement o.proof o.daRoot ∧ FewMessageNodes D d N ρ o ∧
     ((∃ claim ∈ o.statement.claims.xmss, claim.2 = ρ ∧ ¬ XmssBacked (o.tree D d) claim ∧
         ¬ ∃ n ∈ o.tree D d, n.level = d ∧ claim ∈ n.statement.claims.xmss) ∨
-      ∃ claim ∈ o.statement.claims.sphincs, claim.2 = ρ ∧ ¬ SphincsBacked (o.tree D d) claim ∧
-        ¬ ∃ n ∈ o.tree D d, n.level = d ∧ claim ∈ n.statement.claims.sphincs)
+      (∃ claim ∈ o.statement.claims.sphincs, claim.2 = ρ ∧ ¬ SphincsBacked (o.tree D d) claim ∧
+        ¬ ∃ n ∈ o.tree D d, n.level = d ∧ claim ∈ n.statement.claims.sphincs) ∨
+      ∃ R, o.daRoot = some R ∧ ReachesMessage o.list ρ R ∧
+        ¬ DaHeld d o.daRoot o.statement (o.tree D d))
 
-/-- **An escape at a node listing `ρ`**: no collision among the listed inputs, at most `N` nodes
-list a claim on `ρ`, and at one of them a challenge of its proof leaves doom (`EscapeAt`). -/
+/-- **An escape at a node carrying `ρ`**: no collision among the listed inputs, at most `N` nodes
+carry `ρ`, and at one of them a challenge of its proof leaves doom (`EscapeAt`). -/
 def SaltedEscape (D : Cost.MachineProgram) (d N : ℕ) (ρ : HashSig.Message) (o : TreeOutput) :
     Prop :=
   ¬ ListCollision o.list ∧ FewMessageNodes D d N ρ o ∧
-    ∃ n ∈ o.tree D d, ListsMessage ρ n.statement ∧ EscapeAt o.list n
+    ∃ n ∈ o.tree D d, CarriesMessage o.list ρ o.daRoot n.statement ∧ EscapeAt o.list n
 
 /-- **A bad batching challenge at a node passing `ρ` down**: no collision among the listed inputs,
-at most `N` nodes list a claim on `ρ`, and a node with a child that lists a claim on `ρ` has a bad
-batching challenge. -/
+at most `N` nodes carry `ρ`, and a node with a child that carries `ρ` has a bad batching
+challenge. -/
 def SaltedBatchBad (D : Cost.MachineProgram) (d N : ℕ) (ρ : HashSig.Message) (o : TreeOutput) :
     Prop :=
   ¬ ListCollision o.list ∧ FewMessageNodes D d N ρ o ∧
     ∃ n ∈ o.tree D d, ∃ dec, n.decoding = some dec ∧
-      (∃ c ∈ dec.witness.children, ListsMessage ρ c.statement) ∧
+      (∃ c ∈ dec.witness.children, CarriesMessage o.list ρ o.daRoot c.statement) ∧
       Guest.Batch.BatchBad guestBytecode (Guest.Batch.childClaimsOf guestSeed dec.witness)
         dec.witness.batchingHints
+
+/-- **A bad membership challenge for a fresh DA root**: no collision among the listed inputs, at
+most `N` nodes carry `ρ`, and a node's matrix opens the claim the outer verifier derives from a
+root that reaches `ρ` through the listed inputs, while a row is not a codeword. -/
+def SaltedMembership (D : Cost.MachineProgram) (d N : ℕ) (ρ : HashSig.Message) (o : TreeOutput) :
+    Prop :=
+  ¬ ListCollision o.list ∧ FewMessageNodes D d N ρ o ∧
+    ∃ n ∈ o.tree D d, ∃ dec, n.decoding = some dec ∧ ∃ R matrix,
+      dec.witness.daMatrix = some (daClaimOf R, matrix) ∧ ReachesMessage o.list ρ R ∧
+      Da.MatrixWitness.Opens R (daClaimOf R).membershipChallenge matrix ∧
+      ¬ RowsAreCodewords matrix
 
 /-! ## The hypothesis -/
 
@@ -164,27 +230,36 @@ noncomputable def witnessDensity : ℝ≥0∞ :=
     (2 : ℝ≥0∞)⁻¹ ^ min (grindBits h) 64 *
       (LeanVM.Protocol.EndToEnd.Sound.leanVmCert Guest.guestProgram input).ε h
 
-/-- **Keccak is `κ`-ideal for leanVM's zero-testing at the opening, on fresh messages**: for every
-program of size at most `s` and budget `t`, an escape at a node listing `ρ`, and a bad batching
-challenge at a node passing `ρ` down, each have probability over `ρ` at most `κ` times the attempts
-times the density, plus `s·t·2^-256`. -/
+/-- **The density of bad membership challenges**: the largest share of the challenges at which a
+row that is not a codeword passes the membership test (`LeanDa.acceptSet`). -/
+noncomputable def membershipDensity : ℝ≥0∞ :=
+  ⨆ (w : LeanDa.Row) (_ : w ∉ LeanDa.rsCode),
+    ((LeanDa.acceptSet w).card : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞)
+
+/-- **Keccak is `κ`-ideal for zero-testing at the opening, on fresh messages**: for every program
+of size at most `s` and budget `t`, an escape at a node carrying `ρ`, a bad batching challenge at a
+node passing `ρ` down, and a bad membership challenge for a fresh DA root each have probability
+over `ρ` at most `κ` times the attempts times the density, plus `s·t·2^-256`. -/
 def ZeroTestingIdeal (D : Cost.MachineProgram) (d N : ℕ) (κ : ℝ≥0∞) (s t : ℕ) : Prop :=
   ∀ A : Cost.MachineProgram,
     saltProb A s t (SaltedEscape D d N) ≤
         κ * attempts N t * witnessDensity + (s : ℝ≥0∞) * t * 2⁻¹ ^ 256 ∧
       saltProb A s t (SaltedBatchBad D d N) ≤
-        κ * attempts N t * Guest.Batch.batchε 17 + (s : ℝ≥0∞) * t * 2⁻¹ ^ 256
+        κ * attempts N t * Guest.Batch.batchε 17 + (s : ℝ≥0∞) * t * 2⁻¹ ^ 256 ∧
+      saltProb A s t (SaltedMembership D d N) ≤
+        κ * attempts N t * membershipDensity + (s : ℝ≥0∞) * t * 2⁻¹ ^ 256
 
 /-! ## The statement -/
 
 /-- **Soundness for fresh messages**: under `ZeroTestingIdeal`, a claim on the fresh message is
 broken with probability at most the awareness and collision advantages plus `κ` times the attempts
-times `2^-128 + 17·2^-191`, plus `2·s·t·2^-256`. -/
+times `2^-128 + 17·2^-191 + (2^14 - 1)·2^-192`, plus `3·s·t·2^-256`. -/
 def FreshMessageSoundness (D : Cost.MachineProgram) : Prop :=
   ∀ (d N s t : ℕ) (κ : ℝ≥0∞), ZeroTestingIdeal D d N κ s t → ∀ A : Cost.MachineProgram,
     saltProb A s t (FreshClaimBroken D d N) ≤
       Adv.aware uniformMessage (outputOn A s t) D d + Adv.collision uniformMessage (outputOn A s t) D d +
-        κ * attempts N t * (2⁻¹ ^ 128 + 17 * 2⁻¹ ^ 191) + 2 * (s : ℝ≥0∞) * t * 2⁻¹ ^ 256
+        κ * attempts N t * (2⁻¹ ^ 128 + 17 * 2⁻¹ ^ 191 + (2 ^ 14 - 1) * 2⁻¹ ^ 192) +
+        3 * (s : ℝ≥0∞) * t * 2⁻¹ ^ 256
 
 end
 end Recursion
