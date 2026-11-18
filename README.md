@@ -222,11 +222,19 @@ Every node of the tree with a bad membership challenge gives such a record at Ke
 
 In each bound the first terms come from leanVM's analysis against a random oracle, $2^{-128}$ per query being the soundness error of its proof system, and the last term is the price of moving from random oracles to the random permutation underneath Keccak. The number of records enters only through the queries needed to check them, never as a factor in front.
 
+leanVM's proof system proves Keccak-f[1600] in two segments of twelve rounds and commits to the state between them, so a doom predicate for the guest may read that state. `SplitGroupEscape` (`RecursionStatement/Split.lean`) is a bound for such tests. The permutation is $V \circ U$ for two independent uniform permutations, the adversary makes $Q$ queries to $U$, $V$ and their inverses, the list is the Keccak-256 inputs read off its queries, and the test is a family of doom predicates on histories that may read both halves, at most $w$ of their answers per group, with sparsity $\delta$. The event is a group escape on the accepted listed history: a boundary in doom whose group ends outside it. With $k$ the blocks of the program's IV, $v = 12674$, $n = Q + 2k + 2v$ and $M = n + w + 2(v + 1) + 2$, its probability is at most
+
+```math
+\min\Big(1,\; (Q + v)\,\delta \;+\; \epsilon_{\mathrm{ord}}(n) \;+\; (Q + v)\,(v + 1)\Big(\frac{2M}{2^{1600} - M} + \frac{M}{2^{576}}\Big)\Big),
+```
+
+where $\epsilon_{\mathrm{ord}}(n) = \frac{2n^2}{2^{1600} - n} + \frac{2^{1600}}{2^{1600} - n}\big(\frac{3n^2 + 2n}{2^{512}} + \frac{8n^2 + n}{2^{256}}\big)$ bounds the half queries meeting in the middle, repeating a capacity or predicting a digest. For leanVM's guest $k = 493448$, and `guestSplitGroupEscape` states the bound for any test family of the guest with $w = 2^{37}$ and $\delta = 2^{-128}$. The theorem bounds group escapes, not acceptance, and it is about ideal halves, not about Keccak. It takes the test as a parameter: the guest's test that reads the middle state is not part of it.
+
 ## What the theorem rests on
 
 - **Lean's kernel and its three standard axioms.** There is no `sorry` and no `native_decide`, and the final file checks the axioms of the theorem and of the lemmas behind it.
 - **leanVM's formalization as the model.** The verifier, the extractor, the guest program and the relation a node must satisfy are leanVM's definitions. Whether they match the deployed Rust code is a question for that formalization, which compares itself against the implementation on test vectors.
-- **leanVM's proofs, rebuilt here.** This project's build checks leanVM's proof of guest soundness along with its own. The dependency is pinned at a [fork branch](https://github.com/mitschabaude-bot/leanVM/tree/zks/recursion) that is leanVM's formalization with four changes: one large kernel check split into twelve, so that it builds in 12 GB of memory; the guest program's limit of 16 children added to what its guest soundness statement gives; its soundness argument reading committed words on their listed columns; and its compiled extractor entered where the hash evaluations are already computed, with its price. No statement of leanVM's end theorems weakens.
+- **leanVM's proofs, rebuilt here.** This project's build checks leanVM's proof of guest soundness along with its own. The dependency is pinned at a [fork branch](https://github.com/mitschabaude-bot/leanVM/tree/zks/split) that is leanVM's formalization with five changes: one large kernel check split into twelve, so that it builds in 12 GB of memory; the guest program's limit of 16 children added to what its guest soundness statement gives; its soundness argument reading committed words on their listed columns; its compiled extractor entered where the hash evaluations are already computed, with its price; and its last step from an accepted run to an escape stated for any doom predicate, with leanVM's own as an instance. No statement of leanVM's end theorems weakens.
 - **Awareness is an assumption about provers.** Its events are an unlisted hash input and a bad column query over a word the list holds only in part, and no experiment can refute it. Every other bad challenge, over any list, is in the witness game.
 - **The witness game can be decided by list decoding.** The repository contains a referee program that decides, from the adversary's output and on a list without a collision, whether the witness game is won, with a proof that it agrees with leanVM's definition of doom. It finds the codewords that doom reads with leanVM's list decoder and enumerates no field element and no message. Its running time is polynomial in the committed sizes; this is argued from the code and not proved.
 - **The ideal-model bounds are evidence, not part of the theorem.** They bound each game separately. There is no statement about the whole tree against an ideal hash, because the tree's statements are about a guest that computes the real Keccak.
@@ -258,6 +266,7 @@ Statements and proofs are kept apart, as in leanVM's formalization. `RecursionSt
 | `docs/games.md` | The five games in detail, with the argument for each assumption. |
 | `docs/report.pdf`, `docs/report.tex` | A short report in the style of a paper. |
 | `Recursion/Theorems.lean`, `Recursion/IdealTheorems.lean` | The theorems for leanVM's verifier and aggregation program, checked against their statements, with the axiom checks. |
+| `RecursionStatement/Split.lean`, `Recursion/Split/` | The bound on group escapes for a permutation split in two halves, and its proof. |
 
 ## Building
 

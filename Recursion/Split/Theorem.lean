@@ -7,6 +7,9 @@
 import Recursion.Split.Recover
 import Recursion.Split.ProbFlags
 import Recursion.Split.ProbTrial
+import Recursion.Core
+import LeanVM.Guest.Bytecode
+import LeanVM.Protocol.Rpm.Cost
 
 /-!
 # The split-permutation bound
@@ -16,7 +19,9 @@ On the outputs of the split experiment the adversary's log answers by the tables
 hit, at one of the adversary's `Q` half queries or at one of the referee's `verifierQueries`
 calls after the IV (`recover`). The flags cost `eOrd` (`flags_le`), each trial `δ + eCouple`
 (`trialAt_adversary_le`, `trialAt_referee_le`), and the union bound gives `SplitGroupEscape`.
-For `δ ≥ 1` the bound is at least one. This file is not a `module`: it imports leanVM's
+For `δ ≥ 1` the bound is at least one. For leanVM's guest the IV has `493448` blocks
+(`ivBlocks_guest`), and `guestSplitGroupEscape` is the bound for a test family of the guest with
+`w = 2^37` and `δ = 2^-128`. This file is not a `module`: it imports leanVM's
 random-permutation files, which are not modules.
 -/
 
@@ -105,5 +110,42 @@ theorem splitGroupEscape : SplitGroupEscape := by
   apply le_of_eq
   push_cast
   ring
+
+/-- The IV of a program has `(9 + 128 · 2^logSize) / 136 + 1` blocks of the byte sponge. -/
+theorem ivBlocks_eq (prog : LeanIsaProgram) :
+    ivBlocks prog = (9 + 128 * 2 ^ prog.logSize) / 136 + 1 := by
+  have h9 : versionTag.length = 9 := by
+    simp [versionTag]
+    decide +kernel
+  rw [ivBlocks, ivInput, List.length_append, h9, Extraction.MerkleProofs.length_flatMap_kBytes,
+    LeanVM.Rpm.bytecodeWords_length, ← Nat.mul_assoc]
+
+/-- The guest's IV has `493448` blocks of the byte sponge. -/
+theorem ivBlocks_guest : ivBlocks Guest.guestProgram = 493448 := by
+  rw [ivBlocks_eq, Guest.guest_logSize]
+  norm_num
+
+/-- **The split-permutation bound for leanVM's guest**, for a test family of the guest with
+`w = 2^37` and `δ = 2^-128`. -/
+theorem guestSplitGroupEscape
+    (G : (input : PublicInput) → GroupTest (programOf Guest.guestProgram input) (2 ^ 37)
+      ((2 : ℝ≥0∞)⁻¹ ^ 128))
+    (A : SplitAdversary) (Q : ℕ) (hA : Common.QueryCostAtMost A halfCost Q) :
+    Pr{let r ← splitExperiment A}[
+        SplitEscape Guest.guestProgram r.2.1.1 (G r.2.1.1) r.1 r.2.2 r.2.1.2] ≤
+      min 1 ((Q + 12674 : ℕ) * (2 : ℝ≥0∞)⁻¹ ^ 128 + eOrd (Q + 1012244) +
+        (Q + 12674 : ℕ) * eCouple 12675 (Q + 137439991068)) := by
+  have h := splitGroupEscape Guest.guestProgram (2 ^ 37) _ A Q hA G
+  have hv : verifierQueries = 12674 := rfl
+  have hk := ivBlocks_guest
+  have hw : (2 : ℕ) ^ 37 = 137438953472 := by norm_num
+  have e1 : Q + verifierQueries = Q + 12674 := by omega
+  have e2 : Q + 2 * ivBlocks Guest.guestProgram + 2 * verifierQueries = Q + 1012244 := by omega
+  have e3 : Q + 2 * ivBlocks Guest.guestProgram + 2 * verifierQueries + 2 ^ 37 +
+      2 * (verifierQueries + 1) + 2 = Q + 137439991068 := by
+    rw [hw]; omega
+  have e4 : verifierQueries + 1 = 12675 := by omega
+  rw [e1, e3, e2, e4] at h
+  exact h
 
 end Recursion.Split
