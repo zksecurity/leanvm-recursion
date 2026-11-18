@@ -25,10 +25,6 @@ open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Sound LeanVM.Protoc
 
 @[expose] public section
 
-/-- The list `cl h` holds exactly the candidates `C h`. -/
-def ListsC {β : Type} (cl : List Ev → List β) (C : List Ev → Set β) : Prop :=
-  ∀ h q, q ∈ cl h ↔ q ∈ C h
-
 section Generic
 
 variable {β : Type} {cl : List Ev → List β} {C : List Ev → Set β} (hcl : ListsC cl C)

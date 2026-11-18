@@ -20,7 +20,7 @@ computed through the families' executable copies:
   reads, a round's message, the challenges, plain and equality-mode sumcheck rounds;
 * `tailKB`, `layerKB`, `layersKB`, `inputKB`, `midKB`, `gkrKB`: a layer's tail, a layer, the
   layers, the inputs' opening, the part after `committed`, the reduction;
-* `keccakPhaseKB`: the Keccak phase of the verifier at sizes `s` and rate `ρ`.
+* `keccakPhaseKB`: the Keccak phase of the verifier at sizes `s`.
 -/
 
 namespace Recursion.Doom
@@ -239,8 +239,9 @@ def gkrKB (inst output : List E) : List Ev → List Ev → Bool :=
 
 end Reduction
 
-/-- **`keccakPhaseSpec`'s doom** at sizes `s` and rate `ρ`, from the claims. -/
-def keccakPhaseKB (prog : LeanIsaProgram) (s : Sizes) (ρ : ℕ) (claims : List ColumnClaim) :
+/-- **`keccakPhaseSpec`'s doom** at sizes `s`, over the list source `cs`, from the claims. -/
+def keccakPhaseKB (prog : LeanIsaProgram) (s : Sizes)
+    (cs : List Ev → List (Column (verifierLayout prog s).stackLog)) (claims : List ColumnClaim) :
     List Ev → List Ev → Bool :=
   let inst := ((lanesOf claims).headD default).point
   let output := (lanesOf claims).map (·.value)
@@ -249,7 +250,7 @@ def keccakPhaseKB (prog : LeanIsaProgram) (s : Sizes) (ρ : ℕ) (claims : List 
   if inst.length = s.τ 5 - 4 + 4 then
     if output.length = 25 then
       bindB (verifyKeccak (s.τ 5 - 4 + 4) inst output)
-        (gkrKB (csList prog s ρ)
+        (gkrKB cs
           (fun q ↦ decide (ColumnClaimsHold (verifierLayout prog s) claims' q))
           (qkOf (verifierLayout prog s)) (s.τ 5 - 4) inst output) fun _ ↦ noneB
     else fun _ _ ↦ false

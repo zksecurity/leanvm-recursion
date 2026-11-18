@@ -15,10 +15,12 @@ public import RecursionStatement.Doom.Cert
 `leanVmDoom prog input h` computes leanVM's doom `(leanVmCert prog input).D h`, phase by phase in
 the order of the verifier's run (`Doom.doomFrom`): the announced sizes, the stack's root, the bus
 phase, the table sumcheck, the public input at the table point, the Keccak reduction, ring
-switching and the WHIR levels. The codewords it reads are found by list decoding: the stack's
-candidates by leanVM's decoder (`candList`, through `decodeStacks`), and the lists of the WHIR
-levels by the same lane decoder on the levels' `K`-lanes (`violB`, `oodSepC`, through
-`decodeMsgs`). On every reachable history of the verifier it is leanVM's doom
+switching and the WHIR levels. `Doom.leanVmWith cands tail` is the same computation with the
+stack's candidates from a source `cands` and the doom `tail` after the stacked opening's batching
+challenge; `leanVmDoom` is it at `stackCands` and `whirTail`. The codewords it reads are found by
+list decoding: the stack's candidates by leanVM's decoder (`candList`, through `decodeStacks`),
+and the lists of the WHIR levels by the same lane decoder on the levels' `K`-lanes (`violB`,
+`oodSepC`, through `decodeMsgs`). On every reachable history of the verifier it is leanVM's doom
 (`Recursion.leanVmDoomDecides`).
 
 `escapeGame prog input hash perm L π` is the escape checker (`escapeCheck`) at `leanVmDoom`: no
@@ -26,6 +28,34 @@ collision among the listed inputs, the run accepts, and the group from a boundar
 history to its end leaves doom, opening no column or over committed words that are complete. It is `true` exactly when there is no
 collision among the listed inputs and `WitnessEscape` holds (`Recursion.escapeGameDecides`).
 -/
+
+namespace Recursion.Doom
+
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.LeanIsa
+
+@[expose] public section
+
+/-- **What follows the batching challenge `ρ'` of the stacked opening**, at sizes `s`, rate `ρ`,
+claims `cl` and ring-switching value `y`. -/
+abbrev DoomTail (_ : LeanIsaProgram) : Type :=
+  (s : Sizes) → ℕ → List ColumnClaim → E × (List E → E) → E → List Ev → List Ev → Bool
+
+/-- **The doom with a source of candidates and a tail**: leanVM's doom computed with the stack's
+candidates from `cands`, and `tail` after the stacked opening's batching challenge. -/
+def leanVmWith (prog : LeanIsaProgram) (input : PublicInput) (cands : CandSource prog)
+    (tail : DoomTail prog) (h : List Ev) : Bool :=
+  doomFrom prog input cands (fun s ρ ↦ keccakPartB prog s ρ (firstCandsWith (cands s ρ))
+    fun cl y ↦ stackedWithB (verifierLayout prog s).stackLog ρ (stackClaims prog s cl y) (cands s ρ)
+      (tail s ρ cl y)) h
+
+/-- **The WHIR opening as a tail**: the doom of the WHIR opening of the batched claims. -/
+def whirTail (prog : LeanIsaProgram) : DoomTail prog := fun s ρ cl y ρ' ↦
+  whirB (verifierLayout prog s).stackLog (batchedW (stackClaims prog s cl y) ρ') ρ
+    (batchedT (stackClaims prog s cl y) ρ')
+
+end
+end Recursion.Doom
 
 namespace Recursion
 
@@ -37,7 +67,7 @@ open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
 
 /-- **leanVM's doom, computed.** -/
 def leanVmDoom (prog : LeanIsaProgram) (input : PublicInput) (h : List Ev) : Bool :=
-  Doom.doomFrom prog input (fun s ρ ↦ Doom.keccakPartB prog s ρ (Doom.stackedPartB prog s ρ)) h
+  Doom.leanVmWith prog input (Doom.stackCands prog) (Doom.whirTail prog) h
 
 /-- **The escape game**: the escape checker at `leanVmDoom`. -/
 def escapeGame (prog : LeanIsaProgram) (input : PublicInput) (hash : Bytes → Option Digest)

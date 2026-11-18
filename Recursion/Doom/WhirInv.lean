@@ -17,10 +17,10 @@ public import LeanVM.Protocol.Extraction.Params
 `certThr_eq`: a certified code's threshold is `certThr`. For a level code `P` with the
 certificate's variables, rate and threshold (`CertOf P c`), each computed invariant is leanVM's:
 `violC_iff`, `oodSepC_iff`, `foldInvB_iff`, `foldMidB_iff`, `afterFoldB_iff`, `midCB_iff`,
-`oodCB_iff`, `glueCB_iff`, `glueFinCB_iff`, and `tailMidB_iff`, `whirPreB_iff`; the shapes on
-partly shaped words. The invariants that read the state's weights hold given that the weights are
-multiaffine (`GluedOK` for the glued claims, `IsMultiaffine` for the running weight in the tail),
-which `Recursion.Doom.Whir` establishes for every state the verifier builds.
+`oodCB_iff`, `glueCB_iff`, `glueFinCB_iff`, and `tailMidB_iff`, `whirPreWithB_iff`,
+`whirPreB_iff`; the shapes on partly shaped words. The invariants that read the state's weights
+hold given that the weights are multiaffine (`GluedOK` for the glued claims, `IsMultiaffine` for
+the running weight in the tail), which `Recursion.Doom.Whir` establishes for every state the verifier builds.
 -/
 
 namespace Recursion.Doom
@@ -217,16 +217,26 @@ theorem tailMidB_iff (ℓ₀ : ℕ) (w : List E → E) (s : WhirStateT) (res τ 
     tailMidB ℓ₀ w s res τ n ch quad = true ↔ TailMid ℓ₀ w s res τ n ch quad := by
   simp only [tailMidB, TailMid, Bool.and_eq_true, decide_eq_true_eq, hma, true_and]
 
+/-- **`WhirPre`, decided** on partly shaped words, at the stack's level-0 code, from a source `pc`
+listing the candidates. -/
+theorem whirPreWithB_iff {μ R : ℕ} {pc : Word → List (Column μ)}
+    (hpc : ∀ W q, q ∈ pc W ↔ q ∈ EndToEnd.Candidates μ R (EndToEnd.Sound.thrOf μ R) W)
+    {P₀ : LevelCode}
+    (hκ : P₀.κ = μ - EndToEnd.laneBits) (hR : P₀.R = R) (hthr : P₀.thr = EndToEnd.Sound.thrOf μ R)
+    (w : List E → E) (t : E) {cs : List (ℕ × ℕ × Word)} (hs : ∀ x ∈ cs, PartShaped x.2.1 x.2.2) :
+    whirPreWithB μ w R t pc cs = true ↔ WhirPre μ R P₀ w t cs := by
+  have hwd : (2 ^ EndToEnd.laneBits : ℕ) = wdOf 0 EndToEnd.laneBits := by simp [wdOf]
+  unfold whirPreWithB WhirPre
+  rw [Bool.and_eq_true, show μ - EndToEnd.laneBits + R = P₀.κ + P₀.R by rw [hκ, hR], hwd,
+    shapeOKB_iff hs, hthr]
+  simp only [List.all_eq_true, Bool.not_eq_true', decide_eq_false_iff_not, hpc]
+
 /-- **`WhirPre`, decided** on partly shaped words, at the stack's level-0 code. -/
 theorem whirPreB_iff {μ R : ℕ} (hw : Whir.Admissible μ R) {P₀ : LevelCode}
     (hκ : P₀.κ = μ - EndToEnd.laneBits) (hR : P₀.R = R) (hthr : P₀.thr = EndToEnd.Sound.thrOf μ R)
     (w : List E → E) (t : E) {cs : List (ℕ × ℕ × Word)} (hs : ∀ x ∈ cs, PartShaped x.2.1 x.2.2) :
-    whirPreB μ w R t cs = true ↔ WhirPre μ R P₀ w t cs := by
-  have hwd : (2 ^ EndToEnd.laneBits : ℕ) = wdOf 0 EndToEnd.laneBits := by simp [wdOf]
-  unfold whirPreB WhirPre
-  rw [Bool.and_eq_true, show μ - EndToEnd.laneBits + R = P₀.κ + P₀.R by rw [hκ, hR], hwd,
-    shapeOKB_iff hs, hthr]
-  simp only [List.all_eq_true, Bool.not_eq_true', decide_eq_false_iff_not, mem_candList_thrOf hw]
+    whirPreB μ w R t cs = true ↔ WhirPre μ R P₀ w t cs :=
+  whirPreWithB_iff (mem_candList_thrOf hw) hκ hR hthr w t hs
 
 end
 end Recursion.Doom

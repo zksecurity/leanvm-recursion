@@ -19,8 +19,11 @@ public import LeanVM.Protocol.Extraction.Defs
   (`listedAgreement`). At the deployed shapes they are exactly `Candidates μ R (thrOf μ R) W`.
 * `sizesOf layout`: the sizes the verifier's layout was built from, the memory's log-size and the
   row counts its push blocks carry (`verifierLayout_injective`).
+* `stackCands prog s ρ W`: the candidates of `W` as stacks of the verifier's layout at sizes `s`;
+  a `CandSource` gives such a list for every sizes and rate, and `firstCandsWith cl h` reads the
+  list `cl` at the history's first word.
 * `commitDoomB`, `stackShapeB`, `commitPostB`: `CommitDoom`, `StackShape` and `CommitPost`,
-  computed; `commitB`: the doom of the stack's root (`commitSpec`).
+  computed from a source of candidates; `commitB`: the doom of the stack's root (`commitSpec`).
 -/
 
 namespace Recursion.Doom
@@ -51,20 +54,30 @@ counts. -/
 def sizesOf (layout : Verifier.Layout) : Option Sizes :=
   if h : 0 < layout.logMemory then some ⟨layout.logMemory, h, rowsOf layout⟩ else none
 
-/-- The candidates of the history's first commitment at sizes `s` and rate `ρ`, computed. -/
-def firstCands (prog : LeanIsaProgram) (s : Sizes) (ρ : ℕ) (h : List Ev) :
-    List (Column (leanIsaμ prog s)) :=
+/-- **The candidates of a committed word** at sizes `s` and rate `ρ`, as stacks of the verifier's
+layout. -/
+def stackCands (prog : LeanIsaProgram) (s : Sizes) (ρ : ℕ) (W : Word) :
+    List (Column (verifierLayout prog s).stackLog) :=
+  candList (verifierLayout prog s).stackLog ρ W
+
+/-- **A source of candidates** for every sizes and rate. -/
+abbrev CandSource (prog : LeanIsaProgram) : Type :=
+  (s : Sizes) → ℕ → Word → List (Column (verifierLayout prog s).stackLog)
+
+/-- The candidates of the history's first commitment from the source `cl`. -/
+def firstCandsWith {C : Type} (cl : Word → List C) (h : List Ev) : List C :=
   match firstWord h with
-  | some W => candList (leanIsaμ prog s) ρ W
+  | some W => cl W
   | none => []
 
-/-- **`CommitDoom`, computed**: the history has a first commitment, and none of its candidates
-satisfies the leanISA relation at the sizes the layout was built from. -/
-def commitDoomB (prog : LeanIsaProgram) (input : PublicInput) (a : Verifier.Layout × ℕ)
-    (h : List Ev) : Bool :=
+/-- **`CommitDoom`, computed** from the source `cands`: the history has a first commitment, and
+none of its candidates satisfies the leanISA relation at the sizes the layout was built from. -/
+def commitDoomB (prog : LeanIsaProgram) (input : PublicInput) (cands : CandSource prog)
+    (a : Verifier.Layout × ℕ) (h : List Ev) : Bool :=
   match sizesOf a.1 with
   | some s => (firstWord h).isSome &&
-      (firstCands prog s a.2 h).all fun q ↦ !decide (M3Holds (leanIsaInstance prog s) input q)
+      (firstCandsWith (cands s a.2) h).all fun q ↦
+        !decide (M3Holds (leanIsaInstance prog s) input (toI prog s q))
   | none => false
 
 /-- **`StackShape`, computed** on partly shaped words: one commitment, of level 0's shape. -/
@@ -74,17 +87,17 @@ def stackShapeB (μ R : ℕ) (h : List Ev) : Bool :=
   | _ => false
 
 /-- **`CommitPost`, computed.** -/
-def commitPostB (prog : LeanIsaProgram) (input : PublicInput) (a : Verifier.Layout × ℕ)
-    (h : List Ev) : Bool :=
-  commitDoomB prog input a h && stackShapeB a.1.stackLog a.2 h
+def commitPostB (prog : LeanIsaProgram) (input : PublicInput) (cands : CandSource prog)
+    (a : Verifier.Layout × ℕ) (h : List Ev) : Bool :=
+  commitDoomB prog input cands a h && stackShapeB a.1.stackLog a.2 h
 
 /-- The doom of the stack's root, computed. -/
-def commitB (prog : LeanIsaProgram) (input : PublicInput) (a : Verifier.Layout × ℕ) :
-    List Ev → List Ev → Bool :=
+def commitB (prog : LeanIsaProgram) (input : PublicInput) (cands : CandSource prog)
+    (a : Verifier.Layout × ℕ) : List Ev → List Ev → Bool :=
   bindB (liftOption (Whir.ladder a.1.stackLog a.2)) noneB fun config ↦
     match config with
     | [] => noneB
-    | _ :: _ => oneB (commitPostB prog input a)
+    | _ :: _ => oneB (commitPostB prog input cands a)
 
 end
 end Recursion.Doom

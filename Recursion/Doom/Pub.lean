@@ -14,9 +14,10 @@ public import Recursion.Doom.Returns
 /-!
 # The public input
 
-* `mem_csList`: the computed candidates are `Cs`; `auxAt_take`: the Keccak predicate at a point of
-  the table sumcheck reads its low `τ_KECCAK` coordinates only (the region has `τ_KECCAK` steps).
-* `pubPreB_iff`, `pubPostB_iff`, `outLanesB_iff`, `decides_pubPhase`, `decides_pubPartAt`.
+* `auxAt_take`: the Keccak predicate at a point of the table sumcheck reads its low `τ_KECCAK`
+  coordinates only (the region has `τ_KECCAK` steps).
+* `pubPreB_iff`, `pubPostB_iff`, `decides_pubPhase`: over a list source holding a family `C`;
+  `outLanesB_iff`; `decides_pubPartAt`: over a list source holding `Cs`.
 * `decides_restPub`: `Spec.exPre` over `pubPartAt` is decided at the point read off the claims,
   on the claims the bus phase and the table sumcheck return (`OnePoint113`): every point the
   specification may choose has those low coordinates, and the doom reads no other.
@@ -31,31 +32,7 @@ open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
 
 @[expose] public section
 
-theorem castColumn_symm_cast {a b : ℕ} (h : a = b) (q : Column a) :
-    castColumn h.symm (castColumn h q) = q := by
-  subst h; rfl
-
-theorem castColumn_cast_symm {a b : ℕ} (h : a = b) (q : Column b) :
-    castColumn h (castColumn h.symm q) = q := by
-  subst h; rfl
-
 variable (prog : LeanIsaProgram) (s : Sizes) (ρ : ℕ)
-
-/-- **The computed candidates are `Cs`**, at an admissible shape. -/
-theorem mem_csList (hw : Whir.Admissible (verifierLayout prog s).stackLog ρ) (h : List Ev)
-    (q : Column (verifierLayout prog s).stackLog) : q ∈ csList prog s ρ h ↔ q ∈ Cs prog s ρ h := by
-  rw [stackLog_verifierLayout] at hw
-  simp only [csList, firstCands, Cs, candsL, Set.mem_ofPred_eq]
-  rcases hW : firstWord h with _ | W
-  · simp
-  · simp only [Option.some.injEq, exists_eq_left', List.mem_map]
-    rw [← mem_candList_thrOf hw W (toI prog s q)]
-    constructor
-    · rintro ⟨q', hq', rfl⟩
-      rw [toI, castColumn_cast_symm]
-      exact hq'
-    · intro hq
-      exact ⟨toI prog s q, hq, castColumn_symm_cast _ q⟩
 
 /-- **The Keccak predicate reads the point's low `τ_KECCAK` coordinates.** -/
 theorem auxAt_take (p : List E) (q : Column (leanIsaμ prog s)) :
@@ -78,47 +55,44 @@ theorem auxB_iff (pt : List E) (q : Column (verifierLayout prog s).stackLog) :
   unfold auxB
   rw [decide_eq_true_iff, auxAt_take]
 
-variable {prog s ρ}
+variable {prog s ρ} {cs : List Ev → List (Column (verifierLayout prog s).stackLog)}
+  {C : List Ev → Set (Column (verifierLayout prog s).stackLog)}
 
-/-- **`PubPre`, decided.** -/
-theorem pubPreB_iff (hw : Whir.Admissible (verifierLayout prog s).stackLog ρ)
-    (cl : List Verifier.ColumnClaim) (input : PublicInput)
+/-- **`PubPre`, decided**, over a list source holding the candidates `C`. -/
+theorem pubPreB_iff (hcs : ListsC cs C) (cl : List Verifier.ColumnClaim) (input : PublicInput)
     (pt : Vector E (leanIsaInstance prog s).τmax) (h : List Ev) :
-    pubPreB prog s ρ cl input (pt.toList.take (s.τ 5)) h = true ↔
-      PubPre prog s (verifierLayout prog s) (Cs prog s ρ) (toI prog s) (WireHolds prog s) cl
-        input pt h := by
+    pubPreB prog s cs cl input (pt.toList.take (s.τ 5)) h = true ↔
+      PubPre prog s (verifierLayout prog s) C (toI prog s) (WireHolds prog s) cl input pt h := by
   simp only [pubPreB, PubPre, PubPreWith, List.all_eq_true, Bool.not_eq_true',
     Bool.and_eq_false_iff, decide_eq_false_iff_not]
   refine ⟨fun H q hq ↦ ?_, fun H q hq ↦ ?_⟩
-  · have := H q ((mem_csList prog s ρ hw h q).2 hq)
+  · have := H q ((hcs h q).2 hq)
     rintro ⟨h1, h2, h3⟩
     rcases this with (h | h) | h
     · exact (Bool.eq_false_iff.1 h) ((claimsHoldB_iff prog s cl q).2 h1)
     · exact h h2
     · exact (Bool.eq_false_iff.1 h) ((auxB_iff prog s _ q).2 h3)
-  · have := H q ((mem_csList prog s ρ hw h q).1 hq)
+  · have := H q ((hcs h q).1 hq)
     by_cases h1 : ClaimsHoldBy (WireHolds prog s) cl q
     · by_cases h2 : (leanIsaInstance prog s).PublicLinesHold input (toI prog s q)
       · exact .inr (Bool.eq_false_iff.2 fun h3 ↦ this ⟨h1, h2, (auxB_iff prog s _ q).1 h3⟩)
       · exact .inl (.inr h2)
     · exact .inl (.inl (Bool.eq_false_iff.2 fun h ↦ h1 ((claimsHoldB_iff prog s cl q).1 h)))
 
-/-- **`PubPost`, decided.** -/
-theorem pubPostB_iff (hw : Whir.Admissible (verifierLayout prog s).stackLog ρ)
-    (cl pc : List Verifier.ColumnClaim) (pt : Vector E (leanIsaInstance prog s).τmax)
-    (h : List Ev) :
-    pubPostB prog s ρ cl pc (pt.toList.take (s.τ 5)) h = true ↔
-      PubPost prog s (verifierLayout prog s) (Cs prog s ρ) (toI prog s) (WireHolds prog s) cl pt
-        pc h := by
+/-- **`PubPost`, decided**, over a list source holding the candidates `C`. -/
+theorem pubPostB_iff (hcs : ListsC cs C) (cl pc : List Verifier.ColumnClaim)
+    (pt : Vector E (leanIsaInstance prog s).τmax) (h : List Ev) :
+    pubPostB prog s cs cl pc (pt.toList.take (s.τ 5)) h = true ↔
+      PubPost prog s (verifierLayout prog s) C (toI prog s) (WireHolds prog s) cl pt pc h := by
   simp only [pubPostB, PubPost, PubPostWith, List.all_eq_true, Bool.not_eq_true',
     Bool.and_eq_false_iff]
   refine ⟨fun H q hq ↦ ?_, fun H q hq ↦ ?_⟩
-  · have := H q ((mem_csList prog s ρ hw h q).2 hq)
+  · have := H q ((hcs h q).2 hq)
     rintro ⟨h1, h3⟩
     rcases this with h | h
     · exact (Bool.eq_false_iff.1 h) ((claimsHoldB_iff prog s _ q).2 h1)
     · exact (Bool.eq_false_iff.1 h) ((auxB_iff prog s _ q).2 h3)
-  · have := H q ((mem_csList prog s ρ hw h q).1 hq)
+  · have := H q ((hcs h q).1 hq)
     by_cases h1 : ClaimsHoldBy (WireHolds prog s) (cl ++ pc) q
     · exact .inr (Bool.eq_false_iff.2 fun h3 ↦ this ⟨h1, (auxB_iff prog s _ q).1 h3⟩)
     · exact .inl (Bool.eq_false_iff.2 fun h ↦ h1 ((claimsHoldB_iff prog s _ q).1 h))
@@ -132,22 +106,21 @@ theorem outLanesB_iff (cl : List Verifier.ColumnClaim) (pt : List E) :
   rw [← h1, ← h2]
   exact hc
 
-/-- **`pubPhaseSpec`, decided.** -/
-theorem decides_pubPhase {Dom : List Ev → Prop}
-    (hw : Whir.Admissible (verifierLayout prog s).stackLog ρ) (input : PublicInput)
+/-- **`pubPhaseSpec`, decided**, over a list source holding the candidates `C`. -/
+theorem decides_pubPhase {Dom : List Ev → Prop} (hcs : ListsC cs C) (input : PublicInput)
     (cl : List Verifier.ColumnClaim) (pt : Vector E (leanIsaInstance prog s).τmax)
     (hlayout : pubLayoutHyp prog s (verifierLayout prog s) (toI prog s) (WireHolds prog s))
     {publicInput : Digest} (hinput : digestHalves publicInput = (input.word0, input.word1))
     (hinputD : publicInput = publicInputDigest input)
-    (hstable : CandsStable (verifierLayout prog s) (Cs prog s ρ)) {L₀ : ℕ}
-    (hcard : ∀ h, (Cs prog s ρ h).ncard ≤ L₀) {εmax T : ENNReal} :
-    Decides Dom (pubPhaseB prog s ρ input cl (pt.toList.take (s.τ 5)))
+    (hstable : CandsStable (verifierLayout prog s) C) {L₀ : ℕ}
+    (hcard : ∀ h, (C h).ncard ≤ L₀) {εmax T : ENNReal} :
+    Decides Dom (pubPhaseB prog s cs input cl (pt.toList.take (s.τ 5)))
       (Verifier.publicInputPhase (verifierLayout prog s) publicInput)
-      (pubPhaseSpec prog s (verifierLayout prog s) (Cs prog s ρ) (toI prog s) (WireHolds prog s)
+      (pubPhaseSpec prog s (verifierLayout prog s) C (toI prog s) (WireHolds prog s)
         cl input pt hlayout hinput hstable hcard (εmax := εmax) (T := T)).D := by
   subst hinputD
   unfold pubPhaseSpec pubPhaseSpecWith pubPhaseB
-  exact decides_congr (decides_bind' (decides_sampleE fun h₀ r _ ↦ pubPostB_iff hw _ _ pt _)
+  exact decides_congr (decides_bind' (decides_sampleE fun h₀ r _ ↦ pubPostB_iff hcs _ _ pt _)
     fun _ ↦ decides_ret)
 
 /-- The Keccak reduction, ring switching and the opening, after the claims `cl`. -/
@@ -163,8 +136,10 @@ abbrev pubProg (input : PublicInput) (cl : List Verifier.ColumnClaim) : Verifier
     keccakProg (prog := prog) (s := s) (ρ := ρ) (cl ++ pc)
 
 open Classical in
-/-- **`pubPartAt`, decided**, from partly shaped histories, given a decided Keccak reduction. -/
+/-- **`pubPartAt`, decided**, from partly shaped histories, over a list source holding `Cs`,
+given a decided Keccak reduction. -/
 theorem decides_pubPartAt {Dom : List Ev → Prop} (hD : ∀ h, Dom h → ShapedHist h)
+    (hcs : ListsC cs (Cs prog s ρ))
     (input : PublicInput) (hw : Whir.Admissible (verifierLayout prog s).stackLog ρ)
     (hlb : LayoutBounds (verifierLayout prog s)) (cl : List Verifier.ColumnClaim)
     (hcl : cl.length ≤ 545) (pt : Vector E (leanIsaInstance prog s).τmax)
@@ -173,7 +148,7 @@ theorem decides_pubPartAt {Dom : List Ev → Prop} (hD : ∀ h, Dom h → Shaped
       (∀ h, Dom' h → ShapedHist h) →
         Decides Dom' (dK cl') (keccakProg (prog := prog) (s := s) (ρ := ρ) cl')
           (keccakPart (prog := prog) (s := s) (ρ := ρ) hw hlb cl' hcl').D) :
-    Decides Dom (pubPartB prog s ρ input cl (pt.toList.take (s.τ 5)) dK)
+    Decides Dom (pubPartB prog s ρ cs input cl (pt.toList.take (s.τ 5)) dK)
       (pubProg (prog := prog) (s := s) (ρ := ρ) input cl)
       (pubPartAt input hw hlb cl hcl pt).D := by
   unfold pubPartAt pubPartB
@@ -181,7 +156,7 @@ theorem decides_pubPartAt {Dom : List Ev → Prop} (hD : ∀ h, Dom h → Shaped
     fun _ ↦ decides_mono decides_dead
   refine decides_mono (decides_bind' (decides_mono (decides_frame
     (fun h₀ hd ↦ stackShapeB_iff hw (hD h₀ hd)) (decides_retInv
-      (decides_pubPhase hw input cl pt _ _ rfl _ _)))) fun pc ↦ ?_)
+      (decides_pubPhase hcs input cl pt _ _ rfl _ _)))) fun pc ↦ ?_)
   exact decides_dite (fun _ ↦ decides_mono (hK _ _ fun _ hd ↦ RetDom.shapedHist hD hd))
     fun _ ↦ decides_mono decides_dead
 
@@ -210,8 +185,10 @@ theorem pubPointOf_eq {cl : List Verifier.ColumnClaim} (h1 : OnePoint113 cl) {pt
 
 open Classical in
 /-- **The public input after the table sumcheck** (`Spec.exPre` over `pubPartAt`), decided at the
-point read off the claims, on claims with one point on column `113`. -/
+point read off the claims, on claims with one point on column `113`, over a list source holding
+`Cs`. -/
 theorem decides_exPrePub {Dom : List Ev → Prop} (hD : ∀ h, Dom h → ShapedHist h)
+    (hcs : ListsC cs (Cs prog s ρ))
     (input : PublicInput) (hw : Whir.Admissible (verifierLayout prog s).stackLog ρ)
     (hlb : LayoutBounds (verifierLayout prog s)) (cl : List Verifier.ColumnClaim)
     (hcl : cl.length ≤ 545) (h1 : OnePoint113 cl)
@@ -220,17 +197,18 @@ theorem decides_exPrePub {Dom : List Ev → Prop} (hD : ∀ h, Dom h → ShapedH
       (∀ h, Dom' h → ShapedHist h) →
         Decides Dom' (dK cl') (keccakProg (prog := prog) (s := s) (ρ := ρ) cl')
           (keccakPart (prog := prog) (s := s) (ρ := ρ) hw hlb cl' hcl').D) :
-    Decides Dom (restPubB prog s ρ input cl dK) (pubProg (prog := prog) (s := s) (ρ := ρ) input cl)
+    Decides Dom (restPubB prog s ρ cs input cl dK)
+      (pubProg (prog := prog) (s := s) (ρ := ρ) input cl)
       (Spec.exPre fun pt ↦ pubPartAt input hw hlb cl hcl pt).D := by
   intro h₀ l hd hl hne
   have hpre : ∀ pt : Vector E (leanIsaInstance prog s).τmax,
       ((outLanesB s cl (pt.toList.take (s.τ 5)) &&
-        pubPreB prog s ρ cl input (pt.toList.take (s.τ 5)) h₀ &&
+        pubPreB prog s cs cl input (pt.toList.take (s.τ 5)) h₀ &&
         stackShapeB (verifierLayout prog s).stackLog ρ h₀) = true) ↔
       ((OutLanesAt s cl pt.toList ∧ PubPre prog s (verifierLayout prog s) (Cs prog s ρ)
           (toI prog s) (WireHolds prog s) cl input pt h₀) ∧
         StackShape (verifierLayout prog s).stackLog ρ h₀) := fun pt ↦ by
-    simp only [Bool.and_eq_true, outLanesB_iff, pubPreB_iff hw, stackShapeB_iff hw (hD h₀ hd)]
+    simp only [Bool.and_eq_true, outLanesB_iff, pubPreB_iff hcs, stackShapeB_iff hw (hD h₀ hd)]
   unfold Spec.exPre
   dsimp only
   split
@@ -239,7 +217,7 @@ theorem decides_exPrePub {Dom : List Ev → Prop} (hD : ∀ h, Dom h → ShapedH
     have hp := pubPointOf_eq h1 hpt.1.1
     simp only [restPubB, hp, vecOf_take_take]
     rw [Bool.and_eq_true]
-    have hd' := decides_pubPartAt hD input hw hlb cl hcl hex.choose hK h₀ l hd hl hne
+    have hd' := decides_pubPartAt hD hcs input hw hlb cl hcl hex.choose hK h₀ l hd hl hne
     exact ⟨fun h ↦ hd'.1 h.2, fun h ↦ ⟨(hpre _).2 hpt, hd'.2 h⟩⟩
   · next hex =>
     simp only [iff_false, Bool.not_eq_true]

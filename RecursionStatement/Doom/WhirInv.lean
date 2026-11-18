@@ -18,7 +18,8 @@ A level's code is read off its certificate `c` (`Whir.Params.Cert`): `c.κ` mess
 rate `2^-c.R`, and the agreement threshold `certThr c` (the ceiling of the Johnson agreement at the
 certificate's slack, in integers). Each definition computes the WHIR invariant of the same name
 with `B` (`FoldInv`, `FoldMid`, `AfterFold`, `MidC`, `OodC`, `GlueC`, `GlueFinC`, `TailMid`,
-`WhirPre`), the lists through the list decoder (`violC`, `oodSepC`). The multiaffinity of the
+`WhirPre`), the lists through the list decoder (`violC`, `oodSepC`); `whirPreWithB` reads the
+stack's candidates from a source. The multiaffinity of the
 running weights that `FoldInv`, `FoldMid` and `TailMid` ask (`GluedOK`, `IsMultiaffine`) is not
 computed: it holds at every state the verifier builds, the weights being leanVM's multiaffine
 ones (`Recursion.Doom.decides_levels`, through `gluedOK_foldRoundsT`, `gluedOK_glueMid` and
@@ -126,10 +127,15 @@ def tailMidB (τ : List E) (n : ℕ) (ch : E) (quad : List E) : Bool :=
     decide (claimSum (fun r ↦ runW w ℓ₀ s ((τ ++ [ch]) ++ r)) (tailMsg (τ ++ [ch]) res n) ≠
       polyEval quad ch)
 
+/-- `WhirPre` at the stack's level-0 code, computed on partly shaped words, the candidates of the
+stack's word from the source `pc`. -/
+def whirPreWithB (R : ℕ) (t : E) (pc : Word → List (Column μ)) (cs : List (ℕ × ℕ × Word)) : Bool :=
+  shapeOKB 0 (μ - EndToEnd.laneBits + R) (2 ^ EndToEnd.laneBits) cs &&
+    (pc (wordOf cs 0)).all fun q ↦ !decide (EndToEnd.StackClaim.Holds μ (w, t) q)
+
 /-- `WhirPre` at the stack's level-0 code, computed on partly shaped words. -/
 def whirPreB (R : ℕ) (t : E) (cs : List (ℕ × ℕ × Word)) : Bool :=
-  shapeOKB 0 (μ - EndToEnd.laneBits + R) (2 ^ EndToEnd.laneBits) cs &&
-    (candList μ R (wordOf cs 0)).all fun q ↦ !decide (EndToEnd.StackClaim.Holds μ (w, t) q)
+  whirPreWithB μ w R t (candList μ R) cs
 
 end
 end Recursion.Doom

@@ -2,7 +2,7 @@
   RecursionStatement.Doom.Ring
 
   The executable doom of leanVM's ring switching, and of the Keccak phase followed by ring
-  switching, for a decided stacked opening.
+  switching, for a decided stacked opening, over a list source of candidates.
 -/
 
 module
@@ -32,12 +32,13 @@ instance instDecidableRingAlive (layout : Verifier.Layout) (claims : List Column
   @instDecidableAnd _ _ (List.decidableBAll _ _) (Nat.decidableBallLT _ _)
 
 variable (prog : LeanIsaProgram) (s : Sizes) (ρ : ℕ)
+  (cs : List Ev → List (Column (verifierLayout prog s).stackLog))
 
 /-- **`ringSpec`'s doom** at the verifier's layout. -/
 def ringB (cl : List ColumnClaim) (pt sv : List E) : List Ev → List Ev → Bool :=
   if pt.length = s.τ 5 + 6 ∧ sv.length = 64 then
     bindB (VerifierProgram.sampleChallenges 6)
-      (doomSampleNB (csList prog s ρ) (fun acc q ↦
+      (doomSampleNB cs (fun acc q ↦
         decide (RingAlive (verifierLayout prog s) cl (s.τ 5) pt sv acc q)) 6 []) fun _ ↦ noneB
   else fun _ _ ↦ false
 
@@ -46,15 +47,15 @@ doom `dS`. -/
 def ringPartB (dS : List ColumnClaim → E × (List E → E) → List Ev → List Ev → Bool)
     (cl : List ColumnClaim) (pt sv : List E) : List Ev → List Ev → Bool :=
   bindB (ringSwitch pt sv)
-    (frameB (stackShapeB (verifierLayout prog s).stackLog ρ) (ringB prog s ρ cl pt sv)) fun y ↦
+    (frameB (stackShapeB (verifierLayout prog s).stackLog ρ) (ringB prog s cs cl pt sv)) fun y ↦
     dS cl y
 
 /-- **`keccakPart`'s doom**: the Keccak phase with the stack's shape, then `ringPartB dS`. -/
 def keccakPartB (dS : List ColumnClaim → E × (List E → E) → List Ev → List Ev → Bool)
     (cl : List ColumnClaim) : List Ev → List Ev → Bool :=
   bindB (keccakPhaseClaims (verifierLayout prog s) cl)
-    (frameB (stackShapeB (verifierLayout prog s).stackLog ρ) (keccakPhaseKB prog s ρ cl)) fun r ↦
-    if r.1.length ≤ 550 then ringPartB prog s ρ dS r.1 r.2.1 r.2.2 else fun _ _ ↦ false
+    (frameB (stackShapeB (verifierLayout prog s).stackLog ρ) (keccakPhaseKB prog s cs cl)) fun r ↦
+    if r.1.length ≤ 550 then ringPartB prog s ρ cs dS r.1 r.2.1 r.2.2 else fun _ _ ↦ false
 
 end
 end Recursion.Doom

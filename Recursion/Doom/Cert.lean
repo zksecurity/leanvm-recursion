@@ -16,9 +16,9 @@ public import Recursion.Doom.Table
 
 `decides_restSpec`, `decides_realSpec`, `decides_bodySpec` (on announced values, at the sizes
 `sizesOf` reads off the layout: the value `bodySpec` chooses, `sizesOf_good`), `decides_leanVmSpec`,
-and **`doomFrom_iff`**: on every reachable history of the verifier, `doomFrom dK` is leanVM's doom
-`(leanVmCert prog input).D`, given `dK` deciding the Keccak reduction and what follows it
-(`KeccakDecides`).
+and **`doomFrom_iff`**: on every reachable history of the verifier, `doomFrom cands dK` is leanVM's
+doom `(leanVmCert prog input).D`, given a source `cands` listing the candidates (`ListsStacks`) and
+`dK` deciding the Keccak reduction and what follows it (`KeccakDecides`).
 -/
 
 namespace Recursion.Doom
@@ -41,15 +41,22 @@ def KeccakDecides (dK : Sizes → ℕ → List Verifier.ColumnClaim → List Ev 
       Decides Dom (dK s ρ cl) (keccakProg (prog := prog) (s := s) (ρ := ρ) cl)
         (keccakPart (prog := prog) (s := s) (ρ := ρ) hw hlb cl hcl).D
 
-/-- The listed candidates are `candsOf`, at an admissible shape. -/
-theorem listsCands_candsOf {s : Sizes} {ρ : ℕ} (hw : Whir.Admissible (leanIsaμ prog s) ρ) :
-    ListsCands (candsOfList prog s ρ) (candsOf prog s ρ thrOf) := by
-  intro W o
-  simp only [candsOfList, candsOf, List.mem_map, Set.mem_image]
-  exact ⟨fun ⟨q, hq, ho⟩ ↦ ⟨q, (mem_candList_thrOf hw W q).1 hq, ho⟩,
-    fun ⟨q, hq, ho⟩ ↦ ⟨q, (mem_candList_thrOf hw W q).2 hq, ho⟩⟩
+variable {prog input} {cands : CandSource prog}
 
-variable {prog input}
+/-- **A listing source, read on the instance, lists `candsOf`.** -/
+theorem listsCands_candsOf (hc : ListsStacks prog cands) {s : Sizes} {ρ : ℕ}
+    (hw : Whir.Admissible (verifierLayout prog s).stackLog ρ) :
+    ListsCands (fun W ↦ (cands s ρ W).map fun q _ ↦ toI prog s q) (candsOf prog s ρ thrOf) := by
+  have e := stackLog_verifierLayout prog s
+  intro W o
+  simp only [candsOf, List.mem_map, Set.mem_image]
+  constructor
+  · rintro ⟨q, hq, rfl⟩
+    exact ⟨toI prog s q, (mem_candidates_castColumn e ρ W q).2 ((hc s ρ hw W q).1 hq), rfl⟩
+  · rintro ⟨q, hq, rfl⟩
+    refine ⟨castColumn e.symm q, (hc s ρ hw W _).2 ?_, by rw [toI, castColumn_cast_symm]⟩
+    rw [← mem_candidates_castColumn e, castColumn_cast_symm]
+    exact hq
 
 theorem onePoint113_of_retDom {Dom : List Ev → Prop} {layout : Verifier.Layout}
     {cl : List Verifier.ColumnClaim} {h : List Ev}
@@ -59,48 +66,49 @@ theorem onePoint113_of_retDom {Dom : List Ev → Prop} {layout : Verifier.Layout
   exact retOK_busTable_point layout l cl ha
 
 /-- **`restSpec`, decided**, from partly shaped histories. -/
-theorem decides_restSpec {s : Sizes} {ρ : ℕ} {Dom : List Ev → Prop}
+theorem decides_restSpec (hc : ListsStacks prog cands) {s : Sizes} {ρ : ℕ} {Dom : List Ev → Prop}
     (hD : ∀ h, Dom h → ShapedHist h) (hw : Whir.Admissible (verifierLayout prog s).stackLog ρ)
     (hlb : LayoutBounds (verifierLayout prog s))
     {dK : Sizes → ℕ → List Verifier.ColumnClaim → List Ev → List Ev → Bool}
     (hK : KeccakDecides prog dK) :
-    Decides Dom (restB prog input s ρ (dK s ρ))
+    Decides Dom (restB prog input cands s ρ (dK s ρ))
       ((verifyBusBalance computedBytecodeValue (verifierLayout prog s)).bind fun bus ↦
         (tablePhaseClaims (verifierLayout prog s) bus).bind fun cl ↦
         pubProg (prog := prog) (s := s) (ρ := ρ) input cl)
       (restSpec input hw hlb).D := by
-  have hw' : Whir.Admissible (leanIsaμ prog s) ρ := by rwa [← stackLog_verifierLayout]
   unfold restSpec restB
   refine decides_congr (decides_bind' (decides_mono (decides_frame
     (fun h₀ hd ↦ stackShapeB_iff hw (hD h₀ hd)) (decides_retInv
-      (decides_busTable prog s _ (listsCands_candsOf prog hw') input _ _ _ _ _ _ _ _ _))))
+      (decides_busTable prog s _ (listsCands_candsOf hc hw) input _ _ _ _ _ _ _ _ _))))
     fun cl ↦ ?_)
   refine decides_dite (fun hcl ↦ decides_mono ?_) fun _ ↦ decides_mono decides_dead
   intro h₀ l hd
-  exact decides_exPrePub (fun _ hd' ↦ RetDom.shapedHist hD hd') input hw hlb cl hcl
+  exact decides_exPrePub (fun _ hd' ↦ RetDom.shapedHist hD hd') (listsC_firstCandsWith hc hw) input
+    hw hlb cl hcl
     (onePoint113_of_retDom hd) (hK s ρ hw hlb) h₀ l hd
 
 /-- **`realSpec`, decided**, from partly shaped histories. -/
-theorem decides_realSpec {s : Sizes} {ρ : ℕ} {Dom : List Ev → Prop}
+theorem decides_realSpec (hc : ListsStacks prog cands) {s : Sizes} {ρ : ℕ} {Dom : List Ev → Prop}
     (hD : ∀ h, Dom h → ShapedHist h) (hw : Whir.Admissible (verifierLayout prog s).stackLog ρ)
     (hlb : LayoutBounds (verifierLayout prog s))
     {dK : Sizes → ℕ → List Verifier.ColumnClaim → List Ev → List Ev → Bool}
     (hK : KeccakDecides prog dK) :
-    Decides Dom (realB prog input s ρ (dK s ρ))
+    Decides Dom (realB prog input cands s ρ (dK s ρ))
       (veBody (publicInputDigest input) (verifierLayout prog s) ρ)
       (realSpec input hw hlb).D := by
   unfold realSpec realB
-  exact decides_bind' (decides_commitSpec prog input hw _ hD) fun _ ↦
-    decides_restSpec (fun _ hd ↦ RetDom.shapedHist hD hd) hw hlb hK
+  exact decides_bind' (decides_commitSpec prog input hc hw _ hD) fun _ ↦
+    decides_restSpec hc (fun _ hd ↦ RetDom.shapedHist hD hd) hw hlb hK
 
 /-- **`bodySpec`, decided** on the announced values: at the sizes read off the layout, the value
 `bodySpec` chooses. -/
-theorem decides_bodySpec {Dom : List Ev → Prop} (hD : ∀ h, Dom h → ShapedHist h)
+theorem decides_bodySpec (hc : ListsStacks prog cands) {Dom : List Ev → Prop}
+    (hD : ∀ h, Dom h → ShapedHist h)
     {dK : Sizes → ℕ → List Verifier.ColumnClaim → List Ev → List Ev → Bool}
     (hK : KeccakDecides prog dK) (a : Verifier.Layout × ℕ) :
     Decides (RetDom Dom (readAnnouncedSizes (bytecodeWords prog)) a)
       (match sizesOf a.1 with
-        | some s => realB prog input s a.2 (dK s a.2)
+        | some s => realB prog input cands s a.2 (dK s a.2)
         | none => fun _ _ ↦ false)
       (veBody (publicInputDigest input) a.1 a.2) (bodySpec prog input a).D := by
   intro h₀ l hd hl hne
@@ -110,14 +118,15 @@ theorem decides_bodySpec {Dom : List Ev → Prop} (hD : ∀ h, Dom h → ShapedH
   split
   · next hex' =>
     rw [sizesOf_good hex'.choose_spec, Spec.congr_D]
-    exact decides_realSpec (fun _ hd' ↦ RetDom.shapedHist hD hd') _ _ hK h₀ l hd
+    exact decides_realSpec hc (fun _ hd' ↦ RetDom.shapedHist hD hd') _ _ hK h₀ l hd
       (by rw [hex'.choose_spec.1] at hl; exact hl) hne
   · next hn => exact absurd hex hn
 
 /-- **`leanVmSpec`, decided**, from the empty history. -/
-theorem decides_leanVmSpec {dK : Sizes → ℕ → List Verifier.ColumnClaim → List Ev → List Ev → Bool}
+theorem decides_leanVmSpec (hc : ListsStacks prog cands)
+    {dK : Sizes → ℕ → List Verifier.ColumnClaim → List Ev → List Ev → Bool}
     (hK : KeccakDecides prog dK) :
-    Decides (fun h ↦ h = []) (leanVmB prog input dK)
+    Decides (fun h ↦ h = []) (leanVmB prog input cands dK)
       (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input))
       (leanVmSpec prog input).D := by
   have hD : ∀ h : List Ev, h = [] → ShapedHist h := by
@@ -129,7 +138,7 @@ theorem decides_leanVmSpec {dK : Sizes → ℕ → List Verifier.ColumnClaim →
   refine decides_bind' decides_dead fun a ↦ ?_
   obtain ⟨layout, ρ⟩ := a
   show Decides _ _ (veBody (publicInputDigest input) layout ρ) _
-  exact decides_bodySpec (input := input) hD hK (layout, ρ)
+  exact decides_bodySpec (input := input) hc hD hK (layout, ρ)
 
 /-! ## The empty history -/
 
@@ -167,19 +176,20 @@ theorem leanVmCert_D_nil : ¬ (leanVmCert prog input).D [] := by
   exact h2
 
 theorem doomFrom_nil {dK : Sizes → ℕ → List Verifier.ColumnClaim → List Ev → List Ev → Bool} :
-    doomFrom prog input dK [] = false := by
+    doomFrom prog input cands dK [] = false := by
   rw [doomFrom, leanVmB, bindB_nil, bindB_nil]
 
 /-- **The certificate's doom, decided on every run.** -/
-theorem doomFrom_iff {dK : Sizes → ℕ → List Verifier.ColumnClaim → List Ev → List Ev → Bool}
+theorem doomFrom_iff (hc : ListsStacks prog cands)
+    {dK : Sizes → ℕ → List Verifier.ColumnClaim → List Ev → List Ev → Bool}
     (hK : KeccakDecides prog dK) {h : List Ev}
     (hr : (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)).Reachable h) :
-    doomFrom prog input dK h = true ↔ (leanVmCert prog input).D h := by
+    doomFrom prog input cands dK h = true ↔ (leanVmCert prog input).D h := by
   by_cases hne : h = []
   · subst hne
     rw [doomFrom_nil]
     exact ⟨fun h ↦ absurd h Bool.false_ne_true, fun h ↦ absurd h leanVmCert_D_nil⟩
-  · exact decides_leanVmSpec hK [] h rfl (VerifierProgram.reach_nil_iff.2 hr) hne
+  · exact decides_leanVmSpec hc hK [] h rfl (VerifierProgram.reach_nil_iff.2 hr) hne
 
 end
 end Recursion.Doom

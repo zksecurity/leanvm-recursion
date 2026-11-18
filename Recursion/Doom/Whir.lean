@@ -6,7 +6,7 @@
 
 module
 
-public import RecursionStatement.Doom.Whir
+public import RecursionStatement.Doom
 public import Recursion.Doom.WhirInv
 public import Recursion.Doom.Ring
 
@@ -16,8 +16,9 @@ public import Recursion.Doom.Ring
 From partly shaped histories, with each level's code certified (`CertOf`): the moves keeping a
 commitment invariant (`decides_readInv`, `decides_readNInv`, `decides_roundPolyInv`,
 `decides_grindInv`, `decides_commitInv`), the fold rounds, the tail, a level with a next level,
-the final level, the levels, the WHIR opening, the stacked opening, and **`stackedDecides`**: the
-stacked opening after ring switching is decided (`StackedDecides`).
+the final level, the levels, the WHIR opening, the stacked opening from a source listing the
+candidates, and **`stackedDecides`**: the stacked opening after ring switching, followed by the
+WHIR opening (`whirTail`), is decided (`StackedDecides`).
 
 **The weights of the states.** The computed invariants do not check that the weights glued into
 the state are multiaffine (leanVM's `GluedOK`): it holds at every state the verifier builds. The
@@ -535,21 +536,25 @@ theorem decides_whir {μ R : ℕ} {codes : ℕ → LevelCode} {t : E} {w : List 
     (fun c hc ↦ absurd hc (by simp)) (fun k hk ↦ by simpa using hcert k hk)
     fun _ hd ↦ RetDom.shapedHist hD hd)
 
-/-- **`stackedSpec`, decided**, every level's code certified. -/
+/-- **`stackedSpec`, decided**, every level's code certified, from a source `pc` listing the
+candidates. -/
 theorem decides_stacked {μ R : ℕ} {codes : ℕ → LevelCode} {level : Whir.Level}
-    {rest : List Whir.Level} (claims : List StackClaim) (hcl : ∀ c ∈ claims, IsMultiaffine μ c.1)
+    {rest : List Whir.Level} {pc : Word → List (Column μ)}
+    (hpc : ∀ W q, q ∈ pc W ↔ q ∈ EndToEnd.Candidates μ R (EndToEnd.Sound.thrOf μ R) W)
+    (claims : List StackClaim) (hcl : ∀ c ∈ claims, IsMultiaffine μ c.1)
     (hc : Whir.ladder μ R = some (level :: rest)) (hℓ : level.fold = laneBits) (hμ : laneBits ≤ μ)
     (hκ₀ : (codes 0).κ = μ - laneBits) (hR₀ : (codes 0).R = R)
     (hA : LadderArith μ codes 0 0 (level :: rest)) (hε : whirEps codes (level :: rest) ≤ εmax)
     (T : ENNReal) (hwA : Whir.Admissible μ R) (hthr : (codes 0).thr = EndToEnd.Sound.thrOf μ R)
     (hcert : ∀ k < (level :: rest).length, CertOf (codes k) (Params.certOf μ R k))
     (hD : ∀ h, Dom h → ShapedHist h) :
-    Decides Dom (stackedB μ R claims) (verifyStackedOpening μ R claims)
-      (stackedSpec claims hcl hc hℓ hμ hκ₀ hR₀ hA hε T).D := by
-  unfold stackedSpec stackedB
+    Decides Dom
+      (stackedWithB μ R claims pc fun ρ ↦ whirB μ (batchedW claims ρ) R (batchedT claims ρ))
+      (verifyStackedOpening μ R claims) (stackedSpec claims hcl hc hℓ hμ hκ₀ hR₀ hA hε T).D := by
+  unfold stackedSpec stackedWithB
   exact decides_anyT (decides_congr (decides_mono (decides_bind (decides_sampleE fun h₀ ρ hd ↦ by
     rw [commits_sample]
-    exact whirPreB_iff hwA hκ₀ hR₀ hthr _ _ (hD h₀ hd)) fun ρ ↦
+    exact whirPreWithB_iff hpc hκ₀ hR₀ hthr _ _ (hD h₀ hd)) fun ρ ↦
     decides_whir hc hℓ hμ hκ₀ hR₀ _ hA hε 0 hwA hthr hcert fun _ hd ↦ RetDom.shapedHist hD hd))) T
 
 /-- A checked ladder's certificates check. -/
@@ -587,35 +592,42 @@ theorem deployed_certs {μ R : ℕ} (hw : Whir.Admissible μ R) {level : Whir.Le
   rw [he]
   exact ⟨rfl, rfl, certThr_eq _ hk'⟩
 
-/-- **`stackedGen`, decided.** -/
-theorem decides_stackedGen {μ R : ℕ} (hw : Whir.Admissible μ R) (claims : List StackClaim)
-    (hcl : ∀ c ∈ claims, IsMultiaffine μ c.1) (hD : ∀ h, Dom h → ShapedHist h) :
-    Decides Dom (stackedB μ R claims) (verifyStackedOpening μ R claims)
-      (EndToEnd.Sound.stackedGen hw claims hcl).D := by
+/-- **`stackedGen`, decided**, from a source `pc` listing the candidates. -/
+theorem decides_stackedGen {μ R : ℕ} (hw : Whir.Admissible μ R) {pc : Word → List (Column μ)}
+    (hpc : ∀ W q, q ∈ pc W ↔ q ∈ EndToEnd.Candidates μ R (EndToEnd.Sound.thrOf μ R) W)
+    (claims : List StackClaim) (hcl : ∀ c ∈ claims, IsMultiaffine μ c.1)
+    (hD : ∀ h, Dom h → ShapedHist h) :
+    Decides Dom
+      (stackedWithB μ R claims pc fun ρ ↦ whirB μ (batchedW claims ρ) R (batchedT claims ρ))
+      (verifyStackedOpening μ R claims) (EndToEnd.Sound.stackedGen hw claims hcl).D := by
   unfold EndToEnd.Sound.stackedGen
-  exact decides_stacked claims hcl _ _ _ _ _ _ _ 0 hw rfl
+  exact decides_stacked hpc claims hcl _ _ _ _ _ _ _ 0 hw rfl
     (deployed_certs hw (Whir.Complete.exists_ladder hw).choose_spec.choose_spec.1) hD
 
-/-- **`stackedPart`, decided**, when ring switching's claim is multilinear. -/
-theorem decides_stackedPart {prog : LeanIsaProgram} {s : Sizes} {ρ : ℕ}
+/-- **`stackedPart`, decided**, when ring switching's claim is multilinear, from a source listing
+the candidates and with the WHIR opening as the tail. -/
+theorem decides_stackedPart {prog : LeanIsaProgram} {cands : CandSource prog}
+    (hc : ListsStacks prog cands) {s : Sizes} {ρ : ℕ}
     (hw : Whir.Admissible (verifierLayout prog s).stackLog ρ) (cl : List ColumnClaim)
     (y : E × (List E → E)) (hD : ∀ h, Dom h → ShapedHist h)
     (hm : IsMultilinearFn (verifierLayout prog s).stackLog
       (ringSwitchClaim (verifierLayout prog s) y.1 y.2).1) :
-    Decides Dom (stackedPartB prog s ρ cl y)
-      (verifyStackedOpening (verifierLayout prog s).stackLog ρ
-        (ringSwitchClaim (verifierLayout prog s) y.1 y.2 ::
-          cl.map (·.stackClaim (verifierLayout prog s))))
+    Decides Dom (stackedWithB (verifierLayout prog s).stackLog ρ (stackClaims prog s cl y)
+        (cands s ρ) (whirTail prog s ρ cl y))
+      (verifyStackedOpening (verifierLayout prog s).stackLog ρ (stackClaims prog s cl y))
       (EndToEnd.Sound.stackedPart (prog := prog) (s := s) (ρ := ρ) hw cl y).D := by
   unfold EndToEnd.Sound.stackedPart
   split
-  · exact decides_mono (decides_stackedGen hw _ _ hD)
+  · exact decides_mono (decides_stackedGen hw (hc s ρ hw) _ _ hD)
   · contradiction
 
-/-- **The stacked opening after ring switching is decided.** -/
-theorem stackedDecides (prog : LeanIsaProgram) :
-    StackedDecides prog fun s ρ ↦ stackedPartB prog s ρ :=
-  fun _ _ hw cl y _ hD hm ↦ decides_stackedPart hw cl y hD hm
+/-- **The stacked opening after ring switching is decided**, from a source listing the
+candidates, with the WHIR opening as the tail. -/
+theorem stackedDecides {prog : LeanIsaProgram} {cands : CandSource prog}
+    (hc : ListsStacks prog cands) :
+    StackedDecides prog fun s ρ cl y ↦ stackedWithB (verifierLayout prog s).stackLog ρ
+      (stackClaims prog s cl y) (cands s ρ) (whirTail prog s ρ cl y) :=
+  fun _ _ hw cl y _ hD hm ↦ decides_stackedPart hc hw cl y hD hm
 
 end
 end Recursion.Doom

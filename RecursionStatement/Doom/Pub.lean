@@ -13,8 +13,8 @@ public import RecursionStatement.Doom.Table
 /-!
 # The public input
 
-* `csList prog s ρ h`: the candidates of the history's stack word, as stacks of the verifier's
-  layout (`Cs`, through `candList`).
+Each definition reads the candidates of the history from a list source `cs` (`Cs`, listed).
+
 * `wireHoldsB`, `pubPreB`, `pubPostB`, `outLanesB`: `WireHolds`, `PubPre`, `PubPost` and
   `OutLanesAt`, computed, the Keccak predicate read at a prefix `p` of the table sumcheck's point.
 * `pubPartB`: `pubPartAt` at a point whose low `τ_KECCAK` coordinates are `p`, followed by the
@@ -33,10 +33,7 @@ open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
 @[expose] public section
 
 variable (prog : LeanIsaProgram) (s : Sizes) (ρ : ℕ)
-
-/-- **The history's candidates, as stacks of the verifier's layout.** -/
-def csList (h : List Ev) : List (Column (verifierLayout prog s).stackLog) :=
-  (firstCands prog s ρ h).map (castColumn (stackLog_verifierLayout prog s).symm)
+  (cs : List Ev → List (Column (verifierLayout prog s).stackLog))
 
 instance instDecidableStackClaimHolds (μ : ℕ) (c : StackClaim) (q : Column μ) :
     Decidable (StackClaim.Holds μ c q) :=
@@ -66,19 +63,19 @@ def outLanesB (cl : List Verifier.ColumnClaim) (p : List E) : Bool :=
 /-- `PubPre` at a point with low coordinates `p`, computed. -/
 def pubPreB (cl : List Verifier.ColumnClaim) (input : PublicInput) (p : List E) (h : List Ev) :
     Bool :=
-  (csList prog s ρ h).all fun q ↦
+  (cs h).all fun q ↦
     !(claimsHoldB prog s cl q &&
       decide ((leanIsaInstance prog s).PublicLinesHold input (toI prog s q)) && auxB prog s p q)
 
 /-- `PubPost` at a point with low coordinates `p`, computed. -/
 def pubPostB (cl pc : List Verifier.ColumnClaim) (p : List E) (h : List Ev) : Bool :=
-  (csList prog s ρ h).all fun q ↦ !(claimsHoldB prog s (cl ++ pc) q && auxB prog s p q)
+  (cs h).all fun q ↦ !(claimsHoldB prog s (cl ++ pc) q && auxB prog s p q)
 
 /-- **`pubPhaseSpec`'s doom**, at a point with low coordinates `p`. -/
 def pubPhaseB (input : PublicInput) (cl : List Verifier.ColumnClaim) (p : List E) :
     List Ev → List Ev → Bool :=
   bindB VerifierProgram.sampleChallenge
-    (sampleB fun r h ↦ pubPostB prog s ρ cl
+    (sampleB fun r h ↦ pubPostB prog s cs cl
       (pubClaims (verifierLayout prog s) (publicInputDigest input) r) p h) fun _ ↦ noneB
 
 /-- **`pubPartAt`'s doom** at a point with low coordinates `p`, followed by the doom `dK` of the
@@ -87,7 +84,7 @@ def pubPartB (input : PublicInput) (cl : List Verifier.ColumnClaim) (p : List E)
     (dK : List Verifier.ColumnClaim → List Ev → List Ev → Bool) : List Ev → List Ev → Bool :=
   if outLanesB s cl p then
     bindB (Verifier.publicInputPhase (verifierLayout prog s) (publicInputDigest input))
-      (frameB (stackShapeB (verifierLayout prog s).stackLog ρ) (pubPhaseB prog s ρ input cl p))
+      (frameB (stackShapeB (verifierLayout prog s).stackLog ρ) (pubPhaseB prog s cs input cl p))
       fun pc ↦ if pc.length ≤ 3 then dK (cl ++ pc) else fun _ _ ↦ false
   else fun _ _ ↦ false
 
@@ -102,8 +99,8 @@ def restPubB (input : PublicInput) (cl : List Verifier.ColumnClaim)
   match pubPointOf cl with
   | some p₀ =>
     let p := (vecOf (leanIsaInstance prog s).τmax p₀).toList.take (s.τ 5)
-    fun h₀ l ↦ (outLanesB s cl p && pubPreB prog s ρ cl input p h₀ &&
-      stackShapeB (verifierLayout prog s).stackLog ρ h₀) && pubPartB prog s ρ input cl p dK h₀ l
+    fun h₀ l ↦ (outLanesB s cl p && pubPreB prog s cs cl input p h₀ &&
+      stackShapeB (verifierLayout prog s).stackLog ρ h₀) && pubPartB prog s ρ cs input cl p dK h₀ l
   | none => fun _ _ ↦ false
 
 end

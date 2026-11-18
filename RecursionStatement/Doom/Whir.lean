@@ -20,8 +20,10 @@ level's code read off its certificate `cert i`:
 * `foldRoundsB`, `tailB`: the fold rounds and the tail rounds;
 * `midQueryB`, `midTailB`, `midB`: a level with a next level; `finQueryB`, `finTailB`, `finB`: the
   final level; `levelsB`: the levels;
-* `whirB`, `stackedB`: the WHIR opening and the stacked opening; `stackedPartB`: the stacked
-  opening after ring switching (`stackedPart`).
+* `whirB`: the WHIR opening; `stackedWithB`: the stacked opening, the stack's candidates from a
+  source, followed by a given doom after the batching challenge (`stackedSpec`, with `whirB` after
+  the challenge); `stackClaims`: the stacked opening's claims after ring switching
+  (`stackedPart`).
 -/
 
 namespace Recursion.Doom
@@ -175,17 +177,19 @@ def batchedW (claims : List StackClaim) (ρ : E) : List E → E :=
 def batchedT (claims : List StackClaim) (ρ : E) : E :=
   dot (powers ρ claims.length) (claims.map (·.2))
 
-/-- **`stackedSpec`'s doom.** -/
-def stackedB (R : ℕ) (claims : List StackClaim) : List Ev → List Ev → Bool :=
-  bindB sampleChallenge
-    (sampleB fun ρ h ↦ whirPreB μ (batchedW claims ρ) R (batchedT claims ρ) (commits h)) fun ρ ↦
-    whirB μ (batchedW claims ρ) R (batchedT claims ρ)
+/-- **The claims of the stacked opening** after the claims `cl` and ring switching's value `y`:
+ring switching's claim, then the claims on the stack. -/
+def stackClaims (prog : LeanIsaProgram) (s : Sizes) (cl : List ColumnClaim) (y : E × (List E → E)) :
+    List StackClaim :=
+  ringSwitchClaim (verifierLayout prog s) y.1 y.2 :: cl.map (·.stackClaim (verifierLayout prog s))
 
-/-- **`stackedPart`'s doom**: the stacked opening of ring switching's claim and the claims. -/
-def stackedPartB (prog : LeanIsaProgram) (s : Sizes) (ρ : ℕ) (cl : List ColumnClaim)
-    (y : E × (List E → E)) : List Ev → List Ev → Bool :=
-  stackedB (verifierLayout prog s).stackLog ρ
-    (ringSwitchClaim (verifierLayout prog s) y.1 y.2 :: cl.map (·.stackClaim (verifierLayout prog s)))
+/-- **`stackedSpec`'s doom**, the stack's candidates from the source `pc`, followed by the doom
+`tail ρ` of what follows the batching challenge `ρ`. -/
+def stackedWithB (R : ℕ) (claims : List StackClaim) (pc : Word → List (Column μ))
+    (tail : E → List Ev → List Ev → Bool) : List Ev → List Ev → Bool :=
+  bindB sampleChallenge
+    (sampleB fun ρ h ↦
+      whirPreWithB μ (batchedW claims ρ) R (batchedT claims ρ) pc (commits h)) tail
 
 end
 end Recursion.Doom

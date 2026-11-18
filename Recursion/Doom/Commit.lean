@@ -18,6 +18,9 @@ public import LeanVM.Protocol.EndToEnd.Sound.Extractor
   threshold (leanVM's `candidates_subset_decodeStacks`, `mem_candidates`, `candidates_of_values`).
 * `sizesOf_verifierLayout`: the sizes are read back from the verifier's layout; `sizesOf_good`: an
   announced value's sizes are the computed ones, the choice of `bodySpec`.
+* `ListsC`, `ListsStacks`: a list source holding exactly a family of candidates, a source of
+  candidates holding exactly the candidates at `thrOf` (`listsStacks_stackCands`), hence `Cs` at the
+  first word (`listsC_firstCandsWith`).
 * `commitDoomB_iff`, `stackShapeB_iff`, `commitPostB_iff`: the commitment's doom, the stack's shape
   on partly shaped words, and their conjunction; `decides_commitSpec`: the stack's root.
 -/
@@ -128,26 +131,67 @@ theorem sizesOf_good {prog : LeanIsaProgram} {a : Verifier.Layout × ℕ} {s : S
   rw [h.1]
   exact sizesOf_verifierLayout prog s
 
+/-! ## Sources of candidates -/
+
+/-- The list `cl h` holds exactly the candidates `C h`. -/
+def ListsC {β : Type} (cl : List Ev → List β) (C : List Ev → Set β) : Prop :=
+  ∀ h q, q ∈ cl h ↔ q ∈ C h
+
+/-- **A source listing the candidates**: at every admissible shape, `cands s ρ W` holds exactly
+the candidates of `W` at the threshold `thrOf`. -/
+def ListsStacks (prog : LeanIsaProgram) (cands : CandSource prog) : Prop :=
+  ∀ (s : Sizes) (ρ : ℕ), Whir.Admissible (verifierLayout prog s).stackLog ρ → ∀ W q,
+    q ∈ cands s ρ W ↔
+      q ∈ Candidates (verifierLayout prog s).stackLog ρ (thrOf (verifierLayout prog s).stackLog ρ) W
+
+/-- **The computed candidates list the candidates.** -/
+theorem listsStacks_stackCands (prog : LeanIsaProgram) : ListsStacks prog (stackCands prog) :=
+  fun _ _ hw W q ↦ mem_candList_thrOf hw W q
+
+theorem castColumn_symm_cast {a b : ℕ} (h : a = b) (q : Column a) :
+    castColumn h.symm (castColumn h q) = q := by
+  subst h; rfl
+
+theorem castColumn_cast_symm {a b : ℕ} (h : a = b) (q : Column b) :
+    castColumn h (castColumn h.symm q) = q := by
+  subst h; rfl
+
+/-- **A listing source lists `Cs`** at the history's first word. -/
+theorem listsC_firstCandsWith {prog : LeanIsaProgram} {cands : CandSource prog}
+    (hc : ListsStacks prog cands) {s : Sizes} {ρ : ℕ}
+    (hw : Whir.Admissible (verifierLayout prog s).stackLog ρ) :
+    ListsC (firstCandsWith (cands s ρ)) (Cs prog s ρ) := by
+  intro h q
+  rcases hW : firstWord h with _ | W
+  · simp [firstCandsWith, Cs, candsL, hW]
+  · simp only [firstCandsWith, hW]
+    rw [cs_eq prog s ρ hW]
+    exact hc s ρ hw W q
+
 /-! ## The commitment's doom -/
 
-/-- **`CommitDoom`, decided**, at sizes `s` with an admissible stack. -/
-theorem commitDoomB_iff (prog : LeanIsaProgram) (input : PublicInput) {s : Sizes} {ρ : ℕ}
+/-- **`CommitDoom`, decided**, at sizes `s` with an admissible stack, from a listing source. -/
+theorem commitDoomB_iff (prog : LeanIsaProgram) (input : PublicInput) {cands : CandSource prog}
+    (hc : ListsStacks prog cands) {s : Sizes} {ρ : ℕ}
     (hw : Whir.Admissible (verifierLayout prog s).stackLog ρ) (h : List Ev) :
-    commitDoomB prog input (verifierLayout prog s, ρ) h = true ↔
+    commitDoomB prog input cands (verifierLayout prog s, ρ) h = true ↔
       CommitDoom prog input thrOf (verifierLayout prog s, ρ) h := by
-  rw [stackLog_verifierLayout] at hw
+  have e := stackLog_verifierLayout prog s
   simp only [commitDoomB, sizesOf_verifierLayout, Bool.and_eq_true, List.all_eq_true,
     Bool.not_eq_true', decide_eq_false_iff_not, Option.isSome_iff_exists]
   constructor
   · rintro ⟨⟨W, hW⟩, hq⟩
-    refine ⟨s, W, rfl, hW, fun q hq' ↦ hq q ?_⟩
-    simp only [firstCands, hW]
-    exact (mem_candList_thrOf hw W q).2 hq'
+    refine ⟨s, W, rfl, hW, fun q hq' ↦ ?_⟩
+    have H := hq (castColumn e.symm q) (by
+      simp only [firstCandsWith, hW]
+      rw [hc s ρ hw W, ← mem_candidates_castColumn e, castColumn_cast_symm]
+      exact hq')
+    rwa [toI, castColumn_cast_symm] at H
   · rintro ⟨s', W, hs, hW, hq⟩
     obtain rfl := verifierLayout_injective prog hs
-    refine ⟨⟨W, hW⟩, fun q hq' ↦ hq q ?_⟩
-    simp only [firstCands, hW] at hq'
-    exact (mem_candList_thrOf hw W q).1 hq'
+    refine ⟨⟨W, hW⟩, fun q hq' ↦ hq _ ?_⟩
+    simp only [firstCandsWith, hW] at hq'
+    exact (mem_candidates_castColumn e ρ W q).2 ((hc s ρ hw W q).1 hq')
 
 /-- **`StackShape`, decided** on partly shaped words, at an admissible shape. -/
 theorem stackShapeB_iff {μ R : ℕ} (hw : Whir.Admissible μ R) {h : List Ev} (hs : ShapedHist h) :
@@ -168,20 +212,22 @@ theorem stackShapeB_iff {μ R : ℕ} (hw : Whir.Admissible μ R) {h : List Ev} (
   · simp
 
 /-- **`CommitPost`, decided** on partly shaped words, at sizes `s` with an admissible stack. -/
-theorem commitPostB_iff (prog : LeanIsaProgram) (input : PublicInput) {s : Sizes} {ρ : ℕ}
+theorem commitPostB_iff (prog : LeanIsaProgram) (input : PublicInput) {cands : CandSource prog}
+    (hc : ListsStacks prog cands) {s : Sizes} {ρ : ℕ}
     (hw : Whir.Admissible (verifierLayout prog s).stackLog ρ) {h : List Ev} (hs : ShapedHist h) :
-    commitPostB prog input (verifierLayout prog s, ρ) h = true ↔
+    commitPostB prog input cands (verifierLayout prog s, ρ) h = true ↔
       CommitPost prog input (verifierLayout prog s, ρ) () h := by
-  simp only [commitPostB, Bool.and_eq_true, CommitPost, commitDoomB_iff prog input hw,
+  simp only [commitPostB, Bool.and_eq_true, CommitPost, commitDoomB_iff prog input hc hw,
     stackShapeB_iff hw hs]
 
 /-! ## The stack's root -/
 
 /-- **The stack's root, decided**, from partly shaped histories. -/
-theorem decides_commitSpec (prog : LeanIsaProgram) (input : PublicInput) {s : Sizes} {ρ : ℕ}
+theorem decides_commitSpec (prog : LeanIsaProgram) (input : PublicInput) {cands : CandSource prog}
+    (hc : ListsStacks prog cands) {s : Sizes} {ρ : ℕ}
     (hw : Whir.Admissible (verifierLayout prog s).stackLog ρ) {εmax T : ENNReal} (hT : T ≤ εmax)
     {Dom : List Ev → Prop} (hD : ∀ h₀, Dom h₀ → ShapedHist h₀) :
-    Decides Dom (commitB prog input (verifierLayout prog s, ρ))
+    Decides Dom (commitB prog input cands (verifierLayout prog s, ρ))
       (commitStack (verifierLayout prog s).stackLog ρ)
       (commitSpec (CommitPost prog input (verifierLayout prog s, ρ))
         (verifierLayout prog s).stackLog ρ hT).D := by
@@ -193,7 +239,7 @@ theorem decides_commitSpec (prog : LeanIsaProgram) (input : PublicInput) {s : Si
   | nil => exact decides_fail
   | cons level rest =>
     refine decides_commitP fun h₀ word h0 hword ↦ ?_
-    refine commitPostB_iff prog input hw ?_
+    refine commitPostB_iff prog input hc hw ?_
     obtain ⟨h₁, l, h1, hl, -, rfl⟩ := h0
     refine (shapedHist_of_reach hl (hD h₁ h1)) |> fun H ↦ shapedHist_append.2 ⟨H, fun c hc ↦ ?_⟩
     simp only [commits, List.mem_singleton] at hc

@@ -16,6 +16,7 @@ public import Recursion.Games
 public import Recursion.Check
 public import Recursion.Generic
 public import Recursion.BadChallenges
+public import Recursion.Density
 public import Recursion.Rom.Numbers
 public import LeanVM.Cost.Bounds.Guest.Budget
 
@@ -57,7 +58,9 @@ transcript before them fixes: for lists `L ⊆ L'` with no collision among the i
 group without openings that leaves doom on the history read on `L` is, read on `L'`, a group at a
 reachable boundary whose challenges are bad on it (`BadChallenges`,
 `RecursionStatement/BadChallenges.lean`): a history that reads fewer columns is doomed there and
-is not doomed after them. Its axioms are Lean's three.
+is not doomed after them. `badChallengesDensity` bounds that set: at every reachable boundary, the
+share of its challenges, discounted by the proof of work, is at most `2^-128`. Their axioms are
+Lean's three.
 -/
 
 namespace Recursion
@@ -140,6 +143,12 @@ reachable boundary `h'` with the same challenges, among the bad challenges on `h
 theorem escapeInBadChallenges (prog : LeanVM.Semantics.LeanIsaProgram) (input : LeanVM.Semantics.PublicInput) :
     EscapeInBadChallenges prog input :=
   leavesDoom_badChallenges prog input
+
+/-- **The bad challenges are rare**: at every reachable boundary, the share of the challenges bad
+on it, discounted by the proof of work before the group, is at most `2^-128`. -/
+theorem badChallengesDensity (prog : LeanVM.Semantics.LeanIsaProgram)
+    (input : LeanVM.Semantics.PublicInput) : BadChallengesDensity prog input :=
+  badChallenges_rare prog input
 
 /-- The main lemma at the compiled decoder. -/
 theorem recursionKnowledgeSoundness_compiled {Ω : Type} (μ : PMF Ω) (A : Ω → TreeOutput)
@@ -322,3 +331,7 @@ end Recursion
 /-- info: 'Recursion.escapeInBadChallenges' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Recursion.escapeInBadChallenges
+
+/-- info: 'Recursion.badChallengesDensity' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.badChallengesDensity
