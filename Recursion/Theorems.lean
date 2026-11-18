@@ -11,6 +11,7 @@ public import Recursion.Aggregation
 public import Recursion.Cost
 public import Recursion.RootGuard
 public import Recursion.HashReads
+public import Recursion.Fresh
 public import Recursion.Games
 public import Recursion.Check
 public import Recursion.Generic
@@ -41,6 +42,11 @@ here too: every commitment's root is absorbed before the challenges that follow 
 (`verifier_root_absorbed_before_challenge`, `Recursion/RootGuard.lean`), and the events and the
 batching's bad challenge read the answers only where the runs evaluate them
 (`Recursion/HashReads.lean`).
+
+`freshMessageSoundness` is the bound with a number for claims on a fresh message: the statement
+`FreshMessageSoundness` (`RecursionStatement/Fresh.lean`) at leanVM's compiled guest witness
+decoder, `freshMessageSoundness_of` at leanVM's guest soundness, under the hypothesis
+`ZeroTestingIdeal`. Its axioms are Lean's three.
 -/
 
 namespace Recursion
@@ -91,6 +97,20 @@ theorem extractorRunningTime (L : List Bytes) (d : ℕ) (s : NodeStatement) (π 
 /-- The running-time statement, checked against the statement library. -/
 example : ExtractorRunningTime compiledEvaluationsExtractor compiledGuestWitnessDecoder :=
   ⟨nodeExtractionComputed, extractorRunningTime⟩
+
+/-- **Soundness for fresh messages for the deployed leanVM**: under `ZeroTestingIdeal`, a claim on a
+uniformly random message is broken with probability at most the awareness and collision advantages
+plus `κ` times the attempts times `2^-128 + 17·2^-191`, plus `2·s·t·2^-256`. -/
+theorem freshMessageSoundness (d N s t : ℕ) (κ : ℝ≥0∞)
+    (hZT : ZeroTestingIdeal compiledGuestWitnessDecoder d N κ s t) (A : Cost.MachineProgram) :
+    saltProb A s t (FreshClaimBroken compiledGuestWitnessDecoder d N) ≤
+      Adv.aware uniformMessage (outputOn A s t) compiledGuestWitnessDecoder d +
+        Adv.collision uniformMessage (outputOn A s t) compiledGuestWitnessDecoder d +
+        κ * attempts N t * (2⁻¹ ^ 128 + 17 * 2⁻¹ ^ 191) + 2 * (s : ℝ≥0∞) * t * 2⁻¹ ^ 256 :=
+  freshMessageSoundness_of _ compiledGuestKnowledgeSoundness d N s t κ hZT A
+
+/-- The fresh-message statement, checked against the statement library. -/
+example : FreshMessageSoundness compiledGuestWitnessDecoder := freshMessageSoundness
 
 /-- The main lemma at the compiled decoder. -/
 theorem recursionKnowledgeSoundness_compiled {Ω : Type} (μ : PMF Ω) (A : Ω → TreeOutput)
@@ -229,3 +249,23 @@ end Recursion
 /-- info: 'Recursion.batchBadWith_congr' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Recursion.batchBadWith_congr
+
+/-- info: 'Recursion.freshMessageSoundness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.freshMessageSoundness
+
+/-- info: 'Recursion.freshMessageSoundness_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.freshMessageSoundness_of
+
+/-- info: 'Recursion.xmss_claim_event' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.xmss_claim_event
+
+/-- info: 'Recursion.sphincs_claim_event' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.sphincs_claim_event
+
+/-- info: 'Recursion.witnessDensity_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.witnessDensity_le

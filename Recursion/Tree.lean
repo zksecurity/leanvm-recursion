@@ -76,14 +76,26 @@ def NodeEvent (L : List Bytes) (n : TreeNode) : Prop :=
 
 variable {D : Cost.MachineProgram}
 
-/-- **A node is explained, or an event holds at it**: at a node whose proof the deployed verifier
-accepts and whose deferred claim holds. -/
+/-- **The events of a node's own proof and decoding**: everything but its batching. -/
+def ProofEvent (L : List Bytes) (n : TreeNode) : Prop :=
+  Unaware L n ∨ ListCollision L ∨ EscapeAt L n ∨ DigestCollisionAt n
+
+theorem nodeEvent_of_proofEvent {L : List Bytes} {n : TreeNode} (h : ProofEvent L n) :
+    NodeEvent L n := by
+  rcases h with h | h | h | h
+  · exact Or.inl h
+  · exact Or.inr (Or.inl h)
+  · exact Or.inr (Or.inr (Or.inl h))
+  · exact Or.inr (Or.inr (Or.inr (Or.inr h)))
+
+/-- **A node is explained, or an event of its proof or decoding holds**: at a node whose proof the
+deployed verifier accepts and whose deferred claim holds. -/
 theorem node_sound (hG : GuestKnowledgeSoundness D) {L : List Bytes} {s : NodeStatement}
     {π : Proof} (level : ℕ)
     (hacc : Verifier.verify guestBytecode (statementDigest guestSeed s) π = true)
     (hs : s.deferredClaim.HoldsWithShape guestBytecode) :
     Explained ⟨level, s, π, nodeDecoding D L s π⟩ ∨
-      NodeEvent L ⟨level, s, π, nodeDecoding D L s π⟩ := by
+      ProofEvent L ⟨level, s, π, nodeDecoding D L s π⟩ := by
   rcases hx : nodeExecution L s π with _ | t
   · have hcore := singleProofCore Guest.guestProgram (nodeInput s) π L (accepts_of_verify hacc)
       (by
@@ -107,7 +119,7 @@ theorem node_sound (hG : GuestKnowledgeSoundness D) {L : List Bytes} {s : NodeSt
       have hrel := hexp.2.1
       rw [h1, h2] at hrel
       exact hrel
-    · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨dec, hdec, hc⟩))))
+    · exact Or.inr (Or.inr (Or.inr (Or.inr ⟨dec, hdec, hc⟩)))
 
 /-- **A node's decoding explains its input**: the decoder program's output on a valid execution
 is the one `GuestKnowledgeSoundness` names. -/
@@ -173,7 +185,7 @@ theorem tree_sound (hG : GuestKnowledgeSoundness D) (L : List Bytes) :
       simp only [treeNodes, List.mem_singleton] at hn
       subst hn
       exact h
-    · exact Or.inr ⟨_, root_mem_treeNodes L level 0 s π, h⟩
+    · exact Or.inr ⟨_, root_mem_treeNodes L level 0 s π, nodeEvent_of_proofEvent h⟩
   | depth + 1, level, s, π, hacc, hs => by
     rcases node_sound hG (L := L) level hacc hs with ⟨dec, hdec, hseed, hst, hrel⟩ | h
     · have hdec : nodeDecoding D L s π = some dec := hdec
@@ -192,7 +204,7 @@ theorem tree_sound (hG : GuestKnowledgeSoundness D) (L : List Bytes) :
             · exact absurd ⟨c, hc, m, hm, he⟩ hev
       · exact Or.inr ⟨_, root_mem_treeNodes L level (depth + 1) s π,
           Or.inr (Or.inr (Or.inr (Or.inl ⟨dec, hdec, hbad⟩)))⟩
-    · exact Or.inr ⟨_, root_mem_treeNodes L level (depth + 1) s π, h⟩
+    · exact Or.inr ⟨_, root_mem_treeNodes L level (depth + 1) s π, nodeEvent_of_proofEvent h⟩
 
 /-- The outer verifier's acceptance is the deployed verifier's on the root's digest. -/
 theorem verify_of_rootAccepted {s : NodeStatement} {π : Proof} (h : RootAccepted s π) :
