@@ -18,6 +18,8 @@ public import Recursion.Check
 public import Recursion.Generic
 public import Recursion.BadChallenges
 public import Recursion.Density
+public import Recursion.Seg.Test
+public import Recursion.Seg.Guard
 public import Recursion.Rom.Numbers
 public import LeanVM.Cost.Bounds.Guest.Budget
 
@@ -69,6 +71,15 @@ reachable boundary whose challenges are bad on it (`BadChallenges`,
 is not doomed after them. `badChallengesDensity` bounds that set: at every reachable boundary, the
 share of its challenges, discounted by the proof of work, is at most `2^-128`. Their axioms are
 Lean's three.
+
+`segmentDoomDecides`, `segmentKeysBound`, `segmentDoomReadsKeys` and `segmentDoomAfterProduct` are
+leanVM's doom with Keccak's two twelve-round segments as parameters (`Seg.doomAt`,
+`RecursionStatement/Seg/`): at Keccak's segments it decides leanVM's doom on reachable histories;
+at any history it reads the segments at most at `2^37` states, the keys of the history
+(`Seg.segmentKeys`); along the group from a boundary it reads them only at the keys of the boundary;
+and after the first product read of the Keccak reduction it is the guard of the public input at
+the segments and leanVM's doom. `Seg.splitTest` is it as a group test of the split experiment,
+given the bound on its groups (`SplitDoomSparse`). Their axioms are Lean's three.
 -/
 
 namespace Recursion
@@ -170,6 +181,23 @@ on it, discounted by the proof of work before the group, is at most `2^-128`. -/
 theorem badChallengesDensity (prog : LeanVM.Semantics.LeanIsaProgram)
     (input : LeanVM.Semantics.PublicInput) : BadChallengesDensity prog input :=
   badChallenges_rare prog input
+
+/-- **At Keccak's segments, the doom at two segment functions decides leanVM's doom** on
+reachable histories. -/
+theorem segmentDoomDecides : SegmentDoomDecides :=
+  fun prog input _ hr ↦ Seg.doomAt_deployed_iff prog input hr
+
+/-- **The doom at two segment functions reads them at most at `2^37` states**, the keys of the
+history. -/
+theorem segmentKeysBound : SegmentKeysBound := Seg.segmentKeys_card_le
+
+/-- **Along a group, the doom at two segment functions reads them only at the keys of its
+boundary.** -/
+theorem segmentDoomReadsKeys : SegmentDoomReadsKeys := Seg.doomAt_readsKeys
+
+/-- **After the first product read, the doom at two segment functions is the guard of the public
+input at the segments and leanVM's doom.** -/
+theorem segmentDoomAfterProduct : SegmentDoomAfterProduct := Seg.restPubB_afterProduct
 
 /-- The main lemma at the compiled decoder. -/
 theorem recursionKnowledgeSoundness_compiled {Ω : Type} (μ : PMF Ω) (A : Ω → TreeOutput)
@@ -360,3 +388,27 @@ end Recursion
 /-- info: 'Recursion.badChallengesDensity' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Recursion.badChallengesDensity
+
+/-- info: 'Recursion.segmentDoomDecides' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.segmentDoomDecides
+
+/-- info: 'Recursion.segmentKeysBound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.segmentKeysBound
+
+/-- info: 'Recursion.segmentDoomReadsKeys' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.segmentDoomReadsKeys
+
+/-- info: 'Recursion.segmentDoomAfterProduct' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.segmentDoomAfterProduct
+
+/-- info: 'Recursion.Seg.splitTest' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.Seg.splitTest
+
+/-- info: 'Recursion.Seg.splitDoom_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.Seg.splitDoom_iff
