@@ -39,15 +39,16 @@ left empty (unlisted), and the challenges the permutation produced; leanVM's doo
 * `WitnessEscape`: on an accepted run, any other group of challenges leaves doom: one that opens
   no column, or one over committed words that are complete.
 
-Doom reads a committed word only on its listed columns, and listing fewer columns only removes
-candidates. Without a collision a listed column's leaf is the one the root fixes, so the candidates
-of any listing are among those of the fullest listing the root allows, and a group without openings
-leaves doom only at challenges that are bad for one of these: a set the root fixes before the
-challenges are computed, whatever the list. A group that opens columns is different: an honest
-prover that lists only the columns it opens is doomed before its query positions and not after
-them, with nothing wrong with the hash. So an escape at a column query over an incomplete word is
-the awareness event `IncompleteQueryEscape`, and every other escape is `WitnessEscape`, the event a
-correlation-intractability assumption can bound.
+Doom reads a committed word only on its listed columns. For lists `L ⊆ L'` with no collision
+among the inputs of `L'`, a group without openings that leaves doom on the history read on `L` is,
+on the history read on `L'`, a group with the same challenges at a reachable boundary, and its
+challenges are bad there (`BadChallenges`, `RecursionStatement/BadChallenges.lean`): a history that
+reads fewer columns than that boundary is doomed at it and not after them. That set is a function
+of the history read on `L'` and does not depend on `L` (`Recursion.escapeInBadChallenges`). A group
+that opens columns is different: an honest prover that lists only the columns it opens is doomed
+before its query positions and not after them, with nothing wrong with the hash. So an escape at a
+column query over an incomplete word is the awareness event `IncompleteQueryEscape`, and every
+other escape is `WitnessEscape`, the event a correlation-intractability assumption can bound.
 -/
 
 namespace Recursion

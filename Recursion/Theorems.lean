@@ -15,6 +15,7 @@ public import Recursion.Fresh
 public import Recursion.Games
 public import Recursion.Check
 public import Recursion.Generic
+public import Recursion.BadChallenges
 public import Recursion.Rom.Numbers
 public import LeanVM.Cost.Bounds.Guest.Budget
 
@@ -50,6 +51,13 @@ decoder, `freshMessageSoundness_of` at leanVM's guest soundness, under the hypot
 (`expectedAttempts`); `expectedAttemptsDepth` bounds them by the attempts at `maxTreeNodes d` nodes,
 and `expectedAttempts_le` by those at `N` nodes where no output has more than `N` nodes carrying
 the message. Its axioms are Lean's three.
+
+`escapeInBadChallenges` places an escape of the witness game in a set of challenges that the
+transcript before them fixes: for lists `L ⊆ L'` with no collision among the inputs of `L'`, a
+group without openings that leaves doom on the history read on `L` is, read on `L'`, a group at a
+reachable boundary whose challenges are bad on it (`BadChallenges`,
+`RecursionStatement/BadChallenges.lean`): a history that reads fewer columns is doomed there and
+is not doomed after them. Its axioms are Lean's three.
 -/
 
 namespace Recursion
@@ -124,6 +132,14 @@ theorem expectedAttemptsDepth (d : ℕ) (A : Cost.MachineProgram) (s t : ℕ) :
 
 /-- The fresh-message statement, checked against the statement library. -/
 example : FreshMessageSoundness compiledGuestWitnessDecoder := freshMessageSoundness
+
+/-- **An escape on a smaller list is a bad challenge of the transcript read on a larger,
+collision-free list**: for lists `L ⊆ L'` with no collision among the inputs of `L'`, a group of
+the history read on `L` that leaves doom and opens no column is, read on `L'`, a group at a
+reachable boundary `h'` with the same challenges, among the bad challenges on `h'`. -/
+theorem escapeInBadChallenges (prog : LeanVM.Semantics.LeanIsaProgram) (input : LeanVM.Semantics.PublicInput) :
+    EscapeInBadChallenges prog input :=
+  leavesDoom_badChallenges prog input
 
 /-- The main lemma at the compiled decoder. -/
 theorem recursionKnowledgeSoundness_compiled {Ω : Type} (μ : PMF Ω) (A : Ω → TreeOutput)
@@ -302,3 +318,7 @@ end Recursion
 /-- info: 'Recursion.expectedAttempts_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Recursion.expectedAttempts_le
+
+/-- info: 'Recursion.escapeInBadChallenges' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.escapeInBadChallenges

@@ -42,11 +42,11 @@ program `D` and a depth `d`:
 * **Witness correlation intractability** (`BreaksWitnessCI`): Keccak's outputs are not correlated
   with the bad challenges of a fixed relation. It is broken by every other escape (`WitnessEscape`):
   a group without column openings, over any listing, or a column query over complete words. Doom
-  reads the words on their listed columns, and a smaller listing has fewer candidates. Without a
-  collision a listed column's leaf is the one the root fixes, so the candidates of any listing are
-  among those of the fullest listing the root allows; a challenge without openings leaves doom only
-  if it is bad for one of these, a set the root fixes before the challenge is computed. So this is a
-  break of correlation intractability for leanVM's round-by-round relation.
+  reads the words on their listed columns. For a list `L'` without collisions that contains the
+  list, a group without openings that leaves doom has challenges that are bad on the boundary read
+  on `L'` (`BadChallenges`): a history that reads fewer columns is doomed there and not after them,
+  a set that the history read on `L'` fixes before the challenges are computed. So this is a break
+  of correlation intractability for leanVM's round-by-round relation.
 * **Batching correlation intractability** (`BreaksBatchCI`): the same assumption for the relation
   of the batching inside the guest program, which folds a node's children's claims into one with
   challenges computed by Keccak-f[1600]. It is broken when, at some node, a batching challenge is
