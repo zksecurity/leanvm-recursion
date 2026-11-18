@@ -50,6 +50,8 @@ The adversary wins if, at some node, one of these challenges is *bad*:
 
 Asking that a hash function's output does not land in such a set is *correlation intractability* [CGH98], here for a sparse relation whose few bad challenges can be computed efficiently from the transcript. The assumption has to be about particular relations: the paper that introduced the notion also shows that no hash function family avoids every sparse relation. Relations of the kind in this game are the best understood. A random function avoids them trivially. For relations whose bad challenge can be computed efficiently there are specially built hash functions with a proof of correlation intractability from lattice assumptions [CCH+19, PS19], and the Fiat–Shamir transform of the sumcheck protocol has been proved sound with such a hash from sub-exponential LWE [JKKZ21]. For Keccak it is a conjecture, as it is wherever Fiat–Shamir is used with a concrete hash.
 
+**Zero-testing.** In the terms of [LS24, Def. 10] and [FS26, Def. 11], this game is zero-testing for data hashed in the clear: the gaps of the children's claims, or the difference between the prover's round polynomial and the true one, define a polynomial that is not zero, and the challenge computed from that data is one of its roots. For a node that passes a claim on a fresh random message to a child, the child's statement digest enters the batching before its challenge, and the hypothesis `ZeroTestingIdeal` bounds this game by the attempts times $17 \cdot 2^{-191}$; the README's bound for fresh messages uses it.
+
 **In the random-permutation model.** With $Q_B$ the number of queries of one batching check and $Q = Q_A + N\,Q_B$, the probability of a bad batching challenge at any of $N$ nodes is at most
 
 ```math
@@ -81,6 +83,8 @@ This assumption is stronger than the one for batching in one respect, and we wan
 Step 2 does not apply to column queries, which is why they are treated separately below.
 
 **Where it could fail.** Assumptions of this kind are about the program being proved and cannot hold for all programs: there are published attacks in which a statement computes its own challenge. The section [Attacks that make a statement compute its own challenge](#attacks-that-make-a-statement-compute-its-own-challenge) says why their preconditions fail here.
+
+**Zero-testing at the opening.** This game is zero-testing in the sense of [LS24, Def. 10] and [FS26, Def. 11], where a commitment and a hash have the property if it is hard to find committed data whose test polynomial is not zero and vanishes at the hash of the commitment. Here the commitment is a Merkle root, and the test reads the committed words through list decoding: a challenge is bad when some candidate fails the claims before it and satisfies them after it. Those papers state the property for polynomial commitments and asymptotically. The hypothesis `ZeroTestingIdeal` is a quantitative form for leanVM's test on statements that list a fresh random message: the probability of an escape is at most a constant times the attempts times leanVM's density of bad challenges, $2^{-128}$. The README's bound for fresh messages uses it.
 
 **In the random-permutation model.** The witness game and the awareness game are bounded together. With $Q = Q_A + 12674\,N$ and $Q' = Q_A + 12674 \cdot 2^{30} \cdot N$, the probability that either is won at any of $N$ proofs is at most
 
@@ -148,8 +152,10 @@ No statement about the whole tree is proved in the random-permutation model. The
 - [DDS13] Itai Dinur, Orr Dunkelman and Adi Shamir. *Collision attacks on up to 5 rounds of SHA-3 using generalized internal differentials.* FSE 2013. [ePrint 2012/672](https://eprint.iacr.org/2012/672)
 - [DRS09] Yevgeniy Dodis, Thomas Ristenpart and Thomas Shrimpton. *Salvaging Merkle–Damgård for practical applications.* EUROCRYPT 2009. [ePrint 2009/177](https://eprint.iacr.org/2009/177)
 - [Fen26] Giacomo Fenzi. *How to prove more false statements: Fiat–Shamir limitations on (generated) R1CS.* [ePrint 2026/1838](https://eprint.iacr.org/2026/1838)
+- [FS26] Georg Fuchsbauer and Marek Sefranek. *Plonk without random oracles.* [ePrint 2026/200](https://eprint.iacr.org/2026/200)
 - [JKKZ21] Ruta Jawale, Yael Tauman Kalai, Dakshita Khurana and Rachel Zhang. *SNARGs for bounded depth computations and PPAD hardness from sub-exponential LWE.* STOC 2021. [ePrint 2020/980](https://eprint.iacr.org/2020/980)
 - [KRS25] Dmitry Khovratovich, Ron D. Rothblum and Lev Soukhanov. *How to prove false statements: practical attacks on Fiat–Shamir.* CRYPTO 2025. [ePrint 2025/118](https://eprint.iacr.org/2025/118)
+- [LS24] Hyeonbum Lee and Jae Hong Seo. *On the security of Nova recursive proof system: limitations of and alternatives to bounded-depth analysis.* [ePrint 2024/232](https://eprint.iacr.org/2024/232)
 - [PS19] Chris Peikert and Sina Shiehian. *Noninteractive zero knowledge for NP from (plain) learning with errors.* CRYPTO 2019. [ePrint 2019/158](https://eprint.iacr.org/2019/158)
 - [Rog06] Phillip Rogaway. *Formalizing human ignorance: collision-resistant hashing without the keys.* VIETCRYPT 2006. [ePrint 2006/281](https://eprint.iacr.org/2006/281)
 - [ZHL24] Zhongyi Zhang, Chengan Hou and Meicheng Liu. *Probabilistic linearization: internal differential collisions in up to 6 rounds of SHA-3.* CRYPTO 2024. [ePrint 2024/1136](https://eprint.iacr.org/2024/1136)

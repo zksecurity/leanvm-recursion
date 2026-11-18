@@ -143,6 +143,31 @@ The first theorem says that the extractor program computes exactly the execution
 
 For a list of $2^{20}$ inputs, a node's extractor budget is $2^{82} + 2^{54.1}$ word operations, the first term being leanVM's worst-case price for list decoding at the largest stack, and its decoder budget is about $2^{56.3}$. A tree of depth 2 has at most 273 nodes, about $2^{90.1}$ word operations in all.
 
+## A bound with a number for fresh messages
+
+The theorem bounds the failure probability by four advantages, and that they are small for Keccak is an assumption stated in words. A bound with a number needs a hypothesis on Keccak, and for a fixed hash without a salt no such bound holds for every program: a program can have an accepted proof of a false statement written into it. A statement's digest is the public input of its proof, so a statement that lists a claim on a message chosen at random after the program is fixed has a salted transcript. For such claims there is a bound with a number.
+
+Take a program $\mathcal{A}$ of leanVM's cost machine, of size at most $s$, run within budget $t$ on a uniformly random leanXMSS message $\rho$. Count the outputs whose extracted tree has at most $N$ nodes (distinct as statement and proof) that list a claim on $\rho$. Under the hypothesis below, the probability that the root is accepted while one of its leanXMSS or leanSPHINCS claims on $\rho$ has no signature in the tree and does not sit at the frontier is at most
+
+```math
+\mathsf{Adv}^{\text{aware}}_{\mathcal{A}} + \mathsf{Adv}^{\text{collision}}_{\mathcal{A}} + \kappa \cdot \Big(\frac{t}{t_K} + 12674\,N\Big) \cdot \big(2^{-128} + 17 \cdot 2^{-191}\big) + 2\,s\,t \cdot 2^{-256},
+```
+
+where $t_K = 335259$ is the cost of leanVM's compiled Keccak-f in the machine's prices. In Lean:
+
+```lean
+theorem freshMessageSoundness (d N s t : ℕ) (κ : ℝ≥0∞)
+    (hZT : ZeroTestingIdeal compiledGuestWitnessDecoder d N κ s t) (A : Cost.MachineProgram) :
+    saltProb A s t (FreshClaimBroken compiledGuestWitnessDecoder d N) ≤
+      Adv.aware uniformMessage (outputOn A s t) compiledGuestWitnessDecoder d +
+        Adv.collision uniformMessage (outputOn A s t) compiledGuestWitnessDecoder d +
+        κ * attempts N t * (2⁻¹ ^ 128 + 17 * 2⁻¹ ^ 191) + 2 * (s : ℝ≥0∞) * t * 2⁻¹ ^ 256
+```
+
+The hypothesis, `ZeroTestingIdeal`, says that for every such program two events have small probability over $\rho$, with no collision among the listed inputs: a challenge of a proof whose statement lists a claim on $\rho$ leaves doom, and a node that passes such a claim to a child has a bad batching challenge. Each is bounded by $\kappa$ times the attempts, $t/t_K + 12674\,N$, times the density of bad challenges, plus $s\,t \cdot 2^{-256}$. The attempts count the program's budget in Keccak-f evaluations and the verifier's own permutation calls on the $N$ proofs; $\kappa$ absorbs programs that compute Keccak-f faster than leanVM's. The densities are leanVM's: its certificate's escape bound per group of challenges, which leanVM proves to be at most $2^{-128}$, and $17 \cdot 2^{-191}$ for the batching. These are the witness and batching games restricted to salted transcripts, and the hypothesis is their quantitative form; `docs/games.md` relates it to zero-testing, and the module docstring of `RecursionStatement/Fresh.lean` describes the three scenarios it is shaped against.
+
+Awareness and collisions stay advantages. Awareness is a knowledge assumption on provers, which no experiment can refute. The collisions are among Merkle nodes and listed inputs, which do not absorb the statement, so the salt does not reach them, and a fixed hash admits no bound for every program without one. The proof follows a broken claim down the tree: at each node that lists it, the node's proof has an event, or the claim is held by a signature, or it is passed to a child that lists it and whose proof is accepted unless the node's batching challenge is bad.
+
 ## How rare the events are for an ideal hash
 
 The four advantages are assumptions about Keccak. As evidence that they are reasonable, each game is bounded in leanVM's random-permutation model, where Keccak-f[1600] is a uniformly random permutation that the adversary queries in both directions. The adversary makes $Q_A$ permutation queries and outputs $N$ records of the event's kind, for example $N$ proofs, and the bound is on the probability that the event holds at any of them.
@@ -199,9 +224,11 @@ Statements and proofs are kept apart, as in leanVM's formalization. `RecursionSt
 | `RecursionStatement/Games.lean` | The four games, their advantages and the witness game's referee, with its running time argued. |
 | `RecursionStatement/Aggregation.lean` | The statement of the theorem, with the decoder as a parameter. |
 | `RecursionStatement/Cost.lean` | The statement on the extractor's running time, with the two programs as parameters, and what it does not count. |
+| `RecursionStatement/Fresh.lean` | The bound with a number for claims on a fresh message, and its hypothesis on Keccak. |
 | `RecursionStatement/Generic.lean`, `Ideal.lean` | The games against an ideal permutation, one bound per game. |
 | `RecursionStatement/Check.lean`, `Doom.lean`, `Doom/` | leanVM's doom as a program, the parts of the referee. |
 | `Recursion/Tree.lean`, `Recursion/Aggregation.lean` | The main lemma and the step to the root's claims. |
+| `Recursion/Fresh.lean` | The bound for fresh messages: a broken claim gives an event at a node that lists it. |
 | `Recursion/Cost.lean` | The running time: each node's extraction as a run, the decoder's budget, and the node count. |
 | `Recursion/RootGuard.lean`, `Recursion/HashReads.lean` | Every commitment's root is absorbed before the challenges that follow it, and the games read Keccak only where the verifier's runs do. |
 | `docs/games.md` | The four games in detail, with the argument for each assumption. |
