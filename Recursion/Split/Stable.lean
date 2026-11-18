@@ -269,4 +269,141 @@ theorem roots_of_pending {t : KeccakState} {pos : Pos} {r : Digest}
       simp only [List.getElem_cons_succ] at h1 h2 h3
       exact hpair j (by simp at hj; omega) h1 h2 h3
 
+/-! ## One step of the derived log -/
+
+/-- **The entries one query adds to the derived log**: none, or the forward edge it completes,
+followed by the hash entry of the path it adds. -/
+theorem derivedLog_step {T : Tables} {L : SplitLog} (hc : Consistent T L) (cut : ℕ) (iv : Bytes)
+    {n : ℕ} (hn : n < L.length) :
+    derivedLog cut iv (L.take (n + 1)) = derivedLog cut iv (L.take n) ∨
+      ∃ x, edgeSem T (L.take n) L[n] = some (.forward x, T.perm x) ∧
+        (derivedLog cut iv (L.take (n + 1)) =
+            derivedLog cut iv (L.take n) ++ [.inr (x, T.perm x)] ∨
+          ∃ s' bs' m', newPath (replayAt L n) (replayAt L (n + 1)) = some (s', bs') ∧
+            keccakUnpadded bs' = some m' ∧
+            derivedLog cut iv (L.take (n + 1)) =
+              derivedLog cut iv (L.take n) ++ [.inr (x, T.perm x), .inl (m', laneDigest s')]) := by
+  have hc' : Consistent T (L.take n ++ [L[n]]) := by
+    rw [← List.take_succ_eq_append_getElem hn]; exact hc.take _
+  have hlen : (L.take n).length = n := by simp; omega
+  rw [List.take_succ_eq_append_getElem hn, derivedLog_append, edge_dstates hc',
+    replayAt_eq cut iv L n, hlen]
+  rcases hed : edgeSem T (L.take n) L[n] with _ | ⟨q, y⟩
+  · left; simp
+  · rcases q with x | y'
+    · have hy : y = T.perm x := by
+        have := (edgeSem_pair hc' hed).1
+        simpa [edgePair] using this
+      subst hy
+      right
+      refine ⟨x, rfl, ?_⟩
+      have hR' : (replayAt L n).step (.forward x, T.perm x) = replayAt L (n + 1) := by
+        rw [replayAt_succ hc hn, hed]
+      simp only [hR', edgeEntries]
+      rcases hnp : newPath (replayAt L n) (replayAt L (n + 1)) with _ | ⟨s', bs'⟩
+      · left; simp
+      · rcases hun : keccakUnpadded bs' with _ | m'
+        · left; simp [hun]
+        · by_cases hcut : n < cut ∨ m' = iv
+          · right; exact ⟨s', bs', m', rfl, hun, by simp [hun, hcut]⟩
+          · left; simp [hun, hcut]
+    · left; simp [edgeEntries]
+
+/-- A forward `U` query completes no forward edge. -/
+theorem edgeSem_fwdU_not_forward {T : Tables} {ℓ : SplitLog} {x a y z : KeccakState} :
+    edgeSem T ℓ (.fwd .u x, a) ≠ some (.forward y, z) := by
+  simp only [edgeSem]
+  split <;> simp
+
+/-- **No hash entry after the issue answers a pointer of the issue.** -/
+theorem hEntriesBefore_issue {T : Tables} {L : SplitLog} (hc : Consistent T L) (hf : ¬ Flags L)
+    {i : ℕ} (hi : i < L.length) {x a : KeccakState} (hei : L[i] = (.fwd .u x, a)) (cut : ℕ)
+    (iv : Bytes) {r : Digest} (hr : r ∈ ptrs (L.take i) x) :
+    ∀ n, i ≤ n → n ≤ L.length →
+      HEntriesBefore (derivedLog cut iv (L.take n)) r (derivedLog cut iv (L.take i)).length := by
+  intro n hin
+  induction n, hin using Nat.le_induction with
+  | base => intro _ p hp _ _; exact hp
+  | succ n hin ih =>
+    intro hn
+    have hnl : n < L.length := by omega
+    have ih' := ih (by omega)
+    rcases derivedLog_step hc cut iv hnl with h | ⟨x', hed, h | ⟨s', bs', m', hnp, hun, h⟩⟩
+    · rw [h]; exact ih'
+    · rw [h]
+      intro p hp m hpe
+      rcases Nat.lt_or_ge p (derivedLog cut iv (L.take n)).length with hpl | hpl
+      · rw [List.getElem_append_left hpl] at hpe; exact ih' p hpl m hpe
+      · simp at hp
+        have : p = (derivedLog cut iv (L.take n)).length := by omega
+        subst this
+        simp at hpe
+    · rw [h]
+      intro p hp m hpe
+      rcases Nat.lt_or_ge p (derivedLog cut iv (L.take n)).length with hpl | hpl
+      · rw [List.getElem_append_left hpl] at hpe; exact ih' p hpl m hpe
+      · exfalso
+        simp at hp
+        rcases (show p = (derivedLog cut iv (L.take n)).length ∨
+            p = (derivedLog cut iv (L.take n)).length + 1 by omega) with rfl | rfl
+        · simp at hpe
+        · have hpe' : (Sum.inl (m', laneDigest s') : Entry) = Sum.inl (m, r) := by
+            rw [← hpe, List.getElem_append_right (by omega)]; simp
+          simp only [Sum.inl.injEq, Prod.mk.injEq] at hpe'
+          obtain ⟨-, hrd⟩ := hpe'
+          have hni : n ≠ i := by
+            rintro rfl
+            rw [hei] at hed
+            exact edgeSem_fwdU_not_forward hed
+          have hA := atCompletion hc hf hnl hed
+          obtain ⟨x₁, hed₁, s₁, bs₁, _, hp₁⟩ := newPath_fwd hc hnl hnp
+          rw [hed] at hed₁
+          have hx₁ := Option.some.inj hed₁
+          simp only [Prod.mk.injEq, Common.PermutationQuery.forward.injEq] at hx₁
+          obtain ⟨rfl, -⟩ := hx₁
+          simp only [Prod.mk.injEq] at hp₁
+          obtain ⟨rfl, -⟩ := hp₁
+          apply hA.noflag
+          right
+          simp only [digSet, List.mem_cons, List.mem_append]
+          right; left
+          rw [hrd]
+          exact ptrs_sub_allPtrs (by omega) hnl.le hei r hr
+
+/-- **The decoding at the capacity of the issued input is the one at its issue.** -/
+theorem info_issue {T : Tables} {L : SplitLog} (hc : Consistent T L) (hf : ¬ Flags L)
+    {i : ℕ} (hi : i < L.length) {x a : KeccakState} (hei : L[i] = (.fwd .u x, a)) (cut : ℕ)
+    (iv : Bytes) :
+    ∀ n, i ≤ n → n ≤ L.length →
+      (decode leanVmSeeds anyProgram (derivedLog cut iv (L.take n))).info (capOf x) =
+        (decode leanVmSeeds anyProgram (derivedLog cut iv (L.take i))).info (capOf x) := by
+  have hxu : ∀ n, i < n → n ≤ L.length → x ∈ uDom (L.take n) := fun n hn hnl ↦
+    mem_uDom_take_of_lt hn (by omega) (by rw [hei]; rfl)
+  intro n hin
+  induction n, hin using Nat.le_induction with
+  | base => intro _; rfl
+  | succ n hin ih =>
+    intro hn
+    have hnl : n < L.length := by omega
+    have ih' := ih (by omega)
+    have hne : ∀ {x'}, edgeSem T (L.take n) L[n] = some (.forward x', T.perm x') →
+        capOf (T.perm x') ≠ capOf x := by
+      intro x' hed hcap
+      have hni : n ≠ i := by
+        rintro rfl
+        rw [hei] at hed
+        exact edgeSem_fwdU_not_forward hed
+      have hA := atCompletion hc hf hnl hed
+      apply hA.noflag
+      left
+      simp only [capSet, List.mem_cons, List.mem_append, List.mem_map]
+      exact Or.inr (Or.inl ⟨x, hxu n (by omega) hnl.le, (cap8_of_capOf hcap).symm⟩)
+    rcases derivedLog_step hc cut iv hnl with h | ⟨x', hed, h | ⟨s', bs', m', hnp, hun, h⟩⟩
+    · rw [h]; exact ih'
+    · rw [h, info_decode_append_inr, setInfo_of_ne _ (Ne.symm (hne hed))]; exact ih'
+    · rw [h, show ∀ (A : Log) (b c : Entry), A ++ [b, c] = (A ++ [b]) ++ [c] from
+        fun _ _ _ ↦ by simp, decode_append_inl, info_decode_append_inr,
+        setInfo_of_ne _ (Ne.symm (hne hed))]
+      exact ih'
+
 end Recursion.Split
