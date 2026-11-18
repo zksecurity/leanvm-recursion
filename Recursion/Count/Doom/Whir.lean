@@ -13,7 +13,7 @@ public import Recursion.Count.Doom.Keccak
 # The counted WHIR opening's values
 
 Each counted definition of `RecursionStatement/Count/Doom/Whir.lean` computes the function of the
-same name at its parts' values (`violB_val`, …, `stackedWithB_val₂`).
+same name at its parts' values (`violC_val`, …, `stackedWithB_val₂`).
 -/
 
 namespace Recursion.Steps
@@ -26,28 +26,13 @@ open Recursion.Counted
 
 @[expose] public section
 
-theorem decodeMsgs_val (κ R A m : ℕ) (O : (Fin m → Bool) → ℕ → E) :
-    (Steps.decodeMsgs κ R A m O).val = Doom.decodeMsgs κ R A m O := rfl
-
-theorem closeB_val {n m : ℕ} (thr : ℕ) (Λ : Finset (Fin n)) (O U : (Fin m → Bool) → Fin n → E) :
-    (Steps.closeB thr Λ O U).val = Doom.closeB thr Λ O U := rfl
-
-theorem violB_val (κ R thr : ℕ) {m : ℕ} (Λ : Finset (Fin (2 ^ (κ + R))))
-    (O : (Fin m → Bool) → Fin (2 ^ (κ + R)) → E) (Φ : List E → E) (σ : E) :
-    (Steps.violB κ R thr Λ O Φ σ).val = Doom.violB κ R thr Λ O Φ σ := by
-  simp only [Steps.violB, Doom.violB, bind_val, decodeMsgs_val, all_val, orC_val, notC_val,
-    closeB_val, step_val]
-
 theorem violC_val (c : Params.Cert) (Λ : Finset (Fin (2 ^ (c.κ + c.R)))) {m : ℕ}
     (O : (Fin m → Bool) → ℕ → E) (Φ : List E → E) (σ : E) :
-    (Steps.violC c Λ O Φ σ).val = Doom.violC c Λ O Φ σ := by
-  simp only [Steps.violC, Doom.violC, bind_val, violB_val]
+    (Steps.violC c Λ O Φ σ).val = Doom.violC c Λ O Φ σ := rfl
 
 theorem oodSepC_val (c : Params.Cert) (Λ : Finset (Fin (2 ^ (c.κ + c.R)))) {m : ℕ}
     (Q : (Fin m → Bool) → ℕ → E) (z : List E) :
-    (Steps.oodSepC c Λ Q z).val = Doom.oodSepC c Λ Q z := by
-  simp only [Steps.oodSepC, Doom.oodSepC, bind_val, decodeMsgs_val, all_val, orC_val, notC_val,
-    closeB_val, step_val]
+    (Steps.oodSepC c Λ Q z).val = Doom.oodSepC c Λ Q z := rfl
 
 theorem quadOKB_val (quad : List E) (σ : E) : (Steps.quadOKB quad σ).val = Doom.quadOKB quad σ :=
   rfl
@@ -91,7 +76,8 @@ theorem glueCB_val (r : WhirStateT × List E) (z : List E) (y : E) (hy : List E)
 
 theorem glueFinCB_val (r : WhirStateT × List E) (res : List E) (g : List ℕ × E × List (List K))
     (cs : List (ℕ × ℕ × Word)) :
-    (Steps.glueFinCB μ ℓ₀ w i c ℓ pre r res g cs).val = Doom.glueFinCB μ ℓ₀ w i c ℓ pre r res g cs := by
+    (Steps.glueFinCB μ ℓ₀ w i c ℓ pre r res g cs).val = Doom.glueFinCB μ ℓ₀ w i c ℓ pre r res g
+        cs := by
   simp only [Steps.glueFinCB, Doom.glueFinCB, andC_val, andThen_val, afterFoldB_val, step_val]
 
 theorem tailMidB_val (s : WhirStateT) (res : List E) (τ : List E) (n : ℕ) (ch : E)
@@ -166,7 +152,8 @@ theorem midB_val₂ (K : WhirStateT → List Ev → List Ev → Counted Bool) (s
   simp only [Steps.midB, Doom.midB, bindB_val₂, foldRoundsB_val₂, shapeOKB_val, midTailB_val₂]
 
 theorem finQueryB_val₂ (r : WhirStateT × List E) (res : List E) :
-    val₂ (Steps.finQueryB μ ℓ₀ w i c level pre r res) = Doom.finQueryB μ ℓ₀ w i c level pre r res := by
+    val₂ (Steps.finQueryB μ ℓ₀ w i c level pre r res) = Doom.finQueryB μ ℓ₀ w i c level pre r
+        res := by
   simp only [Steps.finQueryB, Doom.finQueryB, bindB_val₂, noMoveB_val₂, bind_val, priced_val,
     glueFinCB_val, roundPolyInvB_val₂, tailB_val₂, noneB_val₂]
 

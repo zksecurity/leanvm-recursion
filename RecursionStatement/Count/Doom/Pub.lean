@@ -44,6 +44,11 @@ decoder's worst case, the word read at `64` steps. -/
 def decodePrice (μ Lw : ℕ) : ℕ :=
   (64 + 12 * Lw) * 2 ^ 28 + LeanVM.Cost.Bounds.PMLane.pmDecoderBudget μ
 
+/-- **The stack's candidates' price** for rows of at most `Lw` words: the decoder at `2^30`
+cells, and the listed agreement of each of at most `2^12` decoded stacks on at most `2^28`
+columns. -/
+def stackCandPrice (Lw : ℕ) : ℕ := decodePrice 30 Lw + 2 ^ 12 * (2 * 2 ^ 28 + 5) + 2 ^ 12 + 3
+
 /-- **The longest of the first `n` rows of a word.** -/
 def rowMax (W : Word) (n : ℕ) : ℕ := ((List.range n).map fun v ↦ (W v).length).foldl max 0
 

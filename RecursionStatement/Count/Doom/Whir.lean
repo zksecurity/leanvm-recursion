@@ -14,14 +14,11 @@ public import RecursionStatement.Doom.Whir
 
 Each definition counts the function of `RecursionStatement/Doom/WhirList.lean`,
 `RecursionStatement/Doom/WhirInv.lean` and `RecursionStatement/Doom/Whir.lean` of the same name.
-The interleaved decoding at a level (`Extraction.pruneUpTo` on the oracle's lanes) is an oracle;
-its survivors are read back a step each. The closeness test (`closeB`) intersects two list-backed
-finite sets, a step per pair of their elements, and counts the intersection. The level's
-specification (the agreement set of two oracles, the claim sums `claimSum`, the encodings `enc`,
-the running weights `runW`, the listed columns `listedO`, the out-of-domain values `oodVal`, the
-equality of two decoded messages, the sums of `GlueFinC` and the stack claims `StackClaim.Holds`)
-is asked as oracles, one step each. A commitment invariant reads the history's commitments, a
-step per event.
+The lists of a WHIR level (`Viol`, `OodSep`: the interleaved list decoding on the oracle's lanes,
+and the claims and out-of-domain values of the decoded messages close to the oracle) are oracle
+calls, as are the level's specification (the running weights `runW`, the listed columns
+`listedO`, the sums of `GlueFinC` and `TailMid`, the stack claims `StackClaim.Holds`), one step
+each. A commitment invariant reads the history's commitments, a step per event.
 -/
 
 namespace Recursion.Steps
@@ -36,42 +33,17 @@ open Recursion.Counted (step priced tick)
 
 /-! ## The lists -/
 
-/-- **`decodeMsgs`, counted**: the pruning an oracle, the survivors read back. -/
-def decodeMsgs (κ R A m : ℕ) (O : (Fin m → Bool) → ℕ → E) :
-    Counted (List ((Fin m → Bool) → (Fin κ → Bool) → E)) := do
-  let ss ← step (Extraction.pruneUpTo κ R A (limbWord m O) (3 * 2 ^ m))
-  priced (ss.length + 1) (ss.map fun s ↦ msgOfLanes m κ s.1)
-
-/-- **`closeB`, counted**: the agreement set an oracle, its intersection with `Λ`, and its card. -/
-def closeB {n m : ℕ} (thr : ℕ) (Λ : Finset (Fin n)) (O U : (Fin m → Bool) → Fin n → E) :
-    Counted Bool := do
-  let A ← step (agreeSet O U)
-  priced (Λ.card * A.card + Λ.card + 2) (decide (thr ≤ (Λ ∩ A).card))
-
-/-- **`violB`, counted.** -/
-def violB (κ R thr : ℕ) {m : ℕ} (Λ : Finset (Fin (2 ^ (κ + R))))
-    (O : (Fin m → Bool) → Fin (2 ^ (κ + R)) → E) (Φ : List E → E) (σ : E) : Counted Bool := do
-  let gs ← Steps.decodeMsgs κ R thr m (natOracle O)
-  Counted.all gs fun g ↦ Steps.orC (Steps.notC (Steps.closeB thr Λ O (fun u ↦ enc κ R (g u))))
-    (step (decide (claimSum Φ g ≠ σ)))
-
-/-- **`violC`, counted.** -/
+/-- **`violC`, counted**: an oracle call, the interleaved list decoding at the level and the
+claims of the decoded messages close to the oracle. -/
 def violC (c : Params.Cert) (Λ : Finset (Fin (2 ^ (c.κ + c.R)))) {m : ℕ}
-    (O : (Fin m → Bool) → ℕ → E) (Φ : List E → E) (σ : E) : Counted Bool := do
-  tick 1
-  Steps.violB c.κ c.R (certThr c) Λ (fun u (x : Fin (2 ^ (c.κ + c.R))) ↦ O u x) Φ σ
+    (O : (Fin m → Bool) → ℕ → E) (Φ : List E → E) (σ : E) : Counted Bool :=
+  step (Doom.violC c Λ O Φ σ)
 
-/-- **`oodSepC`, counted**: per pair of decoded messages, both closeness tests and the values. -/
+/-- **`oodSepC`, counted**: an oracle call, the interleaved list decoding at the level and the
+out-of-domain values of the decoded messages close to the oracle. -/
 def oodSepC (c : Params.Cert) (Λ : Finset (Fin (2 ^ (c.κ + c.R)))) {m : ℕ}
-    (Q : (Fin m → Bool) → ℕ → E) (z : List E) : Counted Bool := do
-  tick 1
-  let Q' := fun u (x : Fin (2 ^ (c.κ + c.R))) ↦ Q u x
-  let L ← Steps.decodeMsgs c.κ c.R (certThr c) m (natOracle Q')
-  Counted.all L fun g ↦ Counted.all L fun g' ↦
-    Steps.orC (Steps.orC (Steps.orC
-        (Steps.notC (Steps.closeB (certThr c) Λ Q' (fun u ↦ enc c.κ c.R (g u))))
-        (Steps.notC (Steps.closeB (certThr c) Λ Q' (fun u ↦ enc c.κ c.R (g' u)))))
-      (step (decide (g = g')))) (step (decide (oodVal z g ≠ oodVal z g')))
+    (Q : (Fin m → Bool) → ℕ → E) (z : List E) : Counted Bool :=
+  step (Doom.oodSepC c Λ Q z)
 
 /-! ## The invariants -/
 

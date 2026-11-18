@@ -126,6 +126,11 @@ def noMoveB (p : VerifierProgram α) (post : α → List Ev → Counted Bool) (h
     post a h
   | _ => step true
 
+/-- **The steps per event** of a counted doom on histories of at most `N` events: `64·(3N + 4)`,
+the overhead of the sequences between two events, a walk and an extension of at most `3N + 4`
+steps each. -/
+def doomK (N : ℕ) : ℕ := 64 * (3 * N + 4)
+
 /-- **A test before a doom**: `n` steps, then `X` where `c` holds, `false` elsewhere. -/
 def iteD (n : ℕ) (c : Prop) [Decidable c] (X : List Ev → List Ev → Counted Bool) :
     List Ev → List Ev → Counted Bool := fun h₀ l ↦ do

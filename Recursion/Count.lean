@@ -129,6 +129,15 @@ theorem find?_steps_le (p : α → Counted Bool) (B : ℕ) :
     cases (p a).val <;> simp only [Bool.false_eq_true, ↓reduceIte, step_steps, bind_steps,
       tick_steps] <;> omega
 
+theorem any_steps_le_sum (p : α → Counted Bool) :
+    ∀ l : List α, (any l p).steps ≤ (l.map fun a ↦ (p a).steps + 1).sum + 1
+  | [] => by simp [any]
+  | a :: l => by
+    have ih := any_steps_le_sum p l
+    simp only [any, bind_steps, List.map_cons, List.sum_cons]
+    cases (p a).val <;> simp only [Bool.false_eq_true, ↓reduceIte, step_steps, bind_steps,
+      tick_steps] <;> omega
+
 theorem filter_steps_le (p : α → Counted Bool) (B : ℕ) :
     ∀ l : List α, (∀ a ∈ l, (p a).steps ≤ B) → (filter p l).steps ≤ l.length * (B + 1) + 1
   | [], _ => by simp [filter]

@@ -20,6 +20,8 @@ public import Recursion.BadChallenges
 public import Recursion.Density
 public import Recursion.Rom.Numbers
 public import LeanVM.Cost.Bounds.Guest.Budget
+public import Recursion.Count.Referee
+public import Recursion.Count.Decoder
 
 /-!
 # The end theorem
@@ -52,6 +54,14 @@ here too: every commitment's root is absorbed before the challenges that follow 
 (`verifier_root_absorbed_before_challenge`, `Recursion/RootGuard.lean`), and the events and the
 batching's bad challenge read the answers only where the runs evaluate them
 (`Recursion/HashReads.lean`).
+
+`witnessCIRefereeRunningTime` is the witness-CI referee's running time in a counting model: the
+statement `WitnessCIRefereeRunningTime` (`RecursionStatement/RefereeCost.lean`): the counted referee
+computes `witnessCIReferee compiledGuestWitnessDecoder d o` within `refereeBudget d o`. The tree is
+priced at the tree program's budget (`treeExtractorRunningTime`) and the stack's list decoder at
+the bound proved for leanVM's compiled decoder (`decodePrice_compiled`); leanVM's specification
+functions that doom evaluates, the WHIR levels' lists among them, are oracle calls of one step. Its
+axioms are Lean's three.
 
 `freshMessageSoundness` is the bound with a number for claims on a fresh message: the statement
 `FreshMessageSoundness` (`RecursionStatement/Fresh.lean`) at leanVM's compiled guest witness
@@ -133,6 +143,19 @@ theorem treeExtractorRunningTime (L : List Bytes) (d : ℕ) (s : NodeStatement) 
 
 /-- The tree extractor's statement, checked against the statement library. -/
 example : TreeExtractorRunningTime TreeProgram.treeExtractorProgram := treeExtractorRunningTime
+
+/-- **The witness-CI referee's running time**, in the counting model of
+`RecursionStatement/RefereeCost.lean`: the counted referee's value is
+`witnessCIReferee compiledGuestWitnessDecoder d o`, and it takes at most `refereeBudget d o`
+steps: the tree program's budget, the guest's seed, and at each node its statement's digest and
+the escape checker at leanVM's doom, within `doomBound` at every prefix of the listed history. -/
+theorem witnessCIRefereeRunningTime (d : ℕ) (o : TreeOutput) :
+    (witnessCIRefereeCounted d o).val = witnessCIReferee compiledGuestWitnessDecoder d o ∧
+      (witnessCIRefereeCounted d o).steps ≤ refereeBudget d o :=
+  witnessCIRefereeRunningTime_of d o
+
+/-- The referee's running-time statement, checked against the statement library. -/
+example : WitnessCIRefereeRunningTime := witnessCIRefereeRunningTime
 
 /-- **Soundness for fresh messages for the Lean model of leanVM**: under `ZeroTestingIdeal`, a
 leanXMSS, leanSPHINCS or DA claim on a uniformly random message is broken with probability at most
@@ -316,6 +339,14 @@ end Recursion
 /-- info: 'Recursion.batchBadWith_congr' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Recursion.batchBadWith_congr
+
+/-- info: 'Recursion.witnessCIRefereeRunningTime' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.witnessCIRefereeRunningTime
+
+/-- info: 'Recursion.decodePrice_compiled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.decodePrice_compiled
 
 /-- info: 'Recursion.freshMessageSoundness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
