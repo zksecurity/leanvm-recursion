@@ -48,7 +48,7 @@ def GoodHist (N Lw : ℕ) (h : List Ev) : Prop :=
 /-- **A program the doom walks**: paced from `gapMax`. -/
 def Walk (p : CProgram α) : Prop := Paced p gapMax fun _ _ ↦ True
 
-theorem Pays.walk {L D : ℕ} {p : CProgram α} {Q : α → Prop} (h : Pays L D p Q) (hL : L ≤ gapMax) :
+theorem _root_.Recursion.Pays.walk {L D : ℕ} {p : CProgram α} {Q : α → Prop} (h : Pays L D p Q) (hL : L ≤ gapMax) :
     Walk p :=
   (h.paced hL).mono le_rfl fun _ _ _ _ _ ↦ trivial
 
