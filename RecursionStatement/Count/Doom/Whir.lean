@@ -32,7 +32,7 @@ namespace Recursion.Steps
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.Whir.Sound LeanVM.Protocol.Whir LeanVM.Protocol.Verifier
 open LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.LeanIsa
-open Recursion.Doom VerifierProgram
+open Recursion.Doom
 open Recursion.Counted (step priced tick)
 
 @[expose] public section
@@ -172,13 +172,13 @@ def readInvB (I : CInvB) : List Ev → List Ev → Counted Bool :=
 /-- **`readNInvB`, counted.** -/
 def readNInvB (I : CInvB) : ℕ → List Ev → List Ev → Counted Bool
   | 0 => Steps.noneB
-  | n + 1 => Steps.bindB VerifierProgram.readScalar (Steps.readInvB I) fun _ ↦
-      Steps.bindB (VerifierProgram.readScalars n) (readNInvB I n) fun _ ↦ Steps.noneB
+  | n + 1 => Steps.bindB CProgram.readScalar (Steps.readInvB I) fun _ ↦
+      Steps.bindB (CProgram.readScalars n) (readNInvB I n) fun _ ↦ Steps.noneB
 
 /-- **`roundPolyInvB`, counted.** -/
 def roundPolyInvB (I : CInvB) : List Ev → List Ev → Counted Bool :=
-  Steps.bindB VerifierProgram.readScalar (Steps.readInvB I) fun _ ↦
-    Steps.bindB (VerifierProgram.readScalars 1) (Steps.readNInvB I 1) fun _ ↦ Steps.noneB
+  Steps.bindB CProgram.readScalar (Steps.readInvB I) fun _ ↦
+    Steps.bindB (CProgram.readScalars 1) (Steps.readNInvB I 1) fun _ ↦ Steps.noneB
 
 /-- **`oneInvB`, counted.** -/
 def oneInvB (I : CInvB) : List Ev → List Ev → Counted Bool :=
@@ -193,12 +193,12 @@ def foldRoundsB (i : ℕ) (c : Params.Cert) (ℓ pre : ℕ) (X : CInvB) (ds : Li
     ℕ → WhirStateT → List E → List Ev → List Ev → Counted Bool
   | 0, _, _ => Steps.noneB
   | n + 1, s, lf =>
-    Steps.bindB VerifierProgram.sampleChallenge
+    Steps.bindB CProgram.sampleChallenge
       (Steps.sampleB fun ch h ↦ do
         let cs ← priced (h.length + 1) (commits h)
         Steps.andC (Steps.andC (Steps.foldMidB μ ℓ₀ bc bρ i c ℓ pre s ds lf ch cs) (X cs))
           (priced (lenTest lf ℓ + 2) (decide (lf.length + (n + 1) = ℓ)))) fun ch ↦
-    Steps.bindB (sumcheckRoundPoly 3 (polyEval s.quad ch) none)
+    Steps.bindB (CV.sumcheckRoundPolyC 3 (polyEval s.quad ch) none)
       (Steps.roundPolyInvB fun cs ↦
         Steps.andC (Steps.andC (Steps.foldMidB μ ℓ₀ bc bρ i c ℓ pre s ds lf ch cs) (X cs))
           (priced (lenTest lf ℓ + 2) (decide (lf.length + (n + 1) = ℓ)))) fun quad ↦
@@ -210,12 +210,12 @@ def tailB (s : WhirStateT) (ds : List WDesc) (res : List E) :
     ℕ → List E → E → List E → List Ev → List Ev → Counted Bool
   | 0, _, _, _ => Steps.noneB
   | n + 1, τ, _, quad =>
-    Steps.bindB VerifierProgram.sampleChallenge
+    Steps.bindB CProgram.sampleChallenge
       (Steps.sampleB fun ch _ ↦ Steps.tailMidB ℓ₀ bc bρ s ds res τ n ch quad) fun ch ↦
     Steps.iteE 1 (n = 0) Steps.noneB
-      (Steps.bindB (sumcheckRoundPoly 3 (polyEval quad ch) none)
+      (Steps.bindB (CV.sumcheckRoundPolyC 3 (polyEval quad ch) none)
         (Steps.roundPolyInvB fun _ ↦ Steps.tailMidB ℓ₀ bc bρ s ds res τ n ch quad) fun quad' ↦
-      Steps.bindB (tailRoundsT n (polyEval quad ch) quad')
+      Steps.bindB (CV.tailRoundsTC n (polyEval quad ch) quad')
         (tailB s ds res n (τ ++ [ch]) (polyEval quad ch) quad') fun _ ↦ Steps.noneB)
 
 section Level
@@ -226,12 +226,12 @@ variable (i : ℕ) (c c' : Params.Cert) (level next : Whir.Level) (pre : ℕ)
 def midQueryB (K : WhirStateT → List WDesc → List Ev → List Ev → Counted Bool)
     (r : WhirStateT × List E) (ds : List WDesc) (z : List E) (y : E) (hy : List E) :
     List Ev → List Ev → Counted Bool :=
-  Steps.bindB (queryFrag (μ - r.1.folds.length + level.logInvRate) level.queries i)
-    (Steps.noMoveB (queryFrag (μ - r.1.folds.length + level.logInvRate) level.queries i) fun g h ↦
+  Steps.bindB (CV.queryFragC (μ - r.1.folds.length + level.logInvRate) level.queries i)
+    (Steps.noMoveB (CV.queryFragC (μ - r.1.folds.length + level.logInvRate) level.queries i) fun g h ↦
       do
       let cs ← priced (h.length + 1) (commits h)
       Steps.glueCB μ ℓ₀ bc bρ i c c' level.fold next.fold pre r ds z y hy g cs) fun g ↦
-  Steps.bindB (sumcheckRoundPoly 3 (enfOf i r.2 g.1 g.2.1 g.2.2) none)
+  Steps.bindB (CV.sumcheckRoundPolyC 3 (enfOf i r.2 g.1 g.2.1 g.2.2) none)
     (Steps.roundPolyInvB (Steps.glueCB μ ℓ₀ bc bρ i c c' level.fold next.fold pre r ds z y hy g))
     fun hq ↦
   K (glueMid μ i r z y hy g.1 g.2.1 g.2.2 hq) (Steps.midDescs μ r ds z g)
@@ -239,19 +239,19 @@ def midQueryB (K : WhirStateT → List WDesc → List Ev → List Ev → Counted
 /-- **`midTailB`, counted.** -/
 def midTailB (K : WhirStateT → List WDesc → List Ev → List Ev → Counted Bool)
     (r : WhirStateT × List E) (ds : List WDesc) : List Ev → List Ev → Counted Bool :=
-  Steps.bindB (readCommitment (μ - r.1.folds.length - next.fold + next.logInvRate)
+  Steps.bindB (CProgram.readCommitment (μ - r.1.folds.length - next.fold + next.logInvRate)
       (3 * 2 ^ next.fold))
     (Steps.oneInvB (Steps.midCB μ ℓ₀ bc bρ i c c' level.fold next.fold pre r ds)) fun _ ↦
-  Steps.bindB (sampleChallenges (μ - r.1.folds.length))
-    (Steps.noMoveB (sampleChallenges (μ - r.1.folds.length)) fun z h ↦ do
+  Steps.bindB (CProgram.sampleChallenges (μ - r.1.folds.length))
+    (Steps.noMoveB (CProgram.sampleChallenges (μ - r.1.folds.length)) fun z h ↦ do
       let cs ← priced (h.length + 1) (commits h)
       Steps.oodCB μ ℓ₀ bc bρ i c c' level.fold next.fold pre r ds z cs) fun z ↦
-  Steps.bindB readScalar
+  Steps.bindB CProgram.readScalar
     (Steps.readInvB (Steps.oodCB μ ℓ₀ bc bρ i c c' level.fold next.fold pre r ds z)) fun y ↦
-  Steps.bindB (sumcheckRoundPoly 3 y none)
+  Steps.bindB (CV.sumcheckRoundPolyC 3 y none)
     (Steps.roundPolyInvB (Steps.oodCB μ ℓ₀ bc bρ i c c' level.fold next.fold pre r ds z))
     fun hy ↦
-  Steps.bindB (grindProofOfWork Whir.queryGrindingBits)
+  Steps.bindB (CProgram.grindProofOfWork Whir.queryGrindingBits)
     (Steps.oneInvB fun cs ↦
       Steps.andC (Steps.quadOKB hy y) (Steps.oodCB μ ℓ₀ bc bρ i c c' level.fold next.fold pre r ds
         z cs))
@@ -261,7 +261,7 @@ def midTailB (K : WhirStateT → List WDesc → List Ev → List Ev → Counted 
 /-- **`midB`, counted.** -/
 def midB (K : WhirStateT → List WDesc → List Ev → List Ev → Counted Bool) (s : WhirStateT)
     (ds : List WDesc) : List Ev → List Ev → Counted Bool :=
-  Steps.bindB (foldRoundsT level.fold s [])
+  Steps.bindB (CV.foldRoundsTC level.fold s [])
     (Steps.foldRoundsB μ ℓ₀ bc bρ i c level.fold pre
       (Steps.shapeOKB i (c.κ + c.R) (wdOf i level.fold)) ds level.fold s []) fun r ↦
   Steps.midTailB μ ℓ₀ bc bρ i c c' level next pre K r ds
@@ -269,14 +269,14 @@ def midB (K : WhirStateT → List WDesc → List Ev → List Ev → Counted Bool
 /-- **`finQueryB`, counted.** -/
 def finQueryB (r : WhirStateT × List E) (ds : List WDesc) (res : List E) :
     List Ev → List Ev → Counted Bool :=
-  Steps.bindB (queryFrag (μ - r.1.folds.length + level.logInvRate) level.queries i)
-    (Steps.noMoveB (queryFrag (μ - r.1.folds.length + level.logInvRate) level.queries i) fun g h ↦
+  Steps.bindB (CV.queryFragC (μ - r.1.folds.length + level.logInvRate) level.queries i)
+    (Steps.noMoveB (CV.queryFragC (μ - r.1.folds.length + level.logInvRate) level.queries i) fun g h ↦
       do
       let cs ← priced (h.length + 1) (commits h)
       Steps.glueFinCB μ ℓ₀ bc bρ i c level.fold pre r ds res g cs) fun g ↦
-  Steps.bindB (sumcheckRoundPoly 3 (enfOf i r.2 g.1 g.2.1 g.2.2) none)
+  Steps.bindB (CV.sumcheckRoundPolyC 3 (enfOf i r.2 g.1 g.2.1 g.2.2) none)
     (Steps.roundPolyInvB (Steps.glueFinCB μ ℓ₀ bc bρ i c level.fold pre r ds res g)) fun hq ↦
-  Steps.bindB (tailRoundsT (μ - r.1.folds.length) (glueFin μ i r g.1 g.2.1 g.2.2 hq).target
+  Steps.bindB (CV.tailRoundsTC (μ - r.1.folds.length) (glueFin μ i r g.1 g.2.1 g.2.2 hq).target
       (glueFin μ i r g.1 g.2.1 g.2.2 hq).quad)
     (Steps.tailB ℓ₀ bc bρ (glueFin μ i r g.1 g.2.1 g.2.2 hq) (Steps.finDescs μ r ds g) res
       (μ - r.1.folds.length) [] (glueFin μ i r g.1 g.2.1 g.2.2 hq).target
@@ -285,11 +285,11 @@ def finQueryB (r : WhirStateT × List E) (ds : List WDesc) (res : List E) :
 
 /-- **`finTailB`, counted.** -/
 def finTailB (r : WhirStateT × List E) (ds : List WDesc) : List Ev → List Ev → Counted Bool :=
-  Steps.bindB (readScalars (2 ^ (μ - r.1.folds.length)))
+  Steps.bindB (CProgram.readScalars (2 ^ (μ - r.1.folds.length)))
     (Steps.readNInvB (Steps.afterFoldB μ ℓ₀ bc bρ i c level.fold pre r ds)
       (2 ^ (μ - r.1.folds.length)))
     fun res ↦
-  Steps.bindB (grindProofOfWork Whir.queryGrindingBits)
+  Steps.bindB (CProgram.grindProofOfWork Whir.queryGrindingBits)
     (Steps.oneInvB fun cs ↦ Steps.andThen
       (r.1.folds.length + μ + 4 + lenTest res (2 ^ (μ - r.1.folds.length)))
       (decide (res.length = 2 ^ (μ - r.1.folds.length)))
@@ -298,7 +298,7 @@ def finTailB (r : WhirStateT × List E) (ds : List WDesc) : List Ev → List Ev 
 
 /-- **`finB`, counted.** -/
 def finB (s : WhirStateT) (ds : List WDesc) : List Ev → List Ev → Counted Bool :=
-  Steps.bindB (foldRoundsT level.fold s [])
+  Steps.bindB (CV.foldRoundsTC level.fold s [])
     (Steps.foldRoundsB μ ℓ₀ bc bρ i c level.fold pre
       (Steps.shapeOKB i (c.κ + c.R) (wdOf i level.fold)) ds level.fold s []) fun r ↦
   Steps.finTailB μ ℓ₀ bc bρ i c level pre r ds
@@ -324,7 +324,7 @@ def whirB (R : ℕ) (t : E) : List Ev → List Ev → Counted Bool := fun h₀ l
   tick 1
   match Whir.ladder μ R with
   | some (level :: rest) =>
-    Steps.bindB (sumcheckRoundPoly 3 t none)
+    Steps.bindB (CV.sumcheckRoundPolyC 3 t none)
       (Steps.roundPolyInvB (Steps.whirPreWithB μ bc bρ R t (Steps.candList μ R)))
       (fun quad ↦ Steps.levelsB μ laneBits bc bρ (Params.certOf μ R) (level :: rest) 0 0
         ⟨t, quad, [], []⟩ []) h₀ l
@@ -333,7 +333,7 @@ def whirB (R : ℕ) (t : E) : List Ev → List Ev → Counted Bool := fun h₀ l
 /-- **`stackedWithB`, counted.** -/
 def stackedWithB (R : ℕ) (claims : List (SDesc × E)) (pc : Word → Counted (List (Column μ)))
     (tail : E → List Ev → List Ev → Counted Bool) : List Ev → List Ev → Counted Bool :=
-  Steps.bindB sampleChallenge
+  Steps.bindB CProgram.sampleChallenge
     (Steps.sampleB fun ρ h ↦ do
       let cs ← priced (h.length + 1) (commits h)
       let t ← Steps.batchedTC claims ρ

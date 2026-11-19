@@ -115,7 +115,7 @@ def commitPostB (prog : LeanIsaProgram) (input : PublicInput) (cands : CandSourc
 /-- **`commitB`, counted.** -/
 def commitB (prog : LeanIsaProgram) (input : PublicInput) (cands : CandSource prog)
     (a : Verifier.Layout × ℕ) : List Ev → List Ev → Counted Bool :=
-  Steps.bindB (liftOption (Whir.ladder a.1.stackLog a.2)) Steps.noneB fun config ↦
+  Steps.bindB (CProgram.liftOption (Whir.ladder a.1.stackLog a.2)) Steps.noneB fun config ↦
     match config with
     | [] => Steps.noneB
     | _ :: _ => Steps.oneB (Steps.commitPostB prog input cands a)
@@ -152,7 +152,7 @@ def pubPostB (cl pc : List Verifier.ColumnClaim) (p : List E) (h : List Ev) : Co
 /-- **`pubPhaseB`, counted.** -/
 def pubPhaseB (input : PublicInput) (cl : List Verifier.ColumnClaim) (p : List E) :
     List Ev → List Ev → Counted Bool :=
-  Steps.bindB VerifierProgram.sampleChallenge
+  Steps.bindB CProgram.sampleChallenge
     (Steps.sampleB fun r h ↦ Steps.pubPostB prog s cs cl
       (pubClaims (verifierLayout prog s) (publicInputDigest input) r) p h) fun _ ↦ Steps.noneB
 
@@ -161,7 +161,7 @@ def pubPartB (input : PublicInput) (cl : List Verifier.ColumnClaim) (p : List E)
     (dK : List Verifier.ColumnClaim → List Ev → List Ev → Counted Bool) :
     List Ev → List Ev → Counted Bool :=
   Steps.iteB (Steps.outLanesB s cl p)
-    (Steps.bindB (Verifier.publicInputPhase (verifierLayout prog s) (publicInputDigest input))
+    (Steps.bindB (CV.publicInputPhaseC (verifierLayout prog s) (publicInputDigest input))
       (Steps.frameB (Steps.stackShapeB (verifierLayout prog s).stackLog ρ)
         (Steps.pubPhaseB prog s cs input cl p))
       fun pc ↦ Steps.iteD (lenTest pc 3) (pc.length ≤ 3) fun h₁ l₁ ↦ do

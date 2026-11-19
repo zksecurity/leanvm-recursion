@@ -10,6 +10,7 @@ public import RecursionStatement.Count
 public import RecursionStatement.Check
 public import RecursionStatement.Cost
 public import RecursionStatement.Fresh
+public import RecursionStatement.Count.Verifier.Whir
 
 /-!
 # The escape checker, counted
@@ -31,9 +32,11 @@ doom `d`. The prices of the parts it does not count step by step:
   answered pairs of the listed inputs once, and the descent from the root at each of the `2^height`
   positions (`descendPrice`: per level a pass over the pairs, comparing digests and lengths). Every
   later read of the word is one step.
-* **The verifier's program**: each continuation applied, the verifier's computation between two
-  events, is one step; building the program or the seeding, which read the program's bytecode, at
-  `bytecodePrice` (two steps per bytecode word), and the bytes of the IV input at a step each.
+* **The verifier's program**: the counted copy of leanVM's verifier program (`programC`,
+  `RecursionStatement/Count/Verifier/Whir.lean`), its computation between two events counted at its
+  operation count (its `tick`s); building the program or the seeding, which read the program's
+  bytecode, at `bytecodePrice` (two steps per bytecode word), and the bytes of the IV input at a
+  step each.
 
 The events of a history are appended one at a time, a step per event of the history so far, as
 the run builds it.
@@ -117,8 +120,11 @@ def openS (root : Digest) (height width : ℕ) (ps : List ℕ) (phase : List Ope
   priced (openPrice hp ps phase) (openPhaseWithHash (m := Option) H root height width ps phase)
 
 /-- **`xrunW`, counted**, for counted words `W`. -/
-def xrunW (W : Digest → ℕ → ℕ → Counted Word) {α : Type} : VerifierProgram α →
+def xrunW (W : Digest → ℕ → ℕ → Counted Word) {α : Type} : CProgram α →
     VerifierProgramState → List Ev → Counted (Option (α × VerifierProgramState × List Ev))
+  | .tick n k, s, h => do
+    tick n
+    xrunW W k s h
   | .ret a, s, h => step (some (a, s, h))
   | .fail, _, _ => step none
   | .read k, s, h => match s.stream with
@@ -191,8 +197,11 @@ def xrunW (W : Digest → ℕ → ℕ → Counted Word) {α : Type} : VerifierPr
 
 /-- **`runWithHash`, counted**, in `Option`: `none` where an answer is missing, `some none` on
 rejection. -/
-def run {α : Type} : VerifierProgram α → VerifierProgramState →
+def run {α : Type} : CProgram α → VerifierProgramState →
     Counted (Option (Option (α × VerifierProgramState)))
+  | .tick n k, s => do
+    tick n
+    run k s
   | .ret a, s => step (some (some (a, s)))
   | .fail, _ => step (some none)
   | .read k, s => match s.stream with
@@ -278,7 +287,7 @@ def seedRun (σ : Seed) : Counted (Option KeccakState) := do
   | some ds => priced spongePrice (keccakPermAnswers (σ.fin ds))
 
 /-- **`Rom.verify`, counted**: the seeding, the run, and the stream and openings consumed. -/
-def verify (σ : Seed) (P : VerifierProgram Bool) (π : Proof) : Counted (Option Bool) := do
+def verify (σ : Seed) (P : CProgram Bool) (π : Proof) : Counted (Option Bool) := do
   let seed ← seedRun H hp σ
   match seed with
   | none => step none
@@ -291,9 +300,11 @@ def verify (σ : Seed) (P : VerifierProgram Bool) (π : Proof) : Counted (Option
 
 end Run
 
-/-- **`VerifierProgram.after`, counted**: a step per event, the continuation applied. -/
-def after {α : Type} : VerifierProgram α → List Ev → Counted (Option (VerifierProgram α))
-  | p, [] => step (some p)
+/-- **`VerifierProgram.after`, counted**: a step per event, the verifier's computation between
+them, and the residual program once its next event or return is reached. -/
+def after {α : Type} : CProgram α → List Ev → Counted (Option (VerifierProgram α))
+  | .tick n k, es => do tick n; after k es
+  | p, [] => step (some p.erase)
   | .read k, Ev.read x :: es => do tick 1; after (k x) es
   | .sample k, Ev.sample c :: es => do tick 1; after (k c) es
   | .grind b k, Ev.grind b' :: es => do tick 1; if b = b' then after k es else step none
@@ -306,6 +317,10 @@ def after {α : Type} : VerifierProgram α → List Ev → Counted (Option (Veri
 /-! ## The listed run -/
 
 variable (prog : LeanIsaProgram) (input : PublicInput)
+
+/-- **The verifier's program, counted.** -/
+abbrev programC : CProgram Bool :=
+  CV.leanVmVerifierProgramC (bytecodeWords prog) (publicInputDigest input)
 
 /-- The listed inputs, the IV input first. -/
 abbrev keysOf (L : List Bytes) : List Bytes := ivInput prog :: L
@@ -327,7 +342,7 @@ def historyC (L : List Bytes) (π : Proof) : Counted (List Ev) := do
   match seed with
   | some seed => do
     let r ← Steps.xrunW (listedTable prog keccakAnswers L) (lookupPrice (keysOf prog L)) (word prog L)
-      (programOf prog input) ⟨⟨seed, []⟩, π.stream, π.openings, []⟩ []
+      (programC prog input) ⟨⟨seed, []⟩, π.stream, π.openings, []⟩ []
     match r with
     | some (_, _, hist) => step hist
     | none => step []
@@ -341,7 +356,7 @@ def listedRoots (L : List Bytes) (π : Proof) : Counted (List (Digest × ℕ × 
   match seed with
   | some seed => do
     let r ← run (listedTable prog keccakAnswers L) (lookupPrice (keysOf prog L))
-      (programOf prog input) ⟨⟨seed, []⟩, π.stream, π.openings, []⟩
+      (programC prog input) ⟨⟨seed, []⟩, π.stream, π.openings, []⟩
     match r with
     | some (some (_, s)) => step s.roots
     | _ => step []
@@ -350,7 +365,7 @@ def listedRoots (L : List Bytes) (π : Proof) : Counted (List (Digest × ℕ × 
 /-- **The verifier's run with Keccak-256's answers, counted.** -/
 def accepts (π : Proof) : Counted Bool := do
   tick (setupPrice prog)
-  let v ← verify keccakAnswers keccak256Price (seedOf prog input) (programOf prog input) π
+  let v ← verify keccakAnswers keccak256Price (seedOf prog input) (programC prog input) π
   step (decide (v = some true))
 
 /-! ## The checks -/
@@ -377,7 +392,7 @@ def noBoundaryAt (h h_e : List Ev) (n : ℕ) : Counted Bool := do
   else step true
 
 /-- **`groupEndB`, counted**: the boundaries past `h` up to `h_e`, and the program after `h_e`. -/
-def groupEndB (P : VerifierProgram Bool) (h h_e : List Ev) : Counted Bool := do
+def groupEndB (P : CProgram Bool) (h h_e : List Ev) : Counted Bool := do
   let ns ← Counted.range (h_e.length + 1)
   tick (h_e.length + 1)
   let ok ← Counted.all ns (noBoundaryAt h h_e)
@@ -429,13 +444,13 @@ def collisionB (L : List Bytes) : Counted Bool := do
   Counted.any (keysOf prog L) (collidesWithS prog L)
 
 /-- The group from the boundary at `n` ends at `e`, counted. -/
-def groupEndTest (P : VerifierProgram Bool) (hist : List Ev) (n e : ℕ) : Counted Bool := do
+def groupEndTest (P : CProgram Bool) (hist : List Ev) (n e : ℕ) : Counted Bool := do
   let hn ← Counted.take n hist
   let he ← Counted.take e hist
   Steps.groupEndB P hn he
 
 /-- **`groupEndAt`, counted.** -/
-def groupEndAt (P : VerifierProgram Bool) (hist : List Ev) (n : ℕ) : Counted (Option ℕ) := do
+def groupEndAt (P : CProgram Bool) (hist : List Ev) (n : ℕ) : Counted (Option ℕ) := do
   tick (hist.length + 1)
   let es ← Counted.range (hist.length + 1)
   let es' ← Counted.filter (fun e ↦ step (decide (n ≤ e))) es
@@ -460,7 +475,7 @@ def escapeAt (d : List Ev → Counted Bool) (L : List Bytes) (π : Proof) (hist 
   let dn ← d hn
   if !dn then step false else do
   tick 1
-  let ge ← Steps.groupEndAt (programOf prog input) hist n
+  let ge ← Steps.groupEndAt (programC prog input) hist n
   match ge with
   | some e => do
     let he ← Counted.take e hist

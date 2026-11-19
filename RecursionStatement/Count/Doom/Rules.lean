@@ -14,9 +14,10 @@ public import RecursionStatement.Doom.Relations
 # The rules' doom, counted
 
 Each definition counts the doom of `RecursionStatement/Doom/Rules.lean` and
-`RecursionStatement/Doom/Relations.lean` of the same name, from counted dooms of the parts:
-`retSplit` walks the program a step per event, each continuation applied an oracle call;
-`bindB` walks the first part and reads one of the two dooms, the history extended by the part's
+`RecursionStatement/Doom/Relations.lean` of the same name, from counted dooms of the parts, on the
+counted copies of leanVM's programs (`CProgram`, `RecursionStatement/Count/Verifier/`):
+`retSplit` walks the program a step per event and the verifier's computation between events at its
+operation count; `bindB` walks the first part and reads one of the two dooms, the history extended by the part's
 events a step per event before it; the reads append their event. `hdoomB cl r x h` finds the
 history's first commitment (a step per event before it), lists the candidates (`cl`, counted), and
 asks the counted relation `r` of each. A test before a doom (`iteD`, `iteE`, `andThen`) is priced
@@ -33,9 +34,12 @@ open Recursion.Counted (step priced tick)
 
 variable {α : Type}
 
-/-- **`VerifierProgram.retSplit`, counted**: a step per event walked, the continuation applied,
-and one per event of the part's history built. -/
-def retSplit : VerifierProgram α → List Ev → Counted (Option (α × List Ev × List Ev))
+/-- **`VerifierProgram.retSplit`, counted**: a step per event walked, the verifier's computation
+between them, and one per event of the part's history built. -/
+def retSplit : CProgram α → List Ev → Counted (Option (α × List Ev × List Ev))
+  | .tick n k, l => do
+    tick n
+    retSplit k l
   | .ret a, l => step (some (a, [], l))
   | .read k, Ev.read x :: es => do
     tick 1
@@ -64,7 +68,7 @@ def retSplit : VerifierProgram α → List Ev → Counted (Option (α × List Ev
   | _, _ => step none
 
 /-- **`bindB`, counted.** -/
-def bindB (p : VerifierProgram α) (dS : List Ev → List Ev → Counted Bool)
+def bindB (p : CProgram α) (dS : List Ev → List Ev → Counted Bool)
     (dF : α → List Ev → List Ev → Counted Bool) (h₀ l : List Ev) : Counted Bool := do
   let r ← retSplit p l
   match r with
@@ -118,7 +122,7 @@ def queryB (post : List (List K) → List Ev → Counted Bool) (h₀ l : List Ev
   | _ => step true
 
 /-- **`noMoveB`, counted.** -/
-def noMoveB (p : VerifierProgram α) (post : α → List Ev → Counted Bool) (h₀ l : List Ev) :
+def noMoveB (p : CProgram α) (post : α → List Ev → Counted Bool) (h₀ l : List Ev) :
     Counted Bool := do
   let r ← after p l
   match r with

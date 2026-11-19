@@ -37,8 +37,8 @@ variable (prog : LeanIsaProgram) (input : PublicInput)
 def restB (cands : CandSource prog) (s : Sizes) (ρ : ℕ)
     (dK : List Verifier.ColumnClaim → List Ev → List Ev → Counted Bool) :
     List Ev → List Ev → Counted Bool :=
-  Steps.bindB ((verifyBusBalance computedBytecodeValue (verifierLayout prog s)).bind
-      (tablePhaseClaims (verifierLayout prog s)))
+  Steps.bindB ((CV.verifyBusBalanceC (verifierLayout prog s)).bind
+      (CV.tablePhaseClaimsC (verifierLayout prog s)))
     (Steps.frameB (Steps.stackShapeB (verifierLayout prog s).stackLog ρ)
       (Steps.busTableB prog s (some (keccakRegion prog s))
         (fun W ↦ do
@@ -51,7 +51,7 @@ def restB (cands : CandSource prog) (s : Sizes) (ρ : ℕ)
 def realB (cands : CandSource prog) (s : Sizes) (ρ : ℕ)
     (dK : List Verifier.ColumnClaim → List Ev → List Ev → Counted Bool) :
     List Ev → List Ev → Counted Bool :=
-  Steps.bindB (commitStack (verifierLayout prog s).stackLog ρ)
+  Steps.bindB (CV.commitStackC (verifierLayout prog s).stackLog ρ)
     (Steps.commitB prog input cands (verifierLayout prog s, ρ)) fun _ ↦
       Steps.restB prog input cands s ρ dK
 
@@ -60,9 +60,8 @@ def leanVmB (cands : CandSource prog)
     (dK : Sizes → ℕ → List Verifier.ColumnClaim → List Ev → List Ev → Counted Bool) :
     List Ev → List Ev → Counted Bool := fun h₀ l ↦ do
   tick (bytecodePrice prog)
-  Steps.bindB (verifyExecutionClaims computedBytecodeValue (bytecodeWords prog)
-      (publicInputDigest input))
-    (Steps.bindB (readAnnouncedSizes (bytecodeWords prog)) (fun _ _ ↦ step false) fun a h₁ l₁ ↦ do
+  Steps.bindB (CV.verifyExecutionClaimsC (bytecodeWords prog) (publicInputDigest input))
+    (Steps.bindB (CV.readAnnouncedSizesC (bytecodeWords prog)) (fun _ _ ↦ step false) fun a h₁ l₁ ↦ do
       tick 1
       match sizesOf a.1 with
       | some s => Steps.realB prog input cands s a.2 (dK s a.2) h₁ l₁

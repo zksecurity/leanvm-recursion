@@ -35,8 +35,8 @@ open Recursion.Counted (step priced tick)
 /-- **`readNB`, counted.** -/
 def readNB (P : List Ev → Counted Bool) : ℕ → List Ev → List Ev → Counted Bool
   | 0 => Steps.noneB
-  | n + 1 => Steps.bindB VerifierProgram.readScalar (Steps.readB fun _ h ↦ P h) fun _ ↦
-      Steps.bindB (VerifierProgram.readScalars n) (readNB P n) fun _ ↦ Steps.noneB
+  | n + 1 => Steps.bindB CProgram.readScalar (Steps.readB fun _ h ↦ P h) fun _ ↦
+      Steps.bindB (CProgram.readScalars n) (readNB P n) fun _ ↦ Steps.noneB
 
 /-! ## The wire's sumcheck -/
 
@@ -48,11 +48,11 @@ variable {I : M3Instance} (cl : Word → Counted (List (∀ i, TheOracle I i))) 
 /-- **`wireRoundPolyB`, counted.** -/
 def wireRoundPolyB (j : ℕ) (s : SumcheckRound.Stmt X E j) :
     Option E → List Ev → List Ev → Counted Bool
-  | none => Steps.bindB VerifierProgram.readScalar
+  | none => Steps.bindB CProgram.readScalar
       (Steps.readB fun _ h ↦ Steps.hdoomB cl (rel j) s h) fun _ ↦
-        Steps.bindB (VerifierProgram.readScalars (d + 1 - 2))
+        Steps.bindB (CProgram.readScalars (d + 1 - 2))
           (Steps.readNB (Steps.hdoomB cl (rel j) s) (d + 1 - 2)) fun _ ↦ Steps.noneB
-  | some _ => Steps.bindB (VerifierProgram.readScalars (d - 1 + 1))
+  | some _ => Steps.bindB (CProgram.readScalars (d - 1 + 1))
       (Steps.readNB (Steps.hdoomB cl (rel j) s) (d - 1 + 1)) fun _ ↦ Steps.noneB
 
 /-- **`roundChallengeB`, counted.** -/
@@ -72,11 +72,11 @@ def wireSumcheckB (x : X) (m : ℕ) :
     List (Option E) → (j : ℕ) → Vector E j → E → List Ev → List Ev → Counted Bool
   | [], _, _, _ => Steps.noneB
   | eq :: eqs, j, cv, claim =>
-    Steps.bindB (sumcheckRoundPoly (d + 1) claim eq)
+    Steps.bindB (CV.sumcheckRoundPolyC (d + 1) claim eq)
       (Steps.wireRoundPolyB cl d rel j (x, (cv, claim)) eq) fun msg ↦
-        Steps.bindB VerifierProgram.sampleChallenge
+        Steps.bindB CProgram.sampleChallenge
           (Steps.roundChallengeB cl rel j (x, (cv, claim)) msg) fun c ↦
-            Steps.bindB (sumcheck (polyEval msg c) (d + 1) eqs)
+            Steps.bindB (CV.sumcheckC (polyEval msg c) (d + 1) eqs)
               (wireSumcheckB x m eqs (j + 1) (cv.push c) (polyEval msg c)) fun _ ↦ Steps.noneB
 
 end Sumcheck
@@ -94,9 +94,9 @@ variable {I : M3Instance} (cl : Word → Counted (List (∀ i, TheOracle I i))) 
 def interpB (base : X × (Vector E m × (Fin 3 → CMlPolynomialEval E ρ))) :
     (n i : ℕ) → Vector E i → List Ev → List Ev → Counted Bool
   | 0, _, _ => Steps.noneB
-  | n + 1, i, pre => Steps.bindB VerifierProgram.sampleChallenge
+  | n + 1, i, pre => Steps.bindB CProgram.sampleChallenge
       (Steps.sampleB fun c h ↦ Steps.hdoomB cl (cr (i + 1)) (base, pre.push c) h) fun c ↦
-      Steps.bindB (VerifierProgram.sampleChallenges n) (interpB base n (i + 1) (pre.push c))
+      Steps.bindB (CProgram.sampleChallenges n) (interpB base n (i + 1) (pre.push c))
         fun _ ↦ Steps.noneB
 
 variable (data : X)
@@ -104,32 +104,32 @@ variable (data : X)
 /-- **`stepB`, counted.** -/
 def stepB (s : GkrState) : List Ev → List Ev → Counted Bool :=
   Steps.iteD (lenTest s.point m + lenTest s.values 3 + 1) (s.point.length = m ∧ s.values.length = 3)
-    (Steps.bindB VerifierProgram.sampleChallenge
+    (Steps.bindB CProgram.sampleChallenge
       (Steps.sampleB fun c h ↦
         Steps.hdoomB cl (fr 0) (Gkr.lambdaNext 3 m (layerStmtOf data m s) c) h) fun combiner ↦
-    Steps.bindB (sumcheck (polyEval s.values combiner) (2 ^ ρ + 1) (s.point.map some))
+    Steps.bindB (CV.sumcheckC (polyEval s.values combiner) (2 ^ ρ + 1) (s.point.map some))
       (Steps.wireSumcheckB cl (2 ^ ρ) fr (layerStmtOf data m s, combiner) m
         (s.point.map some) 0 #v[] (polyEval s.values combiner)) fun r ↦
     let P0 := Steps.sumcheckPostB cl fr (layerStmtOf data m s, combiner) m #v[] r
-    Steps.bindB (VerifierProgram.readScalars (2 ^ ρ)) (Steps.readNB P0 (2 ^ ρ - 1 + 1))
+    Steps.bindB (CProgram.readScalars (2 ^ ρ)) (Steps.readNB P0 (2 ^ ρ - 1 + 1))
       fun child0 ↦
     let P1 := fun h ↦ Steps.andThen (lenTest child0 (2 ^ ρ - 1 + 1) + ρ + 3)
       (decide (child0.length = 2 ^ ρ - 1 + 1)) (P0 h)
-    Steps.bindB (VerifierProgram.readScalars (2 ^ ρ)) (Steps.readNB P1 (2 ^ ρ - 1 + 1))
+    Steps.bindB (CProgram.readScalars (2 ^ ρ)) (Steps.readNB P1 (2 ^ ρ - 1 + 1))
       fun child1 ↦
     let P2 := fun h ↦ Steps.andThen (lenTest child1 (2 ^ ρ - 1 + 1) + ρ + 3)
       (decide (child1.length = 2 ^ ρ - 1 + 1)) (P1 h)
-    Steps.bindB (VerifierProgram.readScalars (2 ^ ρ)) (Steps.readNB P2 (2 ^ ρ - 1 + 1))
+    Steps.bindB (CProgram.readScalars (2 ^ ρ)) (Steps.readNB P2 (2 ^ ρ - 1 + 1))
       fun child2 ↦
     Steps.iteD (lenTest r.1 m + lenTest child0 (2 ^ ρ) + lenTest child1 (2 ^ ρ) +
         lenTest child2 (2 ^ ρ) + ρ + 5)
       (r.1.length = m ∧ child0.length = 2 ^ ρ ∧ child1.length = 2 ^ ρ ∧ child2.length = 2 ^ ρ)
       (let base : X × (Vector E m × (Fin 3 → CMlPolynomialEval E ρ)) :=
         (data, (vecOf m r.1, childrenOf ρ [child0, child1, child2]))
-      Steps.bindB (VerifierProgram.require (r.2 = polyEval ([child0, child1, child2].map prodE)
-          combiner))
+      Steps.bindB (CProgram.require (priced (child0.length + child1.length + child2.length + 12)
+          (decide (r.2 = polyEval ([child0, child1, child2].map prodE) combiner))))
         Steps.noneB fun _ ↦
-      Steps.bindB (VerifierProgram.sampleChallenges ρ)
+      Steps.bindB (CProgram.sampleChallenges ρ)
         (Steps.interpB cl cr base ρ 0 #v[]) fun _ ↦ Steps.noneB))
 
 end Gkr
@@ -150,14 +150,14 @@ def walkStepB (n m : ℕ) (s : GkrState) : List Ev → List Ev → Counted Bool 
 /-- **`gkrLayersB`, counted.** -/
 def gkrLayersB : (n m : ℕ) → GkrState → List Ev → List Ev → Counted Bool
   | 0, _, _ => Steps.noneB
-  | 1, m, s => Steps.bindB (gkrStep (ρOf 1) s) (Steps.walkStepB cl famR childR data 1 m s)
+  | 1, m, s => Steps.bindB (CV.gkrStepC (ρOf 1) s) (Steps.walkStepB cl famR childR data 1 m s)
       fun s' ↦ gkrLayersB 0 (m + 1) s'
   | n + 2, m, s =>
     if n % 2 = 1 then
-      Steps.bindB (gkrStep (ρOf (n + 2)) s) (Steps.walkStepB cl famR childR data (n + 2) m s)
+      Steps.bindB (CV.gkrStepC (ρOf (n + 2)) s) (Steps.walkStepB cl famR childR data (n + 2) m s)
         fun s' ↦ gkrLayersB (n + 1) (m + 1) s'
     else
-      Steps.bindB (gkrStep (ρOf (n + 2)) s) (Steps.walkStepB cl famR childR data (n + 2) m s)
+      Steps.bindB (CV.gkrStepC (ρOf (n + 2)) s) (Steps.walkStepB cl famR childR data (n + 2) m s)
         fun s' ↦ gkrLayersB n (m + 2) s'
 
 end Walk
@@ -216,24 +216,24 @@ variable (I : M3Instance) (hI : Bus.Conditions I) (cl : Word → Counted (List (
 
 /-- **`abB`, counted.** -/
 def abB : List Ev → List Ev → Counted Bool :=
-  Steps.noMoveB abProg fun ab h ↦
+  Steps.noMoveB CV.abProgC fun ab h ↦
     Steps.hdoomB cl (afterR I rd) (input, (toAlpha ab.1, ab.2)) h
 
 /-- **`abB4`, counted.** -/
 def abB4 : List Ev → List Ev → Counted Bool :=
-  Steps.bindB abProg (Steps.abB I cl rd input) fun _ ↦ Steps.noneB
+  Steps.bindB CV.abProgC (Steps.abB I cl rd input) fun _ ↦ Steps.noneB
 
 /-- **`gkrB`, counted.** -/
 def gkrB (data : Bus.Data I) : List Ev → List Ev → Counted Bool :=
-  Steps.bindB VerifierProgram.readScalar
+  Steps.bindB CProgram.readScalar
     (Steps.readB fun _ h ↦ Steps.hdoomB cl (afterR I rd) data h) fun shared ↦
-  Steps.bindB VerifierProgram.readScalar
+  Steps.bindB CProgram.readScalar
     (Steps.readB fun count h ↦ Steps.orC (step (decide (count = 0)))
       (Steps.hdoomB cl (relInR I rd) (data, ![shared, shared, count]) h)) fun count ↦
   Steps.iteE 1 (count = 0)
-    (Steps.bindB (gkrLayers I.μBus ⟨[shared, shared, count], []⟩) (fun _ _ ↦ step true)
+    (Steps.bindB (CV.gkrLayersC I.μBus ⟨[shared, shared, count], []⟩) (fun _ _ ↦ step true)
       fun _ ↦ Steps.noneB)
-    (Steps.bindB (gkrLayers I.μBus ⟨[shared, shared, count], []⟩)
+    (Steps.bindB (CV.gkrLayersC I.μBus ⟨[shared, shared, count], []⟩)
       (Steps.gkrLayersB cl (famR I rd) (childR I rd) data I.μBus 0
         ⟨[shared, shared, count], []⟩) fun _ ↦ Steps.noneB)
 
@@ -253,12 +253,12 @@ def busTailB4 (dK : BusWit → List Ev → List Ev → Counted Bool) (alphas : L
         (decide (point.length = I.μBus) && decide (values.length = 3))
         (Steps.hdoomB cl (relOutR I rd)
           (layerStmtOf (input, (toAlpha alphas, beta)) I.μBus ⟨values, point⟩) h)
-    Steps.bindB (VerifierProgram.require (countRoot ≠ 0)) Steps.noneB fun _ ↦
-    Steps.bindB (VerifierProgram.readScalars (2 + 1)) (Steps.readNB P (2 + 1)) fun memory ↦
-    Steps.bindB VerifierProgram.readScalar
+    Steps.bindB (CProgram.require (priced 2 (decide (countRoot ≠ 0)))) Steps.noneB fun _ ↦
+    Steps.bindB (CProgram.readScalars (2 + 1)) (Steps.readNB P (2 + 1)) fun memory ↦
+    Steps.bindB CProgram.readScalar
       (Steps.readB fun _ h ↦ Steps.andThen (lenTest memory 3) (decide (memory.length = 3)) (P h))
       fun mf ↦
-    Steps.bindB VerifierProgram.readScalar
+    Steps.bindB CProgram.readScalar
       (Steps.readB fun bf h ↦
         Steps.busAtB I hI cl rd input ⟨alphas, beta, point, values, memory, mf, bf⟩ h)
       fun bf ↦
@@ -266,9 +266,9 @@ def busTailB4 (dK : BusWit → List Ev → List Ev → Counted Bool) (alphas : L
 
 /-- **`busThenB4`, counted.** -/
 def busThenB4 (dK : BusWit → List Ev → List Ev → Counted Bool) : List Ev → List Ev → Counted Bool :=
-  Steps.bindB abProg (Steps.abB4 I cl rd input) fun ab ↦
+  Steps.bindB CV.abProgC (Steps.abB4 I cl rd input) fun ab ↦
     Steps.iteD (lenTest ab.1 4) (ab.1.length = 4)
-      (Steps.bindB (verifyGkrGrandProducts
+      (Steps.bindB (CV.verifyGkrGrandProductsC
           (busLayout [0, layout.logMemory, layout.logBytecode] layout.push).depth)
         (Steps.gkrB I cl rd (input, (toAlpha ab.1, ab.2)))
         (Steps.busTailB4 I hI cl rd input dK ab.1 ab.2))
@@ -287,7 +287,7 @@ def tableTermsB (P : List Ev → Counted Bool) :
     List (Table × ℕ × List Form × E) → List Ev → List Ev → Counted Bool
   | [] => Steps.noneB
   | (table, _, _, _) :: rest =>
-    Steps.bindB (VerifierProgram.readScalars (table.width - 1 + 1))
+    Steps.bindB (CProgram.readScalars (table.width - 1 + 1))
       (Steps.readNB P (table.width - 1 + 1)) fun evaluations ↦
         tableTermsB (fun h ↦ Steps.andThen (lenTest evaluations (table.width - 1 + 1) + 2)
           (decide (evaluations.length = table.width - 1 + 1)) (P h)) rest
@@ -297,21 +297,21 @@ def tableSumcheckB (w : BusWit) (ξ : E) : List Ev → List Ev → Counted Bool 
   let s := busStmt I hI input w
   let bus := w.result layout
   let n := layout.tableLogHeights.foldl max 0
-  Steps.bindB (sumcheck (dot (fpsOf ξ) bus.totals) (3 + 1) (List.replicate n none))
+  Steps.bindB (CV.sumcheckC (dot (fpsOf ξ) bus.totals) (3 + 1) (List.replicate n none))
     (Steps.wireSumcheckB cl 3 (tableR I rd) (s, ξ) I.τmax (List.replicate n none) 0 #v[]
       (dot (fpsOf ξ) bus.totals)) fun r ↦
     Steps.bindB
-      (tableTermsClaims (cpsOf ξ) (fpsOf ξ) r.1.reverse (rowsOf layout bus r.1.reverse) 0 0
+      (CV.tableTermsClaimsC (cpsOf ξ) (fpsOf ξ) r.1.reverse (rowsOf layout bus r.1.reverse) 0 0
         [])
       (Steps.tableTermsB (Steps.sumcheckPostB cl (tableR I rd) (s, ξ) I.τmax #v[] r)
         (rowsOf layout bus r.1.reverse)) fun _ ↦ Steps.noneB
 
 /-- **`tablePhaseB`, counted.** -/
 def tablePhaseB (w : BusWit) : List Ev → List Ev → Counted Bool :=
-  Steps.bindB VerifierProgram.sampleChallenge
+  Steps.bindB CProgram.sampleChallenge
     (Steps.sampleB fun ξ h ↦ Steps.hdoomB cl (tableR I rd 0)
       ((busStmt I hI input w, ξ), (#v[], dot (fpsOf ξ) (w.result layout).totals)) h) fun ξ ↦
-  Steps.bindB (tableSumcheckClaims layout.tableLogHeights (w.result layout).forms (cpsOf ξ)
+  Steps.bindB (CV.tableSumcheckClaimsC layout.tableLogHeights (w.result layout).forms (cpsOf ξ)
       (fpsOf ξ) (w.result layout).point (dot (fpsOf ξ) (w.result layout).totals))
     (Steps.tableSumcheckB I hI cl rd input layout w ξ) fun _ ↦ Steps.noneB
 
