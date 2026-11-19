@@ -26,6 +26,9 @@ per group (`Recursion.Seg.splitTest`).
 
 `SegmentDoomSparse`: the same bound for the doom at any two segment functions, bijective or not,
 for every program and public input.
+`KeccakHalves T`: the segment functions of `T` are Keccak's segments (`deployedSegments`) and its
+composition `V ∘ U` is Keccak-f[1600]. `SplitDoomDecides T`: at `T`, `splitDoom` is leanVM's doom
+on reachable histories.
 -/
 
 namespace Recursion
@@ -72,6 +75,17 @@ def SplitDoomSparse (prog : LeanIsaProgram) (input : PublicInput) : Prop :=
   ∀ (T : Tables) {h : List Ev} {p : VerifierProgram Bool}, (programOf prog input).Reachable h →
     Boundary h → (programOf prog input).after h = some p → Seg.splitDoom prog input T h →
     (2⁻¹ : ℝ≥0∞) ^ min (grindBits h) 64 * esc (Seg.splitDoom prog input T) h p ≤ 2⁻¹ ^ 128
+
+/-- **Keccak's halves**: tables whose segment functions are Keccak's two twelve-round segments and
+whose composition `V ∘ U` is Keccak-f[1600], the permutation of leanVM's hash. -/
+def KeccakHalves (T : Tables) : Prop :=
+  Seg.tableSegments T = deployedSegments ∧ T.perm = keccakF1600
+
+/-- **At the tables `T`, leanVM's doom at the two halves is leanVM's doom** on reachable
+histories. -/
+def SplitDoomDecides (T : Tables) : Prop :=
+  ∀ (prog : LeanIsaProgram) (input : PublicInput) (h : List Ev), (programOf prog input).Reachable h →
+    (Seg.splitDoom prog input T h ↔ (LeanVM.Protocol.EndToEnd.Sound.leanVmCert prog input).D h)
 
 end
 end Recursion

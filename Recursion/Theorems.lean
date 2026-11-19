@@ -21,6 +21,7 @@ public import Recursion.Density
 public import Recursion.Seg.Test
 public import Recursion.Seg.Guard
 public import Recursion.Seg.Sparse
+public import Recursion.Seg.Perm
 public import Recursion.Rom.Numbers
 public import LeanVM.Cost.Bounds.Guest.Budget
 public import Recursion.Count.Referee
@@ -112,6 +113,12 @@ at the segment functions, as a specification that bounds groups and has no rule 
 most its potential (`Seg.doomAt_esc_le`). `splitDoomSparse` is the bound at the two halves of the
 split experiment, and `leanVmSplitTest` the doom at the two halves as a group test, at most `2^37`
 half queries and escape `2^-128` per group. Their axioms are Lean's three.
+
+`keccakTables` is the pair of Keccak's two twelve-round segments as permutations of the state,
+whose segment functions are Keccak's segments and whose composition is Keccak-f[1600]
+(`keccakTablesHalves`, `KeccakHalves`); at it the split experiment's test is leanVM's doom on
+reachable histories (`splitDoomDecides`, `SplitDoomDecides`). Each round is injective on the
+state's bits (`Seg.round_injective`) and so bijective. Their axioms are Lean's three.
 -/
 
 namespace Recursion
@@ -261,6 +268,20 @@ input: at most `2^37` half queries per group, escape at most `2^-128`. -/
 def leanVmSplitTest (prog : LeanVM.Semantics.LeanIsaProgram) :
     ∀ input, Split.GroupTest (programOf prog input) (2 ^ 37) ((2 : ℝ≥0∞)⁻¹ ^ 128) :=
   Seg.leanVmSplitTest prog
+
+/-- **Keccak's halves as tables**: Keccak's two twelve-round segments as permutations. -/
+noncomputable def keccakTables : Split.Tables := Seg.keccakTables
+
+/-- **Keccak's tables are Keccak's halves**: their segment functions are Keccak's segments and
+their composition `V ∘ U` is Keccak-f[1600]. -/
+theorem keccakTablesHalves : KeccakHalves keccakTables := Seg.keccakTables_halves
+
+/-- **At Keccak's halves, the split experiment's test is leanVM's doom** on reachable histories. -/
+theorem splitDoomDecides : SplitDoomDecides keccakTables := Seg.splitDoomDecides
+
+/-- Keccak's halves and the test at them, checked against the statement library. -/
+example : ∃ T, KeccakHalves T ∧ SplitDoomDecides T :=
+  ⟨keccakTables, keccakTablesHalves, splitDoomDecides⟩
 
 /-- The main lemma at the compiled decoder. -/
 theorem recursionKnowledgeSoundness_compiled {Ω : Type} (μ : PMF Ω) (A : Ω → TreeOutput)
@@ -507,6 +528,18 @@ end Recursion
 /-- info: 'Recursion.leanVmSplitTest' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Recursion.leanVmSplitTest
+
+/-- info: 'Recursion.keccakTables' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.keccakTables
+
+/-- info: 'Recursion.keccakTablesHalves' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.keccakTablesHalves
+
+/-- info: 'Recursion.splitDoomDecides' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.splitDoomDecides
 
 /-- info: 'Recursion.Seg.doomAt_esc_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
