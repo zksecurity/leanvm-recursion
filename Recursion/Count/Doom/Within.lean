@@ -13,8 +13,11 @@ public import LeanVM.Protocol.Verifier.Deferred
 /-!
 # Steps per event
 
-A history is *good* at `N` and `Lw` (`GoodHist N Lw h`) when it has at most `N` events and its
-committed words have rows of at most `Lw` words; a prefix of a good history is good.
+A history is *good* at `N` and `Lw` (`GoodHist N Lw h`) when each of its events, weighed
+`gapMax + 1` (the event and the verifier's computation it pays for), and `gapMax` more, fit in `N`,
+its committed words have rows of at most `Lw` words and its openings are shaped; a prefix of a good
+history is good. A program the doom walks is paced from `gapMax` (`Walk`): its walk along `l` is
+at most `|l| + N + 1` steps.
 `Within N Lw C d`: on every good history `h₀ ++ l`, the counted doom `d` at `(h₀, l)` takes at
 most `(|l| + 1)·K + C` steps, `K = doomK N = 64·(3N + 4)`.
 
@@ -39,7 +42,15 @@ variable {α : Type}
 /-- **A good history**: at most `N` events, and rows of at most `Lw` words in its committed
 words. -/
 def GoodHist (N Lw : ℕ) (h : List Ev) : Prop :=
-  h.length ≤ N ∧ ∀ c ∈ commits h, ∀ v, (c.2.2 v).length ≤ Lw
+  (gapMax + 1) * h.length + gapMax ≤ N ∧ (∀ c ∈ commits h, ∀ v, (c.2.2 v).length ≤ Lw) ∧
+    HistShaped h
+
+/-- **A program the doom walks**: paced from `gapMax`. -/
+def Walk (p : CProgram α) : Prop := Paced p gapMax fun _ _ ↦ True
+
+theorem Pays.walk {L D : ℕ} {p : CProgram α} {Q : α → Prop} (h : Pays L D p Q) (hL : L ≤ gapMax) :
+    Walk p :=
+  (h.paced hL).mono le_rfl fun _ _ _ _ _ ↦ trivial
 
 /-- **A counted doom within `C`**: on every good history `h₀ ++ l`, at most `(|l| + 1)·K + C`
 steps. -/
@@ -51,8 +62,8 @@ def PredWithin (N Lw C : ℕ) (P : List Ev → Counted Bool) : Prop :=
   ∀ h, GoodHist N Lw h → (P h).steps ≤ C
 
 /-- `p` reads an event before it returns. -/
-def Consumes (p : VerifierProgram α) : Prop :=
-  ∀ l a l₁ l₂, p.retSplit l = some (a, l₁, l₂) → l₁ ≠ []
+def Consumes (p : CProgram α) : Prop :=
+  ∀ l a l₁ l₂, p.erase.retSplit l = some (a, l₁, l₂) → l₁ ≠ []
 
 variable {N Lw C : ℕ}
 
@@ -60,10 +71,29 @@ theorem commits_append (h l : List Ev) : commits (h ++ l) = commits h ++ commits
   commits_append_hist h l
 
 theorem GoodHist.prefix {h l : List Ev} (hg : GoodHist N Lw (h ++ l)) : GoodHist N Lw h := by
-  refine ⟨?_, fun c hc v ↦ hg.2 c (by rw [commits_append]; exact List.mem_append_left _ hc) v⟩
+  refine ⟨?_, fun c hc v ↦ hg.2.1 c (by rw [commits_append]; exact List.mem_append_left _ hc) v,
+    hg.2.2.prefix⟩
   have := hg.1
-  simp only [List.length_append] at this
+  have : (gapMax + 1) * h.length ≤ (gapMax + 1) * (h ++ l).length :=
+    Nat.mul_le_mul_left _ (by simp)
   omega
+
+theorem GoodHist.len {h : List Ev} (hg : GoodHist N Lw h) : h.length ≤ N := by
+  have := hg.1
+  have : h.length ≤ (gapMax + 1) * h.length := Nat.le_mul_of_pos_left _ (by omega)
+  omega
+
+/-- **A paced walk of a good history**: the walk's ticks fit in the events' weights. -/
+theorem walk_le {h₀ l : List Ev} (hg : GoodHist N Lw (h₀ ++ l)) {w : ℕ}
+    (hw : w ≤ 2 * l.length + 1 + gapMax + gapMax * l.length) :
+    w ≤ l.length + N + 1 ∧ h₀.length + l.length ≤ N := by
+  have h1 := hg.1
+  have hlen := hg.len
+  simp only [List.length_append] at h1 hlen
+  have : (gapMax + 1) * l.length ≤ (gapMax + 1) * (h₀.length + l.length) :=
+    Nat.mul_le_mul_left _ (by omega)
+  rw [Nat.succ_mul] at this
+  exact ⟨by omega, hlen⟩
 
 theorem Within.mono {d : List Ev → List Ev → Counted Bool} {C' : ℕ} (h : Within N Lw C d)
     (hC : C ≤ C') : Within N Lw C' d := fun h₀ l hl ↦ (h h₀ l hl).trans (by omega)
@@ -72,76 +102,92 @@ theorem PredWithin.mono {P : List Ev → Counted Bool} {C' : ℕ} (h : PredWithi
     (hC : C ≤ C') : PredWithin N Lw C' P := fun x hx ↦ (h x hx).trans hC
 
 /-- **A return reads no event**: every other program consumes. -/
-theorem consumes_of_ne_ret {p : VerifierProgram α} (hp : ∀ a, p ≠ .ret a) : Consumes p := by
+theorem consumes_of_ne_ret {p : CProgram α} (hp : ∀ a, p.erase ≠ .ret a) : Consumes p := by
   intro l a l₁ l₂ h h₁
   subst h₁
-  obtain ⟨-, ha⟩ := VerifierProgram.retSplit_spec p l h
-  cases p with
-  | ret b => exact hp b rfl
-  | _ => simp [VerifierProgram.after] at ha
+  obtain ⟨-, ha⟩ := VerifierProgram.retSplit_spec p.erase l h
+  rcases hpe : p.erase with b | _ | _ | _ | _ | _ | _
+  · exact hp b hpe
+  all_goals simp [hpe, VerifierProgram.after] at ha
 
-theorem consumes_sampleChallenge : Consumes VerifierProgram.sampleChallenge :=
+theorem consumes_sampleChallenge : Consumes CProgram.sampleChallenge :=
   consumes_of_ne_ret fun _ h ↦ by cases h
 
-theorem consumes_readScalar : Consumes VerifierProgram.readScalar :=
+theorem consumes_readScalar : Consumes CProgram.readScalar :=
   consumes_of_ne_ret fun _ h ↦ by cases h
 
-theorem consumes_readScalars {k : ℕ} (hk : 0 < k) : Consumes (VerifierProgram.readScalars k) := by
+theorem consumes_readScalars {k : ℕ} (hk : 0 < k) : Consumes (CProgram.readScalars k) := by
   obtain ⟨n, rfl⟩ : ∃ n, k = n + 1 := ⟨k - 1, by omega⟩
-  exact consumes_of_ne_ret fun _ h ↦ by cases h
+  exact consumes_of_ne_ret fun _ h ↦ by
+    rw [CProgram.erase_readScalars] at h; cases h
 
-theorem consumes_readCommitment (ht w : ℕ) : Consumes (VerifierProgram.readCommitment ht w) :=
+theorem consumes_readCommitment (ht w : ℕ) : Consumes (CProgram.readCommitment ht w) :=
   consumes_of_ne_ret fun _ h ↦ by cases h
 
-theorem consumes_gkrStep (step : ℕ) (s : Verifier.GkrState) : Consumes (Verifier.gkrStep step s) :=
-  consumes_of_ne_ret fun _ h ↦ by cases h
+theorem consumes_gkrStep (step : ℕ) (s : Verifier.GkrState) : Consumes (CV.gkrStepC step s) :=
+  consumes_of_ne_ret fun _ h ↦ by rw [CV.erase_gkrStepC] at h; cases h
 
-theorem retSplit_steps_le : ∀ (p : VerifierProgram α) (l : List Ev),
-    (Steps.retSplit p l).steps ≤ 2 * l.length + 1
-  | .ret _, _ => by simp [Steps.retSplit]
-  | .fail, [] => by simp [Steps.retSplit]
-  | .fail, _ :: _ => by simp [Steps.retSplit]
-  | .read _, [] => by simp [Steps.retSplit]
-  | .sample _, [] => by simp [Steps.retSplit]
-  | .grind _ _, [] => by simp [Steps.retSplit]
-  | .commit _ _ _, [] => by simp [Steps.retSplit]
-  | .query _ _ _, [] => by simp [Steps.retSplit]
-  | .read k, e :: es => by
+/-- **The counted walk** `retSplit p l` of a program paced from `c`: at most two steps per event,
+its computation, and one. -/
+theorem retSplit_steps_le : ∀ (p : CProgram α) (l : List Ev) {c : ℕ} {Q : α → ℕ → Prop},
+    Paced p c Q → HistShaped l → (Steps.retSplit p l).steps ≤ 2 * l.length + 1 + c + gapMax * l.length
+  | .tick n k, l, c, Q, hp, hl => by
+    rw [paced_tick] at hp
+    have := retSplit_steps_le k l hp.2 hl
+    simp only [Steps.retSplit, bind_steps, tick_steps]
+    omega
+  | .ret _, _, _, _, _, _ => by simp [Steps.retSplit]; omega
+  | .fail, [], _, _, _, _ => by simp [Steps.retSplit]
+  | .fail, _ :: _, _, _, _, _ => by simp [Steps.retSplit]; omega
+  | .read _, [], _, _, _, _ => by simp [Steps.retSplit]
+  | .sample _, [], _, _, _, _ => by simp [Steps.retSplit]
+  | .grind _ _, [], _, _, _, _ => by simp [Steps.retSplit]
+  | .commit _ _ _, [], _, _, _, _ => by simp [Steps.retSplit]
+  | .query _ _ _, [], _, _, _, _ => by simp [Steps.retSplit]
+  | .read k, e :: es, c, Q, hp, hl => by
+    rw [paced_read] at hp
     cases e with
     | read x =>
-      have := retSplit_steps_le (k x) es
-      simp only [Steps.retSplit, bind_steps, tick_steps, step_steps, List.length_cons]; omega
-    | _ => simp [Steps.retSplit]
-  | .sample k, e :: es => by
+      have := retSplit_steps_le (k x) es (hp x) hl.tail
+      simp only [Steps.retSplit, bind_steps, tick_steps, step_steps, List.length_cons,
+        Nat.mul_succ]; omega
+    | _ => simp [Steps.retSplit]; omega
+  | .sample k, e :: es, c, Q, hp, hl => by
+    rw [paced_sample] at hp
     cases e with
-    | sample c =>
-      have := retSplit_steps_le (k c) es
-      simp only [Steps.retSplit, bind_steps, tick_steps, step_steps, List.length_cons]; omega
-    | _ => simp [Steps.retSplit]
-  | .grind b k, e :: es => by
+    | sample x =>
+      have := retSplit_steps_le (k x) es (hp x) hl.tail
+      simp only [Steps.retSplit, bind_steps, tick_steps, step_steps, List.length_cons,
+        Nat.mul_succ]; omega
+    | _ => simp [Steps.retSplit]; omega
+  | .grind b k, e :: es, c, Q, hp, hl => by
+    rw [paced_grind] at hp
     cases e with
     | grind b' =>
-      have := retSplit_steps_le k es
-      simp only [Steps.retSplit, bind_steps, tick_steps, List.length_cons]
+      have := retSplit_steps_le k es hp hl.tail
+      simp only [Steps.retSplit, bind_steps, tick_steps, List.length_cons, Nat.mul_succ]
       split
       · simp only [bind_steps, step_steps]; omega
       · simp only [step_steps]; omega
-    | _ => simp [Steps.retSplit]
-  | .commit h w k, e :: es => by
+    | _ => simp [Steps.retSplit]; omega
+  | .commit h w k, e :: es, c, Q, hp, hl => by
+    rw [paced_commit] at hp
     cases e with
     | commit h' w' word =>
-      have := retSplit_steps_le k es
-      simp only [Steps.retSplit, bind_steps, tick_steps, List.length_cons]
+      have := retSplit_steps_le k es hp.2 hl.tail
+      simp only [Steps.retSplit, bind_steps, tick_steps, List.length_cons, Nat.mul_succ]
       split
       · simp only [bind_steps, step_steps]; omega
       · simp only [step_steps]; omega
-    | _ => simp [Steps.retSplit]
-  | .query i ps k, e :: es => by
+    | _ => simp [Steps.retSplit]; omega
+  | .query i ps k, e :: es, c, Q, hp, hl => by
+    rw [paced_query] at hp
     cases e with
     | query rows =>
-      have := retSplit_steps_le (k rows) es
-      simp only [Steps.retSplit, bind_steps, tick_steps, step_steps, List.length_cons]; omega
-    | _ => simp [Steps.retSplit]
+      have := retSplit_steps_le (k rows) es (hp.2 rows (hl rows List.mem_cons_self)) hl.tail
+      simp only [Steps.retSplit, bind_steps, tick_steps, step_steps, List.length_cons,
+        Nat.mul_succ]; omega
+    | _ => simp [Steps.retSplit]; omega
 
 theorem noneB_le (hC : 1 ≤ C) : Within N Lw C Steps.noneB := fun _ _ _ ↦ by
   simp only [Steps.noneB, step_steps]; omega
@@ -156,20 +202,18 @@ theorem le_bound_succ {x K l C : ℕ} (h : x ≤ C) : x ≤ (l + 1) * K + C := b
   have := Nat.zero_le ((l + 1) * K); omega
 
 /-- **A sequence**: its walk and the history's extension, then one of the two dooms. -/
-theorem bindB_le {p : VerifierProgram α} {dS : List Ev → List Ev → Counted Bool}
+theorem bindB_le {p : CProgram α} (hp : Walk p) {dS : List Ev → List Ev → Counted Bool}
     {dF : α → List Ev → List Ev → Counted Bool} {C₁ C₂ : ℕ} (hS : Within N Lw C₁ dS)
     (hF : ∀ a, Within N Lw C₂ (dF a)) (h1 : C₁ + (3 * N + 4) ≤ C) (h2 : C₂ + (3 * N + 4) ≤ C) :
     Within N Lw C (Steps.bindB p dS dF) := by
   intro h₀ l hl
-  have hN := hl.1
-  simp only [List.length_append] at hN
-  have hw := retSplit_steps_le p l
+  obtain ⟨hw, hN⟩ := walk_le hl (retSplit_steps_le p l hp hl.2.2.suffix)
   simp only [Steps.bindB, bind_steps, retSplit_val]
-  rcases hr : p.retSplit l with _ | ⟨a, l₁, l₂⟩
+  rcases hr : p.erase.retSplit l with _ | ⟨a, l₁, l₂⟩
   · dsimp only
     have := hS h₀ l hl
     omega
-  · obtain ⟨rfl, -⟩ := VerifierProgram.retSplit_spec p _ hr
+  · obtain ⟨rfl, -⟩ := VerifierProgram.retSplit_spec p.erase _ hr
     dsimp only
     simp only [List.length_append] at hN hw ⊢
     simp only [bind_steps, tick]
@@ -186,23 +230,21 @@ theorem bindB_le {p : VerifierProgram α} {dS : List Ev → List Ev → Counted 
 
 /-- **A sequence whose first part reads an event before it returns**: the continuation runs on
 fewer events and pays up to `K` of its constant out of the event. -/
-theorem bindB_le_consumes {p : VerifierProgram α} (hp : Consumes p)
+theorem bindB_le_consumes {p : CProgram α} (hpw : Walk p) (hp : Consumes p)
     {dS : List Ev → List Ev → Counted Bool} {dF : α → List Ev → List Ev → Counted Bool}
     {C₁ C₂ : ℕ} (hS : Within N Lw C₁ dS) (hF : ∀ a, Within N Lw C₂ (dF a))
     (h1 : C₁ + (3 * N + 4) ≤ C) (h2 : C₂ + (3 * N + 4) ≤ C + doomK N) :
     Within N Lw C (Steps.bindB p dS dF) := by
   intro h₀ l hl
-  have hN := hl.1
-  simp only [List.length_append] at hN
-  have hw := retSplit_steps_le p l
+  obtain ⟨hw, hN⟩ := walk_le hl (retSplit_steps_le p l hpw hl.2.2.suffix)
   simp only [Steps.bindB, bind_steps, retSplit_val]
-  rcases hr : p.retSplit l with _ | ⟨a, l₁, l₂⟩
+  rcases hr : p.erase.retSplit l with _ | ⟨a, l₁, l₂⟩
   · dsimp only
     have := hS h₀ l hl
     omega
   · have hne := hp l a l₁ l₂ hr
     have h1' : 1 ≤ l₁.length := List.length_pos_iff.mpr hne
-    obtain ⟨rfl, -⟩ := VerifierProgram.retSplit_spec p _ hr
+    obtain ⟨rfl, -⟩ := VerifierProgram.retSplit_spec p.erase _ hr
     dsimp only
     simp only [List.length_append] at hN hw ⊢
     simp only [bind_steps, tick]
@@ -232,7 +274,7 @@ theorem readB_le {post : E → List Ev → Counted Bool} {P : ℕ}
     (hP : ∀ x, PredWithin N Lw P (post x)) (h : N + 2 + P ≤ C) :
     Within N Lw C (Steps.readB post) := by
   intro h₀ l hl
-  have hN := hl.1
+  have hN := hl.len
   simp only [List.length_append] at hN
   unfold Steps.readB
   split
@@ -245,7 +287,7 @@ theorem readB_le {post : E → List Ev → Counted Bool} {P : ℕ}
 theorem oneB_le {post : List Ev → Counted Bool} {P : ℕ} (hP : PredWithin N Lw P post)
     (h : N + 2 + P ≤ C) : Within N Lw C (Steps.oneB post) := by
   intro h₀ l hl
-  have hN := hl.1
+  have hN := hl.len
   simp only [List.length_append] at hN
   unfold Steps.oneB
   split
@@ -258,7 +300,7 @@ theorem sampleB_le {post : E → List Ev → Counted Bool} {P : ℕ}
     (hP : ∀ x, PredWithin N Lw P (post x)) (h : N + 2 + P ≤ C) :
     Within N Lw C (Steps.sampleB post) := by
   intro h₀ l hl
-  have hN := hl.1
+  have hN := hl.len
   simp only [List.length_append] at hN
   unfold Steps.sampleB
   split
@@ -268,13 +310,12 @@ theorem sampleB_le {post : E → List Ev → Counted Bool} {P : ℕ}
     exact le_bound_succ (by omega)
   · simp only [step_steps]; exact le_bound_succ (by omega)
 
-theorem noMoveB_le {p : VerifierProgram α} {post : α → List Ev → Counted Bool} {P : ℕ}
+theorem noMoveB_le {p : CProgram α} (hp : Walk p) {post : α → List Ev → Counted Bool} {P : ℕ}
     (hP : ∀ a, PredWithin N Lw P (post a)) (h : 3 * N + 3 + P ≤ C) :
     Within N Lw C (Steps.noMoveB p post) := by
   intro h₀ l hl
-  have hN := hl.1
-  simp only [List.length_append] at hN
-  have := after_steps_le p l
+  obtain ⟨-, hN⟩ := walk_le hl (after_steps_le p l hp hl.2.2.suffix)
+  have := (walk_le hl (after_steps_le p l hp hl.2.2.suffix)).1
   simp only [Steps.noMoveB, bind_steps]
   split
   · rename_i a _
@@ -341,7 +382,7 @@ theorem firstWord_rows {h : List Ev} {W : Word} (hg : GoodHist N Lw h)
   · simp [hc] at hW
   · simp only [hc, List.head?_cons, Option.map_some, Option.some.injEq] at hW
     subst hW
-    exact hg.2 c (by rw [hc]; exact List.mem_cons_self)
+    exact hg.2.1 c (by rw [hc]; exact List.mem_cons_self)
 
 /-- **The relation asked of each candidate** of the history's first commitment, within `R` steps a
 candidate. -/
@@ -350,7 +391,7 @@ theorem hdoomB_le {ι : Type} {O : ι → Type} {cl : Word → Counted (List (�
     {R : ℕ} (hr : ∀ o, (r x o).steps ≤ R) :
     PredWithin N Lw (N + Cand + M * (R + 2) + 3) (Steps.hdoomB cl r x) := by
   intro h hg
-  have hN := hg.1
+  have hN := hg.len
   simp only [Steps.hdoomB, bind_steps, Steps.firstWord, priced_steps, priced_val]
   split
   · rename_i W hW
@@ -381,21 +422,20 @@ theorem returns_of_after {α : Type} : ∀ (p : VerifierProgram α) (l : List Ev
          · simp at h)
 
 /-- **A sequence whose continuation is bounded at the values the first part returns.** -/
-theorem bindB_le_ret {α : Type} {p : VerifierProgram α} {dS : List Ev → List Ev → Counted Bool}
+theorem bindB_le_ret {α : Type} {p : CProgram α} (hp : Walk p)
+    {dS : List Ev → List Ev → Counted Bool}
     {dF : α → List Ev → List Ev → Counted Bool} {C₁ C₂ C : ℕ} (hS : Within N Lw C₁ dS)
-    (hF : ∀ a l₁, p.after l₁ = some (.ret a) → Within N Lw C₂ (dF a))
+    (hF : ∀ a l₁, p.erase.after l₁ = some (.ret a) → Within N Lw C₂ (dF a))
     (h1 : C₁ + (3 * N + 4) ≤ C) (h2 : C₂ + (3 * N + 4) ≤ C) :
     Within N Lw C (Steps.bindB p dS dF) := by
   intro h₀ l hl
-  have hN := hl.1
-  simp only [List.length_append] at hN
-  have hw := retSplit_steps_le p l
+  obtain ⟨hw, hN⟩ := walk_le hl (retSplit_steps_le p l hp hl.2.2.suffix)
   simp only [Steps.bindB, bind_steps, retSplit_val]
-  rcases hr : p.retSplit l with _ | ⟨a, l₁, l₂⟩
+  rcases hr : p.erase.retSplit l with _ | ⟨a, l₁, l₂⟩
   · dsimp only
     have := hS h₀ l hl
     omega
-  · obtain ⟨rfl, ha⟩ := VerifierProgram.retSplit_spec p _ hr
+  · obtain ⟨rfl, ha⟩ := VerifierProgram.retSplit_spec p.erase _ hr
     dsimp only
     simp only [List.length_append] at hN hw ⊢
     simp only [bind_steps, tick]
@@ -411,13 +451,13 @@ theorem bindB_le_ret {α : Type} {p : VerifierProgram α} {dS : List Ev → List
       omega
 
 /-- **A sub-program without moves**, its post bounded at the values it returns. -/
-theorem noMoveB_le_ret {α : Type} {p : VerifierProgram α} {post : α → List Ev → Counted Bool}
-    {P C : ℕ} (hP : ∀ a l, p.after l = some (.ret a) → PredWithin N Lw P (post a))
+theorem noMoveB_le_ret {α : Type} {p : CProgram α} (hp : Walk p)
+    {post : α → List Ev → Counted Bool}
+    {P C : ℕ} (hP : ∀ a l, p.erase.after l = some (.ret a) → PredWithin N Lw P (post a))
     (h : 3 * N + 3 + P ≤ C) : Within N Lw C (Steps.noMoveB p post) := by
   intro h₀ l hl
-  have hN := hl.1
-  simp only [List.length_append] at hN
-  have := after_steps_le p l
+  obtain ⟨-, hN⟩ := walk_le hl (after_steps_le p l hp hl.2.2.suffix)
+  have := (walk_le hl (after_steps_le p l hp hl.2.2.suffix)).1
   simp only [Steps.noMoveB, bind_steps]
   split
   · rename_i a heq
