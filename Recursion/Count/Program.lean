@@ -129,5 +129,160 @@ theorem erase_require (c : Counted Bool) (P : Prop) [Decidable P] (h : c.val = d
 
 end CProgram
 
+/-! ## Pacing -/
+
+section Pacing
+
+variable {α β : Type}
+
+open CProgram
+
+@[simp] theorem paced_ret (a : α) (c : ℕ) (Q : α → ℕ → Prop) : Paced (.ret a) c Q = Q a c := rfl
+
+@[simp] theorem paced_fail (c : ℕ) (Q : α → ℕ → Prop) : Paced (.fail : CProgram α) c Q := trivial
+
+@[simp] theorem paced_tick (n : ℕ) (k : CProgram α) (c : ℕ) (Q : α → ℕ → Prop) :
+    Paced (.tick n k) c Q = (n ≤ c ∧ Paced k (c - n) Q) := rfl
+
+@[simp] theorem paced_read (k : E → CProgram α) (c : ℕ) (Q : α → ℕ → Prop) :
+    Paced (.read k) c Q = ∀ x, Paced (k x) (c + gapMax) Q := rfl
+
+@[simp] theorem paced_sample (k : E → CProgram α) (c : ℕ) (Q : α → ℕ → Prop) :
+    Paced (.sample k) c Q = ∀ x, Paced (k x) (c + gapMax) Q := rfl
+
+/-- **Monotonicity**: more credit, a weaker postcondition closed upwards. -/
+theorem Paced.mono {p : CProgram α} : ∀ {c c' : ℕ} {Q Q' : α → ℕ → Prop}, Paced p c Q →
+    c ≤ c' → (∀ a d d', Q a d → d ≤ d' → Q' a d') → Paced p c' Q' := by
+  induction p with
+  | ret _ => intro _ _ _ _ h hc hQ; exact hQ _ _ _ h hc
+  | fail => intros; trivial
+  | read _ ih => intro _ _ _ _ h hc hQ x; exact ih x (h x) (by omega) hQ
+  | sample _ ih => intro _ _ _ _ h hc hQ x; exact ih x (h x) (by omega) hQ
+  | grind _ _ ih => intro _ _ _ _ h hc hQ; exact ih h (by omega) hQ
+  | commit _ _ _ ih => intro _ _ _ _ h hc hQ; exact ⟨h.1, ih h.2 (by omega) hQ⟩
+  | query _ _ _ ih => intro _ _ _ _ h hc hQ; exact ⟨h.1, fun r hr ↦ ih r (h.2 r hr) (by omega) hQ⟩
+  | tick _ _ ih => intro _ _ _ _ h hc hQ; exact ⟨by have := h.1; omega, ih h.2 (by omega) hQ⟩
+
+/-- **Sequencing**: the continuation from the credit the first part leaves. -/
+theorem Paced.bind {p : CProgram α} {f : α → CProgram β} {R : β → ℕ → Prop} :
+    ∀ {c : ℕ} {Q : α → ℕ → Prop}, Paced p c Q → (∀ a d, Q a d → Paced (f a) d R) →
+      Paced (p.bind f) c R := by
+  induction p with
+  | ret _ => intro _ _ h hf; exact hf _ _ h
+  | fail => intros; trivial
+  | read _ ih => intro _ _ h hf x; exact ih x (h x) hf
+  | sample _ ih => intro _ _ h hf x; exact ih x (h x) hf
+  | grind _ _ ih => intro _ _ h hf; exact ih h hf
+  | commit _ _ _ ih => intro _ _ h hf; exact ⟨h.1, ih h.2 hf⟩
+  | query _ _ _ ih => intro _ _ h hf; exact ⟨h.1, fun r hr ↦ ih r (h.2 r hr) hf⟩
+  | tick _ _ ih => intro _ _ h hf; exact ⟨h.1, ih h.2 hf⟩
+
+namespace Pays
+
+theorem paced {L D : ℕ} {p : CProgram α} {Q : α → Prop} (h : Pays L D p Q) {c : ℕ} (hc : L ≤ c) :
+    Paced p c fun a _ ↦ Q a :=
+  (h 0).mono (by omega) fun _ _ _ hq _ ↦ hq.1
+
+theorem weaken {L D L' D' : ℕ} {p : CProgram α} {Q Q' : α → Prop} (h : Pays L D p Q)
+    (hL : L ≤ L') (hD : D' ≤ D) (hQ : ∀ a, Q a → Q' a) : Pays L' D' p Q' := fun c ↦
+  (h c).mono (by omega) fun _ _ _ hq hd ↦ ⟨hQ _ hq.1, by omega⟩
+
+theorem ret {a : α} {Q : α → Prop} (h : Q a) : Pays 0 0 (.ret a) Q := fun c ↦ ⟨h, by omega⟩
+
+theorem fail {L D : ℕ} {Q : α → Prop} : Pays L D (.fail : CProgram α) Q := fun _ ↦ trivial
+
+/-- **Sequencing**: the continuation's lead paid from the first part's gain. -/
+theorem bind {L₁ D₁ L₂ D₂ : ℕ} {p : CProgram α} {f : α → CProgram β} {Q : α → Prop}
+    {R : β → Prop} (h₁ : Pays L₁ D₁ p Q) (h₂ : ∀ a, Q a → Pays L₂ D₂ (f a) R) (h : L₂ ≤ D₁) :
+    Pays L₁ (D₁ - L₂ + D₂) (p >>= f) R := fun c ↦
+  (h₁ c).bind fun a d hq ↦ (h₂ a hq.1 (c + D₁ - L₂)).mono (by omega)
+    fun _ _ _ hr hd ↦ ⟨hr.1, by omega⟩
+
+theorem tick {n L D L' : ℕ} {k : CProgram α} {Q : α → Prop} (h : Pays L D k Q)
+    (hL : n + L ≤ L') : Pays L' D (.tick n k) Q := fun c ↦ ⟨by omega, (h c).mono (by omega)
+  fun _ _ _ hq hd ↦ ⟨hq.1, by omega⟩⟩
+
+theorem event {L D : ℕ} {Q : α → Prop} {p : CProgram α} (h : Pays L D p Q) (hL : L ≤ gapMax)
+    (c : ℕ) : Paced p (c + gapMax) fun a d ↦ Q a ∧ c + (gapMax - L + D) ≤ d :=
+  (h (c + gapMax - L)).mono (by omega) fun _ _ _ hq hd ↦ ⟨hq.1, by omega⟩
+
+theorem read {L D : ℕ} {k : E → CProgram α} {Q : α → Prop} (h : ∀ x, Pays L D (k x) Q)
+    (hL : L ≤ gapMax) : Pays 0 (gapMax - L + D) (.read k) Q := fun c x ↦
+  ((h x).event hL c).mono (by omega) fun _ _ _ hq hd ↦ hq.imp_right fun h ↦ by omega
+
+theorem sample {L D : ℕ} {k : E → CProgram α} {Q : α → Prop} (h : ∀ x, Pays L D (k x) Q)
+    (hL : L ≤ gapMax) : Pays 0 (gapMax - L + D) (.sample k) Q := fun c x ↦
+  ((h x).event hL c).mono (by omega) fun _ _ _ hq hd ↦ hq.imp_right fun h ↦ by omega
+
+theorem grind {L D b : ℕ} {k : CProgram α} {Q : α → Prop} (h : Pays L D k Q)
+    (hL : L ≤ gapMax) : Pays 0 (gapMax - L + D) (.grind b k) Q := fun c ↦
+  (h.event hL c).mono (by omega) fun _ _ _ hq hd ↦ hq.imp_right fun h ↦ by omega
+
+theorem commit {L D ht w : ℕ} {k : CProgram α} {Q : α → Prop} (h : Pays L D k Q)
+    (hL : L ≤ gapMax) (hw : w ≤ 256) : Pays 0 (gapMax - L + D) (.commit ht w k) Q := fun c ↦
+  ⟨hw, (h.event hL c).mono (by omega) fun _ _ _ hq hd ↦ hq.imp_right fun h ↦ by omega⟩
+
+theorem query {L D i : ℕ} {ps : List ℕ} {k : List (List K) → CProgram α} {Q : α → Prop}
+    (h : ∀ rows, RowsShaped rows → Pays L D (k rows) Q) (hL : L ≤ gapMax) (hps : ps.length ≤ 256) :
+    Pays 0 (gapMax - L + D) (.query i ps k) Q := fun c ↦
+  ⟨hps, fun r hr ↦ ((h r hr).event hL c).mono (by omega) fun _ _ _ hq hd ↦
+    hq.imp_right fun h ↦ by omega⟩
+
+theorem lift (x : Counted α) : Pays x.steps 0 (CProgram.lift x) (· = x.val) := tick (ret rfl) (by omega)
+
+theorem require (x : Counted Bool) : Pays x.steps 0 (CProgram.require x) fun _ ↦ True := by
+  refine (bind (D₂ := 0) (lift x) (fun b _ ↦ ?_) (Nat.le_refl 0)).weaken (by omega) (by omega)
+    fun _ h ↦ h
+  by_cases hb : b = true
+  · simp only [hb, ite_true]; exact ret trivial
+  · simp only [hb]; exact fail
+
+theorem liftOption (o : Option α) : Pays 1 0 (CProgram.liftOption o) fun a ↦ o = some a := by
+  cases o with
+  | none => exact tick (L := 0) fail (by omega)
+  | some a => exact tick (ret rfl) (by omega)
+
+theorem readScalar : Pays 0 gapMax CProgram.readScalar fun _ ↦ True :=
+  (read (fun _ ↦ ret trivial) (Nat.zero_le _)).weaken le_rfl (by omega) fun _ h ↦ h
+
+theorem sampleChallenge : Pays 0 gapMax CProgram.sampleChallenge fun _ ↦ True :=
+  (sample (fun _ ↦ ret trivial) (Nat.zero_le _)).weaken le_rfl (by omega) fun _ h ↦ h
+
+theorem readScalars : ∀ n, Pays 0 (n * gapMax) (CProgram.readScalars n) fun l ↦ l.length = n
+  | 0 => ret rfl
+  | n + 1 => by
+    refine (bind readScalar (fun x _ ↦ bind (readScalars n) (fun xs hx ↦ ret (by
+      simp only [List.length_cons, hx])) (Nat.zero_le _)) (Nat.zero_le _)).weaken le_rfl ?_
+      fun _ h ↦ h
+    rw [Nat.succ_mul]; omega
+
+theorem sampleChallenges : ∀ n, Pays 0 (n * gapMax) (CProgram.sampleChallenges n)
+    fun l ↦ l.length = n
+  | 0 => ret rfl
+  | n + 1 => by
+    refine (bind sampleChallenge (fun x _ ↦ bind (sampleChallenges n) (fun xs hx ↦ ret (by
+      simp only [List.length_cons, hx])) (Nat.zero_le _)) (Nat.zero_le _)).weaken le_rfl ?_
+      fun _ h ↦ h
+    rw [Nat.succ_mul]; omega
+
+theorem grindProofOfWork (b : ℕ) : Pays 1 0 (CProgram.grindProofOfWork b) fun _ ↦ True := by
+  unfold CProgram.grindProofOfWork
+  refine tick (L := 0) ?_ (by omega)
+  split
+  · exact ret trivial
+  · exact (grind (ret trivial) (Nat.zero_le _)).weaken le_rfl (Nat.zero_le _) fun _ h ↦ h
+
+theorem readCommitment (ht w : ℕ) (hw : w ≤ 256) :
+    Pays 0 gapMax (CProgram.readCommitment ht w) fun _ ↦ True :=
+  (commit (ret trivial) (Nat.zero_le _) hw).weaken le_rfl (by omega) fun _ h ↦ h
+
+theorem queryOpenings (i : ℕ) (ps : List ℕ) (hps : ps.length ≤ 256) :
+    Pays 0 gapMax (CProgram.queryOpenings i ps) RowsShaped :=
+  (query (fun r hr ↦ ret hr) (Nat.zero_le _) hps).weaken le_rfl (by omega) fun _ h ↦ h
+
+end Pays
+
+end Pacing
+
 end
 end Recursion

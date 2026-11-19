@@ -20,6 +20,14 @@ computation, then `k`. A counted computation enters a program as `lift c`, its s
 value. Its erasure (`erase`) drops the ticks: every counted program of this library is stated
 next to the leanVM program it counts, and that its erasure is that program is proved in
 `Recursion/`. Sequencing is free, as in `Counted`.
+
+**Pacing.** `Paced p c Q`: along every run of `p` from a credit of `c` steps, each event adds
+`gapMax` steps of credit and each tick spends its steps, never more than the credit left; a return
+`a` with credit `d` left satisfies `Q a d`. So the ticks up to any point of a run of a program paced
+from `c` are at most `c + gapMax·e`, `e` the events before it: the verifier computes at most
+`gapMax` steps per event. Pacing also bounds the shapes the program reads: its commitments have
+rows of at most `256` words, its openings at most `256` positions, and it is paced on every opening
+of at most `256` rows of at most `256` words (`RowsShaped`).
 -/
 
 namespace Recursion
@@ -124,6 +132,29 @@ def liftOption : Option α → CProgram α
   | some a => tick 1 (ret a)
 
 end CProgram
+
+/-- **The verifier's computation per event**: `2^40` steps. -/
+def gapMax : ℕ := 2 ^ 40
+
+/-- Rows of an opening of at most `256` rows of at most `256` words. -/
+def RowsShaped (rows : List (List K)) : Prop := rows.length ≤ 256 ∧ ∀ r ∈ rows, r.length ≤ 256
+
+/-- **A paced program**, from a credit of `c` steps: each event adds `gapMax`, each tick spends its
+steps; a return leaves `Q a d`. -/
+def Paced {α : Type} : CProgram α → ℕ → (α → ℕ → Prop) → Prop
+  | .ret a, c, Q => Q a c
+  | .fail, _, _ => True
+  | .read k, c, Q => ∀ x, Paced (k x) (c + gapMax) Q
+  | .sample k, c, Q => ∀ x, Paced (k x) (c + gapMax) Q
+  | .grind _ k, c, Q => Paced k (c + gapMax) Q
+  | .commit _ w k, c, Q => w ≤ 256 ∧ Paced k (c + gapMax) Q
+  | .query _ ps k, c, Q => ps.length ≤ 256 ∧ ∀ rows, RowsShaped rows → Paced (k rows) (c + gapMax) Q
+  | .tick n k, c, Q => n ≤ c ∧ Paced k (c - n) Q
+
+/-- **A program that pays for itself**: from `L` steps of credit more than `c`, it returns with at
+least `c + D` left, its value satisfying `Q`. -/
+def Pays {α : Type} (L D : ℕ) (p : CProgram α) (Q : α → Prop) : Prop :=
+  ∀ c, Paced p (c + L) fun a d ↦ Q a ∧ c + D ≤ d
 
 end
 end Recursion
