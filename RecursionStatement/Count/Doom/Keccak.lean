@@ -263,15 +263,23 @@ def ringB (cl : List ColumnClaim) (pt sv : List E) : List Ev → List Ev → Cou
         ringAliveC (verifierLayout prog s) cl (s.τ 5) pt sv acc q) 6 [])
       fun _ ↦ Steps.noneB)
 
-/-- **`ringPartB`, counted.** -/
-def ringPartB (dS : List ColumnClaim → E × (List E → E) → List Ev → List Ev → Counted Bool)
+/-- **Ring switching, described**: the map's challenges, the target, and the Frobenius
+coefficients of the weight `ringWeight point · coefficients` (`ringSwitch point sv` returns that
+weight as a function). -/
+def ringSwitchD (sv : List E) : VerifierProgram (E × List E) := do
+  let challenges ← VerifierProgram.sampleChallenges ringMapShifts.length
+  return (polyEval (sv.map (phiMap · challenges)) gen, ringCoefficients challenges)
+
+/-- **`ringPartB`, counted**: ring switching described, its target, point and coefficients handed
+to `dS`. -/
+def ringPartB (dS : List ColumnClaim → E × List E × List E → List Ev → List Ev → Counted Bool)
     (cl : List ColumnClaim) (pt sv : List E) : List Ev → List Ev → Counted Bool :=
-  Steps.bindB (ringSwitch pt sv)
+  Steps.bindB (ringSwitchD sv)
     (Steps.frameB (Steps.stackShapeB (verifierLayout prog s).stackLog ρ)
-      (Steps.ringB prog s cs cl pt sv)) fun y ↦ dS cl y
+      (Steps.ringB prog s cs cl pt sv)) fun y ↦ dS cl (y.1, pt, y.2)
 
 /-- **`keccakPartB`, counted.** -/
-def keccakPartB (dS : List ColumnClaim → E × (List E → E) → List Ev → List Ev → Counted Bool)
+def keccakPartB (dS : List ColumnClaim → E × List E × List E → List Ev → List Ev → Counted Bool)
     (cl : List ColumnClaim) : List Ev → List Ev → Counted Bool :=
   Steps.bindB (keccakPhaseClaims (verifierLayout prog s) cl)
     (Steps.frameB (Steps.stackShapeB (verifierLayout prog s).stackLog ρ)

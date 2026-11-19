@@ -184,15 +184,23 @@ theorem closeMsgC_val (c : Params.Cert) (Λ : Finset (Fin (2 ^ (c.κ + c.R)))) (
       (fun u ↦ enc c.κ c.R (msgOfLanes m c.κ cs u)) :=
   closeBC_val _ _ (fun _ _ ↦ rfl) fun _ x ↦ encC_val _ _ (fun _ ↦ rfl) x
 
+theorem wClaimSumC_val {m κ : ℕ} {Φ : List E → Counted E} {Φ' : List E → E}
+    (hΦ : ∀ p, (Φ p).val = Φ' p) {g : (Fin m → Bool) → (Fin κ → Bool) → Counted E}
+    {g' : (Fin m → Bool) → (Fin κ → Bool) → E} (hg : ∀ u x, (g u x).val = g' u x) :
+    (wClaimSumC Φ g).val = claimSum Φ' g' := by
+  simp only [wClaimSumC, sumCube_val, bind_val, priced_val, hΦ, hg, claimSum]
+
 theorem violC_val (c : Params.Cert) (Λ : Finset (Fin (2 ^ (c.κ + c.R)))) (m : ℕ)
-    (F : ℕ → ℕ → Counted E) (Φ : List E → E) (σ : E) :
+    (F : ℕ → ℕ → Counted E) {Φ : List E → Counted E} {Φ' : List E → E}
+    (hΦ : ∀ p, (Φ p).val = Φ' p) (σ : E) :
     (Steps.violC c Λ m F Φ σ).val =
-      Doom.violC c Λ (Whir.Sound.rowsOf m (fun j v ↦ (F j v).val)) Φ σ := by
+      Doom.violC c Λ (Whir.Sound.rowsOf m (fun j v ↦ (F j v).val)) Φ' σ := by
   unfold Steps.violC Doom.violC violB
   rw [bind_val, all_val, ← decodeLanesC_msgs, List.all_map]
   congr 1
   funext cs
-  rw [Function.comp_apply, orC_val, notC_val, step_val, closeMsgC_val]
+  rw [Function.comp_apply, orC_val, notC_val, bind_val, step_val, closeMsgC_val,
+    wClaimSumC_val hΦ (g' := msgOfLanes m c.κ cs) (fun _ _ ↦ rfl)]
 
 theorem oodSepC_val (c : Params.Cert) (Λ : Finset (Fin (2 ^ (c.κ + c.R)))) (m : ℕ)
     (F : ℕ → ℕ → Counted E) (z : List E) :
@@ -365,31 +373,66 @@ theorem foldsNC_level_le {lf : List E} (hk : lf.length ≤ 6) (i : ℕ) (cs : Li
     Nat.mul_le_mul h1 (by omega)
   omega
 
-/-- **`Viol` at a level** on the lanes of a commitment folded `|lf|` times, `m + |lf| ≤ 6`:
-within `whirTestPrice N Lw`. -/
+theorem wClaimPrice_mono {m m' κ κ' W W' G G' : ℕ} (hm : m ≤ m') (hκ : κ ≤ κ') (hW : W ≤ W')
+    (hG : G ≤ G') : wClaimPrice m κ W G ≤ wClaimPrice m' κ' W' G' := by
+  unfold wClaimPrice
+  have : 2 ^ κ * (m + κ + 1 + W + G + 2 + 1) ≤ 2 ^ κ' * (m' + κ' + 1 + W' + G' + 2 + 1) :=
+    Nat.mul_le_mul (pow_le_pow_two hκ) (by omega)
+  have : 2 ^ m * (2 ^ κ * (m + κ + 1 + W + G + 2 + 1) + 1 + 1) ≤
+      2 ^ m' * (2 ^ κ' * (m' + κ' + 1 + W' + G' + 2 + 1) + 1 + 1) :=
+    Nat.mul_le_mul (pow_le_pow_two hm) (by omega)
+  omega
+
+/-- **A weight's sum against a message**, the weight within `W` steps at every point of the
+cubes and the message within `G` at every entry. -/
+theorem wClaimSumC_steps_le {m κ W G : ℕ} {Φ : List E → Counted E}
+    (hΦ : ∀ p, p.length = m + κ → (Φ p).steps ≤ W)
+    {g : (Fin m → Bool) → (Fin κ → Bool) → Counted E} (hg : ∀ u x, (g u x).steps ≤ G) :
+    (wClaimSumC Φ g).steps ≤ wClaimPrice m κ W G := by
+  refine (sumCube_steps_le (B := 2 ^ κ * (m + κ + 1 + W + G + 2 + 1) + 1) fun u ↦
+    (sumCube_steps_le (B := m + κ + 1 + W + G + 2) fun x ↦ ?_)).trans (le_refl _)
+  have h1 := hΦ (bitsL u ++ bitsL x) (by simp [bitsL])
+  have := hg u x
+  simp only [bind_steps, priced_steps, priced_val]
+  omega
+
+/-- **`Viol` at a level** on the lanes of a commitment folded `|lf|` times, `m + |lf| ≤ 6`, the
+weight within `W` steps at every point of `m + κ` coordinates: within `whirTestPrice N Lw W`. -/
 theorem violC_level_le {c : Params.Cert} (hc : WhirLevelOk c) (Λ : Finset (Fin (2 ^ (c.κ + c.R))))
     {m : ℕ} (lf : List E) (hmk : m + lf.length ≤ 6) (i : ℕ) (cs : List (ℕ × ℕ × Word))
     {N Lw : ℕ} (hN : cs.length ≤ N) (hLw : ∀ v, (wordOf cs i v).length ≤ Lw)
-    (Φ : List E → E) (σ : E) :
-    (Steps.violC c Λ m (foldsNC lf (laneOIC i cs)) Φ σ).steps ≤ whirTestPrice N Lw := by
+    {Φ : List E → Counted E} {W : ℕ} (hΦ : ∀ p, p.length = m + c.κ → (Φ p).steps ≤ W) (σ : E) :
+    (Steps.violC c Λ m (foldsNC lf (laneOIC i cs)) Φ σ).steps ≤ whirTestPrice N Lw W := by
   have hd := decodeLanesC_level_le hc lf hmk i cs hN hLw
   have hL := (decodeLanesC_length_le hc.1 m (foldsNC lf (laneOIC i cs))).trans
     hc.2.2.2.2.2.2.1
+  have hκ : c.κ ≤ 28 := by have := hc.2.2.2.2.1; omega
+  have hw : ∀ cs', (wClaimSumC Φ fun u x ↦ msgC m c.κ cs' u x).steps ≤
+      wClaimPrice 6 28 W (msgPrice 6 28) := fun cs' ↦
+    (wClaimSumC_steps_le hΦ (G := msgPrice m c.κ) fun u x ↦ le_of_eq (msgC_steps m c.κ cs' u x)).trans
+      (wClaimPrice_mono (by omega) hκ (le_refl _)
+        ((msgPrice_mono (by omega : m ≤ 6)).trans (msgPrice_mono_κ hκ)))
   have ha := all_steps_le (fun cs' ↦ orC (notC (closeMsgC c Λ m (foldsNC lf (laneOIC i cs)) cs'))
-    (step (decide (claimSum Φ (msgOfLanes m c.κ cs') ≠ σ)))) (whirClosePrice N Lw + 3)
+    (do
+      let v ← wClaimSumC Φ (fun u x ↦ msgC m c.κ cs' u x)
+      step (decide (v ≠ σ))))
+    (whirClosePrice N Lw + wClaimPrice 6 28 W (msgPrice 6 28) + 3)
     (decodeLanesC c m (foldsNC lf (laneOIC i cs))).val fun cs' _ ↦ by
       have := closeMsgC_level_le hc Λ (m := m) (by omega)
         (foldsNC_level_le (lf := lf) (by omega) i cs hN hLw) cs'
-      have := orC_steps_le (notC (closeMsgC c Λ m (foldsNC lf (laneOIC i cs)) cs'))
-        (step (decide (claimSum Φ (msgOfLanes m c.κ cs') ≠ σ)))
+      have := orC_steps_le (notC (closeMsgC c Λ m (foldsNC lf (laneOIC i cs)) cs')) (do
+        let v ← wClaimSumC Φ (fun u x ↦ msgC m c.κ cs' u x)
+        step (decide (v ≠ σ)))
       have := notC_steps_le (closeMsgC c Λ m (foldsNC lf (laneOIC i cs)) cs')
-      simp only [step_steps] at *
+      have := hw cs'
+      simp only [bind_steps, step_steps] at *
       unfold whirClosePrice
       omega
   simp only [Steps.violC, bind_steps]
-  have : (decodeLanesC c m (foldsNC lf (laneOIC i cs))).val.length * (whirClosePrice N Lw + 3 + 1) ≤
+  have : (decodeLanesC c m (foldsNC lf (laneOIC i cs))).val.length *
+      (whirClosePrice N Lw + wClaimPrice 6 28 W (msgPrice 6 28) + 3 + 1) ≤
       whirListMax * (whirListMax * (2 * whirClosePrice N Lw + msgEqPrice 6 28 +
-        2 * oodPrice 6 28 + 12) + whirClosePrice N Lw + 12) := by
+        2 * oodPrice 6 28 + 12) + whirClosePrice N Lw + wClaimPrice 6 28 W (msgPrice 6 28) + 12) := by
     refine Nat.mul_le_mul hL ?_
     omega
   unfold whirTestPrice
@@ -399,8 +442,8 @@ theorem violC_level_le {c : Params.Cert} (hc : WhirLevelOk c) (Λ : Finset (Fin 
 `whirTestPrice N Lw`. -/
 theorem oodSepC_level_le {c : Params.Cert} (hc : WhirLevelOk c)
     (Λ : Finset (Fin (2 ^ (c.κ + c.R)))) {m : ℕ} (hm : m ≤ 6) (i : ℕ) (cs : List (ℕ × ℕ × Word))
-    {N Lw : ℕ} (hN : cs.length ≤ N) (hLw : ∀ v, (wordOf cs i v).length ≤ Lw) (z : List E) :
-    (Steps.oodSepC c Λ m (laneOIC i cs) z).steps ≤ whirTestPrice N Lw := by
+    {N Lw : ℕ} (hN : cs.length ≤ N) (hLw : ∀ v, (wordOf cs i v).length ≤ Lw) (z : List E)
+    (W : ℕ) : (Steps.oodSepC c Λ m (laneOIC i cs) z).steps ≤ whirTestPrice N Lw W := by
   have hd := decodeLanesC_level_le hc [] (by simpa using hm) i cs hN hLw
   simp only [foldsNC] at hd
   have hκ : c.κ ≤ 28 := by have := hc.2.2.2.2.1; omega
@@ -455,6 +498,11 @@ theorem oodSepC_level_le {c : Params.Cert} (hc : WhirLevelOk c)
         Nat.mul_le_mul_left _ (by omega)
       omega
     exact Nat.mul_le_mul hL this
+  have : whirListMax * (whirListMax * (2 * whirClosePrice N Lw + msgEqPrice 6 28 +
+      2 * oodPrice 6 28 + 12) + whirClosePrice N Lw + 12) ≤ whirListMax * (whirListMax *
+        (2 * whirClosePrice N Lw + msgEqPrice 6 28 + 2 * oodPrice 6 28 + 12) +
+          whirClosePrice N Lw + wClaimPrice 6 28 W (msgPrice 6 28) + 12) :=
+    Nat.mul_le_mul_left _ (by omega)
   unfold whirTestPrice
   omega
 

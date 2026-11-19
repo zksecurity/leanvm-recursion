@@ -75,14 +75,16 @@ def doomFrom (cands : CandSource prog)
     (h : List Ev) : Counted Bool :=
   Steps.leanVmB prog input cands dK [] h
 
-/-- A counted doom after the stacked opening's batching challenge. -/
+/-- A counted doom after the stacked opening's batching challenge, ring switching's target, point
+and coefficients given. -/
 abbrev DoomTail : Type :=
-  (s : Sizes) → ℕ → List ColumnClaim → E × (List E → E) → E → List Ev → List Ev → Counted Bool
+  (s : Sizes) → ℕ → List ColumnClaim → E × List E × List E → E → List Ev → List Ev → Counted Bool
 
-/-- **`stackClaims`, counted**: ring switching's claim and the claims on the stack. -/
-def stackClaims (s : Sizes) (cl : List ColumnClaim) (y : E × (List E → E)) :
-    Counted (List StackClaim) :=
-  step (Doom.stackClaims prog s cl y)
+/-- **`stackClaims`, counted**, described: ring switching's claim and the claims on the stack, per
+claim its placement looked up and its point on the stack. -/
+def stackClaims (s : Sizes) (cl : List ColumnClaim) (y : E × List E × List E) :
+    Counted (List (SDesc × E)) :=
+  priced (cl.length * 240 + 200) (stackClaimsD (verifierLayout prog s) cl y.1 y.2.1 y.2.2)
 
 /-- **`leanVmWith`, counted.** -/
 def leanVmWith (cands : CandSource prog) (tail : DoomTail) (h : List Ev) : Counted Bool :=
@@ -95,7 +97,8 @@ def leanVmWith (cands : CandSource prog) (tail : DoomTail) (h : List Ev) : Count
 /-- **`whirTail`, counted.** -/
 def whirTail : DoomTail := fun s ρ cl y ρ' h₀ l ↦ do
   let claims ← Steps.stackClaims prog s cl y
-  Steps.whirB (verifierLayout prog s).stackLog (batchedW claims ρ') ρ (batchedT claims ρ') h₀ l
+  let t ← Steps.batchedTC claims ρ'
+  Steps.whirB (verifierLayout prog s).stackLog claims ρ' ρ t h₀ l
 
 /-- **leanVM's doom, counted.** -/
 def leanVmDoom (h : List Ev) : Counted Bool :=

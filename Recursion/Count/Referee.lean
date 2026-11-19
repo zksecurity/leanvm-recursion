@@ -31,7 +31,7 @@ open LeanVM.Cost
 
 theorem doomConstC_le (prog : LeanIsaProgram) (N Lw : ℕ) :
     (N + 1) * doomK N + doomConstC prog N Lw ≤ doomBound prog N Lw := by
-  unfold doomConstC restConst keccakConst candP doomBound
+  unfold doomConstC restConst keccakConst candP doomBound whirWeightPrice
   omega
 
 theorem nodeEscapeCounted_val (L : List Bytes) (n : TreeNode) :

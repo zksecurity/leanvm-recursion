@@ -30,14 +30,15 @@ for its counted version:
 * `listedOC`: the listed columns of a commitment (`listedO`), a row's length read per column;
 * `violC`, `oodSepC`: `Viol` and `OodSep` at a level: the decoded list, and per message its
   closeness to the oracle on the listed columns (`closeBC`, its encoding at every listed column,
-  `RecursionStatement/Count/Rel/Encode.lean`) and its claim, or per pair of messages their
-  closeness, their equality and their out-of-domain values (`oodValC`). The claim's sum against the
-  level's running weight is one step.
+  `RecursionStatement/Count/Rel/Encode.lean`) and its claim against a counted weight
+  (`wClaimSumC`), or per pair of messages their closeness, their equality and their out-of-domain
+  values (`oodValC`).
 
-`listedPrice N Lw` bounds the listed columns, and `whirTestPrice N Lw` either test, at every level
-of every admissible ladder, on at most `N` commitments with rows of at most `Lw` words
-(`Recursion.Steps.listedOC_steps_le`, `Recursion.Steps.violC_level_le`,
-`Recursion.Steps.oodSepC_level_le`); `whirListPrice N Lw` is their sum.
+`listedPrice N Lw` bounds the listed columns, and `whirTestPrice N Lw W` either test, the weight
+within `W` steps at a point, at every level of every admissible ladder, on at most `N` commitments
+with rows of at most `Lw` words (`Recursion.Steps.listedOC_steps_le`,
+`Recursion.Steps.violC_level_le`, `Recursion.Steps.oodSepC_level_le`); `whirListPrice N Lw W` is
+their sum.
 -/
 
 namespace Recursion.Steps
@@ -116,13 +117,24 @@ def closeMsgC (c : Params.Cert) (Λ : Finset (Fin (2 ^ (c.κ + c.R)))) (m : ℕ)
     (F : ℕ → ℕ → Counted E) (cs : List (Array K)) : Counted Bool :=
   closeBC (certThr c) Λ (oracleC F) fun u x ↦ encC c.κ c.R (fun w ↦ msgC m c.κ cs u w) x
 
+/-- **A weight's sum against a message** (`claimSum`), counted: per point of the two cubes its
+coordinates, the weight there, the message, and a product. -/
+def wClaimSumC {m κ : ℕ} (Φ : List E → Counted E) (g : (Fin m → Bool) → (Fin κ → Bool) → Counted E) :
+    Counted E :=
+  Counted.sumCube m fun u ↦ Counted.sumCube κ fun x ↦ do
+    let p ← priced (m + κ + 1) (bitsL u ++ bitsL x)
+    let v ← Φ p
+    let a ← g u x
+    priced 2 (v * a)
+
 /-- **`Viol` at a level, counted** (`Doom.violC` at the oracle `rowsOf m F`): the decoded list,
 and per message its closeness to the oracle on the listed columns, then its claim. -/
 def violC (c : Params.Cert) (Λ : Finset (Fin (2 ^ (c.κ + c.R)))) (m : ℕ)
-    (F : ℕ → ℕ → Counted E) (Φ : List E → E) (σ : E) : Counted Bool := do
+    (F : ℕ → ℕ → Counted E) (Φ : List E → Counted E) (σ : E) : Counted Bool := do
   let ls ← decodeLanesC c m F
-  Counted.all ls fun cs ↦ orC (notC (closeMsgC c Λ m F cs))
-    (step (decide (claimSum Φ (msgOfLanes m c.κ cs) ≠ σ)))
+  Counted.all ls fun cs ↦ orC (notC (closeMsgC c Λ m F cs)) (do
+    let v ← wClaimSumC Φ (fun u x ↦ msgC m c.κ cs u x)
+    step (decide (v ≠ σ)))
 
 /-- **`OodSep` at a level, counted** (`Doom.oodSepC` at the oracle `rowsOf m F`): the decoded
 list, and per pair of messages their closeness, their equality and their out-of-domain values. -/
@@ -146,18 +158,23 @@ def whirDecodePrice (N Lw : ℕ) : ℕ :=
 rows of at most `192·(N + 3·Lw + 13)` steps an entry, messages of `2^28` coefficients. -/
 def whirClosePrice (N Lw : ℕ) : ℕ := closePrice 28 6 28 (13 + 192 * (N + 3 * Lw + 13))
 
-/-- **A level's list test**, `Viol` or `OodSep`: the decoded list, and per message its closeness
-and claim, per pair of messages their closeness, equality and out-of-domain values. -/
-def whirTestPrice (N Lw : ℕ) : ℕ :=
+/-- **A weight's sum against a message** of `2^m` rows of `2^κ` coefficients, the weight within
+`W` steps at a point and the message within `G` steps at an entry. -/
+def wClaimPrice (m κ W G : ℕ) : ℕ := 2 ^ m * (2 ^ κ * (m + κ + 1 + W + G + 2 + 1) + 1 + 1) + 1
+
+/-- **A level's list test**, `Viol` or `OodSep`, the weight within `W` steps at a point: the
+decoded list, and per message its closeness and claim, per pair of messages their closeness,
+equality and out-of-domain values. -/
+def whirTestPrice (N Lw W : ℕ) : ℕ :=
   whirDecodePrice N Lw + whirListMax * (whirListMax * (2 * whirClosePrice N Lw + msgEqPrice 6 28 +
-    2 * oodPrice 6 28 + 12) + whirClosePrice N Lw + 12) + 1
+    2 * oodPrice 6 28 + 12) + whirClosePrice N Lw + wClaimPrice 6 28 W (msgPrice 6 28) + 12) + 1
 
 /-- **The listed columns of a commitment**, at most `2^28` columns. -/
 def listedPrice (N Lw : ℕ) : ℕ :=
   N + 1 + (2 ^ 28 + 1) + (2 ^ 28 * (N + 2 + (Lw + 1) + 1) + 1) + (2 ^ 28 + 1)
 
 /-- **A level's listed columns and list test.** -/
-def whirListPrice (N Lw : ℕ) : ℕ := listedPrice N Lw + whirTestPrice N Lw
+def whirListPrice (N Lw W : ℕ) : ℕ := listedPrice N Lw + whirTestPrice N Lw W
 
 end
 end Recursion.Steps

@@ -446,6 +446,15 @@ theorem keccakPhaseKB_le (prog : LeanIsaProgram) (s : Sizes)
     ((lanesOf claims).headD default).point ((lanesOf claims).map (·.value)) hi
   exact bindB_le hg (fun _ ↦ noneB_le (le_refl 1)) (by omega) (by omega)
 
+/-- **Ring switching's coefficients**: `64`. -/
+theorem ringSwitchD_length {sv : List E} {l : List Ev} {y : E × List E}
+    (h : (ringSwitchD sv).after l = some (.ret y)) : y.2.length = 64 := by
+  have hr := returns_of_after _ _ h
+  unfold ringSwitchD at hr
+  obtain ⟨ch, -, hr⟩ := VerifierProgram.returns_bind hr
+  rw [VerifierProgram.returns_ret hr]
+  simp only [ringCoefficients, List.length_map, List.length_range, kBits]
+
 section Ring
 
 variable (prog : LeanIsaProgram) (s : Sizes) (ρ : ℕ)
@@ -466,18 +475,19 @@ theorem ringB_le (cl : List ColumnClaim) (hcl : cl.length ≤ 550) (pt sv : List
       q).trans (by unfold keccakRelPrice; omega)) _ _)
     (fun _ ↦ noneB_le (le_refl 1)) (le_refl _) (by omega)) (by omega)
 
-theorem ringPartB_le {dS : List ColumnClaim → E × (List E → E) → List Ev → List Ev → Counted Bool}
-    {CS : ℕ} (hS : ∀ cl y, Within N Lw CS (dS cl y))
+theorem ringPartB_le
+    {dS : List ColumnClaim → E × List E × List E → List Ev → List Ev → Counted Bool}
+    {CS : ℕ} (hS : ∀ cl y, cl.length ≤ 550 → y.2.2.length ≤ 64 → Within N Lw CS (dS cl y))
     (hCS : 2 * N + 9 + Cs + M * (keccakRelPrice + 10) + 2 * (3 * N + 4) ≤ CS)
     (cl : List ColumnClaim) (hcl : cl.length ≤ 550) (pt sv : List E) :
     Within N Lw (CS + (3 * N + 4)) (Steps.ringPartB prog s ρ cs dS cl pt sv) :=
-  bindB_le (frameB_le (stackShapeB_le _ _) (ringB_le prog s hcs hμ cl hcl pt sv) (le_refl _))
-    (fun y ↦ hS cl y) (by omega) (le_refl _)
+  bindB_le_ret (frameB_le (stackShapeB_le _ _) (ringB_le prog s hcs hμ cl hcl pt sv) (le_refl _))
+    (fun y _ hy ↦ hS cl _ hcl (by rw [ringSwitchD_length hy])) (by omega) (le_refl _)
 
 /-- **The Keccak phase and ring switching**, followed by `dS`. -/
 theorem keccakPartB_le
-    {dS : List ColumnClaim → E × (List E → E) → List Ev → List Ev → Counted Bool}
-    {CS : ℕ} (hS : ∀ cl y, Within N Lw CS (dS cl y))
+    {dS : List ColumnClaim → E × List E × List E → List Ev → List Ev → Counted Bool}
+    {CS : ℕ} (hS : ∀ cl y, cl.length ≤ 550 → y.2.2.length ≤ 64 → Within N Lw CS (dS cl y))
     (hCS : 2 * N + 13 + Cs + M * (keccakRelPrice + 2 * keccakFamPrice + 10) + 21 * (3 * N + 4) ≤
       CS)
     (cl : List ColumnClaim) (hcl : cl.length ≤ 550) :

@@ -8,6 +8,7 @@ module
 
 public import Recursion.Count.Doom.Rules
 public import Recursion.Count.Run
+public import LeanVM.Protocol.Verifier.Deferred
 
 /-!
 # Steps per event
@@ -354,6 +355,70 @@ theorem hdoomB_le {ι : Type} {O : ι → Type} {cl : Word → Counted (List (�
     have : (cl W).val.length * (R + 1 + 1) ≤ M * (R + 2) := Nat.mul_le_mul_right _ hc.2
     omega
   · simp only [step_steps]; omega
+
+theorem returns_of_after {α : Type} : ∀ (p : VerifierProgram α) (l : List Ev) {a : α},
+    p.after l = some (.ret a) → VerifierProgram.Returns p a
+  | p, [], a, h => by
+    simp only [VerifierProgram.after, Option.some.injEq] at h
+    subst h
+    exact .ret a
+  | p, e :: es, a, h => by
+    cases p <;> cases e <;> simp only [VerifierProgram.after, reduceCtorEq] at h
+    all_goals first
+      | exact .read _ (returns_of_after _ es h)
+      | exact .sample _ (returns_of_after _ es h)
+      | exact .query _ _ _ (returns_of_after _ es h)
+      | (split at h
+         · first
+           | exact .grind _ (returns_of_after _ es h)
+           | exact .commit _ _ (returns_of_after _ es h)
+         · simp at h)
+
+/-- **A sequence whose continuation is bounded at the values the first part returns.** -/
+theorem bindB_le_ret {α : Type} {p : VerifierProgram α} {dS : List Ev → List Ev → Counted Bool}
+    {dF : α → List Ev → List Ev → Counted Bool} {C₁ C₂ C : ℕ} (hS : Within N Lw C₁ dS)
+    (hF : ∀ a l₁, p.after l₁ = some (.ret a) → Within N Lw C₂ (dF a))
+    (h1 : C₁ + (3 * N + 4) ≤ C) (h2 : C₂ + (3 * N + 4) ≤ C) :
+    Within N Lw C (Steps.bindB p dS dF) := by
+  intro h₀ l hl
+  have hN := hl.1
+  simp only [List.length_append] at hN
+  have hw := retSplit_steps_le p l
+  simp only [Steps.bindB, bind_steps, retSplit_val]
+  rcases hr : p.retSplit l with _ | ⟨a, l₁, l₂⟩
+  · dsimp only
+    have := hS h₀ l hl
+    omega
+  · obtain ⟨rfl, ha⟩ := VerifierProgram.retSplit_spec p _ hr
+    dsimp only
+    simp only [List.length_append] at hN hw ⊢
+    simp only [bind_steps, tick]
+    split
+    · have := hS h₀ l₁ (GoodHist.prefix (l := l₂) (by rw [List.append_assoc]; exact hl))
+      have : (l₁.length + 1) * doomK N ≤ (l₁.length + l₂.length + 1) * doomK N :=
+        Nat.mul_le_mul_right _ (by omega)
+      omega
+    · simp only [bind_steps, append_steps, append_val]
+      have := hF a l₁ ha (h₀ ++ l₁) l₂ (by rw [List.append_assoc]; exact hl)
+      have : (l₂.length + 1) * doomK N ≤ (l₁.length + l₂.length + 1) * doomK N :=
+        Nat.mul_le_mul_right _ (by omega)
+      omega
+
+/-- **A sub-program without moves**, its post bounded at the values it returns. -/
+theorem noMoveB_le_ret {α : Type} {p : VerifierProgram α} {post : α → List Ev → Counted Bool}
+    {P C : ℕ} (hP : ∀ a l, p.after l = some (.ret a) → PredWithin N Lw P (post a))
+    (h : 3 * N + 3 + P ≤ C) : Within N Lw C (Steps.noMoveB p post) := by
+  intro h₀ l hl
+  have hN := hl.1
+  simp only [List.length_append] at hN
+  have := after_steps_le p l
+  simp only [Steps.noMoveB, bind_steps]
+  split
+  · rename_i a heq
+    simp only [bind_steps, append_steps, append_val]
+    have := hP a l (by rw [← after_val]; exact heq) (h₀ ++ l) hl
+    exact le_bound_succ (by omega)
+  · simp only [step_steps]; exact le_bound_succ (by omega)
 
 end
 end Recursion.Steps

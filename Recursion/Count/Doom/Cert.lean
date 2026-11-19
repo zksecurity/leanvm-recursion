@@ -81,22 +81,48 @@ theorem doomFrom_val (cands : Steps.CandSource prog)
   simp only [Steps.doomFrom, Doom.doomFrom]
   rw [← val₂_apply, leanVmB_val₂]
 
-/-- The doom after the batching challenge a counted tail computes. -/
-def valT (tail : Steps.DoomTail) : Doom.DoomTail prog :=
-  fun s ρ cl y ρ' ↦ val₂ (tail s ρ cl y ρ')
-
-theorem leanVmWith_val (cands : Steps.CandSource prog) (tail : Steps.DoomTail) (h : List Ev) :
-    (Steps.leanVmWith prog input cands tail h).val =
-      Doom.leanVmWith prog input (valS prog cands) (valT prog tail) h := by
-  simp only [Steps.leanVmWith, Doom.leanVmWith, doomFrom_val, keccakPartB_val₂, Steps.stackClaims,
-    val₂_step_bind, stackedWithB_val₂, firstCandsWith_val]
+/-- **The stacked opening after ring switching**, at the target, point and coefficients `y`:
+the stacked opening at ring switching's weight `ringWeight y.2.1 · y.2.2`. -/
+theorem stackedTail_val (cands : Steps.CandSource prog) {tail : Steps.DoomTail}
+    {tail' : Doom.DoomTail prog}
+    (ht : ∀ s ρ cl y ρ', val₂ (tail s ρ cl y ρ') =
+      tail' s ρ cl (y.1, fun r' ↦ ringWeight y.2.1 r' y.2.2) ρ')
+    (s : Sizes) (ρ : ℕ) (cl : List ColumnClaim) (y : E × List E × List E) :
+    val₂ (fun h₀ l ↦ (do
+      let claims ← Steps.stackClaims prog s cl y
+      Steps.stackedWithB (verifierLayout prog s).stackLog ρ claims (cands s ρ) (tail s ρ cl y) h₀
+        l)) =
+      Doom.stackedWithB (verifierLayout prog s).stackLog ρ
+        (Doom.stackClaims prog s cl (y.1, fun r' ↦ ringWeight y.2.1 r' y.2.2)) (valS prog cands s ρ)
+        (tail' s ρ cl (y.1, fun r' ↦ ringWeight y.2.1 r' y.2.2)) := by
+  rw [Steps.stackClaims, val₂_priced_bind, stackedWithB_val₂, stackClaimsD_claims]
+  simp only [ht]
   rfl
 
-theorem whirTail_val : valT prog (Steps.whirTail prog) = Doom.whirTail prog := by
-  funext s ρ cl y ρ' h₀ l
-  simp only [valT, val₂_apply, Steps.whirTail, Doom.whirTail, bind_val, Steps.stackClaims,
-    step_val]
+theorem leanVmWith_val (cands : Steps.CandSource prog) {tail : Steps.DoomTail}
+    {tail' : Doom.DoomTail prog}
+    (ht : ∀ s ρ cl y ρ', val₂ (tail s ρ cl y ρ') =
+      tail' s ρ cl (y.1, fun r' ↦ ringWeight y.2.1 r' y.2.2) ρ') (h : List Ev) :
+    (Steps.leanVmWith prog input cands tail h).val =
+      Doom.leanVmWith prog input (valS prog cands) tail' h := by
+  simp only [Steps.leanVmWith, Doom.leanVmWith, doomFrom_val]
+  congr 1
+  funext s ρ cl
+  rw [keccakPartB_val₂ prog s ρ _ (dS' := fun cl y ↦ Doom.stackedWithB
+    (verifierLayout prog s).stackLog ρ (Doom.stackClaims prog s cl y) (valS prog cands s ρ)
+    (tail' s ρ cl y)) (stackedTail_val prog cands ht s ρ)]
+  simp only [firstCandsWith_val]
+  rfl
+
+theorem whirTail_val (s : Sizes) (ρ : ℕ) (cl : List ColumnClaim) (y : E × List E × List E)
+    (ρ' : E) : val₂ (Steps.whirTail prog s ρ cl y ρ') =
+      Doom.whirTail prog s ρ cl (y.1, fun r' ↦ ringWeight y.2.1 r' y.2.2) ρ' := by
+  funext h₀ l
+  simp only [val₂_apply, Steps.whirTail, Doom.whirTail, bind_val, Steps.stackClaims, priced_val,
+    batchedTC_val, stackClaimsD_claims]
   rw [← val₂_apply, whirB_val₂]
+  simp only [bW, stackClaimsD_claims]
+  rfl
 
 theorem stackCands_valS : valS prog (Steps.stackCands prog) = Doom.stackCands prog := by
   funext s ρ W
@@ -105,7 +131,7 @@ theorem stackCands_valS : valS prog (Steps.stackCands prog) = Doom.stackCands pr
 /-- **The counted doom computes leanVM's doom computed.** -/
 theorem leanVmDoom_val (h : List Ev) :
     (Steps.leanVmDoom prog input h).val = Recursion.leanVmDoom prog input h := by
-  rw [Steps.leanVmDoom, leanVmWith_val, stackCands_valS, whirTail_val]
+  rw [Steps.leanVmDoom, leanVmWith_val prog input _ (whirTail_val prog), stackCands_valS]
   rfl
 
 /-- **The counted escape game computes the escape game**: the counted escape checker at the

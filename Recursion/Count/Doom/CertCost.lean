@@ -35,36 +35,6 @@ open Recursion.Counted
 
 variable {N Lw : ℕ}
 
-/-- **A sequence whose continuation is bounded at the values the first part returns.** -/
-theorem bindB_le_ret {α : Type} {p : VerifierProgram α} {dS : List Ev → List Ev → Counted Bool}
-    {dF : α → List Ev → List Ev → Counted Bool} {C₁ C₂ C : ℕ} (hS : Within N Lw C₁ dS)
-    (hF : ∀ a l₁, p.after l₁ = some (.ret a) → Within N Lw C₂ (dF a))
-    (h1 : C₁ + (3 * N + 4) ≤ C) (h2 : C₂ + (3 * N + 4) ≤ C) :
-    Within N Lw C (Steps.bindB p dS dF) := by
-  intro h₀ l hl
-  have hN := hl.1
-  simp only [List.length_append] at hN
-  have hw := retSplit_steps_le p l
-  simp only [Steps.bindB, bind_steps, retSplit_val]
-  rcases hr : p.retSplit l with _ | ⟨a, l₁, l₂⟩
-  · dsimp only
-    have := hS h₀ l hl
-    omega
-  · obtain ⟨rfl, ha⟩ := VerifierProgram.retSplit_spec p _ hr
-    dsimp only
-    simp only [List.length_append] at hN hw ⊢
-    simp only [bind_steps, tick]
-    split
-    · have := hS h₀ l₁ (GoodHist.prefix (l := l₂) (by rw [List.append_assoc]; exact hl))
-      have : (l₁.length + 1) * doomK N ≤ (l₁.length + l₂.length + 1) * doomK N :=
-        Nat.mul_le_mul_right _ (by omega)
-      omega
-    · simp only [bind_steps, append_steps, append_val]
-      have := hF a l₁ ha (h₀ ++ l₁) l₂ (by rw [List.append_assoc]; exact hl)
-      have : (l₂.length + 1) * doomK N ≤ (l₁.length + l₂.length + 1) * doomK N :=
-        Nat.mul_le_mul_right _ (by omega)
-      omega
-
 /-- The candidates' price at an admissible shape, and their number. -/
 def candP (Lw : ℕ) : ℕ := stackCandPrice Lw + 1
 
@@ -72,18 +42,32 @@ variable (prog : LeanIsaProgram) (input : PublicInput)
 
 /-- **The tail and the stacked opening**: the constant of what follows the public input. -/
 def keccakConst (N Lw : ℕ) : ℕ :=
-  4 * N + 2 * candP Lw + 10 * 2 ^ 12 + 64 + 24 * (3 * N + 4) + 3 * whirListPrice N Lw +
+  5 * N + 2 * candP Lw + 2 ^ 12 * (holdPrice + 2) + 10 * 2 ^ 12 + 268200 + 24 * (3 * N + 4) +
+    3 * whirListPrice N Lw whirWPrice + glueSumPrice + tailClaimPrice +
     (2 ^ 12 * (pubCandPrice 548 + 1) + (165 ^ 2 + 2 * 165 + 1) + 600) +
     2 ^ 12 * (keccakRelPrice + 2 * keccakFamPrice + 10)
 
+theorem stackClaimsD_fits (layout : Layout) {cl : List ColumnClaim} (hcl : cl.length ≤ 550)
+    (t : E) (r : List E) {cf : List E} (hcf : cf.length ≤ 64) :
+    BcFits (stackClaimsD layout cl t r cf) := by
+  refine ⟨by simp only [stackClaimsD, List.length_cons, List.length_map]; omega, fun d hd ↦ ?_⟩
+  simp only [stackClaimsD, List.mem_cons, List.mem_map] at hd
+  rcases hd with rfl | ⟨c, -, rfl⟩
+  · exact hcf
+  · trivial
+
 theorem whirTail_le {s : Sizes} {ρ : ℕ} (hadm : Whir.Admissible (verifierLayout prog s).stackLog ρ)
-    (cl : List ColumnClaim) (y : E × (List E → E)) (ρ' : E) :
-    Within N Lw (2 * N + 5 + whirInv N Lw (candP Lw) (2 ^ 12) + 17 * (3 * N + 4))
+    (cl : List ColumnClaim) (hcl : cl.length ≤ 550) (y : E × List E × List E)
+    (hy : y.2.2.length ≤ 64) (ρ' : E) :
+    Within N Lw (2 * N + 133860 + whirInv N Lw (candP Lw) (2 ^ 12) + 17 * (3 * N + 4))
       (Steps.whirTail prog s ρ cl y ρ') := fun h₀ l hl ↦ by
-  have := whirB_le (N := N) (Lw := Lw) (verifierLayout prog s).stackLog
-    (batchedW (Doom.stackClaims prog s cl y) ρ') hadm (batchedT (Doom.stackClaims prog s cl y) ρ')
-    h₀ l hl
-  simp only [Steps.whirTail, Steps.stackClaims, bind_steps, step_steps, step_val]
+  have hbc := stackClaimsD_fits (verifierLayout prog s) hcl y.1 y.2.1 hy
+  have := whirB_le (N := N) (Lw := Lw) (verifierLayout prog s).stackLog hbc ρ' hadm
+    (batchedTC (stackClaimsD (verifierLayout prog s) cl y.1 y.2.1 y.2.2) ρ').val h₀ l hl
+  have hb : (batchedTC (stackClaimsD (verifierLayout prog s) cl y.1 y.2.1 y.2.2) ρ').steps ≤
+      1655 := by
+    simp only [batchedTC, priced_steps]; have := hbc.1; omega
+  simp only [Steps.whirTail, Steps.stackClaims, bind_steps, priced_steps, priced_val]
   simp only [whirInv, candP] at *
   omega
 
@@ -97,14 +81,15 @@ theorem keccakTail_le {s : Sizes} {ρ : ℕ}
           (Steps.whirTail prog s ρ cl y) h₀ l) cl) := by
   have hc := stackCands_le (Lw := Lw) prog hadm
   refine (keccakPartB_le prog s ρ (firstCandsWith_le (N := N) hc) hadm.2.1
-    (CS := 4 * N + 2 * candP Lw + 10 * 2 ^ 12 + 64 + 21 * (3 * N + 4) +
-      3 * whirListPrice N Lw + 2 ^ 12 * (keccakRelPrice + 2 * keccakFamPrice + 10))
-    (fun cl y h₀ l hl ↦ ?_)
+    (CS := 5 * N + 2 * candP Lw + 2 ^ 12 * (holdPrice + 2) + 268150 + 21 * (3 * N + 4) +
+      3 * whirListPrice N Lw whirWPrice + glueSumPrice + tailClaimPrice +
+      2 ^ 12 * (keccakRelPrice + 2 * keccakFamPrice + 10))
+    (fun cl y hcl hy h₀ l hl ↦ ?_)
     (by simp only [candP]; omega) cl (by omega)).mono (by unfold keccakConst; omega)
-  have := stackedWithB_le (N := N) (verifierLayout prog s).stackLog (R := ρ)
-    (Doom.stackClaims prog s cl y) hc (fun ρ' ↦ whirTail_le prog hadm cl y ρ')
-    (by simp only [whirInv, candP]; omega) h₀ l hl
-  simp only [Steps.stackClaims, bind_steps, step_steps, step_val]
+  have hbc := stackClaimsD_fits (verifierLayout prog s) hcl y.1 y.2.1 hy
+  have := stackedWithB_le (N := N) (verifierLayout prog s).stackLog hbc hadm.2.1 (R := ρ) hc
+    (fun ρ' ↦ whirTail_le prog hadm cl hcl y hy ρ') (by simp only [whirInv, candP]; omega) h₀ l hl
+  simp only [Steps.stackClaims, bind_steps, priced_steps, priced_val]
   simp only [whirInv, candP] at *
   omega
 

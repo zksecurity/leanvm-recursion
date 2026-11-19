@@ -10,6 +10,7 @@ public import RecursionStatement.Count.Doom.Keccak
 public import Recursion.Count.Doom.Pub
 public import Recursion.Count.Rel.Ring
 public import Recursion.Count.Rel.KeccakFam
+public import LeanVM.Protocol.EndToEnd.Sound.Frame
 
 /-!
 # The counted Keccak reduction's values
@@ -199,20 +200,55 @@ theorem ringB_val₂ (cl : List ColumnClaim) (pt sv : List E) :
     exact Bool.eq_iff_iff.mpr ((ringAliveC_iff _ _ _ _ _ _ _).trans decide_eq_true_iff.symm)
   simp only [Steps.ringB, Doom.ringB, iteD_val₂, bindB_val₂, doomSampleNB_val₂, hr, noneB_val₂]
 
-theorem ringPartB_val₂ (dS : List ColumnClaim → E × (List E → E) → List Ev → List Ev → Counted Bool)
+theorem retSplit_bind_ret {α β : Type} (f : α → β) (p : VerifierProgram α) (l : List Ev) :
+    (p.bind fun a ↦ VerifierProgram.ret (f a)).retSplit l =
+      (p.retSplit l).map fun s ↦ (f s.1, s.2) := by
+  rcases hp : p.retSplit l with _ | ⟨a, l₁, l₂⟩
+  · rcases hb : (p.bind fun a ↦ VerifierProgram.ret (f a)).retSplit l with _ | ⟨b, l₁, l₂⟩
+    · rfl
+    · obtain ⟨rfl, h⟩ := VerifierProgram.retSplit_eq_some_iff.1 hb
+      obtain ⟨a, m₁, m₂, rfl, ha, -⟩ := Sound.after_bind_ret h
+      have := VerifierProgram.retSplit_of_after p m₁ (m₂ ++ l₂) ha
+      rw [← List.append_assoc, hp] at this
+      cases this
+  · obtain ⟨rfl, h⟩ := VerifierProgram.retSplit_eq_some_iff.1 hp
+    exact VerifierProgram.retSplit_eq_some_iff.2
+      ⟨rfl, by rw [VerifierProgram.after_bind_of_after _ p l₁ h]; rfl⟩
+
+theorem ringSwitch_bindB (pt sv : List E) (dS : List Ev → List Ev → Bool)
+    (dF : E × (List E → E) → List Ev → List Ev → Bool) :
+    Doom.bindB (ringSwitch pt sv) dS dF =
+      Doom.bindB (ringSwitchD sv) dS fun y ↦ dF (y.1, fun r' ↦ ringWeight pt r' y.2) := by
+  funext h₀ l
+  have e1 : ringSwitch pt sv = (VerifierProgram.sampleChallenges ringMapShifts.length).bind
+      fun ch ↦ VerifierProgram.ret (polyEval (sv.map (phiMap · ch)) gen,
+        fun r' ↦ ringWeight pt r' (ringCoefficients ch)) := rfl
+  have e2 : ringSwitchD sv = (VerifierProgram.sampleChallenges ringMapShifts.length).bind
+      fun ch ↦ VerifierProgram.ret (polyEval (sv.map (phiMap · ch)) gen, ringCoefficients ch) :=
+    rfl
+  simp only [Doom.bindB, e1, e2, retSplit_bind_ret]
+  cases (VerifierProgram.sampleChallenges ringMapShifts.length).retSplit l <;> rfl
+
+theorem ringPartB_val₂
+    {dS : List ColumnClaim → E × List E × List E → List Ev → List Ev → Counted Bool}
+    {dS' : List ColumnClaim → E × (List E → E) → List Ev → List Ev → Bool}
+    (hS : ∀ cl y, val₂ (dS cl y) = dS' cl (y.1, fun r' ↦ ringWeight y.2.1 r' y.2.2))
     (cl : List ColumnClaim) (pt sv : List E) :
     val₂ (Steps.ringPartB prog s ρ cs dS cl pt sv) =
-      Doom.ringPartB prog s ρ (fun h ↦ (cs h).val) (fun cl y ↦ val₂ (dS cl y)) cl pt sv := by
-  simp only [Steps.ringPartB, Doom.ringPartB, bindB_val₂, frameB_val₂, ringB_val₂]
+      Doom.ringPartB prog s ρ (fun h ↦ (cs h).val) dS' cl pt sv := by
+  simp only [Steps.ringPartB, Doom.ringPartB, bindB_val₂, frameB_val₂, ringB_val₂, hS,
+    ringSwitch_bindB]
   rfl
 
 theorem keccakPartB_val₂
-    (dS : List ColumnClaim → E × (List E → E) → List Ev → List Ev → Counted Bool)
+    {dS : List ColumnClaim → E × List E × List E → List Ev → List Ev → Counted Bool}
+    {dS' : List ColumnClaim → E × (List E → E) → List Ev → List Ev → Bool}
+    (hS : ∀ cl y, val₂ (dS cl y) = dS' cl (y.1, fun r' ↦ ringWeight y.2.1 r' y.2.2))
     (cl : List ColumnClaim) :
     val₂ (Steps.keccakPartB prog s ρ cs dS cl) =
-      Doom.keccakPartB prog s ρ (fun h ↦ (cs h).val) (fun cl y ↦ val₂ (dS cl y)) cl := by
+      Doom.keccakPartB prog s ρ (fun h ↦ (cs h).val) dS' cl := by
   simp only [Steps.keccakPartB, Doom.keccakPartB, bindB_val₂, frameB_val₂, keccakPhaseKB_val₂,
-    iteD_val₂, ringPartB_val₂]
+    iteD_val₂, ringPartB_val₂ prog s ρ cs hS]
   rfl
 
 end
