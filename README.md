@@ -325,7 +325,7 @@ In each bound the first terms come from leanVM's analysis against a random oracl
 **A permutation split in two.** leanVM's proof system proves Keccak-f[1600] in two segments of twelve rounds and commits to the states between them, so doom evaluates the two segments. In the model above, the random permutation that computes the challenges is independent of the Keccak inside doom. Two results let the test for doom read the halves of the permutation that computes the challenges.
 
 - `SplitGroupEscape` bounds escapes when the permutation is $V \circ U$ for two independent uniform permutations and the test for doom may read both halves.
-- The referee's doom is written with two segment functions as parameters (`doomAt`), and is such a test. At any two functions an escape from it is as rare over uniform challenges as leanVM's bound says (`segmentDoomSparse`). At Keccak's own two segments, which are permutations, it is the referee's doom, leanVM's on the histories the verifier can reach (`leanVmDoomDecides`, `splitDoomDecides`).
+- The referee's doom is written with two segment functions as parameters (`doomAt`), and is such a test. At any two functions an escape from it is as rare over uniform challenges as leanVM's bound says (`segmentDoomSparse`). At Keccak's own two segments, which are permutations, it is leanVM's doom on the histories the verifier can reach (`leanVmDoomDecides`, `splitDoomDecides`).
 
 These are bounds on escapes at ideal halves. They do not bound acceptance at $V \circ U$, and they are not statements about Keccak. [The five games](docs/games.md) has the statements and the numbers.
 
