@@ -259,6 +259,109 @@ theorem bindB_le_consumes {p : CProgram α} (hpw : Walk p) (hp : Consumes p)
         rw [← Nat.succ_mul]; exact Nat.mul_le_mul_right _ (by omega)
       omega
 
+/-- **A sequence whose first part reads an event before it returns**, its continuation bounded at
+the values the first part returns. -/
+theorem bindB_le_consumes_ret {p : CProgram α} (hpw : Walk p) (hp : Consumes p)
+    {dS : List Ev → List Ev → Counted Bool} {dF : α → List Ev → List Ev → Counted Bool}
+    {C₁ C₂ : ℕ} (hS : Within N Lw C₁ dS)
+    (hF : ∀ a l₁, HistShaped l₁ → p.erase.after l₁ = some (.ret a) → Within N Lw C₂ (dF a))
+    (h1 : C₁ + (3 * N + 4) ≤ C) (h2 : C₂ + (3 * N + 4) ≤ C + doomK N) :
+    Within N Lw C (Steps.bindB p dS dF) := by
+  intro h₀ l hl
+  obtain ⟨hw, hN⟩ := walk_le hl (retSplit_steps_le p l hpw hl.2.2.suffix)
+  simp only [Steps.bindB, bind_steps, retSplit_val]
+  rcases hr : p.erase.retSplit l with _ | ⟨a, l₁, l₂⟩
+  · dsimp only
+    have := hS h₀ l hl
+    omega
+  · have hne := hp l a l₁ l₂ hr
+    have h1' : 1 ≤ l₁.length := List.length_pos_iff.mpr hne
+    obtain ⟨rfl, ha⟩ := VerifierProgram.retSplit_spec p.erase _ hr
+    dsimp only
+    simp only [List.length_append] at hN hw ⊢
+    simp only [bind_steps, tick]
+    split
+    · have := hS h₀ l₁ (GoodHist.prefix (l := l₂) (by rw [List.append_assoc]; exact hl))
+      have : (l₁.length + 1) * doomK N ≤ (l₁.length + l₂.length + 1) * doomK N :=
+        Nat.mul_le_mul_right _ (by omega)
+      omega
+    · simp only [bind_steps, append_steps, append_val]
+      have := hF a l₁ hl.2.2.suffix.prefix ha (h₀ ++ l₁) l₂ (by rw [List.append_assoc]; exact hl)
+      have hm : (l₂.length + 1) * doomK N + doomK N ≤ (l₁.length + l₂.length + 1) * doomK N := by
+        rw [← Nat.succ_mul]; exact Nat.mul_le_mul_right _ (by omega)
+      omega
+
+/-- **What a paced program returns** along a shaped history satisfies its postcondition. -/
+theorem _root_.Recursion.Paced.ret_of_after {p : CProgram α} : ∀ {c : ℕ} {Q : α → ℕ → Prop}, Paced p c Q →
+    ∀ (l : List Ev) {a : α}, HistShaped l → p.erase.after l = some (.ret a) → ∃ d, Q a d := by
+  induction p with
+  | tick n k ih =>
+    intro c Q hp l a hl h
+    rw [paced_tick] at hp
+    exact ih hp.2 l hl h
+  | ret b =>
+    intro c Q hp l a hl h
+    rw [paced_ret] at hp
+    cases l with
+    | nil =>
+      simp only [CProgram.erase, VerifierProgram.after, Option.some.injEq,
+        VerifierProgram.ret.injEq] at h
+      exact ⟨c, h ▸ hp⟩
+    | cons e es => cases e <;> simp [CProgram.erase, VerifierProgram.after] at h
+  | fail => intro c Q _ l a _ h; cases l <;> simp [CProgram.erase, VerifierProgram.after] at h
+  | read k ih =>
+    intro c Q hp l a hl h
+    rw [paced_read] at hp
+    cases l with
+    | nil => simp [CProgram.erase, VerifierProgram.after] at h
+    | cons e es =>
+      cases e <;> simp only [CProgram.erase, VerifierProgram.after, reduceCtorEq] at h
+      exact ih _ (hp _) es hl.tail h
+  | sample k ih =>
+    intro c Q hp l a hl h
+    rw [paced_sample] at hp
+    cases l with
+    | nil => simp [CProgram.erase, VerifierProgram.after] at h
+    | cons e es =>
+      cases e <;> simp only [CProgram.erase, VerifierProgram.after, reduceCtorEq] at h
+      exact ih _ (hp _) es hl.tail h
+  | grind b k ih =>
+    intro c Q hp l a hl h
+    rw [paced_grind] at hp
+    cases l with
+    | nil => simp [CProgram.erase, VerifierProgram.after] at h
+    | cons e es =>
+      cases e <;> simp only [CProgram.erase, VerifierProgram.after, reduceCtorEq] at h
+      split at h
+      · exact ih hp es hl.tail h
+      · simp at h
+  | commit ht w k ih =>
+    intro c Q hp l a hl h
+    rw [paced_commit] at hp
+    cases l with
+    | nil => simp [CProgram.erase, VerifierProgram.after] at h
+    | cons e es =>
+      cases e <;> simp only [CProgram.erase, VerifierProgram.after, reduceCtorEq] at h
+      split at h
+      · exact ih hp.2 es hl.tail h
+      · simp at h
+  | query i ps k ih =>
+    intro c Q hp l a hl h
+    rw [paced_query] at hp
+    cases l with
+    | nil => simp [CProgram.erase, VerifierProgram.after] at h
+    | cons e es =>
+      cases e <;> simp only [CProgram.erase, VerifierProgram.after, reduceCtorEq] at h
+      rename_i rows
+      exact ih rows (hp.2 rows (hl rows List.mem_cons_self)) es hl.tail h
+
+/-- **What a paying program returns** along a shaped history satisfies its postcondition. -/
+theorem _root_.Recursion.Pays.ret_of_after {L D : ℕ} {p : CProgram α} {Q : α → Prop}
+    (h : Pays L D p Q) {l : List Ev} {a : α} (hl : HistShaped l)
+    (ha : p.erase.after l = some (.ret a)) : Q a := by
+  obtain ⟨_, hd⟩ := (h 0).ret_of_after l hl ha
+  exact hd.1
+
 theorem frameB_le {j : List Ev → Counted Bool} {dS : List Ev → List Ev → Counted Bool}
     {J C₁ : ℕ} (hj : PredWithin N Lw J j) (hS : Within N Lw C₁ dS) (h : J + C₁ + 1 ≤ C) :
     Within N Lw C (Steps.frameB j dS) := by
@@ -425,7 +528,7 @@ theorem returns_of_after {α : Type} : ∀ (p : VerifierProgram α) (l : List Ev
 theorem bindB_le_ret {α : Type} {p : CProgram α} (hp : Walk p)
     {dS : List Ev → List Ev → Counted Bool}
     {dF : α → List Ev → List Ev → Counted Bool} {C₁ C₂ C : ℕ} (hS : Within N Lw C₁ dS)
-    (hF : ∀ a l₁, p.erase.after l₁ = some (.ret a) → Within N Lw C₂ (dF a))
+    (hF : ∀ a l₁, HistShaped l₁ → p.erase.after l₁ = some (.ret a) → Within N Lw C₂ (dF a))
     (h1 : C₁ + (3 * N + 4) ≤ C) (h2 : C₂ + (3 * N + 4) ≤ C) :
     Within N Lw C (Steps.bindB p dS dF) := by
   intro h₀ l hl
@@ -445,7 +548,7 @@ theorem bindB_le_ret {α : Type} {p : CProgram α} (hp : Walk p)
         Nat.mul_le_mul_right _ (by omega)
       omega
     · simp only [bind_steps, append_steps, append_val]
-      have := hF a l₁ ha (h₀ ++ l₁) l₂ (by rw [List.append_assoc]; exact hl)
+      have := hF a l₁ hl.2.2.suffix.prefix ha (h₀ ++ l₁) l₂ (by rw [List.append_assoc]; exact hl)
       have : (l₂.length + 1) * doomK N ≤ (l₁.length + l₂.length + 1) * doomK N :=
         Nat.mul_le_mul_right _ (by omega)
       omega
@@ -453,7 +556,8 @@ theorem bindB_le_ret {α : Type} {p : CProgram α} (hp : Walk p)
 /-- **A sub-program without moves**, its post bounded at the values it returns. -/
 theorem noMoveB_le_ret {α : Type} {p : CProgram α} (hp : Walk p)
     {post : α → List Ev → Counted Bool}
-    {P C : ℕ} (hP : ∀ a l, p.erase.after l = some (.ret a) → PredWithin N Lw P (post a))
+    {P C : ℕ}
+    (hP : ∀ a l, HistShaped l → p.erase.after l = some (.ret a) → PredWithin N Lw P (post a))
     (h : 3 * N + 3 + P ≤ C) : Within N Lw C (Steps.noMoveB p post) := by
   intro h₀ l hl
   obtain ⟨-, hN⟩ := walk_le hl (after_steps_le p l hp hl.2.2.suffix)
@@ -462,7 +566,7 @@ theorem noMoveB_le_ret {α : Type} {p : CProgram α} (hp : Walk p)
   split
   · rename_i a heq
     simp only [bind_steps, append_steps, append_val]
-    have := hP a l (by rw [← after_val]; exact heq) (h₀ ++ l) hl
+    have := hP a l hl.2.2.suffix (by rw [← after_val]; exact heq) (h₀ ++ l) hl
     exact le_bound_succ (by omega)
   · simp only [step_steps]; exact le_bound_succ (by omega)
 

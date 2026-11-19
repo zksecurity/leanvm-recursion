@@ -151,7 +151,7 @@ theorem busRels_leanIsa' {Pc Pf Pf' : ℕ}
       (w.vals (leanIsaWith prog s fl))).forms k j, polyPrice t.2.1 ≤ Pf' :=
     fun w k j ↦ busOut_forms_price_le hI hPf' h1 hX _ _ k j
   refine ⟨fun x o ↦ ?_, fun x o ↦ ?_, fun x o ↦ ?_, fun n m hm hn j x o ↦ ?_,
-    fun n m hm hn i x o ↦ ?_, fun w o ↦ ?_, fun j hj w ξ v o ↦ ?_, hτ⟩
+    fun n m hm hn i x o ↦ ?_, fun w o ↦ ?_, fun j hj w ξ v o ↦ ?_, hτ, hMB⟩
   · have := afterChallengeC_steps_le (hR o) hT hW hNc hPc (hPf := hPf) hI hMB hS hK x
     simp only [afterR, bind_steps]
     exact le_busRelPriceAt_busAfterPrice (hrd o) this

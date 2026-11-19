@@ -146,6 +146,41 @@ theorem walk_tableSumcheckClaimsC {heights : List ℕ} {busForms : List (List Fo
     Walk (tableSumcheckClaimsC heights busForms cP fP eqPoint target) :=
   (pays_tableSumcheckClaimsC hh hhl hf hrl cP fP he target).walk (lead_le (by norm_num))
 
+theorem bytecodeWords_le (prog : LeanIsaProgram) : (bytecodeWords prog).length ≤ 2 ^ 35 := by
+  have h : (bytecodeWords prog).length = 16 * 2 ^ prog.logSize := by simp [bytecodeWords]; omega
+  have := prog.logSize_le
+  have : 2 ^ prog.logSize ≤ 2 ^ 30 := Nat.pow_le_pow_right (by omega) this
+  omega
+
+/-- **The verifier's layout of a program's sizes has the verifier's shape.** -/
+theorem verifierLayout_shape {prog : LeanIsaProgram} {s : LeanVM.Protocol.LeanIsa.Sizes}
+    (hb : LayoutBounds (EndToEnd.Front.verifierLayout prog s)) :
+    LayoutShape (EndToEnd.Front.verifierLayout prog s) := by
+  refine ⟨hb.logMemory_le, hb.logBytecode_le, bytecodeWords_le prog, hb.heights_length,
+    hb.heights_le, ⟨EndToEnd.Front.tableRows s, by simp [EndToEnd.Front.tableRows], rfl⟩, ?_⟩
+  exact placementsOf_vc (columnKappas_le hb.logMemory_le hb.logBytecode_le hb.heights_le)
+
+/-- **The bus result the doom reads off a witness** has the bus phase's forms. -/
+theorem busResult_shape {layout : Layout} (hl : LayoutShape layout)
+    (w : EndToEnd.Front.BusWit) : formsSize (w.result layout).forms ≤ 3082 ∧
+      (∀ row ∈ (w.result layout).forms, row.length = 3) ∧ (w.result layout).point = w.point := by
+  have hpush := hl.push_size
+  have hpull := hl.pull_size
+  have hcount := hl.count_size
+  unfold EndToEnd.Front.BusWit.result EndToEnd.Front.refBusResult
+  dsimp only
+  refine ⟨?_, ?_, rfl⟩
+  · refine (formsSize_accumulateSide _ _ _ _ _ _ _ _ _).trans ?_
+    refine le_trans (Nat.add_le_add_right (formsSize_accumulateSide _ _ _ _ _ _ _ _ _) _) ?_
+    refine le_trans (Nat.add_le_add_right (Nat.add_le_add_right
+      (formsSize_accumulateSide _ _ _ _ _ _ _ _ _) _) _) ?_
+    rw [formsSize_forms0]
+    omega
+  · refine rows_accumulateSide _ _ _ _ _ _ _ _ _ ?_
+    refine rows_accumulateSide _ _ _ _ _ _ _ _ _ ?_
+    refine rows_accumulateSide _ _ _ _ _ _ _ _ _ ?_
+    simp
+
 theorem walk_tick {α : Type} {n : ℕ} {p : CProgram α} {L D : ℕ} {Q : α → Prop} (hp : Pays L D p Q)
     (h : n + L ≤ 2 ^ 39) : Walk (CProgram.tick n p) :=
   (Pays.tick hp le_rfl).walk (lead_le h)
