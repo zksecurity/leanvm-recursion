@@ -80,9 +80,11 @@ theorem candList_le {μ R : ℕ} (h : Whir.Admissible μ R) {W : Word}
   have hf := filter_steps_le (fun q ↦ do
     let A ← Steps.listedAgreement R W q
     priced (A.card + 2) (decide (Extraction.johnsonThreshold μ R ≤ A.card)))
-    (2 * 2 ^ 28 + 4) (Extraction.decodeStacks μ R W) fun q _ ↦ by
-      simp only [bind_steps, Steps.listedAgreement, step_steps, priced_steps, bind_val, step_val,
-        priced_val]
+    (agreementPrice 24 28 Lw + 2 * 2 ^ 28 + 4) (Extraction.decodeStacks μ R W) fun q _ ↦ by
+      simp only [bind_steps, Steps.listedAgreement, priced_steps, bind_val, priced_val,
+        agreementC_val]
+      have h0 := agreementC_steps_le (κ := 24) (c := 28) R
+        (by unfold Whir.initialFold; omega) (by unfold Whir.initialFold; omega) hW q
       have h1 := card_agreement_le R W q
       have h2 := Finset.card_filter_le (Extraction.agreement R W q)
         (fun v ↦ (W v).length = 2 ^ laneBits)
@@ -91,7 +93,7 @@ theorem candList_le {μ R : ℕ} (h : Whir.Admissible μ R) {W : Word}
     let A ← Steps.listedAgreement R W q
     priced (A.card + 2) (decide (Extraction.johnsonThreshold μ R ≤ A.card)))
     (Extraction.decodeStacks μ R W)
-  have hm := Nat.mul_le_mul_right (2 * 2 ^ 28 + 4 + 1) hlen
+  have hm := Nat.mul_le_mul_right (agreementPrice 24 28 Lw + 2 * 2 ^ 28 + 4 + 1) hlen
   unfold Steps.candList stackCandPrice
   simp only [bind_steps, priced_steps, priced_val, bind_val, List.length_map]
   omega

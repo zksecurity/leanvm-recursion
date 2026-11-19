@@ -10,6 +10,7 @@ public import RecursionStatement.Count.Doom.WhirList
 public import Recursion.Count
 public import Recursion.Count.WhirDecoder
 public import Recursion.Doom.WhirList
+public import Recursion.Count.Rel.Encode
 
 /-!
 # The WHIR lists, counted, proved
@@ -19,7 +20,7 @@ public import Recursion.Doom.WhirList
   table of the limbs' columns decodes as the limbs' word (**`decodeMsgsC_val`**), and `violC_val`,
   `oodSepC_val`.
 * `laneOIC_steps_le`, `foldsNC_steps_le`, `limbColC_steps_le`: a lane within `|cs| + 3·Lw + 4`,
-  its `k` folds within `2^k` times that and four; **`decodeMsgsC_steps_le`**: at a `WhirLevelOk`
+  its `k` folds within `2^k` times that and four; **`decodeLanesC_steps_le`**: at a `WhirLevelOk`
   level, at most `2^28` columns, the pruning within `whirPruneMax`
   (`whirPrune_compiled`, `whirPrunePrice_le`) and at most `c.listHi ≤ whirListMax` messages
   (`pruneUpTo_length_le_listHi`).
@@ -152,48 +153,72 @@ theorem getD_map_range {α : Type} (f : ℕ → α) {n v : ℕ} (hv : v < n) (d 
     ((List.range n).map f).getD v d = f v := by
   simp [List.getD_eq_getElem?_getD, List.getElem?_range hv]
 
-theorem decodeMsgsC_val_aux (c : Params.Cert) (m : ℕ) (F : ℕ → ℕ → Counted E) :
-    (decodeMsgsC c m F).val = ((Extraction.pruneUpTo c.κ c.R (certThr c)
+theorem decodeLanesC_val_aux (c : Params.Cert) (m : ℕ) (F : ℕ → ℕ → Counted E) :
+    (decodeLanesC c m F).val = ((Extraction.pruneUpTo c.κ c.R (certThr c)
       (fun v ↦ ((List.range (2 ^ (c.κ + c.R))).map fun v ↦ (limbColC (2 ^ (c.κ + c.R)) m F v).val).getD v [])
-      (3 * 2 ^ m)).map fun s ↦ msgOfLanes m c.κ s.1) := by
-  unfold decodeMsgsC
+      (3 * 2 ^ m)).map fun s ↦ s.1) := by
+  unfold decodeLanesC
   rw [bind_val, range_val, bind_val, map_val, bind_val, priced_val, priced_val]
 
-/-- **The interleaved list decoder at a level, counted**, computes `decodeMsgs`. -/
-theorem decodeMsgsC_val (c : Params.Cert) (m : ℕ) (F : ℕ → ℕ → Counted E) :
-    (decodeMsgsC c m F).val = decodeMsgs c.κ c.R (certThr c) m (natOracle
+/-- **The interleaved list decoder at a level, counted**, computes `decodeMsgs`: its lanes read as
+messages. -/
+theorem decodeLanesC_msgs (c : Params.Cert) (m : ℕ) (F : ℕ → ℕ → Counted E) :
+    (decodeLanesC c m F).val.map (msgOfLanes m c.κ) = decodeMsgs c.κ c.R (certThr c) m (natOracle
       (fun u (x : Fin (2 ^ (c.κ + c.R))) ↦ Whir.Sound.rowsOf m (fun j v ↦ (F j v).val) u x)) := by
-  rw [decodeMsgsC_val_aux]
+  rw [decodeLanesC_val_aux, List.map_map]
   unfold decodeMsgs
   rw [pruneUpTo_congr (W' := limbWord m _) fun v hv ↦ by rw [getD_map_range _ hv, limbColC_val]]
+  rfl
+
+theorem listedOC_val (i : ℕ) (cs : List (ℕ × ℕ × Word)) (n : ℕ) :
+    (listedOC i cs n).val = listedO i cs n := by
+  ext v
+  simp only [listedOC, listedO, listedColC, bind_val, priced_val, filter_val, List.mem_toFinset,
+    List.mem_filter, List.mem_finRange, true_and, Finset.mem_filter, Finset.mem_univ]
+  exact decide_eq_true_iff
+
+theorem closeMsgC_val (c : Params.Cert) (Λ : Finset (Fin (2 ^ (c.κ + c.R)))) (m : ℕ)
+    (F : ℕ → ℕ → Counted E) (cs : List (Array K)) :
+    (closeMsgC c Λ m F cs).val = closeB (certThr c) Λ
+      (fun u (x : Fin (2 ^ (c.κ + c.R))) ↦ Whir.Sound.rowsOf m (fun j v ↦ (F j v).val) u x)
+      (fun u ↦ enc c.κ c.R (msgOfLanes m c.κ cs u)) :=
+  closeBC_val _ _ (fun _ _ ↦ rfl) fun _ x ↦ encC_val _ _ (fun _ ↦ rfl) x
 
 theorem violC_val (c : Params.Cert) (Λ : Finset (Fin (2 ^ (c.κ + c.R)))) (m : ℕ)
     (F : ℕ → ℕ → Counted E) (Φ : List E → E) (σ : E) :
     (Steps.violC c Λ m F Φ σ).val =
       Doom.violC c Λ (Whir.Sound.rowsOf m (fun j v ↦ (F j v).val)) Φ σ := by
   unfold Steps.violC Doom.violC violB
-  rw [bind_val, all_val, decodeMsgsC_val]
-  rfl
+  rw [bind_val, all_val, ← decodeLanesC_msgs, List.all_map]
+  congr 1
+  funext cs
+  rw [Function.comp_apply, orC_val, notC_val, step_val, closeMsgC_val]
 
 theorem oodSepC_val (c : Params.Cert) (Λ : Finset (Fin (2 ^ (c.κ + c.R)))) (m : ℕ)
     (F : ℕ → ℕ → Counted E) (z : List E) :
     (Steps.oodSepC c Λ m F z).val =
       Doom.oodSepC c Λ (Whir.Sound.rowsOf m (fun j v ↦ (F j v).val)) z := by
   unfold Steps.oodSepC Doom.oodSepC
-  rw [bind_val, all_val, decodeMsgsC_val]
+  rw [bind_val, all_val]
   dsimp only
+  rw [← decodeLanesC_msgs, List.all_map]
   congr 1
-  funext g
-  rw [all_val]
+  funext cs
+  rw [Function.comp_apply, all_val, List.all_map]
+  congr 1
+  funext cs'
+  rw [Function.comp_apply, orC_val, orC_val, orC_val, notC_val, notC_val, closeMsgC_val,
+    closeMsgC_val, msgEqC_val (fun _ _ ↦ rfl) (fun _ _ ↦ rfl), bind_val, bind_val, step_val,
+    oodValC_val z (fun _ _ ↦ rfl), oodValC_val z (fun _ _ ↦ rfl)]
   rfl
 
-theorem decodeMsgsC_steps (c : Params.Cert) (m : ℕ) (F : ℕ → ℕ → Counted E) :
-    (decodeMsgsC c m F).steps = 2 ^ (c.κ + c.R) + 1 +
+theorem decodeLanesC_steps (c : Params.Cert) (m : ℕ) (F : ℕ → ℕ → Counted E) :
+    (decodeLanesC c m F).steps = 2 ^ (c.κ + c.R) + 1 +
       ((Counted.map (limbColC (2 ^ (c.κ + c.R)) m F) (List.range (2 ^ (c.κ + c.R)))).steps +
         (whirPrunePrice c (3 * 2 ^ m) + ((Extraction.pruneUpTo c.κ c.R (certThr c)
           (fun v ↦ ((List.range (2 ^ (c.κ + c.R))).map fun v ↦
             (limbColC (2 ^ (c.κ + c.R)) m F v).val).getD v []) (3 * 2 ^ m)).length + 1))) := by
-  unfold decodeMsgsC
+  unfold decodeLanesC
   rw [bind_steps, range_steps, range_val, bind_steps, map_val, bind_steps, priced_steps,
     priced_val, priced_steps]
 /-! ## Steps -/
@@ -246,16 +271,16 @@ theorem limbColC_steps_le (n m : ℕ) (F : ℕ → ℕ → Counted E) {B : ℕ}
   omega
 
 /-- **The decoded list at a level** has at most `c.listHi` messages. -/
-theorem decodeMsgsC_length_le {c : Params.Cert} (hok : c.OK) (m : ℕ) (F : ℕ → ℕ → Counted E) :
-    (decodeMsgsC c m F).val.length ≤ c.listHi := by
-  rw [decodeMsgsC_val_aux, List.length_map]
+theorem decodeLanesC_length_le {c : Params.Cert} (hok : c.OK) (m : ℕ) (F : ℕ → ℕ → Counted E) :
+    (decodeLanesC c m F).val.length ≤ c.listHi := by
+  rw [decodeLanesC_val_aux, List.length_map]
   exact pruneUpTo_length_le_listHi hok _ (by positivity)
 
 /-- **The interleaved list decoder at a `WhirLevelOk` level**, on an oracle of at most `B` steps
 an entry: at most `2^28` columns, each of `3·2^m` limbs, the pruning, the messages. -/
-theorem decodeMsgsC_steps_le {c : Params.Cert} (hc : WhirLevelOk c) {m : ℕ} (hm : m ≤ 6)
+theorem decodeLanesC_steps_le {c : Params.Cert} (hc : WhirLevelOk c) {m : ℕ} (hm : m ≤ 6)
     (F : ℕ → ℕ → Counted E) {B : ℕ} (hF : ∀ j v, (F j v).steps ≤ B) :
-    (decodeMsgsC c m F).steps ≤
+    (decodeLanesC c m F).steps ≤
       2 ^ 28 * (3 * 2 ^ m * (B + 5) + 4) + 2 ^ 28 + whirPruneMax + whirListMax + 3 := by
   have hn : 2 ^ (c.κ + c.R) ≤ 2 ^ 28 := Nat.pow_le_pow_right (by norm_num) hc.2.2.2.2.1
   have hU : 3 * 2 ^ m ≤ 192 := by
@@ -268,7 +293,7 @@ theorem decodeMsgsC_steps_le {c : Params.Cert} (hc : WhirLevelOk c) {m : ℕ} (h
   have hmap := map_steps_le (limbColC (2 ^ (c.κ + c.R)) m F) (3 * 2 ^ m * (B + 5) + 3)
     (List.range (2 ^ (c.κ + c.R))) fun v _ ↦ limbColC_steps_le _ m F hF v
   rw [List.length_range] at hmap
-  rw [decodeMsgsC_steps]
+  rw [decodeLanesC_steps]
   have : 2 ^ (c.κ + c.R) * (3 * 2 ^ m * (B + 5) + 3 + 1) ≤
       2 ^ 28 * (3 * 2 ^ m * (B + 5) + 4) := Nat.mul_le_mul_right _ hn
   omega
@@ -289,61 +314,148 @@ theorem fold_lanes_le {m k N Lw : ℕ} (hmk : m + k ≤ 6) :
     _ ≤ 3 * 2 ^ 6 * (N + 3 * Lw + 13) := by gcongr
     _ = _ := by norm_num
 
-theorem decodeMsgsC_level_le {c : Params.Cert} (hc : WhirLevelOk c) {m : ℕ} (lf : List E)
+theorem decodeLanesC_level_le {c : Params.Cert} (hc : WhirLevelOk c) {m : ℕ} (lf : List E)
     (hmk : m + lf.length ≤ 6) (i : ℕ) (cs : List (ℕ × ℕ × Word)) {N Lw : ℕ}
     (hN : cs.length ≤ N) (hLw : ∀ v, (wordOf cs i v).length ≤ Lw) :
-    (decodeMsgsC c m (foldsNC lf (laneOIC i cs))).steps ≤ whirDecodePrice N Lw := by
+    (decodeLanesC c m (foldsNC lf (laneOIC i cs))).steps ≤ whirDecodePrice N Lw := by
   have hF := foldsNC_steps_le lf (laneOIC i cs) (N + 3 * Lw + 4) (fun j v ↦
     (laneOIC_steps_le i cs hLw j v).trans (by omega))
-  have h := decodeMsgsC_steps_le hc (m := m) (by omega) _ hF
+  have h := decodeLanesC_steps_le hc (m := m) (by omega) _ hF
   have := fold_lanes_le (N := N) (Lw := Lw) hmk
   have : 2 ^ 28 * (3 * 2 ^ m * (2 ^ lf.length * (N + 3 * Lw + 4 + 4) + 5) + 4) ≤
       2 ^ 28 * (192 * (N + 3 * Lw + 13) + 8) := Nat.mul_le_mul_left _ (by omega)
   unfold whirDecodePrice
   omega
 
+theorem listedOC_steps_le (i : ℕ) (cs : List (ℕ × ℕ × Word)) {n N Lw : ℕ} (hn : n ≤ 2 ^ 28)
+    (hN : cs.length ≤ N) (hLw : ∀ v, (wordOf cs i v).length ≤ Lw) :
+    (listedOC i cs n).steps ≤ listedPrice N Lw := by
+  have hf := filter_steps_le (listedColC i cs ((cs[i]?.map fun c ↦ c.2.1).getD 0) (n := n))
+    (N + 2 + (Lw + 1)) (List.finRange n) fun v _ ↦ by
+    have := hLw v.val
+    simp only [listedColC, bind_steps, priced_steps, priced_val]
+    omega
+  have hl := length_filter_val_le (listedColC i cs ((cs[i]?.map fun c ↦ c.2.1).getD 0) (n := n))
+    (List.finRange n)
+  rw [List.length_finRange] at hf hl
+  have := Nat.mul_le_mul_right (N + 2 + (Lw + 1) + 1) hn
+  simp only [listedOC, bind_steps, priced_steps, priced_val]
+  unfold listedPrice
+  omega
+
+theorem closeMsgC_level_le {c : Params.Cert} (hc : WhirLevelOk c) (Λ : Finset (Fin (2 ^ (c.κ + c.R))))
+    {m : ℕ} (hm : m ≤ 6) {F : ℕ → ℕ → Counted E} {B : ℕ} (hF : ∀ j v, (F j v).steps ≤ B)
+    (cs : List (Array K)) : (closeMsgC c Λ m F cs).steps ≤ closePrice 28 6 28 (13 + B) := by
+  have hκR := hc.2.2.2.2.1
+  refine (closeBC_steps_le (c := 28) (κ := c.κ) (pow_le_pow_two hκR) _ Λ (B := 13 + B)
+    (fun u x ↦ ?_) (fun u x ↦ ?_) hm).trans (closePrice_mono (by omega) (le_refl _))
+  · have := hF (bitsToNat u) x.val
+    have : m ≤ 6 := hm
+    simp only [oracleC, bind_steps, priced_steps, priced_val]
+    omega
+  · exact encC_steps_le (fun w ↦ le_of_eq (msgC_steps m c.κ cs u w)) x
+
+theorem foldsNC_level_le {lf : List E} (hk : lf.length ≤ 6) (i : ℕ) (cs : List (ℕ × ℕ × Word))
+    {N Lw : ℕ} (hN : cs.length ≤ N) (hLw : ∀ v, (wordOf cs i v).length ≤ Lw) (j v : ℕ) :
+    (foldsNC lf (laneOIC i cs) j v).steps ≤ 192 * (N + 3 * Lw + 13) := by
+  have := foldsNC_steps_le lf (laneOIC i cs) (N + 3 * Lw + 4) (fun j v ↦
+    (laneOIC_steps_le i cs hLw j v).trans (by omega)) j v
+  have h1 : 2 ^ lf.length ≤ 64 := (pow_le_pow_two hk).trans (by norm_num)
+  have : 2 ^ lf.length * (N + 3 * Lw + 4 + 4) ≤ 64 * (N + 3 * Lw + 13) :=
+    Nat.mul_le_mul h1 (by omega)
+  omega
+
 /-- **`Viol` at a level** on the lanes of a commitment folded `|lf|` times, `m + |lf| ≤ 6`:
-within `whirListPrice N Lw`. -/
+within `whirTestPrice N Lw`. -/
 theorem violC_level_le {c : Params.Cert} (hc : WhirLevelOk c) (Λ : Finset (Fin (2 ^ (c.κ + c.R))))
     {m : ℕ} (lf : List E) (hmk : m + lf.length ≤ 6) (i : ℕ) (cs : List (ℕ × ℕ × Word))
     {N Lw : ℕ} (hN : cs.length ≤ N) (hLw : ∀ v, (wordOf cs i v).length ≤ Lw)
     (Φ : List E → E) (σ : E) :
-    (Steps.violC c Λ m (foldsNC lf (laneOIC i cs)) Φ σ).steps ≤ whirListPrice N Lw := by
-  have hd := decodeMsgsC_level_le hc lf hmk i cs hN hLw
-  have hL := (decodeMsgsC_length_le hc.1 m (foldsNC lf (laneOIC i cs))).trans
+    (Steps.violC c Λ m (foldsNC lf (laneOIC i cs)) Φ σ).steps ≤ whirTestPrice N Lw := by
+  have hd := decodeLanesC_level_le hc lf hmk i cs hN hLw
+  have hL := (decodeLanesC_length_le hc.1 m (foldsNC lf (laneOIC i cs))).trans
     hc.2.2.2.2.2.2.1
-  have ha := all_steps_le (fun g ↦ step (!closeB (certThr c) Λ
-    (fun u (x : Fin (2 ^ (c.κ + c.R))) ↦ Whir.Sound.rowsOf m
-      (fun j v ↦ (foldsNC lf (laneOIC i cs) j v).val) u x)
-    (fun u ↦ enc c.κ c.R (g u)) || decide (claimSum Φ g ≠ σ))) 1
-    (decodeMsgsC c m (foldsNC lf (laneOIC i cs))).val fun _ _ ↦ by simp
+  have ha := all_steps_le (fun cs' ↦ orC (notC (closeMsgC c Λ m (foldsNC lf (laneOIC i cs)) cs'))
+    (step (decide (claimSum Φ (msgOfLanes m c.κ cs') ≠ σ)))) (whirClosePrice N Lw + 3)
+    (decodeLanesC c m (foldsNC lf (laneOIC i cs))).val fun cs' _ ↦ by
+      have := closeMsgC_level_le hc Λ (m := m) (by omega)
+        (foldsNC_level_le (lf := lf) (by omega) i cs hN hLw) cs'
+      have := orC_steps_le (notC (closeMsgC c Λ m (foldsNC lf (laneOIC i cs)) cs'))
+        (step (decide (claimSum Φ (msgOfLanes m c.κ cs') ≠ σ)))
+      have := notC_steps_le (closeMsgC c Λ m (foldsNC lf (laneOIC i cs)) cs')
+      simp only [step_steps] at *
+      unfold whirClosePrice
+      omega
   simp only [Steps.violC, bind_steps]
-  have : (decodeMsgsC c m (foldsNC lf (laneOIC i cs))).val.length * (1 + 1) ≤
-      whirListMax * (2 * whirListMax + 2) := by nlinarith
-  unfold whirListPrice
+  have : (decodeLanesC c m (foldsNC lf (laneOIC i cs))).val.length * (whirClosePrice N Lw + 3 + 1) ≤
+      whirListMax * (whirListMax * (2 * whirClosePrice N Lw + msgEqPrice 6 28 +
+        2 * oodPrice 6 28 + 12) + whirClosePrice N Lw + 12) := by
+    refine Nat.mul_le_mul hL ?_
+    omega
+  unfold whirTestPrice
   omega
 
 /-- **`OodSep` at a level** on the lanes of a commitment, `m ≤ 6`: within
-`whirListPrice N Lw`. -/
+`whirTestPrice N Lw`. -/
 theorem oodSepC_level_le {c : Params.Cert} (hc : WhirLevelOk c)
     (Λ : Finset (Fin (2 ^ (c.κ + c.R)))) {m : ℕ} (hm : m ≤ 6) (i : ℕ) (cs : List (ℕ × ℕ × Word))
     {N Lw : ℕ} (hN : cs.length ≤ N) (hLw : ∀ v, (wordOf cs i v).length ≤ Lw) (z : List E) :
-    (Steps.oodSepC c Λ m (laneOIC i cs) z).steps ≤ whirListPrice N Lw := by
-  have hd := decodeMsgsC_level_le hc [] (by simpa using hm) i cs hN hLw
+    (Steps.oodSepC c Λ m (laneOIC i cs) z).steps ≤ whirTestPrice N Lw := by
+  have hd := decodeLanesC_level_le hc [] (by simpa using hm) i cs hN hLw
   simp only [foldsNC] at hd
-  have hL := (decodeMsgsC_length_le hc.1 m (laneOIC i cs)).trans hc.2.2.2.2.2.2.1
-  set L := (decodeMsgsC c m (laneOIC i cs)).val with hLdef
-  have ha := all_steps_le (fun g ↦ Counted.all L fun g' ↦ step (!closeB (certThr c) Λ
-      (fun u (x : Fin (2 ^ (c.κ + c.R))) ↦ Whir.Sound.rowsOf m (fun j v ↦ (laneOIC i cs j v).val) u x)
-      (fun u ↦ enc c.κ c.R (g u)) || !closeB (certThr c) Λ
-      (fun u (x : Fin (2 ^ (c.κ + c.R))) ↦ Whir.Sound.rowsOf m (fun j v ↦ (laneOIC i cs j v).val) u x)
-      (fun u ↦ enc c.κ c.R (g' u)) || decide (g = g') || decide (oodVal z g ≠ oodVal z g')))
-    (L.length * (1 + 1) + 1) L fun g _ ↦ all_steps_le _ 1 L fun _ _ ↦ by simp
+  have hκ : c.κ ≤ 28 := by have := hc.2.2.2.2.1; omega
+  have hL := (decodeLanesC_length_le hc.1 m (laneOIC i cs)).trans hc.2.2.2.2.2.2.1
+  set L := (decodeLanesC c m (laneOIC i cs)).val with hLdef
+  have hF : ∀ j v, (laneOIC i cs j v).steps ≤ 192 * (N + 3 * Lw + 13) := fun j v ↦
+    (laneOIC_steps_le i cs hLw j v).trans (by omega)
+  have hcl := fun cs' ↦ closeMsgC_level_le hc Λ hm hF cs'
+  have hmsg : ∀ cs' u x, (msgC m c.κ cs' u x).steps ≤ msgPrice 6 c.κ := fun cs' u x ↦
+    (le_of_eq (msgC_steps m c.κ cs' u x)).trans (msgPrice_mono hm)
+  have hpair : ∀ cs' cs'', (orC (orC (orC (notC (closeMsgC c Λ m (laneOIC i cs) cs'))
+      (notC (closeMsgC c Λ m (laneOIC i cs) cs'')))
+      (msgEqC (fun u x ↦ msgC m c.κ cs' u x) (fun u x ↦ msgC m c.κ cs'' u x))) (do
+      let a ← oodValC z (fun u x ↦ msgC m c.κ cs' u x)
+      let b ← oodValC z (fun u x ↦ msgC m c.κ cs'' u x)
+      step (decide (a ≠ b)))).steps ≤
+      2 * whirClosePrice N Lw + msgEqPrice 6 28 + 2 * oodPrice 6 28 + 10 := fun cs' cs'' ↦ by
+    have h1 := hcl cs'
+    have h2 := hcl cs''
+    have h3 := (msgEqC_steps_le hm (g := fun u x ↦ msgC m c.κ cs' u x)
+      (g₂ := fun u x ↦ msgC m c.κ cs'' u x) (hmsg cs') (hmsg cs'')).trans (msgEqPrice_mono hκ)
+    have h4 := (oodValC_steps_le hm z (g := fun u x ↦ msgC m c.κ cs' u x) (hmsg cs')).trans
+      (oodPrice_mono hκ)
+    have h5 := (oodValC_steps_le hm z (g := fun u x ↦ msgC m c.κ cs'' u x) (hmsg cs'')).trans
+      (oodPrice_mono hκ)
+    refine ((orC_steps_le _ _).trans (Nat.add_le_add_right (Nat.add_le_add ((orC_steps_le _ _).trans
+      (Nat.add_le_add_right (Nat.add_le_add ((orC_steps_le _ _).trans (Nat.add_le_add_right
+        (Nat.add_le_add (notC_steps_le _) (notC_steps_le _)) 1)) h3) 1)) (le_refl _)) 1)).trans ?_
+    simp only [bind_steps, step_steps]
+    unfold whirClosePrice at *
+    omega
+  have ha := all_steps_le (fun cs' ↦ Counted.all L fun cs'' ↦ orC (orC (orC
+      (notC (closeMsgC c Λ m (laneOIC i cs) cs')) (notC (closeMsgC c Λ m (laneOIC i cs) cs'')))
+      (msgEqC (fun u x ↦ msgC m c.κ cs' u x) (fun u x ↦ msgC m c.κ cs'' u x))) (do
+      let a ← oodValC z (fun u x ↦ msgC m c.κ cs' u x)
+      let b ← oodValC z (fun u x ↦ msgC m c.κ cs'' u x)
+      step (decide (a ≠ b))))
+    (L.length * (2 * whirClosePrice N Lw + msgEqPrice 6 28 + 2 * oodPrice 6 28 + 10 + 1) + 1) L
+    fun cs' _ ↦ all_steps_le _ _ L fun cs'' _ ↦ hpair cs' cs''
   simp only [Steps.oodSepC, bind_steps]
   rw [← hLdef]
-  have : L.length * (L.length * (1 + 1) + 1 + 1) ≤ whirListMax * (2 * whirListMax + 2) := by
-    nlinarith
-  unfold whirListPrice
+  have : L.length * (L.length * (2 * whirClosePrice N Lw + msgEqPrice 6 28 + 2 * oodPrice 6 28 +
+      10 + 1) + 1 + 1) ≤ whirListMax * (whirListMax * (2 * whirClosePrice N Lw +
+        msgEqPrice 6 28 + 2 * oodPrice 6 28 + 12) + whirClosePrice N Lw + 12) := by
+    have : L.length * (2 * whirClosePrice N Lw + msgEqPrice 6 28 + 2 * oodPrice 6 28 + 10 + 1) + 1
+        + 1 ≤ whirListMax * (2 * whirClosePrice N Lw + msgEqPrice 6 28 + 2 * oodPrice 6 28 + 12) +
+          whirClosePrice N Lw + 12 := by
+      have := Nat.mul_le_mul_right (2 * whirClosePrice N Lw + msgEqPrice 6 28 + 2 * oodPrice 6 28 +
+        10 + 1) hL
+      have : whirListMax * (2 * whirClosePrice N Lw + msgEqPrice 6 28 + 2 * oodPrice 6 28 + 10 + 1)
+          ≤ whirListMax * (2 * whirClosePrice N Lw + msgEqPrice 6 28 + 2 * oodPrice 6 28 + 12) :=
+        Nat.mul_le_mul_left _ (by omega)
+      omega
+    exact Nat.mul_le_mul hL this
+  unfold whirTestPrice
   omega
 
 end

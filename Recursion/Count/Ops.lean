@@ -35,6 +35,16 @@ variable {α β : Type}
 @[simp] theorem sumRange_val {R : Type} [AddCommMonoid R] (n : ℕ) (f : ℕ → Counted R) :
     (sumRange n f).val = ∑ i ∈ Finset.range n, (f i).val := rfl
 
+@[simp] theorem prodRange_val {R : Type} [CommMonoid R] (n : ℕ) (f : ℕ → Counted R) :
+    (prodRange n f).val = ∏ i ∈ Finset.range n, (f i).val := rfl
+
+@[simp] theorem sumCube_val {R : Type} [AddCommMonoid R] (m : ℕ) (f : (Fin m → Bool) → Counted R) :
+    (sumCube m f).val = ∑ u, (f u).val := rfl
+
+theorem forallCube_val (m : ℕ) (p : (Fin m → Bool) → Counted Bool) :
+    (forallCube m p).val = true ↔ ∀ u, (p u).val = true := by
+  simp only [forallCube, decide_eq_true_iff]
+
 @[simp] theorem ofFn_val (n : ℕ) (f : Fin n → Counted α) :
     (ofFn n f).val = Vector.ofFn fun i ↦ (f i).val := rfl
 
@@ -66,6 +76,28 @@ theorem sumFin_steps_le {R : Type} [AddCommMonoid R] {n B : ℕ} {f : Fin n → 
 
 theorem prodFin_steps_le {R : Type} [CommMonoid R] {n B : ℕ} {f : Fin n → Counted R}
     (h : ∀ i, (f i).steps ≤ B) : (prodFin n f).steps ≤ n * (B + 1) + 1 := fin_sum_le h
+
+theorem prodRange_steps_le {R : Type} [CommMonoid R] {n B : ℕ} {f : ℕ → Counted R}
+    (h : ∀ i < n, (f i).steps ≤ B) : (prodRange n f).steps ≤ n * (B + 1) + 1 := by
+  have : ∑ i ∈ Finset.range n, ((f i).steps + 1) ≤ ∑ _i ∈ Finset.range n, (B + 1) :=
+    Finset.sum_le_sum fun i hi ↦ by have := h i (Finset.mem_range.mp hi); omega
+  simp only [Finset.sum_const, Finset.card_range, smul_eq_mul] at this
+  show _ + 1 ≤ _
+  omega
+
+theorem cube_sum_le {m B : ℕ} {g : (Fin m → Bool) → ℕ} (h : ∀ u, g u ≤ B) :
+    ∑ u, (g u + 1) + 1 ≤ 2 ^ m * (B + 1) + 1 := by
+  have : ∑ u, (g u + 1) ≤ ∑ _u : Fin m → Bool, (B + 1) :=
+    Finset.sum_le_sum fun u _ ↦ by have := h u; omega
+  simp only [Finset.sum_const, Finset.card_univ, Fintype.card_fun, Fintype.card_bool,
+    Fintype.card_fin, smul_eq_mul] at this
+  omega
+
+theorem sumCube_steps_le {R : Type} [AddCommMonoid R] {m B : ℕ} {f : (Fin m → Bool) → Counted R}
+    (h : ∀ u, (f u).steps ≤ B) : (sumCube m f).steps ≤ 2 ^ m * (B + 1) + 1 := cube_sum_le h
+
+theorem forallCube_steps_le {m B : ℕ} {p : (Fin m → Bool) → Counted Bool}
+    (h : ∀ u, (p u).steps ≤ B) : (forallCube m p).steps ≤ 2 ^ m * (B + 1) + 1 := cube_sum_le h
 
 theorem ofFn_steps_le {n B : ℕ} {f : Fin n → Counted α} (h : ∀ i, (f i).steps ≤ B) :
     (ofFn n f).steps ≤ n * (B + 1) + 1 := fin_sum_le h

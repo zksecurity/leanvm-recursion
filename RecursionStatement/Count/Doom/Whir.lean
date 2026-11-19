@@ -15,11 +15,12 @@ public import RecursionStatement.Doom.Whir
 
 Each definition counts the function of `RecursionStatement/Doom/WhirInv.lean` and
 `RecursionStatement/Doom/Whir.lean` of the same name. The lists of a WHIR level (`Viol`,
-`OodSep`) are counted in `RecursionStatement/Count/Doom/WhirList.lean`: the interleaved list
-decoding at leanVM's compiled pruning's price, each decoded message's test an oracle call. The
-level's specification (the running weights `runW`, the listed columns `listedO`, the sums of
-`GlueFinC` and `TailMid`, the stack claims `StackClaim.Holds`) are oracle calls, one step each. A
-commitment invariant reads the history's commitments, a step per event.
+`OodSep`) and the listed columns (`listedO`) are counted in
+`RecursionStatement/Count/Doom/WhirList.lean`: the interleaved list decoding at leanVM's compiled
+pruning's price, each decoded message's closeness and out-of-domain values on its encoding. The
+level's running weights (`runW`, the sums of `GlueFinC` and `TailMid`, a decoded message's claim)
+and the stack claims (`StackClaim.Holds`) are oracle calls, one step each. A commitment invariant
+reads the history's commitments, a step per event.
 -/
 
 namespace Recursion.Steps
@@ -51,7 +52,7 @@ def foldInvB (s : WhirStateT) (lf : List E) (cs : List (ℕ × ℕ × Word)) : C
   Steps.andC (Steps.andThen 1
       (decide (s.folds.length = pre + lf.length) && decide (lf.length ≤ ℓ) &&
         decide (c.κ + pre + ℓ = μ)) (Steps.quadOKB s.quad s.target)) (do
-    let Λ ← step (listedO i cs (2 ^ (c.κ + c.R)))
+    let Λ ← listedOC i cs (2 ^ (c.κ + c.R))
     Steps.violC c Λ (ℓ - lf.length) (foldsNC lf (laneOIC i cs)) (runW w ℓ₀ s)
       s.target)
 
@@ -60,7 +61,7 @@ def foldMidB (s : WhirStateT) (lf : List E) (ch : E) (cs : List (ℕ × ℕ × W
   Steps.andThen 1
     (decide (s.folds.length = pre + lf.length) && decide (lf.length < ℓ) &&
       decide (c.κ + pre + ℓ = μ)) (do
-    let Λ ← step (listedO i cs (2 ^ (c.κ + c.R)))
+    let Λ ← listedOC i cs (2 ^ (c.κ + c.R))
     Steps.violC c Λ (ℓ - (lf.length + 1)) (foldsNC (lf ++ [ch]) (laneOIC i cs))
       (fun r ↦ runW w ℓ₀ s (ch :: r)) (polyEval s.quad ch))
 
@@ -84,14 +85,14 @@ def midCB (r : WhirStateT × List E) (cs : List (ℕ × ℕ × Word)) : Counted 
 def oodCB (r : WhirStateT × List E) (z : List E) (cs : List (ℕ × ℕ × Word)) : Counted Bool :=
   Steps.andC (Steps.andC (Steps.midCB μ ℓ₀ w i c c' ℓ ℓ' pre r cs)
       (step (decide (z.length = c.κ)))) (do
-    let Λ ← step (listedO (i + 1) cs (2 ^ (c'.κ + c'.R)))
+    let Λ ← listedOC (i + 1) cs (2 ^ (c'.κ + c'.R))
     Steps.oodSepC c' Λ ℓ' (laneOIC (i + 1) cs) z)
 
 /-- **`glueCB`, counted.** -/
 def glueCB (r : WhirStateT × List E) (z : List E) (y : E) (hy : List E)
     (g : List ℕ × E × List (List K)) (cs : List (ℕ × ℕ × Word)) : Counted Bool :=
   Steps.andC (Steps.andC (Steps.quadOKB hy y) (Steps.oodCB μ ℓ₀ w i c c' ℓ ℓ' pre r z cs)) (do
-    let Λ ← step (listedO (i + 1) cs (2 ^ (c'.κ + c'.R)))
+    let Λ ← listedOC (i + 1) cs (2 ^ (c'.κ + c'.R))
     let st ← step (glueMid μ i r z y hy g.1 g.2.1 g.2.2 [])
     Steps.violC c' Λ ℓ' (laneOIC (i + 1) cs) (runW w ℓ₀ st) st.target)
 

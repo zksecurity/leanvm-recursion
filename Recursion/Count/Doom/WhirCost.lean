@@ -90,9 +90,12 @@ theorem foldInvB_steps (s : WhirStateT) (lf : List E) :
   · refine (andThen_steps_le 1 _ _).trans ?_
     simp [Steps.quadOKB]
   · simp only [andThen_val, Bool.and_eq_true, decide_eq_true_eq] at hg
-    simp only [bind_steps, step_steps, step_val]
-    have := violC_level_le hc (listedO i cs (2 ^ (c.κ + c.R))) (m := ℓ - lf.length) lf
+    simp only [bind_steps]
+    have := violC_level_le hc (listedOC i cs (2 ^ (c.κ + c.R))).val (m := ℓ - lf.length) lf
       (by omega) i cs hN (wordOf_rows_of hW i) (runW w ℓ₀ s) s.target
+    have := listedOC_steps_le i cs (n := 2 ^ (c.κ + c.R)) (pow_le_pow_two hc.2.2.2.2.1) hN
+      (wordOf_rows_of hW i)
+    have : whirListPrice N Lw = listedPrice N Lw + whirTestPrice N Lw := rfl
     omega
 
 theorem foldMidB_steps (s : WhirStateT) (lf : List E) (ch : E) :
@@ -100,10 +103,13 @@ theorem foldMidB_steps (s : WhirStateT) (lf : List E) (ch : E) :
   unfold Steps.foldMidB
   refine (andThen_steps_le_of 1 _ _ (B := whirListPrice N Lw + 1) fun hg ↦ ?_).trans (by omega)
   simp only [Bool.and_eq_true, decide_eq_true_eq] at hg
-  simp only [bind_steps, step_steps, step_val]
-  have := violC_level_le hc (listedO i cs (2 ^ (c.κ + c.R))) (m := ℓ - (lf.length + 1))
+  simp only [bind_steps]
+  have := violC_level_le hc (listedOC i cs (2 ^ (c.κ + c.R))).val (m := ℓ - (lf.length + 1))
     (lf ++ [ch]) (by simp only [List.length_append, List.length_singleton]; omega) i cs hN
     (wordOf_rows_of hW i) (fun r ↦ runW w ℓ₀ s (ch :: r)) (polyEval s.quad ch)
+  have := listedOC_steps_le i cs (n := 2 ^ (c.κ + c.R)) (pow_le_pow_two hc.2.2.2.2.1) hN
+    (wordOf_rows_of hW i)
+  have : whirListPrice N Lw = listedPrice N Lw + whirTestPrice N Lw := rfl
   omega
 
 theorem afterFoldB_steps (r : WhirStateT × List E) :
@@ -140,13 +146,16 @@ theorem oodCB_steps (r : WhirStateT × List E) (z : List E) :
   unfold Steps.oodCB
   have := andC_steps_le (Steps.andC (Steps.midCB μ ℓ₀ w i c c' ℓ ℓ' pre r cs)
       (step (decide (z.length = c.κ)))) (do
-    let Λ ← step (listedO (i + 1) cs (2 ^ (c'.κ + c'.R)))
+    let Λ ← listedOC (i + 1) cs (2 ^ (c'.κ + c'.R))
     Steps.oodSepC c' Λ ℓ' (laneOIC (i + 1) cs) z)
   have := andC_steps_le (Steps.midCB μ ℓ₀ w i c c' ℓ ℓ' pre r cs) (step (decide (z.length = c.κ)))
   have := midCB_steps μ ℓ₀ w i pre hc hℓ hN hW (c' := c') (ℓ' := ℓ') r
-  have := oodSepC_level_le hc' (listedO (i + 1) cs (2 ^ (c'.κ + c'.R))) hℓ' (i + 1) cs hN
+  have := oodSepC_level_le hc' (listedOC (i + 1) cs (2 ^ (c'.κ + c'.R))).val hℓ' (i + 1) cs hN
     (wordOf_rows_of hW (i + 1)) z
-  simp only [bind_steps, step_steps, step_val] at *
+  have := listedOC_steps_le (i + 1) cs (n := 2 ^ (c'.κ + c'.R)) (pow_le_pow_two hc'.2.2.2.2.1) hN
+    (wordOf_rows_of hW (i + 1))
+  have : whirListPrice N Lw = listedPrice N Lw + whirTestPrice N Lw := rfl
+  simp only [bind_steps, step_steps] at *
   omega
 
 theorem glueCB_steps (r : WhirStateT × List E) (z : List E) (y : E) (hy : List E)
@@ -156,16 +165,19 @@ theorem glueCB_steps (r : WhirStateT × List E) (z : List E) (y : E) (hy : List 
   unfold Steps.glueCB
   have := andC_steps_le (Steps.andC (Steps.quadOKB hy y)
     (Steps.oodCB μ ℓ₀ w i c c' ℓ ℓ' pre r z cs)) (do
-    let Λ ← step (listedO (i + 1) cs (2 ^ (c'.κ + c'.R)))
+    let Λ ← listedOC (i + 1) cs (2 ^ (c'.κ + c'.R))
     let st ← step (glueMid μ i r z y hy g.1 g.2.1 g.2.2 [])
     Steps.violC c' Λ ℓ' (laneOIC (i + 1) cs) (runW w ℓ₀ st) st.target)
   have := andC_steps_le (Steps.quadOKB hy y) (Steps.oodCB μ ℓ₀ w i c c' ℓ ℓ' pre r z cs)
   have := oodCB_steps μ ℓ₀ w i pre hc hℓ hN hW hc' hℓ' r z
-  have := violC_level_le hc' (listedO (i + 1) cs (2 ^ (c'.κ + c'.R))) (m := ℓ') [] (by simpa using hℓ')
-    (i + 1) cs hN (wordOf_rows_of hW (i + 1))
+  have := violC_level_le hc' (listedOC (i + 1) cs (2 ^ (c'.κ + c'.R))).val (m := ℓ') []
+    (by simpa using hℓ') (i + 1) cs hN (wordOf_rows_of hW (i + 1))
     (runW w ℓ₀ (glueMid μ i r z y hy g.1 g.2.1 g.2.2 []))
     (glueMid μ i r z y hy g.1 g.2.1 g.2.2 []).target
   simp only [foldsNC] at this
+  have := listedOC_steps_le (i + 1) cs (n := 2 ^ (c'.κ + c'.R)) (pow_le_pow_two hc'.2.2.2.2.1) hN
+    (wordOf_rows_of hW (i + 1))
+  have : whirListPrice N Lw = listedPrice N Lw + whirTestPrice N Lw := rfl
   simp only [Steps.quadOKB, bind_steps, step_steps, step_val] at *
   omega
 

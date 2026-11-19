@@ -10,6 +10,7 @@ public import RecursionStatement.Count.Doom.Bus
 public import RecursionStatement.Doom.Pub
 public import LeanVM.Cost.Bounds.PMLane.ShapeDefs
 public import RecursionStatement.Count.Rel.Pub
+public import RecursionStatement.Count.Rel.Encode
 
 /-!
 # The stack's root and the public input, counted
@@ -22,8 +23,9 @@ Each definition counts the function of `RecursionStatement/Doom/Commit.lean` and
 (`decodeStacksPMC_cost_worst`, `(BW + 12·Lw)·2^28 + pmDecoderBudget μ` at an admissible shape,
 which `decodeStacksDistinctPM_eq_decodeStacks` shows computes `decodeStacks` there), for a word
 read at `64` steps a column (`BW`, the word tabulated) with rows of at most `Lw` words, the
-word's longest row. Each decoded stack's agreement with the word (`Extraction.agreement`) is an
-oracle call; its listed columns are filtered at a step a column. `M3Holds` asked of a candidate is
+word's longest row. Each decoded stack's agreement with the word is counted (`agreementC`,
+`RecursionStatement/Count/Rel/Encode.lean`: per column and lane the word against the stack's
+encoding in the novel basis); its listed columns are filtered at a step a column. `M3Holds` asked of a candidate is
 counted (`m3HoldsLeanIsaC`, `RecursionStatement/Count/Rel/LeanIsa.lean`), and so are the
 public-input phase's (`RecursionStatement/Count/Rel/Pub.lean`): the program's claims, the public
 lines, the Keccak predicate along the point. The point read off the claims (`vecOf` at `τmax`,
@@ -49,16 +51,17 @@ def decodePrice (μ Lw : ℕ) : ℕ :=
   (64 + 12 * Lw) * 2 ^ 28 + LeanVM.Cost.Bounds.PMLane.pmDecoderBudget μ
 
 /-- **The stack's candidates' price** for rows of at most `Lw` words: the decoder at `2^30`
-cells, and the listed agreement of each of at most `2^12` decoded stacks on at most `2^28`
-columns. -/
-def stackCandPrice (Lw : ℕ) : ℕ := decodePrice 30 Lw + 2 ^ 12 * (2 * 2 ^ 28 + 5) + 2 ^ 12 + 3
+cells, and the listed agreement of each of at most `2^12` decoded stacks of `2^30` cells on at
+most `2^28` columns. -/
+def stackCandPrice (Lw : ℕ) : ℕ :=
+  decodePrice 30 Lw + 2 ^ 12 * (agreementPrice 24 28 Lw + 2 * 2 ^ 28 + 5) + 2 ^ 12 + 3
 
 /-- **The longest of the first `n` rows of a word.** -/
 def rowMax (W : Word) (n : ℕ) : ℕ := ((List.range n).map fun v ↦ (W v).length).foldl max 0
 
-/-- **`listedAgreement`, counted**: the agreement an oracle, its columns filtered. -/
+/-- **`listedAgreement`, counted**: the agreement (`agreementC`), its columns filtered. -/
 def listedAgreement {μ : ℕ} (R : ℕ) (W : Word) (q : Vector K (2 ^ μ)) : Counted (Finset ℕ) := do
-  let A ← step (Extraction.agreement R W q)
+  let A ← agreementC R W q
   priced (A.card + 1) (A.filter fun v ↦ (W v).length = 2 ^ laneBits)
 
 /-- **`candList`, counted**: the decoder at the word's longest row, and each decoded stack's

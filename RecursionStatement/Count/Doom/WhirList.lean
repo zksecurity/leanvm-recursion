@@ -9,6 +9,7 @@ module
 
 public import RecursionStatement.Count
 public import RecursionStatement.Doom.WhirInv
+public import RecursionStatement.Count.Rel.Encode
 
 /-!
 # The WHIR lists, counted
@@ -22,16 +23,21 @@ for its counted version:
   lane found;
 * `foldsNC`: the folds of a lane oracle (`foldsN`), four field operations per fold of two halves;
 * `limbColC`: a column of the limbs of an `E`-oracle (`limbWord`, `natOracle`);
-* `decodeMsgsC`: the interleaved list decoder at a level (`decodeMsgs`): the oracle's limbs
+* `decodeLanesC`: the interleaved list decoder at a level (`decodeMsgs`): the oracle's limbs
   tabulated at the code's columns, leanVM's compiled pruning on the table at its proved price
-  (`whirPrunePrice`, `Recursion.Steps.whirPrune_compiled`), the survivors' messages read back;
-* `violC`, `oodSepC`: `Viol` and `OodSep` at a level, the decoded list counted and each
-  decoded message's test (its closeness to the oracle on the listed columns and its claim, or a
-  pair's out-of-domain values) one oracle call.
+  (`whirPrunePrice`, `Recursion.Steps.whirPrune_compiled`), the survivors' lanes, a decoded
+  message read off them (`msgC`);
+* `listedOC`: the listed columns of a commitment (`listedO`), a row's length read per column;
+* `violC`, `oodSepC`: `Viol` and `OodSep` at a level: the decoded list, and per message its
+  closeness to the oracle on the listed columns (`closeBC`, its encoding at every listed column,
+  `RecursionStatement/Count/Rel/Encode.lean`) and its claim, or per pair of messages their
+  closeness, their equality and their out-of-domain values (`oodValC`). The claim's sum against the
+  level's running weight is one step.
 
-`whirListPrice N Lw` bounds either test at every level of every admissible ladder, on at most `N`
-commitments with rows of at most `Lw` words (`Recursion.Steps.violC_level_le`,
-`Recursion.Steps.oodSepC_level_le`).
+`listedPrice N Lw` bounds the listed columns, and `whirTestPrice N Lw` either test, at every level
+of every admissible ladder, on at most `N` commitments with rows of at most `Lw` words
+(`Recursion.Steps.listedOC_steps_le`, `Recursion.Steps.violC_level_le`,
+`Recursion.Steps.oodSepC_level_le`); `whirListPrice N Lw` is their sum.
 -/
 
 namespace Recursion.Steps
@@ -77,33 +83,58 @@ def limbColC (n m : ℕ) (F : ℕ → ℕ → Counted E) (v : ℕ) : Counted (Li
 
 /-- **The interleaved list decoder at a level, counted** (`decodeMsgs`): the oracle's limbs
 tabulated at each of the code's columns, leanVM's compiled pruning on the table at
-`whirPrunePrice`, each survivor's message. -/
-def decodeMsgsC (c : Params.Cert) (m : ℕ) (F : ℕ → ℕ → Counted E) :
-    Counted (List ((Fin m → Bool) → (Fin c.κ → Bool) → E)) := do
+`whirPrunePrice`, each survivor's lanes. -/
+def decodeLanesC (c : Params.Cert) (m : ℕ) (F : ℕ → ℕ → Counted E) :
+    Counted (List (List (Array K))) := do
   let vs ← Counted.range (2 ^ (c.κ + c.R))
   let T ← Counted.map (limbColC (2 ^ (c.κ + c.R)) m F) vs
   let st ← priced (whirPrunePrice c (3 * 2 ^ m))
     (Extraction.pruneUpTo c.κ c.R (certThr c) (fun v ↦ T.getD v []) (3 * 2 ^ m))
-  priced (st.length + 1) (st.map fun s ↦ msgOfLanes m c.κ s.1)
+  priced (st.length + 1) (st.map fun s ↦ s.1)
+
+/-- **A listed column**, counted: its row found, and its length against the width `wd`. -/
+def listedColC (i : ℕ) (cs : List (ℕ × ℕ × Word)) (wd : ℕ) {n : ℕ} (v : Fin n) : Counted Bool := do
+  let row ← priced (min i cs.length + 2) (wordOf cs i v.val)
+  priced (row.length + 1) (decide (row.length = wd))
+
+/-- **The listed columns of a commitment, counted** (`listedO`): the commitment's row width, and
+each column's test. -/
+def listedOC (i : ℕ) (cs : List (ℕ × ℕ × Word)) (n : ℕ) : Counted (Finset (Fin n)) := do
+  let wd ← priced (min i cs.length + 1) ((cs[i]?.map fun c ↦ c.2.1).getD 0)
+  let vs ← priced (n + 1) (List.finRange n)
+  let ls ← Counted.filter (listedColC i cs wd) vs
+  priced (ls.length + 1) ls.toFinset
+
+/-- **A row of the level's oracle at a column**, counted: the row's index, and the entry. -/
+def oracleC {m n : ℕ} (F : ℕ → ℕ → Counted E) (u : Fin m → Bool) (x : Fin n) : Counted E := do
+  let j ← priced (2 * m + 1) (bitsToNat u)
+  F j x.val
+
+/-- **A decoded message close to the oracle**, counted: `closeB` of the oracle and the message's
+encoding on the listed columns. -/
+def closeMsgC (c : Params.Cert) (Λ : Finset (Fin (2 ^ (c.κ + c.R)))) (m : ℕ)
+    (F : ℕ → ℕ → Counted E) (cs : List (Array K)) : Counted Bool :=
+  closeBC (certThr c) Λ (oracleC F) fun u x ↦ encC c.κ c.R (fun w ↦ msgC m c.κ cs u w) x
 
 /-- **`Viol` at a level, counted** (`Doom.violC` at the oracle `rowsOf m F`): the decoded list,
-and each message's closeness and claim an oracle call. -/
+and per message its closeness to the oracle on the listed columns, then its claim. -/
 def violC (c : Params.Cert) (Λ : Finset (Fin (2 ^ (c.κ + c.R)))) (m : ℕ)
     (F : ℕ → ℕ → Counted E) (Φ : List E → E) (σ : E) : Counted Bool := do
-  let gs ← decodeMsgsC c m F
-  Counted.all gs fun g ↦ step (!closeB (certThr c) Λ
-    (fun u (x : Fin (2 ^ (c.κ + c.R))) ↦ Whir.Sound.rowsOf m (fun j v ↦ (F j v).val) u x)
-    (fun u ↦ enc c.κ c.R (g u)) || decide (claimSum Φ g ≠ σ))
+  let ls ← decodeLanesC c m F
+  Counted.all ls fun cs ↦ orC (notC (closeMsgC c Λ m F cs))
+    (step (decide (claimSum Φ (msgOfLanes m c.κ cs) ≠ σ)))
 
 /-- **`OodSep` at a level, counted** (`Doom.oodSepC` at the oracle `rowsOf m F`): the decoded
-list, and each pair's closeness and out-of-domain values an oracle call. -/
+list, and per pair of messages their closeness, their equality and their out-of-domain values. -/
 def oodSepC (c : Params.Cert) (Λ : Finset (Fin (2 ^ (c.κ + c.R)))) (m : ℕ)
     (F : ℕ → ℕ → Counted E) (z : List E) : Counted Bool := do
-  let L ← decodeMsgsC c m F
-  let Q' := fun u (x : Fin (2 ^ (c.κ + c.R))) ↦ Whir.Sound.rowsOf m (fun j v ↦ (F j v).val) u x
-  Counted.all L fun g ↦ Counted.all L fun g' ↦ step (!closeB (certThr c) Λ Q'
-    (fun u ↦ enc c.κ c.R (g u)) || !closeB (certThr c) Λ Q' (fun u ↦ enc c.κ c.R (g' u)) ||
-      decide (g = g') || decide (oodVal z g ≠ oodVal z g'))
+  let ls ← decodeLanesC c m F
+  Counted.all ls fun cs ↦ Counted.all ls fun cs' ↦
+    orC (orC (orC (notC (closeMsgC c Λ m F cs)) (notC (closeMsgC c Λ m F cs')))
+      (msgEqC (fun u x ↦ msgC m c.κ cs u x) (fun u x ↦ msgC m c.κ cs' u x))) (do
+      let a ← oodValC z (fun u x ↦ msgC m c.κ cs u x)
+      let b ← oodValC z (fun u x ↦ msgC m c.κ cs' u x)
+      step (decide (a ≠ b)))
 
 /-- **The decoded list at a level** of an admissible ladder, on at most `N` commitments with rows
 of at most `Lw` words: the table's `2^28` columns of at most `192` lanes, each lane folded from
@@ -111,10 +142,22 @@ at most `64` lanes of the word, the pruning, the messages. -/
 def whirDecodePrice (N Lw : ℕ) : ℕ :=
   2 ^ 28 * (192 * (N + 3 * Lw + 13) + 8) + 2 ^ 28 + whirPruneMax + whirListMax + 4
 
-/-- **A level's list test**, `Viol` or `OodSep`: the decoded list, and a step per message or per
-pair of messages. -/
-def whirListPrice (N Lw : ℕ) : ℕ :=
-  whirDecodePrice N Lw + whirListMax * (2 * whirListMax + 2) + 1
+/-- **A message's closeness** at a level of an admissible ladder: at most `2^28` columns, `2^6`
+rows of at most `192·(N + 3·Lw + 13)` steps an entry, messages of `2^28` coefficients. -/
+def whirClosePrice (N Lw : ℕ) : ℕ := closePrice 28 6 28 (13 + 192 * (N + 3 * Lw + 13))
+
+/-- **A level's list test**, `Viol` or `OodSep`: the decoded list, and per message its closeness
+and claim, per pair of messages their closeness, equality and out-of-domain values. -/
+def whirTestPrice (N Lw : ℕ) : ℕ :=
+  whirDecodePrice N Lw + whirListMax * (whirListMax * (2 * whirClosePrice N Lw + msgEqPrice 6 28 +
+    2 * oodPrice 6 28 + 12) + whirClosePrice N Lw + 12) + 1
+
+/-- **The listed columns of a commitment**, at most `2^28` columns. -/
+def listedPrice (N Lw : ℕ) : ℕ :=
+  N + 1 + (2 ^ 28 + 1) + (2 ^ 28 * (N + 2 + (Lw + 1) + 1) + 1) + (2 ^ 28 + 1)
+
+/-- **A level's listed columns and list test.** -/
+def whirListPrice (N Lw : ℕ) : ℕ := listedPrice N Lw + whirTestPrice N Lw
 
 end
 end Recursion.Steps

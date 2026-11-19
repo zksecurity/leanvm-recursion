@@ -15,8 +15,9 @@ public import Mathlib.Data.Nat.Log
 # Counted arithmetic
 
 Each definition computes the function of its docstring and counts its steps: a sum or a product
-over `Fin n` or `Finset.range n` the terms' steps and one per term, and one (`sumFin`, `prodFin`,
-`sumRange`); a table `Vector.ofFn f` the cells' steps and one per cell, and one (`ofFn`); a
+over `Fin n`, `Finset.range n` or the cube `Fin m → Bool` the terms' steps and one per term, and
+one (`sumFin`, `prodFin`, `sumRange`, `prodRange`, `sumCube`), a test at every point of the cube
+the tests' steps and one per point (`forallCube`); a table `Vector.ofFn f` the cells' steps and one per cell, and one (`ofFn`); a
 power `a ^ e` by squaring, a step per multiplication (`pow`); a list flattened the parts' steps
 and one per cell built (`flatMap`); a cell of a list at position `i` a step per cell before it
 (`getD`); a test for every index or every element (`forallFin`, `Counted.all`). A field
@@ -41,6 +42,18 @@ def prodFin {R : Type} [CommMonoid R] (n : ℕ) (f : Fin n → Counted R) : Coun
 /-- **`∑ i ∈ Finset.range n, f i`**: the terms, an addition per term, and one. -/
 def sumRange {R : Type} [AddCommMonoid R] (n : ℕ) (f : ℕ → Counted R) : Counted R :=
   ⟨∑ i ∈ Finset.range n, (f i).val, ∑ i ∈ Finset.range n, ((f i).steps + 1) + 1⟩
+
+/-- **`∏ i ∈ Finset.range n, f i`**: the factors, a multiplication per factor, and one. -/
+def prodRange {R : Type} [CommMonoid R] (n : ℕ) (f : ℕ → Counted R) : Counted R :=
+  ⟨∏ i ∈ Finset.range n, (f i).val, ∑ i ∈ Finset.range n, ((f i).steps + 1) + 1⟩
+
+/-- **`∑ u : Fin m → Bool, f u`**: the terms over the cube, an addition per term, and one. -/
+def sumCube {R : Type} [AddCommMonoid R] (m : ℕ) (f : (Fin m → Bool) → Counted R) : Counted R :=
+  ⟨∑ u, (f u).val, ∑ u, ((f u).steps + 1) + 1⟩
+
+/-- **A test at every point of the cube**: each point's test, and one. -/
+def forallCube (m : ℕ) (p : (Fin m → Bool) → Counted Bool) : Counted Bool :=
+  ⟨decide (∀ u, (p u).val = true), ∑ u, ((p u).steps + 1) + 1⟩
 
 /-- **`Vector.ofFn f`**: the cells, a step per cell, and one. -/
 def ofFn (n : ℕ) (f : Fin n → Counted α) : Counted (Vector α n) :=

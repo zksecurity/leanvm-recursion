@@ -9,6 +9,7 @@ module
 public import RecursionStatement.Count.Doom.Pub
 public import Recursion.Count.Doom.Bus
 public import Recursion.Count.Rel.Pub
+public import Recursion.Count.Rel.Encode
 
 /-!
 # The counted stack's root and public input's values
@@ -29,12 +30,13 @@ open Recursion.Counted
 @[expose] public section
 
 theorem listedAgreement_val {μ : ℕ} (R : ℕ) (W : Word) (q : Vector K (2 ^ μ)) :
-    (Steps.listedAgreement R W q).val = Doom.listedAgreement R W q := rfl
+    (Steps.listedAgreement R W q).val = Doom.listedAgreement R W q := by
+  rw [Steps.listedAgreement, bind_val, priced_val, agreementC_val]
+  rfl
 
 theorem candList_val (μ R : ℕ) (W : Word) :
     (Steps.candList μ R W).val = Doom.candList μ R W := by
   simp only [Steps.candList, Doom.candList, bind_val, priced_val, filter_val, listedAgreement_val]
-  rfl
 
 theorem stackCands_val (prog : LeanIsaProgram) (s : Sizes) (ρ : ℕ) (W : Word) :
     (Steps.stackCands prog s ρ W).val = Doom.stackCands prog s ρ W := by

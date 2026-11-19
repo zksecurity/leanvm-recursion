@@ -38,12 +38,12 @@ variable (μ ℓ₀ : ℕ) (w : List E → E) (i : ℕ) (c c' : Params.Cert) (�
 theorem foldInvB_val (s : WhirStateT) (lf : List E) (cs : List (ℕ × ℕ × Word)) :
     (Steps.foldInvB μ ℓ₀ w i c ℓ pre s lf cs).val = Doom.foldInvB μ ℓ₀ w i c ℓ pre s lf cs := by
   simp only [Steps.foldInvB, Doom.foldInvB, andC_val, andThen_val, quadOKB_val, bind_val,
-    step_val, violC_val, foldsNC_laneOIC]
+    listedOC_val, violC_val, foldsNC_laneOIC]
 
 theorem foldMidB_val (s : WhirStateT) (lf : List E) (ch : E) (cs : List (ℕ × ℕ × Word)) :
     (Steps.foldMidB μ ℓ₀ w i c ℓ pre s lf ch cs).val =
       Doom.foldMidB μ ℓ₀ w i c ℓ pre s lf ch cs := by
-  simp only [Steps.foldMidB, Doom.foldMidB, andThen_val, bind_val, step_val, violC_val,
+  simp only [Steps.foldMidB, Doom.foldMidB, andThen_val, bind_val, listedOC_val, violC_val,
     foldsNC_laneOIC]
 
 theorem afterFoldB_val (r : WhirStateT × List E) (cs : List (ℕ × ℕ × Word)) :
@@ -58,7 +58,7 @@ theorem midCB_val (r : WhirStateT × List E) (cs : List (ℕ × ℕ × Word)) :
 
 theorem oodCB_val (r : WhirStateT × List E) (z : List E) (cs : List (ℕ × ℕ × Word)) :
     (Steps.oodCB μ ℓ₀ w i c c' ℓ ℓ' pre r z cs).val = Doom.oodCB μ ℓ₀ w i c c' ℓ ℓ' pre r z cs := by
-  simp only [Steps.oodCB, Doom.oodCB, andC_val, midCB_val, bind_val, step_val,
+  simp only [Steps.oodCB, Doom.oodCB, andC_val, midCB_val, bind_val, step_val, listedOC_val,
     oodSepC_val, laneOIC_fun]
 
 theorem glueCB_val (r : WhirStateT × List E) (z : List E) (y : E) (hy : List E)
@@ -66,7 +66,7 @@ theorem glueCB_val (r : WhirStateT × List E) (z : List E) (y : E) (hy : List E)
     (Steps.glueCB μ ℓ₀ w i c c' ℓ ℓ' pre r z y hy g cs).val =
       Doom.glueCB μ ℓ₀ w i c c' ℓ ℓ' pre r z y hy g cs := by
   unfold Steps.glueCB Doom.glueCB
-  rw [andC_val, andC_val, quadOKB_val, oodCB_val, bind_val, bind_val, step_val, step_val,
+  rw [andC_val, andC_val, quadOKB_val, oodCB_val, bind_val, bind_val, listedOC_val, step_val,
     violC_val, laneOIC_fun]
 
 theorem glueFinCB_val (r : WhirStateT × List E) (res : List E) (g : List ℕ × E × List (List K))
