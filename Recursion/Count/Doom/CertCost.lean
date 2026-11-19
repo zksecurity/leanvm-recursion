@@ -72,7 +72,8 @@ variable (prog : LeanIsaProgram) (input : PublicInput)
 /-- **The tail and the stacked opening**: the constant of what follows the public input. -/
 def keccakConst (N Lw : ℕ) : ℕ :=
   4 * N + 2 * candP Lw + 10 * 2 ^ 12 + 64 + 24 * (3 * N + 4) + 3 * whirListPrice N Lw +
-    (2 ^ 12 * (pubCandPrice 548 + 1) + (165 ^ 2 + 2 * 165 + 1) + 600)
+    (2 ^ 12 * (pubCandPrice 548 + 1) + (165 ^ 2 + 2 * 165 + 1) + 600) +
+    2 ^ 12 * (keccakRelPrice + 10)
 
 theorem whirTail_le {s : Sizes} {ρ : ℕ} (hadm : Whir.Admissible (verifierLayout prog s).stackLog ρ)
     (cl : List ColumnClaim) (y : E × (List E → E)) (ρ' : E) :
@@ -86,17 +87,18 @@ theorem whirTail_le {s : Sizes} {ρ : ℕ} (hadm : Whir.Admissible (verifierLayo
   omega
 
 theorem keccakTail_le {s : Sizes} {ρ : ℕ}
-    (hadm : Whir.Admissible (verifierLayout prog s).stackLog ρ) (cl : List ColumnClaim) :
+    (hadm : Whir.Admissible (verifierLayout prog s).stackLog ρ) (cl : List ColumnClaim)
+    (hcl : cl.length ≤ 548) :
     Within N Lw (keccakConst N Lw) (Steps.keccakPartB prog s ρ
       (Steps.firstCandsWith (Steps.stackCands prog s ρ)) (fun cl y h₀ l ↦ do
         let claims ← Steps.stackClaims prog s cl y
         Steps.stackedWithB (verifierLayout prog s).stackLog ρ claims (Steps.stackCands prog s ρ)
           (Steps.whirTail prog s ρ cl y) h₀ l) cl) := by
   have hc := stackCands_le (Lw := Lw) prog hadm
-  refine (keccakPartB_le prog s ρ (firstCandsWith_le (N := N) hc)
+  refine (keccakPartB_le prog s ρ (firstCandsWith_le (N := N) hc) hadm.2.1
     (CS := 4 * N + 2 * candP Lw + 10 * 2 ^ 12 + 64 + 21 * (3 * N + 4) +
-      3 * whirListPrice N Lw) (fun cl y h₀ l hl ↦ ?_)
-    (by simp only [candP]; omega) cl).mono (by unfold keccakConst; omega)
+      3 * whirListPrice N Lw + 2 ^ 12 * (keccakRelPrice + 10)) (fun cl y h₀ l hl ↦ ?_)
+    (by simp only [candP]; omega) cl (by omega)).mono (by unfold keccakConst; omega)
   have := stackedWithB_le (N := N) (verifierLayout prog s).stackLog (R := ρ)
     (Doom.stackClaims prog s cl y) hc (fun ρ' ↦ whirTail_le prog hadm cl y ρ')
     (by simp only [whirInv, candP]; omega) h₀ l hl
@@ -112,7 +114,7 @@ def restConst (N Lw : ℕ) : ℕ :=
 
 theorem restB_le {s : Sizes} {ρ : ℕ} (hadm : Whir.Admissible (verifierLayout prog s).stackLog ρ)
     {dK : List ColumnClaim → List Ev → List Ev → Counted Bool}
-    (hK : ∀ cl, Within N Lw (keccakConst N Lw) (dK cl)) :
+    (hK : ∀ cl : List ColumnClaim, cl.length ≤ 548 → Within N Lw (keccakConst N Lw) (dK cl)) :
     Within N Lw (restConst N Lw) (Steps.restB prog input (Steps.stackCands prog) s ρ dK) := by
   have hc := stackCands_le (Lw := Lw) prog hadm
   have hcs : HistCandsWithin N Lw (N + candP Lw + 2) (2 ^ 12)
@@ -137,7 +139,7 @@ theorem restB_le {s : Sizes} {ρ : ℕ} (hadm : Whir.Admissible (verifierLayout 
 
 theorem realB_le {s : Sizes} {ρ : ℕ} (hadm : Whir.Admissible (verifierLayout prog s).stackLog ρ)
     {dK : List ColumnClaim → List Ev → List Ev → Counted Bool}
-    (hK : ∀ cl, Within N Lw (keccakConst N Lw) (dK cl)) :
+    (hK : ∀ cl : List ColumnClaim, cl.length ≤ 548 → Within N Lw (keccakConst N Lw) (dK cl)) :
     Within N Lw (restConst N Lw + (3 * N + 4))
       (Steps.realB prog input (Steps.stackCands prog) s ρ dK) := by
   have hc := stackCands_le (Lw := Lw) prog hadm
@@ -181,7 +183,7 @@ theorem leanVmB_le :
     have hadm : Whir.Admissible (verifierLayout prog s).stackLog a.2 := by
       rw [← hs.1]; exact hs.2.2.1
     have := realB_le prog input (N := N) (Lw := Lw) hadm
-      (fun cl ↦ keccakTail_le prog hadm cl) h₁ l₁' hl'
+      (fun cl hcl ↦ keccakTail_le prog hadm cl hcl) h₁ l₁' hl'
     refine le_trans (Nat.add_le_add_left this 1) ?_
     clear this hs hadm ha
     omega

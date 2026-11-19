@@ -8,6 +8,7 @@ module
 
 public import RecursionStatement.Count.Doom.Keccak
 public import Recursion.Count.Doom.Pub
+public import Recursion.Count.Rel.Ring
 
 /-!
 # The counted Keccak reduction's values
@@ -135,21 +136,34 @@ theorem gkrKB_val₂ (inst output : List E) :
 
 end Reduction
 
+theorem keccakColC_val (prog : LeanIsaProgram) (s : Sizes) (claims : List ColumnClaim) :
+    (fun q ↦ (do
+      let cl' ← Counted.filter (fun c ↦ priced 26 (decide (c.column ∉ keccakOutputColumns))) claims
+      columnClaimsHoldC (verifierLayout prog s) cl' q : Counted Bool).val) =
+      fun q ↦ decide (ColumnClaimsHold (verifierLayout prog s)
+        (claims.filter fun c ↦ c.column ∉ keccakOutputColumns) q) := by
+  funext q
+  simp only [bind_val, filter_val, priced_val]
+  exact Bool.eq_iff_iff.mpr ((columnClaimsHoldC_iff _ _ _).trans decide_eq_true_iff.symm)
+
 theorem keccakPhaseKB_val₂ (prog : LeanIsaProgram) (s : Sizes)
     (cs : List Ev → Counted (List (Column (verifierLayout prog s).stackLog)))
     (claims : List ColumnClaim) :
     val₂ (Steps.keccakPhaseKB prog s cs claims) =
       Doom.keccakPhaseKB prog s (fun h ↦ (cs h).val) claims := by
   simp only [Steps.keccakPhaseKB, Doom.keccakPhaseKB, iteD_val₂, ite_true, bindB_val₂, noneB_val₂,
-    gkrKB_val₂, step_val]
+    gkrKB_val₂, keccakColC_val]
 
 variable (prog : LeanIsaProgram) (s : Sizes) (ρ : ℕ)
   (cs : List Ev → Counted (List (Column (verifierLayout prog s).stackLog)))
 
 theorem ringB_val₂ (cl : List ColumnClaim) (pt sv : List E) :
     val₂ (Steps.ringB prog s cs cl pt sv) = Doom.ringB prog s (fun h ↦ (cs h).val) cl pt sv := by
-  simp only [Steps.ringB, Doom.ringB, iteD_val₂, bindB_val₂, doomSampleNB_val₂, step_val,
-    noneB_val₂]
+  have hr : (fun acc q ↦ (ringAliveC (verifierLayout prog s) cl (s.τ 5) pt sv acc q).val) =
+      fun acc q ↦ decide (RingAlive (verifierLayout prog s) cl (s.τ 5) pt sv acc q) := by
+    funext acc q
+    exact Bool.eq_iff_iff.mpr ((ringAliveC_iff _ _ _ _ _ _ _).trans decide_eq_true_iff.symm)
+  simp only [Steps.ringB, Doom.ringB, iteD_val₂, bindB_val₂, doomSampleNB_val₂, hr, noneB_val₂]
 
 theorem ringPartB_val₂ (dS : List ColumnClaim → E × (List E → E) → List Ev → List Ev → Counted Bool)
     (cl : List ColumnClaim) (pt sv : List E) :

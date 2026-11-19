@@ -7,6 +7,7 @@
 module
 
 public import RecursionStatement.Count.Doom.Pub
+public import RecursionStatement.Count.Rel.Ring
 public import RecursionStatement.Doom.Ring
 
 /-!
@@ -16,8 +17,9 @@ Each definition counts the doom of `RecursionStatement/Doom/Keccak.lean` and
 `RecursionStatement/Doom/Ring.lean` of the same name, over a counted list source `cl` and a
 counted carried predicate `r`. The families of the reduction (`Doom/KeccakFam.lean`, leanVM's
 families made executable), the states read off a candidate (`statesAt`), and the predicates the
-alive conditions ask (`ClaimShape`, `OpenTrue`, `colTrue`, `ZeroOn`, `ColumnClaimsHold`,
-`RingAlive`) are the specification's: each evaluation is an oracle call, one step.
+alive conditions ask (`ClaimShape`, `OpenTrue`, `colTrue`, `ZeroOn`) are the specification's: each
+evaluation is an oracle call, one step. The column claims on a candidate (`ColumnClaimsHold`) and
+ring switching's alive condition (`RingAlive`) are counted (`RecursionStatement/Count/Rel/Ring.lean`).
 -/
 
 namespace Recursion.Steps
@@ -222,14 +224,16 @@ def keccakPhaseKB (prog : LeanIsaProgram) (s : Sizes)
     (claims : List ColumnClaim) : List Ev → List Ev → Counted Bool :=
   let inst := ((lanesOf claims).headD default).point
   let output := (lanesOf claims).map (·.value)
-  let claims' := claims.filter fun c ↦ c.column ∉ keccakOutputColumns
   Steps.iteD 1 True
     (Steps.bindB (VerifierProgram.require (LanesOk claims)) Steps.noneB fun _ ↦
     Steps.iteD 1 (inst.length = s.τ 5 - 4 + 4)
       (Steps.iteD 1 (output.length = 25)
         (Steps.bindB (verifyKeccak (s.τ 5 - 4 + 4) inst output)
           (Steps.gkrKB cs
-            (fun q ↦ step (decide (ColumnClaimsHold (verifierLayout prog s) claims' q)))
+            (fun q ↦ do
+              let cl' ← Counted.filter (fun c ↦ priced 26 (decide (c.column ∉ keccakOutputColumns)))
+                claims
+              columnClaimsHoldC (verifierLayout prog s) cl' q)
             (qkOf (verifierLayout prog s)) (s.τ 5 - 4) inst output) fun _ ↦ Steps.noneB)))
 
 /-! ## Ring switching -/
@@ -242,7 +246,7 @@ def ringB (cl : List ColumnClaim) (pt sv : List E) : List Ev → List Ev → Cou
   Steps.iteD 1 (pt.length = s.τ 5 + 6 ∧ sv.length = 64)
     (Steps.bindB (VerifierProgram.sampleChallenges 6)
       (Steps.doomSampleNB cs (fun acc q ↦
-        step (decide (RingAlive (verifierLayout prog s) cl (s.τ 5) pt sv acc q))) 6 [])
+        ringAliveC (verifierLayout prog s) cl (s.τ 5) pt sv acc q) 6 [])
       fun _ ↦ Steps.noneB)
 
 /-- **`ringPartB`, counted.** -/

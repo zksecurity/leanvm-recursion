@@ -269,14 +269,16 @@ def pubPostConst (Cs M : ℕ) : ℕ :=
 theorem pubPartB_le (input : PublicInput) (cl : List Verifier.ColumnClaim) (hcl : cl.length ≤ 545)
     (p : List E)
     {dK : List Verifier.ColumnClaim → List Ev → List Ev → Counted Bool} {CK : ℕ}
-    (hK : ∀ cl, Within N Lw CK (dK cl)) (hCK : pubPostConst (N := N) Cs M ≤ CK) :
+    (hK : ∀ cl : List Verifier.ColumnClaim, cl.length ≤ 548 → Within N Lw CK (dK cl))
+    (hCK : pubPostConst (N := N) Cs M ≤ CK) :
     Within N Lw (outLanesPrice + CK + 548 + 4 * (3 * N + 4))
       (Steps.pubPartB prog s ρ cs input cl p dK) := by
   unfold Steps.pubPartB
   refine iteB_le (B := outLanesPrice) (C₁ := CK + 547 + 3 * (3 * N + 4))
     (outLanesB_steps_le prog s hμ cl hcl p) ?_ (by omega)
   refine bindB_le (C₁ := pubPostConst (N := N) Cs M + 1 + (3 * N + 4)) (C₂ := CK + 549) ?_
-    (fun pc ↦ iteD_le 1 _ (C₁ := CK + 547) (fun h₀ l hl ↦ ?_) (by omega)) (by omega) (by omega)
+    (fun pc ↦ iteD_le' 1 _ (C₁ := CK + 547) (fun hpc h₀ l hl ↦ ?_) (by omega)) (by omega)
+    (by omega)
   · refine frameB_le (stackShapeB_le _ _) (C₁ := pubPostConst (N := N) Cs M)
       (bindB_le (sampleB_le (fun r ↦ pubPostB_le prog s hcs hμ _ _ (by
           simp only [LeanVM.Protocol.EndToEnd.Front.pubClaims, List.map_cons, List.map_nil,
@@ -285,7 +287,7 @@ theorem pubPartB_le (input : PublicInput) (cl : List Verifier.ColumnClaim) (hcl 
         (fun _ ↦ noneB_le (le_refl 1)) (by unfold pubPostConst; omega)
         (by unfold pubPostConst; omega)) (by unfold pubPostConst; omega)
   · simp only [Counted.append, bind_steps, priced_steps, priced_val]
-    have := hK (cl ++ pc) h₀ l hl
+    have := hK (cl ++ pc) (by rw [List.length_append]; omega) h₀ l hl
     omega
 
 /-- **The steps of `restPubB` past its continuation's constant.** -/
@@ -296,7 +298,8 @@ def restPubConst (Cs M : ℕ) : ℕ :=
 
 theorem restPubB_le (input : PublicInput) (cl : List Verifier.ColumnClaim) (hcl : cl.length ≤ 545)
     {dK : List Verifier.ColumnClaim → List Ev → List Ev → Counted Bool} {CK : ℕ}
-    (hK : ∀ cl, Within N Lw CK (dK cl)) (hCK : pubPostConst (N := N) Cs M ≤ CK) :
+    (hK : ∀ cl : List Verifier.ColumnClaim, cl.length ≤ 548 → Within N Lw CK (dK cl))
+    (hCK : pubPostConst (N := N) Cs M ≤ CK) :
     Within N Lw (CK + restPubConst (N := N) Cs M + 4 * (3 * N + 4))
       (Steps.restPubB prog s ρ cs input cl dK) := by
   intro h₀ l hl
