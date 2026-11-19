@@ -10,14 +10,15 @@ public import RecursionStatement.Doom.WhirList
 public import RecursionStatement.Doom.Pub
 public import LeanVM.Protocol.Whir.Sound.LevelFinal
 public import LeanVM.Protocol.Whir.Sound.LevelMidSpec
-public import RecursionStatement.Count.WhirPrice
+public import LeanVM.Cost.Bounds.PMLane.ShapeDefs
+public import LeanVM.Protocol.Whir.Params.Check
 
 /-!
 # The WHIR invariants, computed
 
 A level's code is read off its certificate `c` (`Whir.Params.Cert`): `c.κ` message variables,
 rate `2^-c.R`, and the agreement threshold `certThr c` (the ceiling of the Johnson agreement at the
-certificate's slack, in integers, `RecursionStatement/Count/WhirPrice.lean`). Each definition computes the WHIR invariant of the same name
+certificate's slack, in integers). Each definition computes the WHIR invariant of the same name
 with `B` (`FoldInv`, `FoldMid`, `AfterFold`, `MidC`, `OodC`, `GlueC`, `GlueFinC`, `TailMid`,
 `WhirPre`), the lists through the list decoder (`violC`, `oodSepC`); `whirPreWithB` reads the
 stack's candidates from a source. The multiaffinity of the
@@ -33,6 +34,10 @@ open LeanVM LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Pro
 open LeanVM.Protocol.Whir LeanVM.Protocol.Verifier
 
 @[expose] public section
+
+/-- A level's agreement threshold from its certificate. -/
+def certThr (c : Params.Cert) : ℕ :=
+  (Extraction.ceilSqrt (2 ^ 44 * c.D * c.n) + c.e * c.n + 2 ^ 22 - 1) / 2 ^ 22
 
 /-- `QuadOK`, computed. -/
 def quadOKB (quad : List E) (σ : E) : Bool :=

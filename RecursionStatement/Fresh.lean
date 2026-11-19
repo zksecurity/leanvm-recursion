@@ -41,8 +41,8 @@ the verifier's `12674` permutation calls at each node that carries `ρ`, distinc
 proof (`attempts`, `messageNodes`); `expectedAttempts` is their mean over `ρ`.
 
 **The hypothesis** `FreshZeroTesting D d κ s t`: for every such program, the probability that at a
-node carrying `ρ` a challenge of its proof leaves doom (`SaltedEscape`), that a node with a child
-carrying `ρ` and with a child carrying `ρ` has a bad batching challenge (`SaltedBatchBad`), or that a node's matrix opens the
+node carrying `ρ` a challenge of its proof leaves doom (`SaltedEscape`), that a node carrying `ρ`
+with a child carrying `ρ` has a bad batching challenge (`SaltedBatchBad`), or that a node's matrix opens the
 claim the outer verifier derives from a fresh DA root while a row is not a codeword
 (`SaltedMembership`), with no collision among the listed inputs, is at most `κ` times the expected
 attempts times the density of bad challenges, plus `s·t·2^-256`. `κ` is the factor by which a

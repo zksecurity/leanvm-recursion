@@ -75,14 +75,6 @@ tree extractor and, at every node, the escape game at leanVM's computed doom (`e
 `RecursionStatement/Doom.lean`). On a list without a collision it answers `true` exactly when the
 game is broken (`WitnessCIRefereeDecides`, `Recursion.witnessCIReferee_iff`). The codewords doom reads are found by list
 decoding; no field element and no message is enumerated.
-
-**Its running time** is bounded in a counting model (`WitnessCIRefereeRunningTime`,
-`RecursionStatement/RefereeCost.lean`): a hand-written counted copy of the referee, proved to
-compute it, takes at most `refereeBudget d o` steps. A step is a tick of that copy, at prices set in
-this repository for field operations, Keccak rounds and fixed-size helpers; the tree, the stack's
-list decoder and the WHIR levels' pruning are priced at the budgets proved for leanVM's compiled
-programs, in the cost machine's word operations. The budget is about `2^168.6` per node for a proof
-without openings, too large for the referee to count as an efficient test of the assumption.
 -/
 
 namespace Recursion

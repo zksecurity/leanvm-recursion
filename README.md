@@ -102,7 +102,7 @@ The set depends on $L'$, and for a fixed function there is no canonical largest 
 - the theorem (`aggregationSoundness`) and the main lemma behind it (`recursionKnowledgeSoundness`);
 - the extractor's running time (`extractorRunningTime`, `treeExtractorRunningTime`);
 - that an escape at algebraic challenges lies in a set fixed before those challenges, relative to a larger list without a collision, and that the set's share is at most $2^{-128}$ (`escapeInBadChallenges`, `badChallengesDensity`);
-- that a program, the *referee*, decides from the adversary's output whether the witness game is won (`leanVmDoomDecides`, `witnessCIReferee_iff`), with a step count in a counting model (`witnessCIRefereeRunningTime`);
+- that a program, the *referee*, decides from the adversary's output whether the witness game is won (`leanVmDoomDecides`, `witnessCIReferee_iff`);
 - that doom, written with Keccak's two halves as parameters, reads them only at states fixed before the challenges and keeps escapes as rare at any two functions (`segmentDoomDecides`, `segmentKeysBound`, `segmentDoomReadsKeys`, `segmentDoomSparse`, `splitDoomDecides`).
 
 **Proved in an ideal model:**
@@ -126,7 +126,7 @@ The set depends on $L'$, and for a fixed function there is no canonical largest 
 - agreement of the Lean model with leanVM's Rust code;
 - completeness, that honest proofs are accepted;
 - claims below depth $d$: $d$ is chosen by whoever applies the theorem, and extraction costs about $16^d$ node runs;
-- an efficient way to check a win of the witness game: the referee's proved step count is about $2^{169}$ per node;
+- a running time for the referee, and so an efficient way to check a win of the witness game;
 - a bound for Keccak's own two halves, or a bound on acceptance when the permutation is split: the split bound is about ideal halves and about escapes.
 
 ## How it is proved
@@ -232,12 +232,9 @@ For a list of $2^{20}$ inputs, a node's budget is $2^{82} + 2^{56.6}$ word opera
 
 A win of the collision game is a colliding pair, which anyone can check with two hash evaluations. A win of the witness game is an escape, and doom is defined by a quantifier over all codewords close to a committed word. So it is not clear from the definition that a win can be checked at all.
 
-The *referee* is a program that takes the adversary's output and answers whether the witness game is won. It runs the tree extractor and, at every node, evaluates doom along the proof's transcript to look for an escape. It finds the codewords that doom quantifies over by list decoding, with leanVM's decoder. Two facts are proved about it.
+The *referee* is a program that takes the adversary's output and answers whether the witness game is won. It runs the tree extractor and, at every node, evaluates doom along the proof's transcript to look for an escape. It finds the codewords that doom quantifies over by list decoding, with leanVM's decoder. Its doom agrees with leanVM's definition (`leanVmDoomDecides`), and on a list without a collision it answers yes exactly when the witness game is won (`witnessCIReferee_iff`).
 
-- **It decides the game.** Its doom agrees with leanVM's definition (`leanVmDoomDecides`), and on a list without a collision it answers yes exactly when the witness game is won (`witnessCIReferee_iff`).
-- **It has a step count, in a counting model** (`witnessCIRefereeRunningTime`). A hand-written copy of the referee that counts its own steps is proved to compute the same value in at most `refereeBudget` steps. Field operations, Keccak rounds and fixed-size helpers have prices set in this repository, and the parts taken from leanVM's compiled programs have their proved budgets. Some values that doom computes between the verifier's steps are not charged. The count is not the running time of a program of leanVM's cost machine.
-
-The budget is a sum over the extracted tree, about $2^{169}$ steps per node in the worst case. Most of it is for comparing every pair of the at most $2^{25}$ messages decoded at a WHIR level. So a win of the witness game can be decided, and the referee is not an efficient test of the assumption. The module docstring of `RecursionStatement/RefereeCost.lean` lists what is priced and how.
+So a win of the witness game can be decided from the adversary's output. No running time is proved for the referee, and it is not claimed to be an efficient test of the assumption.
 
 ## A bound with a number for fresh messages
 
@@ -359,7 +356,6 @@ Statements:
 | `RecursionStatement/BadChallenges.lean` | The bad challenges of a transcript read on a larger list, and the bound on their share. |
 | `RecursionStatement/Cost.lean` | The extractor's running time: the runs at each node, and the tree extractor as one program with its budget. |
 | `RecursionStatement/Check.lean`, `Doom.lean`, `Doom/` | leanVM's doom as a program, and the parts of the referee. |
-| `RecursionStatement/RefereeCost.lean`, `Count.lean`, `Count/` | The referee's step count: the counting model, the counted referee and its budget. |
 | `RecursionStatement/Fresh.lean` | The bound with a number for claims on a fresh message, and its hypothesis on Keccak. |
 | `RecursionStatement/Generic.lean`, `Ideal.lean` | The games against an ideal permutation, one bound per game. |
 | `RecursionStatement/Split.lean`, `SplitGuest.lean` | The bound on escapes for a permutation split in two halves. |
@@ -376,7 +372,7 @@ Proofs:
 | `Recursion/BadChallenges.lean`, `Recursion/Density/` | The bad challenges and their share. |
 | `Recursion/Cost.lean` | Each node's extraction as a run, the decoder's budget, and the node count. |
 | `Recursion/TreeProgram/` | The tree extractor as one program: its compiled functions, their prices, and that its output is the tree. |
-| `Recursion/Doom/`, `Recursion/Count.lean`, `Recursion/Count/` | The referee's doom agrees with leanVM's, and the counted referee computes the referee within its budget. |
+| `Recursion/Doom.lean`, `Recursion/Doom/`, `Recursion/Check.lean` | The referee's doom agrees with leanVM's, and the referee decides the witness game. |
 | `Recursion/Fresh.lean` | The bound for fresh messages: a broken claim gives an event at a node that carries it. |
 | `Recursion/Rom/`, `Recursion/Rpm/` | The bounds against an ideal hash. |
 | `Recursion/Split/`, `Recursion/Seg/` | The split-permutation bound, and doom with the two segments as parameters. |

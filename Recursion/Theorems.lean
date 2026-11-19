@@ -24,10 +24,6 @@ public import Recursion.Seg.Sparse
 public import Recursion.Seg.Perm
 public import Recursion.Rom.Numbers
 public import LeanVM.Cost.Bounds.Guest.Budget
-public import Recursion.Count.Referee
-public import Recursion.Count.Decoder
-public import Recursion.Count.WhirDecoder
-public import Recursion.Count.Doom.Returns
 
 /-!
 # The end theorem
@@ -60,27 +56,6 @@ here too: every commitment's root is absorbed before the challenges that follow 
 (`verifier_root_absorbed_before_challenge`, `Recursion/RootGuard.lean`), and the events and the
 batching's bad challenge read the answers only where the runs evaluate them
 (`Recursion/HashReads.lean`).
-
-`witnessCIRefereeRunningTime` is the witness-CI referee's running time in a counting model: the
-statement `WitnessCIRefereeRunningTime` (`RecursionStatement/RefereeCost.lean`): the counted referee
-computes `witnessCIReferee compiledGuestWitnessDecoder d o` within `refereeBudget d o`. The tree is
-priced at the tree program's budget (`treeExtractorRunningTime`) and the stack's list decoder at
-the bound proved for leanVM's compiled decoder (`decodePrice_compiled`), the WHIR levels' list
-decoding at the bound proved for leanVM's compiled pruning (`whirPrune_compiled`, its conditions
-decided at every level of every admissible ladder); every relation doom asks of a candidate (the
-commitment's `M3Holds`, the bus, GKR and table relations, the public-input phase, the Keccak
-reduction's families, column claims and alive predicates, ring switching, a decoded stack's
-agreement) and each WHIR level's tests (a decoded message's closeness, claim and out-of-domain
-values, the weights evaluated from first-order descriptions), doom's tests and the verifier's
-computation between two of its events, on a counted copy of leanVM's verifier program whose erasure
-is leanVM's, are priced operation by operation, at prices set in this repository for field
-operations, Keccak rounds and fixed-size helpers (listed in `RefereeCost.lean`). The budget is a sum
-of these steps and of the compiled programs' budgets in the cost machine's word operations, not the
-running time of a program of the cost machine.
-The layout, the bus phase's result and the public input's claims, which the doom writes by their
-definitions, are the values the walk of the verifier returns (`Steps.readAnnouncedSizesC_layout`,
-`Steps.verifyBusBalanceC_retSplit`, `Steps.publicInputPhaseC_retSplit`). Their axioms are Lean's
-three.
 
 `freshMessageSoundness` is the bound with a number for claims on a fresh message: the statement
 `FreshMessageSoundness` (`RecursionStatement/Fresh.lean`) at leanVM's compiled guest witness
@@ -187,22 +162,6 @@ theorem treeExtractorRunningTime (L : List Bytes) (d : ℕ) (s : NodeStatement) 
 
 /-- The tree extractor's statement, checked against the statement library. -/
 example : TreeExtractorRunningTime TreeProgram.treeExtractorProgram := treeExtractorRunningTime
-
-/-- **The witness-CI referee's running time**, in the counting model of
-`RecursionStatement/RefereeCost.lean`: the counted referee's value is
-`witnessCIReferee compiledGuestWitnessDecoder d o`, and it takes at most `refereeBudget d o`
-steps: the tree program's budget, the guest's seed, and at each node its statement's digest and
-the escape checker at leanVM's doom, within `doomBound` at every prefix of the listed history.
-Doom's relations, tests and weights and the verifier's computation between two of its events, on a
-counted copy of leanVM's verifier program whose erasure is leanVM's, are priced operation by
-operation at prices set in this repository. -/
-theorem witnessCIRefereeRunningTime (d : ℕ) (o : TreeOutput) :
-    (witnessCIRefereeCounted d o).val = witnessCIReferee compiledGuestWitnessDecoder d o ∧
-      (witnessCIRefereeCounted d o).steps ≤ refereeBudget d o :=
-  witnessCIRefereeRunningTime_of d o
-
-/-- The referee's running-time statement, checked against the statement library. -/
-example : WitnessCIRefereeRunningTime := witnessCIRefereeRunningTime
 
 /-- **Soundness for fresh messages for the Lean model of leanVM**: under `FreshZeroTesting`, a
 leanXMSS or leanSPHINCS claim on a uniformly random message, or a DA root that reaches it through
@@ -454,30 +413,6 @@ end Recursion
 /-- info: 'Recursion.batchBadWith_congr' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Recursion.batchBadWith_congr
-
-/-- info: 'Recursion.witnessCIRefereeRunningTime' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.witnessCIRefereeRunningTime
-
-/-- info: 'Recursion.decodePrice_compiled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.decodePrice_compiled
-
-/-- info: 'Recursion.Steps.whirPrune_compiled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.Steps.whirPrune_compiled
-
-/-- info: 'Recursion.Steps.readAnnouncedSizesC_layout' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.Steps.readAnnouncedSizesC_layout
-
-/-- info: 'Recursion.Steps.verifyBusBalanceC_retSplit' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.Steps.verifyBusBalanceC_retSplit
-
-/-- info: 'Recursion.Steps.publicInputPhaseC_retSplit' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.Steps.publicInputPhaseC_retSplit
 
 /-- info: 'Recursion.freshMessageSoundness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
