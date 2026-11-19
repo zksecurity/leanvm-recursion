@@ -131,5 +131,76 @@ theorem pays_keccakOpenC (logSteps : ℕ) {claim : KeccakClaim} (hc : KClaimOK c
   cexec
   exact ⟨by omega, hr, by omega⟩
 
+theorem foldl_eqKernel_length : ∀ (pt acc : List E),
+    (pt.foldl (fun out r ↦ out.map (· * (1 + r)) ++ out.map (· * r)) acc).length =
+      acc.length * 2 ^ pt.length
+  | [], acc => by simp
+  | r :: pt, acc => by
+    simp only [List.foldl_cons, List.length_cons]
+    rw [foldl_eqKernel_length pt, List.length_append, List.length_map, List.length_map, pow_succ]
+    ring
+
+theorem eqKernel_length (pt : List E) : (eqKernel pt).length = 2 ^ pt.length := by
+  simp only [eqKernel, foldl_eqKernel_length, List.length_singleton, one_mul]
+
+theorem keccakFirstClaim_ok {inst segment lanePoint output : List E} (committed : E)
+    (hi : inst.length ≤ 36) (hs : segment.length = 1) :
+    KClaimOK (keccakFirstClaim inst segment lanePoint output committed) := by
+  refine ⟨?_, ?_, ?_⟩
+  · simp only [keccakFirstClaim, eqKernel_length, List.length_take]
+    exact (Nat.pow_le_pow_right (by omega) (Nat.min_le_left 4 _)).trans (by norm_num)
+  · simp [keccakFirstClaim, keccakBits]
+  · simp only [keccakFirstClaim, List.length_append, List.length_drop]; omega
+
+/-- **The Keccak reduction** on an instance of at most `36` coordinates and at most `25` lanes. -/
+theorem pays_verifyKeccakC (logSteps : ℕ) {inst output : List E} (hi : inst.length ≤ 36)
+    (ho : output.length ≤ 25) :
+    Pays 0 0 (verifyKeccakC logSteps inst output) fun r ↦ r.1.length ≤ 1 ∧
+      (∀ c ∈ r.1, c.point.length ≤ 46) ∧ r.2.1.length ≤ 43 ∧ r.2.2.length = 64 := by
+  intro c
+  rw [verifyKeccakC]
+  simp only [bind_eq]
+  refine Paced.bind ((Pays.sampleChallenges_pos (n := keccakSegmentBits) (by decide)).at_
+    (Nat.zero_le _)) fun seg d ⟨hseg, hd⟩ ↦ ?_
+  refine Paced.bind ((Pays.sampleChallenges_pos (n := keccakLaneBits) (by decide)).at_
+    (Nat.zero_le _)) fun lp d0 ⟨hlp, hd0⟩ ↦ ?_
+  have hs1 : seg.length = 1 := by rw [hseg]; decide
+  have hl5 : lp.length = 5 := by rw [hlp]; decide
+  have hF : firstPrice inst seg lp output ≤ 300000 := by
+    unfold firstPrice eqKPrice; rw [hs1, hl5]; omega
+  simp only [show 1 < keccakSegments from by decide, ite_true]
+  cexec
+  intro committed
+  have hok := keccakFirstClaim_ok (lanePoint := lp) (output := output) committed hi hs1
+  refine ⟨by parith, Paced.bind (((pays_keccakLayersC logSteps _ _ hok).frame (2 ^ 35 + 20)).at_
+    (by parith)) fun claim d1 ⟨hcl, hd1⟩ ↦ ?_⟩
+  refine Paced.bind ((pays_keccakOpenC logSteps hok 1 (count := keccakSegments - 1) (by decide)
+    committed).at_ (by parith)) fun r d2 ⟨hr, hd2⟩ ↦ ?_
+  obtain ⟨slot, weights, value⟩ := r
+  simp only at hr
+  cexec
+  intro word
+  refine ⟨by parith, fun _ ↦ ⟨by parith, by parith, ?_⟩⟩
+  refine Paced.bind (((pays_sumcheckC (count := 3) (by omega) claim.value
+    (List.replicate 4 none)).frame (2 ^ 35 + 13)).at_ (by parith)) fun r3 d3 ⟨hr3, hd3⟩ ↦ ?_
+  obtain ⟨low, value3⟩ := r3
+  simp only [List.length_replicate] at hr3
+  refine Paced.bind ((pays_keccakOpenC logSteps hcl 0 (count := keccakSegments) (by decide)
+    value3).at_ (by parith)) fun r4 d4 ⟨hr4, hd4⟩ ↦ ?_
+  obtain ⟨slot4, weights4, value4⟩ := r4
+  simp only at hr4
+  refine Paced.bind ((Pays.readScalars_pos (n := kBits) (by decide)).at_ (Nat.zero_le _))
+    fun slices d5 ⟨hsl, hd5⟩ ↦ ?_
+  obtain ⟨hmu, hw, hpt⟩ := hcl
+  have hk : kBits = 64 := rfl
+  cexec
+  refine ⟨by parith, fun _ ↦ ⟨by parith, ⟨by simp, ?_, ?_, hsl.trans hk⟩, by parith⟩⟩
+  · intro x hx
+    simp only [List.mem_singleton] at hx
+    subst hx
+    simp only [List.length_append, List.length_take, List.length_drop]
+    omega
+  · simp only [List.length_append, List.length_take]; omega
+
 end
 end Recursion.CV
