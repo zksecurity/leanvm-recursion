@@ -16,9 +16,10 @@ public import RecursionStatement.Doom
 Knowledge soundness with a real hash cannot read a random oracle's query log. Here the adversary
 outputs, next to its root statement and proof, the list of the Keccak-256 inputs it computed, and
 the tree extractor reads only that list. An accepted root whose extracted tree is not good is then
-one of four breaks of Keccak, and one whose claims the tree does not hold is one of five, each a
-game the same tree adversary plays: the fifth is the membership challenge the outer verifier
-derives from the DA root.
+one of four breaks, and one whose claims the tree does not hold is one of five, each a game the
+same tree adversary plays: awareness, a knowledge assumption on the prover, and four games on
+Keccak's outputs, the fifth being the membership challenge the outer verifier derives from the DA
+root.
 
 **Doom.** leanVM proves its verifier sound round by round. Its proof defines a *doom* predicate on
 the prefixes of a transcript, the state function of round-by-round soundness: it holds at the start
@@ -45,14 +46,15 @@ program `D` and a depth `d`:
   reads the words on their listed columns. For a list `L'` without collisions that contains the
   list, a group without openings that leaves doom has challenges that are bad on the boundary read
   on `L'` (`BadChallenges`): a history that reads fewer columns is doomed there and not after them,
-  a set that the history read on `L'` fixes before the challenges are computed. So this is a break
+  a set that the history read on `L'` determines, fixed before the challenges relative to every
+  such `L'`; for a fixed function there is no canonical largest one. So this is a break
   of correlation intractability for leanVM's round-by-round relation.
 * **Batching correlation intractability** (`BreaksBatchCI`): the same assumption for the relation
   of the batching inside the guest program, which folds a node's children's claims into one with
   challenges computed by Keccak-f[1600]. It is broken when, at some node, a batching challenge is
   bad for the children's claims (leanVM's `BatchBad`).
 * **Membership correlation intractability** (`BreaksMembershipCI`): the same assumption for
-  LeanDA's membership test. The outer verifier draws a DA claim's challenge from its root
+  leanDA's membership test. The outer verifier draws a DA claim's challenge from its root
   (`daClaimOf`); a node's matrix whose root is that claim's passes the test at that challenge
   (leanVM's `Opens`: every row orthogonal to the challenge's dual codeword) while some row is not a
   codeword (`MembershipBadAt`). The root is computed from the matrix before the challenge, and a row
@@ -139,8 +141,9 @@ outside the list, or its challenges leave doom over a word the list leaves incom
 def BreaksAwareness (D : Cost.MachineProgram) (d : ℕ) (o : TreeOutput) : Prop :=
   ∃ n ∈ o.tree D d, Unaware o.list n
 
-/-- **Witness correlation intractability is broken**: at some node, challenges computed by Keccak
-leave doom over words the list holds completely. -/
+/-- **Witness correlation intractability is broken**: at some node, a group of challenges computed
+by Keccak leaves doom, opening no column, or opening columns over words the list holds
+completely. -/
 def BreaksWitnessCI (D : Cost.MachineProgram) (d : ℕ) (o : TreeOutput) : Prop :=
   ∃ n ∈ o.tree D d, EscapeAt o.list n
 

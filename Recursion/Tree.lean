@@ -36,7 +36,7 @@ soundness, the probability that the root is accepted and the extracted tree is n
 the sum of the four games' advantages. A node event is a break of one game (`le_advantages`, a union
 bound), and the headline `aggregationSoundness_of` follows from the application lemma the same
 way, with the membership game and the DA claims' collision as the fifth advantage and a part of
-the collision advantage (`le_advantages_da`). A held DA matrix is LeanDA's encoding of a message
+the collision advantage (`le_advantages_da`). A held DA matrix is leanDA's encoding of a message
 (`daMatrix_encodes`).
 -/
 
@@ -368,8 +368,8 @@ theorem daHeld_of_good {L : List Bytes} {d : ℕ} {s : NodeStatement} {π : Proo
       cases hR
       exact Or.inr (Or.inl ⟨n, hn, by rw [hl, Nat.zero_add], he⟩)
 
-/-- **A matrix of codewords is LeanDA's encoding of a message**: the cells of a matrix whose rows
-are codewords form a codeword of LeanDA's erasure code, the encoding of one payload per row. -/
+/-- **A matrix of codewords is leanDA's encoding of a message**: the cells of a matrix whose rows
+are codewords form a codeword of leanDA's erasure code, the encoding of one payload per row. -/
 theorem daMatrix_encodes {m : Da.MatrixWitness} (hc : RowsAreCodewords m) :
     LeanDa.cellsOfRows m.rows ∈ (LeanDa.leanDaErasureCode m.rows.length).code := by
   rw [LeanDa.mem_code_iff]

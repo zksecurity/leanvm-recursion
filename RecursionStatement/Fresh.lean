@@ -14,7 +14,7 @@ public import LeanDa.Membership
 /-!
 # A bound with a number for fresh messages
 
-`aggregationSoundness` bounds the failure probability by four advantages. A bound with a number
+`aggregationSoundness` bounds the failure probability by five advantages. A bound with a number
 needs a hypothesis on Keccak, and a fixed hash without a salt admits no bound that holds for every
 program: a program can have an accepted proof of a false statement written into it. A statement's
 digest is the public input of its proof, so a statement that lists a claim on a message chosen at
@@ -45,7 +45,10 @@ node carrying `ρ` a challenge of its proof leaves doom (`SaltedEscape`), that a
 carrying `ρ` and with a child carrying `ρ` has a bad batching challenge (`SaltedBatchBad`), or that a node's matrix opens the
 claim the outer verifier derives from a fresh DA root while a row is not a codeword
 (`SaltedMembership`), with no collision among the listed inputs, is at most `κ` times the expected
-attempts times the density of bad challenges, plus `s·t·2^-256`. For the witness game it is the
+attempts times the density of bad challenges, plus `s·t·2^-256`. `κ` is the factor by which a
+program may beat `t / keccakFPrice` evaluations: programs that compute Keccak-f below leanVM's
+compiled price, or that share work between attempts. The bound is vacuous for `κ` near
+`2^128 / ā`, `ā` the expected attempts. For the witness game it is the
 largest escape bound of leanVM's certificate at a group (`certEscapeBound`); the bad sets of an
 escape over a partial list are `BadChallenges`, whose share `badChallengesDensity` bounds by the
 same `2^-128`. The
@@ -216,7 +219,7 @@ def SaltedMembership (D : Cost.MachineProgram) (d : ℕ) (ρ : HashSig.Message) 
 
 /-- **The cost of one Keccak-f**: leanVM's compiled Keccak-f[1600] costs at most `335259` in the
 machine's prices (`Recursion.keccakF_le_keccakFPrice`, from leanVM's `keccakF_cost`). It normalizes
-the budget to Keccak-f evaluations; `κ` absorbs programs that compute Keccak-f faster. -/
+the budget to Keccak-f evaluations. -/
 def keccakFPrice : ℕ := 335259
 
 /-- **The attempts**: the program's budget in Keccak-f evaluations, and the verifier's `12674`

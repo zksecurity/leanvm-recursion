@@ -15,7 +15,7 @@ public import RecursionStatement.Events
 
 An escape (`LeavesDoom`) is read on the adversary's list `L`: doom reads each committed word on the
 columns the list explains. The witness game needs the escape's challenges to lie in a set that the
-transcript before them fixes, whatever the list. This file defines that set and states its two
+transcript before them fixes, relative to every collision-free list containing the adversary's. This file defines that set and states its two
 properties.
 
 **Readings with fewer listed columns.** A history `h₀` *reads fewer columns* than `h`

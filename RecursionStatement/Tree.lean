@@ -44,9 +44,10 @@ that statement; the witness's children are the node's children in the tree.
 statement has a raw signature that verifies at some node of the tree, or sits in the claim list of
 a node at depth `d`, the frontier (`SignaturesHeld`); and for the DA root `R`, some node's matrix
 opens the claim the outer verifier derives from `R`, and the matrix's rows are codewords of
-LeanDA's Reed–Solomon code (`RowsAreCodewords`), so that `R` is the commitment to a matrix of
+leanDA's Reed–Solomon code (`RowsAreCodewords`), so that `R` is the commitment to a matrix of
 codewords; or the digest is passed to the frontier; or the derived claim's digest is the zero
-digest (`DaHeld`).
+digest (`DaHeld`), a preimage of zero under Keccak-256 that no game charges; it is in the
+definition because the guest reads a zero digest as no claim.
 -/
 
 namespace Recursion
@@ -129,7 +130,7 @@ def TreeGood (nodes : List TreeNode) : Prop := ∀ n ∈ nodes, Explained n
 
 /-- **The DA claim the outer verifier derives from a root**: the root, with the membership
 challenge the outer verifier draws from it (leanVM's `membershipChallengeOf`, the sponge seeded
-with LeanDA's label and the root, squeezed once). -/
+with leanDA's label and the root, squeezed once). -/
 def daClaimOf (root : Digest) : DaClaim := ⟨root, Da.membershipChallengeOf root⟩
 
 /-- **The DA digest the outer verifier expects**: the digest of the claim it derives from the DA
@@ -178,7 +179,7 @@ def SignaturesHeld (d : ℕ) (s : NodeStatement) (nodes : List TreeNode) : Prop 
       (∀ claim ∈ s.claims.xmss, XmssBacked nodes claim) ∧
       ∀ claim ∈ s.claims.sphincs, SphincsBacked nodes claim)
 
-/-- **A matrix's rows are codewords** of LeanDA's Reed–Solomon code (`LeanDa.rsCode`: the
+/-- **A matrix's rows are codewords** of leanDA's Reed–Solomon code (`LeanDa.rsCode`: the
 evaluations of polynomials of degree below `2^14` on the domain of `2^15` points). -/
 def RowsAreCodewords (matrix : Da.MatrixWitness) : Prop :=
   ∀ row ∈ matrix.rows, (fun b : Fin (2 ^ 15) ↦ row.getD b 0) ∈ LeanDa.rsCode

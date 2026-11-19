@@ -1,7 +1,7 @@
 /-
   RecursionStatement.Seg.Test
 
-  leanVM's doom at the two halves of the split experiment, and the bound on its groups that makes
+  The doom at the two halves of the split experiment, and the bound on its groups that makes
   it a group test.
 -/
 
@@ -52,7 +52,7 @@ def segmentQuery (k : Fin 2 × KeccakState) : HalfQuery :=
 def splitKeys (prog : LeanIsaProgram) (h : List Ev) : Finset HalfQuery :=
   (segmentKeys prog h).image segmentQuery
 
-/-- **leanVM's doom at the two halves**: the doom at the segment functions of the tables. -/
+/-- **The doom at the two halves**: the doom at the segment functions of the tables. -/
 def splitDoom (prog : LeanIsaProgram) (input : PublicInput) (T : Tables) (h : List Ev) : Prop :=
   doomAt (tableSegments T) prog input h = true
 
@@ -68,7 +68,7 @@ def SegmentDoomSparse : Prop :=
     (2⁻¹ : ℝ≥0∞) ^ min (grindBits h) 64 * esc (fun h ↦ Seg.doomAt σ prog input h = true) h p ≤
       2⁻¹ ^ 128
 
-/-- **The groups of leanVM's doom at the two halves are sparse**: at every pair of tables, from a
+/-- **The groups of the doom at the two halves are sparse**: at every pair of tables, from a
 reachable boundary in the doom, the group escapes with probability at most `2^-128` after the
 discount of the proof of work before it. -/
 def SplitDoomSparse (prog : LeanIsaProgram) (input : PublicInput) : Prop :=
@@ -81,7 +81,7 @@ whose composition `V ∘ U` is Keccak-f[1600], the permutation of leanVM's hash.
 def KeccakHalves (T : Tables) : Prop :=
   Seg.tableSegments T = deployedSegments ∧ T.perm = keccakF1600
 
-/-- **At the tables `T`, leanVM's doom at the two halves is leanVM's doom** on reachable
+/-- **At the tables `T`, the doom at the two halves is leanVM's doom** on reachable
 histories. -/
 def SplitDoomDecides (T : Tables) : Prop :=
   ∀ (prog : LeanIsaProgram) (input : PublicInput) (h : List Ev), (programOf prog input).Reachable h →

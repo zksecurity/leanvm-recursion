@@ -205,7 +205,8 @@ theorem witnessCIRefereeRunningTime (d : ℕ) (o : TreeOutput) :
 example : WitnessCIRefereeRunningTime := witnessCIRefereeRunningTime
 
 /-- **Soundness for fresh messages for the Lean model of leanVM**: under `FreshZeroTesting`, a
-leanXMSS, leanSPHINCS or DA claim on a uniformly random message is broken with probability at most
+leanXMSS or leanSPHINCS claim on a uniformly random message, or a DA root that reaches it through
+the listed inputs, is broken with probability at most
 the awareness and collision advantages plus `κ` times the expected attempts times
 `2^-128 + 17·2^-191 + (2^14 - 1)·2^-192`, plus `3·s·t·2^-256`. -/
 theorem freshMessageSoundness (d s t : ℕ) (κ : ℝ≥0∞)
@@ -262,12 +263,12 @@ theorem segmentDoomAfterProduct : SegmentDoomAfterProduct := Seg.restPubB_afterP
 functions. -/
 theorem segmentDoomSparse : SegmentDoomSparse := Seg.doomAt_sparse
 
-/-- **The groups of leanVM's doom at the two halves are sparse.** -/
+/-- **The groups of the doom at the two halves are sparse.** -/
 theorem splitDoomSparse (prog : LeanVM.Semantics.LeanIsaProgram)
     (input : LeanVM.Semantics.PublicInput) : SplitDoomSparse prog input :=
   Seg.splitDoomSparse prog input
 
-/-- **leanVM's doom at the two halves as a group test** of the split experiment, for every public
+/-- **The doom at the two halves as a group test** of the split experiment, for every public
 input: at most `2^37` half queries per group, escape at most `2^-128`. -/
 def leanVmSplitTest (prog : LeanVM.Semantics.LeanIsaProgram) :
     ∀ input, Split.GroupTest (programOf prog input) (2 ^ 37) ((2 : ℝ≥0∞)⁻¹ ^ 128) :=

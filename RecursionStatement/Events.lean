@@ -43,8 +43,10 @@ Doom reads a committed word only on its listed columns. For lists `L ⊆ L'` wit
 among the inputs of `L'`, a group without openings that leaves doom on the history read on `L` is,
 on the history read on `L'`, a group with the same challenges at a reachable boundary, and its
 challenges are bad there (`BadChallenges`, `RecursionStatement/BadChallenges.lean`): a history that
-reads fewer columns than that boundary is doomed at it and not after them. That set is a function
-of the history read on `L'` and does not depend on `L` (`Recursion.escapeInBadChallenges`). A group
+reads fewer columns than that boundary is doomed at it and not after them. That set is determined
+by the history read on `L'`, for every collision-free `L' ⊇ L`, and fixed before the challenges
+relative to such an `L'`; for a fixed function there is no canonical largest one
+(`Recursion.escapeInBadChallenges`). A group
 that opens columns is different: an honest prover that lists only the columns it opens is doomed
 before its query positions and not after them, with nothing wrong with the hash. So an escape at a
 column query over an incomplete word is the awareness event `IncompleteQueryEscape`, and every
