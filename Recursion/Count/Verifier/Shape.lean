@@ -246,6 +246,46 @@ theorem formsSize_accumulateSide (forms : List (List Form)) (side : ℕ) (blocks
       simp only [blocksSize, blockSize, List.map_cons, List.sum_cons] at this ⊢
       omega
 
+theorem forall_modify {α : Type} (P : α → Prop) (g : α → α) (hg : ∀ x, P x → P (g x)) :
+    ∀ (l : List α) (i : ℕ), (∀ x ∈ l, P x) → ∀ x ∈ l.modify i g, P x
+  | [], _, _ => by simp
+  | a :: l, 0, h => by
+    simp only [List.modify_zero_cons, List.mem_cons, forall_eq_or_imp] at h ⊢
+    exact ⟨hg a h.1, h.2⟩
+  | a :: l, i + 1, h => by
+    simp only [List.modify_succ_cons, List.mem_cons, forall_eq_or_imp] at h ⊢
+    exact ⟨h.1, forall_modify P g hg l i h.2⟩
+
+/-- **A side's accumulation keeps three forms per table.** -/
+theorem rows_accumulateSide (forms : List (List Form)) (side : ℕ) (blocks : List BusBlock)
+    (sideLayout : BusLayout) (fps sideWeights : List E) (sideBeta : E) (point : List E)
+    (treeValue : E) (h : ∀ row ∈ forms, row.length = 3) :
+    ∀ row ∈ (accumulateSide forms side blocks sideLayout fps sideWeights sideBeta point
+      treeValue).1, row.length = 3 := by
+  unfold accumulateSide
+  dsimp only
+  generalize sideLayout.tables.map (·.eqAbove point) = sels
+  suffices ∀ (bs : List BusBlock) (sels : List E) (acc : List (List Form) × E),
+      (∀ row ∈ acc.1, row.length = 3) →
+      ∀ row ∈ ((List.zip sels bs).foldl (fun (x : List (List Form) × E) (y : E × BusBlock) ↦
+        (x.1.modify y.2.owner fun row ↦ row.modify side fun f ↦
+            f.addScaled (blockForm y.2 sideWeights sideBeta) y.1,
+          x.2 + y.1 * paddingWeight (point.take y.2.logRows) y.2.rows *
+            ((blockForm y.2 sideWeights sideBeta).evaluate
+              ((tables.getD y.2.owner default).padding.getD · 0) + 1))) acc).1, row.length = 3
+    from this blocks sels (forms, 0) h
+  intro bs
+  induction bs with
+  | nil => intro sels acc h; simpa using h
+  | cons b bs ih =>
+    intro sels acc h
+    cases sels with
+    | nil => simpa using h
+    | cons sel sels =>
+      simp only [List.zip_cons_cons, List.foldl_cons]
+      exact ih sels _ (forall_modify _ _ (fun row hr ↦ by rw [List.length_modify]; exact hr)
+        acc.1 b.owner h)
+
 /-! ## Layouts -/
 
 /-- **What a layout the verifier builds bounds.** -/

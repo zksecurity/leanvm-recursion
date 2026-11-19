@@ -103,6 +103,7 @@ structure BusShape (bus : BusResult) : Prop where
   point_le : bus.point.length ≤ 36
   forms_le : formsSize bus.forms ≤ 3082
   forms_length : bus.forms.length = 6
+  rows_length : ∀ row ∈ bus.forms, row.length = 3
   claims_length : bus.claims.length = 5
   claims_point : ∀ c ∈ bus.claims, c.point.length ≤ 30
 
@@ -174,8 +175,18 @@ theorem pays_verifyBusBalanceC {layout : Layout} (hl : LayoutShape layout) :
       value⟩ : ColumnClaim)) [memory0, memory1, memory2] memory) ++
       [⟨memoryFinalCounters, point.take layout.logMemory, mf⟩, ⟨bytecodeFinalCounters,
         point.take layout.logBytecode, bf⟩], point, A3.1, [A1.2, A2.2, A3.2]⟩ := by
-    refine ⟨hp36, hf3, ?_, ?_, ?_⟩
+    refine ⟨hp36, hf3, ?_, ?_, ?_, ?_⟩
     · simp only [hA3, Claims.accumulateSide_length, hA2, hA1, List.length_map, tables_length]
+    · have r1 : ∀ row ∈ A1.1, row.length = 3 := rows_accumulateSide
+        (tables.map fun _ ↦ ([{}, {}, {}] : List Form)) 0 layout.push
+        (busLayout [0, layout.logMemory, layout.logBytecode] layout.push) (fp0 (gpow 0) 1 1)
+        (eqKernel alphas) beta point (treeValues.getD 0 0) (by simp)
+      have r2 : ∀ row ∈ A2.1, row.length = 3 := rows_accumulateSide A1.1 1 layout.pull
+        (busLayout [0, layout.logMemory, layout.logBytecode] layout.pull)
+        (fp0 (gpow (2 ^ layout.logBytecode - 1)) mf bf) (eqKernel alphas) beta point
+        (treeValues.getD 1 0) r1
+      exact rows_accumulateSide A2.1 2 layout.count (busLayout [] layout.count) [] [1] 0 point
+        (treeValues.getD 2 0) r2
     · obtain ⟨m0, m1, m2, rfl⟩ : ∃ m0 m1 m2, memory = [m0, m1, m2] := by
         match memory, hm with
         | [m0, m1, m2], _ => exact ⟨m0, m1, m2, rfl⟩

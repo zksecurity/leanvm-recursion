@@ -95,7 +95,8 @@ def verifyKeccakLayerC (logSteps step : ℕ) (claim : KeccakClaim) : CProgram Ke
   let mu ← comp muPrice (keccakInstanceWeights s)
   let kappa := sumE mu
   let (value, scale, point) ← keccakPackRoundsC claim.point (polyEval product s) 1
-  let (localPoint, value) ← sumcheckC value 4 (List.replicate keccakLocalBits none)
+  let (localPoint, value) ← CProgram.tick 12
+    (sumcheckC value 4 (List.replicate keccakLocalBits none))
   let t ← readScalars 3
   let eq := eqKernel localPoint
   let t0 := t.getD 0 0
@@ -122,7 +123,7 @@ def keccakLayersC (logSteps : ℕ) : List ℕ → KeccakClaim → CProgram Kecca
 /-- **`keccakOpen`, counted.** -/
 def keccakOpenC (logSteps : ℕ) (claim : KeccakClaim) (first count : ℕ) (value : E) :
     CProgram (List E × List E × E) := do
-  let (slot, value) ← sumcheckC value 3 (List.replicate qkeccakSlotBits none)
+  let (slot, value) ← CProgram.tick 7 (sumcheckC value 3 (List.replicate qkeccakSlotBits none))
   comp (openPrice logSteps claim count slot)
     (let rows := slot.foldl (fun rows challenge ↦
       (List.range (rows.length / 2)).map fun i ↦
@@ -148,7 +149,7 @@ def verifyKeccakC (logSteps : ℕ) (inst output : List E) :
       comp (inst.length + slot.length + 10)
         [(⟨qkeccak, rLow ++ inst.drop 4 ++ slot, word⟩ : ColumnClaim)]
     else pure []
-  let (low, value) ← sumcheckC claim.value 3 (List.replicate 4 none)
+  let (low, value) ← CProgram.tick 5 (sumcheckC claim.value 3 (List.replicate 4 none))
   let (slot, weights, value) ← keccakOpenC logSteps claim 0 keccakSegments value
   let slices ← readScalars kBits
   CProgram.require (priced (4 * claim.mu.length + low.length + 2 * slices.length + 20)

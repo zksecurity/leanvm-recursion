@@ -63,7 +63,8 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash Recursion.Counted Recursion.CPro
     (tableSumcheckClaimsC heights busForms cP fP eqPoint target).erase =
       tableSumcheckClaims heights busForms cP fP eqPoint target := by
   simp only [tableSumcheckClaimsC, tableSumcheckClaims, bind_eq, pure_eq, erase_bind, erase_comp,
-    erase_sumcheckC, VerifierProgram.bind_eq, VerifierProgram.pure_eq, VerifierProgram.bind]
+    erase_tick, erase_sumcheckC, VerifierProgram.bind_eq, VerifierProgram.pure_eq,
+    VerifierProgram.bind]
   congr 1; funext r
   obtain ⟨challenges, claim⟩ := r
   simp only [erase_tableTermsClaimsC]

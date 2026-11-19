@@ -35,7 +35,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash Recursion.Counted Recursion.CPro
 @[simp] theorem erase_verifyKeccakLayerC (logSteps step : ℕ) (claim : KeccakClaim) :
     (verifyKeccakLayerC logSteps step claim).erase = verifyKeccakLayer logSteps step claim := by
   simp only [verifyKeccakLayerC, verifyKeccakLayer, bind_eq, erase_bind,
-    erase_readScalars, erase_require_priced, erase_sampleChallenge, erase_comp,
+    erase_readScalars, erase_require_priced, erase_sampleChallenge, erase_comp, erase_tick,
     erase_keccakPackRoundsC, erase_sumcheckC, VerifierProgram.bind_eq, VerifierProgram.pure_eq,
     VerifierProgram.bind]
 
@@ -50,13 +50,14 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash Recursion.Counted Recursion.CPro
 @[simp] theorem erase_keccakOpenC (logSteps : ℕ) (claim : KeccakClaim) (first count : ℕ)
     (value : E) : (keccakOpenC logSteps claim first count value).erase =
       keccakOpen logSteps claim first count value := by
-  simp only [keccakOpenC, keccakOpen, bind_eq, erase_bind, erase_sumcheckC, erase_comp,
+  simp only [keccakOpenC, keccakOpen, bind_eq, erase_bind, erase_sumcheckC, erase_comp, erase_tick,
     VerifierProgram.bind_eq, VerifierProgram.pure_eq]
 
 @[simp] theorem erase_verifyKeccakC (logSteps : ℕ) (inst output : List E) :
     (verifyKeccakC logSteps inst output).erase = verifyKeccak logSteps inst output := by
   simp only [verifyKeccakC, verifyKeccak, bind_eq, pure_eq, erase_bind, erase_sampleChallenges,
-    erase_ite, erase_readScalar, erase_ret, erase_comp, erase_keccakLayersC, erase_keccakOpenC,
+    erase_ite, erase_readScalar, erase_ret, erase_comp, erase_tick, erase_keccakLayersC,
+    erase_keccakOpenC,
     erase_require_priced, erase_sumcheckC, erase_readScalars, VerifierProgram.bind_eq,
     VerifierProgram.pure_eq, VerifierProgram.bind]
 

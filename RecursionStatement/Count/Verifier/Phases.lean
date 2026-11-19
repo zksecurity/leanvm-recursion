@@ -54,19 +54,23 @@ def buildLayoutPrice (bytecode : List K) : ℕ := bytecode.length + 2 ^ 24
 /-- **A stacked side of `n` blocks**: sorted and placed, quadratic. -/
 def busLayoutPrice (n : ℕ) : ℕ := 50 * (n + 3) ^ 2 + 2000
 
-/-- The terms of a table's forms. -/
+/-- A form's terms, each weighed by its monomial's columns and one. -/
+def termsWeight (f : Form) : ℕ := (f.terms.map fun t ↦ t.1.length + 1).sum
+
+/-- The weighed terms of a table's forms. -/
 def formsSize (forms : List (List Form)) : ℕ :=
-  (forms.map fun row ↦ (row.map fun f ↦ f.terms.length).sum).sum
+  (forms.map fun row ↦ (row.map termsWeight).sum).sum
 
-/-- The terms of the blocks' coordinates, with one per coordinate and one per block. -/
+/-- The weighed terms of the blocks' coordinates, with one per coordinate and one per block. -/
 def blocksSize (blocks : List BusBlock) : ℕ :=
-  (blocks.map fun b ↦ (b.coordinates.map fun f ↦ f.terms.length + 1).sum + 1).sum
+  (blocks.map fun b ↦ (b.coordinates.map fun f ↦ termsWeight f + 1).sum + 1).sum
 
-/-- **A side's leaves accumulated** into the forms: per block its selector, its form built and
-added, quadratic in the terms, and its padding rows' value. -/
+/-- **A side's leaves accumulated** into the forms: per block its selector and its padding rows'
+weight, and its form built and added into its table's form, each term of it compared with the
+terms already there, and evaluated on the padding row. -/
 def accPrice (forms : List (List Form)) (blocks : List BusBlock) (point : List E) : ℕ :=
-  (blocks.length + 1) *
-    (20 * point.length + 2000 + 200 * (formsSize forms + blocksSize blocks + 2) ^ 2)
+  (blocks.length + 1) * (20 * point.length + 2000) +
+    (blocksSize blocks + 1) * (formsSize forms + 3 * blocksSize blocks + 100)
 
 /-- **A side's fingerprints**: two index evaluations, three inner products. -/
 def fpPrice (point : List E) : ℕ := 20 * point.length + 200
@@ -75,8 +79,7 @@ def fpPrice (point : List E) : ℕ := 20 * point.length + 200
 def termsPrice (cursor : ℕ) (forms : List Form) (evaluations point : List E)
     (claims : List ColumnClaim) : ℕ :=
   cursor + 200 + evaluations.length * (point.length + 6) + claims.length +
-    (forms.map fun f ↦ (f.terms.map fun t ↦ (t.1.length + 1) * (evaluations.length + 2)).sum +
-      2).sum
+    (forms.map fun f ↦ termsWeight f * (evaluations.length + 2) + 2).sum
 
 /-- **The tables' weights**: per coordinate of the point the equality point read, and a step
 per table. -/
@@ -177,7 +180,8 @@ def tableSumcheckClaimsC (heights : List ℕ) (busForms : List (List Form))
     (constraintPowers formPowers equalityPoint : List E) (target : E) :
     CProgram (List ColumnClaim) := do
   let nRounds ← comp (heights.length + 1) (heights.foldl max 0)
-  let (challenges, claim) ← sumcheckC target 4 (List.replicate nRounds none)
+  let (challenges, claim) ← CProgram.tick (nRounds + 1)
+    (sumcheckC target 4 (List.replicate nRounds none))
   let point ← comp (challenges.length + 1) challenges.reverse
   let weights ← comp (weightsPrice heights equalityPoint point)
     (tableWeights heights equalityPoint point)
