@@ -19,7 +19,8 @@ Each definition counts the doom of `RecursionStatement/Doom/Rules.lean` and
 `bindB` walks the first part and reads one of the two dooms, the history extended by the part's
 events a step per event before it; the reads append their event. `hdoomB cl r x h` finds the
 history's first commitment (a step per event before it), lists the candidates (`cl`, counted), and
-asks the counted relation `r` of each.
+asks the counted relation `r` of each. A test before a doom (`iteD`, `iteE`, `andThen`) is priced
+by its operation count; a length test against `k` (`lenTest`) visits at most `k + 1` cells.
 -/
 
 namespace Recursion.Steps
@@ -130,6 +131,10 @@ def noMoveB (p : VerifierProgram α) (post : α → List Ev → Counted Bool) (h
 the overhead of the sequences between two events, a walk and an extension of at most `3N + 4`
 steps each. -/
 def doomK (N : ℕ) : ℕ := 64 * (3 * N + 4)
+
+/-- **A length test** against `k` (`l.length = k`, `≤ k` or `< k`): at most `k + 1` cells of `l`
+visited, and a comparison. -/
+def lenTest (l : List α) (k : ℕ) : ℕ := min l.length (k + 1) + 1
 
 /-- **A test before a doom**: `n` steps, then `X` where `c` holds, `false` elsewhere. -/
 def iteD (n : ℕ) (c : Prop) [Decidable c] (X : List Ev → List Ev → Counted Bool) :

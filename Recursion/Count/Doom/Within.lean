@@ -323,6 +323,12 @@ theorem andThen_steps_le (n : ℕ) (a : Bool) (b : Counted Bool) :
     (Steps.andThen n a b).steps ≤ n + b.steps + 1 := by
   cases a <;> simp [Steps.andThen]
 
+theorem lenTest_le (l : List α) (k : ℕ) : lenTest l k ≤ k + 2 := by
+  unfold lenTest; omega
+
+theorem lenTest_le_length (l : List α) (k : ℕ) : lenTest l k ≤ l.length + 1 := by
+  unfold lenTest; omega
+
 /-- **Candidates within `Cand` steps, at most `M` of them**, for every word of rows of at most
 `Lw` words. -/
 def CandsWithin (Lw Cand M : ℕ) {β : Type} (cl : Word → Counted (List β)) : Prop :=

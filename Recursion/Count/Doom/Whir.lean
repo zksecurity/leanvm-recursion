@@ -60,7 +60,7 @@ theorem afterFoldB_val {r : WhirStateT × List E} {ds : List WDesc} (hr : GluedD
     (Steps.afterFoldB μ ℓ₀ bc bρ i c ℓ pre r ds cs).val =
       Doom.afterFoldB μ ℓ₀ (bW bc bρ) i c ℓ pre r cs := by
   simp only [Steps.afterFoldB, Doom.afterFoldB, andC_val, foldInvB_val μ ℓ₀ bc bρ i c ℓ pre hr,
-    shapeOKB_val, step_val]
+    shapeOKB_val, priced_val]
 
 theorem midCB_val {r : WhirStateT × List E} {ds : List WDesc} (hr : GluedD r.1 ds)
     (cs : List (ℕ × ℕ × Word)) :
@@ -75,7 +75,7 @@ theorem oodCB_val {r : WhirStateT × List E} {ds : List WDesc} (hr : GluedD r.1 
     (Steps.oodCB μ ℓ₀ bc bρ i c c' ℓ ℓ' pre r ds z cs).val =
       Doom.oodCB μ ℓ₀ (bW bc bρ) i c c' ℓ ℓ' pre r z cs := by
   simp only [Steps.oodCB, Doom.oodCB, andC_val, midCB_val μ ℓ₀ bc bρ i c c' ℓ ℓ' pre hr, bind_val,
-    step_val, listedOC_val, oodSepC_val, laneOIC_fun]
+    priced_val, listedOC_val, oodSepC_val, laneOIC_fun]
 
 theorem glueCB_val {r : WhirStateT × List E} {ds : List WDesc} (hr : GluedD r.1 ds) (z : List E)
     (y : E) (hy : List E) (g : List ℕ × E × List (List K)) (cs : List (ℕ × ℕ × Word)) :
@@ -147,7 +147,7 @@ theorem foldRoundsB_val₂ (X : CInvB) (ds : List WDesc) : ∀ n s lf, GluedD s 
         { s with target := polyEval s.quad ch, quad := quad, folds := s.folds ++ [ch] }
         (lf ++ [ch]) hs
     simp only [Steps.foldRoundsB, Doom.foldRoundsB, bindB_val₂, sampleB_val₂, bind_val, priced_val,
-      andC_val, foldMidB_val μ ℓ₀ bc bρ i c ℓ pre hs, roundPolyInvB_val₂, ih, step_val]
+      andC_val, foldMidB_val μ ℓ₀ bc bρ i c ℓ pre hs, roundPolyInvB_val₂, ih]
 
 theorem tailB_val₂ {s : WhirStateT} {ds : List WDesc} (hs : GluedD s ds) (res : List E) :
     ∀ n τ x quad,

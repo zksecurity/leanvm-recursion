@@ -70,8 +70,8 @@ theorem doomSampleNB_val₂ (a : List E → β → Counted Bool) : ∀ n acc,
     simp only [Steps.doomSampleNB, Doom.doomSampleNB, bindB_val₂, doomSampleB_val₂, noneB_val₂,
       doomSampleNB_val₂ a n]
 
-theorem famTest_val (v : Counted E) (t : E → Prop) [DecidablePred t] (b : Counted Bool) :
-    (Steps.famTest v t b).val = (decide (t v.val) && b.val) := by
+theorem famTest_val (n : ℕ) (v : Counted E) (t : E → Prop) [DecidablePred t] (b : Counted Bool) :
+    (Steps.famTest n v t b).val = (decide (t v.val) && b.val) := by
   simp only [Steps.famTest, bind_val, andThen_val]
 
 variable {f : β → List E → Counted E} {f' : β → List E → E} (hf : ∀ q acc, (f q acc).val = f' q acc)

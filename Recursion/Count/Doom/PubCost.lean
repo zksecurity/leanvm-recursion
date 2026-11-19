@@ -274,14 +274,14 @@ theorem pubPartB_le (input : PublicInput) (cl : List Verifier.ColumnClaim) (hcl 
     {dK : List Verifier.ColumnClaim → List Ev → List Ev → Counted Bool} {CK : ℕ}
     (hK : ∀ cl : List Verifier.ColumnClaim, cl.length ≤ 548 → Within N Lw CK (dK cl))
     (hCK : pubPostConst (N := N) Cs M ≤ CK) :
-    Within N Lw (outLanesPrice + CK + 548 + 4 * (3 * N + 4))
+    Within N Lw (outLanesPrice + CK + 552 + 4 * (3 * N + 4))
       (Steps.pubPartB prog s ρ cs input cl p dK) := by
   unfold Steps.pubPartB
-  refine iteB_le (B := outLanesPrice) (C₁ := CK + 547 + 3 * (3 * N + 4))
+  refine iteB_le (B := outLanesPrice) (C₁ := CK + 551 + 3 * (3 * N + 4))
     (outLanesB_steps_le prog s hμ cl hcl p) ?_ (by omega)
-  refine bindB_le (C₁ := pubPostConst (N := N) Cs M + 1 + (3 * N + 4)) (C₂ := CK + 549) ?_
-    (fun pc ↦ iteD_le' 1 _ (C₁ := CK + 547) (fun hpc h₀ l hl ↦ ?_) (by omega)) (by omega)
-    (by omega)
+  refine bindB_le (C₁ := pubPostConst (N := N) Cs M + 1 + (3 * N + 4)) (C₂ := CK + 553) ?_
+    (fun pc ↦ iteD_le' _ _ (C₁ := CK + 547) (fun hpc h₀ l hl ↦ ?_)
+      (by have := lenTest_le pc 3; omega)) (by omega) (by omega)
   · refine frameB_le (stackShapeB_le _ _) (C₁ := pubPostConst (N := N) Cs M)
       (bindB_le (sampleB_le (fun r ↦ pubPostB_le prog s hcs hμ _ _ (by
           simp only [LeanVM.Protocol.EndToEnd.Front.pubClaims, List.map_cons, List.map_nil,
@@ -297,7 +297,7 @@ theorem pubPartB_le (input : PublicInput) (cl : List Verifier.ColumnClaim) (hcl 
 def restPubConst (Cs M : ℕ) : ℕ :=
   545 * 2 + 1 + 1 + 1 + (30 * 31 + 30 + 60) + outLanesPrice +
     (Cs + (165 ^ 2 + 2 * 165 + 1) + (M * (pubCandPrice 548 + 1) + 1)) + (N + 3) + 3 +
-    outLanesPrice + 548
+    outLanesPrice + 552
 
 theorem restPubB_le (input : PublicInput) (cl : List Verifier.ColumnClaim) (hcl : cl.length ≤ 545)
     {dK : List Verifier.ColumnClaim → List Ev → List Ev → Counted Bool} {CK : ℕ}

@@ -20,7 +20,10 @@ and each definition of `RecursionStatement/Count/Doom/Keccak.lean` within `D + j
 `D = N + 3 + Cs + M·(R + 10)`, `S = 3N + 4`; a recursion through a sequence that reads an event
 keeps its constant. The reduction's families and alive predicates on a candidate are within
 `KF` (`KFam`, `KAlive`; `keccakFamPrice` at leanISA's sizes), each nested predicate adding `KF`
-to `R`.
+to `R`, a test of a family's value at most `101` more (`famTest_le`). The length tests are
+within the phase's additive constant: a layer's at most `PB + 1800` (`claimShapePrice_le`), the
+slot weights' test at most `P + 80000` (`slotTestPrice_le`), the Keccak phase's at most
+`200000`.
 -/
 
 namespace Recursion.Steps
@@ -113,9 +116,10 @@ theorem doomSampleNB_le' {a : List E → β → Counted Bool} {A : ℕ}
         (by omega) (by omega)) (by omega) (by unfold doomK; omega)
 
 omit hcl in
-theorem famTest_le {v : Counted E} {F : ℕ} (hv : v.steps ≤ F) (t : E → Prop) [DecidablePred t]
-    {b : Counted Bool} (hb : b.steps ≤ R + 6) : (Steps.famTest v t b).steps ≤ R + F + 8 := by
-  have := andThen_steps_le 1 (decide (t v.val)) b
+theorem famTest_le {n : ℕ} {v : Counted E} {F : ℕ} (hv : v.steps + n ≤ F + 101) (t : E → Prop)
+    [DecidablePred t] {b : Counted Bool} (hb : b.steps ≤ R + 6) :
+    (Steps.famTest n v t b).steps ≤ R + F + 100 + 8 := by
+  have := andThen_steps_le n (decide (t v.val)) b
   simp only [Steps.famTest, bind_steps]
   omega
 
@@ -125,38 +129,44 @@ variable {f : β → List E → Counted E} {F A : ℕ}
 
 include hf hr
 
-theorem sumcheckKB_le (count : ℕ) : ∀ n acc claim, acc.length + n ≤ A →
-    Within N Lw (N + 3 + Cs + M * (R + F + 10) + 5 * (3 * N + 4))
+theorem sumcheckKB_le (count : ℕ) (hcount : count ≤ 4) : ∀ n acc claim, acc.length + n ≤ A →
+    Within N Lw (N + 3 + Cs + M * (R + F + 100 + 10) + 5 * (3 * N + 4) + 8)
       (Steps.sumcheckKB cl f r count n acc claim)
   | 0, _, _, _ => noneB_le (by omega)
   | n + 1, acc, claim, hn => by
     unfold Steps.sumcheckKB
-    refine bindB_le (C₂ := N + 3 + Cs + M * (R + F + 10) + 3 * (3 * N + 4) + 2)
-      (roundKB_le hcl (R := R + F) (fun q ↦ famTest_le (hf q acc (by omega)) _ (hr q)) count none)
+    refine bindB_le (C₂ := N + 3 + Cs + M * (R + F + 100 + 10) + 3 * (3 * N + 4) + 8)
+      (roundKB_le hcl (R := R + F + 100)
+        (fun q ↦ famTest_le (by have := hf q acc (by omega); omega) _ (hr q)) count none)
       (fun msg ↦ ?_) (by omega) (by omega)
-    refine iteD_le 1 _ (C₁ := N + 3 + Cs + M * (R + F + 10) + 3 * (3 * N + 4)) ?_ (by omega)
+    have := lenTest_le msg count
+    refine iteD_le' _ _ (C₁ := N + 3 + Cs + M * (R + F + 100 + 10) + 3 * (3 * N + 4)) (fun hm ↦ ?_)
+      (by omega)
     exact bindB_le_consumes consumes_sampleChallenge
-      (doomSampleB_le hcl (R := R + F) fun c q ↦
-        famTest_le (hf q (acc ++ [c]) (by simp; omega)) _ (hr q))
-      (fun c ↦ bindB_le (C := N + 3 + Cs + M * (R + F + 10) + 6 * (3 * N + 4))
-        (sumcheckKB_le count n (acc ++ [c]) (polyEval msg c) (by simp; omega))
+      (doomSampleB_le hcl (R := R + F + 100) fun c q ↦
+        famTest_le (by have := hf q (acc ++ [c]) (by simp; omega); omega) _ (hr q))
+      (fun c ↦ bindB_le (C := N + 3 + Cs + M * (R + F + 100 + 10) + 6 * (3 * N + 4) + 8)
+        (sumcheckKB_le count hcount n (acc ++ [c]) (polyEval msg c) (by simp; omega))
         (fun _ ↦ noneB_le (le_refl 1)) (by omega) (by omega)) (by omega) (by unfold doomK; omega)
 
 theorem packKB_le : ∀ rs acc value scale, acc.length + rs.length ≤ A →
-    Within N Lw (N + 3 + Cs + M * (R + F + 10) + 5 * (3 * N + 4))
+    Within N Lw (N + 3 + Cs + M * (R + F + 100 + 10) + 5 * (3 * N + 4) + 8)
       (Steps.packKB cl f r rs acc value scale)
   | [], _, _, _, _ => noneB_le (by omega)
   | rk :: rs, acc, value, scale, hn => by
     simp only [List.length_cons] at hn
     unfold Steps.packKB
-    refine bindB_le (C₂ := N + 3 + Cs + M * (R + F + 10) + 3 * (3 * N + 4) + 2)
-      (roundKB_le hcl (R := R + F) (fun q ↦ famTest_le (hf q acc (by omega)) _ (hr q)) 3 (some rk))
+    refine bindB_le (C₂ := N + 3 + Cs + M * (R + F + 100 + 10) + 3 * (3 * N + 4) + 8)
+      (roundKB_le hcl (R := R + F + 100)
+        (fun q ↦ famTest_le (by have := hf q acc (by omega); omega) _ (hr q)) 3 (some rk))
       (fun msg ↦ ?_) (by omega) (by omega)
-    refine iteD_le 1 _ (C₁ := N + 3 + Cs + M * (R + F + 10) + 3 * (3 * N + 4)) ?_ (by omega)
+    have := lenTest_le msg 3
+    refine iteD_le' _ _ (C₁ := N + 3 + Cs + M * (R + F + 100 + 10) + 3 * (3 * N + 4)) (fun hm ↦ ?_)
+      (by omega)
     exact bindB_le_consumes consumes_sampleChallenge
-      (doomSampleB_le hcl (R := R + F) fun c q ↦
-        famTest_le (hf q (acc ++ [c]) (by simp; omega)) _ (hr q))
-      (fun c ↦ bindB_le (C := N + 3 + Cs + M * (R + F + 10) + 6 * (3 * N + 4))
+      (doomSampleB_le hcl (R := R + F + 100) fun c q ↦
+        famTest_le (by have := hf q (acc ++ [c]) (by simp; omega); omega) _ (hr q))
+      (fun c ↦ bindB_le (C := N + 3 + Cs + M * (R + F + 100 + 10) + 6 * (3 * N + 4) + 8)
         (packKB_le rs (acc ++ [c]) ((1 + rk + c) * polyEval msg c) (scale * (1 + rk + c))
           (by simp; omega))
         (fun _ ↦ noneB_le (le_refl 1)) (by omega) (by omega)) (by omega) (by unfold doomK; omega)
@@ -188,6 +198,22 @@ structure KAlive (Rq PB H L KF : ℕ) : Prop where
   ph : PB + 4 ≤ H
   pl10 : PB + 10 ≤ L
 
+theorem claimShapePrice_le {P PB : ℕ} (hP : P ≤ PB) (c : KeccakClaim) :
+    claimShapePrice P c ≤ PB + 1650 := by
+  unfold claimShapePrice lenTest; omega
+
+theorem slotTestPrice_le {P : ℕ} (claim : KeccakClaim) (hc : claim.point.length = P + 1)
+    (hw : claim.weights.length = 1600) {count : ℕ} (hcount : count ≤ 2) (slot row : List E) :
+    slotTestPrice (P + 4) claim count slot row ≤ P + 80000 := by
+  have h2 : 2 ^ (claim.point.length - (P + 4 - 4)) = 2 := by
+    rw [show claim.point.length - (P + 4 - 4) = 1 by omega]; rfl
+  have h3 : count * (1600 * (count + 11) + 2) ≤ 2 * (1600 * (2 + 11) + 2) :=
+    Nat.mul_le_mul hcount (by omega)
+  have h4 : min slot.length 7 * 70 ≤ 7 * 70 := Nat.mul_le_mul_right _ (Nat.min_le_right _ _)
+  unfold slotTestPrice lenTest
+  rw [h2]
+  omega
+
 section Reduction
 
 variable {β : Type} {cl : List Ev → Counted (List β)} {Cs M R : ℕ}
@@ -202,23 +228,24 @@ include hcl hr htq hP hK
 
 theorem tailKB_le (claim : KeccakClaim) (s : E) (res : E × E × List E) (res2 : List E × E)
     (h1 : res.2.2.length = P + 1) (h2 : res2.1.length = 11) :
-    Within N Lw (N + 3 + Cs + M * (R + KF + 10) + 3 * (3 * N + 4))
+    Within N Lw (N + 3 + Cs + M * (R + KF + 100 + 10) + 3 * (3 * N + 4))
       (Steps.tailKB cl r tq P claim s res res2) := by
   have hc : res.2.2.length ≤ L := by have := hK.pl; omega
   have hp : res2.1.length ≤ L := by have := hK.l11; omega
   unfold Steps.tailKB
-  refine bindB_le (C₂ := N + 3 + Cs + M * (R + KF + 10) + 2 * (3 * N + 4))
-    (doomReadNB_le hcl (R := R + KF) (fun q ↦ famTest_le
-      ((phiC_steps_le (htq q) hP s claim.weights hc hp).trans (by have := hK.tail; omega)) _
+  refine bindB_le (C₂ := N + 3 + Cs + M * (R + KF + 100 + 10) + 2 * (3 * N + 4))
+    (doomReadNB_le hcl (R := R + KF + 100) (fun q ↦ famTest_le
+      (by have := (phiC_steps_le (htq q) hP s claim.weights hc hp).trans
+            (by have := hK.tail; omega : _ ≤ KF); omega) _
       (hr q)) _) (fun t ↦ ?_) (by omega) (by omega)
-  refine bindB_le (C₂ := N + 3 + Cs + M * (R + KF + 10) + (3 * N + 4)) (noneB_le (le_refl 1))
-    (fun _ ↦ bindB_le (doomSampleB_le hcl (R := R + KF) fun b q ↦ ?_)
+  refine bindB_le (C₂ := N + 3 + Cs + M * (R + KF + 100 + 10) + (3 * N + 4)) (noneB_le (le_refl 1))
+    (fun _ ↦ bindB_le (doomSampleB_le hcl (R := R + KF + 100) fun b q ↦ ?_)
       (fun _ ↦ noneB_le (le_refl 1)) (by omega) (by omega)) (by omega) (by omega)
   have := tkC_steps_le (htq q) hP s hc hp 0
   have := tkC_steps_le (htq q) hP s hc hp 1
   have := tkC_steps_le (htq q) hP s hc hp 2
   have := hK.tail
-  have := andThen_steps_le 1 (decide (t.getD 0 0 + b * (t.getD 1 0 + b * t.getD 2 0) =
+  have := andThen_steps_le 20 (decide (t.getD 0 0 + b * (t.getD 1 0 + b * t.getD 2 0) =
     (tkC (tq q) P s res.2.2 0 res2.1).val + b * ((tkC (tq q) P s res.2.2 1 res2.1).val +
       b * (tkC (tq q) P s res.2.2 2 res2.1).val))) (r q)
   have := hr q
@@ -226,33 +253,38 @@ theorem tailKB_le (claim : KeccakClaim) (s : E) (res : E × E × List E) (res2 :
   omega
 
 theorem layerKB_le (stp : ℕ) (claim : KeccakClaim) (hc : claim.point.length = P + 1) :
-    Within N Lw (N + 3 + Cs + M * (R + KF + 10) + 11 * (3 * N + 4))
+    Within N Lw (N + 3 + Cs + M * (R + KF + 100 + 10) + 11 * (3 * N + 4) + (PB + 120))
       (Steps.layerKB cl r tq stp P claim) := by
   have hcL : claim.point.length ≤ L := by have := hK.pl; omega
   unfold Steps.layerKB
-  refine bindB_le (C₂ := N + 3 + Cs + M * (R + KF + 10) + 10 * (3 * N + 4))
-    (doomReadNB_le hcl (R := R + KF) (fun q ↦ (andC_steps_le _ _).trans (by
+  refine bindB_le (C₂ := N + 3 + Cs + M * (R + KF + 100 + 10) + 10 * (3 * N + 4) + (PB + 120))
+    (doomReadNB_le hcl (R := R + KF + 100) (fun q ↦ (andC_steps_le _ _).trans (by
       have := (claimTrueC_steps_le (afterRoundC_steps_le (htq q) stp) hP claim hcL).trans hK.claim
       have := hr q; omega)) _) (fun product ↦ ?_) (by omega) (by omega)
-  refine bindB_le (C₂ := N + 3 + Cs + M * (R + KF + 10) + 9 * (3 * N + 4)) (noneB_le (le_refl 1))
-    (fun _ ↦ ?_) (by omega) (by omega)
-  refine iteD_le 1 _ (C₁ := N + 3 + Cs + M * (R + KF + 10) + 8 * (3 * N + 4) + 2) ?_ (by omega)
-  refine bindB_le (C₂ := N + 3 + Cs + M * (R + KF + 10) + 7 * (3 * N + 4) + 2)
-    (doomSampleB_le hcl (R := R + KF) fun s q ↦ famTest_le
-      ((gEvalC_steps_le (htq q) hP s hcL claim.weights).trans hK.gEval) _ (hr q))
+  refine bindB_le (C₂ := N + 3 + Cs + M * (R + KF + 100 + 10) + 9 * (3 * N + 4) + (PB + 120))
+    (noneB_le (le_refl 1)) (fun _ ↦ ?_) (by omega) (by omega)
+  have := lenTest_le product 47
+  refine iteD_le' _ _ (C₁ := N + 3 + Cs + M * (R + KF + 100 + 10) + 8 * (3 * N + 4) + (PB + 70))
+    (fun hpr ↦ ?_) (by omega)
+  refine bindB_le (C₂ := N + 3 + Cs + M * (R + KF + 100 + 10) + 7 * (3 * N + 4) + (PB + 70))
+    (doomSampleB_le hcl (R := R + KF + 100) fun s q ↦ famTest_le
+      (by have := (gEvalC_steps_le (htq q) hP s hcL claim.weights).trans hK.gEval; omega) _
+      (hr q))
     (fun s ↦ ?_) (by omega) (by omega)
-  refine bindB_le (C₂ := N + 3 + Cs + M * (R + KF + 10) + 6 * (3 * N + 4) + 2)
+  refine bindB_le (C₂ := N + 3 + Cs + M * (R + KF + 100 + 10) + 6 * (3 * N + 4) + (PB + 70))
     (packKB_le hcl (A := L) (fun q acc ha ↦
       (fpC_steps_le (htq q) hP s claim.weights hcL ha hK.pl).trans hK.fp) hr _ _ _ _
       (by simp; exact hcL)) (fun res ↦ ?_) (by omega) (by omega)
-  refine iteD_le' 1 _ (C₁ := N + 3 + Cs + M * (R + KF + 10) + 6 * (3 * N + 4)) (fun h1 ↦ ?_)
-    (by omega)
+  have := lenTest_le res.2.2 (P + 1)
+  refine iteD_le' _ _ (C₁ := N + 3 + Cs + M * (R + KF + 100 + 10) + 6 * (3 * N + 4) + 30)
+    (fun h1 ↦ ?_) (by omega)
   have hres : res.2.2.length ≤ L := by have := hK.pl; omega
-  refine bindB_le (C₂ := N + 3 + Cs + M * (R + KF + 10) + 3 * (3 * N + 4) + 2)
+  refine bindB_le (C₂ := N + 3 + Cs + M * (R + KF + 100 + 10) + 3 * (3 * N + 4) + 20)
     (sumcheckKB_le hcl (A := 11) (fun q acc ha ↦
       (fxC_steps_le (htq q) hP s claim.weights hres (by have := hK.l11; omega) hK.l11 _).trans hK.fx)
-      hr _ _ _ _ (by simp)) (fun res2 ↦ ?_) (by omega) (by omega)
-  exact iteD_le' 1 _ (fun h2 ↦ tailKB_le hcl hr htq hP hK claim s res res2 h1 h2) (by omega)
+      hr 4 (by norm_num) _ _ _ (by simp)) (fun res2 ↦ ?_) (by omega) (by omega)
+  have := lenTest_le res2.1 11
+  exact iteD_le' _ _ (fun h2 ↦ tailKB_le hcl hr htq hP hK claim s res res2 h1 h2) (by omega)
 
 end Layer
 
@@ -263,45 +295,54 @@ include hcl hqk hP hA
 
 theorem layersKB_le {r : β → Counted Bool} (hr : ∀ q, (r q).steps ≤ R + 6) : ∀ n d claim,
     claim.point.length = P + 1 →
-    Within N Lw (N + 3 + Cs + M * (R + KF + 10) + 12 * (3 * N + 4))
+    Within N Lw (N + 3 + Cs + M * (R + KF + 100 + 10) + 12 * (3 * N + 4) + n * (PB + 1800))
       (Steps.layersKB cl r qk P n d claim)
   | 0, _, _, _ => noneB_le (by omega)
   | n + 1, d, claim, hc => by
+    rw [Nat.add_mul, Nat.one_mul]
     unfold Steps.layersKB
     exact bindB_le_consumes (consumes_verifyKeccakLayer _ _ _)
       (layerKB_le hcl hr (fun q ↦ statesAtC_steps_le (P + 4) (hqk q) (d + 1)) hP hA.fam d claim hc)
-      (fun c ↦ iteD_le' 1 _ (fun hs ↦ layersKB_le hr n (d + 1) c hs.2.1) (le_refl _))
+      (fun c ↦ iteD_le' _ _
+        (C₁ := N + 3 + Cs + M * (R + KF + 100 + 10) + 12 * (3 * N + 4) + n * (PB + 1800))
+        (fun hs ↦ layersKB_le hr n (d + 1) c hs.2.1)
+        (by have := claimShapePrice_le hP c; omega)
+        (C := N + 3 + Cs + M * (R + KF + 100 + 10) + 12 * (3 * N + 4) + n * (PB + 1800) + PB + 1651))
       (by omega) (by unfold doomK; omega)
 
 theorem inputKB_le {r : β → Counted Bool} (hr : ∀ q, (r q).steps ≤ R + 6) (claim : KeccakClaim)
-    (hc : claim.point.length = P + 1) :
-    Within N Lw (N + 3 + Cs + M * (R + KF + 10) + 9 * (3 * N + 4)) (Steps.inputKB cl r qk P claim) := by
+    (hc : claim.point.length = P + 1) (hw : claim.weights.length = 1600) :
+    Within N Lw (N + 3 + Cs + M * (R + KF + 100 + 10) + 9 * (3 * N + 4) + (PB + 80100))
+      (Steps.inputKB cl r qk P claim) := by
   have hcL : claim.point.length ≤ L := by have := hA.pl10; omega
   have h6 : 6 ≤ L := by have := hA.pl10; omega
   unfold Steps.inputKB
-  refine bindB_le (C₂ := N + 3 + Cs + M * (R + KF + 10) + 7 * (3 * N + 4) + 2)
+  refine bindB_le (C₂ := N + 3 + Cs + M * (R + KF + 100 + 10) + 7 * (3 * N + 4) + (PB + 80100))
     (sumcheckKB_le hcl (A := 4) (fun q acc ha ↦
-      (flC_steps_le (hqk q) hP claim hcL (by omega) (by omega)).trans hA.fl) hr _ _ _ _ (by simp))
+      (flC_steps_le (hqk q) hP claim hcL (by omega) (by omega)).trans hA.fl) hr 3 (by norm_num)
+      _ _ _ (by simp))
     (fun y ↦ ?_) (by omega) (by omega)
-  refine iteD_le' 1 _ (C₁ := N + 3 + Cs + M * (R + KF + 10) + 7 * (3 * N + 4)) (fun hy ↦ ?_)
-    (by omega)
+  have := lenTest_le y.1 4
+  refine iteD_le' _ _ (C₁ := N + 3 + Cs + M * (R + KF + 100 + 10) + 7 * (3 * N + 4) + (PB + 80090))
+    (fun hy ↦ ?_) (by omega)
   have hlow : y.1.length + P ≤ L := by have := hA.pl10; omega
-  refine bindB_le (C₂ := N + 3 + Cs + M * (R + KF + 10) + 3 * (3 * N + 4) + 2)
+  refine bindB_le (C₂ := N + 3 + Cs + M * (R + KF + 100 + 10) + 3 * (3 * N + 4) + (PB + 80080))
     (bindB_le (sumcheckKB_le hcl (A := 6) (fun q acc ha ↦
-      (fsC_steps_le (hqk q) hP claim hcL hlow (acc := acc) (by omega) h6).trans hA.fs) hr _ _ _ _
-        (by simp))
+      (fsC_steps_le (hqk q) hP claim hcL hlow (acc := acc) (by omega) h6).trans hA.fs) hr 3
+        (by norm_num) _ _ _ (by simp))
       (fun _ ↦ noneB_le (le_refl 1)) (le_refl _) (by omega)) (fun x ↦ ?_) (by omega) (by omega)
-  refine iteD_le' 1 _ (C₁ := N + 3 + Cs + M * (R + KF + 10) + 3 * (3 * N + 4)) (fun hx ↦ ?_)
+  have := slotTestPrice_le claim hc hw (count := keccakSegments) (by decide) x.1 x.2.1
+  refine iteD_le' _ _ (C₁ := N + 3 + Cs + M * (R + KF + 100 + 10) + 3 * (3 * N + 4)) (fun hx ↦ ?_)
     (by omega)
-  exact bindB_le (doomReadNB_le hcl (R := R + KF) (fun q ↦ famTest_le
-    ((fsC_steps_le (hqk q) hP claim hcL hlow (acc := x.1) (by have := hx.1; omega) h6).trans
-      hA.fs) _ (hr q)) _)
+  exact bindB_le (doomReadNB_le hcl (R := R + KF + 100) (fun q ↦ famTest_le
+    (by have := (fsC_steps_le (hqk q) hP claim hcL hlow (acc := x.1) (by have := hx.1; omega)
+      h6).trans hA.fs; omega) _ (hr q)) _)
     (fun _ ↦ noneB_le (le_refl 1)) (by omega) (by omega)
 
 theorem midKB_le {r : β → Counted Bool} (hr : ∀ q, (r q).steps ≤ R + 4)
     (inst segment lanesPt output : List E) (hi : inst.length = P + 4) (hs : segment.length = 1)
     (hl : lanesPt.length = 5) (committed : E) :
-    Within N Lw (N + 3 + Cs + M * (R + 2 * KF + 10) + 14 * (3 * N + 4))
+    Within N Lw (N + 3 + Cs + M * (R + 2 * KF + 100 + 10) + 14 * (3 * N + 4) + (13 * PB + 190000))
       (Steps.midKB cl r qk P inst segment lanesPt output committed) := by
   have hL := hA.pl10
   have hH := hA.ph
@@ -312,32 +353,41 @@ theorem midKB_le {r : β → Counted Bool} (hr : ∀ q, (r q).steps ≤ R + 4)
     have := (openTrueC_steps_le (P + 4) (hqk q) (show P + 4 ≤ H by omega) (inst := inst)
       (segment := segment) (lanesPt := lanesPt) hiL (by omega) (by omega) committed).trans hA.openT
     have := hr q; omega)
-  refine bindB_le (C₂ := N + 3 + Cs + M * (R + 2 * KF + 10) + 12 * (3 * N + 4) + 4)
+  refine bindB_le
+    (C₂ := N + 3 + Cs + M * (R + 2 * KF + 100 + 10) + 12 * (3 * N + 4) + (13 * PB + 189000))
     ((layersKB_le hcl hqk hP hA hr1 _ _ _ (by simp [firstClaim]; omega)).mono
-      (by rw [show R + KF + KF + 10 = R + 2 * KF + 10 by omega])) (fun claim ↦ ?_)
+      (by rw [show R + KF + KF + 100 + 10 = R + 2 * KF + 100 + 10 by omega])) (fun claim ↦ ?_)
     (by omega) (by omega)
-  refine iteD_le' 1 _ (C₁ := N + 3 + Cs + M * (R + 2 * KF + 10) + 12 * (3 * N + 4) + 2)
-    (fun hc ↦ ?_) (by omega)
+  refine iteD_le' _ _
+    (C₁ := N + 3 + Cs + M * (R + 2 * KF + 100 + 10) + 12 * (3 * N + 4) + (12 * PB + 187000))
+    (fun hc ↦ ?_) (by have := claimShapePrice_le hP claim; omega)
   have hcL : claim.point.length ≤ L := by have := hc.2.1; omega
   have hr' : ∀ q, (Steps.andC (claimTrueC (statesAtC (P + 4) (qk q) 12) P claim) (r q)).steps ≤
       (R + KF) + 6 := fun q ↦ (andC_steps_le _ _).trans (by
     have := (claimTrueC_steps_le (statesAtC_steps_le (P + 4) (hqk q) 12) hP claim hcL).trans
       hA.claim0
     have := hr q; omega)
-  refine bindB_le (C₂ := N + 3 + Cs + M * (R + 2 * KF + 10) + 11 * (3 * N + 4) + 2)
+  refine bindB_le
+    (C₂ := N + 3 + Cs + M * (R + 2 * KF + 100 + 10) + 11 * (3 * N + 4) + (12 * PB + 186000))
     (bindB_le ((sumcheckKB_le hcl (A := 6) (fun q acc ha ↦
       (foC_steps_le (P + 4) (hqk q) (show P + 4 ≤ H by omega) (segment := segment)
         (lanesPt := lanesPt) (acc := acc) hiL (by omega) (by omega) (by omega) (by omega)).trans
-        hA.fo) hr' _ _ _ _ (by simp)).mono
-        (by rw [show R + KF + KF + 10 = R + 2 * KF + 10 by omega]))
+        hA.fo) hr' 3 (by norm_num) _ _ _ (by simp)).mono
+        (by rw [show R + KF + KF + 100 + 10 = R + 2 * KF + 100 + 10 by omega]))
       (fun _ ↦ noneB_le (le_refl 1)) (le_refl _) (by omega)) (fun x ↦ ?_) (by omega) (by omega)
-  refine iteD_le' 1 _ (C₁ := N + 3 + Cs + M * (R + 2 * KF + 10) + 11 * (3 * N + 4))
+  have hfirst : (firstClaim inst segment lanesPt output committed).point.length = P + 1 := by
+    simp [firstClaim]; omega
+  have := slotTestPrice_le (firstClaim inst segment lanesPt output committed) hfirst
+    (by simp only [firstClaim, firstWeights_length]) (count := 1) (by norm_num) x.1 x.2.1
+  refine iteD_le' _ _
+    (C₁ := N + 3 + Cs + M * (R + 2 * KF + 100 + 10) + 11 * (3 * N + 4) + (11 * PB + 105000))
     (fun hx ↦ ?_) (by omega)
-  refine bindB_le (C₂ := N + 3 + Cs + M * (R + 2 * KF + 10) + 10 * (3 * N + 4))
-    (readB_le (fun _ ↦ (doomedB_le hcl (R := R + 2 * KF) fun q ↦ (famTest_le
-      ((foC_steps_le (P + 4) (hqk q) (show P + 4 ≤ H by omega) (segment := segment)
+  refine bindB_le
+    (C₂ := N + 3 + Cs + M * (R + 2 * KF + 100 + 10) + 10 * (3 * N + 4) + (11 * PB + 105000))
+    (readB_le (fun _ ↦ (doomedB_le hcl (R := R + 2 * KF + 100) fun q ↦ (famTest_le (F := KF)
+      (by have := (foC_steps_le (P + 4) (hqk q) (show P + 4 ≤ H by omega) (segment := segment)
         (lanesPt := lanesPt) (acc := x.1) hiL (by omega) (by omega) (by have := hx.1; omega)
-        (by omega)).trans hA.fo) _ (hr' q)).trans (by omega))) (le_refl _))
+        (by omega)).trans hA.fo; omega) _ (hr' q)).trans (by omega))) (le_refl _))
     (fun word ↦ ?_) (by omega) (by omega)
   have hr3 : ∀ q, (Steps.andC (Counted.all [(⟨qkeccak, inst.take 4 ++ inst.drop 4 ++ x.1, word⟩ :
       ColumnClaim)] fun c ↦ colTrueC (P + 4) (qk q) c) (r q)).steps ≤ (R + KF) + 6 := fun q ↦
@@ -352,33 +402,41 @@ theorem midKB_le {r : β → Counted Bool} (hr : ∀ q, (r q).steps ≤ R + 4)
       have := hr q
       simp only [List.length_singleton] at *
       omega)
-  exact bindB_le (noneB_le (le_refl 1)) (fun _ ↦ (inputKB_le hcl hqk hP hA hr3 claim hc.2.1).mono
-    (by rw [show R + KF + KF + 10 = R + 2 * KF + 10 by omega])) (by omega) (by omega)
+  exact bindB_le (noneB_le (le_refl 1)) (fun _ ↦ (inputKB_le hcl hqk hP hA hr3 claim hc.2.1
+    hc.2.2).mono (by rw [show R + KF + KF + 100 + 10 = R + 2 * KF + 100 + 10 by omega]))
+    (by omega) (by omega)
 
 theorem gkrKB_le {r : β → Counted Bool} (hr : ∀ q, (r q).steps ≤ R + 4) (inst output : List E)
     (hi : inst.length = P + 4) :
-    Within N Lw (N + 3 + Cs + M * (R + 2 * KF + 10) + 18 * (3 * N + 4))
+    Within N Lw (N + 3 + Cs + M * (R + 2 * KF + 100 + 10) + 18 * (3 * N + 4) + (13 * PB + 190020))
       (Steps.gkrKB cl r qk P inst output) := by
   have hL := hA.pl10
   have hH := hA.ph
   have hiL : inst.length ≤ L := by omega
   have hz : ∀ acc q, acc.length ≤ 6 → (Steps.andC (zeroOnC (startDeltaC (P + 4) (qk q) inst output)
-      acc 6) (r q)).steps ≤ (R + 2 * KF) + 8 := fun acc q ha ↦ (andC_steps_le _ _).trans (by
+      acc 6) (r q)).steps ≤ (R + 2 * KF + 100) + 8 := fun acc q ha ↦ (andC_steps_le _ _).trans (by
     have := (zeroOnC_steps_le (fun u ↦ startDeltaC_steps_le (P + 4) (hqk q)
       (show P + 4 ≤ H by omega) hiL output u) (L := L) (acc := acc) (by omega) 6).trans hA.zero
     have := hr q; omega)
   unfold Steps.gkrKB
-  refine bindB_le (C₂ := N + 3 + Cs + M * (R + 2 * KF + 10) + 16 * (3 * N + 4) + 4)
-    (doomSampleNB_le' hcl (R := R + 2 * KF) (A := 6) (fun acc q ha ↦ hz ([] ++ acc) q (by simpa))
-      _ _ (by simp)) (fun segment ↦ ?_) (by omega) (by omega)
-  refine iteD_le' 1 _ (C₁ := N + 3 + Cs + M * (R + 2 * KF + 10) + 16 * (3 * N + 4) + 2)
+  refine bindB_le
+    (C₂ := N + 3 + Cs + M * (R + 2 * KF + 100 + 10) + 16 * (3 * N + 4) + 4 + (13 * PB + 190010))
+    (doomSampleNB_le' hcl (R := R + 2 * KF + 100) (A := 6)
+      (fun acc q ha ↦ hz ([] ++ acc) q (by simpa)) _ _ (by simp)) (fun segment ↦ ?_)
+    (by omega) (by omega)
+  have := lenTest_le segment 1
+  refine iteD_le' _ _
+    (C₁ := N + 3 + Cs + M * (R + 2 * KF + 100 + 10) + 16 * (3 * N + 4) + (13 * PB + 190010))
     (fun hs ↦ ?_) (by omega)
-  refine bindB_le (C₂ := N + 3 + Cs + M * (R + 2 * KF + 10) + 15 * (3 * N + 4) + 2)
-    (doomSampleNB_le' hcl (R := R + 2 * KF) (A := 5) (fun acc q ha ↦ hz (segment ++ acc) q
+  refine bindB_le
+    (C₂ := N + 3 + Cs + M * (R + 2 * KF + 100 + 10) + 15 * (3 * N + 4) + (13 * PB + 190010))
+    (doomSampleNB_le' hcl (R := R + 2 * KF + 100) (A := 5) (fun acc q ha ↦ hz (segment ++ acc) q
       (by simp; omega)) _ _ (by simp)) (fun lanesPt ↦ ?_) (by omega) (by omega)
-  refine iteD_le' 1 _ (C₁ := N + 3 + Cs + M * (R + 2 * KF + 10) + 15 * (3 * N + 4))
+  have := lenTest_le lanesPt 5
+  refine iteD_le' _ _
+    (C₁ := N + 3 + Cs + M * (R + 2 * KF + 100 + 10) + 15 * (3 * N + 4) + (13 * PB + 190000))
     (fun hl ↦ ?_) (by omega)
-  refine bindB_le (readB_le (fun c ↦ doomedB_le hcl (R := R + 2 * KF) fun q ↦
+  refine bindB_le (readB_le (fun c ↦ doomedB_le hcl (R := R + 2 * KF + 100) fun q ↦
     (andC_steps_le _ _).trans ?_) (le_refl _))
     (fun committed ↦ midKB_le hcl hqk hP hA hr inst segment lanesPt output hi hs hl committed)
     (by omega) (by omega)
@@ -417,26 +475,28 @@ theorem kAlive_leanIsa : KAlive 169 26 30 36 keccakFamPrice := by
   refine ⟨⟨by norm_num, by norm_num, ?_, ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_, by norm_num,
     by norm_num⟩ <;> unfold keccakFamPrice <;> omega
 
-/-- **The Keccak phase**, within `D + 6 + 20·S`. -/
+/-- **The Keccak phase**, within `D + 20·S + 200000`. -/
 theorem keccakPhaseKB_le (prog : LeanIsaProgram) (s : Sizes)
     {cs : List Ev → Counted (List (Column (verifierLayout prog s).stackLog))} {Cs M : ℕ}
     (hcs : HistCandsWithin N Lw Cs M cs) (hμ : (verifierLayout prog s).stackLog ≤ 30)
     (claims : List ColumnClaim) (hcl : claims.length ≤ 550) :
-    Within N Lw (N + 9 + Cs + M * (keccakRelPrice + 2 * keccakFamPrice + 10) + 20 * (3 * N + 4))
-      (Steps.keccakPhaseKB prog s cs claims) := by
+    Within N Lw (N + 9 + Cs + M * (keccakRelPrice + 2 * keccakFamPrice + 100 + 10) + 20 * (3 * N + 4) +
+      200000) (Steps.keccakPhaseKB prog s cs claims) := by
   have hh : s.τ 5 + 6 ≤ 30 := by
     have := kappa_le_μ prog s (c := keccakCol) not_isVirtual_keccakCol
     rw [← stackLog_verifierLayout] at this
     exact this.trans hμ
   unfold Steps.keccakPhaseKB
-  refine iteD_le 1 True (C₁ := N + 7 + Cs + M * (keccakRelPrice + 2 * keccakFamPrice + 10) +
-    20 * (3 * N + 4)) ?_ (by omega)
-  refine bindB_le (C₂ := N + 7 + Cs + M * (keccakRelPrice + 2 * keccakFamPrice + 10) +
-    19 * (3 * N + 4)) (noneB_le (le_refl 1)) (fun _ ↦ ?_) (by omega) (by omega)
-  refine iteD_le' 1 _ (C₁ := N + 5 + Cs + M * (keccakRelPrice + 2 * keccakFamPrice + 10) +
-    19 * (3 * N + 4)) (fun hi ↦ ?_) (by omega)
-  refine iteD_le 1 _ (C₁ := N + 3 + Cs + M * (keccakRelPrice + 2 * keccakFamPrice + 10) +
-    19 * (3 * N + 4)) ?_ (by omega)
+  refine iteD_le 1 True (C₁ := N + 7 + Cs + M * (keccakRelPrice + 2 * keccakFamPrice + 100 + 10) +
+    20 * (3 * N + 4) + 199990) ?_ (by omega)
+  refine bindB_le (C₂ := N + 7 + Cs + M * (keccakRelPrice + 2 * keccakFamPrice + 100 + 10) +
+    19 * (3 * N + 4) + 199990) (noneB_le (le_refl 1)) (fun _ ↦ ?_) (by omega) (by omega)
+  have := lenTest_le ((lanesOf claims).headD default).point (s.τ 5 - 4 + 4)
+  have := lenTest_le ((lanesOf claims).map (·.value)) 25
+  refine iteD_le' _ _ (C₁ := N + 5 + Cs + M * (keccakRelPrice + 2 * keccakFamPrice + 100 + 10) +
+    19 * (3 * N + 4) + 199940) (fun hi ↦ ?_) (by omega)
+  refine iteD_le _ _ (C₁ := N + 3 + Cs + M * (keccakRelPrice + 2 * keccakFamPrice + 100 + 10) +
+    19 * (3 * N + 4) + 199900) ?_ (by omega)
   have hg := gkrKB_le hcs (R := keccakRelPrice) (r := fun q ↦ (do
       let cl' ← Counted.filter (fun c ↦ priced 26 (decide (c.column ∉ keccakOutputColumns))) claims
       columnClaimsHoldC (verifierLayout prog s) cl' q : Counted Bool))
@@ -464,13 +524,15 @@ variable (prog : LeanIsaProgram) (s : Sizes) (ρ : ℕ)
 include hcs hμ
 
 theorem ringB_le (cl : List ColumnClaim) (hcl : cl.length ≤ 550) (pt sv : List E) :
-    Within N Lw (N + 3 + Cs + M * (keccakRelPrice + 10) + 2 * (3 * N + 4) + 2)
+    Within N Lw (N + 3 + Cs + M * (keccakRelPrice + 10) + 2 * (3 * N + 4) + 110)
       (Steps.ringB prog s cs cl pt sv) := by
   have hh : s.τ 5 + 6 ≤ 30 := by
     have := kappa_le_μ prog s (c := keccakCol) not_isVirtual_keccakCol
     rw [← stackLog_verifierLayout] at this
     exact this.trans hμ
-  refine iteD_le' 1 _ (fun hc ↦ bindB_le (doomSampleNB_le hcs (R := keccakRelPrice)
+  have := lenTest_le pt (s.τ 5 + 6)
+  have := lenTest_le sv 64
+  refine iteD_le' _ _ (fun hc ↦ bindB_le (doomSampleNB_le hcs (R := keccakRelPrice)
     (fun acc q ↦ (ringAliveC_steps_le (verifierLayout prog s) hμ cl hcl hh (by omega) sv acc
       q).trans (by unfold keccakRelPrice; omega)) _ _)
     (fun _ ↦ noneB_le (le_refl 1)) (le_refl _) (by omega)) (by omega)
@@ -478,7 +540,7 @@ theorem ringB_le (cl : List ColumnClaim) (hcl : cl.length ≤ 550) (pt sv : List
 theorem ringPartB_le
     {dS : List ColumnClaim → E × List E × List E → List Ev → List Ev → Counted Bool}
     {CS : ℕ} (hS : ∀ cl y, cl.length ≤ 550 → y.2.2.length ≤ 64 → Within N Lw CS (dS cl y))
-    (hCS : 2 * N + 9 + Cs + M * (keccakRelPrice + 10) + 2 * (3 * N + 4) ≤ CS)
+    (hCS : 2 * N + 117 + Cs + M * (keccakRelPrice + 10) + 2 * (3 * N + 4) ≤ CS)
     (cl : List ColumnClaim) (hcl : cl.length ≤ 550) (pt sv : List E) :
     Within N Lw (CS + (3 * N + 4)) (Steps.ringPartB prog s ρ cs dS cl pt sv) :=
   bindB_le_ret (frameB_le (stackShapeB_le _ _) (ringB_le prog s hcs hμ cl hcl pt sv) (le_refl _))
@@ -488,17 +550,17 @@ theorem ringPartB_le
 theorem keccakPartB_le
     {dS : List ColumnClaim → E × List E × List E → List Ev → List Ev → Counted Bool}
     {CS : ℕ} (hS : ∀ cl y, cl.length ≤ 550 → y.2.2.length ≤ 64 → Within N Lw CS (dS cl y))
-    (hCS : 2 * N + 13 + Cs + M * (keccakRelPrice + 2 * keccakFamPrice + 10) + 21 * (3 * N + 4) ≤
-      CS)
+    (hCS : 2 * N + 200600 + Cs + M * (keccakRelPrice + 2 * keccakFamPrice + 100 + 10) +
+      21 * (3 * N + 4) ≤ CS)
     (cl : List ColumnClaim) (hcl : cl.length ≤ 550) :
-    Within N Lw (CS + 3 * (3 * N + 4)) (Steps.keccakPartB prog s ρ cs dS cl) := by
+    Within N Lw (CS + 3 * (3 * N + 4) + 560) (Steps.keccakPartB prog s ρ cs dS cl) := by
   unfold Steps.keccakPartB
-  exact bindB_le (C₂ := CS + 2 * (3 * N + 4))
+  exact bindB_le (C₂ := CS + 2 * (3 * N + 4) + 560)
     (frameB_le (stackShapeB_le _ _) (keccakPhaseKB_le prog s hcs hμ cl hcl) (le_refl _))
-    (fun r ↦ iteD_le' 1 _ (fun hr ↦ ringPartB_le prog s ρ hcs hμ hS (by
-      have : M * (keccakRelPrice + 10) ≤ M * (keccakRelPrice + 2 * keccakFamPrice + 10) :=
+    (fun r ↦ iteD_le' _ _ (C₁ := CS + (3 * N + 4)) (fun hr ↦ ringPartB_le prog s ρ hcs hμ hS (by
+      have : M * (keccakRelPrice + 10) ≤ M * (keccakRelPrice + 2 * keccakFamPrice + 100 + 10) :=
         Nat.mul_le_mul_left _ (by omega)
-      omega) _ hr _ _) (by omega))
+      omega) _ hr _ _) (by have := lenTest_le r.1 550; omega))
     (by omega) (by omega)
 
 end Ring

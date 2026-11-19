@@ -146,12 +146,14 @@ include hbc hc hℓ hN hW
 theorem foldInvB_steps {s : WhirStateT} {ds : List WDesc} (hF : s.folds.length ≤ 48)
     (hD : ds.length ≤ 16) (hds : ∀ d ∈ ds, d.Fits) (lf : List E) :
     (Steps.foldInvB μ ℓ₀ bc bρ i c ℓ pre s ds lf cs).steps ≤
-      whirListPrice N Lw whirWPrice + 6 := by
+      whirListPrice N Lw whirWPrice + 90 := by
   unfold Steps.foldInvB
-  refine (andC_steps_le_of _ _ (A := 3) (B := whirListPrice N Lw whirWPrice + 1) ?_
-    fun hg ↦ ?_).trans (by omega)
-  · refine (andThen_steps_le 1 _ _).trans ?_
-    simp [Steps.quadOKB]
+  have := lenTest_le lf ℓ
+  have := lenTest_le_length s.folds (pre + ℓ)
+  refine (andC_steps_le_of _ _ (A := lenTest lf ℓ + lenTest s.folds (pre + ℓ) + 6 + 20 + 1)
+    (B := whirListPrice N Lw whirWPrice + 1) ?_ fun hg ↦ ?_).trans (by omega)
+  · refine (andThen_steps_le _ _ _).trans ?_
+    simp only [Steps.quadOKB, priced_steps, le_refl]
   · simp only [andThen_val, Bool.and_eq_true, decide_eq_true_eq] at hg
     simp only [bind_steps]
     have hκ : c.κ ≤ 28 := by have := hc.2.2.2.2.1; omega
@@ -166,9 +168,11 @@ theorem foldInvB_steps {s : WhirStateT} {ds : List WDesc} (hF : s.folds.length �
 theorem foldMidB_steps {s : WhirStateT} {ds : List WDesc} (hF : s.folds.length ≤ 48)
     (hD : ds.length ≤ 16) (hds : ∀ d ∈ ds, d.Fits) (lf : List E) (ch : E) :
     (Steps.foldMidB μ ℓ₀ bc bρ i c ℓ pre s ds lf ch cs).steps ≤
-      whirListPrice N Lw whirWPrice + 3 := by
+      whirListPrice N Lw whirWPrice + 70 := by
   unfold Steps.foldMidB
-  refine (andThen_steps_le_of 1 _ _ (B := whirListPrice N Lw whirWPrice + 1) fun hg ↦ ?_).trans
+  have := lenTest_le lf ℓ
+  have := lenTest_le_length s.folds (pre + ℓ)
+  refine (andThen_steps_le_of _ _ _ (B := whirListPrice N Lw whirWPrice + 1) fun hg ↦ ?_).trans
     (by omega)
   simp only [Bool.and_eq_true, decide_eq_true_eq] at hg
   simp only [bind_steps]
@@ -185,20 +189,24 @@ theorem foldMidB_steps {s : WhirStateT} {ds : List WDesc} (hF : s.folds.length �
 
 theorem afterFoldB_steps {r : WhirStateT × List E} {ds : List WDesc} (hF : r.1.folds.length ≤ 48)
     (hD : ds.length ≤ 16) (hds : ∀ d ∈ ds, d.Fits) :
-    (Steps.afterFoldB μ ℓ₀ bc bρ i c ℓ pre r ds cs).steps ≤ whirListPrice N Lw whirWPrice + 10 := by
+    (Steps.afterFoldB μ ℓ₀ bc bρ i c ℓ pre r ds cs).steps ≤
+      whirListPrice N Lw whirWPrice + 2 * cs.length + 110 := by
   unfold Steps.afterFoldB
   have := andC_steps_le (Steps.andC (Steps.foldInvB μ ℓ₀ bc bρ i c ℓ pre r.1 ds r.2 cs)
-      (Steps.shapeOKB i (c.κ + c.R) (wdOf i ℓ) cs)) (step (decide (r.2.length = ℓ)))
+      (Steps.shapeOKB i (c.κ + c.R) (wdOf i ℓ) cs))
+      (priced (lenTest r.2 ℓ) (decide (r.2.length = ℓ)))
   have := andC_steps_le (Steps.foldInvB μ ℓ₀ bc bρ i c ℓ pre r.1 ds r.2 cs)
       (Steps.shapeOKB i (c.κ + c.R) (wdOf i ℓ) cs)
   have := foldInvB_steps μ ℓ₀ bρ i pre hbc hc hℓ hN hW hF hD hds r.2
-  simp only [Steps.shapeOKB, step_steps] at *
+  have := lenTest_le_length cs (i + 1)
+  have := lenTest_le r.2 ℓ
+  simp only [Steps.shapeOKB, priced_steps] at *
   omega
 
-theorem midCB_steps {r : WhirStateT × List E} {ds : List WDesc} (hF : r.1.folds.length ≤ 48)
-    (hD : ds.length ≤ 16) (hds : ∀ d ∈ ds, d.Fits) :
+theorem midCB_steps (hl' : ℓ' ≤ 6) {r : WhirStateT × List E} {ds : List WDesc}
+    (hF : r.1.folds.length ≤ 48) (hD : ds.length ≤ 16) (hds : ∀ d ∈ ds, d.Fits) :
     (Steps.midCB μ ℓ₀ bc bρ i c c' ℓ ℓ' pre r ds cs).steps ≤
-      2 * cs.length + 14 + whirListPrice N Lw whirWPrice := by
+      4 * cs.length + 130 + whirListPrice N Lw whirWPrice := by
   unfold Steps.midCB
   simp only [bind_steps, getLast?_steps]
   split
@@ -206,6 +214,7 @@ theorem midCB_steps {r : WhirStateT × List E} {ds : List WDesc} (hF : r.1.folds
     have := afterFoldB_steps (N := N) μ ℓ₀ bρ i pre hbc hc hℓ (cs := cs.dropLast)
       (by rw [List.length_dropLast]; omega)
       (fun c hc v ↦ hW c ((List.dropLast_sublist cs).subset hc) v) hF hD hds
+    have := List.length_dropLast (xs := cs)
     split
     · simp only [bind_steps, priced_steps, priced_val]; omega
     · simp only [step_steps]; omega
@@ -217,21 +226,23 @@ include hc' hℓ'
 theorem oodCB_steps {r : WhirStateT × List E} {ds : List WDesc} (hF : r.1.folds.length ≤ 48)
     (hD : ds.length ≤ 16) (hds : ∀ d ∈ ds, d.Fits) (z : List E) :
     (Steps.oodCB μ ℓ₀ bc bρ i c c' ℓ ℓ' pre r ds z cs).steps ≤
-      2 * cs.length + 19 + 2 * whirListPrice N Lw whirWPrice := by
+      4 * cs.length + 170 + 2 * whirListPrice N Lw whirWPrice := by
   unfold Steps.oodCB
   have := andC_steps_le (Steps.andC (Steps.midCB μ ℓ₀ bc bρ i c c' ℓ ℓ' pre r ds cs)
-      (step (decide (z.length = c.κ)))) (do
+      (priced (lenTest z c.κ) (decide (z.length = c.κ)))) (do
     let Λ ← listedOC (i + 1) cs (2 ^ (c'.κ + c'.R))
     Steps.oodSepC c' Λ ℓ' (laneOIC (i + 1) cs) z)
   have := andC_steps_le (Steps.midCB μ ℓ₀ bc bρ i c c' ℓ ℓ' pre r ds cs)
-    (step (decide (z.length = c.κ)))
-  have := midCB_steps μ ℓ₀ bρ i pre hbc hc hℓ hN hW (c' := c') (ℓ' := ℓ') hF hD hds
+    (priced (lenTest z c.κ) (decide (z.length = c.κ)))
+  have := midCB_steps μ ℓ₀ bρ i pre hbc hc hℓ hN hW (c' := c') hℓ' hF hD hds
+  have := lenTest_le z c.κ
+  have hκ : c.κ ≤ 28 := by have := hc.2.2.2.2.1; omega
   have := oodSepC_level_le hc' (listedOC (i + 1) cs (2 ^ (c'.κ + c'.R))).val hℓ' (i + 1) cs hN
     (wordOf_rows_of hW (i + 1)) z whirWPrice
   have := listedOC_steps_le (i + 1) cs (n := 2 ^ (c'.κ + c'.R)) (pow_le_pow_two hc'.2.2.2.2.1) hN
     (wordOf_rows_of hW (i + 1))
   have : whirListPrice N Lw whirWPrice = listedPrice N Lw + whirTestPrice N Lw whirWPrice := rfl
-  simp only [bind_steps, step_steps] at *
+  simp only [bind_steps, priced_steps] at *
   omega
 
 theorem glueCB_steps (hμ : μ ≤ 30) {r : WhirStateT × List E} {ds : List WDesc}
@@ -239,7 +250,7 @@ theorem glueCB_steps (hμ : μ ≤ 30) {r : WhirStateT × List E} {ds : List WDe
     (hds : ∀ d ∈ ds, d.Fits) (z : List E) (y : E) (hy : List E) {g : List ℕ × E × List (List K)}
     (hq : g.1.length ≤ 256) :
     (Steps.glueCB μ ℓ₀ bc bρ i c c' ℓ ℓ' pre r ds z y hy g cs).steps ≤
-      2 * cs.length + 80 + 3 * whirListPrice N Lw whirWPrice := by
+      4 * cs.length + 250 + 3 * whirListPrice N Lw whirWPrice := by
   unfold Steps.glueCB
   have := andC_steps_le (Steps.andC (Steps.quadOKB hy y)
     (Steps.oodCB μ ℓ₀ bc bρ i c c' ℓ ℓ' pre r ds z cs)) (do
@@ -262,8 +273,7 @@ theorem glueCB_steps (hμ : μ ≤ 30) {r : WhirStateT × List E} {ds : List WDe
   have := listedOC_steps_le (i + 1) cs (n := 2 ^ (c'.κ + c'.R)) (pow_le_pow_two hc'.2.2.2.2.1) hN
     (wordOf_rows_of hW (i + 1))
   have : whirListPrice N Lw whirWPrice = listedPrice N Lw + whirTestPrice N Lw whirWPrice := rfl
-  simp only [Steps.quadOKB, Steps.gluePriced, bind_steps, step_steps, priced_steps,
-    priced_val] at *
+  simp only [Steps.quadOKB, Steps.gluePriced, bind_steps, priced_steps, priced_val] at *
   omega
 
 omit hc' hℓ'
@@ -273,11 +283,14 @@ theorem glueFinCB_steps (hμ : μ ≤ 30) {r : WhirStateT × List E} {ds : List 
     (hds : ∀ d ∈ ds, d.Fits) (res : List E) {g : List ℕ × E × List (List K)}
     (hq : g.1.length ≤ 256) :
     (Steps.glueFinCB μ ℓ₀ bc bρ i c ℓ pre r ds res g cs).steps ≤
-      whirListPrice N Lw whirWPrice + 14 + glueSumPrice := by
+      whirListPrice N Lw whirWPrice + 2 * cs.length + 2 ^ 30 + 200 + glueSumPrice := by
   unfold Steps.glueFinCB
-  have hA := (andThen_steps_le 1 (decide (res.length = 2 ^ (μ - r.1.folds.length)))
+  have hA := (andThen_steps_le (r.1.folds.length + μ + 4 + lenTest res (2 ^ (μ - r.1.folds.length)))
+    (decide (res.length = 2 ^ (μ - r.1.folds.length)))
     (Steps.afterFoldB μ ℓ₀ bc bρ i c ℓ pre r ds cs)).trans (Nat.add_le_add_right
-      (Nat.add_le_add_left (afterFoldB_steps μ ℓ₀ bρ i pre hbc hc hℓ hN hW hF (by omega) hds) 1) 1)
+      (Nat.add_le_add_left (afterFoldB_steps μ ℓ₀ bρ i pre hbc hc hℓ hN hW hF (by omega) hds) _) 1)
+  have hp : 2 ^ (μ - r.1.folds.length) ≤ 2 ^ 30 := Nat.pow_le_pow_right (by norm_num) (by omega)
+  have := lenTest_le res (2 ^ (μ - r.1.folds.length))
   refine (andC_steps_le_of _ _ hA (B := glueSumPrice) fun hg ↦ ?_).trans (by omega)
   simp only [andThen_val, Bool.and_eq_true, decide_eq_true_eq] at hg
   have hres : res.length ≤ 2 ^ 30 := by
@@ -302,7 +315,7 @@ theorem glueFinCB_steps (hμ : μ ≤ 30) {r : WhirStateT × List E} {ds : List 
       2 ^ 28 * (29 + whirWPrice + 57 + (2 ^ 30 + 1) + 2 + 1) :=
     Nat.mul_le_mul_right _ (Nat.pow_le_pow_right (by norm_num) hκ)
   have hY := hs.trans (Nat.add_le_add_right this 1)
-  clear hs this hres hg hA
+  clear hs this hres hg hA hp
   simp only [Steps.gluePriced, bind_steps, priced_steps, priced_val, step_steps]
   refine (Nat.add_le_add (Nat.add_le_add_right hG 40) (Nat.add_le_add_right hY 1)).trans ?_
   clear hY
@@ -317,7 +330,9 @@ theorem tailMidB_steps {s : WhirStateT} {ds : List WDesc} (hF : s.folds.length �
     (hτ : τ.length + 1 + n ≤ 30) (ch : E) (quad : List E) :
     (Steps.tailMidB ℓ₀ bc bρ s ds res τ n ch quad).steps ≤ tailClaimPrice := by
   unfold Steps.tailMidB
-  refine (andThen_steps_le_of 1 _ _
+  have hp : 2 ^ (τ.length + 1 + n) ≤ 2 ^ 30 := Nat.pow_le_pow_right (by norm_num) hτ
+  have := lenTest_le res (2 ^ (τ.length + 1 + n))
+  refine (andThen_steps_le_of _ _ _
     (B := wClaimPrice 30 0 whirWPrice (61 + 2 ^ 30 * (2 ^ 30 + 1 + 4)) + 1) fun hg ↦ ?_).trans
     (by unfold tailClaimPrice; omega)
   simp only [decide_eq_true_eq] at hg
@@ -346,14 +361,15 @@ theorem tailMidB_steps {s : WhirStateT} {ds : List WDesc} (hF : s.folds.length �
 
 theorem whirPreWithB_inv (hμ : μ ≤ 30) (R : ℕ) (t : E) {pc : Word → Counted (List (Column μ))}
     {Cand M : ℕ} (hpc : CandsWithin Lw Cand M pc) :
-    InvWithin N Lw (N + Cand + M * (holdPrice + 2) + 4) (Steps.whirPreWithB μ bc bρ R t pc) :=
+    InvWithin N Lw (N + Cand + M * (holdPrice + 2) + 12) (Steps.whirPreWithB μ bc bρ R t pc) :=
   fun h hg ↦ by
   have hN := hg.1
   have hl := length_commits_le h
   have hp := hpc _ (wordOf_rows hg 0)
+  have := lenTest_le (commits h) (0 + 1)
   unfold Steps.whirPreWithB
   refine (andC_steps_le _ _).trans ?_
-  simp only [Steps.shapeOKB, step_steps, bind_steps, tick]
+  simp only [Steps.shapeOKB, priced_steps, bind_steps, tick]
   have := all_steps_le (fun q ↦ notC (stackHoldsC μ bc bρ t q)) (holdPrice + 1)
     (pc (wordOf (commits h) 0)).val fun q _ ↦
       (notC_steps_le _).trans (Nat.add_le_add_right (stackHoldsC_steps_le hμ hbc bρ t q) 1)
@@ -402,8 +418,8 @@ variable (μ ℓ₀ : ℕ) {bc : List (SDesc × E)} (hbc : BcFits bc) (bρ : E) 
 
 /-- The level invariants and the stack's, within `WI`. -/
 abbrev whirInv (N Lw Cand M : ℕ) : ℕ :=
-  2 * N + Cand + M * (holdPrice + 2) + 2000 + 3 * whirListPrice N Lw whirWPrice + glueSumPrice +
-    tailClaimPrice
+  4 * N + Cand + M * (holdPrice + 2) + 2000 + 2 ^ 30 + 3 * whirListPrice N Lw whirWPrice +
+    glueSumPrice + tailClaimPrice
 
 include hbc
 
@@ -419,17 +435,19 @@ theorem foldRoundsB_le (i : ℕ) (c : Params.Cert) (ℓ pre : ℕ) (hc : WhirLev
     have hI : ∀ ch, InvWithin N Lw (whirInv N Lw Cand M) (fun cs ↦ Steps.andC (Steps.andC
         (Steps.foldMidB μ ℓ₀ bc bρ i c ℓ pre s ds lf ch cs)
           (Steps.shapeOKB i (c.κ + c.R) (wdOf i ℓ) cs))
-        (step (decide (lf.length + (n + 1) = ℓ)))) := fun ch h hg ↦ by
+        (priced (lenTest lf ℓ + 2) (decide (lf.length + (n + 1) = ℓ)))) := fun ch h hg ↦ by
       dsimp only
       have := andC_steps_le (Steps.andC (Steps.foldMidB μ ℓ₀ bc bρ i c ℓ pre s ds lf ch (commits h))
         (Steps.shapeOKB i (c.κ + c.R) (wdOf i ℓ) (commits h)))
-        (step (decide (lf.length + (n + 1) = ℓ)))
+        (priced (lenTest lf ℓ + 2) (decide (lf.length + (n + 1) = ℓ)))
       have := andC_steps_le (Steps.foldMidB μ ℓ₀ bc bρ i c ℓ pre s ds lf ch (commits h))
         (Steps.shapeOKB i (c.κ + c.R) (wdOf i ℓ) (commits h))
       have := foldMidB_steps μ ℓ₀ bρ i pre hbc hc hℓ (cs := commits h)
         ((length_commits_le h).trans hg.1) hg.2 (s := s) (by omega) hD hds lf ch
       have := length_commits_le h; have := hg.1
-      simp only [Steps.shapeOKB, step_steps, whirInv] at *
+      have := lenTest_le_length (commits h) (i + 1)
+      have := lenTest_le lf ℓ
+      simp only [Steps.shapeOKB, priced_steps, whirInv] at *
       omega
     refine bindB_le_consumes consumes_sampleChallenge
       (sampleB_le (C := 2 * N + 3 + whirInv N Lw Cand M) (P := N + 1 + whirInv N Lw Cand M)
@@ -519,7 +537,7 @@ theorem midTailB_le (hμ : μ ≤ 30) (hc : WhirLevelOk c) (hℓ : level.fold �
   have hmid : InvWithin N Lw (whirInv N Lw Cand M)
       (Steps.midCB μ ℓ₀ bc bρ i c c' level.fold next.fold pre r ds) := fun h hg ↦ by
     have := midCB_steps μ ℓ₀ bρ i pre hbc hc hℓ (cs := commits h) ((length_commits_le h).trans hg.1)
-      hg.2 (c' := c') (ℓ' := next.fold) (r := r) (ds := ds) (by omega) (by omega) hds
+      hg.2 (c' := c') (ℓ' := next.fold) hℓ' (r := r) (ds := ds) (by omega) (by omega) hds
     have := length_commits_le h; have := hg.1
     simp only [whirInv]; omega
   have hood : ∀ z, InvWithin N Lw (whirInv N Lw Cand M)
@@ -547,7 +565,7 @@ theorem midTailB_le (hμ : μ ≤ 30) (hc : WhirLevelOk c) (hℓ : level.fold �
     have := oodCB_steps μ ℓ₀ bρ i pre hbc hc hℓ (cs := commits h)
       ((length_commits_le h).trans hg.1) hg.2 hc' hℓ' (r := r) (ds := ds) (by omega) (by omega) hds z
     have := length_commits_le h; have := hg.1
-    simp only [Steps.quadOKB, step_steps, whirInv] at *; omega
+    simp only [Steps.quadOKB, priced_steps, whirInv] at *; omega
   exact bindB_le (oneInvB_le hq) (fun _ ↦ midQueryB_le μ ℓ₀ hbc bρ i c c' level next pre hμ hc hℓ
       hc' hℓ' hlq hK hCK hF hG hD hds _ _ _)
     (by omega) (by omega)
@@ -564,6 +582,7 @@ theorem finQueryB_le (hμ : μ ≤ 30) (hc : WhirLevelOk c) (hℓ : level.fold �
     fun g hq h hg ↦ by
     have := glueFinCB_steps μ ℓ₀ bρ i pre hbc hc hℓ (cs := commits h)
       ((length_commits_le h).trans hg.1) hg.2 hμ hF (by omega) (by omega) hds res hq
+    have := length_commits_le h; have := hg.1
     simp only [whirInv]; omega
   refine bindB_le_ret (C₂ := 2 * N + 3 + whirInv N Lw Cand M + 7 * (3 * N + 4))
     (noMoveB_le_ret (P := N + 1 + whirInv N Lw Cand M) (fun g l hl h hg ↦ by
@@ -594,17 +613,23 @@ theorem finB_le (hμ : μ ≤ 30) (hc : WhirLevelOk c) (hℓ : level.fold ≤ 6)
       (Steps.afterFoldB μ ℓ₀ bc bρ i c level.fold pre r ds) := fun h hg ↦ by
     have := afterFoldB_steps μ ℓ₀ bρ i pre hbc hc hℓ (cs := commits h)
       ((length_commits_le h).trans hg.1) hg.2 hrF (by omega) hds
+    have := length_commits_le h; have := hg.1
     simp only [whirInv]; omega
   refine bindB_le (C₂ := 2 * N + 3 + whirInv N Lw Cand M + 9 * (3 * N + 4)) (readNInvB_le hA _)
     (fun res ↦ ?_) (by omega) (by omega)
-  have hA' : InvWithin N Lw (whirInv N Lw Cand M) (fun cs ↦ Steps.andThen 1
+  have hA' : InvWithin N Lw (whirInv N Lw Cand M) (fun cs ↦ Steps.andThen
+      (r.1.folds.length + μ + 4 + lenTest res (2 ^ (μ - r.1.folds.length)))
       (decide (res.length = 2 ^ (μ - r.1.folds.length)))
       (Steps.afterFoldB μ ℓ₀ bc bρ i c level.fold pre r ds cs)) := fun h hg ↦ by
     dsimp only
-    have := andThen_steps_le 1 (decide (res.length = 2 ^ (μ - r.1.folds.length)))
+    have := andThen_steps_le (r.1.folds.length + μ + 4 + lenTest res (2 ^ (μ - r.1.folds.length)))
+      (decide (res.length = 2 ^ (μ - r.1.folds.length)))
       (Steps.afterFoldB μ ℓ₀ bc bρ i c level.fold pre r ds (commits h))
     have := afterFoldB_steps μ ℓ₀ bρ i pre hbc hc hℓ (cs := commits h)
       ((length_commits_le h).trans hg.1) hg.2 hrF (by omega) hds
+    have := length_commits_le h; have := hg.1
+    have hp : 2 ^ (μ - r.1.folds.length) ≤ 2 ^ 30 := Nat.pow_le_pow_right (by norm_num) (by omega)
+    have := lenTest_le res (2 ^ (μ - r.1.folds.length))
     simp only [whirInv]; omega
   exact bindB_le (oneInvB_le hA') (fun _ ↦ finQueryB_le (Cand := Cand) (M := M) μ ℓ₀ hbc bρ i c
       level pre hμ hc hℓ hlq hrF hrG (by omega) hds res)

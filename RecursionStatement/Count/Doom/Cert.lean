@@ -44,7 +44,7 @@ def restB (cands : CandSource prog) (s : Sizes) (ρ : ℕ)
         (fun W ↦ do
           let qs ← cands s ρ W
           priced (qs.length + 1) (qs.map fun q _ ↦ toI prog s q)) input)) fun cl ↦
-    Steps.iteD 1 (cl.length ≤ 545)
+    Steps.iteD (lenTest cl 545) (cl.length ≤ 545)
       (Steps.restPubB prog s ρ (Steps.firstCandsWith (cands s ρ)) input cl dK)
 
 /-- **`realB`, counted.** -/

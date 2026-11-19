@@ -42,10 +42,10 @@ variable (prog : LeanIsaProgram) (input : PublicInput)
 
 /-- **The tail and the stacked opening**: the constant of what follows the public input. -/
 def keccakConst (N Lw : ℕ) : ℕ :=
-  5 * N + 2 * candP Lw + 2 ^ 12 * (holdPrice + 2) + 10 * 2 ^ 12 + 268200 + 24 * (3 * N + 4) +
-    3 * whirListPrice N Lw whirWPrice + glueSumPrice + tailClaimPrice +
+  7 * N + 2 * candP Lw + 2 ^ 12 * (holdPrice + 2) + 2 ^ 30 + 10 * 2 ^ 12 + 471000 +
+    24 * (3 * N + 4) + 3 * whirListPrice N Lw whirWPrice + glueSumPrice + tailClaimPrice +
     (2 ^ 12 * (pubCandPrice 548 + 1) + (165 ^ 2 + 2 * 165 + 1) + 600) +
-    2 ^ 12 * (keccakRelPrice + 2 * keccakFamPrice + 10)
+    2 ^ 12 * (keccakRelPrice + 2 * keccakFamPrice + 100 + 10)
 
 theorem stackClaimsD_fits (layout : Layout) {cl : List ColumnClaim} (hcl : cl.length ≤ 550)
     (t : E) (r : List E) {cf : List E} (hcf : cf.length ≤ 64) :
@@ -81,9 +81,9 @@ theorem keccakTail_le {s : Sizes} {ρ : ℕ}
           (Steps.whirTail prog s ρ cl y) h₀ l) cl) := by
   have hc := stackCands_le (Lw := Lw) prog hadm
   refine (keccakPartB_le prog s ρ (firstCandsWith_le (N := N) hc) hadm.2.1
-    (CS := 5 * N + 2 * candP Lw + 2 ^ 12 * (holdPrice + 2) + 268150 + 21 * (3 * N + 4) +
-      3 * whirListPrice N Lw whirWPrice + glueSumPrice + tailClaimPrice +
-      2 ^ 12 * (keccakRelPrice + 2 * keccakFamPrice + 10))
+    (CS := 7 * N + 2 * candP Lw + 2 ^ 12 * (holdPrice + 2) + 2 ^ 30 + 470000 +
+      21 * (3 * N + 4) + 3 * whirListPrice N Lw whirWPrice + glueSumPrice + tailClaimPrice +
+      2 ^ 12 * (keccakRelPrice + 2 * keccakFamPrice + 100 + 10))
     (fun cl y hcl hy h₀ l hl ↦ ?_)
     (by simp only [candP]; omega) cl (by omega)).mono (by unfold keccakConst; omega)
   have hbc := stackClaimsD_fits (verifierLayout prog s) hcl y.1 y.2.1 hy
@@ -95,7 +95,7 @@ theorem keccakTail_le {s : Sizes} {ρ : ℕ}
 
 /-- **The constant of `restSpec`'s doom** at admissible sizes. -/
 def restConst (N Lw : ℕ) : ℕ :=
-  keccakConst N Lw + 2 * N + candP Lw + 10 * 2 ^ 12 + 16 + 5 * (3 * N + 4) +
+  keccakConst N Lw + 2 * N + candP Lw + 10 * 2 ^ 12 + 3200 + 5 * (3 * N + 4) +
     2 ^ 12 * (m3LeanIsaPrice leanIsaConstraintMax leanIsaFlushMax + 1 + 1) +
     (2 ^ 12 * (pubCandPrice 548 + 1) + 2 * outLanesPrice + (165 ^ 2 + 2 * 165 + 1) + 3000) +
     2 ^ 12 * busRelPrice
@@ -111,12 +111,13 @@ theorem restB_le {s : Sizes} {ρ : ℕ} (hadm : Whir.Admissible (verifierLayout 
   have hμ : leanIsaμ prog s ≤ 30 := by rw [← stackLog_verifierLayout]; exact hadm.2.1
   have hCK : pubPostConst (N := N) (N + candP Lw + 2) (2 ^ 12) ≤ keccakConst N Lw := by
     unfold pubPostConst keccakConst; omega
-  have h2 : ∀ cl, Within N Lw (keccakConst N Lw + 2 * N + candP Lw + 10 * 2 ^ 12 + 16 +
+  have h2 : ∀ cl, Within N Lw (keccakConst N Lw + 2 * N + candP Lw + 10 * 2 ^ 12 + 3200 +
       4 * (3 * N + 4) + (2 ^ 12 * (pubCandPrice 548 + 1) + 2 * outLanesPrice +
-        (165 ^ 2 + 2 * 165 + 1) + 3000)) (Steps.iteD 1 (cl.length ≤ 545) (Steps.restPubB prog s ρ
-        (Steps.firstCandsWith (Steps.stackCands prog s ρ)) input cl dK)) := fun cl ↦
-    iteD_le' 1 _ (fun hcl ↦ restPubB_le prog s ρ hcs hμ input cl hcl hK hCK)
-      (by unfold restPubConst; omega)
+        (165 ^ 2 + 2 * 165 + 1) + 3000)) (Steps.iteD (lenTest cl 545) (cl.length ≤ 545)
+          (Steps.restPubB prog s ρ (Steps.firstCandsWith (Steps.stackCands prog s ρ)) input cl
+            dK)) := fun cl ↦
+    iteD_le' _ _ (fun hcl ↦ restPubB_le prog s ρ hcs hμ input cl hcl hK hCK)
+      (by have := lenTest_le cl 545; unfold restPubConst; omega)
   have h1 := frameB_le (N := N) (stackShapeB_le (verifierLayout prog s).stackLog ρ)
     (busTableB_le prog s (some (keccakRegion prog s)) (candsMapped_le hc fun q _ ↦ toI prog s q)
       input (busRels_leanIsa (some (keccakRegion prog s)) hμ hlb (fun r hr ↦ by
@@ -124,6 +125,8 @@ theorem restB_le {s : Sizes} {ρ : ℕ} (hadm : Whir.Admissible (verifierLayout 
         subst hr
         exact (height_le_μ prog s (opIdx 5)).trans hμ) input)
       ((foldl_max_le hlb.heights_le (Nat.zero_le 30)).trans (by norm_num))) (le_refl _)
+  have hMB : (leanIsaWith prog s (some (keccakRegion prog s))).μBus ≤ 36 :=
+    EndToEnd.Sound.μBus_le prog s hlb
   unfold Steps.restB
   refine bindB_le h1 h2 ?_ (by unfold restConst; omega)
   have hcP : candP Lw = stackCandPrice Lw + 1 := rfl

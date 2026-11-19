@@ -95,12 +95,12 @@ open LeanVM.Protocol.KeccakHash LeanVM.Node Recursion.Counted
 /-- **leanVM's doom at a prefix**, on histories of at most `N` events with rows of at most `Lw`
 words: the walk and extensions per event, and the phases' constant. -/
 def doomBound (prog : LeanIsaProgram) (N Lw : ℕ) : ℕ :=
-  (N + 1) * Steps.doomK N + Steps.bytecodePrice prog + 7 * N + 3 * Steps.stackCandPrice Lw +
-    3 * Steps.whirListPrice N Lw Steps.whirWPrice + Steps.whirWeightPrice + 20 * 2 ^ 12 + 268220 +
-    32 * (3 * N + 4) +
+  (N + 1) * Steps.doomK N + Steps.bytecodePrice prog + 9 * N + 3 * Steps.stackCandPrice Lw +
+    3 * Steps.whirListPrice N Lw Steps.whirWPrice + Steps.whirWeightPrice + 2 ^ 30 + 20 * 2 ^ 12 +
+    474204 + 32 * (3 * N + 4) +
     2 ^ 12 * (Steps.m3LeanIsaPrice Steps.leanIsaConstraintMax Steps.leanIsaFlushMax + 1 + 1) +
     2 * (2 ^ 12 * (Steps.pubCandPrice 548 + 1) + Steps.outLanesPrice + (165 ^ 2 + 2 * 165 + 1) +
-      3000) + 2 ^ 12 * (Steps.keccakRelPrice + 2 * Steps.keccakFamPrice + 10) +
+      3000) + 2 ^ 12 * (Steps.keccakRelPrice + 2 * Steps.keccakFamPrice + 100 + 10) +
     2 ^ 12 * Steps.busRelPrice
 
 /-- **The escape checker's budget at a node**: its statement's digest, and the checker at the

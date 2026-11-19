@@ -163,7 +163,7 @@ def pubPartB (input : PublicInput) (cl : List Verifier.ColumnClaim) (p : List E)
     (Steps.bindB (Verifier.publicInputPhase (verifierLayout prog s) (publicInputDigest input))
       (Steps.frameB (Steps.stackShapeB (verifierLayout prog s).stackLog ρ)
         (Steps.pubPhaseB prog s cs input cl p))
-      fun pc ↦ Steps.iteD 1 (pc.length ≤ 3) fun h₁ l₁ ↦ do
+      fun pc ↦ Steps.iteD (lenTest pc 3) (pc.length ≤ 3) fun h₁ l₁ ↦ do
         let cl' ← Counted.append cl pc
         dK cl' h₁ l₁)
 

@@ -43,11 +43,11 @@ open Recursion.Counted (step priced tick)
 abbrev CInvB : Type := List (ℕ × ℕ × Word) → Counted Bool
 
 /-- **`quadOKB`, counted.** -/
-def quadOKB (quad : List E) (σ : E) : Counted Bool := step (Doom.quadOKB quad σ)
+def quadOKB (quad : List E) (σ : E) : Counted Bool := priced 20 (Doom.quadOKB quad σ)
 
 /-- **`shapeOKB`, counted**: the commitments' count and the `i`-th. -/
 def shapeOKB (i ht wd : ℕ) (cs : List (ℕ × ℕ × Word)) : Counted Bool :=
-  step (Doom.shapeOKB i ht wd cs)
+  priced (lenTest cs (i + 1) + min i cs.length + 4) (Doom.shapeOKB i ht wd cs)
 
 variable (μ ℓ₀ : ℕ) (bc : List (SDesc × E)) (bρ : E) (i : ℕ) (c c' : Params.Cert) (ℓ ℓ' pre : ℕ)
 
@@ -69,7 +69,7 @@ def gluePriced {α : Type} (s : WhirStateT) (a : α) : Counted α := priced (s.g
 /-- **`foldInvB`, counted.** -/
 def foldInvB (s : WhirStateT) (ds : List WDesc) (lf : List E) (cs : List (ℕ × ℕ × Word)) :
     Counted Bool :=
-  Steps.andC (Steps.andThen 1
+  Steps.andC (Steps.andThen (lenTest lf ℓ + lenTest s.folds (pre + ℓ) + 6)
       (decide (s.folds.length = pre + lf.length) && decide (lf.length ≤ ℓ) &&
         decide (c.κ + pre + ℓ = μ)) (Steps.quadOKB s.quad s.target)) (do
     let Λ ← listedOC i cs (2 ^ (c.κ + c.R))
@@ -79,7 +79,7 @@ def foldInvB (s : WhirStateT) (ds : List WDesc) (lf : List E) (cs : List (ℕ ×
 /-- **`foldMidB`, counted.** -/
 def foldMidB (s : WhirStateT) (ds : List WDesc) (lf : List E) (ch : E)
     (cs : List (ℕ × ℕ × Word)) : Counted Bool :=
-  Steps.andThen 1
+  Steps.andThen (lenTest lf ℓ + lenTest s.folds (pre + ℓ) + 6)
     (decide (s.folds.length = pre + lf.length) && decide (lf.length < ℓ) &&
       decide (c.κ + pre + ℓ = μ)) (do
     let Λ ← listedOC i cs (2 ^ (c.κ + c.R))
@@ -91,7 +91,7 @@ def afterFoldB (r : WhirStateT × List E) (ds : List WDesc) (cs : List (ℕ × �
     Counted Bool :=
   Steps.andC (Steps.andC (Steps.foldInvB μ ℓ₀ bc bρ i c ℓ pre r.1 ds r.2 cs)
       (Steps.shapeOKB i (c.κ + c.R) (wdOf i ℓ) cs))
-    (step (decide (r.2.length = ℓ)))
+    (priced (lenTest r.2 ℓ) (decide (r.2.length = ℓ)))
 
 /-- **`midCB`, counted.** -/
 def midCB (r : WhirStateT × List E) (ds : List WDesc) (cs : List (ℕ × ℕ × Word)) :
@@ -99,7 +99,7 @@ def midCB (r : WhirStateT × List E) (ds : List WDesc) (cs : List (ℕ × ℕ ×
   let e ← Counted.getLast? cs
   match e with
   | some (ht, wd, _) =>
-    Steps.andThen 1 (decide (ht = c'.κ + c'.R) && decide (wd = 3 * 2 ^ ℓ')) (do
+    Steps.andThen (ℓ' + 6) (decide (ht = c'.κ + c'.R) && decide (wd = 3 * 2 ^ ℓ')) (do
       let cs' ← priced (cs.length + 1) cs.dropLast
       Steps.afterFoldB μ ℓ₀ bc bρ i c ℓ pre r ds cs')
   | none => step false
@@ -108,7 +108,7 @@ def midCB (r : WhirStateT × List E) (ds : List WDesc) (cs : List (ℕ × ℕ ×
 def oodCB (r : WhirStateT × List E) (ds : List WDesc) (z : List E) (cs : List (ℕ × ℕ × Word)) :
     Counted Bool :=
   Steps.andC (Steps.andC (Steps.midCB μ ℓ₀ bc bρ i c c' ℓ ℓ' pre r ds cs)
-      (step (decide (z.length = c.κ)))) (do
+      (priced (lenTest z c.κ) (decide (z.length = c.κ)))) (do
     let Λ ← listedOC (i + 1) cs (2 ^ (c'.κ + c'.R))
     Steps.oodSepC c' Λ ℓ' (laneOIC (i + 1) cs) z)
 
@@ -125,7 +125,7 @@ def glueCB (r : WhirStateT × List E) (ds : List WDesc) (z : List E) (y : E) (hy
 /-- **`glueFinCB`, counted.** -/
 def glueFinCB (r : WhirStateT × List E) (ds : List WDesc) (res : List E)
     (g : List ℕ × E × List (List K)) (cs : List (ℕ × ℕ × Word)) : Counted Bool :=
-  Steps.andC (Steps.andThen 1
+  Steps.andC (Steps.andThen (r.1.folds.length + μ + 4 + lenTest res (2 ^ (μ - r.1.folds.length)))
       (decide (res.length = 2 ^ (μ - r.1.folds.length)))
         (Steps.afterFoldB μ ℓ₀ bc bρ i c ℓ pre r ds cs)) (do
     let st ← Steps.gluePriced r.1 (glueFin μ i r g.1 g.2.1 g.2.2 [])
@@ -141,7 +141,8 @@ variable (s : WhirStateT) (ds : List WDesc) (res : List E)
 
 /-- **`tailMidB`, counted.** -/
 def tailMidB (τ : List E) (n : ℕ) (ch : E) (quad : List E) : Counted Bool :=
-  Steps.andThen 1 (decide (res.length = 2 ^ (τ.length + 1 + n))) (do
+  Steps.andThen (τ.length + n + 5 + lenTest res (2 ^ (τ.length + 1 + n)))
+    (decide (res.length = 2 ^ (τ.length + 1 + n))) (do
     let v ← wClaimSumC (m := n) (κ := 0) (fun r ↦ runWC bc bρ ℓ₀ s ds ((τ ++ [ch]) ++ r))
       (fun u (_ : Fin 0 → Bool) ↦ do
         let j ← priced (2 * n + 1) (bitsToNat u)
@@ -196,11 +197,11 @@ def foldRoundsB (i : ℕ) (c : Params.Cert) (ℓ pre : ℕ) (X : CInvB) (ds : Li
       (Steps.sampleB fun ch h ↦ do
         let cs ← priced (h.length + 1) (commits h)
         Steps.andC (Steps.andC (Steps.foldMidB μ ℓ₀ bc bρ i c ℓ pre s ds lf ch cs) (X cs))
-          (step (decide (lf.length + (n + 1) = ℓ)))) fun ch ↦
+          (priced (lenTest lf ℓ + 2) (decide (lf.length + (n + 1) = ℓ)))) fun ch ↦
     Steps.bindB (sumcheckRoundPoly 3 (polyEval s.quad ch) none)
       (Steps.roundPolyInvB fun cs ↦
         Steps.andC (Steps.andC (Steps.foldMidB μ ℓ₀ bc bρ i c ℓ pre s ds lf ch cs) (X cs))
-          (step (decide (lf.length + (n + 1) = ℓ)))) fun quad ↦
+          (priced (lenTest lf ℓ + 2) (decide (lf.length + (n + 1) = ℓ)))) fun quad ↦
     foldRoundsB i c ℓ pre X ds n
       { s with target := polyEval s.quad ch, quad := quad, folds := s.folds ++ [ch] } (lf ++ [ch])
 
@@ -289,7 +290,8 @@ def finTailB (r : WhirStateT × List E) (ds : List WDesc) : List Ev → List Ev 
       (2 ^ (μ - r.1.folds.length)))
     fun res ↦
   Steps.bindB (grindProofOfWork Whir.queryGrindingBits)
-    (Steps.oneInvB fun cs ↦ Steps.andThen 1
+    (Steps.oneInvB fun cs ↦ Steps.andThen
+      (r.1.folds.length + μ + 4 + lenTest res (2 ^ (μ - r.1.folds.length)))
       (decide (res.length = 2 ^ (μ - r.1.folds.length)))
       (Steps.afterFoldB μ ℓ₀ bc bρ i c level.fold pre r ds cs)) fun _ ↦
   Steps.finQueryB μ ℓ₀ bc bρ i c level pre r ds res
@@ -363,9 +365,9 @@ def holdPrice : ℕ := 2 ^ 30 * (31 + batchedPrice 551 83 + 3 + 1) + 1 + 1
 the residual's entry, of at most `2^30`. -/
 def glueSumPrice : ℕ := 56 + (2 ^ 28 * (29 + whirWPrice + 57 + (2 ^ 30 + 1) + 2 + 1) + 1) + 1
 
-/-- **`TailMid`**: the claim's sum over at most `2^30` points, the residual of at most `2^30`
-entries folded at each. -/
-def tailClaimPrice : ℕ := wClaimPrice 30 0 whirWPrice (61 + 2 ^ 30 * (2 ^ 30 + 1 + 4)) + 3
+/-- **`TailMid`**: the residual's length tested, the claim's sum over at most `2^30` points, the
+residual of at most `2^30` entries folded at each. -/
+def tailClaimPrice : ℕ := wClaimPrice 30 0 whirWPrice (61 + 2 ^ 30 * (2 ^ 30 + 1 + 4)) + 2 ^ 30 + 40
 
 /-- **The weights of the WHIR opening**: the stack claims on at most `2^12` candidates, the sums
 of `GlueFinC` and `TailMid`. -/
