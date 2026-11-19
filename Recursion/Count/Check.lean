@@ -8,6 +8,7 @@ module
 
 public import RecursionStatement.Count.Check
 public import Recursion.Count
+public import Recursion.Count.Verifier.Whir
 
 /-!
 # The counted escape checker's value
@@ -34,31 +35,32 @@ section Run
 
 variable (H : Bytes → Option Digest) (hp : ℕ → ℕ)
 
-theorem xrunW_val (W : Digest → ℕ → ℕ → Counted Word) {α : Type} (p : VerifierProgram α) :
+theorem xrunW_val (W : Digest → ℕ → ℕ → Counted Word) {α : Type} (p : CProgram α) :
     ∀ (s : VerifierProgramState) (h : List Ev), (Steps.xrunW H hp W p s h).val =
-      Recursion.xrunW H keccakPermAnswers (fun r ht w ↦ (W r ht w).val) p s h := by
+      Recursion.xrunW H keccakPermAnswers (fun r ht w ↦ (W r ht w).val) p.erase s h := by
   induction p with
+  | tick n k ih => intro s h; simp only [Steps.xrunW, bind_val, tick, CProgram.erase_tick, ih]
   | ret a => intro s h; rfl
   | fail => intro s h; rfl
   | read k ih =>
     intro s h
     rcases hs : s.stream with _ | ⟨x, xs⟩
-    · simp only [Steps.xrunW, Recursion.xrunW, hs, step_val]
-    · simp only [Steps.xrunW, Recursion.xrunW, hs, bind_val, absorbS, priced_val]
+    · simp only [Steps.xrunW, Recursion.xrunW, CProgram.erase, hs, step_val]
+    · simp only [Steps.xrunW, Recursion.xrunW, CProgram.erase, hs, bind_val, absorbS, priced_val]
       rcases absorb (m := Option) keccakPermAnswers s.sponge x dsObserve with _ | sp
       · simp only [step_val, Option.bind_none]
       · simp only [bind_val, append_val, Option.bind_some, ih, tick]
   | sample k ih =>
     intro s h
-    simp only [Steps.xrunW, Recursion.xrunW, bind_val, squeezeS, priced_val]
+    simp only [Steps.xrunW, Recursion.xrunW, CProgram.erase, bind_val, squeezeS, priced_val]
     rcases squeeze (m := Option) keccakPermAnswers s.sponge with _ | r
     · simp only [step_val, Option.bind_none]
     · simp only [bind_val, append_val, Option.bind_some, ih, tick]
   | grind b k ih =>
     intro s h
     rcases hs : s.stream with _ | ⟨x, xs⟩
-    · simp only [Steps.xrunW, Recursion.xrunW, hs, step_val]
-    · simp only [Steps.xrunW, Recursion.xrunW, hs, bind_val, absorbS, squeezeS, priced_val]
+    · simp only [Steps.xrunW, Recursion.xrunW, CProgram.erase, hs, step_val]
+    · simp only [Steps.xrunW, Recursion.xrunW, CProgram.erase, hs, bind_val, absorbS, squeezeS, priced_val]
       rcases absorb (m := Option) keccakPermAnswers s.sponge x dsPowNonce with _ | sp
       · simp only [step_val, Option.bind_none]
       · simp only [bind_val, priced_val, Option.bind_some]
@@ -71,9 +73,9 @@ theorem xrunW_val (W : Digest → ℕ → ℕ → Counted Word) {α : Type} (p :
   | commit ht w k ih =>
     intro s h
     rcases hs : s.stream with _ | ⟨x0, _ | ⟨x1, xs⟩⟩
-    · simp only [Steps.xrunW, Recursion.xrunW, hs, step_val]
-    · simp only [Steps.xrunW, Recursion.xrunW, hs, step_val]
-    · simp only [Steps.xrunW, Recursion.xrunW, hs, bind_val, absorbS, priced_val]
+    · simp only [Steps.xrunW, Recursion.xrunW, CProgram.erase, hs, step_val]
+    · simp only [Steps.xrunW, Recursion.xrunW, CProgram.erase, hs, step_val]
+    · simp only [Steps.xrunW, Recursion.xrunW, CProgram.erase, hs, bind_val, absorbS, priced_val]
       rcases absorb (m := Option) keccakPermAnswers s.sponge x0 dsObserve with _ | sp0
       · simp only [step_val, Option.bind_none]
       · simp only [bind_val, priced_val, Option.bind_some]
@@ -85,7 +87,7 @@ theorem xrunW_val (W : Digest → ℕ → ℕ → Counted Word) {α : Type} (p :
           · simp only [bind_val, append_val, ih]
   | query i ps k ih =>
     intro s h
-    simp only [Steps.xrunW, Recursion.xrunW, bind_val, tick]
+    simp only [Steps.xrunW, Recursion.xrunW, CProgram.erase, bind_val, tick]
     rcases hr : s.roots[i]? with _ | ⟨root, ht, w⟩ <;>
       rcases ho : s.openings with _ | ⟨phase, rest⟩
     · simp only [step_val]
@@ -97,31 +99,32 @@ theorem xrunW_val (W : Digest → ℕ → ℕ → Counted Word) {α : Type} (p :
       · simp only [step_val]
       · simp only [bind_val, append_val, ih]
 
-theorem run_val {α : Type} (p : VerifierProgram α) :
+theorem run_val {α : Type} (p : CProgram α) :
     ∀ s : VerifierProgramState, (Steps.run H hp p s).val =
-      runWithHash (m := Option) H keccakPermAnswers p s := by
+      runWithHash (m := Option) H keccakPermAnswers p.erase s := by
   induction p with
+  | tick n k ih => intro s; simp only [Steps.run, bind_val, tick, CProgram.erase_tick, ih]
   | ret a => intro s; rfl
   | fail => intro s; rfl
   | read k ih =>
     intro s
     rcases hs : s.stream with _ | ⟨x, xs⟩
-    · simp only [Steps.run, runWithHash, hs, step_val, Option.pure_def]
-    · simp only [Steps.run, runWithHash, hs, bind_val, absorbS, priced_val, Option.bind_eq_bind]
+    · simp only [Steps.run, runWithHash, CProgram.erase, hs, step_val, Option.pure_def]
+    · simp only [Steps.run, runWithHash, CProgram.erase, hs, bind_val, absorbS, priced_val, Option.bind_eq_bind]
       rcases absorb (m := Option) keccakPermAnswers s.sponge x dsObserve with _ | sp
       · simp only [step_val, Option.bind_none]
       · simp only [bind_val, tick, Option.bind_some, ih]
   | sample k ih =>
     intro s
-    simp only [Steps.run, runWithHash, bind_val, squeezeS, priced_val, Option.bind_eq_bind]
+    simp only [Steps.run, runWithHash, CProgram.erase, bind_val, squeezeS, priced_val, Option.bind_eq_bind]
     rcases squeeze (m := Option) keccakPermAnswers s.sponge with _ | r
     · simp only [step_val, Option.bind_none]
     · simp only [bind_val, tick, Option.bind_some, ih]
   | grind b k ih =>
     intro s
     rcases hs : s.stream with _ | ⟨x, xs⟩
-    · simp only [Steps.run, runWithHash, hs, step_val, Option.pure_def]
-    · simp only [Steps.run, runWithHash, hs, bind_val, absorbS, squeezeS, priced_val,
+    · simp only [Steps.run, runWithHash, CProgram.erase, hs, step_val, Option.pure_def]
+    · simp only [Steps.run, runWithHash, CProgram.erase, hs, bind_val, absorbS, squeezeS, priced_val,
         Option.bind_eq_bind]
       rcases absorb (m := Option) keccakPermAnswers s.sponge x dsPowNonce with _ | sp
       · simp only [step_val, Option.bind_none]
@@ -135,9 +138,9 @@ theorem run_val {α : Type} (p : VerifierProgram α) :
   | commit ht w k ih =>
     intro s
     rcases hs : s.stream with _ | ⟨x0, _ | ⟨x1, xs⟩⟩
-    · simp only [Steps.run, runWithHash, hs, step_val, Option.pure_def]
-    · simp only [Steps.run, runWithHash, hs, step_val, Option.pure_def]
-    · simp only [Steps.run, runWithHash, hs, bind_val, absorbS, priced_val, Option.bind_eq_bind]
+    · simp only [Steps.run, runWithHash, CProgram.erase, hs, step_val, Option.pure_def]
+    · simp only [Steps.run, runWithHash, CProgram.erase, hs, step_val, Option.pure_def]
+    · simp only [Steps.run, runWithHash, CProgram.erase, hs, bind_val, absorbS, priced_val, Option.bind_eq_bind]
       rcases absorb (m := Option) keccakPermAnswers s.sponge x0 dsObserve with _ | sp0
       · simp only [step_val, Option.bind_none]
       · simp only [bind_val, priced_val, Option.bind_some]
@@ -149,7 +152,7 @@ theorem run_val {α : Type} (p : VerifierProgram α) :
           · simp only [bind_val, append_val, ih]
   | query i ps k ih =>
     intro s
-    simp only [Steps.run, runWithHash, bind_val, tick]
+    simp only [Steps.run, runWithHash, CProgram.erase, bind_val, tick]
     rcases hr : s.roots[i]? with _ | ⟨root, ht, w⟩ <;>
       rcases ho : s.openings with _ | ⟨phase, rest⟩
     · simp only [step_val, Option.pure_def]
@@ -176,14 +179,14 @@ theorem seedRun_val (σ : Seed) : (Steps.seedRun H hp σ).val = σ.run H keccakP
   · simp only [step_val, Option.bind_none]
   · simp only [priced_val, Option.bind_some]
 
-theorem verify_val (σ : Seed) (P : VerifierProgram Bool) (π : Proof) :
-    (Steps.verify H hp σ P π).val = Rom.verify H keccakPermAnswers σ P π := by
+theorem verify_val (σ : Seed) (P : CProgram Bool) (π : Proof) :
+    (Steps.verify H hp σ P π).val = Rom.verify H keccakPermAnswers σ P.erase π := by
   simp only [Steps.verify, Rom.verify, bind_val, seedRun_val, Option.bind_eq_bind]
   rcases σ.run H keccakPermAnswers with _ | seed
   · simp only [step_val, Option.bind_none]
   · simp only [bind_val, run_val, runProofWithHash, Option.bind_some, Option.bind_eq_bind]
-    rcases runWithHash (m := Option) H keccakPermAnswers P ⟨⟨seed, []⟩, π.stream, π.openings, []⟩
-      with _ | _ | ⟨_ | _, s⟩
+    rcases runWithHash (m := Option) H keccakPermAnswers P.erase
+      ⟨⟨seed, []⟩, π.stream, π.openings, []⟩ with _ | _ | ⟨_ | _, s⟩
     · simp only [step_val, Option.bind_none]
     · simp only [step_val, Option.bind_some, Option.pure_def]
     · simp only [step_val, Option.bind_some, Option.pure_def]
@@ -191,23 +194,33 @@ theorem verify_val (σ : Seed) (P : VerifierProgram Bool) (π : Proof) :
 
 end Run
 
-theorem after_val {α : Type} : ∀ (p : VerifierProgram α) (l : List Ev),
-    (after p l).val = p.after l
-  | p, [] => by cases p <;> rfl
-  | .ret _, e :: _ => by cases e <;> simp only [after, VerifierProgram.after, step_val]
-  | .fail, e :: _ => by cases e <;> simp only [after, VerifierProgram.after, step_val]
+theorem after_val {α : Type} : ∀ (p : CProgram α) (l : List Ev),
+    (after p l).val = p.erase.after l
+  | .tick n k, l => by simp only [after, bind_val, CProgram.erase_tick]; exact after_val k l
+  | .ret _, [] => rfl
+  | .fail, [] => rfl
+  | .read _, [] => rfl
+  | .sample _, [] => rfl
+  | .grind _ _, [] => rfl
+  | .commit _ _ _, [] => rfl
+  | .query _ _ _, [] => rfl
+  | .ret _, e :: _ => by cases e <;> simp only [after, CProgram.erase, VerifierProgram.after, step_val]
+  | .fail, e :: _ => by cases e <;> simp only [after, CProgram.erase, VerifierProgram.after, step_val]
   | .read k, e :: es => by
-    cases e <;> simp only [after, VerifierProgram.after, bind_val, step_val, after_val]
+    cases e <;> simp only [after, CProgram.erase, VerifierProgram.after, bind_val, step_val,
+      after_val]
   | .sample k, e :: es => by
-    cases e <;> simp only [after, VerifierProgram.after, bind_val, step_val, after_val]
+    cases e <;> simp only [after, CProgram.erase, VerifierProgram.after, bind_val, step_val,
+      after_val]
   | .grind b k, e :: es => by
-    cases e <;> simp only [after, VerifierProgram.after, bind_val, step_val]
+    cases e <;> simp only [after, CProgram.erase, VerifierProgram.after, bind_val, step_val]
     split <;> simp only [after_val, step_val]
   | .commit h w k, e :: es => by
-    cases e <;> simp only [after, VerifierProgram.after, bind_val, step_val]
+    cases e <;> simp only [after, CProgram.erase, VerifierProgram.after, bind_val, step_val]
     split <;> simp only [after_val, step_val]
   | .query i ps k, e :: es => by
-    cases e <;> simp only [after, VerifierProgram.after, bind_val, step_val, after_val]
+    cases e <;> simp only [after, CProgram.erase, VerifierProgram.after, bind_val, step_val,
+      after_val]
 
 variable (prog : LeanIsaProgram) (input : PublicInput)
 
@@ -220,7 +233,7 @@ theorem historyC_val (L : List Bytes) (π : Proof) :
   · have hw : (fun r ht w ↦ (word prog L r ht w).val) =
         listedWordC (listedTable prog keccakAnswers L) (ivInput prog :: L) := rfl
     simp only [bind_val]
-    rw [xrunW_val, hw]
+    rw [xrunW_val, hw, CV.erase_leanVmVerifierProgramC]
     split <;> (rename_i heq; simp only [step_val, heq])
 
 theorem listedRoots_val (L : List Bytes) (π : Proof) :
@@ -229,7 +242,7 @@ theorem listedRoots_val (L : List Bytes) (π : Proof) :
   simp only [Steps.listedRoots, Recursion.listedRoots, bind_val, seedRun_val, tick]
   rcases (seedOf prog input).run (listedTable prog keccakAnswers L) keccakPermAnswers with _ | seed
   · simp only [step_val]
-  · simp only [bind_val, run_val]
+  · simp only [bind_val, run_val, CV.erase_leanVmVerifierProgramC]
     rcases runWithHash (m := Option) (listedTable prog keccakAnswers L) keccakPermAnswers
       (programOf prog input) ⟨⟨seed, []⟩, π.stream, π.openings, []⟩ with _ | _ | ⟨_, s⟩ <;>
       simp only [step_val]
@@ -237,7 +250,7 @@ theorem listedRoots_val (L : List Bytes) (π : Proof) :
 theorem accepts_val (π : Proof) : (accepts prog input π).val =
     decide (Rom.verify keccakAnswers keccakPermAnswers (seedOf prog input) (programOf prog input) π =
       some true) := by
-  simp only [accepts, bind_val, step_val, verify_val]
+  simp only [accepts, bind_val, step_val, verify_val, CV.erase_leanVmVerifierProgramC]
 
 theorem boundaryB_val (h : List Ev) : (Steps.boundaryB h).val = Recursion.boundaryB h := by
   unfold Steps.boundaryB Recursion.boundaryB
@@ -251,15 +264,15 @@ theorem noBoundaryAt_val (h h_e : List Ev) (n : ℕ) :
   unfold noBoundaryAt
   by_cases hn : h.length < n <;> simp [hn, boundaryB_val]
 
-theorem groupEndB_val (P : VerifierProgram Bool) (h h_e : List Ev) :
-    (Steps.groupEndB P h h_e).val = Recursion.groupEndB P h h_e := by
+theorem groupEndB_val (P : CProgram Bool) (h h_e : List Ev) :
+    (Steps.groupEndB P h h_e).val = Recursion.groupEndB P.erase h h_e := by
   unfold Steps.groupEndB Recursion.groupEndB
   simp only [bind_val, range_val, all_val, noBoundaryAt_val]
   cases (List.range (h_e.length + 1)).all
       (fun n ↦ !(decide (h.length < n)) || !Recursion.boundaryB (h_e.take n))
   · rfl
   · simp only [↓reduceIte, bind_val, step_val, after_val, Bool.true_and]
-    rcases P.after h_e with _ | p <;> rfl
+    rcases P.erase.after h_e with _ | p <;> rfl
 
 theorem completeB_val (keys : List Bytes) (pairs : List (Bytes × Digest))
     (r : Digest × ℕ × ℕ) : (Steps.completeB keys pairs r).val = Recursion.completeB pairs r := by
@@ -277,8 +290,8 @@ theorem collisionB_val (L : List Bytes) :
   simp only [sameDigestS, bind_val, priced_val]
   by_cases hxy : x ≠ y <;> simp [hxy]
 
-theorem groupEndAt_val (P : VerifierProgram Bool) (hist : List Ev) (n : ℕ) :
-    (Steps.groupEndAt P hist n).val = Recursion.groupEndAt P hist n := by
+theorem groupEndAt_val (P : CProgram Bool) (hist : List Ev) (n : ℕ) :
+    (Steps.groupEndAt P hist n).val = Recursion.groupEndAt P.erase hist n := by
   simp only [Steps.groupEndAt, Recursion.groupEndAt, bind_val, range_val, filter_val, step_val,
     find?_val, groupEndTest, take_val, groupEndB_val]
 
@@ -301,7 +314,8 @@ theorem escapeCheck_val (d : List Ev → Counted Bool) (L : List Bytes) (π : Pr
       Bool.false_and]
   congr 1
   funext n
-  simp only [bind_val, ite_val, step_val, take_val, boundaryB_val, groupEndAt_val]
+  simp only [bind_val, ite_val, step_val, take_val, boundaryB_val, groupEndAt_val,
+    CV.erase_leanVmVerifierProgramC]
   cases Recursion.boundaryB (hist.take n) <;> cases (d (hist.take n)).val <;>
     simp only [Bool.not_true, Bool.not_false, Bool.false_eq_true, ↓reduceIte, Bool.true_and,
       Bool.false_and]
