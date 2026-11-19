@@ -317,5 +317,51 @@ theorem pays_tableSumcheckClaimsC {heights : List ℕ} {busForms : List (List Fo
   cexec
   exact ⟨by omega, fun _ ↦ ⟨hr', by omega⟩⟩
 
+/-- **The table phase**: the challenge's powers and the table sumcheck. -/
+theorem pays_tablePhaseClaimsC {layout : Layout} (hl : LayoutShape layout) {bus : BusResult}
+    (hb : BusShape bus) : Pays 0 0 (tablePhaseClaimsC layout bus)
+      fun cl ↦ cl.length ≤ 205 ∧ ∀ c ∈ cl, c.point.length ≤ 36 := by
+  intro c
+  rw [tablePhaseClaimsC]
+  cexec
+  intro xi
+  rw [nConstraints_sum]
+  refine ⟨by parith, by parith, Paced.bind ((pays_tableSumcheckClaimsC hl.heights_le
+    hl.heights_length hb.forms_le hb.rows_length _ _ hb.point_le _).at_ (by parith))
+    fun cl d ⟨hcl, hd⟩ ↦ ?_⟩
+  have h5 := hb.claims_length
+  refine ⟨by parith, ⟨by simp only [priced_val, List.length_append]; omega, fun x hx ↦ ?_⟩,
+    by parith⟩
+  simp only [priced_val] at hx
+  rcases List.mem_append.mp hx with hx | hx
+  · exact (hb.claims_point x hx).trans (by omega)
+  · exact hcl.2 x hx
+
+theorem LayoutShape.placement_le {layout : Layout} (hl : LayoutShape layout) (c : ℕ) :
+    (layout.placement c).variableCount ≤ 36 := by
+  unfold Layout.placement
+  rw [List.getD_eq_getElem?_getD]
+  rcases h : layout.placements[c]? with _ | p
+  · simp only [Option.getD_none]; decide
+  · rcases p with _ | pl
+    · simp only [Option.getD_some, Option.getD_none]; decide
+    · exact hl.placements _ (List.mem_of_getElem? h) pl rfl
+
+/-- **The public input**: three claims. -/
+theorem pays_publicInputPhaseC {layout : Layout} (hl : LayoutShape layout) (pi : Digest) :
+    Pays 0 0 (publicInputPhaseC layout pi)
+      fun cl ↦ cl.length ≤ 3 ∧ ∀ c ∈ cl, c.point.length ≤ 36 := by
+  have hv := hl.placement_le memory0
+  intro c
+  rw [publicInputPhaseC]
+  cexec
+  intro r
+  refine ⟨by parith, ⟨by simp, fun x hx ↦ ?_⟩, by parith⟩
+  have hlen : (r :: List.replicate ((layout.placement memory0).variableCount - 1) 0).length ≤ 36 := by
+    simp only [List.length_cons, List.length_replicate]; omega
+  simp only [priced_val, List.map_cons, List.map_nil, List.zipWith_cons_cons,
+    List.zipWith_nil_left, List.mem_cons, List.not_mem_nil, or_false] at hx
+  rcases hx with rfl | rfl | rfl <;> exact hlen
+
 end
 end Recursion.CV
