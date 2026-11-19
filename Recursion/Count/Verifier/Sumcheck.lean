@@ -98,5 +98,118 @@ open Recursion.CProgram
     erase_sampleQueriesC, erase_sampleChallenge, erase_queryOpenings, erase_ret]
   rfl
 
+/-! ## Pacing -/
+
+/-- **A round polynomial**: its derived coefficient after the reads, `count + 3` steps at most,
+paid by the reads or led. -/
+theorem pays_sumcheckRoundPolyC {count : ℕ} (hc : count ≤ 2 ^ 20) (claim : E) (eq : Option E) :
+    Pays (count + 3) 0 (sumcheckRoundPolyC count claim eq) fun l ↦ l.length ≤ count + 2 := by
+  cases eq with
+  | none =>
+    refine (Pays.read (L := count + 2) (D := 0) (fun x ↦ ?_) (by parith)).weaken
+      (Nat.zero_le _) (Nat.zero_le _) fun _ h ↦ h
+    refine (Pays.bind ((Pays.readScalars (count - 2)).frame (count + 2)) (fun tail ht ↦
+      Pays.bind0 (Pays.lift_le (L := count + 2) (by simp only [priced_steps]; omega))
+        (fun v _ ↦ Pays.ret ?_)) (Nat.le_add_left _ _)).weaken (by omega) (Nat.zero_le _)
+      fun _ h ↦ h
+    simp only [List.length_cons]; omega
+  | some r =>
+    refine (Pays.bind ((Pays.readScalars (count - 1)).frame (count + 3)) (fun tail ht ↦
+      Pays.bind0 (Pays.lift_le (L := count + 3) (by simp only [priced_steps]; omega))
+        (fun v _ ↦ Pays.ret ?_)) (Nat.le_add_left _ _)).weaken (by omega) (Nat.zero_le _)
+      fun _ h ↦ h
+    simp only [List.length_cons]; omega
+
+/-- **A sumcheck**: per round its polynomial, its challenge and the next claim. -/
+theorem pays_sumcheckC {count : ℕ} (hc : count ≤ 2 ^ 20) :
+    ∀ (claim : E) (eqs : List (Option E)), Pays (count + 3) 0 (sumcheckC claim count eqs)
+      fun r ↦ r.1.length = eqs.length
+  | _, [] => (Pays.ret (Q := fun r ↦ r.1.length = 0) rfl).weaken (Nat.zero_le _) le_rfl
+    fun _ h ↦ h
+  | claim, e :: es => by
+    intro c
+    rw [sumcheckC]
+    simp only [bind_eq]
+    refine Paced.bind (pays_sumcheckRoundPolyC hc claim e c) fun m d ⟨hm, hd⟩ ↦ ?_
+    simp only [sampleChallenge, sample_bind, ret_bind, paced_sample, polyEvalC, lift_bind,
+      paced_tick, priced_steps, priced_val]
+    intro ch
+    refine ⟨by parith, Paced.bind ((pays_sumcheckC hc _ es).at_
+      (c := d + gapMax - (2 * m.length + 1)) (by parith))
+      fun r d' ⟨hr, hd'⟩ ↦ ?_⟩
+    obtain ⟨pt, fin⟩ := r
+    simp only [paced_ret, pure_eq, List.length_cons]
+    refine ⟨by simp only at hr; omega, ?_⟩
+    parith
+
+/-- **A GKR step** on a state of at most three values at a point of at most `64` coordinates. -/
+theorem pays_gkrStepC {step : ℕ} (h1 : 1 ≤ step) (h2 : step ≤ 2) (s : GkrState)
+    (hv : s.values.length ≤ 3) (hp : s.point.length ≤ 64) :
+    Pays 0 1 (gkrStepC step s) fun s' ↦ s'.values.length = 3 ∧
+      s'.point.length = step + s.point.length := by
+  have hs : 2 ^ step ≤ 4 := (Nat.pow_le_pow_right (by omega) h2).trans (by norm_num)
+  have hs1 : 2 ≤ 2 ^ step := (Nat.pow_le_pow_right (by omega) h1).trans' (by norm_num)
+  intro c
+  rw [gkrStepC]
+  cexec
+  intro comb
+  refine ⟨by parith, Paced.bind ((pays_sumcheckC (count := 2 ^ step + 1)
+    (by omega) _ _).at_ (by parith)) fun r d ⟨hr, hd⟩ ↦ ?_⟩
+  obtain ⟨x, claim⟩ := r
+  simp only [List.length_map] at hr
+  cexec
+  refine Paced.bind ((Pays.readScalars_pos (n := 2 ^ step) (by omega)).at_ (Nat.zero_le _))
+    fun c0 d0 ⟨h0, hd0⟩ ↦ ?_
+  refine Paced.bind ((Pays.readScalars_pos (n := 2 ^ step) (by omega)).at_ (Nat.zero_le _))
+    fun c1 d1 ⟨h1', hd1⟩ ↦ ?_
+  refine Paced.bind ((Pays.readScalars_pos (n := 2 ^ step) (by omega)).at_ (Nat.zero_le _))
+    fun c2 d2 ⟨h2', hd2⟩ ↦ ?_
+  refine Paced.bind ((Pays.require_le (L := 3 * 4 + 12) (by simp only [priced_steps]; omega)).at_
+    (by parith)) fun _ d3 ⟨_, hd3⟩ ↦ ?_
+  refine Paced.bind ((Pays.sampleChallenges_pos (n := step) h1).at_ (Nat.zero_le _))
+    fun y d4 ⟨hy, hd4⟩ ↦ ?_
+  refine ⟨by parith, ⟨by simp, by simp only [priced_val, List.length_append, hy, hr]⟩, ?_⟩
+  parith
+
+/-- **The GKR layers** from a state of at most three values, the point staying within `64`
+coordinates. -/
+theorem pays_gkrLayersC : ∀ (n : ℕ) (s : GkrState), s.values.length ≤ 3 →
+    s.point.length + n ≤ 64 → Pays 1 0 (gkrLayersC n s) fun s' ↦ s'.values.length ≤ 3 ∧
+      s'.point.length ≤ s.point.length + n
+  | 0, s, hv, _ => (Pays.ret (Q := fun s' ↦ s'.values.length ≤ 3 ∧
+      s'.point.length ≤ s.point.length + 0) ⟨hv, by omega⟩).weaken (Nat.zero_le _) le_rfl
+      fun _ h ↦ h
+  | 1, s, hv, hp => by
+    rw [gkrLayersC]
+    refine (Pays.bind (pays_gkrStepC (step := 1) le_rfl (by omega) s hv (by omega))
+      (fun s' hs' ↦ (pays_gkrLayersC 0 s' (by omega) (by omega)).weaken le_rfl le_rfl
+        fun _ h ↦ ⟨h.1, by omega⟩) le_rfl).weaken (Nat.zero_le _) (Nat.zero_le _) fun _ h ↦ h
+  | n + 2, s, hv, hp => by
+    rw [gkrLayersC]
+    refine Pays.tick (L := 0) ?_ (by omega)
+    split
+    · exact (Pays.bind (pays_gkrStepC (step := 1) le_rfl (by omega) s hv (by omega))
+        (fun s' hs' ↦ (pays_gkrLayersC (n + 1) s' (by omega) (by omega)).weaken le_rfl le_rfl
+          fun _ h ↦ ⟨h.1, by omega⟩) le_rfl).weaken le_rfl (Nat.zero_le _) fun _ h ↦ h
+    · exact (Pays.bind (pays_gkrStepC (step := 2) (by omega) le_rfl s hv (by omega))
+        (fun s' hs' ↦ (pays_gkrLayersC n s' (by omega) (by omega)).weaken le_rfl le_rfl
+          fun _ h ↦ ⟨h.1, by omega⟩) le_rfl).weaken le_rfl (Nat.zero_le _) fun _ h ↦ h
+
+/-- **The grand products** of a GKR of depth at most `64`. -/
+theorem pays_verifyGkrGrandProductsC {depth : ℕ} (hd : depth ≤ 64) :
+    Pays 0 0 (verifyGkrGrandProductsC depth) fun r ↦ r.2.1.length ≤ depth ∧ r.2.2.length ≤ 3 := by
+  rw [verifyGkrGrandProductsC]
+  refine (Pays.bind0 Pays.readScalar fun _ _ ↦ Pays.bind Pays.readScalar (fun _ _ ↦
+    Pays.bind0 (pays_gkrLayersC depth _ (by simp) (by simp; omega)) fun s hs ↦
+      Pays.ret (Q := fun r : E × List E × List E ↦ r.2.1.length ≤ depth ∧ r.2.2.length ≤ 3)
+        ⟨by simpa using hs.2, hs.1⟩) (by parith)).weaken le_rfl (Nat.zero_le _)
+    fun _ h ↦ h
+
+theorem pays_abProgC : Pays 0 0 abProgC fun r ↦ r.1.length = 4 := by
+  rw [abProgC]
+  exact (Pays.bind0 (Pays.sampleChallenges 4) fun as has ↦ Pays.bind0 Pays.sampleChallenge
+    fun _ _ ↦ Pays.ret (Q := fun r : List E × E ↦ r.1.length = 4) has).weaken le_rfl
+    (Nat.zero_le _) fun _ h ↦ h
+
 end
 end Recursion.CV

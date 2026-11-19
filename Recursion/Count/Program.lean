@@ -40,6 +40,24 @@ variable {α β γ : Type}
 @[simp] theorem tick_bind (n : ℕ) (k : CProgram α) (f : α → CProgram β) :
     (tick n k).bind f = tick n (k.bind f) := rfl
 
+@[simp] theorem read_bind (k : E → CProgram α) (f : α → CProgram β) :
+    (read k).bind f = read fun x ↦ (k x).bind f := rfl
+
+@[simp] theorem sample_bind (k : E → CProgram α) (f : α → CProgram β) :
+    (sample k).bind f = sample fun x ↦ (k x).bind f := rfl
+
+@[simp] theorem grind_bind (b : ℕ) (k : CProgram α) (f : α → CProgram β) :
+    (grind b k).bind f = grind b (k.bind f) := rfl
+
+@[simp] theorem commit_bind (h w : ℕ) (k : CProgram α) (f : α → CProgram β) :
+    (commit h w k).bind f = commit h w (k.bind f) := rfl
+
+@[simp] theorem query_bind (i : ℕ) (ps : List ℕ) (k : List (List K) → CProgram α)
+    (f : α → CProgram β) : (query i ps k).bind f = query i ps fun r ↦ (k r).bind f := rfl
+
+theorem lift_bind (x : Counted α) (f : α → CProgram β) :
+    (lift x).bind f = tick x.steps (f x.val) := rfl
+
 @[simp] theorem fail_bind (f : α → CProgram β) : (fail : CProgram α).bind f = fail := rfl
 
 theorem bind_ret : ∀ (p : CProgram α), p.bind ret = p
@@ -131,6 +149,8 @@ end CProgram
 
 /-! ## Pacing -/
 
+theorem gapMax_eq : gapMax = 1099511627776 := by norm_num [gapMax]
+
 section Pacing
 
 variable {α β : Type}
@@ -146,6 +166,16 @@ open CProgram
 
 @[simp] theorem paced_read (k : E → CProgram α) (c : ℕ) (Q : α → ℕ → Prop) :
     Paced (.read k) c Q = ∀ x, Paced (k x) (c + gapMax) Q := rfl
+
+@[simp] theorem paced_grind (b : ℕ) (k : CProgram α) (c : ℕ) (Q : α → ℕ → Prop) :
+    Paced (.grind b k) c Q = Paced k (c + gapMax) Q := rfl
+
+@[simp] theorem paced_commit (h w : ℕ) (k : CProgram α) (c : ℕ) (Q : α → ℕ → Prop) :
+    Paced (.commit h w k) c Q = (w ≤ 256 ∧ Paced k (c + gapMax) Q) := rfl
+
+@[simp] theorem paced_query (i : ℕ) (ps : List ℕ) (k : List (List K) → CProgram α) (c : ℕ)
+    (Q : α → ℕ → Prop) : Paced (.query i ps k) c Q =
+      (ps.length ≤ 256 ∧ ∀ rows, RowsShaped rows → Paced (k rows) (c + gapMax) Q) := rfl
 
 @[simp] theorem paced_sample (k : E → CProgram α) (c : ℕ) (Q : α → ℕ → Prop) :
     Paced (.sample k) c Q = ∀ x, Paced (k x) (c + gapMax) Q := rfl
@@ -198,6 +228,20 @@ theorem bind {L₁ D₁ L₂ D₂ : ℕ} {p : CProgram α} {f : α → CProgram 
   (h₁ c).bind fun a d hq ↦ (h₂ a hq.1 (c + D₁ - L₂)).mono (by omega)
     fun _ _ _ hr hd ↦ ⟨hr.1, by omega⟩
 
+/-- **A paying program at a credit of at least its lead.** -/
+theorem at_ {L D : ℕ} {p : CProgram α} {Q : α → Prop} (h : Pays L D p Q) {c : ℕ} (hc : L ≤ c) :
+    Paced p c fun a d ↦ Q a ∧ c - L + D ≤ d :=
+  (h (c - L)).mono (by omega) fun _ _ _ hq hd ↦ ⟨hq.1, by omega⟩
+
+theorem frame {L D : ℕ} {p : CProgram α} {Q : α → Prop} (h : Pays L D p Q) (e : ℕ) :
+    Pays (L + e) (D + e) p Q := fun c ↦
+  (h (c + e)).mono (by omega) fun _ _ _ hq hd ↦ ⟨hq.1, by omega⟩
+
+/-- **Sequencing** into a continuation that needs no lead. -/
+theorem bind0 {L D₁ D₂ : ℕ} {p : CProgram α} {f : α → CProgram β} {Q : α → Prop} {R : β → Prop}
+    (h₁ : Pays L D₁ p Q) (h₂ : ∀ a, Q a → Pays 0 D₂ (f a) R) : Pays L (D₁ + D₂) (p >>= f) R :=
+  (bind h₁ h₂ (Nat.zero_le _)).weaken le_rfl (by omega) fun _ h ↦ h
+
 theorem tick {n L D L' : ℕ} {k : CProgram α} {Q : α → Prop} (h : Pays L D k Q)
     (hL : n + L ≤ L') : Pays L' D (.tick n k) Q := fun c ↦ ⟨by omega, (h c).mono (by omega)
   fun _ _ _ hq hd ↦ ⟨hq.1, by omega⟩⟩
@@ -230,6 +274,17 @@ theorem query {L D i : ℕ} {ps : List ℕ} {k : List (List K) → CProgram α} 
 
 theorem lift (x : Counted α) : Pays x.steps 0 (CProgram.lift x) (· = x.val) := tick (ret rfl) (by omega)
 
+theorem lift_le {x : Counted α} {L : ℕ} (h : x.steps ≤ L) :
+    Pays L 0 (CProgram.lift x) (· = x.val) := tick (ret rfl) (by omega)
+
+theorem require_le {x : Counted Bool} {L : ℕ} (h : x.steps ≤ L) :
+    Pays L 0 (CProgram.require x) fun _ ↦ True := by
+  refine (bind (D₂ := 0) (lift_le h) (fun b _ ↦ ?_) (Nat.le_refl 0)).weaken le_rfl (by omega)
+    fun _ h ↦ h
+  by_cases hb : b = true
+  · simp only [hb, ite_true]; exact ret trivial
+  · simp only [hb]; exact fail
+
 theorem require (x : Counted Bool) : Pays x.steps 0 (CProgram.require x) fun _ ↦ True := by
   refine (bind (D₂ := 0) (lift x) (fun b _ ↦ ?_) (Nat.le_refl 0)).weaken (by omega) (by omega)
     fun _ h ↦ h
@@ -256,6 +311,10 @@ theorem readScalars : ∀ n, Pays 0 (n * gapMax) (CProgram.readScalars n) fun l 
       fun _ h ↦ h
     rw [Nat.succ_mul]; omega
 
+theorem readScalars_pos {n : ℕ} (hn : 1 ≤ n) :
+    Pays 0 gapMax (CProgram.readScalars n) fun l ↦ l.length = n :=
+  (readScalars n).weaken le_rfl (Nat.le_mul_of_pos_left _ hn) fun _ h ↦ h
+
 theorem sampleChallenges : ∀ n, Pays 0 (n * gapMax) (CProgram.sampleChallenges n)
     fun l ↦ l.length = n
   | 0 => ret rfl
@@ -264,6 +323,10 @@ theorem sampleChallenges : ∀ n, Pays 0 (n * gapMax) (CProgram.sampleChallenges
       simp only [List.length_cons, hx])) (Nat.zero_le _)) (Nat.zero_le _)).weaken le_rfl ?_
       fun _ h ↦ h
     rw [Nat.succ_mul]; omega
+
+theorem sampleChallenges_pos {n : ℕ} (hn : 1 ≤ n) :
+    Pays 0 gapMax (CProgram.sampleChallenges n) fun l ↦ l.length = n :=
+  (sampleChallenges n).weaken le_rfl (Nat.le_mul_of_pos_left _ hn) fun _ h ↦ h
 
 theorem grindProofOfWork (b : ℕ) : Pays 1 0 (CProgram.grindProofOfWork b) fun _ ↦ True := by
   unfold CProgram.grindProofOfWork
@@ -283,6 +346,18 @@ theorem queryOpenings (i : ℕ) (ps : List ℕ) (hps : ps.length ≤ 256) :
 end Pays
 
 end Pacing
+
+/-- **Symbolic execution of a counted program's pacing.** -/
+macro "cexec" : tactic => `(tactic| try simp only [CProgram.bind_eq, CProgram.pure_eq,
+  CProgram.ret_bind, CProgram.tick_bind, CProgram.fail_bind, CProgram.read_bind,
+  CProgram.sample_bind, CProgram.grind_bind, CProgram.commit_bind, CProgram.query_bind,
+  CProgram.lift_bind, CProgram.readScalar, CProgram.sampleChallenge, CProgram.queryOpenings,
+  CProgram.readCommitment, paced_ret, paced_fail, paced_tick, paced_read, paced_sample,
+  paced_grind, paced_commit, paced_query, Counted.priced_steps, Counted.priced_val])
+
+/-- The arithmetic of a pacing, `gapMax` a numeral. -/
+macro "parith" : tactic => `(tactic| ((try simp only [gapMax_eq, Counted.priced_steps,
+  List.length_map, List.length_cons, List.length_nil, List.length_append] at *) <;> omega))
 
 end
 end Recursion
