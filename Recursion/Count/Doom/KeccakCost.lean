@@ -281,7 +281,8 @@ theorem layerKB_le (stp : ℕ) (claim : KeccakClaim) (hc : claim.point.length = 
   have hres : res.2.2.length ≤ L := by have := hK.pl; omega
   refine bindB_le (C₂ := N + 3 + Cs + M * (R + KF + 100 + 10) + 3 * (3 * N + 4) + 20)
     (sumcheckKB_le hcl (A := 11) (fun q acc ha ↦
-      (fxC_steps_le (htq q) hP s claim.weights hres (by have := hK.l11; omega) hK.l11 _).trans hK.fx)
+      (fxC_steps_le (htq q) hP s claim.weights hres (by have := hK.l11; omega) hK.l11 _).trans
+        hK.fx)
       hr 4 (by norm_num) _ _ _ (by simp)) (fun res2 ↦ ?_) (by omega) (by omega)
   have := lenTest_le res2.1 11
   exact iteD_le' _ _ (fun h2 ↦ tailKB_le hcl hr htq hP hK claim s res res2 h1 h2) (by omega)
@@ -307,7 +308,8 @@ theorem layersKB_le {r : β → Counted Bool} (hr : ∀ q, (r q).steps ≤ R + 6
         (C₁ := N + 3 + Cs + M * (R + KF + 100 + 10) + 12 * (3 * N + 4) + n * (PB + 1800))
         (fun hs ↦ layersKB_le hr n (d + 1) c hs.2.1)
         (by have := claimShapePrice_le hP c; omega)
-        (C := N + 3 + Cs + M * (R + KF + 100 + 10) + 12 * (3 * N + 4) + n * (PB + 1800) + PB + 1651))
+        (C := N + 3 + Cs + M * (R + KF + 100 + 10) + 12 * (3 * N + 4) + n * (PB + 1800) + PB +
+          1651))
       (by omega) (by unfold doomK; omega)
 
 theorem inputKB_le {r : β → Counted Bool} (hr : ∀ q, (r q).steps ≤ R + 6) (claim : KeccakClaim)
@@ -458,7 +460,8 @@ theorem keccakColC_steps_le (layout : Verifier.Layout) (hμ : layout.stackLog �
       let cl' ← Counted.filter (fun c ↦ priced 26 (decide (c.column ∉ keccakOutputColumns))) claims
       columnClaimsHoldC layout cl' q : Counted Bool).steps ≤ keccakRelPrice := by
   have h1 := filter_steps_le
-    (fun c : ColumnClaim ↦ priced 26 (decide (c.column ∉ keccakOutputColumns))) 26 claims fun _ _ ↦ le_refl _
+    (fun c : ColumnClaim ↦ priced 26 (decide (c.column ∉ keccakOutputColumns))) 26 claims
+    fun _ _ ↦ le_refl _
   have h2 := columnClaimsHoldC_steps_le layout hμ
     (Counted.filter (fun c ↦ priced 26 (decide (c.column ∉ keccakOutputColumns))) claims).val
     ((length_filter_val_le _ _).trans hcl) q
@@ -480,8 +483,8 @@ theorem keccakPhaseKB_le (prog : LeanIsaProgram) (s : Sizes)
     {cs : List Ev → Counted (List (Column (verifierLayout prog s).stackLog))} {Cs M : ℕ}
     (hcs : HistCandsWithin N Lw Cs M cs) (hμ : (verifierLayout prog s).stackLog ≤ 30)
     (claims : List ColumnClaim) (hcl : claims.length ≤ 550) :
-    Within N Lw (N + 9 + Cs + M * (keccakRelPrice + 2 * keccakFamPrice + 100 + 10) + 20 * (3 * N + 4) +
-      200000) (Steps.keccakPhaseKB prog s cs claims) := by
+    Within N Lw (N + 9 + Cs + M * (keccakRelPrice + 2 * keccakFamPrice + 100 + 10) +
+      20 * (3 * N + 4) + 200000) (Steps.keccakPhaseKB prog s cs claims) := by
   have hh : s.τ 5 + 6 ≤ 30 := by
     have := kappa_le_μ prog s (c := keccakCol) not_isVirtual_keccakCol
     rw [← stackLog_verifierLayout] at this

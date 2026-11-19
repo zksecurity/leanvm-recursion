@@ -155,7 +155,8 @@ theorem getD_map_range {α : Type} (f : ℕ → α) {n v : ℕ} (hv : v < n) (d 
 
 theorem decodeLanesC_val_aux (c : Params.Cert) (m : ℕ) (F : ℕ → ℕ → Counted E) :
     (decodeLanesC c m F).val = ((Extraction.pruneUpTo c.κ c.R (certThr c)
-      (fun v ↦ ((List.range (2 ^ (c.κ + c.R))).map fun v ↦ (limbColC (2 ^ (c.κ + c.R)) m F v).val).getD v [])
+      (fun v ↦ ((List.range (2 ^ (c.κ + c.R))).map fun v ↦
+        (limbColC (2 ^ (c.κ + c.R)) m F v).val).getD v [])
       (3 * 2 ^ m)).map fun s ↦ s.1) := by
   unfold decodeLanesC
   rw [bind_val, range_val, bind_val, map_val, bind_val, priced_val, priced_val]
@@ -351,7 +352,8 @@ theorem listedOC_steps_le (i : ℕ) (cs : List (ℕ × ℕ × Word)) {n N Lw : �
   unfold listedPrice
   omega
 
-theorem closeMsgC_level_le {c : Params.Cert} (hc : WhirLevelOk c) (Λ : Finset (Fin (2 ^ (c.κ + c.R))))
+theorem closeMsgC_level_le {c : Params.Cert} (hc : WhirLevelOk c)
+    (Λ : Finset (Fin (2 ^ (c.κ + c.R))))
     {m : ℕ} (hm : m ≤ 6) {F : ℕ → ℕ → Counted E} {B : ℕ} (hF : ∀ j v, (F j v).steps ≤ B)
     (cs : List (Array K)) : (closeMsgC c Λ m F cs).steps ≤ closePrice 28 6 28 (13 + B) := by
   have hκR := hc.2.2.2.2.1
@@ -409,7 +411,8 @@ theorem violC_level_le {c : Params.Cert} (hc : WhirLevelOk c) (Λ : Finset (Fin 
   have hκ : c.κ ≤ 28 := by have := hc.2.2.2.2.1; omega
   have hw : ∀ cs', (wClaimSumC Φ fun u x ↦ msgC m c.κ cs' u x).steps ≤
       wClaimPrice 6 28 W (msgPrice 6 28) := fun cs' ↦
-    (wClaimSumC_steps_le hΦ (G := msgPrice m c.κ) fun u x ↦ le_of_eq (msgC_steps m c.κ cs' u x)).trans
+    (wClaimSumC_steps_le hΦ (G := msgPrice m c.κ) fun u x ↦
+      le_of_eq (msgC_steps m c.κ cs' u x)).trans
       (wClaimPrice_mono (by omega) hκ (le_refl _)
         ((msgPrice_mono (by omega : m ≤ 6)).trans (msgPrice_mono_κ hκ)))
   have ha := all_steps_le (fun cs' ↦ orC (notC (closeMsgC c Λ m (foldsNC lf (laneOIC i cs)) cs'))
@@ -432,7 +435,8 @@ theorem violC_level_le {c : Params.Cert} (hc : WhirLevelOk c) (Λ : Finset (Fin 
   have : (decodeLanesC c m (foldsNC lf (laneOIC i cs))).val.length *
       (whirClosePrice N Lw + wClaimPrice 6 28 W (msgPrice 6 28) + 3 + 1) ≤
       whirListMax * (whirListMax * (2 * whirClosePrice N Lw + msgEqPrice 6 28 +
-        2 * oodPrice 6 28 + 12) + whirClosePrice N Lw + wClaimPrice 6 28 W (msgPrice 6 28) + 12) := by
+        2 * oodPrice 6 28 + 12) + whirClosePrice N Lw + wClaimPrice 6 28 W (msgPrice 6 28) +
+          12) := by
     refine Nat.mul_le_mul hL ?_
     omega
   unfold whirTestPrice

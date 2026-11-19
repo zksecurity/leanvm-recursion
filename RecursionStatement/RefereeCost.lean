@@ -44,42 +44,48 @@ priced by bounds proved for programs of leanVM's cost machine or by their own co
   the committed words tabulated once (`wordPrice`: the descent at every position), the program's
   bytecode (`bytecodePrice`).
 
-**Counted relations.** `M3Holds` asked of a candidate is counted (`Steps.m3HoldsLeanIsaC`,
-`RecursionStatement/Count/Rel/LeanIsa.lean`): the stack read cell by cell, the constraints and
-flush coordinates evaluated term by term, the permutation test of the bus quadratic in its tuples,
-twelve Keccak-f[1600] rounds per step of the Keccak region at `keccakRoundPrice` each, within
-`m3LeanIsaPrice` at leanISA's largest polynomial prices (`leanIsaConstraintMax`,
-`leanIsaFlushMax`). The public-input phase's relations are counted
-(`RecursionStatement/Count/Rel/Pub.lean`): per candidate the program's claims on the stack (a
-stack claim's equality weight at every position, or a `KECCAK` output lane's column and its
-extension), the public lines, and the Keccak predicate along the point (`auxAtC`, every lane's
-difference folded on the bound coordinates), within `pubCandPrice`. The Keccak reduction's
-column claims on a candidate and ring switching's alive condition are counted
-(`RecursionStatement/Count/Rel/Ring.lean`: the claims' stack claims, the `64` slices of `QKECCAK`
-extended at the point, their errors under the staged Frobenius map and the twisted sums), within
-`keccakRelPrice`.
+**Counted relations.** Every relation doom asks of a candidate is counted operation by operation:
+`M3Holds` (`Steps.m3HoldsLeanIsaC`, `RecursionStatement/Count/Rel/LeanIsa.lean`: the stack read
+cell by cell, the constraints and flush coordinates evaluated term by term, the permutation test of
+the bus quadratic in its tuples, twelve Keccak-f[1600] rounds per step of the Keccak region at
+`keccakRoundPrice` each), within `m3LeanIsaPrice` at leanISA's largest polynomial prices
+(`leanIsaConstraintMax`, `leanIsaFlushMax`); the bus phase's and the table sumcheck's relations
+(`RecursionStatement/Count/Rel/{Bus,Table}.lean`: the leaves' products, the GKR layers with their
+riders, the seam, the table's summand), within `busRelPrice`; the public input phase's
+(`RecursionStatement/Count/Rel/Pub.lean`), within `pubCandPrice`; the Keccak reduction's column
+claims and ring switching's alive condition (`RecursionStatement/Count/Rel/Ring.lean`), within
+`keccakRelPrice`, and its families and alive predicates
+(`RecursionStatement/Count/Rel/KeccakFam.lean`: the states after each round, the start's deltas,
+the claims, the openings), within
+`keccakFamPrice`; a decoded stack's agreement with the committed word, its encoding in the novel
+basis (`RecursionStatement/Count/Rel/Encode.lean`). At each WHIR level the decoded messages'
+closeness to the oracle on the listed columns, their claims and their out-of-domain values are
+counted (`RecursionStatement/Count/Doom/WhirList.lean`), and the weights are counted from
+first-order descriptions (`RecursionStatement/Count/Doom/WhirWeight.lean`): the stacked opening's
+claims, and with every state the glued weights, an out-of-domain point's equality weight or a
+level's induced query weight; the running weight at a point is within `whirWPrice`. A test before
+a doom is priced by its operation count, a length test against `k` at most `k + 1` cells visited.
 
-**Oracle calls**, one step each: the evaluations of leanVM's specification that doom asks of a
-candidate or of the values read, its other relations (the bus, GKR and table relations, the
-stacked opening's and the WHIR levels' stack claims), the Keccak reduction's families, the
-running weights and claim sums of the WHIR levels, a decoded stack's agreement with the committed
-word, and per
-decoded message of a WHIR level its closeness to the oracle on the listed columns with its claim
-(`Viol`) or per pair of messages their out-of-domain values (`OodSep`); and the verifier's
-computation between two of its events.
+**Oracle calls**: the verifier's computation between two of its events, the application of a
+continuation of leanVM's verifier program as the run, the doom's walks and the checker read an
+event, is one step per event.
 
 **The budget.** At a node with proof `π`, a history has at most `eventsBound π` events (the
 verifier's run costs at most `leanVmCost` quarters, and reads one phase per opening), and the
 committed words' rows at most `bytesSize` of the listed inputs. leanVM's doom at a prefix is within
 `doomBound prog N Lw` (`Recursion.Steps.leanVmDoom_le`): the walk and the extensions of the history
-per event, `doomK N`, and the phases' constant, whose largest term is `3·stackCandPrice Lw`
-(`stackCandPrice Lw = decodePrice 30 Lw + 2^12·(2·2^28 + 5) + 2^12 + 3`, `decodePrice 30 Lw =
-(64 + 12·Lw)·2^28 + 2^82 − 2^75`), and `3·whirListPrice N Lw`, three WHIR list tests
-(`whirListPrice N Lw = 2^28·(192·(N + 3·Lw + 13) + 8) + 2^28 + 2^99 + 2^25 + 4 + 2^25·(2^26 + 2) +
-1`), and `M3Holds` on each of at most `2^12` candidates. The escape checker at the node is within `checkerBudget` at
-that bound (`Recursion.Steps.escapeCheck_steps_le`). The referee's budget (`refereeBudget d o`) is
-the tree's, the seed, and the sum over the tree's nodes of the node's budget
-(`nodeRefereeBudget`), in closed form in the node's proof, the list and the statement's sizes.
+per event, `doomK N`, and the phases' constant: three times the stack's candidates
+(`stackCandPrice Lw`: leanVM's compiled decoder at `decodePrice 30 Lw`, and per candidate its
+agreement with the committed word), three WHIR list tests (`whirListPrice N Lw whirWPrice`: the
+listed columns, leanVM's compiled pruning at `whirPruneMax`, and per decoded message, of at most
+`whirListMax`, its closeness, its claim against the running weight and its out-of-domain values),
+the WHIR weights (`whirWeightPrice`: the stack claims on at most `2^12` candidates, the sums of the
+last level and of the tail), and per candidate of at most `2^12` the relations above
+(`m3LeanIsaPrice`, `busRelPrice`, `pubCandPrice 548`, `keccakRelPrice + 2·keccakFamPrice`). The
+escape checker at the node is within `checkerBudget` at that bound
+(`Recursion.Steps.escapeCheck_steps_le`). The referee's budget (`refereeBudget d o`) is the tree's,
+the seed, and the sum over the tree's nodes of the node's budget (`nodeRefereeBudget`), in closed
+form in the node's proof, the list and the statement's sizes.
 
 **`WitnessCIRefereeRunningTime`**: for every depth and output, the counted referee's value is
 `witnessCIReferee compiledGuestWitnessDecoder d o` and it takes at most `refereeBudget d o` steps.

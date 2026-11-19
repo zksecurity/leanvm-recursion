@@ -216,7 +216,8 @@ theorem finTailB_val₂ {r : WhirStateT × List E} {ds : List WDesc} (hr : Glued
     finQueryB_val₂ μ ℓ₀ bc bρ i c pre level hr]
 
 theorem finB_val₂ {s : WhirStateT} {ds : List WDesc} (hs : GluedD s ds) :
-    val₂ (Steps.finB μ ℓ₀ bc bρ i c level pre s ds) = Doom.finB μ ℓ₀ (bW bc bρ) i c level pre s := by
+    val₂ (Steps.finB μ ℓ₀ bc bρ i c level pre s ds) =
+      Doom.finB μ ℓ₀ (bW bc bρ) i c level pre s := by
   unfold Steps.finB Doom.finB
   rw [bindB_val₂_of _ _ fun l a l₁ l₂ h ↦
     finTailB_val₂ μ ℓ₀ bc bρ i c pre level (gluedD_foldRoundsT hs h),

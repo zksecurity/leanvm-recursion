@@ -259,7 +259,8 @@ theorem oodValC_steps_le {m κ M : ℕ} (hm : m ≤ M) (z : List E)
   unfold oodPrice
   exact Nat.add_le_add_right (Nat.mul_le_mul (pow_le_pow_two hm) (le_refl _)) 1
 
-theorem msgEqC_steps_le {m κ M : ℕ} (hm : m ≤ M) {g g₂ : (Fin m → Bool) → (Fin κ → Bool) → Counted E}
+theorem msgEqC_steps_le {m κ M : ℕ} (hm : m ≤ M)
+    {g g₂ : (Fin m → Bool) → (Fin κ → Bool) → Counted E}
     (hg : ∀ u x, (g u x).steps ≤ msgPrice M κ) (hg₂ : ∀ u x, (g₂ u x).steps ≤ msgPrice M κ) :
     (msgEqC g g₂).steps ≤ msgEqPrice M κ := by
   refine (forallCube_steps_le (B := 2 ^ κ * (2 * msgPrice M κ + 1 + 1) + 1) fun u ↦

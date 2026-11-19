@@ -64,13 +64,13 @@ computes `witnessCIReferee compiledGuestWitnessDecoder d o` within `refereeBudge
 priced at the tree program's budget (`treeExtractorRunningTime`) and the stack's list decoder at
 the bound proved for leanVM's compiled decoder (`decodePrice_compiled`), the WHIR levels' list
 decoding at the bound proved for leanVM's compiled pruning (`whirPrune_compiled`, its conditions
-decided at every level of every admissible ladder); the relations asked of a stack candidate in
-the commitment, the public-input phase, the Keccak reduction's column claims and ring switching
-are counted operation by operation; leanVM's other specification functions that doom evaluates
-(the bus, GKR and table relations, the Keccak reduction's families, the WHIR levels' weights,
-claims and stack claims, a decoded stack's agreement, a decoded message's closeness) and the
-verifier's computation between events are oracle calls of one step. Its axioms are Lean's
-three.
+decided at every level of every admissible ladder); every relation doom asks of a candidate (the
+commitment's `M3Holds`, the bus, GKR and table relations, the public-input phase, the Keccak
+reduction's families, column claims and alive predicates, ring switching, a decoded stack's
+agreement) and each WHIR level's tests (a decoded message's closeness, claim and out-of-domain
+values, the weights evaluated from first-order descriptions) are counted operation by operation,
+doom's tests by their operation counts; the verifier's computation between two of its events is
+one step per event. Its axioms are Lean's three.
 
 `freshMessageSoundness` is the bound with a number for claims on a fresh message: the statement
 `FreshMessageSoundness` (`RecursionStatement/Fresh.lean`) at leanVM's compiled guest witness
@@ -176,7 +176,9 @@ example : TreeExtractorRunningTime TreeProgram.treeExtractorProgram := treeExtra
 `RecursionStatement/RefereeCost.lean`: the counted referee's value is
 `witnessCIReferee compiledGuestWitnessDecoder d o`, and it takes at most `refereeBudget d o`
 steps: the tree program's budget, the guest's seed, and at each node its statement's digest and
-the escape checker at leanVM's doom, within `doomBound` at every prefix of the listed history. -/
+the escape checker at leanVM's doom, within `doomBound` at every prefix of the listed history.
+Doom's relations, tests and weights are counted operation by operation; the verifier's computation
+between two of its events is one step per event. -/
 theorem witnessCIRefereeRunningTime (d : ℕ) (o : TreeOutput) :
     (witnessCIRefereeCounted d o).val = witnessCIReferee compiledGuestWitnessDecoder d o ∧
       (witnessCIRefereeCounted d o).steps ≤ refereeBudget d o :=

@@ -149,15 +149,16 @@ theorem glueT_glued_aux (lam : E) :
         let s := acc.1
         ({ s with quad := List.zipWith (fun q i ↦ q + scalar * i) s.quad intro,
                   target := s.target + scalar * value,
-                  glued := s.glued ++ [⟨scalar, s.folds.length, weightAt⟩] }, scalar)) acc).1.glued.map
-        (·.weightAt)) = acc.1.glued.map (·.weightAt) ++ pending.map (·.2.2)
+                  glued := s.glued ++ [⟨scalar, s.folds.length, weightAt⟩] }, scalar))
+        acc).1.glued.map (·.weightAt)) = acc.1.glued.map (·.weightAt) ++ pending.map (·.2.2)
   | [], _ => by simp
   | p :: pending, acc => by
     rw [List.foldl_cons, glueT_glued_aux lam pending]
     simp
 
 theorem glueT_glued (lam : E) (s : WhirStateT) (pending : List (E × List E × (List E → E))) :
-    (glueT lam s pending).glued.map (·.weightAt) = s.glued.map (·.weightAt) ++ pending.map (·.2.2) :=
+    (glueT lam s pending).glued.map (·.weightAt) =
+      s.glued.map (·.weightAt) ++ pending.map (·.2.2) :=
   glueT_glued_aux lam pending (s, 1)
 
 theorem gluedD_glueMid (μ i : ℕ) {r : WhirStateT × List E} {ds : List WDesc} (hr : GluedD r.1 ds)
@@ -363,8 +364,8 @@ theorem glueT_folds_aux (lam : E) :
         let s := acc.1
         ({ s with quad := List.zipWith (fun q i ↦ q + scalar * i) s.quad intro,
                   target := s.target + scalar * value,
-                  glued := s.glued ++ [⟨scalar, s.folds.length, weightAt⟩] }, scalar)) acc).1.folds =
-        acc.1.folds
+                  glued := s.glued ++ [⟨scalar, s.folds.length, weightAt⟩] }, scalar))
+        acc).1.folds = acc.1.folds
   | [], _ => rfl
   | p :: pending, acc => by
     rw [List.foldl_cons, glueT_folds_aux lam pending]

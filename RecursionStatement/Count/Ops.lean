@@ -17,10 +17,11 @@ public import Mathlib.Data.Nat.Log
 Each definition computes the function of its docstring and counts its steps: a sum or a product
 over `Fin n`, `Finset.range n` or the cube `Fin m → Bool` the terms' steps and one per term, and
 one (`sumFin`, `prodFin`, `sumRange`, `prodRange`, `sumCube`), a test at every point of the cube
-the tests' steps and one per point (`forallCube`); a table `Vector.ofFn f` the cells' steps and one per cell, and one (`ofFn`); a
-power `a ^ e` by squaring, a step per multiplication (`pow`); a list flattened the parts' steps
-and one per cell built (`flatMap`); a cell of a list at position `i` a step per cell before it
-(`getD`); a test for every index or every element (`forallFin`, `Counted.all`). A field
+the tests' steps and one per point (`forallCube`); a table `Vector.ofFn f` the cells' steps and
+one per cell, and one (`ofFn`); a power `a ^ e` by squaring, a step per multiplication (`pow`); a
+list flattened the parts' steps and one per cell built (`flatMap`); a cell of a list at position
+`i` a step per cell before it (`getD`); a test for every index or every element (`forallFin`,
+`Counted.all`). A field
 operation, a comparison of two scalars and a read of a table at a position are one step each
 (`step`).
 -/

@@ -119,8 +119,8 @@ def closeMsgC (c : Params.Cert) (Λ : Finset (Fin (2 ^ (c.κ + c.R)))) (m : ℕ)
 
 /-- **A weight's sum against a message** (`claimSum`), counted: per point of the two cubes its
 coordinates, the weight there, the message, and a product. -/
-def wClaimSumC {m κ : ℕ} (Φ : List E → Counted E) (g : (Fin m → Bool) → (Fin κ → Bool) → Counted E) :
-    Counted E :=
+def wClaimSumC {m κ : ℕ} (Φ : List E → Counted E)
+    (g : (Fin m → Bool) → (Fin κ → Bool) → Counted E) : Counted E :=
   Counted.sumCube m fun u ↦ Counted.sumCube κ fun x ↦ do
     let p ← priced (m + κ + 1) (bitsL u ++ bitsL x)
     let v ← Φ p

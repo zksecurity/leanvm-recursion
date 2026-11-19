@@ -25,8 +25,9 @@ which `decodeStacksDistinctPM_eq_decodeStacks` shows computes `decodeStacks` the
 read at `64` steps a column (`BW`, the word tabulated) with rows of at most `Lw` words, the
 word's longest row. Each decoded stack's agreement with the word is counted (`agreementC`,
 `RecursionStatement/Count/Rel/Encode.lean`: per column and lane the word against the stack's
-encoding in the novel basis); its listed columns are filtered at a step a column. `M3Holds` asked of a candidate is
-counted (`m3HoldsLeanIsaC`, `RecursionStatement/Count/Rel/LeanIsa.lean`), and so are the
+encoding in the novel basis); its listed columns are filtered at a step a column. `M3Holds` asked
+of a candidate is counted (`m3HoldsLeanIsaC`, `RecursionStatement/Count/Rel/LeanIsa.lean`), and so
+are the
 public-input phase's (`RecursionStatement/Count/Rel/Pub.lean`): the program's claims, the public
 lines, the Keccak predicate along the point. The point read off the claims (`vecOf` at `τmax`,
 at most `30` coordinates, each a lookup in the claim's point) is priced by its own cost.

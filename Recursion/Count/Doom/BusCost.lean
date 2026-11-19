@@ -54,7 +54,8 @@ include hcl
 
 theorem wireRoundPolyB_le (j : ℕ) (s : SumcheckRound.Stmt X E j) (hs : ∀ o, (rel j s o).steps ≤ R)
     (eq : Option E) :
-    Within N Lw (N + Cl + M * (R + 2) + 3 + 3 * (3 * N + 4)) (Steps.wireRoundPolyB cl d rel j s eq) := by
+    Within N Lw (N + Cl + M * (R + 2) + 3 + 3 * (3 * N + 4))
+      (Steps.wireRoundPolyB cl d rel j s eq) := by
   have hd := hdoomB_le (N := N) hcl (rel j) s hs
   cases eq with
   | none =>
@@ -148,7 +149,8 @@ theorem stepB_le (s : GkrState) :
   refine bindB_le (C₂ := N + Cl + M * (R + 2) + 3 + 7 * (3 * N + 4) + (m + 4 * 2 ^ ρ + 3 * ρ + 40))
     (wireSumcheckB_le hcl _ _ _ m (fun j _ _ o ↦ hf j _ o) _ 0 (by simp [hs.1]) _ _)
       (fun r ↦ ?_) (by omega) (by omega)
-  have hP0 := sumcheckPostB_le (N := N) hcl (layerStmtOf data m s, comb) m (fun _ o ↦ hf m _ o) #v[] r
+  have hP0 := sumcheckPostB_le (N := N) hcl (layerStmtOf data m s, comb) m (fun _ o ↦ hf m _ o)
+    #v[] r
   refine bindB_le (C₂ := N + Cl + M * (R + 2) + 3 + 6 * (3 * N + 4) + (m + 4 * 2 ^ ρ + 3 * ρ + 40))
     (readNB_le hP0 _) (fun child0 ↦ ?_) (by omega) (by omega)
   have hP1 : PredWithin N Lw (N + Cl + M * (R + 2) + m + 2 ^ ρ + ρ + 16) (fun h ↦ Steps.andThen
@@ -252,7 +254,8 @@ structure BusRelsWithin (I : M3Instance) (hI : Bus.Conditions I)
   relOut : ∀ x o, (relOutR I rd x o).steps ≤ R
   fam : ∀ n m, m + n = I.μBus → n ≠ 0 → ∀ j x o, (famR I rd n m j x o).steps ≤ R
   child : ∀ n m, m + n = I.μBus → n ≠ 0 → ∀ i x o, (childR I rd n m i x o).steps ≤ R
-  seam : ∀ (w : BusWit) o, (seamR I rd (input, Bus.busOut hI (w.layer I input) (w.vals I)) o).steps ≤ R
+  seam : ∀ (w : BusWit) o,
+    (seamR I rd (input, Bus.busOut hI (w.layer I input) (w.vals I)) o).steps ≤ R
   table : ∀ j, j ≤ J → ∀ (w : BusWit) ξ v o,
     (tableR I rd j ((busStmt I hI input w, ξ), v) o).steps ≤ R
   τmax_le : I.τmax ≤ J

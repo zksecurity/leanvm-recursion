@@ -300,7 +300,8 @@ def tableSumcheckB (w : BusWit) (ξ : E) : List Ev → List Ev → Counted Bool 
   Steps.bindB (sumcheck (dot (fpsOf ξ) bus.totals) (3 + 1) (List.replicate n none))
     (Steps.wireSumcheckB cl 3 (tableR I rd) (s, ξ) I.τmax (List.replicate n none) 0 #v[]
       (dot (fpsOf ξ) bus.totals)) fun r ↦
-    Steps.bindB (tableTermsClaims (cpsOf ξ) (fpsOf ξ) r.1.reverse (rowsOf layout bus r.1.reverse) 0 0
+    Steps.bindB
+      (tableTermsClaims (cpsOf ξ) (fpsOf ξ) r.1.reverse (rowsOf layout bus r.1.reverse) 0 0
         [])
       (Steps.tableTermsB (Steps.sumcheckPostB cl (tableR I rd) (s, ξ) I.τmax #v[] r)
         (rowsOf layout bus r.1.reverse)) fun _ ↦ Steps.noneB
@@ -318,7 +319,8 @@ end Table
 
 /-- **The leanISA reader of a candidate**: the stack order, then `leanIsaCellC` on its stack. -/
 def leanIsaRd (prog : LeanIsaProgram) (s : Sizes) (fl : Option (KeccakRegion (shape prog s)))
-    (o : ∀ i, TheOracle (leanIsaWith prog s fl) i) : Counted (CellReader (leanIsaWith prog s fl)) := do
+    (o : ∀ i, TheOracle (leanIsaWith prog s fl) i) :
+    Counted (CellReader (leanIsaWith prog s fl)) := do
   let so ← stackOrderC prog s
   step (leanIsaCellC prog s so (theStack o))
 

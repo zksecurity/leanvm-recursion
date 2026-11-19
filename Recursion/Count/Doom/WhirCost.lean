@@ -504,7 +504,8 @@ theorem midQueryB_le (hμ : μ ≤ 30) (hc : WhirLevelOk c) (hℓ : level.fold �
       (Steps.midQueryB μ ℓ₀ bc bρ i c c' level next pre Kc r ds z y hy) := by
   unfold Steps.midQueryB
   have hI : ∀ g : List ℕ × E × List (List K), g.1.length ≤ 256 → InvWithin N Lw
-      (whirInv N Lw Cand M) (Steps.glueCB μ ℓ₀ bc bρ i c c' level.fold next.fold pre r ds z y hy g) :=
+      (whirInv N Lw Cand M)
+        (Steps.glueCB μ ℓ₀ bc bρ i c c' level.fold next.fold pre r ds z y hy g) :=
     fun g hq h hg ↦ by
     have := glueCB_steps μ ℓ₀ bρ i pre hbc hc hℓ (cs := commits h)
       ((length_commits_le h).trans hg.1) hg.2 hc' hℓ' hμ (r := r) (ds := ds) (by omega) (by omega)
@@ -543,7 +544,8 @@ theorem midTailB_le (hμ : μ ≤ 30) (hc : WhirLevelOk c) (hℓ : level.fold �
   have hood : ∀ z, InvWithin N Lw (whirInv N Lw Cand M)
       (Steps.oodCB μ ℓ₀ bc bρ i c c' level.fold next.fold pre r ds z) := fun z h hg ↦ by
     have := oodCB_steps μ ℓ₀ bρ i pre hbc hc hℓ (cs := commits h)
-      ((length_commits_le h).trans hg.1) hg.2 hc' hℓ' (r := r) (ds := ds) (by omega) (by omega) hds z
+      ((length_commits_le h).trans hg.1) hg.2 hc' hℓ' (r := r) (ds := ds) (by omega) (by omega)
+      hds z
     have := length_commits_le h; have := hg.1
     simp only [whirInv]; omega
   refine bindB_le_consumes (C₂ := CK + 6 * (3 * N + 4)) (consumes_readCommitment _ _)
@@ -563,7 +565,8 @@ theorem midTailB_le (hμ : μ ≤ 30) (hc : WhirLevelOk c) (hℓ : level.fold �
     have := andC_steps_le (Steps.quadOKB hy y)
       (Steps.oodCB μ ℓ₀ bc bρ i c c' level.fold next.fold pre r ds z (commits h))
     have := oodCB_steps μ ℓ₀ bρ i pre hbc hc hℓ (cs := commits h)
-      ((length_commits_le h).trans hg.1) hg.2 hc' hℓ' (r := r) (ds := ds) (by omega) (by omega) hds z
+      ((length_commits_le h).trans hg.1) hg.2 hc' hℓ' (r := r) (ds := ds) (by omega) (by omega)
+      hds z
     have := length_commits_le h; have := hg.1
     simp only [Steps.quadOKB, priced_steps, whirInv] at *; omega
   exact bindB_le (oneInvB_le hq) (fun _ ↦ midQueryB_le μ ℓ₀ hbc bρ i c c' level next pre hμ hc hℓ

@@ -122,8 +122,9 @@ theorem layerKB_val₂ (stp P : ℕ) (claim : KeccakClaim) :
     val₂ (Steps.layerKB cl r tq stp P claim) =
       Doom.layerKB (fun h ↦ (cl h).val) (fun q ↦ (r q).val) tq' stp P claim := by
   simp only [Steps.layerKB, Doom.layerKB, bindB_val₂, doomReadNB_val₂, andC_val,
-    fun q ↦ claimTrueC_val (afterRoundC_val (htq q) stp) P claim, noneB_val₂, iteD_val₂, doomSampleB_val₂,
-    famTest_val, fun q ↦ gEvalC_val (htq q), packKB_val₂ cl (fun q acc ↦ fpC_val (htq q) P _ claim.weights claim.point acc),
+    fun q ↦ claimTrueC_val (afterRoundC_val (htq q) stp) P claim, noneB_val₂, iteD_val₂,
+    doomSampleB_val₂, famTest_val, fun q ↦ gEvalC_val (htq q),
+    packKB_val₂ cl (fun q acc ↦ fpC_val (htq q) P _ claim.weights claim.point acc),
     sumcheckKB_val₂ cl (fun q acc ↦ fxC_val (htq q) P _ claim.weights _ _ acc),
     tailKB_val₂ cl r htq]
 
