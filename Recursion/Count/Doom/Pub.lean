@@ -8,6 +8,7 @@ module
 
 public import RecursionStatement.Count.Doom.Pub
 public import Recursion.Count.Doom.Bus
+public import Recursion.Count.Rel.LeanIsa
 
 /-!
 # The counted stack's root and public input's values
@@ -50,7 +51,7 @@ theorem commitDoomB_val (prog : LeanIsaProgram) (input : PublicInput) (cands : C
       Doom.commitDoomB prog input (fun s ρ W ↦ (cands s ρ W).val) a h := by
   simp only [Steps.commitDoomB, Doom.commitDoomB, bind_val]
   split <;> (rename_i heq; simp only [heq, bind_val, firstWord_val, andThen_val, all_val, step_val,
-    firstCandsWith_val])
+    firstCandsWith_val, notC_val, m3HoldsLeanIsaC_val])
 
 theorem stackShapeB_val (μ R : ℕ) (h : List Ev) :
     (Steps.stackShapeB μ R h).val = Doom.stackShapeB μ R h := rfl

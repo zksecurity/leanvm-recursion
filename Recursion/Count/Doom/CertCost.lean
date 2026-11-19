@@ -105,7 +105,8 @@ theorem keccakTail_le {s : Sizes} {ρ : ℕ}
 
 /-- **The constant of `restSpec`'s doom** at admissible sizes. -/
 def restConst (N Lw : ℕ) : ℕ :=
-  keccakConst N Lw + 2 * N + candP Lw + 10 * 2 ^ 12 + 16 + 5 * (3 * N + 4)
+  keccakConst N Lw + 2 * N + candP Lw + 10 * 2 ^ 12 + 16 + 5 * (3 * N + 4) +
+    2 ^ 12 * (m3LeanIsaPrice leanIsaConstraintMax leanIsaFlushMax + 1 + 1)
 
 theorem restB_le {s : Sizes} {ρ : ℕ} (hadm : Whir.Admissible (verifierLayout prog s).stackLog ρ)
     {dK : List ColumnClaim → List Ev → List Ev → Counted Bool}
@@ -136,10 +137,14 @@ theorem realB_le {s : Sizes} {ρ : ℕ} (hadm : Whir.Admissible (verifierLayout 
       (Steps.realB prog input (Steps.stackCands prog) s ρ dK) := by
   have hc := stackCands_le (Lw := Lw) prog hadm
   have h1 := commitB_le (N := N) (Cand := candP Lw) (M := 2 ^ 12) prog input
-    (cands := Steps.stackCands prog) (verifierLayout prog s, ρ) fun s' hs ↦ by
+    (cands := Steps.stackCands prog) (verifierLayout prog s, ρ) (fun s' hs ↦ by
       rw [sizesOf_verifierLayout] at hs
       cases hs
-      exact hc
+      exact hc) fun s' hs ↦ by
+      rw [sizesOf_verifierLayout] at hs
+      cases hs
+      rw [← stackLog_verifierLayout]
+      exact hadm.2.1
   unfold Steps.realB
   refine bindB_le h1 (fun _ ↦ restB_le prog input hadm hK) ?_ (le_refl _)
   have hcP : candP Lw = stackCandPrice Lw + 1 := rfl

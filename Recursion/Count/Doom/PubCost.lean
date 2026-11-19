@@ -8,6 +8,7 @@ module
 
 public import Recursion.Count.Doom.Pub
 public import Recursion.Count.Doom.BusCost
+public import Recursion.Count.Rel.LeanIsaCost
 public import LeanVM.Protocol.Extraction.Sound
 
 /-!
@@ -137,8 +138,11 @@ theorem stackShapeB_le (μ R : ℕ) : PredWithin N Lw (N + 3) (Steps.stackShapeB
 
 theorem commitDoomB_le (prog : LeanIsaProgram) (input : PublicInput) {cands : CandSource prog}
     {Cand M : ℕ} (a : Verifier.Layout × ℕ)
-    (hc : ∀ s, sizesOf a.1 = some s → CandsWithin Lw Cand M (cands s a.2)) :
-    PredWithin N Lw (2 * N + Cand + 2 * M + 8) (Steps.commitDoomB prog input cands a) :=
+    (hc : ∀ s, sizesOf a.1 = some s → CandsWithin Lw Cand M (cands s a.2))
+    (hμ : ∀ s, sizesOf a.1 = some s → leanIsaμ prog s ≤ 30) :
+    PredWithin N Lw
+      (2 * N + Cand + M * (m3LeanIsaPrice leanIsaConstraintMax leanIsaFlushMax + 1 + 1) + 8)
+      (Steps.commitDoomB prog input cands a) :=
   fun h hg ↦ by
     have hN := hg.1
     simp only [Steps.commitDoomB, bind_steps, tick]
@@ -147,12 +151,17 @@ theorem commitDoomB_le (prog : LeanIsaProgram) (input : PublicInput) {cands : Ca
       simp only [bind_steps, Steps.firstWord, priced_steps, priced_val]
       have := andThen_steps_le 1 (LeanVM.Protocol.EndToEnd.Front.firstWord h).isSome (do
         let qs ← Steps.firstCandsWith (cands s a.2) h
-        Counted.all qs fun q ↦ step (!decide (M3Holds (leanIsaInstance prog s) input
-          (toI prog s q))))
+        Counted.all qs fun q ↦ Steps.notC (m3HoldsLeanIsaC prog s input (toI prog s q)))
       have hf := firstCandsWith_le (N := N) (hc s hs) h hg
-      have := all_steps_le (fun q ↦ step (!decide (M3Holds (leanIsaInstance prog s) input
-          (toI prog s q)))) 1 (Steps.firstCandsWith (cands s a.2) h).val fun _ _ ↦ by simp
-      have : (Steps.firstCandsWith (cands s a.2) h).val.length * (1 + 1) ≤ M * 2 :=
+      have := all_steps_le (fun q ↦ Steps.notC (m3HoldsLeanIsaC prog s input (toI prog s q)))
+        (m3LeanIsaPrice leanIsaConstraintMax leanIsaFlushMax + 1)
+        (Steps.firstCandsWith (cands s a.2) h).val fun q _ ↦ by
+          have := m3HoldsLeanIsaC_steps_le (hμ s hs) input (toI prog s q)
+          have := notC_steps_le (m3HoldsLeanIsaC prog s input (toI prog s q))
+          omega
+      have : (Steps.firstCandsWith (cands s a.2) h).val.length *
+          (m3LeanIsaPrice leanIsaConstraintMax leanIsaFlushMax + 1 + 1) ≤
+          M * (m3LeanIsaPrice leanIsaConstraintMax leanIsaFlushMax + 1 + 1) :=
         Nat.mul_le_mul_right _ hf.2
       simp only [bind_steps] at *
       omega
@@ -160,17 +169,19 @@ theorem commitDoomB_le (prog : LeanIsaProgram) (input : PublicInput) {cands : Ca
 
 theorem commitB_le (prog : LeanIsaProgram) (input : PublicInput) {cands : CandSource prog}
     {Cand M : ℕ} (a : Verifier.Layout × ℕ)
-    (hc : ∀ s, sizesOf a.1 = some s → CandsWithin Lw Cand M (cands s a.2)) :
-    Within N Lw (3 * N + Cand + 2 * M + 15 + 2 * (3 * N + 4))
-      (Steps.commitB prog input cands a) := by
+    (hc : ∀ s, sizesOf a.1 = some s → CandsWithin Lw Cand M (cands s a.2))
+    (hμ : ∀ s, sizesOf a.1 = some s → leanIsaμ prog s ≤ 30) :
+    Within N Lw (3 * N + Cand + M * (m3LeanIsaPrice leanIsaConstraintMax leanIsaFlushMax + 1 + 1) +
+      15 + 2 * (3 * N + 4)) (Steps.commitB prog input cands a) := by
   unfold Steps.commitB
-  refine bindB_le (C₂ := 3 * N + Cand + 2 * M + 15 + (3 * N + 4)) (noneB_le (le_refl 1))
-    (fun config ↦ ?_) (by omega) (by omega)
+  refine bindB_le (C₂ := 3 * N + Cand + M * (m3LeanIsaPrice leanIsaConstraintMax leanIsaFlushMax +
+    1 + 1) + 15 + (3 * N + 4)) (noneB_le (le_refl 1)) (fun config ↦ ?_) (by omega) (by omega)
   cases config with
   | nil => exact noneB_le (by omega)
   | cons _ _ =>
-    refine oneB_le (P := 3 * N + Cand + 2 * M + 12) (fun h hg ↦ ?_) (by omega)
-    have := commitDoomB_le (N := N) prog input a hc h hg
+    refine oneB_le (P := 3 * N + Cand + M * (m3LeanIsaPrice leanIsaConstraintMax leanIsaFlushMax +
+      1 + 1) + 12) (fun h hg ↦ ?_) (by omega)
+    have := commitDoomB_le (N := N) prog input a hc hμ h hg
     have := stackShapeB_le (N := N) a.1.stackLog a.2 h hg
     have := andC_steps_le (Steps.commitDoomB prog input cands a h)
       (Steps.stackShapeB a.1.stackLog a.2 h)

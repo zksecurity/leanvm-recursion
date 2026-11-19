@@ -44,8 +44,15 @@ priced by bounds proved for programs of leanVM's cost machine or by their own co
   the committed words tabulated once (`wordPrice`: the descent at every position), the program's
   bytecode (`bytecodePrice`).
 
+**Counted relations.** `M3Holds` asked of a candidate is counted (`Steps.m3HoldsLeanIsaC`,
+`RecursionStatement/Count/Rel/LeanIsa.lean`): the stack read cell by cell, the constraints and
+flush coordinates evaluated term by term, the permutation test of the bus quadratic in its tuples,
+twelve Keccak-f[1600] rounds per step of the Keccak region at `keccakRoundPrice` each, within
+`m3LeanIsaPrice` at leanISA's largest polynomial prices (`leanIsaConstraintMax`,
+`leanIsaFlushMax`).
+
 **Oracle calls**, one step each: the evaluations of leanVM's specification that doom asks of a
-candidate or of the values read, its relations (`M3Holds`, the phases' relations, the claims), the
+candidate or of the values read, its other relations (the phases' relations, the claims), the
 Keccak reduction's families, the running weights and claim sums of the WHIR levels, and per
 decoded message of a WHIR level its closeness to the oracle on the listed columns with its claim
 (`Viol`) or per pair of messages their out-of-domain values (`OodSep`); and the verifier's
@@ -59,7 +66,7 @@ per event, `doomK N`, and the phases' constant, whose largest term is `3·stackC
 (`stackCandPrice Lw = decodePrice 30 Lw + 2^12·(2·2^28 + 5) + 2^12 + 3`, `decodePrice 30 Lw =
 (64 + 12·Lw)·2^28 + 2^82 − 2^75`), and `3·whirListPrice N Lw`, three WHIR list tests
 (`whirListPrice N Lw = 2^28·(192·(N + 3·Lw + 13) + 8) + 2^28 + 2^99 + 2^25 + 4 + 2^25·(2^26 + 2) +
-1`). The escape checker at the node is within `checkerBudget` at
+1`), and `M3Holds` on each of at most `2^12` candidates. The escape checker at the node is within `checkerBudget` at
 that bound (`Recursion.Steps.escapeCheck_steps_le`). The referee's budget (`refereeBudget d o`) is
 the tree's, the seed, and the sum over the tree's nodes of the node's budget
 (`nodeRefereeBudget`), in closed form in the node's proof, the list and the statement's sizes.
@@ -79,7 +86,8 @@ open LeanVM.Protocol.KeccakHash LeanVM.Node Recursion.Counted
 words: the walk and extensions per event, and the phases' constant. -/
 def doomBound (prog : LeanIsaProgram) (N Lw : ℕ) : ℕ :=
   (N + 1) * Steps.doomK N + Steps.bytecodePrice prog + 6 * N + 3 * Steps.stackCandPrice Lw +
-    3 * Steps.whirListPrice N Lw + 20 * 2 ^ 12 + 84 + 32 * (3 * N + 4)
+    3 * Steps.whirListPrice N Lw + 20 * 2 ^ 12 + 84 + 32 * (3 * N + 4) +
+    2 ^ 12 * (Steps.m3LeanIsaPrice Steps.leanIsaConstraintMax Steps.leanIsaFlushMax + 1 + 1)
 
 /-- **The escape checker's budget at a node**: its statement's digest, and the checker at the
 doom's bound, at most `eventsBound π` events and rows of the listed inputs' size. -/

@@ -7,6 +7,7 @@
 module
 
 public import RecursionStatement.Count.Check
+public import RecursionStatement.Count.Ops
 public import RecursionStatement.Doom.Relations
 
 /-!
@@ -153,21 +154,6 @@ def iteB (c : Counted Bool) (X : List Ev → List Ev → Counted Bool) :
 def andThen (n : ℕ) (a : Bool) (b : Counted Bool) : Counted Bool := do
   tick n
   if a then b else step false
-
-/-- **`a && b`**, counted. -/
-def andC (a b : Counted Bool) : Counted Bool := do
-  let x ← a
-  if x then b else step false
-
-/-- **`a || b`**, counted. -/
-def orC (a b : Counted Bool) : Counted Bool := do
-  let x ← a
-  if x then step true else b
-
-/-- **`!a`**, counted. -/
-def notC (a : Counted Bool) : Counted Bool := do
-  let x ← a
-  step (!x)
 
 /-- **The history's first commitment**: a step per event up to it. -/
 def firstWord (h : List Ev) : Counted (Option Word) :=

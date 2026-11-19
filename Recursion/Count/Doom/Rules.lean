@@ -8,6 +8,7 @@ module
 
 public import RecursionStatement.Count.Doom.Rules
 public import Recursion.Count.Check
+public import Recursion.Count.Ops
 import all LeanVM.Protocol.Compile.SpecRules.Basic
 
 /-!
@@ -134,15 +135,6 @@ theorem iteB_val₂ (c : Counted Bool) (X : List Ev → List Ev → Counted Bool
 @[simp] theorem andThen_val (n : ℕ) (a : Bool) (b : Counted Bool) :
     (Steps.andThen n a b).val = (a && b.val) := by
   cases a <;> simp [Steps.andThen]
-
-@[simp] theorem andC_val (a b : Counted Bool) : (Steps.andC a b).val = (a.val && b.val) := by
-  cases h : a.val <;> simp [Steps.andC, h]
-
-@[simp] theorem orC_val (a b : Counted Bool) : (Steps.orC a b).val = (a.val || b.val) := by
-  cases h : a.val <;> simp [Steps.orC, h]
-
-@[simp] theorem notC_val (a : Counted Bool) : (Steps.notC a).val = !a.val := by
-  simp [Steps.notC]
 
 theorem firstWord_val (h : List Ev) :
     (Steps.firstWord h).val = LeanVM.Protocol.EndToEnd.Front.firstWord h := rfl

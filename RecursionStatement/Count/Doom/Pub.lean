@@ -9,6 +9,7 @@ module
 public import RecursionStatement.Count.Doom.Bus
 public import RecursionStatement.Doom.Pub
 public import LeanVM.Cost.Bounds.PMLane.ShapeDefs
+public import RecursionStatement.Count.Rel.LeanIsa
 
 /-!
 # The stack's root and the public input, counted
@@ -22,8 +23,9 @@ Each definition counts the function of `RecursionStatement/Doom/Commit.lean` and
 which `decodeStacksDistinctPM_eq_decodeStacks` shows computes `decodeStacks` there), for a word
 read at `64` steps a column (`BW`, the word tabulated) with rows of at most `Lw` words, the
 word's longest row. Each decoded stack's agreement with the word (`Extraction.agreement`) is an
-oracle call; its listed columns are filtered at a step a column. The relations asked of a
-candidate (`M3Holds`, the claims, the public lines, the Keccak predicate) are oracle calls.
+oracle call; its listed columns are filtered at a step a column. `M3Holds` asked of a candidate is
+counted (`m3HoldsLeanIsaC`, `RecursionStatement/Count/Rel/LeanIsa.lean`); the other relations
+asked of a candidate (the claims, the public lines, the Keccak predicate) are oracle calls.
 -/
 
 namespace Recursion.Steps
@@ -92,7 +94,7 @@ def commitDoomB (prog : LeanIsaProgram) (input : PublicInput) (cands : CandSourc
     let w ← Steps.firstWord h
     Steps.andThen 1 w.isSome (do
       let qs ← Steps.firstCandsWith (cands s a.2) h
-      Counted.all qs fun q ↦ step (!decide (M3Holds (leanIsaInstance prog s) input (toI prog s q))))
+      Counted.all qs fun q ↦ Steps.notC (m3HoldsLeanIsaC prog s input (toI prog s q)))
   | none => step false
 
 /-- **`stackShapeB`, counted**: the commitments of the history. -/

@@ -312,15 +312,6 @@ theorem andThen_steps_le (n : ℕ) (a : Bool) (b : Counted Bool) :
     (Steps.andThen n a b).steps ≤ n + b.steps + 1 := by
   cases a <;> simp [Steps.andThen]
 
-theorem andC_steps_le (a b : Counted Bool) : (Steps.andC a b).steps ≤ a.steps + b.steps + 1 := by
-  simp only [Steps.andC, bind_steps]; split <;> simp
-
-theorem orC_steps_le (a b : Counted Bool) : (Steps.orC a b).steps ≤ a.steps + b.steps + 1 := by
-  simp only [Steps.orC, bind_steps]; split <;> simp
-
-theorem notC_steps_le (a : Counted Bool) : (Steps.notC a).steps ≤ a.steps + 1 := by
-  simp [Steps.notC]
-
 /-- **Candidates within `Cand` steps, at most `M` of them**, for every word of rows of at most
 `Lw` words. -/
 def CandsWithin (Lw Cand M : ℕ) {β : Type} (cl : Word → Counted (List β)) : Prop :=
