@@ -271,18 +271,20 @@ def pubPostConst (Cs M : ℕ) : ℕ :=
   N + (Cs + (165 ^ 2 + 2 * 165 + 1) + 549 + (M * (pubCandPrice 548 + 1) + 1)) + 1 + 2 * (3 * N + 4)
 
 theorem pubPartB_le (hlay : CV.LayoutShape (verifierLayout prog s)) (input : PublicInput)
-    (cl : List Verifier.ColumnClaim) (hcl : cl.length ≤ 545) (p : List E)
+    (cl : List Verifier.ColumnClaim) (hcl : cl.length ≤ 545)
+    (hcpt : ∀ c ∈ cl, c.point.length ≤ 36) (p : List E)
     {dK : List Verifier.ColumnClaim → List Ev → List Ev → Counted Bool} {CK : ℕ}
-    (hK : ∀ cl : List Verifier.ColumnClaim, cl.length ≤ 548 → Within N Lw CK (dK cl))
+    (hK : ∀ cl : List Verifier.ColumnClaim, cl.length ≤ 548 →
+      (∀ c ∈ cl, c.point.length ≤ 36) → Within N Lw CK (dK cl))
     (hCK : pubPostConst (N := N) Cs M ≤ CK) :
     Within N Lw (outLanesPrice + CK + 552 + 4 * (3 * N + 4))
       (Steps.pubPartB prog s ρ cs input cl p dK) := by
   unfold Steps.pubPartB
   refine iteB_le (B := outLanesPrice) (C₁ := CK + 551 + 3 * (3 * N + 4))
     (outLanesB_steps_le prog s hμ cl hcl p) ?_ (by omega)
-  refine bindB_le (walk_publicInputPhaseC hlay _)
+  refine bindB_le_ret (walk_publicInputPhaseC hlay _)
     (C₁ := pubPostConst (N := N) Cs M + 1 + (3 * N + 4)) (C₂ := CK + 553) ?_
-    (fun pc ↦ iteD_le' _ _ (C₁ := CK + 547) (fun hpc h₀ l hl ↦ ?_)
+    (fun pc l₁ hl₁ ha ↦ iteD_le' _ _ (C₁ := CK + 547) (fun hpc h₀ l hl ↦ ?_)
       (by have := lenTest_le pc 3; omega)) (by omega) (by omega)
   · refine frameB_le (stackShapeB_le _ _) (C₁ := pubPostConst (N := N) Cs M)
       (bindB_le walk_sampleChallenge (sampleB_le (fun r ↦ pubPostB_le prog s hcs hμ _ _ (by
@@ -292,7 +294,11 @@ theorem pubPartB_le (hlay : CV.LayoutShape (verifierLayout prog s)) (input : Pub
         (fun _ ↦ noneB_le (le_refl 1)) (by unfold pubPostConst; omega)
         (by unfold pubPostConst; omega)) (by unfold pubPostConst; omega)
   · simp only [Counted.append, bind_steps, priced_steps, priced_val]
-    have := hK (cl ++ pc) (by rw [List.length_append]; omega) h₀ l hl
+    have hppt := ((CV.pays_publicInputPhaseC hlay _).ret_of_after hl₁ ha).2
+    have := hK (cl ++ pc) (by rw [List.length_append]; omega) (fun c hc ↦ by
+      rcases List.mem_append.mp hc with hc | hc
+      · exact hcpt c hc
+      · exact hppt c hc) h₀ l hl
     omega
 
 /-- **The steps of `restPubB` past its continuation's constant.** -/
@@ -303,8 +309,10 @@ def restPubConst (Cs M : ℕ) : ℕ :=
 
 theorem restPubB_le (hlay : CV.LayoutShape (verifierLayout prog s)) (input : PublicInput)
     (cl : List Verifier.ColumnClaim) (hcl : cl.length ≤ 545)
+    (hcpt : ∀ c ∈ cl, c.point.length ≤ 36)
     {dK : List Verifier.ColumnClaim → List Ev → List Ev → Counted Bool} {CK : ℕ}
-    (hK : ∀ cl : List Verifier.ColumnClaim, cl.length ≤ 548 → Within N Lw CK (dK cl))
+    (hK : ∀ cl : List Verifier.ColumnClaim, cl.length ≤ 548 →
+      (∀ c ∈ cl, c.point.length ≤ 36) → Within N Lw CK (dK cl))
     (hCK : pubPostConst (N := N) Cs M ≤ CK) :
     Within N Lw (CK + restPubConst (N := N) Cs M + 4 * (3 * N + 4))
       (Steps.restPubB prog s ρ cs input cl dK) := by
@@ -325,7 +333,7 @@ theorem restPubB_le (hlay : CV.LayoutShape (verifierLayout prog s)) (input : Pub
     have h0 := outLanesB_steps_le prog s hμ cl hcl p
     have h1 := pubPreB_le prog s hcs hμ cl (by omega) input p h₀ hpre
     have h2 := stackShapeB_le (N := N) (Lw := Lw) (verifierLayout prog s).stackLog ρ h₀ hpre
-    have h3 := pubPartB_le prog s ρ hcs hμ hlay input cl hcl p hK hCK h₀ l hl
+    have h3 := pubPartB_le prog s ρ hcs hμ hlay input cl hcl hcpt p hK hCK h₀ l hl
     have := andC_steps_le (Steps.andC (Steps.andC (Steps.outLanesB s cl p)
         (Steps.pubPreB prog s cs cl input p h₀))
       (Steps.stackShapeB (verifierLayout prog s).stackLog ρ h₀))
