@@ -211,5 +211,34 @@ theorem pays_abProgC : Pays 0 0 abProgC fun r ↦ r.1.length = 4 := by
     fun _ _ ↦ Pays.ret (Q := fun r : List E × E ↦ r.1.length = 4) has).weaken le_rfl
     (Nat.zero_le _) fun _ h ↦ h
 
+/-- **The query positions**: per challenge its bits split, at most `192` positions appended. -/
+theorem pays_sampleQueriesAuxC {depth : ℕ} (hd : 1 ≤ depth) :
+    ∀ fuel remaining, Pays 1 0 (sampleQueriesAuxC depth fuel remaining)
+      fun qs ↦ qs.length ≤ remaining
+  | 0, r => (Pays.ret (Q := fun qs : List ℕ ↦ qs.length ≤ r) (by simp)).weaken (Nat.zero_le _)
+      le_rfl fun _ h ↦ h
+  | fuel + 1, r => by
+    rw [sampleQueriesAuxC]
+    refine Pays.tick (L := 0) ?_ (by omega)
+    split
+    · exact Pays.ret (by simp)
+    · intro c
+      cexec
+      intro e
+      have h192 : min (192 / depth) r ≤ 192 := (Nat.min_le_left _ _).trans (Nat.div_le_self _ _)
+      refine ⟨by parith, Paced.bind (((pays_sampleQueriesAuxC hd fuel _).frame 194).at_
+        (by parith)) fun qs d ⟨hq, hd'⟩ ↦ ?_⟩
+      simp only [Counted.append, CProgram.lift, paced_tick, paced_ret, priced_steps, priced_val,
+        List.length_append, List.length_map, List.length_range]
+      refine ⟨by parith, by omega, by parith⟩
+
+theorem pays_queryFragC {depth t : ℕ} (hd : 1 ≤ depth) (ht : t ≤ 256) (i : ℕ) :
+    Pays 1 0 (queryFragC depth t i) fun g ↦ g.1.length ≤ t ∧ RowsShaped g.2.2 := by
+  rw [queryFragC]
+  refine (Pays.bind0 (pays_sampleQueriesAuxC hd t t) fun qs hq ↦ Pays.bind0 Pays.sampleChallenge
+    fun lam _ ↦ Pays.bind0 (Pays.queryOpenings i qs (by omega)) fun words hw ↦
+      Pays.ret (Q := fun g : List ℕ × E × List (List K) ↦ g.1.length ≤ t ∧ RowsShaped g.2.2)
+        ⟨hq, hw⟩).weaken le_rfl (Nat.zero_le _) fun _ h ↦ h
+
 end
 end Recursion.CV
