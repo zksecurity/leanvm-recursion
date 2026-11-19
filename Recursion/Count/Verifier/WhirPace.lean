@@ -194,5 +194,136 @@ theorem finalPrice_le {bp : ℕ → ℕ} {s : WhirState} {shapes : List WShape} 
   have : shapes.length * 209157 ≤ 16 * 209157 := Nat.mul_le_mul_right _ hl
   omega
 
+theorem enforcedPrice_le {words : List (List K)} {lf : List E} {Q : ℕ} (hw : RowsShaped words)
+    (hlf : lf.length ≤ 6) (hQ : Q ≤ 256) : enforcedPrice words lf Q ≤ 2 ^ 18 := by
+  unfold enforcedPrice eqKPrice
+  have h2 : 2 ^ lf.length ≤ 64 := (Nat.pow_le_pow_right (by omega) hlf).trans (by norm_num)
+  have hS : (words.map fun w ↦ 3 * w.length + 2 * 2 ^ lf.length + 20).sum ≤ words.length * 916 :=
+    list_sum_le fun w hw' ↦ by have := hw.2 w hw'; omega
+  have : words.length * 916 ≤ 256 * 916 := Nat.mul_le_mul_right _ hw.1
+  omega
+
+theorem gluePrice_le {s : WhirState} {n : ℕ} (hn : n ≤ 2) (hg : s.glued.length ≤ 16)
+    (hf : s.folds.length ≤ 30) (hq : s.runningQuad.length ≤ 5) : gluePrice s n ≤ 300 := by
+  unfold gluePrice
+  have : (n + 1) * (s.glued.length + s.folds.length + 3 * s.runningQuad.length + 20) ≤ 3 * 81 :=
+    Nat.mul_le_mul (by omega) (by omega)
+  omega
+
+/-- **The WHIR levels** of an admissible ladder. -/
+theorem pays_whirLevelsC (logN laneFolds : ℕ) (eb : List E → E) {bp : ℕ → ℕ}
+    (hbp : ∀ P ≤ 64, bp P ≤ 2 ^ 30) (hN : logN ≤ 30) :
+    ∀ (levels : List Whir.Level) (index : ℕ) (s : WhirState) (shapes : List WShape),
+      levelsPaceB (logN - s.folds.length) levels = true → s.folds.length ≤ logN →
+      s.runningQuad.length ≤ 5 → s.glued.length + 2 * levels.length ≤ 16 →
+      shapes.length + 2 * levels.length ≤ 16 → (∀ sh ∈ shapes, ShapeOK sh) →
+      Pays 200 0 (whirLevelsC logN laneFolds eb bp index levels s shapes) fun _ ↦ True
+  | [], _, _, _, _, _, _, _, _, _ => Pays.fail
+  | level :: rest, index, s, shapes, hlv, hf, hq, hg, hs, hsh => by
+    simp only [levelsPaceB, Bool.and_eq_true, decide_eq_true_eq] at hlv
+    obtain ⟨⟨hf6, hfμ, hq1, hq256, hd1, hd64⟩, hrest⟩ := hlv
+    simp only [List.length_cons] at hg hs
+    intro c
+    rw [whirLevelsC]
+    simp only [bind_eq]
+    refine Paced.bind ((pays_foldRoundsC level.fold s [] hq (by omega) (by simp; omega)).at_
+      (by omega)) fun r d ⟨⟨hq', hf', hlf, hgl⟩, hd⟩ ↦ ?_
+    obtain ⟨s1, lf⟩ := r
+    simp only at hq' hf' hlf hgl
+    simp only [List.length_nil, Nat.zero_add] at hlf
+    have hgl' : s1.glued.length = s.glued.length := by rw [hgl]
+    have hml : logN - s1.folds.length ≤ 30 := by omega
+    have hdepth : 1 ≤ logN - s1.folds.length + level.logInvRate := by omega
+    cases rest with
+    | nil =>
+      simp only [List.length_nil] at hg hs
+      cexec
+      refine ⟨by parith, by parith, Paced.bind ((Pays.readScalars_pos
+        (n := 2 ^ (logN - s1.folds.length)) Nat.one_le_two_pow).at_ (Nat.zero_le _))
+        fun res d1 ⟨hres, hd1⟩ ↦ ?_⟩
+      cexec
+      refine ⟨by parith, Paced.bind ((Pays.grindProofOfWork _).at_ (by parith))
+        fun _ d2 ⟨_, hd2⟩ ↦ ?_⟩
+      simp only [sampleQueriesC]
+      refine Paced.bind ((pays_sampleQueriesAuxC hdepth level.queries level.queries).at_
+        (by parith)) fun qs d3 ⟨hqs, hd3⟩ ↦ ?_
+      cexec
+      intro lam
+      refine ⟨by omega, fun words hw ↦ ?_⟩
+      have hE := enforcedPrice_le (lf := lf) (Q := qs.length) hw (by omega) (by omega)
+      refine ⟨by parith, Paced.bind (((pays_sumcheckRoundPolyC (count := 3) (by omega) _ none).frame
+        400).at_ (by parith)) fun intro d4 ⟨_, hd4⟩ ↦ ?_⟩
+      have hG := gluePrice_le (s := s1) (n := ([] ++ [(intro, fun x ↦ inducedWeight
+        (logN - s1.folds.length) qs (powers lam qs.length) x)]).length) (by simp) (by omega)
+        (by omega) hq'
+      cexec
+      set g := glue lam s1 ([] ++ [(intro, fun x ↦ inducedWeight (logN - s1.folds.length) qs
+        (powers lam qs.length) x)]) with hg'
+      have hgq : g.runningQuad.length ≤ 5 := (glue_quad _ _ _).trans hq'
+      have hgf : g.folds = s1.folds := glue_folds' _ _ _
+      refine ⟨by parith, Paced.bind (((pays_tailRoundsC _ _ hgq).frame (2 ^ 34)).at_ (by parith))
+        fun r d5 ⟨hr, hd5⟩ ↦ ?_⟩
+      have hF : finalPrice bp g (shapes ++ levelShapes [] (logN - s1.folds.length) qs.length) r.1
+          res ≤ 2 ^ 34 := by
+        refine finalPrice_le (hbp _ (by rw [hgf, hr]; omega)) (by rw [hgf, hr]; omega) ?_ ?_
+          (by rw [hres]; exact Nat.pow_le_pow_right (by omega) hml)
+        · intro sh hsh'
+          simp only [levelShapes, List.nil_append, List.mem_append, List.mem_singleton] at hsh'
+          rcases hsh' with hsh' | rfl
+          · exact hsh sh hsh'
+          · exact shapeOK_induced hml (by omega)
+        · simp only [levelShapes, List.length_append, List.length_singleton, List.nil_append]
+          omega
+      cexec
+      exact ⟨by parith, fun _ ↦ ⟨trivial, by parith⟩⟩
+    | cons next rest' =>
+      have hnext := hrest
+      simp only [levelsPaceB, Bool.and_eq_true, decide_eq_true_eq] at hnext
+      have hn6 : next.fold ≤ 6 := hnext.1.1
+      simp only [List.length_cons] at hg hs
+      cexec
+      refine ⟨by parith, by parith, ?_, Paced.bind ((Pays.sampleChallenges _).at_ (Nat.zero_le _))
+        fun z d1 ⟨hz, hd1⟩ ↦ ?_⟩
+      · simp only [levelShape]
+        have : 2 ^ next.fold ≤ 64 := (Nat.pow_le_pow_right (by omega) hn6).trans (by norm_num)
+        omega
+      cexec
+      intro y
+      refine Paced.bind ((pays_sumcheckRoundPolyC (count := 3) (by omega) y none).at_ (by parith))
+        fun hy d2 ⟨_, hd2⟩ ↦ ?_
+      cexec
+      refine ⟨by parith, Paced.bind ((Pays.grindProofOfWork _).at_ (by parith))
+        fun _ d3 ⟨_, hd3⟩ ↦ ?_⟩
+      simp only [sampleQueriesC]
+      refine Paced.bind ((pays_sampleQueriesAuxC hdepth level.queries level.queries).at_
+        (by parith)) fun qs d4 ⟨hqs, hd4⟩ ↦ ?_
+      cexec
+      intro lam
+      refine ⟨by omega, fun words hw ↦ ?_⟩
+      have hE := enforcedPrice_le (lf := lf) (Q := qs.length) hw (by omega) (by omega)
+      refine ⟨by parith, Paced.bind (((pays_sumcheckRoundPolyC (count := 3) (by omega) _ none).frame
+        400).at_ (by parith)) fun intro d5 ⟨_, hd5⟩ ↦ ?_⟩
+      have hG := gluePrice_le (s := s1) (n := ([(hy, fun x ↦ eqEval z x)] ++ [(intro, fun x ↦
+        inducedWeight (logN - s1.folds.length) qs (powers lam qs.length) x)]).length) (by simp)
+        (by omega) (by omega) hq'
+      cexec
+      refine ⟨by parith, ((pays_whirLevelsC logN laneFolds eb hbp hN (next :: rest') (index + 1) _ _
+        ?_ ?_ ?_ ?_ ?_ ?_).at_ (by parith)).mono le_rfl fun _ _ _ h hd' ↦ ⟨trivial, by parith⟩⟩
+      · have : logN - (s.folds.length + level.fold) = logN - s.folds.length - level.fold := by
+          omega
+        rw [glue_folds', hf', this]
+        exact hrest
+      · rw [glue_folds']; omega
+      · exact (glue_quad _ _ _).trans hq'
+      · rw [glue_glued, hgl]; simp only [List.length_append, List.length_cons, List.length_nil]; omega
+      · simp only [levelShapes, List.length_append, List.length_cons, List.length_nil]; omega
+      · intro sh hsh'
+        simp only [levelShapes, List.mem_append, List.mem_cons, List.not_mem_nil,
+          or_false] at hsh'
+        rcases hsh' with hsh' | (rfl | rfl)
+        · exact hsh sh hsh'
+        · exact shapeOK_eq
+        · exact shapeOK_induced hml (by omega)
+
 end
 end Recursion.CV
