@@ -7,18 +7,19 @@
 module
 
 public import RecursionStatement.Count.Doom.Keccak
+public import RecursionStatement.Count.Doom.WhirList
 public import RecursionStatement.Doom.Whir
 
 /-!
 # The WHIR opening, counted
 
-Each definition counts the function of `RecursionStatement/Doom/WhirList.lean`,
-`RecursionStatement/Doom/WhirInv.lean` and `RecursionStatement/Doom/Whir.lean` of the same name.
-The lists of a WHIR level (`Viol`, `OodSep`: the interleaved list decoding on the oracle's lanes,
-and the claims and out-of-domain values of the decoded messages close to the oracle) are oracle
-calls, as are the level's specification (the running weights `runW`, the listed columns
-`listedO`, the sums of `GlueFinC` and `TailMid`, the stack claims `StackClaim.Holds`), one step
-each. A commitment invariant reads the history's commitments, a step per event.
+Each definition counts the function of `RecursionStatement/Doom/WhirInv.lean` and
+`RecursionStatement/Doom/Whir.lean` of the same name. The lists of a WHIR level (`Viol`,
+`OodSep`) are counted in `RecursionStatement/Count/Doom/WhirList.lean`: the interleaved list
+decoding at leanVM's compiled pruning's price, each decoded message's test an oracle call. The
+level's specification (the running weights `runW`, the listed columns `listedO`, the sums of
+`GlueFinC` and `TailMid`, the stack claims `StackClaim.Holds`) are oracle calls, one step each. A
+commitment invariant reads the history's commitments, a step per event.
 -/
 
 namespace Recursion.Steps
@@ -30,20 +31,6 @@ open Recursion.Doom VerifierProgram
 open Recursion.Counted (step priced tick)
 
 @[expose] public section
-
-/-! ## The lists -/
-
-/-- **`violC`, counted**: an oracle call, the interleaved list decoding at the level and the
-claims of the decoded messages close to the oracle. -/
-def violC (c : Params.Cert) (Λ : Finset (Fin (2 ^ (c.κ + c.R)))) {m : ℕ}
-    (O : (Fin m → Bool) → ℕ → E) (Φ : List E → E) (σ : E) : Counted Bool :=
-  step (Doom.violC c Λ O Φ σ)
-
-/-- **`oodSepC`, counted**: an oracle call, the interleaved list decoding at the level and the
-out-of-domain values of the decoded messages close to the oracle. -/
-def oodSepC (c : Params.Cert) (Λ : Finset (Fin (2 ^ (c.κ + c.R)))) {m : ℕ}
-    (Q : (Fin m → Bool) → ℕ → E) (z : List E) : Counted Bool :=
-  step (Doom.oodSepC c Λ Q z)
 
 /-! ## The invariants -/
 
@@ -65,7 +52,7 @@ def foldInvB (s : WhirStateT) (lf : List E) (cs : List (ℕ × ℕ × Word)) : C
       (decide (s.folds.length = pre + lf.length) && decide (lf.length ≤ ℓ) &&
         decide (c.κ + pre + ℓ = μ)) (Steps.quadOKB s.quad s.target)) (do
     let Λ ← step (listedO i cs (2 ^ (c.κ + c.R)))
-    Steps.violC c Λ (Whir.Sound.rowsOf (ℓ - lf.length) (foldsN lf (laneOI i cs))) (runW w ℓ₀ s)
+    Steps.violC c Λ (ℓ - lf.length) (foldsNC lf (laneOIC i cs)) (runW w ℓ₀ s)
       s.target)
 
 /-- **`foldMidB`, counted.** -/
@@ -74,7 +61,7 @@ def foldMidB (s : WhirStateT) (lf : List E) (ch : E) (cs : List (ℕ × ℕ × W
     (decide (s.folds.length = pre + lf.length) && decide (lf.length < ℓ) &&
       decide (c.κ + pre + ℓ = μ)) (do
     let Λ ← step (listedO i cs (2 ^ (c.κ + c.R)))
-    Steps.violC c Λ (Whir.Sound.rowsOf (ℓ - (lf.length + 1)) (foldsN (lf ++ [ch]) (laneOI i cs)))
+    Steps.violC c Λ (ℓ - (lf.length + 1)) (foldsNC (lf ++ [ch]) (laneOIC i cs))
       (fun r ↦ runW w ℓ₀ s (ch :: r)) (polyEval s.quad ch))
 
 /-- **`afterFoldB`, counted.** -/
@@ -98,7 +85,7 @@ def oodCB (r : WhirStateT × List E) (z : List E) (cs : List (ℕ × ℕ × Word
   Steps.andC (Steps.andC (Steps.midCB μ ℓ₀ w i c c' ℓ ℓ' pre r cs)
       (step (decide (z.length = c.κ)))) (do
     let Λ ← step (listedO (i + 1) cs (2 ^ (c'.κ + c'.R)))
-    Steps.oodSepC c' Λ (Whir.Sound.rowsOf ℓ' (laneOI (i + 1) cs)) z)
+    Steps.oodSepC c' Λ ℓ' (laneOIC (i + 1) cs) z)
 
 /-- **`glueCB`, counted.** -/
 def glueCB (r : WhirStateT × List E) (z : List E) (y : E) (hy : List E)
@@ -106,7 +93,7 @@ def glueCB (r : WhirStateT × List E) (z : List E) (y : E) (hy : List E)
   Steps.andC (Steps.andC (Steps.quadOKB hy y) (Steps.oodCB μ ℓ₀ w i c c' ℓ ℓ' pre r z cs)) (do
     let Λ ← step (listedO (i + 1) cs (2 ^ (c'.κ + c'.R)))
     let st ← step (glueMid μ i r z y hy g.1 g.2.1 g.2.2 [])
-    Steps.violC c' Λ (Whir.Sound.rowsOf ℓ' (laneOI (i + 1) cs)) (runW w ℓ₀ st) st.target)
+    Steps.violC c' Λ ℓ' (laneOIC (i + 1) cs) (runW w ℓ₀ st) st.target)
 
 /-- **`glueFinCB`, counted.** -/
 def glueFinCB (r : WhirStateT × List E) (res : List E) (g : List ℕ × E × List (List K))

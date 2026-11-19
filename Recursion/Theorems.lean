@@ -59,9 +59,12 @@ batching's bad challenge read the answers only where the runs evaluate them
 statement `WitnessCIRefereeRunningTime` (`RecursionStatement/RefereeCost.lean`): the counted referee
 computes `witnessCIReferee compiledGuestWitnessDecoder d o` within `refereeBudget d o`. The tree is
 priced at the tree program's budget (`treeExtractorRunningTime`) and the stack's list decoder at
-the bound proved for leanVM's compiled decoder (`decodePrice_compiled`); leanVM's specification
-functions that doom evaluates, the WHIR levels' lists among them, are oracle calls of one step. Its
-axioms are Lean's three.
+the bound proved for leanVM's compiled decoder (`decodePrice_compiled`), the WHIR levels' list
+decoding at the bound proved for leanVM's compiled pruning (`whirPrune_compiled`, its conditions
+decided at every level of every admissible ladder); leanVM's specification functions that doom
+evaluates (its relations, the WHIR levels' weights and claims, a decoded message's closeness) and
+the verifier's computation between events are oracle calls of one step. Its axioms are Lean's
+three.
 
 `freshMessageSoundness` is the bound with a number for claims on a fresh message: the statement
 `FreshMessageSoundness` (`RecursionStatement/Fresh.lean`) at leanVM's compiled guest witness

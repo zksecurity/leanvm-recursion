@@ -8,6 +8,7 @@ module
 
 public import RecursionStatement.Count.Doom.Whir
 public import Recursion.Count.Doom.Keccak
+public import Recursion.Count.Doom.WhirList
 
 /-!
 # The counted WHIR opening's values
@@ -26,14 +27,6 @@ open Recursion.Counted
 
 @[expose] public section
 
-theorem violC_val (c : Params.Cert) (Λ : Finset (Fin (2 ^ (c.κ + c.R)))) {m : ℕ}
-    (O : (Fin m → Bool) → ℕ → E) (Φ : List E → E) (σ : E) :
-    (Steps.violC c Λ O Φ σ).val = Doom.violC c Λ O Φ σ := rfl
-
-theorem oodSepC_val (c : Params.Cert) (Λ : Finset (Fin (2 ^ (c.κ + c.R)))) {m : ℕ}
-    (Q : (Fin m → Bool) → ℕ → E) (z : List E) :
-    (Steps.oodSepC c Λ Q z).val = Doom.oodSepC c Λ Q z := rfl
-
 theorem quadOKB_val (quad : List E) (σ : E) : (Steps.quadOKB quad σ).val = Doom.quadOKB quad σ :=
   rfl
 
@@ -45,12 +38,13 @@ variable (μ ℓ₀ : ℕ) (w : List E → E) (i : ℕ) (c c' : Params.Cert) (�
 theorem foldInvB_val (s : WhirStateT) (lf : List E) (cs : List (ℕ × ℕ × Word)) :
     (Steps.foldInvB μ ℓ₀ w i c ℓ pre s lf cs).val = Doom.foldInvB μ ℓ₀ w i c ℓ pre s lf cs := by
   simp only [Steps.foldInvB, Doom.foldInvB, andC_val, andThen_val, quadOKB_val, bind_val,
-    step_val, violC_val]
+    step_val, violC_val, foldsNC_laneOIC]
 
 theorem foldMidB_val (s : WhirStateT) (lf : List E) (ch : E) (cs : List (ℕ × ℕ × Word)) :
     (Steps.foldMidB μ ℓ₀ w i c ℓ pre s lf ch cs).val =
       Doom.foldMidB μ ℓ₀ w i c ℓ pre s lf ch cs := by
-  simp only [Steps.foldMidB, Doom.foldMidB, andThen_val, bind_val, step_val, violC_val]
+  simp only [Steps.foldMidB, Doom.foldMidB, andThen_val, bind_val, step_val, violC_val,
+    foldsNC_laneOIC]
 
 theorem afterFoldB_val (r : WhirStateT × List E) (cs : List (ℕ × ℕ × Word)) :
     (Steps.afterFoldB μ ℓ₀ w i c ℓ pre r cs).val = Doom.afterFoldB μ ℓ₀ w i c ℓ pre r cs := by
@@ -65,14 +59,15 @@ theorem midCB_val (r : WhirStateT × List E) (cs : List (ℕ × ℕ × Word)) :
 theorem oodCB_val (r : WhirStateT × List E) (z : List E) (cs : List (ℕ × ℕ × Word)) :
     (Steps.oodCB μ ℓ₀ w i c c' ℓ ℓ' pre r z cs).val = Doom.oodCB μ ℓ₀ w i c c' ℓ ℓ' pre r z cs := by
   simp only [Steps.oodCB, Doom.oodCB, andC_val, midCB_val, bind_val, step_val,
-    oodSepC_val]
+    oodSepC_val, laneOIC_fun]
 
 theorem glueCB_val (r : WhirStateT × List E) (z : List E) (y : E) (hy : List E)
     (g : List ℕ × E × List (List K)) (cs : List (ℕ × ℕ × Word)) :
     (Steps.glueCB μ ℓ₀ w i c c' ℓ ℓ' pre r z y hy g cs).val =
       Doom.glueCB μ ℓ₀ w i c c' ℓ ℓ' pre r z y hy g cs := by
-  simp only [Steps.glueCB, Doom.glueCB, andC_val, quadOKB_val, oodCB_val, bind_val, step_val,
-    violC_val]
+  unfold Steps.glueCB Doom.glueCB
+  rw [andC_val, andC_val, quadOKB_val, oodCB_val, bind_val, bind_val, step_val, step_val,
+    violC_val, laneOIC_fun]
 
 theorem glueFinCB_val (r : WhirStateT × List E) (res : List E) (g : List ℕ × E × List (List K))
     (cs : List (ℕ × ℕ × Word)) :

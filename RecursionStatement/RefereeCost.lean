@@ -33,16 +33,23 @@ priced by bounds proved for programs of leanVM's cost machine or by their own co
   decoder on `pmSolver` (`decodeStacksPMC_cost_worst`) at a word read in `64` steps a column with
   rows of at most `Lw` words (`Recursion.decodePrice_compiled`), which computes
   `decodeStacks` at admissible shapes;
+* a WHIR level's interleaved list decoding: the level's oracle tabulated at its code's columns
+  (counted: each lane of a committed word read, its folds four field operations each), and
+  leanVM's compiled pruning on the table at `whirPrunePrice c U`, the bound leanVM proves for it
+  (`pruneUpToPMC_cost`) on `U ≤ 192` lanes read in `64` steps a column, at every level of every
+  admissible ladder (`Recursion.Steps.whirPrune_compiled`, the per-level conditions decided in
+  `Recursion/Count/WhirShapes.lean`), at most `whirPruneMax = 2^99`; the decoded list has at most
+  the level's Johnson list bound, at most `whirListMax = 2^25` messages;
 * the verifier's openings (`openPrice`: the leaves' bytes and their hashes, a hash per sibling),
   the committed words tabulated once (`wordPrice`: the descent at every position), the program's
   bytecode (`bytecodePrice`).
 
 **Oracle calls**, one step each: the evaluations of leanVM's specification that doom asks of a
 candidate or of the values read, its relations (`M3Holds`, the phases' relations, the claims), the
-Keccak reduction's families, the running weights and claim sums of the WHIR levels, and the lists of
-a WHIR level (`Viol`, `OodSep`: the interleaved list decoding on the level's lanes and the claims or
-out-of-domain values of the decoded messages close to the oracle); and the verifier's computation
-between two of its events.
+Keccak reduction's families, the running weights and claim sums of the WHIR levels, and per
+decoded message of a WHIR level its closeness to the oracle on the listed columns with its claim
+(`Viol`) or per pair of messages their out-of-domain values (`OodSep`); and the verifier's
+computation between two of its events.
 
 **The budget.** At a node with proof `π`, a history has at most `eventsBound π` events (the
 verifier's run costs at most `leanVmCost` quarters, and reads one phase per opening), and the
@@ -50,7 +57,9 @@ committed words' rows at most `bytesSize` of the listed inputs. leanVM's doom at
 `doomBound prog N Lw` (`Recursion.Steps.leanVmDoom_le`): the walk and the extensions of the history
 per event, `doomK N`, and the phases' constant, whose largest term is `3·stackCandPrice Lw`
 (`stackCandPrice Lw = decodePrice 30 Lw + 2^12·(2·2^28 + 5) + 2^12 + 3`, `decodePrice 30 Lw =
-(64 + 12·Lw)·2^28 + 2^82 − 2^75`). The escape checker at the node is within `checkerBudget` at
+(64 + 12·Lw)·2^28 + 2^82 − 2^75`), and `3·whirListPrice N Lw`, three WHIR list tests
+(`whirListPrice N Lw = 2^28·(192·(N + 3·Lw + 13) + 8) + 2^28 + 2^99 + 2^25 + 4 + 2^25·(2^26 + 2) +
+1`). The escape checker at the node is within `checkerBudget` at
 that bound (`Recursion.Steps.escapeCheck_steps_le`). The referee's budget (`refereeBudget d o`) is
 the tree's, the seed, and the sum over the tree's nodes of the node's budget
 (`nodeRefereeBudget`), in closed form in the node's proof, the list and the statement's sizes.
@@ -70,7 +79,7 @@ open LeanVM.Protocol.KeccakHash LeanVM.Node Recursion.Counted
 words: the walk and extensions per event, and the phases' constant. -/
 def doomBound (prog : LeanIsaProgram) (N Lw : ℕ) : ℕ :=
   (N + 1) * Steps.doomK N + Steps.bytecodePrice prog + 6 * N + 3 * Steps.stackCandPrice Lw +
-    20 * 2 ^ 12 + 84 + 32 * (3 * N + 4)
+    3 * Steps.whirListPrice N Lw + 20 * 2 ^ 12 + 84 + 32 * (3 * N + 4)
 
 /-- **The escape checker's budget at a node**: its statement's digest, and the checker at the
 doom's bound, at most `eventsBound π` events and rows of the listed inputs' size. -/
