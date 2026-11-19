@@ -29,6 +29,9 @@ open Recursion.Counted
 
 @[expose] public section
 
+instance (sv : List E) : Erases (CV.ringSwitchDC sv) (Steps.ringSwitchD sv) :=
+  ⟨by rw [CV.erase_ringSwitchDC]; rfl⟩
+
 section Generic
 
 variable {β : Type} (cl : List Ev → Counted (List β))

@@ -158,6 +158,29 @@ theorem erase_require (c : Counted Bool) (P : Prop) [Decidable P] (h : c.val = d
 
 end CProgram
 
+namespace CProgram
+
+/-- **A leanVM program as a counted program with no computation between its events.** -/
+def ofVP {α : Type} : VerifierProgram α → CProgram α
+  | .ret a => ret a
+  | .fail => fail
+  | .read k => read fun x ↦ ofVP (k x)
+  | .sample k => sample fun x ↦ ofVP (k x)
+  | .grind b k => grind b (ofVP k)
+  | .commit h w k => commit h w (ofVP k)
+  | .query i ps k => query i ps fun r ↦ ofVP (k r)
+
+@[simp] theorem erase_ofVP {α : Type} : ∀ p : VerifierProgram α, (ofVP p).erase = p
+  | .ret _ => rfl
+  | .fail => rfl
+  | .read k => congrArg VerifierProgram.read (funext fun x ↦ erase_ofVP (k x))
+  | .sample k => congrArg VerifierProgram.sample (funext fun x ↦ erase_ofVP (k x))
+  | .grind b k => congrArg (VerifierProgram.grind b) (erase_ofVP k)
+  | .commit h w k => congrArg (VerifierProgram.commit h w) (erase_ofVP k)
+  | .query i ps k => congrArg (VerifierProgram.query i ps) (funext fun r ↦ erase_ofVP (k r))
+
+end CProgram
+
 /-- **`p` erases to `q`**: the counted program's leanVM program, found by instance search. -/
 class Erases {α : Type} (p : CProgram α) (q : outParam (VerifierProgram α)) : Prop where
   eq : p.erase = q

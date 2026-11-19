@@ -55,19 +55,19 @@ theorem phase_le_openingsPrice (phase : List Opening) (rest : List (List Opening
 theorem xrunW_steps_le (W : Digest → ℕ → ℕ → Counted Word) (ht Wp : ℕ)
     (hW : ∀ r h w, h ≤ ht → (W r h w).steps ≤ Wp) {α : Type} (p : VerifierProgram α) :
     ∀ (n : ℕ) (Q : α → Prop) (s : VerifierProgramState) (h : List Ev), p.Costs ht n Q →
-      (Steps.xrunW H hp W p s h).steps ≤
+      (Steps.xrunW H hp W (CProgram.ofVP p) s h).steps ≤
         (n + s.openings.length + 1) *
           runEventPrice h.length s.roots.length n s.openings.length Wp +
         openingsPrice hp s.openings := by
   induction p with
-  | ret a => intro n Q s h _; simp only [Steps.xrunW, step_steps]; exact le_bound (by unfold runEventPrice; omega)
-  | fail => intro n Q s h _; simp only [Steps.xrunW, step_steps]; exact le_bound (by unfold runEventPrice; omega)
+  | ret a => intro n Q s h _; simp only [Steps.xrunW, CProgram.ofVP, step_steps]; exact le_bound (by unfold runEventPrice; omega)
+  | fail => intro n Q s h _; simp only [Steps.xrunW, CProgram.ofVP, step_steps]; exact le_bound (by unfold runEventPrice; omega)
   | read k ih =>
     intro n Q s h hc
     obtain ⟨h1, hk⟩ := hc
     rcases hs : s.stream with _ | ⟨x, xs⟩
-    · simp only [Steps.xrunW, hs, step_steps]; exact le_bound (by unfold runEventPrice; omega)
-    · simp only [Steps.xrunW, hs, bind_steps, absorbS, priced_steps, priced_val]
+    · simp only [Steps.xrunW, CProgram.ofVP, hs, step_steps]; exact le_bound (by unfold runEventPrice; omega)
+    · simp only [Steps.xrunW, CProgram.ofVP, hs, bind_steps, absorbS, priced_steps, priced_val]
       rcases absorb (m := Option) keccakPermAnswers s.sponge x dsObserve with _ | sp
       · simp only [step_steps]; exact le_bound (by unfold runEventPrice; omega)
       · simp only [bind_steps, append_steps, append_val, tick]
@@ -89,7 +89,7 @@ theorem xrunW_steps_le (W : Digest → ℕ → ℕ → Counted Word) (ht Wp : �
   | sample k ih =>
     intro n Q s h hc
     obtain ⟨h1, hk⟩ := hc
-    simp only [Steps.xrunW, bind_steps, squeezeS, priced_steps, priced_val]
+    simp only [Steps.xrunW, CProgram.ofVP, bind_steps, squeezeS, priced_steps, priced_val]
     rcases squeeze (m := Option) keccakPermAnswers s.sponge with _ | r
     · simp only [step_steps]; exact le_bound (by unfold runEventPrice; omega)
     · simp only [bind_steps, append_steps, append_val, tick]
@@ -112,8 +112,8 @@ theorem xrunW_steps_le (W : Digest → ℕ → ℕ → Counted Word) (ht Wp : �
     intro n Q s h hc
     obtain ⟨h1, hk⟩ := hc
     rcases hs : s.stream with _ | ⟨x, xs⟩
-    · simp only [Steps.xrunW, hs, step_steps]; exact le_bound (by unfold runEventPrice; omega)
-    · simp only [Steps.xrunW, hs, bind_steps, absorbS, squeezeS, priced_steps, priced_val]
+    · simp only [Steps.xrunW, CProgram.ofVP, hs, step_steps]; exact le_bound (by unfold runEventPrice; omega)
+    · simp only [Steps.xrunW, CProgram.ofVP, hs, bind_steps, absorbS, squeezeS, priced_steps, priced_val]
       rcases absorb (m := Option) keccakPermAnswers s.sponge x dsPowNonce with _ | sp
       · simp only [step_steps]; exact le_bound (by unfold runEventPrice; omega)
       · simp only [bind_steps, priced_steps, priced_val]
@@ -142,9 +142,9 @@ theorem xrunW_steps_le (W : Digest → ℕ → ℕ → Counted Word) (ht Wp : �
     intro n Q s h hc
     obtain ⟨hh, h1, hk⟩ := hc
     rcases hs : s.stream with _ | ⟨x0, _ | ⟨x1, xs⟩⟩
-    · simp only [Steps.xrunW, hs, step_steps]; exact le_bound (by unfold runEventPrice; omega)
-    · simp only [Steps.xrunW, hs, step_steps]; exact le_bound (by unfold runEventPrice; omega)
-    · simp only [Steps.xrunW, hs, bind_steps, absorbS, priced_steps, priced_val]
+    · simp only [Steps.xrunW, CProgram.ofVP, hs, step_steps]; exact le_bound (by unfold runEventPrice; omega)
+    · simp only [Steps.xrunW, CProgram.ofVP, hs, step_steps]; exact le_bound (by unfold runEventPrice; omega)
+    · simp only [Steps.xrunW, CProgram.ofVP, hs, bind_steps, absorbS, priced_steps, priced_val]
       rcases absorb (m := Option) keccakPermAnswers s.sponge x0 dsObserve with _ | sp0
       · simp only [step_steps]; exact le_bound (by unfold runEventPrice; omega)
       · simp only [bind_steps, priced_steps, priced_val]
@@ -176,7 +176,7 @@ theorem xrunW_steps_le (W : Digest → ℕ → ℕ → Counted Word) (ht Wp : �
     intro n Q s h hc
     obtain ⟨h1, hk⟩ := hc
     have hps := openCost_ge ht ps.length
-    simp only [Steps.xrunW, bind_steps, tick]
+    simp only [Steps.xrunW, CProgram.ofVP, bind_steps, tick]
     rcases hr : s.roots[i]? with _ | ⟨root, ht', w⟩ <;>
       rcases ho : s.openings with _ | ⟨phase, rest⟩
     · simp only [step_steps]; exact le_bound (by unfold runEventPrice; omega)
@@ -211,18 +211,18 @@ theorem xrunW_steps_le (W : Digest → ℕ → ℕ → Counted Word) (ht Wp : �
 /-- **The counted run, bounded.** -/
 theorem run_steps_le (ht : ℕ) {α : Type} (p : VerifierProgram α) :
     ∀ (n : ℕ) (Q : α → Prop) (s : VerifierProgramState), p.Costs ht n Q →
-      (run H hp p s).steps ≤
+      (run H hp (CProgram.ofVP p) s).steps ≤
         (n + s.openings.length + 1) * runEventPrice 0 s.roots.length n s.openings.length 0 +
         openingsPrice hp s.openings := by
   induction p with
-  | ret a => intro n Q s _; simp only [run, step_steps]; exact le_bound (by unfold runEventPrice; omega)
-  | fail => intro n Q s _; simp only [run, step_steps]; exact le_bound (by unfold runEventPrice; omega)
+  | ret a => intro n Q s _; simp only [run, CProgram.ofVP, step_steps]; exact le_bound (by unfold runEventPrice; omega)
+  | fail => intro n Q s _; simp only [run, CProgram.ofVP, step_steps]; exact le_bound (by unfold runEventPrice; omega)
   | read k ih =>
     intro n Q s hc
     obtain ⟨h1, hk⟩ := hc
     rcases hs : s.stream with _ | ⟨x, xs⟩
-    · simp only [run, hs, step_steps]; exact le_bound (by unfold runEventPrice; omega)
-    · simp only [run, hs, bind_steps, absorbS, priced_steps, priced_val]
+    · simp only [run, CProgram.ofVP, hs, step_steps]; exact le_bound (by unfold runEventPrice; omega)
+    · simp only [run, CProgram.ofVP, hs, bind_steps, absorbS, priced_steps, priced_val]
       rcases absorb (m := Option) keccakPermAnswers s.sponge x dsObserve with _ | sp
       · simp only [step_steps]; exact le_bound (by unfold runEventPrice; omega)
       · simp only [bind_steps, tick]
@@ -243,7 +243,7 @@ theorem run_steps_le (ht : ℕ) {α : Type} (p : VerifierProgram α) :
   | sample k ih =>
     intro n Q s hc
     obtain ⟨h1, hk⟩ := hc
-    simp only [run, bind_steps, squeezeS, priced_steps, priced_val]
+    simp only [run, CProgram.ofVP, bind_steps, squeezeS, priced_steps, priced_val]
     rcases squeeze (m := Option) keccakPermAnswers s.sponge with _ | r
     · simp only [step_steps]; exact le_bound (by unfold runEventPrice; omega)
     · simp only [bind_steps, tick]
@@ -265,8 +265,8 @@ theorem run_steps_le (ht : ℕ) {α : Type} (p : VerifierProgram α) :
     intro n Q s hc
     obtain ⟨h1, hk⟩ := hc
     rcases hs : s.stream with _ | ⟨x, xs⟩
-    · simp only [run, hs, step_steps]; exact le_bound (by unfold runEventPrice; omega)
-    · simp only [run, hs, bind_steps, absorbS, squeezeS, priced_steps, priced_val]
+    · simp only [run, CProgram.ofVP, hs, step_steps]; exact le_bound (by unfold runEventPrice; omega)
+    · simp only [run, CProgram.ofVP, hs, bind_steps, absorbS, squeezeS, priced_steps, priced_val]
       rcases absorb (m := Option) keccakPermAnswers s.sponge x dsPowNonce with _ | sp
       · simp only [step_steps]; exact le_bound (by unfold runEventPrice; omega)
       · simp only [bind_steps, priced_steps, priced_val]
@@ -294,9 +294,9 @@ theorem run_steps_le (ht : ℕ) {α : Type} (p : VerifierProgram α) :
     intro n Q s hc
     obtain ⟨hh, h1, hk⟩ := hc
     rcases hs : s.stream with _ | ⟨x0, _ | ⟨x1, xs⟩⟩
-    · simp only [run, hs, step_steps]; exact le_bound (by unfold runEventPrice; omega)
-    · simp only [run, hs, step_steps]; exact le_bound (by unfold runEventPrice; omega)
-    · simp only [run, hs, bind_steps, absorbS, priced_steps, priced_val]
+    · simp only [run, CProgram.ofVP, hs, step_steps]; exact le_bound (by unfold runEventPrice; omega)
+    · simp only [run, CProgram.ofVP, hs, step_steps]; exact le_bound (by unfold runEventPrice; omega)
+    · simp only [run, CProgram.ofVP, hs, bind_steps, absorbS, priced_steps, priced_val]
       rcases absorb (m := Option) keccakPermAnswers s.sponge x0 dsObserve with _ | sp0
       · simp only [step_steps]; exact le_bound (by unfold runEventPrice; omega)
       · simp only [bind_steps, priced_steps, priced_val]
@@ -326,7 +326,7 @@ theorem run_steps_le (ht : ℕ) {α : Type} (p : VerifierProgram α) :
     intro n Q s hc
     obtain ⟨h1, hk⟩ := hc
     have hps := openCost_ge ht ps.length
-    simp only [run, bind_steps, tick]
+    simp only [run, CProgram.ofVP, bind_steps, tick]
     rcases hr : s.roots[i]? with _ | ⟨root, ht', w⟩ <;>
       rcases ho : s.openings with _ | ⟨phase, rest⟩
     · simp only [step_steps]; exact le_bound (by unfold runEventPrice; omega)
@@ -362,21 +362,21 @@ theorem xrunW_length_le (W : Digest → ℕ → ℕ → Counted Word) (ht : ℕ)
     (p : VerifierProgram α) :
     ∀ (n : ℕ) (Q : α → Prop) (s : VerifierProgramState) (h : List Ev), p.Costs ht n Q →
       ∀ {a : α} {s' : VerifierProgramState} {hist : List Ev},
-      (Steps.xrunW H hp W p s h).val = some (a, s', hist) →
+      (Steps.xrunW H hp W (CProgram.ofVP p) s h).val = some (a, s', hist) →
         hist.length ≤ h.length + n + s.openings.length := by
   induction p with
   | ret a =>
     intro n Q s h _ a' s' hist hr
-    simp only [Steps.xrunW, step_val, Option.some.injEq, Prod.mk.injEq] at hr
+    simp only [Steps.xrunW, CProgram.ofVP, step_val, Option.some.injEq, Prod.mk.injEq] at hr
     obtain ⟨-, -, rfl⟩ := hr
     omega
-  | fail => intro n Q s h _ a' s' hist hr; simp [Steps.xrunW] at hr
+  | fail => intro n Q s h _ a' s' hist hr; simp [Steps.xrunW, CProgram.ofVP] at hr
   | read k ih =>
     intro n Q s h hc
     obtain ⟨h1, hk⟩ := hc
     rcases hs : s.stream with _ | ⟨x, xs⟩
-    · simp [Steps.xrunW, hs]
-    · simp only [Steps.xrunW, hs, bind_val, absorbS, priced_val]
+    · simp [Steps.xrunW, CProgram.ofVP, hs]
+    · simp only [Steps.xrunW, CProgram.ofVP, hs, bind_val, absorbS, priced_val]
       rcases absorb (m := Option) keccakPermAnswers s.sponge x dsObserve with _ | sp
       · simp
       · intro a' s' hist hr
@@ -387,7 +387,7 @@ theorem xrunW_length_le (W : Digest → ℕ → ℕ → Counted Word) (ht : ℕ)
   | sample k ih =>
     intro n Q s h hc
     obtain ⟨h1, hk⟩ := hc
-    simp only [Steps.xrunW, bind_val, squeezeS, priced_val]
+    simp only [Steps.xrunW, CProgram.ofVP, bind_val, squeezeS, priced_val]
     rcases squeeze (m := Option) keccakPermAnswers s.sponge with _ | r
     · simp
     · intro a' s' hist hr
@@ -399,8 +399,8 @@ theorem xrunW_length_le (W : Digest → ℕ → ℕ → Counted Word) (ht : ℕ)
     intro n Q s h hc
     obtain ⟨h1, hk⟩ := hc
     rcases hs : s.stream with _ | ⟨x, xs⟩
-    · simp [Steps.xrunW, hs]
-    · simp only [Steps.xrunW, hs, bind_val, absorbS, squeezeS, priced_val]
+    · simp [Steps.xrunW, CProgram.ofVP, hs]
+    · simp only [Steps.xrunW, CProgram.ofVP, hs, bind_val, absorbS, squeezeS, priced_val]
       rcases absorb (m := Option) keccakPermAnswers s.sponge x dsPowNonce with _ | sp
       · simp
       · simp only [bind_val, priced_val]
@@ -418,9 +418,9 @@ theorem xrunW_length_le (W : Digest → ℕ → ℕ → Counted Word) (ht : ℕ)
     intro n Q s h hc
     obtain ⟨hh, h1, hk⟩ := hc
     rcases hs : s.stream with _ | ⟨x0, _ | ⟨x1, xs⟩⟩
-    · simp [Steps.xrunW, hs]
-    · simp [Steps.xrunW, hs]
-    · simp only [Steps.xrunW, hs, bind_val, absorbS, priced_val]
+    · simp [Steps.xrunW, CProgram.ofVP, hs]
+    · simp [Steps.xrunW, CProgram.ofVP, hs]
+    · simp only [Steps.xrunW, CProgram.ofVP, hs, bind_val, absorbS, priced_val]
       rcases absorb (m := Option) keccakPermAnswers s.sponge x0 dsObserve with _ | sp0
       · simp
       · simp only [bind_val, priced_val]
@@ -437,7 +437,7 @@ theorem xrunW_length_le (W : Digest → ℕ → ℕ → Counted Word) (ht : ℕ)
   | query i ps k ih =>
     intro n Q s h hc
     obtain ⟨h1, hk⟩ := hc
-    simp only [Steps.xrunW, bind_val]
+    simp only [Steps.xrunW, CProgram.ofVP, bind_val]
     rcases hro : s.roots[i]? with _ | ⟨root, ht', w⟩ <;>
       rcases ho : s.openings with _ | ⟨phase, rest⟩
     · simp
@@ -456,22 +456,22 @@ theorem xrunW_length_le (W : Digest → ℕ → ℕ → Counted Word) (ht : ℕ)
 /-- **The roots of a counted run**: at most `n` more, each of height at most `ht`. -/
 theorem run_roots (ht : ℕ) {α : Type} (p : VerifierProgram α) :
     ∀ (n : ℕ) (Q : α → Prop) (s : VerifierProgramState), p.Costs ht n Q →
-      ∀ {a : α} {s' : VerifierProgramState}, (Steps.run H hp p s).val = some (some (a, s')) →
+      ∀ {a : α} {s' : VerifierProgramState}, (Steps.run H hp (CProgram.ofVP p) s).val = some (some (a, s')) →
         s'.roots.length ≤ s.roots.length + n ∧
           ((∀ r ∈ s.roots, r.2.1 ≤ ht) → ∀ r ∈ s'.roots, r.2.1 ≤ ht) := by
   induction p with
   | ret a =>
     intro n Q s _ a' s' hr
-    simp only [Steps.run, step_val, Option.some.injEq, Prod.mk.injEq] at hr
+    simp only [Steps.run, CProgram.ofVP, step_val, Option.some.injEq, Prod.mk.injEq] at hr
     obtain ⟨-, rfl⟩ := hr
     exact ⟨by omega, fun h ↦ h⟩
-  | fail => intro n Q s _ a' s' hr; simp [Steps.run] at hr
+  | fail => intro n Q s _ a' s' hr; simp [Steps.run, CProgram.ofVP] at hr
   | read k ih =>
     intro n Q s hc
     obtain ⟨h1, hk⟩ := hc
     rcases hs : s.stream with _ | ⟨x, xs⟩
-    · simp [Steps.run, hs]
-    · simp only [Steps.run, hs, bind_val, absorbS, priced_val]
+    · simp [Steps.run, CProgram.ofVP, hs]
+    · simp only [Steps.run, CProgram.ofVP, hs, bind_val, absorbS, priced_val]
       rcases absorb (m := Option) keccakPermAnswers s.sponge x dsObserve with _ | sp
       · simp
       · intro a' s' hr
@@ -482,7 +482,7 @@ theorem run_roots (ht : ℕ) {α : Type} (p : VerifierProgram α) :
   | sample k ih =>
     intro n Q s hc
     obtain ⟨h1, hk⟩ := hc
-    simp only [Steps.run, bind_val, squeezeS, priced_val]
+    simp only [Steps.run, CProgram.ofVP, bind_val, squeezeS, priced_val]
     rcases squeeze (m := Option) keccakPermAnswers s.sponge with _ | r
     · simp
     · intro a' s' hr
@@ -494,8 +494,8 @@ theorem run_roots (ht : ℕ) {α : Type} (p : VerifierProgram α) :
     intro n Q s hc
     obtain ⟨h1, hk⟩ := hc
     rcases hs : s.stream with _ | ⟨x, xs⟩
-    · simp [Steps.run, hs]
-    · simp only [Steps.run, hs, bind_val, absorbS, squeezeS, priced_val]
+    · simp [Steps.run, CProgram.ofVP, hs]
+    · simp only [Steps.run, CProgram.ofVP, hs, bind_val, absorbS, squeezeS, priced_val]
       rcases absorb (m := Option) keccakPermAnswers s.sponge x dsPowNonce with _ | sp
       · simp
       · simp only [bind_val, priced_val]
@@ -513,9 +513,9 @@ theorem run_roots (ht : ℕ) {α : Type} (p : VerifierProgram α) :
     intro n Q s hc
     obtain ⟨hh, h1, hk⟩ := hc
     rcases hs : s.stream with _ | ⟨x0, _ | ⟨x1, xs⟩⟩
-    · simp [Steps.run, hs]
-    · simp [Steps.run, hs]
-    · simp only [Steps.run, hs, bind_val, absorbS, priced_val]
+    · simp [Steps.run, CProgram.ofVP, hs]
+    · simp [Steps.run, CProgram.ofVP, hs]
+    · simp only [Steps.run, CProgram.ofVP, hs, bind_val, absorbS, priced_val]
       rcases absorb (m := Option) keccakPermAnswers s.sponge x0 dsObserve with _ | sp0
       · simp
       · simp only [bind_val, priced_val]
@@ -536,7 +536,7 @@ theorem run_roots (ht : ℕ) {α : Type} (p : VerifierProgram α) :
   | query i ps k ih =>
     intro n Q s hc
     obtain ⟨h1, hk⟩ := hc
-    simp only [Steps.run, bind_val]
+    simp only [Steps.run, CProgram.ofVP, bind_val]
     rcases hro : s.roots[i]? with _ | ⟨root, ht', w⟩ <;>
       rcases ho : s.openings with _ | ⟨phase, rest⟩
     · simp
@@ -554,45 +554,77 @@ theorem run_roots (ht : ℕ) {α : Type} (p : VerifierProgram α) :
 
 end Run
 
-/-- **The counted walk** `after p l`: at most two steps per event, and one. -/
-theorem after_steps_le {α : Type} : ∀ (p : VerifierProgram α) (l : List Ev),
-    (after p l).steps ≤ 2 * l.length + 1
-  | p, [] => by cases p <;> simp [after]
-  | .ret _, e :: _ => by cases e <;> simp [after]
-  | .fail, e :: _ => by cases e <;> simp [after]
-  | .read k, e :: es => by
+/-- **The openings of a history are shaped**: at most `256` rows of at most `256` words. -/
+def HistShaped (l : List Ev) : Prop := ∀ rows, Ev.query rows ∈ l → RowsShaped rows
+
+theorem HistShaped.tail {e : Ev} {l : List Ev} (h : HistShaped (e :: l)) : HistShaped l :=
+  fun rows hr ↦ h rows (List.mem_cons_of_mem _ hr)
+
+theorem HistShaped.prefix {l₁ l₂ : List Ev} (h : HistShaped (l₁ ++ l₂)) : HistShaped l₁ :=
+  fun rows hr ↦ h rows (List.mem_append_left _ hr)
+
+theorem HistShaped.suffix {l₁ l₂ : List Ev} (h : HistShaped (l₁ ++ l₂)) : HistShaped l₂ :=
+  fun rows hr ↦ h rows (List.mem_append_right _ hr)
+
+/-- **The counted walk** `after p l` of a program paced from `c`: at most two steps per event, its
+computation, and one. -/
+theorem after_steps_le {α : Type} : ∀ (p : CProgram α) (l : List Ev) {c : ℕ} {Q : α → ℕ → Prop},
+    Paced p c Q → HistShaped l → (after p l).steps ≤ 2 * l.length + 1 + c + gapMax * l.length
+  | .tick n k, l, c, Q, hp, hl => by
+    rw [paced_tick] at hp
+    have := after_steps_le k l hp.2 hl
+    simp only [after, bind_steps, tick_steps]
+    omega
+  | .ret _, [], _, _, _, _ => by simp [after]
+  | .fail, [], _, _, _, _ => by simp [after]
+  | .read _, [], _, _, _, _ => by simp [after]
+  | .sample _, [], _, _, _, _ => by simp [after]
+  | .grind _ _, [], _, _, _, _ => by simp [after]
+  | .commit _ _ _, [], _, _, _, _ => by simp [after]
+  | .query _ _ _, [], _, _, _, _ => by simp [after]
+  | .ret _, e :: _, _, _, _, _ => by cases e <;> simp [after] <;> omega
+  | .fail, e :: _, _, _, _, _ => by cases e <;> simp [after] <;> omega
+  | .read k, e :: es, c, Q, hp, hl => by
+    rw [paced_read] at hp
     cases e with
-    | read x => have := after_steps_le (k x) es; simp only [after, bind_steps, tick_steps,
-        List.length_cons]; omega
-    | _ => simp [after]
-  | .sample k, e :: es => by
+    | read x =>
+      have := after_steps_le (k x) es (hp x) hl.tail
+      simp only [after, bind_steps, tick_steps, List.length_cons, Nat.mul_succ]; omega
+    | _ => simp [after]; omega
+  | .sample k, e :: es, c, Q, hp, hl => by
+    rw [paced_sample] at hp
     cases e with
-    | sample c => have := after_steps_le (k c) es; simp only [after, bind_steps, tick_steps,
-        List.length_cons]; omega
-    | _ => simp [after]
-  | .grind b k, e :: es => by
+    | sample x =>
+      have := after_steps_le (k x) es (hp x) hl.tail
+      simp only [after, bind_steps, tick_steps, List.length_cons, Nat.mul_succ]; omega
+    | _ => simp [after]; omega
+  | .grind b k, e :: es, c, Q, hp, hl => by
+    rw [paced_grind] at hp
     cases e with
     | grind b' =>
-      have := after_steps_le k es
-      simp only [after, bind_steps, tick_steps, List.length_cons]
+      have := after_steps_le k es hp hl.tail
+      simp only [after, bind_steps, tick_steps, List.length_cons, Nat.mul_succ]
       split
       · omega
       · simp only [step_steps]; omega
-    | _ => simp [after]
-  | .commit h w k, e :: es => by
+    | _ => simp [after]; omega
+  | .commit h w k, e :: es, c, Q, hp, hl => by
+    rw [paced_commit] at hp
     cases e with
     | commit h' w' word =>
-      have := after_steps_le k es
-      simp only [after, bind_steps, tick_steps, List.length_cons]
+      have := after_steps_le k es hp.2 hl.tail
+      simp only [after, bind_steps, tick_steps, List.length_cons, Nat.mul_succ]
       split
       · omega
       · simp only [step_steps]; omega
-    | _ => simp [after]
-  | .query i ps k, e :: es => by
+    | _ => simp [after]; omega
+  | .query i ps k, e :: es, c, Q, hp, hl => by
+    rw [paced_query] at hp
     cases e with
-    | query rows => have := after_steps_le (k rows) es; simp only [after, bind_steps, tick_steps,
-        List.length_cons]; omega
-    | _ => simp [after]
+    | query rows =>
+      have := after_steps_le (k rows) es (hp.2 rows (hl rows List.mem_cons_self)) hl.tail
+      simp only [after, bind_steps, tick_steps, List.length_cons, Nat.mul_succ]; omega
+    | _ => simp [after]; omega
 
 end
 end Recursion.Steps
