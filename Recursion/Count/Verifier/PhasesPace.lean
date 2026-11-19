@@ -261,5 +261,61 @@ theorem pays_tableTermsClaimsC (cP fP point : List E) (hp : point.length ≤ 36)
       · exact hpt cl hcl'
       · simp only [List.length_take]; omega
 
+theorem foldl_max_le {B : ℕ} : ∀ (l : List ℕ) (acc : ℕ), acc ≤ B → (∀ h ∈ l, h ≤ B) →
+    l.foldl max acc ≤ B
+  | [], _, ha, _ => ha
+  | x :: l, acc, ha, hl => by
+    simp only [List.foldl_cons]
+    exact foldl_max_le l _ (max_le ha (hl x List.mem_cons_self))
+      fun h hh ↦ hl h (List.mem_cons_of_mem _ hh)
+
+theorem row_le_formsSize {forms : List (List Form)} {row : List Form} (h : row ∈ forms) :
+    (row.map termsWeight).sum ≤ formsSize forms :=
+  List.le_sum_of_mem (List.mem_map_of_mem h)
+
+/-- **The table sumcheck**, on the bus's forms and the tables' heights. -/
+theorem pays_tableSumcheckClaimsC {heights : List ℕ} {busForms : List (List Form)}
+    (hh : ∀ h ∈ heights, h ≤ 30) (hhl : heights.length = 6) (hf : formsSize busForms ≤ 3082)
+    (hrl : ∀ row ∈ busForms, row.length = 3) (cP fP : List E) {eqPoint : List E}
+    (he : eqPoint.length ≤ 36) (target : E) :
+    Pays 3000 0 (tableSumcheckClaimsC heights busForms cP fP eqPoint target)
+      fun cl ↦ cl.length ≤ 200 ∧ ∀ c ∈ cl, c.point.length ≤ 36 := by
+  have hn : heights.foldl max 0 ≤ 30 := foldl_max_le _ _ (Nat.zero_le _) hh
+  intro c
+  rw [tableSumcheckClaimsC]
+  cexec
+  refine ⟨by omega, by omega, Paced.bind ((pays_sumcheckC (count := 4) (by omega) _ _).at_
+    (by omega)) fun r d ⟨hr, hd⟩ ↦ ?_⟩
+  obtain ⟨ch, claim⟩ := r
+  simp only [List.length_replicate] at hr
+  cexec
+  have hw : weightsPrice heights eqPoint ch.reverse ≤ 2425 := by
+    unfold weightsPrice
+    simp only [List.length_reverse, hhl]
+    have : (ch.length + 1) * (eqPoint.length + 6 * 6 + 6) ≤ 31 * 78 :=
+      Nat.mul_le_mul (by omega) (by omega)
+    omega
+  refine ⟨by omega, by omega, by omega, Paced.bind ((pays_tableTermsClaimsC cP fP ch.reverse
+    (by simp only [List.length_reverse]; omega) _ 0 0 [] ?_ ?_ ?_ (by simp)).at_
+    (Nat.zero_le _)) fun r d' ⟨hr', hd'⟩ ↦ ?_⟩
+  · intro r hr
+    obtain ⟨⟨t, h, forms, w⟩, rfl⟩ : ∃ x, r = x := ⟨r, rfl⟩
+    have ht := (List.of_mem_zip hr).1
+    have hf' := (List.of_mem_zip (List.of_mem_zip (List.of_mem_zip hr).2).2).1
+    exact ⟨ht, (row_le_formsSize hf').trans hf, (hrl _ hf').le⟩
+  · have := zip_tables_sum_le Table.nConstraints tables
+      (List.zip heights (List.zip busForms (tableWeights heights eqPoint ch.reverse)))
+    rw [nConstraints_sum] at this
+    simp only [Nat.zero_add]
+    exact this.trans (by norm_num)
+  · have := zip_tables_sum_le Table.width tables
+      (List.zip heights (List.zip busForms (tableWeights heights eqPoint ch.reverse)))
+    rw [widths_sum] at this
+    simp only [List.length_nil, Nat.zero_add]
+    exact this.trans (by norm_num)
+  obtain ⟨final, claims⟩ := r
+  cexec
+  exact ⟨by omega, fun _ ↦ ⟨hr', by omega⟩⟩
+
 end
 end Recursion.CV
