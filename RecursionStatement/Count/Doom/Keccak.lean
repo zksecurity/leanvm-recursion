@@ -1,0 +1,264 @@
+/-
+  RecursionStatement.Count.Doom.Keccak
+
+  The doom of leanVM's Keccak reduction and ring switching, counted.
+-/
+
+module
+
+public import RecursionStatement.Count.Doom.Pub
+public import RecursionStatement.Doom.Ring
+
+/-!
+# The Keccak reduction and ring switching, counted
+
+Each definition counts the doom of `RecursionStatement/Doom/Keccak.lean` and
+`RecursionStatement/Doom/Ring.lean` of the same name, over a counted list source `cl` and a
+counted carried predicate `r`. The families of the reduction (`Doom/KeccakFam.lean`, leanVM's
+families made executable), the states read off a candidate (`statesAt`), and the predicates the
+alive conditions ask (`ClaimShape`, `OpenTrue`, `colTrue`, `ZeroOn`, `ColumnClaimsHold`,
+`RingAlive`) are the specification's: each evaluation is an oracle call, one step.
+-/
+
+namespace Recursion.Steps
+
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakGkr LeanVM.Protocol.EndToEnd
+open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Sound LeanVM.Protocol.LeanIsa
+open Recursion.Doom
+open Recursion.Counted (step priced tick)
+
+@[expose] public section
+
+/-! ## Reads, challenges and rounds -/
+
+section Generic
+
+variable {β : Type} (cl : List Ev → Counted (List β))
+
+/-- **`doomedB`, counted.** -/
+def doomedB (a : β → Counted Bool) (h : List Ev) : Counted Bool := do
+  let qs ← cl h
+  Counted.all qs fun q ↦ do
+    let b ← a q
+    step (!b)
+
+/-- **`doomReadNB`, counted.** -/
+def doomReadNB (a : β → Counted Bool) : ℕ → List Ev → List Ev → Counted Bool
+  | 0 => Steps.bindB VerifierProgram.readScalar (Steps.readB fun _ h ↦ Steps.doomedB cl a h)
+      fun _ ↦ Steps.noneB
+  | n + 1 => Steps.bindB VerifierProgram.readScalar (Steps.readB fun _ h ↦ Steps.doomedB cl a h)
+      fun _ ↦ Steps.bindB (VerifierProgram.readScalars (n + 1)) (doomReadNB a n) fun _ ↦ Steps.noneB
+
+/-- **`kReadNB`, counted.** -/
+def kReadNB (a : β → Counted Bool) : ℕ → List Ev → List Ev → Counted Bool
+  | 0 => Steps.noneB
+  | n + 1 => Steps.doomReadNB cl a n
+
+/-- **`roundKB`, counted.** -/
+def roundKB (a : β → Counted Bool) (count : ℕ) : Option E → List Ev → List Ev → Counted Bool
+  | none => Steps.bindB VerifierProgram.readScalar (Steps.readB fun _ h ↦ Steps.doomedB cl a h)
+      fun _ ↦ Steps.bindB (VerifierProgram.readScalars (count - 2)) (Steps.kReadNB cl a (count - 2))
+        fun _ ↦ Steps.noneB
+  | some _ => Steps.bindB (VerifierProgram.readScalars (count - 2 + 1))
+      (Steps.doomReadNB cl a (count - 2)) fun _ ↦ Steps.noneB
+
+/-- **`doomSampleB`, counted.** -/
+def doomSampleB (a : E → β → Counted Bool) : List Ev → List Ev → Counted Bool :=
+  Steps.sampleB fun c h ↦ Steps.doomedB cl (a c) h
+
+/-- **`doomSampleNB`, counted.** -/
+def doomSampleNB (a : List E → β → Counted Bool) : ℕ → List E → List Ev → List Ev → Counted Bool
+  | 0, _ => Steps.noneB
+  | n + 1, acc => Steps.bindB VerifierProgram.sampleChallenge
+      (Steps.doomSampleB cl fun c ↦ a (acc ++ [c])) fun c ↦
+        Steps.bindB (VerifierProgram.sampleChallenges n) (doomSampleNB a n (acc ++ [c])) fun _ ↦
+          Steps.noneB
+
+variable (f : β → List E → E) (r : β → Counted Bool)
+
+/-- **`sumcheckKB`, counted.** -/
+def sumcheckKB (count : ℕ) : ℕ → List E → E → List Ev → List Ev → Counted Bool
+  | 0, _, _ => Steps.noneB
+  | n + 1, acc, claim =>
+    Steps.bindB (sumcheckRoundPoly count claim none)
+      (Steps.roundKB cl (fun q ↦ Steps.andThen 1 (decide (claim = f q acc)) (r q)) count none)
+      fun msg ↦
+    Steps.iteD 1 (msg.length = count)
+      (Steps.bindB VerifierProgram.sampleChallenge
+        (Steps.doomSampleB cl fun c q ↦
+          Steps.andThen 1 (decide (polyEval msg c = f q (acc ++ [c]))) (r q)) fun c ↦
+      Steps.bindB (sumcheck (polyEval msg c) count (List.replicate n none))
+        (sumcheckKB count n (acc ++ [c]) (polyEval msg c)) fun _ ↦ Steps.noneB)
+
+/-- **`packKB`, counted.** -/
+def packKB : List E → List E → E → E → List Ev → List Ev → Counted Bool
+  | [], _, _, _ => Steps.noneB
+  | rk :: rs, acc, value, scale =>
+    Steps.bindB (sumcheckRoundPoly 3 value (some rk))
+      (Steps.roundKB cl (fun q ↦ Steps.andThen 1 (decide (value = scale * f q acc)) (r q)) 3
+        (some rk)) fun msg ↦
+    Steps.iteD 1 (msg.length = 3)
+      (Steps.bindB VerifierProgram.sampleChallenge
+        (Steps.doomSampleB cl fun c q ↦ Steps.andThen 1 (decide ((1 + rk + c) * polyEval msg c =
+          (scale * (1 + rk + c)) * f q (acc ++ [c]))) (r q)) fun c ↦
+      Steps.bindB (keccakPackRounds rs ((1 + rk + c) * polyEval msg c) (scale * (1 + rk + c)))
+        (packKB rs (acc ++ [c]) ((1 + rk + c) * polyEval msg c) (scale * (1 + rk + c))) fun _ ↦
+          Steps.noneB)
+
+end Generic
+
+/-! ## The reduction -/
+
+section Reduction
+
+variable {β : Type} (cl : List Ev → Counted (List β)) (r : β → Counted Bool)
+
+/-- **`tailKB`, counted.** -/
+def tailKB (tq : β → States) (P : ℕ) (claim : KeccakClaim) (s : E) (res : E × E × List E)
+    (res2 : List E × E) : List Ev → List Ev → Counted Bool :=
+  Steps.bindB (VerifierProgram.readScalars (2 + 1))
+    (Steps.doomReadNB cl (fun q ↦ Steps.andThen 1
+      (decide (res2.2 = res.2.1 * phiB (tq q) P s claim.weights res.2.2 res2.1)) (r q)) 2) fun t ↦
+  Steps.bindB (VerifierProgram.require (res.2.1 * dot ((eqKernel res2.1).take keccakBits)
+      claim.weights * (sumE (keccakInstanceWeights s) * t.getD 0 0 +
+        (sumE (keccakInstanceWeights s) + t.getD 1 0) * t.getD 2 0) = res2.2)) Steps.noneB fun _ ↦
+  Steps.bindB VerifierProgram.sampleChallenge
+    (Steps.doomSampleB cl fun b q ↦ Steps.andThen 1 (decide (t.getD 0 0 + b * (t.getD 1 0 + b * t.getD 2 0) =
+      tkB (tq q) P s res.2.2 0 res2.1 + b * (tkB (tq q) P s res.2.2 1 res2.1 +
+        b * tkB (tq q) P s res.2.2 2 res2.1))) (r q)) fun _ ↦ Steps.noneB
+
+/-- **`layerKB`, counted.** -/
+def layerKB (tq : β → States) (stp P : ℕ) (claim : KeccakClaim) :
+    List Ev → List Ev → Counted Bool :=
+  Steps.bindB (VerifierProgram.readScalars (46 + 1))
+    (Steps.doomReadNB cl (fun q ↦ Steps.andThen 1 (claimTrueB (afterRound (tq q) stp) P claim)
+      (r q)) 46) fun product ↦
+  Steps.bindB (VerifierProgram.require (projectedOf claim product + iotaOf P stp claim *
+      sumE claim.mu = claim.value)) Steps.noneB fun _ ↦
+  Steps.iteD 1 (product.length = 47)
+    (Steps.bindB VerifierProgram.sampleChallenge
+      (Steps.doomSampleB cl fun s q ↦ Steps.andThen 1
+        (decide (polyEval product s = gEvalB (tq q) P claim.point claim.weights s)) (r q)) fun s ↦
+    Steps.bindB (keccakPackRounds claim.point (polyEval product s) 1)
+      (Steps.packKB cl (fun q acc ↦ fpB (tq q) P s claim.weights claim.point acc) r claim.point []
+        (polyEval product s) 1) fun res ↦
+    Steps.iteD 1 (res.2.2.length = P + 1)
+      (Steps.bindB (sumcheck res.1 4 (List.replicate 11 none))
+        (Steps.sumcheckKB cl (fun q acc ↦ fxB (tq q) P s claim.weights res.2.2 res.2.1 acc) r 4 11
+          [] res.1) fun res2 ↦
+      Steps.iteD 1 (res2.1.length = 11)
+        (Steps.tailKB cl r tq P claim s res res2)))
+
+variable (qk : β → ℕ → K) (P : ℕ)
+
+/-- **`layersKB`, counted.** -/
+def layersKB : ℕ → ℕ → KeccakClaim → List Ev → List Ev → Counted Bool
+  | 0, _, _ => Steps.noneB
+  | n + 1, d, claim =>
+    Steps.bindB (verifyKeccakLayer (P + 4) d claim)
+      (Steps.layerKB cl r (fun q ↦ statesAt (P + 4) (qk q) (d + 1)) d P claim) fun c ↦
+    Steps.iteD 1 (ClaimShape P c) (layersKB n (d + 1) c)
+
+/-- **`inputKB`, counted.** -/
+def inputKB (claim : KeccakClaim) : List Ev → List Ev → Counted Bool :=
+  Steps.bindB (sumcheck claim.value 3 (List.replicate 4 none))
+    (Steps.sumcheckKB cl (fun q acc ↦ flB P (qk q) claim acc) r 3 4 [] claim.value) fun y ↦
+  Steps.iteD 1 (y.1.length = 4)
+    (Steps.bindB (keccakOpen (P + 4) claim 0 keccakSegments y.2)
+      (Steps.bindB (sumcheck y.2 3 (List.replicate 6 none))
+        (Steps.sumcheckKB cl (fun q acc ↦ fsB P (qk q) claim y.1 acc) r 3 6 [] y.2) fun _ ↦
+          Steps.noneB) fun x ↦
+    Steps.iteD 1 (x.1.length = 6 ∧
+        x.2.1 = (foldAll x.1 (keccakSlotWeights (P + 4) claim 0 keccakSegments)).headD [])
+      (Steps.bindB (VerifierProgram.readScalars (63 + 1))
+        (Steps.doomReadNB cl (fun q ↦ Steps.andThen 1 (decide (x.2.2 = fsB P (qk q) claim y.1 x.1))
+          (r q)) 63) fun _ ↦ Steps.noneB))
+
+/-- **`midKB`, counted.** -/
+def midKB (inst segment lanesPt output : List E) (committed : E) :
+    List Ev → List Ev → Counted Bool :=
+  let first := firstClaim inst segment lanesPt output committed
+  Steps.bindB (keccakLayers (P + 4) (List.range keccakDepth) first)
+    (Steps.layersKB cl (fun q ↦ Steps.andThen 1 (decide (OpenTrue (P + 4) (qk q) inst segment
+      lanesPt committed)) (r q)) qk P 12 0 first) fun claim ↦
+  Steps.iteD 1 (ClaimShape P claim)
+    (let r' := fun q ↦ Steps.andThen 1 (claimTrueB (statesAt (P + 4) (qk q) 12) P claim) (r q)
+    Steps.bindB (keccakOpen (P + 4) first 1 (keccakSegments - 1) committed)
+      (Steps.bindB (sumcheck committed 3 (List.replicate 6 none))
+        (Steps.sumcheckKB cl (fun q acc ↦ foB (P + 4) (qk q) inst segment lanesPt acc) r' 3 6 []
+          committed) fun _ ↦ Steps.noneB) fun x ↦
+    Steps.iteD 1 (x.1.length = 6 ∧
+        x.2.1 = (foldAll x.1 (keccakSlotWeights (P + 4) first 1 1)).headD [])
+      (Steps.bindB VerifierProgram.readScalar
+        (Steps.readB fun _ h ↦ Steps.doomedB cl (fun q ↦ Steps.andThen 1
+          (decide (x.2.2 = foB (P + 4) (qk q) inst segment lanesPt x.1)) (r' q)) h) fun word ↦
+      Steps.bindB (VerifierProgram.require (x.2.1.headD 0 * word = x.2.2)) Steps.noneB fun _ ↦
+      Steps.inputKB cl (fun q ↦ Steps.andThen 1 ([(⟨qkeccak, inst.take 4 ++ inst.drop 4 ++ x.1,
+          word⟩ : ColumnClaim)].all fun c ↦ decide (colTrue (P + 4) (qk q) c)) (r q)) qk P claim))
+
+/-- **`gkrKB`, counted.** -/
+def gkrKB (inst output : List E) : List Ev → List Ev → Counted Bool :=
+  let δ := fun q ↦ startDelta (P + 4) (qk q) inst output
+  Steps.bindB (VerifierProgram.sampleChallenges 1)
+    (Steps.doomSampleNB cl (fun acc q ↦ Steps.andThen 1 (decide (ZeroOn (δ q) ([] ++ acc) 6)) (r q))
+      1 []) fun segment ↦
+  Steps.iteD 1 (segment.length = 1)
+    (Steps.bindB (VerifierProgram.sampleChallenges keccakLaneBits)
+      (Steps.doomSampleNB cl (fun acc q ↦ Steps.andThen 1 (decide (ZeroOn (δ q) (segment ++ acc) 6))
+        (r q)) 5 []) fun lanesPt ↦
+    Steps.iteD 1 (lanesPt.length = 5)
+      (Steps.bindB VerifierProgram.readScalar
+        (Steps.readB fun c h ↦ Steps.doomedB cl (fun q ↦ Steps.andThen 1
+          (claimTrueB (statesAt (P + 4) (qk q) 0) P (firstClaim inst segment lanesPt output c))
+            (Steps.andThen 1 (decide (OpenTrue (P + 4) (qk q) inst segment lanesPt c)) (r q))) h)
+        fun committed ↦ Steps.midKB cl r qk P inst segment lanesPt output committed))
+
+end Reduction
+
+/-- **`keccakPhaseKB`, counted.** -/
+def keccakPhaseKB (prog : LeanIsaProgram) (s : Sizes)
+    (cs : List Ev → Counted (List (Column (verifierLayout prog s).stackLog)))
+    (claims : List ColumnClaim) : List Ev → List Ev → Counted Bool :=
+  let inst := ((lanesOf claims).headD default).point
+  let output := (lanesOf claims).map (·.value)
+  let claims' := claims.filter fun c ↦ c.column ∉ keccakOutputColumns
+  Steps.iteD 1 True
+    (Steps.bindB (VerifierProgram.require (LanesOk claims)) Steps.noneB fun _ ↦
+    Steps.iteD 1 (inst.length = s.τ 5 - 4 + 4)
+      (Steps.iteD 1 (output.length = 25)
+        (Steps.bindB (verifyKeccak (s.τ 5 - 4 + 4) inst output)
+          (Steps.gkrKB cs
+            (fun q ↦ step (decide (ColumnClaimsHold (verifierLayout prog s) claims' q)))
+            (qkOf (verifierLayout prog s)) (s.τ 5 - 4) inst output) fun _ ↦ Steps.noneB)))
+
+/-! ## Ring switching -/
+
+variable (prog : LeanIsaProgram) (s : Sizes) (ρ : ℕ)
+  (cs : List Ev → Counted (List (Column (verifierLayout prog s).stackLog)))
+
+/-- **`ringB`, counted.** -/
+def ringB (cl : List ColumnClaim) (pt sv : List E) : List Ev → List Ev → Counted Bool :=
+  Steps.iteD 1 (pt.length = s.τ 5 + 6 ∧ sv.length = 64)
+    (Steps.bindB (VerifierProgram.sampleChallenges 6)
+      (Steps.doomSampleNB cs (fun acc q ↦
+        step (decide (RingAlive (verifierLayout prog s) cl (s.τ 5) pt sv acc q))) 6 [])
+      fun _ ↦ Steps.noneB)
+
+/-- **`ringPartB`, counted.** -/
+def ringPartB (dS : List ColumnClaim → E × (List E → E) → List Ev → List Ev → Counted Bool)
+    (cl : List ColumnClaim) (pt sv : List E) : List Ev → List Ev → Counted Bool :=
+  Steps.bindB (ringSwitch pt sv)
+    (Steps.frameB (Steps.stackShapeB (verifierLayout prog s).stackLog ρ)
+      (Steps.ringB prog s cs cl pt sv)) fun y ↦ dS cl y
+
+/-- **`keccakPartB`, counted.** -/
+def keccakPartB (dS : List ColumnClaim → E × (List E → E) → List Ev → List Ev → Counted Bool)
+    (cl : List ColumnClaim) : List Ev → List Ev → Counted Bool :=
+  Steps.bindB (keccakPhaseClaims (verifierLayout prog s) cl)
+    (Steps.frameB (Steps.stackShapeB (verifierLayout prog s).stackLog ρ)
+      (Steps.keccakPhaseKB prog s cs cl)) fun r ↦
+    Steps.iteD 1 (r.1.length ≤ 550) (Steps.ringPartB prog s ρ cs dS r.1 r.2.1 r.2.2)
+
+end
+end Recursion.Steps
