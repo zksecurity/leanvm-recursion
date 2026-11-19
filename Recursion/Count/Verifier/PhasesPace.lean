@@ -49,7 +49,7 @@ theorem pays_commitStackC (logN logInvRate : ℕ) :
   cexec
   refine ⟨by omega, ⟨by omega, fun config hc ↦ ?_⟩⟩
   rcases config with _ | ⟨level, rest⟩
-  · trivial
+  · exact paced_fail _ _
   · have hw := (LeanVM.Wire.ladder_wire logN logInvRate _ hc).2.2
     have hw' : 2 ^ level.fold ≤ 64 := by
       simp only [LeanVM.Wire.stackWired, wireMaxLeafWords] at hw
@@ -330,9 +330,9 @@ theorem pays_tablePhaseClaimsC {layout : Layout} (hl : LayoutShape layout) {bus 
     hl.heights_length hb.forms_le hb.rows_length _ _ hb.point_le _).at_ (by parith))
     fun cl d ⟨hcl, hd⟩ ↦ ?_⟩
   have h5 := hb.claims_length
-  refine ⟨by parith, ⟨by simp only [priced_val, List.length_append]; omega, fun x hx ↦ ?_⟩,
+  cexec
+  refine ⟨by parith, ⟨by simp only [List.length_append]; omega, fun x hx ↦ ?_⟩,
     by parith⟩
-  simp only [priced_val] at hx
   rcases List.mem_append.mp hx with hx | hx
   · exact (hb.claims_point x hx).trans (by omega)
   · exact hcl.2 x hx
@@ -359,7 +359,7 @@ theorem pays_publicInputPhaseC {layout : Layout} (hl : LayoutShape layout) (pi :
   refine ⟨by parith, ⟨by simp, fun x hx ↦ ?_⟩, by parith⟩
   have hlen : (r :: List.replicate ((layout.placement memory0).variableCount - 1) 0).length ≤ 36 := by
     simp only [List.length_cons, List.length_replicate]; omega
-  simp only [priced_val, List.map_cons, List.map_nil, List.zipWith_cons_cons,
+  simp only [List.map_cons, List.map_nil, List.zipWith_cons_cons,
     List.zipWith_nil_left, List.mem_cons, List.not_mem_nil, or_false] at hx
   rcases hx with rfl | rfl | rfl <;> exact hlen
 

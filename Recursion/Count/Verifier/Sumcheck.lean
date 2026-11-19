@@ -168,7 +168,8 @@ theorem pays_gkrStepC {step : ℕ} (h1 : 1 ≤ step) (h2 : step ≤ 2) (s : GkrS
     (by parith)) fun _ d3 ⟨_, hd3⟩ ↦ ?_
   refine Paced.bind ((Pays.sampleChallenges_pos (n := step) h1).at_ (Nat.zero_le _))
     fun y d4 ⟨hy, hd4⟩ ↦ ?_
-  refine ⟨by parith, ⟨by simp, by simp only [priced_val, List.length_append, hy, hr]⟩, ?_⟩
+  cexec
+  refine ⟨by parith, ⟨by simp, by simp only [List.length_append, hy, hr]⟩, ?_⟩
   parith
 
 /-- **The GKR layers** from a state of at most three values, the point staying within `64`
@@ -228,7 +229,7 @@ theorem pays_sampleQueriesAuxC {depth : ℕ} (hd : 1 ≤ depth) :
       have h192 : min (192 / depth) r ≤ 192 := (Nat.min_le_left _ _).trans (Nat.div_le_self _ _)
       refine ⟨by parith, Paced.bind (((pays_sampleQueriesAuxC hd fuel _).frame 194).at_
         (by parith)) fun qs d ⟨hq, hd'⟩ ↦ ?_⟩
-      simp only [Counted.append, CProgram.lift, paced_tick, paced_ret, priced_steps, priced_val,
+      simp only [Counted.append, paced_tick, paced_ret, priced_steps, priced_val,
         List.length_append, List.length_map, List.length_range]
       refine ⟨by parith, by omega, by parith⟩
 
