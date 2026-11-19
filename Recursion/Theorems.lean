@@ -26,6 +26,7 @@ public import Recursion.Rom.Numbers
 public import LeanVM.Cost.Bounds.Guest.Budget
 public import Recursion.Count.Referee
 public import Recursion.Count.Decoder
+public import Recursion.Count.WhirDecoder
 public import Recursion.Count.Doom.Returns
 
 /-!
@@ -81,7 +82,7 @@ three.
 `freshMessageSoundness` is the bound with a number for claims on a fresh message: the statement
 `FreshMessageSoundness` (`RecursionStatement/Fresh.lean`) at leanVM's compiled guest witness
 decoder, `freshMessageSoundness_of` at leanVM's guest soundness, under the hypothesis
-`ZeroTestingIdeal`. Its attempts are counted on the output, in their mean over the message
+`FreshZeroTesting`. Its attempts are counted on the output, in their mean over the message
 (`expectedAttempts`); `expectedAttemptsDepth` bounds them by the attempts at `maxTreeNodes d` nodes,
 and `expectedAttempts_le` by those at `N` nodes where no output has more than `N` nodes carrying
 the message. Its axioms are Lean's three.
@@ -140,8 +141,8 @@ theorem compiledGuestKnowledgeSoundness :
 DA claims are not held by the extracted tree is one of the five breaks. -/
 theorem aggregationSoundness {Ω : Type} (μ : PMF Ω) (A : Ω → TreeOutput) (d : ℕ) :
     μ.toOuterMeasure {ω | RootAccepted (A ω).statement (A ω).proof (A ω).daRoot ∧
-        ¬ (SignaturesHeld d (A ω).statement (treeOf A compiledGuestWitnessDecoder d ω) ∧
-          DaHeld d (A ω).daRoot (A ω).statement (treeOf A compiledGuestWitnessDecoder d ω))} ≤
+        ¬ (SignaturesHeld d (A ω).statement ((A ω).tree compiledGuestWitnessDecoder d) ∧
+          DaHeld d (A ω).daRoot (A ω).statement ((A ω).tree compiledGuestWitnessDecoder d))} ≤
       Adv.aware μ A compiledGuestWitnessDecoder d +
         Adv.witnessCI μ A compiledGuestWitnessDecoder d +
         Adv.batchCI μ A compiledGuestWitnessDecoder d +
@@ -200,12 +201,12 @@ theorem witnessCIRefereeRunningTime (d : ℕ) (o : TreeOutput) :
 /-- The referee's running-time statement, checked against the statement library. -/
 example : WitnessCIRefereeRunningTime := witnessCIRefereeRunningTime
 
-/-- **Soundness for fresh messages for the Lean model of leanVM**: under `ZeroTestingIdeal`, a
+/-- **Soundness for fresh messages for the Lean model of leanVM**: under `FreshZeroTesting`, a
 leanXMSS, leanSPHINCS or DA claim on a uniformly random message is broken with probability at most
 the awareness and collision advantages plus `κ` times the expected attempts times
 `2^-128 + 17·2^-191 + (2^14 - 1)·2^-192`, plus `3·s·t·2^-256`. -/
 theorem freshMessageSoundness (d s t : ℕ) (κ : ℝ≥0∞)
-    (hZT : ZeroTestingIdeal compiledGuestWitnessDecoder d κ s t) (A : Cost.MachineProgram) :
+    (hZT : FreshZeroTesting compiledGuestWitnessDecoder d κ s t) (A : Cost.MachineProgram) :
     saltProb A s t (FreshClaimBroken compiledGuestWitnessDecoder d) ≤
       Adv.aware uniformMessage (outputOn A s t) compiledGuestWitnessDecoder d +
         Adv.collision uniformMessage (outputOn A s t) compiledGuestWitnessDecoder d +
@@ -283,11 +284,32 @@ theorem splitDoomDecides : SplitDoomDecides keccakTables := Seg.splitDoomDecides
 example : ∃ T, KeccakHalves T ∧ SplitDoomDecides T :=
   ⟨keccakTables, keccakTablesHalves, splitDoomDecides⟩
 
+/-- The lemmas behind the end theorems, checked against the statement library. -/
+example : RecursionKnowledgeSoundness := fun D hG _ μ A d ↦ recursionKnowledgeSoundness D hG μ A d
+
+example : WitnessCIRefereeDecides := witnessCIReferee_iff
+
+example : LeanVmDoomDecides := leanVmDoomDecides
+
+example : EscapeGameDecides := escapeGameDecides
+
+example : EscapeCheckDecides := escapeCheckDecides
+
+example : DaMatrixEncodes := fun _ hc ↦ daMatrix_encodes hc
+
+example : RootAbsorbedBeforeChallenge :=
+  fun prog input π _ _ hij _ _ _ _ hi hj ↦ verifier_root_absorbed_before_challenge prog input π hij hi hj
+
+example : ExpectedAttemptsDepth compiledGuestWitnessDecoder := expectedAttemptsDepth
+
+example (D : Cost.MachineProgram) : ExpectedAttemptsBound D :=
+  fun _ _ _ _ _ h ↦ expectedAttempts_le (D := D) h
+
 /-- The main lemma at the compiled decoder. -/
 theorem recursionKnowledgeSoundness_compiled {Ω : Type} (μ : PMF Ω) (A : Ω → TreeOutput)
     (d : ℕ) :
     μ.toOuterMeasure {ω | RootAccepted (A ω).statement (A ω).proof (A ω).daRoot ∧
-        ¬ TreeGood (treeOf A compiledGuestWitnessDecoder d ω)} ≤
+        ¬ TreeGood ((A ω).tree compiledGuestWitnessDecoder d)} ≤
       Adv.aware μ A compiledGuestWitnessDecoder d +
         Adv.witnessCI μ A compiledGuestWitnessDecoder d +
         Adv.batchCI μ A compiledGuestWitnessDecoder d +
@@ -437,6 +459,10 @@ end Recursion
 #guard_msgs in
 #print axioms Recursion.decodePrice_compiled
 
+/-- info: 'Recursion.Steps.whirPrune_compiled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.Steps.whirPrune_compiled
+
 /-- info: 'Recursion.Steps.readAnnouncedSizesC_layout' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Recursion.Steps.readAnnouncedSizesC_layout
@@ -465,9 +491,9 @@ end Recursion
 #guard_msgs in
 #print axioms Recursion.sphincs_claim_event
 
-/-- info: 'Recursion.witnessDensity_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Recursion.certEscapeBound_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms Recursion.witnessDensity_le
+#print axioms Recursion.certEscapeBound_le
 
 /-- info: 'Recursion.da_digest_event' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

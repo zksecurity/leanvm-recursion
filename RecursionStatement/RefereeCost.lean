@@ -27,7 +27,7 @@ priced by bounds proved for programs of leanVM's cost machine or by their own co
   (`Recursion.treeExtractorRunningTime`); the guest's seed once (`seedBudget`), and at each node
   its statement's digest (`statementDigestBudget`, as the tree program prices it);
 * Keccak-256 of `n` bytes: `⌊n/136⌋ + 1` blocks at `keccakBlockBudget`, the tree program's block
-  price; Keccak-f[1600] (an absorption or a squeeze of the verifier's sponge): `keccakCost`,
+  price; Keccak-f[1600] (an absorption or a squeeze of the verifier's sponge): `keccakFPrice`,
   leanVM's compiled permutation's price;
 * the stack's list decoder: `decodePrice μ Lw`, the worst-case price proved for leanVM's compiled
   decoder on `pmSolver` (`decodeStacksPMC_cost_worst`) at a word read in `64` steps a column with

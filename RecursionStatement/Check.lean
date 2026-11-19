@@ -179,5 +179,16 @@ def escapeCheck (d : List Ev → Bool) (hash : Bytes → Option Digest)
                 (completeB (Extraction.answerPairs (listedTable prog hash L) (ivInput prog :: L))))
         | none => false
 
+/-- **The escape checker decides `WitnessEscape`** at any doom that is leanVM's on the prefixes
+of the listed history. -/
+def EscapeCheckDecides : Prop :=
+  ∀ (d : List Ev → Bool) (prog : LeanIsaProgram) (input : PublicInput)
+    (hash : Bytes → Option Digest) (perm : KeccakState → Option KeccakState) (L : List Bytes)
+    (π : Proof),
+    (∀ h, h <+: listedHistory prog input hash perm L π →
+      (d h = true ↔ (LeanVM.Protocol.EndToEnd.Sound.leanVmCert prog input).D h)) →
+    (escapeCheck prog input d hash perm L π = true ↔
+      ¬ Collision prog hash L ∧ WitnessEscape prog input hash perm L π)
+
 end
 end Recursion

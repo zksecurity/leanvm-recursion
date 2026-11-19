@@ -14,6 +14,7 @@ import Recursion.Rom.Numbers
 import Recursion.BatchingNode
 import Recursion.Split.CertTest
 import Recursion.Split.SegTest
+import RecursionStatement.SplitGuest
 
 /-!
 # The ideal-model theorems
@@ -63,6 +64,15 @@ theorem membership_rpm_closed (QA N : ℕ) :
         ((QA + 2229251 * N : ℕ) : ℝ≥0∞) ^ 2 / 2 ^ 508 := by
   rw [membershipQueryBound_eq, membershipPermCalls_eq, Nat.mul_comm N, Nat.mul_comm N]
   exact add_le_add (membershipBound_le _) (le_of_eq rfl)
+
+/-- The split-permutation statements, checked against the statement library. -/
+example : Split.SplitGroupEscape := Split.splitGroupEscape
+
+example : Split.GuestSplitGroupEscape := fun G A Q hA ↦ Split.guestSplitGroupEscape G A Q hA
+
+example : Split.CertSplitGroupEscape := Split.certSplitGroupEscape
+
+example : Split.WitnessEscapeSplit := Split.witnessEscape_split
 
 end Recursion
 

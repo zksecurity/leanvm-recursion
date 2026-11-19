@@ -21,7 +21,7 @@ doom `d`. The prices of the parts it does not count step by step:
 
 * **Keccak**: Keccak-256 of `n` bytes at `keccak256Price n`, `⌊n/136⌋ + 1` blocks at the block
   price of the tree extractor's compiled Keccak-256 (`keccakBlockBudget`); Keccak-f[1600] at
-  `keccakCost`, the price of leanVM's compiled permutation. A lookup in the list (`listedTable`) is
+  `keccakFPrice`, the price of leanVM's compiled permutation. A lookup in the list (`listedTable`) is
   the membership test, at most `n + 1` steps per listed input, and Keccak-256 (`lookupPrice`).
 * **The sponge**: an absorption or a squeeze at `spongePrice`, one permutation and `64` steps for
   its input's `25` lanes, the queue of at most `4` scalars and the challenge's three limbs.
@@ -61,7 +61,7 @@ key, and Keccak-256 of the input. -/
 def lookupPrice (keys : List Bytes) (n : ℕ) : ℕ := keys.length * (n + 1) + 1 + keccak256Price n
 
 /-- **An absorption or a squeeze**: one Keccak-f[1600] and `64` steps. -/
-def spongePrice : ℕ := Recursion.keccakCost + 64
+def spongePrice : ℕ := Recursion.keccakFPrice + 64
 
 /-- **A phase of openings**, for a hash of price `hp n` on `n` bytes: the shape test, and per
 opening its leaf's bytes and their hash, and per sibling a node's `64` bytes and their hash. -/

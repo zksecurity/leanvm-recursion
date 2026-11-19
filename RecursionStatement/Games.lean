@@ -135,10 +135,6 @@ def daClaimPreimage (claim : DaClaim) : Bytes :=
 
 /-! ## The games -/
 
-/-- The tree extracted from a tree output. -/
-def TreeOutput.tree (D : Cost.MachineProgram) (d : ℕ) (o : TreeOutput) : List TreeNode :=
-  extractTree D o.list d o.statement o.proof
-
 /-- **Awareness is broken**: at some node of the extracted tree, the accepted run hashes an input
 outside the list, or its challenges leave doom over a word the list leaves incomplete. -/
 def BreaksAwareness (D : Cost.MachineProgram) (d : ℕ) (o : TreeOutput) : Prop :=
@@ -209,6 +205,11 @@ def witnessCIReferee (D : Cost.MachineProgram) (d : ℕ) (o : TreeOutput) : Bool
   (o.tree D d).any fun n ↦
     escapeGame Guest.guestProgram (nodeInput n.statement) keccakAnswers keccakPermAnswers o.list
       n.proof
+
+/-- **The referee decides the witness-CI game** on a list without a collision. -/
+def WitnessCIRefereeDecides : Prop :=
+  ∀ (D : Cost.MachineProgram) (d : ℕ) (o : TreeOutput),
+    witnessCIReferee D d o = true ↔ ¬ ListCollision o.list ∧ BreaksWitnessCI D d o
 
 end
 end Recursion

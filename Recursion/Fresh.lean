@@ -18,9 +18,9 @@ public import LeanDa.Security
 /-!
 # Soundness for fresh messages, proved
 
-* `keccakF_le_keccakCost`: leanVM's compiled Keccak-f costs at most `keccakCost` (its
+* `keccakF_le_keccakFPrice`: leanVM's compiled Keccak-f costs at most `keccakFPrice` (its
   `keccakF_cost`).
-* `witnessDensity_le`: the density of bad challenges is at most `2^-128` (leanVM's
+* `certEscapeBound_le`: the certificate's escape bound is at most `2^-128` (leanVM's
   `leanVmCert_bound`).
 * `membershipDensity_le`: the density of bad membership challenges is at most
   `(2^14 - 1)·2^-192` (leanDA's `card_acceptSet_le`, `card_E`).
@@ -38,7 +38,7 @@ public import LeanDa.Security
   claim is the derived one (its rows not codewords: a bad membership challenge for a fresh root) or
   collides with it. Awareness and collisions are read on the advantages, and the escapes, bad
   batchings and bad membership challenges at such nodes, without a list collision, on the
-  hypothesis, whose densities `witnessDensity_le`, leanVM's `batchε_eq_pow` and
+  hypothesis, whose densities `certEscapeBound_le`, leanVM's `batchε_eq_pow` and
   `membershipDensity_le` bound.
 * `expectedAttempts_le`, `expectedAttempts_le_depth`: the expected attempts are at most the
   attempts at `N` nodes where no output has more than `N` nodes carrying `ρ`, and at
@@ -60,19 +60,19 @@ section KeccakCost
 
 open LeanVM.Cost LeanVM.Cost.Extractor LeanVM.Cost.Library Auto.LeanVM.Cost.Extractor
 
-/-- **leanVM's compiled Keccak-f costs at most `keccakCost`.** -/
-theorem keccakF_le_keccakCost (P : MachineProgram)
+/-- **leanVM's compiled Keccak-f costs at most `keccakFPrice`.** -/
+theorem keccakF_le_keccakFPrice (P : MachineProgram)
     (hP : Includes P executeWithShared.c260.lam5.lam0.lam0.costDeps)
     (hF : Includes P listFoldl.costDeps) (a : KeccakState) :
     machineCost P listFoldl.costIdx
       [.closure executeWithShared.c260.lam5.lam0.lam0.costIdx [], encodeValue a,
-        encodeValue keccakRC] ≤ keccakCost :=
+        encodeValue keccakRC] ≤ keccakFPrice :=
   Bounds.keccakF_cost P hP hF a
 
 end KeccakCost
 
 /-- **The density of bad challenges is at most `2^-128`.** -/
-theorem witnessDensity_le : witnessDensity ≤ 2⁻¹ ^ 128 :=
+theorem certEscapeBound_le : certEscapeBound ≤ 2⁻¹ ^ 128 :=
   iSup₂_le fun input h ↦ LeanVM.Protocol.EndToEnd.Sound.leanVmCert_bound _ input h
 
 /-- **The density of bad membership challenges is at most `(2^14 - 1)·2^-192`.** -/
@@ -245,7 +245,7 @@ theorem freshClaimBroken_cases (hG : GuestKnowledgeSoundness D) {d : ℕ} {ρ : 
     · exact Or.inr (Or.inr (Or.inl ⟨hlc, n, hn, hP _ hpn, h⟩))
     · exact Or.inr (Or.inl (Or.inr (Or.inl ⟨n, hn, h⟩)))
     · exact Or.inr (Or.inr (Or.inr (Or.inl
-        ⟨hlc, n, hn, dec, hdec, ⟨c, hc, hP _ hpc⟩, hbad⟩)))
+        ⟨hlc, n, hn, hP _ hpn, dec, hdec, ⟨c, hc, hP _ hpc⟩, hbad⟩)))
   rcases hcl with ⟨claim, hcm, hρ, hnb, hnf⟩ | ⟨claim, hcm, hρ, hnb, hnf⟩ |
       ⟨R, hR, hreach, hnd⟩
   · exact hcases (fun st h ↦ Or.inl (Or.inl ⟨claim, h, hρ⟩))
@@ -310,7 +310,7 @@ theorem freshMessageSoundness_of (D : Cost.MachineProgram) (hG : GuestKnowledgeS
     · exact Or.inr ⟨o, ho, h⟩
   obtain ⟨hw, hbt, hmb⟩ := hZT A
   have h3 : m S3 ≤ κ * expectedAttempts D d A s t * 2⁻¹ ^ 128 + (s : ℝ≥0∞) * t * 2⁻¹ ^ 256 :=
-    hw.trans (by gcongr; exact witnessDensity_le)
+    hw.trans (by gcongr; exact certEscapeBound_le)
   have h4 : m S4 ≤ κ * expectedAttempts D d A s t * (17 * 2⁻¹ ^ 191) + (s : ℝ≥0∞) * t * 2⁻¹ ^ 256 := by
     refine hbt.trans (le_of_eq ?_)
     rw [Guest.Batch.batchε_eq_pow]

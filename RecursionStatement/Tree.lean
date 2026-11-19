@@ -14,6 +14,7 @@ public import LeanVM.Guest.Batch.Children
 public import Mathlib.Probability.ProbabilityMassFunction.Basic
 public import LeanVM.Facts.DaWith
 public import LeanDa.ReedSolomon
+public import PqDas.Defs
 
 /-!
 # The recursion tree
@@ -209,14 +210,15 @@ structure TreeOutput where
   /-- The DA root. -/
   daRoot : Option Digest
 
-section Bound
+/-- **The tree extracted from a tree output**, to depth `d`. -/
+def TreeOutput.tree (D : Cost.MachineProgram) (d : ℕ) (o : TreeOutput) : List TreeNode :=
+  extractTree D o.list d o.statement o.proof
 
-variable {Ω : Type} (μ : PMF Ω) (A : Ω → TreeOutput) (D : Cost.MachineProgram) (d : ℕ)
-
-/-- The tree extracted from the adversary's output on the coins `ω`. -/
-def treeOf (ω : Ω) : List TreeNode :=
-  extractTree D (A ω).list d (A ω).statement (A ω).proof
-end Bound
+/-- **A matrix of codewords is leanDA's encoding of a message**: the cells of a matrix whose rows
+are codewords form a codeword of leanDA's erasure code, the encoding of one payload per row. -/
+def DaMatrixEncodes : Prop :=
+  ∀ m : Da.MatrixWitness, RowsAreCodewords m →
+    LeanDa.cellsOfRows m.rows ∈ (LeanDa.leanDaErasureCode m.rows.length).code
 
 end
 end Recursion

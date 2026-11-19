@@ -35,10 +35,19 @@ the extracted tree is one of the five breaks. -/
 def AggregationSoundness (D : Cost.MachineProgram) : Prop :=
   ∀ {Ω : Type} (μ : PMF Ω) (A : Ω → TreeOutput) (d : ℕ),
     μ.toOuterMeasure {ω | RootAccepted (A ω).statement (A ω).proof (A ω).daRoot ∧
-        ¬ (SignaturesHeld d (A ω).statement (treeOf A D d ω) ∧
-          DaHeld d (A ω).daRoot (A ω).statement (treeOf A D d ω))} ≤
+        ¬ (SignaturesHeld d (A ω).statement ((A ω).tree D d) ∧
+          DaHeld d (A ω).daRoot (A ω).statement ((A ω).tree D d))} ≤
       Adv.aware μ A D d + Adv.witnessCI μ A D d + Adv.batchCI μ A D d + Adv.membershipCI μ A D d +
         Adv.collision μ A D d
+
+/-- **Knowledge soundness of the recursion**, the main lemma: for a decoder program with leanVM's
+guest soundness, an accepted root whose extracted tree is not good is one of the four breaks. -/
+def RecursionKnowledgeSoundness : Prop :=
+  ∀ (D : Cost.MachineProgram), GuestKnowledgeSoundness D →
+    ∀ {Ω : Type} (μ : PMF Ω) (A : Ω → TreeOutput) (d : ℕ),
+      μ.toOuterMeasure {ω | RootAccepted (A ω).statement (A ω).proof (A ω).daRoot ∧
+          ¬ TreeGood ((A ω).tree D d)} ≤
+        Adv.aware μ A D d + Adv.witnessCI μ A D d + Adv.batchCI μ A D d + Adv.collision μ A D d
 
 end
 end Recursion
