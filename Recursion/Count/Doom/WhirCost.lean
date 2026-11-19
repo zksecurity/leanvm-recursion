@@ -11,6 +11,7 @@ public import Recursion.Count.Doom.KeccakCost
 public import Recursion.Count.Doom.WhirList
 public import Recursion.Count.Doom.WhirWeight
 public import Recursion.Count.WhirShapes
+public import Recursion.Count.Doom.Walks
 
 /-!
 # The WHIR opening's steps
@@ -62,6 +63,7 @@ theorem InvWithin.mono {I : CInvB} {C C' : ℕ} (h : InvWithin N Lw C I) (hC : C
 /-- **A state's room**, `k` levels on: its folds, glued claims and descriptions within what the
 remaining levels leave, each description fitting. -/
 structure Room (s : WhirStateT) (ds : List WDesc) (k : ℕ) : Prop where
+  quad : s.quad.length ≤ 5
   folds : s.folds.length + 6 * k ≤ 48
   glued : s.glued.length + 2 * k ≤ 16
   descs : ds.length + 2 * k ≤ 16
@@ -94,6 +96,27 @@ theorem glueMid_glued (μ i : ℕ) (r : WhirStateT × List E) (z : List E) (y : 
     (g : List ℕ × E × List (List K)) (hq : List E) :
     (glueMid μ i r z y hy g.1 g.2.1 g.2.2 hq).glued.length = r.1.glued.length + 2 :=
   glueT_glued_length _ _ _
+
+theorem glueT_quad (lam : E) : ∀ (pending : List (E × List E × (List E → E))) (s : WhirStateT),
+    (glueT lam s pending).quad.length ≤ s.quad.length := by
+  intro pending s
+  unfold glueT
+  generalize (1 : E) = x
+  induction pending generalizing s x with
+  | nil => exact le_rfl
+  | cons p ps ih =>
+    simp only [List.foldl_cons]
+    refine (ih _ _).trans ?_
+    simp only [List.length_zipWith]
+    omega
+
+theorem glueMid_quad (μ i : ℕ) (r : WhirStateT × List E) (z : List E) (y : E) (hy : List E)
+    (g : List ℕ × E × List (List K)) (hq : List E) :
+    (glueMid μ i r z y hy g.1 g.2.1 g.2.2 hq).quad.length ≤ r.1.quad.length := glueT_quad _ _ _
+
+theorem glueFin_quad (μ i : ℕ) (r : WhirStateT × List E) (g : List ℕ × E × List (List K))
+    (hq : List E) : (glueFin μ i r g.1 g.2.1 g.2.2 hq).quad.length ≤ r.1.quad.length :=
+  glueT_quad _ _ _
 
 theorem glueFin_folds (μ i : ℕ) (r : WhirStateT × List E) (g : List ℕ × E × List (List K))
     (hq : List E) : (glueFin μ i r g.1 g.2.1 g.2.2 hq).folds = r.1.folds := glueT_folds _ _ _
@@ -137,7 +160,7 @@ theorem wordOf_rows {h : List Ev} (hg : GoodHist N Lw h) (i : ℕ) :
   rcases hc : (commits h)[i]? with _ | c
   · simp
   · simp only [Option.map_some, Option.getD_some]
-    exact hg.2 c (List.mem_of_getElem? hc) v
+    exact hg.2.1 c (List.mem_of_getElem? hc) v
 
 variable {bc} (hbc : BcFits bc) {c c' ℓ ℓ'} (hc : WhirLevelOk c) (hℓ : ℓ ≤ 6)
   {cs : List (ℕ × ℕ × Word)} (hN : cs.length ≤ N) (hW : ∀ c ∈ cs, ∀ v, (c.2.2 v).length ≤ Lw)
@@ -363,7 +386,7 @@ theorem whirPreWithB_inv (hμ : μ ≤ 30) (R : ℕ) (t : E) {pc : Word → Coun
     {Cand M : ℕ} (hpc : CandsWithin Lw Cand M pc) :
     InvWithin N Lw (N + Cand + M * (holdPrice + 2) + 12) (Steps.whirPreWithB μ bc bρ R t pc) :=
   fun h hg ↦ by
-  have hN := hg.1
+  have hN := hg.len
   have hl := length_commits_le h
   have hp := hpc _ (wordOf_rows hg 0)
   have := lenTest_le (commits h) (0 + 1)
@@ -388,26 +411,28 @@ variable {WI : ℕ}
 theorem readInvB_le {I : CInvB} (hI : InvWithin N Lw WI I) :
     Within N Lw (2 * N + 3 + WI) (Steps.readInvB I) :=
   readB_le (P := N + 1 + WI) (fun _ h hg ↦ by
-    have := hI h hg; have := hg.1
+    have := hI h hg; have := hg.len
     simp only [bind_steps, priced_steps, priced_val]; omega) (by omega)
 
 theorem oneInvB_le {I : CInvB} (hI : InvWithin N Lw WI I) :
     Within N Lw (2 * N + 3 + WI) (Steps.oneInvB I) :=
   oneB_le (P := N + 1 + WI) (fun h hg ↦ by
-    have := hI h hg; have := hg.1
+    have := hI h hg; have := hg.len
     simp only [bind_steps, priced_steps, priced_val]; omega) (by omega)
 
 theorem readNInvB_le {I : CInvB} (hI : InvWithin N Lw WI I) :
     ∀ n, Within N Lw (2 * N + 3 + WI + 2 * (3 * N + 4)) (Steps.readNInvB I n)
   | 0 => noneB_le (by omega)
-  | n + 1 => bindB_le_consumes consumes_readScalar (readInvB_le hI)
-      (fun _ ↦ bindB_le (C := 2 * N + 3 + WI + 3 * (3 * N + 4)) (readNInvB_le hI n)
+  | n + 1 => bindB_le_consumes walk_readScalar consumes_readScalar (readInvB_le hI)
+      (fun _ ↦ bindB_le (walk_readScalars _) (C := 2 * N + 3 + WI + 3 * (3 * N + 4))
+        (readNInvB_le hI n)
         (fun _ ↦ noneB_le (le_refl 1)) (by omega) (by omega)) (by omega) (by unfold doomK; omega)
 
 theorem roundPolyInvB_le {I : CInvB} (hI : InvWithin N Lw WI I) :
     Within N Lw (2 * N + 3 + WI + 4 * (3 * N + 4)) (Steps.roundPolyInvB I) :=
-  bindB_le (C₂ := 2 * N + 3 + WI + 3 * (3 * N + 4)) (readInvB_le hI)
-    (fun _ ↦ bindB_le (readNInvB_le hI 1) (fun _ ↦ noneB_le (le_refl 1)) (by omega) (by omega))
+  bindB_le walk_readScalar (C₂ := 2 * N + 3 + WI + 3 * (3 * N + 4)) (readInvB_le hI)
+    (fun _ ↦ bindB_le (walk_readScalars _) (readNInvB_le hI 1) (fun _ ↦ noneB_le (le_refl 1))
+      (by omega) (by omega))
     (by omega) (by omega)
 
 end Rules
@@ -443,19 +468,20 @@ theorem foldRoundsB_le (i : ℕ) (c : Params.Cert) (ℓ pre : ℕ) (hc : WhirLev
       have := andC_steps_le (Steps.foldMidB μ ℓ₀ bc bρ i c ℓ pre s ds lf ch (commits h))
         (Steps.shapeOKB i (c.κ + c.R) (wdOf i ℓ) (commits h))
       have := foldMidB_steps μ ℓ₀ bρ i pre hbc hc hℓ (cs := commits h)
-        ((length_commits_le h).trans hg.1) hg.2 (s := s) (by omega) hD hds lf ch
-      have := length_commits_le h; have := hg.1
+        ((length_commits_le h).trans hg.len) hg.2.1 (s := s) (by omega) hD hds lf ch
+      have := length_commits_le h; have := hg.len
       have := lenTest_le_length (commits h) (i + 1)
       have := lenTest_le lf ℓ
       simp only [Steps.shapeOKB, priced_steps, whirInv] at *
       omega
-    refine bindB_le_consumes consumes_sampleChallenge
+    refine bindB_le_consumes walk_sampleChallenge consumes_sampleChallenge
       (sampleB_le (C := 2 * N + 3 + whirInv N Lw Cand M) (P := N + 1 + whirInv N Lw Cand M)
         (fun ch h hg ↦ by
-          have h1 := hI ch h hg; have := hg.1
+          have h1 := hI ch h hg; have := hg.len
           dsimp only at h1
           simp only [bind_steps, priced_steps, priced_val]; omega) (by omega))
-      (fun ch ↦ bindB_le (C := 2 * N + 3 + whirInv N Lw Cand M + 6 * (3 * N + 4))
+      (fun ch ↦ bindB_le (walk_sumcheckRoundPolyC (by norm_num) _ _)
+        (C := 2 * N + 3 + whirInv N Lw Cand M + 6 * (3 * N + 4))
         (roundPolyInvB_le (hI ch))
         (fun quad ↦ foldRoundsB_le i c ℓ pre hc hℓ hD hds n _ _
           (by simp only [List.length_append, List.length_singleton]; omega)) (by omega)
@@ -475,12 +501,15 @@ theorem tailB_le {s : WhirStateT} {ds : List WDesc} (hF : s.folds.length ≤ 48)
         (fun _ ↦ Steps.tailMidB ℓ₀ bc bρ s ds res τ n ch quad) := fun ch h _ ↦ by
       dsimp only
       have := ht ch; simp only [whirInv]; omega
-    refine bindB_le_consumes consumes_sampleChallenge
+    refine bindB_le_consumes walk_sampleChallenge consumes_sampleChallenge
       (sampleB_le (C := 2 * N + 3 + whirInv N Lw Cand M) (P := tailClaimPrice)
         (fun ch h _ ↦ ht ch) (by simp only [whirInv]; omega))
       (fun ch ↦ iteE_le 1 _ (C₁ := 1) (C₂ := 2 * N + 3 + whirInv N Lw Cand M + 7 * (3 * N + 4))
         (noneB_le (le_refl 1))
-        (bindB_le (roundPolyInvB_le (hI ch)) (fun quad' ↦ bindB_le
+        (bindB_le_ret (walk_sumcheckRoundPolyC (by norm_num) _ _) (roundPolyInvB_le (hI ch))
+          (fun quad' l₁ hl₁ ha ↦ bindB_le (walk_tailRoundsTC _ _ (by
+            have := (CV.pays_sumcheckRoundPolyC (count := 3) (by norm_num) _ _).ret_of_after hl₁ ha
+            omega))
           (C := 2 * N + 3 + whirInv N Lw Cand M + 6 * (3 * N + 4))
           (tailB_le hF hD hds res n (τ ++ [ch]) (polyEval quad ch) quad'
             (by simp only [List.length_append, List.length_singleton]; omega))
@@ -497,7 +526,7 @@ theorem midQueryB_le (hμ : μ ≤ 30) (hc : WhirLevelOk c) (hℓ : level.fold �
     {Kc : WhirStateT → List WDesc → List Ev → List Ev → Counted Bool} {CK : ℕ}
     (hK : ∀ s ds, Room s ds k → Within N Lw CK (Kc s ds))
     (hCK : 2 * N + 3 + whirInv N Lw Cand M + 4 * (3 * N + 4) ≤ CK) {r : WhirStateT × List E}
-    {ds : List WDesc} (hF : r.1.folds.length + 6 * k ≤ 48)
+    {ds : List WDesc} (hQ : r.1.quad.length ≤ 5) (hF : r.1.folds.length + 6 * k ≤ 48)
     (hG : r.1.glued.length + 2 * (k + 1) ≤ 16) (hD : ds.length + 2 * (k + 1) ≤ 16)
     (hds : ∀ d ∈ ds, d.Fits) (z : List E) (y : E) (hy : List E) :
     Within N Lw (CK + 2 * (3 * N + 4))
@@ -508,18 +537,22 @@ theorem midQueryB_le (hμ : μ ≤ 30) (hc : WhirLevelOk c) (hℓ : level.fold �
         (Steps.glueCB μ ℓ₀ bc bρ i c c' level.fold next.fold pre r ds z y hy g) :=
     fun g hq h hg ↦ by
     have := glueCB_steps μ ℓ₀ bρ i pre hbc hc hℓ (cs := commits h)
-      ((length_commits_le h).trans hg.1) hg.2 hc' hℓ' hμ (r := r) (ds := ds) (by omega) (by omega)
+      ((length_commits_le h).trans hg.len) hg.2.1 hc' hℓ' hμ (r := r) (ds := ds) (by omega) (by omega)
       (by omega) hds z y hy hq
-    have := length_commits_le h; have := hg.1
+    have := length_commits_le h; have := hg.len
     simp only [whirInv]; omega
-  refine bindB_le_ret (C₂ := CK + (3 * N + 4))
-    (noMoveB_le_ret (P := N + 1 + whirInv N Lw Cand M) (fun g l hl h hg ↦ by
-      have := hI g ((queryFrag_length hl).trans hlq) h hg; have := hg.1
-      simp only [bind_steps, priced_steps, priced_val]; omega) (le_refl _)) (fun g l hl ↦ ?_)
+  refine bindB_le_ret (walk_queryFragC _ hlq i) (C₂ := CK + (3 * N + 4))
+    (noMoveB_le_ret (walk_queryFragC _ hlq i) (P := N + 1 + whirInv N Lw Cand M)
+      (fun g l _ hl h hg ↦ by
+      rw [CV.erase_queryFragC] at hl
+      have := hI g ((queryFrag_length hl).trans hlq) h hg; have := hg.len
+      simp only [bind_steps, priced_steps, priced_val]; omega) (le_refl _)) (fun g l _ hl ↦ ?_)
     (by omega) (by omega)
+  rw [CV.erase_queryFragC] at hl
   have hq := (queryFrag_length hl).trans hlq
-  refine bindB_le (roundPolyInvB_le (hI g hq)) (fun hq' ↦ hK _ _ ?_) (by omega) (by omega)
-  refine ⟨?_, ?_, ?_, fits_midDescs hμ hds z hq⟩
+  refine bindB_le (walk_sumcheckRoundPolyC (by norm_num) _ _) (roundPolyInvB_le (hI g hq))
+    (fun hq' ↦ hK _ _ ?_) (by omega) (by omega)
+  refine ⟨(glueMid_quad _ _ _ _ _ _ _ _).trans hQ, ?_, ?_, ?_, fits_midDescs hμ hds z hq⟩
   · rw [glueMid_folds]; exact hF
   · rw [glueMid_glued]; omega
   · simp only [Steps.midDescs, List.length_append, List.length_cons, List.length_nil]; omega
@@ -531,50 +564,54 @@ theorem midTailB_le (hμ : μ ≤ 30) (hc : WhirLevelOk c) (hℓ : level.fold �
     (hCK : 2 * N + 3 + whirInv N Lw Cand M + 4 * (3 * N + 4) ≤ CK)
     (h1 : 2 * N + 3 + whirInv N Lw Cand M + (3 * N + 4) ≤ C)
     (h2 : CK + 7 * (3 * N + 4) ≤ C + doomK N) {r : WhirStateT × List E} {ds : List WDesc}
+    (hQ : r.1.quad.length ≤ 5)
     (hF : r.1.folds.length + 6 * k ≤ 48) (hG : r.1.glued.length + 2 * (k + 1) ≤ 16)
     (hD : ds.length + 2 * (k + 1) ≤ 16) (hds : ∀ d ∈ ds, d.Fits) :
     Within N Lw C (Steps.midTailB μ ℓ₀ bc bρ i c c' level next pre Kc r ds) := by
   unfold Steps.midTailB
   have hmid : InvWithin N Lw (whirInv N Lw Cand M)
       (Steps.midCB μ ℓ₀ bc bρ i c c' level.fold next.fold pre r ds) := fun h hg ↦ by
-    have := midCB_steps μ ℓ₀ bρ i pre hbc hc hℓ (cs := commits h) ((length_commits_le h).trans hg.1)
-      hg.2 (c' := c') (ℓ' := next.fold) hℓ' (r := r) (ds := ds) (by omega) (by omega) hds
-    have := length_commits_le h; have := hg.1
+    have := midCB_steps μ ℓ₀ bρ i pre hbc hc hℓ (cs := commits h)
+      ((length_commits_le h).trans hg.len) hg.2.1 (c' := c') (ℓ' := next.fold) hℓ' (r := r) (ds := ds) (by omega) (by omega) hds
+    have := length_commits_le h; have := hg.len
     simp only [whirInv]; omega
   have hood : ∀ z, InvWithin N Lw (whirInv N Lw Cand M)
       (Steps.oodCB μ ℓ₀ bc bρ i c c' level.fold next.fold pre r ds z) := fun z h hg ↦ by
     have := oodCB_steps μ ℓ₀ bρ i pre hbc hc hℓ (cs := commits h)
-      ((length_commits_le h).trans hg.1) hg.2 hc' hℓ' (r := r) (ds := ds) (by omega) (by omega)
+      ((length_commits_le h).trans hg.len) hg.2.1 hc' hℓ' (r := r) (ds := ds) (by omega) (by omega)
       hds z
-    have := length_commits_le h; have := hg.1
+    have := length_commits_le h; have := hg.len
     simp only [whirInv]; omega
-  refine bindB_le_consumes (C₂ := CK + 6 * (3 * N + 4)) (consumes_readCommitment _ _)
+  have hw64 : 2 ^ next.fold ≤ 64 := (Nat.pow_le_pow_right (by omega) hℓ').trans (by norm_num)
+  refine bindB_le_consumes (walk_readCommitment _ (by omega)) (C₂ := CK + 6 * (3 * N + 4))
+    (consumes_readCommitment _ _)
     (oneInvB_le hmid) (fun _ ↦ ?_) h1 (by omega)
-  refine bindB_le (C₂ := CK + 5 * (3 * N + 4))
-    (noMoveB_le (P := N + 1 + whirInv N Lw Cand M) (fun z h hg ↦ by
-      have := hood z h hg; have := hg.1
+  refine bindB_le (walk_sampleChallenges _) (C₂ := CK + 5 * (3 * N + 4))
+    (noMoveB_le (walk_sampleChallenges _) (P := N + 1 + whirInv N Lw Cand M) (fun z h hg ↦ by
+      have := hood z h hg; have := hg.len
       simp only [bind_steps, priced_steps, priced_val]; omega) (le_refl _)) (fun z ↦ ?_)
     (by omega) (by omega)
-  refine bindB_le (C₂ := CK + 4 * (3 * N + 4)) (readInvB_le (hood z)) (fun y ↦ ?_)
-    (by omega) (by omega)
-  refine bindB_le (C₂ := CK + 3 * (3 * N + 4)) (roundPolyInvB_le (hood z)) (fun hy ↦ ?_)
-    (by omega) (by omega)
+  refine bindB_le walk_readScalar (C₂ := CK + 4 * (3 * N + 4)) (readInvB_le (hood z))
+    (fun y ↦ ?_) (by omega) (by omega)
+  refine bindB_le (walk_sumcheckRoundPolyC (by norm_num) _ _) (C₂ := CK + 3 * (3 * N + 4))
+    (roundPolyInvB_le (hood z)) (fun hy ↦ ?_) (by omega) (by omega)
   have hq : InvWithin N Lw (whirInv N Lw Cand M) (fun cs ↦ Steps.andC (Steps.quadOKB hy y)
       (Steps.oodCB μ ℓ₀ bc bρ i c c' level.fold next.fold pre r ds z cs)) := fun h hg ↦ by
     dsimp only
     have := andC_steps_le (Steps.quadOKB hy y)
       (Steps.oodCB μ ℓ₀ bc bρ i c c' level.fold next.fold pre r ds z (commits h))
     have := oodCB_steps μ ℓ₀ bρ i pre hbc hc hℓ (cs := commits h)
-      ((length_commits_le h).trans hg.1) hg.2 hc' hℓ' (r := r) (ds := ds) (by omega) (by omega)
+      ((length_commits_le h).trans hg.len) hg.2.1 hc' hℓ' (r := r) (ds := ds) (by omega) (by omega)
       hds z
-    have := length_commits_le h; have := hg.1
+    have := length_commits_le h; have := hg.len
     simp only [Steps.quadOKB, priced_steps, whirInv] at *; omega
-  exact bindB_le (oneInvB_le hq) (fun _ ↦ midQueryB_le μ ℓ₀ hbc bρ i c c' level next pre hμ hc hℓ
-      hc' hℓ' hlq hK hCK hF hG hD hds _ _ _)
+  exact bindB_le (walk_grindProofOfWork _) (oneInvB_le hq) (fun _ ↦ midQueryB_le μ ℓ₀ hbc bρ i c
+      c' level next pre hμ hc hℓ hc' hℓ' hlq hK hCK hQ hF hG hD hds _ _ _)
     (by omega) (by omega)
 
 theorem finQueryB_le (hμ : μ ≤ 30) (hc : WhirLevelOk c) (hℓ : level.fold ≤ 6)
     (hlq : level.queries ≤ 256) {r : WhirStateT × List E} {ds : List WDesc}
+    (hQ : r.1.quad.length ≤ 5)
     (hF : r.1.folds.length ≤ 48) (hG : r.1.glued.length ≤ 14) (hD : ds.length ≤ 14)
     (hds : ∀ d ∈ ds, d.Fits) (res : List E) :
     Within N Lw (2 * N + 3 + whirInv N Lw Cand M + 8 * (3 * N + 4))
@@ -584,16 +621,21 @@ theorem finQueryB_le (hμ : μ ≤ 30) (hc : WhirLevelOk c) (hℓ : level.fold �
       (whirInv N Lw Cand M) (Steps.glueFinCB μ ℓ₀ bc bρ i c level.fold pre r ds res g) :=
     fun g hq h hg ↦ by
     have := glueFinCB_steps μ ℓ₀ bρ i pre hbc hc hℓ (cs := commits h)
-      ((length_commits_le h).trans hg.1) hg.2 hμ hF (by omega) (by omega) hds res hq
-    have := length_commits_le h; have := hg.1
+      ((length_commits_le h).trans hg.len) hg.2.1 hμ hF (by omega) (by omega) hds res hq
+    have := length_commits_le h; have := hg.len
     simp only [whirInv]; omega
-  refine bindB_le_ret (C₂ := 2 * N + 3 + whirInv N Lw Cand M + 7 * (3 * N + 4))
-    (noMoveB_le_ret (P := N + 1 + whirInv N Lw Cand M) (fun g l hl h hg ↦ by
-      have := hI g ((queryFrag_length hl).trans hlq) h hg; have := hg.1
-      simp only [bind_steps, priced_steps, priced_val]; omega) (le_refl _)) (fun g l hl ↦ ?_)
+  refine bindB_le_ret (walk_queryFragC _ hlq i)
+    (C₂ := 2 * N + 3 + whirInv N Lw Cand M + 7 * (3 * N + 4))
+    (noMoveB_le_ret (walk_queryFragC _ hlq i) (P := N + 1 + whirInv N Lw Cand M)
+      (fun g l _ hl h hg ↦ by
+      rw [CV.erase_queryFragC] at hl
+      have := hI g ((queryFrag_length hl).trans hlq) h hg; have := hg.len
+      simp only [bind_steps, priced_steps, priced_val]; omega) (le_refl _)) (fun g l _ hl ↦ ?_)
     (by omega) (by omega)
+  rw [CV.erase_queryFragC] at hl
   have hq := (queryFrag_length hl).trans hlq
-  exact bindB_le (roundPolyInvB_le (hI g hq)) (fun hq' ↦ bindB_le
+  exact bindB_le (walk_sumcheckRoundPolyC (by norm_num) _ _) (roundPolyInvB_le (hI g hq))
+    (fun hq' ↦ bindB_le (walk_tailRoundsTC _ _ ((glueFin_quad _ _ _ _ _).trans hQ))
     (C := 2 * N + 3 + whirInv N Lw Cand M + 6 * (3 * N + 4))
     (tailB_le (Cand := Cand) (M := M) ℓ₀ hbc bρ (by rw [glueFin_folds]; exact hF)
       (by simp only [Steps.finDescs, List.length_append, List.length_cons, List.length_nil]; omega)
@@ -604,22 +646,25 @@ theorem finB_le (hμ : μ ≤ 30) (hc : WhirLevelOk c) (hℓ : level.fold ≤ 6)
     (hlq : level.queries ≤ 256) {s : WhirStateT} {ds : List WDesc} (hs : Room s ds 1) :
     Within N Lw (2 * N + 3 + whirInv N Lw Cand M + 11 * (3 * N + 4))
       (Steps.finB μ ℓ₀ bc bρ i c level pre s ds) := by
-  have hs' := hs
-  obtain ⟨hF, hG, hD, hds⟩ := hs'
   unfold Steps.finB Steps.finTailB
-  refine bindB_le_ret (C₂ := 2 * N + 3 + whirInv N Lw Cand M + 10 * (3 * N + 4))
+  obtain ⟨hQ, hF, hG, hD, hds⟩ := hs
+  refine bindB_le_ret (walk_foldRoundsTC hQ (by omega) (by simp; omega))
+    (C₂ := 2 * N + 3 + whirInv N Lw Cand M + 10 * (3 * N + 4))
     (foldRoundsB_le (Cand := Cand) (M := M) μ ℓ₀ hbc bρ i c _ pre hc hℓ (by omega) hds _ _ _
-      (by omega)) (fun r l hl ↦ ?_) (by omega) (by omega)
+      (by omega)) (fun r l hl₀ hl ↦ ?_) (by omega) (by omega)
+  have hrQ := ((CV.pays_foldRoundsTC level.fold s [] hQ (by omega) (by simp; omega)).ret_of_after
+    hl₀ hl).1
+  rw [CV.erase_foldRoundsTC] at hl
   have hrF : r.1.folds.length ≤ 48 := by rw [foldRoundsT_folds hl]; omega
   have hrG : r.1.glued.length ≤ 14 := by rw [foldRoundsT_glued _ _ _ hl]; omega
   have hA : InvWithin N Lw (whirInv N Lw Cand M)
       (Steps.afterFoldB μ ℓ₀ bc bρ i c level.fold pre r ds) := fun h hg ↦ by
     have := afterFoldB_steps μ ℓ₀ bρ i pre hbc hc hℓ (cs := commits h)
-      ((length_commits_le h).trans hg.1) hg.2 hrF (by omega) hds
-    have := length_commits_le h; have := hg.1
+      ((length_commits_le h).trans hg.len) hg.2.1 hrF (by omega) hds
+    have := length_commits_le h; have := hg.len
     simp only [whirInv]; omega
-  refine bindB_le (C₂ := 2 * N + 3 + whirInv N Lw Cand M + 9 * (3 * N + 4)) (readNInvB_le hA _)
-    (fun res ↦ ?_) (by omega) (by omega)
+  refine bindB_le (walk_readScalars _) (C₂ := 2 * N + 3 + whirInv N Lw Cand M + 9 * (3 * N + 4))
+    (readNInvB_le hA _) (fun res ↦ ?_) (by omega) (by omega)
   have hA' : InvWithin N Lw (whirInv N Lw Cand M) (fun cs ↦ Steps.andThen
       (r.1.folds.length + μ + 4 + lenTest res (2 ^ (μ - r.1.folds.length)))
       (decide (res.length = 2 ^ (μ - r.1.folds.length)))
@@ -629,13 +674,13 @@ theorem finB_le (hμ : μ ≤ 30) (hc : WhirLevelOk c) (hℓ : level.fold ≤ 6)
       (decide (res.length = 2 ^ (μ - r.1.folds.length)))
       (Steps.afterFoldB μ ℓ₀ bc bρ i c level.fold pre r ds (commits h))
     have := afterFoldB_steps μ ℓ₀ bρ i pre hbc hc hℓ (cs := commits h)
-      ((length_commits_le h).trans hg.1) hg.2 hrF (by omega) hds
-    have := length_commits_le h; have := hg.1
+      ((length_commits_le h).trans hg.len) hg.2.1 hrF (by omega) hds
+    have := length_commits_le h; have := hg.len
     have hp : 2 ^ (μ - r.1.folds.length) ≤ 2 ^ 30 := Nat.pow_le_pow_right (by norm_num) (by omega)
     have := lenTest_le res (2 ^ (μ - r.1.folds.length))
     simp only [whirInv]; omega
-  exact bindB_le (oneInvB_le hA') (fun _ ↦ finQueryB_le (Cand := Cand) (M := M) μ ℓ₀ hbc bρ i c
-      level pre hμ hc hℓ hlq hrF hrG (by omega) hds res)
+  exact bindB_le (walk_grindProofOfWork _) (oneInvB_le hA') (fun _ ↦ finQueryB_le (Cand := Cand)
+      (M := M) μ ℓ₀ hbc bρ i c level pre hμ hc hℓ hlq hrQ hrF hrG (by omega) hds res)
     (by omega) (by omega)
 
 theorem midB_le (hμ : μ ≤ 30) (hc : WhirLevelOk c) (hℓ : level.fold ≤ 6) (hc' : WhirLevelOk c')
@@ -645,15 +690,18 @@ theorem midB_le (hμ : μ ≤ 30) (hc : WhirLevelOk c) (hℓ : level.fold ≤ 6)
     (hCK : 2 * N + 3 + whirInv N Lw Cand M + 16 * (3 * N + 4) = CK) {s : WhirStateT}
     {ds : List WDesc} (hs : Room s ds (k + 1)) :
     Within N Lw CK (Steps.midB μ ℓ₀ bc bρ i c c' level next pre Kc s ds) := by
-  have hs' := hs
-  obtain ⟨hF, hG, hD, hds⟩ := hs'
+  obtain ⟨hQ, hF, hG, hD, hds⟩ := hs
   unfold Steps.midB
-  exact bindB_le_ret (C₂ := 2 * N + 3 + whirInv N Lw Cand M + 15 * (3 * N + 4))
+  exact bindB_le_ret (walk_foldRoundsTC hQ (by omega) (by simp; omega))
+    (C₂ := 2 * N + 3 + whirInv N Lw Cand M + 15 * (3 * N + 4))
     (foldRoundsB_le (Cand := Cand) (M := M) μ ℓ₀ hbc bρ i c _ pre hc hℓ (by omega) hds _ _ _
       (by omega))
-    (fun r l hl ↦ midTailB_le (Cand := Cand) (M := M) μ ℓ₀ hbc bρ i c c' level next pre hμ hc hℓ
-      hc' hℓ' hlq hK (by omega) (by omega) (by unfold doomK; omega)
-      (by rw [foldRoundsT_folds hl]; omega) (by rw [foldRoundsT_glued _ _ _ hl]; omega)
+    (fun r l hl₀ hl ↦ midTailB_le (Cand := Cand) (M := M) μ ℓ₀ hbc bρ i c c' level next pre hμ hc
+      hℓ hc' hℓ' hlq hK (by omega) (by omega) (by unfold doomK; omega)
+      ((CV.pays_foldRoundsTC level.fold s [] hQ (by omega) (by simp; omega)).ret_of_after hl₀
+        hl).1
+      (by rw [CV.erase_foldRoundsTC] at hl; rw [foldRoundsT_folds hl]; omega)
+      (by rw [CV.erase_foldRoundsTC] at hl; rw [foldRoundsT_glued _ _ _ hl]; omega)
       (by omega) hds) (by omega) (by omega)
 
 end Level
@@ -693,14 +741,18 @@ theorem whirB_le {R : ℕ} (hadm : Whir.Admissible μ R) (t : E) :
     have hlen : (level :: rest).length ≤ 8 := hw.1
     have hc : CandsWithin Lw (stackCandPrice Lw) (2 ^ 12) (Steps.candList μ R) :=
       fun W hW ↦ candList_le hadm hW
-    have := bindB_le (p := sumcheckRoundPoly 3 t none)
+    have := bindB_le_ret (p := CV.sumcheckRoundPolyC 3 t none) (walk_sumcheckRoundPolyC
+      (by norm_num) _ _)
       (C := 2 * N + 3 + whirInv N Lw (stackCandPrice Lw) (2 ^ 12) + 17 * (3 * N + 4))
       (roundPolyInvB_le ((whirPreWithB_inv μ bρ hbc hμ R t hc).mono
         (C' := whirInv N Lw (stackCandPrice Lw) (2 ^ 12)) (by simp only [whirInv]; omega)))
-      (fun quad ↦ levelsB_le (Cand := stackCandPrice Lw) (M := 2 ^ 12) μ laneBits hbc bρ hμ
-        (Params.certOf μ R) (level :: rest) 0 0 ⟨t, quad, [], []⟩ [] hok
+      (fun quad l₁ hl₁ ha ↦ levelsB_le (Cand := stackCandPrice Lw) (M := 2 ^ 12) μ laneBits hbc
+        bρ hμ (Params.certOf μ R) (level :: rest) 0 0 ⟨t, quad, [], []⟩ [] hok
         (levelsWired_queries μ _ hw.2.1)
-        ⟨by simp only [List.length_nil]; omega, by simp only [List.length_nil]; omega,
+        ⟨by have := (CV.pays_sumcheckRoundPolyC (count := 3) (by norm_num) t none).ret_of_after
+              hl₁ ha
+            exact this, by simp only [List.length_nil]; omega,
+          by simp only [List.length_nil]; omega,
           by simp only [List.length_nil]; omega, by simp⟩) (by omega) (by omega) h₀ l hl
     omega
   · simp only [step_steps]; exact le_bound_succ (by omega)
@@ -710,9 +762,9 @@ theorem stackedWithB_le (hμ : μ ≤ 30) {R : ℕ} {pc : Word → Counted (List
     (hpc : CandsWithin Lw Cand M pc) {tail : E → List Ev → List Ev → Counted Bool} {CT : ℕ}
     (hT : ∀ ρ, Within N Lw CT (tail ρ)) (hCT : 2 * N + 3 + whirInv N Lw Cand M ≤ CT) :
     Within N Lw (CT + (3 * N + 4)) (Steps.stackedWithB μ R bc pc tail) :=
-  bindB_le (sampleB_le (P := N + 1 + whirInv N Lw Cand M) (fun ρ h hg ↦ by
+  bindB_le walk_sampleChallenge (sampleB_le (P := N + 1 + whirInv N Lw Cand M) (fun ρ h hg ↦ by
       have := (whirPreWithB_inv μ ρ hbc hμ R (batchedTC bc ρ).val hpc) h hg
-      have := hg.1
+      have := hg.len
       have hb : (batchedTC bc ρ).steps ≤ 1655 := by
         simp only [batchedTC, priced_steps]; have := hbc.1; omega
       simp only [bind_steps, priced_steps, priced_val, whirInv] at *; omega) (le_refl _))

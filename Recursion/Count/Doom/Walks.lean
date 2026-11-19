@@ -71,9 +71,9 @@ theorem walk_verifyGkrGrandProductsC {depth : ℕ} (hd : depth ≤ 64) :
 
 theorem walk_abProgC : Walk abProgC := pays_abProgC.walk (Nat.zero_le _)
 
-theorem walk_queryFragC {depth t : ℕ} (hd : 1 ≤ depth) (ht : t ≤ 256) (i : ℕ) :
+theorem walk_queryFragC (depth : ℕ) {t : ℕ} (ht : t ≤ 256) (i : ℕ) :
     Walk (queryFragC depth t i) :=
-  (pays_queryFragC hd ht i).walk (lead_le (by norm_num))
+  (pays_queryFragC depth ht i).walk (lead_le (by norm_num))
 
 theorem walk_foldRoundsTC {n : ℕ} {s : WhirStateT} {lf : List E} (hq : s.quad.length ≤ 5)
     (hf : s.folds.length + n ≤ 64) (hl : lf.length + n ≤ 64) : Walk (foldRoundsTC n s lf) :=

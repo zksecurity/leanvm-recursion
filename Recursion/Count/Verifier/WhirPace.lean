@@ -233,7 +233,6 @@ theorem pays_whirLevelsC (logN laneFolds : ℕ) (eb : List E → E) {bp : ℕ �
     simp only [List.length_nil, Nat.zero_add] at hlf
     have hgl' : s1.glued.length = s.glued.length := by rw [hgl]
     have hml : logN - s1.folds.length ≤ 30 := by omega
-    have hdepth : 1 ≤ logN - s1.folds.length + level.logInvRate := by omega
     cases rest with
     | nil =>
       simp only [List.length_nil] at hg hs
@@ -245,7 +244,7 @@ theorem pays_whirLevelsC (logN laneFolds : ℕ) (eb : List E → E) {bp : ℕ �
       refine ⟨by parith, Paced.bind ((Pays.grindProofOfWork _).at_ (by parith))
         fun _ d2 ⟨_, hd2⟩ ↦ ?_⟩
       simp only [sampleQueriesC]
-      refine Paced.bind ((pays_sampleQueriesAuxC hdepth level.queries level.queries).at_
+      refine Paced.bind ((pays_sampleQueriesAuxC _ level.queries level.queries).at_
         (by parith)) fun qs d3 ⟨hqs, hd3⟩ ↦ ?_
       cexec
       intro lam
@@ -295,7 +294,7 @@ theorem pays_whirLevelsC (logN laneFolds : ℕ) (eb : List E → E) {bp : ℕ �
       refine ⟨by parith, Paced.bind ((Pays.grindProofOfWork _).at_ (by parith))
         fun _ d3 ⟨_, hd3⟩ ↦ ?_⟩
       simp only [sampleQueriesC]
-      refine Paced.bind ((pays_sampleQueriesAuxC hdepth level.queries level.queries).at_
+      refine Paced.bind ((pays_sampleQueriesAuxC _ level.queries level.queries).at_
         (by parith)) fun qs d4 ⟨hqs, hd4⟩ ↦ ?_
       cexec
       intro lam
