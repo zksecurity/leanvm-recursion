@@ -202,5 +202,57 @@ theorem pays_verifyKeccakC (logSteps : ℕ) {inst output : List E} (hi : inst.le
     omega
   · simp only [List.length_append, List.length_take]; omega
 
+theorem headD_point_le {l : List ColumnClaim} {B : ℕ} (h : ∀ c ∈ l, c.point.length ≤ B) :
+    (l.headD default).point.length ≤ B := by
+  cases l with
+  | nil => exact Nat.zero_le _
+  | cons c l => exact h c List.mem_cons_self
+
+/-- **The Keccak phase** on at most `208` claims of at most `36` coordinates. -/
+theorem pays_keccakPhaseClaimsC (layout : Layout) {claims : List ColumnClaim}
+    (hl : claims.length ≤ 208) (hp : ∀ c ∈ claims, c.point.length ≤ 36) :
+    Pays 30000 0 (keccakPhaseClaimsC layout claims) fun r ↦ r.1.length ≤ 209 ∧
+      (∀ c ∈ r.1, c.point.length ≤ 46) ∧ r.2.1.length ≤ 43 ∧ r.2.2.length = 64 := by
+  have hlanes : ∀ c ∈ claims.filter (fun c ↦ c.column ∈ keccakOutputColumns),
+      c.point.length ≤ 36 := fun c hc ↦ hp c (List.mem_of_mem_filter hc)
+  have hhead := headD_point_le hlanes
+  have hll : (claims.filter fun c ↦ c.column ∈ keccakOutputColumns).length ≤ 208 :=
+    (List.length_filter_le _ _).trans hl
+  have hreq : (claims.filter fun c ↦ c.column ∈ keccakOutputColumns).length *
+      (((claims.filter fun c ↦ c.column ∈ keccakOutputColumns).headD default).point.length + 30) ≤
+        208 * 66 := Nat.mul_le_mul hll (by omega)
+  have hrest : (claims.filter fun c ↦ c.column ∉ keccakOutputColumns).length ≤ 208 :=
+    (List.length_filter_le _ _).trans hl
+  intro c
+  rw [keccakPhaseClaimsC]
+  cexec
+  refine ⟨by omega, by omega, fun hP ↦ ⟨by omega, ?_⟩⟩
+  have h25 : ((claims.filter fun c ↦ c.column ∈ keccakOutputColumns).map (·.value)).length ≤ 25 := by
+    rw [List.length_map, ← List.length_map (f := ColumnClaim.column), hP.1]; decide
+  refine Paced.bind (((pays_verifyKeccakC _ (hhead) h25).frame 210).at_ (by omega))
+    fun r d ⟨hr, hd⟩ ↦ ?_
+  obtain ⟨outs, pt, sl⟩ := r
+  obtain ⟨ho1, hop, hpt, hsl⟩ := hr
+  cexec
+  refine ⟨by omega, ⟨?_, ?_, hpt, hsl⟩, by omega⟩
+  · simp only [List.length_append]
+    exact Nat.add_le_add ((List.length_filter_le _ _).trans hl) ho1
+  · intro x hx
+    rcases List.mem_append.mp hx with hx | hx
+    · exact (hp x (List.mem_of_mem_filter hx)).trans (by omega)
+    · exact hop x hx
+
+/-- **Ring switching** on at most `64` slices. -/
+theorem pays_ringSwitchDC {sv : List E} (hs : sv.length ≤ 64) :
+    Pays 0 0 (ringSwitchDC sv) fun r ↦ r.2.length = 64 := by
+  intro c
+  rw [ringSwitchDC]
+  simp only [bind_eq]
+  refine Paced.bind ((Pays.sampleChallenges_pos (n := ringMapShifts.length) (by decide)).at_
+    (Nat.zero_le _)) fun ch d ⟨_, hd⟩ ↦ ?_
+  have hR : ringPrice sv ≤ 2 ^ 20 := by unfold ringPrice; omega
+  cexec
+  exact ⟨by parith, by simp [ringCoefficients, kBits], by parith⟩
+
 end
 end Recursion.CV
