@@ -74,7 +74,7 @@ variable (prog : LeanIsaProgram) (input : PublicInput)
 def keccakConst (N Lw : ℕ) : ℕ :=
   4 * N + 2 * candP Lw + 10 * 2 ^ 12 + 64 + 24 * (3 * N + 4) + 3 * whirListPrice N Lw +
     (2 ^ 12 * (pubCandPrice 548 + 1) + (165 ^ 2 + 2 * 165 + 1) + 600) +
-    2 ^ 12 * (keccakRelPrice + 10)
+    2 ^ 12 * (keccakRelPrice + 2 * keccakFamPrice + 10)
 
 theorem whirTail_le {s : Sizes} {ρ : ℕ} (hadm : Whir.Admissible (verifierLayout prog s).stackLog ρ)
     (cl : List ColumnClaim) (y : E × (List E → E)) (ρ' : E) :
@@ -98,7 +98,8 @@ theorem keccakTail_le {s : Sizes} {ρ : ℕ}
   have hc := stackCands_le (Lw := Lw) prog hadm
   refine (keccakPartB_le prog s ρ (firstCandsWith_le (N := N) hc) hadm.2.1
     (CS := 4 * N + 2 * candP Lw + 10 * 2 ^ 12 + 64 + 21 * (3 * N + 4) +
-      3 * whirListPrice N Lw + 2 ^ 12 * (keccakRelPrice + 10)) (fun cl y h₀ l hl ↦ ?_)
+      3 * whirListPrice N Lw + 2 ^ 12 * (keccakRelPrice + 2 * keccakFamPrice + 10))
+    (fun cl y h₀ l hl ↦ ?_)
     (by simp only [candP]; omega) cl (by omega)).mono (by unfold keccakConst; omega)
   have := stackedWithB_le (N := N) (verifierLayout prog s).stackLog (R := ρ)
     (Doom.stackClaims prog s cl y) hc (fun ρ' ↦ whirTail_le prog hadm cl y ρ')

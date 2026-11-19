@@ -9,6 +9,7 @@ module
 public import RecursionStatement.Count.Doom.Keccak
 public import Recursion.Count.Doom.Pub
 public import Recursion.Count.Rel.Ring
+public import Recursion.Count.Rel.KeccakFam
 
 /-!
 # The counted Keccak reduction's values
@@ -68,22 +69,29 @@ theorem doomSampleNB_val₂ (a : List E → β → Counted Bool) : ∀ n acc,
     simp only [Steps.doomSampleNB, Doom.doomSampleNB, bindB_val₂, doomSampleB_val₂, noneB_val₂,
       doomSampleNB_val₂ a n]
 
-variable (f : β → List E → E) (r : β → Counted Bool)
+theorem famTest_val (v : Counted E) (t : E → Prop) [DecidablePred t] (b : Counted Bool) :
+    (Steps.famTest v t b).val = (decide (t v.val) && b.val) := by
+  simp only [Steps.famTest, bind_val, andThen_val]
+
+variable {f : β → List E → Counted E} {f' : β → List E → E} (hf : ∀ q acc, (f q acc).val = f' q acc)
+  (r : β → Counted Bool)
+
+include hf
 
 theorem sumcheckKB_val₂ (count : ℕ) : ∀ n acc claim,
     val₂ (Steps.sumcheckKB cl f r count n acc claim) =
-      Doom.sumcheckKB (fun h ↦ (cl h).val) f (fun q ↦ (r q).val) count n acc claim
+      Doom.sumcheckKB (fun h ↦ (cl h).val) f' (fun q ↦ (r q).val) count n acc claim
   | 0, _, _ => noneB_val₂
   | n + 1, acc, claim => by
-    simp only [Steps.sumcheckKB, Doom.sumcheckKB, bindB_val₂, roundKB_val₂, andThen_val, iteD_val₂,
-      doomSampleB_val₂, noneB_val₂, sumcheckKB_val₂ count n]
+    simp only [Steps.sumcheckKB, Doom.sumcheckKB, bindB_val₂, roundKB_val₂, famTest_val, hf,
+      iteD_val₂, doomSampleB_val₂, noneB_val₂, sumcheckKB_val₂ count n]
 
 theorem packKB_val₂ : ∀ rs acc value scale,
     val₂ (Steps.packKB cl f r rs acc value scale) =
-      Doom.packKB (fun h ↦ (cl h).val) f (fun q ↦ (r q).val) rs acc value scale
+      Doom.packKB (fun h ↦ (cl h).val) f' (fun q ↦ (r q).val) rs acc value scale
   | [], _, _, _ => noneB_val₂
   | rk :: rs, acc, value, scale => by
-    simp only [Steps.packKB, Doom.packKB, bindB_val₂, roundKB_val₂, andThen_val, iteD_val₂,
+    simp only [Steps.packKB, Doom.packKB, bindB_val₂, roundKB_val₂, famTest_val, hf, iteD_val₂,
       doomSampleB_val₂, noneB_val₂, packKB_val₂ rs]
 
 end Generic
@@ -92,47 +100,73 @@ section Reduction
 
 variable {β : Type} (cl : List Ev → Counted (List β)) (r : β → Counted Bool)
 
-theorem tailKB_val₂ (tq : β → States) (P : ℕ) (claim : KeccakClaim) (s : E)
-    (res : E × E × List E) (res2 : List E × E) :
+theorem tkTest_val {T : BitsC} {T' : States} (hT : ∀ m x j, (T m x j).val = T' m x j) (P : ℕ)
+    (s : E) (c p t : List E) (b : E) (rq : Counted Bool) :
+    (Steps.tkTest T P s c p t b rq).val = (decide (t.getD 0 0 + b * (t.getD 1 0 + b * t.getD 2 0) =
+      tkB T' P s c 0 p + b * (tkB T' P s c 1 p + b * tkB T' P s c 2 p)) && rq.val) := by
+  simp only [Steps.tkTest, bind_val, andThen_val, tkC_val hT]
+
+variable {tq : β → BitsC} {tq' : β → States} (htq : ∀ q m x j, (tq q m x j).val = tq' q m x j)
+
+include htq
+
+theorem tailKB_val₂ (P : ℕ) (claim : KeccakClaim) (s : E) (res : E × E × List E)
+    (res2 : List E × E) :
     val₂ (Steps.tailKB cl r tq P claim s res res2) =
-      Doom.tailKB (fun h ↦ (cl h).val) (fun q ↦ (r q).val) tq P claim s res res2 := by
-  simp only [Steps.tailKB, Doom.tailKB, bindB_val₂, doomReadNB_val₂, andThen_val, noneB_val₂,
-    doomSampleB_val₂]
+      Doom.tailKB (fun h ↦ (cl h).val) (fun q ↦ (r q).val) tq' P claim s res res2 := by
+  simp only [Steps.tailKB, Doom.tailKB, bindB_val₂, doomReadNB_val₂, famTest_val,
+    fun q ↦ phiC_val (htq q), noneB_val₂, doomSampleB_val₂, fun q ↦ tkTest_val (htq q)]
 
-theorem layerKB_val₂ (tq : β → States) (stp P : ℕ) (claim : KeccakClaim) :
+theorem layerKB_val₂ (stp P : ℕ) (claim : KeccakClaim) :
     val₂ (Steps.layerKB cl r tq stp P claim) =
-      Doom.layerKB (fun h ↦ (cl h).val) (fun q ↦ (r q).val) tq stp P claim := by
-  simp only [Steps.layerKB, Doom.layerKB, bindB_val₂, doomReadNB_val₂, andThen_val, noneB_val₂,
-    iteD_val₂, doomSampleB_val₂, packKB_val₂, sumcheckKB_val₂, tailKB_val₂]
+      Doom.layerKB (fun h ↦ (cl h).val) (fun q ↦ (r q).val) tq' stp P claim := by
+  simp only [Steps.layerKB, Doom.layerKB, bindB_val₂, doomReadNB_val₂, andC_val,
+    fun q ↦ claimTrueC_val (afterRoundC_val (htq q) stp) P claim, noneB_val₂, iteD_val₂, doomSampleB_val₂,
+    famTest_val, fun q ↦ gEvalC_val (htq q), packKB_val₂ cl (fun q acc ↦ fpC_val (htq q) P _ claim.weights claim.point acc),
+    sumcheckKB_val₂ cl (fun q acc ↦ fxC_val (htq q) P _ claim.weights _ _ acc),
+    tailKB_val₂ cl r htq]
 
-variable (qk : β → ℕ → K) (P : ℕ)
+omit htq
 
-theorem layersKB_val₂ : ∀ n d claim,
+variable {qk : β → ℕ → Counted K} {qk' : β → ℕ → K} (hqk : ∀ q n, (qk q n).val = qk' q n) (P : ℕ)
+
+include hqk
+
+theorem layersKB_val₂ (r : β → Counted Bool) : ∀ n d claim,
     val₂ (Steps.layersKB cl r qk P n d claim) =
-      Doom.layersKB (fun h ↦ (cl h).val) (fun q ↦ (r q).val) qk P n d claim
+      Doom.layersKB (fun h ↦ (cl h).val) (fun q ↦ (r q).val) qk' P n d claim
   | 0, _, _ => noneB_val₂
   | n + 1, d, claim => by
-    simp only [Steps.layersKB, Doom.layersKB, bindB_val₂, layerKB_val₂, iteD_val₂,
-      layersKB_val₂ n (d + 1)]
+    simp only [Steps.layersKB, Doom.layersKB, bindB_val₂,
+      layerKB_val₂ cl r (fun q ↦ statesAtC_val (P + 4) (hqk q) (d + 1)), iteD_val₂,
+      layersKB_val₂ r n (d + 1)]
 
 theorem inputKB_val₂ (claim : KeccakClaim) :
     val₂ (Steps.inputKB cl r qk P claim) =
-      Doom.inputKB (fun h ↦ (cl h).val) (fun q ↦ (r q).val) qk P claim := by
-  simp only [Steps.inputKB, Doom.inputKB, bindB_val₂, sumcheckKB_val₂, iteD_val₂, noneB_val₂,
-    doomReadNB_val₂, andThen_val]
+      Doom.inputKB (fun h ↦ (cl h).val) (fun q ↦ (r q).val) qk' P claim := by
+  simp only [Steps.inputKB, Doom.inputKB, bindB_val₂,
+    sumcheckKB_val₂ cl (fun q ↦ flC_val (hqk q) P claim), iteD_val₂, noneB_val₂,
+    sumcheckKB_val₂ cl (fun q ↦ fsC_val (hqk q) P claim _), doomReadNB_val₂, famTest_val,
+    fun q ↦ fsC_val (hqk q) P claim]
 
 theorem midKB_val₂ (inst segment lanesPt output : List E) (committed : E) :
     val₂ (Steps.midKB cl r qk P inst segment lanesPt output committed) =
-      Doom.midKB (fun h ↦ (cl h).val) (fun q ↦ (r q).val) qk P inst segment lanesPt output
+      Doom.midKB (fun h ↦ (cl h).val) (fun q ↦ (r q).val) qk' P inst segment lanesPt output
         committed := by
-  simp only [Steps.midKB, Doom.midKB, bindB_val₂, layersKB_val₂, andThen_val, iteD_val₂,
-    sumcheckKB_val₂, noneB_val₂, readB_val₂, doomedB_val, inputKB_val₂]
+  simp only [Steps.midKB, Doom.midKB, bindB_val₂, layersKB_val₂ cl hqk, andC_val,
+    fun q ↦ openTrueC_val (P + 4) (hqk q), iteD_val₂,
+    fun q c ↦ claimTrueC_val (statesAtC_val (P + 4) (hqk q) 12) P c,
+    sumcheckKB_val₂ cl (fun q ↦ foC_val (P + 4) (hqk q) inst segment lanesPt), noneB_val₂,
+    readB_val₂, doomedB_val, famTest_val, fun q ↦ foC_val (P + 4) (hqk q) inst segment lanesPt,
+    inputKB_val₂ cl _ hqk, all_val, fun q ↦ colTrueC_val (P + 4) (hqk q)]
 
 theorem gkrKB_val₂ (inst output : List E) :
     val₂ (Steps.gkrKB cl r qk P inst output) =
-      Doom.gkrKB (fun h ↦ (cl h).val) (fun q ↦ (r q).val) qk P inst output := by
-  simp only [Steps.gkrKB, Doom.gkrKB, bindB_val₂, doomSampleNB_val₂, andThen_val, iteD_val₂,
-    readB_val₂, doomedB_val, midKB_val₂]
+      Doom.gkrKB (fun h ↦ (cl h).val) (fun q ↦ (r q).val) qk' P inst output := by
+  simp only [Steps.gkrKB, Doom.gkrKB, bindB_val₂, doomSampleNB_val₂, andC_val,
+    fun q acc ↦ zeroOnC_val (startDeltaC_val (P + 4) (hqk q) inst output) acc 6, iteD_val₂,
+    readB_val₂, doomedB_val, fun q c ↦ claimTrueC_val (statesAtC_val (P + 4) (hqk q) 0) P c,
+    fun q ↦ openTrueC_val (P + 4) (hqk q), midKB_val₂ cl r hqk]
 
 end Reduction
 
@@ -152,7 +186,7 @@ theorem keccakPhaseKB_val₂ (prog : LeanIsaProgram) (s : Sizes)
     val₂ (Steps.keccakPhaseKB prog s cs claims) =
       Doom.keccakPhaseKB prog s (fun h ↦ (cs h).val) claims := by
   simp only [Steps.keccakPhaseKB, Doom.keccakPhaseKB, iteD_val₂, ite_true, bindB_val₂, noneB_val₂,
-    gkrKB_val₂, keccakColC_val]
+    gkrKB_val₂ _ _ (fun q n ↦ qkC_val (verifierLayout prog s) q n), keccakColC_val]
 
 variable (prog : LeanIsaProgram) (s : Sizes) (ρ : ℕ)
   (cs : List Ev → Counted (List (Column (verifierLayout prog s).stackLog)))
