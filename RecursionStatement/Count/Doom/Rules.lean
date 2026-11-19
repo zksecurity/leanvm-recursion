@@ -19,8 +19,7 @@ Each definition counts the doom of `RecursionStatement/Doom/Rules.lean` and
 `bindB` walks the first part and reads one of the two dooms, the history extended by the part's
 events a step per event before it; the reads append their event. `hdoomB cl r x h` finds the
 history's first commitment (a step per event before it), lists the candidates (`cl`, counted), and
-asks the relation `r` of each, one step each: a relation that doom is decided on is an oracle of
-the model.
+asks the counted relation `r` of each.
 -/
 
 namespace Recursion.Steps
@@ -159,15 +158,15 @@ def andThen (n : ℕ) (a : Bool) (b : Counted Bool) : Counted Bool := do
 def firstWord (h : List Ev) : Counted (Option Word) :=
   priced (h.length + 1) (LeanVM.Protocol.EndToEnd.Front.firstWord h)
 
-/-- **`hdoomB`, counted**: the candidates of the first commitment, and the relation asked of each,
-an oracle call. -/
+/-- **`hdoomB`, counted**: the candidates of the first commitment, and the counted relation `r`
+asked of each. -/
 def hdoomB {ι : Type} {O : ι → Type} (cl : Word → Counted (List (∀ i, O i))) {S : Type}
-    (r : S → (∀ i, O i) → Bool) (x : S) (h : List Ev) : Counted Bool := do
+    (r : S → (∀ i, O i) → Counted Bool) (x : S) (h : List Ev) : Counted Bool := do
   let w ← firstWord h
   match w with
   | some W => do
     let cs ← cl W
-    Counted.all cs fun o ↦ step (!r x o)
+    Counted.all cs fun o ↦ notC (r x o)
   | none => step false
 
 end

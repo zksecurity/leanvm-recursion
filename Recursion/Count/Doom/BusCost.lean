@@ -12,8 +12,9 @@ public import Recursion.Count.Doom.Within
 /-!
 # The bus phase's steps
 
-Over candidates within `Cl` steps and at most `M` (`CandsWithin`), the relation asked at the
-history's first word is within `Λ = N + Cl + 2M + 3` (`hdoomB_le`), and each definition of
+Over candidates within `Cl` steps and at most `M` (`CandsWithin`), a relation of at most `R`
+steps a candidate asked at the history's first word is within `Λ = N + Cl + M·(R + 2) + 3`
+(`hdoomB_le`), and each definition of
 `RecursionStatement/Count/Doom/Bus.lean` is within `Λ + j·S`, `S = 3N + 4`, for a `j` read off
 its nesting; a recursion through a sequence that reads an event keeps its constant
 (`bindB_le_consumes`). The table sumcheck's terms carry a property that grows by a test per
@@ -46,46 +47,51 @@ section Sumcheck
 
 variable {I : M3Instance} {cl : Word → Counted (List (∀ i, TheOracle I i))} {Cl M : ℕ}
   (hcl : CandsWithin Lw Cl M cl) {X : Type} (d : ℕ)
-  (rel : (j : ℕ) → SumcheckRound.Stmt X E j → (∀ i, TheOracle I i) → Bool)
+  {rel : (j : ℕ) → SumcheckRound.Stmt X E j → (∀ i, TheOracle I i) → Counted Bool} {R : ℕ}
 
 include hcl
 
-theorem wireRoundPolyB_le (j : ℕ) (s : SumcheckRound.Stmt X E j) (eq : Option E) :
-    Within N Lw (N + Cl + 2 * M + 3 + 3 * (3 * N + 4)) (Steps.wireRoundPolyB cl d rel j s eq) := by
-  have hd := hdoomB_le (N := N) hcl (rel j) s
+theorem wireRoundPolyB_le (j : ℕ) (s : SumcheckRound.Stmt X E j) (hs : ∀ o, (rel j s o).steps ≤ R)
+    (eq : Option E) :
+    Within N Lw (N + Cl + M * (R + 2) + 3 + 3 * (3 * N + 4)) (Steps.wireRoundPolyB cl d rel j s eq) := by
+  have hd := hdoomB_le (N := N) hcl (rel j) s hs
   cases eq with
   | none =>
     refine bindB_le_consumes consumes_readScalar (readB_le (fun _ ↦ hd) (le_refl _))
-      (fun _ ↦ bindB_le (C := N + Cl + 2 * M + 3 + 3 * (3 * N + 4)) (readNB_le hd _)
+      (fun _ ↦ bindB_le (C := N + Cl + M * (R + 2) + 3 + 3 * (3 * N + 4)) (readNB_le hd _)
         (fun _ ↦ noneB_le (le_refl 1)) (by omega) (by omega)) (by omega) ?_
     unfold doomK; omega
   | some _ =>
     exact bindB_le (readNB_le hd _) (fun _ ↦ noneB_le (le_refl 1)) (by omega) (by omega)
 
-theorem roundChallengeB_le (j : ℕ) (s : SumcheckRound.Stmt X E j) (msg : List E) :
-    Within N Lw (N + Cl + 2 * M + 3 + (3 * N + 4)) (Steps.roundChallengeB cl rel j s msg) :=
-  sampleB_le (fun _ ↦ hdoomB_le (N := N) hcl _ _) (by omega)
+theorem roundChallengeB_le (j : ℕ) (s : SumcheckRound.Stmt X E j) (msg : List E)
+    (hs : ∀ c o, (rel (j + 1) (s.1, (s.2.1.push c, polyEval msg c)) o).steps ≤ R) :
+    Within N Lw (N + Cl + M * (R + 2) + 3 + (3 * N + 4)) (Steps.roundChallengeB cl rel j s msg) :=
+  sampleB_le (fun c ↦ hdoomB_le (N := N) hcl _ _ (hs c)) (by omega)
 
-theorem sumcheckPostB_le (x : X) (m : ℕ) {j : ℕ} (cv : Vector E j) (r : List E × E) :
-    PredWithin N Lw (N + Cl + 2 * M + 5) (Steps.sumcheckPostB cl rel x m cv r) := fun h hg ↦ by
-  have := hdoomB_le hcl (rel m) (x, (vecOf m (cv.toList ++ r.1), r.2)) h hg
+theorem sumcheckPostB_le (x : X) (m : ℕ) (hs : ∀ v o, (rel m (x, v) o).steps ≤ R) {j : ℕ}
+    (cv : Vector E j) (r : List E × E) :
+    PredWithin N Lw (N + Cl + M * (R + 2) + 5) (Steps.sumcheckPostB cl rel x m cv r) := fun h hg ↦ by
+  have := hdoomB_le hcl (rel m) (x, (vecOf m (cv.toList ++ r.1), r.2)) (hs _) h hg
   have := andThen_steps_le 1 (decide (j + r.1.length = m))
     (Steps.hdoomB cl (rel m) (x, (vecOf m (cv.toList ++ r.1), r.2)) h)
   unfold Steps.sumcheckPostB
   omega
 
-theorem wireSumcheckB_le (x : X) (m : ℕ) :
-    ∀ (eqs : List (Option E)) (j : ℕ) (cv : Vector E j) (claim : E),
-      Within N Lw (N + Cl + 2 * M + 3 + 5 * (3 * N + 4))
+theorem wireSumcheckB_le (x : X) (m J : ℕ) (hrel : ∀ j, j ≤ J → ∀ v o, (rel j (x, v) o).steps ≤ R) :
+    ∀ (eqs : List (Option E)) (j : ℕ), j + eqs.length ≤ J → ∀ (cv : Vector E j) (claim : E),
+      Within N Lw (N + Cl + M * (R + 2) + 3 + 5 * (3 * N + 4))
         (Steps.wireSumcheckB cl d rel x m eqs j cv claim)
-  | [], _, _, _ => noneB_le (by omega)
-  | eq :: eqs, j, cv, claim => by
+  | [], _, _, _, _ => noneB_le (by omega)
+  | eq :: eqs, j, hj, cv, claim => by
+    simp only [List.length_cons] at hj
     unfold Steps.wireSumcheckB
-    refine bindB_le (C₂ := N + Cl + 2 * M + 3 + 4 * (3 * N + 4))
-      (wireRoundPolyB_le hcl d rel j _ eq) (fun msg ↦ ?_) (by omega) (by omega)
-    refine bindB_le_consumes consumes_sampleChallenge (roundChallengeB_le hcl rel j _ msg)
-      (fun c ↦ bindB_le (C := N + Cl + 2 * M + 3 + 6 * (3 * N + 4))
-        (wireSumcheckB_le x m eqs (j + 1) (cv.push c) (polyEval msg c))
+    refine bindB_le (C₂ := N + Cl + M * (R + 2) + 3 + 4 * (3 * N + 4))
+      (wireRoundPolyB_le hcl d j _ (hrel j (by omega) _) eq) (fun msg ↦ ?_) (by omega) (by omega)
+    refine bindB_le_consumes consumes_sampleChallenge
+      (roundChallengeB_le hcl j _ msg fun c ↦ hrel (j + 1) (by omega) _)
+      (fun c ↦ bindB_le (C := N + Cl + M * (R + 2) + 3 + 6 * (3 * N + 4))
+        (wireSumcheckB_le x m J hrel eqs (j + 1) (by omega) (cv.push c) (polyEval msg c))
         (fun _ ↦ noneB_le (le_refl 1)) (by omega) (by omega)) (by omega) ?_
     unfold doomK; omega
 
@@ -94,204 +100,223 @@ end Sumcheck
 section Gkr
 
 variable {I : M3Instance} {cl : Word → Counted (List (∀ i, TheOracle I i))} {Cl M : ℕ}
-  (hcl : CandsWithin Lw Cl M cl) {X : Type} {μ : ℕ}
-  (leaves : X → (∀ i, TheOracle I i) → Fin 3 → CMlPolynomialEval E μ)
-  (riders : X → (∀ i, TheOracle I i) → List (Σ τ : Fin (μ + 1), CMlPolynomialEval E τ))
+  (hcl : CandsWithin Lw Cl M cl) {X : Type} {R : ℕ}
 
 include hcl
 
 section Track
 
-variable {ρ m : ℕ} (T : Gkr.RiderTrack μ riders ρ m)
+variable {ρ m : ℕ}
+  {fr : (j : ℕ) → SumcheckRound.Stmt (Gkr.LayerX X E 3 m) E j → (∀ i, TheOracle I i) →
+    Counted Bool}
+  {cr : (i : ℕ) → Gkr.InterpStmt X E 3 m ρ i → (∀ i, TheOracle I i) → Counted Bool}
+  (hf : ∀ j s o, (fr j s o).steps ≤ R) (hc : ∀ i p o, (cr i p o).steps ≤ R)
 
-theorem interpB_le [∀ x o χ i u, Decidable (T.invU x o χ i u)]
-    (base : X × (Vector E m × (Fin 3 → CMlPolynomialEval E ρ))) :
-    ∀ (n i : ℕ) (pre : Vector E i), Within N Lw (N + Cl + 2 * M + 3 + 2 * (3 * N + 4))
-      (Steps.interpB cl leaves riders T base n i pre)
+include hc in
+theorem interpB_le (base : X × (Vector E m × (Fin 3 → CMlPolynomialEval E ρ))) :
+    ∀ (n i : ℕ) (pre : Vector E i), Within N Lw (N + Cl + M * (R + 2) + 3 + 2 * (3 * N + 4))
+      (Steps.interpB cl cr base n i pre)
   | 0, _, _ => noneB_le (by omega)
   | n + 1, i, pre => by
     unfold Steps.interpB
     refine bindB_le_consumes consumes_sampleChallenge
-      (sampleB_le (C := N + Cl + 2 * M + 3 + (3 * N + 4)) (fun _ ↦ hdoomB_le (N := N) hcl _ _)
-        (by omega))
-      (fun c ↦ bindB_le (C := N + Cl + 2 * M + 3 + 3 * (3 * N + 4))
+      (sampleB_le (C := N + Cl + M * (R + 2) + 3 + (3 * N + 4))
+        (fun _ ↦ hdoomB_le (N := N) hcl _ _ (hc _ _)) (by omega))
+      (fun c ↦ bindB_le (C := N + Cl + M * (R + 2) + 3 + 3 * (3 * N + 4))
         (interpB_le base n (i + 1) (pre.push c)) (fun _ ↦ noneB_le (le_refl 1))
         (by omega) (by omega)) (by omega) ?_
     unfold doomK; omega
 
-variable [∀ x o j v, Decidable (T.inv x o j v)] [∀ x o χ i u, Decidable (T.invU x o χ i u)]
-  (data : X)
+variable (data : X)
 
+include hf hc in
 theorem stepB_le (s : GkrState) :
-    Within N Lw (N + Cl + 2 * M + 3 + 10 * (3 * N + 4))
-      (Steps.stepB cl leaves riders T data s) := by
+    Within N Lw (N + Cl + M * (R + 2) + 3 + 10 * (3 * N + 4))
+      (Steps.stepB cl fr cr data s) := by
   unfold Steps.stepB
-  refine iteD_le 1 _ (C₁ := N + Cl + 2 * M + 3 + 9 * (3 * N + 4) + 2) ?_ (by omega)
-  refine bindB_le (C₂ := N + Cl + 2 * M + 3 + 8 * (3 * N + 4) + 2)
-    (sampleB_le (fun _ ↦ hdoomB_le (N := N) hcl _ _) (le_refl _)) (fun comb ↦ ?_) (by omega)
-        (by omega)
-  refine bindB_le (C₂ := N + Cl + 2 * M + 3 + 7 * (3 * N + 4) + 2)
-    (wireSumcheckB_le hcl _ _ _ _ _ _ _ _) (fun r ↦ ?_) (by omega) (by omega)
-  have hP0 := sumcheckPostB_le (N := N) hcl
-    (fun j ↦ memB (SumcheckRound.rel (Gkr.familyT 3 μ leaves riders ρ m T) j))
-    (layerStmtOf data m s, comb) m #v[] r
-  refine bindB_le (C₂ := N + Cl + 2 * M + 3 + 6 * (3 * N + 4) + 2)
+  refine iteD_le' 1 _ (C₁ := N + Cl + M * (R + 2) + 3 + 9 * (3 * N + 4) + 2) (fun hs ↦ ?_)
+    (by omega)
+  refine bindB_le (C₂ := N + Cl + M * (R + 2) + 3 + 8 * (3 * N + 4) + 2)
+    (sampleB_le (fun _ ↦ hdoomB_le (N := N) hcl _ _ (hf _ _)) (le_refl _)) (fun comb ↦ ?_)
+      (by omega) (by omega)
+  refine bindB_le (C₂ := N + Cl + M * (R + 2) + 3 + 7 * (3 * N + 4) + 2)
+    (wireSumcheckB_le hcl _ _ _ m (fun j _ _ o ↦ hf j _ o) _ 0 (by simp [hs.1]) _ _) (fun r ↦ ?_)
+      (by omega) (by omega)
+  have hP0 := sumcheckPostB_le (N := N) hcl (layerStmtOf data m s, comb) m (fun _ o ↦ hf m _ o) #v[] r
+  refine bindB_le (C₂ := N + Cl + M * (R + 2) + 3 + 6 * (3 * N + 4) + 2)
     (readNB_le hP0 _) (fun child0 ↦ ?_) (by omega) (by omega)
-  have hP1 : PredWithin N Lw (N + Cl + 2 * M + 7) (fun h ↦ Steps.andThen 1
-      (decide (child0.length = 2 ^ ρ - 1 + 1)) (Steps.sumcheckPostB cl
-        (fun j ↦ memB (SumcheckRound.rel (Gkr.familyT 3 μ leaves riders ρ m T) j))
+  have hP1 : PredWithin N Lw (N + Cl + M * (R + 2) + 7) (fun h ↦ Steps.andThen 1
+      (decide (child0.length = 2 ^ ρ - 1 + 1)) (Steps.sumcheckPostB cl fr
         (layerStmtOf data m s, comb) m #v[] r h)) := fun h hg ↦ by
     dsimp only
     have := hP0 h hg
-    have := andThen_steps_le 1 (decide (child0.length = 2 ^ ρ - 1 + 1)) (Steps.sumcheckPostB cl
-        (fun j ↦ memB (SumcheckRound.rel (Gkr.familyT 3 μ leaves riders ρ m T) j))
+    have := andThen_steps_le 1 (decide (child0.length = 2 ^ ρ - 1 + 1)) (Steps.sumcheckPostB cl fr
         (layerStmtOf data m s, comb) m #v[] r h)
     omega
-  refine bindB_le (C₂ := N + Cl + 2 * M + 3 + 5 * (3 * N + 4) + 2)
+  refine bindB_le (C₂ := N + Cl + M * (R + 2) + 3 + 5 * (3 * N + 4) + 2)
     (readNB_le hP1 _) (fun child1 ↦ ?_) (by omega) (by omega)
-  have hP2 : PredWithin N Lw (N + Cl + 2 * M + 9) (fun h ↦ Steps.andThen 1
+  have hP2 : PredWithin N Lw (N + Cl + M * (R + 2) + 9) (fun h ↦ Steps.andThen 1
       (decide (child1.length = 2 ^ ρ - 1 + 1)) (Steps.andThen 1
-      (decide (child0.length = 2 ^ ρ - 1 + 1)) (Steps.sumcheckPostB cl
-        (fun j ↦ memB (SumcheckRound.rel (Gkr.familyT 3 μ leaves riders ρ m T) j))
+      (decide (child0.length = 2 ^ ρ - 1 + 1)) (Steps.sumcheckPostB cl fr
         (layerStmtOf data m s, comb) m #v[] r h))) := fun h hg ↦ by
     dsimp only
     have h1 := hP1 h hg
     dsimp only at h1
     have := andThen_steps_le 1 (decide (child1.length = 2 ^ ρ - 1 + 1)) (Steps.andThen 1
-      (decide (child0.length = 2 ^ ρ - 1 + 1)) (Steps.sumcheckPostB cl
-        (fun j ↦ memB (SumcheckRound.rel (Gkr.familyT 3 μ leaves riders ρ m T) j))
+      (decide (child0.length = 2 ^ ρ - 1 + 1)) (Steps.sumcheckPostB cl fr
         (layerStmtOf data m s, comb) m #v[] r h))
     omega
-  refine bindB_le (C₂ := N + Cl + 2 * M + 3 + 4 * (3 * N + 4) + 2)
+  refine bindB_le (C₂ := N + Cl + M * (R + 2) + 3 + 4 * (3 * N + 4) + 2)
     (readNB_le hP2 _) (fun child2 ↦ ?_) (by omega) (by omega)
-  refine iteD_le 1 _ (C₁ := N + Cl + 2 * M + 3 + 4 * (3 * N + 4)) ?_ (by omega)
-  refine bindB_le (C₂ := N + Cl + 2 * M + 3 + 3 * (3 * N + 4)) (noneB_le (le_refl 1))
+  refine iteD_le 1 _ (C₁ := N + Cl + M * (R + 2) + 3 + 4 * (3 * N + 4)) ?_ (by omega)
+  refine bindB_le (C₂ := N + Cl + M * (R + 2) + 3 + 3 * (3 * N + 4)) (noneB_le (le_refl 1))
     (fun _ ↦ ?_) (by omega) (by omega)
-  exact bindB_le (interpB_le hcl leaves riders T _ _ _ _) (fun _ ↦ noneB_le (le_refl 1))
+  exact bindB_le (interpB_le hcl hc _ _ _ _) (fun _ ↦ noneB_le (le_refl 1))
     (by omega) (by omega)
 
 end Track
 
-variable (data : X)
+variable {μ : ℕ}
+  {famR : (n m j : ℕ) → SumcheckRound.Stmt (Gkr.LayerX X E 3 m) E j → (∀ i, TheOracle I i) →
+    Counted Bool}
+  {childR : (n m i : ℕ) → Gkr.InterpStmt X E 3 m (ρOf n) i → (∀ i, TheOracle I i) → Counted Bool}
+  (hF : ∀ n m, m + n = μ → n ≠ 0 → ∀ j s o, (famR n m j s o).steps ≤ R)
+  (hC : ∀ n m, m + n = μ → n ≠ 0 → ∀ i p o, (childR n m i p o).steps ≤ R) (data : X)
 
-theorem gkrLayersB_le : ∀ (n m : ℕ) (h : m + n = μ) (s : GkrState),
-    Within N Lw (N + Cl + 2 * M + 3 + 11 * (3 * N + 4))
-      (Steps.gkrLayersB cl leaves riders data n m h s)
+include hF hC
+
+theorem gkrLayersB_le : ∀ (n m : ℕ) (_h : m + n = μ) (s : GkrState),
+    Within N Lw (N + Cl + M * (R + 2) + 3 + 11 * (3 * N + 4))
+      (Steps.gkrLayersB cl famR childR data n m s)
   | 0, _, _, _ => noneB_le (by omega)
   | 1, m, h, s => by
     unfold Steps.gkrLayersB
     refine bindB_le_consumes (C₂ := 1) (consumes_gkrStep _ _)
-      (stepB_le hcl leaves riders _ data s) (fun _ ↦ noneB_le (le_refl 1)) (by omega) ?_
+      (stepB_le hcl (hF 1 m h one_ne_zero) (hC 1 m h one_ne_zero) data s) (fun _ ↦ noneB_le (le_refl 1)) (by omega) ?_
     unfold doomK; omega
   | n + 2, m, h, s => by
     unfold Steps.gkrLayersB
     split
-    · refine bindB_le_consumes (consumes_gkrStep _ _) (stepB_le hcl leaves riders _ data s)
+    · refine bindB_le_consumes (consumes_gkrStep _ _)
+        (stepB_le hcl (hF (n + 2) m h (by omega)) (hC (n + 2) m h (by omega)) data s)
         (fun s' ↦ gkrLayersB_le (n + 1) (m + 1) (by omega) s') (by omega) ?_
       unfold doomK; omega
-    · refine bindB_le_consumes (consumes_gkrStep _ _) (stepB_le hcl leaves riders _ data s)
+    · refine bindB_le_consumes (consumes_gkrStep _ _)
+        (stepB_le hcl (hF (n + 2) m h (by omega)) (hC (n + 2) m h (by omega)) data s)
         (fun s' ↦ gkrLayersB_le n (m + 2) (by omega) s') (by omega) ?_
       unfold doomK; omega
 
 end Gkr
 
+/-- **The bus phase's relations within `R` steps a candidate**, the table sumcheck's at stages of
+at most `J` challenges. -/
+structure BusRelsWithin (I : M3Instance) (hI : Bus.Conditions I)
+    (rd : (∀ i, TheOracle I i) → Counted (CellReader I)) (input : I.Stmt) (R J : ℕ) : Prop where
+  after : ∀ x o, (afterR I rd x o).steps ≤ R
+  relIn : ∀ x o, (relInR I rd x o).steps ≤ R
+  relOut : ∀ x o, (relOutR I rd x o).steps ≤ R
+  fam : ∀ n m, m + n = I.μBus → n ≠ 0 → ∀ j x o, (famR I rd n m j x o).steps ≤ R
+  child : ∀ n m, m + n = I.μBus → n ≠ 0 → ∀ i x o, (childR I rd n m i x o).steps ≤ R
+  seam : ∀ (w : BusWit) o, (seamR I rd (input, Bus.busOut hI (w.layer I input) (w.vals I)) o).steps ≤ R
+  table : ∀ j, j ≤ J → ∀ (w : BusWit) ξ v o,
+    (tableR I rd j ((busStmt I hI input w, ξ), v) o).steps ≤ R
+  τmax_le : I.τmax ≤ J
+
 section Phase
 
 variable (I : M3Instance) (hI : Bus.Conditions I) {cl : Word → Counted (List (∀ i, TheOracle I i))}
-  {Cl M : ℕ} (hcl : CandsWithin Lw Cl M cl) (input : I.Stmt) (layout : Verifier.Layout)
+  {Cl M : ℕ} (hcl : CandsWithin Lw Cl M cl) {rd : (∀ i, TheOracle I i) → Counted (CellReader I)}
+  (input : I.Stmt) {R J : ℕ} (hB : BusRelsWithin I hI rd input R J) (layout : Verifier.Layout)
 
-include hcl
+include hcl hB
 
-theorem abB4_le : Within N Lw (N + Cl + 2 * M + 3 + 2 * (3 * N + 4)) (Steps.abB4 I cl input) :=
-  bindB_le (noMoveB_le (fun _ ↦ hdoomB_le (N := N) hcl _ _) (le_refl _)) (fun _ ↦ noneB_le (le_refl
-      1))
-    (by omega) (by omega)
+theorem abB4_le :
+    Within N Lw (N + Cl + M * (R + 2) + 3 + 2 * (3 * N + 4)) (Steps.abB4 I cl rd input) :=
+  bindB_le (noMoveB_le (fun _ ↦ hdoomB_le (N := N) hcl _ _ (hB.after _)) (le_refl _))
+    (fun _ ↦ noneB_le (le_refl 1)) (by omega) (by omega)
 
 theorem gkrB_le (data : Bus.Data I) :
-    Within N Lw (N + Cl + 2 * M + 3 + 15 * (3 * N + 4)) (Steps.gkrB I cl data) := by
+    Within N Lw (N + Cl + M * (R + 2) + 3 + 15 * (3 * N + 4)) (Steps.gkrB I cl rd data) := by
   unfold Steps.gkrB
-  refine bindB_le (C₂ := N + Cl + 2 * M + 3 + 14 * (3 * N + 4))
-    (readB_le (fun _ ↦ hdoomB_le (N := N) hcl _ _) (le_refl _)) (fun shared ↦ ?_) (by omega)
-        (by omega)
-  have hc : ∀ count, PredWithin N Lw (N + Cl + 2 * M + 6) (fun h ↦ Steps.orC
-      (step (decide (count = 0))) (Steps.hdoomB cl
-        (memB (Gkr.relIn 3 I.μBus (Bus.leaves I) (Bus.riders I))) (data, ![shared, shared, count])
+  refine bindB_le (C₂ := N + Cl + M * (R + 2) + 3 + 14 * (3 * N + 4))
+    (readB_le (fun _ ↦ hdoomB_le (N := N) hcl _ _ (hB.after _)) (le_refl _)) (fun shared ↦ ?_)
+      (by omega) (by omega)
+  have hc : ∀ count, PredWithin N Lw (N + Cl + M * (R + 2) + 6) (fun h ↦ Steps.orC
+      (step (decide (count = 0))) (Steps.hdoomB cl (relInR I rd) (data, ![shared, shared, count])
         h)) := fun count h hg ↦ by
     dsimp only
-    have := hdoomB_le (N := N) hcl (memB (Gkr.relIn 3 I.μBus (Bus.leaves I) (Bus.riders I)))
-      (data, ![shared, shared, count]) h hg
-    have := orC_steps_le (step (decide (count = 0))) (Steps.hdoomB cl
-        (memB (Gkr.relIn 3 I.μBus (Bus.leaves I) (Bus.riders I))) (data, ![shared, shared, count])
-        h)
+    have := hdoomB_le (N := N) hcl (relInR I rd) (data, ![shared, shared, count]) (hB.relIn _) h hg
+    have := orC_steps_le (step (decide (count = 0))) (Steps.hdoomB cl (relInR I rd)
+      (data, ![shared, shared, count]) h)
     simp only [step_steps] at this
     omega
-  refine bindB_le (C₂ := N + Cl + 2 * M + 3 + 12 * (3 * N + 4) + 1)
+  refine bindB_le (C₂ := N + Cl + M * (R + 2) + 3 + 12 * (3 * N + 4) + 1)
     (readB_le hc (le_refl _)) (fun count ↦ ?_) (by omega) (by omega)
-  exact iteE_le 1 _ (C₁ := 2 * (3 * N + 4)) (C₂ := N + Cl + 2 * M + 3 + 12 * (3 * N + 4))
+  exact iteE_le 1 _ (C₁ := 2 * (3 * N + 4)) (C₂ := N + Cl + M * (R + 2) + 3 + 12 * (3 * N + 4))
     (bindB_le (trueB_le (le_refl 1)) (fun _ ↦ noneB_le (le_refl 1)) (by omega) (by omega))
-    (bindB_le (gkrLayersB_le hcl _ _ data _ _ _ _) (fun _ ↦ noneB_le (le_refl 1)) (by omega)
-      (by omega)) (by omega) (by omega)
+    (bindB_le (gkrLayersB_le hcl hB.fam hB.child data _ _ (by simp) _)
+      (fun _ ↦ noneB_le (le_refl 1)) (by omega) (by omega)) (by omega) (by omega)
 
 theorem busAtB_le (w : BusWit) :
-    PredWithin N Lw (N + Cl + 2 * M + 5) (Steps.busAtB I hI cl input w) := fun h hg ↦ by
-  have := hdoomB_le (N := N) hcl (memB (Seam.bus I))
-    (input, Bus.busOut hI (w.layer I input) (w.vals I)) h hg
+    PredWithin N Lw (N + Cl + M * (R + 2) + 5) (Steps.busAtB I hI cl rd input w) := fun h hg ↦ by
+  have := hdoomB_le (N := N) hcl (seamR I rd)
+    (input, Bus.busOut hI (w.layer I input) (w.vals I)) (hB.seam w) h hg
   have := andThen_steps_le 1 (decide (w.point.length = I.μBus) && decide (w.values.length = 3) &&
-    decide (w.memory.length = 3)) (Steps.hdoomB cl (memB (Seam.bus I))
+    decide (w.memory.length = 3)) (Steps.hdoomB cl (seamR I rd)
       (input, Bus.busOut hI (w.layer I input) (w.vals I)) h)
   unfold Steps.busAtB
   omega
 
 theorem busTailB4_le {dK : BusWit → List Ev → List Ev → Counted Bool} {CK : ℕ}
-    (hK : ∀ w, Within N Lw CK (dK w)) (hCK : N + Cl + 2 * M + 3 + 3 * (3 * N + 4) ≤ CK)
+    (hK : ∀ w, Within N Lw CK (dK w)) (hCK : N + Cl + M * (R + 2) + 3 + 3 * (3 * N + 4) ≤ CK)
     (alphas : List E) (beta : E) (x : E × List E × List E) :
-    Within N Lw (CK + 4 * (3 * N + 4)) (Steps.busTailB4 I hI cl input dK alphas beta x) := by
+    Within N Lw (CK + 4 * (3 * N + 4)) (Steps.busTailB4 I hI cl rd input dK alphas beta x) := by
   obtain ⟨countRoot, point, values⟩ := x
   unfold Steps.busTailB4
-  have hP : PredWithin N Lw (N + Cl + 2 * M + 5) (fun h ↦ Steps.andThen 1
+  have hP : PredWithin N Lw (N + Cl + M * (R + 2) + 5) (fun h ↦ Steps.andThen 1
       (decide (point.length = I.μBus) && decide (values.length = 3))
-      (Steps.hdoomB cl (memB (Gkr.relOut 3 I.μBus (Bus.leaves I) (Bus.riders I)))
+      (Steps.hdoomB cl (relOutR I rd)
         (layerStmtOf (input, (toAlpha alphas, beta)) I.μBus ⟨values, point⟩) h)) := fun h hg ↦ by
     dsimp only
-    have h1 := hdoomB_le (N := N) hcl (memB (Gkr.relOut 3 I.μBus (Bus.leaves I) (Bus.riders I)))
-      (layerStmtOf (input, (toAlpha alphas, beta)) I.μBus ⟨values, point⟩) h hg
+    have h1 := hdoomB_le (N := N) hcl (relOutR I rd)
+      (layerStmtOf (input, (toAlpha alphas, beta)) I.μBus ⟨values, point⟩) (hB.relOut _) h hg
     have h2 := andThen_steps_le 1 (decide (point.length = I.μBus) && decide (values.length = 3))
-      (Steps.hdoomB cl (memB (Gkr.relOut 3 I.μBus (Bus.leaves I) (Bus.riders I)))
+      (Steps.hdoomB cl (relOutR I rd)
         (layerStmtOf (input, (toAlpha alphas, beta)) I.μBus ⟨values, point⟩) h)
     omega
   refine bindB_le (C₂ := CK + 3 * (3 * N + 4)) (noneB_le (le_refl 1)) (fun _ ↦ ?_)
     (by omega) (by omega)
   refine bindB_le (C₂ := CK + 2 * (3 * N + 4)) (readNB_le hP _) (fun memory ↦ ?_)
     (by omega) (by omega)
-  have hm : PredWithin N Lw (N + Cl + 2 * M + 7) (fun h ↦ Steps.andThen 1
+  have hm : PredWithin N Lw (N + Cl + M * (R + 2) + 7) (fun h ↦ Steps.andThen 1
       (decide (memory.length = 3)) (Steps.andThen 1
       (decide (point.length = I.μBus) && decide (values.length = 3))
-      (Steps.hdoomB cl (memB (Gkr.relOut 3 I.μBus (Bus.leaves I) (Bus.riders I)))
+      (Steps.hdoomB cl (relOutR I rd)
         (layerStmtOf (input, (toAlpha alphas, beta)) I.μBus ⟨values, point⟩) h))) := fun h hg ↦ by
     dsimp only
     have h1 := hP h hg
     dsimp only at h1
     have h2 := andThen_steps_le 1 (decide (memory.length = 3)) (Steps.andThen 1
       (decide (point.length = I.μBus) && decide (values.length = 3))
-      (Steps.hdoomB cl (memB (Gkr.relOut 3 I.μBus (Bus.leaves I) (Bus.riders I)))
+      (Steps.hdoomB cl (relOutR I rd)
         (layerStmtOf (input, (toAlpha alphas, beta)) I.μBus ⟨values, point⟩) h))
     omega
   refine bindB_le (C₂ := CK + (3 * N + 4)) (readB_le (fun _ ↦ hm) (le_refl _)) (fun mf ↦ ?_)
     (by omega) (by omega)
-  exact bindB_le (readB_le (fun _ ↦ busAtB_le I hI hcl input _) (le_refl _)) (fun bf ↦ hK _)
+  exact bindB_le (readB_le (fun _ ↦ busAtB_le I hI hcl input hB _) (le_refl _)) (fun bf ↦ hK _)
     (by omega) (by omega)
 
 theorem busThenB4_le {dK : BusWit → List Ev → List Ev → Counted Bool} {CK : ℕ}
-    (hK : ∀ w, Within N Lw CK (dK w)) (hCK : N + Cl + 2 * M + 3 + 11 * (3 * N + 4) ≤ CK) :
-    Within N Lw (CK + 7 * (3 * N + 4)) (Steps.busThenB4 I hI cl input layout dK) := by
+    (hK : ∀ w, Within N Lw CK (dK w)) (hCK : N + Cl + M * (R + 2) + 3 + 11 * (3 * N + 4) ≤ CK) :
+    Within N Lw (CK + 7 * (3 * N + 4)) (Steps.busThenB4 I hI cl rd input layout dK) := by
   unfold Steps.busThenB4
-  refine bindB_le (C₂ := CK + 5 * (3 * N + 4) + 2) (abB4_le I hcl input) (fun ab ↦ ?_)
+  refine bindB_le (C₂ := CK + 5 * (3 * N + 4) + 2) (abB4_le I hI hcl input hB) (fun ab ↦ ?_)
     (by omega) (by omega)
   refine iteD_le 1 _ (C₁ := CK + 5 * (3 * N + 4)) ?_ (by omega)
-  exact bindB_le (gkrB_le I hcl _) (busTailB4_le I hI hcl input hK (by omega) _ _) (by omega)
-    (by omega)
+  exact bindB_le (gkrB_le I hI hcl input hB _)
+    (fun x ↦ busTailB4_le I hI hcl input hB hK (by omega) _ _ x) (by omega) (by omega)
 
-omit hcl in
+omit hcl hB in
 theorem tableTermsB_le : ∀ (rows : List (Table × ℕ × List Form × E)) (P : List Ev → Counted Bool)
     (Pc : ℕ), PredWithin N Lw Pc P →
       Within N Lw (Pc + 2 * rows.length + 3 * (3 * N + 4)) (Steps.tableTermsB P rows)
@@ -305,46 +330,58 @@ theorem tableTermsB_le : ∀ (rows : List (Table × ℕ × List Form × E)) (P :
       omega
     · simp only [List.length_cons]; unfold doomK; omega
 
-omit hcl in
+omit hcl hB in
 theorem length_rowsOf (layout : Verifier.Layout) (bus : BusResult) (point : List E) :
     (EndToEnd.Front.rowsOf layout bus point).length ≤ 6 := by
   unfold EndToEnd.Front.rowsOf
   rw [List.length_zip]
   exact (Nat.min_le_left _ _).trans (le_of_eq rfl)
 
-theorem tableSumcheckB_le (w : BusWit) (ξ : E) :
-    Within N Lw (N + Cl + 2 * M + 19 + 7 * (3 * N + 4))
-      (Steps.tableSumcheckB I hI cl input layout w ξ) := by
+theorem tableSumcheckB_le (hn : layout.tableLogHeights.foldl max 0 ≤ J) (w : BusWit) (ξ : E) :
+    Within N Lw (N + Cl + M * (R + 2) + 19 + 7 * (3 * N + 4))
+      (Steps.tableSumcheckB I hI cl rd input layout w ξ) := by
   unfold Steps.tableSumcheckB
-  refine bindB_le (C₂ := N + Cl + 2 * M + 19 + 6 * (3 * N + 4))
-    (wireSumcheckB_le hcl _ _ _ _ _ _ _ _) (fun r ↦ ?_) (by omega) (by omega)
+  have hrel : ∀ j, j ≤ J → ∀ (x : SumcheckRound.Stmt (TableSumcheck.Data I) E j) o,
+      x.1 = (busStmt I hI input w, ξ) → (tableR I rd j x o).steps ≤ R := fun j hj x o hx ↦ by
+    obtain ⟨x1, v⟩ := x
+    simp only at hx
+    subst hx
+    exact hB.table j hj w ξ v o
+  refine bindB_le (C₂ := N + Cl + M * (R + 2) + 19 + 6 * (3 * N + 4))
+    (wireSumcheckB_le hcl _ _ _ J (fun j hj v o ↦ hB.table j hj w ξ v o) _ 0
+      (by simpa using hn) _ _) (fun r ↦ ?_) (by omega) (by omega)
   have hrows := length_rowsOf layout (w.result layout) r.1.reverse
   have := tableTermsB_le (N := N) (EndToEnd.Front.rowsOf layout (w.result layout) r.1.reverse)
     _ _
-    (sumcheckPostB_le hcl (tableRelB I) (busStmt I hI input w, ξ) I.τmax #v[] r)
-  exact bindB_le (this.mono (C' := N + Cl + 2 * M + 19 + 5 * (3 * N + 4)) (by omega))
+    (sumcheckPostB_le hcl (busStmt I hI input w, ξ) I.τmax
+      (fun v o ↦ hB.table _ hB.τmax_le w ξ v o) #v[] r)
+  exact bindB_le (this.mono (C' := N + Cl + M * (R + 2) + 19 + 5 * (3 * N + 4)) (by omega))
     (fun _ ↦ noneB_le (le_refl 1)) (by omega) (by omega)
 
-theorem tablePhaseB_le (w : BusWit) :
-    Within N Lw (N + Cl + 2 * M + 19 + 9 * (3 * N + 4))
-      (Steps.tablePhaseB I hI cl input layout w) :=
-  bindB_le (C₂ := N + Cl + 2 * M + 19 + 8 * (3 * N + 4))
-    (sampleB_le (fun _ ↦ hdoomB_le (N := N) hcl _ _) (le_refl _))
-    (fun ξ ↦ bindB_le (tableSumcheckB_le I hI hcl input layout w ξ) (fun _ ↦ noneB_le (le_refl 1))
-      (by omega) (by omega)) (by omega) (by omega)
+theorem tablePhaseB_le (hn : layout.tableLogHeights.foldl max 0 ≤ J) (w : BusWit) :
+    Within N Lw (N + Cl + M * (R + 2) + 19 + 9 * (3 * N + 4))
+      (Steps.tablePhaseB I hI cl rd input layout w) :=
+  bindB_le (C₂ := N + Cl + M * (R + 2) + 19 + 8 * (3 * N + 4))
+    (sampleB_le (fun _ ↦ hdoomB_le (N := N) hcl _ _ (hB.table 0 (Nat.zero_le _) w _ _)) (le_refl _))
+    (fun ξ ↦ bindB_le (tableSumcheckB_le I hI hcl input hB layout hn w ξ)
+      (fun _ ↦ noneB_le (le_refl 1)) (by omega) (by omega)) (by omega) (by omega)
 
 end Phase
 
 /-- **The bus phase and the table sumcheck**, within `Λ + 18 + 18·S`. -/
 theorem busTableB_le (prog : LeanIsaProgram) (s : Sizes) (fl : Option (KeccakRegion (shape prog s)))
     {cl : Word → Counted (List (∀ i, TheOracle (leanIsaWith prog s fl) i))} {Cl M : ℕ}
-    (hcl : CandsWithin Lw Cl M cl) (input : PublicInput) :
-    Within N Lw (N + Cl + 2 * M + 21 + 18 * (3 * N + 4)) (Steps.busTableB prog s fl cl input) := by
+    (hcl : CandsWithin Lw Cl M cl) (input : PublicInput) {R J : ℕ}
+    (hB : BusRelsWithin (leanIsaWith prog s fl) (leanIsaWith_conditions prog s fl)
+      (leanIsaRd prog s fl) input R J)
+    (hn : (verifierLayout prog s).tableLogHeights.foldl max 0 ≤ J) :
+    Within N Lw (N + Cl + M * (R + 2) + 21 + 18 * (3 * N + 4))
+      (Steps.busTableB prog s fl cl input) := by
   unfold Steps.busTableB
-  refine (busThenB4_le (leanIsaWith prog s fl) (leanIsaWith_conditions prog s fl) hcl input
-    (verifierLayout prog s) (CK := N + Cl + 2 * M + 21 + 11 * (3 * N + 4)) (fun w ↦ ?_)
+  refine (busThenB4_le (leanIsaWith prog s fl) (leanIsaWith_conditions prog s fl) hcl input hB
+    (verifierLayout prog s) (CK := N + Cl + M * (R + 2) + 21 + 11 * (3 * N + 4)) (fun w ↦ ?_)
     (by omega)).mono (by omega)
-  exact iteD_le 1 _ (tablePhaseB_le _ _ hcl input _ w) (by omega)
+  exact iteD_le 1 _ (tablePhaseB_le _ _ hcl input hB _ hn w) (by omega)
 
 end
 end Recursion.Steps

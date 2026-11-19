@@ -7,16 +7,18 @@
 module
 
 public import RecursionStatement.Count.Doom.Rules
-public import RecursionStatement.Doom.Table
+public import RecursionStatement.Count.Rel.Table
+public import RecursionStatement.Count.Rel.LeanIsa
 
 /-!
 # The bus phase and the table sumcheck, counted
 
 Each definition counts the doom of `RecursionStatement/Doom/Bus.lean` and
 `RecursionStatement/Doom/Table.lean` of the same name, over counted candidates `cl`. The relations
-(`memB`, `tableRelB`) are asked of each candidate, one oracle call each; the statements they are
-asked at and the tests on the values read (lengths, equalities) are the specification's, one step
-each.
+are asked of each candidate counted (`RecursionStatement/Count/Rel/Bus.lean`,
+`RecursionStatement/Count/Rel/Table.lean`), the candidate's stack read through a counted reader
+`rd o` (for leanISA, the stack order and `leanIsaCellC`); the tests on the values read (lengths,
+equalities) are one step each.
 -/
 
 namespace Recursion.Steps
@@ -41,7 +43,7 @@ def readNB (P : List Ev → Counted Bool) : ℕ → List Ev → List Ev → Coun
 section Sumcheck
 
 variable {I : M3Instance} (cl : Word → Counted (List (∀ i, TheOracle I i))) {X : Type} (d : ℕ)
-  (rel : (j : ℕ) → SumcheckRound.Stmt X E j → (∀ i, TheOracle I i) → Bool)
+  (rel : (j : ℕ) → SumcheckRound.Stmt X E j → (∀ i, TheOracle I i) → Counted Bool)
 
 /-- **`wireRoundPolyB`, counted.** -/
 def wireRoundPolyB (j : ℕ) (s : SumcheckRound.Stmt X E j) :
@@ -83,21 +85,17 @@ end Sumcheck
 
 section Gkr
 
-variable {I : M3Instance} (cl : Word → Counted (List (∀ i, TheOracle I i))) {X : Type} {μ : ℕ}
-  (leaves : X → (∀ i, TheOracle I i) → Fin 3 → CMlPolynomialEval E μ)
-  (riders : X → (∀ i, TheOracle I i) → List (Σ τ : Fin (μ + 1), CMlPolynomialEval E τ))
-
-variable {ρ m : ℕ} (T : Gkr.RiderTrack μ riders ρ m) [∀ x o j v, Decidable (T.inv x o j v)]
-  [∀ x o χ i u, Decidable (T.invU x o χ i u)] [∀ x o ζ, Decidable (T.out x o ζ)]
+variable {I : M3Instance} (cl : Word → Counted (List (∀ i, TheOracle I i))) {X : Type} {ρ m : ℕ}
+  (fr : (j : ℕ) → SumcheckRound.Stmt (Gkr.LayerX X E 3 m) E j → (∀ i, TheOracle I i) →
+    Counted Bool)
+  (cr : (i : ℕ) → Gkr.InterpStmt X E 3 m ρ i → (∀ i, TheOracle I i) → Counted Bool)
 
 /-- **`interpB`, counted.** -/
 def interpB (base : X × (Vector E m × (Fin 3 → CMlPolynomialEval E ρ))) :
     (n i : ℕ) → Vector E i → List Ev → List Ev → Counted Bool
   | 0, _, _ => Steps.noneB
   | n + 1, i, pre => Steps.bindB VerifierProgram.sampleChallenge
-      (Steps.sampleB fun c h ↦
-        Steps.hdoomB cl (memB (Gkr.childRelT 3 μ leaves riders ρ m T (i + 1))) (base, pre.push c)
-          h) fun c ↦
+      (Steps.sampleB fun c h ↦ Steps.hdoomB cl (cr (i + 1)) (base, pre.push c) h) fun c ↦
       Steps.bindB (VerifierProgram.sampleChallenges n) (interpB base n (i + 1) (pre.push c))
         fun _ ↦ Steps.noneB
 
@@ -108,16 +106,11 @@ def stepB (s : GkrState) : List Ev → List Ev → Counted Bool :=
   Steps.iteD 1 (s.point.length = m ∧ s.values.length = 3)
     (Steps.bindB VerifierProgram.sampleChallenge
       (Steps.sampleB fun c h ↦
-        Steps.hdoomB cl (memB (SumcheckRound.rel (Gkr.familyT 3 μ leaves riders ρ m T) 0))
-          (Gkr.lambdaNext 3 m (layerStmtOf data m s) c) h) fun combiner ↦
+        Steps.hdoomB cl (fr 0) (Gkr.lambdaNext 3 m (layerStmtOf data m s) c) h) fun combiner ↦
     Steps.bindB (sumcheck (polyEval s.values combiner) (2 ^ ρ + 1) (s.point.map some))
-      (Steps.wireSumcheckB cl (2 ^ ρ)
-        (fun j ↦ memB (SumcheckRound.rel (Gkr.familyT 3 μ leaves riders ρ m T) j))
-        (layerStmtOf data m s, combiner) m
+      (Steps.wireSumcheckB cl (2 ^ ρ) fr (layerStmtOf data m s, combiner) m
         (s.point.map some) 0 #v[] (polyEval s.values combiner)) fun r ↦
-    let P0 := Steps.sumcheckPostB cl
-      (fun j ↦ memB (SumcheckRound.rel (Gkr.familyT 3 μ leaves riders ρ m T) j))
-      (layerStmtOf data m s, combiner) m #v[] r
+    let P0 := Steps.sumcheckPostB cl fr (layerStmtOf data m s, combiner) m #v[] r
     Steps.bindB (VerifierProgram.readScalars (2 ^ ρ)) (Steps.readNB P0 (2 ^ ρ - 1 + 1))
       fun child0 ↦
     let P1 := fun h ↦ Steps.andThen 1 (decide (child0.length = 2 ^ ρ - 1 + 1))
@@ -136,65 +129,111 @@ def stepB (s : GkrState) : List Ev → List Ev → Counted Bool :=
           combiner))
         Steps.noneB fun _ ↦
       Steps.bindB (VerifierProgram.sampleChallenges ρ)
-        (Steps.interpB cl leaves riders T base ρ 0 #v[]) fun _ ↦ Steps.noneB))
+        (Steps.interpB cl cr base ρ 0 #v[]) fun _ ↦ Steps.noneB))
 
 end Gkr
 
 section Walk
 
-variable {I : M3Instance} (cl : Word → Counted (List (∀ i, TheOracle I i))) {X : Type} {μ : ℕ}
-  (leaves : X → (∀ i, TheOracle I i) → Fin 3 → CMlPolynomialEval E μ)
-  (riders : X → (∀ i, TheOracle I i) → List (Σ τ : Fin (μ + 1), CMlPolynomialEval E τ))
+variable {I : M3Instance} (cl : Word → Counted (List (∀ i, TheOracle I i))) {X : Type}
+  (famR : (n m j : ℕ) → SumcheckRound.Stmt (Gkr.LayerX X E 3 m) E j → (∀ i, TheOracle I i) →
+    Counted Bool)
+  (childR : (n m i : ℕ) → Gkr.InterpStmt X E 3 m (ρOf n) i → (∀ i, TheOracle I i) →
+    Counted Bool)
   (data : X)
 
-/-- **`walkStepB`, counted.** -/
-def walkStepB (n m : ℕ) (h : m + n = μ) (s : GkrState) : List Ev → List Ev → Counted Bool :=
-  Steps.stepB cl leaves riders (trackOf riders n m h) data s
+/-- **`walkStepB`, counted**, the layer's relations `famR n m` and `childR n m`. -/
+def walkStepB (n m : ℕ) (s : GkrState) : List Ev → List Ev → Counted Bool :=
+  Steps.stepB cl (ρ := ρOf n) (famR n m) (childR n m) data s
 
 /-- **`gkrLayersB`, counted.** -/
-def gkrLayersB : (n m : ℕ) → m + n = μ → GkrState → List Ev → List Ev → Counted Bool
-  | 0, _, _, _ => Steps.noneB
-  | 1, m, h, s => Steps.bindB (gkrStep (ρOf 1) s) (Steps.walkStepB cl leaves riders data 1 m h s)
-      fun s' ↦ gkrLayersB 0 (m + 1) (by omega) s'
-  | n + 2, m, h, s =>
+def gkrLayersB : (n m : ℕ) → GkrState → List Ev → List Ev → Counted Bool
+  | 0, _, _ => Steps.noneB
+  | 1, m, s => Steps.bindB (gkrStep (ρOf 1) s) (Steps.walkStepB cl famR childR data 1 m s)
+      fun s' ↦ gkrLayersB 0 (m + 1) s'
+  | n + 2, m, s =>
     if n % 2 = 1 then
-      Steps.bindB (gkrStep (ρOf (n + 2)) s) (Steps.walkStepB cl leaves riders data (n + 2) m h s)
-        fun s' ↦ gkrLayersB (n + 1) (m + 1) (by omega) s'
+      Steps.bindB (gkrStep (ρOf (n + 2)) s) (Steps.walkStepB cl famR childR data (n + 2) m s)
+        fun s' ↦ gkrLayersB (n + 1) (m + 1) s'
     else
-      Steps.bindB (gkrStep (ρOf (n + 2)) s) (Steps.walkStepB cl leaves riders data (n + 2) m h s)
-        fun s' ↦ gkrLayersB n (m + 2) (by omega) s'
+      Steps.bindB (gkrStep (ρOf (n + 2)) s) (Steps.walkStepB cl famR childR data (n + 2) m s)
+        fun s' ↦ gkrLayersB n (m + 2) s'
 
 end Walk
 
 /-! ## The phase -/
 
+section Rels
+
+variable (I : M3Instance) (rd : (∀ i, TheOracle I i) → Counted (CellReader I))
+
+/-- **The relation after the challenges** on a candidate, its stack read by `rd`. -/
+def afterR (x : Bus.Data I) (o : ∀ i, TheOracle I i) : Counted Bool := do
+  let c ← rd o
+  afterChallengeC I c x
+
+/-- **The GKR walk's input relation** on a candidate. -/
+def relInR (x : Bus.Data I × (Fin 3 → E)) (o : ∀ i, TheOracle I i) : Counted Bool := do
+  let c ← rd o
+  relInC I c x
+
+/-- **The GKR walk's output relation** on a candidate. -/
+def relOutR (x : Gkr.LayerStmt (Bus.Data I) E 3 I.μBus) (o : ∀ i, TheOracle I i) :
+    Counted Bool := do
+  let c ← rd o
+  relOutC I c x
+
+/-- **A layer's sumcheck relation** on a candidate. -/
+def famR (n m j : ℕ) (x : SumcheckRound.Stmt (Gkr.LayerX (Bus.Data I) E 3 m) E j)
+    (o : ∀ i, TheOracle I i) : Counted Bool := do
+  let c ← rd o
+  famRelC (leavesC I c) (fun x ↦ ridersC I c x.1) n m j x
+
+/-- **A layer's relation after the descendants' values** on a candidate. -/
+def childR (n m i : ℕ) (x : Gkr.InterpStmt (Bus.Data I) E 3 m (ρOf n) i)
+    (o : ∀ i, TheOracle I i) : Counted Bool := do
+  let c ← rd o
+  childRelC (leavesC I c) (fun x ↦ ridersC I c x.1) n m i x
+
+/-- **The bus seam** on a candidate. -/
+def seamR (x : I.Stmt × BusOut I) (o : ∀ i, TheOracle I i) : Counted Bool := do
+  let c ← rd o
+  seamBusC I c x
+
+/-- **The table sumcheck's stage relation** on a candidate. -/
+def tableR (j : ℕ) (x : SumcheckRound.Stmt (TableSumcheck.Data I) E j)
+    (o : ∀ i, TheOracle I i) : Counted Bool := do
+  let c ← rd o
+  tableRelC I c j x
+
+end Rels
+
 section Phase
 
 variable (I : M3Instance) (hI : Bus.Conditions I) (cl : Word → Counted (List (∀ i, TheOracle I i)))
-  (input : I.Stmt) (layout : Verifier.Layout)
+  (rd : (∀ i, TheOracle I i) → Counted (CellReader I)) (input : I.Stmt) (layout : Verifier.Layout)
 
 /-- **`abB`, counted.** -/
 def abB : List Ev → List Ev → Counted Bool :=
   Steps.noMoveB abProg fun ab h ↦
-    Steps.hdoomB cl (memB (Bus.afterChallenge I)) (input, (toAlpha ab.1, ab.2)) h
+    Steps.hdoomB cl (afterR I rd) (input, (toAlpha ab.1, ab.2)) h
 
 /-- **`abB4`, counted.** -/
 def abB4 : List Ev → List Ev → Counted Bool :=
-  Steps.bindB abProg (Steps.abB I cl input) fun _ ↦ Steps.noneB
+  Steps.bindB abProg (Steps.abB I cl rd input) fun _ ↦ Steps.noneB
 
 /-- **`gkrB`, counted.** -/
 def gkrB (data : Bus.Data I) : List Ev → List Ev → Counted Bool :=
   Steps.bindB VerifierProgram.readScalar
-    (Steps.readB fun _ h ↦ Steps.hdoomB cl (memB (Bus.afterChallenge I)) data h) fun shared ↦
+    (Steps.readB fun _ h ↦ Steps.hdoomB cl (afterR I rd) data h) fun shared ↦
   Steps.bindB VerifierProgram.readScalar
     (Steps.readB fun count h ↦ Steps.orC (step (decide (count = 0)))
-      (Steps.hdoomB cl (memB (Gkr.relIn 3 I.μBus (Bus.leaves I) (Bus.riders I)))
-        (data, ![shared, shared, count]) h)) fun count ↦
+      (Steps.hdoomB cl (relInR I rd) (data, ![shared, shared, count]) h)) fun count ↦
   Steps.iteE 1 (count = 0)
     (Steps.bindB (gkrLayers I.μBus ⟨[shared, shared, count], []⟩) (fun _ _ ↦ step true)
       fun _ ↦ Steps.noneB)
     (Steps.bindB (gkrLayers I.μBus ⟨[shared, shared, count], []⟩)
-      (Steps.gkrLayersB cl (Bus.leaves I) (Bus.riders I) data I.μBus 0 (by simp)
+      (Steps.gkrLayersB cl (famR I rd) (childR I rd) data I.μBus 0
         ⟨[shared, shared, count], []⟩) fun _ ↦ Steps.noneB)
 
 /-- **`busAtB`, counted.** -/
@@ -202,7 +241,7 @@ def busAtB (w : BusWit) (h : List Ev) : Counted Bool :=
   Steps.andThen 1
     (decide (w.point.length = I.μBus) && decide (w.values.length = 3) &&
       decide (w.memory.length = 3))
-    (Steps.hdoomB cl (memB (Seam.bus I)) (input, Bus.busOut hI (w.layer I input) (w.vals I)) h)
+    (Steps.hdoomB cl (seamR I rd) (input, Bus.busOut hI (w.layer I input) (w.vals I)) h)
 
 /-- **`busTailB4`, counted.** -/
 def busTailB4 (dK : BusWit → List Ev → List Ev → Counted Bool) (alphas : List E) (beta : E) :
@@ -211,7 +250,7 @@ def busTailB4 (dK : BusWit → List Ev → List Ev → Counted Bool) (alphas : L
     let P : List Ev → Counted Bool := fun h ↦
       Steps.andThen 1
         (decide (point.length = I.μBus) && decide (values.length = 3))
-        (Steps.hdoomB cl (memB (Gkr.relOut 3 I.μBus (Bus.leaves I) (Bus.riders I)))
+        (Steps.hdoomB cl (relOutR I rd)
           (layerStmtOf (input, (toAlpha alphas, beta)) I.μBus ⟨values, point⟩) h)
     Steps.bindB (VerifierProgram.require (countRoot ≠ 0)) Steps.noneB fun _ ↦
     Steps.bindB (VerifierProgram.readScalars (2 + 1)) (Steps.readNB P (2 + 1)) fun memory ↦
@@ -220,17 +259,18 @@ def busTailB4 (dK : BusWit → List Ev → List Ev → Counted Bool) (alphas : L
       fun mf ↦
     Steps.bindB VerifierProgram.readScalar
       (Steps.readB fun bf h ↦
-        Steps.busAtB I hI cl input ⟨alphas, beta, point, values, memory, mf, bf⟩ h)
+        Steps.busAtB I hI cl rd input ⟨alphas, beta, point, values, memory, mf, bf⟩ h)
       fun bf ↦
     dK ⟨alphas, beta, point, values, memory, mf, bf⟩
 
 /-- **`busThenB4`, counted.** -/
 def busThenB4 (dK : BusWit → List Ev → List Ev → Counted Bool) : List Ev → List Ev → Counted Bool :=
-  Steps.bindB abProg (Steps.abB4 I cl input) fun ab ↦
+  Steps.bindB abProg (Steps.abB4 I cl rd input) fun ab ↦
     Steps.iteD 1 (ab.1.length = 4)
       (Steps.bindB (verifyGkrGrandProducts
           (busLayout [0, layout.logMemory, layout.logBytecode] layout.push).depth)
-        (Steps.gkrB I cl (input, (toAlpha ab.1, ab.2))) (Steps.busTailB4 I hI cl input dK ab.1 ab.2))
+        (Steps.gkrB I cl rd (input, (toAlpha ab.1, ab.2)))
+        (Steps.busTailB4 I hI cl rd input dK ab.1 ab.2))
 
 end Phase
 
@@ -239,7 +279,7 @@ end Phase
 section Table
 
 variable (I : M3Instance) (hI : Bus.Conditions I) (cl : Word → Counted (List (∀ i, TheOracle I i)))
-  (input : I.Stmt) (layout : Verifier.Layout)
+  (rd : (∀ i, TheOracle I i) → Counted (CellReader I)) (input : I.Stmt) (layout : Verifier.Layout)
 
 /-- **`tableTermsB`, counted**, keeping the counted property `P`. -/
 def tableTermsB (P : List Ev → Counted Bool) :
@@ -257,33 +297,89 @@ def tableSumcheckB (w : BusWit) (ξ : E) : List Ev → List Ev → Counted Bool 
   let bus := w.result layout
   let n := layout.tableLogHeights.foldl max 0
   Steps.bindB (sumcheck (dot (fpsOf ξ) bus.totals) (3 + 1) (List.replicate n none))
-    (Steps.wireSumcheckB cl 3 (tableRelB I) (s, ξ) I.τmax (List.replicate n none) 0 #v[]
+    (Steps.wireSumcheckB cl 3 (tableR I rd) (s, ξ) I.τmax (List.replicate n none) 0 #v[]
       (dot (fpsOf ξ) bus.totals)) fun r ↦
     Steps.bindB (tableTermsClaims (cpsOf ξ) (fpsOf ξ) r.1.reverse (rowsOf layout bus r.1.reverse) 0 0
         [])
-      (Steps.tableTermsB (Steps.sumcheckPostB cl (tableRelB I) (s, ξ) I.τmax #v[] r)
+      (Steps.tableTermsB (Steps.sumcheckPostB cl (tableR I rd) (s, ξ) I.τmax #v[] r)
         (rowsOf layout bus r.1.reverse)) fun _ ↦ Steps.noneB
 
 /-- **`tablePhaseB`, counted.** -/
 def tablePhaseB (w : BusWit) : List Ev → List Ev → Counted Bool :=
   Steps.bindB VerifierProgram.sampleChallenge
-    (Steps.sampleB fun ξ h ↦ Steps.hdoomB cl (tableRelB I 0)
+    (Steps.sampleB fun ξ h ↦ Steps.hdoomB cl (tableR I rd 0)
       ((busStmt I hI input w, ξ), (#v[], dot (fpsOf ξ) (w.result layout).totals)) h) fun ξ ↦
   Steps.bindB (tableSumcheckClaims layout.tableLogHeights (w.result layout).forms (cpsOf ξ)
       (fpsOf ξ) (w.result layout).point (dot (fpsOf ξ) (w.result layout).totals))
-    (Steps.tableSumcheckB I hI cl input layout w ξ) fun _ ↦ Steps.noneB
+    (Steps.tableSumcheckB I hI cl rd input layout w ξ) fun _ ↦ Steps.noneB
 
 end Table
+
+/-- **The leanISA reader of a candidate**: the stack order, then `leanIsaCellC` on its stack. -/
+def leanIsaRd (prog : LeanIsaProgram) (s : Sizes) (fl : Option (KeccakRegion (shape prog s)))
+    (o : ∀ i, TheOracle (leanIsaWith prog s fl) i) : Counted (CellReader (leanIsaWith prog s fl)) := do
+  let so ← stackOrderC prog s
+  step (leanIsaCellC prog s so (theStack o))
+
+/-- **The leanISA reader's setup**: the stack order, and a step. -/
+def leanIsaRdPrice : ℕ := 165 ^ 2 + 2 * 165 + 1 + 1
+
+/-! ### The relations' prices at leanISA's sizes
+
+At sizes whose stack has at most `30` variables: `9` tables of at most `92` columns and `2^30`
+rows, at most `2` constraints a table of price at most `Pc`, flush coordinates of price at most
+`Pf` and form polynomials of price at most `Pf'`, leaf stacks on at most `36` variables, at most
+`753` blocks a side, `3` public lines; forms of at most `17·753` terms, at most `192` boundary
+claims and `9·92` sumcheck columns, stages of at most `36` challenges. -/
+
+section Prices
+
+variable (Pc Pf Pf' : ℕ)
+
+/-- The relation after the challenges. -/
+def busAfterPrice : ℕ := afterPrice cellPrice (2 ^ 30) 92 36 753 9 2 Pc Pf 3
+
+/-- The GKR walk's input relation. -/
+def busRelInPrice : ℕ := relInPrice cellPrice (2 ^ 30) 92 36 753 9 2 Pc Pf 3
+
+/-- The GKR walk's output relation. -/
+def busRelOutPrice : ℕ := relOutPrice cellPrice (2 ^ 30) 92 36 753 9 2 Pc Pf 3
+
+/-- A layer's sumcheck relation. -/
+def busFamPrice : ℕ := famPrice cellPrice (2 ^ 30) 92 36 753 9 2 Pc Pf 3
+
+/-- A layer's relation after the descendants' values. -/
+def busChildPrice : ℕ := childPrice cellPrice (2 ^ 30) 92 36 753 9 2 Pc Pf 3
+
+/-- The bus seam. -/
+def busSeamPrice : ℕ := seamPrice cellPrice (2 ^ 30) 92 9 2 Pc (17 * 753) Pf' 192 3
+
+/-- The table sumcheck's stage relation. -/
+def busTablePrice : ℕ :=
+  tableRelPrice cellPrice (2 ^ 30) 92 36 9 2 Pc (17 * 753) Pf' 192 (9 * 92) 3 36
+
+/-- **A relation of the bus phase or the table sumcheck on a leanISA candidate**, its polynomials
+priced at most `Pc`, `Pf` and `Pf'`: the reader's setup, and the largest of the relations'
+prices, bounded by their sum. -/
+def busRelPriceAt : ℕ :=
+  leanIsaRdPrice + (busAfterPrice Pc Pf + busRelInPrice Pc Pf + busRelOutPrice Pc Pf +
+    busFamPrice Pc Pf + busChildPrice Pc Pf + busSeamPrice Pc Pf' + busTablePrice Pc Pf')
+
+end Prices
+
+/-- **A relation of the bus phase or the table sumcheck on a leanISA candidate**, at leanISA's
+largest polynomial prices. -/
+def busRelPrice : ℕ := busRelPriceAt leanIsaConstraintMax leanIsaFlushMax leanIsaFormMax
 
 /-- **`busTableB`, counted.** -/
 def busTableB (prog : LeanIsaProgram) (s : Sizes) (fl : Option (KeccakRegion (shape prog s)))
     (cl : Word → Counted (List (∀ i, TheOracle (leanIsaWith prog s fl) i))) (input : PublicInput) :
     List Ev → List Ev → Counted Bool :=
-  Steps.busThenB4 (leanIsaWith prog s fl) (leanIsaWith_conditions prog s fl) cl input
-    (verifierLayout prog s) fun w ↦
+  Steps.busThenB4 (leanIsaWith prog s fl) (leanIsaWith_conditions prog s fl) cl
+    (leanIsaRd prog s fl) input (verifierLayout prog s) fun w ↦
       Steps.iteD 1 (w.Shaped (leanIsaWith prog s fl))
-        (Steps.tablePhaseB (leanIsaWith prog s fl) (leanIsaWith_conditions prog s fl) cl input
-          (verifierLayout prog s) w)
+        (Steps.tablePhaseB (leanIsaWith prog s fl) (leanIsaWith_conditions prog s fl) cl
+          (leanIsaRd prog s fl) input (verifierLayout prog s) w)
 
 end
 end Recursion.Steps

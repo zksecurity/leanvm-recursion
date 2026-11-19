@@ -336,19 +336,22 @@ theorem firstWord_rows {h : List Ev} {W : Word} (hg : GoodHist N Lw h)
     subst hW
     exact hg.2 c (by rw [hc]; exact List.mem_cons_self)
 
-/-- **The relation asked of each candidate** of the history's first commitment. -/
+/-- **The relation asked of each candidate** of the history's first commitment, within `R` steps a
+candidate. -/
 theorem hdoomB_le {ι : Type} {O : ι → Type} {cl : Word → Counted (List (∀ i, O i))} {Cand M : ℕ}
-    (hcl : CandsWithin Lw Cand M cl) {S : Type} (r : S → (∀ i, O i) → Bool) (x : S) :
-    PredWithin N Lw (N + Cand + 2 * M + 3) (Steps.hdoomB cl r x) := by
+    (hcl : CandsWithin Lw Cand M cl) {S : Type} (r : S → (∀ i, O i) → Counted Bool) (x : S)
+    {R : ℕ} (hr : ∀ o, (r x o).steps ≤ R) :
+    PredWithin N Lw (N + Cand + M * (R + 2) + 3) (Steps.hdoomB cl r x) := by
   intro h hg
   have hN := hg.1
   simp only [Steps.hdoomB, bind_steps, Steps.firstWord, priced_steps, priced_val]
   split
   · rename_i W hW
     simp only [bind_steps]
-    have := all_steps_le (fun o ↦ step (!r x o)) 1 (cl W).val fun _ _ ↦ by simp
+    have := all_steps_le (fun o ↦ notC (r x o)) (R + 1) (cl W).val fun o _ ↦
+      (notC_steps_le _).trans (by have := hr o; omega)
     have hc := hcl W (firstWord_rows hg hW)
-    have : (cl W).val.length * (1 + 1) ≤ M * 2 := Nat.mul_le_mul_right _ hc.2
+    have : (cl W).val.length * (R + 1 + 1) ≤ M * (R + 2) := Nat.mul_le_mul_right _ hc.2
     omega
   · simp only [step_steps]; omega
 

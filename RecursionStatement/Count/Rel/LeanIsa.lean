@@ -145,6 +145,14 @@ and `leanIsaFlushMax`, the largest over its tables. -/
   ((List.finRange 9).map fun j ↦
     ((flushes j).map fun f ↦ (f.2.toList.map polyPrice).foldl max 0).foldl max 0).foldl max 0
 
+/-- **The largest price of a polynomial of a leanISA form** at a point: a flush coordinate, the
+constant `1` or a variable of a table. -/
+@[irreducible] def leanIsaFormMax : ℕ :=
+  ((List.finRange 9).map fun j ↦ max (polyPrice (1 : CMvPolynomial (width j) K))
+    (((List.finRange (width j)).map fun c ↦
+      polyPrice (CMvPolynomial.X c : CMvPolynomial (width j) K)).foldl max 0)).foldl max
+    leanIsaFlushMax
+
 /-- **A cell of the leanISA stack**: the column classified, a pass over the stack order of at
 most `165` columns, the offset (per block before it a lookup and a power of two of a height of at
 most `30`), and an output lane's `25` words and segment. -/

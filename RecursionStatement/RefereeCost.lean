@@ -99,7 +99,7 @@ def doomBound (prog : LeanIsaProgram) (N Lw : ℕ) : ℕ :=
     3 * Steps.whirListPrice N Lw + 20 * 2 ^ 12 + 84 + 32 * (3 * N + 4) +
     2 ^ 12 * (Steps.m3LeanIsaPrice Steps.leanIsaConstraintMax Steps.leanIsaFlushMax + 1 + 1) +
     2 * (2 ^ 12 * (Steps.pubCandPrice 548 + 1) + Steps.outLanesPrice + (165 ^ 2 + 2 * 165 + 1) +
-      3000) + 2 ^ 12 * (Steps.keccakRelPrice + 10)
+      3000) + 2 ^ 12 * (Steps.keccakRelPrice + 10) + 2 ^ 12 * Steps.busRelPrice
 
 /-- **The escape checker's budget at a node**: its statement's digest, and the checker at the
 doom's bound, at most `eventsBound π` events and rows of the listed inputs' size. -/

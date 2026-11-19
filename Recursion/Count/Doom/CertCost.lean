@@ -9,6 +9,7 @@ module
 public import Recursion.Count.Doom.Cert
 public import Recursion.Count.Doom.WhirCost
 public import Recursion.Doom.Commit
+public import Recursion.Count.Rel.BusLeanIsa
 
 /-!
 # The doom's steps
@@ -110,9 +111,11 @@ theorem keccakTail_le {s : Sizes} {ρ : ℕ}
 def restConst (N Lw : ℕ) : ℕ :=
   keccakConst N Lw + 2 * N + candP Lw + 10 * 2 ^ 12 + 16 + 5 * (3 * N + 4) +
     2 ^ 12 * (m3LeanIsaPrice leanIsaConstraintMax leanIsaFlushMax + 1 + 1) +
-    (2 ^ 12 * (pubCandPrice 548 + 1) + 2 * outLanesPrice + (165 ^ 2 + 2 * 165 + 1) + 3000)
+    (2 ^ 12 * (pubCandPrice 548 + 1) + 2 * outLanesPrice + (165 ^ 2 + 2 * 165 + 1) + 3000) +
+    2 ^ 12 * busRelPrice
 
 theorem restB_le {s : Sizes} {ρ : ℕ} (hadm : Whir.Admissible (verifierLayout prog s).stackLog ρ)
+    (hlb : LayoutBounds (verifierLayout prog s))
     {dK : List ColumnClaim → List Ev → List Ev → Counted Bool}
     (hK : ∀ cl : List ColumnClaim, cl.length ≤ 548 → Within N Lw (keccakConst N Lw) (dK cl)) :
     Within N Lw (restConst N Lw) (Steps.restB prog input (Steps.stackCands prog) s ρ dK) := by
@@ -130,7 +133,11 @@ theorem restB_le {s : Sizes} {ρ : ℕ} (hadm : Whir.Admissible (verifierLayout 
       (by unfold restPubConst; omega)
   have h1 := frameB_le (N := N) (stackShapeB_le (verifierLayout prog s).stackLog ρ)
     (busTableB_le prog s (some (keccakRegion prog s)) (candsMapped_le hc fun q _ ↦ toI prog s q)
-      input) (le_refl _)
+      input (busRels_leanIsa (some (keccakRegion prog s)) hμ hlb (fun r hr ↦ by
+        simp only [Option.mem_def, Option.some.injEq] at hr
+        subst hr
+        exact (height_le_μ prog s (opIdx 5)).trans hμ) input)
+      ((foldl_max_le hlb.heights_le (Nat.zero_le 30)).trans (by norm_num))) (le_refl _)
   unfold Steps.restB
   refine bindB_le h1 h2 ?_ (by unfold restConst; omega)
   have hcP : candP Lw = stackCandPrice Lw + 1 := rfl
@@ -138,6 +145,7 @@ theorem restB_le {s : Sizes} {ρ : ℕ} (hadm : Whir.Admissible (verifierLayout 
   omega
 
 theorem realB_le {s : Sizes} {ρ : ℕ} (hadm : Whir.Admissible (verifierLayout prog s).stackLog ρ)
+    (hlb : LayoutBounds (verifierLayout prog s))
     {dK : List ColumnClaim → List Ev → List Ev → Counted Bool}
     (hK : ∀ cl : List ColumnClaim, cl.length ≤ 548 → Within N Lw (keccakConst N Lw) (dK cl)) :
     Within N Lw (restConst N Lw + (3 * N + 4))
@@ -153,7 +161,7 @@ theorem realB_le {s : Sizes} {ρ : ℕ} (hadm : Whir.Admissible (verifierLayout 
       rw [← stackLog_verifierLayout]
       exact hadm.2.1
   unfold Steps.realB
-  refine bindB_le h1 (fun _ ↦ restB_le prog input hadm hK) ?_ (le_refl _)
+  refine bindB_le h1 (fun _ ↦ restB_le prog input hadm hlb hK) ?_ (le_refl _)
   have hcP : candP Lw = stackCandPrice Lw + 1 := rfl
   unfold restConst keccakConst
   omega
@@ -182,10 +190,11 @@ theorem leanVmB_le :
     dsimp only
     have hadm : Whir.Admissible (verifierLayout prog s).stackLog a.2 := by
       rw [← hs.1]; exact hs.2.2.1
-    have := realB_le prog input (N := N) (Lw := Lw) hadm
+    have hlb : LayoutBounds (verifierLayout prog s) := by rw [← hs.1]; exact hs.2.2.2
+    have := realB_le prog input (N := N) (Lw := Lw) hadm hlb
       (fun cl hcl ↦ keccakTail_le prog hadm cl hcl) h₁ l₁' hl'
     refine le_trans (Nat.add_le_add_left this 1) ?_
-    clear this hs hadm ha
+    clear this hs hadm ha hlb
     omega
   · unfold doomConstC
     omega

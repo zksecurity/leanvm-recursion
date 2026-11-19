@@ -144,10 +144,11 @@ theorem firstWord_val (h : List Ev) :
     (Steps.firstWord h).val = LeanVM.Protocol.EndToEnd.Front.firstWord h := rfl
 
 theorem hdoomB_val {ι : Type} {O : ι → Type} (cl : Word → Counted (List (∀ i, O i))) {S : Type}
-    (r : S → (∀ i, O i) → Bool) (x : S) (h : List Ev) :
-    (Steps.hdoomB cl r x h).val = Doom.hdoomB (fun W ↦ (cl W).val) r x h := by
+    {r : S → (∀ i, O i) → Counted Bool} {r' : S → (∀ i, O i) → Bool}
+    (hr : ∀ x o, (r x o).val = r' x o) (x : S) (h : List Ev) :
+    (Steps.hdoomB cl r x h).val = Doom.hdoomB (fun W ↦ (cl W).val) r' x h := by
   simp only [Steps.hdoomB, Doom.hdoomB, bind_val, firstWord_val]
-  split <;> (rename_i heq; simp only [bind_val, all_val, step_val, heq])
+  split <;> (rename_i heq; simp only [bind_val, all_val, step_val, notC_val, hr, heq])
 
 end
 end Recursion.Steps
