@@ -79,5 +79,24 @@ theorem ringSwitch_eq (point sv : List E) : ringSwitch point sv =
   rw [erase_ringSwitchDC, ringSwitch, VerifierProgram.bind_eq, VerifierProgram.bind_assoc]
   rfl
 
+instance (point : List E) (value scale : E) :
+    Erases (keccakPackRoundsC point value scale) (keccakPackRounds point value scale) :=
+  ⟨erase_keccakPackRoundsC point value scale⟩
+instance (logSteps step : ℕ) (claim : KeccakClaim) :
+    Erases (verifyKeccakLayerC logSteps step claim) (verifyKeccakLayer logSteps step claim) :=
+  ⟨erase_verifyKeccakLayerC logSteps step claim⟩
+instance (logSteps : ℕ) (steps : List ℕ) (claim : KeccakClaim) :
+    Erases (keccakLayersC logSteps steps claim) (keccakLayers logSteps steps claim) :=
+  ⟨erase_keccakLayersC logSteps steps claim⟩
+instance (logSteps : ℕ) (claim : KeccakClaim) (first count : ℕ) (value : E) :
+    Erases (keccakOpenC logSteps claim first count value) (keccakOpen logSteps claim first count value) :=
+  ⟨erase_keccakOpenC logSteps claim first count value⟩
+instance (logSteps : ℕ) (inst output : List E) :
+    Erases (verifyKeccakC logSteps inst output) (verifyKeccak logSteps inst output) :=
+  ⟨erase_verifyKeccakC logSteps inst output⟩
+instance (layout : Layout) (claims : List ColumnClaim) :
+    Erases (keccakPhaseClaimsC layout claims) (keccakPhaseClaims layout claims) :=
+  ⟨erase_keccakPhaseClaimsC layout claims⟩
+
 end
 end Recursion.CV

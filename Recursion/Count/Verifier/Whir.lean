@@ -118,5 +118,15 @@ theorem erase_leanVmVerifierProgramC (bytecode : List K) (publicInput : Digest) 
     pure_eq, erase_bind, erase_verifyExecutionClaimsC, erase_ret, VerifierProgram.bind_eq,
     VerifierProgram.pure_eq]
 
+instance (n : ℕ) (s : WhirStateT) (lf : List E) : Erases (foldRoundsTC n s lf) (foldRoundsT n s lf) :=
+  ⟨erase_foldRoundsTC n s lf⟩
+instance (n : ℕ) (target : E) (quad : List E) :
+    Erases (tailRoundsTC n target quad) (tailRoundsT n target quad) :=
+  ⟨erase_tailRoundsTC n target quad⟩
+instance (bytecode : List K) (publicInput : Digest) :
+    Erases (verifyExecutionClaimsC bytecode publicInput)
+      (verifyExecutionClaims computedBytecodeValue bytecode publicInput) :=
+  ⟨erase_verifyExecutionClaimsC bytecode publicInput⟩
+
 end
 end Recursion.CV

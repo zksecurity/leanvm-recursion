@@ -15,8 +15,8 @@ import all LeanVM.Protocol.Compile.SpecRules.Basic
 # The counted rules' values
 
 `val₂ d` is the doom a counted doom `d` computes. Each counted rule computes the rule's doom from
-its parts' values (`bindB_val₂`, `readB_val₂`, …), and the counted walk is `retSplit`
-(`retSplit_val`).
+its parts' values (`bindB_val₂`, `readB_val₂`, …), each counted program walked at the leanVM
+program it erases to (`Erases`), and the counted walk is `retSplit` (`retSplit_val`).
 -/
 
 namespace Recursion.Steps
@@ -47,8 +47,10 @@ def val₁ {β : Type} (P : β → Counted Bool) : β → Bool := fun h ↦ (P h
     (f : β → List Ev → List Ev → Counted Bool) :
     val₂ (fun h l ↦ (priced n x >>= fun y ↦ f y h l)) = val₂ (f x) := rfl
 
-theorem retSplit_val : ∀ (p : VerifierProgram α) (l : List Ev),
-    (Steps.retSplit p l).val = p.retSplit l
+theorem retSplit_val : ∀ (p : CProgram α) (l : List Ev),
+    (Steps.retSplit p l).val = p.erase.retSplit l
+  | .tick n k, l => by
+    simp only [Steps.retSplit, bind_val, CProgram.erase_tick]; exact retSplit_val k l
   | .ret _, _ => rfl
   | .fail, [] => rfl
   | .fail, _ :: _ => rfl
@@ -58,27 +60,29 @@ theorem retSplit_val : ∀ (p : VerifierProgram α) (l : List Ev),
   | .commit _ _ _, [] => rfl
   | .query _ _ _, [] => rfl
   | .read k, e :: es => by
-    cases e <;> simp only [Steps.retSplit, VerifierProgram.retSplit, bind_val, step_val,
-      retSplit_val]
+    cases e <;> simp only [Steps.retSplit, CProgram.erase, VerifierProgram.retSplit, bind_val,
+      step_val, retSplit_val]
   | .sample k, e :: es => by
-    cases e <;> simp only [Steps.retSplit, VerifierProgram.retSplit, bind_val, step_val,
-      retSplit_val]
+    cases e <;> simp only [Steps.retSplit, CProgram.erase, VerifierProgram.retSplit, bind_val,
+      step_val, retSplit_val]
   | .grind b k, e :: es => by
-    cases e <;> simp only [Steps.retSplit, VerifierProgram.retSplit, bind_val, step_val]
+    cases e <;> simp only [Steps.retSplit, CProgram.erase, VerifierProgram.retSplit, bind_val,
+      step_val]
     split <;> simp only [bind_val, step_val, retSplit_val]
   | .commit h w k, e :: es => by
-    cases e <;> simp only [Steps.retSplit, VerifierProgram.retSplit, bind_val, step_val]
+    cases e <;> simp only [Steps.retSplit, CProgram.erase, VerifierProgram.retSplit, bind_val,
+      step_val]
     split <;> simp only [bind_val, step_val, retSplit_val]
   | .query i ps k, e :: es => by
-    cases e <;> simp only [Steps.retSplit, VerifierProgram.retSplit, bind_val, step_val,
-      retSplit_val]
+    cases e <;> simp only [Steps.retSplit, CProgram.erase, VerifierProgram.retSplit, bind_val,
+      step_val, retSplit_val]
 
-theorem bindB_val₂ (p : VerifierProgram α) (dS : List Ev → List Ev → Counted Bool)
-    (dF : α → List Ev → List Ev → Counted Bool) :
-    val₂ (Steps.bindB p dS dF) = Doom.bindB p (val₂ dS) (fun a ↦ val₂ (dF a)) := by
+theorem bindB_val₂ (p : CProgram α) {q : VerifierProgram α} [hq : Erases p q]
+    (dS : List Ev → List Ev → Counted Bool) (dF : α → List Ev → List Ev → Counted Bool) :
+    val₂ (Steps.bindB p dS dF) = Doom.bindB q (val₂ dS) (fun a ↦ val₂ (dF a)) := by
   funext h₀ l
-  simp only [val₂, Steps.bindB, Doom.bindB, bind_val, retSplit_val]
-  rcases p.retSplit l with _ | ⟨a, l₁, l₂⟩
+  simp only [val₂, Steps.bindB, Doom.bindB, bind_val, retSplit_val, hq.eq]
+  rcases q.retSplit l with _ | ⟨a, l₁, l₂⟩
   · rfl
   · simp only [bind_val]
     split <;> simp only [bind_val, append_val]
@@ -115,10 +119,11 @@ theorem queryB_val₂ (post : List (List K) → List Ev → Counted Bool) :
   unfold val₂ Steps.queryB Doom.queryB
   split <;> simp only [bind_val, append_val, step_val]
 
-theorem noMoveB_val₂ (p : VerifierProgram α) (post : α → List Ev → Counted Bool) :
-    val₂ (Steps.noMoveB p post) = Doom.noMoveB p fun a h ↦ (post a h).val := by
+theorem noMoveB_val₂ (p : CProgram α) {q : VerifierProgram α} [hq : Erases p q]
+    (post : α → List Ev → Counted Bool) :
+    val₂ (Steps.noMoveB p post) = Doom.noMoveB q fun a h ↦ (post a h).val := by
   funext h₀ l
-  simp only [val₂, Steps.noMoveB, Doom.noMoveB, bind_val, after_val]
+  simp only [val₂, Steps.noMoveB, Doom.noMoveB, bind_val, after_val, hq.eq]
   split <;> (rename_i heq; simp only [bind_val, append_val, step_val, heq])
 
 theorem iteD_val₂ (n : ℕ) (c : Prop) [Decidable c] (X : List Ev → List Ev → Counted Bool) :

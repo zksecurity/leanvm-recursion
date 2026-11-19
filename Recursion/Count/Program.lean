@@ -158,6 +158,34 @@ theorem erase_require (c : Counted Bool) (P : Prop) [Decidable P] (h : c.val = d
 
 end CProgram
 
+/-- **`p` erases to `q`**: the counted program's leanVM program, found by instance search. -/
+class Erases {α : Type} (p : CProgram α) (q : outParam (VerifierProgram α)) : Prop where
+  eq : p.erase = q
+
+namespace CProgram
+
+variable {α : Type}
+
+instance (a : α) : Erases (ret a) (.ret a) := ⟨rfl⟩
+instance : Erases readScalar VerifierProgram.readScalar := ⟨rfl⟩
+instance (n : ℕ) : Erases (readScalars n) (VerifierProgram.readScalars n) := ⟨erase_readScalars n⟩
+instance : Erases sampleChallenge VerifierProgram.sampleChallenge := ⟨rfl⟩
+instance (n : ℕ) : Erases (sampleChallenges n) (VerifierProgram.sampleChallenges n) :=
+  ⟨erase_sampleChallenges n⟩
+instance (b : ℕ) : Erases (grindProofOfWork b) (VerifierProgram.grindProofOfWork b) :=
+  ⟨erase_grindProofOfWork b⟩
+instance (ht w : ℕ) : Erases (readCommitment ht w) (VerifierProgram.readCommitment ht w) := ⟨rfl⟩
+instance (i : ℕ) (ps : List ℕ) : Erases (queryOpenings i ps) (VerifierProgram.queryOpenings i ps) :=
+  ⟨rfl⟩
+instance (n : ℕ) (P : Prop) [Decidable P] :
+    Erases (require (priced n (decide P))) (VerifierProgram.require P) := ⟨erase_require_priced n P⟩
+instance (o : Option α) : Erases (liftOption o) (LeanVM.Protocol.Verifier.liftOption o) :=
+  ⟨erase_liftOption o⟩
+instance (n : ℕ) (p : CProgram α) (q : VerifierProgram α) [h : Erases p q] : Erases (tick n p) q :=
+  ⟨h.eq⟩
+
+end CProgram
+
 /-! ## Pacing -/
 
 /-- Rows of an opening of at most `256` rows of at most `256` words. -/

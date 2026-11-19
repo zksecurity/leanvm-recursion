@@ -98,6 +98,20 @@ open Recursion.CProgram
     erase_sampleQueriesC, erase_sampleChallenge, erase_queryOpenings, erase_ret]
   rfl
 
+instance (count : ℕ) (claim : E) (eq : Option E) :
+    Erases (sumcheckRoundPolyC count claim eq) (sumcheckRoundPoly count claim eq) :=
+  ⟨erase_sumcheckRoundPolyC count claim eq⟩
+instance (claim : E) (count : ℕ) (eqs : List (Option E)) :
+    Erases (sumcheckC claim count eqs) (sumcheck claim count eqs) := ⟨erase_sumcheckC claim count eqs⟩
+instance (step : ℕ) (s : GkrState) : Erases (gkrStepC step s) (gkrStep step s) :=
+  ⟨erase_gkrStepC step s⟩
+instance (n : ℕ) (s : GkrState) : Erases (gkrLayersC n s) (gkrLayers n s) := ⟨erase_gkrLayersC n s⟩
+instance (depth : ℕ) : Erases (verifyGkrGrandProductsC depth) (verifyGkrGrandProducts depth) :=
+  ⟨erase_verifyGkrGrandProductsC depth⟩
+instance : Erases abProgC LeanVM.Protocol.EndToEnd.Front.abProg := ⟨erase_abProgC⟩
+instance (depth t i : ℕ) : Erases (queryFragC depth t i) (LeanVM.Protocol.Whir.Sound.queryFrag depth t i) :=
+  ⟨erase_queryFragC depth t i⟩
+
 /-! ## Pacing -/
 
 /-- **A round polynomial**: its derived coefficient after the reads, `count + 3` steps at most,

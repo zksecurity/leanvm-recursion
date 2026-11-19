@@ -83,5 +83,28 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash Recursion.Counted Recursion.CPro
   simp only [publicInputPhaseC, publicInputPhase, bind_eq, erase_bind, erase_comp,
     erase_sampleChallenge, VerifierProgram.bind_eq, VerifierProgram.pure_eq]
 
+instance (bytecode : List K) : Erases (readAnnouncedSizesC bytecode) (readAnnouncedSizes bytecode) :=
+  ⟨erase_readAnnouncedSizesC bytecode⟩
+instance (logN logInvRate : ℕ) :
+    Erases (commitStackC logN logInvRate) (commitStack logN logInvRate) :=
+  ⟨erase_commitStackC logN logInvRate⟩
+instance (layout : Layout) :
+    Erases (verifyBusBalanceC layout) (verifyBusBalance computedBytecodeValue layout) :=
+  ⟨erase_verifyBusBalanceC layout⟩
+instance (cP fP point : List E) (rows : List (Table × ℕ × List Form × E)) (cursor : ℕ) (final : E)
+    (claims : List ColumnClaim) : Erases (tableTermsClaimsC cP fP point rows cursor final claims)
+      (tableTermsClaims cP fP point rows cursor final claims) :=
+  ⟨erase_tableTermsClaimsC cP fP point rows cursor final claims⟩
+instance (heights : List ℕ) (busForms : List (List Form)) (cP fP eqPoint : List E) (target : E) :
+    Erases (tableSumcheckClaimsC heights busForms cP fP eqPoint target)
+      (tableSumcheckClaims heights busForms cP fP eqPoint target) :=
+  ⟨erase_tableSumcheckClaimsC heights busForms cP fP eqPoint target⟩
+instance (layout : Layout) (publicInput : Digest) :
+    Erases (publicInputPhaseC layout publicInput) (publicInputPhase layout publicInput) :=
+  ⟨erase_publicInputPhaseC layout publicInput⟩
+instance (layout : Layout) : Erases ((verifyBusBalanceC layout).bind (tablePhaseClaimsC layout))
+    ((verifyBusBalance computedBytecodeValue layout).bind (tablePhaseClaims layout)) :=
+  ⟨by rw [erase_bind, erase_verifyBusBalanceC]; simp only [erase_tablePhaseClaimsC]⟩
+
 end
 end Recursion.CV
