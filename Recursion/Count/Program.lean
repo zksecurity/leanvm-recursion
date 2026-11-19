@@ -81,6 +81,9 @@ theorem bind_assoc : ∀ (p : CProgram α) (f : α → CProgram β) (g : β → 
   | query i ps k, f, g => congrArg (query i ps) (funext fun r ↦ bind_assoc (k r) f g)
   | tick n k, f, g => congrArg (tick n) (bind_assoc k f g)
 
+@[simp] theorem vp_ret_bind (a : α) (f : α → VerifierProgram β) :
+    (VerifierProgram.ret a).bind f = f a := rfl
+
 /-- **The erasure commutes with sequencing.** -/
 @[simp] theorem erase_bind : ∀ (p : CProgram α) (f : α → CProgram β),
     (p.bind f).erase = p.erase.bind fun a ↦ (f a).erase
