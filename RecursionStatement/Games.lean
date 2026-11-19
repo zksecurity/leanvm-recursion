@@ -78,9 +78,12 @@ decoding; no field element and no message is enumerated.
 `RecursionStatement/RefereeCost.lean`): a counted copy of the referee computes it within
 `refereeBudget d o` steps, the tree at the tree program's budget, the stack's list decoder at the
 bound proved for leanVM's compiled decoder, the WHIR levels' list decoding at the bound proved for
-leanVM's compiled pruning, and leanVM's specification functions that doom evaluates (its
-relations, the WHIR levels' weights and claims, the closeness of a decoded message) and the
-verifier's computation between events as oracle calls of one step each.
+leanVM's compiled pruning, the relations asked of a stack candidate in the commitment, the
+public-input phase, the Keccak reduction's column claims and ring switching operation by
+operation, and leanVM's other specification functions that doom evaluates (the bus, GKR and table
+relations, the Keccak reduction's families, the WHIR levels' weights, claims and stack claims, a
+decoded stack's agreement, the closeness of a decoded message) and the verifier's computation
+between events as oracle calls of one step each.
 -/
 
 namespace Recursion

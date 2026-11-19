@@ -19,7 +19,8 @@ counted carried predicate `r`. The families of the reduction (`Doom/KeccakFam.le
 families made executable), the states read off a candidate (`statesAt`), and the predicates the
 alive conditions ask (`ClaimShape`, `OpenTrue`, `colTrue`, `ZeroOn`) are the specification's: each
 evaluation is an oracle call, one step. The column claims on a candidate (`ColumnClaimsHold`) and
-ring switching's alive condition (`RingAlive`) are counted (`RecursionStatement/Count/Rel/Ring.lean`).
+ring switching's alive condition (`RingAlive`) are counted
+(`RecursionStatement/Count/Rel/Ring.lean`).
 -/
 
 namespace Recursion.Steps

@@ -55,7 +55,8 @@ def wireHoldsC (so : List Col) (q : Column (verifierLayout prog s).stackLog)
     if hl : c.point.length = s.τ 5 then do
       let col ← ofFn (2 ^ s.τ 5) fun x ↦ leanIsaCellC prog s so (toI prog s q)
         (outCol ⟨(c.column - 113) % 25, Nat.mod_lt _ (by norm_num)⟩) x
-      let e ← eval₂MleC col (algebraMap K E) (⟨c.point.toArray, by simpa using hl⟩ : Vector E (s.τ 5))
+      let e ← eval₂MleC col (algebraMap K E)
+        (⟨c.point.toArray, by simpa using hl⟩ : Vector E (s.τ 5))
       step (decide (e = c.value))
     else step false
   else do

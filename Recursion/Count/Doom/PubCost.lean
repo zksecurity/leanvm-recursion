@@ -208,7 +208,8 @@ theorem pubPreB_le (cl : List Verifier.ColumnClaim) (hcl : cl.length ≤ 548) (i
       have h2 := pubLinesC_steps_le hμ input q
       have h3 := auxLeanIsaC_steps_le hμ p q
       have := notC_steps_le (Steps.andC (Steps.andC
-        (claimsHoldC prog s (stackOrder prog s) cl q) (pubLinesC prog s (stackOrder prog s) input q))
+        (claimsHoldC prog s (stackOrder prog s) cl q)
+        (pubLinesC prog s (stackOrder prog s) input q))
         (auxLeanIsaC prog s (stackOrder prog s) p q))
       have := andC_steps_le (Steps.andC (claimsHoldC prog s (stackOrder prog s) cl q)
         (pubLinesC prog s (stackOrder prog s) input q)) (auxLeanIsaC prog s (stackOrder prog s) p q)

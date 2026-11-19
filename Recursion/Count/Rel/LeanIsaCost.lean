@@ -106,7 +106,8 @@ theorem offsetC_steps_le {b : ℕ} (hb : b ≤ 165) :
     omega
 
 theorem blockIdx_le (c : Col) :
-    (blockIdxC (stackOrder prog s) c).val ≤ 165 ∧ (blockIdxC (stackOrder prog s) c).steps ≤ 331 := by
+    (blockIdxC (stackOrder prog s) c).val ≤ 165 ∧
+      (blockIdxC (stackOrder prog s) c).steps ≤ 331 := by
   have := stackOrder_length_le prog s
   refine ⟨(List.idxOf_le_length).trans this, ?_⟩
   simp only [blockIdxC, priced_steps]
@@ -185,7 +186,8 @@ theorem m3HoldsLeanIsaC_steps_le' {Pc Pf : ℕ}
       rw [hbd] at hb'
       simp only [boundary, List.mem_cons, List.not_mem_nil, or_false] at hb'
       rcases hb' with rfl | rfl | rfl | rfl | rfl | rfl <;>
-        exact Nat.pow_le_pow_right (by norm_num) (by first | exact Nat.zero_le _ | exact hm | exact hb))
+        exact Nat.pow_le_pow_right (by norm_num)
+          (by first | exact Nat.zero_le _ | exact hm | exact hb))
     (fun r hr ↦ by
       simp only [Option.mem_def, Option.some.injEq] at hr
       subst hr

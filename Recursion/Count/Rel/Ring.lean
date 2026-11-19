@@ -28,7 +28,8 @@ open LeanVM.Protocol.KeccakGkr Recursion.Counted
 @[expose] public section
 
 theorem stackClaimC_iff (layout : Verifier.Layout) (c : ColumnClaim) (q : Column layout.stackLog) :
-    (stackClaimC layout c q).val = true ↔ StackClaim.Holds layout.stackLog (c.stackClaim layout) q := by
+    (stackClaimC layout c q).val = true ↔
+      StackClaim.Holds layout.stackLog (c.stackClaim layout) q := by
   simp only [stackClaimC, bind_val, priced_val]
   rw [eqStackHoldsC_iff]
   unfold StackClaim.Holds ColumnClaim.stackClaim
@@ -51,7 +52,8 @@ theorem sliceExtC_val {col : ℕ → Counted K} {col' : ℕ → K} (hcol : ∀ n
   simp only [sliceExtC, sumRange_val, bind_val, priced_val, hcol, sliceExt]
 
 theorem ringErrC_val {col : ℕ → Counted K} {col' : ℕ → K} (hcol : ∀ n, (col n).val = col' n)
-    (h : ℕ) (pt sv : List E) (i : Fin 64) : (ringErrC h col pt sv i).val = ringErr h col' pt sv i := by
+    (h : ℕ) (pt sv : List E) (i : Fin 64) :
+    (ringErrC h col pt sv i).val = ringErr h col' pt sv i := by
   simp only [ringErrC, bind_val, getD_val, sliceExtC_val hcol, step_val, ringErr]
 
 theorem frobMapC_val : ∀ (st : List (ℕ × E)) (a : E), (frobMapC st a).val = frobMap st a
@@ -61,7 +63,8 @@ theorem frobMapC_val : ∀ (st : List (ℕ × E)) (a : E), (frobMapC st a).val =
 
 theorem ringAliveC_iff (layout : Verifier.Layout) (claims : List ColumnClaim) (h₅ : ℕ)
     (pt sv acc : List E) (q : Column layout.stackLog) :
-    (ringAliveC layout claims h₅ pt sv acc q).val = true ↔ RingAlive layout claims h₅ pt sv acc q := by
+    (ringAliveC layout claims h₅ pt sv acc q).val = true ↔
+      RingAlive layout claims h₅ pt sv acc q := by
   unfold ringAliveC RingAlive
   rw [andC_val, Bool.and_eq_true, columnClaimsHoldC_iff]
   refine and_congr_right fun _ ↦ ?_
@@ -85,8 +88,8 @@ theorem powPrice_two_pow (s : ℕ) : powPrice (2 ^ s) = 2 * (s + 1) + 1 := by
   unfold powPrice
   rw [Nat.log_pow (by norm_num)]
 
-theorem stackClaimC_steps_le (layout : Verifier.Layout) (hμ : layout.stackLog ≤ 30) (c : ColumnClaim)
-    (q : Column layout.stackLog) : (stackClaimC layout c q).steps ≤ stackClaimPrice := by
+theorem stackClaimC_steps_le (layout : Verifier.Layout) (hμ : layout.stackLog ≤ 30)
+    (c : ColumnClaim) (q : Column layout.stackLog) : (stackClaimC layout c q).steps ≤ stackClaimPrice := by
   have h1 := eqStackHoldsC_steps_le layout.stackLog (((layout.placement c.column).stackPoint c.point
     layout.stackLog).take layout.stackLog) c.value q
   have h2 : 2 ^ layout.stackLog * (4 * layout.stackLog + 7) ≤ 2 ^ 30 * (4 * 30 + 7) :=
@@ -115,7 +118,8 @@ theorem frobMapC_steps_le : ∀ (st : List (ℕ × E)) (a : E), (∀ p ∈ st, p
     rw [Nat.add_mul]
     omega
 
-theorem stagesOf_shifts (acc : List E) : ∀ p ∈ stagesOf acc, p.1 ≤ 32 ∧ (stagesOf acc).length ≤ 6 := by
+theorem stagesOf_shifts (acc : List E) :
+    ∀ p ∈ stagesOf acc, p.1 ≤ 32 ∧ (stagesOf acc).length ≤ 6 := by
   intro p hp
   unfold stagesOf at *
   simp only [List.mem_map, List.length_map, List.length_zip] at *
@@ -206,7 +210,8 @@ theorem ringAliveC_steps_le (layout : Verifier.Layout) (hμ : layout.stackLog �
         omega
     rw [List.length_range] at h
     have : (Counted.pow (2 : ℕ) (6 - acc.length)).val *
-        (64 * (15 + 15 + 129 + 3 + 1) + 1 + 1 + 1) ≤ 64 * (64 * (15 + 15 + 129 + 3 + 1) + 1 + 1 + 1) :=
+        (64 * (15 + 15 + 129 + 3 + 1) + 1 + 1 + 1) ≤
+          64 * (64 * (15 + 15 + 129 + 3 + 1) + 1 + 1 + 1) :=
       Nat.mul_le_mul_right _ hnv
     exact h.trans (Nat.add_le_add_right this 1)
   have hb := hbs (layout.placement qkeccak).index

@@ -162,7 +162,10 @@ theorem boundaryTuplesC_steps_le {Nb : ℕ} {bd : List (BoundaryBlock I.toShape)
     cases co with
     | const c => simp only [coordCellC, step_steps]; omega
     | known col => simp only [coordCellC, step_steps]; omega
-    | committed c h => have := hR c (Fin.cast (congrArg (2 ^ ·) h.symm) x); simp only [coordCellC]; omega
+    | committed c h =>
+      have := hR c (Fin.cast (congrArg (2 ^ ·) h.symm) x)
+      simp only [coordCellC]
+      omega
   have hpart : ∀ b ∈ (Counted.filter (fun b ↦ step (decide (b.side = s))) bd).val,
       (do
         let xs ← priced (2 ^ b.κ + 1) (List.finRange (2 ^ b.κ))
@@ -302,7 +305,8 @@ theorem m3HoldsC_steps_le {Nc Pc Nf Pf Nk Nb : ℕ} (hNc : ∀ j, (I.constraints
   have h4 := publicLinesHoldC_steps_le hR input
   have h5 := auxC_steps_le hR hK
   have a1 := andC_steps_le (publicLinesHoldC I cell input) (auxC I cell)
-  have a2 := andC_steps_le (countsNonzeroC I cell) (andC (publicLinesHoldC I cell input) (auxC I cell))
+  have a2 := andC_steps_le (countsNonzeroC I cell)
+    (andC (publicLinesHoldC I cell input) (auxC I cell))
   have a3 := andC_steps_le (balancedC I cell bd)
     (andC (countsNonzeroC I cell) (andC (publicLinesHoldC I cell input) (auxC I cell)))
   have a4 := andC_steps_le (constraintsVanishC I cell) (andC (balancedC I cell bd)

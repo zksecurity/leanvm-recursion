@@ -64,9 +64,12 @@ computes `witnessCIReferee compiledGuestWitnessDecoder d o` within `refereeBudge
 priced at the tree program's budget (`treeExtractorRunningTime`) and the stack's list decoder at
 the bound proved for leanVM's compiled decoder (`decodePrice_compiled`), the WHIR levels' list
 decoding at the bound proved for leanVM's compiled pruning (`whirPrune_compiled`, its conditions
-decided at every level of every admissible ladder); leanVM's specification functions that doom
-evaluates (its relations, the WHIR levels' weights and claims, a decoded message's closeness) and
-the verifier's computation between events are oracle calls of one step. Its axioms are Lean's
+decided at every level of every admissible ladder); the relations asked of a stack candidate in
+the commitment, the public-input phase, the Keccak reduction's column claims and ring switching
+are counted operation by operation; leanVM's other specification functions that doom evaluates
+(the bus, GKR and table relations, the Keccak reduction's families, the WHIR levels' weights,
+claims and stack claims, a decoded stack's agreement, a decoded message's closeness) and the
+verifier's computation between events are oracle calls of one step. Its axioms are Lean's
 three.
 
 `freshMessageSoundness` is the bound with a number for claims on a fresh message: the statement

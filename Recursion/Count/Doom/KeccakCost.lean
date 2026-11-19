@@ -103,7 +103,8 @@ variable (f : β → List E → E) {r : β → Counted Bool} (hr : ∀ q, (r q).
 include hr
 
 theorem sumcheckKB_le (count : ℕ) : ∀ n acc claim,
-    Within N Lw (N + 3 + Cs + M * (R + 10) + 5 * (3 * N + 4)) (Steps.sumcheckKB cl f r count n acc claim)
+    Within N Lw (N + 3 + Cs + M * (R + 10) + 5 * (3 * N + 4))
+      (Steps.sumcheckKB cl f r count n acc claim)
   | 0, _, _ => noneB_le (by omega)
   | n + 1, acc, claim => by
     unfold Steps.sumcheckKB
@@ -117,7 +118,8 @@ theorem sumcheckKB_le (count : ℕ) : ∀ n acc claim,
         (by omega) (by omega)) (by omega) (by unfold doomK; omega)
 
 theorem packKB_le : ∀ rs acc value scale,
-    Within N Lw (N + 3 + Cs + M * (R + 10) + 5 * (3 * N + 4)) (Steps.packKB cl f r rs acc value scale)
+    Within N Lw (N + 3 + Cs + M * (R + 10) + 5 * (3 * N + 4))
+      (Steps.packKB cl f r rs acc value scale)
   | [], _, _, _ => noneB_le (by omega)
   | rk :: rs, acc, value, scale => by
     unfold Steps.packKB
@@ -152,7 +154,8 @@ theorem tailKB_le (tq : β → States) (P : ℕ) (claim : KeccakClaim) (s : E) (
       (fun _ ↦ noneB_le (le_refl 1)) (by omega) (by omega)) (by omega) (by omega)
 
 theorem layerKB_le (tq : β → States) (stp P : ℕ) (claim : KeccakClaim) :
-    Within N Lw (N + 3 + Cs + M * (R + 10) + 11 * (3 * N + 4)) (Steps.layerKB cl r tq stp P claim) := by
+    Within N Lw (N + 3 + Cs + M * (R + 10) + 11 * (3 * N + 4))
+      (Steps.layerKB cl r tq stp P claim) := by
   unfold Steps.layerKB
   refine bindB_le (C₂ := N + 3 + Cs + M * (R + 10) + 10 * (3 * N + 4))
     (doomReadNB_le hcl (fun q ↦ andThen_le (hr q) _) _) (fun product ↦ ?_) (by omega) (by omega)
@@ -215,7 +218,8 @@ theorem midKB_le (hr : ∀ q, (r q).steps ≤ R + 4) (inst segment lanesPt outpu
 
 omit hr in
 theorem gkrKB_le (hr : ∀ q, (r q).steps ≤ R + 4) (inst output : List E) :
-    Within N Lw (N + 3 + Cs + M * (R + 10) + 18 * (3 * N + 4)) (Steps.gkrKB cl r qk P inst output) := by
+    Within N Lw (N + 3 + Cs + M * (R + 10) + 18 * (3 * N + 4))
+      (Steps.gkrKB cl r qk P inst output) := by
   have hr1 : ∀ c (q : β), (Steps.andThen 1 c (r q)).steps ≤ R + 6 := fun c q ↦ by
     have := andThen_steps_le 1 c (r q); have := hr q; omega
   unfold Steps.gkrKB
@@ -240,8 +244,8 @@ theorem keccakColC_steps_le (layout : Verifier.Layout) (hμ : layout.stackLog �
     (do
       let cl' ← Counted.filter (fun c ↦ priced 26 (decide (c.column ∉ keccakOutputColumns))) claims
       columnClaimsHoldC layout cl' q : Counted Bool).steps ≤ keccakRelPrice := by
-  have h1 := filter_steps_le (fun c : ColumnClaim ↦ priced 26 (decide (c.column ∉ keccakOutputColumns)))
-    26 claims fun _ _ ↦ le_refl _
+  have h1 := filter_steps_le
+    (fun c : ColumnClaim ↦ priced 26 (decide (c.column ∉ keccakOutputColumns))) 26 claims fun _ _ ↦ le_refl _
   have h2 := columnClaimsHoldC_steps_le layout hμ
     (Counted.filter (fun c ↦ priced 26 (decide (c.column ∉ keccakOutputColumns))) claims).val
     ((length_filter_val_le _ _).trans hcl) q
