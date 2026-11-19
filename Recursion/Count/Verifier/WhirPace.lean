@@ -128,5 +128,71 @@ theorem pays_tailRoundsC : ∀ (n : ℕ) (quad : List E), quad.length ≤ 5 →
       cexec
       exact ⟨by simpa using hr, by parith⟩
 
+/-! ## The levels -/
+
+theorem glue_glued (lam : E) (s : WhirState) (pending : List (List E × (List E → E))) :
+    (glue lam s pending).glued.length = s.glued.length + pending.length := by
+  unfold glue
+  generalize (1 : E) = x
+  induction pending generalizing s x with
+  | nil => rfl
+  | cons p ps ih =>
+    simp only [List.foldl_cons]
+    rw [ih]
+    simp only [List.length_append, List.length_cons, List.length_nil]
+    omega
+
+theorem glue_quad (lam : E) (s : WhirState) (pending : List (List E × (List E → E))) :
+    (glue lam s pending).runningQuad.length ≤ s.runningQuad.length := by
+  unfold glue
+  generalize (1 : E) = x
+  induction pending generalizing s x with
+  | nil => exact le_rfl
+  | cons p ps ih =>
+    simp only [List.foldl_cons]
+    refine (ih _ _).trans ?_
+    simp only [List.length_zipWith]
+    omega
+
+theorem glue_folds' (lam : E) (s : WhirState) (pending : List (List E × (List E → E))) :
+    (glue lam s pending).folds = s.folds := by
+  unfold glue
+  generalize (1 : E) = x
+  induction pending generalizing s x with
+  | nil => rfl
+  | cons p ps ih =>
+    simp only [List.foldl_cons]
+    exact ih _ _
+
+/-- A glued claim's shape within the bounds: an equality, or induced on at most `30` message
+coordinates and `256` queries. -/
+def ShapeOK (sh : WShape) : Prop := ∀ P, sh.price P ≤ inducedEvalPrice 30 256 P
+
+theorem shapeOK_eq : ShapeOK .eq := fun P ↦ by
+  simp only [WShape.price, inducedEvalPrice]; nlinarith
+
+theorem shapeOK_induced {n Q : ℕ} (hn : n ≤ 30) (hQ : Q ≤ 256) : ShapeOK (.induced n Q) := fun P ↦ by
+  simp only [WShape.price, inducedEvalPrice]
+  have : 4 * n * n ≤ 4 * 30 * 30 := Nat.mul_le_mul (Nat.mul_le_mul_left 4 hn) hn
+  have : Q * (12 * P + 8) ≤ 256 * (12 * P + 8) := Nat.mul_le_mul hQ le_rfl
+  omega
+
+theorem inducedEvalPrice_le {P : ℕ} (hP : P ≤ 64) : inducedEvalPrice 30 256 P ≤ 209088 := by
+  unfold inducedEvalPrice
+  omega
+
+theorem finalPrice_le {bp : ℕ → ℕ} {s : WhirState} {shapes : List WShape} {tail residual : List E}
+    (hbp : bp (s.folds.length + tail.length) ≤ 2 ^ 30) (hP : s.folds.length + tail.length ≤ 64)
+    (hsh : ∀ sh ∈ shapes, ShapeOK sh) (hl : shapes.length ≤ 16) (hr : residual.length ≤ 2 ^ 30) :
+    finalPrice bp s shapes tail residual ≤ 2 ^ 34 := by
+  unfold finalPrice
+  have hS : (shapes.map fun sh ↦ sh.price (s.folds.length + tail.length) + s.folds.length +
+      tail.length + 5).sum ≤ shapes.length * 209157 := by
+    refine list_sum_le fun sh hsh' ↦ ?_
+    have := (hsh sh hsh' (s.folds.length + tail.length)).trans (inducedEvalPrice_le hP)
+    omega
+  have : shapes.length * 209157 ≤ 16 * 209157 := Nat.mul_le_mul_right _ hl
+  omega
+
 end
 end Recursion.CV
