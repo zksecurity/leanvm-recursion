@@ -71,9 +71,12 @@ decided at every level of every admissible ladder); every relation doom asks of 
 commitment's `M3Holds`, the bus, GKR and table relations, the public-input phase, the Keccak
 reduction's families, column claims and alive predicates, ring switching, a decoded stack's
 agreement) and each WHIR level's tests (a decoded message's closeness, claim and out-of-domain
-values, the weights evaluated from first-order descriptions) are counted operation by operation,
-doom's tests by their operation counts, and the verifier's computation between two of its events
-at its operation count, on a counted copy of leanVM's verifier program whose erasure is leanVM's.
+values, the weights evaluated from first-order descriptions), doom's tests and the verifier's
+computation between two of its events, on a counted copy of leanVM's verifier program whose erasure
+is leanVM's, are priced operation by operation, at prices set in this repository for field
+operations, Keccak rounds and fixed-size helpers (listed in `RefereeCost.lean`). The budget is a sum
+of these steps and of the compiled programs' budgets in the cost machine's word operations, not the
+running time of a program of the cost machine.
 The layout, the bus phase's result and the public input's claims, which the doom writes by their
 definitions, are the values the walk of the verifier returns (`Steps.readAnnouncedSizesC_layout`,
 `Steps.verifyBusBalanceC_retSplit`, `Steps.publicInputPhaseC_retSplit`). Their axioms are Lean's
@@ -190,9 +193,9 @@ example : TreeExtractorRunningTime TreeProgram.treeExtractorProgram := treeExtra
 `witnessCIReferee compiledGuestWitnessDecoder d o`, and it takes at most `refereeBudget d o`
 steps: the tree program's budget, the guest's seed, and at each node its statement's digest and
 the escape checker at leanVM's doom, within `doomBound` at every prefix of the listed history.
-Doom's relations, tests and weights are counted operation by operation, and the verifier's
-computation between two of its events at its operation count, on a counted copy of leanVM's
-verifier program whose erasure is leanVM's. -/
+Doom's relations, tests and weights and the verifier's computation between two of its events, on a
+counted copy of leanVM's verifier program whose erasure is leanVM's, are priced operation by
+operation at prices set in this repository. -/
 theorem witnessCIRefereeRunningTime (d : ℕ) (o : TreeOutput) :
     (witnessCIRefereeCounted d o).val = witnessCIReferee compiledGuestWitnessDecoder d o ∧
       (witnessCIRefereeCounted d o).steps ≤ refereeBudget d o :=

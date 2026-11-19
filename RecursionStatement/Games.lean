@@ -71,17 +71,16 @@ The advantage of each game (`Adv.aware`, `Adv.witnessCI`, `Adv.batchCI`, `Adv.me
 **The referee.** The witness-CI game is decided by a program: `witnessCIReferee` runs the computable
 tree extractor and, at every node, the escape game at leanVM's computed doom (`escapeGame`,
 `RecursionStatement/Doom.lean`). On a list without a collision it answers `true` exactly when the
-game is broken (`Recursion.witnessCIReferee_iff`). The codewords doom reads are found by list
+game is broken (`WitnessCIRefereeDecides`, `Recursion.witnessCIReferee_iff`). The codewords doom reads are found by list
 decoding; no field element and no message is enumerated.
 
-**Its running time** is stated in a counting model (`WitnessCIRefereeRunningTime`,
-`RecursionStatement/RefereeCost.lean`): a counted copy of the referee computes it within
-`refereeBudget d o` steps, the tree at the tree program's budget, the stack's list decoder at the
-bound proved for leanVM's compiled decoder, the WHIR levels' list decoding at the bound proved for
-leanVM's compiled pruning; every relation doom asks of a candidate and each WHIR level's tests,
-the weights evaluated from first-order descriptions, operation by operation, doom's tests by their
-operation counts, and the verifier's computation between two of its events at its operation count,
-on a counted copy of leanVM's verifier program.
+**Its running time** is bounded in a counting model (`WitnessCIRefereeRunningTime`,
+`RecursionStatement/RefereeCost.lean`): a hand-written counted copy of the referee, proved to
+compute it, takes at most `refereeBudget d o` steps. A step is a tick of that copy, at prices set in
+this repository for field operations, Keccak rounds and fixed-size helpers; the tree, the stack's
+list decoder and the WHIR levels' pruning are priced at the budgets proved for leanVM's compiled
+programs, in the cost machine's word operations. The budget is about `2^168.6` per node for a proof
+without openings, too large for the referee to count as an efficient test of the assumption.
 -/
 
 namespace Recursion
