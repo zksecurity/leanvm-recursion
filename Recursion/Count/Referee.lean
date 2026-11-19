@@ -45,7 +45,7 @@ theorem nodeEscapeCounted_steps (L : List Bytes) (n : TreeNode) :
     (nodeEscapeCounted L n).steps ≤ nodeRefereeBudget L n := by
   have h := escapeCheck_steps_le Guest.guestProgram (nodeInput n.statement)
     (Steps.leanVmDoom Guest.guestProgram (nodeInput n.statement)) L n.proof
-    (doomBound Guest.guestProgram (Steps.eventsBound n.proof)
+    (doomBound Guest.guestProgram (Steps.histBound n.proof)
       (Steps.bytesSize (Steps.keysOf Guest.guestProgram L))) fun m ↦
     (leanVmDoom_le Guest.guestProgram (nodeInput n.statement)
       (historyC_good Guest.guestProgram (nodeInput n.statement) L n.proof m)).trans

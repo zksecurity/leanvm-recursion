@@ -537,7 +537,8 @@ theorem midQueryB_le (hμ : μ ≤ 30) (hc : WhirLevelOk c) (hℓ : level.fold �
         (Steps.glueCB μ ℓ₀ bc bρ i c c' level.fold next.fold pre r ds z y hy g) :=
     fun g hq h hg ↦ by
     have := glueCB_steps μ ℓ₀ bρ i pre hbc hc hℓ (cs := commits h)
-      ((length_commits_le h).trans hg.len) hg.2.1 hc' hℓ' hμ (r := r) (ds := ds) (by omega) (by omega)
+      ((length_commits_le h).trans hg.len) hg.2.1 hc' hℓ' hμ (r := r) (ds := ds) (by omega)
+      (by omega)
       (by omega) hds z y hy hq
     have := length_commits_le h; have := hg.len
     simp only [whirInv]; omega
@@ -572,7 +573,8 @@ theorem midTailB_le (hμ : μ ≤ 30) (hc : WhirLevelOk c) (hℓ : level.fold �
   have hmid : InvWithin N Lw (whirInv N Lw Cand M)
       (Steps.midCB μ ℓ₀ bc bρ i c c' level.fold next.fold pre r ds) := fun h hg ↦ by
     have := midCB_steps μ ℓ₀ bρ i pre hbc hc hℓ (cs := commits h)
-      ((length_commits_le h).trans hg.len) hg.2.1 (c' := c') (ℓ' := next.fold) hℓ' (r := r) (ds := ds) (by omega) (by omega) hds
+      ((length_commits_le h).trans hg.len) hg.2.1 (c' := c') (ℓ' := next.fold) hℓ' (r := r)
+      (ds := ds) (by omega) (by omega) hds
     have := length_commits_le h; have := hg.len
     simp only [whirInv]; omega
   have hood : ∀ z, InvWithin N Lw (whirInv N Lw Cand M)

@@ -61,11 +61,12 @@ def leanVmB (cands : CandSource prog)
     List Ev → List Ev → Counted Bool := fun h₀ l ↦ do
   tick (bytecodePrice prog)
   Steps.bindB (CV.verifyExecutionClaimsC (bytecodeWords prog) (publicInputDigest input))
-    (Steps.bindB (CV.readAnnouncedSizesC (bytecodeWords prog)) (fun _ _ ↦ step false) fun a h₁ l₁ ↦ do
-      tick 1
-      match sizesOf a.1 with
-      | some s => Steps.realB prog input cands s a.2 (dK s a.2) h₁ l₁
-      | none => step false)
+    (Steps.bindB (CV.readAnnouncedSizesC (bytecodeWords prog)) (fun _ _ ↦ step false)
+      fun a h₁ l₁ ↦ do
+        tick 1
+        match sizesOf a.1 with
+        | some s => Steps.realB prog input cands s a.2 (dK s a.2) h₁ l₁
+        | none => step false)
     (fun _ ↦ Steps.noneB) h₀ l
 
 /-- **`doomFrom`, counted.** -/

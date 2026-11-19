@@ -402,7 +402,8 @@ theorem query {L D i : ℕ} {ps : List ℕ} {k : List (List K) → CProgram α} 
   exact ⟨hps, fun r hr ↦ ((h r hr).event hL c).mono (by omega) fun _ _ _ hq hd ↦
     hq.imp_right fun h ↦ by omega⟩
 
-theorem lift (x : Counted α) : Pays x.steps 0 (CProgram.lift x) (· = x.val) := tick (ret rfl) (by omega)
+theorem lift (x : Counted α) : Pays x.steps 0 (CProgram.lift x) (· = x.val) :=
+  tick (ret rfl) (by omega)
 
 theorem lift_le {x : Counted α} {L : ℕ} (h : x.steps ≤ L) :
     Pays L 0 (CProgram.lift x) (· = x.val) := tick (ret rfl) (by omega)
@@ -481,7 +482,8 @@ end Pacing
 macro "cexec" : tactic => `(tactic| try simp only [CProgram.bind_eq, CProgram.pure_eq,
   CProgram.ret_bind, CProgram.tick_bind, CProgram.fail_bind, CProgram.read_bind,
   CProgram.sample_bind, CProgram.grind_bind, CProgram.commit_bind, CProgram.query_bind,
-  CProgram.lift_bind, CProgram.lift, CProgram.readScalar, CProgram.sampleChallenge, CProgram.queryOpenings,
+  CProgram.lift_bind, CProgram.lift, CProgram.readScalar, CProgram.sampleChallenge,
+  CProgram.queryOpenings,
   CProgram.readCommitment, paced_ret, paced_fail, paced_tick, paced_read, paced_sample,
   paced_grind, paced_commit, paced_query, Counted.priced_steps, Counted.priced_val,
   paced_require_bind, paced_require, paced_liftOption_bind])

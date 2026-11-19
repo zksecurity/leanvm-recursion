@@ -113,7 +113,8 @@ theorem restB_le {s : Sizes} {ρ : ℕ} (hadm : Whir.Admissible (verifierLayout 
   have hμ : leanIsaμ prog s ≤ 30 := by rw [← stackLog_verifierLayout]; exact hadm.2.1
   have hCK : pubPostConst (N := N) (N + candP Lw + 2) (2 ^ 12) ≤ keccakConst N Lw := by
     unfold pubPostConst keccakConst; omega
-  have h2 : ∀ cl, (∀ c ∈ cl, c.point.length ≤ 36) → Within N Lw (keccakConst N Lw + 2 * N + candP Lw + 10 * 2 ^ 12 + 3200 +
+  have h2 : ∀ cl, (∀ c ∈ cl, c.point.length ≤ 36) →
+    Within N Lw (keccakConst N Lw + 2 * N + candP Lw + 10 * 2 ^ 12 + 3200 +
       4 * (3 * N + 4) + (2 ^ 12 * (pubCandPrice 548 + 1) + 2 * outLanesPrice +
         (165 ^ 2 + 2 * 165 + 1) + 3000)) (Steps.iteD (lenTest cl 545) (cl.length ≤ 545)
           (Steps.restPubB prog s ρ (Steps.firstCandsWith (Steps.stackCands prog s ρ)) input cl
@@ -177,7 +178,8 @@ theorem leanVmB_le :
   intro h₀ l hl
   simp only [Steps.leanVmB, bind_steps, tick]
   refine le_trans (Nat.add_le_add_left ((bindB_le
-    (walk_verifyExecutionClaimsC (bytecodeWords_le prog) _) (C := restConst N Lw + 1 + 3 * (3 * N + 4))
+    (walk_verifyExecutionClaimsC (bytecodeWords_le prog) _)
+    (C := restConst N Lw + 1 + 3 * (3 * N + 4))
     (C₁ := restConst N Lw + 1 + 2 * (3 * N + 4)) (C₂ := 1) ?_ (fun _ ↦ noneB_le (le_refl 1))
     (by omega) (by omega)) h₀ l hl) _) ?_
   · refine bindB_le_ret (walk_readAnnouncedSizesC (bytecodeWords_le prog))

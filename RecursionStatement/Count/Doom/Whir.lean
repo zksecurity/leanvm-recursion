@@ -227,10 +227,10 @@ def midQueryB (K : WhirStateT → List WDesc → List Ev → List Ev → Counted
     (r : WhirStateT × List E) (ds : List WDesc) (z : List E) (y : E) (hy : List E) :
     List Ev → List Ev → Counted Bool :=
   Steps.bindB (CV.queryFragC (μ - r.1.folds.length + level.logInvRate) level.queries i)
-    (Steps.noMoveB (CV.queryFragC (μ - r.1.folds.length + level.logInvRate) level.queries i) fun g h ↦
-      do
-      let cs ← priced (h.length + 1) (commits h)
-      Steps.glueCB μ ℓ₀ bc bρ i c c' level.fold next.fold pre r ds z y hy g cs) fun g ↦
+    (Steps.noMoveB (CV.queryFragC (μ - r.1.folds.length + level.logInvRate) level.queries i)
+      fun g h ↦ do
+        let cs ← priced (h.length + 1) (commits h)
+        Steps.glueCB μ ℓ₀ bc bρ i c c' level.fold next.fold pre r ds z y hy g cs) fun g ↦
   Steps.bindB (CV.sumcheckRoundPolyC 3 (enfOf i r.2 g.1 g.2.1 g.2.2) none)
     (Steps.roundPolyInvB (Steps.glueCB μ ℓ₀ bc bρ i c c' level.fold next.fold pre r ds z y hy g))
     fun hq ↦
@@ -270,10 +270,10 @@ def midB (K : WhirStateT → List WDesc → List Ev → List Ev → Counted Bool
 def finQueryB (r : WhirStateT × List E) (ds : List WDesc) (res : List E) :
     List Ev → List Ev → Counted Bool :=
   Steps.bindB (CV.queryFragC (μ - r.1.folds.length + level.logInvRate) level.queries i)
-    (Steps.noMoveB (CV.queryFragC (μ - r.1.folds.length + level.logInvRate) level.queries i) fun g h ↦
-      do
-      let cs ← priced (h.length + 1) (commits h)
-      Steps.glueFinCB μ ℓ₀ bc bρ i c level.fold pre r ds res g cs) fun g ↦
+    (Steps.noMoveB (CV.queryFragC (μ - r.1.folds.length + level.logInvRate) level.queries i)
+      fun g h ↦ do
+        let cs ← priced (h.length + 1) (commits h)
+        Steps.glueFinCB μ ℓ₀ bc bρ i c level.fold pre r ds res g cs) fun g ↦
   Steps.bindB (CV.sumcheckRoundPolyC 3 (enfOf i r.2 g.1 g.2.1 g.2.2) none)
     (Steps.roundPolyInvB (Steps.glueFinCB μ ℓ₀ bc bρ i c level.fold pre r ds res g)) fun hq ↦
   Steps.bindB (CV.tailRoundsTC (μ - r.1.folds.length) (glueFin μ i r g.1 g.2.1 g.2.2 hq).target

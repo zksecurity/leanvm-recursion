@@ -66,15 +66,19 @@ claims, and with every state the glued weights, an out-of-domain point's equalit
 level's induced query weight; the running weight at a point is within `whirWPrice`. A test before
 a doom is priced by its operation count, a length test against `k` at most `k + 1` cells visited.
 
-**Oracle calls**: the verifier's computation between two of its events, the application of a
-continuation of leanVM's verifier program as the run, the doom's walks and the checker read an
-event, is one step per event.
+**The verifier's computation.** The checker's runs of the verifier and the doom's walks are on a
+counted copy of leanVM's verifier program (`CProgram`, `RecursionStatement/Count/Verifier/`) whose
+erasure is leanVM's program (`Recursion.CV.erase_leanVmVerifierProgramC`): its computation between
+two of its events is counted at its operation count. It spends at most `verifierLead` steps before
+its first event and `gapMax = 2^40` more per event (`Recursion.CV.pays_leanVmVerifierProgramC`),
+and each sub-program the doom walks at most `gapMax` before its first event and per event.
 
 **The budget.** At a node with proof `π`, a history has at most `eventsBound π` events (the
 verifier's run costs at most `leanVmCost` quarters, and reads one phase per opening), and the
 committed words' rows at most `bytesSize` of the listed inputs. leanVM's doom at a prefix is within
-`doomBound prog N Lw` (`Recursion.Steps.leanVmDoom_le`): the walk and the extensions of the history
-per event, `doomK N`, and the phases' constant: three times the stack's candidates
+`doomBound prog N Lw` at `N = histBound π`, the events weighted by `gapMax + 1` for the
+computation between them (`Recursion.Steps.leanVmDoom_le`): the walk and the extensions of the
+history per event, `doomK N`, and the phases' constant: three times the stack's candidates
 (`stackCandPrice Lw`: leanVM's compiled decoder at `decodePrice 30 Lw`, and per candidate its
 agreement with the committed word), three WHIR list tests (`whirListPrice N Lw whirWPrice`: the
 listed columns, leanVM's compiled pruning at `whirPruneMax`, and per decoded message, of at most
@@ -83,9 +87,11 @@ the WHIR weights (`whirWeightPrice`: the stack claims on at most `2^12` candidat
 last level and of the tail), and per candidate of at most `2^12` the relations above
 (`m3LeanIsaPrice`, `busRelPrice`, `pubCandPrice 548`, `keccakRelPrice + 2·keccakFamPrice`). The
 escape checker at the node is within `checkerBudget` at that bound
-(`Recursion.Steps.escapeCheck_steps_le`). The referee's budget (`refereeBudget d o`) is the tree's,
-the seed, and the sum over the tree's nodes of the node's budget (`nodeRefereeBudget`), in closed
-form in the node's proof, the list and the statement's sizes.
+(`Recursion.Steps.escapeCheck_steps_le`), its runs of the verifier and the programs after a
+history within the verifier's lead and `gapMax` per event. The referee's budget
+(`refereeBudget d o`) is the tree's, the seed, and the sum over the tree's nodes of the node's
+budget (`nodeRefereeBudget`), in closed form in the node's proof, the list and the statement's
+sizes.
 
 **`WitnessCIRefereeRunningTime`**: for every depth and output, the counted referee's value is
 `witnessCIReferee compiledGuestWitnessDecoder d o` and it takes at most `refereeBudget d o` steps.
@@ -110,12 +116,13 @@ def doomBound (prog : LeanIsaProgram) (N Lw : ℕ) : ℕ :=
     2 ^ 12 * Steps.busRelPrice
 
 /-- **The escape checker's budget at a node**: its statement's digest, and the checker at the
-doom's bound, at most `eventsBound π` events and rows of the listed inputs' size. -/
+doom's bound, at most `eventsBound π` events weighted by `gapMax + 1` (`histBound π`) and rows of
+the listed inputs' size. -/
 def nodeRefereeBudget (L : List Bytes) (n : TreeNode) : ℕ :=
   statementDigestBudget (n.statement.claims.xmss.length + n.statement.claims.sphincs.length)
       n.statement.deferredClaim.cells.length +
     Steps.checkerBudget Guest.guestProgram L n.proof
-      (doomBound Guest.guestProgram (Steps.eventsBound n.proof)
+      (doomBound Guest.guestProgram (Steps.histBound n.proof)
         (Steps.bytesSize (Steps.keysOf Guest.guestProgram L)))
 
 /-- **The escape game at a node, counted**: the node's public input, then the escape checker at

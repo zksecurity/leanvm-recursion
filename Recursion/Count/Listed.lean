@@ -17,7 +17,8 @@ A row of a committed word of the listed history is the leaf a descent reaches (`
 the words of a listed input of `8w` bytes, `w` words, so at most the listed inputs' size
 (`listedWordC_rows`). Every commitment of the counted run's history holds a word of the run
 (`xrunW_commits`), so **`historyC_good`**: every prefix of the listed history is good at
-`eventsBound π` events and rows of `bytesSize (keysOf prog L)` words.
+`histBound π`: at most `eventsBound π` events, rows of `bytesSize (keysOf prog L)` words, openings
+of at most `256` rows of at most `256` words.
 -/
 
 namespace Recursion.Steps
@@ -83,11 +84,15 @@ section Run
 variable (H : Bytes → Option Digest) (hp : ℕ → ℕ)
 
 /-- **The commitments of a counted run's history**: the history's, and words of the run. -/
-theorem xrunW_commits (W : Digest → ℕ → ℕ → Counted Word) {α : Type} (p : VerifierProgram α) :
+theorem xrunW_commits (W : Digest → ℕ → ℕ → Counted Word) {α : Type} (p : CProgram α) :
     ∀ (s : VerifierProgramState) (h : List Ev) {a : α} {s' : VerifierProgramState}
       {hist : List Ev}, (Steps.xrunW H hp W p s h).val = some (a, s', hist) →
         ∀ c ∈ commits hist, c ∈ commits h ∨ ∃ r, c.2.2 = (W r c.1 c.2.1).val := by
   induction p with
+  | tick n k ih =>
+    intro s h a' s' hist hr
+    simp only [Steps.xrunW, bind_val, tick] at hr
+    exact ih s h hr
   | ret a =>
     intro s h a' s' hist hr c hc
     simp only [Steps.xrunW, step_val, Option.some.injEq, Prod.mk.injEq] at hr
@@ -190,7 +195,7 @@ theorem historyC_rows (L : List Bytes) (π : Proof) :
   · simp [commits]
   · simp only [bind_val]
     rcases hr : (Steps.xrunW (listedTable prog keccakAnswers L) (lookupPrice (keysOf prog L))
-      (word prog L) (programOf prog input) ⟨⟨seed, []⟩, π.stream, π.openings, []⟩ []).val with
+      (word prog L) (programC prog input) ⟨⟨seed, []⟩, π.stream, π.openings, []⟩ []).val with
         _ | ⟨a, s', hist⟩
     · simp [commits]
     · intro c hc v
@@ -203,9 +208,13 @@ theorem historyC_rows (L : List Bytes) (π : Proof) :
 
 /-- **Every prefix of the listed history is good.** -/
 theorem historyC_good (L : List Bytes) (π : Proof) (m : ℕ) :
-    GoodHist (eventsBound π) (bytesSize (keysOf prog L))
+    GoodHist (histBound π) (bytesSize (keysOf prog L))
       ((Steps.historyC prog input L π).val.take m) := by
-  refine ⟨(List.length_take_le' _ _).trans (historyC_length_le prog input L π), fun c hc v ↦ ?_⟩
+  refine ⟨?_, fun c hc v ↦ ?_, (historyC_shaped prog input L π).take m⟩
+  · unfold histBound
+    have := Nat.mul_le_mul_left (gapMax + 1)
+      ((List.length_take_le' m _).trans (historyC_length_le prog input L π))
+    omega
   have hp := List.take_append_drop m (Steps.historyC prog input L π).val
   have : c ∈ commits (Steps.historyC prog input L π).val := by
     rw [← hp, commits_append]; exact List.mem_append_left _ hc

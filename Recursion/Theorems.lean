@@ -69,8 +69,9 @@ commitment's `M3Holds`, the bus, GKR and table relations, the public-input phase
 reduction's families, column claims and alive predicates, ring switching, a decoded stack's
 agreement) and each WHIR level's tests (a decoded message's closeness, claim and out-of-domain
 values, the weights evaluated from first-order descriptions) are counted operation by operation,
-doom's tests by their operation counts; the verifier's computation between two of its events is
-one step per event. Its axioms are Lean's three.
+doom's tests by their operation counts, and the verifier's computation between two of its events
+at its operation count, on a counted copy of leanVM's verifier program whose erasure is leanVM's.
+Its axioms are Lean's three.
 
 `freshMessageSoundness` is the bound with a number for claims on a fresh message: the statement
 `FreshMessageSoundness` (`RecursionStatement/Fresh.lean`) at leanVM's compiled guest witness
@@ -177,8 +178,9 @@ example : TreeExtractorRunningTime TreeProgram.treeExtractorProgram := treeExtra
 `witnessCIReferee compiledGuestWitnessDecoder d o`, and it takes at most `refereeBudget d o`
 steps: the tree program's budget, the guest's seed, and at each node its statement's digest and
 the escape checker at leanVM's doom, within `doomBound` at every prefix of the listed history.
-Doom's relations, tests and weights are counted operation by operation; the verifier's computation
-between two of its events is one step per event. -/
+Doom's relations, tests and weights are counted operation by operation, and the verifier's
+computation between two of its events at its operation count, on a counted copy of leanVM's
+verifier program whose erasure is leanVM's. -/
 theorem witnessCIRefereeRunningTime (d : ℕ) (o : TreeOutput) :
     (witnessCIRefereeCounted d o).val = witnessCIReferee compiledGuestWitnessDecoder d o ∧
       (witnessCIRefereeCounted d o).steps ≤ refereeBudget d o :=

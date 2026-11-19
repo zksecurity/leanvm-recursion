@@ -80,7 +80,8 @@ decoding; no field element and no message is enumerated.
 bound proved for leanVM's compiled decoder, the WHIR levels' list decoding at the bound proved for
 leanVM's compiled pruning; every relation doom asks of a candidate and each WHIR level's tests,
 the weights evaluated from first-order descriptions, operation by operation, doom's tests by their
-operation counts, and the verifier's computation between two of its events as one step per event.
+operation counts, and the verifier's computation between two of its events at its operation count,
+on a counted copy of leanVM's verifier program.
 -/
 
 namespace Recursion

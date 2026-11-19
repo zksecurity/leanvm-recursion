@@ -227,7 +227,8 @@ theorem pays_keccakPhaseClaimsC (layout : Layout) {claims : List ColumnClaim}
   rw [keccakPhaseClaimsC]
   cexec
   refine ⟨by omega, by omega, fun hP ↦ ⟨by omega, ?_⟩⟩
-  have h25 : ((claims.filter fun c ↦ c.column ∈ keccakOutputColumns).map (·.value)).length ≤ 25 := by
+  have h25 :
+      ((claims.filter fun c ↦ c.column ∈ keccakOutputColumns).map (·.value)).length ≤ 25 := by
     rw [List.length_map, ← List.length_map (f := ColumnClaim.column), hP.1]; decide
   refine Paced.bind (((pays_verifyKeccakC _ (hhead) h25).frame 600).at_ (by omega))
     fun r d ⟨hr, hd⟩ ↦ ?_

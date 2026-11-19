@@ -244,7 +244,8 @@ theorem tailKB_le (claim : KeccakClaim) (s : E) (res : E × E × List E) (res2 :
   unfold Steps.tailKB
   have hBP : CV.layerBitPrice res2.1 + 2 * CV.muPrice ≤ 2 ^ 39 := by
     unfold CV.layerBitPrice CV.eqKPrice CV.muPrice; rw [h2]; norm_num
-  refine bindB_le (walk_readScalars _) (C₂ := N + 3 + Cs + M * (R + KF + 100 + 10) + 2 * (3 * N + 4))
+  refine bindB_le (walk_readScalars _)
+    (C₂ := N + 3 + Cs + M * (R + KF + 100 + 10) + 2 * (3 * N + 4))
     (doomReadNB_le hcl (R := R + KF + 100) (fun q ↦ famTest_le
       (by have := (phiC_steps_le (htq q) hP s claim.weights hc hp).trans
             (by have := hK.tail; omega : _ ≤ KF); omega) _
@@ -439,7 +440,8 @@ theorem midKB_le (hP32 : P ≤ 32) {r : β → Counted Bool} (hr : ∀ q, (r q).
       simp only [List.length_singleton] at *
       omega)
   exact bindB_le (walk_require _ (by norm_num)) (noneB_le (le_refl 1))
-    (fun _ ↦ (inputKB_le hcl hqk hP hA hP32 hr3 claim hc.2.1 hc.2.2 hc.1).mono (by rw [show R + KF + KF + 100 + 10 = R + 2 * KF + 100 + 10 by omega]))
+    (fun _ ↦ (inputKB_le hcl hqk hP hA hP32 hr3 claim hc.2.1 hc.2.2 hc.1).mono
+      (by rw [show R + KF + KF + 100 + 10 = R + 2 * KF + 100 + 10 by omega]))
     (by omega) (by omega)
 
 theorem gkrKB_le (hP32 : P ≤ 32) {r : β → Counted Bool} (hr : ∀ q, (r q).steps ≤ R + 4)

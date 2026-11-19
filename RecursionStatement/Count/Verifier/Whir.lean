@@ -209,6 +209,10 @@ def verifyExecutionClaimsC (bytecode : List K) (publicInput : Digest) : CProgram
   verifyStackedOpeningC layout.stackLog logInverseRate stacked
     (basisPrice claims.length keccakPoint ringCf)
 
+/-- **The verifier's lead**: the steps its computation spends past `gapMax` per event, the bus
+phase's layouts and the claims' lists built. -/
+def verifierLead : ℕ := 2 ^ 29
+
 /-- **The leanVM verifier program, counted.** -/
 def leanVmVerifierProgramC (bytecode : List K) (publicInput : Digest) : CProgram Bool := do
   verifyExecutionClaimsC bytecode publicInput

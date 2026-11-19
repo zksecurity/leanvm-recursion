@@ -171,7 +171,8 @@ def ShapeOK (sh : WShape) : Prop := ∀ P, sh.price P ≤ inducedEvalPrice 30 25
 theorem shapeOK_eq : ShapeOK .eq := fun P ↦ by
   simp only [WShape.price, inducedEvalPrice]; nlinarith
 
-theorem shapeOK_induced {n Q : ℕ} (hn : n ≤ 30) (hQ : Q ≤ 256) : ShapeOK (.induced n Q) := fun P ↦ by
+theorem shapeOK_induced {n Q : ℕ} (hn : n ≤ 30) (hQ : Q ≤ 256) : ShapeOK (.induced n Q) := by
+  intro P
   simp only [WShape.price, inducedEvalPrice]
   have : 4 * n * n ≤ 4 * 30 * 30 := Nat.mul_le_mul (Nat.mul_le_mul_left 4 hn) hn
   have : Q * (12 * P + 8) ≤ 256 * (12 * P + 8) := Nat.mul_le_mul hQ le_rfl
@@ -314,7 +315,9 @@ theorem pays_whirLevelsC (logN laneFolds : ℕ) (eb : List E → E) {bp : ℕ �
         exact hrest
       · rw [glue_folds']; omega
       · exact (glue_quad _ _ _).trans hq'
-      · rw [glue_glued, hgl]; simp only [List.length_append, List.length_cons, List.length_nil]; omega
+      · rw [glue_glued, hgl]
+        simp only [List.length_append, List.length_cons, List.length_nil]
+        omega
       · simp only [levelShapes, List.length_append, List.length_cons, List.length_nil]; omega
       · intro sh hsh'
         simp only [levelShapes, List.mem_append, List.mem_cons, List.not_mem_nil,
@@ -356,9 +359,6 @@ theorem basisPrice_le {n : ℕ} {r cf : List E} (hn : n ≤ 549) (hr : r.length 
   rw [hcf]
   have : n * (3 * P + 2) ≤ 549 * 194 := Nat.mul_le_mul hn (by omega)
   omega
-
-/-- **The verifier's lead**: the bus phase's layouts, and the claims' lists built. -/
-def verifierLead : ℕ := 2 ^ 29
 
 /-- **The verifier pays for its computation** on a bytecode of at most `2^35` words. -/
 theorem pays_verifyExecutionClaimsC {bytecode : List K} (hb : bytecode.length ≤ 2 ^ 35)

@@ -7,6 +7,7 @@
 module
 
 public import Recursion.Count.Run
+public import Recursion.Count.Doom.Walks
 
 /-!
 # The escape checker's steps
@@ -34,6 +35,34 @@ variable (prog : LeanIsaProgram) (input : PublicInput)
 
 theorem programOf_costs : (programOf prog input).Costs costHeight leanVmCost fun _ ↦ True :=
   costLE_leanVmProgram (bytecodeWords prog) (publicInputDigest input)
+
+theorem programC_erase : (programC prog input).erase = programOf prog input :=
+  CV.erase_leanVmVerifierProgramC _ _
+
+/-- **The verifier's program is paced** from its lead. -/
+theorem programC_paced : Paced (programC prog input) CV.verifierLead fun _ _ ↦ True :=
+  (CV.pays_leanVmVerifierProgramC (bytecodeWords_le prog) _ 0).mono (by omega)
+    fun _ _ _ _ _ ↦ trivial
+
+theorem roots_nil (σ : Sponge) (st : List E) (os : List (List Opening)) :
+    RootsNarrow ⟨σ, st, os, []⟩ := fun _ h ↦ by simp at h
+
+/-- **The listed history is shaped.** -/
+theorem historyC_shaped (L : List Bytes) (π : Proof) :
+    HistShaped (Steps.historyC prog input L π).val := by
+  unfold Steps.historyC
+  simp only [bind_val, tick]
+  rcases (seedRun (listedTable prog keccakAnswers L) (lookupPrice (keysOf prog L))
+    (seedOf prog input)).val with _ | seed
+  · simp [HistShaped]
+  · simp only [bind_val]
+    rcases hr : (Steps.xrunW (listedTable prog keccakAnswers L) (lookupPrice (keysOf prog L))
+      (word prog L) (programC prog input) ⟨⟨seed, []⟩, π.stream, π.openings, []⟩ []).val with
+        _ | ⟨a, s', hist⟩
+    · simp [HistShaped]
+    · simp only [step_val]
+      exact xrunW_shaped _ _ _ _ _ _ (programC_paced prog input) (roots_nil _ _ _)
+        (fun _ h ↦ by simp at h) hr
 
 theorem seedOf_hs : (seedOf prog input).hs = [fun _ ↦ ivInput prog] := rfl
 
@@ -72,11 +101,12 @@ theorem historyC_steps_le (L : List Bytes) (π : Proof) :
       (fun r h w hh ↦ by simp only [word, priced_steps]; exact wordPrice_mono _ hh)
       (programOf prog input) leanVmCost _ ⟨⟨seed, []⟩, π.stream, π.openings, []⟩ []
       (programOf_costs prog input)
-    simp only [List.length_nil] at hx
-    have : (step (match (Steps.xrunW (listedTable prog keccakAnswers L) (lookupPrice (keysOf prog L))
-        (word prog L) (programOf prog input) ⟨⟨seed, []⟩, π.stream, π.openings, []⟩ []).val with
-        | some (_, _, hist) => hist
-        | none => [])).steps ≤ 1 := by simp
+    have ht := xrunW_ticks (listedTable prog keccakAnswers L) (lookupPrice (keysOf prog L))
+      (word prog L) costHeight (programC prog input) leanVmCost _
+      ⟨⟨seed, []⟩, π.stream, π.openings, []⟩ [] ((programC_erase prog input).symm ▸
+        programOf_costs prog input) (programC_paced prog input) (roots_nil _ _ _)
+    rw [programC_erase] at ht
+    simp only [List.length_nil] at hx ht
     unfold runPrice eventsBound
     split <;> simp only [step_steps] <;> omega
 
@@ -93,7 +123,12 @@ theorem listedRoots_steps_le (L : List Bytes) (π : Proof) :
     have hx := run_steps_le (listedTable prog keccakAnswers L) (lookupPrice (keysOf prog L))
       costHeight (programOf prog input) leanVmCost _ ⟨⟨seed, []⟩, π.stream, π.openings, []⟩
       (programOf_costs prog input)
-    simp only [List.length_nil] at hx
+    have ht := run_ticks (listedTable prog keccakAnswers L) (lookupPrice (keysOf prog L))
+      costHeight (programC prog input) leanVmCost _ ⟨⟨seed, []⟩, π.stream, π.openings, []⟩
+      ((programC_erase prog input).symm ▸ programOf_costs prog input) (programC_paced prog input)
+      (roots_nil _ _ _)
+    rw [programC_erase] at ht
+    simp only [List.length_nil] at hx ht
     unfold runPrice eventsBound
     split <;> simp only [step_steps] <;> omega
 
@@ -107,8 +142,10 @@ theorem listedRoots_bounds (L : List Bytes) (π : Proof) :
     (seedOf prog input)).val with _ | seed
   · simp
   · simp only [bind_val]
+    rw [run_val_ofVP, programC_erase]
     rcases hr : (run (listedTable prog keccakAnswers L) (lookupPrice (keysOf prog L))
-      (programOf prog input) ⟨⟨seed, []⟩, π.stream, π.openings, []⟩).val with _ | _ | ⟨a, s'⟩
+      (CProgram.ofVP (programOf prog input)) ⟨⟨seed, []⟩, π.stream, π.openings, []⟩).val with
+        _ | _ | ⟨a, s'⟩
     · simp
     · simp
     · have := run_roots (listedTable prog keccakAnswers L) (lookupPrice (keysOf prog L)) costHeight
@@ -125,7 +162,12 @@ theorem accepts_steps_le (π : Proof) : (accepts prog input π).steps ≤ accept
   · simp only [bind_steps]
     have hx := run_steps_le keccakAnswers keccak256Price costHeight (programOf prog input)
       leanVmCost _ ⟨⟨seed, []⟩, π.stream, π.openings, []⟩ (programOf_costs prog input)
-    simp only [List.length_nil] at hx
+    have ht := run_ticks keccakAnswers keccak256Price costHeight (programC prog input) leanVmCost _
+      ⟨⟨seed, []⟩, π.stream, π.openings, []⟩
+      ((programC_erase prog input).symm ▸ programOf_costs prog input) (programC_paced prog input)
+      (roots_nil _ _ _)
+    rw [programC_erase] at ht
+    simp only [List.length_nil] at hx ht
     unfold runPrice eventsBound
     split <;> simp only [step_steps] <;> omega
 
@@ -137,9 +179,10 @@ theorem historyC_length_le (L : List Bytes) (π : Proof) :
     (seedOf prog input)).val with _ | seed
   · simp
   · simp only [bind_val]
+    rw [xrunW_val_ofVP, programC_erase]
     rcases hr : (Steps.xrunW (listedTable prog keccakAnswers L) (lookupPrice (keysOf prog L))
-      (word prog L) (programOf prog input) ⟨⟨seed, []⟩, π.stream, π.openings, []⟩ []).val with
-        _ | ⟨a, s', hist⟩
+      (word prog L) (CProgram.ofVP (programOf prog input))
+      ⟨⟨seed, []⟩, π.stream, π.openings, []⟩ []).val with _ | ⟨a, s', hist⟩
     · simp
     · have := xrunW_length_le (listedTable prog keccakAnswers L) (lookupPrice (keysOf prog L))
         (word prog L) costHeight (programOf prog input) leanVmCost _ _ _
@@ -211,8 +254,9 @@ theorem noBoundaryAt_steps_le {ℓ : ℕ} (h h_e : List Ev) (n : ℕ) (hh : h.le
     omega
   · simp only [step_steps]; omega
 
-theorem groupEndB_steps_le (P : VerifierProgram Bool) {ℓ : ℕ} (h h_e : List Ev)
-    (hh : h.length ≤ ℓ) (he : h_e.length ≤ ℓ) :
+theorem groupEndB_steps_le {P : CProgram Bool} {Q : Bool → ℕ → Prop}
+    (hP : Paced P CV.verifierLead Q) {ℓ : ℕ} (h h_e : List Ev) (hh : h.length ≤ ℓ)
+    (he : h_e.length ≤ ℓ) (hs : HistShaped h_e) :
     (Steps.groupEndB P h h_e).steps ≤ groupEndPrice ℓ := by
   unfold Steps.groupEndB groupEndPrice
   simp only [bind_steps, range_steps, tick_steps, range_val]
@@ -223,21 +267,27 @@ theorem groupEndB_steps_le (P : VerifierProgram Bool) {ℓ : ℕ} (h h_e : List 
     Nat.mul_le_mul (by omega) (by omega)
   split
   · simp only [bind_steps, step_steps]
-    have := after_steps_le P h_e
+    have := after_steps_le P h_e hP hs
+    have := Nat.mul_le_mul_left gapMax he
     omega
   · simp only [step_steps]; omega
 
-theorem groupEndTest_steps_le (P : VerifierProgram Bool) (hist : List Ev) (n e : ℕ) :
+theorem HistShaped.take {l : List Ev} (hl : HistShaped l) (n : ℕ) : HistShaped (l.take n) :=
+  fun rows hr ↦ hl rows (List.mem_of_mem_take hr)
+
+theorem groupEndTest_steps_le {P : CProgram Bool} {Q : Bool → ℕ → Prop}
+    (hP : Paced P CV.verifierLead Q) (hist : List Ev) (hs : HistShaped hist) (n e : ℕ) :
     (groupEndTest P hist n e).steps ≤ 2 * (hist.length + 1) + groupEndPrice hist.length := by
   unfold groupEndTest
   simp only [bind_steps, take_steps, take_val]
-  have := groupEndB_steps_le P (hist.take n) (hist.take e) (ℓ := hist.length)
-    (List.length_take_le' _ _) (List.length_take_le' _ _)
+  have := groupEndB_steps_le hP (hist.take n) (hist.take e) (ℓ := hist.length)
+    (List.length_take_le' _ _) (List.length_take_le' _ _) (hs.take e)
   have : min n hist.length ≤ hist.length := min_le_right _ _
   have : min e hist.length ≤ hist.length := min_le_right _ _
   omega
 
-theorem groupEndAt_steps_le (P : VerifierProgram Bool) (hist : List Ev) (n : ℕ) :
+theorem groupEndAt_steps_le {P : CProgram Bool} {Q : Bool → ℕ → Prop}
+    (hP : Paced P CV.verifierLead Q) (hist : List Ev) (hs : HistShaped hist) (n : ℕ) :
     (Steps.groupEndAt P hist n).steps ≤ groupEndAtPrice hist.length := by
   unfold Steps.groupEndAt groupEndAtPrice
   simp only [bind_steps, tick_steps, range_steps, range_val]
@@ -246,7 +296,7 @@ theorem groupEndAt_steps_le (P : VerifierProgram Bool) (hist : List Ev) (n : ℕ
   have hl := length_filter_val_le (fun e ↦ step (decide (n ≤ e))) (List.range (hist.length + 1))
   have hd := find?_steps_le (groupEndTest P hist n) _
     (filter (fun e ↦ step (decide (n ≤ e))) (List.range (hist.length + 1))).val fun e _ ↦
-      groupEndTest_steps_le P hist n e
+      groupEndTest_steps_le hP hist hs n e
   simp only [List.length_range] at hf hl
   have hm := Nat.mul_le_mul hl (le_refl (2 * (hist.length + 1) + groupEndPrice hist.length + 1))
   omega
@@ -278,20 +328,23 @@ theorem pairs_steps_le (L : List Bytes) :
     (pairs prog L).steps ≤ setupPrice prog + pairsPrice (keysOf prog L) := by
   simp [pairs, tick]
 
+theorem groupEndPrice_mono {a b : ℕ} (h : a ≤ b) : groupEndPrice a ≤ groupEndPrice b := by
+  unfold groupEndPrice
+  have := Nat.mul_le_mul (Nat.add_le_add_right h 1)
+    (Nat.add_le_add_right (Nat.mul_le_mul_left 3 h) 7)
+  have := Nat.mul_le_mul_left gapMax h
+  omega
+
 theorem groupEndAtPrice_mono {a b : ℕ} (h : a ≤ b) : groupEndAtPrice a ≤ groupEndAtPrice b := by
-  unfold groupEndAtPrice groupEndPrice
-  have h1 : a * a ≤ b * b := Nat.mul_le_mul h h
-  have h2 : (a + 1) * (2 * (a + 1) + (2 * (a + 1) + (a + 1) * (3 * a + 7) + 2 * a + 4) + 1) ≤
-      (b + 1) * (2 * (b + 1) + (2 * (b + 1) + (b + 1) * (3 * b + 7) + 2 * b + 4) + 1) :=
-    Nat.mul_le_mul (by omega) (by
-      have := Nat.mul_le_mul (Nat.add_le_add_right h 1) (Nat.add_le_add_right
-        (Nat.mul_le_mul_left 3 h) 7)
-      omega)
+  unfold groupEndAtPrice
+  have := groupEndPrice_mono h
+  have := Nat.mul_le_mul (Nat.add_le_add_right h 1)
+    (show 2 * (a + 1) + groupEndPrice a + 1 ≤ 2 * (b + 1) + groupEndPrice b + 1 by omega)
   omega
 
 /-- **An escape from a prefix**, within `prefixPrice`. -/
 theorem escapeAt_steps_le (d : List Ev → Counted Bool) (L : List Bytes) (π : Proof) (Bd : ℕ)
-    (hist : List Ev) (hℓ : hist.length ≤ eventsBound π)
+    (hist : List Ev) (hℓ : hist.length ≤ eventsBound π) (hs : HistShaped hist)
     (hd : ∀ m, (d (hist.take m)).steps ≤ Bd) (n : ℕ) :
     (escapeAt prog input d L π hist n).steps ≤ prefixPrice prog L π (eventsBound π) Bd := by
   unfold escapeAt prefixPrice
@@ -299,7 +352,7 @@ theorem escapeAt_steps_le (d : List Ev → Counted Bool) (L : List Bytes) (π : 
   have htn : (hist.take n).length ≤ eventsBound π := (List.length_take_le' _ _).trans hℓ
   have hmn : min n hist.length ≤ eventsBound π := (min_le_right _ _).trans hℓ
   have hdn := hd n
-  have hga := groupEndAt_steps_le (programOf prog input) hist n
+  have hga := groupEndAt_steps_le (programC_paced prog input) hist hs n
   have hgm := groupEndAtPrice_mono hℓ
   have hLR := listedRoots_steps_le prog input L π
   have hRB := listedRoots_bounds prog input L π
@@ -311,7 +364,7 @@ theorem escapeAt_steps_le (d : List Ev → Counted Bool) (L : List Bytes) (π : 
     cases (d (hist.take n)).val
     · simp only [Bool.not_false, ↓reduceIte, step_steps]; omega
     · simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte, bind_steps, tick_steps]
-      cases (Steps.groupEndAt (programOf prog input) hist n).val with
+      cases (Steps.groupEndAt (programC prog input) hist n).val with
       | none => simp only [step_steps]; omega
       | some e =>
         simp only [bind_steps, take_steps, take_val]
@@ -351,7 +404,7 @@ theorem escapeCheck_steps_le (d : List Ev → Counted Bool) (L : List Bytes) (π
   have hpre := any_steps_le (escapeAt prog input d L π (Steps.historyC prog input L π).val)
     (prefixPrice prog L π (eventsBound π) Bd)
     (List.range ((Steps.historyC prog input L π).val.length + 1))
-    fun n _ ↦ escapeAt_steps_le prog input d L π Bd _ hℓ hd n
+    fun n _ ↦ escapeAt_steps_le prog input d L π Bd _ hℓ (historyC_shaped prog input L π) hd n
   simp only [List.length_range] at hpre
   have hm := Nat.mul_le_mul (Nat.add_le_add_right hℓ 1)
     (le_refl (prefixPrice prog L π (eventsBound π) Bd + 1))

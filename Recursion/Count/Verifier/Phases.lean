@@ -83,7 +83,8 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash Recursion.Counted Recursion.CPro
   simp only [publicInputPhaseC, publicInputPhase, bind_eq, erase_bind, erase_comp,
     erase_sampleChallenge, VerifierProgram.bind_eq, VerifierProgram.pure_eq]
 
-instance (bytecode : List K) : Erases (readAnnouncedSizesC bytecode) (readAnnouncedSizes bytecode) :=
+instance (bytecode : List K) :
+    Erases (readAnnouncedSizesC bytecode) (readAnnouncedSizes bytecode) :=
   ⟨erase_readAnnouncedSizesC bytecode⟩
 instance (logN logInvRate : ℕ) :
     Erases (commitStackC logN logInvRate) (commitStack logN logInvRate) :=

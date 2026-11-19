@@ -512,15 +512,20 @@ work and commitments (each at least one, `costLE_leanVmProgram`), and one openin
 `π`'s openings. -/
 def eventsBound (π : Proof) : ℕ := leanVmCost + π.openings.length
 
+/-- **The weighted length of a history on `π`**: `gapMax + 1` per event of at most `eventsBound π`,
+and `gapMax`, the bound on a history's events at which the doom's walks are paced. -/
+def histBound (π : Proof) : ℕ := (gapMax + 1) * eventsBound π + gapMax
+
 /-- **The seeding**, at a hash of price `hp`: the IV input's bytes and their hash, and the
 permutation. -/
 def seedPrice (hp : ℕ → ℕ) : ℕ := (ivInput prog).length + hp (ivInput prog).length + spongePrice + 4
 
 /-- **A run of the verifier on `π`**, at a hash of price `hp` and words of price `Wp`: at most
-`eventsBound π + 1` events and the phases of `π`'s openings. -/
+`eventsBound π + 1` events, the phases of `π`'s openings, and the verifier's computation between
+the events, its lead and at most `gapMax` per event. -/
 def runPrice (hp : ℕ → ℕ) (π : Proof) (Wp : ℕ) : ℕ :=
   (eventsBound π + 1) * runEventPrice 0 0 leanVmCost π.openings.length Wp +
-    openingsPrice hp π.openings
+    openingsPrice hp π.openings + CV.verifierLead + gapMax * eventsBound π
 
 /-- **The listed run**, with the setup, the seeding and the run at the listed lookups. -/
 def listedRunPrice (L : List Bytes) (π : Proof) (Wp : ℕ) : ℕ :=
@@ -537,8 +542,10 @@ def collisionPrice (L : List Bytes) : ℕ :=
     (bytesSize (keysOf prog L) + 2 * keccak256Price (bytesSize (keysOf prog L)) + 8) + 2) + 1
 
 /-- **The group's end from a boundary**, in a history of at most `ℓ` events: the boundaries past it
-and the program after each candidate end. -/
-def groupEndPrice (ℓ : ℕ) : ℕ := 2 * (ℓ + 1) + (ℓ + 1) * (3 * ℓ + 7) + 2 * ℓ + 4
+and the program after each candidate end, its computation the verifier's lead and at most `gapMax`
+per event. -/
+def groupEndPrice (ℓ : ℕ) : ℕ :=
+  2 * (ℓ + 1) + (ℓ + 1) * (3 * ℓ + 7) + 2 * ℓ + 4 + CV.verifierLead + gapMax * ℓ
 
 /-- **The search for the group's end**: the candidates, and the test at each. -/
 def groupEndAtPrice (ℓ : ℕ) : ℕ :=

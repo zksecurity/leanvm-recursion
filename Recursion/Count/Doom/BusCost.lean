@@ -464,7 +464,8 @@ theorem rowsOf_ok (hlay : CV.LayoutShape layout) (w : BusWit) (point : List E) :
     rw [CV.widths_sum] at this
     exact this.trans (by norm_num)
 
-theorem tableSumcheckB_le (hlay : CV.LayoutShape layout) (hn : layout.tableLogHeights.foldl max 0 ≤ J)
+theorem tableSumcheckB_le (hlay : CV.LayoutShape layout)
+    (hn : layout.tableLogHeights.foldl max 0 ≤ J)
     (w : BusWit) (ξ : E) :
     Within N Lw (N + Cl + M * (R + 2) + J + 1270 + 7 * (3 * N + 4))
       (Steps.tableSumcheckB I hI cl rd input layout w ξ) := by

@@ -357,7 +357,8 @@ theorem pays_publicInputPhaseC {layout : Layout} (hl : LayoutShape layout) (pi :
   cexec
   intro r
   refine ⟨by parith, ⟨by simp, fun x hx ↦ ?_⟩, by parith⟩
-  have hlen : (r :: List.replicate ((layout.placement memory0).variableCount - 1) 0).length ≤ 36 := by
+  have hlen :
+      (r :: List.replicate ((layout.placement memory0).variableCount - 1) 0).length ≤ 36 := by
     simp only [List.length_cons, List.length_replicate]; omega
   simp only [List.map_cons, List.map_nil, List.zipWith_cons_cons,
     List.zipWith_nil_left, List.mem_cons, List.not_mem_nil, or_false] at hx

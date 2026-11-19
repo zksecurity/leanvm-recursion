@@ -17,11 +17,12 @@ Each definition counts the doom of `RecursionStatement/Doom/Rules.lean` and
 `RecursionStatement/Doom/Relations.lean` of the same name, from counted dooms of the parts, on the
 counted copies of leanVM's programs (`CProgram`, `RecursionStatement/Count/Verifier/`):
 `retSplit` walks the program a step per event and the verifier's computation between events at its
-operation count; `bindB` walks the first part and reads one of the two dooms, the history extended by the part's
-events a step per event before it; the reads append their event. `hdoomB cl r x h` finds the
-history's first commitment (a step per event before it), lists the candidates (`cl`, counted), and
-asks the counted relation `r` of each. A test before a doom (`iteD`, `iteE`, `andThen`) is priced
-by its operation count; a length test against `k` (`lenTest`) visits at most `k + 1` cells.
+operation count; `bindB` walks the first part and reads one of the two dooms, the history extended
+by the part's events a step per event before it; the reads append their event. `hdoomB cl r x h`
+finds the history's first commitment (a step per event before it), lists the candidates (`cl`,
+counted), and asks the counted relation `r` of each. A test before a doom (`iteD`, `iteE`,
+`andThen`) is priced by its operation count; a length test against `k` (`lenTest`) visits at most
+`k + 1` cells.
 -/
 
 namespace Recursion.Steps

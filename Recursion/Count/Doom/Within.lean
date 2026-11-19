@@ -48,7 +48,8 @@ def GoodHist (N Lw : ℕ) (h : List Ev) : Prop :=
 /-- **A program the doom walks**: paced from `gapMax`. -/
 def Walk (p : CProgram α) : Prop := Paced p gapMax fun _ _ ↦ True
 
-theorem _root_.Recursion.Pays.walk {L D : ℕ} {p : CProgram α} {Q : α → Prop} (h : Pays L D p Q) (hL : L ≤ gapMax) :
+theorem _root_.Recursion.Pays.walk {L D : ℕ} {p : CProgram α} {Q : α → Prop} (h : Pays L D p Q)
+    (hL : L ≤ gapMax) :
     Walk p :=
   (h.paced hL).mono le_rfl fun _ _ _ _ _ ↦ trivial
 
@@ -130,7 +131,8 @@ theorem consumes_gkrStep (step : ℕ) (s : Verifier.GkrState) : Consumes (CV.gkr
 /-- **The counted walk** `retSplit p l` of a program paced from `c`: at most two steps per event,
 its computation, and one. -/
 theorem retSplit_steps_le : ∀ (p : CProgram α) (l : List Ev) {c : ℕ} {Q : α → ℕ → Prop},
-    Paced p c Q → HistShaped l → (Steps.retSplit p l).steps ≤ 2 * l.length + 1 + c + gapMax * l.length
+    Paced p c Q → HistShaped l →
+      (Steps.retSplit p l).steps ≤ 2 * l.length + 1 + c + gapMax * l.length
   | .tick n k, l, c, Q, hp, hl => by
     rw [paced_tick] at hp
     have := retSplit_steps_le k l hp.2 hl
@@ -292,7 +294,8 @@ theorem bindB_le_consumes_ret {p : CProgram α} (hpw : Walk p) (hp : Consumes p)
       omega
 
 /-- **What a paced program returns** along a shaped history satisfies its postcondition. -/
-theorem _root_.Recursion.Paced.ret_of_after {p : CProgram α} : ∀ {c : ℕ} {Q : α → ℕ → Prop}, Paced p c Q →
+theorem _root_.Recursion.Paced.ret_of_after {p : CProgram α} :
+    ∀ {c : ℕ} {Q : α → ℕ → Prop}, Paced p c Q →
     ∀ (l : List Ev) {a : α}, HistShaped l → p.erase.after l = some (.ret a) → ∃ d, Q a d := by
   induction p with
   | tick n k ih =>

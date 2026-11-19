@@ -89,7 +89,8 @@ instance (logSteps : ℕ) (steps : List ℕ) (claim : KeccakClaim) :
     Erases (keccakLayersC logSteps steps claim) (keccakLayers logSteps steps claim) :=
   ⟨erase_keccakLayersC logSteps steps claim⟩
 instance (logSteps : ℕ) (claim : KeccakClaim) (first count : ℕ) (value : E) :
-    Erases (keccakOpenC logSteps claim first count value) (keccakOpen logSteps claim first count value) :=
+    Erases (keccakOpenC logSteps claim first count value)
+      (keccakOpen logSteps claim first count value) :=
   ⟨erase_keccakOpenC logSteps claim first count value⟩
 instance (logSteps : ℕ) (inst output : List E) :
     Erases (verifyKeccakC logSteps inst output) (verifyKeccak logSteps inst output) :=

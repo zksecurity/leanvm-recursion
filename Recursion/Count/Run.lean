@@ -60,13 +60,20 @@ theorem xrunW_steps_le (W : Digest → ℕ → ℕ → Counted Word) (ht Wp : �
           runEventPrice h.length s.roots.length n s.openings.length Wp +
         openingsPrice hp s.openings := by
   induction p with
-  | ret a => intro n Q s h _; simp only [Steps.xrunW, CProgram.ofVP, step_steps]; exact le_bound (by unfold runEventPrice; omega)
-  | fail => intro n Q s h _; simp only [Steps.xrunW, CProgram.ofVP, step_steps]; exact le_bound (by unfold runEventPrice; omega)
+  | ret a =>
+    intro n Q s h _
+    simp only [Steps.xrunW, CProgram.ofVP, step_steps]
+    exact le_bound (by unfold runEventPrice; omega)
+  | fail =>
+    intro n Q s h _
+    simp only [Steps.xrunW, CProgram.ofVP, step_steps]
+    exact le_bound (by unfold runEventPrice; omega)
   | read k ih =>
     intro n Q s h hc
     obtain ⟨h1, hk⟩ := hc
     rcases hs : s.stream with _ | ⟨x, xs⟩
-    · simp only [Steps.xrunW, CProgram.ofVP, hs, step_steps]; exact le_bound (by unfold runEventPrice; omega)
+    · simp only [Steps.xrunW, CProgram.ofVP, hs, step_steps]
+      exact le_bound (by unfold runEventPrice; omega)
     · simp only [Steps.xrunW, CProgram.ofVP, hs, bind_steps, absorbS, priced_steps, priced_val]
       rcases absorb (m := Option) keccakPermAnswers s.sponge x dsObserve with _ | sp
       · simp only [step_steps]; exact le_bound (by unfold runEventPrice; omega)
@@ -112,8 +119,10 @@ theorem xrunW_steps_le (W : Digest → ℕ → ℕ → Counted Word) (ht Wp : �
     intro n Q s h hc
     obtain ⟨h1, hk⟩ := hc
     rcases hs : s.stream with _ | ⟨x, xs⟩
-    · simp only [Steps.xrunW, CProgram.ofVP, hs, step_steps]; exact le_bound (by unfold runEventPrice; omega)
-    · simp only [Steps.xrunW, CProgram.ofVP, hs, bind_steps, absorbS, squeezeS, priced_steps, priced_val]
+    · simp only [Steps.xrunW, CProgram.ofVP, hs, step_steps]
+      exact le_bound (by unfold runEventPrice; omega)
+    · simp only [Steps.xrunW, CProgram.ofVP, hs, bind_steps, absorbS, squeezeS, priced_steps,
+        priced_val]
       rcases absorb (m := Option) keccakPermAnswers s.sponge x dsPowNonce with _ | sp
       · simp only [step_steps]; exact le_bound (by unfold runEventPrice; omega)
       · simp only [bind_steps, priced_steps, priced_val]
@@ -142,8 +151,10 @@ theorem xrunW_steps_le (W : Digest → ℕ → ℕ → Counted Word) (ht Wp : �
     intro n Q s h hc
     obtain ⟨hh, h1, hk⟩ := hc
     rcases hs : s.stream with _ | ⟨x0, _ | ⟨x1, xs⟩⟩
-    · simp only [Steps.xrunW, CProgram.ofVP, hs, step_steps]; exact le_bound (by unfold runEventPrice; omega)
-    · simp only [Steps.xrunW, CProgram.ofVP, hs, step_steps]; exact le_bound (by unfold runEventPrice; omega)
+    · simp only [Steps.xrunW, CProgram.ofVP, hs, step_steps]
+      exact le_bound (by unfold runEventPrice; omega)
+    · simp only [Steps.xrunW, CProgram.ofVP, hs, step_steps]
+      exact le_bound (by unfold runEventPrice; omega)
     · simp only [Steps.xrunW, CProgram.ofVP, hs, bind_steps, absorbS, priced_steps, priced_val]
       rcases absorb (m := Option) keccakPermAnswers s.sponge x0 dsObserve with _ | sp0
       · simp only [step_steps]; exact le_bound (by unfold runEventPrice; omega)
@@ -215,13 +226,20 @@ theorem run_steps_le (ht : ℕ) {α : Type} (p : VerifierProgram α) :
         (n + s.openings.length + 1) * runEventPrice 0 s.roots.length n s.openings.length 0 +
         openingsPrice hp s.openings := by
   induction p with
-  | ret a => intro n Q s _; simp only [run, CProgram.ofVP, step_steps]; exact le_bound (by unfold runEventPrice; omega)
-  | fail => intro n Q s _; simp only [run, CProgram.ofVP, step_steps]; exact le_bound (by unfold runEventPrice; omega)
+  | ret a =>
+    intro n Q s _
+    simp only [run, CProgram.ofVP, step_steps]
+    exact le_bound (by unfold runEventPrice; omega)
+  | fail =>
+    intro n Q s _
+    simp only [run, CProgram.ofVP, step_steps]
+    exact le_bound (by unfold runEventPrice; omega)
   | read k ih =>
     intro n Q s hc
     obtain ⟨h1, hk⟩ := hc
     rcases hs : s.stream with _ | ⟨x, xs⟩
-    · simp only [run, CProgram.ofVP, hs, step_steps]; exact le_bound (by unfold runEventPrice; omega)
+    · simp only [run, CProgram.ofVP, hs, step_steps]
+      exact le_bound (by unfold runEventPrice; omega)
     · simp only [run, CProgram.ofVP, hs, bind_steps, absorbS, priced_steps, priced_val]
       rcases absorb (m := Option) keccakPermAnswers s.sponge x dsObserve with _ | sp
       · simp only [step_steps]; exact le_bound (by unfold runEventPrice; omega)
@@ -265,7 +283,8 @@ theorem run_steps_le (ht : ℕ) {α : Type} (p : VerifierProgram α) :
     intro n Q s hc
     obtain ⟨h1, hk⟩ := hc
     rcases hs : s.stream with _ | ⟨x, xs⟩
-    · simp only [run, CProgram.ofVP, hs, step_steps]; exact le_bound (by unfold runEventPrice; omega)
+    · simp only [run, CProgram.ofVP, hs, step_steps]
+      exact le_bound (by unfold runEventPrice; omega)
     · simp only [run, CProgram.ofVP, hs, bind_steps, absorbS, squeezeS, priced_steps, priced_val]
       rcases absorb (m := Option) keccakPermAnswers s.sponge x dsPowNonce with _ | sp
       · simp only [step_steps]; exact le_bound (by unfold runEventPrice; omega)
@@ -294,8 +313,10 @@ theorem run_steps_le (ht : ℕ) {α : Type} (p : VerifierProgram α) :
     intro n Q s hc
     obtain ⟨hh, h1, hk⟩ := hc
     rcases hs : s.stream with _ | ⟨x0, _ | ⟨x1, xs⟩⟩
-    · simp only [run, CProgram.ofVP, hs, step_steps]; exact le_bound (by unfold runEventPrice; omega)
-    · simp only [run, CProgram.ofVP, hs, step_steps]; exact le_bound (by unfold runEventPrice; omega)
+    · simp only [run, CProgram.ofVP, hs, step_steps]
+      exact le_bound (by unfold runEventPrice; omega)
+    · simp only [run, CProgram.ofVP, hs, step_steps]
+      exact le_bound (by unfold runEventPrice; omega)
     · simp only [run, CProgram.ofVP, hs, bind_steps, absorbS, priced_steps, priced_val]
       rcases absorb (m := Option) keccakPermAnswers s.sponge x0 dsObserve with _ | sp0
       · simp only [step_steps]; exact le_bound (by unfold runEventPrice; omega)
@@ -456,7 +477,8 @@ theorem xrunW_length_le (W : Digest → ℕ → ℕ → Counted Word) (ht : ℕ)
 /-- **The roots of a counted run**: at most `n` more, each of height at most `ht`. -/
 theorem run_roots (ht : ℕ) {α : Type} (p : VerifierProgram α) :
     ∀ (n : ℕ) (Q : α → Prop) (s : VerifierProgramState), p.Costs ht n Q →
-      ∀ {a : α} {s' : VerifierProgramState}, (Steps.run H hp (CProgram.ofVP p) s).val = some (some (a, s')) →
+      ∀ {a : α} {s' : VerifierProgramState},
+        (Steps.run H hp (CProgram.ofVP p) s).val = some (some (a, s')) →
         s'.roots.length ≤ s.roots.length + n ∧
           ((∀ r ∈ s.roots, r.2.1 ≤ ht) → ∀ r ∈ s'.roots, r.2.1 ≤ ht) := by
   induction p with
@@ -939,7 +961,8 @@ theorem xrunW_shaped (H : Bytes → Option Digest) (hp : ℕ → ℕ) (W : Diges
           · simp
           · intro hr
             simp only [bind_val, append_val] at hr
-            refine ih _ _ hpc.2 ?_ (hh.snoc (e := Ev.commit ht w (W root ht w).val) fun _ e ↦ by cases e) hr
+            refine ih _ _ hpc.2 ?_
+              (hh.snoc (e := Ev.commit ht w (W root ht w).val) fun _ e ↦ by cases e) hr
             intro r hr'
             rcases List.mem_append.1 hr' with hr' | hr'
             · exact hs r hr'

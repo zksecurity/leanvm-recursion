@@ -133,7 +133,9 @@ theorem blocksSize_count_le (hs rs : List ℕ) : blocksSize (busBlocks hs rs).2.
 theorem length_le_blocksSize (blocks : List BusBlock) : blocks.length ≤ blocksSize blocks := by
   induction blocks with
   | nil => simp [blocksSize]
-  | cons b bs ih => simp only [blocksSize, List.map_cons, List.sum_cons, List.length_cons] at *; omega
+  | cons b bs ih =>
+    simp only [blocksSize, List.map_cons, List.sum_cons, List.length_cons] at *
+    omega
 
 /-! ## Forms -/
 
@@ -202,7 +204,10 @@ theorem blockForm_weight (b : BusBlock) (sw : List E) (sb : E) :
 theorem sum_modify_le {α : Type} (h : α → ℕ) (g : α → α) (δ : ℕ) (hg : ∀ x, h (g x) ≤ h x + δ) :
     ∀ (l : List α) (i : ℕ), ((l.modify i g).map h).sum ≤ (l.map h).sum + δ
   | [], _ => by simp
-  | a :: l, 0 => by simp only [List.modify_zero_cons, List.map_cons, List.sum_cons]; have := hg a; omega
+  | a :: l, 0 => by
+    simp only [List.modify_zero_cons, List.map_cons, List.sum_cons]
+    have := hg a
+    omega
   | a :: l, i + 1 => by
     simp only [List.modify_succ_cons, List.map_cons, List.sum_cons]
     have := sum_modify_le h g δ hg l i
