@@ -93,6 +93,9 @@ theorem bind_assoc : ∀ (p : CProgram α) (f : α → CProgram β) (g : β → 
   | query i ps k, f => congrArg (VerifierProgram.query i ps) (funext fun r ↦ erase_bind (k r) f)
   | tick _ k, f => erase_bind k f
 
+@[simp] theorem erase_ite (c : Prop) [Decidable c] (p q : CProgram α) :
+    (if c then p else q).erase = if c then p.erase else q.erase := apply_ite erase c p q
+
 @[simp] theorem erase_ret (a : α) : (ret a).erase = .ret a := rfl
 
 @[simp] theorem erase_fail : (fail : CProgram α).erase = .fail := rfl
