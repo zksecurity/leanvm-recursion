@@ -325,5 +325,90 @@ theorem pays_whirLevelsC (logN laneFolds : ℕ) (eb : List E → E) {bp : ℕ �
         · exact shapeOK_eq
         · exact shapeOK_induced hml (by omega)
 
+/-! ## The opening and the verifier -/
+
+theorem pays_verifyWhirC (logN logInvRate : ℕ) (target : E) (eb : List E → E) {bp : ℕ → ℕ}
+    (hbp : ∀ P ≤ 64, bp P ≤ 2 ^ 30) :
+    Pays 1300 0 (verifyWhirC logN logInvRate target eb bp) fun _ ↦ True := by
+  intro c
+  rw [verifyWhirC]
+  cexec
+  refine ⟨by omega, by omega, fun config hc ↦ ?_⟩
+  obtain ⟨hN, hlen, hpace⟩ := ladder_pace hc
+  refine Paced.bind (((pays_sumcheckRoundPolyC (count := 3) (by omega) target none).frame
+    200).at_ (by omega)) fun quad d ⟨hq, hd⟩ ↦ ?_
+  exact ((pays_whirLevelsC logN _ eb hbp hN config 0 ⟨quad, [], []⟩ []
+    (by simpa using hpace) (by simp) (by simpa using hq) (by simp; omega) (by simp; omega)
+    (by simp)).at_ (by omega)).mono le_rfl fun _ _ _ h _ ↦ ⟨trivial, by have := h.2; omega⟩
+
+theorem pays_verifyStackedOpeningC (stackLog logInvRate : ℕ) {claims : List StackClaim}
+    (hl : claims.length ≤ 2 ^ 20) {bp : ℕ → ℕ} (hbp : ∀ P ≤ 64, bp P ≤ 2 ^ 30) :
+    Pays 0 0 (verifyStackedOpeningC stackLog logInvRate claims bp) fun _ ↦ True := by
+  intro c
+  rw [verifyStackedOpeningC]
+  cexec
+  intro x
+  exact ⟨by parith, by parith, ((pays_verifyWhirC stackLog logInvRate _ _ hbp).at_
+    (by parith)).mono le_rfl fun _ _ _ h _ ↦ ⟨trivial, by have := h.2; parith⟩⟩
+
+theorem basisPrice_le {n : ℕ} {r cf : List E} (hn : n ≤ 209) (hr : r.length ≤ 43)
+    (hcf : cf.length = 64) : ∀ P ≤ 64, basisPrice n r cf P ≤ 2 ^ 30 := fun P hP ↦ by
+  unfold basisPrice
+  rw [hcf]
+  have : n * (3 * P + 2) ≤ 209 * 194 := Nat.mul_le_mul hn (by omega)
+  omega
+
+/-- **The verifier's lead**: the bus phase's layouts, and the claims' lists built. -/
+def verifierLead : ℕ := 2 ^ 29
+
+/-- **The verifier pays for its computation** on a bytecode of at most `2^35` words. -/
+theorem pays_verifyExecutionClaimsC {bytecode : List K} (hb : bytecode.length ≤ 2 ^ 35)
+    (pi : Digest) :
+    Pays verifierLead 0 (verifyExecutionClaimsC bytecode pi) fun _ ↦ True := by
+  intro c
+  rw [verifyExecutionClaimsC, verifierLead]
+  simp only [bind_eq]
+  refine Paced.bind ((pays_readAnnouncedSizesC hb).at_ (Nat.zero_le _)) fun a d ⟨ha, hd⟩ ↦ ?_
+  obtain ⟨layout, R⟩ := a
+  obtain ⟨hl, hs16, hs30, hR1, hR4⟩ := ha
+  simp only at hl hs16 hs30 hR1 hR4 ⊢
+  refine Paced.bind ((pays_commitStackC _ _).at_ (by omega)) fun _ d1 ⟨_, hd1⟩ ↦ ?_
+  refine Paced.bind ((pays_verifyBusBalanceC hl).at_ (by omega)) fun bus d2 ⟨hbus, hd2⟩ ↦ ?_
+  refine Paced.bind ((pays_tablePhaseClaimsC hl hbus).at_ (Nat.zero_le _))
+    fun cl d3 ⟨hcl, hd3⟩ ↦ ?_
+  refine Paced.bind ((pays_publicInputPhaseC hl pi).at_ (Nat.zero_le _))
+    fun pc d4 ⟨hpc, hd4⟩ ↦ ?_
+  cexec
+  refine ⟨by omega, ?_⟩
+  have hcl' : (cl ++ pc).length ≤ 208 := by simp only [List.length_append]; omega
+  have hpt' : ∀ x ∈ cl ++ pc, x.point.length ≤ 36 := fun x hx ↦ by
+    rcases List.mem_append.mp hx with hx | hx
+    · exact hcl.2 x hx
+    · exact hpc.2 x hx
+  refine Paced.bind ((pays_keccakPhaseClaimsC layout hcl' hpt').at_ (by omega))
+    fun r d5 ⟨hr, hd5⟩ ↦ ?_
+  obtain ⟨claims, kp, ks⟩ := r
+  obtain ⟨hc1, -, hkp, hks⟩ := hr
+  simp only at hc1 hkp hks
+  refine Paced.bind ((pays_ringSwitchDC (sv := ks) (by omega)).at_ (Nat.zero_le _))
+    fun y d6 ⟨hy, hd6⟩ ↦ ?_
+  obtain ⟨t, cf⟩ := y
+  simp only at hy
+  have hst : claims.length * 240 + 200 ≤ 209 * 240 + 200 := by omega
+  have hsl : ((ringSwitchClaim layout t fun r' ↦ ringWeight kp r' cf) ::
+      claims.map (·.stackClaim layout)).length ≤ 2 ^ 20 := by
+    simp only [List.length_cons, List.length_map]; omega
+  have hSO := (pays_verifyStackedOpeningC layout.stackLog R hsl
+    (basisPrice_le hc1 hkp hy)).at_ (c := d6 - (claims.length * 240 + 200)) (Nat.zero_le _)
+  cexec
+  exact ⟨by omega, hSO.mono le_rfl fun _ _ _ h _ ↦ ⟨trivial, by have := h.2; omega⟩⟩
+
+/-- **The leanVM verifier program pays for its computation.** -/
+theorem pays_leanVmVerifierProgramC {bytecode : List K} (hb : bytecode.length ≤ 2 ^ 35)
+    (pi : Digest) : Pays verifierLead 0 (leanVmVerifierProgramC bytecode pi) fun _ ↦ True := by
+  rw [leanVmVerifierProgramC]
+  exact Pays.bind0 (D₁ := 0) (D₂ := 0) (pays_verifyExecutionClaimsC hb pi)
+    fun _ _ ↦ Pays.ret trivial
+
 end
 end Recursion.CV
