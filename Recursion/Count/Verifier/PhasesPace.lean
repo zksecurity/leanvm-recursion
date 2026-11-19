@@ -205,5 +205,61 @@ theorem pays_verifyBusBalanceC {layout : Layout} (hl : LayoutShape layout) :
   refine ⟨by parith, by parith, by parith, by parith, by parith, by parith, by parith, hsh,
     by parith⟩
 
+/-! ## The table sumcheck -/
+
+theorem sum_mul_add_le {α : Type} (g : α → ℕ) (k : ℕ) : ∀ l : List α,
+    (l.map fun f ↦ g f * k + 2).sum ≤ k * (l.map g).sum + 2 * l.length
+  | [] => by simp
+  | a :: l => by
+    simp only [List.map_cons, List.sum_cons, List.length_cons]
+    have := sum_mul_add_le g k l
+    rw [Nat.mul_comm (g a) k, Nat.mul_add]
+    omega
+
+/-- A row of the table sumcheck: a table, its height, its three forms of at most `3082` weighed
+terms. -/
+def RowOK (r : Table × ℕ × List Form × E) : Prop :=
+  r.1 ∈ tables ∧ (r.2.2.1.map termsWeight).sum ≤ 3082 ∧ r.2.2.1.length ≤ 3
+
+/-- **A table's terms** per row, its claims appended. -/
+theorem pays_tableTermsClaimsC (cP fP point : List E) (hp : point.length ≤ 36) :
+    ∀ (rows : List (Table × ℕ × List Form × E)) (cursor : ℕ) (final : E)
+      (claims : List ColumnClaim), (∀ r ∈ rows, RowOK r) →
+      cursor + (rows.map (·.1.nConstraints)).sum ≤ 12 →
+      claims.length + (rows.map (·.1.width)).sum ≤ 200 → (∀ c ∈ claims, c.point.length ≤ 36) →
+      Pays 0 0 (tableTermsClaimsC cP fP point rows cursor final claims)
+        fun r ↦ r.2.length ≤ 200 ∧ ∀ c ∈ r.2, c.point.length ≤ 36
+  | [], _, _, claims, _, _, hcl, hpt => (Pays.ret (Q := fun r : E × List ColumnClaim ↦
+      r.2.length ≤ 200 ∧ ∀ c ∈ r.2, c.point.length ≤ 36) ⟨by simpa using hcl, hpt⟩).weaken
+      le_rfl le_rfl fun _ h ↦ h
+  | (table, height, forms, weight) :: rest, cursor, final, claims, hrows, hcur, hcl, hpt => by
+    have hr := hrows _ List.mem_cons_self
+    simp only [RowOK] at hr
+    obtain ⟨htab, hfw, hfl⟩ := hr
+    obtain ⟨hw92, hw1, hnc⟩ := tables_width table htab
+    simp only [List.map_cons, List.sum_cons] at hcur hcl
+    intro c
+    rw [tableTermsClaimsC]
+    simp only [bind_eq]
+    refine Paced.bind ((Pays.readScalars_pos (n := table.width) hw1).at_ (Nat.zero_le _))
+      fun ev d ⟨hev, hd⟩ ↦ ?_
+    have hf := sum_mul_add_le termsWeight (ev.length + 2) forms
+    have hfm : (ev.length + 2) * (forms.map termsWeight).sum ≤ 94 * 3082 :=
+      Nat.mul_le_mul (by omega) hfw
+    have hpr : termsPrice cursor forms ev point claims ≤ 2 ^ 24 := by
+      unfold termsPrice
+      have : ev.length * (point.length + 6) ≤ 92 * 42 := Nat.mul_le_mul (by omega) (by omega)
+      omega
+    cexec
+    refine ⟨by parith, ((pays_tableTermsClaimsC cP fP point hp rest _ _ _
+      (fun r hr ↦ hrows r (List.mem_cons_of_mem _ hr)) (by omega) ?_ ?_).at_
+      (Nat.zero_le _)).mono le_rfl fun _ _ _ h hd' ↦ ⟨h.1, by parith⟩⟩
+    · simp only [List.length_append, List.length_map, List.length_zipIdx]; omega
+    · intro cl hcl'
+      simp only [List.mem_append, List.mem_map] at hcl'
+      rcases hcl' with hcl' | ⟨⟨v, col⟩, -, rfl⟩
+      · exact hpt cl hcl'
+      · simp only [List.length_take]; omega
+
 end
 end Recursion.CV
