@@ -351,11 +351,11 @@ theorem pays_verifyStackedOpeningC (stackLog logInvRate : ℕ) {claims : List St
   exact ⟨by parith, by parith, ((pays_verifyWhirC stackLog logInvRate _ _ hbp).at_
     (by parith)).mono le_rfl fun _ _ _ h _ ↦ ⟨trivial, by have := h.2; parith⟩⟩
 
-theorem basisPrice_le {n : ℕ} {r cf : List E} (hn : n ≤ 209) (hr : r.length ≤ 43)
+theorem basisPrice_le {n : ℕ} {r cf : List E} (hn : n ≤ 549) (hr : r.length ≤ 43)
     (hcf : cf.length = 64) : ∀ P ≤ 64, basisPrice n r cf P ≤ 2 ^ 30 := fun P hP ↦ by
   unfold basisPrice
   rw [hcf]
-  have : n * (3 * P + 2) ≤ 209 * 194 := Nat.mul_le_mul hn (by omega)
+  have : n * (3 * P + 2) ≤ 549 * 194 := Nat.mul_le_mul hn (by omega)
   omega
 
 /-- **The verifier's lead**: the bus phase's layouts, and the claims' lists built. -/
@@ -380,7 +380,7 @@ theorem pays_verifyExecutionClaimsC {bytecode : List K} (hb : bytecode.length �
     fun pc d4 ⟨hpc, hd4⟩ ↦ ?_
   cexec
   refine ⟨by omega, ?_⟩
-  have hcl' : (cl ++ pc).length ≤ 208 := by simp only [List.length_append]; omega
+  have hcl' : (cl ++ pc).length ≤ 548 := by simp only [List.length_append]; omega
   have hpt' : ∀ x ∈ cl ++ pc, x.point.length ≤ 36 := fun x hx ↦ by
     rcases List.mem_append.mp hx with hx | hx
     · exact hcl.2 x hx
@@ -394,7 +394,7 @@ theorem pays_verifyExecutionClaimsC {bytecode : List K} (hb : bytecode.length �
     fun y d6 ⟨hy, hd6⟩ ↦ ?_
   obtain ⟨t, cf⟩ := y
   simp only at hy
-  have hst : claims.length * 240 + 200 ≤ 209 * 240 + 200 := by omega
+  have hst : claims.length * 240 + 200 ≤ 549 * 240 + 200 := by omega
   have hsl : ((ringSwitchClaim layout t fun r' ↦ ringWeight kp r' cf) ::
       claims.map (·.stackClaim layout)).length ≤ 2 ^ 20 := by
     simp only [List.length_cons, List.length_map]; omega

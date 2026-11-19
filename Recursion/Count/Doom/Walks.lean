@@ -105,7 +105,7 @@ theorem walk_verifyKeccakC (logSteps : ℕ) {inst output : List E} (hi : inst.le
   (pays_verifyKeccakC logSteps hi ho).walk (Nat.zero_le _)
 
 theorem walk_keccakPhaseClaimsC (layout : Layout) {claims : List ColumnClaim}
-    (hl : claims.length ≤ 208) (hp : ∀ c ∈ claims, c.point.length ≤ 36) :
+    (hl : claims.length ≤ 548) (hp : ∀ c ∈ claims, c.point.length ≤ 36) :
     Walk (keccakPhaseClaimsC layout claims) :=
   (pays_keccakPhaseClaimsC layout hl hp).walk (lead_le (by norm_num))
 
