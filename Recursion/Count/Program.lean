@@ -213,6 +213,20 @@ theorem Paced.bind {p : CProgram α} {f : α → CProgram β} {R : β → ℕ �
   | query _ _ _ ih => intro _ _ h hf; exact ⟨h.1, fun r hr ↦ ih r (h.2 r hr) hf⟩
   | tick _ _ ih => intro _ _ h hf; exact ⟨h.1, ih h.2 hf⟩
 
+theorem paced_require_bind (n : ℕ) (P : Prop) [Decidable P] (f : Unit → CProgram β) (c : ℕ)
+    (Q : β → ℕ → Prop) : Paced ((require (priced n (decide P))).bind f) c Q ↔
+      (n ≤ c ∧ (P → Paced (f ()) (c - n) Q)) := by
+  by_cases hP : P <;> simp [require, bind_eq, lift_bind, hP]
+
+theorem paced_require (n : ℕ) (P : Prop) [Decidable P] (c : ℕ) (Q : Unit → ℕ → Prop) :
+    Paced (require (priced n (decide P))) c Q ↔ (n ≤ c ∧ (P → Q () (c - n))) := by
+  by_cases hP : P <;> simp [require, bind_eq, lift_bind, hP]
+
+theorem paced_liftOption_bind (o : Option α) (f : α → CProgram β) (c : ℕ) (Q : β → ℕ → Prop) :
+    Paced ((CProgram.liftOption o).bind f) c Q ↔
+      (1 ≤ c ∧ ∀ a, o = some a → Paced (f a) (c - 1) Q) := by
+  cases o <;> simp [CProgram.liftOption]
+
 namespace Pays
 
 theorem paced {L D : ℕ} {p : CProgram α} {Q : α → Prop} (h : Pays L D p Q) {c : ℕ} (hc : L ≤ c) :
@@ -359,7 +373,8 @@ macro "cexec" : tactic => `(tactic| try simp only [CProgram.bind_eq, CProgram.pu
   CProgram.sample_bind, CProgram.grind_bind, CProgram.commit_bind, CProgram.query_bind,
   CProgram.lift_bind, CProgram.readScalar, CProgram.sampleChallenge, CProgram.queryOpenings,
   CProgram.readCommitment, paced_ret, paced_fail, paced_tick, paced_read, paced_sample,
-  paced_grind, paced_commit, paced_query, Counted.priced_steps, Counted.priced_val])
+  paced_grind, paced_commit, paced_query, Counted.priced_steps, Counted.priced_val,
+  paced_require_bind, paced_require, paced_liftOption_bind])
 
 /-- The arithmetic of a pacing, `gapMax` a numeral. -/
 macro "parith" : tactic => `(tactic| ((try simp only [gapMax_eq, Counted.priced_steps,
