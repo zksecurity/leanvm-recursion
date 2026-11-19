@@ -23,6 +23,9 @@ candidates' steps, `V` at their committed middle states.
 holds, the escape probability of the group, discounted by the proof of work before it, is at most
 `2^-128`. With it, `splitDoom` is a group test of the program reading at most `2^37` half queries
 per group (`Recursion.Seg.splitTest`).
+
+`SegmentDoomSparse`: the same bound for the doom at any two segment functions, bijective or not,
+for every program and public input.
 -/
 
 namespace Recursion
@@ -51,6 +54,16 @@ def splitDoom (prog : LeanIsaProgram) (input : PublicInput) (T : Tables) (h : Li
   doomAt (tableSegments T) prog input h = true
 
 end Seg
+
+/-- **The groups of leanVM's doom at two segment functions are sparse**: at any segment functions,
+from a doomed reachable boundary, the group escapes with probability at most `2^-128` after the
+discount of the proof of work before it. -/
+def SegmentDoomSparse : Prop :=
+  ∀ (σ : Segments) (prog : LeanIsaProgram) (input : PublicInput) {h : List Ev}
+    {p : VerifierProgram Bool}, (programOf prog input).Reachable h → Boundary h →
+    (programOf prog input).after h = some p → Seg.doomAt σ prog input h = true →
+    (2⁻¹ : ℝ≥0∞) ^ min (grindBits h) 64 * esc (fun h ↦ Seg.doomAt σ prog input h = true) h p ≤
+      2⁻¹ ^ 128
 
 /-- **The groups of leanVM's doom at the two halves are sparse**: at every pair of tables, from a
 reachable boundary in the doom, the group escapes with probability at most `2^-128` after the

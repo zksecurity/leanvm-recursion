@@ -41,7 +41,7 @@ on one round applied to the states eleven rounds into each segment, which are Ke
 doom does not hold. This reading of the doom at depth `0` is the code's; that such a history is
 reachable for leanVM's verifier, with the bus, table and public-input checks passing on that
 candidate, is the construction of that report and is not formalized here. The doom at two segment
-functions therefore has no rule for reads, only bounds on its groups.
+functions therefore has no rule for reads, only bounds on its groups (`SegmentDoomSparse`).
 -/
 
 namespace Recursion

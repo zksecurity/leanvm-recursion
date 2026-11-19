@@ -20,6 +20,7 @@ public import Recursion.BadChallenges
 public import Recursion.Density
 public import Recursion.Seg.Test
 public import Recursion.Seg.Guard
+public import Recursion.Seg.Sparse
 public import Recursion.Rom.Numbers
 public import LeanVM.Cost.Bounds.Guest.Budget
 
@@ -80,6 +81,16 @@ at any history it reads the segments at most at `2^37` states, the keys of the h
 and after the first product read of the Keccak reduction it is the guard of the public input at
 the segments and leanVM's doom. `Seg.splitTest` is it as a group test of the split experiment,
 given the bound on its groups (`SplitDoomSparse`). Their axioms are Lean's three.
+
+`segmentDoomSparse` is that bound at any two segment functions, bijective or not: from a doomed
+reachable boundary, the group's escape, discounted by the proof of work before it, is at most
+`2^-128` (`SegmentDoomSparse`). Its proof is leanVM's specification of the verifier with the
+stack's root, the bus, the table sumcheck, the public input and the start of the Keccak reduction
+at the segment functions, as a specification that bounds groups and has no rule for prover moves
+(`Seg.leanVmSpec`, `GroupSpec`), whose doom the executable doom decides; the escape of a group is at
+most its potential (`Seg.doomAt_esc_le`). `splitDoomSparse` is the bound at the two halves of the
+split experiment, and `leanVmSplitTest` the doom at the two halves as a group test, at most `2^37`
+half queries and escape `2^-128` per group. Their axioms are Lean's three.
 -/
 
 namespace Recursion
@@ -198,6 +209,21 @@ theorem segmentDoomReadsKeys : SegmentDoomReadsKeys := Seg.doomAt_readsKeys
 /-- **After the first product read, the doom at two segment functions is the guard of the public
 input at the segments and leanVM's doom.** -/
 theorem segmentDoomAfterProduct : SegmentDoomAfterProduct := Seg.restPubB_afterProduct
+
+/-- **The groups of leanVM's doom at two segment functions are sparse**, at any segment
+functions. -/
+theorem segmentDoomSparse : SegmentDoomSparse := Seg.doomAt_sparse
+
+/-- **The groups of leanVM's doom at the two halves are sparse.** -/
+theorem splitDoomSparse (prog : LeanVM.Semantics.LeanIsaProgram)
+    (input : LeanVM.Semantics.PublicInput) : SplitDoomSparse prog input :=
+  Seg.splitDoomSparse prog input
+
+/-- **leanVM's doom at the two halves as a group test** of the split experiment, for every public
+input: at most `2^37` half queries per group, escape at most `2^-128`. -/
+def leanVmSplitTest (prog : LeanVM.Semantics.LeanIsaProgram) :
+    ∀ input, Split.GroupTest (programOf prog input) (2 ^ 37) ((2 : ℝ≥0∞)⁻¹ ^ 128) :=
+  Seg.leanVmSplitTest prog
 
 /-- The main lemma at the compiled decoder. -/
 theorem recursionKnowledgeSoundness_compiled {Ω : Type} (μ : PMF Ω) (A : Ω → TreeOutput)
@@ -412,3 +438,19 @@ end Recursion
 /-- info: 'Recursion.Seg.splitDoom_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Recursion.Seg.splitDoom_iff
+
+/-- info: 'Recursion.segmentDoomSparse' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.segmentDoomSparse
+
+/-- info: 'Recursion.splitDoomSparse' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.splitDoomSparse
+
+/-- info: 'Recursion.leanVmSplitTest' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.leanVmSplitTest
+
+/-- info: 'Recursion.Seg.doomAt_esc_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.Seg.doomAt_esc_le
