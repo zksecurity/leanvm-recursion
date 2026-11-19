@@ -20,7 +20,7 @@ public import LeanVM.Protocol.Compile.Rom.Bridge
 In leanVM's two-oracle model (Keccak-256 `H` and Keccak-f[1600] `F` independent random oracles),
 an adversary outputs records, a DA root and the rows of a matrix, and the experiment computes for
 each of the first `N` of the DA shape the root its rows commit to and its root's membership
-challenge (`membershipCheck`): `H` of LeanDA's label, then `F` of the sponge's input seeded with it
+challenge (`membershipCheck`): `H` of leanDA's label, then `F` of the sponge's input seeded with it
 and the root, then `F` of that answer's duplex input, whose first three lanes are the challenge.
 
 The argument is `lean_da`'s straight-line one (`StraightBad.lean`) on leanVM's ordered log. A log is
@@ -278,7 +278,7 @@ theorem toBytes_injective : Function.Injective Digest.toBytes := fun d d' h ↦ 
   have := congrArg (fun x : Common.DigestBytes ↦ x.toList) h
   simpa [Digest.toBytes] using this
 
-/-- LeanDA's hash at a log's answers, `default` outside them. -/
+/-- leanDA's hash at a log's answers, `default` outside them. -/
 def daHashOf (ℓ : Log) (a : Bytes) : Common.DigestBytes := ((lookH ℓ a).getD default).toBytes
 
 /-- The hash inputs a log answers. -/

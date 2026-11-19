@@ -153,7 +153,7 @@ instance (rows : List (List K)) : Decidable (DaShape rows) := by
 def daRecords (N : ℕ) (rs : List MembershipRecord) : List MembershipRecord :=
   (rs.take N).filter fun r ↦ decide (DaShape r.2)
 
-/-- LeanDA's hash as a call: Keccak-256, its digest as 32 bytes. -/
+/-- leanDA's hash as a call: Keccak-256, its digest as 32 bytes. -/
 def daHash (x : Bytes) : OracleComp KeccakCalls Common.DigestBytes :=
   Digest.toBytes <$> callKeccak256 x
 

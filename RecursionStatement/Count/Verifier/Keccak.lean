@@ -52,7 +52,7 @@ def layerBitPrice (localPoint : List E) : ℕ := eqKPrice localPoint.length + 3 
 def layerOutPrice (localPoint : List E) : ℕ := 1600 * (3 * 2 ^ localPoint.length + 30) + 200000
 
 /-- **An opening's weights**: the slot table, and its fold by the slot's challenges. -/
-def openPrice (logSteps : ℕ) (claim : KeccakClaim) (count : ℕ) (slot : List E) : ℕ :=
+def keccakOpenPrice (logSteps : ℕ) (claim : KeccakClaim) (count : ℕ) (slot : List E) : ℕ :=
   eqKPrice (claim.point.length - (logSteps - 4)) + claim.point.length + claim.weights.length +
     (count + 1) * 1600 * 80 + (slot.length + 1) * 64 * 300 + 300000
 
@@ -124,7 +124,7 @@ def keccakLayersC (logSteps : ℕ) : List ℕ → KeccakClaim → CProgram Kecca
 def keccakOpenC (logSteps : ℕ) (claim : KeccakClaim) (first count : ℕ) (value : E) :
     CProgram (List E × List E × E) := do
   let (slot, value) ← CProgram.tick 7 (sumcheckC value 3 (List.replicate qkeccakSlotBits none))
-  comp (openPrice logSteps claim count slot)
+  comp (keccakOpenPrice logSteps claim count slot)
     (let rows := slot.foldl (fun rows challenge ↦
       (List.range (rows.length / 2)).map fun i ↦
         List.zipWith (fun lo hi ↦ lo + challenge * (lo + hi)) (rows.getD (2 * i) [])

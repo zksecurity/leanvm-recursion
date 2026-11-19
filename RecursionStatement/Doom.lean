@@ -74,5 +74,18 @@ def escapeGame (prog : LeanIsaProgram) (input : PublicInput) (hash : Bytes → O
     (perm : KeccakState → Option KeccakState) (L : List Bytes) (π : Proof) : Bool :=
   escapeCheck prog input (leanVmDoom prog input) hash perm L π
 
+/-- **The computed doom is leanVM's** on reachable histories. -/
+def LeanVmDoomDecides : Prop :=
+  ∀ (prog : LeanIsaProgram) (input : PublicInput) (h : List Ev),
+    (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)).Reachable h →
+    (leanVmDoom prog input h = true ↔ (LeanVM.Protocol.EndToEnd.Sound.leanVmCert prog input).D h)
+
+/-- **The escape game decides `WitnessEscape`** on a list without a collision. -/
+def EscapeGameDecides : Prop :=
+  ∀ (prog : LeanIsaProgram) (input : PublicInput) (hash : Bytes → Option Digest)
+    (perm : KeccakState → Option KeccakState) (L : List Bytes) (π : Proof),
+    escapeGame prog input hash perm L π = true ↔
+      ¬ Collision prog hash L ∧ WitnessEscape prog input hash perm L π
+
 end
 end Recursion

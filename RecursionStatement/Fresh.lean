@@ -8,12 +8,13 @@ module
 
 public import RecursionStatement.Games
 public import RecursionStatement.Generic
+public import RecursionStatement.Cost
 public import LeanDa.Membership
 
 /-!
 # A bound with a number for fresh messages
 
-`aggregationSoundness` bounds the failure probability by four advantages. A bound with a number
+`aggregationSoundness` bounds the failure probability by five advantages. A bound with a number
 needs a hypothesis on Keccak, and a fixed hash without a salt admits no bound that holds for every
 program: a program can have an accepted proof of a false statement written into it. A statement's
 digest is the public input of its proof, so a statement that lists a claim on a message chosen at
@@ -35,19 +36,25 @@ frontier node's list, or the DA root is fresh and the tree does not hold it (`Da
 carries `ρ` (`CarriesMessage`) when it lists a claim on `ρ`, or when its DA digest is the one the
 outer verifier expects for a fresh DA root, and not the zero digest.
 
-**The attempts** at an output are the program's budget in Keccak-f evaluations (`keccakCost`) and
+**The attempts** at an output are the program's budget in Keccak-f evaluations (`keccakFPrice`) and
 the verifier's `12674` permutation calls at each node that carries `ρ`, distinct as statement and
 proof (`attempts`, `messageNodes`); `expectedAttempts` is their mean over `ρ`.
 
-**The hypothesis** `ZeroTestingIdeal D d κ s t`: for every such program, the probability that at a
+**The hypothesis** `FreshZeroTesting D d κ s t`: for every such program, the probability that at a
 node carrying `ρ` a challenge of its proof leaves doom (`SaltedEscape`), that a node with a child
-carrying `ρ` has a bad batching challenge (`SaltedBatchBad`), or that a node's matrix opens the
+carrying `ρ` and with a child carrying `ρ` has a bad batching challenge (`SaltedBatchBad`), or that a node's matrix opens the
 claim the outer verifier derives from a fresh DA root while a row is not a codeword
 (`SaltedMembership`), with no collision among the listed inputs, is at most `κ` times the expected
-attempts times the density of bad challenges, plus `s·t·2^-256`. The witness game's density is leanVM's certificate's (`witnessDensity`), the
+attempts times the density of bad challenges, plus `s·t·2^-256`. `κ` is the factor by which a
+program may beat `t / keccakFPrice` evaluations: programs that compute Keccak-f below leanVM's
+compiled price, or that share work between attempts. The bound is vacuous for `κ` near
+`2^128 / ā`, `ā` the expected attempts. For the witness game it is the
+largest escape bound of leanVM's certificate at a group (`certEscapeBound`); the bad sets of an
+escape over a partial list are `BadChallenges`, whose share `badChallengesDensity` bounds by the
+same `2^-128`. The
 batching's is leanVM's `batchε 17`, the membership test's is the largest share of challenges at
-which a row that is not a codeword passes it (`membershipDensity`). The three games are
-zero-testing at the opening, and this is their quantitative form.
+which a row that is not a codeword passes it (`membershipDensity`). The hypothesis is modelled on
+zero-testing [LS24, FS26] (references in `docs/games.md`), which those papers define for polynomial commitments, asymptotically.
 
 **What is salted.** A statement's digest is its proof's public input, so every challenge of the
 proof of a statement carrying `ρ` depends on `ρ`. The batching absorbs the children's statement
@@ -188,12 +195,11 @@ def SaltedEscape (D : Cost.MachineProgram) (d : ℕ) (ρ : HashSig.Message) (o :
     ∃ n ∈ o.tree D d, CarriesMessage o.list ρ o.daRoot n.statement ∧ EscapeAt o.list n
 
 /-- **A bad batching challenge at a node passing `ρ` down**: no collision among the listed inputs,
-and a node with a child that carries `ρ` has a bad batching
-challenge. -/
+and a node that carries `ρ` and has a child that carries `ρ` has a bad batching challenge. -/
 def SaltedBatchBad (D : Cost.MachineProgram) (d : ℕ) (ρ : HashSig.Message) (o : TreeOutput) :
     Prop :=
   ¬ ListCollision o.list ∧
-    ∃ n ∈ o.tree D d, ∃ dec, n.decoding = some dec ∧
+    ∃ n ∈ o.tree D d, CarriesMessage o.list ρ o.daRoot n.statement ∧ ∃ dec, n.decoding = some dec ∧
       (∃ c ∈ dec.witness.children, CarriesMessage o.list ρ o.daRoot c.statement) ∧
       Guest.Batch.BatchBad guestBytecode (Guest.Batch.childClaimsOf guestSeed dec.witness)
         dec.witness.batchingHints
@@ -212,13 +218,13 @@ def SaltedMembership (D : Cost.MachineProgram) (d : ℕ) (ρ : HashSig.Message) 
 /-! ## The hypothesis -/
 
 /-- **The cost of one Keccak-f**: leanVM's compiled Keccak-f[1600] costs at most `335259` in the
-machine's prices (`Recursion.keccakF_le_keccakCost`, from leanVM's `keccakF_cost`). It normalizes
-the budget to Keccak-f evaluations; `κ` absorbs programs that compute Keccak-f faster. -/
-def keccakCost : ℕ := 335259
+machine's prices (`Recursion.keccakF_le_keccakFPrice`, from leanVM's `keccakF_cost`). It normalizes
+the budget to Keccak-f evaluations. -/
+def keccakFPrice : ℕ := 335259
 
 /-- **The attempts**: the program's budget in Keccak-f evaluations, and the verifier's `12674`
 permutation calls on each of `N` proofs. -/
-noncomputable def attempts (N t : ℕ) : ℝ≥0∞ := (t : ℝ≥0∞) / keccakCost + 12674 * N
+noncomputable def attempts (N t : ℕ) : ℝ≥0∞ := (t : ℝ≥0∞) / keccakFPrice + 12674 * N
 
 /-- **The expected attempts** of the program `A`: the attempts at its output on `ρ`, with `N` the
 number of nodes carrying `ρ`, distinct as statement and proof, in their mean over `ρ`. -/
@@ -227,9 +233,11 @@ noncomputable def expectedAttempts (D : Cost.MachineProgram) (d : ℕ) (A : Cost
   ∑' ρ, uniformMessage ρ *
     attempts ((runOn A s t ρ).elim 0 fun o ↦ (messageNodes D d ρ o).ncard) t
 
-/-- **The density of bad challenges of leanVM's proofs**: the largest escape bound of leanVM's
-certificate at a group, discounted by the proof of work before it, over every public input. -/
-noncomputable def witnessDensity : ℝ≥0∞ :=
+/-- **The escape bound of leanVM's certificate**: the supremum over public inputs and boundaries of
+the certificate's escape bound at a group, discounted by the proof of work before it. It stands for
+the density of bad challenges in the hypothesis; the bad sets of an escape over a partial list are
+`BadChallenges`, whose share `badChallengesDensity` bounds by the same `2^-128`. -/
+noncomputable def certEscapeBound : ℝ≥0∞ :=
   ⨆ (input : PublicInput) (h : List Ev),
     (2 : ℝ≥0∞)⁻¹ ^ min (grindBits h) 64 *
       (LeanVM.Protocol.EndToEnd.Sound.leanVmCert Guest.guestProgram input).ε h
@@ -240,14 +248,14 @@ noncomputable def membershipDensity : ℝ≥0∞ :=
   ⨆ (w : LeanDa.Row) (_ : w ∉ LeanDa.rsCode),
     ((LeanDa.acceptSet w).card : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞)
 
-/-- **Keccak is `κ`-ideal for zero-testing at the opening, on fresh messages**: for every program
+/-- **Keccak satisfies zero-testing at the opening with constant `κ` on fresh messages**: for every program
 of size at most `s` and budget `t`, an escape at a node carrying `ρ`, a bad batching challenge at a
-node passing `ρ` down, and a bad membership challenge for a fresh DA root each have probability
+node carrying `ρ` and passing it down, and a bad membership challenge for a fresh DA root each have probability
 over `ρ` at most `κ` times the attempts times the density, plus `s·t·2^-256`. -/
-def ZeroTestingIdeal (D : Cost.MachineProgram) (d : ℕ) (κ : ℝ≥0∞) (s t : ℕ) : Prop :=
+def FreshZeroTesting (D : Cost.MachineProgram) (d : ℕ) (κ : ℝ≥0∞) (s t : ℕ) : Prop :=
   ∀ A : Cost.MachineProgram,
     saltProb A s t (SaltedEscape D d) ≤
-        κ * expectedAttempts D d A s t * witnessDensity + (s : ℝ≥0∞) * t * 2⁻¹ ^ 256 ∧
+        κ * expectedAttempts D d A s t * certEscapeBound + (s : ℝ≥0∞) * t * 2⁻¹ ^ 256 ∧
       saltProb A s t (SaltedBatchBad D d) ≤
         κ * expectedAttempts D d A s t * Guest.Batch.batchε 17 + (s : ℝ≥0∞) * t * 2⁻¹ ^ 256 ∧
       saltProb A s t (SaltedMembership D d) ≤
@@ -255,15 +263,28 @@ def ZeroTestingIdeal (D : Cost.MachineProgram) (d : ℕ) (κ : ℝ≥0∞) (s t 
 
 /-! ## The statement -/
 
-/-- **Soundness for fresh messages**: under `ZeroTestingIdeal`, a claim on the fresh message is
+/-- **Soundness for fresh messages**: under `FreshZeroTesting`, a claim on the fresh message is
 broken with probability at most the awareness and collision advantages plus `κ` times the expected
 attempts times `2^-128 + 17·2^-191 + (2^14 - 1)·2^-192`, plus `3·s·t·2^-256`. -/
 def FreshMessageSoundness (D : Cost.MachineProgram) : Prop :=
-  ∀ (d s t : ℕ) (κ : ℝ≥0∞), ZeroTestingIdeal D d κ s t → ∀ A : Cost.MachineProgram,
+  ∀ (d s t : ℕ) (κ : ℝ≥0∞), FreshZeroTesting D d κ s t → ∀ A : Cost.MachineProgram,
     saltProb A s t (FreshClaimBroken D d) ≤
       Adv.aware uniformMessage (outputOn A s t) D d + Adv.collision uniformMessage (outputOn A s t) D d +
         κ * expectedAttempts D d A s t * (2⁻¹ ^ 128 + 17 * 2⁻¹ ^ 191 + (2 ^ 14 - 1) * 2⁻¹ ^ 192) +
         3 * (s : ℝ≥0∞) * t * 2⁻¹ ^ 256
+
+/-- **The expected attempts at a bound on the carrying nodes**: where no output of the program has
+more than `N` nodes carrying `ρ`, the expected attempts are at most the attempts at `N` nodes. -/
+def ExpectedAttemptsBound (D : Cost.MachineProgram) : Prop :=
+  ∀ (d N : ℕ) (A : Cost.MachineProgram) (s t : ℕ),
+    (∀ ρ o, runOn A s t ρ = some o → (messageNodes D d ρ o).ncard ≤ N) →
+    expectedAttempts D d A s t ≤ attempts N t
+
+/-- **The expected attempts in a tree of depth `d`** are at most the attempts at
+`maxTreeNodes d` nodes. -/
+def ExpectedAttemptsDepth (D : Cost.MachineProgram) : Prop :=
+  ∀ (d : ℕ) (A : Cost.MachineProgram) (s t : ℕ),
+    expectedAttempts D d A s t ≤ attempts (maxTreeNodes d) t
 
 end
 end Recursion

@@ -21,10 +21,13 @@ public import Recursion.Density
 public import Recursion.Seg.Test
 public import Recursion.Seg.Guard
 public import Recursion.Seg.Sparse
+public import Recursion.Seg.Perm
 public import Recursion.Rom.Numbers
 public import LeanVM.Cost.Bounds.Guest.Budget
 public import Recursion.Count.Referee
 public import Recursion.Count.Decoder
+public import Recursion.Count.WhirDecoder
+public import Recursion.Count.Doom.Returns
 
 /-!
 # The end theorem
@@ -68,15 +71,21 @@ decided at every level of every admissible ladder); every relation doom asks of 
 commitment's `M3Holds`, the bus, GKR and table relations, the public-input phase, the Keccak
 reduction's families, column claims and alive predicates, ring switching, a decoded stack's
 agreement) and each WHIR level's tests (a decoded message's closeness, claim and out-of-domain
-values, the weights evaluated from first-order descriptions) are counted operation by operation,
-doom's tests by their operation counts, and the verifier's computation between two of its events
-at its operation count, on a counted copy of leanVM's verifier program whose erasure is leanVM's.
-Its axioms are Lean's three.
+values, the weights evaluated from first-order descriptions), doom's tests and the verifier's
+computation between two of its events, on a counted copy of leanVM's verifier program whose erasure
+is leanVM's, are priced operation by operation, at prices set in this repository for field
+operations, Keccak rounds and fixed-size helpers (listed in `RefereeCost.lean`). The budget is a sum
+of these steps and of the compiled programs' budgets in the cost machine's word operations, not the
+running time of a program of the cost machine.
+The layout, the bus phase's result and the public input's claims, which the doom writes by their
+definitions, are the values the walk of the verifier returns (`Steps.readAnnouncedSizesC_layout`,
+`Steps.verifyBusBalanceC_retSplit`, `Steps.publicInputPhaseC_retSplit`). Their axioms are Lean's
+three.
 
 `freshMessageSoundness` is the bound with a number for claims on a fresh message: the statement
 `FreshMessageSoundness` (`RecursionStatement/Fresh.lean`) at leanVM's compiled guest witness
 decoder, `freshMessageSoundness_of` at leanVM's guest soundness, under the hypothesis
-`ZeroTestingIdeal`. Its attempts are counted on the output, in their mean over the message
+`FreshZeroTesting`. Its attempts are counted on the output, in their mean over the message
 (`expectedAttempts`); `expectedAttemptsDepth` bounds them by the attempts at `maxTreeNodes d` nodes,
 and `expectedAttempts_le` by those at `N` nodes where no output has more than `N` nodes carrying
 the message. Its axioms are Lean's three.
@@ -108,6 +117,12 @@ at the segment functions, as a specification that bounds groups and has no rule 
 most its potential (`Seg.doomAt_esc_le`). `splitDoomSparse` is the bound at the two halves of the
 split experiment, and `leanVmSplitTest` the doom at the two halves as a group test, at most `2^37`
 half queries and escape `2^-128` per group. Their axioms are Lean's three.
+
+`keccakTables` is the pair of Keccak's two twelve-round segments as permutations of the state,
+whose segment functions are Keccak's segments and whose composition is Keccak-f[1600]
+(`keccakTablesHalves`, `KeccakHalves`); at it the split experiment's test is leanVM's doom on
+reachable histories (`splitDoomDecides`, `SplitDoomDecides`). Each round is injective on the
+state's bits (`Seg.round_injective`) and so bijective. Their axioms are Lean's three.
 -/
 
 namespace Recursion
@@ -129,8 +144,8 @@ theorem compiledGuestKnowledgeSoundness :
 DA claims are not held by the extracted tree is one of the five breaks. -/
 theorem aggregationSoundness {Ω : Type} (μ : PMF Ω) (A : Ω → TreeOutput) (d : ℕ) :
     μ.toOuterMeasure {ω | RootAccepted (A ω).statement (A ω).proof (A ω).daRoot ∧
-        ¬ (SignaturesHeld d (A ω).statement (treeOf A compiledGuestWitnessDecoder d ω) ∧
-          DaHeld d (A ω).daRoot (A ω).statement (treeOf A compiledGuestWitnessDecoder d ω))} ≤
+        ¬ (SignaturesHeld d (A ω).statement ((A ω).tree compiledGuestWitnessDecoder d) ∧
+          DaHeld d (A ω).daRoot (A ω).statement ((A ω).tree compiledGuestWitnessDecoder d))} ≤
       Adv.aware μ A compiledGuestWitnessDecoder d +
         Adv.witnessCI μ A compiledGuestWitnessDecoder d +
         Adv.batchCI μ A compiledGuestWitnessDecoder d +
@@ -178,9 +193,9 @@ example : TreeExtractorRunningTime TreeProgram.treeExtractorProgram := treeExtra
 `witnessCIReferee compiledGuestWitnessDecoder d o`, and it takes at most `refereeBudget d o`
 steps: the tree program's budget, the guest's seed, and at each node its statement's digest and
 the escape checker at leanVM's doom, within `doomBound` at every prefix of the listed history.
-Doom's relations, tests and weights are counted operation by operation, and the verifier's
-computation between two of its events at its operation count, on a counted copy of leanVM's
-verifier program whose erasure is leanVM's. -/
+Doom's relations, tests and weights and the verifier's computation between two of its events, on a
+counted copy of leanVM's verifier program whose erasure is leanVM's, are priced operation by
+operation at prices set in this repository. -/
 theorem witnessCIRefereeRunningTime (d : ℕ) (o : TreeOutput) :
     (witnessCIRefereeCounted d o).val = witnessCIReferee compiledGuestWitnessDecoder d o ∧
       (witnessCIRefereeCounted d o).steps ≤ refereeBudget d o :=
@@ -189,12 +204,13 @@ theorem witnessCIRefereeRunningTime (d : ℕ) (o : TreeOutput) :
 /-- The referee's running-time statement, checked against the statement library. -/
 example : WitnessCIRefereeRunningTime := witnessCIRefereeRunningTime
 
-/-- **Soundness for fresh messages for the Lean model of leanVM**: under `ZeroTestingIdeal`, a
-leanXMSS, leanSPHINCS or DA claim on a uniformly random message is broken with probability at most
+/-- **Soundness for fresh messages for the Lean model of leanVM**: under `FreshZeroTesting`, a
+leanXMSS or leanSPHINCS claim on a uniformly random message, or a DA root that reaches it through
+the listed inputs, is broken with probability at most
 the awareness and collision advantages plus `κ` times the expected attempts times
 `2^-128 + 17·2^-191 + (2^14 - 1)·2^-192`, plus `3·s·t·2^-256`. -/
 theorem freshMessageSoundness (d s t : ℕ) (κ : ℝ≥0∞)
-    (hZT : ZeroTestingIdeal compiledGuestWitnessDecoder d κ s t) (A : Cost.MachineProgram) :
+    (hZT : FreshZeroTesting compiledGuestWitnessDecoder d κ s t) (A : Cost.MachineProgram) :
     saltProb A s t (FreshClaimBroken compiledGuestWitnessDecoder d) ≤
       Adv.aware uniformMessage (outputOn A s t) compiledGuestWitnessDecoder d +
         Adv.collision uniformMessage (outputOn A s t) compiledGuestWitnessDecoder d +
@@ -247,22 +263,57 @@ theorem segmentDoomAfterProduct : SegmentDoomAfterProduct := Seg.restPubB_afterP
 functions. -/
 theorem segmentDoomSparse : SegmentDoomSparse := Seg.doomAt_sparse
 
-/-- **The groups of leanVM's doom at the two halves are sparse.** -/
+/-- **The groups of the doom at the two halves are sparse.** -/
 theorem splitDoomSparse (prog : LeanVM.Semantics.LeanIsaProgram)
     (input : LeanVM.Semantics.PublicInput) : SplitDoomSparse prog input :=
   Seg.splitDoomSparse prog input
 
-/-- **leanVM's doom at the two halves as a group test** of the split experiment, for every public
+/-- **The doom at the two halves as a group test** of the split experiment, for every public
 input: at most `2^37` half queries per group, escape at most `2^-128`. -/
 def leanVmSplitTest (prog : LeanVM.Semantics.LeanIsaProgram) :
     ∀ input, Split.GroupTest (programOf prog input) (2 ^ 37) ((2 : ℝ≥0∞)⁻¹ ^ 128) :=
   Seg.leanVmSplitTest prog
 
+/-- **Keccak's halves as tables**: Keccak's two twelve-round segments as permutations. -/
+noncomputable def keccakTables : Split.Tables := Seg.keccakTables
+
+/-- **Keccak's tables are Keccak's halves**: their segment functions are Keccak's segments and
+their composition `V ∘ U` is Keccak-f[1600]. -/
+theorem keccakTablesHalves : KeccakHalves keccakTables := Seg.keccakTables_halves
+
+/-- **At Keccak's halves, the split experiment's test is leanVM's doom** on reachable histories. -/
+theorem splitDoomDecides : SplitDoomDecides keccakTables := Seg.splitDoomDecides
+
+/-- Keccak's halves and the test at them, checked against the statement library. -/
+example : ∃ T, KeccakHalves T ∧ SplitDoomDecides T :=
+  ⟨keccakTables, keccakTablesHalves, splitDoomDecides⟩
+
+/-- The lemmas behind the end theorems, checked against the statement library. -/
+example : RecursionKnowledgeSoundness := fun D hG _ μ A d ↦ recursionKnowledgeSoundness D hG μ A d
+
+example : WitnessCIRefereeDecides := witnessCIReferee_iff
+
+example : LeanVmDoomDecides := leanVmDoomDecides
+
+example : EscapeGameDecides := escapeGameDecides
+
+example : EscapeCheckDecides := escapeCheckDecides
+
+example : DaMatrixEncodes := fun _ hc ↦ daMatrix_encodes hc
+
+example : RootAbsorbedBeforeChallenge :=
+  fun prog input π _ _ hij _ _ _ _ hi hj ↦ verifier_root_absorbed_before_challenge prog input π hij hi hj
+
+example : ExpectedAttemptsDepth compiledGuestWitnessDecoder := expectedAttemptsDepth
+
+example (D : Cost.MachineProgram) : ExpectedAttemptsBound D :=
+  fun _ _ _ _ _ h ↦ expectedAttempts_le (D := D) h
+
 /-- The main lemma at the compiled decoder. -/
 theorem recursionKnowledgeSoundness_compiled {Ω : Type} (μ : PMF Ω) (A : Ω → TreeOutput)
     (d : ℕ) :
     μ.toOuterMeasure {ω | RootAccepted (A ω).statement (A ω).proof (A ω).daRoot ∧
-        ¬ TreeGood (treeOf A compiledGuestWitnessDecoder d ω)} ≤
+        ¬ TreeGood ((A ω).tree compiledGuestWitnessDecoder d)} ≤
       Adv.aware μ A compiledGuestWitnessDecoder d +
         Adv.witnessCI μ A compiledGuestWitnessDecoder d +
         Adv.batchCI μ A compiledGuestWitnessDecoder d +
@@ -412,6 +463,22 @@ end Recursion
 #guard_msgs in
 #print axioms Recursion.decodePrice_compiled
 
+/-- info: 'Recursion.Steps.whirPrune_compiled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.Steps.whirPrune_compiled
+
+/-- info: 'Recursion.Steps.readAnnouncedSizesC_layout' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.Steps.readAnnouncedSizesC_layout
+
+/-- info: 'Recursion.Steps.verifyBusBalanceC_retSplit' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.Steps.verifyBusBalanceC_retSplit
+
+/-- info: 'Recursion.Steps.publicInputPhaseC_retSplit' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.Steps.publicInputPhaseC_retSplit
+
 /-- info: 'Recursion.freshMessageSoundness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Recursion.freshMessageSoundness
@@ -428,9 +495,9 @@ end Recursion
 #guard_msgs in
 #print axioms Recursion.sphincs_claim_event
 
-/-- info: 'Recursion.witnessDensity_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Recursion.certEscapeBound_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms Recursion.witnessDensity_le
+#print axioms Recursion.certEscapeBound_le
 
 /-- info: 'Recursion.da_digest_event' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -491,6 +558,18 @@ end Recursion
 /-- info: 'Recursion.leanVmSplitTest' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Recursion.leanVmSplitTest
+
+/-- info: 'Recursion.keccakTables' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.keccakTables
+
+/-- info: 'Recursion.keccakTablesHalves' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.keccakTablesHalves
+
+/-- info: 'Recursion.splitDoomDecides' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.splitDoomDecides
 
 /-- info: 'Recursion.Seg.doomAt_esc_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

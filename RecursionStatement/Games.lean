@@ -16,9 +16,10 @@ public import RecursionStatement.Doom
 Knowledge soundness with a real hash cannot read a random oracle's query log. Here the adversary
 outputs, next to its root statement and proof, the list of the Keccak-256 inputs it computed, and
 the tree extractor reads only that list. An accepted root whose extracted tree is not good is then
-one of four breaks of Keccak, and one whose claims the tree does not hold is one of five, each a
-game the same tree adversary plays: the fifth is the membership challenge the outer verifier
-derives from the DA root.
+one of four breaks, and one whose claims the tree does not hold is one of five, each a game the
+same tree adversary plays: awareness, a knowledge assumption on the prover, and four games on
+Keccak's outputs, the fifth being the membership challenge the outer verifier derives from the DA
+root.
 
 **Doom.** leanVM proves its verifier sound round by round. Its proof defines a *doom* predicate on
 the prefixes of a transcript, the state function of round-by-round soundness: it holds at the start
@@ -45,14 +46,15 @@ program `D` and a depth `d`:
   reads the words on their listed columns. For a list `L'` without collisions that contains the
   list, a group without openings that leaves doom has challenges that are bad on the boundary read
   on `L'` (`BadChallenges`): a history that reads fewer columns is doomed there and not after them,
-  a set that the history read on `L'` fixes before the challenges are computed. So this is a break
+  a set that the history read on `L'` determines, fixed before the challenges relative to every
+  such `L'`; for a fixed function there is no canonical largest one. So this is a break
   of correlation intractability for leanVM's round-by-round relation.
 * **Batching correlation intractability** (`BreaksBatchCI`): the same assumption for the relation
   of the batching inside the guest program, which folds a node's children's claims into one with
   challenges computed by Keccak-f[1600]. It is broken when, at some node, a batching challenge is
   bad for the children's claims (leanVM's `BatchBad`).
 * **Membership correlation intractability** (`BreaksMembershipCI`): the same assumption for
-  LeanDA's membership test. The outer verifier draws a DA claim's challenge from its root
+  leanDA's membership test. The outer verifier draws a DA claim's challenge from its root
   (`daClaimOf`); a node's matrix whose root is that claim's passes the test at that challenge
   (leanVM's `Opens`: every row orthogonal to the challenge's dual codeword) while some row is not a
   codeword (`MembershipBadAt`). The root is computed from the matrix before the challenge, and a row
@@ -71,17 +73,16 @@ The advantage of each game (`Adv.aware`, `Adv.witnessCI`, `Adv.batchCI`, `Adv.me
 **The referee.** The witness-CI game is decided by a program: `witnessCIReferee` runs the computable
 tree extractor and, at every node, the escape game at leanVM's computed doom (`escapeGame`,
 `RecursionStatement/Doom.lean`). On a list without a collision it answers `true` exactly when the
-game is broken (`Recursion.witnessCIReferee_iff`). The codewords doom reads are found by list
+game is broken (`WitnessCIRefereeDecides`, `Recursion.witnessCIReferee_iff`). The codewords doom reads are found by list
 decoding; no field element and no message is enumerated.
 
-**Its running time** is stated in a counting model (`WitnessCIRefereeRunningTime`,
-`RecursionStatement/RefereeCost.lean`): a counted copy of the referee computes it within
-`refereeBudget d o` steps, the tree at the tree program's budget, the stack's list decoder at the
-bound proved for leanVM's compiled decoder, the WHIR levels' list decoding at the bound proved for
-leanVM's compiled pruning; every relation doom asks of a candidate and each WHIR level's tests,
-the weights evaluated from first-order descriptions, operation by operation, doom's tests by their
-operation counts, and the verifier's computation between two of its events at its operation count,
-on a counted copy of leanVM's verifier program.
+**Its running time** is bounded in a counting model (`WitnessCIRefereeRunningTime`,
+`RecursionStatement/RefereeCost.lean`): a hand-written counted copy of the referee, proved to
+compute it, takes at most `refereeBudget d o` steps. A step is a tick of that copy, at prices set in
+this repository for field operations, Keccak rounds and fixed-size helpers; the tree, the stack's
+list decoder and the WHIR levels' pruning are priced at the budgets proved for leanVM's compiled
+programs, in the cost machine's word operations. The budget is about `2^168.6` per node for a proof
+without openings, too large for the referee to count as an efficient test of the assumption.
 -/
 
 namespace Recursion
@@ -135,17 +136,14 @@ def daClaimPreimage (claim : DaClaim) : Bytes :=
 
 /-! ## The games -/
 
-/-- The tree extracted from a tree output. -/
-def TreeOutput.tree (D : Cost.MachineProgram) (d : ℕ) (o : TreeOutput) : List TreeNode :=
-  extractTree D o.list d o.statement o.proof
-
 /-- **Awareness is broken**: at some node of the extracted tree, the accepted run hashes an input
 outside the list, or its challenges leave doom over a word the list leaves incomplete. -/
 def BreaksAwareness (D : Cost.MachineProgram) (d : ℕ) (o : TreeOutput) : Prop :=
   ∃ n ∈ o.tree D d, Unaware o.list n
 
-/-- **Witness correlation intractability is broken**: at some node, challenges computed by Keccak
-leave doom over words the list holds completely. -/
+/-- **Witness correlation intractability is broken**: at some node, a group of challenges computed
+by Keccak leaves doom, opening no column, or opening columns over words the list holds
+completely. -/
 def BreaksWitnessCI (D : Cost.MachineProgram) (d : ℕ) (o : TreeOutput) : Prop :=
   ∃ n ∈ o.tree D d, EscapeAt o.list n
 
@@ -209,6 +207,11 @@ def witnessCIReferee (D : Cost.MachineProgram) (d : ℕ) (o : TreeOutput) : Bool
   (o.tree D d).any fun n ↦
     escapeGame Guest.guestProgram (nodeInput n.statement) keccakAnswers keccakPermAnswers o.list
       n.proof
+
+/-- **The referee decides the witness-CI game** on a list without a collision. -/
+def WitnessCIRefereeDecides : Prop :=
+  ∀ (D : Cost.MachineProgram) (d : ℕ) (o : TreeOutput),
+    witnessCIReferee D d o = true ↔ ¬ ListCollision o.list ∧ BreaksWitnessCI D d o
 
 end
 end Recursion

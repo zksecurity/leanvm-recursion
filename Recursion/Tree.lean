@@ -36,7 +36,7 @@ soundness, the probability that the root is accepted and the extracted tree is n
 the sum of the four games' advantages. A node event is a break of one game (`le_advantages`, a union
 bound), and the headline `aggregationSoundness_of` follows from the application lemma the same
 way, with the membership game and the DA claims' collision as the fifth advantage and a part of
-the collision advantage (`le_advantages_da`). A held DA matrix is LeanDA's encoding of a message
+the collision advantage (`le_advantages_da`). A held DA matrix is leanDA's encoding of a message
 (`daMatrix_encodes`).
 -/
 
@@ -368,8 +368,8 @@ theorem daHeld_of_good {L : List Bytes} {d : ℕ} {s : NodeStatement} {π : Proo
       cases hR
       exact Or.inr (Or.inl ⟨n, hn, by rw [hl, Nat.zero_add], he⟩)
 
-/-- **A matrix of codewords is LeanDA's encoding of a message**: the cells of a matrix whose rows
-are codewords form a codeword of LeanDA's erasure code, the encoding of one payload per row. -/
+/-- **A matrix of codewords is leanDA's encoding of a message**: the cells of a matrix whose rows
+are codewords form a codeword of leanDA's erasure code, the encoding of one payload per row. -/
 theorem daMatrix_encodes {m : Da.MatrixWitness} (hc : RowsAreCodewords m) :
     LeanDa.cellsOfRows m.rows ∈ (LeanDa.leanDaErasureCode m.rows.length).code := by
   rw [LeanDa.mem_code_iff]
@@ -411,7 +411,7 @@ node of the extracted tree has an event, or the tree has a DA claim collision or
 challenge, is at most the sum of the five advantages. -/
 theorem le_advantages_da {Ω : Type} (μ : PMF Ω) (A : Ω → TreeOutput) (D : Cost.MachineProgram)
     (d : ℕ) (P : Ω → Prop)
-    (h : ∀ ω, P ω → (∃ n ∈ treeOf A D d ω, NodeEvent (A ω).list n) ∨
+    (h : ∀ ω, P ω → (∃ n ∈ (A ω).tree D d, NodeEvent (A ω).list n) ∨
       DaClaimCollision D d (A ω) ∨ BreaksMembershipCI D d (A ω)) :
     μ.toOuterMeasure {ω | P ω} ≤
       Adv.aware μ A D d + Adv.witnessCI μ A D d + Adv.batchCI μ A D d + Adv.membershipCI μ A D d +
@@ -446,7 +446,7 @@ theorem le_advantages_da {Ω : Type} (μ : PMF Ω) (A : Ω → TreeOutput) (D : 
 /-- **A node event bounds by the games**: the probability of coins at which some node of the
 extracted tree has an event is at most the sum of the four advantages. -/
 theorem le_advantages {Ω : Type} (μ : PMF Ω) (A : Ω → TreeOutput) (D : Cost.MachineProgram) (d : ℕ)
-    (P : Ω → Prop) (h : ∀ ω, P ω → ∃ n ∈ treeOf A D d ω, NodeEvent (A ω).list n) :
+    (P : Ω → Prop) (h : ∀ ω, P ω → ∃ n ∈ (A ω).tree D d, NodeEvent (A ω).list n) :
     μ.toOuterMeasure {ω | P ω} ≤
       Adv.aware μ A D d + Adv.witnessCI μ A D d + Adv.batchCI μ A D d + Adv.collision μ A D d := by
   set m := μ.toOuterMeasure
@@ -477,7 +477,7 @@ guest soundness, an accepted root whose extracted tree is not good is one of the
 theorem recursionKnowledgeSoundness (D : Cost.MachineProgram) (hG : GuestKnowledgeSoundness D)
     {Ω : Type} (μ : PMF Ω) (A : Ω → TreeOutput) (d : ℕ) :
     μ.toOuterMeasure {ω | RootAccepted (A ω).statement (A ω).proof (A ω).daRoot ∧
-        ¬ TreeGood (treeOf A D d ω)} ≤
+        ¬ TreeGood ((A ω).tree D d)} ≤
       Adv.aware μ A D d + Adv.witnessCI μ A D d + Adv.batchCI μ A D d + Adv.collision μ A D d :=
   le_advantages μ A D d _ fun ω ⟨hacc, hng⟩ ↦
     (treeSoundness D hG (A ω).list d (A ω).statement (A ω).proof hacc).resolve_left hng

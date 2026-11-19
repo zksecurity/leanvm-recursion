@@ -121,8 +121,8 @@ theorem pays_keccakOpenC (logSteps : ℕ) {claim : KeccakClaim} (hc : KClaimOK c
   obtain ⟨slot, v⟩ := r
   dsimp only at hr ⊢
   simp only [List.length_replicate, qkeccakSlotBits_eq] at hr
-  have hO : openPrice logSteps claim count slot ≤ 2 ^ 35 := by
-    unfold openPrice
+  have hO : keccakOpenPrice logSteps claim count slot ≤ 2 ^ 35 := by
+    unfold keccakOpenPrice
     have := eqKPrice_le (n := claim.point.length - (logSteps - 4)) (by omega)
     have : (count + 1) * 1600 * 80 ≤ 3 * 1600 * 80 := by
       exact Nat.mul_le_mul (Nat.mul_le_mul (by omega) le_rfl) le_rfl

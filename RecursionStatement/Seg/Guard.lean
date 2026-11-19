@@ -28,8 +28,7 @@ functions `σ` is the guard at `σ` at the start of the public input and leanVM'
 input and the reduction (`Doom.pubPartB`, `Doom.keccakPartB`).
 
 The doom at `σ` is therefore not leanVM's after this read, and a read of the prover can leave it.
-An example at bijective segment functions, from `research/astra-uniform-sparsity.md` (S1,
-"Reachable loss on a scalar read"): take Keccak's first segment, and Keccak's second segment
+An example at bijective segment functions: take Keccak's first segment, and Keccak's second segment
 followed by flipping bit `0` of lane `0`. The program claims the output lanes at Keccak's values,
 and the only candidate satisfies every other claim; at these functions its derived output lanes
 differ from the claimed ones, so the guard holds. With the challenges selecting segment `1` and
@@ -40,7 +39,7 @@ on one round applied to the states eleven rounds into each segment, which are Ke
 (`Doom.midKB`, `Doom.layerKB` at depth `0`): there the claim holds, the candidate survives, and the
 doom does not hold. This reading of the doom at depth `0` is the code's; that such a history is
 reachable for leanVM's verifier, with the bus, table and public-input checks passing on that
-candidate, is the construction of that report and is not formalized here. The doom at two segment
+candidate, is not formalized here. The doom at two segment
 functions therefore has no rule for reads, only bounds on its groups (`SegmentDoomSparse`).
 -/
 

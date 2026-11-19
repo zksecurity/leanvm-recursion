@@ -306,7 +306,8 @@ def tableSumcheckB (w : BusWit) (ξ : E) : List Ev → List Ev → Counted Bool 
       (Steps.tableTermsB (Steps.sumcheckPostB cl (tableR I rd) (s, ξ) I.τmax #v[] r)
         (rowsOf layout bus r.1.reverse)) fun _ ↦ Steps.noneB
 
-/-- **`tablePhaseB`, counted.** -/
+/-- **`tablePhaseB`, counted**, at the bus phase's result `w.result layout`, the value the walk of
+the bus phase returns after its reads `w` (`Recursion.Steps.verifyBusBalanceC_retSplit`). -/
 def tablePhaseB (w : BusWit) : List Ev → List Ev → Counted Bool :=
   Steps.bindB CProgram.sampleChallenge
     (Steps.sampleB fun ξ h ↦ Steps.hdoomB cl (tableR I rd 0)

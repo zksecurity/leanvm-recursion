@@ -15,19 +15,22 @@ public import RecursionStatement.Count.Doom.Cert
 # The referee's running time
 
 The referee (`witnessCIReferee`, `RecursionStatement/Games.lean`) is stated as a Lean function.
-Its running time is counted in a model: a counted computation (`Counted`,
-`RecursionStatement/Count.lean`) carries its value and its number of steps, and the referee is
-written as one (`witnessCIRefereeCounted`), every part of it next to the function it counts.
+Its running time is bounded in a counting model: a counted computation (`Counted`,
+`RecursionStatement/Count.lean`) carries its value and its number of steps, and
+`witnessCIRefereeCounted` is a hand-written counted copy of the referee, every part of it next to
+the function it counts, whose value is proved equal to the referee's.
 
-**The model.** A step is one operation of the counted code: a cell of a list or of a history
-visited, built or copied, an event of the verifier's run, a test. The parts priced as a whole are
-priced by bounds proved for programs of leanVM's cost machine or by their own costs:
+**The model.** One step is one tick of the counted copy: a cell of a list or of a history visited,
+built or copied, an event of the verifier's run, a test, a field operation in `E`. The parts taken
+from leanVM's compiled programs are priced at their proved budgets, which are in the cost machine's
+word operations. The budget is a sum of the two kinds of step; it is not the running time of a
+program of leanVM's cost machine. The parts at proved budgets of compiled programs:
 
 * the tree: `treeExtractorBudget L d s`, the budget within which `treeExtractorProgram` outputs it
   (`Recursion.treeExtractorRunningTime`); the guest's seed once (`seedBudget`), and at each node
   its statement's digest (`statementDigestBudget`, as the tree program prices it);
 * Keccak-256 of `n` bytes: `⌊n/136⌋ + 1` blocks at `keccakBlockBudget`, the tree program's block
-  price; Keccak-f[1600] (an absorption or a squeeze of the verifier's sponge): `keccakCost`,
+  price; Keccak-f[1600] (an absorption or a squeeze of the verifier's sponge): `keccakFPrice`,
   leanVM's compiled permutation's price;
 * the stack's list decoder: `decodePrice μ Lw`, the worst-case price proved for leanVM's compiled
   decoder on `pmSolver` (`decodeStacksPMC_cost_worst`) at a word read in `64` steps a column with
@@ -44,7 +47,7 @@ priced by bounds proved for programs of leanVM's cost machine or by their own co
   the committed words tabulated once (`wordPrice`: the descent at every position), the program's
   bytecode (`bytecodePrice`).
 
-**Counted relations.** Every relation doom asks of a candidate is counted operation by operation:
+**Priced relations.** Every operation of the relations doom asks of a candidate is priced:
 `M3Holds` (`Steps.m3HoldsLeanIsaC`, `RecursionStatement/Count/Rel/LeanIsa.lean`: the stack read
 cell by cell, the constraints and flush coordinates evaluated term by term, the permutation test of
 the bus quadratic in its tuples, twelve Keccak-f[1600] rounds per step of the Keccak region at
@@ -66,12 +69,49 @@ claims, and with every state the glued weights, an out-of-domain point's equalit
 level's induced query weight; the running weight at a point is within `whirWPrice`. A test before
 a doom is priced by its operation count, a length test against `k` at most `k + 1` cells visited.
 
+**Prices set in this repository.** These prices are set by a constant or a formula in this
+repository and are not derived from a counted computation:
+
+* Keccak: a Keccak-f[1600] round at `keccakRoundPrice = 1000` and a segment at `segmentPrice`
+  (`Count/Rel/M3.lean`); the bit-level helpers of `Count/Rel/KeccakFam.lean` (the bit tests at
+  `10` and `30`, a lane word at `30`, `embEvalC` at `120`, the slot weight at `1700`);
+* the bus: `fingerprintC` at `200`, the expressions with the padding indicator `padInd`,
+  `layerTableC`, `childPointC`, `lowPointC` (`Count/Rel/Bus.lean`), a bus entry at
+  `busEntryPrice = 40` and the column sort at `sortPrice`;
+* the table sumcheck: the weights and positions of `Count/Rel/Table.lean`;
+* the public input and the Keccak reduction: `outLanesPrice`, a placement at `167`
+  (`Count/Rel/Pub.lean`, `Count/Rel/Ring.lean`, `Count/Rel/KeccakFam.lean`), membership in
+  `keccakOutputColumns` at `26`, `vecOf` (`Count/Doom/Pub.lean`);
+* the stack's root: `stackShapeB`, the Johnson threshold test (`Count/Doom/Pub.lean`), the stack
+  claims at `240` per claim and `200` (`stackClaims`);
+* the WHIR levels: `quadOKB` at `20`, `shapeOKB`, `gluePriced`, the commitments of a history at a
+  step per event (`commits h`, `Count/Doom/Whir.lean`), and the leaf of leanVM's interpolation
+  model raised to `13000·r³` and `40000·r²` (`whirPrices`);
+* the counted verifier's computation between events: the field helpers of
+  `Count/Verifier/Basic.lean` and the prices of `Count/Verifier/` (the layout at the bytecode's
+  length and `2^24`, the ladder at `1000`, `busLayoutPrice`, `accPrice`, `termsPrice`,
+  `weightsPrice`, `enforcedPrice`, `gluePrice`, `finalPrice`, `basisPrice`, `keccakOpenPrice`,
+  `firstPrice`);
+* the checker: `descendPrice`, `pairsPrice`, `keccak256Price` and `sameDigestB`
+  (`Count/Check.lean`);
+* the constants of `doomBound`: `474204`, `3000`, `100 + 10`, `20·2^12`.
+
 **The verifier's computation.** The checker's runs of the verifier and the doom's walks are on a
 counted copy of leanVM's verifier program (`CProgram`, `RecursionStatement/Count/Verifier/`) whose
 erasure is leanVM's program (`Recursion.CV.erase_leanVmVerifierProgramC`): its computation between
 two of its events is counted at its operation count. It spends at most `verifierLead` steps before
 its first event and `gapMax = 2^40` more per event (`Recursion.CV.pays_leanVmVerifierProgramC`),
 and each sub-program the doom walks at most `gapMax` before its first event and per event.
+
+**The walk's values.** Three values the doom writes by their definitions are the values the walk
+of the verifier returns, which the counted programs computing them charge: the layout at the
+announced sizes `s`, `verifierLayout prog s` (`Recursion.Steps.readAnnouncedSizesC_layout`), the
+bus phase's result `w.result layout` after its reads `w`
+(`Recursion.Steps.verifyBusBalanceC_retSplit`), and the public input's claims
+`pubClaims layout publicInput r` at its challenge `r` (`Recursion.Steps.publicInputPhaseC_retSplit`).
+The arguments the doom computes between the parts of the verifier it walks (a sumcheck round's
+next claim, the Keccak reduction's first claim, a WHIR level's ladder, enforced sum and next
+state) are not charged in the doom.
 
 **The budget.** At a node with proof `π`, a history has at most `eventsBound π` events (the
 verifier's run costs at most `leanVmCost` quarters, and reads one phase per opening), and the
@@ -90,8 +130,14 @@ escape checker at the node is within `checkerBudget` at that bound
 (`Recursion.Steps.escapeCheck_steps_le`), its runs of the verifier and the programs after a
 history within the verifier's lead and `gapMax` per event. The referee's budget
 (`refereeBudget d o`) is the tree's, the seed, and the sum over the tree's nodes of the node's
-budget (`nodeRefereeBudget`), in closed form in the node's proof, the list and the statement's
-sizes.
+budget (`nodeRefereeBudget`). It is not a closed form in the sizes of the adversary's output: it is
+a sum over the extracted tree, and a node's term depends on the decoded child proof, through its
+number of openings, and on the decoded statement's size. Its dominant term is the three WHIR list tests of `doomBound`: per pair of the at most
+`whirListMax = 2^25` decoded messages of a level, the closeness of each on the listed columns, about
+`2^99.4` steps (`whirClosePrice`), so about `2^150.4` a test and `2^152` a doom; the checker
+evaluates the doom twice at each of at most `eventsBound π + 1` prefixes, `leanVmCost + 1 = 50690` and
+one per phase of the proof's openings, about `2^168.6` at a node. The referee decides the witness
+game, and its proved budget is too large for it to count as an efficient test of the assumption.
 
 **`WitnessCIRefereeRunningTime`**: for every depth and output, the counted referee's value is
 `witnessCIReferee compiledGuestWitnessDecoder d o` and it takes at most `refereeBudget d o` steps.
