@@ -14,7 +14,9 @@ public import Recursion.Doom.Pub
 # The Keccak reduction
 
 `doomedB_iff`: over a list holding exactly the candidates, `doomedB` is `Doomed`. Then, spec by
-spec, the Keccak reduction's executable dooms decide leanVM's, from any history.
+spec, the Keccak reduction's executable dooms decide leanVM's, from any history; the reduction's
+start at Keccak's segments, where the states twelve rounds into each segment are leanVM's at depth
+`0` (`claimTrueB_endStates_deployed`).
 -/
 
 namespace Recursion.Doom
@@ -180,6 +182,16 @@ theorem claimTrueB_iff (Tq : States) (P : ℕ) (c : KeccakClaim) :
     claimTrueB Tq P c = true ↔ ClaimTrue Tq P c :=
   decide_eq_true_iff
 
+omit [Finite β] in
+/-- At Keccak's segments, the states twelve rounds into each segment are leanVM's at depth `0`. -/
+theorem claimTrueB_endStates_deployed (h : ℕ) (col : ℕ → K) (P : ℕ) (c : KeccakClaim) :
+    claimTrueB (Seg.endStates deployedSegments h col) P c = claimTrueB (statesAt h col 0) P c := by
+  unfold claimTrueB
+  rw [claimSum_congr (st := Seg.endStates deployedSegments h col) (st' := statesAt h col 0) P
+    fun m x j hm _ ↦ by
+      simp only [Seg.endStates, Seg.segEnd, hm, ↓reduceDIte]
+      rfl]
+
 include hcl hr
 
 /-- **`tailSpec`, decided.** -/
@@ -292,18 +304,19 @@ theorem decides_midK (hst : Stable C) (hcard : ∀ h, (C h).ncard ≤ L₀) {ins
 theorem decides_gkrK (hst : Stable C) (hcard : ∀ h, (C h).ncard ≤ L₀) {inst output : List E}
     (hi : inst.length = P + 4) (ho : output.length = 25) (hT : T ≤ εmax)
     (h46 : (L₀ : ENNReal) * errE 46 ≤ εmax) :
-    Decides Dom (gkrKB cl r qk P inst output) (verifyKeccak (P + 4) inst output)
+    Decides Dom (gkrKB deployedSegments cl r qk P inst output) (verifyKeccak (P + 4) inst output)
       (KeccakGkr.gkrSpec hst hcard R qk P hi ho hT h46).D := by
   unfold KeccakGkr.gkrSpec gkrKB
   refine decides_congr (decides_congr (decides_bind' (decides_mono (decides_doomSampleN hcl hst
-    hcard (fun acc q ↦ by simp only [Bool.and_eq_true, decide_eq_true_eq, hr]) _ _ 1 []))
-    fun segment ↦ ?_))
+    hcard (fun acc q ↦ by simp only [Bool.and_eq_true, decide_eq_true_eq, hr]; exact Iff.rfl) _ _
+      1 [])) fun segment ↦ ?_))
   refine decides_dite (fun hs ↦ ?_) fun _ ↦ decides_mono decides_dead
   refine decides_bind' (decides_mono (decides_doomSampleN hcl hst hcard (fun acc q ↦ by
-    simp only [Bool.and_eq_true, decide_eq_true_eq, hr]) _ _ 5 [])) fun lanesPt ↦ ?_
+    simp only [Bool.and_eq_true, decide_eq_true_eq, hr]; exact Iff.rfl) _ _ 5 [])) fun lanesPt ↦ ?_
   refine decides_dite (fun hl ↦ ?_) fun _ ↦ decides_mono decides_dead
   exact decides_bind' (decides_readE fun _ c _ ↦ doomedB_iff hcl (fun q ↦ by
-    simp only [Bool.and_eq_true, decide_eq_true_eq, claimTrueB_iff, hr, AliveC]) _) fun committed ↦
+    simp only [claimTrueB_endStates_deployed, Bool.and_eq_true, decide_eq_true_eq, claimTrueB_iff,
+      hr, AliveC]) _) fun committed ↦
     decides_midK hcl hr qk P hst hcard output hi hs hl committed hT h46
 
 end Reduction

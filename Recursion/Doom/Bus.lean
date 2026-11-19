@@ -15,14 +15,17 @@ public import Recursion.Doom.Rules
 `hdoomB_iff`: over a list holding exactly the candidates, `hdoomB` is `HDoom`. Then, spec by spec,
 the bus phase's executable dooms decide leanVM's, from any history: `decides_readN`,
 `decides_wireRoundPoly`, `decides_roundChallenge`, `decides_wireSumcheck`, `decides_interp`,
-`decides_step`, `decides_gkrLayers`, `decides_ab`, `decides_ab4`, `decides_gkr`,
-`decides_busTail4`, `decides_busThen4` (for a continuation decided from any history).
+`decides_step`, `decides_gkrLayers`, and, at Keccak's segments (`deployedSegments`), where the
+relations of `RecursionStatement/Doom/Segments` are leanVM's, `decides_ab`, `decides_ab4`,
+`decides_gkr`, `decides_busTail4`, `decides_busThen4` (for a continuation decided from any
+history).
 -/
 
 namespace Recursion.Doom
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Sound CompPoly
+open LeanVM.Protocol.LeanIsa
 
 @[expose] public section
 
@@ -226,17 +229,18 @@ end Gkr
 
 section Phase
 
-variable (I : M3Instance) (hI : Bus.Conditions I) {cl : Word → List (∀ i, TheOracle I i)}
-  {cands : Word → Set (∀ i, TheOracle I i)} (hcl : ListsCands cl cands) (input : I.Stmt)
-  (layout : Verifier.Layout)
+variable (prog : LeanIsaProgram) (s : Sizes)
+  {cl : Word → List (∀ i, TheOracle (Seg.inst prog s) i)}
+  {cands : Word → Set (∀ i, TheOracle (Seg.inst prog s) i)} (hcl : ListsCands cl cands)
+  (input : PublicInput)
 
 include hcl
 
 /-- **`abSpec`, decided.** -/
-theorem decides_ab {L₀ : ℕ} (hfin : ∀ W, (cands W).Finite) (hcard : ∀ W, (cands W).ncard ≤ L₀)
-    (hlt : abError I L₀ < 1) {T : ENNReal} :
-    Decides Dom (abB I cl input) abProg
-      (abSpec I cands input (εmax := εmax) hI hfin hcard hlt (T := T)).D := by
+theorem decides_ab (hI : Bus.Conditions (Seg.inst prog s)) {L₀ : ℕ} (hfin : ∀ W, (cands W).Finite)
+    (hcard : ∀ W, (cands W).ncard ≤ L₀) (hlt : abError (Seg.inst prog s) L₀ < 1) {T : ENNReal} :
+    Decides Dom (abB deployedSegments prog s cl input) abProg
+      (abSpec (Seg.inst prog s) cands input (εmax := εmax) hI hfin hcard hlt (T := T)).D := by
   unfold abSpec abB
   show Decides Dom _ abProg (Spec.noMoveD abProg _)
   exact decides_noMoveD fun _ _ _ _ _ _ ↦ hdoomB_memB_iff hcl _ _ _
@@ -250,11 +254,13 @@ theorem decides_abGuard (ab : List E × E) {d : List Ev → List Ev → Bool}
   · exact decides_fail
 
 /-- **`abSpec4`, decided.** -/
-theorem decides_ab4 {L₀ : ℕ} (hfin : ∀ W, (cands W).Finite) (hcard : ∀ W, (cands W).ncard ≤ L₀)
-    (hlt : abError I L₀ < 1) :
-    Decides Dom (abB4 I cl input) abProg (abSpec4 (εmax := εmax) I hI cands input hfin hcard hlt).D := by
+theorem decides_ab4 (hI : Bus.Conditions (Seg.inst prog s)) {L₀ : ℕ}
+    (hfin : ∀ W, (cands W).Finite) (hcard : ∀ W, (cands W).ncard ≤ L₀)
+    (hlt : abError (Seg.inst prog s) L₀ < 1) :
+    Decides Dom (abB4 deployedSegments prog s cl input) abProg
+      (abSpec4 (εmax := εmax) (Seg.inst prog s) hI cands input hfin hcard hlt).D := by
   unfold abSpec4 abB4
-  exact decides_congr (decides_bind' (decides_ab I hI hcl input hfin hcard hlt) fun ab ↦
+  exact decides_congr (decides_bind' (decides_ab prog s hcl input hI hfin hcard hlt) fun ab ↦
     decides_abGuard ab)
 
 omit hcl in
@@ -265,70 +271,88 @@ theorem decides_always0 {α : Type} {p : VerifierProgram α} {Pre : List Ev → 
   fun _ _ _ _ _ ↦ by simp only [true_iff]; trivial
 
 /-- **`gkrSpec`, decided.** -/
-theorem decides_gkr (data : Bus.Data I) {L₀ : ℕ} (hfin : ∀ W, (cands W).Finite)
-    (hcard : ∀ W, (cands W).ncard ≤ L₀) (hμ : I.μBus ≠ 0) (he : roundError L₀ 4 ≤ εmax)
+theorem decides_gkr (hI : Bus.Conditions (Seg.inst prog s)) (data : Bus.Data (Seg.inst prog s))
+    {L₀ : ℕ} (hfin : ∀ W, (cands W).Finite) (hcard : ∀ W, (cands W).ncard ≤ L₀)
+    (hμ : (Seg.inst prog s).μBus ≠ 0) (he : roundError L₀ 4 ≤ εmax)
     (hT : interpLead L₀ 2 (lambdaError L₀) ≤ εmax) (hlam : lambdaError L₀ + 0 ≤ εmax) :
-    Decides Dom (gkrB I cl data) (verifyGkrGrandProducts I.μBus)
-      (gkrSpec I cands data hI hfin hcard hμ he hT hlam).D := by
+    Decides Dom (gkrB deployedSegments prog s cl data)
+      (verifyGkrGrandProducts (Seg.inst prog s).μBus)
+      (gkrSpec (Seg.inst prog s) cands data hI hfin hcard hμ he hT hlam).D := by
   unfold gkrSpec gkrB
   refine decides_bind' (decides_readE fun _ _ _ ↦ hdoomB_memB_iff hcl _ _ _) fun shared ↦ ?_
   refine decides_bind' (decides_readE fun _ _ _ ↦ by
-    simp only [Bool.or_eq_true, decide_eq_true_eq, hdoomB_memB_iff hcl]) fun count ↦ ?_
+    simp only [Bool.or_eq_true, decide_eq_true_eq, hdoomB_memB_iff hcl]
+    rfl) fun count ↦ ?_
   exact decides_dite
     (fun _ ↦ decides_mono (decides_bind' decides_always0 fun _ ↦ decides_mono decides_ret))
     fun _ ↦ decides_mono (decides_bind'
-      (decides_gkrLayers hcl (Bus.leaves I) (Bus.riders I) data hfin hcard he hT _ 0 _ _) fun _ ↦
+      (decides_gkrLayers hcl (Seg.leaves deployedSegments prog s)
+        (Seg.riders deployedSegments prog s) data hfin hcard he hT _ 0 _ _) fun _ ↦
       decides_mono decides_ret)
 
 theorem busAtB_iff (w : BusWit) (h : List Ev) :
-    busAtB I hI cl input w h = true ↔ BusAt I hI cands input w h := by
+    busAtB deployedSegments prog s cl input w h = true ↔
+      BusAt (Seg.inst prog s) (leanIsaWith_conditions prog s _) cands input w h := by
   simp only [busAtB, BusAt, Bool.and_eq_true, decide_eq_true_eq, hdoomB_memB_iff hcl, and_assoc]
+  rfl
 
 /-- **`busTailSpec4`, decided.** -/
 theorem decides_busTail4 {β : Type} {k : BusWit → VerifierProgram β} {Q : β → List Ev → Prop}
     {Lk T : ENNReal} (hLk : Lk ≤ εmax)
-    {K : ∀ w : BusWit, w.alphas.length = 4 → Spec (k w) (BusAt I hI cands input w) Q εmax Lk T}
+    {K : ∀ w : BusWit, w.alphas.length = 4 →
+      Spec (k w) (BusAt (Seg.inst prog s) (leanIsaWith_conditions prog s _) cands input w) Q εmax
+        Lk T}
     {dK : BusWit → List Ev → List Ev → Bool}
     (hK : ∀ w h4 {Dom : List Ev → Prop}, Decides Dom (dK w) (k w) (K w h4).D)
     (alphas : List E) (halpha : alphas.length = 4) (beta : E) (r : E × List E × List E) :
-    Decides Dom (busTailB4 I hI cl input dK alphas beta r) (busTailK k alphas beta r)
-      (busTailSpec4 I hI cands input hLk K alphas halpha beta r).D := by
+    Decides Dom (busTailB4 deployedSegments prog s cl input dK alphas beta r)
+      (busTailK k alphas beta r)
+      (busTailSpec4 (Seg.inst prog s) (leanIsaWith_conditions prog s _) cands input hLk K alphas
+        halpha beta r).D := by
   obtain ⟨countRoot, point, values⟩ := r
-  have hP : ∀ h, (decide (point.length = I.μBus) && decide (values.length = 3) &&
-      hdoomB cl (memB (Gkr.relOut 3 I.μBus (Bus.leaves I) (Bus.riders I)))
-        (layerStmtOf (input, (toAlpha alphas, beta)) I.μBus ⟨values, point⟩) h) = true ↔
-      (point.length = I.μBus ∧ values.length = 3 ∧
-        HDoom cands (Gkr.relOut 3 I.μBus (Bus.leaves I) (Bus.riders I))
-          (layerStmtOf (input, (toAlpha alphas, beta)) I.μBus ⟨values, point⟩) h) := fun h ↦ by
+  have hP : ∀ h, (decide (point.length = (Seg.inst prog s).μBus) && decide (values.length = 3) &&
+      hdoomB cl (memB (Gkr.relOut 3 (Seg.inst prog s).μBus (Seg.leaves deployedSegments prog s)
+          (Seg.riders deployedSegments prog s)))
+        (layerStmtOf (input, (toAlpha alphas, beta)) (Seg.inst prog s).μBus ⟨values, point⟩) h) =
+          true ↔
+      (point.length = (Seg.inst prog s).μBus ∧ values.length = 3 ∧
+        HDoom cands (Gkr.relOut 3 (Seg.inst prog s).μBus (Bus.leaves (Seg.inst prog s))
+          (Bus.riders (Seg.inst prog s)))
+          (layerStmtOf (input, (toAlpha alphas, beta)) (Seg.inst prog s).μBus ⟨values, point⟩)
+          h) := fun h ↦ by
     simp only [Bool.and_eq_true, decide_eq_true_eq, hdoomB_memB_iff hcl, and_assoc]
+    rfl
   unfold busTailSpec4 busTailB4
   refine decides_bind' decides_require fun _ ↦ ?_
   refine decides_bind' (decides_readNSucc hP 2) fun memory ↦ ?_
   refine decides_bind' (decides_readE fun h₀ _ _ ↦ by
     simp only [Bool.and_eq_true, decide_eq_true_eq, hP]) fun mf ↦ ?_
-  refine decides_bind' (decides_readE fun h₀ _ _ ↦ busAtB_iff I hI hcl input _ _) fun bf ↦ ?_
+  refine decides_bind' (decides_readE fun h₀ _ _ ↦ busAtB_iff prog s hcl input _ _) fun bf ↦ ?_
   exact hK _ halpha
 
 /-- **`busThenSpec4`, decided.** -/
 theorem decides_busThen4 {β : Type} {f : BusResult → VerifierProgram β}
-    {Q : β → List Ev → Prop} {Lk T : ENNReal} (hLk : Lk ≤ εmax)
+    {Q : β → List Ev → Prop} {Lk T : ENNReal} (layout : Verifier.Layout) (hLk : Lk ≤ εmax)
     {K : ∀ w : BusWit, w.alphas.length = 4 →
-      Spec (f (w.result layout)) (BusAt I hI cands input w) Q εmax Lk T}
+      Spec (f (w.result layout))
+        (BusAt (Seg.inst prog s) (leanIsaWith_conditions prog s _) cands input w) Q εmax Lk T}
     {dK : BusWit → List Ev → List Ev → Bool}
     (hK : ∀ w h4 {Dom : List Ev → Prop}, Decides Dom (dK w) (f (w.result layout)) (K w h4).D)
     {L₀ : ℕ} (hfin : ∀ W, (cands W).Finite)
-    (hcard : ∀ W, (cands W).ncard ≤ L₀) (hμ : I.μBus ≠ 0)
-    (hdepth : (busLayout [0, layout.logMemory, layout.logBytecode] layout.push).depth = I.μBus)
-    (hab : abError I L₀ < 1) (he : roundError L₀ 4 ≤ εmax)
+    (hcard : ∀ W, (cands W).ncard ≤ L₀) (hμ : (Seg.inst prog s).μBus ≠ 0)
+    (hdepth : (busLayout [0, layout.logMemory, layout.logBytecode] layout.push).depth =
+      (Seg.inst prog s).μBus)
+    (hab : abError (Seg.inst prog s) L₀ < 1) (he : roundError L₀ 4 ≤ εmax)
     (hT : interpLead L₀ 2 (lambdaError L₀) ≤ εmax) (hlam : lambdaError L₀ + 0 ≤ εmax) :
-    Decides Dom (busThenB4 I hI cl input layout dK)
+    Decides Dom (busThenB4 deployedSegments prog s cl input layout dK)
       ((verifyBusBalance computedBytecodeValue layout).bind f)
-      (busThenSpec4 I hI cands input layout hLk K hfin hcard hμ hdepth hab he hT hlam).D := by
+      (busThenSpec4 (Seg.inst prog s) (leanIsaWith_conditions prog s _) cands input layout hLk K
+        hfin hcard hμ hdepth hab he hT hlam).D := by
   unfold busThenSpec4 busThenB4
-  exact decides_congr (decides_bind' (decides_ab4 I hI hcl input hfin hcard hab) fun ab ↦
+  exact decides_congr (decides_bind' (decides_ab4 prog s hcl input _ hfin hcard hab) fun ab ↦
     decides_dite (fun h ↦ decides_mono (decides_bind'
-      (decides_congr (decides_gkr I hI hcl _ hfin hcard hμ he hT hlam)) fun r ↦
-        decides_busTail4 I hI hcl input hLk hK ab.1 h ab.2 r))
+      (decides_congr (decides_gkr prog s hcl _ _ hfin hcard hμ he hT hlam)) fun r ↦
+        decides_busTail4 prog s hcl input hLk hK ab.1 h ab.2 r))
       fun _ ↦ decides_mono decides_dead)
 
 end Phase

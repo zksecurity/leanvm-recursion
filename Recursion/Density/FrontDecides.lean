@@ -72,7 +72,7 @@ variable (prog s ρ) in
 /-- The computed doom from the Keccak reduction on, at the list `L` and with the tail `true`. -/
 abbrev keccakFrontB (L : List (Column (verifierLayout prog s).stackLog)) :
     List ColumnClaim → List Ev → List Ev → Bool :=
-  keccakPartB prog s ρ (firstCandsWith fun _ ↦ L) fun cl y ↦
+  keccakPartB deployedSegments prog s ρ (firstCandsWith fun _ ↦ L) fun cl y ↦
     stackedWithB (verifierLayout prog s).stackLog ρ (stackClaims prog s cl y) (fun _ ↦ L)
       fun _ _ _ ↦ true
 
@@ -124,7 +124,8 @@ open Classical in
 theorem decides_pubFrontAt (hD : ∀ h, Dom h → ShapedHist h) (input : PublicInput)
     (hlb : LayoutBounds (verifierLayout prog s)) (cl : List ColumnClaim)
     (hcl : cl.length ≤ 545) (pt : Vector E (leanIsaInstance prog s).τmax) :
-    Decides Dom (pubPartB prog s ρ (firstCandsWith fun _ ↦ L) input cl (pt.toList.take (s.τ 5))
+    Decides Dom (pubPartB deployedSegments prog s ρ (firstCandsWith fun _ ↦ L) input cl
+        (pt.toList.take (s.τ 5))
         (keccakFrontB prog s ρ L))
       (pubProg (prog := prog) (s := s) (ρ := ρ) input cl)
       (pubFrontAt L hw hL input hlb cl hcl pt).D := by
@@ -143,18 +144,18 @@ decided at the point read off the claims, on claims with one point on column `11
 theorem decides_exPreFront (hD : ∀ h, Dom h → ShapedHist h) (input : PublicInput)
     (hlb : LayoutBounds (verifierLayout prog s)) (cl : List ColumnClaim)
     (hcl : cl.length ≤ 545) (h1 : OnePoint113 cl) :
-    Decides Dom (restPubB prog s ρ (firstCandsWith fun _ ↦ L) input cl (keccakFrontB prog s ρ L))
+    Decides Dom (restPubB deployedSegments prog s ρ (firstCandsWith fun _ ↦ L) input cl
+        (keccakFrontB prog s ρ L))
       (pubProg (prog := prog) (s := s) (ρ := ρ) input cl)
       (Spec.exPre fun pt ↦ pubFrontAt L hw hL input hlb cl hcl pt).D := by
   intro h₀ l hd hl hne
   have hpre : ∀ pt : Vector E (leanIsaInstance prog s).τmax,
-      ((outLanesB s cl (pt.toList.take (s.τ 5)) &&
-        pubPreB prog s (firstCandsWith fun _ ↦ L) cl input (pt.toList.take (s.τ 5)) h₀ &&
-        stackShapeB (verifierLayout prog s).stackLog ρ h₀) = true) ↔
+      pubGuardB deployedSegments prog s ρ (firstCandsWith fun _ ↦ L) input cl
+          (pt.toList.take (s.τ 5)) h₀ = true ↔
       ((OutLanesAt s cl pt.toList ∧ PubPre prog s (verifierLayout prog s) (famOf L)
           (toI prog s) (WireHolds prog s) cl input pt h₀) ∧
         StackShape (verifierLayout prog s).stackLog ρ h₀) := fun pt ↦ by
-    simp only [Bool.and_eq_true, outLanesB_iff, pubPreB_iff (listsC_famOf L),
+    simp only [pubGuardB, Bool.and_eq_true, outLanesB_iff, pubPreB_iff (listsC_famOf L),
       stackShapeB_iff hw (hD h₀ hd)]
   unfold Spec.exPre
   dsimp only
@@ -171,7 +172,7 @@ theorem decides_exPreFront (hD : ∀ h, Dom h → ShapedHist h) (input : PublicI
     unfold restPubB
     rcases pubPointOf cl with _ | p₀
     · rfl
-    · show ((_ && _ && _) && _) = false
+    · show (_ && _) = false
       rw [Bool.and_eq_false_iff]
       exact .inl (Bool.eq_false_iff.2 fun h ↦ hex ⟨vecOf _ p₀, (hpre _).1 h⟩)
 
@@ -194,7 +195,8 @@ variable {prog : LeanIsaProgram} {input : PublicInput}
 /-- **`restFront`, decided**, from partly shaped histories. -/
 theorem decides_restFront (hD : ∀ h, Dom h → ShapedHist h)
     (hlb : LayoutBounds (verifierLayout prog s)) :
-    Decides Dom (restB prog input (fun s ρ _ ↦ Cl s ρ) s ρ (keccakFrontB prog s ρ (Cl s ρ)))
+    Decides Dom (restB deployedSegments prog input (fun s ρ _ ↦ Cl s ρ) s ρ
+        (keccakFrontB prog s ρ (Cl s ρ)))
       ((verifyBusBalance computedBytecodeValue (verifierLayout prog s)).bind fun bus ↦
         (tablePhaseClaims (verifierLayout prog s) bus).bind fun cl ↦
         pubProg (prog := prog) (s := s) (ρ := ρ) input cl)
@@ -202,7 +204,7 @@ theorem decides_restFront (hD : ∀ h, Dom h → ShapedHist h)
   unfold restFront restB
   refine decides_congr (decides_bind' (decides_mono (decides_frame
     (fun h₀ hd ↦ stackShapeB_iff hw (hD h₀ hd)) (decides_retInv
-      (decides_busTable prog s _ (listsCands_oraclesOf (Cl s ρ)) input _ _ _ _ _ _ _ _ _))))
+      (decides_busTable prog s (listsCands_oraclesOf (Cl s ρ)) input _ _ _ _ _ _ _ _ _))))
     fun cl ↦ ?_)
   refine decides_dite (fun hcl ↦ decides_mono ?_) fun _ ↦ decides_mono decides_dead
   intro h₀ l hd
@@ -213,7 +215,8 @@ include hw in
 /-- **`FrontCommitPost`, decided** on partly shaped words, at sizes `s` with an admissible
 stack. -/
 theorem commitFrontB_iff {h : List Ev} (hs : ShapedHist h) :
-    commitPostB prog input (fun s ρ _ ↦ Cl s ρ) (verifierLayout prog s, ρ) h = true ↔
+    commitPostB deployedSegments prog input (fun s ρ _ ↦ Cl s ρ) (verifierLayout prog s, ρ) h =
+        true ↔
       FrontCommitPost prog input s ρ (Cl s ρ) () h := by
   simp only [commitPostB, commitDoomB, sizesOf_verifierLayout, Bool.and_eq_true, FrontCommitPost,
     stackShapeB_iff hw hs]
@@ -233,7 +236,8 @@ include hw in
 /-- **The stack's root at a list, decided**, from partly shaped histories. -/
 theorem decides_commitFront {εmax T : ENNReal} (hT : T ≤ εmax)
     (hD : ∀ h₀, Dom h₀ → ShapedHist h₀) :
-    Decides Dom (commitB prog input (fun s ρ _ ↦ Cl s ρ) (verifierLayout prog s, ρ))
+    Decides Dom
+      (commitB deployedSegments prog input (fun s ρ _ ↦ Cl s ρ) (verifierLayout prog s, ρ))
       (commitStack (verifierLayout prog s).stackLog ρ)
       (commitSpec (FrontCommitPost prog input s ρ (Cl s ρ))
         (verifierLayout prog s).stackLog ρ hT).D := by
@@ -255,7 +259,8 @@ theorem decides_commitFront {εmax T : ENNReal} (hT : T ≤ εmax)
 /-- **`realFront`, decided**, from partly shaped histories. -/
 theorem decides_realFront (hD : ∀ h, Dom h → ShapedHist h)
     (hlb : LayoutBounds (verifierLayout prog s)) :
-    Decides Dom (realB prog input (fun s ρ _ ↦ Cl s ρ) s ρ (keccakFrontB prog s ρ (Cl s ρ)))
+    Decides Dom (realB deployedSegments prog input (fun s ρ _ ↦ Cl s ρ) s ρ
+        (keccakFrontB prog s ρ (Cl s ρ)))
       (veBody (publicInputDigest input) (verifierLayout prog s) ρ)
       (realFront (Cl s ρ) hw hL input hlb).D := by
   unfold realFront realB
@@ -278,7 +283,8 @@ theorem decides_bodyFront {Dom : List Ev → Prop} (hD : ∀ h, Dom h → Shaped
     (a : Verifier.Layout × ℕ) :
     Decides (RetDom Dom (readAnnouncedSizes (bytecodeWords prog)) a)
       (match sizesOf a.1 with
-        | some s => realB prog input (fun s ρ _ ↦ Cl s ρ) s a.2 (keccakFrontB prog s a.2 (Cl s a.2))
+        | some s => realB deployedSegments prog input (fun s ρ _ ↦ Cl s ρ) s a.2
+            (keccakFrontB prog s a.2 (Cl s a.2))
         | none => fun _ _ ↦ false)
       (veBody (publicInputDigest input) a.1 a.2) (bodyFront prog input Cl hCl a).D := by
   intro h₀ l hd hl hne
@@ -294,7 +300,7 @@ theorem decides_bodyFront {Dom : List Ev → Prop} (hD : ∀ h, Dom h → Shaped
 
 /-- **`frontSpec`, decided** by the computed doom's sequence, from the empty history. -/
 theorem decides_frontSpec :
-    Decides (fun h ↦ h = []) (leanVmB prog input (fun s ρ _ ↦ Cl s ρ)
+    Decides (fun h ↦ h = []) (leanVmB deployedSegments prog input (fun s ρ _ ↦ Cl s ρ)
         fun s ρ ↦ keccakFrontB prog s ρ (Cl s ρ))
       (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input))
       (frontSpec prog input Cl hCl).D := by
@@ -312,7 +318,7 @@ theorem decides_frontSpec :
 /-- **The computed doom at the constant source `Cl` and the tail `true` decides `frontSpec`**,
 from the empty history. -/
 theorem decides_frontSpecWith :
-    Decides (· = []) (fun _ l ↦ leanVmWith prog input (fun s ρ _ ↦ Cl s ρ)
+    Decides (· = []) (fun _ l ↦ leanVmWith deployedSegments prog input (fun s ρ _ ↦ Cl s ρ)
         (fun _ _ _ _ _ _ _ ↦ true) l)
       (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input))
       (frontSpec prog input Cl hCl).D := by

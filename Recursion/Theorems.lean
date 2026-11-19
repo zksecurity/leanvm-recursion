@@ -74,14 +74,14 @@ is not doomed after them. `badChallengesDensity` bounds that set: at every reach
 share of its challenges, discounted by the proof of work, is at most `2^-128`. Their axioms are
 Lean's three.
 
-`segmentDoomDecides`, `segmentKeysBound`, `segmentDoomReadsKeys` and `segmentDoomAfterProduct` are
-leanVM's doom with Keccak's two twelve-round segments as parameters (`Seg.doomAt`,
-`RecursionStatement/Seg/`): at Keccak's segments it decides leanVM's doom on reachable histories;
-at any history it reads the segments at most at `2^37` states, the keys of the history
-(`Seg.segmentKeys`); along the group from a boundary it reads them only at the keys of the boundary;
-and after the first product read of the Keccak reduction it is the guard of the public input at
-the segments and leanVM's doom. `Seg.splitTest` is it as a group test of the split experiment,
-given the bound on its groups (`SplitDoomSparse`). Their axioms are Lean's three.
+`segmentKeysBound`, `segmentDoomReadsKeys` and `segmentDoomAfterProduct` are about leanVM's doom
+with Keccak's two twelve-round segments as parameters (`doomAt`, `RecursionStatement/Doom/`), which
+at Keccak's segments is `leanVmDoom` and decides leanVM's doom on reachable histories
+(`LeanVmDoomDecides`): at any history it reads the segments at most at `2^37` states, the keys of
+the history (`Seg.segmentKeys`); along the group from a boundary it reads them only at the keys of
+the boundary; and after the first product read of the Keccak reduction it is the guard of the
+public input at the segments and leanVM's doom. `Seg.splitTest` is it as a group test of the split
+experiment, given the bound on its groups (`SplitDoomSparse`). Their axioms are Lean's three.
 
 `segmentDoomSparse` is that bound at any two segment functions, bijective or not: from a doomed
 reachable boundary, the group's escape, discounted by the proof of work before it, is at most
@@ -200,11 +200,6 @@ on it, discounted by the proof of work before the group, is at most `2^-128`. -/
 theorem badChallengesDensity (prog : LeanVM.Semantics.LeanIsaProgram)
     (input : LeanVM.Semantics.PublicInput) : BadChallengesDensity prog input :=
   badChallenges_rare prog input
-
-/-- **At Keccak's segments, the doom at two segment functions decides leanVM's doom** on
-reachable histories. -/
-theorem segmentDoomDecides : SegmentDoomDecides :=
-  fun prog input _ hr ↦ Seg.doomAt_deployed_iff prog input hr
 
 /-- **The doom at two segment functions reads them at most at `2^37` states**, the keys of the
 history. -/
@@ -457,10 +452,6 @@ end Recursion
 /-- info: 'Recursion.badChallengesDensity' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Recursion.badChallengesDensity
-
-/-- info: 'Recursion.segmentDoomDecides' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.segmentDoomDecides
 
 /-- info: 'Recursion.segmentKeysBound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

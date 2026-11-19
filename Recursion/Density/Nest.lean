@@ -14,8 +14,9 @@ public import Recursion.Doom.Ring
 /-!
 # The doom after the announced sizes
 
-The doom `leanVmWith cands tail` is indexed by `o = (cands, tail) : SourceTail prog`; at sizes `s`
-and rate `ρ` it reads the candidates `o.1 s ρ W` of the first word `W`.
+The doom `leanVmWith deployedSegments cands tail` is indexed by
+`o = (cands, tail) : SourceTail prog`; at sizes `s` and rate `ρ` it reads the candidates
+`o.1 s ρ W` of the first word `W`.
 
 * `TailAtM s ρ p d h₀ l m`: the first `m` events of `l` run `p` up to the WHIR opening after the
   stacked opening's batching challenge, with a multilinear ring claim, and at every point whose
@@ -315,7 +316,7 @@ abbrev stackedAt (o : SourceTail prog) (cl : List ColumnClaim) (y : E × (List E
 
 /-- What follows the public input, from the source and with the tail of `o`. -/
 abbrev keccakAt (o : SourceTail prog) (cl : List ColumnClaim) : List Ev → List Ev → Bool :=
-  keccakPartB prog s ρ (firstCandsWith (o.1 s ρ)) (stackedAt prog s ρ o) cl
+  keccakPartB deployedSegments prog s ρ (firstCandsWith (o.1 s ρ)) (stackedAt prog s ρ o) cl
 
 theorem tailAtM_base {cl : List ColumnClaim} {y : E × (List E → E)} {ρ' : E}
     (hm : IsMultilinearFn (verifierLayout prog s).stackLog
@@ -353,27 +354,31 @@ theorem splitD_keccakPart (cl : List ColumnClaim) :
     SplitD prog s ρ (keccakProg (prog := prog) (s := s) (ρ := ρ) cl)
       fun o ↦ keccakAt prog s ρ o cl := by
   unfold keccakAt keccakPartB
-  exact splitD_bindB _ _ (formD_stackShape (formD_keccakPhaseKB prog s cl)) fun r _ _ ↦
+  exact splitD_bindB _ _ (formD_stackShape (formD_keccakPhaseKB deployedSegments prog s cl))
+    fun r _ _ ↦
     (splitD_ite_false (splitD_ringPart prog s ρ r.1 r.2.1 r.2.2)).ne
 
 /-- **The public input at a point, then the Keccak reduction.** -/
 theorem splitD_pubPart (cl : List ColumnClaim) (p : List E) :
     SplitD prog s ρ (pubProg (prog := prog) (s := s) (ρ := ρ) input cl)
-      fun o ↦ pubPartB prog s ρ (firstCandsWith (o.1 s ρ)) input cl p (keccakAt prog s ρ o) := by
+      fun o ↦ pubPartB deployedSegments prog s ρ (firstCandsWith (o.1 s ρ)) input cl p
+        (keccakAt prog s ρ o) := by
   unfold pubPartB
-  exact splitD_ite_false (splitD_bindB _ _ (formD_stackShape (formD_pubPhaseB prog s input cl p))
+  exact splitD_ite_false (splitD_bindB _ _ (formD_stackShape
+    (formD_pubPhaseB deployedSegments prog s input cl p))
     fun pc _ _ ↦ (splitD_ite_false (splitD_keccakPart prog s ρ (cl ++ pc))).ne)
 
 /-- **The public input at the table point, then the Keccak reduction.** -/
 theorem splitD_restPub (cl : List ColumnClaim) :
     SplitD prog s ρ (pubProg (prog := prog) (s := s) (ρ := ρ) input cl)
-      fun o ↦ restPubB prog s ρ (firstCandsWith (o.1 s ρ)) input cl (keccakAt prog s ρ o) := by
-  unfold restPubB
+      fun o ↦ restPubB deployedSegments prog s ρ (firstCandsWith (o.1 s ρ)) input cl
+        (keccakAt prog s ρ o) := by
+  unfold restPubB pubGuardB
   rcases pubPointOf cl with _ | p₀
   · exact fun h₀ l ↦ .inl (formD_false h₀ l)
   · dsimp only
     exact splitD_andH (formH_and (formH_and (formH_const _ fun _ _ _ ↦ rfl)
-      (formH_pubPreB prog s cl input _)) (formH_stackShapeB _ _))
+      (formH_pubPreB deployedSegments prog s cl input _)) (formH_stackShapeB _ _))
       (splitD_pubPart prog s ρ input cl _)
 
 /-- **The bus phase and the table sumcheck, then the public input.** -/
@@ -381,22 +386,24 @@ theorem splitD_rest :
     SplitD prog s ρ ((verifyBusBalance computedBytecodeValue (verifierLayout prog s)).bind fun bus ↦
         (tablePhaseClaims (verifierLayout prog s) bus).bind fun cl ↦
           pubProg (prog := prog) (s := s) (ρ := ρ) input cl)
-      fun o ↦ restB prog input o.1 s ρ (keccakAt prog s ρ o) := by
+      fun o ↦ restB deployedSegments prog input o.1 s ρ (keccakAt prog s ρ o) := by
   refine splitD_congr (VerifierProgram.bind_assoc _ _ _) ?_
   unfold restB
   exact splitD_bindB _ _ (formD_stackShape (formD_map (φ := fun q _ ↦ toI prog s q)
-    (formD_busTableB prog s _ input))) fun cl _ _ ↦
+    (formD_busTableB deployedSegments prog s input))) fun cl _ _ ↦
     (splitD_ite_false (splitD_restPub prog s ρ input cl)).ne
 
 /-- **The stack's root, then the rest**: the opening's prefix holds the stack's root. -/
 theorem splitD_real :
-    ∀ h₀ l, FormAt (rdAt prog s ρ) (fun o ↦ realB prog input o.1 s ρ (keccakAt prog s ρ o)) h₀ l ∨
+    ∀ h₀ l, FormAt (rdAt prog s ρ)
+      (fun o ↦ realB deployedSegments prog input o.1 s ρ (keccakAt prog s ρ o)) h₀ l ∨
       ∃ m, TailAtM prog s ρ (veBody (publicInputDigest input) (verifierLayout prog s) ρ)
-        (fun o ↦ realB prog input o.1 s ρ (keccakAt prog s ρ o)) h₀ l m ∧
+        (fun o ↦ realB deployedSegments prog input o.1 s ρ (keccakAt prog s ρ o)) h₀ l m ∧
         (firstWord (l.take m)).isSome := by
   intro h₀ l
-  have hS : FormD (rdAt prog s ρ) fun o ↦ commitB prog input o.1 (verifierLayout prog s, ρ) :=
-    formD_commitB prog input s ρ
+  have hS : FormD (rdAt prog s ρ) fun o ↦
+      commitB deployedSegments prog input o.1 (verifierLayout prog s, ρ) :=
+    formD_commitB deployedSegments prog input s ρ
   unfold realB
   rcases hs : (commitStack (verifierLayout prog s).stackLog ρ).retSplit l with _ | ⟨u, l₁, l₂⟩
   · exact .inl (formAt_bindB_none hs (hS h₀ l))

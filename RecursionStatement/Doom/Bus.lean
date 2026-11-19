@@ -7,7 +7,7 @@
 
 module
 
-public import RecursionStatement.Doom.Relations
+public import RecursionStatement.Doom.Segments
 
 /-!
 # The bus phase
@@ -19,14 +19,16 @@ over the listed candidates `cl` of the stack's word (`hdoomB`):
 * `wireRoundPolyB`, `roundChallengeB`, `wireSumcheckB`: a sumcheck round's polynomial and
   challenge, and the wire's sumcheck;
 * `interpB`, `stepB`, `gkrLayersB`: the combination challenges, a layer step, the GKR walk;
-* `abB`, `abB4`, `gkrB`, `busTailB4`, `busThenB4`: the fingerprint challenges, the grand product,
-  the tail, and the bus phase followed by a continuation of decided doom.
+* `abB`, `abB4`, `gkrB`, `busAtB`, `busTailB4`, `busThenB4`: the fingerprint challenges, the grand
+  product, the boundary values, the tail, and the bus phase followed by a continuation of decided
+  doom, at the leanISA instance with the relations at segment functions `σ`
+  (`RecursionStatement/Doom/Segments`).
 -/
 
 namespace Recursion.Doom
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-open LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd.Front CompPoly
+open LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.LeanIsa CompPoly
 
 @[expose] public section
 
@@ -208,61 +210,68 @@ end Walk
 
 section Phase
 
-variable (I : M3Instance) (hI : Bus.Conditions I) (cl : Word → List (∀ i, TheOracle I i))
-  (input : I.Stmt) (layout : Verifier.Layout)
+variable (σ : Segments) (prog : LeanIsaProgram) (s : Sizes)
+  (cl : Word → List (∀ i, TheOracle (Seg.inst prog s) i)) (input : PublicInput)
 
-/-- **`abSpec`'s doom**: the doom after the challenges at the return. -/
+/-- **`abSpec`'s doom** at `σ`: the doom after the challenges at the return. -/
 def abB : List Ev → List Ev → Bool :=
-  noMoveB abProg fun ab h ↦ hdoomB cl (memB (Bus.afterChallenge I)) (input, (toAlpha ab.1, ab.2)) h
+  noMoveB abProg fun ab h ↦
+    hdoomB cl (memB (Seg.afterChallenge σ prog s)) (input, (toAlpha ab.1, ab.2)) h
 
-/-- **`abSpec4`'s doom.** -/
+/-- **`abSpec4`'s doom** at `σ`. -/
 def abB4 : List Ev → List Ev → Bool :=
-  bindB abProg (abB I cl input) fun _ ↦ noneB
+  bindB abProg (abB σ prog s cl input) fun _ ↦ noneB
 
-/-- **`gkrSpec`'s doom.** -/
-def gkrB (data : Bus.Data I) : List Ev → List Ev → Bool :=
+/-- **`gkrSpec`'s doom** at `σ`. -/
+def gkrB (data : Bus.Data (Seg.inst prog s)) : List Ev → List Ev → Bool :=
   bindB VerifierProgram.readScalar
-    (readB fun _ h ↦ hdoomB cl (memB (Bus.afterChallenge I)) data h) fun shared ↦
+    (readB fun _ h ↦ hdoomB cl (memB (Seg.afterChallenge σ prog s)) data h) fun shared ↦
   bindB VerifierProgram.readScalar
     (readB fun count h ↦ decide (count = 0) ||
-      hdoomB cl (memB (Gkr.relIn 3 I.μBus (Bus.leaves I) (Bus.riders I))) (data, ![shared, shared, count])
-        h) fun count ↦
+      hdoomB cl (memB (Gkr.relIn 3 (Seg.inst prog s).μBus (Seg.leaves σ prog s)
+        (Seg.riders σ prog s))) (data, ![shared, shared, count]) h) fun count ↦
   if count = 0 then
-    bindB (gkrLayers I.μBus ⟨[shared, shared, count], []⟩) (fun _ _ ↦ true) fun _ ↦ noneB
+    bindB (gkrLayers (Seg.inst prog s).μBus ⟨[shared, shared, count], []⟩) (fun _ _ ↦ true)
+      fun _ ↦ noneB
   else
-    bindB (gkrLayers I.μBus ⟨[shared, shared, count], []⟩)
-      (gkrLayersB cl (Bus.leaves I) (Bus.riders I) data I.μBus 0 (by simp)
-        ⟨[shared, shared, count], []⟩) fun _ ↦ noneB
+    bindB (gkrLayers (Seg.inst prog s).μBus ⟨[shared, shared, count], []⟩)
+      (gkrLayersB cl (Seg.leaves σ prog s) (Seg.riders σ prog s) data (Seg.inst prog s).μBus 0
+        (by simp) ⟨[shared, shared, count], []⟩) fun _ ↦ noneB
 
-/-- `BusAt`, computed. -/
+/-- `BusAt` at `σ`, computed. -/
 def busAtB (w : BusWit) (h : List Ev) : Bool :=
-  decide (w.point.length = I.μBus) && decide (w.values.length = 3) &&
+  decide (w.point.length = (Seg.inst prog s).μBus) && decide (w.values.length = 3) &&
     decide (w.memory.length = 3) &&
-    hdoomB cl (memB (Seam.bus I)) (input, Bus.busOut hI (w.layer I input) (w.vals I)) h
+    hdoomB cl (memB (Seg.busSeam σ prog s))
+      (input, Bus.busOut (leanIsaWith_conditions prog s (some (keccakRegion prog s)))
+        (w.layer (Seg.inst prog s) input) (w.vals (Seg.inst prog s))) h
 
-/-- **`busTailSpec4`'s doom**, for a continuation of doom `dK`. -/
+/-- **`busTailSpec4`'s doom** at `σ`, for a continuation of doom `dK`. -/
 def busTailB4 (dK : BusWit → List Ev → List Ev → Bool) (alphas : List E) (beta : E) :
     E × List E × List E → List Ev → List Ev → Bool
   | (countRoot, point, values) =>
-    let P : List Ev → Bool := fun h ↦ decide (point.length = I.μBus) && decide (values.length = 3) &&
-      hdoomB cl (memB (Gkr.relOut 3 I.μBus (Bus.leaves I) (Bus.riders I)))
-        (layerStmtOf (input, (toAlpha alphas, beta)) I.μBus ⟨values, point⟩) h
+    let P : List Ev → Bool := fun h ↦ decide (point.length = (Seg.inst prog s).μBus) &&
+      decide (values.length = 3) &&
+      hdoomB cl (memB (Gkr.relOut 3 (Seg.inst prog s).μBus (Seg.leaves σ prog s)
+          (Seg.riders σ prog s)))
+        (layerStmtOf (input, (toAlpha alphas, beta)) (Seg.inst prog s).μBus ⟨values, point⟩) h
     bindB (VerifierProgram.require (countRoot ≠ 0)) noneB fun _ ↦
     bindB (VerifierProgram.readScalars (2 + 1)) (readNB P (2 + 1)) fun memory ↦
     bindB VerifierProgram.readScalar
       (readB fun _ h ↦ decide (memory.length = 3) && P h) fun mf ↦
     bindB VerifierProgram.readScalar
-      (readB fun bf h ↦ busAtB I hI cl input ⟨alphas, beta, point, values, memory, mf, bf⟩ h)
+      (readB fun bf h ↦ busAtB σ prog s cl input ⟨alphas, beta, point, values, memory, mf, bf⟩ h)
       fun bf ↦
     dK ⟨alphas, beta, point, values, memory, mf, bf⟩
 
-/-- **`busThenSpec4`'s doom**, for a continuation of doom `dK`. -/
-def busThenB4 (dK : BusWit → List Ev → List Ev → Bool) : List Ev → List Ev → Bool :=
-  bindB abProg (abB4 I cl input) fun ab ↦
+/-- **`busThenSpec4`'s doom** at `σ`, for a continuation of doom `dK`. -/
+def busThenB4 (layout : Verifier.Layout) (dK : BusWit → List Ev → List Ev → Bool) :
+    List Ev → List Ev → Bool :=
+  bindB abProg (abB4 σ prog s cl input) fun ab ↦
     if ab.1.length = 4 then
       bindB (verifyGkrGrandProducts
           (busLayout [0, layout.logMemory, layout.logBytecode] layout.push).depth)
-        (gkrB I cl (input, (toAlpha ab.1, ab.2))) (busTailB4 I hI cl input dK ab.1 ab.2)
+        (gkrB σ prog s cl (input, (toAlpha ab.1, ab.2))) (busTailB4 σ prog s cl input dK ab.1 ab.2)
     else fun _ _ ↦ false
 
 end Phase

@@ -261,13 +261,14 @@ the reading's first word. -/
 theorem doom_of_doomedReading {h r : List Ev} {s : Sizes} {ρ : ℕ} {b : Bool}
     {f : Column (verifierLayout prog s).stackLog → Bool}
     (hform : ∀ (cands : CandSource prog) (tail : DoomTail prog) h' W, SameH h h' →
-      firstWord h' = some W → leanVmWith prog input cands tail h' = (b && (cands s ρ W).all f))
+      firstWord h' = some W →
+        leanVmWith deployedSegments prog input cands tail h' = (b && (cands s ρ W).all f))
     (hsome : (firstWord h).isSome) (hd : DoomedReading prog input h r) :
     ∃ W, firstWord r = some W ∧ b = true ∧ ∀ q ∈ stackCands prog s ρ W, f q = true := by
   obtain ⟨W, hW⟩ := Option.isSome_iff_exists.1
     (by rw [← isSome_firstWord_sameH (sameH_of_readsFewer hd.1)]; exact hsome)
   have h1 := (leanVmDoomDecides prog input r hd.2.1).2 hd.2.2
-  rw [leanVmDoom, hform _ _ r W (sameH_of_readsFewer hd.1) hW] at h1
+  rw [leanVmDoom, doomAt, hform _ _ r W (sameH_of_readsFewer hd.1) hW] at h1
   simp only [Bool.and_eq_true, List.all_eq_true] at h1
   exact ⟨W, hW, h1.1, h1.2⟩
 
@@ -286,7 +287,7 @@ theorem frontDensity (h : List Ev) (p : VerifierProgram Bool)
   obtain ⟨r₀, hd₀⟩ := hex
   rcases hF with hF | ⟨s, ρ, b, f, hsome, hadm, hform⟩
   · have h1 := (leanVmDoomDecides prog input r₀ hd₀.2.1).2 hd₀.2.2
-    rw [leanVmDoom, hF _ _ r₀ (sameH_of_readsFewer hd₀.1)] at h1
+    rw [leanVmDoom, doomAt, hF _ _ r₀ (sameH_of_readsFewer hd₀.1)] at h1
     cases h1
   have hne : h ≠ [] := by
     rintro rfl
@@ -334,7 +335,8 @@ theorem frontDensity (h : List Ev) (p : VerifierProgram Bool)
         cases hDg
       · obtain ⟨Wr, hWr, -⟩ := doom_of_doomedReading prog input hform hsome ⟨hrf, hrr, hDr⟩
         rw [hform₂ _ _ (h ++ g) W (sameH_refl _) (firstWord_append hW g)] at hDg
-        rw [leanVmDoom, hform₂ _ _ (r ++ g) Wr ((sameH_of_readsFewer hrf).append (sameH_refl g))
+        rw [leanVmDoom, doomAt, hform₂ _ _ (r ++ g) Wr
+          ((sameH_of_readsFewer hrf).append (sameH_refl g))
           (firstWord_append hWr g)] at hnDg
         simp only [Bool.and_eq_true, List.all_eq_true] at hDg
         rw [hDg.1, Bool.true_and, List.all_eq_false] at hnDg

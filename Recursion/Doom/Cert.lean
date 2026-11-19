@@ -16,9 +16,10 @@ public import Recursion.Doom.Table
 
 `decides_restSpec`, `decides_realSpec`, `decides_bodySpec` (on announced values, at the sizes
 `sizesOf` reads off the layout: the value `bodySpec` chooses, `sizesOf_good`), `decides_leanVmSpec`,
-and **`doomFrom_iff`**: on every reachable history of the verifier, `doomFrom cands dK` is leanVM's
-doom `(leanVmCert prog input).D`, given a source `cands` listing the candidates (`ListsStacks`) and
-`dK` deciding the Keccak reduction and what follows it (`KeccakDecides`).
+and **`doomFrom_iff`**: on every reachable history of the verifier, `doomFrom deployedSegments
+cands dK` is leanVM's doom `(leanVmCert prog input).D`, given a source `cands` listing the
+candidates (`ListsStacks`) and `dK` deciding the Keccak reduction and what follows it
+(`KeccakDecides`).
 -/
 
 namespace Recursion.Doom
@@ -71,7 +72,7 @@ theorem decides_restSpec (hc : ListsStacks prog cands) {s : Sizes} {ρ : ℕ} {D
     (hlb : LayoutBounds (verifierLayout prog s))
     {dK : Sizes → ℕ → List Verifier.ColumnClaim → List Ev → List Ev → Bool}
     (hK : KeccakDecides prog dK) :
-    Decides Dom (restB prog input cands s ρ (dK s ρ))
+    Decides Dom (restB deployedSegments prog input cands s ρ (dK s ρ))
       ((verifyBusBalance computedBytecodeValue (verifierLayout prog s)).bind fun bus ↦
         (tablePhaseClaims (verifierLayout prog s) bus).bind fun cl ↦
         pubProg (prog := prog) (s := s) (ρ := ρ) input cl)
@@ -79,7 +80,7 @@ theorem decides_restSpec (hc : ListsStacks prog cands) {s : Sizes} {ρ : ℕ} {D
   unfold restSpec restB
   refine decides_congr (decides_bind' (decides_mono (decides_frame
     (fun h₀ hd ↦ stackShapeB_iff hw (hD h₀ hd)) (decides_retInv
-      (decides_busTable prog s _ (listsCands_candsOf hc hw) input _ _ _ _ _ _ _ _ _))))
+      (decides_busTable prog s (listsCands_candsOf hc hw) input _ _ _ _ _ _ _ _ _))))
     fun cl ↦ ?_)
   refine decides_dite (fun hcl ↦ decides_mono ?_) fun _ ↦ decides_mono decides_dead
   intro h₀ l hd
@@ -93,7 +94,7 @@ theorem decides_realSpec (hc : ListsStacks prog cands) {s : Sizes} {ρ : ℕ} {D
     (hlb : LayoutBounds (verifierLayout prog s))
     {dK : Sizes → ℕ → List Verifier.ColumnClaim → List Ev → List Ev → Bool}
     (hK : KeccakDecides prog dK) :
-    Decides Dom (realB prog input cands s ρ (dK s ρ))
+    Decides Dom (realB deployedSegments prog input cands s ρ (dK s ρ))
       (veBody (publicInputDigest input) (verifierLayout prog s) ρ)
       (realSpec input hw hlb).D := by
   unfold realSpec realB
@@ -108,7 +109,7 @@ theorem decides_bodySpec (hc : ListsStacks prog cands) {Dom : List Ev → Prop}
     (hK : KeccakDecides prog dK) (a : Verifier.Layout × ℕ) :
     Decides (RetDom Dom (readAnnouncedSizes (bytecodeWords prog)) a)
       (match sizesOf a.1 with
-        | some s => realB prog input cands s a.2 (dK s a.2)
+        | some s => realB deployedSegments prog input cands s a.2 (dK s a.2)
         | none => fun _ _ ↦ false)
       (veBody (publicInputDigest input) a.1 a.2) (bodySpec prog input a).D := by
   intro h₀ l hd hl hne
@@ -126,7 +127,7 @@ theorem decides_bodySpec (hc : ListsStacks prog cands) {Dom : List Ev → Prop}
 theorem decides_leanVmSpec (hc : ListsStacks prog cands)
     {dK : Sizes → ℕ → List Verifier.ColumnClaim → List Ev → List Ev → Bool}
     (hK : KeccakDecides prog dK) :
-    Decides (fun h ↦ h = []) (leanVmB prog input cands dK)
+    Decides (fun h ↦ h = []) (leanVmB deployedSegments prog input cands dK)
       (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input))
       (leanVmSpec prog input).D := by
   have hD : ∀ h : List Ev, h = [] → ShapedHist h := by
@@ -176,7 +177,7 @@ theorem leanVmCert_D_nil : ¬ (leanVmCert prog input).D [] := by
   exact h2
 
 theorem doomFrom_nil {dK : Sizes → ℕ → List Verifier.ColumnClaim → List Ev → List Ev → Bool} :
-    doomFrom prog input cands dK [] = false := by
+    doomFrom deployedSegments prog input cands dK [] = false := by
   rw [doomFrom, leanVmB, bindB_nil, bindB_nil]
 
 /-- **The certificate's doom, decided on every run.** -/
@@ -184,7 +185,7 @@ theorem doomFrom_iff (hc : ListsStacks prog cands)
     {dK : Sizes → ℕ → List Verifier.ColumnClaim → List Ev → List Ev → Bool}
     (hK : KeccakDecides prog dK) {h : List Ev}
     (hr : (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)).Reachable h) :
-    doomFrom prog input cands dK h = true ↔ (leanVmCert prog input).D h := by
+    doomFrom deployedSegments prog input cands dK h = true ↔ (leanVmCert prog input).D h := by
   by_cases hne : h = []
   · subst hne
     rw [doomFrom_nil]

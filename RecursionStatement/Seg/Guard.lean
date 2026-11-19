@@ -7,7 +7,7 @@
 
 module
 
-public import RecursionStatement.Seg.Doom
+public import RecursionStatement.Doom
 
 /-!
 # The guard of the public input
@@ -18,14 +18,15 @@ The Keccak reduction draws a segment challenge and five lane challenges and read
 outputs and the first claim on the states twelve rounds into each segment. After it, the doom of
 the reduction reads the states at the depths `1` to `12`, the committed column and the stack's
 claims: leanVM's doom. The doom of the public input keeps the guard it checked at its start
-(`Seg.pubGuardB`: the output lanes claimed at the table's point, no candidate satisfying the
+(`Doom.pubGuardB`: the output lanes claimed at the table's point, no candidate satisfying the
 program's claims, the public lines and the Keccak predicate there, and the stack's shape), which
 reads the segment functions.
 
 `SegmentDoomAfterProduct`: at a local history of the public input that has run the public-input
 phase and, past it, the reduction beyond `committed` (`PastCommitted`), the doom at segment
 functions `σ` is the guard at `σ` at the start of the public input and leanVM's doom of the public
-input and the reduction (`Doom.pubPartB`, `Doom.keccakPartB`).
+input and the reduction, the doom at Keccak's segments (`Doom.pubPartB deployedSegments`,
+`Doom.keccakPartB deployedSegments`).
 
 The doom at `σ` is therefore not leanVM's after this read, and a read of the prover can leave it.
 An example at bijective segment functions: take Keccak's first segment, and Keccak's second segment
@@ -82,9 +83,10 @@ def SegmentDoomAfterProduct : Prop :=
       some (.ret pc) →
     Seg.PastCommitted l₂ →
     let p := (vecOf (leanIsaInstance prog s).τmax p₀).toList.take (s.τ 5)
-    Seg.restPubB σ prog s ρ cs input cl (Seg.keccakPartB σ prog s ρ cs dS) h₀ (l₁ ++ l₂) =
-      (Seg.pubGuardB σ prog s ρ cs input cl p h₀ &&
-        Doom.pubPartB prog s ρ cs input cl p (Doom.keccakPartB prog s ρ cs dS) h₀ (l₁ ++ l₂))
+    Doom.restPubB σ prog s ρ cs input cl (Doom.keccakPartB σ prog s ρ cs dS) h₀ (l₁ ++ l₂) =
+      (Doom.pubGuardB σ prog s ρ cs input cl p h₀ &&
+        Doom.pubPartB deployedSegments prog s ρ cs input cl p
+          (Doom.keccakPartB deployedSegments prog s ρ cs dS) h₀ (l₁ ++ l₂))
 
 end
 end Recursion

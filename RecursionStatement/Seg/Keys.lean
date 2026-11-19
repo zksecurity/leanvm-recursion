@@ -7,12 +7,12 @@
 
 module
 
-public import RecursionStatement.Seg.Doom
+public import RecursionStatement.Doom
 
 /-!
 # The keys of a history
 
-The doom at two segment functions (`Seg.doomAt`) reads them on the rows of the candidates of the
+The doom at two segment functions (`doomAt`) reads them on the rows of the candidates of the
 stack's word: segment `m < 2` at the state a candidate's `q_keccak` holds in slots `25m … 25m + 24`
 at a step `x < 2^τ_KECCAK`. `rowKeys prog s q` are these pairs `(m, state)` for one candidate `q` at
 the sizes `s`; `segmentKeys prog h` their union over the candidates of the first word of `h`, at
@@ -25,7 +25,6 @@ The statements:
   `2 · 2^τ_KECCAK` rows, and `τ_KECCAK + 6 ≤ 30`.
 * `SegmentDoomReadsKeys`: along the group from `h`, two segment functions that agree at the keys of
   `h` give the same doom.
-* `SegmentDoomDecides`: at Keccak's segments, the doom decides leanVM's doom on reachable histories.
 -/
 
 namespace Recursion
@@ -74,14 +73,7 @@ give the same doom at `h'`. -/
 def SegmentDoomReadsKeys : Prop :=
   ∀ (prog : LeanIsaProgram) (input : PublicInput) (σ σ' : Segments) (h h' : List Ev),
     h <+: h' → NoBnd h h' → (∀ k ∈ Seg.segmentKeys prog h, σ k.1 k.2 = σ' k.1 k.2) →
-    Seg.doomAt σ prog input h' = Seg.doomAt σ' prog input h'
-
-/-- **At Keccak's segments, the doom decides leanVM's doom** on reachable histories. -/
-def SegmentDoomDecides : Prop :=
-  ∀ (prog : LeanIsaProgram) (input : PublicInput) (h : List Ev),
-    (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)).Reachable h →
-    (Seg.doomAt deployedSegments prog input h = true ↔
-      (LeanVM.Protocol.EndToEnd.Sound.leanVmCert prog input).D h)
+    doomAt σ prog input h' = doomAt σ' prog input h'
 
 end
 end Recursion

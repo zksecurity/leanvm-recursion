@@ -7,7 +7,7 @@
 
 module
 
-public import RecursionStatement.Doom.Rules
+public import RecursionStatement.Doom.Segments
 public import LeanVM.Protocol.EndToEnd.Sound.Assemble
 public import LeanVM.Protocol.Extraction.Defs
 
@@ -22,8 +22,9 @@ public import LeanVM.Protocol.Extraction.Defs
 * `stackCands prog s ρ W`: the candidates of `W` as stacks of the verifier's layout at sizes `s`;
   a `CandSource` gives such a list for every sizes and rate, and `firstCandsWith cl h` reads the
   list `cl` at the history's first word.
-* `commitDoomB`, `stackShapeB`, `commitPostB`: `CommitDoom`, `StackShape` and `CommitPost`,
-  computed from a source of candidates; `commitB`: the doom of the stack's root (`commitSpec`).
+* `commitDoomB σ`, `stackShapeB`, `commitPostB σ`: `CommitDoom`, `StackShape` and `CommitPost`,
+  computed from a source of candidates, the relation of the stack's root at segment functions `σ`;
+  `commitB σ`: the doom of the stack's root (`commitSpec`).
 -/
 
 namespace Recursion.Doom
@@ -70,14 +71,15 @@ def firstCandsWith {C : Type} (cl : Word → List C) (h : List Ev) : List C :=
   | some W => cl W
   | none => []
 
-/-- **`CommitDoom`, computed** from the source `cands`: the history has a first commitment, and
-none of its candidates satisfies the leanISA relation at the sizes the layout was built from. -/
-def commitDoomB (prog : LeanIsaProgram) (input : PublicInput) (cands : CandSource prog)
-    (a : Verifier.Layout × ℕ) (h : List Ev) : Bool :=
+/-- **`CommitDoom` at `σ`, computed** from the source `cands`: the history has a first
+commitment, and none of its candidates satisfies the relation of the stack's root at `σ`, at the
+sizes the layout was built from. -/
+def commitDoomB (σ : Segments) (prog : LeanIsaProgram) (input : PublicInput)
+    (cands : CandSource prog) (a : Verifier.Layout × ℕ) (h : List Ev) : Bool :=
   match sizesOf a.1 with
   | some s => (firstWord h).isSome &&
       (firstCandsWith (cands s a.2) h).all fun q ↦
-        !decide (M3Holds (leanIsaInstance prog s) input (toI prog s q))
+        !decide (Seg.M3Holds σ prog s input (toI prog s q))
   | none => false
 
 /-- **`StackShape`, computed** on partly shaped words: one commitment, of level 0's shape. -/
@@ -86,18 +88,18 @@ def stackShapeB (μ R : ℕ) (h : List Ev) : Bool :=
   | [(ht, w, _)] => decide (ht = μ - laneBits + R) && decide (w = 2 ^ laneBits)
   | _ => false
 
-/-- **`CommitPost`, computed.** -/
-def commitPostB (prog : LeanIsaProgram) (input : PublicInput) (cands : CandSource prog)
-    (a : Verifier.Layout × ℕ) (h : List Ev) : Bool :=
-  commitDoomB prog input cands a h && stackShapeB a.1.stackLog a.2 h
+/-- **`CommitPost` at `σ`, computed.** -/
+def commitPostB (σ : Segments) (prog : LeanIsaProgram) (input : PublicInput)
+    (cands : CandSource prog) (a : Verifier.Layout × ℕ) (h : List Ev) : Bool :=
+  commitDoomB σ prog input cands a h && stackShapeB a.1.stackLog a.2 h
 
-/-- The doom of the stack's root, computed. -/
-def commitB (prog : LeanIsaProgram) (input : PublicInput) (cands : CandSource prog)
-    (a : Verifier.Layout × ℕ) : List Ev → List Ev → Bool :=
+/-- The doom of the stack's root at `σ`, computed. -/
+def commitB (σ : Segments) (prog : LeanIsaProgram) (input : PublicInput)
+    (cands : CandSource prog) (a : Verifier.Layout × ℕ) : List Ev → List Ev → Bool :=
   bindB (liftOption (Whir.ladder a.1.stackLog a.2)) noneB fun config ↦
     match config with
     | [] => noneB
-    | _ :: _ => oneB (commitPostB prog input cands a)
+    | _ :: _ => oneB (commitPostB σ prog input cands a)
 
 end
 end Recursion.Doom

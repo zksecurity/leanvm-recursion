@@ -29,7 +29,9 @@ open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakGkr LeanVM.Protocol.EndToEnd
 open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.LeanIsa
 open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
 open Recursion.Doom (memB hdoomB firstCandsWith CandSource doomedB noneB bindB frameB stackShapeB
-  outLanesB pubPointOf)
+  outLanesB pubPointOf abB abB4 gkrB busAtB busTailB4 busThenB4 tableRelB tableSumcheckB
+  tablePhaseB busTableB commitDoomB commitPostB commitB claimsHoldB auxB pubPostB pubPhaseB
+  pubPartB pubGuardB restPubB gkrKB keccakPhaseKB keccakPartB restB realB)
 
 @[expose] public section
 

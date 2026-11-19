@@ -8,7 +8,7 @@ module
 
 public import RecursionStatement.Seg.Test
 public import Recursion.Seg.Reads
-public import Recursion.Seg.Agree
+public import Recursion.Doom
 
 /-!
 # leanVM's doom at the two halves as a group test
@@ -65,7 +65,7 @@ theorem splitDoom_iff {T : Tables} (hT : tableSegments T = deployedSegments) {h 
     splitDoom prog input T h ↔ (LeanVM.Protocol.EndToEnd.Sound.leanVmCert prog input).D h := by
   unfold splitDoom
   rw [hT]
-  exact doomAt_deployed_iff prog input hr
+  exact leanVmDoomDecides prog input h hr
 
 end
 end Recursion.Seg

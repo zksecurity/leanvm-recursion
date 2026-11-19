@@ -15,8 +15,9 @@ public import Recursion.Escape
 
 With no collision among the listed inputs the listed answers are injective, so the listed history
 is a run of the verifier (`reachable_extractedHistory_any`: the extracted history of any run, the
-empty history where the run stops), and so are its prefixes, on which `doomFrom cands dK` is
-leanVM's doom (`doomFrom_iff`). **`escapeGameWith_iff`**: the escape game at `doomFrom cands dK` is
+empty history where the run stops), and so are its prefixes, on which
+`doomFrom deployedSegments cands dK` is leanVM's doom (`doomFrom_iff`). **`escapeGameWith_iff`**:
+the escape game at `doomFrom deployedSegments cands dK` is
 `true` exactly when there is no listed collision and `WitnessEscape` holds.
 -/
 

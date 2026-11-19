@@ -47,13 +47,16 @@ theorem auxAt_take (p : List E) (q : Column (leanIsaμ prog s)) :
 
 theorem claimsHoldB_iff (cs : List Verifier.ColumnClaim)
     (q : Column (verifierLayout prog s).stackLog) :
-    claimsHoldB prog s cs q = true ↔ ClaimsHoldBy (WireHolds prog s) cs q := by
+    claimsHoldB deployedSegments prog s cs q = true ↔ ClaimsHoldBy (WireHolds prog s) cs q := by
   simp only [claimsHoldB, List.all_eq_true, decide_eq_true_eq, ClaimsHoldBy]
+  rfl
 
 theorem auxB_iff (pt : List E) (q : Column (verifierLayout prog s).stackLog) :
-    auxB prog s (pt.take (s.τ 5)) q = true ↔ (leanIsaInstance prog s).auxAt pt (toI prog s q) := by
+    auxB deployedSegments prog s (pt.take (s.τ 5)) q = true ↔
+      (leanIsaInstance prog s).auxAt pt (toI prog s q) := by
   unfold auxB
-  rw [decide_eq_true_iff, auxAt_take]
+  rw [decide_eq_true_iff]
+  exact auxAt_take prog s pt (toI prog s q)
 
 variable {prog s ρ} {cs : List Ev → List (Column (verifierLayout prog s).stackLog)}
   {C : List Ev → Set (Column (verifierLayout prog s).stackLog)}
@@ -61,7 +64,7 @@ variable {prog s ρ} {cs : List Ev → List (Column (verifierLayout prog s).stac
 /-- **`PubPre`, decided**, over a list source holding the candidates `C`. -/
 theorem pubPreB_iff (hcs : ListsC cs C) (cl : List Verifier.ColumnClaim) (input : PublicInput)
     (pt : Vector E (leanIsaInstance prog s).τmax) (h : List Ev) :
-    pubPreB prog s cs cl input (pt.toList.take (s.τ 5)) h = true ↔
+    pubPreB deployedSegments prog s cs cl input (pt.toList.take (s.τ 5)) h = true ↔
       PubPre prog s (verifierLayout prog s) C (toI prog s) (WireHolds prog s) cl input pt h := by
   simp only [pubPreB, PubPre, PubPreWith, List.all_eq_true, Bool.not_eq_true',
     Bool.and_eq_false_iff, decide_eq_false_iff_not]
@@ -82,7 +85,7 @@ theorem pubPreB_iff (hcs : ListsC cs C) (cl : List Verifier.ColumnClaim) (input 
 /-- **`PubPost`, decided**, over a list source holding the candidates `C`. -/
 theorem pubPostB_iff (hcs : ListsC cs C) (cl pc : List Verifier.ColumnClaim)
     (pt : Vector E (leanIsaInstance prog s).τmax) (h : List Ev) :
-    pubPostB prog s cs cl pc (pt.toList.take (s.τ 5)) h = true ↔
+    pubPostB deployedSegments prog s cs cl pc (pt.toList.take (s.τ 5)) h = true ↔
       PubPost prog s (verifierLayout prog s) C (toI prog s) (WireHolds prog s) cl pt pc h := by
   simp only [pubPostB, PubPost, PubPostWith, List.all_eq_true, Bool.not_eq_true',
     Bool.and_eq_false_iff]
@@ -114,7 +117,7 @@ theorem decides_pubPhase {Dom : List Ev → Prop} (hcs : ListsC cs C) (input : P
     (hinputD : publicInput = publicInputDigest input)
     (hstable : CandsStable (verifierLayout prog s) C) {L₀ : ℕ}
     (hcard : ∀ h, (C h).ncard ≤ L₀) {εmax T : ENNReal} :
-    Decides Dom (pubPhaseB prog s cs input cl (pt.toList.take (s.τ 5)))
+    Decides Dom (pubPhaseB deployedSegments prog s cs input cl (pt.toList.take (s.τ 5)))
       (Verifier.publicInputPhase (verifierLayout prog s) publicInput)
       (pubPhaseSpec prog s (verifierLayout prog s) C (toI prog s) (WireHolds prog s)
         cl input pt hlayout hinput hstable hcard (εmax := εmax) (T := T)).D := by
@@ -148,7 +151,7 @@ theorem decides_pubPartAt {Dom : List Ev → Prop} (hD : ∀ h, Dom h → Shaped
       (∀ h, Dom' h → ShapedHist h) →
         Decides Dom' (dK cl') (keccakProg (prog := prog) (s := s) (ρ := ρ) cl')
           (keccakPart (prog := prog) (s := s) (ρ := ρ) hw hlb cl' hcl').D) :
-    Decides Dom (pubPartB prog s ρ cs input cl (pt.toList.take (s.τ 5)) dK)
+    Decides Dom (pubPartB deployedSegments prog s ρ cs input cl (pt.toList.take (s.τ 5)) dK)
       (pubProg (prog := prog) (s := s) (ρ := ρ) input cl)
       (pubPartAt input hw hlb cl hcl pt).D := by
   unfold pubPartAt pubPartB
@@ -197,18 +200,17 @@ theorem decides_exPrePub {Dom : List Ev → Prop} (hD : ∀ h, Dom h → ShapedH
       (∀ h, Dom' h → ShapedHist h) →
         Decides Dom' (dK cl') (keccakProg (prog := prog) (s := s) (ρ := ρ) cl')
           (keccakPart (prog := prog) (s := s) (ρ := ρ) hw hlb cl' hcl').D) :
-    Decides Dom (restPubB prog s ρ cs input cl dK)
+    Decides Dom (restPubB deployedSegments prog s ρ cs input cl dK)
       (pubProg (prog := prog) (s := s) (ρ := ρ) input cl)
       (Spec.exPre fun pt ↦ pubPartAt input hw hlb cl hcl pt).D := by
   intro h₀ l hd hl hne
   have hpre : ∀ pt : Vector E (leanIsaInstance prog s).τmax,
-      ((outLanesB s cl (pt.toList.take (s.τ 5)) &&
-        pubPreB prog s cs cl input (pt.toList.take (s.τ 5)) h₀ &&
-        stackShapeB (verifierLayout prog s).stackLog ρ h₀) = true) ↔
+      pubGuardB deployedSegments prog s ρ cs input cl (pt.toList.take (s.τ 5)) h₀ = true ↔
       ((OutLanesAt s cl pt.toList ∧ PubPre prog s (verifierLayout prog s) (Cs prog s ρ)
           (toI prog s) (WireHolds prog s) cl input pt h₀) ∧
         StackShape (verifierLayout prog s).stackLog ρ h₀) := fun pt ↦ by
-    simp only [Bool.and_eq_true, outLanesB_iff, pubPreB_iff hcs, stackShapeB_iff hw (hD h₀ hd)]
+    simp only [pubGuardB, Bool.and_eq_true, outLanesB_iff, pubPreB_iff hcs,
+      stackShapeB_iff hw (hD h₀ hd)]
   unfold Spec.exPre
   dsimp only
   split
@@ -224,7 +226,7 @@ theorem decides_exPrePub {Dom : List Ev → Prop} (hD : ∀ h, Dom h → ShapedH
     unfold restPubB
     rcases pubPointOf cl with _ | p₀
     · rfl
-    · show ((_ && _ && _) && _) = false
+    · show (_ && _) = false
       rw [Bool.and_eq_false_iff]
       exact .inl (Bool.eq_false_iff.2 fun h ↦ hex ⟨vecOf _ p₀, (hpre _).1 h⟩)
 

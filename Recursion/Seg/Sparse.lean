@@ -15,7 +15,7 @@ public import Recursion.Density.Front
 # The groups of the doom at two segment functions
 
 `doomAt_esc_le`: from a reachable history, the escape probability of the group of the doom at
-segment functions `σ` (`Seg.doomAt σ`) is at most the potential of leanVM's verifier at `σ` as a
+segment functions `σ` (`doomAt σ`) is at most the potential of leanVM's verifier at `σ` as a
 group specification (`Seg.leanVmSpec σ`), whose doom it decides (`doomAt_iff`): the potential is
 built from leanVM's phase specifications at leanVM's phase errors. `doomAt_sparse`: at a doomed
 reachable boundary that potential, discounted by the proof of work before the group, is at most
@@ -52,7 +52,7 @@ theorem doomAt_sparse : SegmentDoomSparse := by
   intro σ prog input h p hr hb ha hD
   have hne : h ≠ [] := by
     rintro rfl
-    exact absurd hD (by rw [doomAt, leanVmWith, doomFrom_nil]; exact Bool.false_ne_true)
+    exact absurd hD (by rw [doomAt, Doom.leanVmWith, doomFrom_nil]; exact Bool.false_ne_true)
   rw [min_eq_left (grindBits_le_of_reachable _ _ hr)]
   calc (2⁻¹ : ℝ≥0∞) ^ grindBits h * esc (fun h ↦ doomAt σ prog input h = true) h p
       ≤ (2⁻¹ : ℝ≥0∞) ^ grindBits h * (leanVmSpec σ prog input).V [] h := by

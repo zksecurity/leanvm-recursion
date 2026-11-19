@@ -12,9 +12,9 @@ public import Recursion.Density.Nest
 /-!
 # Where a history sits
 
-`Doom.leanVmWith prog input cands tail` is leanVM's doom computed with the candidates of the
-stack's word from the source `cands`, and the doom `tail` after the stacked opening's batching
-challenge. On every run of the verifier (`doom_split`):
+`Doom.leanVmWith deployedSegments prog input cands tail` is leanVM's doom computed with the
+candidates of the stack's word from the source `cands`, and the doom `tail` after the stacked
+opening's batching challenge. On every run of the verifier (`doom_split`):
 
 * **`FrontAt`**: at the history and at every history alike up to the committed words (`SameH`), the
   doom with any source and tail is `false`; or the history has a first word and the doom is a
@@ -46,12 +46,12 @@ source and any tail is `false`, or `h` has a first word and the doom is a conjun
 candidates of the first word at one sizes and rate. -/
 def FrontAt (h : List Ev) : Prop :=
   (∀ (cands : CandSource prog) (tail : DoomTail prog) h', SameH h h' →
-      leanVmWith prog input cands tail h' = false) ∨
+      leanVmWith deployedSegments prog input cands tail h' = false) ∨
   ∃ (s : Sizes) (ρ : ℕ) (b : Bool) (f : Column (verifierLayout prog s).stackLog → Bool),
     (firstWord h).isSome ∧
     ((programOf prog input).Reachable h → Whir.Admissible (verifierLayout prog s).stackLog ρ) ∧
     ∀ (cands : CandSource prog) (tail : DoomTail prog) h' W, SameH h h' → firstWord h' = some W →
-      leanVmWith prog input cands tail h' = (b && (cands s ρ W).all f)
+      leanVmWith deployedSegments prog input cands tail h' = (b && (cands s ρ W).all f)
 
 /-- **The opening of the run**: `h` has passed the stacked opening's batching challenge `ρ'` after
 the stack's root, the event `k` is the opening's first (a read), and on every history whose first
@@ -68,7 +68,7 @@ def TailAt (h : List Ev) : Prop :=
     ∀ h', SameH (h.take k) (h'.take k) → k < h'.length →
       ((programOf prog input).after h' ≠ none →
         ∀ (cands : CandSource prog) (tail : DoomTail prog) W, firstWord h' = some W →
-          leanVmWith prog input cands tail h' =
+          leanVmWith deployedSegments prog input cands tail h' =
             ((b && (cands s ρ W).all f) && tail s ρ cl y ρ' (h'.take k) (h'.drop k))) ∧
       (programOf prog input).after h' =
         ((verifyWhirT (verifierLayout prog s).stackLog ρ (batchedT (stackClaims prog s cl y) ρ')
@@ -94,10 +94,11 @@ theorem isSome_firstWord_append_left (h₁ : List Ev) {h₂ : List Ev}
 verifier's run has not returned before the history's end. -/
 theorem leanVmWith_eq (cands : CandSource prog) (tail : DoomTail prog) {h : List Ev}
     (hne : (programOf prog input).after h ≠ none) :
-    leanVmWith prog input cands tail h =
+    leanVmWith deployedSegments prog input cands tail h =
       bindB (readAnnouncedSizes (bytecodeWords prog)) (fun _ _ ↦ false)
         (fun a ↦ match sizesOf a.1 with
-          | some s => realB prog input cands s a.2 (keccakAt prog s a.2 (cands, tail))
+          | some s =>
+            realB deployedSegments prog input cands s a.2 (keccakAt prog s a.2 (cands, tail))
           | none => fun _ _ ↦ false) [] h := by
   unfold leanVmWith doomFrom leanVmB
   rcases hs : (verifyExecutionClaims computedBytecodeValue (bytecodeWords prog)
@@ -156,7 +157,8 @@ theorem doom_split (h : List Ev) (hr : (programOf prog input).Reachable h) :
       -- The doom at a history whose announced sizes are alike is the doom after them.
       have hval : ∀ c t h', (programOf prog input).after h' ≠ none →
           SameH la (h'.take la.length) → la.length < h'.length →
-          leanVmWith prog input c t h' = realB prog input c s a.2 (keccakAt prog s a.2 (c, t))
+          leanVmWith deployedSegments prog input c t h' =
+            realB deployedSegments prog input c s a.2 (keccakAt prog s a.2 (c, t))
             (h'.take la.length) (h'.drop la.length) := by
         intro c t h' hn h1 hlen
         rw [leanVmWith_eq prog input c t hn]

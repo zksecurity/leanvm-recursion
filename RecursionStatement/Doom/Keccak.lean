@@ -18,9 +18,11 @@ computed through the families' executable copies:
 
 * `doomReadNB`, `kReadNB`, `roundKB`, `doomSampleB`, `doomSampleNB`, `sumcheckKB`, `packKB`: the
   reads, a round's message, the challenges, plain and equality-mode sumcheck rounds;
-* `tailKB`, `layerKB`, `layersKB`, `inputKB`, `midKB`, `gkrKB`: a layer's tail, a layer, the
-  layers, the inputs' opening, the part after `committed`, the reduction;
-* `keccakPhaseKB`: the Keccak phase of the verifier at sizes `s`.
+* `tailKB`, `layerKB`, `layersKB`, `inputKB`, `midKB`: a layer's tail, a layer, the layers, the
+  inputs' opening, the part after `committed`, which read the states at the depths `1` to `12`, a
+  public prefix of rounds of each segment;
+* `gkrKB σ`, `keccakPhaseKB σ`: the reduction and the Keccak phase of the verifier at sizes `s`, the
+  mismatch table and the first claim read at segment functions `σ`.
 -/
 
 namespace Recursion.Doom
@@ -219,9 +221,15 @@ def midKB (inst segment lanesPt output : List E) (committed : E) : List Ev → L
     else fun _ _ ↦ false
   else fun _ _ ↦ false
 
-/-- **`gkrSpec`'s doom**, the reduction from the output lanes. -/
-def gkrKB (inst output : List E) : List Ev → List Ev → Bool :=
-  let δ := fun q ↦ startDelta (P + 4) (qk q) inst output
+end Reduction
+
+/-- **`gkrSpec`'s doom** at segment functions `σ`, the reduction from the output lanes: the
+segment and lane challenges test the mismatch table of the two segments' outputs
+(`Seg.startDelta`), the read of `committed` the first claim on the states twelve rounds into each
+segment (`Seg.endStates`); after it, `midKB`. -/
+def gkrKB (σ : Segments) {β : Type} (cl : List Ev → List β) (r : β → Bool) (qk : β → ℕ → K)
+    (P : ℕ) (inst output : List E) : List Ev → List Ev → Bool :=
+  let δ := fun q ↦ Seg.startDelta σ (P + 4) (qk q) inst output
   bindB (VerifierProgram.sampleChallenges 1)
     (doomSampleNB cl (fun acc q ↦ decide (ZeroOn (δ q) ([] ++ acc) 6) && r q) 1 []) fun segment ↦
   if segment.length = 1 then
@@ -231,16 +239,16 @@ def gkrKB (inst output : List E) : List Ev → List Ev → Bool :=
     if lanesPt.length = 5 then
       bindB VerifierProgram.readScalar
         (readB fun c h ↦ doomedB cl (fun q ↦
-          claimTrueB (statesAt (P + 4) (qk q) 0) P (firstClaim inst segment lanesPt output c) &&
+          claimTrueB (Seg.endStates σ (P + 4) (qk q)) P
+              (firstClaim inst segment lanesPt output c) &&
             (decide (OpenTrue (P + 4) (qk q) inst segment lanesPt c) && r q)) h) fun committed ↦
       midKB cl r qk P inst segment lanesPt output committed
     else fun _ _ ↦ false
   else fun _ _ ↦ false
 
-end Reduction
-
-/-- **`keccakPhaseSpec`'s doom** at sizes `s`, over the list source `cs`, from the claims. -/
-def keccakPhaseKB (prog : LeanIsaProgram) (s : Sizes)
+/-- **`keccakPhaseSpec`'s doom** at segment functions `σ` and sizes `s`, over the list source `cs`,
+from the claims. -/
+def keccakPhaseKB (σ : Segments) (prog : LeanIsaProgram) (s : Sizes)
     (cs : List Ev → List (Column (verifierLayout prog s).stackLog)) (claims : List ColumnClaim) :
     List Ev → List Ev → Bool :=
   let inst := ((lanesOf claims).headD default).point
@@ -250,7 +258,7 @@ def keccakPhaseKB (prog : LeanIsaProgram) (s : Sizes)
   if inst.length = s.τ 5 - 4 + 4 then
     if output.length = 25 then
       bindB (verifyKeccak (s.τ 5 - 4 + 4) inst output)
-        (gkrKB cs
+        (gkrKB σ cs
           (fun q ↦ decide (ColumnClaimsHold (verifierLayout prog s) claims' q))
           (qkOf (verifierLayout prog s)) (s.τ 5 - 4) inst output) fun _ ↦ noneB
     else fun _ _ ↦ false

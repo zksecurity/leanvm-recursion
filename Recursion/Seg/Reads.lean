@@ -27,7 +27,8 @@ open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.C
 open LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.Front
 open LeanVM.Protocol.LeanIsa LeanVM.Protocol.Compile.Rom
 open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
-open Recursion.Doom (bindB sizesOf stackCands firstCandsWith noneB)
+open Recursion.Doom (bindB sizesOf stackCands firstCandsWith noneB keccakPartB realB leanVmB
+  doomFrom leanVmWith)
 
 @[expose] public section
 

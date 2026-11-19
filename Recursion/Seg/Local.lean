@@ -29,7 +29,7 @@ namespace Recursion.Seg
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakGkr LeanVM.Protocol.EndToEnd
 open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.LeanIsa CompPoly CPoly CMlPolynomialEval
-open Recursion.Doom (memB)
+open Recursion.Doom (memB tableRelB claimsHoldB auxB)
 
 @[expose] public section
 

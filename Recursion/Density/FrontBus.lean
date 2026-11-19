@@ -170,10 +170,12 @@ end Gkr
 
 section Phase
 
-variable (I : M3Instance) (hI : Bus.Conditions I) {rd : ι → Word → List (∀ j, TheOracle I j)}
-  (input : I.Stmt) (layout : Verifier.Layout)
+variable (σ : Segments) (prog : LeanIsaProgram) (s : Sizes)
+  {rd : ι → Word → List (∀ j, TheOracle (Seg.inst prog s) j)} (input : PublicInput)
+  (layout : Verifier.Layout)
 
-theorem formD_gkrB (data : Bus.Data I) : FormD rd fun o ↦ gkrB I (rd o) data := by
+theorem formD_gkrB (data : Bus.Data (Seg.inst prog s)) :
+    FormD rd fun o ↦ gkrB σ prog s (rd o) data := by
   unfold gkrB
   repeat
     with_reducible
@@ -181,32 +183,32 @@ theorem formD_gkrB (data : Bus.Data I) : FormD rd fun o ↦ gkrB I (rd o) data :
       | exact formD_gkrLayersB _ _ _ _ _ _ _
       | form_step
 
-theorem formH_busAtB (w : BusWit) : FormH rd fun o ↦ busAtB I hI (rd o) input w := by
+theorem formH_busAtB (w : BusWit) : FormH rd fun o ↦ busAtB σ prog s (rd o) input w := by
   unfold busAtB
   repeat (with_reducible form_step)
 
 theorem formD_busTailB4 {dK : ι → BusWit → List Ev → List Ev → Bool}
     (hK : ∀ w, FormD rd fun o ↦ dK o w) (alphas : List E) (beta : E) :
-    ∀ x, FormD rd fun o ↦ busTailB4 I hI (rd o) input (dK o) alphas beta x
+    ∀ x, FormD rd fun o ↦ busTailB4 σ prog s (rd o) input (dK o) alphas beta x
   | (countRoot, point, values) => by
     simp only [busTailB4]
     repeat
       with_reducible
         first
         | exact hK _
-        | exact formH_busAtB I hI input _
+        | exact formH_busAtB σ prog s input _
         | refine formD_readNB ?_ _
         | form_step
 
 theorem formD_busThenB4 {dK : ι → BusWit → List Ev → List Ev → Bool}
     (hK : ∀ w, FormD rd fun o ↦ dK o w) :
-    FormD rd fun o ↦ busThenB4 I hI (rd o) input layout (dK o) := by
+    FormD rd fun o ↦ busThenB4 σ prog s (rd o) input layout (dK o) := by
   unfold busThenB4 abB4 abB
   repeat
     with_reducible
       first
-      | exact formD_gkrB I _
-      | exact formD_busTailB4 I hI input hK _ _ _
+      | exact formD_gkrB σ prog s _
+      | exact formD_busTailB4 σ prog s input hK _ _ _
       | form_step
 
 /-! ## The table sumcheck -/
@@ -222,34 +224,32 @@ theorem formD_tableTermsB {P : ι → List Ev → Bool} (hP : FormH rd P) :
     exact formH_and (formH_const _ fun _ _ _ ↦ rfl) hP
 
 theorem formD_tableSumcheckB (w : BusWit) (ξ : E) :
-    FormD rd fun o ↦ tableSumcheckB I hI (rd o) input layout w ξ := by
+    FormD rd fun o ↦ tableSumcheckB σ prog s (rd o) input layout w ξ := by
   unfold tableSumcheckB
   dsimp only
   repeat
     with_reducible
       first
       | exact formD_wireSumcheckB _ _ _ _ _ _ _ _
-      | exact formD_tableTermsB I (formH_sumcheckPostB _ _ _ _ _) _
+      | exact formD_tableTermsB prog s (formH_sumcheckPostB _ _ _ _ _) _
       | form_step
 
 theorem formD_tablePhaseB (w : BusWit) :
-    FormD rd fun o ↦ tablePhaseB I hI (rd o) input layout w := by
+    FormD rd fun o ↦ tablePhaseB σ prog s (rd o) input layout w := by
   unfold tablePhaseB
   repeat
     with_reducible
       first
-      | exact formD_tableSumcheckB I hI input layout w _
+      | exact formD_tableSumcheckB σ prog s input layout w _
       | form_step
 
-end Phase
-
 /-- **The bus phase, then the table sumcheck, at the leanISA instance.** -/
-theorem formD_busTableB (prog : LeanIsaProgram) (s : Sizes)
-    (fl : Option (KeccakRegion (shape prog s)))
-    {rd : ι → Word → List (∀ j, TheOracle (leanIsaWith prog s fl) j)} (input : PublicInput) :
-    FormD rd fun o ↦ busTableB prog s fl (rd o) input := by
+theorem formD_busTableB : FormD rd fun o ↦ busTableB σ prog s (rd o) input := by
   unfold busTableB
-  exact formD_busThenB4 _ _ _ _ fun w ↦ formD_ite (formD_tablePhaseB _ _ _ _ w) formD_false
+  exact formD_busThenB4 σ prog s input _ fun w ↦
+    formD_ite (formD_tablePhaseB σ prog s input _ w) formD_false
+
+end Phase
 
 end
 end Recursion.Density

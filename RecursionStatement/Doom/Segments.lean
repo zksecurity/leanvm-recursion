@@ -1,5 +1,5 @@
 /-
-  RecursionStatement.Seg.Relations
+  RecursionStatement.Doom.Segments
 
   leanVM's relations that read Keccak's segments on a candidate's rows, with the two segment
   functions as a parameter: the Keccak predicate of the region, the columns of a candidate with the
@@ -9,7 +9,9 @@
 
 module
 
-public import RecursionStatement.Doom
+public import RecursionStatement.Doom.Relations
+public import LeanVM.Protocol.EndToEnd.Sound.Assemble
+public import LeanVM.Protocol.Keccak.Gkr
 
 /-!
 # leanVM's relations at two segment functions
@@ -358,6 +360,10 @@ def WireHolds (c : Verifier.ColumnClaim) (q : Column (verifierLayout prog s).sta
           (outCol ⟨(c.column - 113) % 25, Nat.mod_lt _ (by norm_num)⟩)).values (algebraMap K E)
         (⟨c.point.toArray, by simpa using hl⟩ : Vector E (s.τ 5)) = c.value
   else StackClaim.Holds (verifierLayout prog s).stackLog (c.stackClaim (verifierLayout prog s)) q
+
+instance instDecidableStackClaimHolds (μ : ℕ) (c : StackClaim) (q : Column μ) :
+    Decidable (StackClaim.Holds μ c q) :=
+  inferInstanceAs (Decidable (_ = _))
 
 instance instDecidableWireHolds (c : Verifier.ColumnClaim)
     (q : Column (verifierLayout prog s).stackLog) : Decidable (WireHolds σ prog s c q) := by

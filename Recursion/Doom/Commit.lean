@@ -22,7 +22,8 @@ public import LeanVM.Protocol.EndToEnd.Sound.Extractor
   candidates holding exactly the candidates at `thrOf` (`listsStacks_stackCands`), hence `Cs` at the
   first word (`listsC_firstCandsWith`).
 * `commitDoomB_iff`, `stackShapeB_iff`, `commitPostB_iff`: the commitment's doom, the stack's shape
-  on partly shaped words, and their conjunction; `decides_commitSpec`: the stack's root.
+  on partly shaped words, and their conjunction; `decides_commitSpec`: the stack's root; at Keccak's
+  segments (`deployedSegments`), where the relation of the stack's root is leanVM's.
 -/
 
 namespace Recursion.Doom
@@ -174,7 +175,7 @@ theorem listsC_firstCandsWith {prog : LeanIsaProgram} {cands : CandSource prog}
 theorem commitDoomB_iff (prog : LeanIsaProgram) (input : PublicInput) {cands : CandSource prog}
     (hc : ListsStacks prog cands) {s : Sizes} {ρ : ℕ}
     (hw : Whir.Admissible (verifierLayout prog s).stackLog ρ) (h : List Ev) :
-    commitDoomB prog input cands (verifierLayout prog s, ρ) h = true ↔
+    commitDoomB deployedSegments prog input cands (verifierLayout prog s, ρ) h = true ↔
       CommitDoom prog input thrOf (verifierLayout prog s, ρ) h := by
   have e := stackLog_verifierLayout prog s
   simp only [commitDoomB, sizesOf_verifierLayout, Bool.and_eq_true, List.all_eq_true,
@@ -215,7 +216,7 @@ theorem stackShapeB_iff {μ R : ℕ} (hw : Whir.Admissible μ R) {h : List Ev} (
 theorem commitPostB_iff (prog : LeanIsaProgram) (input : PublicInput) {cands : CandSource prog}
     (hc : ListsStacks prog cands) {s : Sizes} {ρ : ℕ}
     (hw : Whir.Admissible (verifierLayout prog s).stackLog ρ) {h : List Ev} (hs : ShapedHist h) :
-    commitPostB prog input cands (verifierLayout prog s, ρ) h = true ↔
+    commitPostB deployedSegments prog input cands (verifierLayout prog s, ρ) h = true ↔
       CommitPost prog input (verifierLayout prog s, ρ) () h := by
   simp only [commitPostB, Bool.and_eq_true, CommitPost, commitDoomB_iff prog input hc hw,
     stackShapeB_iff hw hs]
@@ -227,7 +228,7 @@ theorem decides_commitSpec (prog : LeanIsaProgram) (input : PublicInput) {cands 
     (hc : ListsStacks prog cands) {s : Sizes} {ρ : ℕ}
     (hw : Whir.Admissible (verifierLayout prog s).stackLog ρ) {εmax T : ENNReal} (hT : T ≤ εmax)
     {Dom : List Ev → Prop} (hD : ∀ h₀, Dom h₀ → ShapedHist h₀) :
-    Decides Dom (commitB prog input cands (verifierLayout prog s, ρ))
+    Decides Dom (commitB deployedSegments prog input cands (verifierLayout prog s, ρ))
       (commitStack (verifierLayout prog s).stackLog ρ)
       (commitSpec (CommitPost prog input (verifierLayout prog s, ρ))
         (verifierLayout prog s).stackLog ρ hT).D := by

@@ -36,7 +36,8 @@ variable {prog : LeanIsaProgram} {s : Sizes} {ρ : ℕ} {Dom : List Ev → Prop}
 theorem decides_keccakPhase (hcs : ListsC cs C) (hst : Stable C) {L₀ : ℕ}
     (hcard : ∀ h, (C h).ncard ≤ L₀) {εmax T : ENNReal} (hT : T ≤ εmax)
     (h46 : (L₀ : ENNReal) * KeccakGkr.errE 46 ≤ εmax) (claims : List ColumnClaim) :
-    Decides Dom (keccakPhaseKB prog s cs claims) (keccakPhaseClaims (verifierLayout prog s) claims)
+    Decides Dom (keccakPhaseKB deployedSegments prog s cs claims)
+      (keccakPhaseClaims (verifierLayout prog s) claims)
       (keccakPhaseSpec prog s C hst hcard hT h46 claims).D := by
   have := finite_column (verifierLayout prog s).stackLog
   unfold keccakPhaseSpec keccakPhaseKB
@@ -102,7 +103,7 @@ theorem decides_keccakPart (hD : ∀ h, Dom h → ShapedHist h) (hcs : ListsC cs
     (hlb : LayoutBounds (verifierLayout prog s))
     {dS : Sizes → ℕ → List ColumnClaim → E × (List E → E) → List Ev → List Ev → Bool}
     (hS : StackedDecides prog dS) (cl : List ColumnClaim) (hcl : cl.length ≤ 549) :
-    Decides Dom (keccakPartB prog s ρ cs (dS s ρ) cl)
+    Decides Dom (keccakPartB deployedSegments prog s ρ cs (dS s ρ) cl)
       (keccakProg (prog := prog) (s := s) (ρ := ρ) cl)
       (keccakPart (prog := prog) (s := s) (ρ := ρ) hw hlb cl hcl).D := by
   unfold keccakPart keccakPartB
@@ -116,7 +117,8 @@ listing source. -/
 theorem keccakDecides {cands : CandSource prog} (hc : ListsStacks prog cands)
     {dS : Sizes → ℕ → List ColumnClaim → E × (List E → E) → List Ev → List Ev → Bool}
     (hS : StackedDecides prog dS) :
-    KeccakDecides prog fun s ρ ↦ keccakPartB prog s ρ (firstCandsWith (cands s ρ)) (dS s ρ) :=
+    KeccakDecides prog fun s ρ ↦
+      keccakPartB deployedSegments prog s ρ (firstCandsWith (cands s ρ)) (dS s ρ) :=
   fun _ _ hw hlb cl hcl _ hD ↦ decides_keccakPart hD (listsC_firstCandsWith hc hw) hw hlb hS cl hcl
 
 end

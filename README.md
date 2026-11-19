@@ -103,7 +103,7 @@ The set depends on $L'$, and for a fixed function there is no canonical largest 
 - the extractor's running time (`extractorRunningTime`, `treeExtractorRunningTime`);
 - that an escape at algebraic challenges lies in a set fixed before those challenges, relative to a larger list without a collision, and that the set's share is at most $2^{-128}$ (`escapeInBadChallenges`, `badChallengesDensity`);
 - that a program, the *referee*, decides from the adversary's output whether the witness game is won (`leanVmDoomDecides`, `witnessCIReferee_iff`);
-- that doom, written with Keccak's two halves as parameters, reads them only at states fixed before the challenges and keeps escapes as rare at any two functions (`segmentDoomDecides`, `segmentKeysBound`, `segmentDoomReadsKeys`, `segmentDoomSparse`, `splitDoomDecides`).
+- that the referee's doom, written with Keccak's two halves as parameters, reads them only at states fixed before the challenges and keeps escapes as rare at any two functions (`segmentKeysBound`, `segmentDoomReadsKeys`, `segmentDoomSparse`, `splitDoomDecides`).
 
 **Proved in an ideal model:**
 
@@ -325,7 +325,7 @@ In each bound the first terms come from leanVM's analysis against a random oracl
 **A permutation split in two.** leanVM's proof system proves Keccak-f[1600] in two segments of twelve rounds and commits to the states between them, so doom evaluates the two segments. In the model above, the random permutation that computes the challenges is independent of the Keccak inside doom. Two results let the test for doom read the halves of the permutation that computes the challenges.
 
 - `SplitGroupEscape` bounds escapes when the permutation is $V \circ U$ for two independent uniform permutations and the test for doom may read both halves.
-- This repository's doom with two segment functions as parameters (`Seg.doomAt`) is such a test. At any two functions an escape from it is as rare over uniform challenges as leanVM's bound says (`segmentDoomSparse`). At Keccak's own two segments, which are permutations, it is leanVM's doom on the histories the verifier can reach (`segmentDoomDecides`, `splitDoomDecides`).
+- The referee's doom is written with two segment functions as parameters (`doomAt`), and is such a test. At any two functions an escape from it is as rare over uniform challenges as leanVM's bound says (`segmentDoomSparse`). At Keccak's own two segments, which are permutations, it is the referee's doom, leanVM's on the histories the verifier can reach (`leanVmDoomDecides`, `splitDoomDecides`).
 
 These are bounds on escapes at ideal halves. They do not bound acceptance at $V \circ U$, and they are not statements about Keccak. [The five games](docs/games.md) has the statements and the numbers.
 
@@ -355,11 +355,11 @@ Statements:
 | `RecursionStatement/Aggregation.lean` | The statement of the theorem, with the decoder as a parameter. |
 | `RecursionStatement/BadChallenges.lean` | The bad challenges of a transcript read on a larger list, and the bound on their share. |
 | `RecursionStatement/Cost.lean` | The extractor's running time: the runs at each node, and the tree extractor as one program with its budget. |
-| `RecursionStatement/Check.lean`, `Doom.lean`, `Doom/` | leanVM's doom as a program, and the parts of the referee. |
+| `RecursionStatement/Check.lean`, `Doom.lean`, `Doom/` | leanVM's doom as a program with the two segments of Keccak-f[1600] as parameters, and the parts of the referee. |
 | `RecursionStatement/Fresh.lean` | The bound with a number for claims on a fresh message, and its hypothesis on Keccak. |
 | `RecursionStatement/Generic.lean`, `Ideal.lean` | The games against an ideal permutation, one bound per game. |
 | `RecursionStatement/Split.lean`, `SplitGuest.lean` | The bound on escapes for a permutation split in two halves. |
-| `RecursionStatement/Seg/` | Doom with the two segments of Keccak-f[1600] as parameters, the states at which it reads them, and the bound on its escapes. |
+| `RecursionStatement/Seg/` | The states at which doom reads the two segments, doom after the Keccak reduction's first product read, and the bound on its escapes. |
 | `RecursionStatement/RootGuard.lean` | Every commitment's root is absorbed before the challenges that follow it. |
 
 Proofs:
@@ -375,7 +375,7 @@ Proofs:
 | `Recursion/Doom.lean`, `Recursion/Doom/`, `Recursion/Check.lean` | The referee's doom agrees with leanVM's, and the referee decides the witness game. |
 | `Recursion/Fresh.lean` | The bound for fresh messages: a broken claim gives an event at a node that carries it. |
 | `Recursion/Rom/`, `Recursion/Rpm/` | The bounds against an ideal hash. |
-| `Recursion/Split/`, `Recursion/Seg/` | The split-permutation bound, and doom with the two segments as parameters. |
+| `Recursion/Split/`, `Recursion/Seg/` | The split-permutation bound, and doom at any two segment functions. |
 | `Recursion/RootGuard.lean`, `Recursion/HashReads.lean` | The root is absorbed first, and the games read Keccak only where the verifier's runs do. |
 
 Documents:

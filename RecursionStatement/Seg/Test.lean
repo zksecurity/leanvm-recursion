@@ -64,8 +64,8 @@ discount of the proof of work before it. -/
 def SegmentDoomSparse : Prop :=
   ∀ (σ : Segments) (prog : LeanIsaProgram) (input : PublicInput) {h : List Ev}
     {p : VerifierProgram Bool}, (programOf prog input).Reachable h → Boundary h →
-    (programOf prog input).after h = some p → Seg.doomAt σ prog input h = true →
-    (2⁻¹ : ℝ≥0∞) ^ min (grindBits h) 64 * esc (fun h ↦ Seg.doomAt σ prog input h = true) h p ≤
+    (programOf prog input).after h = some p → doomAt σ prog input h = true →
+    (2⁻¹ : ℝ≥0∞) ^ min (grindBits h) 64 * esc (fun h ↦ doomAt σ prog input h = true) h p ≤
       2⁻¹ ^ 128
 
 /-- **The groups of the doom at the two halves are sparse**: at every pair of tables, from a

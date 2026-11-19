@@ -18,7 +18,7 @@ leanVM's `Bus.challengeSecurity`, `Bus.rootsSecurity` and `Bus.valuesSecurity`
 read by `rd`, the Keccak predicate `ax`. The relations are leanVM's with the stack's columns read by
 `rd` (`Read.linesRider`, `Read.leaves`, `Read.riders`, `Read.M3Holds`, `Read.commitSeam`,
 `Read.afterChallenge`, `Read.busSeam`); item 8's relations at segment functions `σ`
-(`RecursionStatement/Seg/Relations`) are them at `colAt σ` and `aux σ` (`leaves_eq`, `riders_eq`,
+(`RecursionStatement/Doom/Segments`) are them at `colAt σ` and `aux σ` (`leaves_eq`, `riders_eq`,
 `afterChallenge_eq`, `busSeam_eq`, `m3Holds_eq`). The proofs are leanVM's on the reader
 (`Recursion.Seg.BusAlgebra`):
 

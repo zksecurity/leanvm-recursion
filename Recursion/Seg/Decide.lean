@@ -8,19 +8,20 @@
 module
 
 public import Recursion.Seg.Assemble
-public import Recursion.Seg.Agree
+public import Recursion.Doom
 
 /-!
 # The doom at two segment functions, decided
 
-Item 8's executable doom at segment functions `σ` (`Seg.doomAt`, `RecursionStatement/Seg/Doom`)
-decides the doom of the group specification `Seg.leanVmSpec σ` on every reachable history
-(`doomAt_iff`). The proofs are those of `Recursion/Doom/` (leanVM's specifications decided by the
-computed doom), part by part, at `σ`: the bus phase and the table sumcheck (`decides_busTable`),
-the stack's root (`decides_commitSpec`), the public input (`decides_pubPartAt`,
-`decides_exPrePub`), the start of the Keccak reduction and, from the first product read on, leanVM's
-`midSpec` decided by leanVM's computed doom (`decides_gkrK`, through `decides_ofMove`), and the
-assembly (`decides_leanVmSpec`).
+The executable doom at segment functions `σ` (`doomAt σ`, `RecursionStatement/Doom/`) decides the
+doom of the group specification `Seg.leanVmSpec σ` on every reachable history (`doomAt_iff`), part
+by part: the bus phase and the table sumcheck (`decides_busTable`), the stack's root
+(`decides_commitSpec`), the public input (`decides_pubPartAt`, `decides_exPrePub`), the start of
+the Keccak reduction and, from the first product read on, leanVM's `midSpec` decided by the doom's
+`Doom.midKB` (`decides_gkrK`, through `decides_ofMove`), and the assembly (`decides_leanVmSpec`).
+The compositions are those by which `Recursion/Doom/` decides leanVM's own specification at
+Keccak's segments (`Recursion.leanVmDoomDecides`): leanVM's phase specifications there and the
+group specification's phases here are built on different relations, leanVM's and those at `σ`.
 -/
 
 namespace Recursion.Seg
@@ -30,15 +31,12 @@ open LeanVM.Protocol.Verifier LeanVM.Protocol.EndToEnd LeanVM.Protocol.EndToEnd.
 open LeanVM.Protocol.EndToEnd.Sound LeanVM.Protocol.LeanIsa LeanVM.Protocol.KeccakGkr
 open LeanVM.Protocol.TableSumcheck (Data)
 open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
-open Recursion.Doom hiding abB abB4 gkrB busAtB busTailB4 busThenB4 tableRelB tableSumcheckB
-  tablePhaseB busTableB commitDoomB commitPostB commitB claimsHoldB auxB pubPreB pubPostB pubPhaseB
-  pubPartB restPubB gkrKB keccakPhaseKB keccakPartB restB realB leanVmB doomFrom leanVmWith
-  decides_ab decides_ab4 decides_gkr busAtB_iff decides_busTail4 decides_busThen4 tableRelB_iff
-  decides_tableSumcheck decides_tablePhase decides_busTable commitDoomB_iff commitPostB_iff
-  decides_commitSpec claimsHoldB_iff auxB_iff pubPreB_iff pubPostB_iff decides_pubPhase
-  decides_pubPartAt decides_exPrePub decides_gkrK decides_keccakPhase decides_keccakPart
-  decides_restSpec decides_realSpec decides_bodySpec decides_leanVmSpec doomFrom_iff doomFrom_nil
-  auxAt_take
+open Recursion.Doom hiding decides_ab decides_ab4 decides_gkr busAtB_iff decides_busTail4
+  decides_busThen4 tableRelB_iff decides_tableSumcheck decides_tablePhase decides_busTable
+  commitDoomB_iff commitPostB_iff decides_commitSpec claimsHoldB_iff auxB_iff pubPreB_iff
+  pubPostB_iff decides_pubPhase decides_pubPartAt decides_exPrePub decides_gkrK decides_keccakPhase
+  decides_keccakPart decides_restSpec decides_realSpec decides_bodySpec decides_leanVmSpec
+  doomFrom_iff doomFrom_nil auxAt_take
 open scoped ENNReal
 
 @[expose] public section

@@ -7,14 +7,14 @@
 
 module
 
-public import RecursionStatement.Seg.Relations
+public import RecursionStatement.Doom.Segments
 
 /-!
 # The bus phase's algebra on a column reader
 
 leanVM proves, of the leaves, riders and forms of the bus phase (`LeanVM.Protocol.Bus`), facts
 that read the stack only through `M3Instance.column`. These are the same facts with the columns
-read by a column reader `col` (`RecursionStatement/Seg/Relations`), the proofs leanVM's:
+read by a column reader `col` (`RecursionStatement/Doom/Segments`), the proofs leanVM's:
 
 * the products of the sides (`prod_sideLeaves_eq`, `prod_pushLeaves`, `prod_pullLeaves`), the
   padding tuples (`padTuple_ne_zero`, `length_side`) and the count side (`countsNonzero_of_prod`);

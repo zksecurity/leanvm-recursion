@@ -15,9 +15,9 @@ public import LeanVM.Protocol.EndToEnd.Front.TableFidLeanIsa
 
 `hdoomB cl r x h`: the history has a first commitment `W`, and no candidate of `cl W` puts `x` in
 the relation `r` decides (leanVM's `HDoom`, its candidates listed); `memB R` decides `R` by its
-instance. Every relation the phases are doomed on is a finite
-check on the candidate: the instances below decide them, each by the computation the relation
-states.
+instance. Every relation the phases are doomed on is a finite check on the candidate: the
+instances below and in `RecursionStatement/Doom/Segments` decide them, each by the computation the
+relation states.
 -/
 
 namespace Recursion.Doom
@@ -42,43 +42,9 @@ def memB {ι : Type} {O : ι → Type} {S : Type} (R : Set ((S × ∀ i, O i) ×
 
 /-! ## The relations, decided -/
 
-section Seams
-
-variable (I : M3Instance)
-
 instance instDecidableZeroOnHi (δ : ℕ → E) (acc : List E) (n : ℕ) :
     Decidable (KeccakZero.ZeroOnHi δ acc n) :=
   Nat.decidableBallLT _ _
-
-instance instDecidableHoldsOn {S : Shape} (r : KeccakRegion S) (c : Column (r.logSteps + 6))
-    (acc : List E) : Decidable (r.HoldsOn c acc) :=
-  Nat.decidableForallFin _
-
-instance instDecidableAuxAt (p : List E) (q : Column I.μ) : Decidable (I.auxAt p q) :=
-  decidable_of_iff (I.keccak.all fun r ↦ decide (r.HoldsOn (I.keccakColumn r q)
-      (p.take (min r.logSteps I.τmax)))) (by
-    unfold M3Instance.auxAt
-    cases I.keccak <;> simp)
-
-instance instDecidableColumnClaimHolds (q : Column I.μ) (c : ColumnClaim I) : Decidable (c.Holds q) :=
-  inferInstanceAs (Decidable (_ = _))
-
-instance instDecidableMemCommit : DecidablePred (· ∈ Seam.commit I) := fun p ↦
-  inferInstanceAs (Decidable (M3Holds I p.1.1 (theStack p.1.2)))
-
-instance instDecidableMemBus : DecidablePred (· ∈ Seam.bus I) := fun _ ↦
-  inferInstanceAs (Decidable (_ ∧ _ ∧ _ ∧ _ ∧ _))
-
-instance instDecidableMemTable : DecidablePred (· ∈ Seam.table I) := fun _ ↦
-  inferInstanceAs (Decidable (_ ∧ _ ∧ _))
-
-instance instDecidableMemPub : DecidablePred (· ∈ Seam.pub I) := fun _ ↦
-  inferInstanceAs (Decidable (_ ∧ _))
-
-instance instDecidableMemAfterChallenge : DecidablePred (· ∈ Bus.afterChallenge I) := fun _ ↦
-  inferInstanceAs (Decidable (_ ∧ _ ∧ _ ∧ _ ∧ _))
-
-end Seams
 
 section Gkr
 

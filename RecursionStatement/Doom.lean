@@ -1,7 +1,8 @@
 /-
   RecursionStatement.Doom
 
-  leanVM's doom, computed, and the escape game at it: the parts of the witness-CI game's referee.
+  leanVM's doom, computed with Keccak's two segments as a parameter, and the escape game at it:
+  the parts of the witness-CI game's referee.
 -/
 
 module
@@ -12,16 +13,22 @@ public import RecursionStatement.Doom.Cert
 /-!
 # leanVM's doom, computed
 
-`leanVmDoom prog input h` computes leanVM's doom `(leanVmCert prog input).D h`, phase by phase in
-the order of the verifier's run (`Doom.doomFrom`): the announced sizes, the stack's root, the bus
-phase, the table sumcheck, the public input at the table point, the Keccak reduction, ring
-switching and the WHIR levels. `Doom.leanVmWith cands tail` is the same computation with the
-stack's candidates from a source `cands` and the doom `tail` after the stacked opening's batching
-challenge; `leanVmDoom` is it at `stackCands` and `whirTail`. The codewords it reads are found by
-list decoding: the stack's candidates by leanVM's decoder (`candList`, through `decodeStacks`),
-and the lists of the WHIR levels by the same lane decoder on the levels' `K`-lanes (`violB`,
-`oodSepC`, through `decodeMsgs`). On every reachable history of the verifier it is leanVM's doom
-(`Recursion.leanVmDoomDecides`).
+`doomAt σ prog input h` computes leanVM's doom with Keccak's two twelve-round segments as a
+parameter `σ : Segments`: every read of a segment's endpoint on a candidate's row is taken from `σ`
+(`RecursionStatement/Doom/Segments`). It runs phase by phase in the order of the verifier's run
+(`Doom.doomFrom`): the announced sizes, the stack's root, the bus phase, the table sumcheck, the
+public input at the table point, the Keccak reduction, ring switching and the WHIR levels; the
+stack's root, the bus phase, the table sumcheck, the public input and the Keccak reduction up to
+the read of `committed` read the segments. `Doom.leanVmWith σ cands tail` is the same computation
+with the stack's candidates from a source `cands` and the doom `tail` after the stacked opening's
+batching challenge; `doomAt σ` is it at `stackCands` and `whirTail`. The codewords it reads are
+found by list decoding: the stack's candidates by leanVM's decoder (`candList`, through
+`decodeStacks`), and the lists of the WHIR levels by the same lane decoder on the levels' `K`-lanes
+(`violB`, `oodSepC`, through `decodeMsgs`).
+
+`leanVmDoom prog input` is `doomAt` at Keccak's segments (`deployedSegments`). On every reachable
+history of the verifier it is leanVM's doom `(leanVmCert prog input).D` (`LeanVmDoomDecides`,
+`Recursion.leanVmDoomDecides`).
 
 `escapeGame prog input hash perm L π` is the escape checker (`escapeCheck`) at `leanVmDoom`: no
 collision among the listed inputs, the run accepts, and the group from a boundary of the listed
@@ -41,11 +48,12 @@ claims `cl` and ring-switching value `y`. -/
 abbrev DoomTail (_ : LeanIsaProgram) : Type :=
   (s : Sizes) → ℕ → List ColumnClaim → E × (List E → E) → E → List Ev → List Ev → Bool
 
-/-- **The doom with a source of candidates and a tail**: leanVM's doom computed with the stack's
-candidates from `cands`, and `tail` after the stacked opening's batching challenge. -/
-def leanVmWith (prog : LeanIsaProgram) (input : PublicInput) (cands : CandSource prog)
-    (tail : DoomTail prog) (h : List Ev) : Bool :=
-  doomFrom prog input cands (fun s ρ ↦ keccakPartB prog s ρ (firstCandsWith (cands s ρ))
+/-- **The doom with a source of candidates and a tail** at segment functions `σ`: leanVM's doom
+computed with the segments' reads from `σ`, the stack's candidates from `cands`, and `tail` after
+the stacked opening's batching challenge. -/
+def leanVmWith (σ : Segments) (prog : LeanIsaProgram) (input : PublicInput)
+    (cands : CandSource prog) (tail : DoomTail prog) (h : List Ev) : Bool :=
+  doomFrom σ prog input cands (fun s ρ ↦ keccakPartB σ prog s ρ (firstCandsWith (cands s ρ))
     fun cl y ↦ stackedWithB (verifierLayout prog s).stackLog ρ (stackClaims prog s cl y) (cands s ρ)
       (tail s ρ cl y)) h
 
@@ -65,9 +73,14 @@ open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
 
 @[expose] public section
 
-/-- **leanVM's doom, computed.** -/
+/-- **leanVM's doom at two segment functions**: leanVM's doom with every read of a segment's
+endpoint on a candidate's row taken from `σ`. -/
+def doomAt (σ : Segments) (prog : LeanIsaProgram) (input : PublicInput) (h : List Ev) : Bool :=
+  Doom.leanVmWith σ prog input (Doom.stackCands prog) (Doom.whirTail prog) h
+
+/-- **leanVM's doom, computed**: the doom at Keccak's segments. -/
 def leanVmDoom (prog : LeanIsaProgram) (input : PublicInput) (h : List Ev) : Bool :=
-  Doom.leanVmWith prog input (Doom.stackCands prog) (Doom.whirTail prog) h
+  doomAt deployedSegments prog input h
 
 /-- **The escape game**: the escape checker at `leanVmDoom`. -/
 def escapeGame (prog : LeanIsaProgram) (input : PublicInput) (hash : Bytes → Option Digest)

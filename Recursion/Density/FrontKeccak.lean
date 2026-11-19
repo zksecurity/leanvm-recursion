@@ -217,8 +217,8 @@ theorem formD_midKB (inst segment lanesPt output : List E) (committed : E) :
       | exact formH_doomedB _
       | form_step
 
-theorem formD_gkrKB (inst output : List E) :
-    FormD rd fun o ↦ gkrKB (firstCandsWith (rd o)) r qk P inst output := by
+theorem formD_gkrKB (σ : Segments) (inst output : List E) :
+    FormD rd fun o ↦ gkrKB σ (firstCandsWith (rd o)) r qk P inst output := by
   unfold gkrKB
   dsimp only
   repeat
@@ -235,17 +235,17 @@ end Reduction
 
 section Layout
 
-variable (prog : LeanIsaProgram) (s : Sizes)
+variable (σ : Segments) (prog : LeanIsaProgram) (s : Sizes)
   {rd : ι → Word → List (Column (verifierLayout prog s).stackLog)}
 
 theorem formD_keccakPhaseKB (claims : List ColumnClaim) :
-    FormD rd fun o ↦ keccakPhaseKB prog s (firstCandsWith (rd o)) claims := by
+    FormD rd fun o ↦ keccakPhaseKB σ prog s (firstCandsWith (rd o)) claims := by
   unfold keccakPhaseKB
   dsimp only
   repeat
     with_reducible
       first
-      | exact formD_gkrKB _ _ _ _ _
+      | exact formD_gkrKB _ _ _ σ _ _
       | form_step
 
 theorem formD_ringB (cl : List ColumnClaim) (pt sv : List E) :
@@ -258,11 +258,11 @@ theorem formD_ringB (cl : List ColumnClaim) (pt sv : List E) :
       | form_step
 
 theorem formH_pubPreB (cl : List ColumnClaim) (input : PublicInput) (p : List E) :
-    FormH rd fun o ↦ pubPreB prog s (firstCandsWith (rd o)) cl input p :=
+    FormH rd fun o ↦ pubPreB σ prog s (firstCandsWith (rd o)) cl input p :=
   formH_firstCandsWith _
 
 theorem formD_pubPhaseB (input : PublicInput) (cl : List ColumnClaim) (p : List E) :
-    FormD rd fun o ↦ pubPhaseB prog s (firstCandsWith (rd o)) input cl p := by
+    FormD rd fun o ↦ pubPhaseB σ prog s (firstCandsWith (rd o)) input cl p := by
   unfold pubPhaseB pubPostB
   repeat
     with_reducible
@@ -273,17 +273,17 @@ theorem formD_pubPhaseB (input : PublicInput) (cl : List ColumnClaim) (p : List 
 end Layout
 
 /-- **The stack's root.** -/
-theorem formD_commitB (prog : LeanIsaProgram) (input : PublicInput) {cands : ι → CandSource prog}
-    (s : Sizes) (ρ : ℕ) :
+theorem formD_commitB (σ : Segments) (prog : LeanIsaProgram) (input : PublicInput)
+    {cands : ι → CandSource prog} (s : Sizes) (ρ : ℕ) :
     FormD (fun o ↦ cands o s ρ) fun o ↦
-      commitB prog input (cands o) (verifierLayout prog s, ρ) := by
+      commitB σ prog input (cands o) (verifierLayout prog s, ρ) := by
   unfold commitB
   refine formD_bindB _ formD_noneB fun config ↦ ?_
   cases config with
   | nil => exact formD_noneB
   | cons level rest =>
     refine formD_oneB
-      (post := fun o h ↦ commitPostB prog input (cands o) (verifierLayout prog s, ρ) h) ?_
+      (post := fun o h ↦ commitPostB σ prog input (cands o) (verifierLayout prog s, ρ) h) ?_
     simp only [commitPostB, commitDoomB, sizesOf_verifierLayout]
     exact formH_and (formH_and formH_isSome (formH_firstCandsWith _)) (formH_stackShapeB _ _)
 
