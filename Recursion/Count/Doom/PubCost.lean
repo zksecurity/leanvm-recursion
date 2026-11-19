@@ -192,74 +192,131 @@ theorem commitB_le (prog : LeanIsaProgram) (input : PublicInput) {cands : CandSo
 
 variable (prog : LeanIsaProgram) (s : Sizes) (ρ : ℕ)
   {cs : List Ev → Counted (List (Column (verifierLayout prog s).stackLog))} {Cs M : ℕ}
-  (hcs : HistCandsWithin N Lw Cs M cs)
+  (hcs : HistCandsWithin N Lw Cs M cs) (hμ : leanIsaμ prog s ≤ 30)
 
-include hcs
+include hcs hμ
 
-theorem pubPreB_le (cl : List Verifier.ColumnClaim) (input : PublicInput) (p : List E) :
-    PredWithin N Lw (Cs + 10 * M + 1) (Steps.pubPreB prog s cs cl input p) := fun h hg ↦ by
+theorem pubPreB_le (cl : List Verifier.ColumnClaim) (hcl : cl.length ≤ 548) (input : PublicInput)
+    (p : List E) :
+    PredWithin N Lw (Cs + (165 ^ 2 + 2 * 165 + 1) + (M * (pubCandPrice 548 + 1) + 1))
+      (Steps.pubPreB prog s cs cl input p) := fun h hg ↦ by
   have hc := hcs h hg
-  have := all_steps_le (fun q ↦ Steps.notC (Steps.andC (Steps.andC (Steps.claimsHoldB prog s cl q)
-    (step (decide ((leanIsaInstance prog s).PublicLinesHold input (toI prog s q)))))
-    (step (auxB prog s p q)))) 9 (cs h).val fun q _ ↦ by
-      have := notC_steps_le (Steps.andC (Steps.andC (Steps.claimsHoldB prog s cl q)
-        (step (decide ((leanIsaInstance prog s).PublicLinesHold input (toI prog s q)))))
-        (step (auxB prog s p q)))
-      have := andC_steps_le (Steps.andC (Steps.claimsHoldB prog s cl q)
-        (step (decide ((leanIsaInstance prog s).PublicLinesHold input (toI prog s q)))))
-        (step (auxB prog s p q))
-      have := andC_steps_le (Steps.claimsHoldB prog s cl q)
-        (step (decide ((leanIsaInstance prog s).PublicLinesHold input (toI prog s q))))
-      simp only [Steps.claimsHoldB, step_steps] at *
+  have := all_steps_le (fun q ↦ Steps.notC (Steps.andC (Steps.andC
+    (claimsHoldC prog s (stackOrder prog s) cl q) (pubLinesC prog s (stackOrder prog s) input q))
+    (auxLeanIsaC prog s (stackOrder prog s) p q))) (pubCandPrice 548) (cs h).val fun q _ ↦ by
+      have h1 := claimsHoldC_steps_le hμ cl q
+      have h2 := pubLinesC_steps_le hμ input q
+      have h3 := auxLeanIsaC_steps_le hμ p q
+      have := notC_steps_le (Steps.andC (Steps.andC
+        (claimsHoldC prog s (stackOrder prog s) cl q) (pubLinesC prog s (stackOrder prog s) input q))
+        (auxLeanIsaC prog s (stackOrder prog s) p q))
+      have := andC_steps_le (Steps.andC (claimsHoldC prog s (stackOrder prog s) cl q)
+        (pubLinesC prog s (stackOrder prog s) input q)) (auxLeanIsaC prog s (stackOrder prog s) p q)
+      have := andC_steps_le (claimsHoldC prog s (stackOrder prog s) cl q)
+        (pubLinesC prog s (stackOrder prog s) input q)
+      have h4 : cl.length * (wirePrice + 1) ≤ 548 * (wirePrice + 1) := Nat.mul_le_mul_right _ hcl
+      unfold pubCandPrice
       omega
-  have : (cs h).val.length * (9 + 1) ≤ M * 10 := Nat.mul_le_mul_right _ hc.2
-  simp only [Steps.pubPreB, bind_steps]
+  have : (cs h).val.length * (pubCandPrice 548 + 1) ≤ M * (pubCandPrice 548 + 1) :=
+    Nat.mul_le_mul_right _ hc.2
+  simp only [Steps.pubPreB, bind_steps, stackOrderC, priced_steps, priced_val,
+    leanIsa_columns_length]
   omega
 
-theorem pubPostB_le (cl pc : List Verifier.ColumnClaim) (p : List E) :
-    PredWithin N Lw (Cs + 8 * M + 2) (Steps.pubPostB prog s cs cl pc p) := fun h hg ↦ by
+theorem pubPostB_le (cl pc : List Verifier.ColumnClaim) (hcl : cl.length + pc.length ≤ 548)
+    (p : List E) :
+    PredWithin N Lw (Cs + (165 ^ 2 + 2 * 165 + 1) + 549 + (M * (pubCandPrice 548 + 1) + 1))
+      (Steps.pubPostB prog s cs cl pc p) := fun h hg ↦ by
   have hc := hcs h hg
-  have := all_steps_le (fun q ↦ Steps.notC (Steps.andC (Steps.claimsHoldB prog s (cl ++ pc) q)
-    (step (auxB prog s p q)))) 7 (cs h).val fun q _ ↦ by
-      have := notC_steps_le (Steps.andC (Steps.claimsHoldB prog s (cl ++ pc) q)
-        (step (auxB prog s p q)))
-      have := andC_steps_le (Steps.claimsHoldB prog s (cl ++ pc) q) (step (auxB prog s p q))
-      simp only [Steps.claimsHoldB, step_steps] at *
+  have := all_steps_le (fun q ↦ Steps.notC (Steps.andC
+    (claimsHoldC prog s (stackOrder prog s) (cl ++ pc) q)
+    (auxLeanIsaC prog s (stackOrder prog s) p q))) (pubCandPrice 548) (cs h).val fun q _ ↦ by
+      have h1 := claimsHoldC_steps_le hμ (cl ++ pc) q
+      have h3 := auxLeanIsaC_steps_le hμ p q
+      have := notC_steps_le (Steps.andC (claimsHoldC prog s (stackOrder prog s) (cl ++ pc) q)
+        (auxLeanIsaC prog s (stackOrder prog s) p q))
+      have := andC_steps_le (claimsHoldC prog s (stackOrder prog s) (cl ++ pc) q)
+        (auxLeanIsaC prog s (stackOrder prog s) p q)
+      have h4 : (cl ++ pc).length * (wirePrice + 1) ≤ 548 * (wirePrice + 1) :=
+        Nat.mul_le_mul_right _ (by rw [List.length_append]; exact hcl)
+      unfold pubCandPrice
       omega
-  have : (cs h).val.length * (7 + 1) ≤ M * 8 := Nat.mul_le_mul_right _ hc.2
-  simp only [Steps.pubPostB, bind_steps, step_steps, step_val]
+  have : (cs h).val.length * (pubCandPrice 548 + 1) ≤ M * (pubCandPrice 548 + 1) :=
+    Nat.mul_le_mul_right _ hc.2
+  simp only [Steps.pubPostB, bind_steps, stackOrderC, priced_steps, priced_val,
+    leanIsa_columns_length, append_steps, append_val]
   omega
 
-theorem pubPartB_le (input : PublicInput) (cl : List Verifier.ColumnClaim) (p : List E)
+omit hcs in
+theorem outLanesB_steps_le (cl : List Verifier.ColumnClaim) (hcl : cl.length ≤ 545) (p : List E) :
+    (Steps.outLanesB s cl p).steps ≤ outLanesPrice := by
+  have h5 : s.τ 5 ≤ 30 := (height_le_μ prog s (opIdx 5)).trans hμ
+  have hall := all_steps_le (fun l : Fin 25 ↦ Counted.any cl fun c ↦
+    priced (s.τ 5 + 3) (decide (c.column = 113 + l.val) &&
+      decide (c.point = (Counted.take (s.τ 5) p).val))) (545 * (33 + 1) + 1) (List.finRange 25)
+    fun l _ ↦ (any_steps_le _ (33) cl fun c _ ↦ by simp only [priced_steps]; omega).trans
+      (by have : cl.length * (33 + 1) ≤ 545 * (33 + 1) := Nat.mul_le_mul_right _ hcl; omega)
+  rw [List.length_finRange] at hall
+  simp only [Steps.outLanesB, bind_steps, take_steps]
+  unfold outLanesPrice
+  omega
+
+/-- **The public-input phase's constant after the claims' check**: the challenge's claims tested
+on the candidates. -/
+def pubPostConst (Cs M : ℕ) : ℕ :=
+  N + (Cs + (165 ^ 2 + 2 * 165 + 1) + 549 + (M * (pubCandPrice 548 + 1) + 1)) + 1 + 2 * (3 * N + 4)
+
+theorem pubPartB_le (input : PublicInput) (cl : List Verifier.ColumnClaim) (hcl : cl.length ≤ 545)
+    (p : List E)
     {dK : List Verifier.ColumnClaim → List Ev → List Ev → Counted Bool} {CK : ℕ}
-    (hK : ∀ cl, Within N Lw CK (dK cl)) (hCK : N + Cs + 8 * M + 4 + 2 * (3 * N + 4) ≤ CK) :
-    Within N Lw (CK + 4 * (3 * N + 4)) (Steps.pubPartB prog s ρ cs input cl p dK) := by
+    (hK : ∀ cl, Within N Lw CK (dK cl)) (hCK : pubPostConst (N := N) Cs M ≤ CK) :
+    Within N Lw (outLanesPrice + CK + 548 + 4 * (3 * N + 4))
+      (Steps.pubPartB prog s ρ cs input cl p dK) := by
   unfold Steps.pubPartB
-  refine iteB_le (B := 1) (C₁ := CK + 3 * (3 * N + 4)) (by simp [Steps.outLanesB]) ?_ (by omega)
-  refine bindB_le (C₁ := 2 * N + Cs + 8 * M + 8 + 2 * (3 * N + 4)) (C₂ := CK + 3) ?_
-    (fun pc ↦ iteD_le 1 _ (C₁ := CK + 1) (fun h₀ l hl ↦ ?_) (by omega)) (by omega) (by omega)
-  · refine frameB_le (stackShapeB_le _ _) (C₁ := N + Cs + 8 * M + 4 + 2 * (3 * N + 4))
-      (bindB_le (sampleB_le (fun r ↦ pubPostB_le prog s hcs _ _ p) (le_refl _))
-        (fun _ ↦ noneB_le (le_refl 1)) (by omega) (by omega)) (by omega)
-  · simp only [bind_steps, step_steps, step_val]
+  refine iteB_le (B := outLanesPrice) (C₁ := CK + 547 + 3 * (3 * N + 4))
+    (outLanesB_steps_le prog s hμ cl hcl p) ?_ (by omega)
+  refine bindB_le (C₁ := pubPostConst (N := N) Cs M + 1 + (3 * N + 4)) (C₂ := CK + 549) ?_
+    (fun pc ↦ iteD_le 1 _ (C₁ := CK + 547) (fun h₀ l hl ↦ ?_) (by omega)) (by omega) (by omega)
+  · refine frameB_le (stackShapeB_le _ _) (C₁ := pubPostConst (N := N) Cs M)
+      (bindB_le (sampleB_le (fun r ↦ pubPostB_le prog s hcs hμ _ _ (by
+          simp only [LeanVM.Protocol.EndToEnd.Front.pubClaims, List.map_cons, List.map_nil,
+            List.zipWith_cons_cons, List.zipWith_nil_left, List.length_cons, List.length_nil]
+          omega) p) (le_refl _))
+        (fun _ ↦ noneB_le (le_refl 1)) (by unfold pubPostConst; omega)
+        (by unfold pubPostConst; omega)) (by unfold pubPostConst; omega)
+  · simp only [Counted.append, bind_steps, priced_steps, priced_val]
     have := hK (cl ++ pc) h₀ l hl
     omega
 
-theorem restPubB_le (input : PublicInput) (cl : List Verifier.ColumnClaim)
+/-- **The steps of `restPubB` past its continuation's constant.** -/
+def restPubConst (Cs M : ℕ) : ℕ :=
+  545 * 2 + 1 + 1 + 1 + (30 * 31 + 30 + 60) + outLanesPrice +
+    (Cs + (165 ^ 2 + 2 * 165 + 1) + (M * (pubCandPrice 548 + 1) + 1)) + (N + 3) + 3 +
+    outLanesPrice + 548
+
+theorem restPubB_le (input : PublicInput) (cl : List Verifier.ColumnClaim) (hcl : cl.length ≤ 545)
     {dK : List Verifier.ColumnClaim → List Ev → List Ev → Counted Bool} {CK : ℕ}
-    (hK : ∀ cl, Within N Lw CK (dK cl)) (hCK : N + Cs + 8 * M + 4 + 2 * (3 * N + 4) ≤ CK) :
-    Within N Lw (CK + Cs + 10 * M + N + 12 + 4 * (3 * N + 4))
+    (hK : ∀ cl, Within N Lw CK (dK cl)) (hCK : pubPostConst (N := N) Cs M ≤ CK) :
+    Within N Lw (CK + restPubConst (N := N) Cs M + 4 * (3 * N + 4))
       (Steps.restPubB prog s ρ cs input cl dK) := by
   intro h₀ l hl
   have hpre := hl.prefix
-  simp only [Steps.restPubB, bind_steps, Steps.pubPointOf, step_steps, step_val]
+  have h5 : s.τ 5 ≤ 30 := (height_le_μ prog s (opIdx 5)).trans hμ
+  have hpt : (Steps.pubPointOf cl).steps ≤ 545 * 2 + 1 + 1 := by
+    have := find?_steps_le (fun c : Verifier.ColumnClaim ↦ step (decide (c.column = 113))) 1 cl
+      fun _ _ ↦ le_refl _
+    have : cl.length * (1 + 1) ≤ 545 * 2 := Nat.mul_le_mul hcl (le_refl _)
+    simp only [Steps.pubPointOf, bind_steps, step_steps]
+    omega
+  simp only [Steps.restPubB, bind_steps]
   split
   · rename_i p₀ _
-    simp only [bind_steps, step_steps, step_val]
+    simp only [bind_steps, priced_steps, priced_val]
     generalize ((vecOf (leanIsaInstance prog s).τmax p₀).toList.take (s.τ 5)) = p
-    have h1 := pubPreB_le prog s hcs cl input p h₀ hpre
+    have h0 := outLanesB_steps_le prog s hμ cl hcl p
+    have h1 := pubPreB_le prog s hcs hμ cl (by omega) input p h₀ hpre
     have h2 := stackShapeB_le (N := N) (Lw := Lw) (verifierLayout prog s).stackLog ρ h₀ hpre
-    have h3 := pubPartB_le prog s ρ hcs input cl p hK hCK h₀ l hl
+    have h3 := pubPartB_le prog s ρ hcs hμ input cl hcl p hK hCK h₀ l hl
     have := andC_steps_le (Steps.andC (Steps.andC (Steps.outLanesB s cl p)
         (Steps.pubPreB prog s cs cl input p h₀))
       (Steps.stackShapeB (verifierLayout prog s).stackLog ρ h₀))
@@ -268,9 +325,11 @@ theorem restPubB_le (input : PublicInput) (cl : List Verifier.ColumnClaim)
         (Steps.pubPreB prog s cs cl input p h₀))
       (Steps.stackShapeB (verifierLayout prog s).stackLog ρ h₀)
     have := andC_steps_le (Steps.outLanesB s cl p) (Steps.pubPreB prog s cs cl input p h₀)
-    simp only [Steps.outLanesB, step_steps] at *
+    unfold restPubConst
     omega
-  · simp only [step_steps]; exact le_bound_succ (by omega)
+  · simp only [step_steps]
+    unfold restPubConst
+    omega
 
 end
 end Recursion.Steps

@@ -43,6 +43,10 @@ def val₁ {β : Type} (P : β → Counted Bool) : β → Bool := fun h ↦ (P h
 @[simp] theorem val₂_step_bind {β : Type} (x : β) (f : β → List Ev → List Ev → Counted Bool) :
     val₂ (fun h l ↦ (step x >>= fun y ↦ f y h l)) = val₂ (f x) := rfl
 
+@[simp] theorem val₂_priced_bind {β : Type} (n : ℕ) (x : β)
+    (f : β → List Ev → List Ev → Counted Bool) :
+    val₂ (fun h l ↦ (priced n x >>= fun y ↦ f y h l)) = val₂ (f x) := rfl
+
 theorem retSplit_val : ∀ (p : VerifierProgram α) (l : List Ev),
     (Steps.retSplit p l).val = p.retSplit l
   | .ret _, _ => rfl

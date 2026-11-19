@@ -8,7 +8,7 @@ module
 
 public import RecursionStatement.Count.Doom.Pub
 public import Recursion.Count.Doom.Bus
-public import Recursion.Count.Rel.LeanIsa
+public import Recursion.Count.Rel.Pub
 
 /-!
 # The counted stack's root and public input's values
@@ -82,24 +82,22 @@ theorem commitB_val₂ (prog : LeanIsaProgram) (input : PublicInput) (cands : Ca
 variable (prog : LeanIsaProgram) (s : Sizes) (ρ : ℕ)
   (cs : List Ev → Counted (List (Column (verifierLayout prog s).stackLog)))
 
-theorem claimsHoldB_val (cl : List Verifier.ColumnClaim)
-    (q : Column (verifierLayout prog s).stackLog) :
-    (Steps.claimsHoldB prog s cl q).val = Doom.claimsHoldB prog s cl q := rfl
-
 theorem outLanesB_val (cl : List Verifier.ColumnClaim) (p : List E) :
-    (Steps.outLanesB s cl p).val = Doom.outLanesB s cl p := rfl
+    (Steps.outLanesB s cl p).val = Doom.outLanesB s cl p := by
+  simp only [Steps.outLanesB, Doom.outLanesB, bind_val, take_val, all_val, any_val, priced_val]
+  rfl
 
 theorem pubPreB_val (cl : List Verifier.ColumnClaim) (input : PublicInput) (p : List E)
     (h : List Ev) : (Steps.pubPreB prog s cs cl input p h).val =
       Doom.pubPreB prog s (fun h ↦ (cs h).val) cl input p h := by
-  simp only [Steps.pubPreB, Doom.pubPreB, bind_val, all_val, notC_val, andC_val, step_val,
-    claimsHoldB_val]
+  simp only [Steps.pubPreB, Doom.pubPreB, bind_val, all_val, notC_val, andC_val, stackOrderC,
+    priced_val, claimsHoldC_val, pubLinesC_val, auxLeanIsaC_val]
 
 theorem pubPostB_val (cl pc : List Verifier.ColumnClaim) (p : List E) (h : List Ev) :
     (Steps.pubPostB prog s cs cl pc p h).val =
       Doom.pubPostB prog s (fun h ↦ (cs h).val) cl pc p h := by
-  simp only [Steps.pubPostB, Doom.pubPostB, bind_val, all_val, notC_val, andC_val, step_val,
-    claimsHoldB_val]
+  simp only [Steps.pubPostB, Doom.pubPostB, bind_val, all_val, notC_val, andC_val, stackOrderC,
+    priced_val, append_val, claimsHoldC_val, auxLeanIsaC_val]
 
 theorem pubPhaseB_val₂ (input : PublicInput) (cl : List Verifier.ColumnClaim) (p : List E) :
     val₂ (Steps.pubPhaseB prog s cs input cl p) =
@@ -111,10 +109,11 @@ theorem pubPartB_val₂ (input : PublicInput) (cl : List Verifier.ColumnClaim) (
     val₂ (Steps.pubPartB prog s ρ cs input cl p dK) =
       Doom.pubPartB prog s ρ (fun h ↦ (cs h).val) input cl p (fun cl ↦ val₂ (dK cl)) := by
   simp only [Steps.pubPartB, Doom.pubPartB, iteB_val₂, outLanesB_val, bindB_val₂, frameB_val₂,
-    pubPhaseB_val₂, iteD_val₂, stackShapeB_val₁, val₂_step_bind]
+    pubPhaseB_val₂, iteD_val₂, stackShapeB_val₁, Counted.append, val₂_priced_bind]
 
 theorem pubPointOf_val (cl : List Verifier.ColumnClaim) :
-    (Steps.pubPointOf cl).val = Doom.pubPointOf cl := rfl
+    (Steps.pubPointOf cl).val = Doom.pubPointOf cl := by
+  simp only [Steps.pubPointOf, Doom.pubPointOf, bind_val, find?_val, step_val]
 
 theorem restPubB_val₂ (input : PublicInput) (cl : List Verifier.ColumnClaim)
     (dK : List Verifier.ColumnClaim → List Ev → List Ev → Counted Bool) :
@@ -124,7 +123,7 @@ theorem restPubB_val₂ (input : PublicInput) (cl : List Verifier.ColumnClaim)
   simp only [val₂_apply, Steps.restPubB, Doom.restPubB, bind_val, pubPointOf_val]
   split
   · rename_i heq
-    simp only [heq, bind_val, step_val, andC_val, outLanesB_val, pubPreB_val, stackShapeB_val]
+    simp only [heq, bind_val, priced_val, andC_val, outLanesB_val, pubPreB_val, stackShapeB_val]
     rw [← val₂_apply, pubPartB_val₂]
   · rename_i heq
     simp only [heq, step_val]

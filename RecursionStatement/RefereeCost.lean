@@ -49,10 +49,15 @@ priced by bounds proved for programs of leanVM's cost machine or by their own co
 flush coordinates evaluated term by term, the permutation test of the bus quadratic in its tuples,
 twelve Keccak-f[1600] rounds per step of the Keccak region at `keccakRoundPrice` each, within
 `m3LeanIsaPrice` at leanISA's largest polynomial prices (`leanIsaConstraintMax`,
-`leanIsaFlushMax`).
+`leanIsaFlushMax`). The public-input phase's relations are counted
+(`RecursionStatement/Count/Rel/Pub.lean`): per candidate the program's claims on the stack (a
+stack claim's equality weight at every position, or a `KECCAK` output lane's column and its
+extension), the public lines, and the Keccak predicate along the point (`auxAtC`, every lane's
+difference folded on the bound coordinates), within `pubCandPrice`.
 
 **Oracle calls**, one step each: the evaluations of leanVM's specification that doom asks of a
-candidate or of the values read, its other relations (the phases' relations, the claims), the
+candidate or of the values read, its other relations (the bus, GKR and table relations, the
+Keccak reduction's and ring switching's, the WHIR levels'), the
 Keccak reduction's families, the running weights and claim sums of the WHIR levels, and per
 decoded message of a WHIR level its closeness to the oracle on the listed columns with its claim
 (`Viol`) or per pair of messages their out-of-domain values (`OodSep`); and the verifier's
@@ -87,7 +92,9 @@ words: the walk and extensions per event, and the phases' constant. -/
 def doomBound (prog : LeanIsaProgram) (N Lw : ℕ) : ℕ :=
   (N + 1) * Steps.doomK N + Steps.bytecodePrice prog + 6 * N + 3 * Steps.stackCandPrice Lw +
     3 * Steps.whirListPrice N Lw + 20 * 2 ^ 12 + 84 + 32 * (3 * N + 4) +
-    2 ^ 12 * (Steps.m3LeanIsaPrice Steps.leanIsaConstraintMax Steps.leanIsaFlushMax + 1 + 1)
+    2 ^ 12 * (Steps.m3LeanIsaPrice Steps.leanIsaConstraintMax Steps.leanIsaFlushMax + 1 + 1) +
+    2 * (2 ^ 12 * (Steps.pubCandPrice 548 + 1) + Steps.outLanesPrice + (165 ^ 2 + 2 * 165 + 1) +
+      3000)
 
 /-- **The escape checker's budget at a node**: its statement's digest, and the checker at the
 doom's bound, at most `eventsBound π` events and rows of the listed inputs' size. -/

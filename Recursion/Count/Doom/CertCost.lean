@@ -71,7 +71,8 @@ variable (prog : LeanIsaProgram) (input : PublicInput)
 
 /-- **The tail and the stacked opening**: the constant of what follows the public input. -/
 def keccakConst (N Lw : ℕ) : ℕ :=
-  4 * N + 2 * candP Lw + 10 * 2 ^ 12 + 64 + 24 * (3 * N + 4) + 3 * whirListPrice N Lw
+  4 * N + 2 * candP Lw + 10 * 2 ^ 12 + 64 + 24 * (3 * N + 4) + 3 * whirListPrice N Lw +
+    (2 ^ 12 * (pubCandPrice 548 + 1) + (165 ^ 2 + 2 * 165 + 1) + 600)
 
 theorem whirTail_le {s : Sizes} {ρ : ℕ} (hadm : Whir.Admissible (verifierLayout prog s).stackLog ρ)
     (cl : List ColumnClaim) (y : E × (List E → E)) (ρ' : E) :
@@ -95,7 +96,7 @@ theorem keccakTail_le {s : Sizes} {ρ : ℕ}
   refine (keccakPartB_le prog s ρ (firstCandsWith_le (N := N) hc)
     (CS := 4 * N + 2 * candP Lw + 10 * 2 ^ 12 + 64 + 21 * (3 * N + 4) +
       3 * whirListPrice N Lw) (fun cl y h₀ l hl ↦ ?_)
-    (by simp only [candP]; omega) cl).mono (by simp only [keccakConst]; omega)
+    (by simp only [candP]; omega) cl).mono (by unfold keccakConst; omega)
   have := stackedWithB_le (N := N) (verifierLayout prog s).stackLog (R := ρ)
     (Doom.stackClaims prog s cl y) hc (fun ρ' ↦ whirTail_le prog hadm cl y ρ')
     (by simp only [whirInv, candP]; omega) h₀ l hl
@@ -106,7 +107,8 @@ theorem keccakTail_le {s : Sizes} {ρ : ℕ}
 /-- **The constant of `restSpec`'s doom** at admissible sizes. -/
 def restConst (N Lw : ℕ) : ℕ :=
   keccakConst N Lw + 2 * N + candP Lw + 10 * 2 ^ 12 + 16 + 5 * (3 * N + 4) +
-    2 ^ 12 * (m3LeanIsaPrice leanIsaConstraintMax leanIsaFlushMax + 1 + 1)
+    2 ^ 12 * (m3LeanIsaPrice leanIsaConstraintMax leanIsaFlushMax + 1 + 1) +
+    (2 ^ 12 * (pubCandPrice 548 + 1) + 2 * outLanesPrice + (165 ^ 2 + 2 * 165 + 1) + 3000)
 
 theorem restB_le {s : Sizes} {ρ : ℕ} (hadm : Whir.Admissible (verifierLayout prog s).stackLog ρ)
     {dK : List ColumnClaim → List Ev → List Ev → Counted Bool}
@@ -115,12 +117,15 @@ theorem restB_le {s : Sizes} {ρ : ℕ} (hadm : Whir.Admissible (verifierLayout 
   have hc := stackCands_le (Lw := Lw) prog hadm
   have hcs : HistCandsWithin N Lw (N + candP Lw + 2) (2 ^ 12)
       (Steps.firstCandsWith (Steps.stackCands prog s ρ)) := firstCandsWith_le hc
-  have hCK : N + (N + candP Lw + 2) + 8 * 2 ^ 12 + 4 + 2 * (3 * N + 4) ≤ keccakConst N Lw := by
-    unfold keccakConst; omega
+  have hμ : leanIsaμ prog s ≤ 30 := by rw [← stackLog_verifierLayout]; exact hadm.2.1
+  have hCK : pubPostConst (N := N) (N + candP Lw + 2) (2 ^ 12) ≤ keccakConst N Lw := by
+    unfold pubPostConst keccakConst; omega
   have h2 : ∀ cl, Within N Lw (keccakConst N Lw + 2 * N + candP Lw + 10 * 2 ^ 12 + 16 +
-      4 * (3 * N + 4)) (Steps.iteD 1 (cl.length ≤ 545) (Steps.restPubB prog s ρ
+      4 * (3 * N + 4) + (2 ^ 12 * (pubCandPrice 548 + 1) + 2 * outLanesPrice +
+        (165 ^ 2 + 2 * 165 + 1) + 3000)) (Steps.iteD 1 (cl.length ≤ 545) (Steps.restPubB prog s ρ
         (Steps.firstCandsWith (Steps.stackCands prog s ρ)) input cl dK)) := fun cl ↦
-    iteD_le 1 _ (restPubB_le prog s ρ hcs input cl hK hCK) (by omega)
+    iteD_le' 1 _ (fun hcl ↦ restPubB_le prog s ρ hcs hμ input cl hcl hK hCK)
+      (by unfold restPubConst; omega)
   have h1 := frameB_le (N := N) (stackShapeB_le (verifierLayout prog s).stackLog ρ)
     (busTableB_le prog s (some (keccakRegion prog s)) (candsMapped_le hc fun q _ ↦ toI prog s q)
       input) (le_refl _)

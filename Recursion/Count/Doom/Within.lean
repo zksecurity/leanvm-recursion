@@ -290,6 +290,16 @@ theorem iteD_le (n : ℕ) (c : Prop) [Decidable c] {X : List Ev → List Ev → 
   · have := hX h₀ l hl; omega
   · simp only [step_steps]; exact le_bound_succ (by omega)
 
+theorem iteD_le' (n : ℕ) (c : Prop) [Decidable c] {X : List Ev → List Ev → Counted Bool}
+    {C₁ : ℕ} (hX : c → Within N Lw C₁ X) (h : n + C₁ + 1 ≤ C) :
+    Within N Lw C (Steps.iteD n c X) := by
+  intro h₀ l hl
+  simp only [Steps.iteD, bind_steps, tick]
+  split
+  · rename_i hc
+    have := hX hc h₀ l hl; omega
+  · simp only [step_steps]; exact le_bound_succ (by omega)
+
 theorem iteE_le (n : ℕ) (c : Prop) [Decidable c] {X Y : List Ev → List Ev → Counted Bool}
     {C₁ C₂ : ℕ} (hX : Within N Lw C₁ X) (hY : Within N Lw C₂ Y) (h1 : n + C₁ ≤ C)
     (h2 : n + C₂ ≤ C) : Within N Lw C (Steps.iteE n c X Y) := by

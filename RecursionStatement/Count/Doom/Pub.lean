@@ -9,7 +9,7 @@ module
 public import RecursionStatement.Count.Doom.Bus
 public import RecursionStatement.Doom.Pub
 public import LeanVM.Cost.Bounds.PMLane.ShapeDefs
-public import RecursionStatement.Count.Rel.LeanIsa
+public import RecursionStatement.Count.Rel.Pub
 
 /-!
 # The stack's root and the public input, counted
@@ -24,8 +24,10 @@ which `decodeStacksDistinctPM_eq_decodeStacks` shows computes `decodeStacks` the
 read at `64` steps a column (`BW`, the word tabulated) with rows of at most `Lw` words, the
 word's longest row. Each decoded stack's agreement with the word (`Extraction.agreement`) is an
 oracle call; its listed columns are filtered at a step a column. `M3Holds` asked of a candidate is
-counted (`m3HoldsLeanIsaC`, `RecursionStatement/Count/Rel/LeanIsa.lean`); the other relations
-asked of a candidate (the claims, the public lines, the Keccak predicate) are oracle calls.
+counted (`m3HoldsLeanIsaC`, `RecursionStatement/Count/Rel/LeanIsa.lean`), and so are the
+public-input phase's (`RecursionStatement/Count/Rel/Pub.lean`): the program's claims, the public
+lines, the Keccak predicate along the point. The point read off the claims (`vecOf` at `τmax`,
+at most `30` coordinates, each a lookup in the claim's point) is priced by its own cost.
 -/
 
 namespace Recursion.Steps
@@ -119,29 +121,29 @@ def commitB (prog : LeanIsaProgram) (input : PublicInput) (cands : CandSource pr
 variable (prog : LeanIsaProgram) (s : Sizes) (ρ : ℕ)
   (cs : List Ev → Counted (List (Column (verifierLayout prog s).stackLog)))
 
-/-- **`claimsHoldB`, counted**: an oracle call. -/
-def claimsHoldB (cl : List Verifier.ColumnClaim) (q : Column (verifierLayout prog s).stackLog) :
-    Counted Bool :=
-  step (Doom.claimsHoldB prog s cl q)
+/-- **`outLanesB`, counted**: the point's low coordinates taken, and per output lane a pass over
+the claims, comparing a column and a point of at most `τ_KECCAK` coordinates each. -/
+def outLanesB (cl : List Verifier.ColumnClaim) (p : List E) : Counted Bool := do
+  let pt ← Counted.take (s.τ 5) p
+  Counted.all (List.finRange 25) fun l ↦ Counted.any cl fun c ↦
+    priced (s.τ 5 + 3) (decide (c.column = 113 + l.val) && decide (c.point = pt))
 
-/-- **`outLanesB`, counted**: an oracle call. -/
-def outLanesB (cl : List Verifier.ColumnClaim) (p : List E) : Counted Bool :=
-  step (Doom.outLanesB s cl p)
-
-/-- **`pubPreB`, counted.** -/
+/-- **`pubPreB`, counted**: the stack order once, and per candidate the claims, the public lines
+and the Keccak predicate (`claimsHoldC`, `pubLinesC`, `auxLeanIsaC`). -/
 def pubPreB (cl : List Verifier.ColumnClaim) (input : PublicInput) (p : List E) (h : List Ev) :
     Counted Bool := do
   let qs ← cs h
-  Counted.all qs fun q ↦ Steps.notC (Steps.andC (Steps.andC (Steps.claimsHoldB prog s cl q)
-    (step (decide ((leanIsaInstance prog s).PublicLinesHold input (toI prog s q)))))
-    (step (auxB prog s p q)))
+  let so ← stackOrderC prog s
+  Counted.all qs fun q ↦ Steps.notC (Steps.andC (Steps.andC (claimsHoldC prog s so cl q)
+    (pubLinesC prog s so input q)) (auxLeanIsaC prog s so p q))
 
 /-- **`pubPostB`, counted.** -/
 def pubPostB (cl pc : List Verifier.ColumnClaim) (p : List E) (h : List Ev) : Counted Bool := do
   let qs ← cs h
-  let cl' ← step (cl ++ pc)
-  Counted.all qs fun q ↦ Steps.notC (Steps.andC (Steps.claimsHoldB prog s cl' q)
-    (step (auxB prog s p q)))
+  let so ← stackOrderC prog s
+  let cl' ← Counted.append cl pc
+  Counted.all qs fun q ↦ Steps.notC (Steps.andC (claimsHoldC prog s so cl' q)
+    (auxLeanIsaC prog s so p q))
 
 /-- **`pubPhaseB`, counted.** -/
 def pubPhaseB (input : PublicInput) (cl : List Verifier.ColumnClaim) (p : List E) :
@@ -159,12 +161,13 @@ def pubPartB (input : PublicInput) (cl : List Verifier.ColumnClaim) (p : List E)
       (Steps.frameB (Steps.stackShapeB (verifierLayout prog s).stackLog ρ)
         (Steps.pubPhaseB prog s cs input cl p))
       fun pc ↦ Steps.iteD 1 (pc.length ≤ 3) fun h₁ l₁ ↦ do
-        let cl' ← step (cl ++ pc)
+        let cl' ← Counted.append cl pc
         dK cl' h₁ l₁)
 
-/-- **`pubPointOf`, counted**: an oracle call. -/
-def pubPointOf (cl : List Verifier.ColumnClaim) : Counted (Option (List E)) :=
-  step (Doom.pubPointOf cl)
+/-- **`pubPointOf`, counted**: a pass over the claims to the first on column `113`. -/
+def pubPointOf (cl : List Verifier.ColumnClaim) : Counted (Option (List E)) := do
+  let c ← Counted.find? cl fun c ↦ step (decide (c.column = 113))
+  step (c.map (·.point))
 
 /-- **`restPubB`, counted.** -/
 def restPubB (input : PublicInput) (cl : List Verifier.ColumnClaim)
@@ -173,7 +176,7 @@ def restPubB (input : PublicInput) (cl : List Verifier.ColumnClaim)
   let pt ← Steps.pubPointOf cl
   match pt with
   | some p₀ => do
-    let p ← step
+    let p ← priced (30 * 31 + s.τ 5 + 60)
       ((vecOf (leanIsaInstance prog s).τmax p₀).toList.take (s.τ 5))
     Steps.andC (Steps.andC (Steps.andC (Steps.outLanesB s cl p)
         (Steps.pubPreB prog s cs cl input p h₀))
