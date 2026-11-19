@@ -53,9 +53,8 @@ theorem leanVmB_val₂ (cands : Steps.CandSource prog)
     val₂ (Steps.leanVmB prog input cands dK) =
       Doom.leanVmB prog input (valS prog cands) (fun s ρ cl ↦ val₂ (dK s ρ cl)) := by
   have e : val₂ (Steps.leanVmB prog input cands dK) =
-      val₂ (Steps.bindB (verifyExecutionClaims computedBytecodeValue (bytecodeWords prog)
-        (publicInputDigest input))
-        (Steps.bindB (readAnnouncedSizes (bytecodeWords prog)) (fun _ _ ↦ step false)
+      val₂ (Steps.bindB (CV.verifyExecutionClaimsC (bytecodeWords prog) (publicInputDigest input))
+        (Steps.bindB (CV.readAnnouncedSizesC (bytecodeWords prog)) (fun _ _ ↦ step false)
           fun a h₁ l₁ ↦ do
             tick 1
             match sizesOf a.1 with

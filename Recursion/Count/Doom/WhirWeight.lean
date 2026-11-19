@@ -203,13 +203,14 @@ theorem gluedD_foldRoundsT {n : ℕ} {s : WhirStateT} {lf : List E} {ds : List W
 variable {α : Type}
 
 /-- **A sequence's doom** from its continuation's at the values the first part returns. -/
-theorem bindB_val₂_of (p : VerifierProgram α) (dS : List Ev → List Ev → Counted Bool)
+theorem bindB_val₂_of (p : CProgram α) {q : VerifierProgram α} [hq : Erases p q]
+    (dS : List Ev → List Ev → Counted Bool)
     {dF : α → List Ev → List Ev → Counted Bool} {dF' : α → List Ev → List Ev → Bool}
-    (hF : ∀ l a l₁ l₂, p.retSplit l = some (a, l₁, l₂) → val₂ (dF a) = dF' a) :
-    val₂ (Steps.bindB p dS dF) = Doom.bindB p (val₂ dS) dF' := by
+    (hF : ∀ l a l₁ l₂, q.retSplit l = some (a, l₁, l₂) → val₂ (dF a) = dF' a) :
+    val₂ (Steps.bindB p dS dF) = Doom.bindB q (val₂ dS) dF' := by
   funext h₀ l
-  simp only [val₂, Steps.bindB, Doom.bindB, bind_val, retSplit_val]
-  rcases hr : p.retSplit l with _ | ⟨a, l₁, l₂⟩
+  simp only [val₂, Steps.bindB, Doom.bindB, bind_val, retSplit_val, hq.eq]
+  rcases hr : q.retSplit l with _ | ⟨a, l₁, l₂⟩
   · rfl
   · simp only [bind_val]
     split
