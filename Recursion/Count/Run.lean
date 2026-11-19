@@ -554,6 +554,297 @@ theorem run_roots (ht : ℕ) {α : Type} (p : VerifierProgram α) :
 
 end Run
 
+section Ticks
+
+variable (H : Bytes → Option Digest) (hp : ℕ → ℕ)
+
+theorem openAll_rows (root : Digest) (ht w : ℕ) : ∀ (qs : List ℕ) (os : List Opening)
+    {rows : List (List K)} {rest : List Opening},
+    openAllWithHash (m := Option) H root ht w qs os = some (some (rows, rest)) →
+      rows.length = qs.length ∧ ∀ r ∈ rows, ∃ o ∈ os, r = o.leaf
+  | [], os, rows, rest, h => by
+    simp only [openAllWithHash, pure, Option.some.injEq, Prod.mk.injEq] at h
+    obtain ⟨rfl, -⟩ := h
+    simp
+  | _ :: _, [], _, _, h => by simp [openAllWithHash] at h
+  | q :: qs, o :: os, rows, rest, h => by
+    simp only [openAllWithHash] at h
+    rcases ho : openOneWithHash (m := Option) H root ht w q o with _ | _ | _
+    · simp [ho] at h
+    · simp [ho] at h
+    · rcases hr : openAllWithHash (m := Option) H root ht w qs os with _ | _ | ⟨rows', rest'⟩
+      · simp [ho, hr] at h
+      · simp [ho, hr] at h
+      · simp [ho, hr] at h
+        obtain ⟨rfl, -⟩ := h
+        obtain ⟨h1, h2⟩ := openAll_rows root ht w qs os hr
+        refine ⟨by simp [h1], fun r hr' ↦ ?_⟩
+        rcases List.mem_cons.1 hr' with rfl | hr'
+        · exact ⟨o, List.mem_cons_self, rfl⟩
+        · obtain ⟨o', ho', e⟩ := h2 r hr'
+          exact ⟨o', List.mem_cons_of_mem _ ho', e⟩
+
+/-- **An opened phase's rows**: one per position, each of the commitment's width. -/
+theorem openPhase_rows {root : Digest} {ht w : ℕ} {ps : List ℕ} {phase : List Opening}
+    {rows : List (List K)}
+    (h : openPhaseWithHash (m := Option) H root ht w ps phase = some (some rows)) :
+    rows.length = ps.length ∧ ∀ r ∈ rows, r.length = w := by
+  unfold openPhaseWithHash at h
+  split at h
+  · rename_i hg
+    rcases hr : openAllWithHash (m := Option) H root ht w ps phase with _ | _ | ⟨rows', rest⟩
+    · simp [hr] at h
+    · simp [hr] at h
+    · simp [hr] at h
+      subst h
+      obtain ⟨h1, h2⟩ := openAll_rows H root ht w ps phase hr
+      refine ⟨h1, fun r hr' ↦ ?_⟩
+      obtain ⟨o, ho, rfl⟩ := h2 r hr'
+      exact (hg.1 o ho).1
+  · simp [pure] at h
+
+/-- The roots of a state, of at most `256` words wide. -/
+def RootsNarrow (s : VerifierProgramState) : Prop := ∀ r ∈ s.roots, r.2.2 ≤ 256
+
+theorem rows_shaped {s : VerifierProgramState} (hs : RootsNarrow s) {i : ℕ} {root : Digest}
+    {ht w : ℕ} (hi : s.roots[i]? = some (root, ht, w)) {ps : List ℕ} (hps : ps.length ≤ 256)
+    {phase : List Opening} {rows : List (List K)}
+    (h : openPhaseWithHash (m := Option) H root ht w ps phase = some (some rows)) :
+    RowsShaped rows := by
+  obtain ⟨h1, h2⟩ := openPhase_rows H h
+  have hw := hs _ (List.mem_of_getElem? hi)
+  exact ⟨h1 ▸ hps, fun r hr ↦ (h2 r hr).trans_le hw⟩
+
+/-- **The counted run with history of a paced program**: the run of its events, the steps it
+spends between them, at most its credit and `gapMax` per event. -/
+theorem xrunW_ticks (W : Digest → ℕ → ℕ → Counted Word) (ht : ℕ) {α : Type} :
+    ∀ (p : CProgram α) (n : ℕ) (Q' : α → Prop) (s : VerifierProgramState) (h : List Ev)
+      {c : ℕ} {Q : α → ℕ → Prop}, p.erase.Costs ht n Q' → Paced p c Q → RootsNarrow s →
+      (Steps.xrunW H hp W p s h).steps ≤
+        (Steps.xrunW H hp W (CProgram.ofVP p.erase) s h).steps + c +
+          gapMax * (n + s.openings.length)
+  | .tick m k, n, Q', s, h, c, Q, hc, hpc, hs => by
+    rw [paced_tick] at hpc
+    have := xrunW_ticks W ht k n Q' s h hc hpc.2 hs
+    simp only [Steps.xrunW, CProgram.erase_tick, bind_steps, tick_steps] at this ⊢
+    omega
+  | .ret _, n, Q', s, h, c, Q, hc, hpc, hs => by
+    simp only [Steps.xrunW, CProgram.erase, CProgram.ofVP]; omega
+  | .fail, n, Q', s, h, c, Q, hc, hpc, hs => by
+    simp only [Steps.xrunW, CProgram.erase, CProgram.ofVP]; omega
+  | .read k, n, Q', s, h, c, Q, hc, hpc, hs => by
+    rw [paced_read] at hpc
+    obtain ⟨h1, hk⟩ := hc
+    simp only [CProgram.erase, CProgram.ofVP]
+    rcases hst : s.stream with _ | ⟨x, xs⟩
+    · simp only [Steps.xrunW, hst]; omega
+    · simp only [Steps.xrunW, hst, bind_steps, absorbS, priced_steps, priced_val]
+      rcases absorb (m := Option) keccakPermAnswers s.sponge x dsObserve with _ | sp
+      · simp only [step_steps]; omega
+      · simp only [bind_steps, append_steps, append_val, tick_steps]
+        have := xrunW_ticks W ht (k x) (n - 1) Q' { s with sponge := sp, stream := xs }
+          (h ++ [Ev.read x]) (hk x) (hpc x) hs
+        simp only [gapMax_eq] at this ⊢
+        omega
+  | .sample k, n, Q', s, h, c, Q, hc, hpc, hs => by
+    rw [paced_sample] at hpc
+    obtain ⟨h1, hk⟩ := hc
+    simp only [CProgram.erase, CProgram.ofVP]
+    simp only [Steps.xrunW, bind_steps, squeezeS, priced_steps, priced_val]
+    rcases squeeze (m := Option) keccakPermAnswers s.sponge with _ | r
+    · simp only [step_steps]; omega
+    · simp only [bind_steps, append_steps, append_val, tick_steps]
+      have := xrunW_ticks W ht (k r.1) (n - 4) Q' { s with sponge := r.2 }
+        (h ++ [Ev.sample r.1]) (hk r.1) (hpc r.1) hs
+      simp only [gapMax_eq] at this ⊢
+      omega
+  | .grind b k, n, Q', s, h, c, Q, hc, hpc, hs => by
+    rw [paced_grind] at hpc
+    obtain ⟨h1, hk⟩ := hc
+    simp only [CProgram.erase, CProgram.ofVP]
+    rcases hst : s.stream with _ | ⟨x, xs⟩
+    · simp only [Steps.xrunW, hst]; omega
+    · simp only [Steps.xrunW, hst, bind_steps, absorbS, squeezeS, priced_steps, priced_val]
+      rcases absorb (m := Option) keccakPermAnswers s.sponge x dsPowNonce with _ | sp
+      · simp only [step_steps]; omega
+      · simp only [bind_steps, priced_steps, priced_val]
+        rcases squeeze (m := Option) keccakPermAnswers sp with _ | r
+        · simp only [step_steps]; omega
+        · simp only [bind_steps, tick_steps]
+          by_cases hpow : powOk b r.1 = true
+          · simp only [hpow, ite_true, bind_steps, append_steps, append_val, tick_steps]
+            have := xrunW_ticks W ht k (n - 5) Q' { s with sponge := r.2, stream := xs }
+              (h ++ [Ev.grind b]) hk hpc hs
+            simp only [gapMax_eq] at this ⊢
+            omega
+          · simp only [hpow, Bool.false_eq_true, ite_false]; omega
+  | .commit ht' w k, n, Q', s, h, c, Q, hc, hpc, hs => by
+    rw [paced_commit] at hpc
+    obtain ⟨-, h1, hk⟩ := hc
+    simp only [CProgram.erase, CProgram.ofVP]
+    rcases hst : s.stream with _ | ⟨x0, _ | ⟨x1, xs⟩⟩
+    · simp only [Steps.xrunW, hst]; omega
+    · simp only [Steps.xrunW, hst]; omega
+    · simp only [Steps.xrunW, hst, bind_steps, absorbS, priced_steps, priced_val]
+      rcases absorb (m := Option) keccakPermAnswers s.sponge x0 dsObserve with _ | sp0
+      · simp only [step_steps]; omega
+      · simp only [bind_steps, priced_steps, priced_val]
+        rcases absorb (m := Option) keccakPermAnswers sp0 x1 dsObserve with _ | sp1
+        · simp only [step_steps]; omega
+        · simp only [bind_steps, tick_steps]
+          rcases digestFromHalves (x0, x1) with _ | root
+          · simp only [step_steps]; omega
+          · simp only [bind_steps, append_steps, append_val, tick_steps]
+            have hs' : RootsNarrow
+                { s with sponge := sp1, stream := xs, roots := s.roots ++ [(root, ht', w)] } := by
+              intro r hr
+              rcases List.mem_append.1 hr with hr | hr
+              · exact hs r hr
+              · rw [List.mem_singleton.1 hr]; exact hpc.1
+            have := xrunW_ticks W ht k (n - 2) Q'
+              { s with sponge := sp1, stream := xs, roots := s.roots ++ [(root, ht', w)] }
+              (h ++ [Ev.commit ht' w (W root ht' w).val]) hk hpc.2 hs'
+            simp only [gapMax_eq] at this ⊢
+            omega
+  | .query i ps k, n, Q', s, h, c, Q, hc, hpc, hs => by
+    rw [paced_query] at hpc
+    obtain ⟨h1, hk⟩ := hc
+    simp only [CProgram.erase, CProgram.ofVP]
+    simp only [Steps.xrunW, bind_steps, tick_steps]
+    rcases hr : s.roots[i]? with _ | ⟨root, ht', w⟩ <;>
+      rcases ho : s.openings with _ | ⟨phase, rest⟩
+    · simp only [step_steps]; omega
+    · simp only [step_steps]; omega
+    · simp only [step_steps]; omega
+    · simp only [bind_steps, openS, priced_steps, priced_val]
+      rcases hop : openPhaseWithHash (m := Option) H root ht' w ps phase with _ | _ | rows
+      · simp only [step_steps]; omega
+      · simp only [step_steps]; omega
+      · simp only [bind_steps, append_steps, append_val, tick_steps]
+        have := xrunW_ticks W ht (k rows) (n - openCost ht ps.length) Q' { s with openings := rest }
+          (h ++ [Ev.query rows]) (hk rows) (hpc.2 rows (rows_shaped H hs hr hpc.1 hop)) hs
+        simp only [List.length_cons, gapMax_eq] at this ⊢
+        omega
+
+/-- **The counted run of a paced program**: the run of its events, the steps it spends between
+them, at most its credit and `gapMax` per event. -/
+theorem run_ticks (ht : ℕ) {α : Type} :
+    ∀ (p : CProgram α) (n : ℕ) (Q' : α → Prop) (s : VerifierProgramState)
+      {c : ℕ} {Q : α → ℕ → Prop}, p.erase.Costs ht n Q' → Paced p c Q → RootsNarrow s →
+      (Steps.run H hp p s).steps ≤
+        (Steps.run H hp (CProgram.ofVP p.erase) s).steps + c + gapMax * (n + s.openings.length)
+  | .tick m k, n, Q', s, c, Q, hc, hpc, hs => by
+    rw [paced_tick] at hpc
+    have := run_ticks ht k n Q' s hc hpc.2 hs
+    simp only [Steps.run, CProgram.erase_tick, bind_steps, tick_steps] at this ⊢
+    omega
+  | .ret _, n, Q', s, c, Q, hc, hpc, hs => by
+    simp only [Steps.run, CProgram.erase, CProgram.ofVP]; omega
+  | .fail, n, Q', s, c, Q, hc, hpc, hs => by
+    simp only [Steps.run, CProgram.erase, CProgram.ofVP]; omega
+  | .read k, n, Q', s, c, Q, hc, hpc, hs => by
+    rw [paced_read] at hpc
+    obtain ⟨h1, hk⟩ := hc
+    simp only [CProgram.erase, CProgram.ofVP]
+    rcases hst : s.stream with _ | ⟨x, xs⟩
+    · simp only [Steps.run, hst, step_steps]; omega
+    · simp only [Steps.run, hst, bind_steps, absorbS, priced_steps, priced_val]
+      rcases absorb (m := Option) keccakPermAnswers s.sponge x dsObserve with _ | sp
+      · simp only [step_steps]; omega
+      · simp only [bind_steps, tick_steps]
+        have := run_ticks ht (k x) (n - 1) Q' { s with sponge := sp, stream := xs } (hk x)
+          (hpc x) hs
+        simp only [gapMax_eq] at this ⊢
+        omega
+  | .sample k, n, Q', s, c, Q, hc, hpc, hs => by
+    rw [paced_sample] at hpc
+    obtain ⟨h1, hk⟩ := hc
+    simp only [CProgram.erase, CProgram.ofVP]
+    simp only [Steps.run, bind_steps, squeezeS, priced_steps, priced_val]
+    rcases squeeze (m := Option) keccakPermAnswers s.sponge with _ | r
+    · simp only [step_steps]; omega
+    · simp only [bind_steps, tick_steps]
+      have := run_ticks ht (k r.1) (n - 4) Q' { s with sponge := r.2 } (hk r.1) (hpc r.1) hs
+      simp only [gapMax_eq] at this ⊢
+      omega
+  | .grind b k, n, Q', s, c, Q, hc, hpc, hs => by
+    rw [paced_grind] at hpc
+    obtain ⟨h1, hk⟩ := hc
+    simp only [CProgram.erase, CProgram.ofVP]
+    rcases hst : s.stream with _ | ⟨x, xs⟩
+    · simp only [Steps.run, hst, step_steps]; omega
+    · simp only [Steps.run, hst, bind_steps, absorbS, squeezeS, priced_steps, priced_val]
+      rcases absorb (m := Option) keccakPermAnswers s.sponge x dsPowNonce with _ | sp
+      · simp only [step_steps]; omega
+      · simp only [bind_steps, priced_steps, priced_val]
+        rcases squeeze (m := Option) keccakPermAnswers sp with _ | r
+        · simp only [step_steps]; omega
+        · simp only [bind_steps, tick_steps]
+          by_cases hpow : powOk b r.1 = true
+          · simp only [hpow, ite_true, bind_steps, tick_steps]
+            have := run_ticks ht k (n - 5) Q' { s with sponge := r.2, stream := xs } hk hpc hs
+            simp only [gapMax_eq] at this ⊢
+            omega
+          · simp only [hpow, Bool.false_eq_true, ite_false]; omega
+  | .commit ht' w k, n, Q', s, c, Q, hc, hpc, hs => by
+    rw [paced_commit] at hpc
+    obtain ⟨-, h1, hk⟩ := hc
+    simp only [CProgram.erase, CProgram.ofVP]
+    rcases hst : s.stream with _ | ⟨x0, _ | ⟨x1, xs⟩⟩
+    · simp only [Steps.run, hst, step_steps]; omega
+    · simp only [Steps.run, hst, step_steps]; omega
+    · simp only [Steps.run, hst, bind_steps, absorbS, priced_steps, priced_val]
+      rcases absorb (m := Option) keccakPermAnswers s.sponge x0 dsObserve with _ | sp0
+      · simp only [step_steps]; omega
+      · simp only [bind_steps, priced_steps, priced_val]
+        rcases absorb (m := Option) keccakPermAnswers sp0 x1 dsObserve with _ | sp1
+        · simp only [step_steps]; omega
+        · simp only [bind_steps, tick_steps]
+          rcases digestFromHalves (x0, x1) with _ | root
+          · simp only [step_steps]; omega
+          · simp only [bind_steps, append_steps, append_val, tick_steps]
+            have hs' : RootsNarrow
+                { s with sponge := sp1, stream := xs, roots := s.roots ++ [(root, ht', w)] } := by
+              intro r hr
+              rcases List.mem_append.1 hr with hr | hr
+              · exact hs r hr
+              · rw [List.mem_singleton.1 hr]; exact hpc.1
+            have := run_ticks ht k (n - 2) Q'
+              { s with sponge := sp1, stream := xs, roots := s.roots ++ [(root, ht', w)] } hk
+              hpc.2 hs'
+            simp only [gapMax_eq] at this ⊢
+            omega
+  | .query i ps k, n, Q', s, c, Q, hc, hpc, hs => by
+    rw [paced_query] at hpc
+    obtain ⟨h1, hk⟩ := hc
+    simp only [CProgram.erase, CProgram.ofVP]
+    simp only [Steps.run, bind_steps, tick_steps]
+    rcases hr : s.roots[i]? with _ | ⟨root, ht', w⟩ <;>
+      rcases ho : s.openings with _ | ⟨phase, rest⟩
+    · simp only [step_steps]; omega
+    · simp only [step_steps]; omega
+    · simp only [step_steps]; omega
+    · simp only [bind_steps, openS, priced_steps, priced_val]
+      rcases hop : openPhaseWithHash (m := Option) H root ht' w ps phase with _ | _ | rows
+      · simp only [step_steps]; omega
+      · simp only [step_steps]; omega
+      · simp only [bind_steps, tick_steps]
+        have := run_ticks ht (k rows) (n - openCost ht ps.length) Q' { s with openings := rest }
+          (hk rows) (hpc.2 rows (rows_shaped H hs hr hpc.1 hop)) hs
+        simp only [List.length_cons, gapMax_eq] at this ⊢
+        omega
+
+theorem xrunW_val_ofVP (W : Digest → ℕ → ℕ → Counted Word) {α : Type} (p : CProgram α)
+    (s : VerifierProgramState) (h : List Ev) :
+    (Steps.xrunW H hp W p s h).val = (Steps.xrunW H hp W (CProgram.ofVP p.erase) s h).val := by
+  rw [xrunW_val, xrunW_val, CProgram.erase_ofVP]
+
+theorem run_val_ofVP {α : Type} (p : CProgram α) (s : VerifierProgramState) :
+    (Steps.run H hp p s).val = (Steps.run H hp (CProgram.ofVP p.erase) s).val := by
+  rw [run_val, run_val, CProgram.erase_ofVP]
+
+end Ticks
+
 /-- **The openings of a history are shaped**: at most `256` rows of at most `256` words. -/
 def HistShaped (l : List Ev) : Prop := ∀ rows, Ev.query rows ∈ l → RowsShaped rows
 
@@ -565,6 +856,112 @@ theorem HistShaped.prefix {l₁ l₂ : List Ev} (h : HistShaped (l₁ ++ l₂)) 
 
 theorem HistShaped.suffix {l₁ l₂ : List Ev} (h : HistShaped (l₁ ++ l₂)) : HistShaped l₂ :=
   fun rows hr ↦ h rows (List.mem_append_right _ hr)
+
+theorem HistShaped.snoc {l : List Ev} {e : Ev} (hl : HistShaped l)
+    (he : ∀ rows, e = Ev.query rows → RowsShaped rows) : HistShaped (l ++ [e]) := by
+  intro rows hr
+  rcases List.mem_append.1 hr with hr | hr
+  · exact hl rows hr
+  · exact he rows (List.mem_singleton.1 hr).symm
+
+/-- **The history of a paced program's run is shaped.** -/
+theorem xrunW_shaped (H : Bytes → Option Digest) (hp : ℕ → ℕ) (W : Digest → ℕ → ℕ → Counted Word)
+    {α : Type} (p : CProgram α) : ∀ (s : VerifierProgramState) (h : List Ev) {c : ℕ}
+      {Q : α → ℕ → Prop} {a : α} {s' : VerifierProgramState} {hist : List Ev}, Paced p c Q →
+      RootsNarrow s → HistShaped h → (Steps.xrunW H hp W p s h).val = some (a, s', hist) →
+        HistShaped hist := by
+  induction p with
+  | tick n k ih =>
+    intro s h c Q a s' hist hpc hs hh hr
+    rw [paced_tick] at hpc
+    simp only [Steps.xrunW, bind_val, tick] at hr
+    exact ih s h hpc.2 hs hh hr
+  | ret a =>
+    intro s h c Q a' s' hist _ _ hh hr
+    simp only [Steps.xrunW, step_val, Option.some.injEq, Prod.mk.injEq] at hr
+    obtain ⟨-, -, rfl⟩ := hr
+    exact hh
+  | fail => intro s h c Q a' s' hist _ _ _ hr; simp [Steps.xrunW] at hr
+  | read k ih =>
+    intro s h c Q a' s' hist hpc hs hh
+    rw [paced_read] at hpc
+    rcases hst : s.stream with _ | ⟨x, xs⟩
+    · simp [Steps.xrunW, hst]
+    · simp only [Steps.xrunW, hst, bind_val, absorbS, priced_val]
+      rcases absorb (m := Option) keccakPermAnswers s.sponge x dsObserve with _ | sp
+      · simp
+      · intro hr
+        simp only [bind_val, append_val, tick] at hr
+        exact ih x _ (hpc x) (s := { s with sponge := sp, stream := xs }) hs
+          (hh.snoc (e := Ev.read x) fun _ e ↦ by cases e) hr
+  | sample k ih =>
+    intro s h c Q a' s' hist hpc hs hh
+    rw [paced_sample] at hpc
+    simp only [Steps.xrunW, bind_val, squeezeS, priced_val]
+    rcases squeeze (m := Option) keccakPermAnswers s.sponge with _ | r
+    · simp
+    · intro hr
+      simp only [bind_val, append_val, tick] at hr
+      exact ih r.1 _ (hpc r.1) (s := { s with sponge := r.2 }) hs
+        (hh.snoc (e := Ev.sample r.1) fun _ e ↦ by cases e) hr
+  | grind b k ih =>
+    intro s h c Q a' s' hist hpc hs hh
+    rw [paced_grind] at hpc
+    rcases hst : s.stream with _ | ⟨x, xs⟩
+    · simp [Steps.xrunW, hst]
+    · simp only [Steps.xrunW, hst, bind_val, absorbS, squeezeS, priced_val]
+      rcases absorb (m := Option) keccakPermAnswers s.sponge x dsPowNonce with _ | sp
+      · simp
+      · simp only [bind_val, priced_val]
+        rcases squeeze (m := Option) keccakPermAnswers sp with _ | r
+        · simp
+        · simp only [bind_val, tick]
+          split
+          · intro hr
+            simp only [bind_val, append_val] at hr
+            exact ih _ hpc (s := { s with sponge := r.2, stream := xs }) hs
+              (hh.snoc (e := Ev.grind b) fun _ e ↦ by cases e) hr
+          · simp
+  | commit ht w k ih =>
+    intro s h c Q a' s' hist hpc hs hh
+    rw [paced_commit] at hpc
+    rcases hst : s.stream with _ | ⟨x0, _ | ⟨x1, xs⟩⟩
+    · simp [Steps.xrunW, hst]
+    · simp [Steps.xrunW, hst]
+    · simp only [Steps.xrunW, hst, bind_val, absorbS, priced_val]
+      rcases absorb (m := Option) keccakPermAnswers s.sponge x0 dsObserve with _ | sp0
+      · simp
+      · simp only [bind_val, priced_val]
+        rcases absorb (m := Option) keccakPermAnswers sp0 x1 dsObserve with _ | sp1
+        · simp
+        · simp only [bind_val, tick]
+          rcases digestFromHalves (x0, x1) with _ | root
+          · simp
+          · intro hr
+            simp only [bind_val, append_val] at hr
+            refine ih _ _ hpc.2 ?_ (hh.snoc (e := Ev.commit ht w (W root ht w).val) fun _ e ↦ by cases e) hr
+            intro r hr'
+            rcases List.mem_append.1 hr' with hr' | hr'
+            · exact hs r hr'
+            · rw [List.mem_singleton.1 hr']; exact hpc.1
+  | query i ps k ih =>
+    intro s h c Q a' s' hist hpc hs hh
+    rw [paced_query] at hpc
+    simp only [Steps.xrunW, bind_val, tick]
+    rcases hro : s.roots[i]? with _ | ⟨root, ht', w⟩ <;>
+      rcases ho : s.openings with _ | ⟨phase, rest⟩
+    · simp
+    · simp
+    · simp
+    · simp only [bind_val, openS, priced_val]
+      rcases hop : openPhaseWithHash (m := Option) H root ht' w ps phase with _ | _ | rows
+      · simp
+      · simp
+      · intro hr
+        simp only [bind_val, append_val] at hr
+        have hrows := rows_shaped H hs hro hpc.1 hop
+        exact ih rows _ (hpc.2 rows hrows) (s := { s with openings := rest }) hs
+          (hh.snoc (e := Ev.query rows) fun _ e ↦ by cases e; exact hrows) hr
 
 /-- **The counted walk** `after p l` of a program paced from `c`: at most two steps per event, its
 computation, and one. -/
