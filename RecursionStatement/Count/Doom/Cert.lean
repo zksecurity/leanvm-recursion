@@ -55,7 +55,9 @@ def realB (cands : CandSource prog) (s : Sizes) (ρ : ℕ)
     (Steps.commitB prog input cands (verifierLayout prog s, ρ)) fun _ ↦
       Steps.restB prog input cands s ρ dK
 
-/-- **`leanVmB`, counted**: the program built, then its parts. -/
+/-- **`leanVmB`, counted**: the program built, then its parts at the sizes `s` read off the layout
+the walk of the announced sizes returns; that layout is `verifierLayout prog s`
+(`Recursion.Steps.readAnnouncedSizesC_layout`). -/
 def leanVmB (cands : CandSource prog)
     (dK : Sizes → ℕ → List Verifier.ColumnClaim → List Ev → List Ev → Counted Bool) :
     List Ev → List Ev → Counted Bool := fun h₀ l ↦ do

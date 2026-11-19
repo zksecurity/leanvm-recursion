@@ -73,6 +73,16 @@ two of its events is counted at its operation count. It spends at most `verifier
 its first event and `gapMax = 2^40` more per event (`Recursion.CV.pays_leanVmVerifierProgramC`),
 and each sub-program the doom walks at most `gapMax` before its first event and per event.
 
+**The walk's values.** Three values the doom writes by their definitions are the values the walk
+of the verifier returns, which the counted programs computing them charge: the layout at the
+announced sizes `s`, `verifierLayout prog s` (`Recursion.Steps.readAnnouncedSizesC_layout`), the
+bus phase's result `w.result layout` after its reads `w`
+(`Recursion.Steps.verifyBusBalanceC_retSplit`), and the public input's claims
+`pubClaims layout publicInput r` at its challenge `r` (`Recursion.Steps.publicInputPhaseC_retSplit`).
+The arguments the doom computes between the parts of the verifier it walks (a sumcheck round's
+next claim, the Keccak reduction's first claim, a WHIR level's ladder, enforced sum and next
+state) are not charged in the doom.
+
 **The budget.** At a node with proof `π`, a history has at most `eventsBound π` events (the
 verifier's run costs at most `leanVmCost` quarters, and reads one phase per opening), and the
 committed words' rows at most `bytesSize` of the listed inputs. leanVM's doom at a prefix is within
@@ -91,7 +101,11 @@ escape checker at the node is within `checkerBudget` at that bound
 history within the verifier's lead and `gapMax` per event. The referee's budget
 (`refereeBudget d o`) is the tree's, the seed, and the sum over the tree's nodes of the node's
 budget (`nodeRefereeBudget`), in closed form in the node's proof, the list and the statement's
-sizes.
+sizes. Its dominant term is the three WHIR list tests of `doomBound`: per pair of the at most
+`whirListMax = 2^25` decoded messages of a level, the closeness of each on the listed columns, about
+`2^99.4` steps (`whirClosePrice`), so about `2^150.4` a test and `2^152` a doom; the checker
+evaluates the doom twice at each of at most `eventsBound π + 1` prefixes, `leanVmCost + 1 = 50690` and
+one per phase of the proof's openings, about `2^168.6` at a node.
 
 **`WitnessCIRefereeRunningTime`**: for every depth and output, the counted referee's value is
 `witnessCIReferee compiledGuestWitnessDecoder d o` and it takes at most `refereeBudget d o` steps.

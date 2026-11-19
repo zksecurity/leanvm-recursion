@@ -149,7 +149,9 @@ def pubPostB (cl pc : List Verifier.ColumnClaim) (p : List E) (h : List Ev) : Co
   Counted.all qs fun q ↦ Steps.notC (Steps.andC (claimsHoldC prog s so cl' q)
     (auxLeanIsaC prog s so p q))
 
-/-- **`pubPhaseB`, counted.** -/
+/-- **`pubPhaseB`, counted**, at the claims `pubClaims layout publicInput r`, the value the walk of
+the public-input phase returns at its challenge `r` (`Recursion.Steps.publicInputPhaseC_retSplit`).
+-/
 def pubPhaseB (input : PublicInput) (cl : List Verifier.ColumnClaim) (p : List E) :
     List Ev → List Ev → Counted Bool :=
   Steps.bindB CProgram.sampleChallenge

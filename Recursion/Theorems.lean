@@ -25,6 +25,7 @@ public import Recursion.Rom.Numbers
 public import LeanVM.Cost.Bounds.Guest.Budget
 public import Recursion.Count.Referee
 public import Recursion.Count.Decoder
+public import Recursion.Count.Doom.Returns
 
 /-!
 # The end theorem
@@ -71,7 +72,10 @@ agreement) and each WHIR level's tests (a decoded message's closeness, claim and
 values, the weights evaluated from first-order descriptions) are counted operation by operation,
 doom's tests by their operation counts, and the verifier's computation between two of its events
 at its operation count, on a counted copy of leanVM's verifier program whose erasure is leanVM's.
-Its axioms are Lean's three.
+The layout, the bus phase's result and the public input's claims, which the doom writes by their
+definitions, are the values the walk of the verifier returns (`Steps.readAnnouncedSizesC_layout`,
+`Steps.verifyBusBalanceC_retSplit`, `Steps.publicInputPhaseC_retSplit`). Their axioms are Lean's
+three.
 
 `freshMessageSoundness` is the bound with a number for claims on a fresh message: the statement
 `FreshMessageSoundness` (`RecursionStatement/Fresh.lean`) at leanVM's compiled guest witness
@@ -411,6 +415,18 @@ end Recursion
 /-- info: 'Recursion.decodePrice_compiled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Recursion.decodePrice_compiled
+
+/-- info: 'Recursion.Steps.readAnnouncedSizesC_layout' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.Steps.readAnnouncedSizesC_layout
+
+/-- info: 'Recursion.Steps.verifyBusBalanceC_retSplit' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.Steps.verifyBusBalanceC_retSplit
+
+/-- info: 'Recursion.Steps.publicInputPhaseC_retSplit' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.Steps.publicInputPhaseC_retSplit
 
 /-- info: 'Recursion.freshMessageSoundness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
