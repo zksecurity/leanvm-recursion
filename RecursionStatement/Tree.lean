@@ -10,6 +10,7 @@ module
 public import RecursionStatement.Events
 public import Statement.Theorems
 public import LeanVM.Cost.GuestDecoding
+public import LeanVM.Cost.DecoderSpec
 public import LeanVM.Guest.Batch.Children
 public import Mathlib.Probability.ProbabilityMassFunction.Basic
 public import LeanVM.Facts.DaWith
@@ -27,13 +28,14 @@ digest is the one the outer verifier derives from the DA root (`RootAccepted`): 
 root with its membership challenge, which the outer verifier draws from the root (`daClaimOf`,
 leanVM's `membershipChallengeOf`), or the zero digest without a DA root (`daDigestOf`).
 
-**The tree extractor** (`extractTree D L d s π`). At a node with statement `s` and proof `π`,
-leanVM's extractor on the list `L` (`nodeExecution`) gives an execution of the guest program; the
-guest witness decoder program `D`, a program of leanVM's cost machine, run on it within its size
-bound and budget gives an output, and leanVM's parse of that output gives the node's seed,
-statement and witness (`nodeDecoding`). The children of the decoded witness, each with its
-statement and proof, are the next nodes, to depth `d`. The extractor is a computable function of
-`D`, `L`, `d`, `s` and `π`: no randomness and no search. Its nodes are listed root first, each with
+**The tree extractor** (`extractTree L depth s π`). At a node with statement `s` and proof `π`,
+leanVM's extractor on the list `L` (`nodeExecution`) gives an execution of the guest program; it
+reads the node's witness out of that execution with leanVM's compiled guest witness decoder
+(`Cost.compiledGuestWitnessDecoder`, a program of leanVM's cost machine), run within its size
+bound and budget, whose output leanVM parses into the node's seed, statement and witness
+(`nodeDecoding`). The children of the decoded witness, each with its statement and proof, are the
+next nodes, down to `depth` levels below the root. The extractor is a computable function of `L`,
+`depth`, `s` and `π`: no randomness and no search. Its nodes are listed root first, each with
 its level (`TreeNode`).
 
 **A good tree** (`TreeGood`): every node is explained (`Explained`): its decoding is the deployed
@@ -41,14 +43,13 @@ seed, the node's statement and a witness that satisfies leanVM's node relation (
 that statement; the witness's children are the node's children in the tree.
 
 **What an accepted root should give** to the application: every signature claim of the root
-statement has a raw signature that verifies at some node of the tree, or sits in the claim list of
-a node at depth `d`, the frontier (`SignaturesHeld`); and for the DA root `R`, some node's matrix
-opens the claim the outer verifier derives from `R`, and the matrix's rows are codewords of
-leanDA's Reed–Solomon code (`RowsAreCodewords`), so that `R` is the commitment to a matrix of
-codewords; or the digest is passed to the frontier; or the derived claim's digest is the zero
-digest (`DaHeld`), a preimage of zero under Keccak-256 that no game charges; it is in the
-definition because the guest reads a zero digest as no claim.
--/
+statement has a raw signature that verifies at some node of the tree, or sits in the claim list of a
+node at level `depth`, the frontier (`SignaturesHeld`); and for the DA root `R`, some node's matrix
+opens the claim the outer verifier derives from `R`, and the matrix's rows are codewords of leanDA's
+Reed–Solomon code (`RowsAreCodewords`), so that `R` is the commitment to a matrix of codewords; or
+the digest is passed to the frontier; or the derived claim's digest is the zero digest (`DaHeld`), a
+preimage of zero under Keccak-256 that no game charges; it is in the definition because the guest
+reads a zero digest as no claim. -/
 
 namespace Recursion
 
@@ -78,12 +79,13 @@ def nodeExecution (L : List Bytes) (s : NodeStatement) (π : Proof) :
   Extraction.extract Guest.guestProgram (nodeInput s) guestBytecode (listedAnswers keccakAnswers L)
     L π
 
-/-- **A node's decoding**: the decoder program's output on the node's execution, within its size
-bound and budget, parsed. -/
-def nodeDecoding (D : Cost.MachineProgram) (L : List Bytes) (s : NodeStatement) (π : Proof) :
+/-- **A node's decoding**: the output of leanVM's compiled guest witness decoder on the node's
+execution, within its size bound and budget, parsed. -/
+def nodeDecoding (L : List Bytes) (s : NodeStatement) (π : Proof) :
     Option SeedStatementAndWitness :=
   (nodeExecution L s π).bind fun t ↦
-    (Cost.outputWithin D guestWitnessDecoderSizeBound (guestWitnessDecoderBudget t)
+    (Cost.outputWithin Cost.compiledGuestWitnessDecoder guestWitnessDecoderSizeBound
+      (guestWitnessDecoderBudget t)
       (Cost.encodeGuestWitnessDecoderInput Guest.guestProgram t)).bind Cost.decodeDecoded
 
 /-- A node of the extracted tree: its level, the statement and proof its parent gives it, and its
@@ -99,20 +101,19 @@ structure TreeNode where
   decoding : Option SeedStatementAndWitness
 
 /-- The nodes extracted from the node `(s, π)` at `level`, `depth` levels down, root first. -/
-def treeNodes (D : Cost.MachineProgram) (L : List Bytes) :
+def treeNodes (L : List Bytes) :
     ℕ → ℕ → NodeStatement → Proof → List TreeNode
-  | level, 0, s, π => [⟨level, s, π, nodeDecoding D L s π⟩]
-  | level, depth + 1, s, π => ⟨level, s, π, nodeDecoding D L s π⟩ ::
-      match nodeDecoding D L s π with
+  | level, 0, s, π => [⟨level, s, π, nodeDecoding L s π⟩]
+  | level, depth + 1, s, π => ⟨level, s, π, nodeDecoding L s π⟩ ::
+      match nodeDecoding L s π with
       | some decoding => decoding.witness.children.flatMap fun child ↦
-          treeNodes D L (level + 1) depth child.statement child.proof
+          treeNodes L (level + 1) depth child.statement child.proof
       | none => []
 
-/-- **The tree extractor**: the nodes extracted from the root statement `s` and proof `π`, to
-depth `d`, reading the list `L`. -/
-def extractTree (D : Cost.MachineProgram) (L : List Bytes) (d : ℕ) (s : NodeStatement)
-    (π : Proof) : List TreeNode :=
-  treeNodes D L 0 d s π
+/-- **The tree extractor**: the nodes extracted from the root statement `s` and proof `π`, down to
+`depth` levels below the root, reading the list `L`. -/
+def extractTree (L : List Bytes) (depth : ℕ) (s : NodeStatement) (π : Proof) : List TreeNode :=
+  treeNodes L 0 depth s π
 
 /-! ## Good trees -/
 
@@ -161,21 +162,21 @@ def SphincsBacked (nodes : List TreeNode) (claim : LeanSphincsClaim) : Prop :=
     (claim, signature) ∈ decoding.witness.sphincsSignatures ∧
     Sphincs.verifyWithKeccak claim.1 claim.2 signature = true
 
-/-- **The frontier is closed**: every signature claim of a node at depth `d` is a raw signature's
-claim at that node. -/
-def FrontierClosed (d : ℕ) (nodes : List TreeNode) : Prop :=
-  ∀ n ∈ nodes, n.level = d → ∃ decoding, n.decoding = some decoding ∧
+/-- **The frontier is closed**: every signature claim of a node at level `depth` is a raw
+signature's claim at that node. -/
+def FrontierClosed (depth : ℕ) (nodes : List TreeNode) : Prop :=
+  ∀ n ∈ nodes, n.level = depth → ∃ decoding, n.decoding = some decoding ∧
     (∀ claim ∈ n.statement.claims.xmss, claim ∈ decoding.witness.xmssSignatures.map (·.1)) ∧
     (∀ claim ∈ n.statement.claims.sphincs, claim ∈ decoding.witness.sphincsSignatures.map (·.1))
 
 /-- **What a good tree gives of the root's signature claims**: each has a raw signature in the
 tree or sits in a frontier node's list; where the frontier is closed, each has a raw signature. -/
-def SignaturesHeld (d : ℕ) (s : NodeStatement) (nodes : List TreeNode) : Prop :=
+def SignaturesHeld (depth : ℕ) (s : NodeStatement) (nodes : List TreeNode) : Prop :=
   (∀ claim ∈ s.claims.xmss, XmssBacked nodes claim ∨
-      ∃ n ∈ nodes, n.level = d ∧ claim ∈ n.statement.claims.xmss) ∧
+      ∃ n ∈ nodes, n.level = depth ∧ claim ∈ n.statement.claims.xmss) ∧
     (∀ claim ∈ s.claims.sphincs, SphincsBacked nodes claim ∨
-      ∃ n ∈ nodes, n.level = d ∧ claim ∈ n.statement.claims.sphincs) ∧
-    (FrontierClosed d nodes →
+      ∃ n ∈ nodes, n.level = depth ∧ claim ∈ n.statement.claims.sphincs) ∧
+    (FrontierClosed depth nodes →
       (∀ claim ∈ s.claims.xmss, XmssBacked nodes claim) ∧
       ∀ claim ∈ s.claims.sphincs, SphincsBacked nodes claim)
 
@@ -188,13 +189,14 @@ def RowsAreCodewords (matrix : Da.MatrixWitness) : Prop :=
 verifier derives from `R` and its rows are codewords, so that `R` is the commitment to a matrix of
 codewords; or the root's digest sits at a frontier node; or the derived claim's digest is the zero
 digest. -/
-def DaHeld (d : ℕ) (daRoot : Option Digest) (s : NodeStatement) (nodes : List TreeNode) : Prop :=
+def DaHeld (depth : ℕ) (daRoot : Option Digest) (s : NodeStatement) (nodes : List TreeNode) :
+    Prop :=
   ∀ R, daRoot = some R →
     (∃ n ∈ nodes, ∃ decoding, n.decoding = some decoding ∧ ∃ matrix,
         decoding.witness.daMatrix = some (daClaimOf R, matrix) ∧
         Da.MatrixWitness.Opens R (daClaimOf R).membershipChallenge matrix ∧
         RowsAreCodewords matrix) ∨
-      (∃ n ∈ nodes, n.level = d ∧ n.statement.claims.daDigest = s.claims.daDigest) ∨
+      (∃ n ∈ nodes, n.level = depth ∧ n.statement.claims.daDigest = s.claims.daDigest) ∨
       daDigestOf (some R) = zeroDigest
 
 /-! ## The tree adversary -/
@@ -211,9 +213,9 @@ structure TreeOutput where
   /-- The DA root. -/
   daRoot : Option Digest
 
-/-- **The tree extracted from a tree output**, to depth `d`. -/
-def TreeOutput.tree (D : Cost.MachineProgram) (d : ℕ) (o : TreeOutput) : List TreeNode :=
-  extractTree D o.list d o.statement o.proof
+/-- **The tree extracted from a tree output**, down to `depth` levels below the root. -/
+def TreeOutput.tree (depth : ℕ) (o : TreeOutput) : List TreeNode :=
+  extractTree o.list depth o.statement o.proof
 
 /-- **A matrix of codewords is leanDA's encoding of a message**: the cells of a matrix whose rows
 are codewords form a codeword of leanDA's erasure code, the encoding of one payload per row. -/

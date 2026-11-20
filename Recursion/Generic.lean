@@ -50,7 +50,7 @@ theorem roundsWith_keccak :
     ∀ (rounds : List (E × E)) (claim : E) (sp : Sponge),
       roundsWith keccakPermAnswers rounds claim sp = some (rsRun rounds claim sp)
   | [], _, _ => rfl
-  | g :: rest, claim, sp => by
+  | round :: rest, claim, sp => by
     simp only [roundsWith, roundStepWith_keccak, roundsWith_keccak rest, bind, Option.bind_some,
       pure]
     rfl

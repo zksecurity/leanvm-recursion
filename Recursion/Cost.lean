@@ -1,7 +1,7 @@
 /-
   Recursion.Cost
 
-  The tree extractor's running time, for any decoder program with leanVM's guest soundness.
+  The tree extractor's running time, for leanVM's compiled extractor and decoder.
 -/
 
 module
@@ -32,8 +32,6 @@ open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.C
 open LeanVM.Protocol.KeccakHash LeanVM.Node
 
 public section
-
-variable {D : Cost.MachineProgram}
 
 /-! ## The extractor's run -/
 
@@ -105,32 +103,32 @@ theorem mul_sum_le {α : Type} (l : List α) (f : α → ℕ) {c : ℕ} (h : ∀
 
 /-- **A tree of depth `depth` has at most `(16^(depth+1) − 1)/15` nodes**, written without the
 division: every decoded node has at most `16` children (guest soundness). -/
-theorem length_treeNodes (hG : GuestKnowledgeSoundness D) (L : List Bytes) :
+theorem length_treeNodes (L : List Bytes) :
     ∀ level depth (s : NodeStatement) (π : Proof),
-      15 * (treeNodes D L level depth s π).length + 1 ≤ 16 ^ (depth + 1)
+      15 * (treeNodes L level depth s π).length + 1 ≤ 16 ^ (depth + 1)
   | level, 0, s, π => by simp [treeNodes]
   | level, depth + 1, s, π => by
     have hB : 1 ≤ 16 ^ (depth + 1) := Nat.one_le_pow _ _ (by norm_num)
     rw [pow_succ]
-    cases hd : nodeDecoding D L s π with
+    cases hd : nodeDecoding L s π with
     | none =>
       simp only [treeNodes, hd, List.length_cons, List.length_nil]
       omega
     | some dec =>
       simp only [treeNodes, hd, List.length_cons, List.length_flatMap]
-      have hk : dec.witness.children.length ≤ 16 := (explains_of_nodeDecoding hG hd).2.2
+      have hk : dec.witness.children.length ≤ 16 := (explains_of_nodeDecoding hd).2.2
       have hs := mul_sum_le dec.witness.children
-        (fun c ↦ (treeNodes D L (level + 1) depth c.statement c.proof).length)
+        (fun c ↦ (treeNodes L (level + 1) depth c.statement c.proof).length)
         (c := 16 ^ (depth + 1) - 1) fun c _ ↦ by
-          have := length_treeNodes hG L (level + 1) depth c.statement c.proof
+          have := length_treeNodes L (level + 1) depth c.statement c.proof
           omega
       have hm := Nat.mul_le_mul_right (16 ^ (depth + 1) - 1) hk
       omega
 
-/-- **The node count**: a tree of depth `d` has at most `maxTreeNodes d` nodes. -/
-theorem length_extractTree_le (hG : GuestKnowledgeSoundness D) (L : List Bytes) (d : ℕ)
-    (s : NodeStatement) (π : Proof) : (extractTree D L d s π).length ≤ maxTreeNodes d := by
-  have h := length_treeNodes hG L 0 d s π
+/-- **The node count**: a tree of depth `depth` has at most `maxTreeNodes depth` nodes. -/
+theorem length_extractTree_le (L : List Bytes) (depth : ℕ) (s : NodeStatement) (π : Proof) :
+    (extractTree L depth s π).length ≤ maxTreeNodes depth := by
+  have h := length_treeNodes L 0 depth s π
   exact (Nat.le_div_iff_mul_le (by norm_num)).2 (by unfold extractTree; omega)
 
 /-- A node's runs' budgets are at most the per-node budget. -/
@@ -145,25 +143,17 @@ theorem nodeRunsBudget_le (L : List Bytes) (n : TreeNode) :
     exact decoderBudget_le_of_nodeExecution hn
 
 /-- The runs' budgets are at most the node count times the per-node budget. -/
-theorem treeRunsBudget_le (L : List Bytes) (d : ℕ) (s : NodeStatement) (π : Proof) :
-    treeRunsBudget D L d s π ≤
-      (extractTree D L d s π).length * (nodeExtractorBudget L + nodeDecoderBudget) := by
+theorem treeRunsBudget_le (L : List Bytes) (depth : ℕ) (s : NodeStatement) (π : Proof) :
+    treeRunsBudget L depth s π ≤
+      (extractTree L depth s π).length * (nodeExtractorBudget L + nodeDecoderBudget) := by
   unfold treeRunsBudget
-  have h := List.sum_le_length_nsmul ((extractTree D L d s π).map fun n ↦ nodeExtractorBudget L +
+  have h := List.sum_le_length_nsmul ((extractTree L depth s π).map fun n ↦ nodeExtractorBudget L +
       (nodeExecution L n.statement n.proof).elim 0 guestWitnessDecoderBudget)
     (nodeExtractorBudget L + nodeDecoderBudget) fun x hx ↦ by
       obtain ⟨n, -, rfl⟩ := List.mem_map.1 hx
       exact nodeRunsBudget_le L n
   rw [List.length_map, smul_eq_mul] at h
   exact h
-
-/-- **The tree extractor's running time**, for leanVM's compiled extractor on evaluations and any
-decoder program with leanVM's guest soundness. -/
-theorem extractorRunningTime_of (D : Cost.MachineProgram) (hG : GuestKnowledgeSoundness D) :
-    ExtractorRunningTime Cost.compiledEvaluationsExtractor D :=
-  ⟨nodeExtractionRun_eq, fun L d s π ↦
-    ⟨length_extractTree_le hG L d s π, (treeRunsBudget_le L d s π).trans
-      (Nat.mul_le_mul_right _ (length_extractTree_le hG L d s π))⟩⟩
 
 end
 end Recursion

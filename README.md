@@ -6,7 +6,7 @@ leanVM is a minimal hash-based zkVM for post-quantum Ethereum. Its main job is a
 
 ## The theorem
 
-The adversary is a program $\mathcal{A}$ of leanVM's cost machine. It is run within a budget $t$ on a uniformly random leanXMSS message $m$ and outputs four things: a root statement, a root proof, the data-availability (DA) root it presents with them, and the list $L$ of Keccak-256 inputs it computed. From that output a fixed, computable extractor recovers a tree of proofs and witnesses down to a depth $d$. If Keccak satisfies the hypothesis below for a cost $c_K$ of one Keccak-f evaluation, then
+The adversary is a program $\mathcal{A}$ of leanVM's cost machine. It is run within a budget $t$ on a uniformly random leanXMSS message $m$ and outputs four things: a root statement, a root proof, the data-availability (DA) root it presents with them, and the list $L$ of Keccak-256 inputs it computed. From that output a fixed, computable extractor recovers a tree of proofs and witnesses down to a depth $d$ (`depth` in Lean); it reads each node's witness out of an execution with leanVM's compiled guest witness decoder. If Keccak satisfies the hypothesis below for a cost $c_K$ of one Keccak-f evaluation, then
 
 ```math
 \Pr_{m}\big[\,\text{root accepted} \,\wedge\, \text{a claim on } m \text{ not held} \,\wedge\, \text{no awareness break} \,\wedge\, \text{no collision}\,\big] \;\le\; e_{d,t} \cdot \big(2^{-128} + 2^{-177}\big) + 3\,|\mathcal{A}|\,t \cdot 2^{-256},
@@ -16,27 +16,27 @@ where $e_{d,t} = t/c_K + 12674 \cdot (16^{d+1} - 1)/15$ counts the Keccak-f eval
 
 ```lean
 theorem aggregationSoundness (keccakCost : ℕ)
-    (hKeccak : ∀ (A : Cost.MachineProgram) (d budget : ℕ),
-      Pr[message | ∃ o ∈ A.treeOutput budget message, EscapeOnMessage D d message o] ≤
-          keccakEvaluations keccakCost d budget * roundError + A.size * budget * 2⁻¹ ^ 256 ∧
-      Pr[message | ∃ o ∈ A.treeOutput budget message, BadBatchingOnMessage D d message o] ≤
-          keccakEvaluations keccakCost d budget * batchingError + A.size * budget * 2⁻¹ ^ 256 ∧
-      Pr[message | ∃ o ∈ A.treeOutput budget message, BadMembershipOnMessage D d message o] ≤
-          keccakEvaluations keccakCost d budget * membershipError + A.size * budget * 2⁻¹ ^ 256)
-    (A : Cost.MachineProgram) (d budget : ℕ) :
+    (hKeccak : ∀ (A : Cost.MachineProgram) (depth budget : ℕ),
+      Pr[message | ∃ o ∈ A.treeOutput budget message, EscapeOnMessage depth message o] ≤
+          keccakEvaluations keccakCost depth budget * roundError + A.size * budget * 2⁻¹ ^ 256 ∧
+      Pr[message | ∃ o ∈ A.treeOutput budget message, BadBatchingOnMessage depth message o] ≤
+          keccakEvaluations keccakCost depth budget * batchingError + A.size * budget * 2⁻¹ ^ 256 ∧
+      Pr[message | ∃ o ∈ A.treeOutput budget message, BadMembershipOnMessage depth message o] ≤
+          keccakEvaluations keccakCost depth budget * membershipError + A.size * budget * 2⁻¹ ^ 256)
+    (A : Cost.MachineProgram) (depth budget : ℕ) :
     Pr[message | ∃ o ∈ A.treeOutput budget message,
-        RootAccepted o.statement o.proof o.daRoot ∧ ¬ MessageClaimsHeld D d message o ∧
-        ¬ BreaksAwareness D d o ∧ ¬ FindsCollision D d o] ≤
-      keccakEvaluations keccakCost d budget * (2⁻¹ ^ 128 + 2⁻¹ ^ 177) +
+        RootAccepted o.statement o.proof o.daRoot ∧ ¬ MessageClaimsHeld depth message o ∧
+        ¬ BreaksAwareness depth o ∧ ¬ FindsCollision depth o] ≤
+      keccakEvaluations keccakCost depth budget * (2⁻¹ ^ 128 + 2⁻¹ ^ 177) +
         3 * A.size * budget * 2⁻¹ ^ 256
 ```
 
-`D` is the decoder program the extractor uses to read a witness out of an execution. `AggregationSoundness D` in `RecursionStatement/Aggregation.lean` is this statement with `D` as a parameter, and `Recursion/Theorems.lean` proves it at leanVM's own decoder, `compiledGuestWitnessDecoder`.
+`AggregationSoundness` in `RecursionStatement/Aggregation.lean` is this statement, and `Recursion/Theorems.lean` proves it.
 
 **The adversary and the probability.**
 
 - `Pr[message | E]` is the probability that a uniformly random message has the property `E`.
-- `A.treeOutput budget message` is the program's output on the message: `A` run on the message within the budget, at its own size `A.size`, its output parsed as a tree output. It is `none` when the run does not finish within the budget or the output does not parse, so `∃ o ∈ A.treeOutput budget message, E` says that the run gives an output `o` with the property `E`.
+- `A.treeOutput budget message` is the program's output on the message: `A` run on the message, its output if the run's price is at most the budget, parsed as a tree output. It is `none` when the run does not finish within the budget or the output does not parse, so `∃ o ∈ A.treeOutput budget message, E` says that the run gives an output `o` with the property `E`.
 - `A.size` counts one per node of the program's function bodies, and a number literal by its 64-bit limbs.
 
 **The hypothesis**, `hKeccak`, is the assumption on Keccak that the number rests on. It quantifies over every program, depth and budget, and bounds three events, each with no collision among the listed inputs, by the Keccak-f evaluations in play times the error of a challenge, plus $|\mathcal{A}|\,t \cdot 2^{-256}$. Its one parameter is `keccakCost`.
@@ -47,7 +47,7 @@ theorem aggregationSoundness (keccakCost : ℕ)
 - `BadBatchingOnMessage` is a bad batching challenge at a node that carries the message and has a child that carries it.
 - `BadMembershipOnMessage` is a bad membership challenge for a DA root that depends on the message: a node's matrix opens the claim the outer verifier derives from the root, while a row is not a codeword.
 - `keccakCost`, written $c_K$, is the least number of steps of the cost machine in which the adversary evaluates Keccak-f. A smaller value is a weaker hypothesis and a weaker bound; at $c_K = 1$ the hypothesis counts one evaluation per step. leanVM's compiled Keccak-f costs at most 335259 (its `keccakF_cost`), so a value above that is not believable.
-- `keccakEvaluations keccakCost d budget` is $t/c_K + 12674 \cdot$ `maxTreeNodes d`, the Keccak-f evaluations in play: those the program can pay for, and the verifier's on the proofs of a tree of depth $d$, at most 12674 permutation calls on each of at most `maxTreeNodes d` $= (16^{d+1} - 1)/15$ nodes (`extractorRunningTime`).
+- `keccakEvaluations keccakCost depth budget` is $t/c_K + 12674 \cdot$ `maxTreeNodes depth`, the Keccak-f evaluations in play: those the program can pay for, and the verifier's on the proofs of a tree of depth $d$, at most 12674 permutation calls on each of at most `maxTreeNodes depth` $= (16^{d+1} - 1)/15$ nodes (`extractorRunningTime`).
 - `roundError`, `batchingError` and `membershipError` are the errors of the three places where Keccak computes a challenge: a group of challenges in leanVM's round-by-round soundness proof, the challenges that combine the claims of child proofs, and the challenge derived from a DA root. Each bounds the probability that a uniformly random challenge is bad.
 - `A.size * budget * 2⁻¹ ^ 256` is the price of answers stored in the program: a program of size $|\mathcal{A}|$ can contain winning outputs for about $|\mathcal{A}|$ messages, found beforehand.
 - The bound is vacuous when the Keccak-f evaluations in play reach $2^{128}$.
@@ -65,12 +65,12 @@ The hypothesis is stated for the events of leanVM's own proof system and not as 
   - leanVM's verifier, run with the real Keccak, accepts the root proof for the root statement.
   - The statement's deferred claim on the guest bytecode holds, a check the outer verifier makes itself.
   - The statement's DA digest is the one the outer verifier expects for the DA root. The outer verifier derives a membership challenge from the root with a Keccak sponge, as leanDA's `membership_challenge` does, and expects the digest of the root with that challenge. Without a DA root it expects the zero digest.
-- The tree holds the root's claims on the message (`MessageClaimsHeld`) when two things hold in the tree extracted down to depth `d`.
-  - Every leanXMSS or leanSPHINCS claim of the root statement on the message has a signature in the tree that verifies, or was passed down to depth `d`, where extraction stopped.
+- The tree holds the root's claims on the message (`MessageClaimsHeld`) when two things hold in the tree extracted down to depth $d$.
+  - Every leanXMSS or leanSPHINCS claim of the root statement on the message has a signature in the tree that verifies, or was passed down to depth $d$, where extraction stopped.
   - A DA root that depends on the message is held (`DaHeld`).
 - The tree holds the DA root (`DaHeld`) when one of three things is the case.
   - Some node of the tree holds a matrix whose Merkle root is the DA root, which passes the membership test at the root's challenge, and whose rows are codewords of leanDA's Reed–Solomon code.
-  - The claim was passed down to depth `d`.
+  - The claim was passed down to depth $d$.
   - The DA digest derived from the root is the zero digest. The guest reads a zero digest as no claim, so this case is in the definition. It needs a preimage of zero under Keccak-256, and nothing in the bound charges it.
 - `BreaksAwareness` and `FindsCollision` are two of the five games described below. The event is that the output wins neither, so by a union bound the probability that the root is accepted and a claim on the message is not held is at most the theorem's bound plus the probabilities that the output wins the awareness game and the collision game.
 
@@ -101,20 +101,20 @@ Each game is a property of the adversary's output, and the adversary wins it whe
 In Lean the games are five one-line definitions over the extracted tree:
 
 ```lean
-def BreaksAwareness (D : Cost.MachineProgram) (d : ℕ) (o : TreeOutput) : Prop :=
-  ∃ n ∈ o.tree D d, Unaware o.list n
+def BreaksAwareness (depth : ℕ) (o : TreeOutput) : Prop :=
+  ∃ n ∈ o.tree depth, Unaware o.list n
 
-def BreaksWitnessCI (D : Cost.MachineProgram) (d : ℕ) (o : TreeOutput) : Prop :=
-  ∃ n ∈ o.tree D d, EscapeAt o.list n
+def BreaksWitnessCI (depth : ℕ) (o : TreeOutput) : Prop :=
+  ∃ n ∈ o.tree depth, EscapeAt o.list n
 
-def BreaksBatchCI (D : Cost.MachineProgram) (d : ℕ) (o : TreeOutput) : Prop :=
-  ∃ n ∈ o.tree D d, BatchBadAt n
+def BreaksBatchCI (depth : ℕ) (o : TreeOutput) : Prop :=
+  ∃ n ∈ o.tree depth, BatchBadAt n
 
-def BreaksMembershipCI (D : Cost.MachineProgram) (d : ℕ) (o : TreeOutput) : Prop :=
-  ∃ n ∈ o.tree D d, MembershipBadAt n
+def BreaksMembershipCI (depth : ℕ) (o : TreeOutput) : Prop :=
+  ∃ n ∈ o.tree depth, MembershipBadAt n
 
-def FindsCollision (D : Cost.MachineProgram) (d : ℕ) (o : TreeOutput) : Prop :=
-  ListCollision o.list ∨ (∃ n ∈ o.tree D d, DigestCollisionAt n) ∨ DaClaimCollision D d o
+def FindsCollision (depth : ℕ) (o : TreeOutput) : Prop :=
+  ListCollision o.list ∨ (∃ n ∈ o.tree depth, DigestCollisionAt n) ∨ DaClaimCollision depth o
 ```
 
 **Doom and bad challenges.** What "bad challenge" means in the first two games is taken from leanVM's soundness proof. That proof follows a transcript round by round and calls a prefix *doomed* when, roughly, no candidate for the committed data satisfies all the claims made so far. When no valid execution can be extracted, the transcript is doomed as soon as the prover has committed, no later prover message changes that, and an accepted transcript is not doomed at the end. So some group of verifier challenges must take the transcript from doomed to not doomed, which we call an *escape*. For random challenges an escape is unlikely. With a real hash the challenges are computed by Keccak from the transcript, and a challenge is *bad* when it takes a doomed transcript out of doom.
@@ -185,16 +185,16 @@ theorem singleProofCore (prog : LeanIsaProgram) (input : PublicInput) (π : Proo
 
 The four events are an unlisted hash input, a collision among the listed inputs, a bad column query over a word the list leaves incomplete, and every other bad challenge. The first and third make up the awareness game, and the fourth is the witness game.
 
-**The tree.** In the recursive setting the program is leanVM's aggregation program, the *guest*. A node of the tree has a statement, which is a list of signature claims and a data-availability claim. Its witness holds raw signatures, a data matrix and child nodes with their own statements and proofs. The tree extractor repeats the single-proof extraction level by level. At a node it runs leanVM's extractor on the list to get an execution of the guest, runs the decoder program on that execution to read off the node's witness, and continues with the witness's children.
+**The tree.** In the recursive setting the program is leanVM's aggregation program, the *guest*. A node of the tree has a statement, which is a list of signature claims and a data-availability claim. Its witness holds raw signatures, a data matrix and child nodes with their own statements and proofs. The tree extractor repeats the single-proof extraction level by level. At a node it runs leanVM's extractor on the list to get an execution of the guest, runs the decoder on that execution to read off the node's witness, and continues with the witness's children.
 
 ```lean
-def treeNodes (D : Cost.MachineProgram) (L : List Bytes) :
+def treeNodes (L : List Bytes) :
     ℕ → ℕ → NodeStatement → Proof → List TreeNode
-  | level, 0, s, π => [⟨level, s, π, nodeDecoding D L s π⟩]
-  | level, depth + 1, s, π => ⟨level, s, π, nodeDecoding D L s π⟩ ::
-      match nodeDecoding D L s π with
+  | level, 0, s, π => [⟨level, s, π, nodeDecoding L s π⟩]
+  | level, depth + 1, s, π => ⟨level, s, π, nodeDecoding L s π⟩ ::
+      match nodeDecoding L s π with
       | some decoding => decoding.witness.children.flatMap fun child ↦
-          treeNodes D L (level + 1) depth child.statement child.proof
+          treeNodes L (level + 1) depth child.statement child.proof
       | none => []
 ```
 
@@ -210,16 +210,16 @@ It is an ordinary computable function of the adversary's output: no randomness, 
 If the root is accepted, the tree is good, or an event of the awareness, witness, batching or collision game holds at one of its nodes (`treeSoundness`). The step from a good tree to the root's claims adds two events. A node's DA claim whose digest equals the expected one without being the claim the outer verifier derives is a collision. A matrix that opens the derived claim with a row that is not a codeword breaks the membership game.
 
 ```lean
-theorem applicationSoundness (D : Cost.MachineProgram) (hG : GuestKnowledgeSoundness D)
-    (L : List Bytes) (d : ℕ) (s : NodeStatement) (π : Proof) {daRoot : Option Digest}
-    (h : RootAccepted s π daRoot) :
-    (SignaturesHeld d s (extractTree D L d s π) ∧ DaHeld d daRoot s (extractTree D L d s π)) ∨
-      (∃ n ∈ extractTree D L d s π, NodeEvent L n) ∨
-      DaClaimCollisionIn daRoot (extractTree D L d s π) ∨
-      ∃ n ∈ extractTree D L d s π, MembershipBadAt n
+theorem applicationSoundness (L : List Bytes) (depth : ℕ) (s : NodeStatement) (π : Proof)
+    {daRoot : Option Digest} (h : RootAccepted s π daRoot) :
+    (SignaturesHeld depth s (extractTree L depth s π) ∧
+        DaHeld depth daRoot s (extractTree L depth s π)) ∨
+      (∃ n ∈ extractTree L depth s π, NodeEvent L n) ∨
+      DaClaimCollisionIn daRoot (extractTree L depth s π) ∨
+      ∃ n ∈ extractTree L depth s π, MembershipBadAt n
 ```
 
-`NodeEvent L n` is the disjunction of the events of the awareness, witness, batching and collision games at the node `n`. The statement has no probability in it. It holds for every decoder program `D` that satisfies leanVM's guest soundness statement, the hypothesis `hG`, which leanVM proves for its own decoder, `compiledGuestWitnessDecoder`.
+`NodeEvent L n` is the disjunction of the events of the awareness, witness, batching and collision games at the node `n`. The statement has no probability in it. Its proof uses leanVM's guest soundness theorem for its compiled decoder (`compiledGuestKnowledgeSoundness`).
 
 **The event is at a node that carries the message.** The hypothesis bounds bad challenges only where the transcript absorbs the message, so the proof follows a claim on the message that is not held down the tree. At an explained node the claim is backed by a signature or passed to a child whose statement lists it, and that child's proof is accepted unless the node's batching challenge is bad. A claim that is neither backed nor at depth $d$ therefore ends at a node that lists it and has an event of its own proof, or that passes it to a child and has a bad batching challenge (`xmss_claim_event`, `sphincs_claim_event`). The same holds for the digest of a DA root that depends on the message (`da_digest_event`).
 
@@ -241,33 +241,33 @@ word operations. In Lean:
 theorem nodeExtractionComputed (L : List Bytes) (s : NodeStatement) (π : Proof) :
     nodeExtractionRun compiledEvaluationsExtractor L s π = nodeExecution L s π
 
-theorem extractorRunningTime (L : List Bytes) (d : ℕ) (s : NodeStatement) (π : Proof) :
-    (extractTree compiledGuestWitnessDecoder L d s π).length ≤ maxTreeNodes d ∧
-      treeRunsBudget compiledGuestWitnessDecoder L d s π ≤
-        maxTreeNodes d * (nodeExtractorBudget L + nodeDecoderBudget)
+theorem extractorRunningTime (L : List Bytes) (depth : ℕ) (s : NodeStatement) (π : Proof) :
+    (extractTree L depth s π).length ≤ maxTreeNodes depth ∧
+      treeRunsBudget L depth s π ≤
+        maxTreeNodes depth * (nodeExtractorBudget L + nodeDecoderBudget)
 ```
 
 The first theorem says that the extractor program computes the execution the tree extractor uses at each node, within the budget `nodeExtractorBudget L`. That budget is leanVM's extractor budget at the largest stack its verifier admits, $2^{30}$ rows, and at the list's length.
 
-The second theorem has two parts. A tree of depth $d$ has at most `maxTreeNodes d` $= (16^{d+1} - 1)/15$ nodes, because leanVM's guest soundness gives every decoded node at most 16 children. And the budgets of all runs behind the tree add up to at most that many nodes times `nodeExtractorBudget L + nodeDecoderBudget`. The decoder's budget is leanVM's at $2^{35}$ steps and $2^{30}$ words of memory, the largest an extracted execution has.
+The second theorem has two parts. A tree of depth $d$ has at most `maxTreeNodes depth` $= (16^{d+1} - 1)/15$ nodes, because leanVM's guest soundness gives every decoded node at most 16 children. And the budgets of all runs behind the tree add up to at most that many nodes times `nodeExtractorBudget L + nodeDecoderBudget`. The decoder's budget is leanVM's at $2^{35}$ steps and $2^{30}$ words of memory, the largest an extracted execution has.
 
 For a list of $2^{20}$ inputs, a node's extractor budget is $2^{82} + 2^{54.1}$ word operations, the first term being leanVM's worst-case price for list decoding at the largest stack, and its decoder budget is about $2^{56.3}$. A tree of depth 2 has at most 273 nodes, about $2^{90.1}$ word operations in all.
 
 **The whole extractor as one program.** The two theorems above count the runs and leave out the work between them. A second statement counts that work too, for the tree extractor written as one program of the cost machine. The program contains leanVM's compiled extractor and decoder and calls them at each node. The rest is compiled with leanVM's compiler: the guest's seed and the Keccak-256 evaluations at the listed inputs, computed once, and at each node the statement's digest, the copy of the execution's memory into the decoder's input, and the node's children. Keccak-256 over bytes is compiled on top of leanVM's compiled Keccak-f[1600]. In Lean:
 
 ```lean
-theorem treeExtractorRunningTime (L : List Bytes) (d : ℕ) (s : NodeStatement) (π : Proof) :
+theorem treeExtractorRunningTime (L : List Bytes) (depth : ℕ) (s : NodeStatement) (π : Proof) :
     (Cost.outputWithin TreeProgram.treeExtractorProgram treeExtractorSizeBound
-        (treeExtractorBudget L d s) (encodeTreeExtractorInput L d s π)).bind decodeTree =
-      some (extractTree compiledGuestWitnessDecoder L d s π)
+        (treeExtractorBudget L depth s) (encodeTreeExtractorInput L depth s π)).bind decodeTree =
+      some (extractTree L depth s π)
 ```
 
-The program's input is the guest program, the list, the depth, the root statement and its proof. Its size, 473982, is within `treeExtractorSizeBound`, the sum of leanVM's two size bounds. Its output, parsed, is the tree the extractor defines. The budget `treeExtractorBudget L d s` has four parts:
+The program's input is the guest program, the list, the depth, the root statement and its proof. Its size, 473982, is within `treeExtractorSizeBound`, the sum of leanVM's two size bounds. Its output, parsed, is the tree the extractor defines. The budget `treeExtractorBudget L depth s` has four parts:
 
 - the seed;
 - the listed evaluations, at most four blocks of Keccak-256 per input;
 - the root statement's digest, at the root statement's size, because the program hashes the root statement and reads every other statement off a decoded witness;
-- `maxTreeNodes d` times a node's budget.
+- `maxTreeNodes depth` times a node's budget.
 
 A node's budget is the two budgets above, plus the digest of a statement that a decoded witness can hold (at most $2^{30}$ claims and 24 deferred cells), the memory copy, and a constant and a term in the limbs of $d$ for building the tree. Each Keccak-256 call is priced per block of 136 bytes, at most 774000 for a block, of which leanVM's Keccak-f costs 335259.
 
@@ -357,7 +357,7 @@ Statements:
 | `RecursionStatement/Events.lean` | The events of one proof. |
 | `RecursionStatement/Tree.lean` | The tree adversary, the tree extractor, and what a good tree and an accepted root are. |
 | `RecursionStatement/Games.lean` | The five games and the witness game's referee. |
-| `RecursionStatement/Aggregation.lean` | The statement of the theorem, with the decoder as a parameter and its hypothesis on Keccak written out. |
+| `RecursionStatement/Aggregation.lean` | The statement of the theorem, with its hypothesis on Keccak written out. |
 | `RecursionStatement/BadChallenges.lean` | The bad challenges of a transcript read on a larger list, and the bound on their share. |
 | `RecursionStatement/Cost.lean` | The extractor's running time: the runs at each node, and the tree extractor as one program with its budget. |
 | `RecursionStatement/Check.lean`, `Doom.lean`, `Doom/` | leanVM's doom as a program with the two segments of Keccak-f[1600] as parameters, and the parts of the referee. |

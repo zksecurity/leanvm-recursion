@@ -36,8 +36,8 @@ Keccak that falls into the set of bad challenges of its round. leanVM's doom is 
 reads each committed word on its listed columns, those with an opening the list explains; the other
 columns are left empty.
 
-**The games**, each a predicate on the tree adversary's output (`TreeOutput`), for a decoder
-program `D` and a depth `d`:
+**The games**, each a predicate on the tree adversary's output (`TreeOutput`) and the tree
+extracted from it down to `depth` levels:
 
 * **Awareness** (`BreaksAwareness`): the adversary knows what it hashes. It is broken when, at some
   node of the extracted tree, the accepted run hashes an input outside the list (`Unlisted`), or a
@@ -131,24 +131,24 @@ def daClaimPreimage (claim : DaClaim) : Bytes :=
 
 /-- **Awareness is broken**: at some node of the extracted tree, the accepted run hashes an input
 outside the list, or its challenges leave doom over a word the list leaves incomplete. -/
-def BreaksAwareness (D : Cost.MachineProgram) (d : ℕ) (o : TreeOutput) : Prop :=
-  ∃ n ∈ o.tree D d, Unaware o.list n
+def BreaksAwareness (depth : ℕ) (o : TreeOutput) : Prop :=
+  ∃ n ∈ o.tree depth, Unaware o.list n
 
 /-- **Witness correlation intractability is broken**: at some node, a group of challenges computed
 by Keccak leaves doom, opening no column, or opening columns over words the list holds
 completely. -/
-def BreaksWitnessCI (D : Cost.MachineProgram) (d : ℕ) (o : TreeOutput) : Prop :=
-  ∃ n ∈ o.tree D d, EscapeAt o.list n
+def BreaksWitnessCI (depth : ℕ) (o : TreeOutput) : Prop :=
+  ∃ n ∈ o.tree depth, EscapeAt o.list n
 
 /-- **Batching correlation intractability is broken**: at some node, a batching challenge
 computed by Keccak is bad for the children's claims. -/
-def BreaksBatchCI (D : Cost.MachineProgram) (d : ℕ) (o : TreeOutput) : Prop :=
-  ∃ n ∈ o.tree D d, BatchBadAt n
+def BreaksBatchCI (depth : ℕ) (o : TreeOutput) : Prop :=
+  ∃ n ∈ o.tree depth, BatchBadAt n
 
 /-- **Membership correlation intractability is broken**: at some node, the membership challenge the
 outer verifier draws from a root is bad for the matrix committed to it. -/
-def BreaksMembershipCI (D : Cost.MachineProgram) (d : ℕ) (o : TreeOutput) : Prop :=
-  ∃ n ∈ o.tree D d, MembershipBadAt n
+def BreaksMembershipCI (depth : ℕ) (o : TreeOutput) : Prop :=
+  ∃ n ∈ o.tree depth, MembershipBadAt n
 
 /-- **A DA claim collision among the nodes**: a node's matrix opens a DA claim whose digest hashes
 different bytes from, and has the digest of, the claim the outer verifier derives from the DA
@@ -160,28 +160,28 @@ def DaClaimCollisionIn (daRoot : Option Digest) (nodes : List TreeNode) : Prop :
       keccak256 (daClaimPreimage claim) = keccak256 (daClaimPreimage (daClaimOf R))
 
 /-- **A DA claim collision** in the extracted tree. -/
-def DaClaimCollision (D : Cost.MachineProgram) (d : ℕ) (o : TreeOutput) : Prop :=
-  DaClaimCollisionIn o.daRoot (o.tree D d)
+def DaClaimCollision (depth : ℕ) (o : TreeOutput) : Prop :=
+  DaClaimCollisionIn o.daRoot (o.tree depth)
 
 /-- **A collision is found**: two listed inputs with one Keccak-256 digest, or at some node two
 statement-digest candidates with one digest, or a DA claim collision. -/
-def FindsCollision (D : Cost.MachineProgram) (d : ℕ) (o : TreeOutput) : Prop :=
-  ListCollision o.list ∨ (∃ n ∈ o.tree D d, DigestCollisionAt n) ∨ DaClaimCollision D d o
+def FindsCollision (depth : ℕ) (o : TreeOutput) : Prop :=
+  ListCollision o.list ∨ (∃ n ∈ o.tree depth, DigestCollisionAt n) ∨ DaClaimCollision depth o
 
 /-! ## The referee of the witness-CI game -/
 
 /-- **The witness-CI referee**: the escape game at leanVM's computed doom, at every node of the
 computed tree; on a list without a collision it decides `BreaksWitnessCI`. The codewords doom reads
 are found by list decoding. -/
-def witnessCIReferee (D : Cost.MachineProgram) (d : ℕ) (o : TreeOutput) : Bool :=
-  (o.tree D d).any fun n ↦
+def witnessCIReferee (depth : ℕ) (o : TreeOutput) : Bool :=
+  (o.tree depth).any fun n ↦
     escapeGame Guest.guestProgram (nodeInput n.statement) keccakAnswers keccakPermAnswers o.list
       n.proof
 
 /-- **The referee decides the witness-CI game** on a list without a collision. -/
 def WitnessCIRefereeDecides : Prop :=
-  ∀ (D : Cost.MachineProgram) (d : ℕ) (o : TreeOutput),
-    witnessCIReferee D d o = true ↔ ¬ ListCollision o.list ∧ BreaksWitnessCI D d o
+  ∀ (depth : ℕ) (o : TreeOutput),
+    witnessCIReferee depth o = true ↔ ¬ ListCollision o.list ∧ BreaksWitnessCI depth o
 
 end
 end Recursion

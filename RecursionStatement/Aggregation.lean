@@ -23,19 +23,19 @@ false statement written into it. The statement here is about claims on a uniform
 drawn after the program is fixed. A statement's digest is the public input of its proof, so the
 message enters every challenge of the proof of a statement that lists a claim on it.
 
-**The adversary** is a program `A` of leanVM's cost machine, run at its own size within a budget on
-a uniformly random leanXMSS message, its output parsed as a tree output (`A.treeOutput budget
-message`). `Pr[message | E]` is the probability that a uniformly random message has the property
-`E` (`messageProbability`).
+**The adversary** is a program `A` of leanVM's cost machine, run within a budget on a uniformly
+random leanXMSS message, its output parsed as a tree output (`A.treeOutput budget message`).
+`Pr[message | E]` is the probability that a uniformly random message has the property `E`
+(`messageProbability`).
 
-**The claims on the message are held** (`MessageClaimsHeld D d message o`) when every leanXMSS and
-leanSPHINCS claim of the root statement on the message has a raw signature in the tree extracted to
-depth `d` or sits in a frontier node's list, and a DA root that depends on the message is held
-(`DaHeld`). A DA root depends on the message when it reaches it through the listed inputs
-(`ReachesMessage`): it is the Keccak-256 digest of a listed input that contains the message's
-bytes, or that contains a digest that reaches the message. A matrix with the message in a cell has
-a root that depends on the message when the inputs of the cell's Merkle path are listed; any other
-chain of listed inputs counts as well.
+**The claims on the message are held** (`MessageClaimsHeld depth message o`) when every leanXMSS and
+leanSPHINCS claim of the root statement on the message has a raw signature in the tree extracted
+down to `depth` levels or sits in a frontier node's list, and a DA root that depends on the message
+is held (`DaHeld`). A DA root depends on the message when it reaches it through the listed inputs
+(`ReachesMessage`): it is the Keccak-256 digest of a listed input that contains the message's bytes,
+or that contains a digest that reaches the message. A matrix with the message in a cell has a root
+that depends on the message when the inputs of the cell's Merkle path are listed; any other chain of
+listed inputs counts as well.
 
 **The bounded event**: the root is accepted (`RootAccepted`), the claims on the message are not
 held, and the output breaks neither awareness nor collision resistance (`BreaksAwareness`,
@@ -63,9 +63,10 @@ hypothesis and a weaker bound; at `keccakCost = 1` the hypothesis counts one eva
 leanVM's compiled Keccak-f costs at most `335259` (leanVM's `keccakF_cost`), so a value above that
 is not believable.
 
-**The Keccak-f evaluations in play** (`keccakEvaluations keccakCost d budget`): those the program
-can pay for, its budget over `keccakCost`, and the verifier's `12674` permutation calls on each
-proof of a tree of depth `d`, which has at most `maxTreeNodes d` nodes (`extractorRunningTime`).
+**The Keccak-f evaluations in play** (`keccakEvaluations keccakCost depth budget`): those the
+program can pay for, its budget over `keccakCost`, and the verifier's `12674` permutation calls on
+each proof of a tree extracted down to `depth` levels, which has at most `maxTreeNodes depth` nodes
+(`extractorRunningTime`).
 
 **The hypothesis**, written out in `AggregationSoundness`: for every program, depth and budget,
 each of the three events has probability at most the Keccak-f evaluations in play times the error
@@ -129,7 +130,8 @@ open scoped ENNReal
 
 /-- **The probability that a uniformly random message has the property `E`.** -/
 noncomputable def messageProbability (E : HashSig.Message → Prop) : ℝ≥0∞ :=
-  (Cslib.Probability.PMF.uniformOfFintype HashSig.Message).toOuterMeasure {message | E message}
+  let uniform := Cslib.Probability.PMF.uniformOfFintype HashSig.Message
+  uniform.toOuterMeasure {message | E message}
 
 /-- `Pr[message | E]`: the probability that a uniformly random message has the property `E`. -/
 notation3 "Pr[" (...) " | " r:(scoped E => messageProbability E) "]" => r
@@ -146,11 +148,15 @@ instance : Cost.MachineDecoding TreeOutput where
         ← Cost.decodeValue r⟩
     | _ => none
 
-/-- **The tree output of a program on a message**: the program run on the message within the
-budget, at its own size (`Cost.MachineProgram.size`), its output parsed as a tree output. -/
+/-- **The tree output of a program on a message**: the program run on the message, its output if
+the run's price is at most the budget, parsed as a tree output. The run's fuel, a bound on its
+nested calls, is the budget, as each call costs at least `1`. -/
 def _root_.LeanVM.Cost.MachineProgram.treeOutput (A : Cost.MachineProgram) (budget : ℕ)
-    (message : HashSig.Message) : Option TreeOutput :=
-  (Cost.outputWithin A A.size budget (Cost.encodeValue message)).bind Cost.decodeValue
+    (message : HashSig.Message) : Option TreeOutput := do
+  let input := Cost.encodeValue message
+  let (output, price) ← Cost.runMachineProgram A budget input
+  guard (price ≤ budget)
+  Cost.decodeValue output
 
 /-! ## The claims on the message -/
 
@@ -178,63 +184,79 @@ def CarriesMessage (L : List Bytes) (message : HashSig.Message) (daRoot : Option
   ListsMessage message s ∨ ∃ R, daRoot = some R ∧ ReachesMessage L message R ∧
     s.claims.daDigest = daDigestOf (some R) ∧ daDigestOf (some R) ≠ zeroDigest
 
-/-- **The tree holds the root's claims on the message**: in the tree extracted from `o` to depth
-`d`, every leanXMSS and leanSPHINCS claim of the root statement on the message has a raw signature
-or sits in a frontier node's list, and a DA root that reaches the message through the listed
-inputs is held (`DaHeld`). -/
-def MessageClaimsHeld (D : Cost.MachineProgram) (d : ℕ) (message : HashSig.Message)
-    (o : TreeOutput) : Prop :=
-  (∀ claim ∈ o.statement.claims.xmss, claim.2 = message → XmssBacked (o.tree D d) claim ∨
-      ∃ n ∈ o.tree D d, n.level = d ∧ claim ∈ n.statement.claims.xmss) ∧
-    (∀ claim ∈ o.statement.claims.sphincs, claim.2 = message → SphincsBacked (o.tree D d) claim ∨
-      ∃ n ∈ o.tree D d, n.level = d ∧ claim ∈ n.statement.claims.sphincs) ∧
-    ∀ R, o.daRoot = some R → ReachesMessage o.list message R →
-      DaHeld d o.daRoot o.statement (o.tree D d)
+/-- **A leanXMSS claim is held** by the nodes of a tree extracted down to `depth` levels: it has a
+raw signature at some node, or it sits in the claim list of a node at level `depth`, the
+frontier. -/
+def XmssClaimHeld (depth : ℕ) (nodes : List TreeNode) (claim : LeanXmssClaim) : Prop :=
+  XmssBacked nodes claim ∨ ∃ n ∈ nodes, n.level = depth ∧ claim ∈ n.statement.claims.xmss
+
+/-- **A leanSPHINCS claim is held** by the nodes of a tree extracted down to `depth` levels: it has
+a raw signature at some node, or it sits in the claim list of a node at level `depth`, the
+frontier. -/
+def SphincsClaimHeld (depth : ℕ) (nodes : List TreeNode) (claim : LeanSphincsClaim) : Prop :=
+  SphincsBacked nodes claim ∨ ∃ n ∈ nodes, n.level = depth ∧ claim ∈ n.statement.claims.sphincs
+
+/-- **The tree holds the root's claims on the message**: in the tree extracted from `o` down to
+`depth` levels, every leanXMSS and leanSPHINCS claim of the root statement on the message is held,
+and a DA root that reaches the message through the listed inputs is held (`DaHeld`). -/
+def MessageClaimsHeld (depth : ℕ) (message : HashSig.Message) (o : TreeOutput) : Prop :=
+  let tree := o.tree depth
+  let xmssHeld := ∀ claim ∈ o.statement.claims.xmss, claim.2 = message →
+    XmssClaimHeld depth tree claim
+  let sphincsHeld := ∀ claim ∈ o.statement.claims.sphincs, claim.2 = message →
+    SphincsClaimHeld depth tree claim
+  let daHeld := ∀ R, o.daRoot = some R → ReachesMessage o.list message R →
+    DaHeld depth o.daRoot o.statement tree
+  xmssHeld ∧ sphincsHeld ∧ daHeld
 
 /-! ## The events on the message -/
 
 /-- **An escape at a node that carries the message**: no collision among the listed inputs, and at
 a node of the tree extracted from `o` whose statement carries the message, a challenge of its proof
 leaves doom (`EscapeAt`). -/
-def EscapeOnMessage (D : Cost.MachineProgram) (d : ℕ) (message : HashSig.Message)
-    (o : TreeOutput) : Prop :=
-  ¬ ListCollision o.list ∧
-    ∃ n ∈ o.tree D d, CarriesMessage o.list message o.daRoot n.statement ∧ EscapeAt o.list n
+def EscapeOnMessage (depth : ℕ) (message : HashSig.Message) (o : TreeOutput) : Prop :=
+  let carries (s : NodeStatement) := CarriesMessage o.list message o.daRoot s
+  ¬ ListCollision o.list ∧ ∃ n ∈ o.tree depth, carries n.statement ∧ EscapeAt o.list n
 
 /-- **A bad batching challenge at a node that passes the message down**: no collision among the
 listed inputs, and a node of the tree extracted from `o` that carries the message and has a child
 that carries it has a bad batching challenge. -/
-def BadBatchingOnMessage (D : Cost.MachineProgram) (d : ℕ) (message : HashSig.Message)
-    (o : TreeOutput) : Prop :=
+def BadBatchingOnMessage (depth : ℕ) (message : HashSig.Message) (o : TreeOutput) : Prop :=
+  let carries (s : NodeStatement) := CarriesMessage o.list message o.daRoot s
+  let passesDown (dec : SeedStatementAndWitness) := ∃ c ∈ dec.witness.children, carries c.statement
+  let batchingBad (dec : SeedStatementAndWitness) :=
+    Guest.Batch.BatchBad guestBytecode (Guest.Batch.childClaimsOf guestSeed dec.witness)
+      dec.witness.batchingHints
   ¬ ListCollision o.list ∧
-    ∃ n ∈ o.tree D d, CarriesMessage o.list message o.daRoot n.statement ∧
-      ∃ dec, n.decoding = some dec ∧
-      (∃ c ∈ dec.witness.children, CarriesMessage o.list message o.daRoot c.statement) ∧
-      Guest.Batch.BatchBad guestBytecode (Guest.Batch.childClaimsOf guestSeed dec.witness)
-        dec.witness.batchingHints
+    ∃ n ∈ o.tree depth, carries n.statement ∧
+      ∃ dec, n.decoding = some dec ∧ passesDown dec ∧ batchingBad dec
 
 /-- **A bad membership challenge for a DA root that depends on the message**: no collision among
 the listed inputs, and a node's matrix in the tree extracted from `o` opens the claim the outer
 verifier derives from a root that reaches the message through the listed inputs, while a row is
 not a codeword. -/
-def BadMembershipOnMessage (D : Cost.MachineProgram) (d : ℕ) (message : HashSig.Message)
-    (o : TreeOutput) : Prop :=
+def BadMembershipOnMessage (depth : ℕ) (message : HashSig.Message) (o : TreeOutput) : Prop :=
+  let derivedClaimMatrix (dec : SeedStatementAndWitness) (R : Digest) (matrix : Da.MatrixWitness) :=
+    dec.witness.daMatrix = some (daClaimOf R, matrix)
+  let opensAtChallenge (R : Digest) (matrix : Da.MatrixWitness) :=
+    Da.MatrixWitness.Opens R (daClaimOf R).membershipChallenge matrix
   ¬ ListCollision o.list ∧
-    ∃ n ∈ o.tree D d, ∃ dec, n.decoding = some dec ∧ ∃ R matrix,
-      dec.witness.daMatrix = some (daClaimOf R, matrix) ∧ ReachesMessage o.list message R ∧
-      Da.MatrixWitness.Opens R (daClaimOf R).membershipChallenge matrix ∧
-      ¬ RowsAreCodewords matrix
+    ∃ n ∈ o.tree depth, ∃ dec, n.decoding = some dec ∧ ∃ R matrix,
+      derivedClaimMatrix dec R matrix ∧ ReachesMessage o.list message R ∧
+        opensAtChallenge R matrix ∧ ¬ RowsAreCodewords matrix
 
 /-! ## The Keccak-f evaluations and the errors -/
 
-/-- **The Keccak-f evaluations in play** for a budget and a tree of depth `d`, when one Keccak-f
-evaluation takes `keccakCost` steps of the cost machine: those the budget pays for, and the
-verifier's `12674` permutation calls on the proof of each of the at most `maxTreeNodes d` nodes of
-the tree. leanVM's compiled Keccak-f costs at most `335259` steps (leanVM's `keccakF_cost`); a
-`keccakCost` above that is not believable, and at `keccakCost = 1` every step counts as an
-evaluation. -/
-noncomputable def keccakEvaluations (keccakCost d budget : ℕ) : ℝ≥0∞ :=
-  (budget : ℝ≥0∞) / keccakCost + 12674 * maxTreeNodes d
+/-- **The Keccak-f evaluations in play** for a budget and a tree extracted down to `depth` levels,
+when one Keccak-f evaluation takes `keccakCost` steps of the cost machine: those the budget pays
+for, and the verifier's `12674` permutation calls on the proof of each of the at most `maxTreeNodes
+depth` nodes of the tree. leanVM's compiled Keccak-f costs at most `335259` steps (leanVM's
+`keccakF_cost`); a `keccakCost` above that is not believable, and at `keccakCost = 1` every step
+counts as an evaluation. -/
+noncomputable def keccakEvaluations (keccakCost depth budget : ℕ) : ℝ≥0∞ :=
+  let paidFor := (budget : ℝ≥0∞) / keccakCost
+  let verifierCalls := (12674 : ℝ≥0∞) * maxTreeNodes depth
+  paidFor + verifierCalls
 
 /-- **The round error of leanVM's proof system**: the largest error of a group of challenges in
 leanVM's round-by-round soundness proof (the escape bound of `leanVmCert` at a group, over public
@@ -243,8 +265,9 @@ over a partial list are `BadChallenges`, whose share `badChallengesDensity` boun
 `2^-128`. -/
 noncomputable def roundError : ℝ≥0∞ :=
   ⨆ (input : PublicInput) (h : List Ev),
-    (2 : ℝ≥0∞)⁻¹ ^ min (grindBits h) 64 *
-      (LeanVM.Protocol.EndToEnd.Sound.leanVmCert Guest.guestProgram input).ε h
+    let proofOfWork := (2 : ℝ≥0∞)⁻¹ ^ min (grindBits h) 64
+    let groupError := (LeanVM.Protocol.EndToEnd.Sound.leanVmCert Guest.guestProgram input).ε h
+    proofOfWork * groupError
 
 /-- **The batching error**: the largest share of a batching challenge's values that are bad for the
 claims of fewer than `17` children, in leanVM's batching of a node's children's claims (leanVM's
@@ -254,35 +277,36 @@ noncomputable def batchingError : ℝ≥0∞ := Guest.Batch.batchε 17
 /-- **The membership error**: the error of leanDA's membership test, the largest share of the
 challenges at which a row that is not a codeword passes it (`LeanDa.acceptSet`). -/
 noncomputable def membershipError : ℝ≥0∞ :=
-  ⨆ (w : LeanDa.Row) (_ : w ∉ LeanDa.rsCode),
-    ((LeanDa.acceptSet w).card : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞)
+  ⨆ (row : LeanDa.Row) (_ : row ∉ LeanDa.rsCode),
+    let accepting := (LeanDa.acceptSet row).card
+    (accepting : ℝ≥0∞) / (Fintype.card E : ℝ≥0∞)
 
 /-! ## The statement -/
 
-/-- **Aggregation soundness** for the decoder program `D`: if one Keccak-f evaluation takes
+/-- **Aggregation soundness**: if one Keccak-f evaluation takes
 `keccakCost` steps of the cost machine and for every program, depth and budget an escape, a bad
 batching challenge and a bad membership challenge on a uniformly random message each have
 probability at most the Keccak-f evaluations in play times its error, plus `A.size·budget·2^-256`,
 then the root is accepted, a claim on the message is not held, and the output breaks neither
 awareness nor collision resistance with probability at most the Keccak-f evaluations in play times
 `2^-128 + 2^-177`, plus `3·A.size·budget·2^-256`. -/
-def AggregationSoundness (D : Cost.MachineProgram) : Prop :=
+def AggregationSoundness : Prop :=
   ∀ keccakCost : ℕ,
-    (∀ (A : Cost.MachineProgram) (d budget : ℕ),
-      Pr[message | ∃ o ∈ A.treeOutput budget message, EscapeOnMessage D d message o] ≤
-          keccakEvaluations keccakCost d budget * roundError +
+    (∀ (A : Cost.MachineProgram) (depth budget : ℕ),
+      Pr[message | ∃ o ∈ A.treeOutput budget message, EscapeOnMessage depth message o] ≤
+          keccakEvaluations keccakCost depth budget * roundError +
             (A.size : ℝ≥0∞) * budget * 2⁻¹ ^ 256 ∧
-        Pr[message | ∃ o ∈ A.treeOutput budget message, BadBatchingOnMessage D d message o] ≤
-          keccakEvaluations keccakCost d budget * batchingError +
+        Pr[message | ∃ o ∈ A.treeOutput budget message, BadBatchingOnMessage depth message o] ≤
+          keccakEvaluations keccakCost depth budget * batchingError +
             (A.size : ℝ≥0∞) * budget * 2⁻¹ ^ 256 ∧
-        Pr[message | ∃ o ∈ A.treeOutput budget message, BadMembershipOnMessage D d message o] ≤
-          keccakEvaluations keccakCost d budget * membershipError +
+        Pr[message | ∃ o ∈ A.treeOutput budget message, BadMembershipOnMessage depth message o] ≤
+          keccakEvaluations keccakCost depth budget * membershipError +
             (A.size : ℝ≥0∞) * budget * 2⁻¹ ^ 256) →
-    ∀ (A : Cost.MachineProgram) (d budget : ℕ),
+    ∀ (A : Cost.MachineProgram) (depth budget : ℕ),
       Pr[message | ∃ o ∈ A.treeOutput budget message,
-          RootAccepted o.statement o.proof o.daRoot ∧ ¬ MessageClaimsHeld D d message o ∧
-          ¬ BreaksAwareness D d o ∧ ¬ FindsCollision D d o] ≤
-        keccakEvaluations keccakCost d budget *
+          RootAccepted o.statement o.proof o.daRoot ∧ ¬ MessageClaimsHeld depth message o ∧
+          ¬ BreaksAwareness depth o ∧ ¬ FindsCollision depth o] ≤
+        keccakEvaluations keccakCost depth budget *
             (2⁻¹ ^ 128 + 2⁻¹ ^ 177) +
           3 * (A.size : ℝ≥0∞) * budget * 2⁻¹ ^ 256
 

@@ -10,6 +10,8 @@ public import RecursionStatement.Games
 public import Recursion.Core
 public import LeanVM.Guest.Binding
 public import LeanDa.Security
+public import LeanVM.Guest.DecoderProgram
+public import LeanVM.Cost.Bounds.Guest.Budget
 
 /-!
 # Soundness across recursion levels
@@ -19,8 +21,9 @@ whose deferred claim holds (`node_sound`):
 
 1. the single-proof core (`singleProofCore`) gives the node's execution from the list, or
    one of its four events;
-2. `GuestKnowledgeSoundness` decodes the execution into a seed, a statement of the node's digest
-   and a witness holding it, and leanVM's parse reads the decoder's output back
+2. leanVM's guest soundness at its compiled guest witness decoder
+   (`compiledGuestKnowledgeSoundness`) decodes the execution into a seed, a statement of the node's
+   digest and a witness holding it, and leanVM's parse reads the decoder's output back
    (`Cost.decodeDecoded_enc`);
 3. leanVM's `Guest.Binding.decoded_binds` makes the decoded seed the deployed one and the decoded
    statement the node's, or gives a Keccak-256 collision among the candidates.
@@ -30,14 +33,12 @@ every child's proof one leanVM's verifier accepts and its deferred claim true, o
 challenge of the node bad (`tree_sound`, by induction on the depth). The application follows from
 a good tree by the same induction (`xmss_held`, `sphincs_held`, `da_held`).
 
-**The two lemmas**, with no probability in them, for any decoder program with leanVM's guest
-soundness. `treeSoundness`: an accepted root's extracted tree is good, or an event holds at one of
-its nodes. `applicationSoundness`: an accepted root's tree holds its signature and DA claims, or an
-event holds at one of its nodes, or a node's DA claim collides with the one the outer verifier
-derives, or a node's membership challenge is bad. So every accepted root whose claims the tree does
-not hold is a break of one of the five games. A held DA matrix is leanDA's encoding of a message
-(`daMatrix_encodes`).
--/
+**The two lemmas**, with no probability in them. `treeSoundness`: an accepted root's extracted tree
+is good, or an event holds at one of its nodes. `applicationSoundness`: an accepted root's tree
+holds its signature and DA claims, or an event holds at one of its nodes, or a node's DA claim
+collides with the one the outer verifier derives, or a node's membership challenge is bad. So every
+accepted root whose claims the tree does not hold is a break of one of the five games. A held DA
+matrix is leanDA's encoding of a message (`daMatrix_encodes`). -/
 
 namespace Recursion
 
@@ -77,7 +78,12 @@ theorem accepts_of_verify {s : NodeStatement} {π : Proof}
 def NodeEvent (L : List Bytes) (n : TreeNode) : Prop :=
   Unaware L n ∨ ListCollision L ∨ EscapeAt L n ∨ BatchBadAt n ∨ DigestCollisionAt n
 
-variable {D : Cost.MachineProgram}
+/-- **Guest soundness of leanVM's compiled decoder**, leanVM's theorem: from the compiled decoder's
+specification within its budget. -/
+theorem compiledGuestKnowledgeSoundness :
+    GuestKnowledgeSoundness Cost.compiledGuestWitnessDecoder :=
+  LeanVM.Guest.End.guestKnowledge_of_decode
+    (LeanVM.Cost.decoderProgram_spec LeanVM.Cost.Bounds.Guest.decoderPriceWithinBudget)
 
 /-- **The events of a node's own proof and decoding**: everything but its batching. -/
 def ProofEvent (L : List Bytes) (n : TreeNode) : Prop :=
@@ -91,14 +97,37 @@ theorem nodeEvent_of_proofEvent {L : List Bytes} {n : TreeNode} (h : ProofEvent 
   · exact Or.inr (Or.inr (Or.inl h))
   · exact Or.inr (Or.inr (Or.inr (Or.inr h)))
 
+/-- **The decoder's output, parsed**: where a program's output on an execution encodes `dec`, its
+parse is `dec`. Stated for any program, so that its proof does not unfold leanVM's decoder. -/
+theorem decodedOutput_eq {P : Cost.MachineProgram} {t : Execution Guest.guestProgram}
+    {dec : SeedStatementAndWitness}
+    (hout : Cost.outputWithin P guestWitnessDecoderSizeBound (guestWitnessDecoderBudget t)
+      (Cost.encodeGuestWitnessDecoderInput Guest.guestProgram t) = some (Cost.encodeValue dec)) :
+    (Cost.outputWithin P guestWitnessDecoderSizeBound (guestWitnessDecoderBudget t)
+      (Cost.encodeGuestWitnessDecoderInput Guest.guestProgram t)).bind Cost.decodeDecoded =
+      some dec := by
+  rw [hout, Option.bind_some, Cost.decodeDecoded_enc]
+
+/-- **A node's decoding from the decoder's output**: where the node's execution is `t` and the
+decoder's output on it encodes `dec`, the node's decoding is `dec`. -/
+theorem nodeDecoding_eq_of_output {L : List Bytes} {s : NodeStatement} {π : Proof}
+    {t : Execution Guest.guestProgram} {dec : SeedStatementAndWitness}
+    (hx : nodeExecution L s π = some t)
+    (hout : Cost.outputWithin Cost.compiledGuestWitnessDecoder guestWitnessDecoderSizeBound
+      (guestWitnessDecoderBudget t) (Cost.encodeGuestWitnessDecoderInput Guest.guestProgram t) =
+        some (Cost.encodeValue dec)) :
+    nodeDecoding L s π = some dec := by
+  rw [nodeDecoding, hx, Option.bind_some]
+  exact decodedOutput_eq hout
+
 /-- **A node is explained, or an event of its proof or decoding holds**: at a node whose proof
 leanVM's verifier accepts and whose deferred claim holds. -/
-theorem node_sound (hG : GuestKnowledgeSoundness D) {L : List Bytes} {s : NodeStatement}
+theorem node_sound {L : List Bytes} {s : NodeStatement}
     {π : Proof} (level : ℕ)
     (hacc : Verifier.verify guestBytecode (statementDigest guestSeed s) π = true)
     (hs : s.deferredClaim.HoldsWithShape guestBytecode) :
-    Explained ⟨level, s, π, nodeDecoding D L s π⟩ ∨
-      ProofEvent L ⟨level, s, π, nodeDecoding D L s π⟩ := by
+    Explained ⟨level, s, π, nodeDecoding L s π⟩ ∨
+      ProofEvent L ⟨level, s, π, nodeDecoding L s π⟩ := by
   rcases hx : nodeExecution L s π with _ | t
   · have hcore := singleProofCore Guest.guestProgram (nodeInput s) π L (accepts_of_verify hacc)
       (by
@@ -113,9 +142,8 @@ theorem node_sound (hG : GuestKnowledgeSoundness D) {L : List Bytes} {s : NodeSt
     · exact Or.inr (Or.inr (Or.inr (Or.inl h)))
   · have hv : ValidExecution Guest.guestProgram (nodeInput s) t :=
       Extraction.ExtractProofs.extract_valid hx
-    obtain ⟨dec, hout, hexp⟩ := hG _ t hv
-    have hdec : nodeDecoding D L s π = some dec := by
-      simp only [nodeDecoding, hx, Option.bind_some, hout, Cost.decodeDecoded_enc]
+    obtain ⟨dec, hout, hexp⟩ := compiledGuestKnowledgeSoundness _ t hv
+    have hdec : nodeDecoding L s π = some dec := nodeDecoding_eq_of_output hx hout
     rcases Guest.Binding.decoded_binds (input := nodeInput s) (iv := guestSeed) hs.1
         hexp.2.1.hasBytecodeShape (publicInputDigest_ofDigest _) hexp.1 with ⟨h1, h2⟩ | hc
     · refine Or.inl ⟨dec, hdec, h1, h2, ?_⟩
@@ -126,15 +154,15 @@ theorem node_sound (hG : GuestKnowledgeSoundness D) {L : List Bytes} {s : NodeSt
 
 /-- **A node's decoding explains its input**: the decoder program's output on a valid execution
 is the one `GuestKnowledgeSoundness` names. -/
-theorem explains_of_nodeDecoding (hG : GuestKnowledgeSoundness D) {L : List Bytes}
+theorem explains_of_nodeDecoding {L : List Bytes}
     {s : NodeStatement} {π : Proof} {dec : SeedStatementAndWitness}
-    (h : nodeDecoding D L s π = some dec) :
+    (h : nodeDecoding L s π = some dec) :
     ExplainsPublicInput Guest.guestProgram (nodeInput s) dec := by
   rcases hx : nodeExecution L s π with _ | t
   · simp only [nodeDecoding, hx, Option.bind_none, reduceCtorEq] at h
-  · obtain ⟨dec', hout, hexp⟩ := hG _ t (Extraction.ExtractProofs.extract_valid hx)
-    have h' : nodeDecoding D L s π = some dec' := by
-      simp only [nodeDecoding, hx, Option.bind_some, hout, Cost.decodeDecoded_enc]
+  · obtain ⟨dec', hout, hexp⟩ :=
+      compiledGuestKnowledgeSoundness _ t (Extraction.ExtractProofs.extract_valid hx)
+    have h' : nodeDecoding L s π = some dec' := nodeDecoding_eq_of_output hx hout
     rw [h'] at h
     cases h
     exact hexp
@@ -143,8 +171,8 @@ theorem explains_of_nodeDecoding (hG : GuestKnowledgeSoundness D) {L : List Byte
 
 /-- A node of the tree carries its own decoding. -/
 theorem decoding_of_mem_treeNodes {L : List Bytes} {n : TreeNode} :
-    ∀ {level depth : ℕ} {s : NodeStatement} {π : Proof}, n ∈ treeNodes D L level depth s π →
-      n.decoding = nodeDecoding D L n.statement n.proof
+    ∀ {level depth : ℕ} {s : NodeStatement} {π : Proof}, n ∈ treeNodes L level depth s π →
+      n.decoding = nodeDecoding L n.statement n.proof
   | level, 0, s, π, hn => by
     simp only [treeNodes, List.mem_singleton] at hn
     subst hn
@@ -153,7 +181,7 @@ theorem decoding_of_mem_treeNodes {L : List Bytes} {n : TreeNode} :
     simp only [treeNodes, List.mem_cons] at hn
     rcases hn with rfl | hn
     · rfl
-    · cases hd : nodeDecoding D L s π with
+    · cases hd : nodeDecoding L s π with
       | none => simp only [hd, List.not_mem_nil] at hn
       | some dec =>
         simp only [hd, List.mem_flatMap] at hn
@@ -163,45 +191,45 @@ theorem decoding_of_mem_treeNodes {L : List Bytes} {n : TreeNode} :
 
 /-- The nodes under a child of a decoded node are nodes of the tree. -/
 theorem mem_treeNodes_child {L : List Bytes} {level depth : ℕ} {s : NodeStatement} {π : Proof}
-    {dec : SeedStatementAndWitness} (hdec : nodeDecoding D L s π = some dec) {c : Child}
+    {dec : SeedStatementAndWitness} (hdec : nodeDecoding L s π = some dec) {c : Child}
     (hc : c ∈ dec.witness.children) {n : TreeNode}
-    (hn : n ∈ treeNodes D L (level + 1) depth c.statement c.proof) :
-    n ∈ treeNodes D L level (depth + 1) s π := by
+    (hn : n ∈ treeNodes L (level + 1) depth c.statement c.proof) :
+    n ∈ treeNodes L level (depth + 1) s π := by
   simp only [treeNodes, hdec, List.mem_cons, List.mem_flatMap]
   exact Or.inr ⟨c, hc, hn⟩
 
 /-- The root is a node of the tree. -/
 theorem root_mem_treeNodes (L : List Bytes) (level depth : ℕ) (s : NodeStatement) (π : Proof) :
-    (⟨level, s, π, nodeDecoding D L s π⟩ : TreeNode) ∈ treeNodes D L level depth s π := by
+    (⟨level, s, π, nodeDecoding L s π⟩ : TreeNode) ∈ treeNodes L level depth s π := by
   cases depth <;> simp [treeNodes]
 
 /-- **The tree from an accepted node**: good, or an event at one of its nodes. -/
-theorem tree_sound (hG : GuestKnowledgeSoundness D) (L : List Bytes) :
+theorem tree_sound (L : List Bytes) :
     ∀ (depth level : ℕ) (s : NodeStatement) (π : Proof),
       Verifier.verify guestBytecode (statementDigest guestSeed s) π = true →
       s.deferredClaim.HoldsWithShape guestBytecode →
-      TreeGood (treeNodes D L level depth s π) ∨
-        ∃ n ∈ treeNodes D L level depth s π, NodeEvent L n
+      TreeGood (treeNodes L level depth s π) ∨
+        ∃ n ∈ treeNodes L level depth s π, NodeEvent L n
   | 0, level, s, π, hacc, hs => by
-    rcases node_sound hG (L := L) level hacc hs with h | h
+    rcases node_sound (L := L) level hacc hs with h | h
     · refine Or.inl fun n hn ↦ ?_
       simp only [treeNodes, List.mem_singleton] at hn
       subst hn
       exact h
     · exact Or.inr ⟨_, root_mem_treeNodes L level 0 s π, nodeEvent_of_proofEvent h⟩
   | depth + 1, level, s, π, hacc, hs => by
-    rcases node_sound hG (L := L) level hacc hs with ⟨dec, hdec, hseed, hst, hrel⟩ | h
-    · have hdec : nodeDecoding D L s π = some dec := hdec
+    rcases node_sound (L := L) level hacc hs with ⟨dec, hdec, hseed, hst, hrel⟩ | h
+    · have hdec : nodeDecoding L s π = some dec := hdec
       rcases Guest.Batch.children_sound (bytecode := guestBytecode) hrel hs with hch | hbad
       · by_cases hev : ∃ c ∈ dec.witness.children,
-            ∃ n ∈ treeNodes D L (level + 1) depth c.statement c.proof, NodeEvent L n
+            ∃ n ∈ treeNodes L (level + 1) depth c.statement c.proof, NodeEvent L n
         · obtain ⟨c, hc, n, hn, he⟩ := hev
           exact Or.inr ⟨n, mem_treeNodes_child hdec hc hn, he⟩
         · refine Or.inl fun n hn ↦ ?_
           simp only [treeNodes, hdec, List.mem_cons, List.mem_flatMap] at hn
           rcases hn with rfl | ⟨c, hc, hn⟩
           · exact ⟨dec, rfl, hseed, hst, hrel⟩
-          · rcases tree_sound hG L depth (level + 1) c.statement c.proof (hch c hc).1
+          · rcases tree_sound L depth (level + 1) c.statement c.proof (hch c hc).1
                 (hch c hc).2 with hg | ⟨m, hm, he⟩
             · exact hg n hn
             · exact absurd ⟨c, hc, m, hm, he⟩ hev
@@ -218,26 +246,26 @@ theorem verify_of_rootAccepted {s : NodeStatement} {π : Proof} {daRoot : Option
   exact h1
 
 /-- **Soundness across recursion levels.** -/
-theorem treeSoundness (D : Cost.MachineProgram) (hG : GuestKnowledgeSoundness D) (L : List Bytes)
-    (d : ℕ) (s : NodeStatement) (π : Proof) {daRoot : Option Digest} (h : RootAccepted s π daRoot) :
-    TreeGood (extractTree D L d s π) ∨ ∃ n ∈ extractTree D L d s π, NodeEvent L n :=
-  tree_sound hG L d 0 s π (verify_of_rootAccepted h) h.2.1
+theorem treeSoundness (L : List Bytes) (depth : ℕ) (s : NodeStatement) (π : Proof)
+    {daRoot : Option Digest} (h : RootAccepted s π daRoot) :
+    TreeGood (extractTree L depth s π) ∨ ∃ n ∈ extractTree L depth s π, NodeEvent L n :=
+  tree_sound L depth 0 s π (verify_of_rootAccepted h) h.2.1
 
 /-! ## The application -/
 
 /-- A good tree's subtree under a child is good. -/
 theorem treeGood_child {L : List Bytes} {level depth : ℕ} {s : NodeStatement} {π : Proof}
-    {dec : SeedStatementAndWitness} (hdec : nodeDecoding D L s π = some dec) {c : Child}
-    (hc : c ∈ dec.witness.children) (hg : TreeGood (treeNodes D L level (depth + 1) s π)) :
-    TreeGood (treeNodes D L (level + 1) depth c.statement c.proof) :=
+    {dec : SeedStatementAndWitness} (hdec : nodeDecoding L s π = some dec) {c : Child}
+    (hc : c ∈ dec.witness.children) (hg : TreeGood (treeNodes L level (depth + 1) s π)) :
+    TreeGood (treeNodes L (level + 1) depth c.statement c.proof) :=
   fun _ hn ↦ hg _ (mem_treeNodes_child hdec hc hn)
 
 /-- **A good tree holds the root's leanXMSS claims**: by a raw signature or at the frontier. -/
 theorem xmss_held (L : List Bytes) :
     ∀ (depth level : ℕ) (s : NodeStatement) (π : Proof),
-      TreeGood (treeNodes D L level depth s π) → ∀ claim ∈ s.claims.xmss,
-        XmssBacked (treeNodes D L level depth s π) claim ∨
-          ∃ n ∈ treeNodes D L level depth s π, n.level = level + depth ∧
+      TreeGood (treeNodes L level depth s π) → ∀ claim ∈ s.claims.xmss,
+        XmssBacked (treeNodes L level depth s π) claim ∨
+          ∃ n ∈ treeNodes L level depth s π, n.level = level + depth ∧
             claim ∈ n.statement.claims.xmss
   | 0, level, s, π, _, _, hc => Or.inr ⟨_, root_mem_treeNodes L level 0 s π, rfl, hc⟩
   | depth + 1, level, s, π, hg, claim, hc => by
@@ -255,9 +283,9 @@ theorem xmss_held (L : List Bytes) :
 /-- **A good tree holds the root's leanSPHINCS claims**: by a raw signature or at the frontier. -/
 theorem sphincs_held (L : List Bytes) :
     ∀ (depth level : ℕ) (s : NodeStatement) (π : Proof),
-      TreeGood (treeNodes D L level depth s π) → ∀ claim ∈ s.claims.sphincs,
-        SphincsBacked (treeNodes D L level depth s π) claim ∨
-          ∃ n ∈ treeNodes D L level depth s π, n.level = level + depth ∧
+      TreeGood (treeNodes L level depth s π) → ∀ claim ∈ s.claims.sphincs,
+        SphincsBacked (treeNodes L level depth s π) claim ∨
+          ∃ n ∈ treeNodes L level depth s π, n.level = level + depth ∧
             claim ∈ n.statement.claims.sphincs
   | 0, level, s, π, _, _, hc => Or.inr ⟨_, root_mem_treeNodes L level 0 s π, rfl, hc⟩
   | depth + 1, level, s, π, hg, claim, hc => by
@@ -276,12 +304,12 @@ theorem sphincs_held (L : List Bytes) :
 node's digest. -/
 theorem da_held (L : List Bytes) :
     ∀ (depth level : ℕ) (s : NodeStatement) (π : Proof),
-      TreeGood (treeNodes D L level depth s π) →
+      TreeGood (treeNodes L level depth s π) →
         s.claims.daDigest = zeroDigest ∨
-          (∃ n ∈ treeNodes D L level depth s π, ∃ dec, n.decoding = some dec ∧ ∃ c matrix,
+          (∃ n ∈ treeNodes L level depth s π, ∃ dec, n.decoding = some dec ∧ ∃ c matrix,
             dec.witness.daMatrix = some (c, matrix) ∧ s.claims.daDigest = daClaimDigest c ∧
             Da.MatrixWitness.Opens c.daRoot c.membershipChallenge matrix) ∨
-          ∃ n ∈ treeNodes D L level depth s π, n.level = level + depth ∧
+          ∃ n ∈ treeNodes L level depth s π, n.level = level + depth ∧
             n.statement.claims.daDigest = s.claims.daDigest
   | 0, level, s, π, _ => Or.inr (Or.inr ⟨_, root_mem_treeNodes L level 0 s π, rfl, rfl⟩)
   | depth + 1, level, s, π, hg => by
@@ -305,10 +333,11 @@ theorem da_held (L : List Bytes) :
         hm, hda.1, hda.2⟩)
 
 /-- **The signature conclusions of a good tree.** -/
-theorem signaturesHeld_of_good {L : List Bytes} {d : ℕ} {s : NodeStatement} {π : Proof}
-    (hg : TreeGood (extractTree D L d s π)) : SignaturesHeld d s (extractTree D L d s π) := by
-  have hx := xmss_held (D := D) L d 0 s π hg
-  have hp := sphincs_held (D := D) L d 0 s π hg
+theorem signaturesHeld_of_good {L : List Bytes} {depth : ℕ} {s : NodeStatement} {π : Proof}
+    (hg : TreeGood (extractTree L depth s π)) :
+    SignaturesHeld depth s (extractTree L depth s π) := by
+  have hx := xmss_held L depth 0 s π hg
+  have hp := sphincs_held L depth 0 s π hg
   simp only [Nat.zero_add] at hx hp
   refine ⟨hx, hp, fun hf ↦ ⟨fun claim hc ↦ ?_, fun claim hc ↦ ?_⟩⟩
   · rcases hx claim hc with h | ⟨n, hn, hl, hcl⟩
@@ -341,15 +370,15 @@ theorem daClaimPreimage_injective {c c' : DaClaim} (h : daClaimPreimage c = daCl
 /-- **The DA conclusion of a good tree** whose root's digest is the one the outer verifier derives
 from the DA root: the DA root is held, or a node's DA claim collides with the derived one, or a
 node's membership challenge is bad. -/
-theorem daHeld_of_good {L : List Bytes} {d : ℕ} {s : NodeStatement} {π : Proof}
-    {daRoot : Option Digest} (hg : TreeGood (extractTree D L d s π))
+theorem daHeld_of_good {L : List Bytes} {depth : ℕ} {s : NodeStatement} {π : Proof}
+    {daRoot : Option Digest} (hg : TreeGood (extractTree L depth s π))
     (hda : s.claims.daDigest = daDigestOf daRoot) :
-    DaHeld d daRoot s (extractTree D L d s π) ∨
-      DaClaimCollisionIn daRoot (extractTree D L d s π) ∨
-      ∃ n ∈ extractTree D L d s π, MembershipBadAt n := by
+    DaHeld depth daRoot s (extractTree L depth s π) ∨
+      DaClaimCollisionIn daRoot (extractTree L depth s π) ∨
+      ∃ n ∈ extractTree L depth s π, MembershipBadAt n := by
   rcases daRoot with _ | R
   · exact Or.inl fun R h ↦ absurd h (by simp)
-  rcases da_held (D := D) L d 0 s π hg with hz | ⟨n, hn, dec, hdec, c, m, hm, he, ho⟩ |
+  rcases da_held L depth 0 s π hg with hz | ⟨n, hn, dec, hdec, c, m, hm, he, ho⟩ |
       ⟨n, hn, hl, he⟩
   · exact Or.inl fun R' hR ↦ by
       cases hR
@@ -389,14 +418,14 @@ theorem daMatrix_encodes {m : Da.MatrixWitness} (hc : RowsAreCodewords m) :
 /-- **The application statement**: an accepted root's tree holds its signature and DA claims, or
 an event holds at one of its nodes, or a node's DA claim collides with the one the outer verifier
 derives, or a node's membership challenge is bad. -/
-theorem applicationSoundness (D : Cost.MachineProgram) (hG : GuestKnowledgeSoundness D)
-    (L : List Bytes) (d : ℕ) (s : NodeStatement) (π : Proof) {daRoot : Option Digest}
-    (h : RootAccepted s π daRoot) :
-    (SignaturesHeld d s (extractTree D L d s π) ∧ DaHeld d daRoot s (extractTree D L d s π)) ∨
-      (∃ n ∈ extractTree D L d s π, NodeEvent L n) ∨
-      DaClaimCollisionIn daRoot (extractTree D L d s π) ∨
-      ∃ n ∈ extractTree D L d s π, MembershipBadAt n := by
-  rcases treeSoundness D hG L d s π h with hg | he
+theorem applicationSoundness (L : List Bytes) (depth : ℕ) (s : NodeStatement) (π : Proof)
+    {daRoot : Option Digest} (h : RootAccepted s π daRoot) :
+    (SignaturesHeld depth s (extractTree L depth s π) ∧
+        DaHeld depth daRoot s (extractTree L depth s π)) ∨
+      (∃ n ∈ extractTree L depth s π, NodeEvent L n) ∨
+      DaClaimCollisionIn daRoot (extractTree L depth s π) ∨
+      ∃ n ∈ extractTree L depth s π, MembershipBadAt n := by
+  rcases treeSoundness L depth s π h with hg | he
   · rcases daHeld_of_good hg h.2.2 with hd | hc | hm
     · exact Or.inl ⟨signaturesHeld_of_good hg, hd⟩
     · exact Or.inr (Or.inr (Or.inl hc))

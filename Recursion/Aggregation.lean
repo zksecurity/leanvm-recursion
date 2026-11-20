@@ -1,7 +1,7 @@
 /-
   Recursion.Aggregation
 
-  Aggregation soundness for any decoder program with leanVM's guest soundness.
+  The lemmas behind aggregation soundness.
 -/
 
 module
@@ -37,10 +37,10 @@ public import LeanDa.Security
   message that is not held gives an event at a node that carries the message; for the DA root, an
   opened claim is the derived one (its rows not codewords: a bad membership challenge for a root
   that depends on the message) or collides with it.
-* `aggregationSoundness_of`: `AggregationSoundness` for every decoder program with leanVM's guest
-  soundness. Awareness and collisions are excluded by the event, and the three events on the
-  message are bounded by the hypothesis, whose errors `roundError_le`, `batchingError_eq` and
-  `membershipError_le` bound; `batching_add_membership_le` rounds the last two up to `2^-177`.
+* `aggregationSoundness` (`Recursion/Theorems.lean`) follows: awareness and collisions are excluded
+  by the event, and the three events on the message are bounded by the hypothesis, whose errors
+  `roundError_le`, `batchingError_eq` and `membershipError_le` bound; `batching_add_membership_le`
+  rounds the last two up to `2^-177`.
 -/
 
 namespace Recursion
@@ -65,6 +65,7 @@ theorem batchingError_eq : batchingError = 17 * 2⁻¹ ^ 191 := by
 /-- **The membership error is at most `(2^14 - 1)·2^-192`.** -/
 theorem membershipError_le : membershipError ≤ (2 ^ 14 - 1) * 2⁻¹ ^ 192 := by
   refine iSup₂_le fun w hw ↦ ?_
+  dsimp only
   rw [LeanDa.card_E, ENNReal.div_eq_inv_mul, mul_comm]
   have hc : ((LeanDa.acceptSet w).card : ℝ≥0∞) ≤ 2 ^ 14 - 1 := by
     have := LeanDa.card_acceptSet_le hw
@@ -99,31 +100,29 @@ def PathEvent (L : List Bytes) (P : NodeStatement → Prop) (n : TreeNode) : Pro
       Guest.Batch.BatchBad guestBytecode (Guest.Batch.childClaimsOf guestSeed dec.witness)
         dec.witness.batchingHints
 
-variable {D : Cost.MachineProgram}
-
 /-- **A leanXMSS claim neither backed nor at the frontier gives an event at a node listing it**,
 or a collision among the listed inputs. -/
-theorem xmss_claim_event (hG : GuestKnowledgeSoundness D) (L : List Bytes) (claim : LeanXmssClaim) :
+theorem xmss_claim_event (L : List Bytes) (claim : LeanXmssClaim) :
     ∀ (depth level : ℕ) (s : NodeStatement) (π : Proof),
       Verifier.verify guestBytecode (statementDigest guestSeed s) π = true →
       s.deferredClaim.HoldsWithShape guestBytecode → claim ∈ s.claims.xmss →
-      ¬ XmssBacked (treeNodes D L level depth s π) claim →
-      ¬ (∃ n ∈ treeNodes D L level depth s π, n.level = level + depth ∧
+      ¬ XmssBacked (treeNodes L level depth s π) claim →
+      ¬ (∃ n ∈ treeNodes L level depth s π, n.level = level + depth ∧
         claim ∈ n.statement.claims.xmss) →
-      ListCollision L ∨ ∃ n ∈ treeNodes D L level depth s π, claim ∈ n.statement.claims.xmss ∧
+      ListCollision L ∨ ∃ n ∈ treeNodes L level depth s π, claim ∈ n.statement.claims.xmss ∧
         PathEvent L (fun st ↦ claim ∈ st.claims.xmss) n
   | 0, level, s, π, _, _, hc, _, hf =>
     absurd ⟨_, root_mem_treeNodes L level 0 s π, rfl, hc⟩ hf
   | depth + 1, level, s, π, hacc, hs, hc, hb, hf => by
-    rcases node_sound hG (L := L) level hacc hs with ⟨dec, hdec, -, -, hrel⟩ | he
-    · have hdec : nodeDecoding D L s π = some dec := hdec
+    rcases node_sound (L := L) level hacc hs with ⟨dec, hdec, -, -, hrel⟩ | he
+    · have hdec : nodeDecoding L s π = some dec := hdec
       obtain ⟨hx, -, hxc, -⟩ := hrel.1
       rcases hxc claim hc with hraw | ⟨c, hcm, hcl⟩
       · obtain ⟨raw, hmem, rfl⟩ := List.mem_map.mp hraw
         exact absurd ⟨_, root_mem_treeNodes L level (depth + 1) s π, dec, hdec, raw.2, hmem,
           hx raw hmem⟩ hb
       · rcases Guest.Batch.children_sound (bytecode := guestBytecode) hrel hs with hch | hbad
-        · rcases xmss_claim_event hG L claim depth (level + 1) c.statement c.proof (hch c hcm).1
+        · rcases xmss_claim_event L claim depth (level + 1) c.statement c.proof (hch c hcm).1
               (hch c hcm).2 hcl
               (fun ⟨n, hn, h⟩ ↦ hb ⟨n, mem_treeNodes_child hdec hcm hn, h⟩)
               (fun ⟨n, hn, hl, h⟩ ↦ hf ⟨n, mem_treeNodes_child hdec hcm hn, by rw [hl]; omega, h⟩)
@@ -132,7 +131,7 @@ theorem xmss_claim_event (hG : GuestKnowledgeSoundness D) (L : List Bytes) (clai
           · exact Or.inr ⟨n, mem_treeNodes_child hdec hcm hn, hcn, he⟩
         · exact Or.inr ⟨_, root_mem_treeNodes L level (depth + 1) s π, hc,
             Or.inr (Or.inr (Or.inr ⟨dec, hdec, ⟨c, hcm, hcl⟩, hbad⟩))⟩
-    · have hr := root_mem_treeNodes (D := D) L level (depth + 1) s π
+    · have hr := root_mem_treeNodes L level (depth + 1) s π
       rcases he with h | h | h | h
       · exact Or.inr ⟨_, hr, hc, Or.inl h⟩
       · exact Or.inl h
@@ -141,28 +140,28 @@ theorem xmss_claim_event (hG : GuestKnowledgeSoundness D) (L : List Bytes) (clai
 
 /-- **A leanSPHINCS claim neither backed nor at the frontier gives an event at a node listing
 it**, or a collision among the listed inputs. -/
-theorem sphincs_claim_event (hG : GuestKnowledgeSoundness D) (L : List Bytes)
+theorem sphincs_claim_event (L : List Bytes)
     (claim : LeanSphincsClaim) :
     ∀ (depth level : ℕ) (s : NodeStatement) (π : Proof),
       Verifier.verify guestBytecode (statementDigest guestSeed s) π = true →
       s.deferredClaim.HoldsWithShape guestBytecode → claim ∈ s.claims.sphincs →
-      ¬ SphincsBacked (treeNodes D L level depth s π) claim →
-      ¬ (∃ n ∈ treeNodes D L level depth s π, n.level = level + depth ∧
+      ¬ SphincsBacked (treeNodes L level depth s π) claim →
+      ¬ (∃ n ∈ treeNodes L level depth s π, n.level = level + depth ∧
         claim ∈ n.statement.claims.sphincs) →
-      ListCollision L ∨ ∃ n ∈ treeNodes D L level depth s π, claim ∈ n.statement.claims.sphincs ∧
+      ListCollision L ∨ ∃ n ∈ treeNodes L level depth s π, claim ∈ n.statement.claims.sphincs ∧
         PathEvent L (fun st ↦ claim ∈ st.claims.sphincs) n
   | 0, level, s, π, _, _, hc, _, hf =>
     absurd ⟨_, root_mem_treeNodes L level 0 s π, rfl, hc⟩ hf
   | depth + 1, level, s, π, hacc, hs, hc, hb, hf => by
-    rcases node_sound hG (L := L) level hacc hs with ⟨dec, hdec, -, -, hrel⟩ | he
-    · have hdec : nodeDecoding D L s π = some dec := hdec
+    rcases node_sound (L := L) level hacc hs with ⟨dec, hdec, -, -, hrel⟩ | he
+    · have hdec : nodeDecoding L s π = some dec := hdec
       obtain ⟨-, hx, -, hxc⟩ := hrel.1
       rcases hxc claim hc with hraw | ⟨c, hcm, hcl⟩
       · obtain ⟨raw, hmem, rfl⟩ := List.mem_map.mp hraw
         exact absurd ⟨_, root_mem_treeNodes L level (depth + 1) s π, dec, hdec, raw.2, hmem,
           hx raw hmem⟩ hb
       · rcases Guest.Batch.children_sound (bytecode := guestBytecode) hrel hs with hch | hbad
-        · rcases sphincs_claim_event hG L claim depth (level + 1) c.statement c.proof (hch c hcm).1
+        · rcases sphincs_claim_event L claim depth (level + 1) c.statement c.proof (hch c hcm).1
               (hch c hcm).2 hcl
               (fun ⟨n, hn, h⟩ ↦ hb ⟨n, mem_treeNodes_child hdec hcm hn, h⟩)
               (fun ⟨n, hn, hl, h⟩ ↦ hf ⟨n, mem_treeNodes_child hdec hcm hn, by rw [hl]; omega, h⟩)
@@ -171,7 +170,7 @@ theorem sphincs_claim_event (hG : GuestKnowledgeSoundness D) (L : List Bytes)
           · exact Or.inr ⟨n, mem_treeNodes_child hdec hcm hn, hcn, he⟩
         · exact Or.inr ⟨_, root_mem_treeNodes L level (depth + 1) s π, hc,
             Or.inr (Or.inr (Or.inr ⟨dec, hdec, ⟨c, hcm, hcl⟩, hbad⟩))⟩
-    · have hr := root_mem_treeNodes (D := D) L level (depth + 1) s π
+    · have hr := root_mem_treeNodes L level (depth + 1) s π
       rcases he with h | h | h | h
       · exact Or.inr ⟨_, hr, hc, Or.inl h⟩
       · exact Or.inl h
@@ -180,25 +179,25 @@ theorem sphincs_claim_event (hG : GuestKnowledgeSoundness D) (L : List Bytes)
 
 /-- **A DA digest other than zero that is not at the frontier is opened at a node carrying it**, or
 gives an event at a node carrying it, or a collision among the listed inputs. -/
-theorem da_digest_event (hG : GuestKnowledgeSoundness D) (L : List Bytes) {δ : Digest}
+theorem da_digest_event (L : List Bytes) {δ : Digest}
     (hδ : δ ≠ zeroDigest) :
     ∀ (depth level : ℕ) (s : NodeStatement) (π : Proof),
       Verifier.verify guestBytecode (statementDigest guestSeed s) π = true →
       s.deferredClaim.HoldsWithShape guestBytecode → s.claims.daDigest = δ →
-      ¬ (∃ n ∈ treeNodes D L level depth s π, n.level = level + depth ∧
+      ¬ (∃ n ∈ treeNodes L level depth s π, n.level = level + depth ∧
         n.statement.claims.daDigest = δ) →
       ListCollision L ∨
-        (∃ n ∈ treeNodes D L level depth s π, ∃ dec, n.decoding = some dec ∧ ∃ c matrix,
+        (∃ n ∈ treeNodes L level depth s π, ∃ dec, n.decoding = some dec ∧ ∃ c matrix,
           dec.witness.daMatrix = some (c, matrix) ∧ daClaimDigest c = δ ∧
           Da.MatrixWitness.Opens c.daRoot c.membershipChallenge matrix) ∨
-        ∃ n ∈ treeNodes D L level depth s π, n.statement.claims.daDigest = δ ∧
+        ∃ n ∈ treeNodes L level depth s π, n.statement.claims.daDigest = δ ∧
           PathEvent L (fun st ↦ st.claims.daDigest = δ) n
   | 0, level, s, π, _, _, hd, hf =>
     absurd ⟨_, root_mem_treeNodes L level 0 s π, rfl, hd⟩ hf
   | depth + 1, level, s, π, hacc, hs, hd, hf => by
-    have hr := root_mem_treeNodes (D := D) L level (depth + 1) s π
-    rcases node_sound hG (L := L) level hacc hs with ⟨dec, hdec, -, -, hrel⟩ | he
-    · have hdec : nodeDecoding D L s π = some dec := hdec
+    have hr := root_mem_treeNodes L level (depth + 1) s π
+    rcases node_sound (L := L) level hacc hs with ⟨dec, hdec, -, -, hrel⟩ | he
+    · have hdec : nodeDecoding L s π = some dec := hdec
       have hda := hrel.2.1
       unfold DaDigestHeld at hda
       rcases hm : dec.witness.daMatrix with _ | ⟨c, matrix⟩
@@ -206,7 +205,7 @@ theorem da_digest_event (hG : GuestKnowledgeSoundness D) (L : List Bytes) {δ : 
         rcases hda with hz | ⟨c, hcm, hcd⟩
         · exact absurd (hd ▸ hz) hδ
         · rcases Guest.Batch.children_sound (bytecode := guestBytecode) hrel hs with hch | hbad
-          · rcases da_digest_event hG L hδ depth (level + 1) c.statement c.proof (hch c hcm).1
+          · rcases da_digest_event L hδ depth (level + 1) c.statement c.proof (hch c hcm).1
                 (hch c hcm).2 (hcd.trans hd)
                 (fun ⟨n, hn, hl, h⟩ ↦ hf ⟨n, mem_treeNodes_child hdec hcm hn, by rw [hl]; omega, h⟩)
               with hcol | ⟨n, hn, h⟩ | ⟨n, hn, hcn, he⟩
@@ -228,15 +227,15 @@ theorem da_digest_event (hG : GuestKnowledgeSoundness D) (L : List Bytes) {δ : 
 /-- **Claims on the message that are not held**: a leanXMSS or leanSPHINCS claim of the root on the
 message with no raw signature and in no frontier node's list, or a DA root that reaches the
 message and is not held. -/
-theorem not_messageClaimsHeld {d : ℕ} {message : HashSig.Message} {o : TreeOutput}
-    (h : ¬ MessageClaimsHeld D d message o) :
-    (∃ claim ∈ o.statement.claims.xmss, claim.2 = message ∧ ¬ XmssBacked (o.tree D d) claim ∧
-        ¬ ∃ n ∈ o.tree D d, n.level = d ∧ claim ∈ n.statement.claims.xmss) ∨
+theorem not_messageClaimsHeld {depth : ℕ} {message : HashSig.Message} {o : TreeOutput}
+    (h : ¬ MessageClaimsHeld depth message o) :
+    (∃ claim ∈ o.statement.claims.xmss, claim.2 = message ∧ ¬ XmssBacked (o.tree depth) claim ∧
+        ¬ ∃ n ∈ o.tree depth, n.level = depth ∧ claim ∈ n.statement.claims.xmss) ∨
       (∃ claim ∈ o.statement.claims.sphincs, claim.2 = message ∧
-        ¬ SphincsBacked (o.tree D d) claim ∧
-        ¬ ∃ n ∈ o.tree D d, n.level = d ∧ claim ∈ n.statement.claims.sphincs) ∨
+        ¬ SphincsBacked (o.tree depth) claim ∧
+        ¬ ∃ n ∈ o.tree depth, n.level = depth ∧ claim ∈ n.statement.claims.sphincs) ∨
       ∃ R, o.daRoot = some R ∧ ReachesMessage o.list message R ∧
-        ¬ DaHeld d o.daRoot o.statement (o.tree D d) :=
+        ¬ DaHeld depth o.daRoot o.statement (o.tree depth) :=
   Classical.byContradiction fun hn ↦ h
     ⟨fun claim hc hm ↦ Classical.byContradiction fun hx ↦
         hn (Or.inl ⟨claim, hc, hm, fun hb ↦ hx (Or.inl hb), fun hf ↦ hx (Or.inr hf)⟩),
@@ -247,20 +246,20 @@ theorem not_messageClaimsHeld {d : ℕ} {message : HashSig.Message} {o : TreeOut
 
 /-- **An accepted root whose claims on the message are not held** breaks awareness, finds a
 collision, or has one of the three events on the message. -/
-theorem claimsNotHeld_cases (hG : GuestKnowledgeSoundness D) {d : ℕ} {message : HashSig.Message}
+theorem claimsNotHeld_cases {depth : ℕ} {message : HashSig.Message}
     {o : TreeOutput} (hacc : RootAccepted o.statement o.proof o.daRoot)
-    (hnh : ¬ MessageClaimsHeld D d message o) :
-    BreaksAwareness D d o ∨ FindsCollision D d o ∨ EscapeOnMessage D d message o ∨
-      BadBatchingOnMessage D d message o ∨ BadMembershipOnMessage D d message o := by
+    (hnh : ¬ MessageClaimsHeld depth message o) :
+    BreaksAwareness depth o ∨ FindsCollision depth o ∨ EscapeOnMessage depth message o ∨
+      BadBatchingOnMessage depth message o ∨ BadMembershipOnMessage depth message o := by
   have hcl := not_messageClaimsHeld hnh
   by_cases hlc : ListCollision o.list
   · exact Or.inr (Or.inl (Or.inl hlc))
   have hv := verify_of_rootAccepted hacc
   have hcases : ∀ {P : NodeStatement → Prop},
       (∀ st, P st → CarriesMessage o.list message o.daRoot st) →
-      (ListCollision o.list ∨ ∃ n ∈ o.tree D d, P n.statement ∧ PathEvent o.list P n) →
-      BreaksAwareness D d o ∨ FindsCollision D d o ∨ EscapeOnMessage D d message o ∨
-        BadBatchingOnMessage D d message o ∨ BadMembershipOnMessage D d message o := by
+      (ListCollision o.list ∨ ∃ n ∈ o.tree depth, P n.statement ∧ PathEvent o.list P n) →
+      BreaksAwareness depth o ∨ FindsCollision depth o ∨ EscapeOnMessage depth message o ∨
+        BadBatchingOnMessage depth message o ∨ BadMembershipOnMessage depth message o := by
     intro P hP he
     rcases he with hlc' | ⟨n, hn, hpn, he⟩
     · exact absurd hlc' hlc
@@ -273,21 +272,21 @@ theorem claimsNotHeld_cases (hG : GuestKnowledgeSoundness D) {d : ℕ} {message 
   rcases hcl with ⟨claim, hcm, hm, hnb, hnf⟩ | ⟨claim, hcm, hm, hnb, hnf⟩ |
       ⟨R, hR, hreach, hnd⟩
   · exact hcases (fun st h ↦ Or.inl (Or.inl ⟨claim, h, hm⟩))
-      (xmss_claim_event hG o.list claim d 0 o.statement o.proof hv hacc.2.1 hcm hnb
+      (xmss_claim_event o.list claim depth 0 o.statement o.proof hv hacc.2.1 hcm hnb
         fun ⟨n, hn, hl, h⟩ ↦ hnf ⟨n, hn, by simpa using hl, h⟩)
   · exact hcases (fun st h ↦ Or.inl (Or.inr ⟨claim, h, hm⟩))
-      (sphincs_claim_event hG o.list claim d 0 o.statement o.proof hv hacc.2.1 hcm hnb
+      (sphincs_claim_event o.list claim depth 0 o.statement o.proof hv hacc.2.1 hcm hnb
         fun ⟨n, hn, hl, h⟩ ↦ hnf ⟨n, hn, by simpa using hl, h⟩)
   · have hnot : ∀ {Q : Digest → Prop}, (∀ R', o.daRoot = some R' → Q R' → False) → ¬ Q R :=
       fun h hq ↦ h R hR hq
-    have hA := hnot (Q := fun R' ↦ ∃ n ∈ o.tree D d, ∃ decoding, n.decoding = some decoding ∧
+    have hA := hnot (Q := fun R' ↦ ∃ n ∈ o.tree depth, ∃ decoding, n.decoding = some decoding ∧
         ∃ matrix, decoding.witness.daMatrix = some (daClaimOf R', matrix) ∧
           Da.MatrixWitness.Opens R' (daClaimOf R').membershipChallenge matrix ∧
           RowsAreCodewords matrix)
       fun R' hR' h ↦ hnd fun R'' hR'' ↦ by
         obtain rfl := Option.some.inj (hR'.symm.trans hR'')
         exact Or.inl h
-    have hB := hnot (Q := fun _ ↦ ∃ n ∈ o.tree D d, n.level = d ∧
+    have hB := hnot (Q := fun _ ↦ ∃ n ∈ o.tree depth, n.level = depth ∧
         n.statement.claims.daDigest = o.statement.claims.daDigest)
       fun R' hR' h ↦ hnd fun R'' hR'' ↦ Or.inr (Or.inl h)
     have hC := hnot (Q := fun R' ↦ daDigestOf (some R') = zeroDigest)
@@ -297,7 +296,7 @@ theorem claimsNotHeld_cases (hG : GuestKnowledgeSoundness D) {d : ℕ} {message 
     have hroot : o.statement.claims.daDigest = daDigestOf (some R) := by rw [hacc.2.2, hR]
     have hcarry : ∀ st : NodeStatement, st.claims.daDigest = daDigestOf (some R) →
         CarriesMessage o.list message o.daRoot st := fun st h ↦ Or.inr ⟨R, hR, hreach, h, hC⟩
-    rcases da_digest_event hG o.list hC d 0 o.statement o.proof hv hacc.2.1 hroot
+    rcases da_digest_event o.list hC depth 0 o.statement o.proof hv hacc.2.1 hroot
         (fun ⟨n, hn, hl, h⟩ ↦ hB ⟨n, hn, by simpa using hl, h.trans hroot.symm⟩) with
       hlc' | ⟨n, hn, dec, hdec, c, m, hm, hcd, ho⟩ | ⟨n, hn, hcn, he⟩
     · exact absurd hlc' hlc
@@ -309,50 +308,6 @@ theorem claimsNotHeld_cases (hG : GuestKnowledgeSoundness D) {d : ℕ} {message 
             ho, hcw⟩)))
       · exact Or.inr (Or.inl (Or.inr (Or.inr ⟨R, hR, n, hn, dec, hdec, c, m, hm, hpre, hcd⟩)))
     · exact hcases hcarry (Or.inr ⟨n, hn, hcn, he⟩)
-
-/-- **Aggregation soundness** for a decoder program with leanVM's guest soundness. -/
-theorem aggregationSoundness_of (D : Cost.MachineProgram) (hG : GuestKnowledgeSoundness D) :
-    AggregationSoundness D := by
-  intro keccakCost hKeccak A d budget
-  obtain ⟨h1, h2, h3⟩ := hKeccak A d budget
-  simp only [messageProbability] at h1 h2 h3 ⊢
-  set μ := (Cslib.Probability.PMF.uniformOfFintype HashSig.Message).toOuterMeasure
-  let S1 := {message | ∃ o ∈ A.treeOutput budget message, EscapeOnMessage D d message o}
-  let S2 := {message | ∃ o ∈ A.treeOutput budget message, BadBatchingOnMessage D d message o}
-  let S3 := {message | ∃ o ∈ A.treeOutput budget message, BadMembershipOnMessage D d message o}
-  have hsub : {message | ∃ o ∈ A.treeOutput budget message,
-      RootAccepted o.statement o.proof o.daRoot ∧ ¬ MessageClaimsHeld D d message o ∧
-        ¬ BreaksAwareness D d o ∧ ¬ FindsCollision D d o} ⊆ S1 ∪ S2 ∪ S3 := by
-    rintro message ⟨o, ho, hacc, hnh, hna, hnc⟩
-    rcases claimsNotHeld_cases hG hacc hnh with h | h | h | h | h
-    · exact absurd h hna
-    · exact absurd h hnc
-    · exact Or.inl (Or.inl ⟨o, ho, h⟩)
-    · exact Or.inl (Or.inr ⟨o, ho, h⟩)
-    · exact Or.inr ⟨o, ho, h⟩
-  refine (MeasureTheory.measure_mono hsub).trans ?_
-  refine ((MeasureTheory.measure_union_le _ _).trans
-    (add_le_add (MeasureTheory.measure_union_le _ _) le_rfl)).trans ?_
-  refine (add_le_add (add_le_add h1 h2) h3).trans ?_
-  rw [batchingError_eq]
-  calc
-    _ ≤ keccakEvaluations keccakCost d budget * 2⁻¹ ^ 128 +
-          (A.size : ℝ≥0∞) * budget * 2⁻¹ ^ 256 +
-        (keccakEvaluations keccakCost d budget * (17 * 2⁻¹ ^ 191) +
-          (A.size : ℝ≥0∞) * budget * 2⁻¹ ^ 256) +
-        (keccakEvaluations keccakCost d budget * ((2 ^ 14 - 1) * 2⁻¹ ^ 192) +
-          (A.size : ℝ≥0∞) * budget * 2⁻¹ ^ 256) := by
-      gcongr
-      · exact roundError_le
-      · exact membershipError_le
-    _ = keccakEvaluations keccakCost d budget *
-            (2⁻¹ ^ 128 + (17 * 2⁻¹ ^ 191 + (2 ^ 14 - 1) * 2⁻¹ ^ 192)) +
-          3 * (A.size : ℝ≥0∞) * budget * 2⁻¹ ^ 256 := by
-      ring
-    _ ≤ keccakEvaluations keccakCost d budget * (2⁻¹ ^ 128 + 2⁻¹ ^ 177) +
-          3 * (A.size : ℝ≥0∞) * budget * 2⁻¹ ^ 256 := by
-      gcongr
-      exact batching_add_membership_le
 
 end
 end Recursion

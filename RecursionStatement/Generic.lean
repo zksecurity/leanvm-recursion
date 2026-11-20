@@ -59,8 +59,8 @@ def roundStepWith (st : E × Sponge) (g : E × E) : Option (E × Sponge) := do
 /-- The rounds from `claim` at `sp`: the challenges, the final claim, the sponge after them. -/
 def roundsWith : List (E × E) → E → Sponge → Option ((List E × E) × Sponge)
   | [], claim, sp => some (([], claim), sp)
-  | g :: rest, claim, sp => do
-    let st ← roundStepWith perm (claim, sp) g
+  | round :: rest, claim, sp => do
+    let st ← roundStepWith perm (claim, sp) round
     let res ← roundsWith rest st.1 st.2
     pure ((challengeOf st.2.state :: res.1.1, res.1.2), res.2)
 

@@ -226,7 +226,7 @@ The root is accepted, written $V(s,\pi,R)=1$, if the verifier accepts $\pi$ for 
 
 \paragraph{The tree extractor.}
 At a node $(s,\pi)$, run the single-proof extractor for the aggregation program on $\mathsf{dig}(s)$, $\pi$ and $L$.
-If it returns an execution, a fixed decoder reads from it a statement $s'$ and a witness $w$; the node is \emph{explained} if $s'=s$ and $R(s,w)$.
+If it returns an execution, leanVM's compiled guest witness decoder reads from it a statement $s'$ and a witness $w$; the node is \emph{explained} if $s'=s$ and $R(s,w)$.
 $\Ext_d(s,\pi,L)$ consists of the root node at level $0$ and, for every node at a level below $d$ with a decoded witness, the nodes of its children at the next level.
 The tree is \emph{good} if every node is explained.
 $\mathsf{Held}_d(s,R,T)$ holds if:

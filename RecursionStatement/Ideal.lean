@@ -226,8 +226,8 @@ structure BatchCIRpm : Prop where
         rpmError (Q + N * (batchingQueryBound bytecode M * 2 ^ 32))
   /-- Every node of the tree whose decoding's deferred claim holds and one of whose child claims is
   false is a record of the bounded batching for `17` children, at Keccak. -/
-  nodes : ∀ (D : Cost.MachineProgram), GuestKnowledgeSoundness D →
-    ∀ (L : List Bytes) (d : ℕ) (s : NodeStatement) (π : Proof), ∀ n ∈ extractTree D L d s π,
+  nodes : ∀ (L : List Bytes) (depth : ℕ) (s : NodeStatement) (π : Proof),
+    ∀ n ∈ extractTree L depth s π,
     ∀ decoding, n.decoding = some decoding →
       decoding.statement.deferredClaim.HoldsWithShape guestBytecode →
       (¬ ∀ c ∈ childClaimsOf decoding.seed decoding.witness,
