@@ -34,6 +34,7 @@ public import Recursion.Extractor.Larger
 public import Recursion.Extractor.QueryDensity
 public import Recursion.Extractor.Reduce
 public import Recursion.Extractor.Interpolate
+public import Recursion.SecondDigest.Theorem
 
 /-!
 # The end theorem
@@ -122,6 +123,16 @@ the salt's seed and the salted tree (`tree_soundAt`).
 records, its calls to Keccak-256 and Keccak-f[1600] answered by Keccak, evaluates Keccak-f[1600] at
 most `Records.evaluations` times, the count of checking evaluations in the hypothesis on Keccak.
 Their axioms are Lean's three.
+
+**The verifier with a second public digest** (`RecursionStatement/SecondDigest/`): leanVM's verifier
+with a second digest in memory words `2` and `3`, bound by the public-input phase with its one
+challenge at `(r, 1, 0, …, 0)` and absorbed in the seed call. `secondDigestCertificate`
+(`LeanVmCertificate₂`): for every program and public input of two digests, the verifier program
+has a doom certificate (`SecondDigest.leanVmCert₂`) whose every group's error, discounted by the
+proof of work before it, is at most `2^-128` (`SecondDigest.leanVmCert₂_bound`), and at which a
+proof accepted under a cache's answers, without an extracted stack that satisfies the relation for
+the first digest and holds the second, has a doomed boundary
+(`SecondDigest.doomed_of_not_extracted₂`). Their axioms are Lean's three.
 -/
 
 namespace Recursion
@@ -354,6 +365,14 @@ values of the opening. -/
 theorem queryPassCompleteOnLargerList (prog : LeanVM.Semantics.LeanIsaProgram)
     (input : LeanVM.Semantics.PublicInput) : QueryPassOnLargerList prog input :=
   queryPassOnLargerList prog input
+
+/-! ## The verifier with a second public digest -/
+
+/-- **The certificate of the verifier with a second public digest**: every group's error at most
+`2^-128` after the proof of work, and an accepted proof without an extracted stack that holds both
+digests has a doomed boundary. -/
+theorem secondDigestCertificate : SecondDigest.LeanVmCertificate₂ :=
+  SecondDigest.leanVmCertificate₂
 
 end
 end Recursion
@@ -641,3 +660,15 @@ end Recursion
 /-- info: 'Recursion.interpolate_enc' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Recursion.interpolate_enc
+
+/-- info: 'Recursion.secondDigestCertificate' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.secondDigestCertificate
+
+/-- info: 'Recursion.SecondDigest.leanVmCert₂_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.SecondDigest.leanVmCert₂_bound
+
+/-- info: 'Recursion.SecondDigest.doomed_of_not_extracted₂' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.SecondDigest.doomed_of_not_extracted₂
