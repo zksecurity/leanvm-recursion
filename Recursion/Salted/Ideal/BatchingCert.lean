@@ -20,7 +20,8 @@ reads the count and fewer than `M` children as leanVM's bounded batching program
 `λ`, runs the sumcheck's rounds reading each round's two values and squeezing its challenge
 (`badRoundsProgram`), and accepts exactly when `λ`'s powers are bad for the gaps (`LambdaBad`) or a
 round is bad (`AnyRoundBad`, round by round `RoundBadAt`: the round's polynomial less the cube sum
-along its coordinate is not zero, and vanishes at the round's challenge).
+along its coordinate is not zero, and vanishes at the round's challenge). With bad lambdas it
+accepts at once, before the rounds.
 
 **The certificate** (`badCert`): past the reads of the count and of fewer than `M` children of the
 bytecode's shapes (`ShapedPre`), doom is that no challenge has been bad so far; it holds at the
@@ -67,24 +68,20 @@ def badRoundsProgram : E → ℕ → VerifierProgram (List ((E × E) × E))
     let rest ← badRoundsProgram (sumcheckRoundPolynomial claim (g1, gInfinity) challenge) k
     return ((g1, gInfinity), challenge) :: rest
 
-/-- **A bad challenge after the children `cs`**, with the challenge `lam` and the rounds `rs`:
-the lambdas are bad for the gaps, or a round is bad. -/
-def BadAfter (bytecode : List K) (cs : List ChildClaims) (lam : E) (rs : List ((E × E) × E)) :
-    Prop :=
-  let lambdas := lambdaPowers lam cs.length
-  LambdaBad (gapsB bytecode cs) (flat2 lambdas) ∨
-    AnyRoundBad (Nat.log2 bytecode.length) (bytecodePoly bytecode cs lambdas)
-      (batchedClaim cs lambdas) [] rs
-
 open Classical in
-/-- **The program after the children**: squeeze `λ`, run the rounds, accept on a bad challenge. -/
+/-- **The program after the children**: squeeze `λ`; accept if its powers are bad for the gaps;
+otherwise run the rounds and accept if a round is bad. -/
 noncomputable def badAfterChildren (bytecode : List K) (cs : List ChildClaims) :
     VerifierProgram Bool := do
   let lam ← VerifierProgram.sampleChallenge
-  let rs ← badRoundsProgram (batchedClaim cs (lambdaPowers lam cs.length))
-    (Nat.log2 bytecode.length)
-  VerifierProgram.require (BadAfter bytecode cs lam rs)
-  return true
+  let lambdas := lambdaPowers lam cs.length
+  if LambdaBad (gapsB bytecode cs) (flat2 lambdas) then
+    return true
+  else
+    let rs ← badRoundsProgram (batchedClaim cs lambdas) (Nat.log2 bytecode.length)
+    VerifierProgram.require (AnyRoundBad (Nat.log2 bytecode.length)
+      (bytecodePoly bytecode cs lambdas) (batchedClaim cs lambdas) [] rs)
+    return true
 
 /-- **The program that accepts on a bad batching challenge**, of fewer than `M` children: the
 count and the children as in leanVM's bounded batching program, then `badAfterChildren`. -/
@@ -180,6 +177,7 @@ noncomputable def badEndSpec (M : ℕ) (φ C : Prop) (h : φ → C → False) :
         return true) (fun _ ↦ φ) (fun b _ ↦ b = false) (batchε M) 0 0 :=
   (Spec.require (Post := fun _ _ ↦ False) fun _ hφ hc ↦ h hφ hc).bind' fun _ ↦ Spec.dead
 
+open Classical in
 /-- **The specification after `n < M` children of the bytecode's shapes**: doom from the start,
 kept unless a challenge is bad. -/
 noncomputable def badRestSpec {M : ℕ} {bytecode : List K}
@@ -188,13 +186,12 @@ noncomputable def badRestSpec {M : ℕ} {bytecode : List K}
     Spec (badAfterChildren bytecode cs) (fun h ↦ h = []) (fun b _ ↦ b = false) (batchε M)
       (batchε M) 0 :=
   ((badLamSpec (gapsB bytecode cs) (length_gapsB bytecode cs) hn).bind' fun lam ↦
-    (badRoundsSpec M (bytecode_quadraticIn hb (bytecodePoints hs) (lambdaPowers lam cs.length))
-        _ (¬ LambdaBad (gapsB bytecode cs) (flat2 (lambdaPowers lam cs.length)))
-        (batchedClaim cs (lambdaPowers lam cs.length)) [] (by simp)).bind' fun rs ↦
-      badEndSpec M _ (BadAfter bytecode cs lam rs) fun hφ hc ↦ by
-        rcases hc with hc | hc
-        · exact hφ.1 hc
-        · exact hφ.2 hc).mono
+    Spec.ite (fun hc ↦ Spec.dead.mono (fun _ h ↦ h hc) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl)
+      fun _ ↦ (badRoundsSpec M (bytecode_quadraticIn hb (bytecodePoints hs)
+          (lambdaPowers lam cs.length)) _
+          (¬ LambdaBad (gapsB bytecode cs) (flat2 (lambdaPowers lam cs.length)))
+          (batchedClaim cs (lambdaPowers lam cs.length)) [] (by simp)).bind' fun rs ↦
+        badEndSpec M _ _ fun hφ hc ↦ hφ.2 hc).mono
     (fun _ _ ↦ trivial) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
 
 /-! ## The program after the children -/
@@ -220,8 +217,11 @@ theorem movesOK_badAfterChildren (bytecode : List K) (cs : List ChildClaims) :
     MovesOK (· ≤ 64) False (badAfterChildren bytecode cs) := by
   unfold badAfterChildren
   refine MovesOK.seq MovesOK.sampleE fun _ ↦ ?_
-  refine MovesOK.seq (movesOK_badRounds _ _) fun _ ↦ ?_
-  exact MovesOK.seq (MovesOK.require _) fun _ ↦ trivial
+  dsimp only
+  split
+  · trivial
+  · refine MovesOK.seq (movesOK_badRounds _ _) fun _ ↦ ?_
+    exact MovesOK.seq (MovesOK.require _) fun _ ↦ trivial
 
 /-! ## The certificate -/
 
