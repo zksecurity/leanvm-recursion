@@ -27,11 +27,17 @@ For a codeword, the encoding `enc κ R g` of a message `g`, sampled on `2^κ` di
   `novelInv` inverts (`novelInv_eval`).
 
 So **`interpolate_enc`**: the decoder returns `g`.
+
+**A level's lanes** (`levelLanes_of_codeword`): the agreeing columns are distinct and below
+`2^(κ+R)` (`agreeingColumns_nodup`, `mem_agreeingColumns`), so if an interleaved codeword agrees
+with the committed word's lanes on them and there are at least `2^κ` of them, the extractor's
+lanes at a level are the codeword's messages.
 -/
 
 namespace Recursion
 
 open LeanVM LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Whir LeanVM.Protocol.Whir.Sound
+open LeanVM.Protocol.Compile
 open Polynomial Finset
 
 @[expose] public section
@@ -153,6 +159,54 @@ theorem interpolate_enc {κ R : ℕ} (hκR : κ + R ≤ 64) {T : List ℕ} (hT :
   have hu := bitsToNat_lt u
   simp only [interpolate, harr, Array.getD_eq_getD_getElem?, Array.getElem?_ofFn, hu,
     ↓reduceDIte, Option.getD_some, limbCoeff_bitsToNat, ofLimbs_limb]
+
+/-! ## A level's lanes -/
+
+theorem mem_agreeingColumns {i κ R : ℕ} {cs : List (ℕ × ℕ × Word)} {lf : List E} {G : ℕ → E}
+    {v : ℕ} : v ∈ agreeingColumns i κ R cs lf G ↔ ∃ h : v < 2 ^ (κ + R),
+      ⟨v, h⟩ ∈ listedO i cs (2 ^ (κ + R)) ∧
+        foldsN lf (laneO i cs (2 ^ (κ + R))) 0 ⟨v, h⟩ =
+          enc κ R (fun u ↦ G (bitsToNat u)) ⟨v, h⟩ := by
+  unfold agreeingColumns
+  simp only [List.mem_filterMap, List.mem_finRange, true_and]
+  constructor
+  · rintro ⟨w, hw⟩
+    split at hw
+    · rename_i hc
+      obtain rfl := Option.some.inj hw
+      exact ⟨w.isLt, hc⟩
+    · cases hw
+  · rintro ⟨h, hc⟩
+    exact ⟨⟨v, h⟩, by simp [hc]⟩
+
+theorem agreeingColumns_nodup (i κ R : ℕ) (cs : List (ℕ × ℕ × Word)) (lf : List E)
+    (G : ℕ → E) : (agreeingColumns i κ R cs lf G).Nodup := by
+  unfold agreeingColumns
+  refine (List.nodup_finRange _).filterMap fun a a' b ha ha' ↦ ?_
+  rw [Option.mem_def] at ha ha'
+  split at ha
+  · split at ha'
+    · exact Fin.ext ((Option.some.inj ha).trans (Option.some.inj ha').symm)
+    · cases ha'
+  · cases ha
+
+/-- **A level's lanes are the messages of an interleaved codeword** that agrees with the committed
+word on the agreeing columns, when there are at least `2^κ` of them. -/
+theorem levelLanes_of_codeword {i κ R ℓ : ℕ} (hκR : κ + R ≤ 64) {cs : List (ℕ × ℕ × Word)}
+    {lf : List E} {G : ℕ → E} (g : (Fin ℓ → Bool) → (Fin κ → Bool) → E)
+    (hlanes : ∀ (u : Fin ℓ → Bool) (v : ℕ) (hv : v ∈ agreeingColumns i κ R cs lf G),
+      (lanesOf i (wordOf cs i v)).getD (bitsToNat u) 0 =
+        enc κ R (g u) ⟨v, (mem_agreeingColumns.1 hv).1⟩)
+    (hS : 2 ^ κ ≤ (agreeingColumns i κ R cs lf G).length) :
+    ∃ lanes, levelLanes i κ R cs lf G = some lanes ∧
+      ∀ u x, lanes (bitsToNat u) (bitsToNat x) = g u x := by
+  set S := agreeingColumns i κ R cs lf G with hSdef
+  refine ⟨fun u ↦ interpolate κ (S.take (2 ^ κ)) fun v ↦ (lanesOf i (wordOf cs i v)).getD u 0,
+    by simp only [levelLanes, ← hSdef, hS, ↓reduceIte], fun u x ↦ ?_⟩
+  have hsub : ∀ v ∈ S.take (2 ^ κ), v ∈ S := fun v hv ↦ List.mem_of_mem_take hv
+  exact interpolate_enc hκR ((agreeingColumns_nodup i κ R cs lf G).sublist (List.take_sublist _ _))
+    (by rw [List.length_take, min_eq_left hS]) (fun v hv ↦ (mem_agreeingColumns.1 (hsub v hv)).1) (g u)
+    (fun v hv ↦ hlanes u v (hsub v hv)) x
 
 end
 end Recursion
