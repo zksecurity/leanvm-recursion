@@ -41,10 +41,13 @@ hashes; the challenger computes the strings from it.
 
 **The evaluations of checking the records** (`Records.evaluations`) count the Keccak-f[1600] calls
 of the challenger's checks: a Keccak-256 call by the blocks of `136` bytes of its input
-(`keccakBlocks`, the `240` zero bytes and the key of a keyed hash included), every sponge call as
-one, and the hash of the seed twice. A verifier run on a proof is counted as leanVM's bound of
-`12674` calls, and the blocks beyond the first of every leaf and Merkle node of the proof's
-openings.
+(`keccakBlocks`, the `240` zero bytes and the key of a keyed hash included), the digests of leanVM's
+batching label and of leanDA's membership label where a check uses them, every sponge call as one,
+and the hash of the seed twice. A verifier run on a proof is counted as leanVM's bound of `12674`
+calls, and the blocks of every keyed leaf and three for every keyed Merkle node of the proof's
+openings. `RecursionStatement/Salted/Checks.lean` writes the checks as computations with the calls
+to Keccak-256 and Keccak-f[1600] as oracle calls (`Records.check`) and states that they make at most
+this many evaluations of Keccak-f[1600] (`RecordsCheckWithinEvaluations`).
 
 The records' parse (`Cost.decodeValue`) reads each structure as a constructor of tag `0` with its
 fields in order, and a collision record as a constructor of tag `0` to `3`, one per kind.
@@ -206,25 +209,30 @@ def proofEvaluations (π : Proof) : ℕ :=
   12674 + (π.openings.flatten.map fun o ↦ keccakBlocks (272 + 8 * o.leaf.length) +
     3 * o.path.length).sum
 
-/-- **The evaluations of checking a collision record**: the blocks of its strings, and two for the
-membership challenge of a derived claim. -/
+/-- **The evaluations of the membership challenge**: the blocks of leanDA's membership label, the seed
+call and the squeeze. -/
+def challengeEvaluations : ℕ := keccakBlocks LeanDa.membershipLabel.length + 2
+
+/-- **The evaluations of checking a collision record**: the blocks of its strings, and the membership
+challenge of a derived claim. -/
 def CollisionRecord.evaluations (r : CollisionRecord) : ℕ :=
-  let challenge := match r with | .derivedDaClaim _ => 2 | _ => 0
+  let challenge := match r with | .derivedDaClaim _ => challengeEvaluations | _ => 0
   ((r.strings zeroDigest).map fun x ↦ keccakBlocks x.length).sum + challenge
 
-/-- **The evaluations of checking a batching record**: the children's statement digests, the seed
-call, one call a cell absorbed, one for the lambdas, and two a round. -/
+/-- **The evaluations of checking a batching record**: the children's statement digests, the blocks
+of leanVM's batching label, the seed call, one call a cell absorbed, one for the lambdas, and two a
+round. -/
 def BatchingRecord.evaluations (r : BatchingRecord) : ℕ :=
   let cells := (Guest.Batch.cellsBeforeChallenge (saltedChildClaims zeroDigest r.children)).length
-  (r.children.map fun c ↦ statementEvaluations c.statement).sum + 2 + cells +
-    2 * r.hints.sumcheckMessages.length
+  (r.children.map fun c ↦ statementEvaluations c.statement).sum + keccakBlocks batchingLabel.length +
+    2 + cells + 2 * r.hints.sumcheckMessages.length
 
-/-- **The evaluations of checking a matrix record**: the membership challenge's two calls, and for
-each of the `128` cells of every padded row its keyed hash (`272 + 2048` bytes) and three for each
-of at most two keyed Merkle nodes. -/
+/-- **The evaluations of checking a matrix record**: the membership challenge, and for each of the
+`128` cells of every padded row its keyed hash (`272 + 2048` bytes) and three for each of at most
+two keyed Merkle nodes. -/
 def MatrixRecord.evaluations (r : MatrixRecord) : ℕ :=
   let cells := 128 * LeanDa.paddedRowCount r.matrix.rows.length
-  2 + cells * (keccakBlocks (272 + 2048) + 6)
+  challengeEvaluations + cells * (keccakBlocks (272 + 2048) + 6)
 
 /-- **The evaluations of checking a player's records** for the guest `G`: the hash of the seed
 twice, then each game's checks. -/

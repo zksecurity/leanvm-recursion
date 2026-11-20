@@ -84,11 +84,10 @@ words of the Keccak-256 digest of leanVM's batching label, and zeros. -/
 def batchingSeed (seed : Digest) : KeccakState :=
   keccakF1600 (seedInput seed (keccak256 batchingLabel))
 
-/-- **The input of the membership seed call** under `seed` for the DA root `root`: the seed's four
-words, the root's four words, the four words of the Keccak-256 digest of leanDA's membership label,
-then zeros. -/
-def membershipSeedInput (seed root : Digest) : KeccakState :=
-  let label := keccak256 LeanDa.membershipLabel
+/-- **The input of the membership seed call** under `seed` for the DA root `root`, with `label` the
+Keccak-256 digest of leanDA's membership label: the seed's four words, the root's four words, the
+label's four words, then zeros. -/
+def membershipSeedInput (label seed root : Digest) : KeccakState :=
   Vector.ofFn fun i ↦
     if h : i.val < 4 then seed[i.val]
     else if h' : i.val < 8 then root[i.val - 4]
@@ -98,10 +97,20 @@ def membershipSeedInput (seed root : Digest) : KeccakState :=
 /-- **The membership challenge** of the DA root `root` under `seed`: the membership seed call, then
 one squeeze of the sponge (a second Keccak-f[1600] call), its challenge. -/
 def membershipChallenge (seed root : Digest) : E :=
-  let state := keccakF1600 (membershipSeedInput seed root)
+  let label := keccak256 LeanDa.membershipLabel
+  let state := keccakF1600 (membershipSeedInput label seed root)
   (Id.run (Compile.squeeze (m := Id) keccakF1600 ⟨state, []⟩)).1
 
 /-! ## The salted digests -/
+
+/-- **The preimage of a statement's digest under `seed`, from its claim lists' digests**: the seed's
+`32` bytes, the digests `xmssDigest` and `sphincsDigest`, the DA digest, then the padded deferred
+cells. -/
+def statementPreimageFrom (seed xmssDigest sphincsDigest : Digest) (statement : NodeStatement) :
+    Bytes :=
+  let cells := (paddedDeferredClaimCells statement.deferredClaim).flatMap E.toBytes
+  digestBytes seed ++ digestBytes xmssDigest ++ digestBytes sphincsDigest ++
+    digestBytes statement.claims.daDigest ++ cells
 
 /-- **The preimage of a statement's digest under `seed`**: the seed's `32` bytes, the keyed digests
 of the leanXMSS and the leanSPHINCS claim lists, the DA digest, then the padded deferred cells. -/
@@ -109,9 +118,7 @@ def saltedStatementPreimage (seed : Digest) (statement : NodeStatement) : Bytes 
   let xmssDigest := keyedHash seed (claimListPreimage xmssPublicKeyBytes statement.claims.xmss)
   let sphincsDigest :=
     keyedHash seed (claimListPreimage Sphincs.PublicKey.toBytes statement.claims.sphincs)
-  let cells := (paddedDeferredClaimCells statement.deferredClaim).flatMap E.toBytes
-  digestBytes seed ++ digestBytes xmssDigest ++ digestBytes sphincsDigest ++
-    digestBytes statement.claims.daDigest ++ cells
+  statementPreimageFrom seed xmssDigest sphincsDigest statement
 
 /-- **A statement's digest under `seed`**: Keccak-256 of its preimage. -/
 def saltedStatementDigest (seed : Digest) (statement : NodeStatement) : Digest :=
