@@ -219,6 +219,12 @@ theorem lazyOracles_suffix {L : PermutationEdges KeccakState} {q : PermutationQu
     (hz : z ∈ support ((lazyRandomPermutationOracles (.inr q)).run L)) : L <:+ z.2 :=
   Common.lazyPerm_log_suffix q hz
 
+theorem lazyOracles_isPartialPerm {L : PermutationEdges KeccakState}
+    {q : PermutationQuery KeccakState} {z : KeccakState × PermutationEdges KeccakState}
+    (hL : Common.IsPartialPerm L)
+    (hz : z ∈ support ((lazyRandomPermutationOracles (.inr q)).run L)) : Common.IsPartialPerm z.2 :=
+  Common.isPartialPerm_of_mem_support q hL hz
+
 /-! ## The handlers -/
 
 /-- **The simulation of the list against the lazy permutation**: the list's points answered from
