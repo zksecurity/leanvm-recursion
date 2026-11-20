@@ -67,13 +67,16 @@ group (`QueryPassDensity`, `QueryPassDensityLast`); a query group's challenges a
 boundary (`QueryGroupNotBad`). The bounds are those `notes/salted-spec.md` (section 3.3) derives on
 paper for the ideal model with `S` bits of advice, `adviceBound` the term of the transfer from
 preset edges to advice, except that the collision bound's main term is `2e²·2^-256`, twice the
-specification's, the factor of that transfer; no theorem here proves them with advice. For an ideal permutation and
+specification's, the factor of that transfer. For an ideal permutation and
 adversaries without advice, `RecursionStatement/Salted/Ideal.lean` states the hypothesis at the five
 games (`SaltedLocalGamesRpm`). For an ideal permutation of which the adversary has fixed a list of
 edges, `RecursionStatement/Salted/Preset.lean` states the collision, batching, membership and proof
-games (`SaltedLocalGamesPreset`), and that their bounds, transferred to advice by the published
-theorem of Coretti, Dodis and Guo, are within `collisionBound` and `zeroTestBound`
-(`PresetBoundsWithinHypothesis`). At `keccakCost = 1` the hypothesis counts one evaluation per step;
+games (`SaltedLocalGamesPreset`), and that their bounds, transferred to advice by the theorem of
+Coretti, Dodis and Guo (`AdviceTransfer`, `RecursionStatement/Advice.lean`), are within
+`collisionBound` and `zeroTestBound` (`PresetBoundsWithinHypothesis`). For an ideal permutation of
+which the adversary holds `S` bits of advice, `RecursionStatement/Salted/Advice.lean` states that
+the collision, batching, membership and proof games are within these bounds
+(`SaltedLocalGamesAdvice`); the seed-link game is not among them. At `keccakCost = 1` the hypothesis counts one evaluation per step;
 a larger value asserts that no program evaluates Keccak-f in fewer steps.
 -/
 
