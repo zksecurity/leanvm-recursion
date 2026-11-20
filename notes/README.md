@@ -16,3 +16,4 @@ They are working documents and are not maintained with the code. Each describes 
 | [split-permutation-design.md](split-permutation-design.md) | The design of that theorem's formalization: how leanVM's argument is built, what is reused and what is new. |
 | [one-doom-report.md](one-doom-report.md) | Why the executable doom has one definition and two families of proofs that it decides. |
 | [openvm-fv-recursion.md](openvm-fv-recursion.md) | How the formal verification of OpenVM treats recursion, for comparison. |
+| [result-shapes.md](result-shapes.md) | Six candidates for a numerical recursion theorem, with an ideal-root bound, a salted DA design and the limits of each for fixed Keccak. |
