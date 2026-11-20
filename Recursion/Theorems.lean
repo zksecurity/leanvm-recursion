@@ -34,6 +34,7 @@ public import Recursion.Extractor.Larger
 public import Recursion.Extractor.QueryDensity
 public import Recursion.Extractor.Reduce
 public import Recursion.Extractor.Interpolate
+public import Recursion.Decoder.Correct
 
 /-!
 # The end theorem
@@ -122,6 +123,13 @@ the salt's seed and the salted tree (`tree_soundAt`).
 records, its calls to Keccak-256 and Keccak-f[1600] answered by Keccak, evaluates Keccak-f[1600] at
 most `Records.evaluations` times, the count of checking evaluations in the hypothesis on Keccak.
 Their axioms are Lean's three.
+
+**The erasure decoder** (`RecursionStatement/ErasureDecoder.lean`), with which the erasure-decoding
+extractor decodes a level's lanes. `erasureDecoderCorrect` (`Decoder.ErasureDecoderCorrect`): on a
+word that agrees with a codeword of leanVM's code at every present column, with at least `2^κ`
+distinct present columns, it returns the codeword's message. `erasureDecoderIsInterpolation`: on
+`2^κ` distinct columns it is the reference decoder `interpolate` at any values. Their axioms are
+Lean's three.
 -/
 
 namespace Recursion
@@ -354,6 +362,21 @@ values of the opening. -/
 theorem queryPassCompleteOnLargerList (prog : LeanVM.Semantics.LeanIsaProgram)
     (input : LeanVM.Semantics.PublicInput) : QueryPassOnLargerList prog input :=
   queryPassOnLargerList prog input
+
+/-- **The erasure decoder is correct**: on a word that agrees with a codeword at every present column,
+with at least `2^κ` distinct present columns below `2^(κ+R)`, it returns the codeword's message. -/
+theorem erasureDecoderCorrect : Decoder.ErasureDecoderCorrect :=
+  fun _ _ hκR _ hnd hlt hlen g _ hy u ↦ Decoder.erasureDecode_enc hκR hnd hlt hlen g hy u
+
+open LeanVM.Parameters in
+/-- **The erasure decoder is the reference decoder**: on `2^κ` distinct columns below `2^(κ+R)`, at
+any values, the decoder with the columns' locator returns the interpolating message
+(`interpolate`, Lagrange interpolation followed by leanVM's `novelInv`), which is what the
+extractor's lanes are decoded with. -/
+theorem erasureDecoderIsInterpolation {κ R : ℕ} (hκR : κ + R < 64) {T : List ℕ} (hT : T.Nodup)
+    (hlen : T.length = 2 ^ κ) (hlt : ∀ v ∈ T, v < 2 ^ (κ + R)) (y : ℕ → E) :
+    Decoder.decode κ R (Decoder.locator κ R T) y = interpolate κ T y :=
+  decode_eq_interpolate hκR ⟨hT, hlen, hlt⟩ y
 
 end
 end Recursion
@@ -641,3 +664,11 @@ end Recursion
 /-- info: 'Recursion.interpolate_enc' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Recursion.interpolate_enc
+
+/-- info: 'Recursion.erasureDecoderCorrect' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.erasureDecoderCorrect
+
+/-- info: 'Recursion.erasureDecoderIsInterpolation' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.erasureDecoderIsInterpolation
