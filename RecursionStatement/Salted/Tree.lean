@@ -8,6 +8,7 @@
 module
 
 public import RecursionStatement.Salted.Node
+public import RecursionStatement.Erasure
 
 /-!
 # The salted tree
@@ -21,12 +22,13 @@ the IV `seed` and the keyed hash accepts the proof for the statement's digest un
 bytecode, and the statement's DA digest is the one the outer verifier expects under `seed`
 (`saltedDaDigestOf`).
 
-**The tree extractor** (`saltedTree G seed depth o`) is the repository's tree extractor at the
-salted functions: at a node with statement `s` and proof `π`, leanVM's extractor on the answers
-`keyedAnswers G.program seed` at the listed inputs, for the public input `nodeInputAt seed s`
-(`nodeExecutionAt`); the guest's decoder on the execution, within its size bound and budget
-(`nodeDecodingAt`); then the children of the decoded witness, down to `depth` levels
-(`extractNodes`, with the decoding as a parameter). Its nodes are the repository's `TreeNode`s. It
+**The tree extractor** (`saltedTree G seed depth o`) extracts every node with the
+erasure-decoding extractor (`extractE`, `RecursionStatement/Extractor.lean`): at a node with
+statement `s` and proof `π`, `extractE` on the answers `keyedAnswers G.program seed`, the index of
+the list under them (`listIndex`) and Keccak-f[1600]'s answers, for the public input
+`nodeInputAt seed s` (`nodeExecutionAt`); the guest's decoder on the execution, within its size
+bound and budget (`nodeDecodingAt`); then the children of the decoded witness, down to `depth`
+levels (`extractNodes`, with the decoding as a parameter). Its nodes are the repository's `TreeNode`s. It
 is a list with repetition: a child proof under a node sixteen times gives sixteen entries.
 
 **A tree's distinct nodes** (`DistinctNodes tree nodes`) are listed by a list with the same members
@@ -42,10 +44,13 @@ DA root `R`, some node's matrix opens the claim the outer verifier derives from 
 with rows that are codewords, or the root statement's DA digest sits at a node at level `depth`
 (`DaHeldAt`).
 
-**Awareness** (`BreaksAwarenessAt`) is the present awareness game at the salted functions: at some
-node of the tree, the run with the answers under `seed` accepts by hashing an input outside the
-list (`Unlisted`), or a group of challenges that opens columns leaves doom over a committed word the
-list leaves incomplete (`IncompleteQueryEscape`).
+**Awareness** (`BreaksAwarenessAt`) is what the extracted tree charges to the prover's knowledge of
+its list: at some node of the tree, the run with the answers under `seed` accepts by hashing an
+input outside the list (`Unlisted`), or an unsupported member or residual passes the query group of
+a level whose committed word the list does not hold completely (`QueryPassIncomplete`,
+`RecursionStatement/Erasure.lean`). The same event at a level whose word the list holds completely,
+and a group without an opening whose challenges are bad, are charged to Keccak, in the game of a
+proof's challenge groups (`WinsProof`, `RecursionStatement/Salted/Games.lean`).
 -/
 
 namespace Recursion.Salted
@@ -72,12 +77,13 @@ def SaltedRootAccepted (salt : Salt) (o : TreeOutput) : Prop :=
 
 /-! ## The tree extractor -/
 
-/-- **A node's execution under `seed`**: leanVM's extractor on the answers under `seed` at the
-listed inputs, for the node's public input under `seed`. -/
+/-- **A node's execution under `seed`**: the erasure-decoding extractor on the answers under
+`seed`, the index of the list under them and Keccak-f[1600]'s answers, for the node's public input
+under `seed`. -/
 def nodeExecutionAt (seed : Digest) (L : List Bytes) (s : NodeStatement) (π : Proof) :
     Option (Execution G.program) :=
-  let answers := listedAnswers (keyedAnswers G.program seed) L
-  Extraction.extract G.program (nodeInputAt seed s) G.bytecode answers L π
+  let answers := keyedAnswers G.program seed
+  extractE G.program (nodeInputAt seed s) answers (listIndex answers L) keccakPermAnswers π
 
 /-- **A node's decoding under `seed`**: the guest's decoder on the node's execution, within its
 size bound and budget, parsed. -/
@@ -141,15 +147,24 @@ def ClaimsHeldAt (salt : Salt) (depth : ℕ) (o : TreeOutput) : Prop :=
 /-! ## Awareness -/
 
 /-- **Awareness is broken** for a salt: at some node of the tree extracted under the salt's seed,
-the run with the answers under the seed accepts by hashing an input outside the list, or a group of
-challenges that opens columns leaves doom over a committed word the list leaves incomplete. -/
+the run with the answers under the seed accepts by hashing an input outside the list, or an
+unsupported member or residual passes the query group of a level whose committed word the list does
+not hold completely.
+
+It differs from awareness for leanVM's list-decoding extractor (`IncompleteQueryEscape`: a group
+that opens columns leaves leanVM's doom over a word committed so far that the list leaves
+incomplete) in two ways. It asks more: it does not ask the run to be doomed, so on every accepted
+proof of the tree the list must hold, of each level's committed word, all columns or enough of them
+for the member the later rounds determine to be supported, at least the level's threshold of
+columns on which its encoding agrees with the folded word. It asks less where the level's own word
+is complete and another committed word is not. -/
 def BreaksAwarenessAt (salt : Salt) (depth : ℕ) (o : TreeOutput) : Prop :=
   let seed := seedOfSalt G.program salt
   let answers := keyedAnswers G.program seed
   ∃ n ∈ saltedTree G seed depth o,
     let input := nodeInputAt seed n.statement
     Unlisted G.program input answers keccakPermAnswers o.list n.proof ∨
-      IncompleteQueryEscape G.program input answers keccakPermAnswers o.list n.proof
+      QueryPassIncomplete G.program input answers keccakPermAnswers o.list n.proof
 
 end
 end Recursion.Salted

@@ -38,7 +38,8 @@ The three statements, each for a salted guest `G` that is knowledge sound (`G.Kn
    budget, a function of a number of nodes and of the size of the adversary's output, under its
    specification (`T.Extracts G`: run on the seed, the depth and an output that parses as `o` whose
    tree has at most `nodes` distinct nodes, within its budget at `nodes` and the output's size, it
-   outputs a list of the tree's distinct nodes), and for every adversary program `A`, the reduction
+   outputs a list of the distinct nodes of the tree extracted with the erasure-decoding extractor,
+   `saltedTree`), and for every adversary program `A`, the reduction
    program (`reductionProgram A T depth`: run `A`, run `T`, write the records with
    `recordsWriter`) runs within the reduction's budget (`reductionBudget`: the adversary's budget,
    the most the extractor's budget at `nodes` is on the adversary's outputs, the writer's at
@@ -49,7 +50,7 @@ The three statements, each for a salted guest `G` that is knowledge sound (`G.Kn
    rounds.
 3. **`SaltedAggregationSoundness`**: under the same two hypotheses and a hypothesis on Keccak,
    written out, on the local games only, the bad event has probability at most the bound with the
-   numbers `2^-128` and `2^-177`, at `S` the adversary's bit length and the bits the reduction adds
+   numbers `2^-128` (`proofError`) and `2^-177`, at `S` the adversary's bit length and the bits the reduction adds
    to it (`reductionBits`), and at the reduction program's budget. The reduction program's bit
    length is at most `S`; the hypothesis is applied at it, and the bound grows with `S`.
 
@@ -58,12 +59,16 @@ with `S` the bit length of `P` and `e` the budget over `keccakCost` plus the mos
 Keccak-f[1600] that checking `P`'s records takes over the salts (`checkEvaluations`), each local
 game is won with probability at most its bound at `(S, e)`: `collisionBound` for the collision
 game, `seedLinkBound` for the seed link, and `zeroTestBound` at the game's density for the other
-three, the densities being `roundError` at the guest program, `batchingError` and
-`membershipError`. The bounds are those `notes/salted-spec.md` (section 3.3) derives on paper for
-the ideal model with `S` bits of advice, `adviceBound` the term of the transfer from preset edges
-to advice; no theorem here proves them with advice. For an ideal permutation and adversaries
-without advice, `RecursionStatement/Salted/Ideal.lean` states the hypothesis at four of the five
-games, the proof's challenge groups excepted (`SaltedLocalGamesRpm`). At `keccakCost = 1` the
+three, the densities being `proofError` for a proof's challenge groups, `batchingError` and
+`membershipError`. `proofError` is `2^-128`, the bound, at a group of a proof's challenges
+discounted by the proof of work before it, of the share of challenges bad on its boundary
+(`BadChallengesDensity`) and of the share at which an unsupported member or residual passes a query
+group (`QueryPassDensity`, `QueryPassDensityLast`); a query group's challenges are never bad on its
+boundary (`QueryGroupNotBad`). The bounds are those `notes/salted-spec.md` (section 3.3) derives on
+paper for the ideal model with `S` bits of advice, `adviceBound` the term of the transfer from
+preset edges to advice; no theorem here proves them with advice. For an ideal permutation and
+adversaries without advice, `RecursionStatement/Salted/Ideal.lean` states the hypothesis at the five
+games (`SaltedLocalGamesRpm`). At `keccakCost = 1` the
 hypothesis counts one evaluation per step; a larger value asserts that no program evaluates
 Keccak-f in fewer steps.
 -/
@@ -168,10 +173,10 @@ def treeExtractorInput (seed : Digest) (depth : ℕ) (output : MachineValue) : M
   .constructor 0 [encodeValue seed, encodeValue depth, output]
 
 /-- **The tree extractor extracts the salted tree's distinct nodes**: for every seed, depth, number
-of nodes and output that parses as a tree output `o` whose tree under the seed (`saltedTree`) has at
-most that many distinct nodes, the program run on the seed, the depth and the output, within its
-budget at the number of nodes and the output's size, outputs a list of the tree's distinct
-nodes. -/
+of nodes and output that parses as a tree output `o` whose tree under the seed (`saltedTree`, every
+node extracted with the erasure-decoding extractor `extractE`) has at most that many distinct
+nodes, the program run on the seed, the depth and the output, within its budget at the number of
+nodes and the output's size, outputs a list of the tree's distinct nodes. -/
 def TreeExtractor.Extracts (T : TreeExtractor) : Prop :=
   ∀ (seed : Digest) (depth nodes : ℕ) (output : MachineValue) (o : TreeOutput),
     decodeValue output = some o →
@@ -231,6 +236,13 @@ noncomputable def reductionBudget (A : MachineProgram) (T : TreeExtractor) (node
   budget + extractorBudgetOn G A T nodes budget + writerBudget nodes + 16
 
 /-! ## The bounds -/
+
+/-- **The density of a proof's challenge groups**: `2^-128`. At every group of a proof's challenges,
+discounted by the proof of work before it, the share of challenges bad on the group's boundary
+(`BadChallengesDensity`) and the share at which an unsupported member or residual passes a query
+group (`QueryPassDensity`, `QueryPassDensityLast`) are at most `2^-128`, and a query group's
+challenges are never bad on its boundary (`QueryGroupNotBad`). -/
+noncomputable def proofError : ℝ≥0∞ := 2⁻¹ ^ 128
 
 /-- **The advice term** at `S` bits of advice and `e` evaluations:
 `(24(S+512)e + 6)·2^-256 + (24(S+512) + 16)e²·2^-512`, the price of the transfer from preset edges
@@ -309,7 +321,7 @@ def SaltedAggregationSoundness : Prop :=
         Pr[salt | ∃ r ∈ P.recordsOutput G budget salt, WinsSeedLink G salt r.seedLinks] ≤
           seedLinkBound S e ∧
         Pr[salt | ∃ r ∈ P.recordsOutput G budget salt, WinsProof G salt r.proofs] ≤
-          zeroTestBound (roundError G.program) S e ∧
+          zeroTestBound proofError S e ∧
         Pr[salt | ∃ r ∈ P.recordsOutput G budget salt, WinsBatching G salt r.batchings] ≤
           zeroTestBound batchingError S e ∧
         Pr[salt | ∃ r ∈ P.recordsOutput G budget salt, WinsMembership G salt r.matrices] ≤
