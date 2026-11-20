@@ -193,12 +193,11 @@ def kHashOf (ℓ : Log) (seed : Digest) (a : Bytes) : Common.DigestBytes :=
 /-- The inputs whose keyed input under `seed` the log answers. -/
 def kDom (ℓ : Log) (seed : Digest) : Set Bytes := {a | lookH ℓ (keyedInput seed a) ≠ none}
 
-/-- **The challenge a log fixes for a root under a seed**: the label's answer, the seed call's
-answer, and the squeeze's challenge, each answered by the log. -/
+/-- **The challenge a log fixes for a root under a seed**: the seed call's answer, with the digest
+of leanDA's membership label, and the squeeze's challenge, each answered by the log. -/
 def sChal (ℓ : Log) (seed root : Digest) : Option E :=
-  (lookH ℓ LeanDa.membershipLabel).bind fun label ↦
-    (lookF ℓ (membershipSeedInput label seed root)).bind fun s ↦
-      (lookF ℓ (duplexInput ⟨s, []⟩)).map challengeOf
+  (lookF ℓ (membershipSeedInput (keccak256 LeanDa.membershipLabel) seed root)).bind fun s ↦
+    (lookF ℓ (duplexInput ⟨s, []⟩)).map challengeOf
 
 /-- **A root accepts a challenge under a seed at a log**: every matrix whose keyed commitment's
 inputs the log answers, which commits to the root and passes the test at the challenge, is a
@@ -221,12 +220,11 @@ theorem sGood_nil : SGood [] :=
   ⟨fun _ _ _ h ↦ by simp at h, fun _ _ _ _ h ↦ by simp at h, fun _ _ _ h ↦ by simp [sChal] at h⟩
 
 theorem sChal_eq_some {ℓ : Log} {seed root : Digest} {z : E} (h : sChal ℓ seed root = some z) :
-    ∃ label s t, lookH ℓ LeanDa.membershipLabel = some label ∧
-      lookF ℓ (membershipSeedInput label seed root) = some s ∧
+    ∃ s t, lookF ℓ (membershipSeedInput (keccak256 LeanDa.membershipLabel) seed root) = some s ∧
       lookF ℓ (duplexInput ⟨s, []⟩) = some t ∧ challengeOf t = z := by
   simp only [sChal, Option.bind_eq_some_iff, Option.map_eq_some_iff] at h
-  obtain ⟨label, h1, s, h2, t, h3, h4⟩ := h
-  exact ⟨label, s, t, h1, h2, h3, h4⟩
+  obtain ⟨s, h2, t, h3, h4⟩ := h
+  exact ⟨s, t, h2, h3, h4⟩
 
 theorem drop_keyedInput (seed : Digest) (b : Bytes) : (keyedInput seed b).drop 272 = b := by
   rw [keyedInput, List.drop_left' (by rw [List.length_append, digestBytes_length,
@@ -319,15 +317,9 @@ theorem sGood_append_inl {ℓ : Log} (hg : SGood ℓ) {x : Bytes} (hx : lookH �
       exact hg.1 y y' v hy hy'
   · rw [hF] at hs hs'
     exact hg.2.1 s s' v v' hs hs'
-  obtain ⟨label, s₁, t, hl, hs₁, ht, rfl⟩ := sChal_eq_some hR
+  obtain ⟨s₁, t, hs₁, ht, rfl⟩ := sChal_eq_some hR
   rw [hF] at hs₁ ht
-  rw [hH] at hl
-  by_cases hxl : LeanDa.membershipLabel = x
-  · simp only [hxl, ↓reduceIte, Option.some.injEq] at hl
-    subst hl
-    exact absurd (Or.inr (Or.inr ⟨_, mem_fIns_of_lookF hs₁, _, seed, R, rfl, Or.inl rfl⟩)) hb
-  simp only [hxl, ↓reduceIte] at hl
-  have hacc : SAccepts ℓ seed R (challengeOf t) := hg.2.2 seed R _ (by simp [sChal, hl, hs₁, ht])
+  have hacc : SAccepts ℓ seed R (challengeOf t) := hg.2.2 seed R _ (by simp [sChal, hs₁, ht])
   intro rows hsub hroot horth
   set f' := kHashOf (ℓ ++ [.inl (x, u)]) seed
   have hdom : ∀ b ∈ kDom (ℓ ++ [.inl (x, u)]) seed, keyedInput seed b = x ∨ b ∈ kDom ℓ seed :=
@@ -342,7 +334,7 @@ theorem sGood_append_inl {ℓ : Log} (hg : SGood ℓ) {x : Bytes} (hx : lookH �
       have hfa : f' a = u.toBytes := by simp [f', kHashOf, hH, hax]
       rcases commitIn_parent64 f' _ a hmem with h | ⟨b, hbm, hb64, h⟩
       · rw [hfa, hroot] at h
-        exact hb (Or.inr (Or.inr ⟨_, mem_fIns_of_lookF hs₁, label, seed, R, rfl,
+        exact hb (Or.inr (Or.inr ⟨_, mem_fIns_of_lookF hs₁, _, seed, R, rfl,
           Or.inr (toBytes_injective h).symm⟩))
       · rw [hfa] at h
         rcases hdom b (hsub hbm) with hbx | hbd
@@ -442,8 +434,8 @@ squeeze after a root's seed call, at which some matrix under the root passes the
 being codewords. -/
 theorem sGood_append_inr {ℓ : Log} (hg : SGood ℓ) {s : KeccakState} (hs : lookF ℓ s = none)
     {u : KeccakState} (hb : ¬ BadF ℓ s u)
-    (hacc : ∀ label seed root s₁, lookH ℓ LeanDa.membershipLabel = some label →
-      lookF ℓ (membershipSeedInput label seed root) = some s₁ →
+    (hacc : ∀ seed root s₁,
+      lookF ℓ (membershipSeedInput (keccak256 LeanDa.membershipLabel) seed root) = some s₁ →
       duplexInput ⟨s₁, []⟩ = s → SAccepts ℓ seed root (challengeOf u)) :
     SGood (ℓ ++ [.inr (s, u)]) := by
   have hH : lookH (ℓ ++ [.inr (s, u)]) = lookH ℓ := funext (lookH_append_inr ℓ (s, u))
@@ -468,10 +460,9 @@ theorem sGood_append_inr {ℓ : Log} (hg : SGood ℓ) {s : KeccakState} (hs : lo
     · simp only [h1, h2, ↓reduceIte] at hy hy'
       exact hg.2.1 y y' v v' hy hy' hc
   rw [hA]
-  obtain ⟨label, s₁, t, hl, hs₁, ht, rfl⟩ := sChal_eq_some hR
-  rw [hH] at hl
+  obtain ⟨s₁, t, hs₁, ht, rfl⟩ := sChal_eq_some hR
   rw [hF] at hs₁ ht
-  by_cases hfs : membershipSeedInput label seed R = s
+  by_cases hfs : membershipSeedInput (keccak256 LeanDa.membershipLabel) seed R = s
   · simp only [hfs, ↓reduceIte, Option.some.injEq] at hs₁
     subst hs₁
     exfalso
@@ -485,9 +476,9 @@ theorem sGood_append_inr {ℓ : Log} (hg : SGood ℓ) {s : KeccakState} (hs : lo
   by_cases hds : duplexInput ⟨s₁, []⟩ = s
   · simp only [hds, ↓reduceIte, Option.some.injEq] at ht
     subst ht
-    exact hacc label seed R s₁ hl hs₁ hds
+    exact hacc seed R s₁ hs₁ hds
   · simp only [hds, ↓reduceIte] at ht
-    exact hg.2.2 seed R _ (by simp [sChal, hl, hs₁, ht])
+    exact hg.2.2 seed R _ (by simp [sChal, hs₁, ht])
 
 /-- The challenge of a uniform state falls into the accepting set of a row off the code with
 probability at most `membershipError`. -/
@@ -509,12 +500,13 @@ theorem step_inr_le' {ℓ : Log} (hg : SGood ℓ) {s : KeccakState} (hs : lookF 
     (∑ u, ind (¬ SGood (ℓ ++ [.inr (s, u)]))) / Fintype.card KeccakState ≤
       ((2 * ℓ.length + 2 : ℕ) : ℝ≥0∞) * 2⁻¹ ^ 256 + membershipError := by
   classical
-  by_cases hex : ∃ label seed R s₁ rows₀ i₀, lookH ℓ LeanDa.membershipLabel = some label ∧
-      lookF ℓ (membershipSeedInput label seed R) = some s₁ ∧ duplexInput ⟨s₁, []⟩ = s ∧
+  by_cases hex : ∃ seed R s₁ rows₀ i₀,
+      lookF ℓ (membershipSeedInput (keccak256 LeanDa.membershipLabel) seed R) = some s₁ ∧
+      duplexInput ⟨s₁, []⟩ = s ∧
       LeanDa.commitIn (kHashOf ℓ seed) (LeanDa.cellsOfRows rows₀) ⊆ kDom ℓ seed ∧
       LeanDa.commitCellsWithHash (kHashOf ℓ seed) (LeanDa.cellsOfRows rows₀) = R.toBytes ∧
       i₀ < rows₀.length ∧ rowFn (rows₀.getD i₀ []) ∉ LeanDa.rsCode
-  · obtain ⟨label, seed, R, s₁, rows₀, i₀, hl, hs₁, hds, h₀, hR₀, hi₀, hcode⟩ := hex
+  · obtain ⟨seed, R, s₁, rows₀, i₀, hs₁, hds, h₀, hR₀, hi₀, hcode⟩ := hex
     set w := rowFn (rows₀.getD i₀ [])
     have hpt : ∀ u, ind (¬ SGood (ℓ ++ [.inr (s, u)])) ≤
         ind (BadF ℓ s u) +
@@ -523,9 +515,7 @@ theorem step_inr_le' {ℓ : Log} (hg : SGood ℓ) {s : KeccakState} (hs : lookF 
       refine (ind_mono fun hng ↦ ?_).trans (ind_or_le _ _)
       by_contra hno
       push Not at hno
-      refine hng (sGood_append_inr hg hs hno.1 fun label' seed' R' s₁' hl' hs₁' hds' ↦ ?_)
-      rw [hl] at hl'
-      cases hl'
+      refine hng (sGood_append_inr hg hs hno.1 fun seed' R' s₁' hs₁' hds' ↦ ?_)
       have hc : capOf s₁' = capOf s₁ := by
         rw [← capOf_duplexInput' ⟨s₁', []⟩, ← capOf_duplexInput' ⟨s₁, []⟩, hds, hds']
       have he := hg.2.1 _ _ _ _ hs₁' hs₁ hc
@@ -544,11 +534,11 @@ theorem step_inr_le' {ℓ : Log} (hg : SGood ℓ) {s : KeccakState} (hs : lookF 
       intro u
       refine ind_mono fun hng ↦ ?_
       by_contra hno
-      refine hng (sGood_append_inr hg hs hno fun label seed R s₁ hl hs₁ hds rows₁ h₁ hR₁ _ ↦ ?_)
+      refine hng (sGood_append_inr hg hs hno fun seed R s₁ hs₁ hds rows₁ h₁ hR₁ _ ↦ ?_)
       intro row hrow
       by_contra hcode
       obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hrow
-      exact hex ⟨label, seed, R, s₁, rows₁, i, hl, hs₁, hds, h₁, hR₁, hi,
+      exact hex ⟨seed, R, s₁, rows₁, i, hs₁, hds, h₁, hR₁, hi,
         by rwa [List.getD_eq_getElem _ _ hi]⟩
     calc (∑ u, ind (¬ SGood (ℓ ++ [.inr (s, u)]))) / Fintype.card KeccakState
         ≤ (∑ u, ind (BadF ℓ s u)) / Fintype.card KeccakState := by gcongr with u; exact hpt u
@@ -611,8 +601,8 @@ theorem not_sGood_of_winsMembership {ℓ : Log} {G : SaltedGuest} {salt : Salt}
   have hch : sChal ℓ seed r.root = some z := by
     simp only [membershipChallengeWith, Compile.squeeze, Compile.duplex, bind,
       Option.bind_eq_some_iff, pure, Option.some.injEq] at hz
-    obtain ⟨label, hl, st, hst, q, ⟨sp, ⟨t, ht, rfl⟩, rfl⟩, rfl⟩ := hz
-    simp [sChal, hl, hst, ht]
+    obtain ⟨st, hst, q, ⟨sp, ⟨t, ht, rfl⟩, rfl⟩, rfl⟩ := hz
+    simp [sChal, hst, ht]
   obtain ⟨hsub, hroot⟩ := commitCellsM_some (f := kHashOf ℓ seed)
     (fun a v hv ↦ by
       simp only [keyedHashWith, Option.map_eq_map, Option.map_eq_some_iff] at hv

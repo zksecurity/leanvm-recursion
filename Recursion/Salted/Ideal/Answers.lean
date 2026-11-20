@@ -134,19 +134,17 @@ theorem statementDigestWith_ext (hH : Extends H H') {seed : Digest} {s : NodeSta
   obtain ⟨x, hx, hd⟩ := h
   exact ⟨x, statementPreimageWith_ext hH hx, hH _ _ hd⟩
 
-theorem membershipChallengeWith_ext (hH : Extends H H') (hF : Extends F F') {seed root : Digest}
-    {z : E} (h : membershipChallengeWith H F seed root = some z) :
-    membershipChallengeWith H' F' seed root = some z := by
+theorem membershipChallengeWith_ext (hF : Extends F F') {seed root : Digest}
+    {z : E} (h : membershipChallengeWith F seed root = some z) :
+    membershipChallengeWith F' seed root = some z := by
   simp only [membershipChallengeWith, bind, Option.bind_eq_some_iff, pure] at h ⊢
-  obtain ⟨label, hl, state, hs, r, hr, hz⟩ := h
-  exact ⟨label, hH _ _ hl, state, hF _ _ hs, r, squeeze_ext hF hr, hz⟩
+  obtain ⟨state, hs, r, hr, hz⟩ := h
+  exact ⟨state, hF _ _ hs, r, squeeze_ext hF hr, hz⟩
 
-theorem batchingSeedWith_ext (hH : Extends H H') (hF : Extends F F') {seed : Digest}
-    {state : KeccakState} (h : batchingSeedWith H F seed = some state) :
-    batchingSeedWith H' F' seed = some state := by
-  simp only [batchingSeedWith, bind, Option.bind_eq_some_iff] at h ⊢
-  obtain ⟨label, hl, hs⟩ := h
-  exact ⟨label, hH _ _ hl, hF _ _ hs⟩
+theorem batchingSeedWith_ext (hF : Extends F F') {seed : Digest}
+    {state : KeccakState} (h : batchingSeedWith F seed = some state) :
+    batchingSeedWith F' seed = some state :=
+  hF _ _ h
 
 theorem childClaimsWith_ext (hH : Extends H H') (seed : Digest) :
     ∀ (children : List Child) {cs : List ChildClaims}, childClaimsWith H seed children = some cs →
@@ -172,7 +170,7 @@ theorem stringsWith_ext (hH : Extends H H') (hF : Extends F F') {seed : Digest}
   | derivedDaClaim root =>
     simp only [CollisionRecord.stringsWith, bind, Option.bind_eq_some_iff, pure] at h ⊢
     obtain ⟨z, hz, hxs⟩ := h
-    exact ⟨z, membershipChallengeWith_ext hH hF hz, hxs⟩
+    exact ⟨z, membershipChallengeWith_ext hF hz, hxs⟩
 
 theorem mapM_stringsWith_ext (hH : Extends H H') (hF : Extends F F') (seed : Digest) :
     ∀ (records : List CollisionRecord) {named : List (List Bytes)},
@@ -236,13 +234,13 @@ theorem winsBatchingWith_mono (hH : Extends H H') (hF : Extends F F') {G : Salte
     WinsBatchingWith H' F' G salt records := by
   obtain ⟨seed, hs, r, hr, cs, hcs, h16, hshape, hn, state, hst, hbad⟩ := h
   exact ⟨seed, seedWith_ext hH hs, r, hr, cs, childClaimsWith_ext hH seed _ hcs, h16, hshape, hn,
-    state, batchingSeedWith_ext hH hF hst, batchBadFromWith_ext hF hbad⟩
+    state, batchingSeedWith_ext hF hst, batchBadFromWith_ext hF hbad⟩
 
 theorem winsMembershipWith_mono (hH : Extends H H') (hF : Extends F F') {G : SaltedGuest}
     {salt : Salt} {records : List MatrixRecord} (h : WinsMembershipWith H F G salt records) :
     WinsMembershipWith H' F' G salt records := by
   obtain ⟨seed, hs, r, hr, z, hz, ho, hn⟩ := h
-  exact ⟨seed, seedWith_ext hH hs, r, hr, z, membershipChallengeWith_ext hH hF hz,
+  exact ⟨seed, seedWith_ext hH hs, r, hr, z, membershipChallengeWith_ext hF hz,
     opensUnderWith_ext hH ho, hn⟩
 
 end

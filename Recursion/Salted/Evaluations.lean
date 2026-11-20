@@ -229,7 +229,7 @@ theorem cost_absorbAllCall :
 theorem cost_membershipChallengeCall (seed root : Digest) :
     QueryCostAtMost (membershipChallengeCall seed root) hashBlocks challengeEvaluations := by
   unfold membershipChallengeCall challengeEvaluations
-  exact ((cost_callKeccak256 _).bind fun _ ↦ (cost_callKeccakF1600 _).bind fun _ ↦
+  exact ((cost_callKeccakF1600 _).bind fun _ ↦
     (cost_squeeze _).bind fun _ ↦ isWeightBound_pure _ _ 0).mono (by omega)
 
 theorem cost_mapM {β γ : Type} (f : β → OracleComp KeccakCalls γ) (c : β → ℕ)
@@ -348,7 +348,7 @@ theorem length_cellsBeforeChallenge :
 theorem cost_batchingCheck (seed : Digest) (r : BatchingRecord) :
     QueryCostAtMost (r.check seed) hashBlocks r.evaluations := by
   unfold BatchingRecord.check
-  refine ((cost_callKeccak256 _).bind fun label ↦ (cost_callKeccakF1600 _).bind fun state ↦
+  refine ((cost_callKeccakF1600 _).bind fun state ↦
     (cost_absorbAllCall _ _).bind fun sp ↦ (cost_childrenFold seed r.children sp).bind fun sp ↦
       QueryCostAtMost.bind (b := r.hints.sumcheckMessages.length + 0) (cost_squeeze _)
         fun p ↦ ?_).mono ?_

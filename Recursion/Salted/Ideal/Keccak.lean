@@ -37,11 +37,9 @@ theorem statementDigestWith_keccak (seed : Digest) (s : NodeStatement) :
     statementDigestWith keccakAnswers seed s = some (saltedStatementDigest seed s) := rfl
 
 theorem membershipChallengeWith_keccak (seed root : Digest) :
-    membershipChallengeWith keccakAnswers keccakPermAnswers seed root =
-      some (membershipChallenge seed root) := by
+    membershipChallengeWith keccakPermAnswers seed root = some (membershipChallenge seed root) := by
   simp only [membershipChallengeWith, bind, pure]
-  rw [show keccakAnswers LeanDa.membershipLabel = some (keccak256 LeanDa.membershipLabel) from rfl,
-    Option.bind_some, show keccakPermAnswers (membershipSeedInput (keccak256 LeanDa.membershipLabel)
+  rw [show keccakPermAnswers (membershipSeedInput (keccak256 LeanDa.membershipLabel)
       seed root) = some (keccakF1600 (membershipSeedInput (keccak256 LeanDa.membershipLabel) seed
         root)) from rfl, Option.bind_some, squeeze_keccak, Option.bind_some]
   rfl
@@ -79,7 +77,7 @@ theorem childClaimsWith_keccak (seed : Digest) :
     rfl
 
 theorem batchingSeedWith_keccak (seed : Digest) :
-    batchingSeedWith keccakAnswers keccakPermAnswers seed = some (batchingSeed seed) := rfl
+    batchingSeedWith keccakPermAnswers seed = some (batchingSeed seed) := rfl
 
 theorem lambdasFromWith_keccak (seedState : KeccakState) (cs : List ChildClaims) :
     lambdasFromWith keccakPermAnswers seedState cs =

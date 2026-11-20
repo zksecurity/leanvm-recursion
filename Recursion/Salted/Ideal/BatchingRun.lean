@@ -334,8 +334,7 @@ theorem accepted_of_winsBatching {G : SaltedGuest} {salt : Salt} {records : List
           (nodeAt (badBatchingProgram 17 G.bytecode) (saltedBatchSeeds.root z.1)) z.2 =
         some true ∧ ShapedStream G.bytecode 17 z.2 := by
   obtain ⟨seed, -, r, -, cs, hcs, h16, hshape, hn, state, hst, lambdas, sp, hl, hbad⟩ := h
-  simp only [batchingSeedWith, bind, Option.bind_eq_some_iff] at hst
-  obtain ⟨label, -, hstate⟩ := hst
+  have hstate : F (seedInput seed (keccak256 batchingLabel)) = some state := hst
   simp only [lambdasFromWith, bind, Option.bind_eq_some_iff, pure, Option.some.injEq,
     Prod.mk.injEq] at hl
   obtain ⟨sp0, hsp0, ⟨lam, sp'⟩, hq, hlam, rfl⟩ := hl
@@ -350,8 +349,8 @@ theorem accepted_of_winsBatching {G : SaltedGuest} {salt : Salt} {records : List
   -- the run of the count and the children, then of the rest from `sp0` on `tail`
   have hrun : ∀ (tail : List E) (spf : Sponge),
       RunsW H F (badAfterChildren bytecode cs) sp0 tail true spf →
-      Rom.verify H F (saltedBatchSeeds.seed (seed, label))
-          (nodeAt (badBatchingProgram 17 bytecode) (saltedBatchSeeds.root (seed, label)))
+      Rom.verify H F (saltedBatchSeeds.seed (seed, keccak256 batchingLabel))
+          (nodeAt (badBatchingProgram 17 bytecode) (saltedBatchSeeds.root (seed, keccak256 batchingLabel)))
           ⟨cellsBeforeChallenge cs ++ tail, []⟩ = some true := by
     intro tail spf hrest
     have hR : RunsW H F (badBatchingProgram 17 bytecode) ⟨state, []⟩
@@ -370,7 +369,7 @@ theorem accepted_of_winsBatching {G : SaltedGuest} {salt : Salt} {records : List
   have hshaped : ∀ tail : List E, ShapedStream bytecode 17 ⟨cellsBeforeChallenge cs ++ tail, []⟩ :=
     fun tail ↦ ⟨cs, hlt, hshape, List.prefix_append _ _⟩
   by_cases hlb : LambdaBad (gapsB bytecode cs) (flat2 lambdas)
-  · refine ⟨((seed, label), ⟨cellsBeforeChallenge cs ++ [], []⟩), hrun [] sp' ?_, hshaped []⟩
+  · refine ⟨((seed, keccak256 batchingLabel), ⟨cellsBeforeChallenge cs ++ [], []⟩), hrun [] sp' ?_, hshaped []⟩
     unfold badAfterChildren
     refine RunsW.bind (ys := []) (runsW_sampleChallenge hq) ?_
     simp only [lambdas] at hlb
@@ -384,7 +383,7 @@ theorem accepted_of_winsBatching {G : SaltedGuest} {salt : Salt} {records : List
       rw [show nB = rounds.length from hn.symm]
       exact anyRoundBad_of_badRoundWith rounds _ [] sp' res j st hres hst hj
         ⟨by simpa using hne, by simpa using hz⟩
-    refine ⟨((seed, label), ⟨cellsBeforeChallenge cs ++ (rounds.flatMap fun g ↦ [g.1, g.2]), []⟩),
+    refine ⟨((seed, keccak256 batchingLabel), ⟨cellsBeforeChallenge cs ++ (rounds.flatMap fun g ↦ [g.1, g.2]), []⟩),
       hrun _ res.2 ?_, hshaped _⟩
     unfold badAfterChildren
     refine (RunsW.bind (ys := (rounds.flatMap fun g ↦ [g.1, g.2]) ++ [])

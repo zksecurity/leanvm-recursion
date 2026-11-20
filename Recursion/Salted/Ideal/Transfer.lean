@@ -154,7 +154,6 @@ theorem hOnly_statementDigestCall (seed : Digest) (s : NodeStatement) :
 theorem duplexP_membershipChallengeCall (seed root : Digest) (h : List KeccakState) :
     DuplexP (membershipChallengeCall seed root) h fun _ _ ↦ True := by
   unfold membershipChallengeCall
-  refine (duplexP_query_bind (.inl _) _ h _).mpr fun label ↦ ?_
   refine (duplexP_query_bind (.inr _) _ h _).mpr ⟨Or.inl fun i hi ↦ ?_, fun state ↦ ?_⟩
   · simp only [membershipSeedInput, Fin.getElem_fin, Vector.getElem_ofFn,
       show ¬ (i : ℕ) < 4 by omega, show ¬ (i : ℕ) < 8 by omega, show ¬ (i : ℕ) < 12 by omega,
@@ -224,7 +223,6 @@ theorem duplexP_roundsCall :
 theorem duplexP_batchingRecordCheck (seed : Digest) (r : BatchingRecord) (h : List KeccakState) :
     DuplexP (r.check seed) h fun _ _ ↦ True := by
   unfold BatchingRecord.check
-  refine (duplexP_query_bind (.inl _) _ h _).mpr fun label ↦ ?_
   refine (duplexP_query_bind (.inr _) _ h _).mpr ⟨admissibleVm_seedInput _ _ _, fun state ↦ ?_⟩
   refine (duplexP_absorbAllCall _ (sp := ⟨state, []⟩) List.mem_cons_self).bind fun _ _ h1 ↦ ?_
   refine (duplexP_childrenFold seed r.children h1).bind fun _ _ h2 ↦ ?_
