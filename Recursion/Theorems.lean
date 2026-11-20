@@ -29,6 +29,7 @@ public import Recursion.Extractor.Valid
 public import Recursion.Extractor.Replay
 public import Recursion.Extractor.FrontDoom
 public import Recursion.Extractor.TheoremE
+public import Recursion.Extractor.LargerQ
 public import Recursion.Extractor.Larger
 public import Recursion.Extractor.QueryDensity
 public import Recursion.Extractor.Reduce
@@ -347,6 +348,12 @@ theorem erasureStatementAboutOneProof (prog : LeanVM.Semantics.LeanIsaProgram)
     (input : LeanVM.Semantics.PublicInput) : ErasureCore prog input :=
   erasureCore prog input
 
+/-- **Q over a complete word on a larger list** without a collision is Q or R there, with the same
+values of the opening. -/
+theorem queryPassCompleteOnLargerList (prog : LeanVM.Semantics.LeanIsaProgram)
+    (input : LeanVM.Semantics.PublicInput) : QueryPassOnLargerList prog input :=
+  queryPassOnLargerList prog input
+
 end
 end Recursion
 
@@ -613,6 +620,10 @@ end Recursion
 /-- info: 'Recursion.erasureStatementAboutOneProof' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Recursion.erasureStatementAboutOneProof
+
+/-- info: 'Recursion.queryPassCompleteOnLargerList' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.queryPassCompleteOnLargerList
 
 /-- info: 'Recursion.replayHistory_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

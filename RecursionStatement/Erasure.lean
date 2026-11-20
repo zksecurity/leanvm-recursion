@@ -44,6 +44,8 @@ some level. Its proof uses two facts of the deployed thresholds, stated as `Thre
 **The bad sets on a larger list** (`BadGroupOnLargerList`): for lists `L ⊆ L'` with no collision
 among the inputs of `L'`, a group whose challenges are bad on its boundary read on `L` is such a
 group, with the same events up to the words, at a reachable boundary read on `L'`.
+`QueryPassOnLargerList`: if the run through `L` accepts and Q holds at a level whose word is
+complete on `L`, then on `L'` the opening's values are the same, and Q holds at that level or R.
 
 **The densities.** `QueryPassDensity`: at a level with a next commitment, with the next list
 separated at the out-of-domain point, an unsupported member passes the query group with
@@ -195,6 +197,19 @@ def BadGroupOnLargerList : Prop :=
       h'.length = h.length ∧ h' <+: h'_e ∧ Boundary h' ∧
       GroupEnd (programOf prog input) h' h'_e ∧ (programOf prog input).Reachable h'_e ∧
       BadChallenges prog input h' h'_e
+
+/-- **Q over a complete word on a larger list**: for lists `L ⊆ L'` with no collision among the
+inputs of `L'` (the IV input included), if the run through `L` accepts and Q holds at level `i`
+with the level's word complete on `L`, then the values of the opening are the same read on `L'`,
+and on `L'` Q holds at level `i` or a group without an opening has bad challenges. -/
+def QueryPassOnLargerList : Prop :=
+  ∀ (hash : Bytes → Option Digest) (perm : KeccakState → Option KeccakState) (L L' : List Bytes)
+    (π : Proof) (i : ℕ), L ⊆ L' → ¬ Collision prog hash L' →
+    Accepted prog input (listedTable prog hash L) perm π →
+    QueryPassAt prog input hash perm L π i → WordComplete prog input hash perm L π i →
+    openingRun prog input (listedHistory prog input hash perm L' π) =
+        openingRun prog input (listedHistory prog input hash perm L π) ∧
+      (QueryPassAt prog input hash perm L' π i ∨ BadGroup prog input hash perm L' π)
 
 /-! ## The densities -/
 
