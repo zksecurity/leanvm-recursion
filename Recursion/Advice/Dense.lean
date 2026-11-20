@@ -161,7 +161,8 @@ permutations is at most `c` times the `u`-weighted one. -/
 theorem sum_mul_prEvent_le_of_dense {β : Type} (w u : Equiv.Perm St → ℝ≥0∞) (c : ℝ≥0∞) (q : ℕ)
     (h : ∀ τ : Finset (St × St), τ.card ≤ q →
       ∑ π ∈ containing τ, w π ≤ c * ∑ π ∈ containing τ, u π)
-    (D : OracleComp (PermutationOracles St) β) (hD : Common.QueryCostAtMost D (permutationCost St) q)
+    (D : OracleComp (PermutationOracles St) β)
+    (hD : Common.QueryCostAtMost D (permutationCost St) q)
     (p : β → Prop) :
     ∑ π, w π * Pr{let z ← simulateQ (permutationAnswers π) D}[p z] ≤
       c * ∑ π, u π * Pr{let z ← simulateQ (permutationAnswers π) D}[p z] := by

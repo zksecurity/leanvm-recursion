@@ -21,7 +21,7 @@ remaining `w - seedBlocks G`.
 **Its two runs.** Against the lazy permutation from a list `E₀` it is the preset experiment
 (`prEvent_presetRun_saltedGame`, with the agreement of the lazy and the eager permutation), and
 against a uniform permutation with advice it is the experiment with advice
-(`prEvent_adviceRun_saltedGame`).
+(`adviceRun_saltedGame`).
 
 **The bounds** (`saltedLocalGamesAdvice`): the transfer (`adviceTransfer`) at `γ = 2^-256`,
 `P = 6(S + 512)e` and `q = e = Q + w`, from the four bounds from preset edges

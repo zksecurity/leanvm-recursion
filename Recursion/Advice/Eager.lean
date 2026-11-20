@@ -21,7 +21,8 @@ over the computation. A recorded answer is that of every permutation containing 
 forward query `x` is drawn uniformly outside the outputs of `L`; the permutations containing `L`
 split by their value `y` at `x` into sets of equal size, those containing `(x, y) :: L`, because
 composing with the swap of two unused outputs maps one onto the other
-(`card_containing_cons_forward`). The inverse query is the same with inputs and outputs exchanged.
+(`card_containing_insert_forward`, `card_mul_prEvent_uniformAvoiding_forward`). The inverse query
+is the same with inputs and outputs exchanged.
 -/
 
 namespace Recursion.Advice
@@ -162,7 +163,8 @@ theorem card_containing_eq_sum_forward {L : Common.PermutationEdges St} {x : St}
       ∑ y ∈ Finset.univ.filter (fun y ↦ y ∉ L.map Prod.snd),
         (containing (insert (x, y) L.toFinset)).card := by
   rw [Finset.card_eq_sum_card_fiberwise (f := fun π ↦ π x)
-    (t := Finset.univ.filter fun y ↦ y ∉ L.map Prod.snd) (fun π hπ ↦ Finset.mem_filter.mpr ⟨Finset.mem_univ _, apply_notMem_snd hx hπ⟩)]
+    (t := Finset.univ.filter fun y ↦ y ∉ L.map Prod.snd)
+    (fun π hπ ↦ Finset.mem_filter.mpr ⟨Finset.mem_univ _, apply_notMem_snd hx hπ⟩)]
   exact Finset.sum_congr rfl fun y _ ↦ by rw [containing_insert]
 
 /-- The permutations containing a list split by their value at an output outside it. -/
@@ -172,7 +174,8 @@ theorem card_containing_eq_sum_inverse {L : Common.PermutationEdges St} {y : St}
       ∑ x ∈ Finset.univ.filter (fun x ↦ x ∉ L.map Prod.fst),
         (containing (insert (x, y) L.toFinset)).card := by
   rw [Finset.card_eq_sum_card_fiberwise (f := fun π ↦ π.symm y)
-    (t := Finset.univ.filter fun x ↦ x ∉ L.map Prod.fst) (fun π hπ ↦ Finset.mem_filter.mpr ⟨Finset.mem_univ _, symm_apply_notMem_fst hy hπ⟩)]
+    (t := Finset.univ.filter fun x ↦ x ∉ L.map Prod.fst)
+    (fun π hπ ↦ Finset.mem_filter.mpr ⟨Finset.mem_univ _, symm_apply_notMem_fst hy hπ⟩)]
   refine Finset.sum_congr rfl fun x _ ↦ ?_
   rw [containing_insert]
   congr 1

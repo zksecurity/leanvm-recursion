@@ -18,28 +18,34 @@ runs against `π`.
 *heavy* when the permutations of `G` containing `L` are more than `β^|L|` times their share among
 all permutations: `|G ∩ containing L| · N > β^|L| · |containing L| · |G|`. Take `L` of largest size
 among the empty set and the heavy sets. Then every set `τ` of edges is at most `β^|τ|` times as
-heavy in `G ∩ containing L` as among the permutations containing `L`, because `L ∪ τ` is not heavy
-when it is larger than `L`. This is the decomposition of Coretti, Dodis and Guo (Lemma 13), with
-the density of a set of edges compared with its count among the permutations containing `L`
-rather than with a power of `N` (`Claim 14` with `β^|τ|` in place of `(N - |L|)^{δ|τ|}` up to that
-count).
+heavy in `G ∩ containing L` as among all permutations containing `L`, because `L ∪ τ` is not heavy
+when it is larger than `L`. This is the decomposition of Coretti, Dodis and Guo (Lemma 13 with
+Claims 14 and 15). A uniform distribution on a set has min-entropy the logarithm of its size, so
+their sources are sets here and their deficiencies ratios of sizes. Their density condition, a
+min-entropy of at least `(1 - δ)` times the logarithm of a falling power of `N - |L|`, becomes a
+probability of at most `β^|τ|` times the share of `τ` among the permutations containing `L`, so
+that no comparison of a falling power with a power of `N` is needed (their `log(N/e)`, and the
+condition `N ≥ 16`).
 
-**A piece is bounded by its fixed edges** (`sum_piece_le`): with `sum_mul_prEvent_le_of_dense`,
-the sum of `P` over the piece `G ∩ containing L` is at most `β^q ≤ 2` times its size times the
-probability of `p` from the preset edges `L`.
+**A piece is bounded by its fixed edges** (`sum_piece_le`): with `sum_mul_prEvent_le_of_dense`
+(their Claim 18, second part), the sum of `P` over the piece `G ∩ containing L` is at most
+`β^q ≤ 2` times its size times the probability of `p` from the preset edges `L`.
 
-**The size of the fixed edges.** A heavy `L` has `β^|L| · |G| < N`. As long as `|G|` exceeds a
-threshold `θ`, `β^|L| · θ < N`, which the parameters turn into `|L| ≤ P`.
+**The size of the fixed edges.** A heavy `L` has `β^|L| · |G| < N` (`pow_mul_card_lt_of_heavy`).
+As long as `|G|` exceeds a threshold `θ`, `β^|L| · θ < N`, which the parameters turn into
+`|L| ≤ P`.
 
 **The decomposition** (`sum_le_of_pieces`): taking off pieces until at most `θ` permutations are
 left, the sum of `P` over a set `G` is at most `2ε'·|G| + θ`, when every list of at most `P` edges
 bounds the event by `ε'`.
 
-**With advice** (`prEvent_adviceRun_le`): the permutations with advice `a` form a set `G_a`; with
-`θ = γ·N/2^S`, the sum over the `2^S` advices is at most `2ε'·N + γ·N`, so the event has
-probability at most `2ε' + γ` for `β^(P+1) ≥ 2^S/γ`. For `q > 0`, `β = 2^(1/q)` gives the condition
-`P ≥ q(S + log₂ γ⁻¹)` (`adviceTransfer_le`). Coretti, Dodis and Guo's condition
-`P ≥ 6(S + 2 log₂ γ⁻¹)·q` and bound `2ε' + 2γ` follow (`adviceTransfer`).
+**With advice** (`prEvent_adviceRun_le_of`): the permutations with advice `a` form a set `G_a`;
+with `θ = γ·N/2^S`, the sum over the `2^S` advices is at most `2ε'·N + γ·N`, so the event has
+probability at most `2ε' + γ` when `β^n < 2^S/γ` only for `n ≤ P`. The threshold is absolute, not
+relative to `|G_a|`, so no advice needs to be set aside for a large deficiency (their Claim 19).
+For `q > 0`, `β = 2^(1/q)` gives the condition `P ≥ q(S + log₂ γ⁻¹)` (`prEvent_adviceRun_le`).
+Coretti, Dodis and Guo's condition `P ≥ 6(S + 2 log₂ γ⁻¹)·q` and bound `2ε' + 2γ` follow
+(`adviceTransfer`).
 -/
 
 namespace Recursion.Advice
