@@ -17,3 +17,4 @@ They are working documents and are not maintained with the code. Each describes 
 | [one-doom-report.md](one-doom-report.md) | Why the executable doom has one definition and two families of proofs that it decides. |
 | [openvm-fv-recursion.md](openvm-fv-recursion.md) | How the formal verification of OpenVM treats recursion, for comparison. |
 | [result-shapes.md](result-shapes.md) | Six candidates for a numerical recursion theorem, with an ideal-root bound, a salted DA design and the limits of each for fixed Keccak. |
+| [salted-formal.md](salted-formal.md) | What a salted leanVM costs to formalize: where the hash enters leanVM's Lean model, what a salt changes layer by layer, how the guest's theorem is proved, a salt the guest already carries (its seed), the model with advice, and three routes with their cost. |
