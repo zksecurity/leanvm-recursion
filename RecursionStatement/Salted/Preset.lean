@@ -50,10 +50,10 @@ meet the list in an input or an output. Its probability is bounded through the c
 challenger: every Keccak-256 input of the four checks starts with the salt or the seed, and every
 direct call of Keccak-f[1600] has the seed in lanes `0` to `3` and capacity zero, or keeps the
 capacity of an earlier answer, so the challenger's calls start in the root sets of the salt and the
-seed and continue by capacities. The terms are a preset edge in the salt's root set, a preset edge
-in the seed's root set, a fresh answer whose capacity is that of an input in use, of a preset input
-or of the query itself, a fresh inverse answer of capacity zero or of an answer of the challenger's
-chains, and a fresh answer that is a preset point. The seed-link game is not covered: its check
+seed and continue by capacities. The terms are a preset input in the salt's root set, a preset
+input in the seed's root set, a fresh forward answer whose capacity is that of a preset input, of an
+input in use or of the query itself, a fresh inverse answer of capacity zero or of an answer in use,
+and a fresh answer that is a preset point. The seed-link game is not covered: its check
 computes a statement's digest under a seed the records choose, a chain that can run over the list.
 
 **The four bounds** (`SaltedLocalGamesPreset`): with `e = Q + w`, the preset experiment's
@@ -66,10 +66,10 @@ bounds at `P₀ = 6(S + 512)e`, plus `2·2^-256`, is at most `zeroTestBound δ S
 bound. The published transfer theorem (Coretti, Dodis, Guo, CRYPTO 2018, Theorem 1, part 2:
 a game `ε'`-secure with `P ≥ 6(S + 2 log₂ γ⁻¹)·T` preset edges, `T` the queries of the second
 stage and the challenger together, is `(2ε' + 2γ)`-secure against `S` bits of advice), at
-`γ = 2^-256`, makes of the four bounds, for the batching, membership and proof games, a bound
-against `S` bits of advice computed from the whole permutation before the salt is drawn; with this
-comparison that bound is within the hypothesis's. The published theorem is the one step of that
-argument not in Lean.
+`γ = 2^-256` and `T = e = Q + w`, makes of the four bounds, for the batching, membership and proof
+games and `6(S + 512)e + e ≤ 2^590`, a bound against `S` bits of advice computed from the whole
+permutation before the salt is drawn; with this comparison that bound is within the hypothesis's.
+The published theorem is the one step of that argument not in Lean.
 -/
 
 namespace Recursion.Salted
@@ -203,8 +203,9 @@ every bit length `S`, `e` with `(S + 512)·e ≤ 2^990` and density `δ`, at `P�
 The published transfer theorem (Coretti, Dodis, Guo, CRYPTO 2018, Theorem 1, part 2) at
 `γ = 2^-256` takes a bound `ε'` from `⌈6(S + 2 log₂ γ⁻¹)·e⌉ = 6(S + 512)e` preset edges to the
 bound `2ε' + 2γ` against `S` bits of advice. With `SaltedLocalGamesPreset` and this comparison it
-gives the hypothesis of salted aggregation's soundness at the batching, membership and proof games
-for an ideal permutation against `S` bits of advice. The published theorem is not proved here. -/
+gives, for `6(S + 512)e + e ≤ 2^590`, the hypothesis of salted aggregation's soundness at the
+batching, membership and proof games for an ideal permutation against `S` bits of advice. The
+published theorem is not proved here. -/
 def PresetBoundsWithinHypothesis : Prop :=
   ∀ (S e : ℕ) (δ : ℝ≥0∞), (S + 512) * e ≤ 2 ^ 990 →
     2 * (idealZeroTestBound δ (e : ℝ≥0∞) +

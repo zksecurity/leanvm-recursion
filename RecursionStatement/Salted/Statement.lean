@@ -68,9 +68,12 @@ boundary (`QueryGroupNotBad`). The bounds are those `notes/salted-spec.md` (sect
 paper for the ideal model with `S` bits of advice, `adviceBound` the term of the transfer from
 preset edges to advice; no theorem here proves them with advice. For an ideal permutation and
 adversaries without advice, `RecursionStatement/Salted/Ideal.lean` states the hypothesis at the five
-games (`SaltedLocalGamesRpm`). At `keccakCost = 1` the
-hypothesis counts one evaluation per step; a larger value asserts that no program evaluates
-Keccak-f in fewer steps.
+games (`SaltedLocalGamesRpm`). For an ideal permutation of which the adversary has fixed a list of
+edges, `RecursionStatement/Salted/Preset.lean` states the collision, batching, membership and proof
+games (`SaltedLocalGamesPreset`), and that the zero-testing bounds among them, transferred to
+advice by the published theorem of Coretti, Dodis and Guo, are within `zeroTestBound`
+(`PresetBoundsWithinHypothesis`). At `keccakCost = 1` the hypothesis counts one evaluation per step;
+a larger value asserts that no program evaluates Keccak-f in fewer steps.
 -/
 
 namespace Recursion.Salted
