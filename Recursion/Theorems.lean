@@ -30,6 +30,7 @@ public import Recursion.Extractor.Replay
 public import Recursion.Extractor.FrontDoom
 public import Recursion.Extractor.Larger
 public import Recursion.Extractor.QueryDensity
+public import Recursion.Extractor.Reduce
 
 /-!
 # The end theorem
@@ -601,3 +602,7 @@ end Recursion
 /-- info: 'Recursion.cert_D_opening' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Recursion.cert_D_opening
+
+/-- info: 'Recursion.extractE_eq_backward' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.extractE_eq_backward
