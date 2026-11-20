@@ -8,6 +8,7 @@
 import Recursion.Salted.Ideal.Transfer
 import Recursion.Salted.Ideal.Collision
 import Recursion.Salted.Ideal.Bounds
+import Recursion.Salted.Ideal.BatchingRom
 
 /-!
 # The salted games against an ideal permutation
@@ -17,7 +18,9 @@ the answers (`Recursion/Salted/Ideal/Answers.lean`), and a two-oracle bound on t
 at most `N = Q + w` queries:
 
 * collision and seed link (`saltedCollisionRpm`, `saltedSeedLinkRpm`): a win makes the log collide,
-  at most `N · N/2^256` (`prob_hashCollides_le`).
+  at most `N · N/2^256` (`prob_hashCollides_le`);
+* batching (`saltedBatchingRpm`): a win is an acceptance of the program that accepts on a bad
+  batching challenge, at most `N · (batchε 17 + 5N/2^256)` (`prob_winsBatching_le`).
 -/
 
 namespace Recursion.Salted
@@ -57,5 +60,17 @@ theorem saltedSeedLinkRpm : SaltedSeedLinkRpm := by
     (fun A QA hA V QV hV hle ↦ (prEvent_mono _ _ _ fun y hy ↦ hashCollides_of_seedLink hy).trans
       (prob_hashCollides_le _ (QA + QV) (Q + w) (isTotalQueryBound_logged hA hV) hle))
   rwa [idealCollisionBound_eq] at h
+
+/-- **The batching game against an ideal permutation.** -/
+theorem saltedBatchingRpm : SaltedBatchingRpm := by
+  intro G B Q hB w salt
+  have h := saltedExperiment_le G B Q hB w salt (batchingCheck G salt) (cost_batchingCheck' G salt)
+    (duplexVm_batchingCheck G salt)
+    (fun r ℓ ↦ WinsBatchingWith (lookH ℓ) (lookF ℓ) G salt r.batchings)
+    (fun _ _ _ hH hF hw ↦ winsBatchingWith_mono hH hF hw)
+    (((Q + w : ℕ) : ℝ≥0∞) * (LeanVM.Guest.Batch.batchε 17 + ((5 * (Q + w) : ℕ) : ℝ≥0∞) / 2 ^ 256))
+    (fun A QA hA V QV hV hle ↦ prob_winsBatching_le G salt (fun a ↦ a.1.batchings) _ (Q + w)
+      ((isTotalQueryBound_logged hA hV).mono hle))
+  exact h.trans (idealZeroTestBound_le _ (by norm_num) _)
 
 end Recursion.Salted
