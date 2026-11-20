@@ -1,8 +1,8 @@
 /-
   RecursionStatement.Games
 
-  The five games of a tree adversary against Keccak, their advantages, and the program that
-  referees the witness-CI game.
+  The five games of a tree adversary against Keccak, the advantages of awareness and collision,
+  and the program that referees the witness-CI game.
 -/
 
 module
@@ -15,11 +15,13 @@ public import RecursionStatement.Doom
 
 Knowledge soundness with a real hash cannot read a random oracle's query log. Here the adversary
 outputs, next to its root statement and proof, the list of the Keccak-256 inputs it computed, and
-the tree extractor reads only that list. An accepted root whose extracted tree is not good is then
-one of four breaks, and one whose claims the tree does not hold is one of five, each a game the
-same tree adversary plays: awareness, a knowledge assumption on the prover, and four games on
-Keccak's outputs, the fifth being the membership challenge the outer verifier derives from the DA
-root.
+the tree extractor reads only that list. An accepted root whose claims the extracted tree does not
+hold is then one of five breaks (`Recursion.applicationSoundness`), each a game the tree adversary
+plays: awareness, a knowledge assumption on the prover, and four games on Keccak's outputs, the
+fifth being the membership challenge the outer verifier derives from the DA root. The end statement
+(`RecursionStatement/Fresh.lean`) bounds the three correlation-intractability games at claims on a
+fresh message, under a hypothesis on Keccak, and keeps awareness and collision resistance as
+advantages.
 
 **Doom.** leanVM proves its verifier sound round by round. Its proof defines a *doom* predicate on
 the prefixes of a transcript, the state function of round-by-round soundness: it holds at the start
@@ -67,8 +69,8 @@ program `D` and a depth `d`:
   the outer verifier derives from the DA root with the same digest (`DaClaimCollision`, two
   different inputs of Keccak-256 with one digest).
 
-The advantage of each game (`Adv.aware`, `Adv.witnessCI`, `Adv.batchCI`, `Adv.membershipCI`,
-`Adv.collision`) is its probability over the adversary's coins.
+The advantages of awareness and of collision resistance (`Adv.aware`, `Adv.collision`) are their
+probabilities over the adversary's coins.
 
 **The referee.** The witness-CI game is decided by a program: `witnessCIReferee` runs the computable
 tree extractor and, at every node, the escape game at leanVM's computed doom (`escapeGame`,
@@ -175,15 +177,6 @@ variable {Ω : Type} (μ : PMF Ω) (A : Ω → TreeOutput) (D : Cost.MachineProg
 
 /-- The probability that the adversary breaks awareness. -/
 noncomputable def aware : ℝ≥0∞ := μ.toOuterMeasure {ω | BreaksAwareness D d (A ω)}
-
-/-- The probability that the adversary breaks witness correlation intractability. -/
-noncomputable def witnessCI : ℝ≥0∞ := μ.toOuterMeasure {ω | BreaksWitnessCI D d (A ω)}
-
-/-- The probability that the adversary breaks batching correlation intractability. -/
-noncomputable def batchCI : ℝ≥0∞ := μ.toOuterMeasure {ω | BreaksBatchCI D d (A ω)}
-
-/-- The probability that the adversary breaks membership correlation intractability. -/
-noncomputable def membershipCI : ℝ≥0∞ := μ.toOuterMeasure {ω | BreaksMembershipCI D d (A ω)}
 
 /-- The probability that the adversary finds a collision. -/
 noncomputable def collision : ℝ≥0∞ := μ.toOuterMeasure {ω | FindsCollision D d (A ω)}

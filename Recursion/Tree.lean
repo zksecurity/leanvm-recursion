@@ -1,8 +1,7 @@
 /-
   Recursion.Tree
 
-  Knowledge soundness of the recursion, the main lemma: the pointwise tree and application lemmas,
-  and the bound by the four games' advantages.
+  Soundness across recursion levels: the pointwise tree and application lemmas.
 -/
 
 module
@@ -13,7 +12,7 @@ public import LeanVM.Guest.Binding
 public import LeanDa.Security
 
 /-!
-# Knowledge soundness of the recursion
+# Soundness across recursion levels
 
 Truth propagates from the root down. At a node whose proof leanVM's verifier accepts and
 whose deferred claim holds (`node_sound`):
@@ -31,12 +30,12 @@ every child's proof one leanVM's verifier accepts and its deferred claim true, o
 challenge of the node bad (`tree_sound`, by induction on the depth). The application follows from
 a good tree by the same induction (`xmss_held`, `sphincs_held`, `da_held`).
 
-**The main lemma**, `recursionKnowledgeSoundness`: for any decoder program with leanVM's guest
-soundness, the probability that the root is accepted and the extracted tree is not good is at most
-the sum of the four games' advantages. A node event is a break of one game (`le_advantages`, a union
-bound), and the headline `aggregationSoundness_of` follows from the application lemma the same
-way, with the membership game and the DA claims' collision as the fifth advantage and a part of
-the collision advantage (`le_advantages_da`). A held DA matrix is leanDA's encoding of a message
+**The two lemmas**, with no probability in them, for any decoder program with leanVM's guest
+soundness. `treeSoundness`: an accepted root's extracted tree is good, or an event holds at one of
+its nodes. `applicationSoundness`: an accepted root's tree holds its signature and DA claims, or an
+event holds at one of its nodes, or a node's DA claim collides with the one the outer verifier
+derives, or a node's membership challenge is bad. So every accepted root whose claims the tree does
+not hold is a break of one of the five games. A held DA matrix is leanDA's encoding of a message
 (`daMatrix_encodes`).
 -/
 
@@ -403,84 +402,6 @@ theorem applicationSoundness (D : Cost.MachineProgram) (hG : GuestKnowledgeSound
     · exact Or.inr (Or.inr (Or.inl hc))
     · exact Or.inr (Or.inr (Or.inr hm))
   · exact Or.inr (Or.inl he)
-
-/-! ## Knowledge soundness -/
-
-/-- **An event of the tree bounds by the five games**: the probability of coins at which some
-node of the extracted tree has an event, or the tree has a DA claim collision or a bad membership
-challenge, is at most the sum of the five advantages. -/
-theorem le_advantages_da {Ω : Type} (μ : PMF Ω) (A : Ω → TreeOutput) (D : Cost.MachineProgram)
-    (d : ℕ) (P : Ω → Prop)
-    (h : ∀ ω, P ω → (∃ n ∈ (A ω).tree D d, NodeEvent (A ω).list n) ∨
-      DaClaimCollision D d (A ω) ∨ BreaksMembershipCI D d (A ω)) :
-    μ.toOuterMeasure {ω | P ω} ≤
-      Adv.aware μ A D d + Adv.witnessCI μ A D d + Adv.batchCI μ A D d + Adv.membershipCI μ A D d +
-        Adv.collision μ A D d := by
-  set m := μ.toOuterMeasure
-  let S1 := {ω | BreaksAwareness D d (A ω)}
-  let S2 := {ω | BreaksWitnessCI D d (A ω)}
-  let S3 := {ω | BreaksBatchCI D d (A ω)}
-  let S4 := {ω | BreaksMembershipCI D d (A ω)}
-  let S5 := {ω | FindsCollision D d (A ω)}
-  have hsub : {ω | P ω} ⊆ S1 ∪ S2 ∪ S3 ∪ S4 ∪ S5 := by
-    intro ω hω
-    rcases h ω hω with ⟨n, hn, he⟩ | hc | hm
-    · rcases he with h | h | h | h | h
-      · exact Or.inl (Or.inl (Or.inl (Or.inl ⟨n, hn, h⟩)))
-      · exact Or.inr (Or.inl h)
-      · exact Or.inl (Or.inl (Or.inl (Or.inr ⟨n, hn, h⟩)))
-      · exact Or.inl (Or.inl (Or.inr ⟨n, hn, h⟩))
-      · exact Or.inr (Or.inr (Or.inl ⟨n, hn, h⟩))
-    · exact Or.inr (Or.inr (Or.inr hc))
-    · exact Or.inl (Or.inr hm)
-  calc m {ω | P ω} ≤ m (S1 ∪ S2 ∪ S3 ∪ S4 ∪ S5) := MeasureTheory.measure_mono hsub
-    _ ≤ m S1 + m S2 + m S3 + m S4 + m S5 := by
-      refine (MeasureTheory.measure_union_le _ _).trans ?_
-      gcongr
-      refine (MeasureTheory.measure_union_le _ _).trans ?_
-      gcongr
-      refine (MeasureTheory.measure_union_le _ _).trans ?_
-      gcongr
-      exact MeasureTheory.measure_union_le _ _
-
-/-- **A node event bounds by the games**: the probability of coins at which some node of the
-extracted tree has an event is at most the sum of the four advantages. -/
-theorem le_advantages {Ω : Type} (μ : PMF Ω) (A : Ω → TreeOutput) (D : Cost.MachineProgram) (d : ℕ)
-    (P : Ω → Prop) (h : ∀ ω, P ω → ∃ n ∈ (A ω).tree D d, NodeEvent (A ω).list n) :
-    μ.toOuterMeasure {ω | P ω} ≤
-      Adv.aware μ A D d + Adv.witnessCI μ A D d + Adv.batchCI μ A D d + Adv.collision μ A D d := by
-  set m := μ.toOuterMeasure
-  let S1 := {ω | BreaksAwareness D d (A ω)}
-  let S2 := {ω | BreaksWitnessCI D d (A ω)}
-  let S3 := {ω | BreaksBatchCI D d (A ω)}
-  let S4 := {ω | FindsCollision D d (A ω)}
-  have hsub : {ω | P ω} ⊆ S1 ∪ S2 ∪ S3 ∪ S4 := by
-    intro ω hω
-    obtain ⟨n, hn, he⟩ := h ω hω
-    rcases he with h | h | h | h | h
-    · exact Or.inl (Or.inl (Or.inl ⟨n, hn, h⟩))
-    · exact Or.inr (Or.inl h)
-    · exact Or.inl (Or.inl (Or.inr ⟨n, hn, h⟩))
-    · exact Or.inl (Or.inr ⟨n, hn, h⟩)
-    · exact Or.inr (Or.inr (Or.inl ⟨n, hn, h⟩))
-  calc m {ω | P ω} ≤ m (S1 ∪ S2 ∪ S3 ∪ S4) := MeasureTheory.measure_mono hsub
-    _ ≤ m (S1 ∪ S2 ∪ S3) + m S4 := MeasureTheory.measure_union_le _ _
-    _ ≤ m (S1 ∪ S2) + m S3 + m S4 := by
-      gcongr
-      exact MeasureTheory.measure_union_le _ _
-    _ ≤ m S1 + m S2 + m S3 + m S4 := by
-      gcongr
-      exact MeasureTheory.measure_union_le _ _
-
-/-- **Knowledge soundness of the recursion**, the main lemma: for a decoder program with leanVM's
-guest soundness, an accepted root whose extracted tree is not good is one of the four breaks. -/
-theorem recursionKnowledgeSoundness (D : Cost.MachineProgram) (hG : GuestKnowledgeSoundness D)
-    {Ω : Type} (μ : PMF Ω) (A : Ω → TreeOutput) (d : ℕ) :
-    μ.toOuterMeasure {ω | RootAccepted (A ω).statement (A ω).proof (A ω).daRoot ∧
-        ¬ TreeGood ((A ω).tree D d)} ≤
-      Adv.aware μ A D d + Adv.witnessCI μ A D d + Adv.batchCI μ A D d + Adv.collision μ A D d :=
-  le_advantages μ A D d _ fun ω ⟨hacc, hng⟩ ↦
-    (treeSoundness D hG (A ω).list d (A ω).statement (A ω).proof hacc).resolve_left hng
 
 end
 end Recursion

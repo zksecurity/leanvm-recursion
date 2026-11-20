@@ -1,7 +1,8 @@
 /-
   RecursionStatement.Fresh
 
-  A bound with a number for claims on a fresh message, under a zero-testing hypothesis on Keccak.
+  The end statement: soundness of aggregation for claims on a fresh message, under a zero-testing
+  hypothesis on Keccak.
 -/
 
 module
@@ -12,11 +13,12 @@ public import RecursionStatement.Cost
 public import LeanDa.Membership
 
 /-!
-# A bound with a number for fresh messages
+# Soundness for fresh messages
 
-`aggregationSoundness` bounds the failure probability by five advantages. A bound with a number
-needs a hypothesis on Keccak, and a fixed hash without a salt admits no bound that holds for every
-program: a program can have an accepted proof of a false statement written into it. A statement's
+An accepted root whose claims the extracted tree does not hold is a break of one of five games
+(`RecursionStatement/Games.lean`). A bound on its probability needs a hypothesis on Keccak, and a
+fixed hash without a salt admits no bound that holds for every program: a program can have an
+accepted proof of a false statement written into it. A statement's
 digest is the public input of its proof, so a statement that lists a claim on a message chosen at
 random after the program is fixed has a salted transcript. The statement here is about such
 claims.

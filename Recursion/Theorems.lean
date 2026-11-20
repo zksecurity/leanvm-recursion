@@ -1,13 +1,12 @@
 /-
   Recursion.Theorems
 
-  The end file: soundness of aggregation for the Lean model of leanVM, against its statement, and
-  the axioms of it and of the lemmas behind it.
+  The end file: soundness of aggregation for the Lean model of leanVM, for claims on a fresh
+  message, against its statement, and the axioms of it and of the lemmas behind it.
 -/
 
 module
 
-public import Recursion.Aggregation
 public import Recursion.Cost
 public import Recursion.TreeProgram.Run
 public import Recursion.RootGuard
@@ -28,15 +27,20 @@ public import LeanVM.Cost.Bounds.Guest.Budget
 /-!
 # The end theorem
 
-`aggregationSoundness` is soundness of aggregation for the Lean model of leanVM: the statement
-`AggregationSoundness` (`RecursionStatement/Aggregation.lean`) at leanVM's compiled guest witness
-decoder, with no hypothesis. Guest soundness enters as leanVM's theorem
-(`compiledGuestKnowledgeSoundness`: leanVM's `guestKnowledge_of_decode`, from the compiled decoder's
-specification within its budget), and the bound is `aggregationSoundness_of` at it. Its axioms are
-Lean's three, and so are those of the lemmas behind it: the main lemma
-`recursionKnowledgeSoundness`, the pointwise tree and application lemmas, the single-proof core,
-the tree's events as the deployed-Keccak instances of generic ones (`batchBadAt_eq`, `digestCollisionAt_eq`) and the bounds
-against two random oracles (`Recursion.Rom`).
+`freshMessageSoundness` is soundness of aggregation for the Lean model of leanVM, for claims on a
+fresh message: the statement `FreshMessageSoundness` (`RecursionStatement/Fresh.lean`) at leanVM's
+compiled guest witness decoder, under the hypothesis `FreshZeroTesting` on Keccak. Guest soundness
+enters as leanVM's theorem (`compiledGuestKnowledgeSoundness`: leanVM's `guestKnowledge_of_decode`,
+from the compiled decoder's specification within its budget), and the bound is
+`freshMessageSoundness_of` at it. Its attempts are counted on the output, in their mean over the
+message (`expectedAttempts`); `expectedAttemptsDepth` bounds them by the attempts at
+`maxTreeNodes d` nodes, and `expectedAttempts_le` by those at `N` nodes where no output has more
+than `N` nodes carrying the message. Its axioms are Lean's three, and so are those of the lemmas
+behind it: the single-proof core, the pointwise tree and application lemmas (`treeSoundness`,
+`applicationSoundness`), the events on a claim's path (`xmss_claim_event`, `sphincs_claim_event`,
+`da_digest_event`), the densities (`certEscapeBound_le`, `membershipDensity_le`), the tree's events
+as the deployed-Keccak instances of generic ones (`batchBadAt_eq`, `digestCollisionAt_eq`) and the
+bounds against two random oracles (`Recursion.Rom`).
 
 `nodeExtractionComputed` and `extractorRunningTime` are the tree extractor's running time for the
 Lean model of leanVM: the two parts of the statement `ExtractorRunningTime`
@@ -56,14 +60,6 @@ here too: every commitment's root is absorbed before the challenges that follow 
 (`verifier_root_absorbed_before_challenge`, `Recursion/RootGuard.lean`), and the events and the
 batching's bad challenge read the answers only where the runs evaluate them
 (`Recursion/HashReads.lean`).
-
-`freshMessageSoundness` is the bound with a number for claims on a fresh message: the statement
-`FreshMessageSoundness` (`RecursionStatement/Fresh.lean`) at leanVM's compiled guest witness
-decoder, `freshMessageSoundness_of` at leanVM's guest soundness, under the hypothesis
-`FreshZeroTesting`. Its attempts are counted on the output, in their mean over the message
-(`expectedAttempts`); `expectedAttemptsDepth` bounds them by the attempts at `maxTreeNodes d` nodes,
-and `expectedAttempts_le` by those at `N` nodes where no output has more than `N` nodes carrying
-the message. Its axioms are Lean's three.
 
 `escapeInBadChallenges` places an escape of the witness game in a set of challenges that the
 transcript before them fixes: for lists `L ⊆ L'` with no collision among the inputs of `L'`, a
@@ -115,21 +111,29 @@ theorem compiledGuestKnowledgeSoundness :
   LeanVM.Guest.End.guestKnowledge_of_decode
     (LeanVM.Cost.decoderProgram_spec LeanVM.Cost.Bounds.Guest.decoderPriceWithinBudget)
 
-/-- **Soundness of aggregation for the Lean model of leanVM**: an accepted root whose signature and
-DA claims are not held by the extracted tree is one of the five breaks. -/
-theorem aggregationSoundness {Ω : Type} (μ : PMF Ω) (A : Ω → TreeOutput) (d : ℕ) :
-    μ.toOuterMeasure {ω | RootAccepted (A ω).statement (A ω).proof (A ω).daRoot ∧
-        ¬ (SignaturesHeld d (A ω).statement ((A ω).tree compiledGuestWitnessDecoder d) ∧
-          DaHeld d (A ω).daRoot (A ω).statement ((A ω).tree compiledGuestWitnessDecoder d))} ≤
-      Adv.aware μ A compiledGuestWitnessDecoder d +
-        Adv.witnessCI μ A compiledGuestWitnessDecoder d +
-        Adv.batchCI μ A compiledGuestWitnessDecoder d +
-        Adv.membershipCI μ A compiledGuestWitnessDecoder d +
-        Adv.collision μ A compiledGuestWitnessDecoder d :=
-  aggregationSoundness_of _ compiledGuestKnowledgeSoundness μ A d
+/-- **Soundness for fresh messages for the Lean model of leanVM**: under `FreshZeroTesting`, a
+leanXMSS or leanSPHINCS claim on a uniformly random message, or a DA root that reaches it through
+the listed inputs, is broken with probability at most
+the awareness and collision advantages plus `κ` times the expected attempts times
+`2^-128 + 17·2^-191 + (2^14 - 1)·2^-192`, plus `3·s·t·2^-256`. -/
+theorem freshMessageSoundness (d s t : ℕ) (κ : ℝ≥0∞)
+    (hZT : FreshZeroTesting compiledGuestWitnessDecoder d κ s t) (A : Cost.MachineProgram) :
+    saltProb A s t (FreshClaimBroken compiledGuestWitnessDecoder d) ≤
+      Adv.aware uniformMessage (outputOn A s t) compiledGuestWitnessDecoder d +
+        Adv.collision uniformMessage (outputOn A s t) compiledGuestWitnessDecoder d +
+        κ * expectedAttempts compiledGuestWitnessDecoder d A s t *
+          (2⁻¹ ^ 128 + 17 * 2⁻¹ ^ 191 + (2 ^ 14 - 1) * 2⁻¹ ^ 192) +
+        3 * (s : ℝ≥0∞) * t * 2⁻¹ ^ 256 :=
+  freshMessageSoundness_of _ compiledGuestKnowledgeSoundness d s t κ hZT A
 
-/-- The end statement, checked against the statement library. -/
-example : AggregationSoundness compiledGuestWitnessDecoder := aggregationSoundness
+/-- **The expected attempts in a tree of depth `d` for the Lean model of leanVM** are at most the
+program's budget in Keccak-f evaluations and the verifier's calls at `maxTreeNodes d` nodes. -/
+theorem expectedAttemptsDepth (d : ℕ) (A : Cost.MachineProgram) (s t : ℕ) :
+    expectedAttempts compiledGuestWitnessDecoder d A s t ≤ attempts (maxTreeNodes d) t :=
+  expectedAttempts_le_depth compiledGuestKnowledgeSoundness d A s t
+
+/-- The fresh-message statement, checked against the statement library. -/
+example : FreshMessageSoundness compiledGuestWitnessDecoder := freshMessageSoundness
 
 /-- **Every node's extraction is a run of leanVM's compiled extractor on evaluations**, within
 `nodeExtractorBudget`: its output, parsed, is the node's execution. -/
@@ -162,30 +166,6 @@ theorem treeExtractorRunningTime (L : List Bytes) (d : ℕ) (s : NodeStatement) 
 
 /-- The tree extractor's statement, checked against the statement library. -/
 example : TreeExtractorRunningTime TreeProgram.treeExtractorProgram := treeExtractorRunningTime
-
-/-- **Soundness for fresh messages for the Lean model of leanVM**: under `FreshZeroTesting`, a
-leanXMSS or leanSPHINCS claim on a uniformly random message, or a DA root that reaches it through
-the listed inputs, is broken with probability at most
-the awareness and collision advantages plus `κ` times the expected attempts times
-`2^-128 + 17·2^-191 + (2^14 - 1)·2^-192`, plus `3·s·t·2^-256`. -/
-theorem freshMessageSoundness (d s t : ℕ) (κ : ℝ≥0∞)
-    (hZT : FreshZeroTesting compiledGuestWitnessDecoder d κ s t) (A : Cost.MachineProgram) :
-    saltProb A s t (FreshClaimBroken compiledGuestWitnessDecoder d) ≤
-      Adv.aware uniformMessage (outputOn A s t) compiledGuestWitnessDecoder d +
-        Adv.collision uniformMessage (outputOn A s t) compiledGuestWitnessDecoder d +
-        κ * expectedAttempts compiledGuestWitnessDecoder d A s t *
-          (2⁻¹ ^ 128 + 17 * 2⁻¹ ^ 191 + (2 ^ 14 - 1) * 2⁻¹ ^ 192) +
-        3 * (s : ℝ≥0∞) * t * 2⁻¹ ^ 256 :=
-  freshMessageSoundness_of _ compiledGuestKnowledgeSoundness d s t κ hZT A
-
-/-- **The expected attempts in a tree of depth `d` for the Lean model of leanVM** are at most the
-program's budget in Keccak-f evaluations and the verifier's calls at `maxTreeNodes d` nodes. -/
-theorem expectedAttemptsDepth (d : ℕ) (A : Cost.MachineProgram) (s t : ℕ) :
-    expectedAttempts compiledGuestWitnessDecoder d A s t ≤ attempts (maxTreeNodes d) t :=
-  expectedAttempts_le_depth compiledGuestKnowledgeSoundness d A s t
-
-/-- The fresh-message statement, checked against the statement library. -/
-example : FreshMessageSoundness compiledGuestWitnessDecoder := freshMessageSoundness
 
 /-- **An escape on a smaller list is a bad challenge of the transcript read on a larger,
 collision-free list**: for lists `L ⊆ L'` with no collision among the inputs of `L'`, a group of
@@ -243,8 +223,6 @@ example : ∃ T, KeccakHalves T ∧ SplitDoomDecides T :=
   ⟨keccakTables, keccakTablesHalves, splitDoomDecides⟩
 
 /-- The lemmas behind the end theorems, checked against the statement library. -/
-example : RecursionKnowledgeSoundness := fun D hG _ μ A d ↦ recursionKnowledgeSoundness D hG μ A d
-
 example : WitnessCIRefereeDecides := witnessCIReferee_iff
 
 example : LeanVmDoomDecides := leanVmDoomDecides
@@ -263,23 +241,16 @@ example : ExpectedAttemptsDepth compiledGuestWitnessDecoder := expectedAttemptsD
 example (D : Cost.MachineProgram) : ExpectedAttemptsBound D :=
   fun _ _ _ _ _ h ↦ expectedAttempts_le (D := D) h
 
-/-- The main lemma at the compiled decoder. -/
-theorem recursionKnowledgeSoundness_compiled {Ω : Type} (μ : PMF Ω) (A : Ω → TreeOutput)
-    (d : ℕ) :
-    μ.toOuterMeasure {ω | RootAccepted (A ω).statement (A ω).proof (A ω).daRoot ∧
-        ¬ TreeGood ((A ω).tree compiledGuestWitnessDecoder d)} ≤
-      Adv.aware μ A compiledGuestWitnessDecoder d +
-        Adv.witnessCI μ A compiledGuestWitnessDecoder d +
-        Adv.batchCI μ A compiledGuestWitnessDecoder d +
-        Adv.collision μ A compiledGuestWitnessDecoder d :=
-  recursionKnowledgeSoundness _ compiledGuestKnowledgeSoundness μ A d
-
 end
 end Recursion
 
-/-- info: 'Recursion.aggregationSoundness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Recursion.freshMessageSoundness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms Recursion.aggregationSoundness
+#print axioms Recursion.freshMessageSoundness
+
+/-- info: 'Recursion.freshMessageSoundness_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.freshMessageSoundness_of
 
 /-- info: 'Recursion.nodeExtractionComputed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -292,18 +263,6 @@ end Recursion
 /-- info: 'Recursion.treeExtractorRunningTime' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Recursion.treeExtractorRunningTime
-
-/-- info: 'Recursion.recursionKnowledgeSoundness_compiled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.recursionKnowledgeSoundness_compiled
-
-/-- info: 'Recursion.aggregationSoundness_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.aggregationSoundness_of
-
-/-- info: 'Recursion.recursionKnowledgeSoundness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.recursionKnowledgeSoundness
 
 /-- info: 'Recursion.treeSoundness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -408,14 +367,6 @@ end Recursion
 /-- info: 'Recursion.batchBadWith_congr' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Recursion.batchBadWith_congr
-
-/-- info: 'Recursion.freshMessageSoundness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.freshMessageSoundness
-
-/-- info: 'Recursion.freshMessageSoundness_of' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.freshMessageSoundness_of
 
 /-- info: 'Recursion.xmss_claim_event' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

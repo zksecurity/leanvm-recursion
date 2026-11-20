@@ -28,8 +28,9 @@
 \noindent leanVM~\cite{leanVM} is a hash-based zkVM whose main use is recursive aggregation of post-quantum signatures.
 Its authors proved, in Lean~4, that one proof is knowledge sound when Keccak-f is a random permutation.
 That does not cover recursion: a recursive statement says that a program which \emph{computes} Keccak accepted a proof, and a program cannot query an oracle.
-We prove, also in Lean~4 and on top of their formalization, that an accepted aggregate proof yields the signatures it claims, for a Lean model of leanVM's verifier with concrete Keccak, except with probability at most the sum of five advantages of the same adversary in five security games.
-Three games are correlation intractability, one is collision resistance, and one is a knowledge assumption.
+We prove, also in Lean~4 and on top of their formalization, a bound for a Lean model of leanVM's verifier with concrete Keccak: for a message drawn at random after the adversary is fixed, an accepted aggregate proof yields the signatures it claims on that message, except with probability about $\kappa\,q\,2^{-128}$ for an adversary that makes $q$ attempts, plus two advantages of the same adversary.
+The bound holds under one hypothesis on Keccak, correlation intractability in quantitative form on salted transcripts, with constant $\kappa$.
+The two advantages are for collision resistance and for a knowledge assumption.
 \end{abstract}
 
 \section{The problem}
@@ -44,25 +45,42 @@ We give a statement of that shape for the concrete hash: a list output by the ad
 A node of the aggregation tree has a statement $s$, which lists signature claims and a data-availability claim, and a proof $\pi$ that the aggregation program accepts a witness for $s$: signatures, and child nodes whose proofs it verifies.
 A proof carries Keccak-256 Merkle roots of Reed--Solomon encoded columns, and the verifier $V$ derives its challenges from a duplex sponge over Keccak-f[1600].
 $V$ and the aggregation program are those of the Lean formalization of leanVM~\cite{leanVM}.
-In this section and the next, Keccak is the function and not an oracle: nothing is random except the coins of the adversary.
+In this section and the next, Keccak is the function and not an oracle: nothing is random except the message the adversary is run on.
 
-The adversary $\A$ draws coins and outputs a root statement $s$, a root proof $\pi$, the data-availability root $R$ it presents with them, if any, and a list $L$ of byte strings, the inputs on which it evaluated Keccak-256.
+The adversary $\A$ is a program of size at most $S$ in the cost model of~\cite{leanVM}, run within cost $T$ on a message $\rho$ that is drawn uniformly, hence after $\A$ is fixed.
+It outputs a root statement $s$, a root proof $\pi$, the data-availability root $R$ it presents with them, if any, and a list $L$ of byte strings, the inputs on which it evaluated Keccak-256.
 The extractor $\Ext_d$ is straight-line and deterministic, and reads only $s$, $\pi$, $L$ and Keccak on~$L$.
 At a node it inverts the Merkle tree under the proof's first root through $L$, list-decodes the resulting word, and returns a codeword that encodes a valid execution of the aggregation program.
 From that execution it reads the node's witness, and it continues with the children down to depth $d$.
 At a single node this is the extractor of~\cite{leanVM}, with $L$ in place of a random oracle's query log.
 
-\smallskip\noindent\textbf{Theorem} (aggregation soundness).
-\emph{For every $\A$ and every $d$,}
-\[
-\Pr\bigl[V(s,\pi,R)=1 \,\wedge\, \neg\mathsf{Held}_d\bigl(s,R,\Ext_d(s,\pi,L)\bigr)\bigr]
-\;\le\; \Adv^{\mathrm{aware}}_{\A} + \Adv^{\mathrm{wCI}}_{\A} + \Adv^{\mathrm{bCI}}_{\A} + \Adv^{\mathrm{mCI}}_{\A} + \Adv^{\mathrm{coll}}_{\A}.
-\]
-\emph{$\mathsf{Held}_d$ says that every signature claim of $s$ has a verifying signature in the extracted tree or was passed below depth $d$, and that some node of the tree holds a matrix that commits to $R$, passes the membership test at the challenge the verifier derives from $R$, and has Reed--Solomon codewords as rows, or the data-availability claim was passed below depth $d$.}
+A fixed hash admits no bound that holds for every adversary and every statement, since an adversary may have an accepted proof of a false statement written into it.
+The theorem is therefore about claims on $\rho$.
+A statement \emph{carries} $\rho$ if it lists a signature claim on $\rho$, or if its data-availability root \emph{depends on} $\rho$: it is obtained from data containing $\rho$ by hashing listed inputs.
+A statement's digest is the public input of its proof, so the transcript of every node with such a statement absorbs $\rho$.
+
+For every output, an accepted root whose claims the extracted tree does not hold is a win of one of five games, each a predicate on $(s,\pi,R,L)$ evaluated at the nodes of the tree (Table~1).
+Three of them, wCI, bCI and mCI, say that a challenge computed by Keccak is \emph{bad}, and the bad challenges have densities $\delta_{\mathrm{w}}\le 2^{-128}$, $\delta_{\mathrm{b}}=17\cdot 2^{-191}$ and $\delta_{\mathrm{m}}\le(2^{14}{-}1)\,2^{-192}$.
+These are theorems: the first is the round-by-round soundness of leanVM's protocol~\cite{leanVM}, which contains its analysis of WHIR~\cite{WHIR}.
+
+\smallskip\noindent\textbf{Hypothesis} (zero-testing on fresh messages, with constant $\kappa$).
+\emph{Every program of size at most $S$ and cost $T$, with no collision in its list, wins wCI at a node that carries $\rho$, bCI at a node that carries $\rho$ and passes it to a child, and mCI for a root that depends on $\rho$, each with probability at most $\kappa\,\bar q\,\delta + ST\,2^{-256}$ for the density $\delta$ of the game.}
 
 \smallskip
-Keccak is unkeyed, so the statement is constructive in Rogaway's sense~\cite{Rog06}: the right-hand side is about the same adversary.
-Each game is a predicate on $(s,\pi,R,L)$, evaluated at the nodes of the extracted tree.
+Here $\bar q$ is the mean over $\rho$ of $T/t_K + 12674\,N_\rho$: the program's cost in evaluations of Keccak-f, $t_K$ being the cost of one, and the verifier's evaluations at the $N_\rho$ nodes that carry $\rho$, with $N_\rho \le (16^{d+1}{-}1)/15$.
+With uniformly random challenges, $\bar q$ attempts succeed with probability at most $\bar q\,\delta$; the hypothesis says that with Keccak a program does at most $\kappa$ times better, up to the term $ST\,2^{-256}$ for solutions written into the program.
+
+\smallskip\noindent\textbf{Theorem} (aggregation soundness for fresh messages).
+\emph{Under the hypothesis, for every $\A$ of size at most $S$ and cost $T$ and every $d$,}
+\begin{multline*}
+\Pr_\rho\bigl[V(s,\pi,R)=1 \,\wedge\, \neg\mathsf{Held}^\rho_d\bigl(s,R,\Ext_d(s,\pi,L)\bigr)\bigr]\\
+\;\le\; \Adv^{\mathrm{aware}}_{\A} + \Adv^{\mathrm{coll}}_{\A} + \kappa\,\bar q\,\bigl(2^{-128} + 17\cdot 2^{-191} + (2^{14}{-}1)\,2^{-192}\bigr) + 3ST\,2^{-256}.
+\end{multline*}
+\emph{$\mathsf{Held}^\rho_d$ says that every signature claim of $s$ on $\rho$ has a verifying signature in the extracted tree or was passed below depth $d$, and, if $R$ depends on $\rho$, that some node of the tree holds a matrix that commits to $R$, passes the membership test at the challenge the verifier derives from $R$, and has Reed--Solomon codewords as rows, or the data-availability claim was passed below depth $d$.}
+
+\smallskip
+Keccak is unkeyed, so the statement is constructive in Rogaway's sense~\cite{Rog06}: the two advantages are about the same adversary, and the hypothesis is about programs of bounded size.
+Collisions and awareness keep their advantages because Merkle nodes do not absorb the statement.
 
 \begin{table}[!ht]
 \centering\small
@@ -77,6 +95,7 @@ wCI & a Fiat--Shamir challenge of the proof is bad for the committed witness (ex
 aware & an accepted Merkle opening uses an unlisted input, or a column query is bad over a partly listed word & none on Keccak alone: a knowledge assumption \\
 \bottomrule
 \end{tabular}
+\caption{The five games.}
 \end{table}
 
 \section{The split between witness CI and awareness}
@@ -103,7 +122,6 @@ Some non-falsifiable assumption is unavoidable for succinct arguments under blac
 \item \textbf{Ideal model.} Each game is bounded when Keccak-f is a random permutation and $L$ is the query log. For $Q_A$ queries and $N$ proofs, with $Q = Q_A + 12674N$: aware and wCI together are at most $Q\,2^{-128} + 9Q^2 2^{-256}$ plus a $2^{-508}$-scaled sponge term; bCI is at most $17\,Q\,2^{-191}$ and mCI at most $Q\,2^{-178}$, plus terms of the same kind, with the queries of the respective checks in $Q$.
 \item \textbf{Extractor cost.} A node has at most 16 children, so $\Ext_d$ visits at most $(16^{d+1}{-}1)/15$ nodes. In the cost model of~\cite{leanVM}, which counts 64-bit word operations, the cost per node is at most about $2^{82}$, the worst case of list decoding at the largest proof size. $\Ext_d$ is one program of that model with a proved budget for its whole run, about $2^{90.1}$ at depth $2$ for a list of $2^{20}$ inputs. The bound is polynomial, not practical.
 \item \textbf{Deciding the witness game.} Given the output of $\A$, including its list, a win in wCI can be decided by list-decoding the committed words. We formalize this procedure and prove that it decides the game. We prove no running time for it, and do not claim that it is an efficient test of the assumption.
-\item \textbf{A bound for fresh messages.} A fixed hash admits no bound that holds for every adversary, since an adversary may have a solution written into it. Let a message $\rho$ be drawn uniformly after the adversary is fixed. A statement \emph{carries} $\rho$ if it lists a signature claim on $\rho$, or if its data-availability root is obtained from data containing $\rho$ by hashing listed inputs; the transcript of every node with such a statement absorbs $\rho$. Suppose that every program of size $s$ and cost $t$ wins wCI at a node that carries $\rho$, bCI at a node that passes $\rho$ to a child, or mCI for a root that depends on $\rho$, each with probability at most $\kappa\,\bar q\,\delta + st\,2^{-256}$. Here $\delta$ is the density of bad challenges of the game ($2^{-128}$, $17\cdot 2^{-191}$ and $(2^{14}{-}1)\,2^{-192}$, theorems of~\cite{leanVM}), and $\bar q$ is the mean over $\rho$ of $t/t_K + 12674\,N_\rho$, the program's cost in evaluations of Keccak-f and the verifier's evaluations at the $N_\rho$ nodes that carry $\rho$; $N_\rho \le (16^{d+1}{-}1)/15$. Then the probability that the root is accepted and the extracted tree does not hold a claim of the root on $\rho$ is at most $\Adv^{\mathrm{aware}} + \Adv^{\mathrm{coll}} + \kappa\,\bar q\,(2^{-128} + 17\cdot 2^{-191} + (2^{14}{-}1)\,2^{-192}) + 3st\,2^{-256}$. Collisions and awareness keep their advantages: Merkle nodes do not absorb the statement.
 \item \textbf{Bad sets that read Keccak.} leanVM proves Keccak-f inside its own proofs, in two segments of twelve rounds, and its state function evaluates both segments on committed rows. The bad sets of wCI therefore depend on the hash, and a bound in which they may not query the permutation does not describe them. We prove one in which they may. Let the permutation be $V\circ U$ for independent uniform permutations $U$ and $V$, each queried in both directions, $Q$ queries in all, with $L$ read off the query log. Let the state function be any family of predicates that reads at most $w$ values of $U$ and $V$ per group, at arguments fixed before the group's challenges, and from which a uniformly random group escapes with probability at most $\delta$ after the discount for the proof of work. Then an accepted proof has an escape with probability at most $(Q+12674)\,\delta$ plus terms of order $Q^2\,2^{-256}$ and $Q\,(Q+w)\,2^{-562}$. The state function of~\cite{leanVM} with $U$ and $V$ in place of the two segments is such a family with $w=2^{37}$ and $\delta=2^{-128}$: we prove that it reads them at no more than $2^{37}$ states computed from the candidates before the challenges, and that its groups stay within leanVM's error when the segments are replaced by arbitrary functions. At $Q=2^{64}$ the bound is below $2^{-63}$. It concerns escapes of this state function and ideal halves; it is evidence for wCI and says nothing about Keccak itself.
 \item \textbf{Diagonalization attacks.} The preconditions of the attacks in which a statement computes its own challenge~\cite{KRS25,Fen26} fail for leanVM. We prove two facts behind this: every commitment's root is absorbed before each later challenge, and the games read Keccak only where the verifier does.
 \end{itemize}
@@ -111,7 +129,7 @@ Some non-falsifiable assumption is unavoidable for succinct arguments under blac
 \section{Formalization}
 The development is about 37{,}000 lines of Lean~4 and builds on the Lean formalization of leanVM~\cite{leanVM}, which provides the verifier, the single-proof extractor with its cost bound, the aggregation program and the proof that this program checks what a node must check.
 Our branch of that formalization differs in statements in four places: the candidates of the state function are counted on listed columns; the correctness statement of the aggregation program also gives the bound of 16 children; the compiled extractor can be entered after the hash evaluations; and the last step of the random-oracle proof, from an accepted run to an escape, is stated for any state function.
-The theorem above is \texttt{aggregationSoundness}; it and the other results depend only on Lean's axioms \texttt{propext}, \texttt{Classical.choice} and \texttt{Quot.sound}.
+The theorem above is \texttt{freshMessageSoundness}; it and the other results depend only on Lean's axioms \texttt{propext}, \texttt{Classical.choice} and \texttt{Quot.sound}.
 
 \section{Limits}
 \begin{itemize}
@@ -119,7 +137,7 @@ The theorem above is \texttt{aggregationSoundness}; it and the other results dep
 \item No hash function is known to satisfy wCI under a standard assumption; it is the assumption implicit in every Fiat--Shamir use of list-decoding-regime IOPs such as WHIR~\cite{WHIR}. It has to rely on the structure of Keccak and of the protocol: there are contrived hash functions and contrived IOPs for which the Fiat--Shamir transform of a Merkle-committed protocol is unsound~\cite{BBHMR19}.
 \item The extractor decodes by list decoding, as in~\cite{leanVM}. This requires parameters within the Johnson bound, which leanVM has, and it accounts for the extractor's cost. An extractor that locates the errors of a committed word from the later rounds and then decodes from erasures may need neither; we have not formalized one.
 \item $V$ and the aggregation program are Lean definitions. Their agreement with leanVM's Rust implementation is tested by its authors on test vectors, not proved.
-\item The hypothesis of the bound for fresh messages is wCI, bCI and mCI in quantitative form on salted transcripts. It is an assumption on Keccak and is not derived from another one.
+\item The hypothesis is wCI, bCI and mCI in quantitative form on salted transcripts. It is stated for the events of leanVM's protocol and not as a general property of Keccak, its constant $\kappa$ is free, its attempts are counted on the adversary's output, and it is not derived from another assumption. The theorem says nothing about a claim on a message the adversary could prepare for.
 \item There is no ideal-model theorem for the whole tree, only for each game.
 \item No running time is proved for the procedure that decides wCI.
 \item Claims passed below depth $d$ are not recovered. For data availability the theorem gives a committed matrix whose rows are codewords; that the root binds this matrix is collision resistance of the Merkle commitment of leanVM's data-availability scheme, which is not among the five games; the scheme's position binding is proved in its formalization in the ideal model.
@@ -214,6 +232,7 @@ $\mathsf{Held}_d(s,R,T)$ holds if:
 (a)~every signature claim of $s$ has a verifying signature in the witness of some node of $T$, or is in the claim list of a node at level $d$;
 (b)~if every claim of every node at level $d$ has a signature in that node's witness, then every claim of $s$ has a verifying signature in $T$; and
 (c)~if there is a root $R$, then some node's matrix opens $(R,c_R)$ and its rows are codewords of the scheme's Reed--Solomon code, or a node at level $d$ carries $\delta$, or $\delta_R$ is zero.
+$\mathsf{Held}^\rho_d(s,R,T)$ is (a) for the signature claims of $s$ on $\rho$, together with (c) if $R$ depends on $\rho$.
 A good tree satisfies (a) and (b).
 It satisfies (c) unless a node's matrix opens $(R,c_R)$ with a row that is not a codeword, or opens another claim with the digest $\delta_R$.
 
@@ -224,15 +243,12 @@ $\mathsf{BatchBad}(n)$: in the batching protocol on the children's claims, eithe
 $\mathsf{DigestCollision}(n)$: among the three pairs of inputs of $H$ in the digests of the decoded statement and of $s_n$, some pair differs and has the same digest.
 $\mathsf{MembershipBad}(n)$: the node's matrix opens a claim $(R',c_{R'})$, whose challenge is the one derived from its root, and a row of the matrix is not a codeword.
 $\mathsf{ClaimCollision}(n)$: the node's matrix comes with a claim other than $(R,c_R)$ whose digest is $\delta_R$.
-With $T=\Ext_d(s,\pi,L)$ for the output $(s,\pi,R,L)$ of $\A$, the advantages are
-\begin{align*}
-\Adv^{\mathrm{aware}}_{\A} &= \Pr\bigl[\exists n\in T:\ \mathsf{Unlisted}(n)\vee\mathsf{QueryEscape}(n)\bigr], &
-\Adv^{\mathrm{bCI}}_{\A} &= \Pr\bigl[\exists n\in T:\ \mathsf{BatchBad}(n)\bigr],\\
-\Adv^{\mathrm{wCI}}_{\A} &= \Pr\bigl[\exists n\in T:\ \mathsf{WitnessEscape}(n)\bigr], &
-\Adv^{\mathrm{mCI}}_{\A} &= \Pr\bigl[\exists n\in T:\ \mathsf{MembershipBad}(n)\bigr],
-\end{align*}
-\[\Adv^{\mathrm{coll}}_{\A} = \Pr\bigl[\mathsf{Collision}\vee\exists n\in T:\ \mathsf{DigestCollision}(n)\vee\mathsf{ClaimCollision}(n)\bigr].\]
-An accepted root with a tree that is not good is one of the events of the aware, wCI, bCI and coll games; the theorem follows with the step from a good tree to $\mathsf{Held}_d$.
+With $T=\Ext_d(s,\pi,L)$ for an output $(s,\pi,R,L)$, a game is won if its event holds at some node of $T$:
+aware by $\mathsf{Unlisted}$ or $\mathsf{QueryEscape}$, wCI by $\mathsf{WitnessEscape}$, bCI by $\mathsf{BatchBad}$, mCI by $\mathsf{MembershipBad}$, and coll by $\mathsf{Collision}$, or by $\mathsf{DigestCollision}$ or $\mathsf{ClaimCollision}$ at a node.
+$\Adv^{\mathrm{aware}}_{\A}$ and $\Adv^{\mathrm{coll}}_{\A}$ are the probabilities over $\rho$ that the output of $\A$ wins these two games.
+An accepted root with a tree that is not good wins aware, wCI, bCI or coll, and with the step from a good tree to $\mathsf{Held}_d$ an accepted root without $\mathsf{Held}_d$ wins one of the five.
+For a claim on $\rho$ the win is located: following the claim down the tree, the event of wCI is at a node that carries $\rho$, that of bCI at a node that carries $\rho$ and has a child that carries it, and that of mCI is for the root $R$.
+These are the three events of the hypothesis, and the theorem is the union bound.
 
 \paragraph{Ideal-model bounds.}
 Here $P$ is a uniformly random permutation that the adversary queries in both directions, $Q_A$ times, and $L$ consists of the inputs of the evaluations of $H$ in its query log.
