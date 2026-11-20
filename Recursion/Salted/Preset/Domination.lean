@@ -224,6 +224,30 @@ theorem lazyOracles_dominated (E₀ : PermutationEdges KeccakState) (t : RandomP
       prEvent_pure_le_pure _ _ _ _ fun h ↦ h.1
   · exact lazyPerm_dominated E₀ q L P
 
+theorem presetLazy_coin (E₀ : PermutationEdges KeccakState) (n : ℕ) :
+    presetLazy E₀ (.inl n) = lazyRandomPermutationOracles (.inl n) := by
+  simp only [presetLazy, QueryImpl.apply_compose, presetAnswers, simulateQ_spec_query]
+
+theorem presetLazy_forward_none {E₀ : PermutationEdges KeccakState} {x : KeccakState}
+    (hx : forwardLookup E₀ x = none) :
+    presetLazy E₀ (.inr (.forward x)) = lazyRandomPermutationOracles (.inr (.forward x)) := by
+  simp only [presetLazy, QueryImpl.apply_compose, presetAnswers, hx, simulateQ_spec_query]
+
+theorem presetLazy_forward_some {E₀ : PermutationEdges KeccakState} {x y : KeccakState}
+    (hx : forwardLookup E₀ x = some y) :
+    presetLazy E₀ (.inr (.forward x)) = (pure y : StateT _ ProbComp _) := by
+  simp only [presetLazy, QueryImpl.apply_compose, presetAnswers, hx, simulateQ_pure]
+
+theorem presetLazy_inverse_none {E₀ : PermutationEdges KeccakState} {y : KeccakState}
+    (hy : inverseLookup E₀ y = none) :
+    presetLazy E₀ (.inr (.inverse y)) = lazyRandomPermutationOracles (.inr (.inverse y)) := by
+  simp only [presetLazy, QueryImpl.apply_compose, presetAnswers, hy, simulateQ_spec_query]
+
+theorem presetLazy_inverse_some {E₀ : PermutationEdges KeccakState} {x y : KeccakState}
+    (hy : inverseLookup E₀ y = some x) :
+    presetLazy E₀ (.inr (.inverse y)) = (pure x : StateT _ ProbComp _) := by
+  simp only [presetLazy, QueryImpl.apply_compose, presetAnswers, hy, simulateQ_pure]
+
 theorem presetLazy_dominated (E₀ : PermutationEdges KeccakState)
     (t : RandomPermutationOracles.Domain) {L : PermutationEdges KeccakState} (hL : ¬ Meets E₀ L)
     (P : RandomPermutationOracles.Range t × PermutationEdges KeccakState → Prop) :
