@@ -233,8 +233,9 @@ noncomputable def presetLazy (E₀ : PermutationEdges KeccakState) :
     QueryImpl RandomPermutationOracles (StateT (PermutationEdges KeccakState) ProbComp) :=
   lazyRandomPermutationOracles ∘ₛ presetAnswers E₀
 
-theorem lazyOracles_dominated (E₀ : PermutationEdges KeccakState) (t : RandomPermutationOracles.Domain)
-    (L : PermutationEdges KeccakState) (P : RandomPermutationOracles.Range t × PermutationEdges KeccakState → Prop) :
+theorem lazyOracles_dominated (E₀ : PermutationEdges KeccakState)
+    (t : RandomPermutationOracles.Domain) (L : PermutationEdges KeccakState)
+    (P : RandomPermutationOracles.Range t × PermutationEdges KeccakState → Prop) :
     Pr{let z ← (lazyRandomPermutationOracles t).run L}[P (z.1, z.2 ++ E₀) ∧ ¬ Meets E₀ z.2] ≤
       Pr{let z ← (lazyRandomPermutationOracles t).run (L ++ E₀)}[P z] := by
   rcases t with n | q

@@ -113,7 +113,8 @@ theorem stepBound_mono {P P' m m' : ℕ} (hP : P ≤ P') (hm : m ≤ m') :
 
 theorem sum_badFwd_le (E₀ L : PermutationEdges KeccakState) (x : KeccakState) :
     (∑ u, ind (BadFwd E₀ L x u)) / 2 ^ 1600 ≤
-      (E₀.length : ℝ≥0∞) * (2 ^ 1600)⁻¹ + ((E₀.length + L.length + 1 : ℕ) : ℝ≥0∞) * (2 ^ 512)⁻¹ := by
+      (E₀.length : ℝ≥0∞) * (2 ^ 1600)⁻¹ +
+        ((E₀.length + L.length + 1 : ℕ) : ℝ≥0∞) * (2 ^ 512)⁻¹ := by
   have h1 := sum_ind_mem_le id (E₀.map Prod.snd) _ sum_ind_eq_le
   have h2 := sum_ind_mem_le cap8 ((E₀.map Prod.fst).map cap8) _ sum_cap8_le
   have h3 := sum_ind_mem_le cap8 ((x :: L.map Prod.fst).map cap8) _ sum_cap8_le
@@ -140,7 +141,8 @@ theorem sum_badFwd_le (E₀ L : PermutationEdges KeccakState) (x : KeccakState) 
 
 theorem sum_badInv_le (E₀ L : PermutationEdges KeccakState) :
     (∑ u, ind (BadInv E₀ L u)) / 2 ^ 1600 ≤
-      (E₀.length : ℝ≥0∞) * (2 ^ 1600)⁻¹ + ((E₀.length + L.length + 1 : ℕ) : ℝ≥0∞) * (2 ^ 512)⁻¹ := by
+      (E₀.length : ℝ≥0∞) * (2 ^ 1600)⁻¹ +
+        ((E₀.length + L.length + 1 : ℕ) : ℝ≥0∞) * (2 ^ 512)⁻¹ := by
   have h1 := sum_ind_mem_le id (E₀.map Prod.fst) _ sum_ind_eq_le
   have h2 := sum_ind_mem_le cap8 (zero8 :: (L.map Prod.snd).map cap8) _ sum_cap8_le
   simp only [List.length_map, List.length_cons, id] at h1 h2

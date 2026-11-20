@@ -17,6 +17,7 @@ import Recursion.Split.SegTest
 import RecursionStatement.SplitGuest
 import Recursion.Salted.Ideal.Rpm
 import Recursion.Salted.Ideal.Keccak
+import Recursion.Salted.Preset.Final
 
 /-!
 # The ideal-model theorems
@@ -32,6 +33,12 @@ modules. `coreEvents_rpm_closed` is the awareness and witness-CI bound in closed
 `Split.splitGroupEscape` is the split-permutation bound on group escapes, `SplitGroupEscape` of `RecursionStatement.Split`, `Split.guestSplitGroupEscape` its form for leanVM's guest with a test of `w = 2^37` and `δ = 2^-128`, and `Split.certSplitGroupEscape` and `Split.witnessEscape_split` its form for leanVM's own doom, a test that reads no table. `Split.guestHalvesSplitEscape` is its form for the doom at the two halves (`Seg.leanVmSplitTest`), a test that reads at most `2^37` half queries per group.
 
 `saltedIdealTheorems` proves the end statements of `RecursionStatement.Salted.Ideal`: the salted collision, seed-link, batching, membership and proof games against an ideal permutation, for adversaries without advice, the comparison of their bounds with the hypothesis's (`IdealBoundsWithinHypothesis`), the hypothesis of `SaltedAggregationSoundness` at the five games (`SaltedLocalGamesRpm`), and that the games with answers, whose events these statements bound, are at the deployed Keccak the games of `RecursionStatement.Salted.Games` (`SaltedGamesWithAnswersAtKeccak`). The axioms are Lean's three.
+
+`saltedPresetTheorems` proves the end statements of `RecursionStatement.Salted.Preset`: lemma S1
+(`PresetEdgesSimulated`), the collision, batching, membership and proof games against an ideal
+permutation of which the adversary has fixed a list of edges in advance (`SaltedLocalGamesPreset`),
+and the comparison of their zero-testing bounds, transferred to advice, with the hypothesis's
+(`PresetBoundsWithinHypothesis`). The axioms are Lean's three.
 -/
 
 namespace Recursion
@@ -78,6 +85,14 @@ theorem saltedIdealTheorems :
   ⟨Salted.saltedCollisionRpm, Salted.saltedSeedLinkRpm, Salted.saltedBatchingRpm,
     Salted.saltedMembershipRpm, Salted.saltedProofRpm, Salted.idealBoundsWithinHypothesis,
     Salted.saltedLocalGamesRpm, Salted.saltedGamesWithAnswersAtKeccak⟩
+
+/-- **The salted games from preset edges**: lemma S1, four games, and the comparison with the
+hypothesis. -/
+theorem saltedPresetTheorems :
+    Salted.PresetEdgesSimulated ∧ Salted.SaltedLocalGamesPreset ∧
+      Salted.PresetBoundsWithinHypothesis :=
+  ⟨Salted.presetEdgesSimulated, Salted.saltedLocalGamesPreset,
+    Salted.presetBoundsWithinHypothesis⟩
 
 /-- The split-permutation statements, checked against the statement library. -/
 example : Split.SplitGroupEscape := Split.splitGroupEscape
@@ -129,3 +144,7 @@ end Recursion
 /-- info: 'Recursion.saltedIdealTheorems' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Recursion.saltedIdealTheorems
+
+/-- info: 'Recursion.saltedPresetTheorems' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.saltedPresetTheorems

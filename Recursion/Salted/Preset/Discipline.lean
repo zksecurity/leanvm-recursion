@@ -14,8 +14,8 @@ import Recursion.Split.NoFail
 /-!
 # The discipline of the checks under the seed
 
-**`SeedP σ X hist Q`**: every Keccak-256 input of `X` starts with the seed's bytes, every direct call
-is in the seed's root set (`InRoot σ`) or has the capacity of an earlier direct answer (`hist`,
+**`SeedP σ X hist Q`**: every Keccak-256 input of `X` starts with the seed's bytes, every direct
+call is in the seed's root set (`InRoot σ`) or has the capacity of an earlier direct answer (`hist`,
 newest first), and every outcome satisfies `Q` with the answers at its end. A computation that only
 hashes inputs starting with the seed's bytes (`KeyedOnly σ`) keeps it.
 
@@ -25,10 +25,10 @@ seed, the membership and batching seed calls and the verifier's seed call have t
 to `3` and capacity zero, and every other direct call is a duplex call, which keeps the capacity of
 the sponge's state. So does recording the answers (`seedP_logImpl`).
 
-**Over the permutation** (`rootedR_of_seedP`): Keccak-256 is a chain of calls from the zero state, the
-first in the root set of the digest its input starts with (`blockInput_inRoot`), the others keeping
-the capacity of the answer before; so a computation under the discipline, its calls answered over
-`π`, is rooted at the root sets of the salt and the seed.
+**Over the permutation** (`rootedR_of_seedP`): Keccak-256 is a chain of calls from the zero state,
+the first in the root set of the digest its input starts with (`blockInput_inRoot`), the others
+keeping the capacity of the answer before; so a computation under the discipline, its calls answered
+over `π`, is rooted at the root sets of the salt and the seed.
 -/
 
 namespace Recursion.Salted
@@ -64,8 +64,9 @@ section Rules
 
 variable {σ : Digest} {α β : Type}
 
-theorem seedP_query_bind (t : KeccakCalls.Domain) (k : KeccakCalls.Range t → OracleComp KeccakCalls α)
-    (h : List KeccakState) (Q : α → List KeccakState → Prop) :
+theorem seedP_query_bind (t : KeccakCalls.Domain)
+    (k : KeccakCalls.Range t → OracleComp KeccakCalls α) (h : List KeccakState)
+    (Q : α → List KeccakState → Prop) :
     SeedP σ (liftM (KeccakCalls.query t) >>= k) h Q ↔
       match t with
       | .inl x => digestBytes σ <+: x ∧ ∀ u, SeedP σ (k u) h Q
@@ -492,7 +493,8 @@ theorem rootedR_absorbWith (ρ : Digest) (n : ℕ) :
   have hroot : ∀ {st : KeccakState} {block : List UInt8} {hist : List KeccakState},
       ((st = Vector.replicate 25 0 ∧ ∀ j < 32, block.getD j 0 = (digestBytes σ).getD j 0) ∨
         st ∈ hist) →
-      IsRoot ρ (some σ) (blockInput st block) ∨ ∃ y ∈ hist, cap8 (blockInput st block) = cap8 y := by
+      IsRoot ρ (some σ) (blockInput st block) ∨
+        ∃ y ∈ hist, cap8 (blockInput st block) = cap8 y := by
     intro st block hist h
     rcases h with ⟨rfl, hb⟩ | hs
     · exact Or.inl (Or.inr ⟨σ, rfl, blockInput_inRoot hb⟩)
@@ -524,7 +526,8 @@ theorem rootedR_keccak256 (ρ : Digest) {x : Bytes} (hx : digestBytes σ <+: x)
     fun _ ↦ trivial
   · rw [List.length_append]
     omega
-  · simp only [List.getD_eq_getElem?_getD, List.getElem?_append_left (show j < (digestBytes σ).length by omega)]
+  · simp only [List.getD_eq_getElem?_getD,
+      List.getElem?_append_left (show j < (digestBytes σ).length by omega)]
 
 /-- **Over the permutation, a computation under the discipline is rooted** at the root sets of the
 salt and the seed. -/

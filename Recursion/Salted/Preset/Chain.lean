@@ -286,8 +286,8 @@ theorem replay_absorbWith (n : ℕ) :
       simulateQ_queryPermutation_run, mem_support_bind_iff] at hr ⊢
     obtain ⟨z, hz, hr⟩ := hr
     have hm := ((suffix_of_mem_support_lazy _ hr).trans hs).subset (lazyOracles_forward_mem hz)
-    have e : (lazyRandomPermutationOracles (.inr (.forward (blockInput st (data.take rate))))).run L =
-        pure (z.1, L) := by
+    have e : (lazyRandomPermutationOracles
+        (.inr (.forward (blockInput st (data.take rate))))).run L = pure (z.1, L) := by
       simp only [lazyRandomPermutationOracles, lazyRandomPermutation, StateT.run_mk,
         forwardLookup_of_mem hL hm]
     rw [e, pure_bind]

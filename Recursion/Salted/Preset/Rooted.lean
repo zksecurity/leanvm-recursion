@@ -178,7 +178,8 @@ theorem prEvent_rooted_not_good_le {α : Type} (P₀ e : ℕ) (hE : E₀.length 
           (fun z ↦ (simulateQ lazyRandomPermutationOracles (k z.1)).run z.2)
           (fun z : α × PermutationEdges KeccakState ↦ ¬ Good ρ σo E₀ z.2)
           (fun z : KeccakState × PermutationEdges KeccakState ↦ ¬ Good ρ σo E₀ z.2)
-          (b := ((Q - 1 : ℕ) : ℝ≥0∞) * stepBound P₀ e) ((lazy_forward_good_le hg (hg.not_mem_fst hreach)).trans
+          (b := ((Q - 1 : ℕ) : ℝ≥0∞) * stepBound P₀ e)
+          ((lazy_forward_good_le hg (hg.not_mem_fst hreach)).trans
             (stepBound_mono hE hL1)) fun z hz ↦ ?_).trans (le_of_eq ?_)
         · have hsuf := lazyOracles_suffix hz
           have hlen := length_lazy_le _ hz

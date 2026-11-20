@@ -21,9 +21,9 @@ and `δ = stepBound P₀ e`:
   `k · δ + P₀ · 2^-256 · fresh e` (`prEvent_chain_le`);
 * **the adversary** (`Q` calls) leaves the good states with probability at most `Q · δ`
   (`prEvent_presetLazy_not_good_le`);
-* **the check** (`CheckShape`): its seed's hash replays the first (`replay_keccak256`), and the rest is
-  rooted at the root sets of the salt and the seed (`rootedR_of_seedP`), so it leaves the good
-  states with probability at most `(w - 2k) · δ` (`prEvent_check_not_good_le`).
+* **the check** (`CheckShape`): its seed's hash replays the first (`replay_keccak256`), and the
+  rest is rooted at the root sets of the salt and the seed (`rootedR_of_seedP`), so it leaves the
+  good states with probability at most `(w - 2k) · δ` (`prEvent_check_not_good_le`).
 
 **`prEvent_simulatedRun_meets_le`**: for every check of that shape and `seedBlocks G ≤ w`, the final
 edges meet the list with probability at most `|E₀| · 2^-256 + (Q + w) · δ + |E₀| · 2^-256 ·
@@ -37,7 +37,8 @@ open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.C
 open LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Rom LeanVM.Protocol.KeccakHash LeanVM.Node
 open LeanVM.Rpm Recursion.Rpm Recursion.Rom
 open Recursion.Split (cap8 zero8)
-open Common (PermutationEdges RandomPermutationOracles queryPermutation lazyRandomPermutationOracles)
+open Common (PermutationEdges RandomPermutationOracles queryPermutation
+  lazyRandomPermutationOracles)
 open OracleComp OracleSpec MeasureTheory
 open scoped ENNReal
 
@@ -220,7 +221,8 @@ theorem prEvent_check_not_good_le {G : SaltedGuest}
       keccak256With queryPermutation (digestBytes salt ++ ivInput G.program) from rfl,
       replay_keccak256 hph hs hL, pure_bind]
     have hc : Common.QueryCostAtMost (simulateQ keccakCallsOverQueryPermutation
-        ((simulateQ logImpl (k σ r)).run [toEntry (.inl (digestBytes salt ++ ivInput G.program)) σ]))
+        ((simulateQ logImpl (k σ r)).run
+          [toEntry (.inl (digestBytes salt ++ ivInput G.program)) σ]))
         Common.permutationCallCost (w - 2 * seedBlocks G) := by
       refine Common.isWeightBound_simulateQ _ _ _ cost_keccakCallsOverQueryPermutation
         (cost_run_logImpl _ _ _ _ ((hcost.2 σ).mono ?_))
@@ -248,8 +250,8 @@ theorem good_nil {ρ : Digest} {E₀ : PermutationEdges KeccakState}
       · simp at hσ,
     fun e he ↦ by simp at he⟩
 
-/-- **The end of the seed's hash is a good start for the seed**: good edges with every input reached,
-and a seed whose root set holds no input of the list. -/
+/-- **The end of the seed's hash is a good start for the seed**: good edges with every input
+reached, and a seed whose root set holds no input of the list. -/
 theorem good_some_of_chainEnd {ρ σ : Digest} {E₀ L : PermutationEdges KeccakState}
     (hρ : ¬ ∃ e₀ ∈ E₀, InRoot ρ e₀.1)
     (h : Good ρ none E₀ L ∧ AllReach ρ none L ∧ ∀ e₀ ∈ E₀, ¬ InRoot σ e₀.1) :
@@ -339,7 +341,8 @@ theorem prEvent_simulatedRun_meets_le (G : SaltedGuest) (E₀ : PermutationEdges
     simp only [keccak256With, simulateQ_bind, simulateQ_pure, StateT.run_bind, StateT.run_pure]
     rw [bind_pure_comp, prEvent_map]
     have hn' : str.length / 136 + 1 = k := seedBlocks_eq G salt
-    have h := prEvent_chain_le (ρ := salt) P₀ e hE (str.length / rate) (Vector.replicate 25 0) str []
+    have h := prEvent_chain_le (ρ := salt) P₀ e hE (str.length / rate) (Vector.replicate 25 0)
+      str []
       (Or.inl ⟨rfl, rfl, by rw [length_seedString]; omega, fun j hj ↦ by
         simp only [str, List.getD_eq_getElem?_getD,
           List.getElem?_append_left (show j < (digestBytes salt).length by
