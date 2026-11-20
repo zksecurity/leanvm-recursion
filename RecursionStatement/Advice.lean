@@ -51,8 +51,7 @@ with the challenger, and the winning event `win` on the run's outcome, if `game 
 from every consistent list of at most `P` preset edges, `γ > 0` and
 `P ≥ 6(S + 2 log₂ γ⁻¹)·q`, then a second stage with `S` bits of advice wins with probability at
 most `2ε' + 2γ`. The paper states it for `|St| ≥ 16`; the statement here has no condition on
-`|St|`. The second stage of the hypothesis may depend on the list, which makes the hypothesis
-stronger than the paper's, where it receives `S` bits.
+`|St|`.
 -/
 
 namespace Recursion.Advice
