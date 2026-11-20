@@ -27,8 +27,9 @@ given. Each definition follows its game line by line:
   and the children's claims under a seed (`childClaimsWith`);
 * **collision** (`WinsCollisionWith`): among the salt's string and the strings the records name,
   two different strings with one answer, or a string whose answer is the zero digest;
-* **seed link** (`WinsSeedLinkWith`): a record whose other seed is not the seed, and whose two
-  statements' digests, each under its seed, are one answer;
+* **seed link** (`WinsSeedLinkWith`): a record whose two statements have the bytecode's shape, whose
+  other seed is not the seed, and whose two statements' digests, each under its seed, are one
+  answer;
 * **batching** (`WinsBatchingWith`): a record of at most `16` children of the bytecode's shape and
   hints of `log₂ |bytecode|` rounds, whose batching transcript from the batching's seed call has a
   bad challenge (`BatchBadFromWith`, with leanVM's `LambdaBad` and the repository's
@@ -126,10 +127,13 @@ def WinsCollisionWith (G : SaltedGuest) (salt : Salt) (records : List CollisionR
       (∃ x ∈ strings, ∃ y ∈ strings, x ≠ y ∧ ∃ d, H x = some d ∧ H y = some d) ∨
         ∃ x ∈ strings, H x = some zeroDigest
 
-/-- **The seed-link game is won with the answers** for a salt: some record's other seed is not the
-seed, and its two statements' digests, each under its seed, are one answer. -/
+/-- **The seed-link game is won with the answers** for a salt: some record's two statements have the
+bytecode's shape, its other seed is not the seed, and its two statements' digests, each under its
+seed, are one answer. -/
 def WinsSeedLinkWith (G : SaltedGuest) (salt : Salt) (records : List SeedLinkRecord) : Prop :=
-  ∃ seed, seedWith H G salt = some seed ∧ ∃ r ∈ records, r.otherSeed ≠ seed ∧
+  ∃ seed, seedWith H G salt = some seed ∧ ∃ r ∈ records,
+    r.statement.deferredClaim.HasBytecodeShape G.bytecode ∧
+    r.otherStatement.deferredClaim.HasBytecodeShape G.bytecode ∧ r.otherSeed ≠ seed ∧
     ∃ d, statementDigestWith H seed r.statement = some d ∧
       statementDigestWith H r.otherSeed r.otherStatement = some d
 

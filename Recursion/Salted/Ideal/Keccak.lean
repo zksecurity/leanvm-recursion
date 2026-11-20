@@ -159,10 +159,10 @@ theorem winsSeedLinkWith_keccak (G : SaltedGuest) (salt : Salt) (records : List 
   simp only [WinsSeedLinkWith, seedWith_keccak, statementDigestWith_keccak, Option.some.injEq,
     WinsSeedLink]
   constructor
-  · rintro ⟨_, rfl, r, hr, hne, d, h1, h2⟩
-    exact ⟨r, hr, hne, h1.trans h2.symm⟩
-  · rintro ⟨r, hr, hne, h⟩
-    exact ⟨_, rfl, r, hr, hne, _, h, rfl⟩
+  · rintro ⟨_, rfl, r, hr, hs1, hs2, hne, d, h1, h2⟩
+    exact ⟨r, hr, hs1, hs2, hne, h1.trans h2.symm⟩
+  · rintro ⟨r, hr, hs1, hs2, hne, h⟩
+    exact ⟨_, rfl, r, hr, hs1, hs2, hne, _, h, rfl⟩
 
 theorem winsBatchingWith_keccak (G : SaltedGuest) (salt : Salt) (records : List BatchingRecord) :
     WinsBatchingWith keccakAnswers keccakPermAnswers G salt records ↔

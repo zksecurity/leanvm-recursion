@@ -225,8 +225,8 @@ theorem winsCollisionWith_mono (hH : Extends H H') (hF : Extends F F') {G : Salt
 theorem winsSeedLinkWith_mono (hH : Extends H H') {G : SaltedGuest} {salt : Salt}
     {records : List SeedLinkRecord} (h : WinsSeedLinkWith H G salt records) :
     WinsSeedLinkWith H' G salt records := by
-  obtain ⟨seed, hs, r, hr, hne, d, h1, h2⟩ := h
-  exact ⟨seed, seedWith_ext hH hs, r, hr, hne, d, statementDigestWith_ext hH h1,
+  obtain ⟨seed, hs, r, hr, hs1, hs2, hne, d, h1, h2⟩ := h
+  exact ⟨seed, seedWith_ext hH hs, r, hr, hs1, hs2, hne, d, statementDigestWith_ext hH h1,
     statementDigestWith_ext hH h2⟩
 
 theorem winsBatchingWith_mono (hH : Extends H H') (hF : Extends F F') {G : SaltedGuest}

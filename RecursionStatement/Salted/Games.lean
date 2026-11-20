@@ -25,8 +25,9 @@ hashes; the challenger computes the strings from it.
   different strings have one Keccak-256 digest, or one has the zero digest. Every string but the
   salt's starts with the seed.
 * **Seed link** (`WinsSeedLink`): records of a statement, another seed and another statement. Won
-  when the other seed is not the seed and the two statements' digests, each under its seed, are
-  equal: a Keccak-256 collision between a string that starts with the seed and one that does not.
+  when the two statements have the bytecode's shape, the other seed is not the seed and the two
+  statements' digests, each under its seed, are equal: a Keccak-256 collision between a string that
+  starts with the seed and one that does not, the two of one length.
 * **A proof's challenge groups** (`WinsProof`): a list and pairs of a statement and a proof. Won
   when the list with the IV input has no collision under the answers under the seed
   (`keyedAnswers`), and for some pair the verifier with those answers restricted to the list
@@ -145,12 +146,13 @@ def WinsCollision (salt : Salt) (records : List CollisionRecord) : Prop :=
   (∃ x ∈ strings, ∃ y ∈ strings, x ≠ y ∧ keccak256 x = keccak256 y) ∨
     ∃ x ∈ strings, keccak256 x = zeroDigest
 
-/-- **The seed-link game is won** for a salt: some record's other seed is not the salt's seed, and
-its statement's digest under the salt's seed is its other statement's digest under the other
-seed. -/
+/-- **The seed-link game is won** for a salt: some record's two statements have the bytecode's
+shape, its other seed is not the salt's seed, and its statement's digest under the salt's seed is its
+other statement's digest under the other seed. -/
 def WinsSeedLink (salt : Salt) (records : List SeedLinkRecord) : Prop :=
   let seed := seedOfSalt G.program salt
-  ∃ r ∈ records, r.otherSeed ≠ seed ∧
+  ∃ r ∈ records, r.statement.deferredClaim.HasBytecodeShape G.bytecode ∧
+    r.otherStatement.deferredClaim.HasBytecodeShape G.bytecode ∧ r.otherSeed ≠ seed ∧
     saltedStatementDigest seed r.statement = saltedStatementDigest r.otherSeed r.otherStatement
 
 /-- **The proof game is won** for a salt: with the answers under the salt's seed, the list with the

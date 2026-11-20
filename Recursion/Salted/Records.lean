@@ -26,7 +26,8 @@ is a win of the tree's records:
   (`winsCollision_of_listCollision`);
 * two statements' strings, a node's DA claim and the derived one, or the derived claim's zero
   digest: strings of the records' statements and DA claims;
-* a decoded seed other than `σ` with the node's digest: the node's seed link;
+* a decoded seed other than `σ` with the node's digest, the two statements of the bytecode's
+  shape: the node's seed link;
 * acceptance with the answers the list explains and a bad group without an opening, or an
   unsupported member or residual passing the query group of a level whose word the list holds
   completely: the proof game, unless the listed inputs collide;
@@ -270,13 +271,13 @@ theorem winsLocalGame_saltedTree (hG : G.KnowledgeSound) (salt : Salt) (depth : 
         ⟨⟨r, mat⟩, matrix_mem hm hdec hmat, ho, hcw⟩)))
   · rw [← htree] at hn
     rcases he with hp | ⟨dec, hdec, h16, hsh, hr, hbad⟩
-    · rcases hp with hu | hcol | hwe | ⟨dec, hdec, hne, hd⟩ | ⟨dec, hdec, hc⟩
+    · rcases hp with hu | hcol | hwe | ⟨dec, hdec, hs1, hs2, hne, hd⟩ | ⟨dec, hdec, hc⟩
       · exact absurd ⟨n, hn, hu⟩ hna
       · exact Or.inl (winsCollision_of_listCollision payloads_mem hcol)
       · by_cases hc : Collision G.program (keyedAnswers G.program σ) o.list
         · exact Or.inl (winsCollision_of_listCollision payloads_mem hc)
         · exact Or.inr (Or.inr (Or.inl ⟨hc, _, proof_mem hn, hwe⟩))
-      · exact Or.inr (Or.inl ⟨_, seedLink_mem hn hdec, hne, hd⟩)
+      · exact Or.inr (Or.inl ⟨_, seedLink_mem hn hdec, hs1, hs2, hne, hd⟩)
       · refine Or.inl (winsCollision_of hc ?_)
         intro x hx
         rcases List.mem_append.mp hx with hx | hx

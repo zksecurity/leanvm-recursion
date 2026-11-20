@@ -29,7 +29,8 @@ Fix a knowledge-sound salted guest `G` and a seed `σ`.
   query group of a level whose word the list does not hold completely, a collision among the listed
   inputs, acceptance with the answers the list explains together with a bad group without an
   opening or an unsupported member or residual passing the query group of a level whose word the
-  list holds completely, a decoded seed other than `σ` with the node's digest (a seed link), or a
+  list holds completely, a decoded seed other than `σ` with the node's digest, the two statements
+  of the bytecode's shape (a seed link), or a
   collision of the two statements' strings. The first five are the statement about one proof for
   the erasure-decoding extractor at the answers under `σ` (`erasureCore`), the query event split by
   the completeness of the level's word; the decoded seed is linked to `σ` only through the digest,
@@ -155,7 +156,8 @@ def ProofEventAt (G : SaltedGuest) (σ : Digest) (L : List Bytes) (n : TreeNode)
     (Accepted G.program input (listedTable G.program answers L) keccakPermAnswers n.proof ∧
       (BadGroup G.program input answers keccakPermAnswers L n.proof ∨
         QueryPassComplete G.program input answers keccakPermAnswers L n.proof)) ∨
-    (∃ dec, n.decoding = some dec ∧ dec.seed ≠ σ ∧
+    (∃ dec, n.decoding = some dec ∧ n.statement.deferredClaim.HasBytecodeShape G.bytecode ∧
+      dec.statement.deferredClaim.HasBytecodeShape G.bytecode ∧ dec.seed ≠ σ ∧
       saltedStatementDigest σ n.statement = saltedStatementDigest dec.seed dec.statement) ∨
     ∃ dec, n.decoding = some dec ∧ CollidesAmong ((CollisionRecord.statement n.statement).strings σ ++
       (CollisionRecord.statement dec.statement).strings σ)
@@ -212,7 +214,8 @@ theorem node_soundAt (hG : G.KnowledgeSound) {σ : Digest} {L : List Bytes} {s :
         rw [← he] at hrel
         exact hrel
       · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨dec, hdec, hc⟩))))
-    · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨dec, hdec, hseed, hd.symm⟩))))
+    · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨dec, hdec, hs,
+        saltedBatched_shape hexp.2.1.2.2.2, hseed, hd.symm⟩))))
 
 /-- **An explained node's children are sound**, under `σ` with the node's deferred claim true:
 every child's proof is accepted with the answers under `σ` and its deferred claim holds, or the

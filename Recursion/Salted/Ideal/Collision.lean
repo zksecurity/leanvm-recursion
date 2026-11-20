@@ -142,7 +142,7 @@ theorem take_statementPreimageWith {H : Bytes → Option Digest} {seed : Digest}
 theorem hashCollides_of_seedLink {ℓ : Log} {G : SaltedGuest} {salt : Salt}
     {records : List SeedLinkRecord} (h : WinsSeedLinkWith (lookH ℓ) G salt records) :
     HashCollides ℓ := by
-  obtain ⟨seed, -, r, -, hne, d, h1, h2⟩ := h
+  obtain ⟨seed, -, r, -, -, -, hne, d, h1, h2⟩ := h
   simp only [statementDigestWith, Option.bind_eq_some_iff] at h1 h2
   obtain ⟨x, hx, hxd⟩ := h1
   obtain ⟨y, hy, hyd⟩ := h2
