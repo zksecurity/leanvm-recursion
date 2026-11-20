@@ -206,6 +206,19 @@ theorem lazyPerm_dominated (E₀ : PermutationEdges S) (q : PermutationQuery S)
 end Step
 
 
+/-! ## The lazy permutation's answers -/
+
+theorem lazyOracles_forward_mem {L : PermutationEdges KeccakState} {x : KeccakState}
+    {z : KeccakState × PermutationEdges KeccakState}
+    (hz : z ∈ support ((lazyRandomPermutationOracles (.inr (.forward x))).run L)) :
+    (x, z.1) ∈ z.2 :=
+  Common.lazyPerm_answer_mem (.forward x) hz
+
+theorem lazyOracles_suffix {L : PermutationEdges KeccakState} {q : PermutationQuery KeccakState}
+    {z : KeccakState × PermutationEdges KeccakState}
+    (hz : z ∈ support ((lazyRandomPermutationOracles (.inr q)).run L)) : L <:+ z.2 :=
+  Common.lazyPerm_log_suffix q hz
+
 /-! ## The handlers -/
 
 /-- **The simulation of the list against the lazy permutation**: the list's points answered from
