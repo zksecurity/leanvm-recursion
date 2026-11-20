@@ -75,7 +75,8 @@ theorem commitIn_parent64 (c : Fin (r * 128) → LeanDa.Cell) (a : List UInt8)
       · exact Or.inr ⟨b, LeanDa.topTree_sub f c hb, length_of_mem_merkleIn f _ _ b hb, h⟩
     · exact Or.inr ⟨b, LeanDa.blobTree_sub f c hi hb, length_of_mem_merkleIn f _ _ b hb, h⟩
   rcases ha with ((⟨i, hi, j, hj, rfl⟩ | ⟨i, hi, ha⟩) | ha)
-  · exact hblobT i hi _ (LeanDa.leaf_mem f 7 (LeanDa.cellLeavesWithHash f c i) j (by simpa using hj))
+  · exact hblobT i hi _
+      (LeanDa.leaf_mem f 7 (LeanDa.cellLeavesWithHash f c i) j (by simpa using hj))
   · exact hblobT i hi _ (LeanDa.merkleIn_parent f 7 _ a ha)
   · rcases LeanDa.merkleIn_parent f _ _ a ha with h | ⟨b, hb, h⟩
     · exact Or.inl h
@@ -125,7 +126,8 @@ theorem merkleRootM_some (hf : ∀ a v, h a = some v → f a = v) :
       have eb : L (2 * i + 1) = b := by simp [L, hb]
       rw [LeanDa.upWithHash, ea, eb]
       exact (hf _ _ hab).symm
-    obtain ⟨hin, hroot⟩ := LeanDa.merkleIn_congr f f d (fun i ↦ (LeanDa.upMWithHash h fL i).getD default)
+    obtain ⟨hin, hroot⟩ := LeanDa.merkleIn_congr f f d
+      (fun i ↦ (LeanDa.upMWithHash h fL i).getD default)
       (LeanDa.upWithHash f L) hup fun _ _ ↦ rfl
     refine ⟨hL, ?_, ?_⟩
     · rintro x (⟨i, hi, rfl⟩ | hx)

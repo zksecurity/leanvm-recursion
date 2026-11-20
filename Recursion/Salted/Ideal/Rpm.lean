@@ -43,7 +43,8 @@ theorem isTotalQueryBound_logged {α β : Type} {A : OracleComp KeccakCalls α} 
 /-- **The collision game against an ideal permutation.** -/
 theorem saltedCollisionRpm : SaltedCollisionRpm := by
   intro G B Q hB w salt
-  have h := saltedExperiment_le G B Q hB w salt (collisionCheck G salt) (cost_collisionCheck' G salt)
+  have h := saltedExperiment_le G B Q hB w salt (collisionCheck G salt)
+    (cost_collisionCheck' G salt)
     (duplexVm_collisionCheck G salt)
     (fun r ℓ ↦ WinsCollisionWith (lookH ℓ) (lookF ℓ) G salt r.collisions)
     (fun _ _ _ hH hF hw ↦ winsCollisionWith_mono hH hF hw)
@@ -95,7 +96,8 @@ theorem saltedLocalGamesRpm : SaltedLocalGamesRpm := by
   intro G B Q hB w salt S
   obtain ⟨h1, h2, h3⟩ := idealBoundsWithinHypothesis S ((Q + w : ℕ) : ℝ≥0∞) batchingError
   obtain ⟨-, -, h4⟩ := idealBoundsWithinHypothesis S ((Q + w : ℕ) : ℝ≥0∞) membershipError
-  exact ⟨(saltedCollisionRpm G B Q hB w salt).trans h1, (saltedSeedLinkRpm G B Q hB w salt).trans h2,
+  exact ⟨(saltedCollisionRpm G B Q hB w salt).trans h1,
+    (saltedSeedLinkRpm G B Q hB w salt).trans h2,
     (saltedBatchingRpm G B Q hB w salt).trans h3, (saltedMembershipRpm G B Q hB w salt).trans h4⟩
 
 end Recursion.Salted

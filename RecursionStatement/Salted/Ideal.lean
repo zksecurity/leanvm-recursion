@@ -32,9 +32,11 @@ a salt and a number of evaluations `w`:
    was given (`withLog`).
 
 The event is that the records' evaluations are at most `w` and the game is won at the answers the
-check was given (`RecursionStatement/Salted/Generic.lean`). An adversary of `Q` calls of `π` and
-`π⁻¹` and the check together call `π` at most `Q + w` times: the seed's hash is counted twice in
-`Records.evaluations`, once for the experiment's first step and once for the check's.
+check was given (`RecursionStatement/Salted/Generic.lean`; with Keccak's answers these are the
+games of `RecursionStatement/Salted/Games.lean`, `SaltedGamesWithAnswersAtKeccak`). An adversary
+of `Q` calls of `π` and `π⁻¹` and the check together call `π` at most `Q + w` times: the seed's
+hash is counted twice in `Records.evaluations`, once for the experiment's first step and once for
+the check's.
 
 **The four end statements**, for every guest, adversary of at most `Q` calls of `π` and `π⁻¹` on
 every input, `w` and salt, with `e = Q + w`:
@@ -173,8 +175,8 @@ def SaltedBatchingRpm : Prop :=
 
 /-- **The membership game against an ideal permutation**: as `SaltedCollisionRpm`, for the
 membership game, with the bound `(Q + w)·δ + 7(Q + w)²·2^-256 + (Q + w)²·2^-508` at the membership
-error `δ`. It is at most `zeroTestBound membershipError S (Q + w)`, the hypothesis's bound, for every
-`S`. -/
+error `δ`. It is at most `zeroTestBound membershipError S (Q + w)`, the hypothesis's bound, for
+every `S`. -/
 def SaltedMembershipRpm : Prop :=
   ∀ (G : SaltedGuest) (B : Salt × Digest → OracleComp Common.RandomPermutationOracles Records)
     (Q : ℕ), (∀ x, Common.QueryCostAtMost (B x) Common.permutationCallCost Q) →

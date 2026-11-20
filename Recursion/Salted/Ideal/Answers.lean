@@ -155,7 +155,8 @@ theorem childClaimsWith_ext (hH : Extends H H') (seed : Digest) :
   | child :: children, cs, h => by
     simp only [childClaimsWith, List.mapM_cons, bind, Option.bind_eq_some_iff, pure] at h ⊢
     obtain ⟨c, ⟨d, hd, hc⟩, cs', hcs', hcs⟩ := h
-    exact ⟨c, ⟨d, statementDigestWith_ext hH hd, hc⟩, cs', childClaimsWith_ext hH seed children hcs',
+    exact ⟨c, ⟨d, statementDigestWith_ext hH hd, hc⟩, cs',
+      childClaimsWith_ext hH seed children hcs',
       hcs⟩
 
 theorem stringsWith_ext (hH : Extends H H') (hF : Extends F F') {seed : Digest}

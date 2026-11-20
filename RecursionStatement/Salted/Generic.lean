@@ -34,6 +34,10 @@ given. Each definition follows its game line by line:
 * **membership** (`WinsMembershipWith`): a record whose matrix opens the claim derived from its
   root (`OpensUnderWith`, the commitment computed with the keyed answers) and has a row that is not
   a codeword.
+
+**At the deployed Keccak** (`SaltedGamesWithAnswersAtKeccak`): with Keccak-256's and
+Keccak-f[1600]'s answers (`keccakAnswers`, `keccakPermAnswers`), each of the four games with
+answers is the game of `RecursionStatement/Salted/Games.lean`.
 -/
 
 namespace Recursion.Salted
@@ -167,6 +171,21 @@ def WinsMembershipWith (G : SaltedGuest) (salt : Salt) (records : List MatrixRec
   ∃ seed, seedWith H G salt = some seed ∧ ∃ r ∈ records, ∃ z,
     membershipChallengeWith H F seed r.root = some z ∧ OpensUnderWith H seed r.root z r.matrix ∧
       ¬ RowsAreCodewords r.matrix
+
+/-! ## At the deployed Keccak -/
+
+/-- **The games with answers at the deployed Keccak are the games**: for every salted guest, salt
+and records, each of the four games with Keccak-256's and Keccak-f[1600]'s answers is won exactly
+when the game is. -/
+def SaltedGamesWithAnswersAtKeccak : Prop :=
+  ∀ (G : SaltedGuest) (salt : Salt) (r : Records),
+    (WinsCollisionWith keccakAnswers keccakPermAnswers G salt r.collisions ↔
+        WinsCollision G salt r.collisions) ∧
+      (WinsSeedLinkWith keccakAnswers G salt r.seedLinks ↔ WinsSeedLink G salt r.seedLinks) ∧
+      (WinsBatchingWith keccakAnswers keccakPermAnswers G salt r.batchings ↔
+        WinsBatching G salt r.batchings) ∧
+      (WinsMembershipWith keccakAnswers keccakPermAnswers G salt r.matrices ↔
+        WinsMembership G salt r.matrices)
 
 end
 end Recursion.Salted

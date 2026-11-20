@@ -220,7 +220,8 @@ theorem runsW_readChildren {bytecode : List K} :
 
 /-! ## The rounds -/
 
-theorem squeeze_fst {sp : Sponge} {r : E × Sponge} (h : Compile.squeeze (m := Option) F sp = some r) :
+theorem squeeze_fst {sp : Sponge} {r : E × Sponge}
+    (h : Compile.squeeze (m := Option) F sp = some r) :
     r.1 = challengeOf r.2.state := by
   simp only [Compile.squeeze, Compile.duplex, bind, Option.bind_eq_some_iff, pure,
     Option.some.injEq] at h

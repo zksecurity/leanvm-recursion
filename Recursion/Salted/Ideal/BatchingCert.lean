@@ -158,7 +158,8 @@ noncomputable def badRoundsSpec (M : ℕ) {n : ℕ} {f : List E → E} (hf : Qua
         (Spec.sampleE (Pre := fun _ ↦ φ)
             (Post := fun r _ ↦ φ ∧ ¬ RoundBadAt n f claim pre (g1, gInf) r) (T := 0) (batchε M)
             fun _ hφ ↦ by
-              have hs := (roundBad_card hf (claim := claim) (pre := pre) (by omega) (g1, gInf) φ).resolve_right (not_not.mpr hφ)
+              have hs := (roundBad_card hf (claim := claim) (pre := pre) (by omega) (g1, gInf)
+                φ).resolve_right (not_not.mpr hφ)
               exact (card_filter_le hs).trans (le_of_eq_of_le (by simp)
                 (invE_two_le_batchε M))).bind' fun r ↦
           (badRoundsSpec M hf k (φ ∧ ¬ RoundBadAt n f claim pre (g1, gInf) r)
