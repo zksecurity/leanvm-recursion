@@ -61,8 +61,11 @@ game, `seedLinkBound` for the seed link, and `zeroTestBound` at the game's densi
 three, the densities being `roundError` at the guest program, `batchingError` and
 `membershipError`. The bounds are those `notes/salted-spec.md` (section 3.3) derives on paper for
 the ideal model with `S` bits of advice, `adviceBound` the term of the transfer from preset edges
-to advice; no theorem here proves them. At `keccakCost = 1` the hypothesis counts
-one evaluation per step; a larger value asserts that no program evaluates Keccak-f in fewer steps.
+to advice; no theorem here proves them with advice. For an ideal permutation and adversaries
+without advice, `RecursionStatement/Salted/Ideal.lean` states the hypothesis at four of the five
+games, the proof's challenge groups excepted (`SaltedLocalGamesRpm`). At `keccakCost = 1` the
+hypothesis counts one evaluation per step; a larger value asserts that no program evaluates
+Keccak-f in fewer steps.
 -/
 
 namespace Recursion.Salted
