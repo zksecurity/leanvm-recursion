@@ -14,17 +14,18 @@ public import Recursion.Cost
 /-!
 # The reduction
 
-* `length_saltedTree_le`: the salted tree has at most `maxTreeNodes depth` nodes, every decoding
-  having at most `16` children (the guest's knowledge soundness).
-* `reduction_holdsAdversary`, `reduction_holdsExtractor`, `reduction_holdsWriter`: the reduction
-  program holds the adversary's program at `1`, the extractor's after it and the writer's last.
-* `reduction_records`: where the adversary's output within its budget parses as a tree output `o`,
-  the reduction program's records within the reduction's budget are the records of `o`'s tree. The
-  adversary's output, the extractor's input and its output parse, so hold no closure
-  (`DecodeFixed`), and their runs in the reduction program are their runs alone
-  (`runsBody_shift`). The price is the adversary's, the extractor's (at most the most over the salts
-  of its budget), the writer's (at most `writerBudget depth`, the tree having at most
-  `maxTreeNodes depth` nodes) and `16` for the entry.
+* `length_eq_of_distinctNodes`: two lists of a tree's distinct nodes have one length.
+* `reduction_holdsWriter`, `reduction_holdsExtractor`, `reduction_holdsAdversary`: the reduction
+  program holds the records writer at `1`, the extractor's program after it and the adversary's
+  last.
+* `reduction_records`: where the adversary's output within its budget parses as a tree output `o`
+  whose tree has at most `nodes` distinct nodes, the reduction program's records within the
+  reduction's budget are the records of `o` and of a list of the tree's distinct nodes, the
+  extractor's output. The adversary's output, the extractor's input and its output parse, so hold
+  no closure (`DecodeFixed`), and their runs in the reduction program are their runs alone
+  (`runsBody_shift`). The price is the adversary's, the extractor's (at most the most over the
+  salts of its budget at `nodes`), the writer's (at most `writerBudget nodes`, the list having at
+  most `nodes` entries) and `16` for the entry.
 * **`saltedReduction`**: the statement `SaltedReduction`, the union bound over the five games of
   `saltedTreeRecordsWin` at the records the reduction program writes.
 -/
@@ -40,37 +41,12 @@ open scoped ENNReal
 /- The enumeration of `Digest` must never be unfolded by unification. -/
 attribute [local irreducible] instFintypeDigest
 
-/-! ## The tree's size -/
+/-! ## Distinct nodes -/
 
-theorem length_extractNodes_decodeAt {G : SaltedGuest} (hG : G.KnowledgeSound) (σ : Digest)
-    (L : List Bytes) :
-    ∀ level depth (s : NodeStatement) (π : Proof),
-      15 * (extractNodes (nodeDecodingAt G σ L) level depth s π).length + 1 ≤ 16 ^ (depth + 1)
-  | level, 0, s, π => by simp [extractNodes]
-  | level, depth + 1, s, π => by
-    have hB : 1 ≤ 16 ^ (depth + 1) := Nat.one_le_pow _ _ (by norm_num)
-    rw [pow_succ]
-    cases hd : nodeDecodingAt G σ L s π with
-    | none =>
-      simp only [extractNodes, hd, List.length_cons, List.length_nil]
-      omega
-    | some dec =>
-      simp only [extractNodes, hd, List.length_cons, List.length_flatMap]
-      have hk : dec.witness.children.length ≤ 16 := (nodeDecodingAt_explains hG hd).2.2
-      have hs := Recursion.mul_sum_le dec.witness.children
-        (fun c ↦ (extractNodes (nodeDecodingAt G σ L) (level + 1) depth c.statement
-          c.proof).length)
-        (c := 16 ^ (depth + 1) - 1) fun c _ ↦ by
-          have := length_extractNodes_decodeAt hG σ L (level + 1) depth c.statement c.proof
-          omega
-      have hm := Nat.mul_le_mul_right (16 ^ (depth + 1) - 1) hk
-      omega
-
-/-- **The salted tree has at most `maxTreeNodes depth` nodes.** -/
-theorem length_saltedTree_le {G : SaltedGuest} (hG : G.KnowledgeSound) (σ : Digest) (depth : ℕ)
-    (o : TreeOutput) : (saltedTree G σ depth o).length ≤ maxTreeNodes depth := by
-  have h := length_extractNodes_decodeAt hG σ o.list 0 depth o.statement o.proof
-  exact (Nat.le_div_iff_mul_le (by norm_num)).2 (by unfold saltedTree; omega)
+/-- **Two lists of a tree's distinct nodes have one length.** -/
+theorem length_eq_of_distinctNodes {tree l l' : List TreeNode} (h : DistinctNodes tree l)
+    (h' : DistinctNodes tree l') : l.length = l'.length :=
+  ((List.perm_ext_iff_of_nodup h.1 h'.1).mpr fun n ↦ (h.2 n).trans (h'.2 n).symm).length_eq
 
 /-! ## The reduction program's layout -/
 
@@ -79,17 +55,17 @@ section Layout
 variable (A T : MachineProgram) (depth : ℕ)
 
 theorem reduction_entry :
-    (reductionProgram A T depth)[0]? = some (reductionEntry depth (1 + A.toList.length)
-      (1 + A.toList.length + T.toList.length)) := by
+    (reductionProgram A T depth)[0]? = some (reductionEntry depth 1
+      (1 + recordsWriter.toList.length) (1 + recordsWriter.toList.length + T.toList.length)) := by
   unfold reductionProgram
   simp only [Array.length_toList]
   rw [Array.getElem?_append_left (by simp), Array.getElem?_append_left (by simp),
     Array.getElem?_append_left (by simp)]
   rfl
 
-theorem reduction_holdsAdversary : HoldsShifted 1 A (reductionProgram A T depth) := by
+theorem reduction_holdsWriter : HoldsShifted 1 recordsWriter (reductionProgram A T depth) := by
   intro f b hb
-  have hf : f < Array.size A := (Array.getElem?_eq_some_iff.mp hb).1
+  have hf : f < Array.size recordsWriter := (Array.getElem?_eq_some_iff.mp hb).1
   unfold reductionProgram MachineProgram.shift
   simp only [Array.length_toList]
   rw [Array.getElem?_append_left
@@ -101,7 +77,7 @@ theorem reduction_holdsAdversary : HoldsShifted 1 A (reductionProgram A T depth)
   simp [hb]
 
 theorem reduction_holdsExtractor :
-    HoldsShifted (1 + A.toList.length) T (reductionProgram A T depth) := by
+    HoldsShifted (1 + recordsWriter.toList.length) T (reductionProgram A T depth) := by
   intro f b hb
   have hf : f < Array.size T := (Array.getElem?_eq_some_iff.mp hb).1
   unfold reductionProgram MachineProgram.shift
@@ -112,11 +88,11 @@ theorem reduction_holdsExtractor :
       (by simp)]
   simp only [Array.size_append, Array.size_map, List.size_toArray, List.length_cons,
     List.length_nil, Array.getElem?_map]
-  rw [show f + (1 + Array.size A) - (0 + 1 + Array.size A) = f by omega, hb]
+  rw [show f + (1 + Array.size recordsWriter) - (0 + 1 + Array.size recordsWriter) = f by omega, hb]
   rfl
 
-theorem reduction_holdsWriter :
-    HoldsShifted (1 + A.toList.length + T.toList.length) recordsWriter
+theorem reduction_holdsAdversary :
+    HoldsShifted (1 + recordsWriter.toList.length + T.toList.length) A
       (reductionProgram A T depth) := by
   intro f b hb
   unfold reductionProgram MachineProgram.shift
@@ -125,8 +101,8 @@ theorem reduction_holdsWriter :
       (by simp; omega)]
   simp only [Array.size_append, Array.size_map, List.size_toArray, List.length_cons,
     List.length_nil, Array.getElem?_map]
-  rw [show f + (1 + Array.size A + Array.size T) - (0 + 1 + Array.size A + Array.size T) = f by
-    omega, hb]
+  rw [show f + (1 + Array.size recordsWriter + Array.size T) -
+      (0 + 1 + Array.size recordsWriter + Array.size T) = f by omega, hb]
   rfl
 
 end Layout
@@ -157,29 +133,33 @@ theorem saltInput_fixed (salt : Salt) (k : ℕ) :
     MachineValue.shift k (encodeValue (saltInput G salt)) = encodeValue (saltInput G salt) :=
   DecodeFixed.fixed k (decodeValue_encodeValue (saltInput G salt))
 
-/-- **The reduction program writes the tree's records**: where the adversary's output within its
-budget parses as `o`, the reduction program's records within the reduction's budget are the records
-of `o` and its tree under the salt's seed. -/
-theorem reduction_records (hG : G.KnowledgeSound) {T : TreeExtractor} (hT : T.Extracts G)
-    {A : MachineProgram} {depth budget : ℕ} {salt : Salt} {vA : MachineValue} {o : TreeOutput}
+/-- **The reduction program writes the records of the tree's distinct nodes**: where the
+adversary's output within its budget parses as `o` and the tree of `o` under the salt's seed has at
+most `nodes` distinct nodes, the reduction program's records within the reduction's budget are the
+records of `o` and of a list of that tree's distinct nodes. -/
+theorem reduction_records {T : TreeExtractor} (hT : T.Extracts G)
+    {A : MachineProgram} {depth nodes budget : ℕ} {salt : Salt} {vA : MachineValue} {o : TreeOutput}
     (hA : A.outputWithinBudget budget (encodeValue (saltInput G salt)) = some vA)
-    (ho : decodeValue vA = some o) :
-    (reductionProgram A T.program depth).recordsOutput G (reductionBudget G A T depth budget) salt =
-      some (treeRecords o (saltedTree G (seedOfSalt G.program salt) depth o)) := by
+    (ho : decodeValue vA = some o)
+    (hn : AtMostDistinctNodes nodes (saltedTree G (seedOfSalt G.program salt) depth o)) :
+    ∃ distinct, DistinctNodes (saltedTree G (seedOfSalt G.program salt) depth o) distinct ∧
+      (reductionProgram A T.program depth).recordsOutput G (reductionBudget G A T nodes budget)
+        salt = some (treeRecords o distinct) := by
   set σ := seedOfSalt G.program salt
   set B := reductionProgram A T.program depth
-  set t := 1 + A.toList.length
+  set t := 1 + recordsWriter.toList.length
+  set a := 1 + recordsWriter.toList.length + T.program.toList.length
   obtain ⟨cA, hrA, hcA⟩ := runsBody_of_outputWithinBudget hA
-  have hx1 : MachineValue.shift 1 (encodeValue (saltInput G salt)) =
-      encodeValue (saltInput G salt) := saltInput_fixed salt 1
-  have hvA1 : MachineValue.shift 1 vA = vA := DecodeFixed.fixed 1 ho
-  have hrA' : RunsBody B 1 [encodeValue (saltInput G salt)] vA cA := by
+  have hxa : MachineValue.shift a (encodeValue (saltInput G salt)) =
+      encodeValue (saltInput G salt) := saltInput_fixed salt a
+  have hvAa : MachineValue.shift a vA = vA := DecodeFixed.fixed a ho
+  have hrA' : RunsBody B a [encodeValue (saltInput G salt)] vA cA := by
     have := runsBody_shift (reduction_holdsAdversary A T.program depth) hrA
-    rwa [List.map_cons, List.map_nil, hx1, hvA1, Nat.zero_add] at this
-  have hext := hT σ depth vA o ho
+    rwa [List.map_cons, List.map_nil, hxa, hvAa, Nat.zero_add] at this
+  obtain ⟨distinct, hext, hdist⟩ := hT σ depth nodes vA o ho hn
   obtain ⟨vT, hvT, hdT⟩ := Option.bind_eq_some_iff.mp hext
   obtain ⟨cT, hrT, hcT⟩ := runsBody_of_outputWithinBudget hvT
-  have hdT' : decodeValue (α := List TreeNode) vT = some (saltedTree G σ depth o) := hdT
+  have hdT' : decodeValue (α := List TreeNode) vT = some distinct := hdT
   have hin : MachineValue.shift t (treeExtractorInput σ depth vA) =
       treeExtractorInput σ depth vA := by
     rw [treeExtractorInput, shift_constructor]
@@ -193,13 +173,16 @@ theorem reduction_records (hG : G.KnowledgeSound) {T : TreeExtractor} (hT : T.Ex
   obtain ⟨r, cW, hrW, hcW, hdW⟩ :=
     writer_runs (reduction_holdsWriter A T.program depth) ho hdT'
   rw [Nat.zero_add] at hrW
-  have hcT' : cT ≤ extractorBudgetOn G A T depth budget := by
+  have hcT' : cT ≤ extractorBudgetOn G A T nodes budget := by
     refine le_trans hcT (le_trans ?_ (Finset.le_sup (f := fun salt : Salt ↦
       ((A.outputWithinBudget budget (encodeValue (saltInput G salt))).map fun output ↦
-        T.budget depth output.size).getD 0) (Finset.mem_univ salt)))
+        T.budget nodes output.size).getD 0) (Finset.mem_univ salt)))
     simp [hA]
-  have hlen := length_saltedTree_le hG σ depth o
-  have hcW' : cW ≤ writerBudget depth := by
+  have hlen : distinct.length ≤ nodes := by
+    obtain ⟨l, hl, hln⟩ := hn
+    rw [length_eq_of_distinctNodes hdist hl]
+    exact hln
+  have hcW' : cW ≤ writerBudget nodes := by
     unfold writerBudget
     nlinarith
   have hentry : RunsBody B 0 [encodeValue (saltInput G salt)] r (cA + cT + cW + 16) :=
@@ -210,32 +193,34 @@ theorem reduction_records (hG : G.KnowledgeSound) {T : TreeExtractor} (hT : T.Ex
               (RunsList.cons (Runs.var rfl) RunsList.nil)))) RunsList.nil) hrT')
           (Runs.call (RunsList.cons (Runs.var rfl) (RunsList.cons (Runs.var rfl) RunsList.nil))
             hrW)))).cost_eq (by simp only [List.length_cons, List.length_nil]; omega)
-  have hout := outputWithinBudget_of_runsBody hentry (budget := reductionBudget G A T depth budget)
+  have hout := outputWithinBudget_of_runsBody hentry (budget := reductionBudget G A T nodes budget)
     (by unfold reductionBudget; omega)
+  refine ⟨distinct, hdist, ?_⟩
   rw [MachineProgram.recordsOutput, hout, Option.bind_some, hdW]
 
 /-! ## The reduction -/
 
 /-- **The reduction**: `SaltedReduction`. -/
 theorem saltedReduction : SaltedReduction := by
-  intro G hG T hT A depth budget
+  intro G hG T hT A depth nodes budget
   simp only [uniformProbability]
   set μ := (Cslib.Probability.PMF.uniformOfFintype Salt).toOuterMeasure
   set B := reductionProgram A T.program depth
-  set budget' := reductionBudget G A T depth budget
+  set budget' := reductionBudget G A T nodes budget
   let S1 := {salt | ∃ r ∈ B.recordsOutput G budget' salt, WinsCollision G salt r.collisions}
   let S2 := {salt | ∃ r ∈ B.recordsOutput G budget' salt, WinsSeedLink G salt r.seedLinks}
   let S3 := {salt | ∃ r ∈ B.recordsOutput G budget' salt, WinsProof G salt r.proofs}
   let S4 := {salt | ∃ r ∈ B.recordsOutput G budget' salt, WinsBatching G salt r.batchings}
   let S5 := {salt | ∃ r ∈ B.recordsOutput G budget' salt, WinsMembership G salt r.matrices}
   have hsub : {salt | ∃ o ∈ A.treeOutput budget (saltInput G salt), SaltedRootAccepted G salt o ∧
-      ¬ ClaimsHeldAt G salt depth o ∧ ¬ BreaksAwarenessAt G salt depth o} ⊆
+      ¬ ClaimsHeldAt G salt depth o ∧ ¬ BreaksAwarenessAt G salt depth o ∧
+      AtMostDistinctNodes nodes (saltedTree G (seedOfSalt G.program salt) depth o)} ⊆
         S1 ∪ S2 ∪ S3 ∪ S4 ∪ S5 := by
-    rintro salt ⟨o, ho, hacc, hnh, hna⟩
+    rintro salt ⟨o, ho, hacc, hnh, hna, hn⟩
     obtain ⟨vA, hvA, hdo⟩ := Option.bind_eq_some_iff.mp (show A.treeOutput budget
       (saltInput G salt) = some o from ho)
-    have hrec := reduction_records hG hT hvA hdo (depth := depth)
-    have hwin := saltedTreeRecordsWin G hG salt depth o hacc hnh hna
+    obtain ⟨distinct, hdist, hrec⟩ := reduction_records hT hvA hdo hn
+    have hwin := saltedTreeRecordsWin G hG salt depth o hacc hnh hna distinct hdist
     rcases hwin with h | h | h | h | h
     · exact Or.inl (Or.inl (Or.inl (Or.inl ⟨_, hrec, h⟩)))
     · exact Or.inl (Or.inl (Or.inl (Or.inr ⟨_, hrec, h⟩)))

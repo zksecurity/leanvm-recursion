@@ -24,6 +24,7 @@ public import Recursion.Seg.Perm
 public import Recursion.Rom.Numbers
 public import LeanVM.Cost.Bounds.Guest.Budget
 public import Recursion.Salted.Soundness
+public import Recursion.Salted.Evaluations
 
 /-!
 # The end theorem
@@ -97,14 +98,19 @@ state's bits (`Seg.round_injective`) and so bijective. Their axioms are Lean's t
 **The salted leanVM**, its guest a parameter (`RecursionStatement/Salted/`). `saltedTreeRecordsWin`
 (`SaltedTreeRecordsWin`): for a knowledge-sound salted guest, every salt and tree output, an
 accepted root whose claims the tree extracted under the salt's seed does not hold, with awareness
-not broken, makes the records of that tree win one of the five local games. `saltedReduction`
-(`SaltedReduction`): for a tree extractor program that extracts the salted tree within its budget,
-the probability over the salt of that event for an adversary program is at most the sum of the
-reduction program's winning probabilities in the local games, the reduction program running the
+not broken, makes the records of every list of that tree's distinct nodes win one of the five local
+games. `saltedReduction` (`SaltedReduction`): for a tree extractor program that outputs the salted
+tree's distinct nodes within its budget at a number of nodes, the probability over the salt of that
+event for an adversary program, on trees of at most that many distinct nodes, is at most the sum of
+the reduction program's winning probabilities in the local games, the reduction program running the
 adversary, the extractor and the records writer. `saltedAggregationSoundness`
 (`SaltedAggregationSoundness`): under the hypothesis on Keccak on the local games, written out, the
-event has probability at most the bound with the numbers `2^-128` and `2^-177`. They rest on the
+event has probability at most the bound with the numbers `2^-128` and `2^-177`, at the adversary's
+bit length and the bits the reduction adds (`bitLength_reductionProgram_le`). They rest on the
 single-proof core at any answers (`singleProofCoreWith`) and the salted tree (`tree_soundAt`).
+`recordsCheckWithinEvaluations` (`RecordsCheckWithinEvaluations`): the challenger's check of any
+records, its calls to Keccak-256 and Keccak-f[1600] answered by Keccak, evaluates Keccak-f[1600] at
+most `Records.evaluations` times, the count of checking evaluations in the hypothesis on Keccak.
 Their axioms are Lean's three.
 -/
 
@@ -293,6 +299,8 @@ example : Salted.SaltedReduction := Salted.saltedReduction
 
 example : Salted.SaltedAggregationSoundness := Salted.saltedAggregationSoundness
 
+example : Salted.RecordsCheckWithinEvaluations := Salted.recordsCheckWithinEvaluations
+
 end
 end Recursion
 
@@ -307,6 +315,14 @@ end Recursion
 /-- info: 'Recursion.Salted.saltedTreeRecordsWin' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Recursion.Salted.saltedTreeRecordsWin
+
+/-- info: 'Recursion.Salted.recordsCheckWithinEvaluations' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.Salted.recordsCheckWithinEvaluations
+
+/-- info: 'Recursion.Salted.bitLength_reductionProgram_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.Salted.bitLength_reductionProgram_le
 
 /-- info: 'Recursion.Salted.tree_soundAt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

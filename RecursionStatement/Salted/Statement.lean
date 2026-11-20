@@ -17,11 +17,12 @@ probability that a uniformly random salt has the property `E` (`uniformProbabili
 leanVM's cost machine is run on the salt and its seed (`saltInput`); the adversary's output is
 parsed as a tree output (`treeOutput`), a player's output as records (`recordsOutput`).
 
-**The bad event** for an adversary's output `o`, a salt and a depth: the outer verifier accepts the
-root for the salt (`SaltedRootAccepted`), the tree extracted under the salt's seed does not hold a
-claim of the root (`ClaimsHeldAt`), and awareness is not broken (`BreaksAwarenessAt`).
+**The bad event** for an adversary's output `o`, a salt, a depth and a number of nodes: the outer
+verifier accepts the root for the salt (`SaltedRootAccepted`), the tree extracted under the salt's
+seed does not hold a claim of the root (`ClaimsHeldAt`), awareness is not broken
+(`BreaksAwarenessAt`), and the tree has at most that many distinct nodes (`AtMostDistinctNodes`).
 
-**The records of the extracted tree** (`treeRecords o tree`), one part for each local game: for the
+**The records of a list of nodes** (`treeRecords o nodes`), one part for each local game: for the
 collision game the listed inputs, the DA root's derived claim, and at every node its statement and,
 decoded, its decoded statement and the DA claim its matrix opens; for the seed-link game every
 decoded node's statement, decoded seed and decoded statement; for the proof game the list and every
@@ -30,22 +31,27 @@ membership game every decoded node's DA root and matrix.
 
 The three statements, each for a salted guest `G` that is knowledge sound (`G.KnowledgeSound`):
 
-1. **`SaltedTreeRecordsWin`**, with no probability in it: for every salt and output, a bad event
-   makes the records of the extracted tree win a local game (`WinsLocalGame`).
+1. **`SaltedTreeRecordsWin`**, with no probability in it: for every salt and output, on the event
+   without the bound on the nodes, the records of every list of the extracted tree's distinct nodes
+   win a local game (`WinsLocalGame`).
 2. **`SaltedReduction`**: for a tree extractor `T` that is a program of the cost machine with its
-   budget, under its specification (`T.Extracts G`: run on the seed, the depth and an output that
-   parses as `o`, within its budget at the depth and the output's size, it outputs the tree
-   extracted from `o`), and for every adversary program `A`, the reduction program
-   (`reductionProgram A T depth`: run `A`, run `T`, write the records with `recordsWriter`) runs
-   within the reduction's budget (`reductionBudget`: the adversary's budget, the most the
-   extractor's budget is on the adversary's outputs, the writer's and the entry's), and the bad
-   event's probability is at most the sum of the reduction program's winning probabilities in the
-   five local games. A batching record that wins comes from an explained node whose deferred claim
-   holds with the bytecode's shape: its children have the bytecode's shape, and its batching defers
-   that claim, so the hints have `log₂ |bytecode|` rounds.
+   budget, a function of a number of nodes and of the size of the adversary's output, under its
+   specification (`T.Extracts G`: run on the seed, the depth and an output that parses as `o` whose
+   tree has at most `nodes` distinct nodes, within its budget at `nodes` and the output's size, it
+   outputs a list of the tree's distinct nodes), and for every adversary program `A`, the reduction
+   program (`reductionProgram A T depth`: run `A`, run `T`, write the records with
+   `recordsWriter`) runs within the reduction's budget (`reductionBudget`: the adversary's budget,
+   the most the extractor's budget at `nodes` is on the adversary's outputs, the writer's at
+   `nodes` and the entry's), and the bad event's probability is at most the sum of the reduction
+   program's winning probabilities in the five local games. A batching record that wins comes from
+   an explained node whose deferred claim holds with the bytecode's shape: its children have the
+   bytecode's shape, and its batching defers that claim, so the hints have `log₂ |bytecode|`
+   rounds.
 3. **`SaltedAggregationSoundness`**: under the same two hypotheses and a hypothesis on Keccak,
    written out, on the local games only, the bad event has probability at most the bound with the
-   numbers `2^-128` and `2^-177`, at the reduction program's bit length and budget.
+   numbers `2^-128` and `2^-177`, at `S` the adversary's bit length and the bits the reduction adds
+   to it (`reductionBits`), and at the reduction program's budget. The reduction program's bit
+   length is at most `S`; the hypothesis is applied at it, and the bound grows with `S`.
 
 **The hypothesis on Keccak** for a step count `keccakCost` (`τ`): for every program `P` and budget,
 with `S` the bit length of `P` and `e` the budget over `keccakCost` plus the most evaluations of
@@ -128,9 +134,9 @@ def nodeMatrices (n : TreeNode) : List MatrixRecord :=
     | none => []
     | some (claim, matrix) => [⟨claim.daRoot, matrix⟩]
 
-/-- **The records of a tree output and a tree**: for the collision game the listed inputs, the DA
-root's derived claim and the nodes' collision records; the nodes' seed links; the list with the
-nodes' statements and proofs; the nodes' batching records; the nodes' matrix records. -/
+/-- **The records of a tree output and a list of nodes**: for the collision game the listed inputs,
+the DA root's derived claim and the nodes' collision records; the nodes' seed links; the list with
+the nodes' statements and proofs; the nodes' batching records; the nodes' matrix records. -/
 def treeRecords (o : TreeOutput) (tree : List TreeNode) : Records :=
   let derived : List CollisionRecord := match o.daRoot with
     | none => []
@@ -143,64 +149,83 @@ def treeRecords (o : TreeOutput) (tree : List TreeNode) : Records :=
 
 /-! ## The tree extractor as a program -/
 
-/-- **A tree extractor**: a program of leanVM's cost machine and its budget, a function of the depth
-and of the size of the adversary's output (`MachineValue.size`: one for each constructor, array and
-closure, and a number's limbs of `64` bits). -/
+/-- **A tree extractor**: a program of leanVM's cost machine and its budget, a function of a number of
+nodes and of the size of the adversary's output (`MachineValue.size`: one for each constructor,
+array and closure, and a number's limbs of `64` bits), growing with the number of nodes. -/
 structure TreeExtractor where
   /-- The program. -/
   program : MachineProgram
-  /-- Its budget at a depth, on an output of a size. -/
+  /-- Its budget for a tree of at most a number of distinct nodes, on an output of a size. -/
   budget : ℕ → ℕ → ℕ
+  /-- The budget grows with the number of nodes. -/
+  budget_mono : ∀ size, Monotone fun nodes ↦ budget nodes size
 
 /-- **The tree extractor's input**: the seed, the depth and the adversary's output. -/
 def treeExtractorInput (seed : Digest) (depth : ℕ) (output : MachineValue) : MachineValue :=
   .constructor 0 [encodeValue seed, encodeValue depth, output]
 
-/-- **The tree extractor extracts the salted tree**: for every seed, depth and output that parses
-as a tree output `o`, the program run on the seed, the depth and the output, within its budget at
-the depth and the output's size, outputs the tree extracted from `o` under the seed
-(`saltedTree`). -/
+/-- **The tree extractor extracts the salted tree's distinct nodes**: for every seed, depth, number
+of nodes and output that parses as a tree output `o` whose tree under the seed (`saltedTree`) has at
+most that many distinct nodes, the program run on the seed, the depth and the output, within its
+budget at the number of nodes and the output's size, outputs a list of the tree's distinct
+nodes. -/
 def TreeExtractor.Extracts (T : TreeExtractor) : Prop :=
-  ∀ (seed : Digest) (depth : ℕ) (output : MachineValue) (o : TreeOutput),
+  ∀ (seed : Digest) (depth nodes : ℕ) (output : MachineValue) (o : TreeOutput),
     decodeValue output = some o →
-    let run := T.program.outputWithinBudget (T.budget depth output.size)
+    let tree := saltedTree G seed depth o
+    AtMostDistinctNodes nodes tree →
+    let run := T.program.outputWithinBudget (T.budget nodes output.size)
       (treeExtractorInput seed depth output)
-    run.bind decodeTree = some (saltedTree G seed depth o)
+    ∃ distinct, run.bind decodeTree = some distinct ∧ DistinctNodes tree distinct
 
 /-! ## The reduction -/
 
-/-- **The reduction's entry**, on a salt and its seed (position `0`), with the adversary's program
-at index `1`, the extractor's at `extractorIndex` and the writer's at `writerIndex`: the adversary's
-output, then the extractor's on the seed (field `1` of the input), the depth and that output, then
-the writer's on the two. -/
-def reductionEntry (depth extractorIndex writerIndex : ℕ) : Term :=
-  .letIn (.call 1 [.position 0])
+/-- **The reduction's entry**, on a salt and its seed (position `0`), with the records writer at
+`writerIndex`, the extractor's program at `extractorIndex` and the adversary's at
+`adversaryIndex`: the adversary's output, then the extractor's on the seed (field `1` of the input),
+the depth and that output, then the writer's on the two. -/
+def reductionEntry (depth writerIndex extractorIndex adversaryIndex : ℕ) : Term :=
+  .letIn (.call adversaryIndex [.position 0])
     (.letIn (.call extractorIndex
         [.constructor 0 [.field 1 (.position 1), .literal (.nat depth), .position 0]])
       (.call writerIndex [.position 1, .position 0]))
 
 /-- **The reduction program** for an adversary program `A`, a tree extractor program and a depth:
-the entry at index `0`, then `A`, the extractor and the records writer, each shifted to its
-place. It runs `A` on the salt and its seed, runs the extractor on the seed, the depth and `A`'s
-output, and writes the records of the tree. -/
+the entry at index `0`, then the records writer, the extractor and `A`, each shifted to its place.
+It runs `A` on the salt and its seed, runs the extractor on the seed, the depth and `A`'s output,
+and writes the records of the extractor's list of nodes. -/
 def reductionProgram (A extractor : MachineProgram) (depth : ℕ) : MachineProgram :=
-  let extractorIndex := 1 + A.toList.length
-  let writerIndex := extractorIndex + extractor.toList.length
-  #[reductionEntry depth extractorIndex writerIndex] ++ A.shift 1 ++
-    extractor.shift extractorIndex ++ recordsWriter.shift writerIndex
+  let writerIndex := 1
+  let extractorIndex := writerIndex + recordsWriter.toList.length
+  let adversaryIndex := extractorIndex + extractor.toList.length
+  #[reductionEntry depth writerIndex extractorIndex adversaryIndex] ++
+    recordsWriter.shift writerIndex ++ extractor.shift extractorIndex ++ A.shift adversaryIndex
 
-/-- **The most the extractor's budget is on the adversary's outputs**, over the salts: at the depth
+/-- **The bits the reduction adds to the adversary's program**: the extractor's and the records
+writer's bit lengths, the code of the reduction's entry, and twice the binary digits of the index
+`8 + |extractor|` at which the adversary's program is placed, by which the code of the count of
+functions grows. -/
+def reductionBits (extractor : MachineProgram) (depth : ℕ) : ℕ :=
+  let writerIndex := 1
+  let extractorIndex := writerIndex + recordsWriter.toList.length
+  let adversaryIndex := extractorIndex + extractor.toList.length
+  let entry := reductionEntry depth writerIndex extractorIndex adversaryIndex
+  extractor.bitLength + recordsWriter.bitLength + (termCode 0 entry).length +
+    2 * adversaryIndex.bits.length
+
+/-- **The most the extractor's budget is on the adversary's outputs**, over the salts: at `nodes`
 and the size of `A`'s output within its budget; `0` at a salt without output. -/
-noncomputable def extractorBudgetOn (A : MachineProgram) (T : TreeExtractor) (depth budget : ℕ) :
+noncomputable def extractorBudgetOn (A : MachineProgram) (T : TreeExtractor) (nodes budget : ℕ) :
     ℕ :=
   Finset.univ.sup fun salt : Salt ↦
     ((A.outputWithinBudget budget (encodeValue (saltInput G salt))).map fun output ↦
-      T.budget depth output.size).getD 0
+      T.budget nodes output.size).getD 0
 
-/-- **The reduction's budget**: the adversary's budget, the most the extractor's budget is on the
-adversary's outputs, the writer's budget, and `16` for the entry. -/
-noncomputable def reductionBudget (A : MachineProgram) (T : TreeExtractor) (depth budget : ℕ) : ℕ :=
-  budget + extractorBudgetOn G A T depth budget + writerBudget depth + 16
+/-- **The reduction's budget** for trees of at most `nodes` distinct nodes: the adversary's budget,
+the most the extractor's budget at `nodes` is on the adversary's outputs, the writer's budget at
+`nodes`, and `16` for the entry. -/
+noncomputable def reductionBudget (A : MachineProgram) (T : TreeExtractor) (nodes budget : ℕ) : ℕ :=
+  budget + extractorBudgetOn G A T nodes budget + writerBudget nodes + 16
 
 /-! ## The bounds -/
 
@@ -228,25 +253,30 @@ noncomputable def zeroTestBound (δ : ℝ≥0∞) (S : ℕ) (e : ℝ≥0∞) : �
 /-- **The tree's records win on a bad event**: for a knowledge-sound salted guest, every salt, depth
 and tree output, if the outer verifier accepts the root for the salt, a claim of the root is not
 held by the tree extracted under the salt's seed, and awareness is not broken, then the records of
-the output and that tree win a local game. -/
+the output and of every list of that tree's distinct nodes win a local game. -/
 def SaltedTreeRecordsWin : Prop :=
   ∀ G : SaltedGuest, G.KnowledgeSound →
     ∀ (salt : Salt) (depth : ℕ) (o : TreeOutput),
       SaltedRootAccepted G salt o → ¬ ClaimsHeldAt G salt depth o →
       ¬ BreaksAwarenessAt G salt depth o →
-      WinsLocalGame G salt (treeRecords o (saltedTree G (seedOfSalt G.program salt) depth o))
+      let tree := saltedTree G (seedOfSalt G.program salt) depth o
+      ∀ distinct, DistinctNodes tree distinct → WinsLocalGame G salt (treeRecords o distinct)
 
 /-- **The reduction**: for a knowledge-sound salted guest and a tree extractor that extracts its
-tree, every adversary program, depth and budget, the probability over the salt that the root is
-accepted, a claim is not held and awareness is not broken is at most the sum of the reduction
-program's probabilities, within the reduction's budget, of winning the five local games. -/
+tree's distinct nodes, every adversary program, depth, number of nodes and budget, the probability
+over the salt that the root is accepted, a claim is not held, awareness is not broken and the tree
+has at most that many distinct nodes is at most the sum of the reduction program's probabilities,
+within the reduction's budget, of winning the five local games. An output whose tree has more
+distinct nodes is not in the event; a distinct node is a distinct triple of level, statement and
+proof. -/
 def SaltedReduction : Prop :=
   ∀ G : SaltedGuest, G.KnowledgeSound → ∀ T : TreeExtractor, T.Extracts G →
-    ∀ (A : MachineProgram) (depth budget : ℕ),
+    ∀ (A : MachineProgram) (depth nodes budget : ℕ),
       let B := reductionProgram A T.program depth
-      let budget' := reductionBudget G A T depth budget
+      let budget' := reductionBudget G A T nodes budget
       Pr[salt | ∃ o ∈ A.treeOutput budget (saltInput G salt), SaltedRootAccepted G salt o ∧
-          ¬ ClaimsHeldAt G salt depth o ∧ ¬ BreaksAwarenessAt G salt depth o] ≤
+          ¬ ClaimsHeldAt G salt depth o ∧ ¬ BreaksAwarenessAt G salt depth o ∧
+          AtMostDistinctNodes nodes (saltedTree G (seedOfSalt G.program salt) depth o)] ≤
         Pr[salt | ∃ r ∈ B.recordsOutput G budget' salt, WinsCollision G salt r.collisions] +
           Pr[salt | ∃ r ∈ B.recordsOutput G budget' salt, WinsSeedLink G salt r.seedLinks] +
           Pr[salt | ∃ r ∈ B.recordsOutput G budget' salt, WinsProof G salt r.proofs] +
@@ -254,14 +284,17 @@ def SaltedReduction : Prop :=
           Pr[salt | ∃ r ∈ B.recordsOutput G budget' salt, WinsMembership G salt r.matrices]
 
 /-- **Soundness of salted aggregation**: for a knowledge-sound salted guest and a tree extractor
-that extracts its tree, if one Keccak-f evaluation takes `keccakCost` steps of the cost machine and
-for every program and budget each local game is won with probability at most its bound at the
-program's bit length and at the budget over `keccakCost` plus the most evaluations of checking the
-program's records, then for every adversary program, depth and budget the root is accepted, a claim
-is not held and awareness is not broken with probability at most
+that extracts its tree's distinct nodes, if one Keccak-f evaluation takes `keccakCost` steps of the
+cost machine and for every program and budget each local game is won with probability at most its
+bound at the program's bit length and at the budget over `keccakCost` plus the most evaluations of
+checking the program's records, then for every adversary program, depth, number of nodes and
+budget the root is accepted, a claim is not held, awareness is not broken and the tree has at most
+that many distinct nodes with probability at most
 `2e(2^-128 + 2^-177) + 43e²·2^-256 + (12(S+512) + 2)e²·2^-256 + 8e²·2^-508` and five advice terms,
-where `S` is the bit length of the reduction program and `e` its budget over `keccakCost` plus the
-most evaluations of checking its records. -/
+where `S` is the adversary's bit length and the bits the reduction adds to it, and `e` the
+reduction's budget over `keccakCost` plus the most evaluations of checking the reduction program's
+records. An output whose tree has more distinct nodes is not in the event; a distinct node is a
+distinct triple of level, statement and proof. -/
 def SaltedAggregationSoundness : Prop :=
   ∀ G : SaltedGuest, G.KnowledgeSound → ∀ T : TreeExtractor, T.Extracts G →
     ∀ keccakCost : ℕ,
@@ -278,13 +311,14 @@ def SaltedAggregationSoundness : Prop :=
           zeroTestBound batchingError S e ∧
         Pr[salt | ∃ r ∈ P.recordsOutput G budget salt, WinsMembership G salt r.matrices] ≤
           zeroTestBound membershipError S e) →
-    ∀ (A : MachineProgram) (depth budget : ℕ),
+    ∀ (A : MachineProgram) (depth nodes budget : ℕ),
       let B := reductionProgram A T.program depth
-      let budget' := reductionBudget G A T depth budget
-      let S := B.bitLength
+      let budget' := reductionBudget G A T nodes budget
+      let S := A.bitLength + reductionBits T.program depth
       let e := (budget' : ℝ≥0∞) / keccakCost + checkEvaluations G B budget'
       Pr[salt | ∃ o ∈ A.treeOutput budget (saltInput G salt), SaltedRootAccepted G salt o ∧
-          ¬ ClaimsHeldAt G salt depth o ∧ ¬ BreaksAwarenessAt G salt depth o] ≤
+          ¬ ClaimsHeldAt G salt depth o ∧ ¬ BreaksAwarenessAt G salt depth o ∧
+          AtMostDistinctNodes nodes (saltedTree G (seedOfSalt G.program salt) depth o)] ≤
         2 * e * (2⁻¹ ^ 128 + 2⁻¹ ^ 177) + 43 * e ^ 2 * 2⁻¹ ^ 256 +
           (12 * (S + 512) + 2) * e ^ 2 * 2⁻¹ ^ 256 + 8 * e ^ 2 * 2⁻¹ ^ 508 + 5 * adviceBound S e
 

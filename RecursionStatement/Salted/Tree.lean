@@ -26,7 +26,14 @@ salted functions: at a node with statement `s` and proof `π`, leanVM's extracto
 `keyedAnswers G.program seed` at the listed inputs, for the public input `nodeInputAt seed s`
 (`nodeExecutionAt`); the guest's decoder on the execution, within its size bound and budget
 (`nodeDecodingAt`); then the children of the decoded witness, down to `depth` levels
-(`extractNodes`, with the decoding as a parameter). Its nodes are the repository's `TreeNode`s.
+(`extractNodes`, with the decoding as a parameter). Its nodes are the repository's `TreeNode`s. It
+is a list with repetition: a child proof under a node sixteen times gives sixteen entries.
+
+**A tree's distinct nodes** (`DistinctNodes tree nodes`) are listed by a list with the same members
+as the tree and no member twice; a tree has at most `count` distinct nodes
+(`AtMostDistinctNodes`) when such a list has at most `count` entries. In a tree extracted under a
+seed, a node's decoding is a function of its statement and proof, so two nodes are the same when
+their levels, statements and proofs are.
 
 **What the tree holds of the root's claims** (`ClaimsHeldAt`): all of them, with no message in the
 definition. Every leanXMSS and leanSPHINCS claim of the root statement has a raw signature that
@@ -97,6 +104,17 @@ def extractNodes (decode : NodeStatement → Proof → Option SeedStatementAndWi
 the nodes from its root statement and proof, each decoded under `seed` from the output's list. -/
 def saltedTree (seed : Digest) (depth : ℕ) (o : TreeOutput) : List TreeNode :=
   extractNodes (nodeDecodingAt G seed o.list) 0 depth o.statement o.proof
+
+/-! ## Distinct nodes -/
+
+/-- **A list of a tree's distinct nodes**: the tree's members, none twice. -/
+def DistinctNodes (tree nodes : List TreeNode) : Prop :=
+  nodes.Nodup ∧ ∀ n, n ∈ nodes ↔ n ∈ tree
+
+/-- **A tree has at most `count` distinct nodes**: a list of its distinct nodes has at most `count`
+entries. -/
+def AtMostDistinctNodes (count : ℕ) (tree : List TreeNode) : Prop :=
+  ∃ nodes, DistinctNodes tree nodes ∧ nodes.length ≤ count
 
 /-! ## What the tree holds -/
 
