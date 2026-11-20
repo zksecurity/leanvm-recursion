@@ -11,8 +11,11 @@ public import Recursion.Salted.Tree
 /-!
 # The tree's records win
 
-`saltedTreeRecordsWin` proves `SaltedTreeRecordsWin`. The root is accepted with the answers under
-the salt's seed `σ`, so the tree is good or a node has an event (`tree_soundAt`). A good tree holds
+`saltedTreeRecordsWin` proves `SaltedTreeRecordsWin`. The games' wins are existential over the
+records, so records of a list of nodes win where the records of the tree win and the list holds the
+tree's nodes (`winsLocalGame_treeRecords_mono`); `winsLocalGame_saltedTree` is the case of the tree
+itself. The root is accepted with the answers under the salt's seed `σ`, so the tree is good or a
+node has an event (`tree_soundAt`). A good tree holds
 the signature claims, and the DA root or a DA event (`daHeld_of_goodAt`). Every event but awareness
 is a win of the tree's records:
 
@@ -183,11 +186,60 @@ theorem matrix_mem (hn : n ∈ tree) (hdec : n.decoding = some dec) {c : DaClaim
 
 end Members
 
+/-! ## Records of more nodes -/
+
+section Mono
+
+variable {salt : Salt}
+
+theorem winsCollision_mono {rs rs' : List CollisionRecord} (h : ∀ r ∈ rs, r ∈ rs')
+    (hw : WinsCollision G salt rs) : WinsCollision G salt rs' := by
+  have hsub : ∀ x ∈ (digestBytes salt ++ ivInput G.program) ::
+      rs.flatMap (·.strings (seedOfSalt G.program salt)),
+      x ∈ (digestBytes salt ++ ivInput G.program) ::
+        rs'.flatMap (·.strings (seedOfSalt G.program salt)) := by
+    intro x hx
+    rcases List.mem_cons.mp hx with rfl | hx
+    · exact List.mem_cons_self
+    · obtain ⟨r, hr, hxr⟩ := List.mem_flatMap.mp hx
+      exact List.mem_cons_of_mem _ (List.mem_flatMap.mpr ⟨r, h r hr, hxr⟩)
+  rcases hw with ⟨x, hx, y, hy, hne, he⟩ | ⟨x, hx, hz⟩
+  · exact Or.inl ⟨x, hsub x hx, y, hsub y hy, hne, he⟩
+  · exact Or.inr ⟨x, hsub x hx, hz⟩
+
+/-- **Records of a list holding the tree's nodes win where the tree's records win.** -/
+theorem winsLocalGame_treeRecords_mono {o : TreeOutput} {tree nodes : List TreeNode}
+    (h : ∀ n ∈ tree, n ∈ nodes) (hw : WinsLocalGame G salt (treeRecords o tree)) :
+    WinsLocalGame G salt (treeRecords o nodes) := by
+  have hfm : ∀ {β : Type} (f : TreeNode → List β) (b : β), b ∈ tree.flatMap f →
+      b ∈ nodes.flatMap f := fun f b hb ↦ by
+    obtain ⟨n, hn, hb⟩ := List.mem_flatMap.mp hb
+    exact List.mem_flatMap.mpr ⟨n, h n hn, hb⟩
+  rcases hw with hw | ⟨r, hr, hw⟩ | ⟨hc, r, hr, hw⟩ | ⟨r, hr, hw⟩ | ⟨r, hr, hw⟩
+  · refine Or.inl (winsCollision_mono (fun r hr ↦ ?_) hw)
+    change r ∈ CollisionRecord.payloads o.list :: (_ ++ tree.flatMap nodeCollisionRecords) at hr
+    change r ∈ CollisionRecord.payloads o.list :: (_ ++ nodes.flatMap nodeCollisionRecords)
+    rcases List.mem_cons.mp hr with hr | hr
+    · exact hr ▸ List.mem_cons_self
+    · rcases List.mem_append.mp hr with hr | hr
+      · exact List.mem_cons_of_mem _ (List.mem_append_left _ hr)
+      · exact List.mem_cons_of_mem _ (List.mem_append_right _ (hfm _ _ hr))
+  · exact Or.inr (Or.inl ⟨r, hfm _ _ hr, hw⟩)
+  · refine Or.inr (Or.inr (Or.inl ⟨hc, r, ?_, hw⟩))
+    obtain ⟨n, hn, rfl⟩ := List.mem_map.mp hr
+    exact List.mem_map.mpr ⟨n, h n hn, rfl⟩
+  · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨r, hfm _ _ hr, hw⟩)))
+  · exact Or.inr (Or.inr (Or.inr (Or.inr ⟨r, hfm _ _ hr, hw⟩)))
+
+end Mono
+
 /-! ## The statement -/
 
-/-- **The tree's records win on a bad event.** -/
-theorem saltedTreeRecordsWin : SaltedTreeRecordsWin := by
-  intro G hG salt depth o hacc hnh hna
+/-- **The tree's records win on a bad event**: the records of the extracted tree itself. -/
+theorem winsLocalGame_saltedTree (hG : G.KnowledgeSound) (salt : Salt) (depth : ℕ)
+    (o : TreeOutput) (hacc : SaltedRootAccepted G salt o) (hnh : ¬ ClaimsHeldAt G salt depth o)
+    (hna : ¬ BreaksAwarenessAt G salt depth o) :
+    WinsLocalGame G salt (treeRecords o (saltedTree G (seedOfSalt G.program salt) depth o)) := by
   obtain ⟨h1, h2, h3⟩ := hacc
   set σ := seedOfSalt G.program salt with hσ
   have htree : saltedTree G σ depth o =
@@ -230,6 +282,12 @@ theorem saltedTreeRecordsWin : SaltedTreeRecordsWin := by
         · exact ⟨_, decodedStatement_mem hn hdec, hx⟩
     · exact Or.inr (Or.inr (Or.inr (Or.inl
         ⟨_, batching_mem hn hdec, h16, hsh, hr, hbad⟩)))
+
+/-- **The tree's records win on a bad event.** -/
+theorem saltedTreeRecordsWin : SaltedTreeRecordsWin := by
+  intro G hG salt depth o hacc hnh hna tree distinct hdist
+  exact winsLocalGame_treeRecords_mono (fun n hn ↦ (hdist.2 n).mpr hn)
+    (winsLocalGame_saltedTree hG salt depth o hacc hnh hna)
 
 end
 end Recursion.Salted
