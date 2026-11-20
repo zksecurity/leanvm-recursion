@@ -24,6 +24,7 @@ public import Recursion.Seg.Perm
 public import Recursion.Rom.Numbers
 public import LeanVM.Cost.Bounds.Guest.Budget
 public import Recursion.Salted.Soundness
+public import Recursion.Salted.Evaluations
 
 /-!
 # The end theorem
@@ -107,6 +108,9 @@ adversary, the extractor and the records writer. `saltedAggregationSoundness`
 event has probability at most the bound with the numbers `2^-128` and `2^-177`, at the adversary's
 bit length and the bits the reduction adds (`bitLength_reductionProgram_le`). They rest on the
 single-proof core at any answers (`singleProofCoreWith`) and the salted tree (`tree_soundAt`).
+`recordsCheckWithinEvaluations` (`RecordsCheckWithinEvaluations`): the challenger's check of any
+records, its calls to Keccak-256 and Keccak-f[1600] answered by Keccak, evaluates Keccak-f[1600] at
+most `Records.evaluations` times, the count of checking evaluations in the hypothesis on Keccak.
 Their axioms are Lean's three.
 -/
 
@@ -295,6 +299,8 @@ example : Salted.SaltedReduction := Salted.saltedReduction
 
 example : Salted.SaltedAggregationSoundness := Salted.saltedAggregationSoundness
 
+example : Salted.RecordsCheckWithinEvaluations := Salted.recordsCheckWithinEvaluations
+
 end
 end Recursion
 
@@ -309,6 +315,10 @@ end Recursion
 /-- info: 'Recursion.Salted.saltedTreeRecordsWin' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Recursion.Salted.saltedTreeRecordsWin
+
+/-- info: 'Recursion.Salted.recordsCheckWithinEvaluations' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.Salted.recordsCheckWithinEvaluations
 
 /-- info: 'Recursion.Salted.bitLength_reductionProgram_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
