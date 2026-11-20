@@ -17,3 +17,4 @@ They are working documents and are not maintained with the code. Each describes 
 | [one-doom-report.md](one-doom-report.md) | Why the executable doom has one definition and two families of proofs that it decides. |
 | [openvm-fv-recursion.md](openvm-fv-recursion.md) | How the formal verification of OpenVM treats recursion, for comparison. |
 | [result-shapes.md](result-shapes.md) | Six candidates for a numerical recursion theorem, with an ideal-root bound, a salted DA design and the limits of each for fixed Keccak. |
+| [collision-finder.md](collision-finder.md) | Whether the hypothesis can charge stored collisions to a collision finder built from the adversary: programs that defeat the additive form, a reduction over several runs with its loss, and what remains a conjecture. |
