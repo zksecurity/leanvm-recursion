@@ -25,6 +25,11 @@ public import Recursion.Rom.Numbers
 public import LeanVM.Cost.Bounds.Guest.Budget
 public import Recursion.Salted.Soundness
 public import Recursion.Salted.Evaluations
+public import Recursion.Extractor.Valid
+public import Recursion.Extractor.Replay
+public import Recursion.Extractor.FrontDoom
+public import Recursion.Extractor.Larger
+public import Recursion.Extractor.QueryDensity
 
 /-!
 # The end theorem
@@ -301,6 +306,35 @@ example : Salted.SaltedAggregationSoundness := Salted.saltedAggregationSoundness
 
 example : Salted.RecordsCheckWithinEvaluations := Salted.recordsCheckWithinEvaluations
 
+/-! ## The erasure-decoding extractor -/
+
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+  LeanVM.Protocol.KeccakHash in
+/-- **Whatever the erasure-decoding extractor returns is a valid execution.** -/
+theorem erasureExtractorValid (prog : LeanIsaProgram) (input : PublicInput)
+    (hash : Bytes → Option Digest) (pre : Digest → ℕ → Option Bytes)
+    (perm : KeccakState → Option KeccakState) (π : Proof) (t : Execution prog)
+    (h : extractE prog input hash pre perm π = some t) : ValidExecution prog input t :=
+  extractE_valid h
+
+/-- **R on a larger list**: a group whose challenges are bad on its boundary read on a list is
+such a group on every larger list without a collision. -/
+theorem badGroupOnLargerList (prog : LeanVM.Semantics.LeanIsaProgram)
+    (input : LeanVM.Semantics.PublicInput) : BadGroupOnLargerList prog input :=
+  badGroup_larger prog input
+
+/-- **The density of Q** at a level with a next commitment: at most `2^-128` after the proof of
+work. -/
+theorem queryPassDensityAtLevel : QueryPassDensity := queryPassDensity
+
+/-- **The density of Q** at the last level: at most `2^-128` after the proof of work. -/
+theorem queryPassDensityAtLast : QueryPassDensityLast := queryPassDensityLast
+
+/-- **A query group's challenges are never bad on its boundary.** -/
+theorem queryGroupNeverBad (prog : LeanVM.Semantics.LeanIsaProgram)
+    (input : LeanVM.Semantics.PublicInput) : QueryGroupNotBad prog input :=
+  queryGroupNotBad prog input
+
 end
 end Recursion
 
@@ -539,3 +573,31 @@ end Recursion
 /-- info: 'Recursion.Seg.doomAt_esc_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Recursion.Seg.doomAt_esc_le
+
+/-- info: 'Recursion.erasureExtractorValid' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.erasureExtractorValid
+
+/-- info: 'Recursion.badGroupOnLargerList' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.badGroupOnLargerList
+
+/-- info: 'Recursion.queryPassDensityAtLevel' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.queryPassDensityAtLevel
+
+/-- info: 'Recursion.queryPassDensityAtLast' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.queryPassDensityAtLast
+
+/-- info: 'Recursion.queryGroupNeverBad' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.queryGroupNeverBad
+
+/-- info: 'Recursion.replayHistory_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.replayHistory_eq
+
+/-- info: 'Recursion.cert_D_opening' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.cert_D_opening

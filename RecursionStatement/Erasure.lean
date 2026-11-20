@@ -40,6 +40,18 @@ if the extractor `extractE` on the list's index returns no valid execution, then
 the list was hashed (`Unlisted`), two listed inputs collide (`Collision`), R holds, or Q holds at
 some level. It assumes of the deployed thresholds what the proof needs (`ThresholdsSeparate`):
 `A_i ≥ 2^κ_i + 1` and `t_i < A_i` at every level of every announced shape.
+
+**The bad sets on a larger list** (`BadGroupOnLargerList`): for lists `L ⊆ L'` with no collision
+among the inputs of `L'`, a group whose challenges are bad on its boundary read on `L` is such a
+group, with the same events up to the words, at a reachable boundary read on `L'`.
+
+**The densities.** `QueryPassDensity`: at a level with a next commitment, with the next list
+separated at the out-of-domain point, an unsupported member passes the query group with
+probability at most `2^-128` after the discount of the proof of work before the group
+(`UnsupportedPasses`). `QueryPassDensityLast`: the same for an unsupported residual at the last
+level (`UnsupportedResidualPasses`). `QueryGroupNotBad`: a query group opens a column at every end,
+so its challenges are never bad on its boundary; with `BadChallengesDensity`, at every group the
+discounted probability of R or Q is at most `2^-128`.
 -/
 
 namespace Recursion
@@ -47,6 +59,7 @@ namespace Recursion
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Whir LeanVM.Protocol.Whir.Sound LeanVM.Protocol.EndToEnd
+open scoped ENNReal
 
 @[expose] public section
 
@@ -167,6 +180,87 @@ def ErasureCore : Prop :=
         ValidExecution prog input t) →
       Unlisted prog input hash perm L π ∨ Collision prog hash L ∨
         BadGroup prog input hash perm L π ∨ ∃ i, QueryPassAt prog input hash perm L π i
+
+/-! ## The bad sets on a larger list -/
+
+/-- **R on a larger list**: for lists `L ⊆ L'` with no collision among the inputs of `L'` (the IV
+input included), a group of the history read on `L` whose challenges are bad on its boundary is,
+read on `L'`, a group of the history at a reachable boundary, with the same events up to the
+words, whose challenges are bad on that boundary. -/
+def BadGroupOnLargerList : Prop :=
+  ∀ (hash : Bytes → Option Digest) (perm : KeccakState → Option KeccakState) (L L' : List Bytes)
+    (π : Proof) (h h_e : List Ev), L ⊆ L' → ¬ Collision prog hash L' →
+    h_e <+: listedHistory prog input hash perm L π → Boundary h →
+    GroupEnd (programOf prog input) h h_e → BadChallenges prog input h h_e →
+    ∃ h' h'_e, h'_e <+: listedHistory prog input hash perm L' π ∧ ReadsFewer h_e h'_e ∧
+      h'.length = h.length ∧ h' <+: h'_e ∧ Boundary h' ∧
+      GroupEnd (programOf prog input) h' h'_e ∧ (programOf prog input).Reachable h'_e ∧
+      BadChallenges prog input h' h'_e
+
+/-! ## The densities -/
+
+/-- **An unsupported member passes a query group** with the values `g` (the positions, `λ`, the
+rows): a member of the next list that is not supported satisfies the claim glued from the running
+claim `(Φ, σ)`, the out-of-domain claim `(z, y)` and the folded word `C` at the positions. -/
+def UnsupportedPasses (P P' : LevelCode) (ℓ' : ℕ) (Λ : Finset (Fin P.n))
+    (Λ' : Finset (Fin P'.n)) (Q' : (Fin ℓ' → Bool) → Fin P'.n → E) (C : Fin P.n → E)
+    (Φ : List E → E) (σ : E) (z : List E) (y : E) (g : List ℕ × E × List (List K)) : Prop :=
+  let lam := g.2.1
+  ∃ V ∈ iListOn P'.code P'.thr Λ' Q', ¬ SupportedMember P P' ℓ' Λ C Φ σ V ∧
+    claimSum (fun r ↦ Φ r + 1 * lam * eqEval z r +
+      1 * lam * lam * Verifier.inducedWeight P.κ g.1 (powers lam g.1.length) r) (decode P' V) =
+    σ + 1 * lam * y + 1 * lam * lam * ∑ k : Fin g.1.length, lam ^ (k : ℕ) * wordAt C g.1[k]
+
+/-- **An unsupported residual passes the last query group** with the values `g`: the residual's
+message `G`, not supported, satisfies the glued claim. -/
+def UnsupportedResidualPasses (P : LevelCode) (Λ : Finset (Fin P.n)) (C : Fin P.n → E)
+    (Φ : List E → E) (σ : E) (G : (Fin P.κ → Bool) → E) (g : List ℕ × E × List (List K)) :
+    Prop :=
+  let lam := g.2.1
+  ¬ Supported P Λ C Φ σ G ∧
+    ∑ x, (Φ (bitsL x) + 1 * lam * Verifier.inducedWeight P.κ g.1 (powers lam g.1.length)
+      (bitsL x)) * G x = σ + 1 * lam * ∑ k : Fin g.1.length, lam ^ (k : ℕ) * wordAt C g.1[k]
+
+/-- **The density of Q at a level with a next commitment**: at every level `i` of every shape's
+ladder, from a history whose `i`-th commitment is the level's word `W`, with listed columns
+`Λ ⊇` those where `W` has the commitment's width, and with the members of the next list
+separated at the out-of-domain point, the probability over the query group's positions and `λ`
+that an unsupported member passes, discounted by the proof of work before the group, is at most
+`2^-128`. -/
+def QueryPassDensity : Prop :=
+  ∀ (μ R : ℕ) (levels : List Whir.Level), Whir.ladder μ R = some levels →
+    ∀ (i : ℕ) (level next : Whir.Level), levels[i]? = some level → levels[i + 1]? = some next →
+    let P := Params.deployedCodes μ R i
+    let P' := Params.deployedCodes μ R (i + 1)
+    ∀ (h₀ : List Ev) (wd : ℕ) (W : Word), (commits h₀)[i]? = some (P.κ + P.R, wd, W) →
+    ∀ Λ : Finset (Fin P.n), (∀ v : Fin P.n, (W v).length = wd → v ∈ Λ) →
+    ∀ (Λ' : Finset (Fin P'.n)) (Q' : (Fin next.fold → Bool) → Fin P'.n → E) (C : Fin P.n → E)
+      (Φ : List E → E) (σ : E) (z : List E) (y : E), OodSep P' Λ' Q' z →
+      (2 : ℝ≥0∞)⁻¹ ^ Whir.queryGrindingBits *
+          VerifierProgram.escRet
+            (fun g _ ↦ ¬ UnsupportedPasses P P' next.fold Λ Λ' Q' C Φ σ z y g) h₀ []
+            (queryFrag (P.κ + P.R) level.queries i) ≤ (2 : ℝ≥0∞)⁻¹ ^ 128
+
+/-- **The density of Q at the last level**: at the last level `i` of every shape's ladder, from a
+history whose `i`-th commitment is the level's word, for a residual that is not supported, the
+probability over the query group's positions and `λ` that it passes, discounted by the proof of
+work before the group, is at most `2^-128`. -/
+def QueryPassDensityLast : Prop :=
+  ∀ (μ R : ℕ) (levels : List Whir.Level), Whir.ladder μ R = some levels →
+    ∀ (i : ℕ) (level : Whir.Level), levels[i]? = some level → levels.length = i + 1 →
+    let P := Params.deployedCodes μ R i
+    ∀ (h₀ : List Ev) (wd : ℕ) (W : Word), (commits h₀)[i]? = some (P.κ + P.R, wd, W) →
+    ∀ Λ : Finset (Fin P.n), (∀ v : Fin P.n, (W v).length = wd → v ∈ Λ) →
+    ∀ (C : Fin P.n → E) (Φ : List E → E) (σ : E) (G : (Fin P.κ → Bool) → E),
+      (2 : ℝ≥0∞)⁻¹ ^ Whir.queryGrindingBits *
+          VerifierProgram.escRet (fun g _ ↦ ¬ UnsupportedResidualPasses P Λ C Φ σ G g) h₀ []
+            (queryFrag (P.κ + P.R) level.queries i) ≤ (2 : ℝ≥0∞)⁻¹ ^ 128
+
+/-- **A query group opens a column at every end**, so its challenges are never bad on its
+boundary: R and Q are never charged to the same group. -/
+def QueryGroupNotBad : Prop :=
+  ∀ (d t i : ℕ) (h₀ l : List Ev) (g : List ℕ × E × List (List K)),
+    (queryFrag d t i).after l = some (.ret g) → ¬ BadChallenges prog input h₀ (h₀ ++ l)
 
 end
 end Recursion
