@@ -27,7 +27,9 @@ is a win of the tree's records:
 * two statements' strings, a node's DA claim and the derived one, or the derived claim's zero
   digest: strings of the records' statements and DA claims;
 * a decoded seed other than `σ` with the node's digest: the node's seed link;
-* a witness escape: the proof game, unless the listed inputs collide;
+* acceptance with the answers the list explains and a bad group without an opening, or an
+  unsupported member or residual passing the query group of a level whose word the list holds
+  completely: the proof game, unless the listed inputs collide;
 * a bad batching: the node's batching record, its conditions from `BatchEventAt`;
 * a matrix that opens the derived claim with a row that is not a codeword: the node's matrix
   record.

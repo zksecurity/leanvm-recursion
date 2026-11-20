@@ -29,8 +29,13 @@ hashes; the challenger computes the strings from it.
   equal: a Keccak-256 collision between a string that starts with the seed and one that does not.
 * **A proof's challenge groups** (`WinsProof`): a list and pairs of a statement and a proof. Won
   when the list with the IV input has no collision under the answers under the seed
-  (`keyedAnswers`), and some proof has a witness escape on the list (`WitnessEscape`) for its
-  statement's digest under the seed.
+  (`keyedAnswers`), and for some pair the verifier with those answers restricted to the list
+  (`listedTable`) accepts the proof for the statement's digest under the seed, and on the history
+  read through the list a group without an opening has challenges bad on its boundary (`BadGroup`)
+  or an unsupported member or residual passes the query group of a level whose committed word the
+  list holds completely (`QueryPassComplete`). These are the events of the statement about one proof
+  for the erasure-decoding extractor (`ErasureCore`) that are charged to Keccak; the same query
+  event over an incomplete word is a break of awareness (`BreaksAwarenessAt`).
 * **Batching** (`WinsBatching`): records of at most `16` children, each of the bytecode's shape
   under the seed, and batching hints of `log₂ |bytecode|` sumcheck rounds. Won when a batching
   challenge is bad (`BatchBadFrom`, leanVM's `BatchBad`) in the batching transcript started at the
@@ -149,14 +154,20 @@ def WinsSeedLink (salt : Salt) (records : List SeedLinkRecord) : Prop :=
     saltedStatementDigest seed r.statement = saltedStatementDigest r.otherSeed r.otherStatement
 
 /-- **The proof game is won** for a salt: with the answers under the salt's seed, the list with the
-IV input has no collision, and some proof has a witness escape on the list for its statement's
-digest under the seed. -/
+IV input has no collision, and for some statement and proof the verifier with the answers the list
+explains accepts the proof for the statement's digest under the seed, and on the history read
+through the list a group without an opening has challenges bad on its boundary, or an unsupported
+member or residual passes the query group of a level whose committed word the list holds
+completely. -/
 def WinsProof (salt : Salt) (records : ProofRecords) : Prop :=
   let seed := seedOfSalt G.program salt
   let answers := keyedAnswers G.program seed
   ¬ Collision G.program answers records.list ∧
     ∃ r ∈ records.proofs,
-      WitnessEscape G.program (nodeInputAt seed r.1) answers keccakPermAnswers records.list r.2
+      let input := nodeInputAt seed r.1
+      Accepted G.program input (listedTable G.program answers records.list) keccakPermAnswers r.2 ∧
+        (BadGroup G.program input answers keccakPermAnswers records.list r.2 ∨
+          QueryPassComplete G.program input answers keccakPermAnswers records.list r.2)
 
 /-- **A bad batching challenge from a seed state**: leanVM's `BatchBad` with the batching transcript
 started at `seedState`: the children's cells absorbed, one squeeze for the lambdas, and the

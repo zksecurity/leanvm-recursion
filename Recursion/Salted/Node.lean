@@ -10,6 +10,8 @@ module
 
 public import Recursion.Salted.Batch
 public import LeanVM.Guest.Binding
+public import Recursion.Extractor.TheoremE
+public import Recursion.Extractor.Valid
 
 /-!
 # A node of the salted tree
@@ -23,11 +25,15 @@ Fix a knowledge-sound salted guest `G` and a seed `σ`.
   Keccak-256 digest (`CollidesAmong`).
 * `node_soundAt`: at a node whose proof is accepted with the answers under `σ` and whose deferred
   claim has the bytecode's shape, the node is explained under `σ` (`ExplainedAt`), or an event of
-  its proof or its decoding holds: an unlisted input, an escape over an incomplete word, a collision
-  among the listed inputs, a witness escape, a decoded seed other than `σ` with the node's digest
-  (a seed link), or a collision of the two statements' strings. The first four are the core at the
-  answers under `σ` (`singleProofCoreWith`); the decoded seed is linked to `σ` only through the
-  digest, as the guest reads its seed as a hint.
+  its proof or its decoding holds: an unlisted input, an unsupported member or residual passing the
+  query group of a level whose word the list does not hold completely, a collision among the listed
+  inputs, acceptance with the answers the list explains together with a bad group without an
+  opening or an unsupported member or residual passing the query group of a level whose word the
+  list holds completely, a decoded seed other than `σ` with the node's digest (a seed link), or a
+  collision of the two statements' strings. The first five are the statement about one proof for
+  the erasure-decoding extractor at the answers under `σ` (`erasureCore`), the query event split by
+  the completeness of the level's word; the decoded seed is linked to `σ` only through the digest,
+  as the guest reads its seed as a hint.
 * `children_soundAt`: an explained node's children are accepted with the answers under `σ` and
   their deferred claims hold, or its batching, of `log₂ |bytecode|` rounds over children of the
   bytecode's shape, is bad.
@@ -49,7 +55,7 @@ theorem nodeDecodingAt_of_execution (hG : G.KnowledgeSound) {σ : Digest} {L : L
     {s : NodeStatement} {π : Proof} {t : Execution G.program}
     (hx : nodeExecutionAt G σ L s π = some t) :
     ∃ dec, nodeDecodingAt G σ L s π = some dec ∧ ExplainsUnderSeed G (nodeInputAt σ s) dec := by
-  have hv : ValidExecution G.program (nodeInputAt σ s) t := Extraction.ExtractProofs.extract_valid hx
+  have hv : ValidExecution G.program (nodeInputAt σ s) t := extractE_valid hx
   obtain ⟨dec, hout, hexp⟩ := hG _ t hv
   refine ⟨dec, ?_, hexp⟩
   simp only [nodeDecodingAt, hx, Option.bind_some, hout, Cost.decodeDecoded_enc]
@@ -144,9 +150,11 @@ def ProofEventAt (G : SaltedGuest) (σ : Digest) (L : List Bytes) (n : TreeNode)
   let answers := keyedAnswers G.program σ
   let input := nodeInputAt σ n.statement
   (Unlisted G.program input answers keccakPermAnswers L n.proof ∨
-      IncompleteQueryEscape G.program input answers keccakPermAnswers L n.proof) ∨
+      QueryPassIncomplete G.program input answers keccakPermAnswers L n.proof) ∨
     Collision G.program answers L ∨
-    WitnessEscape G.program input answers keccakPermAnswers L n.proof ∨
+    (Accepted G.program input (listedTable G.program answers L) keccakPermAnswers n.proof ∧
+      (BadGroup G.program input answers keccakPermAnswers L n.proof ∨
+        QueryPassComplete G.program input answers keccakPermAnswers L n.proof)) ∨
     (∃ dec, n.decoding = some dec ∧ dec.seed ≠ σ ∧
       saltedStatementDigest σ n.statement = saltedStatementDigest dec.seed dec.statement) ∨
     ∃ dec, n.decoding = some dec ∧ CollidesAmong ((CollisionRecord.statement n.statement).strings σ ++
@@ -172,17 +180,26 @@ theorem node_soundAt (hG : G.KnowledgeSound) {σ : Digest} {L : List Bytes} {s :
     ExplainedAt G σ ⟨level, s, π, nodeDecodingAt G σ L s π⟩ ∨
       ProofEventAt G σ L ⟨level, s, π, nodeDecodingAt G σ L s π⟩ := by
   rcases hx : nodeExecutionAt G σ L s π with _ | t
-  · have hcore := singleProofCoreWith G.program (nodeInputAt σ s) (keyedAnswers G.program σ)
-      keccakPermAnswers π L hacc (by
+  · have hcore := erasureCore G.program (nodeInputAt σ s) (keyedAnswers G.program σ)
+      keccakPermAnswers L π hacc (by
         rintro ⟨t, ht, -⟩
         have ht' : nodeExecutionAt G σ L s π = some t := ht
         rw [hx] at ht'
         cases ht')
-    rcases hcore with h | h | h | h
-    · exact Or.inr (Or.inl (Or.inl h))
+    by_cases hu : Unlisted G.program (nodeInputAt σ s) (keyedAnswers G.program σ)
+      keccakPermAnswers L π
+    · exact Or.inr (Or.inl (Or.inl hu))
+    have hl : Accepted G.program (nodeInputAt σ s)
+        (listedTable G.program (keyedAnswers G.program σ) L) keccakPermAnswers π :=
+      not_not.mp fun h ↦ hu ⟨hacc, h⟩
+    rcases hcore with h | h | h | ⟨i, h⟩
+    · exact absurd h hu
     · exact Or.inr (Or.inr (Or.inl h))
-    · exact Or.inr (Or.inl (Or.inr h))
-    · exact Or.inr (Or.inr (Or.inr (Or.inl h)))
+    · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨hl, Or.inl h⟩)))
+    · by_cases hw : WordComplete G.program (nodeInputAt σ s) (keyedAnswers G.program σ)
+          keccakPermAnswers L π i
+      · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨hl, Or.inr ⟨i, h, hw⟩⟩)))
+      · exact Or.inr (Or.inl (Or.inr ⟨i, h, hw⟩))
   · obtain ⟨dec, hdec, hexp⟩ := nodeDecodingAt_of_execution hG hx
     have hd : saltedStatementDigest dec.seed dec.statement = saltedStatementDigest σ s := by
       rw [hexp.1, nodeInputAt, publicInputDigest_ofDigest]

@@ -1,8 +1,8 @@
 /-
   Recursion.Salted.Ideal.Rpm
 
-  The four salted games against an ideal permutation: the end statements of
-  `RecursionStatement.Salted.Ideal`, proved.
+  The salted games against an ideal permutation: the end statements of
+  `RecursionStatement.Salted.Ideal`, proved, and the hypothesis at the five games.
 -/
 
 import Recursion.Salted.Ideal.Transfer
@@ -10,6 +10,7 @@ import Recursion.Salted.Ideal.Collision
 import Recursion.Salted.Ideal.Bounds
 import Recursion.Salted.Ideal.BatchingRom
 import Recursion.Salted.Ideal.Membership
+import Recursion.Salted.Ideal.Proof
 
 /-!
 # The salted games against an ideal permutation
@@ -24,6 +25,10 @@ at most `N = Q + w` queries:
   batching challenge, at most `N · (batchε 17 + 5N/2^256)` (`prob_winsBatching_le`);
 * membership (`saltedMembershipRpm`): a win spoils the log's goodness, at most
   `N · (membershipError + 3N/2^256)` (`prob_not_sGood_le`).
+
+The game of a proof's challenge groups is `saltedProofRpm` (`Recursion/Salted/Ideal/Proof.lean`).
+`saltedLocalGamesRpm` gathers the five, each within the hypothesis's bound
+(`idealBoundsWithinHypothesis`).
 -/
 
 namespace Recursion.Salted
@@ -90,14 +95,16 @@ theorem saltedMembershipRpm : SaltedMembershipRpm := by
         (prob_not_sGood_le _ (Q + w) ((isTotalQueryBound_logged hA hV).mono hle)))
   exact h.trans (idealZeroTestBound_le _ (by norm_num) _)
 
-/-- **The hypothesis of salted aggregation's soundness at the four games, against an ideal
+/-- **The hypothesis of salted aggregation's soundness at the five games, against an ideal
 permutation.** -/
 theorem saltedLocalGamesRpm : SaltedLocalGamesRpm := by
   intro G B Q hB w salt S
   obtain ⟨h1, h2, h3⟩ := idealBoundsWithinHypothesis S ((Q + w : ℕ) : ℝ≥0∞) batchingError
   obtain ⟨-, -, h4⟩ := idealBoundsWithinHypothesis S ((Q + w : ℕ) : ℝ≥0∞) membershipError
+  obtain ⟨-, -, h5⟩ := idealBoundsWithinHypothesis S ((Q + w : ℕ) : ℝ≥0∞) proofError
   exact ⟨(saltedCollisionRpm G B Q hB w salt).trans h1,
     (saltedSeedLinkRpm G B Q hB w salt).trans h2,
-    (saltedBatchingRpm G B Q hB w salt).trans h3, (saltedMembershipRpm G B Q hB w salt).trans h4⟩
+    (saltedBatchingRpm G B Q hB w salt).trans h3, (saltedMembershipRpm G B Q hB w salt).trans h4,
+    (saltedProofRpm G B Q hB w salt).trans h5⟩
 
 end Recursion.Salted
