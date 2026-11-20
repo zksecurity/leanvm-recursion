@@ -18,6 +18,7 @@ import RecursionStatement.SplitGuest
 import Recursion.Salted.Ideal.Rpm
 import Recursion.Salted.Ideal.Keccak
 import Recursion.Salted.Preset.Final
+import Recursion.Salted.Advice
 
 /-!
 # The ideal-model theorems
@@ -39,6 +40,14 @@ modules. `coreEvents_rpm_closed` is the awareness and witness-CI bound in closed
 permutation of which the adversary has fixed a list of edges in advance (`SaltedLocalGamesPreset`),
 and the comparison of their bounds, transferred to advice, with the hypothesis's
 (`PresetBoundsWithinHypothesis`). The axioms are Lean's three.
+
+`adviceTheorems` proves the end statements of `RecursionStatement.Advice` and
+`RecursionStatement.Salted.Advice`: the agreement of leanVM's lazily sampled permutation started
+from a consistent list with a permutation drawn up front among those containing the list
+(`LazyEagerAgree`), the transfer from preset edges to advice of Coretti, Dodis and Guo
+(`AdviceTransfer`), and the collision, batching, membership and proof games against an ideal
+permutation of which the adversary holds `S` bits of advice, within the bounds of the hypothesis of
+`SaltedAggregationSoundness` (`SaltedLocalGamesAdvice`). The axioms are Lean's three.
 -/
 
 namespace Recursion
@@ -94,6 +103,13 @@ theorem saltedPresetTheorems :
   ⟨Salted.presetEdgesSimulated, Salted.saltedLocalGamesPreset,
     Salted.presetBoundsWithinHypothesis⟩
 
+/-- **Random permutations with advice**: the lazy and the eager permutation agree, the transfer
+from preset edges to advice, and the four salted games with advice within the hypothesis's bounds.
+-/
+theorem adviceTheorems :
+    Advice.LazyEagerAgree ∧ Advice.AdviceTransfer ∧ Salted.SaltedLocalGamesAdvice :=
+  ⟨Advice.lazyEagerAgree, Advice.adviceTransfer, Salted.saltedLocalGamesAdvice⟩
+
 /-- The split-permutation statements, checked against the statement library. -/
 example : Split.SplitGroupEscape := Split.splitGroupEscape
 
@@ -148,3 +164,7 @@ end Recursion
 /-- info: 'Recursion.saltedPresetTheorems' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Recursion.saltedPresetTheorems
+
+/-- info: 'Recursion.adviceTheorems' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.adviceTheorems

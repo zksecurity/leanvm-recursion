@@ -64,13 +64,14 @@ probability of each game is at most its bound without advice at `e` (`idealColli
 and `e` with `(S + 512)·e ≤ 2^990`, at `P₀ = 6(S + 512)e`, twice the collision bound of the four
 bounds, plus `2·2^-256`, is at most `collisionBound S e`, and for every density `δ`, twice the
 zero-testing bound, plus `2·2^-256`, is at most `zeroTestBound δ S e`, the hypothesis's bounds. The
-published transfer theorem (Coretti, Dodis, Guo, CRYPTO 2018, Theorem 1, part 2: a game
-`ε'`-secure with `P ≥ 6(S + 2 log₂ γ⁻¹)·T` preset edges, `T` the queries of the second stage and
-the challenger together, is `(2ε' + 2γ)`-secure against `S` bits of advice), at `γ = 2^-256` and
-`T = e = Q + w`, makes of the four bounds, for `6(S + 512)e + e ≤ 2^590`, bounds against `S` bits
-of advice computed from the whole permutation before the salt is drawn; with this comparison they
-are within the hypothesis's at the collision, batching, membership and proof games. The published
-theorem is the one step of that argument not in Lean.
+transfer theorem of Coretti, Dodis and Guo (CRYPTO 2018, Theorem 1, part 2; `AdviceTransfer` in
+`RecursionStatement/Advice.lean`: a game `ε'`-secure with `P ≥ 6(S + 2 log₂ γ⁻¹)·T` preset edges,
+`T` the queries of the second stage and the challenger together, is `(2ε' + 2γ)`-secure against
+`S` bits of advice), at `γ = 2^-256` and `T = e = Q + w`, makes of the four bounds, for
+`6(S + 512)e + e ≤ 2^590`, bounds against `S` bits of advice computed from the whole permutation
+before the salt is drawn; with this comparison they are within the hypothesis's at the collision,
+batching, membership and proof games (`SaltedLocalGamesAdvice` in
+`RecursionStatement/Salted/Advice.lean`).
 -/
 
 namespace Recursion.Salted
@@ -203,12 +204,12 @@ length `S` and `e` with `(S + 512)·e ≤ 2^990`, at `P₀ = 6(S + 512)e`, twice
 and for every density `δ`, twice `idealZeroTestBound δ e + presetBadBound P₀ e`, plus `2·2^-256`,
 is at most `zeroTestBound δ S e`.
 
-The published transfer theorem (Coretti, Dodis, Guo, CRYPTO 2018, Theorem 1, part 2) at
-`γ = 2^-256` takes a bound `ε'` from `⌈6(S + 2 log₂ γ⁻¹)·e⌉ = 6(S + 512)e` preset edges to the
+The transfer theorem of Coretti, Dodis and Guo (CRYPTO 2018, Theorem 1, part 2; `AdviceTransfer`)
+at `γ = 2^-256` takes a bound `ε'` from `⌈6(S + 2 log₂ γ⁻¹)·e⌉ = 6(S + 512)e` preset edges to the
 bound `2ε' + 2γ` against `S` bits of advice. With `SaltedLocalGamesPreset` and this comparison it
 gives, for `6(S + 512)e + e ≤ 2^590`, the hypothesis of salted aggregation's soundness at the
 collision, batching, membership and proof games for an ideal permutation against `S` bits of
-advice. The seed-link game is not among them. The published theorem is not proved here. -/
+advice (`SaltedLocalGamesAdvice`). The seed-link game is not among them. -/
 def PresetBoundsWithinHypothesis : Prop :=
   ∀ (S e : ℕ), (S + 512) * e ≤ 2 ^ 990 →
     2 * (idealCollisionBound (e : ℝ≥0∞) +
