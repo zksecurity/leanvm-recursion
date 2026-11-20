@@ -1,0 +1,17 @@
+# Notes
+
+Research and design notes written by LLM agents while this repository was developed. They record the literature checks, paper proofs and design decisions behind the shape of the theory.
+
+They are working documents and are not maintained with the code. Each describes the repository and leanVM's formalization at the revisions it names, so identifiers, file names and statements in them may differ from the current ones. Nothing in them is checked by Lean. The maintained description of the theory is the [README](../README.md) and [docs/](../docs).
+
+| Note | What it is |
+|---|---|
+| [zero-testing.md](zero-testing.md) | Which assumption on Keccak gives the recursion a bound with a number: the zero-testing notion in the literature, the limits of any such assumption for a fixed hash, and the formulation the theorem's hypothesis is modelled on. |
+| [astra-diagonalization-boundary.md](astra-diagonalization-boundary.md) | When an opening can predict its own Fiat–Shamir challenge, for a concrete hash. |
+| [astra-duplex-lemma.md](astra-duplex-lemma.md) | A paper proof that a partly listed Merkle word can be opened before the first half of a duplex call, for a permutation split in two halves. |
+| [referee-duplex-lemma.md](referee-duplex-lemma.md) | A referee report on the first part of that proof, checked against the Lean sources. |
+| [astra-uniform-sparsity.md](astra-uniform-sparsity.md) | A paper proof that the groups of leanVM's doom stay sparse when the two halves of Keccak inside it are replaced by arbitrary functions. |
+| [split-permutation-theorem.md](split-permutation-theorem.md) | The consolidated paper proof of the split-permutation theorem, after the referee report. |
+| [split-permutation-design.md](split-permutation-design.md) | The design of that theorem's formalization: how leanVM's argument is built, what is reused and what is new. |
+| [one-doom-report.md](one-doom-report.md) | Why the executable doom has one definition and two families of proofs that it decides. |
+| [openvm-fv-recursion.md](openvm-fv-recursion.md) | How the formal verification of OpenVM treats recursion, for comparison. |
