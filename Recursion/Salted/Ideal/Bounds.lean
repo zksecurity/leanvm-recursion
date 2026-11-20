@@ -64,9 +64,9 @@ theorem idealBoundsWithinHypothesis : IdealBoundsWithinHypothesis := by
   intro S e δ
   refine ⟨?_, ?_, ?_⟩
   · unfold idealCollisionBound collisionBound
-    refine le_add_right (add_le_add le_rfl ?_)
-    rw [mul_assoc]
-    exact le_mul_of_one_le_left' (by norm_num)
+    refine le_add_right (add_le_add ?_ ?_) <;>
+    · rw [mul_assoc]
+      exact le_mul_of_one_le_left' (by norm_num)
   · unfold idealCollisionBound seedLinkBound adviceBound
     refine add_le_add ?_ ?_
     · rw [mul_assoc]

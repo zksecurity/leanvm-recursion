@@ -2,7 +2,8 @@
   Recursion.Salted.Preset.Arith
 
   The arithmetic of the preset bounds: the sum of the bad event's terms is within
-  `presetBadBound`, and the transferred zero-testing bounds are within the hypothesis's.
+  `presetBadBound`, and the transferred collision and zero-testing bounds are within the
+  hypothesis's.
 -/
 
 import Recursion.Salted.Preset.Bad
@@ -13,8 +14,11 @@ import Recursion.Salted.Preset.Bad
 * **The fresh factor** is at most `1 + 2^-1000` after at most `2^590` edges (`fresh_le`).
 * **The bad event's sum** (`badSum_le`): `P₀·2^-256 + e·stepBound P₀ e + P₀·2^-256·fresh e` is at
   most `presetBadBound P₀ e` for `P₀ + e ≤ 2^590`.
-* **The comparison** (`presetBoundsWithinHypothesis`): at `P₀ = 6(S + 512)e`, twice the zero-testing
-  bound plus the bad event's bound, plus `2·2^-256`, is at most `zeroTestBound δ S e`.
+* **The comparison** (`presetBoundsWithinHypothesis`): at `P₀ = 6(S + 512)e`, twice the bad
+  event's bound plus `2·2^-256` is at most the advice term with the terms `2e²·2^-512` left over
+  (`twice_presetBadBound_le`), so twice the collision bound plus the bad event's bound, plus
+  `2·2^-256`, is at most `collisionBound S e`, and twice the zero-testing bound plus the bad event's
+  bound, plus `2·2^-256`, is at most `zeroTestBound δ S e`.
 -/
 
 namespace Recursion.Salted
@@ -102,10 +106,12 @@ theorem badSum_le (P₀ e : ℕ) (h : P₀ + e ≤ 2 ^ 590) :
 
 /-! ## The comparison with the hypothesis -/
 
-/-- **The transferred zero-testing bounds are within the hypothesis's.** -/
-theorem presetBoundsWithinHypothesis : PresetBoundsWithinHypothesis := by
-  intro S e δ hSe
-  simp only [idealZeroTestBound, presetBadBound, zeroTestBound, adviceBound]
+/-- **Twice the bad event's bound**, at `P₀ = 6(S + 512)e`, plus `2·2^-256`, is within the advice
+term. -/
+theorem twice_presetBadBound_le (S e : ℕ) (hSe : (S + 512) * e ≤ 2 ^ 990) :
+    2 * presetBadBound ((6 * (S + 512) * e : ℕ) : ℝ≥0∞) (e : ℝ≥0∞) + 2 * 2⁻¹ ^ 256 ≤
+      adviceBound S e := by
+  simp only [presetBadBound, adviceBound]
   set a : ℝ≥0∞ := 2⁻¹ ^ 256
   set c : ℝ≥0∞ := 2⁻¹ ^ 512
   set d : ℝ≥0∞ := 2⁻¹ ^ 760
@@ -137,15 +143,36 @@ theorem presetBoundsWithinHypothesis : PresetBoundsWithinHypothesis := by
     calc 2 * E * d ≤ 2 * E * c := by gcongr; exact two_inv_pow_le (by norm_num)
       _ ≤ 2 * E * (E * c) := by gcongr; exact le_mul_of_one_le_left' h1
       _ = 2 * E ^ 2 * c := by ring
-  calc 2 * (E * δ + 7 * E ^ 2 * a + E ^ 2 * 2⁻¹ ^ 508 +
-          (2 * P * (1 + t) * a + (2 * E * P + 7 * E ^ 2) * c + E * d)) + 2 * a
-      = (2 * E * δ + 14 * E ^ 2 * a + 2 * E ^ 2 * 2⁻¹ ^ 508) + 4 * P * a +
-          (4 * P * t * a + 2 * a) + (4 * E * P * c + 14 * E ^ 2 * c + 2 * E * d) := by ring
-    _ ≤ (2 * E * δ + 14 * E ^ 2 * a + 2 * E ^ 2 * 2⁻¹ ^ 508) + 4 * P * a + 6 * a +
-          (4 * E * P * c + 14 * E ^ 2 * c + 2 * E ^ 2 * c) := by gcongr
-    _ = 2 * E * δ + 14 * E ^ 2 * a + 2 * E ^ 2 * 2⁻¹ ^ 508 +
-          ((24 * (S + 512) * E + 6) * a + (24 * (S + 512) + 16) * E ^ 2 * c) := by
+  calc 2 * (2 * P * (1 + t) * a + (2 * E * P + 7 * E ^ 2) * c + E * d) + 2 * a
+      = 4 * P * a + (4 * P * t * a + 2 * a) + (4 * E * P * c + 14 * E ^ 2 * c + 2 * E * d) := by
+        ring
+    _ ≤ 4 * P * a + 6 * a + (4 * E * P * c + 14 * E ^ 2 * c + 2 * E ^ 2 * c) := by gcongr
+    _ = (24 * (S + 512) * E + 6) * a + (24 * (S + 512) + 16) * E ^ 2 * c := by
         rw [hP']
         ring
+
+/-- **The transferred collision and zero-testing bounds are within the hypothesis's.** -/
+theorem presetBoundsWithinHypothesis : PresetBoundsWithinHypothesis := by
+  intro S e hSe
+  have h := twice_presetBadBound_le S e hSe
+  refine ⟨?_, fun δ ↦ ?_⟩
+  · calc 2 * (idealCollisionBound (e : ℝ≥0∞) +
+            presetBadBound ((6 * (S + 512) * e : ℕ) : ℝ≥0∞) (e : ℝ≥0∞)) + 2 * 2⁻¹ ^ 256
+        = 2 * idealCollisionBound (e : ℝ≥0∞) +
+            (2 * presetBadBound ((6 * (S + 512) * e : ℕ) : ℝ≥0∞) (e : ℝ≥0∞) +
+              2 * 2⁻¹ ^ 256) := by ring
+      _ ≤ 2 * idealCollisionBound (e : ℝ≥0∞) + adviceBound S e := add_le_add le_rfl h
+      _ = collisionBound S e := by
+          simp only [idealCollisionBound, collisionBound]
+          ring
+  · calc 2 * (idealZeroTestBound δ (e : ℝ≥0∞) +
+            presetBadBound ((6 * (S + 512) * e : ℕ) : ℝ≥0∞) (e : ℝ≥0∞)) + 2 * 2⁻¹ ^ 256
+        = 2 * idealZeroTestBound δ (e : ℝ≥0∞) +
+            (2 * presetBadBound ((6 * (S + 512) * e : ℕ) : ℝ≥0∞) (e : ℝ≥0∞) +
+              2 * 2⁻¹ ^ 256) := by ring
+      _ ≤ 2 * idealZeroTestBound δ (e : ℝ≥0∞) + adviceBound S e := add_le_add le_rfl h
+      _ = zeroTestBound δ S e := by
+          simp only [idealZeroTestBound, zeroTestBound]
+          ring
 
 end Recursion.Salted

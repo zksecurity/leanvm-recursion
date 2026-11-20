@@ -37,7 +37,7 @@ modules. `coreEvents_rpm_closed` is the awareness and witness-CI bound in closed
 `saltedPresetTheorems` proves the end statements of `RecursionStatement.Salted.Preset`: lemma S1
 (`PresetEdgesSimulated`), the collision, batching, membership and proof games against an ideal
 permutation of which the adversary has fixed a list of edges in advance (`SaltedLocalGamesPreset`),
-and the comparison of their zero-testing bounds, transferred to advice, with the hypothesis's
+and the comparison of their bounds, transferred to advice, with the hypothesis's
 (`PresetBoundsWithinHypothesis`). The axioms are Lean's three.
 -/
 
