@@ -137,6 +137,8 @@ structure LevelsTrace (hw : IsMultiaffine μ w) (hℓ₀ : ℓ₀ ≤ μ) (codes
     s.folds.length = pre → ∀ h₀ l', SameH l' l →
       LevelsDoom μ ℓ₀ w codes i pre levels ms f T
         ((levelsSpec hw hℓ₀ levels i pre hA hε s).D h₀) h₀ l'
+  qsLen : ∀ k ≤ ms.length, ∀ lv, levels[k]? = some lv → (levelQs ms f k).length ≤ lv.queries
+  commitsGE : ∀ k ≤ ms.length, commits (l.take (T.e k)) = commits (l.take (T.g k))
 
 /-! ## Lists -/
 
@@ -209,6 +211,24 @@ theorem midProg_after_next {i : ℕ} {level next : Whir.Level} {rest : List Whir
   rw [whirLevels_mid, midProg, List.append_assoc, after_bind_append _ hf, midTail_eq,
     after_bind_append _ hm]
 
+/-- A group without a prover move commits nothing. -/
+theorem commits_of_noMoves {α : Type} {p q : VerifierProgram α} (hp : NoMoves p) :
+    ∀ {l : List Ev}, p.after l = some q → commits l = [] := by
+  intro l
+  induction l generalizing p with
+  | nil => intro _; rfl
+  | cons e es ih =>
+    intro h
+    cases hp with
+    | ret a => cases e <;> simp [VerifierProgram.after] at h
+    | fail => cases e <;> simp [VerifierProgram.after] at h
+    | sample hk =>
+      cases e <;> simp only [VerifierProgram.after, reduceCtorEq] at h
+      simpa [commits] using ih (hk _) h
+    | query hk =>
+      cases e <;> simp only [VerifierProgram.after, reduceCtorEq] at h
+      simpa [commits] using ih (hk _) h
+
 /-- **The levels' run, cut at its levels' points.** -/
 theorem levelsTrace (hw : IsMultiaffine μ w) (hℓ₀ : ℓ₀ ≤ μ) (codes : ℕ → LevelCode)
     (εmax : ENNReal) : ∀ (levels : List Whir.Level) (i : ℕ) (s : WhirStateT) (l : List Ev),
@@ -233,7 +253,7 @@ theorem levelsTrace (hw : IsMultiaffine μ w) (hℓ₀ : ℓ₀ ≤ μ) (codes :
     refine ⟨[], (r, fv), ⟨fun _ ↦ lf.length, fun _ ↦ 0, fun _ ↦ 0,
       fun _ ↦ (lf ++ run.lres ++ [run.eg]).length,
       fun _ ↦ (lf ++ run.lres ++ [run.eg] ++ run.lq).length, fun _ ↦ 0⟩, ⟨?_, rfl, ?_, ?_, ?_, ?_,
-      ?_, ?_, ?_, ?_, ?_, ?_⟩⟩
+      ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩⟩
     · simp only [walkOpening, retSplit_of_after _ _ _ hf, retSplit_of_after _ _ _ h3]
     · intro k hk
       have hpos := List.length_pos_iff.2 hlf
@@ -307,6 +327,21 @@ theorem levelsTrace (hw : IsMultiaffine μ w) (hℓ₀ : ℓ₀ ≤ μ) (codes :
         refine (levelsSpec_fin_D_e hw hℓ₀ hf' run' h₀).trans ?_
         simp only [List.append_assoc]
         exact Iff.rfl
+    · intro k hk lv hlv
+      simp only [List.length_nil, Nat.le_zero] at hk
+      subst hk
+      simp only [List.getElem?_cons_zero, Option.some.injEq] at hlv
+      subst hlv
+      simpa [levelQs] using length_queryFrag_le run.hq
+    · intro k _
+      dsimp only
+      rw [take_of_eq_append (a := lf ++ (run.lres ++ ([run.eg] ++ run.lq))) (b := n₂)
+          (by simp [FinRun.events]) (by simp),
+        take_of_eq_append (a := lf ++ (run.lres ++ [run.eg])) (b := run.lq ++ n₂)
+          (by simp [FinRun.events]) (by simp)]
+      rw [show lf ++ (run.lres ++ ([run.eg] ++ run.lq)) = lf ++ (run.lres ++ [run.eg]) ++ run.lq
+        by simp, Compile.commits_append, commits_of_noMoves (noMoves_queryFrag _ _ _) run.hq,
+        List.append_nil]
   | level :: next :: rest, i, s, l, hfold, h => by
     have hacc := h
     rw [whirLevels_mid] at h
@@ -329,7 +364,8 @@ theorem levelsTrace (hw : IsMultiaffine μ w) (hℓ₀ : ℓ₀ ≤ μ) (codes :
       (lf ++ [run.ec] ++ run.lz).length
       (lf ++ [run.ec] ++ run.lz ++ run.ly ++ run.lhy ++ [run.eg]).length
       (lf ++ [run.ec] ++ run.lz ++ run.ly ++ run.lhy ++ [run.eg] ++ run.lq).length
-      (lf ++ run.events).length level.fold T, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩⟩
+      (lf ++ run.events).length level.fold T, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
+        ?_⟩⟩
     · simp only [walkOpening, retSplit_of_after _ _ _ hf, retSplit_of_after _ _ _ h3, hT.walk,
         Option.map_some]
     · simp [hT.len]
@@ -550,6 +586,26 @@ theorem levelsTrace (hw : IsMultiaffine μ w) (hℓ₀ : ℓ₀ ≤ μ) (codes :
         rw [htake', hnext _ (hne _ (by omega) (by omega)),
           hD'.finE lv (by simpa using hlv), hidx ms.length, hpre ms.length]
         simp only [List.append_assoc]
+    · intro k hk lv hlv
+      rcases k with _ | k
+      · simp only [List.getElem?_cons_zero, Option.some.injEq] at hlv
+        subst hlv
+        simpa [levelQs] using length_queryFrag_le run.hq
+      · rw [levelQs_succ]
+        exact hT.qsLen k (by simpa using hk) lv (by simpa using hlv)
+    · intro k hk
+      rcases k with _ | k
+      · dsimp only [LevelPos.cons]
+        rw [take_of_eq_append (a := lf ++ ([run.ec] ++ (run.lz ++ (run.ly ++ (run.lhy ++
+            ([run.eg] ++ run.lq)))))) (b := run.lhq ++ n₂) (by simp [MidRun.events]) (by simp),
+          take_of_eq_append (a := lf ++ ([run.ec] ++ (run.lz ++ (run.ly ++ (run.lhy ++
+            [run.eg]))))) (b := run.lq ++ run.lhq ++ n₂) (by simp [MidRun.events]) (by simp)]
+        rw [show lf ++ ([run.ec] ++ (run.lz ++ (run.ly ++ (run.lhy ++ ([run.eg] ++ run.lq))))) =
+          lf ++ ([run.ec] ++ (run.lz ++ (run.ly ++ (run.lhy ++ [run.eg])))) ++ run.lq by simp,
+          Compile.commits_append, commits_of_noMoves (noMoves_queryFrag _ _ _) run.hq, List.append_nil]
+      · dsimp only [LevelPos.cons]
+        rw [htake, htake, Compile.commits_append (lf ++ run.events),
+          Compile.commits_append (lf ++ run.events), hT.commitsGE k (by simpa using hk)]
 
 end
 end Recursion

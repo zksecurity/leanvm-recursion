@@ -65,6 +65,14 @@ theorem one_le_fold {μ R : ℕ} {levels : List Whir.Level} (h : Whir.ladder μ 
   rw [h] at this
   simpa using this
 
+/-- The arithmetic of a ladder's first level. -/
+theorem ladderArith_head {μ : ℕ} {codes : ℕ → LevelCode} {i pre : ℕ} {level : Whir.Level}
+    {rest : List Whir.Level} (h : LadderArith μ codes i pre (level :: rest)) :
+    (codes i).κ + pre + level.fold = μ ∧ (codes i).R = level.logInvRate := by
+  cases rest with
+  | nil => exact ⟨h.1, h.2.1⟩
+  | cons _ _ => exact ⟨h.1, h.2.1⟩
+
 /-! ## Histories -/
 
 theorem retSplit_none_of_lt {α : Type} {p : VerifierProgram α} {L y : List Ev} {a : α}
@@ -172,6 +180,10 @@ structure Trace (H : List Ev) where
     Dm prog input (H'.take a0)
   doom : ∀ pf', SameH pf' (H.take fr) → ∃ Fz : Prop, ∀ H', SameH H' H → H'.take fr = pf' →
     TraceDoom prog input o T Fz H'
+  qsLen : ∀ k ≤ o.mids.length, ∀ lv, o.levels[k]? = some lv →
+    (levelQs o.mids o.last k).length ≤ lv.queries
+  commitsGE : ∀ k ≤ o.mids.length, commits (H.take (T.e k)) = commits (H.take (T.g k))
+  shape0 : ∃ W₀, commits (H.take a0) = [((o.code 0).κ + (o.code 0).R, 2 ^ laneBits, W₀)]
 
 /-! ## Every accepted history has a trace -/
 
@@ -219,9 +231,9 @@ theorem trace_of_accepts {H : List Ev}
   have hax : x.1 = a := by rw [← hxa]
   obtain ⟨s, hg⟩ := good_of_readSizes prog hla
   rw [← hax] at hg hlc hla
-  obtain ⟨level₀, rest₀, W₀, -, rfl⟩ := commitStack_after_ret hlc
+  obtain ⟨level₀, rest₀, W₀, hc₀, rfl⟩ := commitStack_after_ret hlc
   -- The opening.
-  obtain ⟨-, level, rest, hc, hℓ, hμ, -, -, hwm, hA, hε, -⟩ := cert_D_opening prog input hpf
+  obtain ⟨-, level, rest, hc, hℓ, hμ, hκ0, hR0, hwm, hA, hε, -⟩ := cert_D_opening prog input hpf
   have hw0 := hw
   rw [verifyWhir_eq hc] at hw
   obtain ⟨quad, lquad, l, rfl, hq, hl⟩ := after_bind_eq_ret _ _ _ hw
@@ -314,7 +326,25 @@ theorem trace_of_accepts {H : List Ev}
       exact hmove _ q hq' hqm
     query := ?query
     doomA := ?doomA
-    doom := ?doom }⟩
+    doom := ?doom
+    qsLen := hT.qsLen
+    commitsGE := fun k hk ↦ by
+      dsimp only
+      rw [htake, htake]
+      simp only [Compile.commits_append, hT.commitsGE k hk]
+    shape0 := ?shape0 }⟩
+  case shape0 =>
+    rw [hc₀] at hc
+    obtain ⟨rfl, rfl⟩ := List.cons.inj (Option.some.inj hc)
+    obtain ⟨s', -, -, -, hreads⟩ := readSizes_ret_sizes prog hla
+    refine ⟨W₀, ?_⟩
+    rw [take_of_eq_append hH rfl, hreads, commits_reads_commit]
+    obtain ⟨h1, h2⟩ := ladderArith_head hA
+    simp only [levelShape, hℓ] at h1 h2 ⊢
+    simp only [OpeningRun.code]
+    rw [show o.layout = x.1.1 from rfl, show o.rate = x.1.2 from rfl, hκ0, hR0]
+    have : level₀.logInvRate = x.1.2 := by rw [← h2, hR0]
+    rw [this]
   case query =>
     intro n j ps kk hn
     have hn' := hn
