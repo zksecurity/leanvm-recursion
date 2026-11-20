@@ -70,7 +70,8 @@ each proof of a tree extracted down to `depth` levels, which has at most `maxTre
 
 **The hypothesis**, written out in `AggregationSoundness`: for every program, depth and budget,
 each of the three events has probability at most the Keccak-f evaluations in play times the error
-of its challenge (`roundError` at the guest program, `batchingError`, `membershipError`), plus `A.size·budget·2^-256`.
+of its challenge (`roundError` at the guest program, `batchingError`, `membershipError`), plus
+`A.size·budget·2^-256`.
 The bound is vacuous when the evaluations in play reach `2^128`. The hypothesis is modelled on
 zero-testing [LS24, FS26] (references in `docs/games.md`), which those papers define for polynomial
 commitments, asymptotically.

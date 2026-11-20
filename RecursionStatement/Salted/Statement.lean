@@ -35,15 +35,14 @@ The three statements, each for a salted guest `G` that is knowledge sound (`G.Kn
 2. **`SaltedReduction`**: for a tree extractor `T` that is a program of the cost machine with its
    budget, under its specification (`T.Extracts G`: run on the seed, the depth and an output that
    parses as `o`, within its budget at the depth and the output's size, it outputs the tree
-   extracted from `o`), and for every
-   adversary program `A`, the reduction program (`reductionProgram A T depth`: run `A`, run `T`,
-   write the records with `recordsWriter`) runs within the reduction's budget (`reductionBudget`:
-   the adversary's budget, the most the extractor's budget is on the adversary's outputs, the
-   writer's and the entry's), and the bad event's probability is at most the sum of the reduction
-   program's winning probabilities in the five local games. A batching record of the tree comes from
-   an explained node whose deferred claim holds with the bytecode's shape: its children have the
-   bytecode's shape, and its batching defers that claim, so the hints have `log₂ |bytecode|`
-   rounds.
+   extracted from `o`), and for every adversary program `A`, the reduction program
+   (`reductionProgram A T depth`: run `A`, run `T`, write the records with `recordsWriter`) runs
+   within the reduction's budget (`reductionBudget`: the adversary's budget, the most the
+   extractor's budget is on the adversary's outputs, the writer's and the entry's), and the bad
+   event's probability is at most the sum of the reduction program's winning probabilities in the
+   five local games. A batching record that wins comes from an explained node whose deferred claim
+   holds with the bytecode's shape: its children have the bytecode's shape, and its batching defers
+   that claim, so the hints have `log₂ |bytecode|` rounds.
 3. **`SaltedAggregationSoundness`**: under the same two hypotheses and a hypothesis on Keccak,
    written out, on the local games only, the bad event has probability at most the bound with the
    numbers `2^-128` and `2^-177`, at the reduction program's bit length and budget.
@@ -54,8 +53,9 @@ Keccak-f[1600] that checking `P`'s records takes over the salts (`checkEvaluatio
 game is won with probability at most its bound at `(S, e)`: `collisionBound` for the collision
 game, `seedLinkBound` for the seed link, and `zeroTestBound` at the game's density for the other
 three, the densities being `roundError` at the guest program, `batchingError` and
-`membershipError`. The bounds are those of the ideal model with `S` bits of advice; `adviceBound`
-is the term of the transfer from preset edges to advice. At `keccakCost = 1` the hypothesis counts
+`membershipError`. The bounds are those `notes/salted-spec.md` (section 3.3) derives on paper for
+the ideal model with `S` bits of advice, `adviceBound` the term of the transfer from preset edges
+to advice; no theorem here proves them. At `keccakCost = 1` the hypothesis counts
 one evaluation per step; a larger value asserts that no program evaluates Keccak-f in fewer steps.
 -/
 
@@ -169,8 +169,8 @@ def TreeExtractor.Extracts (T : TreeExtractor) : Prop :=
 
 /-! ## The reduction -/
 
-/-- **The reduction's entry**, on a salt and its seed (position `0`), with the adversary's program at
-index `1`, the extractor's at `extractorIndex` and the writer's at `writerIndex`: the adversary's
+/-- **The reduction's entry**, on a salt and its seed (position `0`), with the adversary's program
+at index `1`, the extractor's at `extractorIndex` and the writer's at `writerIndex`: the adversary's
 output, then the extractor's on the seed (field `1` of the input), the depth and that output, then
 the writer's on the two. -/
 def reductionEntry (depth extractorIndex writerIndex : ℕ) : Term :=

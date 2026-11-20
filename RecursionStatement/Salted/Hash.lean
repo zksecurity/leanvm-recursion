@@ -11,9 +11,10 @@ public import RecursionStatement.Games
 /-!
 # The salted functions
 
-A salt (`Salt`) is a uniform 256-bit string published after the adversary's program is fixed. Its
-seed for a guest program (`seedOfSalt`) is Keccak-256 of the salt, then the input of the program's IV
-(`ivInput`: leanVM's version tag and the bytecode's words). The seed enters every hash on data the
+A salt (`Salt`) is a uniform 256-bit string published after the adversary's program is fixed.
+Its seed for a guest program (`seedOfSalt`) is Keccak-256 of the salt, then the input of the
+program's IV (`ivInput`: leanVM's version tag and the bytecode's words). The seed enters every hash
+on data the
 adversary chooses:
 
 * **the keyed hash** under a seed `s` (`keyedHash s x`) is Keccak-256 of `s`, `240` zero bytes and

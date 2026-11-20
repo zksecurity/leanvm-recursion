@@ -58,7 +58,8 @@ mutual
 index's code, the count of its parts and their codes. -/
 def valueCode : MachineValue → List Bool
   | .nat n => natCode 0 ++ natCode n
-  | .constructor tag fields => natCode 1 ++ natCode tag ++ natCode fields.length ++ valuesCode fields
+  | .constructor tag fields =>
+    natCode 1 ++ natCode tag ++ natCode fields.length ++ valuesCode fields
   | .array entries =>
     natCode 2 ++ natCode entries.toList.length ++ valuesCode entries.toList
   | .closure f captured => natCode 3 ++ natCode f ++ natCode captured.length ++ valuesCode captured
@@ -194,11 +195,12 @@ children and batching hints. -/
 def writerBatchings : Term :=
   .case (.position 0) [nilTerm,
     .case (.field 3 (.position 0)) [.call 4 [.position 1],
-      consTerm (.constructor 0 [.field 0 (.field 2 (.position 0)), .field 4 (.field 2 (.position 0))])
+      consTerm
+        (.constructor 0 [.field 0 (.field 2 (.position 0)), .field 4 (.field 2 (.position 0))])
         (.call 4 [.position 2])]]
 
-/-- **The matrix records of the nodes** (function `5`): for a decoded node with a matrix, the root of
-the DA claim it opens and the matrix. -/
+/-- **The matrix records of the nodes** (function `5`): for a decoded node with a matrix, the root
+of the DA claim it opens and the matrix. -/
 def writerMatrices : Term :=
   .case (.position 0) [nilTerm,
     .case (.field 3 (.position 0)) [.call 5 [.position 1],

@@ -192,11 +192,12 @@ def WinsMembership (salt : Salt) (records : List MatrixRecord) : Prop :=
 /-- **Keccak-f[1600] calls of Keccak-256 on `n` bytes**: `⌊n/136⌋ + 1`. -/
 def keccakBlocks (n : ℕ) : ℕ := n / 136 + 1
 
-/-- **The evaluations of a statement's digest**: the preimage (`128` bytes and `24` a padded deferred
-cell) and the two keyed claim lists (`272` bytes and `64` a claim). -/
+/-- **The evaluations of a statement's digest**: the preimage (`128` bytes and `24` a padded
+deferred cell) and the two keyed claim lists (`272` bytes and `64` a claim). -/
 def statementEvaluations (s : NodeStatement) : ℕ :=
   keccakBlocks (128 + 24 * (paddedDeferredClaimCells s.deferredClaim).length) +
-    keccakBlocks (272 + 64 * s.claims.xmss.length) + keccakBlocks (272 + 64 * s.claims.sphincs.length)
+    keccakBlocks (272 + 64 * s.claims.xmss.length) +
+    keccakBlocks (272 + 64 * s.claims.sphincs.length)
 
 /-- **The evaluations of a verifier run on a proof** under the keyed hash: leanVM's bound of `12674`
 calls, and for every opening of the proof the blocks of its keyed leaf (`272` bytes and `8` a word)
