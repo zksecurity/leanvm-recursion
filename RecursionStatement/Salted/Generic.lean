@@ -21,10 +21,10 @@ given. Each definition follows its game line by line:
 
 * the seed of a salt (`seedWith`), the keyed hash (`keyedHashWith`), the answers under a seed
   (`keyedAnswersWith`: the seed at the guest's IV input, the keyed hash elsewhere), a statement's
-  preimage and
-  digest under a seed (`statementPreimageWith`, `statementDigestWith`), the membership challenge
-  (`membershipChallengeWith`: the label's digest, the seed call, one squeeze), the batching's seed
-  call (`batchingSeedWith`) and the children's claims under a seed (`childClaimsWith`);
+  preimage and digest under a seed (`statementPreimageWith`, `statementDigestWith`), the
+  membership challenge (`membershipChallengeWith`: the seed call, one squeeze) and the batching's
+  seed call (`batchingSeedWith`), both with the Keccak-256 digests of their labels as constants,
+  and the children's claims under a seed (`childClaimsWith`);
 * **collision** (`WinsCollisionWith`): among the salt's string and the strings the records name,
   two different strings with one answer, or a string whose answer is the zero digest;
 * **seed link** (`WinsSeedLinkWith`): a record whose other seed is not the seed, and whose two
@@ -82,19 +82,18 @@ def statementPreimageWith (seed : Digest) (s : NodeStatement) : Option Bytes := 
 def statementDigestWith (seed : Digest) (s : NodeStatement) : Option Digest :=
   (statementPreimageWith H seed s).bind H
 
-/-- **The membership challenge** of `root` under `seed`, with the answers: the answer at leanDA's
-membership label, the permutation's answer at the membership seed input, then one squeeze. -/
+/-- **The membership challenge** of `root` under `seed`, with the answers: the permutation's answer
+at the membership seed input, with the Keccak-256 digest of leanDA's membership label as a constant,
+then one squeeze. -/
 def membershipChallengeWith (seed root : Digest) : Option E := do
-  let label ← H LeanDa.membershipLabel
-  let state ← F (membershipSeedInput label seed root)
+  let state ← F (membershipSeedInput (keccak256 LeanDa.membershipLabel) seed root)
   let r ← Compile.squeeze (m := Option) F ⟨state, []⟩
   pure r.1
 
 /-- **The batching's seed call** under `seed`, with the answers: the permutation's answer at the
-seed's four words and those of the answer at leanVM's batching label. -/
-def batchingSeedWith (seed : Digest) : Option KeccakState := do
-  let label ← H batchingLabel
-  F (seedInput seed label)
+seed's four words and those of the Keccak-256 digest of leanVM's batching label, a constant. -/
+def batchingSeedWith (seed : Digest) : Option KeccakState :=
+  F (seedInput seed (keccak256 batchingLabel))
 
 /-- **What a node batches of its children under `seed`**, with the answers: each child's statement
 digest under `seed`, its proof's claim and its statement's deferred claim. -/
@@ -114,7 +113,7 @@ def CollisionRecord.stringsWith (seed : Digest) : CollisionRecord → Option (Li
       keyedInput seed (claimListPreimage Sphincs.PublicKey.toBytes s.claims.sphincs)]
   | .daClaim claim => some [keyedInput seed (daClaimPreimage claim)]
   | .derivedDaClaim root => do
-    let z ← membershipChallengeWith H F seed root
+    let z ← membershipChallengeWith F seed root
     pure [keyedInput seed (daClaimPreimage ⟨root, z⟩)]
 
 /-- **The collision game is won with the answers** for a salt: among the salt's string and the
@@ -161,7 +160,7 @@ def WinsBatchingWith (G : SaltedGuest) (salt : Salt) (records : List BatchingRec
     childClaimsWith H seed r.children = some cs ∧ r.children.length ≤ 16 ∧
       (∀ c ∈ cs, ChildHasBytecodeShape G.bytecode c) ∧
       r.hints.sumcheckMessages.length = Nat.log2 G.bytecode.length ∧
-      ∃ state, batchingSeedWith H F seed = some state ∧
+      ∃ state, batchingSeedWith F seed = some state ∧
         BatchBadFromWith F state G.bytecode cs r.hints
 
 /-! ## Membership -/
@@ -180,7 +179,7 @@ def OpensUnderWith (seed root : Digest) (z : E) (matrix : Da.MatrixWitness) : Pr
 claim derived from its root under the seed, and a row is not a codeword. -/
 def WinsMembershipWith (G : SaltedGuest) (salt : Salt) (records : List MatrixRecord) : Prop :=
   ∃ seed, seedWith H G salt = some seed ∧ ∃ r ∈ records, ∃ z,
-    membershipChallengeWith H F seed r.root = some z ∧ OpensUnderWith H seed r.root z r.matrix ∧
+    membershipChallengeWith F seed r.root = some z ∧ OpensUnderWith H seed r.root z r.matrix ∧
       ¬ RowsAreCodewords r.matrix
 
 /-! ## A proof's challenge groups -/

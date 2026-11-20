@@ -22,9 +22,9 @@ defined by, at the oracle monad:
   elsewhere, as `keyedAnswers`;
 * **a statement's digest** under a seed (`statementDigestCall`) calls the keyed hash on the two
   claim lists, then Keccak-256 on the preimage built from their digests (`statementPreimageFrom`);
-* **the membership challenge** (`membershipChallengeCall`) calls Keccak-256 on leanDA's membership
-  label, Keccak-f[1600] on the seed call's input (`membershipSeedInput`), then squeezes once
-  (leanVM's `squeeze`);
+* **the membership challenge** (`membershipChallengeCall`) calls Keccak-f[1600] on the seed call's
+  input (`membershipSeedInput`), with the Keccak-256 digest of leanDA's membership label as a
+  constant, then squeezes once (leanVM's `squeeze`);
 * **a collision record** (`CollisionRecord.check`) hashes the strings it names, the challenge of a
   derived claim first;
 * **a seed-link record** (`SeedLinkRecord.check`) computes its two statements' digests;
@@ -32,10 +32,10 @@ defined by, at the oracle monad:
   inputs, and for each statement and proof the statement's digest and leanVM's verifier run
   (`Rom.verify` at the verifier's seeding and program for that digest, `seedOf`, `programOf`) with
   the keyed answers and Keccak-f[1600];
-* **a batching record** (`BatchingRecord.check`) calls Keccak-256 on leanVM's batching label and
-  Keccak-f[1600] on the batching's seed input, absorbs the cells of the count of children, then for
-  each child computes its statement's digest and absorbs its cells (together the cells before the
-  challenge, `cellsBeforeChallenge`, of the children's claims under the seed), squeezes the lambdas'
+* **a batching record** (`BatchingRecord.check`) calls Keccak-f[1600] on the batching's seed input,
+  with the Keccak-256 digest of leanVM's batching label as a constant, absorbs the cells of the
+  count of children, then for each child computes its statement's digest and absorbs its cells
+  (together the cells before the challenge, `cellsBeforeChallenge`, of the children's claims under the seed), squeezes the lambdas'
   challenge, and for each round absorbs its two values and squeezes its challenge (leanVM's
   `absorb` and `squeeze`), as `BatchBadFrom` reads them;
 * **a matrix record** (`MatrixRecord.check`) computes the membership challenge of its root and the
@@ -97,11 +97,10 @@ def statementDigestCall (seed : Digest) (statement : NodeStatement) :
     keyedHashCall seed (claimListPreimage Sphincs.PublicKey.toBytes statement.claims.sphincs)
   callKeccak256 (statementPreimageFrom seed xmssDigest sphincsDigest statement)
 
-/-- **The membership challenge of `root` under `seed`, called**: the digest of leanDA's membership
-label, the seed call, then one squeeze. -/
+/-- **The membership challenge of `root` under `seed`, called**: the seed call, with the Keccak-256
+digest of leanDA's membership label as a constant, then one squeeze. -/
 def membershipChallengeCall (seed root : Digest) : OracleComp KeccakCalls E := do
-  let label ← callKeccak256 LeanDa.membershipLabel
-  let state ← callKeccakF1600 (membershipSeedInput label seed root)
+  let state ← callKeccakF1600 (membershipSeedInput (keccak256 LeanDa.membershipLabel) seed root)
   let (challenge, _) ← squeeze callKeccakF1600 ⟨state, []⟩
   pure challenge
 
@@ -161,14 +160,13 @@ def roundsCall : KeccakState → List (E × E) → OracleComp KeccakCalls (List 
 def absorbAllCall (sponge : Sponge) (xs : List E) : OracleComp KeccakCalls Sponge :=
   xs.foldlM (fun sponge x ↦ absorb callKeccakF1600 sponge x dsObserve) sponge
 
-/-- **Checking a batching record** under `seed`: the digest of leanVM's batching label, the
-batching's seed call, the cells of the count of children absorbed, then for each child its
-statement's digest and its cells absorbed, the lambdas' challenge squeezed, then the rounds; the
-lambdas' challenge and the rounds'. -/
+/-- **Checking a batching record** under `seed`: the batching's seed call, with the Keccak-256
+digest of leanVM's batching label as a constant, the cells of the count of children absorbed, then
+for each child its statement's digest and its cells absorbed, the lambdas' challenge squeezed, then
+the rounds; the lambdas' challenge and the rounds'. -/
 def BatchingRecord.check (seed : Digest) (r : BatchingRecord) :
     OracleComp KeccakCalls (E × List E) := do
-  let label ← callKeccak256 batchingLabel
-  let state ← callKeccakF1600 (seedInput seed label)
+  let state ← callKeccakF1600 (seedInput seed (keccak256 batchingLabel))
   let sponge ← absorbAllCall ⟨state, []⟩ (Guest.Batch.childCountCells r.children.length)
   let sponge ← r.children.foldlM (fun sponge child ↦ do
       let digest ← statementDigestCall seed child.statement
