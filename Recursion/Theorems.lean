@@ -113,7 +113,7 @@ awareness nor collision resistance with probability at most the Keccak-f evaluat
 theorem aggregationSoundness (keccakCost : ℕ)
     (hKeccak : ∀ (A : Cost.MachineProgram) (depth budget : ℕ),
       Pr[message | ∃ o ∈ A.treeOutput budget message, EscapeOnMessage depth message o] ≤
-          keccakEvaluations keccakCost depth budget * roundError +
+          keccakEvaluations keccakCost depth budget * roundError Guest.guestProgram +
             (A.size : ℝ≥0∞) * budget * 2⁻¹ ^ 256 ∧
         Pr[message | ∃ o ∈ A.treeOutput budget message, BadBatchingOnMessage depth message o] ≤
           keccakEvaluations keccakCost depth budget * batchingError +
@@ -128,7 +128,7 @@ theorem aggregationSoundness (keccakCost : ℕ)
       keccakEvaluations keccakCost depth budget * (2⁻¹ ^ 128 + 2⁻¹ ^ 177) +
         3 * (A.size : ℝ≥0∞) * budget * 2⁻¹ ^ 256 := by
   obtain ⟨h1, h2, h3⟩ := hKeccak A depth budget
-  simp only [messageProbability] at h1 h2 h3 ⊢
+  simp only [uniformProbability] at h1 h2 h3 ⊢
   set μ := (Cslib.Probability.PMF.uniformOfFintype HashSig.Message).toOuterMeasure
   let S1 := {message | ∃ o ∈ A.treeOutput budget message, EscapeOnMessage depth message o}
   let S2 := {message | ∃ o ∈ A.treeOutput budget message, BadBatchingOnMessage depth message o}
@@ -156,7 +156,7 @@ theorem aggregationSoundness (keccakCost : ℕ)
         (keccakEvaluations keccakCost depth budget * ((2 ^ 14 - 1) * 2⁻¹ ^ 192) +
           (A.size : ℝ≥0∞) * budget * 2⁻¹ ^ 256) := by
       gcongr
-      · exact roundError_le
+      · exact roundError_le _
       · exact membershipError_le
     _ = keccakEvaluations keccakCost depth budget *
             (2⁻¹ ^ 128 + (17 * 2⁻¹ ^ 191 + (2 ^ 14 - 1) * 2⁻¹ ^ 192)) +

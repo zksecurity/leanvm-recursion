@@ -54,7 +54,7 @@ open scoped ENNReal
 /-! ## The constants -/
 
 /-- **The round error is at most `2^-128`.** -/
-theorem roundError_le : roundError ≤ 2⁻¹ ^ 128 :=
+theorem roundError_le (prog : LeanIsaProgram) : roundError prog ≤ 2⁻¹ ^ 128 :=
   iSup₂_le fun input h ↦ LeanVM.Protocol.EndToEnd.Sound.leanVmCert_bound _ input h
 
 /-- **The batching error is `17·2^-191`.** -/

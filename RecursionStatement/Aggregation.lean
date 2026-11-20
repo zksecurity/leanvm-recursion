@@ -26,7 +26,7 @@ message enters every challenge of the proof of a statement that lists a claim on
 **The adversary** is a program `A` of leanVM's cost machine, run within a budget on a uniformly
 random leanXMSS message, its output parsed as a tree output (`A.treeOutput budget message`).
 `Pr[message | E]` is the probability that a uniformly random message has the property `E`
-(`messageProbability`).
+(`uniformProbability`).
 
 **The claims on the message are held** (`MessageClaimsHeld depth message o`) when every leanXMSS and
 leanSPHINCS claim of the root statement on the message has a raw signature in the tree extracted
@@ -70,7 +70,7 @@ each proof of a tree extracted down to `depth` levels, which has at most `maxTre
 
 **The hypothesis**, written out in `AggregationSoundness`: for every program, depth and budget,
 each of the three events has probability at most the Keccak-f evaluations in play times the error
-of its challenge (`roundError`, `batchingError`, `membershipError`), plus `A.size·budget·2^-256`.
+of its challenge (`roundError` at the guest program, `batchingError`, `membershipError`), plus `A.size·budget·2^-256`.
 The bound is vacuous when the evaluations in play reach `2^128`. The hypothesis is modelled on
 zero-testing [LS24, FS26] (references in `docs/games.md`), which those papers define for polynomial
 commitments, asymptotically.
@@ -128,13 +128,14 @@ open scoped ENNReal
 
 /-! ## The adversary -/
 
-/-- **The probability that a uniformly random message has the property `E`.** -/
-noncomputable def messageProbability (E : HashSig.Message → Prop) : ℝ≥0∞ :=
-  let uniform := Cslib.Probability.PMF.uniformOfFintype HashSig.Message
-  uniform.toOuterMeasure {message | E message}
+/-- **The probability that a uniformly random element of the finite type `α` has the property
+`E`**: a message, or a salt. -/
+noncomputable def uniformProbability {α : Type} [Fintype α] [Nonempty α] (E : α → Prop) : ℝ≥0∞ :=
+  let uniform := Cslib.Probability.PMF.uniformOfFintype α
+  uniform.toOuterMeasure {x | E x}
 
-/-- `Pr[message | E]`: the probability that a uniformly random message has the property `E`. -/
-notation3 "Pr[" (...) " | " r:(scoped E => messageProbability E) "]" => r
+/-- `Pr[x | E]`: the probability that a uniformly random `x` has the property `E`. -/
+notation3 "Pr[" (...) " | " r:(scoped E => uniformProbability E) "]" => r
 
 /-- A byte: its number modulo `2^8`. -/
 instance : Cost.MachineDecoding UInt8 where
@@ -148,15 +149,20 @@ instance : Cost.MachineDecoding TreeOutput where
         ← Cost.decodeValue r⟩
     | _ => none
 
-/-- **The tree output of a program on a message**: the program run on the message, its output if
-the run's price is at most the budget, parsed as a tree output. The run's fuel, a bound on its
-nested calls, is the budget, as each call costs at least `1`. -/
-def _root_.LeanVM.Cost.MachineProgram.treeOutput (A : Cost.MachineProgram) (budget : ℕ)
-    (message : HashSig.Message) : Option TreeOutput := do
-  let input := Cost.encodeValue message
+/-- **A program's output within a budget**: the program run on the input, its output if the run's
+price is at most the budget. The run's fuel, a bound on its nested calls, is the budget, as each
+call costs at least `1`. -/
+def _root_.LeanVM.Cost.MachineProgram.outputWithinBudget (A : Cost.MachineProgram) (budget : ℕ)
+    (input : Cost.MachineValue) : Option Cost.MachineValue := do
   let (output, price) ← Cost.runMachineProgram A budget input
   guard (price ≤ budget)
-  Cost.decodeValue output
+  pure output
+
+/-- **The tree output of a program on an input** (a message, or a salt and its seed): the program's
+output on the encoded input within the budget, parsed as a tree output. -/
+def _root_.LeanVM.Cost.MachineProgram.treeOutput (A : Cost.MachineProgram) (budget : ℕ)
+    {α : Type} [Cost.MachineEncoding α] (input : α) : Option TreeOutput :=
+  (A.outputWithinBudget budget (Cost.encodeValue input)).bind Cost.decodeValue
 
 /-! ## The claims on the message -/
 
@@ -258,15 +264,15 @@ noncomputable def keccakEvaluations (keccakCost depth budget : ℕ) : ℝ≥0∞
   let verifierCalls := (12674 : ℝ≥0∞) * maxTreeNodes depth
   paidFor + verifierCalls
 
-/-- **The round error of leanVM's proof system**: the largest error of a group of challenges in
-leanVM's round-by-round soundness proof (the escape bound of `leanVmCert` at a group, over public
-inputs and boundaries), discounted by the proof of work before the group. The bad sets of an escape
-over a partial list are `BadChallenges`, whose share `badChallengesDensity` bounds by the same
-`2^-128`. -/
-noncomputable def roundError : ℝ≥0∞ :=
+/-- **The round error of leanVM's proof system** for the program `prog`: the largest error of a
+group of challenges in leanVM's round-by-round soundness proof (the escape bound of `leanVmCert` at
+a group, over public inputs and boundaries), discounted by the proof of work before the group. The
+bad sets of an escape over a partial list are `BadChallenges`, whose share `badChallengesDensity`
+bounds by the same `2^-128`. -/
+noncomputable def roundError (prog : LeanIsaProgram) : ℝ≥0∞ :=
   ⨆ (input : PublicInput) (h : List Ev),
     let proofOfWork := (2 : ℝ≥0∞)⁻¹ ^ min (grindBits h) 64
-    let groupError := (LeanVM.Protocol.EndToEnd.Sound.leanVmCert Guest.guestProgram input).ε h
+    let groupError := (LeanVM.Protocol.EndToEnd.Sound.leanVmCert prog input).ε h
     proofOfWork * groupError
 
 /-- **The batching error**: the largest share of a batching challenge's values that are bad for the
@@ -294,7 +300,7 @@ def AggregationSoundness : Prop :=
   ∀ keccakCost : ℕ,
     (∀ (A : Cost.MachineProgram) (depth budget : ℕ),
       Pr[message | ∃ o ∈ A.treeOutput budget message, EscapeOnMessage depth message o] ≤
-          keccakEvaluations keccakCost depth budget * roundError +
+          keccakEvaluations keccakCost depth budget * roundError Guest.guestProgram +
             (A.size : ℝ≥0∞) * budget * 2⁻¹ ^ 256 ∧
         Pr[message | ∃ o ∈ A.treeOutput budget message, BadBatchingOnMessage depth message o] ≤
           keccakEvaluations keccakCost depth budget * batchingError +
