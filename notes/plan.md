@@ -19,8 +19,8 @@ Decisions taken:
 
 1. The tree theorem with the salted guest and the extractor as hypotheses. Done (`saltedAggregationSoundness`).
 2. Distinct nodes, the bound in the adversary's own bit length, the count of checking evaluations proved. Done.
-3. The erasure-decoding extractor. Its definition and its statement about one proof with the densities are done (`extractE`, `erasureStatementAboutOneProof`). Open: the salted tree, the awareness event and the proof game moved onto it; the fast erasure decoder (a candidate for CompPoly); the extractor as a program of the cost machine with its price, which discharges the extractor hypothesis.
-4. The local games against an ideal permutation, within the hypothesis's bounds. Done for four games without advice. Open: the game of a proof's challenge groups; adversaries with advice (preset permutation edges, the salted specification's lemma S1); then the transfer theorem from preset edges to advice (Coretti, Dodis, Guo, CRYPTO 2018, Theorem 1), formalized.
+3. The erasure-decoding extractor. Done: its definition and its statement about one proof with the densities (`extractE`, `erasureStatementAboutOneProof`), and the salted tree, the awareness event and the proof game on it. Open: the fast erasure decoder (a candidate for CompPoly); the extractor as a program of the cost machine with its price, which discharges the extractor hypothesis.
+4. The local games against an ideal permutation, within the hypothesis's bounds. Done for all five games without advice (`saltedIdealTheorems`, `SaltedLocalGamesRpm`). Open: adversaries with advice (preset permutation edges, the salted specification's lemma S1); then the transfer theorem from preset edges to advice (Coretti, Dodis, Guo, CRYPTO 2018, Theorem 1), formalized.
 5. The seed in the public input, in the fork of leanVM's formalization. It removes the seed-link game and its term.
 6. The salted guest and its correctness proof, in the fork. It removes the guest hypothesis.
 7. README, `docs/` and the report rewritten around the salted theorem, with the theorem on a random message removed.
