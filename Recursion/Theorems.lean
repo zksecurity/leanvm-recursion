@@ -28,6 +28,7 @@ public import Recursion.Salted.Evaluations
 public import Recursion.Extractor.Valid
 public import Recursion.Extractor.Replay
 public import Recursion.Extractor.FrontDoom
+public import Recursion.Extractor.TheoremE
 public import Recursion.Extractor.Larger
 public import Recursion.Extractor.QueryDensity
 public import Recursion.Extractor.Reduce
@@ -337,6 +338,15 @@ theorem queryGroupNeverBad (prog : LeanVM.Semantics.LeanIsaProgram)
     (input : LeanVM.Semantics.PublicInput) : QueryGroupNotBad prog input :=
   queryGroupNotBad prog input
 
+/-- **The deployed thresholds separate**: `A_i ≥ 2^κ_i + 1` and `t_i < A_i` at every level of every
+admissible shape. -/
+theorem deployedThresholdsSeparate : ThresholdsSeparate := thresholdsSeparate
+
+/-- **Theorem E, the statement about one proof for the erasure-decoding extractor.** -/
+theorem erasureStatementAboutOneProof (prog : LeanVM.Semantics.LeanIsaProgram)
+    (input : LeanVM.Semantics.PublicInput) : ErasureCore prog input :=
+  erasureCore prog input
+
 end
 end Recursion
 
@@ -595,6 +605,14 @@ end Recursion
 /-- info: 'Recursion.queryGroupNeverBad' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Recursion.queryGroupNeverBad
+
+/-- info: 'Recursion.deployedThresholdsSeparate' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.deployedThresholdsSeparate
+
+/-- info: 'Recursion.erasureStatementAboutOneProof' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.erasureStatementAboutOneProof
 
 /-- info: 'Recursion.replayHistory_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
