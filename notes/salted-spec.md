@@ -193,12 +193,12 @@ All games are played for a salt $\rho$ and its seed $\sigma$. A player receives 
 
 - **CR.** Output a list of byte strings, each starting with $\sigma$ or equal to $\rho \,\|\, \text{tag} \,\|\, \text{bytecode}$. Win if two different ones have one Keccak-256 digest, or one has the zero digest.
 - **ZT-P (a proof's challenge groups).** Output a list $L$ of byte strings and pairs of a public input of eight lanes and a proof of the guest. Win if $L$ with the IV input has no collision under $H^*$ and some pair has a witness escape on $L$: the verifier with IV $\sigma$ accepts, and on the history read through $L$ a group of challenges leaves leanVM's doom, opening no column or over committed words that $L$ holds completely (`WitnessEscape` at the answers $H^*$ and $f$).
-- **ZT-B (batching).** Output pairs of the claims of at most 16 children, each of the bytecode's shape, and batching hints. Win if some pair has a bad batching challenge (`BatchBad`) in the batching transcript seeded with $f(\sigma \,\|\, \lambda_B \,\|\, 0)$.
+- **ZT-B (batching).** Output pairs of the claims of at most 16 children, each of the bytecode's shape, and batching hints whose message list has $n_B = \log_2|\text{bytecode}|$ rounds. Win if some pair has a bad batching challenge (`BatchBad`) in the batching transcript seeded with $f(\sigma \,\|\, \lambda_B \,\|\, 0)$.
 - **ZT-M (membership).** Output pairs of a root $R$ and a matrix of 1 to 1024 rows of $2^{15}$ symbols. Win if some matrix commits to $R$ under $H_\sigma$, every row passes leanDA's test at $z_\sigma(R)$, and a row is not a codeword.
 
-The last three are zero-testing in the sense of [ZT26, Definition 11, p. 11] with a key: a hash and a commitment have the property for a map from messages to polynomials if it is hard to find a message whose polynomial is not zero and vanishes at the hash of the commitment. [ZT26, Remark 5, p. 11] says that the map must not be able to call the hash. Here the data is in the clear in ZT-B, under a Merkle root in ZT-M, and under Merkle roots read through a list in ZT-P.
+The last three are modelled on zero-testing in the sense of [ZT26, Definition 11, p. 11] with a key; ZT-M is an instance, while in ZT-B and ZT-P the polynomial of a later challenge depends on earlier challenges, which [ZT26, Remark 5] excludes. The definition: a hash and a commitment have the property for a map from messages to polynomials if it is hard to find a message whose polynomial is not zero and vanishes at the hash of the commitment. [ZT26, Remark 5, p. 11] says that the map must not be able to call the hash. Here the data is in the clear in ZT-B, under a Merkle root in ZT-M, and under Merkle roots read through a list in ZT-P.
 
-**Two changes against the earlier statement of these games.** ZT-B asks for children of the bytecode's shape, which closes a point the first referee left open (section 4.6). CR counts a zero digest, so that the case "the derived DA claim has the zero digest" of lemma 2 is charged.
+**Two changes against the earlier statement of these games.** ZT-B asks for children of the bytecode's shape, which closes a point the first referee left open (section 4.6), and for hints of $n_B$ rounds: a round's gap polynomial depends on the number of rounds, and without the condition one call carries up to $2(n_B+1)$ bad challenges ([spec-referee.md](spec-referee.md), section 3.1). At an explained node whose deferred claim has the bytecode's shape the hints have $n_B$ rounds, so the reduction is unaffected. CR counts a zero digest, so that the case "the derived DA claim has the zero digest" of lemma 2 is charged.
 
 ### 3.2 The three densities
 
@@ -538,7 +538,7 @@ It is $\mathrm{LI}(\tau)$ for the programs of the form "$A$, then the extractor,
 | Lemma 4 for readers | 4.5 | Proved here; the restatement the first referee asked for, not refereed in this form |
 | CR in the two-oracle model | 4.6 | Proved here and refereed |
 | ZT-M in the two-oracle model | 4.6 | Proved here and refereed |
-| ZT-B in the two-oracle model | 4.6 | Proved here and not refereed; uses `parseChild_childCells` and the degrees behind `batchε_eq_pow` |
+| ZT-B in the two-oracle model | 4.6 | Proved here; refereed, correct for hints of $n_B$ rounds ([spec-referee.md](spec-referee.md)); uses `parseChild_childCells` and the degrees behind `batchε_eq_pow` |
 | ZT-P in the two-oracle model | 4.6 | Proved here and not refereed, from `escapeInBadChallenges`, `badChallengesDensity`, `leanVmCert_bound`, `reachable_of_prefix`; their proofs not read |
 | $\delta_P \le 2^{-127}$ | 3.2 | From the two Lean theorems, for the present verifier program |
 | $\delta_P \le 2^{-128}$ | 3.2 | From the row above and (Q), which is argued here from the program's text; `mustOpen_queryFrag` is the Lean lemma for query groups, and for the other groups there is no Lean statement |
