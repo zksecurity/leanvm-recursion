@@ -17,10 +17,10 @@ public import Recursion.Aggregation
 `saltedAggregationSoundness` proves `SaltedAggregationSoundness`: the reduction
 (`saltedReduction`) bounds the bad event by the reduction program's winning probabilities in the
 five local games, the hypothesis on Keccak bounds each at the reduction program's bit length and
-budget, and the densities' bounds (`roundError_le`, `batchingError_eq`, `membershipError_le`,
+budget, and the densities' bounds (`batchingError_eq`, `membershipError_le`,
 `batching_add_membership_le`) give the numbers: the five bounds sum to
 `2e(δ_P + δ_B + δ_M) + 43e²·2^-256 + (12(S+512) + 2)e²·2^-256 + 8e²·2^-508` and five advice terms,
-with `δ_P ≤ 2^-128` and `δ_B + δ_M ≤ 2^-177`. The hypothesis is applied at the reduction program,
+with `δ_P = proofError = 2^-128` and `δ_B + δ_M ≤ 2^-177`. The hypothesis is applied at the reduction program,
 whose bit length is at most the adversary's and the bits the reduction adds
 (`bitLength_reductionProgram_le`), and the bound grows with the bit length.
 -/
@@ -56,7 +56,7 @@ theorem saltedAggregationSoundness : SaltedAggregationSoundness := by
   rw [bounds_sum]
   unfold adviceBound
   gcongr
-  · exact roundError_le _
+  · exact le_rfl
   · rw [batchingError_eq]
     exact (add_le_add le_rfl membershipError_le).trans batching_add_membership_le
 

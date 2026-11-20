@@ -22,9 +22,11 @@ public import Recursion.Salted.Node
 * **`saltedTreeRecordsWin`**: the statement `SaltedTreeRecordsWin`. On a bad event every case
   above but awareness is a win of a local game by the records of the tree (`treeRecords`): a
   collision among the listed inputs, two statements' strings, a DA claim and the derived one, or the
-  zero digest, wins the collision game; a decoded seed other than `σ` the seed-link game; a witness
-  escape without a collision among the listed inputs the proof game; a bad batching the batching
-  game; a matrix with a row that is not a codeword the membership game.
+  zero digest, wins the collision game; a decoded seed other than `σ` the seed-link game; a bad
+  group without an opening or an unsupported member passing the query group of a level whose word
+  is complete, with acceptance through the list and without a collision among the listed inputs,
+  the proof game; a bad batching the batching game; a matrix with a row that is not a codeword the
+  membership game.
 -/
 
 namespace Recursion.Salted

@@ -16,7 +16,7 @@ With every call answered by Keccak-256 and Keccak-f[1600] (`keccakAnswers`, `kec
 every computation of `RecursionStatement/Salted/Generic.lean` has the value of the function of the
 salted statement library it follows (`seedWith_keccak`, `statementDigestWith_keccak`,
 `membershipChallengeWith_keccak`, `childClaimsWith_keccak`, `batchingSeedWith_keccak`,
-`commitCellsM_some_eq`), and each game with answers is the game of
+`commitCellsM_some_eq`, `keyedAnswersWith_keccak`), and each game with answers is the game of
 `RecursionStatement/Salted/Games.lean` (**`saltedGamesWithAnswersAtKeccak`**).
 -/
 
@@ -188,11 +188,27 @@ theorem winsMembershipWith_keccak (G : SaltedGuest) (salt : Salt) (records : Lis
   · rintro ⟨r, hr, ho, hn⟩
     exact ⟨_, rfl, r, hr, _, rfl, ho, hn⟩
 
+theorem keyedAnswersWith_keccak (G : SaltedGuest) (seed : Digest) :
+    keyedAnswersWith keccakAnswers G seed = keyedAnswers G.program seed := by
+  funext x
+  simp only [keyedAnswersWith, keyedAnswers, keyedHashWith, keyedHash]
+  split <;> rfl
+
+theorem winsProofWith_keccak (G : SaltedGuest) (salt : Salt) (records : ProofRecords) :
+    WinsProofWith keccakAnswers keccakPermAnswers G salt records ↔ WinsProof G salt records := by
+  simp only [WinsProofWith, seedWith_keccak, statementDigestWith_keccak, Option.some.injEq,
+    keyedAnswersWith_keccak, WinsProof]
+  constructor
+  · rintro ⟨_, rfl, -, hc, r, hr, _, rfl, h⟩
+    exact ⟨hc, r, hr, h⟩
+  · rintro ⟨hc, r, hr, h⟩
+    exact ⟨_, rfl, fun x _ ↦ by simp [keyedAnswers], hc, r, hr, _, rfl, h⟩
+
 /-- **The games with answers, at the deployed Keccak, are the games.** -/
 theorem saltedGamesWithAnswersAtKeccak : SaltedGamesWithAnswersAtKeccak :=
   fun G salt r ↦ ⟨winsCollisionWith_keccak G salt r.collisions,
     winsSeedLinkWith_keccak G salt r.seedLinks, winsBatchingWith_keccak G salt r.batchings,
-    winsMembershipWith_keccak G salt r.matrices⟩
+    winsMembershipWith_keccak G salt r.matrices, winsProofWith_keccak G salt r.proofs⟩
 
 end
 end Recursion.Salted
