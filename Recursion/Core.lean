@@ -17,19 +17,23 @@ public import Recursion.Total
 /-!
 # The single-proof core
 
-`singleProofCore`. Let the verifier accept at Keccak and the
-extractor fail on the list `L`. Write `Hl` for the answers the list explains (`listedTable`).
+`singleProofCoreWith`, at any hash answers `hash` and permutation answers `perm`. Let the run
+with them accept and the extractor fail on the list `L`. Write `Hl` for the answers the list
+explains (`listedTable`).
 
-1. Unless `Unlisted`, the run accepts with `Hl` (`verify_keccak` for the full answers).
+1. Unless `Unlisted`, the run accepts with `Hl`.
 2. Unless `Collision`, `Hl` is injective.
 3. The root's accepted openings under `Hl` are listed: they climb through answered inputs, which
    are listed or the IV input, and the IV input, of `9 + 8n` bytes, is no leaf (`8w` bytes) and
    no node (`64` bytes) (`rootListed_listedTable`). So extraction from the list
    (`extract_of_extracted_listed`) gives the extractor's failure as the proof's extractor's,
-   `¬ Extracted`, on the cache of `Hl` and Keccak-f[1600].
+   `¬ Extracted`, on the cache of `Hl` and `perm`.
 4. leanVM's `doomed_of_not_extracted` then gives a doomed boundary on the listed history, and
    escape from doom (`escape_of_doomedRun`) a group that leaves doom; its boundary's committed
    words are complete or not.
+
+`singleProofCore` is the core at the deployed Keccak: leanVM's verifier accepts with Keccak-256's
+and Keccak-f[1600]'s answers (`verify_keccak`).
 -/
 
 namespace Recursion
@@ -118,6 +122,43 @@ theorem collision_of_not_answersInj {prog : LeanIsaProgram} {hash : Bytes → Op
 
 /-! ## The core -/
 
+/-- **The single-proof core at any answers**: for hash answers `hash` (the IV among them, at the IV
+input) and permutation answers `perm`, an accepted run from which leanVM's extractor on the answers
+at the listed inputs returns no valid execution has an unlisted input, a collision among the listed
+inputs, or an escape from doom over incomplete or complete words. -/
+theorem singleProofCoreWith (prog : LeanIsaProgram) (input : PublicInput)
+    (hash : Bytes → Option Digest) (perm : KeccakState → Option KeccakState) (π : Proof)
+    (L : List Bytes) (hfull : Accepted prog input hash perm π)
+    (hext : ¬ ∃ t, Extraction.extract prog input (bytecodeWords prog)
+      (listedAnswers hash L) L π = some t ∧ ValidExecution prog input t) :
+    Unlisted prog input hash perm L π ∨ Collision prog hash L ∨
+      IncompleteQueryEscape prog input hash perm L π ∨ WitnessEscape prog input hash perm L π := by
+  by_cases hU : Rom.verify (listedTable prog hash L) perm (seedOf prog input)
+      (programOf prog input) π = some true
+  swap
+  · exact Or.inl ⟨hfull, hU⟩
+  by_cases hinj : AnswersInj (listedTable prog hash L)
+  swap
+  · exact Or.inr (Or.inl (collision_of_not_answersInj hinj))
+  let c : KeccakCalls.QueryCache := ⟨fun t ↦ Sum.casesOn
+    (motive := fun t ↦ Option (KeccakCalls.Range t)) t
+    (fun x ↦ listedTable prog hash L x) (fun s ↦ perm s)⟩
+  have hv : Rom.verify (fun x ↦ c (.inl x)) (fun s ↦ c (.inr s))
+      (leanVmSeed (bytecodeWords prog) (publicInputDigest input))
+      (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) π = some true := hU
+  have hne : ¬ Extracted prog input c π := by
+    intro hx
+    obtain ⟨t, ht, hvalid⟩ := extract_of_extracted_listed (keys := L) hv
+      (fun x y v h1 h2 ↦ hinj x y v (listedAnswers_le _ _ h1) (listedAnswers_le _ _ h2))
+      (fun _ _ _ root ht w _ _ ↦ rootListed_listedTable prog hash L root ht w) hx
+    exact hext ⟨t, by rwa [listedAnswers_listedTable] at ht, hvalid⟩
+  obtain ⟨h₀, hp, hb, hD⟩ := doomed_of_not_extracted prog input hv hne
+  obtain ⟨h, h_e, -, hpe, hbh, hg, hDh, hDe⟩ := escape_of_doomedRun _ hinj hv hp hb hD
+  by_cases hc : OpensColumns h h_e → CompleteAt prog input hash perm L π h
+  · exact Or.inr (Or.inr (Or.inr ⟨hfull, h, h_e, ⟨hpe, hbh, hg, hDh, hDe⟩, hc⟩))
+  · rw [Classical.not_imp] at hc
+    exact Or.inr (Or.inr (Or.inl ⟨hfull, h, h_e, ⟨hpe, hbh, hg, hDh, hDe⟩, hc⟩))
+
 /-- **The single-proof core at the deployed Keccak.** -/
 theorem singleProofCore (prog : LeanIsaProgram) (input : PublicInput) (π : Proof) (L : List Bytes)
     (hacc : Id.run (LeanVM.leanVmVerifier keccakF1600 prog input π) = true)
@@ -126,33 +167,8 @@ theorem singleProofCore (prog : LeanIsaProgram) (input : PublicInput) (π : Proo
     Unlisted prog input keccakAnswers keccakPermAnswers L π ∨
       Collision prog keccakAnswers L ∨
       IncompleteQueryEscape prog input keccakAnswers keccakPermAnswers L π ∨
-      WitnessEscape prog input keccakAnswers keccakPermAnswers L π := by
-  have hfull := verify_keccak hacc
-  by_cases hU : Rom.verify (listedTable prog keccakAnswers L) keccakPermAnswers (seedOf prog input)
-      (programOf prog input) π = some true
-  swap
-  · exact Or.inl ⟨hfull, hU⟩
-  by_cases hinj : AnswersInj (listedTable prog keccakAnswers L)
-  swap
-  · exact Or.inr (Or.inl (collision_of_not_answersInj hinj))
-  let c : KeccakCalls.QueryCache := ⟨fun t ↦ Sum.casesOn
-    (motive := fun t ↦ Option (KeccakCalls.Range t)) t
-    (fun x ↦ listedTable prog keccakAnswers L x) (fun s ↦ keccakPermAnswers s)⟩
-  have hv : Rom.verify (fun x ↦ c (.inl x)) (fun s ↦ c (.inr s))
-      (leanVmSeed (bytecodeWords prog) (publicInputDigest input))
-      (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) π = some true := hU
-  have hne : ¬ Extracted prog input c π := by
-    intro hx
-    obtain ⟨t, ht, hvalid⟩ := extract_of_extracted_listed (keys := L) hv
-      (fun x y v h1 h2 ↦ hinj x y v (listedAnswers_le _ _ h1) (listedAnswers_le _ _ h2))
-      (fun _ _ _ root ht w _ _ ↦ rootListed_listedTable prog keccakAnswers L root ht w) hx
-    exact hext ⟨t, by rwa [listedAnswers_listedTable] at ht, hvalid⟩
-  obtain ⟨h₀, hp, hb, hD⟩ := doomed_of_not_extracted prog input hv hne
-  obtain ⟨h, h_e, -, hpe, hbh, hg, hDh, hDe⟩ := escape_of_doomedRun _ hinj hv hp hb hD
-  by_cases hc : OpensColumns h h_e → CompleteAt prog input keccakAnswers keccakPermAnswers L π h
-  · exact Or.inr (Or.inr (Or.inr ⟨hfull, h, h_e, ⟨hpe, hbh, hg, hDh, hDe⟩, hc⟩))
-  · rw [Classical.not_imp] at hc
-    exact Or.inr (Or.inr (Or.inl ⟨hfull, h, h_e, ⟨hpe, hbh, hg, hDh, hDe⟩, hc⟩))
+      WitnessEscape prog input keccakAnswers keccakPermAnswers L π :=
+  singleProofCoreWith prog input keccakAnswers keccakPermAnswers π L (verify_keccak hacc) hext
 
 end
 end Recursion
