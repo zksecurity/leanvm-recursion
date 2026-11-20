@@ -17,8 +17,11 @@ of its binary encoding `programCode`, in which every number of the program is wr
 literal's numbers, tags, positions, field and function indices, the operations and the lengths of
 lists. A number `n` is written as the count of its binary digits in unary, a zero, then the digits
 (`natCode`, `2·⌊log₂ n⌋ + 3` bits for `n ≥ 1`); a term or a value as the number of its kind, then
-its parts. The machine's `MachineProgram.size` is not such a length: it counts a tag or an index as
-one, whatever its value.
+its parts. A function index, in a call, a closure or a closure value, is written as its distance
+from the index of the function whose body holds it, after a bit for the direction (`indexCode`);
+the code starts with the count of functions. A program placed at other indices of a larger one,
+its indices shifted with it, keeps the code of its bodies. The machine's `MachineProgram.size` is
+not such a length: it counts a tag or an index as one, whatever its value.
 
 **A shifted program** (`MachineProgram.shift k P`) is `P` with every function index raised by `k`:
 in calls, in closures and in the closures of its literals. Placed at the indices `k` to
@@ -52,54 +55,69 @@ def operationIndex : PrimitiveOperation → ℕ
   | .arraySet => 15 | .arrayPush => 16 | .arrayOfList => 17 | .arrayToList => 18
   | .arrayAppend => 19 | .arrayExtract => 20 | .arrayReplicate => 21
 
+/-- **The code of a function index** `f` in the body of function `self`: a bit for the direction,
+then the code of the distance from `self` to `f`. -/
+def indexCode (self f : ℕ) : List Bool :=
+  if self ≤ f then false :: natCode (f - self) else true :: natCode (self - f)
+
 mutual
 
-/-- **The code of a value**: its kind's number, then a number's code, or a tag's or a function
-index's code, the count of its parts and their codes. -/
-def valueCode : MachineValue → List Bool
+/-- **The code of a value** in the body of function `self`: its kind's number, then a number's
+code, or a tag's code, or a function index's code (`indexCode`), the count of its parts and their
+codes. -/
+def valueCode (self : ℕ) : MachineValue → List Bool
   | .nat n => natCode 0 ++ natCode n
   | .constructor tag fields =>
-    natCode 1 ++ natCode tag ++ natCode fields.length ++ valuesCode fields
+    natCode 1 ++ natCode tag ++ natCode fields.length ++ valuesCode self fields
   | .array entries =>
-    natCode 2 ++ natCode entries.toList.length ++ valuesCode entries.toList
-  | .closure f captured => natCode 3 ++ natCode f ++ natCode captured.length ++ valuesCode captured
+    natCode 2 ++ natCode entries.toList.length ++ valuesCode self entries.toList
+  | .closure f captured =>
+    natCode 3 ++ indexCode self f ++ natCode captured.length ++ valuesCode self captured
 
 /-- The codes of values, one after the other. -/
-def valuesCode : List MachineValue → List Bool
+def valuesCode (self : ℕ) : List MachineValue → List Bool
   | [] => []
-  | v :: vs => valueCode v ++ valuesCode vs
+  | v :: vs => valueCode self v ++ valuesCode self vs
 
 end
 
 mutual
 
-/-- **The code of a term**: its kind's number, then the codes of its numbers and of its parts, a
-list of parts preceded by its length's code. -/
-def termCode : Term → List Bool
+/-- **The code of a term** in the body of function `self`: its kind's number, then the codes of its
+numbers and of its parts, a list of parts preceded by its length's code, a function index by
+`indexCode`. -/
+def termCode (self : ℕ) : Term → List Bool
   | .position i => natCode 0 ++ natCode i
-  | .literal v => natCode 1 ++ valueCode v
-  | .primitive o ts => natCode 2 ++ natCode (operationIndex o) ++ natCode ts.length ++ termsCode ts
-  | .constructor tag ts => natCode 3 ++ natCode tag ++ natCode ts.length ++ termsCode ts
-  | .field i t => natCode 4 ++ natCode i ++ termCode t
-  | .case t alts => natCode 5 ++ termCode t ++ natCode alts.length ++ termsCode alts
-  | .letIn t b => natCode 6 ++ termCode t ++ termCode b
-  | .call f ts => natCode 7 ++ natCode f ++ natCode ts.length ++ termsCode ts
-  | .closure f ts => natCode 8 ++ natCode f ++ natCode ts.length ++ termsCode ts
-  | .applyClosure t ts => natCode 9 ++ termCode t ++ natCode ts.length ++ termsCode ts
+  | .literal v => natCode 1 ++ valueCode self v
+  | .primitive o ts =>
+    natCode 2 ++ natCode (operationIndex o) ++ natCode ts.length ++ termsCode self ts
+  | .constructor tag ts => natCode 3 ++ natCode tag ++ natCode ts.length ++ termsCode self ts
+  | .field i t => natCode 4 ++ natCode i ++ termCode self t
+  | .case t alts => natCode 5 ++ termCode self t ++ natCode alts.length ++ termsCode self alts
+  | .letIn t b => natCode 6 ++ termCode self t ++ termCode self b
+  | .call f ts => natCode 7 ++ indexCode self f ++ natCode ts.length ++ termsCode self ts
+  | .closure f ts => natCode 8 ++ indexCode self f ++ natCode ts.length ++ termsCode self ts
+  | .applyClosure t ts => natCode 9 ++ termCode self t ++ natCode ts.length ++ termsCode self ts
 
 /-- The codes of terms, one after the other. -/
-def termsCode : List Term → List Bool
+def termsCode (self : ℕ) : List Term → List Bool
   | [] => []
-  | t :: ts => termCode t ++ termsCode ts
+  | t :: ts => termCode self t ++ termsCode self ts
 
 end
+
+/-- **The codes of the bodies** of the functions `start`, `start + 1`, …, in order. -/
+def bodiesCode : ℕ → List Term → List Bool
+  | _, [] => []
+  | start, t :: ts => termCode start t ++ bodiesCode (start + 1) ts
 
 /-- **The code of a program**: the number of its functions, then their bodies' codes in order. -/
 def programCode (program : MachineProgram) : List Bool :=
-  natCode program.toList.length ++ termsCode program.toList
+  natCode program.toList.length ++ bodiesCode 0 program.toList
 
 /-- **The bit length of a program**: the length of its code, in which every number of the program
-is written out in binary. -/
+is written out in binary and every function index as its distance from the function that holds
+it. -/
 def _root_.LeanVM.Cost.MachineProgram.bitLength (program : MachineProgram) : ℕ :=
   (programCode program).length
 
@@ -222,9 +240,9 @@ def recordsWriter : MachineProgram :=
   #[writerEntry, writerCollisions, writerSeedLinks, writerProofs, writerBatchings, writerMatrices,
     writerNodeCollisions]
 
-/-- **The writer's budget** for a tree of at most `maxTreeNodes depth` nodes: `64` steps a node in
-each of its walks, and `64` for its entry. -/
-def writerBudget (depth : ℕ) : ℕ := 64 * 6 * (maxTreeNodes depth + 1) + 64
+/-- **The writer's budget** for a list of at most `nodes` nodes: `64` steps a node in each of its
+walks, and `64` for its entry. -/
+def writerBudget (nodes : ℕ) : ℕ := 64 * 6 * (nodes + 1) + 64
 
 end
 end Recursion.Salted
