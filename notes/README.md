@@ -7,6 +7,7 @@ They are working documents and are not maintained with the code. Each describes 
 | Note | What it is |
 |---|---|
 | [zero-testing.md](zero-testing.md) | Which assumption on Keccak gives the recursion a bound with a number: the zero-testing notion in the literature, the limits of any such assumption for a fixed hash, and the formulation the theorem's hypothesis is modelled on. |
+| [advice.md](advice.md) | What precomputed advice buys against the theorem's hypothesis: what the literature on salted hashes proves, and a paper argument that a program holding suitable Keccak-256 collisions violates the membership bound for every message. |
 | [astra-diagonalization-boundary.md](astra-diagonalization-boundary.md) | When an opening can predict its own Fiat–Shamir challenge, for a concrete hash. |
 | [astra-duplex-lemma.md](astra-duplex-lemma.md) | A paper proof that a partly listed Merkle word can be opened before the first half of a duplex call, for a permutation split in two halves. |
 | [referee-duplex-lemma.md](referee-duplex-lemma.md) | A referee report on the first part of that proof, checked against the Lean sources. |

@@ -57,7 +57,7 @@ The hypothesis separates what is proved from what is assumed.
 - **Proved: the bad challenges are few.** That `roundError` is at most $2^{-128}$ is leanVM's round-by-round soundness theorem for its proof system (`leanVmCert_bound`), which contains its analysis of WHIR, of the sumchecks and of the proofs of work. That `batchingError` is $17 \cdot 2^{-191}$ is leanVM's theorem on its batching (`batchε_eq_pow`), and that `membershipError` is at most $(2^{14} - 1) \cdot 2^{-192}$ is leanDA's count. The hypothesis is stated with the three errors and the conclusion with their bounds, so these theorems are used in the proof. In the conclusion, $2^{-177}$ is the batching and membership errors, $17 \cdot 2^{-191}$ and $(2^{14} - 1) \cdot 2^{-192}$, rounded up (`batching_add_membership_le`).
 - **Assumed: Keccak does not find them faster than by trying.** A uniformly random challenge is bad with probability equal to the error, so $e$ attempts with random challenges succeed with probability at most $e$ times the error. The hypothesis says that with Keccak's outputs in place of random challenges a program does no better than with the Keccak-f evaluations in play as attempts, up to the term for stored answers. For a random oracle this is a lemma. For a fixed function it is an assumption.
 
-The hypothesis is stated for the events of leanVM's own proof system and not as a general property of Keccak. It is modelled on zero-testing [LS24, FS26] (see [the five games](docs/games.md)). The module docstring of `RecursionStatement/Aggregation.lean` says where the message enters the challenges and describes the scenarios the hypothesis is shaped against.
+The hypothesis is stated for the events of leanVM's own proof system and not as a general property of Keccak. It is not expected to hold for every program: a program that contains Keccak-256 collisions can violate it (see "A limit of the hypothesis" below). It is modelled on zero-testing [LS24, FS26] (see [the five games](docs/games.md)). The module docstring of `RecursionStatement/Aggregation.lean` says where the message enters the challenges and describes the scenarios the hypothesis is shaped against.
 
 **The event.**
 
@@ -154,6 +154,8 @@ The set depends on $L'$, and for a fixed function there is no canonical largest 
 - the hypothesis of the theorem: correlation intractability for the witness, batching and membership relations, with a number, on transcripts that absorb a uniformly random message;
 - collision resistance of Keccak-256, which the theorem's event excludes;
 - binding of leanDA's commitment, for what `DaHeld` means.
+
+**A limit of the hypothesis.** The hypothesis is stated for every program, and a program can contain Keccak-256 collisions. With a few colliding DA cells written into it, one DA root has many openings, and once the challenge is known one of them passes the membership test with a row that is not a codeword. The message does not prevent this, because the Merkle and DA hashing does not absorb it. In the random-permutation model with precomputed advice such a program violates the hypothesis's membership bound for every message, by a paper argument ([notes/advice.md](notes/advice.md)). So the hypothesis is not expected to hold for every program, and the theorem bounds nothing where it fails. Finding such collisions is at least as hard as finding a Keccak-256 collision, so this is a limit of the statement and not an attack on leanVM.
 
 **Assumed about provers:**
 
@@ -388,6 +390,7 @@ Documents:
 |---|---|
 | `docs/games.md` | The five games in detail, with the argument for each assumption. |
 | `docs/report.pdf`, `docs/report.tex` | A short report in the style of a paper. |
+| `notes/` | Research and design notes written by LLM agents during the work. They are not maintained with the code. |
 
 ## Building
 
