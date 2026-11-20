@@ -342,11 +342,6 @@ theorem escRet_passes_le {h : List Ev} {q : QueryPoint} (hq : queryPoint prog in
           hr (fun q' hq' ↦ by rw [hword]; exact hl q' hq') lam
         rw [hword] at henf
         rw [henf] at heq
-        clear henf hεq h1 h2 hΛ hsep hW
-        revert hno hκ V
-        generalize q.code q.pt.k = P
-        generalize q.code (q.pt.k + 1) = P'
-        intro hκ hno V hV hns heq
         exact hno V hV (fun hsup ↦ hns ⟨hκ, hsup⟩) heq
     · have h0 : escRet (fun g _ ↦ ¬ q.Passes (commits h) g) h []
           (queryFrag ((q.code q.pt.k).κ + (q.code q.pt.k).R) q.pt.level.queries q.pt.k) = 0 := by
