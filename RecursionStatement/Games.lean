@@ -1,8 +1,8 @@
 /-
   RecursionStatement.Games
 
-  The five games of a tree adversary against Keccak, the advantages of awareness and collision,
-  and the program that referees the witness-CI game.
+  The five games of a tree adversary against Keccak, and the program that referees the witness-CI
+  game.
 -/
 
 module
@@ -18,10 +18,13 @@ outputs, next to its root statement and proof, the list of the Keccak-256 inputs
 the tree extractor reads only that list. An accepted root whose claims the extracted tree does not
 hold is then one of five breaks (`Recursion.applicationSoundness`), each a game the tree adversary
 plays: awareness, a knowledge assumption on the prover, and four games on Keccak's outputs, the
-fifth being the membership challenge the outer verifier derives from the DA root. The end statement
-(`RecursionStatement/Fresh.lean`) bounds the three correlation-intractability games at claims on a
-fresh message, under a hypothesis on Keccak, and keeps awareness and collision resistance as
-advantages.
+fifth being the membership challenge the outer verifier derives from the DA root.
+
+The end statement (`RecursionStatement/Aggregation.lean`) uses the games in two places. Awareness
+and collision resistance are in the bounded event: the root is accepted, a claim on a uniformly
+random message is not held, and the output breaks neither awareness nor collision resistance. The
+three correlation-intractability games are in the hypothesis on Keccak, where the message enters
+the challenges (`EscapeOnMessage`, `BadBatchingOnMessage`, `BadMembershipOnMessage`).
 
 **Doom.** leanVM proves its verifier sound round by round. Its proof defines a *doom* predicate on
 the prefixes of a transcript, the state function of round-by-round soundness: it holds at the start
@@ -33,8 +36,8 @@ Keccak that falls into the set of bad challenges of its round. leanVM's doom is 
 reads each committed word on its listed columns, those with an opening the list explains; the other
 columns are left empty.
 
-**The games**, each a predicate on the tree adversary's output (`TreeOutput`), for a decoder
-program `D` and a depth `d`:
+**The games**, each a predicate on the tree adversary's output (`TreeOutput`) and the tree
+extracted from it down to `depth` levels:
 
 * **Awareness** (`BreaksAwareness`): the adversary knows what it hashes. It is broken when, at some
   node of the extracted tree, the accepted run hashes an input outside the list (`Unlisted`), or a
@@ -69,9 +72,6 @@ program `D` and a depth `d`:
   the outer verifier derives from the DA root with the same digest (`DaClaimCollision`, two
   different inputs of Keccak-256 with one digest).
 
-The advantages of awareness and of collision resistance (`Adv.aware`, `Adv.collision`) are their
-probabilities over the adversary's coins.
-
 **The referee.** The witness-CI game is decided by a program: `witnessCIReferee` runs the computable
 tree extractor and, at every node, the escape game at leanVM's computed doom (`escapeGame`,
 `RecursionStatement/Doom.lean`). On a list without a collision it answers `true` exactly when the
@@ -83,7 +83,6 @@ namespace Recursion
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
-open scoped ENNReal
 
 @[expose] public section
 
@@ -132,24 +131,24 @@ def daClaimPreimage (claim : DaClaim) : Bytes :=
 
 /-- **Awareness is broken**: at some node of the extracted tree, the accepted run hashes an input
 outside the list, or its challenges leave doom over a word the list leaves incomplete. -/
-def BreaksAwareness (D : Cost.MachineProgram) (d : ℕ) (o : TreeOutput) : Prop :=
-  ∃ n ∈ o.tree D d, Unaware o.list n
+def BreaksAwareness (depth : ℕ) (o : TreeOutput) : Prop :=
+  ∃ n ∈ o.tree depth, Unaware o.list n
 
 /-- **Witness correlation intractability is broken**: at some node, a group of challenges computed
 by Keccak leaves doom, opening no column, or opening columns over words the list holds
 completely. -/
-def BreaksWitnessCI (D : Cost.MachineProgram) (d : ℕ) (o : TreeOutput) : Prop :=
-  ∃ n ∈ o.tree D d, EscapeAt o.list n
+def BreaksWitnessCI (depth : ℕ) (o : TreeOutput) : Prop :=
+  ∃ n ∈ o.tree depth, EscapeAt o.list n
 
 /-- **Batching correlation intractability is broken**: at some node, a batching challenge
 computed by Keccak is bad for the children's claims. -/
-def BreaksBatchCI (D : Cost.MachineProgram) (d : ℕ) (o : TreeOutput) : Prop :=
-  ∃ n ∈ o.tree D d, BatchBadAt n
+def BreaksBatchCI (depth : ℕ) (o : TreeOutput) : Prop :=
+  ∃ n ∈ o.tree depth, BatchBadAt n
 
 /-- **Membership correlation intractability is broken**: at some node, the membership challenge the
 outer verifier draws from a root is bad for the matrix committed to it. -/
-def BreaksMembershipCI (D : Cost.MachineProgram) (d : ℕ) (o : TreeOutput) : Prop :=
-  ∃ n ∈ o.tree D d, MembershipBadAt n
+def BreaksMembershipCI (depth : ℕ) (o : TreeOutput) : Prop :=
+  ∃ n ∈ o.tree depth, MembershipBadAt n
 
 /-- **A DA claim collision among the nodes**: a node's matrix opens a DA claim whose digest hashes
 different bytes from, and has the digest of, the claim the outer verifier derives from the DA
@@ -161,42 +160,28 @@ def DaClaimCollisionIn (daRoot : Option Digest) (nodes : List TreeNode) : Prop :
       keccak256 (daClaimPreimage claim) = keccak256 (daClaimPreimage (daClaimOf R))
 
 /-- **A DA claim collision** in the extracted tree. -/
-def DaClaimCollision (D : Cost.MachineProgram) (d : ℕ) (o : TreeOutput) : Prop :=
-  DaClaimCollisionIn o.daRoot (o.tree D d)
+def DaClaimCollision (depth : ℕ) (o : TreeOutput) : Prop :=
+  DaClaimCollisionIn o.daRoot (o.tree depth)
 
 /-- **A collision is found**: two listed inputs with one Keccak-256 digest, or at some node two
 statement-digest candidates with one digest, or a DA claim collision. -/
-def FindsCollision (D : Cost.MachineProgram) (d : ℕ) (o : TreeOutput) : Prop :=
-  ListCollision o.list ∨ (∃ n ∈ o.tree D d, DigestCollisionAt n) ∨ DaClaimCollision D d o
-
-/-! ## The advantages -/
-
-namespace Adv
-
-variable {Ω : Type} (μ : PMF Ω) (A : Ω → TreeOutput) (D : Cost.MachineProgram) (d : ℕ)
-
-/-- The probability that the adversary breaks awareness. -/
-noncomputable def aware : ℝ≥0∞ := μ.toOuterMeasure {ω | BreaksAwareness D d (A ω)}
-
-/-- The probability that the adversary finds a collision. -/
-noncomputable def collision : ℝ≥0∞ := μ.toOuterMeasure {ω | FindsCollision D d (A ω)}
-
-end Adv
+def FindsCollision (depth : ℕ) (o : TreeOutput) : Prop :=
+  ListCollision o.list ∨ (∃ n ∈ o.tree depth, DigestCollisionAt n) ∨ DaClaimCollision depth o
 
 /-! ## The referee of the witness-CI game -/
 
 /-- **The witness-CI referee**: the escape game at leanVM's computed doom, at every node of the
 computed tree; on a list without a collision it decides `BreaksWitnessCI`. The codewords doom reads
 are found by list decoding. -/
-def witnessCIReferee (D : Cost.MachineProgram) (d : ℕ) (o : TreeOutput) : Bool :=
-  (o.tree D d).any fun n ↦
+def witnessCIReferee (depth : ℕ) (o : TreeOutput) : Bool :=
+  (o.tree depth).any fun n ↦
     escapeGame Guest.guestProgram (nodeInput n.statement) keccakAnswers keccakPermAnswers o.list
       n.proof
 
 /-- **The referee decides the witness-CI game** on a list without a collision. -/
 def WitnessCIRefereeDecides : Prop :=
-  ∀ (D : Cost.MachineProgram) (d : ℕ) (o : TreeOutput),
-    witnessCIReferee D d o = true ↔ ¬ ListCollision o.list ∧ BreaksWitnessCI D d o
+  ∀ (depth : ℕ) (o : TreeOutput),
+    witnessCIReferee depth o = true ↔ ¬ ListCollision o.list ∧ BreaksWitnessCI depth o
 
 end
 end Recursion

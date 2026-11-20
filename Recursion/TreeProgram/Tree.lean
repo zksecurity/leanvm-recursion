@@ -20,11 +20,10 @@ input, the extractor on evaluations, the decoder's top on the execution's memory
 children's nodes, each consed in front of the nodes after it (`List.foldr`).
 
 * `nodeDecodingOf_eq`: at the guest, its seed and the listed evaluations, a node's decoding is
-  `nodeDecoding compiledGuestWitnessDecoder` (the extractor on evaluations is `nodeExecution`,
+  `nodeDecoding` (the extractor on evaluations is `nodeExecution`,
   leanVM's `extractorEvaluations_shortEvaluations`; the decoder program outputs the decoder's top
   on every valid execution within its budget, `decoderPriceWithinBudget`);
-* **`treeExtractorTop_eq`**: `treeExtractorTop guestProgram L d s π = extractTree
-  compiledGuestWitnessDecoder L d s π`.
+* **`treeExtractorTop_eq`**: `treeExtractorTop guestProgram L d s π = extractTree L d s π`.
 -/
 
 namespace Recursion.TreeProgram
@@ -70,7 +69,7 @@ public section
 /-- A node's decoding is the decoder's top on its execution: the decoder program computes it
 within its budget on every valid execution (`decTopC.costSpec`, `decoderPriceWithinBudget`). -/
 theorem nodeDecoding_eq (L : List Bytes) (s : NodeStatement) (π : Proof) :
-    nodeDecoding compiledGuestWitnessDecoder L s π =
+    nodeDecoding L s π =
       (nodeExecution L s π).map (decodeExecution Guest.guestProgram) := by
   unfold nodeDecoding
   cases h : nodeExecution L s π with
@@ -86,7 +85,7 @@ theorem nodeDecoding_eq (L : List Bytes) (s : NodeStatement) (π : Proof) :
 /-- **A node's decoding, computed**, at the guest, its seed and the listed evaluations. -/
 theorem nodeDecodingOf_eq (L : List Bytes) (s : NodeStatement) (π : Proof) :
     nodeDecodingOf Guest.guestProgram (seedOf Guest.guestProgram) (listedEvaluationsOf L) s π =
-      nodeDecoding compiledGuestWitnessDecoder L s π := by
+      nodeDecoding L s π := by
   rw [nodeDecodingOf, extractorEvaluationsT_eq, seedOf_eq, nodeInputOf_eq, listedEvaluationsOf_eq,
     ← nodeExecution_eq_extractorEvaluations, nodeDecoding_eq]
 
@@ -100,12 +99,12 @@ theorem foldr_append {α β : Type} (f : α → List β) (l : List α) (acc : Li
 theorem nodesFrom_eq (L : List Bytes) :
     ∀ level depth (s : NodeStatement) (π : Proof) (acc : List TreeNode),
       nodesFrom Guest.guestProgram (seedOf Guest.guestProgram) (listedEvaluationsOf L) level depth s
-          π acc = treeNodes compiledGuestWitnessDecoder L level depth s π ++ acc
+          π acc = treeNodes L level depth s π ++ acc
   | level, 0, s, π, acc => by
     simp only [nodesFrom, treeNodes, nodeDecodingOf_eq, List.cons_append, List.nil_append]
   | level, depth + 1, s, π, acc => by
     simp only [nodesFrom, treeNodes, nodeDecodingOf_eq, List.cons_append]
-    cases nodeDecoding compiledGuestWitnessDecoder L s π with
+    cases nodeDecoding L s π with
     | none => rfl
     | some dec =>
       simp only [List.cons.injEq, true_and]
@@ -116,7 +115,7 @@ theorem nodesFrom_eq (L : List Bytes) :
 
 /-- **The tree extractor computed is `extractTree`.** -/
 theorem treeExtractorTop_eq (L : List Bytes) (d : ℕ) (s : NodeStatement) (π : Proof) :
-    treeExtractorTop Guest.guestProgram L d s π = extractTree compiledGuestWitnessDecoder L d s π := by
+    treeExtractorTop Guest.guestProgram L d s π = extractTree L d s π := by
   rw [treeExtractorTop, nodesFrom_eq, List.append_nil, extractTree]
 
 cost_compile decodeExecutionC := decodeExecution

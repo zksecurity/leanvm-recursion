@@ -16,8 +16,8 @@ public import Recursion.TreeProgram.TreeCost
 * `decodeTree_encodeValue`: the parse of a tree's encoding is the tree;
 * **`treeExtractorRunningTime_of`**: `TreeExtractorRunningTime treeExtractorProgram`: the
   program's size is within the bound (`treeProgram_size_le_measured`), its run within the budget
-  (`treeExtractorTop_cost`), and its output, parsed, is `extractTree compiledGuestWitnessDecoder L d
-  s π` (`treeExtractorTop_eq`).
+  (`treeExtractorTop_cost`), and its output, parsed, is `extractTree L d s π`
+  (`treeExtractorTop_eq`).
 -/
 
 namespace Recursion.TreeProgram

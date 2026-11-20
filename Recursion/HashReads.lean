@@ -490,8 +490,8 @@ def roundStepC (st : E × Sponge) (g : E × E) : OracleComp KeccakCalls (E × Sp
 /-- `roundsWith` as an oracle computation. -/
 def roundsC : List (E × E) → E → Sponge → OracleComp KeccakCalls ((List E × E) × Sponge)
   | [], claim, sp => pure (([], claim), sp)
-  | g :: rest, claim, sp => do
-    let st ← roundStepC (claim, sp) g
+  | round :: rest, claim, sp => do
+    let st ← roundStepC (claim, sp) round
     let res ← roundsC rest st.1 st.2
     pure ((challengeOf st.2.state :: res.1.1, res.1.2), res.2)
 
@@ -535,7 +535,7 @@ theorem simulateQ_roundsC :
     ∀ (rounds : List (E × E)) (claim : E) (sp : Sponge),
       simulateQ (answersImpl hash perm) (roundsC rounds claim sp) = roundsWith perm rounds claim sp
   | [], claim, sp => rfl
-  | g :: rest, claim, sp => by
+  | round :: rest, claim, sp => by
     simp only [roundsC, roundsWith, simulateQ_bind, simulateQ_roundStepC, simulateQ_pure]
     congr 1; funext st; rw [simulateQ_roundsC rest]
 

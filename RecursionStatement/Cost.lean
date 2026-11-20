@@ -8,7 +8,6 @@ module
 
 public import RecursionStatement.Tree
 public import LeanVM.Cost.EvaluationsProgram
-public import LeanVM.Cost.DecoderSpec
 
 /-!
 # The tree extractor's running time
@@ -24,40 +23,35 @@ instructions whose run stays within `budget`). The tree extractor (`extractTree`
   extractor budget (`Cost.leanVmKnowledgeExtractorBudget`) at the largest stack leanVM's verifier
   admits (`2^30` rows) and at the list's length. Its output, parsed, is the node's execution
   (`nodeExtractionRun`);
-* **the decoder program `D`** on that execution, within its budget (`nodeDecoding`), at most
-  `nodeDecoderBudget` on every execution the extractor returns: leanVM's decoder budget
+* **leanVM's compiled guest witness decoder** on that execution, within its budget (`nodeDecoding`),
+  at most `nodeDecoderBudget` on every execution the extractor returns: leanVM's decoder budget
   (`guestWitnessDecoderBudget`) at `2^35` steps and a memory of `2^30` words.
 
-**`ExtractorRunningTime E D`**: the extractor program computes every node's execution
-(`nodeExtractionRun = nodeExecution`); a tree of depth `d` has at most `maxTreeNodes d =
-(16^(d+1) − 1)/15` nodes; and the budgets of the runs behind the tree (`treeRunsBudget`) sum to at
-most `maxTreeNodes d · (nodeExtractorBudget L + nodeDecoderBudget)`. The end file proves it at
-leanVM's compiled extractor on evaluations and compiled decoder.
+**`ExtractorRunningTime E`**: the extractor program computes every node's execution
+(`nodeExtractionRun = nodeExecution`); a tree of depth `depth` has at most `maxTreeNodes depth =
+(16^(depth+1) − 1)/15` nodes; and the budgets of the runs behind the tree (`treeRunsBudget`) sum to
+at most `maxTreeNodes depth · (nodeExtractorBudget L + nodeDecoderBudget)`. The end file proves it
+at leanVM's compiled extractor on evaluations.
 
 **The node count** comes from leanVM's guest soundness: every execution leanVM's extractor returns
 is valid, and on a valid execution guest soundness gives a decoding with at most `16` children.
 So every node whose extraction succeeds is covered; a node whose extraction fails has no children.
-For a decoder without guest soundness nothing bounds the number of a node's children but the
-length of its decoded output, itself at most the decoder's budget.
 
 **The tree extractor as one program** (`TreeExtractorRunningTime T`): a program `T` of the same
 machine, of size at most `treeExtractorSizeBound` (leanVM's two size bounds together), run on the
-guest program, the list `L`, the depth `d`, the root statement `s` and its proof
-(`encodeTreeExtractorInput`) within `treeExtractorBudget L d s`, has an output that, parsed by
-`decodeTree`, is `extractTree compiledGuestWitnessDecoder L d s π`. The budget counts the work
-between the runs as well: the guest's seed (Keccak-256 of the version tag and the guest's bytecode)
-and the Keccak-256
-evaluations at the listed inputs of at most `512` bytes once (`seedBudget`,
-`listedEvaluationsBudget`); the root statement's digest at its size (`statementDigestBudget`, each
-Keccak-256 call priced by blocks of `136` bytes, `keccakBlockBudget` each); and at each of at most
-`maxTreeNodes d` nodes (`nodeBudget`) the two runs' budgets above, the digest of a statement a
-decoded witness can hold (at most `2^30` claims and `24` deferred cells), the copy of the
-execution's memory (at most `2^30` words) into the decoder's input, and the calls and list cells
-that build the tree, whose depth and level counters have at most `limbCount d` limbs.
-The root statement's size enters because the program hashes it; every other statement is read off
-a decoded witness. The end file proves it for a program holding leanVM's compiled extractor on
-evaluations and its compiled guest decoder.
--/
+guest program, the list `L`, the depth `depth`, the root statement `s` and its proof
+(`encodeTreeExtractorInput`) within `treeExtractorBudget L depth s`, has an output that, parsed by
+`decodeTree`, is `extractTree L depth s π`. The budget counts the work between the runs as well: the
+guest's seed (Keccak-256 of the version tag and the guest's bytecode) and the Keccak-256 evaluations
+at the listed inputs of at most `512` bytes once (`seedBudget`, `listedEvaluationsBudget`); the root
+statement's digest at its size (`statementDigestBudget`, each Keccak-256 call priced by blocks of
+`136` bytes, `keccakBlockBudget` each); and at each of at most `maxTreeNodes depth` nodes
+(`nodeBudget`) the two runs' budgets above, the digest of a statement a decoded witness can hold (at
+most `2^30` claims and `24` deferred cells), the copy of the execution's memory (at most `2^30`
+words) into the decoder's input, and the calls and list cells that build the tree, whose depth and
+level counters have at most `limbCount depth` limbs. The root statement's size enters because the
+program hashes it; every other statement is read off a decoded witness. The end file proves it for a
+program holding leanVM's compiled extractor on evaluations and its compiled guest decoder. -/
 
 namespace Recursion
 
@@ -94,23 +88,23 @@ def nodeDecoderBudget : ℕ :=
 
 /-- **The budgets of the runs behind the tree**: at each node, the extractor run's and, where it
 returns an execution, the decoder run's on it. -/
-def treeRunsBudget (D : Cost.MachineProgram) (L : List Bytes) (d : ℕ) (s : NodeStatement)
-    (π : Proof) : ℕ :=
-  ((extractTree D L d s π).map fun n ↦ nodeExtractorBudget L +
+def treeRunsBudget (L : List Bytes) (depth : ℕ) (s : NodeStatement) (π : Proof) : ℕ :=
+  ((extractTree L depth s π).map fun n ↦ nodeExtractorBudget L +
     (nodeExecution L n.statement n.proof).elim 0 guestWitnessDecoderBudget).sum
 
-/-- The number of nodes of a tree of depth `d` with at most `16` children per node. -/
-def maxTreeNodes (d : ℕ) : ℕ := (16 ^ (d + 1) - 1) / 15
+/-- The number of nodes of a tree of depth `depth` with at most `16` children per node. -/
+def maxTreeNodes (depth : ℕ) : ℕ := (16 ^ (depth + 1) - 1) / 15
 
-/-- **The tree extractor's running time**: the extractor program `E` computes every node's
-execution within `nodeExtractorBudget`; a tree of depth `d` has at most `maxTreeNodes d` nodes;
-and the budgets of the extractor and decoder runs behind it sum to at most `maxTreeNodes d` times
+/-- **The tree extractor's running time**: the extractor program `E` computes every node's execution
+within `nodeExtractorBudget`; a tree of depth `depth` has at most `maxTreeNodes depth` nodes; and
+the budgets of the extractor and decoder runs behind it sum to at most `maxTreeNodes depth` times
 `nodeExtractorBudget L + nodeDecoderBudget`. The work between the runs is counted by
 `TreeExtractorRunningTime`. -/
-def ExtractorRunningTime (E D : Cost.MachineProgram) : Prop :=
+def ExtractorRunningTime (E : Cost.MachineProgram) : Prop :=
   (∀ L s π, nodeExtractionRun E L s π = nodeExecution L s π) ∧
-    ∀ L d s π, (extractTree D L d s π).length ≤ maxTreeNodes d ∧
-      treeRunsBudget D L d s π ≤ maxTreeNodes d * (nodeExtractorBudget L + nodeDecoderBudget)
+    ∀ L depth s π, (extractTree L depth s π).length ≤ maxTreeNodes depth ∧
+      treeRunsBudget L depth s π ≤
+        maxTreeNodes depth * (nodeExtractorBudget L + nodeDecoderBudget)
 
 /-! ## The tree extractor as one program -/
 
@@ -131,9 +125,9 @@ def decodeTree : Cost.MachineValue → Option (List TreeNode) := Cost.decodeValu
 
 /-- **The tree extractor's input**: the guest program, the list, the depth, the root statement and
 its proof. -/
-def encodeTreeExtractorInput (L : List Bytes) (d : ℕ) (s : NodeStatement) (π : Proof) :
+def encodeTreeExtractorInput (L : List Bytes) (depth : ℕ) (s : NodeStatement) (π : Proof) :
     Cost.MachineValue :=
-  .constructor 0 [Cost.encodeValue Guest.guestProgram, Cost.encodeValue L, Cost.encodeValue d,
+  .constructor 0 [Cost.encodeValue Guest.guestProgram, Cost.encodeValue L, Cost.encodeValue depth,
     Cost.encodeValue s, Cost.encodeValue π]
 
 /-- **The tree extractor program's size bound**: leanVM's two, its knowledge extractor's and its
@@ -162,31 +156,31 @@ bytes, and Keccak-256 of them after the version tag, `2^26 + 9` bytes. -/
 def seedBudget : ℕ :=
   ((2 ^ 26 + 9) / 136 + 1) * keccakBlockBudget + 435 * 2 ^ 23 + (5712 * 2 ^ 19 + 947) + 216
 
-/-- **A node's budget** in a tree of depth `d`: the extractor's and the decoder's budgets, the
+/-- **A node's budget** in a tree of depth `depth`: the extractor's and the decoder's budgets, the
 public input of a child's statement (at most `2^30` claims, the slots of a memory of `2^30` words,
 and `24` deferred cells), the copy of the execution's memory (at most `2^30` words) into the
 decoder's input, and the tree's bookkeeping, at most `16` children of a depth and a level of
-`limbCount d` limbs each. -/
-def nodeBudget (L : List Bytes) (d : ℕ) : ℕ :=
+`limbCount depth` limbs each. -/
+def nodeBudget (L : List Bytes) (depth : ℕ) : ℕ :=
   nodeExtractorBudget L + nodeDecoderBudget + statementDigestBudget (2 ^ 30) 24 + 24 * 2 ^ 30 +
-    18 * Cost.limbCount d + 600
+    18 * Cost.limbCount depth + 600
 
 /-- **The tree extractor's budget**: the guest's seed and the listed evaluations once, the root
-statement's public input at its size, and `maxTreeNodes d` nodes. -/
-def treeExtractorBudget (L : List Bytes) (d : ℕ) (s : NodeStatement) : ℕ :=
+statement's public input at its size, and `maxTreeNodes depth` nodes. -/
+def treeExtractorBudget (L : List Bytes) (depth : ℕ) (s : NodeStatement) : ℕ :=
   seedBudget + listedEvaluationsBudget L +
     statementDigestBudget (s.claims.xmss.length + s.claims.sphincs.length)
       s.deferredClaim.cells.length +
-    maxTreeNodes d * nodeBudget L d + 28
+    maxTreeNodes depth * nodeBudget L depth + 28
 
 /-- **The tree extractor's running time, as one program**: the program `T`, of size at most
 `treeExtractorSizeBound`, run on the guest program, the list, the depth, the root statement and
 proof (`encodeTreeExtractorInput`) within `treeExtractorBudget`, outputs the tree: its output,
-parsed, is `extractTree compiledGuestWitnessDecoder L d s π`. -/
+parsed, is `extractTree L depth s π`. -/
 def TreeExtractorRunningTime (T : Cost.MachineProgram) : Prop :=
-  ∀ L d s π, (Cost.outputWithin T treeExtractorSizeBound (treeExtractorBudget L d s)
-      (encodeTreeExtractorInput L d s π)).bind decodeTree =
-    some (extractTree Cost.compiledGuestWitnessDecoder L d s π)
+  ∀ L depth s π, (Cost.outputWithin T treeExtractorSizeBound (treeExtractorBudget L depth s)
+      (encodeTreeExtractorInput L depth s π)).bind decodeTree =
+    some (extractTree L depth s π)
 
 end
 end Recursion

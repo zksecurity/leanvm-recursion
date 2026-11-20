@@ -27,10 +27,10 @@ fewer than `M` children: `boundedBatchFalse_of_node`, the node's situation is
 `Recursion.Rom.batching_rom` bounds. Bad challenges (`BatchBad`) are not needed for it: the false
 child claim and the accepting batching are.
 
-**`batchingAtNodes`**: at every node of the extracted tree, `GuestKnowledgeSoundness` gives
-the decoding `NodeRelation` and at most `16` children (`ExplainsPublicInput`,
-`explains_of_nodeDecoding`), so the node is the bounded batching's record for `M = 17`.
--/
+**`batchingAtNodes`**: at every node of the extracted tree, leanVM's guest soundness at its compiled
+decoder (`compiledGuestKnowledgeSoundness`) gives the decoding `NodeRelation` and at most `16`
+children (`ExplainsPublicInput`, `explains_of_nodeDecoding`), so the node is the bounded batching's
+record for `M = 17`. -/
 
 namespace Recursion
 
@@ -69,16 +69,16 @@ theorem boundedBatchFalse_of_node {M : ℕ} (hM : M ≤ 2 ^ 64 - 1) {bytecode : 
   · simp [batchingStream, cellsBeforeChallenge]
 
 /-- **Every node of the tree is the bounded batching's record for `17` children.** -/
-theorem batchingAtNodes (D : Cost.MachineProgram) (hG : GuestKnowledgeSoundness D)
-    (L : List Bytes) (d : ℕ) (s : NodeStatement) (π : Proof) (n : TreeNode)
-    (hn : n ∈ extractTree D L d s π) (dec : SeedStatementAndWitness) (hdec : n.decoding = some dec)
+theorem batchingAtNodes (L : List Bytes) (depth : ℕ) (s : NodeStatement) (π : Proof)
+    (n : TreeNode) (hn : n ∈ extractTree L depth s π) (dec : SeedStatementAndWitness)
+    (hdec : n.decoding = some dec)
     (hs : dec.statement.deferredClaim.HoldsWithShape guestBytecode)
     (hfalse : ¬ ∀ c ∈ childClaimsOf dec.seed dec.witness,
       c.freshClaim.Holds guestBytecode ∧ c.carriedClaim.HoldsWithShape guestBytecode) :
     BoundedBatchFalse keccakAnswers keccakPermAnswers 17 guestBytecode
       ⟨batchingStream (childClaimsOf dec.seed dec.witness) dec.witness.batchingHints, []⟩ := by
   rw [decoding_of_mem_treeNodes hn] at hdec
-  obtain ⟨-, hrel, hkids⟩ := explains_of_nodeDecoding hG hdec
+  obtain ⟨-, hrel, hkids⟩ := explains_of_nodeDecoding hdec
   have hne : dec.witness.children ≠ [] := by
     intro h
     apply hfalse

@@ -24,8 +24,8 @@ open LeanVM LeanVM.Node
 @[expose] public section
 
 /-- **The referee decides the witness-CI game** on a list without a collision. -/
-theorem witnessCIReferee_iff (D : Cost.MachineProgram) (d : ℕ) (o : TreeOutput) :
-    witnessCIReferee D d o = true ↔ ¬ ListCollision o.list ∧ BreaksWitnessCI D d o := by
+theorem witnessCIReferee_iff (depth : ℕ) (o : TreeOutput) :
+    witnessCIReferee depth o = true ↔ ¬ ListCollision o.list ∧ BreaksWitnessCI depth o := by
   simp only [witnessCIReferee, List.any_eq_true, escapeGameDecides, BreaksWitnessCI, EscapeAt,
     ListCollision]
   constructor
