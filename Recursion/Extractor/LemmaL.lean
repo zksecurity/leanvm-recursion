@@ -280,5 +280,116 @@ theorem lemmaL_mid (hacc : (programOf prog input).after H = some (.ret true))
       rw [this]; exact hv' u
   exact ⟨V, hc, hagree, hclaim⟩
 
+/-! ## Lemma L at level `0` -/
+
+/-- **A stack agrees with `W_0` at a column**: every lane's encoding equals the word's lane. -/
+def stackAgrees (s : LeanIsa.Sizes) (q : Column (LeanIsa.leanIsaμ prog s))
+    (x : Fin (t.o.code 0).n) : Prop :=
+  ∀ (u : Fin (2 ^ laneBits)) (hx : x.val < 2 ^ (LeanIsa.leanIsaμ prog s - laneBits + t.o.rate)),
+    laneOf (wordOf (commits H) 0) u x.val =
+      enc (LeanIsa.leanIsaμ prog s - laneBits) t.o.rate (blockOf q u) ⟨x.val, hx⟩
+
+/-- **Lemma L at level `0`.** -/
+theorem lemmaL_zero (hacc : (programOf prog input).after H = some (.ret true))
+    (hr : (programOf prog input).Reachable H) (hsep : ThresholdsSeparate)
+    (hnoR : NoBad prog input H) {lv : Whir.Level} (hlv : t.o.levels[0]? = some lv)
+    {G : (Fin (t.o.code 0).κ → Bool) → E}
+    (hsup : Supported (t.o.code 0) (listedO 0 (commits H) (t.o.code 0).n)
+      (foldedWord 0 (commits H) (t.o.code 0) (levelR t.o.mids t.o.last 0).2)
+      (t.o.weight (levelR t.o.mids t.o.last 0).1) (levelR t.o.mids t.o.last 0).1.target G) :
+    ∃ (s : LeanIsa.Sizes) (q : Column (LeanIsa.leanIsaμ prog s)), t.o.layout = Front.verifierLayout prog s ∧
+      s.Admissible prog ∧ M3Holds (leanIsaInstance prog s) input q ∧
+      ∀ v ∈ agreeSet t 0 G, ∀ (u : Fin (2 ^ laneBits))
+        (hv : v.val < 2 ^ (LeanIsa.leanIsaμ prog s - laneBits + t.o.rate)),
+        laneOf (wordOf (commits H) 0) u v.val =
+          enc (LeanIsa.leanIsaμ prog s - laneBits) t.o.rate (blockOf q u) ⟨v.val, hv⟩ := by
+  obtain ⟨s, hlay, hsadm, -, -⟩ := t.good
+  have hμs : LeanIsa.leanIsaμ prog s = t.o.layout.stackLog := by
+    rw [← Front.stackLog_verifierLayout, ← hlay]
+  obtain ⟨hκ0, hR0⟩ := code0_eq t
+  obtain ⟨W₀, hW₀⟩ := t.shape0
+  have hH0 : (commits H)[0]? = some ((t.o.code 0).κ + (t.o.code 0).R, 2 ^ laneBits, W₀) :=
+    commits_take_getElem? (n := t.a0) (by rw [hW₀]; rfl)
+  have hthr : 2 ^ (t.o.code 0).κ + 1 ≤ (t.o.code 0).thr := (hsep _ _ _ t.hlad 0 lv hlv).1
+  have hκs : LeanIsa.leanIsaμ prog s - laneBits = (t.o.code 0).κ := by rw [hμs, hκ0]
+  have hns : LeanIsa.leanIsaμ prog s - laneBits + t.o.rate = (t.o.code 0).κ + (t.o.code 0).R := by
+    rw [hκs, hR0]
+  have hb0 := t.ordB 0 (Nat.zero_le _)
+  have ha0 := t.a0_lt_b (Nat.zero_le t.o.mids.length)
+  have member : ∀ ρ ⊆ agreeSet t 0 G, ρ.card = (t.o.code 0).thr →
+      ∃ q, M3Holds (leanIsaInstance prog s) input q ∧ ∀ v ∈ ρ, stackAgrees t s q v := by
+    intro ρ hρS hρc
+    have hnotb := not_doomed_b t (Nat.zero_le _) hlv hsup hρS hρc.ge
+    have hreach : (programOf prog input).Reachable (readKeep (keepAt t 0 ρ) (H.take (t.T.b 0))) := by
+      refine reachable_keep t hr _ _ fun n hn k' ps kk hnode ↦ ?_
+      obtain ⟨kk', hkk', -, hg, -, -⟩ := t.query n k' ps kk hnode
+      have := t.g_le_g (Nat.zero_le kk') hkk'
+      omega
+    have hnota : ¬ Dm prog input (readKeep (keepAt t 0 ρ) (H.take t.a0)) := fun hDa ↦
+      hnotb (doom_forward hacc hnoR _ (by omega) hreach (a := t.a0) (b := t.T.b 0) ha0.le le_rfl
+        (stop_a0 t) (stop_b t (Nat.zero_le _))
+        (t.queryFree fun k hk ↦ .inl (by have := t.g_le_g (Nat.zero_le k) hk; omega)) hDa)
+    have hpost : ¬ CommitPost prog input (t.o.layout, t.o.rate) ()
+        (readKeep (keepAt t 0 ρ) (H.take t.a0)) := fun hp ↦ by
+      have := t.doomA _ (sameH_ext (keepAt t 0 ρ) (t.T.b 0))
+      rw [take_ext _ ha0.le (by omega)] at this
+      exact hnota (this hp)
+    by_contra hnq
+    refine hpost ⟨⟨s, keepWord ((t.o.code 0).κ + (t.o.code 0).R) (keepAt t 0 ρ 0) W₀, hlay, ?_,
+      fun q hq hM ↦ hnq ⟨q, hM, fun x hx u hxs ↦ ?_⟩⟩, stackShape_keep t hr _⟩
+    · have hc : (commits (readKeep (keepAt t 0 ρ) (H.take t.a0)))[0]? =
+          some ((t.o.code 0).κ + (t.o.code 0).R, 2 ^ laneBits,
+            keepWord ((t.o.code 0).κ + (t.o.code 0).R) (keepAt t 0 ρ 0) W₀) := by
+        rw [commits_readKeep, hW₀]; rfl
+      simp only [Front.firstWord, List.head?_eq_getElem?, hc, Option.map_some]
+    · obtain ⟨T, hA, hlisted, hag⟩ := hq
+      have hkept : ∀ v ∈ T, (v : ℕ) ∈ ρ.image Fin.val := fun v hv ↦ by
+        have hl := hlisted v hv
+        unfold Listed at hl
+        have hk : keepAt t 0 ρ 0 (v.val % 2 ^ ((t.o.code 0).κ + (t.o.code 0).R)) := by
+          by_contra hn
+          rw [keepWord_of_not hn] at hl
+          simp at hl
+        rcases hk with ⟨-, y, hy, hyv⟩ | ⟨h, -⟩
+        · refine Finset.mem_image.2 ⟨y, hy, ?_⟩
+          rw [hyv, Nat.mod_eq_of_lt (lt_of_lt_of_eq v.isLt (congrArg (2 ^ ·) hns))]
+        · exact absurd rfl h
+      have hsub : T.image Fin.val ⊆ ρ.image Fin.val := fun y hy ↦ by
+        obtain ⟨v, hv, rfl⟩ := Finset.mem_image.1 hy
+        exact hkept v hv
+      have hA' : thrOf (LeanIsa.leanIsaμ prog s) t.o.rate = (t.o.code 0).thr := by rw [hμs]; rfl
+      rw [hA'] at hA
+      have heq := Finset.eq_of_subset_of_card_le hsub (by
+        rw [Finset.card_image_of_injective _ Fin.val_injective,
+          Finset.card_image_of_injective _ Fin.val_injective, hρc]
+        exact hA)
+      obtain ⟨v, hv, hvx⟩ := Finset.mem_image.1 (heq ▸ Finset.mem_image_of_mem Fin.val hx)
+      have hvx' : v = ⟨x.val, hxs⟩ := Fin.ext hvx
+      subst hvx'
+      have hag' := hag _ hv u
+      have hkx : keepAt t 0 ρ 0 (x.val % 2 ^ ((t.o.code 0).κ + (t.o.code 0).R)) :=
+        (keepAt_self t le_rfl).2 hx
+      unfold laneOf at hag' ⊢
+      rw [keepWord_of hkx] at hag'
+      rw [wordOf_eq_of_some hH0]
+      exact hag'
+  have hA : (t.o.code 0).thr ≤ (agreeSet t 0 G).card := hsup.2
+  obtain ⟨ρ₀, q, -, -, hM, hagree⟩ := exchange (agreeSet t 0 G) hA (k := 2 ^ (t.o.code 0).κ)
+    (by omega) (fun _ q ↦ M3Holds (leanIsaInstance prog s) input q) (stackAgrees t s) member
+    fun _ _ q q' T _ _ hT hagq hagq' v hv' u hvs ↦ by
+      have h64 : LeanIsa.leanIsaμ prog s - laneBits + t.o.rate ≤ 64 := by
+        rw [hns]; exact (t.o.code 0).h64
+      let T' : Finset (Fin (2 ^ (LeanIsa.leanIsaμ prog s - laneBits + t.o.rate))) :=
+        T.map ⟨fun x ↦ ⟨x.val, lt_of_lt_of_eq x.isLt (congrArg (2 ^ ·) hns.symm)⟩,
+          by intro a b h; exact Fin.ext (by simpa using congrArg Fin.val h)⟩
+      have hT' : 2 ^ (LeanIsa.leanIsaμ prog s - laneBits) ≤ T'.card := by
+        rw [Finset.card_map, hκs]; exact hT
+      have he := enc_eq_of_agree h64 (blockOf q u) (blockOf q' u) T' hT' fun w hw ↦ by
+        obtain ⟨x, hx, rfl⟩ := Finset.mem_map.1 hw
+        exact (hagq x hx u _).symm.trans (hagq' x hx u _)
+      rw [he]
+      exact hv' u hvs
+  exact ⟨s, q, hlay, hsadm, hM, hagree⟩
+
 end
 end Recursion

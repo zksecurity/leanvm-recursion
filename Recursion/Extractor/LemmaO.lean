@@ -162,6 +162,26 @@ theorem code0_eq : (t.o.code 0).κ = t.o.layout.stackLog - laneBits ∧ (t.o.cod
   exact ⟨hκ, hR⟩
 
 include t in
+/-- **Every reading of the history up to the stack's root has the root's shape.** -/
+theorem stackShape_keep (hr : (programOf prog input).Reachable H) (keep : ℕ → ℕ → Prop) :
+    StackShape t.o.layout.stackLog t.o.rate (readKeep keep (H.take t.a0)) := by
+  obtain ⟨W₀, hW₀⟩ := t.shape0
+  set ht := (t.o.code 0).κ + (t.o.code 0).R with hht
+  have hc : commits (readKeep keep (H.take t.a0)) =
+      [(ht, 2 ^ laneBits, keepWord ht (keep 0) W₀)] := by
+    apply List.ext_getElem?
+    intro i
+    rw [commits_readKeep, hW₀]
+    rcases i with _ | i <;> simp
+  have hpart : PartShaped (2 ^ laneBits) W₀ :=
+    partShaped_of_reachable (reachable_of_prefix hr (List.take_prefix t.a0 H)) (ht, 2 ^ laneBits, W₀)
+      (by rw [hW₀]; simp)
+  refine ⟨by simp [hc], keepWord ht (keep 0) W₀, ?_, partShaped_keepWord hpart⟩
+  rw [hc]
+  simp only [List.getElem?_cons_zero, wdOf, ↓reduceIte]
+  rfl
+
+include t in
 /-- **The reading keeping the opened columns of `W_0` satisfies the root's postcondition.** -/
 theorem commitPost_keep (hr : (programOf prog input).Reachable H) (hsep : ThresholdsSeparate)
     (keep : ℕ → ℕ → Prop) (hk0 : keep 0 = keepOpened prog input t 0) :
