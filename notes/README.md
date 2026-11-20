@@ -6,6 +6,7 @@ They are working documents and are not maintained with the code. Each describes 
 
 | Note | What it is |
 |---|---|
+| [seed-link.md](seed-link.md) | A stored prefix that wins the seed-link game of the hint variant for almost every salt, and why the seed has to come through the public input. |
 | [plan.md](plan.md) | The plan agreed for the salted result, its steps and where they stand. |
 | [zero-testing.md](zero-testing.md) | Which assumption on Keccak gives the recursion a bound with a number: the zero-testing notion in the literature, the limits of any such assumption for a fixed hash, and the formulation the theorem's hypothesis is modelled on. |
 | [advice.md](advice.md) | What precomputed advice buys against the theorem's hypothesis: what the literature on salted hashes proves, and a paper argument that a program holding suitable Keccak-256 collisions violates the membership bound for every message. |
