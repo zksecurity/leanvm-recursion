@@ -490,7 +490,7 @@ It is $\mathrm{LI}(\tau)$ for the programs of the form "$A$, then the extractor,
 
 **What each asserts about Keccak that the other does not.**
 
-- *Form L* asserts the bound for every program of $2^{90}$ steps, among them programs that spend all their steps evaluating Keccak-f. Such a program makes about $2^{90}/c$ attempts at $c$ steps each and wins ZT-P with probability about $2^{-38}/c$. So at this budget the number $2^{-36.9}$ is not loose for the hypothesis. It is loose for the reduction, whose program does not spend its steps that way. Form L says nothing about the extractor.
+- *Form L* asserts the bound for every program of $2^{90}$ steps, among them programs that spend all their steps evaluating Keccak-f. Such a program makes about $2^{90}/c$ attempts at $c$ steps each. If the density $2^{-128}$ is attained by some proof, which I did not check, it wins ZT-P with probability about $2^{-38}/c$, and then at this budget the number $2^{-36.9}$ is not loose for the hypothesis. It is loose for the reduction, whose program does not spend its steps that way. Form L says nothing about the extractor.
 - *Form T* asserts nothing about programs of $2^{90}$ steps. It asserts, of one program of that running time, that its steps do not help: that the extractor, which reads Keccak's values on the listed inputs and decodes for $2^{82}$ steps a node, does not turn the output of a $2^{64}$-step adversary into a bad challenge that $2^{64}$ steps could not have found. This is not implied by form L at any budget below $t + t_E$, and form L at budget $t + t_E$ gives the event only the weaker number.
 - Neither implies the other at the parameters stated.
 
