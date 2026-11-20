@@ -32,10 +32,12 @@ defined by, at the oracle monad:
   inputs, and for each statement and proof the statement's digest and leanVM's verifier run
   (`Rom.verify` at the verifier's seeding and program for that digest, `seedOf`, `programOf`) with
   the keyed answers and Keccak-f[1600];
-* **a batching record** (`BatchingRecord.check`) computes the children's statement digests, calls
-  Keccak-256 on leanVM's batching label and Keccak-f[1600] on the batching's seed input, absorbs the
-  cells before the challenge, squeezes the lambdas' challenge, and for each round absorbs its two
-  values and squeezes its challenge (leanVM's `absorb` and `squeeze`), as `BatchBadFrom` reads them;
+* **a batching record** (`BatchingRecord.check`) calls Keccak-256 on leanVM's batching label and
+  Keccak-f[1600] on the batching's seed input, absorbs the cells of the count of children, then for
+  each child computes its statement's digest and absorbs its cells (together the cells before the
+  challenge, `cellsBeforeChallenge`, of the children's claims under the seed), squeezes the lambdas'
+  challenge, and for each round absorbs its two values and squeezes its challenge (leanVM's
+  `absorb` and `squeeze`), as `BatchBadFrom` reads them;
 * **a matrix record** (`MatrixRecord.check`) computes the membership challenge of its root and the
   root its rows commit to under the keyed hash (leanDA's `commitCellsMWithHash`);
 * **the records** (`Records.check`) are checked after the seed, Keccak-256 of the salt's string.
@@ -155,18 +157,23 @@ def roundsCall : KeccakState → List (E × E) → OracleComp KeccakCalls (List 
     let challenges ← roundsCall sponge.state rounds
     pure (challenge :: challenges)
 
-/-- **Checking a batching record** under `seed`: the children's statement digests, the digest of
-leanVM's batching label, the batching's seed call, the cells before the challenge absorbed, the
-lambdas' challenge squeezed, then the rounds; the lambdas' challenge and the rounds'. -/
+/-- **Scalars absorbed** into a sponge, in order, each with the tag of a scalar the prover sent. -/
+def absorbAllCall (sponge : Sponge) (xs : List E) : OracleComp KeccakCalls Sponge :=
+  xs.foldlM (fun sponge x ↦ absorb callKeccakF1600 sponge x dsObserve) sponge
+
+/-- **Checking a batching record** under `seed`: the digest of leanVM's batching label, the
+batching's seed call, the cells of the count of children absorbed, then for each child its
+statement's digest and its cells absorbed, the lambdas' challenge squeezed, then the rounds; the
+lambdas' challenge and the rounds'. -/
 def BatchingRecord.check (seed : Digest) (r : BatchingRecord) :
     OracleComp KeccakCalls (E × List E) := do
-  let children ← r.children.mapM fun child ↦ do
-    let digest ← statementDigestCall seed child.statement
-    pure (⟨digest, child.freshClaim, child.statement.deferredClaim⟩ : ChildClaims)
   let label ← callKeccak256 batchingLabel
   let state ← callKeccakF1600 (seedInput seed label)
-  let sponge ← (Guest.Batch.cellsBeforeChallenge children).foldlM
-    (fun sponge x ↦ absorb callKeccakF1600 sponge x dsObserve) ⟨state, []⟩
+  let sponge ← absorbAllCall ⟨state, []⟩ (Guest.Batch.childCountCells r.children.length)
+  let sponge ← r.children.foldlM (fun sponge child ↦ do
+      let digest ← statementDigestCall seed child.statement
+      let claims : ChildClaims := ⟨digest, child.freshClaim, child.statement.deferredClaim⟩
+      absorbAllCall sponge (Guest.Batch.childCells claims)) sponge
   let (lambda, sponge) ← squeeze callKeccakF1600 sponge
   let challenges ← roundsCall sponge.state r.hints.sumcheckMessages
   pure (lambda, challenges)
