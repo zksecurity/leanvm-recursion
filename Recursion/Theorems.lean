@@ -23,6 +23,7 @@ public import Recursion.Seg.Sparse
 public import Recursion.Seg.Perm
 public import Recursion.Rom.Numbers
 public import LeanVM.Cost.Bounds.Guest.Budget
+public import Recursion.Salted.Soundness
 
 /-!
 # The end theorem
@@ -92,6 +93,19 @@ whose segment functions are Keccak's segments and whose composition is Keccak-f[
 (`keccakTablesHalves`, `KeccakHalves`); at it the split experiment's test is leanVM's doom on
 reachable histories (`splitDoomDecides`, `SplitDoomDecides`). Each round is injective on the
 state's bits (`Seg.round_injective`) and so bijective. Their axioms are Lean's three.
+
+**The salted leanVM**, its guest a parameter (`RecursionStatement/Salted/`). `saltedTreeRecordsWin`
+(`SaltedTreeRecordsWin`): for a knowledge-sound salted guest, every salt and tree output, an
+accepted root whose claims the tree extracted under the salt's seed does not hold, with awareness
+not broken, makes the records of that tree win one of the five local games. `saltedReduction`
+(`SaltedReduction`): for a tree extractor program that extracts the salted tree within its budget,
+the probability over the salt of that event for an adversary program is at most the sum of the
+reduction program's winning probabilities in the local games, the reduction program running the
+adversary, the extractor and the records writer. `saltedAggregationSoundness`
+(`SaltedAggregationSoundness`): under the hypothesis on Keccak on the local games, written out, the
+event has probability at most the bound with the numbers `2^-128` and `2^-177`. They rest on the
+single-proof core at any answers (`singleProofCoreWith`) and the salted tree (`tree_soundAt`).
+Their axioms are Lean's three.
 -/
 
 namespace Recursion
@@ -272,8 +286,35 @@ example : DaMatrixEncodes := fun _ hc ↦ daMatrix_encodes hc
 example : RootAbsorbedBeforeChallenge :=
   fun prog input π _ _ hij _ _ _ _ hi hj ↦ verifier_root_absorbed_before_challenge prog input π hij hi hj
 
+/-- The salted statements, checked against the statement library. -/
+example : Salted.SaltedTreeRecordsWin := Salted.saltedTreeRecordsWin
+
+example : Salted.SaltedReduction := Salted.saltedReduction
+
+example : Salted.SaltedAggregationSoundness := Salted.saltedAggregationSoundness
+
 end
 end Recursion
+
+/-- info: 'Recursion.Salted.saltedAggregationSoundness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.Salted.saltedAggregationSoundness
+
+/-- info: 'Recursion.Salted.saltedReduction' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.Salted.saltedReduction
+
+/-- info: 'Recursion.Salted.saltedTreeRecordsWin' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.Salted.saltedTreeRecordsWin
+
+/-- info: 'Recursion.Salted.tree_soundAt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.Salted.tree_soundAt
+
+/-- info: 'Recursion.singleProofCoreWith' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.singleProofCoreWith
 
 /-- info: 'Recursion.aggregationSoundness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

@@ -34,7 +34,8 @@ The three statements, each for a salted guest `G` that is knowledge sound (`G.Kn
    makes the records of the extracted tree win a local game (`WinsLocalGame`).
 2. **`SaltedReduction`**: for a tree extractor `T` that is a program of the cost machine with its
    budget, under its specification (`T.Extracts G`: run on the seed, the depth and an output that
-   parses as `o`, within its budget, it outputs the tree extracted from `o`), and for every
+   parses as `o`, within its budget at the depth and the output's size, it outputs the tree
+   extracted from `o`), and for every
    adversary program `A`, the reduction program (`reductionProgram A T depth`: run `A`, run `T`,
    write the records with `recordsWriter`) runs within the reduction's budget (`reductionBudget`:
    the adversary's budget, the most the extractor's budget is on the adversary's outputs, the
@@ -143,12 +144,13 @@ def treeRecords (o : TreeOutput) (tree : List TreeNode) : Records :=
 /-! ## The tree extractor as a program -/
 
 /-- **A tree extractor**: a program of leanVM's cost machine and its budget, a function of the depth
-and of the adversary's output. -/
+and of the size of the adversary's output (`MachineValue.size`: one for each constructor, array and
+closure, and a number's limbs of `64` bits). -/
 structure TreeExtractor where
   /-- The program. -/
   program : MachineProgram
-  /-- Its budget at a depth, on an output. -/
-  budget : ℕ → MachineValue → ℕ
+  /-- Its budget at a depth, on an output of a size. -/
+  budget : ℕ → ℕ → ℕ
 
 /-- **The tree extractor's input**: the seed, the depth and the adversary's output. -/
 def treeExtractorInput (seed : Digest) (depth : ℕ) (output : MachineValue) : MachineValue :=
@@ -156,11 +158,12 @@ def treeExtractorInput (seed : Digest) (depth : ℕ) (output : MachineValue) : M
 
 /-- **The tree extractor extracts the salted tree**: for every seed, depth and output that parses
 as a tree output `o`, the program run on the seed, the depth and the output, within its budget at
-the depth on the output, outputs the tree extracted from `o` under the seed (`saltedTree`). -/
+the depth and the output's size, outputs the tree extracted from `o` under the seed
+(`saltedTree`). -/
 def TreeExtractor.Extracts (T : TreeExtractor) : Prop :=
   ∀ (seed : Digest) (depth : ℕ) (output : MachineValue) (o : TreeOutput),
     decodeValue output = some o →
-    let run := T.program.outputWithinBudget (T.budget depth output)
+    let run := T.program.outputWithinBudget (T.budget depth output.size)
       (treeExtractorInput seed depth output)
     run.bind decodeTree = some (saltedTree G seed depth o)
 
@@ -186,12 +189,13 @@ def reductionProgram (A extractor : MachineProgram) (depth : ℕ) : MachineProgr
   #[reductionEntry depth extractorIndex writerIndex] ++ A.shift 1 ++
     extractor.shift extractorIndex ++ recordsWriter.shift writerIndex
 
-/-- **The most the extractor's budget is on the adversary's outputs**, over the salts: at the depth,
-on `A`'s output within its budget; `0` at a salt without output. -/
+/-- **The most the extractor's budget is on the adversary's outputs**, over the salts: at the depth
+and the size of `A`'s output within its budget; `0` at a salt without output. -/
 noncomputable def extractorBudgetOn (A : MachineProgram) (T : TreeExtractor) (depth budget : ℕ) :
     ℕ :=
   Finset.univ.sup fun salt : Salt ↦
-    ((A.outputWithinBudget budget (encodeValue (saltInput G salt))).map (T.budget depth)).getD 0
+    ((A.outputWithinBudget budget (encodeValue (saltInput G salt))).map fun output ↦
+      T.budget depth output.size).getD 0
 
 /-- **The reduction's budget**: the adversary's budget, the most the extractor's budget is on the
 adversary's outputs, the writer's budget, and `16` for the entry. -/

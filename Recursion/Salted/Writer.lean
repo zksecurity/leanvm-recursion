@@ -30,23 +30,6 @@ open LeanVM.Node LeanVM.Protocol LeanVM.Protocol.KeccakHash
 
 /-! ## Lists -/
 
-theorem eq_ofList_of_toList? :
-    ∀ {v : MachineValue} {ys : List MachineValue}, v.toList? = some ys → v = MachineValue.ofList ys
-  | .constructor 0 [], ys, h => by
-    simp only [MachineValue.toList?, Option.some.injEq] at h
-    subst h
-    rfl
-  | .constructor 1 [x, xs], ys, h => by
-    simp only [MachineValue.toList?, Option.map_eq_some_iff] at h
-    obtain ⟨zs, hzs, rfl⟩ := h
-    rw [eq_ofList_of_toList? hzs]
-    rfl
-  | .nat _, _, h | .array _, _, h | .closure _ _, _, h => by simp [MachineValue.toList?] at h
-  | .constructor 0 (_ :: _), _, h => by simp [MachineValue.toList?] at h
-  | .constructor 1 [], _, h | .constructor 1 [_], _, h => by simp [MachineValue.toList?] at h
-  | .constructor 1 (_ :: _ :: _ :: _), _, h => by simp [MachineValue.toList?] at h
-  | .constructor (_ + 2) _, _, h => by simp [MachineValue.toList?] at h
-
 theorem toList?_ofList : ∀ ys : List MachineValue, (MachineValue.ofList ys).toList? = some ys
   | [] => rfl
   | y :: ys => by simp [MachineValue.ofList, MachineValue.toList?, toList?_ofList ys]
