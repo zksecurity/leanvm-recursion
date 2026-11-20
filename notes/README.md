@@ -6,6 +6,7 @@ They are working documents and are not maintained with the code. Each describes 
 
 | Note | What it is |
 |---|---|
+| [seed-channel.md](seed-channel.md) | How the published seed reaches a node: every place where the salted design hashes, with the programs that use the one check under two seeds; the channels compared (public memory words, the IV in memory, the third limbs, the bytecode, the statement digest, the seed as a hint with a shape condition and a paper proof of its game from preset edges); where the public input enters leanVM's formalization, what each channel changes and what an edit rebuilds; and a recommendation with the main theorem's hypothesis and a plan in steps. |
 | [seed-link.md](seed-link.md) | A stored prefix that wins the seed-link game of the hint variant for almost every salt, and why the seed has to come through the public input. |
 | [plan.md](plan.md) | The plan agreed for the salted result, its steps and where they stand. |
 | [zero-testing.md](zero-testing.md) | Which assumption on Keccak gives the recursion a bound with a number: the zero-testing notion in the literature, the limits of any such assumption for a fixed hash, and the formulation the theorem's hypothesis is modelled on. |
