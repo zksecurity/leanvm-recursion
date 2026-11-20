@@ -66,12 +66,13 @@ discounted by the proof of work before it, of the share of challenges bad on its
 group (`QueryPassDensity`, `QueryPassDensityLast`); a query group's challenges are never bad on its
 boundary (`QueryGroupNotBad`). The bounds are those `notes/salted-spec.md` (section 3.3) derives on
 paper for the ideal model with `S` bits of advice, `adviceBound` the term of the transfer from
-preset edges to advice; no theorem here proves them with advice. For an ideal permutation and
+preset edges to advice, except that the collision bound's main term is `2e²·2^-256`, twice the
+specification's, the factor of that transfer; no theorem here proves them with advice. For an ideal permutation and
 adversaries without advice, `RecursionStatement/Salted/Ideal.lean` states the hypothesis at the five
 games (`SaltedLocalGamesRpm`). For an ideal permutation of which the adversary has fixed a list of
 edges, `RecursionStatement/Salted/Preset.lean` states the collision, batching, membership and proof
-games (`SaltedLocalGamesPreset`), and that the zero-testing bounds among them, transferred to
-advice by the published theorem of Coretti, Dodis and Guo, are within `zeroTestBound`
+games (`SaltedLocalGamesPreset`), and that their bounds, transferred to advice by the published
+theorem of Coretti, Dodis and Guo, are within `collisionBound` and `zeroTestBound`
 (`PresetBoundsWithinHypothesis`). At `keccakCost = 1` the hypothesis counts one evaluation per step;
 a larger value asserts that no program evaluates Keccak-f in fewer steps.
 -/
@@ -253,9 +254,9 @@ to `S` bits of advice. -/
 noncomputable def adviceBound (S : ℕ) (e : ℝ≥0∞) : ℝ≥0∞ :=
   (24 * (S + 512) * e + 6) * 2⁻¹ ^ 256 + (24 * (S + 512) + 16) * e ^ 2 * 2⁻¹ ^ 512
 
-/-- **The collision bound**: `e²·2^-256 + 2e²·2^-508` and the advice term. -/
+/-- **The collision bound**: `2e²·2^-256 + 2e²·2^-508` and the advice term. -/
 noncomputable def collisionBound (S : ℕ) (e : ℝ≥0∞) : ℝ≥0∞ :=
-  e ^ 2 * 2⁻¹ ^ 256 + 2 * e ^ 2 * 2⁻¹ ^ 508 + adviceBound S e
+  2 * e ^ 2 * 2⁻¹ ^ 256 + 2 * e ^ 2 * 2⁻¹ ^ 508 + adviceBound S e
 
 /-- **The seed-link bound**: `(12(S+512) + 2)e²·2^-256` and the advice term. -/
 noncomputable def seedLinkBound (S : ℕ) (e : ℝ≥0∞) : ℝ≥0∞ :=
@@ -308,7 +309,7 @@ bound at the program's bit length and at the budget over `keccakCost` plus the m
 checking the program's records, then for every adversary program, depth, number of nodes and
 budget the root is accepted, a claim is not held, awareness is not broken and the tree has at most
 that many distinct nodes with probability at most
-`2e(2^-128 + 2^-177) + 43e²·2^-256 + (12(S+512) + 2)e²·2^-256 + 8e²·2^-508` and five advice terms,
+`2e(2^-128 + 2^-177) + 44e²·2^-256 + (12(S+512) + 2)e²·2^-256 + 8e²·2^-508` and five advice terms,
 where `S` is the adversary's bit length and the bits the reduction adds to it, and `e` the
 reduction's budget over `keccakCost` plus the most evaluations of checking the reduction program's
 records. An output whose tree has more distinct nodes is not in the event; a distinct node is a
@@ -337,7 +338,7 @@ def SaltedAggregationSoundness : Prop :=
       Pr[salt | ∃ o ∈ A.treeOutput budget (saltInput G salt), SaltedRootAccepted G salt o ∧
           ¬ ClaimsHeldAt G salt depth o ∧ ¬ BreaksAwarenessAt G salt depth o ∧
           AtMostDistinctNodes nodes (saltedTree G (seedOfSalt G.program salt) depth o)] ≤
-        2 * e * (2⁻¹ ^ 128 + 2⁻¹ ^ 177) + 43 * e ^ 2 * 2⁻¹ ^ 256 +
+        2 * e * (2⁻¹ ^ 128 + 2⁻¹ ^ 177) + 44 * e ^ 2 * 2⁻¹ ^ 256 +
           (12 * (S + 512) + 2) * e ^ 2 * 2⁻¹ ^ 256 + 8 * e ^ 2 * 2⁻¹ ^ 508 + 5 * adviceBound S e
 
 end
