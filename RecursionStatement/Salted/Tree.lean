@@ -12,7 +12,7 @@ public import RecursionStatement.Salted.Node
 /-!
 # The salted tree
 
-Fix a salted guest `G` and a salt; `seed` is the salt's seed (`seedOf`).
+Fix a salted guest `G` and a salt; `seed` is the salt's seed (`seedOfSalt`).
 
 **The outer verifier** accepts a tree output (`TreeOutput`: a root statement, a proof, a list of
 hash inputs and a DA root, if any) for the salt (`SaltedRootAccepted`) when leanVM's verifier with
@@ -57,7 +57,7 @@ verifier with the IV `seed` and the keyed hash accepts the proof for the stateme
 `seed`, the statement's deferred claim holds of the guest's bytecode, and the statement's DA digest
 is the one the outer verifier expects under `seed` for the DA root. -/
 def SaltedRootAccepted (salt : Salt) (o : TreeOutput) : Prop :=
-  let seed := seedOf G.program salt
+  let seed := seedOfSalt G.program salt
   let input := nodeInputAt seed o.statement
   Accepted G.program input (keyedAnswers G.program seed) keccakPermAnswers o.proof ∧
     o.statement.deferredClaim.HoldsWithShape G.bytecode ∧
@@ -116,7 +116,7 @@ def DaHeldAt (seed : Digest) (depth : ℕ) (daRoot : Option Digest) (s : NodeSta
 down to `depth` levels, every signature claim of the root statement is held (`SignaturesHeld`),
 and the DA root is held (`DaHeldAt`). -/
 def ClaimsHeldAt (salt : Salt) (depth : ℕ) (o : TreeOutput) : Prop :=
-  let seed := seedOf G.program salt
+  let seed := seedOfSalt G.program salt
   let tree := saltedTree G seed depth o
   SignaturesHeld depth o.statement tree ∧ DaHeldAt seed depth o.daRoot o.statement tree
 
@@ -126,7 +126,7 @@ def ClaimsHeldAt (salt : Salt) (depth : ℕ) (o : TreeOutput) : Prop :=
 the run with the answers under the seed accepts by hashing an input outside the list, or a group of
 challenges that opens columns leaves doom over a committed word the list leaves incomplete. -/
 def BreaksAwarenessAt (salt : Salt) (depth : ℕ) (o : TreeOutput) : Prop :=
-  let seed := seedOf G.program salt
+  let seed := seedOfSalt G.program salt
   let answers := keyedAnswers G.program seed
   ∃ n ∈ saltedTree G seed depth o,
     let input := nodeInputAt seed n.statement

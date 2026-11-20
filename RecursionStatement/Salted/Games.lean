@@ -32,8 +32,10 @@ hashes; the challenger computes the strings from it.
   (`keyedAnswers`), and some proof has a witness escape on the list (`WitnessEscape`) for its
   statement's digest under the seed.
 * **Batching** (`WinsBatching`): records of at most `16` children, each of the bytecode's shape
-  under the seed, and batching hints. Won when a batching challenge is bad (`BatchBadFrom`, leanVM's
-  `BatchBad`) in the batching transcript started at the batching's seed call under the seed.
+  under the seed, and batching hints of `log₂ |bytecode|` sumcheck rounds. Won when a batching
+  challenge is bad (`BatchBadFrom`, leanVM's `BatchBad`) in the batching transcript started at the
+  batching's seed call under the seed. The round count is fixed because a round's bad challenges
+  depend on the number of rounds.
 * **Membership** (`WinsMembership`): records of a DA root and a matrix. Won when the matrix opens
   the claim the outer verifier derives from the root under the seed, and a row is not a codeword.
 
@@ -130,7 +132,7 @@ def CollisionRecord.strings (seed : Digest) : CollisionRecord → List Bytes
 name under the salt's seed, two different strings have one Keccak-256 digest, or one has the zero
 digest. -/
 def WinsCollision (salt : Salt) (records : List CollisionRecord) : Prop :=
-  let seed := seedOf G.program salt
+  let seed := seedOfSalt G.program salt
   let strings := (digestBytes salt ++ ivInput G.program) :: records.flatMap (·.strings seed)
   (∃ x ∈ strings, ∃ y ∈ strings, x ≠ y ∧ keccak256 x = keccak256 y) ∨
     ∃ x ∈ strings, keccak256 x = zeroDigest
@@ -139,7 +141,7 @@ def WinsCollision (salt : Salt) (records : List CollisionRecord) : Prop :=
 its statement's digest under the salt's seed is its other statement's digest under the other
 seed. -/
 def WinsSeedLink (salt : Salt) (records : List SeedLinkRecord) : Prop :=
-  let seed := seedOf G.program salt
+  let seed := seedOfSalt G.program salt
   ∃ r ∈ records, r.otherSeed ≠ seed ∧
     saltedStatementDigest seed r.statement = saltedStatementDigest r.otherSeed r.otherStatement
 
@@ -147,7 +149,7 @@ def WinsSeedLink (salt : Salt) (records : List SeedLinkRecord) : Prop :=
 IV input has no collision, and some proof has a witness escape on the list for its statement's
 digest under the seed. -/
 def WinsProof (salt : Salt) (records : ProofRecords) : Prop :=
-  let seed := seedOf G.program salt
+  let seed := seedOfSalt G.program salt
   let answers := keyedAnswers G.program seed
   ¬ Collision G.program answers records.list ∧
     ∃ r ∈ records.proofs,
@@ -168,19 +170,20 @@ def BatchBadFrom (seedState : KeccakState) (bytecode : List K) (cs : List ChildC
       (Guest.Batch.batchedClaim cs lambdas) afterLambdas j
 
 /-- **The batching game is won** for a salt: some record has at most `16` children, each of the
-bytecode's shape under the salt's seed, and a bad batching challenge in the transcript started at
-the batching's seed call under the seed. -/
+bytecode's shape under the salt's seed, hints of `log₂ |bytecode|` sumcheck rounds, and a bad
+batching challenge in the transcript started at the batching's seed call under the seed. -/
 def WinsBatching (salt : Salt) (records : List BatchingRecord) : Prop :=
-  let seed := seedOf G.program salt
+  let seed := seedOfSalt G.program salt
   ∃ r ∈ records,
     let children := saltedChildClaims seed r.children
     r.children.length ≤ 16 ∧ (∀ c ∈ children, Guest.Batch.ChildHasBytecodeShape G.bytecode c) ∧
+      r.hints.sumcheckMessages.length = Nat.log2 G.bytecode.length ∧
       BatchBadFrom (batchingSeed seed) G.bytecode children r.hints
 
 /-- **The membership game is won** for a salt: some record's matrix opens the claim the outer
 verifier derives from its root under the salt's seed, and a row is not a codeword. -/
 def WinsMembership (salt : Salt) (records : List MatrixRecord) : Prop :=
-  let seed := seedOf G.program salt
+  let seed := seedOfSalt G.program salt
   ∃ r ∈ records, OpensUnder seed r.root (membershipChallenge seed r.root) r.matrix ∧
     ¬ RowsAreCodewords r.matrix
 

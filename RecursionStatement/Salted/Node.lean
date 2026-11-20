@@ -29,7 +29,9 @@ bound and budget. Its correctness is one hypothesis (`SaltedGuest.KnowledgeSound
 leanVM's `GuestKnowledgeSoundness`: on every valid execution of the guest on a public input, the
 decoder outputs a seed, a statement whose digest under that seed is the public input, and a witness
 that satisfies the salted node relation under that seed, with at most `16` children
-(`ExplainsUnderSeed`). The guest reads its seed as a hint: the decoded seed is whatever the
+(`ExplainsUnderSeed`). The relation gives the decoded statement the bytecode's shape, as leanVM's
+does: the batching defers a claim at a point of `log₂ |bytecode|` coordinates, or the zero point.
+The guest reads its seed as a hint: the decoded seed is whatever the
 execution used, and the tree statement ties it to the published seed through the statement's
 digest.
 -/

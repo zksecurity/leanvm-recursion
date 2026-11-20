@@ -39,7 +39,10 @@ The three statements, each for a salted guest `G` that is knowledge sound (`G.Kn
    write the records with `recordsWriter`) runs within the reduction's budget (`reductionBudget`:
    the adversary's budget, the most the extractor's budget is on the adversary's outputs, the
    writer's and the entry's), and the bad event's probability is at most the sum of the reduction
-   program's winning probabilities in the five local games.
+   program's winning probabilities in the five local games. A batching record of the tree comes from
+   an explained node whose deferred claim holds with the bytecode's shape: its children have the
+   bytecode's shape, and its batching defers that claim, so the hints have `log₂ |bytecode|`
+   rounds.
 3. **`SaltedAggregationSoundness`**: under the same two hypotheses and a hypothesis on Keccak,
    written out, on the local games only, the bad event has probability at most the bound with the
    numbers `2^-128` and `2^-177`, at the reduction program's bit length and budget.
@@ -68,7 +71,7 @@ variable (G : SaltedGuest)
 /-! ## The players -/
 
 /-- **A player's input** for a salt: the salt and its seed. -/
-def saltInput (salt : Salt) : Salt × Digest := (salt, seedOf G.program salt)
+def saltInput (salt : Salt) : Salt × Digest := (salt, seedOfSalt G.program salt)
 
 /-- **A player's records** for a salt: the program's output on the salt and its seed within the
 budget, parsed as records. -/
@@ -227,7 +230,7 @@ def SaltedTreeRecordsWin : Prop :=
     ∀ (salt : Salt) (depth : ℕ) (o : TreeOutput),
       SaltedRootAccepted G salt o → ¬ ClaimsHeldAt G salt depth o →
       ¬ BreaksAwarenessAt G salt depth o →
-      WinsLocalGame G salt (treeRecords o (saltedTree G (seedOf G.program salt) depth o))
+      WinsLocalGame G salt (treeRecords o (saltedTree G (seedOfSalt G.program salt) depth o))
 
 /-- **The reduction**: for a knowledge-sound salted guest and a tree extractor that extracts its
 tree, every adversary program, depth and budget, the probability over the salt that the root is
