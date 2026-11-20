@@ -38,7 +38,7 @@ claim `(Φ_i, σ_i)` (the running weight `runW` of the state, and its target) an
 **The statement** (`ErasureCore`): for hash and permutation answers at which the verifier accepts,
 if the extractor `extractE` on the list's index returns no valid execution, then an input outside
 the list was hashed (`Unlisted`), two listed inputs collide (`Collision`), R holds, or Q holds at
-some level. It assumes of the deployed thresholds what the proof needs (`ThresholdsSeparate`):
+some level. Its proof uses two facts of the deployed thresholds, stated as `ThresholdsSeparate`:
 `A_i ≥ 2^κ_i + 1` and `t_i < A_i` at every level of every announced shape.
 
 **The bad sets on a larger list** (`BadGroupOnLargerList`): for lists `L ⊆ L'` with no collision
@@ -173,13 +173,12 @@ valid execution, then the run hashed an input outside the list, two listed input
 without an opening has bad challenges, or an unsupported member or residual passes a query
 group. -/
 def ErasureCore : Prop :=
-  ThresholdsSeparate →
-    ∀ (hash : Bytes → Option Digest) (perm : KeccakState → Option KeccakState) (L : List Bytes)
-      (π : Proof), Accepted prog input hash perm π →
-      (¬ ∃ t, extractE prog input hash (listIndex hash L) perm π = some t ∧
-        ValidExecution prog input t) →
-      Unlisted prog input hash perm L π ∨ Collision prog hash L ∨
-        BadGroup prog input hash perm L π ∨ ∃ i, QueryPassAt prog input hash perm L π i
+  ∀ (hash : Bytes → Option Digest) (perm : KeccakState → Option KeccakState) (L : List Bytes)
+    (π : Proof), Accepted prog input hash perm π →
+    (¬ ∃ t, extractE prog input hash (listIndex hash L) perm π = some t ∧
+      ValidExecution prog input t) →
+    Unlisted prog input hash perm L π ∨ Collision prog hash L ∨
+      BadGroup prog input hash perm L π ∨ ∃ i, QueryPassAt prog input hash perm L π i
 
 /-! ## The bad sets on a larger list -/
 
