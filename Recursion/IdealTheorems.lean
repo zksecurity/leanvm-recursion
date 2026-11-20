@@ -15,6 +15,7 @@ import Recursion.BatchingNode
 import Recursion.Split.CertTest
 import Recursion.Split.SegTest
 import RecursionStatement.SplitGuest
+import Recursion.Salted.Ideal.Rpm
 
 /-!
 # The ideal-model theorems
@@ -27,7 +28,9 @@ modules. `coreEvents_rpm_closed` is the awareness and witness-CI bound in closed
 `Q · 2^-128 + 9 Q² · 2^-256 + Q'² · 2^-508` for `Q = QA + 12674 N` and
 `Q' = QA + 12674 · 2^30 · N`; `membership_rpm_closed` is the membership bound in closed form,
 `Q · 2^-178 + 65 Q² · 2^-256 + Q'² · 2^-508` for `Q = QA + 263171 N` and `Q' = QA + 2229251 N`.
-`Split.splitGroupEscape` is the split-permutation bound on group escapes, `SplitGroupEscape` of `RecursionStatement.Split`, `Split.guestSplitGroupEscape` its form for leanVM's guest with a test of `w = 2^37` and `δ = 2^-128`, and `Split.certSplitGroupEscape` and `Split.witnessEscape_split` its form for leanVM's own doom, a test that reads no table. `Split.guestHalvesSplitEscape` is its form for the doom at the two halves (`Seg.leanVmSplitTest`), a test that reads at most `2^37` half queries per group. The axioms are Lean's three.
+`Split.splitGroupEscape` is the split-permutation bound on group escapes, `SplitGroupEscape` of `RecursionStatement.Split`, `Split.guestSplitGroupEscape` its form for leanVM's guest with a test of `w = 2^37` and `δ = 2^-128`, and `Split.certSplitGroupEscape` and `Split.witnessEscape_split` its form for leanVM's own doom, a test that reads no table. `Split.guestHalvesSplitEscape` is its form for the doom at the two halves (`Seg.leanVmSplitTest`), a test that reads at most `2^37` half queries per group.
+
+`saltedIdealTheorems` proves the end statements of `RecursionStatement.Salted.Ideal`: the salted collision, seed-link, batching and membership games against an ideal permutation, for adversaries without advice, the comparison of their bounds with the hypothesis's (`IdealBoundsWithinHypothesis`), and the hypothesis of `SaltedAggregationSoundness` at these four games (`SaltedLocalGamesRpm`). The axioms are Lean's three.
 -/
 
 namespace Recursion
@@ -64,6 +67,15 @@ theorem membership_rpm_closed (QA N : ℕ) :
         ((QA + 2229251 * N : ℕ) : ℝ≥0∞) ^ 2 / 2 ^ 508 := by
   rw [membershipQueryBound_eq, membershipPermCalls_eq, Nat.mul_comm N, Nat.mul_comm N]
   exact add_le_add (membershipBound_le _) (le_of_eq rfl)
+
+/-- **The salted games against an ideal permutation**: four end statements, the comparison of the
+bounds, and the hypothesis at the four games. -/
+theorem saltedIdealTheorems :
+    Salted.SaltedCollisionRpm ∧ Salted.SaltedSeedLinkRpm ∧ Salted.SaltedBatchingRpm ∧
+      Salted.SaltedMembershipRpm ∧ Salted.IdealBoundsWithinHypothesis ∧
+      Salted.SaltedLocalGamesRpm :=
+  ⟨Salted.saltedCollisionRpm, Salted.saltedSeedLinkRpm, Salted.saltedBatchingRpm,
+    Salted.saltedMembershipRpm, Salted.idealBoundsWithinHypothesis, Salted.saltedLocalGamesRpm⟩
 
 /-- The split-permutation statements, checked against the statement library. -/
 example : Split.SplitGroupEscape := Split.splitGroupEscape
@@ -111,3 +123,7 @@ end Recursion
 /-- info: 'Recursion.Split.guestHalvesSplitEscape' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Recursion.Split.guestHalvesSplitEscape
+
+/-- info: 'Recursion.saltedIdealTheorems' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.saltedIdealTheorems

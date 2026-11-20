@@ -9,6 +9,7 @@ import Recursion.Salted.Ideal.Transfer
 import Recursion.Salted.Ideal.Collision
 import Recursion.Salted.Ideal.Bounds
 import Recursion.Salted.Ideal.BatchingRom
+import Recursion.Salted.Ideal.Membership
 
 /-!
 # The salted games against an ideal permutation
@@ -20,7 +21,9 @@ at most `N = Q + w` queries:
 * collision and seed link (`saltedCollisionRpm`, `saltedSeedLinkRpm`): a win makes the log collide,
   at most `N · N/2^256` (`prob_hashCollides_le`);
 * batching (`saltedBatchingRpm`): a win is an acceptance of the program that accepts on a bad
-  batching challenge, at most `N · (batchε 17 + 5N/2^256)` (`prob_winsBatching_le`).
+  batching challenge, at most `N · (batchε 17 + 5N/2^256)` (`prob_winsBatching_le`);
+* membership (`saltedMembershipRpm`): a win spoils the log's goodness, at most
+  `N · (membershipError + 3N/2^256)` (`prob_not_sGood_le`).
 -/
 
 namespace Recursion.Salted
@@ -72,5 +75,27 @@ theorem saltedBatchingRpm : SaltedBatchingRpm := by
     (fun A QA hA V QV hV hle ↦ prob_winsBatching_le G salt (fun a ↦ a.1.batchings) _ (Q + w)
       ((isTotalQueryBound_logged hA hV).mono hle))
   exact h.trans (idealZeroTestBound_le _ (by norm_num) _)
+
+/-- **The membership game against an ideal permutation.** -/
+theorem saltedMembershipRpm : SaltedMembershipRpm := by
+  intro G B Q hB w salt
+  have h := saltedExperiment_le G B Q hB w salt (matrixCheck G salt) (cost_matrixCheck' G salt)
+    (duplexVm_matrixCheck G salt)
+    (fun r ℓ ↦ WinsMembershipWith (lookH ℓ) (lookF ℓ) G salt r.matrices)
+    (fun _ _ _ hH hF hw ↦ winsMembershipWith_mono hH hF hw)
+    (((Q + w : ℕ) : ℝ≥0∞) * (membershipError + ((3 * (Q + w) : ℕ) : ℝ≥0∞) / 2 ^ 256))
+    (fun A QA hA V QV hV hle ↦
+      (prEvent_mono _ _ _ fun y hy ↦ not_sGood_of_winsMembership hy).trans
+        (prob_not_sGood_le _ (Q + w) ((isTotalQueryBound_logged hA hV).mono hle)))
+  exact h.trans (idealZeroTestBound_le _ (by norm_num) _)
+
+/-- **The hypothesis of salted aggregation's soundness at the four games, against an ideal
+permutation.** -/
+theorem saltedLocalGamesRpm : SaltedLocalGamesRpm := by
+  intro G B Q hB w salt S
+  obtain ⟨h1, h2, h3⟩ := idealBoundsWithinHypothesis S ((Q + w : ℕ) : ℝ≥0∞) batchingError
+  obtain ⟨-, -, h4⟩ := idealBoundsWithinHypothesis S ((Q + w : ℕ) : ℝ≥0∞) membershipError
+  exact ⟨(saltedCollisionRpm G B Q hB w salt).trans h1, (saltedSeedLinkRpm G B Q hB w salt).trans h2,
+    (saltedBatchingRpm G B Q hB w salt).trans h3, (saltedMembershipRpm G B Q hB w salt).trans h4⟩
 
 end Recursion.Salted
