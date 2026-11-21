@@ -215,6 +215,13 @@ leanVM's largest shape (`RecursionStatement/Salted/Figures.lean`) are pinned as
 `saltedTreeExtractorBudgetFigures`, the extractor's budget at trees of `40`, `273` and `1,300`
 distinct nodes, and `saltedTreeExtractorFigures`, the resulting bounds `2^-63`, `2^-60` and
 `2^-58`. Their axioms are Lean's three.
+`saltedNodeProgramSoundness` is `saltedTreeExtractorSoundness` at the node extractor program
+`nodeExtractorOf G acceptedProofSize` (`Recursion/NodeExtractor/`), with no hypothesis on a program
+besides the guest's: the verifiers with a second public digest accept only proofs of the accepted
+shape (`acceptedProofShape`), whose size is at most `acceptedProofSize = 706579`
+(`acceptedProofSizeFigure`), so every proof the deferring verifier accepts under a seed's keyed hash
+has at most that size (`acceptedProofsWithin`). `saltedNodeProgramFigures` is the bounds `2^-63`,
+`2^-60` and `2^-58` at that node extractor. Their axioms are Lean's three.
 -/
 
 namespace Recursion
@@ -1213,6 +1220,50 @@ outputs of size at most `2^45`, `2^-60` for `273` on `2^48`, `2^-58` for `1,300`
 theorem saltedNodeExtractorFigures : NodeExtractor.SaltedNodeFigures :=
   NodeExtractor.saltedNodeFigures
 
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+  LeanVM.Protocol.Verifier in
+/-- **The verifiers with a second public digest accept only proofs of the accepted shape**: over
+any hash and permutation, from any seed, a proof the deferring verifier (for any claim) or the full
+verifier accepts has a stream of at most `8192` scalars and at most `8` phases of openings, each of
+at most `256` openings with a leaf of at most `64` words, a path of at most `32` siblings and a
+position below `2^32`. -/
+theorem acceptedProofShape (H : Bytes → Id Digest) (F : KeccakState → Id KeccakState)
+    (claim : BytecodeClaim) (bytecode : List K) (publicInput second : Digest) (seed : KeccakState)
+    (π : Proof) :
+    (runProofWithHash H F (SecondDigest.deferringVerifierProgram₂ claim bytecode publicInput second)
+        seed π = true → NodeExtractor.AcceptedShape π) ∧
+      (runProofWithHash H F (SecondDigest.leanVmVerifierProgram₂ bytecode publicInput second) seed
+        π = true → NodeExtractor.AcceptedShape π) :=
+  ⟨NodeExtractor.deferred₂_shape H F claim bytecode publicInput second seed π,
+    NodeExtractor.verifier₂_shape H F bytecode publicInput second seed π⟩
+
+open LeanVM.Protocol.Compile in
+/-- **The size of a proof of the accepted shape**: at most `acceptedProofSize = 706579 ≤ 2^20`. -/
+theorem acceptedProofSizeFigure :
+    (∀ π : Proof, NodeExtractor.AcceptedShape π →
+      (Cost.encodeValue π).size ≤ NodeExtractor.acceptedProofSize) ∧
+      NodeExtractor.acceptedProofSize = 706579 ∧ NodeExtractor.acceptedProofSize ≤ 2 ^ 20 :=
+  ⟨fun _ h ↦ NodeExtractor.size_le_of_acceptedShape h, NodeExtractor.acceptedProofSize_eq,
+    NodeExtractor.acceptedProofSize_le⟩
+
+/-- **The proofs the deferring verifier accepts have size at most `acceptedProofSize`**: under a
+seed's keyed hash, for any statement digest and claim on the bytecode, for every salted guest. -/
+theorem acceptedProofsWithin (G : Salted.SaltedGuest) :
+    NodeExtractor.AcceptedWithin G NodeExtractor.acceptedProofSize :=
+  NodeExtractor.acceptedWithin G
+
+/-- **Soundness of salted aggregation with the tree extractor and node extractor programs**:
+`saltedTreeExtractorSoundness` at `nodeExtractorOf G acceptedProofSize`, with no hypothesis on a
+program besides the guest's. -/
+theorem saltedNodeProgramSoundness : NodeExtractor.SaltedAggregationSoundnessOfNodeProgram :=
+  NodeExtractor.saltedAggregationSoundnessOfNodeProgram
+
+/-- **The figures at the node extractor program**: at most `2^-63` for trees of `40` distinct nodes
+on outputs of size at most `2^45`, `2^-60` for `273` on `2^48`, `2^-58` for `1,300` on `2^50`, at
+`nodeExtractorOf G acceptedProofSize`. -/
+theorem saltedNodeProgramFigures : NodeExtractor.SaltedNodeProgramFigures :=
+  NodeExtractor.saltedNodeProgramFigures
+
 end NodeExtractorPins
 
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier in
@@ -1808,3 +1859,23 @@ end Recursion
 /-- info: 'Recursion.saltedNodeExtractorFigures' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Recursion.saltedNodeExtractorFigures
+
+/-- info: 'Recursion.acceptedProofShape' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.acceptedProofShape
+
+/-- info: 'Recursion.acceptedProofSizeFigure' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.acceptedProofSizeFigure
+
+/-- info: 'Recursion.acceptedProofsWithin' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.acceptedProofsWithin
+
+/-- info: 'Recursion.saltedNodeProgramSoundness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.saltedNodeProgramSoundness
+
+/-- info: 'Recursion.saltedNodeProgramFigures' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.saltedNodeProgramFigures

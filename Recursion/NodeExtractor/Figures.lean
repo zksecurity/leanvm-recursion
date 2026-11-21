@@ -23,6 +23,8 @@ public import Recursion.ErasureTree.Figures
   distinct nodes on outputs of size at most `2^45`, `2^-60` for `273` on `2^48`, `2^-58` for
   `1,300` on `2^50`) at the node extractor `nodeExtractorOf G S`, for a bound `S ≤ 2^20` on the
   accepted proofs' size.
+* **`saltedNodeProgramFigures`**: the same figures at `nodeExtractorOf G acceptedProofSize`, the
+  bound on the accepted proofs' size proved (`acceptedWithin`, `acceptedProofSize_le`).
 -/
 
 namespace Recursion.NodeExtractor
@@ -264,6 +266,50 @@ theorem saltedNodeFigures : SaltedNodeFigures := by
           statementDigestBudget visitPrice keccakBlockBudget
         norm_num)
     unfold writerBudget; omega
+
+/-- **Soundness of salted aggregation at a figure, at the node extractor program**:
+`SaltedFiguresAt` at `nodeExtractorOf G acceptedProofSize`, the decoder's bounds `B ≤ 2^57` and
+`C ≤ 2^20`. -/
+def SaltedNodeProgramFiguresAt (nodes sizeLog boundLog : ℕ) : Prop :=
+  ∀ G : SaltedGuest, G.KnowledgeSound → ∀ B C : ℕ, G.DecodesWithin B C → B ≤ 2 ^ 57 →
+    C ≤ 2 ^ 20 → ∃ extractor : MachineProgram,
+    (∀ (P : MachineProgram) (budget : ℕ),
+      let S := P.bitLength
+      let e := (budget : ℝ≥0∞) / (1 : ℕ) + checkEvaluations G P budget
+      Pr[salt | ∃ r ∈ P.recordsOutput G budget salt, WinsCollision G salt r.collisions] ≤
+          collisionBound S e ∧
+        Pr[salt | ∃ r ∈ P.recordsOutput G budget salt, WinsProof G salt r.proofs] ≤
+          zeroTestBound proofError S e ∧
+        Pr[salt | ∃ r ∈ P.recordsOutput G budget salt, WinsBatching G salt r.batchings] ≤
+          zeroTestBound batchingError S e ∧
+        Pr[salt | ∃ r ∈ P.recordsOutput G budget salt, WinsMembership G salt r.matrices] ≤
+          zeroTestBound membershipError S e) →
+    ∀ (A : MachineProgram) (depth budget : ℕ), depth < 2 ^ 64 → budget ≤ 2 ^ 60 →
+      (∀ salt output, A.outputWithinBudget budget (encodeValue (saltInput G salt)) = some output →
+        output.size ≤ 2 ^ sizeLog) →
+      A.bitLength + reductionBits extractor depth ≤ 2 ^ 64 →
+      checkEvaluations G (reductionProgram A extractor depth)
+          (saltedReductionBudget G (nodeExtractorOf G acceptedProofSize) B C A depth nodes
+            budget) ≤ 2 ^ 60 →
+      Pr[salt | ∃ o ∈ A.treeOutput budget (saltInput G salt), SaltedRootAccepted G salt o ∧
+          ¬ ClaimsHeldAt G salt depth o ∧ ¬ BreaksAwarenessAt G salt depth o ∧
+          AtMostDistinctNodes nodes (saltedTree G (seedOfSalt G.program salt) depth o)] ≤
+        2⁻¹ ^ boundLog
+
+theorem saltedNodeProgramFiguresAt_of {nodes sizeLog boundLog : ℕ}
+    (h : SaltedNodeFiguresAt nodes sizeLog boundLog) :
+    SaltedNodeProgramFiguresAt nodes sizeLog boundLog :=
+  fun G hKS B C hdec hB hC ↦ h G hKS B C hdec hB hC _ (acceptedWithin G) acceptedProofSize_le
+
+/-- **The figures at the node extractor program.** -/
+def SaltedNodeProgramFigures : Prop :=
+  SaltedNodeProgramFiguresAt 40 45 63 ∧ SaltedNodeProgramFiguresAt 273 48 60 ∧
+    SaltedNodeProgramFiguresAt 1300 50 58
+
+theorem saltedNodeProgramFigures : SaltedNodeProgramFigures :=
+  ⟨saltedNodeProgramFiguresAt_of saltedNodeFigures.1,
+    saltedNodeProgramFiguresAt_of saltedNodeFigures.2.1,
+    saltedNodeProgramFiguresAt_of saltedNodeFigures.2.2⟩
 
 end
 
