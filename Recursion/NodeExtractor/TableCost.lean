@@ -80,7 +80,7 @@ def formPrice (C T : ℕ) : ℕ := (6 * C + 800) * T + 30
 
 theorem formEvaluateC_cost (hP : Includes P formEvaluateC.costDeps) (f : Form) (column : ℕ → E)
     (cVal : MachineValue) (hc : ∀ a, RunsApp P cVal [encodeValue a] (encodeValue (column a))) (C T : ℕ)
-    (hC : ∀ i : ℕ, appCost P cVal [encodeValue i] ≤ C) (hT : f.terms.length ≤ T)
+    (hC : ∀ t ∈ f.terms, ∀ i ∈ t.1, appCost P cVal [encodeValue i] ≤ C) (hT : f.terms.length ≤ T)
     (hd : ∀ t ∈ f.terms, t.1.length ≤ 2) :
     machineCost P formEvaluateC.costIdx [encodeValue f, cVal] ≤ formPrice C T := by
   rw [formEvaluateC.costEq P hP f column cVal hc]
@@ -92,10 +92,10 @@ theorem formEvaluateC_cost (hP : Includes P formEvaluateC.costDeps) (f : Form) (
       have := listFoldl_le P (by includes) (fun acc i ↦ acc * column i)
         (.closure formEvaluateC.lam0.lam0.costIdx [cVal])
         (fun a b ↦ RunsApp.of_spec (formEvaluateC.lam0.lam0.costSpec P (by includes) column cVal hc a b))
-        (3 * C + 310) (fun _ ↦ True) t.1 t.2 trivial (fun acc _ i _ ↦ ⟨trivial, by
+        (3 * C + 310) (fun _ ↦ True) t.1 t.2 trivial (fun acc _ i hi ↦ ⟨trivial, by
           rw [appCost_fn, List.cons_append, List.nil_append,
             formEvaluateC.lam0.lam0.costEq P (by includes) column cVal hc]
-          have := hC i
+          have := hC t ht i hi
           simp only [List.length_cons, List.length_nil]
           omega⟩)
       have hl := hd t ht
@@ -128,6 +128,109 @@ theorem constraintsOfC_cost (hP : Includes P constraintsOfC.costDeps) (opcode : 
 
 theorem length_constraintsOf_le (opcode : ℕ) (evals : List E) : (constraintsOf opcode evals).length ≤ 2 := by
   unfold constraintsOf jumpConstraintsD; split <;> simp
+
+/-! ## The tables' terms -/
+
+/-- **A table's terms**: its evaluations read, its constraints and forms summed, its column claims. -/
+def tableRowPrice (T : ℕ) : ℕ := (readSPrice + 60) * 92 + 3 * formPrice 1500 T + 200000
+
+/-- **The rows of the tables' terms are bounded**: opcodes, widths of at most `92`, at most two
+constraints, heights of at most `40`, the forms' data within `T`. -/
+def RowsOk (T : ℕ) (rows : List ((ℕ × ℕ × ℕ) × ℕ × List Form × E)) : Prop :=
+  ∀ r ∈ rows, r.1.1 < 2 ^ 64 ∧ r.1.2.1 ≤ 92 ∧ r.1.2.2 ≤ 2 ∧ r.2.1 ≤ 40 ∧ FormsOk T [r.2.2.1]
+
+theorem tableTermsSC_cost (hP : Includes P tableTermsSC.costDeps) (T : ℕ) (cp fp point : List E)
+    (hfp : fp.length ≤ 3) (hpt : point.length ≤ 40) :
+    ∀ (rows : List ((ℕ × ℕ × ℕ) × ℕ × List Form × E)) (cursor : ℕ) (final : E)
+      (claims : List ColumnClaim) (s : VerifierProgramState) {L : ℕ}, Inv L s → RowsOk T rows →
+      cursor + (rows.map (·.1.2.2)).sum ≤ 2 → claims.length + 92 * rows.length ≤ 552 →
+      machineCost P tableTermsSC.costIdx [encodeValue cp, encodeValue fp, encodeValue point,
+        encodeValue rows, encodeValue cursor, encodeValue final, encodeValue claims, encodeValue s] ≤
+        rows.length * (tableRowPrice T + 50) + 13
+  | [], _, _, _, _, _, _, _, _, _ => by rw [tableTermsSC.costEq_nil P hP]; omega
+  | ((opcode, width, nC), height, forms, weight) :: rest, cursor, final, claims, s, L, h, hr, hc, hcl => by
+    rw [tableTermsSC.costEq_cons P hP]
+    simp only [List.length_cons]
+    obtain ⟨ho, hw, hn, hh, hf⟩ := hr _ List.mem_cons_self
+    simp only at ho hw hn hh hf ⊢
+    simp only [List.length_cons] at hcl
+    simp only [List.map_cons, List.sum_cons] at hc
+    obtain ⟨hf1, hf2⟩ := hf forms List.mem_cons_self
+    have c1 := readNS_cost P (by includes) width s (by omega) h.1
+    have c1' : (readSPrice + 60) * width ≤ (readSPrice + 60) * 92 := Nat.mul_le_mul_left _ hw
+    have e : (rest.length + 1) * (tableRowPrice T + 50) =
+        rest.length * (tableRowPrice T + 50) + (tableRowPrice T + 50) := by ring
+    unfold tableRowPrice at e ⊢
+    rcases h1 : readNS width s with _ | ⟨evals, s1⟩
+    · simp only; omega
+    simp only
+    obtain ⟨i1, -⟩ := readNS_inv _ h h1
+    have l1 := readNS_length _ _ h1
+    simp only at l1
+    have c2 := drop_cost P (by includes) cursor cp (by omega)
+    have c3 := take_cost P (by includes) nC (cp.drop cursor) (by omega)
+    have c4 := constraintsOfC_cost P (by includes) opcode evals ho (by omega)
+    have c5 := dotC_cost P (by includes) ((cp.drop cursor).take nC) (constraintsOf opcode evals)
+    have c5' : min ((cp.drop cursor).take nC).length (constraintsOf opcode evals).length ≤ 2 :=
+      le_trans (min_le_right _ _) (length_constraintsOf_le _ _)
+    have c6 := map_cost P (by includes) (fun x : Form ↦ x.evaluate fun x ↦ evals.getD x 0)
+      (.closure tableTermsSC.lam0.costIdx [encodeValue evals])
+      (fun x ↦ RunsApp.of_spec (tableTermsSC.lam0.costSpec P (by includes) evals x)) (formPrice 1500 T + 10)
+      forms (fun x hx ↦ by
+        rw [appCost_fn, List.cons_append, List.nil_append, tableTermsSC.lam0.costEq P (by includes)]
+        obtain ⟨hx1, hx2⟩ := hf2 x hx
+        have := formEvaluateC_cost P (by includes) x (fun x ↦ evals.getD x 0)
+          (.closure tableTermsSC.lam0.lam0.costIdx [encodeValue evals])
+          (fun a ↦ RunsApp.of_spec (tableTermsSC.lam0.lam0.costSpec P (by includes) evals a)) 1500 T
+          (fun t ht i hi ↦ by
+            rw [appCost_fn, List.cons_append, List.nil_append, tableTermsSC.lam0.lam0.costEq P (by includes)]
+            have := getD_cost P (by includes) evals i 0 ((hx2 t ht).2 i hi)
+            simp only [List.length_cons, List.length_nil]
+            omega) hx1 (fun t ht ↦ (hx2 t ht).1)
+        simp only [List.length_cons, List.length_nil]
+        omega)
+    have c7 := dotC_cost P (by includes) fp (forms.map fun x ↦ x.evaluate fun x ↦ evals.getD x 0)
+    have c7' : min fp.length (forms.map fun x ↦ x.evaluate fun x ↦ evals.getD x 0).length ≤ 3 :=
+      le_trans (min_le_left _ _) hfp
+    have c8 := zipIdx_cost P (by includes) evals 0 (by omega)
+    have c9 := map_cost P (by includes)
+      (fun x : E × ℕ ↦ (⟨globalColumnBasesD.getD opcode 0 + x.2, point.take height, x.1⟩ : ColumnClaim))
+      (.closure tableTermsSC.lam1.costIdx [encodeValue height, encodeValue opcode, encodeValue point])
+      (fun x ↦ RunsApp.of_spec (tableTermsSC.lam1.costSpec P (by includes) height opcode point x)) 1200
+      evals.zipIdx (fun x hx ↦ by
+        rw [appCost_fn, List.cons_append, List.cons_append, List.cons_append, List.nil_append,
+          tableTermsSC.lam1.costEq P (by includes),
+          Auto.Recursion.NodeExtractor.globalColumnBasesD.c1339.costEq P (by includes)]
+        obtain ⟨v, k⟩ := x
+        have hk := (List.mem_zipIdx hx).2.1
+        simp only at hk ⊢
+        have g := getD_cost P (by includes) globalColumnBasesD opcode 0 ho
+        have tk := take_cost P (by includes) height point (by omega)
+        have hb : globalColumnBasesD.getD opcode 0 ≤ 73 := by
+          unfold globalColumnBasesD
+          rcases opcode with _ | _ | _ | _ | _ | _ | o <;> simp
+        rw [limbs_of_lt (by omega : globalColumnBasesD.getD opcode 0 + k < 2 ^ 64),
+          limbs_of_lt (by omega : globalColumnBasesD.getD opcode 0 < 2 ^ 64), limbs_of_lt (by omega : k < 2 ^ 64)]
+        simp only [globalColumnBasesD, List.length_cons, List.length_nil] at g ⊢
+        omega)
+    rw [List.length_zipIdx] at c9
+    have c10 := append_cost P (by includes) claims
+      (evals.zipIdx.map fun x : E × ℕ ↦
+        (⟨globalColumnBasesD.getD opcode 0 + x.2, point.take height, x.1⟩ : ColumnClaim))
+    have hrest := tableTermsSC_cost hP T cp fp point hfp hpt rest (cursor + nC)
+      (final + weight * (dot ((cp.drop cursor).take nC) (constraintsOf opcode evals) +
+        dot fp (forms.map fun x ↦ x.evaluate fun x ↦ evals.getD x 0)))
+      (claims ++ evals.zipIdx.map fun x : E × ℕ ↦
+        (⟨globalColumnBasesD.getD opcode 0 + x.2, point.take height, x.1⟩ : ColumnClaim)) s1 i1
+      (fun r hr' ↦ hr r (List.mem_cons_of_mem _ hr')) (by omega)
+      (by simp only [List.length_append, List.length_map, List.length_zipIdx]; omega)
+    rw [limbs_of_lt (by omega : cursor + nC < 2 ^ 64), limbs_of_lt (by omega : cursor < 2 ^ 64),
+      limbs_of_lt (by omega : nC < 2 ^ 64)]
+    simp only [max_self]
+    unfold tableRowPrice at hrest
+    have : 3 * (formPrice 1500 T + 10 + 13) ≥ (formPrice 1500 T + 10 + 13) * forms.length := by
+      rw [Nat.mul_comm]; exact Nat.mul_le_mul_left _ hf1
+    omega
 
 end
 
