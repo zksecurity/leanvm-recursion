@@ -21,7 +21,7 @@ import Recursion.Salted.Preset.Final
 import Recursion.Salted.Advice
 import Recursion.Salted.Ideal.Shadow
 import Recursion.Salted.Chain.Ideal
-import Recursion.Salted.Chain.Preset
+import Recursion.Salted.Chain.Advice
 
 /-!
 # The ideal-model theorems
@@ -69,7 +69,12 @@ awareness, alone and with the proof game's events, is broken at the chain readin
 with probability at most `(Q + w)·2^-128 + 10(Q + w)²·2^-256 + 2(Q + w)²·2^-508`
 (`SaltedChainEventsRpm`, `SaltedChainAwarenessRpm`), and from a consistent list of at most `P₀`
 preset edges with probability at most that bound plus `presetBadBound P₀ (Q + w)`
-(`SaltedChainEventsPreset`, `SaltedChainAwarenessPreset`). The axioms are Lean's three.
+(`SaltedChainEventsPreset`, `SaltedChainAwarenessPreset`), and against `S` bits of advice about the
+permutation with probability at most `zeroTestBound proofError S e + 6e²·2^-256 + 2e²·2^-508`,
+`e = Q + w` (`SaltedChainEventsAdvice`, `SaltedChainAwarenessAdvice`), the bound from preset edges
+transferred by Coretti, Dodis and Guo's theorem (`ChainBoundsWithinAdvice`). So for an ideal
+permutation a prover that lists the keyed inputs it hashed after the salt was published is aware,
+whatever it stored before. The axioms are Lean's three.
 -/
 
 namespace Recursion
@@ -144,14 +149,22 @@ theorem saltedAwarenessTheorems :
 
 /-- **Awareness at the chain reading**: the reading is not hidden by other queries, holds the
 extractor's and agrees with it without preset edges, and awareness at it against an ideal
-permutation, alone and with the proof game's events, without advice and from preset edges. -/
+permutation, alone and with the proof game's events, without advice, from preset edges, and with
+advice, with the comparison of the transferred bound.
+
+So for an ideal permutation, a prover that lists the keyed inputs whose chains of permutation calls
+it made after the salt was published is aware, except with these probabilities, whatever it stored
+about the permutation before. -/
 theorem chainAwarenessTheorems :
     Salted.ChainListMonotone ∧ Salted.QueriedListInChainList ∧ Salted.ChainReadingAgrees ∧
       Salted.SaltedChainEventsRpm ∧ Salted.SaltedChainAwarenessRpm ∧
-      Salted.SaltedChainEventsPreset ∧ Salted.SaltedChainAwarenessPreset :=
+      Salted.SaltedChainEventsPreset ∧ Salted.SaltedChainAwarenessPreset ∧
+      Salted.ChainBoundsWithinAdvice ∧ Salted.SaltedChainEventsAdvice ∧
+      Salted.SaltedChainAwarenessAdvice :=
   ⟨Salted.chainListMonotone, Salted.queriedListInChainList, Salted.chainReadingAgrees,
     Salted.saltedChainEventsRpm, Salted.saltedChainAwarenessRpm, Salted.saltedChainEventsPreset,
-    Salted.saltedChainAwarenessPreset⟩
+    Salted.saltedChainAwarenessPreset, Salted.chainBoundsWithinAdvice,
+    Salted.saltedChainEventsAdvice, Salted.saltedChainAwarenessAdvice⟩
 
 /-- The split-permutation statements, checked against the statement library. -/
 example : Split.SplitGroupEscape := Split.splitGroupEscape
