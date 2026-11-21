@@ -44,6 +44,18 @@ public import Recursion.ErasureCost.MarkedCost
 public import Recursion.ErasureCost.IndexCost
 public import Recursion.ErasureCost.BackwardEq
 public import Recursion.ErasureTree.Figures
+public import Recursion.NodeExtractor.WhirCost
+public import Recursion.NodeExtractor.WhirOpening
+public import Recursion.NodeExtractor.GkrCost
+public import Recursion.NodeExtractor.TableCost
+public import Recursion.NodeExtractor.KeccakCost
+public import Recursion.NodeExtractor.RingCost
+public import Recursion.NodeExtractor.BusCost
+public import Recursion.NodeExtractor.LayoutCost
+public import Recursion.NodeExtractor.Front
+public import Recursion.NodeExtractor.FrontCost
+public import Recursion.NodeExtractor.Soundness
+public import Recursion.NodeExtractor.Figures
 
 /-!
 # The end theorem
@@ -783,6 +795,449 @@ theorem saltedTreeExtractorBudgetFigures : Salted.SaltedTreeBudgetFigures :=
 the three trees. -/
 theorem saltedTreeExtractorFigures : Salted.SaltedFigures := ErasureTree.saltedFigures
 
+/-! ## The verifier's run at a node, phase by phase -/
+
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier in
+/-- **The WHIR opening of the verifier, state-passing, compiled, with its price.** For stacked
+claims `cs` as data (`StackD`) batched at `ρ`, a stack of `2^μ` rows with `μ ≤ 30` at the rate
+exponent `R`, and the hash `H` a closure that costs at most `Hc` on inputs of at most `512` bytes: in
+every program holding its bodies, the compiled opening on a state of the invariant (`Inv L`, leaf
+indices of at most `L` limbs) holding at most the stack's root returns `whirS`, within
+`whirPrice |cs| Hc L`; and `whirS` is the run without history of leanVM's opening with a threaded
+running claim (`verifyWhirT`) at the claims' batched value and weight, its sponge over
+Keccak-f[1600]. -/
+theorem whirOpeningCompiled (P : Cost.MachineProgram)
+    (hP : Cost.Includes P NodeExtractor.whirSC.costDeps) (H : Bytes → Option Digest)
+    (hVal : Cost.MachineValue)
+    (hH : ∀ x, Cost.RunsApp P hVal [Cost.encodeValue x] (Cost.encodeValue (H x))) (Hc : ℕ)
+    (hHc : ∀ x : Bytes, x.length ≤ 512 → Cost.appCost P hVal [Cost.encodeValue x] ≤ Hc)
+    (μ R : ℕ) (cs : List NodeExtractor.StackD) (ρ : E) (L : ℕ) (s : VerifierProgramState)
+    (h : NodeExtractor.Inv L s) (hr : s.roots.length ≤ 1) (hμ : μ ≤ 30) (hR : R < 2 ^ 64)
+    (hcs : cs.length < 2 ^ 63) (hc : ∀ c ∈ cs, c.Ok 64) :
+    Cost.RunsBody P NodeExtractor.whirSC.costIdx
+        [hVal, Cost.encodeValue μ, Cost.encodeValue R, Cost.encodeValue cs, Cost.encodeValue ρ,
+          Cost.encodeValue s]
+        (Cost.encodeValue (NodeExtractor.whirS H μ R cs ρ s))
+        (Cost.machineCost P NodeExtractor.whirSC.costIdx
+          [hVal, Cost.encodeValue μ, Cost.encodeValue R, Cost.encodeValue cs, Cost.encodeValue ρ,
+            Cost.encodeValue s]) ∧
+      Cost.machineCost P NodeExtractor.whirSC.costIdx
+          [hVal, Cost.encodeValue μ, Cost.encodeValue R, Cost.encodeValue cs, Cost.encodeValue ρ,
+            Cost.encodeValue s] ≤ NodeExtractor.whirPrice cs.length Hc L ∧
+      NodeExtractor.vrun H keccakPermAnswers
+          (verifyWhirT μ R (Doom.batchedT (cs.map NodeExtractor.StackD.toT) ρ)
+            (Doom.batchedW (cs.map NodeExtractor.StackD.toT) ρ)) s =
+        (NodeExtractor.whirS H μ R cs ρ s).map fun r ↦ ((), r.2) :=
+  ⟨NodeExtractor.whirSC.costSpec P hP H hVal hH μ R cs ρ s,
+    NodeExtractor.whirSC_cost P hP H hVal hH Hc hHc μ R cs ρ s h hr hμ hR hcs hc,
+    NodeExtractor.vrun_verifyWhirT H μ R cs ρ s⟩
+
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier in
+/-- **The extractor reads of the WHIR levels what the state-passing levels return**: along the
+events a run of the opening's levels from level `i` records, with the hash `H`, Keccak-f[1600] and
+any words, followed by any events, the extractor's walk of the opening (`walkOpening`) finds every
+level, and the levels' fold challenges and the residual are those the state-passing levels
+(`levelsS`) return with the run's final state. -/
+theorem whirOpeningValues (H : Bytes → Option Digest) (word : Digest → ℕ → ℕ → Word)
+    (μ ℓ₀ : ℕ) (cs : List NodeExtractor.StackD) (ρ : E) (i : ℕ) (levels : List Whir.Level)
+    (d : NodeExtractor.WhirD) (s : VerifierProgramState) (h : List Ev) {s' : VerifierProgramState}
+    {l : List Ev}
+    (hrun : Recursion.xrunWith H keccakPermAnswers word
+        (whirLevelsT μ ℓ₀ (Doom.batchedW (cs.map NodeExtractor.StackD.toT) ρ) i levels d.toT) s h =
+      some ((), s', h ++ l)) :
+    ∃ out, NodeExtractor.levelsS H μ ℓ₀ cs ρ i levels d s = some (out, s') ∧ ∀ rest : List Ev,
+      ∃ mids last, walkOpening μ i levels d.toT (l ++ rest) = some (mids, last) ∧
+        mids.map (·.1.2) ++ [last.1.2] = out.folds ∧ last.2.residual = out.residual :=
+  NodeExtractor.walkOpening_of_xrunWith H word μ ℓ₀ cs ρ i levels d s h hrun
+
+/-- **The WHIR opening's price at the largest shape**: at most `2^40` steps for `256` stacked
+claims, a hash of at most `2^23` steps and leaf indices of one limb. -/
+theorem whirOpeningFigure : NodeExtractor.whirPrice 256 (2 ^ 23) 1 ≤ 2 ^ 40 := by
+  decide
+
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier in
+/-- **The verifier's sumcheck, state-passing, compiled, with its price.** For round polynomials of
+`2 ≤ c` coefficients, in every program holding its bodies, the compiled sumcheck from a claim, one
+round per entry of `equalities`, on a state of the invariant returns `sumcheckS`, within
+`sumcheckPrice c |equalities|`; and `sumcheckS` is the run without history of the verifier's
+`sumcheck`, its sponge over Keccak-f[1600]. -/
+theorem sumcheckCompiled (P : Cost.MachineProgram)
+    (hP : Cost.Includes P NodeExtractor.sumcheckSC.costDeps) (H : Bytes → Option Digest) (c : ℕ)
+    (hc : 2 ≤ c) (hc' : c < 2 ^ 64) (equalities : List (Option E)) (claim : E) (L : ℕ)
+    (s : VerifierProgramState) (h : NodeExtractor.Inv L s) :
+    Cost.RunsBody P NodeExtractor.sumcheckSC.costIdx
+        [Cost.encodeValue claim, Cost.encodeValue c, Cost.encodeValue equalities, Cost.encodeValue s]
+        (Cost.encodeValue (NodeExtractor.sumcheckS claim c equalities s))
+        (Cost.machineCost P NodeExtractor.sumcheckSC.costIdx
+          [Cost.encodeValue claim, Cost.encodeValue c, Cost.encodeValue equalities, Cost.encodeValue s]) ∧
+      Cost.machineCost P NodeExtractor.sumcheckSC.costIdx
+          [Cost.encodeValue claim, Cost.encodeValue c, Cost.encodeValue equalities, Cost.encodeValue s] ≤
+        NodeExtractor.sumcheckPrice c equalities.length ∧
+      NodeExtractor.vrun H keccakPermAnswers (sumcheck claim c equalities) s =
+        NodeExtractor.sumcheckS claim c equalities s :=
+  ⟨NodeExtractor.sumcheckSC.costSpec P hP claim c equalities s,
+    NodeExtractor.sumcheckSC_cost P hP c hc hc' equalities claim s h,
+    NodeExtractor.vrun_sumcheck H c equalities claim s⟩
+
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier in
+/-- **The bus's GKR walk, state-passing, compiled, with its price.** For a walk of `d ≤ 40`
+levels, in every program holding its bodies, the compiled walk on a state of the invariant returns
+`gkrS d`, the count root, the GKR point and the three trees' values there, within `gkrPrice d`;
+and `gkrS d` is the run without history of the verifier's `verifyGkrGrandProducts d`, its sponge
+over Keccak-f[1600]. -/
+theorem gkrWalkCompiled (P : Cost.MachineProgram)
+    (hP : Cost.Includes P NodeExtractor.gkrSC.costDeps) (H : Bytes → Option Digest) (d : ℕ)
+    (hd : d ≤ 40) (L : ℕ) (s : VerifierProgramState) (h : NodeExtractor.Inv L s) :
+    Cost.RunsBody P NodeExtractor.gkrSC.costIdx [Cost.encodeValue d, Cost.encodeValue s]
+        (Cost.encodeValue (NodeExtractor.gkrS d s))
+        (Cost.machineCost P NodeExtractor.gkrSC.costIdx [Cost.encodeValue d, Cost.encodeValue s]) ∧
+      Cost.machineCost P NodeExtractor.gkrSC.costIdx [Cost.encodeValue d, Cost.encodeValue s] ≤
+        NodeExtractor.gkrPrice d ∧
+      NodeExtractor.vrun H keccakPermAnswers (verifyGkrGrandProducts d) s = NodeExtractor.gkrS d s :=
+  ⟨NodeExtractor.gkrSC.costSpec P hP d s, NodeExtractor.gkrSC_cost P hP d hd s h,
+    NodeExtractor.vrun_verifyGkrGrandProducts H d s⟩
+
+/-- **The GKR walk's price at the largest depth**: at most `2^33` steps for `40` levels. -/
+theorem gkrWalkFigure : NodeExtractor.gkrPrice 40 ≤ 2 ^ 33 := by
+  decide
+
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier in
+/-- **The table phase of the verifier on the claim list, state-passing, compiled, with its
+price.** For tables' log-heights of at most six tables of height at most `40` and the bus's result
+with forms of data within `T` (`FormsOk`), a point of at most `40` coordinates and at most five
+claims: in every program holding its bodies, the compiled table phase on a state of the invariant
+returns `tablePhaseS`, the bus's and the tables' column claims, within `tablePhasePrice T`; and
+`tablePhaseS` at a layout's log-heights is the run without history of the verifier's
+`tablePhaseClaims`, its sponge over Keccak-f[1600]. -/
+theorem tablePhaseCompiled (P : Cost.MachineProgram)
+    (hP : Cost.Includes P NodeExtractor.tablePhaseSC.costDeps) (H : Bytes → Option Digest) (T : ℕ)
+    (layout : Layout) (bus : BusResult) (L : ℕ) (s : VerifierProgramState) (h : NodeExtractor.Inv L s)
+    (hh : layout.tableLogHeights.length ≤ 6) (hh' : ∀ x ∈ layout.tableLogHeights, x ≤ 40)
+    (hf : NodeExtractor.FormsOk T bus.forms) (he : bus.point.length ≤ 40) (hc : bus.claims.length ≤ 5) :
+    Cost.RunsBody P NodeExtractor.tablePhaseSC.costIdx
+        [Cost.encodeValue layout.tableLogHeights, Cost.encodeValue bus, Cost.encodeValue s]
+        (Cost.encodeValue (NodeExtractor.tablePhaseS layout.tableLogHeights bus s))
+        (Cost.machineCost P NodeExtractor.tablePhaseSC.costIdx
+          [Cost.encodeValue layout.tableLogHeights, Cost.encodeValue bus, Cost.encodeValue s]) ∧
+      Cost.machineCost P NodeExtractor.tablePhaseSC.costIdx
+          [Cost.encodeValue layout.tableLogHeights, Cost.encodeValue bus, Cost.encodeValue s] ≤
+        NodeExtractor.tablePhasePrice T ∧
+      NodeExtractor.vrun H keccakPermAnswers (tablePhaseClaims layout bus) s =
+        NodeExtractor.tablePhaseS layout.tableLogHeights bus s :=
+  ⟨NodeExtractor.tablePhaseSC.costSpec P hP layout.tableLogHeights bus s,
+    NodeExtractor.tablePhaseSC_cost P hP T layout.tableLogHeights bus s h hh hh' hf he hc,
+    NodeExtractor.vrun_tablePhaseClaims H layout bus s⟩
+
+/-- **The table phase's price at the largest shape**: at most `2^29` steps for forms of at most
+`64` monomials. -/
+theorem tablePhaseFigure : NodeExtractor.tablePhasePrice 64 ≤ 2 ^ 29 := by
+  decide
+
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier in
+/-- **The Keccak phase, compiled**: on a state of the invariant, a list of at most `N` claims with
+word-sized columns whose output lanes' points have at most the `KECCAK` table's log-height
+`logSteps ≤ T ≤ 64` coordinates, the compiled function computes `keccakPhaseS` at a price of at most
+`keccakPhasePrice N T`; and `keccakPhaseS` at the table's log-height is the run of the verifier's
+Keccak phase on the claim list. -/
+theorem keccakPhaseCompiled (P : Cost.MachineProgram)
+    (hP : Cost.Includes P NodeExtractor.keccakPhaseSC.costDeps) (H : Bytes → Option Digest)
+    (layout : Layout) (claims : List ColumnClaim) (L N T : ℕ) (s : VerifierProgramState)
+    (h : NodeExtractor.Inv L s) (hT : layout.tableLogHeights.getD 5 0 ≤ T) (hT64 : T ≤ 64)
+    (hN : claims.length ≤ N) (hcol : ∀ c ∈ claims, c.column < 2 ^ 64)
+    (hpt : ∀ c ∈ claims, c.column ∈ NodeExtractor.keccakOutputColumnsD →
+      c.point.length ≤ layout.tableLogHeights.getD 5 0) :
+    Cost.RunsBody P NodeExtractor.keccakPhaseSC.costIdx
+        [Cost.encodeValue (layout.tableLogHeights.getD 5 0), Cost.encodeValue claims,
+          Cost.encodeValue s]
+        (Cost.encodeValue (NodeExtractor.keccakPhaseS (layout.tableLogHeights.getD 5 0) claims s))
+        (Cost.machineCost P NodeExtractor.keccakPhaseSC.costIdx
+          [Cost.encodeValue (layout.tableLogHeights.getD 5 0), Cost.encodeValue claims,
+            Cost.encodeValue s]) ∧
+      Cost.machineCost P NodeExtractor.keccakPhaseSC.costIdx
+          [Cost.encodeValue (layout.tableLogHeights.getD 5 0), Cost.encodeValue claims,
+            Cost.encodeValue s] ≤ NodeExtractor.keccakPhasePrice N T ∧
+      NodeExtractor.vrun H keccakPermAnswers (keccakPhaseClaims layout claims) s =
+        NodeExtractor.keccakPhaseS (layout.tableLogHeights.getD 5 0) claims s :=
+  ⟨NodeExtractor.keccakPhaseSC.costSpec P hP _ claims s,
+    NodeExtractor.keccakPhaseSC_cost P hP _ claims s h hT hT64 hN hcol hpt,
+    NodeExtractor.vrun_keccakPhaseClaims H layout claims s⟩
+
+/-- **The Keccak phase's price at the largest shape**: at most `2^32` steps for `200` claims and a
+log-height of at most `64`. -/
+theorem keccakPhaseFigure : NodeExtractor.keccakPhasePrice 200 64 ≤ 2 ^ 32 := by
+  decide
+
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+  Recursion.SecondDigest in
+/-- **The public-input phase for two digests, compiled**: on a state of the invariant and a memory
+of at most `64` variables, the compiled function computes `publicPhaseS` at a price of at most
+`publicPhasePrice`; and `publicPhaseS` at the memory's variable count is the run of the verifier's
+public-input phase for two digests. -/
+theorem publicPhaseCompiled (P : Cost.MachineProgram)
+    (hP : Cost.Includes P NodeExtractor.publicPhaseSC.costDeps) (H : Bytes → Option Digest)
+    (layout : Layout) (publicInput second : Digest) (L : ℕ) (s : VerifierProgramState)
+    (h : NodeExtractor.Inv L s) (hmv : (layout.placement memory0).variableCount ≤ 64) :
+    Cost.RunsBody P NodeExtractor.publicPhaseSC.costIdx
+        [Cost.encodeValue (layout.placement memory0).variableCount, Cost.encodeValue publicInput,
+          Cost.encodeValue second, Cost.encodeValue s]
+        (Cost.encodeValue (NodeExtractor.publicPhaseS (layout.placement memory0).variableCount
+          publicInput second s))
+        (Cost.machineCost P NodeExtractor.publicPhaseSC.costIdx
+          [Cost.encodeValue (layout.placement memory0).variableCount, Cost.encodeValue publicInput,
+            Cost.encodeValue second, Cost.encodeValue s]) ∧
+      Cost.machineCost P NodeExtractor.publicPhaseSC.costIdx
+          [Cost.encodeValue (layout.placement memory0).variableCount, Cost.encodeValue publicInput,
+            Cost.encodeValue second, Cost.encodeValue s] ≤ NodeExtractor.publicPhasePrice ∧
+      NodeExtractor.vrun H keccakPermAnswers (publicInputPhase₂ layout publicInput second) s =
+        NodeExtractor.publicPhaseS (layout.placement memory0).variableCount publicInput second s :=
+  ⟨NodeExtractor.publicPhaseSC.costSpec P hP _ publicInput second s,
+    NodeExtractor.publicPhaseSC_cost P hP _ hmv publicInput second s h,
+    NodeExtractor.vrun_publicInputPhase₂ H layout publicInput second s⟩
+
+/-- **The public-input phase's price**: at most `2^19` steps. -/
+theorem publicPhaseFigure : NodeExtractor.publicPhasePrice ≤ 2 ^ 19 := by
+  decide
+
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier in
+/-- **Ring switching, compiled**: on a state of the invariant and at most `64` slices, the compiled
+function computes `ringSwitchS` at a price of at most `ringSwitchPrice`; and the run of the
+verifier's ring switching returns `ringSwitchS`'s target, the weight `ringWeight point · c` at its
+coefficients `c`, and its state. -/
+theorem ringSwitchCompiled (P : Cost.MachineProgram)
+    (hP : Cost.Includes P NodeExtractor.ringSwitchSC.costDeps) (H : Bytes → Option Digest)
+    (point slices : List E) (L : ℕ) (s : VerifierProgramState) (h : NodeExtractor.Inv L s)
+    (hs : slices.length ≤ 64) :
+    Cost.RunsBody P NodeExtractor.ringSwitchSC.costIdx [Cost.encodeValue slices, Cost.encodeValue s]
+        (Cost.encodeValue (NodeExtractor.ringSwitchS slices s))
+        (Cost.machineCost P NodeExtractor.ringSwitchSC.costIdx
+          [Cost.encodeValue slices, Cost.encodeValue s]) ∧
+      Cost.machineCost P NodeExtractor.ringSwitchSC.costIdx
+          [Cost.encodeValue slices, Cost.encodeValue s] ≤ NodeExtractor.ringSwitchPrice ∧
+      NodeExtractor.vrun H keccakPermAnswers (ringSwitch point slices) s =
+        some (((NodeExtractor.ringSwitchS slices s).1.1,
+          fun rPrime ↦ ringWeight point rPrime (NodeExtractor.ringSwitchS slices s).1.2),
+          (NodeExtractor.ringSwitchS slices s).2) :=
+  ⟨NodeExtractor.ringSwitchSC.costSpec P hP slices s,
+    NodeExtractor.ringSwitchSC_cost P hP slices s h hs,
+    NodeExtractor.vrun_ringSwitch H point slices s⟩
+
+/-- **Ring switching's price**: at most `2^25` steps. -/
+theorem ringSwitchFigure : NodeExtractor.ringSwitchPrice ≤ 2 ^ 25 := by
+  decide
+
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier in
+/-- **The bus balance, compiled**: on a state of the invariant and a layout whose bus has bounded
+data (`BusOk`) and whose bytecode has at most `BL` words, the compiled function computes `busS` at a
+price of at most `busPrice BL`; and `busS` is the run of the verifier's bus balance with the
+bytecode's value computed. -/
+theorem busCompiled (P : Cost.MachineProgram) (hP : Cost.Includes P NodeExtractor.busSC.costDeps)
+    (H : Bytes → Option Digest) (layout : Layout) (L BL : ℕ) (s : VerifierProgramState)
+    (h : NodeExtractor.Inv L s) (hl : NodeExtractor.BusOk layout) (hbl : layout.bytecode.length ≤ BL) :
+    Cost.RunsBody P NodeExtractor.busSC.costIdx [Cost.encodeValue layout, Cost.encodeValue s]
+        (Cost.encodeValue (NodeExtractor.busS layout s))
+        (Cost.machineCost P NodeExtractor.busSC.costIdx [Cost.encodeValue layout, Cost.encodeValue s]) ∧
+      Cost.machineCost P NodeExtractor.busSC.costIdx [Cost.encodeValue layout, Cost.encodeValue s] ≤
+        NodeExtractor.busPrice BL ∧
+      NodeExtractor.vrun H keccakPermAnswers (verifyBusBalance computedBytecodeValue layout) s =
+        NodeExtractor.busS layout s :=
+  ⟨NodeExtractor.busSC.costSpec P hP layout s, NodeExtractor.busSC_cost P hP layout s h hl hbl,
+    NodeExtractor.vrun_verifyBusBalance H layout s⟩
+
+/-- **The bus balance's price at the largest shape**: at most `2^50` steps for a bytecode of
+`2^34` words, the most `buildLayout` admits. -/
+theorem busFigure : NodeExtractor.busPrice (2 ^ 34) ≤ 2 ^ 50 := by
+  decide
+
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier in
+/-- **The announced sizes and the layout, compiled**: on a state of the invariant and a bytecode of
+at most `BL < 2^63` words, the compiled function computes `readSizesS` at a price of at most
+`readSizesPrice BL`; and `readSizesS` is the run of the verifier's reading of the announced sizes,
+the layout built with the tables' bus flushes over the columns' numbers. -/
+theorem readSizesCompiled (P : Cost.MachineProgram)
+    (hP : Cost.Includes P NodeExtractor.readSizesSC.costDeps) (H : Bytes → Option Digest)
+    (bytecode : List K) (L BL : ℕ) (s : VerifierProgramState) (h : NodeExtractor.Inv L s)
+    (hb : bytecode.length ≤ BL) (hBL : BL < 2 ^ 63) :
+    Cost.RunsBody P NodeExtractor.readSizesSC.costIdx [Cost.encodeValue bytecode, Cost.encodeValue s]
+        (Cost.encodeValue (NodeExtractor.readSizesS bytecode s))
+        (Cost.machineCost P NodeExtractor.readSizesSC.costIdx
+          [Cost.encodeValue bytecode, Cost.encodeValue s]) ∧
+      Cost.machineCost P NodeExtractor.readSizesSC.costIdx
+          [Cost.encodeValue bytecode, Cost.encodeValue s] ≤ NodeExtractor.readSizesPrice BL ∧
+      NodeExtractor.vrun H keccakPermAnswers (readAnnouncedSizes bytecode) s =
+        NodeExtractor.readSizesS bytecode s :=
+  ⟨NodeExtractor.readSizesSC.costSpec P hP bytecode s,
+    NodeExtractor.readSizesSC_cost P hP bytecode s h hb hBL,
+    NodeExtractor.vrun_readAnnouncedSizes H bytecode s⟩
+
+/-- **The announced sizes' price at the largest shape**: at most `2^38` steps for a bytecode of
+`2^34` words. -/
+theorem readSizesFigure : NodeExtractor.readSizesPrice (2 ^ 34) ≤ 2 ^ 38 := by
+  decide
+
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier in
+/-- **The verifier's front with a second public digest, state-passing**: the run of `openingFront`
+at the public-input phase for two digests is `frontS`, the phases composed, its claims on the stack
+the data's. -/
+theorem frontRun (H : Bytes → Option Digest) (bytecode : List K) (publicInput second : Digest)
+    (s : VerifierProgramState) :
+    NodeExtractor.vrun H keccakPermAnswers
+        (openingFront bytecode (SecondDigest.publicInputPhase₂ · publicInput second)) s =
+      (NodeExtractor.frontS bytecode publicInput second s).map NodeExtractor.frontT :=
+  NodeExtractor.vrun_openingFront₂ H bytecode publicInput second s
+
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier in
+/-- **The front with a second public digest, compiled**: on a state of the invariant and a bytecode
+of at most `BL < 2^63` words, the compiled front computes `frontS` at a price of at most
+`frontPrice BL r` for a state of `r` roots; what it returns from such a state is a state of the
+invariant with one root more, the layout of a stack of log-size at most `30`, a rate of at most `4`,
+and at most `200` claims of bounded data. -/
+theorem frontCompiled (P : Cost.MachineProgram) (hP : Cost.Includes P NodeExtractor.frontSC.costDeps)
+    (bytecode : List K) (publicInput second : Digest) (L BL : ℕ) (s : VerifierProgramState)
+    (h : NodeExtractor.Inv L s) (hb : bytecode.length ≤ BL) (hBL : BL < 2 ^ 63) :
+    Cost.RunsBody P NodeExtractor.frontSC.costIdx [Cost.encodeValue bytecode,
+        Cost.encodeValue publicInput, Cost.encodeValue second, Cost.encodeValue s]
+        (Cost.encodeValue (NodeExtractor.frontS bytecode publicInput second s))
+        (Cost.machineCost P NodeExtractor.frontSC.costIdx [Cost.encodeValue bytecode,
+          Cost.encodeValue publicInput, Cost.encodeValue second, Cost.encodeValue s]) ∧
+      Cost.machineCost P NodeExtractor.frontSC.costIdx [Cost.encodeValue bytecode,
+          Cost.encodeValue publicInput, Cost.encodeValue second, Cost.encodeValue s] ≤
+        NodeExtractor.frontPrice BL s.roots.length ∧
+      ∀ r, NodeExtractor.frontS bytecode publicInput second s = some r →
+        NodeExtractor.Inv L r.2 ∧ r.2.roots.length = s.roots.length + 1 ∧
+          r.1.1.1.stackLog ≤ 30 ∧ r.1.1.2 ≤ 4 ∧ r.1.2.1.length ≤ 200 ∧
+          ∀ c ∈ r.1.2.1, c.Ok 64 :=
+  ⟨NodeExtractor.frontSC.costSpec P hP bytecode publicInput second s,
+    NodeExtractor.frontSC_cost P hP bytecode publicInput second s h hb hBL,
+    fun _ hr ↦ NodeExtractor.frontS_ok h hr⟩
+
+/-- **The front's price at the largest shape**: a bytecode of `2^34` words, a state with no root. -/
+theorem frontFigure : NodeExtractor.frontPrice (2 ^ 34) 0 ≤ 2 ^ 52 := by
+  decide
+
+section NodeExtractorPins
+
+attribute [local instance] lexOrd
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile in
+/-- **The extractor's view of the replay at a node is the state-passing replay's**: at a node under
+`seed` for the statement digest `d`, with answers giving the seed at the program's IV input and an
+index `pre`, the layout, the levels, the fold challenges, the residual and the committed words the
+extractor reads off `replayHistory` are those of `replayS` under the answers through the index. -/
+theorem nodeReplayView (prog : LeanIsaProgram) (seed d : Digest) (hash : Bytes → Option Digest)
+    (hiv : hash (ivInput prog) = some seed) (pre : Digest → ℕ → Option Bytes) (π : Proof) :
+    (replayHistory (SecondDigest.seededSecondDigest prog
+        ⟨PublicInput.ofDigest d, PublicInput.ofDigest seed⟩) hash pre keccakPermAnswers π).bind
+        (NodeExtractor.historyView (SecondDigest.seededSecondDigest prog
+          ⟨PublicInput.ofDigest d, PublicInput.ofDigest seed⟩)) =
+      (NodeExtractor.replayS (indexAnswers prog hash pre) (bytecodeWords prog) seed d π).map
+        (NodeExtractor.replayView pre) :=
+  NodeExtractor.replay_view prog seed d hash hiv pre π
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+  LeanVM.Extraction.Fast in
+/-- **A node's extraction as one data function**: at an index that answers as the list's index at
+the Merkle lengths (`64`, `384` and `512` bytes), `nodeExtractionAt` is `nodeExtractD`: the
+state-passing replay under the answers through the index, the backward pass from its roots through
+the index, and the candidate execution of the first level's lanes on the runner's tables, if it
+holds the seed in memory words `2` and `3`. -/
+theorem nodeExtractionData (G : Salted.SaltedGuest) (seed d : Digest) (L : List Bytes)
+    (idx : LeanVM.Extraction.Fast.SortedMap (List UInt64 × ℕ) LeanVM.Extraction.Fast.Hits)
+    (hidx : ∀ d len, (len = 64 ∨ len = 384 ∨ len = 512) →
+      preimageIn idx d len = listIndex (Salted.keyedAnswers G.program seed) L d len)
+    (π : Proof) :
+    Salted.nodeExtractionAt G seed d L π = NodeExtractor.nodeExtractD G.program seed d idx π :=
+  NodeExtractor.nodeExtractionAt_eq G seed d L idx hidx π
+
+/-- **The shapes' facts the node extractor rests on**, decided over the admissible ladders (stacks of
+at most `2^30` rows, rate exponents at most `4`): the first level folds `6` variables and every later
+one `4`, so the stack's root has width `64` and the opening's `3 · 2^4 = 48`; the levels fit the
+backward pass (`ShapeFits`); and at the replay's roots the backward pass's leaves are at most `2^29`
+and its price without the lookups at most `2^49` (`BackwardOk`). -/
+theorem nodeShapeFacts : ∀ μ < 31, ∀ R < 5,
+    NodeExtractor.FoldsOk (LeanVM.Parameters.Whir.ladder μ R) = true ∧
+      ((LeanVM.Parameters.Whir.ladder μ R).map fun levels ↦
+        NodeExtractor.ShapeFits μ 0 levels).getD true = true ∧
+      ((LeanVM.Parameters.Whir.ladder μ R).map fun levels ↦
+        NodeExtractor.BackwardOk μ levels).getD true = true :=
+  fun μ hμ R hR ↦ ⟨NodeExtractor.foldsOk_table μ hμ R hR, NodeExtractor.shapeFits_table μ hμ R hR,
+    NodeExtractor.backwardOk_table μ hμ R hR⟩
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile in
+/-- **The node extractor's program outputs a node's extraction within its price**: on the seed, a
+statement digest, an index of a list `L` under the seed's answers with `D` levels
+(`IsListIndex`) and a proof `π`, the output of `nodeProgramOf G.program` within
+`nodeBudget G.program D (encodeValue π).size` is the encoding of `nodeExtractionAt`. -/
+theorem nodeExtractorOutput (G : Salted.SaltedGuest) (seed d : Digest) (L : List Bytes) (D : ℕ)
+    (idx : LeanVM.Extraction.Fast.SortedMap (List UInt64 × ℕ) LeanVM.Extraction.Fast.Hits)
+    (π : Proof) (h : Salted.IsListIndex (Salted.keyedAnswers G.program seed) L D idx) :
+    (NodeExtractor.nodeProgramOf G.program).outputWithinBudget
+        (NodeExtractor.nodeBudget G.program D (Cost.encodeValue π).size)
+        (Salted.nodeExtractorInput seed d idx π) =
+      some (Cost.encodeValue (Salted.nodeExtractionAt G seed d L π)) :=
+  NodeExtractor.nodeProgram_output G seed d L D idx π h
+
+/-- **The node extractor extracts for `G`**: `nodeExtractorOf G S` (the program `nodeProgramOf`,
+its price `nodeBudget`, its accepted price the price at the size `S`, its accepted size `S`) is a
+`NodeExtractor` that `Extracts G`, the proofs the deferring verifier accepts having size at most
+`S`. -/
+theorem nodeExtractorExtracts (G : Salted.SaltedGuest) (S : ℕ)
+    (hS : NodeExtractor.AcceptedWithin G S) :
+    (NodeExtractor.nodeExtractorOf G S).Extracts G ∧
+      (NodeExtractor.nodeExtractorOf G S).program = NodeExtractor.nodeProgramOf G.program ∧
+      (∀ D size, (NodeExtractor.nodeExtractorOf G S).price D size =
+        NodeExtractor.nodeBudget G.program D size) ∧
+      (∀ D, (NodeExtractor.nodeExtractorOf G S).acceptedPrice D =
+        NodeExtractor.nodeBudget G.program D S) ∧
+      (NodeExtractor.nodeExtractorOf G S).acceptedSize = S :=
+  ⟨NodeExtractor.nodeExtractorOf_extracts G S hS, NodeExtractor.nodeExtractorOf_program G S,
+    NodeExtractor.nodeExtractorOf_price G S, NodeExtractor.nodeExtractorOf_acceptedPrice G S,
+    NodeExtractor.nodeExtractorOf_acceptedSize G S⟩
+
+/-- **Soundness of salted aggregation with the tree extractor and node extractor programs**, at a
+bound on the size of the proofs the deferring verifier accepts: `saltedTreeExtractorSoundness` at
+`nodeExtractorOf G S`, with no hypothesis on a program. -/
+theorem saltedNodeExtractorSoundness : NodeExtractor.SaltedAggregationSoundnessOfAcceptedSize :=
+  NodeExtractor.saltedAggregationSoundnessOfAcceptedSize
+
+open LeanVM.Semantics in
+/-- **The node extractor's price, evaluated**: at an index of at most `51` levels, the price at a
+proof's size `s` is at most `nodeConst + 1589 · s`, and `nodeConst + 1589 · 2^20 ≤ 2^54`. -/
+theorem nodeExtractorPriceFigure (prog : LeanIsaProgram) (D : ℕ) (hD : D ≤ 51) (s : ℕ) :
+    NodeExtractor.nodeBudget prog D s ≤ NodeExtractor.nodeConst + 1589 * s ∧
+      NodeExtractor.nodeConst + 1589 * 2 ^ 20 ≤ 2 ^ 54 :=
+  ⟨NodeExtractor.nodeBudget_le prog hD s, NodeExtractor.nodeConst_le⟩
+
+/-- **The figures at the node extractor**: at most `2^-63` for trees of `40` distinct nodes on
+outputs of size at most `2^45`, `2^-60` for `273` on `2^48`, `2^-58` for `1,300` on `2^50`, at
+`nodeExtractorOf G S` for a bound `S ≤ 2^20` on the accepted proofs' size. -/
+theorem saltedNodeExtractorFigures : NodeExtractor.SaltedNodeFigures :=
+  NodeExtractor.saltedNodeFigures
+
+end NodeExtractorPins
+
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier in
+/-- **The stack's commitment, compiled**: on a state whose sponge has at most four pending lanes
+and word-sized tags, the compiled function computes `commitStackS` at a price of at most
+`commitPrice r + 4000` for the state's `r` roots; and `commitStackS` is the run of the verifier's
+commitment to the stack. -/
+theorem commitStackCompiled (P : Cost.MachineProgram)
+    (hP : Cost.Includes P NodeExtractor.commitStackSC.costDeps) (H : Bytes → Option Digest)
+    (logN R : ℕ) (s : VerifierProgramState) (hN : logN < 2 ^ 63) (hR : R < 2 ^ 60)
+    (h : NodeExtractor.StateOk s) :
+    Cost.RunsBody P NodeExtractor.commitStackSC.costIdx
+        [Cost.encodeValue logN, Cost.encodeValue R, Cost.encodeValue s]
+        (Cost.encodeValue (NodeExtractor.commitStackS logN R s))
+        (Cost.machineCost P NodeExtractor.commitStackSC.costIdx
+          [Cost.encodeValue logN, Cost.encodeValue R, Cost.encodeValue s]) ∧
+      Cost.machineCost P NodeExtractor.commitStackSC.costIdx
+          [Cost.encodeValue logN, Cost.encodeValue R, Cost.encodeValue s] ≤
+        NodeExtractor.commitPrice s.roots.length + 4000 ∧
+      NodeExtractor.vrun H keccakPermAnswers (commitStack logN R) s =
+        (NodeExtractor.commitStackS logN R s).map ((), ·) :=
+  ⟨NodeExtractor.commitStackSC.costSpec P hP logN R s,
+    NodeExtractor.commitStackSC_cost P hP logN R s hN hR h,
+    NodeExtractor.vrun_commitStack H logN R s⟩
+
 end
 end Recursion
 
@@ -1233,3 +1688,123 @@ end Recursion
 /-- info: 'Recursion.saltedTreeExtractorFigures' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Recursion.saltedTreeExtractorFigures
+
+/-- info: 'Recursion.whirOpeningCompiled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.whirOpeningCompiled
+
+/-- info: 'Recursion.whirOpeningValues' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.whirOpeningValues
+
+/-- info: 'Recursion.whirOpeningFigure' depends on axioms: [propext] -/
+#guard_msgs in
+#print axioms Recursion.whirOpeningFigure
+
+/-- info: 'Recursion.sumcheckCompiled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.sumcheckCompiled
+
+/-- info: 'Recursion.gkrWalkCompiled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.gkrWalkCompiled
+
+/-- info: 'Recursion.gkrWalkFigure' depends on axioms: [propext] -/
+#guard_msgs in
+#print axioms Recursion.gkrWalkFigure
+
+/-- info: 'Recursion.tablePhaseCompiled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.tablePhaseCompiled
+
+/-- info: 'Recursion.tablePhaseFigure' depends on axioms: [propext] -/
+#guard_msgs in
+#print axioms Recursion.tablePhaseFigure
+
+/-- info: 'Recursion.keccakPhaseCompiled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.keccakPhaseCompiled
+
+/-- info: 'Recursion.keccakPhaseFigure' depends on axioms: [propext] -/
+#guard_msgs in
+#print axioms Recursion.keccakPhaseFigure
+
+/-- info: 'Recursion.publicPhaseCompiled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.publicPhaseCompiled
+
+/-- info: 'Recursion.publicPhaseFigure' depends on axioms: [propext] -/
+#guard_msgs in
+#print axioms Recursion.publicPhaseFigure
+
+/-- info: 'Recursion.ringSwitchCompiled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.ringSwitchCompiled
+
+/-- info: 'Recursion.ringSwitchFigure' depends on axioms: [propext] -/
+#guard_msgs in
+#print axioms Recursion.ringSwitchFigure
+
+/-- info: 'Recursion.busCompiled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.busCompiled
+
+/-- info: 'Recursion.busFigure' depends on axioms: [propext] -/
+#guard_msgs in
+#print axioms Recursion.busFigure
+
+/-- info: 'Recursion.readSizesCompiled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.readSizesCompiled
+
+/-- info: 'Recursion.readSizesFigure' depends on axioms: [propext] -/
+#guard_msgs in
+#print axioms Recursion.readSizesFigure
+
+/-- info: 'Recursion.commitStackCompiled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.commitStackCompiled
+
+/-- info: 'Recursion.frontRun' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.frontRun
+
+/-- info: 'Recursion.frontCompiled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.frontCompiled
+
+/-- info: 'Recursion.frontFigure' depends on axioms: [propext] -/
+#guard_msgs in
+#print axioms Recursion.frontFigure
+
+/-- info: 'Recursion.nodeReplayView' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.nodeReplayView
+
+/-- info: 'Recursion.nodeExtractionData' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.nodeExtractionData
+
+/-- info: 'Recursion.nodeShapeFacts' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.nodeShapeFacts
+
+/-- info: 'Recursion.nodeExtractorOutput' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.nodeExtractorOutput
+
+/-- info: 'Recursion.nodeExtractorExtracts' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.nodeExtractorExtracts
+
+/-- info: 'Recursion.saltedNodeExtractorSoundness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.saltedNodeExtractorSoundness
+
+/-- info: 'Recursion.nodeExtractorPriceFigure' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.nodeExtractorPriceFigure
+
+/-- info: 'Recursion.saltedNodeExtractorFigures' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.saltedNodeExtractorFigures
