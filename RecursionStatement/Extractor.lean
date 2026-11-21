@@ -42,7 +42,9 @@ listed `x` (`listIndex`).
    computed once for the level, and `Decoder.decode` lane by lane). The lanes of level `i ≥ 1` joined, lane bits low, are the message of level `i - 1`
    (`joinLanes`); the lanes of level `0` are the stack, lane bits high (`stackOfLanes`).
 4. **The run** of the stack: leanVM's `candidateExecutionIn` at the announced layout, for the
-   public input of memory words `0` and `1`.
+   public input of memory words `0` and `1`, kept if it passes the verifier's further test
+   (`SeededVerifier.holds`: nothing for leanVM's verifier, the second digest in memory words `2`
+   and `3` for the verifier with a second public digest).
 -/
 
 namespace Recursion
@@ -315,7 +317,8 @@ def stackOfLanes (μ κ : ℕ) (g : ℕ → ℕ → E) : Vector K (2 ^ μ) :=
 
 /-- **The erasure-decoding extractor.** From the hash's answers, the list's index `pre`, the
 permutation's answers and the proof: the replay's history, the values of its WHIR opening, the lanes
-of level `0` from the backward pass, and the execution of their stack at the announced layout. -/
+of level `0` from the backward pass, and the execution of their stack at the announced layout if it
+passes the verifier's test. -/
 def extractE (hash : Bytes → Option Digest) (pre : Digest → ℕ → Option Bytes)
     (perm : KeccakState → Option KeccakState) (π : Proof) : Option (Execution V.prog) := do
   let h ← replayHistory V hash pre perm π
@@ -323,9 +326,9 @@ def extractE (hash : Bytes → Option Digest) (pre : Digest → ℕ → Option B
   let level₀ ← o.levels.head?
   let g ← backward o.layout.stackLog (commits h) 0 0 o.levels
     (o.mids.map (·.1.2) ++ [o.last.1.2]) o.last.2.residual
-  Extraction.candidateExecutionIn (Extraction.powIndex o.layout.logMemory)
+  (Extraction.candidateExecutionIn (Extraction.powIndex o.layout.logMemory)
     (Extraction.powIndex V.prog.logSize) V.prog V.publicInput
-    o.layout (stackOfLanes o.layout.stackLog (o.layout.stackLog - level₀.fold) g)
+    o.layout (stackOfLanes o.layout.stackLog (o.layout.stackLog - level₀.fold) g)).filter V.holds
 
 end
 end Recursion

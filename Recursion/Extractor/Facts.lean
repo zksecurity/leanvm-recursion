@@ -97,6 +97,8 @@ class SeededVerifier.Facts (V : SeededVerifier) where
   valid_of_rel : ∀ {s : Sizes} {q : Column (leanIsaμ V.prog s)}, s.Admissible V.prog → rel s q →
     ∃ t, Extraction.candidateExecution V.prog V.publicInput (verifierLayout V.prog s)
         (q.values : Vector K (2 ^ _)) = some t ∧ V.valid t
+  /-- A valid execution passes the extractor's test. -/
+  holds_of_valid : ∀ {t : Execution V.prog}, V.valid t → V.holds t = true
 
 /-- **The relation the stack's root dooms**, of a seeded verifier with the facts. -/
 abbrev SeededVerifier.rel (V : SeededVerifier) [V.Facts] :
@@ -146,6 +148,7 @@ noncomputable instance leanVmFacts (prog : LeanIsaProgram) (input : PublicInput)
     exact leanVmSpec_D_commit prog input hl hg hce hpost
   doom_opening hx := cert_D_opening prog input hx
   valid_of_rel hs h := Halting.candidateExecution_of_extracted hs h
+  holds_of_valid _ := rfl
 
 end
 end Recursion

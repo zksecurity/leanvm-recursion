@@ -34,7 +34,8 @@ variable (V : SeededVerifier) [V.Facts]
 
 /-- **The extractor on the listed history**: without an unlisted input or a collision, the values
 of the listed history's opening exist, and the extractor is the backward pass on them and the
-listed history's words, then the run of the stack of level `0`'s lanes. -/
+listed history's words, then the run of the stack of level `0`'s lanes, kept if it passes the
+verifier's test. -/
 theorem extractE_eq_backward {hash : Bytes → Option Digest}
     {perm : KeccakState → Option KeccakState} {L : List Bytes} {π : Proof}
     (hacc : Accepted V hash perm π) (hU : ¬ Unlisted V hash perm L π)
@@ -46,9 +47,10 @@ theorem extractE_eq_backward {hash : Bytes → Option Digest}
         (o.levels.head?.bind fun level₀ ↦
           (backward o.layout.stackLog (commits (listedHistory V hash perm L π)) 0 0
               o.levels (o.mids.map (·.1.2) ++ [o.last.1.2]) o.last.2.residual).bind fun g ↦
-            Extraction.candidateExecutionIn (Extraction.powIndex o.layout.logMemory)
+            (Extraction.candidateExecutionIn (Extraction.powIndex o.layout.logMemory)
               (Extraction.powIndex V.prog.logSize) V.prog V.publicInput o.layout
-              (stackOfLanes o.layout.stackLog (o.layout.stackLog - level₀.fold) g)) := by
+              (stackOfLanes o.layout.stackLog (o.layout.stackLog - level₀.fold) g)).filter
+                V.holds) := by
   have hl : Accepted V (listedTable V.prog hash L) perm π := by
     by_contra h
     exact hU ⟨hacc, h⟩

@@ -33,7 +33,8 @@ theorem extractE_valid {prog : LeanIsaProgram} {input : PublicInput}
     (h : extractE (seededLeanVm prog input) hash pre perm π = some t) : ValidExecution prog input t := by
   simp only [extractE, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
   obtain ⟨_, -, _, -, _, -, _, -, ht⟩ := h
-  exact Halting.candidateExecutionIn_valid ht
+  rw [Option.filter_eq_some_iff] at ht
+  exact Halting.candidateExecutionIn_valid ht.1
 
 end
 end Recursion
