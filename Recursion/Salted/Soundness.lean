@@ -45,7 +45,7 @@ theorem bounds_sum (S : ℕ) (e δP δB δM : ℝ≥0∞) :
 theorem saltedAggregationSoundness : SaltedAggregationSoundness := by
   intro G hG T hT keccakCost hKeccak A depth nodes budget
   obtain ⟨h1, h3, h4, h5⟩ := hKeccak (reductionProgram A T.program depth)
-    (reductionBudget G A T nodes budget)
+    (reductionBudget G A T depth nodes budget)
   have hS : (((reductionProgram A T.program depth).bitLength : ℕ) : ℝ≥0∞) ≤
       ((A.bitLength + reductionBits T.program depth : ℕ) : ℝ≥0∞) :=
     Nat.cast_le.mpr (bitLength_reductionProgram_le A T.program depth)
