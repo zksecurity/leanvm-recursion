@@ -37,6 +37,12 @@ public import Recursion.Extractor.Interpolate
 public import Recursion.SecondDigest.Theorem
 public import Recursion.SecondDigest.Facts
 public import Recursion.SecondDigest.Split
+public import Recursion.Decoder.Locator
+public import Recursion.ErasureCost.DecoderEq
+public import Recursion.ErasureCost.Figures
+public import Recursion.ErasureCost.MarkedCost
+public import Recursion.ErasureCost.IndexCost
+public import Recursion.ErasureCost.BackwardEq
 
 /-!
 # The end theorem
@@ -135,6 +141,50 @@ proof of work before it, is at most `2^-128` (`SecondDigest.leanVmCert₂_bound`
 proof accepted under a cache's answers, without an extracted stack that satisfies the relation for
 the first digest and holds the second, has a doomed boundary
 (`SecondDigest.doomed_of_not_extracted₂`). Their axioms are Lean's three.
+
+**The erasure decoder** (`RecursionStatement/ErasureDecoder.lean`), with which the erasure-decoding
+extractor decodes a level's lanes. `erasureDecoderCorrect` (`Decoder.ErasureDecoderCorrect`): on a
+word that agrees with a codeword of leanVM's code at every present column, with at least `2^κ`
+distinct present columns, it returns the codeword's message. `erasureDecoderIsInterpolation`: on
+`2^κ` distinct columns it is the reference decoder `interpolate` at any values. Their axioms are
+Lean's three.
+
+`erasureLevelDecodeCompiled` is the erasure decoder of a level as a program of leanVM's cost
+machine (`Recursion/ErasureCost/`): in every program holding its bodies, the compiled
+`levelDecodeM` returns the lanes the decoder `decode` returns with the columns' locator, on `2^κ`
+strictly increasing columns below `2^(κ+R)`, within `levelDecodePrice κ R ℓ B`
+(`RecursionStatement/ErasureCost.lean`) for a reader of the word's values of price at most `B`.
+The parts' prices (`locatorC_cost`, `decodeLimbMC_cost`, `decodeMC_cost`, the transforms by any
+plan `planFwdQ_cost`, `planInvQ_cost`) and the machine's limb decoder's equality with
+`decodeLimb` (`decodeLimbM_eq`) are pinned with it, and `erasureDecoderFigures` evaluates the
+locator's and a limb's prices at the six codes of leanVM's largest admissible shape. Their axioms
+are Lean's three.
+
+`erasureMarkedInversionCompiled` is the marked inversion of a Merkle tree through leanVM's preimage
+index as a program of the cost machine: in every program holding its bodies, the compiled
+`markedLeavesIn` on the index of a list's answered pairs returns the extractor's marked leaves
+(`markedLeaves` at `listIndex`, whose word is `markedWord`), within `markedLeavesPrice
+(lookupPrice D W) w h`. The lookup's price (`preimageLookup_cost`) rests on the invariant of the
+preimage index of any pairs (`preimageIndex_good`: a good sorted map whose weights sum to the
+number of pairs), pinned with it; `erasureMarkedFigures` evaluates the six inversions of the
+largest shape. Their axioms are Lean's three.
+
+`erasureListIndexCompiled` is the index of the list built once as a program of the cost machine:
+the compiled `listedIndexOf` computes the digests of the listed inputs of at most `512` bytes with
+the repository's compiled Keccak-256 and enters them into leanVM's preimage index, within
+`listedIndexPrice N D W` for `N ≤ 2^D` inputs; at every length of at most `512` bytes the index
+answers as the list's index `listIndex keccakAnswers L`, so the marked inversion through it is the
+extractor's. `listedIndexPrice_39` is its price at `D = 39`. Their axioms are Lean's three.
+
+`erasureBackwardCompiled` is the extractor's backward pass, without the verifier, as a program of
+the cost machine: on the roots, the levels, their fold challenges and the residual, the compiled
+`backwardTop` inverts the committed words through the list's index and runs the levels from the
+last to the first (the lanes of every column, the encoding of the message by leanVM's `novelFwd`,
+the folds, the agreeing columns, the erasure decoder of the level); it returns lanes exactly when
+the extractor's `backward` does on the words the roots commit to through `listIndex`, and then the
+same lanes, within `backwardTopPrice` (`RecursionStatement/ErasureCost.lean`), a formula in the
+ladder's folds and rate exponents, the roots' heights and widths and the residual's length.
+`erasureBackwardFigures` evaluates it at the largest shape. Their axioms are Lean's three.
 -/
 
 namespace Recursion
@@ -418,6 +468,225 @@ theorem secondDigestQueryGroupNeverBad (prog : LeanVM.Semantics.LeanIsaProgram)
     (input : SecondDigest.PublicInput₂) :
     QueryGroupNotBad (SecondDigest.seededSecondDigest prog input) :=
   queryGroupNotBad (SecondDigest.seededSecondDigest prog input)
+
+/-- **The erasure decoder is correct**: on a word that agrees with a codeword at every present column,
+with at least `2^κ` distinct present columns below `2^(κ+R)`, it returns the codeword's message. -/
+theorem erasureDecoderCorrect : Decoder.ErasureDecoderCorrect :=
+  fun _ _ hκR _ hnd hlt hlen g _ hy u ↦ Decoder.erasureDecode_enc hκR hnd hlt hlen g hy u
+
+open LeanVM.Parameters in
+/-- **The erasure decoder is the reference decoder**: on `2^κ` distinct columns below `2^(κ+R)`, at
+any values, the decoder with the columns' locator returns the interpolating message
+(`interpolate`, Lagrange interpolation followed by leanVM's `novelInv`), which is what the
+extractor's lanes are decoded with. -/
+theorem erasureDecoderIsInterpolation {κ R : ℕ} (hκR : κ + R < 64) {T : List ℕ} (hT : T.Nodup)
+    (hlen : T.length = 2 ^ κ) (hlt : ∀ v ∈ T, v < 2 ^ (κ + R)) (y : ℕ → E) :
+    Decoder.decode κ R (Decoder.locator κ R T) y = interpolate κ T y :=
+  decode_eq_interpolate hκR ⟨hT, hlen, hlt⟩ y
+
+open LeanVM.Parameters in
+/-- **The erasure decoder of a level, compiled, with its price**: in every program holding its
+bodies, the compiled `levelDecodeM` on `2^κ` strictly increasing columns `T` below `2^(κ+R)`,
+`κ + R ≤ 40`, and a reader `Y` of the word's lanes of price at most `B` returns the lanes
+`levelDecodeM κ R ℓ T Y`, within `levelDecodePrice κ R ℓ B`; lane `u < 2^ℓ` at coefficient `j < 2^κ`
+is what the decoder `decode` returns with the columns' locator. -/
+theorem erasureLevelDecodeCompiled (P : Cost.MachineProgram)
+    (hP : Cost.Includes P ErasureCost.levelDecodeMC.costDeps) {κ R ℓ : ℕ} (hκR : κ + R ≤ 40)
+    (hℓ : ℓ < 64) (T : List ℕ) (hT : T.length = 2 ^ κ) (hs : T.Pairwise (· < ·))
+    (hlt : ∀ v ∈ T, v < 2 ^ (κ + R)) (Y : ℕ → ℕ → E) (YVal : Cost.MachineValue)
+    (hY : ∀ a b : ℕ, Cost.RunsApp P YVal [Cost.encodeValue a, Cost.encodeValue b]
+      (Cost.encodeValue (Y a b)))
+    (B : ℕ) (hB : ∀ a b : ℕ, Cost.appCost P YVal [Cost.encodeValue a, Cost.encodeValue b] ≤ B) :
+    Cost.RunsBody P ErasureCost.levelDecodeMC.costIdx
+        [Cost.encodeValue κ, Cost.encodeValue R, Cost.encodeValue ℓ, Cost.encodeValue T, YVal]
+        (Cost.encodeValue (ErasureCost.levelDecodeM κ R ℓ T Y))
+        (Cost.machineCost P ErasureCost.levelDecodeMC.costIdx
+          [Cost.encodeValue κ, Cost.encodeValue R, Cost.encodeValue ℓ, Cost.encodeValue T, YVal]) ∧
+      Cost.machineCost P ErasureCost.levelDecodeMC.costIdx
+          [Cost.encodeValue κ, Cost.encodeValue R, Cost.encodeValue ℓ, Cost.encodeValue T, YVal] ≤
+        ErasureCost.levelDecodePrice κ R ℓ B ∧
+      ∀ u < 2 ^ ℓ, ∀ j < 2 ^ κ, ((ErasureCost.levelDecodeM κ R ℓ T Y).getD u #[]).getD j 0 =
+        Decoder.decode κ R (Decoder.locator κ R T) (Y u) j :=
+  ⟨ErasureCost.levelDecodeMC.costSpec P hP κ R ℓ T Y YVal hY,
+    ErasureCost.levelDecodeMC_cost P hP hκR hℓ T hT hlt Y YVal hY B hB,
+    fun _ hu _ hj ↦ ErasureCost.levelDecodeM_getD hs hlt Y hu hj⟩
+
+/-- **The erasure decoder's figures at the largest shape**: the locator's, one limb's and a level's
+lanes' prices (a reader of `15` a value) at the codes `(24, 4)`, `(20, 7)`, `(16, 10)`, `(12, 13)`,
+`(8, 16)`, `(4, 19)` of the ladder of a stack of `2^30` rows at the rate exponent `4`, with `64` and
+then `16` lanes. -/
+theorem erasureDecoderFigures :
+    LeanVM.Parameters.Whir.ladderShape 30 4 =
+        [(6, 4), (4, 7), (4, 10), (4, 13), (4, 16), (4, 19)] ∧
+      ErasureCost.locatorPrice 24 4 = 2960368280177 ∧
+      ErasureCost.locatorPrice 20 7 = 588821153079 ∧
+      ErasureCost.locatorPrice 16 10 = 246455013661 ∧
+      ErasureCost.locatorPrice 12 13 = 117243388155 ∧
+      ErasureCost.locatorPrice 8 16 = 56397711881 ∧
+      ErasureCost.locatorPrice 4 19 = 27141615119 ∧
+      ErasureCost.decodeLimbPrice 24 4 = 776231458894 ∧
+      ErasureCost.decodeLimbPrice 20 7 = 336109507938 ∧
+      ErasureCost.decodeLimbPrice 16 10 = 160092066422 ∧
+      ErasureCost.decodeLimbPrice 12 13 = 77018808202 ∧
+      ErasureCost.decodeLimbPrice 8 16 = 37044586398 ∧
+      ErasureCost.decodeLimbPrice 4 19 = 17792256866 ∧
+      ErasureCost.levelDecodePrice 24 4 6 15 = 152120288702412 ∧
+      ErasureCost.levelDecodePrice 20 7 4 15 = 16724006915170 ∧
+      ErasureCost.levelDecodePrice 16 10 4 15 = 7930994789384 ∧
+      ErasureCost.levelDecodePrice 12 13 4 15 = 3814153719718 ∧
+      ErasureCost.levelDecodePrice 8 16 4 15 = 1834538331252 ∧
+      ErasureCost.levelDecodePrice 4 19 4 15 = 881169975354 :=
+  ⟨ErasureCost.ladderShape_30_4, ErasureCost.locatorPrice_24_4, ErasureCost.locatorPrice_20_7,
+    ErasureCost.locatorPrice_16_10, ErasureCost.locatorPrice_12_13, ErasureCost.locatorPrice_8_16,
+    ErasureCost.locatorPrice_4_19, ErasureCost.decodeLimbPrice_24_4,
+    ErasureCost.decodeLimbPrice_20_7, ErasureCost.decodeLimbPrice_16_10,
+    ErasureCost.decodeLimbPrice_12_13, ErasureCost.decodeLimbPrice_8_16,
+    ErasureCost.decodeLimbPrice_4_19, ErasureCost.levelDecodePrice_24_4,
+    ErasureCost.levelDecodePrice_20_7, ErasureCost.levelDecodePrice_16_10,
+    ErasureCost.levelDecodePrice_12_13, ErasureCost.levelDecodePrice_8_16,
+    ErasureCost.levelDecodePrice_4_19⟩
+
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Extraction.Fast in
+/-- **The marked inversion through the preimage index, compiled, with its price**: in every
+program holding its bodies, the compiled `markedLeavesIn` on the preimage index of the answered
+pairs of a list `L` of at most `2^D − 2` inputs below `2^64` bytes returns the extractor's marked
+leaves under a root `d` (`markedLeaves` at `listIndex hash L`, leaf `v mod 2^h` being position `v`
+of `markedWord`), within `markedLeavesPrice (lookupPrice D W) w h`. -/
+theorem erasureMarkedInversionCompiled (P : Cost.MachineProgram)
+    (hP : Cost.Includes P ErasureCost.markedLeavesInC.costDeps) (hash : Bytes → Option Digest)
+    (L : List Bytes) (hL : ∀ x ∈ L, x.length < 2 ^ 64) (D W : ℕ)
+    (hW : ∀ x, x ≤ 2 * 2 ^ D → Cost.limbCount x ≤ W) (hN : L.length + 2 ≤ 2 ^ D) (w h : ℕ)
+    (hw : w < 2 ^ 61) (hh : h < 64) (d : Digest) :
+    Cost.RunsBody P ErasureCost.markedLeavesInC.costIdx
+        [Cost.encodeValue (preimageIndex (Extraction.answerPairs hash L)), Cost.encodeValue w,
+          Cost.encodeValue h, Cost.encodeValue d]
+        (Cost.encodeValue (markedLeaves (listIndex hash L) w h d))
+        (Cost.machineCost P ErasureCost.markedLeavesInC.costIdx
+          [Cost.encodeValue (preimageIndex (Extraction.answerPairs hash L)), Cost.encodeValue w,
+            Cost.encodeValue h, Cost.encodeValue d]) ∧
+      Cost.machineCost P ErasureCost.markedLeavesInC.costIdx
+          [Cost.encodeValue (preimageIndex (Extraction.answerPairs hash L)), Cost.encodeValue w,
+            Cost.encodeValue h, Cost.encodeValue d] ≤
+        ErasureCost.markedLeavesPrice (ErasureCost.lookupPrice D W) w h ∧
+      ∀ v, markedWord (listIndex hash L) d h w v = (markedLeaves (listIndex hash L) w h d).getD
+        (v % 2 ^ h) [] := by
+  have hp : ∀ p ∈ Extraction.answerPairs hash L, p.1.length < 2 ^ 64 := fun p hp ↦ by
+    obtain ⟨x, hx, hpx⟩ := List.mem_filterMap.1 hp
+    obtain ⟨e, -, rfl⟩ := Option.map_eq_some_iff.1 hpx
+    exact hL x hx
+  have hlen : (Extraction.answerPairs hash L).length ≤ L.length := List.length_filterMap_le _ _
+  refine ⟨?_, ErasureCost.markedLeavesInC_cost P hP _ hp D W hW (by omega) w h hw hh d,
+    fun v ↦ ErasureCost.markedWord_eq _ d h w v⟩
+  rw [← ErasureCost.markedLeavesIn_preimageIndex]
+  exact ErasureCost.markedLeavesInC.costSpec P hP _ w h d
+
+/-- **The marked inversions' figures at the largest shape**: the six committed words, of heights
+`28` to `23` and leaves of `64` and then `48` words, through a preimage index of `28`, `39` and
+`41` levels, one limb a position. -/
+theorem erasureMarkedFigures :
+    ErasureCost.lookupPrice 39 1 = 274251 ∧
+      ErasureCost.markedLeavesPrice (ErasureCost.lookupPrice 28 1) 64 28 +
+          ErasureCost.markedLeavesPrice (ErasureCost.lookupPrice 28 1) 48 27 +
+          ErasureCost.markedLeavesPrice (ErasureCost.lookupPrice 28 1) 48 26 +
+          ErasureCost.markedLeavesPrice (ErasureCost.lookupPrice 28 1) 48 25 +
+          ErasureCost.markedLeavesPrice (ErasureCost.lookupPrice 28 1) 48 24 +
+          ErasureCost.markedLeavesPrice (ErasureCost.lookupPrice 28 1) 48 23 = 182171348238336 ∧
+      ErasureCost.markedLeavesPrice (ErasureCost.lookupPrice 39 1) 64 28 +
+          ErasureCost.markedLeavesPrice (ErasureCost.lookupPrice 39 1) 48 27 +
+          ErasureCost.markedLeavesPrice (ErasureCost.lookupPrice 39 1) 48 26 +
+          ErasureCost.markedLeavesPrice (ErasureCost.lookupPrice 39 1) 48 25 +
+          ErasureCost.markedLeavesPrice (ErasureCost.lookupPrice 39 1) 48 24 +
+          ErasureCost.markedLeavesPrice (ErasureCost.lookupPrice 39 1) 48 23 = 319586259959808 ∧
+      ErasureCost.markedLeavesPrice (ErasureCost.lookupPrice 41 1) 64 28 +
+          ErasureCost.markedLeavesPrice (ErasureCost.lookupPrice 41 1) 48 27 +
+          ErasureCost.markedLeavesPrice (ErasureCost.lookupPrice 41 1) 48 26 +
+          ErasureCost.markedLeavesPrice (ErasureCost.lookupPrice 41 1) 48 25 +
+          ErasureCost.markedLeavesPrice (ErasureCost.lookupPrice 41 1) 48 24 +
+          ErasureCost.markedLeavesPrice (ErasureCost.lookupPrice 41 1) 48 23 = 349270054010880 :=
+  ⟨by decide, ErasureCost.markedInversions_28, ErasureCost.markedInversions_39,
+    ErasureCost.markedInversions_41⟩
+
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Extraction.Fast in
+/-- **The index of the list, built once, compiled, with its price**: in every program holding its
+bodies, the compiled `listedIndexOf` on a list `L` of `N ≤ 2^D` inputs returns leanVM's preimage
+index of its inputs of at most `512` bytes with their Keccak-256 digests, within
+`listedIndexPrice N D W`; a lookup in it at a length of at most `512` bytes is the list's index
+`listIndex keccakAnswers L`, and the marked inversion through it, leaves of at most `64` words, is
+the extractor's. -/
+theorem erasureListIndexCompiled (P : Cost.MachineProgram)
+    (hP : Cost.Includes P ErasureCost.listedIndexOfC.costDeps) (L : List Bytes) (D W : ℕ)
+    (hW : ∀ x, x ≤ 2 * 2 ^ D → Cost.limbCount x ≤ W) (hN : L.length ≤ 2 ^ D) :
+    Cost.RunsBody P ErasureCost.listedIndexOfC.costIdx [Cost.encodeValue L]
+        (Cost.encodeValue (ErasureCost.listedIndexOf L))
+        (Cost.machineCost P ErasureCost.listedIndexOfC.costIdx [Cost.encodeValue L]) ∧
+      Cost.machineCost P ErasureCost.listedIndexOfC.costIdx [Cost.encodeValue L] ≤
+        ErasureCost.listedIndexPrice L.length D W ∧
+      (∀ d len, len ≤ 512 →
+        preimageIn (ErasureCost.listedIndexOf L) d len = listIndex keccakAnswers L d len) ∧
+      ∀ w, w ≤ 64 → ∀ h d, ErasureCost.markedLeavesIn (ErasureCost.listedIndexOf L) w h d =
+        markedLeaves (listIndex keccakAnswers L) w h d :=
+  ⟨ErasureCost.listedIndexOfC.costSpec P hP L, ErasureCost.listedIndexOfC_cost P hP L D W hW hN,
+    fun d _ hlen ↦ ErasureCost.listedIndexOf_lookup L d hlen,
+    fun _ hw h d ↦ ErasureCost.markedLeavesIn_listedIndexOf L hw h d⟩
+
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile in
+/-- **The backward pass from the roots, compiled, with its price**: in every program holding its
+bodies, the compiled `backwardTop` on a stack of `2^μ` rows, `μ ≤ 64`, the list's index of `N`
+listed inputs, `N + 2 ≤ 2^D`, roots of height below `64` and width at most `64`, at most `64` levels
+that fit (`Fits`: every level's code with `κ + R ≤ 40` and as many fold challenges as lane bits),
+their fold challenges and the residual, returns `backwardTop`, within
+`backwardTopPrice μ (lookupPrice D W)` of the levels' folds and rate exponents, the roots' heights
+and widths and the residual's length; it returns lanes exactly when the extractor's `backward`
+does on the words the roots commit to through `listIndex keccakAnswers L`, and then they agree at
+every lane below `2^ℓ` and coefficient below `2^κ` of the first level. -/
+theorem erasureBackwardCompiled (P : Cost.MachineProgram)
+    (hP : Cost.Includes P ErasureCost.backwardTopC.costDeps) (μ : ℕ) (hμ : μ ≤ 64)
+    (L : List Bytes) (D W : ℕ) (hW : ∀ x, x ≤ 2 * 2 ^ D → Cost.limbCount x ≤ W)
+    (hN : L.length + 2 ≤ 2 ^ D) (roots : List (Digest × ℕ × ℕ))
+    (hr : ∀ r ∈ roots, r.2.1 < 64 ∧ r.2.2 ≤ 64) (levels : List Whir.Level)
+    (hlev : levels.length ≤ 64) (lfs : List (List E)) (hF : ErasureCost.Fits μ 0 levels lfs)
+    (res : List E) :
+    Cost.RunsBody P ErasureCost.backwardTopC.costIdx
+        [Cost.encodeValue μ, Cost.encodeValue (ErasureCost.listedIndexOf L), Cost.encodeValue roots,
+          Cost.encodeValue levels, Cost.encodeValue lfs, Cost.encodeValue res]
+        (Cost.encodeValue
+          (ErasureCost.backwardTop μ (ErasureCost.listedIndexOf L) roots levels lfs res))
+        (Cost.machineCost P ErasureCost.backwardTopC.costIdx
+          [Cost.encodeValue μ, Cost.encodeValue (ErasureCost.listedIndexOf L), Cost.encodeValue roots,
+            Cost.encodeValue levels, Cost.encodeValue lfs, Cost.encodeValue res]) ∧
+      Cost.machineCost P ErasureCost.backwardTopC.costIdx
+          [Cost.encodeValue μ, Cost.encodeValue (ErasureCost.listedIndexOf L), Cost.encodeValue roots,
+            Cost.encodeValue levels, Cost.encodeValue lfs, Cost.encodeValue res] ≤
+        ErasureCost.backwardTopPrice μ (ErasureCost.lookupPrice D W)
+          (levels.map fun l ↦ (l.fold, l.logInvRate)) (roots.map fun r ↦ (r.2.1, r.2.2))
+          res.length ∧
+      ErasureCost.LanesRel (levels.headD ⟨0, 0, 0⟩).fold (μ - (levels.headD ⟨0, 0, 0⟩).fold)
+        (backward μ (roots.map fun r ↦
+          (r.2.1, r.2.2, markedWord (listIndex keccakAnswers L) r.1 r.2.1 r.2.2)) 0 0 levels lfs res)
+        (ErasureCost.backwardTop μ (ErasureCost.listedIndexOf L) roots levels lfs res) :=
+  ⟨ErasureCost.backwardTopC.costSpec P hP μ _ roots levels lfs res,
+    ErasureCost.backwardTopC_cost P hP μ hμ L D W hW hN roots
+      (fun r h ↦ ⟨(hr r h).1, by have := (hr r h).2; omega⟩) levels hlev lfs hF res,
+    ErasureCost.backwardTop_rel μ hμ L roots (fun r h ↦ (hr r h).2) levels lfs res⟩
+
+/-- **The backward pass's figures at the largest shape**: the six levels, with a message of `2^κ`
+coefficients and the residual's `16` at the last, the levels together, and with the six
+inversions through an index of `39` levels. -/
+theorem erasureBackwardFigures :
+    ErasureCost.levelPrice 24 4 6 64 16777216 = 163912859821867 ∧
+      ErasureCost.levelPrice 20 7 4 48 1048576 = 21263867214513 ∧
+      ErasureCost.levelPrice 16 10 4 48 65536 = 10063182737735 ∧
+      ErasureCost.levelPrice 12 13 4 48 4096 = 4811391855573 ∧
+      ErasureCost.levelPrice 8 16 4 48 256 = 2298730433427 ∧
+      ErasureCost.levelPrice 4 19 4 48 16 = 1096052594441 ∧
+      ErasureCost.backwardPrice 30 0 (LeanVM.Parameters.Whir.ladderShape 30 4)
+        [64, 48, 48, 48, 48, 48] 16 = 203446836276746 ∧
+      ErasureCost.backwardTopPrice 30 (ErasureCost.lookupPrice 39 1)
+        (LeanVM.Parameters.Whir.ladderShape 30 4)
+        [(28, 64), (27, 48), (26, 48), (25, 48), (24, 48), (23, 48)] 16 = 523033096236788 :=
+  ⟨ErasureCost.levelPrice_24_4, ErasureCost.levelPrice_20_7, ErasureCost.levelPrice_16_10,
+    ErasureCost.levelPrice_12_13, ErasureCost.levelPrice_8_16, ErasureCost.levelPrice_4_19,
+    ErasureCost.backwardPrice_30_4, ErasureCost.backwardTopPrice_30_4⟩
 
 end
 end Recursion
@@ -741,3 +1010,103 @@ end Recursion
 /-- info: 'Recursion.secondDigestBadChallengesDensity' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Recursion.secondDigestBadChallengesDensity
+
+/-- info: 'Recursion.erasureDecoderCorrect' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.erasureDecoderCorrect
+
+/-- info: 'Recursion.erasureDecoderIsInterpolation' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.erasureDecoderIsInterpolation
+
+/-- info: 'Recursion.erasureLevelDecodeCompiled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.erasureLevelDecodeCompiled
+
+/-- info: 'Recursion.erasureDecoderFigures' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.erasureDecoderFigures
+
+/-- info: 'Recursion.ErasureCost.locatorC_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.ErasureCost.locatorC_cost
+
+/-- info: 'Recursion.ErasureCost.decodeLimbMC_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.ErasureCost.decodeLimbMC_cost
+
+/-- info: 'Recursion.ErasureCost.decodeMC_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.ErasureCost.decodeMC_cost
+
+/-- info: 'Recursion.ErasureCost.levelDecodeMC_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.ErasureCost.levelDecodeMC_cost
+
+/-- info: 'Recursion.ErasureCost.planFwdQ_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.ErasureCost.planFwdQ_cost
+
+/-- info: 'Recursion.ErasureCost.planInvQ_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.ErasureCost.planInvQ_cost
+
+/-- info: 'Recursion.ErasureCost.decodeLimbM_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.ErasureCost.decodeLimbM_eq
+
+/-- info: 'Recursion.erasureMarkedInversionCompiled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.erasureMarkedInversionCompiled
+
+/-- info: 'Recursion.erasureMarkedFigures' depends on axioms: [propext] -/
+#guard_msgs in
+#print axioms Recursion.erasureMarkedFigures
+
+/-- info: 'Recursion.ErasureCost.preimageIndex_good' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.ErasureCost.preimageIndex_good
+
+/-- info: 'Recursion.ErasureCost.preimageIndex_keys' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.ErasureCost.preimageIndex_keys
+
+/-- info: 'Recursion.ErasureCost.preimageLookup_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.ErasureCost.preimageLookup_cost
+
+/-- info: 'Recursion.ErasureCost.markedLeavesInC_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.ErasureCost.markedLeavesInC_cost
+
+/-- info: 'Recursion.erasureListIndexCompiled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.erasureListIndexCompiled
+
+/-- info: 'Recursion.ErasureCost.listedIndexPrice_39' depends on axioms: [propext] -/
+#guard_msgs in
+#print axioms Recursion.ErasureCost.listedIndexPrice_39
+
+/-- info: 'Recursion.ErasureCost.listedIndexLookup_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.ErasureCost.listedIndexLookup_cost
+
+/-- info: 'Recursion.erasureBackwardCompiled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.erasureBackwardCompiled
+
+/-- info: 'Recursion.erasureBackwardFigures' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.erasureBackwardFigures
+
+/-- info: 'Recursion.ErasureCost.backwardM_rel' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.ErasureCost.backwardM_rel
+
+/-- info: 'Recursion.ErasureCost.backwardMC_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.ErasureCost.backwardMC_cost
+
+/-- info: 'Recursion.ErasureCost.levelMC_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.ErasureCost.levelMC_cost

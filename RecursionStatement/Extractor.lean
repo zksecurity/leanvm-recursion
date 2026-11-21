@@ -10,6 +10,7 @@ module
 public import RecursionStatement.Events
 public import RecursionStatement.Doom.Whir
 public import LeanVM.Protocol.Extraction.Defs
+public import RecursionStatement.ErasureDecoder
 
 /-!
 # The erasure-decoding extractor
@@ -36,9 +37,9 @@ listed `x` (`listIndex`).
    first: the encoding `enc` of the message held, the fold of the committed word with the level's
    fold challenges on its listed columns (`foldsN` of the lanes `laneO`), the listed columns where
    the two agree (`agreeingColumns`), and, if there are at least `2^κ_i` of them, every lane of the
-   word interpolated on the `2^κ_i` first of them (`interpolate`: Lagrange interpolation on the
-   columns' points, then leanVM's inverse transform `novelInv` on the first `2^κ_i` points, limb by
-   limb). The lanes of level `i ≥ 1` joined, lane bits low, are the message of level `i - 1`
+   word decoded from its values on the `2^κ_i` first of them by the erasure decoder
+   (`RecursionStatement/ErasureDecoder.lean`: the locator of these columns, `Decoder.locator`,
+   computed once for the level, and `Decoder.decode` lane by lane). The lanes of level `i ≥ 1` joined, lane bits low, are the message of level `i - 1`
    (`joinLanes`); the lanes of level `0` are the stack, lane bits high (`stackOfLanes`).
 4. **The run** of the stack: leanVM's `candidateExecutionIn` at the announced layout, for the
    public input of memory words `0` and `1`.
@@ -267,20 +268,6 @@ def openingRun (h : List Ev) : Option OpeningRun :=
 
 /-! ## The backward pass -/
 
-/-- **Lagrange interpolation** of the values `y v` at the points `x_v`, `v ∈ T`, evaluated at
-`x`. -/
-def lagrangeAt (T : List ℕ) (y : ℕ → E) (x : K) : E :=
-  (T.map fun v ↦ y v * ofK ((T.filter (· ≠ v)).foldr
-    (fun w acc ↦ (x - K.ofBits w) * (K.ofBits v - K.ofBits w)⁻¹ * acc) 1)).sum
-
-/-- **The interpolating message**: the novel-basis coefficients, `2^κ` of them, of the polynomial of
-degree below `|T|` with the values `y v` at the points `x_v`, `v ∈ T`: its values on the first `2^κ`
-points through leanVM's inverse transform `novelInv`, limb by limb. -/
-def interpolate (κ : ℕ) (T : List ℕ) (y : ℕ → E) : ℕ → E :=
-  let limbs : Fin 3 → Array K := fun l ↦
-    Extraction.novelInv κ (Array.ofFn fun j : Fin (2 ^ κ) ↦ (lagrangeAt T y (K.ofBits j)).limb l)
-  fun j ↦ E.ofLimbs ((limbs 0).getD j 0) ((limbs 1).getD j 0) ((limbs 2).getD j 0)
-
 /-- **The agreeing columns** of level `i` with `κ` message variables and the rate exponent `R`: the
 listed columns of the committed word at which its fold with the fold challenges `lf` is the
 encoding of the message `G`, in increasing order. -/
@@ -293,13 +280,15 @@ def agreeingColumns (i κ R : ℕ) (cs : List (ℕ × ℕ × Word)) (lf : List E
     else none
 
 /-- **The lanes of a level**, decoded from erasures: if the message `G` agrees with the fold of the
-committed word on at least `2^κ` listed columns, every lane of the word interpolated on the `2^κ`
-first of them; nothing otherwise. Lane `u`, coefficient `j`. -/
+committed word on at least `2^κ` listed columns, every lane of the word decoded from its values on
+the `2^κ` first of them by the erasure decoder, with one locator of these columns for all lanes;
+nothing otherwise. Lane `u`, coefficient `j`. -/
 def levelLanes (i κ R : ℕ) (cs : List (ℕ × ℕ × Word)) (lf : List E) (G : ℕ → E) :
     Option (ℕ → ℕ → E) :=
   let S := agreeingColumns i κ R cs lf G
   if 2 ^ κ ≤ S.length then
-    some fun u ↦ interpolate κ (S.take (2 ^ κ)) fun v ↦ (lanesOf i (wordOf cs i v)).getD u 0
+    let loc := Decoder.locator κ R (S.take (2 ^ κ))
+    some fun u ↦ Decoder.decode κ R loc fun v ↦ (lanesOf i (wordOf cs i v)).getD u 0
   else none
 
 /-- **The lanes joined into one message**, the `ℓ` lane bits low: entry `u + 2^ℓ·j` is coefficient

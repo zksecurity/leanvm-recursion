@@ -122,6 +122,28 @@ theorem level_arith {k : ℕ} {lv : Whir.Level} (hlv : t.o.levels[k]? = some lv)
   show t.o.layout.stackLog - _ = (Params.deployedCodes t.o.layout.stackLog t.o.rate k).κ
   omega
 
+/-- The block length of every level of an admissible shape's ladder is below `2^64`: the rate
+exponents are at most `33` (kernel evaluation over the ladders) and `κ ≤ μ ≤ 30`. -/
+theorem ladder_logInvRate_le : ∀ μ < 31, ∀ r < 5, Whir.Admissible μ r →
+    ∀ levels, Whir.ladder μ r = some levels → levels.all (·.logInvRate ≤ 33) = true := by
+  decide +kernel
+
+/-- **The code of every level has `κ + R < 64`.** -/
+theorem code_lt_64 {k : ℕ} {lv : Whir.Level} (hlv : t.o.levels[k]? = some lv) :
+    (t.o.code k).κ + (t.o.code k).R < 64 := by
+  have hlad := t.hlad
+  have hadm : Whir.Admissible t.o.layout.stackLog t.o.rate := by
+    by_contra hn
+    simp [Whir.ladder, hn] at hlad
+  have hμ : t.o.layout.stackLog < 31 := by
+    have := hadm.2.1; unfold Whir.maxLogStack at this; omega
+  have hall := ladder_logInvRate_le _ hμ _ (by have := hadm.2.2.2; omega) hadm _ hlad
+  rw [List.all_eq_true] at hall
+  have hlv' := hall lv (List.mem_of_getElem? hlv)
+  simp only [decide_eq_true_eq] at hlv'
+  obtain ⟨hκ, hR⟩ := level_arith t hlv
+  omega
+
 /-- **The backward pass at the last level.** -/
 theorem backward_last (res : List E) {lv : Whir.Level}
     (hlv : t.o.levels[t.o.mids.length]? = some lv) :
@@ -226,7 +248,7 @@ theorem step_mid {j : ℕ} (hj : j < t.o.mids.length) (hnoQ : ¬ QueryPassMid t.
       (agreeFin (j + 1) (t.o.code (j + 1)) (commits H) (levelR t.o.mids t.o.last (j + 1)).2 G).card := by
     have := hsup.2
     exact le_trans (by omega) this
-  obtain ⟨g, hg, hgV⟩ := levelLanes_of_V V hc hagree hS
+  obtain ⟨g, hg, hgV⟩ := levelLanes_of_V (code_lt_64 t hnx) V hc hagree hS
   refine ⟨g, hg, ?_⟩
   have hmem : V ∈ iListOn (t.o.code (j + 1)).code (t.o.code (j + 1)).thr
       (listedO (j + 1) (commits H) (t.o.code (j + 1)).n)
@@ -266,7 +288,8 @@ theorem step_zero {lv : Whir.Level} (hlv : t.o.levels[0]? = some lv) {G : ℕ �
     rw [← Front.stackLog_verifierLayout, ← hlay]
   obtain ⟨hκ0, hR0⟩ := code0_eq t
   have hthr : 2 ^ (t.o.code 0).κ + 1 ≤ (t.o.code 0).thr := (hsep _ _ _ t.hlad 0 lv hlv).1
-  obtain ⟨lanes, hl, hlanes⟩ := levelLanes_of_stack (μs := LeanIsa.leanIsaμ V.prog s)
+  obtain ⟨lanes, hl, hlanes⟩ := levelLanes_of_stack (code_lt_64 t hlv)
+    (μs := LeanIsa.leanIsaμ V.prog s)
     (by rw [hμs, hκ0]) hR0 q hagree (le_trans (by omega) hsup.2)
   exact ⟨lanes, hl, s, q, hlay, hadm, hM, hlanes⟩
 

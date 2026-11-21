@@ -105,13 +105,14 @@ theorem length_agreeingColumns (i : ℕ) (P : LevelCode) (cs : List (ℕ × ℕ 
 /-! ## A level's lanes -/
 
 /-- **A level's lanes are the messages of a codeword agreeing with the word on `S_i`.** -/
-theorem levelLanes_of_V {i ℓ : ℕ} {P : LevelCode} {cs : List (ℕ × ℕ × Word)} {lf : List E}
-    {G : ℕ → E} (V : (Fin ℓ → Bool) → Fin P.n → E) (hV : IsInterleavedCodeword P.code V)
+theorem levelLanes_of_V {i ℓ : ℕ} {P : LevelCode} (hP : P.κ + P.R < 64)
+    {cs : List (ℕ × ℕ × Word)} {lf : List E} {G : ℕ → E} (V : (Fin ℓ → Bool) → Fin P.n → E)
+    (hV : IsInterleavedCodeword P.code V)
     (hagree : ∀ v ∈ agreeFin i P cs lf G, ∀ u, V u v = rowsOf ℓ (laneO i cs P.n) u v)
     (hS : 2 ^ P.κ ≤ (agreeFin i P cs lf G).card) :
     ∃ lanes, levelLanes i P.κ P.R cs lf G = some lanes ∧
       ∀ u x, lanes (bitsToNat u) (bitsToNat x) = decode P V u x := by
-  refine levelLanes_of_codeword P.h64 (decode P V) (fun u v hv ↦ ?_)
+  refine levelLanes_of_codeword hP (decode P V) (fun u v hv ↦ ?_)
     (by rw [length_agreeingColumns]; exact hS)
   have hlt := (mem_agreeingColumns.1 hv).1
   have hv' := (mem_agreeingColumns_iff ⟨v, hlt⟩).1 hv
@@ -127,7 +128,8 @@ theorem getD_lanesOf_zero (row : List K) (j : ℕ) :
 
 /-- **The lanes of level `0`** are the cells of a stack whose encoding agrees with the word on
 `S_0`. -/
-theorem levelLanes_of_stack {P : LevelCode} {cs : List (ℕ × ℕ × Word)} {lf : List E}
+theorem levelLanes_of_stack {P : LevelCode} (hP : P.κ + P.R < 64) {cs : List (ℕ × ℕ × Word)}
+    {lf : List E}
     {G : ℕ → E} {μs R : ℕ} (hκ : P.κ = μs - laneBits) (hR : P.R = R) (q : Column μs)
     (hagree : ∀ v ∈ agreeFin 0 P cs lf G, ∀ (u : Fin (2 ^ laneBits))
       (hv : v.val < 2 ^ (μs - laneBits + R)),
@@ -150,7 +152,7 @@ theorem levelLanes_of_stack {P : LevelCode} {cs : List (ℕ × ℕ × Word)} {lf
     rw [h]
     refine enc_congr hκ.symm hR.symm _ _ (fun x x' hxx ↦ ?_) rfl
     simp only [blockOf, g, hxx, hκ]
-  obtain ⟨lanes, hl, hlanes⟩ := levelLanes_of_codeword P.h64 g hl0
+  obtain ⟨lanes, hl, hlanes⟩ := levelLanes_of_codeword hP g hl0
     (by rw [length_agreeingColumns]; exact hS)
   refine ⟨lanes, hl, fun p hp ↦ ?_⟩
   obtain ⟨u, hu⟩ := exists_bitsToNat (κ := laneBits) (p := p / 2 ^ P.κ)
