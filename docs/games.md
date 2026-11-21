@@ -111,9 +111,26 @@ The second event is charged to the prover and not to Keccak because it can happe
 
 **Why we believe it.** The only known way to produce a digest that later opens to a given leaf is to compute the hash of that leaf and of every node above it. An adversary that gets an opening accepted without having computed one of the hash inputs on its path has produced the keyed digest of an input it does not hold, which for a random function is a matter of guessing a 256-bit value. An adversary that did compute the inputs can write them down, and a prover that commits to a word computes its whole Merkle tree.
 
+**Against an ideal permutation** (`chainAwarenessTheorems`, `RecursionStatement/Salted/Awareness.lean`). In the random-permutation model the list can be read off the adversary's queries instead of being taken from its output. This reading is the *chain reading*.
+
+- A transcript of queries holds a *chain* for a byte string $m$ when some of its forward queries to $\pi$, in the transcript's order, absorb the blocks of $m$'s padding one after the other from the zero state: each query's input has the capacity of the state before it, the zero state and then the answer of the query before.
+- Under the seed $\sigma$, the list is the strings $x$ whose keyed input $\sigma \,\|\, 0^{240} \,\|\, x$ has a chain in the adversary's transcript (`chainList`). With advice, the transcript is the second stage's, after the salt is drawn.
+
+In the experiment of the game of a proof's challenge groups, with $e = Q + w$, awareness is broken at some proof of the records, at the chain reading:
+
+- without advice, with probability at most $e \cdot 2^{-128} + 10e^2 \cdot 2^{-256} + 2e^2 \cdot 2^{-508}$ (`SaltedChainAwarenessRpm`);
+- from $P_0$ preset edges, with probability at most that bound plus $2P_0(1 + 2^{-1000}) \cdot 2^{-256} + (2eP_0 + 7e^2) \cdot 2^{-512} + e \cdot 2^{-760}$, for $P_0 + e \le 2^{590}$ (`SaltedChainAwarenessPreset`);
+- against $S$ bits of advice, with probability at most $2e \cdot 2^{-128} + 20e^2 \cdot 2^{-256} + 4e^2 \cdot 2^{-508} + \alpha(S, e)$, the hypothesis's bound at this game with 20 for its 14 and 4 for its 2, for $6(S + 512)e + e \le 2^{590}$ (`SaltedChainAwarenessAdvice`, through `AdviceTransfer`).
+
+The same bounds hold for the two events of awareness and the two events of the game of a proof's challenge groups together, at the chain reading (`SaltedChainEventsRpm`, `SaltedChainEventsPreset`, `SaltedChainEventsAdvice`). In plain words: for an ideal permutation, a prover that lists what it hashed after the salt was published is aware, whatever it stored before.
+
+The list is defined by chains because the list as leanVM's extractor reads a query log is not robust to stored edges: one forward query at a state of capacity zero with an answer of capacity zero empties it (`ReplayShadowed`), and an adversary that fixed such an edge before the salt, or holds it as advice, has it for free. Other queries hide no chain (`ChainListMonotone`). The chain reading holds the extractor's reading (`QueriedListInChainList`), and without preset edges the two agree except with probability at most $8Q^2 \cdot 2^{-512}$ (`ChainReadingAgrees`).
+
+These statements are about the records of one game, at the list read off the queries; the theorem's awareness is about the tree, at the list the adversary outputs. What they show is that for an ideal permutation a list at which awareness is broken only with small probability exists and is the list of what the adversary hashed after the salt.
+
 **Where it could fail.** Knowledge assumptions are delicate when the adversary receives input from elsewhere: extractable one-way functions cannot exist against adversaries with arbitrary auxiliary input, if indistinguishability obfuscation exists [BCPR14]. An adversary that is handed digests whose preimages it never sees, for example part of someone else's Merkle tree, can build on them without being able to list them. Such an adversary does not know the witness, and a knowledge soundness theorem must not credit it with one. But it means the assumption is about the joint system that computed the proofs: an aggregator that includes proofs made by others and lists only what it saw breaks awareness.
 
-**Status.** The event is defined in Lean. Awareness in this form has no bound in the random-permutation model in this repository. The claim that every efficient attack can be made aware is an assumption stated in words.
+**Status.** The event is defined in Lean. Against an ideal permutation, awareness at the chain reading is proved in the three forms, alone and jointly with the game of a proof's challenge groups. For Keccak, the claim that every efficient attack can be made aware is an assumption stated in words.
 
 ## The Keccak-f inside doom
 
@@ -147,9 +164,9 @@ leanVM's own statement of what it proves makes the same point from the other sid
 | A proof's challenge groups | a bad group without an opening, or a passing query group over a complete word | correlation intractability for a sparse relation fixed by the transcript, whose bad challenges are not computable from the transcript alone | hypothesis, density $2^{-128}$ | proved, three forms |
 | Batching | a bad challenge in the folding of child claims | correlation intractability for a relation whose bad challenges are computable | hypothesis, density $17 \cdot 2^{-191}$ | proved, three forms |
 | Membership | a bad membership challenge for the matrix a DA root commits to | correlation intractability for a relation whose bad challenges are computable from the committed matrix | hypothesis, density $\le (2^{14} - 1) \cdot 2^{-192}$ | proved, three forms |
-| Awareness | an unlisted input, or a passing query group over an incomplete word | none on Keccak alone: a knowledge assumption on provers | not broken, in the event | none |
+| Awareness | an unlisted input, or a passing query group over an incomplete word | none on Keccak alone: a knowledge assumption on provers | not broken, in the event | proved at the chain reading, three forms |
 
-No statement about the whole tree is proved in the random-permutation model. The tree's statements are about a program that computes the real Keccak, and a program cannot query an ideal permutation. The ideal-model bounds are evidence for each game separately, and the main theorem joins the games for the fixed Keccak.
+No statement about the whole tree is proved in the random-permutation model. The tree's statements are about a program that computes the real Keccak, and a program cannot query an ideal permutation. The ideal-model bounds are evidence for each game and for awareness separately, and the main theorem joins the games for the fixed Keccak.
 
 ## References
 
