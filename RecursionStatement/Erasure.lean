@@ -38,9 +38,9 @@ claim `(Φ_i, σ_i)` (the running weight `runW` of the state, and its target) an
 **The statement** (`ErasureCore`): for hash and permutation answers at which the verifier accepts,
 if the extractor `extractE` on the list's index returns no execution of the kind the verifier names
 (`SeededVerifier.valid`: for leanVM's verifier a valid execution for the public input), then an
-input outside the list was hashed (`Unlisted`), two listed inputs collide (`Collision`), R holds, or Q holds at
-some level. Its proof uses two facts of the deployed thresholds, stated as `ThresholdsSeparate`:
-`A_i ≥ 2^κ_i + 1` and `t_i < A_i` at every level of every announced shape.
+input outside the list was hashed (`Unlisted`), two listed inputs collide (`Collision`), R holds, or
+Q holds at some level. Its proof uses two facts of the deployed thresholds, stated as
+`ThresholdsSeparate`: `A_i ≥ 2^κ_i + 1` and `t_i < A_i` at every level of every announced shape.
 
 **The bad sets on a larger list** (`BadGroupOnLargerList`): for lists `L ⊆ L'` with no collision
 among the inputs of `L'`, a group whose challenges are bad on its boundary read on `L` is such a

@@ -24,13 +24,13 @@ answers `keyedAnswers`), the statement's deferred claim holds of the guest's
 bytecode, and the statement's DA digest is the one the outer verifier expects under `seed`
 (`saltedDaDigestOf`).
 
-**The tree extractor** (`saltedTree G seed depth o`) extracts every node with the
-erasure-decoding extractor of that verifier (`extractE`, `RecursionStatement/Extractor.lean`): at a node with
+**The tree extractor** (`saltedTree G seed depth o`) extracts every node with the erasure-decoding
+extractor of that verifier (`extractE`, `RecursionStatement/Extractor.lean`): at a node with
 statement `s` and proof `π`, `extractE` on the answers `keyedAnswers G.program seed`, the index of
 the list under them (`listIndex`) and Keccak-f[1600]'s answers, for the public input
 `nodeInputAt seed s` (`nodeExecutionAt`); the guest's decoder on the execution, within its size
-bound and budget (`nodeDecodingAt`); then the children of the decoded witness, down to `depth`
-levels (`extractNodes`, with the decoding as a parameter). Its nodes are the repository's `TreeNode`s. It
+bound and budget (`nodeDecodingAt`); then the children of the decoded witness, down to `depth` levels
+(`extractNodes`, with the decoding as a parameter). Its nodes are the repository's `TreeNode`s. It
 is a list with repetition: a child proof under a node sixteen times gives sixteen entries.
 
 **A tree's distinct nodes** (`DistinctNodes tree nodes`) are listed by a list with the same members

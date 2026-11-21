@@ -199,11 +199,11 @@ def IdealBoundsWithinHypothesis : Prop :=
     idealCollisionBound e ≤ collisionBound S e ∧ idealZeroTestBound δ e ≤ zeroTestBound δ S e
 
 /-- **The hypothesis of salted aggregation's soundness at the four games, against an ideal
-permutation**: for every salted guest, adversary of at most `Q` calls of `π` and `π⁻¹` on every
-salt and seed, `w`, salt and `S`, with `e = Q + w`, the records have at most `w` evaluations and win
-the collision game with probability at most `collisionBound S e`, the batching game at most `zeroTestBound batchingError S e`, the membership
-game at most `zeroTestBound membershipError S e`, and the game of a proof's challenge groups at most
-`zeroTestBound proofError S e`. -/
+permutation**: for every salted guest, adversary of at most `Q` calls of `π` and `π⁻¹` on every salt
+and seed, `w`, salt and `S`, with `e = Q + w`, the records have at most `w` evaluations and win the
+collision game with probability at most `collisionBound S e`, the batching game at most
+`zeroTestBound batchingError S e`, the membership game at most `zeroTestBound membershipError S e`,
+and the game of a proof's challenge groups at most `zeroTestBound proofError S e`. -/
 def SaltedLocalGamesRpm : Prop :=
   ∀ (G : SaltedGuest) (B : Salt × Digest → OracleComp Common.RandomPermutationOracles Records)
     (Q : ℕ), (∀ x, Common.QueryCostAtMost (B x) Common.permutationCallCost Q) →

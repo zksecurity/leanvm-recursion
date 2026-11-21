@@ -32,10 +32,10 @@ its one challenge:
   through its cells `2` and `3`.
 * `verifyExecution₂`, `leanVmVerifierProgram₂`, `deferringVerifierProgram₂`: leanVM's
   `verifyExecution` with that phase in place of step 5, and its two programs.
-* `seedInput₂ iv publicInput second`: the IV in lanes `0` to `3`, the first digest in lanes `4`
-  to `7`, the second in lanes `8` to `11`, the other lanes zero; `spongeSeedWith₂`, `verifyWith₂`,
-  `verifyDeferredWith₂`, `verifyDeferredWithHash₂`, `verifyDeferred₂` as leanVM's with it, and `leanVmSeed₂` the seeding of
-  the random-oracle theorem (`Seed`).
+* `seedInput₂ iv publicInput second`: the IV in lanes `0` to `3`, the first digest in lanes `4` to
+  `7`, the second in lanes `8` to `11`, the other lanes zero; `spongeSeedWith₂`, `verifyWith₂`,
+  `verifyDeferredWith₂`, `verifyDeferredWithHash₂`, `verifyDeferred₂` as leanVM's with it, and
+  `leanVmSeed₂` the seeding of the random-oracle theorem (`Seed`).
 * `StackHoldsSecondDigest prog s second q`: cells `2` and `3` of the three memory columns of a
   stack of the leanISA instance hold the second digest's limbs, as `PublicLinesHold` has the first
   digest's in cells `0` and `1` (`LeanIsa.publicLines`).

@@ -14,11 +14,11 @@ public import LeanVM.Protocol.Extraction.Defs
 /-!
 # The erasure-decoding extractor
 
-The extractor for one proof of a seeded verifier `V` (`extractE V`) reads the list of hash inputs only through its index
-`pre`: `pre d len` is the one listed input of `len` bytes with the digest `d`, and nothing when no
-listed input of that length has the digest or more than one distinct listed input has it. For the
-list `L` the index is leanVM's `preimage` of the pairs `(x, hash x)` of the listed `x`
-(`listIndex`).
+The extractor for one proof of a seeded verifier `V` (`extractE V`) reads the list of hash inputs
+only through its index `pre`: `pre d len` is the one listed input of `len` bytes with the digest
+`d`, and nothing when no listed input of that length has the digest or more than one distinct listed
+input has it. For the list `L` the index is leanVM's `preimage` of the pairs `(x, hash x)` of the
+listed `x` (`listIndex`).
 
 1. **The replay** (`replayHistory`). The seeded verifier runs on the proof with the hash answered
    through the index (`indexAnswers`: the hash's answer at the IV input, and at another input `x`
@@ -29,8 +29,9 @@ list `L` the index is leanVM's `preimage` of the pairs `(x, hash x)` of the list
    the empty leaf. If the run does not accept there is no output.
 2. **The opening's values** (`openingRun`). The history splits where the verifier has batched its
    claims on the stack (the verifier's `front`, for leanVM's verifier `openingFront`); from there
-   the WHIR opening is followed level by level (`walkOpening`): the state and the fold challenges at the end of a level's fold rounds, and the
-   values the level reads after them (`MidValues`, and `FinValues` at the last level).
+   the WHIR opening is followed level by level (`walkOpening`): the state and the fold challenges at
+   the end of a level's fold rounds, and the values the level reads after them (`MidValues`, and
+   `FinValues` at the last level).
 3. **The backward pass** (`backward`). From the residual, at every level `i` from the last to the
    first: the encoding `enc` of the message held, the fold of the committed word with the level's
    fold challenges on its listed columns (`foldsN` of the lanes `laneO`), the listed columns where

@@ -47,9 +47,10 @@ of the challenger's checks: a Keccak-256 call by the blocks of `136` bytes of it
 (`keccakBlocks`, the `240` zero bytes and the key of a keyed hash included), the digests of leanVM's
 batching label and of leanDA's membership label where a check uses them, every sponge call as one,
 and the hash of the seed twice. A verifier run on a proof is counted as leanVM's bound of `12674`
-calls (the verifier with a second public digest makes as many, `isTotalQueryBound_leanVm₂`), and
-the blocks of every keyed leaf and three for every keyed Merkle node of the proof's openings. `RecursionStatement/Salted/Checks.lean` writes the checks as computations with the calls
-to Keccak-256 and Keccak-f[1600] as oracle calls (`Records.check`) and states that they make at most
+calls (the verifier with a second public digest makes as many, `isTotalQueryBound_leanVm₂`), and the
+blocks of every keyed leaf and three for every keyed Merkle node of the proof's openings.
+`RecursionStatement/Salted/Checks.lean` writes the checks as computations with the calls to
+Keccak-256 and Keccak-f[1600] as oracle calls (`Records.check`) and states that they make at most
 this many evaluations of Keccak-f[1600] (`RecordsCheckWithinEvaluations`).
 
 The records' parse (`Cost.decodeValue`) reads each structure as a constructor of tag `0` with its

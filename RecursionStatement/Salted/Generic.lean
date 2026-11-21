@@ -178,9 +178,9 @@ def WinsMembershipWith (G : SaltedGuest) (salt : Salt) (records : List MatrixRec
 /-- **The proof game is won with the answers** for a salt: the answers under the seed answer every
 listed input, the list with the IV input has no collision under them, and for some statement whose
 digest under the seed is answered, the verifier with a second public digest, with the answers the
-list explains, accepts the proof for that digest and the seed, and on the history read through the list a group without an opening has challenges
-bad on its boundary, or an unsupported member or residual passes the query group of a level whose
-committed word the list holds completely. -/
+list explains, accepts the proof for that digest and the seed, and on the history read through the
+list a group without an opening has challenges bad on its boundary, or an unsupported member or
+residual passes the query group of a level whose committed word the list holds completely. -/
 def WinsProofWith (G : SaltedGuest) (salt : Salt) (records : ProofRecords) : Prop :=
   ∃ seed, seedWith H G salt = some seed ∧
     let answers := keyedAnswersWith H G seed

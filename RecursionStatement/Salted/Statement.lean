@@ -24,9 +24,9 @@ seed does not hold a claim of the root (`ClaimsHeldAt`), awareness is not broken
 
 **The records of a list of nodes** (`treeRecords o nodes`), one part for each local game: for the
 collision game the listed inputs, the DA root's derived claim, and at every node its statement and,
-decoded, its decoded statement and the DA claim its matrix opens; for the proof game the list and every
-node's statement and proof; for the batching game every decoded node's children and hints; for the
-membership game every decoded node's DA root and matrix.
+decoded, its decoded statement and the DA claim its matrix opens; for the proof game the list and
+every node's statement and proof; for the batching game every decoded node's children and hints; for
+the membership game every decoded node's DA root and matrix.
 
 The three statements, each for a salted guest `G` that is knowledge sound (`G.KnowledgeSound`):
 
@@ -56,26 +56,27 @@ The three statements, each for a salted guest `G` that is knowledge sound (`G.Kn
 **The hypothesis on Keccak** for a step count `keccakCost` (`τ`): for every program `P` and budget,
 with `S` the bit length of `P` and `e` the budget over `keccakCost` plus the most evaluations of
 Keccak-f[1600] that checking `P`'s records takes over the salts (`checkEvaluations`), each local
-game is won with probability at most its bound at `(S, e)`: `collisionBound` for the collision
-game and `zeroTestBound` at the game's density for the other three, the densities being `proofError` for a proof's challenge groups, `batchingError` and
-`membershipError`. `proofError` is `2^-128`, the bound, at a group of a proof's challenges
-discounted by the proof of work before it, of the share of challenges bad on its boundary
-(`BadChallengesDensity`) and of the share at which an unsupported member or residual passes a query
-group (`QueryPassDensity`, `QueryPassDensityLast`); a query group's challenges are never bad on its
-boundary (`QueryGroupNotBad`). The bounds are those `notes/salted-spec.md` (section 3.3) derives on
-paper for the ideal model with `S` bits of advice, `adviceBound` the term of the transfer from
-preset edges to advice, except that the collision bound's main term is `2e²·2^-256`, twice the
-specification's, the factor of that transfer. For an ideal permutation and
-adversaries without advice, `RecursionStatement/Salted/Ideal.lean` states the hypothesis at the four
-games (`SaltedLocalGamesRpm`). For an ideal permutation of which the adversary has fixed a list of
-edges, `RecursionStatement/Salted/Preset.lean` states the collision, batching, membership and proof
-games (`SaltedLocalGamesPreset`), and that their bounds, transferred to advice by the theorem of
-Coretti, Dodis and Guo (`AdviceTransfer`, `RecursionStatement/Advice.lean`), are within
-`collisionBound` and `zeroTestBound` (`PresetBoundsWithinHypothesis`). For an ideal permutation of
-which the adversary holds `S` bits of advice, `RecursionStatement/Salted/Advice.lean` states that
-the collision, batching, membership and proof games are within these bounds
-(`SaltedLocalGamesAdvice`). At `keccakCost = 1` the hypothesis counts one evaluation per step;
-a larger value asserts that no program evaluates Keccak-f in fewer steps.
+game is won with probability at most its bound at `(S, e)`: `collisionBound` for the collision game
+and `zeroTestBound` at the game's density for the other three, the densities being `proofError` for
+a proof's challenge groups, `batchingError` and `membershipError`. `proofError` is `2^-128`, the
+bound, at a group of a proof's challenges discounted by the proof of work before it, of the share of
+challenges bad on its boundary (`BadChallengesDensity`) and of the share at which an unsupported
+member or residual passes a query group (`QueryPassDensity`, `QueryPassDensityLast`); a query
+group's challenges are never bad on its boundary (`QueryGroupNotBad`). The bounds are those
+`notes/salted-spec.md` (section 3.3) derives on paper for the ideal model with `S` bits of advice,
+`adviceBound` the term of the transfer from preset edges to advice, except that the collision
+bound's main term is `2e²·2^-256`, twice the specification's, the factor of that transfer. For an
+ideal permutation and adversaries without advice, `RecursionStatement/Salted/Ideal.lean` states the
+hypothesis at the four games (`SaltedLocalGamesRpm`). For an ideal permutation of which the
+adversary has fixed a list of edges, `RecursionStatement/Salted/Preset.lean` states the collision,
+batching, membership and proof games (`SaltedLocalGamesPreset`), and that their bounds, transferred
+to advice by the theorem of Coretti, Dodis and Guo (`AdviceTransfer`,
+`RecursionStatement/Advice.lean`), are within `collisionBound` and `zeroTestBound`
+(`PresetBoundsWithinHypothesis`). For an ideal permutation of which the adversary holds `S` bits of
+advice, `RecursionStatement/Salted/Advice.lean` states that the collision, batching, membership and
+proof games are within these bounds (`SaltedLocalGamesAdvice`). At `keccakCost = 1` the hypothesis
+counts one evaluation per step; a larger value asserts that no program evaluates Keccak-f in fewer
+steps.
 -/
 
 namespace Recursion.Salted
