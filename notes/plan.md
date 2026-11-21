@@ -23,7 +23,9 @@ Decisions taken:
 4. The local games against an ideal permutation, within the hypothesis's bounds. Done for the four games of the hypothesis: without advice (`saltedIdealTheorems`), from preset edges (`saltedPresetTheorems`) and against `S` bits of advice (`adviceTheorems`, with the transfer from preset edges to advice proved in Lean, `AdviceTransfer`). The transfer's proof gives sharper constants than the published statement (`prEvent_adviceRun_le`); the hypothesis's advice term could be lowered accordingly.
 5. The seed in the public input. Done: the verifier with a second public digest and its certificate (`RecursionStatement/SecondDigest/`, `secondDigestCertificate`), the statement about one proof at it (`secondDigestStatementAboutOneProof`), and the salted tree on it; `saltedAggregationSoundness` has four games in its hypothesis and no game links two seeds ([seed-channel.md](seed-channel.md), [seed-link.md](seed-link.md)).
 6. The salted guest and its correctness proof, in the fork. It removes the guest hypothesis.
-7. README, `docs/` and the report rewritten around the salted theorem, with the theorem on a random message removed.
+6a. Plan for step 6: [salted-guest.md](salted-guest.md). The Rust verifier, prover and guest source first, on a branch of the fork, then the generated data, the unchanged proof families, the changed families callees first, the decoder and the instance.
+7. README, `docs/` and the report rewritten around the salted theorem. Done for the documents. Open: the Lean code of the theorem on a random message and what only it uses removed.
+8. Awareness in the form the erasure-decoding extractor needs has no bound in the random-permutation model; the former form had one. To be proved, with the list read off the adversary's queries.
 
 ## To say plainly in the README when it is rewritten
 
