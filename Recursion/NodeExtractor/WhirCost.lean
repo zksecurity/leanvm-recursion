@@ -37,7 +37,7 @@ open LeanVM.Protocol.Whir.Sound
 `30` fold challenges, at most `16` glued claims, each glued after at most `30` fold challenges with
 a weight of data within `30` coordinates and `256` positions. -/
 def WhirOk (d : WhirD) : Prop :=
-  d.quad.length ≤ 3 ∧ d.folds.length ≤ 30 ∧ d.glued.length ≤ 16 ∧
+  d.quad.length ≤ 3 ∧ d.folds.length ≤ 30 ∧ d.glued.length ≤ 14 ∧
     ∀ c ∈ d.glued, c.foldStart ≤ 30 ∧ c.weight.Ok 30 256
 
 variable (P : MachineProgram)
@@ -207,6 +207,143 @@ theorem tailRoundsS_cost (hP : Includes P Auto.Recursion.NodeExtractor.tailRound
             simp)
         unfold tailPrice at hrec
         omega
+
+/-! ## The glue -/
+
+/-- **One pending claim glued.** -/
+def glueStepPrice : ℕ := 25000
+
+theorem glueTD_step_cost (hP : Includes P glueTDC.costDeps) (lam : E) (acc : WhirD × E)
+    (c : E × List E × WeightD) (hq : acc.1.quad.length ≤ 3) (hf : acc.1.folds.length ≤ 30)
+    (hg : acc.1.glued.length ≤ 17) :
+    appCost P (.closure glueTDC.lam0.costIdx [encodeValue lam]) [encodeValue acc, encodeValue c] ≤
+      glueStepPrice := by
+  simp only [appCost_fn, List.cons_append, List.nil_append]
+  rw [glueTDC.lam0.costEq P (by includes)]
+  obtain ⟨d, sc⟩ := acc
+  obtain ⟨v, intro, w⟩ := c
+  simp only at hq hf hg ⊢
+  have h1 := listZipWith_le P (by includes) (fun q i : E ↦ q + sc * lam * i)
+    (.closure glueTDC.lam0.lam0.costIdx [encodeValue sc, encodeValue lam])
+    (fun a b ↦ RunsApp.of_spec (glueTDC.lam0.lam0.costSpec P (by includes) sc lam a b)) 6000 d.quad intro
+    (fun a _ b _ ↦ by
+      rw [appCost_fn, List.cons_append, List.cons_append, List.nil_append,
+        glueTDC.lam0.lam0.costEq P (by includes)]
+      norm_num)
+  have h2 := length_cost P (by includes) d.folds (by omega)
+  have h3 := append_cost P (by includes) d.glued [⟨sc * lam, d.folds.length, w⟩]
+  have : min d.quad.length intro.length ≤ 3 := le_trans (min_le_left _ _) hq
+  unfold glueStepPrice
+  simp only [List.length_cons, List.length_nil]
+  omega
+
+theorem glueMidD_quad (μ i : ℕ) (d : WhirD) (lf : List E) (m : MidValues) :
+    (glueMidD μ i d lf m).quad.length ≤ d.quad.length := by
+  simp only [glueMidD, glueTD, List.foldl_cons, List.foldl_nil, List.length_zipWith]
+  omega
+
+theorem glueMidD_folds (μ i : ℕ) (d : WhirD) (lf : List E) (m : MidValues) :
+    (glueMidD μ i d lf m).folds = d.folds := rfl
+
+theorem glueMidD_glued (μ i : ℕ) (d : WhirD) (lf : List E) (m : MidValues) :
+    ∃ a b, (glueMidD μ i d lf m).glued = d.glued ++
+      [⟨a, d.folds.length, .ood m.z⟩,
+        ⟨b, d.folds.length, .induced (μ - d.folds.length) m.qs (powers m.lam m.qs.length)⟩] :=
+  ⟨1 * m.lam, 1 * m.lam * m.lam, by
+    simp only [glueMidD, glueTD, List.foldl_cons, List.foldl_nil, List.append_assoc, List.cons_append,
+      List.nil_append]⟩
+
+theorem glueFinD_quad (μ i : ℕ) (d : WhirD) (lf : List E) (qs : List ℕ) (lam : E)
+    (rows : List (List K)) (hq : List E) :
+    (glueFinD μ i d lf qs lam rows hq).quad.length ≤ d.quad.length := by
+  simp only [glueFinD, glueTD, List.foldl_cons, List.foldl_nil, List.length_zipWith]
+  omega
+
+theorem glueFinD_folds (μ i : ℕ) (d : WhirD) (lf : List E) (qs : List ℕ) (lam : E)
+    (rows : List (List K)) (hq : List E) :
+    (glueFinD μ i d lf qs lam rows hq).folds = d.folds := rfl
+
+theorem glueFinD_glued (μ i : ℕ) (d : WhirD) (lf : List E) (qs : List ℕ) (lam : E)
+    (rows : List (List K)) (hq : List E) :
+    ∃ a, (glueFinD μ i d lf qs lam rows hq).glued = d.glued ++
+      [⟨a, d.folds.length, .induced (μ - d.folds.length) qs (powers lam qs.length)⟩] :=
+  ⟨1 * lam, rfl⟩
+
+/-- **Pending claims glued** (`glueTD`). -/
+theorem glueTDC_cost (hP : Includes P glueTDC.costDeps) (lam : E) (d : WhirD)
+    (pending : List (E × List E × WeightD)) (hq : d.quad.length ≤ 3) (hf : d.folds.length ≤ 30)
+    (hg : d.glued.length + pending.length ≤ 17) :
+    machineCost P glueTDC.costIdx [encodeValue lam, encodeValue d, encodeValue pending] ≤
+      (glueStepPrice + 11) * pending.length + 20 := by
+  rw [glueTDC.costEq P hP]
+  have := listFoldl_le_idx P (by includes) _ (.closure glueTDC.lam0.costIdx [encodeValue lam])
+    (fun a b ↦ RunsApp.of_spec (glueTDC.lam0.costSpec P (by includes) lam a b)) glueStepPrice
+    (fun k (acc : WhirD × E) ↦ acc.1.quad.length ≤ 3 ∧ acc.1.folds.length ≤ 30 ∧
+      acc.1.glued.length + k ≤ 17) pending
+    (fun k acc hacc c _ ↦ by
+      refine ⟨?_, glueTD_step_cost P hP lam acc c hacc.1 hacc.2.1 (by omega)⟩
+      obtain ⟨d', sc⟩ := acc
+      obtain ⟨v, intro, w⟩ := c
+      obtain ⟨q1, f1, g1⟩ := hacc
+      simp only [List.length_zipWith, List.length_append, List.length_singleton] at q1 f1 g1 ⊢
+      omega) pending (d, 1) (fun b hb ↦ hb) ⟨hq, hf, by simpa using hg⟩
+  omega
+
+/-- **The state glued at a level with a next commitment** (`glueMidD`), `n` positions. -/
+def glueMidPrice (n : ℕ) : ℕ := enfOfPrice 6 n + 330 * n + 2 * glueStepPrice + 500
+
+theorem glueMidDC_cost (hP : Includes P glueMidDC.costDeps) (μ i : ℕ) (d : WhirD) (lf : List E)
+    (m : MidValues) (hμ : μ < 2 ^ 64) (hi : i < 2 ^ 64) (hd : WhirOk d) (hlf : lf.length ≤ 6)
+    (hq : m.qs.length ≤ 226) (hw : ∀ row ∈ m.rows, row.length ≤ 64) (hn : m.rows.length ≤ m.qs.length) :
+    machineCost P glueMidDC.costIdx [encodeValue μ, encodeValue i, encodeValue d, encodeValue lf,
+      encodeValue m] ≤ glueMidPrice m.qs.length := by
+  obtain ⟨hdq, hdf, hdg, -⟩ := hd
+  rw [glueMidDC.costEq P hP, limbs_of_lt hμ, limbs_of_lt (by omega : d.folds.length < 2 ^ 64)]
+  have h1 := enfOfC_cost P (by includes) i lf m.qs m.lam m.rows hi (by omega) hw hn
+  have h1' : enfOfPrice lf.length m.qs.length ≤ enfOfPrice 6 m.qs.length := by
+    unfold enfOfPrice enforcedSumPrice
+    have a := Nat.pow_le_pow_right (show 0 < 2 by norm_num) hlf
+    have b := Nat.mul_le_mul hlf (show 2100 * 2 ^ lf.length + 40 ≤ 2100 * 2 ^ 6 + 40 by omega)
+    have c := Nat.mul_le_mul_right m.qs.length (show 9000 * 2 ^ lf.length + 1400 ≤ 9000 * 2 ^ 6 + 1400 by omega)
+    omega
+  have h2 := length_cost P (by includes) d.folds (by omega)
+  have h3 := length_cost P (by includes) m.qs (by omega)
+  have h4 := powersC_cost P (by includes) m.lam m.qs.length (by omega)
+  have g := glueTDC_cost P (by includes) m.lam d
+    [(m.y, m.hy, .ood m.z), (enfOf i lf m.qs m.lam m.rows, m.hq,
+      .induced (μ - d.folds.length) m.qs (powers m.lam m.qs.length))] hdq hdf
+    (by simp only [List.length_cons, List.length_nil]; omega)
+  simp only [List.length_cons, List.length_nil] at g
+  unfold glueMidPrice
+  omega
+
+/-- **The state glued at the last level** (`glueFinD`), `n` positions. -/
+def glueFinPrice (n : ℕ) : ℕ := enfOfPrice 6 n + 330 * n + glueStepPrice + 500
+
+theorem glueFinDC_cost (hP : Includes P glueFinDC.costDeps) (μ i : ℕ) (d : WhirD) (lf : List E)
+    (qs : List ℕ) (lam : E) (rows : List (List K)) (hq' : List E) (hμ : μ < 2 ^ 64) (hi : i < 2 ^ 64)
+    (hd : WhirOk d) (hlf : lf.length ≤ 6) (hq : qs.length ≤ 226) (hw : ∀ row ∈ rows, row.length ≤ 64)
+    (hn : rows.length ≤ qs.length) :
+    machineCost P glueFinDC.costIdx [encodeValue μ, encodeValue i, encodeValue d, encodeValue lf,
+      encodeValue qs, encodeValue lam, encodeValue rows, encodeValue hq'] ≤ glueFinPrice qs.length := by
+  obtain ⟨hdq, hdf, hdg, -⟩ := hd
+  rw [glueFinDC.costEq P hP, limbs_of_lt hμ, limbs_of_lt (by omega : d.folds.length < 2 ^ 64)]
+  have h1 := enfOfC_cost P (by includes) i lf qs lam rows hi (by omega) hw hn
+  have h1' : enfOfPrice lf.length qs.length ≤ enfOfPrice 6 qs.length := by
+    unfold enfOfPrice enforcedSumPrice
+    have a := Nat.pow_le_pow_right (show 0 < 2 by norm_num) hlf
+    have b := Nat.mul_le_mul hlf (show 2100 * 2 ^ lf.length + 40 ≤ 2100 * 2 ^ 6 + 40 by omega)
+    have c := Nat.mul_le_mul_right qs.length (show 9000 * 2 ^ lf.length + 1400 ≤ 9000 * 2 ^ 6 + 1400 by omega)
+    omega
+  have h2 := length_cost P (by includes) d.folds (by omega)
+  have h3 := length_cost P (by includes) qs (by omega)
+  have h4 := powersC_cost P (by includes) lam qs.length (by omega)
+  have g := glueTDC_cost P (by includes) lam d
+    [(enfOf i lf qs lam rows, hq', .induced (μ - d.folds.length) qs (powers lam qs.length))] hdq hdf
+    (by simp only [List.length_cons, List.length_nil]; omega)
+  simp only [List.length_cons, List.length_nil] at g
+  unfold glueFinPrice
+  omega
 
 end
 
