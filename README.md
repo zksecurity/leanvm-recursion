@@ -1,6 +1,13 @@
 # leanVM recursion
 
-A Lean 4 theory of recursive signature aggregation in [leanVM](https://github.com/leanEthereum/leanVM), with Keccak as a fixed function and not a random oracle. Its theorem is about the Lean model of leanVM's verifier and aggregation program with one change: a uniformly random *salt* is published once, and every hash call on data the adversary chooses is keyed by a *seed* derived from it. The theorem bounds the probability, over the salt, that a root proof is accepted while some claim of its statement is not held by the tree of proofs extracted from the adversary's output, and the adversary does not break a knowledge assumption on provers. The bound has a number in it. It holds under one hypothesis on Keccak, stated on four local games that contain no tree and no recursion, and under two hypotheses on programs that are not written yet: the salted aggregation program with its correctness proof, and the tree extractor as a program.
+A Lean 4 theory of recursive signature aggregation in [leanVM](https://github.com/leanEthereum/leanVM), with Keccak as a fixed function and not a random oracle.
+
+Its theorem is about the Lean model of leanVM's verifier and aggregation program with one change: a uniformly random *salt* is published once, and every hash call on data the adversary chooses is keyed by a *seed* derived from it. In words, the theorem says:
+
+- **The event.** A root proof is accepted, some claim of its statement (a signature or a data-availability claim) is not held by the tree of proofs extracted from the adversary's output, and the adversary listed the hash inputs behind its proofs.
+- **The bound.** The probability of that event, over the salt, is at most about $2\,(t + E)/	au \cdot 2^{-128}$. Here $t$ is the adversary's running time, $E$ is the running time of the extractor on the tree, and $\tau$ is the number of steps one evaluation of Keccak-f costs the adversary.
+- **What it assumes about Keccak.** One hypothesis, stated on four small games about the salted hash that contain no tree and no recursion: the adversary wins each of them no more often than it would against an ideal permutation. For an ideal permutation the hypothesis is proved, also against adversaries that hold data computed before the salt.
+- **What it assumes about programs.** Two hypotheses on programs that are not written yet: the salted aggregation program with its correctness proof, and the tree extractor as one program with its running time.
 
 leanVM is a minimal hash-based zkVM for post-quantum Ethereum. Its main job is aggregation: one proof attests to a batch of signatures, and proofs are verified inside further proofs, so that a single root proof stands for a whole tree. leanVM comes with its own [Lean formalization](https://github.com/leanEthereum/leanVM/tree/main/formal), which proves that one proof is knowledge sound when Keccak is modelled as a random permutation. This project imports that formalization as a dependency and adds the step from one proof to the tree. A [short report](docs/report.pdf) summarizes the work in the style of a paper.
 
@@ -131,7 +138,7 @@ At $\tau = 1$, where nothing is assumed about the cost of Keccak-f, with $E$ at 
 | $2^{80}$ | $-48$ | $-47.0$ | $-47.0$ |
 | $2^{100}$ | $-28$ | $-27.0$ | $-27.0$ |
 
-$E$ is not a proved number on this branch (see "The extractor"). A reader who believes that no program evaluates Keccak-f[1600] in fewer than $\tau$ steps can read the bound at that $\tau$ and gains about $\log_2 \tau$ bits. The theorem gives no reason to believe a value above 1: an upper bound on the price of one implementation of Keccak-f is not a lower bound for every program.
+$E$ is an estimate and not a proved number (see "The extractor"). A reader who believes that no program evaluates Keccak-f[1600] in fewer than $\tau$ steps can read the bound at that $\tau$ and gains about $\log_2 \tau$ bits. The theorem gives no reason to believe a value above 1: an upper bound on the price of one implementation of Keccak-f is not a lower bound for every program.
 
 ## The four local games and awareness
 

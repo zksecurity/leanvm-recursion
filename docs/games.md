@@ -113,7 +113,7 @@ The second event is charged to the prover and not to Keccak because it can happe
 
 **Where it could fail.** Knowledge assumptions are delicate when the adversary receives input from elsewhere: extractable one-way functions cannot exist against adversaries with arbitrary auxiliary input, if indistinguishability obfuscation exists [BCPR14]. An adversary that is handed digests whose preimages it never sees, for example part of someone else's Merkle tree, can build on them without being able to list them. Such an adversary does not know the witness, and a knowledge soundness theorem must not credit it with one. But it means the assumption is about the joint system that computed the proofs: an aggregator that includes proofs made by others and lists only what it saw breaks awareness.
 
-**Status.** The event is defined in Lean. Awareness in this form is not bounded in the random-permutation model on this branch. The claim that every efficient attack can be made aware is an assumption stated in words.
+**Status.** The event is defined in Lean. Awareness in this form has no bound in the random-permutation model in this repository. The claim that every efficient attack can be made aware is an assumption stated in words.
 
 ## The Keccak-f inside doom
 
