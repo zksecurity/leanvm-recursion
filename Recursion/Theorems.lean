@@ -49,6 +49,7 @@ public import Recursion.NodeExtractor.WhirOpening
 public import Recursion.NodeExtractor.GkrCost
 public import Recursion.NodeExtractor.TableCost
 public import Recursion.NodeExtractor.KeccakCost
+public import Recursion.NodeExtractor.RingCost
 
 /-!
 # The end theorem
@@ -960,6 +961,64 @@ log-height of at most `64`. -/
 theorem keccakPhaseFigure : NodeExtractor.keccakPhasePrice 200 64 ≤ 2 ^ 32 := by
   decide
 
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
+  Recursion.SecondDigest in
+/-- **The public-input phase for two digests, compiled**: on a state of the invariant and a memory
+of at most `64` variables, the compiled function computes `publicPhaseS` at a price of at most
+`publicPhasePrice`; and `publicPhaseS` at the memory's variable count is the run of the verifier's
+public-input phase for two digests. -/
+theorem publicPhaseCompiled (P : Cost.MachineProgram)
+    (hP : Cost.Includes P NodeExtractor.publicPhaseSC.costDeps) (H : Bytes → Option Digest)
+    (layout : Layout) (publicInput second : Digest) (L : ℕ) (s : VerifierProgramState)
+    (h : NodeExtractor.Inv L s) (hmv : (layout.placement memory0).variableCount ≤ 64) :
+    Cost.RunsBody P NodeExtractor.publicPhaseSC.costIdx
+        [Cost.encodeValue (layout.placement memory0).variableCount, Cost.encodeValue publicInput,
+          Cost.encodeValue second, Cost.encodeValue s]
+        (Cost.encodeValue (NodeExtractor.publicPhaseS (layout.placement memory0).variableCount
+          publicInput second s))
+        (Cost.machineCost P NodeExtractor.publicPhaseSC.costIdx
+          [Cost.encodeValue (layout.placement memory0).variableCount, Cost.encodeValue publicInput,
+            Cost.encodeValue second, Cost.encodeValue s]) ∧
+      Cost.machineCost P NodeExtractor.publicPhaseSC.costIdx
+          [Cost.encodeValue (layout.placement memory0).variableCount, Cost.encodeValue publicInput,
+            Cost.encodeValue second, Cost.encodeValue s] ≤ NodeExtractor.publicPhasePrice ∧
+      NodeExtractor.vrun H keccakPermAnswers (publicInputPhase₂ layout publicInput second) s =
+        NodeExtractor.publicPhaseS (layout.placement memory0).variableCount publicInput second s :=
+  ⟨NodeExtractor.publicPhaseSC.costSpec P hP _ publicInput second s,
+    NodeExtractor.publicPhaseSC_cost P hP _ hmv publicInput second s h,
+    NodeExtractor.vrun_publicInputPhase₂ H layout publicInput second s⟩
+
+/-- **The public-input phase's price**: at most `2^19` steps. -/
+theorem publicPhaseFigure : NodeExtractor.publicPhasePrice ≤ 2 ^ 19 := by
+  decide
+
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier in
+/-- **Ring switching, compiled**: on a state of the invariant and at most `64` slices, the compiled
+function computes `ringSwitchS` at a price of at most `ringSwitchPrice`; and the run of the
+verifier's ring switching returns `ringSwitchS`'s target, the weight `ringWeight point · c` at its
+coefficients `c`, and its state. -/
+theorem ringSwitchCompiled (P : Cost.MachineProgram)
+    (hP : Cost.Includes P NodeExtractor.ringSwitchSC.costDeps) (H : Bytes → Option Digest)
+    (point slices : List E) (L : ℕ) (s : VerifierProgramState) (h : NodeExtractor.Inv L s)
+    (hs : slices.length ≤ 64) :
+    Cost.RunsBody P NodeExtractor.ringSwitchSC.costIdx [Cost.encodeValue slices, Cost.encodeValue s]
+        (Cost.encodeValue (NodeExtractor.ringSwitchS slices s))
+        (Cost.machineCost P NodeExtractor.ringSwitchSC.costIdx
+          [Cost.encodeValue slices, Cost.encodeValue s]) ∧
+      Cost.machineCost P NodeExtractor.ringSwitchSC.costIdx
+          [Cost.encodeValue slices, Cost.encodeValue s] ≤ NodeExtractor.ringSwitchPrice ∧
+      NodeExtractor.vrun H keccakPermAnswers (ringSwitch point slices) s =
+        some (((NodeExtractor.ringSwitchS slices s).1.1,
+          fun rPrime ↦ ringWeight point rPrime (NodeExtractor.ringSwitchS slices s).1.2),
+          (NodeExtractor.ringSwitchS slices s).2) :=
+  ⟨NodeExtractor.ringSwitchSC.costSpec P hP slices s,
+    NodeExtractor.ringSwitchSC_cost P hP slices s h hs,
+    NodeExtractor.vrun_ringSwitch H point slices s⟩
+
+/-- **Ring switching's price**: at most `2^25` steps. -/
+theorem ringSwitchFigure : NodeExtractor.ringSwitchPrice ≤ 2 ^ 25 := by
+  decide
+
 end
 end Recursion
 
@@ -1450,3 +1509,19 @@ end Recursion
 /-- info: 'Recursion.keccakPhaseFigure' depends on axioms: [propext] -/
 #guard_msgs in
 #print axioms Recursion.keccakPhaseFigure
+
+/-- info: 'Recursion.publicPhaseCompiled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.publicPhaseCompiled
+
+/-- info: 'Recursion.publicPhaseFigure' depends on axioms: [propext] -/
+#guard_msgs in
+#print axioms Recursion.publicPhaseFigure
+
+/-- info: 'Recursion.ringSwitchCompiled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.ringSwitchCompiled
+
+/-- info: 'Recursion.ringSwitchFigure' depends on axioms: [propext] -/
+#guard_msgs in
+#print axioms Recursion.ringSwitchFigure
