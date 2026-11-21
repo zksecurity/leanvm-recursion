@@ -35,6 +35,7 @@ public import Recursion.Extractor.QueryDensity
 public import Recursion.Extractor.Reduce
 public import Recursion.Extractor.Interpolate
 public import Recursion.SecondDigest.Theorem
+public import Recursion.SecondDigest.Facts
 
 /-!
 # The end theorem
@@ -349,7 +350,7 @@ theorem queryPassDensityAtLast : QueryPassDensityLast := queryPassDensityLast
 /-- **A query group's challenges are never bad on its boundary.** -/
 theorem queryGroupNeverBad (prog : LeanVM.Semantics.LeanIsaProgram)
     (input : LeanVM.Semantics.PublicInput) : QueryGroupNotBad (seededLeanVm prog input) :=
-  queryGroupNotBad prog input
+  queryGroupNotBad (seededLeanVm prog input)
 
 /-- **The deployed thresholds separate**: `A_i ≥ 2^κ_i + 1` and `t_i < A_i` at every level of every
 admissible shape. -/
@@ -373,6 +374,41 @@ theorem queryPassCompleteOnLargerList (prog : LeanVM.Semantics.LeanIsaProgram)
 digests has a doomed boundary. -/
 theorem secondDigestCertificate : SecondDigest.LeanVmCertificate₂ :=
   SecondDigest.leanVmCertificate₂
+
+/-- **Theorem E for the verifier with a second public digest**: at hash and permutation answers at
+which the verifier accepts, if the erasure-decoding extractor on the list's index returns no
+execution that is valid for the first digest and holds the second in memory words `2` and `3`, then
+the run hashed an input outside the list, two listed inputs collide, a group without an opening has
+bad challenges, or an unsupported member or residual passes a query group. -/
+theorem secondDigestStatementAboutOneProof (prog : LeanVM.Semantics.LeanIsaProgram)
+    (input : SecondDigest.PublicInput₂) : ErasureCore (SecondDigest.seededSecondDigest prog input) :=
+  erasureCore (SecondDigest.seededSecondDigest prog input)
+
+/-- **An escape on a smaller list is a bad challenge of the larger one**, for the verifier with a
+second public digest. -/
+theorem secondDigestEscapeInBadChallenges (prog : LeanVM.Semantics.LeanIsaProgram)
+    (input : SecondDigest.PublicInput₂) :
+    EscapeInBadChallenges (SecondDigest.seededSecondDigest prog input) :=
+  leavesDoom_badChallenges (SecondDigest.seededSecondDigest prog input)
+
+/-- **R on a larger list**, for the verifier with a second public digest. -/
+theorem secondDigestBadGroupOnLargerList (prog : LeanVM.Semantics.LeanIsaProgram)
+    (input : SecondDigest.PublicInput₂) :
+    BadGroupOnLargerList (SecondDigest.seededSecondDigest prog input) :=
+  badGroup_larger (SecondDigest.seededSecondDigest prog input)
+
+/-- **Q over a complete word on a larger list**, for the verifier with a second public digest. -/
+theorem secondDigestQueryPassOnLargerList (prog : LeanVM.Semantics.LeanIsaProgram)
+    (input : SecondDigest.PublicInput₂) :
+    QueryPassOnLargerList (SecondDigest.seededSecondDigest prog input) :=
+  queryPassOnLargerList (SecondDigest.seededSecondDigest prog input)
+
+/-- **A query group's challenges are never bad on its boundary**, for the verifier with a second
+public digest. -/
+theorem secondDigestQueryGroupNeverBad (prog : LeanVM.Semantics.LeanIsaProgram)
+    (input : SecondDigest.PublicInput₂) :
+    QueryGroupNotBad (SecondDigest.seededSecondDigest prog input) :=
+  queryGroupNotBad (SecondDigest.seededSecondDigest prog input)
 
 end
 end Recursion
@@ -672,3 +708,23 @@ end Recursion
 /-- info: 'Recursion.SecondDigest.doomed_of_not_extracted₂' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Recursion.SecondDigest.doomed_of_not_extracted₂
+
+/-- info: 'Recursion.secondDigestStatementAboutOneProof' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.secondDigestStatementAboutOneProof
+
+/-- info: 'Recursion.secondDigestEscapeInBadChallenges' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.secondDigestEscapeInBadChallenges
+
+/-- info: 'Recursion.secondDigestBadGroupOnLargerList' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.secondDigestBadGroupOnLargerList
+
+/-- info: 'Recursion.secondDigestQueryPassOnLargerList' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.secondDigestQueryPassOnLargerList
+
+/-- info: 'Recursion.secondDigestQueryGroupNeverBad' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.secondDigestQueryGroupNeverBad

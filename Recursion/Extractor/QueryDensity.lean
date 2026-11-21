@@ -420,8 +420,7 @@ theorem queryPassDensityLast : QueryPassDensityLast := by
 
 /-- **A query group opens a column at every end**, so its challenges are never bad on its
 boundary (`mustOpen_queryFrag`). -/
-theorem queryGroupNotBad (prog : LeanVM.Semantics.LeanIsaProgram)
-    (input : LeanVM.Semantics.PublicInput) : QueryGroupNotBad (seededLeanVm prog input) := by
+theorem queryGroupNotBad (V : SeededVerifier) : QueryGroupNotBad V := by
   intro d t i h₀ l g hl hbad
   obtain ⟨rows, hr⟩ := Density.mustOpen_queryFrag d t i l g hl
   exact hbad.2.1 ⟨rows, by simpa using hr⟩
