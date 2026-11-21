@@ -73,6 +73,12 @@ evaluations of the adversary's transcript. With `e = Q + w`:
   probability at most `idealAwarenessBound e`, `e·2^-128 + 10e²·2^-256 + e²·2^-508`;
 * `SaltedQueriedEventsRpm`: the same bound for awareness and the proof game's events together
   (`QueriedEventsWith`: `Unlisted`, `QueryPassIncomplete`, `BadGroup` or `QueryPassComplete`).
+
+The list is read as leanVM's extractor reads a transcript, and one forward query at a state of
+capacity zero with an answer of capacity zero empties it for the rest of the transcript
+(`ReplayShadowed`). Against an ideal permutation such an answer is a fresh state of capacity zero,
+which the bound covers; an adversary that fixed the edge before the salt, or holds it as advice,
+has it for free.
 -/
 
 namespace Recursion.Salted
@@ -334,6 +340,25 @@ def SaltedAwarenessRpm : Prop :=
           BreaksAwarenessWith (seenAnswers z.1.2.2 z.2) (lookF z.1.2.2) G salt
             (fun seed ↦ queriedList seed z.2) z.1.1.proofs] ≤
         idealAwarenessBound ((Q + w : ℕ) : ℝ≥0∞)
+
+/-! ## The list read off a transcript after a shadowing query -/
+
+/-- **A shadowing query empties the list read off a transcript**: there is a state `x` of capacity
+zero such that, for every answer `y` of capacity zero, the list read off a transcript that starts
+with the forward query at `x` answered by `y` is empty under every seed, whatever the transcript
+holds after it.
+
+The transcript's evaluations (`keccakEvaluationsOfTranscript`) extend, at a forward query, the
+newest sponge path whose state has the query's capacity; after the query at `x`, that is never the
+path at the zero state, and every path's bytes start with the rate of `x`, which no keyed input's
+first block has. So an adversary that fixes the edge `(x, y)` before the salt (a preset edge), or
+that holds an `x` of this kind whose image under `π` has capacity zero (advice), and queries `x`
+first has no keyed input in the list read off its online queries. -/
+def ReplayShadowed : Prop :=
+  ∃ x : KeccakState, x.toList.drop 17 = List.replicate 8 0 ∧
+    ∀ y : KeccakState, y.toList.drop 17 = List.replicate 8 0 →
+      ∀ (seed : Digest) (T : PermutationTranscript),
+        queriedList seed ((Common.PermutationQuery.forward x, y) :: T) = []
 
 end
 end Recursion.Salted

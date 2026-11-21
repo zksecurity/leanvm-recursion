@@ -19,7 +19,7 @@ import Recursion.Salted.Ideal.Rpm
 import Recursion.Salted.Ideal.Keccak
 import Recursion.Salted.Preset.Final
 import Recursion.Salted.Advice
-import Recursion.Salted.Ideal.Awareness
+import Recursion.Salted.Ideal.Shadow
 
 /-!
 # The ideal-model theorems
@@ -53,8 +53,9 @@ permutation of which the adversary holds `S` bits of advice, within the bounds o
 `saltedAwarenessTheorems` proves the end statements of awareness against an ideal permutation in
 `RecursionStatement.Salted.Ideal`, with the list read off the adversary's queries: awareness
 (`SaltedAwarenessRpm`), and awareness with the events of the proof game at that list
-(`SaltedQueriedEventsRpm`), each at most `(Q + w)·2^-128 + 10(Q + w)²·2^-256 + (Q + w)²·2^-508`.
-The axioms are Lean's three.
+(`SaltedQueriedEventsRpm`), each at most `(Q + w)·2^-128 + 10(Q + w)²·2^-256 + (Q + w)²·2^-508`;
+and that one forward query at a state of capacity zero with an answer of capacity zero empties the
+list read off a transcript under every seed (`ReplayShadowed`). The axioms are Lean's three.
 -/
 
 namespace Recursion
@@ -119,9 +120,11 @@ theorem adviceTheorems :
   ⟨Advice.lazyEagerAgree, Advice.adviceTransfer, Salted.saltedLocalGamesAdvice⟩
 
 /-- **Awareness against an ideal permutation, with the list the adversary's queries**: awareness,
-and awareness with the events of the proof game at that list. -/
-theorem saltedAwarenessTheorems : Salted.SaltedAwarenessRpm ∧ Salted.SaltedQueriedEventsRpm :=
-  ⟨Salted.saltedAwarenessRpm, Salted.saltedQueriedEventsRpm⟩
+awareness with the events of the proof game at that list, and the shadowing query that empties the
+list. -/
+theorem saltedAwarenessTheorems :
+    Salted.SaltedAwarenessRpm ∧ Salted.SaltedQueriedEventsRpm ∧ Salted.ReplayShadowed :=
+  ⟨Salted.saltedAwarenessRpm, Salted.saltedQueriedEventsRpm, Salted.replayShadowed⟩
 
 /-- The split-permutation statements, checked against the statement library. -/
 example : Split.SplitGroupEscape := Split.splitGroupEscape
