@@ -54,6 +54,7 @@ public import Recursion.NodeExtractor.BusCost
 public import Recursion.NodeExtractor.LayoutCost
 public import Recursion.NodeExtractor.Front
 public import Recursion.NodeExtractor.FrontCost
+public import Recursion.NodeExtractor.Soundness
 
 /-!
 # The end theorem
@@ -1112,6 +1113,93 @@ theorem frontCompiled (P : Cost.MachineProgram) (hP : Cost.Includes P NodeExtrac
 theorem frontFigure : NodeExtractor.frontPrice (2 ^ 34) 0 ≤ 2 ^ 52 := by
   decide
 
+section NodeExtractorPins
+
+attribute [local instance] lexOrd
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile in
+/-- **The extractor's view of the replay at a node is the state-passing replay's**: at a node under
+`seed` for the statement digest `d`, with answers giving the seed at the program's IV input and an
+index `pre`, the layout, the levels, the fold challenges, the residual and the committed words the
+extractor reads off `replayHistory` are those of `replayS` under the answers through the index. -/
+theorem nodeReplayView (prog : LeanIsaProgram) (seed d : Digest) (hash : Bytes → Option Digest)
+    (hiv : hash (ivInput prog) = some seed) (pre : Digest → ℕ → Option Bytes) (π : Proof) :
+    (replayHistory (SecondDigest.seededSecondDigest prog
+        ⟨PublicInput.ofDigest d, PublicInput.ofDigest seed⟩) hash pre keccakPermAnswers π).bind
+        (NodeExtractor.historyView (SecondDigest.seededSecondDigest prog
+          ⟨PublicInput.ofDigest d, PublicInput.ofDigest seed⟩)) =
+      (NodeExtractor.replayS (indexAnswers prog hash pre) (bytecodeWords prog) seed d π).map
+        (NodeExtractor.replayView pre) :=
+  NodeExtractor.replay_view prog seed d hash hiv pre π
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+  LeanVM.Extraction.Fast in
+/-- **A node's extraction as one data function**: at an index that answers as the list's index at
+the Merkle lengths (`64`, `384` and `512` bytes), `nodeExtractionAt` is `nodeExtractD`: the
+state-passing replay under the answers through the index, the backward pass from its roots through
+the index, and the candidate execution of the first level's lanes on the runner's tables, if it
+holds the seed in memory words `2` and `3`. -/
+theorem nodeExtractionData (G : Salted.SaltedGuest) (seed d : Digest) (L : List Bytes)
+    (idx : LeanVM.Extraction.Fast.SortedMap (List UInt64 × ℕ) LeanVM.Extraction.Fast.Hits)
+    (hidx : ∀ d len, (len = 64 ∨ len = 384 ∨ len = 512) →
+      preimageIn idx d len = listIndex (Salted.keyedAnswers G.program seed) L d len)
+    (π : Proof) :
+    Salted.nodeExtractionAt G seed d L π = NodeExtractor.nodeExtractD G.program seed d idx π :=
+  NodeExtractor.nodeExtractionAt_eq G seed d L idx hidx π
+
+/-- **The shapes' facts the node extractor rests on**, decided over the admissible ladders (stacks of
+at most `2^30` rows, rate exponents at most `4`): the first level folds `6` variables and every later
+one `4`, so the stack's root has width `64` and the opening's `3 · 2^4 = 48`; the levels fit the
+backward pass (`ShapeFits`); and at the replay's roots the backward pass's leaves are at most `2^29`
+and its price without the lookups at most `2^49` (`BackwardOk`). -/
+theorem nodeShapeFacts : ∀ μ < 31, ∀ R < 5,
+    NodeExtractor.FoldsOk (LeanVM.Parameters.Whir.ladder μ R) = true ∧
+      ((LeanVM.Parameters.Whir.ladder μ R).map fun levels ↦
+        NodeExtractor.ShapeFits μ 0 levels).getD true = true ∧
+      ((LeanVM.Parameters.Whir.ladder μ R).map fun levels ↦
+        NodeExtractor.BackwardOk μ levels).getD true = true :=
+  fun μ hμ R hR ↦ ⟨NodeExtractor.foldsOk_table μ hμ R hR, NodeExtractor.shapeFits_table μ hμ R hR,
+    NodeExtractor.backwardOk_table μ hμ R hR⟩
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile in
+/-- **The node extractor's program outputs a node's extraction within its price**: on the seed, a
+statement digest, an index of a list `L` under the seed's answers with `D` levels
+(`IsListIndex`) and a proof `π`, the output of `nodeProgramOf G.program` within
+`nodeBudget G.program D (encodeValue π).size` is the encoding of `nodeExtractionAt`. -/
+theorem nodeExtractorOutput (G : Salted.SaltedGuest) (seed d : Digest) (L : List Bytes) (D : ℕ)
+    (idx : LeanVM.Extraction.Fast.SortedMap (List UInt64 × ℕ) LeanVM.Extraction.Fast.Hits)
+    (π : Proof) (h : Salted.IsListIndex (Salted.keyedAnswers G.program seed) L D idx) :
+    (NodeExtractor.nodeProgramOf G.program).outputWithinBudget
+        (NodeExtractor.nodeBudget G.program D (Cost.encodeValue π).size)
+        (Salted.nodeExtractorInput seed d idx π) =
+      some (Cost.encodeValue (Salted.nodeExtractionAt G seed d L π)) :=
+  NodeExtractor.nodeProgram_output G seed d L D idx π h
+
+/-- **The node extractor extracts for `G`**: `nodeExtractorOf G S` (the program `nodeProgramOf`,
+its price `nodeBudget`, its accepted price the price at the size `S`, its accepted size `S`) is a
+`NodeExtractor` that `Extracts G`, the proofs the deferring verifier accepts having size at most
+`S`. -/
+theorem nodeExtractorExtracts (G : Salted.SaltedGuest) (S : ℕ)
+    (hS : NodeExtractor.AcceptedWithin G S) :
+    (NodeExtractor.nodeExtractorOf G S).Extracts G ∧
+      (NodeExtractor.nodeExtractorOf G S).program = NodeExtractor.nodeProgramOf G.program ∧
+      (∀ D size, (NodeExtractor.nodeExtractorOf G S).price D size =
+        NodeExtractor.nodeBudget G.program D size) ∧
+      (∀ D, (NodeExtractor.nodeExtractorOf G S).acceptedPrice D =
+        NodeExtractor.nodeBudget G.program D S) ∧
+      (NodeExtractor.nodeExtractorOf G S).acceptedSize = S :=
+  ⟨NodeExtractor.nodeExtractorOf_extracts G S hS, NodeExtractor.nodeExtractorOf_program G S,
+    NodeExtractor.nodeExtractorOf_price G S, NodeExtractor.nodeExtractorOf_acceptedPrice G S,
+    NodeExtractor.nodeExtractorOf_acceptedSize G S⟩
+
+/-- **Soundness of salted aggregation with the tree extractor and node extractor programs**, at a
+bound on the size of the proofs the deferring verifier accepts: `saltedTreeExtractorSoundness` at
+`nodeExtractorOf G S`, with no hypothesis on a program. -/
+theorem saltedNodeExtractorSoundness : NodeExtractor.SaltedAggregationSoundnessOfAcceptedSize :=
+  NodeExtractor.saltedAggregationSoundnessOfAcceptedSize
+
+end NodeExtractorPins
+
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier in
 /-- **The stack's commitment, compiled**: on a state whose sponge has at most four pending lanes
 and word-sized tags, the compiled function computes `commitStackS` at a price of at most
@@ -1673,3 +1761,27 @@ end Recursion
 /-- info: 'Recursion.frontFigure' depends on axioms: [propext] -/
 #guard_msgs in
 #print axioms Recursion.frontFigure
+
+/-- info: 'Recursion.nodeReplayView' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.nodeReplayView
+
+/-- info: 'Recursion.nodeExtractionData' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.nodeExtractionData
+
+/-- info: 'Recursion.nodeShapeFacts' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.nodeShapeFacts
+
+/-- info: 'Recursion.nodeExtractorOutput' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.nodeExtractorOutput
+
+/-- info: 'Recursion.nodeExtractorExtracts' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.nodeExtractorExtracts
+
+/-- info: 'Recursion.saltedNodeExtractorSoundness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.saltedNodeExtractorSoundness
