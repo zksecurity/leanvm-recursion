@@ -273,9 +273,9 @@ answers the list explains, the replay through the list's index accepts and its h
 listed history. -/
 theorem replayHistory_eq (perm : KeccakState → Option KeccakState) (π : Proof)
     (hinj : Compile.Rom.AnswersInj (listedTable prog hash L))
-    (hacc : Accepted prog input (listedTable prog hash L) perm π) :
-    replayHistory prog input hash (listIndex hash L) perm π =
-      some (listedHistory prog input hash perm L π) := by
+    (hacc : Accepted (seededLeanVm prog input) (listedTable prog hash L) perm π) :
+    replayHistory (seededLeanVm prog input) hash (listIndex hash L) perm π =
+      some (listedHistory (seededLeanVm prog input) hash perm L π) := by
   have hw : markedWord (listIndex hash L) = Rom.extract (listedTable prog hash L) := by
     funext root ht w
     exact markedWord_eq_extract hinj root ht w

@@ -77,7 +77,7 @@ theorem badShare_le_of_tail {h : List Ev} {p : VerifierProgram Bool}
         ((verifyWhirT μ R t w).after (h'.drop k)).map (·.bind fun _ ↦ .ret true) ∧
       ((programOf prog input).Reachable h' →
         (verifyWhirT μ R t w).Reach (h'.take k) (h'.drop k) ∧ Doom.ShapedHist (h'.take k))) :
-    (2 : ℝ≥0∞)⁻¹ ^ min (grindBits h) 64 * badShare prog input h p ≤ (2 : ℝ≥0∞)⁻¹ ^ 128 := by
+    (2 : ℝ≥0∞)⁻¹ ^ min (grindBits h) 64 * badShare (seededLeanVm prog input) h p ≤ (2 : ℝ≥0∞)⁻¹ ^ 128 := by
   classical
   obtain ⟨level, rest, hc⟩ := EndToEnd.Sound.exists_ladder hwA
   have hd := Whir.Params.deployed_spec_hyps hwA hc
@@ -106,7 +106,7 @@ theorem badShare_le_of_tail {h : List Ev} {p : VerifierProgram Bool}
   by_cases hqc : IsChal q
   swap
   · refine (lesc_le_of_not_isChal hqc).trans ?_
-    have hnb : ¬ BadChallenges prog input h h := by
+    have hnb : ¬ BadChallenges (seededLeanVm prog input) h h := by
       rintro ⟨-, -, h₀, -, -, hD0, hD1⟩
       rw [List.drop_length, List.append_nil] at hD1
       exact hD1 hD0
@@ -169,6 +169,7 @@ theorem badShare_le_of_tail {h : List Ev} {p : VerifierProgram Bool}
     intro hS1
     have hwT := (hdec _ _ hsh0 hR1' (by simp [hL0])).mpr hS1
     apply hD1
+    show (Sound.leanVmCert prog input).D _
     rw [← leanVmDoomDecides prog input _ hR1, hdoom1']
     exact hwT
   refine not_not.mpr ⟨g, by rw [hhL], hnoG, h₀.take k, h₀.drop k, hRF.take k, hRF.drop k, hR0',
@@ -180,7 +181,7 @@ group, is at most `2^-128`. -/
 theorem whirDensity (h : List Ev) (p : VerifierProgram Bool)
     (hr : (programOf prog input).Reachable h) (hb : Boundary h)
     (hp : (programOf prog input).after h = some p) (hT : TailAt prog input h) :
-    (2 : ℝ≥0∞)⁻¹ ^ min (grindBits h) 64 * badShare prog input h p ≤ (2 : ℝ≥0∞)⁻¹ ^ 128 := by
+    (2 : ℝ≥0∞)⁻¹ ^ min (grindBits h) 64 * badShare (seededLeanVm prog input) h p ≤ (2 : ℝ≥0∞)⁻¹ ^ 128 := by
   obtain ⟨s, ρ, cl, y, ρ', k, b, f, hk, hW, -, hadm, hall⟩ := hT
   obtain ⟨hwA, hcl⟩ := hadm hr
   refine badShare_le_of_tail (t := Doom.batchedT (Doom.stackClaims prog s cl y) ρ') hr hb hp hwA

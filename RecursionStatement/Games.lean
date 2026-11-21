@@ -91,8 +91,9 @@ open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
 /-- **Awareness fails at a node**: an unlisted input on its accepted run, or an escape from doom
 at a column query over an incomplete word. -/
 def Unaware (L : List Bytes) (n : TreeNode) : Prop :=
-  Unlisted Guest.guestProgram (nodeInput n.statement) keccakAnswers keccakPermAnswers L n.proof ∨
-    IncompleteQueryEscape Guest.guestProgram (nodeInput n.statement) keccakAnswers
+  Unlisted (seededLeanVm Guest.guestProgram (nodeInput n.statement)) keccakAnswers keccakPermAnswers
+      L n.proof ∨
+    IncompleteQueryEscape (seededLeanVm Guest.guestProgram (nodeInput n.statement)) keccakAnswers
       keccakPermAnswers L n.proof
 
 /-- **A collision among the listed inputs.** -/
@@ -100,8 +101,8 @@ def ListCollision (L : List Bytes) : Prop := Collision Guest.guestProgram keccak
 
 /-- **An escape from doom at a node** other than a column query over an incomplete word. -/
 def EscapeAt (L : List Bytes) (n : TreeNode) : Prop :=
-  WitnessEscape Guest.guestProgram (nodeInput n.statement) keccakAnswers keccakPermAnswers L
-    n.proof
+  WitnessEscape (seededLeanVm Guest.guestProgram (nodeInput n.statement)) keccakAnswers
+    keccakPermAnswers L n.proof
 
 /-- **A bad batching challenge at a node**, at the deployed Keccak. -/
 def BatchBadAt (n : TreeNode) : Prop :=

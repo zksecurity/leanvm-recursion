@@ -249,13 +249,13 @@ collision-free list**: for lists `L ⊆ L'` with no collision among the inputs o
 the history read on `L` that leaves doom and opens no column is, read on `L'`, a group at a
 reachable boundary `h'` with the same challenges, among the bad challenges on `h'`. -/
 theorem escapeInBadChallenges (prog : LeanVM.Semantics.LeanIsaProgram) (input : LeanVM.Semantics.PublicInput) :
-    EscapeInBadChallenges prog input :=
+    EscapeInBadChallenges (seededLeanVm prog input) :=
   leavesDoom_badChallenges prog input
 
 /-- **The bad challenges are rare**: at every reachable boundary, the share of the challenges bad
 on it, discounted by the proof of work before the group, is at most `2^-128`. -/
 theorem badChallengesDensity (prog : LeanVM.Semantics.LeanIsaProgram)
-    (input : LeanVM.Semantics.PublicInput) : BadChallengesDensity prog input :=
+    (input : LeanVM.Semantics.PublicInput) : BadChallengesDensity (seededLeanVm prog input) :=
   badChallenges_rare prog input
 
 /-- **The doom at two segment functions reads them at most at `2^37` states**, the keys of the
@@ -330,13 +330,13 @@ open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.C
 theorem erasureExtractorValid (prog : LeanIsaProgram) (input : PublicInput)
     (hash : Bytes → Option Digest) (pre : Digest → ℕ → Option Bytes)
     (perm : KeccakState → Option KeccakState) (π : Proof) (t : Execution prog)
-    (h : extractE prog input hash pre perm π = some t) : ValidExecution prog input t :=
+    (h : extractE (seededLeanVm prog input) hash pre perm π = some t) : ValidExecution prog input t :=
   extractE_valid h
 
 /-- **R on a larger list**: a group whose challenges are bad on its boundary read on a list is
 such a group on every larger list without a collision. -/
 theorem badGroupOnLargerList (prog : LeanVM.Semantics.LeanIsaProgram)
-    (input : LeanVM.Semantics.PublicInput) : BadGroupOnLargerList prog input :=
+    (input : LeanVM.Semantics.PublicInput) : BadGroupOnLargerList (seededLeanVm prog input) :=
   badGroup_larger prog input
 
 /-- **The density of Q** at a level with a next commitment: at most `2^-128` after the proof of
@@ -348,7 +348,7 @@ theorem queryPassDensityAtLast : QueryPassDensityLast := queryPassDensityLast
 
 /-- **A query group's challenges are never bad on its boundary.** -/
 theorem queryGroupNeverBad (prog : LeanVM.Semantics.LeanIsaProgram)
-    (input : LeanVM.Semantics.PublicInput) : QueryGroupNotBad prog input :=
+    (input : LeanVM.Semantics.PublicInput) : QueryGroupNotBad (seededLeanVm prog input) :=
   queryGroupNotBad prog input
 
 /-- **The deployed thresholds separate**: `A_i ≥ 2^κ_i + 1` and `t_i < A_i` at every level of every
@@ -357,13 +357,13 @@ theorem deployedThresholdsSeparate : ThresholdsSeparate := thresholdsSeparate
 
 /-- **Theorem E, the statement about one proof for the erasure-decoding extractor.** -/
 theorem erasureStatementAboutOneProof (prog : LeanVM.Semantics.LeanIsaProgram)
-    (input : LeanVM.Semantics.PublicInput) : ErasureCore prog input :=
+    (input : LeanVM.Semantics.PublicInput) : ErasureCore (seededLeanVm prog input) :=
   erasureCore prog input
 
 /-- **Q over a complete word on a larger list** without a collision is Q or R there, with the same
 values of the opening. -/
 theorem queryPassCompleteOnLargerList (prog : LeanVM.Semantics.LeanIsaProgram)
-    (input : LeanVM.Semantics.PublicInput) : QueryPassOnLargerList prog input :=
+    (input : LeanVM.Semantics.PublicInput) : QueryPassOnLargerList (seededLeanVm prog input) :=
   queryPassOnLargerList prog input
 
 /-! ## The verifier with a second public digest -/

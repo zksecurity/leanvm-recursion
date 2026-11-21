@@ -488,7 +488,7 @@ theorem listed_eq {Y : Type} {σ : Seeds Y} {x : Statement} {π : Proof} {ℓ : 
       some true) :
     Rom.verify (listedTable x.1 (lookH ℓ) (hIns (ℓ.take k))) F (Recursion.seedOf x.1 x.2)
         (Recursion.programOf x.1 x.2) π = some true ∧
-      listedHistory x.1 x.2 (lookH ℓ) F (hIns (ℓ.take k)) π =
+      listedHistory (seededLeanVm x.1 x.2) (lookH ℓ) F (hIns (ℓ.take k)) π =
         extractedHistory (lookH ℓ) F (Recursion.seedOf x.1 x.2) (Recursion.programOf x.1 x.2) π := by
   set Hl := listedTable x.1 (lookH ℓ) (hIns (ℓ.take k))
   have hmoves : ∀ {b : Bool} {s' : VerifierProgramState} {hist : List Ev} {seed : KeccakState},

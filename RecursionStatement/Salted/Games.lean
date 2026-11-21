@@ -167,9 +167,9 @@ def WinsProof (salt : Salt) (records : ProofRecords) : Prop :=
   ¬ Collision G.program answers records.list ∧
     ∃ r ∈ records.proofs,
       let input := nodeInputAt seed r.1
-      Accepted G.program input (listedTable G.program answers records.list) keccakPermAnswers r.2 ∧
-        (BadGroup G.program input answers keccakPermAnswers records.list r.2 ∨
-          QueryPassComplete G.program input answers keccakPermAnswers records.list r.2)
+      Accepted (seededLeanVm G.program input) (listedTable G.program answers records.list) keccakPermAnswers r.2 ∧
+        (BadGroup (seededLeanVm G.program input) answers keccakPermAnswers records.list r.2 ∨
+          QueryPassComplete (seededLeanVm G.program input) answers keccakPermAnswers records.list r.2)
 
 /-- **A bad batching challenge from a seed state**: leanVM's `BatchBad` with the batching transcript
 started at `seedState`: the children's cells absorbed, one squeeze for the lambdas, and the

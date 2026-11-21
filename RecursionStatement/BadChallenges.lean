@@ -25,9 +25,10 @@ leaves empty some columns of the word of `h`, and holds `h`'s leaf at every othe
 **The bad challenges on `h`** (`BadChallenges h h_e`): the challenges from the boundary `h` to the
 group's end `h_e` open no column, and a reachable history that reads fewer columns than `h` is
 doomed and is not doomed after the same challenges. The set is a function of `h`: the roots, the
-statements absorbed before the group, and the words as `h` lists them. Doom is leanVM's
-(`leanVmCert`); it reads the candidates of the committed words on their listed columns, so a
-reading with fewer columns is doomed for a subset of the candidates of `h`.
+statements absorbed before the group, and the words as `h` lists them. Doom is the verifier's
+certificate's (for leanVM's verifier, `leanVmCert`); it reads the candidates of the committed words
+on their listed columns, so a reading with fewer columns is doomed for a subset of the candidates of
+`h`.
 
 **The share of bad challenges** at a boundary `h` (`badShare h p`): the probability, over the
 group's challenges drawn uniformly as the program asks for them, that they are bad on `h`.
@@ -39,8 +40,8 @@ group's challenges drawn uniformly as the program asks for them, that they are b
   on `L'`, a group of the history at a reachable boundary, with the same challenges, among the bad
   challenges on that boundary. The set does not refer to `L`.
 * `BadChallengesDensity`: at every reachable boundary, the share of bad challenges, discounted by
-  the proof of work before the group, is at most `2^-128`, leanVM's bound for a doomed boundary
-  (`leanVmCert_bound`).
+  the proof of work before the group, is at most `2^-128`, the certificates' bound for a doomed
+  boundary (leanVM's `leanVmCert_bound`).
 -/
 
 namespace Recursion
@@ -66,20 +67,19 @@ def ReadsFewer (h₀ h : List Ev) : Prop := List.Forall₂ EvListsFewer h₀ h
 
 /-! ## Bad challenges -/
 
-variable (prog : LeanIsaProgram) (input : PublicInput)
+variable (V : SeededVerifier)
 
 /-- **The challenges from `h` to `h_e` are bad on `h`**: they open no column, and a reachable
 history that reads fewer columns than `h` is doomed and is not doomed after the same challenges. -/
 def BadChallenges (h h_e : List Ev) : Prop :=
   h <+: h_e ∧ ¬ OpensColumns h h_e ∧
-    ∃ h₀, ReadsFewer h₀ h ∧ (programOf prog input).Reachable h₀ ∧
-      (LeanVM.Protocol.EndToEnd.Sound.leanVmCert prog input).D h₀ ∧
-      ¬ (LeanVM.Protocol.EndToEnd.Sound.leanVmCert prog input).D (h₀ ++ h_e.drop h.length)
+    ∃ h₀, ReadsFewer h₀ h ∧ V.program.Reachable h₀ ∧ V.doom h₀ ∧
+      ¬ V.doom (h₀ ++ h_e.drop h.length)
 
 /-- **The share of bad challenges** of the group from the boundary `h`, at the program `p`: the
 probability over the group's uniform challenges that they are bad on `h`. -/
 noncomputable def badShare (h : List Ev) (p : VerifierProgram Bool) : ℝ≥0∞ :=
-  esc (fun h_e ↦ ¬ BadChallenges prog input h h_e) h p
+  esc (fun h_e ↦ ¬ BadChallenges V h h_e) h p
 
 /-! ## The statements -/
 
@@ -89,19 +89,19 @@ opens no column is, read on `L'`, a group from a boundary `h'` of a reachable hi
 same events up to the words, among the bad challenges on `h'`. -/
 def EscapeInBadChallenges : Prop :=
   ∀ (hash : Bytes → Option Digest) (perm : KeccakState → Option KeccakState) (L L' : List Bytes)
-    (π : Proof) (h h_e : List Ev), L ⊆ L' → ¬ Collision prog hash L' →
-    LeavesDoom prog input hash perm L π h h_e → ¬ OpensColumns h h_e →
-    ∃ h' h'_e, h'_e <+: listedHistory prog input hash perm L' π ∧ ReadsFewer h_e h'_e ∧
+    (π : Proof) (h h_e : List Ev), L ⊆ L' → ¬ Collision V.prog hash L' →
+    LeavesDoom V hash perm L π h h_e → ¬ OpensColumns h h_e →
+    ∃ h' h'_e, h'_e <+: listedHistory V hash perm L' π ∧ ReadsFewer h_e h'_e ∧
       h'.length = h.length ∧ h' <+: h'_e ∧ Boundary h' ∧
-      GroupEnd (programOf prog input) h' h'_e ∧ (programOf prog input).Reachable h'_e ∧
-      BadChallenges prog input h' h'_e
+      GroupEnd V.program h' h'_e ∧ V.program.Reachable h'_e ∧
+      BadChallenges V h' h'_e
 
 /-- **The bad challenges are rare**: at every reachable boundary `h`, the share of bad challenges
 of the group, discounted by the proof of work before it, is at most `2^-128`. -/
 def BadChallengesDensity : Prop :=
-  ∀ (h : List Ev) (p : VerifierProgram Bool), (programOf prog input).Reachable h → Boundary h →
-    (programOf prog input).after h = some p →
-    (2 : ℝ≥0∞)⁻¹ ^ min (grindBits h) 64 * badShare prog input h p ≤ (2 : ℝ≥0∞)⁻¹ ^ 128
+  ∀ (h : List Ev) (p : VerifierProgram Bool), V.program.Reachable h → Boundary h →
+    V.program.after h = some p →
+    (2 : ℝ≥0∞)⁻¹ ^ min (grindBits h) 64 * badShare V h p ≤ (2 : ℝ≥0∞)⁻¹ ^ 128
 
 end
 end Recursion

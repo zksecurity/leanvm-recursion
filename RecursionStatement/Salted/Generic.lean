@@ -200,9 +200,9 @@ def WinsProofWith (G : SaltedGuest) (salt : Salt) (records : ProofRecords) : Pro
     (∀ x ∈ records.list, answers x ≠ none) ∧ ¬ Collision G.program answers records.list ∧
     ∃ r ∈ records.proofs, ∃ digest, statementDigestWith H seed r.1 = some digest ∧
       let input := PublicInput.ofDigest digest
-      Accepted G.program input (listedTable G.program answers records.list) F r.2 ∧
-        (BadGroup G.program input answers F records.list r.2 ∨
-          QueryPassComplete G.program input answers F records.list r.2)
+      Accepted (seededLeanVm G.program input) (listedTable G.program answers records.list) F r.2 ∧
+        (BadGroup (seededLeanVm G.program input) answers F records.list r.2 ∨
+          QueryPassComplete (seededLeanVm G.program input) answers F records.list r.2)
 
 /-! ## At the deployed Keccak -/
 

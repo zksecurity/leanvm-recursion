@@ -95,7 +95,7 @@ def QueryPassEnd (h h_e : List Ev) : Prop :=
 /-- **The group from `h` to `h_e` has a bad end**: its challenges are bad on `h`, or an unsupported
 member or residual passes. -/
 def BadEnd (h h_e : List Ev) : Prop :=
-  BadChallenges prog input h h_e ∨ QueryPassEnd prog input h h_e
+  BadChallenges (seededLeanVm prog input) h h_e ∨ QueryPassEnd prog input h h_e
 
 /-- **The doom of a proof's challenge groups**: no group of the history has a bad end. -/
 def ProofDoom (h : List Ev) : Prop :=
@@ -440,7 +440,7 @@ theorem proofDoom_group {h : List Ev} {p : VerifierProgram Bool}
     calc _ ≤ (2 : ℝ≥0∞)⁻¹ ^ Whir.queryGrindingBits *
           escRet (fun g _ ↦ ¬ q.Passes (commits h) g) h [] q.frag := by gcongr
       _ ≤ _ := escRet_passes_le prog input hq hs
-  · have hbs : esc (fun h' ↦ ¬ BadEnd prog input h h') h p = badShare prog input h p := by
+  · have hbs : esc (fun h' ↦ ¬ BadEnd prog input h h') h p = badShare (seededLeanVm prog input) h p := by
       unfold badShare
       congr 1
       funext h'

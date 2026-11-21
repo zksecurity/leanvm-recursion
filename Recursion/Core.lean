@@ -128,11 +128,11 @@ at the listed inputs returns no valid execution has an unlisted input, a collisi
 inputs, or an escape from doom over incomplete or complete words. -/
 theorem singleProofCoreWith (prog : LeanIsaProgram) (input : PublicInput)
     (hash : Bytes → Option Digest) (perm : KeccakState → Option KeccakState) (π : Proof)
-    (L : List Bytes) (hfull : Accepted prog input hash perm π)
+    (L : List Bytes) (hfull : Accepted (seededLeanVm prog input) hash perm π)
     (hext : ¬ ∃ t, Extraction.extract prog input (bytecodeWords prog)
       (listedAnswers hash L) L π = some t ∧ ValidExecution prog input t) :
-    Unlisted prog input hash perm L π ∨ Collision prog hash L ∨
-      IncompleteQueryEscape prog input hash perm L π ∨ WitnessEscape prog input hash perm L π := by
+    Unlisted (seededLeanVm prog input) hash perm L π ∨ Collision prog hash L ∨
+      IncompleteQueryEscape (seededLeanVm prog input) hash perm L π ∨ WitnessEscape (seededLeanVm prog input) hash perm L π := by
   by_cases hU : Rom.verify (listedTable prog hash L) perm (seedOf prog input)
       (programOf prog input) π = some true
   swap
@@ -154,7 +154,7 @@ theorem singleProofCoreWith (prog : LeanIsaProgram) (input : PublicInput)
     exact hext ⟨t, by rwa [listedAnswers_listedTable] at ht, hvalid⟩
   obtain ⟨h₀, hp, hb, hD⟩ := doomed_of_not_extracted prog input hv hne
   obtain ⟨h, h_e, -, hpe, hbh, hg, hDh, hDe⟩ := escape_of_doomedRun _ hinj hv hp hb hD
-  by_cases hc : OpensColumns h h_e → CompleteAt prog input hash perm L π h
+  by_cases hc : OpensColumns h h_e → CompleteAt (seededLeanVm prog input) hash perm L π h
   · exact Or.inr (Or.inr (Or.inr ⟨hfull, h, h_e, ⟨hpe, hbh, hg, hDh, hDe⟩, hc⟩))
   · rw [Classical.not_imp] at hc
     exact Or.inr (Or.inr (Or.inl ⟨hfull, h, h_e, ⟨hpe, hbh, hg, hDh, hDe⟩, hc⟩))
@@ -164,10 +164,10 @@ theorem singleProofCore (prog : LeanIsaProgram) (input : PublicInput) (π : Proo
     (hacc : Id.run (LeanVM.leanVmVerifier keccakF1600 prog input π) = true)
     (hext : ¬ ∃ t, Extraction.extract prog input (bytecodeWords prog)
       (listedAnswers keccakAnswers L) L π = some t ∧ ValidExecution prog input t) :
-    Unlisted prog input keccakAnswers keccakPermAnswers L π ∨
+    Unlisted (seededLeanVm prog input) keccakAnswers keccakPermAnswers L π ∨
       Collision prog keccakAnswers L ∨
-      IncompleteQueryEscape prog input keccakAnswers keccakPermAnswers L π ∨
-      WitnessEscape prog input keccakAnswers keccakPermAnswers L π :=
+      IncompleteQueryEscape (seededLeanVm prog input) keccakAnswers keccakPermAnswers L π ∨
+      WitnessEscape (seededLeanVm prog input) keccakAnswers keccakPermAnswers L π :=
   singleProofCoreWith prog input keccakAnswers keccakPermAnswers π L (verify_keccak hacc) hext
 
 end

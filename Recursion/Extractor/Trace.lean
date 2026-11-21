@@ -153,7 +153,7 @@ structure TraceDoom (o : OpeningRun) (T : LevelPos) (Fz : Prop) (H' : List Ev) :
 structure Trace (H : List Ev) where
   /-- The values of the opening. -/
   o : OpeningRun
-  ho : openingRun prog input H = some o
+  ho : openingRun (seededLeanVm prog input) H = some o
   hlen : o.mids.length + 1 = o.levels.length
   hlad : Whir.ladder o.layout.stackLog o.rate = some o.levels
   good : ∃ s, Good prog (o.layout, o.rate) s
@@ -242,7 +242,7 @@ theorem trace_of_accepts {H : List Ev}
   obtain ⟨ms, f, Tl, hT⟩ := levelsTrace hwm hμ (Params.deployedCodes x.1.1.stackLog x.1.2) εLean
     (level :: rest) 0 _ l (one_le_fold hc) hl
   set o : OpeningRun := ⟨x.1.1, x.1.2, x.2.1, x.2.2, quad, level :: rest, ms, f⟩ with ho_def
-  have ho : openingRun prog input (pf ++ (lquad ++ l)) = some o := by
+  have ho : openingRun (seededLeanVm prog input) (pf ++ (lquad ++ l)) = some o := by
     simp only [openingRun]
     rw [retSplit_of_after _ _ _ hpf]
     simp only [hc, retSplit_of_after _ _ _ hq, hT.walk, Option.map_some]

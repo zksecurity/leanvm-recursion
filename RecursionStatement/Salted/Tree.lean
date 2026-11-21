@@ -71,7 +71,7 @@ is the one the outer verifier expects under `seed` for the DA root. -/
 def SaltedRootAccepted (salt : Salt) (o : TreeOutput) : Prop :=
   let seed := seedOfSalt G.program salt
   let input := nodeInputAt seed o.statement
-  Accepted G.program input (keyedAnswers G.program seed) keccakPermAnswers o.proof ∧
+  Accepted (seededLeanVm G.program input) (keyedAnswers G.program seed) keccakPermAnswers o.proof ∧
     o.statement.deferredClaim.HoldsWithShape G.bytecode ∧
     o.statement.claims.daDigest = saltedDaDigestOf seed o.daRoot
 
@@ -83,7 +83,7 @@ under `seed`. -/
 def nodeExecutionAt (seed : Digest) (L : List Bytes) (s : NodeStatement) (π : Proof) :
     Option (Execution G.program) :=
   let answers := keyedAnswers G.program seed
-  extractE G.program (nodeInputAt seed s) answers (listIndex answers L) keccakPermAnswers π
+  extractE (seededLeanVm G.program (nodeInputAt seed s)) answers (listIndex answers L) keccakPermAnswers π
 
 /-- **A node's decoding under `seed`**: the guest's decoder on the node's execution, within its
 size bound and budget, parsed. -/
@@ -163,8 +163,8 @@ def BreaksAwarenessAt (salt : Salt) (depth : ℕ) (o : TreeOutput) : Prop :=
   let answers := keyedAnswers G.program seed
   ∃ n ∈ saltedTree G seed depth o,
     let input := nodeInputAt seed n.statement
-    Unlisted G.program input answers keccakPermAnswers o.list n.proof ∨
-      QueryPassIncomplete G.program input answers keccakPermAnswers o.list n.proof
+    Unlisted (seededLeanVm G.program input) answers keccakPermAnswers o.list n.proof ∨
+      QueryPassIncomplete (seededLeanVm G.program input) answers keccakPermAnswers o.list n.proof
 
 end
 end Recursion.Salted

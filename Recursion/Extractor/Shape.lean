@@ -62,7 +62,7 @@ variable (prog : LeanIsaProgram) (input : PublicInput)
 commitment fewer than the announced shape's levels. -/
 theorem openingRun_of_accepts {h : List Ev}
     (hacc : (programOf prog input).after h = some (.ret true)) :
-    ∃ o, openingRun prog input h = some o ∧ o.mids.length + 1 = o.levels.length ∧
+    ∃ o, openingRun (seededLeanVm prog input) h = some o ∧ o.mids.length + 1 = o.levels.length ∧
       Whir.ladder o.layout.stackLog o.rate = some o.levels := by
   rw [programOf, leanVmProgram_eq] at hacc
   obtain ⟨_, l, n, rfl, hv, hn⟩ := after_bind_eq_ret _ _ _ hacc

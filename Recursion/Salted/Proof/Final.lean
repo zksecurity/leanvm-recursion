@@ -105,16 +105,16 @@ theorem one_le_derivedPot_of_wins (G : SaltedGuest) (salt : Salt) (ℓ : Log) (r
     rintro ⟨x, -, y, -, hne, v, hx, hy⟩
     exact hne (hinj x y v hx hy)
   have htab : listedTable prog (lookH ℓ') L' = lookH ℓ' := listedTable_hIns prog ℓ'
-  have hacc : Accepted prog input (lookH ℓ') (lookF ℓ') π := by
+  have hacc : Accepted (seededLeanVm prog input) (lookH ℓ') (lookF ℓ') π := by
     refine Recursion.Rom.accepted_mono (fun x v h ↦ ?_) (fun _ _ h ↦ h) hl
     simp only [listedTable, listedAnswers] at h
     split at h
     · exact h
     · cases h
-  have hl' : Accepted prog input (listedTable prog (lookH ℓ') L') (lookF ℓ') π := by
+  have hl' : Accepted (seededLeanVm prog input) (listedTable prog (lookH ℓ') L') (lookF ℓ') π := by
     rw [htab]; exact hacc
-  have hev' : BadGroup prog input (lookH ℓ') (lookF ℓ') L' π ∨
-      ∃ i, QueryPassAt prog input (lookH ℓ') (lookF ℓ') L' π i := by
+  have hev' : BadGroup (seededLeanVm prog input) (lookH ℓ') (lookF ℓ') L' π ∨
+      ∃ i, QueryPassAt (seededLeanVm prog input) (lookH ℓ') (lookF ℓ') L' π i := by
     rcases hev with ⟨-, h, h_e, hpre, hb, hg, hbad⟩ | ⟨i, hQ, hW⟩
     · obtain ⟨h', h'_e, hpre', -, -, -, hb', hg', -, hbad'⟩ :=
         badGroup_larger prog input (lookH ℓ') (lookF ℓ') L L' π h h_e hLL hcol' hpre hb hg hbad
@@ -131,17 +131,17 @@ theorem one_le_derivedPot_of_wins (G : SaltedGuest) (salt : Salt) (ℓ : Log) (r
       (nodeAt anyProgram (leanVmSeeds.root x)) π = some true := by
     simp only [leanVmSeeds, nodeAt_stmtHistory]
     exact hacc
-  have hhist : listedHistory prog input (lookH ℓ') (lookF ℓ') L' π =
+  have hhist : listedHistory (seededLeanVm prog input) (lookH ℓ') (lookF ℓ') L' π =
       extractedHistory (lookH ℓ') (lookF ℓ') (seedOf prog input) (programOf prog input) π := by
     unfold listedHistory; rw [htab]
   have hfrom : extractedFrom (lookH ℓ') (lookF ℓ') (leanVmSeeds.seed x)
       (nodeAt anyProgram (leanVmSeeds.root x)) (leanVmSeeds.root x) π =
-        stmtHistory x ++ listedHistory prog input (lookH ℓ') (lookF ℓ') L' π := by
+        stmtHistory x ++ listedHistory (seededLeanVm prog input) (lookH ℓ') (lookF ℓ') L' π := by
     rw [hhist]
     simp only [leanVmSeeds, nodeAt_stmtHistory]
     exact extractedFrom_eq _ _ _ _ _ _ hacc
   have hax := after_stmtHistory x
-  have hafterH : (programOf prog input).after (listedHistory prog input (lookH ℓ') (lookF ℓ') L' π) =
+  have hafterH : (programOf prog input).after (listedHistory (seededLeanVm prog input) (lookH ℓ') (lookF ℓ') L' π) =
       some (.ret true) := (after_extractedHistory _ _ hl').1
   obtain ⟨hg1, hg2, p₂, ha₂, hm₂⟩ := hg
   rcases final_escape (σ := leanVmSeeds) (P := anyProgram) anyProofDoom hf (x := x) (π := π)

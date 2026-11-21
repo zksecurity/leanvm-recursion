@@ -50,7 +50,7 @@ theorem escapeGameWith_iff {dK : Sizes → ℕ → List ColumnClaim → List Ev 
     (hash : Bytes → Option Digest) (perm : KeccakState → Option KeccakState) (L : List Bytes)
     (π : Proof) :
     escapeGameWith prog input cands dK hash perm L π = true ↔
-      ¬ Collision prog hash L ∧ WitnessEscape prog input hash perm L π := by
+      ¬ Collision prog hash L ∧ WitnessEscape (seededLeanVm prog input) hash perm L π := by
   refine escapeCheck_iff _ prog input hash perm L π fun hcol h hp ↦ ?_
   have hr := reachable_extractedHistory_any (F := perm) (σ := seedOf prog input)
     (P := programOf prog input) π (answersInj_of_not_collision hcol)

@@ -84,7 +84,7 @@ variable {G : SaltedGuest}
 /-- **The tree from an accepted node under `σ`**: every node explained, or an event at a node. -/
 theorem tree_soundAt (hG : G.KnowledgeSound) (σ : Digest) (L : List Bytes) :
     ∀ (depth level : ℕ) (s : NodeStatement) (π : Proof),
-      Accepted G.program (nodeInputAt σ s) (keyedAnswers G.program σ) keccakPermAnswers π →
+      Accepted (seededLeanVm G.program (nodeInputAt σ s)) (keyedAnswers G.program σ) keccakPermAnswers π →
       s.deferredClaim.HoldsWithShape G.bytecode →
       (∀ n ∈ extractNodes (nodeDecodingAt G σ L) level depth s π, ExplainedAt G σ n) ∨
         ∃ n ∈ extractNodes (nodeDecodingAt G σ L) level depth s π,

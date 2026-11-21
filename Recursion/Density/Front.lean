@@ -239,7 +239,7 @@ theorem tailAt_of_append {h g : List Ev} (hrg : (programOf prog input).Reachable
     fun _ ↦ hA hrg, hQ⟩
 
 /-- A bad challenge on `h` has a doomed reading of `h`. -/
-theorem doomedReading_of_bad {h h_e : List Ev} (hb : BadChallenges prog input h h_e) :
+theorem doomedReading_of_bad {h h_e : List Ev} (hb : BadChallenges (seededLeanVm prog input) h h_e) :
     ∃ r, DoomedReading prog input h r := by
   obtain ⟨-, -, r, hrf, hrr, hD, -⟩ := hb
   exact ⟨r, hrf, hrr, hD⟩
@@ -247,9 +247,9 @@ theorem doomedReading_of_bad {h h_e : List Ev} (hb : BadChallenges prog input h 
 /-- A boundary without a doomed reading has no bad challenges: their share is `0`. -/
 theorem badShare_eq_zero {h : List Ev} {p : VerifierProgram Bool}
     (hr : (programOf prog input).Reachable h) (hp : (programOf prog input).after h = some p)
-    (hex : ¬ ∃ r, DoomedReading prog input h r) : badShare prog input h p = 0 := by
+    (hex : ¬ ∃ r, DoomedReading prog input h r) : badShare (seededLeanVm prog input) h p = 0 := by
   have hle := esc_le_esc (P := programOf prog input)
-    (D := fun h_e ↦ ¬ BadChallenges prog input h h_e) (D' := fun _ ↦ True) (h := h)
+    (D := fun h_e ↦ ¬ BadChallenges (seededLeanVm prog input) h h_e) (D' := fun _ ↦ True) (h := h)
     (fun _ _ _ _ hb ↦ hex (doomedReading_of_bad prog input hb)) p []
     (by rwa [List.append_nil]) (by rwa [List.append_nil]) (by simp [SamplesQueries])
   rw [List.append_nil] at hle
@@ -279,7 +279,7 @@ theorem frontDensity (h : List Ev) (p : VerifierProgram Bool)
     (hr : (programOf prog input).Reachable h) (hb : Boundary h)
     (hp : (programOf prog input).after h = some p) (hF : FrontAt prog input h)
     (hT : ¬ TailAt prog input h) :
-    (2 : ℝ≥0∞)⁻¹ ^ min (grindBits h) 64 * badShare prog input h p ≤ (2 : ℝ≥0∞)⁻¹ ^ 128 := by
+    (2 : ℝ≥0∞)⁻¹ ^ min (grindBits h) 64 * badShare (seededLeanVm prog input) h p ≤ (2 : ℝ≥0∞)⁻¹ ^ 128 := by
   by_cases hex : ∃ r, DoomedReading prog input h r
   swap
   · rw [badShare_eq_zero prog input hr hp hex, mul_zero]
@@ -316,7 +316,7 @@ theorem frontDensity (h : List Ev) (p : VerifierProgram Bool)
   have hbad : ∀ g, (programOf prog input).Reachable (h ++ g) → SamplesQueries g →
       (frontSpec prog input (frontCands prog input h W)
         (frontCands_ncard prog input h W)).D [] (h ++ g) →
-      ¬ BadChallenges prog input h (h ++ g) := by
+      ¬ BadChallenges (seededLeanVm prog input) h (h ++ g) := by
     rintro g hrg hg hD ⟨-, hno, r, hrf, hrr, hDr, hnD⟩
     simp only [OpensColumns, List.drop_left] at hnD hno
     have hgs : ∀ e ∈ g, ∃ c, e = Ev.sample c := fun e he ↦ (hg e he).resolve_right
@@ -344,13 +344,13 @@ theorem frontDensity (h : List Ev) (p : VerifierProgram Bool)
         exact hfq (hDg.2 q (mem_frontCands prog input ⟨hrf, hrr, hDr⟩ hW hWr (hadm₂ hrg) hq))
     · exact hT (tailAt_of_append prog input hrg hgs hT')
   have hle := esc_le_esc (P := programOf prog input)
-    (D := fun h_e ↦ ¬ BadChallenges prog input h h_e)
+    (D := fun h_e ↦ ¬ BadChallenges (seededLeanVm prog input) h h_e)
     (D' := (frontSpec prog input (frontCands prog input h W)
       (frontCands_ncard prog input h W)).D []) (h := h) hbad p []
     (by rwa [List.append_nil]) (by rwa [List.append_nil]) (by simp [SamplesQueries])
   rw [List.append_nil] at hle
   rw [min_eq_left (grindBits_le_of_reachable _ _ hr)]
-  calc (2 : ℝ≥0∞)⁻¹ ^ grindBits h * badShare prog input h p
+  calc (2 : ℝ≥0∞)⁻¹ ^ grindBits h * badShare (seededLeanVm prog input) h p
       ≤ (2 : ℝ≥0∞)⁻¹ ^ grindBits h * (frontSpec prog input (frontCands prog input h W)
           (frontCands_ncard prog input h W)).V [] h :=
         by gcongr; exact hle.trans (Spec.esc_le_V _ p hr hp)

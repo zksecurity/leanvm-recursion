@@ -98,7 +98,7 @@ def EscapeGameDecides : Prop :=
   ∀ (prog : LeanIsaProgram) (input : PublicInput) (hash : Bytes → Option Digest)
     (perm : KeccakState → Option KeccakState) (L : List Bytes) (π : Proof),
     escapeGame prog input hash perm L π = true ↔
-      ¬ Collision prog hash L ∧ WitnessEscape prog input hash perm L π
+      ¬ Collision prog hash L ∧ WitnessEscape (seededLeanVm prog input) hash perm L π
 
 end
 end Recursion

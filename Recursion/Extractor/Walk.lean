@@ -190,7 +190,7 @@ theorem group_step {a b : ℕ} (hab : a ≤ b) (hbN : b ≤ N) (hN : N ≤ H.len
     (ha : Boundary (H.take a)) (hb : Stop prog input H b) (hfree : QueryFree prog input H a b)
     (hDa : Dm prog input (ρ.take a)) (hDb : ¬ Dm prog input (ρ.take b)) :
     (∃ h₁ h₂, h₂ <+: H ∧ Boundary h₁ ∧ GroupEnd (programOf prog input) h₁ h₂ ∧
-      BadChallenges prog input h₁ h₂) ∨
+      BadChallenges (seededLeanVm prog input) h₁ h₂) ∨
     ∃ c, a ≤ c ∧ c < b ∧ MoveAt prog input H c ∧ Dm prog input (ρ.take c) := by
   have haH : (H.take a).length = a := by simp; omega
   obtain ⟨h_e, -, hpe, hg⟩ := exists_groupEnd hacc (H.length - a + 1) (H.take a)
@@ -252,14 +252,14 @@ theorem badGroup_of_reading (hN : N ≤ H.length) {b : ℕ} (hbN : b ≤ N)
     (hb : Stop prog input H b) (hDb : ¬ Dm prog input (ρ.take b)) :
     ∀ a, a ≤ b → Stop prog input H a → QueryFree prog input H a b → Dm prog input (ρ.take a) →
       ∃ h₁ h₂, h₂ <+: H ∧ Boundary h₁ ∧ GroupEnd (programOf prog input) h₁ h₂ ∧
-        BadChallenges prog input h₁ h₂ := by
+        BadChallenges (seededLeanVm prog input) h₁ h₂ := by
   intro a
   induction hd : b - a using Nat.strong_induction_on generalizing a with
   | _ d ih =>
     intro hab ha hfree hDa
     have hmove : ∀ c, a ≤ c → c < b → MoveAt prog input H c → Dm prog input (ρ.take c) →
         ∃ h₁ h₂, h₂ <+: H ∧ Boundary h₁ ∧ GroupEnd (programOf prog input) h₁ h₂ ∧
-          BadChallenges prog input h₁ h₂ := by
+          BadChallenges (seededLeanVm prog input) h₁ h₂ := by
       intro c hac hcb hc hDc
       obtain ⟨hB, hD⟩ := doom_move hacc hρ hr hc (by omega) hN hDc
       exact ih (b - (c + 1)) (by omega) (c + 1) rfl (by omega) (.inl hB)

@@ -175,7 +175,8 @@ def escapeCheck (d : List Ev → Bool) (hash : Bytes → Option Digest)
         match groupEndAt (programOf prog input) hist n with
         | some e => !d (hist.take e) &&
             (!opensB (hist.take n) (hist.take e) ||
-              ((listedRoots prog input hash perm L π).take (commits (hist.take n)).length).all
+              ((listedRoots (seededLeanVm prog input) hash perm L π).take
+                  (commits (hist.take n)).length).all
                 (completeB (Extraction.answerPairs (listedTable prog hash L) (ivInput prog :: L))))
         | none => false
 
@@ -185,10 +186,10 @@ def EscapeCheckDecides : Prop :=
   ∀ (d : List Ev → Bool) (prog : LeanIsaProgram) (input : PublicInput)
     (hash : Bytes → Option Digest) (perm : KeccakState → Option KeccakState) (L : List Bytes)
     (π : Proof),
-    (∀ h, h <+: listedHistory prog input hash perm L π →
+    (∀ h, h <+: listedHistory (seededLeanVm prog input) hash perm L π →
       (d h = true ↔ (LeanVM.Protocol.EndToEnd.Sound.leanVmCert prog input).D h)) →
     (escapeCheck prog input d hash perm L π = true ↔
-      ¬ Collision prog hash L ∧ WitnessEscape prog input hash perm L π)
+      ¬ Collision prog hash L ∧ WitnessEscape (seededLeanVm prog input) hash perm L π)
 
 end
 end Recursion

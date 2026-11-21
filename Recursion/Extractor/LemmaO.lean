@@ -261,7 +261,7 @@ variable (prog input) in
 /-- **No group of `H` has bad challenges.** -/
 def NoBad (H : List Ev) : Prop :=
   ¬ ∃ h₁ h₂, h₂ <+: H ∧ Boundary h₁ ∧ GroupEnd (programOf prog input) h₁ h₂ ∧
-    BadChallenges prog input h₁ h₂
+    BadChallenges (seededLeanVm prog input) h₁ h₂
 
 /-- **Lemma P, as doom passing on a reading of a prefix.** -/
 theorem doom_forward (hacc : (programOf prog input).after H = some (.ret true))

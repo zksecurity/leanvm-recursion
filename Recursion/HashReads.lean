@@ -404,7 +404,7 @@ theorem accepted_congr {hash hash' : Bytes → Option Digest}
     {perm perm' : KeccakState → Option KeccakState} {π : Proof}
     (h : ∀ t ∈ runInputs prog input hash perm π,
       answersImpl hash' perm' t = answersImpl hash perm t) :
-    Accepted prog input hash' perm' π ↔ Accepted prog input hash perm π := by
+    Accepted (seededLeanVm prog input) hash' perm' π ↔ Accepted (seededLeanVm prog input) hash perm π := by
   simp only [Accepted, verify_eq_map (fun _ ↦ none), xverifyM_congr _ h]
 
 theorem listedTable_congr {hash hash' : Bytes → Option Digest} {L : List Bytes}
@@ -420,13 +420,13 @@ variable {hash hash' : Bytes → Option Digest} {perm perm' : KeccakState → Op
   {L : List Bytes} {π : Proof}
 
 theorem listedHistory_congr (h : AgreeOnRuns prog input hash hash' perm perm' L π) :
-    listedHistory prog input hash' perm' L π = listedHistory prog input hash perm L π := by
+    listedHistory (seededLeanVm prog input) hash' perm' L π = listedHistory (seededLeanVm prog input) hash perm L π := by
   simp only [listedHistory, listedTable_congr h.1, extractedHistory_eq, xverifyM_congr _ h.2.2]
 
 theorem listedRoots_congr (h : AgreeOnRuns prog input hash hash' perm perm' L π) :
-    listedRoots prog input hash' perm' L π = listedRoots prog input hash perm L π := by
+    listedRoots (seededLeanVm prog input) hash' perm' L π = listedRoots (seededLeanVm prog input) hash perm L π := by
   have key : ∀ perm₀ : KeccakState → Option KeccakState,
-      listedRoots prog input hash perm₀ L π = rootsOf (xverifyM (m := Option)
+      listedRoots (seededLeanVm prog input) hash perm₀ L π = rootsOf (xverifyM (m := Option)
         (fun _ ↦ none) (listedTable prog hash L) perm₀ (seedOf prog input) (programOf prog input)
         π) := by
     intro perm₀
@@ -438,39 +438,39 @@ theorem listedRoots_congr (h : AgreeOnRuns prog input hash hash' perm perm' L π
       rcases xrunM (m := Option) (fun _ ↦ none) (listedTable prog hash L) perm₀
           (programOf prog input)
         ⟨⟨seed, []⟩, π.stream, π.openings, []⟩ [] with _ | _ | ⟨_, _, _⟩ <;> rfl
-  have hL : listedRoots prog input hash' perm' L π = listedRoots prog input hash perm' L π := by
+  have hL : listedRoots (seededLeanVm prog input) hash' perm' L π = listedRoots (seededLeanVm prog input) hash perm' L π := by
     simp only [listedRoots, listedTable_congr h.1]
   rw [hL, key, key, xverifyM_congr _ h.2.2]
 
 theorem accepted_listed_congr (h : AgreeOnRuns prog input hash hash' perm perm' L π) :
-    Accepted prog input (listedTable prog hash' L) perm' π ↔
-      Accepted prog input (listedTable prog hash L) perm π := by
+    Accepted (seededLeanVm prog input) (listedTable prog hash' L) perm' π ↔
+      Accepted (seededLeanVm prog input) (listedTable prog hash L) perm π := by
   rw [listedTable_congr h.1]
   exact accepted_congr h.2.2
 
 /-- **An unlisted input reads the answers only where the runs do.** -/
 theorem unlisted_congr (h : AgreeOnRuns prog input hash hash' perm perm' L π) :
-    Unlisted prog input hash' perm' L π ↔ Unlisted prog input hash perm L π := by
+    Unlisted (seededLeanVm prog input) hash' perm' L π ↔ Unlisted (seededLeanVm prog input) hash perm L π := by
   simp only [Unlisted, accepted_congr h.2.1, accepted_listed_congr h]
 
 theorem leavesDoom_congr (h : AgreeOnRuns prog input hash hash' perm perm' L π) (h0 h_e : List Ev) :
-    LeavesDoom prog input hash' perm' L π h0 h_e ↔ LeavesDoom prog input hash perm L π h0 h_e := by
+    LeavesDoom (seededLeanVm prog input) hash' perm' L π h0 h_e ↔ LeavesDoom (seededLeanVm prog input) hash perm L π h0 h_e := by
   simp only [LeavesDoom, listedHistory_congr h]
 
 theorem completeAt_congr (h : AgreeOnRuns prog input hash hash' perm perm' L π) (h0 : List Ev) :
-    CompleteAt prog input hash' perm' L π h0 ↔ CompleteAt prog input hash perm L π h0 := by
+    CompleteAt (seededLeanVm prog input) hash' perm' L π h0 ↔ CompleteAt (seededLeanVm prog input) hash perm L π h0 := by
   simp only [CompleteAt, listedRoots_congr h, listedTable_congr h.1]
 
 /-- **An escape at a column query over an incomplete word reads the answers only where the runs
 do.** -/
 theorem incompleteQueryEscape_congr (h : AgreeOnRuns prog input hash hash' perm perm' L π) :
-    IncompleteQueryEscape prog input hash' perm' L π ↔
-      IncompleteQueryEscape prog input hash perm L π := by
+    IncompleteQueryEscape (seededLeanVm prog input) hash' perm' L π ↔
+      IncompleteQueryEscape (seededLeanVm prog input) hash perm L π := by
   simp only [IncompleteQueryEscape, accepted_congr h.2.1, leavesDoom_congr h, completeAt_congr h]
 
 /-- **Any other escape reads the answers only where the runs do.** -/
 theorem witnessEscape_congr (h : AgreeOnRuns prog input hash hash' perm perm' L π) :
-    WitnessEscape prog input hash' perm' L π ↔ WitnessEscape prog input hash perm L π := by
+    WitnessEscape (seededLeanVm prog input) hash' perm' L π ↔ WitnessEscape (seededLeanVm prog input) hash perm L π := by
   simp only [WitnessEscape, accepted_congr h.2.1, leavesDoom_congr h, completeAt_congr h]
 
 /-! ## The batching's bad challenge -/

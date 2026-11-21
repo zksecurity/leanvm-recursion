@@ -37,25 +37,25 @@ of the listed history's opening exist, and the extractor is the backward pass on
 listed history's words, then the run of the stack of level `0`'s lanes. -/
 theorem extractE_eq_backward {hash : Bytes → Option Digest}
     {perm : KeccakState → Option KeccakState} {L : List Bytes} {π : Proof}
-    (hacc : Accepted prog input hash perm π) (hU : ¬ Unlisted prog input hash perm L π)
+    (hacc : Accepted (seededLeanVm prog input) hash perm π) (hU : ¬ Unlisted (seededLeanVm prog input) hash perm L π)
     (hC : ¬ Collision prog hash L) :
-    ∃ o, openingRun prog input (listedHistory prog input hash perm L π) = some o ∧
+    ∃ o, openingRun (seededLeanVm prog input) (listedHistory (seededLeanVm prog input) hash perm L π) = some o ∧
       o.mids.length + 1 = o.levels.length ∧
       Whir.ladder o.layout.stackLog o.rate = some o.levels ∧
-      extractE prog input hash (listIndex hash L) perm π =
+      extractE (seededLeanVm prog input) hash (listIndex hash L) perm π =
         (o.levels.head?.bind fun level₀ ↦
-          (backward o.layout.stackLog (commits (listedHistory prog input hash perm L π)) 0 0
+          (backward o.layout.stackLog (commits (listedHistory (seededLeanVm prog input) hash perm L π)) 0 0
               o.levels (o.mids.map (·.1.2) ++ [o.last.1.2]) o.last.2.residual).bind fun g ↦
             Extraction.candidateExecutionIn (Extraction.powIndex o.layout.logMemory)
               (Extraction.powIndex prog.logSize) prog input o.layout
               (stackOfLanes o.layout.stackLog (o.layout.stackLog - level₀.fold) g)) := by
-  have hl : Accepted prog input (listedTable prog hash L) perm π := by
+  have hl : Accepted (seededLeanVm prog input) (listedTable prog hash L) perm π := by
     by_contra h
     exact hU ⟨hacc, h⟩
   have hinj := answersInj_of_not_collision hC
   have hafter := (EndToEnd.Sound.after_extractedHistory _ _ hl).1
   obtain ⟨o, ho, hlen, hlad⟩ := openingRun_of_accepts prog input hafter
-  have ho' : openingRun prog input (listedHistory prog input hash perm L π) = some o := ho
+  have ho' : openingRun (seededLeanVm prog input) (listedHistory (seededLeanVm prog input) hash perm L π) = some o := ho
   refine ⟨o, ho', hlen, hlad, ?_⟩
   simp only [extractE, replayHistory_eq perm π hinj hl, Option.bind_eq_bind, Option.bind_some]
   rw [ho', Option.bind_some]

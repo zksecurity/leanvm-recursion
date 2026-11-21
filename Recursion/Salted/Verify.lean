@@ -133,11 +133,12 @@ theorem keyedTotal_eq_of_mod (guest : LeanIsaProgram) (seed : Digest) (x : Bytes
 /-- **The verifier with the answers under `seed`** is the compiled verifier with the keyed hash,
 from the transcript's seed call under `seed`. -/
 theorem accepted_iff (guest : LeanIsaProgram) (seed : Digest) (pub : Digest) (π : Proof) :
-    Accepted guest (PublicInput.ofDigest pub) (keyedAnswers guest seed) keccakPermAnswers π ↔
+    Accepted (seededLeanVm guest (PublicInput.ofDigest pub)) (keyedAnswers guest seed) keccakPermAnswers π ↔
       Id.run (runProofWithHash (m := Id) (keyedHash seed) keccakF1600
         (leanVmVerifierProgram (bytecodeWords guest) pub) (transcriptSeed seed pub) π) = true := by
   rw [Accepted, keyedAnswers_eq, show keccakPermAnswers = fun s ↦ some (keccakF1600 s) from rfl,
     verify_total, Option.some.injEq]
+  dsimp only [seededLeanVm]
   rw [Recursion.seedOf, Recursion.programOf, Recursion.publicInputDigest_ofDigest]
   simp only [Rom.verify, seedRun_leanVmSeed, seedWithHash, fiatShamirIvWithHash]
   have hiv : keyedTotal guest seed (versionTag ++ (bytecodeWords guest).flatMap K.toBytes) = seed :=
@@ -153,7 +154,7 @@ theorem accepted_of_verifyDeferred {guest : LeanIsaProgram} {seed pub : Digest} 
     {π : Proof} (hc : c.Holds (bytecodeWords guest))
     (h : Id.run (verifyDeferredWithHash (m := Id) (keyedHash seed) keccakF1600 (bytecodeWords guest)
       seed pub c π) = true) :
-    Accepted guest (PublicInput.ofDigest pub) (keyedAnswers guest seed) keccakPermAnswers π := by
+    Accepted (seededLeanVm guest (PublicInput.ofDigest pub)) (keyedAnswers guest seed) keccakPermAnswers π := by
   rw [accepted_iff]
   have hle : VerifierProgram.Le (deferringVerifierProgram c (bytecodeWords guest) pub)
       (leanVmVerifierProgram (bytecodeWords guest) pub) := by

@@ -150,12 +150,12 @@ def ExplainedAt (G : SaltedGuest) (σ : Digest) (n : TreeNode) : Prop :=
 def ProofEventAt (G : SaltedGuest) (σ : Digest) (L : List Bytes) (n : TreeNode) : Prop :=
   let answers := keyedAnswers G.program σ
   let input := nodeInputAt σ n.statement
-  (Unlisted G.program input answers keccakPermAnswers L n.proof ∨
-      QueryPassIncomplete G.program input answers keccakPermAnswers L n.proof) ∨
+  (Unlisted (seededLeanVm G.program input) answers keccakPermAnswers L n.proof ∨
+      QueryPassIncomplete (seededLeanVm G.program input) answers keccakPermAnswers L n.proof) ∨
     Collision G.program answers L ∨
-    (Accepted G.program input (listedTable G.program answers L) keccakPermAnswers n.proof ∧
-      (BadGroup G.program input answers keccakPermAnswers L n.proof ∨
-        QueryPassComplete G.program input answers keccakPermAnswers L n.proof)) ∨
+    (Accepted (seededLeanVm G.program input) (listedTable G.program answers L) keccakPermAnswers n.proof ∧
+      (BadGroup (seededLeanVm G.program input) answers keccakPermAnswers L n.proof ∨
+        QueryPassComplete (seededLeanVm G.program input) answers keccakPermAnswers L n.proof)) ∨
     (∃ dec, n.decoding = some dec ∧ n.statement.deferredClaim.HasBytecodeShape G.bytecode ∧
       dec.statement.deferredClaim.HasBytecodeShape G.bytecode ∧ dec.seed ≠ σ ∧
       saltedStatementDigest σ n.statement = saltedStatementDigest dec.seed dec.statement) ∨
@@ -177,7 +177,7 @@ def BatchEventAt (G : SaltedGuest) (σ : Digest) (n : TreeNode) : Prop :=
 accepted with the answers under `σ` and whose deferred claim has the bytecode's shape. -/
 theorem node_soundAt (hG : G.KnowledgeSound) {σ : Digest} {L : List Bytes} {s : NodeStatement}
     {π : Proof} (level : ℕ)
-    (hacc : Accepted G.program (nodeInputAt σ s) (keyedAnswers G.program σ) keccakPermAnswers π)
+    (hacc : Accepted (seededLeanVm G.program (nodeInputAt σ s)) (keyedAnswers G.program σ) keccakPermAnswers π)
     (hs : s.deferredClaim.HasBytecodeShape G.bytecode) :
     ExplainedAt G σ ⟨level, s, π, nodeDecodingAt G σ L s π⟩ ∨
       ProofEventAt G σ L ⟨level, s, π, nodeDecodingAt G σ L s π⟩ := by
@@ -188,17 +188,17 @@ theorem node_soundAt (hG : G.KnowledgeSound) {σ : Digest} {L : List Bytes} {s :
         have ht' : nodeExecutionAt G σ L s π = some t := ht
         rw [hx] at ht'
         cases ht')
-    by_cases hu : Unlisted G.program (nodeInputAt σ s) (keyedAnswers G.program σ)
+    by_cases hu : Unlisted (seededLeanVm G.program (nodeInputAt σ s)) (keyedAnswers G.program σ)
       keccakPermAnswers L π
     · exact Or.inr (Or.inl (Or.inl hu))
-    have hl : Accepted G.program (nodeInputAt σ s)
+    have hl : Accepted (seededLeanVm G.program (nodeInputAt σ s))
         (listedTable G.program (keyedAnswers G.program σ) L) keccakPermAnswers π :=
       not_not.mp fun h ↦ hu ⟨hacc, h⟩
     rcases hcore with h | h | h | ⟨i, h⟩
     · exact absurd h hu
     · exact Or.inr (Or.inr (Or.inl h))
     · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨hl, Or.inl h⟩)))
-    · by_cases hw : WordComplete G.program (nodeInputAt σ s) (keyedAnswers G.program σ)
+    · by_cases hw : WordComplete (seededLeanVm G.program (nodeInputAt σ s)) (keyedAnswers G.program σ)
           keccakPermAnswers L π i
       · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨hl, Or.inr ⟨i, h, hw⟩⟩)))
       · exact Or.inr (Or.inl (Or.inr ⟨i, h, hw⟩))
@@ -224,7 +224,7 @@ challenge. -/
 theorem children_soundAt {σ : Digest} {s : NodeStatement} {w : NodeWitness}
     (hN : SaltedNodeRelation G.bytecode σ s w) (hs : s.deferredClaim.HoldsWithShape G.bytecode) :
     (∀ c ∈ w.children,
-        Accepted G.program (nodeInputAt σ c.statement) (keyedAnswers G.program σ)
+        Accepted (seededLeanVm G.program (nodeInputAt σ c.statement)) (keyedAnswers G.program σ)
           keccakPermAnswers c.proof ∧ c.statement.deferredClaim.HoldsWithShape G.bytecode) ∨
       ((∀ c ∈ saltedChildClaims σ w.children, Guest.Batch.ChildHasBytecodeShape G.bytecode c) ∧
         w.batchingHints.sumcheckMessages.length = Nat.log2 G.bytecode.length ∧

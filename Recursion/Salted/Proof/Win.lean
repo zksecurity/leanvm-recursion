@@ -323,23 +323,23 @@ end**: if the verifier accepts, through the list too, the list has no collision,
 without an opening has bad challenges or an unsupported member or residual passes a query group,
 then a group of the history read through the list has a bad end. -/
 theorem badEnd_of_event {hash : Bytes → Option Digest} {perm : KeccakState → Option KeccakState}
-    {L : List Bytes} {π : Proof} (hacc : Accepted prog input hash perm π)
-    (hl : Accepted prog input (listedTable prog hash L) perm π) (hcol : ¬ Collision prog hash L)
-    (hev : BadGroup prog input hash perm L π ∨ ∃ i, QueryPassAt prog input hash perm L π i) :
-    ∃ h₁ h₂, h₂ <+: listedHistory prog input hash perm L π ∧ Boundary h₁ ∧
+    {L : List Bytes} {π : Proof} (hacc : Accepted (seededLeanVm prog input) hash perm π)
+    (hl : Accepted (seededLeanVm prog input) (listedTable prog hash L) perm π) (hcol : ¬ Collision prog hash L)
+    (hev : BadGroup (seededLeanVm prog input) hash perm L π ∨ ∃ i, QueryPassAt (seededLeanVm prog input) hash perm L π i) :
+    ∃ h₁ h₂, h₂ <+: listedHistory (seededLeanVm prog input) hash perm L π ∧ Boundary h₁ ∧
       GroupEnd (programOf prog input) h₁ h₂ ∧ BadEnd prog input h₁ h₂ := by
-  by_cases hR : BadGroup prog input hash perm L π
+  by_cases hR : BadGroup (seededLeanVm prog input) hash perm L π
   · obtain ⟨-, h₁, h₂, hp, hb, hg, hbc⟩ := hR
     exact ⟨h₁, h₂, hp, hb, hg, Or.inl hbc⟩
   obtain ⟨i, -, o, ho, hq⟩ := hev.resolve_left hR
   have hinj := answersInj_of_not_collision hcol
-  have hafter : (programOf prog input).after (listedHistory prog input hash perm L π) =
+  have hafter : (programOf prog input).after (listedHistory (seededLeanVm prog input) hash perm L π) =
       some (.ret true) := (after_extractedHistory _ _ hl).1
   have hr := reachable_listedHistory prog input (perm := perm) hinj π
   obtain ⟨t⟩ := trace_of_accepts prog input hafter
   have hoo : o = t.o := Option.some.inj (ho.symm.trans t.ho)
   subst hoo
-  have hnoR : NoBad prog input (listedHistory prog input hash perm L π) := fun h ↦ hR ⟨hacc, h⟩
+  have hnoR : NoBad prog input (listedHistory (seededLeanVm prog input) hash perm L π) := fun h ↦ hR ⟨hacc, h⟩
   have hi : i ≤ t.o.mids.length := by rcases hq with ⟨h, -⟩ | ⟨h, -⟩ <;> omega
   obtain ⟨pre, e, g, q, hqp, hpre, hfr, hlay, hrate, hcl, hbat, hlev, hk, hmid, hfin⟩ :=
     queryPoint_of_openingRun prog input t.ho hi
@@ -359,7 +359,7 @@ theorem badEnd_of_event {hash : Bytes → Option Digest} {perm : KeccakState →
     simp only [QueryPoint.code, OpeningRun.code, hlay, hrate]
   have hlv' : t.o.levels[i]? = some q.pt.level := by rw [← hlev, ← hk]; exact hlv
   obtain ⟨W, hW⟩ := commit_shape_wd t hafter hr hnoR hi hlv'
-  have hcsk : (commits pre)[i]? = (commits (listedHistory prog input hash perm L π))[i]? :=
+  have hcsk : (commits pre)[i]? = (commits (listedHistory (seededLeanVm prog input) hash perm L π))[i]? :=
     commits_getElem?_of_prefix ((List.prefix_append _ _).trans hpre) (by omega)
   refine ⟨pre, pre ++ e, hpre, hb, hge, Or.inr ⟨q, hqp, ⟨hκ0, hR0, hlf, W, ?_⟩, e, g, rfl, hfr, ?_⟩⟩
   · rw [hk, hcsk, hW, hcode]
@@ -379,7 +379,7 @@ theorem badEnd_of_event {hash : Bytes → Option Digest} {perm : KeccakState →
       subst hnn
       simp only [QueryPre.commitsBefore] at hcnt
       have hcsk1 : (commits pre)[i + 1]? =
-          (commits (listedHistory prog input hash perm L π))[i + 1]? :=
+          (commits (listedHistory (seededLeanVm prog input) hash perm L π))[i + 1]? :=
         commits_getElem?_of_prefix ((List.prefix_append _ _).trans hpre) (by omega)
       simp only [QueryPoint.Passes]
       rw [listedO_congr hcsk1, laneO_congr hcsk1, listedO_congr hcsk, foldedWord_congr _ _ hcsk]

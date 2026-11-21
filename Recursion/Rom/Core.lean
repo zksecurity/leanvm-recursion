@@ -51,9 +51,9 @@ attribute [local irreducible] instFintypeDigest instFintypeKState
 /-- **A core event at a record**, at the answers of the log `ℓ`, the list `L`: unlisted, an escape
 at a column query over an incomplete word, or any other escape. -/
 def CoreEvent (z : Statement × Proof) (ℓ : Log) (L : List Bytes) : Prop :=
-  Unlisted z.1.1 z.1.2 (lookH ℓ) (lookF ℓ) L z.2 ∨
-    IncompleteQueryEscape z.1.1 z.1.2 (lookH ℓ) (lookF ℓ) L z.2 ∨
-    WitnessEscape z.1.1 z.1.2 (lookH ℓ) (lookF ℓ) L z.2
+  Unlisted (seededLeanVm z.1.1 z.1.2) (lookH ℓ) (lookF ℓ) L z.2 ∨
+    IncompleteQueryEscape (seededLeanVm z.1.1 z.1.2) (lookH ℓ) (lookF ℓ) L z.2 ∨
+    WitnessEscape (seededLeanVm z.1.1 z.1.2) (lookH ℓ) (lookF ℓ) L z.2
 
 /-- The roots the first `N` records' proofs can carry. -/
 def recordRoots (N : ℕ) (zs : List (Statement × Proof)) : List Digest :=
@@ -113,7 +113,7 @@ theorem coreEvents_rom (A : OracleComp KeccakCalls (List (Statement × Proof))) 
   have hL : hIns w.1.2 = hIns (w.2.2.take w.1.2.length) := by rw [← htake]
   rw [CoreEvent, hL] at hev
   obtain ⟨hl, hhist⟩ := listed_eq (x := z.1) hf hb hacc
-  have hdoom : ∀ {h h_e : List Ev}, LeavesDoom z.1.1 z.1.2 (lookH w.2.2) (lookF w.2.2)
+  have hdoom : ∀ {h h_e : List Ev}, LeavesDoom (seededLeanVm z.1.1 z.1.2) (lookH w.2.2) (lookF w.2.2)
       (hIns (w.2.2.take w.1.2.length)) z.2 h h_e →
       Doomed anyCert leanVmSeeds z (cacheOf w.2.2) := by
     rintro h h_e ⟨hpe, hbh, hg, hD, -⟩

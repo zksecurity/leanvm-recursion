@@ -154,7 +154,7 @@ theorem recover (prog : LeanIsaProgram) {w : ℕ} {δ : ℝ≥0∞}
   set Dd := derivedLog ℓA.length iv L
   set Hl := listedTable prog (splitHash T) (splitListed ℓA)
   have hlook : lookH Dd = Hl := lookH_derivedLog_main hcA prog (input, π) hf
-  have hne : listedHistory prog input (splitHash T) (splitPerm T) (splitListed ℓA) π ≠ [] := by
+  have hne : listedHistory (seededLeanVm prog input) (splitHash T) (splitPerm T) (splitListed ℓA) π ≠ [] := by
     intro h0
     rw [h0, List.prefix_nil] at hpre
     subst hpre
@@ -167,7 +167,7 @@ theorem recover (prog : LeanIsaProgram) {w : ℕ} {δ : ℝ≥0∞}
       some true := by
     rw [verify_eq_map Hl, hxv, ← verify_eq_map Hl]; exact hlacc
   have hhist : extractedHistory (lookH Dd) (lookF Dd) (seedOf prog input) (programOf prog input) π =
-      listedHistory prog input (splitHash T) (splitPerm T) (splitListed ℓA) π := by
+      listedHistory (seededLeanVm prog input) (splitHash T) (splitPerm T) (splitListed ℓA) π := by
     rw [extractedHistory_eq, listedHistory, extractedHistory_eq, hlook]
     rw [hlook] at hxv
     rw [hxv]

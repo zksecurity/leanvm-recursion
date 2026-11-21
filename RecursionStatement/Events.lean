@@ -22,12 +22,19 @@ below takes the hash's answers `hash : Bytes → Option Digest` and the permutat
 `perm : KeccakState → Option KeccakState` as parameters: at the deployed Keccak they are
 `keccakAnswers` and `keccakPermAnswers`, in the random-oracle model the oracle's.
 
+**The verifier is a parameter** (`SeededVerifier`): the leanISA program the proof is about, the
+public input in memory words `0` and `1` of the execution an extractor runs, the verifier's
+program and its seeding, its part up to the stacked opening's batching challenge (`front`), the
+doom of a certificate of the program (of leanVM's `Cert`), and what an extracted execution is to
+satisfy. `seededLeanVm prog input` is leanVM's verifier for a public input of one digest, with the
+doom of leanVM's certificate `leanVmCert`.
+
 The run the events read is the verifier's run with the hash answering only what the list
 explains (`listedTable`): the listed inputs and the verifier's own IV input (`ivInput`), which the
 verifier hashes before it reads the proof. Its extracted history (`listedHistory`, leanVM's
 `extractedHistory`) holds the words the listed inputs commit to, a column no listed opening reaches
-left empty (unlisted), and the challenges the permutation produced; leanVM's doom certificate
-`leanVmCert` reads it, its candidates agreeing with the words on listed columns.
+left empty (unlisted), and the challenges the permutation produced; the verifier's doom
+certificate reads it, its candidates agreeing with the words on listed columns.
 
 * `Unlisted`: the run accepts under the full answers but not under the listed ones, so it hashes
   an input outside the list: an accepted opening climbs through an unlisted input.
@@ -110,7 +117,43 @@ accepted opening. -/
 def Complete (H : Bytes → Option Digest) (r : Digest × ℕ × ℕ) : Prop :=
   ∀ p < 2 ^ r.2.1, ∃ o, openOneWithHash (m := Option) H r.1 r.2.1 r.2.2 p o = some true
 
-/-! ## The listed run -/
+/-! ## The verifier -/
+
+/-- **The verifier up to the stacked opening's batching challenge**: the announced layout and rate,
+the claims the opening batches, and the batching challenge. -/
+def openingFront (bytecode : List K) (publicInput : Digest) :
+    VerifierProgram ((Layout × ℕ) × List StackClaim × E) := do
+  let (layout, logInverseRate) ← readAnnouncedSizes bytecode
+  commitStack layout.stackLog logInverseRate
+  let bus ← verifyBusBalance computedBytecodeValue layout
+  let claims ← tablePhaseClaims layout bus
+  let publicClaims ← publicInputPhase layout publicInput
+  let claims := claims ++ publicClaims
+  let (claims, keccakPoint, keccakSlices) ← keccakPhaseClaims layout claims
+  let (ringTarget, ringWeight) ← ringSwitch keccakPoint keccakSlices
+  let ρ ← VerifierProgram.sampleChallenge
+  return ((layout, logInverseRate),
+    ringSwitchClaim layout ringTarget ringWeight :: claims.map (·.stackClaim layout), ρ)
+
+/-- **A seeded verifier of a proof about a leanISA program**: the program, the public input in
+memory words `0` and `1` of the execution an extractor runs, the verifier's program and its
+seeding, the program up to the stacked opening's batching challenge, the doom of a certificate of
+the program, and what an extracted execution is to satisfy. -/
+structure SeededVerifier where
+  /-- The leanISA program the proof is about. -/
+  prog : LeanIsaProgram
+  /-- The public input in memory words `0` and `1`. -/
+  publicInput : PublicInput
+  /-- The verifier's program. -/
+  program : VerifierProgram Bool
+  /-- The verifier's seeding. -/
+  seed : Seed
+  /-- The verifier's program up to the stacked opening's batching challenge. -/
+  front : VerifierProgram ((Layout × ℕ) × List StackClaim × E)
+  /-- The doom of a certificate of the program. -/
+  doom : List Ev → Prop
+  /-- What an extracted execution is to satisfy. -/
+  valid : Execution prog → Prop
 
 variable (prog : LeanIsaProgram) (input : PublicInput)
 
@@ -121,6 +164,19 @@ abbrev programOf : VerifierProgram Bool :=
 /-- The verifier's seeding on the statement. -/
 abbrev seedOf : Seed := leanVmSeed (bytecodeWords prog) (publicInputDigest input)
 
+/-- **leanVM's verifier** for a public input of one digest: its program and seeding, the doom of its
+certificate `leanVmCert`, and leanVM's valid executions for the public input. -/
+abbrev seededLeanVm : SeededVerifier where
+  prog := prog
+  publicInput := input
+  program := programOf prog input
+  seed := seedOf prog input
+  front := openingFront (bytecodeWords prog) (publicInputDigest input)
+  doom := (LeanVM.Protocol.EndToEnd.Sound.leanVmCert prog input).D
+  valid := ValidExecution prog input
+
+/-! ## The listed run -/
+
 /-- The input the verifier hashes into its IV: the version tag, then the bytecode's words. -/
 def ivInput : Bytes := versionTag ++ (bytecodeWords prog).flatMap K.toBytes
 
@@ -129,20 +185,22 @@ inputs. -/
 def listedTable (hash : Bytes → Option Digest) (L : List Bytes) : Bytes → Option Digest :=
   listedAnswers hash (ivInput prog :: L)
 
+variable (V : SeededVerifier)
+
 /-- **The listed history**: the extracted history of the verifier's run with the hash answering
 what the list explains. -/
 noncomputable def listedHistory (hash : Bytes → Option Digest)
     (perm : KeccakState → Option KeccakState) (L : List Bytes) (π : Proof) : List Ev :=
-  extractedHistory (listedTable prog hash L) perm (seedOf prog input) (programOf prog input) π
+  extractedHistory (listedTable V.prog hash L) perm V.seed V.program π
 
 /-- **The listed roots**: the roots, with their shapes, that the verifier's run reads with the
 hash answering what the list explains, in the order of their commitments; `[]` if the run does
 not end. -/
 def listedRoots (hash : Bytes → Option Digest) (perm : KeccakState → Option KeccakState)
     (L : List Bytes) (π : Proof) : List (Digest × ℕ × ℕ) :=
-  match (seedOf prog input).run (listedTable prog hash L) perm with
+  match V.seed.run (listedTable V.prog hash L) perm with
   | some seed =>
-    match runWithHash (m := Option) (listedTable prog hash L) perm (programOf prog input)
+    match runWithHash (m := Option) (listedTable V.prog hash L) perm V.program
         ⟨⟨seed, []⟩, π.stream, π.openings, []⟩ with
     | some (some (_, s)) => s.roots
     | _ => []
@@ -152,29 +210,27 @@ def listedRoots (hash : Bytes → Option Digest) (perm : KeccakState → Option 
 of the listed roots, are complete under the answers the list explains. -/
 def CompleteAt (hash : Bytes → Option Digest) (perm : KeccakState → Option KeccakState)
     (L : List Bytes) (π : Proof) (h : List Ev) : Prop :=
-  ∀ r ∈ (listedRoots prog input hash perm L π).take (commits h).length,
-    Complete (listedTable prog hash L) r
+  ∀ r ∈ (listedRoots V hash perm L π).take (commits h).length,
+    Complete (listedTable V.prog hash L) r
 
 /-- **A group leaves doom** on the listed history, from the boundary `h` to its end `h_e`. -/
 def LeavesDoom (hash : Bytes → Option Digest) (perm : KeccakState → Option KeccakState)
     (L : List Bytes) (π : Proof) (h h_e : List Ev) : Prop :=
-  h_e <+: listedHistory prog input hash perm L π ∧ Boundary h ∧
-    GroupEnd (programOf prog input) h h_e ∧
-    (LeanVM.Protocol.EndToEnd.Sound.leanVmCert prog input).D h ∧
-    ¬ (LeanVM.Protocol.EndToEnd.Sound.leanVmCert prog input).D h_e
+  h_e <+: listedHistory V hash perm L π ∧ Boundary h ∧ GroupEnd V.program h h_e ∧
+    V.doom h ∧ ¬ V.doom h_e
 
 /-! ## The events -/
 
 /-- **The run accepts** with the hash's and the permutation's answers. -/
 def Accepted (hash : Bytes → Option Digest) (perm : KeccakState → Option KeccakState)
     (π : Proof) : Prop :=
-  Rom.verify hash perm (seedOf prog input) (programOf prog input) π = some true
+  Rom.verify hash perm V.seed V.program π = some true
 
 /-- **An unlisted input**: the verifier accepts with the hash's answers, and not with the answers
 the list explains: the accepted run hashes an input outside the list and the IV input. -/
 def Unlisted (hash : Bytes → Option Digest) (perm : KeccakState → Option KeccakState)
     (L : List Bytes) (π : Proof) : Prop :=
-  Accepted prog input hash perm π ∧ ¬ Accepted prog input (listedTable prog hash L) perm π
+  Accepted V hash perm π ∧ ¬ Accepted V (listedTable V.prog hash L) perm π
 
 /-- **A collision among the listed inputs**: two distinct ones, the IV input among them, with
 one digest. -/
@@ -189,16 +245,16 @@ listed history that opens columns leaves doom at a boundary one of whose committ
 leaves incomplete. -/
 def IncompleteQueryEscape (hash : Bytes → Option Digest) (perm : KeccakState → Option KeccakState)
     (L : List Bytes) (π : Proof) : Prop :=
-  Accepted prog input hash perm π ∧ ∃ h h_e, LeavesDoom prog input hash perm L π h h_e ∧
-    OpensColumns h h_e ∧ ¬ CompleteAt prog input hash perm L π h
+  Accepted V hash perm π ∧ ∃ h h_e, LeavesDoom V hash perm L π h h_e ∧
+    OpensColumns h h_e ∧ ¬ CompleteAt V hash perm L π h
 
 /-- **Any other escape**: the run accepts, and a group of the listed history, its challenges the
 ones the permutation produced, leaves doom at a boundary, opening no column or over committed words
 that are complete. -/
 def WitnessEscape (hash : Bytes → Option Digest) (perm : KeccakState → Option KeccakState)
     (L : List Bytes) (π : Proof) : Prop :=
-  Accepted prog input hash perm π ∧ ∃ h h_e, LeavesDoom prog input hash perm L π h h_e ∧
-    (OpensColumns h h_e → CompleteAt prog input hash perm L π h)
+  Accepted V hash perm π ∧ ∃ h h_e, LeavesDoom V hash perm L π h h_e ∧
+    (OpensColumns h h_e → CompleteAt V hash perm L π h)
 
 end
 end Recursion

@@ -118,7 +118,7 @@ theorem leanVmSpec₂_D_commit {l₁ : List Ev} {a : Verifier.Layout × ℕ}
   rw [← hlay]
   exact hpost
 
-/-! ## Accepted without extraction is doomed -/
+/-! ## Accepted (leanVmVerifier without extraction) is doomed -/
 
 /-- **Accepted, and the extractor finds no stack that holds both digests, is doomed**: the prefix
 of the extracted history up to the stack's root is a boundary at which the certificate's doom

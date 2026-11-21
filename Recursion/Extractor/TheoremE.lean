@@ -320,26 +320,26 @@ theorem candidateExecutionIn_congr {prog : LeanIsaProgram} {input : PublicInput}
 variable (prog : LeanIsaProgram) (input : PublicInput)
 
 /-- **Theorem E.** -/
-theorem erasureCore : ErasureCore prog input := by
+theorem erasureCore : ErasureCore (seededLeanVm prog input) := by
   intro hash perm L π hacc hnot
   by_contra hcon
   simp only [not_or] at hcon
   obtain ⟨hU, hC, hR, hQ⟩ := hcon
   apply hnot
-  have hl : Accepted prog input (listedTable prog hash L) perm π := by
+  have hl : Accepted (seededLeanVm prog input) (listedTable prog hash L) perm π := by
     by_contra h
     exact hU ⟨hacc, h⟩
   have hinj := answersInj_of_not_collision hC
-  have hafter : (programOf prog input).after (listedHistory prog input hash perm L π) =
+  have hafter : (programOf prog input).after (listedHistory (seededLeanVm prog input) hash perm L π) =
       some (.ret true) := (after_extractedHistory _ _ hl).1
   have hr := reachable_listedHistory prog input (perm := perm) hinj π
   obtain ⟨t⟩ := trace_of_accepts prog input hafter
   have hsep := thresholdsSeparate
-  have hnoR : NoBad prog input (listedHistory prog input hash perm L π) := fun h ↦ hR ⟨hacc, h⟩
+  have hnoR : NoBad prog input (listedHistory (seededLeanVm prog input) hash perm L π) := fun h ↦ hR ⟨hacc, h⟩
   have hnoQmid : ∀ j < t.o.mids.length,
-      ¬ QueryPassMid t.o (commits (listedHistory prog input hash perm L π)) j :=
+      ¬ QueryPassMid t.o (commits (listedHistory (seededLeanVm prog input) hash perm L π)) j :=
     fun j hj h ↦ hQ ⟨j, hacc, t.o, t.ho, .inl ⟨hj, h⟩⟩
-  have hnoQlast : ¬ QueryPassLast t.o (commits (listedHistory prog input hash perm L π)) :=
+  have hnoQlast : ¬ QueryPassLast t.o (commits (listedHistory (seededLeanVm prog input) hash perm L π)) :=
     fun h ↦ hQ ⟨t.o.mids.length, hacc, t.o, t.ho, .inr ⟨rfl, h⟩⟩
   obtain ⟨o, ho, -, -, hext⟩ := extractE_eq_backward prog input hacc hU hC
   have hoo : o = t.o := Option.some.inj (ho.symm.trans t.ho)
@@ -356,7 +356,7 @@ theorem erasureCore : ErasureCore prog input := by
     rw [List.head?_eq_getElem?]; exact hlv
   obtain ⟨hκ, -⟩ := level_arith t hlv
   rw [hpre0, Nat.zero_add] at hκ
-  have hval : extractE prog input hash (listIndex hash L) perm π =
+  have hval : extractE (seededLeanVm prog input) hash (listIndex hash L) perm π =
       Extraction.candidateExecutionIn (Extraction.powIndex t.o.layout.logMemory)
         (Extraction.powIndex prog.logSize) prog input t.o.layout
         (stackOfLanes t.o.layout.stackLog (t.o.code 0).κ lanes) := by

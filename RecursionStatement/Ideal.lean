@@ -94,8 +94,8 @@ def transcriptInputs (T : PermutationTranscript) : List Bytes :=
 `L`. -/
 def CoreEventAt (z : Statement × Proof) (H : Bytes → Option Digest)
     (F : KeccakState → Option KeccakState) (L : List Bytes) : Prop :=
-  Unlisted z.1.1 z.1.2 H F L z.2 ∨ IncompleteQueryEscape z.1.1 z.1.2 H F L z.2 ∨
-    WitnessEscape z.1.1 z.1.2 H F L z.2
+  Unlisted (seededLeanVm z.1.1 z.1.2) H F L z.2 ∨
+    IncompleteQueryEscape (seededLeanVm z.1.1 z.1.2) H F L z.2 ∨ WitnessEscape (seededLeanVm z.1.1 z.1.2) H F L z.2
 
 /-- The hash answers the experiment saw: its own, then the adversary's table. -/
 def coreViewHash (ℓV : Log) (t : Bytes → Option Digest) : Bytes → Option Digest :=

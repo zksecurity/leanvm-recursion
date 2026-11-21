@@ -175,7 +175,7 @@ theorem doomed_of_view {z : Statement × Proof} {ℓA ℓ ℓV : Log} {L : List 
     rcases lookH ℓV x with _ | d'
     · exact hx
     · simp
-  have hacc : Accepted z.1.1 z.1.2 Hv (lookF ℓV) z.2 := by
+  have hacc : Accepted (seededLeanVm z.1.1 z.1.2) Hv (lookF ℓV) z.2 := by
     rcases hev with h | h | h
     · exact h.1
     · exact h.1
@@ -188,11 +188,11 @@ theorem doomed_of_view {z : Statement × Proof} {ℓA ℓ ℓV : Log} {L : List 
   have htake : ℓA = ℓ.take ℓA.length := List.prefix_iff_eq_take.mp hpre
   rw [htake] at htable
   obtain ⟨hl, hhist⟩ := listed_eq (x := z.1) (F := lookF ℓV) hf hb hmid
-  have hdoom : ∀ {h h_e : List Ev}, LeavesDoom z.1.1 z.1.2 Hv (lookF ℓV) L z.2 h h_e →
+  have hdoom : ∀ {h h_e : List Ev}, LeavesDoom (seededLeanVm z.1.1 z.1.2) Hv (lookF ℓV) L z.2 h h_e →
       Doomed anyCert leanVmSeeds z (cacheOf ℓ) := by
     rintro h h_e ⟨hpe, hbh, hg, hD, -⟩
-    have e1 : listedHistory z.1.1 z.1.2 Hv (lookF ℓV) L z.2 =
-        listedHistory z.1.1 z.1.2 (lookH ℓ) (lookF ℓV) (hIns (ℓ.take ℓA.length)) z.2 := by
+    have e1 : listedHistory (seededLeanVm z.1.1 z.1.2) Hv (lookF ℓV) L z.2 =
+        listedHistory (seededLeanVm z.1.1 z.1.2) (lookH ℓ) (lookF ℓV) (hIns (ℓ.take ℓA.length)) z.2 := by
       unfold listedHistory
       rw [htable]
     rw [e1, hhist, extractedHistory_mono (H := lookH ℓ) hF hmid] at hpe
@@ -269,7 +269,7 @@ theorem coreEvents_rpm
   have hev' : CoreEventAt z (coreViewHash r.1.2 fun x ↦ lookH p.2 x) (lookF r.1.2) L := hev
   have hacc : Rom.verify (lookH r.2) (lookF r.2) (Recursion.seedOf z.1.1 z.1.2)
       (Recursion.programOf z.1.1 z.1.2) z.2 = some true := by
-    have hv : Accepted z.1.1 z.1.2 (coreViewHash r.1.2 fun x ↦ lookH p.2 x) (lookF r.1.2) z.2 := by
+    have hv : Accepted (seededLeanVm z.1.1 z.1.2) (coreViewHash r.1.2 fun x ↦ lookH p.2 x) (lookF r.1.2) z.2 := by
       rcases hev' with h | h | h
       · exact h.1
       · exact h.1

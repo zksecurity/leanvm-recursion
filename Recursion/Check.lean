@@ -97,7 +97,7 @@ variable {prog : LeanIsaProgram} {input : PublicInput}
 /-- **The computed listed history is the listed history**, without a collision. -/
 theorem historyC_eq {hash : Bytes → Option Digest} {perm : KeccakState → Option KeccakState}
     {L : List Bytes} {π : Proof} (h : ¬ Collision prog hash L) :
-    historyC prog input hash perm L π = listedHistory prog input hash perm L π := by
+    historyC prog input hash perm L π = listedHistory (seededLeanVm prog input) hash perm L π := by
   rw [historyC, listedWordC_eq_extract (answersInj_of_not_collision h)
     (keysCover_listedAnswers _ _)]
   simp only [listedHistory, extractedHistory, extractedFrom, xrunW_extract]
@@ -307,14 +307,14 @@ theorem escapeCheck_eq (d : List Ev → Bool) (prog : LeanIsaProgram) (input : P
       decide (Rom.verify hash perm (seedOf prog input) (programOf prog input) π = some true) &&
       (historyC prog input hash perm L π).inits.any fun h_e ↦ h_e.inits.any fun h ↦
         boundaryB h && groupEndB (programOf prog input) h h_e && d h && (!d h_e &&
-          (!opensB h h_e || ((listedRoots prog input hash perm L π).take (commits h).length).all
+          (!opensB h h_e || ((listedRoots (seededLeanVm prog input) hash perm L π).take (commits h).length).all
             (completeB (Extraction.answerPairs (listedTable prog hash L) (ivInput prog :: L)))))) := by
   unfold escapeCheck
   dsimp only
   congr 1
   exact Bool.eq_iff_iff.2 (any_groupEndAt_iff (programOf prog input)
     (historyC prog input hash perm L π) d fun h h_e ↦ !d h_e &&
-      (!opensB h h_e || ((listedRoots prog input hash perm L π).take (commits h).length).all
+      (!opensB h h_e || ((listedRoots (seededLeanVm prog input) hash perm L π).take (commits h).length).all
         (completeB (Extraction.answerPairs (listedTable prog hash L) (ivInput prog :: L)))))
 
 /-- **The escape checker decides `WitnessEscape`**, for a doom predicate that
@@ -322,10 +322,10 @@ agrees with leanVM's on the listed history when the list has no collision. -/
 theorem escapeCheck_iff (d : List Ev → Bool) (prog : LeanIsaProgram) (input : PublicInput)
     (hash : Bytes → Option Digest) (perm : KeccakState → Option KeccakState) (L : List Bytes)
     (π : Proof)
-    (hd : ¬ Collision prog hash L → ∀ h, h <+: listedHistory prog input hash perm L π →
+    (hd : ¬ Collision prog hash L → ∀ h, h <+: listedHistory (seededLeanVm prog input) hash perm L π →
       (d h = true ↔ (LeanVM.Protocol.EndToEnd.Sound.leanVmCert prog input).D h)) :
     escapeCheck prog input d hash perm L π = true ↔
-      ¬ Collision prog hash L ∧ WitnessEscape prog input hash perm L π := by
+      ¬ Collision prog hash L ∧ WitnessEscape (seededLeanVm prog input) hash perm L π := by
   by_cases hcol : Collision prog hash L
   · have : collisionB prog hash L = true := (collisionB_iff hash L).mpr hcol
     simp [escapeCheck_eq, this, hcol]
@@ -368,10 +368,10 @@ theorem escapeCheck_iff (d : List Ev → Bool) (prog : LeanIsaProgram) (input : 
 theorem escapeCheckDecides (d : List Ev → Bool) (prog : LeanIsaProgram) (input : PublicInput)
     (hash : Bytes → Option Digest) (perm : KeccakState → Option KeccakState) (L : List Bytes)
     (π : Proof)
-    (hd : ∀ h, h <+: listedHistory prog input hash perm L π →
+    (hd : ∀ h, h <+: listedHistory (seededLeanVm prog input) hash perm L π →
       (d h = true ↔ (LeanVM.Protocol.EndToEnd.Sound.leanVmCert prog input).D h)) :
     escapeCheck prog input d hash perm L π = true ↔
-      ¬ Collision prog hash L ∧ WitnessEscape prog input hash perm L π :=
+      ¬ Collision prog hash L ∧ WitnessEscape (seededLeanVm prog input) hash perm L π :=
   escapeCheck_iff d prog input hash perm L π fun _ ↦ hd
 
 end

@@ -45,8 +45,8 @@ noncomputable def certTest (prog : LeanIsaProgram) (input : PublicInput) :
 proof whose listed history has a group leaving leanVM's doom. -/
 theorem certSplitGroupEscape (prog : LeanIsaProgram) (A : SplitAdversary) (Q : ℕ)
     (hA : Common.QueryCostAtMost A halfCost Q) :
-    Pr{let r ← splitExperiment A}[Accepted prog r.2.1.1 (splitHash r.1) (splitPerm r.1) r.2.1.2 ∧
-        ∃ h h_e, LeavesDoom prog r.2.1.1 (splitHash r.1) (splitPerm r.1) (splitListed r.2.2)
+    Pr{let r ← splitExperiment A}[Accepted (seededLeanVm prog r.2.1.1) (splitHash r.1) (splitPerm r.1) r.2.1.2 ∧
+        ∃ h h_e, LeavesDoom (seededLeanVm prog r.2.1.1) (splitHash r.1) (splitPerm r.1) (splitListed r.2.2)
           r.2.1.2 h h_e] ≤
       min 1 ((Q + verifierQueries : ℕ) * (2 : ℝ≥0∞)⁻¹ ^ 128 +
         eOrd (Q + 2 * ivBlocks prog + 2 * verifierQueries) +
@@ -58,7 +58,7 @@ theorem certSplitGroupEscape (prog : LeanIsaProgram) (A : SplitAdversary) (Q : �
 listing read off the half queries: the same bound. -/
 theorem witnessEscape_split (prog : LeanIsaProgram) (A : SplitAdversary) (Q : ℕ)
     (hA : Common.QueryCostAtMost A halfCost Q) :
-    Pr{let r ← splitExperiment A}[WitnessEscape prog r.2.1.1 (splitHash r.1) (splitPerm r.1)
+    Pr{let r ← splitExperiment A}[WitnessEscape (seededLeanVm prog r.2.1.1) (splitHash r.1) (splitPerm r.1)
         (splitListed r.2.2) r.2.1.2] ≤
       min 1 ((Q + verifierQueries : ℕ) * (2 : ℝ≥0∞)⁻¹ ^ 128 +
         eOrd (Q + 2 * ivBlocks prog + 2 * verifierQueries) +

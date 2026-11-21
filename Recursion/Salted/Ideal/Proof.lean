@@ -111,8 +111,8 @@ theorem cost_proofCheck' (G : SaltedGuest) (salt : Salt) (r : Records) :
 theorem listedRoots_mono {prog : LeanIsaProgram} {input : PublicInput}
     {hash hash' : Bytes → Option Digest} {perm perm' : KeccakState → Option KeccakState}
     {L : List Bytes} {π : Proof} (hL : listedTable prog hash' L = listedTable prog hash L)
-    (hF : Extends perm perm') (hl : Accepted prog input (listedTable prog hash L) perm π) :
-    listedRoots prog input hash' perm' L π = listedRoots prog input hash perm L π := by
+    (hF : Extends perm perm') (hl : Accepted (seededLeanVm prog input) (listedTable prog hash L) perm π) :
+    listedRoots (seededLeanVm prog input) hash' perm' L π = listedRoots (seededLeanVm prog input) hash perm L π := by
   unfold listedRoots
   rw [hL]
   simp only [Accepted, Rom.verify, bind, Option.bind_eq_some_iff] at hl
@@ -156,8 +156,8 @@ theorem winsProofWith_mono {H H' : Bytes → Option Digest} {F F' : KeccakState 
     exact hcol ⟨x, hx, y, hy, hne, v, hagree x hx ▸ h1, hagree y hy ▸ h2⟩
   · rw [htab]
     exact accepted_mono (fun _ _ h ↦ h) hF hl
-  · have hhist : listedHistory G.program (PublicInput.ofDigest d) (keyedAnswersWith H' G σ) F' r.list
-        p.2 = listedHistory G.program (PublicInput.ofDigest d) (keyedAnswersWith H G σ) F r.list
+  · have hhist : listedHistory (seededLeanVm G.program (PublicInput.ofDigest d)) (keyedAnswersWith H' G σ) F' r.list
+        p.2 = listedHistory (seededLeanVm G.program (PublicInput.ofDigest d)) (keyedAnswersWith H G σ) F r.list
           p.2 := by
       unfold listedHistory
       rw [htab]

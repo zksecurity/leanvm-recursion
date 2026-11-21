@@ -69,14 +69,14 @@ theorem readsFewer_trans {h₀ h₁ h₂ : List Ev} (h01 : ReadsFewer h₀ h₁)
 variable (prog : LeanIsaProgram) (input : PublicInput)
 
 /-- **R on a larger list.** -/
-theorem badGroup_larger : BadGroupOnLargerList prog input := by
+theorem badGroup_larger : BadGroupOnLargerList (seededLeanVm prog input) := by
   intro hash perm L L' π h h_e hL hcol hpre hb hg hbad
   obtain ⟨hh, hopen, h₀, hf₀, hr₀, hD, hD'⟩ := hbad
   have hinj' : AnswersInj (listedTable prog hash L') := by
     by_contra hn
     exact hcol (collision_of_not_answersInj hn)
-  set hist := listedHistory prog input hash perm L π
-  set hist' := listedHistory prog input hash perm L' π
+  set hist := listedHistory (seededLeanVm prog input) hash perm L π
+  set hist' := listedHistory (seededLeanVm prog input) hash perm L' π
   have hne : hist ≠ [] := by
     intro h0
     rw [h0, List.prefix_nil] at hpre

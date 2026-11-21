@@ -201,7 +201,7 @@ variable (prog : LeanIsaProgram) (input : PublicInput)
 def LeavesDoomWith (D : List Ev → Prop) (hash : Bytes → Option Digest)
     (perm : KeccakState → Option KeccakState) (L : List Bytes) (π : Proof) (h h_e : List Ev) :
     Prop :=
-  h_e <+: listedHistory prog input hash perm L π ∧ Boundary h ∧
+  h_e <+: listedHistory (seededLeanVm prog input) hash perm L π ∧ Boundary h ∧
     GroupEnd (programOf prog input) h h_e ∧ D h ∧ ¬ D h_e
 
 /-- Keccak-256 over the transcript's permutation, every input answered. -/
@@ -215,7 +215,7 @@ def splitPerm (T : Tables) : KeccakState → Option KeccakState := fun s ↦ som
 history of the adversary's log leaves the test's doom at the tables. -/
 def SplitEscape {w : ℕ} {δ : ℝ≥0∞} (G : GroupTest (programOf prog input) w δ) (T : Tables)
     (ℓ : SplitLog) (π : Proof) : Prop :=
-  Accepted prog input (splitHash T) (splitPerm T) π ∧ ∃ h h_e,
+  Accepted (seededLeanVm prog input) (splitHash T) (splitPerm T) π ∧ ∃ h h_e,
     LeavesDoomWith prog input (G.D T) (splitHash T) (splitPerm T) (splitListed ℓ) π h h_e
 
 /-! ## The bound -/
@@ -251,9 +251,10 @@ def SplitGroupEscape : Prop :=
 proof whose listed history has a group leaving leanVM's doom. -/
 def CertSplitGroupEscape : Prop :=
   ∀ (prog : LeanIsaProgram) (A : SplitAdversary) (Q : ℕ), Common.QueryCostAtMost A halfCost Q →
-    Pr{let r ← splitExperiment A}[Accepted prog r.2.1.1 (splitHash r.1) (splitPerm r.1) r.2.1.2 ∧
-        ∃ h h_e, LeavesDoom prog r.2.1.1 (splitHash r.1) (splitPerm r.1) (splitListed r.2.2)
-          r.2.1.2 h h_e] ≤
+    Pr{let r ← splitExperiment A}[
+        Accepted (seededLeanVm prog r.2.1.1) (splitHash r.1) (splitPerm r.1) r.2.1.2 ∧
+        ∃ h h_e, LeavesDoom (seededLeanVm prog r.2.1.1) (splitHash r.1) (splitPerm r.1)
+          (splitListed r.2.2) r.2.1.2 h h_e] ≤
       min 1 ((Q + verifierQueries : ℕ) * (2 : ℝ≥0∞)⁻¹ ^ 128 +
         eOrd (Q + 2 * ivBlocks prog + 2 * verifierQueries) +
         (Q + verifierQueries : ℕ) * eCouple (verifierQueries + 1)
@@ -263,8 +264,8 @@ def CertSplitGroupEscape : Prop :=
 listing read off the half queries: the same bound. -/
 def WitnessEscapeSplit : Prop :=
   ∀ (prog : LeanIsaProgram) (A : SplitAdversary) (Q : ℕ), Common.QueryCostAtMost A halfCost Q →
-    Pr{let r ← splitExperiment A}[WitnessEscape prog r.2.1.1 (splitHash r.1) (splitPerm r.1)
-        (splitListed r.2.2) r.2.1.2] ≤
+    Pr{let r ← splitExperiment A}[WitnessEscape (seededLeanVm prog r.2.1.1) (splitHash r.1)
+        (splitPerm r.1) (splitListed r.2.2) r.2.1.2] ≤
       min 1 ((Q + verifierQueries : ℕ) * (2 : ℝ≥0∞)⁻¹ ^ 128 +
         eOrd (Q + 2 * ivBlocks prog + 2 * verifierQueries) +
         (Q + verifierQueries : ℕ) * eCouple (verifierQueries + 1)

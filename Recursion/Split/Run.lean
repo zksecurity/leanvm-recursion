@@ -115,8 +115,8 @@ theorem queriesUnder_answered (impl : QueryImpl KeccakCalls Option) {α : Type} 
 /-- **A listed group makes the listed run accept**: a nonempty listed history is a completed run,
 whose verdict is the full run's. -/
 theorem listed_accepted {T : Tables} {ℓA : SplitLog} {π : Proof}
-    (hacc : Accepted prog input (splitHash T) (splitPerm T) π)
-    (hne : listedHistory prog input (splitHash T) (splitPerm T) (splitListed ℓA) π ≠ []) :
+    (hacc : Accepted (seededLeanVm prog input) (splitHash T) (splitPerm T) π)
+    (hne : listedHistory (seededLeanVm prog input) (splitHash T) (splitPerm T) (splitListed ℓA) π ≠ []) :
     Rom.verify (listedTable prog (splitHash T) (splitListed ℓA)) (splitPerm T) (seedOf prog input)
       (programOf prog input) π = some true := by
   set H := listedTable prog (splitHash T) (splitListed ℓA)

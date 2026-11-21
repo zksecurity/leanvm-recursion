@@ -236,7 +236,7 @@ theorem listedTable_mono {L L' : List Bytes} (hL : L ⊆ L') :
 
 /-- A history read on a list without a collision is an interactive run. -/
 theorem reachable_listedHistory {L : List Bytes} (hinj : AnswersInj (listedTable prog hash L))
-    (π : Proof) : (programOf prog input).Reachable (listedHistory prog input hash perm L π) := by
+    (π : Proof) : (programOf prog input).Reachable (listedHistory (seededLeanVm prog input) hash perm L π) := by
   unfold listedHistory extractedHistory extractedFrom
   split
   · split
@@ -250,9 +250,9 @@ theorem reachable_listedHistory {L : List Bytes} (hinj : AnswersInj (listedTable
 no collision, unless the run on `L` stops. -/
 theorem listedHistory_readsFewer {L L' : List Bytes} (hL : L ⊆ L')
     (hinj : AnswersInj (listedTable prog hash L')) (π : Proof) :
-    listedHistory prog input hash perm L π = [] ∨
-      ReadsFewer (listedHistory prog input hash perm L π)
-        (listedHistory prog input hash perm L' π) := by
+    listedHistory (seededLeanVm prog input) hash perm L π = [] ∨
+      ReadsFewer (listedHistory (seededLeanVm prog input) hash perm L π)
+        (listedHistory (seededLeanVm prog input) hash perm L' π) := by
   unfold listedHistory extractedHistory extractedFrom
   split
   · rename_i seed hseed
@@ -269,7 +269,7 @@ theorem listedHistory_readsFewer {L L' : List Bytes} (hL : L ⊆ L')
 /-! ## The escape -/
 
 /-- **An escape on a smaller list is a bad challenge of the larger one.** -/
-theorem leavesDoom_badChallenges : EscapeInBadChallenges prog input := by
+theorem leavesDoom_badChallenges : EscapeInBadChallenges (seededLeanVm prog input) := by
   intro hash perm L L' π h h_e hL hcol hesc hopen
   obtain ⟨hpre, hb, ⟨hh, hnb, p, hpa, hmove⟩, hD, hD'⟩ := hesc
   have hinj' : AnswersInj (listedTable prog hash L') := by
@@ -277,8 +277,8 @@ theorem leavesDoom_badChallenges : EscapeInBadChallenges prog input := by
     exact hcol (collision_of_not_answersInj hn)
   have hinj : AnswersInj (listedTable prog hash L) := fun x y v hx hy ↦
     hinj' x y v (listedTable_mono prog hL x v hx) (listedTable_mono prog hL y v hy)
-  set hist := listedHistory prog input hash perm L π
-  set hist' := listedHistory prog input hash perm L' π
+  set hist := listedHistory (seededLeanVm prog input) hash perm L π
+  set hist' := listedHistory (seededLeanVm prog input) hash perm L' π
   have hne : hist ≠ [] := by
     intro h0
     rw [h0, List.prefix_nil] at hpre

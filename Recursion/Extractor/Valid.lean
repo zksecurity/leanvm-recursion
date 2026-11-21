@@ -30,7 +30,7 @@ input. -/
 theorem extractE_valid {prog : LeanIsaProgram} {input : PublicInput}
     {hash : Bytes → Option Digest} {pre : Digest → ℕ → Option Bytes}
     {perm : KeccakState → Option KeccakState} {π : Proof} {t : Execution prog}
-    (h : extractE prog input hash pre perm π = some t) : ValidExecution prog input t := by
+    (h : extractE (seededLeanVm prog input) hash pre perm π = some t) : ValidExecution prog input t := by
   simp only [extractE, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
   obtain ⟨_, -, _, -, _, -, _, -, ht⟩ := h
   exact Halting.candidateExecutionIn_valid ht

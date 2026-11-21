@@ -36,8 +36,9 @@ claim `(Φ_i, σ_i)` (the running weight `runW` of the state, and its target) an
   break of awareness.
 
 **The statement** (`ErasureCore`): for hash and permutation answers at which the verifier accepts,
-if the extractor `extractE` on the list's index returns no valid execution, then an input outside
-the list was hashed (`Unlisted`), two listed inputs collide (`Collision`), R holds, or Q holds at
+if the extractor `extractE` on the list's index returns no execution of the kind the verifier names
+(`SeededVerifier.valid`: for leanVM's verifier a valid execution for the public input), then an
+input outside the list was hashed (`Unlisted`), two listed inputs collide (`Collision`), R holds, or Q holds at
 some level. Its proof uses two facts of the deployed thresholds, stated as `ThresholdsSeparate`:
 `A_i ≥ 2^κ_i + 1` and `t_i < A_i` at every level of every announced shape.
 
@@ -123,41 +124,41 @@ def QueryPassLast (o : OpeningRun) (cs : List (ℕ × ℕ × Word)) : Prop :=
 
 /-! ## The events -/
 
-variable (prog : LeanIsaProgram) (input : PublicInput)
+variable (V : SeededVerifier)
 
 /-- **R, a bad group without an opening**: the run accepts, and a group of the listed history has
 challenges that are bad on its boundary. -/
 def BadGroup (hash : Bytes → Option Digest) (perm : KeccakState → Option KeccakState)
     (L : List Bytes) (π : Proof) : Prop :=
-  Accepted prog input hash perm π ∧ ∃ h₁ h₂, h₂ <+: listedHistory prog input hash perm L π ∧
-    Boundary h₁ ∧ GroupEnd (programOf prog input) h₁ h₂ ∧ BadChallenges prog input h₁ h₂
+  Accepted V hash perm π ∧ ∃ h₁ h₂, h₂ <+: listedHistory V hash perm L π ∧
+    Boundary h₁ ∧ GroupEnd V.program h₁ h₂ ∧ BadChallenges V h₁ h₂
 
 /-- **Q at level `i`, an unsupported member passes a query group**: the run accepts, and on its
 listed history an unsupported member passes the query group of level `i`, or `i` is the last level
 and the unsupported residual passes it. -/
 def QueryPassAt (hash : Bytes → Option Digest) (perm : KeccakState → Option KeccakState)
     (L : List Bytes) (π : Proof) (i : ℕ) : Prop :=
-  Accepted prog input hash perm π ∧
-    ∃ o, openingRun prog input (listedHistory prog input hash perm L π) = some o ∧
-      let cs := commits (listedHistory prog input hash perm L π)
+  Accepted V hash perm π ∧
+    ∃ o, openingRun V (listedHistory V hash perm L π) = some o ∧
+      let cs := commits (listedHistory V hash perm L π)
       (i < o.mids.length ∧ QueryPassMid o cs i) ∨ (i = o.mids.length ∧ QueryPassLast o cs)
 
 /-- **The word of commitment `i` is complete on the list**: its root, the `i`-th of the listed
 roots, is complete under the answers the list explains. -/
 def WordComplete (hash : Bytes → Option Digest) (perm : KeccakState → Option KeccakState)
     (L : List Bytes) (π : Proof) (i : ℕ) : Prop :=
-  ∃ r, (listedRoots prog input hash perm L π)[i]? = some r ∧ Complete (listedTable prog hash L) r
+  ∃ r, (listedRoots V hash perm L π)[i]? = some r ∧ Complete (listedTable V.prog hash L) r
 
 /-- **Q over a complete word**: Q at a level whose committed word the list holds completely. -/
 def QueryPassComplete (hash : Bytes → Option Digest) (perm : KeccakState → Option KeccakState)
     (L : List Bytes) (π : Proof) : Prop :=
-  ∃ i, QueryPassAt prog input hash perm L π i ∧ WordComplete prog input hash perm L π i
+  ∃ i, QueryPassAt V hash perm L π i ∧ WordComplete V hash perm L π i
 
 /-- **Q over an incomplete word**, a break of awareness: Q at a level whose committed word the
 list does not hold completely. -/
 def QueryPassIncomplete (hash : Bytes → Option Digest) (perm : KeccakState → Option KeccakState)
     (L : List Bytes) (π : Proof) : Prop :=
-  ∃ i, QueryPassAt prog input hash perm L π i ∧ ¬ WordComplete prog input hash perm L π i
+  ∃ i, QueryPassAt V hash perm L π i ∧ ¬ WordComplete V hash perm L π i
 
 /-! ## The statement -/
 
@@ -171,16 +172,15 @@ def ThresholdsSeparate : Prop :=
 
 /-- **The statement about one proof, for the erasure-decoding extractor** (theorem E): at hash and
 permutation answers at which the verifier accepts, if the extractor on the list's index returns no
-valid execution, then the run hashed an input outside the list, two listed inputs collide, a group
-without an opening has bad challenges, or an unsupported member or residual passes a query
-group. -/
+execution that the verifier's extracted executions are to satisfy (`V.valid`), then the run hashed
+an input outside the list, two listed inputs collide, a group without an opening has bad
+challenges, or an unsupported member or residual passes a query group. -/
 def ErasureCore : Prop :=
   ∀ (hash : Bytes → Option Digest) (perm : KeccakState → Option KeccakState) (L : List Bytes)
-    (π : Proof), Accepted prog input hash perm π →
-    (¬ ∃ t, extractE prog input hash (listIndex hash L) perm π = some t ∧
-      ValidExecution prog input t) →
-    Unlisted prog input hash perm L π ∨ Collision prog hash L ∨
-      BadGroup prog input hash perm L π ∨ ∃ i, QueryPassAt prog input hash perm L π i
+    (π : Proof), Accepted V hash perm π →
+    (¬ ∃ t, extractE V hash (listIndex hash L) perm π = some t ∧ V.valid t) →
+    Unlisted V hash perm L π ∨ Collision V.prog hash L ∨
+      BadGroup V hash perm L π ∨ ∃ i, QueryPassAt V hash perm L π i
 
 /-! ## The bad sets on a larger list -/
 
@@ -190,13 +190,13 @@ read on `L'`, a group of the history at a reachable boundary, with the same even
 words, whose challenges are bad on that boundary. -/
 def BadGroupOnLargerList : Prop :=
   ∀ (hash : Bytes → Option Digest) (perm : KeccakState → Option KeccakState) (L L' : List Bytes)
-    (π : Proof) (h h_e : List Ev), L ⊆ L' → ¬ Collision prog hash L' →
-    h_e <+: listedHistory prog input hash perm L π → Boundary h →
-    GroupEnd (programOf prog input) h h_e → BadChallenges prog input h h_e →
-    ∃ h' h'_e, h'_e <+: listedHistory prog input hash perm L' π ∧ ReadsFewer h_e h'_e ∧
+    (π : Proof) (h h_e : List Ev), L ⊆ L' → ¬ Collision V.prog hash L' →
+    h_e <+: listedHistory V hash perm L π → Boundary h →
+    GroupEnd V.program h h_e → BadChallenges V h h_e →
+    ∃ h' h'_e, h'_e <+: listedHistory V hash perm L' π ∧ ReadsFewer h_e h'_e ∧
       h'.length = h.length ∧ h' <+: h'_e ∧ Boundary h' ∧
-      GroupEnd (programOf prog input) h' h'_e ∧ (programOf prog input).Reachable h'_e ∧
-      BadChallenges prog input h' h'_e
+      GroupEnd V.program h' h'_e ∧ V.program.Reachable h'_e ∧
+      BadChallenges V h' h'_e
 
 /-- **Q over a complete word on a larger list**: for lists `L ⊆ L'` with no collision among the
 inputs of `L'` (the IV input included), if the run through `L` accepts and Q holds at level `i`
@@ -204,12 +204,12 @@ with the level's word complete on `L`, then the values of the opening are the sa
 and on `L'` Q holds at level `i` or a group without an opening has bad challenges. -/
 def QueryPassOnLargerList : Prop :=
   ∀ (hash : Bytes → Option Digest) (perm : KeccakState → Option KeccakState) (L L' : List Bytes)
-    (π : Proof) (i : ℕ), L ⊆ L' → ¬ Collision prog hash L' →
-    Accepted prog input (listedTable prog hash L) perm π →
-    QueryPassAt prog input hash perm L π i → WordComplete prog input hash perm L π i →
-    openingRun prog input (listedHistory prog input hash perm L' π) =
-        openingRun prog input (listedHistory prog input hash perm L π) ∧
-      (QueryPassAt prog input hash perm L' π i ∨ BadGroup prog input hash perm L' π)
+    (π : Proof) (i : ℕ), L ⊆ L' → ¬ Collision V.prog hash L' →
+    Accepted V (listedTable V.prog hash L) perm π →
+    QueryPassAt V hash perm L π i → WordComplete V hash perm L π i →
+    openingRun V (listedHistory V hash perm L' π) =
+        openingRun V (listedHistory V hash perm L π) ∧
+      (QueryPassAt V hash perm L' π i ∨ BadGroup V hash perm L' π)
 
 /-! ## The densities -/
 
@@ -274,7 +274,7 @@ def QueryPassDensityLast : Prop :=
 boundary: R and Q are never charged to the same group. -/
 def QueryGroupNotBad : Prop :=
   ∀ (d t i : ℕ) (h₀ l : List Ev) (g : List ℕ × E × List (List K)),
-    (queryFrag d t i).after l = some (.ret g) → ¬ BadChallenges prog input h₀ (h₀ ++ l)
+    (queryFrag d t i).after l = some (.ret g) → ¬ BadChallenges V h₀ (h₀ ++ l)
 
 end
 end Recursion

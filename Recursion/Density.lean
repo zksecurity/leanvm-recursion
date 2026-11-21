@@ -33,7 +33,7 @@ open scoped ENNReal
 /-- **The bad challenges are rare**: at every reachable boundary, the share of the challenges that
 are bad on it, discounted by the proof of work before the group, is at most `2^-128`. -/
 theorem badChallenges_rare (prog : LeanIsaProgram) (input : PublicInput) :
-    BadChallengesDensity prog input := by
+    BadChallengesDensity (seededLeanVm prog input) := by
   intro h p hr hb hp
   by_cases hT : Density.TailAt prog input h
   · exact Density.whirDensity h p hr hb hp hT

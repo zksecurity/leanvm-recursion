@@ -49,7 +49,7 @@ theorem escapeGameDecides (prog : LeanIsaProgram) (input : PublicInput)
     (hash : Bytes → Option Digest) (perm : KeccakState → Option KeccakState) (L : List Bytes)
     (π : Proof) :
     escapeGame prog input hash perm L π = true ↔
-      ¬ Collision prog hash L ∧ WitnessEscape prog input hash perm L π :=
+      ¬ Collision prog hash L ∧ WitnessEscape (seededLeanVm prog input) hash perm L π :=
   Doom.escapeGameWith_iff prog input (Doom.listsStacks_stackCands prog)
     (Doom.keccakDecides (Doom.listsStacks_stackCands prog)
       (Doom.stackedDecides (Doom.listsStacks_stackCands prog))) hash perm L π

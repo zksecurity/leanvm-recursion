@@ -14,7 +14,7 @@ public import LeanVM.Protocol.Extraction.Defs
 /-!
 # The erasure-decoding extractor
 
-The extractor for one proof (`extractE`) reads the list of hash inputs only through its index
+The extractor for one proof of a seeded verifier `V` (`extractE V`) reads the list of hash inputs only through its index
 `pre`: `pre d len` is the one listed input of `len` bytes with the digest `d`, and nothing when no
 listed input of that length has the digest or more than one distinct listed input has it. For the
 list `L` the index is leanVM's `preimage` of the pairs `(x, hash x)` of the listed `x`
@@ -28,8 +28,8 @@ list `L` the index is leanVM's `preimage` of the pairs `(x, hash x)` of the list
    preimage of the leaf's width, and a column below a digest that the index does not answer holds
    the empty leaf. If the run does not accept there is no output.
 2. **The opening's values** (`openingRun`). The history splits where the verifier has batched its
-   claims on the stack (`openingFront`); from there the WHIR opening is followed level by level
-   (`walkOpening`): the state and the fold challenges at the end of a level's fold rounds, and the
+   claims on the stack (the verifier's `front`, for leanVM's verifier `openingFront`); from there
+   the WHIR opening is followed level by level (`walkOpening`): the state and the fold challenges at the end of a level's fold rounds, and the
    values the level reads after them (`MidValues`, and `FinValues` at the last level).
 3. **The backward pass** (`backward`). From the residual, at every level `i` from the last to the
    first: the encoding `enc` of the message held, the fold of the committed word with the level's
@@ -39,7 +39,8 @@ list `L` the index is leanVM's `preimage` of the pairs `(x, hash x)` of the list
    columns' points, then leanVM's inverse transform `novelInv` on the first `2^κ_i` points, limb by
    limb). The lanes of level `i ≥ 1` joined, lane bits low, are the message of level `i - 1`
    (`joinLanes`); the lanes of level `0` are the stack, lane bits high (`stackOfLanes`).
-4. **The run** of the stack: leanVM's `candidateExecutionIn` at the announced layout.
+4. **The run** of the stack: leanVM's `candidateExecutionIn` at the announced layout, for the
+   public input of memory words `0` and `1`.
 -/
 
 namespace Recursion
@@ -130,38 +131,22 @@ def xrunWith {α : Type} : VerifierProgram α → VerifierProgramState → List 
 
 end Replay
 
-variable (prog : LeanIsaProgram) (input : PublicInput)
+variable (V : SeededVerifier)
 
 /-- **The replay**: the history of the seeded verifier's run on the proof, with the hash answered
 through the index `pre` and the permutation's answers `perm`, every committed word inverted through
 the index; `none` unless the run accepts. -/
 def replayHistory (hash : Bytes → Option Digest) (pre : Digest → ℕ → Option Bytes)
     (perm : KeccakState → Option KeccakState) (π : Proof) : Option (List Ev) :=
-  match (seedOf prog input).run (m := Option) (indexAnswers prog hash pre) perm with
+  match V.seed.run (m := Option) (indexAnswers V.prog hash pre) perm with
   | some seed =>
-    match xrunWith (indexAnswers prog hash pre) perm (markedWord pre) (programOf prog input)
+    match xrunWith (indexAnswers V.prog hash pre) perm (markedWord pre) V.program
         ⟨⟨seed, []⟩, π.stream, π.openings, []⟩ [] with
     | some (true, s, hist) => if s.stream.isEmpty && s.openings.isEmpty then some hist else none
     | _ => none
   | none => none
 
 /-! ## The opening's values -/
-
-/-- **The verifier up to the stacked opening's batching challenge**: the announced layout and rate,
-the claims the opening batches, and the batching challenge. -/
-def openingFront (bytecode : List K) (publicInput : Digest) :
-    VerifierProgram ((Layout × ℕ) × List StackClaim × E) := do
-  let (layout, logInverseRate) ← readAnnouncedSizes bytecode
-  commitStack layout.stackLog logInverseRate
-  let bus ← verifyBusBalance computedBytecodeValue layout
-  let claims ← tablePhaseClaims layout bus
-  let publicClaims ← publicInputPhase layout publicInput
-  let claims := claims ++ publicClaims
-  let (claims, keccakPoint, keccakSlices) ← keccakPhaseClaims layout claims
-  let (ringTarget, ringWeight) ← ringSwitch keccakPoint keccakSlices
-  let ρ ← VerifierProgram.sampleChallenge
-  return ((layout, logInverseRate),
-    ringSwitchClaim layout ringTarget ringWeight :: claims.map (·.stackClaim layout), ρ)
 
 /-- **What a level with a next commitment reads after its fold rounds**: the out-of-domain point,
 the answer and its intro polynomial, the positions, the challenge `λ`, the opened rows and the
@@ -264,10 +249,10 @@ structure OpeningRun where
   last : (WhirStateT × List E) × FinValues
 
 /-- **The values of the WHIR opening along the history `h`**: where the verifier's run on `h` has
-batched its claims, the announced shape's levels walked from the opening's first round
-polynomial. -/
+batched its claims (its `front` returns), the announced shape's levels walked from the opening's
+first round polynomial. -/
 def openingRun (h : List Ev) : Option OpeningRun :=
-  match (openingFront (bytecodeWords prog) (publicInputDigest input)).retSplit h with
+  match V.front.retSplit h with
   | some (((layout, R), claims, ρ), _, l) =>
     match Whir.ladder layout.stackLog R with
     | some levels =>
@@ -342,14 +327,14 @@ def stackOfLanes (μ κ : ℕ) (g : ℕ → ℕ → E) : Vector K (2 ^ μ) :=
 permutation's answers and the proof: the replay's history, the values of its WHIR opening, the lanes
 of level `0` from the backward pass, and the execution of their stack at the announced layout. -/
 def extractE (hash : Bytes → Option Digest) (pre : Digest → ℕ → Option Bytes)
-    (perm : KeccakState → Option KeccakState) (π : Proof) : Option (Execution prog) := do
-  let h ← replayHistory prog input hash pre perm π
-  let o ← openingRun prog input h
+    (perm : KeccakState → Option KeccakState) (π : Proof) : Option (Execution V.prog) := do
+  let h ← replayHistory V hash pre perm π
+  let o ← openingRun V h
   let level₀ ← o.levels.head?
   let g ← backward o.layout.stackLog (commits h) 0 0 o.levels
     (o.mids.map (·.1.2) ++ [o.last.1.2]) o.last.2.residual
   Extraction.candidateExecutionIn (Extraction.powIndex o.layout.logMemory)
-    (Extraction.powIndex prog.logSize) prog input
+    (Extraction.powIndex V.prog.logSize) V.prog V.publicInput
     o.layout (stackOfLanes o.layout.stackLog (o.layout.stackLog - level₀.fold) g)
 
 end

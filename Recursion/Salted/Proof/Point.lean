@@ -525,7 +525,7 @@ theorem queryPoint_level {h : List Ev} {q : QueryPoint} (hq : queryPoint prog in
 work is a start of a query group with `o`'s values at level `j`**, and the history goes on with a
 run of the query group that returns `o`'s positions, `λ` and rows of level `j`. -/
 theorem queryPoint_of_openingRun {H : List Ev} {o : OpeningRun}
-    (ho : openingRun prog input H = some o) {j : ℕ} (hj : j ≤ o.mids.length) :
+    (ho : openingRun (seededLeanVm prog input) H = some o) {j : ℕ} (hj : j ≤ o.mids.length) :
     ∃ pre e g q, queryPoint prog input pre = some q ∧ pre ++ e <+: H ∧ q.frag.after e = some (.ret g) ∧
       q.layout = o.layout ∧ q.rate = o.rate ∧ q.claims = o.claims ∧ q.batching = o.batching ∧
       q.levels = o.levels ∧ q.pt.k = j ∧
