@@ -53,6 +53,7 @@ public import Recursion.NodeExtractor.RingCost
 public import Recursion.NodeExtractor.BusCost
 public import Recursion.NodeExtractor.LayoutCost
 public import Recursion.NodeExtractor.Front
+public import Recursion.NodeExtractor.FrontCost
 
 /-!
 # The end theorem
@@ -1083,6 +1084,35 @@ theorem frontRun (H : Bytes → Option Digest) (bytecode : List K) (publicInput 
   NodeExtractor.vrun_openingFront₂ H bytecode publicInput second s
 
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier in
+/-- **The front with a second public digest, compiled**: on a state of the invariant and a bytecode
+of at most `BL < 2^63` words, the compiled front computes `frontS` at a price of at most
+`frontPrice BL r` for a state of `r` roots; what it returns from such a state is a state of the
+invariant with one root more, the layout of a stack of log-size at most `30`, a rate of at most `4`,
+and at most `200` claims of bounded data. -/
+theorem frontCompiled (P : Cost.MachineProgram) (hP : Cost.Includes P NodeExtractor.frontSC.costDeps)
+    (bytecode : List K) (publicInput second : Digest) (L BL : ℕ) (s : VerifierProgramState)
+    (h : NodeExtractor.Inv L s) (hb : bytecode.length ≤ BL) (hBL : BL < 2 ^ 63) :
+    Cost.RunsBody P NodeExtractor.frontSC.costIdx [Cost.encodeValue bytecode,
+        Cost.encodeValue publicInput, Cost.encodeValue second, Cost.encodeValue s]
+        (Cost.encodeValue (NodeExtractor.frontS bytecode publicInput second s))
+        (Cost.machineCost P NodeExtractor.frontSC.costIdx [Cost.encodeValue bytecode,
+          Cost.encodeValue publicInput, Cost.encodeValue second, Cost.encodeValue s]) ∧
+      Cost.machineCost P NodeExtractor.frontSC.costIdx [Cost.encodeValue bytecode,
+          Cost.encodeValue publicInput, Cost.encodeValue second, Cost.encodeValue s] ≤
+        NodeExtractor.frontPrice BL s.roots.length ∧
+      ∀ r, NodeExtractor.frontS bytecode publicInput second s = some r →
+        NodeExtractor.Inv L r.2 ∧ r.2.roots.length = s.roots.length + 1 ∧
+          r.1.1.1.stackLog ≤ 30 ∧ r.1.1.2 ≤ 4 ∧ r.1.2.1.length ≤ 200 ∧
+          ∀ c ∈ r.1.2.1, c.Ok 64 :=
+  ⟨NodeExtractor.frontSC.costSpec P hP bytecode publicInput second s,
+    NodeExtractor.frontSC_cost P hP bytecode publicInput second s h hb hBL,
+    fun _ hr ↦ NodeExtractor.frontS_ok h hr⟩
+
+/-- **The front's price at the largest shape**: a bytecode of `2^34` words, a state with no root. -/
+theorem frontFigure : NodeExtractor.frontPrice (2 ^ 34) 0 ≤ 2 ^ 52 := by
+  decide
+
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier in
 /-- **The stack's commitment, compiled**: on a state whose sponge has at most four pending lanes
 and word-sized tags, the compiled function computes `commitStackS` at a price of at most
 `commitPrice r + 4000` for the state's `r` roots; and `commitStackS` is the run of the verifier's
@@ -1635,3 +1665,11 @@ end Recursion
 /-- info: 'Recursion.frontRun' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Recursion.frontRun
+
+/-- info: 'Recursion.frontCompiled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.frontCompiled
+
+/-- info: 'Recursion.frontFigure' depends on axioms: [propext] -/
+#guard_msgs in
+#print axioms Recursion.frontFigure
