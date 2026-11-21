@@ -93,14 +93,13 @@ accepted by the deferring verifier with a second public digest under the seed. -
       Id.run (SecondDigest.verifyDeferredWithHash₂ (m := Id) keccakF1600 (keyedHash seed)
         G.bytecode seed (saltedStatementDigest seed s) seed claim π) = true
 
-/-- **The nodes the walk meets** in the tree under `seed` from the output `o`, `depth` levels down:
-a level and remaining depth adding to `depth`, a subtree within the tree, and the root's statement
-and proof or a child's. -/
-@[expose] def MeetsNode (C : ℕ) (seed : Digest) (depth : ℕ) (o : TreeOutput) (l d : ℕ) (s : NodeStatement)
-    (π : Proof) : Prop :=
+/-- **The nodes the walk meets below the root** in the tree under `seed` from the output `o`,
+`depth` levels down: a level and remaining depth adding to `depth`, a subtree within the tree, a
+child's statement and proof. -/
+@[expose] def MeetsNode (C : ℕ) (seed : Digest) (depth : ℕ) (o : TreeOutput) (l d : ℕ)
+    (s : NodeStatement) (π : Proof) : Prop :=
   l + d = depth ∧ (∀ m ∈ extractNodes (nodeDecodingAt G seed o.list) l d s π,
-    m ∈ saltedTree G seed depth o) ∧
-    ((l = 0 ∧ s = o.statement ∧ π = o.proof) ∨ ChildKey G C seed s π)
+    m ∈ saltedTree G seed depth o) ∧ ChildKey G C seed s π
 
 theorem claims_le_sz (s : NodeStatement) :
     s.claims.xmss.length + s.claims.sphincs.length + s.deferredClaim.cells.length ≤ sz s := by
@@ -110,74 +109,105 @@ theorem claims_le_sz (s : NodeStatement) :
   have := length_le_sz s.deferredClaim.bytecodePoint
   omega
 
-/-- **The nodes the walk meets are within the bounds** of the walk's price. -/
-theorem walkNodes_meets (hKS : G.KnowledgeSound) {B C : ℕ} (hdec : G.DecodesWithin B C)
-    (hX : X.Extracts G) (seed : Digest) (depth : ℕ) (o : TreeOutput) (size : ℕ)
-    (hroot : sz o.statement + sz o.proof ≤ size) (hL : o.list.length ≤ size) :
-    WalkNodes (nodeDecodingAt G seed o.list) (treeProgramOf G X)
-      (.closure decodeIdx [encodeValue seed, encodeValue (keyState seed),
-        encodeValue (keyedIndexOf (ivInput G.program) seed o.list)])
-      (max size (childKeySize G X C)) (limbCount depth) (nodeDecodingPrice G X B C size)
-      (MeetsNode G C seed depth o) := by
-  unfold WalkNodes
-  intro l d s π ⟨hld, hsub, hkey⟩
+section Node
+
+variable (hKS : G.KnowledgeSound) {B C : ℕ} (hdec : G.DecodesWithin B C) (hX : X.Extracts G)
+  (seed : Digest) (L : List Bytes) (size : ℕ) (hL : L.length ≤ size)
+
+/-- The node's decoding's closure, over the seed, the key's state and the index of `L`. -/
+abbrev decodeVal (seed : Digest) (L : List Bytes) : MachineValue :=
+  .closure decodeIdx [encodeValue seed, encodeValue (keyState seed),
+    encodeValue (keyedIndexOf (ivInput G.program) seed L)]
+
+include hKS hdec hX hL in
+/-- **A child's statement and proof**: of size at most `childKeySize`, and its decoding within
+`childDecodingPrice`. -/
+theorem childKey_bounds {s : NodeStatement} {π : Proof} (hk : ChildKey G C seed s π) :
+    sz s + sz π ≤ childKeySize G X C ∧
+      appCost (treeProgramOf G X) (decodeVal G seed L) [encodeValue s, encodeValue π] ≤
+        childDecodingPrice G X B C size := by
+  obtain ⟨hC, hshape, claim, hacc⟩ := hk
   have hP : Includes (treeProgramOf G X) treePartsC.costDeps := treeProgram_includes G X
   have hD := list_fits size hL
-  obtain ⟨c, hrun, hc1, hc2⟩ := decodeBody_runs G X hKS hdec hX seed o.list hD s π
-  have happ : appCost (treeProgramOf G X) (.closure decodeIdx [encodeValue seed,
-      encodeValue (keyState seed), encodeValue (keyedIndexOf (ivInput G.program) seed o.list)])
-      [encodeValue s, encodeValue π] = c + 3 := by
+  obtain ⟨c, hrun, -, hc2⟩ := decodeBody_runs G X hKS hdec hX seed L hD s π
+  have happ : appCost (treeProgramOf G X) (decodeVal G seed L) [encodeValue s, encodeValue π] =
+      c + 3 := by
     rw [appCost_fn, List.cons_append, List.cons_append, List.cons_append, List.nil_append,
       machineCost_eq hrun]
     rfl
-  -- the statement's digest
-  have hcl := claims_le_sz s
-  have hN : s.claims.xmss.length + s.claims.sphincs.length ≤ max size C := by
-    rcases hkey with ⟨-, rfl, rfl⟩ | ⟨hC, -, -⟩
-    · exact le_max_of_le_left (by omega)
-    · exact le_max_of_le_right hC
-  have hM : s.deferredClaim.cells.length ≤ max size (Nat.log2 G.bytecode.length + 1) := by
-    rcases hkey with ⟨-, rfl, rfl⟩ | ⟨-, hshape, -⟩
-    · exact le_max_of_le_left (by omega)
-    · refine le_max_of_le_right ?_
-      rw [length_cells, hshape]
-  have hdig := saltedDigestOfC_cost (treeProgramOf G X) (by includes) seed (keyState seed) s hN hM
-  refine ⟨?_, ?_, ?_, ?_, ?_⟩
-  · -- the sizes
-    rcases hkey with ⟨-, rfl, rfl⟩ | ⟨hC, hshape, claim, hacc⟩
-    · exact hroot.trans (le_max_left _ _)
-    · refine le_trans ?_ (le_max_right _ _)
-      have h1 := sz_statement_le s
-      rw [hshape] at h1
-      have h2 := ((hX seed (saltedStatementDigest seed s) o.list _ _ π
-        (isListIndex_keyedIndexOf G.program seed o.list hD)).2 claim hacc).2
-      unfold childKeySize
-      nlinarith
-  · exact limbs_le_of_le (by omega)
-  · exact limbs_le_of_le (by omega)
-  · -- the decoding's price
-    rw [happ]
-    unfold nodeDecodingPrice
-    rcases hkey with ⟨-, rfl, rfl⟩ | ⟨-, -, claim, hacc⟩
-    · have hm := X.price_mono (show (indexLevels size, (encodeValue o.proof).size) ≤
-          (indexLevels size, size) from ⟨le_rfl, by simp only [sz] at hroot; omega⟩)
-      simp only at hm
-      omega
-    · have := hc2 claim hacc
-      omega
-  · -- the children
-    intro d' w hd hw
-    obtain ⟨hexp, hCc⟩ := nodeDecodingAt_explains G hKS hdec hw
-    obtain ⟨hseed, -, hrel, h16⟩ := hexp
-    have hseed' : w.seed = seed := by
-      rw [hseed]; exact publicInputDigest_ofDigest seed
-    refine ⟨h16, fun ch hch ↦ ⟨by omega, fun m hm ↦ hsub m ?_, Or.inr ⟨hCc ch hch, ?_⟩⟩⟩
-    · subst hd
-      exact (mem_extractNodes_succ _).2 (Or.inr ⟨w, hw, ch, hch, hm⟩)
-    · obtain ⟨hshape, hacc⟩ := hrel.2.2.1 ch hch
-      rw [hseed'] at hacc
-      exact ⟨hshape, ch.freshClaim, hacc⟩
+  have hM : s.deferredClaim.cells.length ≤ Nat.log2 G.bytecode.length + 1 := by
+    rw [length_cells, hshape]
+  have hdig := saltedDigestOfC_cost (treeProgramOf G X) (by includes) seed (keyState seed) s hC hM
+  refine ⟨?_, ?_⟩
+  · have h1 := sz_statement_le s
+    rw [hshape] at h1
+    have h2 := ((hX seed (saltedStatementDigest seed s) L _ _ π
+      (isListIndex_keyedIndexOf G.program seed L hD)).2 claim hacc).2
+    unfold childKeySize
+    simp only [sz] at h1 h2 ⊢
+    omega
+  · rw [happ]
+    have := hc2 claim hacc
+    unfold childDecodingPrice
+    omega
 
+include hKS hdec hX hL in
+/-- **The root's decoding**, its statement and proof of size at most `size`: within
+`rootDecodingPrice`. -/
+theorem root_bounds {s : NodeStatement} {π : Proof} (hroot : sz s + sz π ≤ size) :
+    appCost (treeProgramOf G X) (decodeVal G seed L) [encodeValue s, encodeValue π] ≤
+      rootDecodingPrice X B size := by
+  have hP : Includes (treeProgramOf G X) treePartsC.costDeps := treeProgram_includes G X
+  have hD := list_fits size hL
+  obtain ⟨c, hrun, hc1, -⟩ := decodeBody_runs G X hKS hdec hX seed L hD s π
+  have happ : appCost (treeProgramOf G X) (decodeVal G seed L) [encodeValue s, encodeValue π] =
+      c + 3 := by
+    rw [appCost_fn, List.cons_append, List.cons_append, List.cons_append, List.nil_append,
+      machineCost_eq hrun]
+    rfl
+  have hcl := claims_le_sz s
+  have hdig := saltedDigestOfC_cost (treeProgramOf G X) (by includes) seed (keyState seed) s
+    (N := size) (M := size) (by omega) (by omega)
+  have hm := X.price_mono (show (indexLevels size, (encodeValue π).size) ≤ (indexLevels size, size)
+    from ⟨le_rfl, by simp only [sz] at hroot; omega⟩)
+  simp only at hm
+  rw [happ]
+  unfold rootDecodingPrice
+  omega
+
+include hKS hdec in
+/-- **A decoded node's children** are at most `16`, each a child's statement and proof. -/
+theorem decoded_children {s : NodeStatement} {π : Proof} {w : SeedStatementAndWitness}
+    (hw : nodeDecodingAt G seed L s π = some w) :
+    w.witness.children.length ≤ 16 ∧ ∀ ch ∈ w.witness.children,
+      ChildKey G C seed ch.statement ch.proof := by
+  obtain ⟨hexp, hCc⟩ := nodeDecodingAt_explains G hKS hdec hw
+  obtain ⟨hseed, -, hrel, h16⟩ := hexp
+  have hseed' : w.seed = seed := by
+    rw [hseed]; exact publicInputDigest_ofDigest seed
+  refine ⟨h16, fun ch hch ↦ ⟨hCc ch hch, ?_⟩⟩
+  obtain ⟨hshape, hacc⟩ := hrel.2.2.1 ch hch
+  rw [hseed'] at hacc
+  exact ⟨hshape, ch.freshClaim, hacc⟩
+
+end Node
+
+/-- **The nodes the walk meets below the root are within the bounds** of the walk's price. -/
+theorem walkNodes_meets (hKS : G.KnowledgeSound) {B C : ℕ} (hdec : G.DecodesWithin B C)
+    (hX : X.Extracts G) (seed : Digest) (depth : ℕ) (o : TreeOutput) (size : ℕ)
+    (hL : o.list.length ≤ size) :
+    WalkNodes (nodeDecodingAt G seed o.list) (treeProgramOf G X) (decodeVal G seed o.list)
+      (childKeySize G X C) (limbCount depth) (childDecodingPrice G X B C size)
+      (MeetsNode G C seed depth o) := by
+  unfold WalkNodes
+  intro l d s π ⟨hld, hsub, hkey⟩
+  refine ⟨limbs_le_of_le (by omega), limbs_le_of_le (by omega),
+    (childKey_bounds G X hKS hdec hX seed o.list size hL hkey).2, fun d' w hd hw ↦ ?_⟩
+  obtain ⟨h16, hch⟩ := decoded_children G hKS hdec seed o.list hw
+  refine ⟨h16, fun ch hc ↦ ⟨⟨by omega, fun m hm ↦ hsub m ?_, hch ch hc⟩,
+    (childKey_bounds G X hKS hdec hX seed o.list size hL (hch ch hc)).1⟩⟩
+  subst hd
+  exact (mem_extractNodes_succ _).2 (Or.inr ⟨w, hw, ch, hc, hm⟩)
 
 /-! ## The extractor extracts -/
 
@@ -214,9 +244,16 @@ theorem saltedTreeExtractor_extracts (hKS : G.KnowledgeSound) {B C : ℕ}
     obtain ⟨ns, hns, hnl⟩ := hat
     rw [Salted.length_eq_of_distinctNodes hdist hns]
     exact hnl
-  have hwc := walkC_cost dec P decVal hdecSpec (by includes) nodes _ _ _ _
-    (walkNodes_meets G X hKS hdec hX seed depth o size hroot hLs) depth o.statement o.proof
-    ⟨by omega, fun m hm ↦ hm, Or.inl ⟨rfl, rfl, rfl⟩⟩ hlen
+  have hwc := walkC_cost dec P decVal hdecSpec (by includes) nodes _ _ _ _ _
+    (walkNodes_meets G X hKS hdec hX seed depth o size hLs) depth o.statement o.proof
+    (root_bounds G X hKS hdec hX seed o.list size hLs hroot) le_rfl
+    (by rw [limbs_of_lt (by norm_num : 1 < 2 ^ 64)]; exact one_le_limbs depth)
+    (fun d' w hd hw ↦ by
+      obtain ⟨h16, hch⟩ := decoded_children G hKS hdec seed o.list hw
+      refine ⟨h16, fun ch hc ↦ ⟨⟨by omega, fun m hm ↦ ?_, hch ch hc⟩,
+        (childKey_bounds G X hKS hdec hX seed o.list size hLs (hch ch hc)).1⟩⟩
+      subst hd
+      exact (mem_extractNodes_succ _).2 (Or.inr ⟨w, hw, ch, hc, hm⟩)) hlen
   -- the setup
   have hsetup := setupOfC.costSpec P (by includes) (ivInput G.program) seed r
   have hsetup_eq : setupOf (ivInput G.program) seed r = ⟨o.statement, o.proof, keyState seed, idx⟩ := by

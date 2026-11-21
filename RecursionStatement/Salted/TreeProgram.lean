@@ -38,11 +38,13 @@ of the decoding it outputs has a statement of at most `C` signature claims.
 **The budget** (`saltedTreeBudget G X B C depth nodes size`), for a tree of at most `nodes`
 distinct nodes, the depth `depth` and an output of size `size`: once for the tree the
 normalization, the key's state and the index of the list (`keyedIndexPrice`, at the index's levels
-`indexLevels size`); then the walk, at most `1 + 16·nodes` visits, each at most `visitPrice` with
-a table of at most `nodes` entries, statements and proofs of size at most the output's or a
-child's (`childKeySize`), levels of at most the depth's limbs, and the node's decoding
-(`nodeDecodingPrice`: the statement's digest under the seed, the node extractor's price at the
-output's size and its accepted price, and the decoder's bound `B`).
+`indexLevels size`); then the walk. A node enters the table after its children's subtrees, so the
+table holds only nodes below the root while it is searched, of statements and proofs of size at
+most a child's (`childKeySize`). A visit costs the table's test and the bookkeeping
+(`visitPrice`); the root's decoding (`rootDecodingPrice`: the statement's digest, the node
+extractor at the output's size, the decoder's bound `B`) is paid once, and every other node entered
+pays its decoding (`childDecodingPrice`: the node extractor's accepted price) and `16` visits of its
+children.
 
 **The end statement** (`SaltedAggregationSoundnessOfNodeExtractor`): `SaltedAggregationSoundness`
 with the tree extractor this program is, so without a hypothesis on a tree extractor. For a
@@ -153,22 +155,31 @@ the deferring verifier accepts. -/
 def childKeySize (X : NodeExtractor) (C : ℕ) : ℕ :=
   11 * C + 5 * Nat.log2 G.bytecode.length + 15 + X.acceptedSize
 
-/-- **A node's decoding**: the statement's digest under the seed (at most the output's size or `C`
-claims, at most the output's size or `log₂ |bytecode| + 1` cells), the node extractor at the
-output's size or on an accepted proof, the guest decoder's bound `B`, and `43`. -/
-def nodeDecodingPrice (X : NodeExtractor) (B C size : ℕ) : ℕ :=
-  statementDigestBudget (max size C) (max size (Nat.log2 G.bytecode.length + 1)) +
-    X.price (indexLevels size) size + X.acceptedPrice (indexLevels size) + B + 43
+/-- **The root's decoding**: the statement's digest under the seed (at most the output's size in
+claims and cells), the node extractor at the output's size, the guest decoder's bound `B`, and
+`43`. -/
+def rootDecodingPrice (X : NodeExtractor) (B size : ℕ) : ℕ :=
+  statementDigestBudget size size + X.price (indexLevels size) size + B + 43
+
+/-- **A child's decoding**: the statement's digest under the seed (at most `C` claims and
+`log₂ |bytecode| + 1` cells), the node extractor on an accepted proof, the guest decoder's bound
+`B`, and `43`. -/
+def childDecodingPrice (X : NodeExtractor) (B C size : ℕ) : ℕ :=
+  statementDigestBudget C (Nat.log2 G.bytecode.length + 1) + X.acceptedPrice (indexLevels size) +
+    B + 43
 
 /-- **The salted tree extractor's budget** at the depth `depth`, for a tree of at most `nodes`
 distinct nodes, on an output of size `size`: the normalization (`250` per size), the key's state,
-the index of the list and `19` once; at most `1 + 16·nodes` visits of the walk at `visitPrice`, and
-`60` for the entry. -/
+the index of the list and `19` once; the walk: the root's decoding, a visit's table test and
+bookkeeping (`visitPrice`, a table of at most `nodes` entries of children's statements and proofs,
+levels of at most the depth's limbs) `17` times and, for each of at most `nodes` nodes entered, its
+decoding and `16` visits; and `108` for the entry and the walk's own steps. -/
 def saltedTreeBudget (X : NodeExtractor) (B C depth nodes size : ℕ) : ℕ :=
   250 * size + 2 * keccakBlockBudget +
     keyedIndexPrice size (indexLevels size) (indexLimbs (indexLevels size)) + 19 +
-    visitPrice nodes (max size (childKeySize G X C)) (limbCount depth)
-        (nodeDecodingPrice G X B C size) * (1 + 16 * nodes) + 60
+    rootDecodingPrice X B size + 17 * visitPrice nodes (childKeySize G X C) (limbCount depth) +
+    (16 * visitPrice nodes (childKeySize G X C) (limbCount depth) +
+      childDecodingPrice G X B C size) * nodes + 108
 
 /-! ## The end statement -/
 
