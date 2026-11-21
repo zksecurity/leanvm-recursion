@@ -30,15 +30,32 @@ open scoped ENNReal
 
 @[expose] public section
 
+/-- **The bad challenges of a seeded verifier with a computed doom are rare**: at every reachable
+boundary, the share of the challenges that are bad on it, discounted by the proof of work before
+the group, is at most `2^-128`. -/
+theorem badChallenges_rare_of {V : SeededVerifier}
+    {dm : Doom.CandSource V.prog → Doom.DoomTail V.prog → List Ev → Bool}
+    (F : Density.ComputedDoom V dm) : BadChallengesDensity V := by
+  intro h p hr hb hp
+  by_cases hT : Density.TailAtD V.prog V.program dm h
+  · exact Density.whirDensity F h p hr hb hp hT
+  · exact Density.frontDensity F h p hr hb hp ((F.split h hr).resolve_right hT) hT
+
+/-- **leanVM's computed doom** is a computed doom of leanVM's verifier, with leanVM's
+specification at a family of candidates (`frontSpec`). -/
+theorem leanVmComputedDoom (prog : LeanIsaProgram) (input : PublicInput) :
+    Density.ComputedDoom (seededLeanVm prog input) (Doom.leanVmWith deployedSegments prog input) where
+  dm_iff h hr := leanVmDoomDecides prog input h hr
+  doom_nil := Doom.leanVmCert_D_nil
+  grind_le _ hr := LeanVM.Protocol.EndToEnd.Sound.grindBits_le_of_reachable _ _ hr
+  front Cl hCl := ⟨Density.frontSpec prog input Cl hCl, Density.decides_frontSpecWith prog input Cl hCl⟩
+  split h hr := Density.doom_split prog input h hr
+
 /-- **The bad challenges are rare**: at every reachable boundary, the share of the challenges that
 are bad on it, discounted by the proof of work before the group, is at most `2^-128`. -/
 theorem badChallenges_rare (prog : LeanIsaProgram) (input : PublicInput) :
-    BadChallengesDensity (seededLeanVm prog input) := by
-  intro h p hr hb hp
-  by_cases hT : Density.TailAt prog input h
-  · exact Density.whirDensity h p hr hb hp hT
-  · exact Density.frontDensity prog input h p hr hb hp
-      ((Density.doom_split prog input h hr).resolve_right hT) hT
+    BadChallengesDensity (seededLeanVm prog input) :=
+  badChallenges_rare_of (leanVmComputedDoom prog input)
 
 end
 end Recursion

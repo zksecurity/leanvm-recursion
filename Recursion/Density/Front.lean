@@ -178,56 +178,58 @@ theorem esc_le_esc {P : VerifierProgram Bool} {D D' : List Ev → Prop} {h : Lis
 
 /-! ## The candidate family of a boundary -/
 
-variable (prog : LeanIsaProgram) (input : PublicInput)
+variable (V : SeededVerifier)
 
 /-- **A doomed reading of `h`**: a reachable history with fewer columns than `h`, doomed for
 leanVM's certificate. -/
 def DoomedReading (h r : List Ev) : Prop :=
-  ReadsFewer r h ∧ (programOf prog input).Reachable r ∧ (leanVmCert prog input).D r
+  ReadsFewer r h ∧ V.program.Reachable r ∧ V.doom r
 
 open Classical in
 /-- **The front's candidate family at `h`**: at sizes `s` and rate `ρ`, the candidates of the
 word `W` that are candidates of the first word of a doomed reading of `h`. -/
 noncomputable def frontCands (h : List Ev) (W : Word) (s : Sizes) (ρ : ℕ) :
-    List (Column (verifierLayout prog s).stackLog) :=
-  (stackCands prog s ρ W).filter fun q ↦
-    decide (∃ r W', DoomedReading prog input h r ∧ firstWord r = some W' ∧
-      q ∈ stackCands prog s ρ W')
+    List (Column (verifierLayout V.prog s).stackLog) :=
+  (stackCands V.prog s ρ W).filter fun q ↦
+    decide (∃ r W', DoomedReading V h r ∧ firstWord r = some W' ∧
+      q ∈ stackCands V.prog s ρ W')
 
 /-- The front's candidate family has at most `listMax` members at an admissible shape. -/
 theorem frontCands_ncard (h : List Ev) (W : Word) (s : Sizes) (ρ : ℕ)
-    (hw : Whir.Admissible (verifierLayout prog s).stackLog ρ) :
-    {q | q ∈ frontCands prog input h W s ρ}.ncard ≤
-      (code₀ (verifierLayout prog s).stackLog ρ).listMax :=
+    (hw : Whir.Admissible (verifierLayout V.prog s).stackLog ρ) :
+    {q | q ∈ frontCands V h W s ρ}.ncard ≤
+      (code₀ (verifierLayout V.prog s).stackLog ρ).listMax :=
   (Set.ncard_le_ncard (fun _ hq ↦ List.mem_of_mem_filter hq)
     (List.finite_toSet _)).trans (stackCands_ncard_le hw W)
 
 open Classical in
 /-- A candidate of a doomed reading's first word lies in the front's candidate family, at an
 admissible shape. -/
-theorem mem_frontCands {h r : List Ev} {W W' : Word} (hd : DoomedReading prog input h r)
+theorem mem_frontCands {h r : List Ev} {W W' : Word} (hd : DoomedReading V h r)
     (hW : firstWord h = some W) (hW' : firstWord r = some W') {s : Sizes} {ρ : ℕ}
-    (hw : Whir.Admissible (verifierLayout prog s).stackLog ρ)
-    {q : Column (verifierLayout prog s).stackLog} (hq : q ∈ stackCands prog s ρ W') :
-    q ∈ frontCands prog input h W s ρ := by
+    (hw : Whir.Admissible (verifierLayout V.prog s).stackLog ρ)
+    {q : Column (verifierLayout V.prog s).stackLog} (hq : q ∈ stackCands V.prog s ρ W') :
+    q ∈ frontCands V h W s ρ := by
   refine List.mem_filter.2 ⟨mem_stackCands_of_listsFewer hw
     (listsFewer_firstWord hd.1 hW' hW) hq, decide_eq_true ⟨r, W', hd, hW', hq⟩⟩
 
 open Classical in
 /-- A member of the front's candidate family is a candidate of a doomed reading's first word. -/
 theorem exists_of_mem_frontCands {h : List Ev} {W : Word} {s : Sizes} {ρ : ℕ}
-    {q : Column (verifierLayout prog s).stackLog} (hq : q ∈ frontCands prog input h W s ρ) :
-    ∃ r W', DoomedReading prog input h r ∧ firstWord r = some W' ∧
-      q ∈ stackCands prog s ρ W' :=
+    {q : Column (verifierLayout V.prog s).stackLog} (hq : q ∈ frontCands V h W s ρ) :
+    ∃ r W', DoomedReading V h r ∧ firstWord r = some W' ∧
+      q ∈ stackCands V.prog s ρ W' :=
   of_decide_eq_true (List.mem_filter.1 hq).2
 
 /-! ## The front's density -/
 
-/-- **An opening reached by challenges is reached before them**: a `TailAt` at `h ++ g`, `g` only
-challenges, has its read inside `h`. -/
-theorem tailAt_of_append {h g : List Ev} (hrg : (programOf prog input).Reachable (h ++ g))
-    (hg : ∀ e ∈ g, ∃ c, e = Ev.sample c) (hT : TailAt prog input (h ++ g)) :
-    TailAt prog input h := by
+variable {V} {dm : CandSource V.prog → DoomTail V.prog → List Ev → Bool}
+
+/-- **An opening reached by challenges is reached before them**: a `TailAtD` at `h ++ g`, `g`
+only challenges, has its read inside `h`. -/
+theorem tailAt_of_append {h g : List Ev} (hrg : V.program.Reachable (h ++ g))
+    (hg : ∀ e ∈ g, ∃ c, e = Ev.sample c) (hT : TailAtD V.prog V.program dm (h ++ g)) :
+    TailAtD V.prog V.program dm h := by
   obtain ⟨s, ρ, cl, y, ρ', k, b, f, -, hfk, ⟨x, hx⟩, hA, hQ⟩ := hT
   have hkh : k < h.length := by
     by_contra hk
@@ -238,19 +240,21 @@ theorem tailAt_of_append {h g : List Ev} (hrg : (programOf prog input).Reachable
   exact ⟨s, ρ, cl, y, ρ', k, b, f, hkh, hfk, ⟨x, by rwa [List.getElem?_append_left hkh] at hx⟩,
     fun _ ↦ hA hrg, hQ⟩
 
+variable (V) in
 /-- A bad challenge on `h` has a doomed reading of `h`. -/
-theorem doomedReading_of_bad {h h_e : List Ev} (hb : BadChallenges (seededLeanVm prog input) h h_e) :
-    ∃ r, DoomedReading prog input h r := by
+theorem doomedReading_of_bad {h h_e : List Ev} (hb : BadChallenges V h h_e) :
+    ∃ r, DoomedReading V h r := by
   obtain ⟨-, -, r, hrf, hrr, hD, -⟩ := hb
   exact ⟨r, hrf, hrr, hD⟩
 
+variable (V) in
 /-- A boundary without a doomed reading has no bad challenges: their share is `0`. -/
 theorem badShare_eq_zero {h : List Ev} {p : VerifierProgram Bool}
-    (hr : (programOf prog input).Reachable h) (hp : (programOf prog input).after h = some p)
-    (hex : ¬ ∃ r, DoomedReading prog input h r) : badShare (seededLeanVm prog input) h p = 0 := by
-  have hle := esc_le_esc (P := programOf prog input)
-    (D := fun h_e ↦ ¬ BadChallenges (seededLeanVm prog input) h h_e) (D' := fun _ ↦ True) (h := h)
-    (fun _ _ _ _ hb ↦ hex (doomedReading_of_bad prog input hb)) p []
+    (hr : V.program.Reachable h) (hp : V.program.after h = some p)
+    (hex : ¬ ∃ r, DoomedReading V h r) : badShare V h p = 0 := by
+  have hle := esc_le_esc (P := V.program)
+    (D := fun h_e ↦ ¬ BadChallenges V h h_e) (D' := fun _ ↦ True) (h := h)
+    (fun _ _ _ _ hb ↦ hex (doomedReading_of_bad V hb)) p []
     (by rwa [List.append_nil]) (by rwa [List.append_nil]) (by simp [SamplesQueries])
   rw [List.append_nil] at hle
   exact le_antisymm (hle.trans (Spec.esc_le_V (Spec.forever (Pre := fun _ ↦ False) (εmax := 0)
@@ -258,65 +262,60 @@ theorem badShare_eq_zero {h : List Ev} {p : VerifierProgram Bool}
 
 /-- **The doom of a doomed reading of a boundary in the front** is the front's conjunction at
 the reading's first word. -/
-theorem doom_of_doomedReading {h r : List Ev} {s : Sizes} {ρ : ℕ} {b : Bool}
-    {f : Column (verifierLayout prog s).stackLog → Bool}
-    (hform : ∀ (cands : CandSource prog) (tail : DoomTail prog) h' W, SameH h h' →
-      firstWord h' = some W →
-        leanVmWith deployedSegments prog input cands tail h' = (b && (cands s ρ W).all f))
-    (hsome : (firstWord h).isSome) (hd : DoomedReading prog input h r) :
-    ∃ W, firstWord r = some W ∧ b = true ∧ ∀ q ∈ stackCands prog s ρ W, f q = true := by
+theorem doom_of_doomedReading (F : ComputedDoom V dm) {h r : List Ev} {s : Sizes} {ρ : ℕ}
+    {b : Bool} {f : Column (verifierLayout V.prog s).stackLog → Bool}
+    (hform : ∀ (cands : CandSource V.prog) (tail : DoomTail V.prog) h' W, SameH h h' →
+      firstWord h' = some W → dm cands tail h' = (b && (cands s ρ W).all f))
+    (hsome : (firstWord h).isSome) (hd : DoomedReading V h r) :
+    ∃ W, firstWord r = some W ∧ b = true ∧ ∀ q ∈ stackCands V.prog s ρ W, f q = true := by
   obtain ⟨W, hW⟩ := Option.isSome_iff_exists.1
     (by rw [← isSome_firstWord_sameH (sameH_of_readsFewer hd.1)]; exact hsome)
-  have h1 := (leanVmDoomDecides prog input r hd.2.1).2 hd.2.2
-  rw [leanVmDoom, doomAt, hform _ _ r W (sameH_of_readsFewer hd.1) hW] at h1
+  have h1 := (F.dm_iff r hd.2.1).2 hd.2.2
+  rw [hform _ _ r W (sameH_of_readsFewer hd.1) hW] at h1
   simp only [Bool.and_eq_true, List.all_eq_true] at h1
   exact ⟨W, hW, h1.1, h1.2⟩
 
 /-- **The density of bad challenges in the front**: at a reachable boundary in the front of the
 run and not in the opening, the share of bad challenges, discounted by the proof of work before
 the group, is at most `2^-128`. -/
-theorem frontDensity (h : List Ev) (p : VerifierProgram Bool)
-    (hr : (programOf prog input).Reachable h) (hb : Boundary h)
-    (hp : (programOf prog input).after h = some p) (hF : FrontAt prog input h)
-    (hT : ¬ TailAt prog input h) :
-    (2 : ℝ≥0∞)⁻¹ ^ min (grindBits h) 64 * badShare (seededLeanVm prog input) h p ≤ (2 : ℝ≥0∞)⁻¹ ^ 128 := by
-  by_cases hex : ∃ r, DoomedReading prog input h r
+theorem frontDensity (F : ComputedDoom V dm) (h : List Ev) (p : VerifierProgram Bool)
+    (hr : V.program.Reachable h) (hb : Boundary h)
+    (hp : V.program.after h = some p) (hF : FrontAtD V.prog V.program dm h)
+    (hT : ¬ TailAtD V.prog V.program dm h) :
+    (2 : ℝ≥0∞)⁻¹ ^ min (grindBits h) 64 * badShare V h p ≤ (2 : ℝ≥0∞)⁻¹ ^ 128 := by
+  by_cases hex : ∃ r, DoomedReading V h r
   swap
-  · rw [badShare_eq_zero prog input hr hp hex, mul_zero]
+  · rw [badShare_eq_zero V hr hp hex, mul_zero]
     exact zero_le
   obtain ⟨r₀, hd₀⟩ := hex
   rcases hF with hF | ⟨s, ρ, b, f, hsome, hadm, hform⟩
-  · have h1 := (leanVmDoomDecides prog input r₀ hd₀.2.1).2 hd₀.2.2
-    rw [leanVmDoom, doomAt, hF _ _ r₀ (sameH_of_readsFewer hd₀.1)] at h1
+  · have h1 := (F.dm_iff r₀ hd₀.2.1).2 hd₀.2.2
+    rw [hF _ _ r₀ (sameH_of_readsFewer hd₀.1)] at h1
     cases h1
   have hne : h ≠ [] := by
     rintro rfl
     have hl := hd₀.1.length_eq
     rw [List.length_nil, List.length_eq_zero_iff] at hl
     subst hl
-    exact leanVmCert_D_nil hd₀.2.2
+    exact F.doom_nil hd₀.2.2
   obtain ⟨W, hW⟩ := Option.isSome_iff_exists.1 hsome
-  have hdec := decides_frontSpecWith prog input (frontCands prog input h W)
-    (frontCands_ncard prog input h W)
+  obtain ⟨S, hdec⟩ := F.front (frontCands V h W) (frontCands_ncard V h W)
   -- The specification is doomed at `h`.
-  have hDh : (frontSpec prog input (frontCands prog input h W)
-      (frontCands_ncard prog input h W)).D [] h := by
+  have hDh : S.D [] h := by
     refine (hdec [] h rfl (VerifierProgram.reach_nil_iff.2 hr) hne).1 ?_
     beta_reduce
     rw [hform _ _ h W (sameH_refl h) hW]
-    obtain ⟨_, _, hb1, _⟩ := doom_of_doomedReading prog input hform hsome hd₀
+    obtain ⟨_, _, hb1, _⟩ := doom_of_doomedReading F hform hsome hd₀
     simp only [hb1, Bool.true_and, List.all_eq_true]
     intro q hq
-    obtain ⟨r, Wr, hd, hWr, hqr⟩ := exists_of_mem_frontCands prog input hq
-    obtain ⟨Wr', hWr', -, hf⟩ := doom_of_doomedReading prog input hform hsome hd
+    obtain ⟨r, Wr, hd, hWr, hqr⟩ := exists_of_mem_frontCands V hq
+    obtain ⟨Wr', hWr', -, hf⟩ := doom_of_doomedReading F hform hsome hd
     rw [hWr] at hWr'
     cases hWr'
     exact hf q hqr
   -- No bad challenge leaves it in doom.
-  have hbad : ∀ g, (programOf prog input).Reachable (h ++ g) → SamplesQueries g →
-      (frontSpec prog input (frontCands prog input h W)
-        (frontCands_ncard prog input h W)).D [] (h ++ g) →
-      ¬ BadChallenges (seededLeanVm prog input) h (h ++ g) := by
+  have hbad : ∀ g, V.program.Reachable (h ++ g) → SamplesQueries g → S.D [] (h ++ g) →
+      ¬ BadChallenges V h (h ++ g) := by
     rintro g hrg hg hD ⟨-, hno, r, hrf, hrr, hDr, hnD⟩
     simp only [OpensColumns, List.drop_left] at hnD hno
     have hgs : ∀ e ∈ g, ∃ c, e = Ev.sample c := fun e he ↦ (hg e he).resolve_right
@@ -325,34 +324,31 @@ theorem frontDensity (h : List Ev) (p : VerifierProgram Bool)
     have hDg := (hdec [] (h ++ g) rfl (VerifierProgram.reach_nil_iff.2 hrg)
       (by simp [hne])).2 hD
     beta_reduce at hDg
-    have hnDg : leanVmDoom prog input (r ++ g) = false := by
-      rcases hq : leanVmDoom prog input (r ++ g)
+    have hnDg : dm (stackCands V.prog) (whirTail V.prog) (r ++ g) = false := by
+      rcases hq : dm (stackCands V.prog) (whirTail V.prog) (r ++ g)
       · rfl
-      · exact absurd ((leanVmDoomDecides prog input _ hrg').1 hq) hnD
-    rcases doom_split prog input (h ++ g) hrg with hF' | hT'
+      · exact absurd ((F.dm_iff _ hrg').1 hq) hnD
+    rcases F.split (h ++ g) hrg with hF' | hT'
     · rcases hF' with hF' | ⟨s₂, ρ₂, b₂, f₂, -, hadm₂, hform₂⟩
       · rw [hF' _ _ (h ++ g) (sameH_refl _)] at hDg
         cases hDg
-      · obtain ⟨Wr, hWr, -⟩ := doom_of_doomedReading prog input hform hsome ⟨hrf, hrr, hDr⟩
+      · obtain ⟨Wr, hWr, -⟩ := doom_of_doomedReading F hform hsome ⟨hrf, hrr, hDr⟩
         rw [hform₂ _ _ (h ++ g) W (sameH_refl _) (firstWord_append hW g)] at hDg
-        rw [leanVmDoom, doomAt, hform₂ _ _ (r ++ g) Wr
+        rw [hform₂ _ _ (r ++ g) Wr
           ((sameH_of_readsFewer hrf).append (sameH_refl g))
           (firstWord_append hWr g)] at hnDg
         simp only [Bool.and_eq_true, List.all_eq_true] at hDg
         rw [hDg.1, Bool.true_and, List.all_eq_false] at hnDg
         obtain ⟨q, hq, hfq⟩ := hnDg
-        exact hfq (hDg.2 q (mem_frontCands prog input ⟨hrf, hrr, hDr⟩ hW hWr (hadm₂ hrg) hq))
-    · exact hT (tailAt_of_append prog input hrg hgs hT')
-  have hle := esc_le_esc (P := programOf prog input)
-    (D := fun h_e ↦ ¬ BadChallenges (seededLeanVm prog input) h h_e)
-    (D' := (frontSpec prog input (frontCands prog input h W)
-      (frontCands_ncard prog input h W)).D []) (h := h) hbad p []
+        exact hfq (hDg.2 q (mem_frontCands V ⟨hrf, hrr, hDr⟩ hW hWr (hadm₂ hrg) hq))
+    · exact hT (tailAt_of_append hrg hgs hT')
+  have hle := esc_le_esc (P := V.program)
+    (D := fun h_e ↦ ¬ BadChallenges V h h_e) (D' := S.D []) (h := h) hbad p []
     (by rwa [List.append_nil]) (by rwa [List.append_nil]) (by simp [SamplesQueries])
   rw [List.append_nil] at hle
-  rw [min_eq_left (grindBits_le_of_reachable _ _ hr)]
-  calc (2 : ℝ≥0∞)⁻¹ ^ grindBits h * badShare (seededLeanVm prog input) h p
-      ≤ (2 : ℝ≥0∞)⁻¹ ^ grindBits h * (frontSpec prog input (frontCands prog input h W)
-          (frontCands_ncard prog input h W)).V [] h :=
+  rw [min_eq_left (F.grind_le h hr)]
+  calc (2 : ℝ≥0∞)⁻¹ ^ grindBits h * badShare V h p
+      ≤ (2 : ℝ≥0∞)⁻¹ ^ grindBits h * S.V [] h :=
         by gcongr; exact hle.trans (Spec.esc_le_V _ p hr hp)
     _ ≤ εLean := Spec.bound _ (VerifierProgram.reach_nil_iff.2 hr) hne
         ((endsMove_iff_boundary hne).2 hb) hDh
