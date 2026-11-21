@@ -38,7 +38,8 @@ open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
 
 /-- **The verifier with a second public digest** for the public input `input` of two digests:
 its program and seeding, the public-input phase for two digests, the doom of its certificate
-`leanVmCert₂`, and the valid executions for the two digests. -/
+`leanVmCert₂`, the valid executions for the two digests, and the test that an execution holds the
+second digest. -/
 abbrev seededSecondDigest (prog : LeanIsaProgram) (input : PublicInput₂) : SeededVerifier where
   prog := prog
   publicInput := input.first
@@ -48,6 +49,7 @@ abbrev seededSecondDigest (prog : LeanIsaProgram) (input : PublicInput₂) : See
     publicInputPhase₂ layout (publicInputDigest input.first) (publicInputDigest input.second)
   doom := (leanVmCert₂ prog input).D
   valid := ValidExecution₂ prog input
+  holds := holdsSecondDigest input.second
 
 end
 end Recursion.SecondDigest

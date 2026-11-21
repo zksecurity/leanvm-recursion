@@ -234,6 +234,32 @@ theorem holdsSecondDigest_of_stack {s : Sizes} {q : Column (leanIsaμ prog s)}
     rw [hcell 0 memory0 3 rfl (by omega) _ hl0.2, hcell 1 memory1 3 rfl (by omega) _ hl1.2,
       hcell 2 memory2 3 rfl (by omega) _ hl2.2]
 
+/-! ## The extractor's test -/
+
+theorem read_addressOfIndex_of_lt {κ : ℕ} (hκ : κ < 64) (memory : MemoryImage κ) {i : ℕ}
+    (hi : i < 2 ^ κ) : memory.read (addressOfIndex i) = some (memory ⟨i, hi⟩) := by
+  rw [MemoryImage.read, (gLog?_spec (i := ⟨i, hi⟩) hκ).2 rfl, Option.map_some]
+
+/-- **The test is the second digest held**, for a memory of fewer than `2^64` words. -/
+theorem holdsSecondDigest_iff (second : PublicInput) (t : Execution prog)
+    (hκ : t.logMemorySize < 64) :
+    holdsSecondDigest second t = true ↔ HoldsSecondDigest second t := by
+  unfold holdsSecondDigest HoldsSecondDigest
+  split
+  · next h =>
+    rw [read_addressOfIndex_of_lt hκ t.memory (by omega : 2 < 2 ^ t.logMemorySize),
+      read_addressOfIndex_of_lt hκ t.memory (by omega : 3 < 2 ^ t.logMemorySize)]
+    simp
+  · next h =>
+    have hnone : t.memory.read (addressOfIndex 3) = none := by
+      rw [MemoryImage.read, gLog?_eq_none_iff.2 fun i hi ↦ ?_, Option.map_none]
+      have hlt : i.val < 2 ^ t.logMemorySize := i.isLt
+      have h63 : 2 ^ t.logMemorySize ≤ 2 ^ 63 := Nat.pow_le_pow_right (by norm_num) (by omega)
+      have := Halting.lane_gpow_inj (i := 3) (j := i.val) (by norm_num) (by omega)
+        (congrArg K.lane hi)
+      omega
+    simp [hnone]
+
 /-! ## The facts -/
 
 /-- **The verifier with a second public digest has the facts**: the certificate `leanVmCert₂`, the
@@ -256,6 +282,8 @@ noncomputable instance secondDigestFacts : (seededSecondDigest prog input).Facts
   valid_of_rel hs h := by
     obtain ⟨t, ht, hv⟩ := Halting.candidateExecution_of_extracted hs h.1
     exact ⟨t, ht, hv, holdsSecondDigest_of_stack prog input hs h.2 ht⟩
+  holds_of_valid hv := (holdsSecondDigest_iff prog _ _ (by
+    have := hv.1.1.2.1; unfold maxLogMem at this; omega)).2 hv.2
 
 end
 end Recursion.SecondDigest

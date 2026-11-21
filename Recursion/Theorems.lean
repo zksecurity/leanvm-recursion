@@ -43,6 +43,7 @@ public import Recursion.ErasureCost.Figures
 public import Recursion.ErasureCost.MarkedCost
 public import Recursion.ErasureCost.IndexCost
 public import Recursion.ErasureCost.BackwardEq
+public import Recursion.ErasureTree.Figures
 
 /-!
 # The end theorem
@@ -185,6 +186,23 @@ the extractor's `backward` does on the words the roots commit to through `listIn
 same lanes, within `backwardTopPrice` (`RecursionStatement/ErasureCost.lean`), a formula in the
 ladder's folds and rate exponents, the roots' heights and widths and the residual's length.
 `erasureBackwardFigures` evaluates it at the largest shape. Their axioms are Lean's three.
+`saltedTreeExtractorSoundness` is soundness of salted aggregation with the salted tree extractor
+program (`Recursion/ErasureTree/`), without a hypothesis on a tree extractor: for a knowledge-sound
+salted guest whose decoder decodes within `B` and `C` (`SaltedGuest.DecodesWithin`) and a node
+extractor that extracts for it (`NodeExtractor.Extracts`: a program of the cost machine computing
+the erasure-decoding extractor of the verifier with a second public digest at a node, within its
+price), the bound of `saltedAggregationSoundness` holds at the reduction's budget with the
+extractor's budget formula (`saltedReductionBudget`, `saltedTreeBudget` in
+`RecursionStatement/Salted/TreeProgram.lean`). `saltedTreeExtractorExtracts` is the tree extractor
+it rests on: the program, whose budget is `saltedTreeBudget`, extracts the salted tree's distinct
+nodes (`TreeExtractor.Extracts`). Its parts are pinned with it: the index of the list under the
+keyed hash (`keyedIndexCompiled`, within `keyedIndexPrice`), the node table's walk listing the
+distinct nodes (`nodeTableDistinct`), and the validity for both digests of what the extractor of
+the verifier with a second public digest returns (`secondDigestExtractorValid`). The figures at
+leanVM's largest shape (`RecursionStatement/Salted/Figures.lean`) are pinned as
+`saltedTreeExtractorBudgetFigures`, the extractor's budget at trees of `40`, `273` and `1,300`
+distinct nodes, and `saltedTreeExtractorFigures`, the resulting bounds `2^-63`, `2^-60` and
+`2^-58`. Their axioms are Lean's three.
 -/
 
 namespace Recursion
@@ -688,6 +706,83 @@ theorem erasureBackwardFigures :
     ErasureCost.levelPrice_12_13, ErasureCost.levelPrice_8_16, ErasureCost.levelPrice_4_19,
     ErasureCost.backwardPrice_30_4, ErasureCost.backwardTopPrice_30_4⟩
 
+
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile in
+/-- **Soundness of salted aggregation with the salted tree extractor program**: for a
+knowledge-sound salted guest whose decoder decodes within its bounds and a node extractor that
+extracts for it, the bound of `saltedAggregationSoundness`, at the reduction's budget with the
+salted tree extractor's budget formula. -/
+theorem saltedTreeExtractorSoundness : Salted.SaltedAggregationSoundnessOfNodeExtractor :=
+  ErasureTree.saltedAggregationSoundnessOfNodeExtractor
+
+/-- **The salted tree extractor**: for a knowledge-sound salted guest whose decoder decodes within
+`B` and `C` and a node extractor that extracts for it, the program `treeProgramOf G X` with the
+budget `saltedTreeBudget G X B C` extracts the salted tree's distinct nodes. -/
+theorem saltedTreeExtractorExtracts (G : Salted.SaltedGuest) (X : Salted.NodeExtractor)
+    (hKS : G.KnowledgeSound) {B C : ℕ} (hdec : G.DecodesWithin B C) (hX : X.Extracts G) :
+    (ErasureTree.saltedTreeExtractor G X B C).Extracts G ∧
+      (ErasureTree.saltedTreeExtractor G X B C).program = ErasureTree.treeProgramOf G X ∧
+      ∀ depth nodes size, (ErasureTree.saltedTreeExtractor G X B C).budget depth nodes size =
+        Salted.saltedTreeBudget G X B C depth nodes size :=
+  ⟨ErasureTree.saltedTreeExtractor_extracts G X hKS hdec hX, rfl, fun _ _ _ ↦ rfl⟩
+
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Extraction.Fast in
+/-- **The index of the list under the keyed hash, built once, compiled, with its price**: in every
+program holding its bodies, the compiled `keyedIndexOf` on the IV input, a seed and a list of
+at most `2^D` inputs returns leanVM's preimage index of its inputs of the lengths the inversions read
+(`64`, `384` and `512` bytes) with their answers under the seed, within `keyedIndexPrice S D W` at
+the list's size `S`; at the guest's IV input a lookup in it at those lengths is the list's index
+under the seed's answers. -/
+theorem keyedIndexCompiled (P : Cost.MachineProgram)
+    (hP : Cost.Includes P ErasureTree.keyedIndexOfC.costDeps) (prog : LeanVM.Semantics.LeanIsaProgram)
+    (seed : Digest) (L : List Bytes) (D W : ℕ) (hW : ∀ x, x ≤ 2 * 2 ^ D → Cost.limbCount x ≤ W)
+    (hN : L.length ≤ 2 ^ D) :
+    Cost.RunsBody P ErasureTree.keyedIndexOfC.costIdx
+        [Cost.encodeValue (ivInput prog), Cost.encodeValue seed, Cost.encodeValue L]
+        (Cost.encodeValue (ErasureTree.keyedIndexOf (ivInput prog) seed L))
+        (Cost.machineCost P ErasureTree.keyedIndexOfC.costIdx
+          [Cost.encodeValue (ivInput prog), Cost.encodeValue seed, Cost.encodeValue L]) ∧
+      Cost.machineCost P ErasureTree.keyedIndexOfC.costIdx
+          [Cost.encodeValue (ivInput prog), Cost.encodeValue seed, Cost.encodeValue L] ≤
+        ErasureCost.keyedIndexPrice (Cost.encodeValue L).size D W ∧
+      ∀ d len, (len = 64 ∨ len = 384 ∨ len = 512) →
+        preimageIn (ErasureTree.keyedIndexOf (ivInput prog) seed L) d len =
+          listIndex (Salted.keyedAnswers prog seed) L d len :=
+  ⟨ErasureTree.keyedIndexOfC.costSpec P hP _ _ _,
+    ErasureTree.keyedIndexOfC_cost P hP _ seed L D W hW hN,
+    fun d _ hlen ↦ ErasureTree.keyedIndexOf_lookup prog seed L d ((ErasureTree.readLength_iff _).2 hlen)⟩
+
+/-- **The node table's walk lists the tree's distinct nodes**: from the root, every node of the
+tree `extractNodes` lists, once. -/
+theorem nodeTableDistinct (decode : NodeStatement → Proof → Option SeedStatementAndWitness)
+    (depth : ℕ) (s : NodeStatement) (π : Proof) :
+    Salted.DistinctNodes (Salted.extractNodes decode 0 depth s π)
+      (ErasureTree.walk decode depth s π) :=
+  ErasureTree.distinctNodes_walk decode depth s π
+
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile in
+/-- **What the extractor of the verifier with a second public digest returns is valid for both
+digests.** -/
+theorem secondDigestExtractorValid (prog : LeanVM.Semantics.LeanIsaProgram)
+    (input : SecondDigest.PublicInput₂) (hash : Bytes → Option Digest)
+    (pre : Digest → ℕ → Option Bytes) (perm : LeanVM.Semantics.KeccakState → Option LeanVM.Semantics.KeccakState)
+    (π : Proof) (t : LeanVM.Semantics.Execution prog)
+    (h : extractE (SecondDigest.seededSecondDigest prog input) hash pre perm π = some t) :
+    SecondDigest.ValidExecution₂ prog input t :=
+  ErasureTree.extractE_valid₂ h
+
+
+/-- **The salted tree extractor's budget at leanVM's largest shape**: at most `9·2^60`, `2^66` and
+`9·2^65` at trees of `40`, `273` and `1,300` distinct nodes on outputs of size at most `2^45`,
+`2^48` and `2^50`, within the figures' bounds. -/
+theorem saltedTreeExtractorBudgetFigures : Salted.SaltedTreeBudgetFigures :=
+  ErasureTree.saltedTreeBudgetFigures
+
+/-- **Soundness of salted aggregation at the figures**: with the salted tree extractor program, at
+`keccakCost = 1`, adversaries of budget at most `2^60`, at most `2^-63`, `2^-60` and `2^-58` at
+the three trees. -/
+theorem saltedTreeExtractorFigures : Salted.SaltedFigures := ErasureTree.saltedFigures
+
 end
 end Recursion
 
@@ -1110,3 +1205,31 @@ end Recursion
 /-- info: 'Recursion.ErasureCost.levelMC_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Recursion.ErasureCost.levelMC_cost
+
+/-- info: 'Recursion.saltedTreeExtractorSoundness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.saltedTreeExtractorSoundness
+
+/-- info: 'Recursion.saltedTreeExtractorExtracts' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.saltedTreeExtractorExtracts
+
+/-- info: 'Recursion.keyedIndexCompiled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.keyedIndexCompiled
+
+/-- info: 'Recursion.nodeTableDistinct' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.nodeTableDistinct
+
+/-- info: 'Recursion.secondDigestExtractorValid' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.secondDigestExtractorValid
+
+/-- info: 'Recursion.saltedTreeExtractorBudgetFigures' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.saltedTreeExtractorBudgetFigures
+
+/-- info: 'Recursion.saltedTreeExtractorFigures' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.saltedTreeExtractorFigures

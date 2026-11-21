@@ -156,6 +156,9 @@ structure SeededVerifier where
   doom : List Ev → Prop
   /-- What an extracted execution is to satisfy. -/
   valid : Execution prog → Prop
+  /-- The test the extractor applies to the run of a stack beyond the public input of memory
+  words `0` and `1`. -/
+  holds : Execution prog → Bool
 
 /-- **The verifier up to the stacked opening's batching challenge**, with its public-input
 phase. -/
@@ -182,6 +185,7 @@ abbrev seededLeanVm : SeededVerifier where
   publicPhase layout := publicInputPhase layout (publicInputDigest input)
   doom := (LeanVM.Protocol.EndToEnd.Sound.leanVmCert prog input).D
   valid := ValidExecution prog input
+  holds _ := true
 
 /-! ## The listed run -/
 

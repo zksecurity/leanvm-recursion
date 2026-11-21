@@ -143,7 +143,7 @@ theorem reduction_records {T : TreeExtractor} (hT : T.Extracts G)
     (ho : decodeValue vA = some o)
     (hn : AtMostDistinctNodes nodes (saltedTree G (seedOfSalt G.program salt) depth o)) :
     ∃ distinct, DistinctNodes (saltedTree G (seedOfSalt G.program salt) depth o) distinct ∧
-      (reductionProgram A T.program depth).recordsOutput G (reductionBudget G A T nodes budget)
+      (reductionProgram A T.program depth).recordsOutput G (reductionBudget G A T depth nodes budget)
         salt = some (treeRecords o distinct) := by
   set σ := seedOfSalt G.program salt
   set B := reductionProgram A T.program depth
@@ -173,10 +173,10 @@ theorem reduction_records {T : TreeExtractor} (hT : T.Extracts G)
   obtain ⟨r, cW, hrW, hcW, hdW⟩ :=
     writer_runs (reduction_holdsWriter A T.program depth) ho hdT'
   rw [Nat.zero_add] at hrW
-  have hcT' : cT ≤ extractorBudgetOn G A T nodes budget := by
+  have hcT' : cT ≤ extractorBudgetOn G A T depth nodes budget := by
     refine le_trans hcT (le_trans ?_ (Finset.le_sup (f := fun salt : Salt ↦
       ((A.outputWithinBudget budget (encodeValue (saltInput G salt))).map fun output ↦
-        T.budget nodes output.size).getD 0) (Finset.mem_univ salt)))
+        T.budget depth nodes output.size).getD 0) (Finset.mem_univ salt)))
     simp [hA]
   have hlen : distinct.length ≤ nodes := by
     obtain ⟨l, hl, hln⟩ := hn
@@ -193,7 +193,7 @@ theorem reduction_records {T : TreeExtractor} (hT : T.Extracts G)
               (RunsList.cons (Runs.var rfl) RunsList.nil)))) RunsList.nil) hrT')
           (Runs.call (RunsList.cons (Runs.var rfl) (RunsList.cons (Runs.var rfl) RunsList.nil))
             hrW)))).cost_eq (by simp only [List.length_cons, List.length_nil]; omega)
-  have hout := outputWithinBudget_of_runsBody hentry (budget := reductionBudget G A T nodes budget)
+  have hout := outputWithinBudget_of_runsBody hentry (budget := reductionBudget G A T depth nodes budget)
     (by unfold reductionBudget; omega)
   refine ⟨distinct, hdist, ?_⟩
   rw [MachineProgram.recordsOutput, hout, Option.bind_some, hdW]
@@ -206,7 +206,7 @@ theorem saltedReduction : SaltedReduction := by
   simp only [uniformProbability]
   set μ := (Cslib.Probability.PMF.uniformOfFintype Salt).toOuterMeasure
   set B := reductionProgram A T.program depth
-  set budget' := reductionBudget G A T nodes budget
+  set budget' := reductionBudget G A T depth nodes budget
   let S1 := {salt | ∃ r ∈ B.recordsOutput G budget' salt, WinsCollision G salt r.collisions}
   let S2 := {salt | ∃ r ∈ B.recordsOutput G budget' salt, WinsProof G salt r.proofs}
   let S3 := {salt | ∃ r ∈ B.recordsOutput G budget' salt, WinsBatching G salt r.batchings}

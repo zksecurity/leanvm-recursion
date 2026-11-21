@@ -66,6 +66,15 @@ def HoldsSecondDigest {program : LeanIsaProgram} (second : PublicInput)
   execution.memory.read (addressOfIndex 2) = some second.word0 ∧
     execution.memory.read (addressOfIndex 3) = some second.word1
 
+/-- **The test that the execution holds the second digest**: the memory has at least four words,
+word `2` is the second digest's word `0` and word `3` its word `1`. -/
+def holdsSecondDigest {program : LeanIsaProgram} (second : PublicInput)
+    (execution : Execution program) : Bool :=
+  if h : 4 ≤ 2 ^ execution.logMemorySize then
+    decide (execution.memory ⟨2, by omega⟩ = second.word0) &&
+      decide (execution.memory ⟨3, by omega⟩ = second.word1)
+  else false
+
 /-- **A valid execution for a public input of two digests**: leanVM's valid execution for the
 first digest, whose memory holds the second digest in words `2` and `3`. -/
 def ValidExecution₂ (program : LeanIsaProgram) (input : PublicInput₂)

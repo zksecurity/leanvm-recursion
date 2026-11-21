@@ -380,12 +380,16 @@ theorem erasureCore : ErasureCore V := by
   obtain ⟨hκ, -⟩ := level_arith t hlv
   rw [hpre0, Nat.zero_add] at hκ
   have hval : extractE V hash (listIndex hash L) perm π =
-      Extraction.candidateExecutionIn (Extraction.powIndex t.o.layout.logMemory)
+      (Extraction.candidateExecutionIn (Extraction.powIndex t.o.layout.logMemory)
         (Extraction.powIndex V.prog.logSize) V.prog V.publicInput t.o.layout
-        (stackOfLanes t.o.layout.stackLog (t.o.code 0).κ lanes) := by
+        (stackOfLanes t.o.layout.stackLog (t.o.code 0).κ lanes)).filter V.holds := by
     rw [hext, hhead, Option.bind_some, show t.o.mids.map (·.1.2) ++ [t.o.last.1.2] = levelFolds t
       from rfl, hB0, Option.bind_some, hκ]
   refine ⟨ex, hval.trans ?_, hvalid⟩
+  suffices hc : Extraction.candidateExecutionIn (Extraction.powIndex t.o.layout.logMemory)
+      (Extraction.powIndex V.prog.logSize) V.prog V.publicInput t.o.layout
+      (stackOfLanes t.o.layout.stackLog (t.o.code 0).κ lanes) = some ex by
+    rw [hc, Option.filter_some, SeededVerifier.Facts.holds_of_valid hvalid]; rfl
   rw [← hex]
   have hμs : LeanIsa.leanIsaμ V.prog s = t.o.layout.stackLog := by
     rw [← Front.stackLog_verifierLayout, ← hlay]
