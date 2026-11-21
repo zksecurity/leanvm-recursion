@@ -466,9 +466,10 @@ theorem erasureLevelDecodeCompiled (P : Cost.MachineProgram)
     ErasureCost.levelDecodeMC_cost P hP hκR hℓ T hT hlt Y YVal hY B hB,
     fun _ hu _ hj ↦ ErasureCost.levelDecodeM_getD hs hlt Y hu hj⟩
 
-/-- **The erasure decoder's figures at the largest shape**: the locator's and one limb's prices at
-the codes `(24, 4)`, `(20, 7)`, `(16, 10)`, `(12, 13)`, `(8, 16)`, `(4, 19)` of the ladder of a
-stack of `2^30` rows at the rate exponent `4`. -/
+/-- **The erasure decoder's figures at the largest shape**: the locator's, one limb's and a level's
+lanes' prices (a reader of `15` a value) at the codes `(24, 4)`, `(20, 7)`, `(16, 10)`, `(12, 13)`,
+`(8, 16)`, `(4, 19)` of the ladder of a stack of `2^30` rows at the rate exponent `4`, with `64` and
+then `16` lanes. -/
 theorem erasureDecoderFigures :
     LeanVM.Parameters.Whir.ladderShape 30 4 =
         [(6, 4), (4, 7), (4, 10), (4, 13), (4, 16), (4, 19)] ∧
@@ -483,13 +484,22 @@ theorem erasureDecoderFigures :
       ErasureCost.decodeLimbPrice 16 10 = 160092066422 ∧
       ErasureCost.decodeLimbPrice 12 13 = 77018808202 ∧
       ErasureCost.decodeLimbPrice 8 16 = 37044586398 ∧
-      ErasureCost.decodeLimbPrice 4 19 = 17792256866 :=
+      ErasureCost.decodeLimbPrice 4 19 = 17792256866 ∧
+      ErasureCost.levelDecodePrice 24 4 6 15 = 152120288702412 ∧
+      ErasureCost.levelDecodePrice 20 7 4 15 = 16724006915170 ∧
+      ErasureCost.levelDecodePrice 16 10 4 15 = 7930994789384 ∧
+      ErasureCost.levelDecodePrice 12 13 4 15 = 3814153719718 ∧
+      ErasureCost.levelDecodePrice 8 16 4 15 = 1834538331252 ∧
+      ErasureCost.levelDecodePrice 4 19 4 15 = 881169975354 :=
   ⟨ErasureCost.ladderShape_30_4, ErasureCost.locatorPrice_24_4, ErasureCost.locatorPrice_20_7,
     ErasureCost.locatorPrice_16_10, ErasureCost.locatorPrice_12_13, ErasureCost.locatorPrice_8_16,
     ErasureCost.locatorPrice_4_19, ErasureCost.decodeLimbPrice_24_4,
     ErasureCost.decodeLimbPrice_20_7, ErasureCost.decodeLimbPrice_16_10,
     ErasureCost.decodeLimbPrice_12_13, ErasureCost.decodeLimbPrice_8_16,
-    ErasureCost.decodeLimbPrice_4_19⟩
+    ErasureCost.decodeLimbPrice_4_19, ErasureCost.levelDecodePrice_24_4,
+    ErasureCost.levelDecodePrice_20_7, ErasureCost.levelDecodePrice_16_10,
+    ErasureCost.levelDecodePrice_12_13, ErasureCost.levelDecodePrice_8_16,
+    ErasureCost.levelDecodePrice_4_19⟩
 
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Extraction.Fast in
 /-- **The marked inversion through the preimage index, compiled, with its price**: in every

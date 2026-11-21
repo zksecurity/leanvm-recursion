@@ -20,7 +20,8 @@ leanVM's largest admissible shape is a stack of `2^30` rows at the rate exponent
 codes, evaluated by the kernel:
 
 * the locator of a level (`locatorPrice_24_4`, …);
-* the decoding of one limb (`decodeLimbPrice_24_4`, …);
+* the decoding of one limb (`decodeLimbPrice_24_4`, …), and of a level's lanes with the
+  backward pass's reader of `15` a value (`levelDecodePrice_24_4`, …);
 * the marked inversions of the six committed words, of heights `κ_i + R_i` (`28` to `23`) and
   leaves of `64` words at level `0` and `48` later, through a preimage index of `D` levels
   (`markedInversions_28`, `_39`, `_41`);
@@ -51,6 +52,14 @@ theorem decodeLimbPrice_16_10 : decodeLimbPrice 16 10 = 160092066422 := by decid
 theorem decodeLimbPrice_12_13 : decodeLimbPrice 12 13 = 77018808202 := by decide
 theorem decodeLimbPrice_8_16 : decodeLimbPrice 8 16 = 37044586398 := by decide
 theorem decodeLimbPrice_4_19 : decodeLimbPrice 4 19 = 17792256866 := by decide
+
+/-- A level's lanes, the reader at `15` a value. -/
+theorem levelDecodePrice_24_4 : levelDecodePrice 24 4 6 15 = 152120288702412 := by decide
+theorem levelDecodePrice_20_7 : levelDecodePrice 20 7 4 15 = 16724006915170 := by decide
+theorem levelDecodePrice_16_10 : levelDecodePrice 16 10 4 15 = 7930994789384 := by decide
+theorem levelDecodePrice_12_13 : levelDecodePrice 12 13 4 15 = 3814153719718 := by decide
+theorem levelDecodePrice_8_16 : levelDecodePrice 8 16 4 15 = 1834538331252 := by decide
+theorem levelDecodePrice_4_19 : levelDecodePrice 4 19 4 15 = 881169975354 := by decide
 
 /-- The six marked inversions through an index of `28` levels. -/
 theorem markedInversions_28 :
