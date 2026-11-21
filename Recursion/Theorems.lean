@@ -55,6 +55,7 @@ public import Recursion.NodeExtractor.LayoutCost
 public import Recursion.NodeExtractor.Front
 public import Recursion.NodeExtractor.FrontCost
 public import Recursion.NodeExtractor.Soundness
+public import Recursion.NodeExtractor.Figures
 
 /-!
 # The end theorem
@@ -1198,6 +1199,20 @@ bound on the size of the proofs the deferring verifier accepts: `saltedTreeExtra
 theorem saltedNodeExtractorSoundness : NodeExtractor.SaltedAggregationSoundnessOfAcceptedSize :=
   NodeExtractor.saltedAggregationSoundnessOfAcceptedSize
 
+open LeanVM.Semantics in
+/-- **The node extractor's price, evaluated**: at an index of at most `51` levels, the price at a
+proof's size `s` is at most `nodeConst + 1589 · s`, and `nodeConst + 1589 · 2^20 ≤ 2^54`. -/
+theorem nodeExtractorPriceFigure (prog : LeanIsaProgram) (D : ℕ) (hD : D ≤ 51) (s : ℕ) :
+    NodeExtractor.nodeBudget prog D s ≤ NodeExtractor.nodeConst + 1589 * s ∧
+      NodeExtractor.nodeConst + 1589 * 2 ^ 20 ≤ 2 ^ 54 :=
+  ⟨NodeExtractor.nodeBudget_le prog hD s, NodeExtractor.nodeConst_le⟩
+
+/-- **The figures at the node extractor**: at most `2^-63` for trees of `40` distinct nodes on
+outputs of size at most `2^45`, `2^-60` for `273` on `2^48`, `2^-58` for `1,300` on `2^50`, at
+`nodeExtractorOf G S` for a bound `S ≤ 2^20` on the accepted proofs' size. -/
+theorem saltedNodeExtractorFigures : NodeExtractor.SaltedNodeFigures :=
+  NodeExtractor.saltedNodeFigures
+
 end NodeExtractorPins
 
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier in
@@ -1785,3 +1800,11 @@ end Recursion
 /-- info: 'Recursion.saltedNodeExtractorSoundness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Recursion.saltedNodeExtractorSoundness
+
+/-- info: 'Recursion.nodeExtractorPriceFigure' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.nodeExtractorPriceFigure
+
+/-- info: 'Recursion.saltedNodeExtractorFigures' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.saltedNodeExtractorFigures
