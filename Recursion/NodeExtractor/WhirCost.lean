@@ -614,6 +614,83 @@ theorem finStepSC_cost (hP : Includes P finStepSC.costDeps) (H : Bytes → Optio
     omega
   · omega
 
+theorem whirOk_glueFinD {μ i : ℕ} {d : WhirD} {lf : List E} {qs : List ℕ} {lam : E}
+    {rows : List (List K)} {hq : List E} (hμ : μ ≤ 30) (hd : WhirOk d) (hg : d.glued.length ≤ 13)
+    (hqs : qs.length ≤ 226) (hqlt : ∀ q ∈ qs, q < 2 ^ 64) :
+    WhirOk (glueFinD μ i d lf qs lam rows hq) := by
+  obtain ⟨hdq, hdf, -, hgl⟩ := hd
+  obtain ⟨a, ha⟩ := glueFinD_glued μ i d lf qs lam rows hq
+  refine ⟨(glueFinD_quad μ i d lf qs lam rows hq).trans hdq, by rw [glueFinD_folds]; exact hdf,
+    by rw [ha]; simp; omega, fun c hc ↦ ?_⟩
+  rw [ha] at hc
+  rcases List.mem_append.1 hc with hc | hc
+  · exact hgl c hc
+  · rw [List.mem_singleton.1 hc]
+    exact ⟨hdf, by omega, by omega, hqlt⟩
+
+/-- **The last level's finish**, `n` stacked claims. -/
+def finFinishPrice (n : ℕ) : ℕ :=
+  enfOfPrice 6 226 + roundPrice 3 + glueFinPrice 226 + tailPrice 5 + runWDPrice n 14 +
+    5 * (1100 * 32 + 30) + 1700
+
+theorem runWDPrice_mono {n G G' : ℕ} (h : G ≤ G') : runWDPrice n G ≤ runWDPrice n G' := by
+  unfold runWDPrice
+  have := Nat.mul_le_mul_left (weightEvalPrice 30 256 35 + 1700) h
+  omega
+
+theorem finFinishSC_cost (hP : Includes P finFinishSC.costDeps) (μ ℓ₀ : ℕ) (cs : List StackD) (ρ : E)
+    (i : ℕ) (d : WhirD) (lf : List E) (f : FinValues) {L : ℕ} (s : VerifierProgramState) (h : Inv L s)
+    (hμ : μ ≤ 30) (hlen : μ ≤ d.folds.length + 5) (hd : WhirOk d) (hg : d.glued.length ≤ 13)
+    (hlf : lf.length ≤ 6) (hq : f.qs.length ≤ 226) (hqlt : ∀ q ∈ f.qs, q < 2 ^ 64)
+    (hw : ∀ row ∈ f.rows, row.length ≤ 64) (hn : f.rows.length ≤ f.qs.length)
+    (hres : f.residual.length ≤ 32) (hi : i < 2 ^ 64) (hcs : cs.length < 2 ^ 63)
+    (hc : ∀ c ∈ cs, c.Ok 64) (hℓ : ℓ₀ ≤ 64) :
+    machineCost P finFinishSC.costIdx [encodeValue μ, encodeValue ℓ₀, encodeValue cs, encodeValue ρ,
+      encodeValue i, encodeValue d, encodeValue lf, encodeValue f, encodeValue s] ≤
+      finFinishPrice cs.length := by
+  rw [finFinishSC.costEq P hP]
+  have hdf := hd.2.1
+  have c1 := enfOfC_cost P (by includes) i lf f.qs f.lam f.rows hi (by omega) hw hn
+  have c1' : enfOfPrice lf.length f.qs.length ≤ enfOfPrice 6 226 := by
+    unfold enfOfPrice enforcedSumPrice
+    have a := Nat.pow_le_pow_right (show 0 < 2 by norm_num) hlf
+    have b := Nat.mul_le_mul hlf (show 2100 * 2 ^ lf.length + 40 ≤ 2100 * 2 ^ 6 + 40 by omega)
+    have c := Nat.mul_le_mul (show 9000 * 2 ^ lf.length + 1400 ≤ 9000 * 2 ^ 6 + 1400 by omega) hq
+    omega
+  have c2 := roundPlainSC_cost P (by includes) 3 (enfOf i lf f.qs f.lam f.rows) s (by norm_num) h.1
+  unfold finFinishPrice
+  rcases h2 : roundPlainS 3 (enfOf i lf f.qs f.lam f.rows) s with _ | ⟨hq', s1⟩
+  · simp only; omega
+  simp only
+  obtain ⟨i1, -⟩ := roundPlainS_inv h h2
+  have c3 := glueFinDC_cost P (by includes) μ i d lf f.qs f.lam f.rows hq' (by omega) hi hd hlf hq hw hn
+  have c3' : glueFinPrice f.qs.length ≤ glueFinPrice 226 := by
+    unfold glueFinPrice enfOfPrice enforcedSumPrice
+    have c := Nat.mul_le_mul_left (9000 * 2 ^ 6 + 1400) hq
+    omega
+  have c4 := length_cost P (by includes) d.folds (by omega)
+  rw [limbs_of_lt (by omega : μ < 2 ^ 64), limbs_of_lt (by omega : d.folds.length < 2 ^ 64)]
+  have hd' := whirOk_glueFinD (μ := μ) (i := i) (lf := lf) (lam := f.lam) (rows := f.rows) (hq := hq')
+    hμ hd hg hq hqlt
+  have c5 := tailRoundsS_cost P (by includes) (μ - d.folds.length)
+    (glueFinD μ i d lf f.qs f.lam f.rows hq').target (glueFinD μ i d lf f.qs f.lam f.rows hq').quad s1 i1
+    hd'.1 (by omega)
+  have c5' : tailPrice (μ - d.folds.length) ≤ tailPrice 5 := by
+    unfold tailPrice; exact Nat.add_le_add_right (Nat.mul_le_mul_right _ (by omega)) _
+  rcases h5 : tailRoundsS (μ - d.folds.length) (glueFinD μ i d lf f.qs f.lam f.rows hq').target
+      (glueFinD μ i d lf f.qs f.lam f.rows hq').quad s1 with _ | ⟨⟨tail, target⟩, s2⟩
+  · simp only; omega
+  simp only
+  obtain ⟨-, ht⟩ := tailRoundsS_spec _ _ _ _ i1 h5
+  simp only at ht
+  have c6 := runWDC_cost P (by includes) cs ρ ℓ₀ (glueFinD μ i d lf f.qs f.lam f.rows hq') tail hcs hc hℓ
+    hd' (by omega)
+  have c6' := runWDPrice_mono (n := cs.length) hd'.2.2.1
+  have c7 := multilinearEvalC_cost P (by includes) f.residual tail
+  have c7' : tail.length * (1100 * f.residual.length + 30) ≤ 5 * (1100 * 32 + 30) :=
+    Nat.mul_le_mul (by omega) (by omega)
+  split_ifs <;> omega
+
 end
 
 end Recursion.NodeExtractor
