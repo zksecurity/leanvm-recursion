@@ -232,6 +232,156 @@ theorem tableTermsSC_cost (hP : Includes P tableTermsSC.costDeps) (T : ℕ) (cp 
       rw [Nat.mul_comm]; exact Nat.mul_le_mul_left _ hf1
     omega
 
+/-! ## The table sumcheck and the phase -/
+
+theorem length_tableWeights (heights : List ℕ) (eqPoint point : List E) :
+    (tableWeights heights eqPoint point).length = heights.length := by
+  unfold tableWeights
+  have : ∀ (l : List (E × ℕ)) (w : List E), w.length = heights.length →
+      (l.foldl (fun weights (x : E × ℕ) ↦ List.zipWith (fun weight height ↦ weight *
+        if x.2 < height then 1 + eqPoint.getD x.2 0 + x.1 else x.1) weights heights) w).length =
+        heights.length := by
+    intro l; induction l with
+    | nil => intro w hw; simpa using hw
+    | cons x l ih => intro w hw; rw [List.foldl_cons]; exact ih _ (by simp [hw])
+  exact this _ _ (by simp)
+
+theorem sum_nC_zip {α : Type} (Y : List α) : ((tablesD.zip Y).map (·.1.2.2)).sum ≤ 2 := by
+  unfold tablesD
+  rcases Y with _ | ⟨_, _ | ⟨_, _ | ⟨_, _ | ⟨_, _ | ⟨_, _ | ⟨_, _⟩⟩⟩⟩⟩⟩ <;> simp
+
+theorem mem_tablesD {t : ℕ × ℕ × ℕ} (h : t ∈ tablesD) : t.1 < 6 ∧ t.2.1 ≤ 92 ∧ t.2.2 ≤ 2 := by
+  simp only [tablesD, List.mem_cons, List.mem_nil_iff, or_false] at h
+  rcases h with rfl | rfl | rfl | rfl | rfl | rfl <;> decide
+
+/-- **The table sumcheck** at most `40` rounds, the bus's forms of data within `T`. -/
+def tableSumcheckPrice (T : ℕ) : ℕ :=
+  sumcheckPrice 4 40 + 9100 * 40 + 6 * (tableRowPrice T + 50) + 3000
+
+theorem tableSumcheckSC_cost (hP : Includes P tableSumcheckSC.costDeps) (T : ℕ) (heights : List ℕ)
+    (busForms : List (List Form)) (cp fp eqPoint : List E) (target : E) {L : ℕ} (s : VerifierProgramState)
+    (h : Inv L s) (hh : heights.length ≤ 6) (hh' : ∀ x ∈ heights, x ≤ 40) (hf : FormsOk T busForms)
+    (he : eqPoint.length ≤ 40) (hfp : fp.length ≤ 3) :
+    machineCost P tableSumcheckSC.costIdx [encodeValue heights, encodeValue busForms, encodeValue cp,
+      encodeValue fp, encodeValue eqPoint, encodeValue target, encodeValue s] ≤ tableSumcheckPrice T := by
+  rw [tableSumcheckSC.costEq P hP]
+  have hmax : heights.foldl max 0 ≤ 40 := by
+    have : ∀ (l : List ℕ) (a : ℕ), a ≤ 40 → (∀ x ∈ l, x ≤ 40) → l.foldl max a ≤ 40 := by
+      intro l; induction l with
+      | nil => intro a ha _; simpa using ha
+      | cons x l ih =>
+        intro a ha hl
+        rw [List.foldl_cons]
+        exact ih _ (max_le ha (hl x List.mem_cons_self)) (fun y hy ↦ hl y (List.mem_cons_of_mem _ hy))
+    exact this heights 0 (by norm_num) hh'
+  have c1 := listFoldl_le P (by includes) (fun a b : ℕ ↦ max a b) (.closure Extractor.maxOrderC.lam0.costIdx [])
+    (fun a b ↦ RunsApp.of_spec (Extractor.maxOrderC.lam0.costSpec P (by includes) a b)) 20
+    (fun a ↦ a ≤ 40) heights 0 (by norm_num) (fun acc hacc b hb ↦ ⟨max_le hacc (hh' b hb), by
+      rw [appCost_fn, List.nil_append, Extractor.maxOrderC.lam0.costEq P (by includes),
+        limbs_of_lt (by omega : acc < 2 ^ 64), limbs_of_lt (by have := hh' b hb; omega : b < 2 ^ 64)]
+      split <;> simp⟩)
+  have c2 := replicate_cost P (by includes) (none : Option E) (heights.foldl max 0) (by omega)
+  have c3 := sumcheckSC_cost P (by includes) 4 (by norm_num) (by norm_num)
+    (List.replicate (heights.foldl max 0) none) target s h
+  have c3' : sumcheckPrice 4 (List.replicate (heights.foldl max 0) (none : Option E)).length ≤
+      sumcheckPrice 4 40 := by
+    rw [List.length_replicate]; unfold sumcheckPrice
+    exact Nat.add_le_add_right (Nat.mul_le_mul_right _ hmax) _
+  unfold tableSumcheckPrice
+  rcases h1 : sumcheckS target 4 (List.replicate (heights.foldl max 0) none) s with
+    _ | ⟨⟨challenges, claim⟩, s1⟩
+  · simp only
+    have := Nat.zero_le (6 * (tableRowPrice T + 50))
+    omega
+  simp only
+  obtain ⟨i1, l1⟩ := sumcheckS_spec _ _ _ _ h h1
+  simp only [List.length_replicate] at l1
+  have c4 := reverseAux_cost P (by includes) challenges []
+  have c5 := tableWeightsC_cost P (by includes) heights eqPoint challenges.reverse hh
+    (fun x hx ↦ by have := hh' x hx; omega) he (by simp; omega)
+  rw [Auto.Recursion.NodeExtractor.tablesD.c1342.costEq P (by includes)]
+  have hw := length_tableWeights heights eqPoint challenges.reverse
+  have z1 := listZipWith_le P (by includes) (fun (a : List Form) (b : E) ↦ (a, b))
+    (.closure tableSumcheckSC.lam2.costIdx [])
+    (fun a b ↦ RunsApp.of_spec (tableSumcheckSC.lam2.costSpec P (by includes) a b)) 10 busForms
+    (tableWeights heights eqPoint challenges.reverse)
+    (fun a _ b _ ↦ by rw [appCost_fn, List.nil_append, tableSumcheckSC.lam2.costEq P (by includes)]; norm_num)
+  have z2 := listZipWith_le P (by includes) (fun (a : ℕ) (b : List Form × E) ↦ (a, b))
+    (.closure tableSumcheckSC.lam1.costIdx [])
+    (fun a b ↦ RunsApp.of_spec (tableSumcheckSC.lam1.costSpec P (by includes) a b)) 10 heights
+    (busForms.zip (tableWeights heights eqPoint challenges.reverse))
+    (fun a _ b _ ↦ by rw [appCost_fn, List.nil_append, tableSumcheckSC.lam1.costEq P (by includes)]; norm_num)
+  have z3 := listZipWith_le P (by includes) (fun (a : ℕ × ℕ × ℕ) (b : ℕ × List Form × E) ↦ (a, b))
+    (.closure tableSumcheckSC.lam0.costIdx [])
+    (fun a b ↦ RunsApp.of_spec (tableSumcheckSC.lam0.costSpec P (by includes) a b)) 10 tablesD
+    (heights.zip (busForms.zip (tableWeights heights eqPoint challenges.reverse)))
+    (fun a _ b _ ↦ by rw [appCost_fn, List.nil_append, tableSumcheckSC.lam0.costEq P (by includes)]; norm_num)
+  have hlen : (tablesD.zip (heights.zip (busForms.zip (tableWeights heights eqPoint challenges.reverse)))).length ≤ 6 := by
+    simp only [List.length_zip]; unfold tablesD; simp
+  have c6 := tableTermsSC_cost P (by includes) T cp fp challenges.reverse hfp (by simp; omega)
+    (tablesD.zip (heights.zip (busForms.zip (tableWeights heights eqPoint challenges.reverse)))) 0 0 [] s1 i1
+    (fun r hr ↦ by
+      obtain ⟨hr1, hr2⟩ := List.of_mem_zip hr
+      obtain ⟨hr3, hr4⟩ := List.of_mem_zip hr2
+      obtain ⟨hr5, -⟩ := List.of_mem_zip hr4
+      obtain ⟨t1, t2, t3⟩ := mem_tablesD hr1
+      exact ⟨by omega, t2, t3, hh' _ hr3, fun fs hfs ↦ by
+        simp only [List.mem_singleton] at hfs; subst hfs; exact hf _ hr5⟩)
+    (by have := sum_nC_zip (heights.zip (busForms.zip (tableWeights heights eqPoint challenges.reverse))); omega)
+    (by simp only [List.length_nil]; omega)
+  have c6' : (tablesD.zip (heights.zip (busForms.zip (tableWeights heights eqPoint challenges.reverse)))).length *
+      (tableRowPrice T + 50) ≤ 6 * (tableRowPrice T + 50) := Nat.mul_le_mul_right _ hlen
+  have mz1 : min busForms.length (tableWeights heights eqPoint challenges.reverse).length ≤ 6 := by
+    rw [hw]; omega
+  have mz2 : min heights.length (busForms.zip (tableWeights heights eqPoint challenges.reverse)).length ≤ 6 := by
+    omega
+  have mz3 : min tablesD.length (heights.zip (busForms.zip (tableWeights heights eqPoint challenges.reverse))).length ≤ 6 := by
+    simp [tablesD]
+  rw [List.length_reverse] at c5
+  rcases tableTermsS cp fp challenges.reverse
+      (tablesD.zip (heights.zip (busForms.zip (tableWeights heights eqPoint challenges.reverse)))) 0 0 [] s1 with
+    _ | ⟨⟨final, claims⟩, s2⟩
+  · simp only; omega
+  · simp only; split_ifs <;> omega
+
+/-- **The table phase**, the bus's forms of data within `T`. -/
+def tablePhasePrice (T : ℕ) : ℕ := sampleSPrice + tableSumcheckPrice T + 6000
+
+theorem tablePhaseSC_cost (hP : Includes P tablePhaseSC.costDeps) (T : ℕ) (heights : List ℕ)
+    (bus : BusResult) {L : ℕ} (s : VerifierProgramState) (h : Inv L s) (hh : heights.length ≤ 6)
+    (hh' : ∀ x ∈ heights, x ≤ 40) (hf : FormsOk T bus.forms) (he : bus.point.length ≤ 40)
+    (hc : bus.claims.length ≤ 5) :
+    machineCost P tablePhaseSC.costIdx [encodeValue heights, encodeValue bus, encodeValue s] ≤
+      tablePhasePrice T := by
+  rw [tablePhaseSC.costEq P hP]
+  have c1 := sampleSC_cost P (by includes) s h.1
+  unfold tablePhasePrice
+  rcases h1 : sampleS s with ⟨xi, s1⟩
+  obtain ⟨i1, -⟩ := sampleS_inv h
+  rw [h1] at i1
+  simp only
+  have hp : (powers xi (2 + 3)).length = 5 := LeanVM.Protocol.Whir.Sound.length_powers _ _
+  have c2 := powersC_cost P (by includes) xi (2 + 3) (by norm_num)
+  have c3 := take_cost P (by includes) 2 (powers xi (2 + 3)) (by norm_num)
+  have c4 := drop_cost P (by includes) 2 (powers xi (2 + 3)) (by norm_num)
+  have c5 := dotC_cost P (by includes) ((powers xi (2 + 3)).drop 2) bus.totals
+  have c5' : min ((powers xi (2 + 3)).drop 2).length bus.totals.length ≤ 3 := by
+    rw [List.length_drop, hp]; omega
+  have c6 := tableSumcheckSC_cost P (by includes) T heights bus.forms ((powers xi (2 + 3)).take 2)
+    ((powers xi (2 + 3)).drop 2) bus.point (dot ((powers xi (2 + 3)).drop 2) bus.totals) s1 i1 hh hh' hf he
+    (by rw [List.length_drop, hp])
+  have c7 := optionMap_cost P (by includes) _ (.closure tablePhaseSC.lam0.costIdx [encodeValue bus])
+    (fun r ↦ RunsApp.of_spec (tablePhaseSC.lam0.costSpec P (by includes) bus r)) 100
+    (tableSumcheckS heights bus.forms ((powers xi (2 + 3)).take 2) ((powers xi (2 + 3)).drop 2) bus.point
+      (dot ((powers xi (2 + 3)).drop 2) bus.totals) s1) (fun r _ ↦ by
+        simp only [appCost_fn, List.cons_append, List.nil_append]
+        rw [tablePhaseSC.lam0.costEq P (by includes)]
+        have := append_cost P (by includes) bus.claims r.1
+        simp only [List.length_cons, List.length_nil]
+        omega)
+  rw [limbs_of_lt (by norm_num : 2 + 3 < 2 ^ 64)]
+  omega
+
 end
 
 end Recursion.NodeExtractor
