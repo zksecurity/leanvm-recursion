@@ -19,6 +19,7 @@ import Recursion.Salted.Ideal.Rpm
 import Recursion.Salted.Ideal.Keccak
 import Recursion.Salted.Preset.Final
 import Recursion.Salted.Advice
+import Recursion.Salted.Ideal.Awareness
 
 /-!
 # The ideal-model theorems
@@ -48,6 +49,12 @@ from a consistent list with a permutation drawn up front among those containing 
 (`AdviceTransfer`), and the collision, batching, membership and proof games against an ideal
 permutation of which the adversary holds `S` bits of advice, within the bounds of the hypothesis of
 `SaltedAggregationSoundness` (`SaltedLocalGamesAdvice`). The axioms are Lean's three.
+
+`saltedAwarenessTheorems` proves the end statements of awareness against an ideal permutation in
+`RecursionStatement.Salted.Ideal`, with the list read off the adversary's queries: awareness
+(`SaltedAwarenessRpm`), and awareness with the events of the proof game at that list
+(`SaltedQueriedEventsRpm`), each at most `(Q + w)·2^-128 + 10(Q + w)²·2^-256 + (Q + w)²·2^-508`.
+The axioms are Lean's three.
 -/
 
 namespace Recursion
@@ -111,6 +118,11 @@ theorem adviceTheorems :
     Advice.LazyEagerAgree ∧ Advice.AdviceTransfer ∧ Salted.SaltedLocalGamesAdvice :=
   ⟨Advice.lazyEagerAgree, Advice.adviceTransfer, Salted.saltedLocalGamesAdvice⟩
 
+/-- **Awareness against an ideal permutation, with the list the adversary's queries**: awareness,
+and awareness with the events of the proof game at that list. -/
+theorem saltedAwarenessTheorems : Salted.SaltedAwarenessRpm ∧ Salted.SaltedQueriedEventsRpm :=
+  ⟨Salted.saltedAwarenessRpm, Salted.saltedQueriedEventsRpm⟩
+
 /-- The split-permutation statements, checked against the statement library. -/
 example : Split.SplitGroupEscape := Split.splitGroupEscape
 
@@ -169,3 +181,7 @@ end Recursion
 /-- info: 'Recursion.adviceTheorems' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Recursion.adviceTheorems
+
+/-- info: 'Recursion.saltedAwarenessTheorems' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.saltedAwarenessTheorems
