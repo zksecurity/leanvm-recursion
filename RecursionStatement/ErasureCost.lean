@@ -7,6 +7,8 @@
 module
 
 public import RecursionStatement.ErasureDecoder
+public import RecursionStatement.Cost
+public import LeanVM.Cost.Prices
 
 /-!
 # The prices of the erasure extractor's parts
@@ -32,6 +34,11 @@ domain `D`.
 
 * a lookup in leanVM's preimage index of at most `2^D − 2` pairs (`lookupPrice`);
 * the marked leaves of a tree through the index (`markedLeavesPrice`).
+
+## The index of the list
+
+* the digests of the listed inputs and leanVM's preimage index of them, built once
+  (`listedIndexPrice`).
 -/
 
 namespace Recursion.ErasureCost
@@ -130,6 +137,16 @@ lookup at most `L`: per leaf a lookup at the leaf and one at the node above it (
 leaf's `w` words read off its bytes (`453` each), the node's two children's digests read off its
 bytes and the rest of the node (`30770`), and `1` per level for the copies of the leaves. -/
 def markedLeavesPrice (L w h : ℕ) : ℕ := 2 ^ h * (2 * L + 453 * w + 30770 + h)
+
+/-! ## The index of the list -/
+
+/-- **The index of the list, built once** (`listedIndexOf`), `N` listed inputs, `N ≤ 2^D`: per
+input the test of its length and, at most `512` bytes, its Keccak-256 digest, four blocks of
+`keccakBlockBudget` and `8286` (`listedEvaluationsBudget`), and its entry in leanVM's preimage index
+(leanVM's `preimageStepPrice 512 D W` and `11`: its key, a lookup and an amortized insertion);
+`15` once. -/
+def listedIndexPrice (N D W : ℕ) : ℕ :=
+  N * (4 * keccakBlockBudget + 8286 + LeanVM.Cost.preimageStepPrice 512 D W + 11) + 15
 
 end
 

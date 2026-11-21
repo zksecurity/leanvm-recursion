@@ -39,6 +39,7 @@ public import Recursion.Decoder.Locator
 public import Recursion.ErasureCost.DecoderEq
 public import Recursion.ErasureCost.Figures
 public import Recursion.ErasureCost.MarkedCost
+public import Recursion.ErasureCost.IndexCost
 
 /-!
 # The end theorem
@@ -164,6 +165,13 @@ index as a program of the cost machine: in every program holding its bodies, the
 preimage index of any pairs (`preimageIndex_good`: a good sorted map whose weights sum to the
 number of pairs), pinned with it; `erasureMarkedFigures` evaluates the six inversions of the
 largest shape. Their axioms are Lean's three.
+
+`erasureListIndexCompiled` is the index of the list built once as a program of the cost machine:
+the compiled `listedIndexOf` computes the digests of the listed inputs of at most `512` bytes with
+the repository's compiled Keccak-256 and enters them into leanVM's preimage index, within
+`listedIndexPrice N D W` for `N ≤ 2^D` inputs; at every length of at most `512` bytes the index
+answers as the list's index `listIndex keccakAnswers L`, so the marked inversion through it is the
+extractor's. `listedIndexPrice_39` is its price at `D = 39`. Their axioms are Lean's three.
 -/
 
 namespace Recursion
@@ -532,6 +540,29 @@ theorem erasureMarkedFigures :
   ⟨by decide, ErasureCost.markedInversions_28, ErasureCost.markedInversions_39,
     ErasureCost.markedInversions_41⟩
 
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Extraction.Fast in
+/-- **The index of the list, built once, compiled, with its price**: in every program holding its
+bodies, the compiled `listedIndexOf` on a list `L` of `N ≤ 2^D` inputs returns leanVM's preimage
+index of its inputs of at most `512` bytes with their Keccak-256 digests, within
+`listedIndexPrice N D W`; a lookup in it at a length of at most `512` bytes is the list's index
+`listIndex keccakAnswers L`, and the marked inversion through it, leaves of at most `64` words, is
+the extractor's. -/
+theorem erasureListIndexCompiled (P : Cost.MachineProgram)
+    (hP : Cost.Includes P ErasureCost.listedIndexOfC.costDeps) (L : List Bytes) (D W : ℕ)
+    (hW : ∀ x, x ≤ 2 * 2 ^ D → Cost.limbCount x ≤ W) (hN : L.length ≤ 2 ^ D) :
+    Cost.RunsBody P ErasureCost.listedIndexOfC.costIdx [Cost.encodeValue L]
+        (Cost.encodeValue (ErasureCost.listedIndexOf L))
+        (Cost.machineCost P ErasureCost.listedIndexOfC.costIdx [Cost.encodeValue L]) ∧
+      Cost.machineCost P ErasureCost.listedIndexOfC.costIdx [Cost.encodeValue L] ≤
+        ErasureCost.listedIndexPrice L.length D W ∧
+      (∀ d len, len ≤ 512 →
+        preimageIn (ErasureCost.listedIndexOf L) d len = listIndex keccakAnswers L d len) ∧
+      ∀ w, w ≤ 64 → ∀ h d, ErasureCost.markedLeavesIn (ErasureCost.listedIndexOf L) w h d =
+        markedLeaves (listIndex keccakAnswers L) w h d :=
+  ⟨ErasureCost.listedIndexOfC.costSpec P hP L, ErasureCost.listedIndexOfC_cost P hP L D W hW hN,
+    fun d _ hlen ↦ ErasureCost.listedIndexOf_lookup L d hlen,
+    fun _ hw h d ↦ ErasureCost.markedLeavesIn_listedIndexOf L hw h d⟩
+
 end
 end Recursion
 
@@ -898,3 +929,15 @@ end Recursion
 /-- info: 'Recursion.ErasureCost.markedLeavesInC_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Recursion.ErasureCost.markedLeavesInC_cost
+
+/-- info: 'Recursion.erasureListIndexCompiled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.erasureListIndexCompiled
+
+/-- info: 'Recursion.ErasureCost.listedIndexPrice_39' depends on axioms: [propext] -/
+#guard_msgs in
+#print axioms Recursion.ErasureCost.listedIndexPrice_39
+
+/-- info: 'Recursion.ErasureCost.listedIndexLookup_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.ErasureCost.listedIndexLookup_cost
