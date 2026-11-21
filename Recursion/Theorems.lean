@@ -51,6 +51,7 @@ public import Recursion.NodeExtractor.TableCost
 public import Recursion.NodeExtractor.KeccakCost
 public import Recursion.NodeExtractor.RingCost
 public import Recursion.NodeExtractor.BusCost
+public import Recursion.NodeExtractor.LayoutCost
 
 /-!
 # The end theorem
@@ -1043,6 +1044,55 @@ theorem busCompiled (P : Cost.MachineProgram) (hP : Cost.Includes P NodeExtracto
 theorem busFigure : NodeExtractor.busPrice (2 ^ 34) ≤ 2 ^ 50 := by
   decide
 
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier in
+/-- **The announced sizes and the layout, compiled**: on a state of the invariant and a bytecode of
+at most `BL < 2^63` words, the compiled function computes `readSizesS` at a price of at most
+`readSizesPrice BL`; and `readSizesS` is the run of the verifier's reading of the announced sizes,
+the layout built with the tables' bus flushes over the columns' numbers. -/
+theorem readSizesCompiled (P : Cost.MachineProgram)
+    (hP : Cost.Includes P NodeExtractor.readSizesSC.costDeps) (H : Bytes → Option Digest)
+    (bytecode : List K) (L BL : ℕ) (s : VerifierProgramState) (h : NodeExtractor.Inv L s)
+    (hb : bytecode.length ≤ BL) (hBL : BL < 2 ^ 63) :
+    Cost.RunsBody P NodeExtractor.readSizesSC.costIdx [Cost.encodeValue bytecode, Cost.encodeValue s]
+        (Cost.encodeValue (NodeExtractor.readSizesS bytecode s))
+        (Cost.machineCost P NodeExtractor.readSizesSC.costIdx
+          [Cost.encodeValue bytecode, Cost.encodeValue s]) ∧
+      Cost.machineCost P NodeExtractor.readSizesSC.costIdx
+          [Cost.encodeValue bytecode, Cost.encodeValue s] ≤ NodeExtractor.readSizesPrice BL ∧
+      NodeExtractor.vrun H keccakPermAnswers (readAnnouncedSizes bytecode) s =
+        NodeExtractor.readSizesS bytecode s :=
+  ⟨NodeExtractor.readSizesSC.costSpec P hP bytecode s,
+    NodeExtractor.readSizesSC_cost P hP bytecode s h hb hBL,
+    NodeExtractor.vrun_readAnnouncedSizes H bytecode s⟩
+
+/-- **The announced sizes' price at the largest shape**: at most `2^38` steps for a bytecode of
+`2^34` words. -/
+theorem readSizesFigure : NodeExtractor.readSizesPrice (2 ^ 34) ≤ 2 ^ 38 := by
+  decide
+
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier in
+/-- **The stack's commitment, compiled**: on a state whose sponge has at most four pending lanes
+and word-sized tags, the compiled function computes `commitStackS` at a price of at most
+`commitPrice r + 4000` for the state's `r` roots; and `commitStackS` is the run of the verifier's
+commitment to the stack. -/
+theorem commitStackCompiled (P : Cost.MachineProgram)
+    (hP : Cost.Includes P NodeExtractor.commitStackSC.costDeps) (H : Bytes → Option Digest)
+    (logN R : ℕ) (s : VerifierProgramState) (hN : logN < 2 ^ 63) (hR : R < 2 ^ 60)
+    (h : NodeExtractor.StateOk s) :
+    Cost.RunsBody P NodeExtractor.commitStackSC.costIdx
+        [Cost.encodeValue logN, Cost.encodeValue R, Cost.encodeValue s]
+        (Cost.encodeValue (NodeExtractor.commitStackS logN R s))
+        (Cost.machineCost P NodeExtractor.commitStackSC.costIdx
+          [Cost.encodeValue logN, Cost.encodeValue R, Cost.encodeValue s]) ∧
+      Cost.machineCost P NodeExtractor.commitStackSC.costIdx
+          [Cost.encodeValue logN, Cost.encodeValue R, Cost.encodeValue s] ≤
+        NodeExtractor.commitPrice s.roots.length + 4000 ∧
+      NodeExtractor.vrun H keccakPermAnswers (commitStack logN R) s =
+        (NodeExtractor.commitStackS logN R s).map ((), ·) :=
+  ⟨NodeExtractor.commitStackSC.costSpec P hP logN R s,
+    NodeExtractor.commitStackSC_cost P hP logN R s hN hR h,
+    NodeExtractor.vrun_commitStack H logN R s⟩
+
 end
 end Recursion
 
@@ -1557,3 +1607,15 @@ end Recursion
 /-- info: 'Recursion.busFigure' depends on axioms: [propext] -/
 #guard_msgs in
 #print axioms Recursion.busFigure
+
+/-- info: 'Recursion.readSizesCompiled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.readSizesCompiled
+
+/-- info: 'Recursion.readSizesFigure' depends on axioms: [propext] -/
+#guard_msgs in
+#print axioms Recursion.readSizesFigure
+
+/-- info: 'Recursion.commitStackCompiled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.commitStackCompiled

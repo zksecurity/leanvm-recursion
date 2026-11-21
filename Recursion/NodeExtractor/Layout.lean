@@ -94,19 +94,17 @@ def flushesJumpD : Flushes :=
 
 theorem flushesJumpD_eq : flushesJumpD = flushesJump := rfl
 
-/-- **Equality of optional column numbers**, as a test. -/
-def optBeq : Option ℕ → Option ℕ → Bool
-  | none, none => true
-  | some a, some b => decide (a = b)
-  | _, _ => false
+/-- **A cell limb's form** from the columns of its two layouts (`layoutLimb` past the missing
+column). -/
+def layoutLimbCore (a b : Option ℕ) (flag : ℕ) : Form :=
+  match a, b with
+  | none, none => Form.const 0
+  | some x, none => Form.sum [Form.col x, Form.prod flag x]
+  | none, some y => Form.sum [Form.prod flag y]
+  | some x, some y =>
+    if x = y then Form.col x else Form.sum [Form.col x, Form.prod flag x, Form.prod flag y]
 
-theorem optBeq_iff : ∀ a b : Option ℕ, optBeq a b = true ↔ a = b
-  | none, none => by simp [optBeq]
-  | some a, some b => by simp [optBeq]
-  | none, some b => by simp [optBeq]
-  | some a, none => by simp [optBeq]
-
-/-- **`layoutLimb`**, the columns compared by `optBeq`. -/
+/-- **`layoutLimb`** over `layoutLimbCore`. -/
 def layoutLimbD (even odd : Option ℕ) (flag : ℕ) (missing : Option ℕ) : Form :=
   let a := match even with
     | some x => some x
@@ -114,17 +112,7 @@ def layoutLimbD (even odd : Option ℕ) (flag : ℕ) (missing : Option ℕ) : Fo
   let b := match odd with
     | some x => some x
     | none => missing
-  if optBeq a b then
-    match a with
-    | none => Form.const 0
-    | some a => Form.col a
-  else
-    Form.sum ((match a with
-      | some a => [Form.col a, Form.prod flag a]
-      | none => []) ++
-      (match b with
-      | some b => [Form.prod flag b]
-      | none => []))
+  layoutLimbCore a b flag
 
 theorem layoutLimbD_eq : layoutLimbD = layoutLimb := by
   funext even odd flag missing
@@ -136,11 +124,22 @@ theorem layoutLimbD_eq : layoutLimbD = layoutLimb := by
   simp only [e1, e2]
   generalize (even.orElse fun _ ↦ missing) = a
   generalize (odd.orElse fun _ ↦ missing) = b
-  by_cases h : a = b
-  · rw [ite_eq_left ((optBeq_iff _ _).2 h), ite_eq_left h]
-    cases a <;> rfl
-  · rw [ite_eq_right (fun h' ↦ h ((optBeq_iff _ _).1 h')), ite_eq_right h]
-    cases a <;> cases b <;> rfl
+  rcases a with _ | x <;> rcases b with _ | y
+  · rfl
+  · simp [layoutLimbCore]
+  · simp [layoutLimbCore]
+  · unfold layoutLimbCore
+    by_cases h : x = y
+    · subst h; simp
+    · simp [h]
+
+/-- **A `KECCAK` cell's values**: its two limbs in the layout `flag` names, from the lanes at
+`lanes` on, and the zero limb. -/
+def cellValuesD (flag : ℕ) (missing : Option ℕ) (lanes cell : ℕ) : List Form :=
+  ([0, 1] : List ℕ).map (fun h ↦
+    let pick := fun (p : Option ℕ × Option ℕ) ↦ if h = 0 then p.1 else p.2
+    layoutLimbD ((pick (cellLanes false cell)).map (lanes + ·))
+      ((pick (cellLanes true cell)).map (lanes + ·)) flag missing) ++ [Form.const 0]
 
 /-- **`flushesKeccak`** over the columns' numbers. -/
 def flushesKeccakD : Flushes :=
@@ -155,12 +154,8 @@ def flushesKeccakD : Flushes :=
     else Form.prod 1 8 (cell - 9)
   let sides : List (ℕ × ℕ × Option ℕ) := [(15, 10, some 14), (40, 11, none)]
   sides.zipIdx.foldl (fun f ((lanes, flag, missing), side) ↦
-    let lane := fun (l : Option ℕ) ↦ l.map (lanes + ·)
     (List.range 13).foldl (fun f cell ↦
-      let values := ([0, 1] : List ℕ).map (fun h ↦
-        let pick := fun (p : Option ℕ × Option ℕ) ↦ if h = 0 then p.1 else p.2
-        layoutLimbD (lane (pick (cellLanes false cell)))
-          (lane (pick (cellLanes true cell))) flag missing) ++ [Form.const 0]
+      let values := cellValuesD flag missing lanes cell
       let count := 65 + 13 * side + cell
       if side = 0 then f.memory (address cell) count values
       else if cell = 0 then f.memory (Form.prod 1 9) count values
@@ -186,7 +181,7 @@ theorem flushesKeccakD_eq : flushesKeccakD = flushesKeccak := by
   have e15 : keccakIn = 15 := by decide +kernel
   have e16 : keccakOut = 40 := by decide +kernel
   have e17 : keccakCnt = 65 := by decide +kernel
-  unfold flushesKeccakD flushesKeccak
+  unfold flushesKeccakD flushesKeccak cellValuesD
   simp only [e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11, e12, e13, e14, e15, e16, e17,
     layoutLimbD_eq]
 

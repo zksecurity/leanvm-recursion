@@ -29,12 +29,13 @@ cost_enc LeanVM.Protocol.Verifier.Flushes
 cost_rewrite busBlocks_eq_D
 
 cost_compile formSumC := Form.sum
-cost_compile optBeqC := optBeq
+cost_compile layoutLimbCoreC := layoutLimbCore
 cost_compile layoutLimbDC := layoutLimbD
 cost_compile flushesArithDC := flushesArithD
 cost_compile flushesSetDC := flushesSetD
 cost_compile flushesDerefDC := flushesDerefD
 cost_compile flushesJumpDC := flushesJumpD
+cost_compile cellValuesDC := cellValuesD
 cost_compile flushesKeccakDC := flushesKeccakD
 cost_compile tableBusDC := tableBusD
 cost_compile busBlocksDC := busBlocksD
