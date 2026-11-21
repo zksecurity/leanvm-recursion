@@ -36,6 +36,7 @@ public import Recursion.Extractor.Reduce
 public import Recursion.Extractor.Interpolate
 public import Recursion.SecondDigest.Theorem
 public import Recursion.SecondDigest.Facts
+public import Recursion.SecondDigest.Split
 
 /-!
 # The end theorem
@@ -403,6 +404,14 @@ theorem secondDigestQueryPassOnLargerList (prog : LeanVM.Semantics.LeanIsaProgra
     QueryPassOnLargerList (SecondDigest.seededSecondDigest prog input) :=
   queryPassOnLargerList (SecondDigest.seededSecondDigest prog input)
 
+/-- **The bad challenges are rare** for the verifier with a second public digest: at every reachable
+boundary, the share of the challenges bad on it, discounted by the proof of work before the group,
+is at most `2^-128`. -/
+theorem secondDigestBadChallengesDensity (prog : LeanVM.Semantics.LeanIsaProgram)
+    (input : SecondDigest.PublicInput₂) :
+    BadChallengesDensity (SecondDigest.seededSecondDigest prog input) :=
+  SecondDigest.secondDigestBadChallengesRare prog input
+
 /-- **A query group's challenges are never bad on its boundary**, for the verifier with a second
 public digest. -/
 theorem secondDigestQueryGroupNeverBad (prog : LeanVM.Semantics.LeanIsaProgram)
@@ -728,3 +737,7 @@ end Recursion
 /-- info: 'Recursion.secondDigestQueryGroupNeverBad' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Recursion.secondDigestQueryGroupNeverBad
+
+/-- info: 'Recursion.secondDigestBadChallengesDensity' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.secondDigestBadChallengesDensity
