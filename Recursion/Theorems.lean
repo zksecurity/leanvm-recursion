@@ -52,6 +52,7 @@ public import Recursion.NodeExtractor.KeccakCost
 public import Recursion.NodeExtractor.RingCost
 public import Recursion.NodeExtractor.BusCost
 public import Recursion.NodeExtractor.LayoutCost
+public import Recursion.NodeExtractor.Front
 
 /-!
 # The end theorem
@@ -1071,6 +1072,17 @@ theorem readSizesFigure : NodeExtractor.readSizesPrice (2 ^ 34) ≤ 2 ^ 38 := by
   decide
 
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier in
+/-- **The verifier's front with a second public digest, state-passing**: the run of `openingFront`
+at the public-input phase for two digests is `frontS`, the phases composed, its claims on the stack
+the data's. -/
+theorem frontRun (H : Bytes → Option Digest) (bytecode : List K) (publicInput second : Digest)
+    (s : VerifierProgramState) :
+    NodeExtractor.vrun H keccakPermAnswers
+        (openingFront bytecode (SecondDigest.publicInputPhase₂ · publicInput second)) s =
+      (NodeExtractor.frontS bytecode publicInput second s).map NodeExtractor.frontT :=
+  NodeExtractor.vrun_openingFront₂ H bytecode publicInput second s
+
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier in
 /-- **The stack's commitment, compiled**: on a state whose sponge has at most four pending lanes
 and word-sized tags, the compiled function computes `commitStackS` at a price of at most
 `commitPrice r + 4000` for the state's `r` roots; and `commitStackS` is the run of the verifier's
@@ -1619,3 +1631,7 @@ end Recursion
 /-- info: 'Recursion.commitStackCompiled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Recursion.commitStackCompiled
+
+/-- info: 'Recursion.frontRun' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.frontRun
