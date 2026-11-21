@@ -31,9 +31,10 @@ within `price D` at the proof's size; and within `acceptedPrice D`, on a proof o
 `acceptedSize`, when the deferring verifier with a second public digest accepts the proof under
 the keyed hash.
 
-**The guest decoder's bounds** (`SaltedGuest.DecodesWithin G B C`): on every execution of the
-guest valid for a public input of two digests, the decoder's budget is at most `B`, and every child
-of the decoding it outputs has a statement of at most `C` signature claims.
+**The guest decoder's bounds** (`SaltedGuest.DecodesWithin G B C`): on every execution a node's
+extraction returns (a run within the announced layout's step cap, valid for both digests), the
+decoder's budget is at most `B`, and every child of the decoding it outputs has a statement of at
+most `C` signature claims.
 
 **The budget** (`saltedTreeBudget G X B C depth nodes size`), for a tree of at most `nodes`
 distinct nodes, the depth `depth` and an output of size `size`: once for the tree the
@@ -130,11 +131,12 @@ def NodeExtractor.Extracts (X : NodeExtractor) : Prop :=
 
 /-! ## The guest decoder's bounds -/
 
-/-- **The guest's decoder decodes within `B` and `C`**: on every execution of the guest valid for
-a public input of two digests, the decoder's budget is at most `B`, and every child of a decoding
-the decoder outputs there has a statement of at most `C` signature claims. -/
+/-- **The guest's decoder decodes within `B` and `C`**: on every execution a node's extraction
+returns, the decoder's budget is at most `B`, and every child of a decoding the decoder outputs
+there has a statement of at most `C` signature claims. -/
 def SaltedGuest.DecodesWithin (B C : ℕ) : Prop :=
-  ∀ input (t : Execution G.program), SecondDigest.ValidExecution₂ G.program input t →
+  ∀ (seed d : Digest) (L : List Bytes) (π : Proof) (t : Execution G.program),
+    nodeExtractionAt G seed d L π = some t →
     G.decoderBudget t ≤ B ∧ ∀ dec : SeedStatementAndWitness,
       Cost.outputWithin G.decoder G.decoderSizeBound (G.decoderBudget t)
           (Cost.encodeGuestWitnessDecoderInput G.program t) = some (encodeValue dec) →
