@@ -40,6 +40,7 @@ public import Recursion.ErasureCost.DecoderEq
 public import Recursion.ErasureCost.Figures
 public import Recursion.ErasureCost.MarkedCost
 public import Recursion.ErasureCost.IndexCost
+public import Recursion.ErasureCost.BackwardEq
 
 /-!
 # The end theorem
@@ -172,6 +173,16 @@ the repository's compiled Keccak-256 and enters them into leanVM's preimage inde
 `listedIndexPrice N D W` for `N ≤ 2^D` inputs; at every length of at most `512` bytes the index
 answers as the list's index `listIndex keccakAnswers L`, so the marked inversion through it is the
 extractor's. `listedIndexPrice_39` is its price at `D = 39`. Their axioms are Lean's three.
+
+`erasureBackwardCompiled` is the extractor's backward pass, without the verifier, as a program of
+the cost machine: on the roots, the levels, their fold challenges and the residual, the compiled
+`backwardTop` inverts the committed words through the list's index and runs the levels from the
+last to the first (the lanes of every column, the encoding of the message by leanVM's `novelFwd`,
+the folds, the agreeing columns, the erasure decoder of the level); it returns lanes exactly when
+the extractor's `backward` does on the words the roots commit to through `listIndex`, and then the
+same lanes, within `backwardTopPrice` (`RecursionStatement/ErasureCost.lean`), a formula in the
+ladder's folds and rate exponents, the roots' heights and widths and the residual's length.
+`erasureBackwardFigures` evaluates it at the largest shape. Their axioms are Lean's three.
 -/
 
 namespace Recursion
@@ -563,6 +574,65 @@ theorem erasureListIndexCompiled (P : Cost.MachineProgram)
     fun d _ hlen ↦ ErasureCost.listedIndexOf_lookup L d hlen,
     fun _ hw h d ↦ ErasureCost.markedLeavesIn_listedIndexOf L hw h d⟩
 
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile in
+/-- **The backward pass from the roots, compiled, with its price**: in every program holding its
+bodies, the compiled `backwardTop` on a stack of `2^μ` rows, `μ ≤ 64`, the list's index of `N`
+listed inputs, `N + 2 ≤ 2^D`, roots of height below `64` and width at most `64`, at most `64` levels
+that fit (`Fits`: every level's code with `κ + R ≤ 40` and as many fold challenges as lane bits),
+their fold challenges and the residual, returns `backwardTop`, within
+`backwardTopPrice μ (lookupPrice D W)` of the levels' folds and rate exponents, the roots' heights
+and widths and the residual's length; it returns lanes exactly when the extractor's `backward`
+does on the words the roots commit to through `listIndex keccakAnswers L`, and then they agree at
+every lane below `2^ℓ` and coefficient below `2^κ` of the first level. -/
+theorem erasureBackwardCompiled (P : Cost.MachineProgram)
+    (hP : Cost.Includes P ErasureCost.backwardTopC.costDeps) (μ : ℕ) (hμ : μ ≤ 64)
+    (L : List Bytes) (D W : ℕ) (hW : ∀ x, x ≤ 2 * 2 ^ D → Cost.limbCount x ≤ W)
+    (hN : L.length + 2 ≤ 2 ^ D) (roots : List (Digest × ℕ × ℕ))
+    (hr : ∀ r ∈ roots, r.2.1 < 64 ∧ r.2.2 ≤ 64) (levels : List Whir.Level)
+    (hlev : levels.length ≤ 64) (lfs : List (List E)) (hF : ErasureCost.Fits μ 0 levels lfs)
+    (res : List E) :
+    Cost.RunsBody P ErasureCost.backwardTopC.costIdx
+        [Cost.encodeValue μ, Cost.encodeValue (ErasureCost.listedIndexOf L), Cost.encodeValue roots,
+          Cost.encodeValue levels, Cost.encodeValue lfs, Cost.encodeValue res]
+        (Cost.encodeValue
+          (ErasureCost.backwardTop μ (ErasureCost.listedIndexOf L) roots levels lfs res))
+        (Cost.machineCost P ErasureCost.backwardTopC.costIdx
+          [Cost.encodeValue μ, Cost.encodeValue (ErasureCost.listedIndexOf L), Cost.encodeValue roots,
+            Cost.encodeValue levels, Cost.encodeValue lfs, Cost.encodeValue res]) ∧
+      Cost.machineCost P ErasureCost.backwardTopC.costIdx
+          [Cost.encodeValue μ, Cost.encodeValue (ErasureCost.listedIndexOf L), Cost.encodeValue roots,
+            Cost.encodeValue levels, Cost.encodeValue lfs, Cost.encodeValue res] ≤
+        ErasureCost.backwardTopPrice μ (ErasureCost.lookupPrice D W)
+          (levels.map fun l ↦ (l.fold, l.logInvRate)) (roots.map fun r ↦ (r.2.1, r.2.2))
+          res.length ∧
+      ErasureCost.LanesRel (levels.headD ⟨0, 0, 0⟩).fold (μ - (levels.headD ⟨0, 0, 0⟩).fold)
+        (backward μ (roots.map fun r ↦
+          (r.2.1, r.2.2, markedWord (listIndex keccakAnswers L) r.1 r.2.1 r.2.2)) 0 0 levels lfs res)
+        (ErasureCost.backwardTop μ (ErasureCost.listedIndexOf L) roots levels lfs res) :=
+  ⟨ErasureCost.backwardTopC.costSpec P hP μ _ roots levels lfs res,
+    ErasureCost.backwardTopC_cost P hP μ hμ L D W hW hN roots
+      (fun r h ↦ ⟨(hr r h).1, by have := (hr r h).2; omega⟩) levels hlev lfs hF res,
+    ErasureCost.backwardTop_rel μ hμ L roots (fun r h ↦ (hr r h).2) levels lfs res⟩
+
+/-- **The backward pass's figures at the largest shape**: the six levels, with a message of `2^κ`
+coefficients and the residual's `16` at the last, the levels together, and with the six
+inversions through an index of `39` levels. -/
+theorem erasureBackwardFigures :
+    ErasureCost.levelPrice 24 4 6 64 16777216 = 163912859821867 ∧
+      ErasureCost.levelPrice 20 7 4 48 1048576 = 21263867214513 ∧
+      ErasureCost.levelPrice 16 10 4 48 65536 = 10063182737735 ∧
+      ErasureCost.levelPrice 12 13 4 48 4096 = 4811391855573 ∧
+      ErasureCost.levelPrice 8 16 4 48 256 = 2298730433427 ∧
+      ErasureCost.levelPrice 4 19 4 48 16 = 1096052594441 ∧
+      ErasureCost.backwardPrice 30 0 (LeanVM.Parameters.Whir.ladderShape 30 4)
+        [64, 48, 48, 48, 48, 48] 16 = 203446836276746 ∧
+      ErasureCost.backwardTopPrice 30 (ErasureCost.lookupPrice 39 1)
+        (LeanVM.Parameters.Whir.ladderShape 30 4)
+        [(28, 64), (27, 48), (26, 48), (25, 48), (24, 48), (23, 48)] 16 = 523033096236788 :=
+  ⟨ErasureCost.levelPrice_24_4, ErasureCost.levelPrice_20_7, ErasureCost.levelPrice_16_10,
+    ErasureCost.levelPrice_12_13, ErasureCost.levelPrice_8_16, ErasureCost.levelPrice_4_19,
+    ErasureCost.backwardPrice_30_4, ErasureCost.backwardTopPrice_30_4⟩
+
 end
 end Recursion
 
@@ -941,3 +1011,23 @@ end Recursion
 /-- info: 'Recursion.ErasureCost.listedIndexLookup_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Recursion.ErasureCost.listedIndexLookup_cost
+
+/-- info: 'Recursion.erasureBackwardCompiled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.erasureBackwardCompiled
+
+/-- info: 'Recursion.erasureBackwardFigures' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.erasureBackwardFigures
+
+/-- info: 'Recursion.ErasureCost.backwardM_rel' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.ErasureCost.backwardM_rel
+
+/-- info: 'Recursion.ErasureCost.backwardMC_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.ErasureCost.backwardMC_cost
+
+/-- info: 'Recursion.ErasureCost.levelMC_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.ErasureCost.levelMC_cost

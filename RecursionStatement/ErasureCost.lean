@@ -39,6 +39,14 @@ domain `D`.
 
 * the digests of the listed inputs and leanVM's preimage index of them, built once
   (`listedIndexPrice`).
+
+## The backward pass
+
+* a level: its columns' lanes (`laneTablePrice`), the folds of a column's lanes
+  (`foldLanesPrice`), the agreeing columns (`agreePrice`) and the lanes decoded (`levelPrice`);
+* the lanes joined into the message of the level before (`joinPrice`);
+* the levels from the last to the first (`backwardPrice`), a formula in the ladder's folds and
+  rate exponents, the committed words' widths and the residual's length.
 -/
 
 namespace Recursion.ErasureCost
@@ -147,6 +155,58 @@ input the test of its length and, at most `512` bytes, its Keccak-256 digest, fo
 `15` once. -/
 def listedIndexPrice (N D W : ℕ) : ℕ :=
   N * (4 * keccakBlockBudget + 8286 + LeanVM.Cost.preimageStepPrice 512 D W + 11) + 15
+
+/-! ## The backward pass -/
+
+/-- **The lanes of a level's `n` columns** (`laneTable`), leaves of at most `w` words: per column
+its leaf's lanes (`lanesOf`, `31` a word) as an array, `32` a word and `59`. -/
+def laneTablePrice (n w : ℕ) : ℕ := (32 * w + 59) * n + 18
+
+/-- **The folds of a column's `s` lanes** with `m` challenges (`foldLanesM`): each fold halves the
+lanes, `408` per lane it outputs (a product in `E` and two additions) and `33`. -/
+def foldLanesPrice (s m : ℕ) : ℕ := 408 * (s + m) + 33 * m + 16
+
+/-- **The agreeing columns of a level** (`agreeingM`), `n = 2^(κ+R)`, a message of `g`
+coefficients, leaves of `w` words, `ℓ` fold challenges: the message's three limbs (`19` a
+coefficient each) and their encodings on the `n` columns by leanVM's `novelFwd` (`κ` stages of `171`
+per entry and `2924`, and `28` per entry); per column the test of its leaf's width (`8` a word), the
+folds of its lanes, the comparison with the encoding and the loop (`129`). -/
+def agreePrice (κ R ℓ w g : ℕ) : ℕ :=
+  3 * (κ * (171 * 2 ^ (κ + R) + 2924) + 28 * 2 ^ (κ + R) + 37) +
+    (foldLanesPrice w ℓ + 8 * w + 129) * 2 ^ (κ + R) + 57 * g + 72
+
+/-- **A level** (`levelM`), `n = 2^(κ+R)`, leaves of `w` words, `ℓ` lane bits, a message of `g`
+coefficients: the columns' lanes, the agreeing columns, their count (`8` each) and the first `2^κ`
+of them (`19` each), and the lanes decoded with a reader of `15` a value. -/
+def levelPrice (κ R ℓ w g : ℕ) : ℕ :=
+  laneTablePrice (2 ^ (κ + R)) w + agreePrice κ R ℓ w g + 8 * 2 ^ (κ + R) + 19 * 2 ^ κ +
+    levelDecodePrice κ R ℓ 15 + 54
+
+/-- **The lanes joined into a message of `2^κ` coefficients** (`joinM`): `42` a coefficient. -/
+def joinPrice (κ : ℕ) : ℕ := 42 * 2 ^ κ + 18
+
+/-- **The backward pass** (`backwardM`) of a stack of `2^μ` rows from level `i` on, after `pre`
+fold variables: for the levels' folds and rate exponents `(f, r)`, the committed words' widths `ws`
+and a residual of `g` coefficients, every level's price at its code `(μ − (pre + f), r)`, the lanes
+joined into the message of every level but the last, `97` a level and `39` at the last. -/
+def backwardPrice (μ : ℕ) : ℕ → List (ℕ × ℕ) → List ℕ → ℕ → ℕ
+  | pre, [(f, r)], ws, g => levelPrice (μ - (pre + f)) r f (ws.headD 0) g + g + 39
+  | pre, (f, r) :: (f', r') :: rest, ws, g =>
+    backwardPrice μ (pre + f) ((f', r') :: rest) ws.tail g + joinPrice (μ - (pre + f)) +
+      levelPrice (μ - (pre + f)) r f (ws.headD 0) (2 ^ (μ - (pre + f))) + 97
+  | _, _, _, _ => 10
+
+/-- **The committed words' inversions** through the index (`leavesOfRoots`), a lookup at most
+`L`: for each root of height `h` and width `w` its marked inversion (`markedLeavesPrice L w h`) and
+`36`, and `8`. -/
+def inversionsPrice (L : ℕ) (hw : List (ℕ × ℕ)) : ℕ :=
+  (hw.map fun x ↦ markedLeavesPrice L x.2 x.1 + 36).sum + 8
+
+/-- **The backward pass from the roots** (`backwardTop`) of a stack of `2^μ` rows, a lookup at most
+`L`, the levels' folds and rate exponents `shape`, the roots' heights and widths `hw` and a
+residual of `g` coefficients: the inversions, the levels and `10`. -/
+def backwardTopPrice (μ L : ℕ) (shape hw : List (ℕ × ℕ)) (g : ℕ) : ℕ :=
+  inversionsPrice L hw + backwardPrice μ 0 shape (hw.map (·.2)) g + 10
 
 end
 

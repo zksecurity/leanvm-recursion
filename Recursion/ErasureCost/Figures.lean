@@ -23,7 +23,10 @@ codes, evaluated by the kernel:
 * the decoding of one limb (`decodeLimbPrice_24_4`, …);
 * the marked inversions of the six committed words, of heights `κ_i + R_i` (`28` to `23`) and
   leaves of `64` words at level `0` and `48` later, through a preimage index of `D` levels
-  (`markedInversions_28`, `_39`, `_41`).
+  (`markedInversions_28`, `_39`, `_41`);
+* the backward pass's levels (`levelPrice_24_4`, …), each with a message of `2^κ` coefficients and
+  the last with the residual's `16`, the levels together (`backwardPrice_30_4`), and with the six
+  inversions through an index of `39` levels (`backwardTopPrice_30_4`).
 -/
 
 namespace Recursion.ErasureCost
@@ -80,6 +83,28 @@ theorem markedInversions_41 :
       markedLeavesPrice (lookupPrice 41 1) 48 24 +
       markedLeavesPrice (lookupPrice 41 1) 48 23 =
       349270054010880 := by
+  decide
+
+
+/-- The levels of the backward pass. -/
+theorem levelPrice_24_4 : levelPrice 24 4 6 64 16777216 = 163912859821867 := by decide
+theorem levelPrice_20_7 : levelPrice 20 7 4 48 1048576 = 21263867214513 := by decide
+theorem levelPrice_16_10 : levelPrice 16 10 4 48 65536 = 10063182737735 := by decide
+theorem levelPrice_12_13 : levelPrice 12 13 4 48 4096 = 4811391855573 := by decide
+theorem levelPrice_8_16 : levelPrice 8 16 4 48 256 = 2298730433427 := by decide
+theorem levelPrice_4_19 : levelPrice 4 19 4 48 16 = 1096052594441 := by decide
+
+/-- **The backward pass at the largest shape**: the six levels of the ladder of `2^30` rows at
+the rate exponent `4`, leaves of `64` and then `48` words, a residual of `16` coefficients. -/
+theorem backwardPrice_30_4 :
+    backwardPrice 30 0 (Whir.ladderShape 30 4) [64, 48, 48, 48, 48, 48] 16 = 203446836276746 := by
+  decide
+
+/-- **The backward pass from the roots at the largest shape**, through an index of `39` levels,
+the roots of heights `28` to `23`. -/
+theorem backwardTopPrice_30_4 :
+    backwardTopPrice 30 (lookupPrice 39 1) (Whir.ladderShape 30 4)
+      [(28, 64), (27, 48), (26, 48), (25, 48), (24, 48), (23, 48)] 16 = 523033096236788 := by
   decide
 
 end
