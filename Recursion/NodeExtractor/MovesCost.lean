@@ -25,7 +25,7 @@ namespace Recursion.NodeExtractor
 open LeanVM LeanVM.Cost LeanVM.Cost.Bounds LeanVM.Cost.Library LeanVM.Parameters
 open LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.KeccakHash
 
-public section
+@[expose] public section
 
 /-! ## The sponge's invariant -/
 

@@ -255,11 +255,11 @@ def finFinishS (μ ℓ₀ : ℕ) (cs : List StackD) (ρ : E) (i : ℕ) (d : Whir
   match roundPlainS 3 (enfOf i lf f.qs f.lam f.rows) s with
   | none => none
   | some (hq, s1) =>
-    match tailRoundsS (μ - d.folds.length) (glueFinD μ i d lf f.qs f.lam f.rows hq).target
-        (glueFinD μ i d lf f.qs f.lam f.rows hq).quad s1 with
+    let d' := glueFinD μ i d lf f.qs f.lam f.rows hq
+    match tailRoundsS (μ - d.folds.length) d'.target d'.quad s1 with
     | none => none
     | some ((tail, target), s2) =>
-      let weight := runWD cs ρ ℓ₀ (glueFinD μ i d lf f.qs f.lam f.rows hq) tail
+      let weight := runWD cs ρ ℓ₀ d' tail
       let residual := multilinearEval f.residual tail
       if weight * residual = target then some s2 else none
 

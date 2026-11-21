@@ -24,7 +24,7 @@ namespace Recursion.NodeExtractor
 open LeanVM LeanVM.Cost LeanVM.Cost.Bounds LeanVM.Cost.Library LeanVM.Parameters
 open LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
-public section
+@[expose] public section
 
 variable (P : MachineProgram)
 
@@ -510,6 +510,137 @@ theorem eqAboveC_cost (hP : Includes P eqAboveC.costDeps) (pl : Placement) (poin
       (point.drop pl.variableCount).length ≤ point.length := by
     simp only [List.length_drop]; omega
   simp only [max_self]
+  omega
+
+/-! ## The claims of the opening -/
+
+theorem stackValueC_cost' (hP : Includes P stackValueC.costDeps) (c : StackD) :
+    machineCost P stackValueC.costIdx [encodeValue c] ≤ 7 := by
+  rw [stackValueC.costEq P hP]
+  cases c <;> simp
+
+/-- **A glued claim's weight has bounded data**: an out-of-domain point of at most `M` coordinates,
+or a query group of a message log at most `62` and at most `Q` positions below `2^64`. -/
+def WeightD.Ok (M Q : ℕ) : WeightD → Prop
+  | .ood point => point.length ≤ M
+  | .induced m qs _ => m ≤ 62 ∧ qs.length ≤ Q ∧ ∀ q ∈ qs, q < 2 ^ 64
+
+/-- **A stacked claim has bounded data**: ring switching's placement of a selector below `2^64` and
+at most `64` variables, its point of at most `M` coordinates and at most `64` coefficients; a
+column's point of at most `M` coordinates. -/
+def StackD.Ok (M : ℕ) : StackD → Prop
+  | .ring pl point coefficients _ =>
+    pl.index < 2 ^ 64 ∧ pl.variableCount ≤ 64 ∧ point.length ≤ M ∧ coefficients.length ≤ 64
+  | .column point _ => point.length ≤ M
+
+/-- **A glued claim's weight**, data within `M` and `Q`, at a point of `X` coordinates. -/
+def weightEvalPrice (M Q X : ℕ) : ℕ := 1100 * M + inducedWeightPrice 62 Q X + 60
+
+theorem inducedWeightPrice_mono {m m' n n' p : ℕ} (hm : m ≤ m') (hn : n ≤ n') :
+    inducedWeightPrice m n p ≤ inducedWeightPrice m' n' p := by
+  unfold inducedWeightPrice inducedProductPrice
+  have a := Nat.mul_le_mul hm (show 2100 * m + 40 ≤ 2100 * m' + 40 by omega)
+  have b := Nat.mul_le_mul (show (30 * (m + 1) + 2900) * p + 60 + 100 ≤ (30 * (m' + 1) + 2900) * p + 60 + 100 by
+    have := Nat.mul_le_mul_right p (show 30 * (m + 1) + 2900 ≤ 30 * (m' + 1) + 2900 by omega); omega) hn
+  omega
+
+theorem weightEvalC_cost (hP : Includes P weightEvalC.costDeps) (M Q : ℕ) (w : WeightD) (x : List E)
+    (hw : w.Ok M Q) (hx : x.length < 2 ^ 63) :
+    machineCost P weightEvalC.costIdx [encodeValue w, encodeValue x] ≤ weightEvalPrice M Q x.length := by
+  rw [weightEvalC.costEq P hP]
+  unfold weightEvalPrice
+  cases w with
+  | ood point =>
+    have := eqEvalC_cost P (by includes) point x
+    simp only [WeightD.Ok] at hw
+    have : min point.length x.length ≤ M := le_trans (min_le_left _ _) hw
+    simp only
+    omega
+  | induced m qs qws =>
+    obtain ⟨hm, hq, hqs⟩ := hw
+    have h1 := inducedWeightDC_cost P (by includes) m qs qws x hm hqs hx
+    have h2 := inducedWeightPrice_mono (p := x.length) hm hq
+    simp only
+    omega
+
+/-- **A stacked claim's weight**, data within `M`, at a point of `X` coordinates. -/
+def stackWeightPrice (M X : ℕ) : ℕ := 1300 * X + (2500 * M + 100) * 64 + 1100 * M + 2200
+
+theorem stackWeightC_cost (hP : Includes P stackWeightC.costDeps) (M : ℕ) (c : StackD) (x : List E)
+    (hc : c.Ok M) (hx : x.length < 2 ^ 63) :
+    machineCost P stackWeightC.costIdx [encodeValue c, encodeValue x] ≤ stackWeightPrice M x.length := by
+  rw [stackWeightC.costEq P hP]
+  unfold stackWeightPrice
+  cases c with
+  | ring pl point coefficients target =>
+    obtain ⟨hi, hv, hp, hco⟩ := hc
+    simp only
+    have h1 := eqAboveC_cost P (by includes) pl x hi hv hx
+    have h2 := take_cost_length P (by includes) pl.variableCount x (by omega)
+    have h3 := ringWeightDC_cost P (by includes) point (x.take pl.variableCount) coefficients
+    have h4 : (2500 * point.length + 100) * coefficients.length ≤ (2500 * M + 100) * 64 :=
+      Nat.mul_le_mul (by omega) hco
+    omega
+  | column point value =>
+    simp only [StackD.Ok] at hc
+    simp only
+    have := eqEvalC_cost P (by includes) point x
+    have : min point.length x.length ≤ M := le_trans (min_le_left _ _) hc
+    have := Nat.zero_le ((2500 * M + 100) * 64)
+    omega
+
+/-- **The claims batched: the value** (`batchedTD`), `n` claims. -/
+theorem batchedTDC_cost (hP : Includes P batchedTDC.costDeps) (cs : List StackD) (ρ : E)
+    (hn : cs.length < 2 ^ 63) :
+    machineCost P batchedTDC.costIdx [encodeValue cs, encodeValue ρ] ≤ 1400 * cs.length + 70 := by
+  rw [batchedTDC.costEq P hP]
+  have h1 := length_cost P (by includes) cs (by omega)
+  have h2 := powersC_cost P (by includes) ρ cs.length (by omega)
+  have h3 := map_cost P (by includes) _ (.closure batchedTDC.lam0.costIdx [])
+    (fun c ↦ RunsApp.of_spec (batchedTDC.lam0.costSpec P (by includes) c)) 20 cs
+    (fun c _ ↦ by
+      rw [appCost_fn, List.nil_append, batchedTDC.lam0.costEq P (by includes), List.length_nil]
+      have := stackValueC_cost' P (by includes) c
+      omega)
+  have h4 := dotC_cost P (by includes) (powers ρ cs.length) (cs.map StackD.value)
+  have : min (powers ρ cs.length).length (cs.map StackD.value).length ≤ cs.length := by
+    simp
+  omega
+
+/-- **The claims batched: the weight** (`batchedWD`), `n` claims of data within `M`, at a point of
+`X` coordinates. -/
+def batchedWDPrice (n M X : ℕ) : ℕ := (stackWeightPrice M X + 1400) * n + 70
+
+theorem batchedWDC_cost (hP : Includes P batchedWDC.costDeps) (M : ℕ) (cs : List StackD) (ρ : E)
+    (x : List E) (hn : cs.length < 2 ^ 63) (hc : ∀ c ∈ cs, c.Ok M) (hx : x.length < 2 ^ 63) :
+    machineCost P batchedWDC.costIdx [encodeValue cs, encodeValue ρ, encodeValue x] ≤
+      batchedWDPrice cs.length M x.length := by
+  rw [batchedWDC.costEq P hP]
+  have h1 := length_cost P (by includes) cs (by omega)
+  have h2 := powersC_cost P (by includes) ρ cs.length (by omega)
+  have h3 := map_cost P (by includes) _ (.closure batchedWDC.lam0.costIdx [encodeValue x])
+    (fun c ↦ RunsApp.of_spec (batchedWDC.lam0.costSpec P (by includes) x c)) (stackWeightPrice M x.length + 10) cs
+    (fun c hc' ↦ by
+      rw [appCost_fn, List.cons_append, List.nil_append, batchedWDC.lam0.costEq P (by includes)]
+      have := stackWeightC_cost P (by includes) M c x (hc c hc') hx
+      simp only [List.length_cons, List.length_nil]
+      omega)
+  have h4 := dotC_cost P (by includes) (powers ρ cs.length) (cs.map fun c ↦ c.weight x)
+  have : min (powers ρ cs.length).length (cs.map fun c ↦ c.weight x).length ≤ cs.length := by
+    simp
+  unfold batchedWDPrice
+  have e : (stackWeightPrice M x.length + 1400) * cs.length =
+      (stackWeightPrice M x.length + 10 + 13) * cs.length + 1377 * cs.length := by ring
+  omega
+
+/-- **A point rotated** (`rotD`) by at most `64`. -/
+theorem rotDC_cost (hP : Includes P rotDC.costDeps) (j : ℕ) (l : List E) (hj : j ≤ 64) :
+    machineCost P rotDC.costIdx [encodeValue j, encodeValue l] ≤ 11 * l.length + 2200 := by
+  rw [rotDC.costEq P hP]
+  have h1 := drop_cost P (by includes) j l (by omega)
+  have h2 := take_cost P (by includes) j l (by omega)
+  have h3 := append_cost P (by includes) (l.drop j) (l.take j)
+  rw [List.length_drop] at h3
   omega
 
 end
