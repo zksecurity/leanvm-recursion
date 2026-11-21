@@ -43,7 +43,7 @@ public import Recursion.ErasureCost.Figures
 public import Recursion.ErasureCost.MarkedCost
 public import Recursion.ErasureCost.IndexCost
 public import Recursion.ErasureCost.BackwardEq
-public import Recursion.ErasureTree.Soundness
+public import Recursion.ErasureTree.Figures
 
 /-!
 # The end theorem
@@ -198,8 +198,11 @@ it rests on: the program, whose budget is `saltedTreeBudget`, extracts the salte
 nodes (`TreeExtractor.Extracts`). Its parts are pinned with it: the index of the list under the
 keyed hash (`keyedIndexCompiled`, within `keyedIndexPrice`), the node table's walk listing the
 distinct nodes (`nodeTableDistinct`), and the validity for both digests of what the extractor of
-the verifier with a second public digest returns (`secondDigestExtractorValid`). Their axioms are
-Lean's three.
+the verifier with a second public digest returns (`secondDigestExtractorValid`). The figures at
+leanVM's largest shape (`RecursionStatement/Salted/Figures.lean`) are pinned as
+`saltedTreeExtractorBudgetFigures`, the extractor's budget at trees of `40`, `273` and `1,300`
+distinct nodes, and `saltedTreeExtractorFigures`, the resulting bounds `2^-63`, `2^-60` and
+`2^-58`. Their axioms are Lean's three.
 -/
 
 namespace Recursion
@@ -768,6 +771,18 @@ theorem secondDigestExtractorValid (prog : LeanVM.Semantics.LeanIsaProgram)
     SecondDigest.ValidExecution₂ prog input t :=
   ErasureTree.extractE_valid₂ h
 
+
+/-- **The salted tree extractor's budget at leanVM's largest shape**: at most `9·2^60`, `2^66` and
+`9·2^65` at trees of `40`, `273` and `1,300` distinct nodes on outputs of size at most `2^45`,
+`2^48` and `2^50`, within the figures' bounds. -/
+theorem saltedTreeExtractorBudgetFigures : Salted.SaltedTreeBudgetFigures :=
+  ErasureTree.saltedTreeBudgetFigures
+
+/-- **Soundness of salted aggregation at the figures**: with the salted tree extractor program, at
+`keccakCost = 1`, adversaries of budget at most `2^60`, at most `2^-63`, `2^-60` and `2^-58` at
+the three trees. -/
+theorem saltedTreeExtractorFigures : Salted.SaltedFigures := ErasureTree.saltedFigures
+
 end
 end Recursion
 
@@ -1210,3 +1225,11 @@ end Recursion
 /-- info: 'Recursion.secondDigestExtractorValid' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Recursion.secondDigestExtractorValid
+
+/-- info: 'Recursion.saltedTreeExtractorBudgetFigures' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.saltedTreeExtractorBudgetFigures
+
+/-- info: 'Recursion.saltedTreeExtractorFigures' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.saltedTreeExtractorFigures
