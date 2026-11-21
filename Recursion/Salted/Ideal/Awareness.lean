@@ -427,49 +427,51 @@ theorem awarenessBound_le (w N : ℕ) (hw : w ≤ N) :
     _ = N * proofError + 10 * (N : ℝ≥0∞) ^ 2 * 2⁻¹ ^ 256 + (N : ℝ≥0∞) ^ 2 * 2⁻¹ ^ 508 := by
         ring
 
-/-- **The events of a proof at a list that holds the queries, against an ideal permutation**: for
-lists `list a T seed`, of the records `a`, the transcript `T` and the seed, that hold the list read
-off the transcript, the events of `QueriedEventsWith` at them have at most the probability
+/-- **The events of a proof at a list that holds the queries, for any adversary output**: for an
+adversary `A` of at most `seedBlocks G + Q` calls of `π` and `π⁻¹` whose output `a` carries the
+records `rec a`, checked by the proof game's check within `w` evaluations, and lists
+`list a T seed`, of the output, the transcript `T` and the seed, that hold the list read off the
+transcript, the events of `QueriedEventsWith` at them have at most the probability
 `idealAwarenessBound (Q + w)`. -/
-theorem saltedQueriedEvents_le (list : Records → PermutationTranscript → Digest → List Bytes)
-    (hlist : ∀ a T seed x, x ∈ queriedList seed T → x ∈ list a T seed)
-    (G : SaltedGuest) (B : Salt × Digest → OracleComp Common.RandomPermutationOracles Records)
-    (Q : ℕ) (hB : ∀ x, Common.QueryCostAtMost (B x) Common.permutationCallCost Q) (w : ℕ)
-    (salt : Salt) :
-    Pr{let z ← saltedExperiment G B salt w (proofCheck G salt)}[
-      z.1.1.evaluations G ≤ w ∧
+theorem queriedEvents_le_of_run {α : Type} (G : SaltedGuest) (salt : Salt)
+    (A : OracleComp Common.RandomPermutationOracles α) (rec : α → Records) (Q : ℕ)
+    (hA : Common.QueryCostAtMost A Common.permutationCallCost (seedBlocks G + Q)) (w : ℕ)
+    (list : α → PermutationTranscript → Digest → List Bytes)
+    (hlist : ∀ a T seed x, x ∈ queriedList seed T → x ∈ list a T seed) :
+    Pr{let z ← Rpm.runAdversaryThen A fun a ↦ checkWithin G w (proofCheck G salt) (rec a)}[
+      (rec z.1.1).evaluations G ≤ w ∧
         QueriedEventsWith (seenAnswers z.1.2.2 z.2) (lookF z.1.2.2) G salt (list z.1.1 z.2)
-          z.1.1.proofs] ≤
+          (rec z.1.1).proofs] ≤
       idealAwarenessBound ((Q + w : ℕ) : ℝ≥0∞) := by
   by_cases hw : seedBlocks G ≤ w
   swap
   · refine le_of_eq_of_le (prEvent_eq_zero_of_forall_mem_support _ _ fun z _ ⟨hz, _⟩ ↦ ?_) bot_le
-    have := seedBlocks_le_evaluations G z.1.1
+    have := seedBlocks_le_evaluations G (rec z.1.1)
     omega
-  set V := checkWithin G w (proofCheck G salt)
+  set V := fun a ↦ checkWithin G w (proofCheck G salt) (rec a)
   have hVd : ∀ r, DuplexVm (V r) [] := fun r ↦ by
     simp only [V, checkWithin]
     split
-    · exact duplexVm_withLog (duplexVm_proofCheck G salt r)
+    · exact duplexVm_withLog (duplexVm_proofCheck G salt (rec r))
     · trivial
   have hVc : ∀ r, Common.QueryCostAtMost (V r) Recursion.Salted.hashBlocks (w - seedBlocks G) :=
     fun r ↦ by
       simp only [V, checkWithin]
       split
-      · exact cost_withLog _ ((cost_proofCheck' G salt r).mono (by omega))
+      · exact cost_withLog _ ((cost_proofCheck' G salt (rec r)).mono (by omega))
       · trivial
-  set E := fun (a : Records) (v : Unit × Log) (t : Bytes → Option Digest) ↦
-    a.evaluations G ≤ w ∧ ∃ L : Digest → List Bytes,
+  set E := fun (a : α) (v : Unit × Log) (t : Bytes → Option Digest) ↦
+    (rec a).evaluations G ≤ w ∧ ∃ L : Digest → List Bytes,
       (∀ σ x, t (keyedInput σ x) ≠ none → x ∈ L σ) ∧
-        QueriedEventsWith (coreViewHash v.2 t) (lookF v.2) G salt L a.proofs
-  obtain ⟨A', hA', h1⟩ := rpmT_le_rom (seededAdversary G B salt) (seedBlocks G + Q)
-    (cost_seededAdversary G hB salt) V hVd (w - seedBlocks G) (fun r ↦ hashBlocks_eq ▸ hVc r) E
+        QueriedEventsWith (coreViewHash v.2 t) (lookF v.2) G salt L (rec a).proofs
+  obtain ⟨A', hA', h1⟩ := rpmT_le_rom A (seedBlocks G + Q) hA V hVd (w - seedBlocks G)
+    (fun r ↦ hashBlocks_eq ▸ hVc r) E
   have e : seedBlocks G + Q + (w - seedBlocks G) = Q + w := by omega
   rw [e] at h1
   have hV : ∀ r, IsTotalQueryBound (V r) (w - seedBlocks G) := fun r ↦
     isTotalQueryBound_of_hashBlocks (hVc r)
-  have hH := prEvent_logged2T_hits_le A' V _ hV (proofRecordRoots G w) (4 * w)
-    (length_proofRecordRoots_le G w)
+  have hH := prEvent_logged2T_hits_le A' V _ hV (fun a ↦ proofRecordRoots G w (rec a)) (4 * w)
+    (fun a ↦ length_proofRecordRoots_le G w (rec a))
   have hY : IsTotalQueryBound (A' >>= fun a ↦ (fun b ↦ (a, b)) <$> V a) (Q + w) :=
     (isTotalQueryBound_logged hA' hV).mono (by omega)
   have hP := prob_derivedPot_le G salt _ (Q + w) hY
@@ -494,7 +496,7 @@ theorem saltedQueriedEvents_le (list : Records → PermutationTranscript → Dig
     obtain ⟨hwe, L, hL, hev⟩ := hEy
     have hl := hlook r.2 (List.prefix_refl _)
     simp only [V, checkWithin, hwe, ↓reduceIte] at hl
-    rcases queried_hits_or_pot G salt w p.1 hpre (fun x d h ↦ recorded_lookH hl h)
+    rcases queried_hits_or_pot G salt w (rec p.1) hpre (fun x d h ↦ recorded_lookH hl h)
         (fun s u h ↦ recorded_lookF hl h) L (fun σ x ↦ hL σ x) hwe hev with h | h
     · exact Or.inl (Or.inr h)
     · exact Or.inr h
@@ -502,16 +504,33 @@ theorem saltedQueriedEvents_le (list : Records → PermutationTranscript → Dig
       (w : ℝ≥0∞) * (((4 * w : ℕ) : ℝ≥0∞) / 2 ^ 256) := by
     gcongr
     exact_mod_cast Nat.sub_le w (seedBlocks G)
-  have hstep : Pr{let z ← saltedExperiment G B salt w (proofCheck G salt)}[
-      z.1.1.evaluations G ≤ w ∧ QueriedEventsWith (seenAnswers z.1.2.2 z.2) (lookF z.1.2.2) G salt
-        (list z.1.1 z.2) z.1.1.proofs] ≤
-      Pr{let z ← runAdversaryThen (seededAdversary G B salt) V}[
+  have hstep : Pr{let z ← Rpm.runAdversaryThen A V}[
+      (rec z.1.1).evaluations G ≤ w ∧ QueriedEventsWith (seenAnswers z.1.2.2 z.2) (lookF z.1.2.2)
+        G salt (list z.1.1 z.2) (rec z.1.1).proofs] ≤
+      Pr{let z ← runAdversaryThen A V}[
         E z.1.1 z.1.2 (lookupEvaluation (keccakEvaluationsOfTranscript z.2))] :=
     prEvent_mono _ _ _ fun z hz ↦ ⟨hz.1, list z.1.1 z.2,
       fun σ x hx ↦ hlist _ _ σ x ((mem_queriedList σ z.2 x).2 ((mem_inputs_iff _ _).2 hx)), hz.2⟩
   refine hstep.trans ?_
   refine (h1.trans (add_le_add (hrom.trans (add_le_add hwle le_rfl)) le_rfl)).trans ?_
   exact awarenessBound_le w (Q + w) (by omega)
+
+/-- **The events of a proof at a list that holds the queries, against an ideal permutation**: for
+lists `list a T seed`, of the records `a`, the transcript `T` and the seed, that hold the list read
+off the transcript, the events of `QueriedEventsWith` at them have at most the probability
+`idealAwarenessBound (Q + w)`. -/
+theorem saltedQueriedEvents_le (list : Records → PermutationTranscript → Digest → List Bytes)
+    (hlist : ∀ a T seed x, x ∈ queriedList seed T → x ∈ list a T seed)
+    (G : SaltedGuest) (B : Salt × Digest → OracleComp Common.RandomPermutationOracles Records)
+    (Q : ℕ) (hB : ∀ x, Common.QueryCostAtMost (B x) Common.permutationCallCost Q) (w : ℕ)
+    (salt : Salt) :
+    Pr{let z ← saltedExperiment G B salt w (proofCheck G salt)}[
+      z.1.1.evaluations G ≤ w ∧
+        QueriedEventsWith (seenAnswers z.1.2.2 z.2) (lookF z.1.2.2) G salt (list z.1.1 z.2)
+          z.1.1.proofs] ≤
+      idealAwarenessBound ((Q + w : ℕ) : ℝ≥0∞) :=
+  queriedEvents_le_of_run G salt (seededAdversary G B salt) id Q (cost_seededAdversary G hB salt) w
+    list hlist
 
 /-- **The events of a proof at the list read off the queries, against an ideal permutation.** -/
 theorem saltedQueriedEventsRpm : SaltedQueriedEventsRpm :=

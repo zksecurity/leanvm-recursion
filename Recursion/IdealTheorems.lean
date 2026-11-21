@@ -21,6 +21,7 @@ import Recursion.Salted.Preset.Final
 import Recursion.Salted.Advice
 import Recursion.Salted.Ideal.Shadow
 import Recursion.Salted.Chain.Ideal
+import Recursion.Salted.Chain.Preset
 
 /-!
 # The ideal-model theorems
@@ -66,7 +67,9 @@ holds the extractor's (`QueriedListInChainList`), the two agree against the lazi
 permutation from no edge except with probability at most `8Q²·2^-512` (`ChainReadingAgrees`), and
 awareness, alone and with the proof game's events, is broken at the chain reading without advice
 with probability at most `(Q + w)·2^-128 + 10(Q + w)²·2^-256 + 2(Q + w)²·2^-508`
-(`SaltedChainEventsRpm`, `SaltedChainAwarenessRpm`). The axioms are Lean's three.
+(`SaltedChainEventsRpm`, `SaltedChainAwarenessRpm`), and from a consistent list of at most `P₀`
+preset edges with probability at most that bound plus `presetBadBound P₀ (Q + w)`
+(`SaltedChainEventsPreset`, `SaltedChainAwarenessPreset`). The axioms are Lean's three.
 -/
 
 namespace Recursion
@@ -141,12 +144,14 @@ theorem saltedAwarenessTheorems :
 
 /-- **Awareness at the chain reading**: the reading is not hidden by other queries, holds the
 extractor's and agrees with it without preset edges, and awareness at it against an ideal
-permutation, alone and with the proof game's events. -/
+permutation, alone and with the proof game's events, without advice and from preset edges. -/
 theorem chainAwarenessTheorems :
     Salted.ChainListMonotone ∧ Salted.QueriedListInChainList ∧ Salted.ChainReadingAgrees ∧
-      Salted.SaltedChainEventsRpm ∧ Salted.SaltedChainAwarenessRpm :=
+      Salted.SaltedChainEventsRpm ∧ Salted.SaltedChainAwarenessRpm ∧
+      Salted.SaltedChainEventsPreset ∧ Salted.SaltedChainAwarenessPreset :=
   ⟨Salted.chainListMonotone, Salted.queriedListInChainList, Salted.chainReadingAgrees,
-    Salted.saltedChainEventsRpm, Salted.saltedChainAwarenessRpm⟩
+    Salted.saltedChainEventsRpm, Salted.saltedChainAwarenessRpm, Salted.saltedChainEventsPreset,
+    Salted.saltedChainAwarenessPreset⟩
 
 /-- The split-permutation statements, checked against the statement library. -/
 example : Split.SplitGroupEscape := Split.splitGroupEscape
