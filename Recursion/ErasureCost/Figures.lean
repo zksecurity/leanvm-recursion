@@ -20,7 +20,10 @@ leanVM's largest admissible shape is a stack of `2^30` rows at the rate exponent
 codes, evaluated by the kernel:
 
 * the locator of a level (`locatorPrice_24_4`, …);
-* the decoding of one limb (`decodeLimbPrice_24_4`, …).
+* the decoding of one limb (`decodeLimbPrice_24_4`, …);
+* the marked inversions of the six committed words, of heights `κ_i + R_i` (`28` to `23`) and
+  leaves of `64` words at level `0` and `48` later, through a preimage index of `D` levels
+  (`markedInversions_28`, `_39`, `_41`).
 -/
 
 namespace Recursion.ErasureCost
@@ -45,6 +48,39 @@ theorem decodeLimbPrice_16_10 : decodeLimbPrice 16 10 = 160092066422 := by decid
 theorem decodeLimbPrice_12_13 : decodeLimbPrice 12 13 = 77018808202 := by decide
 theorem decodeLimbPrice_8_16 : decodeLimbPrice 8 16 = 37044586398 := by decide
 theorem decodeLimbPrice_4_19 : decodeLimbPrice 4 19 = 17792256866 := by decide
+
+/-- The six marked inversions through an index of `28` levels. -/
+theorem markedInversions_28 :
+    markedLeavesPrice (lookupPrice 28 1) 64 28 +
+      markedLeavesPrice (lookupPrice 28 1) 48 27 +
+      markedLeavesPrice (lookupPrice 28 1) 48 26 +
+      markedLeavesPrice (lookupPrice 28 1) 48 25 +
+      markedLeavesPrice (lookupPrice 28 1) 48 24 +
+      markedLeavesPrice (lookupPrice 28 1) 48 23 =
+      182171348238336 := by
+  decide
+
+/-- The six marked inversions through an index of `39` levels. -/
+theorem markedInversions_39 :
+    markedLeavesPrice (lookupPrice 39 1) 64 28 +
+      markedLeavesPrice (lookupPrice 39 1) 48 27 +
+      markedLeavesPrice (lookupPrice 39 1) 48 26 +
+      markedLeavesPrice (lookupPrice 39 1) 48 25 +
+      markedLeavesPrice (lookupPrice 39 1) 48 24 +
+      markedLeavesPrice (lookupPrice 39 1) 48 23 =
+      319586259959808 := by
+  decide
+
+/-- The six marked inversions through an index of `41` levels. -/
+theorem markedInversions_41 :
+    markedLeavesPrice (lookupPrice 41 1) 64 28 +
+      markedLeavesPrice (lookupPrice 41 1) 48 27 +
+      markedLeavesPrice (lookupPrice 41 1) 48 26 +
+      markedLeavesPrice (lookupPrice 41 1) 48 25 +
+      markedLeavesPrice (lookupPrice 41 1) 48 24 +
+      markedLeavesPrice (lookupPrice 41 1) 48 23 =
+      349270054010880 := by
+  decide
 
 end
 

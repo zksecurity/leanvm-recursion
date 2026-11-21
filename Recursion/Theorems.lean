@@ -38,6 +38,7 @@ public import Recursion.SecondDigest.Theorem
 public import Recursion.Decoder.Locator
 public import Recursion.ErasureCost.DecoderEq
 public import Recursion.ErasureCost.Figures
+public import Recursion.ErasureCost.MarkedCost
 
 /-!
 # The end theorem
@@ -154,6 +155,15 @@ plan `planFwdQ_cost`, `planInvQ_cost`) and the machine's limb decoder's equality
 `decodeLimb` (`decodeLimbM_eq`) are pinned with it, and `erasureDecoderFigures` evaluates the
 locator's and a limb's prices at the six codes of leanVM's largest admissible shape. Their axioms
 are Lean's three.
+
+`erasureMarkedInversionCompiled` is the marked inversion of a Merkle tree through leanVM's preimage
+index as a program of the cost machine: in every program holding its bodies, the compiled
+`markedLeavesIn` on the index of a list's answered pairs returns the extractor's marked leaves
+(`markedLeaves` at `listIndex`, whose word is `markedWord`), within `markedLeavesPrice
+(lookupPrice D W) w h`. The lookup's price (`preimageLookup_cost`) rests on the invariant of the
+preimage index of any pairs (`preimageIndex_good`: a good sorted map whose weights sum to the
+number of pairs), pinned with it; `erasureMarkedFigures` evaluates the six inversions of the
+largest shape. Their axioms are Lean's three.
 -/
 
 namespace Recursion
@@ -461,6 +471,66 @@ theorem erasureDecoderFigures :
     ErasureCost.decodeLimbPrice_20_7, ErasureCost.decodeLimbPrice_16_10,
     ErasureCost.decodeLimbPrice_12_13, ErasureCost.decodeLimbPrice_8_16,
     ErasureCost.decodeLimbPrice_4_19⟩
+
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Extraction.Fast in
+/-- **The marked inversion through the preimage index, compiled, with its price**: in every
+program holding its bodies, the compiled `markedLeavesIn` on the preimage index of the answered
+pairs of a list `L` of at most `2^D − 2` inputs below `2^64` bytes returns the extractor's marked
+leaves under a root `d` (`markedLeaves` at `listIndex hash L`, leaf `v mod 2^h` being position `v`
+of `markedWord`), within `markedLeavesPrice (lookupPrice D W) w h`. -/
+theorem erasureMarkedInversionCompiled (P : Cost.MachineProgram)
+    (hP : Cost.Includes P ErasureCost.markedLeavesInC.costDeps) (hash : Bytes → Option Digest)
+    (L : List Bytes) (hL : ∀ x ∈ L, x.length < 2 ^ 64) (D W : ℕ)
+    (hW : ∀ x, x ≤ 2 * 2 ^ D → Cost.limbCount x ≤ W) (hN : L.length + 2 ≤ 2 ^ D) (w h : ℕ)
+    (hw : w < 2 ^ 61) (hh : h < 64) (d : Digest) :
+    Cost.RunsBody P ErasureCost.markedLeavesInC.costIdx
+        [Cost.encodeValue (preimageIndex (Extraction.answerPairs hash L)), Cost.encodeValue w,
+          Cost.encodeValue h, Cost.encodeValue d]
+        (Cost.encodeValue (markedLeaves (listIndex hash L) w h d))
+        (Cost.machineCost P ErasureCost.markedLeavesInC.costIdx
+          [Cost.encodeValue (preimageIndex (Extraction.answerPairs hash L)), Cost.encodeValue w,
+            Cost.encodeValue h, Cost.encodeValue d]) ∧
+      Cost.machineCost P ErasureCost.markedLeavesInC.costIdx
+          [Cost.encodeValue (preimageIndex (Extraction.answerPairs hash L)), Cost.encodeValue w,
+            Cost.encodeValue h, Cost.encodeValue d] ≤
+        ErasureCost.markedLeavesPrice (ErasureCost.lookupPrice D W) w h ∧
+      ∀ v, markedWord (listIndex hash L) d h w v = (markedLeaves (listIndex hash L) w h d).getD
+        (v % 2 ^ h) [] := by
+  have hp : ∀ p ∈ Extraction.answerPairs hash L, p.1.length < 2 ^ 64 := fun p hp ↦ by
+    obtain ⟨x, hx, hpx⟩ := List.mem_filterMap.1 hp
+    obtain ⟨e, -, rfl⟩ := Option.map_eq_some_iff.1 hpx
+    exact hL x hx
+  have hlen : (Extraction.answerPairs hash L).length ≤ L.length := List.length_filterMap_le _ _
+  refine ⟨?_, ErasureCost.markedLeavesInC_cost P hP _ hp D W hW (by omega) w h hw hh d,
+    fun v ↦ ErasureCost.markedWord_eq _ d h w v⟩
+  rw [← ErasureCost.markedLeavesIn_preimageIndex]
+  exact ErasureCost.markedLeavesInC.costSpec P hP _ w h d
+
+/-- **The marked inversions' figures at the largest shape**: the six committed words, of heights
+`28` to `23` and leaves of `64` and then `48` words, through a preimage index of `28`, `39` and
+`41` levels, one limb a position. -/
+theorem erasureMarkedFigures :
+    ErasureCost.lookupPrice 39 1 = 274251 ∧
+      ErasureCost.markedLeavesPrice (ErasureCost.lookupPrice 28 1) 64 28 +
+          ErasureCost.markedLeavesPrice (ErasureCost.lookupPrice 28 1) 48 27 +
+          ErasureCost.markedLeavesPrice (ErasureCost.lookupPrice 28 1) 48 26 +
+          ErasureCost.markedLeavesPrice (ErasureCost.lookupPrice 28 1) 48 25 +
+          ErasureCost.markedLeavesPrice (ErasureCost.lookupPrice 28 1) 48 24 +
+          ErasureCost.markedLeavesPrice (ErasureCost.lookupPrice 28 1) 48 23 = 182171348238336 ∧
+      ErasureCost.markedLeavesPrice (ErasureCost.lookupPrice 39 1) 64 28 +
+          ErasureCost.markedLeavesPrice (ErasureCost.lookupPrice 39 1) 48 27 +
+          ErasureCost.markedLeavesPrice (ErasureCost.lookupPrice 39 1) 48 26 +
+          ErasureCost.markedLeavesPrice (ErasureCost.lookupPrice 39 1) 48 25 +
+          ErasureCost.markedLeavesPrice (ErasureCost.lookupPrice 39 1) 48 24 +
+          ErasureCost.markedLeavesPrice (ErasureCost.lookupPrice 39 1) 48 23 = 319586259959808 ∧
+      ErasureCost.markedLeavesPrice (ErasureCost.lookupPrice 41 1) 64 28 +
+          ErasureCost.markedLeavesPrice (ErasureCost.lookupPrice 41 1) 48 27 +
+          ErasureCost.markedLeavesPrice (ErasureCost.lookupPrice 41 1) 48 26 +
+          ErasureCost.markedLeavesPrice (ErasureCost.lookupPrice 41 1) 48 25 +
+          ErasureCost.markedLeavesPrice (ErasureCost.lookupPrice 41 1) 48 24 +
+          ErasureCost.markedLeavesPrice (ErasureCost.lookupPrice 41 1) 48 23 = 349270054010880 :=
+  ⟨by decide, ErasureCost.markedInversions_28, ErasureCost.markedInversions_39,
+    ErasureCost.markedInversions_41⟩
 
 end
 end Recursion
@@ -804,3 +874,27 @@ end Recursion
 /-- info: 'Recursion.ErasureCost.decodeLimbM_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Recursion.ErasureCost.decodeLimbM_eq
+
+/-- info: 'Recursion.erasureMarkedInversionCompiled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.erasureMarkedInversionCompiled
+
+/-- info: 'Recursion.erasureMarkedFigures' depends on axioms: [propext] -/
+#guard_msgs in
+#print axioms Recursion.erasureMarkedFigures
+
+/-- info: 'Recursion.ErasureCost.preimageIndex_good' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.ErasureCost.preimageIndex_good
+
+/-- info: 'Recursion.ErasureCost.preimageIndex_keys' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.ErasureCost.preimageIndex_keys
+
+/-- info: 'Recursion.ErasureCost.preimageLookup_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.ErasureCost.preimageLookup_cost
+
+/-- info: 'Recursion.ErasureCost.markedLeavesInC_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.ErasureCost.markedLeavesInC_cost

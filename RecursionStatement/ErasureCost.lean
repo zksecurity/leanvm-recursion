@@ -27,6 +27,11 @@ domain `D`.
   (`locatorPrice`);
 * the decoding of one limb (`decodeLimbPrice`), of a word over `E` (`decodePrice`) and of a level's
   `2^ℓ` lanes (`levelDecodePrice`), with `Y` the price of reading one value of the word.
+
+## The marked inversion
+
+* a lookup in leanVM's preimage index of at most `2^D − 2` pairs (`lookupPrice`);
+* the marked leaves of a tree through the index (`markedLeavesPrice`).
 -/
 
 namespace Recursion.ErasureCost
@@ -112,6 +117,19 @@ locator once, and every lane decoded with it, `6` per read for the lane's closur
 lane. -/
 def levelDecodePrice (κ R ℓ Y : ℕ) : ℕ :=
   locatorPrice κ R + 2 ^ ℓ * (decodePrice κ R (Y + 6) + 31) + 27
+
+/-! ## The marked inversion -/
+
+/-- **A lookup in leanVM's preimage index** of at most `2^D − 2` pairs (`preimageIn`): a binary
+search in each of its at most `D` levels, of at most `D + 2` probes of `162 + 9·W` each and `20`,
+`W` the limbs of a position, and `42`. -/
+def lookupPrice (D W : ℕ) : ℕ := D * (20 + (162 + 9 * W) * (D + 2)) + 42
+
+/-- **The marked inversion of a tree of height `h`** (`markedLeavesIn`), leaves of `w` words, a
+lookup at most `L`: per leaf a lookup at the leaf and one at the node above it (`L` each), the
+leaf's `w` words read off its bytes (`453` each), the node's two children's digests read off its
+bytes and the rest of the node (`30770`), and `1` per level for the copies of the leaves. -/
+def markedLeavesPrice (L w h : ℕ) : ℕ := 2 ^ h * (2 * L + 453 * w + 30770 + h)
 
 end
 
