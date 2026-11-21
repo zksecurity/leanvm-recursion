@@ -164,7 +164,7 @@ theorem slotWeightsDC_cost (hP : Includes P slotWeightsDC.costDeps) (segments we
           rw [slotWeightsDC.lam0.lam0.costEq P (by includes)]
           have g := getD_cost P (by includes) segments (o / 25 - first) 0 (by omega)
           simp (disch := omega) only [limbs_of_lt, max_self, List.length_cons, List.length_nil]
-          split_ifs <;> omega)
+          first | omega | (split_ifs <;> omega))
       simp only [List.length_range, List.length_cons, List.length_nil] at m2 ⊢
       omega)
   simp only [List.length_range] at m1
@@ -452,6 +452,556 @@ theorem keccakFirstClaimC_cost (hP : Includes P keccakFirstClaimC.costDeps)
   simp only [List.length_range] at m1
   rw [limbs_of_lt (by norm_num : (12 : ℕ) < 2 ^ 64), limbs_of_lt (by norm_num : (2 : ℕ) < 2 ^ 64)]
   omega
+
+/-! ## A layer and the layers -/
+
+/-- **A claim of the reduction's shape** at log-height `logSteps`: at most `16` instance weights,
+a point of at most `logSteps - 4 + 1` coordinates, at most `1600` position weights. -/
+def ClaimOk (logSteps : ℕ) (c : KeccakClaim) : Prop :=
+  c.mu.length ≤ 16 ∧ c.point.length ≤ logSteps - 4 + 1 ∧ c.weights.length ≤ 1600
+
+theorem packRoundsS_spec : ∀ (rs : List E) (value scale : E) (s : VerifierProgramState) {L : ℕ}
+    {r : (E × E × List E) × VerifierProgramState}, Inv L s → packRoundsS rs value scale s = some r →
+    Inv L r.2 ∧ r.1.2.2.length = rs.length
+  | [], _, _, s, L, r, h, hr => by
+    simp only [packRoundsS, Option.some.injEq] at hr; subst hr; exact ⟨h, rfl⟩
+  | x :: rs, value, scale, s, L, r, h, hr => by
+    simp only [packRoundsS] at hr
+    rcases h1 : roundEqS 3 value x s with _ | ⟨message, s1⟩
+    · simp [h1] at hr
+    simp only [h1] at hr
+    have i1 := roundEqS_inv h h1
+    obtain ⟨i2, -⟩ := sampleS_inv i1
+    obtain ⟨t, ht, rfl⟩ := Option.map_eq_some_iff.1 hr
+    obtain ⟨i3, l3⟩ := packRoundsS_spec rs _ _ _ i2 ht
+    exact ⟨i3, by simp [l3]⟩
+
+/-- **The pack and segment rounds** over `k` coordinates. -/
+def packRoundsPrice (k : ℕ) : ℕ := k * (roundPrice 3 + sampleSPrice + 5200) + 17
+
+theorem packRoundsSC_cost (hP : Includes P packRoundsSC.costDeps) :
+    ∀ (rs : List E) (value scale : E) (s : VerifierProgramState) {L : ℕ}, Inv L s →
+      machineCost P packRoundsSC.costIdx [encodeValue rs, encodeValue value, encodeValue scale,
+        encodeValue s] ≤ packRoundsPrice rs.length
+  | [], _, _, _, _, _ => by rw [packRoundsSC.costEq_nil P hP]; unfold packRoundsPrice; omega
+  | x :: rs, value, scale, s, L, h => by
+    rw [packRoundsSC.costEq_cons P hP]
+    have c1 := roundEqSC_cost P (by includes) 3 value x s (by norm_num) h.1
+    have e : (rs.length + 1) * (roundPrice 3 + sampleSPrice + 5200) =
+        rs.length * (roundPrice 3 + sampleSPrice + 5200) + (roundPrice 3 + sampleSPrice + 5200) := by
+      ring
+    unfold packRoundsPrice
+    simp only [List.length_cons]
+    rcases h1 : roundEqS 3 value x s with _ | ⟨message, s1⟩
+    · simp only; omega
+    simp only
+    have i1 := roundEqS_inv h h1
+    have l1 : message.length = 3 := by
+      unfold roundEqS at h1
+      obtain ⟨t, ht, ht'⟩ := Option.map_eq_some_iff.1 h1
+      have := readNS_length _ _ ht
+      simp only [Prod.mk.injEq] at ht'
+      rw [← ht'.1, List.length_cons, this]
+    have c2 := sampleSC_cost P (by includes) s1 i1.1
+    rcases h2 : sampleS s1 with ⟨c, s2⟩
+    obtain ⟨i2, -⟩ := sampleS_inv i1
+    rw [h2] at i2
+    simp only
+    have c3 := polyEvalC_cost P (by includes) message c
+    have c4 := packRoundsSC_cost hP rs ((1 + x + c) * polyEval message c) (scale * (1 + x + c)) s2 i2
+    have c5 := optionMap_cost P (by includes) _ (.closure packRoundsSC.lam0.costIdx [encodeValue c])
+      (fun r ↦ RunsApp.of_spec (packRoundsSC.lam0.costSpec P (by includes) c r)) 40
+      (packRoundsS rs ((1 + x + c) * polyEval message c) (scale * (1 + x + c)) s2) (fun r _ ↦ by
+        simp only [appCost_fn, List.cons_append, List.nil_append]
+        rw [packRoundsSC.lam0.costEq P (by includes)]
+        norm_num)
+    unfold packRoundsPrice at c4
+    rw [l1] at c3
+    omega
+
+theorem length_transposeD (w : List E) : (transposeD w).length = 1600 := by
+  rw [transposeD_eq, KeccakGkr.keccakLinearTranspose_length]
+
+theorem length_instanceWeightsD (x : E) : (instanceWeightsD x).length = 16 := by
+  simp [instanceWeightsD, rmfeEmbedD]
+
+theorem keccakLayerS_spec (logSteps step : ℕ) (claim : KeccakClaim) {L : ℕ}
+    {s : VerifierProgramState} (h : Inv L s) {r : KeccakClaim × VerifierProgramState}
+    (hr : keccakLayerS logSteps step claim s = some r) :
+    Inv L r.2 ∧ r.1.mu.length = 16 ∧ r.1.point.length = claim.point.length ∧
+      r.1.weights.length = 1600 := by
+  unfold keccakLayerS at hr
+  rcases h1 : readNS 47 s with _ | ⟨product, s1⟩
+  · simp [h1] at hr
+  simp only [h1] at hr
+  obtain ⟨i1, -⟩ := readNS_inv _ h h1
+  split at hr
+  · rcases h2 : sampleS s1 with ⟨sv, s2⟩
+    obtain ⟨i2, -⟩ := sampleS_inv i1
+    rw [h2] at i2
+    simp only [h2] at hr
+    rcases h3 : packRoundsS claim.point (polyEval product sv) 1 s2 with _ | ⟨⟨value, scale, point⟩, s3⟩
+    · simp [h3] at hr
+    simp only [h3] at hr
+    obtain ⟨i3, l3⟩ := packRoundsS_spec _ _ _ _ i2 h3
+    split at hr
+    · simp at hr
+    rename_i lp v' s4 h4
+    obtain ⟨i4, -⟩ := sumcheckS_spec _ _ _ _ i3 h4
+    rcases h5 : readNS 3 s4 with _ | ⟨t, s5⟩
+    · simp [h5] at hr
+    simp only [h5] at hr
+    obtain ⟨i5, -⟩ := readNS_inv _ i4 h5
+    split at hr
+    · rcases h6 : sampleS s5 with ⟨beta, s6⟩
+      obtain ⟨i6, -⟩ := sampleS_inv i5
+      rw [h6] at i6
+      simp only [h6, Option.some.injEq] at hr
+      subst hr
+      exact ⟨i6, length_instanceWeightsD _, l3, length_transposeD _⟩
+    · simp at hr
+  · simp at hr
+
+/-- **A layer** at a log-height of at most `T`. -/
+def keccakLayerPrice (T : ℕ) : ℕ :=
+  (readSPrice + 60) * 50 + 2 * sampleSPrice + packRoundsPrice (T + 1) + sumcheckPrice 4 11 + 15 * T +
+    11 * (2100 * 2048 + 40) + 9000000
+
+theorem keccakLayerSC_cost (hP : Includes P keccakLayerSC.costDeps) (logSteps step : ℕ)
+    (claim : KeccakClaim) (s : VerifierProgramState) {L T : ℕ} (h : Inv L s) (hT : logSteps ≤ T)
+    (hT' : T < 2 ^ 32) (hst : step < 12) (hc : ClaimOk logSteps claim) :
+    machineCost P keccakLayerSC.costIdx [encodeValue logSteps, encodeValue step, encodeValue claim,
+      encodeValue s] ≤ keccakLayerPrice T := by
+  obtain ⟨hmu, hpt, hw⟩ := hc
+  rw [keccakLayerSC.costEq P hP, limbs_of_lt (by omega : logSteps < 2 ^ 64)]
+  have c1 := readNS_cost P (by includes) 47 s (by norm_num) h.1
+  have hd : (claim.point.drop (logSteps - 4)).length ≤ 1 := by rw [List.length_drop]; omega
+  have hseg : (eqKernel (claim.point.drop (logSteps - 4))).length ≤ 2 := by
+    rw [length_eqKernel]; exact le_trans (Nat.pow_le_pow_right (by norm_num) hd) (by norm_num)
+  have c3 := drop_cost P (by includes) (logSteps - 4) claim.point (by omega)
+  have c4 := eqKernelC_cost P (by includes) (claim.point.drop (logSteps - 4))
+  have c4' : (claim.point.drop (logSteps - 4)).length *
+      (2100 * 2 ^ (claim.point.drop (logSteps - 4)).length + 40) ≤ 1 * (2100 * 2 + 40) :=
+    Nat.mul_le_mul hd (by have := Nat.pow_le_pow_right (show 0 < 2 by norm_num) hd; omega)
+  have c5 := iotaDC_cost P (by includes) step _ claim.weights hst hseg
+  have c6 := sumEC_cost P (by includes) claim.mu
+  have hpk : packRoundsPrice claim.point.length ≤ packRoundsPrice (T + 1) := by
+    unfold packRoundsPrice; exact Nat.add_le_add_right (Nat.mul_le_mul_right _ (by omega)) _
+  unfold keccakLayerPrice
+  rcases h1 : readNS 47 s with _ | ⟨product, s1⟩
+  · simp only
+    omega
+  simp only
+  obtain ⟨i1, -⟩ := readNS_inv _ h h1
+  have l1 := readNS_length _ _ h1
+  simp only at l1
+  have c2 := projectedDC_cost P (by includes) claim.mu product hmu (by omega)
+  have c7 := sampleSC_cost P (by includes) s1 i1.1
+  rcases h2 : sampleS s1 with ⟨sv, s2⟩
+  obtain ⟨i2, -⟩ := sampleS_inv i1
+  rw [h2] at i2
+  have c8 := instanceWeightsDC_cost P (by includes) sv
+  have c9 := sumEC_cost P (by includes) (instanceWeightsD sv)
+  rw [length_instanceWeightsD] at c9
+  have c10 := polyEvalC_cost P (by includes) product sv
+  have c11 := packRoundsSC_cost P (by includes) claim.point (polyEval product sv) 1 s2 i2
+  have c12 := replicate_cost P (by includes) (none : Option E) 11 (by norm_num)
+  by_cases hc1 : projectedD claim.mu product +
+      iotaD step (eqKernel (List.drop (logSteps - 4) claim.point)) claim.weights * sumE claim.mu =
+        claim.value
+  · simp only [hc1, ↓reduceIte]
+    rcases h3 : packRoundsS claim.point (polyEval product sv) 1 s2 with _ | ⟨⟨value, scale, point⟩, s3⟩
+    · simp only; omega
+    simp only
+    obtain ⟨i3, -⟩ := packRoundsS_spec _ _ _ _ i2 h3
+    have c13 := sumcheckSC_cost P (by includes) 4 (by norm_num) (by norm_num)
+      (List.replicate 11 none) value s3 i3
+    rw [List.length_replicate] at c13
+    rcases h4 : sumcheckS value 4 (List.replicate 11 none) s3 with _ | ⟨⟨lp, v'⟩, s4⟩
+    · simp only; omega
+    simp only
+    obtain ⟨i4, l4⟩ := sumcheckS_spec _ _ _ _ i3 h4
+    simp only [List.length_replicate] at l4
+    have c14 := readNS_cost P (by includes) 3 s4 (by norm_num) i4.1
+    rcases h5 : readNS 3 s4 with _ | ⟨t, s5⟩
+    · simp only; omega
+    simp only
+    obtain ⟨i5, -⟩ := readNS_inv _ i4 h5
+    have l5 := readNS_length _ _ h5
+    simp only at l5
+    have c15 := eqKernelC_cost P (by includes) lp
+    rw [l4] at c15
+    have g0 := getD_cost P (by includes) t 0 0 (by norm_num)
+    have g1 := getD_cost P (by includes) t 1 0 (by norm_num)
+    have g2 := getD_cost P (by includes) t 2 0 (by norm_num)
+    have c16 := take_cost P (by includes) 1600 (eqKernel lp)
+    have c17 := dotC_cost P (by includes) ((eqKernel lp).take 1600) claim.weights
+    have c17' : min ((eqKernel lp).take 1600).length claim.weights.length ≤ 1600 :=
+      le_trans (min_le_right _ _) hw
+    have c18 := sampleSC_cost P (by includes) s5 i5.1
+    have hk : (eqKernel lp).length = 2048 := by rw [length_eqKernel, l4]; norm_num
+    have c19 := layerWeightsDC_cost P (by includes) (eqKernel lp) (sampleS s5).1
+    have c20 := transposeDC_cost P (by includes) (layerWeightsD (eqKernel lp) (sampleS s5).1)
+      (by simp [layerWeightsD])
+    split_ifs <;> omega
+  · simp only [hc1, ↓reduceIte]
+    split_ifs <;> omega
+
+theorem keccakLayersS_spec (logSteps : ℕ) : ∀ (steps : List ℕ) (claim : KeccakClaim)
+    (s : VerifierProgramState) {L : ℕ} {r : KeccakClaim × VerifierProgramState}, Inv L s →
+    ClaimOk logSteps claim → keccakLayersS logSteps steps claim s = some r →
+    Inv L r.2 ∧ ClaimOk logSteps r.1 ∧ r.1.mu.length = (if steps = [] then claim.mu.length else 16)
+  | [], _, _, L, r, h, hc, hr => by
+    simp only [keccakLayersS, Option.some.injEq] at hr; subst hr; exact ⟨h, hc, by simp⟩
+  | step :: steps, claim, s, L, r, h, hc, hr => by
+    simp only [keccakLayersS] at hr
+    rcases h1 : keccakLayerS logSteps step claim s with _ | ⟨claim', s1⟩
+    · simp [h1] at hr
+    simp only [h1] at hr
+    obtain ⟨i1, l1, l2, l3⟩ := keccakLayerS_spec logSteps step claim h h1
+    have hc' : ClaimOk logSteps claim' := ⟨by simp only at l1; omega,
+      by simp only at l2; rw [l2]; exact hc.2.1, by simp only at l3; omega⟩
+    obtain ⟨i2, c2, m2⟩ := keccakLayersS_spec logSteps steps claim' s1 i1 hc' hr
+    refine ⟨i2, c2, ?_⟩
+    simp only [reduceCtorEq, ↓reduceIte] at m2 ⊢
+    split at m2 <;> simp_all
+
+theorem keccakLayersSC_cost (hP : Includes P keccakLayersSC.costDeps) (logSteps : ℕ) {T : ℕ}
+    (hT : logSteps ≤ T) (hT' : T < 2 ^ 32) :
+    ∀ (steps : List ℕ) (claim : KeccakClaim) (s : VerifierProgramState) {L : ℕ}, Inv L s →
+      (∀ st ∈ steps, st < 12) → ClaimOk logSteps claim →
+      machineCost P keccakLayersSC.costIdx [encodeValue logSteps, encodeValue steps,
+        encodeValue claim, encodeValue s] ≤ steps.length * (keccakLayerPrice T + 20) + 13
+  | [], _, _, _, _, _, _ => by rw [keccakLayersSC.costEq_nil P hP]; omega
+  | step :: steps, claim, s, L, h, hs, hc => by
+    rw [keccakLayersSC.costEq_cons P hP]
+    have c1 := keccakLayerSC_cost P (by includes) logSteps step claim s h hT hT'
+      (hs _ List.mem_cons_self) hc
+    have e : (steps.length + 1) * (keccakLayerPrice T + 20) =
+        steps.length * (keccakLayerPrice T + 20) + (keccakLayerPrice T + 20) := by ring
+    simp only [List.length_cons]
+    rcases h1 : keccakLayerS logSteps step claim s with _ | ⟨claim', s1⟩
+    · simp only; omega
+    simp only
+    obtain ⟨i1, l1, l2, l3⟩ := keccakLayerS_spec logSteps step claim h h1
+    have hc' : ClaimOk logSteps claim' := ⟨by simp only at l1; omega,
+      by simp only at l2; rw [l2]; exact hc.2.1, by simp only at l3; omega⟩
+    have c2 := keccakLayersSC_cost hP logSteps hT hT' steps claim' s1 i1
+      (fun st hst ↦ hs st (List.mem_cons_of_mem _ hst)) hc'
+    omega
+
+theorem length_slotWeightsD (segments weights : List E) (first count : ℕ) :
+    (slotWeightsD segments weights first count).length = 64 := by
+  simp [slotWeightsD]
+
+theorem slotWeightsD_rows (segments weights : List E) (first count : ℕ) :
+    ∀ r ∈ slotWeightsD segments weights first count, r.length ≤ 64 := by
+  intro r hr
+  simp only [slotWeightsD, List.mem_map, List.mem_range] at hr
+  obtain ⟨o, -, rfl⟩ := hr
+  simp
+
+/-- **An opening of `q_keccak`**: the slot's sumcheck and the folded weights. -/
+def keccakOpenPrice (T : ℕ) : ℕ := sumcheckPrice 3 6 + 15 * T + 60000000
+
+theorem keccakOpenSC_cost (hP : Includes P keccakOpenSC.costDeps) (logSteps : ℕ)
+    (claim : KeccakClaim) (first count : ℕ) (value : E) (s : VerifierProgramState) {L T : ℕ}
+    (h : Inv L s) (hT : logSteps ≤ T) (hT' : T < 2 ^ 32) (hf : first ≤ 2) (hcnt : count ≤ 2)
+    (hc : ClaimOk logSteps claim) :
+    machineCost P keccakOpenSC.costIdx [encodeValue logSteps, encodeValue claim, encodeValue first,
+      encodeValue count, encodeValue value, encodeValue s] ≤ keccakOpenPrice T := by
+  obtain ⟨-, hpt, hw⟩ := hc
+  rw [keccakOpenSC.costEq P hP]
+  have c0 := replicate_cost P (by includes) (none : Option E) 6 (by norm_num)
+  have c1 := sumcheckSC_cost P (by includes) 3 (by norm_num) (by norm_num) (List.replicate 6 none)
+    value s h
+  rw [List.length_replicate] at c1
+  unfold keccakOpenPrice
+  rcases h1 : sumcheckS value 3 (List.replicate 6 none) s with _ | ⟨⟨slot, v⟩, s1⟩
+  · simp only; omega
+  simp only
+  obtain ⟨-, l1⟩ := sumcheckS_spec _ _ _ _ h h1
+  simp only [List.length_replicate] at l1
+  have hd : (claim.point.drop (logSteps - 4)).length ≤ 1 := by rw [List.length_drop]; omega
+  have hseg : (eqKernel (claim.point.drop (logSteps - 4))).length ≤ 2 := by
+    rw [length_eqKernel]; exact le_trans (Nat.pow_le_pow_right (by norm_num) hd) (by norm_num)
+  have c3 := drop_cost P (by includes) (logSteps - 4) claim.point (by omega)
+  have c4 := eqKernelC_cost P (by includes) (claim.point.drop (logSteps - 4))
+  have c4' : (claim.point.drop (logSteps - 4)).length *
+      (2100 * 2 ^ (claim.point.drop (logSteps - 4)).length + 40) ≤ 1 * (2100 * 2 + 40) :=
+    Nat.mul_le_mul hd (by have := Nat.pow_le_pow_right (show 0 < 2 by norm_num) hd; omega)
+  have c5 := slotWeightsDC_cost P (by includes) _ claim.weights first count hseg hf hcnt
+  have c6 := foldAllC_cost P (by includes) slot
+    (slotWeightsD (eqKernel (claim.point.drop (logSteps - 4))) claim.weights first count)
+    (by rw [length_slotWeightsD]) (slotWeightsD_rows _ _ _ _)
+  rw [l1] at c6
+  rw [limbs_of_lt (by omega : logSteps < 2 ^ 64)]
+  cases KeccakGkr.foldAll slot
+    (slotWeightsD (eqKernel (claim.point.drop (logSteps - 4))) claim.weights first count) <;>
+    simp only <;> omega
+
+theorem listBeqN_cost (hP : Includes P Auto.List.beq.c1389.costDeps) :
+    ∀ (a b : List ℕ), (∀ x ∈ a, x < 2 ^ 64) → (∀ x ∈ b, x < 2 ^ 64) →
+      machineCost P Auto.List.beq.c1389.costIdx [encodeValue a, encodeValue b] ≤ 20 * a.length + 10
+  | [], b, _, _ => by rw [Auto.List.beq.c1389.costEq_nil P hP]; cases b <;> simp
+  | x :: a, b, ha, hb => by
+    rw [Auto.List.beq.c1389.costEq_cons P hP]
+    cases b with
+    | nil => simp only [List.length_cons]; omega
+    | cons y b =>
+      simp only [List.length_cons]
+      rw [limbs_of_lt (ha x List.mem_cons_self), limbs_of_lt (hb y List.mem_cons_self), max_self]
+      have := listBeqN_cost hP a b (fun z hz ↦ ha z (List.mem_cons_of_mem _ hz))
+        (fun z hz ↦ hb z (List.mem_cons_of_mem _ hz))
+      split_ifs <;> omega
+
+theorem listBeqE_cost (hP : Includes P Auto.List.beq.c1392.costDeps) :
+    ∀ (a b : List E), machineCost P Auto.List.beq.c1392.costIdx [encodeValue a, encodeValue b] ≤
+      30 * a.length + 10
+  | [], b => by rw [Auto.List.beq.c1392.costEq_nil P hP]; cases b <;> simp
+  | x :: a, b => by
+    rw [Auto.List.beq.c1392.costEq_cons P hP]
+    cases b with
+    | nil => simp only [List.length_cons]; omega
+    | cons y b =>
+      simp only [List.length_cons]
+      have := listBeqE_cost hP a b
+      split_ifs <;> omega
+
+/-! ## The reduction and the phase -/
+
+/-- **The Keccak reduction** at a log-height of at most `T`. -/
+def verifyKeccakPrice (T : ℕ) : ℕ :=
+  12 * (keccakLayerPrice T + 20) + 2 * keccakOpenPrice T + sumcheckPrice 3 4 +
+    (readSPrice + 60) * 70 + 7 * (sampleSPrice + 30) + 100 * T + 5000000
+
+theorem verifyKeccakSC_cost (hP : Includes P verifyKeccakSC.costDeps) (logSteps : ℕ)
+    (inst output : List E) (s : VerifierProgramState) {L T : ℕ} (h : Inv L s) (hT : logSteps ≤ T)
+    (hT64 : T ≤ 64) (hi : inst.length ≤ logSteps) :
+    machineCost P verifyKeccakSC.costIdx [encodeValue logSteps, encodeValue inst,
+      encodeValue output, encodeValue s] ≤ verifyKeccakPrice T := by
+  rw [verifyKeccakSC.costEq P hP]
+  unfold verifyKeccakPrice
+  have c1 := sampleNS_cost P (by includes) 1 s (by norm_num) h.1
+  rcases h1 : sampleNS 1 s with ⟨segment, s1⟩
+  obtain ⟨i1, -⟩ := sampleNS_inv 1 h
+  have l1 := length_sampleNS 1 s
+  rw [h1] at i1 l1
+  simp only at i1 l1 ⊢
+  have c2 := sampleNS_cost P (by includes) 5 s1 (by norm_num) i1.1
+  rcases h2 : sampleNS 5 s1 with ⟨lanePoint, s2⟩
+  obtain ⟨i2, -⟩ := sampleNS_inv 5 i1
+  have l2 := length_sampleNS 5 s1
+  rw [h2] at i2 l2
+  simp only at i2 l2 ⊢
+  have c3 := readSC_cost P (by includes) s2 i2.1
+  rcases h3 : readS s2 with _ | ⟨committed, s3⟩
+  · simp only; omega
+  simp only
+  obtain ⟨i3, -⟩ := readS_inv i2 h3
+  simp only at i3
+  have c4 := keccakFirstClaimC_cost P (by includes) inst segment lanePoint output committed
+    (by omega) (by omega) (by omega)
+  have r12 := rangeLoop_cost P (by includes) 12 [] (by norm_num)
+  have hfirst : ClaimOk logSteps (keccakFirstClaim inst segment lanePoint output committed) := by
+    refine ⟨?_, ?_, ?_⟩
+    · simp only [keccakFirstClaim, length_eqKernel, List.length_take]
+      exact le_trans (Nat.pow_le_pow_right (by norm_num) (min_le_left _ _)) (by norm_num)
+    · simp only [keccakFirstClaim, List.length_append, List.length_drop]; omega
+    · simp [keccakFirstClaim, keccakBits]
+  have c5 := keccakLayersSC_cost P (by includes) logSteps hT (by omega) (List.range 12) _ s3 i3
+    (fun st hst ↦ List.mem_range.1 hst) hfirst
+  rw [List.length_range] at c5
+  rcases h4 : keccakLayersS logSteps (List.range 12)
+      (keccakFirstClaim inst segment lanePoint output committed) s3 with _ | ⟨claim, s4⟩
+  · simp only; omega
+  simp only
+  obtain ⟨i4, hc4, -⟩ := keccakLayersS_spec logSteps _ _ _ i3 hfirst h4
+  simp only at i4 hc4
+  have c6 := keccakOpenSC_cost P (by includes) logSteps
+    (keccakFirstClaim inst segment lanePoint output committed) 1 1 committed s4 i4 hT (by omega)
+    (by norm_num) (by norm_num) hfirst
+  rcases h5 : keccakOpenS logSteps (keccakFirstClaim inst segment lanePoint output committed) 1 1
+      committed s4 with _ | ⟨⟨slot, weights, value⟩, s5⟩
+  · simp only; omega
+  simp only
+  have i5 : Inv L s5 := by
+    unfold keccakOpenS at h5
+    split at h5
+    · simp at h5
+    · rename_i sl v s' hs
+      simp only [Option.some.injEq, Prod.mk.injEq] at h5
+      rw [← h5.2]; exact (sumcheckS_spec _ _ _ _ i4 hs).1
+  have c7 := readSC_cost P (by includes) s5 i5.1
+  rcases h6 : readS s5 with _ | ⟨word, s6⟩
+  · simp only; omega
+  simp only
+  obtain ⟨i6, -⟩ := readS_inv i5 h6
+  simp only at i6
+  have hw7 : @List.rec E (fun _ ↦ ℕ) 7 (fun _ _ _ ↦ 3) weights ≤ 7 := by cases weights <;> simp
+  by_cases hc1 : weights.headD 0 * word = value
+  · simp only [hc1, ↓reduceIte]
+    have c8 := replicate_cost P (by includes) (none : Option E) 4 (by norm_num)
+    have c9 := sumcheckSC_cost P (by includes) 3 (by norm_num) (by norm_num) (List.replicate 4 none)
+      claim.value s6 i6
+    rw [List.length_replicate] at c9
+    rcases h7 : sumcheckS claim.value 3 (List.replicate 4 none) s6 with _ | ⟨⟨low, value2⟩, s7⟩
+    · simp only; omega
+    simp only
+    obtain ⟨i7, l7⟩ := sumcheckS_spec _ _ _ _ i6 h7
+    simp only [List.length_replicate] at l7
+    have c10 := keccakOpenSC_cost P (by includes) logSteps claim 0 2 value2 s7 i7 hT (by omega)
+      (by norm_num) (by norm_num) hc4
+    rcases h8 : keccakOpenS logSteps claim 0 2 value2 s7 with _ | ⟨⟨slot2, weights2, value3⟩, s8⟩
+    · simp only; omega
+    simp only
+    have i8 : Inv L s8 := by
+      unfold keccakOpenS at h8
+      split at h8
+      · simp at h8
+      · rename_i sl v s' hs
+        simp only [Option.some.injEq, Prod.mk.injEq] at h8
+        rw [← h8.2]; exact (sumcheckS_spec _ _ _ _ i7 hs).1
+    have c11 := readNS_cost P (by includes) 64 s8 (by norm_num) i8.1
+    rcases h9 : readNS 64 s8 with _ | ⟨slices, s9⟩
+    · simp only; omega
+    simp only
+    have c12 := multilinearEvalC_cost P (by includes) claim.mu low
+    have c12' : low.length * (1100 * claim.mu.length + 30) ≤ 4 * (1100 * 16 + 30) :=
+      Nat.mul_le_mul (by omega) (by obtain ⟨hm4, -, -⟩ := hc4; omega)
+    have c13 := dotC_cost P (by includes) weights2 slices
+    have l9 := readNS_length _ _ h9
+    simp only at l9
+    have c13' : min weights2.length slices.length ≤ 64 := le_trans (min_le_right _ _) (by omega)
+    have c14 := take_cost P (by includes) 4 inst (by norm_num)
+    have c15 := drop_cost P (by includes) 4 inst (by norm_num)
+    have c16 := append_cost P (by includes) (inst.take 4) (inst.drop 4)
+    have c17 := append_cost P (by includes) (inst.take 4 ++ inst.drop 4) slot
+    have c18 := take_cost P (by includes) (logSteps - 4) claim.point (by omega)
+    have c19 := append_cost P (by includes) low (claim.point.take (logSteps - 4) ++ slot2)
+    have c20 := append_cost P (by includes) (claim.point.take (logSteps - 4)) slot2
+    have c21 := append_cost P (by includes) low (claim.point.take (logSteps - 4))
+    have c22 := append_cost P (by includes) (low ++ claim.point.take (logSteps - 4)) slot2
+    have h41 : (inst.take 4).length ≤ 4 := by rw [List.length_take]; omega
+    have h42 : (inst.take 4 ++ inst.drop 4).length ≤ 64 := by
+      rw [List.take_append_drop]; omega
+    have h43 : (claim.point.take (logSteps - 4)).length ≤ 64 := by rw [List.length_take]; omega
+    have h44 : (low ++ claim.point.take (logSteps - 4)).length ≤ 68 := by
+      rw [List.length_append]; omega
+    rw [limbs_of_lt (by omega : logSteps < 2 ^ 64)] at *
+    split_ifs <;> omega
+  · simp only [hc1, ↓reduceIte]
+    split_ifs <;> omega
+
+/-- **The Keccak phase** on a list of at most `N` claims, at a log-height of at most `T`. -/
+def keccakPhasePrice (N T : ℕ) : ℕ := 3000 * N + 30 * 25 * T + verifyKeccakPrice T + 100000
+
+theorem keccakPhaseSC_cost (hP : Includes P keccakPhaseSC.costDeps) (logSteps : ℕ)
+    (claims : List ColumnClaim) (s : VerifierProgramState) {L N T : ℕ} (h : Inv L s)
+    (hT : logSteps ≤ T) (hT64 : T ≤ 64) (hN : claims.length ≤ N)
+    (hcol : ∀ c ∈ claims, c.column < 2 ^ 64)
+    (hpt : ∀ c ∈ claims, c.column ∈ keccakOutputColumnsD → c.point.length ≤ logSteps) :
+    machineCost P keccakPhaseSC.costIdx [encodeValue logSteps, encodeValue claims, encodeValue s] ≤
+      keccakPhasePrice N T := by
+  rw [keccakPhaseSC.costEq P hP]
+  have hko : ∀ x ∈ keccakOutputColumnsD, x < 2 ^ 64 := by decide
+  have hkc : machineCost P Auto.Recursion.NodeExtractor.keccakOutputColumnsD.c1388.costIdx [] ≤ 800 := by
+    rw [Auto.Recursion.NodeExtractor.keccakOutputColumnsD.c1388.costEq P (by includes)]
+    have hr := rangeLoop_cost P (by includes) 25 [] (by norm_num)
+    have hm := map_cost P (by includes) (fun x : ℕ ↦ 113 + x)
+      (.closure LeanVM.Cost.Extractor.placementsOfC.lam0.lam0.costIdx [])
+      (fun x ↦ RunsApp.of_spec (LeanVM.Cost.Extractor.placementsOfC.lam0.lam0.costSpec P
+        (by includes) x)) 3 (List.range 25) (fun x hx ↦ by
+        simp only [List.mem_range] at hx
+        rw [appCost_fn, List.length_nil, Nat.add_zero, List.nil_append,
+          LeanVM.Cost.Extractor.placementsOfC.lam0.lam0.costEq P (by includes),
+          limbs_of_lt (by omega : x < 2 ^ 64), limbs_of_lt (by omega : 113 + x < 2 ^ 64), max_self])
+    simp only [List.length_range] at hm
+    omega
+  have hmem : ∀ c ∈ claims, machineCost P Auto.List.elem.c340.costIdx
+      [encodeValue c.column, encodeValue keccakOutputColumnsD] ≤ 11 * 25 + 3 := fun c hc ↦
+    elem_cost P (by includes) c.column (hcol c hc) keccakOutputColumnsD hko
+  have f1 := filter_cost P (by includes) _ (.closure keccakPhaseSC.lam0.costIdx [])
+    (fun c ↦ RunsApp.of_spec (keccakPhaseSC.lam0.costSpec P (by includes) c)) 1100 claims
+    (fun c hc ↦ by
+      rw [appCost_fn, List.nil_append, keccakPhaseSC.lam0.costEq P (by includes)]
+      have := hmem c hc
+      simp only [List.length_nil]
+      omega)
+  have f2 := filter_cost P (by includes) _ (.closure keccakPhaseSC.lam3.costIdx [])
+    (fun c ↦ RunsApp.of_spec (keccakPhaseSC.lam3.costSpec P (by includes) c)) 1100 claims
+    (fun c hc ↦ by
+      rw [appCost_fn, List.nil_append, keccakPhaseSC.lam3.costEq P (by includes)]
+      have := hmem c hc
+      simp only [List.length_nil]
+      omega)
+  set lanes := claims.filter fun c ↦ decide (c.column ∈ keccakOutputColumnsD)
+  have hl : lanes.length ≤ claims.length := List.length_filter_le _ _
+  have hlm : ∀ c ∈ lanes, c ∈ claims ∧ c.column ∈ keccakOutputColumnsD := fun c hc ↦ by
+    simpa [lanes] using hc
+  have fp : machineCost P firstPointC.costIdx [encodeValue lanes] ≤ 6 := by
+    rw [firstPointC.costEq P (by includes)]; cases lanes <;> simp
+  have hfp : (firstPoint lanes).length ≤ logSteps := by
+    rcases hcl : lanes with _ | ⟨c, rest⟩
+    · simp [firstPoint]
+    · have := hlm c (by rw [hcl]; exact List.mem_cons_self)
+      simpa [firstPoint] using hpt c this.1 this.2
+  have m1 := map_cost P (by includes) (fun x : ColumnClaim ↦ x.column)
+    (.closure keccakPhaseSC.lam1.costIdx [])
+    (fun c ↦ RunsApp.of_spec (keccakPhaseSC.lam1.costSpec P (by includes) c)) 5 lanes
+    (fun c _ ↦ by rw [appCost_fn, List.nil_append, keccakPhaseSC.lam1.costEq P (by includes)]; simp)
+  have m2 := map_cost P (by includes) (fun x : ColumnClaim ↦ x.value)
+    (.closure keccakPhaseSC.lam5.costIdx [])
+    (fun c ↦ RunsApp.of_spec (keccakPhaseSC.lam5.costSpec P (by includes) c)) 5 lanes
+    (fun c _ ↦ by rw [appCost_fn, List.nil_append, keccakPhaseSC.lam5.costEq P (by includes)]; simp)
+  have b1 := listBeqN_cost P (by includes) (lanes.map fun x ↦ x.column) keccakOutputColumnsD
+    (fun x hx ↦ by
+      obtain ⟨c, hc, rfl⟩ := List.mem_map.1 hx
+      exact hcol c (hlm c hc).1) hko
+  rw [List.length_map] at b1
+  have a1 := all_cost P (by includes) _ (.closure keccakPhaseSC.lam2.costIdx
+      [encodeValue (firstPoint lanes), encodeValue lanes]) (fun c ↦ RunsApp.of_spec
+      (keccakPhaseSC.lam2.costSpec P (by includes) (firstPoint lanes) lanes c)) (30 * logSteps + 20)
+    lanes (fun c hc ↦ by
+      rw [appCost_fn]
+      simp only [List.cons_append, List.nil_append]
+      rw [keccakPhaseSC.lam2.costEq P (by includes)]
+      have := listBeqE_cost P (by includes) c.point (firstPoint lanes)
+      have := hpt c (hlm c hc).1 (hlm c hc).2
+      simp only [List.length_cons, List.length_nil]
+      omega)
+  have v1 := verifyKeccakSC_cost P (by includes) logSteps (firstPoint lanes)
+    (lanes.map fun x ↦ x.value) s h hT hT64 hfp
+  have o1 := optionMap_cost P (by includes) _ (.closure keccakPhaseSC.lam4.costIdx
+      [encodeValue (claims.filter fun c ↦ decide (c.column ∉ keccakOutputColumnsD))])
+    (fun r ↦ RunsApp.of_spec (keccakPhaseSC.lam4.costSpec P (by includes) _ r)) (11 * N + 40)
+    (verifyKeccakS logSteps (firstPoint lanes) (lanes.map fun x ↦ x.value) s) (fun r _ ↦ by
+      rw [appCost_fn]
+      simp only [List.cons_append, List.nil_append]
+      rw [keccakPhaseSC.lam4.costEq P (by includes)]
+      have := append_cost P (by includes)
+        (claims.filter fun c ↦ decide (c.column ∉ keccakOutputColumnsD)) r.1.1
+      have := List.length_filter_le (fun c : ColumnClaim ↦ decide (c.column ∉ keccakOutputColumnsD))
+        claims
+      simp only [List.length_cons, List.length_nil]
+      omega)
+  have hmul : (30 * logSteps + 20 + 11) * lanes.length ≤ (30 * logSteps + 31) * 25 ∨
+      lanes.length ≠ 25 := by
+    by_cases h25 : lanes.length = 25
+    · left; rw [h25]
+    · right; exact h25
+  have hko25 : keccakOutputColumnsD.length = 25 := rfl
+  unfold keccakPhasePrice
+  have : (1100 + 15) * claims.length ≤ 1115 * N := Nat.mul_le_mul_left _ hN
+  have hT' : (30 * logSteps + 31) * 25 ≤ 30 * 25 * T + 775 := by nlinarith
+  by_cases hc1 : lanes.map (fun x ↦ x.column) = keccakOutputColumnsD
+  · have h25 : lanes.length = 25 := by rw [← List.length_map (f := fun x ↦ x.column), hc1]; rfl
+    rw [h25] at m1 m2 hmul a1
+    simp only [hc1, ↓reduceIte, true_and] at b1 ⊢
+    split_ifs <;> omega
+  · simp only [hc1, ↓reduceIte, false_and]
+    have : (5 + 13) * lanes.length ≤ 18 * N := Nat.mul_le_mul_left _ (by omega)
+    omega
 
 end
 

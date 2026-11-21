@@ -48,6 +48,7 @@ public import Recursion.NodeExtractor.WhirCost
 public import Recursion.NodeExtractor.WhirOpening
 public import Recursion.NodeExtractor.GkrCost
 public import Recursion.NodeExtractor.TableCost
+public import Recursion.NodeExtractor.KeccakCost
 
 /-!
 # The end theorem
@@ -925,6 +926,40 @@ theorem tablePhaseCompiled (P : Cost.MachineProgram)
 theorem tablePhaseFigure : NodeExtractor.tablePhasePrice 64 ≤ 2 ^ 29 := by
   decide
 
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier in
+/-- **The Keccak phase, compiled**: on a state of the invariant, a list of at most `N` claims with
+word-sized columns whose output lanes' points have at most the `KECCAK` table's log-height
+`logSteps ≤ T ≤ 64` coordinates, the compiled function computes `keccakPhaseS` at a price of at most
+`keccakPhasePrice N T`; and `keccakPhaseS` at the table's log-height is the run of the verifier's
+Keccak phase on the claim list. -/
+theorem keccakPhaseCompiled (P : Cost.MachineProgram)
+    (hP : Cost.Includes P NodeExtractor.keccakPhaseSC.costDeps) (H : Bytes → Option Digest)
+    (layout : Layout) (claims : List ColumnClaim) (L N T : ℕ) (s : VerifierProgramState)
+    (h : NodeExtractor.Inv L s) (hT : layout.tableLogHeights.getD 5 0 ≤ T) (hT64 : T ≤ 64)
+    (hN : claims.length ≤ N) (hcol : ∀ c ∈ claims, c.column < 2 ^ 64)
+    (hpt : ∀ c ∈ claims, c.column ∈ NodeExtractor.keccakOutputColumnsD →
+      c.point.length ≤ layout.tableLogHeights.getD 5 0) :
+    Cost.RunsBody P NodeExtractor.keccakPhaseSC.costIdx
+        [Cost.encodeValue (layout.tableLogHeights.getD 5 0), Cost.encodeValue claims,
+          Cost.encodeValue s]
+        (Cost.encodeValue (NodeExtractor.keccakPhaseS (layout.tableLogHeights.getD 5 0) claims s))
+        (Cost.machineCost P NodeExtractor.keccakPhaseSC.costIdx
+          [Cost.encodeValue (layout.tableLogHeights.getD 5 0), Cost.encodeValue claims,
+            Cost.encodeValue s]) ∧
+      Cost.machineCost P NodeExtractor.keccakPhaseSC.costIdx
+          [Cost.encodeValue (layout.tableLogHeights.getD 5 0), Cost.encodeValue claims,
+            Cost.encodeValue s] ≤ NodeExtractor.keccakPhasePrice N T ∧
+      NodeExtractor.vrun H keccakPermAnswers (keccakPhaseClaims layout claims) s =
+        NodeExtractor.keccakPhaseS (layout.tableLogHeights.getD 5 0) claims s :=
+  ⟨NodeExtractor.keccakPhaseSC.costSpec P hP _ claims s,
+    NodeExtractor.keccakPhaseSC_cost P hP _ claims s h hT hT64 hN hcol hpt,
+    NodeExtractor.vrun_keccakPhaseClaims H layout claims s⟩
+
+/-- **The Keccak phase's price at the largest shape**: at most `2^32` steps for `200` claims and a
+log-height of at most `64`. -/
+theorem keccakPhaseFigure : NodeExtractor.keccakPhasePrice 200 64 ≤ 2 ^ 32 := by
+  decide
+
 end
 end Recursion
 
@@ -1407,3 +1442,11 @@ end Recursion
 /-- info: 'Recursion.tablePhaseFigure' depends on axioms: [propext] -/
 #guard_msgs in
 #print axioms Recursion.tablePhaseFigure
+
+/-- info: 'Recursion.keccakPhaseCompiled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.keccakPhaseCompiled
+
+/-- info: 'Recursion.keccakPhaseFigure' depends on axioms: [propext] -/
+#guard_msgs in
+#print axioms Recursion.keccakPhaseFigure
