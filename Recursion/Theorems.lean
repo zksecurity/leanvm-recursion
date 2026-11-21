@@ -44,6 +44,8 @@ public import Recursion.ErasureCost.MarkedCost
 public import Recursion.ErasureCost.IndexCost
 public import Recursion.ErasureCost.BackwardEq
 public import Recursion.ErasureTree.Figures
+public import Recursion.NodeExtractor.WhirCost
+public import Recursion.NodeExtractor.WhirOpening
 
 /-!
 # The end theorem
@@ -783,6 +785,66 @@ theorem saltedTreeExtractorBudgetFigures : Salted.SaltedTreeBudgetFigures :=
 the three trees. -/
 theorem saltedTreeExtractorFigures : Salted.SaltedFigures := ErasureTree.saltedFigures
 
+/-! ## The verifier's run at a node, phase by phase -/
+
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier in
+/-- **The WHIR opening of the verifier, state-passing, compiled, with its price.** For stacked
+claims `cs` as data (`StackD`) batched at `ρ`, a stack of `2^μ` rows with `μ ≤ 30` at the rate
+exponent `R`, and the hash `H` a closure that costs at most `Hc` on inputs of at most `512` bytes: in
+every program holding its bodies, the compiled opening on a state of the invariant (`Inv L`, leaf
+indices of at most `L` limbs) holding at most the stack's root returns `whirS`, within
+`whirPrice |cs| Hc L`; and `whirS` is the run without history of leanVM's opening with a threaded
+running claim (`verifyWhirT`) at the claims' batched value and weight, its sponge over
+Keccak-f[1600]. -/
+theorem whirOpeningCompiled (P : Cost.MachineProgram)
+    (hP : Cost.Includes P NodeExtractor.whirSC.costDeps) (H : Bytes → Option Digest)
+    (hVal : Cost.MachineValue)
+    (hH : ∀ x, Cost.RunsApp P hVal [Cost.encodeValue x] (Cost.encodeValue (H x))) (Hc : ℕ)
+    (hHc : ∀ x : Bytes, x.length ≤ 512 → Cost.appCost P hVal [Cost.encodeValue x] ≤ Hc)
+    (μ R : ℕ) (cs : List NodeExtractor.StackD) (ρ : E) (L : ℕ) (s : VerifierProgramState)
+    (h : NodeExtractor.Inv L s) (hr : s.roots.length ≤ 1) (hμ : μ ≤ 30) (hR : R < 2 ^ 64)
+    (hcs : cs.length < 2 ^ 63) (hc : ∀ c ∈ cs, c.Ok 64) :
+    Cost.RunsBody P NodeExtractor.whirSC.costIdx
+        [hVal, Cost.encodeValue μ, Cost.encodeValue R, Cost.encodeValue cs, Cost.encodeValue ρ,
+          Cost.encodeValue s]
+        (Cost.encodeValue (NodeExtractor.whirS H μ R cs ρ s))
+        (Cost.machineCost P NodeExtractor.whirSC.costIdx
+          [hVal, Cost.encodeValue μ, Cost.encodeValue R, Cost.encodeValue cs, Cost.encodeValue ρ,
+            Cost.encodeValue s]) ∧
+      Cost.machineCost P NodeExtractor.whirSC.costIdx
+          [hVal, Cost.encodeValue μ, Cost.encodeValue R, Cost.encodeValue cs, Cost.encodeValue ρ,
+            Cost.encodeValue s] ≤ NodeExtractor.whirPrice cs.length Hc L ∧
+      NodeExtractor.vrun H keccakPermAnswers
+          (verifyWhirT μ R (Doom.batchedT (cs.map NodeExtractor.StackD.toT) ρ)
+            (Doom.batchedW (cs.map NodeExtractor.StackD.toT) ρ)) s =
+        (NodeExtractor.whirS H μ R cs ρ s).map fun r ↦ ((), r.2) :=
+  ⟨NodeExtractor.whirSC.costSpec P hP H hVal hH μ R cs ρ s,
+    NodeExtractor.whirSC_cost P hP H hVal hH Hc hHc μ R cs ρ s h hr hμ hR hcs hc,
+    NodeExtractor.vrun_verifyWhirT H μ R cs ρ s⟩
+
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier in
+/-- **The extractor reads of the WHIR levels what the state-passing levels return**: along the
+events a run of the opening's levels from level `i` records, with the hash `H`, Keccak-f[1600] and
+any words, followed by any events, the extractor's walk of the opening (`walkOpening`) finds every
+level, and the levels' fold challenges and the residual are those the state-passing levels
+(`levelsS`) return with the run's final state. -/
+theorem whirOpeningValues (H : Bytes → Option Digest) (word : Digest → ℕ → ℕ → Word)
+    (μ ℓ₀ : ℕ) (cs : List NodeExtractor.StackD) (ρ : E) (i : ℕ) (levels : List Whir.Level)
+    (d : NodeExtractor.WhirD) (s : VerifierProgramState) (h : List Ev) {s' : VerifierProgramState}
+    {l : List Ev}
+    (hrun : Recursion.xrunWith H keccakPermAnswers word
+        (whirLevelsT μ ℓ₀ (Doom.batchedW (cs.map NodeExtractor.StackD.toT) ρ) i levels d.toT) s h =
+      some ((), s', h ++ l)) :
+    ∃ out, NodeExtractor.levelsS H μ ℓ₀ cs ρ i levels d s = some (out, s') ∧ ∀ rest : List Ev,
+      ∃ mids last, walkOpening μ i levels d.toT (l ++ rest) = some (mids, last) ∧
+        mids.map (·.1.2) ++ [last.1.2] = out.folds ∧ last.2.residual = out.residual :=
+  NodeExtractor.walkOpening_of_xrunWith H word μ ℓ₀ cs ρ i levels d s h hrun
+
+/-- **The WHIR opening's price at the largest shape**: at most `2^40` steps for `256` stacked
+claims, a hash of at most `2^23` steps and leaf indices of one limb. -/
+theorem whirOpeningFigure : NodeExtractor.whirPrice 256 (2 ^ 23) 1 ≤ 2 ^ 40 := by
+  decide
+
 end
 end Recursion
 
@@ -1233,3 +1295,15 @@ end Recursion
 /-- info: 'Recursion.saltedTreeExtractorFigures' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Recursion.saltedTreeExtractorFigures
+
+/-- info: 'Recursion.whirOpeningCompiled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.whirOpeningCompiled
+
+/-- info: 'Recursion.whirOpeningValues' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.whirOpeningValues
+
+/-- info: 'Recursion.whirOpeningFigure' depends on axioms: [propext] -/
+#guard_msgs in
+#print axioms Recursion.whirOpeningFigure
