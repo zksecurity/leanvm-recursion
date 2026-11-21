@@ -47,6 +47,7 @@ public import Recursion.ErasureTree.Figures
 public import Recursion.NodeExtractor.WhirCost
 public import Recursion.NodeExtractor.WhirOpening
 public import Recursion.NodeExtractor.GkrCost
+public import Recursion.NodeExtractor.TableCost
 
 /-!
 # The end theorem
@@ -892,6 +893,38 @@ theorem gkrWalkCompiled (P : Cost.MachineProgram)
 theorem gkrWalkFigure : NodeExtractor.gkrPrice 40 ≤ 2 ^ 33 := by
   decide
 
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier in
+/-- **The table phase of the verifier on the claim list, state-passing, compiled, with its
+price.** For tables' log-heights of at most six tables of height at most `40` and the bus's result
+with forms of data within `T` (`FormsOk`), a point of at most `40` coordinates and at most five
+claims: in every program holding its bodies, the compiled table phase on a state of the invariant
+returns `tablePhaseS`, the bus's and the tables' column claims, within `tablePhasePrice T`; and
+`tablePhaseS` at a layout's log-heights is the run without history of the verifier's
+`tablePhaseClaims`, its sponge over Keccak-f[1600]. -/
+theorem tablePhaseCompiled (P : Cost.MachineProgram)
+    (hP : Cost.Includes P NodeExtractor.tablePhaseSC.costDeps) (H : Bytes → Option Digest) (T : ℕ)
+    (layout : Layout) (bus : BusResult) (L : ℕ) (s : VerifierProgramState) (h : NodeExtractor.Inv L s)
+    (hh : layout.tableLogHeights.length ≤ 6) (hh' : ∀ x ∈ layout.tableLogHeights, x ≤ 40)
+    (hf : NodeExtractor.FormsOk T bus.forms) (he : bus.point.length ≤ 40) (hc : bus.claims.length ≤ 5) :
+    Cost.RunsBody P NodeExtractor.tablePhaseSC.costIdx
+        [Cost.encodeValue layout.tableLogHeights, Cost.encodeValue bus, Cost.encodeValue s]
+        (Cost.encodeValue (NodeExtractor.tablePhaseS layout.tableLogHeights bus s))
+        (Cost.machineCost P NodeExtractor.tablePhaseSC.costIdx
+          [Cost.encodeValue layout.tableLogHeights, Cost.encodeValue bus, Cost.encodeValue s]) ∧
+      Cost.machineCost P NodeExtractor.tablePhaseSC.costIdx
+          [Cost.encodeValue layout.tableLogHeights, Cost.encodeValue bus, Cost.encodeValue s] ≤
+        NodeExtractor.tablePhasePrice T ∧
+      NodeExtractor.vrun H keccakPermAnswers (tablePhaseClaims layout bus) s =
+        NodeExtractor.tablePhaseS layout.tableLogHeights bus s :=
+  ⟨NodeExtractor.tablePhaseSC.costSpec P hP layout.tableLogHeights bus s,
+    NodeExtractor.tablePhaseSC_cost P hP T layout.tableLogHeights bus s h hh hh' hf he hc,
+    NodeExtractor.vrun_tablePhaseClaims H layout bus s⟩
+
+/-- **The table phase's price at the largest shape**: at most `2^29` steps for forms of at most
+`64` monomials. -/
+theorem tablePhaseFigure : NodeExtractor.tablePhasePrice 64 ≤ 2 ^ 29 := by
+  decide
+
 end
 end Recursion
 
@@ -1366,3 +1399,11 @@ end Recursion
 /-- info: 'Recursion.gkrWalkFigure' depends on axioms: [propext] -/
 #guard_msgs in
 #print axioms Recursion.gkrWalkFigure
+
+/-- info: 'Recursion.tablePhaseCompiled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.tablePhaseCompiled
+
+/-- info: 'Recursion.tablePhaseFigure' depends on axioms: [propext] -/
+#guard_msgs in
+#print axioms Recursion.tablePhaseFigure
