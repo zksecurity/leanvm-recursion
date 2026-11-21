@@ -50,6 +50,7 @@ public import Recursion.NodeExtractor.GkrCost
 public import Recursion.NodeExtractor.TableCost
 public import Recursion.NodeExtractor.KeccakCost
 public import Recursion.NodeExtractor.RingCost
+public import Recursion.NodeExtractor.BusCost
 
 /-!
 # The end theorem
@@ -1019,6 +1020,29 @@ theorem ringSwitchCompiled (P : Cost.MachineProgram)
 theorem ringSwitchFigure : NodeExtractor.ringSwitchPrice ≤ 2 ^ 25 := by
   decide
 
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier in
+/-- **The bus balance, compiled**: on a state of the invariant and a layout whose bus has bounded
+data (`BusOk`) and whose bytecode has at most `BL` words, the compiled function computes `busS` at a
+price of at most `busPrice BL`; and `busS` is the run of the verifier's bus balance with the
+bytecode's value computed. -/
+theorem busCompiled (P : Cost.MachineProgram) (hP : Cost.Includes P NodeExtractor.busSC.costDeps)
+    (H : Bytes → Option Digest) (layout : Layout) (L BL : ℕ) (s : VerifierProgramState)
+    (h : NodeExtractor.Inv L s) (hl : NodeExtractor.BusOk layout) (hbl : layout.bytecode.length ≤ BL) :
+    Cost.RunsBody P NodeExtractor.busSC.costIdx [Cost.encodeValue layout, Cost.encodeValue s]
+        (Cost.encodeValue (NodeExtractor.busS layout s))
+        (Cost.machineCost P NodeExtractor.busSC.costIdx [Cost.encodeValue layout, Cost.encodeValue s]) ∧
+      Cost.machineCost P NodeExtractor.busSC.costIdx [Cost.encodeValue layout, Cost.encodeValue s] ≤
+        NodeExtractor.busPrice BL ∧
+      NodeExtractor.vrun H keccakPermAnswers (verifyBusBalance computedBytecodeValue layout) s =
+        NodeExtractor.busS layout s :=
+  ⟨NodeExtractor.busSC.costSpec P hP layout s, NodeExtractor.busSC_cost P hP layout s h hl hbl,
+    NodeExtractor.vrun_verifyBusBalance H layout s⟩
+
+/-- **The bus balance's price at the largest shape**: at most `2^50` steps for a bytecode of
+`2^34` words, the most `buildLayout` admits. -/
+theorem busFigure : NodeExtractor.busPrice (2 ^ 34) ≤ 2 ^ 50 := by
+  decide
+
 end
 end Recursion
 
@@ -1525,3 +1549,11 @@ end Recursion
 /-- info: 'Recursion.ringSwitchFigure' depends on axioms: [propext] -/
 #guard_msgs in
 #print axioms Recursion.ringSwitchFigure
+
+/-- info: 'Recursion.busCompiled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.busCompiled
+
+/-- info: 'Recursion.busFigure' depends on axioms: [propext] -/
+#guard_msgs in
+#print axioms Recursion.busFigure
