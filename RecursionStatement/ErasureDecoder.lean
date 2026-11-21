@@ -37,9 +37,20 @@ Notation: `x_v = K.ofBits v`, `U_j = {x_v | v < 2^j}`, `D = U_{κ+R}` with `n = 
 
 The quantities that depend only on `T` (the weights, `c_D·Z_T(x_n + x_j) / V`, the `θ_m` and the
 plans) form the **locator** (`Locator`), computed once and shared by all lanes and limbs of a word
-(`locator`). The locator's values are computed directly, as products of at most `2^κ` factors. Steps
-1 to 5 on one limb are `decodeLimb`; a word over `E` is decoded limb by limb (`decode`), every step
-being `K`-linear in the values. `erasureDecode` takes the first `2^κ` of the present columns.
+(`locator`). It is computed by a **product tree** in the novel basis. With `γ_j = W_j(x_{2^j})`, so
+that `γ_j·X_{2^j} = W_j`, a node of height `j` is a monic product `P` of `2^j` of the factors
+`X + x_v`, stored by its low part `P − W_j`, of degree below `2^j`, by its `2^j` novel-basis
+coefficients; a leaf `X + x_v` has the low part `[x_v]`. Two nodes of height `j` are multiplied by
+forward transforms on `U_{j+1}` (the low part with `γ_j` at index `2^j`), pointwise products and the
+inverse transform, which gives the low part of the product because `W_{j+1}` vanishes on `U_{j+1}`
+(`mulNodes`, `treeRoot`). At the root `Z_T = W_κ + Z_T^♭`: on the coset `W_κ` is the constant
+`W_κ(x_n)`, so one forward transform of `Z_T^♭` over the coset gives `Z_T` there; the derivative
+`Z_T' = W_κ' + (Z_T^♭)'` with `W_κ' = ∏_{t<κ} γ_t` and `X_k' = Σ_{bit i of k} Ŵ_i'·X_{k−2^i}`
+(`derivCoeffs`) is evaluated on `D` by one forward transform, and its values at the present columns
+are inverted in one batch.
+
+Steps 1 to 5 on one limb are `decodeLimb`; a word over `E` is decoded limb by limb (`decode`), every
+step being `K`-linear in the values. `erasureDecode` takes the first `2^κ` of the present columns.
 
 **The statement** `ErasureDecoderCorrect`: on a word that agrees with a codeword of leanVM's code
 (`enc κ R g`) at every present column, the present columns distinct, below `2^(κ+R)` and at least
@@ -84,29 +95,75 @@ structure Locator where
   /-- `c_D·Z_T(x_n + x_j) / V_D(x_n)`, `j < 2^κ`. -/
   coset : Array K
 
-/-- `Z_T'(x_v) = ∏_{w ∈ T, w ≠ v} (x_v + x_w)`. -/
-def derivAt (T : List ℕ) (v : ℕ) : K :=
-  ((T.filter (· ≠ v)).map fun w ↦ K.ofBits v + K.ofBits w).prod
+/-- `γ_j = W_j(x_{2^j})`, the leading coefficient that makes `γ_j·X_{2^j} = W_j`. -/
+def gammaAt (j : ℕ) : K := subspacePoly j (K.ofBits (2 ^ j))
 
-/-- `Z_T(a) = ∏_{v ∈ T} (a + x_v)`. -/
-def locAt (T : List ℕ) (a : K) : K :=
-  (T.map fun v ↦ a + K.ofBits v).prod
+/-- The low part `c` of a node of height `j` with `γ` at index `2^j`, `2^(j+1)` coefficients. -/
+def padNode (j : ℕ) (γ : K) (c : Array K) : Array K :=
+  Array.ofFn fun p : Fin (2 ^ (j + 1)) ↦
+    if p.val < 2 ^ j then c.getD p.val 0 else if p.val = 2 ^ j then γ else 0
+
+/-- **The product of two nodes of height `j`**, given by their low parts `a` and `b`, the
+coefficients of `P − W_j` and `Q − W_j` in the novel basis: the forward transforms on `U_{j+1}` of
+`a` and `b` with `γ_j` at index `2^j` (the values of `P` and `Q`), their pointwise products, and the
+inverse transform on `U_{j+1}`, the low part of `P·Q`. The plan is `mkPlan (j+1)`, `γ = γ_j`. -/
+def mulNodes (j : ℕ) (P : FFTPlan) (γ : K) (a b : Array K) : Array K :=
+  let fa := planFwd P (padNode j γ a)
+  let fb := planFwd P (padNode j γ b)
+  planInv P (Array.ofFn fun p : Fin (2 ^ (j + 1)) ↦ fa.getD p.val 0 * fb.getD p.val 0)
+
+/-- The products of adjacent pairs of a list of nodes. -/
+def pairNodes (f : Array K → Array K → Array K) : List (Array K) → List (Array K)
+  | a :: b :: rest => f a b :: pairNodes f rest
+  | _ => []
+
+/-- **The product tree of the present columns `T`**, `2^κ` of them: the leaves `X + x_v` with the low
+parts `[x_v]`, and `κ` heights of products of adjacent nodes. Its root is the low part of `Z_T`. -/
+def treeRoot (κ : ℕ) (T : List ℕ) : Array K :=
+  ((List.range κ).foldl
+      (fun ns j ↦
+        let P := mkPlan (j + 1)
+        let γ := gammaAt j
+        pairNodes (mulNodes j P γ) ns)
+      (T.map fun v ↦ #[K.ofBits v])).headD #[]
+
+/-- `Ŵ_i' = (∏_{t<i} γ_t)·γ_i⁻¹`, the constant derivative of `Ŵ_i`. -/
+def normDeriv (i : ℕ) : K := ((List.range i).map gammaAt).prod * (gammaAt i)⁻¹
+
+/-- **The derivative of `Σ_{k<2^κ} c_k·X_k`** in the novel basis: `X_k' = Σ_{bit i of k} Ŵ_i'·X_{k−2^i}`,
+so coefficient `m` is `Σ_{i<κ, bit i of m clear} Ŵ_i'·c_{m+2^i}`. -/
+def derivCoeffs (κ : ℕ) (c : Array K) : Array K :=
+  let d := Array.ofFn fun i : Fin κ ↦ normDeriv i.val
+  Array.ofFn fun m : Fin (2 ^ κ) ↦
+    ((List.range κ).map fun i ↦
+      if m.val.testBit i then 0 else d.getD i 0 * c.getD (m.val + 2 ^ i) 0).sum
 
 /-- `c_D = ∏_{0 < u < n} x_u`. -/
 def domainDeriv (n : ℕ) : K :=
   ((List.range (n - 1)).map fun u ↦ K.ofBits (u + 1)).prod
 
-/-- **The locator of the present columns `T`**, computed directly: every value is a product of at
-most `2^κ` factors, `2·4^κ` products in all, and `2^κ + 1` inverses. -/
+/-- **The locator of the present columns `T`**, by the product tree: the low part `Z_T^♭` of
+`Z_T = W_κ + Z_T^♭` at the tree's root; the derivative `Z_T' = W_κ' + (Z_T^♭)'`, `W_κ' = ∏_{t<κ} γ_t`,
+on `D` by one forward transform on `D`, read at the present columns and inverted in one batch
+(leanVM's `batchInv`); `Z_T` on the coset `x_n + U_κ` by one forward transform over the coset, where
+`W_κ` is the constant `W_κ(x_n)`. -/
 def locator (κ R : ℕ) (T : List ℕ) : Locator :=
   let n := 2 ^ (κ + R)
   let xn := K.ofBits n
+  let planD := mkPlan (κ + R)
+  let planC := cosetPlan κ xn
+  let low := treeRoot κ T
+  let dv := planFwd planD (derivCoeffs κ low)
+  let w0 := ((List.range κ).map gammaAt).prod
+  let ws := batchInv (T.map fun v ↦ w0 + dv.getD v 0)
+  let cz := planFwd planC low
+  let wκ := subspacePoly κ xn
   let r := domainDeriv n * (subspacePoly (κ + R) xn)⁻¹
-  { planD := mkPlan (κ + R)
-    planC := cosetPlan κ xn
+  { planD := planD
+    planC := planC
     theta := spanProd (fun t ↦ normSubspacePoly (κ + t) xn) R
-    weights := T.map fun v ↦ (v, (derivAt T v)⁻¹)
-    coset := Array.ofFn fun j : Fin (2 ^ κ) ↦ r * locAt T (K.ofBits (n + j.val)) }
+    weights := T.zip ws
+    coset := Array.ofFn fun j : Fin (2 ^ κ) ↦ r * (wκ + cz.getD j.val 0) }
 
 /-- **The decoder on one limb**, steps 1 to 5: the weighted values scattered on `D`, the inverse
 transform on `D`, the coefficients folded to `2^κ` with the `θ_m`, the forward transform over the

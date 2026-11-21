@@ -106,7 +106,8 @@ theorem length_agreeingColumns (i : ℕ) (P : LevelCode) (cs : List (ℕ × ℕ 
 
 /-- **A level's lanes are the messages of a codeword agreeing with the word on `S_i`.** -/
 theorem levelLanes_of_V {i ℓ : ℕ} {P : LevelCode} (hP : P.κ + P.R < 64)
-    {cs : List (ℕ × ℕ × Word)} {lf : List E} {G : ℕ → E} (V : (Fin ℓ → Bool) → Fin P.n → E) (hV : IsInterleavedCodeword P.code V)
+    {cs : List (ℕ × ℕ × Word)} {lf : List E} {G : ℕ → E} (V : (Fin ℓ → Bool) → Fin P.n → E)
+    (hV : IsInterleavedCodeword P.code V)
     (hagree : ∀ v ∈ agreeFin i P cs lf G, ∀ u, V u v = rowsOf ℓ (laneO i cs P.n) u v)
     (hS : 2 ^ P.κ ≤ (agreeFin i P cs lf G).card) :
     ∃ lanes, levelLanes i P.κ P.R cs lf G = some lanes ∧

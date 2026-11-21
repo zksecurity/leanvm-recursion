@@ -26,13 +26,12 @@ With `n = 2^(κ+R)`, `x_v = K.ofBits v`, `T` the present columns (`Columns`: dis
   `x_v + x_w = x_{v ⊕ w}` being the product over `u ≠ 0` of `x_u`), off `T` because `Z` vanishes.
 * **The fold** (`sum_fold`): on `x_n + U_κ`, `Σ_{i<n} h_i·X_i = Σ_{j<2^κ} e_j·X_j` with
   `e_j = Σ_m θ_m·h_{j+2^κ·m}`.
-* **The division** (`coset_value`): on `x_n + x_j`, `V_D` is `V = V_D(x_n) ≠ 0` (`W_{κ+R}` is
+* **The division**: on `x_n + x_j`, `V_D` is `V = V_D(x_n) ≠ 0` (`W_{κ+R}` is
   additive and vanishes on `D`) and `Z·Z_T = V_D`, so `f = h·(c_D·Z_T / V)` there.
-* **`decodeLimb_eq`**: the inverse transform over the coset returns `c`; for any locator meeting
-  `LocatorSpec`, which `locator κ R T` does (`locatorSpec_locator`).
+* **`decodeLimb_eq`**: the inverse transform over the coset returns `c`, for any locator meeting
+  `LocatorSpec` (which the product tree's does, `Recursion/Decoder/Locator.lean`).
 
-Over `E`, limb by limb: `decode_eq`, and on codewords `erasureDecode_enc`, the decoder's correctness
-in the terms of leanVM's `enc`.
+Over `E`, limb by limb: `decode_eq`; the coefficients of a message limb by limb, `limbCoeff`.
 -/
 
 namespace Recursion.Decoder
@@ -114,6 +113,14 @@ theorem natDegree_locPoly (S : Finset ℕ) : (locPoly S).natDegree = S.card := b
 
 theorem locPoly_ne_zero (S : Finset ℕ) : locPoly S ≠ 0 :=
   (monic_prod_of_monic _ _ fun _ _ ↦ monic_X_add_C _).ne_zero
+
+/-- `Z_T'(x_v) = ∏_{w ∈ T, w ≠ v} (x_v + x_w)`. -/
+def derivAt (T : List ℕ) (v : ℕ) : K :=
+  ((T.filter (· ≠ v)).map fun w ↦ K.ofBits v + K.ofBits w).prod
+
+/-- `Z_T(a) = ∏_{v ∈ T} (a + x_v)`. -/
+def locAt (T : List ℕ) (a : K) : K :=
+  (T.map fun v ↦ a + K.ofBits v).prod
 
 theorem locAt_eq {T : List ℕ} (hT : T.Nodup) (a : K) :
     locAt T a = ∏ v ∈ T.toFinset, (a + K.ofBits v) := by
@@ -341,7 +348,8 @@ theorem decodeLimb_eq (hκR : κ + R < 64) (hT : Columns κ R T) (hloc : Locator
             ((locPoly (range (2 ^ (κ + R)) \ T.toFinset)).eval (xn + K.ofBits p) *
               locAt T (xn + K.ofBits p)) * (subspacePoly (κ + R) xn)⁻¹ := by rw [hev]; ring
       _ = _ := by rw [hZ, mul_assoc, mul_inv_cancel₀ hV, mul_one]
-  show (planInv loc.planC (Array.ofFn fun j : Fin (2 ^ κ) ↦ g.getD j.val 0 * loc.coset.getD j.val 0)).getD j 0 = c j
+  show (planInv loc.planC (Array.ofFn fun j : Fin (2 ^ κ) ↦
+    g.getD j.val 0 * loc.coset.getD j.val 0)).getD j 0 = c j
   refine planInv_eval hlogC hloc.twC c _ (fun p hp ↦ ?_) (by rwa [hloc.logC])
   rw [hloc.logC] at hp ⊢
   rw [NovelProofs.getD_ofFn _ hp, hval p hp]
@@ -430,18 +438,6 @@ theorem derivAt_ne_zero {κ R : ℕ} (hκR : κ + R ≤ 64) {T : List ℕ} (hT :
   intro h
   exact hw.1 (eq_of_xor_eq_zero h).symm
 
-/-- **The direct locator meets the decoder's needs.** -/
-theorem locatorSpec_locator (hκR : κ + R < 64) (hT : Columns κ R T) :
-    LocatorSpec κ R T (locator κ R T) where
-  logD := mkPlan_log _
-  twD := twiddlesAt_mkPlan (by omega)
-  logC := log_cosetPlan _ _
-  twC := twiddlesAt_cosetPlan (by omega) _
-  theta := fun m hm ↦ spanProd_getD _ R (by omega) m hm
-  weights := ⟨fun v ↦ (derivAt T v)⁻¹, rfl, fun v hv ↦
-    inv_mul_cancel₀ (derivAt_ne_zero (by omega) hT hv)⟩
-  coset := fun j hj ↦ NovelProofs.getD_ofFn _ hj
-
 /-! ## On codewords -/
 
 /-- Limb `l` of a message, as the coefficients of the novel basis indexed by the integers. -/
@@ -463,24 +459,6 @@ theorem sum_limbCoeff {κ : ℕ} (g : (Fin κ → Bool) → E) (l : Fin 3) (x : 
   refine sum_congr rfl fun u _ ↦ ?_
   rw [bitsEquiv_val, limbCoeff_bitsToNat]
   rfl
-
-/-- **The erasure decoder is correct** (the brief's statement): on a word that agrees with the
-codeword `enc κ R g` at every present column, the present columns distinct, below `2^(κ+R)` and at
-least `2^κ` of them, it returns the codeword's message. -/
-theorem erasureDecode_enc {κ R : ℕ} (hκR : κ + R < 64) {present : List ℕ} (hnd : present.Nodup)
-    (hlt : ∀ v ∈ present, v < 2 ^ (κ + R)) (hlen : 2 ^ κ ≤ present.length)
-    (g : (Fin κ → Bool) → E) {y : ℕ → E}
-    (hy : ∀ v (hv : v ∈ present), y v = enc κ R g ⟨v, hlt v hv⟩) (u : Fin κ → Bool) :
-    erasureDecode κ R present y (bitsToNat u) = g u := by
-  have hT : Columns κ R (present.take (2 ^ κ)) :=
-    ⟨hnd.sublist (List.take_sublist _ _), by rw [List.length_take, min_eq_left hlen],
-      fun v hv ↦ hlt v (List.mem_of_mem_take hv)⟩
-  rw [erasureDecode, decode_eq hκR hT (locatorSpec_locator hκR hT) (limbCoeff g) y
-    (fun v hv l ↦ ?_)]
-  · simp only [bitsToNat_lt u, ↓reduceIte]
-    rw [limbCoeff_bitsToNat, limbCoeff_bitsToNat, limbCoeff_bitsToNat, ofLimbs_limb]
-  · rw [hy v (List.mem_of_mem_take hv), limb_enc, sum_limbCoeff]
-    rfl
 
 end
 end Recursion.Decoder

@@ -34,7 +34,7 @@ public import Recursion.Extractor.Larger
 public import Recursion.Extractor.QueryDensity
 public import Recursion.Extractor.Reduce
 public import Recursion.Extractor.Interpolate
-public import Recursion.Decoder.Correct
+public import Recursion.Decoder.Locator
 
 /-!
 # The end theorem

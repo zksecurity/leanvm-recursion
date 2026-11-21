@@ -10,7 +10,7 @@ module
 
 public import RecursionStatement.Extractor
 public import Recursion.Doom.WhirList
-public import Recursion.Decoder.Correct
+public import Recursion.Decoder.Locator
 public import Mathlib.LinearAlgebra.Lagrange
 public import LeanVM.Protocol.Extraction.Novel
 
