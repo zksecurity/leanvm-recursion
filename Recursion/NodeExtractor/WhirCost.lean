@@ -345,6 +345,168 @@ theorem glueFinDC_cost (hP : Includes P glueFinDC.costDeps) (μ i : ℕ) (d : Wh
   unfold glueFinPrice
   omega
 
+/-! ## A level after its fold rounds -/
+
+/-- **What a level with a next commitment returns after its fold rounds**: the state's invariant,
+one more root, an out-of-domain point of `μ - len` coordinates, at most `226` positions below
+`2^depth`, one row of at most `64` words per position. -/
+theorem midStepS_spec (H : Bytes → Option Digest) (μ i : ℕ) (level next : Whir.Level) (len : ℕ)
+    (lf : List E) {L : ℕ} {s : VerifierProgramState} (h : Inv L s)
+    (hh : μ - len - next.fold + next.logInvRate ≤ 64) (hw : 3 * 2 ^ next.fold ≤ 64)
+    (hq : level.queries ≤ 226) {r : MidValues × VerifierProgramState}
+    (hr : midStepS H μ i level next len lf s = some r) :
+    Inv L r.2 ∧ r.2.roots.length = s.roots.length + 1 ∧ r.1.z.length = μ - len ∧
+      r.1.qs.length ≤ 226 ∧ (∀ q ∈ r.1.qs, q < 2 ^ (μ - len + level.logInvRate)) ∧
+      r.1.rows.length = r.1.qs.length ∧ ∀ row ∈ r.1.rows, row.length ≤ 64 := by
+  unfold midStepS at hr
+  rcases h1 : commitS (μ - len - next.fold + next.logInvRate) (3 * 2 ^ next.fold) s with _ | s1
+  · simp [h1] at hr
+  simp only [h1] at hr
+  obtain ⟨i1, e1⟩ := commitS_inv h hh hw h1
+  rcases h2 : sampleNS (μ - len) s1 with ⟨z, s2⟩
+  obtain ⟨i2, e2⟩ := sampleNS_inv (μ - len) i1
+  rw [h2] at i2 e2
+  have hz : z.length = μ - len := by
+    have := length_sampleNS (μ - len) s1; rw [h2] at this; exact this
+  simp only [h2] at hr
+  rcases h3 : readS s2 with _ | ⟨y, s3⟩
+  · simp [h3] at hr
+  simp only [h3] at hr
+  obtain ⟨i3, e3⟩ := readS_inv i2 h3
+  rcases h4 : roundPlainS 3 y s3 with _ | ⟨hy, s4⟩
+  · simp [h4] at hr
+  simp only [h4] at hr
+  obtain ⟨i4, e4⟩ := roundPlainS_inv i3 h4
+  rcases h5 : grindS Whir.queryGrindingBits s4 with _ | s5
+  · simp [h5] at hr
+  simp only [h5] at hr
+  obtain ⟨i5, e5⟩ := grindS_inv i4 h5
+  rcases h6 : sampleQueriesS (μ - len + level.logInvRate) level.queries level.queries s5 with ⟨qs, s6⟩
+  obtain ⟨i6, e6⟩ := sampleQueriesS_inv (μ - len + level.logInvRate) level.queries level.queries i5
+  rw [h6] at i6 e6
+  have hql := length_sampleQueriesS_le (μ - len + level.logInvRate) level.queries level.queries s5
+  have hqlt := mem_sampleQueriesS_lt (μ - len + level.logInvRate) level.queries level.queries s5
+  rw [h6] at hql hqlt
+  simp only at hql
+  simp only [h6] at hr
+  rcases h7 : sampleS s6 with ⟨lam, s7⟩
+  obtain ⟨i7, e7⟩ := sampleS_inv i6
+  rw [h7] at i7 e7
+  simp only [h7] at hr
+  rcases h8 : queryS H i qs s7 with _ | ⟨rows, s8⟩
+  · simp [h8] at hr
+  simp only [h8] at hr
+  obtain ⟨i8, e8, l8, w8⟩ := queryS_inv H i7 h8
+  obtain ⟨t, ht, rfl⟩ := Option.map_eq_some_iff.1 hr
+  obtain ⟨i9, e9⟩ := roundPlainS_inv i8 ht
+  simp only at e8 l8 w8 ⊢
+  refine ⟨i9, ?_, hz, by omega, hqlt, l8, w8⟩
+  rw [e9, e8, e7, e6, e5, e4, e3, e2, e1]
+
+/-- **A level with a next commitment after its fold rounds**, the state holding `r` roots. -/
+def midStepPrice (Hc L r : ℕ) : ℕ :=
+  commitPrice r + (sampleSPrice + 30) * 30 + readSPrice + 2 * roundPrice 3 + grindPrice +
+    sampleQueriesPrice 226 + sampleSPrice + queryPrice (r + 1) L 64 64 Hc 226 + enfOfPrice 6 226 + 400
+
+theorem midStepSC_cost (hP : Includes P midStepSC.costDeps) (H : Bytes → Option Digest)
+    (hVal : MachineValue) (hH : ∀ x, RunsApp P hVal [encodeValue x] (encodeValue (H x))) (Hc : ℕ)
+    (hHc : ∀ x : Bytes, x.length ≤ 512 → appCost P hVal [encodeValue x] ≤ Hc)
+    (μ i : ℕ) (level next : Whir.Level) (len : ℕ) (lf : List E) {L : ℕ} (s : VerifierProgramState)
+    (h : Inv L s) (hμ : μ ≤ 30) (hlen : len ≤ 30) (hi : i < 2 ^ 64) (hlf : lf.length ≤ 6) (hnf : next.fold ≤ 4)
+    (hnr : next.logInvRate ≤ 20) (hlr : level.logInvRate ≤ 20) (hq : level.queries ≤ 226) :
+    machineCost P midStepSC.costIdx [hVal, encodeValue μ, encodeValue i, encodeValue level,
+      encodeValue next, encodeValue len, encodeValue lf, encodeValue s] ≤
+      midStepPrice Hc L s.roots.length := by
+  rw [midStepSC.costEq P hP H hVal hH]
+  have p1 : 2 ^ next.fold ≤ 16 := le_trans (Nat.pow_le_pow_right (by norm_num) hnf) (by norm_num)
+  have p2 : 1 <<< next.fold < 2 ^ 64 := by rw [Nat.one_shiftLeft]; omega
+  rw [limbs_of_lt (by omega : μ < 2 ^ 64), limbs_of_lt (by omega : μ - len < 2 ^ 64),
+    limbs_of_lt (by omega : next.fold < 2 ^ 64), limbs_of_lt (by omega : μ - len - next.fold + next.logInvRate < 2 ^ 64),
+    limbs_of_lt (by omega : μ - len - next.fold < 2 ^ 64), limbs_of_lt (by omega : next.logInvRate < 2 ^ 64),
+    limbs_of_lt p2, limbs_of_lt (by omega : 3 * 2 ^ next.fold < 2 ^ 64),
+    limbs_of_lt (by omega : 2 ^ next.fold < 2 ^ 64), limbs_of_lt (by omega : μ - len + level.logInvRate < 2 ^ 64),
+    limbs_of_lt (by omega : level.logInvRate < 2 ^ 64)]
+  rw [limbs_of_lt (by omega : len < 2 ^ 64)]
+  simp only [max_self]
+  have c1 := commitSC_cost P (by includes) (μ - len - next.fold + next.logInvRate) (3 * 2 ^ next.fold) s h.1
+  unfold midStepPrice
+  rcases h1 : commitS (μ - len - next.fold + next.logInvRate) (3 * 2 ^ next.fold) s with _ | s1
+  · simp only; omega
+  simp only
+  obtain ⟨i1, e1⟩ := commitS_inv h (by omega) (by omega) h1
+  have c2 := sampleNS_cost P (by includes) (μ - len) s1 (by omega) i1.1
+  have c2' : (sampleSPrice + 30) * (μ - len) ≤ (sampleSPrice + 30) * 30 := Nat.mul_le_mul_left _ (by omega)
+  rcases h2 : sampleNS (μ - len) s1 with ⟨z, s2⟩
+  obtain ⟨i2, -⟩ := sampleNS_inv (μ - len) i1
+  rw [h2] at i2
+  simp only
+  have c3 := readSC_cost P (by includes) s2 i2.1
+  rcases h3 : readS s2 with _ | ⟨y, s3⟩
+  · simp only; omega
+  simp only
+  obtain ⟨i3, -⟩ := readS_inv i2 h3
+  have c4 := roundPlainSC_cost P (by includes) 3 y s3 (by norm_num) i3.1
+  rcases h4 : roundPlainS 3 y s3 with _ | ⟨hy, s4⟩
+  · simp only; omega
+  simp only
+  obtain ⟨i4, -⟩ := roundPlainS_inv i3 h4
+  have c5 := grindSC_cost P (by includes) Whir.queryGrindingBits (by decide) s4 i4.1
+  rcases h5 : grindS Whir.queryGrindingBits s4 with _ | s5
+  · simp only; omega
+  simp only
+  obtain ⟨i5, e5⟩ := grindS_inv i4 h5
+  have c6 := sampleQueriesS_cost P (by includes) (μ - len + level.logInvRate) (by omega) level.queries
+    level.queries s5 (by omega) (by omega) i5.1
+  have c6' : sampleQueriesPrice level.queries ≤ sampleQueriesPrice 226 := by
+    unfold sampleQueriesPrice; exact Nat.add_le_add_right (Nat.mul_le_mul_left _ hq) _
+  rcases h6 : sampleQueriesS (μ - len + level.logInvRate) level.queries level.queries s5 with ⟨qs, s6⟩
+  obtain ⟨i6, e6⟩ := sampleQueriesS_inv (μ - len + level.logInvRate) level.queries level.queries i5
+  rw [h6] at i6 e6
+  have hql := length_sampleQueriesS_le (μ - len + level.logInvRate) level.queries level.queries s5
+  have hqlt := mem_sampleQueriesS_lt (μ - len + level.logInvRate) level.queries level.queries s5
+  rw [h6] at hql hqlt
+  simp only at hql e6
+  simp only
+  have c7 := sampleSC_cost P (by includes) s6 i6.1
+  rcases h7 : sampleS s6 with ⟨lam, s7⟩
+  obtain ⟨i7, e7⟩ := sampleS_inv i6
+  rw [h7] at i7 e7
+  simp only
+  have hroots : s7.roots.length = s.roots.length + 1 := by
+    simp only at e7; rw [e7, e6, e5]
+    have := (readS_inv i2 h3).2; have := (roundPlainS_inv i3 h4).2
+    have := (sampleNS_inv (μ - len) i1).2; rw [h2] at this
+    simp_all
+  have c8 := querySC_cost P (by includes) H hVal hH Hc hHc i qs s7 64 L (by norm_num) hi
+    (fun q hq' ↦ lt_of_lt_of_le (hqlt q hq') (Nat.pow_le_pow_right (by norm_num) (by omega))) i7.2.1 i7.2.2
+  have c8' : queryPrice s7.roots.length L 64 64 Hc qs.length ≤ queryPrice (s.roots.length + 1) L 64 64 Hc 226 := by
+    rw [hroots]; unfold queryPrice openPhasePrice
+    have a := Nat.mul_le_mul_left (L + 20) (show qs.length + 1 ≤ 226 + 1 by omega)
+    have b := Nat.mul_le_mul_right (openOnePrice 64 64 Hc + 15 * (64 + 64) + 160) (show qs.length ≤ 226 by omega)
+    omega
+  rcases h8 : queryS H i qs s7 with _ | ⟨rows, s8⟩
+  · simp only; omega
+  simp only
+  obtain ⟨i8, -, l8, w8⟩ := queryS_inv H i7 h8
+  simp only at l8 w8
+  have c9 := enfOfC_cost P (by includes) i lf qs lam rows hi (by omega) w8 (by omega)
+  have c9' : enfOfPrice lf.length qs.length ≤ enfOfPrice 6 226 := by
+    unfold enfOfPrice enforcedSumPrice
+    have a := Nat.pow_le_pow_right (show 0 < 2 by norm_num) hlf
+    have b := Nat.mul_le_mul hlf (show 2100 * 2 ^ lf.length + 40 ≤ 2100 * 2 ^ 6 + 40 by omega)
+    have c := Nat.mul_le_mul (show 9000 * 2 ^ lf.length + 1400 ≤ 9000 * 2 ^ 6 + 1400 by omega)
+      (show qs.length ≤ 226 by omega)
+    omega
+  have c10 := roundPlainSC_cost P (by includes) 3 (enfOf i lf qs lam rows) s8 (by norm_num) i8.1
+  have c11 := optionMap_cost P (by includes) _ (.closure midStepSC.lam0.costIdx [encodeValue rows,
+    encodeValue lam, encodeValue qs, encodeValue hy, encodeValue y, encodeValue z])
+    (fun r ↦ RunsApp.of_spec (midStepSC.lam0.costSpec P (by includes) rows lam qs hy y z r)) 40
+    (roundPlainS 3 (enfOf i lf qs lam rows) s8) (fun r _ ↦ by
+      simp only [appCost_fn, List.cons_append, List.nil_append]
+      rw [midStepSC.lam0.costEq P (by includes)]
+      simp)
+  omega
+
 end
 
 end Recursion.NodeExtractor

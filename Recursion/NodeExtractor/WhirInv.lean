@@ -69,6 +69,10 @@ theorem sampleS_inv {L : ℕ} {s : VerifierProgramState} (h : Inv L s) :
   · intro r hr; rw [sampleS_roots] at hr; exact h.2.1 r hr
   · intro ph hph; rw [sampleS_openings] at hph; exact h.2.2 ph hph
 
+theorem length_sampleNS : ∀ (n : ℕ) (s : VerifierProgramState), (sampleNS n s).1.length = n
+  | 0, _ => rfl
+  | n + 1, s => by simp only [sampleNS, List.length_cons, length_sampleNS n]
+
 theorem sampleNS_inv : ∀ (n : ℕ) {L : ℕ} {s : VerifierProgramState}, Inv L s →
     Inv L (sampleNS n s).2 ∧ (sampleNS n s).2.roots = s.roots
   | 0, _, _, h => ⟨h, rfl⟩
