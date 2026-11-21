@@ -8,7 +8,8 @@
 module
 
 public import RecursionStatement.Doom.Pub
-public import RecursionStatement.Check
+public import RecursionStatement.Events
+public import LeanVM.Protocol.Extraction.Merkle
 
 /-!
 # The certificate's doom
@@ -72,15 +73,6 @@ input. -/
 def doomFrom (cands : CandSource prog)
     (dK : Sizes → ℕ → List Verifier.ColumnClaim → List Ev → List Ev → Bool) (h : List Ev) : Bool :=
   leanVmB σ prog input cands dK [] h
-
-/-- **The escape game** at the doom `doomFrom deployedSegments cands dK`: no collision among the
-listed inputs, the run accepts, and a group of the listed history leaves the doom from a boundary,
-opening no column or over complete words. -/
-def escapeGameWith (cands : CandSource prog)
-    (dK : Sizes → ℕ → List Verifier.ColumnClaim → List Ev → List Ev → Bool)
-    (hash : Bytes → Option Digest) (perm : KeccakState → Option KeccakState) (L : List Bytes)
-    (π : Proof) : Bool :=
-  escapeCheck prog input (doomFrom deployedSegments prog input cands dK) hash perm L π
 
 end
 end Recursion.Doom

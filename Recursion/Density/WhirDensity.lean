@@ -21,13 +21,13 @@ the computed doom of a history is a part carried from the front times the WHIR o
 doom `whirB` on the local run `h.drop k` after `h.take k`, and the program is the opening's
 followed by `ret true`. A bad group of the history `h` is then a bad group of the opening at the
 local boundary `h.drop k`: the reading's carried part is that of the history after the group (the
-same first word), the computed doom is leanVM's on reachable histories (`leanVmDoomDecides`), and
+same first word), the computed doom is the verifier's on reachable histories (`ComputedDoom.dm_iff`), and
 `whirB` decides `whirSpec`'s doom on shaped local runs (`decides_whir` with the deployed
 certificates). `whirSpec_localBad` bounds such groups by the opening's `εmax`, the deployed
 `whirEps ≤ 2^-128` (`deployed_spec_hyps`).
 
 * `badShare_le_of_tail`: the bound from the clauses of the opening's position.
-* `whirDensity`: the bound at every reachable boundary in the opening (`TailAt`).
+* `whirDensity`: the bound at every reachable boundary in the opening (`TailAtD`).
 -/
 
 namespace Recursion.Density

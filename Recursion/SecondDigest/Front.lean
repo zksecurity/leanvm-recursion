@@ -16,10 +16,9 @@ public import Recursion.Density.FrontDecides
 
 `frontSpec₂ prog input Cl hCl` is `leanVmSpec₂` (`LeanVmSecondDigest/Assemble.lean`) with the
 candidates of the stack at sizes `s` and rate `ρ` the members of a list `Cl s ρ` of at most
-`listMax` stacks, as `Recursion.Density.frontSpec` is leanVM's specification: up to the public
-input on the members that hold the second digest (`holdingList`, `FrontCommitPost₂`), from the
-public input on all members, and the stacked opening cut after its batching challenge
-(`stackedFront`, `ringFront`). Its groups escape with probability at most `2^-128` each, as
+`listMax` stacks: up to the public input on the members that hold the second digest
+(`holdingList`, `FrontCommitPost₂`), from the public input on all members, and the stacked opening
+cut after its batching challenge (`stackedFront`, `ringFront`). Its groups escape with probability at most `2^-128` each, as
 `leanVmSpec₂`'s.
 
 `decides_frontSpecWith₂`: the computed doom `leanVmWith₂` at the constant source `Cl` and the tail

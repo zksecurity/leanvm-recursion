@@ -247,29 +247,5 @@ def SplitGroupEscape : Prop :=
         (Q + verifierQueries : ℕ) * eCouple (verifierQueries + 1)
           (Q + 2 * ivBlocks prog + 2 * verifierQueries + w + 2 * (verifierQueries + 1) + 2))
 
-/-- **The split-permutation bound for leanVM's doom**: in the split experiment, an accepted
-proof whose listed history has a group leaving leanVM's doom. -/
-def CertSplitGroupEscape : Prop :=
-  ∀ (prog : LeanIsaProgram) (A : SplitAdversary) (Q : ℕ), Common.QueryCostAtMost A halfCost Q →
-    Pr{let r ← splitExperiment A}[
-        Accepted (seededLeanVm prog r.2.1.1) (splitHash r.1) (splitPerm r.1) r.2.1.2 ∧
-        ∃ h h_e, LeavesDoom (seededLeanVm prog r.2.1.1) (splitHash r.1) (splitPerm r.1)
-          (splitListed r.2.2) r.2.1.2 h h_e] ≤
-      min 1 ((Q + verifierQueries : ℕ) * (2 : ℝ≥0∞)⁻¹ ^ 128 +
-        eOrd (Q + 2 * ivBlocks prog + 2 * verifierQueries) +
-        (Q + verifierQueries : ℕ) * eCouple (verifierQueries + 1)
-          (Q + 2 * ivBlocks prog + 2 * verifierQueries + 2 * (verifierQueries + 1) + 2))
-
-/-- **The witness escape in the split experiment**, at the split hash and permutation with the
-listing read off the half queries: the same bound. -/
-def WitnessEscapeSplit : Prop :=
-  ∀ (prog : LeanIsaProgram) (A : SplitAdversary) (Q : ℕ), Common.QueryCostAtMost A halfCost Q →
-    Pr{let r ← splitExperiment A}[WitnessEscape (seededLeanVm prog r.2.1.1) (splitHash r.1)
-        (splitPerm r.1) (splitListed r.2.2) r.2.1.2] ≤
-      min 1 ((Q + verifierQueries : ℕ) * (2 : ℝ≥0∞)⁻¹ ^ 128 +
-        eOrd (Q + 2 * ivBlocks prog + 2 * verifierQueries) +
-        (Q + verifierQueries : ℕ) * eCouple (verifierQueries + 1)
-          (Q + 2 * ivBlocks prog + 2 * verifierQueries + 2 * (verifierQueries + 1) + 2))
-
 end
 end Recursion.Split

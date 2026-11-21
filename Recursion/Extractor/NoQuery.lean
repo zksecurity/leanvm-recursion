@@ -215,10 +215,6 @@ theorem noQuery_tablePhaseClaims (layout : Layout) (bus : BusResult) :
     ((noQuery_sumcheck _ _ _).bindM fun _ ↦ (noQuery_tableTermsClaims _ _ _ _ _ _ _).bindM
       fun _ ↦ (noQuery_require _).bindM fun _ ↦ .ret _).bindM fun _ ↦ .ret _
 
-theorem noQuery_publicInputPhase (layout : Layout) (d : Digest) :
-    NoQuery (publicInputPhase layout d) :=
-  noQuery_sampleChallenge.bindM fun _ ↦ .ret _
-
 theorem noQuery_keccakPackRounds : ∀ (rs : List E) (v s : E), NoQuery (keccakPackRounds rs v s)
   | [], _, _ => .ret _
   | _ :: rs, _, _ => (noQuery_sumcheckRoundPoly _ _ _).bindM fun _ ↦

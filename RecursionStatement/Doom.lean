@@ -1,8 +1,7 @@
 /-
   RecursionStatement.Doom
 
-  leanVM's doom, computed with Keccak's two segments as a parameter, and the escape game at it:
-  the parts of the witness-CI game's referee.
+  leanVM's doom, computed with Keccak's two segments as a parameter.
 -/
 
 module
@@ -29,11 +28,6 @@ found by list decoding: the stack's candidates by leanVM's decoder (`candList`, 
 `leanVmDoom prog input` is `doomAt` at Keccak's segments (`deployedSegments`). On every reachable
 history of the verifier it is leanVM's doom `(leanVmCert prog input).D` (`LeanVmDoomDecides`,
 `Recursion.leanVmDoomDecides`).
-
-`escapeGame prog input hash perm L π` is the escape checker (`escapeCheck`) at `leanVmDoom`: no
-collision among the listed inputs, the run accepts, and the group from a boundary of the listed
-history to its end leaves doom, opening no column or over committed words that are complete. It is `true` exactly when there is no
-collision among the listed inputs and `WitnessEscape` holds (`Recursion.escapeGameDecides`).
 -/
 
 namespace Recursion.Doom
@@ -82,23 +76,11 @@ def doomAt (σ : Segments) (prog : LeanIsaProgram) (input : PublicInput) (h : Li
 def leanVmDoom (prog : LeanIsaProgram) (input : PublicInput) (h : List Ev) : Bool :=
   doomAt deployedSegments prog input h
 
-/-- **The escape game**: the escape checker at `leanVmDoom`. -/
-def escapeGame (prog : LeanIsaProgram) (input : PublicInput) (hash : Bytes → Option Digest)
-    (perm : KeccakState → Option KeccakState) (L : List Bytes) (π : Proof) : Bool :=
-  escapeCheck prog input (leanVmDoom prog input) hash perm L π
-
 /-- **The computed doom is leanVM's** on reachable histories. -/
 def LeanVmDoomDecides : Prop :=
   ∀ (prog : LeanIsaProgram) (input : PublicInput) (h : List Ev),
     (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)).Reachable h →
     (leanVmDoom prog input h = true ↔ (LeanVM.Protocol.EndToEnd.Sound.leanVmCert prog input).D h)
-
-/-- **The escape game decides `WitnessEscape`** on a list without a collision. -/
-def EscapeGameDecides : Prop :=
-  ∀ (prog : LeanIsaProgram) (input : PublicInput) (hash : Bytes → Option Digest)
-    (perm : KeccakState → Option KeccakState) (L : List Bytes) (π : Proof),
-    escapeGame prog input hash perm L π = true ↔
-      ¬ Collision prog hash L ∧ WitnessEscape (seededLeanVm prog input) hash perm L π
 
 end
 end Recursion

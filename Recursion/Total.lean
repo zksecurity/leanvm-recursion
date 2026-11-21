@@ -15,8 +15,7 @@ public import LeanVM.Protocol.WithHashBridge
 
 The random-oracle reading of the verifier (`Rom.verify` in `Option`) answers its calls from
 partial tables. With tables that answer every call it is `Verifier.verify`, run in `Id`
-(`verify_total`), and at Keccak-256 and Keccak-f[1600] it is the Lean model of leanVM's verifier
-(`verify_keccak`).
+(`verify_total`).
 -/
 
 namespace Recursion
@@ -150,19 +149,6 @@ theorem verify_total (σ : Seed) (P : VerifierProgram Bool) (π : Proof) :
   simp only [Rom.verify, bind, Option.bind_some, seedRun_total, runProof_total]
 
 end Total
-
-/-- **leanVM's verifier at the deployed Keccak** is the random-oracle reading with Keccak-256's
-and Keccak-f[1600]'s answers. -/
-theorem verify_keccak {prog : LeanIsaProgram} {input : PublicInput} {π : Proof}
-    (h : Id.run (LeanVM.leanVmVerifier keccakF1600 prog input π) = true) :
-    Rom.verify keccakAnswers keccakPermAnswers (seedOf prog input) (programOf prog input) π =
-      some true := by
-  rw [show keccakAnswers = fun x ↦ some (keccak256 x) from rfl,
-    show keccakPermAnswers = fun s ↦ some (keccakF1600 s) from rfl, verify_total]
-  rw [LeanVM.verifier_eq_withHash, keccak256With_keccakF1600] at h
-  simp only [LeanVM.verifierWithHash, verifyWithHash] at h
-  rw [← h, seedOf, programOf, Rom.verify, seedRun_leanVmSeed]
-  rfl
 
 end
 end Recursion

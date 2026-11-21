@@ -200,7 +200,7 @@ theorem tableTermsSC_cost (hP : Includes P tableTermsSC.costDeps) (T : ℕ) (cp 
       evals.zipIdx (fun x hx ↦ by
         rw [appCost_fn, List.cons_append, List.cons_append, List.cons_append, List.nil_append,
           tableTermsSC.lam1.costEq P (by includes),
-          Auto.Recursion.NodeExtractor.globalColumnBasesD.c1339.costEq P (by includes)]
+          Auto.Recursion.NodeExtractor.globalColumnBasesD.c1316.costEq P (by includes)]
         obtain ⟨v, k⟩ := x
         have hk := (List.mem_zipIdx hx).2.1
         simp only at hk ⊢
@@ -299,7 +299,7 @@ theorem tableSumcheckSC_cost (hP : Includes P tableSumcheckSC.costDeps) (T : ℕ
   have c4 := reverseAux_cost P (by includes) challenges []
   have c5 := tableWeightsC_cost P (by includes) heights eqPoint challenges.reverse hh
     (fun x hx ↦ by have := hh' x hx; omega) he (by simp; omega)
-  rw [Auto.Recursion.NodeExtractor.tablesD.c1342.costEq P (by includes)]
+  rw [Auto.Recursion.NodeExtractor.tablesD.c1319.costEq P (by includes)]
   have hw := length_tableWeights heights eqPoint challenges.reverse
   have z1 := listZipWith_le P (by includes) (fun (a : List Form) (b : E) ↦ (a, b))
     (.closure tableSumcheckSC.lam2.costIdx [])

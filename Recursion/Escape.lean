@@ -1,8 +1,8 @@
 /-
   Recursion.Escape
 
-  Escape from doom: on an accepted run, a doomed boundary implies a group of challenges that
-  starts in doom and ends outside it.
+  Runs of the verifier program: prefixes of reachable histories, the end of a group of challenges,
+  and the extracted history of a compiled run.
 -/
 
 module
@@ -12,25 +12,18 @@ public import LeanVM.Protocol.EndToEnd.Sound.Runs
 public import LeanVM.Protocol.EndToEnd.Sound.Extractor
 
 /-!
-# Escape from doom
-
-leanVM's random-oracle theorem (`LeanVM.Protocol.Compile.Rom.final_ineq`) follows an accepted
-run group by group: prover moves keep doom (`Cert.read`, `Cert.grind`, `Cert.commit`) and the
-verdict refutes it (`Cert.final`), so from a doomed boundary some group of challenges leaves doom.
-That step is a case split inside `Compile.Rom.from_boundary`, threaded through the log's
-invariants. Here it is a lemma of its own, about histories alone.
+# Reachable histories and group ends
 
 The group of challenges that starts at the boundary `h` ends at `h_e` (`GroupEnd`,
 `RecursionStatement.Events`) at the first history at or past `h` at which the program makes a
 prover move or accepts. Between them the run only samples and opens (`NoBnd`); the next boundary
 is `h_e` followed by the move.
 
-* `escape_of_reachable`: an accepting interactive run with a doomed boundary has an escape.
-* `reachable_extractedHistory`: with injective hash answers, the extracted history of an accepted
-  compiled run is an interactive run (openings read the extracted words, `answer_of_openPhase`).
-* `escape_of_doomedRun`: hence an accepted compiled run whose extracted history has a doomed
-  boundary has an escape, its challenges the permutation answers and its openings the hash
-  answers.
+* `reachable_of_prefix`, `after_of_prefix`, `wellShaped_of_reachable`: prefixes of reachable
+  histories.
+* `exists_groupEnd`: on an accepting run, every boundary's group has an end.
+* `reachable_xrun`: with injective hash answers, a compiled run continuing an interactive run, from
+  a state that holds the roots of its commitments, extends it to an interactive run.
 -/
 
 namespace Recursion
@@ -144,73 +137,6 @@ theorem exists_groupEnd {hist : List Ev} (hacc : P.after hist = some (.ret true)
         (hh'.trans (List.prefix_append _ _)) hnb'
       exact ⟨h_e, (List.prefix_append _ _).trans h1, h2, h3⟩
 
-/-- From a doomed boundary at or past `h₀`, some group leaves doom. -/
-theorem escape_from (C : Cert P) {hist : List Ev} (hr : P.Reachable hist)
-    (hacc : P.after hist = some (.ret true)) {h₀ : List Ev} :
-    ∀ (n : ℕ) (h : List Ev), hist.length - h.length < n → h <+: hist → h₀.length ≤ h.length →
-      Boundary h → C.D h →
-      ∃ h h_e, h₀.length ≤ h.length ∧ h_e <+: hist ∧ Boundary h ∧ GroupEnd P h h_e ∧ C.D h ∧
-        ¬ C.D h_e
-  | 0, _, hn, _, _, _, _ => absurd hn (Nat.not_lt_zero _)
-  | n + 1, h, hn, hp, hl, hb, hD => by
-    obtain ⟨h_e, -, hpe, hg⟩ := exists_groupEnd hacc (hist.length - h.length + 1) h
-      (Nat.lt_succ_self _) hp (List.prefix_refl _) (noBnd_refl h)
-    by_cases hDe : C.D h_e
-    · obtain ⟨hhe, -, p, ha, hm⟩ := hg
-      have hre := reachable_of_prefix hr hpe
-      by_cases hret : p = .ret true
-      · subst hret
-        exact absurd hDe (C.final hre ha)
-      have hne : h_e ≠ hist := by
-        rintro rfl
-        rw [hacc] at ha
-        cases ha
-        exact hret rfl
-      obtain ⟨e, he⟩ := snoc_prefix hpe hne
-      obtain ⟨q, hq⟩ := after_of_prefix hacc he
-      rw [VerifierProgram.after_append_single e ha] at hq
-      have hre' := reachable_of_prefix hr he
-      have hlen : h.length ≤ h_e.length := hhe.length_le
-      have hlen' := he.length_le
-      simp only [List.length_append, List.length_singleton] at hlen'
-      have step : Boundary (h_e ++ [e]) → C.D (h_e ++ [e]) →
-          ∃ h h_e, h₀.length ≤ h.length ∧ h_e <+: hist ∧ Boundary h ∧ GroupEnd P h h_e ∧
-            C.D h ∧ ¬ C.D h_e := fun hb' hD' ↦
-        escape_from C hr hacc n (h_e ++ [e]) (by simp; omega) he (by simp; omega) hb' hD'
-      cases p with
-      | ret a => cases a <;> simp_all [Move]
-      | fail => exact absurd hm id
-      | sample k => exact absurd hm id
-      | query i ps k => exact absurd hm id
-      | read k =>
-        cases e <;> simp only [VerifierProgram.after, reduceCtorEq] at hq
-        exact step (boundary_append_read _ _) (C.read _ hre ha hDe)
-      | grind b k =>
-        cases e <;> simp only [VerifierProgram.after, reduceCtorEq] at hq
-        rename_i b'
-        by_cases hbb : b = b'
-        · subst hbb
-          exact step (boundary_append_grind _ _) (C.grind hre ha hDe)
-        · simp [hbb] at hq
-      | commit ht w k =>
-        cases e <;> simp only [VerifierProgram.after, reduceCtorEq] at hq
-        rename_i ht' w' W
-        by_cases hs : ht = ht' ∧ w = w'
-        · obtain ⟨rfl, rfl⟩ := hs
-          exact step (boundary_append_commit _ _ _ _)
-            (C.commit W hre ha (wellShaped_of_reachable hre') hDe)
-        · simp [hs] at hq
-    · exact ⟨h, h_e, hl, hpe, hb, hg, hD, hDe⟩
-
-/-- **Escape from doom on an interactive run.** On an accepting interactive run, a doomed
-boundary is followed by a group that starts at a doomed boundary and ends outside doom. -/
-theorem escape_of_reachable (C : Cert P) {hist : List Ev} (hr : P.Reachable hist)
-    (hacc : P.after hist = some (.ret true)) {h₀ : List Ev} (hp : h₀ <+: hist)
-    (hb : Boundary h₀) (hD : C.D h₀) :
-    ∃ h h_e, h₀.length ≤ h.length ∧ h_e <+: hist ∧ Boundary h ∧ GroupEnd P h h_e ∧ C.D h ∧
-      ¬ C.D h_e :=
-  escape_from C hr hacc _ h₀ (Nat.lt_succ_self _) hp le_rfl hb hD
-
 end Runs
 
 /-! ## Extracted histories -/
@@ -280,25 +206,6 @@ theorem reachable_xrun (hH : AnswersInj H) :
           (hr.query ha (answer_of_openPhase hH hR hroot ho)) (after_query_step ha rows)
       · simp at hx
     · simp at hx
-
-/-- **The extracted history of an accepted run is an interactive run**, when the hash answers
-are injective. -/
-theorem reachable_extractedHistory {σ : Seed} {π : Proof} (hH : AnswersInj H)
-    (hv : Rom.verify H F σ P π = some true) : P.Reachable (extractedHistory H F σ P π) := by
-  obtain ⟨seed, s, -, hx⟩ := xrun_of_verify hv
-  exact reachable_xrun hH P _ [] hx (by simp [RootsInv, commits]) .nil
-    (by simp [VerifierProgram.after])
-
-/-- **Escape from doom on an accepted run.** With injective hash answers, if a boundary of the
-extracted history of an accepted run is doomed, some group of the history, at or past it, starts
-at a doomed boundary and ends outside doom. -/
-theorem escape_of_doomedRun (C : Cert P) {σ : Seed} {π : Proof} (hH : AnswersInj H)
-    (hv : Rom.verify H F σ P π = some true) {h₀ : List Ev}
-    (hp : h₀ <+: extractedHistory H F σ P π) (hb : Boundary h₀) (hD : C.D h₀) :
-    ∃ h h_e, h₀.length ≤ h.length ∧ h_e <+: extractedHistory H F σ P π ∧ Boundary h ∧
-      GroupEnd P h h_e ∧ C.D h ∧ ¬ C.D h_e :=
-  escape_of_reachable C (reachable_extractedHistory hH hv)
-    (LeanVM.Protocol.EndToEnd.Sound.after_extractedHistory H F hv).1 hp hb hD
 
 end Extracted
 

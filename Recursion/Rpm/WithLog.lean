@@ -14,8 +14,7 @@ import Recursion.Rpm.Logged
 answers it got (`toEntry`). The event of an experiment can only read its outputs, so the
 experiment reads the verifier's answers this way. With the answers read from an oracle's log, every
 recorded answer is the log's (`recorded_lookH`, `recorded_lookF`); `withLog X` makes the calls `X`
-makes, so it keeps the duplex discipline and the costs (`duplexVm_withLog`, `cost_withLog`,
-`isTotalQueryBound_withLog`).
+makes, so it keeps the duplex discipline and the costs (`duplexVm_withLog`, `cost_withLog`).
 -/
 
 namespace Recursion.Rpm
@@ -109,20 +108,5 @@ theorem cost_run_logImpl (w : KeccakCalls.Domain → ℕ) (X : OracleComp Keccak
 theorem cost_withLog (w : KeccakCalls.Domain → ℕ) {X : OracleComp KeccakCalls β} {Q : ℕ}
     (hX : Common.QueryCostAtMost X w Q) : Common.QueryCostAtMost (withLog X) w Q :=
   cost_run_logImpl w X [] Q hX
-
-theorem isTotalQueryBound_run_logImpl (X : OracleComp KeccakCalls β) :
-    ∀ (ℓ₀ : Log) (Q : ℕ), IsTotalQueryBound X Q →
-      IsTotalQueryBound ((simulateQ logImpl X).run ℓ₀) Q := by
-  induction X using OracleComp.inductionOn with
-  | pure a => intro ℓ₀ Q _; trivial
-  | query_bind t k ih =>
-    intro ℓ₀ Q hX
-    rw [run_logImpl_query_bind]
-    rw [isTotalQueryBound_query_bind_iff] at hX ⊢
-    exact ⟨hX.1, fun u ↦ ih u _ _ (hX.2 u)⟩
-
-theorem isTotalQueryBound_withLog {X : OracleComp KeccakCalls β} {Q : ℕ}
-    (hX : IsTotalQueryBound X Q) : IsTotalQueryBound (withLog X) Q :=
-  isTotalQueryBound_run_logImpl X [] Q hX
 
 end Recursion.Rpm

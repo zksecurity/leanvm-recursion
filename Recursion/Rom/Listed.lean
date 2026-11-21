@@ -29,8 +29,9 @@ run reads:
   of the proof (`proofRoots`);
 * `xrun_transfer`, `runWithHash_transfer`: a run whose roots' accepted openings are accepted, and
   whose roots' words are the same, under a second hash table is the same run under it;
-* `listed_eq`: hence, without failure and with no entry past the `k`-th answering a root of the
-  proof, the listed run accepts and its history is the history under the whole log.
+* `moves_listed`: without failure, the words of the roots the run reads are the same under the
+  listed table and under the whole log, if no entry past the `k`-th answers a root of the proof
+  (`RootsBefore`).
 -/
 
 namespace Recursion.Rom
@@ -412,24 +413,6 @@ where
 
 end Transfer
 
-/-! ## The listed run -/
-
-/-- The run's roots are among the proof's roots: an accepted run of cost `leanVmCost` reads at
-most `leanVmCost` scalars. -/
-theorem roots_mem_proofRoots {H : Bytes → Option Digest} {F : KeccakState → Option KeccakState}
-    {bytecode : List K} {publicInput : Digest} {π : Proof} {seed : KeccakState} {b : Bool}
-    {s' : VerifierProgramState} {hist : List Ev}
-    (hx : xrun H F (leanVmVerifierProgram bytecode publicInput) ⟨⟨seed, []⟩, π.stream, π.openings, []⟩
-      [] = some (b, s', hist)) :
-    ∀ r ∈ s'.roots, r.1 ∈ proofRoots π := by
-  obtain ⟨t, ht, hl, hr⟩ := xrun_consumes H F _ _ _ (costLE_leanVmProgram bytecode publicInput) hx
-  intro r hr'
-  rcases hr r hr' with h1 | h1
-  · simp at h1
-  · refine pairDigests_prefix ?_ _ h1
-    have hpre : t <+: π.stream := ⟨_, ht.symm⟩
-    exact List.prefix_take_iff.mpr ⟨hpre, hl⟩
-
 /-! ## The listed run is the run of the log -/
 
 /-- **No answer past the adversary's is a root of the proof**: no hash entry of `ℓ` past the
@@ -471,54 +454,3 @@ theorem moves_listed {Y : Type} {σ : Seeds Y} (prog : LeanIsaProgram) {ℓ : Lo
       (fun o ↦ openOneWithHash (m := Option) (lookH ℓ) r.1 r.2.1 r.2.2 p o = some true) :=
     funext fun o ↦ propext ⟨openOne_mono listedAnswers_le, h1 p o⟩
   rw [heq]
-
-/-- The seeding reads only the IV input, which the list explains. -/
-theorem seedRun_listed (prog : LeanIsaProgram) (input : PublicInput) (H : Bytes → Option Digest)
-    (F : KeccakState → Option KeccakState) (L : List Bytes) :
-    (Recursion.seedOf prog input).run (listedTable prog H L) F = (Recursion.seedOf prog input).run H F := by
-  simp [Seed.run, Seed.hsRun, Recursion.seedOf, leanVmSeed, listedTable, listedAnswers, ivInput]
-
-/-- **The listed run is the run of the log**: without failure, if no entry past the `k`-th answers
-a root of the proof, a proof accepted with the log's hash answers, and any permutation answers, is
-accepted with the hash answers the adversary's list explains, with the same history. -/
-theorem listed_eq {Y : Type} {σ : Seeds Y} {x : Statement} {π : Proof} {ℓ : Log} {k : ℕ}
-    {F : KeccakState → Option KeccakState}
-    (hf : ¬ Fail σ ℓ) (hb : RootsBefore π ℓ k)
-    (hacc : Rom.verify (lookH ℓ) F (Recursion.seedOf x.1 x.2) (Recursion.programOf x.1 x.2) π =
-      some true) :
-    Rom.verify (listedTable x.1 (lookH ℓ) (hIns (ℓ.take k))) F (Recursion.seedOf x.1 x.2)
-        (Recursion.programOf x.1 x.2) π = some true ∧
-      listedHistory (seededLeanVm x.1 x.2) (lookH ℓ) F (hIns (ℓ.take k)) π =
-        extractedHistory (lookH ℓ) F (Recursion.seedOf x.1 x.2) (Recursion.programOf x.1 x.2) π := by
-  set Hl := listedTable x.1 (lookH ℓ) (hIns (ℓ.take k))
-  have hmoves : ∀ {b : Bool} {s' : VerifierProgramState} {hist : List Ev} {seed : KeccakState},
-      xrun (lookH ℓ) F (Recursion.programOf x.1 x.2)
-        ⟨⟨seed, []⟩, π.stream, π.openings, []⟩ [] = some (b, s', hist) →
-      ∀ r ∈ s'.roots, Moves (lookH ℓ) Hl r := fun hx r hr ↦
-    moves_listed x.1 hf (hEntriesBefore_of (hb r.1 (roots_mem_proofRoots hx r hr)))
-  have hseed : (Recursion.seedOf x.1 x.2).run Hl F =
-      (Recursion.seedOf x.1 x.2).run (lookH ℓ) F := seedRun_listed _ _ _ _ _
-  refine ⟨?_, ?_⟩
-  · simp only [Rom.verify, bind, Option.bind_eq_some_iff] at hacc ⊢
-    obtain ⟨seed, hs, hacc⟩ := hacc
-    refine ⟨seed, hseed.trans hs, ?_⟩
-    simp only [runProofWithHash, bind, Option.bind_eq_some_iff] at hacc ⊢
-    obtain ⟨o, ho, hacc⟩ := hacc
-    rcases o with _ | ⟨b, s'⟩
-    · simp [pure] at hacc
-    · obtain ⟨hist, hx⟩ := xrun_of_run (lookH ℓ) F _ _ [] ho
-      exact ⟨some (b, s'), runWithHash_transfer F _ _ ho (hmoves hx), hacc⟩
-  · obtain ⟨seed, s, hs, hx⟩ := xrun_of_verify hacc
-    have hx' : xrun (listedTable x.1 (lookH ℓ) (hIns (ℓ.take k))) F
-        (Recursion.programOf x.1 x.2) ⟨⟨seed, []⟩, π.stream, π.openings, []⟩ [] = some (true, s,
-          extractedHistory (lookH ℓ) F (Recursion.seedOf x.1 x.2)
-            (Recursion.programOf x.1 x.2) π) :=
-      xrun_transfer F _ _ _ hx (hmoves hx)
-    have hseed' : (Recursion.seedOf x.1 x.2).run (listedTable x.1 (lookH ℓ) (hIns (ℓ.take k)))
-        F = some seed := hseed.trans hs
-    have hx2 := hx
-    unfold extractedHistory at hx2
-    unfold listedHistory extractedHistory extractedFrom
-    rw [hseed', hs]
-    simp only [hx', hx2]
-    rfl

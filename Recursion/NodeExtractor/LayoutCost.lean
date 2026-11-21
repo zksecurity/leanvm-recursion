@@ -31,19 +31,19 @@ variable (P : MachineProgram)
 
 /-! ## Forms -/
 
-theorem formColC_cost (hP : Includes P Auto.LeanVM.Protocol.Verifier.Form.col.c1438.costDeps)
+theorem formColC_cost (hP : Includes P Auto.LeanVM.Protocol.Verifier.Form.col.c1415.costDeps)
     (index e : ℕ) (he : e < 2 ^ 31) :
-    machineCost P Auto.LeanVM.Protocol.Verifier.Form.col.c1438.costIdx [encodeValue index,
+    machineCost P Auto.LeanVM.Protocol.Verifier.Form.col.c1415.costIdx [encodeValue index,
       encodeValue e] ≤ 18836 := by
-  rw [Auto.LeanVM.Protocol.Verifier.Form.col.c1438.costEq P hP index e]
+  rw [Auto.LeanVM.Protocol.Verifier.Form.col.c1415.costEq P hP index e]
   have := gpowC_cost P (by includes) e he
   omega
 
-theorem formProdC_cost (hP : Includes P Auto.LeanVM.Protocol.Verifier.Form.prod.c1437.costDeps)
+theorem formProdC_cost (hP : Includes P Auto.LeanVM.Protocol.Verifier.Form.prod.c1414.costDeps)
     (a b e : ℕ) (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) (he : e < 2 ^ 31) :
-    machineCost P Auto.LeanVM.Protocol.Verifier.Form.prod.c1437.costIdx [encodeValue a,
+    machineCost P Auto.LeanVM.Protocol.Verifier.Form.prod.c1414.costIdx [encodeValue a,
       encodeValue b, encodeValue e] ≤ 18856 := by
-  rw [Auto.LeanVM.Protocol.Verifier.Form.prod.c1437.costEq P hP a b e]
+  rw [Auto.LeanVM.Protocol.Verifier.Form.prod.c1414.costEq P hP a b e]
   rw [limbs_of_lt ha, limbs_of_lt hb]
   have := gpowC_cost P (by includes) e he
   simp only [max_self, ite_self]
@@ -100,11 +100,11 @@ def FlushesOk (n : ℕ) (f : Flushes) : Prop := f.push.length ≤ n ∧ f.pull.l
 /-- **A step of the flushes**, on flushes of at most `60` tuples a side. -/
 def flushStepPrice : ℕ := 150000
 
-theorem pairC_cost (hP : Includes P Auto.LeanVM.Protocol.Verifier.Flushes.pair.c1447.costDeps)
+theorem pairC_cost (hP : Includes P Auto.LeanVM.Protocol.Verifier.Flushes.pair.c1424.costDeps)
     (f : Flushes) (push pull : List Form) (hf : FlushesOk 60 f) :
-    machineCost P Auto.LeanVM.Protocol.Verifier.Flushes.pair.c1447.costIdx [encodeValue f,
+    machineCost P Auto.LeanVM.Protocol.Verifier.Flushes.pair.c1424.costIdx [encodeValue f,
       encodeValue push, encodeValue pull] ≤ 1400 := by
-  rw [Auto.LeanVM.Protocol.Verifier.Flushes.pair.c1447.costEq P hP]
+  rw [Auto.LeanVM.Protocol.Verifier.Flushes.pair.c1424.costEq P hP]
   have := append_cost P (by includes) f.push [push]
   have := append_cost P (by includes) f.pull [pull]
   obtain ⟨h1, h2⟩ := hf
@@ -115,12 +115,12 @@ theorem pair_ok {n : ℕ} {f : Flushes} (hf : FlushesOk n f) (push pull : List F
   obtain ⟨h1, h2⟩ := hf
   exact ⟨by simp [Flushes.pair]; omega, by simp [Flushes.pair]; omega⟩
 
-theorem countedC_cost (hP : Includes P Auto.LeanVM.Protocol.Verifier.Flushes.counted.c1449.costDeps)
+theorem countedC_cost (hP : Includes P Auto.LeanVM.Protocol.Verifier.Flushes.counted.c1426.costDeps)
     (f : Flushes) (pre : List Form) (counter : Form) (count : ℕ) (suffix : List Form)
     (hf : FlushesOk 60 f) (hpre : pre.length ≤ 2) :
-    machineCost P Auto.LeanVM.Protocol.Verifier.Flushes.counted.c1449.costIdx [encodeValue f,
+    machineCost P Auto.LeanVM.Protocol.Verifier.Flushes.counted.c1426.costIdx [encodeValue f,
       encodeValue pre, encodeValue counter, encodeValue count, encodeValue suffix] ≤ 21000 := by
-  rw [Auto.LeanVM.Protocol.Verifier.Flushes.counted.c1449.costEq P hP]
+  rw [Auto.LeanVM.Protocol.Verifier.Flushes.counted.c1426.costEq P hP]
   have := append_cost P (by includes) pre [counter]
   have := append_cost P (by includes) (pre ++ [counter]) suffix
   have := formColC_cost P (by includes) count 0 (by norm_num)
@@ -135,30 +135,30 @@ theorem counted_ok {n : ℕ} {f : Flushes} (hf : FlushesOk n f) (pre : List Form
     (count : ℕ) (suffix : List Form) : FlushesOk (n + 1) (f.counted pre counter count suffix) :=
   pair_ok hf _ _
 
-theorem memoryC_cost (hP : Includes P Auto.LeanVM.Protocol.Verifier.Flushes.memory.c1451.costDeps)
+theorem memoryC_cost (hP : Includes P Auto.LeanVM.Protocol.Verifier.Flushes.memory.c1428.costDeps)
     (f : Flushes) (address : Form) (count : ℕ) (values : List Form) (hf : FlushesOk 60 f) :
-    machineCost P Auto.LeanVM.Protocol.Verifier.Flushes.memory.c1451.costIdx [encodeValue f,
+    machineCost P Auto.LeanVM.Protocol.Verifier.Flushes.memory.c1428.costIdx [encodeValue f,
       encodeValue address, encodeValue count, encodeValue values] ≤ 40000 := by
-  rw [Auto.LeanVM.Protocol.Verifier.Flushes.memory.c1451.costEq P hP]
+  rw [Auto.LeanVM.Protocol.Verifier.Flushes.memory.c1428.costEq P hP]
   have := formColC_cost P (by includes) count 1 (by norm_num)
   have := countedC_cost P (by includes) f [Form.const sepMem, address] (Form.col count 1) count values
     hf (by simp)
   omega
 
 theorem memoryColsC_cost
-    (hP : Includes P Auto.LeanVM.Protocol.Verifier.Flushes.memoryCols.c1450.costDeps)
+    (hP : Includes P Auto.LeanVM.Protocol.Verifier.Flushes.memoryCols.c1427.costDeps)
     (f : Flushes) (address : Form) (count : ℕ) (columns : List ℕ) (hf : FlushesOk 60 f)
     (hc : columns.length ≤ 3) :
-    machineCost P Auto.LeanVM.Protocol.Verifier.Flushes.memoryCols.c1450.costIdx [encodeValue f,
+    machineCost P Auto.LeanVM.Protocol.Verifier.Flushes.memoryCols.c1427.costIdx [encodeValue f,
       encodeValue address, encodeValue count, encodeValue columns] ≤ 100000 := by
-  rw [Auto.LeanVM.Protocol.Verifier.Flushes.memoryCols.c1450.costEq P hP,
+  rw [Auto.LeanVM.Protocol.Verifier.Flushes.memoryCols.c1427.costEq P hP,
     limbs_of_lt (by omega : columns.length < 2 ^ 64)]
   have m := map_cost P (by includes) (fun x ↦ Form.col x)
-    (.closure Auto.LeanVM.Protocol.Verifier.Flushes.memoryCols.c1450.lam0.costIdx [])
-    (fun a ↦ RunsApp.of_spec (Auto.LeanVM.Protocol.Verifier.Flushes.memoryCols.c1450.lam0.costSpec P
+    (.closure Auto.LeanVM.Protocol.Verifier.Flushes.memoryCols.c1427.lam0.costIdx [])
+    (fun a ↦ RunsApp.of_spec (Auto.LeanVM.Protocol.Verifier.Flushes.memoryCols.c1427.lam0.costSpec P
       (by includes) a)) 18850 columns (fun x _ ↦ by
       rw [appCost_fn, List.nil_append,
-        Auto.LeanVM.Protocol.Verifier.Flushes.memoryCols.c1450.lam0.costEq P (by includes)]
+        Auto.LeanVM.Protocol.Verifier.Flushes.memoryCols.c1427.lam0.costEq P (by includes)]
       have := formColC_cost P (by includes) x 0 (by norm_num)
       simp only [List.length_nil]
       omega)
@@ -173,12 +173,12 @@ theorem memoryColsC_cost
   omega
 
 theorem memoryIfC_cost
-    (hP : Includes P Auto.LeanVM.Protocol.Verifier.Flushes.memoryIf.c1461.costDeps)
+    (hP : Includes P Auto.LeanVM.Protocol.Verifier.Flushes.memoryIf.c1438.costDeps)
     (f : Flushes) (flag : ℕ) (address : Form) (count : ℕ) (values : List Form) (hf : FlushesOk 60 f)
     (hfl : flag < 2 ^ 64) (hco : count < 2 ^ 64) :
-    machineCost P Auto.LeanVM.Protocol.Verifier.Flushes.memoryIf.c1461.costIdx [encodeValue f,
+    machineCost P Auto.LeanVM.Protocol.Verifier.Flushes.memoryIf.c1438.costIdx [encodeValue f,
       encodeValue flag, encodeValue address, encodeValue count, encodeValue values] ≤ 100000 := by
-  rw [Auto.LeanVM.Protocol.Verifier.Flushes.memoryIf.c1461.costEq P hP]
+  rw [Auto.LeanVM.Protocol.Verifier.Flushes.memoryIf.c1438.costEq P hP]
   have := formColC_cost P (by includes) count 0 (by norm_num)
   have := formProdC_cost P (by includes) flag count 1 hfl hco (by norm_num)
   have := formProdC_cost P (by includes) flag count 0 hfl hco (by norm_num)
@@ -194,11 +194,11 @@ theorem memoryIfC_cost
   omega
 
 theorem stateDerivedC_cost
-    (hP : Includes P Auto.LeanVM.Protocol.Verifier.Flushes.stateDerived.c1446.costDeps)
+    (hP : Includes P Auto.LeanVM.Protocol.Verifier.Flushes.stateDerived.c1423.costDeps)
     (f : Flushes) (pc fp : ℕ) (npc nfp : Form) (hf : FlushesOk 60 f) :
-    machineCost P Auto.LeanVM.Protocol.Verifier.Flushes.stateDerived.c1446.costIdx [encodeValue f,
+    machineCost P Auto.LeanVM.Protocol.Verifier.Flushes.stateDerived.c1423.costIdx [encodeValue f,
       encodeValue pc, encodeValue fp, encodeValue npc, encodeValue nfp] ≤ 40000 := by
-  rw [Auto.LeanVM.Protocol.Verifier.Flushes.stateDerived.c1446.costEq P hP]
+  rw [Auto.LeanVM.Protocol.Verifier.Flushes.stateDerived.c1423.costEq P hP]
   have := formColC_cost P (by includes) pc 0 (by norm_num)
   have := formColC_cost P (by includes) fp 0 (by norm_num)
   have := pairC_cost P (by includes) f [Form.const sepState, npc, nfp]
@@ -206,23 +206,23 @@ theorem stateDerivedC_cost
   omega
 
 theorem stateStepC_cost
-    (hP : Includes P Auto.LeanVM.Protocol.Verifier.Flushes.stateStep.c1445.costDeps)
+    (hP : Includes P Auto.LeanVM.Protocol.Verifier.Flushes.stateStep.c1422.costDeps)
     (f : Flushes) (pc fp : ℕ) (hf : FlushesOk 60 f) :
-    machineCost P Auto.LeanVM.Protocol.Verifier.Flushes.stateStep.c1445.costIdx [encodeValue f,
+    machineCost P Auto.LeanVM.Protocol.Verifier.Flushes.stateStep.c1422.costIdx [encodeValue f,
       encodeValue pc, encodeValue fp] ≤ 80000 := by
-  rw [Auto.LeanVM.Protocol.Verifier.Flushes.stateStep.c1445.costEq P hP]
+  rw [Auto.LeanVM.Protocol.Verifier.Flushes.stateStep.c1422.costEq P hP]
   have := formColC_cost P (by includes) pc 1 (by norm_num)
   have := formColC_cost P (by includes) fp 0 (by norm_num)
   have := stateDerivedC_cost P (by includes) f pc fp (Form.col pc 1) (Form.col fp) hf
   omega
 
-theorem bytecodeC_cost (hP : Includes P Auto.LeanVM.Protocol.Verifier.Flushes.bytecode.c1448.costDeps)
+theorem bytecodeC_cost (hP : Includes P Auto.LeanVM.Protocol.Verifier.Flushes.bytecode.c1425.costDeps)
     (f : Flushes) (pc count opcode : ℕ) (operands : List Form) (hf : FlushesOk 60 f)
     (ho : opcode < 2 ^ 31) :
-    machineCost P Auto.LeanVM.Protocol.Verifier.Flushes.bytecode.c1448.costIdx [encodeValue f,
+    machineCost P Auto.LeanVM.Protocol.Verifier.Flushes.bytecode.c1425.costIdx [encodeValue f,
       encodeValue pc, encodeValue count, encodeValue opcode, encodeValue operands] ≤ 80000 := by
-  rw [Auto.LeanVM.Protocol.Verifier.Flushes.bytecode.c1448.costEq P hP,
-    Auto.LeanVM.Protocol.Verifier.sepBytecode.c1432.costEq P (by includes)]
+  rw [Auto.LeanVM.Protocol.Verifier.Flushes.bytecode.c1425.costEq P hP,
+    Auto.LeanVM.Protocol.Verifier.sepBytecode.c1409.costEq P (by includes)]
   have := Guest.powSqE_cost_lt P (by includes) gen 2 2 (by norm_num) (by norm_num) (by norm_num)
   have := formColC_cost P (by includes) pc 0 (by norm_num)
   have := formColC_cost P (by includes) count 1 (by norm_num)
@@ -288,7 +288,7 @@ theorem flushesArithDC_cost (hP : Includes P flushesArithDC.costDeps) (opcode : 
   have g : ∀ (l : List ℕ) (i : ℕ), (∀ x ∈ l, x < 2 ^ 64) → l.getD i 0 < 2 ^ 64 := fun l i h ↦
     getD_lt_of_forall h (by norm_num) i
   split
-  · rw [Auto.LeanVM.Protocol.Verifier.towerLanes.c1443.costEq P (by includes)]
+  · rw [Auto.LeanVM.Protocol.Verifier.towerLanes.c1420.costEq P (by includes)]
     have mm := map_cost P (by includes) _ (.closure flushesArithDC.lam0.costIdx
         [encodeValue [5, 6, 7], encodeValue [8, 9, 10]])
       (fun a ↦ RunsApp.of_spec (flushesArithDC.lam0.costSpec P (by includes) _ _ a)) 150000
@@ -374,11 +374,11 @@ theorem flushesSetDC_cost (hP : Includes P flushesSetDC.costDeps) :
   have e2 := formColC_cost P (by includes) 2 0 (by norm_num)
   have p2 := formProdC_cost P (by includes) 1 2 0 (by norm_num) (by norm_num) (by norm_num)
   have mm := map_cost P (by includes) (fun x ↦ Form.col x)
-    (.closure Auto.LeanVM.Protocol.Verifier.Flushes.memoryCols.c1450.lam0.costIdx [])
-    (fun a ↦ RunsApp.of_spec (Auto.LeanVM.Protocol.Verifier.Flushes.memoryCols.c1450.lam0.costSpec P
+    (.closure Auto.LeanVM.Protocol.Verifier.Flushes.memoryCols.c1427.lam0.costIdx [])
+    (fun a ↦ RunsApp.of_spec (Auto.LeanVM.Protocol.Verifier.Flushes.memoryCols.c1427.lam0.costSpec P
       (by includes) a)) 18850 [3, 4, 5] (fun x _ ↦ by
       rw [appCost_fn, List.nil_append,
-        Auto.LeanVM.Protocol.Verifier.Flushes.memoryCols.c1450.lam0.costEq P (by includes)]
+        Auto.LeanVM.Protocol.Verifier.Flushes.memoryCols.c1427.lam0.costEq P (by includes)]
       have := formColC_cost P (by includes) x 0 (by norm_num)
       simp only [List.length_nil]
       omega)
@@ -397,10 +397,10 @@ theorem flushesDerefDC_cost (hP : Includes P flushesDerefDC.costDeps) :
     have := getD_cost P (by includes) [8, 9, 10] i 0 (by omega)
     simp only [List.length_cons, List.length_nil] at this
     omega
-  have hcol : ∀ c e, e < 2 ^ 31 → machineCost P Auto.LeanVM.Protocol.Verifier.Form.col.c1438.costIdx
+  have hcol : ∀ c e, e < 2 ^ 31 → machineCost P Auto.LeanVM.Protocol.Verifier.Form.col.c1415.costIdx
       [encodeValue c, encodeValue e] ≤ 18836 := fun c e he ↦ formColC_cost P (by includes) c e he
   have hprod : ∀ a b e, a < 2 ^ 64 → b < 2 ^ 64 → e < 2 ^ 31 →
-      machineCost P Auto.LeanVM.Protocol.Verifier.Form.prod.c1437.costIdx
+      machineCost P Auto.LeanVM.Protocol.Verifier.Form.prod.c1414.costIdx
         [encodeValue a, encodeValue b, encodeValue e] ≤ 18856 :=
     fun a b e ha hb he ↦ formProdC_cost P (by includes) a b e ha hb he
   have hsum : ∀ forms : List Form, forms.length ≤ 5 →
@@ -493,10 +493,10 @@ theorem flushesJumpDC_cost (hP : Includes P flushesJumpDC.costDeps) :
     machineCost P flushesJumpDC.costIdx [] ≤ 2000000 := by
   rw [flushesJumpDC.costEq P hP]
   have hp : ∀ a b e, a < 2 ^ 64 → b < 2 ^ 64 → e < 2 ^ 31 →
-      machineCost P Auto.LeanVM.Protocol.Verifier.Form.prod.c1437.costIdx
+      machineCost P Auto.LeanVM.Protocol.Verifier.Form.prod.c1414.costIdx
         [encodeValue a, encodeValue b, encodeValue e] ≤ 18856 :=
     fun a b e ha hb he ↦ formProdC_cost P (by includes) a b e ha hb he
-  have hc : ∀ c e, e < 2 ^ 31 → machineCost P Auto.LeanVM.Protocol.Verifier.Form.col.c1438.costIdx
+  have hc : ∀ c e, e < 2 ^ 31 → machineCost P Auto.LeanVM.Protocol.Verifier.Form.col.c1415.costIdx
       [encodeValue c, encodeValue e] ≤ 18836 := fun c e he ↦ formColC_cost P (by includes) c e he
   have tp := fun a b e (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) ↦ prod_terms a b e ha hb
   have tc := fun c e (h : c < 2 ^ 64) ↦ col_terms c e h
@@ -804,11 +804,11 @@ theorem flushesKeccakDC_cost (hP : Includes P flushesKeccakDC.costDeps) :
     (flushesOk_mono (by norm_num) k1) (by decide)
   have a1 := append_cost P (by includes) ([2, 3, 4, 5] : List ℕ) [6, 7, 8, 9, 10, 11, 12, 13]
   have mm := map_cost P (by includes) (fun x ↦ Form.col x)
-    (.closure Auto.LeanVM.Protocol.Verifier.Flushes.memoryCols.c1450.lam0.costIdx [])
-    (fun a ↦ RunsApp.of_spec (Auto.LeanVM.Protocol.Verifier.Flushes.memoryCols.c1450.lam0.costSpec P
+    (.closure Auto.LeanVM.Protocol.Verifier.Flushes.memoryCols.c1427.lam0.costIdx [])
+    (fun a ↦ RunsApp.of_spec (Auto.LeanVM.Protocol.Verifier.Flushes.memoryCols.c1427.lam0.costSpec P
       (by includes) a)) 18850 ([2, 3, 4, 5] ++ [6, 7, 8, 9, 10, 11, 12, 13]) (fun x _ ↦ by
       rw [appCost_fn, List.nil_append,
-        Auto.LeanVM.Protocol.Verifier.Flushes.memoryCols.c1450.lam0.costEq P (by includes)]
+        Auto.LeanVM.Protocol.Verifier.Flushes.memoryCols.c1427.lam0.costEq P (by includes)]
       have := formColC_cost P (by includes) x 0 (by norm_num)
       simp only [List.length_nil]
       omega)
@@ -1175,7 +1175,7 @@ theorem commitStackSC_cost (hP : Includes P commitStackSC.costDeps) (logN R : �
   simp only
   obtain ⟨-, hlv, -, -, -⟩ := ladderOk_of_ladder hla
   obtain ⟨hf, hr, -⟩ := hlv level List.mem_cons_self
-  rw [Auto.LeanVM.Protocol.Verifier.levelShape.c1477.costEq P (by includes), Nat.one_shiftLeft,
+  rw [Auto.LeanVM.Protocol.Verifier.levelShape.c1454.costEq P (by includes), Nat.one_shiftLeft,
     limbs_of_lt (Nat.pow_lt_pow_right (by norm_num) (by omega) : 2 ^ level.fold < 2 ^ 64),
     limbs_of_lt (by omega : level.fold < 2 ^ 64), limbs_of_lt (by omega : logN < 2 ^ 64),
     limbs_of_lt (by omega : logN - level.fold + level.logInvRate < 2 ^ 64),

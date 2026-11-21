@@ -150,9 +150,9 @@ def markedLeavesPrice (L w h : ℕ) : ℕ := 2 ^ h * (2 * L + 453 * w + 30770 + 
 
 /-- **The index of the list, built once** (`listedIndexOf`), `N` listed inputs, `N ≤ 2^D`: per
 input the test of its length and, at most `512` bytes, its Keccak-256 digest, four blocks of
-`keccakBlockBudget` and `8286` (`listedEvaluationsBudget`), and its entry in leanVM's preimage index
-(leanVM's `preimageStepPrice 512 D W` and `11`: its key, a lookup and an amortized insertion);
-`15` once. -/
+`keccakBlockBudget` and `8286` (`TreeProgram.listedEvaluationsOf_cost`), and its entry in
+leanVM's preimage index (leanVM's `preimageStepPrice 512 D W` and `11`: its key, a lookup and an
+amortized insertion); `15` once. -/
 def listedIndexPrice (N D W : ℕ) : ℕ :=
   N * (4 * keccakBlockBudget + 8286 + LeanVM.Cost.preimageStepPrice 512 D W + 11) + 15
 

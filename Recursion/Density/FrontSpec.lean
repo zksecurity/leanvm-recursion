@@ -1,8 +1,8 @@
 /-
   Recursion.Density.FrontSpec
 
-  leanVM's specification of the verifier with the stack's candidates replaced by a family of
-  lists, and the stacked opening's WHIR part by a specification that is doomed forever.
+  Parts of leanVM's specification of the verifier with the stack's candidates a family of lists,
+  and the stacked opening's WHIR part a specification that is doomed forever.
 -/
 
 module
@@ -14,22 +14,20 @@ public import LeanVM.Protocol.EndToEnd.Sound.Assemble
 
 leanVM's specification `leanVmSpec` (`LeanVM.Protocol.EndToEnd.Sound`, `Assemble.lean`) reads the
 candidates of the stack's word through `Cs prog s ρ`, the decoder's list at level 0's Johnson
-threshold. `frontSpec prog input Cl hCl` is the same composition with the candidates at sizes `s`
-and rate `ρ` the members of a list `Cl s ρ` (at most `listMax` of them, `hCl`) at every history with
-a commitment (`famOf`), and with the stacked opening cut after its batching challenge:
+threshold. The parts here read them as the members of a list (at most `listMax` of them) at every
+history with a commitment (`famOf`), with the stacked opening cut after its batching challenge:
 
 * `Spec.forever`: any program, doomed everywhere, potential `0`, postcondition `True`;
   `Spec.esc_le_V`: leanVM's `Spec.esc_le` for a whole program with any postcondition.
 * `batchSpec`: the batching challenge, from a level-0 shape and a finite family `C` of at most
   `listMax` candidates each violating one of the claims, to no candidate of `C` satisfying the
   batched claim, at lead `eBatch J P₀` (`card_batch_family_le`).
-* `stackedFront`, `ringFront`, `keccakFront`, `pubFrontAt`, `restFront`, `realFront`,
-  `bodyFront`, `veFront`, `frontSpec`: leanVM's `stackedPart`, `ringPart`, `keccakPart`,
-  `pubPartAt`, `restSpec`, `realSpec`, `bodySpec`, `veSpec`, `leanVmSpec` at the list's family,
-  with the same frames, return invariants and error lemmas. The stack's root creates `HDoom` at
-  the oracles of the list (`oraclesOf`), the doom the bus phase starts from.
+* `stackedFront`, `ringFront`: leanVM's `stackedPart` and `ringPart` at the list's family, with the
+  same frames, return invariants and error lemmas; `oraclesOf`, the oracles of the list, at which
+  the stack's root creates `HDoom`.
 
-Its groups escape with probability at most `2^-128` each, like leanVM's.
+The specification of the verifier with a second public digest at a candidate family
+(`Recursion/SecondDigest/Front.lean`) is built from them.
 -/
 
 namespace LeanVM.Protocol.Compile.Spec
@@ -212,13 +210,6 @@ def oraclesOf (prog : LeanIsaProgram) (s : Sizes)
     Set (∀ i, TheOracle (leanIsaInstance prog s) i) :=
   (fun q ↦ fun _ ↦ toI prog s q) '' {q | q ∈ L}
 
-/-- **The doom the stack's root creates at a list**: no oracle of the list satisfies the leanISA
-relation, and the stack's is the only commitment. -/
-def FrontCommitPost (prog : LeanIsaProgram) (input : PublicInput) (s : Sizes) (ρ : ℕ)
-    (L : List (Column (verifierLayout prog s).stackLog)) (_ : Unit) (h : List Ev) : Prop :=
-  HDoom (fun _ ↦ oraclesOf prog s L) (Seam.commit (leanIsaInstance prog s)) input h ∧
-    StackShape (verifierLayout prog s).stackLog ρ h
-
 /-- The list's violations of the opening's claims, from ring switching's postcondition at the
 list's family and the stack's shape. -/
 theorem violates_of_ringPost {layout : Verifier.Layout} {L : List (Column layout.stackLog)}
@@ -278,123 +269,12 @@ noncomputable def ringFront (cl : List Verifier.ColumnClaim) (pt sv : List E) :
       pt sv) _ (ringSwitch_ret_multilinear _ pt sv))
     _ (stackShape_keep (movesOK_ringSwitch pt sv) _ _)).bind' fun y ↦ stackedFront L hL cl y
 
-open Classical in
-/-- **The Keccak reduction, ring switching and the stacked opening** at a family, for at most
-`549` claims. -/
-noncomputable def keccakFront (hlb : LayoutBounds (verifierLayout prog s))
-    (cl : List Verifier.ColumnClaim) (hcl : cl.length ≤ 549) :
-    Spec ((keccakPhaseClaims (verifierLayout prog s) cl).bind fun r ↦
-        (ringSwitch r.2.1 r.2.2).bind fun y ↦
-          verifyStackedOpening (verifierLayout prog s).stackLog ρ
-            (ringSwitchClaim (verifierLayout prog s) y.1 y.2 ::
-              r.1.map (·.stackClaim (verifierLayout prog s))))
-      (fun h ↦ KeccakPre prog s (famOf L) cl h ∧
-        StackShape (verifierLayout prog s).stackLog ρ h)
-      (fun _ _ ↦ True) εLean ((L₀ : ℝ≥0∞) * KeccakGkr.errE 6) 0 :=
-  have he := phase_errors (leanIsaInstance prog s) ((μBus_le prog s hlb).trans (by norm_num))
-    (B_leanIsa_le prog s)
-  (Spec.frame (Spec.retInv (keccakPhaseSpec prog s (famOf L) (famOf_stable L)
-      (famOf_ncard_le hw hL)
-      (T := (∑ _i ∈ Finset.range 6, (L₀ : ℝ≥0∞) * ((overE 1 : ℝ≥0) : ℝ≥0∞)) +
-        eBatch 551 (code₀ (verifierLayout prog s).stackLog ρ))
-      (he.2.2.2.2.2.2.2.2.1 551 _ le_rfl (listMax_le hw)) he.2.2.2.2.2.2.2.2.2 cl)
-      (fun r ↦ r.1.length ≤ cl.length + 1) (retOK_keccakPhase _ cl))
-    _ (stackShape_keep (movesOK_keccakPhase _ cl) _ _)).bind' fun r ↦
-    if hr : r.1.length ≤ 550 then
-      (ringFront L hw hL r.1 r.2.1 r.2.2).mono (fun _ hp ↦ ⟨hp.1.1, hp.2⟩) (fun _ _ h ↦ h)
-        le_rfl (add_le_add le_rfl (eBatch_le_of_le _ (by omega))) le_rfl
-    else Spec.dead.mono (fun _ hp ↦ hr (by have := hp.1.2; omega)) (fun _ _ h ↦ h) le_rfl le_rfl
-      le_rfl
-
-open Classical in
-/-- **The public input at the table sumcheck's point `pt`, then the Keccak reduction, ring
-switching and the opening**, at a family, after at most `545` claims of the table phase. -/
-noncomputable def pubFrontAt (input : PublicInput) (hlb : LayoutBounds (verifierLayout prog s))
-    (cl : List Verifier.ColumnClaim) (hcl : cl.length ≤ 545)
-    (pt : Vector E (leanIsaInstance prog s).τmax) :
-    Spec ((Verifier.publicInputPhase (verifierLayout prog s) (publicInputDigest input)).bind
-        fun pc ↦
-        (keccakPhaseClaims (verifierLayout prog s) (cl ++ pc)).bind fun r ↦
-        (ringSwitch r.2.1 r.2.2).bind fun y ↦
-          verifyStackedOpening (verifierLayout prog s).stackLog ρ
-            (ringSwitchClaim (verifierLayout prog s) y.1 y.2 ::
-              r.1.map (·.stackClaim (verifierLayout prog s))))
-      (fun h ↦ (OutLanesAt s cl pt.toList ∧
-          PubPre prog s (verifierLayout prog s) (famOf L) (toI prog s) (WireHolds prog s) cl
-            input pt h) ∧
-        StackShape (verifierLayout prog s).stackLog ρ h)
-      (fun _ _ ↦ True) εLean ((L₀ : ℝ≥0∞) * ((overE 7 : ℝ≥0) : ℝ≥0∞)) 0 :=
-  if hout : OutLanesAt s cl pt.toList then
-    (((Spec.frame (Spec.retInv (pubPhaseSpec prog s (verifierLayout prog s) (famOf L)
-        (toI prog s) (WireHolds prog s) cl input pt (pubLayoutHyp_verifierLayout prog s)
-        (EndToEnd.Complete.digestScalars_publicDigest input) (famOf_stable L)
-        (famOf_ncard_le hw hL) (T := (L₀ : ℝ≥0∞) * KeccakGkr.errE 6))
-        (fun pc ↦ pc.length ≤ 3) (retOK_publicInputPhase _ _))
-      _ (stackShape_keep (movesOK_publicInputPhase _ _) _ _)).mono
-      (Pre' := fun h ↦ (OutLanesAt s cl pt.toList ∧
-          PubPre prog s (verifierLayout prog s) (famOf L) (toI prog s) (WireHolds prog s) cl
-            input pt h) ∧ StackShape (verifierLayout prog s).stackLog ρ h)
-      (fun _ hp ↦ ⟨hp.1.2, hp.2⟩) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl).bind' fun pc ↦
-      if hpc : pc.length ≤ 3 then
-        (keccakFront L hw hL hlb (cl ++ pc) (by rw [List.length_append]; omega)).mono
-          (fun _ hp ↦ ⟨⟨pt, fun l ↦ (hout l).imp fun _ hv ↦ List.mem_append_left _ hv,
-            hp.1.1⟩, hp.2⟩)
-          (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
-      else Spec.dead.mono (fun _ hp ↦ hpc hp.1.2) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl).mono
-      (fun _ h ↦ h) (fun _ _ h ↦ h) le_rfl (pubLead_le L₀) le_rfl
-  else Spec.dead.mono (fun _ hp ↦ hout hp.1.1) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
-
 /-- The oracles of a list are finite and at most `2^12`. -/
 theorem oraclesOf_bound (hw : Whir.Admissible (verifierLayout prog s).stackLog ρ)
     (hL : {q | q ∈ L}.ncard ≤ (code₀ (verifierLayout prog s).stackLog ρ).listMax) :
     (oraclesOf prog s L).Finite ∧ (oraclesOf prog s L).ncard ≤ L₀ :=
   ⟨(List.finite_toSet L).image _,
     (Set.ncard_image_le (List.finite_toSet L)).trans (hL.trans (listMax_le hw))⟩
-
-open Classical in
-/-- **Everything after the stack's root** at a family: the bus and the table sumcheck, from the
-root's doom, then, at the table sumcheck's point, the public input, the Keccak reduction, ring
-switching and the opening. -/
-noncomputable def restFront (input : PublicInput) (hlb : LayoutBounds (verifierLayout prog s)) :
-    Spec ((verifyBusBalance computedBytecodeValue (verifierLayout prog s)).bind fun bus ↦
-        (tablePhaseClaims (verifierLayout prog s) bus).bind fun cl ↦
-        (Verifier.publicInputPhase (verifierLayout prog s) (publicInputDigest input)).bind fun pc ↦
-        (keccakPhaseClaims (verifierLayout prog s) (cl ++ pc)).bind fun r ↦
-        (ringSwitch r.2.1 r.2.2).bind fun y ↦
-          verifyStackedOpening (verifierLayout prog s).stackLog ρ
-            (ringSwitchClaim (verifierLayout prog s) y.1 y.2 ::
-              r.1.map (·.stackClaim (verifierLayout prog s))))
-      (fun h ↦ FrontCommitPost prog input s ρ L () h)
-      (fun _ _ ↦ True) εLean (abError (leanIsaInstance prog s) L₀ + 0) 0 :=
-  have he := phase_errors (leanIsaInstance prog s) ((μBus_le prog s hlb).trans (by norm_num))
-    (B_leanIsa_le prog s)
-  Spec.congr (VerifierProgram.bind_assoc _ _ _) <|
-    ((Spec.frame (Spec.retInv (busTableSpec_leanIsa prog s input
-        (fun _ ↦ oraclesOf prog s L) (fun _ ↦ (oraclesOf_bound L hw hL).1)
-        (fun _ ↦ (oraclesOf_bound L hw hL).2) he.2.1 he.2.2.1 he.2.2.2.1 he.2.2.2.2.1
-        he.2.2.2.2.2.1 he.2.2.2.2.2.2.1 (he.2.2.2.2.2.2.2.1 _))
-        (fun cl ↦ cl.length ≤ 545) (retOK_busTable _))
-      _ (stackShape_keep (movesOK_busTable _) _ _)).mono
-      (fun _ hp ↦ ⟨hp.1, hp.2⟩) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl).bind' fun cl ↦
-      if hcl : cl.length ≤ 545 then
-        (Spec.exPre fun pt ↦ pubFrontAt L hw hL input hlb cl hcl pt).mono
-          (fun h hp ↦ by
-            obtain ⟨pt, hout, hpre⟩ := tablePost_pubPre prog s (fun _ ↦ oraclesOf prog s L) input
-              (famOf L) (fun _ q ⟨_, _, hq⟩ _ _ ↦ ⟨q, hq, rfl⟩) cl h hp.1.1
-            exact ⟨pt, ⟨hout, hpre⟩, hp.2⟩) (fun _ _ h ↦ h)
-          le_rfl le_rfl le_rfl
-      else Spec.dead.mono (fun _ hp ↦ hcl hp.1.2) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
-
-/-- **`verify_execution` after the announced sizes** at a family, at good sizes: the stack's
-root, then `restFront`. -/
-noncomputable def realFront (input : PublicInput) (hlb : LayoutBounds (verifierLayout prog s)) :
-    Spec (veBody (publicInputDigest input) (verifierLayout prog s) ρ) (fun _ ↦ False)
-      (fun _ _ ↦ True) εLean 0 0 :=
-  (commitSpec (FrontCommitPost prog input s ρ L)
-      (verifierLayout prog s).stackLog ρ
-      (phase_errors (leanIsaInstance prog s) ((μBus_le prog s hlb).trans (by norm_num))
-        (B_leanIsa_le prog s)).1).bind' fun _ ↦
-    restFront L hw hL input hlb
 
 end Phases
 
@@ -416,35 +296,6 @@ theorem admissible_of_good {a : Verifier.Layout × ℕ} {s : Sizes} (h : Good pr
 theorem layoutBounds_of_good {a : Verifier.Layout × ℕ} {s : Sizes} (h : Good prog a s) :
     LayoutBounds (verifierLayout prog s) := by
   rw [← h.1]; exact h.2.2.2
-
-open Classical in
-/-- `verify_execution` after the announced value `a` at the family `Cl`: `realFront` at good
-sizes, dead otherwise. -/
-noncomputable def bodyFront (a : Verifier.Layout × ℕ) :
-    Spec (veBody (publicInputDigest input) a.1 a.2) (fun _ ↦ False) (fun _ _ ↦ True) εLean 0 0 :=
-  if h : ∃ s, Good prog a s then
-    (realFront (prog := prog) (s := h.choose) (ρ := a.2) (Cl h.choose a.2)
-      (admissible_of_good prog h.choose_spec) (hCl _ _ (admissible_of_good prog h.choose_spec))
-      input
-      (layoutBounds_of_good prog h.choose_spec)).congr (by rw [h.choose_spec.1])
-  else Spec.dead
-
-/-- **`verify_execution` at the family `Cl`.** -/
-noncomputable def veFront :
-    Spec (verifyExecutionClaims computedBytecodeValue (bytecodeWords prog)
-        (publicInputDigest input)) (fun _ ↦ False) (fun _ _ ↦ True) εLean 0 0 :=
-  (readSizesSpec (bytecodeWords prog) (fun _ _ ↦ False)).bind' (bodyFront prog input Cl hCl)
-
-/-- **leanVM's specification at the candidate family `Cl`**: the verifier program from no doom,
-the candidates of the stack at sizes `s` and rate `ρ` the members of `Cl s ρ`, doomed forever
-after the stacked opening's batching challenge, every group's escape at most `2^-128`
-(discounted by its proof of work), lead `0`; irreducible, so that elaboration does not reduce
-the transport. -/
-@[irreducible] noncomputable def frontSpec :
-    Spec (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) (fun _ ↦ False)
-      (fun _ _ ↦ True) εLean 0 0 :=
-  ((veFront prog input Cl hCl).bind' fun _ ↦ Spec.ret (Post := fun _ _ ↦ True) true).congr
-    (leanVmProgram_eq _ _).symm
 
 end Whole
 

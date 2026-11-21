@@ -1,8 +1,8 @@
 /-
   RecursionStatement.Events
 
-  The events of the single-proof core at a concrete hash: one definition each, generic in the
-  hash's and the permutation's answers.
+  The events of one proof at a concrete hash: one definition each, generic in the hash's and the
+  permutation's answers.
 -/
 
 module
@@ -13,7 +13,7 @@ public import LeanVM.Protocol.Verifier.Cost
 public import LeanVM.Protocol.Extraction.Extractor
 
 /-!
-# The events of the single-proof core
+# The events of one proof
 
 With a real hash there is no query log. The adversary outputs, next to its program, public input
 and proof, the list `L` of the hash inputs it computed. Extraction reads only that list:
@@ -54,8 +54,8 @@ challenges are bad there (`BadChallenges`, `RecursionStatement/BadChallenges.lea
 reads fewer columns than that boundary is doomed at it and not after them. That set is determined
 by the history read on `L'`, for every collision-free `L' ⊇ L`, and fixed before the challenges
 relative to such an `L'`; for a fixed function there is no canonical largest one
-(`Recursion.escapeInBadChallenges`). A group
-that opens columns is different: an honest prover that lists only the columns it opens is doomed
+(`EscapeInBadChallenges`, `Recursion.secondDigestEscapeInBadChallenges`). A group that opens
+columns is different: an honest prover that lists only the columns it opens is doomed
 before its query positions and not after them, with nothing wrong with the hash. So an escape at a
 column query over an incomplete word is the awareness event `IncompleteQueryEscape`, and every
 other escape is `WitnessEscape`, the event a correlation-intractability assumption can bound.
@@ -88,30 +88,6 @@ def keccakAnswers : Bytes → Option Digest := fun x ↦ some (keccak256 x)
 
 /-- Keccak-f[1600]'s answers: every state answered. -/
 def keccakPermAnswers : KeccakState → Option KeccakState := fun s ↦ some (keccakF1600 s)
-
-/-- The inputs a climb from `node` at position `q` hashes through the answers `H`, until one is
-unanswered. -/
-def climbInputs (H : Bytes → Option Digest) : Digest → ℕ → List Digest → List Bytes
-  | _, _, [] => []
-  | node, q, s :: ss => nodeInput node s q ::
-      match H (nodeInput node s q) with
-      | some p => climbInputs H p (q / 2) ss
-      | none => []
-
-/-- The inputs an opening at position `q` hashes through the answers `H`: its leaf, then its
-climb. -/
-def openingInputs (H : Bytes → Option Digest) (q : ℕ) (o : Opening) : List Bytes :=
-  o.leaf.flatMap K.toBytes ::
-    match H (o.leaf.flatMap K.toBytes) with
-    | some ld => climbInputs H ld q o.path
-    | none => []
-
-/-- **The root's accepted openings are listed**: every opening that the answers `H` accept
-against the root, at any position, hashes only listed inputs. -/
-def RootListed (H : Bytes → Option Digest) (keys : List Bytes) (root : Digest) (ht w : ℕ) :
-    Prop :=
-  ∀ q o, openOneWithHash (m := Option) H root ht w q o = some true →
-    ∀ x ∈ openingInputs H q o, x ∈ keys
 
 /-- **The word under a root is complete** under the answers `H`: every position is read by an
 accepted opening. -/

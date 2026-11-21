@@ -3,8 +3,7 @@
 
   What the statement about one proof uses of a seeded verifier: a certificate of its doom, the
   relation the stack's root dooms, the program as its front then the WHIR opening, the doom after
-  the root and inside the opening, and the execution of a stack in the relation. leanVM's verifier
-  has them.
+  the root and inside the opening, and the execution of a stack in the relation.
 -/
 
 module
@@ -29,9 +28,6 @@ seeded verifier `V` only through the facts collected in `SeededVerifier.Facts V`
   front and the doom of leanVM's WHIR specification at the deployed codes;
 * `valid_of_rel`: a stack in the relation at admissible sizes runs to an execution that the
   verifier names valid (`V.valid`).
-
-`seededLeanVm prog input` has them (`leanVmFacts`), with leanVM's certificate `leanVmCert` and the
-leanISA relation for the public input.
 -/
 
 namespace Recursion
@@ -127,28 +123,6 @@ theorem not_doom_accept {h : List Ev} (hr : V.program.Reachable h)
   fun hD ↦ (cert (V := V)).final hr ha ((cert_D _).2 hD)
 
 end SeededVerifier.Facts
-
-/-! ## leanVM's verifier -/
-
-/-- **leanVM's verifier has the facts**: leanVM's certificate, the leanISA relation for the public
-input, and leanVM's lemmas on its program and its doom. -/
-noncomputable instance leanVmFacts (prog : LeanIsaProgram) (input : PublicInput) :
-    (seededLeanVm prog input).Facts where
-  cert := leanVmCert prog input
-  cert_D _ := Iff.rfl
-  rel s q := M3Holds (leanIsaInstance prog s) input q
-  program_eq := by
-    show programOf prog input = _
-    rw [programOf, leanVmProgram_eq, verifyExecutionClaims_eq_front]
-  noQuery_phase _ := noQuery_publicInputPhase _ _
-  doom_root hl hg hce hpost := by
-    show (leanVmCert prog input).D _
-    rw [show (leanVmCert prog input).D = (leanVmSpec prog input).D [] from
-      Spec.toCert_D (leanVmSpec prog input)]
-    exact leanVmSpec_D_commit prog input hl hg hce hpost
-  doom_opening hx := cert_D_opening prog input hx
-  valid_of_rel hs h := Halting.candidateExecution_of_extracted hs h
-  holds_of_valid _ := rfl
 
 end
 end Recursion

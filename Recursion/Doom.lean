@@ -1,25 +1,26 @@
 /-
   Recursion.Doom
 
-  The computed doom is leanVM's, and the escape game decides `WitnessEscape`.
+  The computed doom is leanVM's.
 -/
 
 module
 
 public import RecursionStatement.Doom
-public import Recursion.Doom.Game
 public import Recursion.Doom.Whir
+public import Recursion.Doom.Cert
+public import Recursion.Check
+public import Recursion.Escape
 
 /-!
-# The escape game
+# The computed doom is leanVM's
 
 At Keccak's segments (`deployedSegments`), the stacked opening is decided from a source listing the
 candidates (`Doom.stackedDecides`), hence the Keccak reduction and what follows it
 (`Doom.keccakDecides`), hence leanVM's doom on every run (`Doom.doomFrom_iff`;
-`Doom.leanVmWith_whirTail_iff` for the doom with a listing source and the WHIR opening as the tail)
-and the escape game (`Doom.escapeGameWith_iff`). The computed candidates `stackCands` list them
-(`Doom.listsStacks_stackCands`), so `leanVmDoom`, the doom at Keccak's segments, is leanVM's doom on
-reachable histories (`leanVmDoomDecides`).
+`Doom.leanVmWith_whirTail_iff` for the doom with a listing source and the WHIR opening as the tail).
+The computed candidates `stackCands` list them (`Doom.listsStacks_stackCands`), so `leanVmDoom`, the
+doom at Keccak's segments, is leanVM's doom on reachable histories (`leanVmDoomDecides`).
 -/
 
 namespace Recursion
@@ -43,16 +44,6 @@ theorem leanVmDoomDecides (prog : LeanIsaProgram) (input : PublicInput) (h : Lis
     (hr : (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)).Reachable h) :
     leanVmDoom prog input h = true ↔ (LeanVM.Protocol.EndToEnd.Sound.leanVmCert prog input).D h :=
   Doom.leanVmWith_whirTail_iff prog input (Doom.listsStacks_stackCands prog) hr
-
-/-- **The escape game decides `WitnessEscape`.** -/
-theorem escapeGameDecides (prog : LeanIsaProgram) (input : PublicInput)
-    (hash : Bytes → Option Digest) (perm : KeccakState → Option KeccakState) (L : List Bytes)
-    (π : Proof) :
-    escapeGame prog input hash perm L π = true ↔
-      ¬ Collision prog hash L ∧ WitnessEscape (seededLeanVm prog input) hash perm L π :=
-  Doom.escapeGameWith_iff prog input (Doom.listsStacks_stackCands prog)
-    (Doom.keccakDecides (Doom.listsStacks_stackCands prog)
-      (Doom.stackedDecides (Doom.listsStacks_stackCands prog))) hash perm L π
 
 end
 end Recursion

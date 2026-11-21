@@ -2,7 +2,7 @@
   Recursion.Density.Front
 
   At a boundary in the front of the run, the share of bad challenges is at most leanVM's bound:
-  leanVM's specification at one candidate family bounds it.
+  the specification a computed doom decides at one candidate family bounds it.
 -/
 
 module
@@ -17,15 +17,15 @@ public import Recursion.Doom
 /-!
 # The density of bad challenges in the front
 
-At a reachable boundary `h` that is in the front of the run (`FrontAt`) and not in the opening
-(`TailAt`), every reachable reading `r` of `h` with fewer columns is doomed iff
-`b && (stackCands s ρ W_r).all f` (`leanVmDoomDecides`). `frontCands` collects, at every sizes and
-rate, the candidates of `h`'s first word that are candidates of a doomed reading's first word: at
-most `listMax` of them (`frontCands_ncard`, via `candidates_mono`). leanVM's specification at that
-family (`frontSpec`) is doomed at `h` (`frontSpec_D`), and no bad challenge leaves it in doom: a
-group end `h ++ g` past a doomed reading that is not doomed after `g` is in the front again
-(`doom_split`; a `TailAt (h ++ g)` would put its read inside `h`), where the specification's doom
-at `h ++ g` would make the reading's doom after `g` hold (`frontSpec_not_D`). So the share of bad
+Let `F` be a computed doom of a seeded verifier (`ComputedDoom`). At a reachable boundary `h` that
+is in the front of the run (`FrontAtD`) and not in the opening (`TailAtD`), the doom of every
+reachable reading `r` of `h` with fewer columns is `b && (stackCands s ρ W_r).all f`
+(`doom_of_doomedReading`). `frontCands` collects, at every sizes and rate, the candidates of `h`'s
+first word that are candidates of a doomed reading's first word: at most `listMax` of them
+(`frontCands_ncard`, via `candidates_mono`). The specification the computed doom decides at that
+family (`F.front`) is doomed at `h`, and no bad challenge leaves it in doom: a group end `h ++ g`
+past a doomed reading that is not doomed after `g` is in the front again (`F.split`; a
+`TailAtD (h ++ g)` would put its read inside `h`, `tailAt_of_append`). So the share of bad
 challenges is at most the escape probability of the specification's doom (`esc_le_esc`), which
 `Spec.esc_le_V` and the specification's bound make at most `2^-128` (`frontDensity`).
 -/

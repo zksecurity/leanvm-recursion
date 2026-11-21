@@ -62,25 +62,18 @@ statements and the comparison of the bounds
 the most evaluations of checking its records; here `Q` is the adversary's calls of `π` and `π⁻¹` and
 `w` bounds the evaluations of checking its records.
 
-**Awareness with the list read off the queries.** In the experiment of the proof game the list is
-not the records' list but the adversary's queries: the messages whose keyed input under the seed is
-among the Keccak-256 evaluations leanVM's extractor reads off the adversary's transcript `T`
-(`queriedList seed T`). The answers are those the experiment saw (`seenAnswers`): the check's, then the Keccak-256
-evaluations of the adversary's transcript. With `e = Q + w`:
+**The list read off the queries.** In the experiment of the proof game a list can be read off the
+adversary's queries instead of its records: the messages whose keyed input under the seed is among
+the Keccak-256 evaluations leanVM's extractor reads off the adversary's transcript `T`
+(`queriedList seed T`), with the answers the experiment saw (`seenAnswers`): the check's, then the
+Keccak-256 evaluations of the adversary's transcript. `BreaksAwarenessWith` is awareness broken at
+one proof (`Unlisted` or `QueryPassIncomplete`, the two events of `BreaksAwarenessAt`), and
+`QueriedEventsWith` adds the proof game's events (`BadGroup` or `QueryPassComplete`);
+`idealAwarenessBound e` is `e·2^-128 + 10e²·2^-256 + e²·2^-508`.
 
-* `SaltedAwarenessRpm`: awareness is broken at some proof of the records (`BreaksAwarenessWith`:
-  `Unlisted` or `QueryPassIncomplete`, the two events of `BreaksAwarenessAt` at one proof) with
-  probability at most `idealAwarenessBound e`, `e·2^-128 + 10e²·2^-256 + e²·2^-508`;
-* `SaltedQueriedEventsRpm`: the same bound for awareness and the proof game's events together
-  (`QueriedEventsWith`: `Unlisted`, `QueryPassIncomplete`, `BadGroup` or `QueryPassComplete`);
-* `SaltedJoinedListRpm`: the same bound at the list read off the queries followed by the list the
-  adversary outputs in its proof records.
-
-The list is read as leanVM's extractor reads a transcript, and one forward query at a state of
-capacity zero with an answer of capacity zero empties it for the rest of the transcript
-(`ReplayShadowed`). Against an ideal permutation such an answer is a fresh state of capacity zero,
-which the bound covers; an adversary that fixed the edge before the salt, or holds it as advice,
-has it for free.
+This reading is not robust to stored edges: one forward query at a state of capacity zero with an
+answer of capacity zero empties it for the rest of the transcript (`ReplayShadowed`). An adversary
+that fixed such an edge before the salt, or holds it as advice, has it for free.
 -/
 
 namespace Recursion.Salted
@@ -303,64 +296,6 @@ def QueriedEventsWith (H : Bytes → Option Digest) (F : KeccakState → Option 
 functions and of a fresh answer of the check that is a root of a proof, and the transfer's term. -/
 noncomputable def idealAwarenessBound (e : ℝ≥0∞) : ℝ≥0∞ :=
   e * proofError + 10 * e ^ 2 * 2⁻¹ ^ 256 + e ^ 2 * 2⁻¹ ^ 508
-
-/-- **The events of a proof at the list read off the queries, against an ideal permutation**: for
-every salted guest, adversary of at most `Q` calls of `π` and `π⁻¹` on every salt and seed, `w` and
-salt, the records have at most `w` evaluations and some proof of their proof records has, at the
-answers the experiment saw (`seenAnswers`: the check's, then the Keccak-256 evaluations of the
-adversary's transcript) and the list read off the adversary's transcript under the seed
-(`queriedList`), an unlisted input, a bad group without an opening, or an unsupported member or
-residual that passes a query group (`QueriedEventsWith`), with probability at most
-`(Q + w)·2^-128 + 10(Q + w)²·2^-256 + (Q + w)²·2^-508`. -/
-def SaltedQueriedEventsRpm : Prop :=
-  ∀ (G : SaltedGuest) (B : Salt × Digest → OracleComp Common.RandomPermutationOracles Records)
-    (Q : ℕ), (∀ x, Common.QueryCostAtMost (B x) Common.permutationCallCost Q) →
-    ∀ (w : ℕ) (salt : Salt),
-      Pr{let z ← saltedExperiment G B salt w (proofCheck G salt)}[
-        z.1.1.evaluations G ≤ w ∧
-          QueriedEventsWith (seenAnswers z.1.2.2 z.2) (lookF z.1.2.2) G salt
-            (fun seed ↦ queriedList seed z.2) z.1.1.proofs] ≤
-        idealAwarenessBound ((Q + w : ℕ) : ℝ≥0∞)
-
-/-- **Awareness against an ideal permutation, with the list the adversary's queries**: for every
-salted guest, adversary of at most `Q` calls of `π` and `π⁻¹` on every salt and seed, `w` and salt,
-the records have at most `w` evaluations and awareness is broken at some proof of their proof
-records (`BreaksAwarenessWith`: an unlisted input, or an unsupported member or residual that passes
-the query group of a level whose committed word the list does not hold completely), at the answers
-the experiment saw and the list read off the adversary's transcript under the seed, with
-probability at most `(Q + w)·2^-128 + 10(Q + w)²·2^-256 + (Q + w)²·2^-508`.
-
-So with the list the log of the adversary's queries (the inputs of the keyed hash whose chains of
-permutation calls it made, as leanVM's extractor reads its transcript), awareness holds except with
-this probability, and in the
-ideal model the awareness event of the theorem's statement, at the proofs the adversary outputs as
-records, needs no knowledge assumption. -/
-def SaltedAwarenessRpm : Prop :=
-  ∀ (G : SaltedGuest) (B : Salt × Digest → OracleComp Common.RandomPermutationOracles Records)
-    (Q : ℕ), (∀ x, Common.QueryCostAtMost (B x) Common.permutationCallCost Q) →
-    ∀ (w : ℕ) (salt : Salt),
-      Pr{let z ← saltedExperiment G B salt w (proofCheck G salt)}[
-        z.1.1.evaluations G ≤ w ∧
-          BreaksAwarenessWith (seenAnswers z.1.2.2 z.2) (lookF z.1.2.2) G salt
-            (fun seed ↦ queriedList seed z.2) z.1.1.proofs] ≤
-        idealAwarenessBound ((Q + w : ℕ) : ℝ≥0∞)
-
-/-- **The events of a proof at the adversary's list joined with its queries, against an ideal
-permutation**: as `SaltedQueriedEventsRpm`, with the list under the seed the list read off the
-adversary's transcript followed by the list of its proof records, with probability at most
-`(Q + w)·2^-128 + 10(Q + w)²·2^-256 + (Q + w)²·2^-508`.
-
-So the bound holds at the list read off the queries with any inputs the adversary adds to it, inputs
-it did not query among them. -/
-def SaltedJoinedListRpm : Prop :=
-  ∀ (G : SaltedGuest) (B : Salt × Digest → OracleComp Common.RandomPermutationOracles Records)
-    (Q : ℕ), (∀ x, Common.QueryCostAtMost (B x) Common.permutationCallCost Q) →
-    ∀ (w : ℕ) (salt : Salt),
-      Pr{let z ← saltedExperiment G B salt w (proofCheck G salt)}[
-        z.1.1.evaluations G ≤ w ∧
-          QueriedEventsWith (seenAnswers z.1.2.2 z.2) (lookF z.1.2.2) G salt
-            (fun seed ↦ queriedList seed z.2 ++ z.1.1.proofs.list) z.1.1.proofs] ≤
-        idealAwarenessBound ((Q + w : ℕ) : ℝ≥0∞)
 
 /-! ## The list read off a transcript after a shadowing query -/
 

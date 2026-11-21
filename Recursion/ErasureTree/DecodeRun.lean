@@ -169,7 +169,7 @@ theorem decodeBody_runs (hKS : G.KnowledgeSound) {B C : ℕ} (hdec : G.DecodesWi
       (Runs.letIn (Runs.call (RunsList.cons (Runs.ctor (RunsList.cons (Runs.var rfl)
         (RunsList.cons (Runs.var rfl) (RunsList.cons (Runs.var rfl) (RunsList.cons (Runs.var rfl)
           RunsList.nil))))) RunsList.nil) hrX') hcc))
-  have e : saltedDigestOfC.costIdx = 1201 := rfl
+  have e : saltedDigestOfC.costIdx = 1178 := rfl
   refine ⟨_, hrun, ?_, fun claim hacc ↦ ?_⟩
   · simp only [List.length_cons, List.length_nil, e] at *
     omega

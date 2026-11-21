@@ -1,8 +1,8 @@
 /-
   Recursion.Salted.Ideal.Awareness
 
-  Awareness against an ideal permutation, with the list the adversary's queries: the end
-  statements `SaltedQueriedEventsRpm` and `SaltedAwarenessRpm`, proved.
+  Awareness against an ideal permutation, with the list the adversary's queries, on one log and
+  in probability (`saltedQueriedEvents_le`).
 -/
 
 import Recursion.Salted.Ideal.Rpm
@@ -24,8 +24,8 @@ is the payloads of the keyed inputs under `σ` that the adversary's log answers
   reads a keyed input under `σ` at its payload; for a list that holds the payloads the adversary's
   log answers, the list's table at the answers under `σ` lies between the table of the hash inputs
   of the derived prefix and the derived log's answers.
-* **The listed run is the run of the log** (`listed_eq₂`, leanVM's word stability through
-  `Recursion.Rom.listed_eq`'s argument at the verifier with a second public digest): without a
+* **The listed run is the run of the log** (`listed_eq₂`, leanVM's word stability at the verifier with
+  a second public digest): without a
   failure of the derived log, and with no hash answer of the check past the adversary's log equal to
   a root of the proof (`Hits`), the verifier accepts through every table between the two, with the
   history of the whole derived log. So `Unlisted` does not hold, and every other event of
@@ -42,9 +42,7 @@ that holds the list read off the queries) adds the
 potential's bound on at most `N = Q + w` queries, `N · (2^-128 + 6N/2^256)` (`prob_derivedPot_le`),
 the hits of the at most `4w` roots of the checked proofs by the at most `w` answers of the check,
 `w · 4w/2^256` (`prEvent_logged2T_hits_le`, `length_proofRecordRoots_le`), and the transfer's term.
-`saltedQueriedEventsRpm` is it at the list read off the queries, `saltedJoinedListRpm` at that list
-followed by the adversary's own, and `saltedAwarenessRpm` is its part for the two events of
-awareness.
+The chain reading's awareness theorems (`Recursion/Salted/Chain/`) rest on it.
 -/
 
 namespace Recursion.Salted
@@ -531,22 +529,5 @@ theorem saltedQueriedEvents_le (list : Records → PermutationTranscript → Dig
       idealAwarenessBound ((Q + w : ℕ) : ℝ≥0∞) :=
   queriedEvents_le_of_run G salt (seededAdversary G B salt) id Q (cost_seededAdversary G hB salt) w
     list hlist
-
-/-- **The events of a proof at the list read off the queries, against an ideal permutation.** -/
-theorem saltedQueriedEventsRpm : SaltedQueriedEventsRpm :=
-  saltedQueriedEvents_le (fun _ T seed ↦ queriedList seed T) (fun _ _ _ _ h ↦ h)
-
-/-- **The events of a proof at the adversary's list joined with its queries, against an ideal
-permutation.** -/
-theorem saltedJoinedListRpm : SaltedJoinedListRpm :=
-  saltedQueriedEvents_le (fun a T seed ↦ queriedList seed T ++ a.proofs.list)
-    (fun _ _ _ _ h ↦ List.mem_append_left _ h)
-
-/-- **Awareness against an ideal permutation, with the list the adversary's queries.** -/
-theorem saltedAwarenessRpm : SaltedAwarenessRpm := by
-  intro G B Q hB w salt
-  refine le_trans (prEvent_mono _ _ _ ?_) (saltedQueriedEventsRpm G B Q hB w salt)
-  rintro z ⟨hz, σ, hσ, p, hp, d, hd, h⟩
-  exact ⟨hz, σ, hσ, p, hp, d, hd, h.elim Or.inl fun h ↦ Or.inr (Or.inl h)⟩
 
 end Recursion.Salted

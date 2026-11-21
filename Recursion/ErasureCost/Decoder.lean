@@ -6,8 +6,12 @@
 
 module
 
-public import Recursion.TreeProgram.Tree
 public import RecursionStatement.ErasureDecoder
+public import Recursion.TreeProgram.Digest
+public import RecursionStatement.Cost
+public import Recursion.Tree
+public import LeanVM.Cost.EvaluationsExtractor
+public import LeanVM.Cost.Bounds.Guest.Budget
 
 /-!
 # The erasure decoder, compiled

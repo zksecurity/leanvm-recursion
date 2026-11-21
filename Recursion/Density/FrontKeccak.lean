@@ -15,7 +15,7 @@ public import Recursion.Doom.Commit
 
 For a family of candidate lists `rd o` of the first word, read on a history through
 `firstCandsWith (rd o)`, each executable doom of these phases has the form of `FormD`:
-`formD_commitB`, `formD_pubPhaseB`, `formH_pubPreB`, `formD_keccakPhaseKB` and `formD_ringB`.
+`formD_commitB`, `formH_pubPreB`, `formD_keccakPhaseKB` and `formD_ringB`.
 -/
 
 namespace Recursion.Density
@@ -260,15 +260,6 @@ theorem formD_ringB (cl : List ColumnClaim) (pt sv : List E) :
 theorem formH_pubPreB (cl : List ColumnClaim) (input : PublicInput) (p : List E) :
     FormH rd fun o ↦ pubPreB σ prog s (firstCandsWith (rd o)) cl input p :=
   formH_firstCandsWith _
-
-theorem formD_pubPhaseB (input : PublicInput) (cl : List ColumnClaim) (p : List E) :
-    FormD rd fun o ↦ pubPhaseB σ prog s (firstCandsWith (rd o)) input cl p := by
-  unfold pubPhaseB pubPostB
-  repeat
-    with_reducible
-      first
-      | exact formH_firstCandsWith _
-      | form_step
 
 end Layout
 

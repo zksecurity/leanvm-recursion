@@ -9,7 +9,9 @@ module
 
 public import Recursion.Salted.WriterRun
 public import Recursion.Salted.Records
-public import Recursion.Cost
+public import RecursionStatement.Cost
+public import Recursion.Tree
+public import LeanVM.Cost.EvaluationsExtractor
 
 /-!
 # The reduction

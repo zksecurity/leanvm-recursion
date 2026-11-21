@@ -1,8 +1,7 @@
 /-
   RecursionStatement.Generic
 
-  The batching's bad event and the statement-digest collision, generic in the hash's and the
-  permutation's answers, as the events of the core already are.
+  The batching's bad event, generic in the hash's and the permutation's answers.
 -/
 
 module
@@ -11,24 +10,13 @@ public import RecursionStatement.Tree
 public import LeanVM.Guest.Batch.Rom
 
 /-!
-# The tree's events, generic in the answers
+# The batching's bad event, generic in the answers
 
-The events of the core (`Unlisted`, `Collision`, `IncompleteQueryEscape`, `WitnessEscape`) take the
-hash's and the permutation's answers as parameters. The tree's two other events are stated at the
-deployed Keccak, through leanVM's definitions: `BatchBadAt` through `Guest.Batch.BatchBad`, whose
-challenges come from Keccak-f[1600], and `DigestCollisionAt` through `HasCollision`, of Keccak-256.
-Here each is one definition generic in the answers; `Recursion/Generic.lean` proves that at
-`keccakAnswers` and `keccakPermAnswers` it is the tree's event.
-
-* `BatchBadWith hash perm bytecode cs h`: the batching transcript run with the answers (the seed
-  `perm (hash label ‖ 0)`, the children's cells absorbed, the challenge `λ` squeezed, the rounds'
-  challenges) reaches its challenges, and `λ`'s powers are bad for the gaps (`LambdaBad`) or a round
-  of the sumcheck is bad (`BadRoundWith`), as in leanVM's `BatchBad`.
-* `HasCollisionWith hash pairs`: two different inputs of a pair with one answer.
-* `BoundedBatchFalse hash perm M bytecode π`: leanVM's bounded batching program, from its seeding,
-  accepts `π` with the answers while its stream begins with fewer than `M` children of the
-  bytecode's shapes one of whose claims is false: the event of leanVM's `batch_rom` and
-  `BatchingSound`.
+`BatchBadWith hash perm bytecode cs h`: the batching transcript run with the answers (the seed
+`perm (hash label ‖ 0)`, the children's cells absorbed, the challenge `λ` squeezed, the rounds'
+challenges) reaches its challenges, and `λ`'s powers are bad for the gaps (`LambdaBad`) or a round
+of the sumcheck is bad (`BadRoundWith`), as in leanVM's `BatchBad`, whose challenges come from
+Keccak-f[1600].
 -/
 
 namespace Recursion
@@ -102,36 +90,6 @@ def BatchBadWith (bytecode : List K) (cs : List ChildClaims) (h : BatchingHints)
         (bytecodePoly bytecode cs lambdas) h.sumcheckMessages (batchedClaim cs lambdas) sp j)
 
 end Batching
-
-/-! ## Collisions with the answers -/
-
-/-- **A collision with the answers** among `pairs`: a pair of different inputs with one answer. -/
-def HasCollisionWith (hash : Bytes → Option Digest) (pairs : List (Bytes × Bytes)) : Prop :=
-  ∃ p ∈ pairs, p.1 ≠ p.2 ∧ ∃ d, hash p.1 = some d ∧ hash p.2 = some d
-
-/-! ## The bounded batching's event with the answers -/
-
-/-- **The bounded batching accepts a false child claim, with the answers**: leanVM's bounded
-batching program accepts the proof from its seeding, and the proof's stream begins with fewer than
-`M` children of the bytecode's shapes one of whose claims is false. -/
-def BoundedBatchFalse (hash : Bytes → Option Digest) (perm : KeccakState → Option KeccakState)
-    (M : ℕ) (bytecode : List K) (π : Proof) : Prop :=
-  Rom.verify hash perm batchSeedOf (boundedBatchingProgram M bytecode) π = some true ∧
-    SomeChildClaimFalse bytecode M π
-
-/-! ## The tree's events with the answers -/
-
-/-- **A bad batching challenge at a node, with the answers.** -/
-def BatchBadAtWith (hash : Bytes → Option Digest) (perm : KeccakState → Option KeccakState)
-    (n : TreeNode) : Prop :=
-  ∃ decoding, n.decoding = some decoding ∧
-    BatchBadWith hash perm guestBytecode (childClaimsOf guestSeed decoding.witness)
-      decoding.witness.batchingHints
-
-/-- **A statement-digest collision at a node, with the answers.** -/
-def DigestCollisionAtWith (hash : Bytes → Option Digest) (n : TreeNode) : Prop :=
-  ∃ decoding, n.decoding = some decoding ∧
-    HasCollisionWith hash (collisionCandidates decoding.seed decoding.statement guestSeed n.statement)
 
 end
 end Recursion

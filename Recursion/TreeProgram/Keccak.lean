@@ -6,7 +6,8 @@
 
 module
 
-public import Recursion.TreeProgram.Extractor
+public import LeanVM.Cost.EvaluationsExtractor
+public import LeanVM.Cost.DecoderSpec
 
 /-!
 # Keccak-256 over bytes, compiled

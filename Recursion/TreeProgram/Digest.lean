@@ -1,7 +1,7 @@
 /-
   Recursion.TreeProgram.Digest
 
-  The statement digest, the listed evaluations and the deployed seed, compiled.
+  A statement's bytes and the listed evaluations, compiled.
 -/
 
 module
@@ -11,19 +11,16 @@ public import RecursionStatement.Cost
 import all Statement.LeanVmVerifier
 
 /-!
-# The statement digest, the listed evaluations and the seed, compiled
+# A statement's bytes and the listed evaluations, compiled
 
 Each restates a definition of the statement by structural recursion and Keccak-256 by blocks
 (`keccakBytes`), so that its price is linear in the data and reads no length:
 
-* `statementDigestOf seed s = statementDigest seed s` (`statementDigestOf_eq`): the claims' bytes
-  (`natBytes`, `littleEndianBytes_eq`), the claim lists' preimages, the deferred cells padded to
-  an even count (`deferredBytes_eq`), the preimage (`statementBytes_eq`), each list's digest and the
-  statement's by `keccakBytes`; `nodeInputOf seed s`, its public input (`nodeInputOf_eq`);
-* `listedEvaluationsOf L = listedEvaluations L` (`listedEvaluationsOf_eq`): each listed input of at
-  most `512` bytes (`lengthLe`, at most `513` bytes read) with its Keccak-256 digest;
-* `seedOf prog = deployedSeed prog` (`seedOf_eq`): Keccak-256 of the version tag and the bytecode's
-  words.
+* the claims' bytes (`natBytes`, `littleEndianBytes_eq`), the claim lists' preimages
+  (`xmssListBytes_eq`, `sphincsListBytes_eq`), the deferred cells padded to an even count
+  (`deferredBytes_eq`), and `statementBytes seed s`, the bytes a statement's digest hashes;
+* `listedEvaluationsOf L`: each listed input of at most `512` bytes (`lengthLe`, at most `513`
+  bytes read) with its Keccak-256 digest.
 -/
 
 namespace Recursion.TreeProgram
@@ -152,36 +149,6 @@ the padded deferred cells. -/
     digestBytes (keccakBytes (sphincsListBytes s.claims.sphincs)) ++ digestBytes s.claims.daDigest ++
     deferredBytes s.deferredClaim
 
-theorem statementBytes_eq (seed : Digest) (s : NodeStatement) :
-    statementBytes seed s = statementPreimage seed s := by
-  unfold statementBytes statementPreimage claimListDigest
-  rw [keccakBytes_eq, keccakBytes_eq, xmssListBytes_eq, sphincsListBytes_eq, deferredBytes_eq]
-
-/-- **A statement's digest**, by blocks. -/
-@[expose] def statementDigestOf (seed : Digest) (s : NodeStatement) : Digest :=
-  keccakBytes (statementBytes seed s)
-
-theorem statementDigestOf_eq (seed : Digest) (s : NodeStatement) :
-    statementDigestOf seed s = statementDigest seed s := by
-  rw [statementDigestOf, statementBytes_eq, keccakBytes_eq, statementDigest]
-
-/-- A digest as a public input, its four words the lanes. -/
-@[expose] def publicInputOf (d : Digest) : PublicInput := ⟨fun i ↦ K.ofLane d[i.val]⟩
-
-theorem publicInputOf_eq (d : Digest) : publicInputOf d = PublicInput.ofDigest d := by
-  unfold publicInputOf PublicInput.ofDigest
-  congr 1
-  funext i
-  match i with
-  | 0 | 1 | 2 | 3 => rfl
-
-/-- **A node's public input**: its statement's digest under `seed`. -/
-@[expose] def nodeInputOf (seed : Digest) (s : NodeStatement) : PublicInput :=
-  publicInputOf (statementDigestOf seed s)
-
-theorem nodeInputOf_eq (s : NodeStatement) : nodeInputOf guestSeed s = nodeInput s := by
-  rw [nodeInputOf, statementDigestOf_eq, publicInputOf_eq, nodeInput]
-
 /-! ## The listed evaluations -/
 
 /-- **The listed evaluations**: each listed input of at most `512` bytes with its digest. -/
@@ -189,52 +156,6 @@ theorem nodeInputOf_eq (s : NodeStatement) : nodeInputOf guestSeed s = nodeInput
   | [] => []
   | x :: L => if lengthLe 512 x then (x, keccakBytes x) :: listedEvaluationsOf L
     else listedEvaluationsOf L
-
-theorem listedEvaluationsOf_eq_of_subset (L : List Bytes) : ∀ M : List Bytes, (∀ x ∈ M, x ∈ L) →
-    (M.filter fun x ↦ decide (x.length ≤ 512)).filterMap
-        (fun x ↦ (listedAnswers keccakAnswers L x).map (x, ·)) = listedEvaluationsOf M
-  | [], _ => rfl
-  | x :: M, h => by
-    have hM := listedEvaluationsOf_eq_of_subset L M fun y hy ↦ h y (List.mem_cons_of_mem _ hy)
-    have hx : listedAnswers keccakAnswers L x = some (keccak256 x) := by
-      simp [listedAnswers, keccakAnswers, h x List.mem_cons_self]
-    rw [listedEvaluationsOf, lengthLe_eq, List.filter_cons]
-    by_cases hl : x.length ≤ 512
-    · simp only [hl, decide_true, ↓reduceIte, List.filterMap_cons, hx, Option.map_some, hM,
-        keccakBytes_eq]
-    · simp only [hl, decide_false, Bool.false_eq_true, ↓reduceIte, hM]
-
-/-- **The listed evaluations, by blocks, are `listedEvaluations`.** -/
-theorem listedEvaluationsOf_eq (L : List Bytes) : listedEvaluationsOf L = listedEvaluations L := by
-  rw [listedEvaluations, Extraction.Fast.shortEvaluations, Extraction.answerPairs,
-    listedEvaluationsOf_eq_of_subset L L fun _ h ↦ h]
-
-/-! ## The seed -/
-
-/-- The version tag's bytes, `leanvm-v1`. -/
-@[expose] def versionTagBytes : List UInt8 := [0x6c, 0x65, 0x61, 0x6e, 0x76, 0x6d, 0x2d, 0x76, 0x31]
-
-theorem versionTag_eq : versionTag = versionTagBytes := by
-  rw [versionTag, show "leanvm-v1" = String.ofList ['l', 'e', 'a', 'n', 'v', 'm', '-', 'v', '1'] from rfl,
-    String.toUTF8_eq_toByteArray, String.toByteArray_ofList]
-  decide +kernel
-
-/-- The bytes of a list of words of `K`. -/
-@[expose] def wordsBytes : List K → List UInt8
-  | [] => []
-  | a :: l => K.toBytes a ++ wordsBytes l
-
-theorem wordsBytes_eq : ∀ l : List K, wordsBytes l = l.flatMap K.toBytes
-  | [] => rfl
-  | a :: l => by rw [wordsBytes, List.flatMap_cons, wordsBytes_eq l]
-
-/-- **The seed of a program's digests**: Keccak-256 of the version tag and its bytecode's words. -/
-@[expose] def seedOf (prog : LeanIsaProgram) : Digest :=
-  keccakBytes (versionTagBytes ++ wordsBytes (bytecodeWords prog))
-
-theorem seedOf_eq (prog : LeanIsaProgram) : seedOf prog = deployedSeed prog := by
-  rw [seedOf, keccakBytes_eq, wordsBytes_eq, ← versionTag_eq]
-  rfl
 
 cost_compile natBytesC measure fun n _ ↦ n := natBytes
 cost_compile xmssClaimBytesC := xmssClaimBytes
@@ -245,11 +166,7 @@ cost_compile cellsBytesC measure fun l ↦ l.length := cellsBytes
 cost_compile oddLengthC measure fun _ l ↦ l.length := @oddLength
 cost_compile deferredBytesC := deferredBytes
 cost_compile statementBytesC := statementBytes
-cost_compile statementDigestOfC := statementDigestOf
-cost_compile nodeInputOfC := nodeInputOf
 cost_compile listedEvaluationsOfC measure fun l ↦ l.length := listedEvaluationsOf
-cost_compile wordsBytesC measure fun l ↦ l.length := wordsBytes
-cost_compile seedOfC := seedOf
 
 end
 

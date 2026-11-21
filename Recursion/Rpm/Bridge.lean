@@ -2,7 +2,7 @@
   Recursion.Rpm.Bridge
 
   The random-oracle experiment of leanVM's transfer (`romStep`), for a computation that keeps its
-  outputs, read on the ordered log; and verifying every record with its verdicts kept.
+  outputs, read on the ordered log.
 -/
 
 import Recursion.Rom.List
@@ -17,11 +17,6 @@ leanVM's transfer to the random-oracle model (`Rpm.detRun_le_rom`) ends at the e
 `V`'s. `romStep_le_logged`: such an event is at most an event of the ordered log of the same run,
 if every outcome of `V` that the event allows forces it when `V` is answered from the log
 (`simulateQ_look_of_mem_support`).
-
-`verifyEach σ P zs` (`RecursionStatement.Ideal`) verifies every record and keeps the verdicts;
-with the verdicts read from the
-log, an accepted record is accepted by its seeded verifier with every query answered by the log
-(`verify_of_verifyEach`). It keeps the duplex discipline and costs a verification per record.
 -/
 
 namespace Recursion.Rpm
@@ -58,48 +53,5 @@ theorem romStep_le_logged {α β : Type} (A : OracleComp KeccakCalls α)
   exact hEG a b w.2 hb hE
 
 variable {X : Type}
-
-/-- **A verdict read from the log is a verification with the log's answers.** -/
-theorem verify_of_verifyEach (σ : Seeds X) (P : VerifierProgram Bool) (ℓ : Log) :
-    ∀ (zs : List (X × Proof)) (bs : List Bool), simulateQ (lookImpl ℓ) (verifyEach σ P zs) = some bs →
-      ∀ p ∈ zs.zip bs, p.2 = true →
-        verify (lookH ℓ) (lookF ℓ) (σ.seed p.1.1) (nodeAt P (σ.root p.1.1)) p.1.2 = some true
-  | [], bs, _, p, hp, _ => by simp at hp
-  | z :: zs, bs, h, p, hp, hb => by
-    rw [verifyEach, simulateQ_bind] at h
-    obtain ⟨b, hb1, h⟩ := Option.bind_eq_some_iff.mp h
-    rw [simulateQ_map] at h
-    obtain ⟨bs', hbs', rfl⟩ := Option.map_eq_some_iff.mp h
-    rw [verifierFam, simulateQ_verify] at hb1
-    rcases List.mem_cons.mp (by simpa using hp) with rfl | hp'
-    · simp only at hb
-      rw [hb] at hb1
-      exact hb1
-    · exact verify_of_verifyEach σ P ℓ zs bs' hbs' p (by simpa using hp') hb
-
-theorem isTotalQueryBound_verifyEach (σ : Seeds X) (P : VerifierProgram Bool) {QV : ℕ}
-    (hV : ∀ z, IsTotalQueryBound (verifierFam σ P z) QV) :
-    ∀ zs : List (X × Proof), IsTotalQueryBound (verifyEach σ P zs) (zs.length * QV)
-  | [] => trivial
-  | z :: zs => by
-    rw [verifyEach, List.length_cons, Nat.succ_mul, Nat.add_comm]
-    exact isTotalQueryBound_bind (hV z) fun _ ↦
-      (isQueryBound_map_iff _ _ _ _ _).mpr (isTotalQueryBound_verifyEach σ P hV zs)
-
-theorem duplexVm_verifyEach (σ : Seeds X) (P : VerifierProgram Bool)
-    (hV : ∀ z, DuplexVm (verifierFam σ P z) []) :
-    ∀ zs : List (X × Proof), DuplexVm (verifyEach σ P zs) []
-  | [] => trivial
-  | z :: zs => (hV z).bind fun _ ↦ by
-      rw [map_eq_bind_pure_comp]
-      exact (duplexVm_verifyEach σ P hV zs).bind fun _ ↦ trivial
-
-theorem cost_verifyEach (σ : Seeds X) (P : VerifierProgram Bool) {QV : ℕ}
-    (hV : ∀ z, Common.QueryCostAtMost (verifierFam σ P z) hashBlocks QV) :
-    ∀ zs : List (X × Proof), Common.QueryCostAtMost (verifyEach σ P zs) hashBlocks (zs.length * QV)
-  | [] => trivial
-  | z :: zs => by
-    rw [verifyEach, List.length_cons, Nat.succ_mul, Nat.add_comm]
-    exact (hV z).bind fun _ ↦ Common.isWeightBound_map _ (cost_verifyEach σ P hV zs)
 
 end Recursion.Rpm

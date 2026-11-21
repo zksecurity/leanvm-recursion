@@ -1,7 +1,7 @@
 /-
   Recursion.TreeProgram.KeccakCost
 
-  The prices of Keccak-256 over bytes, the statement digest, the listed evaluations and the seed.
+  The prices of Keccak-256 over bytes, of a statement's bytes and of the listed evaluations.
 -/
 
 module
@@ -16,11 +16,10 @@ public import LeanVM.Cost.Bounds.TranscriptReplay
 * `keccakBytes_cost`: Keccak-256 of `n` bytes at most `(⌊n/136⌋ + 1)·keccakBlockBudget + 65`, a
   block's absorption (`absorbBytes_cost`) being Keccak-f[1600] (`Bounds.keccakF_cost`, `335259`),
   the block's `17` lanes read off its bytes (`xorBlock_cost`), the cut and the test;
-* `statementBytes_cost`, `statementDigestOf_cost`: a statement's preimage and digest, by its
-  claims' and deferred cells' counts; `nodeInputOf_cost`: with the digest's lanes, within
-  `statementDigestBudget`;
-* `listedEvaluationsOf_cost`: within `listedEvaluationsBudget L`;
-* `seedOf_cost`: a program's seed, its bytecode's words, their bytes and their digest.
+* the prices of a statement's claims' and deferred cells' bytes, by their counts
+  (`xmssListBytes_cost`, `sphincsListBytes_cost`, `cellsBytes_cost`, `deferredBytes_cost`);
+* `listedEvaluationsOf_cost`: per listed input, the test of its length and, at most `512` bytes,
+  its digest in four blocks.
 -/
 
 namespace Recursion.TreeProgram
@@ -48,18 +47,18 @@ theorem lengthLe_cost (hP : Includes P lengthLeC.costDeps) {α : Type} [MachineE
     omega
 
 /-- A lane of a block (`littleEndianLane`), lane `i ≤ 16`: at most `17026`. -/
-theorem littleEndianLane_cost (hP : Includes P littleEndianLane.c1070.costDeps) (block : List UInt8)
+theorem littleEndianLane_cost (hP : Includes P littleEndianLane.c1062.costDeps) (block : List UInt8)
     (i : ℕ) (hi : i ≤ 16) :
-    machineCost P littleEndianLane.c1070.costIdx [encodeValue block, encodeValue i] ≤ 17026 := by
-  rw [littleEndianLane.c1070.costEq P hP]
+    machineCost P littleEndianLane.c1062.costIdx [encodeValue block, encodeValue i] ≤ 17026 := by
+  rw [littleEndianLane.c1062.costEq P hP]
   have h1 := rangeLoop_cost P (by includes) 8 [] (by norm_num)
   have h2 := listFoldl_le P (by includes) _
-    (.closure littleEndianLane.c1070.lam0.costIdx [encodeValue block, encodeValue i])
-    (fun a b ↦ RunsApp.of_spec (littleEndianLane.c1070.lam0.costSpec P (by includes) block i a b))
+    (.closure littleEndianLane.c1062.lam0.costIdx [encodeValue block, encodeValue i])
+    (fun a b ↦ RunsApp.of_spec (littleEndianLane.c1062.lam0.costSpec P (by includes) block i a b))
     2100 (fun _ ↦ True) (List.range 8) 0 trivial (fun acc _ k hk ↦ ⟨trivial, by
       have hk8 := List.mem_range.1 hk
       simp only [appCost_fn, List.cons_append, List.nil_append, List.length_cons, List.length_nil]
-      rw [littleEndianLane.c1070.lam0.costEq P (by includes), limbs_of_lt (by omega : 8 * i < 2 ^ 64),
+      rw [littleEndianLane.c1062.lam0.costEq P (by includes), limbs_of_lt (by omega : 8 * i < 2 ^ 64),
         limbs_of_lt (by omega : i < 2 ^ 64), limbs_of_lt (by omega : 8 * i + k < 2 ^ 64),
         limbs_of_lt (by omega : k < 2 ^ 64), limbs_of_lt (by omega : 8 * k < 2 ^ 64)]
       have := getD_cost_idx P (by includes) block (8 * i + k) 0 (by omega)
@@ -235,9 +234,9 @@ theorem length_eToBytes (x : E) : x.toBytes.length = 24 := by
   simp only [E.toBytes, List.length_append, wordBytes_toBytes_length]
 
 /-- A word of `E`'s bytes: at most `1286`. -/
-theorem eToBytes_cost (hP : Includes P Auto.LeanVM.Parameters.E.toBytes.c1080.costDeps) (x : E) :
-    machineCost P Auto.LeanVM.Parameters.E.toBytes.c1080.costIdx [encodeValue x] ≤ 1286 := by
-  rw [Auto.LeanVM.Parameters.E.toBytes.c1080.costEq P hP]
+theorem eToBytes_cost (hP : Includes P Auto.LeanVM.Parameters.E.toBytes.c1072.costDeps) (x : E) :
+    machineCost P Auto.LeanVM.Parameters.E.toBytes.c1072.costIdx [encodeValue x] ≤ 1286 := by
+  rw [Auto.LeanVM.Parameters.E.toBytes.c1072.costEq P hP]
   have h1 := wordBytes_cost P (by includes) (x.limb 0).lane
   have h2 := wordBytes_cost P (by includes) (x.limb 1).lane
   have h3 := wordBytes_cost P (by includes) (x.limb 2).lane
@@ -290,7 +289,7 @@ theorem length_deferredBytes_le (claim : DeferredClaim) :
 /-- A deferred claim's padded bytes: `1856` per cell, `1313`. -/
 theorem deferredBytes_cost (hP : Includes P deferredBytesC.costDeps) (claim : DeferredClaim) :
     machineCost P deferredBytesC.costIdx [encodeValue claim] ≤ 1856 * claim.cells.length + 1313 := by
-  rw [deferredBytesC.costEq P hP, Auto.LeanVM.Node.DeferredClaim.cells.c1083.costEq P (by includes)]
+  rw [deferredBytesC.costEq P hP, Auto.LeanVM.Node.DeferredClaim.cells.c1075.costEq P (by includes)]
   have h1 := cellsBytes_cost P (by includes) claim.cells
   have h2 := append_cost P (by includes) claim.bytecodePoint [claim.bytecodeValue]
   have h3 := oddLength_cost P (by includes) claim.cells
@@ -304,126 +303,12 @@ theorem deferredBytes_cost (hP : Includes P deferredBytesC.costDeps) (claim : De
     rw [length_cellsBytes] at h5
     omega
 
-/-- A digest's bytes, inlined in `statementBytes` (`map` of `wordBytes`, then `flatten`). -/
-theorem digestPart_cost (hP : Includes P statementBytesC.costDeps) (d : Digest) :
-    3 * d.toArray.size + machineCost P Auto.List.map.c30.costIdx
-        [.closure statementBytesC.lam0.costIdx [], encodeValue d.toList] +
-      machineCost P Auto.List.flatten.c159.costIdx [encodeValue (d.toList.map wordBytes)] ≤ 1814 := by
-  have h1 := map_cost P (by includes) _ (.closure statementBytesC.lam0.costIdx [])
-    (fun a ↦ RunsApp.of_spec (statementBytesC.lam0.costSpec P (by includes) a)) 337 d.toList
-    (fun w _ ↦ by
-      rw [appCost_fn, List.nil_append, statementBytesC.lam0.costEq P (by includes), List.length_nil]
-      have := wordBytes_cost P (by includes) w
-      omega)
-  have h2 := flatten_map_cost P (by includes) 8 wordBytes d.toList (fun w _ ↦ (Bounds.wordBytes_length w).le)
-  simp only [Vector.length_toList, Vector.size_toArray] at h1 h2 ⊢
-  omega
-
 theorem length_digestBytes (d : Digest) : (digestBytes d).length = 32 := by
   simp [digestBytes]
 
-theorem length_statementBytes_le (seed : Digest) (s : NodeStatement) :
-    (statementBytes seed s).length ≤ 24 * s.deferredClaim.cells.length + 152 := by
-  have := length_deferredBytes_le s.deferredClaim
-  simp only [statementBytes, List.length_append, length_digestBytes]
-  omega
-
-/-- **The bytes a statement's digest hashes**. -/
-theorem statementBytes_cost (hP : Includes P statementBytesC.costDeps) (seed : Digest)
-    (s : NodeStatement) :
-    machineCost P statementBytesC.costIdx [encodeValue seed, encodeValue s] ≤
-      (64 * s.claims.xmss.length / 136 + 1) * keccakBlockBudget +
-        (64 * s.claims.sphincs.length / 136 + 1) * keccakBlockBudget +
-        3201 * (s.claims.xmss.length + s.claims.sphincs.length) + 1856 * s.deferredClaim.cells.length +
-        12274 := by
-  rw [statementBytesC.costEq P hP]
-  have d1 := digestPart_cost P hP seed
-  have d2 := digestPart_cost P hP (keccakBytes (xmssListBytes s.claims.xmss))
-  have d3 := digestPart_cost P hP (keccakBytes (sphincsListBytes s.claims.sphincs))
-  have d4 := digestPart_cost P hP s.claims.daDigest
-  have hx := xmssListBytes_cost P (by includes) s.claims.xmss
-  have hs := sphincsListBytes_cost P (by includes) s.claims.sphincs
-  have kx := keccakBytes_cost P (by includes) (xmssListBytes s.claims.xmss)
-  have ks := keccakBytes_cost P (by includes) (sphincsListBytes s.claims.sphincs)
-  rw [length_xmssListBytes] at kx
-  rw [length_sphincsListBytes] at ks
-  have hd := deferredBytes_cost P (by includes) s.deferredClaim
-  have a1 := append_cost P (by includes) (digestBytes seed)
-    (digestBytes (keccakBytes (xmssListBytes s.claims.xmss)))
-  have a2 := append_cost P (by includes)
-    (digestBytes seed ++ digestBytes (keccakBytes (xmssListBytes s.claims.xmss)))
-    (digestBytes (keccakBytes (sphincsListBytes s.claims.sphincs)))
-  have a3 := append_cost P (by includes)
-    (digestBytes seed ++ digestBytes (keccakBytes (xmssListBytes s.claims.xmss)) ++
-      digestBytes (keccakBytes (sphincsListBytes s.claims.sphincs)))
-    (digestBytes s.claims.daDigest)
-  have a4 := append_cost P (by includes)
-    (digestBytes seed ++ digestBytes (keccakBytes (xmssListBytes s.claims.xmss)) ++
-      digestBytes (keccakBytes (sphincsListBytes s.claims.sphincs)) ++ digestBytes s.claims.daDigest)
-    (deferredBytes s.deferredClaim)
-  simp only [List.length_append, length_digestBytes] at a1 a2 a3 a4
-  omega
-
 theorem div_add_div_le (a b : ℕ) : a / 136 + b / 136 ≤ (a + b) / 136 := Nat.div_add_div_le_add_div
 
-/-- **A statement's digest**, a statement of `nx + ns ≤ N` claims and `m ≤ M` deferred cells. -/
-theorem statementDigestOf_cost (hP : Includes P statementDigestOfC.costDeps) (seed : Digest)
-    (s : NodeStatement) {N M : ℕ} (hN : s.claims.xmss.length + s.claims.sphincs.length ≤ N)
-    (hM : s.deferredClaim.cells.length ≤ M) :
-    machineCost P statementDigestOfC.costIdx [encodeValue seed, encodeValue s] ≤
-      (64 * N / 136 + (24 * M + 152) / 136 + 3) * keccakBlockBudget + 3201 * N + 1856 * M +
-        12343 := by
-  rw [statementDigestOfC.costEq P hP]
-  have h1 := statementBytes_cost P (by includes) seed s
-  have h2 := keccakBytes_cost P (by includes) (statementBytes seed s)
-  have hl := length_statementBytes_le seed s
-  have d1 := div_add_div_le (64 * s.claims.xmss.length) (64 * s.claims.sphincs.length)
-  have d2 : (64 * s.claims.xmss.length + 64 * s.claims.sphincs.length) / 136 ≤ 64 * N / 136 :=
-    Nat.div_le_div_right (by omega)
-  have d3 : (statementBytes seed s).length / 136 ≤ (24 * M + 152) / 136 :=
-    Nat.div_le_div_right (by omega)
-  have e : (64 * N / 136 + (24 * M + 152) / 136 + 3) * keccakBlockBudget =
-      (64 * N / 136) * keccakBlockBudget + ((24 * M + 152) / 136) * keccakBlockBudget +
-        3 * keccakBlockBudget := by ring
-  have m1 := Nat.mul_le_mul_right keccakBlockBudget d3
-  have m2 := Nat.mul_le_mul_right keccakBlockBudget (d1.trans d2)
-  have e1 : (64 * s.claims.xmss.length / 136 + 1) * keccakBlockBudget +
-      (64 * s.claims.sphincs.length / 136 + 1) * keccakBlockBudget =
-        (64 * s.claims.xmss.length / 136 + 64 * s.claims.sphincs.length / 136) * keccakBlockBudget +
-          2 * keccakBlockBudget := by ring
-  have e2 : ((statementBytes seed s).length / 136 + 1) * keccakBlockBudget =
-      ((statementBytes seed s).length / 136) * keccakBlockBudget + keccakBlockBudget := by ring
-  rw [e]
-  omega
-
-/-- A digest as a public input: `102`. -/
-theorem publicInputOf_cost
-    (hP : Includes P Auto.Recursion.TreeProgram.publicInputOf.c1088.costDeps) (d : Digest) :
-    machineCost P Auto.Recursion.TreeProgram.publicInputOf.c1088.costIdx [encodeValue d] ≤ 102 := by
-  rw [Auto.Recursion.TreeProgram.publicInputOf.c1088.costEq P hP]
-  have h := ofFnFrom_cost P (by includes) (n := 4) (by norm_num) _
-    (.closure Auto.Recursion.TreeProgram.publicInputOf.c1088.lam0.costIdx [encodeValue d])
-    (fun a ↦ RunsApp.of_spec
-      (Auto.Recursion.TreeProgram.publicInputOf.c1088.lam0.costSpec P (by includes) d a)) 5
-    (fun i ↦ by
-      simp only [appCost_fn, List.cons_append, List.nil_append, List.length_cons, List.length_nil]
-      rw [Auto.Recursion.TreeProgram.publicInputOf.c1088.lam0.costEq P (by includes)]) 0 (by omega)
-  rw [ofFnFrom_length]
-  omega
-
-/-- **A node's public input**: its statement's digest and `106`. -/
-theorem nodeInputOf_cost (hP : Includes P nodeInputOfC.costDeps) (seed : Digest)
-    (s : NodeStatement) {N M : ℕ} (hN : s.claims.xmss.length + s.claims.sphincs.length ≤ N)
-    (hM : s.deferredClaim.cells.length ≤ M) :
-    machineCost P nodeInputOfC.costIdx [encodeValue seed, encodeValue s] ≤
-      (64 * N / 136 + (24 * M + 152) / 136 + 3) * keccakBlockBudget + 3201 * N + 1856 * M +
-        12449 := by
-  rw [nodeInputOfC.costEq P hP]
-  have h1 := statementDigestOf_cost P (by includes) seed s hN hM
-  have h2 := publicInputOf_cost P (by includes) (statementDigestOf seed s)
-  omega
-
-/-! ## The listed evaluations and the seed -/
+/-! ## The listed evaluations -/
 
 /-- **The listed evaluations**: per listed input, the test of its length and, if it has at most
 `512` bytes, its digest (four blocks). -/
@@ -444,46 +329,6 @@ theorem listedEvaluationsOf_cost (hP : Includes P listedEvaluationsOfC.costDeps)
       have := Nat.mul_le_mul_right keccakBlockBudget this
       omega
     · omega
-
-theorem length_wordsBytes : ∀ l : List K, (wordsBytes l).length = 8 * l.length
-  | [] => rfl
-  | a :: l => by
-    have := length_wordsBytes l
-    simp only [wordsBytes, List.length_append, wordBytes_toBytes_length, List.length_cons]
-    omega
-
-/-- The bytes of `n` words: `435` per word, `3`. -/
-theorem wordsBytes_cost (hP : Includes P wordsBytesC.costDeps) :
-    ∀ l : List K, machineCost P wordsBytesC.costIdx [encodeValue l] ≤ 435 * l.length + 3
-  | [] => by rw [wordsBytesC.costEq_nil P hP]; simp
-  | a :: l => by
-    rw [wordsBytesC.costEq_cons P hP]
-    have h1 := wordBytes_cost P (by includes) a.lane
-    have h2 := wordsBytes_cost hP l
-    have h3 := append_cost P (by includes) a.toBytes (wordsBytes l)
-    rw [wordBytes_toBytes_length] at h3
-    simp only [List.length_cons]
-    omega
-
-/-- **The seed of a program's digests**: its bytecode's words, their bytes, and Keccak-256 of
-them with the version tag, `2^(ℓ+7) + 9` bytes. -/
-theorem seedOf_cost (hP : Includes P seedOfC.costDeps) (prog : LeanIsaProgram) :
-    machineCost P seedOfC.costIdx [encodeValue prog] ≤
-      ((2 ^ (prog.logSize + 7) + 9) / 136 + 1) * keccakBlockBudget + 435 * (16 * 2 ^ prog.logSize) +
-        bytecodeWordsPrice prog.logSize + 216 := by
-  rw [seedOfC.costEq P hP, Auto.Recursion.TreeProgram.versionTagBytes.c1093.costEq P (by includes)]
-  have h1 := bytecodeWordsC_cost P (by includes) prog
-  have hl := bytecodeWords_length prog
-  have h2 := wordsBytes_cost P (by includes) (bytecodeWords prog)
-  have h3 := append_cost P (by includes) versionTagBytes (wordsBytes (bytecodeWords prog))
-  have h4 := keccakBytes_cost P (by includes) (versionTagBytes ++ wordsBytes (bytecodeWords prog))
-  have hv : versionTagBytes.length = 9 := rfl
-  rw [List.length_append, hv, length_wordsBytes, hl] at h4
-  rw [hv] at h3
-  rw [hl] at h2
-  have e : 8 * (16 * 2 ^ prog.logSize) = 2 ^ (prog.logSize + 7) := by rw [pow_succ, pow_add]; ring
-  rw [e, Nat.add_comm 9] at h4
-  omega
 
 end
 
