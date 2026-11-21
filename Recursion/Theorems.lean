@@ -46,6 +46,7 @@ public import Recursion.ErasureCost.BackwardEq
 public import Recursion.ErasureTree.Figures
 public import Recursion.NodeExtractor.WhirCost
 public import Recursion.NodeExtractor.WhirOpening
+public import Recursion.NodeExtractor.GkrCost
 
 /-!
 # The end theorem
@@ -845,6 +846,52 @@ claims, a hash of at most `2^23` steps and leaf indices of one limb. -/
 theorem whirOpeningFigure : NodeExtractor.whirPrice 256 (2 ^ 23) 1 ≤ 2 ^ 40 := by
   decide
 
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier in
+/-- **The verifier's sumcheck, state-passing, compiled, with its price.** For round polynomials of
+`2 ≤ c` coefficients, in every program holding its bodies, the compiled sumcheck from a claim, one
+round per entry of `equalities`, on a state of the invariant returns `sumcheckS`, within
+`sumcheckPrice c |equalities|`; and `sumcheckS` is the run without history of the verifier's
+`sumcheck`, its sponge over Keccak-f[1600]. -/
+theorem sumcheckCompiled (P : Cost.MachineProgram)
+    (hP : Cost.Includes P NodeExtractor.sumcheckSC.costDeps) (H : Bytes → Option Digest) (c : ℕ)
+    (hc : 2 ≤ c) (hc' : c < 2 ^ 64) (equalities : List (Option E)) (claim : E) (L : ℕ)
+    (s : VerifierProgramState) (h : NodeExtractor.Inv L s) :
+    Cost.RunsBody P NodeExtractor.sumcheckSC.costIdx
+        [Cost.encodeValue claim, Cost.encodeValue c, Cost.encodeValue equalities, Cost.encodeValue s]
+        (Cost.encodeValue (NodeExtractor.sumcheckS claim c equalities s))
+        (Cost.machineCost P NodeExtractor.sumcheckSC.costIdx
+          [Cost.encodeValue claim, Cost.encodeValue c, Cost.encodeValue equalities, Cost.encodeValue s]) ∧
+      Cost.machineCost P NodeExtractor.sumcheckSC.costIdx
+          [Cost.encodeValue claim, Cost.encodeValue c, Cost.encodeValue equalities, Cost.encodeValue s] ≤
+        NodeExtractor.sumcheckPrice c equalities.length ∧
+      NodeExtractor.vrun H keccakPermAnswers (sumcheck claim c equalities) s =
+        NodeExtractor.sumcheckS claim c equalities s :=
+  ⟨NodeExtractor.sumcheckSC.costSpec P hP claim c equalities s,
+    NodeExtractor.sumcheckSC_cost P hP c hc hc' equalities claim s h,
+    NodeExtractor.vrun_sumcheck H c equalities claim s⟩
+
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier in
+/-- **The bus's GKR walk, state-passing, compiled, with its price.** For a walk of `d ≤ 40`
+levels, in every program holding its bodies, the compiled walk on a state of the invariant returns
+`gkrS d`, the count root, the GKR point and the three trees' values there, within `gkrPrice d`;
+and `gkrS d` is the run without history of the verifier's `verifyGkrGrandProducts d`, its sponge
+over Keccak-f[1600]. -/
+theorem gkrWalkCompiled (P : Cost.MachineProgram)
+    (hP : Cost.Includes P NodeExtractor.gkrSC.costDeps) (H : Bytes → Option Digest) (d : ℕ)
+    (hd : d ≤ 40) (L : ℕ) (s : VerifierProgramState) (h : NodeExtractor.Inv L s) :
+    Cost.RunsBody P NodeExtractor.gkrSC.costIdx [Cost.encodeValue d, Cost.encodeValue s]
+        (Cost.encodeValue (NodeExtractor.gkrS d s))
+        (Cost.machineCost P NodeExtractor.gkrSC.costIdx [Cost.encodeValue d, Cost.encodeValue s]) ∧
+      Cost.machineCost P NodeExtractor.gkrSC.costIdx [Cost.encodeValue d, Cost.encodeValue s] ≤
+        NodeExtractor.gkrPrice d ∧
+      NodeExtractor.vrun H keccakPermAnswers (verifyGkrGrandProducts d) s = NodeExtractor.gkrS d s :=
+  ⟨NodeExtractor.gkrSC.costSpec P hP d s, NodeExtractor.gkrSC_cost P hP d hd s h,
+    NodeExtractor.vrun_verifyGkrGrandProducts H d s⟩
+
+/-- **The GKR walk's price at the largest depth**: at most `2^33` steps for `40` levels. -/
+theorem gkrWalkFigure : NodeExtractor.gkrPrice 40 ≤ 2 ^ 33 := by
+  decide
+
 end
 end Recursion
 
@@ -1307,3 +1354,15 @@ end Recursion
 /-- info: 'Recursion.whirOpeningFigure' depends on axioms: [propext] -/
 #guard_msgs in
 #print axioms Recursion.whirOpeningFigure
+
+/-- info: 'Recursion.sumcheckCompiled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.sumcheckCompiled
+
+/-- info: 'Recursion.gkrWalkCompiled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.gkrWalkCompiled
+
+/-- info: 'Recursion.gkrWalkFigure' depends on axioms: [propext] -/
+#guard_msgs in
+#print axioms Recursion.gkrWalkFigure
