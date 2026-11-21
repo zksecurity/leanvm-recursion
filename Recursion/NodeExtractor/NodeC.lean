@@ -42,7 +42,7 @@ def nodeHash (iv : Bytes) (seed : Digest) (st : KeccakState)
   else
     let h := keyedDigest st x
     match preimageIn idx h x.length with
-    | some y => if y = x then some h else none
+    | some y => if x = y then some h else none
     | none => none
 
 theorem nodeHash_eq (prog : LeanIsaProgram) (seed : Digest) (idx : SortedMap (List UInt64 × ℕ) Hits) :
@@ -59,7 +59,7 @@ theorem nodeHash_eq (prog : LeanIsaProgram) (seed : Digest) (idx : SortedMap (Li
     | some y =>
       by_cases hy : y = x
       · simp [hy]
-      · simp [hy]
+      · simp [hy, Ne.symm hy]
 
 /-- **The seed's call**, as a literal: the IV's four words, the digest's, the second digest's,
 zeros. -/
