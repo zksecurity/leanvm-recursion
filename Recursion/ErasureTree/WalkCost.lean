@@ -23,7 +23,7 @@ visits of its children. So (**`visitC_cost`**) a walk that enters `m` nodes cost
 namespace Recursion.ErasureTree
 
 open LeanVM LeanVM.Cost LeanVM.Cost.Bounds LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile
-open LeanVM.Node
+open LeanVM.Node Recursion.ErasureCost
 
 public section
 
@@ -64,19 +64,16 @@ variable (P : MachineProgram) (decVal : MachineValue)
 
 /-- The entries of a table: statement and proof of size at most `K` together, a level of at most
 `Ld` limbs. -/
-def GoodEntries (K Ld : ℕ) (t : List TreeNode) : Prop :=
+@[expose] def GoodEntries (K Ld : ℕ) (t : List TreeNode) : Prop :=
   ∀ n ∈ t, sz n.statement + sz n.proof ≤ K ∧ limbCount n.level ≤ Ld
 
 /-- **The nodes a walk can meet**: within the bounds, and decoded with a depth to go, at most
 `16` children, each a node the walk can meet. -/
-def WalkNodes (K Ld Dc : ℕ) (S : ℕ → ℕ → NodeStatement → Proof → Prop) : Prop :=
+@[expose] def WalkNodes (K Ld Dc : ℕ) (S : ℕ → ℕ → NodeStatement → Proof → Prop) : Prop :=
   ∀ l d s π, S l d s π → sz s + sz π ≤ K ∧ limbCount l ≤ Ld ∧ limbCount d ≤ Ld ∧
     appCost P decVal [encodeValue s, encodeValue π] ≤ Dc ∧
     ∀ d' w, d = d' + 1 → decode s π = some w → w.witness.children.length ≤ 16 ∧
       ∀ c ∈ w.witness.children, S (l + 1) d' c.statement c.proof
-
-/-- A visit's price, at most `N` entries in the table. -/
-def visitPrice (N K Ld Dc : ℕ) : ℕ := N * (2000 * K + Ld + 30) + Dc + 18 * Ld + 460
 
 include hdec in
 /-- **A visit's price, amortized**: a visit of a node the walk can meet, from a table of good

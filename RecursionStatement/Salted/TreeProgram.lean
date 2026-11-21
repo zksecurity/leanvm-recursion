@@ -34,13 +34,22 @@ the keyed hash.
 **The guest decoder's bounds** (`SaltedGuest.DecodesWithin G B C`): on every execution of the
 guest valid for a public input of two digests, the decoder's budget is at most `B`, and every child
 of the decoding it outputs has a statement of at most `C` signature claims.
+
+**The budget** (`saltedTreeBudget G X B C depth nodes size`), for a tree of at most `nodes`
+distinct nodes, the depth `depth` and an output of size `size`: once for the tree the
+normalization, the key's state and the index of the list (`keyedIndexPrice`, at the index's levels
+`indexLevels size`); then the walk, at most `1 + 16·nodes` visits, each at most `visitPrice` with
+a table of at most `nodes` entries, statements and proofs of size at most the output's or a
+child's (`childKeySize`), levels of at most the depth's limbs, and the node's decoding
+(`nodeDecodingPrice`: the statement's digest under the seed, the node extractor's price at the
+output's size and its accepted price, and the decoder's bound `B`).
 -/
 
 namespace Recursion.Salted
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node LeanVM.Cost LeanVM.Extraction
-open LeanVM.Extraction.Fast
+open LeanVM.Extraction.Fast Recursion.ErasureCost
 
 @[expose] public section
 
@@ -119,6 +128,38 @@ def SaltedGuest.DecodesWithin (B C : ℕ) : Prop :=
           (Cost.encodeGuestWitnessDecoderInput G.program t) = some (encodeValue dec) →
         ∀ child ∈ dec.witness.children,
           child.statement.claims.xmss.length + child.statement.claims.sphincs.length ≤ C
+
+/-! ## The budget -/
+
+/-- **The levels of the index** of the list of an output of size `size`: `⌊log₂(size + 2)⌋ + 1`, so
+that the list's at most `size` inputs and two more fit in `2^D`. -/
+def indexLevels (size : ℕ) : ℕ := Nat.log2 (size + 2) + 1
+
+/-- **The limbs of a position** in a sorted map of `D` levels: `⌊(D + 1)/64⌋ + 1`. -/
+def indexLimbs (D : ℕ) : ℕ := (D + 1) / 64 + 1
+
+/-- **The size of a child's statement and proof**: a statement of at most `C` signature claims and
+a point of `log₂ |bytecode|` coordinates (`11` a claim, `5` a coordinate and `15`), and a proof
+the deferring verifier accepts. -/
+def childKeySize (X : NodeExtractor) (C : ℕ) : ℕ :=
+  11 * C + 5 * Nat.log2 G.bytecode.length + 15 + X.acceptedSize
+
+/-- **A node's decoding**: the statement's digest under the seed (at most the output's size or `C`
+claims, at most the output's size or `log₂ |bytecode| + 1` cells), the node extractor at the
+output's size or on an accepted proof, the guest decoder's bound `B`, and `43`. -/
+def nodeDecodingPrice (X : NodeExtractor) (B C size : ℕ) : ℕ :=
+  statementDigestBudget (max size C) (max size (Nat.log2 G.bytecode.length + 1)) +
+    X.price (indexLevels size) size + X.acceptedPrice (indexLevels size) + B + 43
+
+/-- **The salted tree extractor's budget** at the depth `depth`, for a tree of at most `nodes`
+distinct nodes, on an output of size `size`: the normalization (`250` per size), the key's state,
+the index of the list and `19` once; at most `1 + 16·nodes` visits of the walk at `visitPrice`, and
+`60` for the entry. -/
+def saltedTreeBudget (X : NodeExtractor) (B C depth nodes size : ℕ) : ℕ :=
+  250 * size + 2 * keccakBlockBudget +
+    keyedIndexPrice size (indexLevels size) (indexLimbs (indexLevels size)) + 19 +
+    visitPrice nodes (max size (childKeySize G X C)) (limbCount depth)
+        (nodeDecodingPrice G X B C size) * (1 + 16 * nodes) + 60
 
 end
 end Recursion.Salted
