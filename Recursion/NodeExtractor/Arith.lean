@@ -108,11 +108,13 @@ subspace polynomial value. -/
 def inducedStep (roots inverses : List E) (acc : E × E) (cc : E × ℕ) : E × E :=
   match acc, cc with
   | (a, b), (challenge, coordinate) =>
-    let t1 := b * inverses.getD coordinate 0
+    let inv := inverses.getD coordinate 0
+    let root := roots.getD coordinate 0
+    let t1 := b * inv
     let t2 := 1 + t1
     let t3 := challenge * t2
     let t4 := 1 + t3
-    (a * t4, b * b + roots.getD coordinate 0 * b)
+    (a * t4, b * b + root * b)
 
 /-- A query's weighted product in `inducedWeight`. -/
 def inducedProduct (roots inverses point : List E) (weight : E) (query : ℕ) : E :=
@@ -121,12 +123,14 @@ def inducedProduct (roots inverses point : List E) (weight : E) (query : ℕ) : 
 /-- The sum over the queries in `inducedWeight`. -/
 def inducedSum (roots inverses point : List E) (total : E) (wq : E × ℕ) : E :=
   match wq with
-  | (weight, query) => total + inducedProduct roots inverses point weight query
+  | (weight, query) =>
+    let product := inducedProduct roots inverses point weight query
+    total + product
 
 /-- **`inducedWeight`**, squares as products, the roots' inverses in `K`. -/
 def inducedWeightD (messageLog : ℕ) (queries : List ℕ) (queryWeights point : List E) : E :=
-  (List.zip queryWeights queries).foldl
-    (inducedSum (subspaceRootsD messageLog) ((subspaceRootsD messageLog).map invE) point) 0
+  let roots := subspaceRootsD messageLog
+  (List.zip queryWeights queries).foldl (inducedSum roots (roots.map invE) point) 0
 
 theorem inducedWeightD_eq (messageLog : ℕ) (queries : List ℕ) (queryWeights point : List E) :
     inducedWeightD messageLog queries queryWeights point =

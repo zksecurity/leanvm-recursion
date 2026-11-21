@@ -107,7 +107,9 @@ inductive StackD where
 /-- The claim's weight at a point. -/
 def StackD.weight : StackD → List E → E
   | .ring placement point coefficients _, x =>
-    placement.eqAbove x * ringWeightD point (x.take placement.variableCount) coefficients
+    let selector := placement.eqAbove x
+    let weight := ringWeightD point (x.take placement.variableCount) coefficients
+    selector * weight
   | .column point _, x => eqEval point x
 
 /-- The claim's value. -/
@@ -255,8 +257,9 @@ def finFinishS (μ ℓ₀ : ℕ) (cs : List StackD) (ρ : E) (i : ℕ) (d : Whir
         (glueFinD μ i d lf f.qs f.lam f.rows hq).quad s1 with
     | none => none
     | some ((tail, target), s2) =>
-      if runWD cs ρ ℓ₀ (glueFinD μ i d lf f.qs f.lam f.rows hq) tail *
-          multilinearEval f.residual tail = target then some s2 else none
+      let weight := runWD cs ρ ℓ₀ (glueFinD μ i d lf f.qs f.lam f.rows hq) tail
+      let residual := multilinearEval f.residual tail
+      if weight * residual = target then some s2 else none
 
 /-! ## The levels -/
 
