@@ -5,7 +5,7 @@ A Lean 4 theory of recursive signature aggregation in [leanVM](https://github.co
 Its theorem is about the Lean model of leanVM's verifier and aggregation program with one change: a uniformly random *salt* is published once, and every hash call on data the adversary chooses is keyed by a *seed* derived from it. In words, the theorem says:
 
 - **The event.** A root proof is accepted, some claim of its statement (a signature or a data-availability claim) is not held by the tree of proofs extracted from the adversary's output, and the adversary listed the hash inputs behind its proofs.
-- **The bound.** The probability of that event, over the salt, is at most about $2\,(t + E)/	au \cdot 2^{-128}$. Here $t$ is the adversary's running time, $E$ is the running time of the extractor on the tree, and $\tau$ is the number of steps one evaluation of Keccak-f costs the adversary.
+- **The bound.** The probability of that event, over the salt, is at most about $2\,(t + E)/\tau \cdot 2^{-128}$. Here $t$ is the adversary's running time, $E$ is the running time of the extractor on the tree, and $\tau$ is the number of steps one evaluation of Keccak-f costs the adversary.
 - **What it assumes about Keccak.** One hypothesis, stated on four small games about the salted hash that contain no tree and no recursion: the adversary wins each of them no more often than it would against an ideal permutation. For an ideal permutation the hypothesis is proved, also against adversaries that hold data computed before the salt.
 - **What it assumes about programs.** Two hypotheses on programs that are not written yet: the salted aggregation program with its correctness proof, and the tree extractor as one program with its running time.
 
