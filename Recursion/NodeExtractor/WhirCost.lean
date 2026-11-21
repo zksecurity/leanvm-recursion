@@ -691,6 +691,156 @@ theorem finFinishSC_cost (hP : Includes P finFinishSC.costDeps) (μ ℓ₀ : ℕ
     Nat.mul_le_mul (by omega) (by omega)
   split_ifs <;> omega
 
+/-! ## The levels -/
+
+theorem midStepPrice_mono {Hc L r r' : ℕ} (h : r ≤ r') : midStepPrice Hc L r ≤ midStepPrice Hc L r' := by
+  unfold midStepPrice commitPrice queryPrice
+  omega
+
+theorem finStepPrice_mono {Hc L r r' : ℕ} (h : r ≤ r') : finStepPrice Hc L r ≤ finStepPrice Hc L r' := by
+  unfold finStepPrice queryPrice
+  omega
+
+/-- **The last level** from its state, `n` stacked claims, the state holding at most `7` roots. -/
+def levelFinPrice (n Hc L : ℕ) : ℕ :=
+  foldPrice 6 + finStepPrice Hc L 7 + finFinishPrice n + 400
+
+theorem levelFinSC_cost (hP : Includes P levelFinSC.costDeps) (H : Bytes → Option Digest)
+    (hVal : MachineValue) (hH : ∀ x, RunsApp P hVal [encodeValue x] (encodeValue (H x))) (Hc : ℕ)
+    (hHc : ∀ x : Bytes, x.length ≤ 512 → appCost P hVal [encodeValue x] ≤ Hc)
+    (μ ℓ₀ : ℕ) (cs : List StackD) (ρ : E) (i : ℕ) (level : Whir.Level) (d : WhirD) {L : ℕ}
+    (s : VerifierProgramState) (h : Inv L s) (hr : s.roots.length ≤ 7) (hd : WhirOk d)
+    (hg : d.glued.length ≤ 13) (hμ : μ ≤ 30) (hf1 : d.folds.length + level.fold ≤ μ)
+    (hf2 : μ ≤ d.folds.length + level.fold + 5) (hlf : level.fold ≤ 6) (hlr : level.logInvRate ≤ 20)
+    (hq : level.queries ≤ 226) (hi : i < 2 ^ 64) (hcs : cs.length < 2 ^ 63) (hc : ∀ c ∈ cs, c.Ok 64)
+    (hℓ : ℓ₀ ≤ 64) :
+    machineCost P levelFinSC.costIdx [hVal, encodeValue μ, encodeValue ℓ₀, encodeValue cs, encodeValue ρ,
+      encodeValue i, encodeValue level, encodeValue d, encodeValue s] ≤ levelFinPrice cs.length Hc L := by
+  rw [levelFinSC.costEq P hP H hVal hH]
+  obtain ⟨hdq, hdf, hdg, hgl⟩ := hd
+  have c1 := foldRoundsS_cost P (by includes) level.fold d [] s h hdq (by omega) (by simp; omega)
+  have c1' : foldPrice level.fold ≤ foldPrice 6 := by
+    unfold foldPrice; exact Nat.add_le_add_right (Nat.mul_le_mul_right _ hlf) _
+  unfold levelFinPrice
+  rcases h1 : foldRoundsS level.fold d [] s with _ | ⟨⟨d1, lf⟩, s1⟩
+  · simp only; omega
+  simp only
+  obtain ⟨i1, e1, q1, f1, g1, l1⟩ := foldRoundsS_spec level.fold d [] s h hdq h1
+  simp only [List.length_nil, Nat.zero_add] at e1 q1 f1 g1 l1
+  have c2 := length_cost P (by includes) d1.folds (by omega)
+  have c3 := finStepSC_cost P (by includes) H hVal hH Hc hHc μ i level d1.folds.length s1 i1 hμ (by omega)
+    (by omega) hi hlr hq
+  have c3' := finStepPrice_mono (Hc := Hc) (L := L) (show s1.roots.length ≤ 7 by rw [e1]; exact hr)
+  rcases h3 : finStepS H μ i level d1.folds.length s1 with _ | ⟨fv, s2⟩
+  · simp only; omega
+  simp only
+  obtain ⟨i2, -, r2, q2, lt2, n2, w2⟩ := finStepS_spec H μ i level d1.folds.length i1 hq h3
+  simp only at r2 q2 lt2 n2 w2
+  have hd1 : WhirOk d1 := ⟨q1, by omega, by rw [g1]; exact hdg, by rw [g1]; exact hgl⟩
+  have hres : fv.residual.length ≤ 32 := by
+    rw [r2]
+    exact le_trans (Nat.pow_le_pow_right (n := 2) (by norm_num) (show μ - d1.folds.length ≤ 5 by omega))
+      (by norm_num)
+  have c4 := finFinishSC_cost P (by includes) μ ℓ₀ cs ρ i d1 lf fv s2 i2 hμ (by omega) hd1
+    (by rw [g1]; exact hg) (by omega) q2
+    (fun q hq' ↦ lt_of_lt_of_le (lt2 q hq') (Nat.pow_le_pow_right (by norm_num) (by omega))) w2 (by omega)
+    hres hi hcs hc hℓ
+  have c5 := optionMap_cost P (by includes) _ (.closure levelFinSC.lam0.costIdx [encodeValue fv, encodeValue lf])
+    (fun r ↦ RunsApp.of_spec (levelFinSC.lam0.costSpec P (by includes) fv lf r)) 20
+    (finFinishS μ ℓ₀ cs ρ i d1 lf fv s2) (fun r _ ↦ by
+      simp only [appCost_fn, List.cons_append, List.nil_append]
+      rw [levelFinSC.lam0.costEq P (by includes)]
+      simp)
+  omega
+
+/-- **A level with a next commitment** from its state, the state holding at most `7` roots. -/
+def levelMidPrice (Hc L : ℕ) : ℕ :=
+  foldPrice 6 + midStepPrice Hc L 7 + glueMidPrice 226 + 400
+
+theorem whirOk_glueMidD {μ i : ℕ} {d : WhirD} {lf : List E} {m : MidValues} (hμ : μ ≤ 30)
+    (hd : WhirOk d) (hg : d.glued.length ≤ 12) (hz : m.z.length ≤ 30) (hqs : m.qs.length ≤ 226)
+    (hqlt : ∀ q ∈ m.qs, q < 2 ^ 64) : WhirOk (glueMidD μ i d lf m) := by
+  obtain ⟨hdq, hdf, -, hgl⟩ := hd
+  obtain ⟨a, b, ha⟩ := glueMidD_glued μ i d lf m
+  refine ⟨(glueMidD_quad μ i d lf m).trans hdq, by rw [glueMidD_folds]; exact hdf,
+    by rw [ha]; simp; omega, fun c hc ↦ ?_⟩
+  rw [ha] at hc
+  rcases List.mem_append.1 hc with hc | hc
+  · exact hgl c hc
+  · rcases List.mem_cons.1 hc with rfl | hc
+    · exact ⟨hdf, hz⟩
+    · rw [List.mem_singleton.1 hc]
+      exact ⟨hdf, by omega, by omega, hqlt⟩
+
+/-- **What a level with a next commitment returns**: the state's invariant, one more root, its
+fold challenges, the next state of bounded data with two more glued claims. -/
+theorem levelMidS_spec (H : Bytes → Option Digest) (μ i : ℕ) (level next : Whir.Level) (d : WhirD)
+    {L : ℕ} {s : VerifierProgramState} (h : Inv L s) (hd : WhirOk d) (hg : d.glued.length ≤ 12)
+    (hμ : μ ≤ 30) (hf1 : d.folds.length + level.fold ≤ μ) (hlf : level.fold ≤ 6)
+    (hlr : level.logInvRate ≤ 20) (hq : level.queries ≤ 226) (hnf : next.fold ≤ 4)
+    (hnr : next.logInvRate ≤ 20) {r : (List E × WhirD) × VerifierProgramState}
+    (hr : levelMidS H μ i level next d s = some r) :
+    Inv L r.2 ∧ r.2.roots.length = s.roots.length + 1 ∧ WhirOk r.1.2 ∧
+      r.1.2.folds.length = d.folds.length + level.fold ∧ r.1.2.glued.length = d.glued.length + 2 := by
+  unfold levelMidS at hr
+  rcases h1 : foldRoundsS level.fold d [] s with _ | ⟨⟨d1, lf⟩, s1⟩
+  · simp [h1] at hr
+  simp only [h1] at hr
+  obtain ⟨i1, e1, q1, f1, g1, l1⟩ := foldRoundsS_spec level.fold d [] s h hd.1 h1
+  simp only [List.length_nil, Nat.zero_add] at e1 q1 f1 g1 l1
+  obtain ⟨⟨m, s2⟩, h2, rfl⟩ := Option.map_eq_some_iff.1 hr
+  obtain ⟨i2, r2, z2, q2, lt2, -, -⟩ := midStepS_spec H μ i level next d1.folds.length lf i1
+    (by omega) (le_trans (Nat.mul_le_mul_left 3 (Nat.pow_le_pow_right (by norm_num) hnf)) (by norm_num))
+    hq h2
+  simp only at r2 z2 q2 lt2 ⊢
+  have hd1 : WhirOk d1 := ⟨q1, by omega, by rw [g1]; exact hd.2.2.1, by rw [g1]; exact hd.2.2.2⟩
+  obtain ⟨a, b, ha⟩ := glueMidD_glued μ i d1 lf m
+  refine ⟨i2, by rw [r2, e1], whirOk_glueMidD hμ hd1 (by rw [g1]; exact hg) (by omega) q2
+    (fun q hq' ↦ lt_of_lt_of_le (lt2 q hq') (Nat.pow_le_pow_right (by norm_num) (by omega))),
+    by rw [glueMidD_folds]; exact f1, by rw [ha, g1]; simp⟩
+
+theorem levelMidSC_cost (hP : Includes P levelMidSC.costDeps) (H : Bytes → Option Digest)
+    (hVal : MachineValue) (hH : ∀ x, RunsApp P hVal [encodeValue x] (encodeValue (H x))) (Hc : ℕ)
+    (hHc : ∀ x : Bytes, x.length ≤ 512 → appCost P hVal [encodeValue x] ≤ Hc)
+    (μ i : ℕ) (level next : Whir.Level) (d : WhirD) {L : ℕ} (s : VerifierProgramState) (h : Inv L s)
+    (hr : s.roots.length ≤ 7) (hd : WhirOk d) (hμ : μ ≤ 30) (hf1 : d.folds.length + level.fold ≤ μ)
+    (hlf : level.fold ≤ 6) (hlr : level.logInvRate ≤ 20) (hq : level.queries ≤ 226)
+    (hnf : next.fold ≤ 4) (hnr : next.logInvRate ≤ 20) (hi : i < 2 ^ 64) :
+    machineCost P levelMidSC.costIdx [hVal, encodeValue μ, encodeValue i, encodeValue level,
+      encodeValue next, encodeValue d, encodeValue s] ≤ levelMidPrice Hc L := by
+  rw [levelMidSC.costEq P hP H hVal hH]
+  obtain ⟨hdq, hdf, hdg, hgl⟩ := hd
+  have c1 := foldRoundsS_cost P (by includes) level.fold d [] s h hdq (by omega) (by simp; omega)
+  have c1' : foldPrice level.fold ≤ foldPrice 6 := by
+    unfold foldPrice; exact Nat.add_le_add_right (Nat.mul_le_mul_right _ hlf) _
+  unfold levelMidPrice
+  rcases h1 : foldRoundsS level.fold d [] s with _ | ⟨⟨d1, lf⟩, s1⟩
+  · simp only; omega
+  simp only
+  obtain ⟨i1, e1, q1, f1, g1, l1⟩ := foldRoundsS_spec level.fold d [] s h hdq h1
+  simp only [List.length_nil, Nat.zero_add] at e1 q1 f1 g1 l1
+  have c2 := length_cost P (by includes) d1.folds (by omega)
+  have c3 := midStepSC_cost P (by includes) H hVal hH Hc hHc μ i level next d1.folds.length lf s1 i1 hμ
+    (by omega) hi (by omega) hnf hnr hlr hq
+  have c3' := midStepPrice_mono (Hc := Hc) (L := L) (show s1.roots.length ≤ 7 by rw [e1]; exact hr)
+  have hd1 : WhirOk d1 := ⟨q1, by omega, by rw [g1]; exact hdg, by rw [g1]; exact hgl⟩
+  have c4 := optionMap_cost P (by includes) _ (.closure levelMidSC.lam0.costIdx [encodeValue d1,
+    encodeValue lf, encodeValue μ, encodeValue i])
+    (fun r ↦ RunsApp.of_spec (levelMidSC.lam0.costSpec P (by includes) d1 lf μ i r))
+    (glueMidPrice 226 + 30) (midStepS H μ i level next d1.folds.length lf s1) (fun r hr' ↦ by
+      simp only [appCost_fn, List.cons_append, List.nil_append]
+      rw [levelMidSC.lam0.costEq P (by includes)]
+      obtain ⟨-, -, -, q2, lt2, n2, w2⟩ := midStepS_spec H μ i level next d1.folds.length lf i1 (by omega)
+        (le_trans (Nat.mul_le_mul_left 3 (Nat.pow_le_pow_right (by norm_num) hnf)) (by norm_num)) hq hr'
+      have := glueMidDC_cost P (by includes) μ i d1 lf r.1 (by omega) hi hd1 (by omega) q2 w2 (by omega)
+      have : glueMidPrice r.1.qs.length ≤ glueMidPrice 226 := by
+        unfold glueMidPrice enfOfPrice enforcedSumPrice
+        have c := Nat.mul_le_mul_left (9000 * 2 ^ 6 + 1400) q2
+        omega
+      simp only [List.length_cons, List.length_nil]
+      omega)
+  omega
+
 end
 
 end Recursion.NodeExtractor
