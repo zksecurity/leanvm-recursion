@@ -8,6 +8,8 @@ module
 
 public import Recursion.NodeExtractor.NodeExtract
 public import Recursion.ErasureCost.BackwardCost
+public import LeanVM.Cost.Bounds.Layout
+public import RecursionStatement.ErasureCost
 import all Recursion.ErasureCost.BackwardCost
 
 /-!
@@ -277,6 +279,263 @@ theorem replayS_heights (H : Bytes → Option Digest) (bytecode : List K) (seed 
     have := (hlv next (List.mem_of_mem_tail hn)).2.1
     simp only
     omega
+
+
+/-! ## The layout -/
+
+theorem readSizesS_buildLayout {bytecode : List K} {s : VerifierProgramState}
+    {r : (Layout × ℕ) × VerifierProgramState} (hr : readSizesS bytecode s = some r) :
+    ∃ logMemory tableRows, buildLayout bytecode logMemory tableRows = some r.1.1 := by
+  unfold readSizesS at hr
+  split at hr
+  · simp at hr
+  split_ifs at hr
+  dsimp only at hr
+  split_ifs at hr
+  split at hr
+  · simp at hr
+  rename_i layout e2
+  split_ifs at hr
+  obtain rfl := Option.some.inj hr
+  exact ⟨_, _, e2⟩
+
+theorem frontS_buildLayout {bytecode : List K} {publicInput second : Digest}
+    {s : VerifierProgramState} {L : ℕ} (h : Inv L s)
+    {r : ((Layout × ℕ) × List StackD × E) × VerifierProgramState}
+    (hr : frontS bytecode publicInput second s = some r) :
+    ∃ logMemory tableRows, buildLayout bytecode logMemory tableRows = some r.1.1.1 := by
+  unfold frontS at hr
+  split at hr
+  · simp at hr
+  rename_i layout R s1 e1
+  obtain ⟨k1, hl, -, -⟩ := readSizesS_spec e1
+  obtain ⟨lm, rows, hb⟩ := readSizesS_buildLayout e1
+  unfold afterSizesS at hr
+  split at hr
+  · simp at hr
+  rename_i s2 e2
+  obtain ⟨i1, -⟩ := k1 L h
+  obtain ⟨i2, -⟩ := commitStackS_spec i1 hl.2.2.2.2.2.1 e2
+  obtain ⟨-, e3, -, -⟩ := afterCommitS_ok i2 hl hr
+  refine ⟨lm, rows, ?_⟩
+  rw [e3]
+  exact hb
+
+/-- **The replay's layout meets the runner's facts** (`LayoutFacts`, leanVM's `buildLayoutLite`'s
+layouts). -/
+theorem replayS_layoutFacts (H : Bytes → Option Digest) (bytecode : List K) (seed d : Digest)
+    (π : Proof) {r : ReplayD} (hr : replayS H bytecode seed d π = some r) :
+    LeanVM.Cost.Bounds.LayoutFacts (Extraction.Fast.layoutLite r.layout) := by
+  unfold replayS at hr
+  split at hr
+  · simp at hr
+  rename_i layout R cs ρ s1 e1
+  split at hr
+  · simp at hr
+  rename_i out s2 e2
+  split_ifs at hr
+  obtain rfl := Option.some.inj hr
+  obtain ⟨lm, rows, hb⟩ := frontS_buildLayout (inv_seedState seed d π) e1
+  have := Extraction.Fast.buildLayoutLite_eq bytecode lm rows
+  rw [hb, Option.map_some] at this
+  exact (LeanVM.Cost.Bounds.buildLayoutLite_facts this).1
+
+
+/-! ## The roots' shapes -/
+
+/-- **The roots' heights and widths a run of the levels adds** after `pre` fold variables: one per
+level after the first, the next level's code. -/
+def levelRootsHW (μ : ℕ) : ℕ → List Whir.Level → List (ℕ × ℕ)
+  | pre, level :: next :: rest =>
+    (μ - (pre + level.fold) - next.fold + next.logInvRate, 3 * 2 ^ next.fold) ::
+      levelRootsHW μ (pre + level.fold) (next :: rest)
+  | _, _ => []
+
+/-- **The replay's roots' heights and widths**: the stack's, then the levels'. -/
+def replayHW (μ : ℕ) (levels : List Whir.Level) : List (ℕ × ℕ) :=
+  match levels with
+  | [] => []
+  | l :: _ => (μ - l.fold + l.logInvRate, 2 ^ l.fold) :: levelRootsHW μ 0 levels
+
+theorem foldRoundsS_folds : ∀ (n : ℕ) (d : WhirD) (lf : List E) (s : VerifierProgramState)
+    {r : (WhirD × List E) × VerifierProgramState}, foldRoundsS n d lf s = some r →
+    r.1.1.folds.length = d.folds.length + n
+  | 0, _, _, _, r, hr => by simp only [foldRoundsS, Option.some.injEq] at hr; subst hr; rfl
+  | n + 1, d, lf, s, r, hr => by
+    simp only [foldRoundsS] at hr
+    split at hr
+    · rename_i quad s2 e2
+      rw [foldRoundsS_folds n _ _ _ hr, List.length_append, List.length_singleton]
+      omega
+    · simp at hr
+
+theorem levelsS_rootsHW (H : Bytes → Option Digest) (μ ℓ₀ : ℕ) (cs : List StackD) (ρ : E) :
+    ∀ (i : ℕ) (levels : List Whir.Level) (d : WhirD) (s : VerifierProgramState)
+      {r : WhirOut × VerifierProgramState}, levelsS H μ ℓ₀ cs ρ i levels d s = some r →
+      ∃ added, r.2.roots = s.roots ++ added ∧
+        added.map (·.2) = levelRootsHW μ d.folds.length levels ∧
+        r.1.residual.length = 2 ^ (μ - (d.folds.length + (levels.map (·.fold)).sum))
+  | _, [], _, _, _, hr => by simp [levelsS] at hr
+  | i, [level], d, s, r, hr => by
+    simp only [levelsS] at hr
+    refine ⟨[], by rw [levelFinS_roots H μ ℓ₀ cs ρ i level d hr, List.append_nil], rfl, ?_⟩
+    unfold levelFinS at hr
+    split at hr
+    · simp at hr
+    rename_i d1 lf s1 e1
+    split at hr
+    · simp at hr
+    rename_i f s2 e2
+    obtain ⟨s3, -, rfl⟩ := Option.map_eq_some_iff.1 hr
+    have hf1 := foldRoundsS_folds _ _ _ _ e1
+    simp only at hf1
+    have hres : f.residual.length = 2 ^ (μ - d1.folds.length) := by
+      unfold finStepS at e2
+      split at e2
+      · simp at e2
+      rename_i residual t1 g1
+      split at e2
+      · simp at e2
+      obtain ⟨t, -, ht⟩ := Option.map_eq_some_iff.1 e2
+      rw [← (Prod.mk.inj ht).1]
+      exact readNS_length _ _ g1
+    simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, Nat.add_zero]
+    rw [hres, hf1]
+  | i, level :: next :: rest, d, s, r, hr => by
+    simp only [levelsS] at hr
+    split at hr
+    · simp at hr
+    rename_i lf d2 s2 e2
+    obtain ⟨t, ht, rfl⟩ := Option.map_eq_some_iff.1 hr
+    obtain ⟨added, ha, hhw, hres⟩ := levelsS_rootsHW H μ ℓ₀ cs ρ (i + 1) (next :: rest) d2 s2 ht
+    have hm : ∃ root, s2.roots = s.roots ++
+        [(root, μ - (d.folds.length + level.fold) - next.fold + next.logInvRate, 3 * 2 ^ next.fold)] ∧
+        d2.folds.length = d.folds.length + level.fold := by
+      unfold levelMidS at e2
+      split at e2
+      · simp at e2
+      rename_i d1 lf' s1 e1
+      obtain ⟨u, hu, hu'⟩ := Option.map_eq_some_iff.1 e2
+      obtain ⟨root, hroot⟩ := midStepS_roots H μ i level next _ lf' hu
+      have hf1 := foldRoundsS_folds _ _ _ _ e1
+      simp only at hf1
+      simp only [Prod.mk.injEq] at hu'
+      refine ⟨root, ?_, ?_⟩
+      · rw [← hu'.2, hroot, foldRoundsS_roots _ _ _ _ e1, hf1]
+      · rw [← hu'.1.2, glueMidD_folds, hf1]
+    obtain ⟨root, hs2, hd2⟩ := hm
+    refine ⟨(root, μ - (d.folds.length + level.fold) - next.fold + next.logInvRate,
+      3 * 2 ^ next.fold) :: added, ?_, ?_, ?_⟩
+    · simp only
+      rw [ha, hs2, List.append_assoc, List.singleton_append]
+    · simp only [List.map_cons, levelRootsHW, hhw, hd2]
+    · simp only at hres ⊢
+      rw [hres, hd2]
+      simp only [List.map_cons, List.sum_cons]
+      congr 2
+      omega
+
+
+theorem commitStackS_rootsHW {logN R : ℕ} {s s' : VerifierProgramState}
+    (hr : commitStackS logN R s = some s') :
+    ∃ level rest root, Whir.ladder logN R = some (level :: rest) ∧
+      s'.roots = s.roots ++ [(root, logN - level.fold + level.logInvRate, 2 ^ level.fold)] := by
+  unfold commitStackS at hr
+  split at hr
+  · simp at hr
+  · simp at hr
+  rename_i level rest e
+  simp only [levelShape] at hr
+  obtain ⟨root, hroots⟩ := commitS_roots hr
+  exact ⟨level, rest, root, e, hroots⟩
+
+theorem frontS_rootsHW {bytecode : List K} {publicInput second : Digest} {s : VerifierProgramState}
+    {L : ℕ} (h : Inv L s) {r : ((Layout × ℕ) × List StackD × E) × VerifierProgramState}
+    (hr : frontS bytecode publicInput second s = some r) :
+    ∃ level rest root, Whir.ladder r.1.1.1.stackLog r.1.1.2 = some (level :: rest) ∧
+      r.2.roots = s.roots ++
+        [(root, r.1.1.1.stackLog - level.fold + level.logInvRate, 2 ^ level.fold)] := by
+  unfold frontS at hr
+  split at hr
+  · simp at hr
+  rename_i layout R s1 e1
+  obtain ⟨k1, hl, -, hR⟩ := readSizesS_spec e1
+  simp only at k1 hl hR
+  unfold afterSizesS at hr
+  split at hr
+  · simp at hr
+  rename_i s2 e2
+  obtain ⟨i1, r1⟩ := k1 L h
+  obtain ⟨i2, -⟩ := commitStackS_spec i1 hl.2.2.2.2.2.1 e2
+  obtain ⟨level, rest, root, hlad, r2⟩ := commitStackS_rootsHW e2
+  obtain ⟨k3, e3, -, -⟩ := afterCommitS_ok i2 hl hr
+  obtain ⟨-, r3⟩ := k3 L i2
+  refine ⟨level, rest, root, ?_, ?_⟩
+  · rw [e3]; exact hlad
+  · rw [r3, r2, r1, e3]
+
+/-- **The replay's roots' heights and widths**, and its residual's length: the shape's. -/
+theorem replayS_hw (H : Bytes → Option Digest) (bytecode : List K) (seed d : Digest) (π : Proof)
+    {r : ReplayD} (hr : replayS H bytecode seed d π = some r) :
+    r.roots.map (·.2) = replayHW r.layout.stackLog r.levels ∧
+      r.out.residual.length = 2 ^ (r.layout.stackLog - (r.levels.map (·.fold)).sum) := by
+  unfold replayS at hr
+  split at hr
+  · simp at hr
+  rename_i layout R cs ρ s1 e1
+  split at hr
+  · simp at hr
+  rename_i out s2 e2
+  split_ifs at hr
+  obtain rfl := Option.some.inj hr
+  obtain ⟨level, rest, root, hlad, hroots⟩ := frontS_rootsHW (inv_seedState seed d π) e1
+  simp only at hlad hroots ⊢
+  rw [hlad, Option.getD_some]
+  unfold whirS at e2
+  rw [hlad] at e2
+  dsimp only at e2
+  split at e2
+  · simp at e2
+  rename_i quad s1' e1'
+  obtain ⟨added, ha, hhw, hres⟩ := levelsS_rootsHW H _ _ cs ρ 0 _ _ _ e2
+  refine ⟨?_, ?_⟩
+  · rw [ha, roundPlainS_roots e1', hroots]
+    simp only [seedState, List.nil_append, List.map_cons,
+      List.singleton_append, replayHW, hhw, List.length_nil]
+  · rw [hres]
+    simp
+
+
+/-! ## The backward pass's price over the shapes -/
+
+theorem inversionsPrice_eq (L : ℕ) : ∀ hw : List (ℕ × ℕ),
+    ErasureCost.inversionsPrice L hw =
+      2 * L * (hw.map fun x ↦ 2 ^ x.1).sum + ErasureCost.inversionsPrice 0 hw
+  | [] => by simp [ErasureCost.inversionsPrice]
+  | x :: hw => by
+    have ih := inversionsPrice_eq L hw
+    simp only [ErasureCost.inversionsPrice, ErasureCost.markedLeavesPrice, List.map_cons,
+      List.sum_cons] at ih ⊢
+    linear_combination ih
+
+/-- **The backward pass's price is linear in the lookup's.** -/
+theorem backwardTopPrice_eq (μ L : ℕ) (shape hw : List (ℕ × ℕ)) (g : ℕ) :
+    ErasureCost.backwardTopPrice μ L shape hw g =
+      2 * L * (hw.map fun x ↦ 2 ^ x.1).sum + ErasureCost.backwardTopPrice μ 0 shape hw g := by
+  unfold ErasureCost.backwardTopPrice
+  rw [inversionsPrice_eq L hw]
+  ring
+
+/-- **The backward pass at a shape**: the roots' leaves at most `2^29`, the price without the
+lookups at most `2^49`. -/
+def BackwardOk (μ : ℕ) (levels : List Whir.Level) : Bool :=
+  decide (((replayHW μ levels).map fun x ↦ 2 ^ x.1).sum ≤ 2 ^ 29) &&
+    decide (ErasureCost.backwardTopPrice μ 0 (levels.map fun l ↦ (l.fold, l.logInvRate))
+      (replayHW μ levels) (2 ^ (μ - (levels.map (·.fold)).sum)) ≤ 2 ^ 49)
+
+theorem backwardOk_table : ∀ μ < 31, ∀ R < 5,
+    ((Whir.ladder μ R).map fun levels ↦ BackwardOk μ levels).getD true = true := by
+  decide +kernel
 
 end
 
