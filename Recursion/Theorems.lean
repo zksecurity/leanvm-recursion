@@ -36,6 +36,8 @@ public import Recursion.Extractor.Reduce
 public import Recursion.Extractor.Interpolate
 public import Recursion.SecondDigest.Theorem
 public import Recursion.Decoder.Locator
+public import Recursion.ErasureCost.DecoderEq
+public import Recursion.ErasureCost.Figures
 
 /-!
 # The end theorem
@@ -141,6 +143,17 @@ word that agrees with a codeword of leanVM's code at every present column, with 
 distinct present columns, it returns the codeword's message. `erasureDecoderIsInterpolation`: on
 `2^κ` distinct columns it is the reference decoder `interpolate` at any values. Their axioms are
 Lean's three.
+
+`erasureLevelDecodeCompiled` is the erasure decoder of a level as a program of leanVM's cost
+machine (`Recursion/ErasureCost/`): in every program holding its bodies, the compiled
+`levelDecodeM` returns the lanes the decoder `decode` returns with the columns' locator, on `2^κ`
+strictly increasing columns below `2^(κ+R)`, within `levelDecodePrice κ R ℓ B`
+(`RecursionStatement/ErasureCost.lean`) for a reader of the word's values of price at most `B`.
+The parts' prices (`locatorC_cost`, `decodeLimbMC_cost`, `decodeMC_cost`, the transforms by any
+plan `planFwdQ_cost`, `planInvQ_cost`) and the machine's limb decoder's equality with
+`decodeLimb` (`decodeLimbM_eq`) are pinned with it, and `erasureDecoderFigures` evaluates the
+locator's and a limb's prices at the six codes of leanVM's largest admissible shape. Their axioms
+are Lean's three.
 -/
 
 namespace Recursion
@@ -396,6 +409,58 @@ theorem erasureDecoderIsInterpolation {κ R : ℕ} (hκR : κ + R < 64) {T : Lis
     (hlen : T.length = 2 ^ κ) (hlt : ∀ v ∈ T, v < 2 ^ (κ + R)) (y : ℕ → E) :
     Decoder.decode κ R (Decoder.locator κ R T) y = interpolate κ T y :=
   decode_eq_interpolate hκR ⟨hT, hlen, hlt⟩ y
+
+open LeanVM.Parameters in
+/-- **The erasure decoder of a level, compiled, with its price**: in every program holding its
+bodies, the compiled `levelDecodeM` on `2^κ` strictly increasing columns `T` below `2^(κ+R)`,
+`κ + R ≤ 40`, and a reader `Y` of the word's lanes of price at most `B` returns the lanes
+`levelDecodeM κ R ℓ T Y`, within `levelDecodePrice κ R ℓ B`; lane `u < 2^ℓ` at coefficient `j < 2^κ`
+is what the decoder `decode` returns with the columns' locator. -/
+theorem erasureLevelDecodeCompiled (P : Cost.MachineProgram)
+    (hP : Cost.Includes P ErasureCost.levelDecodeMC.costDeps) {κ R ℓ : ℕ} (hκR : κ + R ≤ 40)
+    (hℓ : ℓ < 64) (T : List ℕ) (hT : T.length = 2 ^ κ) (hs : T.Pairwise (· < ·))
+    (hlt : ∀ v ∈ T, v < 2 ^ (κ + R)) (Y : ℕ → ℕ → E) (YVal : Cost.MachineValue)
+    (hY : ∀ a b : ℕ, Cost.RunsApp P YVal [Cost.encodeValue a, Cost.encodeValue b]
+      (Cost.encodeValue (Y a b)))
+    (B : ℕ) (hB : ∀ a b : ℕ, Cost.appCost P YVal [Cost.encodeValue a, Cost.encodeValue b] ≤ B) :
+    Cost.RunsBody P ErasureCost.levelDecodeMC.costIdx
+        [Cost.encodeValue κ, Cost.encodeValue R, Cost.encodeValue ℓ, Cost.encodeValue T, YVal]
+        (Cost.encodeValue (ErasureCost.levelDecodeM κ R ℓ T Y))
+        (Cost.machineCost P ErasureCost.levelDecodeMC.costIdx
+          [Cost.encodeValue κ, Cost.encodeValue R, Cost.encodeValue ℓ, Cost.encodeValue T, YVal]) ∧
+      Cost.machineCost P ErasureCost.levelDecodeMC.costIdx
+          [Cost.encodeValue κ, Cost.encodeValue R, Cost.encodeValue ℓ, Cost.encodeValue T, YVal] ≤
+        ErasureCost.levelDecodePrice κ R ℓ B ∧
+      ∀ u < 2 ^ ℓ, ∀ j < 2 ^ κ, ((ErasureCost.levelDecodeM κ R ℓ T Y).getD u #[]).getD j 0 =
+        Decoder.decode κ R (Decoder.locator κ R T) (Y u) j :=
+  ⟨ErasureCost.levelDecodeMC.costSpec P hP κ R ℓ T Y YVal hY,
+    ErasureCost.levelDecodeMC_cost P hP hκR hℓ T hT hlt Y YVal hY B hB,
+    fun _ hu _ hj ↦ ErasureCost.levelDecodeM_getD hs hlt Y hu hj⟩
+
+/-- **The erasure decoder's figures at the largest shape**: the locator's and one limb's prices at
+the codes `(24, 4)`, `(20, 7)`, `(16, 10)`, `(12, 13)`, `(8, 16)`, `(4, 19)` of the ladder of a
+stack of `2^30` rows at the rate exponent `4`. -/
+theorem erasureDecoderFigures :
+    LeanVM.Parameters.Whir.ladderShape 30 4 =
+        [(6, 4), (4, 7), (4, 10), (4, 13), (4, 16), (4, 19)] ∧
+      ErasureCost.locatorPrice 24 4 = 2960368280177 ∧
+      ErasureCost.locatorPrice 20 7 = 588821153079 ∧
+      ErasureCost.locatorPrice 16 10 = 246455013661 ∧
+      ErasureCost.locatorPrice 12 13 = 117243388155 ∧
+      ErasureCost.locatorPrice 8 16 = 56397711881 ∧
+      ErasureCost.locatorPrice 4 19 = 27141615119 ∧
+      ErasureCost.decodeLimbPrice 24 4 = 776231458894 ∧
+      ErasureCost.decodeLimbPrice 20 7 = 336109507938 ∧
+      ErasureCost.decodeLimbPrice 16 10 = 160092066422 ∧
+      ErasureCost.decodeLimbPrice 12 13 = 77018808202 ∧
+      ErasureCost.decodeLimbPrice 8 16 = 37044586398 ∧
+      ErasureCost.decodeLimbPrice 4 19 = 17792256866 :=
+  ⟨ErasureCost.ladderShape_30_4, ErasureCost.locatorPrice_24_4, ErasureCost.locatorPrice_20_7,
+    ErasureCost.locatorPrice_16_10, ErasureCost.locatorPrice_12_13, ErasureCost.locatorPrice_8_16,
+    ErasureCost.locatorPrice_4_19, ErasureCost.decodeLimbPrice_24_4,
+    ErasureCost.decodeLimbPrice_20_7, ErasureCost.decodeLimbPrice_16_10,
+    ErasureCost.decodeLimbPrice_12_13, ErasureCost.decodeLimbPrice_8_16,
+    ErasureCost.decodeLimbPrice_4_19⟩
 
 end
 end Recursion
@@ -703,3 +768,39 @@ end Recursion
 /-- info: 'Recursion.erasureDecoderIsInterpolation' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Recursion.erasureDecoderIsInterpolation
+
+/-- info: 'Recursion.erasureLevelDecodeCompiled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.erasureLevelDecodeCompiled
+
+/-- info: 'Recursion.erasureDecoderFigures' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.erasureDecoderFigures
+
+/-- info: 'Recursion.ErasureCost.locatorC_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.ErasureCost.locatorC_cost
+
+/-- info: 'Recursion.ErasureCost.decodeLimbMC_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.ErasureCost.decodeLimbMC_cost
+
+/-- info: 'Recursion.ErasureCost.decodeMC_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.ErasureCost.decodeMC_cost
+
+/-- info: 'Recursion.ErasureCost.levelDecodeMC_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.ErasureCost.levelDecodeMC_cost
+
+/-- info: 'Recursion.ErasureCost.planFwdQ_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.ErasureCost.planFwdQ_cost
+
+/-- info: 'Recursion.ErasureCost.planInvQ_cost' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.ErasureCost.planInvQ_cost
+
+/-- info: 'Recursion.ErasureCost.decodeLimbM_eq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.ErasureCost.decodeLimbM_eq
