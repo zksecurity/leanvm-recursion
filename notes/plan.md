@@ -25,7 +25,7 @@ Decisions taken:
 6. The salted guest and its correctness proof, in the fork. It removes the guest hypothesis.
 6a. Plan for step 6: [salted-guest.md](salted-guest.md). The Rust verifier, prover and guest source first, on a branch of the fork, then the generated data, the unchanged proof families, the changed families callees first, the decoder and the instance.
 7. README, `docs/` and the report rewritten around the salted theorem. Done for the documents. Open: the Lean code of the theorem on a random message and what only it uses removed.
-8. Awareness in the form the erasure-decoding extractor needs has no bound in the random-permutation model; the former form had one. To be proved, with the list read off the adversary's queries.
+8. Awareness against an ideal permutation. Done without advice: with the list read off the adversary's queries, awareness fails with probability at most `e·2^-128 + 10e²·2^-256 + e²·2^-508`, alone, jointly with the proof game, and when the adversary appends a list of its own (`saltedAwarenessTheorems`). With preset edges or advice the statement is false for the list as leanVM's extractor reads a query log: one stored edge from a capacity-zero state to a capacity-zero state hides every later chain (`ReplayShadowed`). Open: awareness with advice for a list the adversary outputs, or for a reading of the queries that no other path can hide.
 
 ## To say plainly in the README when it is rewritten
 
