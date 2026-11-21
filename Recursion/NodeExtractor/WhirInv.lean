@@ -17,7 +17,7 @@ public import Recursion.NodeExtractor.ArithCost
   rest keep the roots (`*_inv`).
 * What the moves return: the query positions are below `2^64` and at most as many as asked
   (`sampleQueriesS_lt`, `length_sampleQueriesS_le`); an opening returns one row of the root's width
-  per position (`queryS_rows`).
+  per position (`queryS_inv`).
 * `LadderOk μ levels`: at most six levels, folds at most `6`, the deeper levels' folds at most `4`,
   rate exponents at most `20`, at most `226` positions, the folds summing to at most `μ` and leaving
   at most `5` variables. Every ladder of a stack of at most `2^30` rows has it (`ladderOk_of_ladder`,
