@@ -841,6 +841,117 @@ theorem levelMidSC_cost (hP : Includes P levelMidSC.costDeps) (H : Bytes → Opt
       omega)
   omega
 
+/-- **The levels of the opening**, `k` of them, `n` stacked claims. -/
+def levelsPrice (k n Hc L : ℕ) : ℕ := k * (levelMidPrice Hc L + 100) + levelFinPrice n Hc L + 20
+
+theorem levelsSC_cost (hP : Includes P levelsSC.costDeps) (H : Bytes → Option Digest)
+    (hVal : MachineValue) (hH : ∀ x, RunsApp P hVal [encodeValue x] (encodeValue (H x))) (Hc : ℕ)
+    (hHc : ∀ x : Bytes, x.length ≤ 512 → appCost P hVal [encodeValue x] ≤ Hc)
+    (μ ℓ₀ : ℕ) (cs : List StackD) (ρ : E) {L : ℕ} (hμ : μ ≤ 30) (hcs : cs.length < 2 ^ 63)
+    (hc : ∀ c ∈ cs, c.Ok 64) (hℓ : ℓ₀ ≤ 64) :
+    ∀ (i : ℕ) (levels : List Whir.Level) (d : WhirD) (s : VerifierProgramState), Inv L s →
+      s.roots.length + levels.length ≤ 7 → WhirOk d → d.glued.length + 2 * levels.length ≤ 15 →
+      d.folds.length + (levels.map (·.fold)).sum ≤ μ → μ ≤ d.folds.length + (levels.map (·.fold)).sum + 5 →
+      (∀ l ∈ levels, l.fold ≤ 6 ∧ l.logInvRate ≤ 20 ∧ l.queries ≤ 226) → (∀ l ∈ levels.tail, l.fold ≤ 4) →
+      i + levels.length < 2 ^ 64 →
+      machineCost P levelsSC.costIdx [hVal, encodeValue μ, encodeValue ℓ₀, encodeValue cs, encodeValue ρ,
+        encodeValue i, encodeValue levels, encodeValue d, encodeValue s] ≤
+        levelsPrice levels.length cs.length Hc L
+  | i, [], d, s, _, _, _, _, _, _, _, _, _ => by
+    rw [levelsSC.costEq_nil P hP H hVal hH]; unfold levelsPrice; omega
+  | i, [level], d, s, h, hr, hd, hg, hf1, hf2, hl, _, hi => by
+    rw [levelsSC.costEq_cons P hP H hVal hH]
+    simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, Nat.add_zero,
+      List.length_cons, List.length_nil] at hr hg hf1 hf2 hi ⊢
+    obtain ⟨b1, b2, b3⟩ := hl level List.mem_cons_self
+    have := levelFinSC_cost P (by includes) H hVal hH Hc hHc μ ℓ₀ cs ρ i level d s h (by omega) hd
+      (by omega) hμ hf1 hf2 b1 b2 b3 (by omega) hcs hc hℓ
+    unfold levelsPrice
+    omega
+  | i, level :: next :: rest, d, s, h, hr, hd, hg, hf1, hf2, hl, ht, hi => by
+    rw [levelsSC.costEq_cons P hP H hVal hH]
+    simp only
+    simp only [List.map_cons, List.sum_cons, List.length_cons] at hr hg hf1 hf2 hi
+    obtain ⟨b1, b2, b3⟩ := hl level List.mem_cons_self
+    obtain ⟨n1, n2, n3⟩ := hl next (List.mem_cons_of_mem _ List.mem_cons_self)
+    have n4 := ht next List.mem_cons_self
+    have c1 := levelMidSC_cost P (by includes) H hVal hH Hc hHc μ i level next d s h (by omega) hd hμ
+      (by omega) b1 b2 b3 n4 n2 (by omega)
+    unfold levelsPrice
+    rcases h1 : levelMidS H μ i level next d s with _ | ⟨⟨lf, d2⟩, s2⟩
+    · simp only [List.length_cons]
+      have := Nat.zero_le ((rest.length + 1 + 1) * (levelMidPrice Hc L + 100))
+      have e : (rest.length + 1 + 1) * (levelMidPrice Hc L + 100) =
+          (rest.length + 1) * (levelMidPrice Hc L + 100) + (levelMidPrice Hc L + 100) := by ring
+      omega
+    simp only
+    obtain ⟨i2, r2, hd2, f2, g2⟩ := levelMidS_spec H μ i level next d h hd (by omega) hμ (by omega) b1 b2 b3
+      n4 n2 h1
+    simp only at r2 hd2 f2 g2
+    have hrec := levelsSC_cost hP H hVal hH Hc hHc μ ℓ₀ cs ρ hμ hcs hc hℓ (i + 1) (next :: rest) d2 s2 i2
+      (by simp only [List.length_cons]; omega) hd2 (by simp only [List.length_cons]; omega)
+      (by simp only [List.map_cons, List.sum_cons]; omega) (by simp only [List.map_cons, List.sum_cons]; omega)
+      (fun l hl' ↦ hl l (List.mem_cons_of_mem _ hl'))
+      (fun l hl' ↦ ht l (List.mem_cons_of_mem _ hl')) (by simp only [List.length_cons]; omega)
+    have c2 := optionMap_cost P (by includes) _ (.closure levelsSC.lam0.costIdx [encodeValue lf])
+      (fun r ↦ RunsApp.of_spec (levelsSC.lam0.costSpec P (by includes) lf r)) 30
+      (levelsS H μ ℓ₀ cs ρ (i + 1) (next :: rest) d2 s2) (fun r _ ↦ by
+        simp only [appCost_fn, List.cons_append, List.nil_append]
+        rw [levelsSC.lam0.costEq P (by includes)]
+        simp)
+    unfold levelsPrice at hrec
+    simp only [List.length_cons] at hrec ⊢
+    rw [limbs_of_lt (by omega : i + 1 < 2 ^ 64), limbs_of_lt (by omega : i < 2 ^ 64)]
+    have e : (rest.length + 1 + 1) * (levelMidPrice Hc L + 100) =
+        (rest.length + 1) * (levelMidPrice Hc L + 100) + (levelMidPrice Hc L + 100) := by ring
+    omega
+
+/-- **The WHIR opening** (`whirS`), `n` stacked claims, the hash at most `Hc` on inputs of at most
+`512` bytes, leaf indices of at most `L` limbs. -/
+def whirPrice (n Hc L : ℕ) : ℕ := 3496 + 2 * (1400 * n + 70) + roundPrice 3 + levelsPrice 6 n Hc L + 200
+
+theorem whirSC_cost (hP : Includes P whirSC.costDeps) (H : Bytes → Option Digest)
+    (hVal : MachineValue) (hH : ∀ x, RunsApp P hVal [encodeValue x] (encodeValue (H x))) (Hc : ℕ)
+    (hHc : ∀ x : Bytes, x.length ≤ 512 → appCost P hVal [encodeValue x] ≤ Hc)
+    (μ R : ℕ) (cs : List StackD) (ρ : E) {L : ℕ} (s : VerifierProgramState) (h : Inv L s)
+    (hr : s.roots.length ≤ 1) (hμ : μ ≤ 30) (hR : R < 2 ^ 64) (hcs : cs.length < 2 ^ 63)
+    (hc : ∀ c ∈ cs, c.Ok 64) :
+    machineCost P whirSC.costIdx [hVal, encodeValue μ, encodeValue R, encodeValue cs, encodeValue ρ,
+      encodeValue s] ≤ whirPrice cs.length Hc L := by
+  rw [whirSC.costEq P hP H hVal hH]
+  have c1 := ladder_cost P (by includes) μ R (by omega) hR
+  have c2 := batchedTDC_cost P (by includes) cs ρ hcs
+  unfold whirPrice
+  rcases h1 : Whir.ladder μ R with _ | levels
+  · simp only; omega
+  simp only
+  obtain ⟨hl1, hl2, hl3, hl4, hl5⟩ := ladderOk_of_ladder h1
+  have c3 := roundPlainSC_cost P (by includes) 3 (batchedTD cs ρ) s (by norm_num) h.1
+  rcases h3 : roundPlainS 3 (batchedTD cs ρ) s with _ | ⟨quad, s1⟩
+  · simp only
+    have := Nat.zero_le (levelsPrice 6 cs.length Hc L)
+    omega
+  simp only
+  obtain ⟨i1, e1⟩ := roundPlainS_inv h h3
+  have hq := roundPlainS_length (by norm_num) h3
+  simp only at e1 hq
+  have hℓ : (levels.head?.map (·.fold)).getD 0 ≤ 64 := by
+    cases levels with
+    | nil => simp
+    | cons l rest => simp only [List.head?_cons, Option.map_some, Option.getD_some]; have := (hl2 l List.mem_cons_self).1; omega
+  have c4 := levelsSC_cost P (by includes) H hVal hH Hc hHc μ ((levels.head?.map (·.fold)).getD 0) cs ρ hμ hcs hc
+    hℓ 0 levels ⟨batchedTD cs ρ, quad, [], []⟩ s1 i1 (by rw [e1]; omega)
+    ⟨by simp only; omega, by simp, by simp, by simp⟩ (by simp only [List.length_nil]; omega)
+    (by simp only [List.length_nil]; omega) (by simp only [List.length_nil]; omega) hl2 hl3 (by omega)
+  have c4' : levelsPrice levels.length cs.length Hc L ≤ levelsPrice 6 cs.length Hc L := by
+    unfold levelsPrice; exact Nat.add_le_add_right (Nat.add_le_add_right (Nat.mul_le_mul_right _ hl1) _) _
+  have c5 := optionMap_cost P (by includes) _ (.closure whirSC.lam0.costIdx [])
+    (fun x ↦ RunsApp.of_spec (whirSC.lam0.costSpec P (by includes) x)) 10 levels.head? (fun x _ ↦ by
+      rw [appCost_fn, List.nil_append, whirSC.lam0.costEq P (by includes)]; simp)
+  rcases levels with _ | ⟨l, rest⟩
+  · simp only [List.head?_nil, Option.map_none, Option.getD_none] at c4 c5 ⊢; omega
+  · simp only [List.head?_cons, Option.map_some, Option.getD_some] at c4 c5 ⊢; omega
+
 end
 
 end Recursion.NodeExtractor
