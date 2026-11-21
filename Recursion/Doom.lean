@@ -9,7 +9,9 @@ module
 public import RecursionStatement.Doom
 public import Recursion.Doom.Whir
 public import Recursion.Doom.Cert
-public import Recursion.Check
+public import Recursion.Core
+public import RecursionStatement.Events
+public import LeanVM.Protocol.Extraction.Merkle
 public import Recursion.Escape
 
 /-!

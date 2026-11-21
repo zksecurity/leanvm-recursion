@@ -5,7 +5,6 @@
   axioms.
 -/
 
-import Recursion.Rpm.Core
 import Recursion.Split.SegTest
 import RecursionStatement.SplitGuest
 import Recursion.Salted.Ideal.Rpm

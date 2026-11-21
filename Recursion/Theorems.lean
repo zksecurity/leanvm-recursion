@@ -7,19 +7,14 @@
 
 module
 
-public import Recursion.TreeProgram.Run
 public import Recursion.RootGuard
 public import Recursion.HashReads
 public import Recursion.Aggregation
-public import Recursion.Check
-public import Recursion.Generic
 public import Recursion.BadChallenges
-public import Recursion.Density
 public import Recursion.Seg.Test
 public import Recursion.Seg.Guard
 public import Recursion.Seg.Sparse
 public import Recursion.Seg.Perm
-public import LeanVM.Cost.Bounds.Guest.Budget
 public import Recursion.Salted.Soundness
 public import Recursion.Salted.Evaluations
 public import Recursion.Extractor.Replay
