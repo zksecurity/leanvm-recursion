@@ -21,12 +21,13 @@ is the payloads of the keyed inputs under `σ` that the adversary's log answers
 (`mem_queriedList`). On the ordered log `ℓ`, with the adversary's prefix `ℓA`:
 
 * **The derived log** (`derive`, `Recursion/Salted/Proof/Derived.lean`) under the log's own seed `σ`
-  reads a keyed input under `σ` at its payload; the list's table at the answers under `σ` is the
-  table of the hash inputs of the derived prefix (`listedTable_queried`).
+  reads a keyed input under `σ` at its payload; for a list that holds the payloads the adversary's
+  log answers, the list's table at the answers under `σ` lies between the table of the hash inputs
+  of the derived prefix and the derived log's answers.
 * **The listed run is the run of the log** (`listed_eq₂`, leanVM's word stability through
   `Recursion.Rom.listed_eq`'s argument at the verifier with a second public digest): without a
   failure of the derived log, and with no hash answer of the check past the adversary's log equal to
-  a root of the proof (`Hits`), the verifier accepts through the derived prefix's inputs, with the
+  a root of the proof (`Hits`), the verifier accepts through every table between the two, with the
   history of the whole derived log. So `Unlisted` does not hold, and every other event of
   `QueriedEventsWith` is an event on the history read through all of the derived log's hash inputs:
   the potential on the derived log is one (`one_le_pot_of_event`).
@@ -36,11 +37,14 @@ is the payloads of the keyed inputs under `σ` that the adversary's log answers
   `2^-128` per query in expectation (`derivedPot_logStepBelow`): the query group's positions are
   fresh answers, drawn after the word is fixed.
 
-`queried_hits_or_pot` is this on one log. The probability (`saltedQueriedEventsRpm`) adds the
+`queried_hits_or_pot` is this on one log. The probability (`saltedQueriedEvents_le`, for every list
+that holds the list read off the queries) adds the
 potential's bound on at most `N = Q + w` queries, `N · (2^-128 + 6N/2^256)` (`prob_derivedPot_le`),
 the hits of the at most `4w` roots of the checked proofs by the at most `w` answers of the check,
 `w · 4w/2^256` (`prEvent_logged2T_hits_le`, `length_proofRecordRoots_le`), and the transfer's term.
-`saltedAwarenessRpm` is its part for the two events of awareness.
+`saltedQueriedEventsRpm` is it at the list read off the queries, `saltedJoinedListRpm` at that list
+followed by the adversary's own, and `saltedAwarenessRpm` is its part for the two events of
+awareness.
 -/
 
 namespace Recursion.Salted
@@ -106,31 +110,45 @@ theorem seedRun_listed₂ (prog : LeanIsaProgram) (input : SecondDigest.PublicIn
 
 /-- **The listed run is the run of the log**, at the verifier with a second public digest: without
 failure, if no entry past the `k`-th answers a root of the proof, a proof accepted with the log's
-hash answers, and any permutation answers, is accepted with the hash answers the list of the first
-`k` entries' inputs explains, with the same history. -/
+hash answers, and any permutation answers, is accepted with every table of answers between the
+answers the list of the first `k` entries' inputs explains and the log's, with the same history. -/
 theorem listed_eq₂ {Y : Type} {σs : Seeds Y} {prog : LeanIsaProgram}
     {input : SecondDigest.PublicInput₂} {π : Proof} {ℓ : Log} {k : ℕ}
-    {F : KeccakState → Option KeccakState}
+    {F : KeccakState → Option KeccakState} {H₂ : Bytes → Option Digest}
     (hf : ¬ Fail σs ℓ) (hb : RootsBefore π ℓ k)
+    (h₁ : ∀ x v, listedTable prog (lookH ℓ) (hIns (ℓ.take k)) x = some v → H₂ x = some v)
+    (h₂ : ∀ x v, H₂ x = some v → lookH ℓ x = some v)
     (hacc : Rom.verify (lookH ℓ) F (SecondDigest.seedOf₂ prog input)
       (SecondDigest.programOf₂ prog input) π = some true) :
-    Rom.verify (listedTable prog (lookH ℓ) (hIns (ℓ.take k))) F (SecondDigest.seedOf₂ prog input)
-        (SecondDigest.programOf₂ prog input) π = some true ∧
-      listedHistory (SecondDigest.seededSecondDigest prog input) (lookH ℓ) F (hIns (ℓ.take k)) π =
+    Rom.verify H₂ F (SecondDigest.seedOf₂ prog input) (SecondDigest.programOf₂ prog input) π =
+        some true ∧
+      extractedHistory H₂ F (SecondDigest.seedOf₂ prog input) (SecondDigest.programOf₂ prog input)
+          π =
         extractedHistory (lookH ℓ) F (SecondDigest.seedOf₂ prog input)
           (SecondDigest.programOf₂ prog input) π := by
-  set Hl := listedTable prog (lookH ℓ) (hIns (ℓ.take k))
   have hmoves : ∀ {b : Bool} {s' : VerifierProgramState} {hist : List Ev} {seed : KeccakState},
       xrun (lookH ℓ) F (SecondDigest.programOf₂ prog input)
         ⟨⟨seed, []⟩, π.stream, π.openings, []⟩ [] = some (b, s', hist) →
-      ∀ r ∈ s'.roots, Moves (lookH ℓ) Hl r := fun hx r hr ↦
-    moves_listed prog hf (hEntriesBefore_of (hb r.1 (roots_mem_proofRoots₂ hx r hr)))
-  have hseed : (SecondDigest.seedOf₂ prog input).run Hl F =
-      (SecondDigest.seedOf₂ prog input).run (lookH ℓ) F := seedRun_listed₂ _ _ _ _ _
+      ∀ r ∈ s'.roots, Moves (lookH ℓ) H₂ r := by
+    intro b s' hist seed hx r hr
+    have hm := moves_listed prog hf (hEntriesBefore_of (hb r.1 (roots_mem_proofRoots₂ hx r hr)))
+    have hop : ∀ q o, openOneWithHash (m := Option) (lookH ℓ) r.1 r.2.1 r.2.2 q o = some true →
+        openOneWithHash (m := Option) H₂ r.1 r.2.1 r.2.2 q o = some true :=
+      fun q o h ↦ openOne_mono h₁ (hm.1 q o h)
+    refine ⟨hop, ?_⟩
+    funext p
+    show pickLeaf _ = pickLeaf _
+    have heq : (fun o ↦ openOneWithHash (m := Option) H₂ r.1 r.2.1 r.2.2 p o = some true) =
+        (fun o ↦ openOneWithHash (m := Option) (lookH ℓ) r.1 r.2.1 r.2.2 p o = some true) :=
+      funext fun o ↦ propext ⟨openOne_mono h₂, hop p o⟩
+    rw [heq]
+  have hseed : ∀ seed, (SecondDigest.seedOf₂ prog input).run (lookH ℓ) F = some seed →
+      (SecondDigest.seedOf₂ prog input).run H₂ F = some seed := fun seed hs ↦
+    seedRun_mono h₁ (fun _ _ h ↦ h) ((seedRun_listed₂ prog input (lookH ℓ) F _).trans hs)
   refine ⟨?_, ?_⟩
   · simp only [Rom.verify, bind, Option.bind_eq_some_iff] at hacc ⊢
     obtain ⟨seed, hs, hacc⟩ := hacc
-    refine ⟨seed, hseed.trans hs, ?_⟩
+    refine ⟨seed, hseed seed hs, ?_⟩
     simp only [runProofWithHash, bind, Option.bind_eq_some_iff] at hacc ⊢
     obtain ⟨o, ho, hacc⟩ := hacc
     rcases o with _ | ⟨b, s'⟩
@@ -138,16 +156,15 @@ theorem listed_eq₂ {Y : Type} {σs : Seeds Y} {prog : LeanIsaProgram}
     · obtain ⟨hist, hx⟩ := xrun_of_run (lookH ℓ) F _ _ [] ho
       exact ⟨some (b, s'), runWithHash_transfer F _ _ ho (hmoves hx), hacc⟩
   · obtain ⟨seed, s, hs, hx⟩ := xrun_of_verify hacc
-    have hx' : xrun Hl F (SecondDigest.programOf₂ prog input)
+    have hx' : xrun H₂ F (SecondDigest.programOf₂ prog input)
         ⟨⟨seed, []⟩, π.stream, π.openings, []⟩ [] = some (true, s,
           extractedHistory (lookH ℓ) F (SecondDigest.seedOf₂ prog input)
             (SecondDigest.programOf₂ prog input) π) :=
       xrun_transfer F _ _ _ hx (hmoves hx)
-    have hseed' : (SecondDigest.seedOf₂ prog input).run Hl F = some seed := hseed.trans hs
+    have hseed' := hseed seed hs
     have hx2 := hx
     unfold extractedHistory at hx2
-    simp only [Hl] at hx' hseed'
-    unfold listedHistory extractedHistory extractedFrom
+    unfold extractedHistory extractedFrom
     rw [hseed', hs]
     simp only [hx', hx2]
     rfl
@@ -235,7 +252,7 @@ theorem queried_hits_or_pot (G : SaltedGuest) (salt : Salt) (w : ℕ) (a : Recor
     {ℓA ℓ ℓV : Log} (hpre : ℓA <+: ℓ)
     (hH : ∀ x d, lookH ℓV x = some d → lookH ℓ x = some d)
     (hF : ∀ s u, lookF ℓV s = some u → lookF ℓ s = some u)
-    (L : Digest → List Bytes) (hL : ∀ σ x, x ∈ L σ ↔ lookH ℓA (keyedInput σ x) ≠ none)
+    (L : Digest → List Bytes) (hL : ∀ σ x, lookH ℓA (keyedInput σ x) ≠ none → x ∈ L σ)
     (hw : a.evaluations G ≤ w)
     (hev : QueriedEventsWith (coreViewHash ℓV fun x ↦ lookH ℓA x) (lookF ℓV) G salt L a.proofs) :
     Hits (proofRecordRoots G w a) ℓA ℓ ∨
@@ -306,48 +323,57 @@ theorem queried_hits_or_pot (G : SaltedGuest) (salt : Salt) (w : ℕ) (a : Recor
     intro r hr y hy
     obtain ⟨y₀, hy₀⟩ := mem_drop_derive _ hpre hy
     exact hhit ⟨y₀, r, mem_proofRecordRoots hw hp hr, hy₀⟩
-  obtain ⟨hl, hhist⟩ := listed_eq₂ (σs := SecondDigest.leanVmSeeds₂) hf hb hmid
-  rw [htake] at hl hhist
-  have htab : listedTable prog answers (L σ) = listedTable prog (lookH ℓ') (hIns ℓA') := by
-    funext x
-    simp only [listedTable, listedAnswers]
-    by_cases hx : x = iv
-    · rw [ite_eq_left (hx ▸ List.mem_cons_self), ite_eq_left (hx ▸ List.mem_cons_self), hx, hiv']
-      simp [answers, keyedAnswersWith, iv]
-    · have hmem : x ∈ iv :: L σ ↔ x ∈ iv :: hIns ℓA' := by
-        simp only [List.mem_cons, hx, false_or, hL, mem_hIns_iff', ℓA',
-          lookH_derive_keyed hs σ ℓA hx]
-      by_cases hm : x ∈ iv :: L σ
-      · rw [ite_eq_left hm, ite_eq_left (hmem.1 hm)]
+  have h₁ : ∀ x v, listedTable prog (lookH ℓ') (hIns (ℓ'.take ℓA'.length)) x = some v →
+      listedTable prog answers (L σ) x = some v := by
+    rw [htake]
+    intro x v hx
+    simp only [listedTable, listedAnswers] at hx ⊢
+    split at hx
+    · by_cases hxi : x = iv
+      · rw [ite_eq_left (hxi ▸ List.mem_cons_self)]
+        rw [hxi, hiv'] at hx
+        cases hx
+        simp [answers, keyedAnswersWith, hxi, iv]
+      · rename_i hm
+        have hx' : x ∈ hIns ℓA' := (List.mem_cons.1 hm).resolve_left hxi
         have hk : lookH ℓA (keyedInput σ x) ≠ none := by
-          simpa only [List.mem_cons, hx, false_or, hL] using hm
-        obtain ⟨v, hv⟩ := Option.ne_none_iff_exists'.1 (hHA _ hk)
+          rw [← lookH_derive_keyed hs σ ℓA hxi]
+          exact (mem_hIns_iff' ℓA' x).1 hx'
+        rw [ite_eq_left (List.mem_cons_of_mem _ (hL σ x hk))]
+        obtain ⟨v', hv'⟩ := Option.ne_none_iff_exists'.1 (hHA _ hk)
         have hax : answers x = H (keyedInput σ x) := by
           simp only [answers, keyedAnswersWith, keyedHashWith]
           split
           · rename_i h
-            exact absurd h hx
+            exact absurd h hxi
           · rfl
-        rw [hax, hv, lookH_derive_keyed hs σ ℓ hx, hle _ _ hv]
-      · rw [ite_eq_right hm, ite_eq_right (fun h ↦ hm (hmem.2 h))]
+        rw [lookH_derive_keyed hs σ ℓ hxi, hle _ _ hv'] at hx
+        rw [hax, hv', hx]
+    · cases hx
+  have h₂ : ∀ x v, listedTable prog answers (L σ) x = some v → lookH ℓ' x = some v := by
+    intro x v hx
+    simp only [listedTable, listedAnswers] at hx
+    split at hx
+    · exact hans x v hx
+    · cases hx
+  obtain ⟨hl, hhist⟩ := listed_eq₂ (σs := SecondDigest.leanVmSeeds₂) hf hb h₁ h₂ hmid
   have hhist' : listedHistory V answers (lookF ℓV) (L σ) p.2 =
       listedHistory V (lookH ℓ') (lookF ℓ') (hIns ℓ') p.2 := by
     have e1 : listedHistory V answers (lookF ℓV) (L σ) p.2 =
-        listedHistory V (lookH ℓ') (lookF ℓV) (hIns ℓA') p.2 := by
-      unfold listedHistory
-      rw [htab]
+        extractedHistory (lookH ℓ') (lookF ℓV) (SecondDigest.seedOf₂ prog input)
+          (SecondDigest.programOf₂ prog input) p.2 := hhist
     have e2 : listedHistory V (lookH ℓ') (lookF ℓ') (hIns ℓ') p.2 =
         extractedHistory (lookH ℓ') (lookF ℓ') (SecondDigest.seedOf₂ prog input)
           (SecondDigest.programOf₂ prog input) p.2 := by
       unfold listedHistory
       rw [listedTable_hIns]
-    rw [e1, hhist, e2]
+    rw [e1, e2]
     exact extractedHistory_mono hFl hmid
   have hev' : BadGroup V (lookH ℓ') (lookF ℓ') (hIns ℓ') p.2 ∨
       ∃ i, QueryPassAt V (lookH ℓ') (lookF ℓ') (hIns ℓ') p.2 i := by
     rcases hev with ⟨-, hnot⟩ | ⟨i, ⟨-, o, ho, hq⟩, -⟩ | ⟨-, h₁, h₂, hp₂, hb₁, hg, hbad⟩ |
         ⟨i, ⟨-, o, ho, hq⟩, -⟩
-    · exact absurd (by rw [htab]; exact hl) hnot
+    · exact absurd hl hnot
     · rw [hhist'] at ho hq
       exact Or.inr ⟨i, hacc, o, ho, hq⟩
     · rw [hhist'] at hp₂
@@ -401,9 +427,20 @@ theorem awarenessBound_le (w N : ℕ) (hw : w ≤ N) :
     _ = N * proofError + 10 * (N : ℝ≥0∞) ^ 2 * 2⁻¹ ^ 256 + (N : ℝ≥0∞) ^ 2 * 2⁻¹ ^ 508 := by
         ring
 
-/-- **The events of a proof at the list read off the queries, against an ideal permutation.** -/
-theorem saltedQueriedEventsRpm : SaltedQueriedEventsRpm := by
-  intro G B Q hB w salt
+/-- **The events of a proof at a list that holds the queries, against an ideal permutation**: for
+lists `list a T seed`, of the records `a`, the transcript `T` and the seed, that hold the list read
+off the transcript, the events of `QueriedEventsWith` at them have at most the probability
+`idealAwarenessBound (Q + w)`. -/
+theorem saltedQueriedEvents_le (list : Records → PermutationTranscript → Digest → List Bytes)
+    (hlist : ∀ a T seed x, x ∈ queriedList seed T → x ∈ list a T seed)
+    (G : SaltedGuest) (B : Salt × Digest → OracleComp Common.RandomPermutationOracles Records)
+    (Q : ℕ) (hB : ∀ x, Common.QueryCostAtMost (B x) Common.permutationCallCost Q) (w : ℕ)
+    (salt : Salt) :
+    Pr{let z ← saltedExperiment G B salt w (proofCheck G salt)}[
+      z.1.1.evaluations G ≤ w ∧
+        QueriedEventsWith (seenAnswers z.1.2.2 z.2) (lookF z.1.2.2) G salt (list z.1.1 z.2)
+          z.1.1.proofs] ≤
+      idealAwarenessBound ((Q + w : ℕ) : ℝ≥0∞) := by
   by_cases hw : seedBlocks G ≤ w
   swap
   · refine le_of_eq_of_le (prEvent_eq_zero_of_forall_mem_support _ _ fun z _ ⟨hz, _⟩ ↦ ?_) bot_le
@@ -423,7 +460,7 @@ theorem saltedQueriedEventsRpm : SaltedQueriedEventsRpm := by
       · trivial
   set E := fun (a : Records) (v : Unit × Log) (t : Bytes → Option Digest) ↦
     a.evaluations G ≤ w ∧ ∃ L : Digest → List Bytes,
-      (∀ σ x, x ∈ L σ ↔ t (keyedInput σ x) ≠ none) ∧
+      (∀ σ x, t (keyedInput σ x) ≠ none → x ∈ L σ) ∧
         QueriedEventsWith (coreViewHash v.2 t) (lookF v.2) G salt L a.proofs
   obtain ⟨A', hA', h1⟩ := rpmT_le_rom (seededAdversary G B salt) (seedBlocks G + Q)
     (cost_seededAdversary G hB salt) V hVd (w - seedBlocks G) (fun r ↦ hashBlocks_eq ▸ hVc r) E
@@ -467,14 +504,24 @@ theorem saltedQueriedEventsRpm : SaltedQueriedEventsRpm := by
     exact_mod_cast Nat.sub_le w (seedBlocks G)
   have hstep : Pr{let z ← saltedExperiment G B salt w (proofCheck G salt)}[
       z.1.1.evaluations G ≤ w ∧ QueriedEventsWith (seenAnswers z.1.2.2 z.2) (lookF z.1.2.2) G salt
-        (fun seed ↦ queriedList seed z.2) z.1.1.proofs] ≤
+        (list z.1.1 z.2) z.1.1.proofs] ≤
       Pr{let z ← runAdversaryThen (seededAdversary G B salt) V}[
         E z.1.1 z.1.2 (lookupEvaluation (keccakEvaluationsOfTranscript z.2))] :=
-    prEvent_mono _ _ _ fun z hz ↦ ⟨hz.1, fun σ ↦ queriedList σ z.2,
-      fun σ x ↦ (mem_queriedList σ z.2 x).trans (mem_inputs_iff _ _), hz.2⟩
+    prEvent_mono _ _ _ fun z hz ↦ ⟨hz.1, list z.1.1 z.2,
+      fun σ x hx ↦ hlist _ _ σ x ((mem_queriedList σ z.2 x).2 ((mem_inputs_iff _ _).2 hx)), hz.2⟩
   refine hstep.trans ?_
   refine (h1.trans (add_le_add (hrom.trans (add_le_add hwle le_rfl)) le_rfl)).trans ?_
   exact awarenessBound_le w (Q + w) (by omega)
+
+/-- **The events of a proof at the list read off the queries, against an ideal permutation.** -/
+theorem saltedQueriedEventsRpm : SaltedQueriedEventsRpm :=
+  saltedQueriedEvents_le (fun _ T seed ↦ queriedList seed T) (fun _ _ _ _ h ↦ h)
+
+/-- **The events of a proof at the adversary's list joined with its queries, against an ideal
+permutation.** -/
+theorem saltedJoinedListRpm : SaltedJoinedListRpm :=
+  saltedQueriedEvents_le (fun a T seed ↦ queriedList seed T ++ a.proofs.list)
+    (fun _ _ _ _ h ↦ List.mem_append_left _ h)
 
 /-- **Awareness against an ideal permutation, with the list the adversary's queries.** -/
 theorem saltedAwarenessRpm : SaltedAwarenessRpm := by

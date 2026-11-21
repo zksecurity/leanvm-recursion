@@ -53,8 +53,9 @@ permutation of which the adversary holds `S` bits of advice, within the bounds o
 `saltedAwarenessTheorems` proves the end statements of awareness against an ideal permutation in
 `RecursionStatement.Salted.Ideal`, with the list read off the adversary's queries: awareness
 (`SaltedAwarenessRpm`), and awareness with the events of the proof game at that list
-(`SaltedQueriedEventsRpm`), each at most `(Q + w)·2^-128 + 10(Q + w)²·2^-256 + (Q + w)²·2^-508`;
-and that one forward query at a state of capacity zero with an answer of capacity zero empties the
+(`SaltedQueriedEventsRpm`), and the same at the list read off the queries followed by the list the
+adversary outputs (`SaltedJoinedListRpm`), each at most
+`(Q + w)·2^-128 + 10(Q + w)²·2^-256 + (Q + w)²·2^-508`; and that one forward query at a state of capacity zero with an answer of capacity zero empties the
 list read off a transcript under every seed (`ReplayShadowed`). The axioms are Lean's three.
 -/
 
@@ -120,11 +121,13 @@ theorem adviceTheorems :
   ⟨Advice.lazyEagerAgree, Advice.adviceTransfer, Salted.saltedLocalGamesAdvice⟩
 
 /-- **Awareness against an ideal permutation, with the list the adversary's queries**: awareness,
-awareness with the events of the proof game at that list, and the shadowing query that empties the
-list. -/
+awareness with the events of the proof game at that list, the same at that list followed by the
+adversary's own, and the shadowing query that empties the list. -/
 theorem saltedAwarenessTheorems :
-    Salted.SaltedAwarenessRpm ∧ Salted.SaltedQueriedEventsRpm ∧ Salted.ReplayShadowed :=
-  ⟨Salted.saltedAwarenessRpm, Salted.saltedQueriedEventsRpm, Salted.replayShadowed⟩
+    Salted.SaltedAwarenessRpm ∧ Salted.SaltedQueriedEventsRpm ∧ Salted.SaltedJoinedListRpm ∧
+      Salted.ReplayShadowed :=
+  ⟨Salted.saltedAwarenessRpm, Salted.saltedQueriedEventsRpm, Salted.saltedJoinedListRpm,
+    Salted.replayShadowed⟩
 
 /-- The split-permutation statements, checked against the statement library. -/
 example : Split.SplitGroupEscape := Split.splitGroupEscape

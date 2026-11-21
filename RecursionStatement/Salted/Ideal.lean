@@ -72,7 +72,9 @@ evaluations of the adversary's transcript. With `e = Q + w`:
   `Unlisted` or `QueryPassIncomplete`, the two events of `BreaksAwarenessAt` at one proof) with
   probability at most `idealAwarenessBound e`, `e·2^-128 + 10e²·2^-256 + e²·2^-508`;
 * `SaltedQueriedEventsRpm`: the same bound for awareness and the proof game's events together
-  (`QueriedEventsWith`: `Unlisted`, `QueryPassIncomplete`, `BadGroup` or `QueryPassComplete`).
+  (`QueriedEventsWith`: `Unlisted`, `QueryPassIncomplete`, `BadGroup` or `QueryPassComplete`);
+* `SaltedJoinedListRpm`: the same bound at the list read off the queries followed by the list the
+  adversary outputs in its proof records.
 
 The list is read as leanVM's extractor reads a transcript, and one forward query at a state of
 capacity zero with an answer of capacity zero empties it for the rest of the transcript
@@ -339,6 +341,23 @@ def SaltedAwarenessRpm : Prop :=
         z.1.1.evaluations G ≤ w ∧
           BreaksAwarenessWith (seenAnswers z.1.2.2 z.2) (lookF z.1.2.2) G salt
             (fun seed ↦ queriedList seed z.2) z.1.1.proofs] ≤
+        idealAwarenessBound ((Q + w : ℕ) : ℝ≥0∞)
+
+/-- **The events of a proof at the adversary's list joined with its queries, against an ideal
+permutation**: as `SaltedQueriedEventsRpm`, with the list under the seed the list read off the
+adversary's transcript followed by the list of its proof records, with probability at most
+`(Q + w)·2^-128 + 10(Q + w)²·2^-256 + (Q + w)²·2^-508`.
+
+So the list may hold, besides what the adversary queried, any inputs it outputs, inputs it did not
+query among them: listing more breaks none of the events. -/
+def SaltedJoinedListRpm : Prop :=
+  ∀ (G : SaltedGuest) (B : Salt × Digest → OracleComp Common.RandomPermutationOracles Records)
+    (Q : ℕ), (∀ x, Common.QueryCostAtMost (B x) Common.permutationCallCost Q) →
+    ∀ (w : ℕ) (salt : Salt),
+      Pr{let z ← saltedExperiment G B salt w (proofCheck G salt)}[
+        z.1.1.evaluations G ≤ w ∧
+          QueriedEventsWith (seenAnswers z.1.2.2 z.2) (lookF z.1.2.2) G salt
+            (fun seed ↦ queriedList seed z.2 ++ z.1.1.proofs.list) z.1.1.proofs] ≤
         idealAwarenessBound ((Q + w : ℕ) : ℝ≥0∞)
 
 /-! ## The list read off a transcript after a shadowing query -/
