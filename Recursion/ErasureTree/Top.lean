@@ -63,7 +63,7 @@ the index and the proof, and on an execution it returns the decoder at `kD` on t
 variable (G : SaltedGuest) (X : NodeExtractor)
 
 /-- The index of the guest decoder's function `0`. -/
-@[expose] def decoderIdx : ℕ := nodeExtractorIdx + X.program.size
+@[expose] def decoderIdx : ℕ := nodeExtractorIdx + Array.size X.program
 
 /-- The bodies at their indices: the entry, the node's decoding, the compiled functions. -/
 @[expose] def treeBodies : List (ℕ × Term) :=
