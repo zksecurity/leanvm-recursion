@@ -266,9 +266,9 @@ variable {prog input}
 
 /-- **The shapes of the commitments, with the level's width**, without a bad group: commitment `k`
 has the height of level `k`'s code and the width of its leaves. -/
-theorem commit_shape_wd {H : List Ev} (t : Trace prog input H)
+theorem commit_shape_wd {H : List Ev} (t : Trace (seededLeanVm prog input) H)
     (hacc : (programOf prog input).after H = some (.ret true))
-    (hr : (programOf prog input).Reachable H) (hnoR : NoBad prog input H) {k : ℕ}
+    (hr : (programOf prog input).Reachable H) (hnoR : NoBad (seededLeanVm prog input) H) {k : ℕ}
     (hk : k ≤ t.o.mids.length) {lv : Whir.Level} (hlv : t.o.levels[k]? = some lv) :
     ∃ W, (commits H)[k]? = some ((t.o.code k).κ + (t.o.code k).R, wdOf k lv.fold, W) := by
   have hsep := thresholdsSeparate
@@ -282,7 +282,7 @@ theorem commit_shape_wd {H : List Ev} (t : Trace prog input H)
     obtain ⟨-, -, hood⟩ := hg.1 hD
     obtain ⟨cs₀, W', hcs, hlen, -, -, hAF⟩ := midC_get hood.1
     obtain ⟨-, W, hW, -⟩ := hAF.1.2
-    have hget : (commits (readKeep (keepOpened prog input t) (H.take (t.T.g k))))[k]? =
+    have hget : (commits (readKeep (keepOpened (seededLeanVm prog input) t) (H.take (t.T.g k))))[k]? =
         some ((t.o.code k).κ + (t.o.code k).R, wdOf k lv.fold, W) := by
       rw [hcs, List.getElem?_append_left (by omega)]; exact hW
     obtain ⟨W₀, hW₀, -⟩ := commits_readKeep_some hget
@@ -336,11 +336,11 @@ theorem badEnd_of_event {hash : Bytes → Option Digest} {perm : KeccakState →
   have hinj := answersInj_of_not_collision hcol
   have hafter : (programOf prog input).after (listedHistory (seededLeanVm prog input) hash perm L π) =
       some (.ret true) := (after_extractedHistory _ _ hl).1
-  have hr := reachable_listedHistory prog input (perm := perm) hinj π
-  obtain ⟨t⟩ := trace_of_accepts prog input hafter
+  have hr := reachable_listedHistory (seededLeanVm prog input) (perm := perm) hinj π
+  obtain ⟨t⟩ := trace_of_accepts (seededLeanVm prog input) hafter
   have hoo : o = t.o := Option.some.inj (ho.symm.trans t.ho)
   subst hoo
-  have hnoR : NoBad prog input (listedHistory (seededLeanVm prog input) hash perm L π) := fun h ↦ hR ⟨hacc, h⟩
+  have hnoR : NoBad (seededLeanVm prog input) (listedHistory (seededLeanVm prog input) hash perm L π) := fun h ↦ hR ⟨hacc, h⟩
   have hi : i ≤ t.o.mids.length := by rcases hq with ⟨h, -⟩ | ⟨h, -⟩ <;> omega
   obtain ⟨pre, e, g, q, hqp, hpre, hfr, hlay, hrate, hcl, hbat, hlev, hk, hmid, hfin⟩ :=
     queryPoint_of_openingRun prog input t.ho hi

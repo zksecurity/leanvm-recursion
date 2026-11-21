@@ -39,7 +39,7 @@ open LeanVM.Extraction LeanVM.Extraction.MerkleProofs
 
 @[expose] public section
 
-variable {prog : LeanIsaProgram} {input : PublicInput} {hash : Bytes → Option Digest}
+variable {prog : LeanIsaProgram} {hash : Bytes → Option Digest}
   {L : List Bytes}
 
 /-! ## The listed answers -/
@@ -271,12 +271,11 @@ theorem xrunWith_extract {α : Type} :
 /-- **The replay is the listed history**: without a collision, when the verifier accepts with the
 answers the list explains, the replay through the list's index accepts and its history is the
 listed history. -/
-theorem replayHistory_eq (perm : KeccakState → Option KeccakState) (π : Proof)
-    (hinj : Compile.Rom.AnswersInj (listedTable prog hash L))
-    (hacc : Accepted (seededLeanVm prog input) (listedTable prog hash L) perm π) :
-    replayHistory (seededLeanVm prog input) hash (listIndex hash L) perm π =
-      some (listedHistory (seededLeanVm prog input) hash perm L π) := by
-  have hw : markedWord (listIndex hash L) = Rom.extract (listedTable prog hash L) := by
+theorem replayHistory_eq {V : SeededVerifier} (perm : KeccakState → Option KeccakState) (π : Proof)
+    (hinj : Compile.Rom.AnswersInj (listedTable V.prog hash L))
+    (hacc : Accepted V (listedTable V.prog hash L) perm π) :
+    replayHistory V hash (listIndex hash L) perm π = some (listedHistory V hash perm L π) := by
+  have hw : markedWord (listIndex hash L) = Rom.extract (listedTable V.prog hash L) := by
     funext root ht w
     exact markedWord_eq_extract hinj root ht w
   unfold replayHistory

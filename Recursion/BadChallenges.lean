@@ -222,10 +222,9 @@ theorem xrun_readsFewer (hH : ∀ x v, H x = some v → H' x = some v) (hinj : A
 
 /-! ## The listed histories -/
 
-variable (prog : LeanIsaProgram) (input : PublicInput) {hash : Bytes → Option Digest}
-  {perm : KeccakState → Option KeccakState}
+variable {hash : Bytes → Option Digest} {perm : KeccakState → Option KeccakState}
 
-theorem listedTable_mono {L L' : List Bytes} (hL : L ⊆ L') :
+theorem listedTable_mono (prog : LeanIsaProgram) {L L' : List Bytes} (hL : L ⊆ L') :
     ∀ x v, listedTable prog hash L x = some v → listedTable prog hash L' x = some v := by
   intro x v hx
   obtain ⟨hxL, hx⟩ := listedAnswers_eq_some.mp hx
@@ -234,9 +233,11 @@ theorem listedTable_mono {L L' : List Bytes} (hL : L ⊆ L') :
   · exact List.mem_cons_self
   · exact List.mem_cons_of_mem _ (hL hxL)
 
+variable (V : SeededVerifier)
+
 /-- A history read on a list without a collision is an interactive run. -/
-theorem reachable_listedHistory {L : List Bytes} (hinj : AnswersInj (listedTable prog hash L))
-    (π : Proof) : (programOf prog input).Reachable (listedHistory (seededLeanVm prog input) hash perm L π) := by
+theorem reachable_listedHistory {L : List Bytes} (hinj : AnswersInj (listedTable V.prog hash L))
+    (π : Proof) : V.program.Reachable (listedHistory V hash perm L π) := by
   unfold listedHistory extractedHistory extractedFrom
   split
   · split
@@ -249,17 +250,17 @@ theorem reachable_listedHistory {L : List Bytes} (hinj : AnswersInj (listedTable
 /-- **The history read on `L` reads fewer columns than the one read on `L' ⊇ L`**, when `L'` has
 no collision, unless the run on `L` stops. -/
 theorem listedHistory_readsFewer {L L' : List Bytes} (hL : L ⊆ L')
-    (hinj : AnswersInj (listedTable prog hash L')) (π : Proof) :
-    listedHistory (seededLeanVm prog input) hash perm L π = [] ∨
-      ReadsFewer (listedHistory (seededLeanVm prog input) hash perm L π)
-        (listedHistory (seededLeanVm prog input) hash perm L' π) := by
+    (hinj : AnswersInj (listedTable V.prog hash L')) (π : Proof) :
+    listedHistory V hash perm L π = [] ∨
+      ReadsFewer (listedHistory V hash perm L π)
+        (listedHistory V hash perm L' π) := by
   unfold listedHistory extractedHistory extractedFrom
   split
   · rename_i seed hseed
-    rw [Recursion.Rom.seedRun_mono (listedTable_mono prog hL) (fun _ _ h ↦ h) hseed]
+    rw [Recursion.Rom.seedRun_mono (listedTable_mono V.prog hL) (fun _ _ h ↦ h) hseed]
     split
     · rename_i hx
-      obtain ⟨hist, hr, hf⟩ := xrun_readsFewer (listedTable_mono prog hL) hinj _ _ hx
+      obtain ⟨hist, hr, hf⟩ := xrun_readsFewer (listedTable_mono V.prog hL) hinj _ _ hx
         (readsFewer_refl [])
       simp only [hr]
       exact .inr hf
@@ -269,16 +270,16 @@ theorem listedHistory_readsFewer {L L' : List Bytes} (hL : L ⊆ L')
 /-! ## The escape -/
 
 /-- **An escape on a smaller list is a bad challenge of the larger one.** -/
-theorem leavesDoom_badChallenges : EscapeInBadChallenges (seededLeanVm prog input) := by
+theorem leavesDoom_badChallenges : EscapeInBadChallenges V := by
   intro hash perm L L' π h h_e hL hcol hesc hopen
   obtain ⟨hpre, hb, ⟨hh, hnb, p, hpa, hmove⟩, hD, hD'⟩ := hesc
-  have hinj' : AnswersInj (listedTable prog hash L') := by
+  have hinj' : AnswersInj (listedTable V.prog hash L') := by
     by_contra hn
     exact hcol (collision_of_not_answersInj hn)
-  have hinj : AnswersInj (listedTable prog hash L) := fun x y v hx hy ↦
-    hinj' x y v (listedTable_mono prog hL x v hx) (listedTable_mono prog hL y v hy)
-  set hist := listedHistory (seededLeanVm prog input) hash perm L π
-  set hist' := listedHistory (seededLeanVm prog input) hash perm L' π
+  have hinj : AnswersInj (listedTable V.prog hash L) := fun x y v hx hy ↦
+    hinj' x y v (listedTable_mono V.prog hL x v hx) (listedTable_mono V.prog hL y v hy)
+  set hist := listedHistory V hash perm L π
+  set hist' := listedHistory V hash perm L' π
   have hne : hist ≠ [] := by
     intro h0
     rw [h0, List.prefix_nil] at hpre
@@ -287,7 +288,7 @@ theorem leavesDoom_badChallenges : EscapeInBadChallenges (seededLeanVm prog inpu
     subst hh
     exact hD' hD
   have hf : ReadsFewer hist hist' :=
-    (listedHistory_readsFewer prog input hL hinj' π).resolve_left hne
+    (listedHistory_readsFewer V hL hinj' π).resolve_left hne
   have hlen := hf.length_eq
   have hhe : h_e = hist.take h_e.length := (List.prefix_iff_eq_take.mp hpre)
   have hhh : h = h_e.take h.length := List.prefix_iff_eq_take.mp hh
@@ -318,11 +319,11 @@ theorem leavesDoom_badChallenges : EscapeInBadChallenges (seededLeanVm prog inpu
       h_e.drop h.length := by
     rw [hlen0]
     exact (eq_of_readsFewer_noCommit (hfe.drop h.length) hnc).symm
-  have hreach' : (programOf prog input).Reachable (hist'.take h_e.length) :=
-    reachable_of_prefix (reachable_listedHistory prog input hinj' π) (List.take_prefix _ _)
+  have hreach' : V.program.Reachable (hist'.take h_e.length) :=
+    reachable_of_prefix (reachable_listedHistory V hinj' π) (List.take_prefix _ _)
   refine ⟨hist'.take h.length, hist'.take h_e.length, List.take_prefix _ _, hfe, hlen0, hpre0,
     (boundary_iff_of_readsFewer hf0).mp hb, ⟨hpre0, ?_, p, ?_, hmove⟩, hreach', hpre0, ?_,
-    h, hf0, reachable_of_prefix (reachable_listedHistory prog input hinj π)
+    h, hf0, reachable_of_prefix (reachable_listedHistory V hinj π)
       (hh.trans hpre), hD, ?_⟩
   · intro n hn1 hn2
     rw [hlen0] at hn1

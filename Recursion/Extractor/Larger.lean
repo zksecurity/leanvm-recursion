@@ -66,17 +66,17 @@ theorem readsFewer_trans {h₀ h₁ h₂ : List Ev} (h01 : ReadsFewer h₀ h₁)
 
 /-! ## R on a larger list -/
 
-variable (prog : LeanIsaProgram) (input : PublicInput)
+variable (V : SeededVerifier)
 
 /-- **R on a larger list.** -/
-theorem badGroup_larger : BadGroupOnLargerList (seededLeanVm prog input) := by
+theorem badGroup_larger : BadGroupOnLargerList V := by
   intro hash perm L L' π h h_e hL hcol hpre hb hg hbad
   obtain ⟨hh, hopen, h₀, hf₀, hr₀, hD, hD'⟩ := hbad
-  have hinj' : AnswersInj (listedTable prog hash L') := by
+  have hinj' : AnswersInj (listedTable V.prog hash L') := by
     by_contra hn
     exact hcol (collision_of_not_answersInj hn)
-  set hist := listedHistory (seededLeanVm prog input) hash perm L π
-  set hist' := listedHistory (seededLeanVm prog input) hash perm L' π
+  set hist := listedHistory V hash perm L π
+  set hist' := listedHistory V hash perm L' π
   have hne : hist ≠ [] := by
     intro h0
     rw [h0, List.prefix_nil] at hpre
@@ -86,7 +86,7 @@ theorem badGroup_larger : BadGroupOnLargerList (seededLeanVm prog input) := by
     rw [List.forall₂_nil_right_iff.mp hf₀] at hD hD'
     exact hD' hD
   have hf : ReadsFewer hist hist' :=
-    (listedHistory_readsFewer prog input hL hinj' π).resolve_left hne
+    (listedHistory_readsFewer V hL hinj' π).resolve_left hne
   have hhe : h_e = hist.take h_e.length := List.prefix_iff_eq_take.mp hpre
   have hhh : h = h_e.take h.length := List.prefix_iff_eq_take.mp hh
   have hle : h.length ≤ h_e.length := hh.length_le
@@ -117,8 +117,8 @@ theorem badGroup_larger : BadGroupOnLargerList (seededLeanVm prog input) := by
       h_e.drop h.length := by
     rw [hlen0]
     exact (eq_of_readsFewer_noCommit (hfe.drop h.length) hnc).symm
-  have hreach' : (programOf prog input).Reachable (hist'.take h_e.length) :=
-    reachable_of_prefix (reachable_listedHistory prog input hinj' π) (List.take_prefix _ _)
+  have hreach' : V.program.Reachable (hist'.take h_e.length) :=
+    reachable_of_prefix (reachable_listedHistory V hinj' π) (List.take_prefix _ _)
   refine ⟨hist'.take h.length, hist'.take h_e.length, List.take_prefix _ _, hfe, hlen0, hpre0,
     (boundary_iff_of_readsFewer hf0).mp hb, ⟨hpre0, ?_, p, ?_, hmove⟩, hreach', hpre0, ?_,
     h₀, readsFewer_trans hf₀ hf0, hr₀, hD, ?_⟩

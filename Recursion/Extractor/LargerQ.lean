@@ -69,33 +69,34 @@ theorem commits_of_readsFewer {h₀ h : List Ev} (hh : ReadsFewer h₀ h) :
 
 /-! ## The commitments of the listed history -/
 
-variable (prog : LeanIsaProgram) (input : PublicInput)
+variable (V : SeededVerifier) [V.Facts]
 
+omit [V.Facts] in
 /-- **The listed history's commitments are the run's roots with their extracted words.** -/
 theorem commits_listedHistory {hash : Bytes → Option Digest}
     {perm : KeccakState → Option KeccakState} {L : List Bytes} {π : Proof}
-    (hl : Accepted (seededLeanVm prog input) (listedTable prog hash L) perm π) :
-    commits (listedHistory (seededLeanVm prog input) hash perm L π) =
-      (listedRoots (seededLeanVm prog input) hash perm L π).map fun r ↦
-        (r.2.1, r.2.2, extract (listedTable prog hash L) r.1 r.2.1 r.2.2) := by
+    (hl : Accepted V (listedTable V.prog hash L) perm π) :
+    commits (listedHistory V hash perm L π) =
+      (listedRoots V hash perm L π).map fun r ↦
+        (r.2.1, r.2.2, extract (listedTable V.prog hash L) r.1 r.2.1 r.2.2) := by
   obtain ⟨seed, s, hseed, hx⟩ := xrun_of_verify_from [] hl
-  have hR := xrun_rootsInv (listedTable prog hash L) perm _ _ []
+  have hR := xrun_rootsInv (listedTable V.prog hash L) perm _ _ []
     (by simp [RootsInv, commits]) hx
   unfold RootsInv at hR
-  have hlh : listedHistory (seededLeanVm prog input) hash perm L π =
-      extractedFrom (listedTable prog hash L) perm (seedOf prog input) (programOf prog input) [] π :=
+  have hlh : listedHistory V hash perm L π =
+      extractedFrom (listedTable V.prog hash L) perm V.seed V.program [] π :=
     rfl
   rw [hlh, hR]
   congr 1
-  have hxm := xrun_eq_join (listedTable prog hash L) perm (programOf prog input)
+  have hxm := xrun_eq_join (listedTable V.prog hash L) perm V.program
     ⟨⟨seed, []⟩, π.stream, π.openings, []⟩ []
   rw [hx] at hxm
-  have hxm' : xrunM (m := Option) (listedTable prog hash L) (listedTable prog hash L) perm
-      (programOf prog input) ⟨⟨seed, []⟩, π.stream, π.openings, []⟩ [] =
-        some (some (true, s, extractedFrom (listedTable prog hash L) perm (seedOf prog input)
-          (programOf prog input) [] π)) := by
-    rcases h : xrunM (m := Option) (listedTable prog hash L) (listedTable prog hash L) perm
-      (programOf prog input) ⟨⟨seed, []⟩, π.stream, π.openings, []⟩ [] with _ | _ | x
+  have hxm' : xrunM (m := Option) (listedTable V.prog hash L) (listedTable V.prog hash L) perm
+      V.program ⟨⟨seed, []⟩, π.stream, π.openings, []⟩ [] =
+        some (some (true, s, extractedFrom (listedTable V.prog hash L) perm V.seed
+          V.program [] π)) := by
+    rcases h : xrunM (m := Option) (listedTable V.prog hash L) (listedTable V.prog hash L) perm
+      V.program ⟨⟨seed, []⟩, π.stream, π.openings, []⟩ [] with _ | _ | x
     · rw [h] at hxm; cases hxm
     · rw [h] at hxm; cases hxm
     · rw [h] at hxm
@@ -104,7 +105,7 @@ theorem commits_listedHistory {hash : Bytes → Option Digest}
   unfold listedRoots
   rw [hseed]
   simp only
-  rw [runWithHash_eq_map (listedTable prog hash L) _ _ _ _ [], hxm']
+  rw [runWithHash_eq_map (listedTable V.prog hash L) _ _ _ _ [], hxm']
   rfl
 
 /-! ## The opening on alike histories -/
@@ -128,11 +129,12 @@ theorem walkOpening_sameH (μ : ℕ) : ∀ (levels : List Whir.Level) (i : ℕ) 
       · obtain ⟨h2', -, hs3⟩ := retSplit_sameH hs2 _ h2
         simp only [walkOpening, h1, h1', h2, h2', walkOpening_sameH μ (next :: rest) (i + 1) _ hs3]
 
+omit [V.Facts] in
 /-- **The opening's values are the same on alike histories.** -/
 theorem openingRun_sameH {h h' : List Ev} (hs : SameH h h') :
-    openingRun (seededLeanVm prog input) h = openingRun (seededLeanVm prog input) h' := by
+    openingRun V h = openingRun V h' := by
   unfold openingRun
-  rcases h1 : (openingFront (bytecodeWords prog) (publicInputPhase · (Complete.publicInputDigest input))).retSplit h
+  rcases h1 : V.front.retSplit h
     with _ | ⟨⟨⟨layout, R⟩, claims, ρ⟩, l₁, l₂⟩
   · simp only [retSplit_none_sameH hs _ h1]
   · obtain ⟨h1', -, hs2⟩ := retSplit_sameH hs _ h1
@@ -147,28 +149,29 @@ theorem openingRun_sameH {h h' : List Ev} (hs : SameH h h') :
 
 /-! ## Complete words -/
 
+omit [V.Facts] in
 /-- **A complete word is the same word on a larger list.** -/
 theorem wordOf_eq_of_complete {hash : Bytes → Option Digest}
     {perm : KeccakState → Option KeccakState} {L L' : List Bytes} {π : Proof}
-    (hl : Accepted (seededLeanVm prog input) (listedTable prog hash L) perm π)
-    (hfew : ReadsFewer (listedHistory (seededLeanVm prog input) hash perm L π) (listedHistory (seededLeanVm prog input) hash perm L' π))
-    (hr' : (programOf prog input).Reachable (listedHistory (seededLeanVm prog input) hash perm L' π)) {i : ℕ}
-    (hW : WordComplete (seededLeanVm prog input) hash perm L π i) :
-    ∃ ht w, (commits (listedHistory (seededLeanVm prog input) hash perm L π))[i]?.map (fun c ↦ (c.1, c.2.1)) =
+    (hl : Accepted V (listedTable V.prog hash L) perm π)
+    (hfew : ReadsFewer (listedHistory V hash perm L π) (listedHistory V hash perm L' π))
+    (hr' : V.program.Reachable (listedHistory V hash perm L' π)) {i : ℕ}
+    (hW : WordComplete V hash perm L π i) :
+    ∃ ht w, (commits (listedHistory V hash perm L π))[i]?.map (fun c ↦ (c.1, c.2.1)) =
         some (ht, w) ∧
-      ∀ p < 2 ^ ht, wordOf (commits (listedHistory (seededLeanVm prog input) hash perm L π)) i p =
-        wordOf (commits (listedHistory (seededLeanVm prog input) hash perm L' π)) i p := by
+      ∀ p < 2 ^ ht, wordOf (commits (listedHistory V hash perm L π)) i p =
+        wordOf (commits (listedHistory V hash perm L' π)) i p := by
   obtain ⟨r, hri, hc⟩ := hW
-  have hci : (commits (listedHistory (seededLeanVm prog input) hash perm L π))[i]? =
-      some (r.2.1, r.2.2, extract (listedTable prog hash L) r.1 r.2.1 r.2.2) := by
-    rw [commits_listedHistory prog input hl, List.getElem?_map, hri]; rfl
+  have hci : (commits (listedHistory V hash perm L π))[i]? =
+      some (r.2.1, r.2.2, extract (listedTable V.prog hash L) r.1 r.2.1 r.2.2) := by
+    rw [commits_listedHistory V hl, List.getElem?_map, hri]; rfl
   obtain ⟨W', hci', hfw⟩ := commits_of_readsFewer hfew hci
   refine ⟨r.2.1, r.2.2, by rw [hci]; rfl, fun p hp ↦ ?_⟩
   rw [wordOf_eq_of_some hci, wordOf_eq_of_some hci']
   obtain ⟨o, ho⟩ := hc p hp
-  have hlen : (extract (listedTable prog hash L) r.1 r.2.1 r.2.2 p).length = r.2.2 := by
+  have hlen : (extract (listedTable V.prog hash L) r.1 r.2.1 r.2.2 p).length = r.2.2 := by
     by_cases hw : r.2.2 = 0
-    · rcases partShaped_extract (listedTable prog hash L) r.1 r.2.1 r.2.2 p with h | h
+    · rcases partShaped_extract (listedTable V.prog hash L) r.1 r.2.1 r.2.2 p with h | h
       · rw [h, hw]; rfl
       · exact h
     · exact (length_extract hw).2 ⟨o, ho⟩
@@ -184,10 +187,11 @@ theorem wordOf_eq_of_complete {hash : Bytes → Option Digest}
 
 /-! ## Q on the larger list -/
 
-theorem openingRun_nil : openingRun (seededLeanVm prog input) [] = none := by
+omit [V.Facts] in
+theorem openingRun_nil : openingRun V [] = none := by
   unfold openingRun
   rw [retSplit_nil_eq_none fun a h ↦ ?_]
-  simp only [openingFront, bind_eq] at h
+  simp only [SeededVerifier.front, openingFront, bind_eq] at h
   obtain ⟨_, h1, -⟩ := bind_eq_ret_iff h
   simp only [readAnnouncedSizes, bind_eq] at h1
   obtain ⟨_, h2, -⟩ := bind_eq_ret_iff h1
@@ -195,10 +199,10 @@ theorem openingRun_nil : openingRun (seededLeanVm prog input) [] = none := by
 
 /-- **The shapes of the commitments**, without a bad group: commitment `k` has the height of level
 `k`'s code. -/
-theorem commit_shape {H : List Ev} (t : Trace prog input H)
-    (hacc : (programOf prog input).after H = some (.ret true))
-    (hr : (programOf prog input).Reachable H) (hsep : ThresholdsSeparate)
-    (hnoR : NoBad prog input H) {k : ℕ} (hk : k ≤ t.o.mids.length) :
+theorem commit_shape {H : List Ev} (t : Trace V H)
+    (hacc : V.program.after H = some (.ret true))
+    (hr : V.program.Reachable H) (hsep : ThresholdsSeparate)
+    (hnoR : NoBad V H) {k : ℕ} (hk : k ≤ t.o.mids.length) :
     ∃ wd W, (commits H)[k]? = some ((t.o.code k).κ + (t.o.code k).R, wd, W) := by
   obtain ⟨Fz, TDo, -⟩ := traceDoom_common t (length_commits_front t hacc hr hsep hnoR)
   have hD := (lemmaO t hacc hr hsep hnoR).1 k hk
@@ -212,7 +216,7 @@ theorem commit_shape {H : List Ev} (t : Trace prog input H)
     obtain ⟨-, -, hood⟩ := hg.1 hD
     obtain ⟨cs₀, W', hcs, hlen, -, -, hAF⟩ := midC_get hood.1
     obtain ⟨-, W, hW, -⟩ := hAF.1.2
-    have hget : (commits (readKeep (keepOpened prog input t) (H.take (t.T.g k))))[k]? =
+    have hget : (commits (readKeep (keepOpened V t) (H.take (t.T.g k))))[k]? =
         some ((t.o.code k).κ + (t.o.code k).R, wdOf k lv.fold, W) := by
       rw [hcs, List.getElem?_append_left (by omega)]; exact hW
     obtain ⟨W₀, hW₀, -⟩ := commits_readKeep_some hget
@@ -271,37 +275,37 @@ theorem listed_of_readsFewer {h h' : List Ev} (hfew : ReadsFewer h h')
     exact ⟨hv, rfl⟩
 
 /-- **Q over a complete word on a larger list is Q or R there.** -/
-theorem queryPassOnLargerList : QueryPassOnLargerList (seededLeanVm prog input) := by
+theorem queryPassOnLargerList : QueryPassOnLargerList V := by
   intro hash perm L L' π i hL hcol hl hQ hW
   have hinj' := answersInj_of_not_collision hcol
-  have hl' := Recursion.Rom.accepted_mono (listedTable_mono prog hL) (fun _ _ h ↦ h) hl
+  have hl' := Recursion.Rom.accepted_mono (listedTable_mono V.prog hL) (fun _ _ h ↦ h) hl
   obtain ⟨hacc, o, ho, hcase⟩ := hQ
-  have hne : listedHistory (seededLeanVm prog input) hash perm L π ≠ [] := by
+  have hne : listedHistory V hash perm L π ≠ [] := by
     intro h; rw [h, openingRun_nil] at ho; cases ho
-  have hfew := (listedHistory_readsFewer prog input hL hinj' π).resolve_left hne
-  have hO := (openingRun_sameH prog input (sameH_of_readsFewer hfew)).symm
+  have hfew := (listedHistory_readsFewer V hL hinj' π).resolve_left hne
+  have hO := (openingRun_sameH V (sameH_of_readsFewer hfew)).symm
   refine ⟨hO, ?_⟩
-  by_cases hbad : BadGroup (seededLeanVm prog input) hash perm L' π
+  by_cases hbad : BadGroup V hash perm L' π
   · exact .inr hbad
   left
-  have hnoR : NoBad prog input (listedHistory (seededLeanVm prog input) hash perm L' π) := fun h ↦ hbad ⟨hacc, h⟩
-  have hafter' : (programOf prog input).after (listedHistory (seededLeanVm prog input) hash perm L' π) =
+  have hnoR : NoBad V (listedHistory V hash perm L' π) := fun h ↦ hbad ⟨hacc, h⟩
+  have hafter' : V.program.after (listedHistory V hash perm L' π) =
       some (.ret true) := (after_extractedHistory _ _ hl').1
-  have hr' := reachable_listedHistory prog input (perm := perm) hinj' π
+  have hr' := reachable_listedHistory V (perm := perm) hinj' π
   have hps := partShaped_of_reachable hr'
-  obtain ⟨t⟩ := trace_of_accepts prog input hafter'
+  obtain ⟨t⟩ := trace_of_accepts V hafter'
   have hto : t.o = o := Option.some.inj (t.ho.symm.trans (hO.trans ho))
   subst hto
-  obtain ⟨ht, w, hhw, hweq⟩ := wordOf_eq_of_complete prog input hl hfew hr' hW
+  obtain ⟨ht, w, hhw, hweq⟩ := wordOf_eq_of_complete V hl hfew hr' hW
   refine ⟨hacc, t.o, t.ho, ?_⟩
   have hiL : i ≤ t.o.mids.length := by rcases hcase with ⟨h, -⟩ | ⟨h, -⟩ <;> omega
-  obtain ⟨wd, Wi, hshape⟩ := commit_shape prog input t hafter' hr' thresholdsSeparate hnoR hiL
+  obtain ⟨wd, Wi, hshape⟩ := commit_shape V t hafter' hr' thresholdsSeparate hnoR hiL
   -- The level's word is the same on `L'`.
-  have hcongr : listedO i (commits (listedHistory (seededLeanVm prog input) hash perm L π)) (t.o.code i).n =
-        listedO i (commits (listedHistory (seededLeanVm prog input) hash perm L' π)) (t.o.code i).n ∧
-      laneO i (commits (listedHistory (seededLeanVm prog input) hash perm L π)) (t.o.code i).n =
-        laneO i (commits (listedHistory (seededLeanVm prog input) hash perm L' π)) (t.o.code i).n := by
-    rcases hci : (commits (listedHistory (seededLeanVm prog input) hash perm L π))[i]? with _ | ⟨ht₀, w₀, W₀⟩
+  have hcongr : listedO i (commits (listedHistory V hash perm L π)) (t.o.code i).n =
+        listedO i (commits (listedHistory V hash perm L' π)) (t.o.code i).n ∧
+      laneO i (commits (listedHistory V hash perm L π)) (t.o.code i).n =
+        laneO i (commits (listedHistory V hash perm L' π)) (t.o.code i).n := by
+    rcases hci : (commits (listedHistory V hash perm L π))[i]? with _ | ⟨ht₀, w₀, W₀⟩
     · rw [hci] at hhw; cases hhw
     · obtain ⟨W', hci', -⟩ := commits_of_readsFewer hfew hci
       rw [hci'] at hshape
@@ -312,8 +316,8 @@ theorem queryPassOnLargerList : QueryPassOnLargerList (seededLeanVm prog input) 
       refine listedO_laneO_of_word (by rw [hci, hci']; rfl) fun v hv ↦ hweq v ?_
       rw [hshape.1]; exact hv
   obtain ⟨hlis, hlan⟩ := hcongr
-  have hfold : ∀ lf, foldedWord i (commits (listedHistory (seededLeanVm prog input) hash perm L π)) (t.o.code i) lf =
-      foldedWord i (commits (listedHistory (seededLeanVm prog input) hash perm L' π)) (t.o.code i) lf := fun lf ↦ by
+  have hfold : ∀ lf, foldedWord i (commits (listedHistory V hash perm L π)) (t.o.code i) lf =
+      foldedWord i (commits (listedHistory V hash perm L' π)) (t.o.code i) lf := fun lf ↦ by
     unfold foldedWord; rw [hlan]
   rcases hcase with ⟨hi, r, m, next, hrm, hnext, -, V, hV, hns, hclaim⟩ | ⟨hi, hns, hclaim⟩
   · refine .inl ⟨hi, r, m, next, hrm, hnext, ?_, V, ?_, ?_, hclaim⟩

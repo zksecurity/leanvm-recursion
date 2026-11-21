@@ -117,9 +117,9 @@ theorem one_le_derivedPot_of_wins (G : SaltedGuest) (salt : Salt) (ℓ : Log) (r
       ∃ i, QueryPassAt (seededLeanVm prog input) (lookH ℓ') (lookF ℓ') L' π i := by
     rcases hev with ⟨-, h, h_e, hpre, hb, hg, hbad⟩ | ⟨i, hQ, hW⟩
     · obtain ⟨h', h'_e, hpre', -, -, -, hb', hg', -, hbad'⟩ :=
-        badGroup_larger prog input (lookH ℓ') (lookF ℓ') L L' π h h_e hLL hcol' hpre hb hg hbad
+        badGroup_larger (seededLeanVm prog input) (lookH ℓ') (lookF ℓ') L L' π h h_e hLL hcol' hpre hb hg hbad
       exact Or.inl ⟨hacc, h', h'_e, hpre', hb', hg', hbad'⟩
-    · rcases (queryPassOnLargerList prog input (lookH ℓ') (lookF ℓ') L L' π i hLL hcol' hl hQ
+    · rcases (queryPassOnLargerList (seededLeanVm prog input) (lookH ℓ') (lookF ℓ') L L' π i hLL hcol' hl hQ
         hW).2 with h | h
       · exact Or.inr ⟨i, h⟩
       · exact Or.inl h

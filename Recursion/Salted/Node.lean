@@ -182,7 +182,7 @@ theorem node_soundAt (hG : G.KnowledgeSound) {σ : Digest} {L : List Bytes} {s :
     ExplainedAt G σ ⟨level, s, π, nodeDecodingAt G σ L s π⟩ ∨
       ProofEventAt G σ L ⟨level, s, π, nodeDecodingAt G σ L s π⟩ := by
   rcases hx : nodeExecutionAt G σ L s π with _ | t
-  · have hcore := erasureCore G.program (nodeInputAt σ s) (keyedAnswers G.program σ)
+  · have hcore := erasureCore (seededLeanVm G.program (nodeInputAt σ s)) (keyedAnswers G.program σ)
       keccakPermAnswers L π hacc (by
         rintro ⟨t, ht, -⟩
         have ht' : nodeExecutionAt G σ L s π = some t := ht

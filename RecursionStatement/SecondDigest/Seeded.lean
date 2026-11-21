@@ -17,10 +17,9 @@ public import LeanVmSecondDigest.Assemble
 
 `seededSecondDigest prog input` is the seeded verifier (`SeededVerifier`) of a proof about the
 leanISA program `prog` for the public input `input` of two digests: the verifier program with a
-second public digest (`programOf₂`), its seeding (`seedOf₂`), the verifier up to the stacked
-opening's batching challenge with the public-input phase for two digests (`openingFront` at
-`publicInputPhase₂`), the doom of its certificate `leanVmCert₂`, and the executions that are
-leanVM's valid executions for the first digest and hold the second in memory words `2` and `3`
+second public digest (`programOf₂`), its seeding (`seedOf₂`), the public-input phase for two
+digests (`publicInputPhase₂`), the doom of its certificate `leanVmCert₂`, and the executions that
+are leanVM's valid executions for the first digest and hold the second in memory words `2` and `3`
 (`ValidExecution₂`). The public input of the executions an extractor runs is the first digest.
 
 Every event of the single-proof core (`RecursionStatement/Events.lean`,
@@ -38,15 +37,15 @@ open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
 @[expose] public section
 
 /-- **The verifier with a second public digest** for the public input `input` of two digests:
-its program and seeding, its front with the public-input phase for two digests, the doom of its
-certificate `leanVmCert₂`, and the valid executions for the two digests. -/
+its program and seeding, the public-input phase for two digests, the doom of its certificate
+`leanVmCert₂`, and the valid executions for the two digests. -/
 abbrev seededSecondDigest (prog : LeanIsaProgram) (input : PublicInput₂) : SeededVerifier where
   prog := prog
   publicInput := input.first
   program := programOf₂ prog input
   seed := seedOf₂ prog input
-  front := openingFront (bytecodeWords prog)
-    (publicInputPhase₂ · (publicInputDigest input.first) (publicInputDigest input.second))
+  publicPhase layout :=
+    publicInputPhase₂ layout (publicInputDigest input.first) (publicInputDigest input.second)
   doom := (leanVmCert₂ prog input).D
   valid := ValidExecution₂ prog input
 

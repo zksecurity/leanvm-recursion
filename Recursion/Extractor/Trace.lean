@@ -8,13 +8,13 @@
 module
 
 public import Recursion.Extractor.LevelsTrace
-public import Recursion.Extractor.FrontDoom
+public import Recursion.Extractor.Facts
 public import RecursionStatement.Erasure
 
 /-!
 # The trace of an accepted run
 
-Let the verifier accept along `H`. Then (`trace_of_accepts`) there is a **trace** of `H`
+Let a seeded verifier with the facts (`SeededVerifier.Facts`) accept along `H`. Then (`trace_of_accepts`) there is a **trace** of `H`
 (`Trace`): the values of its WHIR opening (`openingRun`), the position `a0` after the stack's
 root, the position `fr` after the batching challenge, and for every level `k` the positions `b k`
 (the end of its fold rounds), `m k` and `oz k` (after the next commitment and after the
@@ -27,8 +27,8 @@ out-of-domain point, for a level with a next commitment), `g k` (after the proof
 * every query node of the program along `H` lies strictly between `g k` and `e k` for a level `k`,
   and opens commitment `k` at that level's query positions; so no column is opened before level
   `0`'s query group;
-* at `a0`, the root's postcondition gives doom on every history alike to `H` (leanVM's
-  `leanVmSpec_D_commit`);
+* at `a0`, the root's postcondition for the verifier's relation gives doom on every history alike
+  to `H` (`SeededVerifier.Facts.doom_root`);
 * for every history `pf'` alike to the front `H.take fr` there is a proposition `Fz` such that on
   every history `H'` alike to `H` with that front, the doom at the level's points is `Fz` and the
   level's conjunction: `AfterFold` at `b k` (one direction), `MidC`, `OodC`, the answer's sum with
@@ -104,47 +104,47 @@ theorem boundary_take {H : List Ev} {n : ℕ} (hn : 0 < n) {e : Ev} (he : H[n - 
   · rw [hlast]
     rcases hm with ⟨x, rfl⟩ | ⟨b, rfl⟩ | ⟨ht, wd, W, rfl⟩ <;> trivial
 
-variable (prog : LeanIsaProgram) (input : PublicInput)
+variable (V : SeededVerifier) [V.Facts]
 
 /-- **The certificate's doom.** -/
-abbrev Dm : List Ev → Prop := (leanVmCert prog input).D
+abbrev Dm : List Ev → Prop := V.doom
 
 /-- At the prefix of length `n` of `H`, the program is at a prover move or the verdict. -/
 def MoveAt (H : List Ev) (n : ℕ) : Prop :=
-  ∃ p, (programOf prog input).after (H.take n) = some p ∧ Move p
+  ∃ p, V.program.after (H.take n) = some p ∧ Move p
 
 /-- **The doom at the points of the opening's levels** on `H'`, at the positions `T`, with the
 front's condition `Fz`. -/
 structure TraceDoom (o : OpeningRun) (T : LevelPos) (Fz : Prop) (H' : List Ev) : Prop where
-  b : ∀ k ≤ o.mids.length, ∀ lv, o.levels[k]? = some lv → Dm prog input (H'.take (T.b k)) →
+  b : ∀ k ≤ o.mids.length, ∀ lv, o.levels[k]? = some lv → Dm V (H'.take (T.b k)) →
     AfterFold o.layout.stackLog laneBits (Doom.batchedW o.claims o.batching) k (o.code k) lv.fold
       (T.pre k) (levelR o.mids o.last k) (commits (H'.take (T.b k)))
   m : ∀ k (hk : k < o.mids.length) lv nx, o.levels[k]? = some lv → o.levels[k + 1]? = some nx →
-    (Dm prog input (H'.take (T.m k)) ↔ Fz ∧ MidC o.layout.stackLog laneBits
+    (Dm V (H'.take (T.m k)) ↔ Fz ∧ MidC o.layout.stackLog laneBits
       (Doom.batchedW o.claims o.batching) k (o.code k) (o.code (k + 1)) lv.fold nx.fold (T.pre k)
       o.mids[k].1 (commits (H'.take (T.m k))))
   oz : ∀ k (hk : k < o.mids.length) lv nx, o.levels[k]? = some lv → o.levels[k + 1]? = some nx →
-    (Dm prog input (H'.take (T.oz k)) ↔ Fz ∧ OodC o.layout.stackLog laneBits
+    (Dm V (H'.take (T.oz k)) ↔ Fz ∧ OodC o.layout.stackLog laneBits
       (Doom.batchedW o.claims o.batching) k (o.code k) (o.code (k + 1)) lv.fold nx.fold (T.pre k)
       o.mids[k].1 o.mids[k].2.z (commits (H'.take (T.oz k))))
   g : ∀ k (hk : k < o.mids.length) lv nx, o.levels[k]? = some lv → o.levels[k + 1]? = some nx →
-    (Dm prog input (H'.take (T.g k)) ↔ Fz ∧ QuadOK o.mids[k].2.hy o.mids[k].2.y ∧
+    (Dm V (H'.take (T.g k)) ↔ Fz ∧ QuadOK o.mids[k].2.hy o.mids[k].2.y ∧
       OodC o.layout.stackLog laneBits (Doom.batchedW o.claims o.batching) k (o.code k)
         (o.code (k + 1)) lv.fold nx.fold (T.pre k) o.mids[k].1 o.mids[k].2.z
         (commits (H'.take (T.g k))))
   e : ∀ k (hk : k < o.mids.length) lv nx, o.levels[k]? = some lv → o.levels[k + 1]? = some nx →
-    (Dm prog input (H'.take (T.e k)) ↔ Fz ∧ GlueC o.layout.stackLog laneBits
+    (Dm V (H'.take (T.e k)) ↔ Fz ∧ GlueC o.layout.stackLog laneBits
       (Doom.batchedW o.claims o.batching) k (o.code k) (o.code (k + 1)) lv.fold nx.fold (T.pre k)
       o.mids[k].1 o.mids[k].2.z o.mids[k].2.y o.mids[k].2.hy
       (o.mids[k].2.qs, o.mids[k].2.lam, o.mids[k].2.rows) (commits (H'.take (T.e k))))
   finG : ∀ lv, o.levels[o.mids.length]? = some lv →
-    (Dm prog input (H'.take (T.g o.mids.length)) ↔ Fz ∧
+    (Dm V (H'.take (T.g o.mids.length)) ↔ Fz ∧
       o.last.2.residual.length = 2 ^ (o.layout.stackLog - o.last.1.1.folds.length) ∧
       AfterFold o.layout.stackLog laneBits (Doom.batchedW o.claims o.batching) o.mids.length
         (o.code o.mids.length) lv.fold (T.pre o.mids.length) o.last.1
         (commits (H'.take (T.g o.mids.length))))
   finE : ∀ lv, o.levels[o.mids.length]? = some lv →
-    (Dm prog input (H'.take (T.e o.mids.length)) ↔ Fz ∧
+    (Dm V (H'.take (T.e o.mids.length)) ↔ Fz ∧
       GlueFinC o.layout.stackLog laneBits (Doom.batchedW o.claims o.batching) o.mids.length
         (o.code o.mids.length) lv.fold (T.pre o.mids.length) o.last.1 o.last.2.residual
         (o.last.2.qs, o.last.2.lam, o.last.2.rows) (commits (H'.take (T.e o.mids.length))))
@@ -153,10 +153,10 @@ structure TraceDoom (o : OpeningRun) (T : LevelPos) (Fz : Prop) (H' : List Ev) :
 structure Trace (H : List Ev) where
   /-- The values of the opening. -/
   o : OpeningRun
-  ho : openingRun (seededLeanVm prog input) H = some o
+  ho : openingRun V H = some o
   hlen : o.mids.length + 1 = o.levels.length
   hlad : Whir.ladder o.layout.stackLog o.rate = some o.levels
-  good : ∃ s, Good prog (o.layout, o.rate) s
+  good : ∃ s, Good V.prog (o.layout, o.rate) s
   /-- After the stack's root. -/
   a0 : ℕ
   /-- After the batching challenge. -/
@@ -170,16 +170,17 @@ structure Trace (H : List Ev) where
   bndA : Boundary (H.take a0)
   bndM : ∀ k < o.mids.length, Boundary (H.take (T.m k))
   bndG : ∀ k ≤ o.mids.length, Boundary (H.take (T.g k))
-  moveB : ∀ k ≤ o.mids.length, MoveAt prog input H (T.b k)
-  moveOz : ∀ k < o.mids.length, MoveAt prog input H (T.oz k)
-  moveE : ∀ k ≤ o.mids.length, MoveAt prog input H (T.e k)
+  moveB : ∀ k ≤ o.mids.length, MoveAt V H (T.b k)
+  moveOz : ∀ k < o.mids.length, MoveAt V H (T.oz k)
+  moveE : ∀ k ≤ o.mids.length, MoveAt V H (T.e k)
   query : ∀ n j ps (kk : List (List K) → VerifierProgram Bool),
-    (programOf prog input).after (H.take n) = some (.query j ps kk) →
+    V.program.after (H.take n) = some (.query j ps kk) →
       ∃ k ≤ o.mids.length, j = k ∧ T.g k < n ∧ n < T.e k ∧ ps = levelQs o.mids o.last k
-  doomA : ∀ H', SameH H' H → CommitPost prog input (o.layout, o.rate) () (H'.take a0) →
-    Dm prog input (H'.take a0)
+  doomA : ∀ H', SameH H' H →
+    RootPost V.prog (V.rel) (o.layout, o.rate) (H'.take a0) →
+    Dm V (H'.take a0)
   doom : ∀ pf', SameH pf' (H.take fr) → ∃ Fz : Prop, ∀ H', SameH H' H → H'.take fr = pf' →
-    TraceDoom prog input o T Fz H'
+    TraceDoom V o T Fz H'
   qsLen : ∀ k ≤ o.mids.length, ∀ lv, o.levels[k]? = some lv →
     (levelQs o.mids o.last k).length ≤ lv.queries
   commitsGE : ∀ k ≤ o.mids.length, commits (H.take (T.e k)) = commits (H.take (T.g k))
@@ -188,7 +189,7 @@ structure Trace (H : List Ev) where
 /-! ## Every accepted history has a trace -/
 
 theorem moveAt_of_levels {pf lquad : List Ev} {x : (Layout × ℕ) × List StackClaim × E}
-    (hpf : (openingFront (bytecodeWords prog) (publicInputPhase · (publicInputDigest input))).after pf =
+    (hpf : V.front.after pf =
       some (.ret x))
     {level : Whir.Level} {rest : List Whir.Level}
     (hc : Whir.ladder x.1.1.stackLog x.1.2 = some (level :: rest)) {quad : List E}
@@ -196,29 +197,27 @@ theorem moveAt_of_levels {pf lquad : List Ev} {x : (Layout × ℕ) × List Stack
     {y : List Ev} {q : VerifierProgram Unit}
     (hy : (whirLevelsT x.1.1.stackLog level.fold (Doom.batchedW x.2.1 x.2.2) 0 (level :: rest)
       ⟨Doom.batchedT x.2.1 x.2.2, quad, [], []⟩).after y = some q) :
-    (programOf prog input).after (pf ++ (lquad ++ y)) = some (q.bind fun _ ↦ .ret true) := by
-  rw [programOf, leanVmProgram_eq]
+    V.program.after (pf ++ (lquad ++ y)) = some (q.bind fun _ ↦ .ret true) := by
+  rw [SeededVerifier.Facts.program_eq]
   refine after_bind_of_after _ _ _ ?_
-  rw [verifyExecutionClaims_eq_front, after_bind_append _ hpf]
+  rw [after_bind_append _ hpf]
   rw [verifyWhir_eq hc, after_bind_append _ hq]
   exact hy
 
 /-- **An accepted history has a trace.** -/
 theorem trace_of_accepts {H : List Ev}
-    (hacc : (programOf prog input).after H = some (.ret true)) :
-    Nonempty (Trace prog input H) := by
+    (hacc : V.program.after H = some (.ret true)) :
+    Nonempty (Trace V H) := by
   have hacc' := hacc
-  rw [programOf, leanVmProgram_eq] at hacc'
+  rw [SeededVerifier.Facts.program_eq] at hacc'
   obtain ⟨_, lv, n, rfl, hv, hn⟩ := after_bind_eq_ret _ _ _ hacc'
   obtain ⟨rfl, -⟩ := ret_after_ret hn
   rw [List.append_nil] at hacc
   rw [List.append_nil]
-  have hv' := hv
-  rw [verifyExecutionClaims_eq_front] at hv
   obtain ⟨x, pf, lw, rfl, hpf, hw⟩ := after_bind_eq_ret _ _ _ hv
   -- The front: the announced sizes and the stack's root.
   have hx' := hpf
-  simp only [openingFront, bind_eq, pure_eq] at hx'
+  simp only [SeededVerifier.front, openingFront, bind_eq, pure_eq] at hx'
   obtain ⟨a, la, n1, hpf1, hla, hx'⟩ := after_bind_eq_ret _ _ _ hx'
   obtain ⟨_, lc, n2, hpf2, hlc, hx'⟩ := after_bind_eq_ret _ _ _ hx'
   obtain ⟨_, lb, n3, rfl, -, hx'⟩ := after_bind_eq_ret _ _ _ hx'
@@ -229,11 +228,11 @@ theorem trace_of_accepts {H : List Ev}
   obtain ⟨_, ls, n8, rfl, -, hx'⟩ := after_bind_eq_ret _ _ _ hx'
   obtain ⟨-, hxa⟩ := ret_after_ret hx'
   have hax : x.1 = a := by rw [← hxa]
-  obtain ⟨s, hg⟩ := good_of_readSizes prog hla
+  obtain ⟨s, hg⟩ := good_of_readSizes V.prog hla
   rw [← hax] at hg hlc hla
   obtain ⟨level₀, rest₀, W₀, hc₀, rfl⟩ := commitStack_after_ret hlc
   -- The opening.
-  obtain ⟨-, level, rest, hc, hℓ, hμ, hκ0, hR0, hwm, hA, hε, -⟩ := cert_D_opening prog input hpf
+  obtain ⟨-, level, rest, hc, hℓ, hμ, hκ0, hR0, hwm, hA, hε, -⟩ := SeededVerifier.Facts.doom_opening hpf
   have hw0 := hw
   rw [verifyWhir_eq hc] at hw
   obtain ⟨quad, lquad, l, rfl, hq, hl⟩ := after_bind_eq_ret _ _ _ hw
@@ -242,7 +241,7 @@ theorem trace_of_accepts {H : List Ev}
   obtain ⟨ms, f, Tl, hT⟩ := levelsTrace hwm hμ (Params.deployedCodes x.1.1.stackLog x.1.2) εLean
     (level :: rest) 0 _ l (one_le_fold hc) hl
   set o : OpeningRun := ⟨x.1.1, x.1.2, x.2.1, x.2.2, quad, level :: rest, ms, f⟩ with ho_def
-  have ho : openingRun (seededLeanVm prog input) (pf ++ (lquad ++ l)) = some o := by
+  have ho : openingRun V (pf ++ (lquad ++ l)) = some o := by
     simp only [openingRun]
     rw [retSplit_of_after _ _ _ hpf]
     simp only [hc, retSplit_of_after _ _ _ hq, hT.walk, Option.map_some]
@@ -254,10 +253,10 @@ theorem trace_of_accepts {H : List Ev}
       take_append_add, List.append_assoc]
   have hmove : ∀ y q, (whirLevelsT x.1.1.stackLog laneBits (Doom.batchedW x.2.1 x.2.2) 0
       (level :: rest) ⟨Doom.batchedT x.2.1 x.2.2, quad, [], []⟩).after (l.take y) = some q →
-      MoveNode q → MoveAt prog input (pf ++ (lquad ++ l)) (off + y) := by
+      MoveNode q → MoveAt V (pf ++ (lquad ++ l)) (off + y) := by
     intro y q hy hqm
     rw [← hℓ] at hy
-    exact ⟨_, by rw [htake]; exact moveAt_of_levels prog input hpf hc hq hy, (hqm.bind _).move⟩
+    exact ⟨_, by rw [htake]; exact moveAt_of_levels V hpf hc hq hy, (hqm.bind _).move⟩
   have hlt : ∀ k ≤ ms.length, Tl.e k < l.length := by
     intro k hk
     have h1 := (hT.ordB k hk).2.2.2
@@ -336,7 +335,7 @@ theorem trace_of_accepts {H : List Ev}
   case shape0 =>
     rw [hc₀] at hc
     obtain ⟨rfl, rfl⟩ := List.cons.inj (Option.some.inj hc)
-    obtain ⟨s', -, -, -, hreads⟩ := readSizes_ret_sizes prog hla
+    obtain ⟨s', -, -, -, hreads⟩ := readSizes_ret_sizes V.prog hla
     refine ⟨W₀, ?_⟩
     rw [take_of_eq_append hH rfl, hreads, commits_reads_commit]
     obtain ⟨h1, h2⟩ := ladderArith_head hA
@@ -348,14 +347,14 @@ theorem trace_of_accepts {H : List Ev}
   case query =>
     intro n j ps kk hn
     have hn' := hn
-    rw [programOf, leanVmProgram_eq] at hn'
+    rw [SeededVerifier.Facts.program_eq] at hn'
     rcases query_split hn' with ⟨k', hk'⟩ | ⟨_, y₁, y₂, -, -, hy⟩
     swap
     · rcases y₂ with _ | ⟨e, es⟩
       · simp [VerifierProgram.after] at hy
       · cases e <;> simp [VerifierProgram.after] at hy
-    rw [verifyExecutionClaims_eq_front] at hk'
-    obtain ⟨x', y₁, y₂, hy12, h1, h2⟩ := query_split_noQuery (noQuery_openingFront _ fun _ ↦ noQuery_publicInputPhase _ _) hk'
+    obtain ⟨x', y₁, y₂, hy12, h1, h2⟩ :=
+      query_split_noQuery (noQuery_openingFront _ SeededVerifier.Facts.noQuery_phase) hk'
     obtain ⟨e1, e2⟩ := ret_unique h1 hpf (t₁ := y₂ ++ (pf ++ (lquad ++ l)).drop n)
       (t₂ := lquad ++ l) (by rw [← List.append_assoc, ← hy12, List.take_append_drop])
     subst y₁ x'
@@ -387,22 +386,19 @@ theorem trace_of_accepts {H : List Ev}
     obtain ⟨la', ec', hsplit, hla', hec'⟩ := sameH_append_iff.1 hs
     obtain ⟨e', rfl, he'⟩ := sameH_single hec'
     rw [hsplit] at hpost ⊢
-    have hla'' : (readAnnouncedSizes (bytecodeWords prog)).after la' = some (.ret x.1) := by
+    have hla'' : (readAnnouncedSizes (bytecodeWords V.prog)).after la' = some (.ret x.1) := by
       rw [← after_sameH hla']; exact hla
     have hce : (commitStack x.1.1.stackLog x.1.2).after [e'] = some (.ret ()) := by
       rw [← after_single_sameEv he']; exact hlc
-    show (leanVmCert prog input).D (la' ++ [e'])
-    rw [show (leanVmCert prog input).D = (leanVmSpec prog input).D [] from
-      Spec.toCert_D (leanVmSpec prog input)]
-    exact leanVmSpec_D_commit prog input hla'' hg hce hpost
+    exact SeededVerifier.Facts.doom_root hla'' hg hce hpost
   case doom =>
     intro pf' hpf'
     rw [take_of_eq_append (b := lquad ++ l) rfl rfl] at hpf'
-    have hx2 : (openingFront (bytecodeWords prog) (publicInputPhase · (publicInputDigest input))).after pf' =
+    have hx2 : V.front.after pf' =
         some (.ret x) := by
       rw [after_sameH hpf']; exact hpf
     obtain ⟨Fz, level', rest', hc', hℓ', hμ', hκ₀', hR₀', hw', hA', hε', hD⟩ :=
-      cert_D_opening prog input hx2
+      SeededVerifier.Facts.doom_opening hx2
     have hlr : level' :: rest' = level :: rest := by
       rw [hc] at hc'; exact (Option.some.inj hc').symm
     obtain ⟨e1, e2⟩ := List.cons.inj hlr
@@ -429,7 +425,7 @@ theorem trace_of_accepts {H : List Ev}
         simp [hoff, hlen1, hlen2], take_append_add, List.append_assoc]
     have hTd := hT.doom 0 hA hε rfl (pf' ++ lquad') l' hl'.symm
     have key : ∀ y, 0 < y → y < l.length →
-        (Dm prog input ((pf' ++ (lquad' ++ l')).take (off + y)) ↔ Fz ∧
+        (Dm V ((pf' ++ (lquad' ++ l')).take (off + y)) ↔ Fz ∧
           (levelsSpec hwm hμ (level :: rest) 0 0 hA (by exact hε)
             ⟨Doom.batchedT x.2.1 x.2.2, quad, [], []⟩).D (pf' ++ lquad') (l'.take y)) := by
       intro y hy hyl

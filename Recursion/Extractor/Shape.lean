@@ -7,13 +7,13 @@
 
 module
 
-public import Recursion.Extractor.LevelDoom
+public import Recursion.Extractor.Facts
 
 /-!
 # The shape of an accepted run
 
-Along a history at which the verifier's program accepts, `openingFront` returns, and the WHIR
-opening at the batched claim runs to its end (`verifyExecutionClaims_eq_front`). The opening is a
+Along a history at which a seeded verifier's program accepts, its front returns, and the WHIR
+opening at the batched claim runs to its end (`SeededVerifier.Facts.program_eq`). The opening is a
 round polynomial and the levels; a level with a next commitment is its fold rounds, `midStep`
 and the next level (`midTail_eq`), and the last level is its fold rounds, `finStep` and the rest
 (`finTail_eq`). So the walk of the levels (`walkOpening`) finds every level's values
@@ -56,18 +56,17 @@ theorem walkOpening_of_after (μ ℓ₀ : ℕ) (w : List E → E) :
     simp only [walkOpening, retSplit_of_after _ _ _ h1, retSplit_of_after _ _ _ h3, hw,
       Option.map_some]
 
-variable (prog : LeanIsaProgram) (input : PublicInput)
+variable (V : SeededVerifier) [V.Facts]
 
 /-- **The values of the opening exist along every run that accepts**, with one level with a next
 commitment fewer than the announced shape's levels. -/
 theorem openingRun_of_accepts {h : List Ev}
-    (hacc : (programOf prog input).after h = some (.ret true)) :
-    ∃ o, openingRun (seededLeanVm prog input) h = some o ∧ o.mids.length + 1 = o.levels.length ∧
+    (hacc : V.program.after h = some (.ret true)) :
+    ∃ o, openingRun V h = some o ∧ o.mids.length + 1 = o.levels.length ∧
       Whir.ladder o.layout.stackLog o.rate = some o.levels := by
-  rw [programOf, leanVmProgram_eq] at hacc
+  rw [SeededVerifier.Facts.program_eq] at hacc
   obtain ⟨_, l, n, rfl, hv, hn⟩ := after_bind_eq_ret _ _ _ hacc
   obtain ⟨rfl, -⟩ := ret_after_ret hn
-  rw [verifyExecutionClaims_eq_front] at hv
   obtain ⟨⟨⟨layout, R⟩, claims, ρ⟩, l₁, l₂, rfl, hf, hw⟩ := after_bind_eq_ret _ _ _ hv
   simp only [verifyWhirT, bind_eq] at hw
   obtain ⟨levels, hlad⟩ : ∃ levels, Whir.ladder layout.stackLog R = some levels := by

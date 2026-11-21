@@ -24,10 +24,11 @@ below takes the hash's answers `hash : Bytes → Option Digest` and the permutat
 
 **The verifier is a parameter** (`SeededVerifier`): the leanISA program the proof is about, the
 public input in memory words `0` and `1` of the execution an extractor runs, the verifier's
-program and its seeding, its part up to the stacked opening's batching challenge (`front`), the
-doom of a certificate of the program (of leanVM's `Cert`), and what an extracted execution is to
-satisfy. `seededLeanVm prog input` is leanVM's verifier for a public input of one digest, with the
-doom of leanVM's certificate `leanVmCert`.
+program and its seeding, its public-input phase (its part up to the stacked opening's batching
+challenge is `openingFront` at that phase, `SeededVerifier.front`), the doom of a certificate of
+the program (of leanVM's `Cert`), and what an extracted execution is to satisfy.
+`seededLeanVm prog input` is leanVM's verifier for a public input of one digest, with the doom of
+leanVM's certificate `leanVmCert`.
 
 The run the events read is the verifier's run with the hash answering only what the list
 explains (`listedTable`): the listed inputs and the verifier's own IV input (`ivInput`), which the
@@ -138,8 +139,8 @@ def openingFront (bytecode : List K) (publicPhase : Layout → VerifierProgram (
 
 /-- **A seeded verifier of a proof about a leanISA program**: the program, the public input in
 memory words `0` and `1` of the execution an extractor runs, the verifier's program and its
-seeding, the program up to the stacked opening's batching challenge, the doom of a certificate of
-the program, and what an extracted execution is to satisfy. -/
+seeding, its public-input phase, the doom of a certificate of the program, and what an extracted
+execution is to satisfy. -/
 structure SeededVerifier where
   /-- The leanISA program the proof is about. -/
   prog : LeanIsaProgram
@@ -149,12 +150,18 @@ structure SeededVerifier where
   program : VerifierProgram Bool
   /-- The verifier's seeding. -/
   seed : Seed
-  /-- The verifier's program up to the stacked opening's batching challenge. -/
-  front : VerifierProgram ((Layout × ℕ) × List StackClaim × E)
+  /-- The verifier's public-input phase. -/
+  publicPhase : Layout → VerifierProgram (List ColumnClaim)
   /-- The doom of a certificate of the program. -/
   doom : List Ev → Prop
   /-- What an extracted execution is to satisfy. -/
   valid : Execution prog → Prop
+
+/-- **The verifier up to the stacked opening's batching challenge**, with its public-input
+phase. -/
+abbrev SeededVerifier.front (V : SeededVerifier) :
+    VerifierProgram ((Layout × ℕ) × List StackClaim × E) :=
+  openingFront (bytecodeWords V.prog) V.publicPhase
 
 variable (prog : LeanIsaProgram) (input : PublicInput)
 
@@ -172,7 +179,7 @@ abbrev seededLeanVm : SeededVerifier where
   publicInput := input
   program := programOf prog input
   seed := seedOf prog input
-  front := openingFront (bytecodeWords prog) (publicInputPhase · (publicInputDigest input))
+  publicPhase layout := publicInputPhase layout (publicInputDigest input)
   doom := (LeanVM.Protocol.EndToEnd.Sound.leanVmCert prog input).D
   valid := ValidExecution prog input
 

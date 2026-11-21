@@ -79,7 +79,7 @@ theorem foldsN_congr_col {ι : Type} (s : List E) {O O' : ℕ → ι → E} {x :
 
 /-! ## The agreeing columns and the readings -/
 
-variable {prog : LeanIsaProgram} {input : PublicInput} {H : List Ev} (t : Trace prog input H)
+variable {V : SeededVerifier} [V.Facts] {H : List Ev} (t : Trace V H)
 
 /-- **The columns of `Λ_i` where the encoding of `G` agrees with the folded word.** -/
 noncomputable def agreeSet (i : ℕ) (G : (Fin (t.o.code i).κ → Bool) → E) :
@@ -90,10 +90,10 @@ noncomputable def agreeSet (i : ℕ) (G : (Fin (t.o.code i).κ → Bool) → E) 
 
 /-- **The reading keeping the columns `ρ` of `W_i`** and the opened columns of the other words. -/
 def keepAt (i : ℕ) {n : ℕ} (ρ : Finset (Fin n)) : ℕ → ℕ → Prop :=
-  fun k v ↦ (k = i ∧ ∃ x ∈ ρ, x.val = v) ∨ (k ≠ i ∧ keepOpened prog input t k v)
+  fun k v ↦ (k = i ∧ ∃ x ∈ ρ, x.val = v) ∨ (k ≠ i ∧ keepOpened V t k v)
 
 theorem keepAt_ne {i k : ℕ} {n : ℕ} (ρ : Finset (Fin n)) (hk : k ≠ i) :
-    keepAt t i ρ k = keepOpened prog input t k := by
+    keepAt t i ρ k = keepOpened V t k := by
   funext v
   exact propext ⟨fun h ↦ (h.resolve_left fun h' ↦ hk h'.1).2, fun h ↦ .inr ⟨hk, h⟩⟩
 
@@ -125,7 +125,7 @@ theorem not_doomed_b {i : ℕ} (hi : i ≤ t.o.mids.length) {lv : Whir.Level}
       (foldedWord i (commits H) (t.o.code i) (levelR t.o.mids t.o.last i).2)
       (t.o.weight (levelR t.o.mids t.o.last i).1) (levelR t.o.mids t.o.last i).1.target G)
     {ρ : Finset (Fin (t.o.code i).n)} (hρS : ρ ⊆ agreeSet t i G) (hρc : (t.o.code i).thr ≤ ρ.card) :
-    ¬ Dm prog input (readKeep (keepAt t i ρ) (H.take (t.T.b i))) := by
+    ¬ Dm V (readKeep (keepAt t i ρ) (H.take (t.T.b i))) := by
   intro hD
   have hbH : t.T.b i ≤ H.length := by have := t.ordB i hi; omega
   obtain ⟨Fz, hFz⟩ := t.doom ((readKeep (keepAt t i ρ) (H.take (t.T.b i)) ++
@@ -169,9 +169,9 @@ theorem agree_all_of_mem {P : LevelCode} {m : ℕ} {Λ ρ : Finset (Fin P.n)} (h
   exact ⟨hc, hag⟩
 
 /-- **Lemma L for `i = j + 1`.** -/
-theorem lemmaL_mid (hacc : (programOf prog input).after H = some (.ret true))
-    (hr : (programOf prog input).Reachable H) (hsep : ThresholdsSeparate)
-    (hnoR : NoBad prog input H) {j : ℕ} (hj : j < t.o.mids.length) {nx : Whir.Level}
+theorem lemmaL_mid (hacc : V.program.after H = some (.ret true))
+    (hr : V.program.Reachable H) (hsep : ThresholdsSeparate)
+    (hnoR : NoBad V H) {j : ℕ} (hj : j < t.o.mids.length) {nx : Whir.Level}
     (hnx : t.o.levels[j + 1]? = some nx) {G : (Fin (t.o.code (j + 1)).κ → Bool) → E}
     (hsup : Supported (t.o.code (j + 1)) (listedO (j + 1) (commits H) (t.o.code (j + 1)).n)
       (foldedWord (j + 1) (commits H) (t.o.code (j + 1)) (levelR t.o.mids t.o.last (j + 1)).2)
@@ -215,9 +215,9 @@ theorem lemmaL_mid (hacc : (programOf prog input).after H = some (.ret true))
           t.o.mids[j].2.hy t.o.mids[j].2.qs t.o.mids[j].2.lam t.o.mids[j].2.rows []).target) ∧
         ∀ v ∈ ρ, ∀ u, V u v = rowsOf nx.fold (laneO (j + 1) (commits H) (t.o.code (j + 1)).n) u v := by
     intro ρ hρS hρc
-    have hk : ∀ k, k ≠ (j + 1) → keepAt t (j + 1) ρ k = keepOpened prog input t k := fun k hk ↦ keepAt_ne t ρ hk
+    have hk : ∀ k, k ≠ (j + 1) → keepAt t (j + 1) ρ k = keepOpened V t k := fun k hk ↦ keepAt_ne t ρ hk
     have hnotb := not_doomed_b t (by omega) hnx hsup hρS hρc.ge
-    have hreach : (programOf prog input).Reachable (readKeep (keepAt t (j + 1) ρ) (H.take (t.T.b (j + 1)))) := by
+    have hreach : V.program.Reachable (readKeep (keepAt t (j + 1) ρ) (H.take (t.T.b (j + 1)))) := by
       refine reachable_keep t hr _ _ fun n hn k' ps kk hnode ↦ ?_
       obtain ⟨kk', hkk', hk', hg, -, -⟩ := t.query n k' ps kk hnode
       rw [hk']
@@ -225,7 +225,7 @@ theorem lemmaL_mid (hacc : (programOf prog input).after H = some (.ret true))
       subst he
       have := t.ordB (j + 1) hkk'
       omega
-    have hnote : ¬ Dm prog input (readKeep (keepAt t (j + 1) ρ) (H.take (t.T.e j))) := fun hDe ↦
+    have hnote : ¬ Dm V (readKeep (keepAt t (j + 1) ρ) (H.take (t.T.e j))) := fun hDe ↦
       hnotb (doom_forward hacc hnoR _ (by omega) hreach (a := t.T.e j) (b := t.T.b (j + 1)) hej.le le_rfl
         (stop_e t hj.le) (stop_b t (by omega)) (t.queryFree fun k hk ↦ ?_) hDe)
     swap
@@ -283,53 +283,53 @@ theorem lemmaL_mid (hacc : (programOf prog input).after H = some (.ret true))
 /-! ## Lemma L at level `0` -/
 
 /-- **A stack agrees with `W_0` at a column**: every lane's encoding equals the word's lane. -/
-def stackAgrees (s : LeanIsa.Sizes) (q : Column (LeanIsa.leanIsaμ prog s))
+def stackAgrees (s : LeanIsa.Sizes) (q : Column (LeanIsa.leanIsaμ V.prog s))
     (x : Fin (t.o.code 0).n) : Prop :=
-  ∀ (u : Fin (2 ^ laneBits)) (hx : x.val < 2 ^ (LeanIsa.leanIsaμ prog s - laneBits + t.o.rate)),
+  ∀ (u : Fin (2 ^ laneBits)) (hx : x.val < 2 ^ (LeanIsa.leanIsaμ V.prog s - laneBits + t.o.rate)),
     laneOf (wordOf (commits H) 0) u x.val =
-      enc (LeanIsa.leanIsaμ prog s - laneBits) t.o.rate (blockOf q u) ⟨x.val, hx⟩
+      enc (LeanIsa.leanIsaμ V.prog s - laneBits) t.o.rate (blockOf q u) ⟨x.val, hx⟩
 
 /-- **Lemma L at level `0`.** -/
-theorem lemmaL_zero (hacc : (programOf prog input).after H = some (.ret true))
-    (hr : (programOf prog input).Reachable H) (hsep : ThresholdsSeparate)
-    (hnoR : NoBad prog input H) {lv : Whir.Level} (hlv : t.o.levels[0]? = some lv)
+theorem lemmaL_zero (hacc : V.program.after H = some (.ret true))
+    (hr : V.program.Reachable H) (hsep : ThresholdsSeparate)
+    (hnoR : NoBad V H) {lv : Whir.Level} (hlv : t.o.levels[0]? = some lv)
     {G : (Fin (t.o.code 0).κ → Bool) → E}
     (hsup : Supported (t.o.code 0) (listedO 0 (commits H) (t.o.code 0).n)
       (foldedWord 0 (commits H) (t.o.code 0) (levelR t.o.mids t.o.last 0).2)
       (t.o.weight (levelR t.o.mids t.o.last 0).1) (levelR t.o.mids t.o.last 0).1.target G) :
-    ∃ (s : LeanIsa.Sizes) (q : Column (LeanIsa.leanIsaμ prog s)), t.o.layout = Front.verifierLayout prog s ∧
-      s.Admissible prog ∧ M3Holds (leanIsaInstance prog s) input q ∧
+    ∃ (s : LeanIsa.Sizes) (q : Column (LeanIsa.leanIsaμ V.prog s)), t.o.layout = Front.verifierLayout V.prog s ∧
+      s.Admissible V.prog ∧ V.rel s q ∧
       ∀ v ∈ agreeSet t 0 G, ∀ (u : Fin (2 ^ laneBits))
-        (hv : v.val < 2 ^ (LeanIsa.leanIsaμ prog s - laneBits + t.o.rate)),
+        (hv : v.val < 2 ^ (LeanIsa.leanIsaμ V.prog s - laneBits + t.o.rate)),
         laneOf (wordOf (commits H) 0) u v.val =
-          enc (LeanIsa.leanIsaμ prog s - laneBits) t.o.rate (blockOf q u) ⟨v.val, hv⟩ := by
+          enc (LeanIsa.leanIsaμ V.prog s - laneBits) t.o.rate (blockOf q u) ⟨v.val, hv⟩ := by
   obtain ⟨s, hlay, hsadm, -, -⟩ := t.good
-  have hμs : LeanIsa.leanIsaμ prog s = t.o.layout.stackLog := by
+  have hμs : LeanIsa.leanIsaμ V.prog s = t.o.layout.stackLog := by
     rw [← Front.stackLog_verifierLayout, ← hlay]
   obtain ⟨hκ0, hR0⟩ := code0_eq t
   obtain ⟨W₀, hW₀⟩ := t.shape0
   have hH0 : (commits H)[0]? = some ((t.o.code 0).κ + (t.o.code 0).R, 2 ^ laneBits, W₀) :=
     commits_take_getElem? (n := t.a0) (by rw [hW₀]; rfl)
   have hthr : 2 ^ (t.o.code 0).κ + 1 ≤ (t.o.code 0).thr := (hsep _ _ _ t.hlad 0 lv hlv).1
-  have hκs : LeanIsa.leanIsaμ prog s - laneBits = (t.o.code 0).κ := by rw [hμs, hκ0]
-  have hns : LeanIsa.leanIsaμ prog s - laneBits + t.o.rate = (t.o.code 0).κ + (t.o.code 0).R := by
+  have hκs : LeanIsa.leanIsaμ V.prog s - laneBits = (t.o.code 0).κ := by rw [hμs, hκ0]
+  have hns : LeanIsa.leanIsaμ V.prog s - laneBits + t.o.rate = (t.o.code 0).κ + (t.o.code 0).R := by
     rw [hκs, hR0]
   have hb0 := t.ordB 0 (Nat.zero_le _)
   have ha0 := t.a0_lt_b (Nat.zero_le t.o.mids.length)
   have member : ∀ ρ ⊆ agreeSet t 0 G, ρ.card = (t.o.code 0).thr →
-      ∃ q, M3Holds (leanIsaInstance prog s) input q ∧ ∀ v ∈ ρ, stackAgrees t s q v := by
+      ∃ q, V.rel s q ∧ ∀ v ∈ ρ, stackAgrees t s q v := by
     intro ρ hρS hρc
     have hnotb := not_doomed_b t (Nat.zero_le _) hlv hsup hρS hρc.ge
-    have hreach : (programOf prog input).Reachable (readKeep (keepAt t 0 ρ) (H.take (t.T.b 0))) := by
+    have hreach : V.program.Reachable (readKeep (keepAt t 0 ρ) (H.take (t.T.b 0))) := by
       refine reachable_keep t hr _ _ fun n hn k' ps kk hnode ↦ ?_
       obtain ⟨kk', hkk', -, hg, -, -⟩ := t.query n k' ps kk hnode
       have := t.g_le_g (Nat.zero_le kk') hkk'
       omega
-    have hnota : ¬ Dm prog input (readKeep (keepAt t 0 ρ) (H.take t.a0)) := fun hDa ↦
+    have hnota : ¬ Dm V (readKeep (keepAt t 0 ρ) (H.take t.a0)) := fun hDa ↦
       hnotb (doom_forward hacc hnoR _ (by omega) hreach (a := t.a0) (b := t.T.b 0) ha0.le le_rfl
         (stop_a0 t) (stop_b t (Nat.zero_le _))
         (t.queryFree fun k hk ↦ .inl (by have := t.g_le_g (Nat.zero_le k) hk; omega)) hDa)
-    have hpost : ¬ CommitPost prog input (t.o.layout, t.o.rate) ()
+    have hpost : ¬ RootPost V.prog V.rel (t.o.layout, t.o.rate)
         (readKeep (keepAt t 0 ρ) (H.take t.a0)) := fun hp ↦ by
       have := t.doomA _ (sameH_ext (keepAt t 0 ρ) (t.T.b 0))
       rw [take_ext _ ha0.le (by omega)] at this
@@ -357,7 +357,7 @@ theorem lemmaL_zero (hacc : (programOf prog input).after H = some (.ret true))
       have hsub : T.image Fin.val ⊆ ρ.image Fin.val := fun y hy ↦ by
         obtain ⟨v, hv, rfl⟩ := Finset.mem_image.1 hy
         exact hkept v hv
-      have hA' : thrOf (LeanIsa.leanIsaμ prog s) t.o.rate = (t.o.code 0).thr := by rw [hμs]; rfl
+      have hA' : thrOf (LeanIsa.leanIsaμ V.prog s) t.o.rate = (t.o.code 0).thr := by rw [hμs]; rfl
       rw [hA'] at hA
       have heq := Finset.eq_of_subset_of_card_le hsub (by
         rw [Finset.card_image_of_injective _ Fin.val_injective,
@@ -375,14 +375,14 @@ theorem lemmaL_zero (hacc : (programOf prog input).after H = some (.ret true))
       exact hag'
   have hA : (t.o.code 0).thr ≤ (agreeSet t 0 G).card := hsup.2
   obtain ⟨ρ₀, q, -, -, hM, hagree⟩ := exchange (agreeSet t 0 G) hA (k := 2 ^ (t.o.code 0).κ)
-    (by omega) (fun _ q ↦ M3Holds (leanIsaInstance prog s) input q) (stackAgrees t s) member
+    (by omega) (fun _ q ↦ V.rel s q) (stackAgrees t s) member
     fun _ _ q q' T _ _ hT hagq hagq' v hv' u hvs ↦ by
-      have h64 : LeanIsa.leanIsaμ prog s - laneBits + t.o.rate ≤ 64 := by
+      have h64 : LeanIsa.leanIsaμ V.prog s - laneBits + t.o.rate ≤ 64 := by
         rw [hns]; exact (t.o.code 0).h64
-      let T' : Finset (Fin (2 ^ (LeanIsa.leanIsaμ prog s - laneBits + t.o.rate))) :=
+      let T' : Finset (Fin (2 ^ (LeanIsa.leanIsaμ V.prog s - laneBits + t.o.rate))) :=
         T.map ⟨fun x ↦ ⟨x.val, lt_of_lt_of_eq x.isLt (congrArg (2 ^ ·) hns.symm)⟩,
           by intro a b h; exact Fin.ext (by simpa using congrArg Fin.val h)⟩
-      have hT' : 2 ^ (LeanIsa.leanIsaμ prog s - laneBits) ≤ T'.card := by
+      have hT' : 2 ^ (LeanIsa.leanIsaμ V.prog s - laneBits) ≤ T'.card := by
         rw [Finset.card_map, hκs]; exact hT
       have he := enc_eq_of_agree h64 (blockOf q u) (blockOf q' u) T' hT' fun w hw ↦ by
         obtain ⟨x, hx, rfl⟩ := Finset.mem_map.1 hw

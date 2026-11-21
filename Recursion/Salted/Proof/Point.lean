@@ -500,7 +500,7 @@ theorem queryPoint_after {h : List Ev} {q : QueryPoint} (hq : queryPoint prog in
   obtain ⟨cont, hc, hm⟩ := walkToQuery_after (ℓ₀ := level.fold)
     (w := Doom.batchedW q.claims q.batching) _ _ _ _ _ hw
   refine ⟨fun g ↦ (cont g).bind fun _ ↦ .ret true, ?_, fun g ↦ (hm g).bind _⟩
-  rw [moveAt_of_levels prog input (x := ((q.layout, q.rate), q.claims, q.batching)) hf hl hs hc]
+  rw [moveAt_of_levels (seededLeanVm prog input) (x := ((q.layout, q.rate), q.claims, q.batching)) hf hl hs hc]
   simp only [QueryPoint.frag, QueryPoint.depth, VerifierProgram.bind_assoc]
 
 /-- **A start of a query group ends with the proof of work.** -/

@@ -74,7 +74,7 @@ theorem ladderArith_get {μ : ℕ} {codes : ℕ → LevelCode} :
 
 section Levels
 
-variable {prog : LeanIsaProgram} {input : PublicInput} {H : List Ev} (t : Trace prog input H)
+variable {V : SeededVerifier} [V.Facts] {H : List Ev} (t : Trace V H)
 
 /-- **A message supported at level `k`**: it satisfies the running claim at the end of the
 level's fold rounds, and its encoding agrees with the folded word on `A_k` listed columns. -/
@@ -186,10 +186,10 @@ end Levels
 
 section Steps
 
-variable {prog : LeanIsaProgram} {input : PublicInput} {H : List Ev} (t : Trace prog input H)
-  (hacc : (programOf prog input).after H = some (.ret true))
-  (hr : (programOf prog input).Reachable H) (hsep : ThresholdsSeparate)
-  (hnoR : NoBad prog input H)
+variable {V : SeededVerifier} [V.Facts] {H : List Ev} (t : Trace V H)
+  (hacc : V.program.after H = some (.ret true))
+  (hr : V.program.Reachable H) (hsep : ThresholdsSeparate)
+  (hnoR : NoBad V H)
 
 theorem levelR_of_lt {k : ℕ} (hk : k < t.o.mids.length) :
     levelR t.o.mids t.o.last k = t.o.mids[k].1 := by
@@ -256,17 +256,17 @@ theorem step_zero {lv : Whir.Level} (hlv : t.o.levels[0]? = some lv) {G : ℕ �
     (hsup : SupportedAt t 0 (fun x ↦ G (bitsToNat x))) :
     ∃ lanes, levelLanes 0 (t.o.code 0).κ (t.o.code 0).R (commits H)
         (levelR t.o.mids t.o.last 0).2 G = some lanes ∧
-      ∃ (s : LeanIsa.Sizes) (q : Column (LeanIsa.leanIsaμ prog s)),
-        t.o.layout = Front.verifierLayout prog s ∧ s.Admissible prog ∧
-        M3Holds (leanIsaInstance prog s) input q ∧
+      ∃ (s : LeanIsa.Sizes) (q : Column (LeanIsa.leanIsaμ V.prog s)),
+        t.o.layout = Front.verifierLayout V.prog s ∧ s.Admissible V.prog ∧
+        V.rel s q ∧
         ∀ p < 2 ^ laneBits * 2 ^ (t.o.code 0).κ,
           lanes (p / 2 ^ (t.o.code 0).κ) (p % 2 ^ (t.o.code 0).κ) = ofK (q.values.getD p 0) := by
   obtain ⟨s, q, hlay, hadm, hM, hagree⟩ := lemmaL_zero t hacc hr hsep hnoR hlv hsup
-  have hμs : LeanIsa.leanIsaμ prog s = t.o.layout.stackLog := by
+  have hμs : LeanIsa.leanIsaμ V.prog s = t.o.layout.stackLog := by
     rw [← Front.stackLog_verifierLayout, ← hlay]
   obtain ⟨hκ0, hR0⟩ := code0_eq t
   have hthr : 2 ^ (t.o.code 0).κ + 1 ≤ (t.o.code 0).thr := (hsep _ _ _ t.hlad 0 lv hlv).1
-  obtain ⟨lanes, hl, hlanes⟩ := levelLanes_of_stack (μs := LeanIsa.leanIsaμ prog s)
+  obtain ⟨lanes, hl, hlanes⟩ := levelLanes_of_stack (μs := LeanIsa.leanIsaμ V.prog s)
     (by rw [hμs, hκ0]) hR0 q hagree (le_trans (by omega) hsup.2)
   exact ⟨lanes, hl, s, q, hlay, hadm, hM, hlanes⟩
 
@@ -317,31 +317,31 @@ theorem candidateExecutionIn_congr {prog : LeanIsaProgram} {input : PublicInput}
 
 /-! ## Theorem E -/
 
-variable (prog : LeanIsaProgram) (input : PublicInput)
+variable (V : SeededVerifier) [V.Facts]
 
 /-- **Theorem E.** -/
-theorem erasureCore : ErasureCore (seededLeanVm prog input) := by
+theorem erasureCore : ErasureCore V := by
   intro hash perm L π hacc hnot
   by_contra hcon
   simp only [not_or] at hcon
   obtain ⟨hU, hC, hR, hQ⟩ := hcon
   apply hnot
-  have hl : Accepted (seededLeanVm prog input) (listedTable prog hash L) perm π := by
+  have hl : Accepted V (listedTable V.prog hash L) perm π := by
     by_contra h
     exact hU ⟨hacc, h⟩
   have hinj := answersInj_of_not_collision hC
-  have hafter : (programOf prog input).after (listedHistory (seededLeanVm prog input) hash perm L π) =
+  have hafter : V.program.after (listedHistory V hash perm L π) =
       some (.ret true) := (after_extractedHistory _ _ hl).1
-  have hr := reachable_listedHistory prog input (perm := perm) hinj π
-  obtain ⟨t⟩ := trace_of_accepts prog input hafter
+  have hr := reachable_listedHistory V (perm := perm) hinj π
+  obtain ⟨t⟩ := trace_of_accepts V hafter
   have hsep := thresholdsSeparate
-  have hnoR : NoBad prog input (listedHistory (seededLeanVm prog input) hash perm L π) := fun h ↦ hR ⟨hacc, h⟩
+  have hnoR : NoBad V (listedHistory V hash perm L π) := fun h ↦ hR ⟨hacc, h⟩
   have hnoQmid : ∀ j < t.o.mids.length,
-      ¬ QueryPassMid t.o (commits (listedHistory (seededLeanVm prog input) hash perm L π)) j :=
+      ¬ QueryPassMid t.o (commits (listedHistory V hash perm L π)) j :=
     fun j hj h ↦ hQ ⟨j, hacc, t.o, t.ho, .inl ⟨hj, h⟩⟩
-  have hnoQlast : ¬ QueryPassLast t.o (commits (listedHistory (seededLeanVm prog input) hash perm L π)) :=
+  have hnoQlast : ¬ QueryPassLast t.o (commits (listedHistory V hash perm L π)) :=
     fun h ↦ hQ ⟨t.o.mids.length, hacc, t.o, t.ho, .inr ⟨rfl, h⟩⟩
-  obtain ⟨o, ho, -, -, hext⟩ := extractE_eq_backward prog input hacc hU hC
+  obtain ⟨o, ho, -, -, hext⟩ := extractE_eq_backward V hacc hU hC
   have hoo : o = t.o := Option.some.inj (ho.symm.trans t.ho)
   subst hoo
   obtain ⟨G, hsup0, hB0⟩ := backward_claim t hafter hr hsep hnoR hnoQmid hnoQlast
@@ -349,26 +349,27 @@ theorem erasureCore : ErasureCore (seededLeanVm prog input) := by
   obtain ⟨lv, hlv⟩ : ∃ lv, t.o.levels[0]? = some lv :=
     ⟨_, List.getElem?_eq_getElem (by have := t.hlen; omega)⟩
   obtain ⟨lanes, hl0, s, q, hlay, hadm, hM, hlanes⟩ := step_zero t hafter hr hsep hnoR hlv hsup0
-  obtain ⟨ex, hex, hvalid⟩ := Halting.candidateExecution_of_extracted hadm hM
+  obtain ⟨ex, hex, hvalid⟩ := SeededVerifier.Facts.valid_of_rel hadm hM
   have hpre0 : preFolds t 0 = 0 := by simp [preFolds]
   rw [hpre0, List.drop_zero, List.drop_zero, hl0] at hB0
   have hhead : t.o.levels.head? = some lv := by
     rw [List.head?_eq_getElem?]; exact hlv
   obtain ⟨hκ, -⟩ := level_arith t hlv
   rw [hpre0, Nat.zero_add] at hκ
-  have hval : extractE (seededLeanVm prog input) hash (listIndex hash L) perm π =
+  have hval : extractE V hash (listIndex hash L) perm π =
       Extraction.candidateExecutionIn (Extraction.powIndex t.o.layout.logMemory)
-        (Extraction.powIndex prog.logSize) prog input t.o.layout
+        (Extraction.powIndex V.prog.logSize) V.prog V.publicInput t.o.layout
         (stackOfLanes t.o.layout.stackLog (t.o.code 0).κ lanes) := by
     rw [hext, hhead, Option.bind_some, show t.o.mids.map (·.1.2) ++ [t.o.last.1.2] = levelFolds t
       from rfl, hB0, Option.bind_some, hκ]
   refine ⟨ex, hval.trans ?_, hvalid⟩
   rw [← hex]
-  have hμs : LeanIsa.leanIsaμ prog s = t.o.layout.stackLog := by
+  have hμs : LeanIsa.leanIsaμ V.prog s = t.o.layout.stackLog := by
     rw [← Front.stackLog_verifierLayout, ← hlay]
   obtain ⟨hκ0, -⟩ := code0_eq t
-  refine (candidateExecutionIn_congr (prog := prog) (input := input) _ _ t.o.layout hμs.symm
-    (v' := (q.values : Vector K (2 ^ LeanIsa.leanIsaμ prog s))) fun p hp hp' ↦ ?_).trans ?_
+  refine (candidateExecutionIn_congr (prog := V.prog) (input := V.publicInput) _ _ t.o.layout
+    hμs.symm
+    (v' := (q.values : Vector K (2 ^ LeanIsa.leanIsaμ V.prog s))) fun p hp hp' ↦ ?_).trans ?_
   · have hp2 : p < 2 ^ laneBits * 2 ^ (t.o.code 0).κ := by
       rw [← pow_add, hκ0, show laneBits + (t.o.layout.stackLog - laneBits) = t.o.layout.stackLog by
         have := (code0_eq t).1; have := (t.o.code 0).hκ; omega]

@@ -35,20 +35,21 @@ open VerifierProgram
 
 @[expose] public section
 
-variable (prog : LeanIsaProgram) (input : PublicInput)
+variable (V : SeededVerifier) [V.Facts]
 
 section Steps
 
-variable {prog input} {H : List Ev}
-  (hacc : (programOf prog input).after H = some (.ret true))
+variable {V} {H : List Ev}
+  (hacc : V.program.after H = some (.ret true))
   {N : ℕ} {ρ : List Ev} (hρ : ReadsFewer ρ (H.take N))
-  (hr : (programOf prog input).Reachable ρ)
+  (hr : V.program.Reachable ρ)
 
+omit [V.Facts] in
 include hacc in
 /-- A prover move or the verdict before the end of an accepted history is a prover move. -/
-theorem move_lt {a : ℕ} (ha : MoveAt prog input H a) (hlt : a < H.length) :
+theorem move_lt {a : ℕ} (ha : MoveAt V H a) (hlt : a < H.length) :
     ∃ e, H[a]? = some e ∧ ((∃ x, e = .read x) ∨ (∃ b, e = .grind b) ∨
-      ∃ ht wd W, e = .commit ht wd W) ∧ ∃ q, (programOf prog input).after (H.take (a + 1)) = some q := by
+      ∃ ht wd W, e = .commit ht wd W) ∧ ∃ q, V.program.after (H.take (a + 1)) = some q := by
   obtain ⟨p, hp, hm⟩ := ha
   obtain ⟨e, he⟩ : ∃ e, H[a]? = some e := ⟨_, List.getElem?_eq_getElem hlt⟩
   have hsplit : H.take (a + 1) = H.take a ++ [e] := by
@@ -72,9 +73,9 @@ theorem readsFewer_take_take {n : ℕ} (hn : n ≤ N) : ReadsFewer (ρ.take n) (
 
 include hacc hρ hr in
 /-- **A prover move keeps the reading's doom.** -/
-theorem doom_move {a : ℕ} (ha : MoveAt prog input H a) (haN : a < N) (hN : N ≤ H.length)
-    (hD : Dm prog input (ρ.take a)) :
-    Boundary (H.take (a + 1)) ∧ Dm prog input (ρ.take (a + 1)) := by
+theorem doom_move {a : ℕ} (ha : MoveAt V H a) (haN : a < N) (hN : N ≤ H.length)
+    (hD : Dm V (ρ.take a)) :
+    Boundary (H.take (a + 1)) ∧ Dm V (ρ.take (a + 1)) := by
   obtain ⟨e, he, hm, -⟩ := move_lt hacc ha (by omega)
   obtain ⟨p, hp, hpm⟩ := ha
   have hlen := hρ.length_eq
@@ -88,9 +89,9 @@ theorem doom_move {a : ℕ} (ha : MoveAt prog input H a) (haN : a < N) (hN : N �
     have hd := this.drop a
     rw [List.drop_left' (by simp; omega), List.drop_left' (by simp; omega)] at hd
     exact List.forall₂_cons.mp hd |>.1
-  have hreach : (programOf prog input).Reachable (ρ.take (a + 1)) :=
+  have hreach : V.program.Reachable (ρ.take (a + 1)) :=
     reachable_of_prefix hr (List.take_prefix _ _)
-  have hafter : (programOf prog input).after (ρ.take a) = some p := by
+  have hafter : V.program.after (ρ.take a) = some p := by
     rw [after_eq_of_readsFewer (readsFewer_take_take hρ (by omega))]; exact hp
   have hra := reachable_of_prefix hr (List.take_prefix a ρ)
   refine ⟨?_, ?_⟩
@@ -100,7 +101,7 @@ theorem doom_move {a : ℕ} (ha : MoveAt prog input H a) (haN : a < N) (hN : N �
     · exact boundary_append_grind _ _
     · exact boundary_append_commit _ _ _ _
   · rw [hsplitρ]
-    have hq := Recursion.after_of_prefix (P := programOf prog input) hacc
+    have hq := Recursion.after_of_prefix (P := V.program) hacc
       (List.take_prefix (a + 1) H)
     obtain ⟨q, hq⟩ := hq
     rw [hsplitH, VerifierProgram.after_append_single e hp] at hq
@@ -112,13 +113,13 @@ theorem doom_move {a : ℕ} (ha : MoveAt prog input H a) (haN : a < N) (hN : N �
       | query i ps k => exact absurd hpm id
       | read k =>
         cases e₀ <;> simp only [VerifierProgram.after, reduceCtorEq, Option.some.injEq] at hq
-        exact (LeanVM.Protocol.EndToEnd.Sound.leanVmCert prog input).read _ hra hafter hD
+        exact SeededVerifier.Facts.doom_read _ hra hafter hD
       | grind b k =>
         cases e₀ <;> simp only [VerifierProgram.after, reduceCtorEq] at hq
         rename_i b'
         by_cases hbb : b = b'
         · subst hbb
-          exact (LeanVM.Protocol.EndToEnd.Sound.leanVmCert prog input).grind hra hafter hD
+          exact SeededVerifier.Facts.doom_grind hra hafter hD
         · simp [hbb] at hq
       | commit ht w k =>
         cases e₀ <;> simp only [VerifierProgram.after, reduceCtorEq] at hq
@@ -126,7 +127,7 @@ theorem doom_move {a : ℕ} (ha : MoveAt prog input H a) (haN : a < N) (hN : N �
         by_cases hs : ht = ht' ∧ w = w'
         · obtain ⟨rfl, rfl⟩ := hs
           rw [hsplitρ] at hreach
-          exact (LeanVM.Protocol.EndToEnd.Sound.leanVmCert prog input).commit W hra hafter
+          exact SeededVerifier.Facts.doom_commit W hra hafter
             (wellShaped_of_reachable hreach) hD
         · simp [hs] at hq
     · cases p with
@@ -135,7 +136,7 @@ theorem doom_move {a : ℕ} (ha : MoveAt prog input H a) (haN : a < N) (hN : N �
         by_cases hs : ht' = ht ∧ w' = w
         · obtain ⟨rfl, rfl⟩ := hs
           rw [hsplitρ] at hreach
-          exact (LeanVM.Protocol.EndToEnd.Sound.leanVmCert prog input).commit W hra hafter
+          exact SeededVerifier.Facts.doom_commit W hra hafter
             (wellShaped_of_reachable hreach) hD
         · simp [hs] at hq
       | _ => simp [VerifierProgram.after] at hq
@@ -144,12 +145,12 @@ end Steps
 
 /-- **A stop** of `H`: the prefix of length `n` ends with a prover move, or the program is at a
 prover move or the verdict there. -/
-def Stop (H : List Ev) (n : ℕ) : Prop := Boundary (H.take n) ∨ MoveAt prog input H n
+def Stop (H : List Ev) (n : ℕ) : Prop := Boundary (H.take n) ∨ MoveAt V H n
 
 /-- No query node of the program at the prefixes of `H` from `a` to below `b`. -/
 def QueryFree (H : List Ev) (a b : ℕ) : Prop :=
   ∀ n, a ≤ n → n < b → ∀ j ps (k : List (List K) → VerifierProgram Bool),
-    (programOf prog input).after (H.take n) ≠ some (.query j ps k)
+    V.program.after (H.take n) ≠ some (.query j ps k)
 
 theorem noCommit_of_readsFewer {h₀ h : List Ev} (hh : ReadsFewer h₀ h)
     (hc : ∀ e ∈ h, ∀ ht w W, e ≠ Ev.commit ht w W) : ∀ e ∈ h₀, ∀ ht w W, e ≠ Ev.commit ht w W := by
@@ -165,14 +166,15 @@ theorem noCommit_of_readsFewer {h₀ h : List Ev} (hh : ReadsFewer h₀ h)
 
 section Group
 
-variable {prog input} {H : List Ev}
-  (hacc : (programOf prog input).after H = some (.ret true))
+variable {V} {H : List Ev}
+  (hacc : V.program.after H = some (.ret true))
   {N : ℕ} {ρ : List Ev} (hρ : ReadsFewer ρ (H.take N))
-  (hr : (programOf prog input).Reachable ρ)
+  (hr : V.program.Reachable ρ)
 
+omit [V.Facts] in
 include hacc in
 theorem query_node_of_event {n : ℕ} {rows : List (List K)} (hn : H[n]? = some (.query rows)) :
-    ∃ j ps k, (programOf prog input).after (H.take n) = some (.query j ps k) := by
+    ∃ j ps k, V.program.after (H.take n) = some (.query j ps k) := by
   have hlt : n < H.length := by
     by_contra hc; rw [List.getElem?_eq_none (by omega)] at hn; cases hn
   obtain ⟨q, hq⟩ := Recursion.after_of_prefix hacc (List.take_prefix (n + 1) H)
@@ -183,15 +185,16 @@ theorem query_node_of_event {n : ℕ} {rows : List (List K)} (hn : H[n]? = some 
   cases p <;> simp [VerifierProgram.after] at hq
   exact ⟨_, _, _, hp⟩
 
+omit [V.Facts] in
 include hacc hρ hr in
 /-- **A group from a doomed boundary**: it ends at or before the next stop `b`; at its end the
 reading is doomed, or the group is bad. -/
 theorem group_step {a b : ℕ} (hab : a ≤ b) (hbN : b ≤ N) (hN : N ≤ H.length)
-    (ha : Boundary (H.take a)) (hb : Stop prog input H b) (hfree : QueryFree prog input H a b)
-    (hDa : Dm prog input (ρ.take a)) (hDb : ¬ Dm prog input (ρ.take b)) :
-    (∃ h₁ h₂, h₂ <+: H ∧ Boundary h₁ ∧ GroupEnd (programOf prog input) h₁ h₂ ∧
-      BadChallenges (seededLeanVm prog input) h₁ h₂) ∨
-    ∃ c, a ≤ c ∧ c < b ∧ MoveAt prog input H c ∧ Dm prog input (ρ.take c) := by
+    (ha : Boundary (H.take a)) (hb : Stop V H b) (hfree : QueryFree V H a b)
+    (hDa : Dm V (ρ.take a)) (hDb : ¬ Dm V (ρ.take b)) :
+    (∃ h₁ h₂, h₂ <+: H ∧ Boundary h₁ ∧ GroupEnd V.program h₁ h₂ ∧
+      BadChallenges V h₁ h₂) ∨
+    ∃ c, a ≤ c ∧ c < b ∧ MoveAt V H c ∧ Dm V (ρ.take c) := by
   have haH : (H.take a).length = a := by simp; omega
   obtain ⟨h_e, -, hpe, hg⟩ := exists_groupEnd hacc (H.length - a + 1) (H.take a)
     (by simp; omega) (List.take_prefix _ _) (List.prefix_refl _) (noBnd_refl _)
@@ -214,7 +217,7 @@ theorem group_step {a b : ℕ} (hab : a ≤ b) (hbN : b ≤ N) (hN : N ≤ H.len
       · exact boundary_append_read _ _
       · exact boundary_append_grind _ _
       · exact boundary_append_commit _ _ _ _
-  by_cases hDc : Dm prog input (ρ.take c)
+  by_cases hDc : Dm V (ρ.take c)
   · refine .inr ⟨c, hac, ?_, ⟨p, by rw [← hec]; exact hp, hm⟩, hDc⟩
     rcases Nat.eq_or_lt_of_le hcb with h | h
     · rw [h] at hDc; exact absurd hDc hDb
@@ -249,17 +252,17 @@ theorem group_step {a b : ℕ} (hab : a ≤ b) (hbN : b ≤ N) (hN : N ≤ H.len
 include hacc hρ hr in
 /-- **Lemma P.** -/
 theorem badGroup_of_reading (hN : N ≤ H.length) {b : ℕ} (hbN : b ≤ N)
-    (hb : Stop prog input H b) (hDb : ¬ Dm prog input (ρ.take b)) :
-    ∀ a, a ≤ b → Stop prog input H a → QueryFree prog input H a b → Dm prog input (ρ.take a) →
-      ∃ h₁ h₂, h₂ <+: H ∧ Boundary h₁ ∧ GroupEnd (programOf prog input) h₁ h₂ ∧
-        BadChallenges (seededLeanVm prog input) h₁ h₂ := by
+    (hb : Stop V H b) (hDb : ¬ Dm V (ρ.take b)) :
+    ∀ a, a ≤ b → Stop V H a → QueryFree V H a b → Dm V (ρ.take a) →
+      ∃ h₁ h₂, h₂ <+: H ∧ Boundary h₁ ∧ GroupEnd V.program h₁ h₂ ∧
+        BadChallenges V h₁ h₂ := by
   intro a
   induction hd : b - a using Nat.strong_induction_on generalizing a with
   | _ d ih =>
     intro hab ha hfree hDa
-    have hmove : ∀ c, a ≤ c → c < b → MoveAt prog input H c → Dm prog input (ρ.take c) →
-        ∃ h₁ h₂, h₂ <+: H ∧ Boundary h₁ ∧ GroupEnd (programOf prog input) h₁ h₂ ∧
-          BadChallenges (seededLeanVm prog input) h₁ h₂ := by
+    have hmove : ∀ c, a ≤ c → c < b → MoveAt V H c → Dm V (ρ.take c) →
+        ∃ h₁ h₂, h₂ <+: H ∧ Boundary h₁ ∧ GroupEnd V.program h₁ h₂ ∧
+          BadChallenges V h₁ h₂ := by
       intro c hac hcb hc hDc
       obtain ⟨hB, hD⟩ := doom_move hacc hρ hr hc (by omega) hN hDc
       exact ih (b - (c + 1)) (by omega) (c + 1) rfl (by omega) (.inl hB)

@@ -139,7 +139,7 @@ theorem card_le_of_residues {n ht : ℕ} (qs : List ℕ) (T : Finset (Fin n))
 
 namespace Trace
 
-variable {prog : LeanIsaProgram} {input : PublicInput} {H : List Ev} (t : Trace prog input H)
+variable {V : SeededVerifier} [V.Facts] {H : List Ev} (t : Trace V H)
 
 theorem e_lt_b {j k : ℕ} (hjk : j < k) (hk : k ≤ t.o.mids.length) : t.T.e j < t.T.b k := by
   induction k with
@@ -180,7 +180,7 @@ theorem a0_lt_b {k : ℕ} (hk : k ≤ t.o.mids.length) : t.a0 < t.T.b k := by
 
 /-- **An interval that avoids every query group's inside has no query node.** -/
 theorem queryFree {a b : ℕ}
-    (h : ∀ k ≤ t.o.mids.length, b ≤ t.T.g k + 1 ∨ t.T.e k ≤ a) : QueryFree prog input H a b := by
+    (h : ∀ k ≤ t.o.mids.length, b ≤ t.T.g k + 1 ∨ t.T.e k ≤ a) : QueryFree V H a b := by
   intro n hn1 hn2 j ps kk hq
   obtain ⟨k, hk, -, h1, h2, -⟩ := t.query n j ps kk hq
   rcases h k hk with h' | h' <;> omega

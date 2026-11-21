@@ -78,7 +78,7 @@ theorem oodSep_of_card_lt {P : LevelCode} {m : ℕ} {Λ : Finset (Fin P.n)}
   have := Finset.card_le_card hT
   omega
 
-variable (prog : LeanIsaProgram) (input : PublicInput)
+variable (V : SeededVerifier) [V.Facts]
 
 /-! ## The reading of the opened columns -/
 
@@ -90,16 +90,16 @@ theorem heightAt_of {H : List Ev} {j ht wd : ℕ} {W : Word} (h : (commits H)[j]
   simp [heightAt, h]
 
 /-- **The opened columns**: of commitment `j`, the columns of its level's query positions. -/
-def keepOpened {H : List Ev} (t : Trace prog input H) : ℕ → ℕ → Prop :=
+def keepOpened {H : List Ev} (t : Trace V H) : ℕ → ℕ → Prop :=
   fun j v ↦ ∃ p ∈ levelQs t.o.mids t.o.last j, p % 2 ^ heightAt H j = v
 
-variable {prog input} {H : List Ev} (t : Trace prog input H)
+variable {V} {H : List Ev} (t : Trace V H)
 
 /-- **Lemma A for readings that keep the opened columns at the openings of a prefix.** -/
-theorem reachable_keep (hr : (programOf prog input).Reachable H) (N : ℕ) (keep : ℕ → ℕ → Prop)
+theorem reachable_keep (hr : V.program.Reachable H) (N : ℕ) (keep : ℕ → ℕ → Prop)
     (hkeep : ∀ n < N, ∀ j ps (k : List (List K) → VerifierProgram Bool),
-      (programOf prog input).after (H.take n) = some (.query j ps k) → keep j = keepOpened prog input t j) :
-    (programOf prog input).Reachable (readKeep keep (H.take N)) := by
+      V.program.after (H.take n) = some (.query j ps k) → keep j = keepOpened V t j) :
+    V.program.Reachable (readKeep keep (H.take N)) := by
   refine reachable_readKeep keep (reachable_of_prefix hr (List.take_prefix _ _)) ?_
   intro n i ps k hn hnode c hc p hp
   have hnN : n < N := by simp at hn; omega
@@ -110,15 +110,15 @@ theorem reachable_keep (hr : (programOf prog input).Reachable H) (N : ℕ) (keep
   obtain ⟨ht, wd, W⟩ := c
   rw [heightAt_of (commits_take_getElem? hc)]
 
-theorem reachable_keepOpened (hr : (programOf prog input).Reachable H) (N : ℕ) :
-    (programOf prog input).Reachable (readKeep (keepOpened prog input t) (H.take N)) :=
+theorem reachable_keepOpened (hr : V.program.Reachable H) (N : ℕ) :
+    V.program.Reachable (readKeep (keepOpened V t) (H.take N)) :=
   reachable_keep t hr N _ fun _ _ _ _ _ _ ↦ rfl
 
 /-- **A word read at its opened columns lists fewer columns than its level's threshold.** -/
 theorem card_listed_lt (hsep : ThresholdsSeparate) {h : List Ev} (hpre : h <+: H) {i wd : ℕ}
     {W : Word} (hi : i ≤ t.o.mids.length)
     (hc : (commits h)[i]? = some ((t.o.code i).κ + (t.o.code i).R, wd, W)) (hwd : 0 < wd) :
-    (listedO i (commits (readKeep (keepOpened prog input t) h)) (t.o.code i).n).card <
+    (listedO i (commits (readKeep (keepOpened V t) h)) (t.o.code i).n).card <
       (t.o.code i).thr := by
   obtain ⟨lv, hlv⟩ : ∃ lv, t.o.levels[i]? = some lv :=
     ⟨_, List.getElem?_eq_getElem (by have := t.hlen; omega)⟩
@@ -126,7 +126,7 @@ theorem card_listed_lt (hsep : ThresholdsSeparate) {h : List Ev} (hpre : h <+: H
     obtain ⟨u, rfl⟩ := hpre
     exact commits_take_getElem? (n := h.length) (by simpa using hc)
   have hcard := card_le_of_residues (levelQs t.o.mids t.o.last i)
-    (listedO i (commits (readKeep (keepOpened prog input t) h)) (t.o.code i).n) fun v hv ↦ by
+    (listedO i (commits (readKeep (keepOpened V t) h)) (t.o.code i).n) fun v hv ↦ by
       obtain ⟨p, hp, hpv⟩ := kept_of_mem_listedO hc hwd hv
       refine ⟨p, hp, ?_⟩
       rw [heightAt_of hH] at hpv
@@ -163,7 +163,7 @@ theorem code0_eq : (t.o.code 0).κ = t.o.layout.stackLog - laneBits ∧ (t.o.cod
 
 include t in
 /-- **Every reading of the history up to the stack's root has the root's shape.** -/
-theorem stackShape_keep (hr : (programOf prog input).Reachable H) (keep : ℕ → ℕ → Prop) :
+theorem stackShape_keep (hr : V.program.Reachable H) (keep : ℕ → ℕ → Prop) :
     StackShape t.o.layout.stackLog t.o.rate (readKeep keep (H.take t.a0)) := by
   obtain ⟨W₀, hW₀⟩ := t.shape0
   set ht := (t.o.code 0).κ + (t.o.code 0).R with hht
@@ -183,9 +183,9 @@ theorem stackShape_keep (hr : (programOf prog input).Reachable H) (keep : ℕ �
 
 include t in
 /-- **The reading keeping the opened columns of `W_0` satisfies the root's postcondition.** -/
-theorem commitPost_keep (hr : (programOf prog input).Reachable H) (hsep : ThresholdsSeparate)
-    (keep : ℕ → ℕ → Prop) (hk0 : keep 0 = keepOpened prog input t 0) :
-    CommitPost prog input (t.o.layout, t.o.rate) () (readKeep keep (H.take t.a0)) := by
+theorem commitPost_keep (hr : V.program.Reachable H) (hsep : ThresholdsSeparate)
+    (keep : ℕ → ℕ → Prop) (hk0 : keep 0 = keepOpened V t 0) :
+    RootPost V.prog V.rel (t.o.layout, t.o.rate) (readKeep keep (H.take t.a0)) := by
   obtain ⟨W₀, hW₀⟩ := t.shape0
   obtain ⟨s, hlay, -, -, -⟩ := t.good
   have hlen0 : t.a0 ≤ H.length := by
@@ -205,7 +205,7 @@ theorem commitPost_keep (hr : (programOf prog input).Reachable H) (hsep : Thresh
     partShaped_of_reachable (reachable_of_prefix hr (List.take_prefix t.a0 H)) (ht, 2 ^ laneBits, W₀)
       (by rw [hW₀]; simp)
   obtain ⟨hκ0, hR0⟩ := code0_eq t
-  have hμs : LeanIsa.leanIsaμ prog s = t.o.layout.stackLog := by
+  have hμs : LeanIsa.leanIsaμ V.prog s = t.o.layout.stackLog := by
     rw [← stackLog_verifierLayout, ← hlay]
   refine ⟨⟨s, keepWord ht (keep 0) W₀, hlay, by simp [firstWord, hc], ?_⟩, ?_⟩
   · intro q hq hM
@@ -232,7 +232,7 @@ theorem commitPost_keep (hr : (programOf prog input).Reachable H) (hsep : Thresh
       rw [hpv, Nat.mod_eq_of_lt hv]
     have hq := t.qsLen 0 (Nat.zero_le _) lv hlv
     have hs := (hsep _ _ _ t.hlad 0 lv hlv).2
-    have hA' : thrOf (LeanIsa.leanIsaμ prog s) t.o.rate = (t.o.code 0).thr := by
+    have hA' : thrOf (LeanIsa.leanIsaμ V.prog s) t.o.rate = (t.o.code 0).thr := by
       rw [hμs]; rfl
     rw [hA'] at hA
     exact absurd (hA.trans (hcard.trans hq)) (Nat.not_le.2 hs)
@@ -244,9 +244,9 @@ theorem commitPost_keep (hr : (programOf prog input).Reachable H) (hsep : Thresh
 
 include t in
 /-- **The reading keeping the opened columns of `W_0` is doomed after the stack's root.** -/
-theorem doomA_keep (hr : (programOf prog input).Reachable H) (hsep : ThresholdsSeparate)
-    (keep : ℕ → ℕ → Prop) (hk0 : keep 0 = keepOpened prog input t 0) {N : ℕ} (haN : t.a0 ≤ N) :
-    Dm prog input (readKeep keep (H.take t.a0)) := by
+theorem doomA_keep (hr : V.program.Reachable H) (hsep : ThresholdsSeparate)
+    (keep : ℕ → ℕ → Prop) (hk0 : keep 0 = keepOpened V t 0) {N : ℕ} (haN : t.a0 ≤ N) :
+    Dm V (readKeep keep (H.take t.a0)) := by
   have hlen0 : t.a0 ≤ H.length := by
     have h1 := t.ordA
     have h2 := t.ordB 0 (Nat.zero_le _)
@@ -257,19 +257,19 @@ theorem doomA_keep (hr : (programOf prog input).Reachable H) (hsep : ThresholdsS
 
 /-! ## Doom passes on -/
 
-variable (prog input) in
+variable (V) in
 /-- **No group of `H` has bad challenges.** -/
 def NoBad (H : List Ev) : Prop :=
-  ¬ ∃ h₁ h₂, h₂ <+: H ∧ Boundary h₁ ∧ GroupEnd (programOf prog input) h₁ h₂ ∧
-    BadChallenges (seededLeanVm prog input) h₁ h₂
+  ¬ ∃ h₁ h₂, h₂ <+: H ∧ Boundary h₁ ∧ GroupEnd V.program h₁ h₂ ∧
+    BadChallenges V h₁ h₂
 
 /-- **Lemma P, as doom passing on a reading of a prefix.** -/
-theorem doom_forward (hacc : (programOf prog input).after H = some (.ret true))
-    (hnoR : NoBad prog input H) (keep : ℕ → ℕ → Prop) {N : ℕ} (hN : N ≤ H.length)
-    (hr : (programOf prog input).Reachable (readKeep keep (H.take N))) {a b : ℕ} (hab : a ≤ b)
-    (hbN : b ≤ N) (ha : Stop prog input H a) (hb : Stop prog input H b)
-    (hfree : QueryFree prog input H a b) (hD : Dm prog input (readKeep keep (H.take a))) :
-    Dm prog input (readKeep keep (H.take b)) := by
+theorem doom_forward (hacc : V.program.after H = some (.ret true))
+    (hnoR : NoBad V H) (keep : ℕ → ℕ → Prop) {N : ℕ} (hN : N ≤ H.length)
+    (hr : V.program.Reachable (readKeep keep (H.take N))) {a b : ℕ} (hab : a ≤ b)
+    (hbN : b ≤ N) (ha : Stop V H a) (hb : Stop V H b)
+    (hfree : QueryFree V H a b) (hD : Dm V (readKeep keep (H.take a))) :
+    Dm V (readKeep keep (H.take b)) := by
   have hρ := readsFewer_readKeep keep (H.take N)
   have htake : ∀ n ≤ N, (readKeep keep (H.take N)).take n = readKeep keep (H.take n) :=
     fun n hn ↦ by rw [readKeep_take, List.take_take, min_eq_left hn]
@@ -278,15 +278,16 @@ theorem doom_forward (hacc : (programOf prog input).after H = some (.ret true))
   rw [← htake a (hab.trans hbN)] at hD
   exact hnoR (badGroup_of_reading hacc hρ hr hN hbN hb hDb a hab ha hfree hD)
 
-theorem stop_a0 : Stop prog input H t.a0 := .inl t.bndA
-theorem stop_b {k : ℕ} (hk : k ≤ t.o.mids.length) : Stop prog input H (t.T.b k) := .inr (t.moveB k hk)
-theorem stop_m {k : ℕ} (hk : k < t.o.mids.length) : Stop prog input H (t.T.m k) := .inl (t.bndM k hk)
-theorem stop_oz {k : ℕ} (hk : k < t.o.mids.length) : Stop prog input H (t.T.oz k) :=
+theorem stop_a0 : Stop V H t.a0 := .inl t.bndA
+theorem stop_b {k : ℕ} (hk : k ≤ t.o.mids.length) : Stop V H (t.T.b k) := .inr (t.moveB k hk)
+theorem stop_m {k : ℕ} (hk : k < t.o.mids.length) : Stop V H (t.T.m k) := .inl (t.bndM k hk)
+theorem stop_oz {k : ℕ} (hk : k < t.o.mids.length) : Stop V H (t.T.oz k) :=
   .inr (t.moveOz k hk)
-theorem stop_g {k : ℕ} (hk : k ≤ t.o.mids.length) : Stop prog input H (t.T.g k) := .inl (t.bndG k hk)
-theorem stop_e {k : ℕ} (hk : k ≤ t.o.mids.length) : Stop prog input H (t.T.e k) := .inr (t.moveE k hk)
-theorem stop_end (hacc : (programOf prog input).after H = some (.ret true)) :
-    Stop prog input H H.length := .inr ⟨_, by rw [List.take_length]; exact hacc, trivial⟩
+theorem stop_g {k : ℕ} (hk : k ≤ t.o.mids.length) : Stop V H (t.T.g k) := .inl (t.bndG k hk)
+theorem stop_e {k : ℕ} (hk : k ≤ t.o.mids.length) : Stop V H (t.T.e k) := .inr (t.moveE k hk)
+omit [V.Facts] in
+theorem stop_end (hacc : V.program.after H = some (.ret true)) :
+    Stop V H H.length := .inr ⟨_, by rw [List.take_length]; exact hacc, trivial⟩
 
 /-! ## The query group of a level on few columns -/
 
@@ -316,10 +317,10 @@ theorem commits_readKeep_some {keep : ℕ → ℕ → Prop} {h : List Ev} {i ht 
 
 /-- **At a query group, the reading of the opened columns passes doom to the group's end.** -/
 theorem doom_e_of_g (hsep : ThresholdsSeparate) {j : ℕ} (hj : j < t.o.mids.length)
-    (hD : Dm prog input (readKeep (keepOpened prog input t) (H.take (t.T.g j)))) :
-    Dm prog input (readKeep (keepOpened prog input t) (H.take (t.T.e j))) := by
+    (hD : Dm V (readKeep (keepOpened V t) (H.take (t.T.g j)))) :
+    Dm V (readKeep (keepOpened V t) (H.take (t.T.e j))) := by
   have hlenH := t.ordB j hj.le
-  obtain ⟨Fz, hFz⟩ := t.doom ((readKeep (keepOpened prog input t) H).take t.fr)
+  obtain ⟨Fz, hFz⟩ := t.doom ((readKeep (keepOpened V t) H).take t.fr)
     (sameH_of_readsFewer ((readsFewer_readKeep _ H).take t.fr))
   have TD := hFz _ (sameH_of_readsFewer (readsFewer_readKeep _ H)) rfl
   obtain ⟨lv, hlv⟩ : ∃ lv, t.o.levels[j]? = some lv :=
@@ -332,8 +333,8 @@ theorem doom_e_of_g (hsep : ThresholdsSeparate) {j : ℕ} (hj : j < t.o.mids.len
   rw [hg] at hD
   rw [he]
   obtain ⟨hFzh, hquad, hood⟩ := hD
-  have hcs : commits (readKeep (keepOpened prog input t) (H.take (t.T.e j))) =
-      commits (readKeep (keepOpened prog input t) (H.take (t.T.g j))) :=
+  have hcs : commits (readKeep (keepOpened V t) (H.take (t.T.e j))) =
+      commits (readKeep (keepOpened V t) (H.take (t.T.g j))) :=
     commits_readKeep_congr _ (t.commitsGE j hj.le)
   rw [hcs]
   refine ⟨hFzh, ⟨hquad, hood⟩, viol_of_card_lt ?_ _ _ _⟩
@@ -346,18 +347,18 @@ theorem doom_e_of_g (hsep : ThresholdsSeparate) {j : ℕ} (hj : j < t.o.mids.len
 /-- **Lemma O.** Without a bad group, the reading of the opened columns is doomed at every level's
 proof of work, and at every level with a next commitment after its commitment and at the end of
 its query group. -/
-theorem lemmaO (hacc : (programOf prog input).after H = some (.ret true))
-    (hr : (programOf prog input).Reachable H) (hsep : ThresholdsSeparate)
-    (hnoR : NoBad prog input H) :
-    (∀ j ≤ t.o.mids.length, Dm prog input (readKeep (keepOpened prog input t) (H.take (t.T.g j)))) ∧
+theorem lemmaO (hacc : V.program.after H = some (.ret true))
+    (hr : V.program.Reachable H) (hsep : ThresholdsSeparate)
+    (hnoR : NoBad V H) :
+    (∀ j ≤ t.o.mids.length, Dm V (readKeep (keepOpened V t) (H.take (t.T.g j)))) ∧
     ∀ j < t.o.mids.length,
-      Dm prog input (readKeep (keepOpened prog input t) (H.take (t.T.m j))) ∧
-      Dm prog input (readKeep (keepOpened prog input t) (H.take (t.T.e j))) := by
-  have hreach : (programOf prog input).Reachable
-      (readKeep (keepOpened prog input t) (H.take H.length)) := reachable_keepOpened t hr _
+      Dm V (readKeep (keepOpened V t) (H.take (t.T.m j))) ∧
+      Dm V (readKeep (keepOpened V t) (H.take (t.T.e j))) := by
+  have hreach : V.program.Reachable
+      (readKeep (keepOpened V t) (H.take H.length)) := reachable_keepOpened t hr _
   have fwd := fun {a b : ℕ} (hab : a ≤ b) (hb : b ≤ H.length) ↦
-    doom_forward hacc hnoR (keepOpened prog input t) le_rfl hreach hab hb
-  have hA0 : Dm prog input (readKeep (keepOpened prog input t) (H.take t.a0)) :=
+    doom_forward hacc hnoR (keepOpened V t) le_rfl hreach hab hb
+  have hA0 : Dm V (readKeep (keepOpened V t) (H.take t.a0)) :=
     doomA_keep t hr hsep _ rfl (N := H.length) (by
       have h1 := t.ordA
       have h2 := t.ordB 0 (Nat.zero_le _)
@@ -366,8 +367,8 @@ theorem lemmaO (hacc : (programOf prog input).after H = some (.ret true))
   have hgle : ∀ j ≤ t.o.mids.length, t.T.g j < H.length := fun j hj ↦ by
     have := t.ordB j hj; omega
   have hge : ∀ j ≤ t.o.mids.length,
-      Dm prog input (readKeep (keepOpened prog input t) (H.take (t.T.g j))) ∧
-        ∀ i < j, Dm prog input (readKeep (keepOpened prog input t) (H.take (t.T.e i))) := by
+      Dm V (readKeep (keepOpened V t) (H.take (t.T.g j))) ∧
+        ∀ i < j, Dm V (readKeep (keepOpened V t) (H.take (t.T.e i))) := by
     intro j
     induction j with
     | zero =>
