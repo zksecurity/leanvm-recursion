@@ -198,7 +198,7 @@ variable (s₀ iv) in
 groups for every statement, at the log derived under the log's own seed, its answer at the salt's
 string. -/
 noncomputable def derivedPot (ℓ : Log) : ℝ≥0∞ :=
-  pot anyProofDoom leanVmSeeds anyProgram (derive s₀ iv (lookH ℓ s₀) ℓ)
+  pot anyProofDoom SecondDigest.leanVmSeeds₂ SecondDigest.anyProgram₂ (derive s₀ iv (lookH ℓ s₀) ℓ)
 
 theorem derivedPot_nil : derivedPot s₀ iv [] = 0 := pot_nil _ _ _
 
@@ -259,8 +259,8 @@ theorem derive_eq_none_of {ℓ : Log} {u : Digest} (h₀ : lookH ℓ s₀ = none
 by at most `2^-128 + 6N/2^256` in expectation. -/
 theorem derivedPot_logStepBelow (hs : ∀ σ x, s₀ ≠ keyedInput σ x) (N : ℕ) :
     LogStepBelow N (derivedPot s₀ iv) ((2 : ℝ≥0∞)⁻¹ ^ 128 + ((6 * N : ℕ) : ℝ≥0∞) / 2 ^ 256) := by
-  have hoffs : leanVmSeeds.offs.length = 0 := rfl
-  have hfb : ∀ m : ℕ, m < N → (((5 + leanVmSeeds.offs.length) * (m + 1) : ℕ) : ℝ≥0∞) / 2 ^ 256 ≤
+  have hoffs : SecondDigest.leanVmSeeds₂.offs.length = 0 := rfl
+  have hfb : ∀ m : ℕ, m < N → (((5 + SecondDigest.leanVmSeeds₂.offs.length) * (m + 1) : ℕ) : ℝ≥0∞) / 2 ^ 256 ≤
       ((6 * N : ℕ) : ℝ≥0∞) / 2 ^ 256 := fun m hm ↦
     ENNReal.div_le_div_right (by rw [hoffs]; exact_mod_cast (by omega)) _
   have hcard : (Fintype.card Digest : ℝ≥0∞) = 2 ^ 256 := by
@@ -274,7 +274,7 @@ theorem derivedPot_logStepBelow (hs : ∀ σ x, s₀ ≠ keyedInput σ x) (N : �
       by_cases hxs : x = s₀
       · subst hxs
         have hpt : ∀ u, derivedPot x iv (ℓ ++ [.inl (x, u)]) ≤ ind (u ∈ keySeeds ℓ) +
-            ind (BadH leanVmSeeds (derive x iv none ℓ) iv u) + derivedPot x iv ℓ := by
+            ind (BadH SecondDigest.leanVmSeeds₂ (derive x iv none ℓ) iv u) + derivedPot x iv ℓ := by
           intro u
           have hseed : lookH (ℓ ++ [.inl (x, u)]) x = some u := by
             rw [lookH_append_inl, h₀]; simp
@@ -294,7 +294,7 @@ theorem derivedPot_logStepBelow (hs : ∀ σ x, s₀ ≠ keyedInput σ x) (N : �
             ((keySeeds ℓ).length : ℝ≥0∞) / 2 ^ 256 := by
           rw [hcard]
           exact ENNReal.div_le_div_right (Recursion.Rom.sum_ind_mem_le _) _
-        have hB := sum_badH_div_le leanVmSeeds (derive x iv none ℓ) iv
+        have hB := sum_badH_div_le SecondDigest.leanVmSeeds₂ (derive x iv none ℓ) iv
         refine add_le_add le_rfl ((add_le_add hA hB).trans ?_)
         rw [hoffs, ← ENNReal.add_div, ← Nat.cast_add]
         refine le_add_left (ENNReal.div_le_div_right ?_ _)
@@ -326,7 +326,7 @@ theorem derivedPot_logStepBelow (hs : ∀ σ x, s₀ ≠ keyedInput σ x) (N : �
         simp only [heq]
         exact (avg_le_of_le fun _ ↦ le_rfl).trans le_self_add
       · have heq : ∀ u, derivedPot s₀ iv (ℓ ++ [.inl (x, u)]) =
-            pot anyProofDoom leanVmSeeds anyProgram (derive s₀ iv (some σ) ℓ ++ [.inl (x', u)]) := by
+            pot anyProofDoom SecondDigest.leanVmSeeds₂ SecondDigest.anyProgram₂ (derive s₀ iv (some σ) ℓ ++ [.inl (x', u)]) := by
           intro u
           unfold derivedPot
           rw [hseed, derive_append]
@@ -340,7 +340,7 @@ theorem derivedPot_logStepBelow (hs : ∀ σ x, s₀ ≠ keyedInput σ x) (N : �
     have hm : (derive s₀ iv (lookH ℓ s₀) ℓ).length < N :=
       (length_derive_le _ ℓ).trans_lt hN
     have heq : ∀ u, derivedPot s₀ iv (ℓ ++ [.inr (t, u)]) =
-        pot anyProofDoom leanVmSeeds anyProgram (derive s₀ iv (lookH ℓ s₀) ℓ ++ [.inr (t, u)]) := by
+        pot anyProofDoom SecondDigest.leanVmSeeds₂ SecondDigest.anyProgram₂ (derive s₀ iv (lookH ℓ s₀) ℓ ++ [.inr (t, u)]) := by
       intro u
       unfold derivedPot
       rw [show lookH (ℓ ++ [.inr (t, u)]) s₀ = lookH ℓ s₀ from lookH_append_inr _ _ _,

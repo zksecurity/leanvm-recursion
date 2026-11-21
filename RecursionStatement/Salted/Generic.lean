@@ -27,9 +27,6 @@ given. Each definition follows its game line by line:
   and the children's claims under a seed (`childClaimsWith`);
 * **collision** (`WinsCollisionWith`): among the salt's string and the strings the records name,
   two different strings with one answer, or a string whose answer is the zero digest;
-* **seed link** (`WinsSeedLinkWith`): a record whose two statements have the bytecode's shape, whose
-  other seed is not the seed, and whose two statements' digests, each under its seed, are one
-  answer;
 * **batching** (`WinsBatchingWith`): a record of at most `16` children of the bytecode's shape and
   hints of `log₂ |bytecode|` rounds, whose batching transcript from the batching's seed call has a
   bad challenge (`BatchBadFromWith`, with leanVM's `LambdaBad` and the repository's
@@ -43,7 +40,7 @@ given. Each definition follows its game line by line:
   answers accepts the proof, and `BadGroup` or `QueryPassComplete` holds at those answers.
 
 **At the deployed Keccak** (`SaltedGamesWithAnswersAtKeccak`): with Keccak-256's and
-Keccak-f[1600]'s answers (`keccakAnswers`, `keccakPermAnswers`), each of the five games with
+Keccak-f[1600]'s answers (`keccakAnswers`, `keccakPermAnswers`), each of the four games with
 answers is the game of `RecursionStatement/Salted/Games.lean`.
 -/
 
@@ -103,7 +100,7 @@ def childClaimsWith (seed : Digest) (children : List Child) : Option (List Child
     let digest ← statementDigestWith H seed child.statement
     pure ⟨digest, child.freshClaim, child.statement.deferredClaim⟩
 
-/-! ## Collision and seed link -/
+/-! ## Collision -/
 
 /-- **The strings a collision record names** under `seed`, with the answers. -/
 def CollisionRecord.stringsWith (seed : Digest) : CollisionRecord → Option (List Bytes)
@@ -126,16 +123,6 @@ def WinsCollisionWith (G : SaltedGuest) (salt : Salt) (records : List CollisionR
       let strings := (digestBytes salt ++ ivInput G.program) :: named.flatten
       (∃ x ∈ strings, ∃ y ∈ strings, x ≠ y ∧ ∃ d, H x = some d ∧ H y = some d) ∨
         ∃ x ∈ strings, H x = some zeroDigest
-
-/-- **The seed-link game is won with the answers** for a salt: some record's two statements have the
-bytecode's shape, its other seed is not the seed, and its two statements' digests, each under its
-seed, are one answer. -/
-def WinsSeedLinkWith (G : SaltedGuest) (salt : Salt) (records : List SeedLinkRecord) : Prop :=
-  ∃ seed, seedWith H G salt = some seed ∧ ∃ r ∈ records,
-    r.statement.deferredClaim.HasBytecodeShape G.bytecode ∧
-    r.otherStatement.deferredClaim.HasBytecodeShape G.bytecode ∧ r.otherSeed ≠ seed ∧
-    ∃ d, statementDigestWith H seed r.statement = some d ∧
-      statementDigestWith H r.otherSeed r.otherStatement = some d
 
 /-! ## Batching -/
 
@@ -190,8 +177,8 @@ def WinsMembershipWith (G : SaltedGuest) (salt : Salt) (records : List MatrixRec
 
 /-- **The proof game is won with the answers** for a salt: the answers under the seed answer every
 listed input, the list with the IV input has no collision under them, and for some statement whose
-digest under the seed is answered, the verifier with the answers the list explains accepts the proof
-for that digest, and on the history read through the list a group without an opening has challenges
+digest under the seed is answered, the verifier with a second public digest, with the answers the
+list explains, accepts the proof for that digest and the seed, and on the history read through the list a group without an opening has challenges
 bad on its boundary, or an unsupported member or residual passes the query group of a level whose
 committed word the list holds completely. -/
 def WinsProofWith (G : SaltedGuest) (salt : Salt) (records : ProofRecords) : Prop :=
@@ -199,21 +186,22 @@ def WinsProofWith (G : SaltedGuest) (salt : Salt) (records : ProofRecords) : Pro
     let answers := keyedAnswersWith H G seed
     (∀ x ∈ records.list, answers x ≠ none) ∧ ¬ Collision G.program answers records.list ∧
     ∃ r ∈ records.proofs, ∃ digest, statementDigestWith H seed r.1 = some digest ∧
-      let input := PublicInput.ofDigest digest
-      Accepted (seededLeanVm G.program input) (listedTable G.program answers records.list) F r.2 ∧
-        (BadGroup (seededLeanVm G.program input) answers F records.list r.2 ∨
-          QueryPassComplete (seededLeanVm G.program input) answers F records.list r.2)
+      let input : SecondDigest.PublicInput₂ := ⟨PublicInput.ofDigest digest, PublicInput.ofDigest seed⟩
+      Accepted (SecondDigest.seededSecondDigest G.program input)
+          (listedTable G.program answers records.list) F r.2 ∧
+        (BadGroup (SecondDigest.seededSecondDigest G.program input) answers F records.list r.2 ∨
+          QueryPassComplete (SecondDigest.seededSecondDigest G.program input) answers F
+            records.list r.2)
 
 /-! ## At the deployed Keccak -/
 
 /-- **The games with answers at the deployed Keccak are the games**: for every salted guest, salt
-and records, each of the five games with Keccak-256's and Keccak-f[1600]'s answers is won exactly
+and records, each of the four games with Keccak-256's and Keccak-f[1600]'s answers is won exactly
 when the game is. -/
 def SaltedGamesWithAnswersAtKeccak : Prop :=
   ∀ (G : SaltedGuest) (salt : Salt) (r : Records),
     (WinsCollisionWith keccakAnswers keccakPermAnswers G salt r.collisions ↔
         WinsCollision G salt r.collisions) ∧
-      (WinsSeedLinkWith keccakAnswers G salt r.seedLinks ↔ WinsSeedLink G salt r.seedLinks) ∧
       (WinsBatchingWith keccakAnswers keccakPermAnswers G salt r.batchings ↔
         WinsBatching G salt r.batchings) ∧
       (WinsMembershipWith keccakAnswers keccakPermAnswers G salt r.matrices ↔

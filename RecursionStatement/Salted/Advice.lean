@@ -37,7 +37,7 @@ have at most `w` evaluations and win the collision game with probability at most
 `collisionBound S e`, the batching game at most `zeroTestBound batchingError S e`, the membership
 game at most `zeroTestBound membershipError S e`, and the game of a proof's challenge groups at most
 `zeroTestBound proofError S e`. These are the bounds of the hypothesis of
-`SaltedAggregationSoundness` at the four games. The seed-link game is not among them.
+`SaltedAggregationSoundness`, at each of its four games.
 -/
 
 namespace Recursion.Salted

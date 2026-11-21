@@ -34,7 +34,7 @@ its one challenge:
   `verifyExecution` with that phase in place of step 5, and its two programs.
 * `seedInput₂ iv publicInput second`: the IV in lanes `0` to `3`, the first digest in lanes `4`
   to `7`, the second in lanes `8` to `11`, the other lanes zero; `spongeSeedWith₂`, `verifyWith₂`,
-  `verifyDeferredWith₂`, `verifyDeferred₂` as leanVM's with it, and `leanVmSeed₂` the seeding of
+  `verifyDeferredWith₂`, `verifyDeferredWithHash₂`, `verifyDeferred₂` as leanVM's with it, and `leanVmSeed₂` the seeding of
   the random-oracle theorem (`Seed`).
 * `StackHoldsSecondDigest prog s second q`: cells `2` and `3` of the three memory columns of a
   stack of the leanISA instance hold the second digest's limbs, as `PublicLinesHold` has the first
@@ -168,6 +168,14 @@ def verifyDeferredWith₂ (bytecode : List K) (iv publicInput second : Digest)
     (claim : BytecodeClaim) (proof : Proof) : m Bool := do
   let seed ← π (seedInput₂ iv publicInput second)
   runProof π (deferringVerifierProgram₂ claim bytecode publicInput second) seed proof
+
+/-- **The deferring verifier with a second public digest** with the hash `H` and the permutation
+`π`, as an aggregate runs it on a child's proof: the IV given, the fixed polynomial's value claimed
+by `claim`. -/
+def verifyDeferredWithHash₂ (H : Bytes → m Digest) (bytecode : List K)
+    (iv publicInput second : Digest) (claim : BytecodeClaim) (proof : Proof) : m Bool := do
+  let seed ← π (seedInput₂ iv publicInput second)
+  runProofWithHash H π (deferringVerifierProgram₂ claim bytecode publicInput second) seed proof
 
 end Hash
 

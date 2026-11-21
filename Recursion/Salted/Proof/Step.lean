@@ -9,6 +9,8 @@
 module
 
 public import Recursion.Salted.Proof.Win
+public import Recursion.SecondDigest.Split
+public import Recursion.SecondDigest.Statements
 
 /-!
 # The step inequality at any rarely escaped doom
@@ -162,26 +164,26 @@ end Step
 /-- **The doom of a proof's challenge groups for every statement**: past a statement's root, the
 statement's doom on the rest. -/
 def anyProofDoom (h : List Ev) : Prop :=
-  ∃ x, stmtHistory x <+: h ∧ ProofDoom x.1 x.2 (h.drop (stmtHistory x).length)
+  ∃ x, SecondDigest.stmtHistory₂ x <+: h ∧ ProofDoom (SecondDigest.seededSecondDigest x.1 x.2) (h.drop (SecondDigest.stmtHistory₂ x).length)
 
-theorem anyProofDoom_iff (x : Statement) (h' : List Ev) :
-    anyProofDoom (stmtHistory x ++ h') ↔ ProofDoom x.1 x.2 h' := by
+theorem anyProofDoom_iff (x : SecondDigest.Statement₂) (h' : List Ev) :
+    anyProofDoom (SecondDigest.stmtHistory₂ x ++ h') ↔ ProofDoom (SecondDigest.seededSecondDigest x.1 x.2) h' := by
   constructor
   · rintro ⟨x', hx', hD⟩
-    obtain rfl := stmt_eq_of_prefix hx' (List.prefix_append _ _)
+    obtain rfl := SecondDigest.stmt₂_eq_of_prefix hx' (List.prefix_append _ _)
     simpa using hD
   · intro hD
     exact ⟨x, List.prefix_append _ _, by simpa using hD⟩
 
 /-- **The doom for every statement escapes rarely**: at most `2^-128` from every reachable
-boundary of `anyProgram` at which it holds. -/
-theorem anyProofDoom_group : GroupBound anyProgram anyProofDoom ((2 : ℝ≥0∞)⁻¹ ^ 128) := by
+boundary of `SecondDigest.anyProgram₂` at which it holds. -/
+theorem anyProofDoom_group : GroupBound SecondDigest.anyProgram₂ anyProofDoom ((2 : ℝ≥0∞)⁻¹ ^ 128) := by
   intro h p hr hb ha hD
   obtain ⟨x, ⟨h', rfl⟩, hDx⟩ := hD
   simp only [List.drop_left] at hDx
-  have hax := after_stmtHistory x
-  rw [esc_drop (h₀ := stmtHistory x) (commits_stmtHistory x) (anyProofDoom_iff x), grindBits_stmt]
-  exact proofDoom_group x.1 x.2 (reachable_drop hax (commits_stmtHistory x) hr h' rfl)
+  have hax := SecondDigest.after_stmtHistory₂ x
+  rw [esc_drop (h₀ := SecondDigest.stmtHistory₂ x) (SecondDigest.commits_stmtHistory₂ x) (anyProofDoom_iff x), SecondDigest.grindBits_stmt₂]
+  exact proofDoom_group (SecondDigest.seededSecondDigest x.1 x.2) (SecondDigest.secondDigestBadChallengesRare x.1 x.2) (reachable_drop hax (SecondDigest.commits_stmtHistory₂ x) hr h' rfl)
     (boundary_drop hb) (by rwa [after_drop hax] at ha) hDx
 
 end

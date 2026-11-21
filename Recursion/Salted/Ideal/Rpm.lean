@@ -2,7 +2,7 @@
   Recursion.Salted.Ideal.Rpm
 
   The salted games against an ideal permutation: the end statements of
-  `RecursionStatement.Salted.Ideal`, proved, and the hypothesis at the five games.
+  `RecursionStatement.Salted.Ideal`, proved, and the hypothesis at the four games.
 -/
 
 import Recursion.Salted.Ideal.Transfer
@@ -19,7 +19,7 @@ Each end statement is `saltedExperiment_le` at the game's check, with the game's
 the answers (`Recursion/Salted/Ideal/Answers.lean`), and a two-oracle bound on the ordered log of
 at most `N = Q + w` queries:
 
-* collision and seed link (`saltedCollisionRpm`, `saltedSeedLinkRpm`): a win makes the log collide,
+* collision (`saltedCollisionRpm`): a win makes the log collide,
   at most `N · N/2^256` (`prob_hashCollides_le`);
 * batching (`saltedBatchingRpm`): a win is an acceptance of the program that accepts on a bad
   batching challenge, at most `N · (batchε 17 + 5N/2^256)` (`prob_winsBatching_le`);
@@ -27,7 +27,7 @@ at most `N = Q + w` queries:
   `N · (membershipError + 3N/2^256)` (`prob_not_sGood_le`).
 
 The game of a proof's challenge groups is `saltedProofRpm` (`Recursion/Salted/Ideal/Proof.lean`).
-`saltedLocalGamesRpm` gathers the five, each within the hypothesis's bound
+`saltedLocalGamesRpm` gathers the four, each within the hypothesis's bound
 (`idealBoundsWithinHypothesis`).
 -/
 
@@ -58,18 +58,6 @@ theorem saltedCollisionRpm : SaltedCollisionRpm := by
       (prob_hashCollides_le _ (QA + QV) (Q + w) (isTotalQueryBound_logged hA hV) hle))
   rwa [idealCollisionBound_eq] at h
 
-/-- **The seed-link game against an ideal permutation.** -/
-theorem saltedSeedLinkRpm : SaltedSeedLinkRpm := by
-  intro G B Q hB w salt
-  have h := saltedExperiment_le G B Q hB w salt (seedLinkCheck G salt) (cost_seedLinkCheck' G salt)
-    (duplexVm_seedLinkCheck G salt)
-    (fun r ℓ ↦ WinsSeedLinkWith (lookH ℓ) G salt r.seedLinks)
-    (fun _ _ _ hH _ hw ↦ winsSeedLinkWith_mono hH hw)
-    (((Q + w : ℕ) : ℝ≥0∞) * (((Q + w : ℕ) : ℝ≥0∞) / 2 ^ 256))
-    (fun A QA hA V QV hV hle ↦ (prEvent_mono _ _ _ fun y hy ↦ hashCollides_of_seedLink hy).trans
-      (prob_hashCollides_le _ (QA + QV) (Q + w) (isTotalQueryBound_logged hA hV) hle))
-  rwa [idealCollisionBound_eq] at h
-
 /-- **The batching game against an ideal permutation.** -/
 theorem saltedBatchingRpm : SaltedBatchingRpm := by
   intro G B Q hB w salt
@@ -95,15 +83,14 @@ theorem saltedMembershipRpm : SaltedMembershipRpm := by
         (prob_not_sGood_le _ (Q + w) ((isTotalQueryBound_logged hA hV).mono hle)))
   exact h.trans (idealZeroTestBound_le _ (by norm_num) _)
 
-/-- **The hypothesis of salted aggregation's soundness at the five games, against an ideal
+/-- **The hypothesis of salted aggregation's soundness at the four games, against an ideal
 permutation.** -/
 theorem saltedLocalGamesRpm : SaltedLocalGamesRpm := by
   intro G B Q hB w salt S
-  obtain ⟨h1, h2, h3⟩ := idealBoundsWithinHypothesis S ((Q + w : ℕ) : ℝ≥0∞) batchingError
-  obtain ⟨-, -, h4⟩ := idealBoundsWithinHypothesis S ((Q + w : ℕ) : ℝ≥0∞) membershipError
-  obtain ⟨-, -, h5⟩ := idealBoundsWithinHypothesis S ((Q + w : ℕ) : ℝ≥0∞) proofError
+  obtain ⟨h1, h3⟩ := idealBoundsWithinHypothesis S ((Q + w : ℕ) : ℝ≥0∞) batchingError
+  obtain ⟨-, h4⟩ := idealBoundsWithinHypothesis S ((Q + w : ℕ) : ℝ≥0∞) membershipError
+  obtain ⟨-, h5⟩ := idealBoundsWithinHypothesis S ((Q + w : ℕ) : ℝ≥0∞) proofError
   exact ⟨(saltedCollisionRpm G B Q hB w salt).trans h1,
-    (saltedSeedLinkRpm G B Q hB w salt).trans h2,
     (saltedBatchingRpm G B Q hB w salt).trans h3, (saltedMembershipRpm G B Q hB w salt).trans h4,
     (saltedProofRpm G B Q hB w salt).trans h5⟩
 

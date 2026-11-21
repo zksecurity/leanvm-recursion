@@ -27,11 +27,10 @@ defined by, at the oracle monad:
   constant, then squeezes once (leanVM's `squeeze`);
 * **a collision record** (`CollisionRecord.check`) hashes the strings it names, the challenge of a
   derived claim first;
-* **a seed-link record** (`SeedLinkRecord.check`) computes its two statements' digests;
 * **the proof records** (`ProofRecords.check`) take the keyed answers at the IV input and the listed
-  inputs, and for each statement and proof the statement's digest and leanVM's verifier run
-  (`Rom.verify` at the verifier's seeding and program for that digest, `seedOf`, `programOf`) with
-  the keyed answers and Keccak-f[1600];
+  inputs, and for each statement and proof the statement's digest and the run of the verifier with
+  a second public digest (`Rom.verify` at its seeding and program for that digest and the seed,
+  `seedOf₂`, `programOf₂`) with the keyed answers and Keccak-f[1600];
 * **a batching record** (`BatchingRecord.check`) calls Keccak-f[1600] on the batching's seed input,
   with the Keccak-256 digest of leanVM's batching label as a constant, absorbs the cells of the
   count of children, then for each child computes its statement's digest and absorbs its cells
@@ -124,25 +123,18 @@ def CollisionRecord.check (seed : Digest) : CollisionRecord → OracleComp Kecca
     let digest ← keyedHashCall seed (daClaimPreimage ⟨root, challenge⟩)
     pure [digest]
 
-/-- **Checking a seed-link record** under `seed`: its statement's digest under `seed` and its other
-statement's digest under its other seed. -/
-def SeedLinkRecord.check (seed : Digest) (r : SeedLinkRecord) :
-    OracleComp KeccakCalls (Digest × Digest) := do
-  let digest ← statementDigestCall seed r.statement
-  let otherDigest ← statementDigestCall r.otherSeed r.otherStatement
-  pure (digest, otherDigest)
-
 /-- **Checking the proof records** under `seed` for the guest program `guest`: the keyed answers at
 the IV input and the listed inputs, then for each statement and proof the statement's digest and
-leanVM's verifier run on the proof for that digest, with the keyed answers and Keccak-f[1600]. -/
+the run of the verifier with a second public digest on the proof for that digest and `seed`, with
+the keyed answers and Keccak-f[1600]. -/
 def ProofRecords.check (guest : LeanIsaProgram) (seed : Digest) (r : ProofRecords) :
     OracleComp KeccakCalls (List Digest × List Bool) := do
   let listed ← (ivInput guest :: r.list).mapM (keyedAnswerCall guest seed)
   let verdicts ← r.proofs.mapM fun p ↦ do
     let digest ← statementDigestCall seed p.1
-    let input := PublicInput.ofDigest digest
-    Rom.verify (keyedAnswerCall guest seed) callKeccakF1600 (seedOf guest input)
-      (programOf guest input) p.2
+    let input : SecondDigest.PublicInput₂ := ⟨PublicInput.ofDigest digest, PublicInput.ofDigest seed⟩
+    Rom.verify (keyedAnswerCall guest seed) callKeccakF1600 (SecondDigest.seedOf₂ guest input)
+      (SecondDigest.programOf₂ guest input) p.2
   pure (listed, verdicts)
 
 /-- **The sumcheck's rounds from the state `state`, called**: for each round, its two values
@@ -190,7 +182,6 @@ string, then the check of each game's records under it. -/
 def Records.check (G : SaltedGuest) (salt : Salt) (r : Records) : OracleComp KeccakCalls Unit := do
   let seed ← callKeccak256 (digestBytes salt ++ ivInput G.program)
   let _ ← r.collisions.mapM (CollisionRecord.check seed)
-  let _ ← r.seedLinks.mapM (SeedLinkRecord.check seed)
   let _ ← ProofRecords.check G.program seed r.proofs
   let _ ← r.batchings.mapM (BatchingRecord.check seed)
   let _ ← r.matrices.mapM (MatrixRecord.check seed)

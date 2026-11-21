@@ -11,15 +11,15 @@ module
 public import Recursion.Salted.Batch
 public import LeanVM.Guest.Binding
 public import Recursion.Extractor.TheoremE
-public import Recursion.Extractor.Valid
+public import Recursion.SecondDigest.Facts
 
 /-!
 # A node of the salted tree
 
 Fix a knowledge-sound salted guest `G` and a seed `σ`.
 
-* `nodeDecodingAt_explains`: a node's decoding explains its public input under the decoded seed,
-  and an execution gives a decoding.
+* `nodeDecodingAt_of_execution`: an execution that is valid for the node's two digests gives a
+  decoding that explains them: its seed is `σ`, the second digest.
 * `saltedDigest_binds`: two statements of the bytecode's shape with one digest under `σ` are equal,
   or two different strings among their preimages under `σ` and their keyed claim lists have one
   Keccak-256 digest (`CollidesAmong`).
@@ -29,12 +29,10 @@ Fix a knowledge-sound salted guest `G` and a seed `σ`.
   query group of a level whose word the list does not hold completely, a collision among the listed
   inputs, acceptance with the answers the list explains together with a bad group without an
   opening or an unsupported member or residual passing the query group of a level whose word the
-  list holds completely, a decoded seed other than `σ` with the node's digest, the two statements
-  of the bytecode's shape (a seed link), or a
-  collision of the two statements' strings. The first five are the statement about one proof for
-  the erasure-decoding extractor at the answers under `σ` (`erasureCore`), the query event split by
-  the completeness of the level's word; the decoded seed is linked to `σ` only through the digest,
-  as the guest reads its seed as a hint.
+  list holds completely, or a collision of the two statements' strings. The first five are the
+  statement about one proof for the erasure-decoding extractor of the verifier with a second
+  public digest at the answers under `σ` (`erasureCore`, `proofEvent_of_core`), the query event
+  split by the completeness of the level's word.
 * `children_soundAt`: an explained node's children are accepted with the answers under `σ` and
   their deferred claims hold, or its batching, of `log₂ |bytecode|` rounds over children of the
   bytecode's shape, is bad.
@@ -51,26 +49,15 @@ variable {G : SaltedGuest}
 
 /-! ## The decoding -/
 
-/-- **An execution gives a decoding that explains the input.** -/
+/-- **A valid execution gives a decoding that explains the input.** -/
 theorem nodeDecodingAt_of_execution (hG : G.KnowledgeSound) {σ : Digest} {L : List Bytes}
     {s : NodeStatement} {π : Proof} {t : Execution G.program}
-    (hx : nodeExecutionAt G σ L s π = some t) :
+    (hx : nodeExecutionAt G σ L s π = some t)
+    (hv : SecondDigest.ValidExecution₂ G.program (nodeInputAt σ s) t) :
     ∃ dec, nodeDecodingAt G σ L s π = some dec ∧ ExplainsUnderSeed G (nodeInputAt σ s) dec := by
-  have hv : ValidExecution G.program (nodeInputAt σ s) t := extractE_valid hx
   obtain ⟨dec, hout, hexp⟩ := hG _ t hv
   refine ⟨dec, ?_, hexp⟩
   simp only [nodeDecodingAt, hx, Option.bind_some, hout, Cost.decodeDecoded_enc]
-
-/-- **A node's decoding explains its input.** -/
-theorem nodeDecodingAt_explains (hG : G.KnowledgeSound) {σ : Digest} {L : List Bytes}
-    {s : NodeStatement} {π : Proof} {dec : SeedStatementAndWitness}
-    (h : nodeDecodingAt G σ L s π = some dec) : ExplainsUnderSeed G (nodeInputAt σ s) dec := by
-  rcases hx : nodeExecutionAt G σ L s π with _ | t
-  · simp only [nodeDecodingAt, hx, Option.bind_none, reduceCtorEq] at h
-  · obtain ⟨dec', h', hexp⟩ := nodeDecodingAt_of_execution hG hx
-    rw [h'] at h
-    cases h
-    exact hexp
 
 /-! ## Binding at one seed -/
 
@@ -141,24 +128,21 @@ theorem saltedDigest_binds {σ : Digest} {s s' : NodeStatement}
 /-! ## A node -/
 
 /-- **A node is explained under `σ`**: its decoding is `σ`, the node's statement and a witness that
-satisfies the salted node relation under `σ`. -/
+satisfies the salted node relation under `σ`, with at most `16` children. -/
 def ExplainedAt (G : SaltedGuest) (σ : Digest) (n : TreeNode) : Prop :=
   ∃ dec, n.decoding = some dec ∧ dec.seed = σ ∧ dec.statement = n.statement ∧
-    SaltedNodeRelation G.bytecode σ n.statement dec.witness
+    SaltedNodeRelation G.bytecode σ n.statement dec.witness ∧ dec.witness.children.length ≤ 16
 
 /-- **An event of a node's proof or decoding** under `σ`, on the list `L`. -/
 def ProofEventAt (G : SaltedGuest) (σ : Digest) (L : List Bytes) (n : TreeNode) : Prop :=
   let answers := keyedAnswers G.program σ
-  let input := nodeInputAt σ n.statement
-  (Unlisted (seededLeanVm G.program input) answers keccakPermAnswers L n.proof ∨
-      QueryPassIncomplete (seededLeanVm G.program input) answers keccakPermAnswers L n.proof) ∨
+  let V := SecondDigest.seededSecondDigest G.program (nodeInputAt σ n.statement)
+  (Unlisted V answers keccakPermAnswers L n.proof ∨
+      QueryPassIncomplete V answers keccakPermAnswers L n.proof) ∨
     Collision G.program answers L ∨
-    (Accepted (seededLeanVm G.program input) (listedTable G.program answers L) keccakPermAnswers n.proof ∧
-      (BadGroup (seededLeanVm G.program input) answers keccakPermAnswers L n.proof ∨
-        QueryPassComplete (seededLeanVm G.program input) answers keccakPermAnswers L n.proof)) ∨
-    (∃ dec, n.decoding = some dec ∧ n.statement.deferredClaim.HasBytecodeShape G.bytecode ∧
-      dec.statement.deferredClaim.HasBytecodeShape G.bytecode ∧ dec.seed ≠ σ ∧
-      saltedStatementDigest σ n.statement = saltedStatementDigest dec.seed dec.statement) ∨
+    (Accepted V (listedTable G.program answers L) keccakPermAnswers n.proof ∧
+      (BadGroup V answers keccakPermAnswers L n.proof ∨
+        QueryPassComplete V answers keccakPermAnswers L n.proof)) ∨
     ∃ dec, n.decoding = some dec ∧ CollidesAmong ((CollisionRecord.statement n.statement).strings σ ++
       (CollisionRecord.statement dec.statement).strings σ)
 
@@ -173,49 +157,57 @@ def BatchEventAt (G : SaltedGuest) (σ : Digest) (n : TreeNode) : Prop :=
       dec.witness.batchingHints.sumcheckMessages.length = Nat.log2 G.bytecode.length ∧
       BatchBadFrom (batchingSeed σ) G.bytecode children dec.witness.batchingHints
 
+/-- **The events of the statement about one proof**, at a node whose extractor returns no execution
+that is valid for the two digests. -/
+theorem proofEvent_of_core {σ : Digest} {L : List Bytes} {s : NodeStatement} {π : Proof}
+    (level : ℕ) (dec : Option SeedStatementAndWitness)
+    (hacc : Accepted (SecondDigest.seededSecondDigest G.program (nodeInputAt σ s))
+      (keyedAnswers G.program σ) keccakPermAnswers π)
+    (hnot : ¬ ∃ t, nodeExecutionAt G σ L s π = some t ∧
+      SecondDigest.ValidExecution₂ G.program (nodeInputAt σ s) t) :
+    ProofEventAt G σ L ⟨level, s, π, dec⟩ := by
+  have hcore := erasureCore (SecondDigest.seededSecondDigest G.program (nodeInputAt σ s))
+    (keyedAnswers G.program σ) keccakPermAnswers L π hacc hnot
+  by_cases hu : Unlisted (SecondDigest.seededSecondDigest G.program (nodeInputAt σ s))
+    (keyedAnswers G.program σ) keccakPermAnswers L π
+  · exact Or.inl (Or.inl hu)
+  have hl : Accepted (SecondDigest.seededSecondDigest G.program (nodeInputAt σ s))
+      (listedTable G.program (keyedAnswers G.program σ) L) keccakPermAnswers π :=
+    not_not.mp fun h ↦ hu ⟨hacc, h⟩
+  rcases hcore with h | h | h | ⟨i, h⟩
+  · exact absurd h hu
+  · exact Or.inr (Or.inl h)
+  · exact Or.inr (Or.inr (Or.inl ⟨hl, Or.inl h⟩))
+  · by_cases hw : WordComplete (SecondDigest.seededSecondDigest G.program (nodeInputAt σ s))
+        (keyedAnswers G.program σ) keccakPermAnswers L π i
+    · exact Or.inr (Or.inr (Or.inl ⟨hl, Or.inr ⟨i, h, hw⟩⟩))
+    · exact Or.inl (Or.inr ⟨i, h, hw⟩)
+
 /-- **A node is explained, or an event of its proof or decoding holds**: at a node whose proof is
 accepted with the answers under `σ` and whose deferred claim has the bytecode's shape. -/
 theorem node_soundAt (hG : G.KnowledgeSound) {σ : Digest} {L : List Bytes} {s : NodeStatement}
     {π : Proof} (level : ℕ)
-    (hacc : Accepted (seededLeanVm G.program (nodeInputAt σ s)) (keyedAnswers G.program σ) keccakPermAnswers π)
+    (hacc : Accepted (SecondDigest.seededSecondDigest G.program (nodeInputAt σ s))
+      (keyedAnswers G.program σ) keccakPermAnswers π)
     (hs : s.deferredClaim.HasBytecodeShape G.bytecode) :
     ExplainedAt G σ ⟨level, s, π, nodeDecodingAt G σ L s π⟩ ∨
       ProofEventAt G σ L ⟨level, s, π, nodeDecodingAt G σ L s π⟩ := by
-  rcases hx : nodeExecutionAt G σ L s π with _ | t
-  · have hcore := erasureCore (seededLeanVm G.program (nodeInputAt σ s)) (keyedAnswers G.program σ)
-      keccakPermAnswers L π hacc (by
-        rintro ⟨t, ht, -⟩
-        have ht' : nodeExecutionAt G σ L s π = some t := ht
-        rw [hx] at ht'
-        cases ht')
-    by_cases hu : Unlisted (seededLeanVm G.program (nodeInputAt σ s)) (keyedAnswers G.program σ)
-      keccakPermAnswers L π
-    · exact Or.inr (Or.inl (Or.inl hu))
-    have hl : Accepted (seededLeanVm G.program (nodeInputAt σ s))
-        (listedTable G.program (keyedAnswers G.program σ) L) keccakPermAnswers π :=
-      not_not.mp fun h ↦ hu ⟨hacc, h⟩
-    rcases hcore with h | h | h | ⟨i, h⟩
-    · exact absurd h hu
-    · exact Or.inr (Or.inr (Or.inl h))
-    · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨hl, Or.inl h⟩)))
-    · by_cases hw : WordComplete (seededLeanVm G.program (nodeInputAt σ s)) (keyedAnswers G.program σ)
-          keccakPermAnswers L π i
-      · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨hl, Or.inr ⟨i, h, hw⟩⟩)))
-      · exact Or.inr (Or.inl (Or.inr ⟨i, h, hw⟩))
-  · obtain ⟨dec, hdec, hexp⟩ := nodeDecodingAt_of_execution hG hx
-    have hd : saltedStatementDigest dec.seed dec.statement = saltedStatementDigest σ s := by
-      rw [hexp.1, nodeInputAt, publicInputDigest_ofDigest]
-    by_cases hseed : dec.seed = σ
-    · have hrel := hexp.2.1
-      rw [hseed] at hrel hd
-      have hshape := saltedBatched_shape hrel.2.2.2
-      rcases saltedDigest_binds (hs.trans hshape.symm) hd.symm with he | hc
-      · refine Or.inl ⟨dec, hdec, hseed, he.symm, ?_⟩
-        rw [← he] at hrel
-        exact hrel
-      · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨dec, hdec, hc⟩))))
-    · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨dec, hdec, hs,
-        saltedBatched_shape hexp.2.1.2.2.2, hseed, hd.symm⟩))))
+  by_cases hv : ∃ t, nodeExecutionAt G σ L s π = some t ∧
+      SecondDigest.ValidExecution₂ G.program (nodeInputAt σ s) t
+  swap
+  · exact Or.inr (proofEvent_of_core level _ hacc hv)
+  obtain ⟨t, hx, hvt⟩ := hv
+  obtain ⟨dec, hdec, hseed, hexp, hrel, h16⟩ := nodeDecodingAt_of_execution hG hx hvt
+  have hseed' : dec.seed = σ := by rw [hseed, nodeInputAt, publicInputDigest_ofDigest]
+  have hd : saltedStatementDigest σ dec.statement = saltedStatementDigest σ s := by
+    rw [← hseed', hexp, hseed', nodeInputAt, publicInputDigest_ofDigest]
+  rw [hseed'] at hrel
+  have hshape := saltedBatched_shape hrel.2.2.2
+  rcases saltedDigest_binds (hs.trans hshape.symm) hd.symm with he | hc
+  · refine Or.inl ⟨dec, hdec, hseed', he.symm, ?_, h16⟩
+    rw [← he] at hrel
+    exact hrel
+  · exact Or.inr (Or.inr (Or.inr (Or.inr ⟨dec, hdec, hc⟩)))
 
 /-- **An explained node's children are sound**, under `σ` with the node's deferred claim true:
 every child's proof is accepted with the answers under `σ` and its deferred claim holds, or the
@@ -224,8 +216,8 @@ challenge. -/
 theorem children_soundAt {σ : Digest} {s : NodeStatement} {w : NodeWitness}
     (hN : SaltedNodeRelation G.bytecode σ s w) (hs : s.deferredClaim.HoldsWithShape G.bytecode) :
     (∀ c ∈ w.children,
-        Accepted (seededLeanVm G.program (nodeInputAt σ c.statement)) (keyedAnswers G.program σ)
-          keccakPermAnswers c.proof ∧ c.statement.deferredClaim.HoldsWithShape G.bytecode) ∨
+        Accepted (SecondDigest.seededSecondDigest G.program (nodeInputAt σ c.statement))
+          (keyedAnswers G.program σ) keccakPermAnswers c.proof ∧ c.statement.deferredClaim.HoldsWithShape G.bytecode) ∨
       ((∀ c ∈ saltedChildClaims σ w.children, Guest.Batch.ChildHasBytecodeShape G.bytecode c) ∧
         w.batchingHints.sumcheckMessages.length = Nat.log2 G.bytecode.length ∧
         BatchBadFrom (batchingSeed σ) G.bytecode (saltedChildClaims σ w.children)

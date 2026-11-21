@@ -170,13 +170,13 @@ def QueryPoint.depth (q : QueryPoint) : ℕ :=
 def QueryPoint.frag (q : QueryPoint) : VerifierProgram (List ℕ × E × List (List K)) :=
   queryFrag q.depth q.pt.level.queries q.pt.k
 
-variable (prog : LeanIsaProgram) (input : PublicInput)
+variable (V : SeededVerifier) [V.Facts]
 
 /-- **The start of a query group read off the history `h`**: where the verifier's run on `h` has
 batched its claims, the announced shape's levels walked from the opening's first round polynomial
 to a level whose moves up to its proof of work end the history. -/
 def queryPoint (h : List Ev) : Option QueryPoint :=
-  match (openingFront (bytecodeWords prog) (publicInputPhase · (publicInputDigest input))).retSplit h with
+  match V.front.retSplit h with
   | some (((layout, R), claims, ρ), _, l) =>
     match Whir.ladder layout.stackLog R with
     | some levels =>
@@ -461,18 +461,19 @@ end Walk
 
 /-! ## The start of a query group in a history -/
 
+omit [V.Facts] in
 /-- The decomposition of a start of a query group: the front, the first round polynomial and the
 walk. -/
-theorem queryPoint_split {h : List Ev} {q : QueryPoint} (hq : queryPoint prog input h = some q) :
+theorem queryPoint_split {h : List Ev} {q : QueryPoint} (hq : queryPoint V h = some q) :
     ∃ pf lq l quad, h = pf ++ (lq ++ l) ∧
-      (openingFront (bytecodeWords prog) (publicInputPhase · (publicInputDigest input))).after pf =
+      V.front.after pf =
         some (.ret ((q.layout, q.rate), q.claims, q.batching)) ∧
       Whir.ladder q.layout.stackLog q.rate = some q.levels ∧
       (sumcheckRoundPoly 3 (Doom.batchedT q.claims q.batching) none).after lq = some (.ret quad) ∧
       walkToQuery q.layout.stackLog 0 q.levels ⟨Doom.batchedT q.claims q.batching, quad, [], []⟩ l =
         some q.pt := by
   unfold queryPoint at hq
-  rcases hf : (openingFront (bytecodeWords prog) (publicInputPhase · (publicInputDigest input))).retSplit h with
+  rcases hf : V.front.retSplit h with
     _ | ⟨⟨⟨layout, R⟩, claims, ρ⟩, pf, l⟩
   · simp [hf] at hq
   simp only [hf] at hq
@@ -490,43 +491,46 @@ theorem queryPoint_split {h : List Ev} {q : QueryPoint} (hq : queryPoint prog in
 
 /-- **At the start of a query group the program is the level's query group, then a prover
 move.** -/
-theorem queryPoint_after {h : List Ev} {q : QueryPoint} (hq : queryPoint prog input h = some q) :
+theorem queryPoint_after {h : List Ev} {q : QueryPoint} (hq : queryPoint V h = some q) :
     ∃ cont : List ℕ × E × List (List K) → VerifierProgram Bool,
-      (programOf prog input).after h = some (q.frag.bind cont) ∧ ∀ g, MoveNode (cont g) := by
-  obtain ⟨pf, lq, l, quad, rfl, hf, hl, hs, hw⟩ := queryPoint_split prog input hq
+      V.program.after h = some (q.frag.bind cont) ∧ ∀ g, MoveNode (cont g) := by
+  obtain ⟨pf, lq, l, quad, rfl, hf, hl, hs, hw⟩ := queryPoint_split V hq
   rcases hlev : q.levels with _ | ⟨level, rest⟩
   · rw [hlev] at hw; simp [walkToQuery] at hw
   rw [hlev] at hw hl
   obtain ⟨cont, hc, hm⟩ := walkToQuery_after (ℓ₀ := level.fold)
     (w := Doom.batchedW q.claims q.batching) _ _ _ _ _ hw
   refine ⟨fun g ↦ (cont g).bind fun _ ↦ .ret true, ?_, fun g ↦ (hm g).bind _⟩
-  rw [moveAt_of_levels (seededLeanVm prog input) (x := ((q.layout, q.rate), q.claims, q.batching)) hf hl hs hc]
+  rw [moveAt_of_levels V (x := ((q.layout, q.rate), q.claims, q.batching)) hf hl hs hc]
   simp only [QueryPoint.frag, QueryPoint.depth, VerifierProgram.bind_assoc]
 
+omit [V.Facts] in
 /-- **A start of a query group ends with the proof of work.** -/
-theorem queryPoint_grind {h : List Ev} {q : QueryPoint} (hq : queryPoint prog input h = some q) :
+theorem queryPoint_grind {h : List Ev} {q : QueryPoint} (hq : queryPoint V h = some q) :
     ∃ c, h = c ++ [Ev.grind Whir.queryGrindingBits] := by
-  obtain ⟨pf, lq, l, quad, rfl, -, -, -, hw⟩ := queryPoint_split prog input hq
+  obtain ⟨pf, lq, l, quad, rfl, -, -, -, hw⟩ := queryPoint_split V hq
   obtain ⟨c, rfl⟩ := walkToQuery_grind _ _ _ _ _ hw
   exact ⟨pf ++ (lq ++ c), by simp⟩
 
+omit [V.Facts] in
 /-- **The level at a start of a query group is the announced shape's**, with the next level of a
 level with a next commitment, and the last level's index the last. -/
-theorem queryPoint_level {h : List Ev} {q : QueryPoint} (hq : queryPoint prog input h = some q) :
+theorem queryPoint_level {h : List Ev} {q : QueryPoint} (hq : queryPoint V h = some q) :
     Whir.ladder q.layout.stackLog q.rate = some q.levels ∧ q.levels[q.pt.k]? = some q.pt.level ∧
       (∀ next z y hy, q.pt.pre = .mid next z y hy → q.levels[q.pt.k + 1]? = some next) ∧
       (∀ res, q.pt.pre = .fin res → q.levels.length = q.pt.k + 1) := by
-  obtain ⟨_, _, _, _, _, _, hl, _, hw⟩ := queryPoint_split prog input hq
+  obtain ⟨_, _, _, _, _, _, hl, _, hw⟩ := queryPoint_split V hq
   obtain ⟨-, h1, h2, h3⟩ := walkToQuery_level _ _ _ _ _ hw
   simp only [Nat.sub_zero] at h1 h2 h3
   exact ⟨hl, h1, h2, h3⟩
 
+omit [V.Facts] in
 /-- **Along a history whose opening has the values `o`, the prefix up to level `j`'s proof of
 work is a start of a query group with `o`'s values at level `j`**, and the history goes on with a
 run of the query group that returns `o`'s positions, `λ` and rows of level `j`. -/
 theorem queryPoint_of_openingRun {H : List Ev} {o : OpeningRun}
-    (ho : openingRun (seededLeanVm prog input) H = some o) {j : ℕ} (hj : j ≤ o.mids.length) :
-    ∃ pre e g q, queryPoint prog input pre = some q ∧ pre ++ e <+: H ∧ q.frag.after e = some (.ret g) ∧
+    (ho : openingRun V H = some o) {j : ℕ} (hj : j ≤ o.mids.length) :
+    ∃ pre e g q, queryPoint V pre = some q ∧ pre ++ e <+: H ∧ q.frag.after e = some (.ret g) ∧
       q.layout = o.layout ∧ q.rate = o.rate ∧ q.claims = o.claims ∧ q.batching = o.batching ∧
       q.levels = o.levels ∧ q.pt.k = j ∧
       (∀ x, o.mids[j]? = some x → ∃ next, q.pt.pre = .mid next x.2.z x.2.y x.2.hy ∧
@@ -534,7 +538,7 @@ theorem queryPoint_of_openingRun {H : List Ev} {o : OpeningRun}
       (j = o.mids.length → q.pt.pre = .fin o.last.2.residual ∧ q.pt.r = o.last.1 ∧
         g = (o.last.2.qs, o.last.2.lam, o.last.2.rows)) := by
   unfold openingRun at ho
-  rcases hf : (openingFront (bytecodeWords prog) (publicInputPhase · (publicInputDigest input))).retSplit H with
+  rcases hf : V.front.retSplit H with
     _ | ⟨⟨⟨layout, R⟩, claims, ρ⟩, pf, l⟩
   · simp [hf] at ho
   simp only [hf] at ho

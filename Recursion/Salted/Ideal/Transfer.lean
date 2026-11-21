@@ -24,8 +24,8 @@ log's (`recorded_lookH`, `recorded_lookF`). The adversary computes the seed in
 `seedBlocks G` calls of `π` (`cost_seededAdversary`), and `Records.evaluations` counts that hash
 twice, so the adversary and the check call `π` at most `Q + w` times.
 
-The four checks keep the discipline (`duplexVm_collisionCheck`, `duplexVm_seedLinkCheck`,
-`duplexVm_batchingCheck`, `duplexVm_matrixCheck`) and weigh at most the records' evaluations less
+The checks keep the discipline (`duplexVm_collisionCheck`, `duplexVm_batchingCheck`,
+`duplexVm_matrixCheck`, and `duplexVm_proofCheck`, `Recursion/Salted/Ideal/Proof.lean`) and weigh at most the records' evaluations less
 the seed's hash (`cost_collisionCheck'` and the others).
 -/
 
@@ -120,7 +120,7 @@ theorem saltedExperiment_le (G : SaltedGuest)
   rw [e] at h2
   exact h1.trans (h2.trans (add_le_add (h3.trans h4) le_rfl))
 
-/-! ## The four checks -/
+/-! ## The checks -/
 
 theorem duplexVm_mapM {β γ : Type} (f : β → OracleComp KeccakCalls γ)
     (hf : ∀ b, DuplexVm (f b) []) : ∀ l : List β, DuplexVm (l.mapM f) []
@@ -266,13 +266,6 @@ theorem duplexVm_collisionCheck (G : SaltedGuest) (salt : Salt) (r : Records) :
   duplexVm_check G salt (fun seed (c : CollisionRecord) ↦ c.check seed)
     (fun seed c h ↦ duplexP_collisionRecordCheck seed c h) (·.collisions) r
 
-theorem duplexVm_seedLinkCheck (G : SaltedGuest) (salt : Salt) (r : Records) :
-    DuplexVm (seedLinkCheck G salt r) [] :=
-  duplexVm_check G salt (fun seed (l : SeedLinkRecord) ↦ l.check seed)
-    (fun _ _ h ↦ (((hOnly_statementDigestCall _ _).bind fun _ ↦
-      (hOnly_statementDigestCall _ _).bind fun _ ↦ hOnly_pure _).duplexP h).mono
-        fun _ _ _ ↦ trivial) (·.seedLinks) r
-
 theorem duplexVm_batchingCheck (G : SaltedGuest) (salt : Salt) (r : Records) :
     DuplexVm (batchingCheck G salt r) [] :=
   duplexVm_check G salt (fun seed (b : BatchingRecord) ↦ b.check seed)
@@ -283,21 +276,13 @@ theorem duplexVm_matrixCheck (G : SaltedGuest) (salt : Salt) (r : Records) :
   duplexVm_check G salt (fun seed (m : MatrixRecord) ↦ m.check seed)
     (fun seed m h ↦ duplexP_matrixRecordCheck seed m h) (·.matrices) r
 
-/-! ## The weights of the four checks -/
+/-! ## The weights of the checks -/
 
 theorem cost_collisionCheck' (G : SaltedGuest) (salt : Salt) (r : Records) :
     Common.QueryCostAtMost (collisionCheck G salt r) Recursion.Salted.hashBlocks
       (r.evaluations G - seedBlocks G) :=
   cost_seedThen G salt r _ _ (fun seed ↦
     ((cost_mapM _ _ (cost_collisionCheck seed) r.collisions).bind fun _ ↦
-      Common.isWeightBound_pure _ _ 0).mono le_rfl)
-    (by unfold Records.evaluations seedBlocks; dsimp only; omega)
-
-theorem cost_seedLinkCheck' (G : SaltedGuest) (salt : Salt) (r : Records) :
-    Common.QueryCostAtMost (seedLinkCheck G salt r) Recursion.Salted.hashBlocks
-      (r.evaluations G - seedBlocks G) :=
-  cost_seedThen G salt r _ _ (fun seed ↦
-    ((cost_mapM _ _ (cost_seedLinkCheck seed) r.seedLinks).bind fun _ ↦
       Common.isWeightBound_pure _ _ 0).mono le_rfl)
     (by unfold Records.evaluations seedBlocks; dsimp only; omega)
 

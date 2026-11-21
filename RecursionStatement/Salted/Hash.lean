@@ -7,6 +7,7 @@
 module
 
 public import RecursionStatement.Games
+public import RecursionStatement.SecondDigest.Verifier
 
 /-!
 # The salted functions
@@ -21,10 +22,11 @@ adversary chooses:
   `x` (`keyedInput`): the key and the zeros fill two blocks of `136` bytes, so the blocks of `x` sit
   at the positions they have in Keccak-256 of `x`. Merkle leaves and nodes of a proof, the DA cells
   and nodes, the claim lists and the DA claim are hashed with it;
-* **a transcript** starts at Keccak-f[1600] of the seed's four words and the public input's four
-  (`transcriptSeed`, leanVM's `seedInput` with the seed as the IV). The verifier run with the hash
-  answers `keyedAnswers` (the seed at the IV input, the keyed hash elsewhere) is leanVM's verifier
-  with this IV and the keyed hash;
+* **a node's public input** under a seed (`nodeInputAt`) is two digests: its statement's digest
+  under the seed and the seed. A transcript starts at Keccak-f[1600] of the seed's four words and
+  the two digests' (`transcriptSeed`, `seedInput₂` with the seed as the IV). The verifier with a
+  second public digest run with the hash answers `keyedAnswers` (the seed at the IV input, the
+  keyed hash elsewhere) is that verifier with this IV and the keyed hash;
 * **the batching** starts at Keccak-f[1600] of the seed's four words and the four words of the
   digest of leanVM's batching label (`batchingSeed`);
 * **the membership challenge** of a DA root (`membershipChallenge`) is squeezed once from
@@ -74,10 +76,10 @@ def keyedAnswers (guest : LeanIsaProgram) (seed : Digest) : Bytes → Option Dig
 
 /-! ## The three seedings -/
 
-/-- **A transcript's seed call** under `seed`, for the public input `publicInput`: Keccak-f[1600] of
-the seed's four words, the public input's four words and zeros. -/
+/-- **A transcript's seed call** under `seed`, for the digest `publicInput`: Keccak-f[1600] of the
+seed's four words, the digest's four words, the seed's four words again and zeros. -/
 def transcriptSeed (seed publicInput : Digest) : KeccakState :=
-  keccakF1600 (seedInput seed publicInput)
+  keccakF1600 (SecondDigest.seedInput₂ seed publicInput seed)
 
 /-- **The batching's seed call** under `seed`: Keccak-f[1600] of the seed's four words, the four
 words of the Keccak-256 digest of leanVM's batching label, and zeros. -/
@@ -124,9 +126,10 @@ def saltedStatementPreimage (seed : Digest) (statement : NodeStatement) : Bytes 
 def saltedStatementDigest (seed : Digest) (statement : NodeStatement) : Digest :=
   keccak256 (saltedStatementPreimage seed statement)
 
-/-- **A node's public input under `seed`**: its statement's digest under `seed`. -/
-def nodeInputAt (seed : Digest) (statement : NodeStatement) : PublicInput :=
-  PublicInput.ofDigest (saltedStatementDigest seed statement)
+/-- **A node's public input under `seed`**: its statement's digest under `seed` in memory words
+`0` and `1`, and `seed` in memory words `2` and `3`. -/
+def nodeInputAt (seed : Digest) (statement : NodeStatement) : SecondDigest.PublicInput₂ :=
+  ⟨PublicInput.ofDigest (saltedStatementDigest seed statement), PublicInput.ofDigest seed⟩
 
 /-- **A DA claim's digest under `seed`**: the keyed digest of the root, the challenge's three limbs
 and a zero word. -/

@@ -9,6 +9,7 @@ module
 
 public import RecursionStatement.Salted.Node
 public import RecursionStatement.Erasure
+public import RecursionStatement.SecondDigest.Seeded
 
 /-!
 # The salted tree
@@ -16,14 +17,15 @@ public import RecursionStatement.Erasure
 Fix a salted guest `G` and a salt; `seed` is the salt's seed (`seedOfSalt`).
 
 **The outer verifier** accepts a tree output (`TreeOutput`: a root statement, a proof, a list of
-hash inputs and a DA root, if any) for the salt (`SaltedRootAccepted`) when leanVM's verifier with
-the IV `seed` and the keyed hash accepts the proof for the statement's digest under `seed`
-(`Accepted` at the answers `keyedAnswers`), the statement's deferred claim holds of the guest's
+hash inputs and a DA root, if any) for the salt (`SaltedRootAccepted`) when the verifier with a
+second public digest (`seededSecondDigest`), with the IV `seed` and the keyed hash, accepts the
+proof for the public input of the statement's digest under `seed` and `seed` (`Accepted` at the
+answers `keyedAnswers`), the statement's deferred claim holds of the guest's
 bytecode, and the statement's DA digest is the one the outer verifier expects under `seed`
 (`saltedDaDigestOf`).
 
 **The tree extractor** (`saltedTree G seed depth o`) extracts every node with the
-erasure-decoding extractor (`extractE`, `RecursionStatement/Extractor.lean`): at a node with
+erasure-decoding extractor of that verifier (`extractE`, `RecursionStatement/Extractor.lean`): at a node with
 statement `s` and proof `π`, `extractE` on the answers `keyedAnswers G.program seed`, the index of
 the list under them (`listIndex`) and Keccak-f[1600]'s answers, for the public input
 `nodeInputAt seed s` (`nodeExecutionAt`); the guest's decoder on the execution, within its size
@@ -64,26 +66,29 @@ variable (G : SaltedGuest)
 
 /-! ## The outer verifier -/
 
-/-- **The outer verifier accepts a tree output for a salt**: with `seed` the salt's seed, leanVM's
-verifier with the IV `seed` and the keyed hash accepts the proof for the statement's digest under
-`seed`, the statement's deferred claim holds of the guest's bytecode, and the statement's DA digest
-is the one the outer verifier expects under `seed` for the DA root. -/
+/-- **The outer verifier accepts a tree output for a salt**: with `seed` the salt's seed, the
+verifier with a second public digest, with the IV `seed` and the keyed hash, accepts the proof for
+the statement's digest under `seed` and `seed`, the statement's deferred claim holds of the guest's
+bytecode, and the statement's DA digest is the one the outer verifier expects under `seed` for the
+DA root. -/
 def SaltedRootAccepted (salt : Salt) (o : TreeOutput) : Prop :=
   let seed := seedOfSalt G.program salt
   let input := nodeInputAt seed o.statement
-  Accepted (seededLeanVm G.program input) (keyedAnswers G.program seed) keccakPermAnswers o.proof ∧
+  Accepted (SecondDigest.seededSecondDigest G.program input) (keyedAnswers G.program seed)
+      keccakPermAnswers o.proof ∧
     o.statement.deferredClaim.HoldsWithShape G.bytecode ∧
     o.statement.claims.daDigest = saltedDaDigestOf seed o.daRoot
 
 /-! ## The tree extractor -/
 
-/-- **A node's execution under `seed`**: the erasure-decoding extractor on the answers under
-`seed`, the index of the list under them and Keccak-f[1600]'s answers, for the node's public input
-under `seed`. -/
+/-- **A node's execution under `seed`**: the erasure-decoding extractor of the verifier with a
+second public digest on the answers under `seed`, the index of the list under them and
+Keccak-f[1600]'s answers, for the node's public input under `seed`. -/
 def nodeExecutionAt (seed : Digest) (L : List Bytes) (s : NodeStatement) (π : Proof) :
     Option (Execution G.program) :=
   let answers := keyedAnswers G.program seed
-  extractE (seededLeanVm G.program (nodeInputAt seed s)) answers (listIndex answers L) keccakPermAnswers π
+  extractE (SecondDigest.seededSecondDigest G.program (nodeInputAt seed s)) answers
+    (listIndex answers L) keccakPermAnswers π
 
 /-- **A node's decoding under `seed`**: the guest's decoder on the node's execution, within its
 size bound and budget, parsed. -/
@@ -163,8 +168,10 @@ def BreaksAwarenessAt (salt : Salt) (depth : ℕ) (o : TreeOutput) : Prop :=
   let answers := keyedAnswers G.program seed
   ∃ n ∈ saltedTree G seed depth o,
     let input := nodeInputAt seed n.statement
-    Unlisted (seededLeanVm G.program input) answers keccakPermAnswers o.list n.proof ∨
-      QueryPassIncomplete (seededLeanVm G.program input) answers keccakPermAnswers o.list n.proof
+    Unlisted (SecondDigest.seededSecondDigest G.program input) answers keccakPermAnswers o.list
+        n.proof ∨
+      QueryPassIncomplete (SecondDigest.seededSecondDigest G.program input) answers
+        keccakPermAnswers o.list n.proof
 
 end
 end Recursion.Salted

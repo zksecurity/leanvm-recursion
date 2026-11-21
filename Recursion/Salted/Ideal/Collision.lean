@@ -1,8 +1,8 @@
 /-
   Recursion.Salted.Ideal.Collision
 
-  The salted collision and seed-link games against two random functions: a birthday bound on the
-  log's hash answers.
+  The salted collision game against two random functions: a birthday bound on the log's hash
+  answers.
 -/
 
 module
@@ -12,7 +12,7 @@ public import Recursion.Rom.Membership
 public import Recursion.Rom.Hits
 
 /-!
-# Collision and seed link against two random functions
+# Collision against two random functions
 
 In leanVM's two-oracle model a log **collides** (`HashCollides`) when two different hash inputs of
 it have one answer or a hash answer is the zero digest. A fresh hash answer makes a log collide
@@ -20,10 +20,8 @@ only if it is one of the log's answers or zero: at most `|ℓ| + 1` of the `2^25
 of at most `N` queries ends colliding with probability at most `N · N/2^256`
 (`prob_hashCollides_le`, leanVM's potential bound).
 
-Both games won at the answers of a log make it collide: a win of the collision game is two
-different strings with one answer or a string with the zero digest (`hashCollides_of_collision`);
-a win of the seed-link game is two statement preimages with one answer, one starting with the seed
-and the other with another seed (`hashCollides_of_seedLink`).
+The collision game won at the answers of a log makes it collide: a win is two different strings
+with one answer or a string with the zero digest (`hashCollides_of_collision`).
 -/
 
 namespace Recursion.Salted
@@ -137,19 +135,6 @@ theorem take_statementPreimageWith {H : Bytes → Option Digest} {seed : Digest}
     Option.some.injEq] at h
   obtain ⟨a, -, b, -, rfl⟩ := h
   exact take_statementPreimageFrom seed a b s
-
-/-- **A seed-link win makes the log collide**: the two preimages start with different seeds. -/
-theorem hashCollides_of_seedLink {ℓ : Log} {G : SaltedGuest} {salt : Salt}
-    {records : List SeedLinkRecord} (h : WinsSeedLinkWith (lookH ℓ) G salt records) :
-    HashCollides ℓ := by
-  obtain ⟨seed, -, r, -, -, -, hne, d, h1, h2⟩ := h
-  simp only [statementDigestWith, Option.bind_eq_some_iff] at h1 h2
-  obtain ⟨x, hx, hxd⟩ := h1
-  obtain ⟨y, hy, hyd⟩ := h2
-  refine Or.inl ⟨x, y, d, fun hxy ↦ hne ?_, hxd, hyd⟩
-  have e := take_statementPreimageWith hx
-  rw [hxy, take_statementPreimageWith hy] at e
-  exact digestBytes_injective e
 
 end
 end Recursion.Salted

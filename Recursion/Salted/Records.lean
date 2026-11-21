@@ -26,8 +26,6 @@ is a win of the tree's records:
   (`winsCollision_of_listCollision`);
 * two statements' strings, a node's DA claim and the derived one, or the derived claim's zero
   digest: strings of the records' statements and DA claims;
-* a decoded seed other than `σ` with the node's digest, the two statements of the bytecode's
-  shape: the node's seed link;
 * acceptance with the answers the list explains and a bad group without an opening, or an
   unsupported member or residual passing the query group of a level whose word the list holds
   completely: the proof game, unless the listed inputs collide;
@@ -166,11 +164,6 @@ theorem daClaim_mem (hn : n ∈ tree) (hdec : n.decoding = some dec) {c : DaClai
     CollisionRecord.daClaim c ∈ (treeRecords o tree).collisions :=
   nodeCollision_mem hn (by simp [nodeCollisionRecords, hdec, hm])
 
-theorem seedLink_mem (hn : n ∈ tree) (hdec : n.decoding = some dec) :
-    (⟨n.statement, dec.seed, dec.statement⟩ : SeedLinkRecord) ∈ (treeRecords o tree).seedLinks := by
-  simp only [treeRecords, List.mem_flatMap]
-  exact ⟨n, hn, by simp [nodeSeedLinks, hdec]⟩
-
 theorem proof_mem (hn : n ∈ tree) :
     (n.statement, n.proof) ∈ (treeRecords o tree).proofs.proofs :=
   List.mem_map.mpr ⟨n, hn, rfl⟩
@@ -218,7 +211,7 @@ theorem winsLocalGame_treeRecords_mono {o : TreeOutput} {tree nodes : List TreeN
       b ∈ nodes.flatMap f := fun f b hb ↦ by
     obtain ⟨n, hn, hb⟩ := List.mem_flatMap.mp hb
     exact List.mem_flatMap.mpr ⟨n, h n hn, hb⟩
-  rcases hw with hw | ⟨r, hr, hw⟩ | ⟨hc, r, hr, hw⟩ | ⟨r, hr, hw⟩ | ⟨r, hr, hw⟩
+  rcases hw with hw | ⟨hc, r, hr, hw⟩ | ⟨r, hr, hw⟩ | ⟨r, hr, hw⟩
   · refine Or.inl (winsCollision_mono (fun r hr ↦ ?_) hw)
     change r ∈ CollisionRecord.payloads o.list :: (_ ++ tree.flatMap nodeCollisionRecords) at hr
     change r ∈ CollisionRecord.payloads o.list :: (_ ++ nodes.flatMap nodeCollisionRecords)
@@ -227,12 +220,11 @@ theorem winsLocalGame_treeRecords_mono {o : TreeOutput} {tree nodes : List TreeN
     · rcases List.mem_append.mp hr with hr | hr
       · exact List.mem_cons_of_mem _ (List.mem_append_left _ hr)
       · exact List.mem_cons_of_mem _ (List.mem_append_right _ (hfm _ _ hr))
-  · exact Or.inr (Or.inl ⟨r, hfm _ _ hr, hw⟩)
-  · refine Or.inr (Or.inr (Or.inl ⟨hc, r, ?_, hw⟩))
+  · refine Or.inr (Or.inl ⟨hc, r, ?_, hw⟩)
     obtain ⟨n, hn, rfl⟩ := List.mem_map.mp hr
     exact List.mem_map.mpr ⟨n, h n hn, rfl⟩
-  · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨r, hfm _ _ hr, hw⟩)))
-  · exact Or.inr (Or.inr (Or.inr (Or.inr ⟨r, hfm _ _ hr, hw⟩)))
+  · exact Or.inr (Or.inr (Or.inl ⟨r, hfm _ _ hr, hw⟩))
+  · exact Or.inr (Or.inr (Or.inr ⟨r, hfm _ _ hr, hw⟩))
 
 end Mono
 
@@ -267,24 +259,23 @@ theorem winsLocalGame_saltedTree (hG : G.KnowledgeSound) (salt : Salt) (depth : 
       rcases hx with rfl | rfl
       · exact ⟨_, daClaim_mem hm hdec hmat, List.mem_singleton_self _⟩
       · exact ⟨_, derived_mem hr, List.mem_singleton_self _⟩
-    · exact Or.inr (Or.inr (Or.inr (Or.inr
-        ⟨⟨r, mat⟩, matrix_mem hm hdec hmat, ho, hcw⟩)))
+    · exact Or.inr (Or.inr (Or.inr
+        ⟨⟨r, mat⟩, matrix_mem hm hdec hmat, ho, hcw⟩))
   · rw [← htree] at hn
     rcases he with hp | ⟨dec, hdec, h16, hsh, hr, hbad⟩
-    · rcases hp with hu | hcol | hwe | ⟨dec, hdec, hs1, hs2, hne, hd⟩ | ⟨dec, hdec, hc⟩
+    · rcases hp with hu | hcol | hwe | ⟨dec, hdec, hc⟩
       · exact absurd ⟨n, hn, hu⟩ hna
       · exact Or.inl (winsCollision_of_listCollision payloads_mem hcol)
       · by_cases hc : Collision G.program (keyedAnswers G.program σ) o.list
         · exact Or.inl (winsCollision_of_listCollision payloads_mem hc)
-        · exact Or.inr (Or.inr (Or.inl ⟨hc, _, proof_mem hn, hwe⟩))
-      · exact Or.inr (Or.inl ⟨_, seedLink_mem hn hdec, hs1, hs2, hne, hd⟩)
+        · exact Or.inr (Or.inl ⟨hc, _, proof_mem hn, hwe⟩)
       · refine Or.inl (winsCollision_of hc ?_)
         intro x hx
         rcases List.mem_append.mp hx with hx | hx
         · exact ⟨_, statement_mem hn, hx⟩
         · exact ⟨_, decodedStatement_mem hn hdec, hx⟩
-    · exact Or.inr (Or.inr (Or.inr (Or.inl
-        ⟨_, batching_mem hn hdec, h16, hsh, hr, hbad⟩)))
+    · exact Or.inr (Or.inr (Or.inl
+        ⟨_, batching_mem hn hdec, h16, hsh, hr, hbad⟩))
 
 /-- **The tree's records win on a bad event.** -/
 theorem saltedTreeRecordsWin : SaltedTreeRecordsWin := by

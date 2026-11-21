@@ -1,7 +1,7 @@
 /-
   RecursionStatement.Salted.Games
 
-  The five local games of the salted leanVM, as predicates on a player's records, and the
+  The four local games of the salted leanVM, as predicates on a player's records, and the
   evaluations of Keccak-f[1600] that checking the records takes.
 -/
 
@@ -24,14 +24,11 @@ hashes; the challenger computes the strings from it.
   from a DA root), with the salt's string (the salt, then the guest's IV input). Won when two
   different strings have one Keccak-256 digest, or one has the zero digest. Every string but the
   salt's starts with the seed.
-* **Seed link** (`WinsSeedLink`): records of a statement, another seed and another statement. Won
-  when the two statements have the bytecode's shape, the other seed is not the seed and the two
-  statements' digests, each under its seed, are equal: a Keccak-256 collision between a string that
-  starts with the seed and one that does not, the two of one length.
 * **A proof's challenge groups** (`WinsProof`): a list and pairs of a statement and a proof. Won
   when the list with the IV input has no collision under the answers under the seed
-  (`keyedAnswers`), and for some pair the verifier with those answers restricted to the list
-  (`listedTable`) accepts the proof for the statement's digest under the seed, and on the history
+  (`keyedAnswers`), and for some pair the verifier with a second public digest
+  (`seededSecondDigest`) with those answers restricted to the list (`listedTable`) accepts the
+  proof for the statement's digest under the seed and the seed, and on the history
   read through the list a group without an opening has challenges bad on its boundary (`BadGroup`)
   or an unsupported member or residual passes the query group of a level whose committed word the
   list holds completely (`QueryPassComplete`). These are the events of the statement about one proof
@@ -50,8 +47,8 @@ of the challenger's checks: a Keccak-256 call by the blocks of `136` bytes of it
 (`keccakBlocks`, the `240` zero bytes and the key of a keyed hash included), the digests of leanVM's
 batching label and of leanDA's membership label where a check uses them, every sponge call as one,
 and the hash of the seed twice. A verifier run on a proof is counted as leanVM's bound of `12674`
-calls, and the blocks of every keyed leaf and three for every keyed Merkle node of the proof's
-openings. `RecursionStatement/Salted/Checks.lean` writes the checks as computations with the calls
+calls (the verifier with a second public digest makes as many, `isTotalQueryBound_leanVm₂`), and
+the blocks of every keyed leaf and three for every keyed Merkle node of the proof's openings. `RecursionStatement/Salted/Checks.lean` writes the checks as computations with the calls
 to Keccak-256 and Keccak-f[1600] as oracle calls (`Records.check`) and states that they make at most
 this many evaluations of Keccak-f[1600] (`RecordsCheckWithinEvaluations`).
 
@@ -79,15 +76,6 @@ inductive CollisionRecord where
   /-- A DA root: the preimage of the claim the outer verifier derives from it, keyed. -/
   | derivedDaClaim (root : Digest)
 
-/-- **A record of the seed-link game**: a statement, another seed and another statement. -/
-structure SeedLinkRecord where
-  /-- The statement, whose digest is taken under the seed. -/
-  statement : NodeStatement
-  /-- The other seed. -/
-  otherSeed : Digest
-  /-- The other statement, whose digest is taken under the other seed. -/
-  otherStatement : NodeStatement
-
 /-- **The records of the proof game**: a list of hash inputs, and pairs of a statement and a
 proof. -/
 structure ProofRecords where
@@ -114,8 +102,6 @@ structure MatrixRecord where
 structure Records where
   /-- For the collision game. -/
   collisions : List CollisionRecord
-  /-- For the seed-link game. -/
-  seedLinks : List SeedLinkRecord
   /-- For the proof game. -/
   proofs : ProofRecords
   /-- For the batching game. -/
@@ -146,18 +132,10 @@ def WinsCollision (salt : Salt) (records : List CollisionRecord) : Prop :=
   (∃ x ∈ strings, ∃ y ∈ strings, x ≠ y ∧ keccak256 x = keccak256 y) ∨
     ∃ x ∈ strings, keccak256 x = zeroDigest
 
-/-- **The seed-link game is won** for a salt: some record's two statements have the bytecode's
-shape, its other seed is not the salt's seed, and its statement's digest under the salt's seed is its
-other statement's digest under the other seed. -/
-def WinsSeedLink (salt : Salt) (records : List SeedLinkRecord) : Prop :=
-  let seed := seedOfSalt G.program salt
-  ∃ r ∈ records, r.statement.deferredClaim.HasBytecodeShape G.bytecode ∧
-    r.otherStatement.deferredClaim.HasBytecodeShape G.bytecode ∧ r.otherSeed ≠ seed ∧
-    saltedStatementDigest seed r.statement = saltedStatementDigest r.otherSeed r.otherStatement
-
 /-- **The proof game is won** for a salt: with the answers under the salt's seed, the list with the
-IV input has no collision, and for some statement and proof the verifier with the answers the list
-explains accepts the proof for the statement's digest under the seed, and on the history read
+IV input has no collision, and for some statement and proof the verifier with a second public
+digest, with the answers the list explains, accepts the proof for the statement's digest under the
+seed and the seed, and on the history read
 through the list a group without an opening has challenges bad on its boundary, or an unsupported
 member or residual passes the query group of a level whose committed word the list holds
 completely. -/
@@ -167,9 +145,12 @@ def WinsProof (salt : Salt) (records : ProofRecords) : Prop :=
   ¬ Collision G.program answers records.list ∧
     ∃ r ∈ records.proofs,
       let input := nodeInputAt seed r.1
-      Accepted (seededLeanVm G.program input) (listedTable G.program answers records.list) keccakPermAnswers r.2 ∧
-        (BadGroup (seededLeanVm G.program input) answers keccakPermAnswers records.list r.2 ∨
-          QueryPassComplete (seededLeanVm G.program input) answers keccakPermAnswers records.list r.2)
+      Accepted (SecondDigest.seededSecondDigest G.program input)
+          (listedTable G.program answers records.list) keccakPermAnswers r.2 ∧
+        (BadGroup (SecondDigest.seededSecondDigest G.program input) answers keccakPermAnswers
+            records.list r.2 ∨
+          QueryPassComplete (SecondDigest.seededSecondDigest G.program input) answers
+            keccakPermAnswers records.list r.2)
 
 /-- **A bad batching challenge from a seed state**: leanVM's `BatchBad` with the batching transcript
 started at `seedState`: the children's cells absorbed, one squeeze for the lambdas, and the
@@ -252,13 +233,11 @@ twice, then each game's checks. -/
 def Records.evaluations (r : Records) : ℕ :=
   let seedHash := keccakBlocks (32 + (ivInput G.program).length)
   let collisions := (r.collisions.map CollisionRecord.evaluations).sum
-  let seedLinks := (r.seedLinks.map fun l ↦
-    statementEvaluations l.statement + statementEvaluations l.otherStatement).sum
   let listed := ((ivInput G.program :: r.proofs.list).map fun x ↦ keccakBlocks (272 + x.length)).sum
   let proofs := (r.proofs.proofs.map fun p ↦ statementEvaluations p.1 + proofEvaluations p.2).sum
   let batchings := (r.batchings.map BatchingRecord.evaluations).sum
   let matrices := (r.matrices.map MatrixRecord.evaluations).sum
-  2 * seedHash + collisions + seedLinks + listed + proofs + batchings + matrices
+  2 * seedHash + collisions + listed + proofs + batchings + matrices
 
 /-! ## The records' parse -/
 
@@ -268,12 +247,6 @@ instance : Cost.MachineDecoding CollisionRecord where
     | .constructor 1 [x] => do pure (.statement (← Cost.decodeValue x))
     | .constructor 2 [x] => do pure (.daClaim (← Cost.decodeValue x))
     | .constructor 3 [x] => do pure (.derivedDaClaim (← Cost.decodeValue x))
-    | _ => none
-
-instance : Cost.MachineDecoding SeedLinkRecord where
-  decodeValue
-    | .constructor 0 [s, d, s'] =>
-      do pure ⟨← Cost.decodeValue s, ← Cost.decodeValue d, ← Cost.decodeValue s'⟩
     | _ => none
 
 instance : Cost.MachineDecoding ProofRecords where
@@ -293,9 +266,9 @@ instance : Cost.MachineDecoding MatrixRecord where
 
 instance : Cost.MachineDecoding Records where
   decodeValue
-    | .constructor 0 [c, s, p, b, m] =>
-      do pure ⟨← Cost.decodeValue c, ← Cost.decodeValue s, ← Cost.decodeValue p,
-        ← Cost.decodeValue b, ← Cost.decodeValue m⟩
+    | .constructor 0 [c, p, b, m] =>
+      do pure ⟨← Cost.decodeValue c, ← Cost.decodeValue p, ← Cost.decodeValue b,
+        ← Cost.decodeValue m⟩
     | _ => none
 
 end

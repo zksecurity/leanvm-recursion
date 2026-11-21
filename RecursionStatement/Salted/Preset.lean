@@ -53,8 +53,7 @@ capacity of an earlier answer, so the challenger's calls start in the root sets 
 seed and continue by capacities. The terms are a preset input in the salt's root set, a preset
 input in the seed's root set, a fresh forward answer whose capacity is that of a preset input, of an
 input in use or of the query itself, a fresh inverse answer of capacity zero or of an answer in use,
-and a fresh answer that is a preset point. The seed-link game is not covered: its check
-computes a statement's digest under a seed the records choose, a chain that can run over the list.
+and a fresh answer that is a preset point.
 
 **The four bounds** (`SaltedLocalGamesPreset`): with `e = Q + w`, the preset experiment's
 probability of each game is at most its bound without advice at `e` (`idealCollisionBound`,
@@ -209,7 +208,7 @@ at `γ = 2^-256` takes a bound `ε'` from `⌈6(S + 2 log₂ γ⁻¹)·e⌉ = 6(
 bound `2ε' + 2γ` against `S` bits of advice. With `SaltedLocalGamesPreset` and this comparison it
 gives, for `6(S + 512)e + e ≤ 2^590`, the hypothesis of salted aggregation's soundness at the
 collision, batching, membership and proof games for an ideal permutation against `S` bits of
-advice (`SaltedLocalGamesAdvice`). The seed-link game is not among them. -/
+advice (`SaltedLocalGamesAdvice`), every game of that hypothesis. -/
 def PresetBoundsWithinHypothesis : Prop :=
   ∀ (S e : ℕ), (S + 512) * e ≤ 2 ^ 990 →
     2 * (idealCollisionBound (e : ℝ≥0∞) +

@@ -33,13 +33,13 @@ modules. `coreEvents_rpm_closed` is the awareness and witness-CI bound in closed
 `Q · 2^-178 + 65 Q² · 2^-256 + Q'² · 2^-508` for `Q = QA + 263171 N` and `Q' = QA + 2229251 N`.
 `Split.splitGroupEscape` is the split-permutation bound on group escapes, `SplitGroupEscape` of `RecursionStatement.Split`, `Split.guestSplitGroupEscape` its form for leanVM's guest with a test of `w = 2^37` and `δ = 2^-128`, and `Split.certSplitGroupEscape` and `Split.witnessEscape_split` its form for leanVM's own doom, a test that reads no table. `Split.guestHalvesSplitEscape` is its form for the doom at the two halves (`Seg.leanVmSplitTest`), a test that reads at most `2^37` half queries per group.
 
-`saltedIdealTheorems` proves the end statements of `RecursionStatement.Salted.Ideal`: the salted collision, seed-link, batching, membership and proof games against an ideal permutation, for adversaries without advice, the comparison of their bounds with the hypothesis's (`IdealBoundsWithinHypothesis`), the hypothesis of `SaltedAggregationSoundness` at the five games (`SaltedLocalGamesRpm`), and that the games with answers, whose events these statements bound, are at the deployed Keccak the games of `RecursionStatement.Salted.Games` (`SaltedGamesWithAnswersAtKeccak`). The axioms are Lean's three.
+`saltedIdealTheorems` proves the end statements of `RecursionStatement.Salted.Ideal`: the salted collision, batching, membership and proof games against an ideal permutation, for adversaries without advice, the comparison of their bounds with the hypothesis's (`IdealBoundsWithinHypothesis`), the hypothesis of `SaltedAggregationSoundness` at the four games (`SaltedLocalGamesRpm`), and that the games with answers, whose events these statements bound, are at the deployed Keccak the games of `RecursionStatement.Salted.Games` (`SaltedGamesWithAnswersAtKeccak`). The axioms are Lean's three.
 
 `saltedPresetTheorems` proves the end statements of `RecursionStatement.Salted.Preset`: lemma S1
 (`PresetEdgesSimulated`), the collision, batching, membership and proof games against an ideal
 permutation of which the adversary has fixed a list of edges in advance (`SaltedLocalGamesPreset`),
 and the comparison of their bounds, transferred to advice, with the hypothesis's
-(`PresetBoundsWithinHypothesis`). The axioms are Lean's three.
+(`PresetBoundsWithinHypothesis`), and that the seed call's input of the verifier with a second public digest is in the root set of its IV (`inRoot_seedInput₂`), so the proof game at that verifier's seeding is among the preset games. The axioms are Lean's three.
 
 `adviceTheorems` proves the end statements of `RecursionStatement.Advice` and
 `RecursionStatement.Salted.Advice`: the agreement of leanVM's lazily sampled permutation started
@@ -85,23 +85,24 @@ theorem membership_rpm_closed (QA N : ℕ) :
   rw [membershipQueryBound_eq, membershipPermCalls_eq, Nat.mul_comm N, Nat.mul_comm N]
   exact add_le_add (membershipBound_le _) (le_of_eq rfl)
 
-/-- **The salted games against an ideal permutation**: five end statements, the comparison of the
-bounds, the hypothesis at the five games, and the games with answers at the deployed Keccak. -/
+/-- **The salted games against an ideal permutation**: four end statements, the comparison of the
+bounds, the hypothesis at the four games, and the games with answers at the deployed Keccak. -/
 theorem saltedIdealTheorems :
-    Salted.SaltedCollisionRpm ∧ Salted.SaltedSeedLinkRpm ∧ Salted.SaltedBatchingRpm ∧
+    Salted.SaltedCollisionRpm ∧ Salted.SaltedBatchingRpm ∧
       Salted.SaltedMembershipRpm ∧ Salted.SaltedProofRpm ∧ Salted.IdealBoundsWithinHypothesis ∧
       Salted.SaltedLocalGamesRpm ∧ Salted.SaltedGamesWithAnswersAtKeccak :=
-  ⟨Salted.saltedCollisionRpm, Salted.saltedSeedLinkRpm, Salted.saltedBatchingRpm,
+  ⟨Salted.saltedCollisionRpm, Salted.saltedBatchingRpm,
     Salted.saltedMembershipRpm, Salted.saltedProofRpm, Salted.idealBoundsWithinHypothesis,
     Salted.saltedLocalGamesRpm, Salted.saltedGamesWithAnswersAtKeccak⟩
 
-/-- **The salted games from preset edges**: lemma S1, four games, and the comparison with the
-hypothesis. -/
+/-- **The salted games from preset edges**: lemma S1, four games, the comparison with the
+hypothesis, and the seed call's input for two digests in the root set of its IV. -/
 theorem saltedPresetTheorems :
     Salted.PresetEdgesSimulated ∧ Salted.SaltedLocalGamesPreset ∧
-      Salted.PresetBoundsWithinHypothesis :=
+      Salted.PresetBoundsWithinHypothesis ∧
+      ∀ d pi sd : Digest, Salted.InRoot d (SecondDigest.seedInput₂ d pi sd) :=
   ⟨Salted.presetEdgesSimulated, Salted.saltedLocalGamesPreset,
-    Salted.presetBoundsWithinHypothesis⟩
+    Salted.presetBoundsWithinHypothesis, Salted.inRoot_seedInput₂⟩
 
 /-- **Random permutations with advice**: the lazy and the eager permutation agree, the transfer
 from preset edges to advice, and the four salted games with advice within the hypothesis's bounds.

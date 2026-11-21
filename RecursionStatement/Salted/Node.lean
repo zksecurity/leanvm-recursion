@@ -18,22 +18,22 @@ public import RecursionStatement.Salted.Hash
   (leanVM's `SignatureClaimsHeld`, at the unsalted Keccak-256);
 * the DA digest is the keyed digest of the DA claim a matrix opens under the keyed hash, or zero, or
   a child's (`SaltedDaDigestHeld`);
-* every child's proof is accepted by leanVM's deferring verifier with the IV `seed` and the keyed
-  hash, for the child's statement's digest under `seed` (`SaltedChildrenProven`);
+* every child's proof is accepted by the deferring verifier with a second public digest
+  (`verifyDeferredWithHash₂`) with the IV `seed` and the keyed hash, for the child's statement's
+  digest under `seed` and `seed` (`SaltedChildrenProven`);
 * the deferred claim batches the children's claims in leanVM's batching program run from the
   batching's seed call under `seed` (`SaltedDeferredClaimBatched`).
 
 **The guest is a parameter** (`SaltedGuest`): a leanISA program, the program of leanVM's cost
 machine that decodes a node's seed, statement and witness from an execution, and that decoder's size
 bound and budget. Its correctness is one hypothesis (`SaltedGuest.KnowledgeSound`), of the form of
-leanVM's `GuestKnowledgeSoundness`: on every valid execution of the guest on a public input, the
-decoder outputs a seed, a statement whose digest under that seed is the public input, and a witness
-that satisfies the salted node relation under that seed, with at most `16` children
-(`ExplainsUnderSeed`). The relation gives the decoded statement the bytecode's shape, as leanVM's
-does: the batching defers a claim at a point of `log₂ |bytecode|` coordinates, or the zero point.
-The guest reads its seed as a hint: the decoded seed is whatever the
-execution used, and the tree statement ties it to the published seed through the statement's
-digest.
+leanVM's `GuestKnowledgeSoundness`: on every valid execution of the guest on a public input of two
+digests (`ValidExecution₂`: the first in memory words `0` and `1`, the second in words `2` and
+`3`), the decoder outputs a seed that is the second digest, a statement whose digest under that seed
+is the first digest, and a witness that satisfies the salted node relation under that seed, with at
+most `16` children (`ExplainsUnderSeed`). The relation gives the decoded statement the bytecode's
+shape, as leanVM's does: the batching defers a claim at a point of `log₂ |bytecode|` coordinates,
+or the zero point.
 -/
 
 namespace Recursion.Salted
@@ -62,15 +62,15 @@ def SaltedDaDigestHeld (seed : Digest) (statement : NodeStatement) (witness : No
     statement.claims.daDigest = zeroDigest ∨
       ∃ child ∈ witness.children, child.statement.claims.daDigest = statement.claims.daDigest
 
-/-- **Every child is proven under `seed`**: its deferred claim has the bytecode's shape, and
-leanVM's deferring verifier with the IV `seed`, the keyed hash under `seed` and Keccak-f[1600]
-accepts its proof for its statement's digest under `seed`. -/
+/-- **Every child is proven under `seed`**: its deferred claim has the bytecode's shape, and the
+deferring verifier with a second public digest, with the IV `seed`, the keyed hash under `seed` and
+Keccak-f[1600], accepts its proof for its statement's digest under `seed` and `seed`. -/
 def SaltedChildrenProven (bytecode : List K) (seed : Digest) (witness : NodeWitness) : Prop :=
   ∀ child ∈ witness.children,
     let publicInput := saltedStatementDigest seed child.statement
     child.statement.deferredClaim.HasBytecodeShape bytecode ∧
-      Id.run (verifyDeferredWithHash (m := Id) (keyedHash seed) keccakF1600 bytecode seed
-        publicInput child.freshClaim child.proof) = true
+      Id.run (SecondDigest.verifyDeferredWithHash₂ (m := Id) keccakF1600 (keyedHash seed) bytecode
+        seed publicInput seed child.freshClaim child.proof) = true
 
 /-- **The deferred claim batches the children's under `seed`**: without children, the bytecode at
 the zero point; with children, leanVM's batching program, run over Keccak-f[1600] from the
@@ -111,20 +111,22 @@ structure SaltedGuest where
 /-- The guest's bytecode, as the verifier reads it. -/
 abbrev SaltedGuest.bytecode (G : SaltedGuest) : List K := bytecodeWords G.program
 
-/-- **A decoding explains a public input under its seed**: the decoded statement's digest under the
-decoded seed is the public input, the decoded witness satisfies the salted node relation under the
-decoded seed, and it has at most `16` children. -/
-def ExplainsUnderSeed (G : SaltedGuest) (input : PublicInput) (decoding : SeedStatementAndWitness) :
-    Prop :=
-  saltedStatementDigest decoding.seed decoding.statement = publicInputDigest input ∧
+/-- **A decoding explains a public input of two digests under its seed**: the decoded seed is the
+second digest, the decoded statement's digest under it is the first, the decoded witness satisfies
+the salted node relation under it, and it has at most `16` children. -/
+def ExplainsUnderSeed (G : SaltedGuest) (input : SecondDigest.PublicInput₂)
+    (decoding : SeedStatementAndWitness) : Prop :=
+  decoding.seed = publicInputDigest input.second ∧
+    saltedStatementDigest decoding.seed decoding.statement = publicInputDigest input.first ∧
     SaltedNodeRelation G.bytecode decoding.seed decoding.statement decoding.witness ∧
     decoding.witness.children.length ≤ 16
 
 /-- **Knowledge soundness of the salted guest**: on every valid execution of the guest program on a
-public input, the decoder, of size at most its bound, run on the encoded program and execution
-within its budget, outputs the encoding of a decoding that explains the input under its seed. -/
+public input of two digests, the decoder, of size at most its bound, run on the encoded program and
+execution within its budget, outputs the encoding of a decoding that explains the input under its
+seed, the second digest. -/
 def SaltedGuest.KnowledgeSound (G : SaltedGuest) : Prop :=
-  ∀ input (execution : Execution G.program), ValidExecution G.program input execution →
+  ∀ input (execution : Execution G.program), SecondDigest.ValidExecution₂ G.program input execution →
     ∃ decoding : SeedStatementAndWitness,
       Cost.outputWithin G.decoder G.decoderSizeBound (G.decoderBudget execution)
           (Cost.encodeGuestWitnessDecoderInput G.program execution) =

@@ -22,7 +22,7 @@ public import Recursion.Salted.Node
 * **`saltedTreeRecordsWin`**: the statement `SaltedTreeRecordsWin`. On a bad event every case
   above but awareness is a win of a local game by the records of the tree (`treeRecords`): a
   collision among the listed inputs, two statements' strings, a DA claim and the derived one, or the
-  zero digest, wins the collision game; a decoded seed other than `σ` the seed-link game; a bad
+  zero digest, wins the collision game; a bad
   group without an opening or an unsupported member passing the query group of a level whose word
   is complete, with acceptance through the list and without a collision among the listed inputs,
   the proof game; a bad batching the batching game; a matrix with a row that is not a codeword the
@@ -84,7 +84,7 @@ variable {G : SaltedGuest}
 /-- **The tree from an accepted node under `σ`**: every node explained, or an event at a node. -/
 theorem tree_soundAt (hG : G.KnowledgeSound) (σ : Digest) (L : List Bytes) :
     ∀ (depth level : ℕ) (s : NodeStatement) (π : Proof),
-      Accepted (seededLeanVm G.program (nodeInputAt σ s)) (keyedAnswers G.program σ) keccakPermAnswers π →
+      Accepted (SecondDigest.seededSecondDigest G.program (nodeInputAt σ s)) (keyedAnswers G.program σ) keccakPermAnswers π →
       s.deferredClaim.HoldsWithShape G.bytecode →
       (∀ n ∈ extractNodes (nodeDecodingAt G σ L) level depth s π, ExplainedAt G σ n) ∨
         ∃ n ∈ extractNodes (nodeDecodingAt G σ L) level depth s π,
@@ -97,7 +97,7 @@ theorem tree_soundAt (hG : G.KnowledgeSound) (σ : Digest) (L : List Bytes) :
       exact h
     · exact Or.inr ⟨_, root_mem_extractNodes level 0 s π, Or.inl h⟩
   | depth + 1, level, s, π, hacc, hs => by
-    rcases node_soundAt (L := L) hG level hacc hs.1 with ⟨dec, hdec, hseed, hst, hrel⟩ | h
+    rcases node_soundAt (L := L) hG level hacc hs.1 with ⟨dec, hdec, hseed, hst, hrel, h16⟩ | h
     · have hdec : nodeDecodingAt G σ L s π = some dec := hdec
       rcases children_soundAt hrel hs with hch | ⟨hshape, hrounds, hbad⟩
       · by_cases hev : ∃ c ∈ dec.witness.children,
@@ -108,13 +108,12 @@ theorem tree_soundAt (hG : G.KnowledgeSound) (σ : Digest) (L : List Bytes) :
         · refine Or.inl fun n hn ↦ ?_
           simp only [extractNodes, hdec, List.mem_cons, List.mem_flatMap] at hn
           rcases hn with rfl | ⟨c, hc, hn⟩
-          · exact ⟨dec, rfl, hseed, hst, hrel⟩
+          · exact ⟨dec, rfl, hseed, hst, hrel, h16⟩
           · rcases tree_soundAt hG σ L depth (level + 1) c.statement c.proof (hch c hc).1
                 (hch c hc).2 with hg | ⟨m, hm, he⟩
             · exact hg n hn
             · exact absurd ⟨c, hc, m, hm, he⟩ hev
-      · have h16 := (nodeDecodingAt_explains hG hdec).2.2
-        exact Or.inr ⟨_, root_mem_extractNodes level (depth + 1) s π,
+      · exact Or.inr ⟨_, root_mem_extractNodes level (depth + 1) s π,
           Or.inr ⟨dec, hdec, h16, hshape, hrounds, hbad⟩⟩
     · exact Or.inr ⟨_, root_mem_extractNodes level (depth + 1) s π, Or.inl h⟩
 
@@ -142,7 +141,7 @@ theorem xmss_heldAt :
             claim ∈ n.statement.claims.xmss
   | 0, level, s, π, _, _, hc => Or.inr ⟨_, root_mem_extractNodes level 0 s π, rfl, hc⟩
   | depth + 1, level, s, π, hg, claim, hc => by
-    obtain ⟨dec, hdec, -, -, hrel⟩ := hg _ (root_mem_extractNodes level (depth + 1) s π)
+    obtain ⟨dec, hdec, -, -, hrel, -⟩ := hg _ (root_mem_extractNodes level (depth + 1) s π)
     obtain ⟨hx, -, hxc, -⟩ := hrel.1
     rcases hxc claim hc with hraw | ⟨c, hcm, hcl⟩
     · obtain ⟨raw, hmem, rfl⟩ := List.mem_map.mp hraw
@@ -163,7 +162,7 @@ theorem sphincs_heldAt :
             claim ∈ n.statement.claims.sphincs
   | 0, level, s, π, _, _, hc => Or.inr ⟨_, root_mem_extractNodes level 0 s π, rfl, hc⟩
   | depth + 1, level, s, π, hg, claim, hc => by
-    obtain ⟨dec, hdec, -, -, hrel⟩ := hg _ (root_mem_extractNodes level (depth + 1) s π)
+    obtain ⟨dec, hdec, -, -, hrel, -⟩ := hg _ (root_mem_extractNodes level (depth + 1) s π)
     obtain ⟨-, hx, -, hxc⟩ := hrel.1
     rcases hxc claim hc with hraw | ⟨c, hcm, hcl⟩
     · obtain ⟨raw, hmem, rfl⟩ := List.mem_map.mp hraw
@@ -188,7 +187,7 @@ theorem da_heldAt :
             n.statement.claims.daDigest = s.claims.daDigest
   | 0, level, s, π, _ => Or.inr (Or.inr ⟨_, root_mem_extractNodes level 0 s π, rfl, rfl⟩)
   | depth + 1, level, s, π, hg => by
-    obtain ⟨dec, hdec, -, -, hrel⟩ := hg _ (root_mem_extractNodes level (depth + 1) s π)
+    obtain ⟨dec, hdec, -, -, hrel, -⟩ := hg _ (root_mem_extractNodes level (depth + 1) s π)
     have hda := hrel.2.1
     unfold SaltedDaDigestHeld at hda
     rcases hm : dec.witness.daMatrix with _ | ⟨c, matrix⟩
@@ -218,7 +217,7 @@ theorem signaturesHeld_of_goodAt {depth : ℕ} {s : NodeStatement} {π : Proof}
   · rcases hx claim hc with h | ⟨n, hn, hl, hcl⟩
     · exact h
     · obtain ⟨dec, hdec, hraw, -⟩ := hf n hn hl
-      obtain ⟨dec', hdec', -, -, hrel⟩ := hg n hn
+      obtain ⟨dec', hdec', -, -, hrel, -⟩ := hg n hn
       rw [hdec] at hdec'
       cases hdec'
       obtain ⟨raw, hmem, rfl⟩ := List.mem_map.mp (hraw claim hcl)
@@ -226,7 +225,7 @@ theorem signaturesHeld_of_goodAt {depth : ℕ} {s : NodeStatement} {π : Proof}
   · rcases hp claim hc with h | ⟨n, hn, hl, hcl⟩
     · exact h
     · obtain ⟨dec, hdec, -, hraw⟩ := hf n hn hl
-      obtain ⟨dec', hdec', -, -, hrel⟩ := hg n hn
+      obtain ⟨dec', hdec', -, -, hrel, -⟩ := hg n hn
       rw [hdec] at hdec'
       cases hdec'
       obtain ⟨raw, hmem, rfl⟩ := List.mem_map.mp (hraw claim hcl)

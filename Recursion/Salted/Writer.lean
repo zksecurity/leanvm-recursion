@@ -208,13 +208,6 @@ theorem decode_derivedRecord {x : MachineValue} {r : Digest} (h : decodeValue x 
   unfold instMachineDecodingCollisionRecord
   simp [h]
 
-theorem decode_seedLink {sv dv tv : MachineValue} {s t : NodeStatement} {d : Digest}
-    (hs : decodeValue sv = some s) (hd : decodeValue dv = some d) (ht : decodeValue tv = some t) :
-    decodeValue (α := SeedLinkRecord) (.constructor 0 [sv, dv, tv]) = some ⟨s, d, t⟩ := by
-  unfold decodeValue
-  unfold instMachineDecodingSeedLinkRecord
-  simp [hs, hd, ht]
-
 theorem decode_proofRecords {lv pv : MachineValue} {l : List Bytes} {p : List (NodeStatement × Proof)}
     (hl : decodeValue lv = some l) (hp : decodeValue pv = some p) :
     decodeValue (α := ProofRecords) (.constructor 0 [lv, pv]) = some ⟨l, p⟩ := by
@@ -236,14 +229,13 @@ theorem decode_matrix {rv mv : MachineValue} {r : Digest} {m : Da.MatrixWitness}
   unfold instMachineDecodingMatrixRecord
   simp [hr, hm]
 
-theorem decode_records {cv sv pv bv mv : MachineValue} {r : Records}
-    (hc : decodeValue cv = some r.collisions) (hs : decodeValue sv = some r.seedLinks)
-    (hp : decodeValue pv = some r.proofs) (hb : decodeValue bv = some r.batchings)
-    (hm : decodeValue mv = some r.matrices) :
-    decodeValue (α := Records) (.constructor 0 [cv, sv, pv, bv, mv]) = some r := by
+theorem decode_records {cv pv bv mv : MachineValue} {r : Records}
+    (hc : decodeValue cv = some r.collisions) (hp : decodeValue pv = some r.proofs)
+    (hb : decodeValue bv = some r.batchings) (hm : decodeValue mv = some r.matrices) :
+    decodeValue (α := Records) (.constructor 0 [cv, pv, bv, mv]) = some r := by
   unfold decodeValue
   unfold instMachineDecodingRecords
-  simp [hc, hs, hp, hb, hm]
+  simp [hc, hp, hb, hm]
 
 end
 end Recursion.Salted

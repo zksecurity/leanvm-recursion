@@ -53,18 +53,18 @@ theorem listedTable_hIns (prog : LeanIsaProgram) (ℓ : Log) :
     by_contra hne
     exact hx (List.mem_cons_of_mem _ ((mem_hIns_iff' ℓ x).2 (Ne.symm hne)))
 
-theorem boundary_stmt (x : Statement) {h : List Ev} (hb : Boundary h) :
-    Boundary (stmtHistory x ++ h) := by
+theorem boundary_stmt (x : SecondDigest.Statement₂) {h : List Ev} (hb : Boundary h) :
+    Boundary (SecondDigest.stmtHistory₂ x ++ h) := by
   rcases List.eq_nil_or_concat h with rfl | ⟨h'', e, rfl⟩
-  · rw [List.append_nil]; exact (rootOk_stmtHistory x).2.1
+  · rw [List.append_nil]; exact (SecondDigest.rootOk_stmtHistory₂ x).2.1
   · rw [List.concat_eq_append] at hb ⊢
     rw [← List.append_assoc]
     exact boundary_append_of hb
 
-theorem noBnd_stmt (x : Statement) {h₁ h₂ : List Ev} (hn : NoBnd h₁ h₂) :
-    NoBnd (stmtHistory x ++ h₁) (stmtHistory x ++ h₂) := by
+theorem noBnd_stmt (x : SecondDigest.Statement₂) {h₁ h₂ : List Ev} (hn : NoBnd h₁ h₂) :
+    NoBnd (SecondDigest.stmtHistory₂ x ++ h₁) (SecondDigest.stmtHistory₂ x ++ h₂) := by
   intro n hn1 hn2
-  obtain ⟨m, rfl⟩ : ∃ m, n = (stmtHistory x).length + m := ⟨n - (stmtHistory x).length, by
+  obtain ⟨m, rfl⟩ : ∃ m, n = (SecondDigest.stmtHistory₂ x).length + m := ⟨n - (SecondDigest.stmtHistory₂ x).length, by
     simp at hn1; omega⟩
   rw [List.take_length_add_append]
   intro hb
@@ -79,10 +79,10 @@ theorem one_le_derivedPot_of_wins (G : SaltedGuest) (salt : Salt) (ℓ : Log) (r
   set iv := ivInput G.program with hiv
   have hσ' : lookH ℓ s₀ = some σ := hσ
   set ℓ' := derive s₀ iv (some σ) ℓ with hℓ'
-  have hpot : derivedPot s₀ iv ℓ = pot anyProofDoom leanVmSeeds anyProgram ℓ' := by
+  have hpot : derivedPot s₀ iv ℓ = pot anyProofDoom SecondDigest.leanVmSeeds₂ SecondDigest.anyProgram₂ ℓ' := by
     unfold derivedPot; rw [hσ']
   rw [hpot]
-  by_cases hf : Fail leanVmSeeds ℓ'
+  by_cases hf : Fail SecondDigest.leanVmSeeds₂ ℓ'
   · simp only [pot, hf, ↓reduceIte, le_refl]
   have hs : ∀ σ x, s₀ ≠ keyedInput σ x := fun σ x ↦ saltString_ne_keyedInput _ salt σ x
   have hans : keyedAnswersWith (lookH ℓ) G σ = lookH ℓ' := by
@@ -95,8 +95,9 @@ theorem one_le_derivedPot_of_wins (G : SaltedGuest) (salt : Salt) (ℓ : Log) (r
       rw [lookH_derive_keyed hs σ ℓ hx]
   have hF : lookF ℓ = lookF ℓ' := (lookF_derive _ ℓ).symm
   simp only [hans, hF] at hall hcol hl hev
-  set input := PublicInput.ofDigest d
+  set input : SecondDigest.PublicInput₂ := ⟨PublicInput.ofDigest d, PublicInput.ofDigest σ⟩
   set prog := G.program
+  have : (SecondDigest.seededSecondDigest prog input).Facts := SecondDigest.secondDigestFacts prog input
   set L := r.list
   set L' := hIns ℓ'
   have hinj := answersInj_lookH hf
@@ -105,50 +106,50 @@ theorem one_le_derivedPot_of_wins (G : SaltedGuest) (salt : Salt) (ℓ : Log) (r
     rintro ⟨x, -, y, -, hne, v, hx, hy⟩
     exact hne (hinj x y v hx hy)
   have htab : listedTable prog (lookH ℓ') L' = lookH ℓ' := listedTable_hIns prog ℓ'
-  have hacc : Accepted (seededLeanVm prog input) (lookH ℓ') (lookF ℓ') π := by
+  have hacc : Accepted (SecondDigest.seededSecondDigest prog input) (lookH ℓ') (lookF ℓ') π := by
     refine Recursion.Rom.accepted_mono (fun x v h ↦ ?_) (fun _ _ h ↦ h) hl
     simp only [listedTable, listedAnswers] at h
     split at h
     · exact h
     · cases h
-  have hl' : Accepted (seededLeanVm prog input) (listedTable prog (lookH ℓ') L') (lookF ℓ') π := by
+  have hl' : Accepted (SecondDigest.seededSecondDigest prog input) (listedTable prog (lookH ℓ') L') (lookF ℓ') π := by
     rw [htab]; exact hacc
-  have hev' : BadGroup (seededLeanVm prog input) (lookH ℓ') (lookF ℓ') L' π ∨
-      ∃ i, QueryPassAt (seededLeanVm prog input) (lookH ℓ') (lookF ℓ') L' π i := by
+  have hev' : BadGroup (SecondDigest.seededSecondDigest prog input) (lookH ℓ') (lookF ℓ') L' π ∨
+      ∃ i, QueryPassAt (SecondDigest.seededSecondDigest prog input) (lookH ℓ') (lookF ℓ') L' π i := by
     rcases hev with ⟨-, h, h_e, hpre, hb, hg, hbad⟩ | ⟨i, hQ, hW⟩
     · obtain ⟨h', h'_e, hpre', -, -, -, hb', hg', -, hbad'⟩ :=
-        badGroup_larger (seededLeanVm prog input) (lookH ℓ') (lookF ℓ') L L' π h h_e hLL hcol' hpre hb hg hbad
+        badGroup_larger (SecondDigest.seededSecondDigest prog input) (lookH ℓ') (lookF ℓ') L L' π h h_e hLL hcol' hpre hb hg hbad
       exact Or.inl ⟨hacc, h', h'_e, hpre', hb', hg', hbad'⟩
-    · rcases (queryPassOnLargerList (seededLeanVm prog input) (lookH ℓ') (lookF ℓ') L L' π i hLL hcol' hl hQ
+    · rcases (queryPassOnLargerList (SecondDigest.seededSecondDigest prog input) (lookH ℓ') (lookF ℓ') L L' π i hLL hcol' hl hQ
         hW).2 with h | h
       · exact Or.inr ⟨i, h⟩
       · exact Or.inl h
   obtain ⟨h₁, h₂, hp, hb, hg, hD, hD'⟩ :=
-    doom_escape_of_bad prog input (badEnd_of_event prog input hacc hl' hcol' hev')
+    doom_escape_of_bad (SecondDigest.seededSecondDigest prog input) (badEnd_of_event (SecondDigest.seededSecondDigest prog input) hacc hl' hcol' hev')
   -- leanVM's escape inequality on the derived log
-  set x : Statement := (prog, input)
-  have hv : Rom.verify (lookH ℓ') (lookF ℓ') (leanVmSeeds.seed x)
-      (nodeAt anyProgram (leanVmSeeds.root x)) π = some true := by
-    simp only [leanVmSeeds, nodeAt_stmtHistory]
+  set x : SecondDigest.Statement₂ := (prog, input)
+  have hv : Rom.verify (lookH ℓ') (lookF ℓ') (SecondDigest.leanVmSeeds₂.seed x)
+      (nodeAt SecondDigest.anyProgram₂ (SecondDigest.leanVmSeeds₂.root x)) π = some true := by
+    simp only [SecondDigest.leanVmSeeds₂, SecondDigest.nodeAt_stmtHistory₂]
     exact hacc
-  have hhist : listedHistory (seededLeanVm prog input) (lookH ℓ') (lookF ℓ') L' π =
-      extractedHistory (lookH ℓ') (lookF ℓ') (seedOf prog input) (programOf prog input) π := by
+  have hhist : listedHistory (SecondDigest.seededSecondDigest prog input) (lookH ℓ') (lookF ℓ') L' π =
+      extractedHistory (lookH ℓ') (lookF ℓ') (SecondDigest.seedOf₂ prog input) (SecondDigest.programOf₂ prog input) π := by
     unfold listedHistory; rw [htab]
-  have hfrom : extractedFrom (lookH ℓ') (lookF ℓ') (leanVmSeeds.seed x)
-      (nodeAt anyProgram (leanVmSeeds.root x)) (leanVmSeeds.root x) π =
-        stmtHistory x ++ listedHistory (seededLeanVm prog input) (lookH ℓ') (lookF ℓ') L' π := by
+  have hfrom : extractedFrom (lookH ℓ') (lookF ℓ') (SecondDigest.leanVmSeeds₂.seed x)
+      (nodeAt SecondDigest.anyProgram₂ (SecondDigest.leanVmSeeds₂.root x)) (SecondDigest.leanVmSeeds₂.root x) π =
+        SecondDigest.stmtHistory₂ x ++ listedHistory (SecondDigest.seededSecondDigest prog input) (lookH ℓ') (lookF ℓ') L' π := by
     rw [hhist]
-    simp only [leanVmSeeds, nodeAt_stmtHistory]
+    simp only [SecondDigest.leanVmSeeds₂, SecondDigest.nodeAt_stmtHistory₂]
     exact extractedFrom_eq _ _ _ _ _ _ hacc
-  have hax := after_stmtHistory x
-  have hafterH : (programOf prog input).after (listedHistory (seededLeanVm prog input) (lookH ℓ') (lookF ℓ') L' π) =
+  have hax := SecondDigest.after_stmtHistory₂ x
+  have hafterH : (SecondDigest.programOf₂ prog input).after (listedHistory (SecondDigest.seededSecondDigest prog input) (lookH ℓ') (lookF ℓ') L' π) =
       some (.ret true) := (after_extractedHistory _ _ hl').1
   obtain ⟨hg1, hg2, p₂, ha₂, hm₂⟩ := hg
-  rcases final_escape (σ := leanVmSeeds) (P := anyProgram) anyProofDoom hf (x := x) (π := π)
-      (rootOk_stmtHistory x) hv (hb := stmtHistory x ++ h₁) (h_b := stmtHistory x ++ h₂)
+  rcases final_escape (σ := SecondDigest.leanVmSeeds₂) (P := SecondDigest.anyProgram₂) anyProofDoom hf (x := x) (π := π)
+      (SecondDigest.rootOk_stmtHistory₂ x) hv (hb := SecondDigest.stmtHistory₂ x ++ h₁) (h_b := SecondDigest.stmtHistory₂ x ++ h₂)
       (by rw [hfrom, after_drop hax, hafterH]; rfl)
       ((List.prefix_append_right_inj _).2 hg1) (by rw [hfrom]; exact (List.prefix_append_right_inj _).2 hp)
-      (by simp [leanVmSeeds]) (boundary_stmt x hb) (noBnd_stmt x hg2)
+      (by simp [SecondDigest.leanVmSeeds₂]) (boundary_stmt x hb) (noBnd_stmt x hg2)
       (by rw [after_drop hax]; exact ha₂) hm₂ ((anyProofDoom_iff x h₁).2 hD)
       (fun h ↦ hD' ((anyProofDoom_iff x h₂).1 h)) with ⟨κ, hκ, hterm⟩ | ⟨p₀, hr₀, ha₀, hg₀, he₀⟩
   · simp only [pot, hf, ↓reduceIte]

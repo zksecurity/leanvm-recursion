@@ -14,7 +14,7 @@ public import RecursionStatement.Salted.Ideal
 Answers `H'` extend answers `H` (`Extends H H'`) when every answer of `H` is one of `H'`. Every
 computation of `RecursionStatement/Salted/Generic.lean` that has a value under `H` and `F` has the
 same value under extensions of them, so each game won with answers is won with more
-(`winsCollisionWith_mono`, `winsSeedLinkWith_mono`, `winsBatchingWith_mono`,
+(`winsCollisionWith_mono`, `winsBatchingWith_mono`,
 `winsMembershipWith_mono`). The experiment's event reads the answers the check was given, and the
 two-oracle argument reads the answers of the whole log.
 -/
@@ -221,13 +221,6 @@ theorem winsCollisionWith_mono (hH : Extends H H') (hF : Extends F F') {G : Salt
   rcases hw with ⟨x, hx, y, hy, hne, d, hdx, hdy⟩ | ⟨x, hx, hz⟩
   · exact Or.inl ⟨x, hx, y, hy, hne, d, hH _ _ hdx, hH _ _ hdy⟩
   · exact Or.inr ⟨x, hx, hH _ _ hz⟩
-
-theorem winsSeedLinkWith_mono (hH : Extends H H') {G : SaltedGuest} {salt : Salt}
-    {records : List SeedLinkRecord} (h : WinsSeedLinkWith H G salt records) :
-    WinsSeedLinkWith H' G salt records := by
-  obtain ⟨seed, hs, r, hr, hs1, hs2, hne, d, h1, h2⟩ := h
-  exact ⟨seed, seedWith_ext hH hs, r, hr, hs1, hs2, hne, d, statementDigestWith_ext hH h1,
-    statementDigestWith_ext hH h2⟩
 
 theorem winsBatchingWith_mono (hH : Extends H H') (hF : Extends F F') {G : SaltedGuest}
     {salt : Salt} {records : List BatchingRecord} (h : WinsBatchingWith H F G salt records) :

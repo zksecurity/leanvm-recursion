@@ -10,6 +10,8 @@ module
 public import RecursionStatement.Salted.Statement
 public import Recursion.Tree
 public import LeanVM.Protocol.Verifier.DeferredShape
+public import LeanVmSecondDigest.Claims
+public import RecursionStatement.SecondDigest.Seeded
 
 /-!
 # The verifier under a seed
@@ -17,10 +19,11 @@ public import LeanVM.Protocol.Verifier.DeferredShape
 * `runWithHash_congr`: leanVM's compiled reading with two hashes that agree on every input whose
   length is a multiple of `8` is one run: it hashes only leaves (`8` bytes a word) and Merkle nodes
   (`64` bytes).
-* `accepted_of_verifyDeferred`: a proof that leanVM's deferring verifier with the IV `seed` and the
-  keyed hash accepts, with a true claim on the bytecode, is accepted by the verifier with the answers
-  under `seed` (`keyedAnswers`): those answer the IV input with `seed`, and differ from the keyed
-  hash only there, at `9 + 8n` bytes.
+* `accepted_of_verifyDeferred`: a proof that the deferring verifier with a second public digest,
+  with the IV `seed` and the keyed hash, accepts, with a true claim on the bytecode, is accepted by
+  the verifier with a second public digest with the answers under `seed` (`keyedAnswers`), for the
+  digest and `seed`: those answer the IV input with `seed`, and differ from the keyed hash only
+  there, at `9 + 8n` bytes.
 * `verifyDeferredWithHash_shaped`: its claim on the bytecode is at a point of the bytecode's
   log-length, at any hash.
 -/
@@ -130,47 +133,76 @@ theorem keyedTotal_eq_of_mod (guest : LeanIsaProgram) (seed : Digest) (x : Bytes
     omega
   · rfl
 
-/-- **The verifier with the answers under `seed`** is the compiled verifier with the keyed hash,
-from the transcript's seed call under `seed`. -/
+/-- **The verifier with a second public digest refines with its evaluations.** -/
+theorem verifyExecution₂_le {ev ev' : (List K → List E → VerifierProgram E)} {bytecode : List K}
+    (hev : Evaluations.Le bytecode ev ev') (publicInput second : Digest) :
+    VerifierProgram.Le (SecondDigest.verifyExecutionClaims₂ ev bytecode publicInput second)
+      (SecondDigest.verifyExecutionClaims₂ ev' bytecode publicInput second) := by
+  unfold SecondDigest.verifyExecutionClaims₂
+  refine (VerifierProgram.Le.refl _).bind_of fun x hx ↦ ?_
+  obtain ⟨layout, r⟩ := x
+  have hb : layout.bytecode = bytecode := readSizes_bytecode hx
+  exact .bind (.refl _) fun _ ↦ .bind (verifyBusBalance_le (hb ▸ hev)) fun _ ↦ .refl _
+
+/-- **The verifier with a second public digest with the answers under `seed`** is its compiled
+program with the keyed hash, from the transcript's seed call under `seed`. -/
 theorem accepted_iff (guest : LeanIsaProgram) (seed : Digest) (pub : Digest) (π : Proof) :
-    Accepted (seededLeanVm guest (PublicInput.ofDigest pub)) (keyedAnswers guest seed) keccakPermAnswers π ↔
+    Accepted (SecondDigest.seededSecondDigest guest
+        ⟨PublicInput.ofDigest pub, PublicInput.ofDigest seed⟩) (keyedAnswers guest seed)
+        keccakPermAnswers π ↔
       Id.run (runProofWithHash (m := Id) (keyedHash seed) keccakF1600
-        (leanVmVerifierProgram (bytecodeWords guest) pub) (transcriptSeed seed pub) π) = true := by
+        (SecondDigest.leanVmVerifierProgram₂ (bytecodeWords guest) pub seed)
+        (transcriptSeed seed pub) π) = true := by
   rw [Accepted, keyedAnswers_eq, show keccakPermAnswers = fun s ↦ some (keccakF1600 s) from rfl,
     verify_total, Option.some.injEq]
-  dsimp only [seededLeanVm]
-  rw [Recursion.seedOf, Recursion.programOf, Recursion.publicInputDigest_ofDigest]
-  simp only [Rom.verify, seedRun_leanVmSeed, seedWithHash, fiatShamirIvWithHash]
+  dsimp only [SecondDigest.seededSecondDigest, SecondDigest.seedOf₂, SecondDigest.programOf₂]
+  rw [Recursion.publicInputDigest_ofDigest, Recursion.publicInputDigest_ofDigest]
+  simp only [Rom.verify, Rom.Seed.run, Rom.Seed.hsRun, SecondDigest.leanVmSeed₂]
   have hiv : keyedTotal guest seed (versionTag ++ (bytecodeWords guest).flatMap K.toBytes) = seed :=
     by simp [keyedTotal, ivInput]
-  simp only [Id.run, bind, hiv]
+  simp only [Id.run, bind, pure, hiv, List.nil_append, List.getD_cons_zero]
   rw [runProofWithHash_congr (H' := keyedHash seed) (fun x hx ↦ keyedTotal_eq_of_mod guest seed x hx)]
   rfl
 
-/-- **The deferring verifier under `seed`, its claim true, is the verifier under `seed`**: a proof
-the deferring verifier with the IV `seed` and the keyed hash accepts, for a claim on the bytecode
-that holds, is accepted with the answers under `seed`. -/
+/-- **The deferring verifier with a second public digest under `seed`, its claim true, is the
+verifier under `seed`**: a proof the deferring verifier with the IV `seed` and the keyed hash
+accepts, for a claim on the bytecode that holds, is accepted with the answers under `seed`. -/
 theorem accepted_of_verifyDeferred {guest : LeanIsaProgram} {seed pub : Digest} {c : BytecodeClaim}
     {π : Proof} (hc : c.Holds (bytecodeWords guest))
-    (h : Id.run (verifyDeferredWithHash (m := Id) (keyedHash seed) keccakF1600 (bytecodeWords guest)
-      seed pub c π) = true) :
-    Accepted (seededLeanVm guest (PublicInput.ofDigest pub)) (keyedAnswers guest seed) keccakPermAnswers π := by
+    (h : Id.run (SecondDigest.verifyDeferredWithHash₂ (m := Id) keccakF1600 (keyedHash seed)
+      (bytecodeWords guest) seed pub seed c π) = true) :
+    Accepted (SecondDigest.seededSecondDigest guest
+        ⟨PublicInput.ofDigest pub, PublicInput.ofDigest seed⟩) (keyedAnswers guest seed)
+      keccakPermAnswers π := by
   rw [accepted_iff]
-  have hle : VerifierProgram.Le (deferringVerifierProgram c (bytecodeWords guest) pub)
-      (leanVmVerifierProgram (bytecodeWords guest) pub) := by
-    rw [deferredProgram_eq, leanVmProgram_eq]
-    exact .bind (verifyExecution_le (claimed_le_computed hc) pub) fun _ ↦ .refl _
+  have hle : VerifierProgram.Le (SecondDigest.deferringVerifierProgram₂ c (bytecodeWords guest) pub seed)
+      (SecondDigest.leanVmVerifierProgram₂ (bytecodeWords guest) pub seed) := by
+    rw [SecondDigest.deferredProgram₂_eq, SecondDigest.leanVmProgram₂_eq]
+    exact .bind (verifyExecution₂_le (claimed_le_computed hc) pub seed) fun _ ↦ .refl _
   exact runProof_of_le (keyedHash seed) keccakF1600 hle h
 
+/-- **The claims of the verifier with a second public digest are of its shapes.** -/
+theorem verifyExecution₂_shaped {c : BytecodeClaim} {bytecode : List K} {publicInput second : Digest}
+    {u : Unit} (h : VerifierProgram.Returns (SecondDigest.verifyExecutionClaims₂
+      (claimedBytecodeValue c) bytecode publicInput second) u) :
+    c.bytecodePoint.length = Nat.log2 bytecode.length := by
+  unfold SecondDigest.verifyExecutionClaims₂ at h
+  obtain ⟨⟨layout, r⟩, hl, h⟩ := VerifierProgram.returns_bind h
+  obtain ⟨_, -, h⟩ := VerifierProgram.returns_bind h
+  obtain ⟨_, hb, -⟩ := VerifierProgram.returns_bind h
+  rw [verifyBusBalance_bytecodePoint hb]
+  exact readSizes_logBytecode hl
+
 /-- **The deferring verifier's claim is of the bytecode's shape**, at any hash. -/
-theorem verifyDeferredWithHash_shaped {H : Bytes → Digest} {bytecode : List K} {iv pub : Digest}
-    {c : BytecodeClaim} {π : Proof}
-    (h : Id.run (verifyDeferredWithHash (m := Id) H keccakF1600 bytecode iv pub c π) = true) :
+theorem verifyDeferredWithHash_shaped {H : Bytes → Digest} {bytecode : List K}
+    {iv pub second : Digest} {c : BytecodeClaim} {π : Proof}
+    (h : Id.run (SecondDigest.verifyDeferredWithHash₂ (m := Id) keccakF1600 H bytecode iv pub second
+      c π) = true) :
     c.bytecodePoint.length = Nat.log2 bytecode.length := by
   have hP := VerifierProgram.returns_of_runProof H keccakF1600 h
-  rw [deferredProgram_eq] at hP
+  rw [SecondDigest.deferredProgram₂_eq] at hP
   obtain ⟨_, hu, -⟩ := VerifierProgram.returns_bind hP
-  exact verifyExecution_shaped hu
+  exact verifyExecution₂_shaped hu
 
 end
 end Recursion.Salted

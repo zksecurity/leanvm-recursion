@@ -24,8 +24,7 @@ seed does not hold a claim of the root (`ClaimsHeldAt`), awareness is not broken
 
 **The records of a list of nodes** (`treeRecords o nodes`), one part for each local game: for the
 collision game the listed inputs, the DA root's derived claim, and at every node its statement and,
-decoded, its decoded statement and the DA claim its matrix opens; for the seed-link game every
-decoded node's statement, decoded seed and decoded statement; for the proof game the list and every
+decoded, its decoded statement and the DA claim its matrix opens; for the proof game the list and every
 node's statement and proof; for the batching game every decoded node's children and hints; for the
 membership game every decoded node's DA root and matrix.
 
@@ -44,7 +43,7 @@ The three statements, each for a salted guest `G` that is knowledge sound (`G.Kn
    `recordsWriter`) runs within the reduction's budget (`reductionBudget`: the adversary's budget,
    the most the extractor's budget at `nodes` is on the adversary's outputs, the writer's at
    `nodes` and the entry's), and the bad event's probability is at most the sum of the reduction
-   program's winning probabilities in the five local games. A batching record that wins comes from
+   program's winning probabilities in the four local games. A batching record that wins comes from
    an explained node whose deferred claim holds with the bytecode's shape: its children have the
    bytecode's shape, and its batching defers that claim, so the hints have `log₂ |bytecode|`
    rounds.
@@ -58,8 +57,7 @@ The three statements, each for a salted guest `G` that is knowledge sound (`G.Kn
 with `S` the bit length of `P` and `e` the budget over `keccakCost` plus the most evaluations of
 Keccak-f[1600] that checking `P`'s records takes over the salts (`checkEvaluations`), each local
 game is won with probability at most its bound at `(S, e)`: `collisionBound` for the collision
-game, `seedLinkBound` for the seed link, and `zeroTestBound` at the game's density for the other
-three, the densities being `proofError` for a proof's challenge groups, `batchingError` and
+game and `zeroTestBound` at the game's density for the other three, the densities being `proofError` for a proof's challenge groups, `batchingError` and
 `membershipError`. `proofError` is `2^-128`, the bound, at a group of a proof's challenges
 discounted by the proof of work before it, of the share of challenges bad on its boundary
 (`BadChallengesDensity`) and of the share at which an unsupported member or residual passes a query
@@ -68,7 +66,7 @@ boundary (`QueryGroupNotBad`). The bounds are those `notes/salted-spec.md` (sect
 paper for the ideal model with `S` bits of advice, `adviceBound` the term of the transfer from
 preset edges to advice, except that the collision bound's main term is `2e²·2^-256`, twice the
 specification's, the factor of that transfer. For an ideal permutation and
-adversaries without advice, `RecursionStatement/Salted/Ideal.lean` states the hypothesis at the five
+adversaries without advice, `RecursionStatement/Salted/Ideal.lean` states the hypothesis at the four
 games (`SaltedLocalGamesRpm`). For an ideal permutation of which the adversary has fixed a list of
 edges, `RecursionStatement/Salted/Preset.lean` states the collision, batching, membership and proof
 games (`SaltedLocalGamesPreset`), and that their bounds, transferred to advice by the theorem of
@@ -76,7 +74,7 @@ Coretti, Dodis and Guo (`AdviceTransfer`, `RecursionStatement/Advice.lean`), are
 `collisionBound` and `zeroTestBound` (`PresetBoundsWithinHypothesis`). For an ideal permutation of
 which the adversary holds `S` bits of advice, `RecursionStatement/Salted/Advice.lean` states that
 the collision, batching, membership and proof games are within these bounds
-(`SaltedLocalGamesAdvice`); the seed-link game is not among them. At `keccakCost = 1` the hypothesis counts one evaluation per step;
+(`SaltedLocalGamesAdvice`). At `keccakCost = 1` the hypothesis counts one evaluation per step;
 a larger value asserts that no program evaluates Keccak-f in fewer steps.
 -/
 
@@ -110,8 +108,7 @@ noncomputable def checkEvaluations (P : MachineProgram) (budget : ℕ) : ℕ :=
 
 /-- **The records win a local game** for a salt. -/
 def WinsLocalGame (salt : Salt) (r : Records) : Prop :=
-  WinsCollision G salt r.collisions ∨ WinsSeedLink G salt r.seedLinks ∨
-    WinsProof G salt r.proofs ∨ WinsBatching G salt r.batchings ∨
+  WinsCollision G salt r.collisions ∨ WinsProof G salt r.proofs ∨ WinsBatching G salt r.batchings ∨
     WinsMembership G salt r.matrices
 
 /-! ## The records of the extracted tree -/
@@ -126,12 +123,6 @@ def nodeCollisionRecords (n : TreeNode) : List CollisionRecord :=
       match d.witness.daMatrix with
       | none => []
       | some (claim, _) => [.daClaim claim]
-
-/-- **A node's seed link**: decoded, its statement, the decoded seed and the decoded statement. -/
-def nodeSeedLinks (n : TreeNode) : List SeedLinkRecord :=
-  match n.decoding with
-  | none => []
-  | some d => [⟨n.statement, d.seed, d.statement⟩]
 
 /-- **A node's batching record**: decoded, its witness's children and hints. -/
 def nodeBatchings (n : TreeNode) : List BatchingRecord :=
@@ -150,14 +141,13 @@ def nodeMatrices (n : TreeNode) : List MatrixRecord :=
     | some (claim, matrix) => [⟨claim.daRoot, matrix⟩]
 
 /-- **The records of a tree output and a list of nodes**: for the collision game the listed inputs,
-the DA root's derived claim and the nodes' collision records; the nodes' seed links; the list with
-the nodes' statements and proofs; the nodes' batching records; the nodes' matrix records. -/
+the DA root's derived claim and the nodes' collision records; the list with the nodes' statements
+and proofs; the nodes' batching records; the nodes' matrix records. -/
 def treeRecords (o : TreeOutput) (tree : List TreeNode) : Records :=
   let derived : List CollisionRecord := match o.daRoot with
     | none => []
     | some root => [.derivedDaClaim root]
   { collisions := .payloads o.list :: derived ++ tree.flatMap nodeCollisionRecords
-    seedLinks := tree.flatMap nodeSeedLinks
     proofs := ⟨o.list, tree.map fun n ↦ (n.statement, n.proof)⟩
     batchings := tree.flatMap nodeBatchings
     matrices := tree.flatMap nodeMatrices }
@@ -261,10 +251,6 @@ noncomputable def adviceBound (S : ℕ) (e : ℝ≥0∞) : ℝ≥0∞ :=
 noncomputable def collisionBound (S : ℕ) (e : ℝ≥0∞) : ℝ≥0∞ :=
   2 * e ^ 2 * 2⁻¹ ^ 256 + 2 * e ^ 2 * 2⁻¹ ^ 508 + adviceBound S e
 
-/-- **The seed-link bound**: `(12(S+512) + 2)e²·2^-256` and the advice term. -/
-noncomputable def seedLinkBound (S : ℕ) (e : ℝ≥0∞) : ℝ≥0∞ :=
-  (12 * (S + 512) + 2) * e ^ 2 * 2⁻¹ ^ 256 + adviceBound S e
-
 /-- **The zero-testing bound** at the density `δ` of a game's bad challenges:
 `2eδ + 14e²·2^-256 + 2e²·2^-508` and the advice term. -/
 noncomputable def zeroTestBound (δ : ℝ≥0∞) (S : ℕ) (e : ℝ≥0∞) : ℝ≥0∞ :=
@@ -288,7 +274,7 @@ def SaltedTreeRecordsWin : Prop :=
 tree's distinct nodes, every adversary program, depth, number of nodes and budget, the probability
 over the salt that the root is accepted, a claim is not held, awareness is not broken and the tree
 has at most that many distinct nodes is at most the sum of the reduction program's probabilities,
-within the reduction's budget, of winning the five local games. An output whose tree has more
+within the reduction's budget, of winning the four local games. An output whose tree has more
 distinct nodes is not in the event; a distinct node is a distinct triple of level, statement and
 proof. -/
 def SaltedReduction : Prop :=
@@ -300,7 +286,6 @@ def SaltedReduction : Prop :=
           ¬ ClaimsHeldAt G salt depth o ∧ ¬ BreaksAwarenessAt G salt depth o ∧
           AtMostDistinctNodes nodes (saltedTree G (seedOfSalt G.program salt) depth o)] ≤
         Pr[salt | ∃ r ∈ B.recordsOutput G budget' salt, WinsCollision G salt r.collisions] +
-          Pr[salt | ∃ r ∈ B.recordsOutput G budget' salt, WinsSeedLink G salt r.seedLinks] +
           Pr[salt | ∃ r ∈ B.recordsOutput G budget' salt, WinsProof G salt r.proofs] +
           Pr[salt | ∃ r ∈ B.recordsOutput G budget' salt, WinsBatching G salt r.batchings] +
           Pr[salt | ∃ r ∈ B.recordsOutput G budget' salt, WinsMembership G salt r.matrices]
@@ -312,7 +297,7 @@ bound at the program's bit length and at the budget over `keccakCost` plus the m
 checking the program's records, then for every adversary program, depth, number of nodes and
 budget the root is accepted, a claim is not held, awareness is not broken and the tree has at most
 that many distinct nodes with probability at most
-`2e(2^-128 + 2^-177) + 44e²·2^-256 + (12(S+512) + 2)e²·2^-256 + 8e²·2^-508` and five advice terms,
+`2e(2^-128 + 2^-177) + 44e²·2^-256 + 8e²·2^-508` and four advice terms,
 where `S` is the adversary's bit length and the bits the reduction adds to it, and `e` the
 reduction's budget over `keccakCost` plus the most evaluations of checking the reduction program's
 records. An output whose tree has more distinct nodes is not in the event; a distinct node is a
@@ -325,8 +310,6 @@ def SaltedAggregationSoundness : Prop :=
       let e := (budget : ℝ≥0∞) / keccakCost + checkEvaluations G P budget
       Pr[salt | ∃ r ∈ P.recordsOutput G budget salt, WinsCollision G salt r.collisions] ≤
           collisionBound S e ∧
-        Pr[salt | ∃ r ∈ P.recordsOutput G budget salt, WinsSeedLink G salt r.seedLinks] ≤
-          seedLinkBound S e ∧
         Pr[salt | ∃ r ∈ P.recordsOutput G budget salt, WinsProof G salt r.proofs] ≤
           zeroTestBound proofError S e ∧
         Pr[salt | ∃ r ∈ P.recordsOutput G budget salt, WinsBatching G salt r.batchings] ≤
@@ -341,8 +324,8 @@ def SaltedAggregationSoundness : Prop :=
       Pr[salt | ∃ o ∈ A.treeOutput budget (saltInput G salt), SaltedRootAccepted G salt o ∧
           ¬ ClaimsHeldAt G salt depth o ∧ ¬ BreaksAwarenessAt G salt depth o ∧
           AtMostDistinctNodes nodes (saltedTree G (seedOfSalt G.program salt) depth o)] ≤
-        2 * e * (2⁻¹ ^ 128 + 2⁻¹ ^ 177) + 44 * e ^ 2 * 2⁻¹ ^ 256 +
-          (12 * (S + 512) + 2) * e ^ 2 * 2⁻¹ ^ 256 + 8 * e ^ 2 * 2⁻¹ ^ 508 + 5 * adviceBound S e
+        2 * e * (2⁻¹ ^ 128 + 2⁻¹ ^ 177) + 44 * e ^ 2 * 2⁻¹ ^ 256 + 8 * e ^ 2 * 2⁻¹ ^ 508 +
+          4 * adviceBound S e
 
 end
 end Recursion.Salted

@@ -18,8 +18,7 @@ public import LeanVM.Protocol.Errors
 * `idealZeroTestBound_eq`: a two-oracle bound `N · (δ + c N/2^256)` with `c ≤ 7` and the
   transfer's term are at most `idealZeroTestBound δ N`;
 * **`idealBoundsWithinHypothesis`**: each ideal bound is at most the hypothesis's bound at the same
-  `e` and every `S` (`IdealBoundsWithinHypothesis`). The collision bound's `e²·2^-508` is below the
-  advice term's `16 e²·2^-512` for the seed link, whose bound has no term in `2^-508`.
+  `e` and every `S` (`IdealBoundsWithinHypothesis`).
 -/
 
 namespace Recursion.Salted
@@ -53,28 +52,14 @@ theorem idealZeroTestBound_le (δ : ℝ≥0∞) {c : ℕ} (hc : c ≤ 7) (N : �
   gcongr
   exact_mod_cast hc
 
-/-- `16 · 2^-512 = 2^-508`. -/
-theorem sixteen_mul_inv_pow : (16 : ℝ≥0∞) * 2⁻¹ ^ 512 = 2⁻¹ ^ 508 := by
-  rw [show (512 : ℕ) = 4 + 508 by rfl, pow_add, ← mul_assoc, ← ENNReal.inv_pow,
-    show (2 : ℝ≥0∞) ^ 4 = 16 by norm_num, ENNReal.mul_inv_cancel (by norm_num) (by norm_num),
-    one_mul]
-
 /-- **The ideal bounds are within the hypothesis's.** -/
 theorem idealBoundsWithinHypothesis : IdealBoundsWithinHypothesis := by
   intro S e δ
-  refine ⟨?_, ?_, ?_⟩
+  refine ⟨?_, ?_⟩
   · unfold idealCollisionBound collisionBound
     refine le_add_right (add_le_add ?_ ?_) <;>
     · rw [mul_assoc]
       exact le_mul_of_one_le_left' (by norm_num)
-  · unfold idealCollisionBound seedLinkBound adviceBound
-    refine add_le_add ?_ ?_
-    · rw [mul_assoc]
-      exact le_mul_of_one_le_left' ((by norm_num : (1 : ℝ≥0∞) ≤ 2).trans le_add_self)
-    · refine le_add_left ?_
-      calc e ^ 2 * 2⁻¹ ^ 508 = 16 * e ^ 2 * 2⁻¹ ^ 512 := by
-            rw [mul_comm 16, mul_assoc, sixteen_mul_inv_pow]
-        _ ≤ (24 * (S + 512) + 16) * e ^ 2 * 2⁻¹ ^ 512 := by gcongr; exact le_add_self
   · unfold idealZeroTestBound zeroTestBound
     refine le_add_right (add_le_add (add_le_add ?_ ?_) ?_)
     · calc e * δ ≤ 2 * (e * δ) := le_mul_of_one_le_left' (by norm_num)

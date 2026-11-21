@@ -26,7 +26,7 @@ rows). **The doom** (`ProofDoom`) of a history is that none of its groups has a 
 holds, the group's escape from it, discounted by the proof of work before the group, is at most
 `2^-128`. At the start of a query group the escape is that of `Q`, bounded by lemma Q
 (`escRet_queryFrag_unsupported_le`, `escRet_queryFrag_unsupported_final_le`) and leanVM's
-`whirEps`; elsewhere it is the share of bad challenges, bounded by `badChallenges_rare`.
+`whirEps`; elsewhere it is the share of bad challenges, bounded by the verifier's `BadChallengesDensity`.
 -/
 
 namespace Recursion
@@ -83,24 +83,24 @@ def QueryPoint.Shaped (q : QueryPoint) (cs : List (ℕ × ℕ × Word)) : Prop :
     q.pt.level.logInvRate = (q.code q.pt.k).R ∧ q.pt.r.2.length = q.pt.level.fold ∧
     ∃ W, cs[q.pt.k]? = some ((q.code q.pt.k).κ + (q.code q.pt.k).R, wdOf q.pt.k q.pt.level.fold, W)
 
-variable (prog : LeanIsaProgram) (input : PublicInput)
+variable (V : SeededVerifier) [V.Facts]
 
 /-- **An unsupported member or residual passes the query group from `h` to `h_e`**: `h` is the start
 of a level's query group, of the level's shape, and `h_e` is `h` followed by a run of the group
 that lets an unsupported member or residual pass. -/
 def QueryPassEnd (h h_e : List Ev) : Prop :=
-  ∃ q, queryPoint prog input h = some q ∧ q.Shaped (commits h) ∧
+  ∃ q, queryPoint V h = some q ∧ q.Shaped (commits h) ∧
     ∃ l g, h_e = h ++ l ∧ q.frag.after l = some (.ret g) ∧ q.Passes (commits h) g
 
 /-- **The group from `h` to `h_e` has a bad end**: its challenges are bad on `h`, or an unsupported
 member or residual passes. -/
 def BadEnd (h h_e : List Ev) : Prop :=
-  BadChallenges (seededLeanVm prog input) h h_e ∨ QueryPassEnd prog input h h_e
+  BadChallenges V h h_e ∨ QueryPassEnd V h h_e
 
 /-- **The doom of a proof's challenge groups**: no group of the history has a bad end. -/
 def ProofDoom (h : List Ev) : Prop :=
-  ¬ ∃ h₁ h₂, h₂ <+: h ∧ Boundary h₁ ∧ GroupEnd (programOf prog input) h₁ h₂ ∧
-    BadEnd prog input h₁ h₂
+  ¬ ∃ h₁ h₂, h₂ <+: h ∧ Boundary h₁ ∧ GroupEnd V.program h₁ h₂ ∧
+    BadEnd V h₁ h₂
 
 /-! ## Escapes along a group -/
 
@@ -187,13 +187,14 @@ theorem noBnd_of_chal {h l : List Ev} (hl : ∀ e ∈ l, ChalEv e) : NoBnd h (h 
     List.take_length_add_append, List.take_one, List.head?_cons, Option.toList_some]
   exact not_boundary_of_chal (hl _ (List.getElem_mem hm))
 
+omit [V.Facts] in
 /-- **At the end of a group from a doomed boundary, doom is the absence of a bad end of that
 group.** -/
 theorem proofDoom_end_iff {h : List Ev} {p : VerifierProgram Bool} (hb : Boundary h)
-    (ha : (programOf prog input).after h = some p) (hD : ProofDoom prog input h) {l : List Ev}
+    (ha : V.program.after h = some p) (hD : ProofDoom V h) {l : List Ev}
     {q : VerifierProgram Bool} (hl : ∀ e ∈ l, ChalEv e) (hq : p.after l = some q) (hm : Move q) :
-    ProofDoom prog input (h ++ l) ↔ ¬ BadEnd prog input h (h ++ l) := by
-  have hafter : (programOf prog input).after (h ++ l) = some q := by
+    ProofDoom V (h ++ l) ↔ ¬ BadEnd V h (h ++ l) := by
+  have hafter : V.program.after (h ++ l) = some q := by
     rw [VerifierProgram.after_append, ha, Option.bind_some, hq]
   constructor
   · intro hD' hbad
@@ -281,13 +282,14 @@ theorem esc_bind_le_escRet {α : Type} {p₀ : VerifierProgram α} {f : α → V
 
 /-! ## The query event's density at a start of a query group -/
 
+omit [V.Facts] in
 /-- **At a start of a query group of the level's shape, the query event's escape, discounted by
 the proof of work, is at most `2^-128`.** -/
-theorem escRet_passes_le {h : List Ev} {q : QueryPoint} (hq : queryPoint prog input h = some q)
+theorem escRet_passes_le {h : List Ev} {q : QueryPoint} (hq : queryPoint V h = some q)
     (hs : q.Shaped (commits h)) :
     (2 : ℝ≥0∞)⁻¹ ^ Whir.queryGrindingBits *
       escRet (fun g _ ↦ ¬ q.Passes (commits h) g) h [] q.frag ≤ (2 : ℝ≥0∞)⁻¹ ^ 128 := by
-  obtain ⟨hlad, hlv, hmid, hfin⟩ := queryPoint_level prog input hq
+  obtain ⟨hlad, hlv, hmid, hfin⟩ := queryPoint_level V hq
   obtain ⟨hκ0, hR0, hlf, W, hW⟩ := hs
   obtain ⟨l₀, rest, hlev⟩ : ∃ l₀ rest, q.levels = l₀ :: rest := by
     rcases h' : q.levels with _ | ⟨l₀, rest⟩
@@ -398,28 +400,28 @@ theorem escRet_passes_le {h : List Ev} {q : QueryPoint} (hq : queryPoint prog in
 
 /-! ## The group bound -/
 
-/-- **The doom of a proof's challenge groups escapes rarely**: at every reachable boundary at
-which it holds, the group's escape, discounted by the proof of work before the group, is at most
-`2^-128`. -/
-theorem proofDoom_group {h : List Ev} {p : VerifierProgram Bool}
-    (hr : (programOf prog input).Reachable h) (hb : Boundary h)
-    (ha : (programOf prog input).after h = some p) (hD : ProofDoom prog input h) :
-    (2 : ℝ≥0∞)⁻¹ ^ min (grindBits h) 64 * esc (ProofDoom prog input) h p ≤
+/-- **The doom of a proof's challenge groups escapes rarely**, for a verifier whose bad challenges
+are rare: at every reachable boundary at which it holds, the group's escape, discounted by the
+proof of work before the group, is at most `2^-128`. -/
+theorem proofDoom_group (hbc : BadChallengesDensity V) {h : List Ev} {p : VerifierProgram Bool}
+    (hr : V.program.Reachable h) (hb : Boundary h)
+    (ha : V.program.after h = some p) (hD : ProofDoom V h) :
+    (2 : ℝ≥0∞)⁻¹ ^ min (grindBits h) 64 * esc (ProofDoom V) h p ≤
       (2 : ℝ≥0∞)⁻¹ ^ 128 := by
-  have hcongr : esc (ProofDoom prog input) h p = esc (fun h' ↦ ¬ BadEnd prog input h h') h p :=
-    esc_congr_ends p h fun l q hl hq hm ↦ proofDoom_end_iff prog input hb ha hD hl hq hm
+  have hcongr : esc (ProofDoom V) h p = esc (fun h' ↦ ¬ BadEnd V h h') h p :=
+    esc_congr_ends p h fun l q hl hq hm ↦ proofDoom_end_iff V hb ha hD hl hq hm
   rw [hcongr]
-  by_cases hQ : ∃ q, queryPoint prog input h = some q ∧ q.Shaped (commits h)
+  by_cases hQ : ∃ q, queryPoint V h = some q ∧ q.Shaped (commits h)
   · obtain ⟨q, hq, hs⟩ := hQ
-    obtain ⟨cont, hc, hm⟩ := queryPoint_after prog input hq
+    obtain ⟨cont, hc, hm⟩ := queryPoint_after V hq
     rw [ha] at hc
     cases hc
-    obtain ⟨c, hc⟩ := queryPoint_grind prog input hq
+    obtain ⟨c, hc⟩ := queryPoint_grind V hq
     have hgb : grindBits h = Whir.queryGrindingBits := by
       rw [hc, grindBits_append_grind]
-    have hle : esc (fun h' ↦ ¬ BadEnd prog input h h') h (q.frag.bind cont) ≤
+    have hle : esc (fun h' ↦ ¬ BadEnd V h h') h (q.frag.bind cont) ≤
         escRet (fun g _ ↦ ¬ q.Passes (commits h) g) h [] q.frag := by
-      have := esc_bind_le_escRet (p₀ := q.frag) hm (fun h' ↦ ¬ BadEnd prog input h h')
+      have := esc_bind_le_escRet (p₀ := q.frag) hm (fun h' ↦ ¬ BadEnd V h h')
         (fun g _ ↦ ¬ q.Passes (commits h) g) h ?_ q.frag [] (Whir.Sound.noMoves_queryFrag _ _ _)
         (by simp [VerifierProgram.after])
       · simpa using this
@@ -439,8 +441,8 @@ theorem proofDoom_group {h : List Ev} {p : VerifierProgram Bool}
     rw [hgb']
     calc _ ≤ (2 : ℝ≥0∞)⁻¹ ^ Whir.queryGrindingBits *
           escRet (fun g _ ↦ ¬ q.Passes (commits h) g) h [] q.frag := by gcongr
-      _ ≤ _ := escRet_passes_le prog input hq hs
-  · have hbs : esc (fun h' ↦ ¬ BadEnd prog input h h') h p = badShare (seededLeanVm prog input) h p := by
+      _ ≤ _ := escRet_passes_le V hq hs
+  · have hbs : esc (fun h' ↦ ¬ BadEnd V h h') h p = badShare V h p := by
       unfold badShare
       congr 1
       funext h'
@@ -451,7 +453,7 @@ theorem proofDoom_group {h : List Ev} {p : VerifierProgram Bool}
         · exact hn hbc
         · exact hQ ⟨q, hq, hs⟩
     rw [hbs]
-    exact badChallenges_rare prog input h p hr hb ha
+    exact hbc h p hr hb ha
 
 end
 end Recursion

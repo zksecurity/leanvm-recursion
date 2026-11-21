@@ -26,7 +26,7 @@ public import Recursion.Cost
   (`runsBody_shift`). The price is the adversary's, the extractor's (at most the most over the
   salts of its budget at `nodes`), the writer's (at most `writerBudget nodes`, the list having at
   most `nodes` entries) and `16` for the entry.
-* **`saltedReduction`**: the statement `SaltedReduction`, the union bound over the five games of
+* **`saltedReduction`**: the statement `SaltedReduction`, the union bound over the four games of
   `saltedTreeRecordsWin` at the records the reduction program writes.
 -/
 
@@ -208,27 +208,24 @@ theorem saltedReduction : SaltedReduction := by
   set B := reductionProgram A T.program depth
   set budget' := reductionBudget G A T nodes budget
   let S1 := {salt | ∃ r ∈ B.recordsOutput G budget' salt, WinsCollision G salt r.collisions}
-  let S2 := {salt | ∃ r ∈ B.recordsOutput G budget' salt, WinsSeedLink G salt r.seedLinks}
-  let S3 := {salt | ∃ r ∈ B.recordsOutput G budget' salt, WinsProof G salt r.proofs}
-  let S4 := {salt | ∃ r ∈ B.recordsOutput G budget' salt, WinsBatching G salt r.batchings}
-  let S5 := {salt | ∃ r ∈ B.recordsOutput G budget' salt, WinsMembership G salt r.matrices}
+  let S2 := {salt | ∃ r ∈ B.recordsOutput G budget' salt, WinsProof G salt r.proofs}
+  let S3 := {salt | ∃ r ∈ B.recordsOutput G budget' salt, WinsBatching G salt r.batchings}
+  let S4 := {salt | ∃ r ∈ B.recordsOutput G budget' salt, WinsMembership G salt r.matrices}
   have hsub : {salt | ∃ o ∈ A.treeOutput budget (saltInput G salt), SaltedRootAccepted G salt o ∧
       ¬ ClaimsHeldAt G salt depth o ∧ ¬ BreaksAwarenessAt G salt depth o ∧
       AtMostDistinctNodes nodes (saltedTree G (seedOfSalt G.program salt) depth o)} ⊆
-        S1 ∪ S2 ∪ S3 ∪ S4 ∪ S5 := by
+        S1 ∪ S2 ∪ S3 ∪ S4 := by
     rintro salt ⟨o, ho, hacc, hnh, hna, hn⟩
     obtain ⟨vA, hvA, hdo⟩ := Option.bind_eq_some_iff.mp (show A.treeOutput budget
       (saltInput G salt) = some o from ho)
     obtain ⟨distinct, hdist, hrec⟩ := reduction_records hT hvA hdo hn
     have hwin := saltedTreeRecordsWin G hG salt depth o hacc hnh hna distinct hdist
-    rcases hwin with h | h | h | h | h
-    · exact Or.inl (Or.inl (Or.inl (Or.inl ⟨_, hrec, h⟩)))
-    · exact Or.inl (Or.inl (Or.inl (Or.inr ⟨_, hrec, h⟩)))
+    rcases hwin with h | h | h | h
+    · exact Or.inl (Or.inl (Or.inl ⟨_, hrec, h⟩))
     · exact Or.inl (Or.inl (Or.inr ⟨_, hrec, h⟩))
     · exact Or.inl (Or.inr ⟨_, hrec, h⟩)
     · exact Or.inr ⟨_, hrec, h⟩
   refine (MeasureTheory.measure_mono hsub).trans ?_
-  refine (MeasureTheory.measure_union_le _ _).trans (add_le_add ?_ le_rfl)
   refine (MeasureTheory.measure_union_le _ _).trans (add_le_add ?_ le_rfl)
   refine (MeasureTheory.measure_union_le _ _).trans (add_le_add ?_ le_rfl)
   exact MeasureTheory.measure_union_le _ _

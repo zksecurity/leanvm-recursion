@@ -16,10 +16,10 @@ public import Recursion.Aggregation
 
 `saltedAggregationSoundness` proves `SaltedAggregationSoundness`: the reduction
 (`saltedReduction`) bounds the bad event by the reduction program's winning probabilities in the
-five local games, the hypothesis on Keccak bounds each at the reduction program's bit length and
+four local games, the hypothesis on Keccak bounds each at the reduction program's bit length and
 budget, and the densities' bounds (`batchingError_eq`, `membershipError_le`,
-`batching_add_membership_le`) give the numbers: the five bounds sum to
-`2e(δ_P + δ_B + δ_M) + 44e²·2^-256 + (12(S+512) + 2)e²·2^-256 + 8e²·2^-508` and five advice terms,
+`batching_add_membership_le`) give the numbers: the four bounds sum to
+`2e(δ_P + δ_B + δ_M) + 44e²·2^-256 + 8e²·2^-508` and four advice terms,
 with `δ_P = proofError = 2^-128` and `δ_B + δ_M ≤ 2^-177`. The hypothesis is applied at the reduction program,
 whose bit length is at most the adversary's and the bits the reduction adds
 (`bitLength_reductionProgram_le`), and the bound grows with the bit length.
@@ -32,27 +32,25 @@ open scoped ENNReal
 
 @[expose] public section
 
-/-- **The five bounds sum** to the zero-testing terms at the three densities, `44e²·2^-256`, the
-seed-link term, `8e²·2^-508` and five advice terms. -/
+/-- **The four bounds sum** to the zero-testing terms at the three densities, `44e²·2^-256`,
+`8e²·2^-508` and four advice terms. -/
 theorem bounds_sum (S : ℕ) (e δP δB δM : ℝ≥0∞) :
-    collisionBound S e + seedLinkBound S e + zeroTestBound δP S e + zeroTestBound δB S e +
-        zeroTestBound δM S e =
-      2 * e * (δP + (δB + δM)) + 44 * e ^ 2 * 2⁻¹ ^ 256 +
-        (12 * (S + 512) + 2) * e ^ 2 * 2⁻¹ ^ 256 + 8 * e ^ 2 * 2⁻¹ ^ 508 +
-        5 * adviceBound S e := by
-  unfold collisionBound seedLinkBound zeroTestBound
+    collisionBound S e + zeroTestBound δP S e + zeroTestBound δB S e + zeroTestBound δM S e =
+      2 * e * (δP + (δB + δM)) + 44 * e ^ 2 * 2⁻¹ ^ 256 + 8 * e ^ 2 * 2⁻¹ ^ 508 +
+        4 * adviceBound S e := by
+  unfold collisionBound zeroTestBound
   ring
 
 /-- **Soundness of salted aggregation**: `SaltedAggregationSoundness`. -/
 theorem saltedAggregationSoundness : SaltedAggregationSoundness := by
   intro G hG T hT keccakCost hKeccak A depth nodes budget
-  obtain ⟨h1, h2, h3, h4, h5⟩ := hKeccak (reductionProgram A T.program depth)
+  obtain ⟨h1, h3, h4, h5⟩ := hKeccak (reductionProgram A T.program depth)
     (reductionBudget G A T nodes budget)
   have hS : (((reductionProgram A T.program depth).bitLength : ℕ) : ℝ≥0∞) ≤
       ((A.bitLength + reductionBits T.program depth : ℕ) : ℝ≥0∞) :=
     Nat.cast_le.mpr (bitLength_reductionProgram_le A T.program depth)
   refine (saltedReduction G hG T hT A depth nodes budget).trans ?_
-  refine (add_le_add (add_le_add (add_le_add (add_le_add h1 h2) h3) h4) h5).trans ?_
+  refine (add_le_add (add_le_add (add_le_add h1 h3) h4) h5).trans ?_
   rw [bounds_sum]
   unfold adviceBound
   gcongr

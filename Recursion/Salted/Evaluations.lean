@@ -10,6 +10,7 @@ module
 public import RecursionStatement.Salted.Checks
 public import LeanVM.Protocol.Compile.Rom.Bridge
 public import Common.Rerun
+public import Recursion.SecondDigest.Cost
 
 /-!
 # The evaluations of the checks
@@ -35,7 +36,8 @@ The weights of the checks (`QueryCostAtMost` with `hashBlocks`, on every answers
 * a matrix: a Merkle tree of depth `d` over leaves of weight `c` with keyed nodes of `64` bytes
   weighs at most `2^d (c + 3)`, a keyed cell `18`, so a padded row `2^7 · 21` and the commitment
   `2^lpr (2688 + 3)` (`cost_matrixCheck`);
-* a verifier run: leanVM's bound of `12674` calls (`isTotalQueryBound_leanVm`), each weighing one
+* a run of the verifier with a second public digest: leanVM's bound of `12674` calls
+  (`isTotalQueryBound_leanVm₂`), each weighing one
   and the keyed hashes' blocks beyond the first, which are the leaf's and two for each node of the
   openings the run reads, each opening read once (`cost_verifyKeyed`).
 
@@ -241,7 +243,7 @@ theorem cost_mapM {β γ : Type} (f : β → OracleComp KeccakCalls γ) (c : β 
     exact ((hf b).bind fun _ ↦ (cost_mapM f c hf l).bind fun _ ↦ isWeightBound_pure _ _ 0).mono
       (by omega)
 
-/-! ## Collision and seed-link records -/
+/-! ## Collision records -/
 
 theorem cost_collisionCheck (seed : Digest) (r : CollisionRecord) :
     QueryCostAtMost (r.check seed) hashBlocks r.evaluations := by
@@ -270,12 +272,6 @@ theorem cost_collisionCheck (seed : Digest) (r : CollisionRecord) :
     simp [CollisionRecord.evaluations, CollisionRecord.strings, length_keyedInput,
       length_daClaimPreimage]
     omega
-
-theorem cost_seedLinkCheck (seed : Digest) (r : SeedLinkRecord) :
-    QueryCostAtMost (r.check seed) hashBlocks
-      (statementEvaluations r.statement + statementEvaluations r.otherStatement) :=
-  ((cost_statementDigestCall seed _).bind fun _ ↦ (cost_statementDigestCall _ _).bind fun _ ↦
-    isWeightBound_pure _ _ 0).mono (by omega)
 
 /-! ## Batching records -/
 
@@ -569,13 +565,16 @@ theorem extra_iv :
   (isWeightBound_query (spec := KeccakCalls) (keyedExtra guest) (.inl (ivInput guest))).mono
     (by simp [keyedExtra])
 
-theorem extra_seed (input : PublicInput) :
-    QueryCostAtMost ((seedOf guest input).run callKeccak256 callKeccakF1600) (keyedExtra guest) 0 := by
-  simp only [Seed.run, Seed.hsRun, seedOf, leanVmSeed, bind_assoc, pure_bind]
+theorem extra_seed (input : SecondDigest.PublicInput₂) :
+    QueryCostAtMost ((SecondDigest.seedOf₂ guest input).run callKeccak256 callKeccakF1600)
+      (keyedExtra guest) 0 := by
+  simp only [Seed.run, Seed.hsRun, SecondDigest.seedOf₂, SecondDigest.leanVmSeed₂, bind_assoc,
+    pure_bind]
   exact bind0 (extra_iv guest) fun d ↦ extra_perm guest _
 
-theorem extra_verifierComp (input : PublicInput) (π : Proof) :
-    QueryCostAtMost (verifierComp (seedOf guest input) (programOf guest input) π)
+theorem extra_verifierComp (input : SecondDigest.PublicInput₂) (π : Proof) :
+    QueryCostAtMost (verifierComp (SecondDigest.seedOf₂ guest input)
+      (SecondDigest.programOf₂ guest input) π)
       (keyedExtra guest) (openingsExtra π.openings) := by
   unfold verifierComp Rom.verify runProofWithHash
   refine bind0 (extra_seed guest input) fun seed ↦ ((extra_run guest _ _).bind
@@ -613,19 +612,24 @@ def keyedImpl (seed : Digest) : QueryImpl KeccakCalls (OracleComp KeccakCalls)
 theorem length_leafBytes (o : Opening) : (o.leaf.flatMap K.toBytes).length = 8 * o.leaf.length :=
   length_flatMap_const _ 8 length_K_toBytes _
 
-/-- **A verifier run under the keyed answers weighs at most `proofEvaluations`**: leanVM's `12674`
-calls, each one and the blocks of its keyed hash beyond the first. -/
-theorem cost_verifyKeyed (seed : Digest) (input : PublicInput) (π : Proof) :
-    QueryCostAtMost (Rom.verify (keyedAnswerCall guest seed) callKeccakF1600 (seedOf guest input)
-      (programOf guest input) π) hashBlocks (proofEvaluations π) := by
-  have hsim : Rom.verify (keyedAnswerCall guest seed) callKeccakF1600 (seedOf guest input)
-      (programOf guest input) π =
-        simulateQ (keyedImpl guest seed) (verifierComp (seedOf guest input) (programOf guest input) π) :=
+/-- **A run of the verifier with a second public digest under the keyed answers weighs at most
+`proofEvaluations`**: leanVM's `12674` calls, each one and the blocks of its keyed hash beyond the
+first. -/
+theorem cost_verifyKeyed (seed : Digest) (input : SecondDigest.PublicInput₂) (π : Proof) :
+    QueryCostAtMost (Rom.verify (keyedAnswerCall guest seed) callKeccakF1600
+      (SecondDigest.seedOf₂ guest input) (SecondDigest.programOf₂ guest input) π) hashBlocks
+      (proofEvaluations π) := by
+  have hsim : Rom.verify (keyedAnswerCall guest seed) callKeccakF1600
+      (SecondDigest.seedOf₂ guest input) (SecondDigest.programOf₂ guest input) π =
+        simulateQ (keyedImpl guest seed) (verifierComp (SecondDigest.seedOf₂ guest input)
+          (SecondDigest.programOf₂ guest input) π) :=
     (simulateQ_verify (keyedImpl guest seed) _ _ _).symm
   rw [hsim]
-  have hq := isTotalQueryBound_leanVm (bytecodeWords guest) (publicInputDigest input) π
+  have hq := SecondDigest.isTotalQueryBound_leanVm₂ (bytecodeWords guest)
+    (publicInputDigest input.first) (publicInputDigest input.second) π
   rw [leanVmQueryBound_eq] at hq
-  have hw : QueryCostAtMost (verifierComp (seedOf guest input) (programOf guest input) π)
+  have hw : QueryCostAtMost (verifierComp (SecondDigest.seedOf₂ guest input)
+      (SecondDigest.programOf₂ guest input) π)
       (keyedWeight guest) (12674 + openingsExtra π.openings) :=
     (cost_add (cost_one_of_isTotalQueryBound hq) (extra_verifierComp guest input π)).mono_weight
       fun t ↦ by
@@ -673,7 +677,6 @@ theorem cost_recordsCheck (G : SaltedGuest) (salt : Salt) (r : Records) :
   refine ((cost_callKeccak256_of_length (n := 32 + (ivInput G.program).length)
     (by simp [digestBytes_length])).bind fun seed ↦
     (cost_mapM _ _ (cost_collisionCheck seed) r.collisions).bind fun _ ↦
-    (cost_mapM _ _ (cost_seedLinkCheck seed) r.seedLinks).bind fun _ ↦
     (cost_proofCheck G.program seed r.proofs).bind fun _ ↦
     (cost_mapM _ _ (cost_batchingCheck seed) r.batchings).bind fun _ ↦
     (cost_mapM _ _ (cost_matrixCheck seed) r.matrices).bind fun _ ↦

@@ -27,10 +27,10 @@ not such a length: it counts a tag or an index as one, whatever its value.
 in calls, in closures and in the closures of its literals. Placed at the indices `k` to
 `k + |P| - 1` of a larger program, it runs as `P` does, its closures' indices raised by `k`.
 
-**The records writer** (`recordsWriter`) is a program of seven functions. Function `0` takes a tree
+**The records writer** (`recordsWriter`) is a program of six functions. Function `0` takes a tree
 output's encoding and a tree's encoding and returns the encoding of the tree's records
-(`treeRecords`, `RecursionStatement/Salted/Statement.lean`); functions `1` to `5` walk the tree's
-list of nodes, one for each part of the records, and function `6` adds a node's collision records to
+(`treeRecords`, `RecursionStatement/Salted/Statement.lean`); functions `1` to `4` walk the tree's
+list of nodes, one for each part of the records, and function `5` adds a node's collision records to
 a list. It reads fields and builds constructors around them, so each node costs it a number of
 steps that does not depend on the node's size.
 -/
@@ -178,55 +178,47 @@ abbrev consTerm (head tail : Term) : Term := .constructor 1 [head, tail]
 /-- **The writer's entry** (function `0`), on a tree output's encoding (position `0`: its
 statement, proof, list and DA root) and a tree's encoding (position `1`): the records'
 constructor, its collision records the listed inputs, the derived DA claim of the DA root, if any,
-and the nodes' collision records (function `1`); its seed links (function `2`); its proof records
-the list and the nodes' statements and proofs (function `3`); its batching records (function `4`);
-its matrix records (function `5`). -/
+and the nodes' collision records (function `1`); its proof records the list and the nodes'
+statements and proofs (function `2`); its batching records (function `3`); its matrix records
+(function `4`). -/
 def writerEntry : Term :=
   let list := Term.field 2 (.position 0)
   let collisions := consTerm (.constructor 0 [list])
     (.case (.field 3 (.position 0))
       [.call 1 [.position 1], consTerm (.constructor 3 [.position 0]) (.call 1 [.position 2])])
-  .constructor 0 [collisions, .call 2 [.position 1], .constructor 0 [list, .call 3 [.position 1]],
-    .call 4 [.position 1], .call 5 [.position 1]]
+  .constructor 0 [collisions, .constructor 0 [list, .call 2 [.position 1]],
+    .call 3 [.position 1], .call 4 [.position 1]]
 
 /-- **The collision records of the nodes** (function `1`): on the list of nodes, the records of the
-first node (function `6`) before those of the rest. -/
+first node (function `5`) before those of the rest. -/
 def writerCollisions : Term :=
-  .case (.position 0) [nilTerm, .call 6 [.position 0, .call 1 [.position 1]]]
+  .case (.position 0) [nilTerm, .call 5 [.position 0, .call 1 [.position 1]]]
 
-/-- **The seed links of the nodes** (function `2`): for a decoded node, its statement, the decoded
-seed and the decoded statement, before those of the rest. -/
-def writerSeedLinks : Term :=
-  .case (.position 0) [nilTerm,
-    .case (.field 3 (.position 0)) [.call 2 [.position 1],
-      consTerm (.constructor 0 [.field 1 (.position 1), .field 0 (.position 0),
-        .field 1 (.position 0)]) (.call 2 [.position 2])]]
-
-/-- **The proof records of the nodes** (function `3`): each node's statement and proof. -/
+/-- **The proof records of the nodes** (function `2`): each node's statement and proof. -/
 def writerProofs : Term :=
   .case (.position 0) [nilTerm,
     consTerm (.constructor 0 [.field 1 (.position 0), .field 2 (.position 0)])
-      (.call 3 [.position 1])]
+      (.call 2 [.position 1])]
 
-/-- **The batching records of the nodes** (function `4`): for a decoded node, its witness's
+/-- **The batching records of the nodes** (function `3`): for a decoded node, its witness's
 children and batching hints. -/
 def writerBatchings : Term :=
   .case (.position 0) [nilTerm,
-    .case (.field 3 (.position 0)) [.call 4 [.position 1],
+    .case (.field 3 (.position 0)) [.call 3 [.position 1],
       consTerm
         (.constructor 0 [.field 0 (.field 2 (.position 0)), .field 4 (.field 2 (.position 0))])
-        (.call 4 [.position 2])]]
+        (.call 3 [.position 2])]]
 
-/-- **The matrix records of the nodes** (function `5`): for a decoded node with a matrix, the root
+/-- **The matrix records of the nodes** (function `4`): for a decoded node with a matrix, the root
 of the DA claim it opens and the matrix. -/
 def writerMatrices : Term :=
   .case (.position 0) [nilTerm,
-    .case (.field 3 (.position 0)) [.call 5 [.position 1],
-      .case (.field 3 (.field 2 (.position 0))) [.call 5 [.position 2],
+    .case (.field 3 (.position 0)) [.call 4 [.position 1],
+      .case (.field 3 (.field 2 (.position 0))) [.call 4 [.position 2],
         consTerm (.constructor 0 [.field 0 (.field 0 (.position 0)), .field 1 (.position 0)])
-          (.call 5 [.position 3])]]]
+          (.call 4 [.position 3])]]]
 
-/-- **A node's collision records before a list** (function `6`, on a node and the list): its
+/-- **A node's collision records before a list** (function `5`, on a node and the list): its
 statement; for a decoded node, the decoded statement and, for a matrix, the DA claim it opens. -/
 def writerNodeCollisions : Term :=
   consTerm (.constructor 1 [.field 1 (.position 0)])
@@ -235,14 +227,14 @@ def writerNodeCollisions : Term :=
         (.case (.field 3 (.field 2 (.position 0))) [.position 2,
           consTerm (.constructor 2 [.field 0 (.position 0)]) (.position 3)])])
 
-/-- **The records writer**: its seven functions. -/
+/-- **The records writer**: its six functions. -/
 def recordsWriter : MachineProgram :=
-  #[writerEntry, writerCollisions, writerSeedLinks, writerProofs, writerBatchings, writerMatrices,
+  #[writerEntry, writerCollisions, writerProofs, writerBatchings, writerMatrices,
     writerNodeCollisions]
 
 /-- **The writer's budget** for a list of at most `nodes` nodes: `64` steps a node in each of its
 walks, and `64` for its entry. -/
-def writerBudget (nodes : ℕ) : ℕ := 64 * 6 * (nodes + 1) + 64
+def writerBudget (nodes : ℕ) : ℕ := 64 * 5 * (nodes + 1) + 64
 
 end
 end Recursion.Salted

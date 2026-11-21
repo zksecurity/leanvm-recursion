@@ -188,6 +188,11 @@ theorem lane_ofFn_lt (f : Fin 25 → UInt64) {i : ℕ} (hi : i < 25) :
 theorem inRoot_seedInput (d pi : Digest) : InRoot d (seedInput d pi) :=
   ⟨cap8_of_capOf_zero (capOf_seedInput d pi), laneDigest_seedInput d pi⟩
 
+/-- **The seed call's input for two digests is in the root set of its IV.** -/
+theorem inRoot_seedInput₂ (d pi sd : Digest) : InRoot d (SecondDigest.seedInput₂ d pi sd) :=
+  ⟨cap8_of_capOf_zero (SecondDigest.capOf_seedInput₂ d pi sd),
+    SecondDigest.laneDigest_seedInput₂ d pi sd⟩
+
 theorem inRoot_membershipSeedInput (label seed root : Digest) :
     InRoot seed (membershipSeedInput label seed root) := by
   refine ⟨cap8_of_capOf_zero ?_, laneDigest_of_lanes fun i hi ↦ ?_⟩
@@ -330,17 +335,21 @@ theorem seedP_runProof (P : VerifierProgram Bool) {seed : KeccakState} {h : List
 
 end Verifier
 
-/-- **The verifier under the keyed answers keeps the discipline**: its seed call is the seed's
-input, the rest duplex calls and keyed hashes. -/
-theorem seedP_verifyKeyed (guest : LeanIsaProgram) (seed : Digest) (input : PublicInput)
-    (π : Proof) (h : List KeccakState) :
-    SeedP seed (Rom.verify (keyedAnswerCall guest seed) callKeccakF1600 (seedOf guest input)
-      (programOf guest input) π) h fun _ _ ↦ True := by
-  have hseed : (seedOf guest input).run (keyedAnswerCall guest seed) callKeccakF1600 =
-      callKeccakF1600 (seedInput seed (publicInputDigest input)) := by
-    simp [Seed.run, Seed.hsRun, seedOf, Verifier.leanVmSeed, keyedAnswerCall, ivInput]
+/-- **The verifier with a second public digest under the keyed answers keeps the discipline**: its
+seed call is the seed's input for two digests, in the seed's root set, the rest duplex calls and
+keyed hashes. -/
+theorem seedP_verifyKeyed (guest : LeanIsaProgram) (seed : Digest)
+    (input : SecondDigest.PublicInput₂) (π : Proof) (h : List KeccakState) :
+    SeedP seed (Rom.verify (keyedAnswerCall guest seed) callKeccakF1600
+      (SecondDigest.seedOf₂ guest input) (SecondDigest.programOf₂ guest input) π) h
+      fun _ _ ↦ True := by
+  have hseed : (SecondDigest.seedOf₂ guest input).run (keyedAnswerCall guest seed)
+      callKeccakF1600 = callKeccakF1600 (SecondDigest.seedInput₂ seed
+        (publicInputDigest input.first) (publicInputDigest input.second)) := by
+    simp [Seed.run, Seed.hsRun, SecondDigest.seedOf₂, SecondDigest.leanVmSeed₂, keyedAnswerCall,
+      ivInput]
   rw [Rom.verify, hseed]
-  exact (seedP_query_bind (.inr _) _ h _).mpr ⟨Or.inl (inRoot_seedInput _ _), fun y ↦
+  exact (seedP_query_bind (.inr _) _ h _).mpr ⟨Or.inl (inRoot_seedInput₂ _ _ _), fun y ↦
     seedP_runProof _ (keyedOnly_keyedAnswerCall guest seed) _ List.mem_cons_self π⟩
 
 /-! ## The checks after the seed -/

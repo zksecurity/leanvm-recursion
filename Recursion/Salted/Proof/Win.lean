@@ -228,17 +228,18 @@ theorem one_le_commits_front {bytecode : List K}
   simp only [commits, List.length_cons, List.length_nil]
   omega
 
-variable (prog : LeanIsaProgram) (input : PublicInput)
+variable (V : SeededVerifier) [V.Facts]
 
+omit [V.Facts] in
 /-- **A start of a query group has the ladder's arithmetic**: the level's message variables and
 rate exponent are its code's, its fold challenges are one per folded variable, and the history
 holds a commitment for every level up to it and, at a level with a next commitment, the next. -/
-theorem queryPoint_arith {h : List Ev} {q : QueryPoint} (hq : queryPoint prog input h = some q) :
+theorem queryPoint_arith {h : List Ev} {q : QueryPoint} (hq : queryPoint V h = some q) :
     q.layout.stackLog - q.pt.r.1.folds.length = (q.code q.pt.k).κ ∧
       q.pt.level.logInvRate = (q.code q.pt.k).R ∧ q.pt.r.2.length = q.pt.level.fold ∧
       q.pt.k + 1 + q.pt.pre.commitsBefore ≤ (commits h).length := by
-  obtain ⟨pf, lq, l, quad, rfl, hf, hlad, -, hw⟩ := queryPoint_split prog input hq
-  obtain ⟨-, hlv, -, -⟩ := queryPoint_level prog input hq
+  obtain ⟨pf, lq, l, quad, rfl, hf, hlad, -, hw⟩ := queryPoint_split V hq
+  obtain ⟨-, hlv, -, -⟩ := queryPoint_level V hq
   obtain ⟨hfo, hlf⟩ := walkToQuery_folds _ _ _ _ _ hw
   have hc := walkToQuery_commits _ _ _ _ _ hw
   have h1 := one_le_commits_front hf
@@ -262,13 +263,13 @@ theorem queryPoint_arith {h : List Ev} {q : QueryPoint} (hq : queryPoint prog in
   · rw [Compile.commits_append, Compile.commits_append, List.length_append, List.length_append]
     omega
 
-variable {prog input}
+variable {V}
 
 /-- **The shapes of the commitments, with the level's width**, without a bad group: commitment `k`
 has the height of level `k`'s code and the width of its leaves. -/
-theorem commit_shape_wd {H : List Ev} (t : Trace (seededLeanVm prog input) H)
-    (hacc : (programOf prog input).after H = some (.ret true))
-    (hr : (programOf prog input).Reachable H) (hnoR : NoBad (seededLeanVm prog input) H) {k : ℕ}
+theorem commit_shape_wd {H : List Ev} (t : Trace V H)
+    (hacc : V.program.after H = some (.ret true))
+    (hr : V.program.Reachable H) (hnoR : NoBad V H) {k : ℕ}
     (hk : k ≤ t.o.mids.length) {lv : Whir.Level} (hlv : t.o.levels[k]? = some lv) :
     ∃ W, (commits H)[k]? = some ((t.o.code k).κ + (t.o.code k).R, wdOf k lv.fold, W) := by
   have hsep := thresholdsSeparate
@@ -282,7 +283,7 @@ theorem commit_shape_wd {H : List Ev} (t : Trace (seededLeanVm prog input) H)
     obtain ⟨-, -, hood⟩ := hg.1 hD
     obtain ⟨cs₀, W', hcs, hlen, -, -, hAF⟩ := midC_get hood.1
     obtain ⟨-, W, hW, -⟩ := hAF.1.2
-    have hget : (commits (readKeep (keepOpened (seededLeanVm prog input) t) (H.take (t.T.g k))))[k]? =
+    have hget : (commits (readKeep (keepOpened V t) (H.take (t.T.g k))))[k]? =
         some ((t.o.code k).κ + (t.o.code k).R, wdOf k lv.fold, W) := by
       rw [hcs, List.getElem?_append_left (by omega)]; exact hW
     obtain ⟨W₀, hW₀, -⟩ := commits_readKeep_some hget
@@ -317,50 +318,50 @@ theorem commits_getElem?_of_prefix {h H : List Ev} (hp : h <+: H) {j : ℕ}
   obtain ⟨t, rfl⟩ := hp
   rw [Compile.commits_append, List.getElem?_append_left hj]
 
-variable (prog input)
+variable (V)
 
 /-- **An event of a proof's challenge groups on a list without a collision is a group with a bad
 end**: if the verifier accepts, through the list too, the list has no collision, and a group
 without an opening has bad challenges or an unsupported member or residual passes a query group,
 then a group of the history read through the list has a bad end. -/
 theorem badEnd_of_event {hash : Bytes → Option Digest} {perm : KeccakState → Option KeccakState}
-    {L : List Bytes} {π : Proof} (hacc : Accepted (seededLeanVm prog input) hash perm π)
-    (hl : Accepted (seededLeanVm prog input) (listedTable prog hash L) perm π) (hcol : ¬ Collision prog hash L)
-    (hev : BadGroup (seededLeanVm prog input) hash perm L π ∨ ∃ i, QueryPassAt (seededLeanVm prog input) hash perm L π i) :
-    ∃ h₁ h₂, h₂ <+: listedHistory (seededLeanVm prog input) hash perm L π ∧ Boundary h₁ ∧
-      GroupEnd (programOf prog input) h₁ h₂ ∧ BadEnd prog input h₁ h₂ := by
-  by_cases hR : BadGroup (seededLeanVm prog input) hash perm L π
+    {L : List Bytes} {π : Proof} (hacc : Accepted V hash perm π)
+    (hl : Accepted V (listedTable V.prog hash L) perm π) (hcol : ¬ Collision V.prog hash L)
+    (hev : BadGroup V hash perm L π ∨ ∃ i, QueryPassAt V hash perm L π i) :
+    ∃ h₁ h₂, h₂ <+: listedHistory V hash perm L π ∧ Boundary h₁ ∧
+      GroupEnd V.program h₁ h₂ ∧ BadEnd V h₁ h₂ := by
+  by_cases hR : BadGroup V hash perm L π
   · obtain ⟨-, h₁, h₂, hp, hb, hg, hbc⟩ := hR
     exact ⟨h₁, h₂, hp, hb, hg, Or.inl hbc⟩
   obtain ⟨i, -, o, ho, hq⟩ := hev.resolve_left hR
   have hinj := answersInj_of_not_collision hcol
-  have hafter : (programOf prog input).after (listedHistory (seededLeanVm prog input) hash perm L π) =
+  have hafter : V.program.after (listedHistory V hash perm L π) =
       some (.ret true) := (after_extractedHistory _ _ hl).1
-  have hr := reachable_listedHistory (seededLeanVm prog input) (perm := perm) hinj π
-  obtain ⟨t⟩ := trace_of_accepts (seededLeanVm prog input) hafter
+  have hr := reachable_listedHistory V (perm := perm) hinj π
+  obtain ⟨t⟩ := trace_of_accepts V hafter
   have hoo : o = t.o := Option.some.inj (ho.symm.trans t.ho)
   subst hoo
-  have hnoR : NoBad (seededLeanVm prog input) (listedHistory (seededLeanVm prog input) hash perm L π) := fun h ↦ hR ⟨hacc, h⟩
+  have hnoR : NoBad V (listedHistory V hash perm L π) := fun h ↦ hR ⟨hacc, h⟩
   have hi : i ≤ t.o.mids.length := by rcases hq with ⟨h, -⟩ | ⟨h, -⟩ <;> omega
   obtain ⟨pre, e, g, q, hqp, hpre, hfr, hlay, hrate, hcl, hbat, hlev, hk, hmid, hfin⟩ :=
-    queryPoint_of_openingRun prog input t.ho hi
-  obtain ⟨cont, hc, hm⟩ := queryPoint_after prog input hqp
+    queryPoint_of_openingRun V t.ho hi
+  obtain ⟨cont, hc, hm⟩ := queryPoint_after V hqp
   have hchal := chal_of_noMoves (Whir.Sound.noMoves_queryFrag _ _ _) hfr
   have hb : Boundary pre := by
-    obtain ⟨c, rfl⟩ := queryPoint_grind prog input hqp
+    obtain ⟨c, rfl⟩ := queryPoint_grind V hqp
     exact boundary_append_grind _ _
-  have hge : GroupEnd (programOf prog input) pre (pre ++ e) := by
+  have hge : GroupEnd V.program pre (pre ++ e) := by
     refine ⟨List.prefix_append _ _, noBnd_of_chal hchal, cont g, ?_, (hm g).move⟩
     rw [VerifierProgram.after_append, hc, Option.bind_some, ← List.append_nil e,
       after_bind_append _ hfr, after_nil]
-  obtain ⟨hκ0, hR0, hlf, hcnt⟩ := queryPoint_arith prog input hqp
-  obtain ⟨-, hlv, hnext, -⟩ := queryPoint_level prog input hqp
+  obtain ⟨hκ0, hR0, hlf, hcnt⟩ := queryPoint_arith V hqp
+  obtain ⟨-, hlv, hnext, -⟩ := queryPoint_level V hqp
   have hcode : q.code = t.o.code := by
     funext j
     simp only [QueryPoint.code, OpeningRun.code, hlay, hrate]
   have hlv' : t.o.levels[i]? = some q.pt.level := by rw [← hlev, ← hk]; exact hlv
   obtain ⟨W, hW⟩ := commit_shape_wd t hafter hr hnoR hi hlv'
-  have hcsk : (commits pre)[i]? = (commits (listedHistory (seededLeanVm prog input) hash perm L π))[i]? :=
+  have hcsk : (commits pre)[i]? = (commits (listedHistory V hash perm L π))[i]? :=
     commits_getElem?_of_prefix ((List.prefix_append _ _).trans hpre) (by omega)
   refine ⟨pre, pre ++ e, hpre, hb, hge, Or.inr ⟨q, hqp, ⟨hκ0, hR0, hlf, W, ?_⟩, e, g, rfl, hfr, ?_⟩⟩
   · rw [hk, hcsk, hW, hcode]
@@ -369,7 +370,7 @@ theorem badEnd_of_event {hash : Bytes → Option Digest} {perm : KeccakState →
     subst hlay hrate hcl hbat hlev
     subst qk
     rcases hq with ⟨hlt, hqm⟩ | ⟨rfl, hql⟩
-    · obtain ⟨r, m, next, hrm, hn, hsep, V, hV, hns, heq⟩ := hqm
+    · obtain ⟨r, m, next, hrm, hn, hsep, W, hV, hns, heq⟩ := hqm
       obtain ⟨next', hpre', hr', hg'⟩ := hmid _ hrm
       dsimp only at hpre' hr' hg'
       subst hpre' hr' hg'
@@ -380,11 +381,11 @@ theorem badEnd_of_event {hash : Bytes → Option Digest} {perm : KeccakState →
       subst hnn
       simp only [QueryPre.commitsBefore] at hcnt
       have hcsk1 : (commits pre)[i + 1]? =
-          (commits (listedHistory (seededLeanVm prog input) hash perm L π))[i + 1]? :=
+          (commits (listedHistory V hash perm L π))[i + 1]? :=
         commits_getElem?_of_prefix ((List.prefix_append _ _).trans hpre) (by omega)
       simp only [QueryPoint.Passes]
       rw [listedO_congr hcsk1, laneO_congr hcsk1, listedO_congr hcsk, foldedWord_congr _ _ hcsk]
-      exact ⟨hsep, V, hV, hns, heq⟩
+      exact ⟨hsep, W, hV, hns, heq⟩
     · obtain ⟨hpre', hr', hg'⟩ := hfin rfl
       subst hpre' hr' hg'
       simp only [QueryPoint.Passes]
@@ -393,8 +394,9 @@ theorem badEnd_of_event {hash : Bytes → Option Digest} {perm : KeccakState →
 
 /-! ## The first bad end -/
 
+omit [V.Facts] in
 /-- **No group ends where it starts with a bad end.** -/
-theorem not_badEnd_self (h : List Ev) : ¬ BadEnd prog input h h := by
+theorem not_badEnd_self (h : List Ev) : ¬ BadEnd V h h := by
   rintro (⟨-, -, h₀, -, -, hD, hD'⟩ | ⟨q, -, -, l, g, he, hfr, -⟩)
   · simp at hD'
     exact hD' hD
@@ -403,15 +405,16 @@ theorem not_badEnd_self (h : List Ev) : ¬ BadEnd prog input h h := by
     obtain ⟨rows, hrows⟩ := Density.mustOpen_queryFrag _ _ _ [] g hfr
     simp at hrows
 
+omit [V.Facts] in
 /-- **The first group with a bad end starts where the doom holds and ends where it does not.** -/
 theorem doom_escape_of_bad {H : List Ev}
-    (hex : ∃ h₁ h₂, h₂ <+: H ∧ Boundary h₁ ∧ GroupEnd (programOf prog input) h₁ h₂ ∧
-      BadEnd prog input h₁ h₂) :
-    ∃ h₁ h₂, h₂ <+: H ∧ Boundary h₁ ∧ GroupEnd (programOf prog input) h₁ h₂ ∧
-      ProofDoom prog input h₁ ∧ ¬ ProofDoom prog input h₂ := by
+    (hex : ∃ h₁ h₂, h₂ <+: H ∧ Boundary h₁ ∧ GroupEnd V.program h₁ h₂ ∧
+      BadEnd V h₁ h₂) :
+    ∃ h₁ h₂, h₂ <+: H ∧ Boundary h₁ ∧ GroupEnd V.program h₁ h₂ ∧
+      ProofDoom V h₁ ∧ ¬ ProofDoom V h₂ := by
   classical
   have hP : ∃ n, ∃ h₁ h₂, h₂ <+: H ∧ h₂.length = n ∧ Boundary h₁ ∧
-      GroupEnd (programOf prog input) h₁ h₂ ∧ BadEnd prog input h₁ h₂ := by
+      GroupEnd V.program h₁ h₂ ∧ BadEnd V h₁ h₂ := by
     obtain ⟨h₁, h₂, h1, h2, h3, h4⟩ := hex
     exact ⟨_, h₁, h₂, h1, rfl, h2, h3, h4⟩
   obtain ⟨h₁, h₂, hp, hlen, hb, hg, hbad⟩ := Nat.find_spec hP
@@ -425,7 +428,7 @@ theorem doom_escape_of_bad {H : List Ev}
     subst hc1
     have h12 : h₁ = c := hg.1.eq_of_length (le_antisymm hg.1.length_le hc.length_le)
     subst h12
-    exact not_badEnd_self prog input h₁ hbad
+    exact not_badEnd_self V h₁ hbad
 
 end
 end Recursion

@@ -154,16 +154,6 @@ theorem winsCollisionWith_keccak (G : SaltedGuest) (salt : Salt) (records : List
     · exact Or.inl ⟨x, hx, y, hy, hne, _, h, rfl⟩
     · exact Or.inr h
 
-theorem winsSeedLinkWith_keccak (G : SaltedGuest) (salt : Salt) (records : List SeedLinkRecord) :
-    WinsSeedLinkWith keccakAnswers G salt records ↔ WinsSeedLink G salt records := by
-  simp only [WinsSeedLinkWith, seedWith_keccak, statementDigestWith_keccak, Option.some.injEq,
-    WinsSeedLink]
-  constructor
-  · rintro ⟨_, rfl, r, hr, hs1, hs2, hne, d, h1, h2⟩
-    exact ⟨r, hr, hs1, hs2, hne, h1.trans h2.symm⟩
-  · rintro ⟨r, hr, hs1, hs2, hne, h⟩
-    exact ⟨_, rfl, r, hr, hs1, hs2, hne, _, h, rfl⟩
-
 theorem winsBatchingWith_keccak (G : SaltedGuest) (salt : Salt) (records : List BatchingRecord) :
     WinsBatchingWith keccakAnswers keccakPermAnswers G salt records ↔
       WinsBatching G salt records := by
@@ -205,7 +195,7 @@ theorem winsProofWith_keccak (G : SaltedGuest) (salt : Salt) (records : ProofRec
 /-- **The games with answers, at the deployed Keccak, are the games.** -/
 theorem saltedGamesWithAnswersAtKeccak : SaltedGamesWithAnswersAtKeccak :=
   fun G salt r ↦ ⟨winsCollisionWith_keccak G salt r.collisions,
-    winsSeedLinkWith_keccak G salt r.seedLinks, winsBatchingWith_keccak G salt r.batchings,
+    winsBatchingWith_keccak G salt r.batchings,
     winsMembershipWith_keccak G salt r.matrices, winsProofWith_keccak G salt r.proofs⟩
 
 end
