@@ -191,6 +191,327 @@ theorem multilinearEvalC_cost (hP : Includes P multilinearEvalC.costDeps) (mle p
   generalize List.foldl (fun cur r ↦ foldPairs r cur) mle point = L
   cases L <;> simp only <;> omega
 
+/-! ## The WHIR opening's weights -/
+
+/-- **A level's enforced sum** (`enforcedSum`), `m` fold challenges, `n` queries, rows of at most
+`2^m` lanes read. -/
+def enforcedSumPrice (m n : ℕ) : ℕ := m * (2100 * 2 ^ m + 40) + (9000 * 2 ^ m + 1400) * n + 70
+
+theorem enforcedSumC_cost (hP : Includes P enforcedSumC.costDeps) (rows : List (List E))
+    (folds qws : List E) :
+    machineCost P enforcedSumC.costIdx [encodeValue rows, encodeValue folds, encodeValue qws] ≤
+      enforcedSumPrice folds.length qws.length := by
+  rw [enforcedSumC.costEq P hP]
+  have h1 := eqKernelC_cost P (by includes) folds
+  have h2 := listZipWith_le P (by includes) (fun (a : E) (b : List E) ↦ (a, b))
+    (.closure enforcedSumC.lam1.costIdx [])
+    (fun a b ↦ RunsApp.of_spec (enforcedSumC.lam1.costSpec P (by includes) a b)) 10 qws rows
+    (fun a _ b _ ↦ by
+      rw [appCost_fn, List.nil_append, enforcedSumC.lam1.costEq P (by includes)]
+      norm_num)
+  have h3 := listFoldl_le P (by includes) (fun total (x : E × List E) ↦ total + x.1 * dot x.2 (eqKernel folds))
+    (.closure enforcedSumC.lam0.costIdx [encodeValue (eqKernel folds)])
+    (fun a b ↦ RunsApp.of_spec (enforcedSumC.lam0.costSpec P (by includes) _ a b))
+    (9000 * 2 ^ folds.length + 1300) (fun _ ↦ True) (qws.zip rows) 0 trivial
+    (fun acc _ b _ ↦ ⟨trivial, by
+      rw [appCost_fn, List.cons_append, List.nil_append, enforcedSumC.lam0.costEq P (by includes)]
+      obtain ⟨w, row⟩ := b
+      have := dotC_cost P (by includes) row (eqKernel folds)
+      rw [length_eqKernel] at this
+      have : min row.length (2 ^ folds.length) ≤ 2 ^ folds.length := min_le_right _ _
+      simp only [List.length_cons, List.length_nil]
+      omega⟩)
+  rw [List.length_zip] at h3
+  have hm : min qws.length rows.length ≤ qws.length := min_le_left _ _
+  have e1 : (9000 * 2 ^ folds.length + 1300 + 11) * min qws.length rows.length ≤
+      (9000 * 2 ^ folds.length + 1300 + 11) * qws.length := Nat.mul_le_mul_left _ hm
+  have e2 : (9000 * 2 ^ folds.length + 1400) * qws.length =
+      (9000 * 2 ^ folds.length + 1300 + 11) * qws.length + 89 * qws.length := by ring
+  unfold enforcedSumPrice
+  omega
+
+/-- **A level's enforced sum of its opened rows** (`enfOf`), `m` fold challenges, `n` positions,
+rows of at most `64` words. -/
+def enfOfPrice (m n : ℕ) : ℕ := enforcedSumPrice m n + 3500 * n + 60
+
+theorem enfOfC_cost (hP : Includes P enfOfC.costDeps) (i : ℕ) (lf : List E) (qs : List ℕ) (lam : E)
+    (words : List (List K)) (hi : i < 2 ^ 64) (hq : qs.length < 2 ^ 63)
+    (hw : ∀ row ∈ words, row.length ≤ 64) (hn : words.length ≤ qs.length) :
+    machineCost P enfOfC.costIdx [encodeValue i, encodeValue lf, encodeValue qs, encodeValue lam,
+      encodeValue words] ≤ enfOfPrice lf.length qs.length := by
+  rw [enfOfC.costEq P hP, limbs_of_lt hi]
+  have h2 := length_cost P (by includes) qs (by omega)
+  have h3 := powersC_cost P (by includes) lam qs.length (by omega)
+  have hpl : (powers lam qs.length).length = qs.length :=
+    LeanVM.Protocol.Whir.Sound.length_powers lam qs.length
+  unfold enfOfPrice
+  split
+  · have h1 := map_cost P (by includes) _ (.closure enfOfC.lam0.costIdx [])
+      (fun a ↦ RunsApp.of_spec (enfOfC.lam0.costSpec P (by includes) a)) 2100 words
+      (fun row hr ↦ by
+        rw [appCost_fn, List.nil_append, enfOfC.lam0.costEq P (by includes), List.length_nil]
+        have a1 := reverseAux_cost P (by includes) row []
+        have a2 := map_cost P (by includes) _ (.closure ErasureCost.lanesOfC.lam0.costIdx [])
+          (fun a ↦ RunsApp.of_spec (ErasureCost.lanesOfC.lam0.costSpec P (by includes) a)) 7 row.reverse
+          (fun a _ ↦ by
+            rw [appCost_fn, List.nil_append, ErasureCost.lanesOfC.lam0.costEq P (by includes),
+              List.length_nil])
+        rw [List.length_reverse] at a2
+        have := hw row hr
+        omega)
+    have h4 := enforcedSumC_cost P (by includes) (words.map fun row ↦ row.reverse.map ofK) lf
+      (powers lam qs.length)
+    rw [hpl] at h4
+    have : (2100 + 13) * words.length ≤ 3100 * qs.length := by omega
+    omega
+  · have h1 := map_cost P (by includes) _ (.closure enfOfC.lam1.costIdx [])
+      (fun a ↦ RunsApp.of_spec (enfOfC.lam1.costSpec P (by includes) a)) 600 words
+      (fun row hr ↦ by
+        rw [appCost_fn, List.nil_append, enfOfC.lam1.costEq P (by includes), List.length_nil]
+        have := ErasureCost.extRowC_cost P (by includes) row
+        have := hw row hr
+        omega)
+    have h4 := enforcedSumC_cost P (by includes) (words.map extRow) lf (powers lam qs.length)
+    rw [hpl] at h4
+    have : (600 + 13) * words.length ≤ 3100 * qs.length := by omega
+    omega
+
+/-- **An inverse of an element of `K`** (`invE`). -/
+theorem invEC_cost (hP : Includes P invEC.costDeps) (v : E) :
+    machineCost P invEC.costIdx [encodeValue v] ≤ 2900 := by
+  rw [invEC.costEq P hP]
+  have := invK_cost P (by includes) (v.limb 0)
+  split_ifs <;> omega
+
+theorem subspaceRootsAuxD_cost (hP : Includes P Auto.Recursion.NodeExtractor.subspaceRootsAuxD.c1264.costDeps) :
+    ∀ (n : ℕ) (last : E) (layer : List E), n < 2 ^ 64 →
+      machineCost P Auto.Recursion.NodeExtractor.subspaceRootsAuxD.c1264.costIdx
+        [encodeValue n, encodeValue last, encodeValue layer] ≤ n * (2100 * layer.length + 40) + 10
+  | 0, _, _, _ => by rw [Auto.Recursion.NodeExtractor.subspaceRootsAuxD.c1264.costEq_zero P hP]; omega
+  | n + 1, last, layer, hn => by
+    rw [Auto.Recursion.NodeExtractor.subspaceRootsAuxD.c1264.costEq_succ P hP, limbs_of_lt hn]
+    have h1 := map_cost P (by includes) _ (.closure subspaceRootsAuxDC.lam0.costIdx [encodeValue last])
+      (fun x ↦ RunsApp.of_spec (subspaceRootsAuxDC.lam0.costSpec P (by includes) last x)) 2000 layer
+      (fun x _ ↦ by
+        rw [appCost_fn, List.cons_append, List.nil_append, subspaceRootsAuxDC.lam0.costEq P (by includes)]
+        norm_num)
+    have e : (n + 1) * (2100 * layer.length + 40) = n * (2100 * layer.length + 40) + (2100 * layer.length + 40) := by
+      ring
+    rcases hm : layer.map (fun value ↦ value * value + last * value) with _ | ⟨root, rest⟩
+    · simp only; omega
+    · simp only
+      have hl : rest.length + 1 = layer.length := by
+        have := congrArg List.length hm; simp at this; omega
+      have h2 := subspaceRootsAuxD_cost hP n root rest (by omega)
+      have h3 : n * (2100 * rest.length + 40) ≤ n * (2100 * layer.length + 40) :=
+        Nat.mul_le_mul_left _ (by omega)
+      omega
+
+/-- **The subspace roots** of `m ≤ 62` levels (`subspaceRootsD`). -/
+theorem subspaceRootsDC_cost (hP : Includes P subspaceRootsDC.costDeps) (m : ℕ) (hm : m ≤ 62) :
+    machineCost P subspaceRootsDC.costIdx [encodeValue m] ≤ m * (2100 * m + 40) + 50 * m + 60 := by
+  rw [subspaceRootsDC.costEq P hP]
+  have h1 := rangeLoop_cost P (by includes) m [] (by omega)
+  have h2 := map_cost P (by includes) _ (.closure subspaceRootsDC.lam0.costIdx [])
+    (fun i ↦ RunsApp.of_spec (subspaceRootsDC.lam0.costSpec P (by includes) i)) 20 (List.range m)
+    (fun i hi ↦ by
+      rw [appCost_fn, List.nil_append, subspaceRootsDC.lam0.costEq P (by includes), List.length_nil]
+      have hi' := List.mem_range.1 hi
+      have e1 : 2 ^ (i + 1) < 2 ^ 64 := Nat.pow_lt_pow_right (by norm_num) (by omega)
+      have e2 : 1 <<< (i + 1) < 2 ^ 64 := by rw [Nat.one_shiftLeft]; exact e1
+      rw [limbs_of_lt (by omega : i + 1 < 2 ^ 64), limbs_of_lt (by omega : i < 2 ^ 64), limbs_of_lt e1,
+        limbs_of_lt e2]
+      norm_num)
+  have h3 := subspaceRootsAuxD_cost P (by includes) m 1
+    ((List.range m).map fun i ↦ eOfNat (2 ^ (i + 1))) (by omega)
+  simp only [List.length_map, List.length_range] at h2 h3
+  omega
+
+theorem length_subspaceRootsAuxD : ∀ (n : ℕ) (last : E) (layer : List E),
+    (subspaceRootsAuxD n last layer).length ≤ layer.length
+  | 0, _, _ => by simp [subspaceRootsAuxD]
+  | n + 1, last, layer => by
+    unfold subspaceRootsAuxD
+    rcases hm : layer.map (fun value ↦ value * value + last * value) with _ | ⟨root, rest⟩
+    · simp
+    · have hl : rest.length + 1 = layer.length := by
+        have := congrArg List.length hm; simp at this; omega
+      have := length_subspaceRootsAuxD n root rest
+      simp only [List.length_cons]
+      omega
+
+theorem length_subspaceRootsD (m : ℕ) : (subspaceRootsD m).length ≤ m + 1 := by
+  have := length_subspaceRootsAuxD m 1 ((List.range m).map fun i ↦ eOfNat (2 ^ (i + 1)))
+  simp only [subspaceRootsD, List.length_cons, List.length_map, List.length_range] at this ⊢
+  omega
+
+/-- **A query's product in the induced weight**, roots and inverses of at most `r` entries, a point
+of `p` coordinates. -/
+def inducedProductPrice (r p : ℕ) : ℕ := (30 * r + 2900) * p + 60
+
+theorem inducedStepC_cost (hP : Includes P inducedStepC.costDeps) (roots inverses : List E)
+    (acc : E × E) (cc : E × ℕ) (hc : cc.2 < 2 ^ 64) :
+    machineCost P inducedStepC.costIdx [encodeValue roots, encodeValue inverses, encodeValue acc,
+      encodeValue cc] ≤ 15 * (roots.length + inverses.length) + 2810 := by
+  rw [inducedStepC.costEq P hP]
+  obtain ⟨a, b⟩ := acc
+  obtain ⟨c, k⟩ := cc
+  simp only at hc ⊢
+  have h1 := getD_cost P (by includes) inverses k 0 hc
+  have h2 := getD_cost P (by includes) roots k 0 hc
+  omega
+
+theorem inducedProductC_cost (hP : Includes P inducedProductC.costDeps) (roots inverses point : List E)
+    (weight : E) (query r : ℕ) (hq : query < 2 ^ 64) (hp : point.length < 2 ^ 63) (hr : roots.length ≤ r)
+    (hi : inverses.length ≤ r) :
+    machineCost P inducedProductC.costIdx [encodeValue roots, encodeValue inverses, encodeValue point,
+      encodeValue weight, encodeValue query] ≤ inducedProductPrice r point.length := by
+  rw [inducedProductC.costEq P hP, limbs_of_lt hq]
+  have h1 := zipIdx_cost P (by includes) point 0 (by omega)
+  have h2 := listFoldl_le P (by includes) (inducedStep roots inverses)
+    (.closure inducedProductC.lam0.costIdx [encodeValue roots, encodeValue inverses])
+    (fun a b ↦ RunsApp.of_spec (inducedProductC.lam0.costSpec P (by includes) roots inverses a b))
+    (30 * r + 2830) (fun _ ↦ True) point.zipIdx (weight, eOfNat query) trivial
+    (fun acc _ cc hcc ↦ ⟨trivial, by
+      rw [appCost_fn, List.cons_append, List.cons_append, List.nil_append,
+        inducedProductC.lam0.costEq P (by includes)]
+      have hk := (List.mem_zipIdx hcc).2.1
+      have := inducedStepC_cost P (by includes) roots inverses acc cc (by omega)
+      simp only [List.length_cons, List.length_nil]
+      omega⟩)
+  rw [List.length_zipIdx] at h2
+  unfold inducedProductPrice
+  have e : (30 * r + 2900) * point.length = (30 * r + 2830 + 11) * point.length + 59 * point.length := by
+    ring
+  omega
+
+/-- **The induced weight** of `m ≤ 62` levels, `n` queries, a point of `p` coordinates. -/
+def inducedWeightPrice (m n p : ℕ) : ℕ :=
+  m * (2100 * m + 40) + 50 * m + 3000 * (m + 1) + (inducedProductPrice (m + 1) p + 100) * n + 120
+
+theorem inducedWeightDC_cost (hP : Includes P inducedWeightDC.costDeps) (m : ℕ) (qs : List ℕ)
+    (qws point : List E) (hm : m ≤ 62) (hq : ∀ q ∈ qs, q < 2 ^ 64) (hp : point.length < 2 ^ 63) :
+    machineCost P inducedWeightDC.costIdx [encodeValue m, encodeValue qs, encodeValue qws,
+      encodeValue point] ≤ inducedWeightPrice m qs.length point.length := by
+  rw [inducedWeightDC.costEq P hP]
+  have hr := length_subspaceRootsD m
+  have h1 := subspaceRootsDC_cost P (by includes) m hm
+  have h2 := map_cost P (by includes) _ (.closure inducedWeightDC.lam1.costIdx [])
+    (fun v ↦ RunsApp.of_spec (inducedWeightDC.lam1.costSpec P (by includes) v)) 2910 (subspaceRootsD m)
+    (fun v _ ↦ by
+      rw [appCost_fn, List.nil_append, inducedWeightDC.lam1.costEq P (by includes), List.length_nil]
+      have := invEC_cost P (by includes) v
+      omega)
+  have h3 := listZipWith_le P (by includes) (fun (a : E) (b : ℕ) ↦ (a, b))
+    (.closure inducedWeightDC.lam2.costIdx [])
+    (fun a b ↦ RunsApp.of_spec (inducedWeightDC.lam2.costSpec P (by includes) a b)) 10 qws qs
+    (fun a _ b _ ↦ by
+      rw [appCost_fn, List.nil_append, inducedWeightDC.lam2.costEq P (by includes)]
+      norm_num)
+  have h4 := listFoldl_le P (by includes)
+    (inducedSum (subspaceRootsD m) ((subspaceRootsD m).map invE) point)
+    (.closure inducedWeightDC.lam0.costIdx [encodeValue point, encodeValue ((subspaceRootsD m).map invE),
+      encodeValue (subspaceRootsD m)])
+    (fun a b ↦ RunsApp.of_spec (inducedWeightDC.lam0.costSpec P (by includes) point _ _ a b))
+    (inducedProductPrice (m + 1) point.length + 49) (fun _ ↦ True) (qws.zip qs) 0 trivial
+    (fun acc _ wq hwq ↦ ⟨trivial, by
+      rw [appCost_fn, List.cons_append, List.cons_append, List.cons_append, List.nil_append,
+        inducedWeightDC.lam0.costEq P (by includes), inducedSumC.costEq P (by includes)]
+      obtain ⟨w, q⟩ := wq
+      have hqq := hq q (List.of_mem_zip hwq).2
+      have := inducedProductC_cost P (by includes) (subspaceRootsD m) ((subspaceRootsD m).map invE)
+        point w q (m + 1) hqq hp hr (by rw [List.length_map]; exact hr)
+      simp only [List.length_cons, List.length_nil]
+      omega⟩)
+  rw [List.length_zip] at h4
+  have hmin : min qws.length qs.length ≤ qs.length := min_le_right _ _
+  have e1 : (inducedProductPrice (m + 1) point.length + 49 + 11) * min qws.length qs.length ≤
+      (inducedProductPrice (m + 1) point.length + 49 + 11) * qs.length := Nat.mul_le_mul_left _ hmin
+  have e3 : (inducedProductPrice (m + 1) point.length + 100) * qs.length =
+      (inducedProductPrice (m + 1) point.length + 49 + 11) * qs.length + 40 * qs.length := by ring
+  have e2 : (2910 + 13) * (subspaceRootsD m).length ≤ 3000 * (m + 1) := by nlinarith
+  unfold inducedWeightPrice
+  omega
+
+/-- **The ring weight** (`ringWeightD`), `c` coefficients, points of `r` coordinates. -/
+theorem ringWeightDC_cost (hP : Includes P ringWeightDC.costDeps) (r rPrime coefficients : List E) :
+    machineCost P ringWeightDC.costIdx [encodeValue r, encodeValue rPrime, encodeValue coefficients] ≤
+      (2500 * r.length + 100) * coefficients.length + 20 := by
+  rw [ringWeightDC.costEq P hP]
+  have := listFoldl_le P (by includes)
+    (fun (acc : E × List E) c ↦
+      ((acc.1 + (List.zip acc.2 rPrime).foldl
+        (fun product (vc : E × E) ↦ product * (1 + vc.1 + vc.2)) c), acc.2.map fun v ↦ v * v))
+    (.closure ringWeightDC.lam0.costIdx [encodeValue rPrime])
+    (fun a b ↦ RunsApp.of_spec (ringWeightDC.lam0.costSpec P (by includes) rPrime a b))
+    (2500 * r.length + 80) (fun acc ↦ acc.2.length = r.length) coefficients (0, r) rfl
+    (fun acc hacc c _ ↦ ⟨by simp [hacc], by
+      rw [appCost_fn, List.cons_append, List.nil_append, ringWeightDC.lam0.costEq P (by includes)]
+      have h1 := listZipWith_le P (by includes) (fun (a b : E) ↦ (a, b))
+        (.closure ringWeightDC.lam0.lam1.costIdx [])
+        (fun a b ↦ RunsApp.of_spec (ringWeightDC.lam0.lam1.costSpec P (by includes) a b)) 10 acc.2 rPrime
+        (fun a _ b _ ↦ by
+          rw [appCost_fn, List.nil_append, ringWeightDC.lam0.lam1.costEq P (by includes)]
+          norm_num)
+      have h2 := listFoldl_le P (by includes) (fun product (vc : E × E) ↦ product * (1 + vc.1 + vc.2))
+        (.closure ringWeightDC.lam0.lam0.costIdx [])
+        (fun a b ↦ RunsApp.of_spec (ringWeightDC.lam0.lam0.costSpec P (by includes) a b)) 700
+        (fun _ ↦ True) (acc.2.zip rPrime) c trivial
+        (fun p _ vc _ ↦ ⟨trivial, by
+          rw [appCost_fn, List.nil_append, ringWeightDC.lam0.lam0.costEq P (by includes)]
+          obtain ⟨v, w⟩ := vc
+          simp⟩)
+      have h3 := map_cost P (by includes) _ (.closure ringWeightDC.lam0.lam2.costIdx [])
+        (fun v ↦ RunsApp.of_spec (ringWeightDC.lam0.lam2.costSpec P (by includes) v)) 1000 acc.2
+        (fun v _ ↦ by
+          rw [appCost_fn, List.nil_append, ringWeightDC.lam0.lam2.costEq P (by includes)]
+          norm_num)
+      rw [List.length_zip] at h2
+      rw [hacc] at h1 h2 h3
+      have : min r.length rPrime.length ≤ r.length := min_le_left _ _
+      simp only [List.length_cons, List.length_nil]
+      nlinarith⟩)
+  have e : (2500 * r.length + 80 + 11) * coefficients.length ≤ (2500 * r.length + 100) * coefficients.length :=
+    Nat.mul_le_mul_right _ (by omega)
+  omega
+
+/-- **A selector point** (`selectorPoint`) of a selector below `2^64`. -/
+theorem selectorPointC_cost (hP : Includes P selectorPointC.costDeps) (sel len : ℕ) (hs : sel < 2 ^ 64)
+    (hl : len < 2 ^ 64) :
+    machineCost P selectorPointC.costIdx [encodeValue sel, encodeValue len] ≤ 60 * len + 20 := by
+  rw [selectorPointC.costEq P hP]
+  have h1 := rangeLoop_cost P (by includes) len [] hl
+  have h2 := map_cost P (by includes) _ (.closure selectorPointC.lam0.costIdx [encodeValue sel])
+    (fun b ↦ RunsApp.of_spec (selectorPointC.lam0.costSpec P (by includes) sel b)) 20 (List.range len)
+    (fun b hb ↦ by
+      rw [appCost_fn, List.cons_append, List.nil_append, selectorPointC.lam0.costEq P (by includes)]
+      have hb' := List.mem_range.1 hb
+      rw [limbs_of_lt hs, limbs_of_lt (by omega : b < 2 ^ 64),
+        limbs_of_lt (lt_of_le_of_lt (Nat.shiftRight_le _ _) hs),
+        limbs_of_lt (lt_of_le_of_lt (Nat.mod_le _ _) (lt_of_le_of_lt (Nat.shiftRight_le _ _) hs))]
+      norm_num)
+  rw [List.length_range] at h2
+  omega
+
+/-- **A placement's selector weight** (`eqAbove`), a point of at most `p` coordinates. -/
+theorem eqAboveC_cost (hP : Includes P eqAboveC.costDeps) (pl : Placement) (point : List E)
+    (hi : pl.index < 2 ^ 64) (hv : pl.variableCount ≤ 64) (hp : point.length < 2 ^ 63) :
+    machineCost P eqAboveC.costIdx [encodeValue pl, encodeValue point] ≤ 1200 * point.length + 1300 := by
+  rw [eqAboveC.costEq P hP, limbs_of_lt hi, limbs_of_lt (by omega : pl.variableCount < 2 ^ 64),
+    limbs_of_lt (by omega : point.length < 2 ^ 64)]
+  have h1 := length_cost P (by includes) point (by omega)
+  have h2 := selectorPointC_cost P (by includes) (pl.index >>> pl.variableCount)
+    (point.length - pl.variableCount) (lt_of_le_of_lt (Nat.shiftRight_le _ _) hi) (by omega)
+  have h3 := drop_cost P (by includes) pl.variableCount point (by omega)
+  have h4 := eqEvalC_cost P (by includes)
+    (selectorPoint (pl.index >>> pl.variableCount) (point.length - pl.variableCount))
+    (point.drop pl.variableCount)
+  have : min (selectorPoint (pl.index >>> pl.variableCount) (point.length - pl.variableCount)).length
+      (point.drop pl.variableCount).length ≤ point.length := by
+    simp only [List.length_drop]; omega
+  simp only [max_self]
+  omega
+
 end
 
 end Recursion.NodeExtractor

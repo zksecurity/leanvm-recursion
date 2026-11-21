@@ -243,7 +243,9 @@ def rotD (j : ℕ) (l : List E) : List E := l.drop j ++ l.take j
 /-- **The running weight at the terminal point** (`runW`): the stacked claims' batched weight at
 the rotated point, plus each glued claim's scalar times its weight. -/
 def runWD (cs : List StackD) (ρ : E) (ℓ₀ : ℕ) (d : WhirD) (x : List E) : E :=
-  d.glued.foldl (fun weight c ↦ weight + c.scalar * c.weight.eval (d.folds.drop c.foldStart ++ x))
+  d.glued.foldl (fun weight c ↦
+      let w := c.weight.eval (d.folds.drop c.foldStart ++ x)
+      weight + c.scalar * w)
     (batchedWD cs ρ (rotD ℓ₀ (d.folds ++ x)))
 
 /-- **The last level's finish** (`finFinish`): the query intro polynomial, the tail rounds, and the
