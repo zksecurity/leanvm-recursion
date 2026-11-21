@@ -178,6 +178,80 @@ theorem walkNodes_meets (hKS : G.KnowledgeSound) {B C : ℕ} (hdec : G.DecodesWi
       rw [hseed'] at hacc
       exact ⟨hshape, ch.freshClaim, hacc⟩
 
+
+/-! ## The extractor extracts -/
+
+/-- **The salted tree extractor extracts the salted tree's distinct nodes**, for a knowledge-sound
+guest whose decoder decodes within `B` and `C` and a node extractor that extracts for it. -/
+theorem saltedTreeExtractor_extracts (hKS : G.KnowledgeSound) {B C : ℕ}
+    (hdec : G.DecodesWithin B C) (hX : X.Extracts G) :
+    (saltedTreeExtractor G X B C).Extracts G := by
+  intro seed depth nodes output o hdecode tree hat
+  obtain ⟨r, rfl, hs, hp, hl⟩ := raw_of_decode _ o hdecode
+  set size := (encodeValue r).size
+  have hroot : sz o.statement + sz o.proof ≤ size := sz_root_le _ o hdecode
+  have hLs : o.list.length ≤ size := by
+    rw [← hl, length_normList]
+    have := length_le_sz r.list
+    have := sz_rawOutput r
+    simp only [sz] at *
+    omega
+  set P := treeProgramOf G X
+  have hP : Includes P treePartsC.costDeps := treeProgram_includes G X
+  set idx := keyedIndexOf (ivInput G.program) seed o.list
+  set decVal : MachineValue :=
+    .closure decodeIdx [encodeValue seed, encodeValue (keyState seed), encodeValue idx]
+  set dec := nodeDecodingAt G seed o.list
+  have hD := list_fits size hLs
+  have hdecSpec : ∀ s π, RunsApp P decVal [encodeValue s, encodeValue π] (encodeValue (dec s π)) :=
+    fun s π ↦ RunsApp.of_spec
+      (decodeBody_runs G X hKS hdec hX seed o.list hD s π).choose_spec.1.withMachineCost
+  -- the walk
+  have hwalk := walkC.costSpec P (by includes) dec decVal hdecSpec depth o.statement o.proof
+  have hdist : DistinctNodes tree (walk dec depth o.statement o.proof) :=
+    distinctNodes_walk dec depth o.statement o.proof
+  have hlen : (walk dec depth o.statement o.proof).length ≤ nodes := by
+    obtain ⟨ns, hns, hnl⟩ := hat
+    rw [Salted.length_eq_of_distinctNodes hdist hns]
+    exact hnl
+  have hwc := walkC_cost dec P decVal hdecSpec (by includes) nodes _ _ _ _
+    (walkNodes_meets G X hKS hdec hX seed depth o size hroot hLs) depth o.statement o.proof
+    ⟨by omega, fun m hm ↦ hm, Or.inl ⟨rfl, rfl, rfl⟩⟩ hlen
+  -- the setup
+  have hsetup := setupOfC.costSpec P (by includes) (ivInput G.program) seed r
+  have hsetup_eq : setupOf (ivInput G.program) seed r = ⟨o.statement, o.proof, keyState seed, idx⟩ := by
+    unfold setupOf; rw [hs, hp, hl]
+  rw [hsetup_eq] at hsetup
+  have hsc := setupOfC_cost P (by includes) (ivInput G.program) seed r size (indexLevels size)
+    (indexLimbs (indexLevels size)) le_rfl (by have := list_fits size (le_refl size); omega)
+    (limbs_le_indexLimbs _)
+  -- the entry
+  have hrun : RunsBody P 0
+      [.constructor 0 [encodeValue seed, encodeValue depth, encodeValue r]]
+      (encodeValue (walk dec depth o.statement o.proof)) _ := RunsBody.intro (treeProgram_entry G X)
+    (Runs.case (k := 0) (fs := [encodeValue seed, encodeValue depth, encodeValue r]) (Runs.var rfl)
+      rfl
+      (Runs.letIn (Runs.call (RunsList.cons (Runs.val _) (RunsList.cons (Runs.var rfl)
+          (RunsList.cons (Runs.var rfl) RunsList.nil))) hsetup)
+        (Runs.case (k := 0) (fs := [encodeValue o.statement, encodeValue o.proof,
+            encodeValue (keyState seed), encodeValue idx]) (Runs.var rfl) rfl
+          (Runs.call (RunsList.cons (Runs.closure (RunsList.cons (Runs.var rfl)
+              (RunsList.cons (Runs.var rfl) (RunsList.cons (Runs.var rfl) RunsList.nil))))
+            (RunsList.cons (Runs.var rfl) (RunsList.cons (Runs.var rfl) (RunsList.cons (Runs.var rfl)
+              RunsList.nil)))) hwalk))))
+  refine ⟨walk dec depth o.statement o.proof, ?_, hdist⟩
+  have hout := outputWithinBudget_of_runsBody (budget := saltedTreeBudget G X B C depth nodes size)
+    hrun (by
+      have e1 : setupOfC.costIdx = 1221 := rfl
+      have e2 : walkC.costIdx = 1198 := rfl
+      simp only [List.length_cons, List.length_nil, e1, e2] at hsc hwc ⊢
+      unfold saltedTreeBudget
+      omega)
+  simp only [saltedTreeExtractor]
+  rw [show treeExtractorInput seed depth (encodeValue r) =
+    .constructor 0 [encodeValue seed, encodeValue depth, encodeValue r] from rfl, hout,
+    Option.bind_some, decodeTree_encodeValue]
+
 end
 
 end Recursion.ErasureTree
