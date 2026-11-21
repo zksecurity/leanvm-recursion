@@ -82,7 +82,7 @@ variable (prog : LeanIsaProgram) (input : PublicInput)
 proposition `Fz` such that, at every history `pf ++ l` inside the WHIR opening, the certificate's
 doom is `Fz` and the doom of leanVM's WHIR specification at the deployed codes. -/
 theorem cert_D_opening {pf : List Ev} {x : (Layout × ℕ) × List StackClaim × E}
-    (hx : (openingFront (bytecodeWords prog) (publicInputDigest input)).after pf =
+    (hx : (openingFront (bytecodeWords prog) (publicInputPhase · (publicInputDigest input))).after pf =
       some (.ret x)) :
     ∃ (Fz : Prop) (level : Whir.Level) (rest : List Whir.Level)
       (hc : Whir.ladder x.1.1.stackLog x.1.2 = some (level :: rest))
@@ -145,7 +145,7 @@ theorem cert_D_opening {pf : List Ev} {x : (Layout × ℕ) × List StackClaim ×
       (publicInputDigest input)).retSplit
         (la ++ (lc ++ (lb ++ (lt ++ (lp ++ (lk ++ (lr ++ (ls ++ l)))))))) = none := by
     rw [verifyExecutionClaims_eq_front]
-    rcases h : ((openingFront (bytecodeWords prog) (publicInputDigest input)).bind _).retSplit
+    rcases h : ((openingFront (bytecodeWords prog) (publicInputPhase · (publicInputDigest input))).bind _).retSplit
         (la ++ (lc ++ (lb ++ (lt ++ (lp ++ (lk ++ (lr ++ (ls ++ l)))))))) with _ | ⟨b, m₁, m₂⟩
     · rfl
     · obtain ⟨a, l₁, n₁, h1, h2, -⟩ := retSplit_bind_eq_some h

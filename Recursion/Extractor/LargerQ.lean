@@ -132,7 +132,7 @@ theorem walkOpening_sameH (μ : ℕ) : ∀ (levels : List Whir.Level) (i : ℕ) 
 theorem openingRun_sameH {h h' : List Ev} (hs : SameH h h') :
     openingRun (seededLeanVm prog input) h = openingRun (seededLeanVm prog input) h' := by
   unfold openingRun
-  rcases h1 : (openingFront (bytecodeWords prog) (Complete.publicInputDigest input)).retSplit h
+  rcases h1 : (openingFront (bytecodeWords prog) (publicInputPhase · (Complete.publicInputDigest input))).retSplit h
     with _ | ⟨⟨⟨layout, R⟩, claims, ρ⟩, l₁, l₂⟩
   · simp only [retSplit_none_sameH hs _ h1]
   · obtain ⟨h1', -, hs2⟩ := retSplit_sameH hs _ h1

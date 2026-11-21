@@ -1,6 +1,6 @@
 name = "recursion"
 version = "0.1.0"
-defaultTargets = ["RecursionStatement", "Recursion"]
+defaultTargets = ["LeanVmSecondDigest", "RecursionStatement", "Recursion"]
 
 [leanOptions]
 warningAsError = true
@@ -54,6 +54,13 @@ rev = "5f9baf12d29d25ef7e754765d28030d53e728aac"
 name = "PolyFun"
 git = "https://github.com/Verified-zkEVM/PolyFun"
 rev = "d3ec3a414c233203e2050ed0f33fae8647f57eb7"
+
+# leanVM's verifier with a second public digest: its program on the claim-list form, its phase's
+# specification and its doom certificate, built on leanVM's formalization as leanVM's
+# `EndToEnd/Sound/` is; the end statements name the certificate's doom.
+[[lean_lib]]
+name = "LeanVmSecondDigest"
+globs = ["LeanVmSecondDigest.+"]
 
 # The end statements: definitions only, as leanVM's `Statement/`.
 [[lean_lib]]

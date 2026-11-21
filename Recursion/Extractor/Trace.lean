@@ -188,7 +188,7 @@ structure Trace (H : List Ev) where
 /-! ## Every accepted history has a trace -/
 
 theorem moveAt_of_levels {pf lquad : List Ev} {x : (Layout × ℕ) × List StackClaim × E}
-    (hpf : (openingFront (bytecodeWords prog) (publicInputDigest input)).after pf =
+    (hpf : (openingFront (bytecodeWords prog) (publicInputPhase · (publicInputDigest input))).after pf =
       some (.ret x))
     {level : Whir.Level} {rest : List Whir.Level}
     (hc : Whir.ladder x.1.1.stackLog x.1.2 = some (level :: rest)) {quad : List E}
@@ -355,7 +355,7 @@ theorem trace_of_accepts {H : List Ev}
       · simp [VerifierProgram.after] at hy
       · cases e <;> simp [VerifierProgram.after] at hy
     rw [verifyExecutionClaims_eq_front] at hk'
-    obtain ⟨x', y₁, y₂, hy12, h1, h2⟩ := query_split_noQuery (noQuery_openingFront _ _) hk'
+    obtain ⟨x', y₁, y₂, hy12, h1, h2⟩ := query_split_noQuery (noQuery_openingFront _ fun _ ↦ noQuery_publicInputPhase _ _) hk'
     obtain ⟨e1, e2⟩ := ret_unique h1 hpf (t₁ := y₂ ++ (pf ++ (lquad ++ l)).drop n)
       (t₂ := lquad ++ l) (by rw [← List.append_assoc, ← hy12, List.take_append_drop])
     subst y₁ x'
@@ -398,7 +398,7 @@ theorem trace_of_accepts {H : List Ev}
   case doom =>
     intro pf' hpf'
     rw [take_of_eq_append (b := lquad ++ l) rfl rfl] at hpf'
-    have hx2 : (openingFront (bytecodeWords prog) (publicInputDigest input)).after pf' =
+    have hx2 : (openingFront (bytecodeWords prog) (publicInputPhase · (publicInputDigest input))).after pf' =
         some (.ret x) := by
       rw [after_sameH hpf']; exact hpf
     obtain ⟨Fz, level', rest', hc', hℓ', hμ', hκ₀', hR₀', hw', hA', hε', hD⟩ :=

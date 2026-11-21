@@ -119,15 +119,16 @@ def Complete (H : Bytes → Option Digest) (r : Digest × ℕ × ℕ) : Prop :=
 
 /-! ## The verifier -/
 
-/-- **The verifier up to the stacked opening's batching challenge**: the announced layout and rate,
-the claims the opening batches, and the batching challenge. -/
-def openingFront (bytecode : List K) (publicInput : Digest) :
+/-- **The verifier up to the stacked opening's batching challenge**, with `publicPhase` as its
+public-input phase: the announced layout and rate, the claims the opening batches, and the batching
+challenge. -/
+def openingFront (bytecode : List K) (publicPhase : Layout → VerifierProgram (List ColumnClaim)) :
     VerifierProgram ((Layout × ℕ) × List StackClaim × E) := do
   let (layout, logInverseRate) ← readAnnouncedSizes bytecode
   commitStack layout.stackLog logInverseRate
   let bus ← verifyBusBalance computedBytecodeValue layout
   let claims ← tablePhaseClaims layout bus
-  let publicClaims ← publicInputPhase layout publicInput
+  let publicClaims ← publicPhase layout
   let claims := claims ++ publicClaims
   let (claims, keccakPoint, keccakSlices) ← keccakPhaseClaims layout claims
   let (ringTarget, ringWeight) ← ringSwitch keccakPoint keccakSlices
@@ -171,7 +172,7 @@ abbrev seededLeanVm : SeededVerifier where
   publicInput := input
   program := programOf prog input
   seed := seedOf prog input
-  front := openingFront (bytecodeWords prog) (publicInputDigest input)
+  front := openingFront (bytecodeWords prog) (publicInputPhase · (publicInputDigest input))
   doom := (LeanVM.Protocol.EndToEnd.Sound.leanVmCert prog input).D
   valid := ValidExecution prog input
 

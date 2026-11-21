@@ -110,7 +110,7 @@ theorem retSplit_of_retSplit {p : VerifierProgram α} {l : List Ev} {a : α} {l�
 /-- **The verifier is `openingFront`, then the WHIR opening at the batched claim.** -/
 theorem verifyExecutionClaims_eq_front (bytecode : List K) (publicInput : Digest) :
     verifyExecutionClaims computedBytecodeValue bytecode publicInput =
-      (openingFront bytecode publicInput).bind fun x ↦
+      (openingFront bytecode (publicInputPhase · publicInput)).bind fun x ↦
         verifyWhirT x.1.1.stackLog x.1.2 (Doom.batchedT x.2.1 x.2.2)
           (Doom.batchedW x.2.1 x.2.2) := by
   unfold verifyExecutionClaims openingFront

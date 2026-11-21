@@ -246,12 +246,15 @@ theorem noQuery_keccakPhaseClaims (layout : Layout) (claims : List ColumnClaim) 
 theorem noQuery_ringSwitch (point s : List E) : NoQuery (ringSwitch point s) :=
   (noQuery_sampleChallenges _).bindM fun _ ↦ .ret _
 
-/-- **The verifier up to the batching challenge has no query node.** -/
-theorem noQuery_openingFront (bytecode : List K) (publicInput : Digest) :
-    NoQuery (openingFront bytecode publicInput) :=
+/-- **The verifier up to the batching challenge has no query node**, for a public-input phase
+without one. -/
+theorem noQuery_openingFront (bytecode : List K)
+    {publicPhase : Layout → VerifierProgram (List ColumnClaim)}
+    (hp : ∀ layout, NoQuery (publicPhase layout)) :
+    NoQuery (openingFront bytecode publicPhase) :=
   (noQuery_readAnnouncedSizes bytecode).bindM fun _ ↦ (noQuery_commitStack _ _).bindM fun _ ↦
     (noQuery_verifyBusBalance _).bindM fun _ ↦ (noQuery_tablePhaseClaims _ _).bindM fun _ ↦
-      (noQuery_publicInputPhase _ _).bindM fun _ ↦ (noQuery_keccakPhaseClaims _ _).bindM fun _ ↦
+      (hp _).bindM fun _ ↦ (noQuery_keccakPhaseClaims _ _).bindM fun _ ↦
         (noQuery_ringSwitch _ _).bindM fun _ ↦ noQuery_sampleChallenge.bindM fun _ ↦ .ret _
 
 /-! ## The WHIR opening's moves -/

@@ -1,5 +1,5 @@
 /-
-  Recursion.SecondDigest.Program
+  LeanVmSecondDigest.Program
 
   The public-input phase for two digests as a layout check, a challenge and two lists of claims,
   and its first three claims as leanVM's public-input phase.

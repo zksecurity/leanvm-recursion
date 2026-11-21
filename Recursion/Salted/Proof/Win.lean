@@ -216,7 +216,8 @@ end Walk
 /-! ## The shape at a start of a query group -/
 
 /-- **The opening's front reads the stack's commitment.** -/
-theorem one_le_commits_front {bytecode : List K} {pd : Digest} {pf : List Ev}
+theorem one_le_commits_front {bytecode : List K}
+    {pd : Layout → VerifierProgram (List ColumnClaim)} {pf : List Ev}
     {x : (Layout × ℕ) × List StackClaim × E}
     (h : (openingFront bytecode pd).after pf = some (.ret x)) : 1 ≤ (commits pf).length := by
   simp only [openingFront, bind_eq, pure_eq] at h

@@ -1,5 +1,5 @@
 /-
-  Recursion.SecondDigest.Assemble
+  LeanVmSecondDigest.Assemble
 
   The specification of the whole verifier program with a second public digest, composed from
   leanVM's phase specifications and the phase for two digests, at `εmax = 2^-128` per group of
@@ -8,7 +8,7 @@
 
 module
 
-public import Recursion.SecondDigest.Phase
+public import LeanVmSecondDigest.Phase
 public import LeanVM.Protocol.EndToEnd.Sound.Assemble
 
 /-!

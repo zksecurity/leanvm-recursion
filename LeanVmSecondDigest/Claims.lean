@@ -1,5 +1,5 @@
 /-
-  Recursion.SecondDigest.Claims
+  LeanVmSecondDigest.Claims
 
   The verifier with a second public digest on leanVM's claim-list form, its prover moves, the
   claims its public-input phase returns, and its bound on proofs of work.
@@ -7,7 +7,7 @@
 
 module
 
-public import Recursion.SecondDigest.Program
+public import LeanVmSecondDigest.Program
 public import LeanVM.Protocol.EndToEnd.Sound.Moves
 public import LeanVM.Protocol.EndToEnd.Sound.Returns
 public import LeanVM.Protocol.EndToEnd.Sound.Runs

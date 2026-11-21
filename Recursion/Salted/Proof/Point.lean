@@ -176,7 +176,7 @@ variable (prog : LeanIsaProgram) (input : PublicInput)
 batched its claims, the announced shape's levels walked from the opening's first round polynomial
 to a level whose moves up to its proof of work end the history. -/
 def queryPoint (h : List Ev) : Option QueryPoint :=
-  match (openingFront (bytecodeWords prog) (publicInputDigest input)).retSplit h with
+  match (openingFront (bytecodeWords prog) (publicInputPhase · (publicInputDigest input))).retSplit h with
   | some (((layout, R), claims, ρ), _, l) =>
     match Whir.ladder layout.stackLog R with
     | some levels =>
@@ -465,14 +465,14 @@ end Walk
 walk. -/
 theorem queryPoint_split {h : List Ev} {q : QueryPoint} (hq : queryPoint prog input h = some q) :
     ∃ pf lq l quad, h = pf ++ (lq ++ l) ∧
-      (openingFront (bytecodeWords prog) (publicInputDigest input)).after pf =
+      (openingFront (bytecodeWords prog) (publicInputPhase · (publicInputDigest input))).after pf =
         some (.ret ((q.layout, q.rate), q.claims, q.batching)) ∧
       Whir.ladder q.layout.stackLog q.rate = some q.levels ∧
       (sumcheckRoundPoly 3 (Doom.batchedT q.claims q.batching) none).after lq = some (.ret quad) ∧
       walkToQuery q.layout.stackLog 0 q.levels ⟨Doom.batchedT q.claims q.batching, quad, [], []⟩ l =
         some q.pt := by
   unfold queryPoint at hq
-  rcases hf : (openingFront (bytecodeWords prog) (publicInputDigest input)).retSplit h with
+  rcases hf : (openingFront (bytecodeWords prog) (publicInputPhase · (publicInputDigest input))).retSplit h with
     _ | ⟨⟨⟨layout, R⟩, claims, ρ⟩, pf, l⟩
   · simp [hf] at hq
   simp only [hf] at hq
@@ -534,7 +534,7 @@ theorem queryPoint_of_openingRun {H : List Ev} {o : OpeningRun}
       (j = o.mids.length → q.pt.pre = .fin o.last.2.residual ∧ q.pt.r = o.last.1 ∧
         g = (o.last.2.qs, o.last.2.lam, o.last.2.rows)) := by
   unfold openingRun at ho
-  rcases hf : (openingFront (bytecodeWords prog) (publicInputDigest input)).retSplit H with
+  rcases hf : (openingFront (bytecodeWords prog) (publicInputPhase · (publicInputDigest input))).retSplit H with
     _ | ⟨⟨⟨layout, R⟩, claims, ρ⟩, pf, l⟩
   · simp [hf] at ho
   simp only [hf] at ho

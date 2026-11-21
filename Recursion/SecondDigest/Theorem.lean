@@ -7,7 +7,7 @@
 
 module
 
-public import Recursion.SecondDigest.Assemble
+public import LeanVmSecondDigest.Assemble
 public import RecursionStatement.SecondDigest.Certificate
 
 /-!

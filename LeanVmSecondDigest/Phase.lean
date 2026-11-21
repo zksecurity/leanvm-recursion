@@ -1,5 +1,5 @@
 /-
-  Recursion.SecondDigest.Phase
+  LeanVmSecondDigest.Phase
 
   The public-input phase for two digests as a specification: the extension of a column at
   `(r, 1, 0, …, 0)`, the bound of one challenge per candidate whose first four memory words differ
@@ -9,7 +9,7 @@
 
 module
 
-public import Recursion.SecondDigest.Claims
+public import LeanVmSecondDigest.Claims
 public import LeanVM.Protocol.EndToEnd.Front.LayoutBridgeB
 public import LeanVM.Protocol.EndToEnd.Complete.Public
 public import LeanVM.Protocol.ToCompPoly.Multilinear
