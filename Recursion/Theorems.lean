@@ -726,9 +726,10 @@ theorem saltedTreeExtractorExtracts (G : Salted.SaltedGuest) (X : Salted.NodeExt
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Extraction.Fast in
 /-- **The index of the list under the keyed hash, built once, compiled, with its price**: in every
 program holding its bodies, the compiled `keyedIndexOf` on the IV input, a seed and a list of
-`N ≤ 2^D` inputs returns leanVM's preimage index of its inputs of at most `512` bytes with their
-answers under the seed, within `keyedIndexPrice N D W`; at the guest's IV input a lookup in it at a
-length of at most `512` bytes is the list's index under the seed's answers. -/
+at most `2^D` inputs returns leanVM's preimage index of its inputs of the lengths the inversions read
+(`64`, `384` and `512` bytes) with their answers under the seed, within `keyedIndexPrice S D W` at
+the list's size `S`; at the guest's IV input a lookup in it at those lengths is the list's index
+under the seed's answers. -/
 theorem keyedIndexCompiled (P : Cost.MachineProgram)
     (hP : Cost.Includes P ErasureTree.keyedIndexOfC.costDeps) (prog : LeanVM.Semantics.LeanIsaProgram)
     (seed : Digest) (L : List Bytes) (D W : ℕ) (hW : ∀ x, x ≤ 2 * 2 ^ D → Cost.limbCount x ≤ W)
@@ -740,12 +741,13 @@ theorem keyedIndexCompiled (P : Cost.MachineProgram)
           [Cost.encodeValue (ivInput prog), Cost.encodeValue seed, Cost.encodeValue L]) ∧
       Cost.machineCost P ErasureTree.keyedIndexOfC.costIdx
           [Cost.encodeValue (ivInput prog), Cost.encodeValue seed, Cost.encodeValue L] ≤
-        ErasureCost.keyedIndexPrice L.length D W ∧
-      ∀ d len, len ≤ 512 → preimageIn (ErasureTree.keyedIndexOf (ivInput prog) seed L) d len =
-        listIndex (Salted.keyedAnswers prog seed) L d len :=
+        ErasureCost.keyedIndexPrice (Cost.encodeValue L).size D W ∧
+      ∀ d len, (len = 64 ∨ len = 384 ∨ len = 512) →
+        preimageIn (ErasureTree.keyedIndexOf (ivInput prog) seed L) d len =
+          listIndex (Salted.keyedAnswers prog seed) L d len :=
   ⟨ErasureTree.keyedIndexOfC.costSpec P hP _ _ _,
     ErasureTree.keyedIndexOfC_cost P hP _ seed L D W hW hN,
-    fun d _ hlen ↦ ErasureTree.keyedIndexOf_lookup prog seed L d hlen⟩
+    fun d _ hlen ↦ ErasureTree.keyedIndexOf_lookup prog seed L d ((ErasureTree.readLength_iff _).2 hlen)⟩
 
 /-- **The node table's walk lists the tree's distinct nodes**: from the root, every node of the
 tree `extractNodes` lists, once. -/

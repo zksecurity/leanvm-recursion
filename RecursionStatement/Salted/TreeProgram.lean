@@ -24,8 +24,8 @@ and, on the execution it returns, the guest's decoder.
 **The node extractor** (`NodeExtractor`) is a program of the cost machine with a price. It extracts
 for a salted guest `G` (`NodeExtractor.Extracts`) when, on the seed, a statement digest `d`, an
 index `idx` of a list `L` under the seed's answers (`IsListIndex`: leanVM's preimage index of at
-most `2^D − 2` pairs of inputs below `2^64` bytes that answers as the list's index at every length
-of at most `512` bytes) and a proof `π`, it outputs the erasure-decoding extractor's execution of
+most `2^D − 2` pairs of inputs below `2^64` bytes that answers as the list's index at the lengths a
+Merkle inversion of the verifier reads, `64`, `384` and `512` bytes) and a proof `π`, it outputs the erasure-decoding extractor's execution of
 the verifier with a second public digest at the public input `(d, seed)` (`nodeExtractionAt`),
 within `price D` at the proof's size; and within `acceptedPrice D`, on a proof of size at most
 `acceptedSize`, when the deferring verifier with a second public digest accepts the proof under
@@ -81,12 +81,13 @@ def nodeExtractionAt (seed d : Digest) (L : List Bytes) (π : Proof) : Option (E
     keccakPermAnswers π
 
 /-- **An index of the list `L` under the answers `H`** with `D` levels: leanVM's preimage index
-of at most `2^D − 2` pairs of inputs below `2^64` bytes that answers as the list's index at every
-length of at most `512` bytes. -/
+of at most `2^D − 2` pairs of inputs below `2^64` bytes that answers as the list's index at the
+lengths a Merkle inversion of the verifier reads, a node's `64` bytes and a leaf's `384` or `512`. -/
 def IsListIndex (H : Bytes → Option Digest) (L : List Bytes) (D : ℕ)
     (idx : SortedMap (List UInt64 × ℕ) Hits) : Prop :=
   ∃ pairs : List (Bytes × Digest), idx = preimageIndex pairs ∧ pairs.length + 2 ≤ 2 ^ D ∧
-    (∀ p ∈ pairs, p.1.length < 2 ^ 64) ∧ ∀ d len, len ≤ 512 → preimageIn idx d len = listIndex H L d len
+    (∀ p ∈ pairs, p.1.length < 2 ^ 64) ∧
+    ∀ d len, (len = 64 ∨ len = 384 ∨ len = 512) → preimageIn idx d len = listIndex H L d len
 
 /-- **The node extractor's input**: the seed, the statement digest, the index and the proof. -/
 def nodeExtractorInput (seed d : Digest) (idx : SortedMap (List UInt64 × ℕ) Hits) (π : Proof) :
@@ -155,11 +156,11 @@ the deferring verifier accepts. -/
 def childKeySize (X : NodeExtractor) (C : ℕ) : ℕ :=
   11 * C + 5 * Nat.log2 G.bytecode.length + 15 + X.acceptedSize
 
-/-- **The root's decoding**: the statement's digest under the seed (at most the output's size in
-claims and cells), the node extractor at the output's size, the guest decoder's bound `B`, and
-`43`. -/
+/-- **The root's decoding**: the statement's digest under the seed (a claim's encoding has size at
+least `6` and a cell's `5` in the list, so at most `size/6` claims and `size/5 + 1` cells), the node
+extractor at the output's size, the guest decoder's bound `B`, and `43`. -/
 def rootDecodingPrice (X : NodeExtractor) (B size : ℕ) : ℕ :=
-  statementDigestBudget size size + X.price (indexLevels size) size + B + 43
+  statementDigestBudget (size / 6) (size / 5 + 1) + X.price (indexLevels size) size + B + 43
 
 /-- **A child's decoding**: the statement's digest under the seed (at most `C` claims and
 `log₂ |bytecode| + 1` cells), the node extractor on an accepted proof, the guest decoder's bound

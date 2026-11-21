@@ -62,7 +62,7 @@ theorem isListIndex_keyedIndexOf (prog : LeanIsaProgram) (seed : Digest) (L : Li
     IsListIndex (keyedAnswers prog seed) L D (keyedIndexOf (ivInput prog) seed L) :=
   ⟨_, rfl, by have := length_keyedEvaluationsOf_le (ivInput prog) seed (keyState seed) L; omega,
     fun p hp ↦ by have := (mem_keyedEvaluationsOf hp).2; omega,
-    fun d _ hlen ↦ keyedIndexOf_lookup prog seed L d hlen⟩
+    fun d _ hlen ↦ keyedIndexOf_lookup prog seed L d ((readLength_iff _).2 hlen)⟩
 
 /-! ## Runs -/
 
@@ -169,7 +169,7 @@ theorem decodeBody_runs (hKS : G.KnowledgeSound) {B C : ℕ} (hdec : G.DecodesWi
       (Runs.letIn (Runs.call (RunsList.cons (Runs.ctor (RunsList.cons (Runs.var rfl)
         (RunsList.cons (Runs.var rfl) (RunsList.cons (Runs.var rfl) (RunsList.cons (Runs.var rfl)
           RunsList.nil))))) RunsList.nil) hrX') hcc))
-  have e : saltedDigestOfC.costIdx = 1200 := rfl
+  have e : saltedDigestOfC.costIdx = 1201 := rfl
   refine ⟨_, hrun, ?_, fun claim hacc ↦ ?_⟩
   · simp only [List.length_cons, List.length_nil, e] at *
     omega

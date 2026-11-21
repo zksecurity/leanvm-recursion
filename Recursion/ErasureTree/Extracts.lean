@@ -165,9 +165,13 @@ theorem root_bounds {s : NodeStatement} {π : Proof} (hroot : sz s + sz π ≤ s
     rw [appCost_fn, List.cons_append, List.cons_append, List.cons_append, List.nil_append,
       machineCost_eq hrun]
     rfl
-  have hcl := claims_le_sz s
+  have hcl := claims_mul_le_sz s
   have hdig := saltedDigestOfC_cost (treeProgramOf G X) (by includes) seed (keyState seed) s
-    (N := size) (M := size) (by omega) (by omega)
+    (N := size / 6) (M := size / 5 + 1)
+    (by rw [Nat.le_div_iff_mul_le (by norm_num)]; omega)
+    (by rw [length_cells]; have : s.deferredClaim.bytecodePoint.length ≤ size / 5 := by
+          rw [Nat.le_div_iff_mul_le (by norm_num)]; omega
+        omega)
   have hm := X.price_mono (show (indexLevels size, (encodeValue π).size) ≤ (indexLevels size, size)
     from ⟨le_rfl, by simp only [sz] at hroot; omega⟩)
   simp only at hm
@@ -260,8 +264,9 @@ theorem saltedTreeExtractor_extracts (hKS : G.KnowledgeSound) {B C : ℕ}
     unfold setupOf; rw [hs, hp, hl]
   rw [hsetup_eq] at hsetup
   have hsc := setupOfC_cost P (by includes) (ivInput G.program) seed r size (indexLevels size)
-    (indexLimbs (indexLevels size)) le_rfl (by have := list_fits size (le_refl size); omega)
-    (limbs_le_indexLimbs _)
+    (indexLimbs (indexLevels size)) le_rfl
+    (by have := sz_normList_le r.list; have := sz_rawOutput r; simp only [sz] at *; omega)
+    (by rw [hl]; have := list_fits size hLs; omega) (limbs_le_indexLimbs _)
   -- the entry
   have hrun : RunsBody P 0
       [.constructor 0 [encodeValue seed, encodeValue depth, encodeValue r]]
@@ -279,8 +284,8 @@ theorem saltedTreeExtractor_extracts (hKS : G.KnowledgeSound) {B C : ℕ}
   refine ⟨walk dec depth o.statement o.proof, ?_, hdist⟩
   have hout := outputWithinBudget_of_runsBody (budget := saltedTreeBudget G X B C depth nodes size)
     hrun (by
-      have e1 : setupOfC.costIdx = 1221 := rfl
-      have e2 : walkC.costIdx = 1198 := rfl
+      have e1 : setupOfC.costIdx = 1222 := rfl
+      have e2 : walkC.costIdx = 1199 := rfl
       simp only [List.length_cons, List.length_nil, e1, e2] at hsc hwc ⊢
       unfold saltedTreeBudget
       omega)

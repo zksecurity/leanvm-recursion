@@ -270,11 +270,11 @@ theorem sz_rawOutput (r : RawOutput) :
   simp only [MachineValue.size, MachineValue.sizeList, sz]
   omega
 
-/-- **The setup** on a raw output of size at most `size`, `size ≤ 2^D`: the normalizations, the key's
-state and the index of the list. -/
+/-- **The setup** on a raw output of size at most `size`, its list of at most `2^D` inputs: the
+normalizations, the key's state and the index of the list. -/
 theorem setupOfC_cost (hP : Includes P setupOfC.costDeps) (iv : Bytes) (seed : Digest)
-    (r : RawOutput) (size D W : ℕ) (hs : sz r ≤ size) (hD : size ≤ 2 ^ D)
-    (hW : ∀ x, x ≤ 2 * 2 ^ D → limbCount x ≤ W) :
+    (r : RawOutput) (size D W : ℕ) (hs : sz r ≤ size) (hL : sz (normList r.list) ≤ size)
+    (hD : (normList r.list).length ≤ 2 ^ D) (hW : ∀ x, x ≤ 2 * 2 ^ D → limbCount x ≤ W) :
     machineCost P setupOfC.costIdx [encodeValue iv, encodeValue seed, encodeValue r] ≤
       250 * size + 2 * keccakBlockBudget + keyedIndexPrice size D W + 19 := by
   rw [setupOfC.costEq P hP]
@@ -283,13 +283,16 @@ theorem setupOfC_cost (hP : Includes P setupOfC.costDeps) (iv : Bytes) (seed : D
   have h3 := keyStateC_cost P (by includes) seed
   have h4 := normListC_cost P (by includes) r.list
   have hr := sz_rawOutput r
-  have hl : (normList r.list).length ≤ size := by
-    rw [length_normList]; have := length_le_sz r.list; omega
-  have h5 := keyedIndexOfC_cost P (by includes) iv seed (normList r.list) D W hW (hl.trans hD)
-  have h6 : keyedIndexPrice (normList r.list).length D W ≤ keyedIndexPrice size D W := by
+  have h5 := keyedIndexOfC_cost P (by includes) iv seed (normList r.list) D W hW hD
+  have h6 : keyedIndexPrice (encodeValue (normList r.list)).size D W ≤ keyedIndexPrice size D W := by
     unfold keyedIndexPrice
-    exact Nat.add_le_add_right (Nat.add_le_add_right (Nat.mul_le_mul_right _ hl) _) _
+    have := Nat.div_le_div_right (c := 128) (Nat.mul_le_mul_right (keccakBlockBudget + 26400) hL)
+    have := Nat.div_le_div_right (c := 128)
+      (Nat.mul_le_mul_right (LeanVM.Cost.preimageStepPrice 512 D W + 11) hL)
+    simp only [sz] at *
+    omega
   have := one_le_sz r.daRoot
+  simp only [sz] at *
   omega
 
 end

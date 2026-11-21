@@ -18,12 +18,12 @@ For a salted guest `G` and a node extractor `X`, `treeProgramOf G X` is, from in
   (`setupOf`, the IV input of `G`'s program a literal) on the seed and the output, then the walk
   (`walk`) from the root statement and proof, `depth` levels down, with the node's decoding a
   closure of `decodeBody` over the seed, the key's state and the index;
-* the compiled functions (`treePartsC.costDeps`, indices `3` to `1222`);
-* at `decodeIdx = 1223` the node's decoding (`decodeBody`): on a statement and a proof, the
+* the compiled functions (`treePartsC.costDeps`, indices `3` to `1223`);
+* at `decodeIdx = 1224` the node's decoding (`decodeBody`): on a statement and a proof, the
   statement's digest under the seed (`saltedDigestOf`), the node extractor on the seed, the digest,
   the index and the proof, and on an execution `t` it returns, `some` of the guest decoder's output
   on `G`'s program (a literal) and `t`;
-* from `nodeExtractorIdx = 1224` the node extractor's program, shifted there;
+* from `nodeExtractorIdx = 1225` the node extractor's program, shifted there;
 * after it the guest's decoder program, shifted there.
 -/
 
@@ -35,7 +35,7 @@ open Recursion.Salted
 public section
 
 /-- The index of the node's decoding. -/
-@[expose] def decodeIdx : ℕ := 1223
+@[expose] def decodeIdx : ℕ := 1224
 
 /-- The index of the node extractor's function `0`. -/
 @[expose] def nodeExtractorIdx : ℕ := decodeIdx + 1

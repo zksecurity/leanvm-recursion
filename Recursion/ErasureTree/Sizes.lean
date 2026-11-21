@@ -297,6 +297,15 @@ theorem sz_root_le (v : MachineValue) (o : TreeOutput) (h : decodeValue v = some
     omega
   · cases h
 
+theorem sz_UInt8 (b : UInt8) : sz b = 1 := by
+  show limbCount b.toNat = 1
+  rw [limbs_of_lt (by have := b.toNat_lt; omega)]
+
+/-- The list's normalization never enlarges it. -/
+theorem sz_normList_le (r : List (List ℕ)) : sz (normList r) ≤ sz r :=
+  sz_list_le normBytes (sz_list_le (fun n : ℕ ↦ n.toUInt64.toUInt8) fun n ↦ by
+    rw [sz_UInt8]; exact one_le_sz n) r
+
 /-! ## A statement's size -/
 
 theorem sz_xmssClaim_le (c : LeanXmssClaim) : sz c ≤ 10 := by
@@ -321,6 +330,34 @@ theorem sz_list_le_mul {α : Type} [MachineEncoding α] (b : ℕ) (h : ∀ a : �
     have := h a
     have := sz_list_le_mul b h l
     nlinarith
+
+theorem sz_list_ge {α : Type} [MachineEncoding α] (b : ℕ) (h : ∀ a : α, b ≤ sz a) :
+    ∀ l : List α, (b + 1) * l.length ≤ sz l
+  | [] => by simp
+  | a :: l => by
+    rw [sz_cons, List.length_cons]
+    have := h a
+    have := sz_list_ge b h l
+    nlinarith
+
+theorem five_le_sz_pair {α β : Type} [MachineEncoding α] [MachineEncoding β] (k : α) (m : β)
+    (hk : 3 ≤ sz k) : 5 ≤ sz (k, m) := by
+  rw [sz_pair]; have := one_le_sz m; omega
+
+/-- **A statement's claims and point are small against its size**: `6` per claim and `5` per
+coordinate. -/
+theorem claims_mul_le_sz (s : NodeStatement) :
+    6 * (s.claims.xmss.length + s.claims.sphincs.length) + 5 * s.deferredClaim.bytecodePoint.length
+      ≤ sz s := by
+  rw [sz_statement]
+  have h1 := sz_list_ge 5 (fun c : LeanXmssClaim ↦ five_le_sz_pair c.1 c.2 (by
+    rw [sz_xmssKey]; have := one_le_limbs c.1.root.toNat; have := one_le_limbs c.1.parameter.toNat
+    omega)) s.claims.xmss
+  have h2 := sz_list_ge 5 (fun c : LeanSphincsClaim ↦ five_le_sz_pair c.1 c.2 (by
+    rw [sz_sphincsKey]; have := one_le_limbs c.1.publicSeed.toNat
+    have := one_le_limbs c.1.root.toNat; omega)) s.claims.sphincs
+  have h3 := sz_list_ge 4 (fun e : E ↦ (sz_E e).ge) s.deferredClaim.bytecodePoint
+  omega
 
 /-- **A statement's size**: at most `11` a signature claim, `5` a coordinate of its point, and
 `15`. -/

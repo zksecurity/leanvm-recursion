@@ -17,11 +17,11 @@ message (`keyedInput`): the key and the zeros are two whole blocks of `136` byte
 (`keyState seed`, two Keccak-f[1600] calls) is computed once, and every digest of a listed input
 starts from it (`keyedDigest`), so a digest takes the blocks of the message alone.
 
-`keyedIndexOf iv seed L`: leanVM's preimage index of the listed inputs of at most `512` bytes, each
-with its answer under the seed: the seed at the IV input `iv`, the keyed digest elsewhere
-(`keyedEvaluationsOf`). Its lookup at a length of at most `512` bytes is the list's index under the
-seed's answers, `listIndex (keyedAnswers prog seed) L` (`keyedIndexOf_lookup`,
-`Recursion/ErasureTree/KeyedCost.lean`).
+`keyedIndexOf iv seed L`: leanVM's preimage index of the listed inputs of the lengths the
+inversions read (`readLength`: `64`, `384` or `512` bytes), each with its answer under the seed: the
+seed at the IV input `iv`, the keyed digest elsewhere (`keyedEvaluationsOf`). Its lookup at those
+lengths is the list's index under the seed's answers, `listIndex (keyedAnswers prog seed) L`
+(`keyedIndexOf_lookup`, `Recursion/ErasureTree/KeyedCost.lean`).
 -/
 
 namespace Recursion.ErasureTree
@@ -45,17 +45,21 @@ attribute [local instance] lexOrd
   let state := absorbBytes st x
   #v[Keccak.lane state 0, Keccak.lane state 1, Keccak.lane state 2, Keccak.lane state 3]
 
-/-- **The listed inputs of at most `512` bytes with their answers under `seed`**: the seed at the
-IV input `iv`, the keyed digest from the key's state `st` elsewhere. -/
+/-- **The lengths the inversions read**: a node's `64` bytes, a leaf's `384` or `512`. -/
+@[expose] def readLength (n : ℕ) : Bool := n == 64 || n == 384 || n == 512
+
+/-- **The listed inputs of the lengths the inversions read with their answers under `seed`**: the
+seed at the IV input `iv`, the keyed digest from the key's state `st` elsewhere. An input of more
+than `512` bytes is passed over after reading `513` of them. -/
 @[expose] def keyedEvaluationsOf (iv : Bytes) (seed : Digest) (st : KeccakState) :
     List Bytes → List (Bytes × Digest)
   | [] => []
-  | x :: L => if lengthLe 512 x then
+  | x :: L => if lengthLe 512 x && readLength x.length then
       (x, if x = iv then seed else keyedDigest st x) :: keyedEvaluationsOf iv seed st L
     else keyedEvaluationsOf iv seed st L
 
 /-- **The index of the list under `seed`**, the IV input being `iv`: the preimage index of its
-inputs of at most `512` bytes with their answers. -/
+inputs of the lengths the inversions read with their answers. -/
 @[expose] def keyedIndexOf (iv : Bytes) (seed : Digest) (L : List Bytes) :
     SortedMap (List UInt64 × ℕ) Hits :=
   preimageIndex (keyedEvaluationsOf iv seed (keyState seed) L)
@@ -91,6 +95,7 @@ theorem keyedDigest_eq (seed : Digest) (x : Bytes) :
   rw [keyedHash, ← keccakBytes_eq, keccakBytes, absorbBytes_keyedInput]
   rfl
 
+cost_compile readLengthC := readLength
 cost_compile keyStateC := keyState
 cost_compile keyedDigestC := keyedDigest
 cost_compile keyedEvaluationsOfC measure fun _ _ _ l ↦ l.length := keyedEvaluationsOf
