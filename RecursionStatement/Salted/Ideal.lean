@@ -63,9 +63,9 @@ the most evaluations of checking its records; here `Q` is the adversary's calls 
 `w` bounds the evaluations of checking its records.
 
 **Awareness with the list read off the queries.** In the experiment of the proof game the list is
-not the records' list but the adversary's queries: the messages whose keyed input under the seed has
-its whole sponge path among the adversary's forward queries (`queriedList seed T` of its transcript
-`T`). The answers are those the experiment saw (`seenAnswers`): the check's, then the Keccak-256
+not the records' list but the adversary's queries: the messages whose keyed input under the seed is
+among the Keccak-256 evaluations leanVM's extractor reads off the adversary's transcript `T`
+(`queriedList seed T`). The answers are those the experiment saw (`seenAnswers`): the check's, then the Keccak-256
 evaluations of the adversary's transcript. With `e = Q + w`:
 
 * `SaltedAwarenessRpm`: awareness is broken at some proof of the records (`BreaksAwarenessWith`:
@@ -249,8 +249,9 @@ def SaltedLocalGamesRpm : Prop :=
 /-! ## Awareness with the list read off the queries -/
 
 /-- **The list read off a transcript under `seed`**: the messages `x` whose keyed input
-`seed ‖ 0^240 ‖ x` is an input of the transcript's Keccak-256 evaluations (`transcriptInputs`),
-that is, whose whole sponge path is a chain of the transcript's forward queries. -/
+`seed ‖ 0^240 ‖ x` is an input of the transcript's Keccak-256 evaluations (`transcriptInputs`, as
+leanVM's extractor reads them): a sponge path of forward queries from the zero state, each the
+query that first fixed its edge and each extending the newest path whose state has its capacity. -/
 def queriedList (seed : Digest) (T : PermutationTranscript) : List Bytes :=
   (transcriptInputs T).filterMap fun y ↦
     if y.take 272 = digestBytes seed ++ List.replicate 240 0 then some (y.drop 272) else none
@@ -329,8 +330,9 @@ the query group of a level whose committed word the list does not hold completel
 the experiment saw and the list read off the adversary's transcript under the seed, with
 probability at most `(Q + w)·2^-128 + 10(Q + w)²·2^-256 + (Q + w)²·2^-508`.
 
-So with the list the log of the adversary's queries (the inputs of the keyed hash whose whole
-chains of permutation calls it made), awareness holds except with this probability, and in the
+So with the list the log of the adversary's queries (the inputs of the keyed hash whose chains of
+permutation calls it made, as leanVM's extractor reads its transcript), awareness holds except with
+this probability, and in the
 ideal model the awareness event of the theorem's statement, at the proofs the adversary outputs as
 records, needs no knowledge assumption. -/
 def SaltedAwarenessRpm : Prop :=
@@ -348,8 +350,8 @@ permutation**: as `SaltedQueriedEventsRpm`, with the list under the seed the lis
 adversary's transcript followed by the list of its proof records, with probability at most
 `(Q + w)·2^-128 + 10(Q + w)²·2^-256 + (Q + w)²·2^-508`.
 
-So the list may hold, besides what the adversary queried, any inputs it outputs, inputs it did not
-query among them: listing more breaks none of the events. -/
+So the bound holds at the list read off the queries with any inputs the adversary adds to it, inputs
+it did not query among them. -/
 def SaltedJoinedListRpm : Prop :=
   ∀ (G : SaltedGuest) (B : Salt × Digest → OracleComp Common.RandomPermutationOracles Records)
     (Q : ℕ), (∀ x, Common.QueryCostAtMost (B x) Common.permutationCallCost Q) →
