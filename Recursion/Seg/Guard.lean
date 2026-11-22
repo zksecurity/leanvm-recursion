@@ -146,7 +146,6 @@ theorem keccakPartB_pastCommitted (σ σ' : Segments) (prog : LeanIsaProgram) (s
     · have e' : k₂.isEmpty = false := by simpa using hk₂
       simp only [bindB, hk, e', Bool.false_eq_true, ↓reduceIte]
 
-set_option maxRecDepth 8000 in
 /-- **After the first product read, the doom at two segment functions is the guard of the public
 input and leanVM's doom.** -/
 theorem restPubB_afterProduct : SegmentDoomAfterProduct := by
