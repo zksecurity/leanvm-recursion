@@ -381,12 +381,12 @@ noncomputable def birthday (evaluations : ℝ≥0∞) : ℝ≥0∞ :=
   evaluations ^ 2 * (2⁻¹ ^ 256 + 2⁻¹ ^ 508)
 
 /-- **The stored-data term** for `bits` bits of data computed before the salt was drawn, at
-`evaluations` evaluations of Keccak-f[1600]: `24 · (bits + 512) · evaluations · 2^-256`, what the
+`evaluations` evaluations of Keccak-f[1600]: `25 · (bits + 512) · evaluations · 2^-256`, what the
 data can add to a game's chance. It is the price of the transfer of Coretti, Dodis and Guo from
 `bits` bits of data about the permutation to values of it fixed in advance, which one of the
 evaluations meets with chance about `2^-256` each. -/
 noncomputable def storedData (bits : ℕ) (evaluations : ℝ≥0∞) : ℝ≥0∞ :=
-  24 * (bits + 512) * evaluations * 2⁻¹ ^ 256
+  25 * (bits + 512) * evaluations * 2⁻¹ ^ 256
 
 /-- **The density of a proof's challenge groups**: `2^-128`. At every group of a proof's challenges,
 discounted by the proof of work before it, the share of challenges bad on the group's boundary
