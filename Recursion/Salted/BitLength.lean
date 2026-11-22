@@ -1,7 +1,7 @@
 /-
   Recursion.Salted.BitLength
 
-  The reduction program's bit length is at most the adversary's and the bits the reduction adds.
+  Codes of shifted and appended bodies, and the binary digits of a sum.
 -/
 
 module
@@ -10,15 +10,13 @@ public import Recursion.Salted.Shift
 public import Mathlib.Data.Nat.Size
 
 /-!
-# The reduction program's bit length
+# Codes of shifted bodies
 
 A function index is coded as its distance from the function that holds it, so a shifted body at the
-shifted index has the code of the body (`termCode_shift`, `bodiesCode_shift`). The reduction
-program's code is the code of the count of its functions, the entry's code, then the codes of the
-records writer's, the extractor's and the adversary's bodies, each as in its own program
-(`programCode_reductionProgram`). The count `8 + |T| + |A|` has at most the binary digits of
-`8 + |T|` and of `|A|` together (`bits_length_add_le`), which gives
-**`bits_reductionProgram_le`**: `ℓ(B) ≤ ℓ(A) + reductionBits T depth`.
+shifted index has the code of the body (`termCode_shift`, `bodiesCode_shift`); the code of appended
+bodies is the codes one after the other (`bodiesCode_append`). A number `n` has a code of
+`2 · |bits n| + 1` bits (`natCode_length`), and a sum has at most the binary digits of its terms
+together (`bits_length_add_le`).
 -/
 
 namespace Recursion.Salted
@@ -121,38 +119,6 @@ theorem toList_shift (k : ℕ) (P : MachineProgram) :
     (P.shift k).toList = P.toList.map (Term.shift k) := by
   simp [MachineProgram.shift]
 
-/-! ## The reduction program's code -/
-
-/-- **The reduction program's code**: the count of its functions, the entry's code, then the codes
-of the writer's, the extractor's and the adversary's bodies, each as in its own program. -/
-theorem programCode_reductionProgram (A T : MachineProgram) (depth : ℕ) :
-    let writerIndex := 1
-    let extractorIndex := writerIndex + recordsWriter.toList.length
-    let adversaryIndex := extractorIndex + T.toList.length
-    programCode (reductionProgram A T depth) =
-      natCode (adversaryIndex + A.toList.length) ++
-        termCode 0 (reductionEntry depth writerIndex extractorIndex adversaryIndex) ++
-        bodiesCode 0 recordsWriter.toList ++ bodiesCode 0 T.toList ++ bodiesCode 0 A.toList := by
-  intro writerIndex extractorIndex adversaryIndex
-  have hB : (reductionProgram A T depth).toList =
-      [reductionEntry depth writerIndex extractorIndex adversaryIndex] ++
-        recordsWriter.toList.map (Term.shift writerIndex) ++
-        T.toList.map (Term.shift extractorIndex) ++ A.toList.map (Term.shift adversaryIndex) := by
-    simp only [reductionProgram, Array.toList_append, toList_shift, List.cons_append,
-      List.nil_append]
-    rfl
-  have hlen : (reductionProgram A T depth).toList.length = adversaryIndex + A.toList.length := by
-    rw [hB]
-    simp only [List.length_append, List.length_map, List.length_cons, List.length_nil]
-    omega
-  rw [programCode, hlen, hB, bodiesCode_append, bodiesCode_append, bodiesCode_append]
-  simp only [List.length_append, List.length_map, List.length_cons, List.length_nil]
-  rw [show (0 + (0 + 1) : ℕ) = 0 + writerIndex from rfl, bodiesCode_shift,
-    show 0 + (0 + 1 + recordsWriter.toList.length) = 0 + extractorIndex by rfl, bodiesCode_shift,
-    show 0 + (0 + 1 + recordsWriter.toList.length + T.toList.length) = 0 + adversaryIndex by rfl,
-    bodiesCode_shift]
-  simp only [bodiesCode, List.append_assoc, List.nil_append]
-
 /-! ## The bound -/
 
 theorem natCode_length (n : ℕ) : (natCode n).length = 2 * n.bits.length + 1 := by
@@ -180,20 +146,6 @@ theorem bits_length_add_le (a b : ℕ) : (a + b).bits.length ≤ a.bits.length +
       calc 2 = 2 ^ 1 := rfl
         _ ≤ 2 ^ b.size := Nat.pow_le_pow_right (by norm_num) hsb
     nlinarith
-  omega
-
-/-- **The reduction program's bit length** is at most the adversary's and the bits the reduction
-adds to it. -/
-theorem bits_reductionProgram_le (A T : MachineProgram) (depth : ℕ) :
-    (reductionProgram A T depth).bits ≤ A.bits + reductionBits T depth := by
-  unfold MachineProgram.bits reductionBits
-  rw [programCode_reductionProgram]
-  simp only [programCode, List.length_append, natCode_length]
-  have := bits_length_add_le (1 + recordsWriter.toList.length + T.toList.length) A.toList.length
-  have hT : (bodiesCode 0 T.toList).length ≤ T.bits := by
-    simp [MachineProgram.bits, programCode]
-  have hW : (bodiesCode 0 recordsWriter.toList).length ≤ recordsWriter.bits := by
-    simp [MachineProgram.bits, programCode]
   omega
 
 end

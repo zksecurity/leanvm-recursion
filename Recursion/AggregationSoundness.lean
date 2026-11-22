@@ -32,6 +32,10 @@ at most `2^100` bits and a work of at most `2^120`, the probability is at most
 with `work = aggregationWork time proofs size`, the reduction's time and half of it. The end theorem
 is its rounding.
 
+**The figures** (`aggregationFigures`): at `2^60` steps and at most `2^100` bits, at most `2^-61`
+for `40` proofs and outputs of size at most `2^45`, `2^-59` for `273` and `2^48`, and `2^-57` for
+`1,300` and `2^50`.
+
 **The definitions it names here.**
 
 * `aggregationExtractor G`: the program that extracts the tree, the salted tree extractor
@@ -117,5 +121,48 @@ theorem aggregationSoundness (G : SaltedGuest) (hG : G.Correct)
     refine (aggregationSoundnessExact G hG hKeccak A time proofs size
       (hW.trans (by norm_num : (2 : ℕ) ^ 106 ≤ 2 ^ 120)) hBits).trans ?_
     exact Bounded.exact_le_line hWork hProofs hp1 (by omega)
+
+/-- A one-line bound at a total work of at most `2^k`: at most `2^-(122 - k)`. -/
+theorem line_le_of_le {V k : ℕ} (hk : k ≤ 122) (hV : V ≤ 2 ^ k) :
+    (V : ℝ≥0∞) * 2⁻¹ ^ 122 ≤ 2⁻¹ ^ (122 - k) := by
+  rw [two_inv_pow_eq_mul (122 - k) k, show 122 - k + k = 122 by omega]
+  gcongr
+  exact_mod_cast hV
+
+/-- **The figures**: for a correct salted guest under the hypothesis on Keccak, an adversary of at
+most `2^100` bits running `2^60` steps passes the event with at most `40` proofs and an output of
+size at most `2^45` with probability at most `2^-61`, with `273` proofs and `2^48` at most
+`2^-59`, and with `1,300` proofs and `2^50` at most `2^-57`. -/
+theorem aggregationFigures (G : SaltedGuest) (hG : G.Correct)
+    (hKeccak : ∀ (game : Game) (time bits : ℕ),
+      game.advantage G keccakF time bits ≤ 2 * 𝔼[f | game.advantage G f time bits])
+    (A : OracleProgram) (hBits : A.bits ≤ 2 ^ 100) :
+    Pr[salt | ∃ output ∈ A.output G keccakF salt (2 ^ 60),
+        RootAccepted G salt output ∧ Aware G salt output ∧
+        proofCount G salt output ≤ (40 : ℕ) ∧ output.size ≤ 2 ^ 45 ∧
+        ¬ WitnessesExtracted G salt output] ≤ 2⁻¹ ^ 61 ∧
+    Pr[salt | ∃ output ∈ A.output G keccakF salt (2 ^ 60),
+        RootAccepted G salt output ∧ Aware G salt output ∧
+        proofCount G salt output ≤ (273 : ℕ) ∧ output.size ≤ 2 ^ 48 ∧
+        ¬ WitnessesExtracted G salt output] ≤ 2⁻¹ ^ 59 ∧
+    Pr[salt | ∃ output ∈ A.output G keccakF salt (2 ^ 60),
+        RootAccepted G salt output ∧ Aware G salt output ∧
+        proofCount G salt output ≤ (1300 : ℕ) ∧ output.size ≤ 2 ^ 50 ∧
+        ¬ WitnessesExtracted G salt output] ≤ 2⁻¹ ^ 57 := by
+  have line : ∀ (proofs size k : ℕ), 2 ^ 60 + 2 ^ 52 * proofs + 2 ^ 14 * size ≤ 2 ^ 100 →
+      proofs ≤ 2 ^ 15 → k ≤ 122 → 2 ^ 60 + 2 ^ 52 * proofs + 2 ^ 14 * size ≤ 2 ^ k →
+      Pr[salt | ∃ output ∈ A.output G keccakF salt (2 ^ 60),
+        RootAccepted G salt output ∧ Aware G salt output ∧
+        proofCount G salt output ≤ proofs ∧ output.size ≤ size ∧
+        ¬ WitnessesExtracted G salt output] ≤ 2⁻¹ ^ (122 - k) := by
+    intro proofs size k hW hP hk hV
+    refine (aggregationSoundness G hG hKeccak A (2 ^ 60) proofs size hW hBits hP).trans ?_
+    have e : (((2 ^ 60 : ℕ) : ℝ≥0∞) + 2 ^ 52 * proofs + 2 ^ 14 * size) =
+        ((2 ^ 60 + 2 ^ 52 * proofs + 2 ^ 14 * size : ℕ) : ℝ≥0∞) := by push_cast; ring
+    rw [e]
+    exact line_le_of_le hk hV
+  exact ⟨line 40 (2 ^ 45) 61 (by norm_num) (by norm_num) (by norm_num) (by norm_num),
+    line 273 (2 ^ 48) 63 (by norm_num) (by norm_num) (by norm_num) (by norm_num),
+    line 1300 (2 ^ 50) 65 (by norm_num) (by norm_num) (by norm_num) (by norm_num)⟩
 
 end Recursion

@@ -54,8 +54,8 @@ every input, `w` and salt, with `e = Q + w`:
 A bound for every salt is a bound for a uniformly random salt.
 
 **The hypothesis at these games** (`SaltedLocalGamesRpm`): with `e = Q + w` and any bit length `S`,
-the four probabilities are at most the bounds of the hypothesis of `SaltedAggregationSoundness`,
-`collisionBound S e` and `zeroTestBound δ S e` at the game's density. It follows from the four end
+the four probabilities are at most `collisionBound S e` and `zeroTestBound δ S e` at the game's
+density. It follows from the four end
 statements and the comparison of the bounds
 (`IdealBoundsWithinHypothesis`): each ideal bound is at most the hypothesis's bound at the same
 `e` and every `S`. In the hypothesis `e` is a program's budget over the steps of one evaluation plus

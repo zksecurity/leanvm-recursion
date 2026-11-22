@@ -7,7 +7,9 @@
 
 module
 
-public import Recursion.Bounded.Reduction
+public import Recursion.Salted.Reduction
+public import Recursion.Salted.BitLength
+public import Recursion.Bounded.Evaluations
 
 /-!
 # The oracle reduction

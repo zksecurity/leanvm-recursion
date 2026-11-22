@@ -36,8 +36,8 @@ calls of `π` and `π⁻¹` on every advice, salt and seed, and `6(S + 512)e + e
 have at most `w` evaluations and win the collision game with probability at most
 `collisionBound S e`, the batching game at most `zeroTestBound batchingError S e`, the membership
 game at most `zeroTestBound membershipError S e`, and the game of a proof's challenge groups at most
-`zeroTestBound proofError S e`. These are the bounds of the hypothesis of
-`SaltedAggregationSoundness`, at each of its four games.
+`zeroTestBound proofError S e`. These bound each game's ideal advantage (`Game.idealAdvantage`)
+in the proof of the end theorem.
 -/
 
 namespace Recursion.Salted
@@ -81,10 +81,8 @@ calls of `π` and `π⁻¹` on every advice, salt and seed, and `w` with `6(S + 
 `e = Q + w`, the records have at most `w` evaluations and win the collision game with probability
 at most `collisionBound S e`, the batching game at most `zeroTestBound batchingError S e`, the
 membership game at most `zeroTestBound membershipError S e`, and the game of a proof's challenge
-groups at most `zeroTestBound proofError S e`. These are the bounds that the hypothesis of
-`SaltedAggregationSoundness` assumes at these four games, for a program of `S` bits and effort `e`:
-here the advice is counted in bits and the effort in calls of `π` and `π⁻¹`, `Q` of the second
-stage and at most `w` of checking its records. -/
+groups at most `zeroTestBound proofError S e`. The advice is counted in bits and the effort in
+calls of `π` and `π⁻¹`, `Q` of the second stage and at most `w` of checking its records. -/
 def SaltedLocalGamesAdvice : Prop :=
   ∀ (G : SaltedGuest) (S : ℕ) (f : Equiv.Perm KeccakState → BitVec S)
     (A : BitVec S → Salt × Digest → OracleComp Common.RandomPermutationOracles Records) (Q : ℕ),

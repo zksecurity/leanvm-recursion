@@ -43,9 +43,8 @@ queries with their answers (`presetLoggedExperiment`, through `withTranscript`):
 
 **With advice** (`SaltedChainEventsAdvice`, `SaltedChainAwarenessAdvice`), in the experiment whose
 second stage holds `S` bits computed from all of `π` (`adviceLoggedExperiment`): at most
-`zeroTestBound proofError S e + 6e²·2^-256 + 2e²·2^-508` for `6(S + 512)e + e ≤ 2^590`, the bound of
-the hypothesis of `SaltedAggregationSoundness` at the proof game with `20` for its `14` and `4` for
-its `2`. The transfer of Coretti, Dodis and Guo (`AdviceTransfer`) at `γ = 2^-256` makes it of the
+`zeroTestBound proofError S e + 6e²·2^-256 + 2e²·2^-508` for `6(S + 512)e + e ≤ 2^590`, the proof
+game's bound with `20` for its `14` and `4` for its `2`. The transfer of Coretti, Dodis and Guo (`AdviceTransfer`) at `γ = 2^-256` makes it of the
 preset bound at `P₀ = 6(S + 512)e` (`ChainBoundsWithinAdvice`).
 
 So for an ideal permutation a prover that lists the keyed inputs it hashed after the salt was

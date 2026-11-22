@@ -15,9 +15,14 @@ public import Recursion.Seg.Test
 public import Recursion.Seg.Guard
 public import Recursion.Seg.Sparse
 public import Recursion.Seg.Perm
-public import Recursion.Salted.Soundness
 public import Recursion.Salted.Evaluations
 public import Recursion.Extractor.Replay
+public import Recursion.Bounded.Event
+public import Recursion.Bounded.Bits
+public import Recursion.Bounded.Code
+public import Recursion.Extractor.StepCap
+public import Recursion.NodeExtractor.Accepted
+public import Recursion.ErasureTree.Extracts
 public import Recursion.Extractor.FrontDoom
 public import Recursion.Extractor.TheoremE
 public import Recursion.Extractor.LargerQ
@@ -34,7 +39,6 @@ public import Recursion.ErasureCost.Figures
 public import Recursion.ErasureCost.MarkedCost
 public import Recursion.ErasureCost.IndexCost
 public import Recursion.ErasureCost.BackwardEq
-public import Recursion.ErasureTree.Figures
 public import Recursion.NodeExtractor.WhirCost
 public import Recursion.NodeExtractor.WhirOpening
 public import Recursion.NodeExtractor.GkrCost
@@ -45,59 +49,41 @@ public import Recursion.NodeExtractor.BusCost
 public import Recursion.NodeExtractor.LayoutCost
 public import Recursion.NodeExtractor.Front
 public import Recursion.NodeExtractor.FrontCost
-public import Recursion.NodeExtractor.Soundness
-public import Recursion.NodeExtractor.Figures
 
 /-!
 # The end theorems
 
-`saltedNodeProgramSoundness` is the end statement: soundness of salted aggregation for the Lean
-model of leanVM with a published salt, with no hypothesis on a program besides the salted guest's.
-Its general forms are `saltedNodeExtractorSoundness`, at the node extractor program
-`nodeExtractorOf G S` for a bound `S` on the size of the proofs the deferring verifier accepts,
-`saltedTreeExtractorSoundness`, at any node extractor, and `saltedAggregationSoundness`, at any tree
-extractor. The ideal-model statements behind its
-hypothesis on Keccak and behind awareness are pinned in `Recursion/IdealTheorems.lean`.
+The end theorem, `aggregationSoundness` (`Recursion/AggregationSoundness.lean`), and its exact form
+`aggregationSoundnessExact` rest on the ideal-model theorems, which are not modules; they are
+pinned in `Recursion/IdealTheorems.lean` with the ideal-model statements behind them. This file
+pins the parts that are modules.
 
-`saltedNodeProgramSoundness` is `saltedTreeExtractorSoundness` at the node extractor program
-`nodeExtractorOf G acceptedProofSize` (`Recursion/NodeExtractor/`), with no hypothesis on a program
-besides the guest's: the verifiers with a second public digest accept only proofs of the accepted
-shape (`acceptedProofShape`), whose size is at most `acceptedProofSize = 706579`
-(`acceptedProofSizeFigure`), so every proof the deferring verifier accepts under a seed's keyed hash
-has at most that size (`acceptedProofsWithin`). `saltedNodeProgramFigures` is the bounds `2^-63`,
-`2^-60` and `2^-58` at that node extractor. Their axioms are Lean's three.
+The extraction behind the end theorem: the salted tree extractor program (`Recursion/ErasureTree/`)
+at the node extractor program `nodeExtractorOf G acceptedProofSize` (`Recursion/NodeExtractor/`).
+`saltedTreeExtractorExtracts` is the tree extractor: the program, whose budget is `saltedTreeBudget`
+(`RecursionStatement/Salted/TreeProgram.lean`), extracts the salted tree's distinct nodes
+(`TreeExtractor.Extracts`). Its parts are pinned with it: the index of the list under the keyed
+hash (`keyedIndexCompiled`, within `keyedIndexPrice`), the node table's walk listing the distinct
+nodes (`nodeTableDistinct`), and the validity for both digests of what the extractor of the verifier
+with a second public digest returns (`secondDigestExtractorValid`). The verifiers with a second
+public digest accept only proofs of the accepted shape (`acceptedProofShape`), whose size is at most
+`acceptedProofSize = 706579` (`acceptedProofSizeFigure`), so every proof the deferring verifier
+accepts under a seed's keyed hash has at most that size (`acceptedProofsWithin`).
 
-`saltedTreeExtractorSoundness` is soundness of salted aggregation with the salted tree extractor
-program (`Recursion/ErasureTree/`), without a hypothesis on a tree extractor: for a knowledge-sound
-salted guest whose decoder decodes within `B` and `C` (`SaltedGuest.DecodesWithin`) and a node
-extractor that extracts for it (`NodeExtractor.Extracts`: a program of the cost machine computing
-the erasure-decoding extractor of the verifier with a second public digest at a node, within its
-price), the bound of `saltedAggregationSoundness` holds at the reduction's budget with the
-extractor's budget formula (`saltedReductionBudget`, `saltedTreeBudget` in
-`RecursionStatement/Salted/TreeProgram.lean`). `saltedTreeExtractorExtracts` is the tree extractor
-it rests on: the program, whose budget is `saltedTreeBudget`, extracts the salted tree's distinct
-nodes (`TreeExtractor.Extracts`). Its parts are pinned with it: the index of the list under the
-keyed hash (`keyedIndexCompiled`, within `keyedIndexPrice`), the node table's walk listing the
-distinct nodes (`nodeTableDistinct`), and the validity for both digests of what the extractor of
-the verifier with a second public digest returns (`secondDigestExtractorValid`). The figures at
-leanVM's largest shape (`RecursionStatement/Salted/Figures.lean`) are pinned as
-`saltedTreeExtractorBudgetFigures`, the extractor's budget at trees of `40`, `273` and `1,300`
-distinct nodes, and `saltedTreeExtractorFigures`, the resulting bounds `2^-63`, `2^-60` and
-`2^-58`. Their axioms are Lean's three.
+The reduction behind the end theorem (`Recursion/Bounded/`): on the event, the oracle reduction's
+checked records win one of the four games against Keccak-f[1600] within the reduction's time
+(`event_wins`); every execution leanVM's extractor returns has at most `2^30` steps
+(`extractE_stepCount_le`); the oracle reduction adds at most the guest decoder's bits and `2^46` to
+the adversary's program (`oracleReductionBits_le`); a program's code determines it
+(`programCode_injective`); and a program has at most `(4w + 130)(size + 1)` bits where its tags,
+positions, indices and counts have at most `w` binary digits (`bits_le_size`). Their axioms are
+Lean's three.
 
 **The salted leanVM**, its guest a parameter (`RecursionStatement/Salted/`). `saltedTreeRecordsWin`
 (`SaltedTreeRecordsWin`): for a knowledge-sound salted guest, every salt and tree output, an
 accepted root whose claims the tree extracted under the salt's seed with the erasure-decoding
 extractor does not hold, with awareness not broken, makes the records of every list of that tree's
-distinct nodes win one of the four local games. `saltedReduction` (`SaltedReduction`): for a tree
-extractor program that outputs the salted tree's distinct nodes within its budget at a number of
-nodes, the probability over the salt of that event for an adversary program, on trees of at most
-that many distinct nodes, is at most the sum of the reduction program's winning probabilities in the
-local games, the reduction program running the adversary, the extractor and the records writer.
-`saltedAggregationSoundness` (`SaltedAggregationSoundness`): under the hypothesis on Keccak on the
-local games, written out, the event has probability at most the bound with the numbers `2^-128` and
-`2^-177`, at the adversary's bit length and the bits the reduction adds
-(`bits_reductionProgram_le`). They rest on the statement about one proof for the
+distinct nodes win one of the four local games. It rests on the statement about one proof for the
 erasure-decoding extractor (`erasureCore`) at the verifier with a second public digest and the
 answers under the salt's seed and the salted tree (`tree_soundAt`). `recordsCheckWithinEvaluations`
 (`RecordsCheckWithinEvaluations`): the challenger's check of any records, its calls to Keccak-256
@@ -261,10 +247,6 @@ example : RootAbsorbedBeforeChallenge :=
 
 /-- The salted statements, checked against the statement library. -/
 example : Salted.SaltedTreeRecordsWin := Salted.saltedTreeRecordsWin
-
-example : Salted.SaltedReduction := Salted.saltedReduction
-
-example : Salted.SaltedAggregationSoundness := Salted.saltedAggregationSoundness
 
 example : Salted.RecordsCheckWithinEvaluations := Salted.recordsCheckWithinEvaluations
 
@@ -551,14 +533,6 @@ theorem erasureBackwardFigures :
     ErasureCost.levelPrice_12_13, ErasureCost.levelPrice_8_16, ErasureCost.levelPrice_4_19,
     ErasureCost.backwardPrice_30_4, ErasureCost.backwardTopPrice_30_4⟩
 
-open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile in
-/-- **Soundness of salted aggregation with the salted tree extractor program**: for a
-knowledge-sound salted guest whose decoder decodes within its bounds and a node extractor that
-extracts for it, the bound of `saltedAggregationSoundness`, at the reduction's budget with the
-salted tree extractor's budget formula. -/
-theorem saltedTreeExtractorSoundness : Salted.SaltedAggregationSoundnessOfNodeExtractor :=
-  ErasureTree.saltedAggregationSoundnessOfNodeExtractor
-
 /-- **The salted tree extractor**: for a knowledge-sound salted guest whose decoder decodes within
 `B` and `C` and a node extractor that extracts for it, the program `treeProgramOf G X` with the
 budget `saltedTreeBudget G X B C` extracts the salted tree's distinct nodes. -/
@@ -614,17 +588,6 @@ theorem secondDigestExtractorValid (prog : LeanVM.Semantics.LeanIsaProgram)
     (h : extractE (SecondDigest.seededSecondDigest prog input) hash pre perm π = some t) :
     SecondDigest.ValidExecution₂ prog input t :=
   ErasureTree.extractE_valid₂ h
-
-/-- **The salted tree extractor's budget at leanVM's largest shape**: at most `9·2^60`, `2^66` and
-`9·2^65` at trees of `40`, `273` and `1,300` distinct nodes on outputs of size at most `2^45`,
-`2^48` and `2^50`, within the figures' bounds. -/
-theorem saltedTreeExtractorBudgetFigures : Salted.SaltedTreeBudgetFigures :=
-  ErasureTree.saltedTreeBudgetFigures
-
-/-- **Soundness of salted aggregation at the figures**: with the salted tree extractor program, at
-`keccakCost = 1`, adversaries of budget at most `2^60`, at most `2^-63`, `2^-60` and `2^-58` at
-the three trees. -/
-theorem saltedTreeExtractorFigures : Salted.SaltedFigures := ErasureTree.saltedFigures
 
 /-! ## The verifier's run at a node, phase by phase -/
 
@@ -1024,26 +987,6 @@ theorem nodeExtractorExtracts (G : Salted.SaltedGuest) (S : ℕ)
     NodeExtractor.nodeExtractorOf_price G S, NodeExtractor.nodeExtractorOf_acceptedPrice G S,
     NodeExtractor.nodeExtractorOf_acceptedSize G S⟩
 
-/-- **Soundness of salted aggregation with the tree extractor and node extractor programs**, at a
-bound on the size of the proofs the deferring verifier accepts: `saltedTreeExtractorSoundness` at
-`nodeExtractorOf G S`, with no hypothesis on a program. -/
-theorem saltedNodeExtractorSoundness : NodeExtractor.SaltedAggregationSoundnessOfAcceptedSize :=
-  NodeExtractor.saltedAggregationSoundnessOfAcceptedSize
-
-open LeanVM.Semantics in
-/-- **The node extractor's price, evaluated**: at an index of at most `51` levels, the price at a
-proof's size `s` is at most `nodeConst + 1589 · s`, and `nodeConst + 1589 · 2^20 ≤ 2^54`. -/
-theorem nodeExtractorPriceFigure (prog : LeanIsaProgram) (D : ℕ) (hD : D ≤ 51) (s : ℕ) :
-    NodeExtractor.nodeBudget prog D s ≤ NodeExtractor.nodeConst + 1589 * s ∧
-      NodeExtractor.nodeConst + 1589 * 2 ^ 20 ≤ 2 ^ 54 :=
-  ⟨NodeExtractor.nodeBudget_le prog hD s, NodeExtractor.nodeConst_le⟩
-
-/-- **The figures at the node extractor**: at most `2^-63` for trees of `40` distinct nodes on
-outputs of size at most `2^45`, `2^-60` for `273` on `2^48`, `2^-58` for `1,300` on `2^50`, at
-`nodeExtractorOf G S` for a bound `S ≤ 2^20` on the accepted proofs' size. -/
-theorem saltedNodeExtractorFigures : NodeExtractor.SaltedNodeFigures :=
-  NodeExtractor.saltedNodeFigures
-
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
   LeanVM.Protocol.Verifier in
 /-- **The verifiers with a second public digest accept only proofs of the accepted shape**: over
@@ -1076,18 +1019,6 @@ theorem acceptedProofsWithin (G : Salted.SaltedGuest) :
     NodeExtractor.AcceptedWithin G NodeExtractor.acceptedProofSize :=
   NodeExtractor.acceptedWithin G
 
-/-- **Soundness of salted aggregation with the tree extractor and node extractor programs**:
-`saltedTreeExtractorSoundness` at `nodeExtractorOf G acceptedProofSize`, with no hypothesis on a
-program besides the guest's. -/
-theorem saltedNodeProgramSoundness : NodeExtractor.SaltedAggregationSoundnessOfNodeProgram :=
-  NodeExtractor.saltedAggregationSoundnessOfNodeProgram
-
-/-- **The figures at the node extractor program**: at most `2^-63` for trees of `40` distinct nodes
-on outputs of size at most `2^45`, `2^-60` for `273` on `2^48`, `2^-58` for `1,300` on `2^50`, at
-`nodeExtractorOf G acceptedProofSize`. -/
-theorem saltedNodeProgramFigures : NodeExtractor.SaltedNodeProgramFigures :=
-  NodeExtractor.saltedNodeProgramFigures
-
 end NodeExtractorPins
 
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.Verifier in
@@ -1116,14 +1047,6 @@ theorem commitStackCompiled (P : Cost.MachineProgram)
 end
 end Recursion
 
-/-- info: 'Recursion.Salted.saltedAggregationSoundness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.Salted.saltedAggregationSoundness
-
-/-- info: 'Recursion.Salted.saltedReduction' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.Salted.saltedReduction
-
 /-- info: 'Recursion.Salted.saltedTreeRecordsWin' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Recursion.Salted.saltedTreeRecordsWin
@@ -1131,10 +1054,6 @@ end Recursion
 /-- info: 'Recursion.Salted.recordsCheckWithinEvaluations' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Recursion.Salted.recordsCheckWithinEvaluations
-
-/-- info: 'Recursion.Salted.bits_reductionProgram_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.Salted.bits_reductionProgram_le
 
 /-- info: 'Recursion.Salted.tree_soundAt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -1408,10 +1327,6 @@ end Recursion
 #guard_msgs in
 #print axioms Recursion.ErasureCost.levelMC_cost
 
-/-- info: 'Recursion.saltedTreeExtractorSoundness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.saltedTreeExtractorSoundness
-
 /-- info: 'Recursion.saltedTreeExtractorExtracts' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Recursion.saltedTreeExtractorExtracts
@@ -1427,14 +1342,6 @@ end Recursion
 /-- info: 'Recursion.secondDigestExtractorValid' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Recursion.secondDigestExtractorValid
-
-/-- info: 'Recursion.saltedTreeExtractorBudgetFigures' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.saltedTreeExtractorBudgetFigures
-
-/-- info: 'Recursion.saltedTreeExtractorFigures' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.saltedTreeExtractorFigures
 
 /-- info: 'Recursion.whirOpeningCompiled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
@@ -1544,18 +1451,6 @@ end Recursion
 #guard_msgs in
 #print axioms Recursion.nodeExtractorExtracts
 
-/-- info: 'Recursion.saltedNodeExtractorSoundness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.saltedNodeExtractorSoundness
-
-/-- info: 'Recursion.nodeExtractorPriceFigure' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.nodeExtractorPriceFigure
-
-/-- info: 'Recursion.saltedNodeExtractorFigures' depends on axioms: [propext, Classical.choice, Quot.sound] -/
-#guard_msgs in
-#print axioms Recursion.saltedNodeExtractorFigures
-
 /-- info: 'Recursion.acceptedProofShape' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Recursion.acceptedProofShape
@@ -1568,10 +1463,22 @@ end Recursion
 #guard_msgs in
 #print axioms Recursion.acceptedProofsWithin
 
-/-- info: 'Recursion.saltedNodeProgramSoundness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Recursion.Bounded.event_wins' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms Recursion.saltedNodeProgramSoundness
+#print axioms Recursion.Bounded.event_wins
 
-/-- info: 'Recursion.saltedNodeProgramFigures' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Recursion.extractE_stepCount_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms Recursion.saltedNodeProgramFigures
+#print axioms Recursion.extractE_stepCount_le
+
+/-- info: 'Recursion.Bounded.oracleReductionBits_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.Bounded.oracleReductionBits_le
+
+/-- info: 'Recursion.Salted.programCode_injective' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.Salted.programCode_injective
+
+/-- info: 'Recursion.Bounded.bits_le_size' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.Bounded.bits_le_size

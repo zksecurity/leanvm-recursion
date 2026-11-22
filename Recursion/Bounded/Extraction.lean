@@ -7,8 +7,13 @@
 
 module
 
-public import Recursion.NodeExtractor.Figures
-public import Recursion.Bounded.Reduction
+public import Recursion.NodeExtractor.Price
+public import Recursion.NodeExtractor.Accepted
+public import Recursion.ErasureTree.Extracts
+public import Recursion.ErasureTree.Bytecode
+public import Recursion.Salted.Reduction
+public import Recursion.Salted.BitLength
+public import Recursion.Bounded.Evaluations
 
 /-!
 # The extraction time

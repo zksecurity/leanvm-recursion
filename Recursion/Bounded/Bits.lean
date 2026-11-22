@@ -8,7 +8,7 @@
 module
 
 public import Recursion.ErasureTree.Top
-public import Recursion.ErasureTree.Figures
+public import Recursion.ErasureTree.Bytecode
 public import Recursion.NodeExtractor.Extractor
 public import Recursion.Salted.BitLength
 

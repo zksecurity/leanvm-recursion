@@ -11,7 +11,8 @@ public import Recursion.Bounded.Tree
 public import Recursion.ErasureTree.Sizes
 public import RecursionStatement.Salted.TreeProgram
 public import Recursion.NodeExtractor.Accepted
-public import Recursion.ErasureTree.Figures
+public import Recursion.ErasureTree.Bytecode
+public import Recursion.ErasureTree.DecodeRun
 
 /-!
 # The weight of a tree's records

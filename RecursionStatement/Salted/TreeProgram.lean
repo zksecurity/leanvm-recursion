@@ -53,14 +53,6 @@ most a child's (`childKeySize`). A visit costs the table's test and the bookkeep
 extractor at the output's size, the decoder's bound `B`) is paid once, and every other node entered
 pays its decoding (`childDecodingPrice`: the node extractor's accepted price) and `16` visits of its
 children.
-
-**The end statement** (`SaltedAggregationSoundnessOfNodeExtractor`): `SaltedAggregationSoundness`
-with the tree extractor this program is, so without a hypothesis on a tree extractor. For a
-knowledge-sound salted guest whose decoder decodes within `B` and `C` and a node extractor that
-extracts for it there is a program of the cost machine at which, under the hypothesis on Keccak,
-the bad event's probability is at most the bound, at the reduction's budget with the salted tree
-extractor's budget formula (`saltedReductionBudget`) and at the bits the reduction adds with that
-program.
 -/
 
 namespace Recursion.Salted
@@ -235,59 +227,6 @@ def saltedTreeBudget (X : NodeExtractor) (B C depth nodes size : ℕ) : ℕ :=
       childDecodingPrice G X B C size) * nodes + 108
 
 /-! ## The end statement -/
-
-/-- **The most the salted tree extractor's budget is on the adversary's outputs**, over the salts:
-at the depth, `nodes` and the size of `A`'s output within its budget; `0` at a salt without
-output. -/
-noncomputable def saltedExtractorBudgetOn (X : NodeExtractor) (B C : ℕ) (A : MachineProgram)
-    (depth nodes budget : ℕ) : ℕ :=
-  Finset.univ.sup fun salt : Salt ↦
-    ((A.outputWithinBudget budget (encodeValue (saltInput G salt))).map fun output ↦
-      saltedTreeBudget G X B C depth nodes output.size).getD 0
-
-/-- **The reduction's budget with the salted tree extractor**, at the depth, for trees of at most
-`nodes` distinct nodes: the adversary's budget, the most the salted tree extractor's budget is on
-the adversary's outputs, the writer's budget at `nodes`, and `16` for the entry. -/
-noncomputable def saltedReductionBudget (X : NodeExtractor) (B C : ℕ) (A : MachineProgram)
-    (depth nodes budget : ℕ) : ℕ :=
-  budget + saltedExtractorBudgetOn G X B C A depth nodes budget + writerBudget nodes + 16
-
-/-- **Soundness of salted aggregation with the salted tree extractor program**: for a
-knowledge-sound salted guest whose decoder decodes within `B` and `C` and a node extractor that
-extracts for it, there is a program of the cost machine such that, if one Keccak-f evaluation takes
-`keccakCost` steps and for every program and budget each local game is won with probability at
-most its bound, then for every adversary program, depth, number of nodes and budget the root is
-accepted, a claim is not held, awareness is not broken and the tree has at most that many distinct
-nodes with probability at most `2e(2^-128 + 2^-177) + 44e²·2^-256 + 8e²·2^-508` and four advice
-terms, where `S` is the adversary's bit length and the bits the reduction with that program adds,
-and `e` the reduction's budget with the salted tree extractor's budget formula
-(`saltedReductionBudget`) over `keccakCost` plus the most evaluations of checking the reduction
-program's records. -/
-def SaltedAggregationSoundnessOfNodeExtractor : Prop :=
-  ∀ G : SaltedGuest, G.KnowledgeSound → ∀ B C : ℕ, G.DecodesWithin B C →
-    ∀ X : NodeExtractor, X.Extracts G → ∃ extractor : MachineProgram,
-    ∀ keccakCost : ℕ,
-    (∀ (P : MachineProgram) (budget : ℕ),
-      let S := P.bits
-      let e := (budget : ℝ≥0∞) / keccakCost + checkEvaluations G P budget
-      Pr[salt | ∃ r ∈ P.recordsOutput G budget salt, WinsCollision G salt r.collisions] ≤
-          collisionBound S e ∧
-        Pr[salt | ∃ r ∈ P.recordsOutput G budget salt, WinsProof G salt r.proofs] ≤
-          zeroTestBound proofError S e ∧
-        Pr[salt | ∃ r ∈ P.recordsOutput G budget salt, WinsBatching G salt r.batchings] ≤
-          zeroTestBound batchingError S e ∧
-        Pr[salt | ∃ r ∈ P.recordsOutput G budget salt, WinsMembership G salt r.matrices] ≤
-          zeroTestBound membershipError S e) →
-    ∀ (A : MachineProgram) (depth nodes budget : ℕ),
-      let P := reductionProgram A extractor depth
-      let budget' := saltedReductionBudget G X B C A depth nodes budget
-      let S := A.bits + reductionBits extractor depth
-      let e := (budget' : ℝ≥0∞) / keccakCost + checkEvaluations G P budget'
-      Pr[salt | ∃ o ∈ A.treeOutput budget (saltInput G salt), SaltedRootAccepted G salt o ∧
-          ¬ ClaimsHeldAt G salt depth o ∧ ¬ BreaksAwarenessAt G salt depth o ∧
-          AtMostDistinctNodes nodes (saltedTree G (seedOfSalt G.program salt) depth o)] ≤
-        2 * e * (2⁻¹ ^ 128 + 2⁻¹ ^ 177) + 44 * e ^ 2 * 2⁻¹ ^ 256 + 8 * e ^ 2 * 2⁻¹ ^ 508 +
-          4 * adviceBound S e
 
 end
 end Recursion.Salted

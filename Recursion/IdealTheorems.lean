@@ -14,18 +14,23 @@ import Recursion.Salted.Advice
 import Recursion.Salted.Ideal.Shadow
 import Recursion.Salted.Chain.Ideal
 import Recursion.Salted.Chain.Advice
+import Recursion.AggregationSoundness
 
 /-!
-# The ideal-model theorems
+# The ideal-model theorems and the end theorem
 
 This file is not a `module`: it imports leanVM's transfer to the random-permutation model, whose
 files are not modules.
 
+The end theorem, `aggregationSoundness`, its exact form `aggregationSoundnessExact` and the figures
+`aggregationFigures` (`Recursion/AggregationSoundness.lean`) rest on `adviceTheorems` through the
+four games' ideal advantages (`Recursion/Bounded/IdealBounds.lean`), and are pinned here. Their
+axioms are Lean's three.
+
 `saltedIdealTheorems` proves the end statements of `RecursionStatement.Salted.Ideal`: the salted
 collision, batching, membership and proof games against an ideal permutation, for adversaries
 without advice, the comparison of their bounds with the hypothesis's
-(`IdealBoundsWithinHypothesis`), the hypothesis of `SaltedAggregationSoundness` at the four games
-(`SaltedLocalGamesRpm`), and that the games with answers, whose events these statements bound, are
+(`IdealBoundsWithinHypothesis`), the four games within those bounds (`SaltedLocalGamesRpm`), and that the games with answers, whose events these statements bound, are
 at the deployed Keccak the games of `RecursionStatement.Salted.Games`
 (`SaltedGamesWithAnswersAtKeccak`). The axioms are Lean's three.
 
@@ -42,8 +47,8 @@ verifier's seeding is among the preset games. The axioms are Lean's three.
 from a consistent list with a permutation drawn up front among those containing the list
 (`LazyEagerAgree`), the transfer from preset edges to advice of Coretti, Dodis and Guo
 (`AdviceTransfer`), and the collision, batching, membership and proof games against an ideal
-permutation of which the adversary holds `S` bits of advice, within the bounds of the hypothesis of
-`SaltedAggregationSoundness` (`SaltedLocalGamesAdvice`). The axioms are Lean's three.
+permutation of which the adversary holds `S` bits of advice, within `collisionBound` and
+`zeroTestBound` (`SaltedLocalGamesAdvice`). The axioms are Lean's three.
 
 `chainAwarenessTheorems` proves the end statements of `RecursionStatement.Salted.Awareness`, with
 the list read off the chains of the adversary's forward queries (`chainList`): a chain of a
@@ -164,3 +169,15 @@ end Recursion
 /-- info: 'Recursion.Salted.replayShadowed' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Recursion.Salted.replayShadowed
+
+/-- info: 'Recursion.aggregationSoundness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.aggregationSoundness
+
+/-- info: 'Recursion.aggregationSoundnessExact' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.aggregationSoundnessExact
+
+/-- info: 'Recursion.aggregationFigures' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.aggregationFigures
