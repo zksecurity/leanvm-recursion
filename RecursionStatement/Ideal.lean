@@ -8,7 +8,7 @@
 module
 
 public import RecursionStatement.Generic
-public import RecursionStatement.Games
+public import LeanVM.Salted.Hash
 public import LeanVM.Protocol.EndToEnd.Sound.Statements
 public import LeanVM.Protocol.Errors
 

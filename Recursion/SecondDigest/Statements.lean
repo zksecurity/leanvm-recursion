@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVmSecondDigest.Claims
+public import LeanVM.SecondDigest.Claims
 public import LeanVM.Protocol.EndToEnd.Sound.Statements
 
 /-!

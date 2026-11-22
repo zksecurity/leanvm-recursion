@@ -161,7 +161,7 @@ theorem uniformProbability_eq_card {α : Type} [Fintype α] [Nonempty α] (P : �
 theorem idealAdvantage_le_experiment (game : Game) {G : SaltedGuest} {queries : ℝ≥0∞} {S : ℕ}
     (adv : IdealAdversary G queries S) :
     Pr[draw : Equiv.Perm KeccakState × Salt |
-        ∃ output ∈ adv.output draw.1 draw.2, game.Won G draw.1 draw.2 output] ≤
+        ∃ output ∈ adv.output draw.1 draw.2, game.WonFor G draw.1 draw.2 output] ≤
       Pr{let z ← adviceExperiment G adv.store (secondStage adv) adv.checking
           (fun salt r ↦ game.check G salt r)}[
         z.2.1.evaluations G ≤ adv.checking ∧ game.WonWith (lookH z.2.2.2) (lookF z.2.2.2) G z.1 z.2.1] := by

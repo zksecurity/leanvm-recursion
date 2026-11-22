@@ -8,7 +8,7 @@
 module
 
 public import Recursion.NodeExtractor.Extractor
-public import LeanVmSecondDigest.Claims
+public import LeanVM.SecondDigest.Claims
 public import LeanVM.Guest.Child.Reads
 public import LeanVM.Wire.HonestShape
 public import Recursion.ErasureTree.Sizes

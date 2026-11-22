@@ -6,7 +6,7 @@
 
 module
 
-public import RecursionStatement.Salted.Node
+public import LeanVM.Salted.Node
 public import LeanVM.Cost.Bounds.Assembly
 
 /-!

@@ -11,6 +11,7 @@ public import LeanVM.Protocol.Compile.Rom.Final
 public import LeanVM.Protocol.EndToEnd.Sound.Assemble
 public import LeanVM.Protocol.Verifier.Cost
 public import LeanVM.Protocol.Extraction.Extractor
+public import LeanVM.Salted.Hash
 
 /-!
 # The events of one proof
@@ -69,6 +70,12 @@ open LeanVM.Protocol.Rom
 open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
 
 @[expose] public section
+
+-- leanDA's enumeration of `K` (`LeanDa.instFintypeK`, in scope through the salted hashing) is a
+-- second `Fintype K`. leanVM's definitions and proofs are elaborated with leanVM's
+-- `LeanVM.Parameters.instFintypeK`; preferring it here keeps the definitions and proofs that
+-- import this file on the same instance, so that unifying them does not evaluate the enumeration.
+attribute [instance 1100] LeanVM.Parameters.instFintypeK
 
 /-! ## Groups -/
 
@@ -164,9 +171,6 @@ abbrev seededLeanVm : SeededVerifier where
   holds _ := true
 
 /-! ## The listed run -/
-
-/-- The input the verifier hashes into its IV: the version tag, then the bytecode's words. -/
-def ivInput : Bytes := versionTag ++ (bytecodeWords prog).flatMap K.toBytes
 
 /-- **The answers the list explains**: the hash's answers at the IV input and the listed
 inputs. -/

@@ -67,11 +67,11 @@ def reductionTime (time proofs size : ℕ) : ℕ :=
 /-! ## The games at Keccak-f -/
 
 theorem won_keccak (G : SaltedGuest) (salt : Salt) (records : Records) :
-    (Game.collision.Won G keccakF salt records ↔ WinsCollision G salt records.collisions) ∧
-      (Game.badProofChallenge.Won G keccakF salt records ↔ WinsProof G salt records.proofs) ∧
-      (Game.badBatchingChallenge.Won G keccakF salt records ↔
+    (Game.collision.WonFor G keccakF salt records ↔ WinsCollision G salt records.collisions) ∧
+      (Game.badProofChallenge.WonFor G keccakF salt records ↔ WinsProof G salt records.proofs) ∧
+      (Game.badBatchingChallenge.WonFor G keccakF salt records ↔
         WinsBatching G salt records.batchings) ∧
-      (Game.badMembershipChallenge.Won G keccakF salt records ↔
+      (Game.badMembershipChallenge.WonFor G keccakF salt records ↔
         WinsMembership G salt records.matrices) := by
   obtain ⟨h1, h2, h3, h4⟩ := saltedGamesWithAnswersAtKeccak G salt records
   exact ⟨h1, h4, h2, h3⟩
@@ -112,23 +112,24 @@ theorem adversaryOutput_decode {v : MachineValue} {output : AdversaryOutput}
 reduction's time. -/
 theorem event_wins (G : SaltedGuest) (hG : G.Correct) (A : OracleProgram)
     {time proofs size : ℕ} (hp : proofs < 2 ^ 92) (hs : size < 2 ^ 124) (salt : Salt)
-    (hevent : ∃ output ∈ (A.output G keccakF salt time : Option AdversaryOutput),
-      RootAccepted G salt output ∧ Aware G salt output ∧ proofCount G salt output ≤ proofs ∧
-        output.size ≤ size ∧ ¬ WitnessesExtracted G salt output) :
+    (hevent : ∃ output ∈ (A.outputFor G keccakF salt time : Option AdversaryOutput),
+      RootAcceptedFor G salt output ∧ AwareFor G salt output ∧
+        proofCountFor G salt output ≤ proofs ∧ output.size ≤ size ∧ ¬ WitnessesExtractedFor G salt output) :
     let R := aggregationReduction G A proofs size
     let time' := reductionTime time proofs size
-    (∃ r ∈ R.checkedOutput G keccakF salt time', Game.collision.Won G keccakF salt r) ∨
-      (∃ r ∈ R.checkedOutput G keccakF salt time', Game.badProofChallenge.Won G keccakF salt r) ∨
-      (∃ r ∈ R.checkedOutput G keccakF salt time',
-        Game.badBatchingChallenge.Won G keccakF salt r) ∨
-      (∃ r ∈ R.checkedOutput G keccakF salt time',
-        Game.badMembershipChallenge.Won G keccakF salt r) := by
+    (∃ r ∈ R.checkedOutputFor G keccakF salt time', Game.collision.WonFor G keccakF salt r) ∨
+      (∃ r ∈ R.checkedOutputFor G keccakF salt time',
+        Game.badProofChallenge.WonFor G keccakF salt r) ∨
+      (∃ r ∈ R.checkedOutputFor G keccakF salt time',
+        Game.badBatchingChallenge.WonFor G keccakF salt r) ∨
+      (∃ r ∈ R.checkedOutputFor G keccakF salt time',
+        Game.badMembershipChallenge.WonFor G keccakF salt r) := by
   intro R time'
   obtain ⟨output, hout, hacc, haware, hcount, hsize, hnot⟩ := hevent
   -- The adversary's run.
-  have hout' : (OracleProgram.output A G keccakF salt time : Option AdversaryOutput) =
+  have hout' : (OracleProgram.outputFor A G keccakF salt time : Option AdversaryOutput) =
       some output := hout
-  unfold OracleProgram.output at hout'
+  unfold OracleProgram.outputFor at hout'
   obtain ⟨⟨res, tA⟩, hrun, hout'⟩ := Option.bind_eq_some_iff.mp hout'
   obtain ⟨u, hu, hdec⟩ := Option.bind_eq_some_iff.mp hout'
   have htA : tA ≤ time := by
@@ -176,10 +177,10 @@ theorem event_wins (G : SaltedGuest) (hG : G.Correct) (A : OracleProgram)
     unfold reductionTime
     omega
   have hrec : (treeRecords output.toTreeOutput distinct) ∈
-      R.checkedOutput G keccakF salt time' := by
-    show OracleProgram.checkedOutput (aggregationReduction G A proofs size) G keccakF salt
+      R.checkedOutputFor G keccakF salt time' := by
+    show OracleProgram.checkedOutputFor (aggregationReduction G A proofs size) G keccakF salt
       (reductionTime time proofs size) = some _
-    unfold OracleProgram.checkedOutput
+    unfold OracleProgram.checkedOutputFor
     dsimp only
     rw [hrunR _ (by omega)]
     simp only [Option.bind_eq_bind, Option.bind_some, hdr]

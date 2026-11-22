@@ -10,7 +10,7 @@ module
 public import RecursionStatement.Salted.Statement
 public import Recursion.Tree
 public import LeanVM.Protocol.Verifier.DeferredShape
-public import LeanVmSecondDigest.Claims
+public import LeanVM.SecondDigest.Claims
 public import RecursionStatement.SecondDigest.Seeded
 
 /-!

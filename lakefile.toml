@@ -1,6 +1,6 @@
 name = "recursion"
 version = "0.1.0"
-defaultTargets = ["LeanVmSecondDigest", "RecursionStatement", "Recursion"]
+defaultTargets = ["RecursionStatement", "Recursion"]
 
 [leanOptions]
 warningAsError = true
@@ -8,19 +8,22 @@ autoImplicit = false
 relaxedAutoImplicit = false
 pp.unicode.fun = true
 
-# leanVM's formalization, `formal/lean_vm`, at branch `zks/split` of the fork
-# mitschabaude-bot/leanVM: leanVM's e4dcb8d54 with one kernel check of `Guest/SoundFacts.lean` split
-# so that it fits in 12 GB, with at most 16 children in what `GuestKnowledgeSoundness` gives, with
-# its soundness argument's candidates and lists agreeing with a committed word on the columns the
-# extraction lists, and with its compiled extractor entered on a list of evaluations
-# (`Cost/EvaluationsExtractor.lean`), and with the group walk of its random-oracle theorem at any
-# doom (`Compile/Rom/Final.lean`).
+# leanVM's formalization, `formal/lean_vm`, at branch `zks/salted` of the fork
+# mitschabaude-bot/leanVM. It is leanVM's e4dcb8d54 with one kernel check of
+# `Guest/SoundFacts.lean` split so that it fits in 12 GB, with at most 16 children in what
+# `GuestKnowledgeSoundness` gives, with its soundness argument's candidates and lists agreeing with
+# a committed word on the columns the extraction lists, with its compiled extractor entered on a
+# list of evaluations (`Cost/EvaluationsExtractor.lean`), with the group walk of its random-oracle
+# theorem at any doom (`Compile/Rom/Final.lean`), with range checks up to the largest memory size in
+# the guest's compiler (`Guest/Expand.lean`), and with the salted guest: the salted hashing
+# (`Salted/`), the verifier with a second public digest (`SecondDigest/`), the salted aggregation
+# program and its correctness (`SaltedGuest/`, `SaltedGuest/EndCorrect.lean`).
 # It brings its path requirements (`Statement`, `common`, the scheme projects) from the same
 # checkout.
 [[require]]
 name = "lean-vm"
 git = "https://github.com/mitschabaude-bot/leanVM"
-rev = "8d96fc4365211e821f4c0b7fe4e8de80816725e8"
+rev = "76cbdead7998695536db8377e059fa348690c156"
 subDir = "formal/lean_vm"
 
 # lean_vm's pins, repeated so that they take precedence over inherited manifests.
@@ -54,13 +57,6 @@ rev = "5f9baf12d29d25ef7e754765d28030d53e728aac"
 name = "PolyFun"
 git = "https://github.com/Verified-zkEVM/PolyFun"
 rev = "d3ec3a414c233203e2050ed0f33fae8647f57eb7"
-
-# leanVM's verifier with a second public digest: its program on the claim-list form, its phase's
-# specification and its doom certificate, built on leanVM's formalization as leanVM's
-# `EndToEnd/Sound/` is; the end statements name the certificate's doom.
-[[lean_lib]]
-name = "LeanVmSecondDigest"
-globs = ["LeanVmSecondDigest.+"]
 
 # The end statements: definitions only, as leanVM's `Statement/`.
 [[lean_lib]]

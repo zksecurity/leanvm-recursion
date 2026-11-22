@@ -15,7 +15,7 @@ public import RecursionStatement.Salted.OracleProgram
 # The games against Keccak-f and against a random permutation
 
 **The games** (`Game`): a collision, a bad proof challenge, a bad batching challenge and a bad
-membership challenge. **`game.Won G f salt records`** is the game won by a player's records for a
+membership challenge. **`game.WonFor G f salt records`** is the game won by a player's records for a
 salt, with Keccak-f[1600] replaced by a function `f` of the Keccak state: Keccak-256 is the sponge
 over `f` (`spongeAnswers f`) and Keccak-f[1600] is `f`. At leanVM's `keccakF1600` these are the
 games of `RecursionStatement/Salted/Games.lean` (`SaltedGamesWithAnswersAtKeccak`).
@@ -30,6 +30,10 @@ only if checking the records takes at most `checking` evaluations of the permuta
 **The ideal advantage** (`game.idealAdvantage G queries storedBits`): over such adversaries, the
 largest probability, over a uniformly random permutation `f` and a uniformly random salt, that the
 adversary's output wins the game at `f`.
+
+These definitions are for a general salted guest `G`, an argument of each. The end statement's
+names, without `For` and without the guest argument, are these definitions at the salted guest
+(`RecursionStatement/AggregationSoundness.lean`).
 -/
 
 namespace Recursion.Salted
@@ -64,7 +68,7 @@ def stateAnswers (f : KeccakState → KeccakState) : KeccakState → Option Kecc
 
 /-- **The game is won** by a player's records for a salt, with Keccak-f[1600] replaced by `f`:
 Keccak-256 the sponge over `f` and Keccak-f[1600] `f` in the game's predicate. -/
-def Game.Won (game : Game) (G : SaltedGuest) (f : KeccakState → KeccakState) (salt : Salt)
+def Game.WonFor (game : Game) (G : SaltedGuest) (f : KeccakState → KeccakState) (salt : Salt)
     (records : Records) : Prop :=
   let hash := spongeAnswers f
   let permutation := stateAnswers f
@@ -79,11 +83,11 @@ def Game.Won (game : Game) (G : SaltedGuest) (f : KeccakState → KeccakState) (
 /-- **The advantage in a game** against the permutation `f`: the most any oracle program of at
 most `bits` bits wins the game at `f`, over a uniformly random salt, with its records counted only
 if its run and the permutation calls of checking them take at most `time` steps together
-(`checkedOutput`). -/
-noncomputable def Game.advantage (game : Game) (G : SaltedGuest) (f : Permutation)
+(`checkedOutputFor`). -/
+noncomputable def Game.advantageFor (game : Game) (G : SaltedGuest) (f : Permutation)
     (time bits : ℕ) : ℝ≥0∞ :=
   ⨆ P : OracleProgram, ⨆ _ : P.bits ≤ bits,
-    Pr[salt | ∃ records ∈ P.checkedOutput G f salt time, game.Won G f salt records]
+    Pr[salt | ∃ records ∈ P.checkedOutputFor G f salt time, game.WonFor G f salt records]
 
 /-- **The average over a uniformly random permutation** of the Keccak state of a quantity of a
 permutation. -/
@@ -144,7 +148,7 @@ noncomputable def Game.idealAdvantage (game : Game) (G : SaltedGuest) (queries :
     Pr[draw : Equiv.Perm KeccakState × Salt |
       let f := draw.1
       let salt := draw.2
-      ∃ output ∈ adversary.output f salt, game.Won G f salt output]
+      ∃ output ∈ adversary.output f salt, game.WonFor G f salt output]
 
 end
 end Recursion.Salted

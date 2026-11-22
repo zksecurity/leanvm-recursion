@@ -7,7 +7,7 @@
 
 module
 
-public import RecursionStatement.Games
+public import LeanVM.Salted.Hash
 public import RecursionStatement.Generic
 public import RecursionStatement.Cost
 public import LeanDa.Membership

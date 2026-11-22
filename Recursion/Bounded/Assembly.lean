@@ -119,8 +119,8 @@ theorem errors_le : batchingError + membershipError ≤ 16417 * (2 : ℝ≥0∞)
 /-! ## The tree has a root -/
 
 theorem one_le_proofCount (G : SaltedGuest) (salt : Salt) (output : AdversaryOutput) :
-    1 ≤ proofCount G salt output := by
-  unfold proofCount
+    1 ≤ proofCountFor G salt output := by
+  unfold proofCountFor
   rw [Set.one_le_encard_iff_nonempty]
   refine ⟨⟨0, output.statement, output.proof, nodeDecodingAt G (seedOfSalt G.program salt)
     output.list output.statement output.proof⟩, 0, ?_⟩
@@ -141,13 +141,13 @@ theorem two_pow_34_le_reductionTime (time proofs size : ℕ) :
 most `2^120`. -/
 theorem event_le_exact (G : SaltedGuest) (hG : G.Correct)
     (hKeccak : ∀ (game : Game) (time bits : ℕ),
-      game.advantage G keccakF time bits ≤ 2 * 𝔼[f | game.advantage G f time bits])
+      game.advantageFor G keccakF time bits ≤ 2 * 𝔼[f | game.advantageFor G f time bits])
     (A : OracleProgram) (time proofs size : ℕ)
     (hWork : aggregationWork time proofs size ≤ 2 ^ 120) (hBits : A.bits ≤ 2 ^ 100) :
-    Pr[salt | ∃ output ∈ A.output G keccakF salt time,
-        RootAccepted G salt output ∧ Aware G salt output ∧
-        proofCount G salt output ≤ proofs ∧ output.size ≤ size ∧
-        ¬ WitnessesExtracted G salt output] ≤
+    Pr[salt | ∃ output ∈ A.outputFor G keccakF salt time,
+        RootAcceptedFor G salt output ∧ AwareFor G salt output ∧
+        proofCountFor G salt output ≤ proofs ∧ output.size ≤ size ∧
+        ¬ WitnessesExtractedFor G salt output] ≤
       4 * (aggregationWork time proofs size : ℝ≥0∞) * (2⁻¹ ^ 128 + 2⁻¹ ^ 177) +
         88 * birthday (aggregationWork time proofs size) +
         8 * storedData (A.bits + oracleReductionBits (treeProgramOf G (nodeExtractorOf G
@@ -195,13 +195,13 @@ theorem event_le_exact (G : SaltedGuest) (hG : G.Correct)
       _ ≤ 2 ^ 250 := by norm_num
   -- Each game within twice its ideal advantage.
   have hgame : ∀ g : Game,
-      Pr[salt | ∃ r ∈ R.checkedOutput G keccakF salt T, g.Won G keccakF salt r] ≤
+      Pr[salt | ∃ r ∈ R.checkedOutputFor G keccakF salt T, g.WonFor G keccakF salt r] ≤
         2 * g.idealAdvantage G W (R.bits + 1) := by
     intro g
-    have h1 : Pr[salt | ∃ r ∈ R.checkedOutput G keccakF salt T, g.Won G keccakF salt r] ≤
-        g.advantage G keccakF T R.bits :=
+    have h1 : Pr[salt | ∃ r ∈ R.checkedOutputFor G keccakF salt T, g.WonFor G keccakF salt r] ≤
+        g.advantageFor G keccakF T R.bits :=
       le_iSup₂ (f := fun (P : OracleProgram) (_ : P.bits ≤ R.bits) ↦
-        Pr[salt | ∃ r ∈ P.checkedOutput G keccakF salt T, g.Won G keccakF salt r]) R le_rfl
+        Pr[salt | ∃ r ∈ P.checkedOutputFor G keccakF salt T, g.WonFor G keccakF salt r]) R le_rfl
     exact h1.trans ((hKeccak g T R.bits).trans
       (by gcongr; exact average_le_idealAdvantage g G T R.bits))
   refine (uniformProbability_le_four _ _ _ _ _ fun salt h ↦
@@ -296,10 +296,10 @@ theorem exact_le_line {time proofs size S : ℕ}
 
 /-- **The event is empty at no proofs**: the root is a node of the extracted tree. -/
 theorem event_empty_of_zero (G : SaltedGuest) (A : OracleProgram) (time size : ℕ) :
-    Pr[salt | ∃ output ∈ A.output G keccakF salt time,
-        RootAccepted G salt output ∧ Aware G salt output ∧
-        proofCount G salt output ≤ (0 : ℕ) ∧ output.size ≤ size ∧
-        ¬ WitnessesExtracted G salt output] = 0 := by
+    Pr[salt | ∃ output ∈ A.outputFor G keccakF salt time,
+        RootAcceptedFor G salt output ∧ AwareFor G salt output ∧
+        proofCountFor G salt output ≤ (0 : ℕ) ∧ output.size ≤ size ∧
+        ¬ WitnessesExtractedFor G salt output] = 0 := by
   refine le_antisymm ((uniformProbability_mono (Q := fun _ ↦ False) fun salt h ↦ ?_).trans
     (le_of_eq ?_)) bot_le
   · obtain ⟨output, -, -, -, hc, -⟩ := h

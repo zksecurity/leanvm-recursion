@@ -49,6 +49,7 @@ public import Recursion.NodeExtractor.BusCost
 public import Recursion.NodeExtractor.LayoutCost
 public import Recursion.NodeExtractor.Front
 public import Recursion.NodeExtractor.FrontCost
+public import Recursion.GuestCorrect
 
 /-!
 # The end theorems
@@ -90,7 +91,7 @@ answers under the salt's seed and the salted tree (`tree_soundAt`). `recordsChec
 and Keccak-f[1600] answered by Keccak, evaluates Keccak-f[1600] at most `Records.evaluations` times,
 the count of checking evaluations in the hypothesis on Keccak. Their axioms are Lean's three.
 
-**The verifier with a second public digest** (`RecursionStatement/SecondDigest/`): leanVM's verifier
+**The verifier with a second public digest** (leanVM's `LeanVM/SecondDigest/`): leanVM's verifier
 with a second digest in memory words `2` and `3`, bound by the public-input phase with its one
 challenge at `(r, 1, 0, …, 0)` and absorbed in the seed call. `secondDigestCertificate`
 (`LeanVmCertificate₂`): for every program and public input of two digests, the verifier program
@@ -188,6 +189,13 @@ whose segment functions are Keccak's segments and whose composition is Keccak-f[
 (`keccakTablesHalves`, `KeccakHalves`); at it the split experiment's test is leanVM's doom on
 reachable histories (`splitDoomDecides`, `SplitDoomDecides`). Each round is injective on the
 state's bits (`Seg.round_injective`) and so bijective. Their axioms are Lean's three.
+
+**The salted guest** (`saltedGuest`, leanVM's `LeanVM/SaltedGuest/EndDecoder.lean`).
+`saltedGuest_correct` (`SaltedGuest.Correct`): the salted guest is knowledge sound, its decoder
+runs within `2^52` steps on a valid execution of at most `2^30` steps, a decoded statement and its
+children's have at most `2^20` signature claims, its batching hints have at most
+`log₂ |bytecode|` rounds and its decoder program has at most `2^64` bits, from leanVM's
+`End.saltedGuest_correct`. Its axioms are Lean's three.
 -/
 
 namespace Recursion
@@ -1482,3 +1490,7 @@ end Recursion
 /-- info: 'Recursion.Bounded.bits_le_size' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Recursion.Bounded.bits_le_size
+
+/-- info: 'Recursion.Salted.saltedGuest_correct' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.Salted.saltedGuest_correct

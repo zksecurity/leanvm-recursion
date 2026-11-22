@@ -7,18 +7,18 @@ This project is a Lean 4 proof of the step from one proof to the tree: soundness
 ## The theorem
 
 ```lean
-theorem aggregationSoundness (G : SaltedGuest) (hG : G.Correct)
+theorem aggregationSoundness
     -- Keccak-f is at most twice as easy as the average permutation, in each of the four games,
     -- for programs of the same running time and length.
     (hKeccak : ∀ (game : Game) (time bits : ℕ),
-      game.advantage G keccakF time bits ≤ 2 * 𝔼[f | game.advantage G f time bits])
+      game.advantage keccakF time bits ≤ 2 * 𝔼[f | game.advantage f time bits])
     (A : OracleProgram) (time proofs size : ℕ)
     (hWork : time + 2 ^ 52 * proofs + 2 ^ 14 * size ≤ 2 ^ 100) (hBits : A.bits ≤ 2 ^ 100)
     (hProofs : proofs ≤ 2 ^ 15) :
-    Pr[salt | ∃ output ∈ A.output G keccakF salt time,
-        RootAccepted G salt output ∧ Aware G salt output ∧
-        proofCount G salt output ≤ proofs ∧ output.size ≤ size ∧
-        ¬ WitnessesExtracted G salt output] ≤
+    Pr[salt | ∃ output ∈ A.output keccakF salt time,
+        RootAccepted salt output ∧ Aware salt output ∧
+        proofCount salt output ≤ proofs ∧ output.size ≤ size ∧
+        ¬ WitnessesExtracted salt output] ≤
       (time + 2 ^ 52 * proofs + 2 ^ 14 * size) * 2⁻¹ ^ 122
 ```
 
@@ -30,7 +30,7 @@ In words: a program that is fixed before the salt is drawn cannot, except with s
 - **The event** is that the root proof is accepted (`RootAccepted`), the list covers the hash inputs the tree's proofs rely on (`Aware`), and the extracted tree lacks a signature that verifies for some claim of the root, or the data behind its data-availability root (`¬ WitnessesExtracted`).
 - **The bound** is the total work times $2^{-122}$. The total work is the adversary's time plus the extractor's, which is about $2^{52}$ steps for each proof in the tree and $2^{14}$ for each unit of the output's size.
 - **The hypothesis about Keccak** `hKeccak` compares Keccak-f with a uniformly random permutation in four small games. It is explained [below](#the-hypothesis-about-keccak).
-- **The hypothesis about the guest** `hG` says that the salted aggregation program is correct. It is explained [below](#the-salted-aggregation-program).
+- **The aggregation program** is leanVM's, with the salt. The theorem is about this one program, which is proved correct. It is explained [below](#the-salted-aggregation-program).
 - **The three range hypotheses** keep the statement to one line. `aggregationSoundnessExact` is the same theorem with every term of the bound written out, for any number of proofs.
 
 Proved figures, for an adversary of $2^{60}$ steps:
@@ -86,7 +86,7 @@ A challenge is *bad* when it lets a false claim pass a check.
 The hypothesis is stated in a model where the permutation is something a program asks for:
 
 - An `OracleProgram` is a program of leanVM's cost machine that may ask for a permutation `f` at any state, forwards or backwards. Each call costs at least one step.
-- `game.advantage G f time bits` is the largest probability, over the salt, with which a program of at most `bits` bits wins `game` within `time` steps when the permutation is `f`. The Keccak evaluations needed to check the win count as steps.
+- `game.advantage f time bits` is the largest probability, over the salt, with which a program of at most `bits` bits wins `game` within `time` steps when the permutation is `f`. The Keccak evaluations needed to check the win count as steps.
 - `𝔼[f | …]` is the average over all permutations of Keccak's 1600-bit state.
 
 So `hKeccak` says: in each of the four games, the best program against Keccak-f wins at most twice as often as the best program against a random permutation does on average. Both sides use the same definition, the same running time and the same program length.
@@ -129,7 +129,7 @@ leanVM's own extractor finds the committed data by list decoding, which is prove
 
 ## The salted aggregation program
 
-The *guest* `G` is leanVM's aggregation program with the salted hashing, the second public input and a cap of $2^{20}$ signature claims on a node. `G.Correct` says:
+The *guest* is leanVM's aggregation program with the salted hashing, the second public input and a cap of $2^{20}$ signature claims on a node. It is proved correct:
 
 - **It is knowledge sound**: from every valid execution, its decoder reads a witness that explains the public input.
 - **Its decoder is fast**: on a valid execution of at most $2^{30}$ steps, which is the most an extracted execution has, it runs within $2^{52}$ steps.
@@ -142,7 +142,7 @@ The guest lives on the branch [`zks/salted`](https://github.com/mitschabaude-bot
 - It runs: a salted tree of proofs proves and verifies.
 - The Lean definitions agree with the Rust code on differential tests of the verifier, the encodings, the hashes and real aggregations.
 - It costs about 11% more proving steps in recursion than the deployed guest.
-- Its knowledge soundness and the bounds on its decoder's running time, on the claims and on the hints are proved on that branch, in the style of leanVM's proof for the deployed guest. This repository does not import those proofs and takes `G.Correct` as a hypothesis.
+- Its correctness, the five points above, is proved on that branch, in the style of leanVM's proof for the deployed guest. This repository imports that proof, so the theorem has no hypothesis about the guest.
 
 ## What is not claimed
 
@@ -156,9 +156,8 @@ The guest lives on the branch [`zks/salted`](https://github.com/mitschabaude-bot
 ## What is trusted
 
 - **Lean's kernel and its three standard axioms.** There is no `sorry` and no `native_decide`, and the end files check the axioms of every end theorem.
-- **leanVM's formalization as the model** of the verifier, the aggregation program's relation and data availability. This repository builds leanVM's proofs from a pinned [fork branch](https://github.com/mitschabaude-bot/leanVM/tree/zks/split), which differs from leanVM's formalization in [five small ways](https://github.com/mitschabaude-bot/leanVM/compare/e4dcb8d54...zks/split).
-- **The definitions of this repository** that the theorem is about: the salted hashing, the verifier with a second public input, programs that may ask for the permutation, the games and the event.
-- **The salted guest's correctness**, which the theorem takes as a hypothesis.
+- **leanVM's formalization as the model** of the verifier, the aggregation program's relation and data availability. This repository builds leanVM's proofs from a pinned [fork branch](https://github.com/mitschabaude-bot/leanVM/tree/zks/salted), which adds the salted guest and its proofs to leanVM's formalization and otherwise differs from it in [six small ways](https://github.com/mitschabaude-bot/leanVM/compare/e4dcb8d54...zks/salted).
+- **The definitions the theorem is about**: the salted hashing, the verifier with a second public input and the salted guest, on the fork branch; programs that may ask for the permutation, the games and the event, in this repository.
 
 ## Reading the code
 
@@ -167,11 +166,13 @@ Statements and proofs are kept apart, as in leanVM's formalization. `RecursionSt
 | Where | What |
 |---|---|
 | `Recursion/AggregationSoundness.lean` | The theorem shown above, its exact form and the figures. |
+| `RecursionStatement/AggregationSoundness.lean` | The names the theorem shows, at the salted guest. |
 | `RecursionStatement/Salted/OracleProgram.lean`, `Comparison.lean` | Programs that may ask for the permutation, the four games and the advantage. |
 | `RecursionStatement/Salted/Event.lean` | The adversary's output, the extracted tree and the event. |
-| `RecursionStatement/Salted/TreeProgram.lean` | The guest's correctness and the tree extractor's running time. |
-| `RecursionStatement/Salted/Hash.lean`, `Node.lean`, `Tree.lean`, `Games.lean` | The salted hashing, the node relation, the tree and the games' checks. |
-| `RecursionStatement/SecondDigest/` | The verifier with a second public input. |
+| `RecursionStatement/Salted/TreeProgram.lean`, `Recursion/GuestCorrect.lean` | What a correct guest is, the salted guest's correctness and the tree extractor's running time. |
+| `RecursionStatement/Salted/Tree.lean`, `Games.lean` | The tree and the games' checks. |
+| `RecursionStatement/SecondDigest/` | The verifier with a second public input as the extractor sees it. |
+| The fork's `LeanVM/Salted/`, `LeanVM/SecondDigest/`, `LeanVM/SaltedGuest/` | The salted hashing, the node relation, the verifier with a second public input, the salted guest and its proofs. |
 | `RecursionStatement/Extractor.lean`, `Erasure.lean`, `ErasureDecoder.lean`, `ErasureCost.lean` | The extractor, its statement about one proof, its decoder and its prices. |
 | `RecursionStatement/Salted/Ideal.lean`, `Preset.lean`, `Advice.lean`, `Awareness.lean` | The games and awareness against a random permutation. |
 | `docs/` | The pages linked above, and the report. |

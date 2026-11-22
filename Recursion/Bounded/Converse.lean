@@ -10,8 +10,8 @@ import Recursion.Bounded.CheckLog
 /-!
 # The games won at the check's log
 
-`Game.Won G f salt records` reads Keccak-256 and Keccak-f[1600] as the sponge over `f` and `f`; the
-experiments of the ideal model read the answers the game's check was given (`withLog`). The two
+`Game.WonFor G f salt records` reads Keccak-256 and Keccak-f[1600] as the sponge over `f` and `f`;
+the experiments of the ideal model read the answers the game's check was given (`withLog`). The two
 agree: each game reads its answers only where its check calls them, so a game won with `f`'s
 answers is won with the answers of the check's log against `f` (`won_log`).
 
@@ -732,7 +732,7 @@ def _root_.Recursion.Salted.Game.WonWith (H : Bytes → Option Digest) (F : Kecc
 
 /-- **A game won with `f`'s answers is won with the answers its check recorded against `f`.** -/
 theorem won_log (game : Game) (G : SaltedGuest) (f : Permutation) (salt : Salt) (r : Records)
-    (h : game.Won G f salt r) :
+    (h : game.WonFor G f salt r) :
     let ℓ := (simulateQ (detImpl f) (withLog (game.check G salt r)) : Id (Unit × Log)).2
     game.WonWith (lookH ℓ) (lookF ℓ) G salt r := by
   intro ℓ

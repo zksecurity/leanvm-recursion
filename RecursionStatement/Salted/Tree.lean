@@ -7,7 +7,8 @@
 
 module
 
-public import RecursionStatement.Salted.Node
+public import LeanVM.Salted.Node
+public import RecursionStatement.Tree
 public import RecursionStatement.Erasure
 public import RecursionStatement.SecondDigest.Seeded
 

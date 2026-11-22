@@ -33,10 +33,14 @@ price of computing Keccak-f[1600], so a program makes at most as many permutatio
 steps, whether it asks or computes the permutation itself.
 
 **The output** of a program on a salt against a permutation `f` within `time` steps
-(`P.output G f salt time`): the program run on the salt and its seed under `f`, its result if the
-run takes at most `time` steps, parsed. **The checked output** (`P.checkedOutput G f salt time`)
+(`P.outputFor G f salt time`): the program run on the salt and its seed under `f`, its result if the
+run takes at most `time` steps, parsed. **The checked output** (`P.checkedOutputFor G f salt time`)
 is the result parsed as records, if the run's steps and the permutation calls of checking the
 records (`Records.evaluations`) are together at most `time`.
+
+These definitions are for a general salted guest `G`, an argument of each. The end statement's
+names, without `For` and without the guest argument, are these definitions at the salted guest
+(`RecursionStatement/AggregationSoundness.lean`).
 -/
 
 namespace Recursion.Salted
@@ -126,7 +130,7 @@ def seedUnder (G : SaltedGuest) (f : Permutation) (salt : Salt) : Digest :=
 run on the salt and its seed under `f`, its result if the run takes at most `time` steps, parsed.
 The steps that count toward `time` are the run's: its rounds' prices on leanVM's cost machine and
 its calls for the permutation. -/
-noncomputable def OracleProgram.output {α : Type} [MachineDecoding α] (P : OracleProgram)
+noncomputable def OracleProgram.outputFor {α : Type} [MachineDecoding α] (P : OracleProgram)
     (G : SaltedGuest) (f : Permutation) (salt : Salt) (time : ℕ) : Option α := do
   let input := encodeValue (salt, seedUnder G f salt)
   let (result, steps) ← P.run f time input
@@ -139,7 +143,7 @@ and the permutation calls of checking the records (`Records.evaluations`, the se
 are together at most `time`. The run's steps are its rounds' prices on leanVM's cost machine and its
 calls for the permutation; checking the records is part of the run, so a program cannot output
 records whose check is beyond its time. -/
-noncomputable def OracleProgram.checkedOutput (P : OracleProgram) (G : SaltedGuest)
+noncomputable def OracleProgram.checkedOutputFor (P : OracleProgram) (G : SaltedGuest)
     (f : Permutation) (salt : Salt) (time : ℕ) : Option Records := do
   let input := encodeValue (salt, seedUnder G f salt)
   let (result, steps) ← P.run f time input

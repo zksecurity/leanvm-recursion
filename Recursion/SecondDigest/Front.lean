@@ -14,8 +14,8 @@ public import Recursion.Density.FrontDecides
 /-!
 # The verifier with a second public digest at a candidate family
 
-`frontSpec₂ prog input Cl hCl` is `leanVmSpec₂` (`LeanVmSecondDigest/Assemble.lean`) with the
-candidates of the stack at sizes `s` and rate `ρ` the members of a list `Cl s ρ` of at most
+`frontSpec₂ prog input Cl hCl` is `leanVmSpec₂` (leanVM's `LeanVM/SecondDigest/Assemble.lean`) with
+the candidates of the stack at sizes `s` and rate `ρ` the members of a list `Cl s ρ` of at most
 `listMax` stacks: up to the public input on the members that hold the second digest
 (`holdingList`, `FrontCommitPost₂`), from the public input on all members, and the stacked opening
 cut after its batching challenge (`stackedFront`, `ringFront`). Its groups escape with probability at most `2^-128` each, as

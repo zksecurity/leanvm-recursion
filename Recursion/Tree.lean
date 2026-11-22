@@ -6,7 +6,7 @@
 
 module
 
-public import RecursionStatement.Games
+public import LeanVM.Salted.Hash
 public import Recursion.Core
 public import LeanVM.Guest.Binding
 public import LeanDa.Security

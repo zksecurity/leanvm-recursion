@@ -8,7 +8,7 @@
 module
 
 public import Recursion.NodeExtractor.Keccak
-public import RecursionStatement.SecondDigest.Verifier
+public import LeanVM.SecondDigest.Verifier
 
 /-!
 # The public input for two digests and ring switching, state-passing

@@ -7,8 +7,8 @@
 
 module
 
-public import LeanVmSecondDigest.Assemble
-public import RecursionStatement.SecondDigest.Certificate
+public import LeanVM.SecondDigest.Assemble
+public import LeanVM.SecondDigest.Certificate
 
 /-!
 # The certificate of the verifier with a second public digest

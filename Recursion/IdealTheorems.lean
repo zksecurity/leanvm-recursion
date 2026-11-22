@@ -24,8 +24,10 @@ files are not modules.
 
 The end theorem, `aggregationSoundness`, its exact form `aggregationSoundnessExact` and the figures
 `aggregationFigures` (`Recursion/AggregationSoundness.lean`) rest on `adviceTheorems` through the
-four games' ideal advantages (`Recursion/Bounded/IdealBounds.lean`), and are pinned here. Their
-axioms are Lean's three.
+four games' ideal advantages (`Recursion/Bounded/IdealBounds.lean`), and are pinned here. They are
+stated for the salted guest, without a hypothesis about it: they are the forms for a general
+correct guest (`Recursion/Bounded/Soundness.lean`) at the salted guest, whose correctness is
+`saltedGuest_correct`. Their axioms are Lean's three.
 
 `saltedIdealTheorems` proves the end statements of `RecursionStatement.Salted.Ideal`: the salted
 collision, batching, membership and proof games against an ideal permutation, for adversaries

@@ -12,10 +12,10 @@ import Recursion.Bounded.Code
 # The average over permutations
 
 **`average_le_idealAdvantage`**: for a game, a time and a number of bits,
-`𝔼[f | game.advantage G f time bits] ≤ game.idealAdvantage G (time / 2 + time) (bits + 1)`.
+`𝔼[f | game.advantageFor G f time bits] ≤ game.idealAdvantage G (time / 2 + time) (bits + 1)`.
 
 The programs of at most `bits` bits are finitely many (`finite_programs`: a program's code
-determines it), so for each permutation one of them attains the advantage (`advantage_attained`).
+determines it), so for each permutation one of them attains the advantage (`advantageFor_attained`).
 The ideal adversary (`bestAdversary`) stores that program's code with a marker after it, `bits + 1`
 bits (`programBits`, from which `programOfBits` recovers the program); after the salt it runs the
 program's first round, then the rest of its run with its calls asked of the permutation
@@ -112,21 +112,22 @@ theorem finite_programs (bits : ℕ) : {P : OracleProgram | P.bits ≤ bits}.Fin
 
 /-- **The advantage at a permutation is attained** by a program of at most `bits` bits, when there
 is one. -/
-theorem advantage_attained (game : Game) (G : SaltedGuest) (f : Permutation) (time bits : ℕ)
+theorem advantageFor_attained (game : Game) (G : SaltedGuest) (f : Permutation) (time bits : ℕ)
     (hne : ∃ P : OracleProgram, P.bits ≤ bits) :
-    ∃ P : OracleProgram, P.bits ≤ bits ∧ game.advantage G f time bits =
-      Pr[salt | ∃ records ∈ P.checkedOutput G f salt time, game.Won G f salt records] := by
+    ∃ P : OracleProgram, P.bits ≤ bits ∧ game.advantageFor G f time bits =
+      Pr[salt | ∃ records ∈ P.checkedOutputFor G f salt time, game.WonFor G f salt records] := by
   set T := (finite_programs bits).toFinset
   have hT : T.Nonempty := by
     obtain ⟨P, hP⟩ := hne
     exact ⟨P, (finite_programs bits).mem_toFinset.mpr hP⟩
   obtain ⟨P, hP, hmax⟩ := T.exists_max_image
-    (fun P : OracleProgram ↦ Pr[salt | ∃ records ∈ P.checkedOutput G f salt time, game.Won G f salt records]) hT
+    (fun P : OracleProgram ↦
+      Pr[salt | ∃ records ∈ P.checkedOutputFor G f salt time, game.WonFor G f salt records]) hT
   have hP' : P.bits ≤ bits := (finite_programs bits).mem_toFinset.mp hP
   refine ⟨P, hP', le_antisymm ?_ ?_⟩
   · exact iSup₂_le fun P'' hP'' ↦ hmax P'' ((finite_programs bits).mem_toFinset.mpr hP'')
   · exact le_iSup₂ (f := fun (P : OracleProgram) (_ : P.bits ≤ bits) ↦
-      Pr[salt | ∃ records ∈ P.checkedOutput G f salt time, game.Won G f salt records]) P hP'
+      Pr[salt | ∃ records ∈ P.checkedOutputFor G f salt time, game.WonFor G f salt records]) P hP'
 
 /-! ## The ideal adversary -/
 
@@ -164,7 +165,7 @@ open Classical in
 noncomputable def bestProgram (game : Game) (G : SaltedGuest) (time bits : ℕ)
     (π : Equiv.Perm KeccakState) : OracleProgram :=
   if h : ∃ P : OracleProgram, P.bits ≤ bits then
-    Classical.choose (advantage_attained game G (⇑π) time bits h)
+    Classical.choose (advantageFor_attained game G (⇑π) time bits h)
   else #[]
 
 /-- **The ideal adversary of the best programs**: it stores the best program at the permutation and
@@ -181,19 +182,19 @@ noncomputable def bestAdversary (game : Game) (G : SaltedGuest) (time bits : ℕ
 /-- **Where the best program's checked output wins, so does the adversary's output.** -/
 theorem bestAdversary_wins (game : Game) (G : SaltedGuest) (time bits : ℕ)
     (hne : ∃ P : OracleProgram, P.bits ≤ bits) (π : Equiv.Perm KeccakState) (salt : Salt)
-    (h : ∃ records ∈ (bestProgram game G time bits π).checkedOutput G (⇑π) salt time,
-      game.Won G (⇑π) salt records) :
-    ∃ output ∈ (bestAdversary game G time bits).output π salt, game.Won G (⇑π) salt output := by
+    (h : ∃ records ∈ (bestProgram game G time bits π).checkedOutputFor G (⇑π) salt time,
+      game.WonFor G (⇑π) salt records) :
+    ∃ output ∈ (bestAdversary game G time bits).output π salt, game.WonFor G (⇑π) salt output := by
   obtain ⟨records, hr, hwin⟩ := h
-  have hspec := Classical.choose_spec (advantage_attained game G (⇑π) time bits hne)
+  have hspec := Classical.choose_spec (advantageFor_attained game G (⇑π) time bits hne)
   have hbest : bestProgram game G time bits π =
-      Classical.choose (advantage_attained game G (⇑π) time bits hne) := by
+      Classical.choose (advantageFor_attained game G (⇑π) time bits hne) := by
     simp only [bestProgram, hne, ↓reduceDIte]
   set P := bestProgram game G time bits π
   have hbits : P.bits ≤ bits := hbest ▸ hspec.1
   -- The checked output's run.
-  have hr' : P.checkedOutput G (⇑π) salt time = some records := hr
-  unfold OracleProgram.checkedOutput at hr'
+  have hr' : P.checkedOutputFor G (⇑π) salt time = some records := hr
+  unfold OracleProgram.checkedOutputFor at hr'
   obtain ⟨⟨result, steps⟩, hrun, hr'⟩ := Option.bind_eq_some_iff.mp hr'
   obtain ⟨records', hdec, hr'⟩ := Option.bind_eq_some_iff.mp hr'
   obtain ⟨⟨⟩, hguard, hr'⟩ := Option.bind_eq_some_iff.mp hr'
@@ -261,35 +262,35 @@ theorem uniformProbability_mono {α : Type} [Fintype α] [Nonempty α] {P Q : α
 random permutation and salt. -/
 theorem average_eq (game : Game) (G : SaltedGuest) (time bits : ℕ)
     (hne : ∃ P : OracleProgram, P.bits ≤ bits) :
-    𝔼[f | game.advantage G f time bits] =
+    𝔼[f | game.advantageFor G f time bits] =
       uniformProbability (fun x : Equiv.Perm KeccakState × Salt ↦
-        ∃ records ∈ (bestProgram game G time bits x.1).checkedOutput G (⇑x.1) x.2 time,
-          game.Won G (⇑x.1) x.2 records) := by
-  have hadv : ∀ π : Equiv.Perm KeccakState, game.advantage G (⇑π) time bits =
-      Pr[salt | ∃ records ∈ (bestProgram game G time bits π).checkedOutput G (⇑π) salt time,
-        game.Won G (⇑π) salt records] := by
+        ∃ records ∈ (bestProgram game G time bits x.1).checkedOutputFor G (⇑x.1) x.2 time,
+          game.WonFor G (⇑x.1) x.2 records) := by
+  have hadv : ∀ π : Equiv.Perm KeccakState, game.advantageFor G (⇑π) time bits =
+      Pr[salt | ∃ records ∈ (bestProgram game G time bits π).checkedOutputFor G (⇑π) salt time,
+        game.WonFor G (⇑π) salt records] := by
     intro π
     have hbest : bestProgram game G time bits π =
-        Classical.choose (advantage_attained game G (⇑π) time bits hne) := by
+        Classical.choose (advantageFor_attained game G (⇑π) time bits hne) := by
       simp only [bestProgram, hne, ↓reduceDIte]
     rw [hbest]
-    exact (Classical.choose_spec (advantage_attained game G (⇑π) time bits hne)).2
+    exact (Classical.choose_spec (advantageFor_attained game G (⇑π) time bits hne)).2
   rw [uniformProbability_prod (fun π salt ↦ ∃ records ∈
-    (bestProgram game G time bits π).checkedOutput G (⇑π) salt time,
-      game.Won G (⇑π) salt records)]
+    (bestProgram game G time bits π).checkedOutputFor G (⇑π) salt time,
+      game.WonFor G (⇑π) salt records)]
   unfold permutationAverage
   rw [Finset.sum_congr rfl fun π _ ↦ hadv π]
 
 /-- **The average advantage over a uniformly random permutation is at most the ideal advantage**,
 at `time / 2 + time` queries and `bits + 1` stored bits. -/
 theorem average_le_idealAdvantage (game : Game) (G : SaltedGuest) (time bits : ℕ) :
-    𝔼[f | game.advantage G f time bits] ≤
+    𝔼[f | game.advantageFor G f time bits] ≤
       game.idealAdvantage G ((time / 2 + time : ℕ) : ℝ≥0∞) (bits + 1) := by
   by_cases hne : ∃ P : OracleProgram, P.bits ≤ bits
   · rw [average_eq game G time bits hne]
     exact le_iSup_of_le (bestAdversary game G time bits) (uniformProbability_mono fun x hx ↦
       bestAdversary_wins game G time bits hne x.1 x.2 hx)
-  · have h0 : ∀ f : Permutation, game.advantage G f time bits = 0 := fun f ↦
+  · have h0 : ∀ f : Permutation, game.advantageFor G f time bits = 0 := fun f ↦
       le_antisymm (iSup₂_le fun P hP ↦ absurd ⟨P, hP⟩ hne) bot_le
     simp only [permutationAverage, h0, Finset.sum_const_zero, ENNReal.zero_div, zero_le]
 

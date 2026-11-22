@@ -44,7 +44,11 @@ theorem batchingError_eq : batchingError = 17 * 2⁻¹ ^ 191 := by
 theorem membershipError_le : membershipError ≤ (2 ^ 14 - 1) * 2⁻¹ ^ 192 := by
   refine iSup₂_le fun w hw ↦ ?_
   dsimp only
-  rw [LeanDa.card_E, ENNReal.div_eq_inv_mul, mul_comm]
+  -- `LeanDa.card_E` counts `E` with leanDA's `Fintype K`, the error with leanVM's; both are
+  -- `Nat.card E`.
+  have hE : Fintype.card E = 2 ^ 192 := by
+    rw [Fintype.card_eq_nat_card, ← LeanDa.card_E, Fintype.card_eq_nat_card]
+  rw [hE, ENNReal.div_eq_inv_mul, mul_comm]
   have hc : ((LeanDa.acceptSet w).card : ℝ≥0∞) ≤ 2 ^ 14 - 1 := by
     have := LeanDa.card_acceptSet_le hw
     exact_mod_cast this

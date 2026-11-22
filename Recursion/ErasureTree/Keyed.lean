@@ -7,7 +7,7 @@
 module
 
 public import Recursion.ErasureCost.Backward
-public import RecursionStatement.Salted.Hash
+public import LeanVM.Salted.Hash
 
 /-!
 # The index of the list under the keyed hash, compiled
