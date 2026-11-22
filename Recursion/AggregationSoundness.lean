@@ -30,7 +30,8 @@ on them, the probability over the salt that `A`'s output (`AdversaryOutput`) has
 (`RootAccepted`), that `A` is aware (`Aware`), that the tree extracted from it has at most `proofs`
 proofs (`proofCount`), that the output has size at most `size`, and that the extracted witnesses are
 not valid (`WitnessesExtracted`) is at most the total work, the adversary's time and the extractor's,
-times `2^-123`.
+times `2^-122`. The range hypotheses bound the total work and the adversary's bits by `2^100` and
+the number of proofs by `2^19`.
 
 **The definitions it names here.**
 
@@ -66,19 +67,20 @@ for every running time and number of bits, Keccak-f[1600] is at most twice as ea
 permutation, then for every adversary `A`, running time, number of proofs and size within the range
 hypotheses, the root of `A`'s output is accepted, `A` is aware, the extracted tree has at most
 `proofs` proofs, the output has size at most `size` and the extracted witnesses are not valid with
-probability at most `(time + 2^59 · proofs + 2^17 · size) · 2^-123`. -/
+probability at most `(time + 2^56 · proofs + 2^14 · size) · 2^-122`. -/
 theorem aggregationSoundness (G : SaltedGuest) (hG : G.Correct)
     -- Keccak-f is at most twice as easy as the average permutation, in each of the four games,
     -- for programs of the same running time and length.
     (hKeccak : ∀ (game : Game) (time bits : ℕ),
       game.advantage G keccakF time bits ≤ 2 * 𝔼[f | game.advantage G f time bits])
     (A : OracleProgram) (time proofs size : ℕ)
-    (hWork : time + 2 ^ 59 * proofs + 2 ^ 17 * size ≤ 2 ^ 100) (hBits : A.bits ≤ 2 ^ 100) :
+    (hWork : time + 2 ^ 56 * proofs + 2 ^ 14 * size ≤ 2 ^ 100) (hBits : A.bits ≤ 2 ^ 100)
+    (hProofs : proofs ≤ 2 ^ 19) :
     Pr[salt | ∃ output ∈ A.output G keccakF salt time,
         RootAccepted G salt output ∧ Aware G salt output ∧
         proofCount G salt output ≤ proofs ∧ output.size ≤ size ∧
         ¬ WitnessesExtracted G salt output] ≤
-      (time + 2 ^ 59 * proofs + 2 ^ 17 * size) * 2⁻¹ ^ 123 := by
+      (time + 2 ^ 56 * proofs + 2 ^ 14 * size) * 2⁻¹ ^ 122 := by
   sorry
 
 end

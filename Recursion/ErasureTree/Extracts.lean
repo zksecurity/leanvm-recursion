@@ -64,7 +64,7 @@ theorem nodeDecodingAt_explains (hKS : G.KnowledgeSound) {B C : ℕ} (hdec : G.D
     dsimp only at h
     rw [hout, Option.bind_some, decodeDecoded_enc, Option.some.injEq] at h
     subst h
-    exact ⟨hexp, (hdec _ _ _ _ t ht).2 dec hout⟩
+    exact ⟨hexp, ((hdec _ t hv).2 dec hout).2⟩
 
 
 /-! ## The index's levels -/

@@ -10,6 +10,8 @@ public import Recursion.Bounded.Evaluations
 public import Recursion.Bounded.Tree
 public import Recursion.ErasureTree.Sizes
 public import RecursionStatement.Salted.TreeProgram
+public import Recursion.NodeExtractor.Accepted
+public import Recursion.ErasureTree.Figures
 
 /-!
 # The weight of a tree's records
@@ -22,12 +24,16 @@ size (`sz`, the size of the encoding):
 * the list's: `2 · inputsWeight + 2 ≤ 3 · sz`;
 * a statement's and a proof's, the statement named twice: `2 · statementWeight + proofWeight` at most
   their sizes and `12694`;
-* a decoding's records: at most its size, `36` and the matrix's `6144` a row and `8192`.
+* a decoding's records: at most `2^24 + 2^23` within the bounds a correct guest gives
+  (`DecodingBounds`, **`decodingBounds`**): the decoding comes from a valid execution, so it is a
+  witness of the node relation, with at most `16` children whose proofs the verifier accepts and a
+  matrix of at most `1024` rows; the guest bounds the claims of its statements by `2^20` and its
+  batching hints by `log₂ |bytecode| ≤ 34` rounds.
 
-A node's statement and proof are the root's, at level `0`, or a child's of a decoding in the tree.
-So on a tree of at most `proofs` distinct nodes, with the decodings of size at most `2^32` and their
-matrices of at most `2^10` rows, the weight is at most three times the output's size and
-`2^33 + 2^23` a node (**`treeRecords_weight_le`**).
+A node's statement and proof are the root's, at level `0`, or a child's of a decoding in the tree,
+of at most `2^20` claims and a proof of size at most `acceptedProofSize`. So on a tree of at most
+`proofs` distinct nodes the weight is at most three times the output's size, `12` and `2^25` a node
+(**`treeRecords_weight_le`**).
 -/
 
 namespace Recursion.Salted
@@ -264,25 +270,78 @@ def nodeWeight (n : TreeNode) : ℕ :=
     (statementWeight n.statement + proofWeight n.proof) +
     ((nodeBatchings n).map BatchingRecord.weight).sum + ((nodeMatrices n).map MatrixRecord.weight).sum
 
-/-- **A decoding's records**, with a matrix of at most `2^10` rows: within its size and `2^23`. -/
-theorem nodeWeight_le (n : TreeNode)
-    (hd : ∀ d, n.decoding = some d → sz d ≤ 2 ^ 32 ∧
-      ∀ opened ∈ d.witness.daMatrix, opened.2.rows.length ≤ 2 ^ 10) :
-    nodeWeight n ≤ 2 * statementWeight n.statement + 1 + proofWeight n.proof + 2 ^ 32 + 6299684 := by
+/-- **The bounds on a decoding** that a correct guest gives: its statement's and every child's
+statement's weight at most `2^20 + 44`, at most `16` children, each with its claims' points of at
+most `34` coordinates and its proof of size at most `acceptedProofSize`, batching hints of at most
+`34` rounds, and a matrix of at most `2^10` rows. -/
+def DecodingBounds (d : SeedStatementAndWitness) : Prop :=
+  statementWeight d.statement ≤ 2 ^ 20 + 44 ∧ d.witness.children.length ≤ 16 ∧
+    (∀ c ∈ d.witness.children, statementWeight c.statement ≤ 2 ^ 20 + 44 ∧
+      c.freshClaim.bytecodePoint.length ≤ 34 ∧ c.statement.deferredClaim.bytecodePoint.length ≤ 34 ∧
+      sz c.proof ≤ NodeExtractor.acceptedProofSize) ∧
+    d.witness.batchingHints.sumcheckMessages.length ≤ 34 ∧
+    ∀ opened ∈ d.witness.daMatrix, opened.2.rows.length ≤ 2 ^ 10
+
+/-- **A node's decoding is within the bounds**, for a correct guest: the decoding comes from a
+valid execution, so knowledge soundness makes it a witness of the node relation, which gives the
+children, their shapes and proofs, and the matrix; the guest's bounds give the claims and the
+hints. -/
+theorem decodingBounds (hG : G.Correct) {seed : Digest} {L : List Bytes} {s : NodeStatement}
+    {π : Proof} {d : SeedStatementAndWitness} (h : nodeDecodingAt G seed L s π = some d) :
+    DecodingBounds d := by
+  unfold nodeDecodingAt at h
+  rcases ht : nodeExecutionAt G seed L s π with _ | t
+  · rw [ht] at h; cases h
+  rw [ht, Option.bind_some] at h
+  have hv : SecondDigest.ValidExecution₂ G.program (nodeInputAt seed s) t :=
+    extractE_valid₂ (by unfold nodeExecutionAt at ht; exact ht)
+  obtain ⟨dec, hout, hexp⟩ := hG.knowledgeSound _ t hv
+  dsimp only at h
+  rw [hout, Option.bind_some, decodeDecoded_enc, Option.some.injEq] at h
+  subst h
+  obtain ⟨-, hclaims⟩ := hG.decodesWithin _ t hv
+  obtain ⟨hown, hchildren⟩ := hclaims dec hout
+  have hhints := hG.hintsWithinRounds _ t hv dec hout
+  obtain ⟨-, -, hrel, h16⟩ := hexp
+  obtain ⟨-, hda, hch, hbat⟩ := hrel
+  have hlog := ErasureTree.log2_bytecode_le G
+  have hshape := saltedBatched_shape hbat
+  unfold DeferredClaim.HasBytecodeShape at hshape
+  refine ⟨?_, h16, fun c hc ↦ ?_, by omega, fun opened ho ↦ ?_⟩
+  · unfold statementWeight
+    omega
+  · obtain ⟨hcs, hacc⟩ := hch c hc
+    unfold DeferredClaim.HasBytecodeShape at hcs
+    have hf := verifyDeferredWithHash_shaped hacc
+    have hcl := hchildren c hc
+    refine ⟨?_, by omega, by omega, NodeExtractor.acceptedWithin G _ _ _ _ hacc⟩
+    unfold statementWeight
+    omega
+  · unfold SaltedDaDigestHeld at hda
+    rcases hm : dec.witness.daMatrix with _ | ⟨claim, matrix⟩
+    · rw [hm] at ho; cases ho
+    · rw [hm] at ho hda
+      cases ho
+      exact hda.2.2.1
+
+/-- **A decoding's records within its bounds**: at most `2^24 + 2^23` besides the node's own
+statement and proof. -/
+theorem nodeWeight_le (n : TreeNode) (hd : ∀ d, n.decoding = some d → DecodingBounds d) :
+    nodeWeight n ≤ 2 * statementWeight n.statement + 1 + proofWeight n.proof + (2 ^ 24 + 2 ^ 23) := by
   unfold nodeWeight nodeCollisionRecords nodeBatchings nodeMatrices
   rcases hn : n.decoding with _ | d
   · simp [CollisionRecord.weight]
     omega
-  · obtain ⟨hsz, hrows⟩ := hd d hn
-    have h1 := statementWeight_le_sz d.statement
-    have h2 := childrenWeight_le_sz d.witness.children
-    have h3 := messages_le_sz d.witness.batchingHints
-    have h4 := sz_decoding d
-    have h5 := sz_witness d.witness
-    have h6 := one_le_sz d.seed
-    have h7 := one_le_sz d.witness.xmssSignatures
-    have h8 := one_le_sz d.witness.sphincsSignatures
-    have h9 := one_le_sz d.witness.daMatrix
+  · obtain ⟨hst, h16, hch, hhints, hrows⟩ := hd d hn
+    have hcw : childrenWeight d.witness.children ≤ d.witness.children.length * (2 ^ 20 + 124) := by
+      unfold childrenWeight
+      have := sum_map_le (l := d.witness.children)
+        (f := fun child ↦ statementWeight child.statement + child.freshClaim.bytecodePoint.length +
+          child.statement.deferredClaim.bytecodePoint.length + 12) (g := fun _ ↦ 2 ^ 20 + 124)
+        (fun c hc ↦ by obtain ⟨h1, h2, h3, -⟩ := hch c hc; omega)
+      rwa [List.map_const', List.sum_replicate, smul_eq_mul] at this
+    have hcw' : childrenWeight d.witness.children ≤ 16 * (2 ^ 20 + 124) :=
+      hcw.trans (Nat.mul_le_mul_right _ h16)
     rcases hm : d.witness.daMatrix with _ | ⟨claim, matrix⟩
     · simp only [hm, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil,
         CollisionRecord.weight, batchingRecord_weight_eq]
@@ -320,38 +379,38 @@ theorem sum_map_le_one {α : Type} (P : α → Prop) [DecidablePred P] (X : ℕ)
         (List.mem_cons_of_mem a hy)
 
 /-- **The records of a tree's distinct nodes weigh at most three times the output's size, `12`
-and `2^33 + 2^23` a node**, for a correct guest. -/
+and `2^25` a node**, for a correct guest. -/
 theorem treeRecords_weight_le (hG : G.Correct) (salt : Salt) {v : MachineValue} {o : TreeOutput}
     (hv : decodeValue v = some o) (proofs : ℕ) {distinct : List TreeNode}
     (hdist : DistinctNodes (saltedTree G (seedOfSalt G.program salt) proofs o) distinct)
     (hlen : distinct.length ≤ proofs) :
-    (treeRecords o distinct).weight ≤ 3 * v.size + 12 + proofs * (2 ^ 33 + 2 ^ 23) := by
+    (treeRecords o distinct).weight ≤ 3 * v.size + 12 + proofs * 2 ^ 25 := by
   classical
   set seed := seedOfSalt G.program salt
   set tree := saltedTree G seed proofs o
   have hmem : ∀ n ∈ distinct, n ∈ tree := fun n hn ↦ (hdist.2 n).mp hn
-  have hdec : ∀ n ∈ tree, ∀ d, n.decoding = some d → sz d ≤ 2 ^ 32 ∧
-      ∀ opened ∈ d.witness.daMatrix, opened.2.rows.length ≤ 2 ^ 10 := by
+  have hdec : ∀ n ∈ tree, ∀ d, n.decoding = some d → DecodingBounds d := by
     intro n hn d hd
     rw [extractNodes_decoding hn] at hd
-    obtain ⟨t, w, hw, hwd⟩ := nodeDecoding_output G hd
-    exact ⟨hG.decodingsWithin t w d hw hwd, hG.matrixRowsWithin t w d hw hwd⟩
+    exact decodingBounds G hG hd
   have hown : ∀ n ∈ tree, 2 * statementWeight n.statement + 1 + proofWeight n.proof ≤
-      2 ^ 32 + 12695 + (if n.level = 0 then sz o.statement + sz o.proof else 0) := by
+      2 ^ 21 + 732000 + (if n.level = 0 then sz o.statement + sz o.proof else 0) := by
     intro n hn
-    have hp := pairWeight_le_sz n.statement n.proof
     rcases extractNodes_origin hn with ⟨hl, hs, hπ⟩ | ⟨hl, m, hm, d, hmd, c, hc, hcs, hcp⟩
-    · simp only [hl, ↓reduceIte, ← hs, ← hπ]
+    · have hp := pairWeight_le_sz n.statement n.proof
+      simp only [hl, ↓reduceIte, ← hs, ← hπ]
       omega
     · simp only [show n.level ≠ 0 by omega, ↓reduceIte, Nat.add_zero]
-      have h1 := (hdec m hm d hmd).1
-      have h2 := sz_le_of_mem hc
-      have h3 := sz_child c
-      have h4 := sz_witness d.witness
-      have h5 := sz_decoding d
-      rw [← hcs, ← hcp] at hp ⊢
+      obtain ⟨hst, hsz⟩ : statementWeight c.statement ≤ 2 ^ 20 + 44 ∧
+          sz c.proof ≤ NodeExtractor.acceptedProofSize := by
+        obtain ⟨-, -, hch, -⟩ := hdec m hm d hmd
+        obtain ⟨h1, -, -, h4⟩ := hch c hc
+        exact ⟨h1, h4⟩
+      have hpw := proofWeight_le_sz c.proof
+      rw [NodeExtractor.acceptedProofSize_eq] at hsz
+      rw [← hcs, ← hcp]
       omega
-  have hnode : ∀ n ∈ distinct, nodeWeight n ≤ 2 ^ 33 + 6312379 +
+  have hnode : ∀ n ∈ distinct, nodeWeight n ≤ 2 ^ 25 +
       (if n.level = 0 then sz o.statement + sz o.proof else 0) := by
     intro n hn
     have h1 := nodeWeight_le n (hdec n (hmem n hn))
@@ -371,12 +430,12 @@ theorem treeRecords_weight_le (hG : G.Correct) (salt : Salt) {v : MachineValue} 
         rw [hda, hdb]
       · omega
     · omega
-  have hsum : (distinct.map nodeWeight).sum ≤ distinct.length * (2 ^ 33 + 6312379) +
+  have hsum : (distinct.map nodeWeight).sum ≤ distinct.length * 2 ^ 25 +
       (sz o.statement + sz o.proof) := by
     have := sum_map_le (l := distinct) hnode
-    have hsplit : (distinct.map fun n ↦ 2 ^ 33 + 6312379 +
+    have hsplit : (distinct.map fun n ↦ 2 ^ 25 +
         (if n.level = 0 then sz o.statement + sz o.proof else 0)).sum =
-        distinct.length * (2 ^ 33 + 6312379) +
+        distinct.length * 2 ^ 25 +
           (distinct.map fun n ↦ if n.level = 0 then sz o.statement + sz o.proof else 0).sum := by
       rw [List.sum_map_add, List.map_const', List.sum_replicate, smul_eq_mul]
     omega
@@ -412,8 +471,7 @@ theorem treeRecords_weight_le (hG : G.Correct) (salt : Salt) {v : MachineValue} 
       omega
   have hout := sz_output_le v o hv
   have hin := inputsWeight_le_sz o.list
-  have hl : distinct.length * (2 ^ 33 + 6312379) ≤ proofs * (2 ^ 33 + 2 ^ 23) :=
-    Nat.mul_le_mul hlen (by norm_num)
+  have hl : distinct.length * 2 ^ 25 ≤ proofs * 2 ^ 25 := Nat.mul_le_mul_right _ hlen
   omega
 
 end

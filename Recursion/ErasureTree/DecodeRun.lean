@@ -145,7 +145,7 @@ theorem decodeBody_runs (hKS : G.KnowledgeSound) {B C : ℕ} (hdec : G.DecodesWi
         (Runs.ctor RunsList.nil), by simp⟩
     · have hv := extractE_valid₂ (by unfold nodeExtractionAt at hne; exact hne)
       obtain ⟨dec, hout, -⟩ := hKS _ t hv
-      obtain ⟨hB, -⟩ := hdec _ _ _ _ t hne
+      obtain ⟨hB, -⟩ := hdec _ t hv
       obtain ⟨cD, hrD, hcD⟩ := runsBody_of_outputWithin hout
       have hrD' := runsBody_shift (treeProgram_holdsDecoder G X) hrD
       rw [List.map_cons, List.map_nil, encodeGuestWitnessDecoderInput, shift_decoderInput,

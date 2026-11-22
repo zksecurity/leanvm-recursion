@@ -31,16 +31,14 @@ within `price D` at the proof's size; and within `acceptedPrice D`, on a proof o
 `acceptedSize`, when the deferring verifier with a second public digest accepts the proof under
 the keyed hash.
 
-**The guest decoder's bounds** (`SaltedGuest.DecodesWithin G B C`): on every execution a node's
-extraction returns (a run within the announced layout's step cap, valid for both digests), the
-decoder's budget is at most `B`, and every child of the decoding it outputs has a statement of at
-most `C` signature claims.
+**The guest decoder's bounds** (`SaltedGuest.DecodesWithin G B C`): on every valid execution for a
+public input of two digests (every execution a node's extraction returns is one), the decoder's
+budget is at most `B`, and the decoding's statement and its children's statements have at most `C`
+signature claims each.
 
-**The guest's correctness** (`SaltedGuest.Correct`): knowledge sound, its decoder within `2^57`
-steps and its decoded children of at most `2^20` signature claims on the executions a node's
-extraction returns, and every decoding its decoder outputs, on any execution, of size at most
-`2^32` (`SaltedGuest.DecodingsWithin`) with a matrix of at most `2^10` rows
-(`SaltedGuest.MatrixRowsWithin`).
+**The guest's correctness** (`SaltedGuest.Correct`): knowledge sound, and on every valid
+execution its decoder within `2^57` steps, its decoded statements and decoded children of at most
+`2^20` signature claims, and its batching hints of at most `log₂ |bytecode|` rounds.
 
 **The budget** (`saltedTreeBudget G X B C depth nodes size`), for a tree of at most `nodes`
 distinct nodes, the depth `depth` and an output of size `size`: once for the tree the
@@ -137,57 +135,46 @@ def NodeExtractor.Extracts (X : NodeExtractor) : Prop :=
 
 /-! ## The guest decoder's bounds -/
 
-/-- **The guest's decoder decodes within `B` and `C`**: on every execution a node's extraction
-returns, the decoder's budget is at most `B`, and every child of a decoding the decoder outputs
-there has a statement of at most `C` signature claims. -/
+/-- **The guest's decoder decodes within `B` and `C`**: on every valid execution of the guest for
+a public input of two digests (`ValidExecution₂`, the executions knowledge soundness speaks of), the
+decoder's budget is at most `B`, and the statement of a decoding the decoder outputs there and the
+statement of each of its children have at most `C` signature claims. -/
 def SaltedGuest.DecodesWithin (B C : ℕ) : Prop :=
-  ∀ (seed d : Digest) (L : List Bytes) (π : Proof) (t : Execution G.program),
-    nodeExtractionAt G seed d L π = some t →
-    G.decoderBudget t ≤ B ∧ ∀ dec : SeedStatementAndWitness,
-      Cost.outputWithin G.decoder G.decoderSizeBound (G.decoderBudget t)
-          (Cost.encodeGuestWitnessDecoderInput G.program t) = some (encodeValue dec) →
-        ∀ child ∈ dec.witness.children,
-          child.statement.claims.xmss.length + child.statement.claims.sphincs.length ≤ C
+  ∀ (input : SecondDigest.PublicInput₂) (execution : Execution G.program),
+    SecondDigest.ValidExecution₂ G.program input execution →
+    G.decoderBudget execution ≤ B ∧ ∀ dec : SeedStatementAndWitness,
+      Cost.outputWithin G.decoder G.decoderSizeBound (G.decoderBudget execution)
+          (Cost.encodeGuestWitnessDecoderInput G.program execution) = some (encodeValue dec) →
+        dec.statement.claims.xmss.length + dec.statement.claims.sphincs.length ≤ C ∧
+          ∀ child ∈ dec.witness.children,
+            child.statement.claims.xmss.length + child.statement.claims.sphincs.length ≤ C
 
-/-- **The decoder's decodings have size at most `bound`**: on every execution of the guest program,
-every decoding the decoder outputs within its size bound and budget has an encoding of size at most
-`bound`. The end statement needs it so that the evaluations of checking the reduction's records,
-which hold the decodings of the tree's nodes, are a closed formula. -/
-def SaltedGuest.DecodingsWithin (bound : ℕ) : Prop :=
-  ∀ (execution : Execution G.program) (output : MachineValue) (decoding : SeedStatementAndWitness),
-    Cost.outputWithin G.decoder G.decoderSizeBound (G.decoderBudget execution)
-        (Cost.encodeGuestWitnessDecoderInput G.program execution) = some output →
-      Cost.decodeDecoded output = some decoding → (encodeValue decoding).size ≤ bound
-
-/-- **The decoder's matrices have at most `bound` rows**: on every execution of the guest program,
-the DA matrix of every decoding the decoder outputs within its size bound and budget has at most
-`bound` rows. leanDA commits to at most `1024` rows (`LeanDa.maxRows`, the crate's `DA_MAX_ROWS`),
-and the node relation asks a matrix of `1` to `1024` rows (`MatrixWitness.Opens`). The end
-statement needs it because checking a matrix record takes about `6144` evaluations of
-Keccak-f[1600] for each row, whatever the row holds. -/
-def SaltedGuest.MatrixRowsWithin (bound : ℕ) : Prop :=
-  ∀ (execution : Execution G.program) (output : MachineValue) (decoding : SeedStatementAndWitness),
-    Cost.outputWithin G.decoder G.decoderSizeBound (G.decoderBudget execution)
-        (Cost.encodeGuestWitnessDecoderInput G.program execution) = some output →
-      Cost.decodeDecoded output = some decoding →
-      ∀ opened ∈ decoding.witness.daMatrix, opened.2.rows.length ≤ bound
+/-- **The decoder's batching hints have at most `log₂ |bytecode|` rounds**: on every valid execution
+of the guest for a public input of two digests, the batching hints of a decoding the decoder outputs
+have at most `log₂ |bytecode|` sumcheck messages. The node relation fixes the count for a node with
+children; for a node without children it leaves the hints free. -/
+def SaltedGuest.HintsWithinRounds : Prop :=
+  ∀ (input : SecondDigest.PublicInput₂) (execution : Execution G.program),
+    SecondDigest.ValidExecution₂ G.program input execution → ∀ dec : SeedStatementAndWitness,
+      Cost.outputWithin G.decoder G.decoderSizeBound (G.decoderBudget execution)
+          (Cost.encodeGuestWitnessDecoderInput G.program execution) = some (encodeValue dec) →
+        dec.witness.batchingHints.sumcheckMessages.length ≤ Nat.log2 G.bytecode.length
 
 /-- **The salted guest is correct**: it is knowledge sound (`SaltedGuest.KnowledgeSound`: on every
-valid execution its decoder outputs a decoding that explains the public input); on every execution
-a node's extraction returns, its decoder runs within `2^57` steps and every child of a decoding has
-a statement of at most `2^20` signature claims (`SaltedGuest.DecodesWithin`); and on every
-execution its decoder's decodings have size at most `2^32` (`SaltedGuest.DecodingsWithin`) and
-matrices of at most `2^10` rows (`SaltedGuest.MatrixRowsWithin`). These are the hypotheses of the
-end statement on a program. -/
+valid execution its decoder outputs a decoding that explains the public input); on every valid
+execution its decoder runs within `2^57` steps and a decoding's statement and its children's
+statements have at most `2^20` signature claims each (`SaltedGuest.DecodesWithin`), and its
+batching hints have at most `log₂ |bytecode|` rounds (`SaltedGuest.HintsWithinRounds`). The rest of
+what the end statement needs of a decoding follows from the node relation: at most `16` children,
+whose proofs the verifier accepts, and a matrix of `1` to `1024` rows of `2^logM` entries. -/
 structure SaltedGuest.Correct : Prop where
   /-- The guest is knowledge sound. -/
   knowledgeSound : G.KnowledgeSound
-  /-- Its decoder runs within `2^57` steps, and a decoded child has at most `2^20` claims. -/
+  /-- Its decoder runs within `2^57` steps, and a decoded statement and a decoded child have at most
+  `2^20` claims. -/
   decodesWithin : G.DecodesWithin (2 ^ 57) (2 ^ 20)
-  /-- Its decoder's decodings have size at most `2^32`. -/
-  decodingsWithin : G.DecodingsWithin (2 ^ 32)
-  /-- Its decoder's matrices have at most `2^10` rows. -/
-  matrixRowsWithin : G.MatrixRowsWithin (2 ^ 10)
+  /-- Its decoder's batching hints have at most `log₂ |bytecode|` rounds. -/
+  hintsWithinRounds : G.HintsWithinRounds
 
 /-! ## The budget -/
 
