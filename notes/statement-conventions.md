@@ -27,13 +27,13 @@ theorem aggregationSoundness (G : SaltedGuest) (hG : G.Correct)
     (hKeccak : ∀ (game : Game) (time bits : ℕ),
       game.advantage G keccakF time bits ≤ 2 * 𝔼[f | game.advantage G f time bits])
     (A : OracleProgram) (time proofs size : ℕ)
-    (hWork : time + 2 ^ 56 * proofs + 2 ^ 14 * size ≤ 2 ^ 100) (hBits : A.bits ≤ 2 ^ 100)
-    (hProofs : proofs ≤ 2 ^ 19) :
+    (hWork : time + 2 ^ 52 * proofs + 2 ^ 14 * size ≤ 2 ^ 100) (hBits : A.bits ≤ 2 ^ 100)
+    (hProofs : proofs ≤ 2 ^ 15) :
     Pr[salt | ∃ output ∈ A.output G keccakF salt time,
         RootAccepted G salt output ∧ Aware G salt output ∧
         proofCount G salt output ≤ proofs ∧ output.size ≤ size ∧
         ¬ WitnessesExtracted G salt output] ≤
-      (time + 2 ^ 56 * proofs + 2 ^ 14 * size) * 2⁻¹ ^ 122
+      (time + 2 ^ 52 * proofs + 2 ^ 14 * size) * 2⁻¹ ^ 122
 ```
 
 with
@@ -59,9 +59,10 @@ What is proved inside the theorem and not assumed: the bound on each game's aver
 - `WitnessesExtracted`: the extractor's output holds a valid signature for every signature claim of the root statement, and the data matrix behind its data-availability root.
 - With the salted guest's own proofs in place, `G` and `hG` go and every name loses its argument `G`. Nothing else differs.
 
-- The conclusion's weights: the exact bound is about `work * 2⁻¹ ^ 126`, with `work` the reduction's running time. The reduction forwards each of the adversary's calls at a constant number of steps, so the adversary's time enters `work` about ten times; the extraction time enters once, at about `2^58` steps a proof and `2^17` a unit of size. Dividing by `2^4` gives the adversary's time the coefficient `1`. `hProofs` keeps the extractor's table of visited proofs, a term in `proofs ^ 2`, below the linear term.
+- The conclusion's weights: the exact bound is about `6 * T * 2⁻¹ ^ 128`, with `T` the reduction's running time. The reduction forwards each of the adversary's calls at a constant number of steps, so the adversary's time enters `T` at `19/2`; the extraction time enters once, at about `5 * 2^52` steps a proof (the decoder's bound and the extraction of one proof) and `2^17` a unit of size; the factor `6` is the `4` of the exact bound and the `3/2` of splitting a run's time into a bound on its calls and a bound on the checking. Dividing by `2^6` gives the adversary's time a coefficient below `1`. `hProofs` keeps the extractor's table of visited proofs, a term in `proofs ^ 2`, below the linear term; a larger bound on `proofs` goes with a larger coefficient (`2^55` at `2^19`).
+- `G.Correct`: the guest is knowledge sound; on valid executions of at most `2^30` steps (the most an extracted execution has) its decoder runs within `2^52` steps; a decoding's statement and its children's have at most `2^20` signature claims; its batching hints have at most `log₂ |bytecode|` rounds; and its decoder program has at most `2^64` bits. What else the theorem needs of a decoding follows from the node relation.
 
-The numerals that follow from proofs and may change: the coefficients `2^56` of `proofs` and `2^14` of `size` and the exponent `122`, the least coefficients and the largest exponent for which the rounding holds with the coefficient `1` of `time`; the thresholds `2^100` and `2^19`; the decoder bounds in `G.Correct`.
+The numerals that follow from proofs and may change: the coefficients `2^52` of `proofs` and `2^14` of `size` and the exponent `122`, the least coefficients and the largest exponent for which the rounding holds; the thresholds `2^100` and `2^15`; the bounds in `G.Correct`.
 
 ## Names
 
