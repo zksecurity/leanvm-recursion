@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.Batch.Rom
+public import RecursionStatement.Salted.Densities
 
 /-!
 # A program that accepts on a bad challenge
@@ -42,19 +43,12 @@ open scoped ENNReal
 
 /-! ## The bad rounds -/
 
-/-- **A round is bad**: from `claim` after the challenges `pre`, the round's polynomial of the
-values `g` less the cube sum of `f` along the round's coordinate is not zero, and vanishes at the
-round's challenge `r`. -/
-def RoundBadAt (n : ℕ) (f : List E → E) (claim : E) (pre : List E) (g : E × E) (r : E) : Prop :=
-  (∃ x, sumcheckRoundPolynomial claim g x - cubeSum n f (pre ++ [x]) ≠ 0) ∧
-    sumcheckRoundPolynomial claim g r - cubeSum n f (pre ++ [r]) = 0
-
 /-- **Some round is bad**, of the rounds' values and challenges `rs` from `claim` after `pre`. -/
 def AnyRoundBad (n : ℕ) (f : List E → E) : E → List E → List ((E × E) × E) → Prop
   | _, _, [] => False
-  | claim, pre, (g, r) :: rs =>
-    RoundBadAt n f claim pre g r ∨
-      AnyRoundBad n f (sumcheckRoundPolynomial claim g r) (pre ++ [r]) rs
+  | claim, pre, (values, r) :: rs =>
+    RoundBadAt n f claim pre values r ∨
+      AnyRoundBad n f (sumcheckRoundPolynomial claim values r) (pre ++ [r]) rs
 
 /-! ## The program -/
 

@@ -25,9 +25,8 @@ public import RecursionStatement.Salted.Hash
   batching's seed call under `seed` (`SaltedDeferredClaimBatched`).
 
 **The guest is a parameter** (`SaltedGuest`): a leanISA program, the program of leanVM's cost
-machine that decodes a node's seed, statement and witness from an execution, that decoder's size
-bound and budget, and three bounds on the decoder (`RecursionStatement/Salted/TreeProgram.lean`
-states what they bound). Its knowledge soundness is one hypothesis (`SaltedGuest.KnowledgeSound`), of the form of
+machine that decodes a node's seed, statement and witness from an execution, and that decoder's size
+bound and budget. Its knowledge soundness is one hypothesis (`SaltedGuest.KnowledgeSound`), of the form of
 leanVM's `GuestKnowledgeSoundness`: on every valid execution of the guest on a public input of two
 digests (`ValidExecution₂`: the first in memory words `0` and `1`, the second in words `2` and
 `3`), the decoder outputs a seed that is the second digest, a statement whose digest under that seed
@@ -97,10 +96,8 @@ def SaltedNodeRelation (bytecode : List K) (seed : Digest) (statement : NodeStat
 /-! ## The salted guest -/
 
 /-- **A salted guest**: a leanISA program, the decoder program of leanVM's cost machine that names
-a node's seed, statement and witness on an execution of it, that decoder's size bound and budget on
-an execution, and three bounds on the decoder that the guest's correctness asserts
-(`SaltedGuest.Correct`): on its budget, on the signature claims of a decoded child's statement, and
-on the size of a decoding. -/
+a node's seed, statement and witness on an execution of it, and that decoder's size bound and
+budget on an execution. -/
 structure SaltedGuest where
   /-- The guest program. -/
   program : LeanIsaProgram
@@ -110,12 +107,6 @@ structure SaltedGuest where
   decoderSizeBound : ℕ
   /-- The decoder's budget on an execution. -/
   decoderBudget : Execution program → ℕ
-  /-- A bound on the decoder's budget on the executions a node's extraction returns. -/
-  decoderBudgetBound : ℕ
-  /-- A bound on the number of signature claims of a decoded child's statement. -/
-  childClaimsBound : ℕ
-  /-- A bound on the size of the encoding of a decoding the decoder outputs. -/
-  decodingSizeBound : ℕ
 
 /-- The guest's bytecode, as the verifier reads it. -/
 abbrev SaltedGuest.bytecode (G : SaltedGuest) : List K := bytecodeWords G.program

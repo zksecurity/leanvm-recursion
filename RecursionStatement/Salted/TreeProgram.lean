@@ -36,9 +36,10 @@ extraction returns (a run within the announced layout's step cap, valid for both
 decoder's budget is at most `B`, and every child of the decoding it outputs has a statement of at
 most `C` signature claims.
 
-**The guest's correctness** (`SaltedGuest.Correct`): knowledge sound, its decoder decoding within
-the guest's bounds `G.decoderBudgetBound` and `G.childClaimsBound`, and every decoding its decoder
-outputs, on any execution, of size at most `G.decodingSizeBound` (`SaltedGuest.DecodingsBounded`).
+**The guest's correctness** (`SaltedGuest.Correct`): knowledge sound, its decoder within `2^57`
+steps and its decoded children of at most `2^20` signature claims on the executions a node's
+extraction returns, and every decoding its decoder outputs, on any execution, of size at most
+`2^32` (`SaltedGuest.DecodingsWithin`).
 
 **The budget** (`saltedTreeBudget G X B C depth nodes size`), for a tree of at most `nodes`
 distinct nodes, the depth `depth` and an output of size `size`: once for the tree the
@@ -147,29 +148,29 @@ def SaltedGuest.DecodesWithin (B C : ℕ) : Prop :=
         ∀ child ∈ dec.witness.children,
           child.statement.claims.xmss.length + child.statement.claims.sphincs.length ≤ C
 
-/-- **The decoder's decodings are bounded**: on every execution of the guest program, every
-decoding the decoder outputs within its size bound and budget has an encoding of size at most
-`G.decodingSizeBound`. The end statement needs it so that the evaluations of checking the
-reduction's records, which hold the decodings of the tree's nodes, are a closed formula. -/
-def SaltedGuest.DecodingsBounded : Prop :=
+/-- **The decoder's decodings have size at most `bound`**: on every execution of the guest program,
+every decoding the decoder outputs within its size bound and budget has an encoding of size at most
+`bound`. The end statement needs it so that the evaluations of checking the reduction's records,
+which hold the decodings of the tree's nodes, are a closed formula. -/
+def SaltedGuest.DecodingsWithin (bound : ℕ) : Prop :=
   ∀ (execution : Execution G.program) (output : MachineValue) (decoding : SeedStatementAndWitness),
     Cost.outputWithin G.decoder G.decoderSizeBound (G.decoderBudget execution)
         (Cost.encodeGuestWitnessDecoderInput G.program execution) = some output →
-      Cost.decodeDecoded output = some decoding →
-      (encodeValue decoding).size ≤ G.decodingSizeBound
+      Cost.decodeDecoded output = some decoding → (encodeValue decoding).size ≤ bound
 
 /-- **The salted guest is correct**: it is knowledge sound (`SaltedGuest.KnowledgeSound`: on every
-valid execution its decoder outputs a decoding that explains the public input), its decoder decodes
-within the guest's budget bound and children's claims bound (`SaltedGuest.DecodesWithin`), and its
-decoder's decodings are within the guest's size bound (`SaltedGuest.DecodingsBounded`). These are
-the hypotheses of the end statement on a program. -/
+valid execution its decoder outputs a decoding that explains the public input); on every execution
+a node's extraction returns, its decoder runs within `2^57` steps and every child of a decoding has
+a statement of at most `2^20` signature claims (`SaltedGuest.DecodesWithin`); and on every
+execution its decoder's decodings have size at most `2^32` (`SaltedGuest.DecodingsWithin`). These
+are the hypotheses of the end statement on a program. -/
 structure SaltedGuest.Correct : Prop where
   /-- The guest is knowledge sound. -/
   knowledgeSound : G.KnowledgeSound
-  /-- Its decoder's budget and its decoded children's claims are within the guest's bounds. -/
-  decodesWithin : G.DecodesWithin G.decoderBudgetBound G.childClaimsBound
-  /-- Its decoder's decodings are within the guest's size bound. -/
-  decodingsBounded : G.DecodingsBounded
+  /-- Its decoder runs within `2^57` steps, and a decoded child has at most `2^20` claims. -/
+  decodesWithin : G.DecodesWithin (2 ^ 57) (2 ^ 20)
+  /-- Its decoder's decodings have size at most `2^32`. -/
+  decodingsWithin : G.DecodingsWithin (2 ^ 32)
 
 /-! ## The budget -/
 

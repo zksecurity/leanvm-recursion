@@ -9,7 +9,7 @@ module
 
 public import RecursionStatement.Salted.Program
 public import RecursionStatement.Salted.Event
-public import RecursionStatement.Salted.ProofError
+public import RecursionStatement.Salted.Densities
 
 /-!
 # Soundness of salted aggregation
@@ -332,17 +332,20 @@ def boundedReductionBits (extractor : MachineProgram) : ℕ :=
 /-! ## The bounds -/
 
 /-- **The birthday term** at `evaluations` evaluations of Keccak-f[1600]:
-`evaluations² · 2^-252`, a bound on the chance that two of their outputs agree on `256` bits or
-one output hits a value fixed before it. There are fewer than `evaluations²` pairs, each with
-chance `2^-256`; the constant is rounded up to cover all four games. -/
-noncomputable def birthday (evaluations : ℝ≥0∞) : ℝ≥0∞ := evaluations ^ 2 * 2⁻¹ ^ 252
+`evaluations² · (2^-256 + 2^-508)`, a bound on the chance that among them two outputs agree on the
+`256` bits of a digest (`2^-256` a pair), or two states agree on the `512` bits of the state a
+digest does not show, the part of the state a sponge carries from one call to the next
+(`2^-508` a pair, the inverse permutation counted). -/
+noncomputable def birthday (evaluations : ℝ≥0∞) : ℝ≥0∞ :=
+  evaluations ^ 2 * (2⁻¹ ^ 256 + 2⁻¹ ^ 508)
 
 /-- **The stored-data term** for `bits` bits of data computed before the salt was drawn, at
-`evaluations` evaluations of Keccak-f[1600]: `(bits + 1024) · evaluations · 2^-250`, what the data
-can add. A stored value helps only when one of the evaluations meets it, each with chance about
-`2^-256` per stored bit. -/
+`evaluations` evaluations of Keccak-f[1600]: `24 · (bits + 512) · evaluations · 2^-256`, what the
+data can add to a game's chance. It is the price of the transfer of Coretti, Dodis and Guo from
+`bits` bits of data about the permutation to values of it fixed in advance, which one of the
+evaluations meets with chance about `2^-256` each. -/
 noncomputable def storedData (bits : ℕ) (evaluations : ℝ≥0∞) : ℝ≥0∞ :=
-  (bits + 1024) * evaluations * 2⁻¹ ^ 250
+  24 * (bits + 512) * evaluations * 2⁻¹ ^ 256
 
 /-- **The density of a proof's challenge groups**: `2^-128`. At every group of a proof's challenges,
 discounted by the proof of work before it, the share of challenges bad on the group's boundary
