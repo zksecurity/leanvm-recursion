@@ -97,7 +97,7 @@ local games, the reduction program running the adversary, the extractor and the 
 `saltedAggregationSoundness` (`SaltedAggregationSoundness`): under the hypothesis on Keccak on the
 local games, written out, the event has probability at most the bound with the numbers `2^-128` and
 `2^-177`, at the adversary's bit length and the bits the reduction adds
-(`bitLength_reductionProgram_le`). They rest on the statement about one proof for the
+(`bits_reductionProgram_le`). They rest on the statement about one proof for the
 erasure-decoding extractor (`erasureCore`) at the verifier with a second public digest and the
 answers under the salt's seed and the salted tree (`tree_soundAt`). `recordsCheckWithinEvaluations`
 (`RecordsCheckWithinEvaluations`): the challenger's check of any records, its calls to Keccak-256
@@ -1132,9 +1132,9 @@ end Recursion
 #guard_msgs in
 #print axioms Recursion.Salted.recordsCheckWithinEvaluations
 
-/-- info: 'Recursion.Salted.bitLength_reductionProgram_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Recursion.Salted.bits_reductionProgram_le' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms Recursion.Salted.bitLength_reductionProgram_le
+#print axioms Recursion.Salted.bits_reductionProgram_le
 
 /-- info: 'Recursion.Salted.tree_soundAt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

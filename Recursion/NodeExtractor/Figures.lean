@@ -176,7 +176,7 @@ def SaltedNodeFiguresAt (nodes sizeLog boundLog : ℕ) : Prop :=
   ∀ G : SaltedGuest, G.KnowledgeSound → ∀ B C : ℕ, G.DecodesWithin B C → B ≤ 2 ^ 57 →
     C ≤ 2 ^ 20 → ∀ S : ℕ, AcceptedWithin G S → S ≤ 2 ^ 20 → ∃ extractor : MachineProgram,
     (∀ (P : MachineProgram) (budget : ℕ),
-      let S := P.bitLength
+      let S := P.bits
       let e := (budget : ℝ≥0∞) / (1 : ℕ) + checkEvaluations G P budget
       Pr[salt | ∃ r ∈ P.recordsOutput G budget salt, WinsCollision G salt r.collisions] ≤
           collisionBound S e ∧
@@ -189,7 +189,7 @@ def SaltedNodeFiguresAt (nodes sizeLog boundLog : ℕ) : Prop :=
     ∀ (A : MachineProgram) (depth budget : ℕ), depth < 2 ^ 64 → budget ≤ 2 ^ 60 →
       (∀ salt output, A.outputWithinBudget budget (encodeValue (saltInput G salt)) = some output →
         output.size ≤ 2 ^ sizeLog) →
-      A.bitLength + reductionBits extractor depth ≤ 2 ^ 64 →
+      A.bits + reductionBits extractor depth ≤ 2 ^ 64 →
       checkEvaluations G (reductionProgram A extractor depth)
           (saltedReductionBudget G (nodeExtractorOf G S) B C A depth nodes budget) ≤ 2 ^ 60 →
       Pr[salt | ∃ o ∈ A.treeOutput budget (saltInput G salt), SaltedRootAccepted G salt o ∧
@@ -274,7 +274,7 @@ def SaltedNodeProgramFiguresAt (nodes sizeLog boundLog : ℕ) : Prop :=
   ∀ G : SaltedGuest, G.KnowledgeSound → ∀ B C : ℕ, G.DecodesWithin B C → B ≤ 2 ^ 57 →
     C ≤ 2 ^ 20 → ∃ extractor : MachineProgram,
     (∀ (P : MachineProgram) (budget : ℕ),
-      let S := P.bitLength
+      let S := P.bits
       let e := (budget : ℝ≥0∞) / (1 : ℕ) + checkEvaluations G P budget
       Pr[salt | ∃ r ∈ P.recordsOutput G budget salt, WinsCollision G salt r.collisions] ≤
           collisionBound S e ∧
@@ -287,7 +287,7 @@ def SaltedNodeProgramFiguresAt (nodes sizeLog boundLog : ℕ) : Prop :=
     ∀ (A : MachineProgram) (depth budget : ℕ), depth < 2 ^ 64 → budget ≤ 2 ^ 60 →
       (∀ salt output, A.outputWithinBudget budget (encodeValue (saltInput G salt)) = some output →
         output.size ≤ 2 ^ sizeLog) →
-      A.bitLength + reductionBits extractor depth ≤ 2 ^ 64 →
+      A.bits + reductionBits extractor depth ≤ 2 ^ 64 →
       checkEvaluations G (reductionProgram A extractor depth)
           (saltedReductionBudget G (nodeExtractorOf G acceptedProofSize) B C A depth nodes
             budget) ≤ 2 ^ 60 →

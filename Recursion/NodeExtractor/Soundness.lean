@@ -47,7 +47,7 @@ def SaltedAggregationSoundnessOfAcceptedSize : Prop :=
     ∀ S : ℕ, AcceptedWithin G S → ∃ extractor : MachineProgram,
     ∀ keccakCost : ℕ,
     (∀ (P : MachineProgram) (budget : ℕ),
-      let S := P.bitLength
+      let S := P.bits
       let e := (budget : ℝ≥0∞) / keccakCost + checkEvaluations G P budget
       Pr[salt | ∃ r ∈ P.recordsOutput G budget salt, WinsCollision G salt r.collisions] ≤
           collisionBound S e ∧
@@ -60,7 +60,7 @@ def SaltedAggregationSoundnessOfAcceptedSize : Prop :=
     ∀ (A : MachineProgram) (depth nodes budget : ℕ),
       let P := reductionProgram A extractor depth
       let budget' := saltedReductionBudget G (nodeExtractorOf G S) B C A depth nodes budget
-      let S := A.bitLength + reductionBits extractor depth
+      let S := A.bits + reductionBits extractor depth
       let e := (budget' : ℝ≥0∞) / keccakCost + checkEvaluations G P budget'
       Pr[salt | ∃ o ∈ A.treeOutput budget (saltInput G salt), SaltedRootAccepted G salt o ∧
           ¬ ClaimsHeldAt G salt depth o ∧ ¬ BreaksAwarenessAt G salt depth o ∧
@@ -80,7 +80,7 @@ def SaltedAggregationSoundnessOfNodeProgram : Prop :=
     ∃ extractor : MachineProgram,
     ∀ keccakCost : ℕ,
     (∀ (P : MachineProgram) (budget : ℕ),
-      let S := P.bitLength
+      let S := P.bits
       let e := (budget : ℝ≥0∞) / keccakCost + checkEvaluations G P budget
       Pr[salt | ∃ r ∈ P.recordsOutput G budget salt, WinsCollision G salt r.collisions] ≤
           collisionBound S e ∧
@@ -94,7 +94,7 @@ def SaltedAggregationSoundnessOfNodeProgram : Prop :=
       let P := reductionProgram A extractor depth
       let budget' :=
         saltedReductionBudget G (nodeExtractorOf G acceptedProofSize) B C A depth nodes budget
-      let S := A.bitLength + reductionBits extractor depth
+      let S := A.bits + reductionBits extractor depth
       let e := (budget' : ℝ≥0∞) / keccakCost + checkEvaluations G P budget'
       Pr[salt | ∃ o ∈ A.treeOutput budget (saltInput G salt), SaltedRootAccepted G salt o ∧
           ¬ ClaimsHeldAt G salt depth o ∧ ¬ BreaksAwarenessAt G salt depth o ∧

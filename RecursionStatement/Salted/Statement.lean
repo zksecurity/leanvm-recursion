@@ -8,6 +8,8 @@
 module
 
 public import RecursionStatement.Salted.Program
+public import RecursionStatement.Salted.Event
+public import RecursionStatement.Salted.ProofError
 
 /-!
 # Soundness of salted aggregation
@@ -100,10 +102,56 @@ def _root_.LeanVM.Cost.MachineProgram.recordsOutput (P : MachineProgram) (budget
     (salt : Salt) : Option Records :=
   (P.outputWithinBudget budget (encodeValue (saltInput G salt))).bind decodeValue
 
+/-- **A program's output** on a salt within a budget: the program run on the salt and its seed
+(`saltInput`), its output if the run's price is at most the budget, parsed. The run's fuel, a bound
+on its nested calls, is the budget, as each call costs at least `1`. -/
+def _root_.LeanVM.Cost.MachineProgram.output {α : Type} [MachineDecoding α] (P : MachineProgram)
+    (salt : Salt) (budget : ℕ) : Option α := do
+  let input := encodeValue (saltInput G salt)
+  let (value, price) ← runMachineProgram P budget input
+  guard (price ≤ budget)
+  decodeValue value
+
 /-- **The most evaluations of checking a program's records**, over the salts: of Keccak-f[1600],
 counted by `Records.evaluations`; `0` at a salt without records. -/
 noncomputable def checkEvaluations (P : MachineProgram) (budget : ℕ) : ℕ :=
-  Finset.univ.sup fun salt : Salt ↦ ((P.recordsOutput G budget salt).map (·.evaluations G)).getD 0
+  Finset.univ.sup fun salt : Salt ↦
+    let records : Option Records := P.output G salt budget
+    (records.map (·.evaluations G)).getD 0
+
+/-- **The Keccak-f evaluations in play for a program** within a budget, one evaluation of
+Keccak-f[1600] costing `keccakCost` steps of the cost machine: those its budget pays for,
+`budget / keccakCost`, and the most that checking its output takes over the salts
+(`checkEvaluations`). -/
+noncomputable def _root_.LeanVM.Cost.MachineProgram.keccakEvaluations (P : MachineProgram)
+    (keccakCost budget : ℕ) : ℝ≥0∞ :=
+  let paid : ℝ≥0∞ := (budget : ℝ≥0∞) / keccakCost
+  let checking : ℝ≥0∞ := checkEvaluations G P budget
+  paid + checking
+
+/-! ## The local games on a player's records -/
+
+/-- **A collision** in a player's records for a salt: two different salted hash inputs that the
+collision records name have one Keccak-256 digest, or one has the zero digest
+(`WinsCollision`). -/
+def HasCollision (salt : Salt) (records : Records) : Prop := WinsCollision G salt records.collisions
+
+/-- **A bad proof challenge** in a player's records for a salt: for some statement and proof, the
+verifier with a second public digest accepts with the answers the list explains, and a group of the
+proof's Fiat–Shamir challenges is bad for the data committed before it (`WinsProof`). -/
+def HasBadProofChallenge (salt : Salt) (records : Records) : Prop :=
+  WinsProof G salt records.proofs
+
+/-- **A bad batching challenge** in a player's records for a salt: for some children of the
+bytecode's shape, the challenge that combines their claims is bad (`WinsBatching`). -/
+def HasBadBatchingChallenge (salt : Salt) (records : Records) : Prop :=
+  WinsBatching G salt records.batchings
+
+/-- **A bad membership challenge** in a player's records for a salt: a data matrix passes the
+membership test at the challenge derived from its root, with a row that is not a codeword
+(`WinsMembership`). -/
+def HasBadMembershipChallenge (salt : Salt) (records : Records) : Prop :=
+  WinsMembership G salt records.matrices
 
 /-! ## The local games together -/
 
@@ -219,7 +267,7 @@ def reductionBits (extractor : MachineProgram) (depth : ℕ) : ℕ :=
   let extractorIndex := writerIndex + recordsWriter.toList.length
   let adversaryIndex := extractorIndex + extractor.toList.length
   let entry := reductionEntry depth writerIndex extractorIndex adversaryIndex
-  extractor.bitLength + recordsWriter.bitLength + (termCode 0 entry).length +
+  extractor.bits + recordsWriter.bits + (termCode 0 entry).length +
     2 * adversaryIndex.bits.length
 
 /-- **The most the extractor's budget is on the adversary's outputs**, over the salts: at the depth,
@@ -237,7 +285,64 @@ noncomputable def reductionBudget (A : MachineProgram) (T : TreeExtractor) (dept
     ℕ :=
   budget + extractorBudgetOn G A T depth nodes budget + writerBudget nodes + 16
 
+/-! ## The bounded reduction -/
+
+/-- **The bounded reduction's entry**, on a salt and its seed (position `0`), with the records
+writer at `writerIndex`, the records checker at `checkerIndex`, the extractor's program at
+`extractorIndex` and the adversary's at `adversaryIndex`: the adversary's output, then the
+extractor's on the seed (field `1` of the input), the depth and that output, then the writer's on
+the two, then the checker's on the records and the bound. -/
+def boundedReductionEntry (depth bound writerIndex checkerIndex extractorIndex adversaryIndex : ℕ) :
+    Term :=
+  .letIn (.call adversaryIndex [.position 0])
+    (.letIn (.call extractorIndex
+        [.constructor 0 [.field 1 (.position 1), .literal (.nat depth), .position 0]])
+      (.letIn (.call writerIndex [.position 1, .position 0])
+        (.call checkerIndex [.position 0, .literal (.nat bound)])))
+
+/-- **The bounded reduction program** for an adversary program `A`, a tree extractor program, a
+depth and a bound on the records' weight: the entry at index `0`, then the records writer, the
+records checker, the extractor and `A`, each shifted to its place. It runs `A` on the salt and its
+seed, runs the extractor on the seed, the depth and `A`'s output, writes the records of the
+extractor's list of nodes, and outputs them if their weight (`Records.weight`) is at most the
+bound. -/
+def boundedReductionProgram (A extractor : MachineProgram) (depth bound : ℕ) : MachineProgram :=
+  let writerIndex := 1
+  let checkerIndex := writerIndex + recordsWriter.toList.length
+  let extractorIndex := checkerIndex + recordsChecker.toList.length
+  let adversaryIndex := extractorIndex + extractor.toList.length
+  #[boundedReductionEntry depth bound writerIndex checkerIndex extractorIndex adversaryIndex] ++
+    recordsWriter.shift writerIndex ++ recordsChecker.shift checkerIndex ++
+    extractor.shift extractorIndex ++ A.shift adversaryIndex
+
+/-- **The bits the bounded reduction adds to the adversary's program**, besides its depth and its
+bound: the extractor's, the records writer's and the records checker's bit lengths, the code of the
+reduction's entry at depth and bound `0`, and twice the binary digits of the index at which the
+adversary's program is placed, by which the code of the count of functions grows. The depth and the
+bound add twice their binary digits. -/
+def boundedReductionBits (extractor : MachineProgram) : ℕ :=
+  let writerIndex := 1
+  let checkerIndex := writerIndex + recordsWriter.toList.length
+  let extractorIndex := checkerIndex + recordsChecker.toList.length
+  let adversaryIndex := extractorIndex + extractor.toList.length
+  let entry := boundedReductionEntry 0 0 writerIndex checkerIndex extractorIndex adversaryIndex
+  extractor.bits + recordsWriter.bits + recordsChecker.bits + (termCode 0 entry).length +
+    2 * adversaryIndex.bits.length
+
 /-! ## The bounds -/
+
+/-- **The birthday term** at `evaluations` evaluations of Keccak-f[1600]:
+`evaluations² · 2^-252`, a bound on the chance that two of their outputs agree on `256` bits or
+one output hits a value fixed before it. There are fewer than `evaluations²` pairs, each with
+chance `2^-256`; the constant is rounded up to cover all four games. -/
+noncomputable def birthday (evaluations : ℝ≥0∞) : ℝ≥0∞ := evaluations ^ 2 * 2⁻¹ ^ 252
+
+/-- **The stored-data term** for `bits` bits of data computed before the salt was drawn, at
+`evaluations` evaluations of Keccak-f[1600]: `(bits + 1024) · evaluations · 2^-250`, what the data
+can add. A stored value helps only when one of the evaluations meets it, each with chance about
+`2^-256` per stored bit. -/
+noncomputable def storedData (bits : ℕ) (evaluations : ℝ≥0∞) : ℝ≥0∞ :=
+  (bits + 1024) * evaluations * 2⁻¹ ^ 250
 
 /-- **The density of a proof's challenge groups**: `2^-128`. At every group of a proof's challenges,
 discounted by the proof of work before it, the share of challenges bad on the group's boundary
@@ -311,7 +416,7 @@ def SaltedAggregationSoundness : Prop :=
   ∀ G : SaltedGuest, G.KnowledgeSound → ∀ T : TreeExtractor, T.Extracts G →
     ∀ keccakCost : ℕ,
     (∀ (P : MachineProgram) (budget : ℕ),
-      let S := P.bitLength
+      let S := P.bits
       let e := (budget : ℝ≥0∞) / keccakCost + checkEvaluations G P budget
       Pr[salt | ∃ r ∈ P.recordsOutput G budget salt, WinsCollision G salt r.collisions] ≤
           collisionBound S e ∧
@@ -324,7 +429,7 @@ def SaltedAggregationSoundness : Prop :=
     ∀ (A : MachineProgram) (depth nodes budget : ℕ),
       let B := reductionProgram A T.program depth
       let budget' := reductionBudget G A T depth nodes budget
-      let S := A.bitLength + reductionBits T.program depth
+      let S := A.bits + reductionBits T.program depth
       let e := (budget' : ℝ≥0∞) / keccakCost + checkEvaluations G B budget'
       Pr[salt | ∃ o ∈ A.treeOutput budget (saltInput G salt), SaltedRootAccepted G salt o ∧
           ¬ ClaimsHeldAt G salt depth o ∧ ¬ BreaksAwarenessAt G salt depth o ∧

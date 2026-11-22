@@ -18,7 +18,7 @@ program's code is the code of the count of its functions, the entry's code, then
 records writer's, the extractor's and the adversary's bodies, each as in its own program
 (`programCode_reductionProgram`). The count `8 + |T| + |A|` has at most the binary digits of
 `8 + |T|` and of `|A|` together (`bits_length_add_le`), which gives
-**`bitLength_reductionProgram_le`**: `ℓ(B) ≤ ℓ(A) + reductionBits T depth`.
+**`bits_reductionProgram_le`**: `ℓ(B) ≤ ℓ(A) + reductionBits T depth`.
 -/
 
 namespace Recursion.Salted
@@ -184,16 +184,16 @@ theorem bits_length_add_le (a b : ℕ) : (a + b).bits.length ≤ a.bits.length +
 
 /-- **The reduction program's bit length** is at most the adversary's and the bits the reduction
 adds to it. -/
-theorem bitLength_reductionProgram_le (A T : MachineProgram) (depth : ℕ) :
-    (reductionProgram A T depth).bitLength ≤ A.bitLength + reductionBits T depth := by
-  unfold MachineProgram.bitLength reductionBits
+theorem bits_reductionProgram_le (A T : MachineProgram) (depth : ℕ) :
+    (reductionProgram A T depth).bits ≤ A.bits + reductionBits T depth := by
+  unfold MachineProgram.bits reductionBits
   rw [programCode_reductionProgram]
   simp only [programCode, List.length_append, natCode_length]
   have := bits_length_add_le (1 + recordsWriter.toList.length + T.toList.length) A.toList.length
-  have hT : (bodiesCode 0 T.toList).length ≤ T.bitLength := by
-    simp [MachineProgram.bitLength, programCode]
-  have hW : (bodiesCode 0 recordsWriter.toList).length ≤ recordsWriter.bitLength := by
-    simp [MachineProgram.bitLength, programCode]
+  have hT : (bodiesCode 0 T.toList).length ≤ T.bits := by
+    simp [MachineProgram.bits, programCode]
+  have hW : (bodiesCode 0 recordsWriter.toList).length ≤ recordsWriter.bits := by
+    simp [MachineProgram.bits, programCode]
   omega
 
 end
