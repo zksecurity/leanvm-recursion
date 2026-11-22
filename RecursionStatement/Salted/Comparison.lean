@@ -9,6 +9,7 @@ module
 
 public import RecursionStatement.Salted.Generic
 public import RecursionStatement.Salted.Statement
+public import RecursionStatement.Salted.OracleProgram
 
 /-!
 # The games against Keccak-f and against a random permutation
@@ -72,6 +73,25 @@ def Game.Won (game : Game) (G : SaltedGuest) (f : KeccakState → KeccakState) (
   | .badProofChallenge => WinsProofWith hash permutation G salt records.proofs
   | .badBatchingChallenge => WinsBatchingWith hash permutation G salt records.batchings
   | .badMembershipChallenge => WinsMembershipWith hash permutation G salt records.matrices
+
+/-! ## The advantage -/
+
+/-- **The advantage in a game** against the permutation `f`: the most any oracle program of at
+most `bits` bits wins the game at `f`, over a uniformly random salt, with its records counted only
+if its run and the permutation calls of checking them take at most `time` steps together
+(`checkedOutput`). -/
+noncomputable def Game.advantage (game : Game) (G : SaltedGuest) (f : Permutation)
+    (time bits : ℕ) : ℝ≥0∞ :=
+  ⨆ P : OracleProgram, ⨆ _ : P.bits ≤ bits,
+    Pr[salt | ∃ records ∈ P.checkedOutput G f salt time, game.Won G f salt records]
+
+/-- **The average over a uniformly random permutation** of the Keccak state of a quantity of a
+permutation. -/
+noncomputable def permutationAverage (X : Permutation → ℝ≥0∞) : ℝ≥0∞ :=
+  (∑ π : Equiv.Perm KeccakState, X π) / Fintype.card (Equiv.Perm KeccakState)
+
+/-- `𝔼[f | X]`: the average of `X` over a uniformly random permutation `f` of the Keccak state. -/
+notation3 "𝔼[" (...) " | " r:(scoped X => permutationAverage X) "]" => r
 
 /-! ## The adversary against a random permutation -/
 

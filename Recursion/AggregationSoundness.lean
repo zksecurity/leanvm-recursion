@@ -18,28 +18,19 @@ public import RecursionStatement.Salted.Comparison
 # Soundness of aggregation
 
 **The theorem** (`aggregationSoundness`). Take a salted guest `G` that is correct
-(`SaltedGuest.Correct`), and a number `keccakCost` of steps of leanVM's cost machine that one
-evaluation of Keccak-f[1600] costs. Assume that for each of the four games (`Game`) and every
-program `P` and budget, `P`, run on a uniformly random salt and its seed, wins the game against
-Keccak-f[1600] (`game.Won G keccakF1600`) at most twice as often as any adversary wins it against a
-uniformly random permutation (`game.idealAdvantage`), with as many evaluations as are in play for
-`P` (`keccakEvaluations`: those its budget pays for and those of checking its output) and as many
-stored bits as `P` has.
+(`SaltedGuest.Correct`). Programs are oracle programs (`OracleProgram`): programs of leanVM's cost
+machine that may ask for a permutation of the Keccak state, forward or backward, at one step a
+call. Assume that in each of the four games (`Game`), for every running time and every number of
+bits, the advantage against Keccak-f[1600] (`Game.advantage G keccakF`: the most a program of at
+most that many bits wins the game within that time, its records' check included) is at most twice
+the average advantage against a uniformly random permutation (`𝔼[f | game.advantage G f time bits]`).
 
-Then for every adversary program `A`, budget, number of proofs and size, the probability over the
-salt that `A`'s output (`AdversaryOutput`) has an accepted root (`RootAccepted`) whose claims the
-extracted tree does not hold (`ClaimsHeld`), that `A` is aware (`Aware`), that the tree has at most
-`proofs` proofs (`proofCount`) and that the output has size at most `size` is at most
-
-  `4 · evaluations · (2^-128 + 2^-177) + 88 · birthday evaluations +
-    8 · storedData (A.bits + extractorBits G) evaluations`,
-
-with `evaluations` the adversary's budget and the extraction time over `keccakCost`, and the
-checking work, both closed formulas in `proofs` and `size`. The bound is twice the sum of the four
-games' bounds against a random permutation: `2 · birthday + storedData` for collisions, and
-`2 · (evaluations · density + 7 · birthday) + storedData` for each challenge game, at its density of
-bad challenges (`badProofChallengeDensity G`, `badBatchingChallengeDensity`,
-`badMembershipChallengeDensity`), each density at most its number.
+Then for every adversary `A`, running time, number of proofs and size, under two range hypotheses
+on them, the probability over the salt that `A`'s output (`AdversaryOutput`) has an accepted root
+(`RootAccepted`), that `A` is aware (`Aware`), that the tree extracted from it has at most `proofs`
+proofs (`proofCount`), that the output has size at most `size`, and that the extracted witnesses are
+not valid (`WitnessesExtracted`) is at most the total work, the adversary's time and the extractor's,
+times `2^-123`.
 
 **The definitions it names here.**
 
@@ -70,33 +61,24 @@ and of the index at which the adversary's program is placed (`boundedReductionBi
 def extractorBits (G : SaltedGuest) : ℕ := boundedReductionBits (aggregationExtractor G)
 
 set_option warningAsError false in
-/-- **Soundness of aggregation.** For a correct salted guest `G` and a number `keccakCost` of steps
-that one evaluation of Keccak-f[1600] costs: if every program wins each of the four games against
-Keccak-f[1600], on a uniformly random salt, at most twice as often as any adversary wins it against
-a uniformly random permutation with as many evaluations and as many stored bits, then for every
-adversary program `A`, budget, number of proofs and size, the root of `A`'s output is accepted, a
-claim of the root is not held by the extracted tree, `A` is aware, the tree has at most `proofs`
-proofs and the output has size at most `size` with probability at most
-`4 · evaluations · (2^-128 + 2^-177) + 88 · birthday evaluations +
-8 · storedData (A.bits + extractorBits G) evaluations`, where `evaluations` is the budget and the
-extraction time over `keccakCost`, and the checking work. -/
-theorem aggregationSoundness (G : SaltedGuest) (hG : G.Correct) (keccakCost : ℕ)
-    -- Each of the four games is won against Keccak-f at most twice as often as against a random
-    -- permutation, at the same number of evaluations and the same stored bits.
-    (hKeccak : ∀ (game : Game) (P : MachineProgram) (budget : ℕ),
-      Pr[salt | ∃ output ∈ P.output G salt budget, game.Won G keccakF1600 salt output] ≤
-        2 * game.idealAdvantage G (P.keccakEvaluations G keccakCost budget) P.bits)
-    (A : MachineProgram) (budget proofs size : ℕ) :
-    -- Steps to extract the tree from the adversary's output.
-    let extractionTime : ℕ := 2 ^ 58 * (proofs + 1) + 2 ^ 39 * proofs ^ 2 + 2 ^ 17 * size
-    -- Keccak evaluations to check what was extracted.
-    let checkingWork : ℕ := 2 ^ 34 * (proofs + 1) + 4 * size
-    let evaluations : ℝ≥0∞ := (budget + extractionTime) / keccakCost + checkingWork
-    Pr[salt | ∃ output ∈ A.output G salt budget,
-        RootAccepted G salt output ∧ ¬ ClaimsHeld G salt output ∧ Aware G salt output ∧
-        proofCount G salt output ≤ proofs ∧ output.size ≤ size] ≤
-      4 * evaluations * (2⁻¹ ^ 128 + 2⁻¹ ^ 177) + 88 * birthday evaluations +
-        8 * storedData (A.bits + extractorBits G) evaluations := by
+/-- **Soundness of aggregation.** For a correct salted guest `G`: if in each of the four games,
+for every running time and number of bits, Keccak-f[1600] is at most twice as easy as the average
+permutation, then for every adversary `A`, running time, number of proofs and size within the range
+hypotheses, the root of `A`'s output is accepted, `A` is aware, the extracted tree has at most
+`proofs` proofs, the output has size at most `size` and the extracted witnesses are not valid with
+probability at most `(time + 2^59 · proofs + 2^17 · size) · 2^-123`. -/
+theorem aggregationSoundness (G : SaltedGuest) (hG : G.Correct)
+    -- Keccak-f is at most twice as easy as the average permutation, in each of the four games,
+    -- for programs of the same running time and length.
+    (hKeccak : ∀ (game : Game) (time bits : ℕ),
+      game.advantage G keccakF time bits ≤ 2 * 𝔼[f | game.advantage G f time bits])
+    (A : OracleProgram) (time proofs size : ℕ)
+    (hWork : time + 2 ^ 59 * proofs + 2 ^ 17 * size ≤ 2 ^ 100) (hBits : A.bits ≤ 2 ^ 100) :
+    Pr[salt | ∃ output ∈ A.output G keccakF salt time,
+        RootAccepted G salt output ∧ Aware G salt output ∧
+        proofCount G salt output ≤ proofs ∧ output.size ≤ size ∧
+        ¬ WitnessesExtracted G salt output] ≤
+      (time + 2 ^ 59 * proofs + 2 ^ 17 * size) * 2⁻¹ ^ 123 := by
   sorry
 
 end

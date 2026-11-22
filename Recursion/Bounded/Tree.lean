@@ -16,7 +16,7 @@ public import RecursionStatement.Salted.Event
   at least `level`, and below a node every level from `level` on has a node.
 * `level_lt_of_proofCount`: in a tree of at most `proofs` distinct nodes, every node's level is
   below `proofs`, since the nodes at the levels `0` to `L` of a node at level `L` are distinct.
-* **`event_at_depth`**: the end statement's event (`RootAccepted`, `ClaimsHeld` not held, `Aware`,
+* **`event_at_depth`**: the end statement's event (`RootAccepted`, `WitnessesExtracted` not held, `Aware`,
   at most `proofs` proofs) is within the event at depth `proofs` (`SaltedRootAccepted`,
   `ClaimsHeldAt` not held, `BreaksAwarenessAt` not broken, `AtMostDistinctNodes`): the frontier
   clauses of `ClaimsHeldAt` are about nodes at level `proofs`, of which there are none.
@@ -93,7 +93,7 @@ theorem level_lt_of_encard {seed : Digest} {o : TreeOutput} {proofs : ℕ}
 
 /-- **The event without a depth is within the event at depth `proofs`.** -/
 theorem event_at_depth (salt : Salt) (output : AdversaryOutput) (proofs : ℕ)
-    (hacc : RootAccepted G salt output) (hnot : ¬ ClaimsHeld G salt output)
+    (hacc : RootAccepted G salt output) (hnot : ¬ WitnessesExtracted G salt output)
     (haware : Aware G salt output) (hcount : proofCount G salt output ≤ proofs) :
     SaltedRootAccepted G salt output.toTreeOutput ∧
       ¬ ClaimsHeldAt G salt proofs output.toTreeOutput ∧

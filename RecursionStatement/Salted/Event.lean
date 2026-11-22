@@ -27,8 +27,9 @@ proof (and its decoding, a function of them); it is infinite for an infinite tre
 extracted under the salt's seed:
 
 * `RootAccepted`: the outer verifier accepts the root (`SaltedRootAccepted`);
-* `ClaimsHeld`: every leanXMSS and leanSPHINCS claim of the root statement has a raw signature in
-  the tree that verifies, and a DA root is opened in the tree by a matrix whose rows are codewords;
+* `WitnessesExtracted`: the extracted tree holds the witnesses of the root statement's claims:
+  every leanXMSS and leanSPHINCS claim has a raw signature in the tree that verifies, and a DA root
+  is opened in the tree by a matrix whose rows are codewords;
 * `Aware`: at every node of the tree, the list explains every run of the verifier that accepts,
   and holds completely the committed word of every level at which an unsupported member or residual
   passes its query group;
@@ -84,11 +85,13 @@ DA root (`SaltedRootAccepted`). -/
 def RootAccepted (salt : Salt) (output : AdversaryOutput) : Prop :=
   SaltedRootAccepted G salt output.toTreeOutput
 
-/-- **The tree holds the root's claims** for a salt: in the tree extracted under the salt's seed,
-every leanXMSS and every leanSPHINCS claim of the root statement has, at some node, a raw signature
-that verifies; and for a DA root `R`, some node's matrix opens the claim the outer verifier derives
-from `R` under the seed, and its rows are codewords of leanDA's Reed–Solomon code. -/
-def ClaimsHeld (salt : Salt) (output : AdversaryOutput) : Prop :=
+/-- **The witnesses are extracted** for a salt: the tree extracted under the salt's seed, which
+the aggregation extractor outputs, holds the witnesses of the root statement's claims. Every
+leanXMSS and every leanSPHINCS claim of the root statement has, at some node, a raw signature that
+verifies; and for a DA root `R`, some node's matrix opens the claim the outer verifier derives from
+`R` under the seed, and its rows are codewords of leanDA's Reed–Solomon code: the data matrix behind
+the root. -/
+def WitnessesExtracted (salt : Salt) (output : AdversaryOutput) : Prop :=
   let seed := seedOfSalt G.program salt
   let tree := extractedTree G seed output.toTreeOutput
   (∀ claim ∈ output.statement.claims.xmss, ∃ node ∈ tree, ∃ decoding,
