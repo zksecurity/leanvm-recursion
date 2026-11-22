@@ -1,47 +1,57 @@
 # Reading the code
 
-Statements and proofs are kept apart, as in leanVM's formalization. `RecursionStatement/` contains definitions and end statements and reads top-down. `Recursion/` contains the proofs, and its last files check the end theorems against their statements. The end statements at the node extractor program are in `Recursion/NodeExtractor/`, because that program is defined there.
+`RecursionStatement/` holds definitions and statements and reads top-down; `Recursion/` holds the proofs. The salted hashing and the guest are on the pinned fork branch of leanVM (`mitschabaude-bot/leanVM`, `zks/salted`), under `formal/lean_vm/LeanVM/`. Most definitions take a general salted guest and end in `For`; the end theorem's names are these at the salted guest.
 
-Statements:
-
-| Where | What |
-|---|---|
-| `RecursionStatement/Salted/Hash.lean` | The salt, the seed, the keyed hash, the three seedings and the salted digests. |
-| `RecursionStatement/Salted/Node.lean` | The salted node relation, the salted guest and its correctness. |
-| `RecursionStatement/Salted/Tree.lean` | The outer verifier for a salt, the salted tree, what it holds, distinct nodes, and awareness. |
-| `RecursionStatement/Salted/Games.lean`, `Generic.lean`, `Checks.lean` | The four local games, with the answers of Keccak as parameters, and the challenger's checks with their evaluations. |
-| `RecursionStatement/Salted/Program.lean` | The bit length of a program, shifted programs, and the records writer. |
-| `RecursionStatement/Salted/Statement.lean` | The records of the tree, the tree extractor as a program, the reduction, and the theorem with its hypothesis on Keccak written out. |
-| `RecursionStatement/Salted/TreeProgram.lean`, `ExtractorCost.lean`, `Figures.lean` | The node extractor, the guest decoder's bounds, the salted tree extractor's budget and the end statement with a node extractor; the prices of the tree extractor's parts; the figures. |
-| `RecursionStatement/SecondDigest/` | The verifier with a second public digest, its seeding and its certificate. |
-| `RecursionStatement/Extractor.lean`, `Erasure.lean` | The erasure-decoding extractor, and its statement about one proof with its events and densities. |
-| `RecursionStatement/ErasureDecoder.lean`, `ErasureCost.lean` | The erasure decoder, and the prices of the extractor's parts. |
-| `RecursionStatement/BadChallenges.lean`, `Events.lean` | Bad challenges on a boundary, and the events of one proof. |
-| `RecursionStatement/Salted/Ideal.lean`, `Preset.lean`, `Advice.lean`, `RecursionStatement/Advice.lean` | The local games against an ideal permutation: without advice, from preset edges, and against advice, with the transfer. |
-| `RecursionStatement/Salted/Awareness.lean` | Awareness against an ideal permutation at the chain reading of the adversary's queries. |
-| `RecursionStatement/Doom.lean`, `RecursionStatement/Doom/` | leanVM's doom, computed with Keccak's two twelve-round segments as parameters. |
-| `RecursionStatement/Seg/`, `Split.lean`, `SplitGuest.lean`, `RootGuard.lean` | The evidence for leanVM's verifier with one public digest: the doom at two segment functions, the split permutation, and the root absorbed before the challenges. |
-
-Proofs:
+## The end files
 
 | Where | What |
 |---|---|
-| `Recursion/Theorems.lean`, `Recursion/IdealTheorems.lean` | The end theorems, checked against their statements, with the axiom checks. |
-| `Recursion/Salted/` | The salted node and tree, the records, the writer, the bit length, the reduction and the theorem. |
-| `Recursion/Salted/Ideal/`, `Preset/`, `Advice.lean`, `Recursion/Advice/`, `Recursion/Rpm/`, `Recursion/Rom/` | The local games against an ideal permutation, and the transfer to advice. |
-| `Recursion/Salted/Chain/` | Awareness at the chain reading against an ideal permutation. |
-| `Recursion/NodeExtractor/` | The verifier's phases in state-passing form, compiled and priced; the node extractor program and its price; the size of an accepted proof; the end statement at the node extractor program and its figures. |
-| `Recursion/ErasureTree/`, `Recursion/TreeProgram/` | The salted tree extractor program, its budget, the end statement with a node extractor, and the figures at any node extractor within their bounds. |
-| `Recursion/SecondDigest/`, `LeanVmSecondDigest/` | The verifier with a second public digest: its program, its phase, its certificate and its densities. |
-| `Recursion/Extractor/`, `Recursion/Density/` | The erasure-decoding extractor's statement about one proof, its densities and its bad sets on larger lists. |
-| `Recursion/Decoder/`, `Recursion/ErasureCost/` | The erasure decoder's correctness, and the compiled parts of the backward pass with their prices. |
-| `Recursion/Doom/` | The computed doom decides leanVM's doom. |
-| `Recursion/Seg/`, `Recursion/Split/`, `Recursion/RootGuard.lean` | The evidence for leanVM's verifier with one public digest. |
+| `Recursion/AggregationSoundness.lean` | `aggregationSoundness`, `aggregationSoundnessExact`, `aggregationFigures`, `aggregationExtractor`, `extractorBits`. |
+| `RecursionStatement/AggregationSoundness.lean` | The names the theorem shows, at the salted guest. |
+| `Recursion/IdealTheorems.lean` | The end theorems and the results against a random permutation, with their axioms checked. |
+| `Recursion/Theorems.lean` | The other pinned results (extractor, prices, verifier with a second public input, evidence), with their axioms checked. |
 
-Documents:
+## Statements
 
 | Where | What |
 |---|---|
-| `docs/games.md` | The four local games and awareness in detail, with the argument for each assumption. |
-| `docs/report.pdf`, `docs/report.tex` | A short report in the style of a paper. |
-| `notes/` | Research and design notes written by LLM agents during the work. They are not maintained with the code. |
+| `RecursionStatement/Salted/OracleProgram.lean` | Permutations, oracle programs, their run, output and checked output. |
+| `RecursionStatement/Salted/Comparison.lean` | `Game`, `Game.WonFor`, `Game.advantageFor`, `𝔼[f \| …]`, `IdealAdversary`, `Game.idealAdvantage`. |
+| `RecursionStatement/Salted/Games.lean`, `Generic.lean`, `Checks.lean` | The games' records and checks, and the count of checking evaluations. |
+| `RecursionStatement/Salted/Event.lean` | The adversary's output, the extracted tree, `RootAcceptedFor`, `AwareFor`, `proofCountFor`, `WitnessesExtractedFor`. |
+| `RecursionStatement/Salted/Tree.lean` | The outer verifier for a salt and the tree extracted to a depth. |
+| `RecursionStatement/Salted/TreeProgram.lean`, `ExtractorCost.lean` | The node extractor, `SaltedGuest.Correct`, `extractedStepCap`, `decoderBound`, the tree extractor's budget and the prices of its parts. |
+| `RecursionStatement/Salted/Statement.lean`, `Program.lean` | The reduction, its records writer and checker, `birthday`, `storedData` and the bounds against a random permutation. |
+| `RecursionStatement/Salted/Ideal.lean`, `Preset.lean`, `Advice.lean`, `RecursionStatement/Advice.lean` | The games against a random permutation, and the transfer to stored bits. |
+| `RecursionStatement/Salted/Awareness.lean` | Awareness against a random permutation, with the list read off chains of queries. |
+| `RecursionStatement/SecondDigest/Seeded.lean` | The verifier with a second public input as the extractor sees it. |
+| `RecursionStatement/Extractor.lean`, `Erasure.lean`, `ErasureDecoder.lean`, `ErasureCost.lean` | The extractor for one proof, its statement about one proof, the erasure decoder, and the prices of the extractor's parts. |
+| `RecursionStatement/Events.lean`, `BadChallenges.lean` | The events of one proof, and bad challenges. |
+| `RecursionStatement/Aggregation.lean` | The batching and membership errors. |
+| `RecursionStatement/Doom.lean`, `Doom/`, `Seg/`, `Split.lean`, `SplitGuest.lean`, `RootGuard.lean` | Evidence for leanVM's verifier with one public input: doom with Keccak's two segments as parameters, the split permutation, and roots absorbed before challenges. |
+
+On the fork branch:
+
+| Where | What |
+|---|---|
+| `LeanVM/Salted/Hash.lean` | The salt, the seed, the keyed hash, the three sponge seedings and the salted digests. |
+| `LeanVM/Salted/Node.lean` | The salted node relation, `SaltedGuest` and `SaltedGuest.KnowledgeSound`. |
+| `LeanVM/Salted/ProgramCode.lean` | `MachineProgram.bits`, a program's length in bits. |
+| `LeanVM/SecondDigest/` | The verifier with a second public input, its public-input phase and its certificate. |
+| `LeanVM/SaltedGuest/EndDecoder.lean`, `EndCorrect.lean` | The salted guest with its compiled decoder, and its correctness. |
+
+## Proofs
+
+| Where | What |
+|---|---|
+| `Recursion/Bounded/` | The end theorem's proof: the reduction's time (`Event.lean`, `Extraction.lean`) and bits (`Bits.lean`), the average (`Average.lean`), the ideal bounds (`IdealBounds.lean`), the assembly (`Assembly.lean`), the forms for a general correct guest (`Soundness.lean`). |
+| `Recursion/GuestCorrect.lean` | `saltedGuest_correct`, from the fork. |
+| `Recursion/Salted/` | The salted tree and its records; the games against a random permutation (`Ideal/`, `Preset/`, `Proof/`, `Advice.lean`); awareness at the chain reading (`Chain/`). |
+| `Recursion/Advice/`, `Recursion/Rpm/`, `Recursion/Rom/` | The transfer to stored bits, and the random-permutation model's logs. |
+| `Recursion/NodeExtractor/` | The verifier's phases in state-passing form, compiled and priced; the node extractor and its price; the size of an accepted proof. |
+| `Recursion/ErasureTree/`, `Recursion/TreeProgram/` | The salted tree extractor as a program, its parts and their prices. |
+| `Recursion/Extractor/`, `Recursion/Density/`, `Recursion/SecondDigest/` | The extractor's statement about one proof, its step cap, and the shares of bad challenges for the verifier with a second public input. |
+| `Recursion/Decoder/`, `Recursion/ErasureCost/` | The erasure decoder's correctness, and the compiled backward pass with its prices. |
+| `Recursion/Doom/`, `Recursion/Seg/`, `Recursion/Split/`, `Recursion/RootGuard.lean` | The evidence for leanVM's verifier with one public input. |
+
+`notes/` holds research and design notes written by LLM agents during the work; they are not maintained with the code.

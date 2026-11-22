@@ -1,34 +1,51 @@
-# Evidence for the hypotheses
+# Evidence
 
-What is proved about the four hypotheses on Keccak and about awareness when Keccak-f is an ideal permutation, and what separates those theorems from the hypotheses. The [README](../README.md) gives the summary.
+What is proved when Keccak-f is replaced by a uniformly random permutation, how it enters the theorem, and what separates the hypothesis on Keccak from a theorem. The [README](../README.md) gives the summary.
 
-For an ideal permutation the hypothesis is a theorem, at each of the four games. In these statements Keccak-f[1600] is a uniformly random permutation $\pi$ of the 1600-bit states, Keccak-256 is the sponge over $\pi$, the adversary queries $\pi$ and $\pi^{-1}$ at most $Q$ times, and $e = Q + w$ with $w$ the evaluations of checking its records.
+In this page $\pi$ is a uniformly random permutation of the 1600-bit state, Keccak-256 is the sponge over $\pi$, an adversary asks $\pi$ and $\pi^{-1}$ at most $Q$ times, and $e = Q + w$, with $w$ the evaluations of checking its records.
 
-- **Without advice** (`saltedIdealTheorems`, `RecursionStatement/Salted/Ideal.lean`): the collision game is won with probability at most $e^2 \cdot 2^{-256} + e^2 \cdot 2^{-508}$, and each other game at most $e\,\delta + 7e^2 \cdot 2^{-256} + e^2 \cdot 2^{-508}$ at its density $\delta$. These are within the hypothesis's bounds at every $S$.
-- **From preset edges** (`saltedPresetTheorems`, `RecursionStatement/Salted/Preset.lean`): the adversary fixes beforehand a consistent list of $P_0$ edges of $\pi$, and $\pi$ is uniform among the permutations that contain them. Each bound grows by $2P_0(1 + 2^{-1000}) \cdot 2^{-256} + (2eP_0 + 7e^2) \cdot 2^{-512} + e \cdot 2^{-760}$. The reason is that the challenger's chains of calls start at states with the salt or the seed in their first lanes and capacity zero, and continue by capacities, so they meet the preset edges only with that probability.
-- **Against $S$ bits of advice** (`adviceTheorems`, `RecursionStatement/Salted/Advice.lean`): $\pi$ is drawn, a first stage that sees all of it writes $S$ bits, then the salt is drawn and the second stage plays. The transfer from preset edges to advice of [CDG18, Theorem 1, part 2] is proved in Lean (`AdviceTransfer`), and with it the four games are won with probability at most the hypothesis's bounds `collisionBound S e` and `zeroTestBound δ S e`, for $6(S + 512)e + e \le 2^{590}$.
+## The games against a random permutation
 
-So a program that holds collisions, proofs or tables computed from the permutation before the salt does not win the local games more often than the hypothesis allows, when the permutation is ideal. This covers any precomputation that fits in $S$ bits, which is what the salt is for.
+These theorems are part of the proof of the end theorem. They bound the four games' ideal advantages (`Game.idealAdvantage`, [the games](games.md#the-bound-against-a-random-permutation)), and through the hypothesis's average they bound the event.
 
-Three things separate these theorems from the hypothesis.
+They are proved in three steps, each pinned in `Recursion/IdealTheorems.lean` with Lean's three axioms:
 
-- **Queries and steps.** The ideal-model theorems count an adversary by its queries to $\pi$ and $\pi^{-1}$. The main theorem counts a program by its steps of the cost machine, through $e = t/\tau + w$. No theorem connects the two.
-- **The Keccak-f inside doom.** leanVM's proof system proves Keccak-f[1600] inside its own proofs, so leanVM's doom evaluates Keccak-f on committed rows. In the ideal model the permutation that computes the challenges is ideal and the Keccak-f inside doom stays the fixed function. The hypothesis also asserts that the Keccak-f evaluated inside doom has no usable relation to the Keccak-f that computes the challenges, which the ideal-model proofs do not see. The repository's results on a permutation split in two halves are evidence for this, for leanVM's verifier with one public digest; [the games](games.md) states them.
-- **One fixed function.** Averaging over a random permutation does not certify one fixed permutation.
+1. **Without stored data** (`saltedIdealTheorems`, `RecursionStatement/Salted/Ideal.lean`): the collision game is won with probability at most $e^2 (2^{-256} + 2^{-508})$, and a game with share $\delta$ of bad challenges at most $e\,\delta + 7e^2 \cdot 2^{-256} + e^2 \cdot 2^{-508}$.
+2. **From preset edges** (`saltedPresetTheorems`, `RecursionStatement/Salted/Preset.lean`): $\pi$ is uniform among the permutations that contain $P_0$ edges fixed in advance. Each bound grows by $2P_0(1 + 2^{-1000}) \cdot 2^{-256} + (2eP_0 + 7e^2) \cdot 2^{-512} + e \cdot 2^{-760}$ (`presetBadBound`). The reason is that every chain of calls the check makes starts at a state with the salt or the seed in its first lanes and capacity zero, and continues by capacities of fresh answers, so it meets a preset edge only with that probability.
+3. **With $S$ stored bits** (`adviceTheorems`, `RecursionStatement/Salted/Advice.lean`): a first stage sees all of $\pi$ and writes $S$ bits; then the salt is drawn and a second stage plays. The transfer from preset edges to stored bits of Coretti, Dodis and Guo [CDG18, Theorem 1] is proved in Lean (`AdviceTransfer`, `RecursionStatement/Advice.lean`). With it, the four games are within `collisionBound S e` and `zeroTestBound δ S e` for $6(S + 512)e + e \le 2^{590}$ (`SaltedLocalGamesAdvice`). The proof of the end theorem rewrites these bounds in the terms `birthday` and `storedData` (`idealAdvantage_collision_le`, `idealAdvantage_challenge_le`).
 
-**Awareness against an ideal permutation** (`chainAwarenessTheorems`, `RecursionStatement/Salted/Awareness.lean`). In the experiment of the game of a proof's challenge groups, the list is read off the adversary's queries instead of being taken from its output.
+## Awareness against a random permutation
 
-- *A chain.* A transcript of queries holds a chain for a byte string $m$ when some of its forward queries to $\pi$, in the transcript's order, absorb the blocks of $m$'s padding one after the other from the zero state: each query's input has the capacity of the state before it, the zero state and then the answer of the query before.
-- *The chain reading.* Under the seed $\sigma$, the list is the strings $x$ whose keyed input $\sigma \,\|\, 0^{240} \,\|\, x$ has a chain in the adversary's transcript (`chainList`). With advice, the transcript is the second stage's, after the salt is drawn.
-- *Without advice* (`SaltedChainAwarenessRpm`), awareness is broken at some proof of the records with probability at most $e \cdot 2^{-128} + 10e^2 \cdot 2^{-256} + 2e^2 \cdot 2^{-508}$.
-- *From $P_0$ preset edges* (`SaltedChainAwarenessPreset`), at most that bound plus the preset term above, for $P_0 + e \le 2^{590}$.
-- *Against $S$ bits of advice* (`SaltedChainAwarenessAdvice`), at most `zeroTestBound proofError S e` $+ \, 6e^2 \cdot 2^{-256} + 2e^2 \cdot 2^{-508}$, for $6(S + 512)e + e \le 2^{590}$, through the transfer `AdviceTransfer`.
-- *Jointly with the proof game* (`SaltedChainEventsRpm`, `SaltedChainEventsPreset`, `SaltedChainEventsAdvice`), the same bounds hold for the awareness events and the events of the game of a proof's challenge groups together, at that list.
+This is evidence beside the theorem, not part of its proof. In the experiment of the proof-challenge game, the list is read off the adversary's queries instead of being taken from its output (`RecursionStatement/Salted/Awareness.lean`, pinned as `chainAwarenessTheorems`).
 
-In plain words: for an ideal permutation, a prover that lists what it hashed after the salt was published is aware, whatever it stored before.
+- *A chain.* A transcript of queries holds a chain for a byte string $m$ when some of its forward queries, in order, absorb the blocks of $m$'s padding from the zero state, each query's input having the capacity of the state before it.
+- *The list.* Under the seed $\sigma$, the list is the strings $x$ whose keyed input $\sigma \,\|\, 0^{240} \,\|\, x$ has a chain (`chainList`). With stored data, the transcript is the second stage's, after the salt.
+- *The bounds.* Awareness fails at some proof of the records with probability at most $e \cdot 2^{-128} + 10e^2 \cdot 2^{-256} + 2e^2 \cdot 2^{-508}$ without stored data (`SaltedChainAwarenessRpm`); that plus `presetBadBound` from $P_0$ preset edges, for $P_0 + e \le 2^{590}$ (`SaltedChainAwarenessPreset`); and `zeroTestBound proofError S e` $+\, 6e^2 \cdot 2^{-256} + 2e^2 \cdot 2^{-508}$ with $S$ stored bits, for $6(S + 512)e + e \le 2^{590}$ (`SaltedChainAwarenessAdvice`). The same bounds hold for awareness and the proof-challenge game's events together (`SaltedChainEventsRpm`, `SaltedChainEventsPreset`, `SaltedChainEventsAdvice`).
 
-The list is defined by chains because the list as leanVM's extractor reads a query log is not robust to stored edges: one forward query at a state of capacity zero with an answer of capacity zero empties it (`ReplayShadowed`), and an adversary that fixed such an edge before the salt, or holds it as advice, has it for free. Other queries hide no chain (`ChainListMonotone`), the chain reading holds the extractor's reading (`QueriedListInChainList`), and without preset edges the two agree except with probability at most $8Q^2 \cdot 2^{-512}$ (`ChainReadingAgrees`).
+In words: against a random permutation, a prover that lists the keyed inputs it hashed after the salt is aware, whatever it stored before.
 
-The theorem's awareness is at the list the adversary outputs. The ideal-model statements say that, against an ideal permutation, the list of the keyed inputs it queried after the salt is a list at which awareness is broken only with these probabilities. They are about the records of one game, not about the tree, and they count queries, not steps.
+The list is read off chains because the list read as leanVM's extractor reads a query log is emptied by one forward query at a state of capacity zero with an answer of capacity zero, which a stored edge provides for free (`ReplayShadowed`). Other queries hide no chain (`ChainListMonotone`), the chain list contains the extractor's list (`QueriedListInChainList`), and without preset edges the two agree except with probability at most $8Q^2 \cdot 2^{-512}$ (`ChainReadingAgrees`).
 
-The references are listed in [the games](games.md#references).
+## The Keccak-f inside doom
+
+leanVM proves Keccak-f inside its own proofs, in two segments of twelve rounds, and commits to the input states and to the states between the segments. Its doom, which defines the bad challenges of the proof-challenge game, evaluates Keccak-f on committed rows. In every game, at Keccak-f and at a random permutation alike, this doom stays the fixed one ([the games](games.md#the-hypothesis)). The following results are about it, for leanVM's verifier with one public input; they are not statements about Keccak and do not enter the theorem.
+
+- leanVM's doom is computed with the two segments as parameters (`doomAt`, `RecursionStatement/Doom.lean`). It reads them at most at $2^{37}$ states, computed from the history at a boundary (`segmentKeysBound`), and along a group only at those states (`segmentDoomReadsKeys`). At Keccak's segments it decides leanVM's doom on reachable histories (`splitDoomDecides`).
+- At any two functions in place of the segments, bijective or not, a group's escape from a doomed reachable boundary, discounted by the proof of work, is at most $2^{-128}$ (`segmentDoomSparse`).
+- When the permutation is $V \circ U$ for two independent uniform permutations and doom may read both halves, group escapes on an accepted listed history are bounded (`SplitGroupEscape`, `guestHalvesSplitEscape`, `RecursionStatement/Split.lean`).
+
+## Statements that compute their own challenge
+
+Two published attacks break the Fiat–Shamir transform for every concrete hash function by making a statement compute its own challenge: through uncommitted computation deep enough to evaluate the hash [KRS25], and through a hashed program that generates the statement [Fen26]. A fact that bears on their preconditions is proved for leanVM's verifier with one public input: in every run, each challenge is the sponge's output on everything absorbed before it, and both halves of every earlier commitment's root are among what was absorbed (`verifier_root_absorbed_before_challenge`, `Recursion/RootGuard.lean`).
+
+## What separates the hypothesis from a theorem
+
+- **Keccak-f is one fixed permutation.** The theorems above are about a uniformly random permutation. An average over permutations does not bound the advantage at one particular permutation. The hypothesis assumes that at Keccak-f it is at most twice the average.
+- **The doom is fixed.** The hypothesis also covers the relation between the Keccak-f inside doom and the permutation that computes the challenges, which the random-permutation model does not see.
+- **Awareness** is an assumption about provers. It is proved against a random permutation for the records of one game and the list read off queries, not for the extracted tree and the list an adversary outputs.
+
+## References
+
+- [CDG18] Sandro Coretti, Yevgeniy Dodis and Siyao Guo. *Non-uniform bounds in the random-permutation, ideal-cipher, and generic-group models.* CRYPTO 2018. [ePrint 2018/226](https://eprint.iacr.org/2018/226)
+- [Fen26] Giacomo Fenzi. *How to prove more false statements: Fiat–Shamir limitations on (generated) R1CS.* [ePrint 2026/1838](https://eprint.iacr.org/2026/1838)
+- [KRS25] Dmitry Khovratovich, Ron D. Rothblum and Lev Soukhanov. *How to prove false statements: practical attacks on Fiat–Shamir.* CRYPTO 2025. [ePrint 2025/118](https://eprint.iacr.org/2025/118)
