@@ -11,6 +11,7 @@ public import Recursion.ErasureTree.ShiftFixed
 public import Recursion.ErasureTree.KeyedCost
 public import Recursion.SecondDigest.Facts
 public import Recursion.Salted.Reduction
+public import Recursion.Extractor.StepCap
 
 /-!
 # A node's decoding, run
@@ -21,7 +22,8 @@ public import Recursion.Salted.Reduction
 * `isListIndex_keyedIndexOf`: the index of the list under the keyed hash is an index of the list
   under the seed's answers;
 * **`decodeBody_runs`**: in the tree extractor's program, for a knowledge-sound guest whose
-  decoder decodes within `B` and a node extractor that extracts for it, the node's decoding on a
+  decoder decodes within `B` (on the extracted executions, of at most `2^30` steps) and a node
+  extractor that extracts for it, the node's decoding on a
   statement and a proof returns the node's decoding under the seed (`nodeDecodingAt`), within the
   statement's digest, the node extractor's price and `B`, and `40`; within its accepted price where
   the deferring verifier accepts the proof.
@@ -146,6 +148,7 @@ theorem decodeBody_runs (hKS : G.KnowledgeSound) {B C : ℕ} (hdec : G.DecodesWi
     · have hv := extractE_valid₂ (by unfold nodeExtractionAt at hne; exact hne)
       obtain ⟨dec, hout, -⟩ := hKS _ t hv
       obtain ⟨hB, -⟩ := hdec _ t hv
+      have hB := hB (extractE_stepCount_le _ (by unfold nodeExtractionAt at hne; exact hne))
       obtain ⟨cD, hrD, hcD⟩ := runsBody_of_outputWithin hout
       have hrD' := runsBody_shift (treeProgram_holdsDecoder G X) hrD
       rw [List.map_cons, List.map_nil, encodeGuestWitnessDecoderInput, shift_decoderInput,
