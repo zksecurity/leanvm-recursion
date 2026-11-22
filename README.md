@@ -98,7 +98,7 @@ What this assumes and what it does not:
 - **Not assumed: a cost of computing Keccak.** A program that computes Keccak-f itself, without asking, pays many steps for each evaluation.
 - **Assumed: Keccak-f is not much easier than an average permutation** for these four games. The factor 2 is there because a fixed permutation can be slightly above the average by chance.
 
-One point deserves care. leanVM proves Keccak evaluations inside its own proofs, so the definition of a bad challenge itself evaluates the permutation. The comparison treats this the same way on both sides: the game against a random permutation evaluates that permutation.
+One point deserves care. leanVM proves Keccak evaluations inside its own proofs, so the definition of a bad challenge itself evaluates Keccak-f. That definition is the same fixed one on both sides of the comparison: the permutation `f` replaces Keccak-f in the hashing and in the challenges, not there. So the hypothesis also asserts that the Keccak-f inside the definition of a bad challenge gives a program no help against the Keccak-f that computes the challenges. A random permutation has no relation to it, which is why the bounds against a random permutation do not see this point.
 
 [The games](docs/games.md) describes each game in detail.
 

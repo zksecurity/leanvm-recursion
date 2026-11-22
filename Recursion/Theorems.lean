@@ -1,8 +1,7 @@
 /-
   Recursion.Theorems
 
-  The end file: soundness of salted aggregation for the Lean model of leanVM, its general forms and
-  the results behind them, against their statements, and their axioms.
+  The results behind the end theorem that are modules, against their statements, and their axioms.
 -/
 
 module

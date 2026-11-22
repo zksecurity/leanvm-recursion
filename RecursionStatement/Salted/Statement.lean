@@ -1,8 +1,8 @@
 /-
   RecursionStatement.Salted.Statement
 
-  The parts of the salted leanVM's end statement: the tree's records, the oracle reduction, and the
-  bounds of the ideal model.
+  Parts of the proof of the end statement: the tree's records, the oracle reduction, and the bounds
+  of the ideal model.
 -/
 
 module

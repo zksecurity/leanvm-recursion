@@ -226,7 +226,5 @@ def saltedTreeBudget (X : NodeExtractor) (B C depth nodes size : ℕ) : ℕ :=
     (16 * visitPrice nodes (childKeySize G X C) (limbCount depth) +
       childDecodingPrice G X B C size) * nodes + 108
 
-/-! ## The end statement -/
-
 end
 end Recursion.Salted
