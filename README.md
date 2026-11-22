@@ -37,7 +37,8 @@ The standard way out is a random value that is drawn after the adversary's progr
 
 What this model means:
 
-- The running time $t$ in the bound counts all work done by anyone after the salt was published. What was computed before is part of the adversary's program, and the bound has a term in the program's size.
+- The running time $t$ in the bound counts all work done by anyone after the salt was published.
+- Work done before the salt is not counted as time. Its results can only help through what the adversary's program carries with it, so they are counted by the program's size $S$: the bound has a term of order $S \cdot e \cdot 2^{-256}$, which is negligible for any program that could be stored.
 - A program built for the published salt is not ruled out. Building it is work after the salt, and it counts in $t$.
 - The guarantee is over the draw of the salt. It cannot be checked for one particular salt.
 - The salt has to be generated so that nobody can know or influence it beforehand.
