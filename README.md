@@ -7,7 +7,7 @@ Its theorem is about the Lean model of leanVM's verifier and aggregation program
 - **The event.** A root proof is accepted, some claim of its statement (a signature or a data-availability claim) is not held by the tree of proofs extracted from the adversary's output, and the adversary listed the hash inputs behind its proofs. For an ideal permutation, a prover that lists the inputs it hashed after the salt was published has listed them, except with small probability.
 - **The bound.** The probability of that event, over the salt, is at most about $2\,(t + E)/\tau \cdot 2^{-128}$. Here $t$ is the adversary's running time, $E$ is the running time of the extractor on the tree, and $\tau$ is the number of steps one evaluation of Keccak-f costs the adversary. For a tree of 1,300 proofs, about the tree of 900,000 signatures, the proved figure at $\tau = 1$ is $2^{-58}$ for adversaries of up to $2^{60}$ steps.
 - **What it assumes about Keccak.** One hypothesis, stated on four small games about the salted hash that contain no tree and no recursion: the adversary wins each of them no more often than it would against an ideal permutation. For an ideal permutation the hypothesis is proved, also against adversaries that hold data computed before the salt.
-- **What it assumes about programs.** Two hypotheses on programs that are not written or not finished yet: the salted aggregation program with its correctness proof, and the part of the extractor that re-runs the verifier on a node's proof, as a program with its running time. The rest of the extractor is a proved program.
+- **What it assumes about programs.** One hypothesis: the salted aggregation program is correct, and its decoder runs within a bound. The salted aggregation program runs in Rust on a branch of a fork of leanVM, and its correctness proof there is in progress. The extractor, at a node and over the tree, is a proved program with a proved running time.
 
 leanVM is a minimal hash-based zkVM for post-quantum Ethereum. Its main job is aggregation: one proof attests to a batch of signatures, and proofs are verified inside further proofs, so that a single root proof stands for a whole tree. leanVM comes with its own [Lean formalization](https://github.com/leanEthereum/leanVM/tree/main/formal), which proves that one proof is knowledge sound when Keccak is modelled as a random permutation. This project imports that formalization as a dependency and adds the step from one proof to the tree. A [short report](docs/report.pdf) summarizes the work in the style of a paper.
 
@@ -51,12 +51,12 @@ Every string these functions hash, except the seed's own input, starts with the 
 
 ## The theorem
 
-The end statement to read first is `SaltedAggregationSoundnessOfNodeExtractor` in `RecursionStatement/Salted/TreeProgram.lean`, the one with the fewest hypotheses. `Recursion/Theorems.lean` proves it (`saltedTreeExtractorSoundness`):
+The end statement to read first is `SaltedAggregationSoundnessOfNodeProgram`, the one with the fewest hypotheses. It names the node extractor program, which is defined with its proofs, so the statement is in `Recursion/NodeExtractor/Soundness.lean` and not in `RecursionStatement/`. `Recursion/Theorems.lean` proves it (`saltedNodeProgramSoundness`):
 
 ```lean
-def SaltedAggregationSoundnessOfNodeExtractor : Prop :=
+def SaltedAggregationSoundnessOfNodeProgram : Prop :=
   ∀ G : SaltedGuest, G.KnowledgeSound → ∀ B C : ℕ, G.DecodesWithin B C →
-    ∀ X : NodeExtractor, X.Extracts G → ∃ extractor : MachineProgram,
+    ∃ extractor : MachineProgram,
     ∀ keccakCost : ℕ,
     (∀ (P : MachineProgram) (budget : ℕ),
       let S := P.bitLength
@@ -71,7 +71,8 @@ def SaltedAggregationSoundnessOfNodeExtractor : Prop :=
           zeroTestBound membershipError S e) →
     ∀ (A : MachineProgram) (depth nodes budget : ℕ),
       let P := reductionProgram A extractor depth
-      let budget' := saltedReductionBudget G X B C A depth nodes budget
+      let budget' :=
+        saltedReductionBudget G (nodeExtractorOf G acceptedProofSize) B C A depth nodes budget
       let S := A.bitLength + reductionBits extractor depth
       let e := (budget' : ℝ≥0∞) / keccakCost + checkEvaluations G P budget'
       Pr[salt | ∃ o ∈ A.treeOutput budget (saltInput G salt), SaltedRootAccepted G salt o ∧
@@ -83,21 +84,27 @@ def SaltedAggregationSoundnessOfNodeExtractor : Prop :=
 
 The pieces, in the order a reader meets them.
 
-**The programs that are parameters.**
+**The program that is a parameter.**
 
 - `G : SaltedGuest` is the salted aggregation program, the *guest*: a leanISA program, a program of leanVM's cost machine that decodes a node's seed, statement and witness from an execution, and that decoder's size bound and budget.
 - `G.KnowledgeSound` is the guest's correctness, in the form of leanVM's guest soundness theorem: on every valid execution for a public input of two digests, the decoder outputs a seed equal to the second digest, a statement whose digest under that seed is the first digest, and a witness with at most 16 children that satisfies the salted node relation under that seed. The salted node relation is leanVM's node relation with every hash and sponge taken under the seed (`SaltedNodeRelation`, `RecursionStatement/Salted/Node.lean`).
 - `G.DecodesWithin B C` bounds the decoder: on every execution that a node's extraction returns, the decoder's budget is at most `B`, and every child of the decoding it outputs has a statement of at most `C` signature claims.
-- `X : NodeExtractor` is a program of the cost machine with prices: `X.price D s` at an index of the list with `D` levels and a proof of size `s`, and `X.acceptedPrice D` on a proof that the verifier accepts, whose size is at most `X.acceptedSize`.
-- `X.Extracts G` is its specification: on the seed, a statement digest $d$, an index of a list $L$ under the keyed hash and a proof, it outputs, within its price, the execution that the erasure-decoding extractor described below returns at the verifier with a second public digest for the public input $(d, \sigma)$ (`nodeExtractionAt`).
-- `extractor` is the *salted tree extractor*, the program `treeProgramOf G X` of `Recursion/ErasureTree/`. Once for the tree it computes the key's state and the index of the list under the keyed hash. Then it walks the tree with a table of the nodes met so far; at a node it computes the statement's digest under the seed, runs the node extractor, and runs the guest's decoder on the execution it returns. `saltedTreeExtractorExtracts` proves that it outputs the tree's distinct nodes within the budget `saltedTreeBudget G X B C depth nodes size`, a formula in the depth, the number of distinct nodes and the size of the adversary's output.
 
-**Why the node extractor is a hypothesis.** The node extractor runs leanVM's verifier on the proof, with the hash answered through the index. That run is not compiled to the cost machine: leanVM's verifier program is written with continuations, so each of its phases has to be written in state-passing form, compiled, and proved equal to the program's phase. Every other part of the tree extractor is compiled, proved to compute what it is specified to compute, and priced.
+These are the only hypotheses on a program. The extractor is built from `G` and proved.
 
-**The general form.** `SaltedAggregationSoundness` in `RecursionStatement/Salted/Statement.lean` (`saltedAggregationSoundness`) takes any tree extractor in place of the node extractor, and the end statement follows from it with the salted tree extractor. It has the same hypothesis on Keccak and the same conclusion, with the head `∀ G : SaltedGuest, G.KnowledgeSound → ∀ T : TreeExtractor, T.Extracts G →`, with `T.program` in place of `extractor`, and with `reductionBudget G A T depth nodes budget` in place of `saltedReductionBudget G X B C A depth nodes budget`.
+**The node extractor.** A *node extractor* (`NodeExtractor`, `RecursionStatement/Salted/TreeProgram.lean`) is a program of the cost machine with prices: `X.price D s` at an index of the list with `D` levels and a proof of size `s`, and `X.acceptedPrice D` on a proof that the verifier accepts, whose size is at most `X.acceptedSize`. It *extracts* for `G` (`X.Extracts G`) when, on the seed, a statement digest $d$, an index of a list $L$ under the keyed hash and a proof, it outputs, within its price, the execution that the erasure-decoding extractor described below returns at the verifier with a second public digest for the public input $(d, \sigma)$ (`nodeExtractionAt`).
 
-- `T : TreeExtractor` is a program of the cost machine with a budget, a function of the depth, a number of nodes and the size of the adversary's output.
-- `T.Extracts G` is its specification: run on the seed, the depth and an output whose extracted tree has at most `nodes` distinct nodes, within its budget, it outputs a list of those distinct nodes. The tree is the one `saltedTree` defines, with every node extracted by the erasure-decoding extractor described below.
+- `nodeExtractorOf G S` (`Recursion/NodeExtractor/Extractor.lean`) is the program `nodeProgramOf G.program` with the price `nodeBudget` and the accepted size `S`. It extracts for `G` when every proof the verifier accepts has size at most `S` (`AcceptedWithin G S`, `nodeExtractorExtracts`). The verifier here is the one a node runs on a child: the verifier with a second public digest, under the seed and the keyed hash, that defers the claim on the bytecode.
+- Every proof that verifier accepts has size at most `acceptedProofSize`, which is 706579 (`acceptedProofsWithin`, `acceptedProofSizeFigure`). The reason is that the verifier accepts only if the proof's stream and its openings are consumed, and each opening has the commitment's shape. So an accepted proof has a stream of at most 8192 scalars and at most 8 phases of at most 256 openings, each with a leaf of at most 64 words and a path of at most 32 siblings (`acceptedProofShape`).
+- So `nodeExtractorOf G acceptedProofSize` extracts for `G` with no further hypothesis.
+
+**The tree extractor.** `extractor` is the *salted tree extractor*, the program `treeProgramOf G X` of `Recursion/ErasureTree/`, here at `X = nodeExtractorOf G acceptedProofSize`. Once for the tree it computes the key's state and the index of the list under the keyed hash. Then it walks the tree with a table of the nodes met so far; at a node it computes the statement's digest under the seed, runs the node extractor, and runs the guest's decoder on the execution it returns. `saltedTreeExtractorExtracts` proves that it outputs the tree's distinct nodes within the budget `saltedTreeBudget G X B C depth nodes size`, a formula in the depth, the number of distinct nodes and the size of the adversary's output.
+
+**The general forms.** Each of these has the same hypothesis on Keccak and the same conclusion, with one more hypothesis in its head, and the end statement follows from each.
+
+- `SaltedAggregationSoundnessOfAcceptedSize` (`saltedNodeExtractorSoundness`, `Recursion/NodeExtractor/Soundness.lean`) takes a bound `S` on the size of accepted proofs as a hypothesis, `AcceptedWithin G S`, and uses `nodeExtractorOf G S`.
+- `SaltedAggregationSoundnessOfNodeExtractor` (`saltedTreeExtractorSoundness`, `RecursionStatement/Salted/TreeProgram.lean`) takes any node extractor `X` with `X.Extracts G`, and uses the salted tree extractor on it.
+- `SaltedAggregationSoundness` (`saltedAggregationSoundness`, `RecursionStatement/Salted/Statement.lean`) takes any tree extractor. Its head is `∀ G : SaltedGuest, G.KnowledgeSound → ∀ T : TreeExtractor, T.Extracts G →`, with `T.program` in place of `extractor` and `reductionBudget G A T depth nodes budget` in place of the salted reduction budget. A *tree extractor* (`TreeExtractor`) is a program of the cost machine with a budget, a function of the depth, a number of nodes and the size of the adversary's output. `T.Extracts G` says: run on the seed, the depth and an output whose extracted tree has at most `nodes` distinct nodes, within its budget, it outputs a list of those distinct nodes. The tree is the one `saltedTree` defines, with every node extracted by the erasure-decoding extractor described below.
 
 **The adversary and the probability.**
 
@@ -112,7 +119,7 @@ The pieces, in the order a reader meets them.
 - `BreaksAwarenessAt G salt depth o` is the awareness event, described with the games below. The event bounded is that the output does not break awareness.
 - `AtMostDistinctNodes nodes (…)`: the extracted tree has at most `nodes` distinct nodes, a node being a triple of level, statement and proof. A child proof that occurs under a node sixteen times is one node. An output whose tree has more distinct nodes is not in the event, so `nodes` is chosen by whoever applies the theorem.
 
-**The reduction.** `P = reductionProgram A extractor depth` runs `A`, runs the tree extractor on the seed, the depth and `A`'s output, and writes the records of the extracted nodes for the four local games (`treeRecords`). Its budget `budget'` is `A`'s budget, the most the tree extractor's budget at the depth and `nodes` is on `A`'s outputs, the records writer's budget, linear in `nodes`, and 16 for its entry (`saltedReductionBudget`, and `reductionBudget` in the general form). Its bit length is at most $S$, `A`'s bit length and the bits the reduction adds (`bitLength_reductionProgram_le`). `SaltedReduction` states, with no hypothesis on Keccak, that the event's probability is at most the sum of `B`'s probabilities of winning the four local games.
+**The reduction.** `P = reductionProgram A extractor depth` runs `A`, runs the tree extractor on the seed, the depth and `A`'s output, and writes the records of the extracted nodes for the four local games (`treeRecords`). Its budget `budget'` is `A`'s budget, the most the tree extractor's budget at the depth and `nodes` is on `A`'s outputs, the records writer's budget, linear in `nodes`, and 16 for its entry (`saltedReductionBudget`, and `reductionBudget` in the general form). Its bit length is at most $S$, `A`'s bit length and the bits the reduction adds (`bitLength_reductionProgram_le`). `SaltedReduction` states, with no hypothesis on Keccak, that the event's probability is at most the sum of `P`'s probabilities of winning the four local games.
 
 **The hypothesis on Keccak** is the assumption the number rests on. For every program `P` and budget, with `S` its bit length and `e` its effort, each local game is won with probability at most a bound at `(S, e)`.
 
@@ -139,15 +146,14 @@ The terms in $e^2$ are below $2^{-3.5}$ of it for $e \le 2^{120}$, and the advic
 
 The line to compare with is the single-proof line $t \cdot 2^{-128}$: what $t$ attempts at uniformly random challenges achieve against one proof. The bound is at that line up to two things. One bit, the factor 2, is lost to advice: it is the factor of the transfer from preset edges to advice. And there is a floor at $E$: the extractor's work is in the budget, so the bound does not fall below $2E/\tau \cdot 2^{-128}$.
 
-**The figures.** `SaltedFigures` (`saltedTreeExtractorFigures`, `RecursionStatement/Salted/Figures.lean`) evaluates the bound at $\tau = 1$, where nothing is assumed about the cost of Keccak-f, for trees of proofs of leanVM's largest shape, a stack of $2^{30}$ rows. It assumes:
+**The figures.** `SaltedNodeProgramFigures` (`saltedNodeProgramFigures`, `Recursion/NodeExtractor/Figures.lean`) evaluates the bound of the end statement at $\tau = 1$, where nothing is assumed about the cost of Keccak-f, for trees of proofs of leanVM's largest shape, a stack of $2^{30}$ rows. It assumes:
 
 - the adversary's budget $t$ is at most $2^{60}$ steps;
 - its outputs have the sizes of the table: a list that holds every committed word completely has $2^{30}$ inputs a node, each of encoding size about $2^9$;
 - the adversary's bit length and the bits the reduction adds are at most $2^{64}$, the checking evaluations of the reduction's records at most $2^{60}$, and the depth below $2^{64}$;
-- the guest decoder's budget is at most $2^{57}$, and a child's statement has at most $2^{20}$ signature claims (`G.DecodesWithin B C` at $B = 2^{57}$, $C = 2^{20}$); leanVM's budget of the present guest's decoder at $2^{35}$ steps is about $2^{56.35}$;
-- the node extractor's prices are at most $2^{54}$, at indices of at most 51 levels and proofs of size at most $2^{50}$, and on accepted proofs, whose size is at most $2^{20}$ (`FiguresBounds`). This is an assumption about the node extractor, which is not written yet.
+- the guest decoder's budget is at most $2^{57}$, and a child's statement has at most $2^{20}$ signature claims (`G.DecodesWithin B C` at $B \le 2^{57}$, $C \le 2^{20}$). The decoder is the salted guest's, so this is an assumption about the salted guest; leanVM's budget of its deployed guest's decoder at $2^{35}$ steps is about $2^{56.35}$.
 
-Under these assumptions, the tree extractor's budget $E$ (`SaltedTreeBudgetFigures`, `saltedTreeExtractorBudgetFigures`) and the bound are, for trees of 40 and of 1,300 distinct nodes (about the trees of 30,000 and of 900,000 signatures) and of 273 between them:
+The node extractor's prices are proved, not assumed: at an index of at most 51 levels and a proof of size $s$ its price is at most `nodeConst + 1589 * s`, where `nodeConst` is its price at a proof of size 0 at the largest shape, and this is at most $2^{54}$ for $s \le 2^{20}$, so on every accepted proof (`nodeExtractorPriceFigure`). Under the assumptions above, the tree extractor's budget $E$ (bounded in the proof of `saltedNodeFigures`, through `nodeFiguresBudget`) and the bound are, for trees of 40 and of 1,300 distinct nodes (about the trees of 30,000 and of 900,000 signatures) and of 273 between them:
 
 | Distinct nodes | Output size at most | $E$ at most | Bound at most |
 |---|---|---|---|
@@ -242,12 +248,22 @@ def ErasureCore : Prop :=
 
 If the verifier accepts and the extractor returns no valid execution, then an input outside the list was hashed, two listed inputs collide, a group without an opening has bad challenges, or a query group passes an unsupported member or residual. The hash and the permutation are parameters, so the statement holds at the keyed hash under the seed. Its proof uses that at every level of every proof size the threshold exceeds $2^{\kappa}$ and the number of queries (`deployedThresholdsSeparate`). On a larger list without a collision, a bad group stays a bad group, and a passing query group over a complete word stays one or becomes a bad group (`secondDigestBadGroupOnLargerList`, `secondDigestQueryPassOnLargerList`), so the bad sets are fixed before the group's challenges.
 
-**Its price, as far as it is proved.** Prices are steps of the cost machine, 64-bit word operations. These parts are compiled to the cost machine, proved to compute what the extractor defines, and priced (`RecursionStatement/ErasureCost.lean`, pinned in `Recursion/Theorems.lean`), at the largest proof size:
+**Its price.** Prices are steps of the cost machine, 64-bit word operations. Every part of the extractor is compiled to the cost machine, proved to compute what the extractor defines, and priced; the statements are pinned in `Recursion/Theorems.lean`. The parts of the backward pass (`RecursionStatement/ErasureCost.lean`), at the largest proof size:
 
 - the erasure decoder of a level's lanes, $2^{47.1}$ at the first level (`erasureLevelDecodeCompiled`, `erasureDecoderFigures`);
 - the inversion of the six committed words through an index of 39 levels, $2^{48.2}$ (`erasureMarkedInversionCompiled`, `erasureMarkedFigures`);
 - the backward pass with these inversions, $2^{48.9}$ (`erasureBackwardCompiled`, `erasureBackwardFigures`);
 - the index of the list for Keccak-256, built once, $3402130$ a listed input for at most $2^{39}$ inputs (`erasureListIndexCompiled`, `listedIndexPrice_39`).
+
+The replay of the verifier at a node is compiled in the same way (`Recursion/NodeExtractor/`). leanVM's verifier program is written with continuations, so each of its phases is written in state-passing form, proved equal to the program's run of that phase, compiled and priced. At the largest shape:
+
+- reading the announced sizes and the layout, at most $2^{38}$ (`readSizesCompiled`, `readSizesFigure`), and the bus balance, at most $2^{50}$ (`busCompiled`, `busFigure`);
+- the public-input phase for two digests, at most $2^{19}$ (`publicPhaseCompiled`, `publicPhaseFigure`);
+- the commitment to the stack (`commitStackCompiled`), the sumcheck (`sumcheckCompiled`), the bus's GKR walk, at most $2^{33}$ (`gkrWalkCompiled`, `gkrWalkFigure`), the table phase, at most $2^{29}$ (`tablePhaseCompiled`, `tablePhaseFigure`), the Keccak phase, at most $2^{32}$ (`keccakPhaseCompiled`, `keccakPhaseFigure`), and ring switching, at most $2^{25}$ (`ringSwitchCompiled`, `ringSwitchFigure`);
+- the phases before the opening together, the *front*, at most $2^{52}$ (`frontRun`, `frontCompiled`, `frontFigure`);
+- the WHIR opening, at most $2^{40}$ (`whirOpeningCompiled`, `whirOpeningFigure`), whose levels give the extractor the fold challenges and the residual (`whirOpeningValues`).
+
+The node extractor puts these together. What the extractor reads off the replay is what the state-passing replay returns (`nodeReplayView`); a node's extraction is one function of the replay, the backward pass and the run of the first level's lanes (`nodeExtractionData`); and the program `nodeProgramOf` outputs it within `nodeBudget` (`nodeExtractorOutput`), at most $2^{54}$ on an accepted proof (`nodeExtractorPriceFigure`).
 
 The salted tree extractor's parts are compiled, proved and priced in the same way (`RecursionStatement/Salted/ExtractorCost.lean`, `RecursionStatement/Salted/TreeProgram.lean`):
 
@@ -255,14 +271,15 @@ The salted tree extractor's parts are compiled, proved and priced in the same wa
 - the walk with the table of the nodes met so far, which lists the tree's distinct nodes (`nodeTableDistinct`, `visitPrice`);
 - the tree extractor as one program, on a node extractor and the guest decoder's bounds, within `saltedTreeBudget` (`saltedTreeExtractorExtracts`).
 
-Not priced: the verifier's replay as a program, and so the node extractor, whose price covers the replay, the backward pass and the run of the extracted execution. That program is the hypothesis `X.Extracts G` of the end statement. The salted guest's decoder budget is a parameter of the salted guest, bounded by the hypothesis `G.DecodesWithin B C`. The figures take the node extractor's prices at $2^{54}$ and the decoder's budget at $2^{57}$, above leanVM's proved budgets of the run of the extracted execution (about $2^{53.6}$, section 6 of [notes/extractor-spec.md](notes/extractor-spec.md)) and of the present guest's witness decoder (about $2^{56.35}$), both at $2^{35}$ steps.
+The salted guest's decoder budget is a parameter of the salted guest, bounded by the hypothesis `G.DecodesWithin B C`. The figures take it at $2^{57}$, above leanVM's proved budget of its deployed guest's witness decoder at $2^{35}$ steps, about $2^{56.35}$.
 
 ## What is proved, what is assumed, and what is not claimed
 
 **Proved**, for the Lean model of leanVM with the salt, on the pinned fork branch:
 
-- the end statement (`saltedTreeExtractorSoundness`), under the hypothesis on Keccak and the hypotheses on the salted guest and the node extractor, and its general form (`saltedAggregationSoundness`), with a tree extractor in place of the node extractor;
-- the salted tree extractor as one program, on a node extractor, with its budget (`saltedTreeExtractorExtracts`), and the figures at $\tau = 1$ under their assumptions (`saltedTreeExtractorBudgetFigures`, `saltedTreeExtractorFigures`);
+- the end statement (`saltedNodeProgramSoundness`), under the hypothesis on Keccak and the hypotheses on the salted guest, and its general forms (`saltedNodeExtractorSoundness`, `saltedTreeExtractorSoundness`, `saltedAggregationSoundness`);
+- the node extractor as a program with its price (`nodeExtractorExtracts`, `nodeExtractorPriceFigure`), every phase of the verifier's replay in state-passing form, compiled and priced, and the size of an accepted proof (`acceptedProofsWithin`);
+- the salted tree extractor as one program, on a node extractor, with its budget (`saltedTreeExtractorExtracts`), and the figures at $\tau = 1$ under their assumptions (`saltedNodeProgramFigures`);
 - with no probability in it, for a correct salted guest: an accepted root with a claim not held and no awareness break makes the records of the extracted tree's distinct nodes win a local game (`saltedTreeRecordsWin`);
 - with no hypothesis on Keccak: the reduction (`saltedReduction`), and that the challenger's checks take at most the counted evaluations (`recordsCheckWithinEvaluations`);
 - the statement about one proof for the erasure-decoding extractor, the certificate of the verifier with a second public digest, and the densities $2^{-128}$;
@@ -274,16 +291,17 @@ Not priced: the verifier's replay as a program, and so the node extractor, whose
 
 **Assumed about provers:** awareness, which the theorem's event excludes. For an ideal permutation it is proved at the list of what the prover hashed after the salt; for Keccak it is an assumption.
 
-**Hypotheses about programs that do not exist yet:**
+**Assumed about a program: the salted guest.** Its correctness and its decoder's bounds (`G.KnowledgeSound`, `G.DecodesWithin B C`) are the one hypothesis about a program, and the figures take the decoder's budget at most $2^{57}$ and a child's statement at most $2^{20}$ claims. The guest is leanVM's aggregation program with the keyed hashes, the three seedings and the second public digest. Where it stands, on the branch [`zks/salted`](https://github.com/mitschabaude-bot/leanVM/tree/zks/salted) of the fork of leanVM, is not a result of this repository:
 
-- the salted guest, its correctness and its decoder's bounds (`G.KnowledgeSound`, `G.DecodesWithin B C`). The guest is leanVM's aggregation program with the keyed hashes, the three seedings and the second public digest; it is to be written and proved in the fork of leanVM's formalization, as leanVM's guest is proved today;
-- the node extractor with its prices (`X.Extracts G`);
-- for the figures, the node extractor's prices at most $2^{54}$ and the decoder's budget at most $2^{57}$ (`FiguresBounds`).
+- It exists in Rust and runs: a salted tree proves and verifies.
+- Differential tests compare the Lean definitions with the Rust code and find them in agreement: 3,000 cases of the verifier, the deferring verifier, the wire encoding, the salted hashes and digests, and 144 checks of the salted node relation on real aggregations.
+- Against the deployed guest, it takes about 11% more proving steps in recursion: 482,819 against 433,777 cycles for a 2-to-1 recursion over leaves of 900 signatures. Its code size is 456,530, of a limit of 524,288.
+- Its correctness proof in the fork's formalization is in progress. The functions unchanged from the deployed guest carry over by a transfer lemma, and the main function, the Merkle code, the data-availability functions and the batching are proved. The child verifier and the decoder are open.
 
 **Not claimed:**
 
 - a bound for an adversary that knows, chooses or steers the salt;
-- agreement of the Lean model with leanVM's Rust code; there is no deployed salted leanVM;
+- a proof that the Lean model agrees with leanVM's Rust code: for the salted guest the agreement is tested, not proved, and there is no deployed salted leanVM;
 - completeness, that honest proofs are accepted;
 - claims below depth $d$, and outputs whose tree has more than `nodes` distinct nodes;
 - anything about the signature schemes: the theorem's conclusion is that a signature verifies at the unsalted Keccak-256;
@@ -304,7 +322,7 @@ Not priced: the verifier's replay as a program, and so the node extractor, whose
 
 ## Reading the code
 
-Statements and proofs are kept apart, as in leanVM's formalization. `RecursionStatement/` contains definitions and end statements and reads top-down. `Recursion/` contains the proofs, and its last files check the end theorems against their statements.
+Statements and proofs are kept apart, as in leanVM's formalization. `RecursionStatement/` contains definitions and end statements and reads top-down. `Recursion/` contains the proofs, and its last files check the end theorems against their statements. The end statements at the node extractor program are in `Recursion/NodeExtractor/`, because that program is defined there.
 
 Statements:
 
@@ -323,6 +341,8 @@ Statements:
 | `RecursionStatement/BadChallenges.lean`, `Events.lean` | Bad challenges on a boundary, and the events of one proof. |
 | `RecursionStatement/Salted/Ideal.lean`, `Preset.lean`, `Advice.lean`, `RecursionStatement/Advice.lean` | The local games against an ideal permutation: without advice, from preset edges, and against advice, with the transfer. |
 | `RecursionStatement/Salted/Awareness.lean` | Awareness against an ideal permutation at the chain reading of the adversary's queries. |
+| `RecursionStatement/Doom.lean`, `RecursionStatement/Doom/` | leanVM's doom, computed with Keccak's two twelve-round segments as parameters. |
+| `RecursionStatement/Seg/`, `Split.lean`, `SplitGuest.lean`, `RootGuard.lean` | The evidence for leanVM's verifier with one public digest: the doom at two segment functions, the split permutation, and the root absorbed before the challenges. |
 
 Proofs:
 
@@ -330,12 +350,15 @@ Proofs:
 |---|---|
 | `Recursion/Theorems.lean`, `Recursion/IdealTheorems.lean` | The end theorems, checked against their statements, with the axiom checks. |
 | `Recursion/Salted/` | The salted node and tree, the records, the writer, the bit length, the reduction and the theorem. |
-| `Recursion/Salted/Ideal/`, `Preset/`, `Advice.lean`, `Recursion/Advice/` | The local games against an ideal permutation, and the transfer to advice. |
+| `Recursion/Salted/Ideal/`, `Preset/`, `Advice.lean`, `Recursion/Advice/`, `Recursion/Rpm/`, `Recursion/Rom/` | The local games against an ideal permutation, and the transfer to advice. |
 | `Recursion/Salted/Chain/` | Awareness at the chain reading against an ideal permutation. |
-| `Recursion/ErasureTree/` | The salted tree extractor program, its budget, the end statement with a node extractor, and the figures. |
+| `Recursion/NodeExtractor/` | The verifier's phases in state-passing form, compiled and priced; the node extractor program and its price; the size of an accepted proof; the end statement at the node extractor program and its figures. |
+| `Recursion/ErasureTree/`, `Recursion/TreeProgram/` | The salted tree extractor program, its budget, the end statement with a node extractor, and the figures at any node extractor within their bounds. |
 | `Recursion/SecondDigest/`, `LeanVmSecondDigest/` | The verifier with a second public digest: its program, its phase, its certificate and its densities. |
-| `Recursion/Extractor/` | The erasure-decoding extractor's statement about one proof, its densities and its bad sets on larger lists. |
-| `Recursion/Decoder/`, `Recursion/ErasureCost/` | The erasure decoder's correctness, and the compiled parts of the extractor with their prices. |
+| `Recursion/Extractor/`, `Recursion/Density/` | The erasure-decoding extractor's statement about one proof, its densities and its bad sets on larger lists. |
+| `Recursion/Decoder/`, `Recursion/ErasureCost/` | The erasure decoder's correctness, and the compiled parts of the backward pass with their prices. |
+| `Recursion/Doom/` | The computed doom decides leanVM's doom. |
+| `Recursion/Seg/`, `Recursion/Split/`, `Recursion/RootGuard.lean` | The evidence for leanVM's verifier with one public digest. |
 
 Documents:
 
