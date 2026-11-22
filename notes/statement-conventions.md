@@ -10,7 +10,7 @@ Working note. It records what the project's owner asked of the end theorem and o
 - The hypothesis has no numbers. What can be proved is proved inside the theorem and not assumed: the ideal-model bounds of the four games and the bounds on the densities of bad challenges are theorems the proof uses. Their terms have a meaning and a name (`birthday`, `storedData`, a density times the number of evaluations).
 - The conclusion is one line: the total work times a power of two, where the total work is the adversary's time and the extractor's, a closed formula in `proofs` and `size` with numerals. The exact bound with its lower-order terms is a theorem behind it.
 - The event names the extractor: accepted, aware, and the extractor's output is not a set of valid witnesses.
-- The probability is written out with the notation `Pr[salt | …]`, in the same form for the hypothesis and the conclusion: `∃ output ∈ P.output G salt budget, …`.
+- The probability is written out with the notation `Pr[salt | …]`, in the same form for the hypothesis and the conclusion: `∃ output ∈ P.output G f salt time, …`.
 - Awareness and collisions are conditions of the event on the left-hand side, in positive form (`Aware`).
 - The bound is a formula in the adversary's running time, not one number. leanVM's compiled price of Keccak-f is not used as the cost of an evaluation.
 - No parameter that only one value ever fills (no decoder parameter, no depth where the node bound makes it redundant). The extractor is a definition, not an existential.
@@ -63,14 +63,14 @@ The numerals that follow from proofs and may change: the coefficients `2^59` of 
 ## Names
 
 - `time` for a running time in steps, `salt`, `proofs`, `size`, `depth` where a depth is meant: binders are words, not letters.
-- `P.output …`, `P.keccakEvaluations …`, `P.bits`: functions of a program live in the namespace of `Cost.MachineProgram`.
+- `P.output …`, `P.bits`: functions of a program live in the program type's namespace.
 - No jargon from the notes in identifiers or docstrings ("fresh", "salted escape", "hint variant").
 
 ## Definitions the theorem mentions
 
 - Each has a docstring that can be read without the theorem.
 - Each reads top to bottom: named intermediate steps with `let` or a `do` block, in place of nested applications; a long conjunction or existential is split into named parts where a part has a meaning of its own.
-- A program's run is a short `do` block on leanVM's `runMachineProgram`: encode the input, run, check the price against the budget, parse. No redundant size-bound argument.
+- A program's run is a short definition on leanVM's cost machine that reads top to bottom: encode the input, run, answer each call for the permutation, check the steps against the time, parse. No redundant size-bound argument.
 - Positive definitions in place of negated ones where there is a choice (`ClaimsHeld`, `Aware`).
 
 ## Documents
