@@ -129,30 +129,6 @@ noncomputable def _root_.LeanVM.Cost.MachineProgram.keccakEvaluations (P : Machi
   let checking : ℝ≥0∞ := checkEvaluations G P budget
   paid + checking
 
-/-! ## The local games on a player's records -/
-
-/-- **A collision** in a player's records for a salt: two different salted hash inputs that the
-collision records name have one Keccak-256 digest, or one has the zero digest
-(`WinsCollision`). -/
-def HasCollision (salt : Salt) (records : Records) : Prop := WinsCollision G salt records.collisions
-
-/-- **A bad proof challenge** in a player's records for a salt: for some statement and proof, the
-verifier with a second public digest accepts with the answers the list explains, and a group of the
-proof's Fiat–Shamir challenges is bad for the data committed before it (`WinsProof`). -/
-def HasBadProofChallenge (salt : Salt) (records : Records) : Prop :=
-  WinsProof G salt records.proofs
-
-/-- **A bad batching challenge** in a player's records for a salt: for some children of the
-bytecode's shape, the challenge that combines their claims is bad (`WinsBatching`). -/
-def HasBadBatchingChallenge (salt : Salt) (records : Records) : Prop :=
-  WinsBatching G salt records.batchings
-
-/-- **A bad membership challenge** in a player's records for a salt: a data matrix passes the
-membership test at the challenge derived from its root, with a row that is not a codeword
-(`WinsMembership`). -/
-def HasBadMembershipChallenge (salt : Salt) (records : Records) : Prop :=
-  WinsMembership G salt records.matrices
-
 /-! ## The local games together -/
 
 /-- **The records win a local game** for a salt. -/

@@ -277,11 +277,11 @@ def CollisionRecord.weight : CollisionRecord → ℕ
 
 /-- **The weight of a batching record**: `16`, two for each sumcheck round, and for each child its
 statement's weight, the lengths of the points of its proof's claim and of its statement's deferred
-claim, and `32`. -/
+claim, and `12`. -/
 def BatchingRecord.weight (record : BatchingRecord) : ℕ :=
   (record.children.map fun child ↦ statementWeight child.statement +
       child.freshClaim.bytecodePoint.length + child.statement.deferredClaim.bytecodePoint.length +
-      32).sum +
+      12).sum +
     2 * record.hints.sumcheckMessages.length + 16
 
 /-- **The weight of a matrix record**: `8192` and `6144` for each row. Checking it hashes the `128`
@@ -383,13 +383,13 @@ statements' and proofs'. -/
 def checkerProofRecords : Term :=
   .case (.position 0) [.call 10 [.position 1, .call 3 [.position 0, .position 3]]]
 
-/-- **The children's weight from `acc`** (function `12`): for each child, `32`, its statement's
+/-- **The children's weight from `acc`** (function `12`): for each child, `12`, its statement's
 weight and the lengths of the points of its proof's claim and of its statement's deferred claim. -/
 def checkerChildren : Term :=
   .case (.position 0) [.position 1, .case (.position 0) [.case (.position 1) [.case (.position 2) [
     .case (.position 1) [
       .call 12 [.position 10, .call 2 [.position 0, .call 2 [.position 4,
-        .call 4 [.position 6, addTerm (.position 12) (natTerm 32)], natTerm 1], natTerm 1]]]]]]]
+        .call 4 [.position 6, addTerm (.position 12) (natTerm 12)], natTerm 1], natTerm 1]]]]]]]
 
 /-- **A batching record's weight from `acc`** (function `13`): `16`, two for each sumcheck round,
 and its children's weight. -/

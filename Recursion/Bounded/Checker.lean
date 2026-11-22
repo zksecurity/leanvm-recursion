@@ -293,7 +293,7 @@ def pairsWeight (pairs : List (NodeStatement × Proof)) : ℕ :=
 def childrenWeight (children : List Child) : ℕ :=
   (children.map fun child ↦ statementWeight child.statement +
     child.freshClaim.bytecodePoint.length + child.statement.deferredClaim.bytecodePoint.length +
-    32).sum
+    12).sum
 
 /-- The weight of batching records. -/
 def batchingsWeight (records : List BatchingRecord) : ℕ := (records.map BatchingRecord.weight).sum
@@ -687,16 +687,16 @@ theorem checkerChildren_runs : ∀ (ys : List MachineValue) (children : List Chi
     obtain ⟨dpv, dvv, rfl, hdp⟩ := bytecodeClaim_inv hd
     obtain ⟨fps, rfl, hfl⟩ := length_of_list hfp
     obtain ⟨dps, rfl, hdl⟩ := length_of_list hdp
-    obtain ⟨c1, hr1, hc1⟩ := checkerStatement_runs hQ _ ch.statement hs (acc + 32)
-    obtain ⟨c2, hr2, hc2⟩ := checkerCount_runs hQ fps (acc + 32 + statementWeight ch.statement) 1
+    obtain ⟨c1, hr1, hc1⟩ := checkerStatement_runs hQ _ ch.statement hs (acc + 12)
+    obtain ⟨c2, hr2, hc2⟩ := checkerCount_runs hQ fps (acc + 12 + statementWeight ch.statement) 1
     obtain ⟨c3, hr3, hc3⟩ := checkerCount_runs hQ dps
-      (acc + 32 + statementWeight ch.statement + 1 * fps.length) 1
+      (acc + 12 + statementWeight ch.statement + 1 * fps.length) 1
     obtain ⟨c4, hr4, hc4⟩ := checkerChildren_runs ys chs hys
-      (acc + 32 + statementWeight ch.statement + 1 * fps.length + 1 * dps.length)
+      (acc + 12 + statementWeight ch.statement + 1 * fps.length + 1 * dps.length)
     have hw : childrenWeight (ch :: chs) = statementWeight ch.statement + fps.length +
-        dps.length + 32 + childrenWeight chs := by
+        dps.length + 12 + childrenWeight chs := by
       simp only [childrenWeight, List.map_cons, List.sum_cons]; rw [hfl, hdl]
-    have he : acc + 32 + statementWeight ch.statement + 1 * fps.length + 1 * dps.length +
+    have he : acc + 12 + statementWeight ch.statement + 1 * fps.length + 1 * dps.length +
         childrenWeight chs = acc + childrenWeight (ch :: chs) := by rw [hw]; ring
     rw [he] at hr4 hc4
     refine ⟨_, RunsBody.intro (hQ 12 _ rfl) (Runs.case (Runs.var rfl) rfl (Runs.case (Runs.var rfl)
@@ -712,8 +712,8 @@ theorem checkerChildren_runs : ∀ (ys : List MachineValue) (children : List Chi
       fun K L hL hK ↦ ?_⟩
     have hL0 := hL
     rw [hw] at hL
-    have hm := add_price_le (x := acc) (y := 32) (b := acc + (statementWeight ch.statement +
-      fps.length + dps.length + 32 + childrenWeight chs)) (by omega) hL
+    have hm := add_price_le (x := acc) (y := 12) (b := acc + (statementWeight ch.statement +
+      fps.length + dps.length + 12 + childrenWeight chs)) (by omega) hL
     have h1 := hc1 K L (limbs_le_of_le' (by omega) hL) hK
     have h2 := hc2 K L (limbs_le_of_le' (by omega) hL) hK le_rfl
     have h3 := hc3 K L (limbs_le_of_le' (by omega) hL) hK le_rfl

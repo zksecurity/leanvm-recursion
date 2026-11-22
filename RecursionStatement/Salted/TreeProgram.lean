@@ -39,7 +39,8 @@ most `C` signature claims.
 **The guest's correctness** (`SaltedGuest.Correct`): knowledge sound, its decoder within `2^57`
 steps and its decoded children of at most `2^20` signature claims on the executions a node's
 extraction returns, and every decoding its decoder outputs, on any execution, of size at most
-`2^32` (`SaltedGuest.DecodingsWithin`).
+`2^32` (`SaltedGuest.DecodingsWithin`) with a matrix of at most `2^10` rows
+(`SaltedGuest.MatrixRowsWithin`).
 
 **The budget** (`saltedTreeBudget G X B C depth nodes size`), for a tree of at most `nodes`
 distinct nodes, the depth `depth` and an output of size `size`: once for the tree the
@@ -158,12 +159,26 @@ def SaltedGuest.DecodingsWithin (bound : ℕ) : Prop :=
         (Cost.encodeGuestWitnessDecoderInput G.program execution) = some output →
       Cost.decodeDecoded output = some decoding → (encodeValue decoding).size ≤ bound
 
+/-- **The decoder's matrices have at most `bound` rows**: on every execution of the guest program,
+the DA matrix of every decoding the decoder outputs within its size bound and budget has at most
+`bound` rows. leanDA commits to at most `1024` rows (`LeanDa.maxRows`, the crate's `DA_MAX_ROWS`),
+and the node relation asks a matrix of `1` to `1024` rows (`MatrixWitness.Opens`). The end
+statement needs it because checking a matrix record takes about `6144` evaluations of
+Keccak-f[1600] for each row, whatever the row holds. -/
+def SaltedGuest.MatrixRowsWithin (bound : ℕ) : Prop :=
+  ∀ (execution : Execution G.program) (output : MachineValue) (decoding : SeedStatementAndWitness),
+    Cost.outputWithin G.decoder G.decoderSizeBound (G.decoderBudget execution)
+        (Cost.encodeGuestWitnessDecoderInput G.program execution) = some output →
+      Cost.decodeDecoded output = some decoding →
+      ∀ opened ∈ decoding.witness.daMatrix, opened.2.rows.length ≤ bound
+
 /-- **The salted guest is correct**: it is knowledge sound (`SaltedGuest.KnowledgeSound`: on every
 valid execution its decoder outputs a decoding that explains the public input); on every execution
 a node's extraction returns, its decoder runs within `2^57` steps and every child of a decoding has
 a statement of at most `2^20` signature claims (`SaltedGuest.DecodesWithin`); and on every
-execution its decoder's decodings have size at most `2^32` (`SaltedGuest.DecodingsWithin`). These
-are the hypotheses of the end statement on a program. -/
+execution its decoder's decodings have size at most `2^32` (`SaltedGuest.DecodingsWithin`) and
+matrices of at most `2^10` rows (`SaltedGuest.MatrixRowsWithin`). These are the hypotheses of the
+end statement on a program. -/
 structure SaltedGuest.Correct : Prop where
   /-- The guest is knowledge sound. -/
   knowledgeSound : G.KnowledgeSound
@@ -171,6 +186,8 @@ structure SaltedGuest.Correct : Prop where
   decodesWithin : G.DecodesWithin (2 ^ 57) (2 ^ 20)
   /-- Its decoder's decodings have size at most `2^32`. -/
   decodingsWithin : G.DecodingsWithin (2 ^ 32)
+  /-- Its decoder's matrices have at most `2^10` rows. -/
+  matrixRowsWithin : G.MatrixRowsWithin (2 ^ 10)
 
 /-! ## The budget -/
 
