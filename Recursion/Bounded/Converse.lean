@@ -25,7 +25,7 @@ namespace Recursion.Bounded
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.Compile.Rom LeanVM.Protocol.KeccakHash LeanVM.Node LeanVM.Rpm
-open Recursion Recursion.Salted Recursion.Rpm
+open Recursion Recursion.Salted Recursion.Rpm LeanVM.Guest.Batch
 open OracleComp OracleSpec
 
 variable {H : Bytes → Option Digest} {F : KeccakState → Option KeccakState}
@@ -73,6 +73,18 @@ theorem exists_of_mem_mapM {β γ : Type} {g : β → Option γ} :
     · exact ⟨x, List.mem_cons_self, hy⟩
     · obtain ⟨x', h1, h2⟩ := exists_of_mem_mapM hys' z hz
       exact ⟨x', List.mem_cons_of_mem _ h1, h2⟩
+
+theorem length_of_mapM_some {β γ : Type} {g : β → Option γ} :
+    ∀ {l : List β} {ys : List γ}, l.mapM g = some ys → ys.length = l.length
+  | [], ys, h => by
+    simp only [List.mapM_nil, Option.pure_def, Option.some.injEq] at h
+    subst h
+    rfl
+  | x :: l, ys, h => by
+    simp only [List.mapM_cons, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
+      Option.some.injEq] at h
+    obtain ⟨y, -, ys', hys', rfl⟩ := h
+    simp [length_of_mapM_some hys']
 
 /-- A run of `l.mapM g` that ends answers every `g x`. -/
 theorem simulateQ_mapM_some {impl : QueryImpl KeccakCalls Option} {β γ : Type}
@@ -182,5 +194,235 @@ theorem winsCollisionWith_of_check {f : Permutation} {G : SaltedGuest} {salt : S
   rcases hwin with ⟨x, hx, y, hy, hxy, d, hxd, hyd⟩ | ⟨x, hx, hxz⟩
   · exact Or.inl ⟨x, hx, y, hy, hxy, d, (hans x hx).trans hxd, (hans y hy).trans hyd⟩
   · exact Or.inr ⟨x, hx, (hans x hx).trans hxz⟩
+
+/-! ## Membership -/
+
+theorem simulateQ_merkleRootM {r : Type → Type} [Monad r] [LawfulMonad r]
+    (impl : QueryImpl KeccakCalls r) (h : List UInt8 → OracleComp KeccakCalls Common.DigestBytes) :
+    ∀ (d : ℕ) (f : ℕ → OracleComp KeccakCalls Common.DigestBytes),
+      simulateQ impl (LeanDa.merkleRootMWithHash h d f) =
+        LeanDa.merkleRootMWithHash (fun x ↦ simulateQ impl (h x)) d (fun i ↦ simulateQ impl (f i))
+  | 0, f => rfl
+  | d + 1, f => by
+    simp only [LeanDa.merkleRootMWithHash]
+    rw [simulateQ_merkleRootM impl h d]
+    congr 1
+    funext i
+    simp only [LeanDa.upMWithHash, simulateQ_bind]
+
+theorem simulateQ_commitCellsM {r : Type → Type} [Monad r] [LawfulMonad r]
+    (impl : QueryImpl KeccakCalls r) (h : List UInt8 → OracleComp KeccakCalls Common.DigestBytes)
+    {rows : ℕ} (c : Fin (rows * 128) → LeanDa.Cell) :
+    simulateQ impl (LeanDa.commitCellsMWithHash h c) =
+      LeanDa.commitCellsMWithHash (fun x ↦ simulateQ impl (h x)) c := by
+  simp only [LeanDa.commitCellsMWithHash, LeanDa.blobRootMWithHash, LeanDa.cellLeavesMWithHash,
+    simulateQ_merkleRootM]
+  rfl
+
+/-- **The membership game is won with answers below `f`'s that answer its check.** -/
+theorem winsMembershipWith_of_check {f : Permutation} {G : SaltedGuest} {salt : Salt}
+    {r : Records} (hH : Extends H (spongeAnswers f)) (hF : Extends F (stateAnswers f))
+    {u : Unit} (hrun : simulateQ (answersImpl H F) (matrixCheck G salt r) = some u)
+    (hw : WinsMembershipWith (spongeAnswers f) (stateAnswers f) G salt r.matrices) :
+    WinsMembershipWith H F G salt r.matrices := by
+  obtain ⟨seed, hseed, rec, hrec, z, hz, hopen, hnc⟩ := hw
+  simp only [matrixCheck, simulateQ_bind, simulateQ_answers_callH, simulateQ_pure] at hrun
+  obtain ⟨seed', hseed', hrun⟩ := Option.bind_eq_some_iff.mp hrun
+  obtain ⟨ds, hds, -⟩ := Option.bind_eq_some_iff.mp hrun
+  have hs : seed' = seed := Option.some_injective _ ((hH _ _ hseed').symm.trans hseed)
+  subst hs
+  obtain ⟨v, hv⟩ := simulateQ_mapM_some (MatrixRecord.check seed') hds rec hrec
+  simp only [MatrixRecord.check, simulateQ_bind, simulateQ_membershipChallengeCall,
+    simulateQ_commitCellsM, simulateQ_map, keyedHashCall, simulateQ_answers_callH,
+    simulateQ_pure] at hv
+  obtain ⟨z', hz', hv⟩ := Option.bind_eq_some_iff.mp hv
+  obtain ⟨root', hroot', -⟩ := Option.bind_eq_some_iff.mp hv
+  have hzz : z' = z := Option.some_injective _
+    ((membershipChallengeWith_ext hF hz').symm.trans hz)
+  subst hzz
+  obtain ⟨h1, h2, h3, hc, h5⟩ := hopen
+  have hroot : LeanDa.commitCellsMWithHash (m := Option)
+      (fun x ↦ Digest.toBytes <$> keyedHashWith H seed' x) (LeanDa.cellsOfRows rec.matrix.rows) =
+        some root' := hroot'
+  have hr : root' = rec.root.toBytes := by
+    refine Option.some_injective _ ((commitCellsM_ext (fun x y hy ↦ ?_) _ hroot).symm.trans hc)
+    simp only [keyedHashWith, Option.map_eq_map, Option.map_eq_some_iff] at hy ⊢
+    obtain ⟨d, hd, rfl⟩ := hy
+    exact ⟨d, hH _ _ hd, rfl⟩
+  subst hr
+  exact ⟨seed', hseed', rec, hrec, z', hz', ⟨h1, h2, h3, hroot, h5⟩, hnc⟩
+
+/-! ## Batching -/
+
+theorem simulateQ_absorbAllCall (sp : Sponge) (xs : List E) :
+    simulateQ (answersImpl H F) (absorbAllCall sp xs) = obsAllWith F sp xs :=
+  simulateQ_obsAllC H F sp xs
+
+theorem simulateQ_statementDigestCall (seed : Digest) (s : NodeStatement) :
+    simulateQ (answersImpl H F) (statementDigestCall seed s) = statementDigestWith H seed s := by
+  simp only [statementDigestCall, keyedHashCall, simulateQ_bind, simulateQ_answers_callH,
+    statementDigestWith, statementPreimageWith, keyedHashWith]
+  rcases H (keyedInput seed (claimListPreimage xmssPublicKeyBytes s.claims.xmss)) with _ | x <;>
+    rcases H (keyedInput seed (claimListPreimage Sphincs.PublicKey.toBytes s.claims.sphincs))
+      with _ | y <;> rfl
+
+theorem obsAllWith_append (sp : Sponge) (xs ys : List E) :
+    obsAllWith F sp (xs ++ ys) = (obsAllWith F sp xs).bind fun sp' ↦ obsAllWith F sp' ys := by
+  simp only [obsAllWith, List.foldlM_append]
+  rfl
+
+/-- **The children's absorption, run**: where it ends under `H` and `F`, the children's claims are
+defined under `H` and their cells absorbed under `F`. -/
+theorem foldl_children_some {seed : Digest}
+    {step : Sponge → Child → OracleComp KeccakCalls Sponge}
+    (hstep : ∀ sp c, simulateQ (answersImpl H F) (step sp c) =
+      (statementDigestWith H seed c.statement).bind fun d ↦
+        obsAllWith F sp (Guest.Batch.childCells ⟨d, c.freshClaim, c.statement.deferredClaim⟩)) :
+    ∀ (children : List Child) (sp sp' : Sponge),
+      simulateQ (answersImpl H F) (children.foldlM step sp) = some sp' →
+        ∃ cs, childClaimsWith H seed children = some cs ∧
+          obsAllWith F sp (cs.flatMap Guest.Batch.childCells) = some sp'
+  | [], sp, sp', h => by
+    simp only [List.foldlM_nil, simulateQ_pure] at h
+    exact ⟨[], rfl, by simpa [obsAllWith] using h⟩
+  | c :: children, sp, sp', h => by
+    simp only [List.foldlM_cons, simulateQ_bind, hstep] at h
+    obtain ⟨sp1, h1, h⟩ := Option.bind_eq_some_iff.mp h
+    obtain ⟨d, hd, h1⟩ := Option.bind_eq_some_iff.mp h1
+    obtain ⟨cs, hcs, hobs⟩ := foldl_children_some hstep children sp1 sp' h
+    refine ⟨⟨d, c.freshClaim, c.statement.deferredClaim⟩ :: cs, ?_, ?_⟩
+    · show (c :: children).mapM _ = _
+      rw [List.mapM_cons]
+      have hcs' := hcs
+      unfold childClaimsWith at hcs'
+      rw [hcs']
+      simp [hd]
+    · rw [List.flatMap_cons, obsAllWith_append, h1]
+      exact hobs
+
+theorem squeeze_some_pending {sp sp' : Sponge} {c : E}
+    (h : Compile.squeeze (m := Option) F sp = some (c, sp')) : sp' = ⟨sp'.state, []⟩ := by
+  simp only [Compile.squeeze, Compile.duplex, bind, Option.bind_eq_some_iff, pure,
+    Option.some.injEq] at h
+  obtain ⟨_, ⟨s, -, rfl⟩, h⟩ := h
+  cases h
+  rfl
+
+/-- **The rounds, run**: where they end under `F`, the rounds with the answers are defined. -/
+theorem roundsWith_of_call :
+    ∀ (rounds : List (E × E)) (state : KeccakState) (claim : E) {chs : List E},
+      simulateQ (answersImpl H F) (roundsCall state rounds) = some chs →
+        ∃ res, roundsWith F rounds claim ⟨state, []⟩ = some res
+  | [], _, _, _, _ => ⟨_, rfl⟩
+  | round :: rounds, state, claim, chs, h => by
+    simp only [roundsCall, simulateQ_bind, simulateQ_absorb] at h
+    obtain ⟨sp1, h1, h⟩ := Option.bind_eq_some_iff.mp h
+    obtain ⟨sp2, h2, h⟩ := Option.bind_eq_some_iff.mp h
+    rw [simulateQ_squeeze] at h
+    obtain ⟨⟨ch, sp3⟩, h3, h⟩ := Option.bind_eq_some_iff.mp h
+    simp only [simulateQ_pure] at h
+    obtain ⟨chs', h4, -⟩ := Option.bind_eq_some_iff.mp h
+    have h1' : Compile.absorb (m := Option) F ⟨state, []⟩ round.1 dsObserve = some sp1 := h1
+    have h2' : Compile.absorb (m := Option) F sp1 round.2 dsObserve = some sp2 := h2
+    have h3' : Compile.squeeze (m := Option) F sp2 = some (ch, sp3) := h3
+    have hstep : roundStepWith F (claim, ⟨state, []⟩) round =
+        some (sumcheckRoundPolynomial claim round ch, sp3) := by
+      simp only [roundStepWith, obsAllWith, List.foldlM_cons, List.foldlM_nil, bind, h1',
+        Option.bind_some, h2', pure, h3']
+    have hp := squeeze_some_pending h3'
+    obtain ⟨res, hres⟩ := roundsWith_of_call rounds sp3.state
+      (sumcheckRoundPolynomial claim round ch) h4
+    rw [← hp] at hres
+    refine ⟨((challengeOf sp3.state :: res.1.1, res.1.2), res.2), ?_⟩
+    simp only [roundsWith, hstep, bind, Option.bind_some, hres]
+    rfl
+
+theorem roundStateWith_succ (round : E × E) (rest : List (E × E)) (claim : E) (sp : Sponge) :
+    ∀ j, roundStateWith F (round :: rest) claim sp (j + 1) =
+      (roundStepWith F (claim, sp) round).bind fun st ↦ roundStateWith F rest st.1 st.2 j
+  | 0 => by
+    simp only [roundStateWith, Option.bind_some, List.getD_cons_zero]
+    cases roundStepWith F (claim, sp) round <;> rfl
+  | j + 1 => by
+    rw [roundStateWith, roundStateWith_succ round rest claim sp j, Option.bind_assoc]
+    simp only [roundStateWith, List.getD_cons_succ]
+
+/-- **Every round's state is defined** where the rounds are. -/
+theorem roundStateWith_some :
+    ∀ (rounds : List (E × E)) (claim : E) (sp : Sponge) {res : (List E × E) × Sponge},
+      roundsWith F rounds claim sp = some res →
+        ∀ j ≤ rounds.length, ∃ st, roundStateWith F rounds claim sp j = some st
+  | _, claim, sp, _, _, 0, _ => ⟨(claim, sp), rfl⟩
+  | [], _, _, _, _, j + 1, hj => by simp at hj
+  | round :: rest, claim, sp, res, h, j + 1, hj => by
+    simp only [roundsWith, bind, Option.bind_eq_some_iff] at h
+    obtain ⟨st, hst, res', hres', -⟩ := h
+    obtain ⟨st', hst'⟩ := roundStateWith_some rest st.1 st.2 hres' j
+      (by simp only [List.length_cons] at hj; omega)
+    exact ⟨st', by rw [roundStateWith_succ, hst]; exact hst'⟩
+
+/-- **The batching game is won with answers below `f`'s that answer its check.** -/
+theorem winsBatchingWith_of_check {f : Permutation} {G : SaltedGuest} {salt : Salt}
+    {r : Records} (hH : Extends H (spongeAnswers f)) (hF : Extends F (stateAnswers f))
+    {u : Unit} (hrun : simulateQ (answersImpl H F) (batchingCheck G salt r) = some u)
+    (hw : WinsBatchingWith (spongeAnswers f) (stateAnswers f) G salt r.batchings) :
+    WinsBatchingWith H F G salt r.batchings := by
+  obtain ⟨seed, hseed, rec, hrec, cs, hcs, hlen, hshape, hhints, state, hstate, hbad⟩ := hw
+  simp only [batchingCheck, simulateQ_bind, simulateQ_answers_callH, simulateQ_pure] at hrun
+  obtain ⟨seed', hseed', hrun⟩ := Option.bind_eq_some_iff.mp hrun
+  obtain ⟨ds, hds, -⟩ := Option.bind_eq_some_iff.mp hrun
+  have hs : seed' = seed := Option.some_injective _ ((hH _ _ hseed').symm.trans hseed)
+  subst hs
+  obtain ⟨v, hv⟩ := simulateQ_mapM_some (BatchingRecord.check seed') hds rec hrec
+  simp only [BatchingRecord.check, simulateQ_bind, simulateQ_answers_callF,
+    simulateQ_absorbAllCall] at hv
+  obtain ⟨state', hstate', hv⟩ := Option.bind_eq_some_iff.mp hv
+  obtain ⟨sp1, hsp1, hv⟩ := Option.bind_eq_some_iff.mp hv
+  obtain ⟨sp2, hsp2, hv⟩ := Option.bind_eq_some_iff.mp hv
+  rw [simulateQ_squeeze] at hv
+  obtain ⟨⟨lam, sp3⟩, hsq, hv⟩ := Option.bind_eq_some_iff.mp hv
+  simp only [simulateQ_pure] at hv
+  obtain ⟨chs, hchs, -⟩ := Option.bind_eq_some_iff.mp hv
+  obtain ⟨cs', hcs', hobs⟩ := foldl_children_some (fun sp c ↦ by
+    simp only [simulateQ_bind, simulateQ_statementDigestCall, simulateQ_absorbAllCall]
+    rfl) rec.children sp1 sp2 hsp2
+  have hcc : cs' = cs := Option.some_injective _
+    ((childClaimsWith_ext hH seed' rec.children hcs').symm.trans hcs)
+  subst hcc
+  have hst : state' = state := Option.some_injective _ ((hF _ _ hstate').symm.trans hstate)
+  subst hst
+  have hn : rec.children.length = cs'.length := by
+    unfold childClaimsWith at hcs'
+    exact (length_of_mapM_some hcs').symm
+  have hlam : lambdasFromWith F state' cs' =
+      some (lambdaPowers lam cs'.length, sp3) := by
+    simp only [lambdasFromWith, cellsBeforeChallenge, obsAllWith_append]
+    rw [show obsAllWith F ⟨state', []⟩ (Guest.Batch.childCountCells cs'.length) = some sp1 by
+      rw [← hn]; exact hsp1]
+    simp only [Option.bind_some, bind]
+    rw [hobs]
+    simp only [Option.bind_some]
+    rw [show Compile.squeeze (m := Option) F sp2 = some (lam, sp3) from hsq]
+    rfl
+  obtain ⟨lambdas, sp, hl, hb⟩ := hbad
+  have hl' := lambdasFromWith_ext hF hlam
+  rw [hl] at hl'
+  cases hl'
+  refine ⟨seed', hseed', rec, hrec, cs', hcs', hlen, hshape, hhints, state', hstate', _, _, hlam,
+    ?_⟩
+  rcases hb with hb | ⟨j, hj, st, res, hst, hres, hx, hy⟩
+  · exact Or.inl hb
+  · refine Or.inr ⟨j, hj, ?_⟩
+    have hp := squeeze_some_pending hsq
+    obtain ⟨res', hres'⟩ := roundsWith_of_call rec.hints.sumcheckMessages sp3.state
+      (batchedClaim cs' (lambdaPowers lam cs'.length)) hchs
+    rw [← hp] at hres'
+    obtain ⟨st', hst'⟩ := roundStateWith_some _ _ _ hres' j hj.le
+    have e1 := roundStateWith_ext hF _ _ _ j hst'
+    have e2 := roundsWith_ext hF _ hres'
+    have h1 : st' = st := Option.some_injective _ (e1.symm.trans hst)
+    have h2 : res' = res := Option.some_injective _ (e2.symm.trans hres)
+    subst h1 h2
+    exact ⟨_, _, hst', hres', hx, hy⟩
 
 end Recursion.Bounded
