@@ -40,7 +40,8 @@ most `C` signature claims each.
 **The guest's correctness** (`SaltedGuest.Correct`): knowledge sound, and on every valid
 execution of at most `extractedStepCap` steps its decoder within `decoderBound = 2^52` steps, on
 every valid execution its decoded statements and decoded children of at most `2^20` signature
-claims, and its batching hints of at most `log₂ |bytecode|` rounds.
+claims, its batching hints of at most `log₂ |bytecode|` rounds, and its decoder program of at most
+`2^64` bits.
 
 **The budget** (`saltedTreeBudget G X B C depth nodes size`), for a tree of at most `nodes`
 distinct nodes, the depth `depth` and an output of size `size`: once for the tree the
@@ -177,8 +178,8 @@ def SaltedGuest.HintsWithinRounds : Prop :=
 valid execution its decoder outputs a decoding that explains the public input); on every valid
 execution of at most `extractedStepCap` steps its decoder runs within `decoderBound` steps, a
 decoding's statement and its children's statements have at most `2^20` signature claims each
-(`SaltedGuest.DecodesWithin`), and its
-batching hints have at most `log₂ |bytecode|` rounds (`SaltedGuest.HintsWithinRounds`). The rest of
+(`SaltedGuest.DecodesWithin`), its batching hints have at most `log₂ |bytecode|` rounds
+(`SaltedGuest.HintsWithinRounds`), and its decoder program has at most `2^64` bits. The rest of
 what the end statement needs of a decoding follows from the node relation: at most `16` children,
 whose proofs the verifier accepts, and a matrix of `1` to `1024` rows of `2^logM` entries. -/
 structure SaltedGuest.Correct : Prop where
@@ -189,6 +190,8 @@ structure SaltedGuest.Correct : Prop where
   decodesWithin : G.DecodesWithin decoderBound (2 ^ 20)
   /-- Its decoder's batching hints have at most `log₂ |bytecode|` rounds. -/
   hintsWithinRounds : G.HintsWithinRounds
+  /-- Its decoder program has at most `2^64` bits. -/
+  decoderBits : G.decoder.bits ≤ 2 ^ 64
 
 /-! ## The budget -/
 
