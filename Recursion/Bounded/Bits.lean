@@ -1,0 +1,960 @@
+/-
+  Recursion.Bounded.Bits
+
+  The bits the oracle reduction adds to the adversary's program, for a guest whose decoder has at
+  most `2^64` bits.
+-/
+
+module
+
+public import Recursion.ErasureTree.Top
+public import Recursion.ErasureTree.Figures
+public import Recursion.NodeExtractor.Extractor
+public import Recursion.Salted.BitLength
+
+/-!
+# The bits of the oracle reduction
+
+A program's code length (`MachineProgram.bits`) is computed here as a number, without the code:
+`natCodeLength n` is the length of the code of `n` (`1` at `0`, `2⌊log₂ n⌋ + 3` otherwise), and
+`valueCodeLength`, `termCodeLength`, `bodiesCodeLength` follow `valueCode`, `termCode` and
+`bodiesCode` term by term (`bits_eq`). The kernel evaluates these lengths on the compiled programs.
+
+* **`bits_oracleReductionProgram_le`**: the oracle reduction's bits are at most the adversary's,
+  `oracleReductionBits` of its extractor, and twice the binary digits of the depth and of the bound.
+* **`oracleReductionBits_le`**: at the aggregation extractor (the salted tree extractor at the node
+  extractor of the guest), `oracleReductionBits` is at most the guest decoder's bits and `2^46`.
+  The fixed functions take `29607` bits (the tree extractor's), `282004` (the node extractor's),
+  `908` (the records writer's) and `1889` (the records checker's) besides their literals; the guest
+  program's encoding, a literal of both extractors, takes at most `2^42` bits, and the encoding of
+  its IV input, a literal of both, at most `2^43`.
+* **`bits_le_size`**: a general bound, `P.bits ≤ (4w + 130)(P.size + 1)`, where every tag, position,
+  field index, function index's distance, operation index and count of a list in `P`, and the count
+  of its functions, have at most `w` binary digits. `MachineProgram.size` counts a tag or an index
+  as one whatever its value, so it bounds the bits only with such a `w`.
+-/
+
+namespace Recursion.Bounded
+
+open LeanVM LeanVM.Cost LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+open Recursion.Salted Recursion.ErasureTree Recursion.NodeExtractor
+
+@[expose] public section
+
+/-! ## Code lengths as numbers -/
+
+/-- The length of the code of `n` (`natCode`). -/
+def natCodeLength (n : ℕ) : ℕ := if n = 0 then 1 else 2 * n.log2 + 3
+
+/-- The length of the code of the function index `f` in the body of function `self`. -/
+def indexCodeLength (self f : ℕ) : ℕ :=
+  1 + natCodeLength (if self ≤ f then f - self else self - f)
+
+mutual
+
+/-- The length of a value's code (`valueCode`). -/
+def valueCodeLength (self : ℕ) : MachineValue → ℕ
+  | .nat n => natCodeLength 0 + natCodeLength n
+  | .constructor tag fields =>
+    natCodeLength 1 + natCodeLength tag + natCodeLength fields.length +
+      valuesCodeLength self fields
+  | .array entries =>
+    natCodeLength 2 + natCodeLength entries.toList.length + valuesCodeLength self entries.toList
+  | .closure f captured =>
+    natCodeLength 3 + indexCodeLength self f + natCodeLength captured.length +
+      valuesCodeLength self captured
+
+/-- The length of the codes of values. -/
+def valuesCodeLength (self : ℕ) : List MachineValue → ℕ
+  | [] => 0
+  | v :: vs => valueCodeLength self v + valuesCodeLength self vs
+
+end
+
+mutual
+
+/-- The length of a term's code (`termCode`). -/
+def termCodeLength (self : ℕ) : Term → ℕ
+  | .position i => natCodeLength 0 + natCodeLength i
+  | .literal v => natCodeLength 1 + valueCodeLength self v
+  | .primitive o ts =>
+    natCodeLength 2 + natCodeLength (operationIndex o) + natCodeLength ts.length +
+      termsCodeLength self ts
+  | .constructor tag ts =>
+    natCodeLength 3 + natCodeLength tag + natCodeLength ts.length + termsCodeLength self ts
+  | .field i t => natCodeLength 4 + natCodeLength i + termCodeLength self t
+  | .case t alts =>
+    natCodeLength 5 + termCodeLength self t + natCodeLength alts.length + termsCodeLength self alts
+  | .letIn t b => natCodeLength 6 + termCodeLength self t + termCodeLength self b
+  | .call f ts =>
+    natCodeLength 7 + indexCodeLength self f + natCodeLength ts.length + termsCodeLength self ts
+  | .closure f ts =>
+    natCodeLength 8 + indexCodeLength self f + natCodeLength ts.length + termsCodeLength self ts
+  | .applyClosure t ts =>
+    natCodeLength 9 + termCodeLength self t + natCodeLength ts.length + termsCodeLength self ts
+
+/-- The length of the codes of terms. -/
+def termsCodeLength (self : ℕ) : List Term → ℕ
+  | [] => 0
+  | t :: ts => termCodeLength self t + termsCodeLength self ts
+
+end
+
+/-- The length of the codes of the bodies of the functions `start`, `start + 1`, …. -/
+def bodiesCodeLength : ℕ → List Term → ℕ
+  | _, [] => 0
+  | start, t :: ts => termCodeLength start t + bodiesCodeLength (start + 1) ts
+
+theorem bits_length_eq {n : ℕ} (h : n ≠ 0) : n.bits.length = n.log2 + 1 := by
+  rw [Nat.size_eq_bits_len]
+  exact le_antisymm (Nat.size_le.mpr Nat.lt_log2_self) (Nat.lt_size.mpr (Nat.log2_self_le h))
+
+theorem natCode_length_eq (n : ℕ) : (natCode n).length = natCodeLength n := by
+  rw [natCode_length, natCodeLength]
+  split
+  · subst_vars
+    simp
+  · rw [bits_length_eq ‹_›]
+    ring
+
+theorem indexCode_length_eq (self f : ℕ) : (indexCode self f).length = indexCodeLength self f := by
+  unfold indexCode indexCodeLength
+  split <;> simp [natCode_length_eq, Nat.add_comm]
+
+mutual
+
+theorem valueCode_length_eq (self : ℕ) :
+    ∀ v : MachineValue, (valueCode self v).length = valueCodeLength self v
+  | .nat n => by simp only [valueCode, valueCodeLength, List.length_append, natCode_length_eq]
+  | .constructor tag fields => by
+    simp only [valueCode, valueCodeLength, List.length_append, natCode_length_eq,
+      valuesCode_length_eq self fields]
+  | .array entries => by
+    simp only [valueCode, valueCodeLength, List.length_append, natCode_length_eq,
+      valuesCode_length_eq self entries.toList]
+  | .closure f captured => by
+    simp only [valueCode, valueCodeLength, List.length_append, natCode_length_eq,
+      indexCode_length_eq, valuesCode_length_eq self captured]
+
+theorem valuesCode_length_eq (self : ℕ) :
+    ∀ vs : List MachineValue, (valuesCode self vs).length = valuesCodeLength self vs
+  | [] => rfl
+  | v :: vs => by
+    simp only [valuesCode, valuesCodeLength, List.length_append, valueCode_length_eq self v,
+      valuesCode_length_eq self vs]
+
+end
+
+mutual
+
+theorem termCode_length_eq (self : ℕ) :
+    ∀ t : Term, (termCode self t).length = termCodeLength self t
+  | .position i => by simp only [termCode, termCodeLength, List.length_append, natCode_length_eq]
+  | .literal v => by
+    simp only [termCode, termCodeLength, List.length_append, natCode_length_eq,
+      valueCode_length_eq]
+  | .primitive o ts => by
+    simp only [termCode, termCodeLength, List.length_append, natCode_length_eq,
+      termsCode_length_eq self ts]
+  | .constructor tag ts => by
+    simp only [termCode, termCodeLength, List.length_append, natCode_length_eq,
+      termsCode_length_eq self ts]
+  | .field i t => by
+    simp only [termCode, termCodeLength, List.length_append, natCode_length_eq,
+      termCode_length_eq self t]
+  | .case t alts => by
+    simp only [termCode, termCodeLength, List.length_append, natCode_length_eq,
+      termCode_length_eq self t, termsCode_length_eq self alts]
+  | .letIn t b => by
+    simp only [termCode, termCodeLength, List.length_append, natCode_length_eq,
+      termCode_length_eq self t, termCode_length_eq self b]
+  | .call f ts => by
+    simp only [termCode, termCodeLength, List.length_append, natCode_length_eq,
+      indexCode_length_eq, termsCode_length_eq self ts]
+  | .closure f ts => by
+    simp only [termCode, termCodeLength, List.length_append, natCode_length_eq,
+      indexCode_length_eq, termsCode_length_eq self ts]
+  | .applyClosure t ts => by
+    simp only [termCode, termCodeLength, List.length_append, natCode_length_eq,
+      termCode_length_eq self t, termsCode_length_eq self ts]
+
+theorem termsCode_length_eq (self : ℕ) :
+    ∀ ts : List Term, (termsCode self ts).length = termsCodeLength self ts
+  | [] => rfl
+  | t :: ts => by
+    simp only [termsCode, termsCodeLength, List.length_append, termCode_length_eq self t,
+      termsCode_length_eq self ts]
+
+end
+
+theorem bodiesCode_length_eq :
+    ∀ (start : ℕ) (ts : List Term), (bodiesCode start ts).length = bodiesCodeLength start ts
+  | _, [] => rfl
+  | start, t :: ts => by
+    simp only [bodiesCode, bodiesCodeLength, List.length_append, termCode_length_eq,
+      bodiesCode_length_eq (start + 1) ts]
+
+/-- **A program's bits as a number**: the length of the code of its count of functions and of its
+bodies' codes. -/
+theorem bits_eq (P : MachineProgram) :
+    P.bits = natCodeLength P.toList.length + bodiesCodeLength 0 P.toList := by
+  simp only [MachineProgram.bits, programCode, List.length_append, natCode_length_eq,
+    bodiesCode_length_eq]
+
+/-! ## Elementary bounds -/
+
+/-- The code lengths of the numbers up to `9`. -/
+theorem natCodeLength_small :
+    natCodeLength 0 = 1 ∧ natCodeLength 1 = 3 ∧ natCodeLength 2 = 5 ∧ natCodeLength 3 = 5 ∧
+      natCodeLength 4 = 7 ∧ natCodeLength 5 = 7 ∧ natCodeLength 6 = 7 ∧ natCodeLength 7 = 7 ∧
+      natCodeLength 8 = 9 ∧ natCodeLength 9 = 9 := by
+  decide
+
+theorem natCodeLength_le {n k : ℕ} (h : n < 2 ^ k) : natCodeLength n ≤ 2 * k + 1 := by
+  unfold natCodeLength
+  split
+  · omega
+  · have := (Nat.log2_lt ‹_›).mpr h
+    omega
+
+theorem one_le_natCodeLength (n : ℕ) : 1 ≤ natCodeLength n := by
+  unfold natCodeLength
+  split <;> omega
+
+theorem one_le_termCodeLength (self : ℕ) (t : Term) : 1 ≤ termCodeLength self t := by
+  cases t <;> simp only [termCodeLength, natCodeLength_small] <;> omega
+
+theorem length_le_bodiesCodeLength : ∀ (start : ℕ) (ts : List Term),
+    ts.length ≤ bodiesCodeLength start ts
+  | _, [] => le_rfl
+  | start, t :: ts => by
+    have := one_le_termCodeLength start t
+    have := length_le_bodiesCodeLength (start + 1) ts
+    simp only [bodiesCodeLength, List.length_cons]
+    omega
+
+theorem bits_length_le {n k : ℕ} (h : n < 2 ^ k) : n.bits.length ≤ k := by
+  rw [Nat.size_eq_bits_len]
+  exact Nat.size_le.mpr h
+
+/-- **A body replaced**: the bodies' code with the body at index `i` replaced by `t` is at most the
+bodies' code and `t`'s code. -/
+theorem bodiesCodeLength_set_le (t : Term) : ∀ (start i : ℕ) (ts : List Term),
+    bodiesCodeLength start (ts.set i t) ≤ bodiesCodeLength start ts + termCodeLength (start + i) t
+  | _, _, [] => by simp [bodiesCodeLength]
+  | start, 0, u :: ts => by
+    simp only [List.set_cons_zero, bodiesCodeLength, Nat.add_zero]
+    omega
+  | start, i + 1, u :: ts => by
+    simp only [List.set_cons_succ, bodiesCodeLength]
+    have := bodiesCodeLength_set_le t (start + 1) i ts
+    rw [show start + 1 + i = start + (i + 1) by omega] at this
+    omega
+
+/-! ## Programs from lists of bodies -/
+
+/-- One step of `MachineProgram.ofList`: the body at its index. -/
+abbrev setBody (P : Array Term) (p : ℕ × Term) : Array Term := P.setIfInBounds p.1 p.2
+
+theorem foldl_setBody_set (i : ℕ) (t : Term) : ∀ (l : List (ℕ × Term)) (P : Array Term),
+    (∀ p ∈ l, p.1 ≠ i) →
+      (l.foldl setBody (P.setIfInBounds i t)).toList = (l.foldl setBody P).toList.set i t
+  | [], P, _ => by simp
+  | p :: l, P, h => by
+    have hp : p.1 ≠ i := h p List.mem_cons_self
+    have hc : (P.setIfInBounds i t).setIfInBounds p.1 p.2 =
+        (P.setIfInBounds p.1 p.2).setIfInBounds i t := by
+      apply Array.toList_inj.mp
+      simp only [Array.toList_setIfInBounds]
+      exact List.set_comm _ _ (Ne.symm hp)
+    simp only [List.foldl_cons, setBody]
+    rw [hc]
+    exact foldl_setBody_set i t l _ fun q hq ↦ h q (List.mem_cons_of_mem _ hq)
+
+theorem ofList_eq (l : List (ℕ × Term)) :
+    MachineProgram.ofList l =
+      l.foldl setBody (Array.replicate ((l.map (·.1)).foldr max 0 + 1) (.literal (.nat 0))) :=
+  rfl
+
+theorem size_foldl_setBody : ∀ (l : List (ℕ × Term)) (P : Array Term),
+    (l.foldl setBody P).size = P.size
+  | [], _ => rfl
+  | p :: l, P => by
+    simp only [List.foldl_cons]
+    rw [size_foldl_setBody l, Array.size_setIfInBounds]
+
+/-! ## The fixed parts -/
+
+/-- The placeholder of `MachineProgram.ofList` at an index no body fills. -/
+abbrev blankBody : Term := .literal (.nat 0)
+
+/-- The tree extractor's compiled functions at their indices, without the entry and the node's
+decoding. -/
+def treeFixed : Array Term :=
+  treePartsC.costDeps.foldl setBody
+    (Array.replicate ((0 :: decodeIdx :: treePartsC.costDeps.map (·.1)).foldr max 0 + 1) blankBody)
+
+/-- The node extractor's compiled functions at their indices, without the entry. -/
+def nodeFixed : Array Term :=
+  nodeExtractNC.costDeps.foldl setBody
+    (Array.replicate ((0 :: nodeExtractNC.costDeps.map (·.1)).foldr max 0 + 1) blankBody)
+
+theorem treeParts_indices :
+    (treePartsC.costDeps.all fun p ↦ p.1 != 0 && p.1 != decodeIdx) = true := by
+  decide +kernel
+
+theorem nodeParts_indices : (nodeExtractNC.costDeps.all fun p ↦ p.1 != 0) = true := by
+  decide +kernel
+
+theorem treeFixed_bits : bodiesCodeLength 0 treeFixed.toList = 29607 := by decide +kernel
+
+theorem treeFixed_size : treeFixed.size = 1225 := by decide +kernel
+
+theorem nodeFixed_bits : bodiesCodeLength 0 nodeFixed.toList = 282004 := by decide +kernel
+
+theorem nodeFixed_size : nodeFixed.size < 2 ^ 15 := by decide +kernel
+
+theorem recordsWriter_bits : recordsWriter.bits ≤ 2 ^ 10 := by
+  rw [bits_eq]
+  decide +kernel
+
+theorem recordsChecker_bits : recordsChecker.bits ≤ 2 ^ 11 := by
+  rw [bits_eq]
+  decide +kernel
+
+theorem recordsWriter_length : recordsWriter.toList.length < 2 ^ 5 := by decide +kernel
+
+theorem recordsChecker_length : recordsChecker.toList.length < 2 ^ 5 := by decide +kernel
+
+/-! ## The two literals -/
+
+theorem natCodeLength_lt_pow {n k : ℕ} (h : n < 2 ^ k) : natCodeLength n ≤ 2 * k + 1 :=
+  natCodeLength_le h
+
+theorem valuesCodeLength_le {self c : ℕ} : ∀ {vs : List MachineValue},
+    (∀ v ∈ vs, valueCodeLength self v ≤ c) → valuesCodeLength self vs ≤ c * vs.length
+  | [], _ => by simp [valuesCodeLength]
+  | v :: vs, h => by
+    have h1 := h v List.mem_cons_self
+    have h2 := valuesCodeLength_le (vs := vs) fun w hw ↦ h w (List.mem_cons_of_mem _ hw)
+    simp only [valuesCodeLength, List.length_cons]
+    rw [Nat.mul_succ]
+    omega
+
+theorem valueCodeLength_ofList (self : ℕ) {c : ℕ} : ∀ {vs : List MachineValue},
+    (∀ v ∈ vs, valueCodeLength self v ≤ c) →
+      valueCodeLength self (MachineValue.ofList vs) ≤ 5 + (c + 11) * vs.length
+  | [], _ => by simp [MachineValue.ofList, valueCodeLength, valuesCodeLength, natCodeLength_small]
+  | v :: vs, h => by
+    have h1 := h v List.mem_cons_self
+    have h2 := valueCodeLength_ofList self (vs := vs) fun w hw ↦ h w (List.mem_cons_of_mem _ hw)
+    simp only [MachineValue.ofList, valueCodeLength, valuesCodeLength, List.length_cons,
+      List.length_nil, Nat.reduceAdd, natCodeLength_small]
+    rw [Nat.mul_succ]
+    omega
+
+theorem valueCodeLength_nat_lt {self n k : ℕ} (h : n < 2 ^ k) :
+    valueCodeLength self (.nat n) ≤ 2 * k + 2 := by
+  have := natCodeLength_le h
+  simp only [valueCodeLength, natCodeLength_small]
+  omega
+
+theorem valueCodeLength_K (self : ℕ) (a : K) : valueCodeLength self (encodeValue a) ≤ 130 :=
+  valueCodeLength_nat_lt (k := 64) a.lane.toNat_lt
+
+theorem valueCodeLength_E (self : ℕ) (x : E) : valueCodeLength self (encodeValue x) ≤ 410 := by
+  have h0 := valueCodeLength_K self (x.limb 0)
+  have h1 := valueCodeLength_K self (x.limb 1)
+  have h2 := valueCodeLength_K self (x.limb 2)
+  show valueCodeLength self (.constructor 0 [encodeValue (x.limb 0), encodeValue (x.limb 1),
+    encodeValue (x.limb 2)]) ≤ 410
+  simp only [valueCodeLength, valuesCodeLength, List.length_cons, List.length_nil,
+      Nat.reduceAdd, natCodeLength_small]
+  omega
+
+theorem valueCodeLength_tag (self tag : ℕ) (h : tag < 4) :
+    valueCodeLength self (.constructor tag []) ≤ 9 := by
+  have := natCodeLength_le (k := 2) (by omega : tag < 2 ^ 2)
+  simp only [valueCodeLength, valuesCodeLength, List.length_nil, natCodeLength_small]
+  omega
+
+/-- **An instruction's encoding** takes at most `2^11` bits. -/
+theorem valueCodeLength_instruction (self : ℕ) (ins : LeanIsaInstruction) :
+    valueCodeLength self (encodeValue ins) ≤ 2 ^ 11 := by
+  have hK := valueCodeLength_K self
+  cases ins with
+  | xor a b c =>
+    have := hK a; have := hK b; have := hK c
+    show valueCodeLength self (.constructor 0 [encodeValue a, encodeValue b, encodeValue c]) ≤ _
+    simp only [valueCodeLength, valuesCodeLength, List.length_cons, List.length_nil,
+      Nat.reduceAdd, natCodeLength_small]
+    omega
+  | mulNative a b c =>
+    have := hK a; have := hK b; have := hK c
+    show valueCodeLength self (.constructor 1 [encodeValue a, encodeValue b, encodeValue c]) ≤ _
+    simp only [valueCodeLength, valuesCodeLength, List.length_cons, List.length_nil,
+      Nat.reduceAdd, natCodeLength_small]
+    omega
+  | setConstant o k =>
+    have := hK o; have := valueCodeLength_E self k
+    show valueCodeLength self (.constructor 2 [encodeValue o, encodeValue k]) ≤ _
+    simp only [valueCodeLength, valuesCodeLength, List.length_cons, List.length_nil,
+      Nat.reduceAdd, natCodeLength_small]
+    omega
+  | deref a b c m =>
+    have := hK a; have := hK b; have := hK c
+    have hm : valueCodeLength self (encodeValue m) ≤ 9 := by
+      cases m <;> exact valueCodeLength_tag self _ (by decide)
+    show valueCodeLength self
+      (.constructor 3 [encodeValue a, encodeValue b, encodeValue c, encodeValue m]) ≤ _
+    simp only [valueCodeLength, valuesCodeLength, List.length_cons, List.length_nil,
+      Nat.reduceAdd, natCodeLength_small]
+    omega
+  | jump a b c =>
+    have := hK a; have := hK b; have := hK c
+    show valueCodeLength self (.constructor 4 [encodeValue a, encodeValue b, encodeValue c]) ≤ _
+    simp only [valueCodeLength, valuesCodeLength, List.length_cons, List.length_nil,
+      Nat.reduceAdd, natCodeLength_small]
+    omega
+  | keccak om t b c o i j n =>
+    have := hK t; have := hK b; have := hK c; have := hK o
+    have hi : valueCodeLength self (encodeValue i) ≤ 9 := by
+      cases i <;> exact valueCodeLength_tag self _ (by decide)
+    have hj : valueCodeLength self (encodeValue j) ≤ 9 := by
+      cases j <;> exact valueCodeLength_tag self _ (by decide)
+    have hn : valueCodeLength self (encodeValue n) ≤ 9 := by
+      cases n <;> exact valueCodeLength_tag self _ (by decide)
+    have hom : valueCodeLength self (encodeFiniteFunction om) ≤ 540 := by
+      have hs : valuesCodeLength self (List.ofFn fun i ↦ encodeValue (om i)) ≤ 130 * 4 := by
+        refine (valuesCodeLength_le (c := 130) ?_).trans (by rw [List.length_ofFn])
+        intro v hv
+        obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hv
+        exact hK _
+      simp only [encodeFiniteFunction, valueCodeLength, Array.toList_ofFn, List.length_ofFn,
+        natCodeLength_small]
+      omega
+    show valueCodeLength self
+      (.constructor 5 [encodeFiniteFunction om, encodeValue t, encodeValue b, encodeValue c,
+        encodeValue o, encodeValue i, encodeValue j, encodeValue n]) ≤ _
+    simp only [valueCodeLength, valuesCodeLength, List.length_cons, List.length_nil,
+      Nat.reduceAdd, natCodeLength_small]
+    omega
+
+theorem length_toBytes_K (k : K) : k.toBytes.length = 8 := by simp [K.toBytes]
+
+/-- **The guest program's encoding** takes at most `2^42` bits. -/
+theorem valueCodeLength_program (self : ℕ) (prog : LeanIsaProgram) :
+    valueCodeLength self (encodeValue prog) ≤ 2 ^ 42 := by
+  have hlog := prog.logSize_le
+  unfold maxLogBytecode at hlog
+  have hn : 2 ^ prog.logSize ≤ 2 ^ 30 := Nat.pow_le_pow_right (by norm_num) hlog
+  have hs : valuesCodeLength self (List.ofFn fun i ↦ encodeValue (prog.instructions i)) ≤
+      2 ^ 11 * 2 ^ 30 := by
+    refine (valuesCodeLength_le (c := 2 ^ 11) ?_).trans ?_
+    · intro v hv
+      obtain ⟨i, rfl⟩ := List.mem_ofFn.mp hv
+      exact valueCodeLength_instruction self _
+    · rw [List.length_ofFn]
+      exact Nat.mul_le_mul_left _ hn
+  have h1 := valueCodeLength_nat_lt (self := self) (k := 5) (by omega : prog.logSize < 2 ^ 5)
+  have h2 := natCodeLength_le (k := 31) (by omega : 2 ^ prog.logSize < 2 ^ 31)
+  show valueCodeLength self
+    (.constructor 0 [.nat prog.logSize, encodeFiniteFunction prog.instructions]) ≤ _
+  simp only [valueCodeLength, valuesCodeLength, encodeFiniteFunction, Array.toList_ofFn,
+    List.length_ofFn, List.length_cons, List.length_nil, Nat.reduceAdd, natCodeLength_small]
+    at hs h1 ⊢
+  omega
+
+/-- **The encoding of the guest program's IV input** takes at most `2^43` bits. -/
+theorem valueCodeLength_ivInput (self : ℕ) (prog : LeanIsaProgram) :
+    valueCodeLength self (encodeValue (ivInput prog)) ≤ 2 ^ 43 := by
+  have hlen : (ivInput prog).length ≤ 2 ^ 38 := by
+    have h9 : Verifier.versionTag.length = 9 := by
+      simp [Verifier.versionTag]
+      decide +kernel
+    have hl : (bytecodeWords prog).length ≤ 2 ^ 34 := by
+      rw [Bounds.bytecodeWords_length]
+      have h := prog.logSize_le
+      unfold maxLogBytecode at h
+      calc 16 * 2 ^ prog.logSize ≤ 16 * 2 ^ 30 :=
+            Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (by norm_num) h)
+        _ = 2 ^ 34 := by norm_num
+    have : (ivInput prog).length = 9 + 8 * (bytecodeWords prog).length := by
+      simp only [ivInput, List.length_append, h9, List.length_flatMap, length_toBytes_K,
+        List.map_const', List.sum_replicate, smul_eq_mul]
+      ring
+    omega
+  have hb : ∀ v ∈ (ivInput prog).map encodeValue, valueCodeLength self v ≤ 18 := by
+    intro v hv
+    obtain ⟨b, -, rfl⟩ := List.mem_map.mp hv
+    exact valueCodeLength_nat_lt (k := 8) b.toNat_lt
+  have := valueCodeLength_ofList self hb
+  rw [List.length_map] at this
+  show valueCodeLength self (MachineValue.ofList ((ivInput prog).map encodeValue)) ≤ _
+  omega
+
+/-! ## Codes of shifted and appended bodies -/
+
+theorem bodiesCodeLength_shift (k start : ℕ) (ts : List Term) :
+    bodiesCodeLength (start + k) (ts.map (Term.shift k)) = bodiesCodeLength start ts := by
+  rw [← bodiesCode_length_eq, ← bodiesCode_length_eq, bodiesCode_shift]
+
+theorem bodiesCodeLength_append (start : ℕ) (xs ys : List Term) :
+    bodiesCodeLength start (xs ++ ys) =
+      bodiesCodeLength start xs + bodiesCodeLength (start + xs.length) ys := by
+  rw [← bodiesCode_length_eq, ← bodiesCode_length_eq, ← bodiesCode_length_eq, bodiesCode_append,
+    List.length_append]
+
+theorem natCodeLength_eq_bits (n : ℕ) : natCodeLength n = 2 * n.bits.length + 1 := by
+  rw [← natCode_length_eq, natCode_length]
+
+/-! ## The oracle reduction's bits -/
+
+/-- The entry's code at the adversary's index `a`: its code at `0`, less the index's code at `0`,
+and the index's code at `a`. -/
+theorem termCodeLength_forwardEntry (a : ℕ) :
+    termCodeLength 0 (forwardEntry 2 1 a) + indexCodeLength 0 0 =
+      termCodeLength 0 (forwardEntry 2 1 0) + indexCodeLength 0 a := by
+  simp only [forwardEntry, termCodeLength, termsCodeLength]
+  omega
+
+/-- The finish's code at a depth and a bound: its code at `0` and `0`, and twice the binary digits
+of the depth and of the bound. -/
+theorem termCode_reductionFinish (depth bound w c e : ℕ) :
+    (termCode 2 (reductionFinish depth bound w c e)).length =
+      (termCode 2 (reductionFinish 0 0 w c e)).length + 2 * depth.bits.length +
+        2 * bound.bits.length := by
+  simp only [reductionFinish, termCode, termsCode, valueCode, List.length_append,
+    natCode_length, List.length_cons, List.length_nil, Nat.zero_bits]
+  omega
+
+/-- **The oracle reduction's bits** are at most the adversary's, the bits the reduction adds
+(`oracleReductionBits`), and twice the binary digits of the depth and of the bound. -/
+theorem bits_oracleReductionProgram_le (A T : MachineProgram) (depth bound : ℕ) :
+    (oracleReductionProgram A T depth bound).bits ≤
+      A.bits + oracleReductionBits T + 2 * depth.bits.length + 2 * bound.bits.length := by
+  let c := 3 + recordsWriter.toList.length
+  let e := c + recordsChecker.toList.length
+  let a := e + T.toList.length
+  have hB : (oracleReductionProgram A T depth bound).toList =
+      [forwardEntry 2 1 a, forwardResume 2 1, reductionFinish depth bound 3 c e] ++
+        recordsWriter.toList.map (Term.shift 3) ++ recordsChecker.toList.map (Term.shift c) ++
+        T.toList.map (Term.shift e) ++ A.toList.map (Term.shift a) := by
+    simp only [oracleReductionProgram, Array.toList_append, toList_shift, List.cons_append,
+      List.nil_append]
+    rfl
+  have hlen : (oracleReductionProgram A T depth bound).toList.length = a + A.toList.length := by
+    rw [hB]
+    simp only [List.length_append, List.length_map, List.length_cons, List.length_nil, a, e, c]
+  rw [bits_eq, hlen, hB, bodiesCodeLength_append, bodiesCodeLength_append,
+    bodiesCodeLength_append, bodiesCodeLength_append]
+  simp only [List.length_append, List.length_map, List.length_cons, List.length_nil]
+  rw [show (0 + (0 + 1 + 1 + 1) : ℕ) = 0 + 3 from rfl, bodiesCodeLength_shift,
+    show 0 + (0 + 1 + 1 + 1 + recordsWriter.toList.length) = 0 + c by rfl,
+    bodiesCodeLength_shift,
+    show 0 + (0 + 1 + 1 + 1 + recordsWriter.toList.length + recordsChecker.toList.length) =
+      0 + e by rfl, bodiesCodeLength_shift,
+    show 0 + (0 + 1 + 1 + 1 + recordsWriter.toList.length + recordsChecker.toList.length +
+      T.toList.length) = 0 + a by rfl, bodiesCodeLength_shift]
+  have hf := termCode_reductionFinish depth bound 3 c e
+  rw [termCode_length_eq, termCode_length_eq] at hf
+  have hsum := bits_length_add_le a A.toList.length
+  have hA := bits_eq A
+  have hT := bits_eq T
+  have hW := bits_eq recordsWriter
+  have hC := bits_eq recordsChecker
+  unfold oracleReductionBits
+  simp only [bodiesCodeLength, termCode_length_eq, natCodeLength_eq_bits] at hA hT hW hC hf ⊢
+  dsimp only [a, e, c] at hf hsum ⊢
+  simp only [Nat.zero_add, Nat.reduceAdd] at hf ⊢
+  omega
+
+/-! ## The aggregation extractor's bits -/
+
+theorem ofList_treeBodies (G : SaltedGuest) (X : NodeExtractor) :
+    (MachineProgram.ofList (treeBodies G X)).toList =
+      (treeFixed.toList.set 0 (ErasureTree.entryBody (encodeValue (ivInput G.program)))).set decodeIdx
+        (decodeBody nodeExtractorIdx (decoderIdx X) (encodeValue G.program)) := by
+  have hi := List.all_eq_true.mp treeParts_indices
+  have h0 : ∀ p ∈ treePartsC.costDeps, p.1 ≠ 0 := fun p hp ↦ by
+    have := hi p hp
+    simp only [Bool.and_eq_true, bne_iff_ne] at this
+    exact this.1
+  have h1 : ∀ p ∈ treePartsC.costDeps, p.1 ≠ decodeIdx := fun p hp ↦ by
+    have := hi p hp
+    simp only [Bool.and_eq_true, bne_iff_ne] at this
+    exact this.2
+  rw [ofList_eq, treeBodies, List.foldl_cons, List.foldl_cons]
+  rw [foldl_setBody_set _ _ _ _ h1, foldl_setBody_set _ _ _ _ h0]
+  rfl
+
+theorem nodeProgramOf_toList (prog : LeanIsaProgram) :
+    (nodeProgramOf prog).toList =
+      nodeFixed.toList.set 0 (nodeEntryBody (encodeValue (ivInput prog)) (encodeValue prog)) := by
+  have hi := List.all_eq_true.mp nodeParts_indices
+  have h0 : ∀ p ∈ nodeExtractNC.costDeps, p.1 ≠ 0 := fun p hp ↦ by
+    simpa only [bne_iff_ne] using hi p hp
+  rw [nodeProgramOf, ofList_eq, nodeBodies, List.foldl_cons, foldl_setBody_set _ _ _ _ h0]
+  rfl
+
+theorem nodeProgramOf_size (prog : LeanIsaProgram) :
+    Array.size (nodeProgramOf prog) = nodeFixed.size := by
+  rw [← Array.length_toList (xs := nodeProgramOf prog), ← Array.length_toList (xs := nodeFixed),
+    nodeProgramOf_toList, List.length_set]
+
+theorem treeBodies_length (G : SaltedGuest) (X : NodeExtractor) :
+    (MachineProgram.ofList (treeBodies G X)).toList.length = 1225 := by
+  rw [ofList_treeBodies, List.length_set, List.length_set, Array.length_toList, treeFixed_size]
+
+theorem termCodeLength_entryBody (iv : MachineValue) :
+    termCodeLength 0 (ErasureTree.entryBody iv) + 2 =
+      termCodeLength 0 (ErasureTree.entryBody (.nat 0)) +
+      valueCodeLength 0 iv := by
+  simp only [ErasureTree.entryBody, termCodeLength, termsCodeLength, valueCodeLength,
+    natCodeLength_small, List.length_cons, List.length_nil, Nat.reduceAdd]
+  omega
+
+theorem termCodeLength_decodeBody (k d : ℕ) (pe : MachineValue) :
+    termCodeLength 1224 (decodeBody k d pe) + 2 = termCodeLength 1224 (decodeBody k d (.nat 0)) +
+      valueCodeLength 1224 pe := by
+  simp only [decodeBody, termCodeLength, termsCodeLength, valueCodeLength, natCodeLength_small,
+    List.length_cons, List.length_nil, Nat.reduceAdd]
+  omega
+
+theorem termCodeLength_nodeEntryBody (iv pe : MachineValue) :
+    termCodeLength 0 (nodeEntryBody iv pe) + 4 =
+      termCodeLength 0 (nodeEntryBody (.nat 0) (.nat 0)) + valueCodeLength 0 iv +
+        valueCodeLength 0 pe := by
+  simp only [nodeEntryBody, termCodeLength, termsCodeLength, valueCodeLength, natCodeLength_small,
+    List.length_cons, List.length_nil, Nat.reduceAdd]
+  omega
+
+theorem entryBody_blank : termCodeLength 0 (ErasureTree.entryBody (.nat 0)) ≤ 2 ^ 10 := by decide +kernel
+
+theorem decodeBody_blank :
+    termCodeLength 1224 (decodeBody nodeExtractorIdx (nodeExtractorIdx + nodeFixed.size) (.nat 0)) ≤
+      2 ^ 10 := by
+  decide +kernel
+
+theorem nodeEntryBody_blank : termCodeLength 0 (nodeEntryBody (.nat 0) (.nat 0)) ≤ 2 ^ 10 := by
+  decide +kernel
+
+theorem forwardResume_bits : termCodeLength 1 (forwardResume 2 1) ≤ 2 ^ 10 := by decide +kernel
+
+theorem forwardEntry_blank : termCodeLength 0 (forwardEntry 2 1 0) ≤ 2 ^ 10 := by decide +kernel
+
+theorem reductionFinish_bits :
+    termCodeLength 2 (reductionFinish 0 0 3 (3 + recordsWriter.toList.length)
+      (3 + recordsWriter.toList.length + recordsChecker.toList.length)) ≤ 2 ^ 10 := by
+  decide +kernel
+
+/-- **The aggregation extractor's program** has at most the guest decoder's bits and `2^45`. -/
+theorem bits_treeProgramOf_le (G : SaltedGuest) (S : ℕ) (hD : G.decoder.bits ≤ 2 ^ 64) :
+    (treeProgramOf G (nodeExtractorOf G S)).bits ≤ G.decoder.bits + 2 ^ 45 ∧
+      (treeProgramOf G (nodeExtractorOf G S)).toList.length < 2 ^ 65 := by
+  let X := nodeExtractorOf G S
+  have hX : X.program = nodeProgramOf G.program := nodeExtractorOf_program G S
+  have hD' := bits_eq G.decoder
+  have hDl := length_le_bodiesCodeLength 0 G.decoder.toList
+  have hT : (treeProgramOf G X).toList =
+      (MachineProgram.ofList (treeBodies G X)).toList ++
+        X.program.toList.map (Term.shift nodeExtractorIdx) ++
+        G.decoder.toList.map (Term.shift (decoderIdx X)) := by
+    simp only [treeProgramOf, Array.toList_append, toList_shift]
+  have hsz : (nodeProgramOf G.program).toList.length = nodeFixed.size := by
+    rw [Array.length_toList, nodeProgramOf_size]
+  have hnf := nodeFixed_size
+  have hlen : (treeProgramOf G X).toList.length < 2 ^ 65 := by
+    rw [hT]
+    simp only [List.length_append, List.length_map, treeBodies_length, hX, hsz]
+    omega
+  refine ⟨?_, hlen⟩
+  have hdi : 0 + (1225 + X.program.toList.length) = 0 + decoderIdx X := by
+    simp only [decoderIdx, nodeExtractorIdx, decodeIdx, Array.length_toList]
+  rw [bits_eq, hT, bodiesCodeLength_append, bodiesCodeLength_append]
+  simp only [List.length_append, List.length_map, treeBodies_length]
+  rw [show (0 + 1225 : ℕ) = 0 + nodeExtractorIdx from rfl, bodiesCodeLength_shift, hdi,
+    bodiesCodeLength_shift]
+  have hlen' : 1225 + X.program.toList.length + G.decoder.toList.length < 2 ^ 65 := by
+    rw [hX, hsz]
+    omega
+  have hl := natCodeLength_le hlen'
+  -- The tree extractor's bodies.
+  have h1 : bodiesCodeLength 0 (MachineProgram.ofList (treeBodies G X)).toList ≤
+      29607 + termCodeLength 0 (ErasureTree.entryBody (encodeValue (ivInput G.program))) +
+        termCodeLength 1224 (decodeBody nodeExtractorIdx (decoderIdx X) (encodeValue G.program)) := by
+    rw [ofList_treeBodies]
+    have a1 := bodiesCodeLength_set_le (decodeBody nodeExtractorIdx (decoderIdx X)
+      (encodeValue G.program)) 0 decodeIdx (treeFixed.toList.set 0
+        (ErasureTree.entryBody (encodeValue (ivInput G.program))))
+    have a2 := bodiesCodeLength_set_le (ErasureTree.entryBody (encodeValue (ivInput G.program))) 0 0
+      treeFixed.toList
+    rw [treeFixed_bits] at a2
+    simp only [Nat.zero_add, decodeIdx] at a1 a2 ⊢
+    omega
+  have hdIdx : decoderIdx X = nodeExtractorIdx + nodeFixed.size := by
+    simp only [decoderIdx, hX, nodeProgramOf_size]
+  have e1 := termCodeLength_entryBody (encodeValue (ivInput G.program))
+  have e2 := termCodeLength_decodeBody nodeExtractorIdx (decoderIdx X) (encodeValue G.program)
+  rw [hdIdx] at e2 h1
+  have b1 := entryBody_blank
+  have b2 := decodeBody_blank
+  have v1 := valueCodeLength_ivInput 0 G.program
+  have v2 := valueCodeLength_program 1224 G.program
+  -- The node extractor's bodies.
+  have h2 : bodiesCodeLength 0 X.program.toList ≤ 282004 +
+      termCodeLength 0 (nodeEntryBody (encodeValue (ivInput G.program)) (encodeValue G.program)) := by
+    rw [hX, nodeProgramOf_toList]
+    have := bodiesCodeLength_set_le (nodeEntryBody (encodeValue (ivInput G.program))
+      (encodeValue G.program)) 0 0 nodeFixed.toList
+    rw [nodeFixed_bits] at this
+    simpa only [Nat.zero_add] using this
+  have e3 := termCodeLength_nodeEntryBody (encodeValue (ivInput G.program)) (encodeValue G.program)
+  have b3 := nodeEntryBody_blank
+  have v3 := valueCodeLength_program 0 G.program
+  omega
+
+/-- **The bits the oracle reduction adds** at the aggregation extractor are at most the guest
+decoder's bits and `2^46`. -/
+theorem oracleReductionBits_le (G : SaltedGuest) (S : ℕ) (hD : G.decoder.bits ≤ 2 ^ 64) :
+    oracleReductionBits (treeProgramOf G (nodeExtractorOf G S)) ≤ G.decoder.bits + 2 ^ 46 := by
+  obtain ⟨hT, hlen⟩ := bits_treeProgramOf_le G S hD
+  have hW := recordsWriter_bits
+  have hC := recordsChecker_bits
+  have hWl := recordsWriter_length
+  have hCl := recordsChecker_length
+  have ha : 3 + recordsWriter.toList.length + recordsChecker.toList.length +
+      (treeProgramOf G (nodeExtractorOf G S)).toList.length <
+      2 ^ 66 := by omega
+  have hab := bits_length_le ha
+  have hi := natCodeLength_le ha
+  have he := termCodeLength_forwardEntry
+    (3 + recordsWriter.toList.length + recordsChecker.toList.length +
+      (treeProgramOf G (nodeExtractorOf G S)).toList.length)
+  have b1 := forwardEntry_blank
+  have b2 := forwardResume_bits
+  have b3 := reductionFinish_bits
+  unfold oracleReductionBits
+  simp only [termCode_length_eq]
+  simp only [indexCodeLength, Nat.zero_le, ↓reduceIte, Nat.sub_zero, natCodeLength_small] at he
+  omega
+
+/-! ## Bits from size -/
+
+/-- **A distance within `w` binary digits**: the function index `f` is fewer than `2^w` indices
+from `self`. -/
+def IndexWithin (self w f : ℕ) : Prop := f - self < 2 ^ w ∧ self - f < 2 ^ w
+
+mutual
+
+/-- **A value's numbers within `w` binary digits**, besides its natural numbers: every tag, count
+of fields, entries or captured values, and closure's distance from the function `self`. -/
+def ValueWithin (self w : ℕ) : MachineValue → Prop
+  | .nat _ => True
+  | .constructor tag fields => tag < 2 ^ w ∧ fields.length < 2 ^ w ∧ ValuesWithin self w fields
+  | .array entries => entries.toList.length < 2 ^ w ∧ ValuesWithin self w entries.toList
+  | .closure f captured =>
+    IndexWithin self w f ∧ captured.length < 2 ^ w ∧ ValuesWithin self w captured
+
+/-- Every value's numbers within `w` binary digits. -/
+def ValuesWithin (self w : ℕ) : List MachineValue → Prop
+  | [] => True
+  | v :: vs => ValueWithin self w v ∧ ValuesWithin self w vs
+
+end
+
+mutual
+
+/-- **A term's numbers within `w` binary digits**, in the body of function `self`, besides the
+natural numbers of its literals: every position, tag, field index, count of parts and function
+index's distance from `self`. -/
+def TermWithin (self w : ℕ) : Term → Prop
+  | .position i => i < 2 ^ w
+  | .literal v => ValueWithin self w v
+  | .primitive _ ts => ts.length < 2 ^ w ∧ TermsWithin self w ts
+  | .constructor tag ts => tag < 2 ^ w ∧ ts.length < 2 ^ w ∧ TermsWithin self w ts
+  | .field i t => i < 2 ^ w ∧ TermWithin self w t
+  | .case t alts => TermWithin self w t ∧ alts.length < 2 ^ w ∧ TermsWithin self w alts
+  | .letIn t b => TermWithin self w t ∧ TermWithin self w b
+  | .call f ts => IndexWithin self w f ∧ ts.length < 2 ^ w ∧ TermsWithin self w ts
+  | .closure f ts => IndexWithin self w f ∧ ts.length < 2 ^ w ∧ TermsWithin self w ts
+  | .applyClosure t ts => TermWithin self w t ∧ ts.length < 2 ^ w ∧ TermsWithin self w ts
+
+/-- Every term's numbers within `w` binary digits. -/
+def TermsWithin (self w : ℕ) : List Term → Prop
+  | [] => True
+  | t :: ts => TermWithin self w t ∧ TermsWithin self w ts
+
+end
+
+/-- Bodies at the indices `start`, `start + 1`, … with their numbers within `w` binary digits. -/
+def BodiesWithin (w : ℕ) : ℕ → List Term → Prop
+  | _, [] => True
+  | start, t :: ts => TermWithin start w t ∧ BodiesWithin w (start + 1) ts
+
+theorem indexCodeLength_le {self w f : ℕ} (h : IndexWithin self w f) :
+    indexCodeLength self f ≤ 2 * w + 2 := by
+  unfold indexCodeLength
+  split
+  · have := natCodeLength_le h.1
+    omega
+  · have := natCodeLength_le h.2
+    omega
+
+theorem valueCodeLength_nat_le_size (self n : ℕ) :
+    valueCodeLength self (.nat n) ≤ 130 * (MachineValue.nat n).size := by
+  have h0 : natCodeLength 0 = 1 := by decide
+  have hn : natCodeLength n ≤ 2 * n.log2 + 3 := by
+    unfold natCodeLength
+    split <;> omega
+  have := Nat.lt_mul_div_succ n.log2 (show 0 < 64 by norm_num)
+  simp only [valueCodeLength, MachineValue.size, limbCount]
+  omega
+
+theorem operationIndex_lt (o : PrimitiveOperation) : operationIndex o < 2 ^ 5 := by
+  cases o <;> decide
+
+mutual
+
+theorem valueCodeLength_le_size (self w : ℕ) :
+    ∀ v : MachineValue, ValueWithin self w v → valueCodeLength self v ≤ (4 * w + 130) * v.size
+  | .nat n, _ => (valueCodeLength_nat_le_size self n).trans
+      (Nat.mul_le_mul_right _ (by omega))
+  | .constructor tag fields, ⟨ht, hl, hs⟩ => by
+    have := valuesCodeLength_le_size self w fields hs
+    have := natCodeLength_le ht
+    have := natCodeLength_le hl
+    simp only [valueCodeLength, MachineValue.size, natCodeLength_small]
+    rw [Nat.mul_succ]
+    omega
+  | .array entries, ⟨hl, hs⟩ => by
+    have := valuesCodeLength_le_size self w entries.toList hs
+    have := natCodeLength_le hl
+    simp only [valueCodeLength, MachineValue.size, natCodeLength_small]
+    rw [Nat.mul_succ]
+    omega
+  | .closure f captured, ⟨hf, hl, hs⟩ => by
+    have := valuesCodeLength_le_size self w captured hs
+    have := indexCodeLength_le hf
+    have := natCodeLength_le hl
+    simp only [valueCodeLength, MachineValue.size, natCodeLength_small]
+    rw [Nat.mul_succ]
+    omega
+
+theorem valuesCodeLength_le_size (self w : ℕ) :
+    ∀ vs : List MachineValue, ValuesWithin self w vs →
+      valuesCodeLength self vs ≤ (4 * w + 130) * MachineValue.sizeList vs
+  | [], _ => by simp [valuesCodeLength, MachineValue.sizeList]
+  | v :: vs, ⟨hv, hs⟩ => by
+    have := valueCodeLength_le_size self w v hv
+    have := valuesCodeLength_le_size self w vs hs
+    simp only [valuesCodeLength, MachineValue.sizeList]
+    rw [Nat.mul_add]
+    omega
+
+end
+
+mutual
+
+theorem termCodeLength_le_size (self w : ℕ) :
+    ∀ t : Term, TermWithin self w t → termCodeLength self t ≤ (4 * w + 130) * t.size
+  | .position i, h => by
+    have := natCodeLength_le h
+    simp only [termCodeLength, Term.size, natCodeLength_small]
+    omega
+  | .literal v, h => by
+    have := valueCodeLength_le_size self w v h
+    simp only [termCodeLength, Term.size, natCodeLength_small]
+    rw [Nat.mul_succ]
+    omega
+  | .primitive o ts, ⟨hl, hs⟩ => by
+    have := termsCodeLength_le_size self w ts hs
+    have := natCodeLength_le hl
+    have := natCodeLength_le (operationIndex_lt o)
+    simp only [termCodeLength, Term.size, natCodeLength_small]
+    rw [Nat.mul_succ]
+    omega
+  | .constructor tag ts, ⟨ht, hl, hs⟩ => by
+    have := termsCodeLength_le_size self w ts hs
+    have := natCodeLength_le ht
+    have := natCodeLength_le hl
+    simp only [termCodeLength, Term.size, natCodeLength_small]
+    rw [Nat.mul_succ]
+    omega
+  | .field i t, ⟨hi, ht⟩ => by
+    have := termCodeLength_le_size self w t ht
+    have := natCodeLength_le hi
+    simp only [termCodeLength, Term.size, natCodeLength_small]
+    rw [Nat.mul_succ]
+    omega
+  | .case t alts, ⟨ht, hl, hs⟩ => by
+    have := termCodeLength_le_size self w t ht
+    have := termsCodeLength_le_size self w alts hs
+    have := natCodeLength_le hl
+    simp only [termCodeLength, Term.size, natCodeLength_small]
+    rw [Nat.mul_succ, Nat.mul_add]
+    omega
+  | .letIn t b, ⟨ht, hb⟩ => by
+    have := termCodeLength_le_size self w t ht
+    have := termCodeLength_le_size self w b hb
+    simp only [termCodeLength, Term.size, natCodeLength_small]
+    rw [Nat.mul_succ, Nat.mul_add]
+    omega
+  | .call f ts, ⟨hf, hl, hs⟩ => by
+    have := termsCodeLength_le_size self w ts hs
+    have := indexCodeLength_le hf
+    have := natCodeLength_le hl
+    simp only [termCodeLength, Term.size, natCodeLength_small]
+    rw [Nat.mul_succ]
+    omega
+  | .closure f ts, ⟨hf, hl, hs⟩ => by
+    have := termsCodeLength_le_size self w ts hs
+    have := indexCodeLength_le hf
+    have := natCodeLength_le hl
+    simp only [termCodeLength, Term.size, natCodeLength_small]
+    rw [Nat.mul_succ]
+    omega
+  | .applyClosure t ts, ⟨ht, hl, hs⟩ => by
+    have := termCodeLength_le_size self w t ht
+    have := termsCodeLength_le_size self w ts hs
+    have := natCodeLength_le hl
+    simp only [termCodeLength, Term.size, natCodeLength_small]
+    rw [Nat.mul_succ, Nat.mul_add]
+    omega
+
+theorem termsCodeLength_le_size (self w : ℕ) :
+    ∀ ts : List Term, TermsWithin self w ts →
+      termsCodeLength self ts ≤ (4 * w + 130) * Term.sizeList ts
+  | [], _ => by simp [termsCodeLength, Term.sizeList]
+  | t :: ts, ⟨ht, hs⟩ => by
+    have := termCodeLength_le_size self w t ht
+    have := termsCodeLength_le_size self w ts hs
+    simp only [termsCodeLength, Term.sizeList]
+    rw [Nat.mul_add]
+    omega
+
+end
+
+theorem bodiesCodeLength_le_size (w : ℕ) : ∀ (start : ℕ) (ts : List Term),
+    BodiesWithin w start ts → bodiesCodeLength start ts ≤ (4 * w + 130) * (ts.map Term.size).sum
+  | _, [], _ => by simp [bodiesCodeLength]
+  | start, t :: ts, ⟨ht, hs⟩ => by
+    have := termCodeLength_le_size start w t ht
+    have := bodiesCodeLength_le_size w (start + 1) ts hs
+    simp only [bodiesCodeLength, List.map_cons, List.sum_cons]
+    rw [Nat.mul_add]
+    omega
+
+/-- **A program's bits from its size**: where the count of its functions and every position, tag,
+field index, count of parts and function index's distance in its bodies have at most `w` binary
+digits, the program has at most `(4w + 130)(size + 1)` bits. -/
+theorem bits_le_size (P : MachineProgram) (w : ℕ) (hlen : P.toList.length < 2 ^ w)
+    (hbodies : BodiesWithin w 0 P.toList) : P.bits ≤ (4 * w + 130) * (P.size + 1) := by
+  have h1 := bodiesCodeLength_le_size w 0 P.toList hbodies
+  have h2 := natCodeLength_le hlen
+  rw [bits_eq, MachineProgram.size, Nat.mul_succ]
+  omega
+
+end
+
+end Recursion.Bounded
