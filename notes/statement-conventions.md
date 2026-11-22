@@ -27,12 +27,13 @@ theorem aggregationSoundness (G : SaltedGuest) (hG : G.Correct)
     (hKeccak : ∀ (game : Game) (time bits : ℕ),
       game.advantage G keccakF time bits ≤ 2 * 𝔼[f | game.advantage G f time bits])
     (A : OracleProgram) (time proofs size : ℕ)
-    (hWork : time + 2 ^ 59 * proofs + 2 ^ 17 * size ≤ 2 ^ 100) (hBits : A.bits ≤ 2 ^ 100) :
+    (hWork : time + 2 ^ 56 * proofs + 2 ^ 14 * size ≤ 2 ^ 100) (hBits : A.bits ≤ 2 ^ 100)
+    (hProofs : proofs ≤ 2 ^ 19) :
     Pr[salt | ∃ output ∈ A.output G keccakF salt time,
         RootAccepted G salt output ∧ Aware G salt output ∧
         proofCount G salt output ≤ proofs ∧ output.size ≤ size ∧
         ¬ WitnessesExtracted G salt output] ≤
-      (time + 2 ^ 59 * proofs + 2 ^ 17 * size) * 2⁻¹ ^ 123
+      (time + 2 ^ 56 * proofs + 2 ^ 14 * size) * 2⁻¹ ^ 122
 ```
 
 with
@@ -48,7 +49,7 @@ def Game.advantage (game : Game) (f : Permutation) (time bits : ℕ) : ℝ≥0�
 
 The model of computation:
 
-- An oracle program is a program of leanVM's cost machine that may ask for the permutation at a state, forward or backward. One call costs one step, as any other step does, so a program makes at most `time` evaluations whether it asks or computes Keccak-f itself. The unit of time is one permutation call; nothing is assumed about what a permutation costs to compute.
+- An oracle program is a program of leanVM's cost machine that may ask for the permutation at a state, forward or backward: its run returns a result, or a query with a continuation that a driver applies to the answer. A call costs at least one step (the price of applying the continuation), so a program makes at most `time` evaluations whether it asks or computes Keccak-f itself. The unit of time is one permutation call; nothing is assumed about what a permutation costs to compute.
 - The same programs run in both worlds, with the same two resources, `time` and `bits`. In the real world the permutation is Keccak-f, in the ideal world a uniformly random `f`. Stored data needs no mention: on both sides the supremum over programs is taken knowing the permutation.
 - The adversary lists the hash inputs its proofs rely on in its output, and `Aware` says the list covers them. The list is not the log of the program's calls: the extractor's work grows with what is listed, and a program need not list the calls of a search.
 
@@ -58,7 +59,9 @@ What is proved inside the theorem and not assumed: the bound on each game's aver
 - `WitnessesExtracted`: the extractor's output holds a valid signature for every signature claim of the root statement, and the data matrix behind its data-availability root.
 - With the salted guest's own proofs in place, `G` and `hG` go and every name loses its argument `G`. Nothing else differs.
 
-The numerals that follow from proofs and may change: the coefficients `2^59` of `proofs` and `2^17` of `size`, and a coefficient of `time` if forwarding the adversary's calls through the reduction costs a constant factor; the exponent `123`, the largest for which the rounding holds; the thresholds `2^100`; the decoder bounds in `G.Correct`.
+- The conclusion's weights: the exact bound is about `work * 2⁻¹ ^ 126`, with `work` the reduction's running time. The reduction forwards each of the adversary's calls at a constant number of steps, so the adversary's time enters `work` about ten times; the extraction time enters once, at about `2^58` steps a proof and `2^17` a unit of size. Dividing by `2^4` gives the adversary's time the coefficient `1`. `hProofs` keeps the extractor's table of visited proofs, a term in `proofs ^ 2`, below the linear term.
+
+The numerals that follow from proofs and may change: the coefficients `2^56` of `proofs` and `2^14` of `size` and the exponent `122`, the least coefficients and the largest exponent for which the rounding holds with the coefficient `1` of `time`; the thresholds `2^100` and `2^19`; the decoder bounds in `G.Correct`.
 
 ## Names
 
