@@ -228,4 +228,84 @@ theorem event_le_exact (G : SaltedGuest) (hG : G.Correct)
         · exact hme
     _ ≤ _ := bounds_sum_le le_rfl (by omega) le_rfl errors_le
 
+/-! ## The rounding -/
+
+/-- **The work's range** under the end statement's range hypotheses. -/
+theorem aggregationWork_le {time proofs size : ℕ}
+    (hWork : time + 2 ^ 52 * proofs + 2 ^ 14 * size ≤ 2 ^ 100) (hProofs : proofs ≤ 2 ^ 15) :
+    aggregationWork time proofs size ≤ 2 ^ 106 := by
+  have hq : proofs ^ 2 ≤ 2 ^ 15 * proofs := by rw [sq]; exact Nat.mul_le_mul_right _ hProofs
+  unfold aggregationWork reductionTime extractionTime recordsBound decoderBound
+  omega
+
+/-- **The work within the one line**: `(2^16 + 1) · work ≤ 2^20 · (time + 2^52 proofs + 2^14 size)`
+for `1 ≤ proofs ≤ 2^15`. -/
+theorem aggregationWork_mul_le {time proofs size : ℕ} (hProofs : proofs ≤ 2 ^ 15)
+    (hp1 : 1 ≤ proofs) :
+    (2 ^ 16 + 1) * aggregationWork time proofs size ≤
+      2 ^ 20 * (time + 2 ^ 52 * proofs + 2 ^ 14 * size) := by
+  unfold aggregationWork reductionTime extractionTime recordsBound decoderBound
+  rcases (by omega : proofs = 1 ∨ 2 ≤ proofs) with h | h
+  · subst h
+    simp only [one_pow, mul_one]
+    omega
+  · have hq : proofs ^ 2 ≤ 2 ^ 15 * proofs := by rw [sq]; exact Nat.mul_le_mul_right _ hProofs
+    omega
+
+/-- **The exact bound within the one line**, for `1 ≤ proofs ≤ 2^15`, the work's range and at most
+`2^101` bits. -/
+theorem exact_le_line {time proofs size S : ℕ}
+    (hWork : time + 2 ^ 52 * proofs + 2 ^ 14 * size ≤ 2 ^ 100) (hProofs : proofs ≤ 2 ^ 15)
+    (hp1 : 1 ≤ proofs) (hS : S + 512 ≤ 2 ^ 101) :
+    4 * (aggregationWork time proofs size : ℝ≥0∞) * (2⁻¹ ^ 128 + 2⁻¹ ^ 177) +
+        88 * birthday (aggregationWork time proofs size) +
+        8 * storedData S (aggregationWork time proofs size) ≤
+      ((time : ℝ≥0∞) + 2 ^ 52 * proofs + 2 ^ 14 * size) * 2⁻¹ ^ 122 := by
+  set W := aggregationWork time proofs size
+  set V := time + 2 ^ 52 * proofs + 2 ^ 14 * size
+  have hW := aggregationWork_le hWork hProofs
+  have hWV := aggregationWork_mul_le (time := time) (size := size) hProofs hp1
+  have key : 4 * W * 2 ^ 128 + 4 * W * 2 ^ 79 + 176 * (W * W) + 200 * ((S + 512) * W) ≤
+      V * 2 ^ 134 := by
+    have h1 : W * W ≤ 2 ^ 106 * W := Nat.mul_le_mul_right _ hW
+    have h2 : (S + 512) * W ≤ 2 ^ 101 * W := Nat.mul_le_mul_right _ hS
+    calc 4 * W * 2 ^ 128 + 4 * W * 2 ^ 79 + 176 * (W * W) + 200 * ((S + 512) * W)
+        ≤ 4 * W * 2 ^ 128 + 4 * W * 2 ^ 79 + 176 * (2 ^ 106 * W) + 200 * (2 ^ 101 * W) := by
+          gcongr
+      _ ≤ 4 * 2 ^ 112 * ((2 ^ 16 + 1) * W) := by ring_nf; omega
+      _ ≤ 4 * 2 ^ 112 * (2 ^ 20 * V) := by gcongr
+      _ = V * 2 ^ 134 := by ring
+  have h508 : (2 : ℝ≥0∞)⁻¹ ^ 508 ≤ 2⁻¹ ^ 256 :=
+    pow_le_pow_right_of_le_one' (by norm_num) (by norm_num)
+  have hV : ((time : ℝ≥0∞) + 2 ^ 52 * proofs + 2 ^ 14 * size) = (V : ℝ≥0∞) := by
+    simp only [V]; push_cast; ring
+  rw [hV]
+  unfold birthday storedData
+  rw [two_inv_pow_eq_mul 128 128, two_inv_pow_eq_mul 177 79, two_inv_pow_eq_mul 122 134]
+  simp only [show 128 + 128 = 256 from rfl]
+  calc 4 * (W : ℝ≥0∞) * (2 ^ 128 * 2⁻¹ ^ 256 + 2 ^ 79 * 2⁻¹ ^ 256) +
+        88 * ((W : ℝ≥0∞) ^ 2 * (2⁻¹ ^ 256 + 2⁻¹ ^ 508)) +
+        8 * (25 * ((S : ℝ≥0∞) + 512) * W * 2⁻¹ ^ 256)
+      ≤ 4 * (W : ℝ≥0∞) * (2 ^ 128 * 2⁻¹ ^ 256 + 2 ^ 79 * 2⁻¹ ^ 256) +
+        88 * ((W : ℝ≥0∞) ^ 2 * (2⁻¹ ^ 256 + 2⁻¹ ^ 256)) +
+        8 * (25 * ((S : ℝ≥0∞) + 512) * W * 2⁻¹ ^ 256) := by gcongr
+    _ = (4 * W * 2 ^ 128 + 4 * W * 2 ^ 79 + 176 * (W * W) + 200 * ((S + 512) * W)) *
+        (2 : ℝ≥0∞)⁻¹ ^ 256 := by ring
+    _ ≤ (V * 2 ^ 134) * 2⁻¹ ^ 256 := by gcongr; exact_mod_cast key
+    _ = V * (2 ^ 134 * 2⁻¹ ^ 256) := by ring
+
+/-- **The event is empty at no proofs**: the root is a node of the extracted tree. -/
+theorem event_empty_of_zero (G : SaltedGuest) (A : OracleProgram) (time size : ℕ) :
+    Pr[salt | ∃ output ∈ A.output G keccakF salt time,
+        RootAccepted G salt output ∧ Aware G salt output ∧
+        proofCount G salt output ≤ (0 : ℕ) ∧ output.size ≤ size ∧
+        ¬ WitnessesExtracted G salt output] = 0 := by
+  refine le_antisymm ((uniformProbability_mono (Q := fun _ ↦ False) fun salt h ↦ ?_).trans
+    (le_of_eq ?_)) bot_le
+  · obtain ⟨output, -, -, -, hc, -⟩ := h
+    have := (one_le_proofCount G salt output).trans hc
+    simp at this
+  · unfold uniformProbability
+    simp
+
 end Recursion.Bounded
