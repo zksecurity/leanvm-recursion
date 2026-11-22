@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Guest.Batch.Rom
-public import RecursionStatement.Salted.Densities
+public import RecursionStatement.Salted.BatchingRound
 
 /-!
 # A program that accepts on a bad challenge

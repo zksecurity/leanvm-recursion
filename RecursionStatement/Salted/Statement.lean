@@ -9,7 +9,7 @@ module
 
 public import RecursionStatement.Salted.Program
 public import RecursionStatement.Salted.Event
-public import RecursionStatement.Salted.Densities
+public import RecursionStatement.Salted.BatchingRound
 
 /-!
 # The tree's records, the reduction and the bounds
