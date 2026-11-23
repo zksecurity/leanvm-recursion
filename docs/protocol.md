@@ -44,6 +44,6 @@ The *salted node relation* is leanVM's node relation with every hash and sponge 
 - every child's proof is accepted by the deferring verifier with a second public input, under the seed;
 - the deferred claim batches the children's claims, in leanVM's batching started at the batching's seed call.
 
-The *guest* is leanVM's aggregation program with these changes and a cap of $2^{20}$ signature claims on a node (`saltedGuest`, `LeanVM/SaltedGuest/EndDecoder.lean`). Its correctness is proved on the fork branch (`End.saltedGuest_correct`, `LeanVM/SaltedGuest/EndCorrect.lean`); [the theorem](theorem.md#the-guest) lists what it says.
+The *guest* is leanVM's aggregation program with these changes and a cap below $2^{20}$ on a node's signature claims (`saltedGuest`, `LeanVM/SaltedGuest/EndDecoder.lean`). Its correctness is proved on the fork branch (`End.saltedGuest_correct`, `LeanVM/SaltedGuest/EndCorrect.lean`); [the theorem](theorem.md#the-guest) lists what it says.
 
 What the salt model means for the running time and the program's length is in the [README](../README.md#why-a-salt).

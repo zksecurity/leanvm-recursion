@@ -129,7 +129,7 @@ leanVM's own extractor finds the committed data by list decoding, which is prove
 
 ## The salted aggregation program
 
-The *guest* is leanVM's aggregation program with the salted hashing, the second public input and a cap of $2^{20}$ signature claims on a node. It is proved correct:
+The *guest* is leanVM's aggregation program with the salted hashing, the second public input and a cap below $2^{20}$ on a node's signature claims. It is proved correct:
 
 - **It is knowledge sound**: from every valid execution, its decoder reads a witness that explains the public input.
 - **Its decoder is fast**: on a valid execution of at most $2^{30}$ steps, which is the most an extracted execution has, it runs within $2^{52}$ steps.
