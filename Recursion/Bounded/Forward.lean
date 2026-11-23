@@ -193,6 +193,8 @@ theorem finish_records {T : TreeExtractor} (hT : T.Extracts G) (A : MachineProgr
     (hw : ∀ distinct, DistinctNodes (saltedTree G (seedOfSalt G.program salt) depth o) distinct →
       (treeRecords o distinct).weight ≤ bound) :
     ∃ r : Recursion.ErasureTree.RawOutput, vA = encodeValue r ∧
+      Recursion.ErasureTree.normStatement r.statement = o.statement ∧
+      Recursion.ErasureTree.normList r.list = o.list ∧
     ∃ distinct w c, DistinctNodes (saltedTree G (seedOfSalt G.program salt) depth o) distinct ∧
       BodyContinues (oracleReductionProgram A Prepare.preparationProgram T.program depth bound)
         keccakF 2 [vA, encodeValue (saltInput G salt)] w c ∧
@@ -204,7 +206,7 @@ theorem finish_records {T : TreeExtractor} (hT : T.Extracts G) (A : MachineProgr
   set B := oracleReductionProgram A E T.program depth bound
   set t := oracleExtractorIndex E
   obtain ⟨r, rfl, hs, hp, hl⟩ := Recursion.ErasureTree.raw_of_decode _ o ho
-  refine ⟨r, rfl, ?_⟩
+  refine ⟨r, rfl, hs, hl, ?_⟩
   set vA := encodeValue r
   have hprep := Prepare.preparedWith_keccakF σ r o hs hp hl
   obtain ⟨distinct, hext, hdist⟩ := hT σ depth nodes vA o ho hn
