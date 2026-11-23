@@ -88,20 +88,19 @@ theorem won_keccak (G : SaltedGuest) (salt : Salt) (records : Records) :
 
 theorem length_K_toBytes (k : K) : k.toBytes.length = 8 := by simp [K.toBytes]
 
-theorem seedEvaluations_le (G : SaltedGuest) : seedEvaluations G ≤ 2 ^ 33 := by
+/-- **The seed's evaluations of a guest of at most `2^19` bytecode rows** are at most `2^21`. -/
+theorem seedEvaluations_le_of_logSize (G : SaltedGuest) (h : G.program.logSize ≤ 19) :
+    seedEvaluations G ≤ 2 ^ 21 := by
   have h9 : Verifier.versionTag.length = 9 := by
     simp [Verifier.versionTag]
     decide +kernel
-  have hb := log2_bytecode_le G
-  have hlen : G.bytecode.length < 2 ^ 35 := by
-    have hpos : G.bytecode.length ≠ 0 ∨ G.bytecode.length = 0 := by omega
-    rcases hpos with hpos | hpos
-    · exact (Nat.log2_lt hpos).mp (by omega)
-    · omega
   have hiv : (ivInput G.program).length = 9 + 8 * G.bytecode.length := by
     simp only [ivInput, List.length_append, h9, List.length_flatMap, length_K_toBytes,
       List.map_const', List.sum_replicate, smul_eq_mul, SaltedGuest.bytecode]
     ring
+  have hb : G.bytecode.length = 16 * 2 ^ G.program.logSize := by
+    rw [SaltedGuest.bytecode, Bounds.bytecodeWords_length]
+  have hp : 2 ^ G.program.logSize ≤ 2 ^ 19 := Nat.pow_le_pow_right (by norm_num) h
   unfold seedEvaluations keccakBlocks
   omega
 
