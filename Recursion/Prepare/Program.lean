@@ -7,7 +7,8 @@
 
 module
 
-public import RecursionStatement.Salted.Statement
+public import Recursion.Prepare.Loop
+public import Recursion.ErasureTree.ShiftFixed
 
 /-!
 # The preparation
