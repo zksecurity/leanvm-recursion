@@ -76,9 +76,9 @@ theorem entryOk_sortHits (l : List IndexEntry) (hl : ∀ e ∈ l, EntryOk e) :
 
 variable (P : MachineProgram)
 
-/-- Two hits merged, the first's byte string of at most `512` bytes: at most `7700`. -/
+/-- Two hits merged, their byte strings of at most `512` bytes: at most `7700`. -/
 theorem hitsMerge_cost_le (hP : Includes P hitsMergeC.costDeps) (h h' : Hits)
-    (hh : ∀ x, h = .one x → x.length ≤ 512) :
+    (hh : ∀ x, h = .one x → x.length ≤ 512) (hh' : ∀ x, h' = .one x → x.length ≤ 512) :
     machineCost P hitsMergeC.costIdx [encodeValue h, encodeValue h'] ≤ 7700 := by
   cases h with
   | none => rw [hitsMergeC.costEq_none P hP]; omega
@@ -91,6 +91,7 @@ theorem hitsMerge_cost_le (hP : Includes P hitsMergeC.costDeps) (h h' : Hits)
     | many => simp
     | one y =>
       have := bytesBeq_cost P (by includes) x y
+      have hy := hh' y rfl
       dsimp only
       split_ifs <;> omega
 
@@ -136,19 +137,19 @@ theorem mergeHits_cost (hP : Includes P mergeHitsC.costDeps) :
     have hl2 : limbCount y.1.2 = 1 := limbs_of_lt hb.1.1.2
     simp only [mergeHits, hc, List.length_cons] at h2 ⊢
     rw [hl1, hl2]
-    cases hco : compareOn (fun x ↦ x.1) x.1 y.1 <;> simp only [max_self] <;> split_ifs <;> omega
+    cases hco : compareOn (fun x ↦ x.1) x.1 y.1 <;> simp only [max_self] <;> (try split_ifs) <;> omega
   | case4 x a y b hc ih =>
     intro ha hb
     rw [mergeHitsC.costEq_cons P hP]
     simp only [List.mem_cons, forall_eq_or_imp] at ha hb
     have h1 := keyCompare_cost P (by includes) (by includes) x.1 y.1 hb.1.1.1
     have h2 := ih ha.2 hb.2
-    have h3 := hitsMerge_cost_le P (by includes) x.2 y.2 ha.1.2
+    have h3 := hitsMerge_cost_le P (by includes) x.2 y.2 ha.1.2 hb.1.2
     have hl1 : limbCount x.1.2 = 1 := limbs_of_lt ha.1.1.2
     have hl2 : limbCount y.1.2 = 1 := limbs_of_lt hb.1.1.2
     simp only [mergeHits, hc, List.length_cons] at h2 ⊢
     rw [hl1, hl2]
-    cases hco : compareOn (fun x ↦ x.1) x.1 y.1 <;> simp only [max_self] <;> split_ifs <;> omega
+    cases hco : compareOn (fun x ↦ x.1) x.1 y.1 <;> simp only [max_self] <;> (try split_ifs) <;> omega
   | case5 x a y b hc ih =>
     intro ha hb
     rw [mergeHitsC.costEq_cons P hP]
@@ -159,7 +160,7 @@ theorem mergeHits_cost (hP : Includes P mergeHitsC.costDeps) :
     have hl2 : limbCount y.1.2 = 1 := limbs_of_lt hb.1.1.2
     simp only [mergeHits, hc, List.length_cons] at h2 ⊢
     rw [hl1, hl2]
-    cases hco : compareOn (fun x ↦ x.1) x.1 y.1 <;> simp only [max_self] <;> split_ifs <;> omega
+    cases hco : compareOn (fun x ↦ x.1) x.1 y.1 <;> simp only [max_self] <;> (try split_ifs) <;> omega
 
 /-- **The merge sort** of at most `2^D` good entries: `240` an entry a level and `7720` an entry,
 less `7720` an entry of the result. -/
