@@ -211,7 +211,7 @@ theorem widthD_le (opcode : ℕ) : widthD opcode ≤ 92 := by
 theorem paddingDC_cost (hP : Includes P paddingDC.costDeps) (opcode : ℕ) (ho : opcode < 2 ^ 64) :
     machineCost P paddingDC.costIdx [encodeValue opcode] ≤ 400000 := by
   rw [paddingDC.costEq P hP, Auto.LeanVM.Parameters.keccakRC.c295.costEq P (by includes),
-    widthDC.costEq P (by includes), Auto.Recursion.NodeExtractor.tablesD.c1317.costEq P (by includes)]
+    widthDC.costEq P (by includes), Auto.Recursion.NodeExtractor.tablesD.c1321.costEq P (by includes)]
   have k := keccakF_cost P (by includes) (by includes) (Vector.replicate 25 0)
   have g := getD_cost P (by includes) tablesD opcode (0, 0, 0) ho
   have hl : tablesD.length = 6 := rfl
@@ -672,7 +672,7 @@ theorem fingerprintsDC_cost (hP : Includes P fingerprintsDC.costDeps)
     machineCost P fingerprintsDC.costIdx [encodeValue weights, encodeValue memory,
       encodeValue memoryLow, encodeValue bytecodeLow, encodeValue bytecodeValue, encodeValue pc,
       encodeValue memoryCount, encodeValue bytecodeCount] ≤ 500000 := by
-  rw [fingerprintsDC.costEq P hP, Auto.LeanVM.Protocol.Verifier.sepBytecode.c1407.costEq P
+  rw [fingerprintsDC.costEq P hP, Auto.LeanVM.Protocol.Verifier.sepBytecode.c1411.costEq P
     (by includes)]
   have := take_cost P (by includes) 3 weights (by norm_num)
   have := take_cost P (by includes) 6 weights (by norm_num)

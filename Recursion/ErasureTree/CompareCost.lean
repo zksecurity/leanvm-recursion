@@ -89,12 +89,12 @@ theorem length_le_sz {α : Type} [MachineEncoding α] : ∀ l : List α, l.lengt
   | a :: l => by rw [sz_cons, List.length_cons]; have := length_le_sz l; omega
 
 /-- Words of `E` compared: `15` per size of the first and `7`. -/
-theorem beqE_cost (hP : Includes P Auto.List.beq.c1165.costDeps) :
-    ∀ l m : List E, machineCost P Auto.List.beq.c1165.costIdx [encodeValue l, encodeValue m] ≤
+theorem beqE_cost (hP : Includes P Auto.List.beq.c1169.costDeps) :
+    ∀ l m : List E, machineCost P Auto.List.beq.c1169.costIdx [encodeValue l, encodeValue m] ≤
       15 * sz l + 7
-  | [], m => by rw [Auto.List.beq.c1165.costEq_nil P hP]; cases m <;> simp
+  | [], m => by rw [Auto.List.beq.c1169.costEq_nil P hP]; cases m <;> simp
   | a :: l, m => by
-    rw [Auto.List.beq.c1165.costEq_cons P hP, sz_cons]
+    rw [Auto.List.beq.c1169.costEq_cons P hP, sz_cons]
     have := one_le_sz a
     cases m with
     | nil => simp only; omega
@@ -104,12 +104,12 @@ theorem beqE_cost (hP : Includes P Auto.List.beq.c1165.costDeps) :
       split_ifs <;> omega
 
 /-- Words of `64` bits compared: `15` an element of the first and `7`. -/
-theorem beqU64_cost (hP : Includes P Auto.List.beq.c1159.costDeps) :
-    ∀ l m : List UInt64, machineCost P Auto.List.beq.c1159.costIdx [encodeValue l, encodeValue m] ≤
+theorem beqU64_cost (hP : Includes P Auto.List.beq.c1163.costDeps) :
+    ∀ l m : List UInt64, machineCost P Auto.List.beq.c1163.costIdx [encodeValue l, encodeValue m] ≤
       15 * l.length + 7
-  | [], m => by rw [Auto.List.beq.c1159.costEq_nil P hP]; cases m <;> simp
+  | [], m => by rw [Auto.List.beq.c1163.costEq_nil P hP]; cases m <;> simp
   | a :: l, m => by
-    rw [Auto.List.beq.c1159.costEq_cons P hP]
+    rw [Auto.List.beq.c1163.costEq_cons P hP]
     cases m with
     | nil => simp only [List.length_cons]; omega
     | cons b m =>

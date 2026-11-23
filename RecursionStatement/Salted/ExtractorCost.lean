@@ -18,8 +18,8 @@ pays for.
 
 ## The index of the listed pairs
 
-* per listed input of a length the inversions read, its entry in leanVM's preimage index, built
-  once, per size of the output (`listIndexPrice`).
+* per listed input of a length the inversions read, its share of the index built in one go, per
+  size of the output (`listIndexPrice`).
 
 ## The walk with the node table
 
@@ -31,11 +31,12 @@ namespace Recursion.ErasureCost
 
 @[expose] public section
 
-/-- **The index of the listed pairs, built once** (`indexOf`), for an output of size `S` and an
-index of at most `2^D` pairs: per `128` of the size, a pair's entry in leanVM's preimage index
-(leanVM's `preimageStepPrice 512 D W` and `11`, one pair per `130` of the size, a node of `64`
-bytes, of size `130`, the smallest input the index enters), and `40`. -/
-def listIndexPrice (S D W : ℕ) : ℕ := S * (LeanVM.Cost.preimageStepPrice 512 D W + 11) / 128 + 40
+/-- **The index of the listed pairs, built once** (`buildIndex`), for an output of size `S` and an
+index of at most `2^D` pairs: per `128` of the size, a pair's share of the index built in one go
+(`buildIndexPrice`: its key, the merge sort's `240` a level of `D` levels and the merge of equal
+keys' hits; one pair per `130` of the size, a node of `64` bytes, of size `130`, the smallest input
+the index enters), and `90`. -/
+def listIndexPrice (S D : ℕ) : ℕ := S * (240 * D + 11870) / 128 + 90
 
 /-- **A visit of the walk without the node's decoding**, the table holding at most `N` entries:
 the table's test, `2000` per size of the statement and proof compared and the level's limbs and

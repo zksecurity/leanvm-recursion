@@ -32,13 +32,13 @@ domain `D`.
 
 ## The marked inversion
 
-* a lookup in leanVM's preimage index of at most `2^D − 2` pairs (`lookupPrice`);
+* a lookup in an index of one level of at most `2^D − 2` entries (`lookupPrice`);
 * the marked leaves of a tree through the index (`markedLeavesPrice`).
 
 ## The index of the list
 
-* the digests of the listed inputs and leanVM's preimage index of them, built once
-  (`listedIndexPrice`).
+* the digests of the listed inputs and the index of them, built once (`listedIndexPrice`);
+* an index of `N` pairs built in one go, sorted by key (`buildIndexPrice`).
 
 ## The backward pass
 
@@ -135,10 +135,9 @@ def levelDecodePrice (κ R ℓ Y : ℕ) : ℕ :=
 
 /-! ## The marked inversion -/
 
-/-- **A lookup in leanVM's preimage index** of at most `2^D − 2` pairs (`preimageIn`): a binary
-search in each of its at most `D` levels, of at most `D + 2` probes of `162 + 9·W` each and `20`,
-`W` the limbs of a position, and `42`. -/
-def lookupPrice (D W : ℕ) : ℕ := D * (20 + (162 + 9 * W) * (D + 2)) + 42
+/-- **A lookup in an index of one level** of at most `2^D − 2` entries (`preimageIn`): a binary
+search of at most `D + 2` probes of `162 + 9·W` each, `W` the limbs of a position, and `62`. -/
+def lookupPrice (D W : ℕ) : ℕ := (162 + 9 * W) * (D + 2) + 62
 
 /-- **The marked inversion of a tree of height `h`** (`markedLeavesIn`), leaves of `w` words, a
 lookup at most `L`: per leaf a lookup at the leaf and one at the node above it (`L` each), the
@@ -148,13 +147,17 @@ def markedLeavesPrice (L w h : ℕ) : ℕ := 2 ^ h * (2 * L + 453 * w + 30770 + 
 
 /-! ## The index of the list -/
 
+/-- **An index of `N` pairs built in one go** (`buildIndex`), `N ≤ 2^D`, inputs of at most `512`
+bytes: per pair its key (`4138`), the merge sort's `240` a level of `D` levels, and `7720` for the
+merge of its hits with an equal key's; `50` once. -/
+def buildIndexPrice (N D : ℕ) : ℕ := N * (240 * D + 11870) + 50
+
 /-- **The index of the list, built once** (`listedIndexOf`), `N` listed inputs, `N ≤ 2^D`: per
 input the test of its length and, at most `512` bytes, its Keccak-256 digest, four blocks of
-`keccakBlockBudget` and `8286` (`TreeProgram.listedEvaluationsOf_cost`), and its entry in
-leanVM's preimage index (leanVM's `preimageStepPrice 512 D W` and `11`: its key, a lookup and an
-amortized insertion); `15` once. -/
-def listedIndexPrice (N D W : ℕ) : ℕ :=
-  N * (4 * keccakBlockBudget + 8286 + LeanVM.Cost.preimageStepPrice 512 D W + 11) + 15
+`keccakBlockBudget` and `8286` (`TreeProgram.listedEvaluationsOf_cost`); the index of the pairs
+built in one go (`buildIndexPrice`); `15` once. -/
+def listedIndexPrice (N D : ℕ) : ℕ :=
+  N * (4 * keccakBlockBudget + 8286) + buildIndexPrice N D + 15
 
 /-! ## The backward pass -/
 

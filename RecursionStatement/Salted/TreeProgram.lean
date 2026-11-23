@@ -24,10 +24,10 @@ index and the proof, and, on the execution it returns, the guest's decoder.
 
 **The node extractor** (`NodeExtractor`) is a program of the cost machine with a price. It extracts
 for a salted guest `G` (`NodeExtractor.Extracts`) when, on the seed, a statement digest `d`, an
-index `idx` of a list `L` under the seed's answers (`IsListIndex`: leanVM's preimage index of at
-most `2^D − 2` pairs of inputs below `2^64` bytes that answers as the list's index at the lengths a
-Merkle inversion of the verifier reads, `64`, `384` and `512` bytes) and a proof `π`, it outputs the erasure-decoding extractor's execution of
-the verifier with a second public digest at the public input `(d, seed)` (`nodeExtractionAt`),
+index `idx` of a list `L` under the seed's answers (`IsListIndex`: a sorted map of one level of at
+most `2^D − 2` entries, keyed by a digest's four words and a length below `2^64`, that answers as
+the list's index at the lengths a Merkle inversion of the verifier reads, `64`, `384` and `512`
+bytes) and a proof `π`, it outputs the erasure-decoding extractor's execution of the verifier with a second public digest at the public input `(d, seed)` (`nodeExtractionAt`),
 within `price D` at the proof's size; and within `acceptedPrice D`, on a proof of size at most
 `acceptedSize`, when the deferring verifier with a second public digest accepts the proof under
 the keyed hash.
@@ -80,13 +80,14 @@ def nodeExtractionAt (seed d : Digest) (L : List Bytes) (π : Proof) : Option (E
       ⟨PublicInput.ofDigest d, PublicInput.ofDigest seed⟩) answers (listIndex answers L)
     keccakPermAnswers π
 
-/-- **An index of the list `L` under the answers `H`** with `D` levels: leanVM's preimage index
-of at most `2^D − 2` pairs of inputs below `2^64` bytes that answers as the list's index at the
-lengths a Merkle inversion of the verifier reads, a node's `64` bytes and a leaf's `384` or `512`. -/
+/-- **An index of the list `L` under the answers `H`** with `D` levels: a sorted map of one level of
+at most `2^D − 2` entries, keyed by a digest's four words and a length below `2^64`, that answers as
+the list's index at the lengths a Merkle inversion of the verifier reads, a node's `64` bytes and a
+leaf's `384` or `512`. -/
 def IsListIndex (H : Bytes → Option Digest) (L : List Bytes) (D : ℕ)
     (idx : SortedMap (List UInt64 × ℕ) Hits) : Prop :=
-  ∃ pairs : List (Bytes × Digest), idx = preimageIndex pairs ∧ pairs.length + 2 ≤ 2 ^ D ∧
-    (∀ p ∈ pairs, p.1.length < 2 ^ 64) ∧
+  idx.levels.length ≤ 1 ∧ (∀ l ∈ idx.levels, l.entries.size + 2 ≤ 2 ^ D) ∧
+    (∀ l ∈ idx.levels, ∀ e ∈ l.entries, e.1.1.length = 4 ∧ e.1.2 < 2 ^ 64) ∧
     ∀ d len, (len = 64 ∨ len = 384 ∨ len = 512) → preimageIn idx d len = listIndex H L d len
 
 /-- **The node extractor's input**: the seed, the statement digest, the index and the proof. -/

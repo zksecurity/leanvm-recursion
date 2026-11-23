@@ -364,7 +364,7 @@ theorem nodeExtractNC_cost (hP : Includes P nodeExtractNC.costDeps) (iv : Bytes)
   have c7 := runWithTables_le P (includes_runWithTablesC P hP) prog (publicOfDigest d)
     (layoutLite r.layout) hlf (stackOfArrays r.layout.stackLog (r.layout.stackLog - level₀.fold) LA)
   have c7' := stackRunPrice_mono (ℓ := prog.logSize) hlf.logMemory_le
-  have c8 := Auto.Recursion.NodeExtractor.publicOfDigest.c1472.costEq P (by includes) d
+  have c8 := Auto.Recursion.NodeExtractor.publicOfDigest.c1476.costEq P (by includes) d
   have c9 : max (limbCount r.layout.stackLog) (limbCount level₀.fold) ≤ 1 := by
     have hf6 : level₀.fold < 2 ^ 64 := by
       obtain ⟨-, hlv, -⟩ := ladderOk_of_ladder hlad
@@ -376,13 +376,13 @@ theorem nodeExtractNC_cost (hP : Includes P nodeExtractNC.costDeps) (iv : Bytes)
     rw [limbCount_one (by omega : r.layout.stackLog < 2 ^ 64), limbCount_one hf6]
     simp
   have c8a := ofFnFrom_cost P (by includes) (n := 4) (by norm_num) (fun i ↦ K.ofLane d[i])
-    (.closure Auto.Recursion.NodeExtractor.publicOfDigest.c1472.lam0.costIdx [encodeValue d])
+    (.closure Auto.Recursion.NodeExtractor.publicOfDigest.c1476.lam0.costIdx [encodeValue d])
     (fun i ↦ RunsApp.of_spec
-      (Auto.Recursion.NodeExtractor.publicOfDigest.c1472.lam0.costSpec P (by includes) d i)) 10
+      (Auto.Recursion.NodeExtractor.publicOfDigest.c1476.lam0.costSpec P (by includes) d i)) 10
     (fun i ↦ by
       rw [appCost_fn]
       simp only [List.cons_append, List.nil_append, List.length_cons, List.length_nil]
-      rw [Auto.Recursion.NodeExtractor.publicOfDigest.c1472.lam0.costEq P (by includes)]
+      rw [Auto.Recursion.NodeExtractor.publicOfDigest.c1476.lam0.costEq P (by includes)]
       omega) 0 (Nat.zero_le _)
   rw [ofFnFrom_length] at c8
   have c3'' := c3.trans (Nat.add_le_add c3' hb0)

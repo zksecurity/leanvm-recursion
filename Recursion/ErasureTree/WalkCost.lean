@@ -185,7 +185,7 @@ theorem visitC_cost (hP : Includes P visitC.costDeps) (N K Ld Dc : ℕ)
         nlinarith
       · obtain ⟨h16, hcS⟩ := hch d' w rfl hw
         simp only [hh] at hN
-        have e : visitC.lam0.costIdx = 1173 := rfl
+        have e : visitC.lam0.costIdx = 1177 := rfl
         -- the children's walks, empty or each a node the walk meets
         have hfold : machineCost P Library.listFoldl.costIdx
               [.closure visitC.lam0.costIdx [encodeValue d', decVal, encodeValue level],
@@ -253,7 +253,7 @@ theorem walkC_cost (hP : Includes P walkC.costDeps) (N K Ld Dc Dr : ℕ)
     rcases hw : decode s π with _ | w
     · nlinarith
     · obtain ⟨h16, hcS⟩ := hroot d' w rfl hw
-      have e : visitC.lam0.costIdx = 1173 := rfl
+      have e : visitC.lam0.costIdx = 1177 := rfl
       have hlen : (w.witness.children.foldl
           (fun t c ↦ visit decode (0 + 1) d' c.statement c.proof t) []).length ≤ N := by
         simp only [hw, List.length_cons] at hN; omega
