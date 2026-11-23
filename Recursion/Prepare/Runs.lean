@@ -171,7 +171,6 @@ theorem start_continues (seed : Digest) (r : RawOutput)
         (RunsList.cons (Runs.call (RunsList.cons (Runs.var rfl) (RunsList.cons (Runs.var rfl)
           (RunsList.cons (Runs.var rfl) (RunsList.cons (Runs.var rfl) RunsList.nil)))) hpr)
           RunsList.nil) ⟨m, hm⟩).cost_eq ?_)
-      (try simp only [List.length_cons, List.length_nil])
       omega
     · have := hc.shift (us.length + pc + 7)
       simpa only [Nat.add_assoc] using this
