@@ -89,9 +89,9 @@ theorem runs_listT : ∀ {n : ℕ} {ts : Fin n → Term} {vs : Fin n → Machine
     simp only [List.ofFn_succ, listT, MachineValue.ofList, List.sum_cons]
     exact this.cost_eq (by simp; omega)
 
-theorem toList?_ofList' : ∀ l : List MachineValue, MachineValue.toList? (MachineValue.ofList l) = some l
+theorem toList?_ofList_eq : ∀ l : List MachineValue, MachineValue.toList? (MachineValue.ofList l) = some l
   | [] => rfl
-  | x :: xs => by simp [MachineValue.ofList, MachineValue.toList?, toList?_ofList' xs]
+  | x :: xs => by simp [MachineValue.ofList, MachineValue.toList?, toList?_ofList_eq xs]
 
 end Lists
 
@@ -330,10 +330,11 @@ theorem runs_chiOutT (s : KeccakState) (k : ℕ) {i : ℕ} (hi : i < 25) :
   rw [roundModel, lane_ofFn hi]
   exact this
 
-/-- **`χ` and `ι` of round `k < 23`**: the call of round `k + 1`'s `θ` on `roundModel k`, at
-`chiPrice k` besides it. -/
+/-- The price of round `k`'s `χ` besides the next round: its lanes and the call. -/
 def chiPrice (k : ℕ) : ℕ := (List.ofFn fun i : Fin 25 ↦ chiLanePrice k i).sum + 1
 
+/-- **`χ` and `ι` of round `k < 23`**: the call of round `k + 1`'s `θ` on `roundModel k`, at
+`chiPrice k` besides it. -/
 theorem runs_chiBody (s : KeccakState) {k : ℕ} (hk : k ≠ 23) {w : MachineValue} {d : ℕ}
     (hn : RunsBody P (2 * k + 3) (laneArgs (roundModel k s)) w d) :
     Runs P (bArgs s) (chiBody k) w (chiPrice k + d) := by
@@ -365,7 +366,7 @@ theorem runs_lastChiBody (s : KeccakState) :
     (vs := fun i : Fin 25 ↦ encodeValue (lane (roundModel 23 s) i))
     (cs := fun i : Fin 25 ↦ chiLanePrice 23 i) fun i ↦ runs_chiOutT s 23 i.isLt
   have := Runs.op (RunsList.cons hl RunsList.nil) (o := .arrayOfList) (by
-    simp only [PrimitiveOperation.apply, toList?_ofList', Option.map_some]; rfl)
+    simp only [PrimitiveOperation.apply, toList?_ofList_eq, Option.map_some]; rfl)
   rw [chiBody, ite_eq_left rfl, ← encodeValue_state]
   exact this.cost_eq (by simp only [List.length_ofFn, lastChiPrice])
 

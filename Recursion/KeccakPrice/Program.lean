@@ -12,15 +12,18 @@ public import Statement.CostMachine
 # Keccak-f[1600] on the cost machine
 
 **The prices** (`Statement/CostMachine.lean`). A run's price is the sum of its steps' prices. A
-position and a literal cost `1`, whatever the literal's size. A primitive costs its arguments and
-its own price; a `let` costs its two terms and `1`; a call its argument terms, the body and `1`, so
-a call binds any number of values at `1`; a constructor its fields and `1` per field and `1`. A
-natural number is held in limbs of `64` bits: `and`, `or`, `xor`, the shifts, `+` and `−` cost the
-larger limb count of their operands and result, `·`, `/`, `%` and the carry-less product the product
-of their operands' limb counts, at least the result's. On one-limb operands every operation costs
-`1`; no operation is cheaper per limb on larger numbers, so a lane costs the same alone or packed
-with others, and packing only saves the positions and literals of the terms. An array's entry is
-read at `1`, an array of `n` entries is built from a list at `n + 1`, and a list's cell is a
+position and a literal cost `1`, whatever the literal's size. A primitive costs its argument terms
+and its own price; a `let` its two terms and `1`; a call its argument terms, the body and `1`, so a
+call binds any number of values at `1`; a constructor its field terms, `1` per field and `1`; a
+`case` its term, the alternative, `1` per field it binds and `1`; a closure its terms, `1` per
+captured value and `1`, and its application the closure, the arguments, the body, `1` per captured
+value and `1`. A natural number is held in limbs of `64` bits: `and`, `or`, `xor`, the shifts, `+`
+and `−` cost the larger limb count of their operands and result, `·`, `/`, `%` and the carry-less
+product the product of their operands' limb counts, at least the result's. On one-limb operands
+every operation costs `1`; no operation is cheaper per limb on larger numbers, so a lane costs the
+same alone or packed with others, and packing saves only the positions and literals of the terms.
+An array's entry is read at `1`, whatever the entry; an update copies the array, `n + 1` for `n`
+entries; an array of `n` entries is built from a list at `n + 1`, and a list's cell is a
 constructor of two fields, `3`. There is no complement: `~x` is `x ^^^ (2^64 - 1)`, `2` with its
 literal.
 
@@ -50,9 +53,9 @@ and its outputs the next round's pattern. With its inputs `b₀, b₁, b₂` com
 `c₀, c₁, c₂` and its output by `c`, a lane needs one complement when `c₁ = c₂`
 (`~t₁ &&& t₂` of the stored `b₁, b₂` is `b₁ &&& b₂`, `~(b₁ ||| b₂)`, `~b₁ &&& b₂` or `b₁ &&& ~b₂`,
 and the outer complement goes into `k` or turns `and` into `or`) and none otherwise (`chiLane`).
-The patterns are a shortest sequence: a search over the `2^25` patterns of each round, the
-complements of the input and output and lane `0`'s constant counted, gives `161` literals in the
-`24` rounds, against `600` for no complementing and `176` for one pattern held in every round.
+The patterns are a shortest path through the `2^25` patterns of each round, the complements of the
+input and output and lane `0`'s constant counted: `161` literals, against `624` without
+complementing and `175` with the best pattern held in every round but the first and the last.
 
 **The price** (`Recursion/KeccakPrice/Price.lean`): at most `13196` on every state, below
 `13196` exactly when a lane entering a rotation by `r > 0` is below `2^(64 - r)`. A round is
