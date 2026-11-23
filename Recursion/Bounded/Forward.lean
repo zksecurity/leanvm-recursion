@@ -58,88 +58,121 @@ abbrev oracleExtractorIndex : ℕ := oraclePreparationIndex + E.toList.length
 `T`. -/
 abbrev oracleAdversaryIndex : ℕ := oracleExtractorIndex E + T.toList.length
 
-/-- The oracle reduction's first four functions. -/
-theorem oracle_prefix :
-    oracleReductionProgram A E T depth bound =
-      #[forwardEntry 2 1 (oracleAdversaryIndex E T), forwardResume 2 1,
-        reductionFinish oraclePreparationIndex 3,
-        reductionRest depth bound 4 oracleCheckerIndex (oracleExtractorIndex E)] ++
-      recordsWriter.shift 4 ++ recordsChecker.shift oracleCheckerIndex ++
-      E.shift oraclePreparationIndex ++ T.shift (oracleExtractorIndex E) ++
-      A.shift (oracleAdversaryIndex E T) := rfl
-
-theorem oracle_getElem_left {i : ℕ} (hi : i < 4) :
-    (oracleReductionProgram A E T depth bound)[i]? =
-      (#[forwardEntry 2 1 (oracleAdversaryIndex E T), forwardResume 2 1,
-        reductionFinish oraclePreparationIndex 3,
-        reductionRest depth bound 4 oracleCheckerIndex (oracleExtractorIndex E)] : Array Term)[i]? := by
-  rw [oracle_prefix]
-  rw [Array.getElem?_append_left (by simp [MachineProgram.shift]; omega),
-    Array.getElem?_append_left (by simp [MachineProgram.shift]; omega),
-    Array.getElem?_append_left (by simp [MachineProgram.shift]; omega),
-    Array.getElem?_append_left (by simp [MachineProgram.shift]; omega),
-    Array.getElem?_append_left (by simp; omega)]
+theorem oracle_size_prefix :
+    Array.size (#[forwardEntry 2 1 (oracleAdversaryIndex E T), forwardResume 2 1,
+      reductionFinish oraclePreparationIndex 3,
+      reductionRest depth bound 4 oracleCheckerIndex (oracleExtractorIndex E)] : MachineProgram) = 4 :=
+  rfl
 
 theorem oracle_entry :
     (oracleReductionProgram A E T depth bound)[0]? =
       some (forwardEntry 2 1 (oracleAdversaryIndex E T)) := by
-  rw [oracle_getElem_left A E T depth bound (by omega)]; rfl
+  unfold oracleReductionProgram
+  simp only [Array.length_toList]
+  rw [Array.getElem?_append_left (by simp), Array.getElem?_append_left (by simp),
+    Array.getElem?_append_left (by simp), Array.getElem?_append_left (by simp),
+    Array.getElem?_append_left (by simp)]
+  rfl
 
 theorem oracle_resume : (oracleReductionProgram A E T depth bound)[1]? = some (forwardResume 2 1) := by
-  rw [oracle_getElem_left A E T depth bound (by omega)]; rfl
+  unfold oracleReductionProgram
+  simp only [Array.length_toList]
+  rw [Array.getElem?_append_left (by simp; omega), Array.getElem?_append_left (by simp; omega),
+    Array.getElem?_append_left (by simp; omega), Array.getElem?_append_left (by simp; omega),
+    Array.getElem?_append_left (by simp)]
+  rfl
 
 theorem oracle_finish :
     (oracleReductionProgram A E T depth bound)[2]? =
       some (reductionFinish oraclePreparationIndex 3) := by
-  rw [oracle_getElem_left A E T depth bound (by omega)]; rfl
+  unfold oracleReductionProgram
+  simp only [Array.length_toList]
+  rw [Array.getElem?_append_left (by simp; omega), Array.getElem?_append_left (by simp; omega),
+    Array.getElem?_append_left (by simp; omega), Array.getElem?_append_left (by simp; omega),
+    Array.getElem?_append_left (by simp)]
+  rfl
 
 theorem oracle_rest :
     (oracleReductionProgram A E T depth bound)[3]? =
       some (reductionRest depth bound 4 oracleCheckerIndex (oracleExtractorIndex E)) := by
-  rw [oracle_getElem_left A E T depth bound (by omega)]; rfl
-
-/-- A program placed after `k` functions of the reduction holds there shifted. -/
-theorem holdsShifted_of_append {P Q R₀ R₁ : MachineProgram} {k : ℕ} (hk : R₀.size = k) :
-    HoldsShifted k P (R₀ ++ P.shift k ++ R₁) := by
-  intro f b hb
-  have hf : f < Array.size P := (Array.getElem?_eq_some_iff.mp hb).1
-  unfold MachineProgram.shift
-  rw [Array.getElem?_append_left (by simp; omega), Array.getElem?_append_right (by omega)]
-  rw [Array.getElem?_map, show f + k - R₀.size = f by omega, hb]
+  unfold oracleReductionProgram
+  simp only [Array.length_toList]
+  rw [Array.getElem?_append_left (by simp; omega), Array.getElem?_append_left (by simp; omega),
+    Array.getElem?_append_left (by simp; omega), Array.getElem?_append_left (by simp; omega),
+    Array.getElem?_append_left (by simp)]
   rfl
 
 theorem oracle_holdsWriter :
     HoldsShifted 4 recordsWriter (oracleReductionProgram A E T depth bound) := by
-  rw [oracle_prefix]
-  simp only [Array.append_assoc]
-  exact holdsShifted_of_append (Q := recordsWriter) rfl
+  intro f b hb
+  have hf : f < Array.size recordsWriter := (Array.getElem?_eq_some_iff.mp hb).1
+  unfold oracleReductionProgram MachineProgram.shift
+  simp only [Array.length_toList]
+  rw [Array.getElem?_append_left (by simp; omega), Array.getElem?_append_left (by simp; omega),
+    Array.getElem?_append_left (by simp; omega), Array.getElem?_append_left (by simp; omega),
+    Array.getElem?_append_right (by simp)]
+  simp only [List.size_toArray, List.length_cons, List.length_nil, Array.getElem?_map]
+  rw [show f + 4 - (3 + 1) = f by omega, hb]
+  rfl
 
 theorem oracle_holdsChecker :
     HoldsShifted oracleCheckerIndex recordsChecker (oracleReductionProgram A E T depth bound) := by
-  rw [oracle_prefix]
-  rw [show ∀ (a b c d e f : MachineProgram), a ++ b ++ c ++ d ++ e ++ f = (a ++ b) ++ c ++ (d ++ e ++ f)
-    from fun _ _ _ _ _ _ ↦ by simp [Array.append_assoc]]
-  exact holdsShifted_of_append (Q := recordsChecker) (by simp [MachineProgram.shift])
+  intro f b hb
+  simp only [oracleCheckerIndex, Array.length_toList]
+  have hf : f < Array.size recordsChecker := (Array.getElem?_eq_some_iff.mp hb).1
+  unfold oracleReductionProgram MachineProgram.shift
+  simp only [Array.length_toList]
+  rw [Array.getElem?_append_left (by simp; omega), Array.getElem?_append_left (by simp; omega),
+    Array.getElem?_append_left (by simp; omega), Array.getElem?_append_right (by simp)]
+  simp only [Array.size_append, Array.size_map, List.size_toArray, List.length_cons,
+    List.length_nil, Array.getElem?_map]
+  rw [show f + (4 + Array.size recordsWriter) - (3 + 1 + Array.size recordsWriter) = f by omega, hb]
+  rfl
 
 theorem oracle_holdsPreparation :
     HoldsShifted oraclePreparationIndex E (oracleReductionProgram A E T depth bound) := by
-  rw [oracle_prefix]
-  rw [show ∀ (a b c d e f : MachineProgram), a ++ b ++ c ++ d ++ e ++ f = (a ++ b ++ c) ++ d ++ (e ++ f)
-    from fun _ _ _ _ _ _ ↦ by simp [Array.append_assoc]]
-  exact holdsShifted_of_append (Q := E) (by simp [MachineProgram.shift]; omega)
+  intro f b hb
+  simp only [oraclePreparationIndex, oracleCheckerIndex, Array.length_toList]
+  have hf : f < Array.size E := (Array.getElem?_eq_some_iff.mp hb).1
+  unfold oracleReductionProgram MachineProgram.shift
+  simp only [Array.length_toList]
+  rw [Array.getElem?_append_left (by simp; omega), Array.getElem?_append_left (by simp; omega),
+    Array.getElem?_append_right (by simp)]
+  simp only [Array.size_append, Array.size_map, List.size_toArray, List.length_cons,
+    List.length_nil, Array.getElem?_map]
+  rw [show f + (4 + Array.size recordsWriter + Array.size recordsChecker) -
+      (3 + 1 + Array.size recordsWriter + Array.size recordsChecker) = f by omega, hb]
+  rfl
 
 theorem oracle_holdsExtractor :
     HoldsShifted (oracleExtractorIndex E) T (oracleReductionProgram A E T depth bound) := by
-  rw [oracle_prefix]
-  rw [show ∀ (a b c d e f : MachineProgram), a ++ b ++ c ++ d ++ e ++ f = (a ++ b ++ c ++ d) ++ e ++ f
-    from fun _ _ _ _ _ _ ↦ rfl]
-  exact holdsShifted_of_append (Q := T) (by simp [MachineProgram.shift]; omega)
+  intro f b hb
+  simp only [oracleExtractorIndex, oraclePreparationIndex, oracleCheckerIndex, Array.length_toList]
+  have hf : f < Array.size T := (Array.getElem?_eq_some_iff.mp hb).1
+  unfold oracleReductionProgram MachineProgram.shift
+  simp only [Array.length_toList]
+  rw [Array.getElem?_append_left (by simp; omega), Array.getElem?_append_right (by simp)]
+  simp only [Array.size_append, Array.size_map, List.size_toArray, List.length_cons,
+    List.length_nil, Array.getElem?_map]
+  rw [show f + (4 + Array.size recordsWriter + Array.size recordsChecker + Array.size E) -
+      (3 + 1 + Array.size recordsWriter + Array.size recordsChecker + Array.size E) = f by omega,
+    hb]
+  rfl
 
 theorem oracle_holdsAdversary :
     HoldsShifted (oracleAdversaryIndex E T) A (oracleReductionProgram A E T depth bound) := by
-  rw [oracle_prefix]
-  rw [← Array.append_empty (_ ++ A.shift (oracleAdversaryIndex E T))]
-  exact holdsShifted_of_append (Q := A) (by simp [MachineProgram.shift]; omega)
+  intro f b hb
+  simp only [oracleAdversaryIndex, oracleExtractorIndex, oraclePreparationIndex, oracleCheckerIndex,
+    Array.length_toList]
+  unfold oracleReductionProgram MachineProgram.shift
+  simp only [Array.length_toList]
+  rw [Array.getElem?_append_right (by simp; omega)]
+  simp only [Array.size_append, Array.size_map, List.size_toArray, List.length_cons,
+    List.length_nil, Array.getElem?_map]
+  rw [show f + (4 + Array.size recordsWriter + Array.size recordsChecker + Array.size E +
+      Array.size T) - (3 + 1 + Array.size recordsWriter + Array.size recordsChecker +
+        Array.size E + Array.size T) = f by omega, hb]
+  rfl
 
 end Layout
 
