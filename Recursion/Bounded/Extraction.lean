@@ -102,8 +102,8 @@ theorem preimageStepPrice_mono {D D' W W' : ℕ} (hD : D ≤ D') (hW : W ≤ W')
 
 theorem indexLevels_mono {s t : ℕ} (h : s ≤ t) : indexLevels s ≤ indexLevels t := by
   unfold indexLevels
-  have := Nat.log2_le_log2 (show s + 2 ≤ t + 2 by omega)
-  omega
+  simp only [Nat.log2_eq_log_two]
+  exact Nat.add_le_add_right (Nat.log_mono_right (by omega)) 1
 
 /-- **The records' bound** at `proofs` proofs and an output of size `size`: the records of a tree
 of at most `proofs` distinct nodes weigh at most `2^25 · proofs + 3 · size + 12`
@@ -246,9 +246,8 @@ theorem extraction_le (G : SaltedGuest) {proofs size : ℕ} (r : Recursion.Erasu
   set U := (LeanVM.Cost.preimageStepPrice 512 (indexLevels size) 2 + 11) / 128
   have hUs : ((LeanVM.Cost.preimageStepPrice 512 (indexLevels s) 2 + 11) / 128 + 1590) * s ≤
       U * size + 1590 * size := by
-    have := Nat.mul_le_mul (Nat.add_le_add_right hX 1590) hs
-    rw [Nat.add_mul] at this
-    exact this
+    calc _ ≤ (U + 1590) * size := Nat.mul_le_mul (Nat.add_le_add_right hX 1590) hs
+      _ = U * size + 1590 * size := by ring
   have hunit : sizeUnitPrice (indexLevels size) * size = U * size + 6400 * size := by
     unfold sizeUnitPrice; ring
   unfold saltedTreeBudget writerBudget extractionTime
