@@ -6,13 +6,13 @@
 
 module
 
-public import Recursion.ErasureCost.Marked
+public import Recursion.ErasureCost.Build
 
 /-!
 # The index of the list, compiled
 
-`listedIndexOf L`: leanVM's preimage index (`preimageIndex`, compiled as `preimageIndexC`) of the
-listed inputs of at most `512` bytes with their Keccak-256 digests, computed by the repository's
+`listedIndexOf L`: the index built in one go (`buildIndex`) of the listed inputs of at most `512`
+bytes with their Keccak-256 digests, computed by the repository's
 compiled Keccak-256 (`listedEvaluationsOf`, `Recursion/TreeProgram/Digest.lean`). Its lookup at a
 length of at most `512` bytes is the list's index `listIndex keccakAnswers L`
 (`Recursion/ErasureCost/IndexCost.lean`).
@@ -26,10 +26,10 @@ public section
 
 attribute [local instance] lexOrd
 
-/-- **The index of the list `L`**: the preimage index of its inputs of at most `512` bytes with
-their Keccak-256 digests. -/
+/-- **The index of the list `L`**: the index built in one go of its inputs of at most `512` bytes
+with their Keccak-256 digests. -/
 @[expose] def listedIndexOf (L : List Bytes) : SortedMap (List UInt64 × ℕ) Hits :=
-  preimageIndex (TreeProgram.listedEvaluationsOf L)
+  buildIndex (TreeProgram.listedEvaluationsOf L)
 
 cost_compile listedIndexOfC := listedIndexOf
 

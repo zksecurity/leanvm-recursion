@@ -474,11 +474,9 @@ theorem leavesOfRootsC_cost (hP : Includes P leavesOfRootsC.costDeps) (L : List 
     (fun r hr' ↦ by
       simp only [appCost_fn, List.cons_append, List.nil_append, List.length_cons, List.length_nil]
       rw [leavesOfRootsC.lam0.costEq P (by includes)]
-      have := markedLeavesInC_cost P (by includes) (TreeProgram.listedEvaluationsOf L)
-        (fun p hp ↦ by have := (mem_listedEvaluationsOf hp).2; omega) D W hW
-        (by have := length_listedEvaluationsOf_le L; omega) r.2.2 r.2.1
+      have := markedLeavesInC_cost P (by includes) (listedIndexOf L) D W hW
+        (oneLevel_listedIndexOf L (by omega)) r.2.2 r.2.1
         (by have := (hr r hr').2; omega) (hr r hr').1 r.1
-      rw [show listedIndexOf L = preimageIndex (TreeProgram.listedEvaluationsOf L) from rfl]
       omega)
   unfold inversionsPrice
   simp only [List.map_map]

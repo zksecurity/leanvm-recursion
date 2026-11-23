@@ -17,7 +17,7 @@ import all LeanVM.Protocol.Extraction.Fast.Lookup
 * **`listedIndexOf_lookup`**: at a length of at most `512` bytes the index answers as the list's
   index `listIndex keccakAnswers L`; so the marked inversion through it, leaves of at most `64`
   words, is the extractor's (`markedLeavesIn_listedIndexOf`);
-* **`listedIndexOfC_cost`**: `N` listed inputs, `N ≤ 2^D`, within `listedIndexPrice N D W`;
+* **`listedIndexOfC_cost`**: `N` listed inputs, `N ≤ 2^D`, within `listedIndexPrice N D`;
 * `listedIndexLookup_cost`: a lookup in it, within `lookupPrice D W`.
 -/
 
@@ -76,8 +76,8 @@ theorem hitsOf_listedEvaluationsOf (L : List Bytes) (d : Digest) {len : ℕ} (hl
 /-- **The index answers as the list's index** at every length of at most `512` bytes. -/
 theorem listedIndexOf_lookup (L : List Bytes) (d : Digest) {len : ℕ} (hlen : len ≤ 512) :
     preimageIn (listedIndexOf L) d len = listIndex keccakAnswers L d len := by
-  rw [listedIndexOf, preimageIn_preimageIndex, listIndex, preimage_eq_hitsOf, preimage_eq_hitsOf,
-    hitsOf_listedEvaluationsOf L d hlen]
+  rw [listedIndexOf, preimageIn_buildIndex, preimageIn_preimageIndex, listIndex, preimage_eq_hitsOf,
+    preimage_eq_hitsOf, hitsOf_listedEvaluationsOf L d hlen]
 
 theorem markedLeaves_congr {pre pre' : Digest → ℕ → Option Bytes} {w : ℕ}
     (h64 : ∀ d, pre d 64 = pre' d 64) (hw : ∀ d, pre d (8 * w) = pre' d (8 * w)) :
@@ -93,21 +93,28 @@ theorem markedLeavesIn_listedIndexOf (L : List Bytes) {w : ℕ} (hw : w ≤ 64) 
     (fun d ↦ listedIndexOf_lookup L d (by omega)) h d
 
 /-- **The index of the list** (`listedIndexOf`), `N` listed inputs, `N ≤ 2^D`: within
-`listedIndexPrice N D W`. -/
-theorem listedIndexOfC_cost (hP : Includes P listedIndexOfC.costDeps) (L : List Bytes) (D W : ℕ)
-    (hW : ∀ x, x ≤ 2 * 2 ^ D → limbCount x ≤ W) (hN : L.length ≤ 2 ^ D) :
-    machineCost P listedIndexOfC.costIdx [encodeValue L] ≤ listedIndexPrice L.length D W := by
+`listedIndexPrice N D`. -/
+theorem listedIndexOfC_cost (hP : Includes P listedIndexOfC.costDeps) (L : List Bytes) (D : ℕ)
+    (hN : L.length ≤ 2 ^ D) :
+    machineCost P listedIndexOfC.costIdx [encodeValue L] ≤ listedIndexPrice L.length D := by
   rw [listedIndexOfC.costEq P hP]
   have h1 := listedEvaluationsOf_cost P (by includes) L
   have hl := length_listedEvaluationsOf_le L
-  have h2 := preimageIndex_cost P (by includes) D 512 W hW (by norm_num) (listedEvaluationsOf L)
-    (by omega) (fun p hp ↦ (mem_listedEvaluationsOf hp).2)
-  have h3 := Nat.mul_le_mul_right (preimageStepPrice 512 D W + 11) hl
+  have h2 := buildIndexC_cost P (by includes) (listedEvaluationsOf L) D (by omega)
+    (fun p hp ↦ (mem_listedEvaluationsOf hp).2)
+  have h3 : buildIndexPrice (listedEvaluationsOf L).length D ≤ buildIndexPrice L.length D := by
+    unfold buildIndexPrice
+    gcongr
   unfold listedIndexPrice
-  have e : L.length * (4 * keccakBlockBudget + 8286 + preimageStepPrice 512 D W + 11) =
-      L.length * (4 * keccakBlockBudget + 8286) + L.length * (preimageStepPrice 512 D W + 11) := by
-    ring
+  generalize buildIndexPrice (listedEvaluationsOf L).length D = b at h2 h3
+  generalize buildIndexPrice L.length D = b' at h3 ⊢
   omega
+
+/-- **The list's index has one level**, `N + 2 ≤ 2^D`. -/
+theorem oneLevel_listedIndexOf (L : List Bytes) {D : ℕ} (hN : L.length + 2 ≤ 2 ^ D) :
+    OneLevel D (listedIndexOf L) :=
+  oneLevel_buildIndex _ (fun p hp ↦ by have := (mem_listedEvaluationsOf hp).2; omega)
+    (by have := length_listedEvaluationsOf_le L; omega)
 
 /-- **A lookup in the list's index**, `N + 2 ≤ 2^D`: within `lookupPrice D W`. -/
 theorem listedIndexLookup_cost (hP : Includes P leavesOfC.lam0.costDeps) (L : List Bytes) (D W : ℕ)
@@ -115,12 +122,11 @@ theorem listedIndexLookup_cost (hP : Includes P leavesOfC.lam0.costDeps) (L : Li
     (hlen : len < 2 ^ 64) :
     appCost P (.closure leavesOfC.lam0.costIdx [encodeValue (listedIndexOf L)])
         [encodeValue d, encodeValue len] ≤ lookupPrice D W :=
-  preimageLookup_cost P hP _ (fun p hp ↦ by have := (mem_listedEvaluationsOf hp).2; omega) D W hW
-    (by have := length_listedEvaluationsOf_le L; omega) d len hlen
+  indexLookup_cost P hP _ D W hW (oneLevel_listedIndexOf L hN) d len hlen
 
-/-- The list's index's price at `D = 39` levels and one limb a position: `3402130` an input. -/
-theorem listedIndexPrice_39 (N : ℕ) : listedIndexPrice N 39 1 = 3402130 * N + 15 := by
-  simp only [listedIndexPrice, keccakBlockBudget, preimageStepPrice]
+/-- The list's index's price at `D = 39` levels: `3124334` an input. -/
+theorem listedIndexPrice_39 (N : ℕ) : listedIndexPrice N 39 = 3124334 * N + 43 := by
+  simp only [listedIndexPrice, buildIndexPrice, keccakBlockBudget]
   ring
 
 end

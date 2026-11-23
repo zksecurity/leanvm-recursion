@@ -21,19 +21,22 @@ public import RecursionStatement.Salted.Comparison
 # The event at Keccak-f[1600]
 
 The reduction for an adversary `A`, a number of proofs, a size and a part of the records
-(`aggregationReduction`) is the oracle reduction at the aggregation tree extractor (the salted tree
-extractor at the node extractor of the guest, the guest decoder's bound `decoderBound` and `2^20`
-claims), at depth `proofs`, the records' bound `recordsBound proofs size` and the part.
+(`aggregationReduction`) is the oracle reduction at the preparation's program and the aggregation
+tree extractor (the salted tree extractor at the node extractor of the guest, the guest decoder's
+bound `decoderBound` and `2^20` claims), at depth `proofs`, the records' bound
+`recordsBound proofs size` and the part.
 
 **`event_wins`**: at a call price `c`, on a salt where the adversary's output within `time`
 steps against Keccak-f[1600] has an accepted root, is aware, its tree has at most `proofs < 2^92`
 distinct nodes, its size is at most `size < 2^124` and the extracted witnesses are not valid, one of
 the four games is won against Keccak-f[1600] by the checked output, within
 `reductionTime G c time proofs size` steps, of the reduction at that game's part of the records.
-The reduction forwards the adversary's run (`forward_run`), then finishes on its output within the
-extraction time (`finish_records`, `extraction_le`); the records it writes weigh at most the
-records' bound (`treeRecords_weight_le`), and checking a part of them takes at most their weight and
-the seed's evaluations (`evaluations_le_weight`, `evaluations_part_le`).
+The reduction forwards the adversary's run (`forward_run`), then finishes on its output, the
+preparation asking for Keccak-f[1600], within the extraction time and `c` steps for each of the
+preparation's calls (`finish_records`, `preparationPrice_le`, `preparationCalls_le`,
+`extraction_le`); the records it writes weigh at most the records' bound
+(`treeRecords_weight_le`), and checking a part of them takes at most their weight and the seed's
+evaluations (`evaluations_le_weight`, `evaluations_part_le`).
 -/
 
 namespace Recursion.Bounded
@@ -54,21 +57,23 @@ noncomputable abbrev aggregationTree (G : SaltedGuest) : TreeExtractor :=
   saltedTreeExtractor G (nodeExtractorOf G acceptedProofSize) decoderBound (2 ^ 20)
 
 /-- **The reduction** for the adversary `A` at `proofs` proofs, size `size` and a part of the
-records: the oracle reduction at the aggregation tree extractor, the depth `proofs`, the records'
-bound and the part. -/
+records: the oracle reduction at the preparation's program, the aggregation tree extractor, the
+depth `proofs`, the records' bound and the part. -/
 noncomputable abbrev aggregationReduction (G : SaltedGuest) (A : OracleProgram)
     (proofs size part : ℕ) : OracleProgram :=
-  oracleReductionProgram A (aggregationTree G).program proofs (recordsBound proofs size) part
+  oracleReductionProgram A Prepare.preparationProgram (aggregationTree G).program proofs
+    (recordsBound proofs size) part
 
 /-- **The reduction's time** for the guest `G` at `callPrice` steps a call:
 `(callPrice + 18) / (callPrice + 1)` steps a step of the adversary's (each of its calls costs it at
 least `callPrice + 1` steps, and the reduction `17` more); the extraction time, the steps of the
-extractor, the records writer and the records checker, which make no calls, and `15` steps of the
-reduction's entry and finish; and `callPrice` steps for each evaluation of checking the records,
-at most the records' bound and the seed's evaluations. -/
+preparation besides its calls' charges and of the extractor, the records writer and the records
+checker, which make no calls, and `17` steps of the reduction's entry and finish; and `callPrice`
+steps for each evaluation of checking the records, at most the records' bound and the seed's
+evaluations, and for each of the preparation's calls, at most `preparationCallsBound size`. -/
 def reductionTime (G : SaltedGuest) (callPrice time proofs size : ℕ) : ℕ :=
-  (callPrice + 18) * time / (callPrice + 1) + extractionTime proofs size + 15 +
-    callPrice * (recordsBound proofs size + seedEvaluations G)
+  (callPrice + 18) * time / (callPrice + 1) + extractionTime proofs size + 17 +
+    callPrice * (recordsBound proofs size + seedEvaluations G + preparationCallsBound size)
 
 /-! ## The games at Keccak-f -/
 
@@ -191,13 +196,22 @@ theorem event_wins (G : SaltedGuest) (hG : G.Correct) (A : OracleProgram)
     unfold recordsBound
     omega
   set records := treeRecords output.toTreeOutput distinct
-  have hx : MachineValue.shift (oracleAdversaryIndex (aggregationTree G).program)
-      (encodeValue (salt, seedUnder G keccakF salt)) =
+  have hx : MachineValue.shift (oracleAdversaryIndex Prepare.preparationProgram
+      (aggregationTree G).program) (encodeValue (salt, seedUnder G keccakF salt)) =
         encodeValue (salt, seedUnder G keccakF salt) :=
     DecodeFixed.fixed _ (decodeValue_encodeValue _)
-  have hresfix : MachineValue.shift (oracleAdversaryIndex (aggregationTree G).program) res = res :=
+  have hresfix : MachineValue.shift (oracleAdversaryIndex Prepare.preparationProgram
+      (aggregationTree G).program) res = res :=
     DecodeFixed.fixed _ ho
-  have hx' := extraction_le G hp hres hs
+  -- The preparation.
+  obtain ⟨rr, rfl, hrs, hrp, hrl⟩ := raw_of_decode _ _ ho
+  have hprep := Prepare.preparationPrice_le rr output.toTreeOutput ho hrs hrl
+  have hcalls : Prepare.preparationCalls rr ≤ preparationCallsBound size := by
+    have := Prepare.preparationCalls_le rr output.toTreeOutput ho hrs hrl
+    unfold preparationCallsBound
+    simp only [sz] at this
+    omega
+  have hx' := extraction_le G rr hp hres hs hprep
   have hev := evaluations_le_weight G records
   -- The reduction at a part, run.
   have hpart : ∀ (part : ℕ) (game : Game) (sel : Records → game.Output),
@@ -207,15 +221,20 @@ theorem event_wins (G : SaltedGuest) (hG : G.Correct) (A : OracleProgram)
       (aggregationReduction G A proofs size part).checkedOutputFor G game c keccakF salt time' =
         some (sel records) := by
     intro part game sel hsel hfield
-    obtain ⟨fs, cF, hfs, hfin, hcF⟩ := finish_records (T := aggregationTree G) (part := part) A
-      ho hext hlen hwd
+    obtain ⟨fs, hfs, hfin⟩ := finish_records (T := aggregationTree G) (part := part)
+      (callPrice := c) A ho hrs hrp hrl hext hlen hwd
     obtain ⟨v, hv, hdv⟩ := hfield fs hfs
-    obtain ⟨tR, hineq, hrunR⟩ := forward_run A (aggregationTree G).program proofs
-      (recordsBound proofs size) part c keccakF hx hrun (by rw [hresfix]; exact hfin v hv)
-    have hcF' : cF + 11 ≤ extractionTime proofs size := by
-      have : cF ≤ saltedTreeBudget G (nodeExtractorOf G acceptedProofSize) decoderBound (2 ^ 20)
-          proofs proofs res.size + writerBudget proofs + checkerBudget (recordsBound proofs size) +
-          21 := hcF
+    obtain ⟨cF, hfinv, hcF⟩ := hfin v hv
+    obtain ⟨tR, hineq, hrunR⟩ := forward_run A Prepare.preparationProgram
+      (aggregationTree G).program proofs (recordsBound proofs size) part c keccakF hx hrun
+      (by rw [hresfix]; exact hfinv)
+    have hcF' : cF + 9 ≤ extractionTime proofs size + c * preparationCallsBound size := by
+      have hm : c * Prepare.preparationCalls rr ≤ c * preparationCallsBound size :=
+        Nat.mul_le_mul_left _ hcalls
+      have : cF ≤ Prepare.preparationPrice rr + c * Prepare.preparationCalls rr +
+          saltedTreeBudget G (nodeExtractorOf G acceptedProofSize) decoderBound (2 ^ 20)
+          proofs proofs (encodeValue rr).size + writerBudget proofs +
+          checkerBudget (recordsBound proofs size) + 31 := hcF
       omega
     refine checkedOutput_part hrunR hdv ?_
     have hF : tR ≤ (c + 18) * time / (c + 1) + cF + 26 := by
@@ -229,9 +248,10 @@ theorem event_wins (G : SaltedGuest) (hG : G.Correct) (A : OracleProgram)
       have h3 : tR - (cF + 26) ≤ (c + 18) * time / (c + 1) :=
         (Nat.le_div_iff_mul_le (Nat.succ_pos c)).mpr (by rw [Nat.mul_comm]; exact h2)
       omega
-    have hchk : c * game.evaluations (sel records) ≤
-        c * (recordsBound proofs size + seedEvaluations G) :=
-      Nat.mul_le_mul_left _ (by omega)
+    have hchk : c * game.evaluations (sel records) + c * preparationCallsBound size ≤
+        c * (recordsBound proofs size + seedEvaluations G + preparationCallsBound size) := by
+      rw [← Nat.mul_add]
+      exact Nat.mul_le_mul_left _ (by omega)
     show _ ≤ reductionTime G c time proofs size
     unfold reductionTime
     omega

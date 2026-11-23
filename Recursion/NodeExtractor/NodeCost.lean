@@ -16,7 +16,8 @@ import all LeanVM.Protocol.Extraction.Fast.SortedMap
 /-!
 # The price of a node's extraction
 
-* `nodeHashC_cost`: the answers under the seed through an index of `D` levels, on an input of at
+* `nodeHashC_cost`: the answers under the seed through an index of one level of at most `2^D − 2`
+  entries, on an input of at
   most `512` bytes: within `nodeHashPrice D W`.
 -/
 
@@ -35,37 +36,15 @@ variable (P : MachineProgram)
 
 /-! ## The answers -/
 
-/-- **A preimage looked up in an index of `D` levels** (leanVM's compiled `preimageIn`). -/
-theorem preimageInC_cost (hP : Includes P Auto.LeanVM.Extraction.Fast.preimageIn.c705.costDeps)
-    (pairs : List (Bytes × Digest)) (hp : ∀ p ∈ pairs, p.1.length < 2 ^ 64) (D W : ℕ)
-    (hW : ∀ x, x ≤ 2 * 2 ^ D → limbCount x ≤ W) (hN : pairs.length + 2 ≤ 2 ^ D) (d : Digest)
-    (len : ℕ) (hlen : len < 2 ^ 64) :
-    machineCost P Auto.LeanVM.Extraction.Fast.preimageIn.c705.costIdx
-        [encodeValue (preimageIndex pairs), encodeValue d, encodeValue len] ≤ lookupPrice D W := by
-  rw [Auto.LeanVM.Extraction.Fast.preimageIn.c705.costEq P hP]
-  obtain ⟨hg, hw⟩ := preimageIndex_good pairs
-  obtain ⟨hlev, hsz⟩ := smGood_levels_le hg (D := D) (by omega)
-  have hget := getPre_cost P (by includes) (preimageIndex pairs) (2 ^ D) W hW
-    (fun l hl ↦ (hsz l hl).1.trans (hsz l hl).2) (preimageIndex_keys pairs hp)
-    (d.toList, len) ⟨by simp, hlen⟩
-  rw [Nat.log2_two_pow] at hget
-  have hlv : (preimageIndex pairs).levels.length * (20 + (162 + 9 * W) * (D + 2)) ≤
-      D * (20 + (162 + 9 * W) * (D + 2)) := Nat.mul_le_mul_right _ hlev
-  unfold lookupPrice
-  simp only [Vector.size_toArray]
-  generalize (preimageIndex pairs).get? (d.toList, len) = o1
-  generalize (preimageIndex pairs).getD (d.toList, len) Hits.none = o2
-  cases o1 <;> cases o2 <;> dsimp only <;> omega
-
-/-- **The answers' price** on an input of at most `512` bytes, through an index of `D` levels. -/
+/-- **The answers' price** on an input of at most `512` bytes, through an index of at most `2^D` entries. -/
 def nodeHashPrice (D W : ℕ) : ℕ := 4 * keccakBlockBudget + lookupPrice D W + 20000
 
 theorem nodeHashC_cost (hP : Includes P nodeHashC.costDeps) (iv : Bytes) (seed : Digest)
-    (st : KeccakState) (pairs : List (Bytes × Digest)) (hp : ∀ p ∈ pairs, p.1.length < 2 ^ 64)
-    (D W : ℕ) (hW : ∀ x, x ≤ 2 * 2 ^ D → limbCount x ≤ W) (hN : pairs.length + 2 ≤ 2 ^ D)
+    (st : KeccakState) (idx : SortedMap (List UInt64 × ℕ) Hits)
+    (D W : ℕ) (hW : ∀ x, x ≤ 2 * 2 ^ D → limbCount x ≤ W) (hidx : OneLevel D idx)
     (x : Bytes) (hx : x.length ≤ 512) :
     machineCost P nodeHashC.costIdx [encodeValue iv, encodeValue seed, encodeValue st,
-      encodeValue (preimageIndex pairs), encodeValue x] ≤ nodeHashPrice D W := by
+      encodeValue idx, encodeValue x] ≤ nodeHashPrice D W := by
   rw [nodeHashC.costEq P hP]
   have c0 := bytesBeq_cost_left P (by includes) x iv
   unfold nodeHashPrice
@@ -73,12 +52,12 @@ theorem nodeHashC_cost (hP : Includes P nodeHashC.costDeps) (iv : Bytes) (seed :
   · omega
   have c1 := length_cost P (by includes) x (by omega)
   have c2 := keyedDigestC_cost P (by includes) st x
-  have c3 := preimageInC_cost P (by includes) pairs hp D W hW hN (keyedDigest st x) x.length
+  have c3 := preimageInC_cost P (by includes) idx D W hW hidx (keyedDigest st x) x.length
     (by omega)
   have c4 : x.length / 136 + 1 ≤ 4 := by omega
   have c5 : (x.length / 136 + 1) * keccakBlockBudget ≤ 4 * keccakBlockBudget :=
     Nat.mul_le_mul_right _ c4
-  generalize preimageIn (preimageIndex pairs) (keyedDigest st x) x.length = o
+  generalize preimageIn idx (keyedDigest st x) x.length = o
   cases o with
   | none => dsimp only; omega
   | some y =>
@@ -144,22 +123,22 @@ theorem replaySC_cost (hP : Includes P replaySC.costDeps) (H : Bytes → Option 
 
 /-! ## The backward pass through the index -/
 
-/-- **The committed words inverted through a preimage index of `D` levels.** -/
-theorem leavesOfRootsC_cost' (hP : Includes P leavesOfRootsC.costDeps) (pairs : List (Bytes × Digest))
-    (hp : ∀ p ∈ pairs, p.1.length < 2 ^ 64) (D W : ℕ) (hW : ∀ x, x ≤ 2 * 2 ^ D → limbCount x ≤ W)
-    (hN : pairs.length + 2 ≤ 2 ^ D) (roots : List (Digest × ℕ × ℕ))
+/-- **The committed words inverted through an index of one level** of at most `2^D − 2` entries. -/
+theorem leavesOfRootsC_cost' (hP : Includes P leavesOfRootsC.costDeps) (idx : SortedMap (List UInt64 × ℕ) Hits)
+    (D W : ℕ) (hW : ∀ x, x ≤ 2 * 2 ^ D → limbCount x ≤ W)
+    (hidx : OneLevel D idx) (roots : List (Digest × ℕ × ℕ))
     (hr : ∀ r ∈ roots, r.2.1 < 64 ∧ r.2.2 < 2 ^ 40) :
-    machineCost P leavesOfRootsC.costIdx [encodeValue (preimageIndex pairs), encodeValue roots] ≤
+    machineCost P leavesOfRootsC.costIdx [encodeValue idx, encodeValue roots] ≤
       inversionsPrice (lookupPrice D W) (roots.map fun r ↦ (r.2.1, r.2.2)) := by
   rw [leavesOfRootsC.costEq P hP]
   have := map_cost_sum P (by includes) _ (.closure leavesOfRootsC.lam0.costIdx
-      [encodeValue (preimageIndex pairs)])
+      [encodeValue idx])
     (fun r ↦ RunsApp.of_spec (leavesOfRootsC.lam0.costSpec P (by includes) _ r))
     (fun r ↦ markedLeavesPrice (lookupPrice D W) r.2.2 r.2.1 + 23) roots
     (fun r hr' ↦ by
       simp only [appCost_fn, List.cons_append, List.nil_append, List.length_cons, List.length_nil]
       rw [leavesOfRootsC.lam0.costEq P (by includes)]
-      have := markedLeavesInC_cost P (by includes) pairs hp D W hW hN r.2.2 r.2.1
+      have := markedLeavesInC_cost P (by includes) idx D W hW hidx r.2.2 r.2.1
         (by have := (hr r hr').2; omega) (hr r hr').1 r.1
       omega)
   unfold inversionsPrice
@@ -170,22 +149,23 @@ theorem leavesOfRootsC_cost' (hP : Includes P leavesOfRootsC.costDeps) (pairs : 
     congr 1
   omega
 
-/-- **The backward pass from the roots through a preimage index of `D` levels.** -/
+/-- **The backward pass from the roots through an index of one level** of at most `2^D − 2`
+entries. -/
 theorem backwardTopC_cost' (hP : Includes P backwardTopC.costDeps) (μ : ℕ) (hμ : μ ≤ 64)
-    (pairs : List (Bytes × Digest)) (hp : ∀ p ∈ pairs, p.1.length < 2 ^ 64) (D W : ℕ)
-    (hW : ∀ x, x ≤ 2 * 2 ^ D → limbCount x ≤ W) (hN : pairs.length + 2 ≤ 2 ^ D)
+    (idx : SortedMap (List UInt64 × ℕ) Hits) (D W : ℕ)
+    (hW : ∀ x, x ≤ 2 * 2 ^ D → limbCount x ≤ W) (hidx : OneLevel D idx)
     (roots : List (Digest × ℕ × ℕ)) (hr : ∀ r ∈ roots, r.2.1 < 64 ∧ r.2.2 < 2 ^ 40)
     (levels : List Whir.Level) (hlev : levels.length ≤ 64) (lfs : List (List E))
     (hF : Fits μ 0 levels lfs) (res : List E) :
-    machineCost P backwardTopC.costIdx [encodeValue μ, encodeValue (preimageIndex pairs),
+    machineCost P backwardTopC.costIdx [encodeValue μ, encodeValue idx,
       encodeValue roots, encodeValue levels, encodeValue lfs, encodeValue res] ≤
       backwardTopPrice μ (lookupPrice D W) (levels.map fun l ↦ (l.fold, l.logInvRate))
         (roots.map fun r ↦ (r.2.1, r.2.2)) res.length := by
   rw [backwardTopC.costEq P hP]
-  have h1 := leavesOfRootsC_cost' P (by includes) pairs hp D W hW hN roots hr
+  have h1 := leavesOfRootsC_cost' P (by includes) idx D W hW hidx roots hr
   have h2 := backwardMC_cost P (by includes) μ hμ levels 0 0 lfs
-    (leavesOfRoots (preimageIndex pairs) roots) res (by omega) hF (commitFits_leavesOfRoots _ hr)
-  have hw : (leavesOfRoots (preimageIndex pairs) roots).map (·.2.1) =
+    (leavesOfRoots idx roots) res (by omega) hF (commitFits_leavesOfRoots _ hr)
+  have hw : (leavesOfRoots idx roots).map (·.2.1) =
       (roots.map fun r ↦ (r.2.1, r.2.2)).map (·.2) := by
     simp [leavesOfRoots, List.map_map, Function.comp_def]
   rw [hw] at h2
@@ -282,11 +262,11 @@ theorem includes_holdsOfStackC (hP : Includes P nodeExtractNC.costDeps) :
     Includes P holdsOfStackC.costDeps := by includes
 
 theorem nodeExtractNC_cost (hP : Includes P nodeExtractNC.costDeps) (iv : Bytes)
-    (prog : LeanIsaProgram) (seed d : Digest) (pairs : List (Bytes × Digest))
-    (hp : ∀ p ∈ pairs, p.1.length < 2 ^ 64) (D W : ℕ) (hW : ∀ x, x ≤ 2 * 2 ^ D → limbCount x ≤ W)
-    (hN : pairs.length + 2 ≤ 2 ^ D) (π : Proof) :
+    (prog : LeanIsaProgram) (seed d : Digest) (idx : SortedMap (List UInt64 × ℕ) Hits)
+    (D W : ℕ) (hW : ∀ x, x ≤ 2 * 2 ^ D → limbCount x ≤ W)
+    (hidx : OneLevel D idx) (π : Proof) :
     machineCost P nodeExtractNC.costIdx [encodeValue iv, encodeValue prog, encodeValue seed,
-      encodeValue d, encodeValue (preimageIndex pairs), encodeValue π] ≤
+      encodeValue d, encodeValue idx, encodeValue π] ≤
       nodePrice (bytecodeWords prog).length D W prog.logSize (proofLimbs π) := by
   rw [nodeExtractNC.costEq P hP]
   have hlen : (bytecodeWords prog).length = 16 * 2 ^ prog.logSize := by
@@ -299,26 +279,26 @@ theorem nodeExtractNC_cost (hP : Includes P nodeExtractNC.costDeps) (iv : Bytes)
     have : 2 ^ prog.logSize ≤ 2 ^ 30 := Nat.pow_le_pow_right (by norm_num) hls
     omega
   have hH : ∀ x, RunsApp P (.closure nodeExtractNC.lam0.costIdx [encodeValue iv, encodeValue seed,
-      encodeValue (preimageIndex pairs), encodeValue (keyState seed)]) [encodeValue x]
-      (encodeValue (nodeHash iv seed (keyState seed) (preimageIndex pairs) x)) :=
+      encodeValue idx, encodeValue (keyState seed)]) [encodeValue x]
+      (encodeValue (nodeHash iv seed (keyState seed) idx x)) :=
     fun x ↦ RunsApp.of_spec (nodeExtractNC.lam0.costSpec P (by includes) _ _ _ _ x)
   have hHc : ∀ x : Bytes, x.length ≤ 512 → appCost P (.closure nodeExtractNC.lam0.costIdx
-      [encodeValue iv, encodeValue seed, encodeValue (preimageIndex pairs),
+      [encodeValue iv, encodeValue seed, encodeValue idx,
         encodeValue (keyState seed)]) [encodeValue x] ≤ nodeHashPrice D W + 10 := by
     intro x hx
     rw [appCost_fn]
     simp only [List.cons_append, List.nil_append, List.length_cons, List.length_nil]
     rw [nodeExtractNC.lam0.costEq P (by includes)]
-    have := nodeHashC_cost P (by includes) iv seed (keyState seed) pairs hp D W hW hN x hx
+    have := nodeHashC_cost P (by includes) iv seed (keyState seed) idx D W hW hidx x hx
     omega
   have c0 := keyStateC_cost P (by includes) seed
   have c1 := bytecodeWordsC_cost P (by includes) prog
-  have c2 := replaySC_cost P (includes_replaySC P hP) (nodeHash iv seed (keyState seed) (preimageIndex pairs))
+  have c2 := replaySC_cost P (includes_replaySC P hP) (nodeHash iv seed (keyState seed) idx)
     (.closure nodeExtractNC.lam0.costIdx [encodeValue iv, encodeValue seed,
-      encodeValue (preimageIndex pairs), encodeValue (keyState seed)]) hH (nodeHashPrice D W + 10)
+      encodeValue idx, encodeValue (keyState seed)]) hH (nodeHashPrice D W + 10)
     hHc (bytecodeWords prog) (BL := (bytecodeWords prog).length) le_rfl hBL seed d π
   unfold nodePrice
-  generalize he : replayS (nodeHash iv seed (keyState seed) (preimageIndex pairs))
+  generalize he : replayS (nodeHash iv seed (keyState seed) idx)
     (bytecodeWords prog) seed d π = o at c2 ⊢
   rcases o with _ | r
   · simp only; omega
@@ -342,13 +322,13 @@ theorem nodeExtractNC_cost (hP : Includes P nodeExtractNC.costDeps) (iv : Bytes)
   rcases lh with _ | level₀
   · simp only; omega
   simp only
-  have c3 := backwardTopC_cost' P (includes_backwardTopC P hP) r.layout.stackLog (by omega) pairs hp
-    D W hW hN r.roots (fun x hx ↦ ⟨hh x hx, by rcases hw x hx with h | h <;> omega⟩) r.levels
+  have c3 := backwardTopC_cost' P (includes_backwardTopC P hP) r.layout.stackLog (by omega) idx
+    D W hW hidx r.roots (fun x hx ↦ ⟨hh x hx, by rcases hw x hx with h | h <;> omega⟩) r.levels
     (by omega) r.out.folds hF r.out.residual
   rw [backwardTopPrice_eq, hhw', hres] at c3
   have c3' : 2 * lookupPrice D W * ((replayHW r.layout.stackLog r.levels).map fun x ↦ 2 ^ x.1).sum ≤
       2 * lookupPrice D W * 2 ^ 29 := Nat.mul_le_mul_left _ hsum
-  generalize ErasureCost.backwardTop r.layout.stackLog (preimageIndex pairs) r.roots r.levels
+  generalize ErasureCost.backwardTop r.layout.stackLog idx r.roots r.levels
     r.out.folds r.out.residual = ob at c3 ⊢
   rcases ob with _ | LA
   · simp only; omega
@@ -364,7 +344,7 @@ theorem nodeExtractNC_cost (hP : Includes P nodeExtractNC.costDeps) (iv : Bytes)
   have c7 := runWithTables_le P (includes_runWithTablesC P hP) prog (publicOfDigest d)
     (layoutLite r.layout) hlf (stackOfArrays r.layout.stackLog (r.layout.stackLog - level₀.fold) LA)
   have c7' := stackRunPrice_mono (ℓ := prog.logSize) hlf.logMemory_le
-  have c8 := Auto.Recursion.NodeExtractor.publicOfDigest.c1474.costEq P (by includes) d
+  have c8 := Auto.Recursion.NodeExtractor.publicOfDigest.c1477.costEq P (by includes) d
   have c9 : max (limbCount r.layout.stackLog) (limbCount level₀.fold) ≤ 1 := by
     have hf6 : level₀.fold < 2 ^ 64 := by
       obtain ⟨-, hlv, -⟩ := ladderOk_of_ladder hlad
@@ -376,13 +356,13 @@ theorem nodeExtractNC_cost (hP : Includes P nodeExtractNC.costDeps) (iv : Bytes)
     rw [limbCount_one (by omega : r.layout.stackLog < 2 ^ 64), limbCount_one hf6]
     simp
   have c8a := ofFnFrom_cost P (by includes) (n := 4) (by norm_num) (fun i ↦ K.ofLane d[i])
-    (.closure Auto.Recursion.NodeExtractor.publicOfDigest.c1474.lam0.costIdx [encodeValue d])
+    (.closure Auto.Recursion.NodeExtractor.publicOfDigest.c1477.lam0.costIdx [encodeValue d])
     (fun i ↦ RunsApp.of_spec
-      (Auto.Recursion.NodeExtractor.publicOfDigest.c1474.lam0.costSpec P (by includes) d i)) 10
+      (Auto.Recursion.NodeExtractor.publicOfDigest.c1477.lam0.costSpec P (by includes) d i)) 10
     (fun i ↦ by
       rw [appCost_fn]
       simp only [List.cons_append, List.nil_append, List.length_cons, List.length_nil]
-      rw [Auto.Recursion.NodeExtractor.publicOfDigest.c1474.lam0.costEq P (by includes)]
+      rw [Auto.Recursion.NodeExtractor.publicOfDigest.c1477.lam0.costEq P (by includes)]
       omega) 0 (Nat.zero_le _)
   rw [ofFnFrom_length] at c8
   have c3'' := c3.trans (Nat.add_le_add c3' hb0)

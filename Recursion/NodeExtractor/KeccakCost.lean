@@ -222,7 +222,7 @@ theorem projectedDC_cost (hP : Includes P projectedDC.costDeps) (mu product : Li
       rw [appCost_fn]
       simp only [List.cons_append, List.nil_append]
       rw [projectedDC.lam0.costEq P (by includes),
-        Auto.Recursion.NodeExtractor.rmfeProjectD.c1342.costEq P (by includes)]
+        Auto.Recursion.NodeExtractor.rmfeProjectD.c1345.costEq P (by includes)]
       have z := listZipWith_le P (by includes) (fun a b ↦ (a, b))
         (.closure inducedWeightDC.lam2.costIdx [])
         (fun a b ↦ RunsApp.of_spec (inducedWeightDC.lam2.costSpec P (by includes) a b)) 5 mu rmfeProjectD
@@ -274,7 +274,7 @@ theorem iotaDC_cost (hP : Includes P iotaDC.costDeps) (step : ℕ) (segments wei
       rw [appCost_fn]
       simp only [List.cons_append, List.nil_append]
       rw [iotaDC.lam0.costEq P (by includes),
-        Auto.Recursion.NodeExtractor.keccakRCD.c1345.costEq P (by includes)]
+        Auto.Recursion.NodeExtractor.keccakRCD.c1348.costEq P (by includes)]
       have hc := getD_lt_of_forall keccakRCD_lt (by norm_num) (12 * (g + 1) - step - 1)
       have g1 := getD_cost_idx P (by includes) keccakRCD (12 * (g + 1) - step - 1) 0 (by omega)
       have g2 := getD_cost P (by includes) segments g 0 (by omega)
@@ -315,7 +315,7 @@ theorem length_powersFrom (base : E) : ∀ (acc : E) (n : ℕ), (powersFrom acc 
 
 theorem instanceWeightsDC_cost (hP : Includes P instanceWeightsDC.costDeps) (x : E) :
     machineCost P instanceWeightsDC.costIdx [encodeValue x] ≤ 200000 := by
-  rw [instanceWeightsDC.costEq P hP, Auto.Recursion.NodeExtractor.rmfeEmbedD.c1349.costEq P
+  rw [instanceWeightsDC.costEq P hP, Auto.Recursion.NodeExtractor.rmfeEmbedD.c1352.costEq P
     (by includes)]
   have p1 := powersC_cost P (by includes) x 24 (by norm_num)
   have hl : (powers x 24).length = 24 := by
@@ -740,12 +740,12 @@ theorem keccakOpenSC_cost (hP : Includes P keccakOpenSC.costDeps) (logSteps : �
     (slotWeightsD (eqKernel (claim.point.drop (logSteps - 4))) claim.weights first count) <;>
     simp only <;> omega
 
-theorem listBeqN_cost (hP : Includes P Auto.List.beq.c1366.costDeps) :
+theorem listBeqN_cost (hP : Includes P Auto.List.beq.c1369.costDeps) :
     ∀ (a b : List ℕ), (∀ x ∈ a, x < 2 ^ 64) → (∀ x ∈ b, x < 2 ^ 64) →
-      machineCost P Auto.List.beq.c1366.costIdx [encodeValue a, encodeValue b] ≤ 20 * a.length + 10
-  | [], b, _, _ => by rw [Auto.List.beq.c1366.costEq_nil P hP]; cases b <;> simp
+      machineCost P Auto.List.beq.c1369.costIdx [encodeValue a, encodeValue b] ≤ 20 * a.length + 10
+  | [], b, _, _ => by rw [Auto.List.beq.c1369.costEq_nil P hP]; cases b <;> simp
   | x :: a, b, ha, hb => by
-    rw [Auto.List.beq.c1366.costEq_cons P hP]
+    rw [Auto.List.beq.c1369.costEq_cons P hP]
     cases b with
     | nil => simp only [List.length_cons]; omega
     | cons y b =>
@@ -755,12 +755,12 @@ theorem listBeqN_cost (hP : Includes P Auto.List.beq.c1366.costDeps) :
         (fun z hz ↦ hb z (List.mem_cons_of_mem _ hz))
       split_ifs <;> omega
 
-theorem listBeqE_cost (hP : Includes P Auto.List.beq.c1369.costDeps) :
-    ∀ (a b : List E), machineCost P Auto.List.beq.c1369.costIdx [encodeValue a, encodeValue b] ≤
+theorem listBeqE_cost (hP : Includes P Auto.List.beq.c1372.costDeps) :
+    ∀ (a b : List E), machineCost P Auto.List.beq.c1372.costIdx [encodeValue a, encodeValue b] ≤
       30 * a.length + 10
-  | [], b => by rw [Auto.List.beq.c1369.costEq_nil P hP]; cases b <;> simp
+  | [], b => by rw [Auto.List.beq.c1372.costEq_nil P hP]; cases b <;> simp
   | x :: a, b => by
-    rw [Auto.List.beq.c1369.costEq_cons P hP]
+    rw [Auto.List.beq.c1372.costEq_cons P hP]
     cases b with
     | nil => simp only [List.length_cons]; omega
     | cons y b =>
@@ -905,8 +905,8 @@ theorem keccakPhaseSC_cost (hP : Includes P keccakPhaseSC.costDeps) (logSteps : 
       keccakPhasePrice N T := by
   rw [keccakPhaseSC.costEq P hP]
   have hko : ∀ x ∈ keccakOutputColumnsD, x < 2 ^ 64 := by decide
-  have hkc : machineCost P Auto.Recursion.NodeExtractor.keccakOutputColumnsD.c1365.costIdx [] ≤ 800 := by
-    rw [Auto.Recursion.NodeExtractor.keccakOutputColumnsD.c1365.costEq P (by includes)]
+  have hkc : machineCost P Auto.Recursion.NodeExtractor.keccakOutputColumnsD.c1368.costIdx [] ≤ 800 := by
+    rw [Auto.Recursion.NodeExtractor.keccakOutputColumnsD.c1368.costEq P (by includes)]
     have hr := rangeLoop_cost P (by includes) 25 [] (by norm_num)
     have hm := map_cost P (by includes) (fun x : ℕ ↦ 113 + x)
       (.closure LeanVM.Cost.Extractor.placementsOfC.lam0.lam0.costIdx [])

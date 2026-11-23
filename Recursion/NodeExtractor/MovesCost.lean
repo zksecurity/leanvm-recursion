@@ -88,15 +88,15 @@ def sampleSPrice : ℕ := squeezeKPrice + 30
 /-- **A round polynomial of `c` coefficients**, in either mode. -/
 def roundPrice (c : ℕ) : ℕ := (c + 1) * (readSPrice + 60) + 400 * c + 1300
 
-theorem pendingLanes_cost (hP : Includes P Auto.LeanVM.Protocol.Compile.pendingLanes.c1162.costDeps)
+theorem pendingLanes_cost (hP : Includes P Auto.LeanVM.Protocol.Compile.pendingLanes.c1165.costDeps)
     (pending : List (E × ℕ)) (h : pending.length ≤ 4) (ht : ∀ p ∈ pending, p.2 < 2 ^ 64) :
-    machineCost P Auto.LeanVM.Protocol.Compile.pendingLanes.c1162.costIdx [encodeValue pending] ≤ 400 := by
-  rw [Auto.LeanVM.Protocol.Compile.pendingLanes.c1162.costEq P hP]
+    machineCost P Auto.LeanVM.Protocol.Compile.pendingLanes.c1165.costIdx [encodeValue pending] ≤ 400 := by
+  rw [Auto.LeanVM.Protocol.Compile.pendingLanes.c1165.costEq P hP]
   have h1 := map_cost P (by includes) _
-    (.closure Auto.LeanVM.Protocol.Compile.pendingLanes.c1162.lam0.costIdx [])
-    (fun a ↦ RunsApp.of_spec (Auto.LeanVM.Protocol.Compile.pendingLanes.c1162.lam0.costSpec P (by includes) a))
+    (.closure Auto.LeanVM.Protocol.Compile.pendingLanes.c1165.lam0.costIdx [])
+    (fun a ↦ RunsApp.of_spec (Auto.LeanVM.Protocol.Compile.pendingLanes.c1165.lam0.costSpec P (by includes) a))
     26 pending (fun a ha ↦ by
-      rw [appCost_fn, List.nil_append, Auto.LeanVM.Protocol.Compile.pendingLanes.c1162.lam0.costEq P (by includes),
+      rw [appCost_fn, List.nil_append, Auto.LeanVM.Protocol.Compile.pendingLanes.c1165.lam0.costEq P (by includes),
         List.length_nil]
       obtain ⟨x, t⟩ := a
       show limbCount t + 23 + 2 + 0 ≤ 26
@@ -107,10 +107,10 @@ theorem pendingLanes_cost (hP : Includes P Auto.LeanVM.Protocol.Compile.pendingL
     (fun _ _ ↦ by simp)
   nlinarith
 
-theorem duplexInput_cost (hP : Includes P Auto.LeanVM.Protocol.Compile.duplexInput.c1160.costDeps)
+theorem duplexInput_cost (hP : Includes P Auto.LeanVM.Protocol.Compile.duplexInput.c1163.costDeps)
     (sp : Sponge) (h : SpongeOk sp) :
-    machineCost P Auto.LeanVM.Protocol.Compile.duplexInput.c1160.costIdx [encodeValue sp] ≤ 17000 := by
-  rw [Auto.LeanVM.Protocol.Compile.duplexInput.c1160.costEq P hP]
+    machineCost P Auto.LeanVM.Protocol.Compile.duplexInput.c1163.costIdx [encodeValue sp] ≤ 17000 := by
+  rw [Auto.LeanVM.Protocol.Compile.duplexInput.c1163.costEq P hP]
   have hpl := pendingLanes_cost P (by includes) sp.pending h.1 h.2
   have hlen : (pendingLanes sp.pending).length ≤ 16 := by
     simp only [pendingLanes, List.length_flatMap, List.length_cons, List.length_nil]
@@ -118,11 +118,11 @@ theorem duplexInput_cost (hP : Includes P Auto.LeanVM.Protocol.Compile.duplexInp
     simp only [List.map_const', List.sum_replicate, smul_eq_mul]
     omega
   have hof := ofFnFrom_cost P (by includes) (n := 25) (by norm_num) _
-    (.closure Auto.LeanVM.Protocol.Compile.duplexInput.c1160.lam0.costIdx [encodeValue sp])
-    (fun i ↦ RunsApp.of_spec (Auto.LeanVM.Protocol.Compile.duplexInput.c1160.lam0.costSpec P (by includes) sp i))
+    (.closure Auto.LeanVM.Protocol.Compile.duplexInput.c1163.lam0.costIdx [encodeValue sp])
+    (fun i ↦ RunsApp.of_spec (Auto.LeanVM.Protocol.Compile.duplexInput.c1163.lam0.costSpec P (by includes) sp i))
     660 (fun i ↦ by
       rw [appCost_fn, List.cons_append, List.nil_append,
-        Auto.LeanVM.Protocol.Compile.duplexInput.c1160.lam0.costEq P (by includes)]
+        Auto.LeanVM.Protocol.Compile.duplexInput.c1163.lam0.costEq P (by includes)]
       have hg := getD_cost P (by includes) (pendingLanes sp.pending) i.val 0 (by omega)
       simp only [List.length_cons, List.length_nil]
       rw [limbs_of_lt (by omega : i.val < 2 ^ 64)]
@@ -161,7 +161,7 @@ theorem absorbKC_cost (hP : Includes P absorbKC.costDeps) (sp : Sponge) (h : Spo
 
 theorem squeezeKC_cost (hP : Includes P squeezeKC.costDeps) (sp : Sponge) (h : SpongeOk sp) :
     machineCost P squeezeKC.costIdx [encodeValue sp] ≤ squeezeKPrice := by
-  rw [squeezeKC.costEq P hP, Auto.LeanVM.Protocol.Compile.challengeOf.c1166.costEq P (by includes)]
+  rw [squeezeKC.costEq P hP, Auto.LeanVM.Protocol.Compile.challengeOf.c1169.costEq P (by includes)]
   have := permKC_cost P (by includes) sp h
   unfold squeezeKPrice
   omega
@@ -203,22 +203,22 @@ theorem readSC_cost (hP : Includes P readSC.costDeps) (s : VerifierProgramState)
   · simp only; unfold readSPrice; omega
   · simp only; have := this x dsObserve; unfold readSPrice; omega
 
-theorem readNS_cost (hP : Includes P Auto.Recursion.NodeExtractor.readNS.c1171.costDeps) :
+theorem readNS_cost (hP : Includes P Auto.Recursion.NodeExtractor.readNS.c1174.costDeps) :
     ∀ (n : ℕ) (s : VerifierProgramState), n < 2 ^ 64 → StateOk s →
-      machineCost P Auto.Recursion.NodeExtractor.readNS.c1171.costIdx [encodeValue n, encodeValue s] ≤
+      machineCost P Auto.Recursion.NodeExtractor.readNS.c1174.costIdx [encodeValue n, encodeValue s] ≤
         (readSPrice + 60) * n + 11
-  | 0, s, _, _ => by rw [Auto.Recursion.NodeExtractor.readNS.c1171.costEq_zero P hP]; omega
+  | 0, s, _, _ => by rw [Auto.Recursion.NodeExtractor.readNS.c1174.costEq_zero P hP]; omega
   | n + 1, s, hn, h => by
-    rw [Auto.Recursion.NodeExtractor.readNS.c1171.costEq_succ P hP, limbs_of_lt hn]
+    rw [Auto.Recursion.NodeExtractor.readNS.c1174.costEq_succ P hP, limbs_of_lt hn]
     have h1 := readSC_cost P (by includes) s h
     rcases hr : readS s with _ | r
     · rw [Auto.Option.bind.c154.costEq_none P (by includes) _ _
-        (fun r ↦ RunsApp.of_spec (Auto.Recursion.NodeExtractor.readNS.c1171.lam0.costSpec P (by includes) n r))]
+        (fun r ↦ RunsApp.of_spec (Auto.Recursion.NodeExtractor.readNS.c1174.lam0.costSpec P (by includes) n r))]
       nlinarith
     · rw [Auto.Option.bind.c154.costEq_some P (by includes) _ _ _
-        (fun r ↦ RunsApp.of_spec (Auto.Recursion.NodeExtractor.readNS.c1171.lam0.costSpec P (by includes) n r)),
+        (fun r ↦ RunsApp.of_spec (Auto.Recursion.NodeExtractor.readNS.c1174.lam0.costSpec P (by includes) n r)),
         appCost_fn, List.cons_append, List.nil_append]
-      erw [Auto.Recursion.NodeExtractor.readNS.c1171.lam0.costEq P (by includes)]
+      erw [Auto.Recursion.NodeExtractor.readNS.c1174.lam0.costEq P (by includes)]
       have h2 := readNS_cost hP n r.2 (by omega) (readS_ok h hr)
       have h3 := optionMap_cost P (by includes) _ (.closure readNSC.lam0.lam0.costIdx [encodeValue r])
         (fun t ↦ RunsApp.of_spec (readNSC.lam0.lam0.costSpec P (by includes) r t)) 20 (readNS n r.2)
@@ -235,13 +235,13 @@ theorem sampleSC_cost (hP : Includes P sampleSC.costDeps) (s : VerifierProgramSt
   unfold sampleSPrice
   omega
 
-theorem sampleNS_cost (hP : Includes P Auto.Recursion.NodeExtractor.sampleNS.c1175.costDeps) :
+theorem sampleNS_cost (hP : Includes P Auto.Recursion.NodeExtractor.sampleNS.c1178.costDeps) :
     ∀ (n : ℕ) (s : VerifierProgramState), n < 2 ^ 64 → StateOk s →
-      machineCost P Auto.Recursion.NodeExtractor.sampleNS.c1175.costIdx [encodeValue n, encodeValue s] ≤
+      machineCost P Auto.Recursion.NodeExtractor.sampleNS.c1178.costIdx [encodeValue n, encodeValue s] ≤
         (sampleSPrice + 30) * n + 9
-  | 0, s, _, _ => by rw [Auto.Recursion.NodeExtractor.sampleNS.c1175.costEq_zero P hP]; omega
+  | 0, s, _, _ => by rw [Auto.Recursion.NodeExtractor.sampleNS.c1178.costEq_zero P hP]; omega
   | n + 1, s, hn, h => by
-    rw [Auto.Recursion.NodeExtractor.sampleNS.c1175.costEq_succ P hP, limbs_of_lt hn]
+    rw [Auto.Recursion.NodeExtractor.sampleNS.c1178.costEq_succ P hP, limbs_of_lt hn]
     have h1 := sampleSC_cost P (by includes) s h
     have h2 := sampleNS_cost hP n (sampleS s).2 (by omega) (sampleS_ok h)
     nlinarith
@@ -469,9 +469,9 @@ theorem eToNat_lt (e : E) : eToNat e < 2 ^ 192 := by
 
 /-! ## The query positions -/
 
-theorem eToNatC_cost (hP : Includes P Auto.LeanVM.Protocol.Verifier.eToNat.c1188.costDeps) (e : E) :
-    machineCost P Auto.LeanVM.Protocol.Verifier.eToNat.c1188.costIdx [encodeValue e] ≤ 40 := by
-  rw [Auto.LeanVM.Protocol.Verifier.eToNat.c1188.costEq P hP]
+theorem eToNatC_cost (hP : Includes P Auto.LeanVM.Protocol.Verifier.eToNat.c1191.costDeps) (e : E) :
+    machineCost P Auto.LeanVM.Protocol.Verifier.eToNat.c1191.costIdx [encodeValue e] ≤ 40 := by
+  rw [Auto.LeanVM.Protocol.Verifier.eToNat.c1191.costEq P hP]
   have h0 : kToNat (e.limb 0) < 2 ^ 64 := (e.limb 0).toBitVec.isLt
   have h1 : kToNat (e.limb 1) < 2 ^ 64 := (e.limb 1).toBitVec.isLt
   have h2 : kToNat (e.limb 2) < 2 ^ 64 := (e.limb 2).toBitVec.isLt
@@ -499,15 +499,15 @@ theorem sampleQueriesS_ok (depth : ℕ) : ∀ (n remaining : ℕ) {s : VerifierP
 /-- **The query positions**, `n` challenges at most. -/
 def sampleQueriesPrice (n : ℕ) : ℕ := (sampleSPrice + 14000) * n + 9
 
-theorem sampleQueriesS_cost (hP : Includes P Auto.Recursion.NodeExtractor.sampleQueriesS.c1190.costDeps)
+theorem sampleQueriesS_cost (hP : Includes P Auto.Recursion.NodeExtractor.sampleQueriesS.c1193.costDeps)
     (depth : ℕ) (hd : depth < 64) :
     ∀ (n remaining : ℕ) (s : VerifierProgramState), n < 2 ^ 64 → remaining < 2 ^ 64 → StateOk s →
-      machineCost P Auto.Recursion.NodeExtractor.sampleQueriesS.c1190.costIdx
+      machineCost P Auto.Recursion.NodeExtractor.sampleQueriesS.c1193.costIdx
         [encodeValue depth, encodeValue n, encodeValue remaining, encodeValue s] ≤ sampleQueriesPrice n
   | 0, _, _, _, _, _ => by
-    rw [Auto.Recursion.NodeExtractor.sampleQueriesS.c1190.costEq_zero P hP]; unfold sampleQueriesPrice; omega
+    rw [Auto.Recursion.NodeExtractor.sampleQueriesS.c1193.costEq_zero P hP]; unfold sampleQueriesPrice; omega
   | n + 1, remaining, s, hn, hr, h => by
-    rw [Auto.Recursion.NodeExtractor.sampleQueriesS.c1190.costEq_succ P hP]
+    rw [Auto.Recursion.NodeExtractor.sampleQueriesS.c1193.costEq_succ P hP]
     rw [limbs_of_lt hn, limbs_of_lt hr]
     split
     · unfold sampleQueriesPrice; nlinarith
@@ -555,16 +555,16 @@ theorem sampleQueriesS_cost (hP : Includes P Auto.Recursion.NodeExtractor.sample
 
 /-! ## The openings -/
 
-/-- Word lists compared (`List.beq`, `beq.c1203`): `16` per word of the first, `10` at the end. -/
-theorem listBeqU64_cost (hP : Includes P Auto.List.beq.c1203.costDeps) :
-    ∀ x y : List UInt64, machineCost P Auto.List.beq.c1203.costIdx [encodeValue x, encodeValue y] ≤
+/-- Word lists compared (`List.beq`, `beq.c1206`): `16` per word of the first, `10` at the end. -/
+theorem listBeqU64_cost (hP : Includes P Auto.List.beq.c1206.costDeps) :
+    ∀ x y : List UInt64, machineCost P Auto.List.beq.c1206.costIdx [encodeValue x, encodeValue y] ≤
       16 * x.length + 10 := by
   intro x
   induction x with
-  | nil => intro y; rw [Auto.List.beq.c1203.costEq P hP]; cases y <;> simp
+  | nil => intro y; rw [Auto.List.beq.c1206.costEq P hP]; cases y <;> simp
   | cons a x ih =>
     intro y
-    rw [Auto.List.beq.c1203.costEq_cons P hP]
+    rw [Auto.List.beq.c1206.costEq_cons P hP]
     cases y with
     | nil => simp
     | cons b y =>
@@ -572,15 +572,15 @@ theorem listBeqU64_cost (hP : Includes P Auto.List.beq.c1203.costDeps) :
       simp only [List.length_cons]
       split_ifs <;> omega
 
-theorem lengthIs_cost (hP : Includes P Auto.Recursion.NodeExtractor.lengthIs.c1192.costDeps)
+theorem lengthIs_cost (hP : Includes P Auto.Recursion.NodeExtractor.lengthIs.c1195.costDeps)
     {α : Type} [MachineEncoding α] :
     ∀ (n : ℕ) (l : List α), n < 2 ^ 64 →
-      machineCost P Auto.Recursion.NodeExtractor.lengthIs.c1192.costIdx [encodeValue n, encodeValue l] ≤
+      machineCost P Auto.Recursion.NodeExtractor.lengthIs.c1195.costIdx [encodeValue n, encodeValue l] ≤
         15 * n + 10
   | 0, l, _ => by
-    rw [Auto.Recursion.NodeExtractor.lengthIs.c1192.costEq_zero P hP]; cases l <;> simp
+    rw [Auto.Recursion.NodeExtractor.lengthIs.c1195.costEq_zero P hP]; cases l <;> simp
   | n + 1, l, hn => by
-    rw [Auto.Recursion.NodeExtractor.lengthIs.c1192.costEq_succ P hP, limbs_of_lt hn]
+    rw [Auto.Recursion.NodeExtractor.lengthIs.c1195.costEq_succ P hP, limbs_of_lt hn]
     cases l with
     | nil => simp only; omega
     | cons x l => have := lengthIs_cost hP n l (by omega); simp only; omega
@@ -595,16 +595,16 @@ theorem shapeOkC_cost (hP : Includes P shapeOkC.costDeps) (height width : ℕ) (
   split <;> omega
 
 /-- **The openings at the positions**, a leaf index of at most `L` limbs. -/
-theorem indicesAre_cost (hP : Includes P Auto.Recursion.NodeExtractor.indicesAre.c1195.costDeps) (L : ℕ) :
+theorem indicesAre_cost (hP : Includes P Auto.Recursion.NodeExtractor.indicesAre.c1198.costDeps) (L : ℕ) :
     ∀ (os : List Opening) (ps : List ℕ), (∀ o ∈ os, limbCount o.leafIndex ≤ L) →
       (∀ p ∈ ps, p < 2 ^ 64) →
-      machineCost P Auto.Recursion.NodeExtractor.indicesAre.c1195.costIdx [encodeValue os, encodeValue ps] ≤
+      machineCost P Auto.Recursion.NodeExtractor.indicesAre.c1198.costIdx [encodeValue os, encodeValue ps] ≤
         (L + 20) * (ps.length + 1) + 7
   | [], ps, _, _ => by
-    rw [Auto.Recursion.NodeExtractor.indicesAre.c1195.costEq_nil P hP]
+    rw [Auto.Recursion.NodeExtractor.indicesAre.c1198.costEq_nil P hP]
     cases ps <;> simp only <;> nlinarith
   | o :: os, ps, hL, hps => by
-    rw [Auto.Recursion.NodeExtractor.indicesAre.c1195.costEq_cons P hP]
+    rw [Auto.Recursion.NodeExtractor.indicesAre.c1198.costEq_cons P hP]
     cases ps with
     | nil => simp only; nlinarith
     | cons p ps =>
@@ -618,15 +618,15 @@ theorem indicesAre_cost (hP : Includes P Auto.Recursion.NodeExtractor.indicesAre
       split <;> nlinarith
 
 /-- **The openings at the positions, when they are**: a leaf index is a position. -/
-theorem indicesAre_cost_true (hP : Includes P Auto.Recursion.NodeExtractor.indicesAre.c1195.costDeps) :
+theorem indicesAre_cost_true (hP : Includes P Auto.Recursion.NodeExtractor.indicesAre.c1198.costDeps) :
     ∀ (os : List Opening) (ps : List ℕ), indicesAre os ps = true → (∀ p ∈ ps, p < 2 ^ 64) →
-      machineCost P Auto.Recursion.NodeExtractor.indicesAre.c1195.costIdx [encodeValue os, encodeValue ps] ≤
+      machineCost P Auto.Recursion.NodeExtractor.indicesAre.c1198.costIdx [encodeValue os, encodeValue ps] ≤
         21 * (ps.length + 1) + 7
   | [], ps, _, _ => by
-    rw [Auto.Recursion.NodeExtractor.indicesAre.c1195.costEq_nil P hP]
+    rw [Auto.Recursion.NodeExtractor.indicesAre.c1198.costEq_nil P hP]
     cases ps <;> simp only <;> omega
   | o :: os, ps, ht, hps => by
-    rw [Auto.Recursion.NodeExtractor.indicesAre.c1195.costEq_cons P hP]
+    rw [Auto.Recursion.NodeExtractor.indicesAre.c1198.costEq_cons P hP]
     cases ps with
     | nil => simp [indicesAre] at ht
     | cons p ps =>
@@ -655,17 +655,17 @@ theorem digestBytes_cost (hP : Includes P Auto.List.flatten.c159.costDeps)
   omega
 
 /-- **A Merkle path climbed**, a hash of `64` bytes at most `Hc`: `Hc + 4200` a sibling. -/
-theorem climbS_cost (hP : Includes P Auto.Recursion.NodeExtractor.climbS.c1198.costDeps)
+theorem climbS_cost (hP : Includes P Auto.Recursion.NodeExtractor.climbS.c1201.costDeps)
     (H : Bytes → Option Digest) (hVal : MachineValue)
     (hH : ∀ x, RunsApp P hVal [encodeValue x] (encodeValue (H x))) (Hc : ℕ)
     (hHc : ∀ x : Bytes, x.length = 64 → appCost P hVal [encodeValue x] ≤ Hc) :
     ∀ (node : Digest) (q : ℕ) (path : List Digest), q < 2 ^ 64 →
-      machineCost P Auto.Recursion.NodeExtractor.climbS.c1198.costIdx
+      machineCost P Auto.Recursion.NodeExtractor.climbS.c1201.costIdx
         [hVal, encodeValue node, encodeValue q, encodeValue path] ≤ path.length * (Hc + 4200) + 5
   | node, q, [], _ => by
-    rw [Auto.Recursion.NodeExtractor.climbS.c1198.costEq_nil P hP H hVal hH]; omega
+    rw [Auto.Recursion.NodeExtractor.climbS.c1201.costEq_nil P hP H hVal hH]; omega
   | node, q, sib :: path, hq => by
-    rw [Auto.Recursion.NodeExtractor.climbS.c1198.costEq_cons P hP H hVal hH, limbs_of_lt hq,
+    rw [Auto.Recursion.NodeExtractor.climbS.c1201.costEq_cons P hP H hVal hH, limbs_of_lt hq,
       limbs_of_lt (by omega : q % 2 < 2 ^ 64)]
     have d1 := digestBytes_cost P (by includes) (by includes) (by includes) node
     have d2 := digestBytes_cost P (by includes) (by includes) (by includes) sib
@@ -676,7 +676,7 @@ theorem climbS_cost (hP : Includes P Auto.Recursion.NodeExtractor.climbS.c1198.c
     rw [ErasureTree.length_digestBytes'] at a1 a2
     have e : (path.length + 1) * (Hc + 4200) = path.length * (Hc + 4200) + (Hc + 4200) := by ring
     have hrec : ∀ parent : Digest,
-        machineCost P Auto.Recursion.NodeExtractor.climbS.c1198.costIdx
+        machineCost P Auto.Recursion.NodeExtractor.climbS.c1201.costIdx
           [hVal, encodeValue parent, encodeValue (q / 2), encodeValue path] ≤
           path.length * (Hc + 4200) + 5 :=
       fun parent ↦ climbS_cost hP H hVal hH Hc hHc parent (q / 2) path (by omega)
@@ -686,13 +686,13 @@ theorem climbS_cost (hP : Includes P Auto.Recursion.NodeExtractor.climbS.c1198.c
       rcases hx : H (digestBytes node ++ digestBytes sib) with _ | parent
       · rw [Auto.Option.bind.c154.costEq_none P (by includes) _ _
           (fun p ↦ RunsApp.of_spec
-            (Auto.Recursion.NodeExtractor.climbS.c1198.lam0.costSpec P (by includes) path H hVal hH q p))]
+            (Auto.Recursion.NodeExtractor.climbS.c1201.lam0.costSpec P (by includes) path H hVal hH q p))]
         omega
       · rw [Auto.Option.bind.c154.costEq_some P (by includes) _ _ _
           (fun p ↦ RunsApp.of_spec
-            (Auto.Recursion.NodeExtractor.climbS.c1198.lam0.costSpec P (by includes) path H hVal hH q p)),
+            (Auto.Recursion.NodeExtractor.climbS.c1201.lam0.costSpec P (by includes) path H hVal hH q p)),
           appCost_fn, List.cons_append, List.cons_append, List.cons_append, List.nil_append]
-        erw [Auto.Recursion.NodeExtractor.climbS.c1198.lam0.costEq P (by includes) path H hVal hH]
+        erw [Auto.Recursion.NodeExtractor.climbS.c1201.lam0.costEq P (by includes) path H hVal hH]
         rw [limbs_of_lt hq]
         have := hrec parent
         simp only [List.length_cons, List.length_nil]
@@ -701,13 +701,13 @@ theorem climbS_cost (hP : Includes P Auto.Recursion.NodeExtractor.climbS.c1198.c
       rcases hx : H (digestBytes sib ++ digestBytes node) with _ | parent
       · rw [Auto.Option.bind.c154.costEq_none P (by includes) _ _
           (fun p ↦ RunsApp.of_spec
-            (Auto.Recursion.NodeExtractor.climbS.c1198.lam0.costSpec P (by includes) path H hVal hH q p))]
+            (Auto.Recursion.NodeExtractor.climbS.c1201.lam0.costSpec P (by includes) path H hVal hH q p))]
         omega
       · rw [Auto.Option.bind.c154.costEq_some P (by includes) _ _ _
           (fun p ↦ RunsApp.of_spec
-            (Auto.Recursion.NodeExtractor.climbS.c1198.lam0.costSpec P (by includes) path H hVal hH q p)),
+            (Auto.Recursion.NodeExtractor.climbS.c1201.lam0.costSpec P (by includes) path H hVal hH q p)),
           appCost_fn, List.cons_append, List.cons_append, List.cons_append, List.nil_append]
-        erw [Auto.Recursion.NodeExtractor.climbS.c1198.lam0.costEq P (by includes) path H hVal hH]
+        erw [Auto.Recursion.NodeExtractor.climbS.c1201.lam0.costEq P (by includes) path H hVal hH]
         rw [limbs_of_lt hq]
         have := hrec parent
         simp only [List.length_cons, List.length_nil]
@@ -778,19 +778,19 @@ theorem openOneSC_cost (hP : Includes P openOneSC.costDeps) (H : Bytes → Optio
     omega
 
 /-- **Every position opened**, one opening each. -/
-theorem openAllS_cost (hP : Includes P Auto.Recursion.NodeExtractor.openAllS.c1208.costDeps)
+theorem openAllS_cost (hP : Includes P Auto.Recursion.NodeExtractor.openAllS.c1211.costDeps)
     (H : Bytes → Option Digest) (hVal : MachineValue)
     (hH : ∀ x, RunsApp P hVal [encodeValue x] (encodeValue (H x))) (Hc : ℕ)
     (hHc : ∀ x : Bytes, x.length ≤ 512 → appCost P hVal [encodeValue x] ≤ Hc)
     (root : Digest) (height width : ℕ) (hh : height < 2 ^ 64) (hw : width ≤ 64) :
     ∀ (ps : List ℕ) (os : List Opening), (∀ p ∈ ps, p < 2 ^ 64) →
-      machineCost P Auto.Recursion.NodeExtractor.openAllS.c1208.costIdx
+      machineCost P Auto.Recursion.NodeExtractor.openAllS.c1211.costIdx
         [hVal, encodeValue root, encodeValue height, encodeValue width, encodeValue ps, encodeValue os] ≤
         ps.length * (openOnePrice height width Hc + 100) + 5
   | [], os, _ => by
-    rw [Auto.Recursion.NodeExtractor.openAllS.c1208.costEq_nil P hP H hVal hH]; omega
+    rw [Auto.Recursion.NodeExtractor.openAllS.c1211.costEq_nil P hP H hVal hH]; omega
   | q :: ps, os, hps => by
-    rw [Auto.Recursion.NodeExtractor.openAllS.c1208.costEq_cons P hP H hVal hH]
+    rw [Auto.Recursion.NodeExtractor.openAllS.c1211.costEq_cons P hP H hVal hH]
     cases os with
     | nil =>
       simp only [List.length_cons]
@@ -806,14 +806,14 @@ theorem openAllS_cost (hP : Includes P Auto.Recursion.NodeExtractor.openAllS.c12
           ps.length * (openOnePrice height width Hc + 100) + (openOnePrice height width Hc + 100) := by ring
       rcases hx : openOneS H root height width q o with _ | ok
       · rw [Auto.Option.bind.c154.costEq_none P (by includes) _ _
-          (fun b ↦ RunsApp.of_spec (Auto.Recursion.NodeExtractor.openAllS.c1208.lam0.costSpec P (by includes)
+          (fun b ↦ RunsApp.of_spec (Auto.Recursion.NodeExtractor.openAllS.c1211.lam0.costSpec P (by includes)
             o os ps H hVal hH root height width b))]
         omega
       · rw [Auto.Option.bind.c154.costEq_some P (by includes) _ _ _
-          (fun b ↦ RunsApp.of_spec (Auto.Recursion.NodeExtractor.openAllS.c1208.lam0.costSpec P (by includes)
+          (fun b ↦ RunsApp.of_spec (Auto.Recursion.NodeExtractor.openAllS.c1211.lam0.costSpec P (by includes)
             o os ps H hVal hH root height width b)), appCost_fn]
         simp only [List.cons_append, List.nil_append, List.length_cons, List.length_nil]
-        erw [Auto.Recursion.NodeExtractor.openAllS.c1208.lam0.costEq P (by includes) o os ps H hVal hH]
+        erw [Auto.Recursion.NodeExtractor.openAllS.c1211.lam0.costEq P (by includes) o os ps H hVal hH]
         have hm := optionMap_cost P (by includes) _
           (.closure openAllSC.lam0.lam0.costIdx [encodeValue o])
           (fun t ↦ RunsApp.of_spec (openAllSC.lam0.lam0.costSpec P (by includes) o t)) 10

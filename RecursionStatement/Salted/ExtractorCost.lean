@@ -16,11 +16,10 @@ Prices are steps of leanVM's cost machine (`Cost.machineCost`), as in
 (`Recursion/ErasureTree/`, pinned in `Recursion/Theorems.lean`); its docstring says what each term
 pays for.
 
-## The index of the list under the keyed hash
+## The index of the listed pairs
 
-* the key's state and, per listed input, the test of its length and, at the lengths the inversions
-  read, its comparison with the IV input, its keyed digest and its entry in leanVM's preimage index,
-  built once, per size of the list (`keyedIndexPrice`).
+* per listed input of a length the inversions read, its share of the index built in one go, per
+  size of the output (`listIndexPrice`).
 
 ## The walk with the node table
 
@@ -32,16 +31,12 @@ namespace Recursion.ErasureCost
 
 @[expose] public section
 
-/-- **The index of the list under the keyed hash, built once** (`keyedIndexOf`), a list of size `S`
-(`MachineValue.size` of its encoding) of at most `2^D` inputs: per `128` of the size, the test of
-an input's length and, at the lengths the inversions read, its comparison with the IV input and
-its keyed digest from the key's state (`keccakBlockBudget + 26400`: a node of `64` bytes, of size
-`130`, the most for its size), and its entry in leanVM's preimage index (leanVM's
-`preimageStepPrice 512 D W` and `11`, one entry per `130` of the size); the key's two blocks once
-(`2·keccakBlockBudget`) and `22`. -/
-def keyedIndexPrice (S D W : ℕ) : ℕ :=
-  S * (keccakBlockBudget + 26400) / 128 + S * (LeanVM.Cost.preimageStepPrice 512 D W + 11) / 128 +
-    2 * keccakBlockBudget + 22
+/-- **The index of the listed pairs, built once** (`buildIndex`), for an output of size `S` and an
+index of at most `2^D` pairs: per `128` of the size, a pair's share of the index built in one go
+(`buildIndexPrice`: its key, the merge sort's `210` a level of `D` levels and the merge of equal
+keys' hits; one pair per `130` of the size, a node of `64` bytes, of size `130`, the smallest input
+the index enters), and `60`. -/
+def listIndexPrice (S D : ℕ) : ℕ := S * (210 * D + 11858) / 128 + 60
 
 /-- **A visit of the walk without the node's decoding**, the table holding at most `N` entries:
 the table's test, `2000` per size of the statement and proof compared and the level's limbs and

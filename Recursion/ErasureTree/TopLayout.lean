@@ -67,7 +67,8 @@ theorem size_ofList (l : List (ℕ × Term)) :
 variable (G : SaltedGuest) (X : NodeExtractor)
 
 theorem treeBodies_indices :
-    (treeBodies G X).map (·.1) = 0 :: decodeIdx :: treePartsC.costDeps.map (·.1) := rfl
+    (treeBodies G X).map (·.1) = 0 :: decodeIdx :: decodeAtIdx :: treePartsC.costDeps.map (·.1) :=
+  rfl
 
 theorem treeParts_mem_lt {i : ℕ} (hi : i ∈ treePartsC.costDeps.map (·.1)) : i < decodeIdx :=
   of_decide_eq_true (List.all_eq_true.1 treeParts_lt i hi)
@@ -75,18 +76,25 @@ theorem treeParts_mem_lt {i : ℕ} (hi : i ∈ treePartsC.costDeps.map (·.1)) :
 theorem treeBodies_nodup : ((treeBodies G X).map (·.1)).Nodup := by
   rw [treeBodies_indices]
   obtain ⟨hpos, hnd⟩ := nodup_of_increasingFrom 0 _ treeParts_increasing
-  refine List.nodup_cons.2 ⟨?_, List.nodup_cons.2 ⟨fun h ↦ ?_, hnd⟩⟩
+  refine List.nodup_cons.2 ⟨?_, List.nodup_cons.2 ⟨fun h ↦ ?_,
+    List.nodup_cons.2 ⟨fun h ↦ ?_, hnd⟩⟩⟩
   · simp only [List.mem_cons, not_or]
-    exact ⟨by decide, fun h ↦ lt_irrefl 0 (hpos 0 h)⟩
-  · exact lt_irrefl _ (treeParts_mem_lt h)
+    exact ⟨by decide, by decide, fun h ↦ lt_irrefl 0 (hpos 0 h)⟩
+  · simp only [List.mem_cons] at h
+    rcases h with h | h
+    · exact absurd h (by decide)
+    · exact lt_irrefl _ (treeParts_mem_lt h)
+  · have := treeParts_mem_lt h
+    unfold decodeAtIdx at h this
+    omega
 
-/-- The bodies' program has `decodeIdx + 1` functions. -/
+/-- The bodies' program has `decodeAtIdx + 1` functions. -/
 theorem size_ofList_treeBodies :
     Array.size (MachineProgram.ofList (treeBodies G X)) = nodeExtractorIdx := by
-  rw [size_ofList, treeBodies_indices, List.foldr_cons, List.foldr_cons]
+  rw [size_ofList, treeBodies_indices, List.foldr_cons, List.foldr_cons, List.foldr_cons]
   have h1 : (treePartsC.costDeps.map (·.1)).foldr max 0 < decodeIdx :=
     foldr_max_lt (by decide) fun x hx ↦ treeParts_mem_lt hx
-  unfold nodeExtractorIdx
+  unfold nodeExtractorIdx decodeAtIdx
   omega
 
 theorem treeProgram_getElem?_left {i : ℕ} (hi : i < nodeExtractorIdx) :
@@ -105,18 +113,23 @@ theorem treeProgram_includes_bodies : Includes (treeProgramOf G X) (treeBodies G
 
 /-- **The program holds the compiled functions.** -/
 theorem treeProgram_includes : Includes (treeProgramOf G X) treePartsC.costDeps :=
-  (treeProgram_includes_bodies G X).mono fun _ hp ↦ List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hp)
+  (treeProgram_includes_bodies G X).mono fun _ hp ↦
+    List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hp))
 
 /-- **Its function `0` is the entry.** -/
-theorem treeProgram_entry :
-    (treeProgramOf G X)[0]? = some (entryBody (encodeValue (ivInput G.program))) :=
+theorem treeProgram_entry : (treeProgramOf G X)[0]? = some entryBody :=
   (treeProgram_includes_bodies G X).get List.mem_cons_self
 
-/-- **Its function `decodeIdx` is the node's decoding.** -/
-theorem treeProgram_decode :
-    (treeProgramOf G X)[decodeIdx]? =
-      some (decodeBody nodeExtractorIdx (decoderIdx X) (encodeValue G.program)) :=
+/-- **Its function `decodeIdx` is a node's decoding.** -/
+theorem treeProgram_decode : (treeProgramOf G X)[decodeIdx]? = some (decodeBody decodeAtIdx) :=
   (treeProgram_includes_bodies G X).get (List.mem_cons_of_mem _ List.mem_cons_self)
+
+/-- **Its function `decodeAtIdx` is the decoding at a digest.** -/
+theorem treeProgram_decodeAt :
+    (treeProgramOf G X)[decodeAtIdx]? =
+      some (decodeAtBody nodeExtractorIdx (decoderIdx X) (encodeValue G.program)) :=
+  (treeProgram_includes_bodies G X).get
+    (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
 
 /-- **It holds the node extractor's program at `nodeExtractorIdx`.** -/
 theorem treeProgram_holdsNodeExtractor : HoldsShifted nodeExtractorIdx X.program (treeProgramOf G X) := by

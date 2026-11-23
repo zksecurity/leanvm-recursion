@@ -21,12 +21,13 @@ public import Recursion.Extractor.StepCap
   the second);
 * `isListIndex_keyedIndexOf`: the index of the list under the keyed hash is an index of the list
   under the seed's answers;
-* **`decodeBody_runs`**: in the tree extractor's program, for a knowledge-sound guest whose
-  decoder decodes within `B` (on the extracted executions, of at most `2^30` steps) and a node
-  extractor that extracts for it, the node's decoding on a
-  statement and a proof returns the node's decoding under the seed (`nodeDecodingAt`), within the
-  statement's digest, the node extractor's price and `B`, and `40`; within its accepted price where
-  the deferring verifier accepts the proof.
+* **`decodeAt_runs`**: in the tree extractor's program, for a knowledge-sound guest whose decoder
+  decodes within `B` (on the extracted executions, of at most `2^30` steps) and a node extractor
+  that extracts for it, the decoding at the statement's digest under the seed on a statement and a
+  proof returns the node's decoding under the seed (`nodeDecodingAt`), within the node extractor's
+  price, `B` and `25`; within its accepted price where the deferring verifier accepts the proof;
+* **`decodeBody_runs`**: a node's decoding, the statement's digest and the decoding at it, within
+  the digest's price and `15` more.
 -/
 
 namespace Recursion.ErasureTree
@@ -58,12 +59,12 @@ theorem extractE_valid₂ {prog : LeanIsaProgram} {input : SecondDigest.PublicIn
   omega
 
 /-- **The index of the list under the keyed hash is an index of the list** under the seed's
-answers, of `D` levels for `|L| + 2 ≤ 2^D`. -/
+answers, of at most `2^D − 2` entries for `|L| + 2 ≤ 2^D`. -/
 theorem isListIndex_keyedIndexOf (prog : LeanIsaProgram) (seed : Digest) (L : List Bytes)
     {D : ℕ} (hD : L.length + 2 ≤ 2 ^ D) :
-    IsListIndex (keyedAnswers prog seed) L D (keyedIndexOf (ivInput prog) seed L) :=
-  ⟨_, rfl, by have := length_keyedEvaluationsOf_le (ivInput prog) seed (keyState seed) L; omega,
-    fun p hp ↦ by have := (mem_keyedEvaluationsOf hp).2; omega,
+    IsListIndex (keyedAnswers prog seed) L D (keyedIndexOf (ivInput prog) seed L) := by
+  obtain ⟨h1, h2, h3⟩ := oneLevel_keyedIndexOf (ivInput prog) seed L hD
+  exact ⟨h1, h2, fun l hl e he ↦ h3 l hl e he,
     fun d _ hlen ↦ keyedIndexOf_lookup prog seed L d ((readLength_iff _).2 hlen)⟩
 
 /-! ## Runs -/
@@ -98,30 +99,23 @@ theorem shift_decoderInput (k : ℕ) (prog : LeanIsaProgram) (t : Execution prog
 
 variable (G : SaltedGuest) (X : NodeExtractor)
 
-/-- **A node's decoding, run**: on a statement `s` and a proof `π`, over the seed, the key's state
-and the index of the list `L`, the node's decoding under the seed, within the statement's digest,
-the node extractor's price and the decoder's bound `B`, and `40`; within the accepted price where
-the deferring verifier accepts `π` for the statement's digest. -/
-theorem decodeBody_runs (hKS : G.KnowledgeSound) {B C : ℕ} (hdec : G.DecodesWithin B C)
+/-- **The decoding at a statement's digest, run**: on the seed, the statement's digest under the
+seed, the index of the list `L`, a statement `s` and a proof `π`, the node's decoding under the
+seed, within the node extractor's price and the decoder's bound `B`, and `25`; within the accepted
+price where the deferring verifier accepts `π` for the statement's digest. -/
+theorem decodeAt_runs (hKS : G.KnowledgeSound) {B C : ℕ} (hdec : G.DecodesWithin B C)
     (hX : X.Extracts G) (seed : Digest) (L : List Bytes) {D : ℕ} (hD : L.length + 2 ≤ 2 ^ D)
     (s : NodeStatement) (π : Proof) :
-    ∃ c, RunsBody (treeProgramOf G X) decodeIdx
-        [encodeValue seed, encodeValue (keyState seed),
+    ∃ c, RunsBody (treeProgramOf G X) decodeAtIdx
+        [encodeValue seed, encodeValue (saltedStatementDigest seed s),
           encodeValue (keyedIndexOf (ivInput G.program) seed L), encodeValue s, encodeValue π]
         (encodeValue (nodeDecodingAt G seed L s π)) c ∧
-      c ≤ machineCost (treeProgramOf G X) saltedDigestOfC.costIdx
-          [encodeValue seed, encodeValue (keyState seed), encodeValue s] +
-        X.price D (encodeValue π).size + B + 40 ∧
+      c ≤ X.price D (encodeValue π).size + B + 25 ∧
       ∀ claim : LeanVM.Protocol.Verifier.BytecodeClaim,
         Id.run (SecondDigest.verifyDeferredWithHash₂ (m := Id) keccakF1600 (keyedHash seed)
           G.bytecode seed (saltedStatementDigest seed s) seed claim π) = true →
-        c ≤ machineCost (treeProgramOf G X) saltedDigestOfC.costIdx
-            [encodeValue seed, encodeValue (keyState seed), encodeValue s] +
-          X.acceptedPrice D + B + 40 := by
-  have hP : Includes (treeProgramOf G X) treePartsC.costDeps := treeProgram_includes G X
+        c ≤ X.acceptedPrice D + B + 25 := by
   have hidx := isListIndex_keyedIndexOf G.program seed L hD
-  have hdig := saltedDigestOfC.costSpec (treeProgramOf G X) (by includes) seed (keyState seed) s
-  rw [saltedDigestOf_eq] at hdig
   obtain ⟨hXo, hXacc⟩ := hX seed (saltedStatementDigest seed s) L D
     (keyedIndexOf (ivInput G.program) seed L) π hidx
   obtain ⟨cX, hrX, hcX⟩ := runsBody_of_outputWithinBudget hXo
@@ -130,8 +124,8 @@ theorem decodeBody_runs (hKS : G.KnowledgeSound) {B C : ℕ} (hdec : G.DecodesWi
   -- the case on the node extractor's output
   have hcase : ∃ cc, Runs (treeProgramOf G X)
       (encodeValue (nodeExtractionAt G seed (saltedStatementDigest seed s) L π) ::
-        encodeValue (saltedStatementDigest seed s) :: encodeValue seed ::
-        encodeValue (keyState seed) :: encodeValue (keyedIndexOf (ivInput G.program) seed L) ::
+        encodeValue seed :: encodeValue (saltedStatementDigest seed s) ::
+        encodeValue (keyedIndexOf (ivInput G.program) seed L) ::
         encodeValue s :: encodeValue π :: [])
       (.case (.position 0) [.constructor 0 [],
         .constructor 1 [.call (decoderIdx X) [.constructor 0 [.literal (encodeValue G.program),
@@ -166,19 +160,58 @@ theorem decodeBody_runs (hKS : G.KnowledgeSound) {B C : ℕ} (hdec : G.DecodesWi
       simp only [List.length_cons, List.length_nil]
       omega
   obtain ⟨cc, hcc, hccB⟩ := hcase
-  have hrun := RunsBody.intro (treeProgram_decode G X)
-    (Runs.letIn (Runs.call (RunsList.cons (Runs.var rfl) (RunsList.cons (Runs.var rfl)
-      (RunsList.cons (Runs.var rfl) RunsList.nil))) hdig)
-      (Runs.letIn (Runs.call (RunsList.cons (Runs.ctor (RunsList.cons (Runs.var rfl)
+  have hrun := RunsBody.intro (treeProgram_decodeAt G X)
+    (vs := [encodeValue seed, encodeValue (saltedStatementDigest seed s),
+      encodeValue (keyedIndexOf (ivInput G.program) seed L), encodeValue s, encodeValue π])
+    (Runs.letIn (Runs.call (RunsList.cons (Runs.ctor (RunsList.cons (Runs.var rfl)
         (RunsList.cons (Runs.var rfl) (RunsList.cons (Runs.var rfl) (RunsList.cons (Runs.var rfl)
-          RunsList.nil))))) RunsList.nil) hrX') hcc))
-  have e : saltedDigestOfC.costIdx = 1178 := rfl
+          RunsList.nil))))) RunsList.nil) hrX') hcc)
   refine ⟨_, hrun, ?_, fun claim hacc ↦ ?_⟩
-  · simp only [List.length_cons, List.length_nil, e] at *
+  · simp only [List.length_cons, List.length_nil] at *
     omega
   · obtain ⟨cX', hrX2, hcX'⟩ := runsBody_of_outputWithinBudget (hXacc claim hacc).1
     have := (RunsBody.unique hrX hrX2).2
-    simp only [List.length_cons, List.length_nil, e] at *
+    simp only [List.length_cons, List.length_nil] at *
+    omega
+
+/-- **A node's decoding, run**: on a statement `s` and a proof `π`, over the seed, the key's state
+and the index of the list `L`, the node's decoding under the seed, within the statement's digest,
+the node extractor's price and the decoder's bound `B`, and `40`; within the accepted price where
+the deferring verifier accepts `π` for the statement's digest. -/
+theorem decodeBody_runs (hKS : G.KnowledgeSound) {B C : ℕ} (hdec : G.DecodesWithin B C)
+    (hX : X.Extracts G) (seed : Digest) (L : List Bytes) {D : ℕ} (hD : L.length + 2 ≤ 2 ^ D)
+    (s : NodeStatement) (π : Proof) :
+    ∃ c, RunsBody (treeProgramOf G X) decodeIdx
+        [encodeValue seed, encodeValue (keyState seed),
+          encodeValue (keyedIndexOf (ivInput G.program) seed L), encodeValue s, encodeValue π]
+        (encodeValue (nodeDecodingAt G seed L s π)) c ∧
+      c ≤ machineCost (treeProgramOf G X) saltedDigestOfC.costIdx
+          [encodeValue seed, encodeValue (keyState seed), encodeValue s] +
+        X.price D (encodeValue π).size + B + 40 ∧
+      ∀ claim : LeanVM.Protocol.Verifier.BytecodeClaim,
+        Id.run (SecondDigest.verifyDeferredWithHash₂ (m := Id) keccakF1600 (keyedHash seed)
+          G.bytecode seed (saltedStatementDigest seed s) seed claim π) = true →
+        c ≤ machineCost (treeProgramOf G X) saltedDigestOfC.costIdx
+            [encodeValue seed, encodeValue (keyState seed), encodeValue s] +
+          X.acceptedPrice D + B + 40 := by
+  have hP : Includes (treeProgramOf G X) treePartsC.costDeps := treeProgram_includes G X
+  have hdig := saltedDigestOfC.costSpec (treeProgramOf G X) (by includes) seed (keyState seed) s
+  rw [saltedDigestOf_eq] at hdig
+  obtain ⟨c, hrun, hc1, hc2⟩ := decodeAt_runs G X hKS hdec hX seed L hD s π
+  have hrun' := RunsBody.intro (treeProgram_decode G X)
+    (vs := [encodeValue seed, encodeValue (keyState seed),
+      encodeValue (keyedIndexOf (ivInput G.program) seed L), encodeValue s, encodeValue π])
+    (Runs.call (RunsList.cons (Runs.var rfl) (RunsList.cons (Runs.call (RunsList.cons
+      (Runs.var rfl) (RunsList.cons (Runs.var rfl) (RunsList.cons (Runs.var rfl) RunsList.nil)))
+        hdig) (RunsList.cons (Runs.var rfl) (RunsList.cons (Runs.var rfl) (RunsList.cons
+          (Runs.var rfl) RunsList.nil))))) hrun)
+  refine ⟨_, hrun', ?_, fun claim hacc ↦ ?_⟩
+  · have e : saltedDigestOfC.costIdx = 1181 := rfl
+    simp only [e] at *
+    omega
+  · have := hc2 claim hacc
+    have e : saltedDigestOfC.costIdx = 1181 := rfl
+    simp only [e] at *
     omega
 
 end

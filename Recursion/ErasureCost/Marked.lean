@@ -13,8 +13,9 @@ public import RecursionStatement.Extractor
 # The marked inversion, compiled
 
 `markedLeaves` (`RecursionStatement/Extractor.lean`) compiled with the lookup as a closure, and
-`markedLeavesIn idx`: the marked leaves through leanVM's preimage index `idx`, whose lookup is
-leanVM's compiled `preimageIn`. The word a root commits to is read off the leaves
+`markedLeavesIn idx`: the marked leaves through an index `idx` of the listed pairs (a sorted map
+from a digest's words and a length to what the pairs answer there), whose lookup is leanVM's compiled
+`preimageIn`. The word a root commits to is read off the leaves
 (`markedWord_eq`).
 -/
 

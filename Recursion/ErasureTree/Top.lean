@@ -14,16 +14,18 @@ public import RecursionStatement.Salted.TreeProgram
 
 For a salted guest `G` and a node extractor `X`, `treeProgramOf G X` is, from index `0`:
 
-* the entry (`entryBody`): on the input `treeExtractorInput seed depth output`, the setup
-  (`setupOf`, the IV input of `G`'s program a literal) on the seed and the output, then the walk
-  (`walk`) from the root statement and proof, `depth` levels down, with the node's decoding a
-  closure of `decodeBody` over the seed, the key's state and the index;
-* the compiled functions (`treePartsC.costDeps`, indices `3` to `1223`);
-* at `decodeIdx = 1224` the node's decoding (`decodeBody`): on a statement and a proof, the
-  statement's digest under the seed (`saltedDigestOf`), the node extractor on the seed, the digest,
-  the index and the proof, and on an execution `t` it returns, `some` of the guest decoder's output
-  on `G`'s program (a literal) and `t`;
-* from `nodeExtractorIdx = 1225` the node extractor's program, shifted there;
+* the entry (`entryBody`): on the input `treeExtractorInput seed depth prepared`, the setup
+  (`setupOf`) on the prepared output, the root's decoding at the root statement's digest that the
+  prepared output holds, then the walk from the decoded root (`walkFrom`), `depth` levels down,
+  with a node's decoding a closure of `decodeBody` over the seed, the key's state and the index;
+* the compiled functions (`treePartsC.costDeps`, indices `3` to `treePartsC.costIdx`);
+* at `decodeIdx` a node's decoding (`decodeBody`): on a statement and a proof, the statement's
+  digest under the seed (`saltedDigestOf`), then the decoding at a digest;
+* at `decodeAtIdx` the decoding at a digest (`decodeAtBody`): on the seed, a statement digest, the
+  index, a statement and a proof, the node extractor on the seed, the digest, the index and the
+  proof, and on an execution `t` it returns, `some` of the guest decoder's output on `G`'s program
+  (a literal) and `t`;
+* from `nodeExtractorIdx` the node extractor's program, shifted there;
 * after it the guest's decoder program, shifted there.
 -/
 
@@ -34,41 +36,50 @@ open Recursion.Salted
 
 public section
 
-/-- The index of the node's decoding. -/
-@[expose] def decodeIdx : ℕ := 1224
+/-- The index of a node's decoding. -/
+@[expose] def decodeIdx : ℕ := treePartsC.costIdx + 1
+
+/-- The index of the decoding at a digest. -/
+@[expose] def decodeAtIdx : ℕ := decodeIdx + 1
 
 /-- The index of the node extractor's function `0`. -/
-@[expose] def nodeExtractorIdx : ℕ := decodeIdx + 1
+@[expose] def nodeExtractorIdx : ℕ := decodeAtIdx + 1
 
-/-- **The entry**: the input's seed, depth and output; the setup on the seed and the output, the
-IV input `ivEnc` a literal; then the walk with the decoding's closure over the seed, the key's state
-and the index. -/
-@[expose] def entryBody (ivEnc : MachineValue) : Term :=
+/-- **The entry**: the input's seed, depth and prepared output; the setup on the prepared output;
+the decoding at the root statement's digest of the root; then the walk from the decoded root with
+the decoding's closure over the seed, the key's state and the index. -/
+@[expose] def entryBody : Term :=
   .case (.position 0) [
-    .letIn (.call setupOfC.costIdx [.literal ivEnc, .position 0, .position 2])
+    .letIn (.call setupOfC.costIdx [.position 2])
       (.case (.position 0) [
-        .call walkC.costIdx [.closure decodeIdx [.position 5, .position 2, .position 3],
-          .position 6, .position 0, .position 1]])]
+        .call walkFromC.costIdx [.closure decodeIdx [.position 6, .position 2, .position 3],
+          .call decodeAtIdx [.position 6, .position 4, .position 3, .position 0, .position 1],
+          .position 7, .position 0, .position 1]])]
 
 /-- **A node's decoding**, over the seed, the key's state and the index, on a statement and a
-proof: the statement's digest under the seed, the node extractor at `kX` on the seed, the digest,
-the index and the proof, and on an execution it returns the decoder at `kD` on the guest program
-`progEnc` and the execution. -/
-@[expose] def decodeBody (kX kD : ℕ) (progEnc : MachineValue) : Term :=
-  .letIn (.call saltedDigestOfC.costIdx [.position 0, .position 1, .position 3])
-    (.letIn (.call kX [.constructor 0 [.position 1, .position 0, .position 3, .position 5]])
-      (.case (.position 0) [.constructor 0 [],
-        .constructor 1 [.call kD [.constructor 0 [.literal progEnc, .position 0]]]]))
+proof: the decoding at `kAt` at the statement's digest under the seed. -/
+@[expose] def decodeBody (kAt : ℕ) : Term :=
+  .call kAt [.position 0, .call saltedDigestOfC.costIdx [.position 0, .position 1, .position 3],
+    .position 2, .position 3, .position 4]
+
+/-- **The decoding at a digest**, on the seed, a statement digest, the index, a statement and a
+proof: the node extractor at `kX` on the seed, the digest, the index and the proof, and on an
+execution it returns the decoder at `kD` on the guest program `progEnc` and the execution. -/
+@[expose] def decodeAtBody (kX kD : ℕ) (progEnc : MachineValue) : Term :=
+  .letIn (.call kX [.constructor 0 [.position 0, .position 1, .position 2, .position 4]])
+    (.case (.position 0) [.constructor 0 [],
+      .constructor 1 [.call kD [.constructor 0 [.literal progEnc, .position 0]]]])
 
 variable (G : SaltedGuest) (X : NodeExtractor)
 
 /-- The index of the guest decoder's function `0`. -/
 @[expose] def decoderIdx : ℕ := nodeExtractorIdx + Array.size X.program
 
-/-- The bodies at their indices: the entry, the node's decoding, the compiled functions. -/
+/-- The bodies at their indices: the entry, a node's decoding, the decoding at a digest, the
+compiled functions. -/
 @[expose] def treeBodies : List (ℕ × Term) :=
-  (0, entryBody (encodeValue (ivInput G.program))) ::
-    (decodeIdx, decodeBody nodeExtractorIdx (decoderIdx X) (encodeValue G.program)) ::
+  (0, entryBody) :: (decodeIdx, decodeBody decodeAtIdx) ::
+    (decodeAtIdx, decodeAtBody nodeExtractorIdx (decoderIdx X) (encodeValue G.program)) ::
     treePartsC.costDeps
 
 /-- **The salted tree extractor's program**: the bodies, then the node extractor's program and

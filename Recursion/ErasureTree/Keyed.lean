@@ -1,7 +1,7 @@
 /-
   Recursion.ErasureTree.Keyed
 
-  The index of the list under the keyed hash, built once, compiled.
+  The keyed hash from the key's state, compiled, and the index of the list under it.
 -/
 
 module
@@ -10,16 +10,16 @@ public import Recursion.ErasureCost.Backward
 public import LeanVM.Salted.Hash
 
 /-!
-# The index of the list under the keyed hash, compiled
+# The keyed hash and the index of the list under it
 
 The keyed hash under a seed is Keccak-256 of the seed's `32` bytes, `240` zero bytes and the
 message (`keyedInput`): the key and the zeros are two whole blocks of `136` bytes. Their state
 (`keyState seed`, two Keccak-f[1600] calls) is computed once, and every digest of a listed input
 starts from it (`keyedDigest`), so a digest takes the blocks of the message alone.
 
-`keyedIndexOf iv seed L`: leanVM's preimage index of the listed inputs of the lengths the
-inversions read (`readLength`: `64`, `384` or `512` bytes), each with its answer under the seed: the
-seed at the IV input `iv`, the keyed digest elsewhere (`keyedEvaluationsOf`). Its lookup at those
+`keyedIndexOf iv seed L`: the index built in one go (`buildIndex`) of the listed inputs of the
+lengths the inversions read (`readLength`: `64`, `384` or `512` bytes), each with its answer under
+the seed: the seed at the IV input `iv`, the keyed digest elsewhere (`keyedEvaluationsOf`). Its lookup at those
 lengths is the list's index under the seed's answers, `listIndex (keyedAnswers prog seed) L`
 (`keyedIndexOf_lookup`, `Recursion/ErasureTree/KeyedCost.lean`).
 -/
@@ -58,11 +58,11 @@ than `512` bytes is passed over after reading `513` of them. -/
       (x, if x = iv then seed else keyedDigest st x) :: keyedEvaluationsOf iv seed st L
     else keyedEvaluationsOf iv seed st L
 
-/-- **The index of the list under `seed`**, the IV input being `iv`: the preimage index of its
-inputs of the lengths the inversions read with their answers. -/
+/-- **The index of the list under `seed`**, the IV input being `iv`: the index built in one go of
+its inputs of the lengths the inversions read with their answers. -/
 @[expose] def keyedIndexOf (iv : Bytes) (seed : Digest) (L : List Bytes) :
     SortedMap (List UInt64 × ℕ) Hits :=
-  preimageIndex (keyedEvaluationsOf iv seed (keyState seed) L)
+  ErasureCost.buildIndex (keyedEvaluationsOf iv seed (keyState seed) L)
 
 /-! ## The key's state -/
 
@@ -98,8 +98,6 @@ theorem keyedDigest_eq (seed : Digest) (x : Bytes) :
 cost_compile readLengthC := readLength
 cost_compile keyStateC := keyState
 cost_compile keyedDigestC := keyedDigest
-cost_compile keyedEvaluationsOfC measure fun _ _ _ l ↦ l.length := keyedEvaluationsOf
-cost_compile keyedIndexOfC := keyedIndexOf
 
 end
 
