@@ -41,3 +41,137 @@ and one for each captured value; no step computes Keccak-f[1600].
 The oracle reduction runs the preparation on the adversary's output with a continuation that runs
 the tree extractor, the records writer and the records checker (`reductionFinish`).
 -/
+
+namespace Recursion.Prepare
+
+open LeanVM LeanVM.Cost LeanVM.Cost.Bounds LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
+open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Node
+open Recursion.TreeProgram Recursion.ErasureTree Recursion.Salted Common
+
+public section
+
+/-! ## The layout -/
+
+/-- The index of the sponge's loop; its resumption, the hashing, its resumption and the
+preparation's three continuations follow. -/
+@[expose] def loopIdx : ℕ := 1300
+
+/-- The sponge's resumption. -/
+@[expose] def blocksResumeIdx : ℕ := 1301
+
+/-- The hashing of a list. -/
+@[expose] def hashIdx : ℕ := 1302
+
+/-- The hashing's resumption. -/
+@[expose] def hashResumeIdx : ℕ := 1303
+
+/-- The continuation after the key's state. -/
+@[expose] def afterKeyIdx : ℕ := 1304
+
+/-- The continuation after the hashing of the list and the claim lists. -/
+@[expose] def afterHashIdx : ℕ := 1305
+
+/-- The continuation after the root statement's digest. -/
+@[expose] def afterRootIdx : ℕ := 1306
+
+/-- The zero state's encoding. -/
+@[expose] def zeroStateEnc : MachineValue := encodeValue (Vector.replicate 25 0 : KeccakState)
+
+/-- The empty accumulator's encoding. -/
+@[expose] def nilAccEnc : MachineValue := encodeValue ([] : List (Bytes × Digest))
+
+/-! ## The bodies, their indices raised by `o` -/
+
+/-- **The standalone entry**, on the seed and the raw output (position `0`): the preparation on
+them with the continuation `done`. -/
+@[expose] def entryBody (o : ℕ) : Term :=
+  .case (.position 0) [.call (1 + o) [.closure (2 + o) [], .position 0, .position 1]]
+
+/-- **The standalone continuation**: the prepared output as the result. -/
+@[expose] def doneBody : Term := .constructor 0 [.position 0]
+
+/-- **The preparation's start**, on a continuation (position `0`), the seed (`1`) and the raw
+output (`2`): the output normalized, then the sponge's loop on the key's blocks from the zero state,
+its continuation `afterKey` over the continuation, the seed and the normalized output. -/
+@[expose] def startBody (o : ℕ) : Term :=
+  .letIn (.call (normOfC.costIdx + o) [.position 2])
+    (.call (loopIdx + o) [.closure (afterKeyIdx + o) [.position 1, .position 2, .position 0],
+      .literal zeroStateEnc, .call (keyBlocksC.costIdx + o) [.position 2]])
+
+/-- **After the key's state**, on the continuation, the seed, the normalized output and the key's
+state: the hashing of the listed inputs and the claim lists from the key's state, its continuation
+`afterHash` over the four. -/
+@[expose] def afterKeyBody (o : ℕ) : Term :=
+  .call (hashIdx + o) [.closure (afterHashIdx + o) [.position 0, .position 1, .position 2,
+      .position 3],
+    .position 3, .call (jobsOfC.costIdx + o) [.position 2], .literal nilAccEnc]
+
+/-- **After the hashing**, on the continuation, the seed, the normalized output, the key's state and
+the accumulator: the sponge's loop on the root statement's blocks from the zero state, its
+continuation `afterRoot` over the continuation, the normalized output, the key's state and the
+accumulator. -/
+@[expose] def afterHashBody (o : ℕ) : Term :=
+  .call (loopIdx + o) [.closure (afterRootIdx + o) [.position 0, .position 2, .position 3,
+      .position 4],
+    .literal zeroStateEnc, .call (rootBlocksOfC.costIdx + o) [.position 1, .position 2, .position 4]]
+
+/-- **After the root statement's digest**, on the continuation, the normalized output, the key's
+state, the accumulator and the root statement's final state: the continuation on the prepared
+output. -/
+@[expose] def afterRootBody (o : ℕ) : Term :=
+  .applyClosure (.position 0) [.call (preparedOfC.costIdx + o)
+    [.position 1, .position 2, .position 3, .position 4]]
+
+/-- **The preparation's bodies**: the standalone entry, the start and the standalone continuation at
+`0`, `1` and `2`, the compiled parts, then the loops and the continuations. -/
+@[expose] def preparationBodies : List (ℕ × Term) :=
+  [(0, entryBody 0), (1, startBody 0), (2, doneBody)] ++ prepPartsC.costDeps ++
+    [(loopIdx, blocksLoopBody (xorBlockArrC.costIdx + 0) (blocksResumeIdx + 0)),
+     (blocksResumeIdx, blocksResumeBody (loopIdx + 0)),
+     (hashIdx, hashAllBody (loopIdx + 0) (toBlocksC.costIdx + 0) (hashResumeIdx + 0)),
+     (hashResumeIdx, hashResumeBody (hashIdx + 0) (stateDigestC.costIdx + 0)),
+     (afterKeyIdx, afterKeyBody 0), (afterHashIdx, afterHashBody 0), (afterRootIdx, afterRootBody 0)]
+
+/-- **The preparation's program.** Function `1` is the preparation on a continuation, the seed and
+the raw output; function `0` runs it on the seed and the raw output and returns the prepared
+output. -/
+@[expose] def preparationProgram : MachineProgram := MachineProgram.ofList preparationBodies
+
+theorem preparationBodies_nodup : (preparationBodies.map (·.1)).Nodup := by
+  decide +kernel
+
+theorem preparation_includes : Includes preparationProgram preparationBodies :=
+  includes_ofList _ preparationBodies_nodup
+
+theorem preparation_includesParts : Includes preparationProgram prepPartsC.costDeps :=
+  preparation_includes.mono fun _ hp ↦ List.mem_append_left _ (List.mem_append_right _ hp)
+
+/-! ## The preparation's value -/
+
+/-- **The prepared output under the permutation `f`**: the raw output normalized; the key's state,
+the sponge on the key's blocks from the zero state; the hashing's accumulator of the listed inputs
+and the claim lists from the key's state; the sponge on the root statement's blocks from the zero
+state. -/
+@[expose] def preparedWith (f : KeccakState → KeccakState) (seed : Digest) (r : RawOutput) :
+    PreparedOutput :=
+  let n := normOf r
+  let st := spongeWith f (Vector.replicate 25 0) (keyBlocks seed)
+  let acc := hashAcc f st (jobsOf n) []
+  preparedOf n st acc (spongeWith f (Vector.replicate 25 0) (rootBlocksOf seed n acc))
+
+/-- **The preparation's price** on a raw output, besides the continuation: the normalization, the
+key's blocks, the hashing's inputs and their hashing, the root statement's blocks and their
+sponge, the prepared output, and the bodies' own steps. -/
+@[expose] def preparationPrice (r : RawOutput) : ℕ :=
+  let n := normOf r
+  250 * sz r + 6000 + 2 * (blockStepPrice + 3) +
+    (41 * sz n.2.2 + 3201 * (n.1.claims.xmss.length + n.1.claims.sphincs.length) + 35) +
+    ((jobsOf n).map jobStepPrice).sum +
+    (1856 * n.1.deferredClaim.cells.length +
+      ((24 * n.1.deferredClaim.cells.length + 152) / 136 + 1) * 11351 + 15000) +
+    ((24 * n.1.deferredClaim.cells.length + 152) / 136 + 1) * (blockStepPrice + 3) +
+    (11 * (jobsOf n).length + 65) + 200
+
+end
+
+end Recursion.Prepare
