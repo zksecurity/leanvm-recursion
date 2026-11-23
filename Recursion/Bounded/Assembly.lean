@@ -417,7 +417,10 @@ theorem aggregationWork_le (G : SaltedGuest) {c time proofs size : ℕ} (hc : 16
     (hWork : (time + 2 ^ 55 * proofs + 2 ^ 12 * size) / c + 2 ^ 25 * proofs + 2 * size ≤
       2 ^ 100) :
     aggregationWorkFor G c time proofs size ≤ 2 ^ 106 := by
-  have h := aggregationWork_mul_le G (time := time) (size := size) hc hp1 hProofs (by omega) hSeed
+  have hs : size ≤ 2 ^ 99 := by
+    have := (Nat.le_add_left (2 * size) _).trans hWork
+    omega
+  have h := aggregationWork_mul_le G (time := time) (size := size) hc hp1 hProofs hs hSeed
   generalize hq : (time + 2 ^ 55 * proofs + 2 ^ 12 * size) / c = q at hWork
   have hV : time + 2 ^ 55 * proofs + 2 ^ 12 * size < c * (2 ^ 100 + 1) := by
     have := Nat.lt_mul_div_succ (time + 2 ^ 55 * proofs + 2 ^ 12 * size) (by omega : 0 < c)
@@ -446,8 +449,10 @@ theorem exact_le_line (G : SaltedGuest) {c time proofs size S : ℕ} (hc : 16 �
         2⁻¹ ^ 124 := by
   set W := aggregationWorkFor G c time proofs size
   have hW := aggregationWork_le G hc hp1 hProofs hSeed hWork
-  have hmul := aggregationWork_mul_le G (time := time) (size := size) hc hp1 hProofs
-    (by omega) hSeed
+  have hs : size ≤ 2 ^ 99 := by
+    have := (Nat.le_add_left (2 * size) _).trans hWork
+    omega
+  have hmul := aggregationWork_mul_le G (time := time) (size := size) hc hp1 hProofs hs hSeed
   refine (exact_le_work hW hS).trans ?_
   have hc0 : (c : ℝ≥0∞) ≠ 0 := by exact_mod_cast (show c ≠ 0 by omega)
   have hct : (c : ℝ≥0∞) ≠ ⊤ := ENNReal.natCast_ne_top c
