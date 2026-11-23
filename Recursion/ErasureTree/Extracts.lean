@@ -18,11 +18,14 @@ public import Recursion.TreeProgram.Run
   `saltedTreeBudget G X B C`;
 * `nodeDecodingAt_explains`: a node's decoding under the seed explains the node's public input,
   for a knowledge-sound guest, its children's statements within `C` claims;
+* `listedPairs_eq`, `indexOf_preparedOutput`, `keyStateUnder_eq`: the prepared output's listed
+  pairs are the listed inputs with their answers under the seed, its index is the index of the list
+  under the keyed hash and its key's state is `keyState`;
 * **`saltedTreeExtractor_extracts`**: for a knowledge-sound guest whose decoder decodes within
   `B` and `C` and a node extractor that extracts for it, the program, run on the seed, the depth
-  and an output that parses as a tree output whose tree has at most `nodes` distinct nodes, within
-  the budget at the depth, `nodes` and the output's size, outputs a list of the tree's distinct
-  nodes.
+  and the prepared output of an output that parses as a tree output whose tree has at most `nodes`
+  distinct nodes, within the budget at the depth, `nodes` and the output's size, outputs a list of
+  the tree's distinct nodes.
 -/
 
 namespace Recursion.ErasureTree
@@ -152,30 +155,19 @@ theorem childKey_bounds {s : NodeStatement} {π : Proof} (hk : ChildKey G C seed
     omega
 
 include hKS hdec hX hL in
-/-- **The root's decoding**, its statement and proof of size at most `size`: within
-`rootDecodingPrice`. -/
-theorem root_bounds {s : NodeStatement} {π : Proof} (hroot : sz s + sz π ≤ size) :
-    appCost (treeProgramOf G X) (decodeVal G seed L) [encodeValue s, encodeValue π] ≤
-      rootDecodingPrice X B size := by
-  have hP : Includes (treeProgramOf G X) treePartsC.costDeps := treeProgram_includes G X
+/-- **The root's decoding** at the statement's digest, its statement and proof of size at most
+`size`: within `rootDecodingPrice` but `18`. -/
+theorem root_runs {s : NodeStatement} {π : Proof} (hroot : sz s + sz π ≤ size) :
+    ∃ c, RunsBody (treeProgramOf G X) decodeAtIdx
+        [encodeValue seed, encodeValue (saltedStatementDigest seed s),
+          encodeValue (keyedIndexOf (ivInput G.program) seed L), encodeValue s, encodeValue π]
+        (encodeValue (nodeDecodingAt G seed L s π)) c ∧ c + 18 ≤ rootDecodingPrice X B size := by
   have hD := list_fits size hL
-  obtain ⟨c, hrun, hc1, -⟩ := decodeBody_runs G X hKS hdec hX seed L hD s π
-  have happ : appCost (treeProgramOf G X) (decodeVal G seed L) [encodeValue s, encodeValue π] =
-      c + 3 := by
-    rw [appCost_fn, List.cons_append, List.cons_append, List.cons_append, List.nil_append,
-      machineCost_eq hrun]
-    rfl
-  have hcl := claims_mul_le_sz s
-  have hdig := saltedDigestOfC_cost (treeProgramOf G X) (by includes) seed (keyState seed) s
-    (N := size / 6) (M := size / 5 + 1)
-    (by rw [Nat.le_div_iff_mul_le (by norm_num)]; omega)
-    (by rw [length_cells]; have : s.deferredClaim.bytecodePoint.length ≤ size / 5 := by
-          rw [Nat.le_div_iff_mul_le (by norm_num)]; omega
-        omega)
+  obtain ⟨c, hrun, hc1, -⟩ := decodeAt_runs G X hKS hdec hX seed L hD s π
   have hm := X.price_mono (show (indexLevels size, (encodeValue π).size) ≤ (indexLevels size, size)
     from ⟨le_rfl, by simp only [sz] at hroot; omega⟩)
   simp only at hm
-  rw [happ]
+  refine ⟨c, hrun, ?_⟩
   unfold rootDecodingPrice
   omega
 
@@ -213,6 +205,66 @@ theorem walkNodes_meets (hKS : G.KnowledgeSound) {B C : ℕ} (hdec : G.DecodesWi
   subst hd
   exact (mem_extractNodes_succ _).2 (Or.inr ⟨w, hw, ch, hc, hm⟩)
 
+/-! ## The prepared output -/
+
+theorem length_ivInput (prog : LeanIsaProgram) :
+    (ivInput prog).length = 9 + 8 * (bytecodeWords prog).length := by
+  have h9 : Verifier.versionTag.length = 9 := by
+    simp [Verifier.versionTag]
+    decide +kernel
+  have hk : ∀ k : K, k.toBytes.length = 8 := fun k ↦ by simp [K.toBytes]
+  simp only [ivInput, List.length_append, h9, List.length_flatMap, hk, List.map_const',
+    List.sum_replicate, smul_eq_mul]
+  ring
+
+theorem lengthLe_readLength_iff (x : Bytes) :
+    (lengthLe 512 x && readLength x.length) = decide (x.length = 64 ∨ x.length = 384 ∨
+      x.length = 512) := by
+  rw [Bool.eq_iff_iff, Bool.and_eq_true, lengthLe_eq, decide_eq_true_eq, readLength_iff,
+    decide_eq_true_eq]
+  omega
+
+/-- **The listed inputs with their keyed digests**: at an IV input of a length the inversions do
+not read, the listed inputs of those lengths with their keyed digests from `st`. -/
+theorem keyedEvaluationsOf_eq_map {iv : Bytes} (hiv : readLength iv.length = false) (seed : Digest)
+    (st : KeccakState) : ∀ L : List Bytes,
+    keyedEvaluationsOf iv seed st L =
+      (L.filter fun x ↦ x.length = 64 ∨ x.length = 384 ∨ x.length = 512).map
+        fun x ↦ (x, keyedDigest st x)
+  | [] => rfl
+  | x :: L => by
+    rw [keyedEvaluationsOf, List.filter_cons, keyedEvaluationsOf_eq_map hiv seed st L,
+      lengthLe_readLength_iff]
+    by_cases h : x.length = 64 ∨ x.length = 384 ∨ x.length = 512
+    · have hx : x ≠ iv := by
+        rintro rfl
+        rw [(readLength_iff _).2 h] at hiv
+        cases hiv
+      simp [h, hx]
+    · simp [h]
+
+theorem readLength_ivInput (prog : LeanIsaProgram) : readLength (ivInput prog).length = false := by
+  rw [length_ivInput]
+  cases h : readLength (9 + 8 * (bytecodeWords prog).length)
+  · rfl
+  · rcases (readLength_iff _).1 h with h | h | h <;> omega
+
+theorem keyStateUnder_eq (seed : Digest) : keyStateUnder seed = keyState seed := rfl
+
+/-- **The prepared output's listed pairs** are the guest's listed inputs with their answers under
+the seed. -/
+theorem listedPairs_eq (G : SaltedGuest) (seed : Digest) (o : TreeOutput) :
+    (preparedOutput seed o).2.2.2.1 =
+      keyedEvaluationsOf (ivInput G.program) seed (keyState seed) o.list := by
+  rw [keyedEvaluationsOf_eq_map (readLength_ivInput G.program)]
+  simp only [preparedOutput, keyedDigest_eq]
+
+/-- **The prepared output's index** is the index of the list under the keyed hash. -/
+theorem indexOf_preparedOutput (G : SaltedGuest) (seed : Digest) (o : TreeOutput) :
+    indexOf (preparedOutput seed o).2.2.2.1 = keyedIndexOf (ivInput G.program) seed o.list := by
+  rw [listedPairs_eq G]
+  rfl
+
 /-! ## The extractor extracts -/
 
 /-- **The salted tree extractor extracts the salted tree's distinct nodes**, for a knowledge-sound
@@ -224,12 +276,14 @@ theorem saltedTreeExtractor_extracts (hKS : G.KnowledgeSound) {B C : ℕ}
   obtain ⟨r, rfl, hs, hp, hl⟩ := raw_of_decode _ o hdecode
   set size := (encodeValue r).size
   have hroot : sz o.statement + sz o.proof ≤ size := sz_root_le _ o hdecode
-  have hLs : o.list.length ≤ size := by
-    rw [← hl, length_normList]
-    have := length_le_sz r.list
+  have hLsz : sz o.list ≤ size := by
+    rw [← hl]
+    have := sz_normList_le r.list
     have := sz_rawOutput r
+    have := one_le_sz r.daRoot
     simp only [sz] at *
     omega
+  have hLs : o.list.length ≤ size := (length_le_sz o.list).trans hLsz
   set P := treeProgramOf G X
   have hP : Includes P treePartsC.costDeps := treeProgram_includes G X
   set idx := keyedIndexOf (ivInput G.program) seed o.list
@@ -240,59 +294,75 @@ theorem saltedTreeExtractor_extracts (hKS : G.KnowledgeSound) {B C : ℕ}
   have hdecSpec : ∀ s π, RunsApp P decVal [encodeValue s, encodeValue π] (encodeValue (dec s π)) :=
     fun s π ↦ RunsApp.of_spec
       (decodeBody_runs G X hKS hdec hX seed o.list hD s π).choose_spec.1.withMachineCost
-  -- the walk
-  have hwalk := walkC.costSpec P (by includes) dec decVal hdecSpec depth o.statement o.proof
+  -- the root's decoding
+  obtain ⟨cr, hrr, hcr⟩ := root_runs G X hKS hdec hX seed o.list size hLs hroot
+  -- the walk from the decoded root
+  have hwalk := walkFromC.costSpec P (by includes) dec decVal hdecSpec (dec o.statement o.proof)
+    depth o.statement o.proof
+  rw [walkFrom_eq] at hwalk
   have hdist : DistinctNodes tree (walk dec depth o.statement o.proof) :=
     distinctNodes_walk dec depth o.statement o.proof
   have hlen : (walk dec depth o.statement o.proof).length ≤ nodes := by
     obtain ⟨ns, hns, hnl⟩ := hat
     rw [Salted.length_eq_of_distinctNodes hdist hns]
     exact hnl
-  have hwc := walkC_cost dec P decVal hdecSpec (by includes) nodes _ _ _ _ _
-    (walkNodes_meets G X hKS hdec hX seed depth o size hLs) depth o.statement o.proof
-    (root_bounds G X hKS hdec hX seed o.list size hLs hroot) le_rfl
-    (by rw [limbs_of_lt (by norm_num : 1 < 2 ^ 64)]; exact one_le_limbs depth)
+  have hwc := walkFromC_cost dec P decVal hdecSpec (by includes) nodes _ _ _ _
+    (walkNodes_meets G X hKS hdec hX seed depth o size hLs) (dec o.statement o.proof) depth
+    o.statement o.proof le_rfl
     (fun d' w hd hw ↦ by
       obtain ⟨h16, hch⟩ := decoded_children G hKS hdec seed o.list hw
       refine ⟨h16, fun ch hc ↦ ⟨⟨by omega, fun m hm ↦ ?_, hch ch hc⟩,
         (childKey_bounds G X hKS hdec hX seed o.list size hLs (hch ch hc)).1⟩⟩
       subst hd
-      exact (mem_extractNodes_succ _).2 (Or.inr ⟨w, hw, ch, hc, hm⟩)) hlen
+      exact (mem_extractNodes_succ _).2 (Or.inr ⟨w, hw, ch, hc, hm⟩))
+    (by rw [walkFrom_eq]; exact hlen)
   -- the setup
-  have hsetup := setupOfC.costSpec P (by includes) (ivInput G.program) seed r
-  have hsetup_eq : setupOf (ivInput G.program) seed r = ⟨o.statement, o.proof, keyState seed, idx⟩ := by
-    unfold setupOf; rw [hs, hp, hl]
+  have hsetup := setupOfC.costSpec P (by includes) (preparedOutput seed o)
+  have hsetup_eq : setupOf (preparedOutput seed o) =
+      ⟨o.statement, o.proof, keyState seed, idx, saltedStatementDigest seed o.statement⟩ := by
+    unfold setupOf
+    rw [indexOf_preparedOutput G]
+    rfl
   rw [hsetup_eq] at hsetup
-  have hsc := setupOfC_cost P (by includes) (ivInput G.program) seed r size (indexLevels size)
-    (indexLimbs (indexLevels size)) le_rfl
-    (by have := sz_normList_le r.list; have := sz_rawOutput r; simp only [sz] at *; omega)
-    (by rw [hl]; have := list_fits size hLs; omega) (limbs_le_indexLimbs _)
+  have hpairs := listedPairs_eq G seed o
+  have hpl : (preparedOutput seed o).2.2.2.1.length ≤ o.list.length := by
+    rw [hpairs]; exact length_keyedEvaluationsOf_le _ _ _ _
+  have hpm : 130 * (preparedOutput seed o).2.2.2.1.length ≤ sz o.list := by
+    rw [hpairs]; exact length_keyedEvaluationsOf_mul _ _ _ _
+  have hsc := setupOfC_cost P (by includes) (preparedOutput seed o) (indexLevels size)
+    (indexLimbs (indexLevels size)) (limbs_le_indexLimbs _) (by omega)
+    (fun q hq ↦ by rw [hpairs] at hq; exact (mem_keyedEvaluationsOf hq).2.1)
+  have hsc' : (preparedOutput seed o).2.2.2.1.length *
+      (LeanVM.Cost.preimageStepPrice 512 (indexLevels size) (indexLimbs (indexLevels size)) + 11) ≤
+      size * (LeanVM.Cost.preimageStepPrice 512 (indexLevels size)
+        (indexLimbs (indexLevels size)) + 11) / 128 := by
+    rw [Nat.le_div_iff_mul_le (by norm_num), Nat.mul_right_comm]
+    exact Nat.mul_le_mul_right _ (by omega)
   -- the entry
-  have hrun : RunsBody P 0
-      [.constructor 0 [encodeValue seed, encodeValue depth, encodeValue r]]
+  have hrun : RunsBody P 0 [treeExtractorInput seed depth (preparedOutput seed o)]
       (encodeValue (walk dec depth o.statement o.proof)) _ := RunsBody.intro (treeProgram_entry G X)
-    (Runs.case (k := 0) (fs := [encodeValue seed, encodeValue depth, encodeValue r]) (Runs.var rfl)
-      rfl
-      (Runs.letIn (Runs.call (RunsList.cons (Runs.val _) (RunsList.cons (Runs.var rfl)
-          (RunsList.cons (Runs.var rfl) RunsList.nil))) hsetup)
+    (Runs.case (k := 0) (fs := [encodeValue seed, encodeValue depth,
+        encodeValue (preparedOutput seed o)]) (Runs.var rfl) rfl
+      (Runs.letIn (Runs.call (RunsList.cons (Runs.var rfl) RunsList.nil) hsetup)
         (Runs.case (k := 0) (fs := [encodeValue o.statement, encodeValue o.proof,
-            encodeValue (keyState seed), encodeValue idx]) (Runs.var rfl) rfl
+            encodeValue (keyState seed), encodeValue idx,
+            encodeValue (saltedStatementDigest seed o.statement)]) (Runs.var rfl) rfl
           (Runs.call (RunsList.cons (Runs.closure (RunsList.cons (Runs.var rfl)
               (RunsList.cons (Runs.var rfl) (RunsList.cons (Runs.var rfl) RunsList.nil))))
+            (RunsList.cons (Runs.call (RunsList.cons (Runs.var rfl) (RunsList.cons (Runs.var rfl)
+              (RunsList.cons (Runs.var rfl) (RunsList.cons (Runs.var rfl) (RunsList.cons
+                (Runs.var rfl) RunsList.nil))))) hrr)
             (RunsList.cons (Runs.var rfl) (RunsList.cons (Runs.var rfl) (RunsList.cons (Runs.var rfl)
-              RunsList.nil)))) hwalk))))
+              RunsList.nil))))) hwalk))))
   refine ⟨walk dec depth o.statement o.proof, ?_, hdist⟩
   have hout := outputWithinBudget_of_runsBody (budget := saltedTreeBudget G X B C depth nodes size)
     hrun (by
-      have e1 : setupOfC.costIdx = 1197 := rfl
-      have e2 : walkC.costIdx = 1174 := rfl
-      simp only [List.length_cons, List.length_nil, e1, e2] at hsc hwc ⊢
-      unfold saltedTreeBudget
+      unfold setupOfC.costIdx walkFromC.costIdx at *
+      simp only [List.length_cons, List.length_nil] at hsc hwc ⊢
+      unfold saltedTreeBudget listIndexPrice
       omega)
   simp only [saltedTreeExtractor]
-  rw [show treeExtractorInput seed depth (encodeValue r) =
-    .constructor 0 [encodeValue seed, encodeValue depth, encodeValue r] from rfl, hout,
-    Option.bind_some, decodeTree_encodeValue]
+  rw [hout, Option.bind_some, decodeTree_encodeValue]
 
 end
 
