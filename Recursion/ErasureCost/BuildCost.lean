@@ -211,7 +211,8 @@ theorem sortHits_cost (hP : Includes P sortHitsC.costDeps) :
       rw [hta] at ia hsa
       rw [hdr] at ib hsb
       have hs : sortHits l = mergeHits (sortHits (l.take (n / 2))) (sortHits (l.drop (n / 2))) := by
-        rw [sortHits]; simp only [h1, ↓reduceDIte]
+        conv_lhs => rw [sortHits]
+        simp only [h1, ↓reduceDIte]
       rw [hs]
       have hZ : 240 * n * (D + 1) =
           240 * (n / 2) * D + 240 * (n - n / 2) * D + 240 * n := by
