@@ -21,7 +21,9 @@ and their hit's byte string has at most `512` bytes.
 * `sortHits_cost`: the merge sort of at most `2^D` entries, `240` an entry a level, with `7720` an
   entry for the merges of hits;
 * **`buildIndexC_cost`**: the index of `N ≤ 2^D` pairs of at most `512` bytes, within
-  `buildIndexPrice N D`.
+  `buildIndexPrice N D`;
+* `OneLevel D idx`: an index of at most one level, of at most `2^D − 2` entries, keyed by preimage
+  keys, the shape a lookup's price needs; the index built in one go has it (`oneLevel_buildIndex`).
 -/
 
 namespace Recursion.ErasureCost
@@ -265,6 +267,22 @@ theorem buildIndexC_cost (hP : Includes P buildIndexC.costDeps) (pairs : List (B
   have e : pairs.length * (240 * D + 11870) = 240 * pairs.length * D + 11870 * pairs.length := by
     ring
   omega
+
+/-! ## The shape a lookup needs -/
+
+/-- **An index of one level** of at most `2^D − 2` entries, keyed by preimage keys (four words and a
+length below `2^64`). -/
+def OneLevel (D : ℕ) (idx : SortedMap (List UInt64 × ℕ) Hits) : Prop :=
+  idx.levels.length ≤ 1 ∧ (∀ l ∈ idx.levels, l.entries.size + 2 ≤ 2 ^ D) ∧ KeysIn PreKey idx.levels
+
+/-- **The index built in one go has one level** of at most its pairs' entries. -/
+theorem oneLevel_buildIndex (pairs : List (Bytes × Digest)) (hp : ∀ p ∈ pairs, p.1.length < 2 ^ 64)
+    {D : ℕ} (hN : pairs.length + 2 ≤ 2 ^ D) : OneLevel D (buildIndex pairs) := by
+  obtain ⟨h1, h2, h3⟩ := buildIndex_shape pairs
+  refine ⟨h1.le, fun l hl ↦ (Nat.add_le_add_right (h2 l hl) 2).trans hN, fun l hl e he ↦ ?_⟩
+  obtain ⟨p, hp', hk⟩ := h3 l hl e he
+  rw [hk]
+  exact preKey_hitKey p (hp p hp')
 
 end
 

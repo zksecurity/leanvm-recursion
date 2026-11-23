@@ -7,6 +7,7 @@
 module
 
 public import Recursion.ErasureCost.Marked
+public import Recursion.ErasureCost.BuildCost
 public import Recursion.ErasureCost.DecoderEq
 public import LeanVM.Cost.Bounds.Evaluations
 import all LeanVM.Protocol.Extraction.Fast.Lookup
@@ -15,15 +16,12 @@ import all LeanVM.Protocol.Extraction.Fast.SortedMap
 /-!
 # The price of the marked inversion
 
-* **`preimageIndex_good`**, **`preimageIndex_keys`**: the invariant of leanVM's preimage index of
-  any pairs that its lookup's price needs: a good sorted map whose weights sum to the number of
-  pairs, its keys four words and a length below `2^64`;
-* **`preimageLookup_cost`**: a lookup in the preimage index of at most `2^D − 2` pairs, within
-  `lookupPrice D W`;
+* **`indexLookup_cost`**: a lookup in an index of one level of at most `2^D − 2` entries
+  (`OneLevel`), within `lookupPrice D W`: one binary search;
 * **`markedLeavesC_cost`**: the marked leaves of a tree of height `h < 64`, a lookup at most `L`;
-* **`markedLeavesInC_cost`**: through the preimage index, within
+* **`markedLeavesInC_cost`**: through an index of one level, within
   `markedLeavesPrice (lookupPrice D W) w h`;
-* `markedLeavesIn_preimageIndex`, `markedWord_eq`: through the index of the list's answered pairs
+* `markedLeavesIn_buildIndex`, `markedWord_eq`: through the index of the list's answered pairs
   these are the extractor's marked leaves, and the word a root commits to is read off them.
 -/
 
@@ -39,48 +37,7 @@ attribute [local instance] lexOrd
 
 variable (P : MachineProgram)
 
-/-! ## The preimage index -/
-
-/-- **The preimage index's invariant**: a good sorted map, its weights summing to the number of
-pairs. -/
-theorem preimageIndex_good (pairs : List (Bytes × Digest)) :
-    smGood (preimageIndex pairs) ∧ smWeightSum (preimageIndex pairs) = pairs.length := by
-  rw [preimageIndex]
-  have hgen : ∀ (l : List (Bytes × Digest)) (m : SortedMap (List UInt64 × ℕ) Hits),
-      smGood m →
-      smGood (l.foldl (fun m p ↦ m.insert (hitKey p) ((m.getD (hitKey p) .none).merge (.one p.1))) m) ∧
-      smWeightSum (l.foldl (fun m p ↦ m.insert (hitKey p) ((m.getD (hitKey p) .none).merge (.one p.1))) m)
-        = smWeightSum m + l.length := by
-    intro l
-    induction l with
-    | nil => intro m hm; exact ⟨hm, by simp⟩
-    | cons x l ih =>
-      intro m hm
-      obtain ⟨h1, h2⟩ := smGood_insert hm (hitKey x) ((m.getD (hitKey x) .none).merge (.one x.1))
-      obtain ⟨h3, h4⟩ := ih _ h1
-      refine ⟨h3, ?_⟩
-      rw [List.foldl_cons, h4, h2, List.length_cons]
-      omega
-  obtain ⟨h1, h2⟩ := hgen pairs _ smGood_empty
-  exact ⟨h1, by rw [h2, smWeightSum_empty, Nat.zero_add]⟩
-
-/-- The preimage index's keys: four words and a length below `2^64`. -/
-theorem preimageIndex_keys (pairs : List (Bytes × Digest))
-    (hp : ∀ p ∈ pairs, p.1.length < 2 ^ 64) : KeysIn PreKey (preimageIndex pairs).levels := by
-  rw [preimageIndex]
-  have hgen : ∀ (l : List (List UInt8 × Digest)) (m : SortedMap (List UInt64 × ℕ) Hits),
-      KeysIn PreKey m.levels → (∀ p ∈ l, p.1.length < 2 ^ 64) →
-      KeysIn PreKey (l.foldl (fun m p ↦
-        m.insert (hitKey p) ((m.getD (hitKey p) .none).merge (.one p.1))) m).levels := by
-    intro l
-    induction l with
-    | nil => intro m hm _; exact hm
-    | cons x l ih =>
-      intro m hm hl
-      rw [List.foldl_cons]
-      exact ih _ (keysIn_insert hm (preKey_hitKey x (hl x (by simp))) _)
-        (fun p hp ↦ hl p (by simp [hp]))
-  exact hgen _ _ (fun _ h ↦ by simp [SortedMap.empty] at h) hp
+/-! ## A lookup -/
 
 /-- The limbs of the positions and weights of a map of at most `2^D` entries, `D ≤ 62`: one. -/
 theorem limbs_le_one_of {D : ℕ} (hD : D ≤ 62) : ∀ x, x ≤ 2 * 2 ^ D → limbCount x ≤ 1 := by
@@ -90,28 +47,37 @@ theorem limbs_le_one_of {D : ℕ} (hD : D ≤ 62) : ∀ x, x ≤ 2 * 2 ^ D → l
     exact Nat.mul_le_mul_left 2 (Nat.pow_le_pow_right (by norm_num) hD)
   rw [limbs_of_lt (by omega)]
 
-/-- **A lookup in the preimage index** of at most `2^D − 2` pairs of inputs below `2^64` bytes
-(`leavesOfC.lam0`, leanVM's compiled `preimageIn`): within `lookupPrice D W`. -/
-theorem preimageLookup_cost (hP : Includes P leavesOfC.lam0.costDeps) (pairs : List (Bytes × Digest))
-    (hp : ∀ p ∈ pairs, p.1.length < 2 ^ 64) (D W : ℕ) (hW : ∀ x, x ≤ 2 * 2 ^ D → limbCount x ≤ W)
-    (hN : pairs.length + 2 ≤ 2 ^ D) (d : Digest) (len : ℕ) (hlen : len < 2 ^ 64) :
-    appCost P (.closure leavesOfC.lam0.costIdx [encodeValue (preimageIndex pairs)])
-        [encodeValue d, encodeValue len] ≤ lookupPrice D W := by
-  simp only [appCost_fn, List.cons_append, List.nil_append, List.length_cons, List.length_nil]
-  rw [leavesOfC.lam0.costEq P hP, Auto.LeanVM.Extraction.Fast.preimageIn.c705.costEq P (by includes)]
-  obtain ⟨hg, hw⟩ := preimageIndex_good pairs
-  obtain ⟨hlev, hsz⟩ := smGood_levels_le hg (D := D) (by omega)
-  have hget := getPre_cost P (by includes) (preimageIndex pairs) (2 ^ D) W hW
-    (fun l hl ↦ (hsz l hl).1.trans (hsz l hl).2) (preimageIndex_keys pairs hp)
-    (d.toList, len) ⟨by simp, hlen⟩
+/-- **A preimage looked up in an index of one level** of at most `2^D − 2` entries (leanVM's
+compiled `preimageIn`): within `lookupPrice D W` but `33`. -/
+theorem preimageInC_cost (hP : Includes P Auto.LeanVM.Extraction.Fast.preimageIn.c705.costDeps)
+    (idx : SortedMap (List UInt64 × ℕ) Hits) (D W : ℕ) (hW : ∀ x, x ≤ 2 * 2 ^ D → limbCount x ≤ W)
+    (hidx : OneLevel D idx) (d : Digest) (len : ℕ) (hlen : len < 2 ^ 64) :
+    machineCost P Auto.LeanVM.Extraction.Fast.preimageIn.c705.costIdx
+        [encodeValue idx, encodeValue d, encodeValue len] + 33 ≤ lookupPrice D W := by
+  rw [Auto.LeanVM.Extraction.Fast.preimageIn.c705.costEq P hP]
+  obtain ⟨hlev, hsz, hkeys⟩ := hidx
+  have hget := getPre_cost P (by includes) idx (2 ^ D) W hW
+    (fun l hl ↦ by have := hsz l hl; omega) hkeys (d.toList, len) ⟨by simp, hlen⟩
   rw [Nat.log2_two_pow] at hget
-  have hlv : (preimageIndex pairs).levels.length * (20 + (162 + 9 * W) * (D + 2)) ≤
-      D * (20 + (162 + 9 * W) * (D + 2)) := Nat.mul_le_mul_right _ hlev
+  have hlv : idx.levels.length * (20 + (162 + 9 * W) * (D + 2)) ≤
+      1 * (20 + (162 + 9 * W) * (D + 2)) := Nat.mul_le_mul_right _ hlev
   unfold lookupPrice
   simp only [Vector.size_toArray]
-  generalize (preimageIndex pairs).get? (d.toList, len) = o1
-  generalize (preimageIndex pairs).getD (d.toList, len) Hits.none = o2
+  generalize idx.get? (d.toList, len) = o1
+  generalize idx.getD (d.toList, len) Hits.none = o2
   cases o1 <;> cases o2 <;> dsimp only <;> omega
+
+/-- **A lookup in an index of one level** of at most `2^D − 2` entries (`leavesOfC.lam0`, leanVM's
+compiled `preimageIn`): within `lookupPrice D W`. -/
+theorem indexLookup_cost (hP : Includes P leavesOfC.lam0.costDeps)
+    (idx : SortedMap (List UInt64 × ℕ) Hits) (D W : ℕ) (hW : ∀ x, x ≤ 2 * 2 ^ D → limbCount x ≤ W)
+    (hidx : OneLevel D idx) (d : Digest) (len : ℕ) (hlen : len < 2 ^ 64) :
+    appCost P (.closure leavesOfC.lam0.costIdx [encodeValue idx])
+        [encodeValue d, encodeValue len] ≤ lookupPrice D W := by
+  simp only [appCost_fn, List.cons_append, List.nil_append, List.length_cons, List.length_nil]
+  rw [leavesOfC.lam0.costEq P hP]
+  have := preimageInC_cost P (by includes) idx D W hW hidx d len hlen
+  omega
 
 /-! ## The marked leaves -/
 
@@ -186,30 +152,30 @@ theorem markedLeavesC_cost (hP : Includes P markedLeavesC.costDeps)
       rw [hk2]
       nlinarith
 
-/-- **The marked inversion through the preimage index** of at most `2^D − 2` pairs of inputs below
-`2^64` bytes (`markedLeavesIn`), a tree of height `h < 64`, leaves of `w < 2^61` words: within
+/-- **The marked inversion through an index of one level** of at most `2^D − 2` entries
+(`markedLeavesIn`), a tree of height `h < 64`, leaves of `w < 2^61` words: within
 `markedLeavesPrice (lookupPrice D W) w h`. -/
 theorem markedLeavesInC_cost (hP : Includes P markedLeavesInC.costDeps)
-    (pairs : List (Bytes × Digest)) (hp : ∀ p ∈ pairs, p.1.length < 2 ^ 64) (D W : ℕ)
-    (hW : ∀ x, x ≤ 2 * 2 ^ D → limbCount x ≤ W) (hN : pairs.length + 2 ≤ 2 ^ D) (w h : ℕ)
+    (idx : SortedMap (List UInt64 × ℕ) Hits) (D W : ℕ)
+    (hW : ∀ x, x ≤ 2 * 2 ^ D → limbCount x ≤ W) (hidx : OneLevel D idx) (w h : ℕ)
     (hw : w < 2 ^ 61) (hh : h < 64) (d : Digest) :
-    machineCost P markedLeavesInC.costIdx [encodeValue (preimageIndex pairs), encodeValue w,
+    machineCost P markedLeavesInC.costIdx [encodeValue idx, encodeValue w,
       encodeValue h, encodeValue d] ≤ markedLeavesPrice (lookupPrice D W) w h := by
   rw [markedLeavesInC.costEq P hP]
   have := markedLeavesC_cost P (by includes) _
-    (.closure leavesOfC.lam0.costIdx [encodeValue (preimageIndex pairs)])
+    (.closure leavesOfC.lam0.costIdx [encodeValue idx])
     (fun d n ↦ RunsApp.of_spec (leavesOfC.lam0.costSpec P (by includes) _ d n)) (lookupPrice D W)
-    (fun d n hn ↦ preimageLookup_cost P (by includes) pairs hp D W hW hN d n hn) w hw h d hh
+    (fun d n hn ↦ indexLookup_cost P (by includes) idx D W hW hidx d n hn) w hw h d hh
   unfold markedLeavesPrice
   have e : 2 ^ h * ((lookupPrice D W + 30725) + (lookupPrice D W + 453 * w + 45) + h) =
       2 ^ h * (2 * lookupPrice D W + 453 * w + 30770 + h) := by ring
   omega
 
 /-- **Through the index of the list's answered pairs, the marked leaves are the extractor's.** -/
-theorem markedLeavesIn_preimageIndex (hash : Bytes → Option Digest) (L : List Bytes) (w h : ℕ)
+theorem markedLeavesIn_buildIndex (hash : Bytes → Option Digest) (L : List Bytes) (w h : ℕ)
     (d : Digest) :
-    markedLeavesIn (preimageIndex (answerPairs hash L)) w h d = markedLeaves (listIndex hash L) w h d := by
-  rw [markedLeavesIn, preimageIn_preimageIndex]
+    markedLeavesIn (buildIndex (answerPairs hash L)) w h d = markedLeaves (listIndex hash L) w h d := by
+  rw [markedLeavesIn, preimageIn_buildIndex, preimageIn_preimageIndex]
   rfl
 
 /-- **The word a root commits to is read off the marked leaves.** -/
