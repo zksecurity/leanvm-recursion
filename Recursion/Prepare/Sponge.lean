@@ -8,7 +8,8 @@
 module
 
 public import Recursion.ErasureTree.Digest
-public import Recursion.ErasureTree.Setup
+public import Recursion.ErasureTree.Normalize
+public import RecursionStatement.Salted.Statement
 public import Statement.Fast.Keccak
 
 /-!
