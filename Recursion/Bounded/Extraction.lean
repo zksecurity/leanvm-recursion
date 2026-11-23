@@ -35,8 +35,8 @@ writer's, the records checker's at the records' bound `recordsBound proofs size 
   `2^41` more;
 * the table of `proofs` nodes, searched `16` times for each node entered, costs less than
   `3 · 2^37 · proofs²`;
-* a unit of the output's size costs at most `sizeUnitPrice D` at an index of `D` levels: the
-  insertion of a listed input into leanVM's preimage index, and `6400` for the preparation
+* a unit of the output's size costs at most `sizeUnitPrice D` at an index of `D` levels: a listed
+  input's share of the index built in one go, and `6400` for the preparation
   (`preparationPrice_le`, at most `4100`), the node extractor on the root proof (`1589`) and the
   checker's walk (`576`).
 -/
@@ -95,11 +95,6 @@ theorem indexLevels_le_deep {size : ℕ} (h : size < 2 ^ 124) : indexLevels size
   have h2 : Nat.log2 (size + 2) < 125 := (Nat.log2_lt (by omega)).mpr h1
   omega
 
-theorem preimageStepPrice_mono {D D' W W' : ℕ} (hD : D ≤ D') (hW : W ≤ W') :
-    LeanVM.Cost.preimageStepPrice 512 D W ≤ LeanVM.Cost.preimageStepPrice 512 D' W' := by
-  unfold LeanVM.Cost.preimageStepPrice
-  gcongr
-
 theorem indexLevels_mono {s t : ℕ} (h : s ≤ t) : indexLevels s ≤ indexLevels t := by
   unfold indexLevels
   simp only [Nat.log2_eq_log_two]
@@ -110,12 +105,11 @@ of at most `proofs` distinct nodes weigh at most `2^25 · proofs + 3 · size + 1
 (`treeRecords_weight_le`). -/
 def recordsBound (proofs size : ℕ) : ℕ := 2 ^ 25 * proofs + 3 * size + 12
 
-/-- **A unit of the output's size** at an index of `D` levels: the insertion of a listed input into
-leanVM's preimage index, `preimageStepPrice 512 D 2` and `11` per `128` of the size, and `6400` for
-the preparation (its normalization, the hashing of the listed inputs, the claim lists and the
-deferred cells, each block asking for Keccak-f[1600]), the node extractor on the root proof and the
-checker's walk. -/
-def sizeUnitPrice (D : ℕ) : ℕ := (LeanVM.Cost.preimageStepPrice 512 D 2 + 11) / 128 + 6400
+/-- **A unit of the output's size** at an index of `D` levels: a listed input's share of the index
+built in one go, `210·D + 11858` per `128` of the size, and `6400` for the preparation (its
+normalization, the hashing of the listed inputs, the claim lists and the deferred cells, each block
+asking for Keccak-f[1600]), the node extractor on the root proof and the checker's walk. -/
+def sizeUnitPrice (D : ℕ) : ℕ := (210 * D + 11858) / 128 + 6400
 
 /-- **The extraction time** at `proofs` proofs and an output of size `size`: the guest decoder's
 bound and `2^54` a proof and once, the node extractor's price on a proof of at most `2^20` bytes
@@ -146,25 +140,17 @@ theorem childDecodingPrice_le (G : SaltedGuest) {s : ℕ} (hs : s < 2 ^ 124) :
   omega
 
 /-- **The size's part**: the index of the listed pairs and the root's decoding but the guest
-decoder's bound: at most `2^54 - 2^47 + 2^30` and, a unit of the size, the index's insertion and
+decoder's bound: at most `2^54 - 2^47 + 2^30` and, a unit of the size, the index's share and
 `1590`. -/
 theorem sizePart_le (G : SaltedGuest) {s : ℕ} (hs : s < 2 ^ 124) :
-    listIndexPrice s (indexLevels s) (indexLimbs (indexLevels s)) +
+    listIndexPrice s (indexLevels s) +
       ((nodeExtractorOf G acceptedProofSize).price (indexLevels s) s + 43) ≤
-      (2 ^ 54 - 2 ^ 47) + 2 ^ 30 +
-        ((LeanVM.Cost.preimageStepPrice 512 (indexLevels s) 2 + 11) / 128 + 1590) * s := by
+      (2 ^ 54 - 2 ^ 47) + 2 ^ 30 + ((210 * indexLevels s + 11858) / 128 + 1590) * s := by
   have hD := indexLevels_le_deep hs
-  have hW : indexLimbs (indexLevels s) ≤ 2 := by unfold indexLimbs; omega
-  have hp := preimageStepPrice_mono (D := indexLevels s) le_rfl hW
-  set X := LeanVM.Cost.preimageStepPrice 512 (indexLevels s) 2 + 11
-  have hk : s * (LeanVM.Cost.preimageStepPrice 512 (indexLevels s) (indexLimbs (indexLevels s)) + 11)
-      / 128 ≤ X / 128 * s + s := by
-    have h1 : s * (LeanVM.Cost.preimageStepPrice 512 (indexLevels s) (indexLimbs (indexLevels s))
-        + 11) / 128 ≤ s * X / 128 := Nat.div_le_div_right (Nat.mul_le_mul_left _ (by omega))
-    have h2 : s * X / 128 ≤ X / 128 * s + s := by
-      have hX : X ≤ 128 * (X / 128) + 127 := by omega
-      have : s * X ≤ 128 * (X / 128 * s + s) := by nlinarith
-      omega
+  set X := 210 * indexLevels s + 11858
+  have hk : s * X / 128 ≤ X / 128 * s + s := by
+    have hX : X ≤ 128 * (X / 128) + 127 := by omega
+    have : s * X ≤ 128 * (X / 128 * s + s) := by nlinarith
     omega
   have hn := nodeBudget_le_deep G.program hD s
   have hc := nodeConstDeep_le
@@ -240,12 +226,10 @@ theorem extraction_le (G : SaltedGuest) {proofs size : ℕ} (r : Recursion.Erasu
     simp only [rootDecodingPrice]
   -- the size's terms at the index's levels of `size`
   have hDs := indexLevels_mono hs
-  have hX : (LeanVM.Cost.preimageStepPrice 512 (indexLevels s) 2 + 11) / 128 ≤
-      (LeanVM.Cost.preimageStepPrice 512 (indexLevels size) 2 + 11) / 128 :=
-    Nat.div_le_div_right (Nat.add_le_add_right (preimageStepPrice_mono hDs le_rfl) _)
-  set U := (LeanVM.Cost.preimageStepPrice 512 (indexLevels size) 2 + 11) / 128
-  have hUs : ((LeanVM.Cost.preimageStepPrice 512 (indexLevels s) 2 + 11) / 128 + 1590) * s ≤
-      U * size + 1590 * size := by
+  have hX : (210 * indexLevels s + 11858) / 128 ≤ (210 * indexLevels size + 11858) / 128 :=
+    Nat.div_le_div_right (by omega)
+  set U := (210 * indexLevels size + 11858) / 128
+  have hUs : ((210 * indexLevels s + 11858) / 128 + 1590) * s ≤ U * size + 1590 * size := by
     calc _ ≤ (U + 1590) * size := Nat.mul_le_mul (Nat.add_le_add_right hX 1590) hs
       _ = U * size + 1590 * size := by ring
   have hunit : sizeUnitPrice (indexLevels size) * size = U * size + 6400 * size := by

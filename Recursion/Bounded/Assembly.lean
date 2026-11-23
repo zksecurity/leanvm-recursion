@@ -233,37 +233,34 @@ theorem event_le_exact (G : SaltedGuest) (hG : G.Correct)
 
 /-! ## The rounding -/
 
-/-- **A unit of the size** at an output of size at most `2^89`, an index of at most `90` levels:
-at most `18321`. -/
-theorem sizeUnitPrice_le {size : ℕ} (h : size ≤ 2 ^ 89) :
-    sizeUnitPrice (indexLevels size) ≤ 18321 := by
-  have hD : indexLevels size ≤ 90 := by
+/-- **A unit of the size** at an output of size at most `2^90`, an index of at most `91` levels:
+at most `6641`. -/
+theorem sizeUnitPrice_le {size : ℕ} (h : size ≤ 2 ^ 90) :
+    sizeUnitPrice (indexLevels size) ≤ 6641 := by
+  have hD : indexLevels size ≤ 91 := by
     unfold indexLevels
-    have h1 : size + 2 < 2 ^ 90 := by omega
-    have h2 : Nat.log2 (size + 2) < 90 := (Nat.log2_lt (by omega)).mpr h1
+    have h1 : size + 2 < 2 ^ 91 := by omega
+    have h2 : Nat.log2 (size + 2) < 91 := (Nat.log2_lt (by omega)).mpr h1
     omega
-  have hp := preimageStepPrice_mono (W := 2) (W' := 2) hD le_rfl
-  have hv : LeanVM.Cost.preimageStepPrice 512 90 2 = 1525951 := by
-    unfold LeanVM.Cost.preimageStepPrice; norm_num
   unfold sizeUnitPrice
   omega
 
 /-- **The work's range** under the end statement's range hypotheses. -/
 theorem aggregationWork_le {time proofs size : ℕ}
-    (hWork : time + 2 ^ 52 * proofs + 2 ^ 11 * size ≤ 2 ^ 100) (hProofs : proofs ≤ 2 ^ 15) :
+    (hWork : time + 2 ^ 52 * proofs + 2 ^ 10 * size ≤ 2 ^ 100) (hProofs : proofs ≤ 2 ^ 15) :
     aggregationWork time proofs size ≤ 2 ^ 106 := by
   have hq : proofs ^ 2 ≤ 2 ^ 15 * proofs := by rw [sq]; exact Nat.mul_le_mul_right _ hProofs
-  have hs : size ≤ 2 ^ 89 := by omega
+  have hs : size ≤ 2 ^ 90 := by omega
   have hu := Nat.mul_le_mul_right size (sizeUnitPrice_le hs)
   unfold aggregationWork reductionTime extractionTime recordsBound decoderBound
   omega
 
-/-- **The work within the one line**: `(2^16 + 1) · work ≤ 2^20 · (time + 2^52 proofs + 2^11 size)`
-for `1 ≤ proofs ≤ 2^15` and an output of size at most `2^89`. -/
+/-- **The work within the one line**: `(2^16 + 1) · work ≤ 2^20 · (time + 2^52 proofs + 2^10 size)`
+for `1 ≤ proofs ≤ 2^15` and an output of size at most `2^90`. -/
 theorem aggregationWork_mul_le {time proofs size : ℕ} (hProofs : proofs ≤ 2 ^ 15)
-    (hp1 : 1 ≤ proofs) (hs : size ≤ 2 ^ 89) :
+    (hp1 : 1 ≤ proofs) (hs : size ≤ 2 ^ 90) :
     (2 ^ 16 + 1) * aggregationWork time proofs size ≤
-      2 ^ 20 * (time + 2 ^ 52 * proofs + 2 ^ 11 * size) := by
+      2 ^ 20 * (time + 2 ^ 52 * proofs + 2 ^ 10 * size) := by
   have hu := Nat.mul_le_mul_right size (sizeUnitPrice_le hs)
   unfold aggregationWork reductionTime extractionTime recordsBound decoderBound
   generalize sizeUnitPrice (indexLevels size) * size = U at hu ⊢
@@ -277,14 +274,14 @@ theorem aggregationWork_mul_le {time proofs size : ℕ} (hProofs : proofs ≤ 2 
 /-- **The exact bound within the one line**, for `1 ≤ proofs ≤ 2^15`, the work's range and at most
 `2^101` bits. -/
 theorem exact_le_line {time proofs size S : ℕ}
-    (hWork : time + 2 ^ 52 * proofs + 2 ^ 11 * size ≤ 2 ^ 100) (hProofs : proofs ≤ 2 ^ 15)
+    (hWork : time + 2 ^ 52 * proofs + 2 ^ 10 * size ≤ 2 ^ 100) (hProofs : proofs ≤ 2 ^ 15)
     (hp1 : 1 ≤ proofs) (hS : S + 512 ≤ 2 ^ 101) :
     4 * (aggregationWork time proofs size : ℝ≥0∞) * (2⁻¹ ^ 128 + 2⁻¹ ^ 177) +
         88 * birthday (aggregationWork time proofs size) +
         8 * storedData S (aggregationWork time proofs size) ≤
-      ((time : ℝ≥0∞) + 2 ^ 52 * proofs + 2 ^ 11 * size) * 2⁻¹ ^ 122 := by
+      ((time : ℝ≥0∞) + 2 ^ 52 * proofs + 2 ^ 10 * size) * 2⁻¹ ^ 122 := by
   set W := aggregationWork time proofs size
-  set V := time + 2 ^ 52 * proofs + 2 ^ 11 * size
+  set V := time + 2 ^ 52 * proofs + 2 ^ 10 * size
   have hW := aggregationWork_le hWork hProofs
   have hWV := aggregationWork_mul_le (time := time) (size := size) hProofs hp1 (by omega)
   have key : 4 * W * 2 ^ 128 + 4 * W * 2 ^ 79 + 176 * (W * W) + 200 * ((S + 512) * W) ≤
@@ -299,7 +296,7 @@ theorem exact_le_line {time proofs size S : ℕ}
       _ = V * 2 ^ 134 := by ring
   have h508 : (2 : ℝ≥0∞)⁻¹ ^ 508 ≤ 2⁻¹ ^ 256 :=
     pow_le_pow_right_of_le_one' (by norm_num) (by norm_num)
-  have hV : ((time : ℝ≥0∞) + 2 ^ 52 * proofs + 2 ^ 11 * size) = (V : ℝ≥0∞) := by
+  have hV : ((time : ℝ≥0∞) + 2 ^ 52 * proofs + 2 ^ 10 * size) = (V : ℝ≥0∞) := by
     simp only [V]; push_cast; ring
   rw [hV]
   unfold birthday storedData

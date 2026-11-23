@@ -18,7 +18,7 @@ For a salted guest `G` that is correct (`SaltedGuest.Correct`), under the hypoth
   `4 · work · (2^-128 + 2^-177) + 88 · birthday work +
   8 · storedData (A.bits + extractorBitsFor G) work`, with `work = aggregationWork time proofs size`;
 * `aggregationSoundness_of_correct`: under the range hypotheses, at most
-  `(time + 2^52 · proofs + 2^11 · size) · 2^-122`;
+  `(time + 2^52 · proofs + 2^10 · size) · 2^-122`;
 * `aggregationFigures_of_correct`: at `2^60` steps, `2^-61`, `2^-59` and `2^-57` for `40`, `273`
   and `1,300` proofs and outputs of size at most `2^45`, `2^48` and `2^50`.
 
@@ -79,19 +79,19 @@ theorem aggregationSoundnessExact_of_correct (G : SaltedGuest) (hG : G.Correct)
 of the four games at `G`, for every running time and number of bits, Keccak-f[1600] is at most
 twice as easy as the average permutation, then for every adversary `A`, running time, number of
 proofs and size within the range hypotheses, the event has probability at most
-`(time + 2^52 · proofs + 2^11 · size) · 2^-122`. The bound `2^15` on `proofs` goes with the
+`(time + 2^52 · proofs + 2^10 · size) · 2^-122`. The bound `2^15` on `proofs` goes with the
 coefficient `2^52`; a larger bound goes with a larger coefficient (`2^55` at `2^19`). -/
 theorem aggregationSoundness_of_correct (G : SaltedGuest) (hG : G.Correct)
     (hKeccak : ∀ (game : Game) (time bits : ℕ),
       game.advantageFor G keccakF time bits ≤ 2 * 𝔼[f | game.advantageFor G f time bits])
     (A : OracleProgram) (time proofs size : ℕ)
-    (hWork : time + 2 ^ 52 * proofs + 2 ^ 11 * size ≤ 2 ^ 100) (hBits : A.bits ≤ 2 ^ 100)
+    (hWork : time + 2 ^ 52 * proofs + 2 ^ 10 * size ≤ 2 ^ 100) (hBits : A.bits ≤ 2 ^ 100)
     (hProofs : proofs ≤ 2 ^ 15) :
     Pr[salt | ∃ output ∈ A.outputFor G keccakF salt time,
         RootAcceptedFor G salt output ∧ AwareFor G salt output ∧
         proofCountFor G salt output ≤ proofs ∧ output.size ≤ size ∧
         ¬ WitnessesExtractedFor G salt output] ≤
-      (time + 2 ^ 52 * proofs + 2 ^ 11 * size) * 2⁻¹ ^ 122 := by
+      (time + 2 ^ 52 * proofs + 2 ^ 10 * size) * 2⁻¹ ^ 122 := by
   rcases Nat.eq_zero_or_pos proofs with rfl | hp1
   · rw [event_empty_of_zero]
     exact bot_le
@@ -133,8 +133,8 @@ theorem aggregationFigures_of_correct (G : SaltedGuest) (hG : G.Correct)
         RootAcceptedFor G salt output ∧ AwareFor G salt output ∧
         proofCountFor G salt output ≤ (1300 : ℕ) ∧ output.size ≤ 2 ^ 50 ∧
         ¬ WitnessesExtractedFor G salt output] ≤ 2⁻¹ ^ 57 := by
-  have line : ∀ (proofs size k : ℕ), 2 ^ 60 + 2 ^ 52 * proofs + 2 ^ 11 * size ≤ 2 ^ 100 →
-      proofs ≤ 2 ^ 15 → k ≤ 122 → 2 ^ 60 + 2 ^ 52 * proofs + 2 ^ 11 * size ≤ 2 ^ k →
+  have line : ∀ (proofs size k : ℕ), 2 ^ 60 + 2 ^ 52 * proofs + 2 ^ 10 * size ≤ 2 ^ 100 →
+      proofs ≤ 2 ^ 15 → k ≤ 122 → 2 ^ 60 + 2 ^ 52 * proofs + 2 ^ 10 * size ≤ 2 ^ k →
       Pr[salt | ∃ output ∈ A.outputFor G keccakF salt (2 ^ 60),
         RootAcceptedFor G salt output ∧ AwareFor G salt output ∧
         proofCountFor G salt output ≤ proofs ∧ output.size ≤ size ∧
@@ -142,8 +142,8 @@ theorem aggregationFigures_of_correct (G : SaltedGuest) (hG : G.Correct)
     intro proofs size k hW hP hk hV
     refine (aggregationSoundness_of_correct G hG hKeccak A (2 ^ 60) proofs size hW hBits
       hP).trans ?_
-    have e : (((2 ^ 60 : ℕ) : ℝ≥0∞) + 2 ^ 52 * proofs + 2 ^ 11 * size) =
-        ((2 ^ 60 + 2 ^ 52 * proofs + 2 ^ 11 * size : ℕ) : ℝ≥0∞) := by push_cast; ring
+    have e : (((2 ^ 60 : ℕ) : ℝ≥0∞) + 2 ^ 52 * proofs + 2 ^ 10 * size) =
+        ((2 ^ 60 + 2 ^ 52 * proofs + 2 ^ 10 * size : ℕ) : ℝ≥0∞) := by push_cast; ring
     rw [e]
     exact line_le_of_le hk hV
   exact ⟨line 40 (2 ^ 45) 61 (by norm_num) (by norm_num) (by norm_num) (by norm_num),

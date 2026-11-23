@@ -102,7 +102,7 @@ of bits, Keccak-f[1600] is at most twice as easy as the average permutation, the
 adversary `A`, running time, number of proofs and size within the range hypotheses, the root of
 `A`'s output is accepted, `A` is aware, the extracted tree has at most `proofs` proofs, the output
 has size at most `size` and the extracted witnesses are not valid with probability at most
-`(time + 2^52 · proofs + 2^11 · size) · 2^-122`. The bound `2^15` on `proofs` goes with the
+`(time + 2^52 · proofs + 2^10 · size) · 2^-122`. The bound `2^15` on `proofs` goes with the
 coefficient `2^52`; a larger bound goes with a larger coefficient (`2^55` at `2^19`). -/
 theorem aggregationSoundness
     -- Keccak-f is at most twice as easy as the average permutation, in each of the four games,
@@ -110,13 +110,13 @@ theorem aggregationSoundness
     (hKeccak : ∀ (game : Game) (time bits : ℕ),
       game.advantage keccakF time bits ≤ 2 * 𝔼[f | game.advantage f time bits])
     (A : OracleProgram) (time proofs size : ℕ)
-    (hWork : time + 2 ^ 52 * proofs + 2 ^ 11 * size ≤ 2 ^ 100) (hBits : A.bits ≤ 2 ^ 100)
+    (hWork : time + 2 ^ 52 * proofs + 2 ^ 10 * size ≤ 2 ^ 100) (hBits : A.bits ≤ 2 ^ 100)
     (hProofs : proofs ≤ 2 ^ 15) :
     Pr[salt | ∃ output ∈ A.output keccakF salt time,
         RootAccepted salt output ∧ Aware salt output ∧
         proofCount salt output ≤ proofs ∧ output.size ≤ size ∧
         ¬ WitnessesExtracted salt output] ≤
-      (time + 2 ^ 52 * proofs + 2 ^ 11 * size) * 2⁻¹ ^ 122 :=
+      (time + 2 ^ 52 * proofs + 2 ^ 10 * size) * 2⁻¹ ^ 122 :=
   aggregationSoundness_of_correct saltedGuest saltedGuest_correct hKeccak A time proofs size hWork
     hBits hProofs
 
