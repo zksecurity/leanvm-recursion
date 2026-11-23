@@ -136,8 +136,8 @@ def levelDecodePrice (κ R ℓ Y : ℕ) : ℕ :=
 /-! ## The marked inversion -/
 
 /-- **A lookup in an index of one level** of at most `2^D − 2` entries (`preimageIn`): a binary
-search of at most `D + 2` probes of `162 + 9·W` each, `W` the limbs of a position, and `71`. -/
-def lookupPrice (D W : ℕ) : ℕ := (162 + 9 * W) * (D + 2) + 71
+search of at most `D + 2` probes of `162 + 9·W` each, `W` the limbs of a position, and `100`. -/
+def lookupPrice (D W : ℕ) : ℕ := (162 + 9 * W) * (D + 2) + 100
 
 /-- **The marked inversion of a tree of height `h`** (`markedLeavesIn`), leaves of `w` words, a
 lookup at most `L`: per leaf a lookup at the leaf and one at the node above it (`L` each), the
