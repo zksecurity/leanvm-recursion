@@ -234,7 +234,7 @@ theorem finish_records {T : TreeExtractor} (hT : T.Extracts G) (A : MachineProgr
     nlinarith
   -- the rest of the finish, on the prepared output
   have hrest : RunsBody B 3 [vA, encodeValue (saltInput G salt), encodeValue (preparedOutput σ o)]
-      (.constructor 0 [rw']) (cT + cW + cC + 15) :=
+      (.constructor 0 [rw']) (cT + cW + cC + 19) :=
     (RunsBody.intro (oracle_rest A E T.program depth bound)
       (Runs.letIn (Runs.call (RunsList.cons (Runs.ctor (RunsList.cons
             (Runs.field (Runs.var rfl) rfl) (RunsList.cons (Runs.val _)
@@ -244,7 +244,7 @@ theorem finish_records {T : TreeExtractor} (hT : T.Extracts G) (A : MachineProgr
             (Runs.ctor (RunsList.cons (Runs.call (RunsList.cons (Runs.var rfl) (RunsList.cons
               (Runs.val _) RunsList.nil)) hrC) RunsList.nil))))).cost_eq (by simp; omega)
   have hk : BodyContinues B keccakF 3 ([vA, encodeValue (saltInput G salt)] ++
-      [encodeValue (Prepare.preparedWith keccakF1600 σ r)]) rw' (cT + cW + cC + 15) := by
+      [encodeValue (Prepare.preparedWith keccakF1600 σ r)]) rw' (cT + cW + cC + 19) := by
     rw [hprep]
     exact ⟨_, _, hrest, .done _ _⟩
   have hfix : MachineValue.shift oraclePreparationIndex (encodeValue r) = encodeValue r :=
