@@ -216,18 +216,19 @@ theorem run_of_continues {P : OracleProgram} {f : Permutation} {x : MachineValue
 /-! ## More steps -/
 
 /-- **The rest of a run from more steps** reaches the same value, the steps raised alike. -/
-theorem Continues.shift {P : OracleProgram} {f : Permutation} {v : MachineValue} {s : ℕ}
-    {out : MachineValue × ℕ} (h : Continues P f (v, s) out) (d : ℕ) :
-    Continues P f (v, s + d) (out.1, out.2 + d) := by
+theorem Continues.shift {P : OracleProgram} {f : Permutation} {v o : MachineValue} {s t : ℕ}
+    (h : Continues P f (v, s) (o, t)) (d : ℕ) : Continues P f (v, s + d) (o, t + d) := by
   generalize hs : (v, s) = st at h
+  generalize ho : (o, t) = ot at h
   induction h generalizing v s with
   | done result steps =>
     cases hs
+    cases ho
     exact .done _ _
   | @call query function captured q value price steps out hq hb h ih =>
     cases hs
     refine .call hq hb ?_
-    have := ih (v := value) (s := steps + price + captured.length + 1) rfl
+    have := ih (v := value) (s := steps + price + captured.length + 1) rfl ho
     rwa [show steps + d + price + captured.length + 1 =
       steps + price + captured.length + 1 + d by omega]
 

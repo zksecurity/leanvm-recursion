@@ -34,7 +34,7 @@ namespace Recursion.Prepare
 
 open LeanVM LeanVM.Cost LeanVM.Cost.Bounds LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
 open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Node
-open Recursion.TreeProgram Recursion.ErasureTree Recursion.Salted
+open Recursion.TreeProgram Recursion.ErasureTree Recursion.Salted Common
 
 public section
 
@@ -122,10 +122,10 @@ theorem blocksLoop_continues {loopIdx resumeIdx : ℕ}
       refine RunsBody.intro hL ((Runs.case (k := 0) (fs := []) (Runs.var rfl) rfl
         (Runs.applyClosure (Runs.var rfl) (RunsList.cons (Runs.var rfl) RunsList.nil)
           ⟨n, hn⟩)).cost_eq ?_)
-      simp only [List.length_nil, List.length_cons]
+      simp only [List.length_nil]
       omega
     · have := hc.shift (us.length + 5)
-      simpa [Nat.add_assoc] using this
+      rwa [Nat.add_assoc, Nat.add_assoc] at this
   | cons b bs ih =>
     intro st hb hk
     obtain ⟨c₁, ⟨v₁, p₁, hv₁, hc₁⟩, hle⟩ :=
@@ -133,7 +133,8 @@ theorem blocksLoop_continues {loopIdx resumeIdx : ℕ}
     have hxs := xorBlockArrC.costSpec P hX st b
     have hxc := xorBlockArr_cost P hX st b
     have hb136 := hb b List.mem_cons_self
-    set xc := machineCost P xorBlockArrC.costIdx [encodeValue st, encodeValue b]
+    unfold xorBlockArrC.costIdx at hxc
+    set xc := machineCost P 1201 [encodeValue st, encodeValue b]
     -- the round
     have hround : RunsBody P loopIdx [.closure j us, encodeValue st, encodeValue (b :: bs)]
         (.constructor 1 [.constructor 0 [encodeValue (xorBlockArr st b)],
@@ -155,7 +156,7 @@ theorem blocksLoop_continues {loopIdx resumeIdx : ℕ}
       omega
     refine ⟨c₁ + xc + 24, ⟨_, _, hround, .call (decode_forward _) hres ?_⟩, ?_⟩
     · have := hc₁.shift (xc + 24)
-      simp only [List.length_cons, List.length_nil] at this ⊢
+      simp only [List.length_cons, List.length_nil]
       rwa [show xc + 17 + (p₁ + 4) + 2 + 1 = p₁ + (xc + 24) by omega]
     · simp only [List.length_cons]
       unfold blockStepPrice
@@ -185,10 +186,10 @@ theorem hashAll_continues {loopIdx resumeIdx hashIdx hresIdx : ℕ}
       refine RunsBody.intro hH ((Runs.case (k := 0) (fs := []) (Runs.var rfl) rfl
         (Runs.applyClosure (Runs.var rfl) (RunsList.cons (Runs.var rfl) RunsList.nil)
           ⟨n, hn⟩)).cost_eq ?_)
-      simp only [List.length_nil, List.length_cons]
+      simp only [List.length_nil]
       omega
     · have := hc.shift (us.length + 5)
-      simpa [Nat.add_assoc] using this
+      rwa [Nat.add_assoc, Nat.add_assoc] at this
   | cons x xs ih =>
     intro acc hk
     obtain ⟨c₁, ⟨v₁, p₁, hv₁, hc₁⟩, hle⟩ :=
@@ -196,6 +197,7 @@ theorem hashAll_continues {loopIdx resumeIdx hashIdx hresIdx : ℕ}
     -- the resumption on the final state
     have hds := stateDigestC.costSpec P hD (spongeWith f st (toBlocks x))
     have hdc := stateDigestC.costEq P hD (spongeWith f st (toBlocks x))
+    unfold stateDigestC.costIdx at hdc
     have hres : BodyContinues P f hresIdx
         ([.closure j us, encodeValue st, encodeValue xs, encodeValue acc, encodeValue x] ++
           [encodeValue (spongeWith f (st) (toBlocks x))]) out (c₁ + 48) := by
@@ -208,13 +210,14 @@ theorem hashAll_continues {loopIdx resumeIdx hashIdx hresIdx : ℕ}
                 RunsList.nil))) RunsList.nil)))) ⟨n, hn⟩).cost_eq ?_)
         simp only [List.length_cons, List.length_nil]
         omega
-      · have := hc₁.shift 48
-        simpa using this
+      · exact hc₁.shift 48
     obtain ⟨c₂, ⟨v₂, p₂, hv₂, hc₂⟩, hle₂⟩ := blocksLoop_continues f hL hR hX (toBlocks x) st
       (length_of_mem_toBlocks x) hres
     have hts := toBlocksC.costSpec P hT x
     have htc := toBlocks_cost P hT x
-    set tc := machineCost P toBlocksC.costIdx [encodeValue x]
+    unfold toBlocksC.costIdx at htc
+    simp only [List.length_cons, List.length_nil] at hle₂
+    set tc := machineCost P 1205 [encodeValue x]
     refine ⟨c₂ + tc + 19, ⟨v₂, p₂ + tc + 19, ?_, ?_⟩, ?_⟩
     · obtain ⟨n, hn⟩ := hv₂
       refine RunsBody.intro hH ((Runs.case (k := 1) (fs := [encodeValue x, encodeValue xs])
@@ -226,9 +229,9 @@ theorem hashAll_continues {loopIdx resumeIdx hashIdx hresIdx : ℕ}
       simp only [List.length_cons, List.length_nil]
       omega
     · have := hc₂.shift (tc + 19)
-      simpa [Nat.add_assoc] using this
+      rwa [Nat.add_assoc, Nat.add_assoc] at this
     · rw [length_toBlocks] at hle₂
-      simp only [List.length_cons, List.length_nil, List.map_cons, List.sum_cons] at hle₂ ⊢
+      simp only [List.map_cons, List.sum_cons]
       unfold jobStepPrice
       omega
 
