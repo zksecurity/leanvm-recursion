@@ -41,11 +41,11 @@ public section
 /-! ## The bodies -/
 
 /-- **The sponge's loop**, on a continuation (position `0`), a state (`1`) and a list of blocks
-(`2`), its resumption at `resumeIdx`. -/
-@[expose] def blocksLoopBody (resumeIdx : ℕ) : Term :=
+(`2`), the block's XOR (`xorBlockArr`) at `xorIdx`, its resumption at `resumeIdx`. -/
+@[expose] def blocksLoopBody (xorIdx resumeIdx : ℕ) : Term :=
   .case (.position 2)
     [.applyClosure (.position 0) [.position 1],
-     .constructor 1 [.constructor 0 [.call xorBlockArrC.costIdx [.position 3, .position 0]],
+     .constructor 1 [.constructor 0 [.call xorIdx [.position 3, .position 0]],
        .closure resumeIdx [.position 2, .position 1]]]
 
 /-- **The sponge's resumption**, on the continuation (position `0`), the remaining blocks (`1`) and
@@ -54,22 +54,22 @@ the permutation's answer (`2`): the loop at `loopIdx`. -/
   .call loopIdx [.position 0, .position 2, .position 1]
 
 /-- **The hashing of a list**, on a continuation (position `0`), a state (`1`), a list of byte
-strings (`2`) and an accumulator (`3`), the sponge's loop at `loopIdx`, the resumption at
-`resumeIdx`. -/
-@[expose] def hashAllBody (loopIdx resumeIdx : ℕ) : Term :=
+strings (`2`) and an accumulator (`3`), the sponge's loop at `loopIdx`, the blocks of a byte string
+(`toBlocks`) at `blocksIdx`, the resumption at `resumeIdx`. -/
+@[expose] def hashAllBody (loopIdx blocksIdx resumeIdx : ℕ) : Term :=
   .case (.position 2)
     [.applyClosure (.position 0) [.position 3],
      .call loopIdx [.closure resumeIdx [.position 2, .position 3, .position 1, .position 5,
          .position 0],
-       .position 3, .call toBlocksC.costIdx [.position 0]]]
+       .position 3, .call blocksIdx [.position 0]]]
 
 /-- **The hashing's resumption**, on the continuation (position `0`), the state (`1`), the
 remaining byte strings (`2`), the accumulator (`3`), the byte string hashed (`4`) and its final
-state (`5`): the hashing at `hashIdx` of the rest, the byte string and its digest in front of the
-accumulator. -/
-@[expose] def hashResumeBody (hashIdx : ℕ) : Term :=
+state (`5`): the hashing at `hashIdx` of the rest, the byte string and its digest (`stateDigest`,
+at `digestIdx`) in front of the accumulator. -/
+@[expose] def hashResumeBody (hashIdx digestIdx : ℕ) : Term :=
   .call hashIdx [.position 0, .position 1, .position 2,
-    .constructor 1 [.constructor 0 [.position 4, .call stateDigestC.costIdx [.position 5]],
+    .constructor 1 [.constructor 0 [.position 4, .call digestIdx [.position 5]],
       .position 3]]
 
 /-! ## The hashing's value -/
@@ -105,9 +105,11 @@ theorem decode_forward (x : KeccakState) :
 /-- **The sponge's loop continues as its continuation on the sponge's state**: on blocks of at most
 `136` bytes, at most `blockStepPrice` steps and the call's `3` a block, the continuation's captured
 values and `5`. -/
-theorem blocksLoop_continues {loopIdx resumeIdx : ℕ}
-    (hL : P[loopIdx]? = some (blocksLoopBody resumeIdx))
-    (hR : P[resumeIdx]? = some (blocksResumeBody loopIdx)) (hX : Includes P xorBlockArrC.costDeps)
+theorem blocksLoop_continues {xorIdx loopIdx resumeIdx : ℕ}
+    (hL : P[loopIdx]? = some (blocksLoopBody xorIdx resumeIdx))
+    (hR : P[resumeIdx]? = some (blocksResumeBody loopIdx))
+    (hX : ∀ st b, b.length ≤ 136 → ∃ c, RunsBody P xorIdx [encodeValue st, encodeValue b]
+      (encodeValue (xorBlockArr st b)) c ∧ c ≤ b.length + 11842)
     {j : ℕ} {us : List MachineValue} {out : MachineValue} {c : ℕ} :
     ∀ (blocks : List (List UInt8)) (st : KeccakState), (∀ b ∈ blocks, b.length ≤ 136) →
       BodyContinues P f j (us ++ [encodeValue (spongeWith f st blocks)]) out c →
@@ -130,11 +132,8 @@ theorem blocksLoop_continues {loopIdx resumeIdx : ℕ}
     intro st hb hk
     obtain ⟨c₁, ⟨v₁, p₁, hv₁, hc₁⟩, hle⟩ :=
       ih (f (xorBlockArr st b)) (fun b' h ↦ hb b' (List.mem_cons_of_mem _ h)) hk
-    have hxs := xorBlockArrC.costSpec P hX st b
-    have hxc := xorBlockArr_cost P hX st b
     have hb136 := hb b List.mem_cons_self
-    unfold xorBlockArrC.costIdx at hxc
-    set xc := machineCost P 1201 [encodeValue st, encodeValue b]
+    obtain ⟨xc, hxs, hxc⟩ := hX st b hb136
     -- the round
     have hround : RunsBody P loopIdx [.closure j us, encodeValue st, encodeValue (b :: bs)]
         (.constructor 1 [.constructor 0 [encodeValue (xorBlockArr st b)],
@@ -166,13 +165,17 @@ theorem blocksLoop_continues {loopIdx resumeIdx : ℕ}
 
 /-- **The hashing of a list continues as its continuation on the accumulator**, at most each byte
 string's `jobStepPrice`, the continuation's captured values and `5`. -/
-theorem hashAll_continues {loopIdx resumeIdx hashIdx hresIdx : ℕ}
-    (hL : P[loopIdx]? = some (blocksLoopBody resumeIdx))
+theorem hashAll_continues {xorIdx blocksIdx digestIdx loopIdx resumeIdx hashIdx hresIdx : ℕ}
+    (hL : P[loopIdx]? = some (blocksLoopBody xorIdx resumeIdx))
     (hR : P[resumeIdx]? = some (blocksResumeBody loopIdx))
-    (hH : P[hashIdx]? = some (hashAllBody loopIdx hresIdx))
-    (hHR : P[hresIdx]? = some (hashResumeBody hashIdx))
-    (hX : Includes P xorBlockArrC.costDeps) (hT : Includes P toBlocksC.costDeps)
-    (hD : Includes P stateDigestC.costDeps) (st : KeccakState)
+    (hH : P[hashIdx]? = some (hashAllBody loopIdx blocksIdx hresIdx))
+    (hHR : P[hresIdx]? = some (hashResumeBody hashIdx digestIdx))
+    (hX : ∀ st b, b.length ≤ 136 → ∃ c, RunsBody P xorIdx [encodeValue st, encodeValue b]
+      (encodeValue (xorBlockArr st b)) c ∧ c ≤ b.length + 11842)
+    (hT : ∀ x : Bytes, ∃ c, RunsBody P blocksIdx [encodeValue x] (encodeValue (toBlocks x)) c ∧
+      c ≤ (x.length / 136 + 1) * 11351)
+    (hD : ∀ st, RunsBody P digestIdx [encodeValue st] (encodeValue (stateDigest st)) 34)
+    (st : KeccakState)
     {j : ℕ} {us : List MachineValue} {out : MachineValue} {c : ℕ} :
     ∀ (xs : List Bytes) (acc : List (Bytes × Digest)),
       BodyContinues P f j (us ++ [encodeValue (hashAcc f st xs acc)]) out c →
@@ -197,9 +200,7 @@ theorem hashAll_continues {loopIdx resumeIdx hashIdx hresIdx : ℕ}
     obtain ⟨c₁, ⟨v₁, p₁, hv₁, hc₁⟩, hle⟩ :=
       ih ((x, stateDigest (spongeWith f st (toBlocks x))) :: acc) hk
     -- the resumption on the final state
-    have hds := stateDigestC.costSpec P hD (spongeWith f st (toBlocks x))
-    have hdc := stateDigestC.costEq P hD (spongeWith f st (toBlocks x))
-    unfold stateDigestC.costIdx at hdc
+    have hds := hD (spongeWith f st (toBlocks x))
     have hres : BodyContinues P f hresIdx
         ([.closure j us, encodeValue st, encodeValue xs, encodeValue acc, encodeValue x] ++
           [encodeValue (spongeWith f (st) (toBlocks x))]) out (c₁ + 48) := by
@@ -215,11 +216,8 @@ theorem hashAll_continues {loopIdx resumeIdx hashIdx hresIdx : ℕ}
       · exact hc₁.shift 48
     obtain ⟨c₂, ⟨v₂, p₂, hv₂, hc₂⟩, hle₂⟩ := blocksLoop_continues f hL hR hX (toBlocks x) st
       (length_of_mem_toBlocks x) hres
-    have hts := toBlocksC.costSpec P hT x
-    have htc := toBlocks_cost P hT x
-    unfold toBlocksC.costIdx at htc
+    obtain ⟨tc, hts, htc⟩ := hT x
     simp only [List.length_cons, List.length_nil] at hle₂
-    set tc := machineCost P 1205 [encodeValue x]
     refine ⟨c₂ + tc + 19, ⟨v₂, p₂ + tc + 19, ?_, ?_⟩, ?_⟩
     · obtain ⟨n, hn⟩ := hv₂
       refine RunsBody.intro hH ((Runs.case (k := 1) (fs := [encodeValue x, encodeValue xs])
