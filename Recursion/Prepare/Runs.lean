@@ -1,0 +1,257 @@
+/-
+  Recursion.Prepare.Runs
+
+  The preparation's run in a program that holds it, its calls answered by a permutation.
+-/
+
+module
+
+public import Recursion.Prepare.Program
+
+/-!
+# The preparation's run
+
+In a program `P` that holds the preparation's program shifted by `o` (`HoldsShifted`), the start
+(function `1 + o`) on a continuation `k`, the seed and a raw output continues as `k` on the
+prepared output under the permutation (`preparedWith`), within the preparation's price
+(`preparationPrice`) and `k`'s captured values (**`start_continues`**). The bodies are the ones of
+`preparationBodies` with their indices raised by `o`; the compiled parts run in `P` as in the
+preparation's program, their arguments and values holding no closure.
+-/
+
+namespace Recursion.Prepare
+
+open LeanVM LeanVM.Cost LeanVM.Cost.Bounds LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
+open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Node
+open Recursion.TreeProgram Recursion.ErasureTree Recursion.Salted Common
+
+public section
+
+/-! ## Values the shift leaves as they are -/
+
+theorem enc_fixed {α : Type} [MachineEncoding α] [MachineDecoding α] [LawfulMachineDecoding α]
+    [DecodeFixed α] (k : ℕ) (a : α) : MachineValue.shift k (encodeValue a) = encodeValue a :=
+  DecodeFixed.fixed k (decodeValue_encodeValue a)
+
+theorem length_hashAcc (f : KeccakState → KeccakState) (st : KeccakState) :
+    ∀ (xs : List Bytes) (acc : List (Bytes × Digest)),
+      (hashAcc f st xs acc).length = xs.length + acc.length
+  | [], acc => by simp [hashAcc]
+  | x :: xs, acc => by
+    rw [hashAcc, length_hashAcc f st xs, List.length_cons, List.length_cons]
+    omega
+
+theorem keyBlocks_length (seed : Digest) : ∀ b ∈ keyBlocks seed, b.length ≤ 136 := by
+  intro b hb
+  simp only [keyBlocks, List.mem_cons, List.not_mem_nil, or_false] at hb
+  rcases hb with rfl | rfl
+  · simp [length_digestBytes']
+  · simp
+
+theorem length_rootBlocksOf (seed : Digest) (n : NodeStatement × Proof × List Bytes)
+    (acc : List (Bytes × Digest)) :
+    (rootBlocksOf seed n acc).length ≤ (24 * n.1.deferredClaim.cells.length + 152) / 136 + 1 := by
+  rw [rootBlocksOf, rootBlocks, length_toBlocks]
+  have := rootBytes_length seed n.1 acc
+  have := Nat.div_le_div_right (c := 136) this
+  omega
+
+section Run
+
+variable {P : MachineProgram} {o : ℕ} (hP : HoldsShifted o preparationProgram P)
+  (f : Permutation)
+
+include hP
+
+theorem holds_body {i : ℕ} {b : Term} (h : (i, b) ∈ preparationBodies) :
+    P[i + o]? = some (Term.shift o b) :=
+  hP i b (preparation_includes _ h)
+
+theorem holds_runs {i : ℕ} {args : List MachineValue} {v : MachineValue} {c : ℕ}
+    (h : RunsBody preparationProgram i args v c) (ha : args.map (MachineValue.shift o) = args)
+    (hv : MachineValue.shift o v = v) : RunsBody P (i + o) args v c := by
+  have := runsBody_shift hP h
+  rwa [ha, hv] at this
+
+theorem holds_loop :
+    P[loopIdx + o]? = some (blocksLoopBody (xorBlockArrC.costIdx + o) (blocksResumeIdx + o)) := by
+  rw [holds_body hP (i := loopIdx) (by simp [preparationBodies])]
+  simp [blocksLoopBody, Term.shift, Term.shiftList]
+
+theorem holds_blocksResume :
+    P[blocksResumeIdx + o]? = some (blocksResumeBody (loopIdx + o)) := by
+  rw [holds_body hP (i := blocksResumeIdx) (by simp [preparationBodies])]
+  simp [blocksResumeBody, Term.shift, Term.shiftList]
+
+theorem holds_hash :
+    P[hashIdx + o]? = some (hashAllBody (loopIdx + o) (toBlocksC.costIdx + o) (hashResumeIdx + o)) := by
+  rw [holds_body hP (i := hashIdx) (by simp [preparationBodies])]
+  simp [hashAllBody, Term.shift, Term.shiftList]
+
+theorem holds_hashResume :
+    P[hashResumeIdx + o]? = some (hashResumeBody (hashIdx + o) (stateDigestC.costIdx + o)) := by
+  rw [holds_body hP (i := hashResumeIdx) (by simp [preparationBodies])]
+  simp [hashResumeBody, Term.shift, Term.shiftList]
+
+theorem holds_start : P[1 + o]? = some (startBody o) := by
+  rw [holds_body hP (i := 1) (by simp [preparationBodies])]
+  simp [startBody, Term.shift, Term.shiftList, zeroStateEnc, enc_fixed]
+
+theorem holds_afterKey : P[afterKeyIdx + o]? = some (afterKeyBody o) := by
+  rw [holds_body hP (i := afterKeyIdx) (by simp [preparationBodies])]
+  simp [afterKeyBody, Term.shift, Term.shiftList, nilAccEnc, enc_fixed]
+
+theorem holds_afterHash : P[afterHashIdx + o]? = some (afterHashBody o) := by
+  rw [holds_body hP (i := afterHashIdx) (by simp [preparationBodies])]
+  simp [afterHashBody, Term.shift, Term.shiftList, zeroStateEnc, enc_fixed]
+
+theorem holds_afterRoot : P[afterRootIdx + o]? = some (afterRootBody o) := by
+  rw [holds_body hP (i := afterRootIdx) (by simp [preparationBodies])]
+  simp [afterRootBody, Term.shift, Term.shiftList]
+
+theorem holds_xor (st : KeccakState) (b : List UInt8) (_hb : b.length ≤ 136) :
+    ∃ c, RunsBody P (xorBlockArrC.costIdx + o) [encodeValue st, encodeValue b]
+      (encodeValue (xorBlockArr st b)) c ∧ c ≤ b.length + 11842 := by
+  have hE := preparation_includesParts
+  refine ⟨_, holds_runs hP (xorBlockArrC.costSpec _ (by includes) st b)
+    (by simp [enc_fixed]) (enc_fixed _ _), xorBlockArr_cost _ (by includes) st b⟩
+
+theorem holds_toBlocks (x : Bytes) :
+    ∃ c, RunsBody P (toBlocksC.costIdx + o) [encodeValue x] (encodeValue (toBlocks x)) c ∧
+      c ≤ (x.length / 136 + 1) * 11351 := by
+  have hE := preparation_includesParts
+  refine ⟨_, holds_runs hP (toBlocksC.costSpec _ (by includes) x)
+    (by simp [enc_fixed]) (enc_fixed _ _), toBlocks_cost _ (by includes) x⟩
+
+theorem holds_digest (st : KeccakState) :
+    RunsBody P (stateDigestC.costIdx + o) [encodeValue st] (encodeValue (stateDigest st)) 34 := by
+  have hE := preparation_includesParts
+  have h := holds_runs hP (stateDigestC.costSpec _ (by includes) st) (by simp [enc_fixed])
+    (enc_fixed _ _)
+  rwa [stateDigestC.costEq _ (by includes)] at h
+
+/-- **The preparation continues as its continuation on the prepared output**: in a program that
+holds the preparation shifted by `o`, the start on a continuation, the seed and a raw output whose
+encoding the shift leaves as it is continues as the continuation on `preparedWith f seed r`, within
+the preparation's price and the continuation's captured values. -/
+theorem start_continues (seed : Digest) (r : RawOutput)
+    (hr : MachineValue.shift o (encodeValue r) = encodeValue r) {j : ℕ} {us : List MachineValue}
+    {out : MachineValue} {c : ℕ}
+    (hk : BodyContinues P f j (us ++ [encodeValue (preparedWith f seed r)]) out c) :
+    ∃ c', BodyContinues P f (1 + o) [.closure j us, encodeValue seed, encodeValue r] out c' ∧
+      c' ≤ c + us.length + preparationPrice r := by
+  have hE := preparation_includesParts
+  set n := normOf r
+  set st := spongeWith f (Vector.replicate 25 0) (keyBlocks seed)
+  set acc := hashAcc f st (jobsOf n) []
+  set rs := spongeWith f (Vector.replicate 25 0) (rootBlocksOf seed n acc)
+  set k : MachineValue := .closure j us
+  have hX := holds_xor hP
+  have hL := holds_loop hP
+  have hR := holds_blocksResume hP
+  -- after the root statement's digest
+  have hpr := holds_runs hP (preparedOfC.costSpec _ (by includes) n st acc rs)
+    (by simp [enc_fixed]) (enc_fixed _ _)
+  have hpc := preparedOf_cost _ (by includes) n st acc rs
+  set pc := machineCost preparationProgram preparedOfC.costIdx
+    [encodeValue n, encodeValue st, encodeValue acc, encodeValue rs]
+  have hA : BodyContinues P f (afterRootIdx + o)
+      ([k, encodeValue n, encodeValue st, encodeValue acc] ++ [encodeValue rs]) out
+      (c + us.length + pc + 7) := by
+    obtain ⟨v, p, hv, hc⟩ := hk
+    refine ⟨v, p + us.length + pc + 7, ?_, ?_⟩
+    · obtain ⟨m, hm⟩ := hv
+      refine RunsBody.intro (holds_afterRoot hP) ((Runs.applyClosure (Runs.var rfl)
+        (RunsList.cons (Runs.call (RunsList.cons (Runs.var rfl) (RunsList.cons (Runs.var rfl)
+          (RunsList.cons (Runs.var rfl) (RunsList.cons (Runs.var rfl) RunsList.nil)))) hpr)
+          RunsList.nil) ⟨m, hm⟩).cost_eq ?_)
+      simp only [List.length_cons, List.length_nil]
+      omega
+    · have := hc.shift (us.length + pc + 7)
+      rwa [← Nat.add_assoc, ← Nat.add_assoc, ← Nat.add_assoc, ← Nat.add_assoc] at this
+  -- the root statement's sponge
+  obtain ⟨cL, hLc, hLle⟩ := blocksLoop_continues f hL hR hX (rootBlocksOf seed n acc)
+    (Vector.replicate 25 0) (fun b hb ↦ length_of_mem_toBlocks _ b hb) hA
+  have hrb := holds_runs hP (rootBlocksOfC.costSpec _ (by includes) seed n acc)
+    (by simp [enc_fixed]) (enc_fixed _ _)
+  have hrbc := rootBlocksOf_cost _ (by includes) seed n acc
+  set rb := machineCost preparationProgram rootBlocksOfC.costIdx
+    [encodeValue seed, encodeValue n, encodeValue acc]
+  have hB : BodyContinues P f (afterHashIdx + o)
+      ([k, encodeValue seed, encodeValue n, encodeValue st] ++ [encodeValue acc]) out
+      (cL + rb + 15) := by
+    obtain ⟨v, p, hv, hc⟩ := hLc
+    refine ⟨v, p + rb + 15, ?_, ?_⟩
+    · obtain ⟨m, hm⟩ := hv
+      refine RunsBody.intro (holds_afterHash hP) ((Runs.call (RunsList.cons (Runs.closure
+        (RunsList.cons (Runs.var rfl) (RunsList.cons (Runs.var rfl) (RunsList.cons (Runs.var rfl)
+          (RunsList.cons (Runs.var rfl) RunsList.nil))))) (RunsList.cons (Runs.val _)
+            (RunsList.cons (Runs.call (RunsList.cons (Runs.var rfl) (RunsList.cons (Runs.var rfl)
+              (RunsList.cons (Runs.var rfl) RunsList.nil))) hrb) RunsList.nil))) ⟨m, hm⟩).cost_eq ?_)
+      simp only [List.length_cons, List.length_nil]
+      omega
+    · have := hc.shift (rb + 15)
+      rwa [← Nat.add_assoc, ← Nat.add_assoc] at this
+  -- the hashing of the listed inputs and the claim lists
+  obtain ⟨cH, hHc, hHle⟩ := hashAll_continues f hL hR (holds_hash hP) (holds_hashResume hP) hX
+    (holds_toBlocks hP) (holds_digest hP) st (jobsOf n) [] hB
+  have hjb := holds_runs hP (jobsOfC.costSpec _ (by includes) n) (by simp [enc_fixed])
+    (enc_fixed _ _)
+  have hjc := jobsOf_cost _ (by includes) n
+  set jc := machineCost preparationProgram jobsOfC.costIdx [encodeValue n]
+  have hC : BodyContinues P f (afterKeyIdx + o)
+      ([k, encodeValue seed, encodeValue n] ++ [encodeValue st]) out (cH + jc + 14) := by
+    obtain ⟨v, p, hv, hc⟩ := hHc
+    refine ⟨v, p + jc + 14, ?_, ?_⟩
+    · obtain ⟨m, hm⟩ := hv
+      refine RunsBody.intro (holds_afterKey hP) ((Runs.call (RunsList.cons (Runs.closure
+        (RunsList.cons (Runs.var rfl) (RunsList.cons (Runs.var rfl) (RunsList.cons (Runs.var rfl)
+          (RunsList.cons (Runs.var rfl) RunsList.nil))))) (RunsList.cons (Runs.var rfl)
+            (RunsList.cons (Runs.call (RunsList.cons (Runs.var rfl) RunsList.nil) hjb)
+              (RunsList.cons (Runs.val _) RunsList.nil)))) ⟨m, hm⟩).cost_eq ?_)
+      simp only [List.length_cons, List.length_nil]
+      omega
+    · have := hc.shift (jc + 14)
+      rwa [← Nat.add_assoc, ← Nat.add_assoc] at this
+  -- the key's sponge
+  obtain ⟨cK, hKc, hKle⟩ := blocksLoop_continues f hL hR hX (keyBlocks seed) (Vector.replicate 25 0)
+    (keyBlocks_length seed) hC
+  have hnb := holds_runs hP (normOfC.costSpec _ (by includes) r) (by simp [hr]) (enc_fixed _ _)
+  have hnc := normOf_cost _ (by includes) r
+  have hkb := holds_runs hP (keyBlocksC.costSpec _ (by includes) seed) (by simp [enc_fixed])
+    (enc_fixed _ _)
+  have hkc := keyBlocks_cost _ (by includes) seed
+  set nc := machineCost preparationProgram normOfC.costIdx [encodeValue r]
+  set kc := machineCost preparationProgram keyBlocksC.costIdx [encodeValue seed]
+  refine ⟨cK + nc + kc + 14, ?_, ?_⟩
+  · obtain ⟨v, p, hv, hc⟩ := hKc
+    refine ⟨v, p + nc + kc + 14, ?_, ?_⟩
+    · obtain ⟨m, hm⟩ := hv
+      refine RunsBody.intro (holds_start hP) ((Runs.letIn (Runs.call (RunsList.cons (Runs.var rfl)
+        RunsList.nil) hnb) (Runs.call (RunsList.cons (Runs.closure (RunsList.cons (Runs.var rfl)
+          (RunsList.cons (Runs.var rfl) (RunsList.cons (Runs.var rfl) RunsList.nil))))
+            (RunsList.cons (Runs.val _) (RunsList.cons (Runs.call (RunsList.cons (Runs.var rfl)
+              RunsList.nil) hkb) RunsList.nil))) ⟨m, hm⟩)).cost_eq ?_)
+      simp only [List.length_cons, List.length_nil]
+      omega
+    · have := hc.shift (nc + kc + 14)
+      rwa [← Nat.add_assoc, ← Nat.add_assoc] at this
+  · have hrl := length_rootBlocksOf seed n acc
+    have hal : acc.length = (jobsOf n).length := by
+      rw [length_hashAcc]; simp
+    have hkl : (keyBlocks seed).length = 2 := rfl
+    have h1 : (rootBlocksOf seed n acc).length * (blockStepPrice + 3) ≤
+        ((24 * n.1.deferredClaim.cells.length + 152) / 136 + 1) * (blockStepPrice + 3) :=
+      Nat.mul_le_mul_right _ hrl
+    simp only [List.length_cons, List.length_nil, List.length_append] at hLle hHle hKle
+    rw [hkl] at hKle
+    rw [hal] at hpc
+    unfold preparationPrice
+    simp only [k] at *
+    omega
+
+end Run
+
+end
+
+end Recursion.Prepare
