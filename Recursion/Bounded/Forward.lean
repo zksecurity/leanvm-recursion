@@ -137,7 +137,7 @@ theorem oracle_holdsPreparation :
   unfold oracleReductionProgram MachineProgram.shift
   simp only [Array.length_toList]
   rw [Array.getElem?_append_left (by simp; omega), Array.getElem?_append_left (by simp; omega),
-    Array.getElem?_append_right (by simp)]
+    Array.getElem?_append_right (by simp; omega)]
   simp only [Array.size_append, Array.size_map, List.size_toArray, List.length_cons,
     List.length_nil, Array.getElem?_map]
   rw [show f + (4 + Array.size recordsWriter + Array.size recordsChecker) -
@@ -151,7 +151,7 @@ theorem oracle_holdsExtractor :
   have hf : f < Array.size T := (Array.getElem?_eq_some_iff.mp hb).1
   unfold oracleReductionProgram MachineProgram.shift
   simp only [Array.length_toList]
-  rw [Array.getElem?_append_left (by simp; omega), Array.getElem?_append_right (by simp)]
+  rw [Array.getElem?_append_left (by simp; omega), Array.getElem?_append_right (by simp; omega)]
   simp only [Array.size_append, Array.size_map, List.size_toArray, List.length_cons,
     List.length_nil, Array.getElem?_map]
   rw [show f + (4 + Array.size recordsWriter + Array.size recordsChecker + Array.size E) -
@@ -219,7 +219,7 @@ theorem finish_records {T : TreeExtractor} (hT : T.Extracts G) (A : MachineProgr
   have hvTt : MachineValue.shift t vT = vT := DecodeFixed.fixed t hdT'
   have hrT' : RunsBody B t [treeExtractorInput σ depth (preparedOutput σ o)] vT cT := by
     have := runsBody_shift (oracle_holdsExtractor A E T.program depth bound) hrT
-    rwa [List.map_cons, List.map_nil, hin, hvTt] at this
+    rwa [List.map_cons, List.map_nil, hin, hvTt, Nat.zero_add] at this
   obtain ⟨rw', cW, hrW, hcW, hdW⟩ :=
     writer_runs (oracle_holdsWriter A E T.program depth bound) ho hdT'
   rw [Nat.zero_add] at hrW
