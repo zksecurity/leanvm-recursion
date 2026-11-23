@@ -33,6 +33,10 @@ theorem enc_fixed {α : Type} [MachineEncoding α] [MachineDecoding α] [LawfulM
     [DecodeFixed α] (k : ℕ) (a : α) : MachineValue.shift k (encodeValue a) = encodeValue a :=
   DecodeFixed.fixed k (decodeValue_encodeValue a)
 
+instance : ShiftFixed NodeStatement := ⟨enc_fixed⟩
+
+attribute [simp] ShiftFixed.fixed
+
 theorem length_hashAcc (f : KeccakState → KeccakState) (st : KeccakState) :
     ∀ (xs : List Bytes) (acc : List (Bytes × Digest)),
       (hashAcc f st xs acc).length = xs.length + acc.length
@@ -95,15 +99,15 @@ theorem holds_hashResume :
 
 theorem holds_start : P[1 + o]? = some (startBody o) := by
   rw [holds_body hP (p := (1, startBody 0)) (List.mem_append_left _ (List.mem_append_left _ (by simp)))]
-  simp [startBody, Term.shift, Term.shiftList, zeroStateEnc, enc_fixed]
+  simp [startBody, Term.shift, Term.shiftList, zeroStateEnc]
 
 theorem holds_afterKey : P[afterKeyIdx + o]? = some (afterKeyBody o) := by
   rw [holds_body hP (p := (afterKeyIdx, afterKeyBody 0)) (List.mem_append_right _ (by simp))]
-  simp [afterKeyBody, Term.shift, Term.shiftList, nilAccEnc, enc_fixed]
+  simp [afterKeyBody, Term.shift, Term.shiftList, nilAccEnc, MachineValue.shift, MachineValue.shiftList]
 
 theorem holds_afterHash : P[afterHashIdx + o]? = some (afterHashBody o) := by
   rw [holds_body hP (p := (afterHashIdx, afterHashBody 0)) (List.mem_append_right _ (by simp))]
-  simp [afterHashBody, Term.shift, Term.shiftList, zeroStateEnc, enc_fixed]
+  simp [afterHashBody, Term.shift, Term.shiftList, zeroStateEnc]
 
 theorem holds_afterRoot : P[afterRootIdx + o]? = some (afterRootBody o) := by
   rw [holds_body hP (p := (afterRootIdx, afterRootBody 0)) (List.mem_append_right _ (by simp))]
@@ -113,22 +117,24 @@ theorem holds_xor (st : KeccakState) (b : List UInt8) (_hb : b.length ≤ 136) :
     ∃ c, RunsBody P (xorBlockArrC.costIdx + o) [encodeValue st, encodeValue b]
       (encodeValue (xorBlockArr st b)) c ∧ c ≤ b.length + 11842 := by
   have hE := preparation_includesParts
-  refine ⟨_, holds_runs hP (xorBlockArrC.costSpec _ (by includes) st b)
-    (by simp [enc_fixed]) (enc_fixed _ _), xorBlockArr_cost _ (by includes) st b⟩
+  exact ⟨_, holds_runs hP (xorBlockArrC.costSpec _ (by includes) st b) (by simp) (by simp),
+    xorBlockArr_cost _ (by includes) st b⟩
 
 theorem holds_toBlocks (x : Bytes) :
     ∃ c, RunsBody P (toBlocksC.costIdx + o) [encodeValue x] (encodeValue (toBlocks x)) c ∧
       c ≤ (x.length / 136 + 1) * 11351 := by
   have hE := preparation_includesParts
-  refine ⟨_, holds_runs hP (toBlocksC.costSpec _ (by includes) x)
-    (by simp [enc_fixed]) (enc_fixed _ _), toBlocks_cost _ (by includes) x⟩
+  exact ⟨_, holds_runs hP (toBlocksC.costSpec _ (by includes) x) (by simp) (by simp),
+    toBlocks_cost _ (by includes) x⟩
 
 theorem holds_digest (st : KeccakState) :
     RunsBody P (stateDigestC.costIdx + o) [encodeValue st] (encodeValue (stateDigest st)) 34 := by
   have hE := preparation_includesParts
-  have h := holds_runs hP (stateDigestC.costSpec _ (by includes) st) (by simp [enc_fixed])
-    (enc_fixed _ _)
-  rwa [stateDigestC.costEq _ (by includes)] at h
+  have h := holds_runs hP (stateDigestC.costSpec _ (by includes) st) (by simp) (by simp)
+  have e := stateDigestC.costEq _ (by includes) st
+  unfold stateDigestC.costIdx at e
+  rw [e] at h
+  exact h
 
 /-- **The preparation continues as its continuation on the prepared output**: in a program that
 holds the preparation shifted by `o`, the start on a continuation, the seed and a raw output whose
@@ -150,11 +156,11 @@ theorem start_continues (seed : Digest) (r : RawOutput)
   have hL := holds_loop hP
   have hR := holds_blocksResume hP
   -- after the root statement's digest
-  have hpr := holds_runs hP (preparedOfC.costSpec _ (by includes) n st acc rs)
-    (by simp [enc_fixed]) (enc_fixed _ _)
-  have hpc := preparedOf_cost _ (by includes) n st acc rs
-  set pc := machineCost preparationProgram preparedOfC.costIdx
-    [encodeValue n, encodeValue st, encodeValue acc, encodeValue rs]
+  obtain ⟨pc, hpr, hpc⟩ : ∃ pc, RunsBody P (preparedOfC.costIdx + o)
+      [encodeValue n, encodeValue st, encodeValue acc, encodeValue rs]
+      (encodeValue (preparedOf n st acc rs)) pc ∧ pc ≤ 11 * acc.length + 65 :=
+    ⟨_, holds_runs hP (preparedOfC.costSpec _ (by includes) n st acc rs) (by simp) (by simp),
+      preparedOf_cost _ (by includes) n st acc rs⟩
   have hA : BodyContinues P f (afterRootIdx + o)
       ([k, encodeValue n, encodeValue st, encodeValue acc] ++ [encodeValue rs]) out
       (c + us.length + pc + 7) := by
@@ -172,11 +178,12 @@ theorem start_continues (seed : Digest) (r : RawOutput)
   -- the root statement's sponge
   obtain ⟨cL, hLc, hLle⟩ := blocksLoop_continues f hL hR hX (rootBlocksOf seed n acc)
     (Vector.replicate 25 0) (fun b hb ↦ length_of_mem_toBlocks _ b hb) hA
-  have hrb := holds_runs hP (rootBlocksOfC.costSpec _ (by includes) seed n acc)
-    (by simp [enc_fixed]) (enc_fixed _ _)
-  have hrbc := rootBlocksOf_cost _ (by includes) seed n acc
-  set rb := machineCost preparationProgram rootBlocksOfC.costIdx
-    [encodeValue seed, encodeValue n, encodeValue acc]
+  obtain ⟨rb, hrb, hrbc⟩ : ∃ rb, RunsBody P (rootBlocksOfC.costIdx + o)
+      [encodeValue seed, encodeValue n, encodeValue acc] (encodeValue (rootBlocksOf seed n acc)) rb ∧
+      rb ≤ 1856 * n.1.deferredClaim.cells.length +
+        ((24 * n.1.deferredClaim.cells.length + 152) / 136 + 1) * 11351 + 15000 :=
+    ⟨_, holds_runs hP (rootBlocksOfC.costSpec _ (by includes) seed n acc) (by simp) (by simp),
+      rootBlocksOf_cost _ (by includes) seed n acc⟩
   have hB : BodyContinues P f (afterHashIdx + o)
       ([k, encodeValue seed, encodeValue n, encodeValue st] ++ [encodeValue acc]) out
       (cL + rb + 15) := by
@@ -195,10 +202,11 @@ theorem start_continues (seed : Digest) (r : RawOutput)
   -- the hashing of the listed inputs and the claim lists
   obtain ⟨cH, hHc, hHle⟩ := hashAll_continues f hL hR (holds_hash hP) (holds_hashResume hP) hX
     (holds_toBlocks hP) (holds_digest hP) st (jobsOf n) [] hB
-  have hjb := holds_runs hP (jobsOfC.costSpec _ (by includes) n) (by simp [enc_fixed])
-    (enc_fixed _ _)
-  have hjc := jobsOf_cost _ (by includes) n
-  set jc := machineCost preparationProgram jobsOfC.costIdx [encodeValue n]
+  obtain ⟨jc, hjb, hjc⟩ : ∃ jc, RunsBody P (jobsOfC.costIdx + o) [encodeValue n]
+      (encodeValue (jobsOf n)) jc ∧
+      jc ≤ 41 * sz n.2.2 + 3201 * (n.1.claims.xmss.length + n.1.claims.sphincs.length) + 35 :=
+    ⟨_, holds_runs hP (jobsOfC.costSpec _ (by includes) n) (by simp) (by simp),
+      jobsOf_cost _ (by includes) n⟩
   have hC : BodyContinues P f (afterKeyIdx + o)
       ([k, encodeValue seed, encodeValue n] ++ [encodeValue st]) out (cH + jc + 14) := by
     obtain ⟨v, p, hv, hc⟩ := hHc
@@ -216,13 +224,14 @@ theorem start_continues (seed : Digest) (r : RawOutput)
   -- the key's sponge
   obtain ⟨cK, hKc, hKle⟩ := blocksLoop_continues f hL hR hX (keyBlocks seed) (Vector.replicate 25 0)
     (keyBlocks_length seed) hC
-  have hnb := holds_runs hP (normOfC.costSpec _ (by includes) r) (by simp [hr]) (enc_fixed _ _)
-  have hnc := normOf_cost _ (by includes) r
-  have hkb := holds_runs hP (keyBlocksC.costSpec _ (by includes) seed) (by simp [enc_fixed])
-    (enc_fixed _ _)
-  have hkc := keyBlocks_cost _ (by includes) seed
-  set nc := machineCost preparationProgram normOfC.costIdx [encodeValue r]
-  set kc := machineCost preparationProgram keyBlocksC.costIdx [encodeValue seed]
+  obtain ⟨nc, hnb, hnc⟩ : ∃ nc, RunsBody P (normOfC.costIdx + o) [encodeValue r]
+      (encodeValue n) nc ∧ nc ≤ 250 * sz r :=
+    ⟨_, holds_runs hP (normOfC.costSpec _ (by includes) r) (by simp [hr]) (by simp),
+      normOf_cost _ (by includes) r⟩
+  obtain ⟨kc, hkb, hkc⟩ : ∃ kc, RunsBody P (keyBlocksC.costIdx + o) [encodeValue seed]
+      (encodeValue (keyBlocks seed)) kc ∧ kc ≤ 6000 :=
+    ⟨_, holds_runs hP (keyBlocksC.costSpec _ (by includes) seed) (by simp) (by simp),
+      keyBlocks_cost _ (by includes) seed⟩
   refine ⟨cK + nc + kc + 14, ?_, ?_⟩
   · obtain ⟨v, p, hv, hc⟩ := hKc
     refine ⟨v, p + nc + kc + 14, ?_, ?_⟩
