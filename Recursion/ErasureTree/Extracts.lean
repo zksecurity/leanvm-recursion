@@ -342,14 +342,12 @@ theorem saltedTreeExtractor_extracts (hKS : G.KnowledgeSound) {B C : ℕ}
   have hpm : 130 * (preparedOutput seed o).2.2.2.1.length ≤ sz o.list := by
     rw [hpairs]; exact length_keyedEvaluationsOf_mul _ _ _ _
   have hsc := setupOfC_cost P (by includes) (preparedOutput seed o) (indexLevels size) (by omega)
-    (by have := list_fits size hLs; have : size < 2 ^ 64 ∨ 2 ^ 64 ≤ size := lt_or_ge _ _
-        sorry)
     (fun q hq ↦ by rw [hpairs] at hq; exact (mem_keyedEvaluationsOf hq).2.1)
   have hsc' : ErasureCost.buildIndexPrice (preparedOutput seed o).2.2.2.1.length (indexLevels size) ≤
-      size * (240 * indexLevels size + 11870) / 128 + 50 := by
+      size * (210 * indexLevels size + 11858) / 128 + 28 := by
     unfold ErasureCost.buildIndexPrice
-    have : (preparedOutput seed o).2.2.2.1.length * (240 * indexLevels size + 11870) ≤
-        size * (240 * indexLevels size + 11870) / 128 := by
+    have : (preparedOutput seed o).2.2.2.1.length * (210 * indexLevels size + 11858) ≤
+        size * (210 * indexLevels size + 11858) / 128 := by
       rw [Nat.le_div_iff_mul_le (by norm_num), Nat.mul_right_comm]
       exact Nat.mul_le_mul_right _ (by omega)
     omega

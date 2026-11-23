@@ -95,12 +95,12 @@ theorem markedLeavesIn_listedIndexOf (L : List Bytes) {w : ℕ} (hw : w ≤ 64) 
 /-- **The index of the list** (`listedIndexOf`), `N` listed inputs, `N ≤ 2^D`: within
 `listedIndexPrice N D`. -/
 theorem listedIndexOfC_cost (hP : Includes P listedIndexOfC.costDeps) (L : List Bytes) (D : ℕ)
-    (hN : L.length ≤ 2 ^ D) (hL : L.length < 2 ^ 64) :
+    (hN : L.length ≤ 2 ^ D) :
     machineCost P listedIndexOfC.costIdx [encodeValue L] ≤ listedIndexPrice L.length D := by
   rw [listedIndexOfC.costEq P hP]
   have h1 := listedEvaluationsOf_cost P (by includes) L
   have hl := length_listedEvaluationsOf_le L
-  have h2 := buildIndexC_cost P (by includes) (listedEvaluationsOf L) D (by omega) (by omega)
+  have h2 := buildIndexC_cost P (by includes) (listedEvaluationsOf L) D (by omega)
     (fun p hp ↦ (mem_listedEvaluationsOf hp).2)
   have h3 : buildIndexPrice (listedEvaluationsOf L).length D ≤ buildIndexPrice L.length D := by
     unfold buildIndexPrice
@@ -124,8 +124,8 @@ theorem listedIndexLookup_cost (hP : Includes P leavesOfC.lam0.costDeps) (L : Li
         [encodeValue d, encodeValue len] ≤ lookupPrice D W :=
   indexLookup_cost P hP _ D W hW (oneLevel_listedIndexOf L hN) d len hlen
 
-/-- The list's index's price at `D = 39` levels: `3125516` an input. -/
-theorem listedIndexPrice_39 (N : ℕ) : listedIndexPrice N 39 = 3125516 * N + 65 := by
+/-- The list's index's price at `D = 39` levels: `3124334` an input. -/
+theorem listedIndexPrice_39 (N : ℕ) : listedIndexPrice N 39 = 3124334 * N + 43 := by
   simp only [listedIndexPrice, buildIndexPrice, keccakBlockBudget]
   ring
 

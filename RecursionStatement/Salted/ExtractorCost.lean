@@ -33,10 +33,10 @@ namespace Recursion.ErasureCost
 
 /-- **The index of the listed pairs, built once** (`buildIndex`), for an output of size `S` and an
 index of at most `2^D` pairs: per `128` of the size, a pair's share of the index built in one go
-(`buildIndexPrice`: its key, the merge sort's `240` a level of `D` levels and the merge of equal
+(`buildIndexPrice`: its key, the merge sort's `210` a level of `D` levels and the merge of equal
 keys' hits; one pair per `130` of the size, a node of `64` bytes, of size `130`, the smallest input
-the index enters), and `90`. -/
-def listIndexPrice (S D : ℕ) : ℕ := S * (240 * D + 11870) / 128 + 90
+the index enters), and `60`. -/
+def listIndexPrice (S D : ℕ) : ℕ := S * (210 * D + 11858) / 128 + 60
 
 /-- **A visit of the walk without the node's decoding**, the table holding at most `N` entries:
 the table's test, `2000` per size of the statement and proof compared and the level's limbs and

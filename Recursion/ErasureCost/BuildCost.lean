@@ -18,7 +18,7 @@ and their hit's byte string has at most `512` bytes.
 
 * `mergeHits_cost`: two lists merged, `158` an entry and `7720` for each pair of entries of one key,
   whose hits are merged;
-* `sortHits_cost`: the merge sort of at most `2^D` entries, `240` an entry a level, with `7720` an
+* `sortHits_cost`: the merge sort of at most `2^D` entries, `210` an entry a level, with `7720` an
   entry for the merges of hits;
 * **`buildIndexC_cost`**: the index of `N ≤ 2^D` pairs of at most `512` bytes, within
   `buildIndexPrice N D`;
@@ -164,63 +164,58 @@ theorem mergeHits_cost (hP : Includes P mergeHitsC.costDeps) :
     rw [hl1, hl2]
     cases hco : compareOn (fun x ↦ x.1) x.1 y.1 <;> simp only [max_self] <;> (try split_ifs) <;> omega
 
-/-- **The merge sort** of at most `2^D` good entries: `240` an entry a level and `7720` an entry,
+/-- The entries at even and at odd positions: `13` an entry and `15`. -/
+theorem splitHalves_cost (hP : Includes P splitHalvesC.costDeps) :
+    ∀ l : List IndexEntry, machineCost P splitHalvesC.costIdx [encodeValue l] ≤ 13 * l.length + 15
+  | [] => by rw [splitHalvesC.costEq P hP]; simp
+  | [x] => by rw [splitHalvesC.costEq P hP]; simp
+  | x :: y :: l => by
+    rw [splitHalvesC.costEq P hP]
+    have := splitHalves_cost hP l
+    simp only [List.length_cons]
+    omega
+
+/-- **The merge sort** of at most `2^D` good entries: `210` an entry a level and `7720` an entry,
 less `7720` an entry of the result. -/
 theorem sortHits_cost (hP : Includes P sortHitsC.costDeps) :
-    ∀ (D : ℕ) (l : List IndexEntry), l.length ≤ 2 ^ D → l.length < 2 ^ 64 →
-      (∀ e ∈ l, EntryOk e) →
+    ∀ (D : ℕ) (l : List IndexEntry), l.length ≤ 2 ^ D → (∀ e ∈ l, EntryOk e) →
       machineCost P sortHitsC.costIdx [encodeValue l] + 7720 * (sortHits l).length ≤
-        240 * l.length * D + 7720 * l.length + 19 := by
+        210 * l.length * D + 7720 * l.length + 11 := by
   intro D
   induction D with
   | zero =>
-    intro l hl hn _
-    have h1 : l.length ≤ 1 := by simpa using hl
-    have hsl : sortHits l = l := by rw [sortHits]; simp [h1]
-    rw [sortHitsC.costEq P hP, hsl]
-    have := length_cost P (by includes) l hn
-    rw [limbs_of_lt hn]
-    simp only [h1, ↓reduceDIte]
-    omega
+    intro l hl _
+    match l, hl with
+    | [], _ => rw [sortHitsC.costEq P hP]; simp [sortHits]
+    | [x], _ => rw [sortHitsC.costEq P hP]; simp [sortHits]
   | succ D ih =>
-    intro l hl hn hok
-    rw [sortHitsC.costEq P hP]
-    have hlen := length_cost P (by includes) l hn
-    rw [limbs_of_lt hn]
-    by_cases h1 : l.length ≤ 1
-    · have hsl : sortHits l = l := by rw [sortHits]; simp [h1]
-      rw [hsl]
-      simp only [h1, ↓reduceDIte]
-      have : 0 ≤ 240 * l.length * (D + 1) := Nat.zero_le _
-      omega
-    · simp only [h1, ↓reduceDIte]
-      set n := l.length with hnl
-      have hp : 2 ^ (D + 1) = 2 * 2 ^ D := by rw [pow_succ]; ring
-      have ht := take_cost P (by includes) (n / 2) l (by omega)
-      have hd := drop_cost P (by includes) (n / 2) l (by omega)
-      have hta : (l.take (n / 2)).length = n / 2 := by simp only [List.length_take]; omega
-      have hdr : (l.drop (n / 2)).length = n - n / 2 := by rw [List.length_drop]
-      have ia := ih (l.take (n / 2)) (by omega) (by omega)
-        (fun x hx ↦ hok x (List.mem_of_mem_take hx))
-      have ib := ih (l.drop (n / 2)) (by omega) (by omega)
-        (fun x hx ↦ hok x (List.mem_of_mem_drop hx))
-      have hm := mergeHits_cost P (by includes) (sortHits (l.take (n / 2)))
-        (sortHits (l.drop (n / 2)))
-        (entryOk_sortHits _ (fun x hx ↦ hok x (List.mem_of_mem_take hx)))
-        (entryOk_sortHits _ (fun x hx ↦ hok x (List.mem_of_mem_drop hx)))
-      have hsa := length_sortHits_le (l.take (n / 2))
-      have hsb := length_sortHits_le (l.drop (n / 2))
-      rw [hta] at ia hsa
-      rw [hdr] at ib hsb
-      have hs : sortHits l = mergeHits (sortHits (l.take (n / 2))) (sortHits (l.drop (n / 2))) := by
-        rw [sortHits.eq_1 l]
-        split_ifs with h
-        · exact absurd h h1
-        · rfl
-      rw [hs]
-      have hZ : 240 * n * (D + 1) =
-          240 * (n / 2) * D + 240 * (n - n / 2) * D + 240 * n := by
-        have : n = n / 2 + (n - n / 2) := by omega
+    intro l hl hok
+    match l, hl, hok with
+    | [], _, _ => rw [sortHitsC.costEq P hP]; simp [sortHits]
+    | [x], _, _ => rw [sortHitsC.costEq P hP]; simp [sortHits]
+    | x :: y :: l, hl, hok =>
+      rw [sortHitsC.costEq P hP]
+      set p := splitHalves (x :: y :: l)
+      have hlen := length_splitHalves (x :: y :: l)
+      have hp2 : 2 ^ (D + 1) = 2 * 2 ^ D := by rw [pow_succ]; ring
+      simp only [List.length_cons] at hl hlen
+      have hs := splitHalves_cost P (by includes) (x :: y :: l)
+      have hok1 : ∀ e ∈ p.1, EntryOk e := fun e he ↦ hok e (mem_splitHalves (.inl he))
+      have hok2 : ∀ e ∈ p.2, EntryOk e := fun e he ↦ hok e (mem_splitHalves (.inr he))
+      have ia := ih p.1 (by omega) hok1
+      have ib := ih p.2 (by omega) hok2
+      have hm := mergeHits_cost P (by includes) (sortHits p.1) (sortHits p.2)
+        (entryOk_sortHits _ hok1) (entryOk_sortHits _ hok2)
+      have hsa := length_sortHits_le p.1
+      have hsb := length_sortHits_le p.2
+      have hst : sortHits (x :: y :: l) = mergeHits (sortHits p.1) (sortHits p.2) := by
+        rw [sortHits]
+      rw [hst]
+      simp only [List.length_cons] at hs ⊢
+      have hZ : 210 * (l.length + 1 + 1) * (D + 1) =
+          210 * p.1.length * D + 210 * p.2.length * D + 210 * (l.length + 2) := by
+        rw [hlen.1, hlen.2]
+        have : l.length + 1 + 1 = (l.length + 1 + 1 + 1) / 2 + (l.length + 1 + 1) / 2 := by omega
         conv_lhs => rw [this]
         ring_nf
         omega
@@ -254,17 +249,15 @@ theorem entryOk_pairEntries (pairs : List (Bytes × Digest)) (hp : ∀ p ∈ pai
 /-- **The index built in one go** of `N ≤ 2^D` pairs of at most `512` bytes: within
 `buildIndexPrice N D`. -/
 theorem buildIndexC_cost (hP : Includes P buildIndexC.costDeps) (pairs : List (Bytes × Digest))
-    (D : ℕ) (hN : pairs.length ≤ 2 ^ D) (hn : pairs.length < 2 ^ 64)
-    (hp : ∀ p ∈ pairs, p.1.length ≤ 512) :
+    (D : ℕ) (hN : pairs.length ≤ 2 ^ D) (hp : ∀ p ∈ pairs, p.1.length ≤ 512) :
     machineCost P buildIndexC.costIdx [encodeValue pairs] ≤ buildIndexPrice pairs.length D := by
   rw [buildIndexC.costEq P hP]
-  have h1 := length_cost P (by includes) pairs hn
   have h2 := pairEntries_cost P (by includes) pairs hp
   have h3 := sortHits_cost P (by includes) D (pairEntries pairs) (by rw [length_pairEntries]; exact hN)
-    (by rw [length_pairEntries]; exact hn) (entryOk_pairEntries pairs hp)
+    (entryOk_pairEntries pairs hp)
   rw [length_pairEntries] at h3
   unfold buildIndexPrice
-  have e : pairs.length * (240 * D + 11870) = 240 * pairs.length * D + 11870 * pairs.length := by
+  have e : pairs.length * (210 * D + 11858) = 210 * pairs.length * D + 11858 * pairs.length := by
     ring
   omega
 

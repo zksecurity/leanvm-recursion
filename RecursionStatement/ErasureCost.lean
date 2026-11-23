@@ -148,9 +148,9 @@ def markedLeavesPrice (L w h : ℕ) : ℕ := 2 ^ h * (2 * L + 453 * w + 30770 + 
 /-! ## The index of the list -/
 
 /-- **An index of `N` pairs built in one go** (`buildIndex`), `N ≤ 2^D`, inputs of at most `512`
-bytes: per pair its key (`4138`), the merge sort's `240` a level of `D` levels, and `7720` for the
-merge of its hits with an equal key's; `50` once. -/
-def buildIndexPrice (N D : ℕ) : ℕ := N * (240 * D + 11870) + 50
+bytes: per pair its key (`4138`), the merge sort's `210` a level of `D` levels, and `7720` for the
+merge of its hits with an equal key's; `28` once. -/
+def buildIndexPrice (N D : ℕ) : ℕ := N * (210 * D + 11858) + 28
 
 /-- **The index of the list, built once** (`listedIndexOf`), `N` listed inputs, `N ≤ 2^D`: per
 input the test of its length and, at most `512` bytes, its Keccak-256 digest, four blocks of
