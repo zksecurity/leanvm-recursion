@@ -171,10 +171,11 @@ theorem start_continues (seed : Digest) (r : RawOutput)
         (RunsList.cons (Runs.call (RunsList.cons (Runs.var rfl) (RunsList.cons (Runs.var rfl)
           (RunsList.cons (Runs.var rfl) (RunsList.cons (Runs.var rfl) RunsList.nil)))) hpr)
           RunsList.nil) ⟨m, hm⟩).cost_eq ?_)
-      simp only [List.length_cons, List.length_nil]
+      (try simp only [List.length_cons, List.length_nil])
       omega
     · have := hc.shift (us.length + pc + 7)
-      rwa [← Nat.add_assoc, ← Nat.add_assoc, ← Nat.add_assoc, ← Nat.add_assoc] at this
+      rwa [show ∀ x : ℕ, x + (us.length + pc + 7) = x + us.length + pc + 7 from
+        fun x ↦ by omega] at this
   -- the root statement's sponge
   obtain ⟨cL, hLc, hLle⟩ := blocksLoop_continues f hL hR hX (rootBlocksOf seed n acc)
     (Vector.replicate 25 0) (fun b hb ↦ length_of_mem_toBlocks _ b hb) hA
@@ -198,7 +199,7 @@ theorem start_continues (seed : Digest) (r : RawOutput)
       simp only [List.length_cons, List.length_nil]
       omega
     · have := hc.shift (rb + 15)
-      rwa [← Nat.add_assoc, ← Nat.add_assoc] at this
+      rwa [show ∀ x : ℕ, x + (rb + 15) = x + rb + 15 from fun x ↦ by omega] at this
   -- the hashing of the listed inputs and the claim lists
   obtain ⟨cH, hHc, hHle⟩ := hashAll_continues f hL hR (holds_hash hP) (holds_hashResume hP) hX
     (holds_toBlocks hP) (holds_digest hP) st (jobsOf n) [] hB
@@ -220,7 +221,7 @@ theorem start_continues (seed : Digest) (r : RawOutput)
       simp only [List.length_cons, List.length_nil]
       omega
     · have := hc.shift (jc + 14)
-      rwa [← Nat.add_assoc, ← Nat.add_assoc] at this
+      rwa [show ∀ x : ℕ, x + (jc + 14) = x + jc + 14 from fun x ↦ by omega] at this
   -- the key's sponge
   obtain ⟨cK, hKc, hKle⟩ := blocksLoop_continues f hL hR hX (keyBlocks seed) (Vector.replicate 25 0)
     (keyBlocks_length seed) hC
@@ -244,7 +245,7 @@ theorem start_continues (seed : Digest) (r : RawOutput)
       simp only [List.length_cons, List.length_nil]
       omega
     · have := hc.shift (nc + kc + 14)
-      rwa [← Nat.add_assoc, ← Nat.add_assoc] at this
+      rwa [show ∀ x : ℕ, x + (nc + kc + 14) = x + nc + kc + 14 from fun x ↦ by omega] at this
   · have hrl := length_rootBlocksOf seed n acc
     have hal : acc.length = (jobsOf n).length := by
       rw [length_hashAcc]; simp
@@ -252,11 +253,17 @@ theorem start_continues (seed : Digest) (r : RawOutput)
     have h1 : (rootBlocksOf seed n acc).length * (blockStepPrice + 3) ≤
         ((24 * n.1.deferredClaim.cells.length + 152) / 136 + 1) * (blockStepPrice + 3) :=
       Nat.mul_le_mul_right _ hrl
-    simp only [List.length_cons, List.length_nil, List.length_append] at hLle hHle hKle
+    simp only [List.length_cons, List.length_nil] at hLle hHle hKle
     rw [hkl] at hKle
     rw [hal] at hpc
-    unfold preparationPrice
-    simp only [k] at *
+    have hpp : preparationPrice r = 250 * sz r + 6000 + 2 * (blockStepPrice + 3) +
+        (41 * sz n.2.2 + 3201 * (n.1.claims.xmss.length + n.1.claims.sphincs.length) + 35) +
+        ((jobsOf n).map jobStepPrice).sum +
+        (1856 * n.1.deferredClaim.cells.length +
+          ((24 * n.1.deferredClaim.cells.length + 152) / 136 + 1) * 11351 + 15000) +
+        ((24 * n.1.deferredClaim.cells.length + 152) / 136 + 1) * (blockStepPrice + 3) +
+        (11 * (jobsOf n).length + 65) + 200 := rfl
+    rw [hpp]
     omega
 
 end Run
