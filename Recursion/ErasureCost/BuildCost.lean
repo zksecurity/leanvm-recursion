@@ -202,7 +202,8 @@ theorem sortHits_cost (hP : Includes P sortHitsC.costDeps) :
         (fun x hx ↦ hok x (List.mem_of_mem_take hx))
       have ib := ih (l.drop (n / 2)) (by omega) (by omega)
         (fun x hx ↦ hok x (List.mem_of_mem_drop hx))
-      have hm := mergeHits_cost P (by includes) _ _
+      have hm := mergeHits_cost P (by includes) (sortHits (l.take (n / 2)))
+        (sortHits (l.drop (n / 2)))
         (entryOk_sortHits _ (fun x hx ↦ hok x (List.mem_of_mem_take hx)))
         (entryOk_sortHits _ (fun x hx ↦ hok x (List.mem_of_mem_drop hx)))
       have hsa := length_sortHits_le (l.take (n / 2))
