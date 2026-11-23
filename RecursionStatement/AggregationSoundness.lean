@@ -53,19 +53,19 @@ noncomputable def OracleProgram.output {α : Type} [MachineDecoding α] (P : Ora
 
 /-- **The collision game**: two different salted hash inputs with one digest. It is
 `collisionGameFor` at the salted guest. -/
-def collisionGame : Game := collisionGameFor saltedGuest
+noncomputable def collisionGame : Game := collisionGameFor saltedGuest
 
 /-- **The proof-challenge game**: an accepted proof with a group of Fiat–Shamir challenges that is
 bad for the data committed before it. It is `proofChallengeGameFor` at the salted guest. -/
-def proofChallengeGame : Game := proofChallengeGameFor saltedGuest
+noncomputable def proofChallengeGame : Game := proofChallengeGameFor saltedGuest
 
 /-- **The batching game**: child claims for which the challenge that combines them is bad. It is
 `batchingGameFor` at the salted guest. -/
-def batchingGame : Game := batchingGameFor saltedGuest
+noncomputable def batchingGame : Game := batchingGameFor saltedGuest
 
 /-- **The membership game**: a data matrix that passes the membership test at the challenge derived
 from its root, with a row that is not a codeword. It is `membershipGameFor` at the salted guest. -/
-def membershipGame : Game := membershipGameFor saltedGuest
+noncomputable def membershipGame : Game := membershipGameFor saltedGuest
 
 /-- **A program's checked output** in a game on a salt against the permutation `f` within `time`
 steps, a call at `callPrice` steps: the program run on the salt and its seed under `f`, its result

@@ -192,6 +192,7 @@ theorem continueRun_of_continues {P : OracleProgram} {c : ℕ} {f : Permutation}
     intro fuel rounds hf hr
     obtain ⟨r, rfl⟩ : ∃ r, rounds = r + 1 := ⟨rounds - 1, by omega⟩
     have hle := h.le
+    have hp := runsBody_price_pos hb
     simp only at hle hr
     obtain ⟨n, hn⟩ := hb
     have h1 := (eval_fuel P).2.2 _ _ _ _ _ hn
