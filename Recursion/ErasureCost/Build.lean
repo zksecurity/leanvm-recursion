@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Cost.Extractor.Transcript
+public import Recursion.ErasureCost.Marked
 import all LeanVM.Protocol.Extraction.Fast.Lookup
 import all LeanVM.Protocol.Extraction.Fast.SortedMap
 

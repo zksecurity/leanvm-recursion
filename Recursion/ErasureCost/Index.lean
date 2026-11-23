@@ -6,7 +6,7 @@
 
 module
 
-public import Recursion.ErasureCost.Marked
+public import Recursion.ErasureCost.Build
 
 /-!
 # The index of the list, compiled
