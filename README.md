@@ -125,7 +125,7 @@ So `KeccakAsHardAsRandom c game` says: the best program against Keccak-f wins `g
 - Against a random permutation a program can only ask, so `c` is nothing more than this rate.
 - Against Keccak-f a program can also compute the permutation itself, without asking. If that took fewer than `c` steps, such a program would get more evaluations for its time than its counterpart against a random permutation, and the property would fail for that reason alone. So a choice of `c` asserts that Keccak-f is not computed on the machine in fewer than `c` steps.
 - The theorem holds for every `c` and assumes nothing about what Keccak-f costs. That is left to the reader's choice of `c`.
-- What is proved is a ceiling. A program written for this purpose computes Keccak-f on the machine within 13,196 steps (`keccakFProgram_price`, `Recursion/KeccakPrice/`), so a `c` above that is wrong. The machine charges an operation by the 64-bit words it reads or writes, so no program gains by packing the state into large numbers. Keccak-f has 24 rounds of about 200 word operations, and this program spends about 2.75 steps on each.
+- What is proved is a ceiling. A program written for this purpose computes Keccak-f on the machine within 13,196 steps (`keccakFProgram_price`, `Recursion/KeccakPrice/`), so a `c` above that is wrong. The machine charges an operation by the 64-bit words it reads or writes, so packing the state into large numbers does not make the operations cheaper. Keccak-f has 24 rounds of about 200 word operations, and this program spends about 2.75 steps on each.
 - The figures use `c = 2 ^ 10`, about a thirteenth of that ceiling.
 
 ### What is assumed and what is not
