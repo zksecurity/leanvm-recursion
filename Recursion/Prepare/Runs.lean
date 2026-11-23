@@ -63,9 +63,9 @@ variable {P : MachineProgram} {o : ℕ} (hP : HoldsShifted o preparationProgram 
 
 include hP
 
-theorem holds_body {i : ℕ} {b : Term} (h : (i, b) ∈ preparationBodies) :
-    P[i + o]? = some (Term.shift o b) :=
-  hP i b (preparation_includes _ h)
+theorem holds_body {p : ℕ × Term} (h : p ∈ preparationBodies) :
+    P[p.1 + o]? = some (Term.shift o p.2) :=
+  hP p.1 p.2 (preparation_includes p h)
 
 theorem holds_runs {i : ℕ} {args : List MachineValue} {v : MachineValue} {c : ℕ}
     (h : RunsBody preparationProgram i args v c) (ha : args.map (MachineValue.shift o) = args)
@@ -75,38 +75,38 @@ theorem holds_runs {i : ℕ} {args : List MachineValue} {v : MachineValue} {c : 
 
 theorem holds_loop :
     P[loopIdx + o]? = some (blocksLoopBody (xorBlockArrC.costIdx + o) (blocksResumeIdx + o)) := by
-  rw [holds_body hP (i := loopIdx) (by simp [preparationBodies])]
+  rw [holds_body hP (p := (loopIdx, blocksLoopBody (xorBlockArrC.costIdx + 0) (blocksResumeIdx + 0))) (List.mem_append_right _ (by simp))]
   simp [blocksLoopBody, Term.shift, Term.shiftList]
 
 theorem holds_blocksResume :
     P[blocksResumeIdx + o]? = some (blocksResumeBody (loopIdx + o)) := by
-  rw [holds_body hP (i := blocksResumeIdx) (by simp [preparationBodies])]
+  rw [holds_body hP (p := (blocksResumeIdx, blocksResumeBody (loopIdx + 0))) (List.mem_append_right _ (by simp))]
   simp [blocksResumeBody, Term.shift, Term.shiftList]
 
 theorem holds_hash :
     P[hashIdx + o]? = some (hashAllBody (loopIdx + o) (toBlocksC.costIdx + o) (hashResumeIdx + o)) := by
-  rw [holds_body hP (i := hashIdx) (by simp [preparationBodies])]
+  rw [holds_body hP (p := (hashIdx, hashAllBody (loopIdx + 0) (toBlocksC.costIdx + 0) (hashResumeIdx + 0))) (List.mem_append_right _ (by simp))]
   simp [hashAllBody, Term.shift, Term.shiftList]
 
 theorem holds_hashResume :
     P[hashResumeIdx + o]? = some (hashResumeBody (hashIdx + o) (stateDigestC.costIdx + o)) := by
-  rw [holds_body hP (i := hashResumeIdx) (by simp [preparationBodies])]
+  rw [holds_body hP (p := (hashResumeIdx, hashResumeBody (hashIdx + 0) (stateDigestC.costIdx + 0))) (List.mem_append_right _ (by simp))]
   simp [hashResumeBody, Term.shift, Term.shiftList]
 
 theorem holds_start : P[1 + o]? = some (startBody o) := by
-  rw [holds_body hP (i := 1) (by simp [preparationBodies])]
+  rw [holds_body hP (p := (1, startBody 0)) (List.mem_append_left _ (List.mem_append_left _ (by simp)))]
   simp [startBody, Term.shift, Term.shiftList, zeroStateEnc, enc_fixed]
 
 theorem holds_afterKey : P[afterKeyIdx + o]? = some (afterKeyBody o) := by
-  rw [holds_body hP (i := afterKeyIdx) (by simp [preparationBodies])]
+  rw [holds_body hP (p := (afterKeyIdx, afterKeyBody 0)) (List.mem_append_right _ (by simp))]
   simp [afterKeyBody, Term.shift, Term.shiftList, nilAccEnc, enc_fixed]
 
 theorem holds_afterHash : P[afterHashIdx + o]? = some (afterHashBody o) := by
-  rw [holds_body hP (i := afterHashIdx) (by simp [preparationBodies])]
+  rw [holds_body hP (p := (afterHashIdx, afterHashBody 0)) (List.mem_append_right _ (by simp))]
   simp [afterHashBody, Term.shift, Term.shiftList, zeroStateEnc, enc_fixed]
 
 theorem holds_afterRoot : P[afterRootIdx + o]? = some (afterRootBody o) := by
-  rw [holds_body hP (i := afterRootIdx) (by simp [preparationBodies])]
+  rw [holds_body hP (p := (afterRootIdx, afterRootBody 0)) (List.mem_append_right _ (by simp))]
   simp [afterRootBody, Term.shift, Term.shiftList]
 
 theorem holds_xor (st : KeccakState) (b : List UInt8) (_hb : b.length ≤ 136) :
