@@ -40,13 +40,13 @@ In words: a program that is fixed before the salt is drawn cannot, except with s
 - **The aggregation program** is leanVM's, with the salt. The theorem is about this one program, which is proved correct. It is explained [below](#the-salted-aggregation-program).
 - **The three range hypotheses** keep the statement to one line. `aggregationSoundnessExact` is the same theorem with every term of the bound written out, for any number of proofs and every `c` from 1 on.
 
-Proved figures, for an adversary that can afford $2^{60}$ Keccak evaluations (`time = c * 2 ^ 60`):
+Proved figures at `c = 2 ^ 10`, for an adversary that can afford $2^{60}$ Keccak evaluations (`time = 2 ^ 10 * 2 ^ 60`):
 
-| Proofs in the tree | About as many signatures | Output size at most | Bound at `c = 16` | Bound at `c = 2 ^ 10` |
-|---|---|---|---|---|
-| 40 | 30,000 | $2^{45}$ | $2^{-63}$ | $2^{-63}$ |
-| 273 | | $2^{48}$ | $2^{-63}$ | $2^{-63}$ |
-| 1,300 | 900,000 | $2^{50}$ | $2^{-62}$ | $2^{-63}$ |
+| Proofs in the tree | About as many signatures | Output size at most | Bound |
+|---|---|---|---|
+| 40 | 30,000 | $2^{45}$ | $2^{-63}$ |
+| 273 | | $2^{48}$ | $2^{-63}$ |
+| 1,300 | 900,000 | $2^{50}$ | $2^{-63}$ |
 
 ## Why recursion needs its own theory
 
@@ -124,7 +124,7 @@ So `KeccakAsHardAsRandom c game` says: the best program against Keccak-f wins `g
 
 - Against a random permutation a program can only ask, so `c` is nothing more than this rate.
 - Against Keccak-f a program can also compute the permutation itself, without asking. If that took fewer than `c` steps, such a program would get more evaluations for its time than its counterpart against a random permutation, and the property would fail for that reason alone. So a choice of `c` asserts that Keccak-f is not computed on the machine in fewer than `c` steps.
-- The theorem holds for every `c`, and it proves and assumes nothing about what Keccak-f costs. That is left to the reader's choice of `c`. A small `c` asks little: the state alone has 25 words. A `c` above 335,259 is wrong, since leanVM's compiled Keccak-f runs within that many steps. Keccak-f has 24 rounds of about 200 word operations, so a `c` of a few thousand is plausible. The figures use `c = 16` and `c = 2 ^ 10`.
+- The theorem holds for every `c`, and it proves and assumes nothing about what Keccak-f costs. That is left to the reader's choice of `c`. A small `c` asks little: the state alone has 25 words. A `c` above 335,259 is wrong, since leanVM's compiled Keccak-f runs within that many steps. Keccak-f has 24 rounds of about 200 word operations, so a `c` of a few thousand is plausible. The figures use `c = 2 ^ 10`.
 
 ### What is assumed and what is not
 
