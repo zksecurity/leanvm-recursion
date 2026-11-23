@@ -211,7 +211,7 @@ theorem decodeBody_runs (hKS : G.KnowledgeSound) {B C : ℕ} (hdec : G.DecodesWi
     omega
   · have := hc2 claim hacc
     have e : saltedDigestOfC.costIdx = 1178 := rfl
-    simp only [List.length_cons, List.length_nil, e] at *
+    simp only [e] at *
     omega
 
 end
