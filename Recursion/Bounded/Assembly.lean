@@ -128,9 +128,12 @@ theorem one_le_proofCount (G : SaltedGuest) (salt : Salt) (output : AdversaryOut
 
 /-! ## The exact bound -/
 
-/-- **The work behind the bound**: the reduction's time and half of it. -/
-def aggregationWork (time proofs size : ℕ) : ℕ :=
-  reductionTime time proofs size / 2 + reductionTime time proofs size
+/-- **The work behind the bound** at `callPrice` steps a call: the reduction's time divided by
+`callPrice + 1`, the most calls it makes, and by `callPrice`, the most evaluations of checking its
+records. -/
+def aggregationWork (callPrice time proofs size : ℕ) : ℕ :=
+  reductionTime callPrice time proofs size / (callPrice + 1) +
+    reductionTime callPrice time proofs size / callPrice
 
 theorem two_pow_34_le_reductionTime (time proofs size : ℕ) :
     2 ^ 34 ≤ reductionTime time proofs size := by

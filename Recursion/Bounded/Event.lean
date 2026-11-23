@@ -52,17 +52,22 @@ the guest decoder's bound and `2^20` claims. -/
 noncomputable abbrev aggregationTree (G : SaltedGuest) : TreeExtractor :=
   saltedTreeExtractor G (nodeExtractorOf G acceptedProofSize) decoderBound (2 ^ 20)
 
-/-- **The reduction** for the adversary `A` at `proofs` proofs and size `size`: the oracle reduction
-at the aggregation tree extractor, the depth `proofs` and the records' bound. -/
-noncomputable abbrev aggregationReduction (G : SaltedGuest) (A : OracleProgram) (proofs size : ℕ) :
-    OracleProgram :=
-  oracleReductionProgram A (aggregationTree G).program proofs (recordsBound proofs size)
+/-- **The reduction** for the adversary `A` at `proofs` proofs, size `size` and a part of the
+records: the oracle reduction at the aggregation tree extractor, the depth `proofs`, the records'
+bound and the part. -/
+noncomputable abbrev aggregationReduction (G : SaltedGuest) (A : OracleProgram)
+    (proofs size part : ℕ) : OracleProgram :=
+  oracleReductionProgram A (aggregationTree G).program proofs (recordsBound proofs size) part
 
-/-- **The reduction's time**: `19/2` steps a step of the adversary's (each of its calls costs it
-at least `2` steps, and the reduction `17` more), the extraction time, the records' bound and
-`2^34` for checking the records and the seed. -/
-def reductionTime (time proofs size : ℕ) : ℕ :=
-  19 * time / 2 + extractionTime proofs size + recordsBound proofs size + 2 ^ 34
+/-- **The reduction's time** at `callPrice` steps a call: `(callPrice + 18) / (callPrice + 1)`
+steps a step of the adversary's (each of its calls costs it at least `callPrice + 1` steps, and the
+reduction `17` more); the extraction time, the steps of the extractor, the records writer and the
+records checker, which make no calls; and `callPrice` steps for each evaluation of checking the
+records, within the records' bound and `2^34` for the seed and the constant steps of the
+reduction. -/
+def reductionTime (callPrice time proofs size : ℕ) : ℕ :=
+  (callPrice + 18) * time / (callPrice + 1) + extractionTime proofs size +
+    callPrice * (recordsBound proofs size + 2 ^ 34)
 
 /-! ## The games at Keccak-f -/
 

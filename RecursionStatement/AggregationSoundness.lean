@@ -21,12 +21,14 @@ guest: leanVM's aggregation program with the salted hashing, the second public d
 definition for a general salted guest, whose name ends in `For` and takes the guest as an argument,
 at `saltedGuest`:
 
-* `P.output f salt time`: a program's output against the permutation `f`
+* `P.output c f salt time`: a program's output against the permutation `f`, a call at `c` steps
   (`OracleProgram.outputFor`);
-* `P.checkedOutput f salt time`: a program's output with its check counted
+* `collisionGame`, `proofChallengeGame`, `batchingGame`, `membershipGame`: the four games
+  (`collisionGameFor`, `proofChallengeGameFor`, `batchingGameFor`, `membershipGameFor`);
+* `P.checkedOutput game c f salt time`: a program's output in a game with its check counted
   (`OracleProgram.checkedOutputFor`);
-* `game.Won f salt records`: the game won by a player's records (`Game.WonFor`);
-* `game.advantage f time bits`: the advantage in a game (`Game.advantageFor`);
+* `game.advantage c f time bits`: the advantage in a game (`Game.advantageFor`);
+* `KeccakAsHardAsRandom c game`: the hypothesis on Keccak for a game (`KeccakAsHardAsRandomFor`);
 * `RootAccepted salt output`, `Aware salt output`, `proofCount salt output`,
   `WitnessesExtracted salt output`: the event's parts (`RootAcceptedFor`, `AwareFor`,
   `proofCountFor`, `WitnessesExtractedFor`).
@@ -40,35 +42,53 @@ open scoped ENNReal
 
 @[expose] public section
 
-/-- **A program's output** on a salt against the permutation `f` within `time` steps: the program
-run on the salt and its seed under `f`, its result if the run takes at most `time` steps, parsed.
-The steps that count toward `time` are the run's: its rounds' prices on leanVM's cost machine and
-its calls for the permutation. It is `OracleProgram.outputFor` at the salted guest. -/
+/-- **A program's output** on a salt against the permutation `f` within `time` steps, a call at
+`callPrice` steps: the program run on the salt and its seed under `f`, its result if the run takes
+at most `time` steps, parsed. The steps that count toward `time` are the run's: its rounds' prices
+on leanVM's cost machine and its calls for the permutation at `callPrice` steps each. It is
+`OracleProgram.outputFor` at the salted guest. -/
 noncomputable def OracleProgram.output {α : Type} [MachineDecoding α] (P : OracleProgram)
-    (f : Permutation) (salt : Salt) (time : ℕ) : Option α :=
-  P.outputFor saltedGuest f salt time
+    (callPrice : ℕ) (f : Permutation) (salt : Salt) (time : ℕ) : Option α :=
+  P.outputFor saltedGuest callPrice f salt time
 
-/-- **A program's checked output** on a salt against the permutation `f` within `time` steps: the
-program run on the salt and its seed under `f`, its result parsed as records, if the run's steps
-and the permutation calls of checking the records are together at most `time`. It is
-`OracleProgram.checkedOutputFor` at the salted guest. -/
-noncomputable def OracleProgram.checkedOutput (P : OracleProgram) (f : Permutation) (salt : Salt)
-    (time : ℕ) : Option Records :=
-  P.checkedOutputFor saltedGuest f salt time
+/-- **The collision game**: two different salted hash inputs with one digest. It is
+`collisionGameFor` at the salted guest. -/
+def collisionGame : Game := collisionGameFor saltedGuest
 
-/-- **The game is won** by a player's records for a salt, with Keccak-f[1600] replaced by `f`:
-Keccak-256 the sponge over `f` and Keccak-f[1600] `f` in the game's predicate. It is `Game.WonFor`
-at the salted guest. -/
-def Game.Won (game : Game) (f : KeccakState → KeccakState) (salt : Salt) (records : Records) :
-    Prop :=
-  game.WonFor saltedGuest f salt records
+/-- **The proof-challenge game**: an accepted proof with a group of Fiat–Shamir challenges that is
+bad for the data committed before it. It is `proofChallengeGameFor` at the salted guest. -/
+def proofChallengeGame : Game := proofChallengeGameFor saltedGuest
 
-/-- **The advantage in a game** against the permutation `f`: the most any oracle program of at
-most `bits` bits wins the game at `f` (`Game.Won`), over a uniformly random salt, with its records
-counted only if its run and the permutation calls of checking them take at most `time` steps
-together (`OracleProgram.checkedOutput`). It is `Game.advantageFor` at the salted guest. -/
-noncomputable def Game.advantage (game : Game) (f : Permutation) (time bits : ℕ) : ℝ≥0∞ :=
-  game.advantageFor saltedGuest f time bits
+/-- **The batching game**: child claims for which the challenge that combines them is bad. It is
+`batchingGameFor` at the salted guest. -/
+def batchingGame : Game := batchingGameFor saltedGuest
+
+/-- **The membership game**: a data matrix that passes the membership test at the challenge derived
+from its root, with a row that is not a codeword. It is `membershipGameFor` at the salted guest. -/
+def membershipGame : Game := membershipGameFor saltedGuest
+
+/-- **A program's checked output** in a game on a salt against the permutation `f` within `time`
+steps, a call at `callPrice` steps: the program run on the salt and its seed under `f`, its result
+read as an output of the game, if the run's steps and the evaluations of checking the output, at
+`callPrice` steps each, are together at most `time`. It is `OracleProgram.checkedOutputFor` at the
+salted guest. -/
+noncomputable def OracleProgram.checkedOutput (P : OracleProgram) (game : Game) (callPrice : ℕ)
+    (f : Permutation) (salt : Salt) (time : ℕ) : Option game.Output :=
+  P.checkedOutputFor saltedGuest game callPrice f salt time
+
+/-- **The advantage in a game** against the permutation `f`, a call at `callPrice` steps: the most
+any oracle program of at most `bits` bits wins the game against `f`, over a uniformly random salt,
+with its output counted only if its run and the evaluations of checking the output, at `callPrice`
+steps each, take at most `time` steps together (`OracleProgram.checkedOutput`). It is
+`Game.advantageFor` at the salted guest. -/
+noncomputable def Game.advantage (game : Game) (callPrice : ℕ) (f : Permutation) (time bits : ℕ) :
+    ℝ≥0∞ :=
+  game.advantageFor saltedGuest callPrice f time bits
+
+/-- Keccak-f is at most twice as easy as the average permutation in `game`, for programs of the
+same running time and length, at `c` steps a call. -/
+def KeccakAsHardAsRandom (c : ℕ) (game : Game) : Prop :=
+  ∀ time bits : ℕ, game.advantage c keccakF time bits ≤ 2 * 𝔼[f | game.advantage c f time bits]
 
 /-- **The root is accepted** for a salt: with `seed` the salt's seed, the verifier with a second
 public digest, with the IV `seed` and the keyed hash, accepts the root proof for the root

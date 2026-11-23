@@ -212,11 +212,6 @@ theorem batchingRecord_evaluations_le (r : BatchingRecord) : r.evaluations ≤ r
   simp only [keccakBlocks, length_batchingLabel]
   omega
 
-/-- **The evaluations of the seed and of the IV input**: the seed's hash twice and the IV input's
-keyed hash. -/
-def seedEvaluations (G : SaltedGuest) : ℕ :=
-  2 * keccakBlocks (32 + (ivInput G.program).length) + keccakBlocks (272 + (ivInput G.program).length)
-
 /-- **Checking records takes at most their weight and the seed's evaluations.** -/
 theorem evaluations_le_weight (G : SaltedGuest) (r : Records) :
     r.evaluations G ≤ r.weight + seedEvaluations G := by

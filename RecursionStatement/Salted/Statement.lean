@@ -26,10 +26,11 @@ specification (`T.Extracts G`) it outputs, on the seed, the depth and an output 
 most `nodes` distinct nodes, a list of the distinct nodes of the tree extracted with the
 erasure-decoding extractor (`saltedTree`), within its budget.
 
-**The oracle reduction** (`oracleReductionProgram A T depth bound`) runs the adversary `A`, passing
-each of its calls for the permutation on to its own caller, then the tree extractor `T`, writes the
-records of the extracted nodes with `recordsWriter`, and outputs them if their weight is at most the
-bound (`recordsChecker`). `oracleReductionBits T` is the bits it adds to the adversary's program.
+**The oracle reduction** (`oracleReductionProgram A T depth bound part`) runs the adversary `A`,
+passing each of its calls for the permutation on to its own caller, then the tree extractor `T`,
+writes the records of the extracted nodes with `recordsWriter`, and, if their weight is at most the
+bound (`recordsChecker`), outputs the part of the records for one game (field `part` of `Records`).
+`oracleReductionBits T` is the bits it adds to the adversary's program.
 
 **The bounds.** `birthday e` and `storedData S e` are the terms of the four games' ideal bounds at
 `e` evaluations and `S` stored bits; `adviceBound`, `collisionBound` and `zeroTestBound` are the
@@ -165,33 +166,37 @@ def forwardResume (finishIndex resumeIndex : ℕ) : Term :=
 salt and its seed (position `1`), with the records writer at `writerIndex`, the records checker at
 `checkerIndex` and the extractor's program at `extractorIndex`: the extractor's output on the seed
 (field `1` of the input), the depth and the adversary's output, then the writer's on the two, then
-the checker's on the records and the bound. -/
-def reductionFinish (depth bound writerIndex checkerIndex extractorIndex : ℕ) : Term :=
+the checker's on the records and the bound, and of the checked records the field `part`. -/
+def reductionFinish (depth bound part writerIndex checkerIndex extractorIndex : ℕ) : Term :=
   .letIn (.call extractorIndex
       [.constructor 0 [.field 1 (.position 1), .literal (.nat depth), .position 0]])
     (.letIn (.call writerIndex [.position 1, .position 0])
-      (.call checkerIndex [.position 0, .literal (.nat bound)]))
+      (.field part (.call checkerIndex [.position 0, .literal (.nat bound)])))
 
-/-- **The oracle reduction** for an adversary `A`, a tree extractor program, a depth and a bound on
-the records' weight: an oracle program that runs `A` on the salt and its seed, passing each of
-`A`'s calls for the permutation on to its own caller, then runs the extractor on the seed, the depth
-and `A`'s output, writes the records of the extractor's list of nodes, and outputs them if their
-weight (`Records.weight`) is at most the bound. Its functions: the entry (`forwardEntry`) at `0`,
-the resumption (`forwardResume`) at `1`, the finish (`reductionFinish`) at `2`, then the records
-writer, the records checker, the extractor and `A`, each shifted to its place. -/
-def oracleReductionProgram (A extractor : MachineProgram) (depth bound : ℕ) : MachineProgram :=
+/-- **The oracle reduction** for an adversary `A`, a tree extractor program, a depth, a bound on
+the records' weight and a part of the records: an oracle program that runs `A` on the salt and its
+seed, passing each of `A`'s calls for the permutation on to its own caller, then runs the extractor
+on the seed, the depth and `A`'s output, writes the records of the extractor's list of nodes, and,
+if their weight (`Records.weight`) is at most the bound, outputs their field `part`: the collision
+records at `0`, the proof records at `1`, the batching records at `2`, the matrix records at `3`.
+Its functions: the entry (`forwardEntry`) at `0`, the resumption (`forwardResume`) at `1`, the
+finish (`reductionFinish`) at `2`, then the records writer, the records checker, the extractor and
+`A`, each shifted to its place. -/
+def oracleReductionProgram (A extractor : MachineProgram) (depth bound part : ℕ) :
+    MachineProgram :=
   let writerIndex := 3
   let checkerIndex := writerIndex + recordsWriter.toList.length
   let extractorIndex := checkerIndex + recordsChecker.toList.length
   let adversaryIndex := extractorIndex + extractor.toList.length
   #[forwardEntry 2 1 adversaryIndex, forwardResume 2 1,
-      reductionFinish depth bound writerIndex checkerIndex extractorIndex] ++
+      reductionFinish depth bound part writerIndex checkerIndex extractorIndex] ++
     recordsWriter.shift writerIndex ++ recordsChecker.shift checkerIndex ++
     extractor.shift extractorIndex ++ A.shift adversaryIndex
 
 /-- **The bits the oracle reduction adds to the adversary's program**, besides its depth and its
 bound: the extractor's, the records writer's and the records checker's bit lengths, the code of the
-entry, the resumption and the finish at depth and bound `0`, and twice the binary digits of the
+entry, the resumption and the finish at depth and bound `0` and at the part `3`, whose code is the
+longest of the four parts, and twice the binary digits of the
 index at which the adversary's program is placed, by which the code of the count of functions
 grows. The depth and the bound add twice their binary digits. -/
 def oracleReductionBits (extractor : MachineProgram) : ℕ :=
@@ -201,7 +206,7 @@ def oracleReductionBits (extractor : MachineProgram) : ℕ :=
   let adversaryIndex := extractorIndex + extractor.toList.length
   extractor.bits + recordsWriter.bits + recordsChecker.bits +
     (termCode 0 (forwardEntry 2 1 adversaryIndex)).length + (termCode 1 (forwardResume 2 1)).length +
-    (termCode 2 (reductionFinish 0 0 writerIndex checkerIndex extractorIndex)).length +
+    (termCode 2 (reductionFinish 0 0 3 writerIndex checkerIndex extractorIndex)).length +
     2 * adversaryIndex.bits.length
 
 /-! ## The bounds -/

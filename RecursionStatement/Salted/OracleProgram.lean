@@ -26,17 +26,19 @@ round runs function `0` on the input; each next round applies the continuation t
 permutation's answer. A program that never asks is a program of the machine whose result is
 wrapped in the constructor `0`.
 
-**Steps.** A round's steps are its price on the machine. A call costs one step, and its
-continuation's application costs what the machine charges for applying a closure: its body's price
-and one step for each captured value. The unit is the machine's step; nothing is assumed about the
-price of computing Keccak-f[1600], so a program makes at most as many permutation calls as it takes
-steps, whether it asks or computes the permutation itself.
+**Steps.** A round's steps are its price on the machine. A call costs `callPrice` steps, the
+*price of a call*, a parameter of the model, and its continuation's application costs what the
+machine charges for applying a closure: its body's price and one step for each captured value. The
+unit is the machine's step. A call stands for an evaluation of the permutation at `callPrice`
+steps, so a program of `time` steps makes at most `time / (callPrice + 1)` calls. Nothing is
+assumed or proved about what computing Keccak-f[1600] on the machine costs: a program that computes
+it pays the machine's price for it. A statement at a larger `callPrice` is about programs that pay
+more for each call; who takes it as a statement about all computations assumes that Keccak-f[1600]
+is not computed on the machine in fewer than `callPrice` steps.
 
 **The output** of a program on a salt against a permutation `f` within `time` steps
-(`P.outputFor G f salt time`): the program run on the salt and its seed under `f`, its result if the
-run takes at most `time` steps, parsed. **The checked output** (`P.checkedOutputFor G f salt time`)
-is the result parsed as records, if the run's steps and the permutation calls of checking the
-records (`Records.evaluations`) are together at most `time`.
+(`P.outputFor G callPrice f salt time`): the program run on the salt and its seed under `f`, its
+result if the run takes at most `time` steps, parsed.
 
 These definitions are for a general salted guest `G`, an argument of each. The end statement's
 names, without `For` and without the guest argument, are these definitions at the salted guest
@@ -92,13 +94,14 @@ ends with and the steps so far. On a result, the result and the steps. On a call
 answer to the query, then the next round: the continuation applied to the answer, that is, function
 `function` of the program run on the continuation's captured values followed by the answer; then
 the rest of the run from the value that round ends with. A call adds to the steps the next round's
-price on the machine, one step for each captured value and one step for the call: what the machine
-charges for applying a closure, which puts its captured values in front of the arguments at one step
-each. Charging the captured values keeps a continuation from carrying data into every round for
-free. `fuel` (the nested calls in a round) and `rounds` (the round ends) are bounds for termination
-only; `run` sets both from the time, so that they never cut a run of at most `time` steps. -/
-noncomputable def OracleProgram.continueRun (P : OracleProgram) (f : Permutation) (fuel : ℕ) :
-    ℕ → MachineValue × ℕ → Option (MachineValue × ℕ)
+price on the machine, one step for each captured value and `callPrice` steps for the call. The
+first two are what the machine charges for applying a closure, which puts its captured values in
+front of the arguments at one step each; charging the captured values keeps a continuation from
+carrying data into every round for free. `fuel` (the nested calls in a round) and `rounds` (the
+round ends) are bounds for termination only; `run` sets both from the time, so that they never cut
+a run of at most `time` steps. -/
+noncomputable def OracleProgram.continueRun (P : OracleProgram) (callPrice : ℕ) (f : Permutation)
+    (fuel : ℕ) : ℕ → MachineValue × ℕ → Option (MachineValue × ℕ)
   | 0, _ => none
   | rounds + 1, (value, steps) =>
     match value with
@@ -107,49 +110,35 @@ noncomputable def OracleProgram.continueRun (P : OracleProgram) (f : Permutation
       let query : PermutationQuery KeccakState ← decodeValue query
       let answer := encodeValue (permutationAnswer f query)
       let (value, price) ← evaluateFunctionBody P (fuel + 1) function (captured ++ [answer])
-      P.continueRun f fuel rounds (value, steps + price + captured.length + 1)
+      P.continueRun callPrice f fuel rounds (value, steps + price + captured.length + callPrice)
     | _ => none
 
-/-- **An oracle program's run** on an input against the permutation `f`: the first round, function
-`0` of the program run on the input on leanVM's cost machine, then each call answered by `f` and the
-next round run (`continueRun`); the result and the steps, the sum of the rounds' prices and of the
-calls' charges. `time` only bounds the run's length for termination: a round's price is at least the
-nested calls in it, and a call costs at least one step, so a run of at most `time` steps nests at
-most `time` calls in a round and has at most `time + 1` round ends. -/
-noncomputable def OracleProgram.run (P : OracleProgram) (f : Permutation) (time : ℕ)
-    (input : MachineValue) : Option (MachineValue × ℕ) := do
+/-- **An oracle program's run** on an input against the permutation `f`, a call at `callPrice`
+steps: the first round, function `0` of the program run on the input on leanVM's cost machine, then
+each call answered by `f` and the next round run (`continueRun`); the result and the steps, the sum
+of the rounds' prices and of the calls' charges. `time` only bounds the run's length for
+termination: a round's price is at least the nested calls in it and at least one step, so a run of
+at most `time` steps nests at most `time` calls in a round and has at most `time + 1` round ends. -/
+noncomputable def OracleProgram.run (P : OracleProgram) (callPrice : ℕ) (f : Permutation)
+    (time : ℕ) (input : MachineValue) : Option (MachineValue × ℕ) := do
   let firstRound ← runMachineProgram P time input
-  P.continueRun f time (time + 1) firstRound
+  P.continueRun callPrice f time (time + 1) firstRound
 
 /-- **The salt's seed under the permutation `f`**: Keccak-256 with Keccak-f[1600] replaced by `f`
 of the salt's bytes and the guest's IV input. At `keccakF` it is `seedOfSalt`. -/
 def seedUnder (G : SaltedGuest) (f : Permutation) (salt : Salt) : Digest :=
   Id.run (keccak256With (fun state ↦ pure (f state)) (digestBytes salt ++ ivInput G.program))
 
-/-- **A program's output** on a salt against the permutation `f` within `time` steps: the program
-run on the salt and its seed under `f`, its result if the run takes at most `time` steps, parsed.
-The steps that count toward `time` are the run's: its rounds' prices on leanVM's cost machine and
-its calls for the permutation. -/
+/-- **A program's output** on a salt against the permutation `f` within `time` steps, a call at
+`callPrice` steps: the program run on the salt and its seed under `f`, its result if the run takes
+at most `time` steps, parsed. The steps that count toward `time` are the run's: its rounds' prices
+on leanVM's cost machine and its calls for the permutation at `callPrice` steps each. -/
 noncomputable def OracleProgram.outputFor {α : Type} [MachineDecoding α] (P : OracleProgram)
-    (G : SaltedGuest) (f : Permutation) (salt : Salt) (time : ℕ) : Option α := do
+    (G : SaltedGuest) (callPrice : ℕ) (f : Permutation) (salt : Salt) (time : ℕ) : Option α := do
   let input := encodeValue (salt, seedUnder G f salt)
-  let (result, steps) ← P.run f time input
+  let (result, steps) ← P.run callPrice f time input
   guard (steps ≤ time)
   decodeValue result
-
-/-- **A program's checked output** on a salt against the permutation `f` within `time` steps: the
-program run on the salt and its seed under `f`, its result parsed as records, if the run's steps
-and the permutation calls of checking the records (`Records.evaluations`, the seed's hash included)
-are together at most `time`. The run's steps are its rounds' prices on leanVM's cost machine and its
-calls for the permutation; checking the records is part of the run, so a program cannot output
-records whose check is beyond its time. -/
-noncomputable def OracleProgram.checkedOutputFor (P : OracleProgram) (G : SaltedGuest)
-    (f : Permutation) (salt : Salt) (time : ℕ) : Option Records := do
-  let input := encodeValue (salt, seedUnder G f salt)
-  let (result, steps) ← P.run f time input
-  let records : Records ← decodeValue result
-  guard (steps + records.evaluations G ≤ time)
-  pure records
 
 end
 end Recursion.Salted
