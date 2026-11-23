@@ -117,7 +117,7 @@ theorem aggregationSoundness_of_correct (G : SaltedGuest) (hG : G.Correct)
 
 /-- **A line within a power of two**: where `V ≤ c · (2^k - Y)`, the line
 `(V / c + Y) · 2^-124` is at most `2^-(124 - k)`. -/
-theorem line_le_pow {c V Y k : ℕ} (hc : c ≠ 0) (hk : k ≤ 124) (hY : Y ≤ 2 ^ k)
+theorem line_le_pow {c V Y k : ℕ} (hk : k ≤ 124) (hY : Y ≤ 2 ^ k)
     (hV : V ≤ c * (2 ^ k - Y)) :
     ((V : ℝ≥0∞) / c + Y) * 2⁻¹ ^ 124 ≤ 2⁻¹ ^ (124 - k) := by
   have hdiv : (V : ℝ≥0∞) / c ≤ ((2 ^ k - Y : ℕ) : ℝ≥0∞) := by
@@ -184,9 +184,9 @@ theorem aggregationFigures_of_correct (G : SaltedGuest) (hG : G.Correct)
         2 ^ 25 * proofs + 2 * size =
         ((c * 2 ^ 60 + 2 ^ 55 * proofs + 2 ^ 16 * size : ℕ) : ℝ≥0∞) / c +
           ((2 ^ 25 * proofs + 2 * size : ℕ) : ℝ≥0∞) := by
-      push_cast; ring
+      simp only [Nat.cast_add, Nat.cast_mul, Nat.cast_pow, Nat.cast_ofNat, add_assoc]
     rw [e]
-    exact line_le_pow (by omega) hk hY hV
+    exact line_le_pow hk hY hV
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
   · exact line 16 40 (2 ^ 45) 61 (by simp) le_rfl (by norm_num) (by norm_num) (by norm_num)
       (by norm_num) (by norm_num)
