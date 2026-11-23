@@ -50,6 +50,7 @@ On the fork branch:
 | `Recursion/Advice/`, `Recursion/Rpm/`, `Recursion/Rom/` | The transfer to stored bits, and the random-permutation model's logs. |
 | `Recursion/NodeExtractor/` | The verifier's phases in state-passing form, compiled and priced; the node extractor and its price; the size of an accepted proof. |
 | `Recursion/Prepare/` | The preparation as an oracle program: the sponge with a call for each block, the hashing of a list, the program, its value at Keccak-f (`preparedWith_keccakF`), its price and its calls (`preparationPrice_le`, `preparationCalls_le`). |
+| `Recursion/KeccakPrice/` | A program for Keccak-f[1600] on the cost machine, that it computes `keccakF1600` (`keccakFProgram_computes`) and its price, at most 13,196 steps (`keccakFProgram_price`): a ceiling for the price of a call. |
 | `Recursion/ErasureTree/`, `Recursion/TreeProgram/` | The salted tree extractor as a program on the prepared output, its parts and their prices. |
 | `Recursion/Extractor/`, `Recursion/Density/`, `Recursion/SecondDigest/` | The extractor's statement about one proof, its step cap, and the shares of bad challenges for the verifier with a second public input. |
 | `Recursion/Decoder/`, `Recursion/ErasureCost/` | The erasure decoder's correctness, and the compiled backward pass with its prices. |

@@ -74,7 +74,7 @@ A round costs its price on the machine, at least one step; a call costs $c$ step
 So a program of $t$ steps makes at most $t/(c+1)$ calls.
 Nothing is assumed or proved about what computing $f$ costs on the machine: a program that computes it pays the machine's price.
 Who reads the result at a price $c$ as a statement about all computations assumes that $f$ is not computed on the machine in fewer than $c$ steps.
-A small $c$ asks little; a $c$ above $335{,}259$ is wrong, since leanVM's compiled Keccak-f runs within that many steps.
+A small $c$ asks little; a $c$ above $13{,}196$ is wrong, since a program computes Keccak-f on the machine within that many steps.
 $|P|$ is the length of $P$'s binary encoding.
 The same programs, at the same $c$, run against $f$ and against a random permutation.
 
@@ -200,7 +200,7 @@ The end theorem depends only on Lean's axioms \texttt{propext}, \texttt{Classica
 \begin{itemize}
 \item The hypotheses $\mathsf{H}_g(c)$ are assumed for Keccak-f and are not derived from another assumption. Keccak-f is one fixed permutation, and the theorems against a random permutation say nothing about one particular permutation. The proof game is close to assuming that one leanVM proof is sound with Keccak; no hash function is known to satisfy such correlation intractability under a standard assumption, and there are contrived hash functions and IOPs for which the Fiat--Shamir transform of a Merkle-committed protocol is unsound~\cite{BBHMR19}.
 \item The hypothesis on the proof game also covers the relation between the Keccak-f inside doom and the permutation that computes the challenges, which the random-permutation model does not see.
-\item Nothing is proved about what Keccak-f costs to compute; a choice of $c$, read as a statement about all computations, assumes that it is not computed in fewer than $c$ steps.
+\item No lower bound is proved on what Keccak-f costs to compute; a choice of $c$, read as a statement about all computations, assumes that it is not computed in fewer than $c$ steps.
 \item Awareness is proved for a random permutation at the list read off the queries, for the records of one game; for Keccak, and at the list the adversary outputs, it is an assumption.
 \item The theorem says nothing about an adversary that knows or influences the salt, about trees with more than $n$ proofs, or about adversaries that are not aware.
 \item The verifier and the aggregation program are Lean definitions. Their agreement with leanVM's Rust code is tested, not proved; for the salted guest by differential tests on the fork branch. Completeness is not claimed.
