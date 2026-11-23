@@ -99,6 +99,12 @@ theorem preimageStepPrice_le {D W : ℕ} (hD : D ≤ 125) (hW : W ≤ 2) :
     Nat.mul_le_mul hW (by omega)
   omega
 
+/-- **A unit of the output's size** at an index of `D` levels: the insertion of a listed input
+into leanVM's preimage index, `preimageStepPrice 512 D 2` and `11` per `128` of the size, and
+`4096` for the normalization, the sponge's rounds that ask for Keccak-f[1600], the node extractor on
+the root proof and the checker's walk. -/
+def sizeUnitPrice (D : ℕ) : ℕ := (LeanVM.Cost.preimageStepPrice 512 D 2 + 11) / 128 + 4096
+
 /-- **The records' bound** at `proofs` proofs and an output of size `size`: the records of a tree
 of at most `proofs` distinct nodes weigh at most `2^25 · proofs + 3 · size + 12`
 (`treeRecords_weight_le`). -/
@@ -110,7 +116,8 @@ and the rest of a node's visit; `3 · 2^37 · proofs²` for the table of visited
 times for each node entered; `2^17` a unit of the output's size, for its normalization, the index
 of its list, the root's digest, the node extractor on the root proof and the checker's walk. -/
 def extractionTime (proofs size : ℕ) : ℕ :=
-  (decoderBound + 2 ^ 54) * (proofs + 1) + 3 * 2 ^ 37 * proofs ^ 2 + 2 ^ 17 * size
+  (decoderBound + 2 ^ 54) * (proofs + 1) + 3 * 2 ^ 37 * proofs ^ 2 +
+    sizeUnitPrice (indexLevels size) * size
 
 theorem nodeConstDeep_le : nodeConstDeep ≤ 2 ^ 54 - 2 ^ 47 := by
   unfold nodeConstDeep
