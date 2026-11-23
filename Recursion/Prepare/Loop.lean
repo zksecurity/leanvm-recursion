@@ -152,7 +152,6 @@ theorem blocksLoop_continues {loopIdx resumeIdx : ℕ}
       obtain ⟨n, hn⟩ := hv₁
       refine RunsBody.intro hR ((Runs.call (RunsList.cons (Runs.var rfl) (RunsList.cons
         (Runs.var rfl) (RunsList.cons (Runs.var rfl) RunsList.nil))) ⟨n, hn⟩).cost_eq ?_)
-      simp only [List.length_cons, List.length_nil]
       omega
     refine ⟨c₁ + xc + 24, ⟨_, _, hround, .call (decode_forward _) hres ?_⟩, ?_⟩
     · have := hc₁.shift (xc + 24)
@@ -234,8 +233,9 @@ theorem hashAll_continues {loopIdx resumeIdx hashIdx hresIdx : ℕ}
     · have := hc₂.shift (tc + 19)
       rwa [← Nat.add_assoc, ← Nat.add_assoc] at this
     · rw [length_toBlocks] at hle₂
+      have hj : jobStepPrice x = (x.length / 136 + 1) * 11351 +
+          (x.length / 136 + 1) * (blockStepPrice + 3) + 77 := rfl
       simp only [List.map_cons, List.sum_cons]
-      unfold jobStepPrice
       omega
 
 end Runs
