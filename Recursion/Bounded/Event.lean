@@ -29,10 +29,11 @@ records' bound `recordsBound proofs size`.
 has an accepted root, is aware, its tree has at most `proofs < 2^92` distinct nodes, its size is at
 most `size < 2^124` and the extracted witnesses are not valid, the reduction's checked output within
 `reductionTime time proofs size` steps wins one of the four games against Keccak-f[1600]. The
-reduction forwards the adversary's run (`forward_run`), then finishes on its output within the
-extraction time (`finish_records`, `extraction_le`); the records it outputs weigh at most the
-records' bound (`treeRecords_weight_le`), and checking them takes at most their weight and the
-seed's `2^33` evaluations (`evaluations_le_weight`, `seedEvaluations_le`).
+reduction forwards the adversary's run (`forward_run`), then finishes on its output, the preparation
+asking for Keccak-f[1600], within the extraction time (`finish_records`, `preparationPrice_le`,
+`extraction_le`); the records it outputs weigh at most the records' bound
+(`treeRecords_weight_le`), and checking them takes at most their weight and the seed's `2^33`
+evaluations (`evaluations_le_weight`, `seedEvaluations_le`).
 -/
 
 namespace Recursion.Bounded
@@ -53,10 +54,12 @@ noncomputable abbrev aggregationTree (G : SaltedGuest) : TreeExtractor :=
   saltedTreeExtractor G (nodeExtractorOf G acceptedProofSize) decoderBound (2 ^ 20)
 
 /-- **The reduction** for the adversary `A` at `proofs` proofs and size `size`: the oracle reduction
-at the aggregation tree extractor, the depth `proofs` and the records' bound. -/
+at the preparation's program, the aggregation tree extractor, the depth `proofs` and the records'
+bound. -/
 noncomputable abbrev aggregationReduction (G : SaltedGuest) (A : OracleProgram) (proofs size : ℕ) :
     OracleProgram :=
-  oracleReductionProgram A (aggregationTree G).program proofs (recordsBound proofs size)
+  oracleReductionProgram A Prepare.preparationProgram (aggregationTree G).program proofs
+    (recordsBound proofs size)
 
 /-- **The reduction's time**: `19/2` steps a step of the adversary's (each of its calls costs it
 at least `2` steps, and the reduction `17` more), the extraction time, the records' bound and
@@ -153,21 +156,21 @@ theorem event_wins (G : SaltedGuest) (hG : G.Correct) (A : OracleProgram)
     have := treeRecords_weight_le G hG salt ho proofs hdist hlen
     unfold recordsBound
     omega
-  obtain ⟨distinct, r, c, hdist, hfin, hdr, hc⟩ := finish_records hT A ho hn hw
+  obtain ⟨rr, hrr, hrs, hrl, distinct, r, c, hdist, hfin, hdr, hc⟩ := finish_records hT A ho hn hw
   -- The reduction's run.
-  have hx : MachineValue.shift (oracleAdversaryIndex (aggregationTree G).program)
+  have hx : MachineValue.shift (oracleAdversaryIndex Prepare.preparationProgram
+      (aggregationTree G).program)
       (encodeValue (salt, seedUnder G keccakF salt)) = encodeValue (salt, seedUnder G keccakF salt) :=
     DecodeFixed.fixed _ (decodeValue_encodeValue _)
-  have hresfix : MachineValue.shift (oracleAdversaryIndex (aggregationTree G).program) res = res :=
+  have hresfix : MachineValue.shift (oracleAdversaryIndex Prepare.preparationProgram
+      (aggregationTree G).program) res = res :=
     DecodeFixed.fixed _ ho
-  obtain ⟨tR, hineq, hrunR⟩ := forward_run A (aggregationTree G).program proofs
-    (recordsBound proofs size) keccakF hx hrun (by rw [hresfix]; exact hfin)
-  have hx' := extraction_le G hp hres hs
-  have hc' : c + 12 ≤ extractionTime proofs size := by
-    have : c ≤ saltedTreeBudget G (nodeExtractorOf G acceptedProofSize) decoderBound (2 ^ 20)
-        proofs proofs res.size + writerBudget proofs + checkerBudget (recordsBound proofs size) +
-        20 := hc
-    omega
+  obtain ⟨tR, hineq, hrunR⟩ := forward_run A Prepare.preparationProgram (aggregationTree G).program
+    proofs (recordsBound proofs size) keccakF hx hrun (by rw [hresfix]; exact hfin)
+  subst hrr
+  have hprep := Prepare.preparationPrice_le rr output.toTreeOutput ho hrs hrl
+  have hx' := extraction_le G rr hp hres hs hprep
+  have hc' : c ≤ extractionTime proofs size := le_trans hc hx'
   have hev := evaluations_le_weight G (treeRecords output.toTreeOutput distinct)
   have hse := seedEvaluations_le G
   have hwd := hw distinct hdist
