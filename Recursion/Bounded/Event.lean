@@ -25,7 +25,7 @@ The reduction for an adversary `A`, a number of proofs, a size and a part of the
 extractor at the node extractor of the guest, the guest decoder's bound `decoderBound` and `2^20`
 claims), at depth `proofs`, the records' bound `recordsBound proofs size` and the part.
 
-**`event_wins`**: at a call price `c ≥ 1`, on a salt where the adversary's output within `time`
+**`event_wins`**: at a call price `c`, on a salt where the adversary's output within `time`
 steps against Keccak-f[1600] has an accepted root, is aware, its tree has at most `proofs < 2^92`
 distinct nodes, its size is at most `size < 2^124` and the extracted witnesses are not valid, one of
 the four games is won against Keccak-f[1600] by the checked output, within
@@ -148,7 +148,7 @@ theorem checkedOutput_part {R : OracleProgram} {game : Game} {G : SaltedGuest} {
 /-- **On the event, one of the four games is won** against Keccak-f[1600] by the checked output of
 the reduction at that game's part of the records, within the reduction's time. -/
 theorem event_wins (G : SaltedGuest) (hG : G.Correct) (A : OracleProgram)
-    {c time proofs size : ℕ} (hc : 1 ≤ c) (hp : proofs < 2 ^ 92) (hs : size < 2 ^ 124)
+    {c time proofs size : ℕ} (hp : proofs < 2 ^ 92) (hs : size < 2 ^ 124)
     (salt : Salt)
     (hevent : ∃ output ∈ (A.outputFor G c keccakF salt time : Option AdversaryOutput),
       RootAcceptedFor G salt output ∧ AwareFor G salt output ∧

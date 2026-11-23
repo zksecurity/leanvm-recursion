@@ -12,20 +12,27 @@ import Recursion.Bounded.Event
 /-!
 # The assembly
 
-`aggregationWork time proofs size` is the work behind the bound: the reduction's time
-`reductionTime` and half of it, the calls and the checking of the ideal adversary that runs the
-reduction (`average_le_idealAdvantage`).
+`aggregationWorkFor G c time proofs size` is the work behind the bound at `c` steps a call: the
+reduction's time `reductionTime` divided by `c + 1` and by `c`, the calls and the checking of the
+ideal adversary that runs the reduction (`average_le_idealAdvantage`).
 
-**`event_le_exact`**: for a correct guest, under the hypothesis on Keccak, for an adversary of at
-most `2^100` bits and a work of at most `2^120`, the event of the end statement has probability at
-most `4 · work · (2^-128 + 2^-177) + 88 · birthday work + 8 · storedData (A.bits + E) work`, with
-`E` the bits the reduction adds at the aggregation extractor. On the event the reduction's checked
-output wins one of the four games (`event_wins`); each game is won with probability at most the
-advantage against Keccak-f[1600] at the reduction's time and bits, so at most twice the average
-advantage (the hypothesis), so at most twice the ideal advantage (`average_le_idealAdvantage`); the
-four ideal bounds (`idealAdvantage_collision_le`, `idealAdvantage_challenge_le`) sum to the bound,
-the reduction's extra bits (at most `440`) absorbed by the gap between the errors of batching and
-membership and `2^-177` (`bounds_sum_le`).
+**`event_le_exact`**: for a correct guest, at a call price `c ≥ 1`, under the hypotheses on Keccak
+for the four games, for an adversary of at most `2^100` bits and a work of at most `2^117`, the
+event of the end statement has probability at most
+`4 · work · (2^-128 + 2^-177) + 88 · birthday work + 8 · storedData (A.bits + E) work`, with `E` the
+bits the reduction adds at the aggregation extractor. On the event one of the four games is won by
+the checked output of the reduction at that game's part of the records (`event_wins`); each game is
+won with probability at most the advantage against Keccak-f[1600] at the reduction's time and bits,
+so at most twice the average advantage (the hypothesis), so at most twice the ideal advantage of
+its local game (`average_le_idealAdvantage`); the four ideal bounds (`idealAdvantage_collision_le`,
+`idealAdvantage_challenge_le`) sum to the bound, the reductions' extra bits (at most `440`) absorbed
+by the gap between the errors of batching and membership and `2^-177` (`bounds_sum_le`).
+
+**The rounding** (`exact_le_line`): at `16 ≤ c`, `1 ≤ proofs ≤ 2^15`, at most `2^21` evaluations of
+the seed and within the range hypothesis, the exact bound is at most
+`((time + 2^55 · proofs + 2^16 · size) / c + 2^25 · proofs + 2 · size) · 2^-124`. The coefficients
+come from `work_mul_le_of`, whose three inequalities, of the adversary's time, of the terms in
+`proofs` and of the terms in `size`, `aggregationWork_mul_le` checks at these numbers.
 -/
 
 namespace Recursion.Bounded
@@ -128,55 +135,68 @@ theorem one_le_proofCount (G : SaltedGuest) (salt : Salt) (output : AdversaryOut
 
 /-! ## The exact bound -/
 
-/-- **The work behind the bound** at `callPrice` steps a call: the reduction's time divided by
-`callPrice + 1`, the most calls it makes, and by `callPrice`, the most evaluations of checking its
-records. -/
-def aggregationWork (callPrice time proofs size : ℕ) : ℕ :=
-  reductionTime callPrice time proofs size / (callPrice + 1) +
-    reductionTime callPrice time proofs size / callPrice
+/-- **The work behind the bound** for the guest `G` at `callPrice` steps a call: the reduction's
+time divided by `callPrice + 1`, the most calls it makes, and by `callPrice`, the most evaluations
+of checking its records. -/
+def aggregationWorkFor (G : SaltedGuest) (callPrice time proofs size : ℕ) : ℕ :=
+  reductionTime G callPrice time proofs size / (callPrice + 1) +
+    reductionTime G callPrice time proofs size / callPrice
 
-theorem two_pow_34_le_reductionTime (time proofs size : ℕ) :
-    2 ^ 34 ≤ reductionTime time proofs size := by
-  unfold reductionTime
+/-- **The records' bound and the seed's evaluations are within the work.** -/
+theorem recordsBound_le_work (G : SaltedGuest) {c : ℕ} (hc : 1 ≤ c) (time proofs size : ℕ) :
+    recordsBound proofs size + seedEvaluations G ≤ aggregationWorkFor G c time proofs size := by
+  have h : recordsBound proofs size + seedEvaluations G ≤ reductionTime G c time proofs size / c :=
+    (Nat.le_div_iff_mul_le hc).mpr (by unfold reductionTime; rw [Nat.mul_comm]; omega)
+  unfold aggregationWorkFor
   omega
 
-/-- **The event within the exact bound**, for an adversary of at most `2^100` bits and a work of at
-most `2^120`. -/
-theorem event_le_exact (G : SaltedGuest) (hG : G.Correct)
-    (hKeccak : ∀ (game : Game) (time bits : ℕ),
-      game.advantageFor G keccakF time bits ≤ 2 * 𝔼[f | game.advantageFor G f time bits])
+/-- **A game played by the reduction**: under the hypothesis on Keccak for a game on the whole
+records, the reduction at a part wins the game within the reduction's time with at most twice the
+ideal advantage of the local game, at the work and the reduction's bits and one. -/
+theorem game_le_ideal {G : SaltedGuest} {game : Game} {localGame : LocalGame}
+    (embedding : GameOnRecords G game localGame) {c : ℕ} (hc : 1 ≤ c)
+    (hKeccak : KeccakAsHardAsRandomFor G c game) (R : OracleProgram) (time proofs size : ℕ) :
+    Pr[salt | ∃ r ∈ R.checkedOutputFor G game c keccakF salt (reductionTime G c time proofs size),
+        game.Wins keccakF salt r] ≤
+      2 * localGame.idealAdvantage G (aggregationWorkFor G c time proofs size) (R.bits + 1) := by
+  set T := reductionTime G c time proofs size
+  have h1 : Pr[salt | ∃ r ∈ R.checkedOutputFor G game c keccakF salt T, game.Wins keccakF salt r] ≤
+      game.advantageFor G c keccakF T R.bits :=
+    le_iSup₂ (f := fun (P : OracleProgram) (_ : P.bits ≤ R.bits) ↦
+      Pr[salt | ∃ r ∈ P.checkedOutputFor G game c keccakF salt T, game.Wins keccakF salt r]) R le_rfl
+  exact h1.trans ((hKeccak T R.bits).trans (by gcongr; exact average_le_idealAdvantage embedding hc T R.bits))
+
+/-- **The event within the exact bound**, at a call price `c ≥ 1`, for an adversary of at most
+`2^100` bits and a work of at most `2^117`. -/
+theorem event_le_exact (G : SaltedGuest) (hG : G.Correct) (c : ℕ) (hc : 1 ≤ c)
+    (hCollision : KeccakAsHardAsRandomFor G c (collisionGameFor G))
+    (hProof : KeccakAsHardAsRandomFor G c (proofChallengeGameFor G))
+    (hBatching : KeccakAsHardAsRandomFor G c (batchingGameFor G))
+    (hMembership : KeccakAsHardAsRandomFor G c (membershipGameFor G))
     (A : OracleProgram) (time proofs size : ℕ)
-    (hWork : aggregationWork time proofs size ≤ 2 ^ 120) (hBits : A.bits ≤ 2 ^ 100) :
-    Pr[salt | ∃ output ∈ A.outputFor G keccakF salt time,
+    (hWork : aggregationWorkFor G c time proofs size ≤ 2 ^ 117) (hBits : A.bits ≤ 2 ^ 100) :
+    Pr[salt | ∃ output ∈ A.outputFor G c keccakF salt time,
         RootAcceptedFor G salt output ∧ AwareFor G salt output ∧
         proofCountFor G salt output ≤ proofs ∧ output.size ≤ size ∧
         ¬ WitnessesExtractedFor G salt output] ≤
-      4 * (aggregationWork time proofs size : ℝ≥0∞) * (2⁻¹ ^ 128 + 2⁻¹ ^ 177) +
-        88 * birthday (aggregationWork time proofs size) +
+      4 * (aggregationWorkFor G c time proofs size : ℝ≥0∞) * (2⁻¹ ^ 128 + 2⁻¹ ^ 177) +
+        88 * birthday (aggregationWorkFor G c time proofs size) +
         8 * storedData (A.bits + oracleReductionBits (treeProgramOf G (nodeExtractorOf G
-          acceptedProofSize))) (aggregationWork time proofs size) := by
+          acceptedProofSize))) (aggregationWorkFor G c time proofs size) := by
   set E := oracleReductionBits (treeProgramOf G (nodeExtractorOf G acceptedProofSize))
-  set T := reductionTime time proofs size
-  set W := aggregationWork time proofs size
-  set R := aggregationReduction G A proofs size
-  have hTW : T ≤ W := Nat.le_add_left _ _
-  have hT34 := two_pow_34_le_reductionTime time proofs size
-  have hW1 : 1 ≤ W := by omega
+  set W := aggregationWorkFor G c time proofs size
   -- The ranges.
-  have hext : 3 * 2 ^ 37 * proofs ^ 2 + 2 ^ 17 * size ≤ T := by
-    show _ ≤ reductionTime time proofs size
-    unfold reductionTime extractionTime
-    omega
+  have hrw := recordsBound_le_work G hc time proofs size
   have hp : proofs < 2 ^ 92 := by
-    by_contra hc
-    have : 2 ^ 92 * 2 ^ 92 ≤ proofs ^ 2 := by rw [sq]; exact Nat.mul_le_mul (by omega) (by omega)
-    have h184 : (2 : ℕ) ^ 120 < 3 * 2 ^ 37 * (2 ^ 92 * 2 ^ 92) := by norm_num
-    nlinarith
+    unfold recordsBound at hrw
+    omega
   have hs : size < 2 ^ 124 := by
-    by_contra hc
-    have h141 : (2 : ℕ) ^ 120 < 2 ^ 17 * 2 ^ 124 := by norm_num
-    nlinarith
-  -- The reduction's bits.
+    unfold recordsBound at hrw
+    omega
+  have hW1 : 1 ≤ W := by
+    unfold recordsBound at hrw
+    omega
+  -- The reductions' bits.
   have hE : E ≤ 2 ^ 65 := by
     have := oracleReductionBits_le G acceptedProofSize hG.decoderBits
     have h := hG.decoderBits
@@ -184,108 +204,76 @@ theorem event_le_exact (G : SaltedGuest) (hG : G.Correct)
   have hrb : recordsBound proofs size < 2 ^ 127 := by
     unfold recordsBound
     omega
-  have hRbits : R.bits ≤ A.bits + E + 439 := by
+  have hRbits : ∀ part, part ≤ 3 →
+      (aggregationReduction G A proofs size part).bits + 1 ≤ A.bits + E + 440 := by
+    intro part hpart
     have h := bits_oracleReductionProgram_le A (aggregationTree G).program proofs
-      (recordsBound proofs size)
+      (recordsBound proofs size) part hpart
     have h1 := bits_length_le hp
     have h2 := bits_length_le hrb
     have hE' : oracleReductionBits (aggregationTree G).program = E := rfl
     rw [hE'] at h
-    exact h.trans (by omega)
-  have hcond : (R.bits + 1 + 512) * W ≤ 2 ^ 250 := by
-    have h1 : R.bits + 1 + 512 ≤ 2 ^ 101 := by omega
-    calc (R.bits + 1 + 512) * W ≤ 2 ^ 101 * 2 ^ 120 := Nat.mul_le_mul h1 hWork
+    omega
+  have hcond : ∀ part, part ≤ 3 →
+      ((aggregationReduction G A proofs size part).bits + 1 + 512) * W ≤ 2 ^ 250 := by
+    intro part hpart
+    have h1 : (aggregationReduction G A proofs size part).bits + 1 + 512 ≤ 2 ^ 101 := by
+      have := hRbits part hpart
+      omega
+    calc ((aggregationReduction G A proofs size part).bits + 1 + 512) * W ≤ 2 ^ 101 * 2 ^ 117 :=
+          Nat.mul_le_mul h1 hWork
       _ ≤ 2 ^ 250 := by norm_num
-  -- Each game within twice its ideal advantage.
-  have hgame : ∀ g : Game,
-      Pr[salt | ∃ r ∈ R.checkedOutputFor G keccakF salt T, g.WonFor G keccakF salt r] ≤
-        2 * g.idealAdvantage G W (R.bits + 1) := by
-    intro g
-    have h1 : Pr[salt | ∃ r ∈ R.checkedOutputFor G keccakF salt T, g.WonFor G keccakF salt r] ≤
-        g.advantageFor G keccakF T R.bits :=
-      le_iSup₂ (f := fun (P : OracleProgram) (_ : P.bits ≤ R.bits) ↦
-        Pr[salt | ∃ r ∈ P.checkedOutputFor G keccakF salt T, g.WonFor G keccakF salt r]) R le_rfl
-    exact h1.trans ((hKeccak g T R.bits).trans
-      (by gcongr; exact average_le_idealAdvantage g G T R.bits))
+  set B := A.bits + E + 440
+  -- Each game within twice the bound of its local game.
+  have hchallenge : ∀ (part : ℕ) (game : Game) (localGame : LocalGame),
+      GameOnRecords G game localGame → part ≤ 3 → localGame ≠ .collision →
+      KeccakAsHardAsRandomFor G c game →
+      Pr[salt | ∃ r ∈ (aggregationReduction G A proofs size part).checkedOutputFor G game c keccakF
+          salt (reductionTime G c time proofs size), game.Wins keccakF salt r] ≤
+        2 * (2 * (W * localGame.error + 7 * birthday W) + storedData B W) := by
+    intro part game localGame embedding hpart hne hK
+    refine (game_le_ideal embedding hc hK _ time proofs size).trans ?_
+    gcongr
+    refine (idealAdvantage_challenge_le localGame G W _ hW1 (hcond part hpart) hne).trans ?_
+    gcongr
+    exact storedData_mono (hRbits part hpart) le_rfl
+  have h0 : Pr[salt | ∃ r ∈ (aggregationReduction G A proofs size 0).checkedOutputFor G
+      (collisionGameFor G) c keccakF salt (reductionTime G c time proofs size),
+        (collisionGameFor G).Wins keccakF salt r] ≤ 2 * (2 * birthday W + storedData B W) := by
+    refine (game_le_ideal (collisionOnRecords G) hc hCollision _ time proofs size).trans ?_
+    gcongr
+    refine (idealAdvantage_collision_le G W _ hW1 (hcond 0 (by norm_num))).trans ?_
+    gcongr
+    exact storedData_mono (hRbits 0 (by norm_num)) le_rfl
+  have h1 := hchallenge 1 _ _ (proofChallengeOnRecords G) (by norm_num) (fun h ↦ by cases h) hProof
+  have h2 := hchallenge 2 _ _ (batchingOnRecords G) (by norm_num) (fun h ↦ by cases h) hBatching
+  have h3 := hchallenge 3 _ _ (membershipOnRecords G) (by norm_num) (fun h ↦ by cases h)
+    hMembership
   refine (uniformProbability_le_four _ _ _ _ _ fun salt h ↦
     event_wins G hG A hp hs salt h).trans ?_
-  have hc := idealAdvantage_collision_le G W (R.bits + 1) hW1 hcond
-  have hpr := idealAdvantage_challenge_le .badProofChallenge G W (R.bits + 1) hW1 hcond
-    (fun h ↦ by cases h)
-  have hba := idealAdvantage_challenge_le .badBatchingChallenge G W (R.bits + 1) hW1 hcond
-    (fun h ↦ by cases h)
-  have hme := idealAdvantage_challenge_le .badMembershipChallenge G W (R.bits + 1) hW1 hcond
-    (fun h ↦ by cases h)
-  calc _ ≤ 2 * Game.collision.idealAdvantage G W (R.bits + 1) +
-        2 * Game.badProofChallenge.idealAdvantage G W (R.bits + 1) +
-        2 * Game.badBatchingChallenge.idealAdvantage G W (R.bits + 1) +
-        2 * Game.badMembershipChallenge.idealAdvantage G W (R.bits + 1) :=
-        add_le_add (add_le_add (add_le_add (hgame _) (hgame _)) (hgame _)) (hgame _)
-    _ ≤ 2 * (2 * birthday W + storedData (R.bits + 1) W) +
-        2 * (2 * (W * proofError + 7 * birthday W) + storedData (R.bits + 1) W) +
-        2 * (2 * (W * batchingError + 7 * birthday W) + storedData (R.bits + 1) W) +
-        2 * (2 * (W * membershipError + 7 * birthday W) + storedData (R.bits + 1) W) := by
-        gcongr
-        · exact hpr
-        · exact hba
-        · exact hme
-    _ ≤ _ := bounds_sum_le le_rfl (by omega) le_rfl errors_le
+  refine (add_le_add (add_le_add (add_le_add h0 h1) h2) h3).trans ?_
+  exact bounds_sum_le le_rfl le_rfl (le_of_eq rfl) errors_le
 
 /-! ## The rounding -/
 
-/-- **The work's range** under the end statement's range hypotheses. -/
-theorem aggregationWork_le {time proofs size : ℕ}
-    (hWork : time + 2 ^ 52 * proofs + 2 ^ 14 * size ≤ 2 ^ 100) (hProofs : proofs ≤ 2 ^ 15) :
-    aggregationWork time proofs size ≤ 2 ^ 106 := by
-  have hq : proofs ^ 2 ≤ 2 ^ 15 * proofs := by rw [sq]; exact Nat.mul_le_mul_right _ hProofs
-  unfold aggregationWork reductionTime extractionTime recordsBound decoderBound
-  omega
-
-/-- **The work within the one line**: `(2^16 + 1) · work ≤ 2^20 · (time + 2^52 proofs + 2^14 size)`
-for `1 ≤ proofs ≤ 2^15`. -/
-theorem aggregationWork_mul_le {time proofs size : ℕ} (hProofs : proofs ≤ 2 ^ 15)
-    (hp1 : 1 ≤ proofs) :
-    (2 ^ 16 + 1) * aggregationWork time proofs size ≤
-      2 ^ 20 * (time + 2 ^ 52 * proofs + 2 ^ 14 * size) := by
-  unfold aggregationWork reductionTime extractionTime recordsBound decoderBound
-  rcases (by omega : proofs = 1 ∨ 2 ≤ proofs) with h | h
-  · subst h
-    simp only [one_pow, mul_one]
-    omega
-  · have hq : proofs ^ 2 ≤ 2 ^ 15 * proofs := by rw [sq]; exact Nat.mul_le_mul_right _ hProofs
-    omega
-
-/-- **The exact bound within the one line**, for `1 ≤ proofs ≤ 2^15`, the work's range and at most
-`2^101` bits. -/
-theorem exact_le_line {time proofs size S : ℕ}
-    (hWork : time + 2 ^ 52 * proofs + 2 ^ 14 * size ≤ 2 ^ 100) (hProofs : proofs ≤ 2 ^ 15)
-    (hp1 : 1 ≤ proofs) (hS : S + 512 ≤ 2 ^ 101) :
-    4 * (aggregationWork time proofs size : ℝ≥0∞) * (2⁻¹ ^ 128 + 2⁻¹ ^ 177) +
-        88 * birthday (aggregationWork time proofs size) +
-        8 * storedData S (aggregationWork time proofs size) ≤
-      ((time : ℝ≥0∞) + 2 ^ 52 * proofs + 2 ^ 14 * size) * 2⁻¹ ^ 122 := by
-  set W := aggregationWork time proofs size
-  set V := time + 2 ^ 52 * proofs + 2 ^ 14 * size
-  have hW := aggregationWork_le hWork hProofs
-  have hWV := aggregationWork_mul_le (time := time) (size := size) hProofs hp1
+/-- **The exact bound in the work**: at a work of at most `2^106` and at most `2^101 - 512` bits, the
+exact bound is at most `(2^12 + 1) · work · 2^-138`. -/
+theorem exact_le_work {W S : ℕ} (hW : W ≤ 2 ^ 106) (hS : S + 512 ≤ 2 ^ 101) :
+    4 * (W : ℝ≥0∞) * (2⁻¹ ^ 128 + 2⁻¹ ^ 177) + 88 * birthday W + 8 * storedData S W ≤
+      (2 ^ 12 + 1) * (W : ℝ≥0∞) * 2⁻¹ ^ 138 := by
   have key : 4 * W * 2 ^ 128 + 4 * W * 2 ^ 79 + 176 * (W * W) + 200 * ((S + 512) * W) ≤
-      V * 2 ^ 134 := by
+      (2 ^ 12 + 1) * W * 2 ^ 118 := by
     have h1 : W * W ≤ 2 ^ 106 * W := Nat.mul_le_mul_right _ hW
     have h2 : (S + 512) * W ≤ 2 ^ 101 * W := Nat.mul_le_mul_right _ hS
     calc 4 * W * 2 ^ 128 + 4 * W * 2 ^ 79 + 176 * (W * W) + 200 * ((S + 512) * W)
         ≤ 4 * W * 2 ^ 128 + 4 * W * 2 ^ 79 + 176 * (2 ^ 106 * W) + 200 * (2 ^ 101 * W) := by
           gcongr
-      _ ≤ 4 * 2 ^ 112 * ((2 ^ 16 + 1) * W) := by ring_nf; omega
-      _ ≤ 4 * 2 ^ 112 * (2 ^ 20 * V) := by gcongr
-      _ = V * 2 ^ 134 := by ring
+      _ ≤ (2 ^ 12 + 1) * W * 2 ^ 118 := by ring_nf; omega
   have h508 : (2 : ℝ≥0∞)⁻¹ ^ 508 ≤ 2⁻¹ ^ 256 :=
     pow_le_pow_right_of_le_one' (by norm_num) (by norm_num)
-  have hV : ((time : ℝ≥0∞) + 2 ^ 52 * proofs + 2 ^ 14 * size) = (V : ℝ≥0∞) := by
-    simp only [V]; push_cast; ring
-  rw [hV]
   unfold birthday storedData
-  rw [two_inv_pow_eq_mul 128 128, two_inv_pow_eq_mul 177 79, two_inv_pow_eq_mul 122 134]
-  simp only [show 128 + 128 = 256 from rfl]
+  rw [two_inv_pow_eq_mul 128 128, two_inv_pow_eq_mul 177 79, two_inv_pow_eq_mul 138 118]
+  simp only [show 128 + 128 = 256 from rfl, show 138 + 118 = 256 from rfl]
   calc 4 * (W : ℝ≥0∞) * (2 ^ 128 * 2⁻¹ ^ 256 + 2 ^ 79 * 2⁻¹ ^ 256) +
         88 * ((W : ℝ≥0∞) ^ 2 * (2⁻¹ ^ 256 + 2⁻¹ ^ 508)) +
         8 * (25 * ((S : ℝ≥0∞) + 512) * W * 2⁻¹ ^ 256)
@@ -294,12 +282,147 @@ theorem exact_le_line {time proofs size S : ℕ}
         8 * (25 * ((S : ℝ≥0∞) + 512) * W * 2⁻¹ ^ 256) := by gcongr
     _ = (4 * W * 2 ^ 128 + 4 * W * 2 ^ 79 + 176 * (W * W) + 200 * ((S + 512) * W)) *
         (2 : ℝ≥0∞)⁻¹ ^ 256 := by ring
-    _ ≤ (V * 2 ^ 134) * 2⁻¹ ^ 256 := by gcongr; exact_mod_cast key
-    _ = V * (2 ^ 134 * 2⁻¹ ^ 256) := by ring
+    _ ≤ ((2 ^ 12 + 1) * W * 2 ^ 118) * 2⁻¹ ^ 256 := by gcongr; exact_mod_cast key
+    _ = (2 ^ 12 + 1) * (W : ℝ≥0∞) * (2 ^ 118 * 2⁻¹ ^ 256) := by ring
+
+/-- **The work's floors**: `(c + 1)² · c · work ≤ (2c + 1) · ((c + 18) · time + (c + 1) · X +
+c (c + 1) · Y)` for the reduction's time `F + X + c · Y` with `(c + 1) · F ≤ (c + 18) · time`. -/
+theorem work_floors (G : SaltedGuest) {c : ℕ} (hc : 1 ≤ c) (time proofs size : ℕ) :
+    (c + 1) * (c + 1) * c * aggregationWorkFor G c time proofs size ≤
+      (2 * c + 1) * ((c + 18) * time + (c + 1) * (extractionTime proofs size + 15) +
+        c * (c + 1) * (recordsBound proofs size + seedEvaluations G)) := by
+  set T := reductionTime G c time proofs size
+  set F := (c + 18) * time / (c + 1)
+  set X := extractionTime proofs size + 15
+  set Y := recordsBound proofs size + seedEvaluations G
+  have hT : T = F + X + c * Y := by
+    simp only [T, F, X, Y, reductionTime]
+    ring
+  have hF : (c + 1) * F ≤ (c + 18) * time := Nat.mul_div_le _ _
+  have hq1 : (c + 1) * (T / (c + 1)) ≤ T := Nat.mul_div_le _ _
+  have hq2 : c * (T / c) ≤ T := Nat.mul_div_le _ _
+  -- `c (c + 1) · work ≤ (2c + 1) · T`.
+  have hW : (c + 1) * c * aggregationWorkFor G c time proofs size ≤ (2 * c + 1) * T := by
+    unfold aggregationWorkFor
+    nlinarith
+  calc (c + 1) * (c + 1) * c * aggregationWorkFor G c time proofs size
+      = (c + 1) * ((c + 1) * c * aggregationWorkFor G c time proofs size) := by ring
+    _ ≤ (c + 1) * ((2 * c + 1) * T) := Nat.mul_le_mul_left _ hW
+    _ = (2 * c + 1) * ((c + 1) * F + (c + 1) * X + c * (c + 1) * Y) := by rw [hT]; ring
+    _ ≤ (2 * c + 1) * ((c + 18) * time + (c + 1) * X + c * (c + 1) * Y) := by gcongr
+
+/-- **The work within the line, by coefficients**: where the extraction time and the reduction's
+`15` steps are at most `eP · proofs + eS · size`, the records' bound and the seed's evaluations at
+most `rP · proofs + rS · size`, and the coefficients satisfy the three inequalities below, the work
+is within `(2^14 / (2^12 + 1)) · ((time + a · proofs + b · size) / c + d · proofs + e · size)`.
+The inequalities are those of the adversary's time, of the terms in `proofs` and of the terms in
+`size`; a change of the extractor's prices changes `eP` and `eS`, and with them `a` and `b`. -/
+theorem work_mul_le_of (G : SaltedGuest) {c time proofs size eP eS rP rS a b d e : ℕ}
+    (hc : 1 ≤ c)
+    (hX : extractionTime proofs size + 15 ≤ eP * proofs + eS * size)
+    (hY : recordsBound proofs size + seedEvaluations G ≤ rP * proofs + rS * size)
+    (hTime : (2 ^ 12 + 1) * (2 * c + 1) * (c + 18) ≤ 2 ^ 14 * ((c + 1) * (c + 1)))
+    (hProofs : (2 ^ 12 + 1) * (2 * c + 1) * (eP + c * rP) ≤ 2 ^ 14 * ((c + 1) * (a + c * d)))
+    (hSize : (2 ^ 12 + 1) * (2 * c + 1) * (eS + c * rS) ≤ 2 ^ 14 * ((c + 1) * (b + c * e))) :
+    (2 ^ 12 + 1) * c * aggregationWorkFor G c time proofs size ≤
+      2 ^ 14 * (time + a * proofs + b * size + c * (d * proofs + e * size)) := by
+  have hf := work_floors G hc time proofs size
+  have hpos : 0 < (c + 1) * (c + 1) := by positivity
+  refine Nat.le_of_mul_le_mul_left ?_ hpos
+  calc (c + 1) * (c + 1) * ((2 ^ 12 + 1) * c * aggregationWorkFor G c time proofs size)
+      = (2 ^ 12 + 1) * ((c + 1) * (c + 1) * c * aggregationWorkFor G c time proofs size) := by
+        ring
+    _ ≤ (2 ^ 12 + 1) * ((2 * c + 1) * ((c + 18) * time +
+          (c + 1) * (eP * proofs + eS * size) + c * (c + 1) * (rP * proofs + rS * size))) := by
+        gcongr
+        exact hf.trans (by gcongr)
+    _ = (2 ^ 12 + 1) * (2 * c + 1) * (c + 18) * time +
+          (c + 1) * proofs * ((2 ^ 12 + 1) * (2 * c + 1) * (eP + c * rP)) +
+          (c + 1) * size * ((2 ^ 12 + 1) * (2 * c + 1) * (eS + c * rS)) := by ring
+    _ ≤ 2 ^ 14 * ((c + 1) * (c + 1)) * time +
+          (c + 1) * proofs * (2 ^ 14 * ((c + 1) * (a + c * d))) +
+          (c + 1) * size * (2 ^ 14 * ((c + 1) * (b + c * e))) := by gcongr
+    _ = (c + 1) * (c + 1) *
+          (2 ^ 14 * (time + a * proofs + b * size + c * (d * proofs + e * size))) := by ring
+
+/-- **The work within the line**, at `16 ≤ c`, `1 ≤ proofs ≤ 2^15` and at most `2^21` evaluations of
+the seed: `(2^12 + 1) · c · work ≤ 2^14 · (time + 2^55 · proofs + 2^16 · size +
+c · (2^25 · proofs + 2 · size))`. -/
+theorem aggregationWork_mul_le (G : SaltedGuest) {c time proofs size : ℕ} (hc : 16 ≤ c)
+    (hp1 : 1 ≤ proofs) (hProofs : proofs ≤ 2 ^ 15) (hSeed : seedEvaluations G ≤ 2 ^ 21) :
+    (2 ^ 12 + 1) * c * aggregationWorkFor G c time proofs size ≤
+      2 ^ 14 * (time + 2 ^ 55 * proofs + 2 ^ 16 * size + c * (2 ^ 25 * proofs + 2 * size)) := by
+  refine work_mul_le_of G (eP := 13 * 2 ^ 52 + 16) (eS := 2 ^ 17) (rP := 2 ^ 25 + 2 ^ 22)
+    (rS := 3) (by omega) ?_ ?_ ?_ ?_ ?_
+  · have hq : proofs ^ 2 ≤ 2 ^ 15 * proofs := by rw [sq]; exact Nat.mul_le_mul_right _ hProofs
+    unfold extractionTime decoderBound
+    omega
+  · unfold recordsBound
+    omega
+  · nlinarith
+  · nlinarith
+  · nlinarith [sq_nonneg ((c : ℤ) - 256)]
+
+/-- **The work's range** under the end statement's range hypotheses. -/
+theorem aggregationWork_le (G : SaltedGuest) {c time proofs size : ℕ} (hc : 16 ≤ c)
+    (hp1 : 1 ≤ proofs) (hProofs : proofs ≤ 2 ^ 15) (hSeed : seedEvaluations G ≤ 2 ^ 21)
+    (hWork : (time + 2 ^ 55 * proofs + 2 ^ 16 * size) / c + 2 ^ 25 * proofs + 2 * size ≤
+      2 ^ 100) :
+    aggregationWorkFor G c time proofs size ≤ 2 ^ 106 := by
+  have h := aggregationWork_mul_le G (time := time) (size := size) hc hp1 hProofs hSeed
+  have hV : time + 2 ^ 55 * proofs + 2 ^ 16 * size < c * (2 ^ 100 + 1) := by
+    have := Nat.lt_mul_div_succ (time + 2 ^ 55 * proofs + 2 ^ 16 * size) (by omega : 0 < c)
+    calc time + 2 ^ 55 * proofs + 2 ^ 16 * size
+        < c * ((time + 2 ^ 55 * proofs + 2 ^ 16 * size) / c + 1) := this
+      _ ≤ c * (2 ^ 100 + 1) := Nat.mul_le_mul_left _ (by omega)
+  have hY : c * (2 ^ 25 * proofs + 2 * size) ≤ c * 2 ^ 100 := Nat.mul_le_mul_left _ (by omega)
+  have h2 : (2 ^ 12 + 1) * c * aggregationWorkFor G c time proofs size ≤ c * 2 ^ 116 := by
+    nlinarith
+  have h3 : c * ((2 ^ 12 + 1) * aggregationWorkFor G c time proofs size) ≤ c * 2 ^ 116 := by
+    rw [← Nat.mul_assoc, Nat.mul_comm c]; exact h2
+  have h4 := Nat.le_of_mul_le_mul_left h3 (by omega)
+  omega
+
+/-- **The exact bound within the one line**, at `16 ≤ c`, `1 ≤ proofs ≤ 2^15`, at most `2^21`
+evaluations of the seed, the work's range and at most `2^101 - 512` bits. -/
+theorem exact_le_line (G : SaltedGuest) {c time proofs size S : ℕ} (hc : 16 ≤ c)
+    (hp1 : 1 ≤ proofs) (hProofs : proofs ≤ 2 ^ 15) (hSeed : seedEvaluations G ≤ 2 ^ 21)
+    (hWork : (time + 2 ^ 55 * proofs + 2 ^ 16 * size) / c + 2 ^ 25 * proofs + 2 * size ≤
+      2 ^ 100) (hS : S + 512 ≤ 2 ^ 101) :
+    4 * (aggregationWorkFor G c time proofs size : ℝ≥0∞) * (2⁻¹ ^ 128 + 2⁻¹ ^ 177) +
+        88 * birthday (aggregationWorkFor G c time proofs size) +
+        8 * storedData S (aggregationWorkFor G c time proofs size) ≤
+      (((time : ℝ≥0∞) + 2 ^ 55 * proofs + 2 ^ 16 * size) / c + 2 ^ 25 * proofs + 2 * size) *
+        2⁻¹ ^ 124 := by
+  set W := aggregationWorkFor G c time proofs size
+  have hW := aggregationWork_le G hc hp1 hProofs hSeed hWork
+  have hmul := aggregationWork_mul_le G (time := time) (size := size) hc hp1 hProofs hSeed
+  refine (exact_le_work hW hS).trans ?_
+  have hc0 : (c : ℝ≥0∞) ≠ 0 := by exact_mod_cast (show c ≠ 0 by omega)
+  have hct : (c : ℝ≥0∞) ≠ ⊤ := ENNReal.natCast_ne_top c
+  have hmul' : (c : ℝ≥0∞) * ((2 ^ 12 + 1) * W) ≤
+      (c : ℝ≥0∞) * (2 ^ 14 * ((((time : ℝ≥0∞) + 2 ^ 55 * proofs + 2 ^ 16 * size) / c +
+        (2 ^ 25 * proofs + 2 * size)))) := by
+    rw [mul_add, mul_add, ENNReal.mul_div_cancel hc0 hct]
+    have : ((2 ^ 12 + 1) * c * W : ℕ) ≤
+        2 ^ 14 * (time + 2 ^ 55 * proofs + 2 ^ 16 * size + c * (2 ^ 25 * proofs + 2 * size)) :=
+      hmul
+    calc (c : ℝ≥0∞) * ((2 ^ 12 + 1) * W) = (((2 ^ 12 + 1) * c * W : ℕ) : ℝ≥0∞) := by
+          push_cast; ring
+      _ ≤ ((2 ^ 14 * (time + 2 ^ 55 * proofs + 2 ^ 16 * size +
+            c * (2 ^ 25 * proofs + 2 * size)) : ℕ) : ℝ≥0∞) := by exact_mod_cast this
+      _ = _ := by push_cast; ring
+  have hle := (ENNReal.mul_le_mul_left hc0 hct).mp hmul'
+  calc (2 ^ 12 + 1) * (W : ℝ≥0∞) * 2⁻¹ ^ 138
+      ≤ 2 ^ 14 * ((((time : ℝ≥0∞) + 2 ^ 55 * proofs + 2 ^ 16 * size) / c +
+          (2 ^ 25 * proofs + 2 * size))) * 2⁻¹ ^ 138 := by gcongr
+    _ = (((time : ℝ≥0∞) + 2 ^ 55 * proofs + 2 ^ 16 * size) / c + 2 ^ 25 * proofs + 2 * size) *
+          (2 ^ 14 * 2⁻¹ ^ (124 + 14)) := by ring
+    _ = _ := by rw [← two_inv_pow_eq_mul 124 14]
 
 /-- **The event is empty at no proofs**: the root is a node of the extracted tree. -/
-theorem event_empty_of_zero (G : SaltedGuest) (A : OracleProgram) (time size : ℕ) :
-    Pr[salt | ∃ output ∈ A.outputFor G keccakF salt time,
+theorem event_empty_of_zero (G : SaltedGuest) (A : OracleProgram) (c time size : ℕ) :
+    Pr[salt | ∃ output ∈ A.outputFor G c keccakF salt time,
         RootAcceptedFor G salt output ∧ AwareFor G salt output ∧
         proofCountFor G salt output ≤ (0 : ℕ) ∧ output.size ≤ size ∧
         ¬ WitnessesExtractedFor G salt output] = 0 := by
