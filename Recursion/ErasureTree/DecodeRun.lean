@@ -161,6 +161,8 @@ theorem decodeAt_runs (hKS : G.KnowledgeSound) {B C : ℕ} (hdec : G.DecodesWith
       omega
   obtain ⟨cc, hcc, hccB⟩ := hcase
   have hrun := RunsBody.intro (treeProgram_decodeAt G X)
+    (vs := [encodeValue seed, encodeValue (saltedStatementDigest seed s),
+      encodeValue (keyedIndexOf (ivInput G.program) seed L), encodeValue s, encodeValue π])
     (Runs.letIn (Runs.call (RunsList.cons (Runs.ctor (RunsList.cons (Runs.var rfl)
         (RunsList.cons (Runs.var rfl) (RunsList.cons (Runs.var rfl) (RunsList.cons (Runs.var rfl)
           RunsList.nil))))) RunsList.nil) hrX') hcc)
@@ -197,6 +199,8 @@ theorem decodeBody_runs (hKS : G.KnowledgeSound) {B C : ℕ} (hdec : G.DecodesWi
   rw [saltedDigestOf_eq] at hdig
   obtain ⟨c, hrun, hc1, hc2⟩ := decodeAt_runs G X hKS hdec hX seed L hD s π
   have hrun' := RunsBody.intro (treeProgram_decode G X)
+    (vs := [encodeValue seed, encodeValue (keyState seed),
+      encodeValue (keyedIndexOf (ivInput G.program) seed L), encodeValue s, encodeValue π])
     (Runs.call (RunsList.cons (Runs.var rfl) (RunsList.cons (Runs.call (RunsList.cons
       (Runs.var rfl) (RunsList.cons (Runs.var rfl) (RunsList.cons (Runs.var rfl) RunsList.nil)))
         hdig) (RunsList.cons (Runs.var rfl) (RunsList.cons (Runs.var rfl) (RunsList.cons
