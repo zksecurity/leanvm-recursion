@@ -27,7 +27,7 @@ all (`treePartsC.costDeps`).
 namespace Recursion.ErasureTree
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-open LeanVM.Extraction.Fast LeanVM.Node
+open LeanVM.Extraction.Fast LeanVM.Node Recursion.Salted
 
 public section
 
