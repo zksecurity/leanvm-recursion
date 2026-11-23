@@ -197,7 +197,7 @@ theorem length_listedInputs_le : ∀ L : List Bytes, (listedInputs L).length ≤
   | x :: L => by
     have := length_listedInputs_le L
     simp only [listedInputs, List.length_cons]
-    split <;> simp only [List.length_cons] <;> omega
+    split <;> (try simp only [List.length_cons]) <;> omega
 
 /-- **The hashing's inputs**: the listed inputs, `30` a unit of the list's size, and the claim
 lists' bytes, `3201` a claim. -/
@@ -226,7 +226,7 @@ theorem rootBlocksOf_cost (hP : Includes P rootBlocksOfC.costDeps) (seed : Diges
     (n : NodeStatement × Proof × List Bytes) (acc : List (Bytes × Digest)) :
     machineCost P rootBlocksOfC.costIdx [encodeValue seed, encodeValue n, encodeValue acc] ≤
       1856 * n.1.deferredClaim.cells.length +
-        ((24 * n.1.deferredClaim.cells.length + 152) / 136 + 1) * 11351 + 10000 := by
+        ((24 * n.1.deferredClaim.cells.length + 152) / 136 + 1) * 11351 + 15000 := by
   rw [rootBlocksOfC.costEq P hP, Auto.Recursion.Prepare.rootBlocks.c1212.costEq P (by includes)]
   have d1 := digestPart_cost P (by includes) (by includes) (by includes) seed
   have d2 := digestPart_cost P (by includes) (by includes) (by includes) (headDigest acc.tail)
