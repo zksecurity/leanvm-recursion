@@ -125,7 +125,7 @@ theorem blocksLoop_continues {loopIdx resumeIdx : ℕ}
       simp only [List.length_nil]
       omega
     · have := hc.shift (us.length + 5)
-      rwa [Nat.add_assoc, Nat.add_assoc] at this
+      rwa [← Nat.add_assoc, ← Nat.add_assoc] at this
   | cons b bs ih =>
     intro st hb hk
     obtain ⟨c₁, ⟨v₁, p₁, hv₁, hc₁⟩, hle⟩ :=
@@ -156,11 +156,14 @@ theorem blocksLoop_continues {loopIdx resumeIdx : ℕ}
       omega
     refine ⟨c₁ + xc + 24, ⟨_, _, hround, .call (decode_forward _) hres ?_⟩, ?_⟩
     · have := hc₁.shift (xc + 24)
-      simp only [List.length_cons, List.length_nil]
-      rwa [show xc + 17 + (p₁ + 4) + 2 + 1 = p₁ + (xc + 24) by omega]
-    · simp only [List.length_cons]
-      unfold blockStepPrice
-      nlinarith
+      rwa [show p₁ + (xc + 24) = xc + 17 + (p₁ + 4) +
+        [MachineValue.closure j us, encodeValue bs].length + 1 by simp; omega] at this
+    · have e : (bs.length + 1) * (blockStepPrice + 3) =
+          bs.length * (blockStepPrice + 3) + (blockStepPrice + 3) := by ring
+      simp only [List.length_cons]
+      rw [e]
+      unfold blockStepPrice at hle ⊢
+      omega
 
 /-- **The hashing of a list continues as its continuation on the accumulator**, at most each byte
 string's `jobStepPrice`, the continuation's captured values and `5`. -/
@@ -189,7 +192,7 @@ theorem hashAll_continues {loopIdx resumeIdx hashIdx hresIdx : ℕ}
       simp only [List.length_nil]
       omega
     · have := hc.shift (us.length + 5)
-      rwa [Nat.add_assoc, Nat.add_assoc] at this
+      rwa [← Nat.add_assoc, ← Nat.add_assoc] at this
   | cons x xs ih =>
     intro acc hk
     obtain ⟨c₁, ⟨v₁, p₁, hv₁, hc₁⟩, hle⟩ :=
@@ -229,7 +232,7 @@ theorem hashAll_continues {loopIdx resumeIdx hashIdx hresIdx : ℕ}
       simp only [List.length_cons, List.length_nil]
       omega
     · have := hc₂.shift (tc + 19)
-      rwa [Nat.add_assoc, Nat.add_assoc] at this
+      rwa [← Nat.add_assoc, ← Nat.add_assoc] at this
     · rw [length_toBlocks] at hle₂
       simp only [List.map_cons, List.sum_cons]
       unfold jobStepPrice
