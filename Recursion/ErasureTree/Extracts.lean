@@ -251,19 +251,29 @@ theorem readLength_ivInput (prog : LeanIsaProgram) : readLength (ivInput prog).l
 
 theorem keyStateUnder_eq (seed : Digest) : keyStateUnder seed = keyState seed := rfl
 
-/-- **The prepared output's listed pairs** are the guest's listed inputs with their answers under
-the seed. -/
-theorem listedPairs_eq (G : SaltedGuest) (seed : Digest) (o : TreeOutput) :
+/-- **The prepared output's listed pairs** are the listed inputs with their answers under the seed,
+at the IV input of any program. -/
+theorem listedPairs_eq_prog (prog : LeanIsaProgram) (seed : Digest) (o : TreeOutput) :
     (preparedOutput seed o).2.2.2.1 =
-      keyedEvaluationsOf (ivInput G.program) seed (keyState seed) o.list := by
-  rw [keyedEvaluationsOf_eq_map (readLength_ivInput G.program)]
+      keyedEvaluationsOf (ivInput prog) seed (keyState seed) o.list := by
+  rw [keyedEvaluationsOf_eq_map (readLength_ivInput prog)]
   simp only [preparedOutput, keyedDigest_eq]
 
-/-- **The prepared output's index** is the index of the list under the keyed hash. -/
-theorem indexOf_preparedOutput (G : SaltedGuest) (seed : Digest) (o : TreeOutput) :
-    indexOf (preparedOutput seed o).2.2.2.1 = keyedIndexOf (ivInput G.program) seed o.list := by
-  rw [listedPairs_eq G]
+/-- **The prepared output's index** is the index of the list under the keyed hash, at the IV input
+of any program. -/
+theorem indexOf_preparedOutput_prog (prog : LeanIsaProgram) (seed : Digest) (o : TreeOutput) :
+    indexOf (preparedOutput seed o).2.2.2.1 = keyedIndexOf (ivInput prog) seed o.list := by
+  rw [listedPairs_eq_prog prog]
   rfl
+
+theorem listedPairs_eq (G : SaltedGuest) (seed : Digest) (o : TreeOutput) :
+    (preparedOutput seed o).2.2.2.1 =
+      keyedEvaluationsOf (ivInput G.program) seed (keyState seed) o.list :=
+  listedPairs_eq_prog G.program seed o
+
+theorem indexOf_preparedOutput (G : SaltedGuest) (seed : Digest) (o : TreeOutput) :
+    indexOf (preparedOutput seed o).2.2.2.1 = keyedIndexOf (ivInput G.program) seed o.list :=
+  indexOf_preparedOutput_prog G.program seed o
 
 /-! ## The extractor extracts -/
 

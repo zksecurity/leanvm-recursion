@@ -49,6 +49,7 @@ public import Recursion.NodeExtractor.LayoutCost
 public import Recursion.NodeExtractor.Front
 public import Recursion.NodeExtractor.FrontCost
 public import Recursion.GuestCorrect
+public import Recursion.Prepare.Price
 
 /-!
 # The end theorems
@@ -58,13 +59,17 @@ The end theorem, `aggregationSoundness` (`Recursion/AggregationSoundness.lean`),
 pinned in `Recursion/IdealTheorems.lean` with the ideal-model statements behind them. This file
 pins the parts that are modules.
 
-The extraction behind the end theorem: the salted tree extractor program (`Recursion/ErasureTree/`)
-at the node extractor program `nodeExtractorOf G acceptedProofSize` (`Recursion/NodeExtractor/`).
+The extraction behind the end theorem: the preparation (`Recursion/Prepare/`), then the salted
+tree extractor program (`Recursion/ErasureTree/`) at the node extractor program
+`nodeExtractorOf G acceptedProofSize` (`Recursion/NodeExtractor/`). `preparationPrepares` is the
+preparation: in the oracle reduction, which holds its program, it continues, its calls for the
+permutation answered by Keccak-f[1600], as its continuation on the prepared output
+(`preparedOutput`), within `4100` steps a unit of the output's size and `300000`.
 `saltedTreeExtractorExtracts` is the tree extractor: the program, whose budget is `saltedTreeBudget`
-(`RecursionStatement/Salted/TreeProgram.lean`), extracts the salted tree's distinct nodes
-(`TreeExtractor.Extracts`). Its parts are pinned with it: the index of the list under the keyed
-hash (`keyedIndexCompiled`, within `keyedIndexPrice`), the node table's walk listing the distinct
-nodes (`nodeTableDistinct`), and the validity for both digests of what the extractor of the verifier
+(`RecursionStatement/Salted/TreeProgram.lean`), extracts the salted tree's distinct nodes from the
+prepared output (`TreeExtractor.Extracts`). Its parts are pinned with it: the setup and the index of
+the listed pairs (`setupCompiled`, within `preimageStepPrice` a pair), the node table's walk listing
+the distinct nodes (`nodeTableDistinct`), and the validity for both digests of what the extractor of the verifier
 with a second public digest returns (`secondDigestExtractorValid`). The verifiers with a second
 public digest accept only proofs of the accepted shape (`acceptedProofShape`), whose size is at most
 `acceptedProofSize = 706579` (`acceptedProofSizeFigure`), so every proof the deferring verifier
@@ -552,30 +557,54 @@ theorem saltedTreeExtractorExtracts (G : Salted.SaltedGuest) (X : Salted.NodeExt
   ⟨ErasureTree.saltedTreeExtractor_extracts G X hKS hdec hX, rfl, fun _ _ _ ↦ rfl⟩
 
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Extraction.Fast in
-/-- **The index of the list under the keyed hash, built once, compiled, with its price**: in every
-program holding its bodies, the compiled `keyedIndexOf` on the IV input, a seed and a list of
-at most `2^D` inputs returns leanVM's preimage index of its inputs of the lengths the inversions read
-(`64`, `384` and `512` bytes) with their answers under the seed, within `keyedIndexPrice S D W` at
-the list's size `S`; at the guest's IV input a lookup in it at those lengths is the list's index
-under the seed's answers. -/
-theorem keyedIndexCompiled (P : Cost.MachineProgram)
-    (hP : Cost.Includes P ErasureTree.keyedIndexOfC.costDeps) (prog : LeanVM.Semantics.LeanIsaProgram)
-    (seed : Digest) (L : List Bytes) (D W : ℕ) (hW : ∀ x, x ≤ 2 * 2 ^ D → Cost.limbCount x ≤ W)
-    (hN : L.length ≤ 2 ^ D) :
-    Cost.RunsBody P ErasureTree.keyedIndexOfC.costIdx
-        [Cost.encodeValue (ivInput prog), Cost.encodeValue seed, Cost.encodeValue L]
-        (Cost.encodeValue (ErasureTree.keyedIndexOf (ivInput prog) seed L))
-        (Cost.machineCost P ErasureTree.keyedIndexOfC.costIdx
-          [Cost.encodeValue (ivInput prog), Cost.encodeValue seed, Cost.encodeValue L]) ∧
-      Cost.machineCost P ErasureTree.keyedIndexOfC.costIdx
-          [Cost.encodeValue (ivInput prog), Cost.encodeValue seed, Cost.encodeValue L] ≤
-        ErasureCost.keyedIndexPrice (Cost.encodeValue L).size D W ∧
+/-- **The setup from the prepared output, compiled, with its price**: in every program holding its
+bodies, the compiled `setupOf` on the prepared output of a tree output `t` under a seed returns the
+root statement and proof, the key's state, the index of the listed pairs and the root statement's
+digest; the index, of at most `2^D` pairs, costs leanVM's `preimageStepPrice 512 D W` and `11` a
+pair, at most one pair per `130` of the list's size; and at the lengths the inversions read
+(`64`, `384` and `512` bytes) a lookup in it is the list's index under the seed's answers. -/
+theorem setupCompiled (P : Cost.MachineProgram) (hP : Cost.Includes P ErasureTree.setupOfC.costDeps)
+    (prog : LeanVM.Semantics.LeanIsaProgram) (seed : Digest) (t : TreeOutput) (D W : ℕ)
+    (hW : ∀ x, x ≤ 2 * 2 ^ D → Cost.limbCount x ≤ W) (hN : t.list.length ≤ 2 ^ D) :
+    Cost.RunsBody P ErasureTree.setupOfC.costIdx [Cost.encodeValue (Salted.preparedOutput seed t)]
+        (Cost.encodeValue (ErasureTree.setupOf (Salted.preparedOutput seed t)))
+        (Cost.machineCost P ErasureTree.setupOfC.costIdx
+          [Cost.encodeValue (Salted.preparedOutput seed t)]) ∧
+      Cost.machineCost P ErasureTree.setupOfC.costIdx
+          [Cost.encodeValue (Salted.preparedOutput seed t)] ≤
+        (Salted.preparedOutput seed t).2.2.2.1.length * (Cost.preimageStepPrice 512 D W + 11) + 40 ∧
+      130 * (Salted.preparedOutput seed t).2.2.2.1.length ≤ (Cost.encodeValue t.list).size ∧
       ∀ d len, (len = 64 ∨ len = 384 ∨ len = 512) →
-        preimageIn (ErasureTree.keyedIndexOf (ivInput prog) seed L) d len =
-          listIndex (Salted.keyedAnswers prog seed) L d len :=
-  ⟨ErasureTree.keyedIndexOfC.costSpec P hP _ _ _,
-    ErasureTree.keyedIndexOfC_cost P hP _ seed L D W hW hN,
-    fun d _ hlen ↦ ErasureTree.keyedIndexOf_lookup prog seed L d ((ErasureTree.readLength_iff _).2 hlen)⟩
+        preimageIn (ErasureTree.setupOf (Salted.preparedOutput seed t)).index d len =
+          listIndex (Salted.keyedAnswers prog seed) t.list d len := by
+  have hpairs := ErasureTree.listedPairs_eq_prog prog seed t
+  refine ⟨ErasureTree.setupOfC.costSpec P hP _,
+    ErasureTree.setupOfC_cost P hP _ D W hW ?_ ?_, ?_, fun d len hlen ↦ ?_⟩
+  · rw [hpairs]
+    exact (ErasureTree.length_keyedEvaluationsOf_le _ _ _ _).trans hN
+  · intro q hq
+    rw [hpairs] at hq
+    exact (ErasureTree.mem_keyedEvaluationsOf hq).2.1
+  · rw [hpairs]; exact ErasureTree.length_keyedEvaluationsOf_mul _ _ _ _
+  · show preimageIn (ErasureTree.indexOf (Salted.preparedOutput seed t).2.2.2.1) d len = _
+    rw [ErasureTree.indexOf_preparedOutput_prog prog]
+    exact ErasureTree.keyedIndexOf_lookup prog seed t.list d ((ErasureTree.readLength_iff _).2 hlen)
+
+open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile in
+/-- **The preparation asks for Keccak-f[1600]**: in every program holding the preparation's program
+shifted by `o`, its function `o` on a continuation, the seed and an output that parses as a tree
+output `t` continues, its calls for the permutation answered by Keccak-f[1600], as the continuation
+on the prepared output of `t` (`preparedOutput`), within `4100` a unit of the output's size,
+`300000` and the continuation's captured values. -/
+theorem preparationPrepares {P : Cost.MachineProgram} {o : ℕ}
+    (hP : Salted.HoldsShifted o Prepare.preparationProgram P) (seed : Digest)
+    (v : Cost.MachineValue) (t : TreeOutput) (ht : Cost.decodeValue v = some t) {j : ℕ}
+    {us : List Cost.MachineValue} {out : Cost.MachineValue} {c : ℕ}
+    (hk : Salted.BodyContinues P Salted.keccakF j
+      (us ++ [Cost.encodeValue (Salted.preparedOutput seed t)]) out c) :
+    ∃ c', Salted.BodyContinues P Salted.keccakF o [.closure j us, Cost.encodeValue seed, v] out c' ∧
+      c' ≤ c + us.length + 4100 * v.size + 300000 :=
+  Prepare.preparation_continues hP seed v t ht hk
 
 /-- **The node table's walk lists the tree's distinct nodes**: from the root, every node of the
 tree `extractNodes` lists, once. -/
@@ -1338,9 +1367,13 @@ end Recursion
 #guard_msgs in
 #print axioms Recursion.saltedTreeExtractorExtracts
 
-/-- info: 'Recursion.keyedIndexCompiled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'Recursion.setupCompiled' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
-#print axioms Recursion.keyedIndexCompiled
+#print axioms Recursion.setupCompiled
+
+/-- info: 'Recursion.preparationPrepares' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.preparationPrepares
 
 /-- info: 'Recursion.nodeTableDistinct' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

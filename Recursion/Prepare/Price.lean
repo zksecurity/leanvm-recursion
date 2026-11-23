@@ -11,6 +11,11 @@ public import Recursion.Prepare.Correct
 /-!
 # The preparation's price in the output's size
 
+**`preparation_continues`**: in a program that holds the preparation shifted by `o`, its function
+`o` on a continuation, the seed and an output that parses as a tree output `t` continues, its calls
+answered by Keccak-f[1600], as the continuation on the prepared output of `t` (`preparedOutput`),
+within `4100` a unit of the output's size, `300000` and the continuation's captured values.
+
 **`preparationPrice_le`**: on a raw output of size `s` that parses as a tree output, the
 preparation costs at most `4100 · s + 300000`: the normalization `250` a unit; the listed inputs'
 hashing, at most `182` a unit of the list (a node of `64` bytes, one block of `11351 + 12002` steps
@@ -99,6 +104,23 @@ theorem preparationPrice_le (r : RawOutput) (o : TreeOutput)
   unfold blockStepPrice
   simp only [sz] at *
   omega
+
+/-- **The preparation continues as its continuation on the prepared output**: in a program that
+holds the preparation shifted by `o`, the start on a continuation, the seed and an output that
+parses as a tree output `t` continues, its calls answered by Keccak-f[1600], as the continuation on
+the prepared output of `t`, within `4100` a unit of the output's size, `300000` and the
+continuation's captured values. -/
+theorem preparation_continues {P : MachineProgram} {o : ℕ}
+    (hP : HoldsShifted o preparationProgram P) (seed : Digest) (v : MachineValue) (t : TreeOutput)
+    (ht : decodeValue v = some t) {j : ℕ} {us : List MachineValue} {out : MachineValue} {c : ℕ}
+    (hk : BodyContinues P keccakF j (us ++ [encodeValue (preparedOutput seed t)]) out c) :
+    ∃ c', BodyContinues P keccakF o [.closure j us, encodeValue seed, v] out c' ∧
+      c' ≤ c + us.length + 4100 * v.size + 300000 := by
+  obtain ⟨r, rfl, hs, hp, hl⟩ := raw_of_decode _ t ht
+  rw [← preparedWith_keccakF seed r t hs hp hl] at hk
+  obtain ⟨c', hc', hle⟩ := start_continues hP keccakF seed r (DecodeFixed.fixed _ ht) hk
+  have := preparationPrice_le r t ht hs hl
+  exact ⟨c', hc', by simp only [sz] at this; omega⟩
 
 end
 
