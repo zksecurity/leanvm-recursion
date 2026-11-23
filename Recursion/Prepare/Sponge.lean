@@ -15,6 +15,8 @@ public import Statement.Fast.Keccak
 /-!
 # The sponge by blocks
 
+* `laneAt bytes i`: the little-endian word of bytes `8i` to `8i + 7` of an array, missing bytes
+  `0`, written out byte by byte; it is leanVM's `leLaneArray` (`laneAt_eq`);
 * `xorBlockArr`: a block's `17` lanes XORed into the rate, the block's bytes read from an array; it
   is `xorBlock` (`xorBlockArr_eq`).
 * `toBlocks data`: whole blocks of `136` bytes while more than `135` remain, then the padded last
@@ -41,15 +43,33 @@ public section
 
 /-! ## A block's XOR, the bytes read from an array -/
 
+/-- **The little-endian word of bytes `8i` to `8i + 7`** of an array, missing bytes `0`, byte by
+byte. -/
+@[expose] def laneAt (bytes : Array UInt8) (i : ℕ) : UInt64 :=
+  let b := 8 * i
+  0 ||| (bytes.getD b 0).toUInt64 <<< (0 : ℕ).toUInt64 |||
+    (bytes.getD (b + 1) 0).toUInt64 <<< (8 : ℕ).toUInt64 |||
+    (bytes.getD (b + 2) 0).toUInt64 <<< (16 : ℕ).toUInt64 |||
+    (bytes.getD (b + 3) 0).toUInt64 <<< (24 : ℕ).toUInt64 |||
+    (bytes.getD (b + 4) 0).toUInt64 <<< (32 : ℕ).toUInt64 |||
+    (bytes.getD (b + 5) 0).toUInt64 <<< (40 : ℕ).toUInt64 |||
+    (bytes.getD (b + 6) 0).toUInt64 <<< (48 : ℕ).toUInt64 |||
+    (bytes.getD (b + 7) 0).toUInt64 <<< (56 : ℕ).toUInt64
+
+theorem laneAt_eq (bytes : Array UInt8) (i : ℕ) : laneAt bytes i = leLaneArray bytes i := by
+  simp only [laneAt, leLaneArray, List.range, List.range.loop, List.foldl_cons, List.foldl_nil,
+    Nat.add_zero, Nat.mul_zero, Nat.mul_one]
+  rfl
+
 /-- **A block XORed into the rate**, the block's bytes read from an array. -/
 @[expose] def xorBlockArr (state : KeccakState) (block : List UInt8) : KeccakState :=
   let bytes := block.toArray
   Vector.ofFn fun i ↦
-    if i.val < 17 then Keccak.lane state i ^^^ leLaneArray bytes i else Keccak.lane state i
+    if i.val < 17 then Keccak.lane state i ^^^ laneAt bytes i else Keccak.lane state i
 
 theorem xorBlockArr_eq (state : KeccakState) (block : List UInt8) :
     xorBlockArr state block = xorBlock state block := by
-  simp only [xorBlockArr, xorBlock, leLane_eq_leLaneArray]
+  simp only [xorBlockArr, xorBlock, leLane_eq_leLaneArray, laneAt_eq]
 
 /-! ## The blocks of a byte string -/
 
