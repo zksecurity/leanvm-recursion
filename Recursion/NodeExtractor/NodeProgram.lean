@@ -106,7 +106,7 @@ theorem indexLimbs_mono {D D' : ℕ} (h : D ≤ D') : Salted.indexLimbs D ≤ Sa
   have := Nat.div_le_div_right (c := 64) (show D + 1 ≤ D' + 1 by omega)
   omega
 
-/-- **The node extractor's price** for the guest program `prog`, at an index of `D` levels and a
+/-- **The node extractor's price** for the guest program `prog`, at an index of at most `2^D` entries and a
 proof's size `size`. -/
 def nodeBudget (prog : LeanIsaProgram) (D size : ℕ) : ℕ :=
   nodePrice (bytecodeWords prog).length D (Salted.indexLimbs D) prog.logSize size + 13

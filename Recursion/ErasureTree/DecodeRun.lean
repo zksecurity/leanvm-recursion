@@ -59,7 +59,7 @@ theorem extractE_valid₂ {prog : LeanIsaProgram} {input : SecondDigest.PublicIn
   omega
 
 /-- **The index of the list under the keyed hash is an index of the list** under the seed's
-answers, of `D` levels for `|L| + 2 ≤ 2^D`. -/
+answers, of at most `2^D − 2` entries for `|L| + 2 ≤ 2^D`. -/
 theorem isListIndex_keyedIndexOf (prog : LeanIsaProgram) (seed : Digest) (L : List Bytes)
     {D : ℕ} (hD : L.length + 2 ≤ 2 ^ D) :
     IsListIndex (keyedAnswers prog seed) L D (keyedIndexOf (ivInput prog) seed L) := by

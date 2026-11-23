@@ -220,9 +220,9 @@ def reductionRest (depth bound writerIndex checkerIndex extractorIndex : ℕ) : 
 a depth and a bound on the records' weight: an oracle program that runs `A` on the salt and its
 seed, passing each of `A`'s calls for the permutation on to its own caller; runs the preparation
 (its function `0`) on the seed and `A`'s output, its calls for the permutation the reduction's own,
-with a continuation that runs the
-extractor on the seed, the depth and the prepared output, writes the records of the extractor's
-list of nodes, and outputs them if their weight (`Records.weight`) is at most the bound. Its
+with a continuation that runs the extractor on the seed, the depth and the prepared output, writes
+the records of the extractor's list of nodes, and outputs them if their weight (`Records.weight`)
+is at most the bound. Its
 functions: the entry (`forwardEntry`) at `0`, the resumption (`forwardResume`) at `1`, the finish
 (`reductionFinish`) at `2`, the rest of the finish (`reductionRest`) at `3`, then the records
 writer, the records checker, the preparation, the extractor and `A`, each shifted to its place. -/

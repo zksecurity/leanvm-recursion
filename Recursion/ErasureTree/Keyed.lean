@@ -1,7 +1,7 @@
 /-
   Recursion.ErasureTree.Keyed
 
-  The index of the list under the keyed hash, built once, compiled.
+  The keyed hash from the key's state, compiled, and the index of the list under it.
 -/
 
 module
@@ -10,7 +10,7 @@ public import Recursion.ErasureCost.Backward
 public import LeanVM.Salted.Hash
 
 /-!
-# The index of the list under the keyed hash, compiled
+# The keyed hash and the index of the list under it
 
 The keyed hash under a seed is Keccak-256 of the seed's `32` bytes, `240` zero bytes and the
 message (`keyedInput`): the key and the zeros are two whole blocks of `136` bytes. Their state
@@ -18,8 +18,8 @@ message (`keyedInput`): the key and the zeros are two whole blocks of `136` byte
 starts from it (`keyedDigest`), so a digest takes the blocks of the message alone.
 
 `keyedIndexOf iv seed L`: the index built in one go (`buildIndex`) of the listed inputs of the
-lengths the inversions read (`readLength`: `64`, `384` or `512` bytes), each with its answer under the seed: the
-seed at the IV input `iv`, the keyed digest elsewhere (`keyedEvaluationsOf`). Its lookup at those
+lengths the inversions read (`readLength`: `64`, `384` or `512` bytes), each with its answer under
+the seed: the seed at the IV input `iv`, the keyed digest elsewhere (`keyedEvaluationsOf`). Its lookup at those
 lengths is the list's index under the seed's answers, `listIndex (keyedAnswers prog seed) L`
 (`keyedIndexOf_lookup`, `Recursion/ErasureTree/KeyedCost.lean`).
 -/

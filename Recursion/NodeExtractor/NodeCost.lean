@@ -16,7 +16,8 @@ import all LeanVM.Protocol.Extraction.Fast.SortedMap
 /-!
 # The price of a node's extraction
 
-* `nodeHashC_cost`: the answers under the seed through an index of `D` levels, on an input of at
+* `nodeHashC_cost`: the answers under the seed through an index of one level of at most `2^D − 2`
+  entries, on an input of at
   most `512` bytes: within `nodeHashPrice D W`.
 -/
 
@@ -35,7 +36,7 @@ variable (P : MachineProgram)
 
 /-! ## The answers -/
 
-/-- **The answers' price** on an input of at most `512` bytes, through an index of `D` levels. -/
+/-- **The answers' price** on an input of at most `512` bytes, through an index of at most `2^D` entries. -/
 def nodeHashPrice (D W : ℕ) : ℕ := 4 * keccakBlockBudget + lookupPrice D W + 20000
 
 theorem nodeHashC_cost (hP : Includes P nodeHashC.costDeps) (iv : Bytes) (seed : Digest)
@@ -122,7 +123,7 @@ theorem replaySC_cost (hP : Includes P replaySC.costDeps) (H : Bytes → Option 
 
 /-! ## The backward pass through the index -/
 
-/-- **The committed words inverted through a preimage index of `D` levels.** -/
+/-- **The committed words inverted through an index of one level** of at most `2^D − 2` entries. -/
 theorem leavesOfRootsC_cost' (hP : Includes P leavesOfRootsC.costDeps) (idx : SortedMap (List UInt64 × ℕ) Hits)
     (D W : ℕ) (hW : ∀ x, x ≤ 2 * 2 ^ D → limbCount x ≤ W)
     (hidx : OneLevel D idx) (roots : List (Digest × ℕ × ℕ))
@@ -148,7 +149,8 @@ theorem leavesOfRootsC_cost' (hP : Includes P leavesOfRootsC.costDeps) (idx : So
     congr 1
   omega
 
-/-- **The backward pass from the roots through a preimage index of `D` levels.** -/
+/-- **The backward pass from the roots through an index of one level** of at most `2^D − 2`
+entries. -/
 theorem backwardTopC_cost' (hP : Includes P backwardTopC.costDeps) (μ : ℕ) (hμ : μ ≤ 64)
     (idx : SortedMap (List UInt64 × ℕ) Hits) (D W : ℕ)
     (hW : ∀ x, x ≤ 2 * 2 ^ D → limbCount x ≤ W) (hidx : OneLevel D idx)

@@ -203,14 +203,6 @@ theorem hitsAt_pairEntries (pairs : List (Bytes × Digest)) (k : List UInt64 × 
     simp only [pairEntries, hitsAt, List.foldr_cons] at ih ⊢
     rw [ih, hitsOf]
 
-theorem hitsAt_append (a b : List IndexEntry) (k : List UInt64 × ℕ) :
-    hitsAt (a ++ b) k = (hitsAt a k).merge (hitsAt b k) := by
-  induction a with
-  | nil => simp [hitsAt]
-  | cons x a ih =>
-    simp only [hitsAt, List.cons_append, List.foldr_cons] at ih ⊢
-    rw [ih, Hits.merge_assoc]
-
 theorem hitsAt_mergeHits (a b : List IndexEntry) (k : List UInt64 × ℕ) :
     hitsAt (mergeHits a b) k = (hitsAt a k).merge (hitsAt b k) := by
   induction a, b using mergeHits.induct with

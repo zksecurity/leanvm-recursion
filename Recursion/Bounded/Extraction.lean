@@ -29,14 +29,14 @@ writer's, the records checker's at the records' bound `recordsBound proofs size 
 sizeUnitPrice (indexLevels size) · size`
 (**`extraction_le`**):
 
-* the node extractor's price at an index of at most `125` levels is at most `2^54 - 2^51 - 2^47` and
+* the node extractor's price at an index of at most `2^125` entries is at most `2^54 - 2^51 - 2^47` and
   `1589` a unit of the proof's size (`nodeBudget_le_deep`, the price at the largest program by
   `decide`);
 * a node costs the guest decoder's `decoderBound`, the node extractor's `2^54 - 2^51 - 2^47` and less than
   `2^41` more;
 * the table of `proofs` nodes, searched `16` times for each node entered, costs less than
   `3 · 2^37 · proofs²`;
-* a unit of the output's size costs at most `sizeUnitPrice D` at an index of `D` levels: a listed
+* a unit of the output's size costs at most `sizeUnitPrice D` at an index of at most `2^D` entries: a listed
   input's share of the index built in one go, and `4900` for the preparation
   (`preparationPrice_le`, at most `2700`), the node extractor on the root proof (`1589`) and the
   checker's walk (`576`).
@@ -50,11 +50,11 @@ open Recursion.ErasureTree
 
 @[expose] public section
 
-/-- **The node extractor's price at a proof of size `0`** at an index of `125` levels of two limbs,
+/-- **The node extractor's price at a proof of size `0`** at an index of at most `2^125` entries, two limbs a position,
 at the largest program. -/
 def nodeConstDeep : ℕ := nodePrice (2 ^ 34) 125 2 30 0 + 13
 
-/-- **The node extractor's price** at an index of at most `125` levels is at most
+/-- **The node extractor's price** at an index of at most `2^125` entries is at most
 `nodeConstDeep + 1589 · s` at a proof's size `s`. -/
 theorem nodeBudget_le_deep (prog : LeanIsaProgram) {D : ℕ} (hD : D ≤ 125) (s : ℕ) :
     nodeBudget prog D s ≤ nodeConstDeep + 1589 * s := by
@@ -106,7 +106,7 @@ of at most `proofs` distinct nodes weigh at most `2^25 · proofs + 3 · size + 1
 (`treeRecords_weight_le`). -/
 def recordsBound (proofs size : ℕ) : ℕ := 2 ^ 25 * proofs + 3 * size + 12
 
-/-- **A unit of the output's size** at an index of `D` levels: a listed input's share of the index
+/-- **A unit of the output's size** at an index of at most `2^D` entries: a listed input's share of the index
 built in one go, `210·D + 11858` per `128` of the size, and `4900` for the preparation (its
 normalization, the hashing of the listed inputs, the claim lists and the deferred cells, each block
 asking for Keccak-f[1600]), the node extractor on the root proof and the checker's walk. -/

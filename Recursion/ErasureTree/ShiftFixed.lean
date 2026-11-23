@@ -15,7 +15,7 @@ public import LeanVM.Cost.FastLib
 `ShiftFixed α`: the shift of function indices (`MachineValue.shift`) leaves every encoding of an
 `α` as it is, an encoding holding no closure. The instances cover the inputs and outputs a shifted
 program is run on in the tree extractor program: the node extractor's input (a seed, a digest,
-leanVM's preimage index, a proof) and output (an execution, if any), and the guest decoder's input
+the index of the list, a proof) and output (an execution, if any), and the guest decoder's input
 (the guest program and an execution).
 -/
 

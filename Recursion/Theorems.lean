@@ -69,9 +69,8 @@ permutation answered by Keccak-f[1600], as its continuation on the prepared outp
 (`RecursionStatement/Salted/TreeProgram.lean`), extracts the salted tree's distinct nodes from the
 prepared output (`TreeExtractor.Extracts`). Its parts are pinned with it: the setup and the index of
 the listed pairs built in one go (`setupCompiled`, within `buildIndexPrice`), the node table's walk
-listing
-the distinct nodes (`nodeTableDistinct`), and the validity for both digests of what the extractor of the verifier
-with a second public digest returns (`secondDigestExtractorValid`). The verifiers with a second
+listing the distinct nodes (`nodeTableDistinct`), and the validity for both digests of what the
+extractor of the verifier with a second public digest returns (`secondDigestExtractorValid`). The verifiers with a second
 public digest accept only proofs of the accepted shape (`acceptedProofShape`), whose size is at most
 `acceptedProofSize = 706579` (`acceptedProofSizeFigure`), so every proof the deferring verifier
 accepts under a seed's keyed hash has at most that size (`acceptedProofsWithin`).
@@ -532,7 +531,7 @@ theorem erasureBackwardCompiled (P : Cost.MachineProgram)
 
 /-- **The backward pass's figures at the largest shape**: the six levels, with a message of `2^κ`
 coefficients and the residual's `16` at the last, the levels together, and with the six
-inversions through an index of `39` levels. -/
+inversions through an index of at most `2^39` entries. -/
 theorem erasureBackwardFigures :
     ErasureCost.levelPrice 24 4 6 64 16777216 = 163912859821867 ∧
       ErasureCost.levelPrice 20 7 4 48 1048576 = 21263867214513 ∧

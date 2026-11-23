@@ -23,11 +23,11 @@ codes, evaluated by the kernel:
 * the decoding of one limb (`decodeLimbPrice_24_4`, …), and of a level's lanes with the
   backward pass's reader of `15` a value (`levelDecodePrice_24_4`, …);
 * the marked inversions of the six committed words, of heights `κ_i + R_i` (`28` to `23`) and
-  leaves of `64` words at level `0` and `48` later, through a preimage index of `D` levels
-  (`markedInversions_28`, `_39`, `_41`);
+  leaves of `64` words at level `0` and `48` later, through an index of at most `2^28`, `2^39` and
+  `2^41` entries (`markedInversions_28`, `_39`, `_41`);
 * the backward pass's levels (`levelPrice_24_4`, …), each with a message of `2^κ` coefficients and
   the last with the residual's `16`, the levels together (`backwardPrice_30_4`), and with the six
-  inversions through an index of `39` levels (`backwardTopPrice_30_4`).
+  inversions through an index of at most `2^39` entries (`backwardTopPrice_30_4`).
 -/
 
 namespace Recursion.ErasureCost
@@ -61,7 +61,7 @@ theorem levelDecodePrice_12_13 : levelDecodePrice 12 13 4 15 = 3814153719718 := 
 theorem levelDecodePrice_8_16 : levelDecodePrice 8 16 4 15 = 1834538331252 := by decide
 theorem levelDecodePrice_4_19 : levelDecodePrice 4 19 4 15 = 881169975354 := by decide
 
-/-- The six marked inversions through an index of `28` levels. -/
+/-- The six marked inversions through an index of at most `2^28` entries. -/
 theorem markedInversions_28 :
     markedLeavesPrice (lookupPrice 28 1) 64 28 +
       markedLeavesPrice (lookupPrice 28 1) 48 27 +
@@ -72,7 +72,7 @@ theorem markedInversions_28 :
       35240584151040 := by
   decide
 
-/-- The six marked inversions through an index of `39` levels. -/
+/-- The six marked inversions through an index of at most `2^39` entries. -/
 theorem markedInversions_39 :
     markedLeavesPrice (lookupPrice 39 1) 64 28 +
       markedLeavesPrice (lookupPrice 39 1) 48 27 +
@@ -83,7 +83,7 @@ theorem markedInversions_39 :
       37228734578688 := by
   decide
 
-/-- The six marked inversions through an index of `41` levels. -/
+/-- The six marked inversions through an index of at most `2^41` entries. -/
 theorem markedInversions_41 :
     markedLeavesPrice (lookupPrice 41 1) 64 28 +
       markedLeavesPrice (lookupPrice 41 1) 48 27 +
@@ -109,7 +109,7 @@ theorem backwardPrice_30_4 :
     backwardPrice 30 0 (Whir.ladderShape 30 4) [64, 48, 48, 48, 48, 48] 16 = 203446836276746 := by
   decide
 
-/-- **The backward pass from the roots at the largest shape**, through an index of `39` levels,
+/-- **The backward pass from the roots at the largest shape**, through an index of at most `2^39` entries,
 the roots of heights `28` to `23`. -/
 theorem backwardTopPrice_30_4 :
     backwardTopPrice 30 (lookupPrice 39 1) (Whir.ladderShape 30 4)

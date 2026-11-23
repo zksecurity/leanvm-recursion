@@ -27,8 +27,9 @@ for a salted guest `G` (`NodeExtractor.Extracts`) when, on the seed, a statement
 index `idx` of a list `L` under the seed's answers (`IsListIndex`: a sorted map of one level of at
 most `2^D − 2` entries, keyed by a digest's four words and a length below `2^64`, that answers as
 the list's index at the lengths a Merkle inversion of the verifier reads, `64`, `384` and `512`
-bytes) and a proof `π`, it outputs the erasure-decoding extractor's execution of the verifier with a second public digest at the public input `(d, seed)` (`nodeExtractionAt`),
-within `price D` at the proof's size; and within `acceptedPrice D`, on a proof of size at most
+bytes) and a proof `π`, it outputs the erasure-decoding extractor's execution of the verifier with
+a second public digest at the public input `(d, seed)` (`nodeExtractionAt`), within `price D` at
+the proof's size; and within `acceptedPrice D`, on a proof of size at most
 `acceptedSize`, when the deferring verifier with a second public digest accepts the proof under
 the keyed hash.
 
@@ -80,10 +81,10 @@ def nodeExtractionAt (seed d : Digest) (L : List Bytes) (π : Proof) : Option (E
       ⟨PublicInput.ofDigest d, PublicInput.ofDigest seed⟩) answers (listIndex answers L)
     keccakPermAnswers π
 
-/-- **An index of the list `L` under the answers `H`** with `D` levels: a sorted map of one level of
-at most `2^D − 2` entries, keyed by a digest's four words and a length below `2^64`, that answers as
-the list's index at the lengths a Merkle inversion of the verifier reads, a node's `64` bytes and a
-leaf's `384` or `512`. -/
+/-- **An index of the list `L` under the answers `H`** of at most `2^D − 2` entries: a sorted map of
+one level, keyed by a digest's four words and a length below `2^64`, that answers as the list's
+index at the lengths a Merkle inversion of the verifier reads, a node's `64` bytes and a leaf's `384`
+or `512`. -/
 def IsListIndex (H : Bytes → Option Digest) (L : List Bytes) (D : ℕ)
     (idx : SortedMap (List UInt64 × ℕ) Hits) : Prop :=
   idx.levels.length ≤ 1 ∧ (∀ l ∈ idx.levels, l.entries.size + 2 ≤ 2 ^ D) ∧
@@ -95,17 +96,17 @@ def nodeExtractorInput (seed d : Digest) (idx : SortedMap (List UInt64 × ℕ) H
     MachineValue :=
   .constructor 0 [encodeValue seed, encodeValue d, encodeValue idx, encodeValue π]
 
-/-- **A node extractor**: a program of the cost machine, its price at an index of `D` levels and a
+/-- **A node extractor**: a program of the cost machine, its price at an index of at most `2^D` entries and a
 proof's size, growing with both, and its price and the bound on the proof's size where the
 deferring verifier accepts the proof. -/
 structure NodeExtractor where
   /-- The program. -/
   program : MachineProgram
-  /-- Its price at an index of `D` levels and a proof of a size. -/
+  /-- Its price at an index of at most `2^D` entries and a proof of a size. -/
   price : ℕ → ℕ → ℕ
   /-- The price grows with the levels and the proof's size. -/
   price_mono : Monotone fun p : ℕ × ℕ ↦ price p.1 p.2
-  /-- Its price at an index of `D` levels on a proof the deferring verifier accepts. -/
+  /-- Its price at an index of at most `2^D` entries on a proof the deferring verifier accepts. -/
   acceptedPrice : ℕ → ℕ
   /-- The accepted price grows with the levels. -/
   acceptedPrice_mono : Monotone acceptedPrice
@@ -188,11 +189,11 @@ structure SaltedGuest.Correct : Prop where
 
 /-! ## The budget -/
 
-/-- **The levels of the index** of the list of an output of size `size`: `⌊log₂(size + 2)⌋ + 1`, so
-that the list's at most `size` inputs and two more fit in `2^D`. -/
+/-- **The index's `D`** for the list of an output of size `size`: `⌊log₂(size + 2)⌋ + 1`, so that
+the list's at most `size` inputs and two more fit in `2^D`. -/
 def indexLevels (size : ℕ) : ℕ := Nat.log2 (size + 2) + 1
 
-/-- **The limbs of a position** in a sorted map of `D` levels: `⌊(D + 1)/64⌋ + 1`. -/
+/-- **The limbs of a position** in a sorted map of at most `2^D` entries: `⌊(D + 1)/64⌋ + 1`. -/
 def indexLimbs (D : ℕ) : ℕ := (D + 1) / 64 + 1
 
 /-- **The size of a child's statement and proof**: a statement of at most `C` signature claims and
