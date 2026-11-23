@@ -27,7 +27,7 @@ A program's code length (`MachineProgram.bits`) is computed here as a number, wi
 * **`oracleReductionBits_le`**: at the preparation's program and the aggregation extractor (the
   salted tree extractor at the node extractor of the guest), `oracleReductionBits` is at most the
   guest decoder's bits and `2^46`. The fixed functions take at most `2^15` bits (the preparation's),
-  `24885` (the tree extractor's), `281988` (the node extractor's), `908` (the records writer's) and
+  `23933` (the tree extractor's), `282019` (the node extractor's), `908` (the records writer's) and
   `1889` (the records checker's) besides their literals; the guest program's encoding, a literal of
   both extractors, takes at most `2^42` bits, and the encoding of its IV input, a literal of the
   node extractor, at most `2^43`.
@@ -310,11 +310,11 @@ theorem treeParts_indices :
 theorem nodeParts_indices : (nodeExtractNC.costDeps.all fun p ↦ p.1 != 0) = true := by
   decide +kernel
 
-theorem treeFixed_bits : bodiesCodeLength 0 treeFixed.toList = 24885 := by decide +kernel
+theorem treeFixed_bits : bodiesCodeLength 0 treeFixed.toList = 23933 := by decide +kernel
 
-theorem treeFixed_size : treeFixed.size = 1204 := by decide +kernel
+theorem treeFixed_size : treeFixed.size = 1208 := by decide +kernel
 
-theorem nodeFixed_bits : bodiesCodeLength 0 nodeFixed.toList = 281988 := by decide +kernel
+theorem nodeFixed_bits : bodiesCodeLength 0 nodeFixed.toList = 282019 := by decide +kernel
 
 theorem preparation_bits : Prepare.preparationProgram.bits ≤ 2 ^ 15 := by
   rw [bits_eq]
@@ -623,7 +623,7 @@ theorem nodeProgramOf_size (prog : LeanIsaProgram) :
     nodeProgramOf_toList, List.length_set]
 
 theorem treeBodies_length (G : SaltedGuest) (X : NodeExtractor) :
-    (MachineProgram.ofList (treeBodies G X)).toList.length = 1204 := by
+    (MachineProgram.ofList (treeBodies G X)).toList.length = 1208 := by
   rw [ofList_treeBodies, List.length_set, List.length_set, List.length_set, Array.length_toList,
     treeFixed_size]
 
@@ -696,20 +696,20 @@ theorem bits_treeProgramOf_le (G : SaltedGuest) (S : ℕ) (hD : G.decoder.bits �
     simp only [List.length_append, List.length_map, treeBodies_length, hX, hsz]
     omega
   refine ⟨?_, hlen⟩
-  have hdi : 0 + (1204 + X.program.toList.length) = 0 + decoderIdx X := by
+  have hdi : 0 + (1208 + X.program.toList.length) = 0 + decoderIdx X := by
     simp only [decoderIdx, nodeExtractorIdx, decodeAtIdx, decodeIdx, Array.length_toList]
     rfl
   rw [bits_eq, hT, bodiesCodeLength_append, bodiesCodeLength_append]
   simp only [List.length_append, List.length_map, treeBodies_length]
-  rw [show (0 + 1204 : ℕ) = 0 + nodeExtractorIdx from rfl, bodiesCodeLength_shift, hdi,
+  rw [show (0 + 1208 : ℕ) = 0 + nodeExtractorIdx from rfl, bodiesCodeLength_shift, hdi,
     bodiesCodeLength_shift]
-  have hlen' : 1204 + X.program.toList.length + G.decoder.toList.length < 2 ^ 65 := by
+  have hlen' : 1208 + X.program.toList.length + G.decoder.toList.length < 2 ^ 65 := by
     rw [hX, hsz]
     omega
   have hl := natCodeLength_le hlen'
   -- The tree extractor's bodies.
   have h1 : bodiesCodeLength 0 (MachineProgram.ofList (treeBodies G X)).toList ≤
-      24885 + termCodeLength 0 ErasureTree.entryBody +
+      23933 + termCodeLength 0 ErasureTree.entryBody +
         termCodeLength decodeIdx (decodeBody decodeAtIdx) +
         termCodeLength decodeAtIdx
           (decodeAtBody nodeExtractorIdx (decoderIdx X) (encodeValue G.program)) := by
@@ -732,7 +732,7 @@ theorem bits_treeProgramOf_le (G : SaltedGuest) (S : ℕ) (hD : G.decoder.bits �
   have b3 := decodeAtBody_blank
   have v2 := valueCodeLength_program decodeAtIdx G.program
   -- The node extractor's bodies.
-  have h2 : bodiesCodeLength 0 X.program.toList ≤ 281988 +
+  have h2 : bodiesCodeLength 0 X.program.toList ≤ 282019 +
       termCodeLength 0 (nodeEntryBody (encodeValue (ivInput G.program)) (encodeValue G.program)) := by
     rw [hX, nodeProgramOf_toList]
     have := bodiesCodeLength_set_le (nodeEntryBody (encodeValue (ivInput G.program))
