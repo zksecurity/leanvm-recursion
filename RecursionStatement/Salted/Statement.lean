@@ -34,8 +34,8 @@ extracted with the erasure-decoding extractor (`saltedTree`), within its budget.
 
 **The oracle reduction** (`oracleReductionProgram A E T depth bound`) runs the adversary `A`,
 passing each of its calls for the permutation on to its own caller, then the preparation `E` on the
-adversary's output, passing its calls on in the same way, then the tree extractor `T` on the
-prepared output, writes the records of the extracted nodes with `recordsWriter`, and outputs them if
+adversary's output, whose calls for the permutation are the reduction's own, then the tree
+extractor `T` on the prepared output, writes the records of the extracted nodes with `recordsWriter`, and outputs them if
 their weight is at most the bound (`recordsChecker`). `oracleReductionBits E T` is the bits it adds
 to the adversary's program.
 
@@ -195,8 +195,8 @@ def forwardResume (finishIndex resumeIndex : ℕ) : Term :=
      .constructor 1 [.position 0, .closure resumeIndex [.position 1, .position 3]]]
 
 /-- **The oracle reduction's finish**, on the adversary's output (position `0`) and the input, a
-salt and its seed (position `1`), with the preparation's entry at `preparationIndex` and the rest
-of the finish at `restIndex`: the preparation on a continuation, the rest of the finish capturing
+salt and its seed (position `1`), with the preparation's function `0` at `preparationIndex` and the
+rest of the finish at `restIndex`: the preparation on a continuation, the rest of the finish capturing
 the output and the input, the seed (field `1` of the input) and the output. The preparation's
 rounds end with its calls for the permutation, and its last round applies the continuation to the
 prepared output. -/
@@ -219,7 +219,8 @@ def reductionRest (depth bound writerIndex checkerIndex extractorIndex : ℕ) : 
 /-- **The oracle reduction** for an adversary `A`, a preparation program, a tree extractor program,
 a depth and a bound on the records' weight: an oracle program that runs `A` on the salt and its
 seed, passing each of `A`'s calls for the permutation on to its own caller; runs the preparation
-(its function `1`) on the seed and `A`'s output, its calls passed on in the same way; then runs the
+(its function `0`) on the seed and `A`'s output, its calls for the permutation the reduction's own,
+with a continuation that runs the
 extractor on the seed, the depth and the prepared output, writes the records of the extractor's
 list of nodes, and outputs them if their weight (`Records.weight`) is at most the bound. Its
 functions: the entry (`forwardEntry`) at `0`, the resumption (`forwardResume`) at `1`, the finish
@@ -233,7 +234,7 @@ def oracleReductionProgram (A preparation extractor : MachineProgram) (depth bou
   let extractorIndex := preparationIndex + preparation.toList.length
   let adversaryIndex := extractorIndex + extractor.toList.length
   #[forwardEntry 2 1 adversaryIndex, forwardResume 2 1,
-      reductionFinish (preparationIndex + 1) 3,
+      reductionFinish preparationIndex 3,
       reductionRest depth bound writerIndex checkerIndex extractorIndex] ++
     recordsWriter.shift writerIndex ++ recordsChecker.shift checkerIndex ++
     preparation.shift preparationIndex ++ extractor.shift extractorIndex ++
@@ -252,7 +253,7 @@ def oracleReductionBits (preparation extractor : MachineProgram) : ℕ :=
   let adversaryIndex := extractorIndex + extractor.toList.length
   preparation.bits + extractor.bits + recordsWriter.bits + recordsChecker.bits +
     (termCode 0 (forwardEntry 2 1 adversaryIndex)).length + (termCode 1 (forwardResume 2 1)).length +
-    (termCode 2 (reductionFinish (preparationIndex + 1) 3)).length +
+    (termCode 2 (reductionFinish preparationIndex 3)).length +
     (termCode 3 (reductionRest 0 0 writerIndex checkerIndex extractorIndex)).length +
     2 * adversaryIndex.bits.length
 

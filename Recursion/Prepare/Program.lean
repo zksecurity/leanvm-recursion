@@ -83,14 +83,6 @@ preparation's three continuations follow. -/
 
 /-! ## The bodies, their indices raised by `o` -/
 
-/-- **The standalone entry**, on the seed and the raw output (position `0`): the preparation on
-them with the continuation `done`. -/
-@[expose] def entryBody (o : ℕ) : Term :=
-  .case (.position 0) [.call (1 + o) [.closure (2 + o) [], .position 0, .position 1]]
-
-/-- **The standalone continuation**: the prepared output as the result. -/
-@[expose] def doneBody : Term := .constructor 0 [.position 0]
-
 /-- **The preparation's start**, on a continuation (position `0`), the seed (`1`) and the raw
 output (`2`): the output normalized, then the sponge's loop on the key's blocks from the zero state,
 its continuation `afterKey` over the continuation, the seed and the normalized output. -/
@@ -123,19 +115,18 @@ output. -/
   .applyClosure (.position 0) [.call (preparedOfC.costIdx + o)
     [.position 1, .position 2, .position 3, .position 4]]
 
-/-- **The preparation's bodies**: the standalone entry, the start and the standalone continuation at
-`0`, `1` and `2`, the compiled parts, then the loops and the continuations. -/
+/-- **The preparation's bodies**: the start at `0`, the compiled parts, then the loops and the
+continuations. -/
 @[expose] def preparationBodies : List (ℕ × Term) :=
-  [(0, entryBody 0), (1, startBody 0), (2, doneBody)] ++ prepPartsC.costDeps ++
+  [(0, startBody 0)] ++ prepPartsC.costDeps ++
     [(loopIdx, blocksLoopBody (xorBlockArrC.costIdx + 0) (blocksResumeIdx + 0)),
      (blocksResumeIdx, blocksResumeBody (loopIdx + 0)),
      (hashIdx, hashAllBody (loopIdx + 0) (toBlocksC.costIdx + 0) (hashResumeIdx + 0)),
      (hashResumeIdx, hashResumeBody (hashIdx + 0) (stateDigestC.costIdx + 0)),
      (afterKeyIdx, afterKeyBody 0), (afterHashIdx, afterHashBody 0), (afterRootIdx, afterRootBody 0)]
 
-/-- **The preparation's program.** Function `1` is the preparation on a continuation, the seed and
-the raw output; function `0` runs it on the seed and the raw output and returns the prepared
-output. -/
+/-- **The preparation's program.** Function `0` is the preparation on a continuation, the seed and
+the raw output. -/
 @[expose] def preparationProgram : MachineProgram := MachineProgram.ofList preparationBodies
 
 theorem preparationBodies_nodup : (preparationBodies.map (·.1)).Nodup := by

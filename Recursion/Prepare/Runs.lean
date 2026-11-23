@@ -12,7 +12,7 @@ public import Recursion.Prepare.Program
 # The preparation's run
 
 In a program `P` that holds the preparation's program shifted by `o` (`HoldsShifted`), the start
-(function `1 + o`) on a continuation `k`, the seed and a raw output continues as `k` on the
+(function `o`) on a continuation `k`, the seed and a raw output continues as `k` on the
 prepared output under the permutation (`preparedWith`), within the preparation's price
 (`preparationPrice`) and `k`'s captured values (**`start_continues`**). The bodies are the ones of
 `preparationBodies` with their indices raised by `o`; the compiled parts run in `P` as in the
@@ -97,8 +97,11 @@ theorem holds_hashResume :
   rw [holds_body hP (p := (hashResumeIdx, hashResumeBody (hashIdx + 0) (stateDigestC.costIdx + 0))) (List.mem_append_right _ (by simp))]
   simp [hashResumeBody, Term.shift, Term.shiftList]
 
-theorem holds_start : P[1 + o]? = some (startBody o) := by
-  rw [holds_body hP (p := (1, startBody 0)) (List.mem_append_left _ (List.mem_append_left _ (by simp)))]
+theorem holds_start : P[o]? = some (startBody o) := by
+  have := holds_body hP (p := (0, startBody 0)) (List.mem_append_left _ (List.mem_append_left _
+    (by simp)))
+  rw [Nat.zero_add] at this
+  rw [this]
   simp [startBody, Term.shift, Term.shiftList, zeroStateEnc]
 
 theorem holds_afterKey : P[afterKeyIdx + o]? = some (afterKeyBody o) := by
@@ -144,7 +147,7 @@ theorem start_continues (seed : Digest) (r : RawOutput)
     (hr : MachineValue.shift o (encodeValue r) = encodeValue r) {j : ℕ} {us : List MachineValue}
     {out : MachineValue} {c : ℕ}
     (hk : BodyContinues P f j (us ++ [encodeValue (preparedWith f seed r)]) out c) :
-    ∃ c', BodyContinues P f (1 + o) [.closure j us, encodeValue seed, encodeValue r] out c' ∧
+    ∃ c', BodyContinues P f o [.closure j us, encodeValue seed, encodeValue r] out c' ∧
       c' ≤ c + us.length + preparationPrice r := by
   have hE := preparation_includesParts
   set n := normOf r
