@@ -146,7 +146,10 @@ def aggregationWorkFor (G : SaltedGuest) (callPrice time proofs size : ℕ) : �
 theorem recordsBound_le_work (G : SaltedGuest) {c : ℕ} (hc : 1 ≤ c) (time proofs size : ℕ) :
     recordsBound proofs size + seedEvaluations G ≤ aggregationWorkFor G c time proofs size := by
   have h : recordsBound proofs size + seedEvaluations G ≤ reductionTime G c time proofs size / c :=
-    (Nat.le_div_iff_mul_le hc).mpr (by rw [Nat.mul_comm]; unfold reductionTime; exact Nat.le_add_left _ _)
+    (Nat.le_div_iff_mul_le hc).mpr (by
+      rw [Nat.mul_comm]
+      unfold reductionTime
+      exact Nat.le_add_left _ _)
   exact h.trans (Nat.le_add_left _ _)
 
 /-- **A game played by the reduction**: under the hypothesis on Keccak for a game on the whole
@@ -162,8 +165,11 @@ theorem game_le_ideal {G : SaltedGuest} {game : Game} {localGame : LocalGame}
   have h1 : Pr[salt | ∃ r ∈ R.checkedOutputFor G game c keccakF salt T, game.Wins keccakF salt r] ≤
       game.advantageFor G c keccakF T R.bits :=
     le_iSup₂ (f := fun (P : OracleProgram) (_ : P.bits ≤ R.bits) ↦
-      Pr[salt | ∃ r ∈ P.checkedOutputFor G game c keccakF salt T, game.Wins keccakF salt r]) R le_rfl
-  exact h1.trans ((hKeccak T R.bits).trans (by gcongr; exact average_le_idealAdvantage embedding hc T R.bits))
+      Pr[salt | ∃ r ∈ P.checkedOutputFor G game c keccakF salt T, game.Wins keccakF salt r]) R
+      le_rfl
+  refine h1.trans ((hKeccak T R.bits).trans ?_)
+  gcongr
+  exact average_le_idealAdvantage embedding hc T R.bits
 
 /-- **The event within the exact bound**, at a call price `c ≥ 1`, for an adversary of at most
 `2^100` bits and a work of at most `2^117`. -/
@@ -257,8 +263,8 @@ theorem event_le_exact (G : SaltedGuest) (hG : G.Correct) (c : ℕ) (hc : 1 ≤ 
 
 /-! ## The rounding -/
 
-/-- **The exact bound in the work**: at a work of at most `2^106` and at most `2^101 - 512` bits, the
-exact bound is at most `(2^12 + 1) · work · 2^-138`. -/
+/-- **The exact bound in the work**: at a work of at most `2^106` and at most `2^101 - 512` bits,
+the exact bound is at most `(2^12 + 1) · work · 2^-138`. -/
 theorem exact_le_work {W S : ℕ} (hW : W ≤ 2 ^ 106) (hS : S + 512 ≤ 2 ^ 101) :
     4 * (W : ℝ≥0∞) * (2⁻¹ ^ 128 + 2⁻¹ ^ 177) + 88 * birthday W + 8 * storedData S W ≤
       (2 ^ 12 + 1) * (W : ℝ≥0∞) * 2⁻¹ ^ 138 := by

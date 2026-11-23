@@ -167,7 +167,8 @@ notation3 "𝔼[" (...) " | " r:(scoped X => permutationAverage X) "]" => r
 /-- **Keccak-f is at most twice as easy as the average permutation** in a game of the guest `G`,
 for programs of the same running time and length, at `c` steps a call. -/
 def KeccakAsHardAsRandomFor (G : SaltedGuest) (c : ℕ) (game : Game) : Prop :=
-  ∀ time bits : ℕ, game.advantageFor G c keccakF time bits ≤ 2 * 𝔼[f | game.advantageFor G c f time bits]
+  ∀ time bits : ℕ,
+    game.advantageFor G c keccakF time bits ≤ 2 * 𝔼[f | game.advantageFor G c f time bits]
 
 /-! ## The local games on the whole records -/
 

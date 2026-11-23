@@ -31,10 +31,10 @@ open OracleComp OracleSpec
 
 @[expose] public section
 
-/-- **The rest of an oracle program's run with oracle queries**, a call at `callPrice` steps, at most
-`time` steps in all: on a result, the result and the steps; on a call that leaves at least
-`callPrice + 1` steps, the query asked of the permutation's oracle and the next round on its answer;
-nothing otherwise. -/
+/-- **The rest of an oracle program's run with oracle queries**, a call at `callPrice` steps, at
+most `time` steps in all: on a result, the result and the steps; on a call that leaves at least
+`callPrice + 1` steps, the query asked of the permutation's oracle and the next round on its
+answer; nothing otherwise. -/
 noncomputable def continueComp (P : OracleProgram) (callPrice time fuel : ℕ) :
     ℕ → MachineValue × ℕ →
       OracleComp (permutationOracleSpec KeccakState) (Option (MachineValue × ℕ))

@@ -52,7 +52,8 @@ abbrev oracleExtractorIndex : ℕ := oracleCheckerIndex + recordsChecker.toList.
 abbrev oracleAdversaryIndex : ℕ := oracleExtractorIndex + T.toList.length
 
 theorem oracle_entry :
-    (oracleReductionProgram A T depth bound part)[0]? = some (forwardEntry 2 1 (oracleAdversaryIndex T)) := by
+    (oracleReductionProgram A T depth bound part)[0]? =
+      some (forwardEntry 2 1 (oracleAdversaryIndex T)) := by
   unfold oracleReductionProgram
   simp only [Array.length_toList]
   rw [Array.getElem?_append_left (by simp), Array.getElem?_append_left (by simp),
@@ -76,7 +77,8 @@ theorem oracle_finish :
     Array.getElem?_append_left (by simp; omega), Array.getElem?_append_left (by simp)]
   rfl
 
-theorem oracle_holdsWriter : HoldsShifted 3 recordsWriter (oracleReductionProgram A T depth bound part) := by
+theorem oracle_holdsWriter :
+    HoldsShifted 3 recordsWriter (oracleReductionProgram A T depth bound part) := by
   intro f b hb
   have hf : f < Array.size recordsWriter := (Array.getElem?_eq_some_iff.mp hb).1
   unfold oracleReductionProgram MachineProgram.shift
@@ -88,7 +90,8 @@ theorem oracle_holdsWriter : HoldsShifted 3 recordsWriter (oracleReductionProgra
   rfl
 
 theorem oracle_holdsChecker :
-    HoldsShifted oracleCheckerIndex recordsChecker (oracleReductionProgram A T depth bound part) := by
+    HoldsShifted oracleCheckerIndex recordsChecker
+      (oracleReductionProgram A T depth bound part) := by
   intro f b hb
   simp only [oracleCheckerIndex, Array.length_toList]
   have hf : f < Array.size recordsChecker := (Array.getElem?_eq_some_iff.mp hb).1
@@ -152,11 +155,11 @@ theorem records_decode_inv {r : MachineValue} {records : Records}
   · cases h
 
 /-- **The finish writes a part of the records of the tree's distinct nodes**: where the adversary's
-output parses as `o`, the extractor's run on the salt's seed, the depth and the output outputs a list
-`distinct` of at most `nodes` nodes and their records weigh at most the bound, the finish on the
-output and the salt's input outputs the field `part` of a value read as those records, within the
-extractor's budget at the output's size, the writer's at `nodes`, the checker's at the bound and
-`21`. -/
+output parses as `o`, the extractor's run on the salt's seed, the depth and the output outputs a
+list `distinct` of at most `nodes` nodes and their records weigh at most the bound, the finish on
+the output and the salt's input outputs the field `part` of a value read as those records, within
+the extractor's budget at the output's size, the writer's at `nodes`, the checker's at the bound
+and `21`. -/
 theorem finish_records {T : TreeExtractor} (A : MachineProgram)
     {depth nodes bound part : ℕ} {salt : Salt} {vA : MachineValue} {o : TreeOutput}
     {distinct : List TreeNode} (ho : decodeValue vA = some o)

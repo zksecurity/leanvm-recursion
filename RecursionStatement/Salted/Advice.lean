@@ -36,8 +36,8 @@ calls of `π` and `π⁻¹` on every advice, salt and seed, and `6(S + 512)e + e
 have at most `w` evaluations and win the collision game with probability at most
 `collisionBound S e`, the batching game at most `zeroTestBound batchingError S e`, the membership
 game at most `zeroTestBound membershipError S e`, and the game of a proof's challenge groups at most
-`zeroTestBound proofError S e`. These bound each game's ideal advantage (`Game.idealAdvantage`)
-in the proof of the end theorem.
+`zeroTestBound proofError S e`. These bound each local game's ideal advantage
+(`LocalGame.idealAdvantage`) in the proof of the end theorem.
 -/
 
 namespace Recursion.Salted

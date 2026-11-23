@@ -232,7 +232,8 @@ def MatrixRecord.evaluations (r : MatrixRecord) : ℕ :=
 /-- **The evaluations of the seed and of the IV input** for the guest `G`, which every check counts:
 the seed's hash twice and the IV input's keyed hash. -/
 def seedEvaluations : ℕ :=
-  2 * keccakBlocks (32 + (ivInput G.program).length) + keccakBlocks (272 + (ivInput G.program).length)
+  2 * keccakBlocks (32 + (ivInput G.program).length) +
+    keccakBlocks (272 + (ivInput G.program).length)
 
 /-- **The evaluations of checking a player's records** for the guest `G`: the hash of the seed
 twice, then each game's checks. -/
