@@ -272,6 +272,93 @@ theorem walkC_cost (hP : Includes P walkC.costDeps) (N K Ld Dc Dr : ℕ)
       have hld' : limbCount (d' + 1) ≤ Ld := hld
       nlinarith
 
+include hdec in
+/-- **The root's children's walks** in the walk from a decoded root: each child's visit within `H`
+and `16·H + Dc` per node it enters, from a table of good entries ending with at most `N`: within
+`H + 20` a child and `16·H + Dc` per node entered. -/
+theorem foldFromC_cost (hP : Includes P walkFromC.costDeps) (N K Ld Dc H d' : ℕ) :
+    ∀ (cs : List Child), (∀ c ∈ cs, ∀ t : List TreeNode, GoodEntries K Ld t →
+      (visit decode 1 d' c.statement c.proof t).length ≤ N →
+      machineCost P visitC.costIdx [decVal, encodeValue 1, encodeValue d',
+          encodeValue c.statement, encodeValue c.proof, encodeValue t] + (16 * H + Dc) * t.length ≤
+        H + (16 * H + Dc) * (visit decode 1 d' c.statement c.proof t).length ∧
+      GoodEntries K Ld (visit decode 1 d' c.statement c.proof t)) →
+      ∀ t₀ : List TreeNode, GoodEntries K Ld t₀ →
+      (cs.foldl (fun t c ↦ visit decode 1 d' c.statement c.proof t) t₀).length ≤ N →
+      machineCost P Library.listFoldl.costIdx
+          [.closure walkFromC.lam0.costIdx [encodeValue d', decVal], encodeValue t₀, encodeValue cs] +
+          (16 * H + Dc) * t₀.length ≤
+        cs.length * (H + 20) + 3 +
+          (16 * H + Dc) * (cs.foldl (fun t c ↦ visit decode 1 d' c.statement c.proof t) t₀).length ∧
+      GoodEntries K Ld (cs.foldl (fun t c ↦ visit decode 1 d' c.statement c.proof t) t₀) := by
+  intro cs
+  induction cs with
+  | nil =>
+    intro _ t₀ h0 _
+    rw [Library.listFoldl.costEq_nil P (by includes) _ _
+      (fun a b ↦ RunsApp.of_spec (walkFromC.lam0.costSpec P (by includes) d' decode decVal hdec
+        a b))]
+    simp only [List.length_nil, List.foldl_nil]
+    exact ⟨by omega, h0⟩
+  | cons c cs ihc =>
+    intro hvisit t₀ h0 hlen
+    rw [Library.listFoldl.costEq_cons P (by includes) _ _
+      (fun a b ↦ RunsApp.of_spec (walkFromC.lam0.costSpec P (by includes) d' decode decVal hdec
+        a b))]
+    rw [List.foldl_cons] at hlen ⊢
+    have hlen1 : (visit decode 1 d' c.statement c.proof t₀).length ≤ N :=
+      (foldl_suffix decode 0 d' cs _).length_le.trans hlen
+    obtain ⟨v1, v2⟩ := hvisit c (by simp) t₀ h0 hlen1
+    obtain ⟨f1, f2⟩ := ihc (fun c' hc' ↦ hvisit c' (by simp [hc'])) _ v2 hlen
+    simp only [appCost_fn, List.cons_append, List.nil_append, List.length_cons,
+      List.length_nil] at f1 ⊢
+    rw [walkFromC.lam0.costEq P (by includes) d' decode decVal hdec]
+    have key : (cs.length + 1) * (H + 20) = cs.length * (H + 20) + (H + 20) := by ring
+    rw [key]
+    exact ⟨by linarith, f2⟩
+
+include hdec in
+/-- **The walk from a decoded root**: its root's decoding given, its level and depth of at most
+`Ld` limbs, decoded with a depth to go at most `16` children, each a node the walk meets of a
+statement and proof of size at most `K`, a walk ending with at most `N` entries costs at most
+`17·H + (16·H + Dc)·N` and `48`. -/
+theorem walkFromC_cost (hP : Includes P walkFromC.costDeps) (N K Ld Dc : ℕ)
+    (S : ℕ → ℕ → NodeStatement → Proof → Prop) (hS : WalkNodes decode P decVal K Ld Dc S)
+    (dec₀ : Option SeedStatementAndWitness) (depth : ℕ) (s : NodeStatement) (π : Proof)
+    (hld : limbCount depth ≤ Ld)
+    (hroot : ∀ d' w, depth = d' + 1 → dec₀ = some w → w.witness.children.length ≤ 16 ∧
+      ∀ c ∈ w.witness.children, S 1 d' c.statement c.proof ∧ sz c.statement + sz c.proof ≤ K)
+    (hN : (walkFrom decode dec₀ depth s π).length ≤ N) :
+    machineCost P walkFromC.costIdx [decVal, encodeValue dec₀, encodeValue depth, encodeValue s,
+        encodeValue π] ≤
+      17 * visitPrice N K Ld + (16 * visitPrice N K Ld + Dc) * N + 48 := by
+  rw [walkFromC.costEq P hP decode decVal hdec]
+  have hHd : visitPrice N K Ld = N * (2000 * K + Ld + 30) + 18 * Ld + 460 := rfl
+  cases depth with
+  | zero => simp only [Nat.rec_zero]; nlinarith
+  | succ d' =>
+    dsimp only
+    rcases hw : dec₀ with _ | w
+    · simp only; nlinarith
+    · obtain ⟨h16, hcS⟩ := hroot d' w rfl hw
+      rw [walkFrom, hw] at hN
+      have hlen : (w.witness.children.foldl
+          (fun t c ↦ visit decode 1 d' c.statement c.proof t) []).length ≤ N := by
+        simp only [List.length_cons] at hN; omega
+      have hf := foldFromC_cost decode P decVal hdec hP N K Ld Dc (visitPrice N K Ld) d'
+        w.witness.children (fun c hc t' ht' hn' ↦
+          visitC_cost decode P decVal hdec (by includes) N K Ld Dc S hS d' 1 c.statement
+            c.proof t' (hcS c hc).1 (hcS c hc).2 ht' hn') [] (fun _ h ↦ by simp at h) hlen
+      obtain ⟨f1, -⟩ := hf
+      simp only [List.length_nil, Nat.mul_zero, Nat.add_zero] at f1
+      have h16' : w.witness.children.length * (visitPrice N K Ld + 20) ≤
+          16 * (visitPrice N K Ld + 20) := Nat.mul_le_mul_right _ h16
+      have hR : (16 * visitPrice N K Ld + Dc) * (List.foldl
+          (fun t c ↦ visit decode 1 d' c.statement c.proof t) [] w.witness.children).length ≤
+          (16 * visitPrice N K Ld + Dc) * N := Nat.mul_le_mul_left _ hlen
+      simp only
+      nlinarith
+
 end
 
 end Recursion.ErasureTree
