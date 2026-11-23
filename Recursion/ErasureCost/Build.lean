@@ -147,7 +147,18 @@ key, the hits of equal keys merged. -/
 /-! ## What it answers -/
 
 theorem Hits.merge_comm (a b : Hits) : a.merge b = b.merge a := by
-  cases a <;> cases b <;> simp only [Hits.merge] <;> split_ifs <;> simp_all
+  cases a with
+  | none => cases b <;> rfl
+  | many => cases b <;> rfl
+  | one x =>
+    cases b with
+    | none => rfl
+    | many => rfl
+    | one y => by_cases h : x = y <;> simp [Hits.merge, h, eq_comm]
+
+instance : Std.Associative Hits.merge := ⟨Hits.merge_assoc⟩
+
+instance : Std.Commutative Hits.merge := ⟨Hits.merge_comm⟩
 
 /-- What the entries answer at the key `k`: the hits of the entries with that key, merged. -/
 def hitsAt (l : List IndexEntry) (k : List UInt64 × ℕ) : Hits :=
@@ -191,8 +202,8 @@ theorem hitsAt_mergeHits (a b : List IndexEntry) (k : List UInt64 × ℕ) :
   | case5 x a y b hc ih =>
     simp only [mergeHits, hc]
     simp only [hitsAt, List.foldr_cons] at ih ⊢
-    rw [ih, ← Hits.merge_assoc, Hits.merge_comm _ (if y.1 = k then y.2 else .none),
-      Hits.merge_assoc]
+    rw [ih]
+    ac_rfl
 
 theorem hitsAt_sortHits (l : List IndexEntry) (k : List UInt64 × ℕ) :
     hitsAt (sortHits l) k = hitsAt l k := by
@@ -229,7 +240,7 @@ theorem hitsAt_ascending : ∀ (l : List IndexEntry), Ascending l → ∀ k,
 theorem buildIndex_getD (pairs : List (Bytes × Digest)) (k : List UInt64 × ℕ) :
     (buildIndex pairs).getD k .none = hitsOf pairs k := by
   rw [SortedMap.getD, SortedMap.get?_eq, buildIndex]
-  simp only [List.findSome?_cons, List.findSome?_nil, List.toList_toArray]
+  simp only [List.findSome?_cons, List.findSome?_nil]
   rw [← hitsAt_pairEntries, ← hitsAt_sortHits, hitsAt_ascending _ (ascending_sortHits _)]
   cases lookup (sortHits (pairEntries pairs)) k <;> rfl
 
