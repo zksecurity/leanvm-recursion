@@ -555,16 +555,16 @@ theorem sampleQueriesS_cost (hP : Includes P Auto.Recursion.NodeExtractor.sample
 
 /-! ## The openings -/
 
-/-- Word lists compared (`List.beq`, `beq.c1199`): `16` per word of the first, `10` at the end. -/
-theorem listBeqU64_cost (hP : Includes P Auto.List.beq.c1199.costDeps) :
-    ∀ x y : List UInt64, machineCost P Auto.List.beq.c1199.costIdx [encodeValue x, encodeValue y] ≤
+/-- Word lists compared (`List.beq`, `beq.c1201`): `16` per word of the first, `10` at the end. -/
+theorem listBeqU64_cost (hP : Includes P Auto.List.beq.c1201.costDeps) :
+    ∀ x y : List UInt64, machineCost P Auto.List.beq.c1201.costIdx [encodeValue x, encodeValue y] ≤
       16 * x.length + 10 := by
   intro x
   induction x with
-  | nil => intro y; rw [Auto.List.beq.c1199.costEq P hP]; cases y <;> simp
+  | nil => intro y; rw [Auto.List.beq.c1201.costEq P hP]; cases y <;> simp
   | cons a x ih =>
     intro y
-    rw [Auto.List.beq.c1199.costEq_cons P hP]
+    rw [Auto.List.beq.c1201.costEq_cons P hP]
     cases y with
     | nil => simp
     | cons b y =>

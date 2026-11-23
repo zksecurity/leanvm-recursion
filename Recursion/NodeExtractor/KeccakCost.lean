@@ -740,12 +740,12 @@ theorem keccakOpenSC_cost (hP : Includes P keccakOpenSC.costDeps) (logSteps : �
     (slotWeightsD (eqKernel (claim.point.drop (logSteps - 4))) claim.weights first count) <;>
     simp only <;> omega
 
-theorem listBeqN_cost (hP : Includes P Auto.List.beq.c1362.costDeps) :
+theorem listBeqN_cost (hP : Includes P Auto.List.beq.c1364.costDeps) :
     ∀ (a b : List ℕ), (∀ x ∈ a, x < 2 ^ 64) → (∀ x ∈ b, x < 2 ^ 64) →
-      machineCost P Auto.List.beq.c1362.costIdx [encodeValue a, encodeValue b] ≤ 20 * a.length + 10
-  | [], b, _, _ => by rw [Auto.List.beq.c1362.costEq_nil P hP]; cases b <;> simp
+      machineCost P Auto.List.beq.c1364.costIdx [encodeValue a, encodeValue b] ≤ 20 * a.length + 10
+  | [], b, _, _ => by rw [Auto.List.beq.c1364.costEq_nil P hP]; cases b <;> simp
   | x :: a, b, ha, hb => by
-    rw [Auto.List.beq.c1362.costEq_cons P hP]
+    rw [Auto.List.beq.c1364.costEq_cons P hP]
     cases b with
     | nil => simp only [List.length_cons]; omega
     | cons y b =>
@@ -755,12 +755,12 @@ theorem listBeqN_cost (hP : Includes P Auto.List.beq.c1362.costDeps) :
         (fun z hz ↦ hb z (List.mem_cons_of_mem _ hz))
       split_ifs <;> omega
 
-theorem listBeqE_cost (hP : Includes P Auto.List.beq.c1365.costDeps) :
-    ∀ (a b : List E), machineCost P Auto.List.beq.c1365.costIdx [encodeValue a, encodeValue b] ≤
+theorem listBeqE_cost (hP : Includes P Auto.List.beq.c1367.costDeps) :
+    ∀ (a b : List E), machineCost P Auto.List.beq.c1367.costIdx [encodeValue a, encodeValue b] ≤
       30 * a.length + 10
-  | [], b => by rw [Auto.List.beq.c1365.costEq_nil P hP]; cases b <;> simp
+  | [], b => by rw [Auto.List.beq.c1367.costEq_nil P hP]; cases b <;> simp
   | x :: a, b => by
-    rw [Auto.List.beq.c1365.costEq_cons P hP]
+    rw [Auto.List.beq.c1367.costEq_cons P hP]
     cases b with
     | nil => simp only [List.length_cons]; omega
     | cons y b =>
