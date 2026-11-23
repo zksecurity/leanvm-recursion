@@ -377,7 +377,8 @@ theorem aggregationWork_le (G : SaltedGuest) {c time proofs size : ℕ} (hc : 16
         < c * ((time + 2 ^ 55 * proofs + 2 ^ 16 * size) / c + 1) := this
       _ ≤ c * (2 ^ 100 + 1) := Nat.mul_le_mul_left _
           (show (time + 2 ^ 55 * proofs + 2 ^ 16 * size) / c + 1 ≤ 2 ^ 100 + 1 by omega)
-  have hY : c * (2 ^ 25 * proofs + 2 * size) ≤ c * 2 ^ 100 := Nat.mul_le_mul_left _ (by omega)
+  have hY : c * (2 ^ 25 * proofs + 2 * size) ≤ c * 2 ^ 100 :=
+    Nat.mul_le_mul_left _ (show 2 ^ 25 * proofs + 2 * size ≤ 2 ^ 100 by omega)
   have h2 : (2 ^ 12 + 1) * c * aggregationWorkFor G c time proofs size ≤ c * 2 ^ 116 := by
     nlinarith
   have h3 : c * ((2 ^ 12 + 1) * aggregationWorkFor G c time proofs size) ≤ c * 2 ^ 116 := by
