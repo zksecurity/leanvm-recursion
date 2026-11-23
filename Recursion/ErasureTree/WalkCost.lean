@@ -275,7 +275,7 @@ theorem walkC_cost (hP : Includes P walkC.costDeps) (N K Ld Dc Dr : ℕ)
 include hdec in
 /-- **The root's children's walks** in the walk from a decoded root: each child's visit within `H`
 and `16·H + Dc` per node it enters, from a table of good entries ending with at most `N`: within
-`H + 20` a child and `16·H + Dc` per node entered. -/
+`H + 24` a child and `16·H + Dc` per node entered. -/
 theorem foldFromC_cost (hP : Includes P walkFromC.costDeps) (N K Ld Dc H d' : ℕ) :
     ∀ (cs : List Child), (∀ c ∈ cs, ∀ t : List TreeNode, GoodEntries K Ld t →
       (visit decode 1 d' c.statement c.proof t).length ≤ N →
@@ -288,7 +288,7 @@ theorem foldFromC_cost (hP : Includes P walkFromC.costDeps) (N K Ld Dc H d' : �
       machineCost P Library.listFoldl.costIdx
           [.closure walkFromC.lam0.costIdx [encodeValue d', decVal], encodeValue t₀, encodeValue cs] +
           (16 * H + Dc) * t₀.length ≤
-        cs.length * (H + 20) + 3 +
+        cs.length * (H + 24) + 3 +
           (16 * H + Dc) * (cs.foldl (fun t c ↦ visit decode 1 d' c.statement c.proof t) t₀).length ∧
       GoodEntries K Ld (cs.foldl (fun t c ↦ visit decode 1 d' c.statement c.proof t) t₀) := by
   intro cs
@@ -313,7 +313,7 @@ theorem foldFromC_cost (hP : Includes P walkFromC.costDeps) (N K Ld Dc H d' : �
     simp only [appCost_fn, List.cons_append, List.nil_append, List.length_cons,
       List.length_nil] at f1 ⊢
     rw [walkFromC.lam0.costEq P (by includes) d' decode decVal hdec]
-    have key : (cs.length + 1) * (H + 20) = cs.length * (H + 20) + (H + 20) := by ring
+    have key : (cs.length + 1) * (H + 24) = cs.length * (H + 24) + (H + 24) := by ring
     rw [key]
     exact ⟨by linarith, f2⟩
 
@@ -341,7 +341,7 @@ theorem walkFromC_cost (hP : Includes P walkFromC.costDeps) (N K Ld Dc : ℕ)
     rcases hw : dec₀ with _ | w
     · simp only; nlinarith
     · obtain ⟨h16, hcS⟩ := hroot d' w rfl hw
-      rw [walkFrom, hw] at hN
+      simp only [walkFrom] at hN
       have hlen : (w.witness.children.foldl
           (fun t c ↦ visit decode 1 d' c.statement c.proof t) []).length ≤ N := by
         simp only [List.length_cons] at hN; omega
@@ -351,8 +351,8 @@ theorem walkFromC_cost (hP : Includes P walkFromC.costDeps) (N K Ld Dc : ℕ)
             c.proof t' (hcS c hc).1 (hcS c hc).2 ht' hn') [] (fun _ h ↦ by simp at h) hlen
       obtain ⟨f1, -⟩ := hf
       simp only [List.length_nil, Nat.mul_zero, Nat.add_zero] at f1
-      have h16' : w.witness.children.length * (visitPrice N K Ld + 20) ≤
-          16 * (visitPrice N K Ld + 20) := Nat.mul_le_mul_right _ h16
+      have h16' : w.witness.children.length * (visitPrice N K Ld + 24) ≤
+          16 * (visitPrice N K Ld + 24) := Nat.mul_le_mul_right _ h16
       have hR : (16 * visitPrice N K Ld + Dc) * (List.foldl
           (fun t c ↦ visit decode 1 d' c.statement c.proof t) [] w.witness.children).length ≤
           (16 * visitPrice N K Ld + Dc) * N := Nat.mul_le_mul_left _ hlen
