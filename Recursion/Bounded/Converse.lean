@@ -10,7 +10,7 @@ import Recursion.Bounded.CheckLog
 /-!
 # The games won at the check's log
 
-`Game.WonFor G f salt records` reads Keccak-256 and Keccak-f[1600] as the sponge over `f` and `f`;
+`LocalGame.WonFor G f salt records` reads Keccak-256 and Keccak-f[1600] as the sponge over `f` and `f`;
 the experiments of the ideal model read the answers the game's check was given (`withLog`). The two
 agree: each game reads its answers only where its check calls them, so a game won with `f`'s
 answers is won with the answers of the check's log against `f` (`won_log`).
@@ -716,22 +716,22 @@ theorem winsProofWith_of_agree {f : Permutation} {G : SaltedGuest} {salt : Salt}
 /-! ## The four games -/
 
 /-- **A game's check** for a salt and records. -/
-def _root_.Recursion.Salted.Game.check (G : SaltedGuest) (salt : Salt) (r : Records) : Game → OracleComp KeccakCalls Unit
+def _root_.Recursion.Salted.LocalGame.check (G : SaltedGuest) (salt : Salt) (r : Records) : LocalGame → OracleComp KeccakCalls Unit
   | .collision => collisionCheck G salt r
   | .badProofChallenge => proofCheck G salt r
   | .badBatchingChallenge => batchingCheck G salt r
   | .badMembershipChallenge => matrixCheck G salt r
 
 /-- **A game won with the answers `H` and `F`.** -/
-def _root_.Recursion.Salted.Game.WonWith (H : Bytes → Option Digest) (F : KeccakState → Option KeccakState)
-    (G : SaltedGuest) (salt : Salt) (r : Records) : Game → Prop
+def _root_.Recursion.Salted.LocalGame.WonWith (H : Bytes → Option Digest) (F : KeccakState → Option KeccakState)
+    (G : SaltedGuest) (salt : Salt) (r : Records) : LocalGame → Prop
   | .collision => WinsCollisionWith H F G salt r.collisions
   | .badProofChallenge => WinsProofWith H F G salt r.proofs
   | .badBatchingChallenge => WinsBatchingWith H F G salt r.batchings
   | .badMembershipChallenge => WinsMembershipWith H F G salt r.matrices
 
 /-- **A game won with `f`'s answers is won with the answers its check recorded against `f`.** -/
-theorem won_log (game : Game) (G : SaltedGuest) (f : Permutation) (salt : Salt) (r : Records)
+theorem won_log (game : LocalGame) (G : SaltedGuest) (f : Permutation) (salt : Salt) (r : Records)
     (h : game.WonFor G f salt r) :
     let ℓ := (simulateQ (detImpl f) (withLog (game.check G salt r)) : Id (Unit × Log)).2
     game.WonWith (lookH ℓ) (lookF ℓ) G salt r := by

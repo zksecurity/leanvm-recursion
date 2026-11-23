@@ -158,7 +158,7 @@ theorem uniformProbability_eq_card {α : Type} [Fintype α] [Nonempty α] (P : �
     div_eq_mul_inv]
 
 /-- **The ideal advantage's probability is at most the experiment's.** -/
-theorem idealAdvantage_le_experiment (game : Game) {G : SaltedGuest} {queries : ℝ≥0∞} {S : ℕ}
+theorem idealAdvantage_le_experiment (game : LocalGame) {G : SaltedGuest} {queries : ℝ≥0∞} {S : ℕ}
     (adv : IdealAdversary G queries S) :
     Pr[draw : Equiv.Perm KeccakState × Salt |
         ∃ output ∈ adv.output draw.1 draw.2, game.WonFor G draw.1 draw.2 output] ≤
@@ -202,23 +202,23 @@ theorem idealAdvantage_le_experiment (game : Game) {G : SaltedGuest} {queries : 
 /-! ## The bounds -/
 
 /-- **The bound of a game's experiment with stored bits** (`SaltedLocalGamesAdvice`). -/
-noncomputable def _root_.Recursion.Salted.Game.experimentBound (S : ℕ) (e : ℝ≥0∞) :
-    Game → ℝ≥0∞
+noncomputable def _root_.Recursion.Salted.LocalGame.experimentBound (S : ℕ) (e : ℝ≥0∞) :
+    LocalGame → ℝ≥0∞
   | .collision => collisionBound S e
   | .badProofChallenge => zeroTestBound proofError S e
   | .badBatchingChallenge => zeroTestBound batchingError S e
   | .badMembershipChallenge => zeroTestBound membershipError S e
 
-theorem experimentBound_mono (game : Game) (S : ℕ) {e e' : ℝ≥0∞} (h : e ≤ e') :
+theorem experimentBound_mono (game : LocalGame) (S : ℕ) {e e' : ℝ≥0∞} (h : e ≤ e') :
     game.experimentBound S e ≤ game.experimentBound S e' := by
   cases game <;>
-    simp only [Game.experimentBound, collisionBound, zeroTestBound, adviceBound] <;> gcongr
+    simp only [LocalGame.experimentBound, collisionBound, zeroTestBound, adviceBound] <;> gcongr
 
 /-- **A game's ideal advantage is at most its experiment's bound.** -/
-theorem idealAdvantage_le_experimentBound (game : Game) (G : SaltedGuest) (e S : ℕ)
+theorem idealAdvantage_le_experimentBound (game : LocalGame) (G : SaltedGuest) (e S : ℕ)
     (hcond : 6 * (S + 512) * e + e ≤ 2 ^ 590) :
     game.idealAdvantage G e S ≤ game.experimentBound S e := by
-  unfold Game.idealAdvantage
+  unfold LocalGame.idealAdvantage
   refine iSup_le fun adv ↦ ?_
   have hle : adv.calls + adv.checking ≤ e := by exact_mod_cast adv.queries_le
   have hcond' : 6 * (S + 512) * (adv.calls + adv.checking) + (adv.calls + adv.checking) ≤
@@ -258,7 +258,7 @@ theorem adviceBound_le_storedData (S e : ℕ) (h1 : 1 ≤ e) (h2 : (S + 512) * e
 /-- **The collision game's ideal advantage**: at most `2 · birthday + storedData`. -/
 theorem idealAdvantage_collision_le (G : SaltedGuest) (e S : ℕ) (h1 : 1 ≤ e)
     (h2 : (S + 512) * e ≤ 2 ^ 250) :
-    Game.collision.idealAdvantage G e S ≤ 2 * birthday e + storedData S e := by
+    LocalGame.collision.idealAdvantage G e S ≤ 2 * birthday e + storedData S e := by
   have hcond : 6 * (S + 512) * e + e ≤ 2 ^ 590 := by
     have : e ≤ (S + 512) * e := Nat.le_mul_of_pos_left _ (by omega)
     have h7 : 7 * 2 ^ 250 ≤ 2 ^ 253 := by norm_num
@@ -266,7 +266,7 @@ theorem idealAdvantage_collision_le (G : SaltedGuest) (e S : ℕ) (h1 : 1 ≤ e)
       _ ≤ 2 ^ 590 := pow_le_pow_right₀ (by norm_num) (by norm_num)
   refine (idealAdvantage_le_experimentBound .collision G e S hcond).trans ?_
   have ha := adviceBound_le_storedData S e h1 h2
-  simp only [Game.experimentBound, collisionBound, birthday]
+  simp only [LocalGame.experimentBound, collisionBound, birthday]
   calc 2 * (e : ℝ≥0∞) ^ 2 * 2⁻¹ ^ 256 + 2 * (e : ℝ≥0∞) ^ 2 * 2⁻¹ ^ 508 + adviceBound S e ≤
       2 * (e : ℝ≥0∞) ^ 2 * 2⁻¹ ^ 256 + 2 * (e : ℝ≥0∞) ^ 2 * 2⁻¹ ^ 508 + storedData S e := by
         gcongr
@@ -274,14 +274,14 @@ theorem idealAdvantage_collision_le (G : SaltedGuest) (e S : ℕ) (h1 : 1 ≤ e)
 
 /-- **The error of a challenge game**: `proofError`, `batchingError`, `membershipError`; nothing
 for collisions. -/
-noncomputable def _root_.Recursion.Salted.Game.error : Game → ℝ≥0∞
+noncomputable def _root_.Recursion.Salted.LocalGame.error : LocalGame → ℝ≥0∞
   | .collision => 0
   | .badProofChallenge => proofError
   | .badBatchingChallenge => batchingError
   | .badMembershipChallenge => membershipError
 
 /-- **A challenge game's ideal advantage**: at most `2 · (e · error + 7 · birthday) + storedData`. -/
-theorem idealAdvantage_challenge_le (game : Game) (G : SaltedGuest) (e S : ℕ) (h1 : 1 ≤ e)
+theorem idealAdvantage_challenge_le (game : LocalGame) (G : SaltedGuest) (e S : ℕ) (h1 : 1 ≤ e)
     (h2 : (S + 512) * e ≤ 2 ^ 250) (hg : game ≠ .collision) :
     game.idealAdvantage G e S ≤ 2 * (e * game.error + 7 * birthday e) + storedData S e := by
   have hcond : 6 * (S + 512) * e + e ≤ 2 ^ 590 := by

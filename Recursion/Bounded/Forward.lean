@@ -152,25 +152,24 @@ theorem records_decode_inv {r : MachineValue} {records : Records}
   · cases h
 
 /-- **The finish writes a part of the records of the tree's distinct nodes**: where the adversary's
-output parses as `o`, the tree of `o` under the salt's seed at the depth has at most `nodes` distinct
-nodes and the records of its distinct nodes weigh at most the bound, the finish on the output and
-the salt's input outputs the field `part` of a value read as those records, within the extractor's
-budget at the output's size, the writer's at `nodes`, the checker's at the bound and `21`. -/
-theorem finish_records {T : TreeExtractor} (hT : T.Extracts G) (A : MachineProgram)
+output parses as `o`, the extractor's run on the salt's seed, the depth and the output outputs a list
+`distinct` of at most `nodes` nodes and their records weigh at most the bound, the finish on the
+output and the salt's input outputs the field `part` of a value read as those records, within the
+extractor's budget at the output's size, the writer's at `nodes`, the checker's at the bound and
+`21`. -/
+theorem finish_records {T : TreeExtractor} (A : MachineProgram)
     {depth nodes bound part : ℕ} {salt : Salt} {vA : MachineValue} {o : TreeOutput}
-    (ho : decodeValue vA = some o)
-    (hn : AtMostDistinctNodes nodes (saltedTree G (seedOfSalt G.program salt) depth o))
-    (hw : ∀ distinct, DistinctNodes (saltedTree G (seedOfSalt G.program salt) depth o) distinct →
-      (treeRecords o distinct).weight ≤ bound) :
-    ∃ distinct fs c, DistinctNodes (saltedTree G (seedOfSalt G.program salt) depth o) distinct ∧
-      decodeValue (α := Records) (.constructor 0 fs) = some (treeRecords o distinct) ∧
+    {distinct : List TreeNode} (ho : decodeValue vA = some o)
+    (hext : (T.program.outputWithinBudget (T.budget depth nodes vA.size)
+      (treeExtractorInput (seedOfSalt G.program salt) depth vA)).bind decodeTree = some distinct)
+    (hlen : distinct.length ≤ nodes) (hw : (treeRecords o distinct).weight ≤ bound) :
+    ∃ fs c, decodeValue (α := Records) (.constructor 0 fs) = some (treeRecords o distinct) ∧
       (∀ v, fs[part]? = some v → RunsBody (oracleReductionProgram A T.program depth bound part) 2
         [vA, encodeValue (saltInput G salt)] v c) ∧
       c ≤ T.budget depth nodes vA.size + writerBudget nodes + checkerBudget bound + 21 := by
   set σ := seedOfSalt G.program salt
   set B := oracleReductionProgram A T.program depth bound part
   set t := oracleExtractorIndex
-  obtain ⟨distinct, hext, hdist⟩ := hT σ depth nodes vA o ho hn
   obtain ⟨vT, hvT, hdT⟩ := Option.bind_eq_some_iff.mp hext
   obtain ⟨cT, hrT, hcT⟩ := runsBody_of_outputWithinBudget hvT
   have hdT' : decodeValue (α := List TreeNode) vT = some distinct := hdT
@@ -188,17 +187,13 @@ theorem finish_records {T : TreeExtractor} (hT : T.Extracts G) (A : MachineProgr
     writer_runs (oracle_holdsWriter A T.program depth bound part) ho hdT'
   rw [Nat.zero_add] at hrW
   obtain ⟨cC, hrC, hcC⟩ := checker_runs (oracle_holdsChecker A T.program depth bound part) r
-    (treeRecords o distinct) hdW bound (hw distinct hdist)
-  have hlen : distinct.length ≤ nodes := by
-    obtain ⟨l, hl, hln⟩ := hn
-    rw [length_eq_of_distinctNodes hdist hl]
-    exact hln
+    (treeRecords o distinct) hdW bound hw
   have hcW' : cW ≤ writerBudget nodes := by
     unfold writerBudget
     nlinarith
   obtain ⟨vc, vp, vb, vm, rfl, -⟩ := records_decode_inv hdW
   have hcT' : cT ≤ T.budget depth nodes vA.size := hcT
-  refine ⟨distinct, [vc, vp, vb, vm], _, hdist, hdW, fun v hv ↦
+  refine ⟨[vc, vp, vb, vm], _, hdW, fun v hv ↦
     RunsBody.intro (vs := [vA, encodeValue (saltInput G salt)])
       (oracle_finish A T.program depth bound part)
       (Runs.letIn (Runs.call (RunsList.cons (Runs.ctor (RunsList.cons
