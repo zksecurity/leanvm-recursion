@@ -104,9 +104,10 @@ theorem listedIndexOfC_cost (hP : Includes P listedIndexOfC.costDeps) (L : List 
     (fun p hp ↦ (mem_listedEvaluationsOf hp).2)
   have h3 : buildIndexPrice (listedEvaluationsOf L).length D ≤ buildIndexPrice L.length D := by
     unfold buildIndexPrice
-    have := Nat.mul_le_mul_right (240 * D + 11870) hl
-    omega
+    gcongr
   unfold listedIndexPrice
+  generalize buildIndexPrice (listedEvaluationsOf L).length D = b at h2 h3
+  generalize buildIndexPrice L.length D = b' at h3 ⊢
   omega
 
 /-- **The list's index has one level**, `N + 2 ≤ 2^D`. -/
