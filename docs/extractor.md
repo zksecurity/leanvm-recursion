@@ -2,6 +2,8 @@
 
 The program that recovers a tree of proofs and witnesses from the adversary's output: what it does for one proof and for the tree, its statement about one proof, and its proved prices. The [README](../README.md) gives the summary. Prices are steps of leanVM's cost machine.
 
+In short: for one proof, the extractor replays the verifier, looks up every hash in the adversary's list, and decodes the committed execution from the columns it finds there. For the tree, it does this at the root, reads the children from the decoded witness, and repeats.
+
 ## One proof
 
 The extractor for one proof (`extractE`, `RecursionStatement/Extractor.lean`) reads the list only through its *index*: at a digest and a length, the one listed input with that digest and length, if exactly one distinct listed input has them (`listIndex`). At a proof it has four steps.
@@ -11,7 +13,7 @@ The extractor for one proof (`extractE`, `RecursionStatement/Extractor.lean`) re
 3. **The backward pass.** Each column of a level's committed word holds several *lanes*, field elements that the level's fold challenges combine into one. With $\kappa$ the number of variables of a level's message, from the final polynomial and at every level from the last to the first, it encodes the message the later levels give, folds the level's committed word on its listed columns, keeps the listed columns where the two agree, and, if there are at least $2^\kappa$ of them, decodes every lane from $2^\kappa$ of those columns with an erasure decoder (`RecursionStatement/ErasureDecoder.lean`). The lanes of the first level are the execution's committed columns.
 4. **The run.** It runs those columns as leanVM's extractor runs a candidate, at the layout the proof announces, and returns the execution.
 
-leanVM's own extractor list-decodes the first committed word, at a worst-case price of about $2^{82}$ steps at the largest stack. The later rounds of the proof locate the errors, so decoding from erasures suffices.
+leanVM's own extractor list-decodes the first committed word, at a worst-case price of about $2^{82}$ steps at the largest stack. This extractor does not need to search for the errors: the later rounds of the proof show which columns are wrong, so it drops those columns and decodes from the rest.
 
 Every execution the extractor returns has at most $2^{30}$ steps (`extractE_stepCount_le`, `Recursion/Extractor/StepCap.lean`; `extractedStepCap`): the run stops within the step cap of the layout the verifier admits.
 

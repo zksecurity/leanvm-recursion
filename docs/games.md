@@ -4,7 +4,7 @@ The four games of the hypothesis on Keccak, and the hypothesis itself. The [READ
 
 ## Records and their check
 
-A *player* is an oracle program ([the model](theorem.md#the-model-of-computation)). It receives the salt and its seed and outputs *records*, one part for each game (`Records`, `RecursionStatement/Salted/Games.lean`). A record names the strings to be hashed; the check computes them itself. A game has no tree, no extractor and no recursion in it.
+A *player* is an oracle program ([the model](theorem.md#the-model-of-computation)). It receives the salt and its seed and outputs *records*, one part for each game (`Records`, `RecursionStatement/Salted/Games.lean`). A record names the strings to be hashed; the check computes the hashes itself. A game has no tree, no extractor and no recursion in it.
 
 Checking the records evaluates the permutation a known number of times (`Records.evaluations`): a Keccak-256 call counts its blocks of 136 bytes, a sponge call counts one, a verifier run counts leanVM's bound of 12,674 calls and the hashes of the proof's openings, and the seed's hash counts twice. That the check makes at most this many evaluations is proved (`RecordsCheckWithinEvaluations`, `RecursionStatement/Salted/Checks.lean`).
 
@@ -32,14 +32,14 @@ leanVM's verifier draws its challenges from the Keccak-f sponge over the transcr
 - A *group* is the run of challenges between two prover moves; its *boundary* is the history before it.
 - A history is *doomed* when no candidate for the committed data satisfies the claims made so far. This is the state function of leanVM's round-by-round soundness proof.
 - A history is read through the list: a committed word is known on its *listed* columns, those whose openings the list explains.
-- A group's challenges are *bad* on its boundary when some reachable reading of the boundary with fewer listed columns is doomed before them and not after them (`BadChallenges`, `RecursionStatement/BadChallenges.lean`).
-- A codeword the later rounds determine is *unsupported* when its encoding agrees with the folded word on fewer listed columns than the level's threshold, or fails the running claim.
+- A group's challenges are *bad* on its boundary when some reachable reading of the boundary with fewer listed columns is doomed before them and not after them (`BadChallenges`, `RecursionStatement/BadChallenges.lean`). In words: the challenges rescue a claim that could no longer be satisfied.
+- A codeword the later rounds determine is *unsupported* when its encoding agrees with the folded word on fewer listed columns than the level's threshold, or fails the running claim. In words: what the list shows of the commitment does not back it.
 
 The player wins when, on an accepted proof, a group without an opening has bad challenges (`BadGroup`), or an unsupported codeword passes the queries of a level whose committed word the list holds completely (`QueryPassComplete`). The same event at an incompletely listed word is a failure of awareness, not a win.
 
 The share is proved for the verifier with a second public input. At every reachable boundary, after the discount of the proof of work before the group, at most $2^{-128}$ of the challenges are bad (`secondDigestBadChallengesDensity`), and at most $2^{-128}$ of the queries let an unsupported codeword pass (`queryPassDensityAtLevel`, `queryPassDensityAtLast`). These rest on leanVM's round-by-round soundness analysis, which contains its analysis of WHIR, of the sumchecks and of proof of work.
 
-The bad set is fixed before the challenges. On any larger list without a collision, a bad group stays a bad group, and a passing query over a complete word stays one or becomes a bad group (`secondDigestBadGroupOnLargerList`, `secondDigestQueryPassOnLargerList`).
+The set of bad challenges is fixed before the challenges are drawn. On any larger list without a collision, a bad group stays a bad group, and a passing query over a complete word stays one or becomes a bad group (`secondDigestBadGroupOnLargerList`, `secondDigestQueryPassOnLargerList`).
 
 ### Batching
 
