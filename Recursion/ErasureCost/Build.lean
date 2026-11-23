@@ -58,7 +58,9 @@ abbrev IndexEntry : Type := (List UInt64 × ℕ) × Hits
 @[expose] def splitHalves : List IndexEntry → List IndexEntry × List IndexEntry
   | [] => ([], [])
   | [x] => ([x], [])
-  | x :: y :: l => ((x :: (splitHalves l).1), (y :: (splitHalves l).2))
+  | x :: y :: l =>
+    let p := splitHalves l
+    (x :: p.1, y :: p.2)
 
 theorem length_splitHalves : ∀ l : List IndexEntry,
     (splitHalves l).1.length = (l.length + 1) / 2 ∧ (splitHalves l).2.length = l.length / 2
@@ -80,7 +82,8 @@ theorem length_splitHalves : ∀ l : List IndexEntry,
   | [] => []
   | [x] => [x]
   | x :: y :: l =>
-    mergeHits (sortHits (splitHalves (x :: y :: l)).1) (sortHits (splitHalves (x :: y :: l)).2)
+    let p := splitHalves (x :: y :: l)
+    mergeHits (sortHits p.1) (sortHits p.2)
 termination_by l => l.length
 decreasing_by
   all_goals
