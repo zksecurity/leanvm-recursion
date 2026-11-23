@@ -27,6 +27,5 @@ Decisions taken:
 ## Slack that could be recovered
 
 - The reduction forwards each of the adversary's calls at 17 steps, so the adversary's time counts `19/2` in the reduction's. A machine with the permutation as an instruction would not pay this.
-- A run's time is split into a bound on its calls and a bound on the checking (`3/2`); the ideal-model chain could take the two together.
+- A run's time is split into a bound on its calls and a bound on the checking (`3/2`). Taking the two together needs leanVM's transfer from a random permutation to a random oracle with one bound on the adversary's queries and the check's (`LeanVM.Rpm.detRun_le_rom` and `rpmRun_le_det` take them separately), and with it the statements of the games against a random permutation, which take `Q` and `w` separately.
 - The transfer from preset edges to stored bits is used with the published constants; its proof gives sharper ones (`prEvent_adviceRun_le`).
-- `Recursion/Seg/Reads.lean` has one `set_option maxRecDepth`, which the project's rules do not allow; removing it needs a restated lemma.
