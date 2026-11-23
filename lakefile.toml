@@ -23,7 +23,7 @@ pp.unicode.fun = true
 [[require]]
 name = "lean-vm"
 git = "https://github.com/mitschabaude-bot/leanVM"
-rev = "76cbdead7998695536db8377e059fa348690c156"
+rev = "090f23e216cbe23b81ed4b4f7ae92b08da5bc3d2"
 subDir = "formal/lean_vm"
 
 # lean_vm's pins, repeated so that they take precedence over inherited manifests.
