@@ -62,7 +62,7 @@ than `512` bytes is passed over after reading `513` of them. -/
 its inputs of the lengths the inversions read with their answers. -/
 @[expose] def keyedIndexOf (iv : Bytes) (seed : Digest) (L : List Bytes) :
     SortedMap (List UInt64 × ℕ) Hits :=
-  buildIndex (keyedEvaluationsOf iv seed (keyState seed) L)
+  ErasureCost.buildIndex (keyedEvaluationsOf iv seed (keyState seed) L)
 
 /-! ## The key's state -/
 
