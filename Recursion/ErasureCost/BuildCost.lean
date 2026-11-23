@@ -37,7 +37,7 @@ public section
 attribute [local instance] lexOrd
 
 /-- **A good entry**: a preimage key, and a hit's byte string of at most `512` bytes. -/
-def EntryOk (e : IndexEntry) : Prop := PreKey e.1 ∧ ∀ x, e.2 = .one x → x.length ≤ 512
+abbrev EntryOk (e : IndexEntry) : Prop := PreKey e.1 ∧ ∀ x, e.2 = .one x → x.length ≤ 512
 
 theorem entryOk_merge {x y : IndexEntry} (hx : EntryOk x) (hy : EntryOk y) :
     ∀ z, x.2.merge y.2 = .one z → z.length ≤ 512 := by
@@ -272,7 +272,7 @@ theorem buildIndexC_cost (hP : Includes P buildIndexC.costDeps) (pairs : List (B
 
 /-- **An index of one level** of at most `2^D − 2` entries, keyed by preimage keys (four words and a
 length below `2^64`). -/
-def OneLevel (D : ℕ) (idx : SortedMap (List UInt64 × ℕ) Hits) : Prop :=
+abbrev OneLevel (D : ℕ) (idx : SortedMap (List UInt64 × ℕ) Hits) : Prop :=
   idx.levels.length ≤ 1 ∧ (∀ l ∈ idx.levels, l.entries.size + 2 ≤ 2 ^ D) ∧ KeysIn PreKey idx.levels
 
 /-- **The index built in one go has one level** of at most its pairs' entries. -/
