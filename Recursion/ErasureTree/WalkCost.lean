@@ -341,7 +341,7 @@ theorem walkFromC_cost (hP : Includes P walkFromC.costDeps) (N K Ld Dc : ℕ)
     rcases hw : dec₀ with _ | w
     · simp only; nlinarith
     · obtain ⟨h16, hcS⟩ := hroot d' w rfl hw
-      simp only [walkFrom] at hN
+      simp only [walkFrom, hw] at hN
       have hlen : (w.witness.children.foldl
           (fun t c ↦ visit decode 1 d' c.statement c.proof t) []).length ≤ N := by
         simp only [List.length_cons] at hN; omega
