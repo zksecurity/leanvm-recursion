@@ -223,10 +223,9 @@ theorem sortHits_cost (hP : Includes P sortHitsC.costDeps) :
         conv_lhs => rw [this]
         ring_nf
         omega
-      generalize 210 * p.1.length * D = X at ia hZ
-      generalize 210 * p.2.length * D = Y at ib hZ
-      generalize 210 * (l.length + 1 + 1) * (D + 1) = Z at hZ ⊢
-      omega
+      rw [hZ]
+      have hsplit : l.length + 2 = p.1.length + p.2.length := by omega
+      nlinarith
 
 /-- The pairs' entries: per pair its key and `18`, a key of at most `512` bytes `4120`. -/
 theorem pairEntries_cost (hP : Includes P pairEntriesC.costDeps) :
