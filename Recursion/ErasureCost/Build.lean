@@ -69,6 +69,12 @@ theorem length_splitHalves : ∀ l : List IndexEntry,
     simp only [splitHalves, List.length_cons]
     omega
 
+@[simp] theorem length_splitHalves_fst (l : List IndexEntry) :
+    (splitHalves l).1.length = (l.length + 1) / 2 := (length_splitHalves l).1
+
+@[simp] theorem length_splitHalves_snd (l : List IndexEntry) :
+    (splitHalves l).2.length = l.length / 2 := (length_splitHalves l).2
+
 /-- **A merge sort** of entries by key, the hits of equal keys merged. -/
 @[expose] def sortHits : List IndexEntry → List IndexEntry
   | [] => []
