@@ -19,7 +19,7 @@ within `2700` a unit of the output's size, `300000` and the continuation's captu
 **`preparationPrice_le`**: on a raw output of size `s` that parses as a tree output, the
 preparation costs at most `2700 · s + 300000`: the normalization `250` a unit; the listed inputs'
 hashing, at most `127` a unit of the list (a node of `64` bytes, one block, `16455` steps for `130`
-units of size); the claim lists' bytes and hashing, `3201 + 5574` a claim, of size at least `6`;
+units of size); the claim lists' bytes and hashing, `3201 + 5575` a claim, of size at least `6`;
 the root statement's preimage and its sponge, `1856 + 2090` a deferred cell, of size at least `5`;
 and the key's state and the bodies' own steps once.
 -/
@@ -54,7 +54,7 @@ theorem listedJobs_le : ∀ L : List Bytes, ((listedInputs L).map jobStepPrice).
     · omega
 
 theorem claimJob_le (b : Bytes) (k : ℕ) (hb : b.length = 64 * k) :
-    jobStepPrice b ≤ 5574 * k + 16455 := by
+    jobStepPrice b ≤ 5575 * k + 16455 := by
   rw [jobStepPrice_eq, hb]
   omega
 
