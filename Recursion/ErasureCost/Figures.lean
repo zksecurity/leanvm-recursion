@@ -69,7 +69,7 @@ theorem markedInversions_28 :
       markedLeavesPrice (lookupPrice 28 1) 48 25 +
       markedLeavesPrice (lookupPrice 28 1) 48 24 +
       markedLeavesPrice (lookupPrice 28 1) 48 23 =
-      182171348238336 := by
+      35240584151040 := by
   decide
 
 /-- The six marked inversions through an index of `39` levels. -/
@@ -80,7 +80,7 @@ theorem markedInversions_39 :
       markedLeavesPrice (lookupPrice 39 1) 48 25 +
       markedLeavesPrice (lookupPrice 39 1) 48 24 +
       markedLeavesPrice (lookupPrice 39 1) 48 23 =
-      319586259959808 := by
+      37228734578688 := by
   decide
 
 /-- The six marked inversions through an index of `41` levels. -/
@@ -91,7 +91,7 @@ theorem markedInversions_41 :
       markedLeavesPrice (lookupPrice 41 1) 48 25 +
       markedLeavesPrice (lookupPrice 41 1) 48 24 +
       markedLeavesPrice (lookupPrice 41 1) 48 23 =
-      349270054010880 := by
+      37590216474624 := by
   decide
 
 
@@ -113,7 +113,7 @@ theorem backwardPrice_30_4 :
 the roots of heights `28` to `23`. -/
 theorem backwardTopPrice_30_4 :
     backwardTopPrice 30 (lookupPrice 39 1) (Whir.ladderShape 30 4)
-      [(28, 64), (27, 48), (26, 48), (25, 48), (24, 48), (23, 48)] 16 = 523033096236788 := by
+      [(28, 64), (27, 48), (26, 48), (25, 48), (24, 48), (23, 48)] 16 = 240675570855668 := by
   decide
 
 end
