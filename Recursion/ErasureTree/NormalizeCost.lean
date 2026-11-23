@@ -270,29 +270,15 @@ theorem sz_rawOutput (r : RawOutput) :
   simp only [MachineValue.size, MachineValue.sizeList, sz]
   omega
 
-/-- **The setup** on a raw output of size at most `size`, its list of at most `2^D` inputs: the
-normalizations, the key's state and the index of the list. -/
-theorem setupOfC_cost (hP : Includes P setupOfC.costDeps) (iv : Bytes) (seed : Digest)
-    (r : RawOutput) (size D W : ℕ) (hs : sz r ≤ size) (hL : sz (normList r.list) ≤ size)
-    (hD : (normList r.list).length ≤ 2 ^ D) (hW : ∀ x, x ≤ 2 * 2 ^ D → limbCount x ≤ W) :
-    machineCost P setupOfC.costIdx [encodeValue iv, encodeValue seed, encodeValue r] ≤
-      250 * size + 2 * keccakBlockBudget + keyedIndexPrice size D W + 19 := by
-  rw [setupOfC.costEq P hP]
-  have h1 := normStatementC_cost P (by includes) r.statement
-  have h2 := normProofC_cost P (by includes) r.proof
-  have h3 := keyStateC_cost P (by includes) seed
-  have h4 := normListC_cost P (by includes) r.list
-  have hr := sz_rawOutput r
-  have h5 := keyedIndexOfC_cost P (by includes) iv seed (normList r.list) D W hW hD
-  have h6 : keyedIndexPrice (encodeValue (normList r.list)).size D W ≤ keyedIndexPrice size D W := by
-    unfold keyedIndexPrice
-    have := Nat.div_le_div_right (c := 128) (Nat.mul_le_mul_right (keccakBlockBudget + 26400) hL)
-    have := Nat.div_le_div_right (c := 128)
-      (Nat.mul_le_mul_right (LeanVM.Cost.preimageStepPrice 512 D W + 11) hL)
-    simp only [sz] at *
-    omega
-  have := one_le_sz r.daRoot
-  simp only [sz] at *
+/-- **The setup** on a prepared output whose listed pairs are at most `2^D`, of at most `512`
+bytes each: the index of the pairs, leanVM's `preimageStepPrice 512 D W` and `11` a pair. -/
+theorem setupOfC_cost (hP : Includes P setupOfC.costDeps) (p : PreparedOutput) (D W : ℕ)
+    (hW : ∀ x, x ≤ 2 * 2 ^ D → limbCount x ≤ W) (hn : p.2.2.2.1.length ≤ 2 ^ D)
+    (hp : ∀ q ∈ p.2.2.2.1, q.1.length ≤ 512) :
+    machineCost P setupOfC.costIdx [encodeValue p] ≤
+      p.2.2.2.1.length * (preimageStepPrice 512 D W + 11) + 40 := by
+  rw [setupOfC.costEq P hP, indexOfC.costEq P (by includes)]
+  have := preimageIndex_cost P (by includes) D 512 W hW (by norm_num) p.2.2.2.1 hn hp
   omega
 
 end
