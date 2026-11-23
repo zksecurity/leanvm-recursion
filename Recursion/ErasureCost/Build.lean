@@ -326,6 +326,11 @@ theorem buildIndex_shape (pairs : List (Bytes × Digest)) :
     exact keys_sortHits (fun k ↦ ∃ p ∈ pairs, k = hitKey p) _
       (fun e he ↦ mem_pairEntries he) e he
 
+cost_compile mergeHitsC measure fun a b ↦ a.length + b.length := mergeHits
+cost_compile sortHitsC measure fun l ↦ l.length := sortHits
+cost_compile pairEntriesC measure fun l ↦ l.length := pairEntries
+cost_compile buildIndexC := buildIndex
+
 end
 
 end Recursion.ErasureCost
