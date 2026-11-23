@@ -147,7 +147,8 @@ theorem sizePart_le (G : SaltedGuest) {s : ℕ} (hs : s < 2 ^ 124) :
       ((nodeExtractorOf G acceptedProofSize).price (indexLevels s) s + 43) ≤
       (2 ^ 54 - 2 ^ 47) + 2 ^ 30 + ((210 * indexLevels s + 11858) / 128 + 1590) * s := by
   have hD := indexLevels_le_deep hs
-  set X := 210 * indexLevels s + 11858
+  unfold listIndexPrice
+  generalize 210 * indexLevels s + 11858 = X
   have hk : s * X / 128 ≤ X / 128 * s + s := by
     have hX : X ≤ 128 * (X / 128) + 127 := by omega
     have : s * X ≤ 128 * (X / 128 * s + s) := by nlinarith
@@ -157,7 +158,6 @@ theorem sizePart_le (G : SaltedGuest) {s : ℕ} (hs : s < 2 ^ 124) :
   rw [nodeExtractorOf_price]
   have e : (X / 128 + 1590) * s = X / 128 * s + 1590 * s := by ring
   rw [e]
-  unfold listIndexPrice
   omega
 
 /-- **The extraction time bounds the extractor's work**: the preparation's price on a raw output
