@@ -196,6 +196,7 @@ theorem sortHits_cost (hP : Includes P sortHitsC.costDeps) :
     | [x], _, _ => rw [sortHitsC.costEq P hP]; simp [sortHits]
     | x :: y :: l, hl, hok =>
       rw [sortHitsC.costEq P hP]
+      dsimp only
       have hst : sortHits (x :: y :: l) = mergeHits (sortHits (splitHalves (x :: y :: l)).1)
           (sortHits (splitHalves (x :: y :: l)).2) := by
         rw [sortHits]
