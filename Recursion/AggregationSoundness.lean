@@ -1,8 +1,8 @@
 /-
   Recursion.AggregationSoundness
 
-  The end statement: soundness of recursive aggregation for the salted leanVM, under one hypothesis
-  on Keccak.
+  The end statement: soundness of recursive aggregation for the salted leanVM, under four hypotheses
+  on Keccak, one a game.
 -/
 
 import Recursion.Bounded.Soundness
@@ -73,8 +73,9 @@ open scoped ENNReal
 
 /-- **The aggregation extractor**: the salted tree extractor's program (`treeProgramOf`) at the
 node extractor of the salted guest (`nodeExtractorOf saltedGuest acceptedProofSize`, the program
-`nodeProgramOf saltedGuest.program`). On the seed, a depth and the adversary's output, it outputs
-the distinct nodes of the tree extracted under the seed to that depth. It is
+`nodeProgramOf saltedGuest.program`). On the seed, a depth and the prepared output
+(`preparedOutput`), it outputs the distinct nodes of the tree extracted under the seed to that
+depth. It is
 `aggregationExtractorFor` at the salted guest. -/
 noncomputable def aggregationExtractor : MachineProgram := aggregationExtractorFor saltedGuest
 

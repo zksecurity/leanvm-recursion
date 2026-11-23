@@ -41,8 +41,8 @@ open scoped ENNReal
 
 /-- **The aggregation extractor** of a guest `G`: the salted tree extractor's program
 (`treeProgramOf`) at the node extractor of `G` (`nodeExtractorOf G acceptedProofSize`, the program
-`nodeProgramOf G.program`). On the seed, a depth and the adversary's output, it outputs the
-distinct nodes of the tree extracted under the seed to that depth. -/
+`nodeProgramOf G.program`). On the seed, a depth and the prepared output (`preparedOutput`), it
+outputs the distinct nodes of the tree extracted under the seed to that depth. -/
 def aggregationExtractorFor (G : SaltedGuest) : MachineProgram :=
   treeProgramOf G (nodeExtractorOf G acceptedProofSize)
 

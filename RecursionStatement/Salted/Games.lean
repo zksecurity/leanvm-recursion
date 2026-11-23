@@ -236,7 +236,7 @@ def seedEvaluations : ℕ :=
     keccakBlocks (272 + (ivInput G.program).length)
 
 /-- **The evaluations of checking a player's records** for the guest `G`: the hash of the seed
-twice, then each game's checks. -/
+twice, the keyed hash of the seed's input, then each game's checks. -/
 def Records.evaluations (r : Records) : ℕ :=
   let seedHash := keccakBlocks (32 + (ivInput G.program).length)
   let collisions := (r.collisions.map CollisionRecord.evaluations).sum
