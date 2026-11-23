@@ -26,7 +26,7 @@ A program's code length (`MachineProgram.bits`) is computed here as a number, wi
   and of the bound.
 * **`oracleReductionBits_le`**: at the preparation's program and the aggregation extractor (the
   salted tree extractor at the node extractor of the guest), `oracleReductionBits` is at most the
-  guest decoder's bits and `2^46`. The fixed functions take `18632` bits (the preparation's),
+  guest decoder's bits and `2^46`. The fixed functions take at most `2^15` bits (the preparation's),
   `24885` (the tree extractor's), `281988` (the node extractor's), `908` (the records writer's) and
   `1889` (the records checker's) besides their literals; the guest program's encoding, a literal of
   both extractors, takes at most `2^42` bits, and the encoding of its IV input, a literal of the
@@ -316,7 +316,7 @@ theorem treeFixed_size : treeFixed.size = 1204 := by decide +kernel
 
 theorem nodeFixed_bits : bodiesCodeLength 0 nodeFixed.toList = 281988 := by decide +kernel
 
-theorem preparation_bits : Prepare.preparationProgram.bits = 18632 := by
+theorem preparation_bits : Prepare.preparationProgram.bits ≤ 2 ^ 15 := by
   rw [bits_eq]
   decide +kernel
 
@@ -666,11 +666,13 @@ theorem reductionFinish_bits :
 
 theorem reductionRest_bits (e : ℕ) (he : e < 2 ^ 20) :
     termCodeLength 3 (reductionRest 0 0 4 (4 + recordsWriter.toList.length) e) ≤ 2 ^ 10 := by
-  have h := natCodeLength_le he
   have hc := recordsWriter_length
-  have hc' := natCodeLength_le hc
+  have h1 := natCodeLength_le (show e - 3 < 2 ^ 20 by omega)
+  have h2 := natCodeLength_le (show 3 - e < 2 ^ 2 by omega)
+  have h3 := natCodeLength_le (show 4 + recordsWriter.toList.length - 3 < 2 ^ 6 by omega)
+  have h4 := natCodeLength_le (show 4 - 3 < 2 ^ 1 by omega)
   simp only [reductionRest, termCodeLength, termsCodeLength, valueCodeLength, indexCodeLength,
-    natCodeLength_small, List.length_cons, List.length_nil, Nat.reduceAdd] at h hc' ⊢
+    natCodeLength_small, List.length_cons, List.length_nil, Nat.reduceAdd]
   split_ifs <;> omega
 
 /-- **The aggregation extractor's program** has at most the guest decoder's bits and `2^45`. -/
