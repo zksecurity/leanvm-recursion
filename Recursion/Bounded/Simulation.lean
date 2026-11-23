@@ -87,18 +87,22 @@ theorem forward_continues {x w : MachineValue} {cF : ℕ} :
     cases h with
     | done result _ =>
       obtain ⟨vF, pF, hvF, hcF⟩ := hfin
-      refine ⟨cF + (sR + price + us.length + 11), ?_, ?_⟩
-      · refine .call hq (RunsBody.intro (oracle_resume A E T depth bound) ?_) ?_
-        · rw [shift_constructor] at hbR
-          simp only [List.map_cons, List.map_nil] at hbR
-          obtain ⟨m, hm⟩ := hvF
-          exact (Runs.case (Runs.applyClosure (Runs.var rfl) (RunsList.cons (Runs.var rfl)
-            RunsList.nil) hbR) rfl (Runs.call (RunsList.cons (Runs.var rfl)
-              (RunsList.cons (Runs.var rfl) RunsList.nil)) ⟨m, hm⟩)).cost_eq rfl
-        · have := hcF.shift (sR + price + us.length + 11)
-          simp only [List.length_cons, List.length_nil, hlen] at this ⊢
-          rwa [show sR + (price + us.length + 3 + (pF + 3) + 1 + 1) + 2 + 1 =
-            pF + (sR + price + us.length + 11) by omega]
+      have hres : RunsBody R 1 ([.closure (fn + a) (us.map (MachineValue.shift a)), x] ++
+          [encodeValue (permutationAnswer f q)]) vF (price + us.length + pF + 8) := by
+        rw [shift_constructor] at hbR
+        simp only [List.map_cons, List.map_nil] at hbR
+        obtain ⟨m, hm⟩ := hvF
+        refine RunsBody.intro (oracle_resume A E T depth bound) ((Runs.case (Runs.applyClosure
+          (Runs.var rfl) (RunsList.cons (Runs.var rfl) RunsList.nil) hbR) rfl (Runs.call
+            (RunsList.cons (Runs.var rfl) (RunsList.cons (Runs.var rfl) RunsList.nil))
+              ⟨m, hm⟩)).cost_eq ?_)
+        simp only [List.length_cons, List.length_nil, hlen]
+        omega
+      refine ⟨cF + (sR + price + us.length + 11), .call hq hres ?_, ?_⟩
+      · have := hcF.shift (sR + price + us.length + 11)
+        simp only [List.length_cons, List.length_nil]
+        rwa [show pF + (sR + price + us.length + 11) =
+          sR + (price + us.length + pF + 8) + (0 + 1 + 1) + 1 by omega] at this
       · simp only at hfin ⊢
         omega
     | @call query' fn' us' q' value' price' _ _ hq' hb' h' =>
