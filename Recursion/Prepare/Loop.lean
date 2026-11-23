@@ -1,0 +1,239 @@
+/-
+  Recursion.Prepare.Loop
+
+  The sponge's loop and the hashing of a list, in the protocol of oracle programs, with their runs
+  and prices.
+-/
+
+module
+
+public import Recursion.Prepare.SpongeCost
+public import Recursion.Salted.Continues
+
+/-!
+# The sponge's loop and the hashing of a list
+
+Two loops in the protocol of oracle programs, each a pair of bodies: a loop that ends a round, and
+its resumption, the continuation of the round's call.
+
+* **The sponge's loop** (`blocksLoopBody`), on a continuation `k`, a state and a list of blocks: on
+  a block, the round ends with a forward query at the block XORed into the state
+  (`xorBlockArr`), its continuation the resumption (`blocksResumeBody`) capturing `k` and the
+  remaining blocks, which runs the loop on the answer and the remaining blocks; on no block, `k`
+  applied to the state. **`blocksLoop_continues`**: the loop continues as `k` on the sponge's state
+  (`spongeWith`), at most `blockStepPrice` steps a block besides the call's own step and its two
+  captured values.
+* **The hashing of a list** (`hashAllBody`), on a continuation, a state, a list of byte strings and
+  an accumulator: on a byte string `x`, the sponge's loop on its blocks (`toBlocks`) from the state,
+  its continuation the resumption (`hashResumeBody`) that puts `x` and the final state's digest in
+  front of the accumulator and hashes the rest; on none, the continuation applied to the
+  accumulator. **`hashAll_continues`**: it continues as the continuation on `hashAcc`.
+-/
+
+namespace Recursion.Prepare
+
+open LeanVM LeanVM.Cost LeanVM.Cost.Bounds LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol
+open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Node
+open Recursion.TreeProgram Recursion.ErasureTree Recursion.Salted
+
+public section
+
+/-! ## The bodies -/
+
+/-- **The sponge's loop**, on a continuation (position `0`), a state (`1`) and a list of blocks
+(`2`), its resumption at `resumeIdx`. -/
+@[expose] def blocksLoopBody (resumeIdx : ℕ) : Term :=
+  .case (.position 2)
+    [.applyClosure (.position 0) [.position 1],
+     .constructor 1 [.constructor 0 [.call xorBlockArrC.costIdx [.position 3, .position 0]],
+       .closure resumeIdx [.position 2, .position 1]]]
+
+/-- **The sponge's resumption**, on the continuation (position `0`), the remaining blocks (`1`) and
+the permutation's answer (`2`): the loop at `loopIdx`. -/
+@[expose] def blocksResumeBody (loopIdx : ℕ) : Term :=
+  .call loopIdx [.position 0, .position 2, .position 1]
+
+/-- **The hashing of a list**, on a continuation (position `0`), a state (`1`), a list of byte
+strings (`2`) and an accumulator (`3`), the sponge's loop at `loopIdx`, the resumption at
+`resumeIdx`. -/
+@[expose] def hashAllBody (loopIdx resumeIdx : ℕ) : Term :=
+  .case (.position 2)
+    [.applyClosure (.position 0) [.position 3],
+     .call loopIdx [.closure resumeIdx [.position 2, .position 3, .position 1, .position 5,
+         .position 0],
+       .position 3, .call toBlocksC.costIdx [.position 0]]]
+
+/-- **The hashing's resumption**, on the continuation (position `0`), the state (`1`), the
+remaining byte strings (`2`), the accumulator (`3`), the byte string hashed (`4`) and its final
+state (`5`): the hashing at `hashIdx` of the rest, the byte string and its digest in front of the
+accumulator. -/
+@[expose] def hashResumeBody (hashIdx : ℕ) : Term :=
+  .call hashIdx [.position 0, .position 1, .position 2,
+    .constructor 1 [.constructor 0 [.position 4, .call stateDigestC.costIdx [.position 5]],
+      .position 3]]
+
+/-! ## The hashing's value -/
+
+/-- **The hashing's accumulator**: each byte string with the digest of the sponge on its blocks
+from `st`, put in front of the accumulator in turn. -/
+@[expose] def hashAcc (f : KeccakState → KeccakState) (st : KeccakState) :
+    List Bytes → List (Bytes × Digest) → List (Bytes × Digest)
+  | [], acc => acc
+  | x :: xs, acc => hashAcc f st xs ((x, stateDigest (spongeWith f st (toBlocks x))) :: acc)
+
+/-! ## The runs -/
+
+/-- **The steps of a block in the sponge's loop**, besides the call's one step and its two captured
+values: the block's XOR, at most `136 + 11842`, and the loop's and the resumption's own `21`. -/
+@[expose] def blockStepPrice : ℕ := 11999
+
+/-- **The steps of a byte string in the hashing**, besides its blocks: its blocks cut, at most
+`11351` a block, and the hashing's and its resumption's own `77`. -/
+@[expose] def jobStepPrice (x : Bytes) : ℕ :=
+  (x.length / 136 + 1) * 11351 + (x.length / 136 + 1) * (blockStepPrice + 3) + 77
+
+section Runs
+
+variable {P : MachineProgram} (f : Permutation)
+
+theorem decode_forward (x : KeccakState) :
+    decodeValue (MachineValue.constructor 0 [encodeValue x]) = some (PermutationQuery.forward x) := by
+  show (decodeValue (encodeValue x) : Option KeccakState).map PermutationQuery.forward = _
+  rw [decodeValue_encodeValue]
+  rfl
+
+/-- **The sponge's loop continues as its continuation on the sponge's state**: on blocks of at most
+`136` bytes, at most `blockStepPrice` steps and the call's `3` a block, the continuation's captured
+values and `5`. -/
+theorem blocksLoop_continues {loopIdx resumeIdx : ℕ}
+    (hL : P[loopIdx]? = some (blocksLoopBody resumeIdx))
+    (hR : P[resumeIdx]? = some (blocksResumeBody loopIdx)) (hX : Includes P xorBlockArrC.costDeps)
+    {j : ℕ} {us : List MachineValue} {out : MachineValue} {c : ℕ} :
+    ∀ (blocks : List (List UInt8)) (st : KeccakState), (∀ b ∈ blocks, b.length ≤ 136) →
+      BodyContinues P f j (us ++ [encodeValue (spongeWith f st blocks)]) out c →
+      ∃ c', BodyContinues P f loopIdx [.closure j us, encodeValue st, encodeValue blocks] out c' ∧
+        c' ≤ c + us.length + 5 + blocks.length * (blockStepPrice + 3) := by
+  intro blocks
+  induction blocks with
+  | nil =>
+    intro st _ ⟨v, p, hv, hc⟩
+    refine ⟨c + us.length + 5, ⟨v, p + us.length + 5, ?_, ?_⟩, by simp⟩
+    · obtain ⟨n, hn⟩ := hv
+      refine RunsBody.intro hL ((Runs.case (k := 0) (fs := []) (Runs.var rfl) rfl
+        (Runs.applyClosure (Runs.var rfl) (RunsList.cons (Runs.var rfl) RunsList.nil)
+          ⟨n, hn⟩)).cost_eq ?_)
+      simp only [List.length_nil, List.length_cons]
+      omega
+    · have := hc.shift (us.length + 5)
+      simpa [Nat.add_assoc] using this
+  | cons b bs ih =>
+    intro st hb hk
+    obtain ⟨c₁, ⟨v₁, p₁, hv₁, hc₁⟩, hle⟩ :=
+      ih (f (xorBlockArr st b)) (fun b' h ↦ hb b' (List.mem_cons_of_mem _ h)) hk
+    have hxs := xorBlockArrC.costSpec P hX st b
+    have hxc := xorBlockArr_cost P hX st b
+    have hb136 := hb b List.mem_cons_self
+    set xc := machineCost P xorBlockArrC.costIdx [encodeValue st, encodeValue b]
+    -- the round
+    have hround : RunsBody P loopIdx [.closure j us, encodeValue st, encodeValue (b :: bs)]
+        (.constructor 1 [.constructor 0 [encodeValue (xorBlockArr st b)],
+          .closure resumeIdx [.closure j us, encodeValue bs]]) (xc + 17) := by
+      refine RunsBody.intro hL ((Runs.case (k := 1) (fs := [encodeValue b, encodeValue bs])
+        (Runs.var rfl) rfl (Runs.ctor (RunsList.cons (Runs.ctor (RunsList.cons
+          (Runs.call (RunsList.cons (Runs.var rfl) (RunsList.cons (Runs.var rfl) RunsList.nil)) hxs)
+          RunsList.nil)) (RunsList.cons (Runs.closure (RunsList.cons (Runs.var rfl)
+            (RunsList.cons (Runs.var rfl) RunsList.nil))) RunsList.nil)))).cost_eq ?_)
+      simp only [List.length_cons, List.length_nil]
+      omega
+    -- the resumption
+    have hres : RunsBody P resumeIdx ([.closure j us, encodeValue bs] ++
+        [encodeValue (permutationAnswer f (.forward (xorBlockArr st b)))]) v₁ (p₁ + 4) := by
+      obtain ⟨n, hn⟩ := hv₁
+      refine RunsBody.intro hR ((Runs.call (RunsList.cons (Runs.var rfl) (RunsList.cons
+        (Runs.var rfl) (RunsList.cons (Runs.var rfl) RunsList.nil))) ⟨n, hn⟩).cost_eq ?_)
+      simp only [List.length_cons, List.length_nil]
+      omega
+    refine ⟨c₁ + xc + 24, ⟨_, _, hround, .call (decode_forward _) hres ?_⟩, ?_⟩
+    · have := hc₁.shift (xc + 24)
+      simp only [List.length_cons, List.length_nil] at this ⊢
+      rwa [show xc + 17 + (p₁ + 4) + 2 + 1 = p₁ + (xc + 24) by omega]
+    · simp only [List.length_cons]
+      unfold blockStepPrice
+      nlinarith
+
+/-- **The hashing of a list continues as its continuation on the accumulator**, at most each byte
+string's `jobStepPrice`, the continuation's captured values and `5`. -/
+theorem hashAll_continues {loopIdx resumeIdx hashIdx hresIdx : ℕ}
+    (hL : P[loopIdx]? = some (blocksLoopBody resumeIdx))
+    (hR : P[resumeIdx]? = some (blocksResumeBody loopIdx))
+    (hH : P[hashIdx]? = some (hashAllBody loopIdx hresIdx))
+    (hHR : P[hresIdx]? = some (hashResumeBody hashIdx))
+    (hX : Includes P xorBlockArrC.costDeps) (hT : Includes P toBlocksC.costDeps)
+    (hD : Includes P stateDigestC.costDeps) (st : KeccakState)
+    {j : ℕ} {us : List MachineValue} {out : MachineValue} {c : ℕ} :
+    ∀ (xs : List Bytes) (acc : List (Bytes × Digest)),
+      BodyContinues P f j (us ++ [encodeValue (hashAcc f st xs acc)]) out c →
+      ∃ c', BodyContinues P f hashIdx [.closure j us, encodeValue st, encodeValue xs,
+          encodeValue acc] out c' ∧
+        c' ≤ c + us.length + 5 + (xs.map jobStepPrice).sum := by
+  intro xs
+  induction xs with
+  | nil =>
+    intro acc ⟨v, p, hv, hc⟩
+    refine ⟨c + us.length + 5, ⟨v, p + us.length + 5, ?_, ?_⟩, by simp⟩
+    · obtain ⟨n, hn⟩ := hv
+      refine RunsBody.intro hH ((Runs.case (k := 0) (fs := []) (Runs.var rfl) rfl
+        (Runs.applyClosure (Runs.var rfl) (RunsList.cons (Runs.var rfl) RunsList.nil)
+          ⟨n, hn⟩)).cost_eq ?_)
+      simp only [List.length_nil, List.length_cons]
+      omega
+    · have := hc.shift (us.length + 5)
+      simpa [Nat.add_assoc] using this
+  | cons x xs ih =>
+    intro acc hk
+    obtain ⟨c₁, ⟨v₁, p₁, hv₁, hc₁⟩, hle⟩ :=
+      ih ((x, stateDigest (spongeWith f st (toBlocks x))) :: acc) hk
+    -- the resumption on the final state
+    have hds := stateDigestC.costSpec P hD (spongeWith f st (toBlocks x))
+    have hdc := stateDigestC.costEq P hD (spongeWith f st (toBlocks x))
+    have hres : BodyContinues P f hresIdx
+        ([.closure j us, encodeValue st, encodeValue xs, encodeValue acc, encodeValue x] ++
+          [encodeValue (spongeWith f (st) (toBlocks x))]) out (c₁ + 48) := by
+      refine ⟨v₁, p₁ + 48, ?_, ?_⟩
+      · obtain ⟨n, hn⟩ := hv₁
+        refine RunsBody.intro hHR ((Runs.call (RunsList.cons (Runs.var rfl) (RunsList.cons
+          (Runs.var rfl) (RunsList.cons (Runs.var rfl) (RunsList.cons (Runs.ctor (RunsList.cons
+            (Runs.ctor (RunsList.cons (Runs.var rfl) (RunsList.cons (Runs.call (RunsList.cons
+              (Runs.var rfl) RunsList.nil) hds) RunsList.nil))) (RunsList.cons (Runs.var rfl)
+                RunsList.nil))) RunsList.nil)))) ⟨n, hn⟩).cost_eq ?_)
+        simp only [List.length_cons, List.length_nil]
+        omega
+      · have := hc₁.shift 48
+        simpa using this
+    obtain ⟨c₂, ⟨v₂, p₂, hv₂, hc₂⟩, hle₂⟩ := blocksLoop_continues f hL hR hX (toBlocks x) st
+      (length_of_mem_toBlocks x) hres
+    have hts := toBlocksC.costSpec P hT x
+    have htc := toBlocks_cost P hT x
+    set tc := machineCost P toBlocksC.costIdx [encodeValue x]
+    refine ⟨c₂ + tc + 19, ⟨v₂, p₂ + tc + 19, ?_, ?_⟩, ?_⟩
+    · obtain ⟨n, hn⟩ := hv₂
+      refine RunsBody.intro hH ((Runs.case (k := 1) (fs := [encodeValue x, encodeValue xs])
+        (Runs.var rfl) rfl (Runs.call (RunsList.cons (Runs.closure (RunsList.cons (Runs.var rfl)
+          (RunsList.cons (Runs.var rfl) (RunsList.cons (Runs.var rfl) (RunsList.cons
+            (Runs.var rfl) (RunsList.cons (Runs.var rfl) RunsList.nil)))))) (RunsList.cons
+              (Runs.var rfl) (RunsList.cons (Runs.call (RunsList.cons (Runs.var rfl) RunsList.nil)
+                hts) RunsList.nil))) ⟨n, hn⟩)).cost_eq ?_)
+      simp only [List.length_cons, List.length_nil]
+      omega
+    · have := hc₂.shift (tc + 19)
+      simpa [Nat.add_assoc] using this
+    · rw [length_toBlocks] at hle₂
+      simp only [List.length_cons, List.length_nil, List.map_cons, List.sum_cons] at hle₂ ⊢
+      unfold jobStepPrice
+      omega
+
+end Runs
+
+end
+
+end Recursion.Prepare
