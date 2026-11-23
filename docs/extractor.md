@@ -36,38 +36,48 @@ In the theorem, `Unlisted` and a passing query over an incompletely listed word 
 
 ## The tree
 
-The *aggregation extractor* (`aggregationExtractor`, `Recursion/AggregationSoundness.lean`) is the salted tree extractor (`treeProgramOf`, `Recursion/ErasureTree/`) at the node extractor of the salted guest (`nodeExtractorOf`, `Recursion/NodeExtractor/`). Once for the tree it normalizes the output, computes the key's state and builds the index of the list under the keyed hash. Then it walks the tree with a table of the proofs met so far. At a new node it computes the statement's digest under the seed, extracts the node's execution, runs the guest's decoder on it, and visits the decoded children. It outputs the tree's distinct nodes (`saltedTreeExtractorExtracts`, within `saltedTreeBudget`, `RecursionStatement/Salted/TreeProgram.lean`).
+The extraction of the tree has two programs: a preparation, which asks for the permutation, and the tree extractor, which does not.
 
-On a tree of at most `proofs` distinct nodes and an output of size at most `size`, the tree extractor, the records writer and the records checker together take at most (`extraction_le`, `Recursion/Bounded/Extraction.lean`)
+**The preparation** (`preparationProgram`, `Recursion/Prepare/`) is an oracle program. It hashes with the sponge: it XORs a block of 136 bytes into the state on the machine and asks for the permutation at the result, one call a block. On the seed and the adversary's output it normalizes the output, then computes the key's state under the seed (two blocks), the keyed digests of the listed inputs of the lengths a Merkle inversion reads (64, 384 and 512 bytes), the digests of the root statement's two claim lists, and the root statement's digest under the seed. Its result is the *prepared output* (`preparedOutput`, `RecursionStatement/Salted/Statement.lean`): the root statement and proof, the key's state, the listed inputs of those lengths with their keyed digests, and the root statement's digest. With its calls answered by Keccak-f it computes the prepared output, within $2700 \cdot s + 300{,}000$ steps besides its calls on an output of size $s$, and it makes at most $\lfloor s/12 \rfloor + 7$ calls (`preparationPrepares`, pinned in `Recursion/Theorems.lean`).
+
+**The aggregation extractor** (`aggregationExtractor`, `Recursion/AggregationSoundness.lean`) is the salted tree extractor (`treeProgramOf`, `Recursion/ErasureTree/`) at the node extractor of the salted guest (`nodeExtractorOf`, `Recursion/NodeExtractor/`). It runs on the seed, a depth and the prepared output. Once for the tree it builds the index of the listed pairs: one merge sort by digest and length, which merges the entries of equal keys, into one sorted array (`buildIndex`, `Recursion/ErasureCost/Build.lean`). A lookup in it is one binary search, and it answers as leanVM's preimage index of the same pairs (`preimageIn_buildIndex`). Then the extractor walks the tree with a table of the proofs met so far. At the root it takes the statement's digest from the prepared output; at every other new node it computes the statement's digest under the seed on the machine. It extracts the node's execution, runs the guest's decoder on it, and visits the decoded children. It outputs the tree's distinct nodes (`saltedTreeExtractorExtracts`, within `saltedTreeBudget`, `RecursionStatement/Salted/TreeProgram.lean`).
+
+On a tree of at most `proofs` distinct nodes and an output of size at most `size`, the preparation's steps besides its calls, the tree extractor, the records writer and the records checker together take at most (`extraction_le`, `Recursion/Bounded/Extraction.lean`)
 
 ```lean
-extractionTime proofs size = (decoderBound + 2 ^ 54) * (proofs + 1) + 3 * 2 ^ 37 * proofs ^ 2 + 2 ^ 17 * size
+extractionTime proofs size =
+  (decoderBound + 2 ^ 54 - 2 ^ 51) * (proofs + 1) + 3 * 2 ^ 37 * proofs ^ 2 +
+    sizeUnitPrice (indexLevels size) * size
 ```
 
-- **A node** costs the guest decoder's $2^{52}$ (`decoderBound`, proved for the salted guest, [the theorem](theorem.md#the-guest)), the node extractor's $2^{54} - 2^{47}$, and less than $2^{41}$ more.
+- **A node** costs the guest decoder's $2^{52}$ (`decoderBound`, proved for the salted guest, [the theorem](theorem.md#the-guest)), the node extractor's $2^{54} - 2^{51} - 2^{47}$, and less than $2^{41}$ more.
 - **The table** of visited nodes, searched 16 times for each node entered, costs less than $3 \cdot 2^{37} \cdot \text{proofs}^2$.
-- **The output** costs at most 120,445 steps a unit of size: its normalization, the index of its list, the root statement's digest, the node extractor on the root proof and the checker's walk.
+- **The output** costs `sizeUnitPrice D` $= \lfloor (210 D + 11{,}858)/128 \rfloor + 4{,}900$ steps a unit of size, where the index has at most $2^D$ entries, $D = \lfloor \log_2(\text{size} + 2) \rfloor + 1$ (`indexLevels`). The first part is a listed input's share of the index, counted at one listed input for each 128 units of size (an input the index enters has size at least 130): 210 steps for each level of the merge sort, and 11,858 for its key and the merge of equal keys' entries (`buildIndexPrice`). The 4,900 are the preparation's steps (at most 2,700, `preparationPrice_le`), the node extractor on the root proof (1,589) and the checker's walk (576). At a size of at most $2^{99}$ this is at most 5,156 (`sizeUnitPrice_le`).
+
+The preparation's calls are not in the extraction time. In the reduction's time each of them costs the price of a call `c` ([the theorem](theorem.md#the-work)).
 
 ## The node extractor's price
 
 The node extractor (`nodeProgramOf`, with price `nodeBudget`) puts the replay, the backward pass and the run together.
 
-- At an index of at most 125 levels and a proof of size $s$, its price is at most $c + 1589\, s$, with $c \le 2^{54} - 2^{47}$ its price at a proof of size 0 at the largest program (`nodeBudget_le_deep`, `nodeConstDeep_le`).
+- At an index of at most $2^{125}$ entries and a proof of size $s$, its price is at most $k + 1589\, s$, with $k \le 2^{54} - 2^{51} - 2^{47}$ its price at a proof of size 0 at the largest program (`nodeBudget_le_deep`, `nodeConstDeep_le`).
 - Every proof the verifier accepts has size at most 706,579 (`acceptedProofSizeFigure`, `acceptedProofsWithin`): the verifier accepts only if the proof's stream and openings are consumed, and each opening has the commitment's shape (`acceptedProofShape`).
-- So on an accepted proof the price is below $2^{54}$.
+- So on an accepted proof the price is below $2^{54} - 2^{51}$.
 
 Its parts, each compiled to the cost machine, proved to compute what the extractor defines, and priced at the largest shape, a stack of $2^{30}$ rows (pinned in `Recursion/Theorems.lean`):
 
 | Part | Price | Theorem |
 |---|---|---|
 | The erasure decoder of the first level's lanes | $2^{47.1}$ | `erasureDecoderFigures` |
-| The inversion of the six committed words, index of 39 levels | $2^{48.2}$ | `erasureMarkedFigures` |
-| The backward pass with these inversions | $2^{48.9}$ | `erasureBackwardFigures` |
-| The index of the list for Keccak-256 | $3{,}402{,}130$ a listed input | `listedIndexPrice_39` |
+| A lookup in an index of at most $2^{39}$ entries | 7,111 | `erasureMarkedFigures` |
+| The inversion of the six committed words, through that index | $2^{45.1}$ | `erasureMarkedFigures` |
+| The backward pass with these inversions | $2^{47.8}$ | `erasureBackwardFigures` |
 | The verifier's phases before the opening | at most $2^{52}$ | `frontFigure` |
 | Reading the sizes and the layout; the bus balance | at most $2^{38}$; $2^{50}$ | `readSizesFigure`, `busFigure` |
 | The public-input phase for two digests | at most $2^{19}$ | `publicPhaseFigure` |
 | The bus's GKR walk; the table phase; the Keccak phase; ring switching | at most $2^{33}$; $2^{29}$; $2^{32}$; $2^{25}$ | `gkrWalkFigure`, `tablePhaseFigure`, `keccakPhaseFigure`, `ringSwitchFigure` |
 | The WHIR opening | at most $2^{40}$ | `whirOpeningFigure` |
+
+The index of $N \le 2^D$ listed pairs, built once for the tree, costs at most $N (210 D + 11{,}858) + 58$ (`setupCompiled`).
 
 leanVM's verifier program is written with continuations, so each phase is restated in state-passing form, proved equal to the program's run of the phase, and then compiled.

@@ -1,14 +1,14 @@
 # The games
 
-The four games of the hypothesis on Keccak, and the hypothesis itself. The [README](../README.md) gives the summary; [the salted leanVM](protocol.md) defines the salt, the seed $\sigma$ and the keyed hash $H_\sigma$.
+The four games of the hypotheses on Keccak, and the hypotheses themselves. The [README](../README.md) gives the summary; [the salted leanVM](protocol.md) defines the salt, the seed $\sigma$ and the keyed hash $H_\sigma$.
 
-## Records and their check
+## Games and their check
 
-A *player* is an oracle program ([the model](theorem.md#the-model-of-computation)). It receives the salt and its seed and outputs *records*, one part for each game (`Records`, `RecursionStatement/Salted/Games.lean`). A record names the strings to be hashed; the check computes the hashes itself. A game has no tree, no extractor and no recursion in it.
+A *game* (`Game`, `RecursionStatement/Salted/Comparison.lean`) has four parts: what a player outputs, how that output is read off the result of the player's run, when an output wins against a permutation `f` for a salt (`Wins`), and how many evaluations of `f` checking an output takes (`evaluations`). A *player* is an oracle program ([the model](theorem.md#the-model-of-computation)). It receives the salt and its seed and outputs *records* of the game's kind (`RecursionStatement/Salted/Games.lean`): collision records, a list of hash inputs with statements and proofs, batching records, or matrix records. A record names the strings to be hashed; the check computes the hashes itself. A game has no tree, no extractor and no recursion in it.
 
-Checking the records evaluates the permutation a known number of times (`Records.evaluations`): a Keccak-256 call counts its blocks of 136 bytes, a sponge call counts one, a verifier run counts leanVM's bound of 12,674 calls and the hashes of the proof's openings, and the seed's hash counts twice. That the check makes at most this many evaluations is proved (`RecordsCheckWithinEvaluations`, `RecursionStatement/Salted/Checks.lean`).
+Checking an output evaluates the permutation a known number of times. Every game counts the seed's evaluations (`seedEvaluations`: the seed's hash twice and the keyed hash of the input of leanVM's initial value) and then its own records': a Keccak-256 call counts its blocks of 136 bytes, a sponge call counts one, and a verifier run counts leanVM's bound of 12,674 calls and the hashes of the proof's openings. That the check of a player's records makes at most `Records.evaluations` evaluations, the seed's and those of each kind of record, is proved (`RecordsCheckWithinEvaluations`, `RecursionStatement/Salted/Checks.lean`).
 
-`game.Won f salt records` is the game's check with Keccak-f replaced by `f`: Keccak-256 is the sponge over `f` (`Game.WonFor`, `RecursionStatement/Salted/Comparison.lean`). At `f = keccakF` these are the games below (`won_keccak`, `Recursion/Bounded/Event.lean`).
+`game.Wins f salt output` is the game's check with Keccak-f replaced by `f`: Keccak-256 is the sponge over `f`, and Keccak-f is `f`. At `f = keccakF` these are the games below (`won_keccak`, `Recursion/Bounded/Event.lean`). The four games are `collisionGame`, `proofChallengeGame`, `batchingGame` and `membershipGame`, the definitions `collisionGameFor` and so on at the salted guest.
 
 ## The four games
 
@@ -17,7 +17,7 @@ A challenge is *bad* when it lets a false claim pass a check. The *share* of bad
 | Game | The player outputs | It wins when | Share of bad challenges |
 |---|---|---|---|
 | Collision (`WinsCollision`) | strings: listed inputs, statements, DA claims, DA roots | two different strings among them and the salt's own string have the same Keccak-256 digest, or one has the zero digest | none |
-| Proof challenges (`WinsProof`) | a list of hash inputs, and statements with proofs | the list has no collision under $H_\sigma$, the verifier accepts a proof with the hash answering only listed inputs, and a group of its challenges is bad ([below](#proof-challenges)) | $2^{-128}$ (`proofError`) |
+| Proof challenges (`WinsProof`) | a list of hash inputs, and statements with proofs | the list has no collision under $H_\sigma$, the verifier accepts a proof with the hash answering only listed inputs, and a group of its challenges is bad or an unsupported codeword passes the queries of a completely listed level ([below](#proof-challenges)) | $2^{-128}$ (`proofError`) |
 | Batching (`WinsBatching`) | at most 16 children of the bytecode's shape and batching hints of $\log_2 \lvert\text{bytecode}\rvert$ rounds | the challenge that combines the children's claims, or a round of the sumcheck after it, is bad | $17 \cdot 2^{-191}$ (`batchingError`) |
 | Membership (`WinsMembership`) | a DA root and a matrix | the matrix opens the claim derived from the root, and a row is not a codeword | at most $(2^{14} - 1) \cdot 2^{-192}$ (`membershipError`) |
 
@@ -51,7 +51,9 @@ The outer verifier accepts a DA root $R$ by squeezing a challenge $z$ from the s
 
 ## The bound against a random permutation
 
-The proof bounds each game against a uniformly random permutation, for an adversary with stored data. Such an adversary (`IdealAdversary`, `RecursionStatement/Salted/Comparison.lean`) stores bits computed from the whole permutation before the salt is drawn, then asks queries forwards and backwards; its queries and the check's evaluations together count toward `queries`. `game.idealAdvantage queries storedBits` is the best probability over the permutation and the salt that it wins.
+The proof bounds each game against a uniformly random permutation, for an adversary with stored data. These bounds are stated for the *local games* (`LocalGame`, `RecursionStatement/Salted/Comparison.lean`): the four games on a player's whole records (`Records`), which have one part for each game. The output of a game is mapped to records with the other parts empty (`GameOnRecords`, `Recursion/Bounded/Average.lean`).
+
+An adversary against a random permutation (`IdealAdversary G queries storedBits`) stores bits computed from the whole permutation before the salt is drawn. After the salt, on those bits, the salt and its seed, it asks at most `calls` queries forwards and backwards and outputs records, which count only if checking them takes at most `checking` evaluations, with `calls + checking ≤ queries`. `localGame.idealAdvantage G queries storedBits` is the best probability over the permutation and the salt that it wins.
 
 For $e = $ `queries` $\ge 1$ and $(S + 512)\, e \le 2^{250}$ (`Recursion/Bounded/IdealBounds.lean`):
 
@@ -62,22 +64,25 @@ For $e = $ `queries` $\ge 1$ and $(S + 512)\, e \le 2^{250}$ (`Recursion/Bounded
 
 `birthday` and `storedData` are defined in [the theorem](theorem.md#the-exact-theorem). The factors 2 and the `storedData` term are the price of the stored bits. [Evidence](evidence.md) has the results these rest on.
 
-## The hypothesis
+## The hypotheses
 
 ```lean
-hKeccak : ∀ (game : Game) (time bits : ℕ),
-  game.advantage keccakF time bits ≤ 2 * 𝔼[f | game.advantage f time bits]
+def KeccakAsHardAsRandom (c : ℕ) (game : Game) : Prop :=
+  ∀ time bits : ℕ,
+    game.advantage c keccakF time bits ≤ 2 * 𝔼[f | game.advantage c f time bits]
 ```
 
-- `game.advantage f time bits` is the largest probability, over the salt, with which an oracle program of at most `bits` bits wins `game` against `f` (`Game.advantageFor`). The program's records count only if its run and the check's evaluations together take at most `time` steps (`OracleProgram.checkedOutputFor`).
+The end theorem takes this property for each of the four games, at the same price of a call `c` (`hCollision`, `hProof`, `hBatching`, `hMembership`).
+
+- `game.advantage c f time bits` is the largest probability, over the salt, with which an oracle program of at most `bits` bits wins `game` against `f`, a call at `c` steps (`Game.advantageFor`). The program's output counts only if its run and `c` steps for each evaluation of checking the output together take at most `time` steps (`OracleProgram.checkedOutputFor`).
 - `𝔼[f | …]` is the average over all permutations of the 1600-bit state (`permutationAverage`).
-- The two sides use the same definition, the same programs, the same time and the same length. The supremum is taken for each permutation separately, so on each side a program may carry data computed from that permutation.
+- The two sides use the same definition, the same programs, the same time, the same length and the same `c`. The supremum is taken for each permutation separately, so on each side a program may carry data computed from that permutation.
 - The factor 2 is there because a fixed permutation can be above the average by chance.
-- The proof bounds the average by the ideal advantage at `time / 2 + time` queries and `bits + 1` stored bits: the stored bits are the best program for the permutation (`average_le_idealAdvantage`).
+- The proof bounds the average by the ideal advantage of the game's local game at `time / (c + 1) + time / c` queries and `bits + 1` stored bits: the stored bits are the best program for the permutation, which makes at most `time / (c + 1)` calls and whose output is checked within `time / c` evaluations (`average_le_idealAdvantage`).
 
-What it assumes: Keccak-f is not much easier than an average permutation for these four games. The shares of bad challenges, the bounds against a random permutation and the cost of evaluations are proved, not assumed.
+What they assume: Keccak-f is not much easier than an average permutation for these four games. Read as a statement about all computations, a choice of `c` also assumes that Keccak-f is not computed on the machine in fewer than `c` steps ([README](../README.md#the-price-of-a-call)). The shares of bad challenges, the bounds against a random permutation and the counts of evaluations are proved, not assumed.
 
-A point of care: leanVM proves Keccak evaluations inside its proofs, so whether a history is doomed depends on Keccak-f evaluated on committed rows. In `game.Won f` the permutation `f` replaces Keccak-f in the hashing and in the challenges, while doom stays the fixed predicate of the verifier's certificate, which reads the fixed Keccak-f (`seededSecondDigest`, `RecursionStatement/SecondDigest/Seeded.lean`). Both sides of the hypothesis use this same fixed doom. The hypothesis therefore also asserts that the Keccak-f inside doom gives a program no help against the Keccak-f that computes the challenges; [evidence](evidence.md#the-keccak-f-inside-doom) has what is proved about it.
+A point of care: leanVM proves Keccak evaluations inside its proofs, so whether a history is doomed depends on Keccak-f evaluated on committed rows. In `game.Wins f` the permutation `f` replaces Keccak-f in the hashing and in the challenges, while doom stays the fixed predicate of the verifier's certificate, which reads the fixed Keccak-f (`seededSecondDigest`, `RecursionStatement/SecondDigest/Seeded.lean`). Both sides of each hypothesis use this same fixed doom. The hypothesis on the proof-challenge game therefore also asserts that the Keccak-f inside doom gives a program no help against the Keccak-f that computes the challenges; [evidence](evidence.md#the-keccak-f-inside-doom) has what is proved about it.
 
 ## Awareness
 

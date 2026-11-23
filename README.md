@@ -42,11 +42,11 @@ In words: a program that is fixed before the salt is drawn cannot, except with s
 
 Proved figures, for an adversary that can afford $2^{60}$ Keccak evaluations (`time = c * 2 ^ 60`):
 
-| Proofs in the tree | About as many signatures | Bound at `c = 16` | Bound at `c = 2 ^ 10` |
-|---|---|---|---|
-| 40 | 30,000 | $2^{-63}$ | $2^{-63}$ |
-| 273 | | $2^{-63}$ | $2^{-63}$ |
-| 1,300 | 900,000 | $2^{-62}$ | $2^{-63}$ |
+| Proofs in the tree | About as many signatures | Output size at most | Bound at `c = 16` | Bound at `c = 2 ^ 10` |
+|---|---|---|---|---|
+| 40 | 30,000 | $2^{45}$ | $2^{-63}$ | $2^{-63}$ |
+| 273 | | $2^{48}$ | $2^{-63}$ | $2^{-63}$ |
+| 1,300 | 900,000 | $2^{50}$ | $2^{-62}$ | $2^{-63}$ |
 
 ## Why recursion needs its own theory
 

@@ -7,22 +7,28 @@ The end theorem with every name it shows, the model of computation, the exact fo
 `aggregationSoundness`, in `Recursion/AggregationSoundness.lean`:
 
 ```lean
-theorem aggregationSoundness
-    -- Keccak-f is at most twice as easy as the average permutation, in each of the four games,
-    -- for programs of the same running time and length.
-    (hKeccak : ∀ (game : Game) (time bits : ℕ),
-      game.advantage keccakF time bits ≤ 2 * 𝔼[f | game.advantage f time bits])
+/-- Keccak-f is at most twice as easy as the average permutation in `game`,
+for programs of the same running time and length, at `c` steps a call. -/
+def KeccakAsHardAsRandom (c : ℕ) (game : Game) : Prop :=
+  ∀ time bits : ℕ,
+    game.advantage c keccakF time bits ≤ 2 * 𝔼[f | game.advantage c f time bits]
+
+theorem aggregationSoundness (c : ℕ) (hc : 16 ≤ c)
+    (hCollision : KeccakAsHardAsRandom c collisionGame)
+    (hProof : KeccakAsHardAsRandom c proofChallengeGame)
+    (hBatching : KeccakAsHardAsRandom c batchingGame)
+    (hMembership : KeccakAsHardAsRandom c membershipGame)
     (A : OracleProgram) (time proofs size : ℕ)
-    (hWork : time + 2 ^ 52 * proofs + 2 ^ 14 * size ≤ 2 ^ 100) (hBits : A.bits ≤ 2 ^ 100)
-    (hProofs : proofs ≤ 2 ^ 15) :
-    Pr[salt | ∃ output ∈ A.output keccakF salt time,
+    (hWork : (time + 2 ^ 55 * proofs + 2 ^ 12 * size) / c + 2 ^ 25 * proofs + 2 * size ≤ 2 ^ 100)
+    (hBits : A.bits ≤ 2 ^ 100) (hProofs : proofs ≤ 2 ^ 15) :
+    Pr[salt | ∃ output ∈ A.output c keccakF salt time,
         RootAccepted salt output ∧ Aware salt output ∧
         proofCount salt output ≤ proofs ∧ output.size ≤ size ∧
         ¬ WitnessesExtracted salt output] ≤
-      (time + 2 ^ 52 * proofs + 2 ^ 14 * size) * 2⁻¹ ^ 122
+      ((time + 2 ^ 55 * proofs + 2 ^ 12 * size) / c + 2 ^ 25 * proofs + 2 * size) * 2⁻¹ ^ 124
 ```
 
-In words: suppose that Keccak-f is, in each of four small games, at most twice as easy to beat as an average permutation. Take any program `A` that runs for at most `time` steps and outputs an aggregated proof with a list of hash inputs, and draw the salt at random. Then the following is unlikely: the outer check accepts the output, the list covers what the proofs rely on, the tree of proofs has at most `proofs` nodes, and still the extractor does not find a valid signature for some claim, or the data for the DA root. Its probability is at most the last line: $2^{-122}$ for each step of the adversary, and terms for the extractor's own work.
+In words: fix a price `c` of at least 16 steps for a call to the permutation, and suppose that Keccak-f is, in each of four small games, at most twice as easy to beat as an average permutation at that price. Take any program `A` that runs for at most `time` steps and outputs an aggregated proof with a list of hash inputs, and draw the salt at random. Then the following is unlikely: the outer check accepts the output, the list covers what the proofs rely on, the tree of proofs has at most `proofs` nodes, and still the extractor does not find a valid signature for some claim, or the data for the DA root. Its probability is at most the last line: $2^{-124}$ for each Keccak evaluation the adversary can afford, `time / c`, and terms for the extractor's own work.
 
 The theorem is about one aggregation program, the salted guest, which is fixed inside these names. Each name is the definition for a general guest (its name ending in `For`) at the salted guest, in `RecursionStatement/AggregationSoundness.lean`. Likewise the theorem is the form for a general correct guest (`aggregationSoundness_of_correct`, `Recursion/Bounded/Soundness.lean`) at the salted guest.
 
@@ -32,8 +38,9 @@ The theorem is about one aggregation program, the salted guest, which is fixed i
 |---|---|---|
 | `Permutation`, `keccakF` | A function of Keccak's 1600-bit state; Keccak-f[1600] is one. | `RecursionStatement/Salted/OracleProgram.lean` |
 | `OracleProgram` | A program of leanVM's cost machine that may ask for the permutation ([below](#the-model-of-computation)). | same |
+| `c` | The price of a call: the steps one call to the permutation costs a program ([below](#the-model-of-computation)). | same (`callPrice`) |
 | `A.bits` | The length of the program's binary encoding, in which every number of the program is written out (`MachineProgram.bits`). | fork, `LeanVM/Salted/ProgramCode.lean` |
-| `A.output f salt time` | The program run on the salt and its seed, with its calls answered by `f`; its result parsed, if the run takes at most `time` steps, and nothing otherwise. | `RecursionStatement/Salted/OracleProgram.lean` |
+| `A.output c f salt time` | The program run on the salt and its seed, with its calls answered by `f` at `c` steps each; its result parsed, if the run takes at most `time` steps, and nothing otherwise. | `RecursionStatement/Salted/OracleProgram.lean` |
 | `Pr[salt \| E]` | The probability that a uniformly random 256-bit salt has the property `E`. | |
 | `output` | An `AdversaryOutput`: a root statement, a root proof, a list of hash inputs, a DA root if any, and `output.size`, the size of the output value (one for each constructor, array and closure, and one for each 64-bit limb of a number). | `RecursionStatement/Salted/Event.lean` |
 | `RootAccepted salt output` | The outer check of an aggregated proof, with $\sigma$ the salt's seed. Three things hold: the verifier accepts the root proof, with the root statement's digest and $\sigma$ as its two public inputs and all hashing under $\sigma$; the claim about the bytecode that the statement leaves to the outer verifier holds of the guest's bytecode; and the statement's DA digest is the one the outer verifier expects for the DA root. | same |
@@ -41,75 +48,79 @@ The theorem is about one aggregation program, the salted guest, which is fixed i
 | `Aware salt output` | The list covers what the proofs rely on. At every node of the extracted tree, the verifier still accepts when the hash answers only the listed inputs; and at every level at which an unsupported codeword passes the queries, the list holds every column of the level's committed word ([the games](games.md#awareness)). | `RecursionStatement/Salted/Event.lean` |
 | `proofCount salt output` | The number of distinct nodes of the extracted tree, infinite for an infinite tree. | same |
 | `WitnessesExtracted salt output` | Every leanXMSS and leanSPHINCS claim of the root statement has, at some node, a raw signature that verifies; and for a DA root, some node's matrix opens the claim derived from the root, with Reed–Solomon codewords as rows. | same |
-| `Game`, `game.advantage f time bits` | The four games and the best probability of winning one ([the games](games.md)). | `RecursionStatement/Salted/Comparison.lean` |
-| `𝔼[f \| X]` | The average of `X` over all permutations of the 1600-bit state. | same |
+| `Game`, `collisionGame`, `proofChallengeGame`, `batchingGame`, `membershipGame` | What a game is, and the four games ([the games](games.md)). | `RecursionStatement/Salted/Comparison.lean`, `RecursionStatement/AggregationSoundness.lean` |
+| `game.advantage c f time bits` | The best probability of winning a game against `f` at `c` steps a call ([the games](games.md#the-hypotheses)). | same |
+| `KeccakAsHardAsRandom c game` | The hypothesis on Keccak for one game, shown above. | `RecursionStatement/AggregationSoundness.lean` |
+| `𝔼[f \| X]` | The average of `X` over all permutations of the 1600-bit state. | `RecursionStatement/Salted/Comparison.lean` |
 
 ## The model of computation
 
 An oracle program is a program of leanVM's cost machine, the machine on which leanVM's own extractor and decoders are written and priced.
 
 - **A run** is a sequence of rounds. A round is a run of the machine and ends with a value: the result, or a call. A call is a query, forward or backward at a state, and a continuation. A forward query at $x$ is answered with $f(x)$, a backward query at $y$ with a preimage of $y$ under $f$. The next round applies the continuation to the answer.
-- **A step** is the machine's unit of price. A round costs its price on the machine. A call costs one step, plus one step for each value its continuation captures, which is what the machine charges for applying a closure.
-- **The time** is the sum of these. Since each call costs at least one step, a program makes at most `time` permutation evaluations, whether it asks for them or computes Keccak-f itself. Nothing is assumed about what one evaluation of Keccak-f costs.
-- **The input** is the salt and its seed, computed with `f`. The run does not pay for the seed; in a game, the check counts its hash.
+- **A step** is the machine's unit of price. A round costs its price on the machine, which is at least one step. A call costs `c` steps, the price of a call, and one step for each value its continuation captures, which is what the machine charges for applying a closure (`continueRun`). So each call costs a program at least `c + 1` steps, and a program of `time` steps makes at most `time / (c + 1)` calls.
+- **The price of a call** `c` is a parameter of the model. `aggregationSoundness` holds at every `c` from 16 on, `aggregationSoundnessExact` at every `c` from 1 on. Nothing is assumed or proved about what an evaluation of Keccak-f costs on the machine: a program that computes it pays the machine's price for it. Who reads the theorem at a price `c` as a statement about all computations assumes that Keccak-f is not computed on the machine in fewer than `c` steps; the [README](../README.md#the-price-of-a-call) says what a choice of `c` means.
+- **The input** is the salt and its seed, computed with `f`. The run does not pay for the seed; in a game, the check counts its evaluations.
+- **In a game**, a program's output counts only if the run's steps and `c` steps for each evaluation of checking the output are together at most `time` (`checkedOutputFor`, `RecursionStatement/Salted/Comparison.lean`).
 
-The same programs, with the same two resources `time` and `bits`, run against Keccak-f and against a random permutation.
+The same programs, with the same two resources `time` and `bits` and the same `c`, run against Keccak-f and against a random permutation.
 
 ## The three range hypotheses
 
-They let the exact bound be rounded to one line (`exact_le_line`).
+They let the exact bound be rounded to one line (`exact_le_line`, `Recursion/Bounded/Assembly.lean`).
 
-- `hWork` keeps the work at most $2^{106}$ (`aggregationWork_le`), within the $2^{120}$ that the exact bound needs, and small enough that the `birthday` term, quadratic in the work, fits in the rounding.
+- `hWork` keeps the work at most $2^{106}$ (`aggregationWork_le`), within the $2^{117}$ that the exact bound needs, and small enough that the `birthday` term, quadratic in the work, fits in the rounding. It also keeps the size at most $2^{99}$, at which a unit of size costs the extraction at most 5,156 steps (`sizeUnitPrice_le`).
 - `hBits` keeps the `storedData` term within the rounding.
-- `hProofs` keeps the extractor's table of visited proofs, a term in `proofs²`, below the term linear in `proofs`. A larger bound on `proofs` goes with a larger coefficient, $2^{55}$ at $2^{19}$.
+- `hProofs` keeps the extractor's table of visited proofs, a term in `proofs²`, within the term linear in `proofs`.
 
-At `proofs = 0` the event is empty, because the root is a node of the extracted tree (`event_empty_of_zero`).
+The rounding also uses `c ≥ 16`, and that the salted guest's seed takes at most $2^{21}$ evaluations (`seedEvaluations_saltedGuest`), which the term in `proofs` absorbs. At `proofs = 0` the event is empty, because the root is a node of the extracted tree (`event_empty_of_zero`).
 
 ## The exact theorem
 
-`aggregationSoundnessExact` has the same hypothesis on Keccak and the same event, for any number of proofs, with `hWork : aggregationWork time proofs size ≤ 2 ^ 120` and `hBits : A.bits ≤ 2 ^ 100`. Its bound is
+`aggregationSoundnessExact` holds at every `c ≥ 1`, with the same four hypotheses on Keccak at `c` and the same event, for any number of proofs, with `hWork : aggregationWork c time proofs size ≤ 2 ^ 117` and `hBits : A.bits ≤ 2 ^ 100`. Its bound is
 
 ```lean
 4 * work * (2⁻¹ ^ 128 + 2⁻¹ ^ 177) + 88 * birthday work + 8 * storedData (A.bits + extractorBits) work
 ```
 
-with `work = aggregationWork time proofs size`. Its terms:
+with `work = aggregationWork c time proofs size` ([below](#the-work)). Its terms:
 
-- **The share of bad challenges.** $2^{-128}$ is the share of bad challenges in a proof's groups. $2^{-177}$ bounds the shares for the batching and the membership test, $17 \cdot 2^{-191} + (2^{14} - 1) \cdot 2^{-192}$, and absorbs the at most 440 bits that the reduction adds beyond `A.bits + extractorBits`. The factor 4 is the 2 of the hypothesis times the 2 of the bound against a random permutation with stored data.
-- **`birthday e`** is $e^2 (2^{-256} + 2^{-508})$: the chance that among $e$ evaluations two outputs agree on the 256 bits of a digest, or two states on the 512 bits a digest does not show. The collision game contributes it twice, each challenge game fourteen times, and the hypothesis doubles the sum: $2 \cdot (2 + 3 \cdot 14) = 88$.
-- **`storedData S e`** is $25 (S + 512)\, e \cdot 2^{-256}$: what $S$ bits computed from the whole permutation before the salt can add to a game's chance. It comes from the transfer of Coretti, Dodis and Guo from stored bits to values of the permutation fixed in advance. Each of the four games contributes it once, doubled by the hypothesis. `extractorBits` is the bits the reduction adds to the adversary's program: the extractor's, the records writer's and the records checker's code and the reduction's entry (`oracleReductionBits`). It is at most $2^{65}$.
+- **The share of bad challenges.** $2^{-128}$ is the share of bad challenges in a proof's groups. $2^{-177}$ bounds the shares for the batching and the membership test, $17 \cdot 2^{-191} + (2^{14} - 1) \cdot 2^{-192}$, and absorbs the at most 440 bits that the reduction adds beyond `A.bits + extractorBits`. The factor 4 is the 2 of the hypotheses times the 2 of the bound against a random permutation with stored data.
+- **`birthday e`** is $e^2 (2^{-256} + 2^{-508})$: the chance that among $e$ evaluations two outputs agree on the 256 bits of a digest, or two states on the 512 bits a digest does not show. The collision game contributes it twice, each challenge game fourteen times, and the hypotheses double the sum: $2 \cdot (2 + 3 \cdot 14) = 88$.
+- **`storedData S e`** is $25 (S + 512)\, e \cdot 2^{-256}$: what $S$ bits computed from the whole permutation before the salt can add to a game's chance. It comes from the transfer of Coretti, Dodis and Guo from stored bits to values of the permutation fixed in advance. Each of the four games contributes it once, doubled by the hypotheses. `extractorBits` is the bits the reduction adds to the adversary's program: the code of the preparation, of the extractor, of the records writer and of the records checker, the reduction's entry, resumption, finish and rest, and the index at which the adversary's program is placed (`oracleReductionBits`). It is at most $2^{65}$.
 
 All are in `RecursionStatement/Salted/Statement.lean` and `Recursion/AggregationSoundness.lean`.
 
 ## The work
 
-`work` is the reduction's time and half of it (`aggregationWork`, `Recursion/Bounded/Assembly.lean`). The reduction's time (`reductionTime`, `Recursion/Bounded/Event.lean`) is
+`work` is the reduction's time $T$ divided by `c + 1` and by `c`: $\lfloor T/(c+1) \rfloor + \lfloor T/c \rfloor$ (`aggregationWorkFor`, `Recursion/Bounded/Assembly.lean`). The first quotient bounds the calls the reduction makes, each at least `c + 1` steps; the second bounds the evaluations of checking its records, `c` steps each. The proof bounds the two separately. The reduction's time (`reductionTime G c time proofs size`, `Recursion/Bounded/Event.lean`) is
 
-- $19/2$ steps for each step of the adversary: the reduction forwards each of the adversary's calls at 17 steps;
-- the extraction time (`extractionTime`, `Recursion/Bounded/Extraction.lean`): $(2^{52} + 2^{54})$ for each proof and once more, the guest decoder's bound and the extraction of one proof with its visit; $3 \cdot 2^{37} \cdot \text{proofs}^2$ for the table of visited proofs; and $2^{17}$ for each unit of the output's size, for its normalization, the index of its list and the root's extraction;
-- the bound on the records' weight, $2^{25} \cdot \text{proofs} + 3 \cdot \text{size} + 12$, and $2^{34}$ for checking the records and the seed.
+- $\lfloor (c + 18) \cdot \text{time} / (c + 1) \rfloor$ for the adversary's run: each of its calls costs it at least `c + 1` steps, and the reduction, which passes the call on, 17 more;
+- the extraction time (`extractionTime`, `Recursion/Bounded/Extraction.lean`), the steps of the preparation besides its calls and of the tree extractor, the records writer and the records checker, which make no calls: $(\text{decoderBound} + 2^{54} - 2^{51})$ for each proof and once more, the guest decoder's bound and the extraction of one proof with its visit; $3 \cdot 2^{37} \cdot \text{proofs}^2$ for the table of visited proofs; and `sizeUnitPrice (indexLevels size)` for each unit of the output's size, at most 5,156, for the preparation, the index of the listed pairs, the root's extraction and the checker's walk ([the extractor](extractor.md#the-tree));
+- 17 steps for the reduction's entry and finish;
+- `c` steps for each evaluation of checking the records and for each call of the preparation: the records' bound $2^{25} \cdot \text{proofs} + 3 \cdot \text{size} + 12$ (`recordsBound`), the seed's evaluations (`seedEvaluations`, at most $2^{21}$ for the salted guest), and the preparation's calls, at most $\lfloor \text{size}/12 \rfloor + 7$ (`preparationCallsBound`).
 
-The half is there because the proof splits the reduction's time into at most half of it in calls and all of it in checking.
+Under the range hypotheses, $(2^{12} + 1) \cdot c \cdot \text{work} \le 2^{14} \cdot (\text{time} + 2^{55} \cdot \text{proofs} + 2^{12} \cdot \text{size} + c \cdot (2^{25} \cdot \text{proofs} + 2 \cdot \text{size}))$ (`aggregationWork_mul_le`), which gives the line of the theorem.
 
 ## How the proof goes
 
-1. **The reduction.** A program runs the adversary, passes on each of its calls, runs the extractor on its output and writes records of the extracted proofs. On the event, its records win one of the four games against Keccak-f within the reduction's time (`event_wins`).
-2. **The hypothesis.** Each game is won with at most the advantage against Keccak-f, so with at most twice the average advantage.
-3. **The average.** The average advantage is at most the advantage of an adversary against a random permutation with `bits + 1` stored bits: it stores the best program for the permutation and runs it (`average_le_idealAdvantage`, `Recursion/Bounded/Average.lean`).
+1. **The reduction.** A program runs the adversary and passes on each of its calls. On the adversary's output it runs the preparation, which asks for Keccak-f to hash the key, the listed inputs, the root statement's claim lists and the root statement; then the tree extractor on the prepared output; then it writes records of the extracted proofs and checks them. On the event, one game's part of its records wins that game against Keccak-f within the reduction's time (`event_wins`).
+2. **The hypotheses.** Each game is won with at most the advantage against Keccak-f at the reduction's time and bits, so with at most twice the average advantage.
+3. **The average.** The average advantage is at most the advantage of an adversary against a random permutation in the game on whole records (`LocalGame`), with `time / (c + 1) + time / c` queries and checking evaluations and `bits + 1` stored bits: it stores the best program for the permutation and runs it (`average_le_idealAdvantage`, `Recursion/Bounded/Average.lean`).
 4. **A random permutation.** The four advantages against a random permutation are bounded by proved theorems (`idealAdvantage_collision_le`, `idealAdvantage_challenge_le`, `Recursion/Bounded/IdealBounds.lean`; [evidence](evidence.md)). Their sum is the exact bound.
 
-## Where the six bits go
+## Where the four bits go
 
-The line to compare with is `time * 2⁻¹ ^ 128`, what `time` attempts with uniformly random challenges achieve against one proof. In the exact bound the adversary's time has the coefficient $4 \cdot \frac{3}{2} \cdot \frac{19}{2} = 57 < 2^6$:
+The line to compare with is `(time / c) * 2⁻¹ ^ 128`, what `time / c` evaluations achieve as attempts with uniformly random challenges against one proof. In the exact bound the adversary's time enters through `4 * work`, and its part of `work` is about $\frac{c + 18}{c + 1} \cdot \frac{2c + 1}{c + 1} \cdot \frac{\text{time}}{c}$. The coefficient of `time / c` is therefore about $4 \cdot \frac{c + 18}{c + 1} \cdot \frac{2c + 1}{c + 1}$: 15.5 at `c = 16` and 8.1 at `c = 2 ^ 10`, below $2^4$ for every `c ≥ 16`.
 
 | Factor | Bits | Source |
 |---|---|---|
-| 2 | 1 | the hypothesis |
+| 2 | 1 | the hypotheses |
 | 2 | 1 | the bound against a random permutation with stored data |
-| 19/2 | 3.25 | the reduction forwards each call at 17 steps |
-| 3/2 | 0.58 | the split of the reduction's time into calls and checking |
+| $\frac{2c + 1}{c + 1}$ | below 1 | the split of the reduction's time into calls and checking |
+| $\frac{c + 18}{c + 1}$ | at most 1 for `c ≥ 16`, 0.02 at `c = 2 ^ 10` | the reduction passes on each call at 17 steps |
 
-The last two are slack of the proof, not of the protocol. The extractor's time is counted like the adversary's, so the bound does not fall below $(2^{52} \cdot \text{proofs} + 2^{14} \cdot \text{size}) \cdot 2^{-122}$.
+The last two are slack of the proof, not of the protocol. The extractor's steps are divided by `c` like the adversary's, and the evaluations of checking count in full, so the bound does not fall below $((2^{55} \cdot \text{proofs} + 2^{12} \cdot \text{size}) / c + 2^{25} \cdot \text{proofs} + 2 \cdot \text{size}) \cdot 2^{-124}$.
 
 ## The guest
 
@@ -123,12 +134,12 @@ The theorem has no hypothesis about the aggregation program. The salted guest is
 
 ## The figures
 
-`aggregationFigures` evaluates the bound for an adversary of at most $2^{100}$ bits running $2^{60}$ steps:
+`aggregationFigures` evaluates the bound at `c = 16` and at `c = 2 ^ 10`, for an adversary of at most $2^{100}$ bits that can afford $2^{60}$ evaluations, `time = c * 2 ^ 60`:
 
-| Proofs at most | Output size at most | Bound |
-|---|---|---|
-| 40 | $2^{45}$ | $2^{-61}$ |
-| 273 | $2^{48}$ | $2^{-59}$ |
-| 1,300 | $2^{50}$ | $2^{-57}$ |
+| Proofs at most | Output size at most | Bound at `c = 16` | Bound at `c = 2 ^ 10` |
+|---|---|---|---|
+| 40 | $2^{45}$ | $2^{-63}$ | $2^{-63}$ |
+| 273 | $2^{48}$ | $2^{-63}$ | $2^{-63}$ |
+| 1,300 | $2^{50}$ | $2^{-62}$ | $2^{-63}$ |
 
-At $2^{60}$ steps the single-proof line is $2^{-68}$. In the last two rows the extractor's terms, $2^{52} \cdot \text{proofs} + 2^{14} \cdot \text{size}$, exceed the adversary's time.
+At $2^{60}$ evaluations the single-proof line is $2^{-68}$. At `c = 16` and 1,300 proofs the extractor's term $2^{55} \cdot \text{proofs} / c$ exceeds the adversary's $2^{60}$ evaluations; in the other rows it does not.

@@ -1,14 +1,14 @@
 # Evidence
 
-What is proved when Keccak-f is replaced by a uniformly random permutation, how it enters the theorem, and what separates the hypothesis on Keccak from a theorem. The [README](../README.md) gives the summary.
+What is proved when Keccak-f is replaced by a uniformly random permutation, how it enters the theorem, and what separates the hypotheses on Keccak from a theorem. The [README](../README.md) gives the summary.
 
-In short: each of the four games is proved hard against a random permutation, also for an adversary that stored data about the permutation in advance. That part of the argument is a theorem. The step from a random permutation to Keccak-f is the hypothesis, and the last section says what it leaves unproved.
+In short: each of the four games is proved hard against a random permutation, also for an adversary that stored data about the permutation in advance. That part of the argument is a theorem. The step from a random permutation to Keccak-f is assumed in the hypotheses, and the last section says what they leave unproved.
 
 In this page $\pi$ is a uniformly random permutation of the 1600-bit state, Keccak-256 is the sponge over $\pi$, an adversary asks $\pi$ and $\pi^{-1}$ at most $Q$ times, and $e = Q + w$, with $w$ the evaluations of checking its records.
 
 ## The games against a random permutation
 
-These theorems are part of the proof of the end theorem. They bound the four games' ideal advantages (`Game.idealAdvantage`, [the games](games.md#the-bound-against-a-random-permutation)), and through the hypothesis's average they bound the event.
+These theorems are part of the proof of the end theorem. They bound the four local games' ideal advantages (`LocalGame.idealAdvantage`, [the games](games.md#the-bound-against-a-random-permutation)), and through the average in the hypotheses they bound the event.
 
 They are proved in three steps, each pinned in `Recursion/IdealTheorems.lean` with Lean's three axioms:
 
@@ -30,7 +30,7 @@ The list is read off chains because the list read as leanVM's extractor reads a 
 
 ## The Keccak-f inside doom
 
-leanVM proves Keccak-f inside its own proofs, in two segments of twelve rounds, and commits to the input states and to the states between the segments. Its doom, which defines the bad challenges of the proof-challenge game, evaluates Keccak-f on committed rows. In every game, at Keccak-f and at a random permutation alike, this doom stays the fixed one ([the games](games.md#the-hypothesis)). The following results are about it, for leanVM's verifier with one public input; they are not statements about Keccak and do not enter the theorem.
+leanVM proves Keccak-f inside its own proofs, in two segments of twelve rounds, and commits to the input states and to the states between the segments. Its doom, which defines the bad challenges of the proof-challenge game, evaluates Keccak-f on committed rows. In every game, at Keccak-f and at a random permutation alike, this doom stays the fixed one ([the games](games.md#the-hypotheses)). The following results are about it, for leanVM's verifier with one public input; they are not statements about Keccak and do not enter the theorem.
 
 - leanVM's doom is computed with the two segments as parameters (`doomAt`, `RecursionStatement/Doom.lean`). It reads them at most at $2^{37}$ states, computed from the history at a boundary (`segmentKeysBound`), and along a group only at those states (`segmentDoomReadsKeys`). At Keccak's segments it decides leanVM's doom on reachable histories (`splitDoomDecides`).
 - At any two functions in place of the segments, bijective or not, a group's escape from a doomed reachable boundary, discounted by the proof of work, is at most $2^{-128}$ (`segmentDoomSparse`).
@@ -40,10 +40,11 @@ leanVM proves Keccak-f inside its own proofs, in two segments of twelve rounds, 
 
 Two published attacks break the Fiat–Shamir transform for every concrete hash function by making a statement compute its own challenge: through uncommitted computation deep enough to evaluate the hash [KRS25], and through a hashed program that generates the statement [Fen26]. A fact that bears on their preconditions is proved for leanVM's verifier with one public input: in every run, each challenge is the sponge's output on everything absorbed before it, and both halves of every earlier commitment's root are among what was absorbed (`verifier_root_absorbed_before_challenge`, `Recursion/RootGuard.lean`).
 
-## What separates the hypothesis from a theorem
+## What separates the hypotheses from a theorem
 
-- **Keccak-f is one fixed permutation.** The theorems above are about a uniformly random permutation. An average over permutations does not bound the advantage at one particular permutation. The hypothesis assumes that at Keccak-f it is at most twice the average.
-- **The doom is fixed.** The hypothesis also covers the relation between the Keccak-f inside doom and the permutation that computes the challenges, which the random-permutation model does not see.
+- **Keccak-f is one fixed permutation.** The theorems above are about a uniformly random permutation. An average over permutations does not bound the advantage at one particular permutation. The hypotheses assume that at Keccak-f it is at most twice the average.
+- **The doom is fixed.** The hypothesis on the proof-challenge game also covers the relation between the Keccak-f inside doom and the permutation that computes the challenges, which the random-permutation model does not see.
+- **The price of a call.** Nothing about what Keccak-f costs to compute on the machine is proved. Read as a statement about all computations, the theorem at a price `c` assumes that Keccak-f is not computed in fewer than `c` steps ([README](../README.md#the-price-of-a-call)).
 - **Awareness** is an assumption about provers. It is proved against a random permutation for the records of one game and the list read off queries, not for the extracted tree and the list an adversary outputs.
 
 ## References

@@ -30,8 +30,9 @@
 Its authors proved, in Lean~4, that one proof is knowledge sound when Keccak-f is a random permutation.
 That does not cover recursion: a recursive statement says that a program which \emph{computes} Keccak accepted a proof, and a program cannot query an oracle.
 We prove, in Lean~4 and on top of their formalization, a soundness bound for a Lean model of leanVM's aggregation with Keccak-f a fixed function and one change to the protocol: a uniformly random salt is published, and the seed derived from it keys every hash on data the adversary chooses.
-For an adversary that runs $t$ steps, is aware of the hash inputs its proofs rely on, and outputs a root proof whose extracted tree has at most $n$ proofs and whose output has size at most $s$, the probability over the salt that the root is accepted while the extractor misses a witness is at most $(t + 2^{52} n + 2^{14} s)\cdot 2^{-122}$, within stated ranges of the parameters.
-The bound rests on one hypothesis: in each of four small games about the salted hash, Keccak-f is at most twice as easy as the average permutation, for programs of the same running time and length.
+Programs may ask for Keccak-f at a price of $c$ steps a call, for any $c\ge 16$.
+For an adversary that runs $t$ steps, is aware of the hash inputs its proofs rely on, and outputs a root proof whose extracted tree has at most $n$ proofs and whose output has size at most $s$, the probability over the salt that the root is accepted while the extractor misses a witness is at most $((t + 2^{55} n + 2^{12} s)/c + 2^{25} n + 2s)\cdot 2^{-124}$, within stated ranges of the parameters.
+The bound rests on four hypotheses, one for each of four small games about the salted hash: Keccak-f is at most twice as easy as the average permutation, for programs of the same running time and length at the same price of a call.
 The shares of bad challenges, the bounds against a random permutation with stored data, the extractor's running time and the correctness of the salted aggregation program are proved.
 \end{abstract}
 
@@ -69,21 +70,25 @@ The guarantee is over the draw of the salt and cannot be checked for one salt, a
 \section{The model and the result}
 \textbf{Programs.} An \emph{oracle program} is a program of leanVM's cost machine that may ask for a permutation $\pi$ of the 1600-bit state, forwards or backwards.
 Its run is a sequence of machine rounds; a round ends with a result or with a query and a continuation, which is applied to $\pi$'s answer.
-A round costs its price on the machine, and a call at least one step.
-So a program of $t$ steps makes at most $t$ evaluations, whether it asks for them or computes $f$ itself, and nothing is assumed about the cost of an evaluation.
+A round costs its price on the machine, at least one step; a call costs $c$ steps, the \emph{price of a call}, and one step for each value its continuation captures.
+So a program of $t$ steps makes at most $t/(c+1)$ calls.
+Nothing is assumed or proved about what computing $f$ costs on the machine: a program that computes it pays the machine's price.
+Who reads the result at a price $c$ as a statement about all computations assumes that $f$ is not computed on the machine in fewer than $c$ steps.
+A small $c$ asks little; a $c$ above $335{,}259$ is wrong, since leanVM's compiled Keccak-f runs within that many steps.
 $|P|$ is the length of $P$'s binary encoding.
-The same programs run against $f$ and against a random permutation.
+The same programs, at the same $c$, run against $f$ and against a random permutation.
 
-\textbf{Games.} A player receives $(\rho,\sigma)$ and outputs records; a fixed check decides whether it won.
-Checking takes a known number of evaluations, which counts toward the player's time.
-$\Adv_g(\pi,t,b)$ is the largest probability over $\rho$ with which a program of at most $b$ bits wins game $g$ within $t$ steps, with $f$ replaced by $\pi$ in the hashing and the challenges.
+\textbf{Games.} A game fixes what a player outputs, when an output wins, and how many evaluations checking an output takes.
+A player receives $(\rho,\sigma)$ and outputs records of the game's kind; a fixed check decides whether it won.
+Checking counts the seed's evaluations and the records', at $c$ steps each, toward the player's time.
+$\Adv_g(c,\pi,t,b)$ is the largest probability over $\rho$ with which a program of at most $b$ bits wins game $g$ within $t$ steps at $c$ steps a call, with $f$ replaced by $\pi$ in the hashing and the challenges.
 Table~\ref{tab:games} lists the games.
 
-\smallskip\noindent\textbf{Hypothesis} $\mathsf{H}$.
-\emph{For each of the four games $g$ and all $t,b$:\quad $\Adv_g(f,t,b)\le 2\,\Ex_\pi\Adv_g(\pi,t,b)$, the average over all permutations $\pi$ of the 1600-bit state.}
+\smallskip\noindent\textbf{Hypotheses} $\mathsf{H}_g(c)$.
+\emph{For a game $g$ and all $t,b$:\quad $\Adv_g(c,f,t,b)\le 2\,\Ex_\pi\Adv_g(c,\pi,t,b)$, the average over all permutations $\pi$ of the 1600-bit state.}
 
 \smallskip
-The hypothesis has no numbers.
+The hypotheses have no numbers.
 On both sides the supremum over programs is taken knowing the permutation, so a program may carry data computed from it.
 The factor 2 allows a fixed permutation to be above the average by chance.
 
@@ -98,33 +103,34 @@ The event is the conjunction of:
 \end{itemize}
 
 \smallskip\noindent\textbf{Theorem} (\texttt{aggregationSoundness}).
-\emph{Under $\mathsf{H}$, for every oracle program $\A$ and all $t,n,s$ with $t+2^{52}n+2^{14}s\le 2^{100}$, $|\A|\le 2^{100}$ and $n\le 2^{15}$,}
+\emph{Let $c\ge 16$ and assume $\mathsf{H}_g(c)$ for each of the four games $g$. For every oracle program $\A$ and all $t,n,s$ with $V=(t+2^{55}n+2^{12}s)/c+2^{25}n+2s\le 2^{100}$, $|\A|\le 2^{100}$ and $n\le 2^{15}$,}
 \[
-\Pr_\rho[\text{event}] \;\le\; (t+2^{52}n+2^{14}s)\cdot 2^{-122}.
+\Pr_\rho[\text{event}] \;\le\; \Big(\frac{t+2^{55}n+2^{12}s}{c}+2^{25}n+2s\Big)\cdot 2^{-124}.
 \]
 
 \smallskip
 The theorem is about the salted guest, which is proved correct, so it has no hypothesis about the aggregation program.
-The range hypotheses only round the exact bound (\texttt{aggregationSoundnessExact}): for work $W\le 2^{120}$ and $|\A|\le 2^{100}$,
+The range hypotheses only round the exact bound (\texttt{aggregationSoundnessExact}), which holds at every $c\ge 1$: for work $W\le 2^{117}$ and $|\A|\le 2^{100}$,
 \[
 \Pr_\rho[\text{event}] \;\le\; 4W\,(2^{-128}+2^{-177}) + 88\,W^2(2^{-256}+2^{-508}) + 200\,(|\A|+E+512)\,W\,2^{-256},
 \]
-where $E\le 2^{65}$ is the bits the reduction adds to $\A$, and $W=\lfloor T/2\rfloor+T$ with $T$ the reduction's time: $\tfrac{19}{2}t$, the extraction time $(2^{52}+2^{54})(n+1)+3\cdot 2^{37}n^2+2^{17}s$, and lower-order terms.
+where $E\le 2^{65}$ is the bits the reduction adds to $\A$, and $W=\lfloor T/(c+1)\rfloor+\lfloor T/c\rfloor$, a bound on the reduction's calls and one on its evaluations of checking, with $T$ the reduction's time: $\tfrac{c+18}{c+1}\,t$ for the adversary's run; the extraction time $(2^{52}+2^{54}-2^{51})(n+1)+3\cdot 2^{37}n^2+u\,s$, with $u\le 5156$ steps a unit of size for $s\le 2^{99}$; $17$ steps; and $c$ steps for each of the records' $2^{25}n+3s+12$ evaluations, the seed's at most $2^{21}$, and the at most $s/12+7$ calls of the preparation that hashes the adversary's list and root statement.
 The first term is the share of bad challenges; $2^{-177}$ covers the batching and membership shares and the reduction's extra bits.
 The second is the birthday term, the third the price of data stored before the salt.
 
-\textbf{Where the bits go.} The line to compare with is $t\cdot 2^{-128}$, what $t$ attempts with random challenges achieve against one proof.
-The adversary's time enters the exact bound with coefficient $4\cdot\tfrac32\cdot\tfrac{19}{2}=57<2^6$: one bit for the factor 2 of $\mathsf{H}$, one for stored data, about $3.25$ for forwarding each of the adversary's calls at 17 steps, and about $0.58$ for splitting the reduction's time into calls and checking.
+\textbf{Where the bits go.} The line to compare with is $(t/c)\cdot 2^{-128}$, what $t/c$ evaluations achieve as attempts with random challenges against one proof.
+In the exact bound, $t/c$ has the coefficient $4\cdot\tfrac{c+18}{c+1}\cdot\tfrac{2c+1}{c+1}$, below $2^4$ for $c\ge 16$ ($15.5$ at $c=16$, $8.1$ at $c=2^{10}$): one bit for the factor 2 of $\mathsf{H}_g$, one for stored data, below one for splitting the reduction's time into calls and checking, and at most one for forwarding each of the adversary's calls at 17 steps, $0.02$ at $c=2^{10}$.
 The last two are slack of the proof.
-The extractor's work counts like the adversary's.
+The extractor's steps are divided by $c$ like the adversary's; the evaluations of checking count in full.
 
-\textbf{Figures} (\texttt{aggregationFigures}), at $t=2^{60}$ and $|\A|\le 2^{100}$; the single-proof line is $2^{-68}$:
+\textbf{Figures} (\texttt{aggregationFigures}), at $t=c\cdot 2^{60}$, an adversary that can afford $2^{60}$ evaluations, and $|\A|\le 2^{100}$; the single-proof line is $2^{-68}$:
 \begin{center}\small
 \begin{tabular}{@{}lccc@{}}
 \toprule
 proofs $n$ at most & 40 & 273 & 1{,}300\\
 output size $s$ at most & $2^{45}$ & $2^{48}$ & $2^{50}$\\
-$\Pr_\rho[\text{event}]$ at most & $2^{-61}$ & $2^{-59}$ & $2^{-57}$\\
+$\Pr_\rho[\text{event}]$ at most, $c=16$ & $2^{-63}$ & $2^{-63}$ & $2^{-62}$\\
+$\Pr_\rho[\text{event}]$ at most, $c=2^{10}$ & $2^{-63}$ & $2^{-63}$ & $2^{-63}$\\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -142,7 +148,7 @@ batching & a challenge that folds the claims of at most 16 children of the bytec
 membership & a matrix opens the claim derived from its root under $\sigma$, and a row is not a codeword & $\le(2^{14}{-}1)\,2^{-192}$ \\
 \bottomrule
 \end{tabular}
-\caption{The four games of the hypothesis. The shares are theorems.}\label{tab:games}
+\caption{The four games of the hypotheses. The shares are theorems.}\label{tab:games}
 \end{table}
 
 ``Bad'' is defined through the state function of leanVM's round-by-round soundness proof~\cite{CCH19,leanVM}.
@@ -160,9 +166,9 @@ It is the concrete-hash counterpart of preimage awareness~\cite{DRS09} and a rel
 
 \section{The proof}
 \begin{enumerate}
-\item \textbf{Reduction.} A program runs $\A$, passes on each of its calls, runs the extractor on its output and writes records of the extracted proofs. On the event its records win one of the four games against $f$ within time $T$. This step uses the extractor's statement about one proof (Section~6) at every node and the guest's correctness.
-\item \textbf{Hypothesis.} With $b$ the reduction's length, at most $|\A|+E+440$, each game's probability is at most $\Adv_g(f,T,b)\le 2\,\Ex_\pi\Adv_g(\pi,T,b)$.
-\item \textbf{Average.} For each $\pi$ the best program is one of finitely many. An adversary against a random permutation that stores it in $b+1$ bits and runs it with at most $T/2$ queries and $T$ evaluations of checking does at least as well as the average.
+\item \textbf{Reduction.} A program runs $\A$ and passes on each of its calls. On $\A$'s output it runs a preparation, which asks for $f$ to hash the key, the listed inputs and the root statement, then the extractor, and writes records of the extracted proofs. On the event one game's part of its records wins that game against $f$ within time $T$. This step uses the extractor's statement about one proof (Section~6) at every node and the guest's correctness.
+\item \textbf{Hypotheses.} With $b$ the reduction's length, at most $|\A|+E+440$, each game's probability is at most $\Adv_g(c,f,T,b)\le 2\,\Ex_\pi\Adv_g(c,\pi,T,b)$.
+\item \textbf{Average.} For each $\pi$ the best program is one of finitely many. An adversary against a random permutation that stores it in $b+1$ bits and runs it with at most $T/(c+1)$ queries and $T/c$ evaluations of checking does at least as well as the average.
 \item \textbf{Random permutation.} For an adversary with $S$ stored bits and $e$ queries and checking evaluations, the collision game is won with probability at most $2e^2(2^{-256}+2^{-508})+25(S+512)e\,2^{-256}$, and a game with share $\delta$ at most $2(e\delta+7e^2(2^{-256}+2^{-508}))+25(S+512)e\,2^{-256}$. These follow from bounds without stored data, from preset edges, and the transfer of Coretti, Dodis and Guo~\cite[Theorem~1]{CDG18}, all proved in Lean. The step from preset edges uses that every chain of the check's calls starts at a state with $\rho$ or $\sigma$ in its first lanes and zero capacity.
 \end{enumerate}
 
@@ -171,7 +177,9 @@ It is the concrete-hash counterpart of preimage awareness~\cite{DRS09} and a rel
 leanVM's list-decoding extractor costs up to about $2^{82}$ steps a proof; it is not used.
 If the verifier accepts and the extractor returns no valid execution, an input outside $L$ was hashed, two listed inputs collide, a group without an opening is bad, or an unsupported codeword passes a level's queries.
 Every returned execution has at most $2^{30}$ steps.
-The extractor and the tree extractor around it are programs of the cost machine, proved to compute what they define and priced: the node extractor is below $2^{54}$ steps on every accepted proof, which has size at most $706{,}579$; the backward pass at the largest shape is about $2^{48.9}$, the verifier's phases before the opening at most $2^{52}$, the WHIR opening at most $2^{40}$.
+The extractor and the tree extractor around it are programs of the cost machine, proved to compute what they define and priced: the node extractor is below $2^{54}-2^{51}$ steps on every accepted proof, which has size at most $706{,}579$; the backward pass at the largest shape is about $2^{47.8}$, the verifier's phases before the opening at most $2^{52}$, the WHIR opening at most $2^{40}$.
+Before the tree extractor, a preparation asks for $f$, one call a block, to compute the key's state, the keyed digests of the listed inputs, the claim lists' digests and the root statement's digest, within $2700$ steps a unit of size and $300{,}000$ and at most $s/12+7$ calls.
+The tree extractor builds the index of the listed pairs by one merge sort into one sorted array, and a lookup in it is one binary search.
 leanVM's verifier program is written with continuations; each of its phases is restated in state-passing form, proved equal to the program's run of the phase, and compiled.
 
 \textbf{The guest} is proved correct on the fork branch: it is knowledge sound in the form of leanVM's guest soundness theorem, with every hash and sponge under the decoded seed; on a valid execution of at most $2^{30}$ steps its decoder runs within $2^{52}$ steps (about $2^{50.87}$ proved); decoded statements have at most $2^{20}$ signature claims; its batching hints have at most $\log_2|\text{bytecode}|$ rounds; and its decoder program has at most $2^{64}$ bits.
@@ -179,19 +187,20 @@ leanVM's verifier program is written with continuations; each of its phases is r
 \section{Evidence}
 \begin{itemize}
 \item \textbf{Awareness against a random permutation.} Read the list off the adversary's queries as the strings $x$ whose keyed input $\sigma\,\|\,0^{240}\,\|\,x$ is absorbed by a chain of its forward queries after the salt. In the proof game's experiment, awareness fails at this list with probability at most $e\,2^{-128}+10e^2 2^{-256}+2e^2 2^{-508}$ without stored data, and within a bound of the same form with $S$ stored bits. The list is read by chains because the list read as leanVM's extractor reads a query log is emptied by one forward query at a state of zero capacity with an answer of zero capacity, which a stored edge provides for free.
-\item \textbf{The Keccak-f inside doom.} leanVM proves Keccak-f inside its proofs, so its doom evaluates the fixed $f$ on committed rows, in both worlds of $\mathsf{H}$. For leanVM's verifier with one public input we prove that its doom, with the two twelve-round segments of $f$ as parameters, reads them at no more than $2^{37}$ states fixed before a group's challenges, and that its groups stay within leanVM's error at any two functions in place of the segments.
+\item \textbf{The Keccak-f inside doom.} leanVM proves Keccak-f inside its proofs, so its doom evaluates the fixed $f$ on committed rows, in both worlds of the hypotheses. For leanVM's verifier with one public input we prove that its doom, with the two twelve-round segments of $f$ as parameters, reads them at no more than $2^{37}$ states fixed before a group's challenges, and that its groups stay within leanVM's error at any two functions in place of the segments.
 \item \textbf{Diagonalization attacks.} The attacks in which a statement computes its own challenge~\cite{KRS25,Fen26} need preconditions on what the transcript absorbs. We prove for leanVM's verifier with one public input that every commitment's root is absorbed before each later challenge.
 \end{itemize}
 
 \section{Formalization}
-The development is about 89{,}000 lines of Lean~4 in this repository, on top of the Lean formalization of leanVM~\cite{leanVM}, which provides the verifier, the aggregation program's node relation, the cost machine and the random-permutation model.
+The development is about 92{,}000 lines of Lean~4 in this repository, on top of the Lean formalization of leanVM~\cite{leanVM}, which provides the verifier, the aggregation program's node relation, the cost machine and the random-permutation model.
 The salted hashing, the verifier with a second public input, the salted guest and its correctness proof are on a fork branch of that formalization, which otherwise differs from it in six small ways.
 The end theorem depends only on Lean's axioms \texttt{propext}, \texttt{Classical.choice} and \texttt{Quot.sound}; there is no \texttt{sorry} and no \texttt{native\_decide}.
 
 \section{Limits}
 \begin{itemize}
-\item $\mathsf{H}$ is assumed for Keccak-f and is not derived from another assumption. Keccak-f is one fixed permutation, and the theorems against a random permutation say nothing about one particular permutation. The proof game is close to assuming that one leanVM proof is sound with Keccak; no hash function is known to satisfy such correlation intractability under a standard assumption, and there are contrived hash functions and IOPs for which the Fiat--Shamir transform of a Merkle-committed protocol is unsound~\cite{BBHMR19}.
-\item $\mathsf{H}$ also covers the relation between the Keccak-f inside doom and the permutation that computes the challenges, which the random-permutation model does not see.
+\item The hypotheses $\mathsf{H}_g(c)$ are assumed for Keccak-f and are not derived from another assumption. Keccak-f is one fixed permutation, and the theorems against a random permutation say nothing about one particular permutation. The proof game is close to assuming that one leanVM proof is sound with Keccak; no hash function is known to satisfy such correlation intractability under a standard assumption, and there are contrived hash functions and IOPs for which the Fiat--Shamir transform of a Merkle-committed protocol is unsound~\cite{BBHMR19}.
+\item The hypothesis on the proof game also covers the relation between the Keccak-f inside doom and the permutation that computes the challenges, which the random-permutation model does not see.
+\item Nothing is proved about what Keccak-f costs to compute; a choice of $c$, read as a statement about all computations, assumes that it is not computed in fewer than $c$ steps.
 \item Awareness is proved for a random permutation at the list read off the queries, for the records of one game; for Keccak, and at the list the adversary outputs, it is an assumption.
 \item The theorem says nothing about an adversary that knows or influences the salt, about trees with more than $n$ proofs, or about adversaries that are not aware.
 \item The verifier and the aggregation program are Lean definitions. Their agreement with leanVM's Rust code is tested, not proved; for the salted guest by differential tests on the fork branch. Completeness is not claimed.
