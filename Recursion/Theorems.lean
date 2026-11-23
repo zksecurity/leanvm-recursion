@@ -68,7 +68,8 @@ permutation answered by Keccak-f[1600], as its continuation on the prepared outp
 `saltedTreeExtractorExtracts` is the tree extractor: the program, whose budget is `saltedTreeBudget`
 (`RecursionStatement/Salted/TreeProgram.lean`), extracts the salted tree's distinct nodes from the
 prepared output (`TreeExtractor.Extracts`). Its parts are pinned with it: the setup and the index of
-the listed pairs (`setupCompiled`, within `preimageStepPrice` a pair), the node table's walk listing
+the listed pairs built in one go (`setupCompiled`, within `buildIndexPrice`), the node table's walk
+listing
 the distinct nodes (`nodeTableDistinct`), and the validity for both digests of what the extractor of the verifier
 with a second public digest returns (`secondDigestExtractorValid`). The verifiers with a second
 public digest accept only proofs of the accepted shape (`acceptedProofShape`), whose size is at most
@@ -562,34 +563,34 @@ theorem saltedTreeExtractorExtracts (G : Salted.SaltedGuest) (X : Salted.NodeExt
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Extraction.Fast in
 /-- **The setup from the prepared output, compiled, with its price**: in every program holding its
 bodies, the compiled `setupOf` on the prepared output of a tree output `t` under a seed returns the
-root statement and proof, the key's state, the index of the listed pairs and the root statement's
-digest; the index, of at most `2^D` pairs, costs leanVM's `preimageStepPrice 512 D W` and `11` a
-pair, at most one pair per `130` of the list's size; and at the lengths the inversions read
-(`64`, `384` and `512` bytes) a lookup in it is the list's index under the seed's answers. -/
+root statement and proof, the key's state, the index of the listed pairs built in one go and the
+root statement's digest; the index, of at most `2^D` pairs, costs `buildIndexPrice`, at most one
+pair per `130` of the list's size; and at the lengths the inversions read (`64`, `384` and `512`
+bytes) a lookup in it is the list's index under the seed's answers. -/
 theorem setupCompiled (P : Cost.MachineProgram) (hP : Cost.Includes P ErasureTree.setupOfC.costDeps)
-    (prog : LeanVM.Semantics.LeanIsaProgram) (seed : Digest) (t : TreeOutput) (D W : ℕ)
-    (hW : ∀ x, x ≤ 2 * 2 ^ D → Cost.limbCount x ≤ W) (hN : t.list.length ≤ 2 ^ D) :
+    (prog : LeanVM.Semantics.LeanIsaProgram) (seed : Digest) (t : TreeOutput) (D : ℕ)
+    (hN : t.list.length ≤ 2 ^ D) :
     Cost.RunsBody P ErasureTree.setupOfC.costIdx [Cost.encodeValue (Salted.preparedOutput seed t)]
         (Cost.encodeValue (ErasureTree.setupOf (Salted.preparedOutput seed t)))
         (Cost.machineCost P ErasureTree.setupOfC.costIdx
           [Cost.encodeValue (Salted.preparedOutput seed t)]) ∧
       Cost.machineCost P ErasureTree.setupOfC.costIdx
           [Cost.encodeValue (Salted.preparedOutput seed t)] ≤
-        (Salted.preparedOutput seed t).2.2.2.1.length * (Cost.preimageStepPrice 512 D W + 11) + 40 ∧
+        ErasureCost.buildIndexPrice (Salted.preparedOutput seed t).2.2.2.1.length D + 30 ∧
       130 * (Salted.preparedOutput seed t).2.2.2.1.length ≤ (Cost.encodeValue t.list).size ∧
       ∀ d len, (len = 64 ∨ len = 384 ∨ len = 512) →
         preimageIn (ErasureTree.setupOf (Salted.preparedOutput seed t)).index d len =
           listIndex (Salted.keyedAnswers prog seed) t.list d len := by
   have hpairs := ErasureTree.listedPairs_eq_prog prog seed t
   refine ⟨ErasureTree.setupOfC.costSpec P hP _,
-    ErasureTree.setupOfC_cost P hP _ D W hW ?_ ?_, ?_, fun d len hlen ↦ ?_⟩
+    ErasureTree.setupOfC_cost P hP _ D ?_ ?_, ?_, fun d len hlen ↦ ?_⟩
   · rw [hpairs]
     exact (ErasureTree.length_keyedEvaluationsOf_le _ _ _ _).trans hN
   · intro q hq
     rw [hpairs] at hq
     exact (ErasureTree.mem_keyedEvaluationsOf hq).2.1
   · rw [hpairs]; exact ErasureTree.length_keyedEvaluationsOf_mul _ _ _ _
-  · show preimageIn (ErasureTree.indexOf (Salted.preparedOutput seed t).2.2.2.1) d len = _
+  · show preimageIn (ErasureCost.buildIndex (Salted.preparedOutput seed t).2.2.2.1) d len = _
     rw [ErasureTree.indexOf_preparedOutput_prog prog]
     exact ErasureTree.keyedIndexOf_lookup prog seed t.list d ((ErasureTree.readLength_iff _).2 hlen)
 
