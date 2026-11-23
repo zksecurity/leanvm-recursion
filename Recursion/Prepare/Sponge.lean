@@ -59,7 +59,6 @@ byte. -/
 theorem laneAt_eq (bytes : Array UInt8) (i : ℕ) : laneAt bytes i = leLaneArray bytes i := by
   simp only [laneAt, leLaneArray, List.range, List.range.loop, List.foldl_cons, List.foldl_nil,
     Nat.add_zero, Nat.mul_zero, Nat.mul_one]
-  rfl
 
 /-- **A block XORed into the rate**, the block's bytes read from an array. -/
 @[expose] def xorBlockArr (state : KeccakState) (block : List UInt8) : KeccakState :=
