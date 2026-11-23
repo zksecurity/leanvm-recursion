@@ -103,7 +103,7 @@ theorem forward_continues {x w : MachineValue} {cF : ℕ} :
         simp only [List.length_cons, List.length_nil]
         rwa [show pF + (sR + price + us.length + 11) =
           sR + (price + us.length + pF + 8) + (0 + 1 + 1) + 1 by omega] at this
-      · simp only at hfin ⊢
+      · simp only
         omega
     | @call query' fn' us' q' value' price' _ _ hq' hb' h' =>
       have hfix : MachineValue.shift a query' = query' := DecodeFixed.fixed _ hq'
