@@ -36,8 +36,8 @@ writer's, the records checker's at the records' bound `recordsBound proofs size 
 * the table of `proofs` nodes, searched `16` times for each node entered, costs less than
   `3 · 2^37 · proofs²`;
 * a unit of the output's size costs at most `sizeUnitPrice D` at an index of `D` levels: a listed
-  input's share of the index built in one go, and `6400` for the preparation
-  (`preparationPrice_le`, at most `4100`), the node extractor on the root proof (`1589`) and the
+  input's share of the index built in one go, and `4900` for the preparation
+  (`preparationPrice_le`, at most `2700`), the node extractor on the root proof (`1589`) and the
   checker's walk (`576`).
 -/
 
@@ -106,10 +106,10 @@ of at most `proofs` distinct nodes weigh at most `2^25 · proofs + 3 · size + 1
 def recordsBound (proofs size : ℕ) : ℕ := 2 ^ 25 * proofs + 3 * size + 12
 
 /-- **A unit of the output's size** at an index of `D` levels: a listed input's share of the index
-built in one go, `210·D + 11858` per `128` of the size, and `6400` for the preparation (its
+built in one go, `210·D + 11858` per `128` of the size, and `4900` for the preparation (its
 normalization, the hashing of the listed inputs, the claim lists and the deferred cells, each block
 asking for Keccak-f[1600]), the node extractor on the root proof and the checker's walk. -/
-def sizeUnitPrice (D : ℕ) : ℕ := (210 * D + 11858) / 128 + 6400
+def sizeUnitPrice (D : ℕ) : ℕ := (210 * D + 11858) / 128 + 4900
 
 /-- **The extraction time** at `proofs` proofs and an output of size `size`: the guest decoder's
 bound and `2^54` a proof and once, the node extractor's price on a proof of at most `2^20` bytes
@@ -165,7 +165,7 @@ of size at most `size`, the salted tree extractor's budget at depth and nodes `p
 records writer's, the records checker's at the records' bound and `40`. -/
 theorem extraction_le (G : SaltedGuest) {proofs size : ℕ} (r : Recursion.ErasureTree.RawOutput)
     (hp : proofs < 2 ^ 92) (hs : (encodeValue r).size ≤ size) (hsize : size < 2 ^ 124)
-    (hprep : Prepare.preparationPrice r ≤ 4100 * (encodeValue r).size + 300000) :
+    (hprep : Prepare.preparationPrice r ≤ 2700 * (encodeValue r).size + 300000) :
     Prepare.preparationPrice r +
         saltedTreeBudget G (nodeExtractorOf G acceptedProofSize) decoderBound (2 ^ 20) proofs proofs
           (encodeValue r).size +
@@ -232,7 +232,7 @@ theorem extraction_le (G : SaltedGuest) {proofs size : ℕ} (r : Recursion.Erasu
   have hUs : ((210 * indexLevels s + 11858) / 128 + 1590) * s ≤ U * size + 1590 * size := by
     calc _ ≤ (U + 1590) * size := Nat.mul_le_mul (Nat.add_le_add_right hX 1590) hs
       _ = U * size + 1590 * size := by ring
-  have hunit : sizeUnitPrice (indexLevels size) * size = U * size + 6400 * size := by
+  have hunit : sizeUnitPrice (indexLevels size) * size = U * size + 4900 * size := by
     unfold sizeUnitPrice; ring
   unfold saltedTreeBudget writerBudget extractionTime
   rw [hroot, hVd, hCd, sq, hunit]

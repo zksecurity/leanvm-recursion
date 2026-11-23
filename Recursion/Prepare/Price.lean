@@ -14,14 +14,14 @@ public import Recursion.Prepare.Correct
 **`preparation_continues`**: in a program that holds the preparation shifted by `o`, its function
 `o` on a continuation, the seed and an output that parses as a tree output `t` continues, its calls
 answered by Keccak-f[1600], as the continuation on the prepared output of `t` (`preparedOutput`),
-within `4100` a unit of the output's size, `300000` and the continuation's captured values.
+within `2700` a unit of the output's size, `300000` and the continuation's captured values.
 
 **`preparationPrice_le`**: on a raw output of size `s` that parses as a tree output, the
-preparation costs at most `4100 · s + 300000`: the normalization `250` a unit; the listed inputs'
-hashing, at most `182` a unit of the list (a node of `64` bytes, one block of `11351 + 12002` steps
-and `77`, for `130` units of size); the claim lists' bytes and hashing, `3201 + 10990` a claim, of
-size at least `6`; the root statement's preimage and its sponge, `1856 + 4121` a deferred cell, of
-size at least `5`; and the key's state and the bodies' own steps once.
+preparation costs at most `2700 · s + 300000`: the normalization `250` a unit; the listed inputs'
+hashing, at most `127` a unit of the list (a node of `64` bytes, one block, `16455` steps for `130`
+units of size); the claim lists' bytes and hashing, `3201 + 5574` a claim, of size at least `6`;
+the root statement's preimage and its sponge, `1856 + 2090` a deferred cell, of size at least `5`;
+and the key's state and the bodies' own steps once.
 -/
 
 namespace Recursion.Prepare
@@ -33,12 +33,12 @@ open Recursion.TreeProgram Recursion.ErasureTree Recursion.Salted
 public section
 
 theorem jobStepPrice_eq (x : Bytes) :
-    jobStepPrice x = (x.length / 136 + 1) * 23353 + 77 := by
+    jobStepPrice x = x.length / 136 * 11845 + 16455 := by
   unfold jobStepPrice blockStepPrice
   ring
 
-/-- **The listed inputs' hashing**: at most `182` a unit of the list's size. -/
-theorem listedJobs_le : ∀ L : List Bytes, ((listedInputs L).map jobStepPrice).sum ≤ 182 * sz L
+/-- **The listed inputs' hashing**: at most `127` a unit of the list's size. -/
+theorem listedJobs_le : ∀ L : List Bytes, ((listedInputs L).map jobStepPrice).sum ≤ 127 * sz L
   | [] => by simp [listedInputs]
   | x :: L => by
     have ih := listedJobs_le L
@@ -54,16 +54,16 @@ theorem listedJobs_le : ∀ L : List Bytes, ((listedInputs L).map jobStepPrice).
     · omega
 
 theorem claimJob_le (b : Bytes) (k : ℕ) (hb : b.length = 64 * k) :
-    jobStepPrice b ≤ 10990 * k + 23430 := by
+    jobStepPrice b ≤ 5574 * k + 16455 := by
   rw [jobStepPrice_eq, hb]
   omega
 
 /-- **The preparation's price** on a raw output of size `s` that parses as a tree output: at most
-`4100 · s + 300000`. -/
+`2700 · s + 300000`. -/
 theorem preparationPrice_le (r : RawOutput) (o : TreeOutput)
     (ho : decodeValue (encodeValue r) = some o) (hs : normStatement r.statement = o.statement)
     (hl : normList r.list = o.list) :
-    preparationPrice r ≤ 4100 * sz r + 300000 := by
+    preparationPrice r ≤ 2700 * sz r + 300000 := by
   have hroot : sz o.statement + sz o.proof ≤ sz r := sz_root_le _ o ho
   have hLsz : sz o.list ≤ sz r := by
     have h1 := sz_normList_le r.list
@@ -97,7 +97,7 @@ theorem preparationPrice_le (r : RawOutput) (o : TreeOutput)
         (normOf r).1.claims.sphincs.length) + 35) +
       ((jobsOf (normOf r)).map jobStepPrice).sum +
       (1856 * (normOf r).1.deferredClaim.cells.length +
-        ((24 * (normOf r).1.deferredClaim.cells.length + 152) / 136 + 1) * 11351 + 15000) +
+        (24 * (normOf r).1.deferredClaim.cells.length + 152) / 136 * 6818 + 26351) +
       ((24 * (normOf r).1.deferredClaim.cells.length + 152) / 136 + 1) * (blockStepPrice + 3) +
       (11 * (jobsOf (normOf r)).length + 65) + 200 := rfl
   rw [hpp, hjobs, hjl, hn1, hn3]
@@ -108,14 +108,14 @@ theorem preparationPrice_le (r : RawOutput) (o : TreeOutput)
 /-- **The preparation continues as its continuation on the prepared output**: in a program that
 holds the preparation shifted by `o`, the start on a continuation, the seed and an output that
 parses as a tree output `t` continues, its calls answered by Keccak-f[1600], as the continuation on
-the prepared output of `t`, within `4100` a unit of the output's size, `300000` and the
+the prepared output of `t`, within `2700` a unit of the output's size, `300000` and the
 continuation's captured values. -/
 theorem preparation_continues {P : MachineProgram} {o : ℕ}
     (hP : HoldsShifted o preparationProgram P) (seed : Digest) (v : MachineValue) (t : TreeOutput)
     (ht : decodeValue v = some t) {j : ℕ} {us : List MachineValue} {out : MachineValue} {c : ℕ}
     (hk : BodyContinues P keccakF j (us ++ [encodeValue (preparedOutput seed t)]) out c) :
     ∃ c', BodyContinues P keccakF o [.closure j us, encodeValue seed, v] out c' ∧
-      c' ≤ c + us.length + 4100 * v.size + 300000 := by
+      c' ≤ c + us.length + 2700 * v.size + 300000 := by
   obtain ⟨r, rfl, hs, hp, hl⟩ := raw_of_decode _ t ht
   rw [← preparedWith_keccakF seed r t hs hp hl] at hk
   obtain ⟨c', hc', hle⟩ := start_continues hP keccakF seed r (DecodeFixed.fixed _ ht) hk

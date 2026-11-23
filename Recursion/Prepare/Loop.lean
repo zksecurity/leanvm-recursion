@@ -84,13 +84,14 @@ from `st`, put in front of the accumulator in turn. -/
 /-! ## The runs -/
 
 /-- **The steps of a block in the sponge's loop**, besides the call's one step and its two captured
-values: the block's XOR, at most `136 + 11842`, and the loop's and the resumption's own `21`. -/
-@[expose] def blockStepPrice : ℕ := 11999
+values: the block's XOR, at most `136 + 4867`, and the loop's and the resumption's own `21`. -/
+@[expose] def blockStepPrice : ℕ := 5024
 
-/-- **The steps of a byte string in the hashing**, besides its blocks: its blocks cut, at most
-`11351` a block, and the hashing's and its resumption's own `77`. -/
+/-- **The steps of a byte string in the hashing**: its blocks cut, at most `6818` a whole block and
+`11351` for the last; each block's steps and the call's `3`; and the hashing's and its resumption's
+own `77`. -/
 @[expose] def jobStepPrice (x : Bytes) : ℕ :=
-  (x.length / 136 + 1) * 11351 + (x.length / 136 + 1) * (blockStepPrice + 3) + 77
+  x.length / 136 * 6818 + 11351 + (x.length / 136 + 1) * (blockStepPrice + 3) + 77
 
 section Runs
 
@@ -109,7 +110,7 @@ theorem blocksLoop_continues {xorIdx loopIdx resumeIdx : ℕ}
     (hL : P[loopIdx]? = some (blocksLoopBody xorIdx resumeIdx))
     (hR : P[resumeIdx]? = some (blocksResumeBody loopIdx))
     (hX : ∀ st b, b.length ≤ 136 → ∃ c, RunsBody P xorIdx [encodeValue st, encodeValue b]
-      (encodeValue (xorBlockArr st b)) c ∧ c ≤ b.length + 11842)
+      (encodeValue (xorBlockArr st b)) c ∧ c ≤ b.length + 4867)
     {j : ℕ} {us : List MachineValue} {out : MachineValue} {c : ℕ} :
     ∀ (blocks : List (List UInt8)) (st : KeccakState), (∀ b ∈ blocks, b.length ≤ 136) →
       BodyContinues P f j (us ++ [encodeValue (spongeWith f st blocks)]) out c →
@@ -171,9 +172,9 @@ theorem hashAll_continues {xorIdx blocksIdx digestIdx loopIdx resumeIdx hashIdx 
     (hH : P[hashIdx]? = some (hashAllBody loopIdx blocksIdx hresIdx))
     (hHR : P[hresIdx]? = some (hashResumeBody hashIdx digestIdx))
     (hX : ∀ st b, b.length ≤ 136 → ∃ c, RunsBody P xorIdx [encodeValue st, encodeValue b]
-      (encodeValue (xorBlockArr st b)) c ∧ c ≤ b.length + 11842)
+      (encodeValue (xorBlockArr st b)) c ∧ c ≤ b.length + 4867)
     (hT : ∀ x : Bytes, ∃ c, RunsBody P blocksIdx [encodeValue x] (encodeValue (toBlocks x)) c ∧
-      c ≤ (x.length / 136 + 1) * 11351)
+      c ≤ x.length / 136 * 6818 + 11351)
     (hD : ∀ st, RunsBody P digestIdx [encodeValue st] (encodeValue (stateDigest st)) 34)
     (st : KeccakState)
     {j : ℕ} {us : List MachineValue} {out : MachineValue} {c : ℕ} :
@@ -231,7 +232,7 @@ theorem hashAll_continues {xorIdx blocksIdx digestIdx loopIdx resumeIdx hashIdx 
     · have := hc₂.shift (tc + 19)
       rwa [← Nat.add_assoc, ← Nat.add_assoc] at this
     · rw [length_toBlocks] at hle₂
-      have hj : jobStepPrice x = (x.length / 136 + 1) * 11351 +
+      have hj : jobStepPrice x = x.length / 136 * 6818 + 11351 +
           (x.length / 136 + 1) * (blockStepPrice + 3) + 77 := rfl
       simp only [List.map_cons, List.sum_cons]
       omega

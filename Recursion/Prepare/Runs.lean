@@ -118,14 +118,14 @@ theorem holds_afterRoot : P[afterRootIdx + o]? = some (afterRootBody o) := by
 
 theorem holds_xor (st : KeccakState) (b : List UInt8) (_hb : b.length ≤ 136) :
     ∃ c, RunsBody P (xorBlockArrC.costIdx + o) [encodeValue st, encodeValue b]
-      (encodeValue (xorBlockArr st b)) c ∧ c ≤ b.length + 11842 := by
+      (encodeValue (xorBlockArr st b)) c ∧ c ≤ b.length + 4867 := by
   have hE := preparation_includesParts
   exact ⟨_, holds_runs hP (xorBlockArrC.costSpec _ (by includes) st b) (by simp) (by simp),
     xorBlockArr_cost _ (by includes) st b⟩
 
 theorem holds_toBlocks (x : Bytes) :
     ∃ c, RunsBody P (toBlocksC.costIdx + o) [encodeValue x] (encodeValue (toBlocks x)) c ∧
-      c ≤ (x.length / 136 + 1) * 11351 := by
+      c ≤ x.length / 136 * 6818 + 11351 := by
   have hE := preparation_includesParts
   exact ⟨_, holds_runs hP (toBlocksC.costSpec _ (by includes) x) (by simp) (by simp),
     toBlocks_cost _ (by includes) x⟩
@@ -183,7 +183,7 @@ theorem start_continues (seed : Digest) (r : RawOutput)
   obtain ⟨rb, hrb, hrbc⟩ : ∃ rb, RunsBody P (rootBlocksOfC.costIdx + o)
       [encodeValue seed, encodeValue n, encodeValue acc] (encodeValue (rootBlocksOf seed n acc)) rb ∧
       rb ≤ 1856 * n.1.deferredClaim.cells.length +
-        ((24 * n.1.deferredClaim.cells.length + 152) / 136 + 1) * 11351 + 15000 :=
+        (24 * n.1.deferredClaim.cells.length + 152) / 136 * 6818 + 26351 :=
     ⟨_, holds_runs hP (rootBlocksOfC.costSpec _ (by includes) seed n acc) (by simp) (by simp),
       rootBlocksOf_cost _ (by includes) seed n acc⟩
   have hB : BodyContinues P f (afterHashIdx + o)
@@ -261,7 +261,7 @@ theorem start_continues (seed : Digest) (r : RawOutput)
         (41 * sz n.2.2 + 3201 * (n.1.claims.xmss.length + n.1.claims.sphincs.length) + 35) +
         ((jobsOf n).map jobStepPrice).sum +
         (1856 * n.1.deferredClaim.cells.length +
-          ((24 * n.1.deferredClaim.cells.length + 152) / 136 + 1) * 11351 + 15000) +
+          (24 * n.1.deferredClaim.cells.length + 152) / 136 * 6818 + 26351) +
         ((24 * n.1.deferredClaim.cells.length + 152) / 136 + 1) * (blockStepPrice + 3) +
         (11 * (jobsOf n).length + 65) + 200 := rfl
     rw [hpp]

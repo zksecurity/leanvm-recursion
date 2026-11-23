@@ -13,9 +13,9 @@ public import Recursion.ErasureTree.DigestCost
 /-!
 # The prices of the preparation's parts
 
-* `xorBlockArr_cost`: a block's XOR, the block's bytes read from an array: `11842` and the block's
+* `xorBlockArr_cost`: a block's XOR, the block's bytes read from an array: `4867` and the block's
   length;
-* `toBlocks_cost`: the blocks of `n` bytes, `11351` a block;
+* `toBlocks_cost`: the blocks of `n` bytes, `6818` a whole block and `11351` for the last;
 * `normOf_cost`: the normalization, `250` a unit of the raw output's size;
 * `jobsOf_cost`: the hashing's inputs, `24` a unit of the normalized list's size and `3201` a claim;
 * `rootBlocksOf_cost`: the root statement's preimage and its blocks;
@@ -32,53 +32,43 @@ public section
 
 variable (P : MachineProgram)
 
-/-- A lane read from an array, lane `i ≤ 16`: at most `442`. -/
-theorem leLaneArray_cost (hP : Includes P Auto.LeanVM.Fast.Keccak.leLaneArray.c1204.costDeps)
+/-- A lane read from an array byte by byte, lane `i ≤ 16`: at most `163`. -/
+theorem laneAt_cost (hP : Includes P Auto.Recursion.Prepare.laneAt.c1204.costDeps)
     (bytes : Array UInt8) (i : ℕ) (hi : i ≤ 16) :
-    machineCost P Auto.LeanVM.Fast.Keccak.leLaneArray.c1204.costIdx [encodeValue bytes, encodeValue i] ≤
-      442 := by
-  rw [Auto.LeanVM.Fast.Keccak.leLaneArray.c1204.costEq P hP]
-  have h1 := rangeLoop_cost P (by includes) 8 [] (by norm_num)
-  have h2 := listFoldl_le P (by includes) _
-    (.closure Auto.LeanVM.Fast.Keccak.leLaneArray.c1204.lam0.costIdx [encodeValue bytes, encodeValue i])
-    (fun a b ↦ RunsApp.of_spec
-      (Auto.LeanVM.Fast.Keccak.leLaneArray.c1204.lam0.costSpec P (by includes) bytes i a b))
-    27 (fun _ ↦ True) (List.range 8) 0 trivial (fun acc _ k hk ↦ ⟨trivial, by
-      have hk8 := List.mem_range.1 hk
-      simp only [appCost_fn, List.cons_append, List.nil_append, List.length_cons, List.length_nil]
-      rw [Auto.LeanVM.Fast.Keccak.leLaneArray.c1204.lam0.costEq P (by includes),
-        limbs_of_lt (by omega : 8 * i < 2 ^ 64), limbs_of_lt (by omega : i < 2 ^ 64),
-        limbs_of_lt (by omega : 8 * i + k < 2 ^ 64), limbs_of_lt (by omega : k < 2 ^ 64),
-        limbs_of_lt (by omega : 8 * k < 2 ^ 64)]
-      simp only [max_self]
-      omega⟩)
-  rw [List.length_range] at h2
+    machineCost P Auto.Recursion.Prepare.laneAt.c1204.costIdx [encodeValue bytes, encodeValue i] ≤
+      163 := by
+  rw [Auto.Recursion.Prepare.laneAt.c1204.costEq P hP]
+  simp only [limbs_of_lt (by omega : 8 * i < 2 ^ 64), limbs_of_lt (by omega : i < 2 ^ 64),
+    limbs_of_lt (by omega : 8 * i + 1 < 2 ^ 64), limbs_of_lt (by omega : 8 * i + 2 < 2 ^ 64),
+    limbs_of_lt (by omega : 8 * i + 3 < 2 ^ 64), limbs_of_lt (by omega : 8 * i + 4 < 2 ^ 64),
+    limbs_of_lt (by omega : 8 * i + 5 < 2 ^ 64), limbs_of_lt (by omega : 8 * i + 6 < 2 ^ 64),
+    limbs_of_lt (by omega : 8 * i + 7 < 2 ^ 64), max_self]
   omega
 
-/-- **A block's XOR**, the bytes read from an array: at most `11842` and the block's length. -/
+/-- **A block's XOR**, the bytes read from an array: at most `4867` and the block's length. -/
 theorem xorBlockArr_cost (hP : Includes P xorBlockArrC.costDeps) (state : KeccakState)
     (block : List UInt8) :
     machineCost P xorBlockArrC.costIdx [encodeValue state, encodeValue block] ≤
-      block.length + 11842 := by
+      block.length + 4867 := by
   rw [xorBlockArrC.costEq P hP]
   have h := ofFnFrom_cost P (by includes) (n := 25) (by norm_num) _
     (.closure xorBlockArrC.lam0.costIdx [encodeValue state, encodeValue block.toArray])
-    (fun a ↦ RunsApp.of_spec (xorBlockArrC.lam0.costSpec P (by includes) state block.toArray a)) 456
+    (fun a ↦ RunsApp.of_spec (xorBlockArrC.lam0.costSpec P (by includes) state block.toArray a)) 177
     (fun i ↦ by
       simp only [appCost_fn, List.cons_append, List.nil_append, List.length_cons, List.length_nil]
       rw [xorBlockArrC.lam0.costEq P (by includes)]
       rw [limbs_of_lt (by omega : i.val < 2 ^ 64)]
       split
-      · have := leLaneArray_cost P (by includes) block.toArray i (by omega)
+      · have := laneAt_cost P (by includes) block.toArray i (by omega)
         omega
       · omega) 0 (by omega)
   rw [ofFnFrom_length]
   omega
 
-/-- **The blocks of `n` bytes**: at most `11351` a block, `⌊n/136⌋ + 1` blocks. -/
+/-- **The blocks of `n` bytes**: at most `6818` a whole block and `11351` for the last. -/
 theorem toBlocks_cost (hP : Includes P toBlocksC.costDeps) :
     ∀ data : List UInt8, machineCost P toBlocksC.costIdx [encodeValue data] ≤
-      (data.length / 136 + 1) * 11351 := by
+      data.length / 136 * 6818 + 11351 := by
   intro data
   induction h : data.length using Nat.strong_induction_on generalizing data with
   | _ n ih =>
@@ -96,8 +86,7 @@ theorem toBlocks_cost (hP : Includes P toBlocksC.costDeps) :
       have hr := ih (data.drop 136).length (by simp only [List.length_drop]; omega) (data.drop 136) rfl
       rw [List.length_drop, h] at hr
       have hq : (n - 136) / 136 + 1 = n / 136 := by omega
-      rw [hq] at hr
-      rw [show n / 136 + 1 = n / 136 + 1 from rfl, Nat.add_mul, Nat.one_mul]
+      have e : n / 136 * 6818 = (n - 136) / 136 * 6818 + 6818 := by rw [← hq]; ring
       omega
 
 theorem length_toBlocks : ∀ data : List UInt8, (toBlocks data).length = data.length / 136 + 1 := by
@@ -226,14 +215,14 @@ theorem rootBlocksOf_cost (hP : Includes P rootBlocksOfC.costDeps) (seed : Diges
     (n : NodeStatement × Proof × List Bytes) (acc : List (Bytes × Digest)) :
     machineCost P rootBlocksOfC.costIdx [encodeValue seed, encodeValue n, encodeValue acc] ≤
       1856 * n.1.deferredClaim.cells.length +
-        ((24 * n.1.deferredClaim.cells.length + 152) / 136 + 1) * 11351 + 15000 := by
-  rw [rootBlocksOfC.costEq P hP, Auto.Recursion.Prepare.rootBlocks.c1213.costEq P (by includes)]
+        (24 * n.1.deferredClaim.cells.length + 152) / 136 * 6818 + 26351 := by
+  rw [rootBlocksOfC.costEq P hP, Auto.Recursion.Prepare.rootBlocks.c1212.costEq P (by includes)]
   have d1 := digestPart_cost P (by includes) (by includes) (by includes) seed
   have d2 := digestPart_cost P (by includes) (by includes) (by includes) (headDigest acc.tail)
   have d3 := digestPart_cost P (by includes) (by includes) (by includes) (headDigest acc)
   have d4 := digestPart_cost P (by includes) (by includes) (by includes) n.1.claims.daDigest
-  have hh1 := Auto.Recursion.Prepare.headDigest.c1214.costEq P (by includes) acc.tail
-  have hh2 := Auto.Recursion.Prepare.headDigest.c1214.costEq P (by includes) acc
+  have hh1 := Auto.Recursion.Prepare.headDigest.c1213.costEq P (by includes) acc.tail
+  have hh2 := Auto.Recursion.Prepare.headDigest.c1213.costEq P (by includes) acc
   have hd := deferredBytes_cost P (by includes) n.1.deferredClaim
   have a1 := append_cost P (by includes) (digestBytes seed) (digestBytes (headDigest acc.tail))
   have a2 := append_cost P (by includes) (digestBytes seed ++ digestBytes (headDigest acc.tail))
@@ -245,10 +234,10 @@ theorem rootBlocksOf_cost (hP : Includes P rootBlocksOfC.costDeps) (seed : Diges
   have ht := toBlocks_cost P (by includes) (digestBytes seed ++ digestBytes (headDigest acc.tail) ++
     digestBytes (headDigest acc) ++ digestBytes n.1.claims.daDigest ++ deferredBytes n.1.deferredClaim)
   have hl := rootBytes_length seed n.1 acc
-  have hq : ((digestBytes seed ++ digestBytes (headDigest acc.tail) ++ digestBytes (headDigest acc) ++
-      digestBytes n.1.claims.daDigest ++ deferredBytes n.1.deferredClaim).length / 136 + 1) * 11351 ≤
-      ((24 * n.1.deferredClaim.cells.length + 152) / 136 + 1) * 11351 :=
-    Nat.mul_le_mul_right _ (Nat.add_le_add_right (Nat.div_le_div_right hl) 1)
+  have hq : (digestBytes seed ++ digestBytes (headDigest acc.tail) ++ digestBytes (headDigest acc) ++
+      digestBytes n.1.claims.daDigest ++ deferredBytes n.1.deferredClaim).length / 136 * 6818 ≤
+      (24 * n.1.deferredClaim.cells.length + 152) / 136 * 6818 :=
+    Nat.mul_le_mul_right _ (Nat.div_le_div_right hl)
   simp only [List.length_append, length_digestBytes'] at a1 a2 a3 a4
   have hc : (List.casesOn acc 1 fun _ _ ↦ 3 : ℕ) ≤ 3 := by cases acc <;> simp
   have hc1 : (List.casesOn acc.tail 22 fun _ _ ↦ 4 : ℕ) ≤ 22 := by cases acc.tail <;> simp

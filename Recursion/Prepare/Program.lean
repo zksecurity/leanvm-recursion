@@ -160,7 +160,7 @@ sponge, the prepared output, and the bodies' own steps. -/
     (41 * sz n.2.2 + 3201 * (n.1.claims.xmss.length + n.1.claims.sphincs.length) + 35) +
     ((jobsOf n).map jobStepPrice).sum +
     (1856 * n.1.deferredClaim.cells.length +
-      ((24 * n.1.deferredClaim.cells.length + 152) / 136 + 1) * 11351 + 15000) +
+      (24 * n.1.deferredClaim.cells.length + 152) / 136 * 6818 + 26351) +
     ((24 * n.1.deferredClaim.cells.length + 152) / 136 + 1) * (blockStepPrice + 3) +
     (11 * (jobsOf n).length + 65) + 200
 

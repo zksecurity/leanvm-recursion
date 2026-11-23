@@ -64,7 +64,7 @@ tree extractor program (`Recursion/ErasureTree/`) at the node extractor program
 `nodeExtractorOf G acceptedProofSize` (`Recursion/NodeExtractor/`). `preparationPrepares` is the
 preparation: in the oracle reduction, which holds its program, it continues, its calls for the
 permutation answered by Keccak-f[1600], as its continuation on the prepared output
-(`preparedOutput`), within `4100` steps a unit of the output's size and `300000`.
+(`preparedOutput`), within `2700` steps a unit of the output's size and `300000`.
 `saltedTreeExtractorExtracts` is the tree extractor: the program, whose budget is `saltedTreeBudget`
 (`RecursionStatement/Salted/TreeProgram.lean`), extracts the salted tree's distinct nodes from the
 prepared output (`TreeExtractor.Extracts`). Its parts are pinned with it: the setup and the index of
@@ -598,7 +598,7 @@ open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile in
 /-- **The preparation asks for Keccak-f[1600]**: in every program holding the preparation's program
 shifted by `o`, its function `o` on a continuation, the seed and an output that parses as a tree
 output `t` continues, its calls for the permutation answered by Keccak-f[1600], as the continuation
-on the prepared output of `t` (`preparedOutput`), within `4100` a unit of the output's size,
+on the prepared output of `t` (`preparedOutput`), within `2700` a unit of the output's size,
 `300000` and the continuation's captured values. -/
 theorem preparationPrepares {P : Cost.MachineProgram} {o : ℕ}
     (hP : Salted.HoldsShifted o Prepare.preparationProgram P) (seed : Digest)
@@ -607,7 +607,7 @@ theorem preparationPrepares {P : Cost.MachineProgram} {o : ℕ}
     (hk : Salted.BodyContinues P Salted.keccakF j
       (us ++ [Cost.encodeValue (Salted.preparedOutput seed t)]) out c) :
     ∃ c', Salted.BodyContinues P Salted.keccakF o [.closure j us, Cost.encodeValue seed, v] out c' ∧
-      c' ≤ c + us.length + 4100 * v.size + 300000 :=
+      c' ≤ c + us.length + 2700 * v.size + 300000 :=
   Prepare.preparation_continues hP seed v t ht hk
 
 /-- **The node table's walk lists the tree's distinct nodes**: from the root, every node of the
