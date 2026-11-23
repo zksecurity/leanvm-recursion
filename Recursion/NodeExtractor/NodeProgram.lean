@@ -183,13 +183,13 @@ theorem nodeProgram_output (G : Salted.SaltedGuest) (seed d : Digest) (L : List 
     (nodeProgramOf G.program).outputWithinBudget (nodeBudget G.program D (encodeValue π).size)
         (Salted.nodeExtractorInput seed d idx π) =
       some (encodeValue (Salted.nodeExtractionAt G seed d L π)) := by
-  obtain ⟨pairs, rfl, hN, hp, hidx⟩ := h
+  obtain ⟨h1, h2, h3, hidx⟩ := h
   have hspec := nodeExtractNC.costSpec (nodeProgramOf G.program) (nodeProgram_includes _)
-    (ivInput G.program) G.program seed d (preimageIndex pairs) π
+    (ivInput G.program) G.program seed d idx π
   have hentry := runsBody_nodeEntry (nodeProgram_entry G.program) _ _ _ _ hspec
   have hc := nodeExtractNC_cost (nodeProgramOf G.program) (nodeProgram_includes _) (ivInput G.program)
-    G.program seed d pairs hp D (Salted.indexLimbs D) (limbs_le_indexLimbs' D) hN π
-  rw [nodeExtractionAt_eq G seed d L (preimageIndex pairs) hidx π, ← nodeExtractN_eq]
+    G.program seed d idx D (Salted.indexLimbs D) (limbs_le_indexLimbs' D) ⟨h1, h2, h3⟩ π
+  rw [nodeExtractionAt_eq G seed d L idx hidx π, ← nodeExtractN_eq]
   refine Salted.outputWithinBudget_of_runsBody hentry ?_
   change machineCost (nodeProgramOf G.program) nodeExtractNC.costIdx _ + 13 ≤ _
   unfold nodeBudget
