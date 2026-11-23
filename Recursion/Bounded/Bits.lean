@@ -518,32 +518,37 @@ theorem termCodeLength_forwardEntry (a : ℕ) :
   simp only [forwardEntry, termCodeLength, termsCodeLength]
   omega
 
-/-- The finish's code at a depth and a bound: its code at `0` and `0`, and twice the binary digits
-of the depth and of the bound. -/
-theorem termCode_reductionFinish (depth bound w c e : ℕ) :
-    (termCode 2 (reductionFinish depth bound w c e)).length =
-      (termCode 2 (reductionFinish 0 0 w c e)).length + 2 * depth.bits.length +
+/-- The finish's code at a depth, a bound and a part of at most `3`: at most its code at `0`, `0`
+and the part `3`, and twice the binary digits of the depth and of the bound. -/
+theorem termCode_reductionFinish (depth bound part w c e : ℕ) (hp : part ≤ 3) :
+    (termCode 2 (reductionFinish depth bound part w c e)).length ≤
+      (termCode 2 (reductionFinish 0 0 3 w c e)).length + 2 * depth.bits.length +
         2 * bound.bits.length := by
+  have h : (natCode part).length ≤ (natCode 3).length := by
+    rw [natCode_length_eq, natCode_length_eq]
+    interval_cases part <;> simp only [natCodeLength_small] <;> omega
   simp only [reductionFinish, termCode, termsCode, valueCode, List.length_append,
-    natCode_length, List.length_cons, List.length_nil, Nat.zero_bits]
+    natCode_length, List.length_cons, List.length_nil, Nat.zero_bits] at h ⊢
   omega
 
 /-- **The oracle reduction's bits** are at most the adversary's, the bits the reduction adds
 (`oracleReductionBits`), and twice the binary digits of the depth and of the bound. -/
-theorem bits_oracleReductionProgram_le (A T : MachineProgram) (depth bound : ℕ) :
-    (oracleReductionProgram A T depth bound).bits ≤
+theorem bits_oracleReductionProgram_le (A T : MachineProgram) (depth bound part : ℕ)
+    (hp : part ≤ 3) :
+    (oracleReductionProgram A T depth bound part).bits ≤
       A.bits + oracleReductionBits T + 2 * depth.bits.length + 2 * bound.bits.length := by
   let c := 3 + recordsWriter.toList.length
   let e := c + recordsChecker.toList.length
   let a := e + T.toList.length
-  have hB : (oracleReductionProgram A T depth bound).toList =
-      [forwardEntry 2 1 a, forwardResume 2 1, reductionFinish depth bound 3 c e] ++
+  have hB : (oracleReductionProgram A T depth bound part).toList =
+      [forwardEntry 2 1 a, forwardResume 2 1, reductionFinish depth bound part 3 c e] ++
         recordsWriter.toList.map (Term.shift 3) ++ recordsChecker.toList.map (Term.shift c) ++
         T.toList.map (Term.shift e) ++ A.toList.map (Term.shift a) := by
     simp only [oracleReductionProgram, Array.toList_append, toList_shift, List.cons_append,
       List.nil_append]
     rfl
-  have hlen : (oracleReductionProgram A T depth bound).toList.length = a + A.toList.length := by
+  have hlen : (oracleReductionProgram A T depth bound part).toList.length =
+      a + A.toList.length := by
     rw [hB]
     simp only [List.length_append, List.length_map, List.length_cons, List.length_nil, a, e, c]
   rw [bits_eq, hlen, hB, bodiesCodeLength_append, bodiesCodeLength_append,
@@ -556,7 +561,7 @@ theorem bits_oracleReductionProgram_le (A T : MachineProgram) (depth bound : ℕ
       0 + e by rfl, bodiesCodeLength_shift,
     show 0 + (0 + 1 + 1 + 1 + recordsWriter.toList.length + recordsChecker.toList.length +
       T.toList.length) = 0 + a by rfl, bodiesCodeLength_shift]
-  have hf := termCode_reductionFinish depth bound 3 c e
+  have hf := termCode_reductionFinish depth bound part 3 c e hp
   rw [termCode_length_eq, termCode_length_eq] at hf
   have hsum := bits_length_add_le a A.toList.length
   have hA := bits_eq A
@@ -644,7 +649,7 @@ theorem forwardResume_bits : termCodeLength 1 (forwardResume 2 1) ≤ 2 ^ 10 := 
 theorem forwardEntry_blank : termCodeLength 0 (forwardEntry 2 1 0) ≤ 2 ^ 10 := by decide +kernel
 
 theorem reductionFinish_bits :
-    termCodeLength 2 (reductionFinish 0 0 3 (3 + recordsWriter.toList.length)
+    termCodeLength 2 (reductionFinish 0 0 3 3 (3 + recordsWriter.toList.length)
       (3 + recordsWriter.toList.length + recordsChecker.toList.length)) ≤ 2 ^ 10 := by
   decide +kernel
 

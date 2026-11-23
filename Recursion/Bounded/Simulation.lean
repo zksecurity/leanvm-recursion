@@ -14,14 +14,15 @@ public import RecursionStatement.Salted.OracleProgram
 # The oracle reduction forwards the adversary's run
 
 * `price_pos`: every run of the machine has price at least `1`.
-* `Continues P f s out`: the rest of an oracle program's run from the value a round ends with and
-  the steps so far, without fuel; `continues_of_continueRun` and `continueRun_of_continues` relate
-  it to `OracleProgram.continueRun` at a fuel and a number of rounds at least the run's steps.
+* `Continues P c f s out`: the rest of an oracle program's run from the value a round ends with
+  and the steps so far, a call at `c` steps, without fuel; `continues_of_continueRun` and
+  `continueRun_of_continues` relate it to `OracleProgram.continueRun` at a fuel and a number of
+  rounds at least the run's steps.
 * **`forward_run`**: where the adversary `A` runs on an input against `f` to a result within
   `tA` steps and the finish on that result returns `w` at price `cF`, the oracle reduction runs on
-  the input against `f` to `w` within `tR` steps, `2 · tR ≤ 19 · tA + 2 · cF + 36`. The reduction
-  makes the adversary's calls; each costs it `17` steps more than the adversary, whose call costs
-  at least `2`; the entry and the finish cost `cF + 9` more.
+  the input against `f` to `w` within `tR` steps, `(c + 1) · tR ≤ (c + 18) · tA + (c + 1) ·
+  (cF + 26)`. The reduction makes the adversary's calls; each costs it `17` steps more than the
+  adversary, whose call costs at least `c + 1`; the entry and the finish cost `cF + 26` more.
 -/
 
 namespace Recursion.Salted
@@ -143,31 +144,31 @@ theorem runsBody_price_pos {P : MachineProgram} {f : ℕ} {vs : List MachineValu
 
 /-! ## The rest of a run, without fuel -/
 
-/-- **The rest of an oracle program's run** against `f`, from the value a round ends with and the
-steps so far, to the result and the steps in all: on a result, the result; on a call, the
-permutation's answer, the next round on the continuation's captured values and the answer, and
-the rest from the value it ends with, the round's price, one step a captured value and one step
-for the call added. -/
-inductive Continues (P : OracleProgram) (f : Permutation) :
+/-- **The rest of an oracle program's run** against `f`, a call at `callPrice` steps, from the value
+a round ends with and the steps so far, to the result and the steps in all: on a result, the result;
+on a call, the permutation's answer, the next round on the continuation's captured values and the
+answer, and the rest from the value it ends with, the round's price, one step a captured value and
+`callPrice` steps for the call added. -/
+inductive Continues (P : OracleProgram) (callPrice : ℕ) (f : Permutation) :
     MachineValue × ℕ → MachineValue × ℕ → Prop
   | done (result : MachineValue) (steps : ℕ) :
-      Continues P f (.constructor 0 [result], steps) (result, steps)
+      Continues P callPrice f (.constructor 0 [result], steps) (result, steps)
   | call {query : MachineValue} {function : ℕ} {captured : List MachineValue}
       {q : PermutationQuery KeccakState} {value : MachineValue} {price steps : ℕ}
       {out : MachineValue × ℕ} (hq : decodeValue query = some q)
       (hb : RunsBody P function (captured ++ [encodeValue (permutationAnswer f q)]) value price)
-      (h : Continues P f (value, steps + price + captured.length + 1) out) :
-      Continues P f (.constructor 1 [query, .closure function captured], steps) out
+      (h : Continues P callPrice f (value, steps + price + captured.length + callPrice) out) :
+      Continues P callPrice f (.constructor 1 [query, .closure function captured], steps) out
 
-theorem Continues.le {P : OracleProgram} {f : Permutation} {s out : MachineValue × ℕ}
-    (h : Continues P f s out) : s.2 ≤ out.2 := by
+theorem Continues.le {P : OracleProgram} {c : ℕ} {f : Permutation} {s out : MachineValue × ℕ}
+    (h : Continues P c f s out) : s.2 ≤ out.2 := by
   induction h with
   | done => exact le_rfl
   | call _ _ _ ih => simp only at ih ⊢; omega
 
-theorem continues_of_continueRun (P : OracleProgram) (f : Permutation) (fuel : ℕ) :
-    ∀ (rounds : ℕ) (s out : MachineValue × ℕ), P.continueRun f fuel rounds s = some out →
-      Continues P f s out
+theorem continues_of_continueRun (P : OracleProgram) (c : ℕ) (f : Permutation) (fuel : ℕ) :
+    ∀ (rounds : ℕ) (s out : MachineValue × ℕ), P.continueRun c f fuel rounds s = some out →
+      Continues P c f s out
   | 0, _, _, h => by simp [OracleProgram.continueRun] at h
   | rounds + 1, (value, steps), out, h => by
     unfold OracleProgram.continueRun at h
@@ -175,13 +176,13 @@ theorem continues_of_continueRun (P : OracleProgram) (f : Permutation) (fuel : �
     · cases h; exact .done _ _
     · simp only [Option.bind_eq_bind, Option.bind_eq_some_iff] at h
       obtain ⟨q, hq, ⟨v, p⟩, hb, h⟩ := h
-      exact .call hq ⟨_, hb⟩ (continues_of_continueRun P f fuel rounds _ _ h)
+      exact .call hq ⟨_, hb⟩ (continues_of_continueRun P c f fuel rounds _ _ h)
     · cases h
 
-theorem continueRun_of_continues {P : OracleProgram} {f : Permutation} {s out : MachineValue × ℕ}
-    (h : Continues P f s out) :
+theorem continueRun_of_continues {P : OracleProgram} {c : ℕ} {f : Permutation}
+    {s out : MachineValue × ℕ} (h : Continues P c f s out) :
     ∀ fuel rounds, out.2 ≤ fuel → out.2 - s.2 < rounds →
-      P.continueRun f fuel rounds s = some out := by
+      P.continueRun c f fuel rounds s = some out := by
   induction h with
   | done result steps =>
     intro fuel rounds _ hr
@@ -199,16 +200,17 @@ theorem continueRun_of_continues {P : OracleProgram} {f : Permutation} {s out : 
     exact ih fuel r hf (by simp only; omega)
 
 /-- **An oracle program's run, without fuel**: its first round and the rest. -/
-theorem continues_of_run {P : OracleProgram} {f : Permutation} {time : ℕ} {x : MachineValue}
-    {out : MachineValue × ℕ} (h : P.run f time x = some out) :
-    ∃ v₀ p₀, RunsBody P 0 [x] v₀ p₀ ∧ Continues P f (v₀, p₀) out := by
+theorem continues_of_run {P : OracleProgram} {c : ℕ} {f : Permutation} {time : ℕ}
+    {x : MachineValue} {out : MachineValue × ℕ} (h : P.run c f time x = some out) :
+    ∃ v₀ p₀, RunsBody P 0 [x] v₀ p₀ ∧ Continues P c f (v₀, p₀) out := by
   unfold OracleProgram.run runMachineProgram at h
   obtain ⟨⟨v₀, p₀⟩, h0, h⟩ := Option.bind_eq_some_iff.mp h
-  exact ⟨v₀, p₀, ⟨_, h0⟩, continues_of_continueRun P f time _ _ _ h⟩
+  exact ⟨v₀, p₀, ⟨_, h0⟩, continues_of_continueRun P c f time _ _ _ h⟩
 
-theorem run_of_continues {P : OracleProgram} {f : Permutation} {x : MachineValue} {v₀ : MachineValue}
-    {p₀ : ℕ} {out : MachineValue × ℕ} (h0 : RunsBody P 0 [x] v₀ p₀) (h : Continues P f (v₀, p₀) out)
-    {time : ℕ} (ht : out.2 ≤ time) : P.run f time x = some out := by
+theorem run_of_continues {P : OracleProgram} {c : ℕ} {f : Permutation} {x : MachineValue}
+    {v₀ : MachineValue} {p₀ : ℕ} {out : MachineValue × ℕ} (h0 : RunsBody P 0 [x] v₀ p₀)
+    (h : Continues P c f (v₀, p₀) out) {time : ℕ} (ht : out.2 ≤ time) :
+    P.run c f time x = some out := by
   have hle := h.le
   simp only at hle
   obtain ⟨n, hn⟩ := h0
@@ -235,9 +237,9 @@ instance {S : Type} [MachineDecoding S] [DecodeFixed S] : DecodeFixed (Permutati
 
 section Forward
 
-variable (A T : MachineProgram) (depth bound : ℕ) (f : Permutation)
+variable (A T : MachineProgram) (depth bound part c : ℕ) (f : Permutation)
 
-local notation "R" => oracleReductionProgram A T depth bound
+local notation "R" => oracleReductionProgram A T depth bound part
 local notation "a" => oracleAdversaryIndex T
 
 theorem answer_fixed (k : ℕ) (q : PermutationQuery KeccakState) :
@@ -248,15 +250,17 @@ theorem answer_fixed (k : ℕ) (q : PermutationQuery KeccakState) :
 value `(query, closure fn us)` at `sA` steps and the reduction's `(query, closure 1 [closure (fn + a)
 us', x])` at `sR` steps, `us'` the shifted `us`, where the finish on the adversary's result returns
 `w` at price `cF`, the reduction's run returns `w`, at most `17` steps more than the adversary's a
-call, the finish and `12`. -/
+call, the finish and `12`. A call of the adversary costs it at least `c + 1` steps, so the
+reduction's steps are at most `(c + 18) / (c + 1)` times the adversary's. -/
 theorem forward_continues {x w : MachineValue} {cF : ℕ} :
-    ∀ {s out : MachineValue × ℕ}, Continues A f s out →
+    ∀ {s out : MachineValue × ℕ}, Continues A c f s out →
       ∀ {query : MachineValue} {fn : ℕ} {us : List MachineValue} {sR : ℕ},
         s.1 = .constructor 1 [query, .closure fn us] →
         RunsBody R 2 [MachineValue.shift a out.1, x] w cF →
-        ∃ tR, Continues R f (.constructor 1 [query,
+        ∃ tR, Continues R c f (.constructor 1 [query,
             .closure 1 [.closure (fn + a) (us.map (MachineValue.shift a)), x]], sR) (w, tR) ∧
-          2 * tR + 19 * s.2 ≤ 19 * out.2 + 2 * sR + 2 * (cF + 12) := by
+          (c + 1) * tR + (c + 18) * s.2 ≤ (c + 18) * out.2 + (c + 1) * sR +
+            (c + 1) * (cF + 12) := by
   intro s out h
   induction h with
   | done => intro _ _ _ _ hs; cases hs
@@ -268,14 +272,14 @@ theorem forward_continues {x w : MachineValue} {cF : ℕ} :
     subst query₀ fn₀ us₀
     have hbR : RunsBody R (fn + a) (us.map (MachineValue.shift a) ++
         [encodeValue (permutationAnswer f q)]) (MachineValue.shift a value) price := by
-      have := runsBody_shift (oracle_holdsAdversary A T depth bound) hb
+      have := runsBody_shift (oracle_holdsAdversary A T depth bound part) hb
       rwa [List.map_append, List.map_cons, List.map_nil, answer_fixed] at this
     have hpos := runsBody_price_pos hb
     have hlen : (us.map (MachineValue.shift a)).length = us.length := List.length_map _
     cases h with
     | done result _ =>
-      refine ⟨sR + (price + us.length + cF + 10) + 2 + 1, ?_, ?_⟩
-      · refine .call hq (RunsBody.intro (oracle_resume A T depth bound) ?_) (.done w _)
+      refine ⟨sR + (price + us.length + cF + 10) + 2 + c, ?_, ?_⟩
+      · refine .call hq (RunsBody.intro (oracle_resume A T depth bound part) ?_) (.done w _)
         rw [shift_constructor] at hbR
         simp only [List.map_cons, List.map_nil] at hbR
         refine (Runs.case (Runs.applyClosure (Runs.var rfl) (RunsList.cons (Runs.var rfl)
@@ -284,11 +288,11 @@ theorem forward_continues {x w : MachineValue} {cF : ℕ} :
         simp only [List.length_cons, List.length_nil, hlen]
         omega
       · simp only at hfin ⊢
-        omega
+        nlinarith
     | @call query' fn' us' q' value' price' _ _ hq' hb' h' =>
       have hfix : MachineValue.shift a query' = query' := DecodeFixed.fixed _ hq'
-      obtain ⟨tR, hR, hineq⟩ := ih (sR := sR + (price + us.length + 15) + 2 + 1) rfl hfin
-      refine ⟨tR, .call hq (RunsBody.intro (oracle_resume A T depth bound) ?_) hR, ?_⟩
+      obtain ⟨tR, hR, hineq⟩ := ih (sR := sR + (price + us.length + 15) + 2 + c) rfl hfin
+      refine ⟨tR, .call hq (RunsBody.intro (oracle_resume A T depth bound part) ?_) hR, ?_⟩
       · rw [shift_constructor, List.map_cons, List.map_cons, List.map_nil, hfix,
           shift_closure] at hbR
         refine (Runs.case (Runs.applyClosure (Runs.var rfl) (RunsList.cons (Runs.var rfl)
@@ -298,51 +302,51 @@ theorem forward_continues {x w : MachineValue} {cF : ℕ} :
         simp only [List.length_cons, List.length_nil, hlen]
         omega
       · simp only at hineq ⊢
-        omega
+        nlinarith
 
 /-- **The oracle reduction forwards the adversary's run**: where the adversary runs on `x` against
-`f` to `out` and the finish on its result returns `w` at price `cF`, the reduction runs on `x`
-against `f` to `w` within `tR` steps, `2 · tR ≤ 19 · out.2 + 2 · cF + 36`, at every time of at
-least `tR`. -/
+`f`, a call at `c` steps, to `out` and the finish on its result returns `w` at price `cF`, the
+reduction runs on `x` against `f` to `w` within `tR` steps,
+`(c + 1) · tR ≤ (c + 18) · out.2 + (c + 1) · (cF + 26)`, at every time of at least `tR`. -/
 theorem forward_run {time : ℕ} {x w : MachineValue} {cF : ℕ} {out : MachineValue × ℕ}
-    (hx : MachineValue.shift a x = x) (hA : OracleProgram.run A f time x = some out)
+    (hx : MachineValue.shift a x = x) (hA : OracleProgram.run A c f time x = some out)
     (hfin : RunsBody R 2 [MachineValue.shift a out.1, x] w cF) :
-    ∃ tR, 2 * tR ≤ 19 * out.2 + 2 * cF + 36 ∧
-      ∀ time', tR ≤ time' → OracleProgram.run R f time' x = some (w, tR) := by
+    ∃ tR, (c + 1) * tR ≤ (c + 18) * out.2 + (c + 1) * (cF + 26) ∧
+      ∀ time', tR ≤ time' → OracleProgram.run R c f time' x = some (w, tR) := by
   obtain ⟨v₀, p₀, h0, hc⟩ := continues_of_run hA
   have hpos := runsBody_price_pos h0
   have h0R : RunsBody R a [x] (MachineValue.shift a v₀) p₀ := by
-    have := runsBody_shift (oracle_holdsAdversary A T depth bound) h0
+    have := runsBody_shift (oracle_holdsAdversary A T depth bound part) h0
     rwa [List.map_cons, List.map_nil, hx, Nat.zero_add] at this
   have hcall : Runs R [x] (.call a [.position 0]) (MachineValue.shift a v₀) (p₀ + 2) :=
     (Runs.call (RunsList.cons (Runs.var rfl) RunsList.nil) h0R).cost_eq (by omega)
-  suffices ∃ v p tR, RunsBody R 0 [x] v p ∧ Continues R f (v, p) (w, tR) ∧
-      2 * tR ≤ 19 * out.2 + 2 * cF + 36 by
+  suffices ∃ v p tR, RunsBody R 0 [x] v p ∧ Continues R c f (v, p) (w, tR) ∧
+      (c + 1) * tR ≤ (c + 18) * out.2 + (c + 1) * (cF + 26) by
     obtain ⟨v, p, tR, hv, hR, hineq⟩ := this
     exact ⟨tR, hineq, fun time' ht ↦ run_of_continues hv hR ht⟩
   cases hc with
   | done result _ =>
     rw [shift_constructor, List.map_cons, List.map_nil] at hcall
-    refine ⟨_, p₀ + cF + 9, _, RunsBody.intro (oracle_entry A T depth bound)
+    refine ⟨_, p₀ + cF + 9, _, RunsBody.intro (oracle_entry A T depth bound part)
       ((Runs.case hcall rfl (Runs.ctor (RunsList.cons (Runs.call (RunsList.cons (Runs.var rfl)
         (RunsList.cons (Runs.var rfl) RunsList.nil)) hfin) RunsList.nil))).cost_eq ?_), .done w _,
       ?_⟩
     · simp only [List.length_cons, List.length_nil]
       omega
     · simp only
-      omega
+      nlinarith
   | @call query fn us q value price _ _ hq hb h =>
     have hfix : MachineValue.shift a query = query := DecodeFixed.fixed _ hq
     rw [shift_constructor, List.map_cons, List.map_cons, List.map_nil, hfix, shift_closure] at hcall
-    obtain ⟨tR, hR, hineq⟩ := forward_continues A T depth bound f (Continues.call hq hb h)
+    obtain ⟨tR, hR, hineq⟩ := forward_continues A T depth bound part c f (Continues.call hq hb h)
       (sR := p₀ + 14) rfl hfin
-    refine ⟨_, _, tR, RunsBody.intro (oracle_entry A T depth bound)
+    refine ⟨_, _, tR, RunsBody.intro (oracle_entry A T depth bound part)
       ((Runs.case hcall rfl (Runs.ctor (RunsList.cons (Runs.var rfl) (RunsList.cons
         (Runs.closure (RunsList.cons (Runs.var rfl) (RunsList.cons (Runs.var rfl) RunsList.nil)))
           RunsList.nil)))).cost_eq ?_), hR, ?_⟩
     · simp only [List.length_cons, List.length_nil]
     · simp only at hineq
-      omega
+      nlinarith
 
 end Forward
 
