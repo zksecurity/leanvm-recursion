@@ -63,18 +63,19 @@ theorem entryOk_mergeHits {a b : List IndexEntry} (ha : ∀ e ∈ a, EntryOk e)
     simp only [mergeHits, hc, List.mem_cons, forall_eq_or_imp] at ha hb ⊢
     exact ⟨hb.1, ih (by simpa [List.mem_cons, forall_eq_or_imp] using ha) hb.2⟩
 
-theorem entryOk_sortHits (l : List IndexEntry) (hl : ∀ e ∈ l, EntryOk e) :
-    ∀ e ∈ sortHits l, EntryOk e := by
-  induction h : l.length using Nat.strong_induction_on generalizing l with
-  | _ n ih =>
+theorem entryOk_sortHits : ∀ (l : List IndexEntry), (∀ e ∈ l, EntryOk e) →
+    ∀ e ∈ sortHits l, EntryOk e
+  | [], _ => by simp [sortHits]
+  | [x], hl => by simpa [sortHits] using hl
+  | x :: y :: l, hl => by
+    have := length_splitHalves (x :: y :: l)
     rw [sortHits]
-    split
-    · exact hl
-    · exact entryOk_mergeHits
-        (ih _ (by simp only [List.length_take]; omega) _
-          (fun x hx ↦ hl x (List.mem_of_mem_take hx)) rfl)
-        (ih _ (by simp only [List.length_drop]; omega) _
-          (fun x hx ↦ hl x (List.mem_of_mem_drop hx)) rfl)
+    exact entryOk_mergeHits
+      (entryOk_sortHits _ fun z hz ↦ hl z (mem_splitHalves (.inl hz)))
+      (entryOk_sortHits _ fun z hz ↦ hl z (mem_splitHalves (.inr hz)))
+termination_by l => l.length
+decreasing_by
+  all_goals simp only [List.length_cons] at this ⊢; omega
 
 variable (P : MachineProgram)
 
@@ -195,26 +196,28 @@ theorem sortHits_cost (hP : Includes P sortHitsC.costDeps) :
     | [x], _, _ => rw [sortHitsC.costEq P hP]; simp [sortHits]
     | x :: y :: l, hl, hok =>
       rw [sortHitsC.costEq P hP]
-      set p := splitHalves (x :: y :: l)
-      have hlen := length_splitHalves (x :: y :: l)
-      have hp2 : 2 ^ (D + 1) = 2 * 2 ^ D := by rw [pow_succ]; ring
-      simp only [List.length_cons] at hl hlen
+      have hst : sortHits (x :: y :: l) = mergeHits (sortHits (splitHalves (x :: y :: l)).1)
+          (sortHits (splitHalves (x :: y :: l)).2) := by
+        rw [sortHits]
+      rw [hst]
+      obtain ⟨hl1, hl2⟩ := length_splitHalves (x :: y :: l)
       have hs := splitHalves_cost P (by includes) (x :: y :: l)
-      have hok1 : ∀ e ∈ p.1, EntryOk e := fun e he ↦ hok e (mem_splitHalves (.inl he))
-      have hok2 : ∀ e ∈ p.2, EntryOk e := fun e he ↦ hok e (mem_splitHalves (.inr he))
+      have hok1 : ∀ e ∈ (splitHalves (x :: y :: l)).1, EntryOk e :=
+        fun e he ↦ hok e (mem_splitHalves (.inl he))
+      have hok2 : ∀ e ∈ (splitHalves (x :: y :: l)).2, EntryOk e :=
+        fun e he ↦ hok e (mem_splitHalves (.inr he))
+      generalize splitHalves (x :: y :: l) = p at hl1 hl2 hok1 hok2 ⊢
+      have hp2 : 2 ^ (D + 1) = 2 * 2 ^ D := by rw [pow_succ]; ring
+      simp only [List.length_cons] at hl hl1 hl2 hs ⊢
       have ia := ih p.1 (by omega) hok1
       have ib := ih p.2 (by omega) hok2
       have hm := mergeHits_cost P (by includes) (sortHits p.1) (sortHits p.2)
         (entryOk_sortHits _ hok1) (entryOk_sortHits _ hok2)
       have hsa := length_sortHits_le p.1
       have hsb := length_sortHits_le p.2
-      have hst : sortHits (x :: y :: l) = mergeHits (sortHits p.1) (sortHits p.2) := by
-        rw [sortHits]
-      rw [hst]
-      simp only [List.length_cons] at hs ⊢
       have hZ : 210 * (l.length + 1 + 1) * (D + 1) =
           210 * p.1.length * D + 210 * p.2.length * D + 210 * (l.length + 2) := by
-        rw [hlen.1, hlen.2]
+        rw [hl1, hl2]
         have : l.length + 1 + 1 = (l.length + 1 + 1 + 1) / 2 + (l.length + 1 + 1) / 2 := by omega
         conv_lhs => rw [this]
         ring_nf
