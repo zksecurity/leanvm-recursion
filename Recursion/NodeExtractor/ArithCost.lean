@@ -76,13 +76,13 @@ theorem dotC_cost (hP : Includes P dotC.costDeps) (l r : List E) :
   rw [List.length_zipWith] at h2
   omega
 
-theorem powersFrom_cost (hP : Includes P Auto.LeanVM.Protocol.Verifier.powersFrom.c1221.costDeps) :
+theorem powersFrom_cost (hP : Includes P Auto.LeanVM.Protocol.Verifier.powersFrom.c1219.costDeps) :
     ∀ (acc base : E) (n : ℕ), n < 2 ^ 64 →
-      machineCost P Auto.LeanVM.Protocol.Verifier.powersFrom.c1221.costIdx
+      machineCost P Auto.LeanVM.Protocol.Verifier.powersFrom.c1219.costIdx
         [encodeValue acc, encodeValue base, encodeValue n] ≤ 320 * n + 5
-  | _, _, 0, _ => by rw [Auto.LeanVM.Protocol.Verifier.powersFrom.c1221.costEq_zero P hP]
+  | _, _, 0, _ => by rw [Auto.LeanVM.Protocol.Verifier.powersFrom.c1219.costEq_zero P hP]
   | acc, base, n + 1, hn => by
-    rw [Auto.LeanVM.Protocol.Verifier.powersFrom.c1221.costEq_succ P hP, limbs_of_lt hn]
+    rw [Auto.LeanVM.Protocol.Verifier.powersFrom.c1219.costEq_succ P hP, limbs_of_lt hn]
     have := powersFrom_cost hP (acc * base) base n (by omega)
     omega
 
@@ -154,13 +154,13 @@ theorem length_foldPairs (r : E) : ∀ l : List E, (foldPairs r l).length = l.le
   | [_] => by simp [foldPairs]
   | a :: b :: l => by simp only [foldPairs, List.length_cons, length_foldPairs r l]; omega
 
-theorem foldPairs_cost (hP : Includes P Auto.LeanVM.Protocol.Verifier.foldPairs.c1228.costDeps) (r : E) :
-    ∀ l : List E, machineCost P Auto.LeanVM.Protocol.Verifier.foldPairs.c1228.costIdx
+theorem foldPairs_cost (hP : Includes P Auto.LeanVM.Protocol.Verifier.foldPairs.c1226.costDeps) (r : E) :
+    ∀ l : List E, machineCost P Auto.LeanVM.Protocol.Verifier.foldPairs.c1226.costIdx
       [encodeValue r, encodeValue l] ≤ 1100 * l.length + 10
-  | [] => by rw [Auto.LeanVM.Protocol.Verifier.foldPairs.c1228.costEq_nil P hP]; omega
-  | [_] => by rw [Auto.LeanVM.Protocol.Verifier.foldPairs.c1228.costEq_cons P hP]; simp
+  | [] => by rw [Auto.LeanVM.Protocol.Verifier.foldPairs.c1226.costEq_nil P hP]; omega
+  | [_] => by rw [Auto.LeanVM.Protocol.Verifier.foldPairs.c1226.costEq_cons P hP]; simp
   | a :: b :: l => by
-    rw [Auto.LeanVM.Protocol.Verifier.foldPairs.c1228.costEq_cons P hP]
+    rw [Auto.LeanVM.Protocol.Verifier.foldPairs.c1226.costEq_cons P hP]
     have := foldPairs_cost hP r l
     simp only [List.length_cons]
     omega
@@ -283,13 +283,13 @@ theorem invEC_cost (hP : Includes P invEC.costDeps) (v : E) :
   have := invK_cost P (by includes) (v.limb 0)
   split_ifs <;> omega
 
-theorem subspaceRootsAuxD_cost (hP : Includes P Auto.Recursion.NodeExtractor.subspaceRootsAuxD.c1241.costDeps) :
+theorem subspaceRootsAuxD_cost (hP : Includes P Auto.Recursion.NodeExtractor.subspaceRootsAuxD.c1239.costDeps) :
     ∀ (n : ℕ) (last : E) (layer : List E), n < 2 ^ 64 →
-      machineCost P Auto.Recursion.NodeExtractor.subspaceRootsAuxD.c1241.costIdx
+      machineCost P Auto.Recursion.NodeExtractor.subspaceRootsAuxD.c1239.costIdx
         [encodeValue n, encodeValue last, encodeValue layer] ≤ n * (2100 * layer.length + 40) + 10
-  | 0, _, _, _ => by rw [Auto.Recursion.NodeExtractor.subspaceRootsAuxD.c1241.costEq_zero P hP]; omega
+  | 0, _, _, _ => by rw [Auto.Recursion.NodeExtractor.subspaceRootsAuxD.c1239.costEq_zero P hP]; omega
   | n + 1, last, layer, hn => by
-    rw [Auto.Recursion.NodeExtractor.subspaceRootsAuxD.c1241.costEq_succ P hP, limbs_of_lt hn]
+    rw [Auto.Recursion.NodeExtractor.subspaceRootsAuxD.c1239.costEq_succ P hP, limbs_of_lt hn]
     have h1 := map_cost P (by includes) _ (.closure subspaceRootsAuxDC.lam0.costIdx [encodeValue last])
       (fun x ↦ RunsApp.of_spec (subspaceRootsAuxDC.lam0.costSpec P (by includes) last x)) 2000 layer
       (fun x _ ↦ by

@@ -262,17 +262,17 @@ theorem gkrStepPrice_mono {p p' : ℕ} (h : p ≤ p') : gkrStepPrice p ≤ gkrSt
 /-- **The GKR walk's layers**, `d` levels. -/
 def gkrLayersPrice (d : ℕ) : ℕ := d * (gkrStepPrice 40 + 100) + 20
 
-theorem gkrLayersS_cost (hP : Includes P Auto.Recursion.NodeExtractor.gkrLayersS.c1300.costDeps) {L : ℕ} :
+theorem gkrLayersS_cost (hP : Includes P Auto.Recursion.NodeExtractor.gkrLayersS.c1298.costDeps) {L : ℕ} :
     ∀ (n d : ℕ), d ≤ n → ∀ (gs : GkrState) (s : VerifierProgramState), Inv L s →
       gs.values.length ≤ 3 → gs.point.length + d ≤ 40 →
-      machineCost P Auto.Recursion.NodeExtractor.gkrLayersS.c1300.costIdx
+      machineCost P Auto.Recursion.NodeExtractor.gkrLayersS.c1298.costIdx
         [encodeValue d, encodeValue gs, encodeValue s] ≤ gkrLayersPrice d
   | 0, d, hd, gs, s, h, hv, hp => by
     obtain rfl : d = 0 := by omega
-    rw [Auto.Recursion.NodeExtractor.gkrLayersS.c1300.costEq P hP]
+    rw [Auto.Recursion.NodeExtractor.gkrLayersS.c1298.costEq P hP]
     unfold gkrLayersPrice; simp
   | n + 1, d, hd, gs, s, h, hv, hp => by
-    rw [Auto.Recursion.NodeExtractor.gkrLayersS.c1300.costEq P hP, limbs_of_lt (by omega : d < 2 ^ 64)]
+    rw [Auto.Recursion.NodeExtractor.gkrLayersS.c1298.costEq P hP, limbs_of_lt (by omega : d < 2 ^ 64)]
     unfold gkrLayersPrice
     rcases d with _ | k
     · simp only [Nat.rec_zero]; omega

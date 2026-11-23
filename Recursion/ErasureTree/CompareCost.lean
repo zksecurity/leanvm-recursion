@@ -88,13 +88,13 @@ theorem length_le_sz {α : Type} [MachineEncoding α] : ∀ l : List α, l.lengt
   | [] => by simp
   | a :: l => by rw [sz_cons, List.length_cons]; have := length_le_sz l; omega
 
-/-- Words of `E` compared (`beq.c1166`): `15` per size of the first and `7`. -/
-theorem beqE_cost (hP : Includes P Auto.List.beq.c1167.costDeps) :
-    ∀ l m : List E, machineCost P Auto.List.beq.c1167.costIdx [encodeValue l, encodeValue m] ≤
+/-- Words of `E` compared: `15` per size of the first and `7`. -/
+theorem beqE_cost (hP : Includes P Auto.List.beq.c1163.costDeps) :
+    ∀ l m : List E, machineCost P Auto.List.beq.c1163.costIdx [encodeValue l, encodeValue m] ≤
       15 * sz l + 7
-  | [], m => by rw [Auto.List.beq.c1167.costEq_nil P hP]; cases m <;> simp
+  | [], m => by rw [Auto.List.beq.c1163.costEq_nil P hP]; cases m <;> simp
   | a :: l, m => by
-    rw [Auto.List.beq.c1167.costEq_cons P hP, sz_cons]
+    rw [Auto.List.beq.c1163.costEq_cons P hP, sz_cons]
     have := one_le_sz a
     cases m with
     | nil => simp only; omega
@@ -103,13 +103,13 @@ theorem beqE_cost (hP : Includes P Auto.List.beq.c1167.costDeps) :
       simp only
       split_ifs <;> omega
 
-/-- Words of `64` bits compared (`beq.c1160`): `15` an element of the first and `7`. -/
-theorem beqU64_cost (hP : Includes P Auto.List.beq.c1161.costDeps) :
-    ∀ l m : List UInt64, machineCost P Auto.List.beq.c1161.costIdx [encodeValue l, encodeValue m] ≤
+/-- Words of `64` bits compared: `15` an element of the first and `7`. -/
+theorem beqU64_cost (hP : Includes P Auto.List.beq.c1157.costDeps) :
+    ∀ l m : List UInt64, machineCost P Auto.List.beq.c1157.costIdx [encodeValue l, encodeValue m] ≤
       15 * l.length + 7
-  | [], m => by rw [Auto.List.beq.c1161.costEq_nil P hP]; cases m <;> simp
+  | [], m => by rw [Auto.List.beq.c1157.costEq_nil P hP]; cases m <;> simp
   | a :: l, m => by
-    rw [Auto.List.beq.c1161.costEq_cons P hP]
+    rw [Auto.List.beq.c1157.costEq_cons P hP]
     cases m with
     | nil => simp only [List.length_cons]; omega
     | cons b m =>

@@ -284,8 +284,8 @@ theorem saltedTreeExtractor_extracts (hKS : G.KnowledgeSound) {B C : ℕ}
   refine ⟨walk dec depth o.statement o.proof, ?_, hdist⟩
   have hout := outputWithinBudget_of_runsBody (budget := saltedTreeBudget G X B C depth nodes size)
     hrun (by
-      have e1 : setupOfC.costIdx = 1199 := rfl
-      have e2 : walkC.costIdx = 1176 := rfl
+      have e1 : setupOfC.costIdx = 1197 := rfl
+      have e2 : walkC.costIdx = 1174 := rfl
       simp only [List.length_cons, List.length_nil, e1, e2] at hsc hwc ⊢
       unfold saltedTreeBudget
       omega)

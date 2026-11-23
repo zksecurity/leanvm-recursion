@@ -118,15 +118,15 @@ theorem foldRoundsS_spec : ∀ (n : ℕ) (d : WhirD) (lf : List E) (s : Verifier
       simp only [List.length_append, List.length_singleton] at f3 l3 g3
       exact ⟨i3, e3.trans (e2.trans e1), q3, by omega, g3, by omega⟩
 
-theorem foldRoundsS_cost (hP : Includes P Auto.Recursion.NodeExtractor.foldRoundsS.c1271.costDeps) :
+theorem foldRoundsS_cost (hP : Includes P Auto.Recursion.NodeExtractor.foldRoundsS.c1269.costDeps) :
     ∀ (n : ℕ) (d : WhirD) (lf : List E) (s : VerifierProgramState) {L : ℕ}, Inv L s →
       d.quad.length ≤ 3 → d.folds.length + n ≤ 64 → lf.length + n ≤ 64 →
-      machineCost P Auto.Recursion.NodeExtractor.foldRoundsS.c1271.costIdx
+      machineCost P Auto.Recursion.NodeExtractor.foldRoundsS.c1269.costIdx
         [encodeValue n, encodeValue d, encodeValue lf, encodeValue s] ≤ foldPrice n
   | 0, d, lf, s, L, _, _, _, _ => by
-    rw [Auto.Recursion.NodeExtractor.foldRoundsS.c1271.costEq_zero P hP]; unfold foldPrice; omega
+    rw [Auto.Recursion.NodeExtractor.foldRoundsS.c1269.costEq_zero P hP]; unfold foldPrice; omega
   | n + 1, d, lf, s, L, h, hq, hf, hl => by
-    rw [Auto.Recursion.NodeExtractor.foldRoundsS.c1271.costEq_succ P hP,
+    rw [Auto.Recursion.NodeExtractor.foldRoundsS.c1269.costEq_succ P hP,
       limbs_of_lt (by omega : n + 1 < 2 ^ 64)]
     have h1 := sampleSC_cost P (by includes) s h.1
     rcases hs : sampleS s with ⟨c, s1⟩
@@ -172,15 +172,15 @@ theorem tailRoundsS_spec : ∀ (n : ℕ) (target : E) (quad : List E) (s : Verif
         obtain ⟨i3, l3⟩ := tailRoundsS_spec n _ _ _ i2 ht
         exact ⟨i3, by simp only [List.length_cons]; omega⟩
 
-theorem tailRoundsS_cost (hP : Includes P Auto.Recursion.NodeExtractor.tailRoundsS.c1274.costDeps) :
+theorem tailRoundsS_cost (hP : Includes P Auto.Recursion.NodeExtractor.tailRoundsS.c1272.costDeps) :
     ∀ (n : ℕ) (target : E) (quad : List E) (s : VerifierProgramState) {L : ℕ}, Inv L s →
       quad.length ≤ 3 → n < 2 ^ 64 →
-      machineCost P Auto.Recursion.NodeExtractor.tailRoundsS.c1274.costIdx
+      machineCost P Auto.Recursion.NodeExtractor.tailRoundsS.c1272.costIdx
         [encodeValue n, encodeValue target, encodeValue quad, encodeValue s] ≤ tailPrice n
   | 0, _, _, _, L, _, _, _ => by
-    rw [Auto.Recursion.NodeExtractor.tailRoundsS.c1274.costEq_zero P hP]; unfold tailPrice; omega
+    rw [Auto.Recursion.NodeExtractor.tailRoundsS.c1272.costEq_zero P hP]; unfold tailPrice; omega
   | n + 1, target, quad, s, L, h, hq, hn => by
-    rw [Auto.Recursion.NodeExtractor.tailRoundsS.c1274.costEq_succ P hP, limbs_of_lt hn,
+    rw [Auto.Recursion.NodeExtractor.tailRoundsS.c1272.costEq_succ P hP, limbs_of_lt hn,
       limbs_of_lt (by omega : n < 2 ^ 64)]
     have h1 := sampleSC_cost P (by includes) s h.1
     rcases hs : sampleS s with ⟨c, s1⟩

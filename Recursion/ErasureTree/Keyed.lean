@@ -98,8 +98,6 @@ theorem keyedDigest_eq (seed : Digest) (x : Bytes) :
 cost_compile readLengthC := readLength
 cost_compile keyStateC := keyState
 cost_compile keyedDigestC := keyedDigest
-cost_compile keyedEvaluationsOfC measure fun _ _ _ l ↦ l.length := keyedEvaluationsOf
-cost_compile keyedIndexOfC := keyedIndexOf
 
 end
 

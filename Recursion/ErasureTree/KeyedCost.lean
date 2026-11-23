@@ -18,9 +18,7 @@ import all LeanVM.Protocol.Extraction.Fast.Lookup
   answers as the list's index under the seed's answers, `listIndex (keyedAnswers prog seed) L`; so
   the marked inversion through it, leaves of `48` or `64` words, is the extractor's
   (`markedLeavesIn_keyedIndexOf`);
-* **`keyedIndexOfC_cost`**: a list of size `S` (`MachineValue.size` of its encoding), at most
-  `2^D` inputs, within `keyedIndexPrice S D W`: an input costs at most its share of the size, a
-  node of `64` bytes, of size `130`, the most for its size;
+* `length_keyedEvaluationsOf_mul`: the pairs are at most one per `130` of the list's size;
 * `keyedIndexLookup_cost`: a lookup in it, `N + 2 ≤ 2^D`, within `lookupPrice D W`.
 -/
 
@@ -197,42 +195,6 @@ theorem readLength_cost (hP : Includes P readLengthC.costDeps) (n : ℕ) (hn : n
   rw [readLengthC.costEq P hP, limbs_of_lt (by omega)]
   split_ifs <;> omega
 
-/-- **The listed inputs with their answers under the seed**, per input at most its share of the
-list's size at `keccakBlockBudget + 26400` per `128`: `128` times the price is at most
-`(keccakBlockBudget + 26400)` times the list's size and `384`. -/
-theorem keyedEvaluationsOfC_cost (hP : Includes P keyedEvaluationsOfC.costDeps) (iv : Bytes)
-    (seed : Digest) (st : KeccakState) :
-    ∀ L : List Bytes, 128 * machineCost P keyedEvaluationsOfC.costIdx
-        [encodeValue iv, encodeValue seed, encodeValue st, encodeValue L] ≤
-      (keccakBlockBudget + 26400) * (encodeValue L).size + 384
-  | [] => by
-    rw [keyedEvaluationsOfC.costEq_nil P hP]
-    have : 1 ≤ (encodeValue ([] : List Bytes)).size := by decide
-    unfold keccakBlockBudget
-    omega
-  | x :: L => by
-    rw [keyedEvaluationsOfC.costEq_cons P hP, size_list_cons, size_bytes]
-    have ih := keyedEvaluationsOfC_cost hP iv seed st L
-    have hl := lengthLe_cost_length P (by includes) 512 x (by norm_num)
-    have hl' := lengthLe_cost P (by includes) 512 x (by norm_num)
-    have hb := bytesBeq_cost_left P (by includes) x iv
-    have hk := keyedDigestC_cost P (by includes) st x
-    unfold keccakBlockBudget at *
-    by_cases h1 : lengthLe 512 x = true
-    · have h512 : x.length ≤ 512 := by rw [lengthLe_eq, decide_eq_true_eq] at h1; exact h1
-      have hlen := length_cost P (by includes) x (by omega)
-      have hr := readLength_cost P (by includes) x.length h512
-      simp only [h1, ↓reduceIte, Bool.true_and]
-      by_cases h2 : readLength x.length = true
-      · simp only [h2, ↓reduceIte]
-        rcases (readLength_iff _).1 h2 with h | h | h <;> rw [h] at hk hb hl hlen hr ⊢ <;>
-          norm_num at hk <;> split_ifs <;> omega
-      · simp only [h2, Bool.false_eq_true, ↓reduceIte]
-        omega
-    · simp only [h1, Bool.false_eq_true, ↓reduceIte, Bool.false_and]
-      have : 512 < x.length := by rw [lengthLe_eq, decide_eq_true_eq] at h1; omega
-      omega
-
 /-- The pairs: at most one per `130` of the list's size, a node of `64` bytes the smallest input
 the index enters. -/
 theorem length_keyedEvaluationsOf_mul (iv : Bytes) (seed : Digest) (st : KeccakState) :
@@ -248,43 +210,6 @@ theorem length_keyedEvaluationsOf_mul (iv : Bytes) (seed : Digest) (st : KeccakS
       simp only [List.length_cons]
       omega
     · omega
-
-/-- **The index of the list under the keyed hash** (`keyedIndexOf`), a list of size `S` of at most
-`2^D` inputs: within `keyedIndexPrice S D W`. -/
-theorem keyedIndexOfC_cost (hP : Includes P keyedIndexOfC.costDeps) (iv : Bytes) (seed : Digest)
-    (L : List Bytes) (D W : ℕ) (hW : ∀ x, x ≤ 2 * 2 ^ D → limbCount x ≤ W)
-    (hN : L.length ≤ 2 ^ D) :
-    machineCost P keyedIndexOfC.costIdx [encodeValue iv, encodeValue seed, encodeValue L] ≤
-      keyedIndexPrice (encodeValue L).size D W := by
-  rw [keyedIndexOfC.costEq P hP]
-  have h0 := keyStateC_cost P (by includes) seed
-  have h1 := keyedEvaluationsOfC_cost P (by includes) iv seed (keyState seed) L
-  have hl := length_keyedEvaluationsOf_le iv seed (keyState seed) L
-  have hm := length_keyedEvaluationsOf_mul iv seed (keyState seed) L
-  have h2 := preimageIndex_cost P (by includes) D 512 W hW (by norm_num)
-    (keyedEvaluationsOf iv seed (keyState seed) L) (by omega)
-    (fun p hp ↦ (mem_keyedEvaluationsOf hp).2.1)
-  have h3 : (keyedEvaluationsOf iv seed (keyState seed) L).length *
-      (preimageStepPrice 512 D W + 11) ≤
-      (encodeValue L).size * (preimageStepPrice 512 D W + 11) / 128 := by
-    rw [Nat.le_div_iff_mul_le (by norm_num)]
-    have : (keyedEvaluationsOf iv seed (keyState seed) L).length * 128 ≤ (encodeValue L).size := by
-      omega
-    calc (keyedEvaluationsOf iv seed (keyState seed) L).length * (preimageStepPrice 512 D W + 11) *
-          128 = (keyedEvaluationsOf iv seed (keyState seed) L).length * 128 *
-            (preimageStepPrice 512 D W + 11) := by ring
-      _ ≤ (encodeValue L).size * (preimageStepPrice 512 D W + 11) := Nat.mul_le_mul_right _ this
-  have h4 : machineCost P keyedEvaluationsOfC.costIdx [encodeValue iv, encodeValue seed,
-      encodeValue (keyState seed), encodeValue L] ≤
-      (encodeValue L).size * (keccakBlockBudget + 26400) / 128 + 3 := by
-    have e : (encodeValue L).size * (keccakBlockBudget + 26400) / 128 + 3 =
-        ((encodeValue L).size * (keccakBlockBudget + 26400) + 3 * 128) / 128 := by
-      rw [Nat.add_mul_div_right _ _ (by norm_num)]
-    rw [e, Nat.le_div_iff_mul_le (by norm_num)]
-    rw [Nat.mul_comm (encodeValue L).size]
-    linarith
-  unfold keyedIndexPrice
-  omega
 
 /-- **A lookup in the index under the keyed hash**, `N + 2 ≤ 2^D`: within `lookupPrice D W`. -/
 theorem keyedIndexLookup_cost (hP : Includes P leavesOfC.lam0.costDeps) (iv : Bytes) (seed : Digest)

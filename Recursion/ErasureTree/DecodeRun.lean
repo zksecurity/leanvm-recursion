@@ -206,11 +206,11 @@ theorem decodeBody_runs (hKS : G.KnowledgeSound) {B C : ℕ} (hdec : G.DecodesWi
         hdig) (RunsList.cons (Runs.var rfl) (RunsList.cons (Runs.var rfl) (RunsList.cons
           (Runs.var rfl) RunsList.nil))))) hrun)
   refine ⟨_, hrun', ?_, fun claim hacc ↦ ?_⟩
-  · have e : saltedDigestOfC.costIdx = 1178 := rfl
+  · have e : saltedDigestOfC.costIdx = 1176 := rfl
     simp only [e] at *
     omega
   · have := hc2 claim hacc
-    have e : saltedDigestOfC.costIdx = 1178 := rfl
+    have e : saltedDigestOfC.costIdx = 1176 := rfl
     simp only [e] at *
     omega
 
