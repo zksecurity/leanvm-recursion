@@ -26,8 +26,8 @@ The definitions for a general guest:
 
 * `aggregationExtractorFor G`: the salted tree extractor (`treeProgramOf`) at the node extractor
   of `G` (`nodeExtractorOf G acceptedProofSize`).
-* `extractorBitsFor G`: the bits the reduction adds to the adversary's program, at that extractor
-  (`oracleReductionBits`).
+* `extractorBitsFor G`: the bits the reduction adds to the adversary's program, at the preparation's
+  program and that extractor (`oracleReductionBits`).
 -/
 
 namespace Recursion.Bounded
@@ -44,10 +44,11 @@ def aggregationExtractorFor (G : SaltedGuest) : MachineProgram :=
   treeProgramOf G (nodeExtractorOf G acceptedProofSize)
 
 /-- **The bits the reduction adds to the adversary's program** for a guest `G`: the bits of the
-aggregation extractor's, the records writer's and the records checker's programs, of the
-reduction's entry, resumption and finish, and of the index at which the adversary's program is
-placed (`oracleReductionBits`). -/
-def extractorBitsFor (G : SaltedGuest) : ℕ := oracleReductionBits (aggregationExtractorFor G)
+preparation's, the aggregation extractor's, the records writer's and the records checker's
+programs, of the reduction's entry, resumption, finish and its rest, and of the index at which the
+adversary's program is placed (`oracleReductionBits`). -/
+def extractorBitsFor (G : SaltedGuest) : ℕ :=
+  oracleReductionBits Prepare.preparationProgram (aggregationExtractorFor G)
 
 /-- **Soundness of aggregation for a correct guest, the exact bound.** For a correct salted guest
 `G`, under the hypothesis on Keccak at `G`, for every adversary `A` of at most `2^100` bits and
@@ -91,7 +92,19 @@ theorem aggregationSoundness_of_correct (G : SaltedGuest) (hG : G.Correct)
         proofCountFor G salt output ≤ proofs ∧ output.size ≤ size ∧
         ¬ WitnessesExtractedFor G salt output] ≤
       (time + 2 ^ 52 * proofs + 2 ^ 11 * size) * 2⁻¹ ^ 122 := by
-  sorry
+  rcases Nat.eq_zero_or_pos proofs with rfl | hp1
+  · rw [event_empty_of_zero]
+    exact bot_le
+  · have hW := aggregationWork_le hWork hProofs
+    have hE : extractorBitsFor G ≤ 2 ^ 65 := by
+      have := oracleReductionBits_le G acceptedProofSize hG.decoderBits
+      have h := hG.decoderBits
+      unfold extractorBitsFor aggregationExtractorFor
+      omega
+    refine (aggregationSoundnessExact_of_correct G hG hKeccak A time proofs size
+      (hW.trans (by norm_num : (2 : ℕ) ^ 106 ≤ 2 ^ 120)) hBits).trans ?_
+    exact exact_le_line hWork hProofs hp1 (by omega)
+
 
 /-- A one-line bound at a total work of at most `2^k`: at most `2^-(122 - k)`. -/
 theorem line_le_of_le {V k : ℕ} (hk : k ≤ 122) (hV : V ≤ 2 ^ k) :
