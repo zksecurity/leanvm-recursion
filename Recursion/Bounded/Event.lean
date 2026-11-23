@@ -112,8 +112,8 @@ theorem evaluations_part_le (G : SaltedGuest) (r : Records) :
       (batchingGameFor G).evaluations r.batchings ≤ r.evaluations G ∧
       (membershipGameFor G).evaluations r.matrices ≤ r.evaluations G := by
   obtain ⟨c, p, b, m⟩ := r
-  rw [evaluations_parts]
-  simp only [collisionGameFor, proofChallengeGameFor, batchingGameFor, membershipGameFor]
+  have h := evaluations_parts G c p b m
+  dsimp only [collisionGameFor, proofChallengeGameFor, batchingGameFor, membershipGameFor]
   omega
 
 /-! ## The adversary's output -/
@@ -222,6 +222,7 @@ theorem event_wins (G : SaltedGuest) (hG : G.Correct) (A : OracleProgram)
     have hF : tR ≤ (c + 18) * time / (c + 1) + cF + 26 := by
       have h1 : (c + 1) * tR ≤ (c + 18) * time + (c + 1) * (cF + 26) := by
         have : (c + 18) * tA ≤ (c + 18) * time := Nat.mul_le_mul_left _ htA
+        simp only at hineq
         omega
       have h2 : (c + 1) * (tR - (cF + 26)) ≤ (c + 18) * time := by
         rw [Nat.mul_sub]

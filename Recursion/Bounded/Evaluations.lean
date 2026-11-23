@@ -212,6 +212,17 @@ theorem batchingRecord_evaluations_le (r : BatchingRecord) : r.evaluations ≤ r
   simp only [keccakBlocks, length_batchingLabel]
   omega
 
+/-- **The evaluations of records by parts**: the seed's evaluations and each part's. -/
+theorem evaluations_parts (G : SaltedGuest) (c : List CollisionRecord) (p : ProofRecords)
+    (b : List BatchingRecord) (m : List MatrixRecord) :
+    (Records.mk c p b m).evaluations G = seedEvaluations G +
+      (c.map CollisionRecord.evaluations).sum +
+      (p.list.map fun x ↦ keccakBlocks (272 + x.length)).sum +
+      (p.proofs.map fun q ↦ statementEvaluations q.1 + proofEvaluations q.2).sum +
+      (b.map BatchingRecord.evaluations).sum + (m.map MatrixRecord.evaluations).sum := by
+  simp only [Records.evaluations, seedEvaluations, List.map_cons, List.sum_cons]
+  omega
+
 /-- **Checking records takes at most their weight and the seed's evaluations.** -/
 theorem evaluations_le_weight (G : SaltedGuest) (r : Records) :
     r.evaluations G ≤ r.weight + seedEvaluations G := by

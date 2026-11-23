@@ -52,23 +52,14 @@ structure GameOnRecords (G : SaltedGuest) (game : Game) (localGame : LocalGame) 
   /-- The records' evaluations are at most the output's. -/
   evaluations_le : ∀ output, (lift output).evaluations G ≤ game.evaluations output
 
-theorem evaluations_parts (G : SaltedGuest) (c : List CollisionRecord) (p : ProofRecords)
-    (b : List BatchingRecord) (m : List MatrixRecord) :
-    (Records.mk c p b m).evaluations G = seedEvaluations G +
-      (c.map CollisionRecord.evaluations).sum +
-      (p.list.map fun x ↦ keccakBlocks (272 + x.length)).sum +
-      (p.proofs.map fun q ↦ statementEvaluations q.1 + proofEvaluations q.2).sum +
-      (b.map BatchingRecord.evaluations).sum + (m.map MatrixRecord.evaluations).sum := by
-  simp only [Records.evaluations, seedEvaluations, List.map_cons, List.sum_cons]
-  omega
-
 /-- **The collision game on the whole records**: its records the collision part. -/
 def collisionOnRecords (G : SaltedGuest) : GameOnRecords G (collisionGameFor G) .collision where
   lift output := ⟨output, ⟨[], []⟩, [], []⟩
   wins _ _ _ h := h
   evaluations_le output := by
-    rw [evaluations_parts]
-    simp [collisionGameFor]
+    have h := evaluations_parts G (output : List CollisionRecord) ⟨[], []⟩ [] []
+    simp only [List.map_nil, List.sum_nil, Nat.add_zero] at h
+    exact h.le
 
 /-- **The proof-challenge game on the whole records**: its records the proof part. -/
 def proofChallengeOnRecords (G : SaltedGuest) :
@@ -76,8 +67,9 @@ def proofChallengeOnRecords (G : SaltedGuest) :
   lift output := ⟨[], output, [], []⟩
   wins _ _ _ h := h
   evaluations_le output := by
-    rw [evaluations_parts]
-    simp [proofChallengeGameFor]
+    have h := evaluations_parts G [] (output : ProofRecords) [] []
+    simp only [List.map_nil, List.sum_nil, Nat.add_zero] at h
+    exact h.le
 
 /-- **The batching game on the whole records**: its records the batching part. -/
 def batchingOnRecords (G : SaltedGuest) :
@@ -85,8 +77,9 @@ def batchingOnRecords (G : SaltedGuest) :
   lift output := ⟨[], ⟨[], []⟩, output, []⟩
   wins _ _ _ h := h
   evaluations_le output := by
-    rw [evaluations_parts]
-    simp [batchingGameFor]
+    have h := evaluations_parts G [] ⟨[], []⟩ (output : List BatchingRecord) []
+    simp only [List.map_nil, List.sum_nil, Nat.add_zero] at h
+    exact h.le
 
 /-- **The membership game on the whole records**: its records the matrix part. -/
 def membershipOnRecords (G : SaltedGuest) :
@@ -94,8 +87,9 @@ def membershipOnRecords (G : SaltedGuest) :
   lift output := ⟨[], ⟨[], []⟩, [], output⟩
   wins _ _ _ h := h
   evaluations_le output := by
-    rw [evaluations_parts]
-    simp [membershipGameFor]
+    have h := evaluations_parts G [] ⟨[], []⟩ [] (output : List MatrixRecord)
+    simp only [List.map_nil, List.sum_nil, Nat.add_zero] at h
+    exact h.le
 
 /-! ## Codes as numbers -/
 
