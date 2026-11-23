@@ -547,13 +547,13 @@ variable (P : MachineProgram)
 /-- **A point on the stack** (`Placement.stackPoint`): a placement of an index below `2^64` and at
 most `64` variables. -/
 theorem stackPointC_cost
-    (hP : Includes P Auto.LeanVM.Protocol.Verifier.Placement.stackPoint.c1458.costDeps)
+    (hP : Includes P Auto.LeanVM.Protocol.Verifier.Placement.stackPoint.c1459.costDeps)
     (pl : Placement) (point : List E) (stackLog : ℕ) (hi : pl.index < 2 ^ 64)
     (hv : pl.variableCount ≤ 64) (hs : stackLog < 2 ^ 63) :
-    machineCost P Auto.LeanVM.Protocol.Verifier.Placement.stackPoint.c1458.costIdx
+    machineCost P Auto.LeanVM.Protocol.Verifier.Placement.stackPoint.c1459.costIdx
         [encodeValue pl, encodeValue point, encodeValue stackLog] ≤
       11 * point.length + 60 * stackLog + 40 := by
-  rw [Auto.LeanVM.Protocol.Verifier.Placement.stackPoint.c1458.costEq P hP, limbs_of_lt hi,
+  rw [Auto.LeanVM.Protocol.Verifier.Placement.stackPoint.c1459.costEq P hP, limbs_of_lt hi,
     limbs_of_lt (by omega : pl.variableCount < 2 ^ 64), limbs_of_lt (by omega : stackLog < 2 ^ 64)]
   have h1 := selectorPointC_cost P (by includes) (pl.index >>> pl.variableCount)
     (stackLog - pl.variableCount) (lt_of_le_of_lt (Nat.shiftRight_le _ _) hi) (by omega)
