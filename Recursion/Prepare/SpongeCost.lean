@@ -33,20 +33,20 @@ public section
 variable (P : MachineProgram)
 
 /-- A lane read from an array, lane `i ≤ 16`: at most `442`. -/
-theorem leLaneArray_cost (hP : Includes P Auto.LeanVM.Fast.Keccak.leLaneArray.c1203.costDeps)
+theorem leLaneArray_cost (hP : Includes P Auto.LeanVM.Fast.Keccak.leLaneArray.c1201.costDeps)
     (bytes : Array UInt8) (i : ℕ) (hi : i ≤ 16) :
-    machineCost P Auto.LeanVM.Fast.Keccak.leLaneArray.c1203.costIdx [encodeValue bytes, encodeValue i] ≤
+    machineCost P Auto.LeanVM.Fast.Keccak.leLaneArray.c1201.costIdx [encodeValue bytes, encodeValue i] ≤
       442 := by
-  rw [Auto.LeanVM.Fast.Keccak.leLaneArray.c1203.costEq P hP]
+  rw [Auto.LeanVM.Fast.Keccak.leLaneArray.c1201.costEq P hP]
   have h1 := rangeLoop_cost P (by includes) 8 [] (by norm_num)
   have h2 := listFoldl_le P (by includes) _
-    (.closure Auto.LeanVM.Fast.Keccak.leLaneArray.c1203.lam0.costIdx [encodeValue bytes, encodeValue i])
+    (.closure Auto.LeanVM.Fast.Keccak.leLaneArray.c1201.lam0.costIdx [encodeValue bytes, encodeValue i])
     (fun a b ↦ RunsApp.of_spec
-      (Auto.LeanVM.Fast.Keccak.leLaneArray.c1203.lam0.costSpec P (by includes) bytes i a b))
+      (Auto.LeanVM.Fast.Keccak.leLaneArray.c1201.lam0.costSpec P (by includes) bytes i a b))
     27 (fun _ ↦ True) (List.range 8) 0 trivial (fun acc _ k hk ↦ ⟨trivial, by
       have hk8 := List.mem_range.1 hk
       simp only [appCost_fn, List.cons_append, List.nil_append, List.length_cons, List.length_nil]
-      rw [Auto.LeanVM.Fast.Keccak.leLaneArray.c1203.lam0.costEq P (by includes),
+      rw [Auto.LeanVM.Fast.Keccak.leLaneArray.c1201.lam0.costEq P (by includes),
         limbs_of_lt (by omega : 8 * i < 2 ^ 64), limbs_of_lt (by omega : i < 2 ^ 64),
         limbs_of_lt (by omega : 8 * i + k < 2 ^ 64), limbs_of_lt (by omega : k < 2 ^ 64),
         limbs_of_lt (by omega : 8 * k < 2 ^ 64)]
@@ -227,13 +227,13 @@ theorem rootBlocksOf_cost (hP : Includes P rootBlocksOfC.costDeps) (seed : Diges
     machineCost P rootBlocksOfC.costIdx [encodeValue seed, encodeValue n, encodeValue acc] ≤
       1856 * n.1.deferredClaim.cells.length +
         ((24 * n.1.deferredClaim.cells.length + 152) / 136 + 1) * 11351 + 15000 := by
-  rw [rootBlocksOfC.costEq P hP, Auto.Recursion.Prepare.rootBlocks.c1212.costEq P (by includes)]
+  rw [rootBlocksOfC.costEq P hP, Auto.Recursion.Prepare.rootBlocks.c1210.costEq P (by includes)]
   have d1 := digestPart_cost P (by includes) (by includes) (by includes) seed
   have d2 := digestPart_cost P (by includes) (by includes) (by includes) (headDigest acc.tail)
   have d3 := digestPart_cost P (by includes) (by includes) (by includes) (headDigest acc)
   have d4 := digestPart_cost P (by includes) (by includes) (by includes) n.1.claims.daDigest
-  have hh1 := Auto.Recursion.Prepare.headDigest.c1213.costEq P (by includes) acc.tail
-  have hh2 := Auto.Recursion.Prepare.headDigest.c1213.costEq P (by includes) acc
+  have hh1 := Auto.Recursion.Prepare.headDigest.c1211.costEq P (by includes) acc.tail
+  have hh2 := Auto.Recursion.Prepare.headDigest.c1211.costEq P (by includes) acc
   have hd := deferredBytes_cost P (by includes) n.1.deferredClaim
   have a1 := append_cost P (by includes) (digestBytes seed) (digestBytes (headDigest acc.tail))
   have a2 := append_cost P (by includes) (digestBytes seed ++ digestBytes (headDigest acc.tail))
