@@ -46,17 +46,23 @@ theorem mem_candKeys {s : Sizes} {L : List (Column (verifierLayout prog s).stack
     · exact .inl hk
     · exact .inr (ih hq)
 
-set_option maxRecDepth 8000 in
+/-- After the announced sizes and the first word, the keys of a history are those of the
+candidates of the first word. -/
+theorem segmentKeys_eq {H : List Ev} {a : Verifier.Layout × ℕ} {s : Sizes} {W : Word}
+    (ha : announcedOf prog H = some a) (hs : sizesOf a.1 = some s) (hW : firstWord H = some W) :
+    segmentKeys prog H = candKeys prog s (stackCands prog s a.2 W) := by
+  simp only [segmentKeys, ha, Option.bind_some, hs, hW, Option.map_some, Option.getD_some]
+
 /-- The keys of a candidate of the first word, at the announced sizes, are keys of the
-history. -/
+history. The candidate list is generalized before the membership is closed: a term elaborated at
+the type `k ∈ candKeys prog s (stackCands prog s a.2 W)` reduces the list. -/
 theorem mem_segmentKeys {H : List Ev} {a : Verifier.Layout × ℕ} {s : Sizes} {W : Word}
     (ha : announcedOf prog H = some a) (hs : sizesOf a.1 = some s) (hW : firstWord H = some W)
     {q : Column (verifierLayout prog s).stackLog} (hq : q ∈ stackCands prog s a.2 W)
     {k : Fin 2 × KeccakState} (hk : k ∈ rowKeys prog s q) : k ∈ segmentKeys prog H := by
-  have e : segmentKeys prog H = candKeys prog s (stackCands prog s a.2 W) := by
-    unfold segmentKeys
-    rw [ha, Option.bind_some, hs, Option.bind_some, hW, Option.map_some, Option.getD_some]
-  exact e ▸ mem_candKeys prog hq hk
+  rw [segmentKeys_eq prog ha hs hW]
+  generalize stackCands prog s a.2 W = L at hq ⊢
+  exact mem_candKeys prog hq hk
 
 /-- **Two segment functions that agree at the keys of a history give it the same doom.** -/
 theorem doomAt_congr (input : PublicInput) (H : List Ev) {σ σ' : Segments}
