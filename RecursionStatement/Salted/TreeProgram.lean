@@ -220,7 +220,7 @@ entries of children's statements and proofs, levels of at most the depth's limbs
 for each of at most `nodes` nodes entered, its decoding and `16` visits; and `108` for the entry and
 the walk's own steps. -/
 def saltedTreeBudget (X : NodeExtractor) (B C depth nodes size : ℕ) : ℕ :=
-  listIndexPrice size (indexLevels size) (indexLimbs (indexLevels size)) +
+  listIndexPrice size (indexLevels size) +
     rootDecodingPrice X B size + 17 * visitPrice nodes (childKeySize G X C) (limbCount depth) +
     (16 * visitPrice nodes (childKeySize G X C) (limbCount depth) +
       childDecodingPrice G X B C size) * nodes + 108

@@ -270,14 +270,14 @@ theorem sz_rawOutput (r : RawOutput) :
   omega
 
 /-- **The setup** on a prepared output whose listed pairs are at most `2^D`, of at most `512`
-bytes each: the index of the pairs, leanVM's `preimageStepPrice 512 D W` and `11` a pair. -/
-theorem setupOfC_cost (hP : Includes P setupOfC.costDeps) (p : Recursion.Salted.PreparedOutput) (D W : ℕ)
-    (hW : ∀ x, x ≤ 2 * 2 ^ D → limbCount x ≤ W) (hn : p.2.2.2.1.length ≤ 2 ^ D)
+bytes each: the index of the pairs built in one go. -/
+theorem setupOfC_cost (hP : Includes P setupOfC.costDeps) (p : Recursion.Salted.PreparedOutput)
+    (D : ℕ) (hn : p.2.2.2.1.length ≤ 2 ^ D) (hn' : p.2.2.2.1.length < 2 ^ 64)
     (hp : ∀ q ∈ p.2.2.2.1, q.1.length ≤ 512) :
     machineCost P setupOfC.costIdx [encodeValue p] ≤
-      p.2.2.2.1.length * (preimageStepPrice 512 D W + 11) + 40 := by
-  rw [setupOfC.costEq P hP, indexOfC.costEq P (by includes)]
-  have := preimageIndex_cost P (by includes) D 512 W hW (by norm_num) p.2.2.2.1 hn hp
+      ErasureCost.buildIndexPrice p.2.2.2.1.length D + 30 := by
+  rw [setupOfC.costEq P hP]
+  have := ErasureCost.buildIndexC_cost P (by includes) p.2.2.2.1 D hn hn' hp
   omega
 
 end

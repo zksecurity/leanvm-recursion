@@ -23,8 +23,10 @@ index is built, so here they are sorted once:
   string as a hit;
 * `mergeHits a b`: two lists sorted strictly by key merged, the hits of a key both hold merged
   (`Hits.merge`);
+* `splitHalves l`: the entries at even and at odd positions;
 * `sortHits l`: a merge sort, the hits of equal keys merged;
-* **`buildIndex pairs`**: a sorted map of one level holding the sorted entries.
+* **`buildIndex pairs`**: a sorted map of one level holding the sorted entries. The level's weight,
+  which only the insertion of a key reads, is `1`.
 
 **`buildIndex_getD`**: at every key it answers what the pairs answer there (`hitsOf`), as leanVM's
 preimage index does; so `preimageIn (buildIndex pairs) = preimageIn (preimageIndex pairs)`
@@ -52,12 +54,33 @@ abbrev IndexEntry : Type := (List UInt64 × ℕ) × Hits
     | .eq => (x.1, x.2.merge y.2) :: mergeHits a b
     | .gt => y :: mergeHits (x :: a) b
 
+/-- **The entries at even and at odd positions.** -/
+@[expose] def splitHalves : List IndexEntry → List IndexEntry × List IndexEntry
+  | [] => ([], [])
+  | [x] => ([x], [])
+  | x :: y :: l => ((x :: (splitHalves l).1), (y :: (splitHalves l).2))
+
+theorem length_splitHalves : ∀ l : List IndexEntry,
+    (splitHalves l).1.length = (l.length + 1) / 2 ∧ (splitHalves l).2.length = l.length / 2
+  | [] => by simp [splitHalves]
+  | [x] => by simp [splitHalves]
+  | x :: y :: l => by
+    have := length_splitHalves l
+    simp only [splitHalves, List.length_cons]
+    omega
+
 /-- **A merge sort** of entries by key, the hits of equal keys merged. -/
-@[expose] def sortHits (l : List IndexEntry) : List IndexEntry :=
-  if _h : l.length ≤ 1 then l
-  else mergeHits (sortHits (l.take (l.length / 2))) (sortHits (l.drop (l.length / 2)))
-termination_by l.length
-decreasing_by all_goals simp only [List.length_take, List.length_drop]; omega
+@[expose] def sortHits : List IndexEntry → List IndexEntry
+  | [] => []
+  | [x] => [x]
+  | x :: y :: l =>
+    mergeHits (sortHits (splitHalves (x :: y :: l)).1) (sortHits (splitHalves (x :: y :: l)).2)
+termination_by l => l.length
+decreasing_by
+  all_goals
+    have := length_splitHalves (x :: y :: l)
+    simp only [List.length_cons] at this ⊢
+    omega
 
 /-- **The pairs' entries**: each pair's key with its byte string as a hit. -/
 @[expose] def pairEntries : List (Bytes × Digest) → List IndexEntry
@@ -126,23 +149,21 @@ theorem ascending_mergeHits {a b : List IndexEntry} (ha : Ascending a) (hb : Asc
       · rw [← hze]; exact Std.TransCmp.lt_trans hyx (ha.1 e he)
     · rw [← hze]; exact hb.1 e he
 
-theorem ascending_sortHits (l : List IndexEntry) : Ascending (sortHits l) := by
-  induction h : l.length using Nat.strong_induction_on generalizing l with
-  | _ n ih =>
+theorem ascending_sortHits : ∀ l : List IndexEntry, Ascending (sortHits l)
+  | [] => by simp [sortHits, Ascending]
+  | [x] => by simp [sortHits, Ascending]
+  | x :: y :: l => by
+    have := length_splitHalves (x :: y :: l)
     rw [sortHits]
-    split
-    · next hl =>
-      match l, hl with
-      | [], _ => simp [Ascending]
-      | [x], _ => simp [Ascending]
-    · next hl =>
-      exact ascending_mergeHits (ih _ (by simp only [List.length_take]; omega) _ rfl)
-        (ih _ (by simp only [List.length_drop]; omega) _ rfl)
+    exact ascending_mergeHits (ascending_sortHits _) (ascending_sortHits _)
+termination_by l => l.length
+decreasing_by
+  all_goals simp only [List.length_cons] at this ⊢; omega
 
 /-- **The index built in one go**: a sorted map of one level holding the pairs' entries sorted by
 key, the hits of equal keys merged. -/
 @[expose] def buildIndex (pairs : List (Bytes × Digest)) : SortedMap (List UInt64 × ℕ) Hits :=
-  ⟨[⟨pairs.length, (sortHits (pairEntries pairs)).toArray,
+  ⟨[⟨1, (sortHits (pairEntries pairs)).toArray,
     by simpa using ascending_sortHits (pairEntries pairs)⟩]⟩
 
 /-! ## What it answers -/
@@ -206,15 +227,27 @@ theorem hitsAt_mergeHits (a b : List IndexEntry) (k : List UInt64 × ℕ) :
     rw [ih]
     ac_rfl
 
-theorem hitsAt_sortHits (l : List IndexEntry) (k : List UInt64 × ℕ) :
-    hitsAt (sortHits l) k = hitsAt l k := by
-  induction h : l.length using Nat.strong_induction_on generalizing l with
-  | _ n ih =>
-    rw [sortHits]
-    split
-    · rfl
-    · rw [hitsAt_mergeHits, ih _ (by simp only [List.length_take]; omega) _ rfl,
-        ih _ (by simp only [List.length_drop]; omega) _ rfl, ← hitsAt_append, List.take_append_drop]
+theorem hitsAt_splitHalves : ∀ (l : List IndexEntry) (k : List UInt64 × ℕ),
+    hitsAt l k = (hitsAt (splitHalves l).1 k).merge (hitsAt (splitHalves l).2 k)
+  | [], k => by simp [splitHalves, hitsAt]
+  | [x], k => by simp [splitHalves, hitsAt]
+  | x :: y :: l, k => by
+    have := hitsAt_splitHalves l k
+    simp only [splitHalves, hitsAt, List.foldr_cons] at this ⊢
+    rw [this]
+    ac_rfl
+
+theorem hitsAt_sortHits : ∀ (l : List IndexEntry) (k : List UInt64 × ℕ),
+    hitsAt (sortHits l) k = hitsAt l k
+  | [], k => by simp [sortHits]
+  | [x], k => by simp [sortHits]
+  | x :: y :: l, k => by
+    have := length_splitHalves (x :: y :: l)
+    rw [sortHits, hitsAt_mergeHits, hitsAt_sortHits _ k, hitsAt_sortHits _ k,
+      ← hitsAt_splitHalves]
+termination_by l => l.length
+decreasing_by
+  all_goals simp only [List.length_cons] at this ⊢; omega
 
 theorem hitsAt_ascending : ∀ (l : List IndexEntry), Ascending l → ∀ k,
     hitsAt l k = (lookup l k).getD .none
@@ -262,34 +295,50 @@ theorem length_mergeHits_le (a b : List IndexEntry) :
   | case4 x a y b hc ih => simp only [mergeHits, hc, List.length_cons] at ih ⊢; omega
   | case5 x a y b hc ih => simp only [mergeHits, hc, List.length_cons] at ih ⊢; omega
 
-theorem length_sortHits_le (l : List IndexEntry) : (sortHits l).length ≤ l.length := by
-  induction h : l.length using Nat.strong_induction_on generalizing l with
-  | _ n ih =>
-    rw [sortHits]
-    split
-    · omega
-    · have h1 := ih _ (by simp only [List.length_take]; omega) (l.take (l.length / 2)) rfl
-      have h2 := ih _ (by simp only [List.length_drop]; omega) (l.drop (l.length / 2)) rfl
-      have := length_mergeHits_le (sortHits (l.take (l.length / 2)))
-        (sortHits (l.drop (l.length / 2)))
-      simp only [List.length_take, List.length_drop] at h1 h2
-      omega
+theorem mem_splitHalves : ∀ {l : List IndexEntry} {e : IndexEntry},
+    e ∈ (splitHalves l).1 ∨ e ∈ (splitHalves l).2 → e ∈ l
+  | [], e, h => by simp [splitHalves] at h
+  | [x], e, h => by simpa [splitHalves] using h
+  | x :: y :: l, e, h => by
+    simp only [splitHalves, List.mem_cons] at h ⊢
+    rcases h with (h | h) | (h | h)
+    · exact .inl h
+    · exact .inr (.inr (mem_splitHalves (.inl h)))
+    · exact .inr (.inl h)
+    · exact .inr (.inr (mem_splitHalves (.inr h)))
 
-theorem keys_sortHits (Q : List UInt64 × ℕ → Prop) (l : List IndexEntry)
-    (hl : ∀ e ∈ l, Q e.1) : ∀ e ∈ sortHits l, Q e.1 := by
-  induction h : l.length using Nat.strong_induction_on generalizing l with
-  | _ n ih =>
+theorem length_sortHits_le : ∀ l : List IndexEntry, (sortHits l).length ≤ l.length
+  | [] => by simp [sortHits]
+  | [x] => by simp [sortHits]
+  | x :: y :: l => by
+    have := length_splitHalves (x :: y :: l)
     rw [sortHits]
-    split
-    · exact hl
-    · intro e he
-      rcases mem_mergeHits he with ⟨e', he', hee⟩ | ⟨e', he', hee⟩
-      · rw [← hee]
-        exact ih _ (by simp only [List.length_take]; omega) _
-          (fun x hx ↦ hl x (List.mem_of_mem_take hx)) rfl e' he'
-      · rw [← hee]
-        exact ih _ (by simp only [List.length_drop]; omega) _
-          (fun x hx ↦ hl x (List.mem_of_mem_drop hx)) rfl e' he'
+    have h1 := length_sortHits_le (splitHalves (x :: y :: l)).1
+    have h2 := length_sortHits_le (splitHalves (x :: y :: l)).2
+    have := length_mergeHits_le (sortHits (splitHalves (x :: y :: l)).1)
+      (sortHits (splitHalves (x :: y :: l)).2)
+    simp only [List.length_cons] at *
+    omega
+termination_by l => l.length
+decreasing_by
+  all_goals simp only [List.length_cons] at this ⊢; omega
+
+theorem keys_sortHits (Q : List UInt64 × ℕ → Prop) : ∀ (l : List IndexEntry),
+    (∀ e ∈ l, Q e.1) → ∀ e ∈ sortHits l, Q e.1
+  | [], _ => by simp [sortHits]
+  | [x], hl => by simpa [sortHits] using hl
+  | x :: y :: l, hl => by
+    have := length_splitHalves (x :: y :: l)
+    intro e he
+    rw [sortHits] at he
+    rcases mem_mergeHits he with ⟨e', he', hee⟩ | ⟨e', he', hee⟩
+    · rw [← hee]
+      exact keys_sortHits Q _ (fun z hz ↦ hl z (mem_splitHalves (.inl hz))) e' he'
+    · rw [← hee]
+      exact keys_sortHits Q _ (fun z hz ↦ hl z (mem_splitHalves (.inr hz))) e' he'
+termination_by l => l.length
+decreasing_by
+  all_goals simp only [List.length_cons] at this ⊢; omega
 
 theorem length_pairEntries (pairs : List (Bytes × Digest)) :
     (pairEntries pairs).length = pairs.length := by
@@ -328,6 +377,7 @@ theorem buildIndex_shape (pairs : List (Bytes × Digest)) :
       (fun e he ↦ mem_pairEntries he) e he
 
 cost_compile mergeHitsC measure fun a b ↦ a.length + b.length := mergeHits
+cost_compile splitHalvesC measure fun l ↦ l.length := splitHalves
 cost_compile sortHitsC measure fun l ↦ l.length := sortHits
 cost_compile pairEntriesC measure fun l ↦ l.length := pairEntries
 cost_compile buildIndexC := buildIndex

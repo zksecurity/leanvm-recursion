@@ -90,8 +90,8 @@ theorem keyedIndexOf_lookup (prog : LeanIsaProgram) (seed : Digest) (L : List By
     {len : ℕ} (hlen : readLength len = true) :
     preimageIn (keyedIndexOf (ivInput prog) seed L) d len =
       listIndex (keyedAnswers prog seed) L d len := by
-  rw [keyedIndexOf, preimageIn_preimageIndex, listIndex, preimage_eq_hitsOf, preimage_eq_hitsOf,
-    hitsOf_keyedEvaluationsOf prog seed L d hlen]
+  rw [keyedIndexOf, preimageIn_buildIndex, preimageIn_preimageIndex, listIndex, preimage_eq_hitsOf,
+    preimage_eq_hitsOf, hitsOf_keyedEvaluationsOf prog seed L d hlen]
 
 /-- **The marked inversion through the index under the keyed hash is the extractor's**, leaves of
 `48` or `64` words. -/
@@ -211,14 +211,19 @@ theorem length_keyedEvaluationsOf_mul (iv : Bytes) (seed : Digest) (st : KeccakS
       omega
     · omega
 
+/-- **The index under the keyed hash has one level**, `N + 2 ≤ 2^D`. -/
+theorem oneLevel_keyedIndexOf (iv : Bytes) (seed : Digest) (L : List Bytes) {D : ℕ}
+    (hN : L.length + 2 ≤ 2 ^ D) : OneLevel D (keyedIndexOf iv seed L) :=
+  oneLevel_buildIndex _ (fun p hp ↦ by have := (mem_keyedEvaluationsOf hp).2.1; omega)
+    (by have := length_keyedEvaluationsOf_le iv seed (keyState seed) L; omega)
+
 /-- **A lookup in the index under the keyed hash**, `N + 2 ≤ 2^D`: within `lookupPrice D W`. -/
 theorem keyedIndexLookup_cost (hP : Includes P leavesOfC.lam0.costDeps) (iv : Bytes) (seed : Digest)
     (L : List Bytes) (D W : ℕ) (hW : ∀ x, x ≤ 2 * 2 ^ D → limbCount x ≤ W)
     (hN : L.length + 2 ≤ 2 ^ D) (d : Digest) (len : ℕ) (hlen : len < 2 ^ 64) :
     appCost P (.closure leavesOfC.lam0.costIdx [encodeValue (keyedIndexOf iv seed L)])
         [encodeValue d, encodeValue len] ≤ lookupPrice D W :=
-  preimageLookup_cost P hP _ (fun p hp ↦ by have := (mem_keyedEvaluationsOf hp).2; omega) D W hW
-    (by have := length_keyedEvaluationsOf_le iv seed (keyState seed) L; omega) d len hlen
+  indexLookup_cost P hP _ D W hW (oneLevel_keyedIndexOf iv seed L hN) d len hlen
 
 end
 

@@ -13,8 +13,7 @@ public import RecursionStatement.Salted.Statement
 # Once for the tree
 
 `setupOf p`: from a prepared output `p`, the root statement and proof, the key's state, the index
-of the listed pairs (`indexOf`, leanVM's preimage index) and the root statement's digest
-(`Setup`).
+of the listed pairs built in one go (`buildIndex`) and the root statement's digest (`Setup`).
 
 `walkFrom decode dec₀ depth s π`: the walk from the root `(s, π)` with its decoding `dec₀` given;
 at the root's decoding it is the walk (`walkFrom_eq`).
@@ -49,14 +48,10 @@ structure Setup where
 
 cost_enc Setup
 
-/-- **The index of the listed pairs**: leanVM's preimage index. -/
-@[expose] def indexOf (pairs : List (Bytes × Digest)) : SortedMap (List UInt64 × ℕ) Hits :=
-  preimageIndex pairs
-
 /-- **Once for the tree**, from a prepared output: the root statement and proof, the key's state,
 the index of the listed pairs and the root statement's digest. -/
 @[expose] def setupOf (p : PreparedOutput) : Setup :=
-  ⟨p.1, p.2.1, p.2.2.1, indexOf p.2.2.2.1, p.2.2.2.2⟩
+  ⟨p.1, p.2.1, p.2.2.1, ErasureCost.buildIndex p.2.2.2.1, p.2.2.2.2⟩
 
 /-- **The walk from a decoded root** `(s, π)`, its decoding `dec₀`, `depth` levels down: the
 children's walks from level `1`, each in front of the table the walk before left, then the root
@@ -86,7 +81,6 @@ theorem walkFrom_eq (decode : NodeStatement → Proof → Option SeedStatementAn
     (seed : Digest) (st : KeccakState) : Setup × List TreeNode × Digest :=
   (setupOf p, walkFrom decode dec₀ depth s π, saltedDigestOf seed st s)
 
-cost_compile indexOfC := indexOf
 cost_compile setupOfC := setupOf
 cost_compile walkFromC := walkFrom
 cost_compile treePartsC := treeParts

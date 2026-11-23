@@ -17,8 +17,8 @@ message (`keyedInput`): the key and the zeros are two whole blocks of `136` byte
 (`keyState seed`, two Keccak-f[1600] calls) is computed once, and every digest of a listed input
 starts from it (`keyedDigest`), so a digest takes the blocks of the message alone.
 
-`keyedIndexOf iv seed L`: leanVM's preimage index of the listed inputs of the lengths the
-inversions read (`readLength`: `64`, `384` or `512` bytes), each with its answer under the seed: the
+`keyedIndexOf iv seed L`: the index built in one go (`buildIndex`) of the listed inputs of the
+lengths the inversions read (`readLength`: `64`, `384` or `512` bytes), each with its answer under the seed: the
 seed at the IV input `iv`, the keyed digest elsewhere (`keyedEvaluationsOf`). Its lookup at those
 lengths is the list's index under the seed's answers, `listIndex (keyedAnswers prog seed) L`
 (`keyedIndexOf_lookup`, `Recursion/ErasureTree/KeyedCost.lean`).
@@ -58,11 +58,11 @@ than `512` bytes is passed over after reading `513` of them. -/
       (x, if x = iv then seed else keyedDigest st x) :: keyedEvaluationsOf iv seed st L
     else keyedEvaluationsOf iv seed st L
 
-/-- **The index of the list under `seed`**, the IV input being `iv`: the preimage index of its
-inputs of the lengths the inversions read with their answers. -/
+/-- **The index of the list under `seed`**, the IV input being `iv`: the index built in one go of
+its inputs of the lengths the inversions read with their answers. -/
 @[expose] def keyedIndexOf (iv : Bytes) (seed : Digest) (L : List Bytes) :
     SortedMap (List UInt64 × ℕ) Hits :=
-  preimageIndex (keyedEvaluationsOf iv seed (keyState seed) L)
+  buildIndex (keyedEvaluationsOf iv seed (keyState seed) L)
 
 /-! ## The key's state -/
 

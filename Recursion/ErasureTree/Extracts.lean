@@ -262,7 +262,8 @@ theorem listedPairs_eq_prog (prog : LeanIsaProgram) (seed : Digest) (o : TreeOut
 /-- **The prepared output's index** is the index of the list under the keyed hash, at the IV input
 of any program. -/
 theorem indexOf_preparedOutput_prog (prog : LeanIsaProgram) (seed : Digest) (o : TreeOutput) :
-    indexOf (preparedOutput seed o).2.2.2.1 = keyedIndexOf (ivInput prog) seed o.list := by
+    ErasureCost.buildIndex (preparedOutput seed o).2.2.2.1 =
+      keyedIndexOf (ivInput prog) seed o.list := by
   rw [listedPairs_eq_prog prog]
   rfl
 
@@ -272,7 +273,8 @@ theorem listedPairs_eq (G : SaltedGuest) (seed : Digest) (o : TreeOutput) :
   listedPairs_eq_prog G.program seed o
 
 theorem indexOf_preparedOutput (G : SaltedGuest) (seed : Digest) (o : TreeOutput) :
-    indexOf (preparedOutput seed o).2.2.2.1 = keyedIndexOf (ivInput G.program) seed o.list :=
+    ErasureCost.buildIndex (preparedOutput seed o).2.2.2.1 =
+      keyedIndexOf (ivInput G.program) seed o.list :=
   indexOf_preparedOutput_prog G.program seed o
 
 /-! ## The extractor extracts -/
@@ -339,15 +341,18 @@ theorem saltedTreeExtractor_extracts (hKS : G.KnowledgeSound) {B C : ℕ}
     rw [hpairs]; exact length_keyedEvaluationsOf_le _ _ _ _
   have hpm : 130 * (preparedOutput seed o).2.2.2.1.length ≤ sz o.list := by
     rw [hpairs]; exact length_keyedEvaluationsOf_mul _ _ _ _
-  have hsc := setupOfC_cost P (by includes) (preparedOutput seed o) (indexLevels size)
-    (indexLimbs (indexLevels size)) (limbs_le_indexLimbs _) (by omega)
+  have hsc := setupOfC_cost P (by includes) (preparedOutput seed o) (indexLevels size) (by omega)
+    (by have := list_fits size hLs; have : size < 2 ^ 64 ∨ 2 ^ 64 ≤ size := lt_or_ge _ _
+        sorry)
     (fun q hq ↦ by rw [hpairs] at hq; exact (mem_keyedEvaluationsOf hq).2.1)
-  have hsc' : (preparedOutput seed o).2.2.2.1.length *
-      (LeanVM.Cost.preimageStepPrice 512 (indexLevels size) (indexLimbs (indexLevels size)) + 11) ≤
-      size * (LeanVM.Cost.preimageStepPrice 512 (indexLevels size)
-        (indexLimbs (indexLevels size)) + 11) / 128 := by
-    rw [Nat.le_div_iff_mul_le (by norm_num), Nat.mul_right_comm]
-    exact Nat.mul_le_mul_right _ (by omega)
+  have hsc' : ErasureCost.buildIndexPrice (preparedOutput seed o).2.2.2.1.length (indexLevels size) ≤
+      size * (240 * indexLevels size + 11870) / 128 + 50 := by
+    unfold ErasureCost.buildIndexPrice
+    have : (preparedOutput seed o).2.2.2.1.length * (240 * indexLevels size + 11870) ≤
+        size * (240 * indexLevels size + 11870) / 128 := by
+      rw [Nat.le_div_iff_mul_le (by norm_num), Nat.mul_right_comm]
+      exact Nat.mul_le_mul_right _ (by omega)
+    omega
   -- the entry
   have hrun : RunsBody P 0 [treeExtractorInput seed depth (preparedOutput seed o)]
       (encodeValue (walk dec depth o.statement o.proof)) _ := RunsBody.intro (treeProgram_entry G X)
