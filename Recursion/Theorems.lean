@@ -50,6 +50,7 @@ public import Recursion.NodeExtractor.Front
 public import Recursion.NodeExtractor.FrontCost
 public import Recursion.GuestCorrect
 public import Recursion.Prepare.Price
+public import Recursion.KeccakPrice.Price
 
 /-!
 # The end theorems
@@ -202,6 +203,12 @@ runs within `2^52` steps on a valid execution of at most `2^30` steps, a decoded
 children's have at most `2^20` signature claims, its batching hints have at most
 `log₂ |bytecode|` rounds and its decoder program has at most `2^64` bits, from leanVM's
 `End.saltedGuest_correct`. Its axioms are Lean's three.
+
+**Keccak-f[1600] on the cost machine** (`Recursion/KeccakPrice/`), a ceiling for the price of a
+call. `keccakFProgram_computes`: the program `keccakFProgram` computes `keccakF1600` on every state;
+`keccakFProgram_price`: its run costs at most `13196` steps of the machine on every state;
+`keccakFProgram_outputWithin` and `keccakFProgram_shifted` state both within the program's size and
+the budget `13196`, and in a program that holds it shifted. Their axioms are Lean's three.
 -/
 
 namespace Recursion
@@ -1532,3 +1539,19 @@ end Recursion
 /-- info: 'Recursion.Salted.saltedGuest_correct' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Recursion.Salted.saltedGuest_correct
+
+/-- info: 'Recursion.KeccakPrice.keccakFProgram_computes' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.KeccakPrice.keccakFProgram_computes
+
+/-- info: 'Recursion.KeccakPrice.keccakFProgram_price' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.KeccakPrice.keccakFProgram_price
+
+/-- info: 'Recursion.KeccakPrice.keccakFProgram_outputWithin' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.KeccakPrice.keccakFProgram_outputWithin
+
+/-- info: 'Recursion.KeccakPrice.keccakFProgram_shifted' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.KeccakPrice.keccakFProgram_shifted
