@@ -350,7 +350,7 @@ theorem saltedTreeExtractor_extracts (hKS : G.KnowledgeSound) {B C : ℕ}
         size * (210 * indexLevels size + 11858) / 128 := by
       rw [Nat.le_div_iff_mul_le (by norm_num), Nat.mul_right_comm]
       exact Nat.mul_le_mul_right _ (by omega)
-    omega
+    exact Nat.add_le_add_right this 28
   -- the entry
   have hrun : RunsBody P 0 [treeExtractorInput seed depth (preparedOutput seed o)]
       (encodeValue (walk dec depth o.statement o.proof)) _ := RunsBody.intro (treeProgram_entry G X)
