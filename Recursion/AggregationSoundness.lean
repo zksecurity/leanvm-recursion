@@ -37,7 +37,7 @@ with `work = aggregationWork time proofs size`, the reduction's time and half of
 is its rounding.
 
 **The figures** (`aggregationFigures`): at `2^60` steps and at most `2^100` bits, at most `2^-61`
-for `40` proofs and outputs of size at most `2^45`, `2^-59` for `273` and `2^48`, and `2^-57` for
+for `40` proofs and outputs of size at most `2^45`, `2^-60` for `273` and `2^48`, and `2^-59` for
 `1,300` and `2^50`.
 
 The three are the theorems for a general correct guest (`Recursion/Bounded/Soundness.lean`) at the
@@ -122,8 +122,8 @@ theorem aggregationSoundness
 
 /-- **The figures**: under the hypothesis on Keccak, an adversary of at most `2^100` bits running
 `2^60` steps passes the event with at most `40` proofs and an output of size at most `2^45` with
-probability at most `2^-61`, with `273` proofs and `2^48` at most `2^-59`, and with `1,300` proofs
-and `2^50` at most `2^-57`. -/
+probability at most `2^-61`, with `273` proofs and `2^48` at most `2^-60`, and with `1,300` proofs
+and `2^50` at most `2^-59`. -/
 theorem aggregationFigures
     (hKeccak : ∀ (game : Game) (time bits : ℕ),
       game.advantage keccakF time bits ≤ 2 * 𝔼[f | game.advantage f time bits])
@@ -135,11 +135,11 @@ theorem aggregationFigures
     Pr[salt | ∃ output ∈ A.output keccakF salt (2 ^ 60),
         RootAccepted salt output ∧ Aware salt output ∧
         proofCount salt output ≤ (273 : ℕ) ∧ output.size ≤ 2 ^ 48 ∧
-        ¬ WitnessesExtracted salt output] ≤ 2⁻¹ ^ 59 ∧
+        ¬ WitnessesExtracted salt output] ≤ 2⁻¹ ^ 60 ∧
     Pr[salt | ∃ output ∈ A.output keccakF salt (2 ^ 60),
         RootAccepted salt output ∧ Aware salt output ∧
         proofCount salt output ≤ (1300 : ℕ) ∧ output.size ≤ 2 ^ 50 ∧
-        ¬ WitnessesExtracted salt output] ≤ 2⁻¹ ^ 57 :=
+        ¬ WitnessesExtracted salt output] ≤ 2⁻¹ ^ 59 :=
   aggregationFigures_of_correct saltedGuest saltedGuest_correct hKeccak A hBits
 
 end Recursion

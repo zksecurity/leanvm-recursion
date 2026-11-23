@@ -19,7 +19,7 @@ For a salted guest `G` that is correct (`SaltedGuest.Correct`), under the hypoth
   8 · storedData (A.bits + extractorBitsFor G) work`, with `work = aggregationWork time proofs size`;
 * `aggregationSoundness_of_correct`: under the range hypotheses, at most
   `(time + 2^52 · proofs + 2^9 · size) · 2^-122`;
-* `aggregationFigures_of_correct`: at `2^60` steps, `2^-61`, `2^-59` and `2^-57` for `40`, `273`
+* `aggregationFigures_of_correct`: at `2^60` steps, `2^-61`, `2^-60` and `2^-59` for `40`, `273`
   and `1,300` proofs and outputs of size at most `2^45`, `2^48` and `2^50`.
 
 The definitions for a general guest:
@@ -116,7 +116,7 @@ theorem line_le_of_le {V k : ℕ} (hk : k ≤ 122) (hV : V ≤ 2 ^ k) :
 /-- **The figures for a correct guest**: for a correct salted guest `G` under the hypothesis on
 Keccak at `G`, an adversary of at most `2^100` bits running `2^60` steps passes the event with at
 most `40` proofs and an output of size at most `2^45` with probability at most `2^-61`, with `273`
-proofs and `2^48` at most `2^-59`, and with `1,300` proofs and `2^50` at most `2^-57`. -/
+proofs and `2^48` at most `2^-60`, and with `1,300` proofs and `2^50` at most `2^-59`. -/
 theorem aggregationFigures_of_correct (G : SaltedGuest) (hG : G.Correct)
     (hKeccak : ∀ (game : Game) (time bits : ℕ),
       game.advantageFor G keccakF time bits ≤ 2 * 𝔼[f | game.advantageFor G f time bits])
@@ -128,11 +128,11 @@ theorem aggregationFigures_of_correct (G : SaltedGuest) (hG : G.Correct)
     Pr[salt | ∃ output ∈ A.outputFor G keccakF salt (2 ^ 60),
         RootAcceptedFor G salt output ∧ AwareFor G salt output ∧
         proofCountFor G salt output ≤ (273 : ℕ) ∧ output.size ≤ 2 ^ 48 ∧
-        ¬ WitnessesExtractedFor G salt output] ≤ 2⁻¹ ^ 59 ∧
+        ¬ WitnessesExtractedFor G salt output] ≤ 2⁻¹ ^ 60 ∧
     Pr[salt | ∃ output ∈ A.outputFor G keccakF salt (2 ^ 60),
         RootAcceptedFor G salt output ∧ AwareFor G salt output ∧
         proofCountFor G salt output ≤ (1300 : ℕ) ∧ output.size ≤ 2 ^ 50 ∧
-        ¬ WitnessesExtractedFor G salt output] ≤ 2⁻¹ ^ 57 := by
+        ¬ WitnessesExtractedFor G salt output] ≤ 2⁻¹ ^ 59 := by
   have line : ∀ (proofs size k : ℕ), 2 ^ 60 + 2 ^ 52 * proofs + 2 ^ 9 * size ≤ 2 ^ 100 →
       proofs ≤ 2 ^ 15 → k ≤ 122 → 2 ^ 60 + 2 ^ 52 * proofs + 2 ^ 9 * size ≤ 2 ^ k →
       Pr[salt | ∃ output ∈ A.outputFor G keccakF salt (2 ^ 60),
@@ -147,7 +147,7 @@ theorem aggregationFigures_of_correct (G : SaltedGuest) (hG : G.Correct)
     rw [e]
     exact line_le_of_le hk hV
   exact ⟨line 40 (2 ^ 45) 61 (by norm_num) (by norm_num) (by norm_num) (by norm_num),
-    line 273 (2 ^ 48) 63 (by norm_num) (by norm_num) (by norm_num) (by norm_num),
-    line 1300 (2 ^ 50) 65 (by norm_num) (by norm_num) (by norm_num) (by norm_num)⟩
+    line 273 (2 ^ 48) 62 (by norm_num) (by norm_num) (by norm_num) (by norm_num),
+    line 1300 (2 ^ 50) 63 (by norm_num) (by norm_num) (by norm_num) (by norm_num)⟩
 
 end Recursion.Bounded
