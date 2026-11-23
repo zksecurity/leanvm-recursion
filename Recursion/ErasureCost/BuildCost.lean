@@ -173,9 +173,10 @@ theorem sortHits_cost (hP : Includes P sortHitsC.costDeps) :
   induction D with
   | zero =>
     intro l hl hn _
-    rw [sortHitsC.costEq P hP, sortHits]
-    have := length_cost P (by includes) l hn
     have h1 : l.length ≤ 1 := by simpa using hl
+    have hsl : sortHits l = l := by rw [sortHits]; simp [h1]
+    rw [sortHitsC.costEq P hP, hsl]
+    have := length_cost P (by includes) l hn
     rw [limbs_of_lt hn]
     simp only [h1, ↓reduceDIte]
     omega
@@ -185,7 +186,8 @@ theorem sortHits_cost (hP : Includes P sortHitsC.costDeps) :
     have hlen := length_cost P (by includes) l hn
     rw [limbs_of_lt hn]
     by_cases h1 : l.length ≤ 1
-    · rw [sortHits]
+    · have hsl : sortHits l = l := by rw [sortHits]; simp [h1]
+      rw [hsl]
       simp only [h1, ↓reduceDIte]
       have : 0 ≤ 240 * l.length * (D + 1) := Nat.zero_le _
       omega
@@ -195,7 +197,7 @@ theorem sortHits_cost (hP : Includes P sortHitsC.costDeps) :
       have ht := take_cost P (by includes) (n / 2) l (by omega)
       have hd := drop_cost P (by includes) (n / 2) l (by omega)
       have hta : (l.take (n / 2)).length = n / 2 := by simp only [List.length_take]; omega
-      have hdr : (l.drop (n / 2)).length = n - n / 2 := by simp only [List.length_drop]
+      have hdr : (l.drop (n / 2)).length = n - n / 2 := by rw [List.length_drop]
       have ia := ih (l.take (n / 2)) (by omega) (by omega)
         (fun x hx ↦ hok x (List.mem_of_mem_take hx))
       have ib := ih (l.drop (n / 2)) (by omega) (by omega)
