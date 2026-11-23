@@ -18,8 +18,7 @@ number of it once, at the number's limbs.
 * `mapC_cost`: a list mapped by a function within `c` times an element's size;
 * `normStatementC_cost`, `normProofC_cost`, `normListC_cost`: at most `250` times the raw value's
   size;
-* **`setupOfC_cost`**: the setup on a raw output of size at most `size`, its list of at most
-  `2^D` inputs, within `setupPrice size D W`.
+* **`setupOfC_cost`**: the setup on a prepared output, the index of its listed pairs.
 -/
 
 namespace Recursion.ErasureTree
@@ -272,7 +271,7 @@ theorem sz_rawOutput (r : RawOutput) :
 
 /-- **The setup** on a prepared output whose listed pairs are at most `2^D`, of at most `512`
 bytes each: the index of the pairs, leanVM's `preimageStepPrice 512 D W` and `11` a pair. -/
-theorem setupOfC_cost (hP : Includes P setupOfC.costDeps) (p : PreparedOutput) (D W : ℕ)
+theorem setupOfC_cost (hP : Includes P setupOfC.costDeps) (p : Recursion.Salted.PreparedOutput) (D W : ℕ)
     (hW : ∀ x, x ≤ 2 * 2 ^ D → limbCount x ≤ W) (hn : p.2.2.2.1.length ≤ 2 ^ D)
     (hp : ∀ q ∈ p.2.2.2.1, q.1.length ≤ 512) :
     machineCost P setupOfC.costIdx [encodeValue p] ≤
