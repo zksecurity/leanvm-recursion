@@ -47,7 +47,8 @@ variable (G : SaltedGuest) (X : NodeExtractor)
   budget := saltedTreeBudget G X B C
   budget_mono depth size a b hab := by
     show saltedTreeBudget G X B C depth a size ≤ saltedTreeBudget G X B C depth b size
-    unfold saltedTreeBudget visitPrice
+    unfold saltedTreeBudget
+    have h := visitPrice_mono (K := childKeySize G X C) (Ld := limbCount depth) hab
     gcongr
 
 /-- **A node's decoding explains the node's public input**, for a knowledge-sound guest; its
@@ -309,16 +310,16 @@ theorem saltedTreeExtractor_extracts (hKS : G.KnowledgeSound) {B C : ℕ}
   -- the root's decoding
   obtain ⟨cr, hrr, hcr⟩ := root_runs G X hKS hdec hX seed o.list size hLs hroot
   -- the walk from the decoded root
-  have hwalk := walkFromC.costSpec P (by includes) dec decVal hdecSpec (dec o.statement o.proof)
+  have hwalk := walkFromInC.costSpec P (by includes) dec decVal hdecSpec (dec o.statement o.proof)
     depth o.statement o.proof
-  rw [walkFrom_eq] at hwalk
+  rw [walkFromIn_eq, walkFrom_eq] at hwalk
   have hdist : DistinctNodes tree (walk dec depth o.statement o.proof) :=
     distinctNodes_walk dec depth o.statement o.proof
   have hlen : (walk dec depth o.statement o.proof).length ≤ nodes := by
     obtain ⟨ns, hns, hnl⟩ := hat
     rw [Salted.length_eq_of_distinctNodes hdist hns]
     exact hnl
-  have hwc := walkFromC_cost dec P decVal hdecSpec (by includes) nodes _ _ _ _
+  have hwc := walkFromInC_cost dec P decVal hdecSpec (by includes) nodes _ _ _ _
     (walkNodes_meets G X hKS hdec hX seed depth o size hLs) (dec o.statement o.proof) depth
     o.statement o.proof le_rfl
     (fun d' w hd hw ↦ by
@@ -327,7 +328,7 @@ theorem saltedTreeExtractor_extracts (hKS : G.KnowledgeSound) {B C : ℕ}
         (childKey_bounds G X hKS hdec hX seed o.list size hLs (hch ch hc)).1⟩⟩
       subst hd
       exact (mem_extractNodes_succ _).2 (Or.inr ⟨w, hw, ch, hc, hm⟩))
-    (by rw [walkFrom_eq]; exact hlen)
+    (by rw [walkFromIn_eq, walkFrom_eq]; exact hlen)
   -- the setup
   have hsetup := setupOfC.costSpec P (by includes) (preparedOutput seed o)
   have hsetup_eq : setupOf (preparedOutput seed o) =
@@ -370,7 +371,7 @@ theorem saltedTreeExtractor_extracts (hKS : G.KnowledgeSound) {B C : ℕ}
   refine ⟨walk dec depth o.statement o.proof, ?_, hdist⟩
   have hout := outputWithinBudget_of_runsBody (budget := saltedTreeBudget G X B C depth nodes size)
     hrun (by
-      unfold setupOfC.costIdx walkFromC.costIdx at *
+      unfold setupOfC.costIdx walkFromInC.costIdx at *
       simp only [List.length_cons, List.length_nil] at hsc hwc ⊢
       unfold saltedTreeBudget listIndexPrice
       omega)

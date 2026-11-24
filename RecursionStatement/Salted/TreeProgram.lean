@@ -47,13 +47,14 @@ claims, its batching hints of at most `log₂ |bytecode|` rounds, and its decode
 
 **The budget** (`saltedTreeBudget G X B C depth nodes size`), for a tree of at most `nodes`
 distinct nodes, the depth `depth` and an output of size `size`: once for the tree the index of the
-listed pairs (`listIndexPrice`, at the index's levels `indexLevels size`); then the walk. A node
-enters the table after its children's subtrees, so the table holds only nodes below the root while
-it is searched, of statements and proofs of size at most a child's (`childKeySize`). A visit costs
-the table's test and the bookkeeping (`visitPrice`); the root's decoding (`rootDecodingPrice`: the
-node extractor at the output's size, the decoder's bound `B`) is paid once, and every other node
-entered pays its decoding (`childDecodingPrice`: the statement's digest, the node extractor's
-accepted price) and `16` visits of its children.
+listed pairs (`listIndexPrice`, at the index's levels `indexLevels size`); then the walk, which
+keeps the keys of the nodes met in a sorted set. The root is decoded first and is not looked up,
+so the set holds only nodes below the root, of statements and proofs of size at most a child's
+(`childKeySize`). A visit costs the node's key, its lookup and its insertion and the bookkeeping
+(`visitPrice`); the root's decoding (`rootDecodingPrice`: the node extractor at the output's size,
+the decoder's bound `B`) is paid once, and every other node entered, at most `nodes − 1` of them,
+pays its decoding (`childDecodingPrice`: the statement's digest, the node extractor's accepted
+price) and `16` visits of its children.
 -/
 
 namespace Recursion.Salted
@@ -216,15 +217,15 @@ def childDecodingPrice (X : NodeExtractor) (B C size : ℕ) : ℕ :=
 
 /-- **The salted tree extractor's budget** at the depth `depth`, for a tree of at most `nodes`
 distinct nodes, on an output of size `size`: the index of the listed pairs once; the walk: the
-root's decoding, a visit's table test and bookkeeping (`visitPrice`, a table of at most `nodes`
-entries of children's statements and proofs, levels of at most the depth's limbs) `17` times and,
-for each of at most `nodes` nodes entered, its decoding and `16` visits; and `108` for the entry and
-the walk's own steps. -/
+root's decoding, the visits of the root's children (`visitPrice`, a sorted set of at most `nodes`
+keys of children's statements and proofs, levels of at most the depth's limbs) `17` times and, for
+each of at most `nodes − 1` other nodes entered, its decoding and `16` visits; and `108` for the
+entry and the walk's own steps. -/
 def saltedTreeBudget (X : NodeExtractor) (B C depth nodes size : ℕ) : ℕ :=
   listIndexPrice size (indexLevels size) +
     rootDecodingPrice X B size + 17 * visitPrice nodes (childKeySize G X C) (limbCount depth) +
     (16 * visitPrice nodes (childKeySize G X C) (limbCount depth) +
-      childDecodingPrice G X B C size) * nodes + 108
+      childDecodingPrice G X B C size) * (nodes - 1) + 108
 
 end
 end Recursion.Salted

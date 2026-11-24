@@ -7,7 +7,7 @@
 module
 
 public import Recursion.ErasureTree.Seen
-public import Recursion.ErasureTree.EncodingSize
+public import Recursion.ErasureTree.Sizes
 public import LeanVM.Cost.Bounds.Transcript
 
 /-!
@@ -255,8 +255,6 @@ theorem getSeen_cost (hP : Includes P getSeenC.costDeps)
 
 theorem sz_nil {α : Type} [MachineEncoding α] : sz ([] : List α) = 1 := rfl
 
-theorem sz_nat (n : ℕ) : sz n = limbCount n := rfl
-
 theorem sz_append_nat : ∀ (a b : List ℕ), sz (a ++ b) + 1 = sz a + sz b
   | [], b => by rw [List.nil_append, sz_nil]; omega
   | x :: a, b => by
@@ -275,49 +273,15 @@ theorem sz_encList {α : Type} [MachineEncoding α] (f : α → List ℕ)
     have := hf a
     omega
 
-theorem sz_K (k : K) : sz k = limbCount k.lane.toNat := rfl
-
-theorem sz_E (x : E) : sz x = limbCount (x.limb 0).lane.toNat + limbCount (x.limb 1).lane.toNat +
-    limbCount (x.limb 2).lane.toNat + 1 := by
-  show (MachineValue.constructor 0 [encodeValue (x.limb 0), encodeValue (x.limb 1),
-    encodeValue (x.limb 2)]).size = _
-  simp only [MachineValue.size, MachineValue.sizeList]
-  have h0 : (encodeValue (x.limb 0)).size = limbCount (x.limb 0).lane.toNat := rfl
-  have h1 : (encodeValue (x.limb 1)).size = limbCount (x.limb 1).lane.toNat := rfl
-  have h2 : (encodeValue (x.limb 2)).size = limbCount (x.limb 2).lane.toNat := rfl
-  omega
-
-theorem sz_digest (d : Digest) : sz d = limbCount d[0].toNat + limbCount d[1].toNat +
-    limbCount d[2].toNat + limbCount d[3].toNat + 1 := by
-  obtain ⟨⟨l⟩, hl⟩ := d
-  match l, hl with
-  | [a, b, c, e], _ =>
-    show (MachineValue.array (#[a, b, c, e].map encodeValue)).size = _
-    simp only [MachineValue.size, List.map_toArray, List.map_cons, List.map_nil,
-      MachineValue.sizeList]
-    have h0 : (encodeValue a).size = limbCount a.toNat := rfl
-    have h1 : (encodeValue b).size = limbCount b.toNat := rfl
-    have h2 : (encodeValue c).size = limbCount c.toNat := rfl
-    have h3 : (encodeValue e).size = limbCount e.toNat := rfl
-    have e0 : (Vector.mk (α := UInt64) (n := 4) ⟨[a, b, c, e]⟩ (by assumption))[0] = a := rfl
-    have e1 : (Vector.mk (α := UInt64) (n := 4) ⟨[a, b, c, e]⟩ (by assumption))[1] = b := rfl
-    have e2 : (Vector.mk (α := UInt64) (n := 4) ⟨[a, b, c, e]⟩ (by assumption))[2] = c := rfl
-    have e3 : (Vector.mk (α := UInt64) (n := 4) ⟨[a, b, c, e]⟩ (by assumption))[3] = e := rfl
-    rw [e0, e1, e2, e3]
-    omega
-
 theorem sz_encK (k : K) : sz (encK k) ≤ 3 * sz k := by
   simp only [encK]
-  rw [sz_cons, sz_nil, sz_nat, sz_K]
-  have := one_le_limbs k.lane.toNat
-  omega
+  rw [sz_cons, sz_nil, sz_nat, sz_K, limbs_of_lt k.lane.toNat_lt]
 
 theorem sz_encE (x : E) : sz (encE x) ≤ 3 * sz x := by
   simp only [encE]
-  rw [sz_cons, sz_cons, sz_cons, sz_nil, sz_nat, sz_nat, sz_nat, sz_E]
-  have := one_le_limbs (x.limb 0).lane.toNat
-  have := one_le_limbs (x.limb 1).lane.toNat
-  have := one_le_limbs (x.limb 2).lane.toNat
+  rw [sz_cons, sz_cons, sz_cons, sz_nil, sz_nat, sz_nat, sz_nat, sz_E,
+    limbs_of_lt (x.limb 0).lane.toNat_lt, limbs_of_lt (x.limb 1).lane.toNat_lt,
+    limbs_of_lt (x.limb 2).lane.toNat_lt]
   omega
 
 theorem encDigest_eq (d : Digest) :
@@ -328,11 +292,8 @@ theorem encDigest_eq (d : Digest) :
 
 theorem sz_encDigest (d : Digest) : sz (encDigest d) ≤ 3 * sz d := by
   rw [encDigest_eq, sz_cons, sz_cons, sz_cons, sz_cons, sz_nil, sz_nat, sz_nat, sz_nat, sz_nat,
-    sz_digest]
-  have := one_le_limbs d[0].toNat
-  have := one_le_limbs d[1].toNat
-  have := one_le_limbs d[2].toNat
-  have := one_le_limbs d[3].toNat
+    sz_digest, limbs_of_lt d[0].toNat_lt, limbs_of_lt d[1].toNat_lt, limbs_of_lt d[2].toNat_lt,
+    limbs_of_lt d[3].toNat_lt]
   omega
 
 theorem sz_encXmss (c : LeanXmssClaim) : sz (encXmss c) ≤ 3 * sz c := by
@@ -418,16 +379,11 @@ theorem encKC_cost (hP : Includes P encOpeningC.lam0.costDeps) (k : K) :
     appCost P (.closure encOpeningC.lam0.costIdx []) [encodeValue k] ≤ 7 * sz k := by
   rw [appCost_fn, List.nil_append, List.length_nil, Nat.add_zero,
     encOpeningC.lam0.costEq P hP, encKC.costEq P (by includes), sz_K]
-  have := one_le_limbs k.lane.toNat
-  omega
 
 theorem encEC_cost (hP : Includes P encStatementC.lam2.costDeps) (x : E) :
     appCost P (.closure encStatementC.lam2.costIdx []) [encodeValue x] ≤ 5 * sz x := by
   rw [appCost_fn, List.nil_append, List.length_nil, Nat.add_zero,
     encStatementC.lam2.costEq P hP, encEC.costEq P (by includes), sz_E]
-  have := one_le_limbs (x.limb 0).lane.toNat
-  have := one_le_limbs (x.limb 1).lane.toNat
-  have := one_le_limbs (x.limb 2).lane.toNat
   omega
 
 theorem encDigestC_cost (hP : Includes P encDigestC.costDeps) (d : Digest) :
@@ -446,10 +402,6 @@ theorem encDigestLam_cost (hP : Includes P encOpeningC.lam1.costDeps) (d : Diges
   rw [appCost_fn, List.nil_append, List.length_nil, Nat.add_zero,
     encOpeningC.lam1.costEq P hP, sz_digest]
   have := encDigestC_cost P (by includes) d
-  have := one_le_limbs d[0].toNat
-  have := one_le_limbs d[1].toNat
-  have := one_le_limbs d[2].toNat
-  have := one_le_limbs d[3].toNat
   omega
 
 theorem encXmssC_cost (hP : Includes P encStatementC.lam0.costDeps) (c : LeanXmssClaim) :
@@ -500,13 +452,7 @@ theorem encStatementC_cost (hP : Includes P encStatementC.costDeps) (s : NodeSta
   have l2 : (encDigest s.claims.daDigest).length = 4 := by simp [encDigest]
   have l3 := (length_le_sz _).trans (sz_encList encSphincs sz_encSphincs s.claims.sphincs)
   have l4 := (length_le_sz _).trans (sz_encList encXmss sz_encXmss s.claims.xmss)
-  have hd : 5 ≤ sz s.claims.daDigest := by
-    rw [sz_digest]
-    have := one_le_limbs s.claims.daDigest[0].toNat
-    have := one_le_limbs s.claims.daDigest[1].toNat
-    have := one_le_limbs s.claims.daDigest[2].toNat
-    have := one_le_limbs s.claims.daDigest[3].toNat
-    omega
+  have hd : sz s.claims.daDigest = 5 := sz_digest _
   have hv := one_le_sz s.deferredClaim.bytecodeValue
   rw [sz_statement]
   omega

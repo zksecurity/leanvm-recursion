@@ -16,8 +16,9 @@ For a salted guest `G` and a node extractor `X`, `treeProgramOf G X` is, from in
 
 * the entry (`entryBody`): on the input `treeExtractorInput seed depth prepared`, the setup
   (`setupOf`) on the prepared output, the root's decoding at the root statement's digest that the
-  prepared output holds, then the walk from the decoded root (`walkFrom`), `depth` levels down,
-  with a node's decoding a closure of `decodeBody` over the seed, the key's state and the index;
+  prepared output holds, then the walk from the decoded root with the sorted set of the nodes met
+  (`walkFromIn`), `depth` levels down, with a node's decoding a closure of `decodeBody` over the
+  seed, the key's state and the index;
 * the compiled functions (`treePartsC.costDeps`, indices `3` to `treePartsC.costIdx`);
 * at `decodeIdx` a node's decoding (`decodeBody`): on a statement and a proof, the statement's
   digest under the seed (`saltedDigestOf`), then the decoding at a digest;
@@ -52,7 +53,7 @@ the decoding's closure over the seed, the key's state and the index. -/
   .case (.position 0) [
     .letIn (.call setupOfC.costIdx [.position 2])
       (.case (.position 0) [
-        .call walkFromC.costIdx [.closure decodeIdx [.position 6, .position 2, .position 3],
+        .call walkFromInC.costIdx [.closure decodeIdx [.position 6, .position 2, .position 3],
           .call decodeAtIdx [.position 6, .position 4, .position 3, .position 0, .position 1],
           .position 7, .position 0, .position 1]])]
 
