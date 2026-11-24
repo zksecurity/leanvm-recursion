@@ -1170,6 +1170,38 @@ theorem fastIndex_eq (L : List Bytes) (H : Bytes → Digest) (hL : L.Nodup) :
 
 end Index
 
+/-! ## The reader -/
+
+/-- **The index of the list under the keyed hash** of a list of inputs of the lengths the
+inversions read is the index built in one go of the inputs with their keyed digests. -/
+theorem keyedIndexOf_eq (prog : LeanIsaProgram) (seed : Digest) (L : List Bytes)
+    (hL : ∀ m ∈ L, m.length = 64 ∨ m.length = 384 ∨ m.length = 512) :
+    keyedIndexOf (ivInput prog) seed L =
+      ErasureCost.buildIndex (L.map fun m ↦ (m, keyedHash seed m)) := by
+  rw [keyedIndexOf, keyedEvaluationsOf_eq_map (readLength_ivInput prog), List.filter_eq_self.mpr]
+  · simp only [keyedDigest_eq]
+  · intro m hm
+    simpa using hL m hm
+
+/-- **The record reader reads the list off the record and builds its index**: on the prepared root
+of a root output and a record whose forward calls are answered by Keccak-f[1600], the reader
+returns the prepared output of the tree output with the list read off the record, its index the
+index of the list under the keyed hash, and the list. -/
+theorem readRecord_eq (prog : LeanIsaProgram) (seed : Digest) (o : RootOutput)
+    (record : PermutationTranscript)
+    (hcalls : ∀ c ∈ forwardCalls record, c.2 = keccakF1600 c.1) :
+    readRecord (preparedRoot seed o) record =
+      (preparedOutput seed ⟨o.statement, o.proof, recordList seed record, o.daRoot⟩
+          (keyedIndexOf (ivInput prog) seed (recordList seed record)),
+        recordList seed record) := by
+  have ht := readTriples_eq seed record hcalls
+  have hn := nodup_recordList seed record hcalls
+  unfold readRecord preparedRoot preparedOutput
+  simp only [ht, fastIndex_eq _ _ hn,
+    keyedIndexOf_eq prog seed _ fun m hm ↦ length_of_mem_recordList hm]
+  simp [Function.comp_def]
+
+
 end
 
 end Recursion.Record
