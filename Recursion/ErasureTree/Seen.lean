@@ -51,7 +51,8 @@ public section
 @[expose] def encDigest (d : Digest) : List ℕ := d.toList.map UInt64.toNat
 
 /-- A leanXMSS claim: the key's root and parameter, the message. -/
-@[expose] def encXmss (c : LeanXmssClaim) : List ℕ := [c.1.root.toNat, c.1.parameter.toNat, c.2.toNat]
+@[expose] def encXmss (c : LeanXmssClaim) : List ℕ :=
+  [c.1.root.toNat, c.1.parameter.toNat, c.2.toNat]
 
 /-- A leanSPHINCS claim: the key's public seed and root, the message. -/
 @[expose] def encSphincs (c : LeanSphincsClaim) : List ℕ :=

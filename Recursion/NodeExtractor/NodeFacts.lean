@@ -21,7 +21,9 @@ import all Recursion.ErasureCost.BackwardCost
   (`ShapeFits`, decided).
 * `replayS_fits`: the replay's fold challenges are as many per level as the level folds, so the
   levels fit (`ErasureCost.Fits`); `replayS_roots`: its roots have heights below `64` and widths
-  `48` or `64`.
+  `48` or `64`;
+* `replayS_stepCap`: the replay's layout, built from the program's bytecode, has a step cap of at
+  most its stack's size (`stepCap_le_of_buildLayout`).
 -/
 
 namespace Recursion.NodeExtractor

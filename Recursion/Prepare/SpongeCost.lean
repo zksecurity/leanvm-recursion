@@ -33,11 +33,11 @@ public section
 variable (P : MachineProgram)
 
 /-- A lane read from an array byte by byte, lane `i ≤ 16`: at most `163`. -/
-theorem laneAt_cost (hP : Includes P Auto.Recursion.Prepare.laneAt.c1204.costDeps)
+theorem laneAt_cost (hP : Includes P Auto.Recursion.Prepare.laneAt.c1186.costDeps)
     (bytes : Array UInt8) (i : ℕ) (hi : i ≤ 16) :
-    machineCost P Auto.Recursion.Prepare.laneAt.c1204.costIdx [encodeValue bytes, encodeValue i] ≤
+    machineCost P Auto.Recursion.Prepare.laneAt.c1186.costIdx [encodeValue bytes, encodeValue i] ≤
       163 := by
-  rw [Auto.Recursion.Prepare.laneAt.c1204.costEq P hP]
+  rw [Auto.Recursion.Prepare.laneAt.c1186.costEq P hP]
   simp only [limbs_of_lt (by omega : 8 * i < 2 ^ 64), limbs_of_lt (by omega : i < 2 ^ 64),
     limbs_of_lt (by omega : 8 * i + 1 < 2 ^ 64), limbs_of_lt (by omega : 8 * i + 2 < 2 ^ 64),
     limbs_of_lt (by omega : 8 * i + 3 < 2 ^ 64), limbs_of_lt (by omega : 8 * i + 4 < 2 ^ 64),
@@ -216,13 +216,13 @@ theorem rootBlocksOf_cost (hP : Includes P rootBlocksOfC.costDeps) (seed : Diges
     machineCost P rootBlocksOfC.costIdx [encodeValue seed, encodeValue n, encodeValue acc] ≤
       1856 * n.1.deferredClaim.cells.length +
         (24 * n.1.deferredClaim.cells.length + 152) / 136 * 6818 + 26351 := by
-  rw [rootBlocksOfC.costEq P hP, Auto.Recursion.Prepare.rootBlocks.c1212.costEq P (by includes)]
+  rw [rootBlocksOfC.costEq P hP, Auto.Recursion.Prepare.rootBlocks.c1194.costEq P (by includes)]
   have d1 := digestPart_cost P (by includes) (by includes) (by includes) seed
   have d2 := digestPart_cost P (by includes) (by includes) (by includes) (headDigest acc.tail)
   have d3 := digestPart_cost P (by includes) (by includes) (by includes) (headDigest acc)
   have d4 := digestPart_cost P (by includes) (by includes) (by includes) n.1.claims.daDigest
-  have hh1 := Auto.Recursion.Prepare.headDigest.c1213.costEq P (by includes) acc.tail
-  have hh2 := Auto.Recursion.Prepare.headDigest.c1213.costEq P (by includes) acc
+  have hh1 := Auto.Recursion.Prepare.headDigest.c1195.costEq P (by includes) acc.tail
+  have hh2 := Auto.Recursion.Prepare.headDigest.c1195.costEq P (by includes) acc
   have hd := deferredBytes_cost P (by includes) n.1.deferredClaim
   have a1 := append_cost P (by includes) (digestBytes seed) (digestBytes (headDigest acc.tail))
   have a2 := append_cost P (by includes) (digestBytes seed ++ digestBytes (headDigest acc.tail))

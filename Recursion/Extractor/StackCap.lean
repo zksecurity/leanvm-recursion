@@ -16,8 +16,8 @@ The step cap (`Extraction.stepCap`) counts the rows of the six opcode tables, th
 and the bytecode's slots. Each of these eight tables has a committed column (leanVM's `capCol`),
 hence a block of the stack of its height, so the cap is at most the stack's size.
 
-* **`stepCap_verifierLayout_le`**: `stepCap (verifierLayout prog s) ≤ 2 ^ (verifierLayout prog s).stackLog`
-  at every size vector `s`;
+* **`stepCap_verifierLayout_le`**: the step cap of `verifierLayout prog s` is at most `2` to its
+  `stackLog`, at every size vector `s`;
 * **`stepCap_le_of_buildLayout`**: every layout `buildLayout` builds for a program's bytecode has a
   step cap of at most `2 ^ stackLog`.
 -/

@@ -29,16 +29,16 @@ time, its output's check included) is at most twice the average advantage agains
 random permutation.
 
 Then at every call price `c ≥ 16`, for every adversary `A`, running time, number of proofs and size,
-under three range hypotheses on them, the probability over the salt that `A`'s output
+under two range hypotheses on them, the probability over the salt that `A`'s output
 (`AdversaryOutput`) has an accepted root (`RootAccepted`), that `A` is aware (`Aware`), that the
 tree extracted from it has at most `proofs` proofs (`proofCount`), that the output has size at most
 `size`, and that the extracted witnesses are not valid (`WitnessesExtracted`) is at most
-`((time + 2^55 · proofs + 2^12 · size) / c + 2^25 · proofs + 2 · size) · 2^-124`: the adversary's
+`((time + 2^51 · proofs + 2^12 · size) / c + 2^25 · proofs + 2 · size) · 2^-124`: the adversary's
 time and the extractor's steps divided by `c`, the evaluations of checking the records and the
 preparation's calls for the permutation, at most a `12`th of the size and `7`, counted in full.
-The range hypotheses bound that expression and the adversary's bits by `2^100` and the number of
-proofs by `2^15`. The salted guest's seed takes at most `2^21` evaluations
-(`seedEvaluations_saltedGuest`), which the term in `proofs` absorbs.
+The range hypotheses bound that expression and the adversary's bits by `2^100`. The salted guest's
+seed takes at most `2^21` evaluations (`seedEvaluations_saltedGuest`), which the term in `proofs`
+absorbs.
 
 **The exact bound** (`aggregationSoundnessExact`): at every call price `c ≥ 1`, under the same
 hypotheses on Keccak, for an adversary of at most `2^100` bits and a work of at most `2^117`, the
@@ -105,7 +105,7 @@ work`.
 The proof leaves slack that a sharper argument could recover: the reduction's `17` steps a call to
 forward the adversary's calls, which make the adversary's time count `(c + 18) / (c + 1)` times in
 the reduction's; the static split of the reduction's time into at most `1 / (c + 1)` of it in calls
-and `1 / c` of it in checking; and the rounding of the node extractor's price to `2^54` steps. -/
+and `1 / c` of it in checking; and the rounding of a node's extraction to `2^51` steps. -/
 theorem aggregationSoundnessExact (c : ℕ) (hc : 1 ≤ c)
     (hCollision : KeccakAsHardAsRandom c collisionGame)
     (hProof : KeccakAsHardAsRandom c proofChallengeGame)
@@ -128,7 +128,7 @@ running time and number of bits, Keccak-f[1600] is at most twice as easy as the 
 permutation, then for every adversary `A`, running time, number of proofs and size within the range
 hypotheses, the root of `A`'s output is accepted, `A` is aware, the extracted tree has at most
 `proofs` proofs, the output has size at most `size` and the extracted witnesses are not valid with
-probability at most `((time + 2^55 · proofs + 2^12 · size) / c + 2^25 · proofs + 2 · size) ·
+probability at most `((time + 2^51 · proofs + 2^12 · size) / c + 2^25 · proofs + 2 · size) ·
 2^-124`. -/
 theorem aggregationSoundness (c : ℕ) (hc : 16 ≤ c)
     -- Keccak-f is at most twice as easy as the average permutation in each of the four games,
@@ -138,15 +138,15 @@ theorem aggregationSoundness (c : ℕ) (hc : 16 ≤ c)
     (hBatching : KeccakAsHardAsRandom c batchingGame)
     (hMembership : KeccakAsHardAsRandom c membershipGame)
     (A : OracleProgram) (time proofs size : ℕ)
-    (hWork : (time + 2 ^ 55 * proofs + 2 ^ 12 * size) / c + 2 ^ 25 * proofs + 2 * size ≤ 2 ^ 100)
-    (hBits : A.bits ≤ 2 ^ 100) (hProofs : proofs ≤ 2 ^ 15) :
+    (hWork : (time + 2 ^ 51 * proofs + 2 ^ 12 * size) / c + 2 ^ 25 * proofs + 2 * size ≤ 2 ^ 100)
+    (hBits : A.bits ≤ 2 ^ 100) :
     Pr[salt | ∃ output ∈ A.output c keccakF salt time,
         RootAccepted salt output ∧ Aware salt output ∧
         proofCount salt output ≤ proofs ∧ output.size ≤ size ∧
         ¬ WitnessesExtracted salt output] ≤
-      ((time + 2 ^ 55 * proofs + 2 ^ 12 * size) / c + 2 ^ 25 * proofs + 2 * size) * 2⁻¹ ^ 124 :=
+      ((time + 2 ^ 51 * proofs + 2 ^ 12 * size) / c + 2 ^ 25 * proofs + 2 * size) * 2⁻¹ ^ 124 :=
   aggregationSoundness_of_correct saltedGuest saltedGuest_correct seedEvaluations_saltedGuest c hc
-    hCollision hProof hBatching hMembership A time proofs size hWork hBits hProofs
+    hCollision hProof hBatching hMembership A time proofs size hWork hBits
 
 /-- **The figures**: under the hypotheses on Keccak at the call price `2^12`, an adversary of at
 most `2^100` bits that affords `2^60` calls, running `2^12 · 2^60` steps, passes the event with at

@@ -71,7 +71,8 @@ each of its calls, at most a `12`th of the output's size and `7`.
 (`RecursionStatement/Salted/TreeProgram.lean`), extracts the salted tree's distinct nodes from the
 prepared output (`TreeExtractor.Extracts`). Its parts are pinned with it: the setup and the index of
 the listed pairs built in one go (`setupCompiled`, within `buildIndexPrice`), the node table's walk
-listing the distinct nodes (`nodeTableDistinct`), and the validity for both digests of what the
+listing the distinct nodes (`nodeTableDistinct`), the walk with the sorted set of the nodes met,
+which the program runs, computing it (`nodeSetWalk`), and the validity for both digests of what the
 extractor of the verifier with a second public digest returns (`secondDigestExtractorValid`). The verifiers with a second
 public digest accept only proofs of the accepted shape (`acceptedProofShape`), whose size is at most
 `acceptedProofSize = 706579` (`acceptedProofSizeFigure`), so every proof the deferring verifier
@@ -199,7 +200,7 @@ state's bits (`Seg.round_injective`) and so bijective. Their axioms are Lean's t
 
 **The salted guest** (`saltedGuest`, leanVM's `LeanVM/SaltedGuest/EndDecoder.lean`).
 `saltedGuest_correct` (`SaltedGuest.Correct`): the salted guest is knowledge sound, its decoder
-runs within `2^52` steps on a valid execution of at most `2^30` steps, a decoded statement and its
+runs within `2^51` steps on a valid execution of at most `2^30` steps, a decoded statement and its
 children's have at most `2^20` signature claims, its batching hints have at most
 `log₂ |bytecode|` rounds and its decoder program has at most `2^64` bits, from leanVM's
 `End.saltedGuest_correct`. Its axioms are Lean's three.
@@ -626,6 +627,14 @@ theorem nodeTableDistinct (decode : NodeStatement → Proof → Option SeedState
     Salted.DistinctNodes (Salted.extractNodes decode 0 depth s π)
       (ErasureTree.walk decode depth s π) :=
   ErasureTree.distinctNodes_walk decode depth s π
+
+/-- **The walk with the sorted set of the nodes met is the walk from a decoded root**: the tree
+extractor's walk, which tests a node by a lookup of its key (`nodeKey`, determining the node) in a
+sorted map, lists what the walk with the list as its table lists. -/
+theorem nodeSetWalk (decode : NodeStatement → Proof → Option SeedStatementAndWitness)
+    (dec₀ : Option SeedStatementAndWitness) (depth : ℕ) (s : NodeStatement) (π : Proof) :
+    ErasureTree.walkFromIn decode dec₀ depth s π = ErasureTree.walkFrom decode dec₀ depth s π :=
+  ErasureTree.walkFromIn_eq decode dec₀ depth s π
 
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile in
 /-- **What the extractor of the verifier with a second public digest returns is valid for both
@@ -1391,6 +1400,10 @@ end Recursion
 /-- info: 'Recursion.nodeTableDistinct' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms Recursion.nodeTableDistinct
+
+/-- info: 'Recursion.nodeSetWalk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms Recursion.nodeSetWalk
 
 /-- info: 'Recursion.secondDigestExtractorValid' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

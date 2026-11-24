@@ -35,13 +35,13 @@ theorem aggregationSoundness (c : ℕ) (hc : 16 ≤ c)
     (hBatching : KeccakAsHardAsRandom c batchingGame)
     (hMembership : KeccakAsHardAsRandom c membershipGame)
     (A : OracleProgram) (time proofs size : ℕ)
-    (hWork : (time + 2 ^ 55 * proofs + 2 ^ 12 * size) / c + 2 ^ 25 * proofs + 2 * size ≤ 2 ^ 100)
-    (hBits : A.bits ≤ 2 ^ 100) (hProofs : proofs ≤ 2 ^ 15) :
+    (hWork : (time + 2 ^ 51 * proofs + 2 ^ 12 * size) / c + 2 ^ 25 * proofs + 2 * size ≤ 2 ^ 100)
+    (hBits : A.bits ≤ 2 ^ 100) :
     Pr[salt | ∃ output ∈ A.output c keccakF salt time,
         RootAccepted salt output ∧ Aware salt output ∧
         proofCount salt output ≤ proofs ∧ output.size ≤ size ∧
         ¬ WitnessesExtracted salt output] ≤
-      ((time + 2 ^ 55 * proofs + 2 ^ 12 * size) / c + 2 ^ 25 * proofs + 2 * size) * 2⁻¹ ^ 124
+      ((time + 2 ^ 51 * proofs + 2 ^ 12 * size) / c + 2 ^ 25 * proofs + 2 * size) * 2⁻¹ ^ 124
 ```
 
 with `game.advantage` the advantage for a general guest at the salted guest, `game.advantageFor saltedGuest`, and a game a structure with its own output and its own count of evaluations:
@@ -76,10 +76,10 @@ What is proved inside the theorem and not assumed: the bound on each game's aver
 - `WitnessesExtracted`: the extractor's output holds a valid signature for every signature claim of the root statement, and the data matrix behind its data-availability root.
 - The guest is the salted guest (`saltedGuest`), proved correct (`saltedGuest_correct`), so the statement has no guest parameter and no hypothesis about the guest. The names it shows are the definitions for a general guest (named with `For`, the guest an argument) at the salted guest, in `RecursionStatement/AggregationSoundness.lean`. The library's definitions and lemmas stay generic in the guest; the end theorems are the theorems for a general correct guest (`Recursion/Bounded/Soundness.lean`) at the salted guest.
 
-- The conclusion's weights: `work` (`aggregationWork c time proofs size`) is the reduction's time `T` divided by `c + 1`, a bound on its calls, and by `c`, a bound on the evaluations of checking its records. The reduction forwards each of the adversary's calls at `17` steps, so the adversary's time enters `T` at `(c + 18) / (c + 1)`; the extraction time enters once, at `decoderBound + 2^54 - 2^51` steps a proof (the decoder's bound and the extraction of one proof) and at most `5156` a unit of size; the records' evaluations (`2^25` a proof and `3` a unit of size), the seed's and the preparation's calls (a `12`th of the size and `7`) enter at `c` steps each. The coefficient of `time / c` in the exact bound is about `4 * (c + 18) / (c + 1) * (2c + 1) / (c + 1)`, below `2^4` for `c ≥ 16`, so the line has `2^-124`. `hProofs` keeps the extractor's table of visited proofs, a term in `proofs ^ 2`, within the linear term.
-- `SaltedGuest.Correct`, proved for the salted guest: the guest is knowledge sound; on valid executions of at most `2^30` steps (the most an extracted execution has) its decoder runs within `2^52` steps; a decoding's statement and its children's have at most `2^20` signature claims; its batching hints have at most `log₂ |bytecode|` rounds; and its decoder program has at most `2^64` bits. What else the theorem needs of a decoding follows from the node relation.
+- The conclusion's weights: `work` (`aggregationWork c time proofs size`) is the reduction's time `T` divided by `c + 1`, a bound on its calls, and by `c`, a bound on the evaluations of checking its records. The reduction forwards each of the adversary's calls at `17` steps, so the adversary's time enters `T` at `(c + 18) / (c + 1)`; the extraction time enters once, at `decoderBound + 2^51 - 2^47` steps a proof (the decoder's bound, the extraction of one proof and the visits of its children) and at most `5156` a unit of size; the records' evaluations (`2^25` a proof and `3` a unit of size), the seed's and the preparation's calls (a `12`th of the size and `7`) enter at `c` steps each. The coefficient of `time / c` in the exact bound is about `4 * (c + 18) / (c + 1) * (2c + 1) / (c + 1)`, below `2^4` for `c ≥ 16`, so the line has `2^-124`.
+- `SaltedGuest.Correct`, proved for the salted guest: the guest is knowledge sound; on valid executions of at most `2^30` steps (the most an extracted execution has) its decoder runs within `2^51` steps; a decoding's statement and its children's have at most `2^20` signature claims; its batching hints have at most `log₂ |bytecode|` rounds; and its decoder program has at most `2^64` bits. What else the theorem needs of a decoding follows from the node relation.
 
-The numerals that follow from proofs and may change: the coefficients `2^55`, `2^12`, `2^25` and `2` and the exponent `124`, which the rounding sets; the least `c`, `16`; the thresholds `2^100` and `2^15`; the bounds in `SaltedGuest.Correct`.
+The numerals that follow from proofs and may change: the coefficients `2^51`, `2^12`, `2^25` and `2` and the exponent `124`, which the rounding sets; the least `c`, `16`; the threshold `2^100`; the bounds in `SaltedGuest.Correct`.
 
 ## Names
 

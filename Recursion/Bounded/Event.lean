@@ -36,7 +36,8 @@ preparation asking for Keccak-f[1600], within the extraction time and `c` steps 
 preparation's calls (`finish_records`, `preparationPrice_le`, `preparationCalls_le`,
 `extraction_le`); the records it writes weigh at most the records' bound
 (`treeRecords_weight_le`), and checking a part of them takes at most their weight and the seed's
-evaluations (`evaluations_le_weight`, `evaluations_part_le`).
+evaluations (`evaluations_le_weight`, `evaluations_part_le`). The tree holds its root
+(`one_le_proofCount`), so there `1 ≤ proofs`.
 -/
 
 namespace Recursion.Bounded
@@ -149,6 +150,16 @@ theorem checkedOutput_part {R : OracleProgram} {game : Game} {G : SaltedGuest} {
   simp only [guard, ht, ↓reduceIte]
   rfl
 
+/-! ## The tree has a root -/
+
+theorem one_le_proofCount (G : SaltedGuest) (salt : Salt) (output : AdversaryOutput) :
+    1 ≤ proofCountFor G salt output := by
+  unfold proofCountFor
+  rw [Set.one_le_encard_iff_nonempty]
+  refine ⟨⟨0, output.statement, output.proof, nodeDecodingAt G (seedOfSalt G.program salt)
+    output.list output.statement output.proof⟩, 0, ?_⟩
+  simp [saltedTree, extractNodes]
+
 /-- **On the event, one of the four games is won** against Keccak-f[1600] by the checked output of
 the reduction at that game's part of the records, within the reduction's time. -/
 theorem event_wins (G : SaltedGuest) (hG : G.Correct) (A : OracleProgram)
@@ -211,7 +222,10 @@ theorem event_wins (G : SaltedGuest) (hG : G.Correct) (A : OracleProgram)
     unfold preparationCallsBound
     simp only [sz] at this
     omega
-  have hx' := extraction_le G rr hp hres hs hprep
+  have hp1 : 1 ≤ proofs := by
+    have := (one_le_proofCount G salt output).trans hcount
+    exact_mod_cast this
+  have hx' := extraction_le G rr hp1 hp hres hs hprep
   have hev := evaluations_le_weight G records
   -- The reduction at a part, run.
   have hpart : ∀ (part : ℕ) (game : Game) (sel : Records → game.Output),

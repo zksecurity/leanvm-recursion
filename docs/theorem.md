@@ -19,13 +19,13 @@ theorem aggregationSoundness (c : ℕ) (hc : 16 ≤ c)
     (hBatching : KeccakAsHardAsRandom c batchingGame)
     (hMembership : KeccakAsHardAsRandom c membershipGame)
     (A : OracleProgram) (time proofs size : ℕ)
-    (hWork : (time + 2 ^ 55 * proofs + 2 ^ 12 * size) / c + 2 ^ 25 * proofs + 2 * size ≤ 2 ^ 100)
-    (hBits : A.bits ≤ 2 ^ 100) (hProofs : proofs ≤ 2 ^ 15) :
+    (hWork : (time + 2 ^ 51 * proofs + 2 ^ 12 * size) / c + 2 ^ 25 * proofs + 2 * size ≤ 2 ^ 100)
+    (hBits : A.bits ≤ 2 ^ 100) :
     Pr[salt | ∃ output ∈ A.output c keccakF salt time,
         RootAccepted salt output ∧ Aware salt output ∧
         proofCount salt output ≤ proofs ∧ output.size ≤ size ∧
         ¬ WitnessesExtracted salt output] ≤
-      ((time + 2 ^ 55 * proofs + 2 ^ 12 * size) / c + 2 ^ 25 * proofs + 2 * size) * 2⁻¹ ^ 124
+      ((time + 2 ^ 51 * proofs + 2 ^ 12 * size) / c + 2 ^ 25 * proofs + 2 * size) * 2⁻¹ ^ 124
 ```
 
 In words: fix a price `c` of at least 16 steps for a call to the permutation, and suppose that Keccak-f is, in each of four small games, at most twice as easy to beat as an average permutation at that price. Take any program `A` that runs for at most `time` steps and outputs an aggregated proof with a list of hash inputs, and draw the salt at random. Then the following is unlikely: the outer check accepts the output, the list covers what the proofs rely on, the tree of proofs has at most `proofs` nodes, and still the extractor does not find a valid signature for some claim, or the data for the DA root. Its probability is at most the last line: $2^{-124}$ for each Keccak evaluation the adversary can afford, `time / c`, and terms for the extractor's own work.
@@ -65,13 +65,14 @@ An oracle program is a program of leanVM's cost machine, the machine on which le
 
 The same programs, with the same two resources `time` and `bits` and the same `c`, run against Keccak-f and against a random permutation.
 
-## The three range hypotheses
+## The two range hypotheses
 
 They let the exact bound be rounded to one line (`exact_le_line`, `Recursion/Bounded/Assembly.lean`).
 
 - `hWork` keeps the work at most $2^{106}$ (`aggregationWork_le`), within the $2^{117}$ that the exact bound needs, and small enough that the `birthday` term, quadratic in the work, fits in the rounding. It also keeps the size at most $2^{99}$, at which a unit of size costs the extraction at most 5,156 steps (`sizeUnitPrice_le`).
 - `hBits` keeps the `storedData` term within the rounding.
-- `hProofs` keeps the extractor's table of visited proofs, a term in `proofs²`, within the term linear in `proofs`.
+
+The number of proofs needs no hypothesis of its own: the extraction time is linear in it, and `hWork` keeps it below $2^{75}$.
 
 The rounding also uses `c ≥ 16`, and that the salted guest's seed takes at most $2^{21}$ evaluations (`seedEvaluations_saltedGuest`), which the term in `proofs` absorbs. At `proofs = 0` the event is empty, because the root is a node of the extracted tree (`event_empty_of_zero`).
 
@@ -96,11 +97,11 @@ All are in `RecursionStatement/Salted/Statement.lean` and `Recursion/Aggregation
 `work` is the reduction's time $T$ divided by `c + 1` and by `c`: $\lfloor T/(c+1) \rfloor + \lfloor T/c \rfloor$ (`aggregationWorkFor`, `Recursion/Bounded/Assembly.lean`). The first quotient bounds the calls the reduction makes, each at least `c + 1` steps; the second bounds the evaluations of checking its records, `c` steps each. The proof bounds the two separately. The reduction's time (`reductionTime G c time proofs size`, `Recursion/Bounded/Event.lean`) is
 
 - $\lfloor (c + 18) \cdot \text{time} / (c + 1) \rfloor$ for the adversary's run: each of its calls costs it at least `c + 1` steps, and the reduction, which passes the call on, 17 more;
-- the extraction time (`extractionTime`, `Recursion/Bounded/Extraction.lean`), the steps of the preparation besides its calls and of the tree extractor, the records writer and the records checker, which make no calls: $(\text{decoderBound} + 2^{54} - 2^{51})$ for each proof and once more, the guest decoder's bound and the extraction of one proof with its visit; $3 \cdot 2^{37} \cdot \text{proofs}^2$ for the table of visited proofs; and `sizeUnitPrice (indexLevels size)` for each unit of the output's size, at most 5,156, for the preparation, the index of the listed pairs, the root's extraction and the checker's walk ([the extractor](extractor.md#the-tree));
+- the extraction time (`extractionTime`, `Recursion/Bounded/Extraction.lean`), the steps of the preparation besides its calls and of the tree extractor, the records writer and the records checker, which make no calls: $(\text{decoderBound} + 2^{51} - 2^{47})$ for each proof, the guest decoder's bound and the extraction of one proof with the visits of its children; and `sizeUnitPrice (indexLevels size)` for each unit of the output's size, at most 5,156, for the preparation, the index of the listed pairs, the root's extraction and the checker's walk ([the extractor](extractor.md#the-tree));
 - 17 steps for the reduction's entry and finish;
 - `c` steps for each evaluation of checking the records and for each call of the preparation: the records' bound $2^{25} \cdot \text{proofs} + 3 \cdot \text{size} + 12$ (`recordsBound`), the seed's evaluations (`seedEvaluations`, at most $2^{21}$ for the salted guest), and the preparation's calls, at most $\lfloor \text{size}/12 \rfloor + 7$ (`preparationCallsBound`).
 
-Under the range hypotheses, $(2^{12} + 1) \cdot c \cdot \text{work} \le 2^{14} \cdot (\text{time} + 2^{55} \cdot \text{proofs} + 2^{12} \cdot \text{size} + c \cdot (2^{25} \cdot \text{proofs} + 2 \cdot \text{size}))$ (`aggregationWork_mul_le`), which gives the line of the theorem.
+Under the range hypotheses, $(2^{12} + 1) \cdot c \cdot \text{work} \le 2^{14} \cdot (\text{time} + 2^{51} \cdot \text{proofs} + 2^{12} \cdot \text{size} + c \cdot (2^{25} \cdot \text{proofs} + 2 \cdot \text{size}))$ (`aggregationWork_mul_le`), which gives the line of the theorem.
 
 ## How the proof goes
 
@@ -120,14 +121,14 @@ The line to compare with is `(time / c) * 2⁻¹ ^ 128`, what `time / c` evaluat
 | $\frac{2c + 1}{c + 1}$ | below 1 | the split of the reduction's time into calls and checking |
 | $\frac{c + 18}{c + 1}$ | at most 1 for `c ≥ 16`, 0.006 at `c = 2 ^ 12` | the reduction passes on each call at 17 steps |
 
-The last two are slack of the proof, not of the protocol. The extractor's steps are divided by `c` like the adversary's, and the evaluations of checking count in full, so the bound does not fall below $((2^{55} \cdot \text{proofs} + 2^{12} \cdot \text{size}) / c + 2^{25} \cdot \text{proofs} + 2 \cdot \text{size}) \cdot 2^{-124}$.
+The last two are slack of the proof, not of the protocol. The extractor's steps are divided by `c` like the adversary's, and the evaluations of checking count in full, so the bound does not fall below $((2^{51} \cdot \text{proofs} + 2^{12} \cdot \text{size}) / c + 2^{25} \cdot \text{proofs} + 2 \cdot \text{size}) \cdot 2^{-124}$.
 
 ## The guest
 
 The theorem has no hypothesis about the aggregation program. The salted guest is proved correct (`saltedGuest_correct`, `Recursion/GuestCorrect.lean`, from the fork's `End.saltedGuest_correct`). Correctness (`SaltedGuest.Correct`, `RecursionStatement/Salted/TreeProgram.lean`) says:
 
 - **knowledge sound**: on every valid execution for two digests, the decoder outputs the second digest as the seed, a statement whose digest under the seed is the first digest, and a witness with at most 16 children that satisfies the salted node relation;
-- on a valid execution of at most $2^{30}$ steps, which is the most an extracted execution has, the decoder runs within $2^{52}$ steps (`decoderBound`; the proof gives 2,053,965,827,132,468, about $2^{50.87}$);
+- on a valid execution of at most $2^{30}$ steps, which is the most an extracted execution has, the decoder runs within $2^{51}$ steps (`decoderBound`; leanVM's proof gives 2,053,965,827,132,468, about $2^{50.87}$, `saltedPrice30_le`);
 - a decoded statement and each of its children have at most $2^{20}$ signature claims;
 - the decoded batching hints have at most $\log_2$ of the bytecode's length in rounds;
 - the decoder program has at most $2^{64}$ bits (the proof gives 57,761,973).
@@ -142,4 +143,4 @@ The theorem has no hypothesis about the aggregation program. The salted guest is
 | 273 | $2^{48}$ | $2^{-63}$ |
 | 1,300 | $2^{50}$ | $2^{-63}$ |
 
-At $2^{60}$ evaluations the single-proof line is $2^{-68}$. In every row the extractor's term $2^{55} \cdot \text{proofs} / c$ is below the adversary's $2^{60}$ evaluations, at most $2^{54}$.
+At $2^{60}$ evaluations the single-proof line is $2^{-68}$. In every row the extractor's term $2^{51} \cdot \text{proofs} / c$ is below the adversary's $2^{60}$ evaluations, at most $2^{50}$.

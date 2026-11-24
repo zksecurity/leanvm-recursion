@@ -20,7 +20,7 @@ hypotheses on Keccak at `G` for its four games (`KeccakAsHardAsRandomFor G c`):
   `work = aggregationWorkFor G c time proofs size`;
 * `aggregationSoundness_of_correct`: at `c ≥ 16`, for a guest whose seed takes at most `2^21`
   evaluations, under the range hypotheses, at most
-  `((time + 2^55 · proofs + 2^12 · size) / c + 2^25 · proofs + 2 · size) · 2^-124`;
+  `((time + 2^51 · proofs + 2^12 · size) / c + 2^25 · proofs + 2 · size) · 2^-124`;
 * `aggregationFigures_of_correct`: an adversary of `2^12 · 2^60` steps at `c = 2^12`, for `40`,
   `273` and `1,300` proofs and outputs of size at most `2^45`, `2^48` and `2^50`: at most `2^-63`
   in each of the three.
@@ -63,7 +63,7 @@ event has probability at most `4 · work · (2^-128 + 2^-177) + 88 · birthday w
 The proof leaves slack that a sharper argument could recover: the reduction's `17` steps a call to
 forward the adversary's calls, which make the adversary's time count `(c + 18) / (c + 1)` times in
 the reduction's; the static split of the reduction's time into at most `1 / (c + 1)` of it in calls
-and `1 / c` of it in checking; and the rounding of the node extractor's price to `2^54` steps. -/
+and `1 / c` of it in checking; and the rounding of a node's extraction to `2^51` steps. -/
 theorem aggregationSoundnessExact_of_correct (G : SaltedGuest) (hG : G.Correct) (c : ℕ)
     (hc : 1 ≤ c)
     (hCollision : KeccakAsHardAsRandomFor G c (collisionGameFor G))
@@ -86,7 +86,7 @@ takes at most `2^21` evaluations, at a call price `c ≥ 16`: if in each of the 
 every running time and number of bits, Keccak-f[1600] is at most twice as easy as the average
 permutation, then for every adversary `A`, running time, number of proofs and size within the
 range hypotheses, the event has probability at most
-`((time + 2^55 · proofs + 2^12 · size) / c + 2^25 · proofs + 2 · size) · 2^-124`: the adversary's
+`((time + 2^51 · proofs + 2^12 · size) / c + 2^25 · proofs + 2 · size) · 2^-124`: the adversary's
 time and the extractor's steps divided by `c`, the evaluations of checking the records and the
 preparation's calls for the permutation, at most a `12`th of the size and `7`, counted in full. -/
 theorem aggregationSoundness_of_correct (G : SaltedGuest) (hG : G.Correct)
@@ -96,17 +96,17 @@ theorem aggregationSoundness_of_correct (G : SaltedGuest) (hG : G.Correct)
     (hBatching : KeccakAsHardAsRandomFor G c (batchingGameFor G))
     (hMembership : KeccakAsHardAsRandomFor G c (membershipGameFor G))
     (A : OracleProgram) (time proofs size : ℕ)
-    (hWork : (time + 2 ^ 55 * proofs + 2 ^ 12 * size) / c + 2 ^ 25 * proofs + 2 * size ≤ 2 ^ 100)
-    (hBits : A.bits ≤ 2 ^ 100) (hProofs : proofs ≤ 2 ^ 15) :
+    (hWork : (time + 2 ^ 51 * proofs + 2 ^ 12 * size) / c + 2 ^ 25 * proofs + 2 * size ≤ 2 ^ 100)
+    (hBits : A.bits ≤ 2 ^ 100) :
     Pr[salt | ∃ output ∈ A.outputFor G c keccakF salt time,
         RootAcceptedFor G salt output ∧ AwareFor G salt output ∧
         proofCountFor G salt output ≤ proofs ∧ output.size ≤ size ∧
         ¬ WitnessesExtractedFor G salt output] ≤
-      ((time + 2 ^ 55 * proofs + 2 ^ 12 * size) / c + 2 ^ 25 * proofs + 2 * size) * 2⁻¹ ^ 124 := by
+      ((time + 2 ^ 51 * proofs + 2 ^ 12 * size) / c + 2 ^ 25 * proofs + 2 * size) * 2⁻¹ ^ 124 := by
   rcases Nat.eq_zero_or_pos proofs with rfl | hp1
   · rw [event_empty_of_zero]
     exact bot_le
-  · have hW := aggregationWork_le G hc hp1 hProofs hSeed hWork
+  · have hW := aggregationWork_le G hc hp1 hSeed hWork
     have hE : extractorBitsFor G ≤ 2 ^ 65 := by
       have := oracleReductionBits_le G acceptedProofSize hG.decoderBits
       have h := hG.decoderBits
@@ -114,7 +114,7 @@ theorem aggregationSoundness_of_correct (G : SaltedGuest) (hG : G.Correct)
       omega
     refine (aggregationSoundnessExact_of_correct G hG c (by omega) hCollision hProof hBatching
       hMembership A time proofs size (hW.trans (by norm_num)) hBits).trans ?_
-    exact exact_le_line G hc hp1 hProofs hSeed hWork (by omega)
+    exact exact_le_line G hc hp1 hSeed hWork (by omega)
 
 /-- **A line within a power of two**: where `V ≤ c · (2^k - Y)`, the line
 `(V / c + Y) · 2^-124` is at most `2^-(124 - k)`. -/
@@ -157,34 +157,34 @@ theorem aggregationFigures_of_correct (G : SaltedGuest) (hG : G.Correct)
         proofCountFor G salt output ≤ (1300 : ℕ) ∧ output.size ≤ 2 ^ 50 ∧
         ¬ WitnessesExtractedFor G salt output] ≤ 2⁻¹ ^ 63 := by
   have line : ∀ (c proofs size k : ℕ), c = 2 ^ 12 → 16 ≤ c →
-      (c * 2 ^ 60 + 2 ^ 55 * proofs + 2 ^ 12 * size) / c + 2 ^ 25 * proofs + 2 * size ≤ 2 ^ 100 →
-      proofs ≤ 2 ^ 15 → k ≤ 124 → 2 ^ 25 * proofs + 2 * size ≤ 2 ^ k →
-      c * 2 ^ 60 + 2 ^ 55 * proofs + 2 ^ 12 * size ≤ c * (2 ^ k - (2 ^ 25 * proofs + 2 * size)) →
+      (c * 2 ^ 60 + 2 ^ 51 * proofs + 2 ^ 12 * size) / c + 2 ^ 25 * proofs + 2 * size ≤ 2 ^ 100 →
+      k ≤ 124 → 2 ^ 25 * proofs + 2 * size ≤ 2 ^ k →
+      c * 2 ^ 60 + 2 ^ 51 * proofs + 2 ^ 12 * size ≤ c * (2 ^ k - (2 ^ 25 * proofs + 2 * size)) →
       Pr[salt | ∃ output ∈ A.outputFor G c keccakF salt (c * 2 ^ 60),
         RootAcceptedFor G salt output ∧ AwareFor G salt output ∧
         proofCountFor G salt output ≤ proofs ∧ output.size ≤ size ∧
         ¬ WitnessesExtractedFor G salt output] ≤ 2⁻¹ ^ (124 - k) := by
-    intro c proofs size k hprice hc hW hP hk hY hV
+    intro c proofs size k hprice hc hW hk hY hV
     have h1 : KeccakAsHardAsRandomFor G c (collisionGameFor G) := by rw [hprice]; exact hCollision
     have h2 : KeccakAsHardAsRandomFor G c (proofChallengeGameFor G) := by rw [hprice]; exact hProof
     have h3 : KeccakAsHardAsRandomFor G c (batchingGameFor G) := by rw [hprice]; exact hBatching
     have h4 : KeccakAsHardAsRandomFor G c (membershipGameFor G) := by
       rw [hprice]; exact hMembership
     refine (aggregationSoundness_of_correct G hG hSeed c hc h1 h2 h3 h4 A (c * 2 ^ 60) proofs size
-      hW hBits hP).trans ?_
-    have e : (((c * 2 ^ 60 : ℕ) : ℝ≥0∞) + 2 ^ 55 * proofs + 2 ^ 12 * size) / c +
+      hW hBits).trans ?_
+    have e : (((c * 2 ^ 60 : ℕ) : ℝ≥0∞) + 2 ^ 51 * proofs + 2 ^ 12 * size) / c +
         2 ^ 25 * proofs + 2 * size =
-        ((c * 2 ^ 60 + 2 ^ 55 * proofs + 2 ^ 12 * size : ℕ) : ℝ≥0∞) / c +
+        ((c * 2 ^ 60 + 2 ^ 51 * proofs + 2 ^ 12 * size : ℕ) : ℝ≥0∞) / c +
           ((2 ^ 25 * proofs + 2 * size : ℕ) : ℝ≥0∞) := by
       simp only [Nat.cast_add, Nat.cast_mul, Nat.cast_pow, Nat.cast_ofNat, add_assoc]
     rw [e]
     exact line_le_pow hk hY hV
   refine ⟨?_, ?_, ?_⟩
   · exact line (2 ^ 12) 40 (2 ^ 45) 61 rfl (by norm_num) (by norm_num) (by norm_num)
-      (by norm_num) (by norm_num) (by norm_num)
+      (by norm_num) (by norm_num)
   · exact line (2 ^ 12) 273 (2 ^ 48) 61 rfl (by norm_num) (by norm_num) (by norm_num)
-      (by norm_num) (by norm_num) (by norm_num)
+      (by norm_num) (by norm_num)
   · exact line (2 ^ 12) 1300 (2 ^ 50) 61 rfl (by norm_num) (by norm_num) (by norm_num)
-      (by norm_num) (by norm_num) (by norm_num)
+      (by norm_num) (by norm_num)
 
 end Recursion.Bounded

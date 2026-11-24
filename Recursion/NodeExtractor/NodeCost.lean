@@ -18,7 +18,9 @@ import all LeanVM.Protocol.Extraction.Fast.SortedMap
 
 * `nodeHashC_cost`: the answers under the seed through an index of one level of at most `2^D − 2`
   entries, on an input of at
-  most `512` bytes: within `nodeHashPrice D W`.
+  most `512` bytes: within `nodeHashPrice D W`;
+* `nodeExtractNC_cost`: a node's extraction within `nodePrice`, the run of the extracted execution
+  at the step cap of the replay's layout, at most `2^30` (`extractedRunPrice`).
 -/
 
 namespace Recursion.NodeExtractor
