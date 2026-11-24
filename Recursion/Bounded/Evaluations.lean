@@ -8,7 +8,6 @@
 module
 
 public import RecursionStatement.Salted.Program
-public import Recursion.Bounded.Checker
 public import LeanVM.Guest.Value.KeccakConst
 public import LeanDa.KsRpm
 
@@ -29,6 +28,54 @@ open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.C
 open LeanVM.Protocol.KeccakHash LeanVM.Node
 
 @[expose] public section
+
+/-! ## The weights of the parts -/
+
+/-- The weight of a phase's openings. -/
+def openingsWeight (phase : List Opening) : ℕ :=
+  (phase.map fun opening ↦ opening.leaf.length + 3 * opening.path.length + 3).sum
+
+/-- The weight of a proof's phases. -/
+def phasesWeight (phases : List (List Opening)) : ℕ :=
+  (phases.map fun phase ↦ openingsWeight phase + 1).sum
+
+/-- The weight of collision records. -/
+def collisionsWeight (records : List CollisionRecord) : ℕ := (records.map CollisionRecord.weight).sum
+
+/-- The weight of statements and proofs. -/
+def pairsWeight (pairs : List (NodeStatement × Proof)) : ℕ :=
+  (pairs.map fun p ↦ statementWeight p.1 + proofWeight p.2).sum
+
+/-- The weight of children. -/
+def childrenWeight (children : List Child) : ℕ :=
+  (children.map fun child ↦ statementWeight child.statement +
+    child.freshClaim.bytecodePoint.length + child.statement.deferredClaim.bytecodePoint.length +
+    12).sum
+
+/-- The weight of batching records. -/
+def batchingsWeight (records : List BatchingRecord) : ℕ := (records.map BatchingRecord.weight).sum
+
+/-- The weight of matrix records. -/
+def matricesWeight (records : List MatrixRecord) : ℕ := (records.map MatrixRecord.weight).sum
+
+/-- The weight of records' parts. -/
+def partsWeight (records : Records) : ℕ :=
+  collisionsWeight records.collisions + (inputsWeight records.proofs.list +
+    pairsWeight records.proofs.proofs) + batchingsWeight records.batchings +
+    matricesWeight records.matrices
+
+theorem proofWeight_eq (proof : Proof) : proofWeight proof = 12674 + phasesWeight proof.openings :=
+  rfl
+
+theorem batchingRecord_weight_eq (record : BatchingRecord) :
+    record.weight = childrenWeight record.children + 2 * record.hints.sumcheckMessages.length + 16 :=
+  rfl
+
+theorem records_weight_eq (records : Records) : records.weight = partsWeight records + 1 := by
+  simp only [Records.weight, partsWeight, collisionsWeight, pairsWeight, batchingsWeight,
+    matricesWeight]
+  ring
+
 
 /-! ## Lengths -/
 

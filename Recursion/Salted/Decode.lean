@@ -49,6 +49,10 @@ macro "decode_fixed_tac" inst:ident : tactic => `(tactic| (
 instance : DecodeFixed ℕ := ⟨by decode_fixed_tac instMachineDecodingNat⟩
 instance : DecodeFixed UInt64 := ⟨by decode_fixed_tac instMachineDecodingUInt64⟩
 instance : DecodeFixed UInt8 := ⟨by decode_fixed_tac instMachineDecodingUInt8_recursionStatement⟩
+
+instance : LawfulMachineDecoding UInt8 := ⟨fun b ↦ by
+  show some b.toNat.toUInt8 = some b
+  simp⟩
 instance {n : ℕ} : DecodeFixed (Fin n) := ⟨by decode_fixed_tac instMachineDecodingFin⟩
 instance {w : ℕ} : DecodeFixed (BitVec w) := ⟨by decode_fixed_tac instMachineDecodingBitVec⟩
 instance : DecodeFixed K := ⟨by decode_fixed_tac instMachineDecodingK⟩
