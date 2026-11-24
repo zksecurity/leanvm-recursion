@@ -89,7 +89,7 @@ The error for Keccak-f is larger in three places:
 
 - **The count $q_B$.** For Keccak-f it counts $B$'s whole time, at one query for every `c` steps, and not only the queries $B$ makes. An adversary that spends all its time on calls makes $q_A = T_A / c$ of them, and then the difference is $B$'s other work divided by `c`.
 - **A factor 2** from the hypothesis.
-- **A factor 2 and the term in $S_B$** from the bits stored in advance. For a long program this term is the largest: at $q_B = 2^{60}$ and $S_B = 2^{100}$ it is about $2^{-90}$, and the terms in $q_B^2$ are about $2^{-134}$.
+- **A factor 2 and the term in $S_B$** from the bits stored in advance. The term is small unless the program is very long: at $q_B = 2^{60}$ and a program of $2^{40}$ bits, more than 100 gigabytes, it is about $2^{-150}$, and the terms in $q_B^2$ are about $2^{-134}$.
 
 Both bounds against a random permutation are the ones proved for the theorem's collision game, without stored bits (`SaltedCollisionRpm`) and with them (`idealAdvantage_collision_le`, for $q \ge 1$ and $(S + 512) \cdot q \le 2^{250}$).
 
