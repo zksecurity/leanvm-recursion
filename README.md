@@ -45,7 +45,6 @@ Proved figures at `c = 2 ^ 12`, for an adversary that can afford $2^{60}$ Keccak
 | Proofs in the tree | About as many signatures | Output size at most | Bound |
 |---|---|---|---|
 | 40 | 30,000 | $2^{45}$ | $2^{-65}$ |
-| 273 | | $2^{48}$ | $2^{-65}$ |
 | 1,300 | 900,000 | $2^{50}$ | $2^{-65}$ |
 
 ## Why recursion needs its own theory
