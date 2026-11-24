@@ -26,9 +26,9 @@ The average is over all permutations $f$. In words: take all programs of some ti
 
 Let $A$ be a program with time $T_A$ and length $S_A$. Then
 
-$$\Pr_{\text{salt}}\big[A \text{ outputs a double opening against Keccak-f}\big] \le 4 e^2 \cdot (2^{-256} + 2^{-508}) + 50 \cdot (S_B + 512) \cdot e \cdot 2^{-256}.$$
+$$\Pr_{\text{salt}}\big[A \text{ outputs a double opening against Keccak-f}\big] \le 4 q_B^2 \cdot (2^{-256} + 2^{-508}) + 50 \cdot (S_B + 512) \cdot q_B \cdot 2^{-256}.$$
 
-Here $B$ is a program built from $A$ in step 2 below, $T_B$ and $S_B$ are its time and length, and $e = T_B / c$ is the number of evaluations that $B$'s time pays for.
+Here $B$ is a program built from $A$ in step 2 below, $T_B$ and $S_B$ are its time and length, and $q_B = T_B / c$ is the number of hash queries that $B$'s time pays for.
 
 ## The proof
 
@@ -38,11 +38,11 @@ Each step gives one inequality. Together they lead from the probability of a dou
 2. **Build a program $B$.** $B$ runs $A$ and passes on each of $A$'s calls. Then it hashes up both paths of $A$'s output and outputs the two colliding strings of step 1. Whenever $A$ outputs a double opening, $B$ wins the collision game. So $\Pr[A \text{ outputs a double opening}] \le \Pr[B \text{ wins}]$.
 3. **$B$ is one program among many.** Its time is $T_B = T_A + T_{\text{pass}} + T_{\text{paths}} + T_{\text{verify}}$: $A$'s time, a few steps for each call it passes on, hashing up the paths, and the verification of its result. Its length is $S_B = S_A + S_{\text{paths}}$: $A$'s length and the code for the paths. The advantage is the best over all programs of that time and length, and $B$ is one of them. So $\Pr[B \text{ wins}] \le \mathrm{adv}_{\text{Keccak-f}}(T_B, S_B)$.
 4. **Use the hypothesis.** $\mathrm{adv}_{\text{Keccak-f}}(T_B, S_B) \le 2 \cdot \mathbb{E}_f[\mathrm{adv}_f(T_B, S_B)]$.
-5. **The average of the best.** In this average, each permutation has its own best program. Such a program can have facts about its permutation written into its code. So the average is bounded by a single adversary against a random permutation, which works in two stages. Before the salt is drawn, it looks at the whole permutation and stores $S_B$ bits: the best program for it. After the salt is drawn, it runs that program. Every evaluation costs `c` steps, so the program's calls and the verification of its result are at most $T_B / c$ evaluations together. Write $\mathrm{adv}_{\text{random}}(e, S)$ for the best winning probability of a two-stage adversary with $S$ stored bits and $e$ evaluations. So $`\mathbb{E}_f[\mathrm{adv}_f(T_B, S_B)] \le \mathrm{adv}_{\text{random}}(T_B / c, S_B)`$.
-6. **Bound it for a random permutation.** $\mathrm{adv}_{\text{random}}(e, S) \le 2 e^2 \cdot (2^{-256} + 2^{-508}) + 25 \cdot (S + 512) \cdot e \cdot 2^{-256}$. This is a theorem about random permutations and assumes nothing. Its terms:
-   - $e^2 \cdot 2^{-256}$: two of the $e$ evaluations give hashes that agree on all 256 bits.
-   - $e^2 \cdot 2^{-508}$: two internal states of the hash agree on the 512 bits that a hash does not show.
-   - $25 \cdot (S + 512) \cdot e \cdot 2^{-256}$: what the $S$ stored bits add. The factor 2 on the first two terms is also a price of the stored bits.
+5. **The average of the best.** In this average, each permutation has its own best program. Such a program can have facts about its permutation written into its code. So the average is bounded by a single adversary against a random permutation, which works in two stages. Before the salt is drawn, it looks at the whole permutation and stores $S_B$ bits: the best program for it. After the salt is drawn, it runs that program. Every query costs `c` steps, so the program's calls and the verification of its result are at most $q_B = T_B / c$ queries together. Write $\mathrm{adv}_{\text{random}}(q, S)$ for the best winning probability of a two-stage adversary with $S$ stored bits and $q$ queries. So $`\mathbb{E}_f[\mathrm{adv}_f(T_B, S_B)] \le \mathrm{adv}_{\text{random}}(q_B, S_B)`$.
+6. **Bound it for a random permutation.** $\mathrm{adv}_{\text{random}}(q, S) \le 2 q^2 \cdot (2^{-256} + 2^{-508}) + 25 \cdot (S + 512) \cdot q \cdot 2^{-256}$. This is a theorem about random permutations and assumes nothing. Its terms:
+   - $q^2 \cdot 2^{-256}$: two of the $q$ queries give hashes that agree on all 256 bits.
+   - $q^2 \cdot 2^{-508}$: two internal states of the hash agree on the 512 bits that a hash does not show.
+   - $25 \cdot (S + 512) \cdot q \cdot 2^{-256}$: what the $S$ stored bits add. The factor 2 on the first two terms is also a price of the stored bits.
 
    This step is where the salt is needed: without it, the stored bits could simply contain a collision.
 
@@ -53,8 +53,8 @@ The whole chain:
 \Pr[A \text{ outputs a double opening}] &\le \Pr[B \text{ wins}] && \text{(step 2)} \\
 &\le \mathrm{adv}_{\text{Keccak-f}}(T_B, S_B) && \text{(step 3)} \\
 &\le 2 \cdot \mathbb{E}_f[\mathrm{adv}_f(T_B, S_B)] && \text{(step 4)} \\
-&\le 2 \cdot \mathrm{adv}_{\text{random}}(T_B / c, S_B) && \text{(step 5)} \\
-&\le 4 e^2 \cdot (2^{-256} + 2^{-508}) + 50 \cdot (S_B + 512) \cdot e \cdot 2^{-256}, \quad e = T_B / c && \text{(step 6)}
+&\le 2 \cdot \mathrm{adv}_{\text{random}}(q_B, S_B), \quad q_B = T_B / c && \text{(step 5)} \\
+&\le 4 q_B^2 \cdot (2^{-256} + 2^{-508}) + 50 \cdot (S_B + 512) \cdot q_B \cdot 2^{-256} && \text{(step 6)}
 \end{aligned}
 ```
 
@@ -62,17 +62,17 @@ The whole chain:
 
 In the usual model, the hash is a random function that the adversary can only query. For the toy, $f$ is a uniformly random permutation, drawn after the adversary is fixed, and $H$ is computed from $f$ as before. An adversary is any algorithm that queries $f$ and its inverse at most $q$ times. Its other computation is not counted. There is no salt, no game and no hypothesis.
 
-The claim: let $A$ be an adversary with $q_A$ queries, and let $m$ be the number of evaluations needed to hash up two paths. Then
+The claim: let $A$ be an adversary with $q_A$ queries, and let $m$ be the number of queries needed to hash up two paths. Then, with $q_B = q_A + m$,
 
-$$\Pr_f\big[A \text{ outputs a double opening}\big] \le (q_A + m)^2 \cdot (2^{-256} + 2^{-508}).$$
+$$\Pr_f\big[A \text{ outputs a double opening}\big] \le q_B^2 \cdot (2^{-256} + 2^{-508}).$$
 
 1. **A double opening contains a collision.** As step 1 above.
-2. **Build a program $B$.** As step 2 above. $B$ makes $q_A + m$ queries. So $\Pr[A \text{ outputs a double opening}] \le \Pr[B \text{ outputs a collision}]$.
-3. **Bound it for a random permutation.** An algorithm with $e$ queries outputs a collision with probability at most $e^2 \cdot (2^{-256} + 2^{-508})$. This is applied to $B$ directly. So $\Pr[B \text{ outputs a collision}] \le (q_A + m)^2 \cdot (2^{-256} + 2^{-508})$.
+2. **Build a program $B$.** As step 2 above. $B$ makes $q_B = q_A + m$ queries. So $\Pr[A \text{ outputs a double opening}] \le \Pr[B \text{ outputs a collision}]$.
+3. **Bound it for a random permutation.** An algorithm with $q$ queries outputs a collision with probability at most $q^2 \cdot (2^{-256} + 2^{-508})$. This is applied to $B$ directly. So $\Pr[B \text{ outputs a collision}] \le q_B^2 \cdot (2^{-256} + 2^{-508})$.
 
 The whole chain:
 
-$$\Pr[A \text{ outputs a double opening}] \le \Pr[B \text{ outputs a collision}] \le (q_A + m)^2 \cdot (2^{-256} + 2^{-508}).$$
+$$\Pr[A \text{ outputs a double opening}] \le \Pr[B \text{ outputs a collision}] \le q_B^2 \cdot (2^{-256} + 2^{-508}).$$
 
 Steps 3, 4 and 5 of the proof for Keccak-f are missing here: there is no step from $B$ to the best program, no hypothesis and no average.
 
@@ -80,18 +80,18 @@ Steps 3, 4 and 5 of the proof for Keccak-f are missing here: there is no step fr
 
 The two bounds side by side:
 
-| | Bound | Evaluations counted |
+| | Bound | $B$'s queries |
 |---|---|---|
-| Random oracle model | $e^2 \cdot (2^{-256} + 2^{-508})$ | $e = q_A + m$ |
-| The proof for Keccak-f | $4 e^2 \cdot (2^{-256} + 2^{-508}) + 50 \cdot (S_B + 512) \cdot e \cdot 2^{-256}$ | $e = (T_A + T_{\text{pass}} + T_{\text{paths}} + T_{\text{verify}}) / c$ |
+| Random oracle model | $q_B^2 \cdot (2^{-256} + 2^{-508})$ | $q_B = q_A + m$ |
+| The proof for Keccak-f | $4 q_B^2 \cdot (2^{-256} + 2^{-508}) + 50 \cdot (S_B + 512) \cdot q_B \cdot 2^{-256}$ | $q_B = (T_A + T_{\text{pass}} + T_{\text{paths}} + T_{\text{verify}}) / c$ |
 
 The error for Keccak-f is larger in three places:
 
-- **The count $e$.** It counts $B$'s whole time, at one evaluation for every `c` steps, and not only $B$'s queries. An adversary that spends all its time on calls has $T_A / c$ about $q_A$, and then the difference is $B$'s other work divided by `c`.
+- **The count $q_B$.** For Keccak-f it counts $B$'s whole time, at one query for every `c` steps, and not only the queries $B$ makes. An adversary that spends all its time on calls makes $q_A = T_A / c$ of them, and then the difference is $B$'s other work divided by `c`.
 - **A factor 2** from the hypothesis.
-- **A factor 2 and the term in $S_B$** from the bits stored in advance. For a long program this term is the largest: at $e = 2^{60}$ and $S_B = 2^{100}$ it is about $2^{-90}$, and the terms in $e^2$ are about $2^{-134}$.
+- **A factor 2 and the term in $S_B$** from the bits stored in advance. For a long program this term is the largest: at $q_B = 2^{60}$ and $S_B = 2^{100}$ it is about $2^{-90}$, and the terms in $q_B^2$ are about $2^{-134}$.
 
-Both bounds against a random permutation are the ones proved for the theorem's collision game, without stored bits (`SaltedCollisionRpm`) and with them (`idealAdvantage_collision_le`, for $e \ge 1$ and $(S + 512) \cdot e \le 2^{250}$).
+Both bounds against a random permutation are the ones proved for the theorem's collision game, without stored bits (`SaltedCollisionRpm`) and with them (`idealAdvantage_collision_le`, for $q \ge 1$ and $(S + 512) \cdot q \le 2^{250}$).
 
 Where these differences come from:
 
@@ -101,7 +101,7 @@ Where these differences come from:
 | The adversary | an algorithm with $q$ queries | a program with time $T$ and length $S$ |
 | What is counted | queries | steps; a call costs `c` steps |
 | The last step bounds | $B$ itself | the best program with $B$'s time and length |
-| $B$'s work besides its queries | free | each step counts as $1/c$ of an evaluation |
+| $B$'s work besides its queries | free | each step counts as $1/c$ of a query |
 | What the adversary knows about the permutation in advance | nothing | whatever fits in its code; this is why there is a salt and a term for stored bits |
 | What is assumed | nothing | the hypothesis on Keccak-f |
 | What the result is about | a random permutation | Keccak-f |
@@ -114,11 +114,11 @@ The toy can be proved in both models. The real theorem cannot even be stated in 
 
 ## Why $B$'s other work is counted
 
-From step 3 on, the proof for Keccak-f is no longer about $B$. Steps 4 to 6 bound the best program with time $T_B$, whatever that program does. Against a random permutation, a program learns about the permutation only by calling it. So the bound of step 6 counts evaluations, and the best program spends all its time on them. $B$ itself spends some of its steps on other work, such as walking up the paths. These steps are counted as if they had been calls: each as $1/c$ of an evaluation.
+From step 3 on, the proof for Keccak-f is no longer about $B$. Steps 4 to 6 bound the best program with time $T_B$, whatever that program does. Against a random permutation, a program learns about the permutation only by calling it. So the bound of step 6 counts queries, and the best program spends all its time on them. $B$ itself spends some of its steps on other work, such as walking up the paths. These steps are counted as if they had been calls: each as $1/c$ of a query.
 
 In the random oracle model the bound is applied to $B$ itself, so only its queries count. For Keccak-f that would need a hypothesis about $B$ alone: that $B$ wins against Keccak-f at most twice as often as against an average permutation. Such a statement is false for some programs. Take a program that never calls the permutation and computes Keccak-f in ordinary steps. It searches for collisions of Keccak-f as well as any program, but it knows nothing about any other permutation. $B$ contains $A$, and $A$ is arbitrary, so $B$ may be such a program. This is why the hypothesis compares the best with the best, and why "best" is measured in steps and not in calls.
 
-One kind of work is free: what the game does itself when it decides who wins. Only the evaluations of $f$ in it are charged. If the game asked directly for a double opening, $B$ would have no paths to walk. But then the hypothesis would be the toy theorem itself. The game is kept to collisions so that the hypothesis is a plain property of Keccak, and walking the paths is left to $B$.
+One kind of work is free: what the game does itself when it decides who wins. Only the queries to $f$ in it are charged. If the game asked directly for a double opening, $B$ would have no paths to walk. But then the hypothesis would be the toy theorem itself. The game is kept to collisions so that the hypothesis is a plain property of Keccak, and walking the paths is left to $B$.
 
 ## What the real theorem adds
 
@@ -136,7 +136,7 @@ The proof of `aggregationSoundness` has the same six steps ([how the proof goes]
 What has no counterpart in the toy:
 
 - **Extraction instead of hashing up paths.** In the toy, $A$ outputs everything $B$ needs. A real proof opens only a few positions of the data it commits to, and the theorem says that witnesses are found. So the committed data has to be recovered. For this, the adversary also outputs a list of hash inputs. The extractor looks up the commitments in the list and decodes the data from what it finds ([the extractor](extractor.md)). `Aware` is the condition that the list covers what the proofs rely on. In the random oracle model, the extractor would read the log of the adversary's queries instead of a list, and its running time would be a separate statement. Here the running time is part of the bound. Step 1 becomes the extractor's statement: if the verifier accepts a proof and the extractor finds no valid execution, then a hash input is missing from the list (which `Aware` excludes), or two listed inputs collide, or a group of challenges is bad.
-- **Challenges.** Three of the four games are about challenges that are computed by hashing. A challenge is bad when it lets a false claim pass, and a program wins by outputting a transcript with a bad challenge. The share $\delta$ of bad challenges is proved from leanVM's soundness analysis. Against a random permutation, these games have a term $e \cdot \delta$ in their bound. This term gives the theorem's bound its shape: $2^{-125}$ for each evaluation.
+- **Challenges.** Three of the four games are about challenges that are computed by hashing. A challenge is bad when it lets a false claim pass, and a program wins by outputting a transcript with a bad challenge. The share $\delta$ of bad challenges is proved from leanVM's soundness analysis. Against a random permutation, these games have a term $q \cdot \delta$ in their bound. This term gives the theorem's bound its shape: $2^{-125}$ for each query.
 - **The tree.** At a node, a valid execution and the guest's proved correctness give a witness. The witness names the node's children, with proofs that verify, and the extractor continues at each child. The batching game covers the step in which a node combines its children's claims with a hashed challenge. The membership game covers the outer verifier's check of a DA root. There is one program $B$ for the whole tree, and the games are played once on its output. The extractor never reruns the adversary. So the number of proofs enters the bound only through $B$'s time, and the depth of the tree does not appear.
 - **The cost of extraction and of verification.** In the toy both are small next to the adversary's time. In the theorem, extraction is a long computation for each proof, and verifying $B$'s result reruns the verifier on each proof. These are the terms in `proofs` and `size` in the bound ([the work](theorem.md#the-work)).
 - **The key.** The salt enters the hashing through a seed. The seed keys every hash and is a public input of every proof ([the salted leanVM](protocol.md)).
