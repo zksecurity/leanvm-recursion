@@ -1,105 +1,109 @@
 # A toy version of the proof
 
-The argument of the end theorem on a small example: one Merkle tree in place of a tree of proofs, and one game in place of four. The same example is then proved in the random oracle model, to show where the two models differ. The last section lists what the theorem adds. [The theorem](theorem.md) has the full statement and [the games](games.md) the hypotheses.
+This page proves a small example with the same argument as the end theorem: one Merkle tree in place of a tree of proofs, and one game in place of four. It then proves the same example in the random oracle model, to show where the two models differ. The last section lists what the real theorem adds. [The theorem](theorem.md) has the full statement and [the games](games.md) the hypotheses.
 
 ## The setting
 
-- **Programs.** A program runs on a machine that counts steps. It may ask for a permutation $f$ of Keccak's state, and each call costs it `c` steps. Its two resources are its running time and the length of its code in bits.
-- **The salt.** A random salt is drawn after the program is fixed, and the program receives it. $H$ is Keccak-256 with the salt in front of the input, computed with $f$ in place of Keccak-f.
-- **The tree.** A Merkle tree of depth $d$ under $H$. An *opening* of a root at a position is a leaf with the $d$ siblings on its path. It *verifies* when hashing up the path gives the root.
+- **Programs.** A program runs on a machine that counts steps. It can call a permutation $f$ of Keccak's state, and each call costs `c` steps. A program has a running time and a length in bits.
+- **The salt.** A random salt is drawn after the program is fixed, and is given to the program. The hash $H$ is Keccak-256 with the salt in front of the input. It is computed with $f$ in place of Keccak-f.
+- **The tree.** A Merkle tree of depth $d$ under $H$. To *open* a root at a position, one gives the leaf and the $d$ siblings on its path. The opening is valid when hashing up the path gives the root.
 
-A *double opening* is a root, a position, and two different leaves, each with an opening that verifies. The toy theorem says that no program of feasible time outputs one, except with small probability over the salt.
+A *double opening* is one root and one position, opened validly to two different leaves. The toy theorem says: no program of feasible running time outputs a double opening, except with small probability over the salt.
 
 ## The game and the hypothesis
 
-In the **collision game** a program receives the salt and outputs two strings. It wins against $f$ when the strings differ and have the same digest under $H$. Checking an output evaluates $f$ a fixed number of times.
+**The collision game.** A program gets the salt and outputs two strings. It wins when the strings are different and have the same hash.
 
-The **advantage** $\mathrm{adv}_f(T, S)$ is the largest probability, over the salt, with which a program of at most $S$ bits wins against $f$. An output counts only if the run's steps and `c` steps for each evaluation of checking it are together at most $T$.
+**The advantage** $\mathrm{adv}_f(T, S)$ is the best winning probability, over the salt, of any program of at most $S$ bits. The program's computation plus the verification of its result are restricted to $T$ steps. In the verification, each evaluation of $f$ counts as `c` steps.
 
-The **hypothesis** is that for every $T$ and $S$
+**The hypothesis.** For every $T$ and $S$,
 
-$$\mathrm{adv}_{\text{Keccak-f}}(T, S) \le 2 \cdot \mathbb{E}_f\big[\mathrm{adv}_f(T, S)\big],$$
+$$\mathrm{adv}_{\text{Keccak-f}}(T, S) \le 2 \cdot \mathbb{E}_f\big[\mathrm{adv}_f(T, S)\big].$$
 
-with the average over all permutations $f$. In words: among programs of the same time and length, the best against Keccak-f wins at most twice as often as the best against an average permutation. The factor 2 is there because a fixed permutation can be above the average by chance.
+The average is over all permutations $f$. In words: take all programs of some time and length. The best of them against Keccak-f wins at most twice as often as the best of them against an average permutation. The factor 2 allows for a permutation that is above the average by chance.
 
 ## The claim
 
-Let $A$ be a program of time $T_A$ and $S_A$ bits. Then, with $T_B$ and $S_B$ the time and length of the program $B$ of step 2, and $\varepsilon$ the bound of step 6,
+Let $A$ be a program with time $T_A$ and length $S_A$. Then
 
 $$\Pr_{\text{salt}}\big[A \text{ outputs a double opening against Keccak-f}\big] \le 2 \cdot \varepsilon(T_B / c,\ S_B).$$
 
+Here $B$ is a program built from $A$ in step 2 below, $T_B$ and $S_B$ are its time and length, and $\varepsilon$ is the bound of step 6.
+
 ## The proof
 
-1. **A double opening contains a collision.** This step has no probability in it. Hash up both paths. The two leaves differ and the two roots agree, so there is a lowest level at which the two nodes agree. Each of the two is the digest of the node below it and a sibling, in the same order because the position is the same. The nodes below differ, so the two hashed strings differ and have the same digest.
-2. **The reduction.** Let $B$ be the program that runs $A$, passes on each of $A$'s calls, hashes up both paths of $A$'s output, and outputs the two strings of step 1. Whenever $A$ outputs a double opening, $B$ wins the collision game. So the probability of a double opening is at most the probability that $B$ wins.
-3. **$B$ is one program among many.** Its time $T_B$ is $A$'s time, a few steps for each call it passes on, the walk up the paths, and `c` steps for each evaluation of checking its output. Its length $S_B$ is $A$'s length and the code of the walk. The advantage is the best over all programs of that time and length, so $B$ wins against Keccak-f with probability at most $\mathrm{adv}_{\text{Keccak-f}}(T_B, S_B)$.
-4. **The hypothesis.** This is at most $2 \cdot \mathbb{E}_f[\mathrm{adv}_f(T_B, S_B)]$.
-5. **The average of the best.** In the average, the best program is chosen for each permutation separately, so its code may hold facts about that permutation. It is bounded by one adversary against a random permutation that works in two stages. Before the salt is drawn it sees the whole permutation and stores $S_B$ bits, the best program for it. After the salt it runs the stored program. A program of time $T_B$ makes calls and has its output checked within $T_B / c$ evaluations together.
-6. **A random permutation.** An adversary with $S$ stored bits and $e$ evaluations after the salt finds a collision under $H$ with probability at most $\varepsilon(e, S)$, which is of the order of $e^2 \cdot 2^{-256}$ and a term for the stored bits. This is a theorem about random permutations, with no assumption. It is where the salt is needed: without one, the stored bits could hold a collision.
+1. **A double opening contains a collision.** No probability is involved here. Hash up both paths. The leaves differ at the bottom and the roots agree at the top, so at some level the two nodes agree for the first time. Each of them is the hash of the node below and a sibling, in the same order because the position is the same. The nodes below differ. So two different strings have the same hash.
+2. **Build a program $B$.** $B$ runs $A$ and passes on each of $A$'s calls. Then it hashes up both paths of $A$'s output and outputs the two colliding strings of step 1. Whenever $A$ outputs a double opening, $B$ wins the collision game. So a double opening is at most as likely as a win of $B$.
+3. **$B$ is one program among many.** Its time $T_B$ is $A$'s time, plus a few steps for each call it passes on, plus hashing up the paths, plus the verification of its result. Its length $S_B$ is $A$'s length plus the code for the paths. The advantage is the best over all programs of that time and length, and $B$ is one of them. So $B$ wins against Keccak-f with probability at most $\mathrm{adv}_{\text{Keccak-f}}(T_B, S_B)$.
+4. **Use the hypothesis.** This is at most $2 \cdot \mathbb{E}_f[\mathrm{adv}_f(T_B, S_B)]$.
+5. **The average of the best.** In this average, each permutation has its own best program. Such a program can have facts about its permutation written into its code. So the average is bounded by a single adversary against a random permutation, which works in two stages. Before the salt is drawn, it looks at the whole permutation and stores $S_B$ bits: the best program for it. After the salt is drawn, it runs that program. Every evaluation costs `c` steps, so the program's calls and the verification of its result are at most $T_B / c$ evaluations together.
+6. **Bound it for a random permutation.** An adversary with $S$ stored bits and $e$ evaluations after the salt finds a collision with probability at most $\varepsilon(e, S)$. This is about $e^2 \cdot 2^{-256}$ plus a term for the stored bits. It is a theorem about random permutations and assumes nothing. This is where the salt is needed: without it, the stored bits could simply contain a collision.
 
-Steps 2 to 6 in a row give the claim.
+Chaining steps 2 to 6 gives the claim.
 
 ## The same proof in the random oracle model
 
-The usual model replaces the hash by a random function that the adversary can only query. For the toy this is a uniformly random permutation $f$, drawn after the adversary is fixed, with $H$ computed from $f$ as before. An adversary is any algorithm that asks for $f$ and its inverse at most $q$ times. Its other computation is not counted. There is no salt, no game and no hypothesis.
+In the usual model, the hash is a random function that the adversary can only query. For the toy, $f$ is a uniformly random permutation, drawn after the adversary is fixed, and $H$ is computed from $f$ as before. An adversary is any algorithm that queries $f$ and its inverse at most $q$ times. Its other computation is not counted. There is no salt, no game and no hypothesis.
 
-The claim: for an adversary $A$ with $q_A$ queries, with $m$ the evaluations of hashing up two paths and $\varepsilon_0$ the bound of step 3 below,
+The claim: let $A$ be an adversary with $q_A$ queries, and let $m$ be the number of evaluations needed to hash up two paths. Then
 
-$$\Pr_f\big[A \text{ outputs a double opening}\big] \le \varepsilon_0(q_A + m).$$
+$$\Pr_f\big[A \text{ outputs a double opening}\big] \le \varepsilon_0(q_A + m),$$
+
+with $\varepsilon_0$ the bound of step 3 below.
 
 1. **A double opening contains a collision.** As step 1 above.
-2. **The reduction.** As step 2 above: $B$ runs $A$, hashes up both paths and outputs the two strings. It asks $q_A + m$ queries.
-3. **A random permutation.** An algorithm that asks $e$ queries outputs a collision under $H$ with probability at most $\varepsilon_0(e)$, of the order of $e^2 \cdot 2^{-256}$. This is applied to $B$ itself.
+2. **Build a program $B$.** As step 2 above. $B$ makes $q_A + m$ queries.
+3. **Bound it for a random permutation.** An algorithm with $e$ queries outputs a collision with probability at most $\varepsilon_0(e)$, about $e^2 \cdot 2^{-256}$. This is applied to $B$ directly.
 
-Three steps of the proof for Keccak-f have no counterpart here: that $B$ is one program among many, the hypothesis, and the average of the best.
+Steps 3, 4 and 5 of the proof for Keccak-f are missing here: there is no step from $B$ to the best program, no hypothesis and no average.
 
 ## Where the two proofs differ
 
 | | Random oracle model | The proof for Keccak-f |
 |---|---|---|
-| The permutation | random, drawn after the adversary is fixed | Keccak-f, fixed before the adversary is chosen |
-| The adversary | an algorithm with $q$ queries | a program of time $T$ and $S$ bits |
-| What is counted | queries | steps, a call at `c` steps |
-| The last step bounds | $B$ itself | the best program of $B$'s time and length |
-| The reduction's bookkeeping | free | each step $1/c$ of an evaluation |
-| What the adversary knows of the permutation in advance | nothing | what fits in its code, so a salt is needed and the stored bits are counted |
+| The permutation | random, drawn after the adversary is fixed | Keccak-f, known before the adversary is chosen |
+| The adversary | an algorithm with $q$ queries | a program with time $T$ and length $S$ |
+| What is counted | queries | steps; a call costs `c` steps |
+| The last step bounds | $B$ itself | the best program with $B$'s time and length |
+| $B$'s work besides its queries | free | each step counts as $1/c$ of an evaluation |
+| What the adversary knows about the permutation in advance | nothing | whatever fits in its code; this is why there is a salt and a term for stored bits |
 | What is assumed | nothing | the hypothesis on Keccak-f |
 | What the result is about | a random permutation | Keccak-f |
 
-The random oracle model has a variant in which the adversary stores bits about the oracle before a salt is drawn. Step 6 of the proof for Keccak-f is a statement in that variant, for a random permutation. So the proof for Keccak-f contains a proof in that variant, its steps 1, 2 and 6, and its steps 3 to 5 are the bridge from Keccak-f to a random permutation.
+The random oracle model has a variant in which the adversary may store bits about the oracle before a salt is drawn. Step 6 of the proof for Keccak-f is a statement in that variant. So the proof for Keccak-f contains a random-oracle proof: its steps 1, 2 and 6. Its steps 3 to 5 are the bridge from Keccak-f to a random permutation.
 
-A result in the random oracle model says nothing about Keccak-f by itself; that it carries over is left informal. The hypothesis states what is taken to carry over, for one game, and the bridge is what makes the count of steps necessary, as the next section explains.
+A result in the random oracle model says nothing about Keccak-f by itself. That it carries over is usually left informal. Here the hypothesis says exactly what is assumed to carry over, for one game. The bridge is also the reason why steps have to be counted, as the next section explains.
 
-The toy can be proved in both models. The theorem cannot be stated in the random oracle model, because a proof in the tree is about a verifier that computes the hash as a program ([README](../README.md#why-recursion-needs-its-own-theory)).
+The toy can be proved in both models. The real theorem cannot even be stated in the random oracle model, because a proof in the tree is about a verifier that computes the hash as a program ([README](../README.md#why-recursion-needs-its-own-theory)).
 
-## Where the walk's steps become evaluations
+## Why $B$'s other work is counted
 
-From step 3 on, the argument for Keccak-f is no longer about $B$. Steps 4 to 6 bound the best program of time $T_B$, whatever it does with its time. Against a random permutation a program learns about the permutation only by calling it, so the bound of step 6 counts evaluations, and the best program of time $T_B$ spends all of its time on them. The steps that $B$ itself spends on bookkeeping in the walk are therefore counted as if they had been calls, each as $1/c$ of an evaluation.
+From step 3 on, the proof for Keccak-f is no longer about $B$. Steps 4 to 6 bound the best program with time $T_B$, whatever that program does. Against a random permutation, a program learns about the permutation only by calling it. So the bound of step 6 counts evaluations, and the best program spends all its time on them. $B$ itself spends some of its steps on other work, such as walking up the paths. These steps are counted as if they had been calls: each as $1/c$ of an evaluation.
 
-In the random oracle model the bound is applied to $B$ itself, so only its queries count and the bookkeeping is free. For Keccak-f this is not possible, for this reason. A hypothesis about $B$ alone, that $B$ wins against Keccak-f at most twice as often as against an average permutation, would make the walk free. But such a statement is false for some programs: one that never calls the permutation and computes Keccak-f in ordinary steps searches for collisions of Keccak-f as well as any, and against another permutation it knows nothing. $B$ contains $A$, which is arbitrary and may be such a program. So the hypothesis compares the best with the best, and the budget that defines "best" has to count ordinary steps.
+In the random oracle model the bound is applied to $B$ itself, so only its queries count. For Keccak-f that would need a hypothesis about $B$ alone: "$B$ wins against Keccak-f at most twice as often as against an average permutation". Such a statement is false for some programs. Take a program that never calls the permutation and computes Keccak-f in ordinary steps. It searches for collisions of Keccak-f as well as any program, but it knows nothing about any other permutation. $B$ contains $A$, and $A$ is arbitrary, so $B$ may be such a program. This is why the hypothesis compares the best with the best, and why "best" is measured in steps and not in calls.
 
-Work that a game's winning condition does itself is in no program's time; only its evaluations are charged. A game that asked directly for a double opening would leave no walk to pay for, and its hypothesis would be the toy theorem. The game is kept to the collision so that the hypothesis is a plain property of Keccak, and the walk is the reduction's work.
+One kind of work is free: what the game does itself when it decides who wins. Only the evaluations of $f$ in it are charged. If the game asked directly for a double opening, $B$ would have no paths to walk. But then the hypothesis would be the toy theorem itself. The game is kept to collisions so that the hypothesis is a plain property of Keccak, and walking the paths is left to $B$.
 
-## What the theorem adds
+## What the real theorem adds
 
 The proof of `aggregationSoundness` has the same six steps ([how the proof goes](theorem.md#how-the-proof-goes)).
 
 | Toy | Theorem |
 |---|---|
 | a double opening | the root is accepted, the adversary is aware, and the extractor does not find the witnesses |
-| the walk up the paths | the preparation, the tree extractor, and the writing of records for the games |
+| hashing up the paths | the preparation, the tree extractor, and writing the records for the games |
 | step 1 | the extractor's statement about one proof and the guest's correctness, at every node (`event_wins`) |
-| the collision game | the four games; on the event, one of them is won |
+| the collision game | four games; on the event, one of them is won |
 | step 5 | `average_le_idealAdvantage` |
 | $\varepsilon$ | `idealAdvantage_collision_le`, `idealAdvantage_challenge_le` |
 
 What has no counterpart in the toy:
 
-- **Extraction in place of a walk.** The toy's adversary outputs everything the walk reads. A proof opens only a few positions of the data it commits to, and the theorem's conclusion is that witnesses are found, so the committed data has to be recovered. For this the adversary also outputs a list of hash inputs, and the extractor looks the commitments up in it and decodes the data from what it finds ([the extractor](extractor.md)). In the random oracle model the extractor would read the log of the adversary's queries, and its running time would be a statement beside the bound; here the list takes the log's place and the running time is inside the bound. `Aware` is the condition that the list covers what the proofs rely on. Step 1 becomes the extractor's statement: if the verifier accepts a proof and the extractor finds no valid execution, then a hash input is missing from the list, which `Aware` excludes, or two listed inputs collide, or a group of challenges is bad.
-- **Challenges.** Three of the four games are not about collisions but about challenges computed by hashing: the program wins by outputting a transcript in which a challenge is bad, one that lets a false claim pass. The share of bad challenges $\delta$ is proved, from leanVM's soundness analysis, and the bound against a random permutation has a term $e \cdot \delta$ for these games. This term gives the theorem's bound its form, $2^{-125}$ for each evaluation.
-- **The tree.** From a valid execution at a node, the guest's proved correctness gives a witness that names the node's children, with proofs that verify, and the extractor repeats at each child. The batching game covers the node's step that combines its children's claims with a hashed challenge, the membership game the outer verifier's check of a DA root. There is one reduction for the whole tree and the games are played once on its output. The extractor does not rerun the adversary. So the number of proofs enters the bound only through the reduction's time, and no factor for the depth appears.
-- **The size of the walk and of the check.** In the toy both are small next to the adversary's time. In the theorem the extraction is a long computation for each proof, and checking the reduction's output reruns the verifier on each proof. These are the terms in `proofs` and `size` of the bound ([the work](theorem.md#the-work)).
-- **The key.** The salt enters the hashing through a seed that keys every hash and is a public input of every proof ([the salted leanVM](protocol.md)).
-- **The stored bits.** Step 6 for an adversary with stored bits comes from a transfer of Coretti, Dodis and Guo, and costs the `storedData` term and a factor 2 ([the exact theorem](theorem.md#the-exact-theorem)).
-- **Backward calls.** A program may also ask for the inverse of the permutation.
-- **The accounting.** The price of passing on a call and the rounding of the exact bound to one line ([where the three bits go](theorem.md#where-the-three-bits-go)).
+- **Extraction instead of hashing up paths.** In the toy, $A$ outputs everything $B$ needs. A real proof opens only a few positions of the data it commits to, and the theorem says that witnesses are found. So the committed data has to be recovered. For this, the adversary also outputs a list of hash inputs. The extractor looks up the commitments in the list and decodes the data from what it finds ([the extractor](extractor.md)). `Aware` is the condition that the list covers what the proofs rely on. In the random oracle model, the extractor would read the log of the adversary's queries instead of a list, and its running time would be a separate statement. Here the running time is part of the bound. Step 1 becomes the extractor's statement: if the verifier accepts a proof and the extractor finds no valid execution, then a hash input is missing from the list (which `Aware` excludes), or two listed inputs collide, or a group of challenges is bad.
+- **Challenges.** Three of the four games are about challenges that are computed by hashing. A challenge is bad when it lets a false claim pass, and a program wins by outputting a transcript with a bad challenge. The share $\delta$ of bad challenges is proved from leanVM's soundness analysis. Against a random permutation, these games have a term $e \cdot \delta$ in their bound. This term gives the theorem's bound its shape: $2^{-125}$ for each evaluation.
+- **The tree.** At a node, a valid execution and the guest's proved correctness give a witness. The witness names the node's children, with proofs that verify, and the extractor continues at each child. The batching game covers the step in which a node combines its children's claims with a hashed challenge. The membership game covers the outer verifier's check of a DA root. There is one program $B$ for the whole tree, and the games are played once on its output. The extractor never reruns the adversary. So the number of proofs enters the bound only through $B$'s time, and the depth of the tree does not appear.
+- **The cost of extraction and of verification.** In the toy both are small next to the adversary's time. In the theorem, extraction is a long computation for each proof, and verifying $B$'s result reruns the verifier on each proof. These are the terms in `proofs` and `size` in the bound ([the work](theorem.md#the-work)).
+- **The key.** The salt enters the hashing through a seed. The seed keys every hash and is a public input of every proof ([the salted leanVM](protocol.md)).
+- **The stored bits.** Step 6 with stored bits uses a transfer theorem of Coretti, Dodis and Guo. It costs the `storedData` term and a factor 2 ([the exact theorem](theorem.md#the-exact-theorem)).
+- **Backward calls.** A program may also call the inverse of the permutation.
+- **The accounting.** The cost of passing on a call, and the rounding of the exact bound to one line ([where the three bits go](theorem.md#where-the-three-bits-go)).
