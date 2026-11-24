@@ -601,6 +601,180 @@ theorem readFrom_cost (hP : Includes P Auto.Recursion.Record.readFrom.c1161.cost
     · simp only; omega
     · simp only; omega
 
+/-! ## The index -/
+
+section Index
+
+open LeanVM.Cost.Extractor Recursion.ErasureCost
+
+attribute [local instance] lexOrd
+
+/-- **Two lists merged into several hits**, keys of four words and a length below `2^64`: `165` an
+entry and `7`. -/
+theorem mergeMany_cost (hP : Includes P mergeManyC.costDeps) :
+    ∀ (a b : List IndexEntry), (∀ e ∈ a, PreKey e.1) → (∀ e ∈ b, PreKey e.1) →
+      machineCost P mergeManyC.costIdx [encodeValue a, encodeValue b] ≤ 165 * (a.length + b.length) + 7
+  | [], b, _, _ => by rw [mergeManyC.costEq P hP]; simp
+  | x :: a, [], _, _ => by rw [mergeManyC.costEq P hP]; simp; omega
+  | x :: a, y :: b, ha, hb => by
+    rw [mergeManyC.costEq_cons P hP]
+    simp only [List.mem_cons, forall_eq_or_imp] at ha hb
+    have h1 := keyCompare_cost P (by includes) (by includes) x.1 y.1 hb.1.1
+    have i1 := mergeMany_cost hP a (y :: b) ha.2 (by simpa [List.mem_cons, forall_eq_or_imp] using hb)
+    have i2 := mergeMany_cost hP a b ha.2 hb.2
+    have i3 := mergeMany_cost hP (x :: a) b (by simpa [List.mem_cons, forall_eq_or_imp] using ha)
+      hb.2
+    have hl1 : limbCount x.1.2 = 1 := limbs_of_lt ha.1.2
+    have hl2 : limbCount y.1.2 = 1 := limbs_of_lt hb.1.2
+    simp only [List.length_cons] at i1 i2 i3 ⊢
+    rw [hl1, hl2]
+    cases hco : compareOn (fun x ↦ x.1) x.1 y.1 <;> cases hc : compare x.1 y.1 <;>
+      simp only [max_self] <;> (try split_ifs) <;> omega
+termination_by a b => a.length + b.length
+
+theorem mem_mergeMany {a b : List IndexEntry} {z : IndexEntry} (h : z ∈ mergeMany a b) :
+    (∃ e ∈ a, e.1 = z.1) ∨ (∃ e ∈ b, e.1 = z.1) := by
+  induction a, b using mergeMany.induct with
+  | case1 b => simp only [mergeMany] at h; exact .inr ⟨z, h, rfl⟩
+  | case2 a ha => simp only [mergeMany] at h; exact .inl ⟨z, h, rfl⟩
+  | case3 x a y b hc ih =>
+    simp only [mergeMany, hc] at h
+    rcases List.mem_cons.1 h with rfl | h
+    · exact .inl ⟨z, List.mem_cons_self, rfl⟩
+    · rcases ih h with ⟨e, he, hz⟩ | ⟨e, he, hz⟩
+      · exact .inl ⟨e, List.mem_cons_of_mem _ he, hz⟩
+      · exact .inr ⟨e, he, hz⟩
+  | case4 x a y b hc ih =>
+    simp only [mergeMany, hc] at h
+    rcases List.mem_cons.1 h with rfl | h
+    · exact .inl ⟨x, List.mem_cons_self, rfl⟩
+    · rcases ih h with ⟨e, he, hz⟩ | ⟨e, he, hz⟩
+      · exact .inl ⟨e, List.mem_cons_of_mem _ he, hz⟩
+      · exact .inr ⟨e, List.mem_cons_of_mem _ he, hz⟩
+  | case5 x a y b hc ih =>
+    simp only [mergeMany, hc] at h
+    rcases List.mem_cons.1 h with rfl | h
+    · exact .inr ⟨z, List.mem_cons_self, rfl⟩
+    · rcases ih h with ⟨e, he, hz⟩ | ⟨e, he, hz⟩
+      · exact .inl ⟨e, he, hz⟩
+      · exact .inr ⟨e, List.mem_cons_of_mem _ he, hz⟩
+
+theorem length_mergeMany_le : ∀ a b : List IndexEntry, (mergeMany a b).length ≤ a.length + b.length
+  | [], b => by simp [mergeMany]
+  | x :: a, [] => by simp [mergeMany]
+  | x :: a, y :: b => by
+    rw [mergeMany]
+    have h1 := length_mergeMany_le a (y :: b)
+    have h2 := length_mergeMany_le a b
+    have h3 := length_mergeMany_le (x :: a) b
+    simp only [List.length_cons] at *
+    split <;> simp only [List.length_cons] <;> omega
+termination_by a b => a.length + b.length
+
+theorem keys_sortMany : ∀ (l : List IndexEntry), (∀ e ∈ l, PreKey e.1) → ∀ e ∈ sortMany l, PreKey e.1
+  | [], _ => by simp [sortMany]
+  | [x], h => by simpa [sortMany] using h
+  | x :: y :: l, h => by
+    have := length_splitHalves (x :: y :: l)
+    rw [sortMany]
+    intro e he
+    rcases mem_mergeMany he with ⟨e', he', hk⟩ | ⟨e', he', hk⟩
+    · rw [← hk]; exact keys_sortMany _ (fun z hz ↦ h z (mem_splitHalves (.inl hz))) e' he'
+    · rw [← hk]; exact keys_sortMany _ (fun z hz ↦ h z (mem_splitHalves (.inr hz))) e' he'
+termination_by l => l.length
+decreasing_by
+  all_goals simp only [List.length_cons] at this ⊢; omega
+
+theorem length_sortMany_le : ∀ l : List IndexEntry, (sortMany l).length ≤ l.length
+  | [] => by simp [sortMany]
+  | [x] => by simp [sortMany]
+  | x :: y :: l => by
+    have := length_splitHalves (x :: y :: l)
+    rw [sortMany]
+    refine (length_mergeMany_le _ _).trans ?_
+    have h1 := length_sortMany_le (splitHalves (x :: y :: l)).1
+    have h2 := length_sortMany_le (splitHalves (x :: y :: l)).2
+    simp only [List.length_cons] at this ⊢
+    omega
+termination_by l => l.length
+decreasing_by
+  all_goals simp only [List.length_cons] at this ⊢; omega
+
+/-- **The index's merge sort** of at most `2^D` entries: at most `210` an entry a level and `11`. -/
+theorem sortMany_cost (hP : Includes P sortManyC.costDeps) :
+    ∀ (D : ℕ) (l : List IndexEntry), l.length ≤ 2 ^ D → (∀ e ∈ l, PreKey e.1) →
+      machineCost P sortManyC.costIdx [encodeValue l] ≤ 210 * l.length * D + 11 := by
+  intro D
+  induction D with
+  | zero =>
+    intro l hl _
+    match l, hl with
+    | [], _ => rw [sortManyC.costEq P hP]; simp
+    | [x], _ => rw [sortManyC.costEq P hP]; simp
+  | succ D ih =>
+    intro l hl hok
+    match l, hl, hok with
+    | [], _, _ => rw [sortManyC.costEq P hP]; simp
+    | [x], _, _ => rw [sortManyC.costEq P hP]; simp
+    | x :: y :: l, hl, hok =>
+      rw [sortManyC.costEq P hP]
+      dsimp only
+      obtain ⟨hl1, hl2⟩ := length_splitHalves (x :: y :: l)
+      have hs := splitHalves_cost P (by includes) (x :: y :: l)
+      have hok1 : ∀ e ∈ (splitHalves (x :: y :: l)).1, PreKey e.1 :=
+        fun e he ↦ hok e (mem_splitHalves (.inl he))
+      have hok2 : ∀ e ∈ (splitHalves (x :: y :: l)).2, PreKey e.1 :=
+        fun e he ↦ hok e (mem_splitHalves (.inr he))
+      generalize splitHalves (x :: y :: l) = p at hl1 hl2 hok1 hok2 ⊢
+      have hp2 : 2 ^ (D + 1) = 2 * 2 ^ D := by rw [pow_succ]; ring
+      simp only [List.length_cons] at hl hl1 hl2 hs ⊢
+      have ia := ih p.1 (by omega) hok1
+      have ib := ih p.2 (by omega) hok2
+      have hm := mergeMany_cost P (by includes) (sortMany p.1) (sortMany p.2)
+        (keys_sortMany _ hok1) (keys_sortMany _ hok2)
+      have hsa := length_sortMany_le p.1
+      have hsb := length_sortMany_le p.2
+      have hZ : 210 * (l.length + 1 + 1) * (D + 1) =
+          210 * p.1.length * D + 210 * p.2.length * D + 210 * (l.length + 2) := by
+        rw [hl1, hl2]
+        have : l.length + 1 + 1 = (l.length + 1 + 1 + 1) / 2 + (l.length + 1 + 1) / 2 := by omega
+        conv_lhs => rw [this]
+        ring_nf
+        omega
+      rw [hZ]
+      have hef : p.1.length + p.2.length = l.length + 2 := by omega
+      have hm' : machineCost P mergeManyC.costIdx [encodeValue (sortMany p.1),
+          encodeValue (sortMany p.2)] ≤ 165 * (l.length + 2) + 7 := by
+        have : (sortMany p.1).length + (sortMany p.2).length ≤ l.length + 2 := by omega
+        nlinarith
+      generalize 210 * p.1.length * D = A at ia ⊢
+      generalize 210 * p.2.length * D = B at ib ⊢
+      omega
+
+/-- **The fast index** of at most `2^D` inputs of lengths below `2^64`: at most `210` an input a
+level, `60` an input and `30`. -/
+theorem fastIndex_cost (hP : Includes P fastIndexC.costDeps) (D : ℕ)
+    (found : List (Bytes × Digest × ℕ)) (hl : found.length ≤ 2 ^ D)
+    (hn : ∀ p ∈ found, p.2.2 < 2 ^ 64) :
+    machineCost P fastIndexC.costIdx [encodeValue found] ≤
+      210 * found.length * D + 60 * found.length + 30 := by
+  rw [fastIndexC.costEq P hP]
+  have h1 := map_cost P (by includes) pairEntryOf (.closure fastIndexC.lam0.costIdx [])
+    (fun a ↦ RunsApp.of_spec (fastIndexC.lam0.costSpec P (by includes) a)) 45 found (fun a _ ↦ by
+      rw [appCost_fn, List.nil_append, fastIndexC.lam0.costEq P (by includes), List.length_nil,
+        pairEntryOfC.costEq P (by includes)]
+      simp)
+  have hk : ∀ e ∈ found.map pairEntryOf, PreKey e.1 := by
+    intro e he
+    obtain ⟨p, hp, rfl⟩ := List.mem_map.mp he
+    exact ⟨by simp [pairEntryOf], hn p hp⟩
+  have h2 := sortMany_cost P (by includes) D (found.map pairEntryOf) (by simpa using hl) hk
+  have h3 := length_sortMany_le (found.map pairEntryOf)
+  simp only [List.length_map] at h2 h3
+  omega
+
+end Index
+
 end
 
 end Recursion.Record
