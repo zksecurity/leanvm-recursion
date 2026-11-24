@@ -228,24 +228,63 @@ theorem mergeFirst_eq : ∀ a b : List TableEntry, mergeFirst a b = mergeNewer a
         Nat.compare_eq_gt.mpr h, mergeFirst_eq (x :: a) b]
 termination_by a b => a.length + b.length
 
-theorem ascending_sortFirst : ∀ l : List TableEntry, Ascending (sortFirst l)
-  | [] => by simp [sortFirst, Ascending]
-  | [e] => by simp [sortFirst, Ascending]
-  | e :: f :: l => by
-    rw [sortFirst, mergeFirst_eq]
-    exact ascending_mergeNewer (ascending_sortFirst _) (ascending_sortFirst _)
-termination_by l => l.length
-decreasing_by all_goals simp only [List.length_take, List.length_drop, List.length_cons]; omega
+theorem lookup_mergeFirst {a b : List TableEntry} (ha : Ascending a) (k : ℕ) :
+    lookup (mergeFirst a b) k = lookup (a ++ b) k := by
+  rw [mergeFirst_eq, lookup_mergeNewer ha, lookup_append]
 
-theorem lookup_sortFirst : ∀ (l : List TableEntry) (k : ℕ), lookup (sortFirst l) k = lookup l k
-  | [], _ => by simp [sortFirst]
-  | [e], _ => by simp [sortFirst]
-  | e :: f :: l, k => by
-    rw [sortFirst, mergeFirst_eq]
-    rw [lookup_mergeNewer (ascending_sortFirst _), lookup_sortFirst, lookup_sortFirst,
-      ← lookup_append, List.take_append_drop]
-termination_by l => l.length
-decreasing_by all_goals simp only [List.length_take, List.length_drop, List.length_cons]; omega
+theorem mergePairs_spec : ∀ rs : List (List TableEntry), (∀ r ∈ rs, Ascending r) →
+    (∀ r ∈ mergePairs rs, Ascending r) ∧ ∀ k, lookup (mergePairs rs).flatten k = lookup rs.flatten k
+  | a :: b :: rest, h => by
+    simp only [List.mem_cons, forall_eq_or_imp] at h
+    obtain ⟨ih1, ih2⟩ := mergePairs_spec rest h.2.2
+    refine ⟨?_, fun k ↦ ?_⟩
+    · simp only [mergePairs, List.mem_cons, forall_eq_or_imp]
+      exact ⟨by rw [mergeFirst_eq]; exact ascending_mergeNewer h.1 h.2.1, ih1⟩
+    · simp only [mergePairs, List.flatten_cons, lookup_append, lookup_mergeFirst h.1, ih2,
+        Option.or_assoc]
+  | [], _ => by simp [mergePairs]
+  | [r], h => by simpa [mergePairs] using h
+
+theorem length_mergePairs : ∀ rs : List (List TableEntry),
+    (mergePairs rs).length = (rs.length + 1) / 2
+  | a :: b :: rest => by
+    simp only [mergePairs, List.length_cons, length_mergePairs rest]
+    omega
+  | [] => rfl
+  | [r] => by simp [mergePairs]
+
+theorem mergeRuns_spec : ∀ (n : ℕ) (rs : List (List TableEntry)), (∀ r ∈ rs, Ascending r) →
+    (rs.length ≤ n + 1 → Ascending (mergeRuns n rs)) ∧
+      ∀ k, lookup (mergeRuns n rs) k = lookup rs.flatten k
+  | _, [], _ => by simp [mergeRuns, Ascending, lookup_nil]
+  | _, [r], h => by simpa [mergeRuns] using h
+  | 0, a :: b :: rest, _ => by
+    refine ⟨fun hl ↦ ?_, fun k ↦ rfl⟩
+    simp at hl
+  | n + 1, a :: b :: rest, h => by
+    obtain ⟨h1, h2⟩ := mergePairs_spec (a :: b :: rest) h
+    obtain ⟨i1, i2⟩ := mergeRuns_spec n _ h1
+    refine ⟨fun hl ↦ i1 ?_, fun k ↦ ?_⟩
+    · rw [length_mergePairs]
+      simp only [List.length_cons] at hl ⊢
+      omega
+    · show lookup (mergeRuns n (mergePairs (a :: b :: rest))) k = _
+      rw [i2, h2]
+
+theorem singletons_ascending (l : List TableEntry) : ∀ r ∈ l.map (fun e ↦ [e]), Ascending r := by
+  intro r hr
+  obtain ⟨e, -, rfl⟩ := List.mem_map.mp hr
+  simp [Ascending]
+
+theorem ascending_sortFirst (l : List TableEntry) : Ascending (sortFirst l) :=
+  (mergeRuns_spec l.length _ (singletons_ascending l)).1 (by simp)
+
+theorem lookup_sortFirst (l : List TableEntry) (k : ℕ) : lookup (sortFirst l) k = lookup l k := by
+  rw [sortFirst, (mergeRuns_spec l.length _ (singletons_ascending l)).2]
+  congr 1
+  induction l with
+  | nil => rfl
+  | cons e l ih => simp [ih]
 
 /-- **An entry of a forward call**: its answer's capacity, its input's capacity, its input and its
 answer. -/

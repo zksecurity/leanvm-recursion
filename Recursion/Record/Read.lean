@@ -22,8 +22,9 @@ numbers.
 
 * `callEntries record`: for each forward call, its answer's capacity, its input's capacity, its
   input and its answer;
-* `sortFirst`: a merge sort by the answer's capacity, of two halves of the list, which keeps the
-  first of the entries of one capacity (`mergeFirst`); the answer table, as an array;
+* `sortFirst`: a merge sort by the answer's capacity, neighbouring runs merged until one is left,
+  which keeps the first of the entries of one capacity (`mergeFirst`); the answer table, as an
+  array;
 * `parentOf t kst e`: the parent of an entry, the key's state or the position of the table's entry
   whose answer has the capacity of its input, found by one binary search (`searchPos`);
 * `chainAt t par st n i`: the chain from the key's state `st` to the input of the entry at position
@@ -83,16 +84,23 @@ the first list's is kept (leanVM's `mergeNewer` at these keys). -/
     else if x.1 = y.1 then x :: mergeFirst a b
     else y :: mergeFirst (x :: a) b
 
+/-- **Neighbouring runs merged**: the first and the second, the third and the fourth, and so on. -/
+@[expose] def mergePairs : List (List TableEntry) → List (List TableEntry)
+  | a :: b :: rest => mergeFirst a b :: mergePairs rest
+  | rs => rs
+
+/-- **Runs merged until one is left**, neighbouring runs at each of at most `n` passes. -/
+@[expose] def mergeRuns : ℕ → List (List TableEntry) → List TableEntry
+  | _, [] => []
+  | _, [r] => r
+  | 0, rs => rs.flatten
+  | n + 1, rs => mergeRuns n (mergePairs rs)
+
 /-- **A merge sort by the answer's capacity** that keeps, of the entries of one capacity, the
-first: the list's two halves sorted and merged. -/
-@[expose] def sortFirst : List TableEntry → List TableEntry
-  | [] => []
-  | [e] => [e]
-  | e :: f :: l =>
-    let h := (l.length + 2) / 2
-    mergeFirst (sortFirst ((e :: f :: l).take h)) (sortFirst ((e :: f :: l).drop h))
-termination_by l => l.length
-decreasing_by all_goals simp only [List.length_take, List.length_drop, List.length_cons]; omega
+first: from runs of one entry, neighbouring runs merged until one is left, at most one pass an
+entry. -/
+@[expose] def sortFirst (l : List TableEntry) : List TableEntry :=
+  mergeRuns l.length (l.map fun e ↦ [e])
 
 /-- **A binary search for the capacity `k`** among the entries `[lo, hi)` of the table `t`: the
 position of the entry of capacity `k`, if there is one. -/
@@ -316,7 +324,9 @@ cost_compile hornerKeyC := hornerKey
 cost_compile capKeyC := capKey
 cost_compile callEntriesC := callEntries
 cost_compile mergeFirstC measure fun a b ↦ a.length + b.length := mergeFirst
-cost_compile sortFirstC measure fun l ↦ l.length := sortFirst
+cost_compile mergePairsC measure fun rs ↦ rs.length := mergePairs
+cost_compile mergeRunsC := mergeRuns
+cost_compile sortFirstC := sortFirst
 cost_compile searchPosC measure fun _ _ lo hi ↦ hi - lo := searchPos
 cost_compile parentOfC := parentOf
 cost_compile rateXorFastC := rateXorFast
