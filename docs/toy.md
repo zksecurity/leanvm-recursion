@@ -43,13 +43,15 @@ Each step gives one inequality. Together they lead from the probability of a dou
 
 The whole chain:
 
-$$\begin{aligned}
+```math
+\begin{aligned}
 \Pr[A \text{ outputs a double opening}] &\le \Pr[B \text{ wins}] && \text{(step 2)} \\
 &\le \mathrm{adv}_{\text{Keccak-f}}(T_B, S_B) && \text{(step 3)} \\
 &\le 2 \cdot \mathbb{E}_f[\mathrm{adv}_f(T_B, S_B)] && \text{(step 4)} \\
 &\le 2 \cdot \mathrm{adv}_{\text{random}}(T_B / c, S_B) && \text{(step 5)} \\
 &\le 2 \cdot \varepsilon(T_B / c, S_B) && \text{(step 6)}
-\end{aligned}$$
+\end{aligned}
+```
 
 ## The same proof in the random oracle model
 
