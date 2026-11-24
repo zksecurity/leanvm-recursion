@@ -775,6 +775,141 @@ theorem fastIndex_cost (hP : Includes P fastIndexC.costDeps) (D : ℕ)
 
 end Index
 
+/-! ## The reader -/
+
+theorem innerKeys_callEntries : ∀ record : PermutationTranscript,
+    ∀ e ∈ callEntries record, limbCount e.2.1 ≤ 8
+  | [] => by simp [callEntries]
+  | (.forward x, y) :: r => by
+    simp only [callEntries, List.mem_cons, forall_eq_or_imp]
+    exact ⟨limbs_capKey x, innerKeys_callEntries r⟩
+  | (.inverse _, _) :: r => by simpa [callEntries] using innerKeys_callEntries r
+
+theorem length_callEntries_le : ∀ record : PermutationTranscript,
+    (callEntries record).length ≤ record.length
+  | [] => le_rfl
+  | (.forward _, _) :: r => by
+    simp only [callEntries, List.length_cons]; have := length_callEntries_le r; omega
+  | (.inverse _, _) :: r => by
+    simp only [callEntries, List.length_cons]; have := length_callEntries_le r; omega
+
+theorem parentsWithin_table (t : Array TableEntry) (kst : ℕ) (l : List TableEntry) :
+    ParentsWithin t (l.map (parentOf t kst)).toArray := by
+  intro v hv j hj
+  rw [List.toList_toArray] at hv
+  obtain ⟨e, -, rfl⟩ := List.mem_map.mp hv
+  unfold parentOf at hj
+  split at hj
+  · cases hj
+  · obtain ⟨a, ha, he⟩ := Option.map_eq_some_iff.mp hj
+    obtain ⟨f, hf, -⟩ := searchPos_spec t _ 0 t.size a ha
+    have := (Array.getElem?_eq_some_iff.mp hf).1
+    omega
+
+theorem readFrom_lengths (t : Array TableEntry) (par : Array (Option ℕ)) (st : KeccakState) :
+    ∀ (i : ℕ) (l : List TableEntry), ∀ p ∈ readFrom t par st i l, p.2.2 ≤ 512
+  | _, [] => by simp [readFrom]
+  | i, e :: l => by
+    rw [readFrom]
+    split
+    · next m hm =>
+      intro p hp
+      rcases List.mem_cons.mp hp with rfl | hp
+      · obtain ⟨lanes, hl, hc⟩ := Option.bind_eq_some_iff.mp hm
+        have hlen := chainInputFast_length hc
+        have := (chainInputFast_eq_some hc).1
+        have h3 := (chainInput_eq_some.mp this).2
+        simp only
+        omega
+      · exact readFrom_lengths t par st (i + 1) l p hp
+    · exact readFrom_lengths t par st (i + 1) l
+
+theorem length_readFrom_le (t : Array TableEntry) (par : Array (Option ℕ)) (st : KeccakState) :
+    ∀ (i : ℕ) (l : List TableEntry), (readFrom t par st i l).length ≤ l.length
+  | _, [] => by simp [readFrom]
+  | i, e :: l => by
+    rw [readFrom]
+    have := length_readFrom_le t par st (i + 1) l
+    split <;> simp only [List.length_cons] <;> omega
+
+/-- **The steps of the reader a call of the record**, at sorted tables of `D` levels: the
+entries, the answer table's sort and a parent's binary search, `140` a level and `13300`; the
+index's merge sort, `210` a level and `80`. -/
+@[expose] def readCallPrice (D : ℕ) : ℕ := 350 * D + 13380
+
+/-- **The reader's steps once**: `40` a level and `500`. -/
+@[expose] def readFixedPrice (D : ℕ) : ℕ := 40 * D + 500
+
+theorem readTriples_cost (hP : Includes P readTriplesC.costDeps) (st : KeccakState)
+    (record : PermutationTranscript) {D : ℕ} (hD : record.length + 2 ≤ 2 ^ D)
+    (h126 : record.length < 2 ^ 126) :
+    machineCost P readTriplesC.costIdx [encodeValue st, encodeValue record] ≤
+      (140 * D + 13300) * record.length + 40 * D + 400 := by
+  rw [readTriplesC.costEq P hP]
+  set E := callEntries record
+  set l := sortFirst E
+  set t := l.toArray
+  have hE : E.length ≤ record.length := length_callEntries_le record
+  have hl : l.length ≤ E.length := length_sortFirst_le E
+  have hts : t.size = l.length := by simp [t]
+  have h1 := callEntries_cost' P (by includes) record
+  have h2 := sortFirst_cost P (by includes) D E (by omega) (by omega)
+    (keysWithin_callEntries record)
+  have h3 := capKey_cost P (by includes) st
+  have hkeys : ∀ e ∈ t.toList, limbCount e.1 ≤ 8 := keysWithin_table record
+  have h4 := map_cost P (by includes) (parentOf t (capKey st))
+    (.closure readTriplesC.lam0.costIdx [encodeValue t, encodeValue l, encodeValue (capKey st)])
+    (fun a ↦ RunsApp.of_spec (readTriplesC.lam0.costSpec P (by includes) t l (capKey st) a))
+    (75 * D + 100) l (fun e he ↦ by
+      rw [appCost_fn]
+      simp only [List.cons_append, List.nil_append, List.length_cons, List.length_nil]
+      rw [readTriplesC.lam0.costEq P (by includes)]
+      have := parentOf_cost P (by includes) t (capKey st) e (by omega) hkeys
+        (innerKeys_callEntries record e (mem_sortFirst he)) (limbs_capKey st) (D := D) (by omega)
+      omega)
+  have h5 := readFrom_cost P (by includes) t (l.map (parentOf t (capKey st))).toArray st (by omega)
+    (by simp [hts]) (parentsWithin_table t _ l) l 0 (by omega)
+  simp only [List.length_map] at h4 ⊢
+  have e1 : (140 * D + 13300) * record.length =
+      140 * D * record.length + 13300 * record.length := by ring
+  have m1 : (65 * E.length + 40) * D ≤ 65 * record.length * D + 40 * D := by nlinarith
+  have m2 : (75 * D + 100 + 13) * l.length ≤ 75 * D * record.length + 113 * record.length := by
+    nlinarith
+  rw [e1]
+  nlinarith
+
+theorem readTriples_lengths (st : KeccakState) (record : PermutationTranscript) :
+    ∀ p ∈ readTriples st record, p.2.2 ≤ 512 :=
+  readFrom_lengths _ _ st 0 _
+
+theorem length_readTriples_le (st : KeccakState) (record : PermutationTranscript) :
+    (readTriples st record).length ≤ record.length :=
+  (length_readFrom_le _ _ st 0 _).trans ((length_sortFirst_le _).trans
+    (length_callEntries_le record))
+
+/-- **The record reader's price**: on a record of `N` calls, `N + 2 ≤ 2^D` and `N < 2^126`, at most
+`readCallPrice D` a call and `readFixedPrice D`. -/
+theorem readRecord_cost (hP : Includes P readRecordC.costDeps) (pr : PreparedRoot)
+    (record : PermutationTranscript) {D : ℕ} (hD : record.length + 2 ≤ 2 ^ D)
+    (h126 : record.length < 2 ^ 126) :
+    machineCost P readRecordC.costIdx [encodeValue pr, encodeValue record] ≤
+      readCallPrice D * record.length + readFixedPrice D := by
+  rw [readRecordC.costEq P hP]
+  have h1 := readTriples_cost P (by includes) pr.2.2.1 record hD h126
+  have hl := length_readTriples_le pr.2.2.1 record
+  have h2 := fastIndex_cost P (by includes) D (readTriples pr.2.2.1 record) (by omega)
+    (fun p hp ↦ by have := readTriples_lengths pr.2.2.1 record p hp; omega)
+  have h3 := map_cost P (by includes) (fun p : Bytes × Digest × ℕ ↦ p.1)
+    (.closure readRecordC.lam0.costIdx [])
+    (fun a ↦ RunsApp.of_spec (readRecordC.lam0.costSpec P (by includes) a)) 5
+    (readTriples pr.2.2.1 record) (fun a _ ↦ by
+      rw [appCost_fn, List.nil_append, readRecordC.lam0.costEq P (by includes), List.length_nil]
+      omega)
+  unfold readCallPrice readFixedPrice
+  have m : 210 * (readTriples pr.2.2.1 record).length * D ≤ 210 * record.length * D := by
+    nlinarith
+  nlinarith
+
 end
 
 end Recursion.Record
