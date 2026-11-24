@@ -16,9 +16,9 @@ Each normalization costs at most a constant times the size of the raw value (`sz
 number of it once, at the number's limbs.
 
 * `mapC_cost`: a list mapped by a function within `c` times an element's size;
-* `normStatementC_cost`, `normProofC_cost`, `normListC_cost`: at most `250` times the raw value's
+* `normStatementC_cost`, `normProofC_cost`: at most `250` times the raw value's
   size;
-* **`setupOfC_cost`**: the setup on a prepared output, the index of its listed pairs.
+* **`setupOfC_cost`**: the setup on a prepared output, at most `30`.
 -/
 
 namespace Recursion.ErasureTree
@@ -238,45 +238,17 @@ theorem normProofC_cost (hP : Includes P normProofC.costDeps) (r : RawProof) :
   rw [sz_rawProof]
   omega
 
-theorem normListC_cost (hP : Includes P normListC.costDeps) (r : List (List ℕ)) :
-    machineCost P normListC.costIdx [encodeValue r] ≤ 41 * sz r := by
-  rw [normListC.costEq P hP]
-  have := mapC_cost P (by includes) normBytes (.closure normListC.lam0.costIdx [])
-    (fun a ↦ RunsApp.of_spec (normListC.lam0.costSpec P (by includes) a)) 25
-    (fun a ↦ by
-      rw [appCost_fn, List.nil_append, normListC.lam0.costEq P (by includes), List.length_nil,
-        normBytesC.costEq P (by includes)]
-      have := mapC_cost P (by includes) (fun n : ℕ ↦ n.toUInt64.toUInt8)
-        (.closure normBytesC.lam0.costIdx [])
-        (fun b ↦ RunsApp.of_spec (normBytesC.lam0.costSpec P (by includes) b)) 5
-        (fun b ↦ by
-          rw [appCost_fn, List.nil_append, normBytesC.lam0.costEq P (by includes),
-            List.length_nil, ← sz_nat]
-          have := one_le_sz b
-          omega) a
-      have := one_le_sz a
-      omega) r
-  have := one_le_sz r
-  omega
-
-theorem length_normList (r : List (List ℕ)) : (normList r).length = r.length := by
-  simp [normList]
-
 theorem sz_rawOutput (r : RawOutput) :
-    sz r = sz r.statement + sz r.proof + sz r.list + sz r.daRoot + 1 := by
+    sz r = sz r.statement + sz r.proof + sz r.daRoot + 1 := by
   show (MachineValue.constructor 0 [encodeValue r.statement, encodeValue r.proof,
-    encodeValue r.list, encodeValue r.daRoot]).size = _
+    encodeValue r.daRoot]).size = _
   simp only [MachineValue.size, MachineValue.sizeList, sz]
   omega
 
-/-- **The setup** on a prepared output whose listed pairs are at most `2^D`, of at most `512`
-bytes each: the index of the pairs built in one go. -/
-theorem setupOfC_cost (hP : Includes P setupOfC.costDeps) (p : Recursion.Salted.PreparedOutput)
-    (D : ℕ) (hn : p.2.2.2.1.length ≤ 2 ^ D) (hp : ∀ q ∈ p.2.2.2.1, q.1.length ≤ 512) :
-    machineCost P setupOfC.costIdx [encodeValue p] ≤
-      ErasureCost.buildIndexPrice p.2.2.2.1.length D + 30 := by
+/-- **The setup** on a prepared output: at most `30`. -/
+theorem setupOfC_cost (hP : Includes P setupOfC.costDeps) (p : Recursion.Salted.PreparedOutput) :
+    machineCost P setupOfC.costIdx [encodeValue p] ≤ 30 := by
   rw [setupOfC.costEq P hP]
-  have := ErasureCost.buildIndexC_cost P (by includes) p.2.2.2.1 D hn hp
   omega
 
 end

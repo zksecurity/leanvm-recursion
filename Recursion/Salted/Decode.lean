@@ -183,6 +183,7 @@ instance : DecodeFixed NodeWitness := ⟨by decode_fixed_tac instMachineDecoding
 instance : DecodeFixed SeedStatementAndWitness :=
   ⟨by decode_fixed_tac instMachineDecodingSeedStatementAndWitness⟩
 instance : DecodeFixed TreeOutput := ⟨by decode_fixed_tac instMachineDecodingTreeOutput⟩
+instance : DecodeFixed RootOutput := ⟨by decode_fixed_tac instMachineDecodingRootOutput⟩
 instance : DecodeFixed TreeNode := ⟨by decode_fixed_tac instMachineDecodingTreeNode⟩
 
 end

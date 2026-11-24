@@ -14,7 +14,7 @@ public import Recursion.ErasureTree.Seen
 # Once for the tree
 
 `setupOf p`: from a prepared output `p`, the root statement and proof, the key's state, the index
-of the listed pairs built in one go (`buildIndex`) and the root statement's digest (`Setup`).
+of the list and the root statement's digest (`Setup`).
 
 `treeParts` names the compiled functions the tree extractor's program calls (the setup, the walk
 from a decoded root with the sorted set of the nodes met, `walkFromIn`, and a statement's digest
@@ -30,8 +30,8 @@ public section
 
 attribute [local instance] lexOrd
 
-/-- **What the tree extractor computes once**: the root statement and proof, the key's state, the
-index of the listed pairs and the root statement's digest. -/
+/-- **What the tree extractor reads once**: the root statement and proof, the key's state, the
+index of the list and the root statement's digest. -/
 structure Setup where
   /-- The root statement. -/
   statement : NodeStatement
@@ -39,7 +39,7 @@ structure Setup where
   proof : Proof
   /-- The key's state. -/
   state : KeccakState
-  /-- The index of the listed pairs. -/
+  /-- The index of the list. -/
   index : SortedMap (List UInt64 × ℕ) Hits
   /-- The root statement's digest. -/
   rootDigest : Digest
@@ -47,9 +47,9 @@ structure Setup where
 cost_enc Setup
 
 /-- **Once for the tree**, from a prepared output: the root statement and proof, the key's state,
-the index of the listed pairs and the root statement's digest. -/
+the index of the list and the root statement's digest. -/
 @[expose] def setupOf (p : PreparedOutput) : Setup :=
-  ⟨p.1, p.2.1, p.2.2.1, ErasureCost.buildIndex p.2.2.2.1, p.2.2.2.2⟩
+  ⟨p.1, p.2.1, p.2.2.1, p.2.2.2.1, p.2.2.2.2⟩
 
 /-- The compiled functions the tree extractor's program calls, together. -/
 @[expose] def treeParts (p : PreparedOutput)

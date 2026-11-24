@@ -1,7 +1,7 @@
 /-
   Recursion.Prepare.Correct
 
-  At Keccak-f[1600] the preparation computes the prepared output.
+  At Keccak-f[1600] the preparation computes the prepared root.
 -/
 
 module
@@ -10,13 +10,13 @@ public import Recursion.Prepare.Runs
 public import Recursion.ErasureTree.Extracts
 
 /-!
-# The preparation computes the prepared output
+# The preparation computes the prepared root
 
 **`preparedWith_keccakF`**: at Keccak-f[1600], the preparation's value on a raw output is the
-prepared output (`preparedOutput`) of the tree output it parses as: the key's state is the keyed
-hash's (`keyState_eq_sponge`), every listed input's digest from it is its keyed digest
-(`keyedDigest_eq_sponge`), and the root statement's digest is Keccak-256 of its preimage under the
-seed, whose claim lists' digests are the accumulator's first two entries.
+prepared root (`preparedRoot`) of the root output it parses as: the key's state is the keyed
+hash's (`keyState_eq_sponge`), and the root statement's digest is Keccak-256 of its preimage under
+the seed, whose claim lists' digests are the accumulator's two entries, their keyed digests
+(`keyedDigest_eq_sponge`).
 -/
 
 namespace Recursion.Prepare
@@ -36,24 +36,13 @@ theorem hashAcc_eq (f : KeccakState → KeccakState) (st : KeccakState) :
     rw [hashAcc, hashAcc_eq f st xs]
     simp
 
-theorem revOnto_eq : ∀ l r : List (Bytes × Digest), revOnto l r = l.reverse ++ r
-  | [], r => rfl
-  | p :: l, r => by rw [revOnto, revOnto_eq l]; simp
-
-theorem listedInputs_eq : ∀ L : List Bytes,
-    listedInputs L = L.filter fun x ↦ x.length = 64 ∨ x.length = 384 ∨ x.length = 512
-  | [] => rfl
-  | x :: L => by
-    rw [listedInputs, List.filter_cons, lengthLe_readLength_iff, listedInputs_eq L]
-
-/-- **At Keccak-f[1600] the preparation's value is the prepared output** of the tree output the raw
+/-- **At Keccak-f[1600] the preparation's value is the prepared root** of the root output the raw
 output parses as. -/
-theorem preparedWith_keccakF (seed : Digest) (r : RawOutput) (o : TreeOutput)
-    (hs : normStatement r.statement = o.statement) (hp : normProof r.proof = o.proof)
-    (hl : normList r.list = o.list) :
-    preparedWith keccakF1600 seed r = preparedOutput seed o := by
-  have hn : normOf r = (o.statement, o.proof, o.list) := by
-    rw [normOf, hs, hp, hl]
+theorem preparedWith_keccakF (seed : Digest) (r : RawOutput) (o : RootOutput)
+    (hs : normStatement r.statement = o.statement) (hp : normProof r.proof = o.proof) :
+    preparedWith keccakF1600 seed r = preparedRoot seed o := by
+  have hn : normOf r = (o.statement, o.proof) := by
+    rw [normOf, hs, hp]
   have hst : spongeWith keccakF1600 (Vector.replicate 25 0) (keyBlocks seed) = keyState seed :=
     (keyState_eq_sponge seed).symm
   have hg : ∀ x, stateDigest (spongeWith keccakF1600 (keyState seed) (toBlocks x)) =
@@ -61,11 +50,10 @@ theorem preparedWith_keccakF (seed : Digest) (r : RawOutput) (o : TreeOutput)
     rw [← keyedDigest_eq_sponge, keyedDigest_eq]
   unfold preparedWith
   simp only [hn, hst]
-  rw [hashAcc_eq, jobsOf, hashJobs, claimJobs]
-  simp only [List.map_append, List.map_cons, List.map_nil, List.reverse_append, List.reverse_cons,
-    List.reverse_nil, List.nil_append, List.append_nil, List.cons_append, hg]
-  simp only [preparedOf, listedOf, revOnto_eq, List.reverse_reverse, List.append_nil, preparedOutput,
-    listedInputs_eq, keyStateUnder_eq]
+  rw [hashAcc_eq, jobsOf, claimJobs]
+  simp only [List.map_cons, List.map_nil, List.reverse_cons, List.reverse_nil, List.nil_append,
+    List.append_nil, List.cons_append, hg]
+  simp only [preparedOf, preparedRoot, keyStateUnder_eq]
   congr 1
   rw [rootBlocksOf, rootBlocks, ← keccakBytes_eq_sponge, ← saltedDigestOf_eq, saltedDigestOf,
     saltedStatementBytes]

@@ -13,14 +13,13 @@ public import Recursion.ErasureTree.ShiftFixed
 /-!
 # The preparation
 
-The tree extractor reads the adversary's output through what is computed once for the tree: the
-root statement and proof normalized, the key's state under the seed, the listed inputs of the
-lengths a Merkle inversion reads (`64`, `384` and `512` bytes) with their keyed digests, and the
-root statement's digest under the seed (`PreparedOutput`, `preparedOutput`,
-`RecursionStatement/Salted/Statement.lean`). The hashing in it is Keccak-256 of a number of blocks
-that grows with the output's size. The preparation computes it with calls for the permutation, in
-the protocol of oracle programs (`OracleProgram`): a block is XORed into the state on the machine,
-and the permuted state is the permutation's answer to a forward query.
+The tree extractor reads the adversary's root output through what is computed once for the tree:
+the root statement and proof normalized, the key's state under the seed and the root statement's
+digest under the seed (`PreparedRoot`, `preparedRoot`, `RecursionStatement/Salted/Statement.lean`).
+The hashing in it is Keccak-256 of a number of blocks that grows with the root statement's size.
+The preparation computes it with calls for the permutation, in the protocol of oracle programs
+(`OracleProgram`): a block is XORed into the state on the machine, and the permuted state is the
+permutation's answer to a forward query.
 
 **The sponge** (`blocksLoop`): on a continuation `k`, a state and a list of blocks, it XORs the first
 block into the state and asks for the permutation at the result, with a continuation that captures
@@ -34,15 +33,14 @@ digests.
 
 **The preparation's run** on the seed and the adversary's raw output: the output normalized; the
 key's two blocks from the zero state (the key's state); from the key's state the two claim lists of
-the root statement and every listed input of a length the inversions read; from the zero state the
-root statement's preimage, which holds the claim lists' digests; then the continuation on the
-prepared output. Every round costs a block's XOR and the loop's bookkeeping, and every call one step
+the root statement; from the zero state the root statement's preimage, which holds the claim lists'
+digests; then the continuation on the prepared root. Every round costs a block's XOR and the loop's bookkeeping, and every call one step
 for each captured value and the call's price; no step computes Keccak-f[1600]. Its price is its
 steps besides the calls' charges (`preparationPrice`) and the number of its calls, one a block
 hashed (`preparationCalls`).
 
 The oracle reduction runs the preparation on the adversary's output with a continuation that runs
-the tree extractor, the records writer and the records checker (`reductionFinish`).
+the record reader, the tree extractor and the records writer (`reductionFinish`).
 -/
 
 namespace Recursion.Prepare
@@ -94,8 +92,8 @@ its continuation `afterKey` over the continuation, the seed and the normalized o
       .literal zeroStateEnc, .call (keyBlocksC.costIdx + o) [.position 2]])
 
 /-- **After the key's state**, on the continuation, the seed, the normalized output and the key's
-state: the hashing of the listed inputs and the claim lists from the key's state, its continuation
-`afterHash` over the four. -/
+state: the hashing of the claim lists from the key's state, its continuation `afterHash` over the
+four. -/
 @[expose] def afterKeyBody (o : ℕ) : Term :=
   .call (hashIdx + o) [.closure (afterHashIdx + o) [.position 0, .position 1, .position 2,
       .position 3],
@@ -112,10 +110,10 @@ accumulator. -/
 
 /-- **After the root statement's digest**, on the continuation, the normalized output, the key's
 state, the accumulator and the root statement's final state: the continuation on the prepared
-output. -/
+root. -/
 @[expose] def afterRootBody (o : ℕ) : Term :=
   .applyClosure (.position 0) [.call (preparedOfC.costIdx + o)
-    [.position 1, .position 2, .position 3, .position 4]]
+    [.position 1, .position 2, .position 4]]
 
 /-- **The preparation's bodies**: the start at `0`, the compiled parts, then the loops and the
 continuations. -/
@@ -142,29 +140,27 @@ theorem preparation_includesParts : Includes preparationProgram prepPartsC.costD
 
 /-! ## The preparation's value -/
 
-/-- **The prepared output under the permutation `f`**: the raw output normalized; the key's state,
-the sponge on the key's blocks from the zero state; the hashing's accumulator of the listed inputs
-and the claim lists from the key's state; the sponge on the root statement's blocks from the zero
-state. -/
+/-- **The prepared root under the permutation `f`**: the raw output normalized; the key's state, the
+sponge on the key's blocks from the zero state; the hashing's accumulator of the claim lists from
+the key's state; the sponge on the root statement's blocks from the zero state. -/
 @[expose] def preparedWith (f : KeccakState → KeccakState) (seed : Digest) (r : RawOutput) :
-    PreparedOutput :=
+    PreparedRoot :=
   let n := normOf r
   let st := spongeWith f (Vector.replicate 25 0) (keyBlocks seed)
   let acc := hashAcc f st (jobsOf n) []
-  preparedOf n st acc (spongeWith f (Vector.replicate 25 0) (rootBlocksOf seed n acc))
+  preparedOf n st (spongeWith f (Vector.replicate 25 0) (rootBlocksOf seed n acc))
 
 /-- **The preparation's price** on a raw output, besides the continuation and the calls' charges:
 the normalization, the key's blocks, the hashing's inputs and their hashing, the root statement's
-blocks and their sponge, the prepared output, and the bodies' own steps. -/
+blocks and their sponge, the prepared root, and the bodies' own steps. -/
 @[expose] def preparationPrice (r : RawOutput) : ℕ :=
   let n := normOf r
   250 * sz r + 6000 + 2 * (blockStepPrice + 2) +
-    (41 * sz n.2.2 + 3201 * (n.1.claims.xmss.length + n.1.claims.sphincs.length) + 35) +
+    (3201 * (n.1.claims.xmss.length + n.1.claims.sphincs.length) + 35) +
     ((jobsOf n).map jobStepPrice).sum +
     (1856 * n.1.deferredClaim.cells.length +
       (24 * n.1.deferredClaim.cells.length + 152) / 136 * 6818 + 26351) +
-    ((24 * n.1.deferredClaim.cells.length + 152) / 136 + 1) * (blockStepPrice + 2) +
-    (11 * (jobsOf n).length + 65) + 200
+    ((24 * n.1.deferredClaim.cells.length + 152) / 136 + 1) * (blockStepPrice + 2) + 50 + 200
 
 /-- **The preparation's calls** on a raw output: one a block hashed, the key's two blocks, the
 blocks of the hashing's inputs (`jobCalls`) and at most `⌊(24·cells + 152)/136⌋ + 1` blocks of the

@@ -282,15 +282,15 @@ theorem shrink_proof (v : MachineValue) (π : Proof) (h : decodeValue v = some �
   · cases h
 
 /-- **The root statement and proof are together smaller than the output** they are parsed from. -/
-theorem sz_root_le (v : MachineValue) (o : TreeOutput) (h : decodeValue v = some o) :
+theorem sz_root_le (v : MachineValue) (o : Salted.RootOutput) (h : decodeValue v = some o) :
     sz o.statement + sz o.proof ≤ v.size := by
-  unfold decodeValue instMachineDecodingTreeOutput at h
+  unfold decodeValue Salted.instMachineDecodingRootOutput at h
   dsimp only at h
   split at h
-  · next s p l d =>
+  · next s p d =>
     simp only [Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at h
-    obtain ⟨st, hst, π, hπ, L, hL, r, hr, rfl⟩ := h
+    obtain ⟨st, hst, π, hπ, r, hr, rfl⟩ := h
     have h1 := shrink_statement s st hst
     have h2 := shrink_proof p π hπ
     simp only [MachineValue.size, MachineValue.sizeList]
@@ -300,11 +300,6 @@ theorem sz_root_le (v : MachineValue) (o : TreeOutput) (h : decodeValue v = some
 theorem sz_UInt8 (b : UInt8) : sz b = 1 := by
   show limbCount b.toNat = 1
   rw [limbs_of_lt (by have := b.toNat_lt; omega)]
-
-/-- The list's normalization never enlarges it. -/
-theorem sz_normList_le (r : List (List ℕ)) : sz (normList r) ≤ sz r :=
-  sz_list_le normBytes (sz_list_le (fun n : ℕ ↦ n.toUInt64.toUInt8) fun n ↦ by
-    rw [sz_UInt8]; exact one_le_sz n) r
 
 /-! ## A statement's size -/
 

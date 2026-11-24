@@ -13,7 +13,7 @@ public import Recursion.Prepare.Program
 
 In a program `P` that holds the preparation's program shifted by `o` (`HoldsShifted`), the start
 (function `o`) on a continuation `k`, the seed and a raw output continues as `k` on the
-prepared output under the permutation (`preparedWith`), a call at `callPrice` steps, within the
+prepared root under the permutation (`preparedWith`), a call at `callPrice` steps, within the
 preparation's price (`preparationPrice`), `callPrice` steps for each of its calls
 (`preparationCalls`) and `k`'s captured values (**`start_continues`**). The bodies are the ones of
 `preparationBodies` with their indices raised by `o`; the compiled parts run in `P` as in the
@@ -53,7 +53,7 @@ theorem keyBlocks_length (seed : Digest) : ∀ b ∈ keyBlocks seed, b.length �
   · simp [length_digestBytes']
   · simp
 
-theorem length_rootBlocksOf (seed : Digest) (n : NodeStatement × Proof × List Bytes)
+theorem length_rootBlocksOf (seed : Digest) (n : NodeStatement × Proof)
     (acc : List (Bytes × Digest)) :
     (rootBlocksOf seed n acc).length ≤ (24 * n.1.deferredClaim.cells.length + 152) / 136 + 1 := by
   rw [rootBlocksOf, rootBlocks, length_toBlocks]
@@ -140,7 +140,7 @@ theorem holds_digest (st : KeccakState) :
   rw [e] at h
   exact h
 
-/-- **The preparation continues as its continuation on the prepared output**: in a program that
+/-- **The preparation continues as its continuation on the prepared root**: in a program that
 holds the preparation shifted by `o`, a call at `callPrice` steps, the start on a continuation, the
 seed and a raw output whose encoding the shift leaves as it is continues as the continuation on
 `preparedWith f seed r`, within the preparation's price, `callPrice` steps for each of its calls
@@ -162,22 +162,22 @@ theorem start_continues (seed : Digest) (r : RawOutput)
   have hR := holds_blocksResume hP
   -- after the root statement's digest
   obtain ⟨pc, hpr, hpc⟩ : ∃ pc, RunsBody P (preparedOfC.costIdx + o)
-      [encodeValue n, encodeValue st, encodeValue acc, encodeValue rs]
-      (encodeValue (preparedOf n st acc rs)) pc ∧ pc ≤ 11 * acc.length + 65 :=
-    ⟨_, holds_runs hP (preparedOfC.costSpec _ (by includes) n st acc rs) (by simp) (by simp),
-      preparedOf_cost _ (by includes) n st acc rs⟩
+      [encodeValue n, encodeValue st, encodeValue rs]
+      (encodeValue (preparedOf n st rs)) pc ∧ pc ≤ 50 :=
+    ⟨_, holds_runs hP (preparedOfC.costSpec _ (by includes) n st rs) (by simp) (by simp),
+      preparedOf_cost _ (by includes) n st rs⟩
   have hA : BodyContinues P callPrice f (afterRootIdx + o)
       ([k, encodeValue n, encodeValue st, encodeValue acc] ++ [encodeValue rs]) out
-      (c + us.length + pc + 7) := by
+      (c + us.length + pc + 6) := by
     obtain ⟨v, p, hv, hc⟩ := hk
-    refine ⟨v, p + us.length + pc + 7, ?_, ?_⟩
+    refine ⟨v, p + us.length + pc + 6, ?_, ?_⟩
     · obtain ⟨m, hm⟩ := hv
       refine RunsBody.intro (holds_afterRoot hP) ((Runs.applyClosure (Runs.var rfl)
         (RunsList.cons (Runs.call (RunsList.cons (Runs.var rfl) (RunsList.cons (Runs.var rfl)
-          (RunsList.cons (Runs.var rfl) (RunsList.cons (Runs.var rfl) RunsList.nil)))) hpr)
+          (RunsList.cons (Runs.var rfl) RunsList.nil))) hpr)
           RunsList.nil) ⟨m, hm⟩).cost_eq ?_)
       omega
-    · have := hc.shift (us.length + pc + 7)
+    · have := hc.shift (us.length + pc + 6)
       simpa only [Nat.add_assoc] using this
   -- the root statement's sponge
   obtain ⟨cL, hLc, hLle⟩ := blocksLoop_continues callPrice f hL hR hX (rootBlocksOf seed n acc)
@@ -203,12 +203,12 @@ theorem start_continues (seed : Digest) (r : RawOutput)
       omega
     · have := hc.shift (rb + 15)
       simpa only [Nat.add_assoc] using this
-  -- the hashing of the listed inputs and the claim lists
+  -- the hashing of the claim lists
   obtain ⟨cH, hHc, hHle⟩ := hashAll_continues callPrice f hL hR (holds_hash hP) (holds_hashResume hP) hX
     (holds_toBlocks hP) (holds_digest hP) st (jobsOf n) [] hB
   obtain ⟨jc, hjb, hjc⟩ : ∃ jc, RunsBody P (jobsOfC.costIdx + o) [encodeValue n]
       (encodeValue (jobsOf n)) jc ∧
-      jc ≤ 41 * sz n.2.2 + 3201 * (n.1.claims.xmss.length + n.1.claims.sphincs.length) + 35 :=
+      jc ≤ 3201 * (n.1.claims.xmss.length + n.1.claims.sphincs.length) + 35 :=
     ⟨_, holds_runs hP (jobsOfC.costSpec _ (by includes) n) (by simp) (by simp),
       jobsOf_cost _ (by includes) n⟩
   have hC : BodyContinues P callPrice f (afterKeyIdx + o)
@@ -261,14 +261,13 @@ theorem start_continues (seed : Digest) (r : RawOutput)
       Nat.mul_le_mul_left _ hrl
     simp only [List.length_cons, List.length_nil] at hLle hHle hKle
     rw [hkl] at hKle
-    rw [hal] at hpc
     have hpp : preparationPrice r = 250 * sz r + 6000 + 2 * (blockStepPrice + 2) +
-        (41 * sz n.2.2 + 3201 * (n.1.claims.xmss.length + n.1.claims.sphincs.length) + 35) +
+        (3201 * (n.1.claims.xmss.length + n.1.claims.sphincs.length) + 35) +
         ((jobsOf n).map jobStepPrice).sum +
         (1856 * n.1.deferredClaim.cells.length +
           (24 * n.1.deferredClaim.cells.length + 152) / 136 * 6818 + 26351) +
         ((24 * n.1.deferredClaim.cells.length + 152) / 136 + 1) * (blockStepPrice + 2) +
-        (11 * (jobsOf n).length + 65) + 200 := rfl
+        50 + 200 := rfl
     have hcalls : callPrice * preparationCalls r = callPrice * 2 +
         callPrice * ((jobsOf n).map jobCalls).sum +
         callPrice * ((24 * n.1.deferredClaim.cells.length + 152) / 136 + 1) := by

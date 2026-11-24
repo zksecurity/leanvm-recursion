@@ -12,13 +12,13 @@ public import Recursion.Salted.Decode
 /-!
 # The adversary's output, normalized
 
-A tree output's parse (`decodeValue`) reads a number as a word of `K`, a byte, a word of `64` bits
-or a bit vector modulo its width, so a value that parses as `o` need not be `o`'s encoding. The
-raw types below have the parse's shapes with every such number left as it is (`RawE`, `RawKey`,
+A root output's parse (`decodeValue`) reads a number as a word of `K`, a word of `64` bits or a
+bit vector modulo its width, so a value that parses as `o` need not be `o`'s encoding. The raw
+types below have the parse's shapes with every such number left as it is (`RawE`, `RawKey`,
 `RawStatement`, `RawProof`, `RawOutput`, encoded by their constructors); a value that parses as a
-tree output is the encoding of a raw output (`raw_of_decode`), and the normalization of that raw
-output (`normOutput`, the numbers reduced as the parse reduces them) is the parsed output
-(`normOutput_raw`).
+root output is the encoding of a raw output (`raw_of_decode`), whose statement and proof normalize
+(`normStatement`, `normProof`, the numbers reduced as the parse reduces them) to the parsed
+ones.
 -/
 
 namespace Recursion.ErasureTree
@@ -85,14 +85,12 @@ structure RawProof where
   /-- The openings. -/
   openings : List (List RawOpening)
 
-/-- A tree output, its numbers as they are. -/
+/-- A root output, its numbers as they are. -/
 structure RawOutput where
   /-- The root statement. -/
   statement : RawStatement
   /-- The root proof. -/
   proof : RawProof
-  /-- The listed inputs' bytes. -/
-  list : List (List ℕ)
   /-- The DA root's words. -/
   daRoot : Option (Array ℕ)
 
@@ -137,10 +135,10 @@ cost_enc RawOutput
 @[expose] def normProof (r : RawProof) : Proof :=
   ⟨r.stream.map normE, r.openings.map fun phase ↦ phase.map normOpening⟩
 
-/-- A listed input's bytes, each modulo `256`. -/
+/-- A byte string, each byte modulo `256`. -/
 @[expose] def normBytes (r : List ℕ) : Bytes := r.map fun n ↦ n.toUInt64.toUInt8
 
-/-- **The listed inputs.** -/
+/-- **Byte strings**, each normalized. -/
 @[expose] def normList (r : List (List ℕ)) : List Bytes := r.map normBytes
 
 cost_compile normKC := normK
@@ -374,25 +372,20 @@ theorem raw_proof (v : MachineValue) (π : Proof) (h : decodeValue v = some π) 
     exact ⟨⟨rs, ro⟩, rfl, by simp [normProof, hrs, hro]⟩
   · cases h
 
-theorem raw_bytes (v : MachineValue) (b : Bytes) (h : decodeValue v = some b) :
-    ∃ r : List ℕ, v = encodeValue r ∧ normBytes r = b :=
-  raw_list (fun n : ℕ ↦ n.toUInt64.toUInt8) raw_UInt8 v b h
-
-/-- **A value that parses as a tree output is a raw output's encoding**, and the raw output's
-statement, proof and list normalize to the parsed output's. -/
-theorem raw_of_decode (v : MachineValue) (o : TreeOutput) (h : decodeValue v = some o) :
+/-- **A value that parses as a root output is a raw output's encoding**, and the raw output's
+statement and proof normalize to the parsed output's. -/
+theorem raw_of_decode (v : MachineValue) (o : Salted.RootOutput) (h : decodeValue v = some o) :
     ∃ r : RawOutput, v = encodeValue r ∧ normStatement r.statement = o.statement ∧
-      normProof r.proof = o.proof ∧ normList r.list = o.list := by
-  unfold decodeValue instMachineDecodingTreeOutput at h
+      normProof r.proof = o.proof := by
+  unfold decodeValue Salted.instMachineDecodingRootOutput at h
   dsimp only at h
   split at h
-  · next s p l d =>
+  · next s p d =>
     simp only [Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at h
-    obtain ⟨st, hst, π, hπ, L, hL, r, hr, rfl⟩ := h
+    obtain ⟨st, hst, π, hπ, r, hr, rfl⟩ := h
     obtain ⟨rs, rfl, hrs⟩ := raw_statement s st hst
     obtain ⟨rp, rfl, hrp⟩ := raw_proof p π hπ
-    obtain ⟨rl, rfl, hrl⟩ := raw_list normBytes raw_bytes l L hL
     have hd : ∃ rd : Option (Array ℕ), d = encodeValue rd := by
       unfold decodeValue instMachineDecodingOption at hr
       dsimp only at hr
@@ -405,7 +398,7 @@ theorem raw_of_decode (v : MachineValue) (o : TreeOutput) (h : decodeValue v = s
         exact ⟨some ra, rfl⟩
       · cases hr
     obtain ⟨rd, rfl⟩ := hd
-    exact ⟨⟨rs, rp, rl, rd⟩, rfl, hrs, hrp, hrl⟩
+    exact ⟨⟨rs, rp, rd⟩, rfl, hrs, hrp⟩
   · cases h
 
 end
