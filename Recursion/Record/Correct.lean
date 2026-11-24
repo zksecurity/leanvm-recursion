@@ -338,6 +338,178 @@ theorem sortFirst_callEntries (record : PermutationTranscript) :
     rw [this]
     rfl
 
+/-! ## The chains -/
+
+theorem searchIn_table (record : PermutationTranscript) (k : ℕ) :
+    let t := (sortFirst (callEntries record)).toArray
+    searchIn t k 0 t.size =
+      ((forwardCalls record).find? fun c ↦ capacityKey c.2 = k).map fun c ↦ (entryOf c).2 := by
+  intro t
+  rw [searchIn_eq t (by simpa [t] using ascending_sortFirst _)]
+  simp only [t]
+  rw [lookup_sortFirst, callEntries_eq, lookup_map_entryOf]
+
+/-- **The reader's walk is the chain**: in the table of the record's entries, from the key's state
+of capacity `kst`, the walk to the input `x` at its capacity is `chainLanes`. -/
+theorem walkLanes_eq (record : PermutationTranscript) (st : KeccakState) :
+    ∀ (n : ℕ) (x : KeccakState),
+      walkLanes (sortFirst (callEntries record)).toArray (capacityKey st) st n (capacityKey x) x =
+        chainLanes (forwardCalls record) st n x
+  | 0, _ => rfl
+  | n + 1, x => by
+    rw [walkLanes, chainLanes]
+    split
+    · rw [rateXorFast_eq]
+    · rw [searchIn_table]
+      cases (forwardCalls record).find? fun c ↦ capacityKey c.2 = capacityKey x with
+      | none => rfl
+      | some c =>
+        simp only [Option.map_some, Option.bind_some, entryOf]
+        rw [walkLanes_eq record st n c.1, rateXorFast_eq]
+
+/-! ## The input a chain spells -/
+
+theorem lanesBytes_append : ∀ a b : List UInt64, lanesBytes (a ++ b) = lanesBytes a ++ lanesBytes b
+  | [], _ => rfl
+  | w :: a, b => by rw [List.cons_append, lanesBytes, lanesBytes, lanesBytes_append a b]; rfl
+
+theorem lanesBytes_take : ∀ (L : List UInt64) (k : ℕ),
+    (lanesBytes L).take (8 * k) = lanesBytes (L.take k)
+  | [], _ => by simp [lanesBytes]
+  | _ :: _, 0 => by simp [lanesBytes]
+  | w :: L, k + 1 => by
+    rw [List.take_succ_cons, lanesBytes, lanesBytes, show 8 * (k + 1) = 8 * k + 8 by ring]
+    simp only [List.take_succ_cons, lanesBytes_take L k]
+
+theorem lanesBytes_drop : ∀ (L : List UInt64) (k : ℕ),
+    (lanesBytes L).drop (8 * k) = lanesBytes (L.drop k)
+  | [], _ => by simp [lanesBytes]
+  | _ :: _, 0 => by simp
+  | w :: L, k + 1 => by
+    rw [List.drop_succ_cons, lanesBytes, show 8 * (k + 1) = 8 * k + 8 by ring]
+    simp only [List.drop_succ_cons, lanesBytes_drop L k]
+
+theorem lanesBytes_inj {a b : List UInt64} (h : lanesBytes a = lanesBytes b) : a = b := by
+  have hl : a.length = b.length := by
+    have := congrArg List.length h
+    rw [length_lanesBytes, length_lanesBytes] at this
+    omega
+  have ha := LeanVM.Wire.lanes_flatMap_wordBytes [] a
+  have hb := LeanVM.Wire.lanes_flatMap_wordBytes [] b
+  rw [List.append_nil, ← lanesBytes_eq] at ha hb
+  rw [← ha, ← hb, h, hl]
+
+/-- **The bytes after a message of `n < 136` bytes** in its padded last block. -/
+@[expose] def padTail (n : ℕ) : Bytes :=
+  ((List.replicate (136 - n) (0 : UInt8)).modify 0 (· ^^^ 0x01)).modify (135 - n) (· ^^^ 0x80)
+
+theorem padBlock_eq (rem : Bytes) (h : rem.length < 136) :
+    padBlock rem = rem ++ padTail rem.length := by
+  apply List.ext_getElem
+  · simp [padBlock, padTail, rate]
+  · intro i h1 h2
+    simp only [padBlock, padTail, rate, padFirst, padLast, List.getElem_modify, List.getElem_append,
+      List.getElem_replicate]
+    split_ifs <;> first | omega | rfl
+
+/-- **The padding of the bytes of `k` lanes**, for `k` lanes leaving `8`, `14` or `13` lanes in the
+last block: the bytes of the lanes and of their padding's lanes. -/
+theorem keccakPadded_lanes (M : List UInt64) {q r : ℕ} (hM : M.length = 17 * q + r)
+    (hr : r = 8 ∨ r = 14 ∨ r = 13) :
+    keccakPadded (lanesBytes M) = lanesBytes (M ++ padLanes (17 - r)) := by
+  have hlen : (lanesBytes M).length = 8 * M.length := length_lanesBytes M
+  have hq : 136 * ((lanesBytes M).length / 136) = 8 * (17 * q) := by
+    rw [hlen, hM]
+    rcases hr with rfl | rfl | rfl <;> omega
+  unfold keccakPadded
+  rw [show rate = 136 from rfl, hq, lanesBytes_take, lanesBytes_drop]
+  have hd : (M.drop (17 * q)).length = r := by rw [List.length_drop]; omega
+  rw [padBlock_eq _ (by rw [length_lanesBytes, hd]; rcases hr with rfl | rfl | rfl <;> omega),
+    length_lanesBytes, hd]
+  have ht : padTail (8 * r) = lanesBytes (padLanes (17 - r)) := by
+    rcases hr with rfl | rfl | rfl <;> decide
+  rw [ht, ← List.append_assoc, ← lanesBytes_append, ← lanesBytes_append, List.take_append_drop,
+    lanesBytes_append]
+
+theorem unpadded_iff (bs m : Bytes) : keccakUnpadded bs = some m ↔ keccakPadded m = bs := by
+  rw [← keccakUnpaddedFast_eq, keccakUnpaddedFast]
+  constructor
+  · intro h
+    split at h
+    · next h' => cases h; exact h'
+    · cases h
+  · intro h
+    have hs : stripPad bs = m := by rw [← h, stripPad_keccakPadded]
+    simp only [hs, h, ↓reduceIte]
+
+theorem chainInput_eq_some {lanes : List UInt64} {m : Bytes} :
+    chainInput lanes = some m ↔ keccakPadded m = lanesBytes lanes ∧
+      (m.length = 64 ∨ m.length = 384 ∨ m.length = 512) := by
+  rw [chainInput, Option.filter_eq_some_iff, unpadded_iff, lanesBytes_eq]
+  simp only [Bool.or_eq_true, beq_iff_eq, or_assoc]
+
+/-- **The input a chain spells, read off its lanes, is `chainInput`'s.** -/
+theorem chainInputFast_eq (L : List UInt64) : chainInputFast L = chainInput L := by
+  -- `chainInput` gives an input only at `17`, `51` or `68` lanes
+  have hshape : ∀ m, chainInput L = some m →
+      (L.length = 17 ∧ m.length = 64) ∨ (L.length = 51 ∧ m.length = 384) ∨
+        (L.length = 68 ∧ m.length = 512) := by
+    intro m hm
+    obtain ⟨hp, hl⟩ := chainInput_eq_some.mp hm
+    have h1 := congrArg List.length hp
+    rw [length_keccakPadded, length_lanesBytes] at h1
+    rcases hl with h | h | h <;> rw [h] at h1 <;> omega
+  -- at `n` lanes, of which `k` the message's
+  have hcase : ∀ (k q r : ℕ), L.length = 17 * (q + 1) → k = 17 * q + r →
+      (r = 8 ∨ r = 14 ∨ r = 13) → (8 * k = 64 ∨ 8 * k = 384 ∨ 8 * k = 512) →
+      (if L.drop k == padLanes (L.length - k) then some (lanesBytes (L.take k)) else none) =
+        chainInput L := by
+    intro k q r hn hk hr hk8
+    have hlk : (L.take k).length = 17 * q + r := by rw [List.length_take]; omega
+    have hj : L.length - k = 17 - r := by omega
+    split
+    · next h =>
+      rw [beq_iff_eq] at h
+      symm
+      refine chainInput_eq_some.mpr ⟨?_, ?_⟩
+      · rw [keccakPadded_lanes _ hlk hr, ← hj, ← h, List.take_append_drop]
+      · rw [length_lanesBytes, hlk]
+        omega
+    · next h =>
+      symm
+      rcases hm : chainInput L with _ | m
+      · rfl
+      · exfalso
+        apply h
+        obtain ⟨hp, -⟩ := chainInput_eq_some.mp hm
+        have hml : m.length = 8 * k := by
+          rcases hshape m hm with ⟨ha, hb⟩ | ⟨ha, hb⟩ | ⟨ha, hb⟩ <;>
+            rcases hr with rfl | rfl | rfl <;> omega
+        have hmt : m = lanesBytes (L.take k) := by
+          rw [← lanesBytes_take, ← hml, ← hp, keccakPadded_take_length]
+        rw [hmt, keccakPadded_lanes _ hlk hr] at hp
+        have := lanesBytes_inj hp
+        rw [beq_iff_eq, hj]
+        have hd := congrArg (List.drop k) this
+        rw [List.drop_append_of_le_length (by rw [List.length_take]; omega),
+          List.drop_eq_nil_of_le (by rw [List.length_take]; omega), List.nil_append] at hd
+        exact hd.symm
+  unfold chainInputFast
+  dsimp only
+  by_cases h17 : L.length = 17
+  · have := hcase 8 0 8 (by omega) rfl (by omega) (by omega)
+    simpa [h17] using this
+  by_cases h51 : L.length = 51
+  · have := hcase 48 2 14 (by omega) rfl (by omega) (by omega)
+    simpa [h51] using this
+  by_cases h68 : L.length = 68
+  · have := hcase 64 3 13 (by omega) rfl (by omega) (by omega)
+    simpa [h68] using this
+  simp only [h17, h51, h68, ↓reduceIte]
+  rcases hm : chainInput L with _ | m
+  · rfl
+  · rcases hshape m hm with ⟨h, -⟩ | ⟨h, -⟩ | ⟨h, -⟩ <;> contradiction
+
 end
 
 end Recursion.Record
