@@ -48,7 +48,7 @@ theorem capKey_eq (s : KeccakState) : capKey s = capacityKey s := by
   unfold capKey capacityKey
   simp only [lane_toArray]
   rw [range_eight]
-  simp only [List.map_cons, List.map_nil]
+  simp only [List.map_cons, List.map_nil, hornerKey]
   simp only [Nat.ofDigits_cons, Nat.ofDigits_nil, Nat.shiftLeft_eq]
   generalize (2 : ℕ) ^ 64 = B
   ring
@@ -216,11 +216,43 @@ theorem ascending_ext : ∀ {a b : List (ℕ × β)}, Ascending a → Ascending 
 
 end Table
 
+theorem mergeFirst_eq : ∀ a b : List TableEntry, mergeFirst a b = mergeNewer a b
+  | [], b => by simp [mergeFirst, mergeNewer]
+  | x :: a, [] => by simp [mergeFirst, mergeNewer]
+  | x :: a, y :: b => by
+    rw [mergeFirst, mergeNewer]
+    rcases Nat.lt_trichotomy x.1 y.1 with h | h | h
+    · simp only [h, ↓reduceIte, Nat.compare_eq_lt.mpr h, mergeFirst_eq a (y :: b)]
+    · simp [h, mergeFirst_eq a b]
+    · simp only [show ¬ x.1 < y.1 by omega, show x.1 ≠ y.1 by omega, ↓reduceIte,
+        Nat.compare_eq_gt.mpr h, mergeFirst_eq (x :: a) b]
+termination_by a b => a.length + b.length
+
+theorem searchTable_eq (t : Array TableEntry) (k : ℕ) :
+    ∀ lo hi : ℕ, searchTable t k lo hi = searchIn t k lo hi := by
+  intro lo hi
+  induction h : hi - lo using Nat.strong_induction_on generalizing lo hi with
+  | _ n ih =>
+    rw [searchTable, searchIn]
+    by_cases hlh : lo < hi
+    · simp only [hlh, ↓reduceIte]
+      rcases ht : t[(lo + hi) / 2]? with _ | e
+      · rfl
+      · dsimp only
+        rcases Nat.lt_trichotomy e.1 k with hk | hk | hk
+        · simp only [hk, ↓reduceIte, Nat.compare_eq_lt.mpr hk]
+          exact ih _ (by omega) _ _ rfl
+        · simp [hk]
+        · simp only [show ¬ e.1 < k by omega, show e.1 ≠ k by omega, ↓reduceIte,
+            Nat.compare_eq_gt.mpr hk]
+          exact ih _ (by omega) _ _ rfl
+    · simp only [hlh, ↓reduceIte]
+
 theorem ascending_sortFirst : ∀ l : List TableEntry, Ascending (sortFirst l)
   | [] => by simp [sortFirst, Ascending]
   | [e] => by simp [sortFirst, Ascending]
   | e :: f :: l => by
-    rw [sortFirst]
+    rw [sortFirst, mergeFirst_eq]
     exact ascending_mergeNewer (ascending_sortFirst _) (ascending_sortFirst _)
 termination_by l => l.length
 decreasing_by all_goals simp only [List.length_take, List.length_drop, List.length_cons]; omega
@@ -229,7 +261,7 @@ theorem lookup_sortFirst : ∀ (l : List TableEntry) (k : ℕ), lookup (sortFirs
   | [], _ => by simp [sortFirst]
   | [e], _ => by simp [sortFirst]
   | e :: f :: l, k => by
-    rw [sortFirst]
+    rw [sortFirst, mergeFirst_eq]
     rw [lookup_mergeNewer (ascending_sortFirst _), lookup_sortFirst, lookup_sortFirst,
       ← lookup_append, List.take_append_drop]
 termination_by l => l.length
@@ -342,10 +374,10 @@ theorem sortFirst_callEntries (record : PermutationTranscript) :
 
 theorem searchIn_table (record : PermutationTranscript) (k : ℕ) :
     let t := (sortFirst (callEntries record)).toArray
-    searchIn t k 0 t.size =
+    searchTable t k 0 t.size =
       ((forwardCalls record).find? fun c ↦ capacityKey c.2 = k).map fun c ↦ (entryOf c).2 := by
   intro t
-  rw [searchIn_eq t (by simpa [t] using ascending_sortFirst _)]
+  rw [searchTable_eq, searchIn_eq t (by simpa [t] using ascending_sortFirst _)]
   simp only [t]
   rw [lookup_sortFirst, callEntries_eq, lookup_map_entryOf]
 

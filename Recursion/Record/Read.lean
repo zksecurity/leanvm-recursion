@@ -10,7 +10,6 @@ module
 public import RecursionStatement.Salted.Statement
 public import Recursion.ErasureCost.Build
 public import LeanVM.Cost.FastLib
-import all LeanVM.Protocol.Extraction.Fast.SortedMap
 
 /-!
 # The record reader
@@ -23,10 +22,10 @@ numbers.
 * `callEntries record`: for each forward call, its answer's capacity, its input's capacity, its
   input and its answer;
 * `sortFirst`: a merge sort by the answer's capacity, of two halves of the list, which keeps the
-  first of the entries of one capacity (`mergeNewer`); the answer table, as an array;
+  first of the entries of one capacity (`mergeFirst`); the answer table, as an array;
 * `walkLanes t kst st n kx x`: the chain from the key's state `st` (capacity `kst`) to the input
   `x` (capacity `kx`), through at most `n` calls of the table `t`, each found by one binary search
-  (`searchIn`), the lanes it absorbs;
+  (`searchTable`), the lanes it absorbs;
 * `chainInputFast lanes`: the input a chain spells, read off its lanes: a chain of `17`, `51` or
   `68` lanes spells the bytes of its first `8`, `48` or `64` lanes if its other lanes are their
   padding (`padLanes`);
@@ -45,13 +44,16 @@ public section
 
 /-! ## Capacities -/
 
+/-- **A number from its digits in base `2^64`**, the highest first, after the accumulator `acc`. -/
+@[expose] def hornerKey : List UInt64 → ℕ → ℕ
+  | [], acc => acc
+  | w :: ws, acc => hornerKey ws (w.toNat + (acc <<< 64))
+
 /-- **The capacity of a state as a number**: lanes `17` to `24`, lane `17` the lowest word. -/
 @[expose] def capKey (s : KeccakState) : ℕ :=
   let a := s.toArray
-  (a.getD 17 0).toNat + (((a.getD 18 0).toNat + (((a.getD 19 0).toNat +
-    (((a.getD 20 0).toNat + (((a.getD 21 0).toNat + (((a.getD 22 0).toNat +
-      (((a.getD 23 0).toNat + ((a.getD 24 0).toNat <<< 64)) <<< 64)) <<< 64)) <<< 64)) <<< 64))
-        <<< 64)) <<< 64)
+  hornerKey [a.getD 24 0, a.getD 23 0, a.getD 22 0, a.getD 21 0, a.getD 20 0, a.getD 19 0,
+    a.getD 18 0, a.getD 17 0] 0
 
 /-- **An entry of the answer table**: the answer's capacity, then the input's capacity, the input
 and the answer. -/
@@ -67,17 +69,39 @@ abbrev TableEntry : Type := ℕ × ℕ × KeccakState × KeccakState
 
 /-! ## The answer table -/
 
+/-- **Two lists sorted strictly by the answer's capacity merged**; of two entries of one capacity,
+the first list's is kept (leanVM's `mergeNewer` at these keys). -/
+@[expose] def mergeFirst : List TableEntry → List TableEntry → List TableEntry
+  | [], b => b
+  | a, [] => a
+  | x :: a, y :: b =>
+    if x.1 < y.1 then x :: mergeFirst a (y :: b)
+    else if x.1 = y.1 then x :: mergeFirst a b
+    else y :: mergeFirst (x :: a) b
+
 /-- **A merge sort by the answer's capacity** that keeps, of the entries of one capacity, the
-first: the list's two halves sorted and merged (`mergeNewer`, which keeps the first list's entry of
-a capacity both hold). -/
+first: the list's two halves sorted and merged. -/
 @[expose] def sortFirst : List TableEntry → List TableEntry
   | [] => []
   | [e] => [e]
   | e :: f :: l =>
     let h := (l.length + 2) / 2
-    mergeNewer (sortFirst ((e :: f :: l).take h)) (sortFirst ((e :: f :: l).drop h))
+    mergeFirst (sortFirst ((e :: f :: l).take h)) (sortFirst ((e :: f :: l).drop h))
 termination_by l => l.length
 decreasing_by all_goals simp only [List.length_take, List.length_drop, List.length_cons]; omega
+
+/-- **A binary search for the capacity `k`** among the entries `[lo, hi)` of the table `t`
+(leanVM's `searchIn` at these keys). -/
+@[expose] def searchTable (t : Array TableEntry) (k lo hi : ℕ) : Option (ℕ × KeccakState × KeccakState) :=
+  if lo < hi then
+    match t[(lo + hi) / 2]? with
+    | none => none
+    | some e =>
+      if e.1 < k then searchTable t k ((lo + hi) / 2 + 1) hi
+      else if e.1 = k then some e.2
+      else searchTable t k lo ((lo + hi) / 2)
+  else none
+termination_by hi - lo
 
 /-! ## The chains -/
 
@@ -96,13 +120,13 @@ decreasing_by all_goals simp only [List.length_take, List.length_drop, List.leng
 of capacity `kx`, through at most `n` calls of the table `t`: the rate of `x` XOR the rate of the
 state before it, after the lanes to that state. The state before `x` is `st` if `x` has its
 capacity; otherwise the answer of the table's entry of the capacity of `x`, found by a binary
-search, and the chain continues to that entry's input. -/
+search (`searchTable`), and the chain continues to that entry's input. -/
 @[expose] def walkLanes (t : Array TableEntry) (kst : ℕ) (st : KeccakState) :
     ℕ → ℕ → KeccakState → Option (List UInt64)
   | 0, _, _ => none
   | n + 1, kx, x =>
     if kx = kst then some (rateXorFast st x)
-    else match searchIn t kx 0 t.size with
+    else match searchTable t kx 0 t.size with
       | some e => (walkLanes t kst st n e.1 e.2.1).map (· ++ rateXorFast e.2.2 x)
       | none => none
 
@@ -156,10 +180,11 @@ index of the pairs read off the record built in one go, and the list, the pairs'
   let pairs := readPairs pr.2.2.1 record
   ((pr.1, pr.2.1, pr.2.2.1, ErasureCost.buildIndex pairs, pr.2.2.2), pairs.map (·.1))
 
+cost_compile hornerKeyC := hornerKey
 cost_compile capKeyC := capKey
 cost_compile callEntriesC := callEntries
-cost_compile mergeTableC := @mergeNewer ℕ (ℕ × KeccakState × KeccakState) _
-cost_compile searchTableC := @searchIn ℕ (ℕ × KeccakState × KeccakState) _
+cost_compile mergeFirstC measure fun a b ↦ a.length + b.length := mergeFirst
+cost_compile searchTableC measure fun _ _ lo hi ↦ hi - lo := searchTable
 cost_compile sortFirstC measure fun l ↦ l.length := sortFirst
 cost_compile rateXorFastC := rateXorFast
 cost_compile walkLanesC := walkLanes
