@@ -32,14 +32,24 @@ Here $B$ is a program built from $A$ in step 2 below, $T_B$ and $S_B$ are its ti
 
 ## The proof
 
-1. **A double opening contains a collision.** No probability is involved here. Hash up both paths. The leaves differ at the bottom and the roots agree at the top, so at some level the two nodes agree for the first time. Each of them is the hash of the node below and a sibling, in the same order because the position is the same. The nodes below differ. So two different strings have the same hash.
-2. **Build a program $B$.** $B$ runs $A$ and passes on each of $A$'s calls. Then it hashes up both paths of $A$'s output and outputs the two colliding strings of step 1. Whenever $A$ outputs a double opening, $B$ wins the collision game. So a double opening is at most as likely as a win of $B$.
-3. **$B$ is one program among many.** Its time $T_B$ is $A$'s time, plus a few steps for each call it passes on, plus hashing up the paths, plus the verification of its result. Its length $S_B$ is $A$'s length plus the code for the paths. The advantage is the best over all programs of that time and length, and $B$ is one of them. So $B$ wins against Keccak-f with probability at most $\mathrm{adv}_{\text{Keccak-f}}(T_B, S_B)$.
-4. **Use the hypothesis.** This is at most $2 \cdot \mathbb{E}_f[\mathrm{adv}_f(T_B, S_B)]$.
-5. **The average of the best.** In this average, each permutation has its own best program. Such a program can have facts about its permutation written into its code. So the average is bounded by a single adversary against a random permutation, which works in two stages. Before the salt is drawn, it looks at the whole permutation and stores $S_B$ bits: the best program for it. After the salt is drawn, it runs that program. Every evaluation costs `c` steps, so the program's calls and the verification of its result are at most $T_B / c$ evaluations together.
-6. **Bound it for a random permutation.** An adversary with $S$ stored bits and $e$ evaluations after the salt finds a collision with probability at most $\varepsilon(e, S)$. This is about $e^2 \cdot 2^{-256}$ plus a term for the stored bits. It is a theorem about random permutations and assumes nothing. This is where the salt is needed: without it, the stored bits could simply contain a collision.
+Each step gives one inequality. Together they lead from the probability of a double opening to the bound.
 
-Chaining steps 2 to 6 gives the claim.
+1. **A double opening contains a collision.** No probability is involved here. Hash up both paths. The leaves differ at the bottom and the roots agree at the top, so at some level the two nodes agree for the first time. Each of them is the hash of the node below and a sibling, in the same order because the position is the same. The nodes below differ. So two different strings have the same hash.
+2. **Build a program $B$.** $B$ runs $A$ and passes on each of $A$'s calls. Then it hashes up both paths of $A$'s output and outputs the two colliding strings of step 1. Whenever $A$ outputs a double opening, $B$ wins the collision game. So $\Pr[A \text{ outputs a double opening}] \le \Pr[B \text{ wins}]$.
+3. **$B$ is one program among many.** Its time $T_B$ is $A$'s time, plus a few steps for each call it passes on, plus hashing up the paths, plus the verification of its result. Its length $S_B$ is $A$'s length plus the code for the paths. The advantage is the best over all programs of that time and length, and $B$ is one of them. So $\Pr[B \text{ wins}] \le \mathrm{adv}_{\text{Keccak-f}}(T_B, S_B)$.
+4. **Use the hypothesis.** $\mathrm{adv}_{\text{Keccak-f}}(T_B, S_B) \le 2 \cdot \mathbb{E}_f[\mathrm{adv}_f(T_B, S_B)]$.
+5. **The average of the best.** In this average, each permutation has its own best program. Such a program can have facts about its permutation written into its code. So the average is bounded by a single adversary against a random permutation, which works in two stages. Before the salt is drawn, it looks at the whole permutation and stores $S_B$ bits: the best program for it. After the salt is drawn, it runs that program. Every evaluation costs `c` steps, so the program's calls and the verification of its result are at most $T_B / c$ evaluations together. Write $\mathrm{adv}_{\text{random}}(e, S)$ for the best winning probability of a two-stage adversary with $S$ stored bits and $e$ evaluations. So $\mathbb{E}_f[\mathrm{adv}_f(T_B, S_B)] \le \mathrm{adv}_{\text{random}}(T_B / c, S_B)$.
+6. **Bound it for a random permutation.** $\mathrm{adv}_{\text{random}}(e, S) \le \varepsilon(e, S)$, where $\varepsilon(e, S)$ is about $e^2 \cdot 2^{-256}$ plus a term for the stored bits. This is a theorem about random permutations and assumes nothing. It is where the salt is needed: without it, the stored bits could simply contain a collision.
+
+The whole chain:
+
+$$\begin{aligned}
+\Pr[A \text{ outputs a double opening}] &\le \Pr[B \text{ wins}] && \text{(step 2)} \\
+&\le \mathrm{adv}_{\text{Keccak-f}}(T_B, S_B) && \text{(step 3)} \\
+&\le 2 \cdot \mathbb{E}_f[\mathrm{adv}_f(T_B, S_B)] && \text{(step 4)} \\
+&\le 2 \cdot \mathrm{adv}_{\text{random}}(T_B / c, S_B) && \text{(step 5)} \\
+&\le 2 \cdot \varepsilon(T_B / c, S_B) && \text{(step 6)}
+\end{aligned}$$
 
 ## The same proof in the random oracle model
 
@@ -52,8 +62,12 @@ $$\Pr_f\big[A \text{ outputs a double opening}\big] \le \varepsilon_0(q_A + m),$
 with $\varepsilon_0$ the bound of step 3 below.
 
 1. **A double opening contains a collision.** As step 1 above.
-2. **Build a program $B$.** As step 2 above. $B$ makes $q_A + m$ queries.
-3. **Bound it for a random permutation.** An algorithm with $e$ queries outputs a collision with probability at most $\varepsilon_0(e)$, about $e^2 \cdot 2^{-256}$. This is applied to $B$ directly.
+2. **Build a program $B$.** As step 2 above. $B$ makes $q_A + m$ queries. So $\Pr[A \text{ outputs a double opening}] \le \Pr[B \text{ outputs a collision}]$.
+3. **Bound it for a random permutation.** An algorithm with $e$ queries outputs a collision with probability at most $\varepsilon_0(e)$, about $e^2 \cdot 2^{-256}$. This is applied to $B$ directly. So $\Pr[B \text{ outputs a collision}] \le \varepsilon_0(q_A + m)$.
+
+The whole chain:
+
+$$\Pr[A \text{ outputs a double opening}] \le \Pr[B \text{ outputs a collision}] \le \varepsilon_0(q_A + m).$$
 
 Steps 3, 4 and 5 of the proof for Keccak-f are missing here: there is no step from $B$ to the best program, no hypothesis and no average.
 
