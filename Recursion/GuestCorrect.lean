@@ -19,9 +19,10 @@ knowledge sound; on a valid execution of at most `2^30` steps its decoder runs w
 and a decoded statement and its children's have at most `2^20` signature claims; its batching
 hints have at most `log₂ |bytecode|` rounds; and its decoder program has at most `2^64` bits.
 
-The decoder's bound is restated at `2^51`: on a valid execution of at most `2^30` steps its price
-is at most `saltedPrice30` (leanVM's `Bounds.saltedDecoderPrice_le_of_steps30`), which is
-`2053965827132468`, about `2^50.87`, so at most `2^51` (**`saltedPrice30_le`**).
+The recursion's decoder bound `decoderBound` is `2^51`: on a valid execution of at most `2^30`
+steps the decoder's price is at most `saltedPrice30` (leanVM's
+`Bounds.saltedDecoderPrice_le_of_steps30`), which is `2053965827132468`, about `2^50.87`, so at
+most `2^51` (**`saltedPrice30_le`**).
 -/
 
 namespace Recursion.Salted
