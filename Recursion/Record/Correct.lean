@@ -873,6 +873,95 @@ theorem length_of_mem_recordList {seed : Digest} {record : PermutationTranscript
   exact (chainInput_eq_some.mp hm).2
 
 
+/-- **Where the record's forward calls are answered by Keccak-f[1600], the triples are the list's
+inputs, each with its keyed digest and its length.** -/
+theorem readTriples_eq (seed : Digest) (record : PermutationTranscript)
+    (hcalls : ∀ c ∈ forwardCalls record, c.2 = keccakF1600 c.1) :
+    readTriples (keyStateUnder seed) record =
+      (recordList seed record).map fun m ↦ (m, keyedHash seed m, m.length) := by
+  rw [readTriples_eq_map, recordList, List.map_filterMap]
+  apply List.filterMap_congr
+  intro c hc
+  rcases hX : (chainLanes (forwardCalls record) (keyStateUnder seed) 4 c.1).bind chainInput with
+    _ | m
+  · simp [tripleOf, hX]
+  · obtain ⟨lanes, hl, hm⟩ := Option.bind_eq_some_iff.mp hX
+    have hd := chain_digest hcalls seed hl hm
+    rw [← hcalls c (mem_answerTable hc)] at hd
+    simp only [tripleOf, hX, Option.map_some, hd]
+
+/-! ## Distinct inputs -/
+
+/-- **A chain's lanes determine its input**, where every call is answered by Keccak-f[1600]. -/
+theorem chainLanes_inj {calls : List (KeccakState × KeccakState)}
+    (hcalls : ∀ c ∈ calls, c.2 = keccakF1600 c.1) (st : KeccakState) {n n' : ℕ}
+    {x x' : KeccakState} {lanes : List UInt64} (h : chainLanes calls st n x = some lanes)
+    (h' : chainLanes calls st n' x' = some lanes) : x = x' := by
+  obtain ⟨pre, hpre, hb, hc⟩ := chainLanes_sponge hcalls st n x lanes h
+  obtain ⟨pre', hpre', hb', hc'⟩ := chainLanes_sponge hcalls st n' x' lanes h'
+  have hblocks : pre ++ [blockFrom (spongeWith keccakF1600 st pre) x] =
+      pre' ++ [blockFrom (spongeWith keccakF1600 st pre') x'] := by
+    refine flatten_inj (n := 136) (by norm_num) ?_ ?_ ?_
+    · intro b hb
+      rcases List.mem_append.mp hb with hb | hb
+      · exact hpre b hb
+      · rw [List.mem_singleton.mp hb, length_blockFrom]
+    · intro b hb
+      rcases List.mem_append.mp hb with hb | hb
+      · exact hpre' b hb
+      · rw [List.mem_singleton.mp hb, length_blockFrom]
+    · rw [List.flatten_append, List.flatten_singleton, List.flatten_append,
+        List.flatten_singleton, ← hb, ← hb']
+  obtain ⟨hp, hl⟩ := List.append_inj' hblocks rfl
+  have hl' : blockFrom (spongeWith keccakF1600 st pre) x =
+      blockFrom (spongeWith keccakF1600 st pre') x' := by simpa using hl
+  rw [← xorBlock_blockFrom hc, ← xorBlock_blockFrom hc', hl', hp]
+
+theorem nodup_filterMap_of {α β : Type} {f : α → Option β} :
+    ∀ {l : List α}, l.Nodup → (∀ a ∈ l, ∀ a' ∈ l, ∀ b, f a = some b → f a' = some b → a = a') →
+      (l.filterMap f).Nodup
+  | [], _, _ => List.nodup_nil
+  | a :: l, hl, h => by
+    rw [List.nodup_cons] at hl
+    have ih := nodup_filterMap_of hl.2 fun x hx y hy ↦ h x (List.mem_cons_of_mem _ hx) y
+      (List.mem_cons_of_mem _ hy)
+    rw [List.filterMap_cons]
+    rcases hfa : f a with _ | b
+    · exact ih
+    · refine List.nodup_cons.mpr ⟨fun hb ↦ ?_, ih⟩
+      obtain ⟨a', ha', hfa'⟩ := List.mem_filterMap.mp hb
+      exact hl.1 (h a List.mem_cons_self a' (List.mem_cons_of_mem _ ha') b hfa hfa' ▸ ha')
+
+theorem nodup_answerTable (calls : List (KeccakState × KeccakState)) :
+    (answerTable calls).Nodup := by
+  unfold answerTable
+  dsimp only
+  refine nodup_filterMap_of ?_ ?_
+  · exact (List.mergeSort_perm _ (fun a b : ℕ ↦ decide (a ≤ b))).symm.nodup_iff.mp
+      (List.nodup_dedup _)
+  · intro k _ k' _ c hc hc'
+    have h1 : capacityKey c.2 = k := by simpa using List.find?_some hc
+    have h2 : capacityKey c.2 = k' := by simpa using List.find?_some hc'
+    rw [← h1, ← h2]
+
+/-- **Where the record's forward calls are answered by Keccak-f[1600], the list's inputs are
+distinct**: an input determines its chain's lanes, which determine the call. -/
+theorem nodup_recordList (seed : Digest) (record : PermutationTranscript)
+    (hcalls : ∀ c ∈ forwardCalls record, c.2 = keccakF1600 c.1) :
+    (recordList seed record).Nodup := by
+  refine nodup_filterMap_of (nodup_answerTable _) ?_
+  intro c hc c' hc' m hm hm'
+  obtain ⟨lanes, hl, hi⟩ := Option.bind_eq_some_iff.mp hm
+  obtain ⟨lanes', hl', hi'⟩ := Option.bind_eq_some_iff.mp hm'
+  have hp := (chainInput_eq_some.mp hi).1
+  have hp' := (chainInput_eq_some.mp hi').1
+  have hll : lanes = lanes' := lanesBytes_inj (hp.symm.trans hp')
+  subst hll
+  have hx := chainLanes_inj hcalls _ hl hl'
+  exact Prod.ext hx (by rw [hcalls c (mem_answerTable hc), hcalls c' (mem_answerTable hc'), hx])
+
+/-! ## The index -/
+
 end
 
 end Recursion.Record
