@@ -4,7 +4,7 @@ What is proved when Keccak-f is replaced by a uniformly random permutation, how 
 
 In short: each of the four games is proved hard against a random permutation, also for an adversary that stored data about the permutation in advance. That part of the argument is a theorem. The step from a random permutation to Keccak-f is assumed in the hypotheses, and the last section says what they leave unproved.
 
-In this page $\pi$ is a uniformly random permutation of the 1600-bit state, Keccak-256 is the sponge over $\pi$, an adversary asks $\pi$ and $\pi^{-1}$ at most $Q$ times, and $e = Q + w$, with $w$ the evaluations of checking its records.
+In this page $\pi$ is a uniformly random permutation of the 1600-bit state and Keccak-256 is the sponge over $\pi$. In the games, an adversary's queries to $\pi$ and $\pi^{-1}$ and the evaluations of checking its records are together at most $e$ on every run. For awareness, an adversary asks $\pi$ and $\pi^{-1}$ at most $Q$ times, and $e = Q + w$, with $w$ the evaluations of checking its records.
 
 ## The games against a random permutation
 

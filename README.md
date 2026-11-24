@@ -13,7 +13,7 @@ def KeccakAsHardAsRandom (c : ℕ) (game : Game) : Prop :=
   ∀ time bits : ℕ,
     game.advantage c keccakF time bits ≤ 2 * 𝔼[f | game.advantage c f time bits]
 
-theorem aggregationSoundness (c : ℕ) (hc : 16 ≤ c)
+theorem aggregationSoundness (c : ℕ) (hc : 32 ≤ c)
     (hCollision : KeccakAsHardAsRandom c collisionGame)
     (hProof : KeccakAsHardAsRandom c proofChallengeGame)
     (hBatching : KeccakAsHardAsRandom c batchingGame)
@@ -25,28 +25,28 @@ theorem aggregationSoundness (c : ℕ) (hc : 16 ≤ c)
         RootAccepted salt output ∧ Aware salt output ∧
         proofCount salt output ≤ proofs ∧ output.size ≤ size ∧
         ¬ WitnessesExtracted salt output] ≤
-      ((time + 2 ^ 51 * proofs + 2 ^ 12 * size) / c + 2 ^ 25 * proofs + 2 * size) * 2⁻¹ ^ 124
+      ((time + 2 ^ 51 * proofs + 2 ^ 12 * size) / c + 2 ^ 25 * proofs + 2 * size) * 2⁻¹ ^ 125
 ```
 
 In words: a program that is fixed before the salt is drawn cannot, except with small probability, output a root proof that verifies, together with the list of hash inputs its proofs rely on, such that the extractor fails to find a valid signature for every claim of the root.
 
 - **The adversary** `A` is any program of at most $2^{100}$ bits. It receives the salt and runs for at most `time` steps. It may ask for Keccak-f at any state, forwards or backwards.
-- **`c` is the cost of one Keccak-f permutation**, in steps. The adversary is charged `c` steps for each permutation it asks for, so it can afford `time / c` of them. The theorem holds for every `c` from 16 on. A program is proved to compute Keccak-f on the same machine within 13,196 steps (`keccakFProgram_price`), so `c` should not be chosen above that. The figures below use `c = 2 ^ 12`.
+- **`c` is the cost of one Keccak-f permutation**, in steps. The adversary is charged `c` steps for each permutation it asks for, so it can afford `time / c` of them. The theorem holds for every `c` from 32 on. A program is proved to compute Keccak-f on the same machine within 13,196 steps (`keccakFProgram_price`), so `c` should not be chosen above that. The figures below use `c = 2 ^ 12`.
 - **Its output** is a root statement, a root proof, a list of hash inputs and a data-availability root. `size` bounds the output's size.
 - **The extractor** is a fixed program. From the output it computes a tree of proofs with a witness for each. `proofs` bounds the number of proofs in that tree.
 - **The event** is that the root proof is accepted (`RootAccepted`), the list covers the hash inputs the tree's proofs rely on (`Aware`), and the extracted tree lacks a signature that verifies for some claim of the root, or the data behind its data-availability root (`¬ WitnessesExtracted`).
-- **The bound** is a number of Keccak evaluations times $2^{-124}$. The adversary's time counts as `time / c` evaluations. The extractor's steps count the same way: about $2^{51}$ steps for each proof in the tree and $2^{12}$ for each unit of the output's size, divided by `c`. The evaluations of checking a win count in full: about $2^{25}$ for each proof and two for each unit of size.
+- **The bound** is a number of Keccak evaluations times $2^{-125}$. The adversary's time counts as `time / c` evaluations. The extractor's steps count the same way: $2^{51}$ for each proof in the tree and $2^{12}$ for each unit of the output's size, divided by `c`. The evaluations of checking a win and the extractor's calls for Keccak-f add $2^{25}$ for each proof and two for each unit of size.
 - **The four hypotheses about Keccak** say, one game each, that Keccak-f is no easier to beat than a random permutation. They are explained [below](#the-assumptions-about-keccak).
 - **The aggregation program** is leanVM's, with the salt. The theorem is about this one program, which is proved correct. It is explained [below](#the-salted-aggregation-program).
 - **The two range hypotheses** keep the statement to one line. `aggregationSoundnessExact` is the same theorem with every term of the bound written out, for any number of proofs and every `c` from 1 on.
 
-Proved figures at `c = 2 ^ 12`, for an adversary that can afford $2^{60}$ Keccak evaluations (`time = 2 ^ 12 * 2 ^ 60`):
+Proved figures at `c = 2 ^ 12`, for an adversary that can afford $2^{60}$ Keccak evaluations (`time = 2 ^ 12 * 2 ^ 60`), from the exact bound:
 
 | Proofs in the tree | About as many signatures | Output size at most | Bound |
 |---|---|---|---|
-| 40 | 30,000 | $2^{45}$ | $2^{-63}$ |
-| 273 | | $2^{48}$ | $2^{-63}$ |
-| 1,300 | 900,000 | $2^{50}$ | $2^{-63}$ |
+| 40 | 30,000 | $2^{45}$ | $2^{-65}$ |
+| 273 | | $2^{48}$ | $2^{-65}$ |
+| 1,300 | 900,000 | $2^{50}$ | $2^{-65}$ |
 
 ## Why recursion needs its own theory
 
@@ -165,9 +165,9 @@ For a random permutation, a prover that lists the hash inputs it asked for after
 
 The bound counts Keccak evaluations. The line to compare with is `(time / c) * 2⁻¹ ^ 128`: what `time / c` attempts with random challenges achieve against a single proof. The theorem's bound differs from it in three ways.
 
-- **Four bits on the adversary's evaluations.** One bit is the factor 2 of the hypotheses. One bit is the price of allowing data computed in advance. One bit comes from counting a program's calls and the checking of its win separately. Up to one bit comes from how the proof runs the adversary inside a larger program that passes on each of its calls at 17 steps; this last part shrinks as `c` grows. The last two are slack of the proof and not of the protocol.
+- **Three bits on the adversary's evaluations.** One bit is the factor 2 of the hypotheses. One bit is the price of allowing data computed in advance. Up to one bit comes from how the proof runs the adversary inside a larger program that passes on each of its calls at 17 steps; this last part shrinks as `c` grows and is slack of the proof, not of the protocol. The one-line theorem therefore states $2^{-125}$, for every `c` from 32 on. The exact bound gives about $2^{-126}$ for each evaluation at `c = 2 ^ 12`, which the figures use.
 - **The extractor's steps, divided by `c`.** The extractor's work is part of the program that plays the games, so it counts like the adversary's. Extracting one proof costs at most $2^{51}$ steps, and reading the witness out of the extracted execution at most $2^{51}$. At `c = 2 ^ 12` that is the weight of about $2^{40}$ evaluations a proof.
-- **The reduction's own evaluations, in full.** Checking that the extracted data wins a game hashes it, and the extractor asks for Keccak-f where it hashes the adversary's list and the root statement. Each such evaluation counts in full: about $2^{25}$ for each proof and two for each unit of size.
+- **The reduction's own evaluations, in full.** Checking that the extracted data wins a game hashes it, and the extractor asks for Keccak-f where it hashes the adversary's list and the root statement. Each such evaluation counts in full: about $2^{25}$ for each proof and three for each unit of size.
 
 [A toy version of the proof](docs/toy.md) shows on one Merkle tree how an adversary's success becomes a game's advantage, and why the extractor's steps count.
 

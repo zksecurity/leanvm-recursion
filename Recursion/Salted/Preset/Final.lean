@@ -11,15 +11,15 @@ import Recursion.Salted.Ideal.Rpm
 /-!
 # Lemma S1 and the four games from preset edges
 
-**`presetEdgesSimulated`** (lemma S1): for a check of the four games' shape and
-`seedBlocks G ≤ w`, an event of the preset experiment is at most the event or meeting the list in
+**`presetEdgesSimulated`** (lemma S1): for a check of the four games' shape, an event of the
+preset experiment is at most the event or meeting the list in
 the run without preset edges of the simulation of the list (`presetExperiment_le`), whose output is
 the salted experiment's (`simulatedRun_map`); meeting the list has probability at most the sum of
-`prEvent_simulatedRun_meets_le`, within `presetBadBound` (`badSum_le`). For `w < seedBlocks G` no
-records are checked, since `Records.evaluations` counts the seed's hash twice.
+`prEvent_simulatedRun_meets_le`, within `presetBadBound` (`badSum_le`).
 
 **`saltedLocalGamesPreset`**: the simulation of the list makes at most as many calls of `π` and
-`π⁻¹` as the adversary (`cost_presetSimulator`), so for each salt the salted experiment of the
+`π⁻¹` as the adversary on every run, with the same records (`then_presetSimulator`), so for each
+salt the salted experiment of the
 simulation is bounded by the game's end statement without advice (`saltedCollisionRpm`,
 `saltedBatchingRpm`, `saltedMembershipRpm`, `saltedProofRpm`), and lemma S1 adds
 `presetBadBound`.
@@ -33,12 +33,15 @@ open Common (PermutationEdges RandomPermutationOracles)
 open OracleComp OracleSpec
 open scoped ENNReal
 
-/-- **The simulation of the list calls `π` and `π⁻¹` at most as often as the adversary.** -/
-theorem cost_presetSimulator (E₀ : PermutationEdges KeccakState)
-    {B : Salt × Digest → OracleComp RandomPermutationOracles Records} {Q : ℕ}
-    (hB : ∀ x, Common.QueryCostAtMost (B x) Common.permutationCallCost Q) (x : Salt × Digest) :
-    Common.QueryCostAtMost (presetSimulator E₀ B x) Common.permutationCallCost Q := by
-  refine Common.isWeightBound_simulateQ (presetAnswers E₀) _ _ (fun t ↦ ?_) (hB x)
+/-- **The simulation of the list calls `π` and `π⁻¹` at most as often as the adversary**, on
+every run, with the evaluations of checking its records. -/
+theorem then_presetSimulator (G : SaltedGuest) (E₀ : PermutationEdges KeccakState)
+    {B : Salt × Digest → OracleComp RandomPermutationOracles Records} {e : ℕ}
+    (hB : ∀ x, QueryCostThenAtMost (B x) Common.permutationCallCost (fun r ↦ r.evaluations G) e)
+    (x : Salt × Digest) :
+    QueryCostThenAtMost (presetSimulator E₀ B x) Common.permutationCallCost
+      (fun r ↦ r.evaluations G) e := by
+  refine QueryCostThenAtMost.simulateQ (presetAnswers E₀) (fun t ↦ ?_) (hB x)
   rcases t with n | q
   · exact Common.isWeightBound_query (spec := RandomPermutationOracles) _ (.inl n)
   · cases q with
@@ -65,12 +68,7 @@ theorem checkShape_of_mem {G : SaltedGuest} {check : Salt → Records → Oracle
 
 /-- **Lemma S1: the list is simulated up to the bad event.** -/
 theorem presetEdgesSimulated : PresetEdgesSimulated := by
-  intro G E₀ P₀ _ hE B Q hB w hrange check hcheck ev
-  by_cases hw : seedBlocks G ≤ w
-  swap
-  · refine le_of_eq_of_le (prEvent_eq_zero_of_forall_mem_support _ _ fun z _ hz ↦ ?_) bot_le
-    have := seedBlocks_le_evaluations G z.2.1
-    omega
+  intro G E₀ P₀ _ hE B e hB w hrange check hcheck ev
   set ev' : Salt → Records × Unit × Log → Prop := fun salt y ↦
     y.1.evaluations G ≤ w ∧ ev salt y.1 y.2.2
   have h1 := presetExperiment_le G E₀ B w check ev'
@@ -78,15 +76,15 @@ theorem presetEdgesSimulated : PresetEdgesSimulated := by
       Pr{let z ← simulatedExperiment G E₀ B w check}[ev' z.1 z.2.1] := by
     have := congrArg (fun m ↦ Pr{let y ← m}[ev' y.1 y.2]) (simulatedRun_map G E₀ B w check)
     simpa only [prEvent_map] using this
-  have h4 := prEvent_simulatedRun_meets_le G E₀ P₀ hE B Q hB w hw (checkShape_of_mem hcheck)
-  have h5 := badSum_le P₀ (Q + w) (by omega)
+  have h4 := prEvent_simulatedRun_meets_le G E₀ P₀ hE B e hB w (checkShape_of_mem hcheck)
+  have h5 := badSum_le P₀ e hrange
   calc Pr{let z ← presetExperiment G E₀ B w check}[z.2.1.evaluations G ≤ w ∧ ev z.1 z.2.1 z.2.2.2]
       = Pr{let z ← presetExperiment G E₀ B w check}[ev' z.1 z.2] := rfl
     _ ≤ Pr{let z ← simulatedRun G E₀ B w check}[ev' z.1 z.2.1 ∨ Meets E₀ z.2.2] := h1
     _ ≤ Pr{let z ← simulatedRun G E₀ B w check}[ev' z.1 z.2.1] +
           Pr{let z ← simulatedRun G E₀ B w check}[Meets E₀ z.2.2] := prEvent_or_le _ _ _
     _ ≤ Pr{let z ← simulatedExperiment G E₀ B w check}[ev' z.1 z.2.1] +
-          presetBadBound P₀ ((Q + w : ℕ) : ℝ≥0∞) := by
+          presetBadBound P₀ (e : ℝ≥0∞) := by
         rw [h3]
         refine add_le_add le_rfl (h4.trans ?_)
         exact_mod_cast h5
@@ -107,25 +105,25 @@ theorem prEvent_simulatedExperiment_le (G : SaltedGuest) (E₀ : PermutationEdge
 
 /-- **Four local games from preset edges.** -/
 theorem saltedLocalGamesPreset : SaltedLocalGamesPreset := by
-  intro G E₀ P₀ hpp hE B Q hB w hrange e
-  have hB' := cost_presetSimulator E₀ hB
+  intro G E₀ P₀ hpp hE B e hB w hrange
+  have hB' := then_presetSimulator G E₀ hB
   have key : ∀ check ∈ [collisionCheck G, batchingCheck G, matrixCheck G, proofCheck G],
       ∀ (ev : Salt → Records → Log → Prop) (bound : ℝ≥0∞),
         (∀ salt, Pr{let z ← saltedExperiment G (presetSimulator E₀ B) salt w (check salt)}[
           z.1.1.evaluations G ≤ w ∧ ev salt z.1.1 z.1.2.2] ≤ bound) →
         Pr{let z ← presetExperiment G E₀ B w check}[
-          z.2.1.evaluations G ≤ w ∧ ev z.1 z.2.1 z.2.2.2] ≤ bound + presetBadBound P₀ e :=
+          z.2.1.evaluations G ≤ w ∧ ev z.1 z.2.1 z.2.2.2] ≤ bound + presetBadBound P₀ (e : ℝ≥0∞) :=
     fun check hc ev bound hb ↦
-      (presetEdgesSimulated G E₀ P₀ hpp hE B Q hB w hrange check hc ev).trans
+      (presetEdgesSimulated G E₀ P₀ hpp hE B e hB w hrange check hc ev).trans
       (add_le_add (prEvent_simulatedExperiment_le G E₀ B w check
         (fun salt z ↦ z.1.1.evaluations G ≤ w ∧ ev salt z.1.1 z.1.2.2) bound hb) le_rfl)
   exact ⟨key _ (by simp) (fun salt r ℓ ↦ WinsCollisionWith (lookH ℓ) (lookF ℓ) G salt r.collisions)
-      _ fun salt ↦ saltedCollisionRpm G _ Q hB' w salt,
+      _ fun salt ↦ saltedCollisionRpm G _ e hB' w salt,
     key _ (by simp) (fun salt r ℓ ↦ WinsBatchingWith (lookH ℓ) (lookF ℓ) G salt r.batchings)
-      _ fun salt ↦ saltedBatchingRpm G _ Q hB' w salt,
+      _ fun salt ↦ saltedBatchingRpm G _ e hB' w salt,
     key _ (by simp) (fun salt r ℓ ↦ WinsMembershipWith (lookH ℓ) (lookF ℓ) G salt r.matrices)
-      _ fun salt ↦ saltedMembershipRpm G _ Q hB' w salt,
+      _ fun salt ↦ saltedMembershipRpm G _ e hB' w salt,
     key _ (by simp) (fun salt r ℓ ↦ WinsProofWith (lookH ℓ) (lookF ℓ) G salt r.proofs)
-      _ fun salt ↦ saltedProofRpm G _ Q hB' w salt⟩
+      _ fun salt ↦ saltedProofRpm G _ e hB' w salt⟩
 
 end Recursion.Salted

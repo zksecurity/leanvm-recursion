@@ -23,6 +23,7 @@
 | `RecursionStatement/Salted/TreeProgram.lean`, `ExtractorCost.lean` | The node extractor, `SaltedGuest.Correct`, `extractedStepCap`, `decoderBound`, the tree extractor's budget and the prices of its parts, among them the index of the listed pairs (`listIndexPrice`). |
 | `RecursionStatement/Salted/Statement.lean`, `Program.lean` | The prepared output, the reduction and its bits (`oracleReductionBits`), its records writer and checker, `birthday`, `storedData` and the bounds against a random permutation. |
 | `RecursionStatement/Salted/Ideal.lean`, `Preset.lean`, `Advice.lean`, `RecursionStatement/Advice.lean` | The games against a random permutation, and the transfer to stored bits. |
+| `RecursionStatement/QueryCost.lean` | `QueryCostThenAtMost`: queries and a cost of the result, together at most a bound on every path. |
 | `RecursionStatement/Salted/Awareness.lean` | Awareness against a random permutation, with the list read off chains of queries. |
 | `RecursionStatement/SecondDigest/Seeded.lean` | The verifier with a second public input as the extractor sees it. |
 | `RecursionStatement/Extractor.lean`, `Erasure.lean`, `ErasureDecoder.lean`, `ErasureCost.lean` | The extractor for one proof, its statement about one proof, the erasure decoder, and the prices of the extractor's parts, among them a lookup in an index of one level (`lookupPrice`) and the index built in one go (`buildIndexPrice`). |
@@ -47,7 +48,8 @@ On the fork branch:
 | `Recursion/Bounded/` | The end theorem's proof: the reduction (`Forward.lean`, `Simulation.lean`), its time (`Event.lean`, `Extraction.lean`) and bits (`Bits.lean`), the average (`Average.lean`, `IdealRun.lean`), the ideal bounds (`IdealBounds.lean`), the work and the assembly (`Assembly.lean`), the forms for a general correct guest (`Soundness.lean`). |
 | `Recursion/GuestCorrect.lean` | `saltedGuest_correct`, from the fork. |
 | `Recursion/Salted/` | The salted tree and its records; the rest of an oracle program's run (`Continues.lean`); the games against a random permutation (`Ideal/`, `Preset/`, `Proof/`, `Advice.lean`); awareness at the chain reading (`Chain/`). |
-| `Recursion/Advice/`, `Recursion/Rpm/`, `Recursion/Rom/` | The transfer to stored bits, and the random-permutation model's logs. |
+| `Recursion/Advice/`, `Recursion/Rpm/`, `Recursion/Rom/` | The transfer to stored bits, and the random-permutation model's logs; leanVM's transfer to the random-oracle model with one bound on each run's queries and checking (`Rpm/Joint.lean`). |
+| `Recursion/QueryCost.lean` | `QueryCostThenAtMost` through binds, maps and simulations. |
 | `Recursion/NodeExtractor/` | The verifier's phases in state-passing form, compiled and priced; the node extractor and its price; the size of an accepted proof. |
 | `Recursion/Prepare/` | The preparation as an oracle program: the sponge with a call for each block, the hashing of a list, the program, its value at Keccak-f (`preparedWith_keccakF`), its price and its calls (`preparationPrice_le`, `preparationCalls_le`). |
 | `Recursion/KeccakPrice/` | A program for Keccak-f[1600] on the cost machine, that it computes `keccakF1600` (`keccakFProgram_computes`) and its price, at most 13,196 steps (`keccakFProgram_price`): a ceiling for the price of a call. |

@@ -41,11 +41,13 @@ queries as `B`.
 membership and proof games, an event of the salt, the records and the check's answers that asks the
 records to have at most `w` evaluations has in the preset experiment at most its probability in the
 experiment without preset edges (`saltedExperiment`) for the simulation of the list, over a uniform
-salt (`simulatedExperiment`), plus `presetBadBound P₀ (Q + w)`:
+salt (`simulatedExperiment`), plus `presetBadBound P₀ e`:
 
-  `2P₀(1 + 2^-1000)·2^-256 + (2eP₀ + 7e²)·2^-512 + e·2^-760`, `e = Q + w`,
+  `2P₀(1 + 2^-1000)·2^-256 + (2eP₀ + 7e²)·2^-512 + e·2^-760`,
 
-for `P₀ + Q + w ≤ 2^590`. The bad event is that the edges `π` fixes in the run without preset edges
+for an adversary whose calls of `π` and `π⁻¹` and the evaluations of checking its records are
+together at most `e` on every run (`QueryCostThenAtMost`), and `P₀ + e ≤ 2^590`. The bad event is
+that the edges `π` fixes in the run without preset edges
 meet the list in an input or an output. Its probability is bounded through the chains of the
 challenger: every Keccak-256 input of the four checks starts with the salt or the seed, and every
 direct call of Keccak-f[1600] has the seed in lanes `0` to `3` and capacity zero, or keeps the
@@ -55,7 +57,7 @@ input in the seed's root set, a fresh forward answer whose capacity is that of a
 input in use or of the query itself, a fresh inverse answer of capacity zero or of an answer in use,
 and a fresh answer that is a preset point.
 
-**The four bounds** (`SaltedLocalGamesPreset`): with `e = Q + w`, the preset experiment's
+**The four bounds** (`SaltedLocalGamesPreset`): for such an adversary, the preset experiment's
 probability of each game is at most its bound without advice at `e` (`idealCollisionBound`,
 `idealZeroTestBound` at the game's density) plus `presetBadBound P₀ e`.
 
@@ -66,7 +68,7 @@ zero-testing bound, plus `2·2^-256`, is at most `zeroTestBound δ S e`, the hyp
 transfer theorem of Coretti, Dodis and Guo (CRYPTO 2018, Theorem 1, part 2; `AdviceTransfer` in
 `RecursionStatement/Advice.lean`: a game `ε'`-secure with `P ≥ 6(S + 2 log₂ γ⁻¹)·T` preset edges,
 `T` the queries of the second stage and the challenger together, is `(2ε' + 2γ)`-secure against
-`S` bits of advice), at `γ = 2^-256` and `T = e = Q + w`, makes of the four bounds, for
+`S` bits of advice), at `γ = 2^-256` and `T = e`, makes of the four bounds, for
 `6(S + 512)e + e ≤ 2^590`, bounds against `S` bits of advice computed from the whole permutation
 before the salt is drawn; with this comparison they are within the hypothesis's at the collision,
 batching, membership and proof games (`SaltedLocalGamesAdvice` in
@@ -142,31 +144,33 @@ noncomputable def presetBadBound (P₀ e : ℝ≥0∞) : ℝ≥0∞ :=
 /-! ## Lemma S1 -/
 
 /-- **Lemma S1: the list is simulated up to the bad event.** For every salted guest, consistent
-list `E₀` of at most `P₀` edges, adversary of at most `Q` calls of `π` and `π⁻¹` on every salt and
-seed, and `w` with `P₀ + Q + w ≤ 2^590`, for the check of the collision, batching, membership or
+list `E₀` of at most `P₀` edges, adversary whose calls of `π` and `π⁻¹` and the evaluations of
+checking its records are together at most `e` on every run, on every salt and seed, and `w`, with
+`P₀ + e ≤ 2^590`, for the check of the collision, batching, membership or
 proof game and every event of the salt, the records and the check's answers, the records have at
 most `w` evaluations and the event holds in the preset experiment with probability at most the same
 in the experiment without preset edges for the simulation of the list, over a uniform salt, plus
-`presetBadBound P₀ (Q + w)`. -/
+`presetBadBound P₀ e`. -/
 def PresetEdgesSimulated : Prop :=
   ∀ (G : SaltedGuest) (E₀ : Common.PermutationEdges KeccakState) (P₀ : ℕ),
     Common.IsPartialPerm E₀ → E₀.length ≤ P₀ →
-    ∀ (B : Salt × Digest → OracleComp Common.RandomPermutationOracles Records) (Q : ℕ),
-      (∀ x, Common.QueryCostAtMost (B x) Common.permutationCallCost Q) →
-    ∀ (w : ℕ), P₀ + (Q + w) ≤ 2 ^ 590 →
+    ∀ (B : Salt × Digest → OracleComp Common.RandomPermutationOracles Records) (e : ℕ),
+      (∀ x, QueryCostThenAtMost (B x) Common.permutationCallCost (fun r ↦ r.evaluations G) e) →
+    ∀ (w : ℕ), P₀ + e ≤ 2 ^ 590 →
     ∀ check ∈ [collisionCheck G, batchingCheck G, matrixCheck G, proofCheck G],
     ∀ ev : Salt → Records → Log → Prop,
       Pr{let z ← presetExperiment G E₀ B w check}[
           z.2.1.evaluations G ≤ w ∧ ev z.1 z.2.1 z.2.2.2] ≤
         Pr{let z ← simulatedExperiment G E₀ B w check}[
           z.2.1.1.evaluations G ≤ w ∧ ev z.1 z.2.1.1 z.2.1.2.2] +
-        presetBadBound P₀ ((Q + w : ℕ) : ℝ≥0∞)
+        presetBadBound P₀ (e : ℝ≥0∞)
 
 /-! ## The four bounds -/
 
 /-- **Four local games from preset edges**: for every salted guest, consistent list `E₀` of at
-most `P₀` edges, adversary of at most `Q` calls of `π` and `π⁻¹` on every salt and seed, and `w`
-with `P₀ + Q + w ≤ 2^590`, with `e = Q + w`, the records have at most `w` evaluations and win the
+most `P₀` edges, adversary whose calls of `π` and `π⁻¹` and the evaluations of checking its
+records are together at most `e` on every run, on every salt and seed, and `w`, with
+`P₀ + e ≤ 2^590`, the records have at most `w` evaluations and win the
 collision game with probability at most `idealCollisionBound e + presetBadBound P₀ e`, the batching
 game at most `idealZeroTestBound batchingError e + presetBadBound P₀ e`, the membership game at
 most `idealZeroTestBound membershipError e + presetBadBound P₀ e`, and the game of a proof's
@@ -174,10 +178,9 @@ challenge groups at most `idealZeroTestBound proofError e + presetBadBound P₀ 
 def SaltedLocalGamesPreset : Prop :=
   ∀ (G : SaltedGuest) (E₀ : Common.PermutationEdges KeccakState) (P₀ : ℕ),
     Common.IsPartialPerm E₀ → E₀.length ≤ P₀ →
-    ∀ (B : Salt × Digest → OracleComp Common.RandomPermutationOracles Records) (Q : ℕ),
-      (∀ x, Common.QueryCostAtMost (B x) Common.permutationCallCost Q) →
-    ∀ (w : ℕ), P₀ + (Q + w) ≤ 2 ^ 590 →
-      let e : ℝ≥0∞ := ((Q + w : ℕ) : ℝ≥0∞)
+    ∀ (B : Salt × Digest → OracleComp Common.RandomPermutationOracles Records) (e : ℕ),
+      (∀ x, QueryCostThenAtMost (B x) Common.permutationCallCost (fun r ↦ r.evaluations G) e) →
+    ∀ (w : ℕ), P₀ + e ≤ 2 ^ 590 →
       Pr{let z ← presetExperiment G E₀ B w (collisionCheck G)}[
           z.2.1.evaluations G ≤ w ∧
             WinsCollisionWith (lookH z.2.2.2) (lookF z.2.2.2) G z.1 z.2.1.collisions] ≤

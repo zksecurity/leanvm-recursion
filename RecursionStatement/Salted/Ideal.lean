@@ -12,6 +12,7 @@ public import RecursionStatement.Salted.Generic
 public import RecursionStatement.Salted.Checks
 public import RecursionStatement.Salted.Statement
 public import RecursionStatement.Ideal
+public import RecursionStatement.QueryCost
 
 /-!
 # The salted local games against an ideal permutation
@@ -33,13 +34,15 @@ a salt and a number of evaluations `w`:
 
 The event is that the records' evaluations are at most `w` and the game is won at the answers the
 check was given (`RecursionStatement/Salted/Generic.lean`; with Keccak's answers these are the
-games of `RecursionStatement/Salted/Games.lean`, `SaltedGamesWithAnswersAtKeccak`). An adversary
-of `Q` calls of `π` and `π⁻¹` and the check together call `π` at most `Q + w` times: the seed's
-hash is counted twice in `Records.evaluations`, once for the experiment's first step and once for
-the check's.
+games of `RecursionStatement/Salted/Games.lean`, `SaltedGamesWithAnswersAtKeccak`).
 
-**The four end statements**, for every guest, adversary of at most `Q` calls of `π` and `π⁻¹` on
-every input, `w` and salt, with `e = Q + w`:
+**The adversaries** are bounded on every run: on every input, whatever `π` and `π⁻¹` answer, the
+adversary's calls of `π` and `π⁻¹` and the evaluations of checking the records it outputs
+(`Records.evaluations`) are together at most `e` (`QueryCostThenAtMost`). The adversary and the
+check then call `π` at most `e` times on every run: the seed's hash is counted twice in
+`Records.evaluations`, once for the experiment's first step and once for the check's.
+
+**The four end statements**, for every guest, adversary of this kind, `w` and salt:
 
 * `SaltedCollisionRpm`: the collision game, at most `idealCollisionBound e`,
   `e²·2^-256 + e²·2^-508`;
@@ -53,14 +56,13 @@ every input, `w` and salt, with `e = Q + w`:
 
 A bound for every salt is a bound for a uniformly random salt.
 
-**The hypothesis at these games** (`SaltedLocalGamesRpm`): with `e = Q + w` and any bit length `S`,
-the four probabilities are at most `collisionBound S e` and `zeroTestBound δ S e` at the game's
-density. It follows from the four end
-statements and the comparison of the bounds
+**The hypothesis at these games** (`SaltedLocalGamesRpm`): at any bit length `S`, the four
+probabilities are at most `collisionBound S e` and `zeroTestBound δ S e` at the game's density. It
+follows from the four end statements and the comparison of the bounds
 (`IdealBoundsWithinHypothesis`): each ideal bound is at most the hypothesis's bound at the same
-`e` and every `S`. In the hypothesis `e` is a program's budget over the steps of one evaluation plus
-the most evaluations of checking its records; here `Q` is the adversary's calls of `π` and `π⁻¹` and
-`w` bounds the evaluations of checking its records.
+`e` and every `S`. In the hypothesis `e` is a program's budget over the steps of one evaluation,
+its calls and the evaluations of checking its records together; here it is the adversary's calls of
+`π` and `π⁻¹` and the evaluations of checking its records, together on every run.
 
 **The list read off the queries.** In the experiment of the proof game a list can be read off the
 adversary's queries instead of its records: the messages whose keyed input under the seed is among
@@ -149,58 +151,62 @@ noncomputable def idealZeroTestBound (δ e : ℝ≥0∞) : ℝ≥0∞ :=
 
 /-! ## The end statements -/
 
-/-- **The collision game against an ideal permutation**: for every salted guest, adversary of at
-most `Q` calls of `π` and `π⁻¹` on every salt and seed, `w` and salt, the records have at most `w`
-evaluations and win the collision game at the answers of their check with probability at most
-`(Q + w)²·2^-256 + (Q + w)²·2^-508`. It is at most `collisionBound S (Q + w)`, the hypothesis's
-bound, for every `S`. -/
+/-- **The collision game against an ideal permutation**: for every salted guest, adversary whose
+calls of `π` and `π⁻¹` and the evaluations of checking its records are together at most `e` on
+every run, on every salt and seed, `w` and salt, the records have at most `w` evaluations and win
+the collision game at the answers of their check with probability at most
+`e²·2^-256 + e²·2^-508`. It is at most `collisionBound S e`, the hypothesis's bound, for every
+`S`. -/
 def SaltedCollisionRpm : Prop :=
   ∀ (G : SaltedGuest) (B : Salt × Digest → OracleComp Common.RandomPermutationOracles Records)
-    (Q : ℕ), (∀ x, Common.QueryCostAtMost (B x) Common.permutationCallCost Q) →
+    (e : ℕ), (∀ x, QueryCostThenAtMost (B x) Common.permutationCallCost
+      (fun r ↦ r.evaluations G) e) →
     ∀ (w : ℕ) (salt : Salt),
       Pr{let z ← saltedExperiment G B salt w (collisionCheck G salt)}[
         z.1.1.evaluations G ≤ w ∧
           WinsCollisionWith (lookH z.1.2.2) (lookF z.1.2.2) G salt z.1.1.collisions] ≤
-        idealCollisionBound ((Q + w : ℕ) : ℝ≥0∞)
+        idealCollisionBound (e : ℝ≥0∞)
 
 /-- **The batching game against an ideal permutation**: as `SaltedCollisionRpm`, for the batching
-game, with the bound `(Q + w)·δ + 7(Q + w)²·2^-256 + (Q + w)²·2^-508` at the batching error `δ`,
-leanVM's `batchε 17`. It is at most `zeroTestBound batchingError S (Q + w)`, the hypothesis's bound,
-for every `S`. -/
+game, with the bound `e·δ + 7e²·2^-256 + e²·2^-508` at the batching error `δ`, leanVM's
+`batchε 17`. It is at most `zeroTestBound batchingError S e`, the hypothesis's bound, for every
+`S`. -/
 def SaltedBatchingRpm : Prop :=
   ∀ (G : SaltedGuest) (B : Salt × Digest → OracleComp Common.RandomPermutationOracles Records)
-    (Q : ℕ), (∀ x, Common.QueryCostAtMost (B x) Common.permutationCallCost Q) →
+    (e : ℕ), (∀ x, QueryCostThenAtMost (B x) Common.permutationCallCost
+      (fun r ↦ r.evaluations G) e) →
     ∀ (w : ℕ) (salt : Salt),
       Pr{let z ← saltedExperiment G B salt w (batchingCheck G salt)}[
         z.1.1.evaluations G ≤ w ∧
           WinsBatchingWith (lookH z.1.2.2) (lookF z.1.2.2) G salt z.1.1.batchings] ≤
-        idealZeroTestBound batchingError ((Q + w : ℕ) : ℝ≥0∞)
+        idealZeroTestBound batchingError (e : ℝ≥0∞)
 
 /-- **The membership game against an ideal permutation**: as `SaltedCollisionRpm`, for the
-membership game, with the bound `(Q + w)·δ + 7(Q + w)²·2^-256 + (Q + w)²·2^-508` at the membership
-error `δ`. It is at most `zeroTestBound membershipError S (Q + w)`, the hypothesis's bound, for
-every `S`. -/
+membership game, with the bound `e·δ + 7e²·2^-256 + e²·2^-508` at the membership error `δ`. It
+is at most `zeroTestBound membershipError S e`, the hypothesis's bound, for every `S`. -/
 def SaltedMembershipRpm : Prop :=
   ∀ (G : SaltedGuest) (B : Salt × Digest → OracleComp Common.RandomPermutationOracles Records)
-    (Q : ℕ), (∀ x, Common.QueryCostAtMost (B x) Common.permutationCallCost Q) →
+    (e : ℕ), (∀ x, QueryCostThenAtMost (B x) Common.permutationCallCost
+      (fun r ↦ r.evaluations G) e) →
     ∀ (w : ℕ) (salt : Salt),
       Pr{let z ← saltedExperiment G B salt w (matrixCheck G salt)}[
         z.1.1.evaluations G ≤ w ∧
           WinsMembershipWith (lookH z.1.2.2) (lookF z.1.2.2) G salt z.1.1.matrices] ≤
-        idealZeroTestBound membershipError ((Q + w : ℕ) : ℝ≥0∞)
+        idealZeroTestBound membershipError (e : ℝ≥0∞)
 
 /-- **The game of a proof's challenge groups against an ideal permutation**: as
 `SaltedCollisionRpm`, for the game of a proof's challenge groups, with the bound
-`(Q + w)·δ + 7(Q + w)²·2^-256 + (Q + w)²·2^-508` at the density `δ = proofError`, `2^-128`. It is at
-most `zeroTestBound proofError S (Q + w)`, the hypothesis's bound, for every `S`. -/
+`e·δ + 7e²·2^-256 + e²·2^-508` at the density `δ = proofError`, `2^-128`. It is at most
+`zeroTestBound proofError S e`, the hypothesis's bound, for every `S`. -/
 def SaltedProofRpm : Prop :=
   ∀ (G : SaltedGuest) (B : Salt × Digest → OracleComp Common.RandomPermutationOracles Records)
-    (Q : ℕ), (∀ x, Common.QueryCostAtMost (B x) Common.permutationCallCost Q) →
+    (e : ℕ), (∀ x, QueryCostThenAtMost (B x) Common.permutationCallCost
+      (fun r ↦ r.evaluations G) e) →
     ∀ (w : ℕ) (salt : Salt),
       Pr{let z ← saltedExperiment G B salt w (proofCheck G salt)}[
         z.1.1.evaluations G ≤ w ∧
           WinsProofWith (lookH z.1.2.2) (lookF z.1.2.2) G salt z.1.1.proofs] ≤
-        idealZeroTestBound proofError ((Q + w : ℕ) : ℝ≥0∞)
+        idealZeroTestBound proofError (e : ℝ≥0∞)
 
 /-! ## The hypothesis at these games -/
 
@@ -212,16 +218,17 @@ def IdealBoundsWithinHypothesis : Prop :=
     idealCollisionBound e ≤ collisionBound S e ∧ idealZeroTestBound δ e ≤ zeroTestBound δ S e
 
 /-- **The hypothesis of salted aggregation's soundness at the four games, against an ideal
-permutation**: for every salted guest, adversary of at most `Q` calls of `π` and `π⁻¹` on every salt
-and seed, `w`, salt and `S`, with `e = Q + w`, the records have at most `w` evaluations and win the
+permutation**: for every salted guest, adversary whose calls of `π` and `π⁻¹` and the evaluations
+of checking its records are together at most `e` on every run, on every salt and seed, `w`, salt
+and `S`, the records have at most `w` evaluations and win the
 collision game with probability at most `collisionBound S e`, the batching game at most
 `zeroTestBound batchingError S e`, the membership game at most `zeroTestBound membershipError S e`,
 and the game of a proof's challenge groups at most `zeroTestBound proofError S e`. -/
 def SaltedLocalGamesRpm : Prop :=
   ∀ (G : SaltedGuest) (B : Salt × Digest → OracleComp Common.RandomPermutationOracles Records)
-    (Q : ℕ), (∀ x, Common.QueryCostAtMost (B x) Common.permutationCallCost Q) →
+    (e : ℕ), (∀ x, QueryCostThenAtMost (B x) Common.permutationCallCost
+      (fun r ↦ r.evaluations G) e) →
     ∀ (w : ℕ) (salt : Salt) (S : ℕ),
-      let e : ℝ≥0∞ := ((Q + w : ℕ) : ℝ≥0∞)
       Pr{let z ← saltedExperiment G B salt w (collisionCheck G salt)}[
           z.1.1.evaluations G ≤ w ∧
             WinsCollisionWith (lookH z.1.2.2) (lookF z.1.2.2) G salt z.1.1.collisions] ≤

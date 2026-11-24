@@ -24,7 +24,7 @@ import Recursion.SecondDigest.Duplex
 * the game's event monotone in the answers (`winsProofWith_mono`): the answers under the seed agree
   on the listed inputs where the game answers them, so the list's table, the read history and the
   listed roots are the same with more answers (`listedRoots_mono`);
-* the bound on the ordered log of at most `N = Q + w` queries, `N · (2^-128 + 6N/2^256)`
+* the bound on the ordered log of at most `N = e` queries, `N · (2^-128 + 6N/2^256)`
   (`prob_winsProof_le`), within `idealZeroTestBound proofError N` with the transfer's term.
 -/
 
@@ -177,16 +177,13 @@ theorem winsProofWith_mono {H H' : Bytes → Option Digest} {F F' : KeccakState 
 
 /-- **The game of a proof's challenge groups against an ideal permutation.** -/
 theorem saltedProofRpm : SaltedProofRpm := by
-  intro G B Q hB w salt
-  have h := saltedExperiment_le G B Q hB w salt (proofCheck G salt) (cost_proofCheck' G salt)
+  intro G B e hB w salt
+  have h := saltedExperiment_le G B e hB w salt (proofCheck G salt) (cost_proofCheck' G salt)
     (duplexVm_proofCheck G salt)
     (fun r ℓ ↦ WinsProofWith (lookH ℓ) (lookF ℓ) G salt r.proofs)
     (fun _ _ _ hH hF hw ↦ winsProofWith_mono hH hF hw)
-    (((Q + w : ℕ) : ℝ≥0∞) * (proofError + ((6 * (Q + w) : ℕ) : ℝ≥0∞) / 2 ^ 256))
-    (fun A QA hA V QV hV hle ↦ prob_winsProof_le G salt (fun a : Records × Unit × Log ↦ a.1.proofs)
-      _ (Q + w)
-      ((isTotalQueryBound_bind hA fun a ↦
-        (isQueryBound_map_iff (V a) _ QV _ _).mpr (hV a)).mono hle))
+    ((e : ℝ≥0∞) * (proofError + ((6 * e : ℕ) : ℝ≥0∞) / 2 ^ 256))
+    (fun A V hAV ↦ prob_winsProof_le G salt (fun a : Records × Unit × Log ↦ a.1.proofs) _ e hAV)
   exact h.trans (idealZeroTestBound_le _ (by norm_num) _)
 
 end Recursion.Salted

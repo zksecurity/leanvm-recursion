@@ -19,18 +19,23 @@ empty.
 
 **`average_le_idealAdvantage`**: for a game on the whole records, a call price `c ≥ 1`, a time and
 a number of bits, `𝔼[f | game.advantageFor G c f time bits] ≤
-localGame.idealAdvantage G (time / (c + 1) + time / c) (bits + 1)`.
+localGame.idealAdvantage G (time / c) (bits + 1)`.
 
 The programs of at most `bits` bits are finitely many (`finite_programs`: a program's code
 determines it), so for each permutation one of them attains the advantage (`advantageFor_attained`).
 The ideal adversary (`bestAdversary`) stores that program's code with a marker after it, `bits + 1`
 bits (`programBits`, from which `programOfBits` recovers the program); after the salt it runs the
 program's first round, then the rest of its run with its calls asked of the permutation
-(`continueComp`, at most `time / (c + 1)` of them, a call costing at least `c + 1` steps), and
-outputs the records of the output the run returns if its check is within the time. Its checking is
-`time / c`, the most evaluations at `c` steps each within the time. On every permutation and salt
-where the stored program's checked output wins, the adversary outputs the records of the same
-output (`simulateQ_continueComp`), so the ideal advantage is at least the average.
+(`continueComp`) within `time - c · seedEvaluations G` steps, and outputs the records of the output
+the run returns if its check is within the time, and no records otherwise. A checked output's
+evaluations are at least the seed's (`seedEvaluations_le`), so its run ends within those steps. On
+every run, the adversary's calls, each costing the run at least `c + 1` steps, and the evaluations
+of checking its records are together at most `time / c` (`idealRun_then`): a checked output's run
+and its check take at most `time` steps at `c` steps an evaluation, and an output not checked has
+the seed's evaluations, which the steps left after the last call cover. On every permutation and
+salt where the stored program's checked output wins, the adversary outputs the records of the same
+output (`simulateQ_continueComp`), so the ideal advantage is at least the average. Where
+`time < c · seedEvaluations G` no output is checked and the average is zero.
 -/
 
 namespace Recursion.Bounded
@@ -193,6 +198,18 @@ theorem advantageFor_attained (game : Game) (G : SaltedGuest) (c : ℕ) (f : Per
 /-- Records with nothing in them. -/
 def noRecords : Records := ⟨[], ⟨[], []⟩, [], []⟩
 
+/-- **Every check evaluates the seed.** -/
+theorem seedEvaluations_le (G : SaltedGuest) (r : Records) :
+    seedEvaluations G ≤ r.evaluations G := by
+  obtain ⟨c, p, b, m⟩ := r
+  rw [evaluations_parts]
+  omega
+
+theorem evaluations_noRecords (G : SaltedGuest) : noRecords.evaluations G = seedEvaluations G := by
+  unfold noRecords
+  rw [evaluations_parts]
+  simp
+
 variable {G : SaltedGuest} {game : Game} {localGame : LocalGame}
 
 /-- **The records a run returns**: of the output it returns, if the output's check is within the
@@ -214,18 +231,45 @@ noncomputable def idealRun (embedding : GameOnRecords G game localGame) (c time 
   let P := programOfBits bits stored
   match runMachineProgram P time (encodeValue input) with
   | none => pure noRecords
-  | some first => finishRecords embedding c time <$> continueComp P c time time (time + 1) first
+  | some first => finishRecords embedding c time <$>
+      continueComp P c (time - c * seedEvaluations G) time (time + 1) first
 
-theorem idealRun_cost (embedding : GameOnRecords G game localGame) (c time bits : ℕ)
-    (stored : BitVec (bits + 1)) (input : Salt × Digest) :
-    Common.QueryCostAtMost (idealRun embedding c time bits stored input) (fun _ ↦ 1)
-      (time / (c + 1)) := by
+/-- **The run's calls and the evaluations of checking its records are together at most
+`time / c`**, where `c · seedEvaluations G ≤ time`. -/
+theorem idealRun_then (embedding : GameOnRecords G game localGame) {c : ℕ} (hc : 1 ≤ c)
+    {time : ℕ} (hS : c * seedEvaluations G ≤ time) (bits : ℕ) (stored : BitVec (bits + 1))
+    (input : Salt × Digest) :
+    QueryCostThenAtMost (idealRun embedding c time bits stored input) (fun _ ↦ 1)
+      (fun r ↦ r.evaluations G) (time / c) := by
+  have hS' : seedEvaluations G ≤ time / c :=
+    (Nat.le_div_iff_mul_le hc).mpr (by rw [Nat.mul_comm]; exact hS)
   unfold idealRun
   dsimp only
   split
-  · trivial
-  · exact Common.isWeightBound_map _ ((continueComp_cost _ _ _ _ _ _).mono
-      (Nat.div_le_div_right (Nat.sub_le _ _)))
+  · show noRecords.evaluations G ≤ time / c
+    rw [evaluations_noRecords]
+    exact hS'
+  · refine (QueryCostThenAtMost.map_iff _).mpr ((continueComp_then _ hc time
+      (seedEvaluations G) time _ (fun o ↦ ?_) _ _).mono (max_le (Nat.div_le_div_right
+        (Nat.sub_le _ _)) hS'))
+    simp only [Function.comp]
+    rcases o with _ | ⟨result, steps⟩
+    · left
+      simp only [finishRecords, evaluations_noRecords, le_refl]
+    · simp only [finishRecords]
+      split
+      · rename_i output _
+        split
+        · rename_i hle
+          right
+          refine ⟨result, steps, rfl, ?_⟩
+          refine (embedding.evaluations_le output).trans ((Nat.le_div_iff_mul_le hc).mpr ?_)
+          rw [Nat.mul_comm]
+          omega
+        · left
+          rw [evaluations_noRecords]
+      · left
+        rw [evaluations_noRecords]
 
 open Classical in
 /-- **The best program at a permutation**: one that attains the advantage. -/
@@ -237,23 +281,20 @@ noncomputable def bestProgram (game : Game) (G : SaltedGuest) (c time bits : ℕ
 
 /-- **The ideal adversary of the best programs**: it stores the best program at the permutation and
 runs it. -/
-noncomputable def bestAdversary (embedding : GameOnRecords G game localGame) (c time bits : ℕ) :
-    IdealAdversary G ((time / (c + 1) + time / c : ℕ) : ℝ≥0∞) (bits + 1) where
+noncomputable def bestAdversary (embedding : GameOnRecords G game localGame) {c : ℕ} (hc : 1 ≤ c)
+    {time : ℕ} (hS : c * seedEvaluations G ≤ time) (bits : ℕ) :
+    IdealAdversary G (time / c) (bits + 1) where
   store π := programBits bits (bestProgram game G c time bits π)
   compute := idealRun embedding c time bits
-  calls := time / (c + 1)
-  calls_le := idealRun_cost embedding c time bits
-  checking := time / c
-  queries_le := le_rfl
+  queries_le := idealRun_then embedding hc hS bits
 
 /-- **Where the best program's checked output wins, the adversary's output wins the local game.** -/
 theorem bestAdversary_wins (embedding : GameOnRecords G game localGame) {c : ℕ} (hc : 1 ≤ c)
-    (time bits : ℕ) (hne : ∃ P : OracleProgram, P.bits ≤ bits) (π : Equiv.Perm KeccakState)
-    (salt : Salt)
+    {time : ℕ} (hS : c * seedEvaluations G ≤ time) (bits : ℕ)
+    (hne : ∃ P : OracleProgram, P.bits ≤ bits) (π : Equiv.Perm KeccakState) (salt : Salt)
     (h : ∃ output ∈ (bestProgram game G c time bits π).checkedOutputFor G game c (⇑π) salt time,
       game.Wins (⇑π) salt output) :
-    ∃ records ∈ (bestAdversary embedding c time bits).output π salt,
-      localGame.WonFor G (⇑π) salt records := by
+    localGame.WonFor G (⇑π) salt ((bestAdversary embedding hc hS bits).output π salt) := by
   obtain ⟨output, hr, hwin⟩ := h
   have hspec := Classical.choose_spec (advantageFor_attained game G c (⇑π) time bits hne)
   have hbest : bestProgram game G c time bits π =
@@ -277,8 +318,12 @@ theorem bestAdversary_wins (embedding : GameOnRecords G game localGame) {c : ℕ
   unfold OracleProgram.run at hrun
   obtain ⟨first, hfirst, hrest⟩ := Option.bind_eq_some_iff.mp hrun
   have hcont := continues_of_continueRun P c (⇑π) time (time + 1) first _ hrest
-  have hsim := simulateQ_continueComp π hcont time time (time + 1) (by simp only; omega)
-    (by simp only; omega) (by simp only; omega)
+  -- the checked output's evaluations are at least the seed's, so its run ends within
+  -- `time - c · seedEvaluations G` steps
+  have hseedle : c * seedEvaluations G ≤ c * game.evaluations output' :=
+    Nat.mul_le_mul_left _ ((seedEvaluations_le G _).trans (embedding.evaluations_le output'))
+  have hsim := simulateQ_continueComp π hcont (time - c * seedEvaluations G) time (time + 1)
+    (by simp only; omega) (by simp only; omega) (by simp only; omega)
   -- The adversary's output.
   have hseed : Id.run (keccak256With (fun s ↦ pure (π s)) (digestBytes salt ++ ivInput G.program)) =
       seedUnder G (⇑π) salt := rfl
@@ -293,19 +338,11 @@ theorem bestAdversary_wins (embedding : GameOnRecords G game localGame) {c : ℕ
     simp only [map_pure, finishRecords, hdec]
     rw [ite_eq_left hle]
     rfl
-  have hcheck : (embedding.lift output').evaluations G ≤ time / c := by
-    refine (embedding.evaluations_le output').trans ((Nat.le_div_iff_mul_le hc).mpr ?_)
-    rw [Nat.mul_comm]
-    omega
-  refine ⟨embedding.lift output', ?_, embedding.wins _ _ _ hwin⟩
-  show (if (Id.run (simulateQ (permutationImpl π) (idealRun embedding c time bits
-      (programBits bits P) (salt, Id.run (keccak256With (fun s ↦ pure (π s))
-        (digestBytes salt ++ ivInput G.program))))) : Records).evaluations G ≤ time / c then
-      some (Id.run (simulateQ (permutationImpl π) (idealRun embedding c time bits
-        (programBits bits P) (salt, Id.run (keccak256With (fun s ↦ pure (π s))
-          (digestBytes salt ++ ivInput G.program))))) : Records)
-      else none) = some (embedding.lift output')
-  rw [hseed, hrec, ite_eq_left hcheck]
+  show localGame.WonFor G (⇑π) salt (Id.run (simulateQ (permutationImpl π)
+    (idealRun embedding c time bits (programBits bits P) (salt, Id.run (keccak256With
+      (fun s ↦ pure (π s)) (digestBytes salt ++ ivInput G.program))))))
+  rw [hseed, hrec]
+  exact embedding.wins _ _ _ hwin
 
 /-! ## The average -/
 
@@ -357,18 +394,44 @@ theorem average_eq (game : Game) (G : SaltedGuest) (c time bits : ℕ)
   unfold permutationAverage
   rw [Finset.sum_congr rfl fun π _ ↦ hadv π]
 
+/-- **A checked output's run and check fit in the time**, so its check's seed does. -/
+theorem seed_le_of_checked (embedding : GameOnRecords G game localGame) {P : OracleProgram}
+    {c : ℕ} {f : Permutation} {salt : Salt} {time : ℕ} {output : game.Output}
+    (h : output ∈ P.checkedOutputFor G game c f salt time) : c * seedEvaluations G ≤ time := by
+  have h' : P.checkedOutputFor G game c f salt time = some output := h
+  unfold OracleProgram.checkedOutputFor at h'
+  obtain ⟨⟨result, steps⟩, -, h'⟩ := Option.bind_eq_some_iff.mp h'
+  obtain ⟨output', -, h'⟩ := Option.bind_eq_some_iff.mp h'
+  obtain ⟨⟨⟩, hguard, h'⟩ := Option.bind_eq_some_iff.mp h'
+  have hle : steps + c * game.evaluations output' ≤ time := by
+    unfold guard at hguard
+    split at hguard
+    · assumption
+    · cases hguard
+  have := Nat.mul_le_mul_left c
+    ((seedEvaluations_le G _).trans (embedding.evaluations_le output'))
+  omega
+
 /-- **The average advantage over a uniformly random permutation is at most the ideal advantage**
-of the local game, at `time / (c + 1) + time / c` queries and `bits + 1` stored bits. -/
+of the local game, at `time / c` queries and `bits + 1` stored bits. -/
 theorem average_le_idealAdvantage (embedding : GameOnRecords G game localGame) {c : ℕ}
     (hc : 1 ≤ c) (time bits : ℕ) :
     𝔼[f | game.advantageFor G c f time bits] ≤
-      localGame.idealAdvantage G ((time / (c + 1) + time / c : ℕ) : ℝ≥0∞) (bits + 1) := by
-  by_cases hne : ∃ P : OracleProgram, P.bits ≤ bits
-  · rw [average_eq game G c time bits hne]
-    exact le_iSup_of_le (bestAdversary embedding c time bits) (uniformProbability_mono fun x hx ↦
-      bestAdversary_wins embedding hc time bits hne x.1 x.2 hx)
-  · have h0 : ∀ f : Permutation, game.advantageFor G c f time bits = 0 := fun f ↦
-      le_antisymm (iSup₂_le fun P hP ↦ absurd ⟨P, hP⟩ hne) bot_le
+      localGame.idealAdvantage G (time / c) (bits + 1) := by
+  by_cases hS : c * seedEvaluations G ≤ time
+  · by_cases hne : ∃ P : OracleProgram, P.bits ≤ bits
+    · rw [average_eq game G c time bits hne]
+      exact le_iSup_of_le (bestAdversary embedding hc hS bits)
+        (uniformProbability_mono fun x hx ↦ bestAdversary_wins embedding hc hS bits hne x.1 x.2 hx)
+    · have h0 : ∀ f : Permutation, game.advantageFor G c f time bits = 0 := fun f ↦
+        le_antisymm (iSup₂_le fun P hP ↦ absurd ⟨P, hP⟩ hne) bot_le
+      simp only [permutationAverage, h0, Finset.sum_const_zero, ENNReal.zero_div, zero_le]
+  · -- no output is checked within the time
+    have h0 : ∀ f : Permutation, game.advantageFor G c f time bits = 0 := fun f ↦
+      le_antisymm (iSup₂_le fun P _ ↦ le_of_eq (le_antisymm
+        ((uniformProbability_mono (Q := fun _ ↦ False) fun salt ⟨_, ho, _⟩ ↦
+          hS (seed_le_of_checked embedding ho)).trans (le_of_eq (by
+            unfold uniformProbability; simp))) bot_le)) bot_le
     simp only [permutationAverage, h0, Finset.sum_const_zero, ENNReal.zero_div, zero_le]
 
 end Recursion.Bounded

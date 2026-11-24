@@ -131,7 +131,8 @@ theorem prEvent_goodRun_not_good_le (G : SaltedGuest) (E₀ : PermutationEdges K
         exact (prEvent_le_one ..).trans le_self_add
       rw [ind_of_not (not_not.mpr hb₂), zero_add]
       have hlen₂ := length_preset_run_le E₀ _ Q (hB _) hz₂
-      have h := prEvent_check_not_good_le hshape P₀ e hE w salt z₂.1 (L₁ := z₁.2) hz₁
+      have h := prEvent_check_not_good_le hshape P₀ e hE w salt z₂.1 (w - 2 * seedBlocks G)
+        (fun _ ↦ by omega) (L₁ := z₁.2) hz₁
         (suffix_of_mem_support_preset E₀ _ hz₂)
         (simulateQ_run_preservesInv _ _ (preservesInv_isPartialPerm_preset E₀) _ _ hpp₁ z₂ hz₂)
         hb₂ (by omega)
