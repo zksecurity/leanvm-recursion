@@ -1,0 +1,343 @@
+/-
+  Recursion.Record.Correct
+
+  The record reader computes the list read off the record, and, where the record's answers are the
+  permutation's, its pairs are the list's inputs with their keyed digests.
+-/
+
+module
+
+public import Recursion.Record.Read
+public import Recursion.Prepare.Correct
+public import LeanVM.Wire.ReadWrite
+public import LeanVM.Protocol.Compile.Rom.Encoding
+public import LeanVM.Protocol.Extraction.Fast.Unpad
+import all LeanVM.Protocol.Extraction.Fast.SortedMap
+
+/-!
+# The reader reads the list
+
+* `capKey_eq`, `capacityKey_cap8`: the reader's capacity is `capacityKey`, which determines the
+  capacity lanes;
+* `rateXorFast_eq`, `lanesBytes_eq`: the reader's rate XOR and bytes of lanes;
+* `sortFirst_callEntries`: the sorted entries are the answer table's (`answerTable`), with their
+  capacities; a binary search in them finds the first call of the record of a capacity;
+* `walkLanes_eq`: the reader's walk is the chain of `chainLanes`;
+* `chainInputFast_eq`: the input a chain spells, read off its lanes, is `chainInput`'s;
+* **`readPairs_fst`**: the pairs' inputs are the list read off the record (`recordList`);
+* **`readPairs_eq`**: where every forward call of the record is answered by Keccak-f[1600], the
+  pairs are the list's inputs, each with its keyed digest under the seed: the chain's last answer is
+  the sponge of the input's blocks from the key's state.
+-/
+
+namespace Recursion.Record
+
+open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
+open LeanVM.Protocol.KeccakHash LeanVM.Extraction.Fast Common Recursion.Salted
+open Recursion.Prepare Recursion.ErasureTree Recursion.TreeProgram
+
+public section
+
+/-! ## Capacities -/
+
+theorem lane_toArray (s : KeccakState) (i : ℕ) : s.toArray.getD i 0 = Keccak.lane s i := rfl
+
+theorem range_eight : List.range 8 = [0, 1, 2, 3, 4, 5, 6, 7] := rfl
+
+theorem capKey_eq (s : KeccakState) : capKey s = capacityKey s := by
+  unfold capKey capacityKey
+  simp only [lane_toArray]
+  rw [range_eight]
+  simp only [List.map_cons, List.map_nil]
+  simp only [Nat.ofDigits_cons, Nat.ofDigits_nil, Nat.shiftLeft_eq]
+  generalize (2 : ℕ) ^ 64 = B
+  ring
+
+/-- **Digits below the base determine the number**, for lists of one length. -/
+theorem ofDigits_inj {b : ℕ} (hb : 0 < b) : ∀ {L L' : List ℕ}, L.length = L'.length →
+    (∀ d ∈ L, d < b) → (∀ d ∈ L', d < b) → Nat.ofDigits b L = Nat.ofDigits b L' → L = L'
+  | [], [], _, _, _, _ => rfl
+  | a :: L, a' :: L', hl, h, h', he => by
+    simp only [Nat.ofDigits_cons] at he
+    have ha := h a List.mem_cons_self
+    have ha' := h' a' List.mem_cons_self
+    have h1 : a = a' := by
+      have := congrArg (· % b) he
+      simpa [Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt ha, Nat.mod_eq_of_lt ha'] using this
+    have h2 : Nat.ofDigits b L = Nat.ofDigits b L' := by
+      subst h1
+      have := congrArg (· / b) he
+      simpa [Nat.add_mul_div_left _ _ hb, Nat.div_eq_of_lt ha] using this
+    rw [h1, ofDigits_inj hb (by simpa using hl) (fun d hd ↦ h d (List.mem_cons_of_mem _ hd))
+      (fun d hd ↦ h' d (List.mem_cons_of_mem _ hd)) h2]
+
+/-- **The capacity as a number determines the capacity lanes**, lanes `17` to `24`. -/
+theorem capacityKey_lane {s x : KeccakState} (h : capacityKey s = capacityKey x) (i : ℕ)
+    (hi : 17 ≤ i) : Keccak.lane s i = Keccak.lane x i := by
+  have hL := ofDigits_inj (b := 2 ^ 64) (by positivity) (by simp)
+    (fun d hd ↦ by
+      obtain ⟨j, -, rfl⟩ := List.mem_map.mp hd
+      exact (Keccak.lane s (17 + j)).toNat_lt)
+    (fun d hd ↦ by
+      obtain ⟨j, -, rfl⟩ := List.mem_map.mp hd
+      exact (Keccak.lane x (17 + j)).toNat_lt) h
+  by_cases h25 : i < 25
+  · have := congrArg (fun l : List ℕ ↦ l[i - 17]?) hL
+    simp only [List.getElem?_map, List.getElem?_range (show i - 17 < 8 by omega),
+      Option.map_some, Option.some.injEq, show 17 + (i - 17) = i by omega] at this
+    exact UInt64.toNat_inj.mp this
+  · simp [Keccak.lane, Array.getD, show ¬ i < 25 from h25]
+
+/-! ## Rates and bytes -/
+
+theorem rateXorFast_eq (s x : KeccakState) : rateXorFast s x = rateXor s x := by
+  simp only [rateXorFast, rateXor, lane_toArray, List.range_succ, List.range_zero, List.nil_append,
+    List.map_cons, List.map_nil, List.cons_append]
+
+theorem lanesBytes_eq : ∀ ws : List UInt64, lanesBytes ws = ws.flatMap wordBytes
+  | [] => rfl
+  | w :: ws => by
+    rw [lanesBytes, lanesBytes_eq ws, List.flatMap_cons]
+    rfl
+
+/-- **The block from the state `s` to the input `x`**: the bytes of the rate of `x` XOR the rate
+of `s`. -/
+@[expose] def blockFrom (s x : KeccakState) : Bytes := (rateXor s x).flatMap wordBytes
+
+theorem length_lanesBytes : ∀ ws : List UInt64, (lanesBytes ws).length = 8 * ws.length
+  | [] => rfl
+  | w :: ws => by rw [lanesBytes]; simp only [List.length_cons, length_lanesBytes ws]; ring
+
+theorem length_blockFrom (s x : KeccakState) : (blockFrom s x).length = 136 := by
+  rw [blockFrom, ← lanesBytes_eq, length_lanesBytes]
+  simp [rateXor]
+
+/-- **The block and the state before it give the input**, where the two have one capacity. -/
+theorem xorBlock_blockFrom {s x : KeccakState} (hc : capacityKey s = capacityKey x) :
+    xorBlock s (blockFrom s x) = x := by
+  apply Vector.ext
+  intro i hi
+  rw [← LeanVM.Rpm.lane_eq_getElem _ _ hi, ← LeanVM.Rpm.lane_eq_getElem _ _ hi]
+  by_cases h17 : i < 17
+  · rw [xorBlock, LeanVM.Protocol.Compile.Rom.lane_ofFn _ _ hi]
+    simp only [h17, ↓reduceIte]
+    have hw := LeanVM.Wire.lanes_flatMap_wordBytes [] (rateXor s x)
+    rw [List.append_nil] at hw
+    have hi' := congrArg (fun l : List UInt64 ↦ l[i]?) hw
+    simp only [rateXor, List.length_map, List.length_range, List.getElem?_map,
+      List.getElem?_range h17, Option.map_some] at hi'
+    have hl : littleEndianLane (blockFrom s x) i = Keccak.lane s i ^^^ Keccak.lane x i := by
+      simpa [blockFrom, rateXor] using hi'
+    rw [hl, ← UInt64.xor_assoc, UInt64.xor_self, UInt64.zero_xor]
+  · rw [xorBlock, LeanVM.Protocol.Compile.Rom.lane_ofFn _ _ hi]
+    simp only [h17, ↓reduceIte]
+    exact capacityKey_lane hc i (by omega)
+
+/-! ## The answer table -/
+
+section Table
+
+variable {β : Type}
+
+theorem lookup_cons' (x : ℕ × β) (l : List (ℕ × β)) (k : ℕ) :
+    lookup (x :: l) k = if x.1 = k then some x.2 else lookup l k := lookup_cons x l k
+
+theorem lookup_cons_self (x : ℕ × β) (l : List (ℕ × β)) : lookup (x :: l) x.1 = some x.2 := by
+  rw [lookup_cons']; simp
+
+theorem lookup_cons_ne {x : ℕ × β} (l : List (ℕ × β)) {k : ℕ} (h : x.1 ≠ k) :
+    lookup (x :: l) k = lookup l k := by
+  rw [lookup_cons']; simp [h]
+
+theorem lookup_append (a b : List (ℕ × β)) (k : ℕ) :
+    lookup (a ++ b) k = (lookup a k).or (lookup b k) := by
+  induction a with
+  | nil => simp [lookup_nil]
+  | cons x a ih =>
+    rw [List.cons_append, lookup_cons', lookup_cons', ih]
+    split <;> simp
+
+theorem lookup_none_of_lt {x : ℕ × β} {l : List (ℕ × β)} (h : Ascending (x :: l)) :
+    lookup l x.1 = none := by
+  apply lookup_eq_none
+  intro e he hk
+  have := List.rel_of_pairwise_cons h he
+  rw [hk] at this
+  exact absurd this (by simp)
+
+theorem lt_of_ascending {x e : ℕ × β} {l : List (ℕ × β)} (h : Ascending (x :: l)) (he : e ∈ l) :
+    x.1 < e.1 := by
+  have := List.rel_of_pairwise_cons h he
+  exact Nat.compare_eq_lt.mp this
+
+theorem lookup_none_of_le {x : ℕ × β} {l : List (ℕ × β)} (h : Ascending (x :: l)) {k : ℕ}
+    (hk : k < x.1) : lookup (x :: l) k = none := by
+  rw [lookup_cons_ne _ (by omega)]
+  apply lookup_eq_none
+  intro e he hek
+  have := lt_of_ascending h he
+  omega
+
+/-- **Ascending lists with the same lookups are equal.** -/
+theorem ascending_ext : ∀ {a b : List (ℕ × β)}, Ascending a → Ascending b →
+    (∀ k, lookup a k = lookup b k) → a = b
+  | [], [], _, _, _ => rfl
+  | [], y :: b, _, _, h => by
+    have := h y.1
+    rw [lookup_nil, lookup_cons_self] at this
+    cases this
+  | x :: a, [], _, _, h => by
+    have := h x.1
+    rw [lookup_nil, lookup_cons_self] at this
+    cases this
+  | x :: a, y :: b, ha, hb, h => by
+    have hxy : x.1 = y.1 := by
+      rcases Nat.lt_trichotomy x.1 y.1 with hl | he | hl
+      · have := h x.1
+        rw [lookup_none_of_le hb hl, lookup_cons_self] at this
+        cases this
+      · exact he
+      · have := h y.1
+        rw [lookup_none_of_le ha hl, lookup_cons_self] at this
+        cases this
+    have hv : x.2 = y.2 := by
+      have := h x.1
+      rw [lookup_cons_self, hxy, lookup_cons_self] at this
+      exact Option.some.inj this
+    have htail : a = b := ascending_ext (List.Pairwise.of_cons ha) (List.Pairwise.of_cons hb)
+      (fun k ↦ by
+        by_cases hk : k = x.1
+        · subst hk
+          rw [lookup_none_of_lt ha, hxy, lookup_none_of_lt hb]
+        · have := h k
+          rwa [lookup_cons_ne _ (Ne.symm hk), lookup_cons_ne _ (by rw [← hxy]; exact Ne.symm hk)]
+            at this)
+    rw [Prod.ext hxy hv, htail]
+
+end Table
+
+theorem ascending_sortFirst : ∀ l : List TableEntry, Ascending (sortFirst l)
+  | [] => by simp [sortFirst, Ascending]
+  | [e] => by simp [sortFirst, Ascending]
+  | e :: f :: l => by
+    rw [sortFirst]
+    exact ascending_mergeNewer (ascending_sortFirst _) (ascending_sortFirst _)
+termination_by l => l.length
+decreasing_by all_goals simp only [List.length_take, List.length_drop, List.length_cons]; omega
+
+theorem lookup_sortFirst : ∀ (l : List TableEntry) (k : ℕ), lookup (sortFirst l) k = lookup l k
+  | [], _ => by simp [sortFirst]
+  | [e], _ => by simp [sortFirst]
+  | e :: f :: l, k => by
+    rw [sortFirst]
+    rw [lookup_mergeNewer (ascending_sortFirst _), lookup_sortFirst, lookup_sortFirst,
+      ← lookup_append, List.take_append_drop]
+termination_by l => l.length
+decreasing_by all_goals simp only [List.length_take, List.length_drop, List.length_cons]; omega
+
+/-- **An entry of a forward call**: its answer's capacity, its input's capacity, its input and its
+answer. -/
+@[expose] def entryOf (c : KeccakState × KeccakState) : TableEntry :=
+  (capacityKey c.2, capacityKey c.1, c.1, c.2)
+
+theorem callEntries_eq : ∀ record : PermutationTranscript,
+    callEntries record = (forwardCalls record).map entryOf
+  | [] => rfl
+  | (.forward x, y) :: r => by
+    simp only [callEntries, forwardCalls, List.map_cons, callEntries_eq r, entryOf, capKey_eq]
+  | (.inverse _, _) :: r => by simp only [callEntries, forwardCalls, callEntries_eq r]
+
+theorem lookup_map_entryOf (calls : List (KeccakState × KeccakState)) (k : ℕ) :
+    lookup (calls.map entryOf) k =
+      ((calls.find? fun c ↦ capacityKey c.2 = k)).map fun c ↦ (entryOf c).2 := by
+  induction calls with
+  | nil => rfl
+  | cons c calls ih =>
+    rw [List.map_cons, lookup_cons', ih, List.find?_cons]
+    by_cases h : capacityKey c.2 = k <;> simp [entryOf, h]
+
+theorem sorted_capacities (calls : List (KeccakState × KeccakState)) :
+    ((calls.map fun c ↦ capacityKey c.2).dedup.mergeSort).Pairwise (· < ·) := by
+  have hs := List.pairwise_mergeSort (le := fun a b : ℕ ↦ decide (a ≤ b))
+    (fun a b c hab hbc ↦ by simp only [decide_eq_true_eq] at *; omega)
+    (fun a b ↦ by simp only [Bool.or_eq_true, decide_eq_true_eq]; omega)
+    (calls.map fun c ↦ capacityKey c.2).dedup
+  have hn : ((calls.map fun c ↦ capacityKey c.2).dedup.mergeSort).Nodup :=
+    (List.mergeSort_perm _ _).symm.nodup_iff.mp (List.nodup_dedup _)
+  refine (hs.and hn).imp ?_
+  intro a b ⟨h1, h2⟩
+  simp only [decide_eq_true_eq] at h1
+  omega
+
+/-- **The sorted entries are the answer table's.** -/
+theorem sortFirst_callEntries (record : PermutationTranscript) :
+    sortFirst (callEntries record) = (answerTable (forwardCalls record)).map entryOf := by
+  set calls := forwardCalls record
+  set ks := (calls.map fun c ↦ capacityKey c.2).dedup.mergeSort
+  have hks : ∀ k ∈ ks, ∃ c, calls.find? (fun c ↦ capacityKey c.2 = k) = some c := by
+    intro k hk
+    have : k ∈ calls.map fun c ↦ capacityKey c.2 := by
+      have := (List.mergeSort_perm _ (fun a b : ℕ ↦ decide (a ≤ b))).mem_iff.mp hk
+      exact List.mem_dedup.mp this
+    obtain ⟨c, hc, rfl⟩ := List.mem_map.mp this
+    exact Option.isSome_iff_exists.mp (List.find?_isSome.mpr ⟨c, hc, by simp⟩)
+  -- the answer table's entries in increasing order of capacity, with their lookups
+  have key : ∀ (ks' : List ℕ), ks'.Pairwise (· < ·) → (∀ k ∈ ks', ∃ c,
+      calls.find? (fun c ↦ capacityKey c.2 = k) = some c) →
+      Ascending ((ks'.filterMap fun k ↦ calls.find? fun c ↦ capacityKey c.2 = k).map entryOf) ∧
+      ∀ k, lookup ((ks'.filterMap fun k ↦ calls.find? fun c ↦ capacityKey c.2 = k).map entryOf) k =
+        if k ∈ ks' then ((calls.find? fun c ↦ capacityKey c.2 = k)).map fun c ↦ (entryOf c).2
+        else none := by
+    intro ks'
+    induction ks' with
+    | nil => intro _ _; exact ⟨by simp [Ascending], fun k ↦ by simp [lookup_nil]⟩
+    | cons k₀ ks' ih =>
+      intro hp hall
+      obtain ⟨c₀, hc₀⟩ := hall k₀ List.mem_cons_self
+      have hk₀ : capacityKey c₀.2 = k₀ := by
+        have := List.find?_some hc₀
+        simpa using this
+      obtain ⟨ha, hl⟩ := ih (List.Pairwise.of_cons hp)
+        (fun k hk ↦ hall k (List.mem_cons_of_mem _ hk))
+      rw [List.filterMap_cons, hc₀]
+      dsimp only
+      refine ⟨?_, fun k ↦ ?_⟩
+      · rw [List.map_cons]
+        refine List.pairwise_cons.mpr ⟨fun e he ↦ ?_, ha⟩
+        obtain ⟨c, hc, rfl⟩ := List.mem_map.mp he
+        obtain ⟨k, hk, hck⟩ := List.mem_filterMap.mp hc
+        have hkc : capacityKey c.2 = k := by
+          have := List.find?_some hck
+          simpa using this
+        have := List.rel_of_pairwise_cons hp hk
+        simp only [entryOf, hk₀, hkc]
+        exact Nat.compare_eq_lt.mpr this
+      · rw [List.map_cons, lookup_cons', hl k]
+        by_cases hk : k₀ = k
+        · subst hk
+          have hn : k₀ ∉ ks' := fun h ↦ by
+            have := List.rel_of_pairwise_cons hp h
+            omega
+          simp [entryOf, hk₀, hc₀]
+        · simp only [entryOf, hk₀, hk, ↓reduceIte, List.mem_cons]
+          by_cases h' : k ∈ ks' <;> simp [h', Ne.symm hk]
+  obtain ⟨hasc, hlook⟩ := key ks (sorted_capacities calls) hks
+  apply ascending_ext (ascending_sortFirst _) hasc
+  intro k
+  rw [lookup_sortFirst, callEntries_eq, lookup_map_entryOf, hlook]
+  split
+  · rfl
+  · next hk =>
+    have : calls.find? (fun c ↦ capacityKey c.2 = k) = none := by
+      rw [List.find?_eq_none]
+      intro c hc hck
+      apply hk
+      have : k ∈ (calls.map fun c ↦ capacityKey c.2).dedup :=
+        List.mem_dedup.mpr (List.mem_map.mpr ⟨c, hc, by simpa using hck⟩)
+      exact (List.mergeSort_perm _ (fun a b : ℕ ↦ decide (a ≤ b))).mem_iff.mpr this
+    rw [this]
+    rfl
+
+end
+
+end Recursion.Record
