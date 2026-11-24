@@ -53,7 +53,7 @@ The outer verifier accepts a DA root $R$ by squeezing a challenge $z$ from the s
 
 The proof bounds each game against a uniformly random permutation, for an adversary with stored data. These bounds are stated for the *local games* (`LocalGame`, `RecursionStatement/Salted/Comparison.lean`): the four games on a player's whole records (`Records`), which have one part for each game. The output of a game is mapped to records with the other parts empty (`GameOnRecords`, `Recursion/Bounded/Average.lean`).
 
-An adversary against a random permutation (`IdealAdversary G queries storedBits`) stores bits computed from the whole permutation before the salt is drawn. After the salt, on those bits, the salt and its seed, it asks at most `calls` queries forwards and backwards and outputs records, which count only if checking them takes at most `checking` evaluations, with `calls + checking ≤ queries`. `localGame.idealAdvantage G queries storedBits` is the best probability over the permutation and the salt that it wins.
+An adversary against a random permutation (`IdealAdversary G queries storedBits`) stores bits computed from the whole permutation before the salt is drawn. After the salt, on those bits, the salt and its seed, it asks queries forwards and backwards and outputs records. On every run, its queries and the evaluations of checking its records are together at most `queries` (`QueryCostThenAtMost`, `RecursionStatement/QueryCost.lean`): a bound on each run's sum, not two bounds over all runs. `localGame.idealAdvantage G queries storedBits` is the best probability over the permutation and the salt that it wins.
 
 For $e = $ `queries` $\ge 1$ and $(S + 512)\, e \le 2^{250}$ (`Recursion/Bounded/IdealBounds.lean`):
 
@@ -78,7 +78,7 @@ The end theorem takes this property for each of the four games, at the same pric
 - `𝔼[f | …]` is the average over all permutations of the 1600-bit state (`permutationAverage`).
 - The two sides use the same definition, the same programs, the same time, the same length and the same `c`. The supremum is taken for each permutation separately, so on each side a program may carry data computed from that permutation.
 - The factor 2 is there because a fixed permutation can be above the average by chance.
-- The proof bounds the average by the ideal advantage of the game's local game at `time / (c + 1) + time / c` queries and `bits + 1` stored bits: the stored bits are the best program for the permutation, which makes at most `time / (c + 1)` calls and whose output is checked within `time / c` evaluations (`average_le_idealAdvantage`).
+- The proof bounds the average by the ideal advantage of the game's local game at `time / c` queries and `bits + 1` stored bits: the stored bits are the best program for the permutation, whose calls, each at least `c + 1` steps, and the evaluations of checking its output, `c` steps each, are together at most `time / c` on every run (`average_le_idealAdvantage`).
 
 What they assume: Keccak-f is not much easier than an average permutation for these four games. Read as a statement about all computations, a choice of `c` also assumes that Keccak-f is not computed on the machine in fewer than `c` steps ([README](../README.md#the-assumptions-about-keccak)). The shares of bad challenges, the bounds against a random permutation and the counts of evaluations are proved, not assumed.
 

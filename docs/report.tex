@@ -31,7 +31,7 @@ Its authors proved, in Lean~4, that one proof is knowledge sound when Keccak-f i
 That does not cover recursion: a recursive statement says that a program which \emph{computes} Keccak accepted a proof, and a program cannot query an oracle.
 We prove, in Lean~4 and on top of their formalization, a soundness bound for a Lean model of leanVM's aggregation with Keccak-f a fixed function and one change to the protocol: a uniformly random salt is published, and the seed derived from it keys every hash on data the adversary chooses.
 Programs may ask for Keccak-f at a price of $c$ steps a call, for any $c\ge 16$.
-For an adversary that runs $t$ steps, is aware of the hash inputs its proofs rely on, and outputs a root proof whose extracted tree has at most $n$ proofs and whose output has size at most $s$, the probability over the salt that the root is accepted while the extractor misses a witness is at most $((t + 2^{51} n + 2^{12} s)/c + 2^{25} n + 2s)\cdot 2^{-124}$, within stated ranges of the parameters.
+For an adversary that runs $t$ steps, is aware of the hash inputs its proofs rely on, and outputs a root proof whose extracted tree has at most $n$ proofs and whose output has size at most $s$, the probability over the salt that the root is accepted while the extractor misses a witness is at most $((t + 2^{50} n + 2^{11} s)/c + 2^{24} n + s)\cdot 2^{-124}$, within stated ranges of the parameters.
 The bound rests on four hypotheses, one for each of four small games about the salted hash: Keccak-f is at most twice as easy as the average permutation, for programs of the same running time and length at the same price of a call.
 The shares of bad challenges, the bounds against a random permutation with stored data, the extractor's running time and the correctness of the salted aggregation program are proved.
 \end{abstract}
@@ -103,9 +103,9 @@ The event is the conjunction of:
 \end{itemize}
 
 \smallskip\noindent\textbf{Theorem} (\texttt{aggregationSoundness}).
-\emph{Let $c\ge 16$ and assume $\mathsf{H}_g(c)$ for each of the four games $g$. For every oracle program $\A$ and all $t,n,s$ with $V=(t+2^{51}n+2^{12}s)/c+2^{25}n+2s\le 2^{100}$ and $|\A|\le 2^{100}$,}
+\emph{Let $c\ge 16$ and assume $\mathsf{H}_g(c)$ for each of the four games $g$. For every oracle program $\A$ and all $t,n,s$ with $V=(t+2^{50}n+2^{11}s)/c+2^{24}n+s\le 2^{100}$ and $|\A|\le 2^{100}$,}
 \[
-\Pr_\rho[\text{event}] \;\le\; \Big(\frac{t+2^{51}n+2^{12}s}{c}+2^{25}n+2s\Big)\cdot 2^{-124}.
+\Pr_\rho[\text{event}] \;\le\; \Big(\frac{t+2^{50}n+2^{11}s}{c}+2^{24}n+s\Big)\cdot 2^{-124}.
 \]
 
 \smallskip
@@ -114,13 +114,14 @@ The range hypotheses only round the exact bound (\texttt{aggregationSoundnessExa
 \[
 \Pr_\rho[\text{event}] \;\le\; 4W\,(2^{-128}+2^{-177}) + 88\,W^2(2^{-256}+2^{-508}) + 200\,(|\A|+E+512)\,W\,2^{-256},
 \]
-where $E\le 2^{65}$ is the bits the reduction adds to $\A$, and $W=\lfloor T/(c+1)\rfloor+\lfloor T/c\rfloor$, a bound on the reduction's calls and one on its evaluations of checking, with $T$ the reduction's time: $\tfrac{c+18}{c+1}\,t$ for the adversary's run; the extraction time $(2^{51}+2^{51}-2^{47})\,n+u\,s$, with $u\le 5156$ steps a unit of size for $s\le 2^{99}$; $17$ steps; and $c$ steps for each of the records' $2^{25}n+3s+12$ evaluations, the seed's at most $2^{21}$, and the at most $s/12+7$ calls of the preparation that hashes the adversary's list and root statement.
+where $E\le 2^{65}$ is the bits the reduction adds to $\A$, and $W=\lfloor T/c\rfloor$, a bound on the reduction's calls and its evaluations of checking together on every run, with $T$ the reduction's time: $\tfrac{c+18}{c+1}\,t$ for the adversary's run; the extraction time $(2^{51}+2^{51}-2^{47})\,n+u\,s$, with $u\le 5158$ steps a unit of size for $s\le 2^{100}$; $17$ steps; and $c$ steps for each of the records' $2^{25}n+3s+12$ evaluations, the seed's at most $2^{21}$, and the at most $s/12+7$ calls of the preparation that hashes the adversary's list and root statement.
 The first term is the share of bad challenges; $2^{-177}$ covers the batching and membership shares and the reduction's extra bits.
 The second is the birthday term, the third the price of data stored before the salt.
 
 \textbf{Where the bits go.} The line to compare with is $(t/c)\cdot 2^{-128}$, what $t/c$ evaluations achieve as attempts with random challenges against one proof.
-In the exact bound, $t/c$ has the coefficient $4\cdot\tfrac{c+18}{c+1}\cdot\tfrac{2c+1}{c+1}$, below $2^4$ for $c\ge 16$ ($15.5$ at $c=16$, $8.0$ at $c=2^{12}$): one bit for the factor 2 of $\mathsf{H}_g$, one for stored data, below one for splitting the reduction's time into calls and checking, and at most one for forwarding each of the adversary's calls at 17 steps, $0.006$ at $c=2^{12}$.
-The last two are slack of the proof.
+In the exact bound, $t/c$ has the coefficient $4\cdot\tfrac{c+18}{c+1}$, at most $2^3$ for $c\ge 16$ ($8$ at $c=16$, $4.02$ at $c=2^{12}$): one bit for the factor 2 of $\mathsf{H}_g$, one for stored data, and at most one for forwarding each of the adversary's calls at 17 steps, $0.006$ at $c=2^{12}$.
+The last is slack of the proof.
+At $c=16$ the three bits are whole and the bound's other terms add to them, so the line, which holds at every $c\ge 16$, has $2^{-124}$.
 The extractor's steps are divided by $c$ like the adversary's; the evaluations of checking count in full.
 
 \textbf{Figures} (\texttt{aggregationFigures}), from the exact bound at $c=2^{12}$ and $t=c\cdot 2^{60}$, an adversary that can afford $2^{60}$ evaluations, and $|\A|\le 2^{100}$; the single-proof line is $2^{-68}$:
@@ -129,7 +130,7 @@ The extractor's steps are divided by $c$ like the adversary's; the evaluations o
 \toprule
 proofs $n$ at most & 40 & 273 & 1{,}300\\
 output size $s$ at most & $2^{45}$ & $2^{48}$ & $2^{50}$\\
-$\Pr_\rho[\text{event}]$ at most & $2^{-64}$ & $2^{-64}$ & $2^{-64}$\\
+$\Pr_\rho[\text{event}]$ at most & $2^{-65}$ & $2^{-65}$ & $2^{-65}$\\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -167,8 +168,8 @@ It is the concrete-hash counterpart of preimage awareness~\cite{DRS09} and a rel
 \begin{enumerate}
 \item \textbf{Reduction.} A program runs $\A$ and passes on each of its calls. On $\A$'s output it runs a preparation, which asks for $f$ to hash the key, the listed inputs and the root statement, then the extractor, and writes records of the extracted proofs. On the event one game's part of its records wins that game against $f$ within time $T$. This step uses the extractor's statement about one proof (Section~6) at every node and the guest's correctness.
 \item \textbf{Hypotheses.} With $b$ the reduction's length, at most $|\A|+E+440$, each game's probability is at most $\Adv_g(c,f,T,b)\le 2\,\Ex_\pi\Adv_g(c,\pi,T,b)$.
-\item \textbf{Average.} For each $\pi$ the best program is one of finitely many. An adversary against a random permutation that stores it in $b+1$ bits and runs it with at most $T/(c+1)$ queries and $T/c$ evaluations of checking does at least as well as the average.
-\item \textbf{Random permutation.} For an adversary with $S$ stored bits and $e$ queries and checking evaluations, the collision game is won with probability at most $2e^2(2^{-256}+2^{-508})+25(S+512)e\,2^{-256}$, and a game with share $\delta$ at most $2(e\delta+7e^2(2^{-256}+2^{-508}))+25(S+512)e\,2^{-256}$. These follow from bounds without stored data, from preset edges, and the transfer of Coretti, Dodis and Guo~\cite[Theorem~1]{CDG18}, all proved in Lean. The step from preset edges uses that every chain of the check's calls starts at a state with $\rho$ or $\sigma$ in its first lanes and zero capacity.
+\item \textbf{Average.} For each $\pi$ the best program is one of finitely many. An adversary against a random permutation that stores it in $b+1$ bits and runs it, its queries and evaluations of checking at most $T/c$ together on every run, does at least as well as the average.
+\item \textbf{Random permutation.} For an adversary with $S$ stored bits whose queries and checking evaluations are at most $e$ together on every run, the collision game is won with probability at most $2e^2(2^{-256}+2^{-508})+25(S+512)e\,2^{-256}$, and a game with share $\delta$ at most $2(e\delta+7e^2(2^{-256}+2^{-508}))+25(S+512)e\,2^{-256}$. These follow from bounds without stored data, from preset edges, and the transfer of Coretti, Dodis and Guo~\cite[Theorem~1]{CDG18}, all proved in Lean. The step from preset edges uses that every chain of the check's calls starts at a state with $\rho$ or $\sigma$ in its first lanes and zero capacity.
 \end{enumerate}
 
 \section{The extractor and the guest}
