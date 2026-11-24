@@ -105,6 +105,8 @@ Under the range hypotheses, $(2^{12} + 1) \cdot c \cdot \text{work} \le 2^{14} \
 
 ## How the proof goes
 
+[A toy version](toy.md) gives the same argument for one Merkle tree and one game.
+
 1. **The reduction.** A program runs the adversary and passes on each of its calls. On the adversary's output it runs the preparation, which asks for Keccak-f to hash the key, the listed inputs, the root statement's claim lists and the root statement; then the tree extractor on the prepared output; then it writes records of the extracted proofs and checks them. On the event, one game's part of its records wins that game against Keccak-f within the reduction's time (`event_wins`).
 2. **The hypotheses.** Each game is won with at most the advantage against Keccak-f at the reduction's time and bits, so with at most twice the average advantage.
 3. **The average.** The average advantage is at most the advantage of an adversary against a random permutation in the game on whole records (`LocalGame`), with `time / (c + 1) + time / c` queries and checking evaluations and `bits + 1` stored bits: it stores the best program for the permutation and runs it (`average_le_idealAdvantage`, `Recursion/Bounded/Average.lean`).
