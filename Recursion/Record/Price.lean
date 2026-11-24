@@ -397,6 +397,110 @@ theorem chainAt_cost (hP : Includes P Auto.Recursion.Record.chainAt.c1148.costDe
         omega)
     omega
 
+/-! ## The input a chain spells -/
+
+theorem lanesBytes_cost (hP : Includes P Auto.Recursion.Record.lanesBytes.c1150.costDeps) :
+    ∀ ws : List UInt64,
+      machineCost P Auto.Recursion.Record.lanesBytes.c1150.costIdx [encodeValue ws] ≤ 82 * ws.length + 3
+  | [] => by rw [Auto.Recursion.Record.lanesBytes.c1150.costEq_nil P hP]; simp
+  | w :: ws => by
+    rw [Auto.Recursion.Record.lanesBytes.c1150.costEq_cons P hP]
+    have := lanesBytes_cost hP ws
+    simp only [List.length_cons]
+    omega
+
+theorem laneBeq_cost (hP : Includes P Auto.List.beq.c1153.costDeps) :
+    ∀ a b : List UInt64,
+      machineCost P Auto.List.beq.c1153.costIdx [encodeValue a, encodeValue b] ≤ 15 * a.length + 7
+  | [], b => by rw [Auto.List.beq.c1153.costEq P hP]; cases b <;> simp
+  | x :: a, [] => by rw [Auto.List.beq.c1153.costEq P hP]; simp
+  | x :: a, y :: b => by
+    rw [Auto.List.beq.c1153.costEq_cons P hP]
+    have := laneBeq_cost hP a b
+    simp only [List.length_cons]
+    split_ifs <;> omega
+
+theorem padLanes_cost (hP : Includes P padLanesC.costDeps) (j : ℕ) (hj : j ≤ 9) :
+    machineCost P padLanesC.costIdx [encodeValue j] ≤ 230 := by
+  rw [padLanesC.costEq P hP]
+  have h1 := replicate_cost P (by includes) (0 : UInt64) (j - 2) (by omega)
+  have h2 := append_cost P (by includes) (1 :: List.replicate (j - 2) (0 : UInt64))
+    [(0x8000000000000000 : UInt64)]
+  have h3 : limbCount j = 1 := limbs_of_lt (by omega)
+  simp only [List.length_cons, List.length_replicate] at h2
+  omega
+
+/-- **The input a chain of at most `68` lanes spells**: at most `8700`. -/
+theorem chainInputFast_cost (hP : Includes P chainInputFastC.costDeps) (L : List UInt64)
+    (hL : L.length ≤ 68) : machineCost P chainInputFastC.costIdx [encodeValue L] ≤ 8700 := by
+  rw [chainInputFastC.costEq P hP]
+  have hlen := length_cost P (by includes) L (by omega)
+  have hl : limbCount L.length = 1 := limbs_of_lt (by omega)
+  set k := if L.length = 17 then 8 else if L.length = 51 then 48 else if L.length = 68 then 64 else 0
+  have hk : k ≤ 64 := by simp only [k]; split_ifs <;> omega
+  have hkl : k ≤ L.length := by simp only [k]; split_ifs <;> omega
+  have hlk : limbCount k = 1 := limbs_of_lt (by omega)
+  have hd := drop_cost P (by includes) k L (by omega)
+  have ht := take_cost P (by includes) k L (by omega)
+  have hpad : k ≠ 0 → L.length - k ≤ 9 := by simp only [k]; split_ifs <;> omega
+  have hb := laneBeq_cost P (by includes) (L.drop k) (padLanes (L.length - k))
+  have hlb := lanesBytes_cost P (by includes) (L.take k)
+  have h8 : limbCount (8 * k) = 1 := limbs_of_lt (by omega)
+  rw [List.length_drop] at hb
+  rw [List.length_take] at hlb
+  rw [hl, hlk, h8]
+  have hmin : min k L.length = k := Nat.min_eq_left hkl
+  rw [hmin] at hlb
+  by_cases hk0 : k = 0
+  · rw [ite_of_true hk0]
+    split_ifs <;> omega
+  · have hp := padLanes_cost P (by includes) (L.length - k) (hpad hk0)
+    rw [ite_of_false hk0]
+    split_ifs <;> omega
+
+/-! ## The reading -/
+
+theorem digestOf_cost (hP : Includes P digestOfC.costDeps) (y : KeccakState) :
+    machineCost P digestOfC.costIdx [encodeValue y] = 34 := by
+  rw [digestOfC.costEq P hP]
+
+/-- **The reading of a table's entries** from the position `i`: at most `12500` an entry. -/
+theorem readFrom_cost (hP : Includes P Auto.Recursion.Record.readFrom.c1157.costDeps)
+    (t : Array TableEntry) (par : Array (Option ℕ)) (st : KeccakState) (ht : t.size < 2 ^ 62)
+    (hpar : par.size = t.size) (hpw : ParentsWithin t par) :
+    ∀ (l : List TableEntry) (i : ℕ), i + l.length ≤ t.size →
+      machineCost P Auto.Recursion.Record.readFrom.c1157.costIdx
+        [encodeValue t, encodeValue par, encodeValue st, encodeValue i, encodeValue l] ≤
+          12500 * l.length + 3
+  | [], i, _ => by rw [Auto.Recursion.Record.readFrom.c1157.costEq_nil P hP]; simp
+  | e :: l, i, hi => by
+    rw [Auto.Recursion.Record.readFrom.c1157.costEq_cons P hP]
+    simp only [List.length_cons] at hi
+    have ih := readFrom_cost hP t par st ht hpar hpw l (i + 1) (by omega)
+    have hc := chainAt_cost P (by includes) t par st ht hpar hpw 4 i (by norm_num) (by omega)
+    have hb : machineCost P Auto.Option.bind.c154.costIdx
+        [encodeValue (chainAt t par st 4 i), .closure readFromC.lam0.costIdx []] ≤ 8720 := by
+      rcases hca : chainAt t par st 4 i with _ | a
+      · rw [Auto.Option.bind.c154.costEq_none P (by includes) _ _
+          (fun a ↦ RunsApp.of_spec (readFromC.lam0.costSpec P (by includes) a))]
+        omega
+      · rw [Auto.Option.bind.c154.costEq_some P (by includes) _ _ _
+          (fun a ↦ RunsApp.of_spec (readFromC.lam0.costSpec P (by includes) a)),
+          appCost_fn, List.nil_append]
+        erw [readFromC.lam0.costEq P (by includes)]
+        have hlen := chainAt_length t par st 4 i a hca
+        have := chainInputFast_cost P (by includes) a (by omega)
+        simp only [List.length_nil]
+        omega
+    have hd := digestOf_cost P (by includes) e.2.2.2
+    have h1 : limbCount i = 1 := limbs_of_lt (by omega)
+    have h2 : limbCount (i + 1) = 1 := limbs_of_lt (by omega)
+    rw [h1, h2]
+    simp only [List.length_cons]
+    rcases hX : (chainAt t par st 4 i).bind chainInputFast with _ | m
+    · simp only; omega
+    · simp only; omega
+
 end
 
 end Recursion.Record
