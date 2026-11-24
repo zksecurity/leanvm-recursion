@@ -26,7 +26,7 @@ The average is over all permutations $f$. In words: take all programs of some ti
 
 Let $A$ be a program with time $T_A$ and length $S_A$. Then
 
-$$\Pr_{\text{salt}}\big[A \text{ outputs a double opening against Keccak-f}\big] \le 4 e^2 \cdot (2^{-256} + 2^{-508}) + 50\, (S_B + 512)\, e \cdot 2^{-256}.$$
+$$\Pr_{\text{salt}}\big[A \text{ outputs a double opening against Keccak-f}\big] \le 4 e^2 \cdot (2^{-256} + 2^{-508}) + 50 \cdot (S_B + 512) \cdot e \cdot 2^{-256}.$$
 
 Here $B$ is a program built from $A$ in step 2 below, $T_B$ and $S_B$ are its time and length, and $e = T_B / c$ is the number of evaluations that $B$'s time pays for.
 
@@ -39,10 +39,10 @@ Each step gives one inequality. Together they lead from the probability of a dou
 3. **$B$ is one program among many.** Its time is $T_B = T_A + T_{\text{pass}} + T_{\text{paths}} + T_{\text{verify}}$: $A$'s time, a few steps for each call it passes on, hashing up the paths, and the verification of its result. Its length is $S_B = S_A + S_{\text{paths}}$: $A$'s length and the code for the paths. The advantage is the best over all programs of that time and length, and $B$ is one of them. So $\Pr[B \text{ wins}] \le \mathrm{adv}_{\text{Keccak-f}}(T_B, S_B)$.
 4. **Use the hypothesis.** $\mathrm{adv}_{\text{Keccak-f}}(T_B, S_B) \le 2 \cdot \mathbb{E}_f[\mathrm{adv}_f(T_B, S_B)]$.
 5. **The average of the best.** In this average, each permutation has its own best program. Such a program can have facts about its permutation written into its code. So the average is bounded by a single adversary against a random permutation, which works in two stages. Before the salt is drawn, it looks at the whole permutation and stores $S_B$ bits: the best program for it. After the salt is drawn, it runs that program. Every evaluation costs `c` steps, so the program's calls and the verification of its result are at most $T_B / c$ evaluations together. Write $\mathrm{adv}_{\text{random}}(e, S)$ for the best winning probability of a two-stage adversary with $S$ stored bits and $e$ evaluations. So $`\mathbb{E}_f[\mathrm{adv}_f(T_B, S_B)] \le \mathrm{adv}_{\text{random}}(T_B / c, S_B)`$.
-6. **Bound it for a random permutation.** $\mathrm{adv}_{\text{random}}(e, S) \le 2 e^2 \cdot (2^{-256} + 2^{-508}) + 25\, (S + 512)\, e \cdot 2^{-256}$. This is a theorem about random permutations and assumes nothing. Its terms:
+6. **Bound it for a random permutation.** $\mathrm{adv}_{\text{random}}(e, S) \le 2 e^2 \cdot (2^{-256} + 2^{-508}) + 25 \cdot (S + 512) \cdot e \cdot 2^{-256}$. This is a theorem about random permutations and assumes nothing. Its terms:
    - $e^2 \cdot 2^{-256}$: two of the $e$ evaluations give hashes that agree on all 256 bits.
    - $e^2 \cdot 2^{-508}$: two internal states of the hash agree on the 512 bits that a hash does not show.
-   - $25\, (S + 512)\, e \cdot 2^{-256}$: what the $S$ stored bits add. The factor 2 on the first two terms is also a price of the stored bits.
+   - $25 \cdot (S + 512) \cdot e \cdot 2^{-256}$: what the $S$ stored bits add. The factor 2 on the first two terms is also a price of the stored bits.
 
    This step is where the salt is needed: without it, the stored bits could simply contain a collision.
 
@@ -54,7 +54,7 @@ The whole chain:
 &\le \mathrm{adv}_{\text{Keccak-f}}(T_B, S_B) && \text{(step 3)} \\
 &\le 2 \cdot \mathbb{E}_f[\mathrm{adv}_f(T_B, S_B)] && \text{(step 4)} \\
 &\le 2 \cdot \mathrm{adv}_{\text{random}}(T_B / c, S_B) && \text{(step 5)} \\
-&\le 4 e^2 \cdot (2^{-256} + 2^{-508}) + 50\, (S_B + 512)\, e \cdot 2^{-256}, \quad e = T_B / c && \text{(step 6)}
+&\le 4 e^2 \cdot (2^{-256} + 2^{-508}) + 50 \cdot (S_B + 512) \cdot e \cdot 2^{-256}, \quad e = T_B / c && \text{(step 6)}
 \end{aligned}
 ```
 
@@ -83,7 +83,7 @@ The two bounds side by side:
 | | Bound | Evaluations counted |
 |---|---|---|
 | Random oracle model | $e^2 \cdot (2^{-256} + 2^{-508})$ | $e = q_A + m$ |
-| The proof for Keccak-f | $4 e^2 \cdot (2^{-256} + 2^{-508}) + 50\, (S_B + 512)\, e \cdot 2^{-256}$ | $e = (T_A + T_{\text{pass}} + T_{\text{paths}} + T_{\text{verify}}) / c$ |
+| The proof for Keccak-f | $4 e^2 \cdot (2^{-256} + 2^{-508}) + 50 \cdot (S_B + 512) \cdot e \cdot 2^{-256}$ | $e = (T_A + T_{\text{pass}} + T_{\text{paths}} + T_{\text{verify}}) / c$ |
 
 The error for Keccak-f is larger in three places:
 
@@ -91,7 +91,7 @@ The error for Keccak-f is larger in three places:
 - **A factor 2** from the hypothesis.
 - **A factor 2 and the term in $S_B$** from the bits stored in advance. For a long program this term is the largest: at $e = 2^{60}$ and $S_B = 2^{100}$ it is about $2^{-90}$, and the terms in $e^2$ are about $2^{-134}$.
 
-Both bounds against a random permutation are the ones proved for the theorem's collision game, without stored bits (`SaltedCollisionRpm`) and with them (`idealAdvantage_collision_le`, for $e \ge 1$ and $(S + 512)\, e \le 2^{250}$).
+Both bounds against a random permutation are the ones proved for the theorem's collision game, without stored bits (`SaltedCollisionRpm`) and with them (`idealAdvantage_collision_le`, for $e \ge 1$ and $(S + 512) \cdot e \le 2^{250}$).
 
 Where these differences come from:
 

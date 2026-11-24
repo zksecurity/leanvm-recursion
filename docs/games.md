@@ -23,7 +23,7 @@ A challenge is *bad* when it lets a false claim pass a check. The *share* of bad
 
 ### Collision
 
-The strings are keyed under the seed: a listed input $x$ as $\sigma \,\|\, 0^{240} \,\|\, x$, a statement as its digest's preimage and its two keyed claim lists, a DA claim keyed, and a DA root as the keyed claim the outer verifier derives from it. Every string but the salt's own starts with the seed. A collision breaks the binding of a Merkle root, a statement digest or a DA digest. The zero digest means "no DA claim" to the guest.
+The strings are keyed under the seed: a listed input $x$ as $\sigma \mathbin{\Vert} 0^{240} \mathbin{\Vert} x$, a statement as its digest's preimage and its two keyed claim lists, a DA claim keyed, and a DA root as the keyed claim the outer verifier derives from it. Every string but the salt's own starts with the seed. A collision breaks the binding of a Merkle root, a statement digest or a DA digest. The zero digest means "no DA claim" to the guest.
 
 ### Proof challenges
 
@@ -55,7 +55,7 @@ The proof bounds each game against a uniformly random permutation, for an advers
 
 An adversary against a random permutation (`IdealAdversary G queries storedBits`) stores bits computed from the whole permutation before the salt is drawn. After the salt, on those bits, the salt and its seed, it asks queries forwards and backwards and outputs records. On every run, its queries and the evaluations of checking its records are together at most `queries` (`QueryCostThenAtMost`, `RecursionStatement/QueryCost.lean`): a bound on each run's sum, not two bounds over all runs. `localGame.idealAdvantage G queries storedBits` is the best probability over the permutation and the salt that it wins.
 
-Write $e$ for `queries`. For $e \ge 1$ and $(S + 512)\, e \le 2^{250}$ (`Recursion/Bounded/IdealBounds.lean`):
+Write $e$ for `queries`. For $e \ge 1$ and $(S + 512) \cdot e \le 2^{250}$ (`Recursion/Bounded/IdealBounds.lean`):
 
 | Game | Bound on `idealAdvantage` | Theorem |
 |---|---|---|

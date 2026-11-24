@@ -61,7 +61,7 @@ The preparation's calls are not in the extraction time. In the reduction's time 
 
 The node extractor (`nodeProgramOf`, with price `nodeBudget`) puts the replay, the backward pass and the run together.
 
-- At an index of at most $2^{125}$ entries and a proof of size $s$, its price is at most $k + 1589\, s$, with $k \le 2^{51} - 2^{49}$, about $2^{50.57}$, its price at a proof of size 0 at the largest program (`nodeBudget_le_deep`, `nodeConstDeep_le`).
+- At an index of at most $2^{125}$ entries and a proof of size $s$, its price is at most $k + 1589 \cdot s$, with $k \le 2^{51} - 2^{49}$, about $2^{50.57}$, its price at a proof of size 0 at the largest program (`nodeBudget_le_deep`, `nodeConstDeep_le`).
 - The run of the extracted execution is priced at the step cap of the layout the verifier admits, at most $2^{30}$ (`replayS_stepCap`, `Recursion/NodeExtractor/NodeFacts.lean`; `stepCap_le_of_buildLayout`, `Recursion/Extractor/StackCap.lean`), at leanVM's price of a step of its runner (`runWithTables_cost`): $(\text{runnerStepPrice} + 41) \cdot 2^{30}$ and the memory image, about $2^{48.6}$ (`extractedRunPrice`).
 - Every proof the verifier accepts has size at most 706,579 (`acceptedProofSizeFigure`, `acceptedProofsWithin`): the verifier accepts only if the proof's stream and openings are consumed, and each opening has the commitment's shape (`acceptedProofShape`).
 - So on an accepted proof the price is below $2^{51} - 2^{48}$.

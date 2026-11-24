@@ -5,12 +5,12 @@ The one change this project makes to leanVM: a published salt, a seed derived fr
 ## Salt and seed
 
 - The *salt* $\rho$ is a uniformly random 256-bit string, published once (`Salt`).
-- The *seed* is $\sigma = \text{Keccak-256}(\rho \,\|\, \text{tag} \,\|\, \text{bytecode})$, where the tag is leanVM's version tag and the bytecode is the aggregation program's (`seedOfSalt`). Without $\rho$, this string is the input leanVM hashes into its initial value.
+- The *seed* is $\sigma = \text{Keccak-256}(\rho \mathbin{\Vert} \text{tag} \mathbin{\Vert} \text{bytecode})$, where the tag is leanVM's version tag and the bytecode is the aggregation program's (`seedOfSalt`). Without $\rho$, this string is the input leanVM hashes into its initial value.
 - The aggregation program receives $\sigma$, never $\rho$, so its bytecode does not depend on the salt.
 
 ## Keyed hashing
 
-The *keyed hash* under a seed $s$ is $H_s(x) = \text{Keccak-256}(s \,\|\, 0^{240} \,\|\, x)$, with 240 zero bytes (`keyedHash`). The key and the zeros fill two blocks of 136 bytes, so the blocks of $x$ sit where they sit in $\text{Keccak-256}(x)$.
+The *keyed hash* under a seed $s$ is $H_s(x) = \text{Keccak-256}(s \mathbin{\Vert} 0^{240} \mathbin{\Vert} x)$, with 240 zero bytes (`keyedHash`). The key and the zeros fill two blocks of 136 bytes, so the blocks of $x$ sit where they sit in $\text{Keccak-256}(x)$.
 
 | What is hashed | How |
 |---|---|
@@ -18,7 +18,7 @@ The *keyed hash* under a seed $s$ is $H_s(x) = \text{Keccak-256}(s \,\|\, 0^{240
 | Data-availability (DA) cells and nodes | $H_\sigma$ |
 | The two lists of signature claims of a statement | $H_\sigma$ |
 | A DA claim (a root, its challenge and a zero word) | $H_\sigma$ (`saltedDaClaimDigest`) |
-| A statement | $\text{Keccak-256}(\sigma \,\|\, d_1 \,\|\, d_2 \,\|\, d_{\mathrm{DA}} \,\|\, \text{cells})$, with $d_1, d_2$ the keyed digests of the claim lists, $d_{\mathrm{DA}}$ the DA digest and the cells those of the deferred claim (`saltedStatementDigest`) |
+| A statement | $\text{Keccak-256}(\sigma \mathbin{\Vert} d_1 \mathbin{\Vert} d_2 \mathbin{\Vert} d_{\mathrm{DA}} \mathbin{\Vert} \text{cells})$, with $d_1, d_2$ the keyed digests of the claim lists, $d_{\mathrm{DA}}$ the DA digest and the cells those of the deferred claim (`saltedStatementDigest`) |
 | A proof's transcript | starts at Keccak-f of $\sigma$, the statement's digest and $\sigma$ again, four words each (`transcriptSeed`) |
 | The batching of child claims | starts at Keccak-f of $\sigma$ and the digest of leanVM's batching label (`batchingSeed`) |
 | The membership challenge of a DA root $R$ | one squeeze from Keccak-f of $\sigma$, $R$ and the digest of leanDA's membership label (`membershipChallenge`) |
