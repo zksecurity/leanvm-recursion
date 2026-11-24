@@ -135,7 +135,7 @@ Both sides charge `c` steps for a permutation. A program against Keccak-f can al
 
 ### What is proved and not assumed
 
-- **Bad challenges are rare.** The shares of bad challenges given with the games are theorems. The first is leanVM's round-by-round soundness analysis, which contains its analysis of WHIR, of the sumchecks and of proof of work.
+- **Bad challenges are rare.** The shares of bad challenges given with the games are theorems. The share in the proof-challenge game is leanVM's round-by-round soundness analysis, which contains its analysis of WHIR, of the sumchecks and of proof of work. The shares in the batching and membership games are leanVM's theorem on its batching and leanDA's count of bad challenges.
 - **The games are hard against a random permutation.** How often a program can win each game against a random permutation is proved, also for programs that carry data computed from the whole permutation in advance. These proofs are part of the proof of the theorem, and they turn the right side of the property into a number.
 
 What remains assumed is the comparison alone: that Keccak-f is not much easier than an average permutation in these four games.
