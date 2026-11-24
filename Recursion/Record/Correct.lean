@@ -33,7 +33,7 @@ import all LeanVM.Protocol.Extraction.Fast.SortedMap
 namespace Recursion.Record
 
 open LeanVM LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
-open LeanVM.Protocol.KeccakHash LeanVM.Extraction.Fast Common Recursion.Salted
+open LeanVM.Protocol.KeccakHash LeanVM.Extraction.Fast Recursion.Salted
 open Recursion.Prepare Recursion.ErasureTree Recursion.TreeProgram
 
 public section
@@ -439,7 +439,7 @@ theorem unpadded_iff (bs m : Bytes) : keccakUnpadded bs = some m ↔ keccakPadde
     · next h' => cases h; exact h'
     · cases h
   · intro h
-    have hs : stripPad bs = m := by rw [← h, stripPad_keccakPadded]
+    have hs : Common.stripPad bs = m := by rw [← h, stripPad_keccakPadded]
     simp only [hs, h, ↓reduceIte]
 
 theorem chainInput_eq_some {lanes : List UInt64} {m : Bytes} :
@@ -509,6 +509,220 @@ theorem chainInputFast_eq (L : List UInt64) : chainInputFast L = chainInput L :=
   rcases hm : chainInput L with _ | m
   · rfl
   · rcases hshape m hm with ⟨h, -⟩ | ⟨h, -⟩ | ⟨h, -⟩ <;> contradiction
+
+/-! ## The reading -/
+
+theorem readEntry_entryOf (record : PermutationTranscript) (st : KeccakState)
+    (c : KeccakState × KeccakState) :
+    readEntry (sortFirst (callEntries record)).toArray (capKey st) st (entryOf c) =
+      ((chainLanes (forwardCalls record) st 4 c.1).bind chainInput).map
+        fun m ↦ (m, digestOf c.2) := by
+  simp only [readEntry, entryOf, capKey_eq, walkLanes_eq, chainInputFast_eq]
+
+/-- **The pairs read off a record**: for each call of the answer table, the input its chain
+spells with the digest of the call's answer. -/
+theorem readPairs_eq_map (st : KeccakState) (record : PermutationTranscript) :
+    readPairs st record = (answerTable (forwardCalls record)).filterMap fun c ↦
+      ((chainLanes (forwardCalls record) st 4 c.1).bind chainInput).map
+        fun m ↦ (m, digestOf c.2) := by
+  unfold readPairs
+  dsimp only
+  generalize ht : (sortFirst (callEntries record)).toArray = t
+  rw [sortFirst_callEntries, List.filterMap_map]
+  refine congrArg (List.filterMap · _) (funext fun c ↦ ?_)
+  rw [Function.comp_apply, ← ht, readEntry_entryOf]
+
+/-- **The pairs' inputs are the list read off the record.** -/
+theorem readPairs_fst (seed : Digest) (record : PermutationTranscript) :
+    (readPairs (keyStateUnder seed) record).map (·.1) = recordList seed record := by
+  rw [readPairs_eq_map, List.map_filterMap]
+  unfold recordList
+  dsimp only
+  refine congrArg (List.filterMap · _) (funext fun c ↦ ?_)
+  simp only [Option.map_map, Function.comp_def, Option.map_id']
+
+/-! ## The digests -/
+
+theorem spongeWith_append (f : KeccakState → KeccakState) (st : KeccakState)
+    (a : List (List UInt8)) (b : List UInt8) :
+    spongeWith f st (a ++ [b]) = f (xorBlock (spongeWith f st a) b) := by
+  rw [spongeWith, List.foldl_append, List.foldl_cons, List.foldl_nil, xorBlockArr_eq]
+  rfl
+
+/-- **A chain's lanes are the blocks of a sponge**: where every call of `calls` is answered by
+Keccak-f[1600], the lanes of a chain from `st` to `x` are the bytes of some whole blocks and of the
+block from their sponge's state to `x`, which has the capacity of `x`. -/
+theorem chainLanes_sponge {calls : List (KeccakState × KeccakState)}
+    (hcalls : ∀ c ∈ calls, c.2 = keccakF1600 c.1) (st : KeccakState) :
+    ∀ (n : ℕ) (x : KeccakState) (lanes : List UInt64), chainLanes calls st n x = some lanes →
+      ∃ pre : List (List UInt8), (∀ b ∈ pre, b.length = 136) ∧
+        lanesBytes lanes = pre.flatten ++ blockFrom (spongeWith keccakF1600 st pre) x ∧
+        capacityKey (spongeWith keccakF1600 st pre) = capacityKey x
+  | 0, _, _, h => by cases h
+  | n + 1, x, lanes, h => by
+    rw [chainLanes] at h
+    split at h
+    · next hk =>
+      cases h
+      exact ⟨[], by simp, by simp [blockFrom, lanesBytes_eq, spongeWith], by simp [spongeWith, hk]⟩
+    · obtain ⟨c, hc, h⟩ := Option.bind_eq_some_iff.mp h
+      obtain ⟨l', hl', rfl⟩ := Option.map_eq_some_iff.mp h
+      have hcm := List.mem_of_find?_eq_some hc
+      have hck : capacityKey c.2 = capacityKey x := by simpa using List.find?_some hc
+      obtain ⟨pre, hpre, hbytes, hcap⟩ := chainLanes_sponge hcalls st n c.1 l' hl'
+      refine ⟨pre ++ [blockFrom (spongeWith keccakF1600 st pre) c.1], ?_, ?_, ?_⟩
+      · intro b hb
+        rcases List.mem_append.mp hb with hb | hb
+        · exact hpre b hb
+        · rw [List.mem_singleton.mp hb, length_blockFrom]
+      · have hs : spongeWith keccakF1600 st
+            (pre ++ [blockFrom (spongeWith keccakF1600 st pre) c.1]) = c.2 := by
+          rw [spongeWith_append, xorBlock_blockFrom hcap, hcalls c hcm]
+        rw [hs, lanesBytes_append, hbytes, List.flatten_append, List.flatten_singleton]
+        simp only [blockFrom, lanesBytes_eq, List.append_assoc]
+      · have hs : spongeWith keccakF1600 st
+            (pre ++ [blockFrom (spongeWith keccakF1600 st pre) c.1]) = c.2 := by
+          rw [spongeWith_append, xorBlock_blockFrom hcap, hcalls c hcm]
+        rw [hs, hck]
+
+theorem toBlocks_spec : ∀ m : Bytes,
+    (toBlocks m).flatten = keccakPadded m ∧ ∀ b ∈ toBlocks m, b.length = 136 := by
+  intro m
+  induction h : m.length using Nat.strong_induction_on generalizing m with
+  | _ n ih =>
+    rw [toBlocks]
+    split
+    · next hle =>
+      rw [lengthLe_eq, decide_eq_true_eq] at hle
+      refine ⟨?_, fun b hb ↦ ?_⟩
+      · simp only [List.flatten_cons, List.flatten_nil, List.append_nil, keccakPadded, rate]
+        rw [show m.length / 136 = 0 by omega]
+        simp
+      · rw [List.mem_singleton.mp hb]
+        exact LeanVM.Rpm.length_padBlock m (by omega)
+    · next hle =>
+      rw [lengthLe_eq, decide_eq_true_eq] at hle
+      obtain ⟨ih1, ih2⟩ := ih (m.drop 136).length (by simp only [List.length_drop]; omega)
+        (m.drop 136) rfl
+      refine ⟨?_, fun b hb ↦ ?_⟩
+      · rw [List.flatten_cons, ih1]
+        simp only [keccakPadded, rate, List.length_drop]
+        have hq : m.length / 136 = (m.length - 136) / 136 + 1 := by omega
+        rw [hq, show 136 * ((m.length - 136) / 136 + 1) = 136 + 136 * ((m.length - 136) / 136) by
+          ring, List.take_add, List.drop_drop, List.append_assoc]
+      · rcases List.mem_cons.mp hb with rfl | hb
+        · simp only [List.length_take]; omega
+        · exact ih2 b hb
+
+theorem flatten_inj {n : ℕ} (hn : 0 < n) : ∀ {a b : List (List UInt8)},
+    (∀ x ∈ a, x.length = n) → (∀ x ∈ b, x.length = n) → a.flatten = b.flatten → a = b
+  | [], [], _, _, _ => rfl
+  | [], y :: b, _, hb, h => by
+    have := congrArg List.length h
+    simp only [List.flatten_nil, List.length_nil, List.flatten_cons, List.length_append] at this
+    have := hb y List.mem_cons_self
+    omega
+  | x :: a, [], ha, _, h => by
+    have := congrArg List.length h
+    simp only [List.flatten_nil, List.length_nil, List.flatten_cons, List.length_append] at this
+    have := ha x List.mem_cons_self
+    omega
+  | x :: a, y :: b, ha, hb, h => by
+    rw [List.flatten_cons, List.flatten_cons] at h
+    have hx := ha x List.mem_cons_self
+    have hy := hb y List.mem_cons_self
+    obtain ⟨h1, h2⟩ := List.append_inj h (by rw [hx, hy])
+    rw [h1, flatten_inj hn (fun z hz ↦ ha z (List.mem_cons_of_mem _ hz))
+      (fun z hz ↦ hb z (List.mem_cons_of_mem _ hz)) h2]
+
+/-- **A chain's digest is the keyed digest of the input it spells**: where every call of `calls`
+is answered by Keccak-f[1600], the answer to the input `x` of a chain of `calls` from the key's
+state that spells `m` is the keyed digest of `m`. -/
+theorem chain_digest {calls : List (KeccakState × KeccakState)}
+    (hcalls : ∀ c ∈ calls, c.2 = keccakF1600 c.1) (seed : Digest) {n : ℕ} {x : KeccakState}
+    {lanes : List UInt64} {m : Bytes} (hl : chainLanes calls (keyStateUnder seed) n x = some lanes)
+    (hm : chainInput lanes = some m) :
+    digestOf (keccakF1600 x) = keyedHash seed m := by
+  obtain ⟨pre, hpre, hbytes, hcap⟩ := chainLanes_sponge hcalls _ n x lanes hl
+  obtain ⟨hp, -⟩ := chainInput_eq_some.mp hm
+  obtain ⟨hflat, hlen⟩ := toBlocks_spec m
+  have hblocks : toBlocks m =
+      pre ++ [blockFrom (spongeWith keccakF1600 (keyStateUnder seed) pre) x] := by
+    refine flatten_inj (n := 136) (by norm_num) hlen ?_ ?_
+    · intro b hb
+      rcases List.mem_append.mp hb with hb | hb
+      · exact hpre b hb
+      · rw [List.mem_singleton.mp hb, length_blockFrom]
+    · rw [hflat, hp, hbytes, List.flatten_append, List.flatten_singleton]
+  rw [← keyedDigest_eq, keyedDigest_eq_sponge, ← keyStateUnder_eq, hblocks, spongeWith_append,
+    xorBlock_blockFrom hcap]
+  rfl
+
+/-! ## The pairs and the index -/
+
+theorem mem_answerTable {calls : List (KeccakState × KeccakState)} {c : KeccakState × KeccakState}
+    (h : c ∈ answerTable calls) : c ∈ calls := by
+  obtain ⟨k, -, hk⟩ := List.mem_filterMap.mp h
+  exact List.mem_of_find?_eq_some hk
+
+theorem length_answerTable_le (calls : List (KeccakState × KeccakState)) :
+    (answerTable calls).length ≤ calls.length := by
+  unfold answerTable
+  dsimp only
+  refine (List.length_filterMap_le _ _).trans ?_
+  rw [List.length_mergeSort]
+  exact (List.dedup_sublist _).length_le.trans (by rw [List.length_map])
+
+theorem length_forwardCalls_le : ∀ record : PermutationTranscript,
+    (forwardCalls record).length ≤ record.length
+  | [] => le_rfl
+  | (.forward _, _) :: r => by
+    simp only [forwardCalls, List.length_cons]; have := length_forwardCalls_le r; omega
+  | (.inverse _, _) :: r => by
+    simp only [forwardCalls, List.length_cons]; have := length_forwardCalls_le r; omega
+
+/-- **The list has at most one input a call of the record.** -/
+theorem length_recordList_le (seed : Digest) (record : PermutationTranscript) :
+    (recordList seed record).length ≤ record.length :=
+  (List.length_filterMap_le _ _).trans
+    ((length_answerTable_le _).trans (length_forwardCalls_le record))
+
+/-- **The list's inputs have `64`, `384` or `512` bytes.** -/
+theorem length_of_mem_recordList {seed : Digest} {record : PermutationTranscript} {m : Bytes}
+    (h : m ∈ recordList seed record) : m.length = 64 ∨ m.length = 384 ∨ m.length = 512 := by
+  obtain ⟨c, -, hc⟩ := List.mem_filterMap.mp h
+  obtain ⟨lanes, -, hm⟩ := Option.bind_eq_some_iff.mp hc
+  exact (chainInput_eq_some.mp hm).2
+
+/-- **Where the record's forward calls are answered by Keccak-f[1600], the pairs are the list's
+inputs with their keyed digests.** -/
+theorem readPairs_eq (seed : Digest) (record : PermutationTranscript)
+    (hcalls : ∀ c ∈ forwardCalls record, c.2 = keccakF1600 c.1) :
+    readPairs (keyStateUnder seed) record =
+      (recordList seed record).map fun m ↦ (m, keyedHash seed m) := by
+  rw [readPairs_eq_map, recordList, List.map_filterMap]
+  apply List.filterMap_congr
+  intro c hc
+  rcases hX : (chainLanes (forwardCalls record) (keyStateUnder seed) 4 c.1).bind chainInput with
+    _ | m
+  · rfl
+  · obtain ⟨lanes, hl, hm⟩ := Option.bind_eq_some_iff.mp hX
+    have hd := chain_digest hcalls seed hl hm
+    rw [← hcalls c (mem_answerTable hc)] at hd
+    simp only [Option.map_some, hd]
+
+/-- **Where the record's forward calls are answered by Keccak-f[1600], the index the reader builds
+is the index of the list under the keyed hash.** -/
+theorem buildIndex_readPairs (prog : LeanIsaProgram) (seed : Digest)
+    (record : PermutationTranscript)
+    (hcalls : ∀ c ∈ forwardCalls record, c.2 = keccakF1600 c.1) :
+    ErasureCost.buildIndex (readPairs (keyStateUnder seed) record) =
+      keyedIndexOf (ivInput prog) seed (recordList seed record) := by
+  rw [readPairs_eq seed record hcalls, keyedIndexOf,
+    keyedEvaluationsOf_eq_map (readLength_ivInput prog), List.filter_eq_self.mpr]
+  · simp only [keyedDigest_eq]
+  · intro m hm
+    simpa using length_of_mem_recordList hm
 
 end
 
