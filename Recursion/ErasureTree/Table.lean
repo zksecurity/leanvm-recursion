@@ -1,7 +1,7 @@
 /-
   Recursion.ErasureTree.Table
 
-  The node table: the tree's walk that extracts each distinct node once, compiled.
+  The node table: the tree's walk that extracts each distinct node once.
 -/
 
 module
@@ -20,7 +20,9 @@ with every node the subtree below it.
 * the equalities of statements and proofs (`statementEq`, `proofEq`) and the table's test
   (`holds`), as Boolean functions of their parts;
 * **`distinctNodes_walk`**: the walk from the root lists the distinct nodes of the tree that
-  `extractNodes` lists with the same decoding.
+  `extractNodes` lists with the same decoding;
+* `walkFrom decode dec₀ depth s π`: the walk from the root `(s, π)` with its decoding `dec₀` given;
+  at the root's decoding it is the walk (`walkFrom_eq`).
 -/
 
 namespace Recursion.ErasureTree
@@ -349,16 +351,26 @@ theorem distinctNodes_walk (depth : ℕ) (s : NodeStatement) (π : Proof) :
 
 end Walk
 
-cost_compile listEqByC measure fun _ _ l _ ↦ l.length := @listEqBy
-cost_compile digestEqC := digestEq
-cost_compile xmssClaimEqC := xmssClaimEq
-cost_compile sphincsClaimEqC := sphincsClaimEq
-cost_compile statementEqC := statementEq
-cost_compile openingEqC := openingEq
-cost_compile proofEqC := proofEq
-cost_compile holdsC measure fun _ _ _ t ↦ t.length := holds
-cost_compile visitC measure fun _ _ d _ _ _ ↦ d := visit
-cost_compile walkC := walk
+/-- **The walk from a decoded root** `(s, π)`, its decoding `dec₀`, `depth` levels down: the
+children's walks from level `1`, each in front of the table the walk before left, then the root
+with its decoding. -/
+@[expose] def walkFrom (decode : NodeStatement → Proof → Option SeedStatementAndWitness)
+    (dec₀ : Option SeedStatementAndWitness) (depth : ℕ) (s : NodeStatement) (π : Proof) :
+    List TreeNode :=
+  let rest := match depth with
+    | 0 => []
+    | d' + 1 => match dec₀ with
+      | some w => w.witness.children.foldl
+          (fun t c ↦ visit decode 1 d' c.statement c.proof t) []
+      | none => []
+  ⟨0, s, π, dec₀⟩ :: rest
+
+/-- **At the root's decoding, the walk from the decoded root is the walk.** -/
+theorem walkFrom_eq (decode : NodeStatement → Proof → Option SeedStatementAndWitness) (depth : ℕ)
+    (s : NodeStatement) (π : Proof) :
+    walkFrom decode (decode s π) depth s π = walk decode depth s π := by
+  rw [walk, visit]
+  rfl
 
 end
 

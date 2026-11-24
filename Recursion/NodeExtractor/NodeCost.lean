@@ -227,21 +227,26 @@ theorem runnerTablesPrice_mono {κ κ' ℓ : ℕ} (h : κ ≤ κ') :
     Nat.mul_le_mul (by omega) h1
   omega
 
-theorem stackRunPrice_mono {κ κ' ℓ : ℕ} (h : κ ≤ κ') : stackRunPrice κ ℓ ≤ stackRunPrice κ' ℓ := by
-  unfold stackRunPrice runnerStepPrice
+/-- **The run of the extracted execution**: at most `2^30` steps of leanVM's runner, a memory of
+`2^κ` words and a program of `2^ℓ` instructions, and its memory image. -/
+def extractedRunPrice (κ ℓ : ℕ) : ℕ := (runnerStepPrice κ ℓ + 41) * 2 ^ 30 + 45 * 2 ^ κ + 1738
+
+theorem extractedRunPrice_mono {κ κ' ℓ : ℕ} (h : κ ≤ κ') :
+    extractedRunPrice κ ℓ ≤ extractedRunPrice κ' ℓ := by
+  unfold extractedRunPrice runnerStepPrice
   have h1 : 2 ^ κ ≤ 2 ^ κ' := Nat.pow_le_pow_right (by norm_num) h
-  have h2 : (366000 + 36 * ℓ + 936 * κ + 41) * 2 ^ 35 ≤ (366000 + 36 * ℓ + 936 * κ' + 41) * 2 ^ 35 :=
+  have h2 : (366000 + 36 * ℓ + 936 * κ + 41) * 2 ^ 30 ≤ (366000 + 36 * ℓ + 936 * κ' + 41) * 2 ^ 30 :=
     Nat.mul_le_mul_right _ (by omega)
   omega
 
 /-- **A node's extraction**: the key's state, the bytecode's words (a program of `2^ℓ`
 instructions), the replay at the bytecode's `BL` words with the answers through an index of `D`
 levels and leaf indices of `L` limbs, the backward pass, the stack, the second digest's test, the
-runner's tables and the candidate's run. -/
+runner's tables and the run of the extracted execution, of at most `2^30` steps. -/
 def nodePrice (BL D W ℓ L : ℕ) : ℕ :=
   2 * keccakBlockBudget + bytecodeWordsPrice ℓ + replayPrice BL (nodeHashPrice D W + 10) L +
     (2 * lookupPrice D W * 2 ^ 29 + 2 ^ 49) + (50 * 2 ^ 30 + 30) + 5000 + runnerTablesPrice 30 ℓ +
-    stackRunPrice 30 ℓ + 10000
+    extractedRunPrice 30 ℓ + 10000
 
 theorem includes_replaySC (hP : Includes P nodeExtractNC.costDeps) :
     Includes P replaySC.costDeps := by includes
@@ -341,9 +346,18 @@ theorem nodeExtractNC_cost (hP : Includes P nodeExtractNC.costDeps) (iv : Bytes)
   have c6 := runnerTables_cost P (includes_runnerTablesC P hP) prog (layoutLite r.layout)
     hlf.logMemory_le hlf.logBytecode_le hlf.heights_le hlf.heights_length
   have c6' := le_trans c6 (runnerTablesPrice_mono (ℓ := prog.logSize) hlf.logMemory_le)
-  have c7 := runWithTables_le P (includes_runWithTablesC P hP) prog (publicOfDigest d)
-    (layoutLite r.layout) hlf (stackOfArrays r.layout.stackLog (r.layout.stackLog - level₀.fold) LA)
-  have c7' := stackRunPrice_mono (ℓ := prog.logSize) hlf.logMemory_le
+  have c7 := runWithTables_cost P (includes_runWithTablesC P hP) prog (publicOfDigest d)
+    (layoutLite r.layout) hlf.logMemory_le hlf.logBytecode_le hlf.heights_le hlf.heights_length
+    hlf.index_lt_word
+    (stackOfArrays r.layout.stackLog (r.layout.stackLog - level₀.fold) LA)
+  have hcap : Extraction.Fast.stepCapLite (layoutLite r.layout) ≤ 2 ^ 30 :=
+    (replayS_stepCap _ prog seed d π he).trans (Nat.pow_le_pow_right (by norm_num) hs)
+  have c7m := Nat.mul_le_mul_left
+    (runnerStepPrice (layoutLite r.layout).logMemory prog.logSize + 41) hcap
+  have c7' := extractedRunPrice_mono (ℓ := prog.logSize) hlf.logMemory_le
+  have c7e : extractedRunPrice (layoutLite r.layout).logMemory prog.logSize =
+      (runnerStepPrice (layoutLite r.layout).logMemory prog.logSize + 41) * 2 ^ 30 +
+        45 * 2 ^ (layoutLite r.layout).logMemory + 1738 := rfl
   have c8 := Auto.Recursion.NodeExtractor.publicOfDigest.c1477.costEq P (by includes) d
   have c9 : max (limbCount r.layout.stackLog) (limbCount level₀.fold) ≤ 1 := by
     have hf6 : level₀.fold < 2 ^ 64 := by

@@ -8,6 +8,7 @@ module
 
 public import Recursion.Extractor.Trace
 public import LeanVM.Protocol.Extraction.Halting
+public import Recursion.Extractor.StackCap
 
 /-!
 # The step cap of an extracted execution
@@ -60,34 +61,13 @@ theorem candidateExecutionIn_stepCount_le {memIdx codeIdx : Std.HashMap UInt64 �
   have := haltLoop_le _ _ _ _ _ _ _ _ hn
   simpa using this
 
-/-- **The step cap at admissible sizes is at most `2^30`**: the eight tables it counts have
-distinct committed columns, hence distinct blocks of the stack of their heights, so the cap is at
-most the stack's size `2^μ`, and admissible sizes have `μ ≤ 30`. -/
+/-- **The step cap at admissible sizes is at most `2^30`**: it is at most the stack's size `2^μ`
+(`stepCap_verifierLayout_le`), and admissible sizes have `μ ≤ 30`. -/
 theorem stepCap_le (prog : LeanIsaProgram) {s : Sizes} (hs : s.Admissible prog) :
     Extraction.stepCap (verifierLayout prog s) ≤ 2 ^ 30 := by
-  rw [Halting.stepCap_verifierLayout, ← Halting.sum_kappa_capCol]
-  let g : Fin 8 → Fin (blocks prog s).n := fun i ↦ blockOf (Halting.capCol i)
-    (Halting.not_isVirtual_capCol i)
-  have hg : ∀ i, kappa prog s (Halting.capCol i) = (blocks prog s).size (g i) := fun i ↦ by
-    show _ = kappa prog s (stackOrder prog s)[(g i : ℕ)]
-    rw [stackOrder_blockOf]
-  have hinj : Function.Injective g := fun a b hab ↦ by
-    have ha := stackOrder_blockOf prog s (Halting.capCol a) (Halting.not_isVirtual_capCol a)
-    have hb := stackOrder_blockOf prog s (Halting.capCol b) (Halting.not_isVirtual_capCol b)
-    have : Halting.capCol a = Halting.capCol b := by
-      rw [← ha, ← hb]
-      exact congrArg (fun x : Fin (blocks prog s).n ↦ (stackOrder prog s)[(x : ℕ)]) hab
-    exact Halting.capCol_injective this
-  have hμ : leanIsaμ prog s ≤ 30 := hs.2.2.2
-  calc ∑ i, 2 ^ kappa prog s (Halting.capCol i)
-      = ∑ i, 2 ^ (blocks prog s).size (g i) := by simp only [hg]
-    _ = ∑ b ∈ Finset.univ.image g, 2 ^ (blocks prog s).size b :=
-        (Finset.sum_image (f := fun b ↦ 2 ^ (blocks prog s).size b) (s := Finset.univ)
-          fun a _ b _ hab ↦ hinj hab).symm
-    _ ≤ ∑ b, 2 ^ (blocks prog s).size b := Finset.sum_le_sum_of_subset (Finset.subset_univ _)
-    _ = (blocks prog s).total := (Blocks.total_eq_sum _).symm
-    _ ≤ 2 ^ leanIsaμ prog s := blocks_fits prog s
-    _ ≤ 2 ^ 30 := Nat.pow_le_pow_right (by norm_num) hμ
+  have h := stepCap_verifierLayout_le prog s
+  rw [stackLog_verifierLayout] at h
+  exact h.trans (Nat.pow_le_pow_right (by norm_num) hs.2.2.2)
 
 /-- **The front's layout is the verifier's layout at admissible sizes.** -/
 theorem front_layout {V : SeededVerifier} {l : List Ev} {x : (Layout × ℕ) × List StackClaim × E}

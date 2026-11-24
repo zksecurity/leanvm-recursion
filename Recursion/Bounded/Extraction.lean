@@ -84,8 +84,8 @@ theorem nodeBudget_le_deep (prog : LeanIsaProgram) {D : ℕ} (hD : D ≤ 125) (s
     have hr1 : runnerTablesPrice 30 prog.logSize ≤ runnerTablesPrice 30 30 := by
       unfold runnerTablesPrice
       gcongr
-    have hr2 : stackRunPrice 30 prog.logSize ≤ stackRunPrice 30 30 := by
-      unfold stackRunPrice runnerStepPrice
+    have hr2 : extractedRunPrice 30 prog.logSize ≤ extractedRunPrice 30 30 := by
+      unfold extractedRunPrice runnerStepPrice
       gcongr
     have hb : bytecodeWordsPrice prog.logSize ≤ bytecodeWordsPrice 30 := by
       unfold bytecodeWordsPrice; omega

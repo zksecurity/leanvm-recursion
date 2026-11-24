@@ -40,7 +40,7 @@ most `extractedStepCap` steps, and the decoding's statement and its children's s
 most `C` signature claims each.
 
 **The guest's correctness** (`SaltedGuest.Correct`): knowledge sound, and on every valid
-execution of at most `extractedStepCap` steps its decoder within `decoderBound = 2^52` steps, on
+execution of at most `extractedStepCap` steps its decoder within `decoderBound = 2^51` steps, on
 every valid execution its decoded statements and decoded children of at most `2^20` signature
 claims, its batching hints of at most `log₂ |bytecode|` rounds, and its decoder program of at most
 `2^64` bits.
@@ -138,8 +138,8 @@ layout the verifier admits, which counts the rows of the opcode tables, the memo
 bytecode's slots, at most the stack's `2^30` cells. -/
 def extractedStepCap : ℕ := 2 ^ 30
 
-/-- **The guest decoder's step bound** on the executions the extractor returns: `2^52`. -/
-def decoderBound : ℕ := 2 ^ 52
+/-- **The guest decoder's step bound** on the executions the extractor returns: `2^51`. -/
+def decoderBound : ℕ := 2 ^ 51
 
 /-- **The guest's decoder decodes within `B` and `C`**: on every valid execution of the guest for
 a public input of two digests (`ValidExecution₂`, the executions knowledge soundness speaks of), the

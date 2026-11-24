@@ -6,7 +6,7 @@
 
 module
 
-public import Recursion.ErasureTree.CompareCost
+public import Recursion.ErasureTree.EncodingSize
 public import Recursion.ErasureTree.DigestCost
 
 /-!

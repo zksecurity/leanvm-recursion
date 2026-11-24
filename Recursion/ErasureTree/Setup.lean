@@ -8,6 +8,7 @@ module
 
 public import Recursion.ErasureTree.Normalize
 public import RecursionStatement.Salted.Statement
+public import Recursion.ErasureTree.Seen
 
 /-!
 # Once for the tree
@@ -15,12 +16,9 @@ public import RecursionStatement.Salted.Statement
 `setupOf p`: from a prepared output `p`, the root statement and proof, the key's state, the index
 of the listed pairs built in one go (`buildIndex`) and the root statement's digest (`Setup`).
 
-`walkFrom decode dec₀ depth s π`: the walk from the root `(s, π)` with its decoding `dec₀` given;
-at the root's decoding it is the walk (`walkFrom_eq`).
-
 `treeParts` names the compiled functions the tree extractor's program calls (the setup, the walk
-from a decoded root and a statement's digest under the seed), so that one list of bodies holds them
-all (`treePartsC.costDeps`).
+from a decoded root with the sorted set of the nodes met, `walkFromIn`, and a statement's digest
+under the seed), so that one list of bodies holds them all (`treePartsC.costDeps`).
 -/
 
 namespace Recursion.ErasureTree
@@ -53,36 +51,14 @@ the index of the listed pairs and the root statement's digest. -/
 @[expose] def setupOf (p : PreparedOutput) : Setup :=
   ⟨p.1, p.2.1, p.2.2.1, ErasureCost.buildIndex p.2.2.2.1, p.2.2.2.2⟩
 
-/-- **The walk from a decoded root** `(s, π)`, its decoding `dec₀`, `depth` levels down: the
-children's walks from level `1`, each in front of the table the walk before left, then the root
-with its decoding. -/
-@[expose] def walkFrom (decode : NodeStatement → Proof → Option SeedStatementAndWitness)
-    (dec₀ : Option SeedStatementAndWitness) (depth : ℕ) (s : NodeStatement) (π : Proof) :
-    List TreeNode :=
-  let rest := match depth with
-    | 0 => []
-    | d' + 1 => match dec₀ with
-      | some w => w.witness.children.foldl
-          (fun t c ↦ visit decode 1 d' c.statement c.proof t) []
-      | none => []
-  ⟨0, s, π, dec₀⟩ :: rest
-
-/-- **At the root's decoding, the walk from the decoded root is the walk.** -/
-theorem walkFrom_eq (decode : NodeStatement → Proof → Option SeedStatementAndWitness) (depth : ℕ)
-    (s : NodeStatement) (π : Proof) :
-    walkFrom decode (decode s π) depth s π = walk decode depth s π := by
-  rw [walk, visit]
-  rfl
-
 /-- The compiled functions the tree extractor's program calls, together. -/
 @[expose] def treeParts (p : PreparedOutput)
     (decode : NodeStatement → Proof → Option SeedStatementAndWitness)
     (dec₀ : Option SeedStatementAndWitness) (depth : ℕ) (s : NodeStatement) (π : Proof)
     (seed : Digest) (st : KeccakState) : Setup × List TreeNode × Digest :=
-  (setupOf p, walkFrom decode dec₀ depth s π, saltedDigestOf seed st s)
+  (setupOf p, walkFromIn decode dec₀ depth s π, saltedDigestOf seed st s)
 
 cost_compile setupOfC := setupOf
-cost_compile walkFromC := walkFrom
 cost_compile treePartsC := treeParts
 
 end

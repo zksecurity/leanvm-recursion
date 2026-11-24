@@ -9,6 +9,7 @@ module
 public import Recursion.NodeExtractor.NodeExtract
 public import Recursion.ErasureCost.BackwardCost
 public import LeanVM.Cost.Bounds.Layout
+public import Recursion.Extractor.StackCap
 public import RecursionStatement.ErasureCost
 import all Recursion.ErasureCost.BackwardCost
 
@@ -321,11 +322,10 @@ theorem frontS_buildLayout {bytecode : List K} {publicInput second : Digest}
   rw [e3]
   exact hb
 
-/-- **The replay's layout meets the runner's facts** (`LayoutFacts`, leanVM's `buildLayoutLite`'s
-layouts). -/
-theorem replayS_layoutFacts (H : Bytes → Option Digest) (bytecode : List K) (seed d : Digest)
+/-- **The replay's layout is built** from the bytecode and some announced sizes. -/
+theorem replayS_buildLayout (H : Bytes → Option Digest) (bytecode : List K) (seed d : Digest)
     (π : Proof) {r : ReplayD} (hr : replayS H bytecode seed d π = some r) :
-    LeanVM.Cost.Bounds.LayoutFacts (Extraction.Fast.layoutLite r.layout) := by
+    ∃ logMemory tableRows, buildLayout bytecode logMemory tableRows = some r.layout := by
   unfold replayS at hr
   split at hr
   · simp at hr
@@ -335,10 +335,24 @@ theorem replayS_layoutFacts (H : Bytes → Option Digest) (bytecode : List K) (s
   rename_i out s2 e2
   split_ifs at hr
   obtain rfl := Option.some.inj hr
-  obtain ⟨lm, rows, hb⟩ := frontS_buildLayout (inv_seedState seed d π) e1
+  exact frontS_buildLayout (inv_seedState seed d π) e1
+
+/-- **The replay's layout meets the runner's facts** (`LayoutFacts`, leanVM's `buildLayoutLite`'s
+layouts). -/
+theorem replayS_layoutFacts (H : Bytes → Option Digest) (bytecode : List K) (seed d : Digest)
+    (π : Proof) {r : ReplayD} (hr : replayS H bytecode seed d π = some r) :
+    LeanVM.Cost.Bounds.LayoutFacts (Extraction.Fast.layoutLite r.layout) := by
+  obtain ⟨lm, rows, hb⟩ := replayS_buildLayout H bytecode seed d π hr
   have := Extraction.Fast.buildLayoutLite_eq bytecode lm rows
   rw [hb, Option.map_some] at this
   exact (LeanVM.Cost.Bounds.buildLayoutLite_facts this).1
+
+/-- **The replay's layout has a step cap of at most its stack's size**, at a program's bytecode. -/
+theorem replayS_stepCap (H : Bytes → Option Digest) (prog : LeanIsaProgram) (seed d : Digest)
+    (π : Proof) {r : ReplayD} (hr : replayS H (bytecodeWords prog) seed d π = some r) :
+    Extraction.stepCap r.layout ≤ 2 ^ r.layout.stackLog := by
+  obtain ⟨lm, rows, hb⟩ := replayS_buildLayout H _ seed d π hr
+  exact stepCap_le_of_buildLayout prog hb
 
 
 /-! ## The roots' shapes -/
