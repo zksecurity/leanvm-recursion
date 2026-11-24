@@ -14,7 +14,7 @@ A *double opening* is one root and one position, opened validly to two different
 
 **The collision game.** A program gets the salt and outputs two strings. It wins when the strings are different and have the same hash.
 
-**The advantage** $\mathrm{adv}_f(T, S)$ is the best winning probability, over the salt, of any program of at most $S$ bits. The program's computation plus the verification of its result are restricted to $T$ steps. In the verification, each evaluation of $f$ counts as `c` steps.
+**The advantage** $\mathrm{adv}_f(T, S)$ is the best winning probability, over the salt, of any program of at most $S$ bits. The program's computation plus the verification of its result are restricted to $T$ steps.
 
 **The hypothesis.** For every $T$ and $S$,
 
