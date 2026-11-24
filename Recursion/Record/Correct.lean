@@ -962,6 +962,214 @@ theorem nodup_recordList (seed : Digest) (record : PermutationTranscript)
 
 /-! ## The index -/
 
+section Index
+
+open Recursion.ErasureCost
+
+attribute [local instance] lexOrd
+
+/-- **The inputs of an index's single hits.** -/
+@[expose] def singles (l : List IndexEntry) : List Bytes :=
+  l.filterMap fun e ↦ match e.2 with
+    | .one m => some m
+    | _ => none
+
+/-- **The input of a single hit.** -/
+@[expose] def singleOf : Hits → List Bytes
+  | .one m => [m]
+  | _ => []
+
+/-- **Entries with distinct single hits and no empty one.** -/
+abbrev HitsOk (l : List IndexEntry) : Prop := (singles l).Nodup ∧ ∀ e ∈ l, e.2 ≠ .none
+
+theorem singles_cons (e : IndexEntry) (l : List IndexEntry) :
+    singles (e :: l) = singleOf e.2 ++ singles l := by
+  simp only [singles, List.filterMap_cons]
+  rcases e with ⟨k, _ | m | _⟩ <;> rfl
+
+theorem singles_append (a b : List IndexEntry) : singles (a ++ b) = singles a ++ singles b := by
+  simp [singles, List.filterMap_append]
+
+theorem perm_of_count {l₁ l₂ : List Bytes} (h : ∀ m, l₁.count m = l₂.count m) : l₁.Perm l₂ :=
+  List.perm_iff_count.mpr h
+
+theorem nodup_of_subperm {l₁ l₂ : List Bytes} (h : l₁.Subperm l₂) (h2 : l₂.Nodup) : l₁.Nodup := by
+  obtain ⟨l, hp, hs⟩ := h
+  exact hp.nodup_iff.mp (h2.sublist hs)
+
+theorem singleOf_merge_subperm (h h' : Hits) :
+    (singleOf (h.merge h')).Subperm (singleOf h ++ singleOf h') := by
+  rcases h with _ | x | _ <;> rcases h' with _ | y | _ <;> simp only [Hits.merge, singleOf]
+  all_goals first
+    | exact List.Subperm.refl _
+    | exact List.nil_subperm
+    | (split_ifs <;> simp [List.nil_subperm])
+
+theorem singles_mergeHits_subperm : ∀ a b : List IndexEntry,
+    (singles (mergeHits a b)).Subperm (singles a ++ singles b)
+  | [], b => by simpa [mergeHits, singles] using List.Subperm.refl _
+  | x :: a, [] => by simpa [mergeHits, singles] using List.Subperm.refl _
+  | x :: a, y :: b => by
+    rw [mergeHits]
+    split
+    · rw [singles_cons, singles_cons, List.append_assoc]
+      exact (List.subperm_append_left _).mpr (singles_mergeHits_subperm a (y :: b))
+    · rw [singles_cons, singles_cons, singles_cons]
+      refine ((singleOf_merge_subperm x.2 y.2).append (singles_mergeHits_subperm a b)).trans ?_
+      exact (perm_of_count fun m ↦ by simp only [List.count_append]; omega).subperm
+    · rw [singles_cons, singles_cons]
+      have := singles_mergeHits_subperm (x :: a) b
+      rw [singles_cons] at this
+      refine ((List.subperm_append_left (singleOf y.2)).mpr this).trans ?_
+      exact (perm_of_count fun m ↦ by simp only [List.count_append, singles_cons]; omega).subperm
+termination_by a b => a.length + b.length
+
+theorem singles_splitHalves : ∀ l : List IndexEntry,
+    (singles (splitHalves l).1 ++ singles (splitHalves l).2).Perm (singles l)
+  | [] => by simp [splitHalves, singles]
+  | [x] => by simp [splitHalves, singles]
+  | x :: y :: l => by
+    have ih := singles_splitHalves l
+    simp only [splitHalves, singles_cons]
+    refine perm_of_count fun m ↦ ?_
+    have := ih.count_eq m
+    simp only [List.count_append] at this ⊢
+    omega
+
+theorem merge_ne_none {h h' : Hits} (h1 : h ≠ .none) (h2 : h' ≠ .none) : h.merge h' ≠ .none := by
+  rcases h with _ | x | _ <;> rcases h' with _ | y | _ <;> simp_all [Hits.merge]
+  all_goals first | done | (split_ifs <;> simp)
+
+theorem noneFree_mergeHits : ∀ {a b : List IndexEntry}, (∀ e ∈ a, e.2 ≠ .none) →
+    (∀ e ∈ b, e.2 ≠ .none) → ∀ e ∈ mergeHits a b, e.2 ≠ .none
+  | [], b, _, hb => by simpa [mergeHits] using hb
+  | x :: a, [], ha, _ => by simpa [mergeHits] using ha
+  | x :: a, y :: b, ha, hb => by
+    simp only [List.mem_cons, forall_eq_or_imp] at ha hb
+    rw [mergeHits]
+    split
+    · simp only [List.mem_cons, forall_eq_or_imp]
+      exact ⟨ha.1, noneFree_mergeHits ha.2 (by simpa [List.mem_cons, forall_eq_or_imp] using hb)⟩
+    · simp only [List.mem_cons, forall_eq_or_imp]
+      exact ⟨merge_ne_none ha.1 hb.1, noneFree_mergeHits ha.2 hb.2⟩
+    · simp only [List.mem_cons, forall_eq_or_imp]
+      exact ⟨hb.1, noneFree_mergeHits (by simpa [List.mem_cons, forall_eq_or_imp] using ha) hb.2⟩
+termination_by a b => a.length + b.length
+
+theorem singles_sortHits_subperm : ∀ l : List IndexEntry, (singles (sortHits l)).Subperm (singles l)
+  | [] => by simpa [sortHits] using List.Subperm.refl _
+  | [x] => by simpa [sortHits] using List.Subperm.refl _
+  | x :: y :: l => by
+    have := length_splitHalves (x :: y :: l)
+    rw [sortHits]
+    refine (singles_mergeHits_subperm _ _).trans ?_
+    refine ((singles_sortHits_subperm _).append (singles_sortHits_subperm _)).trans ?_
+    exact (singles_splitHalves _).subperm
+termination_by l => l.length
+decreasing_by
+  all_goals simp only [List.length_cons] at this ⊢; omega
+
+theorem noneFree_sortHits : ∀ l : List IndexEntry, (∀ e ∈ l, e.2 ≠ .none) →
+    ∀ e ∈ sortHits l, e.2 ≠ .none
+  | [], _ => by simp [sortHits]
+  | [x], h => by simpa [sortHits] using h
+  | x :: y :: l, h => by
+    have := length_splitHalves (x :: y :: l)
+    rw [sortHits]
+    exact noneFree_mergeHits (noneFree_sortHits _ fun e he ↦ h e (mem_splitHalves (.inl he)))
+      (noneFree_sortHits _ fun e he ↦ h e (mem_splitHalves (.inr he)))
+termination_by l => l.length
+decreasing_by
+  all_goals simp only [List.length_cons] at this ⊢; omega
+
+/-- **Merging into several hits is merging the hits**, where the single hits are distinct. -/
+theorem mergeMany_eq : ∀ (a b : List IndexEntry), HitsOk (a ++ b) → mergeMany a b = mergeHits a b
+  | [], b, _ => by simp [mergeMany, mergeHits]
+  | x :: a, [], _ => by simp [mergeMany, mergeHits]
+  | x :: a, y :: b, h => by
+    have hsub : ∀ {c : List IndexEntry}, c.Sublist (x :: a ++ y :: b) → HitsOk c := fun hc ↦
+      ⟨((hc.filterMap _).nodup h.1), fun e he ↦ h.2 e (hc.subset he)⟩
+    rcases hc : compare x.1 y.1
+    · simp only [mergeMany, mergeHits, hc]
+      rw [mergeMany_eq a (y :: b) (hsub (by simp))]
+    · simp only [mergeMany, mergeHits, hc]
+      rw [mergeMany_eq a b (hsub (List.Sublist.append (List.sublist_cons_self _ _)
+        (List.sublist_cons_self _ _)))]
+      have hx := h.2 x (by simp)
+      have hy := h.2 y (by simp)
+      have hm : x.2.merge y.2 = .many := by
+        rcases hxe : x.2 with _ | m | _
+        · exact absurd hxe hx
+        · rcases hye : y.2 with _ | m' | _
+          · exact absurd hye hy
+          · have hn := h.1
+            rw [singles_append, singles_cons, singles_cons, hxe, hye] at hn
+            simp only [singleOf, List.cons_append, List.nil_append] at hn
+            have hne : m ≠ m' := by
+              intro he
+              subst he
+              simp [List.nodup_cons] at hn
+            simp [Hits.merge, hne]
+          · simp [Hits.merge]
+        · rcases y.2 <;> simp [Hits.merge]
+      rw [hm]
+    · simp only [mergeMany, mergeHits, hc]
+      rw [mergeMany_eq (x :: a) b (hsub (by simp))]
+termination_by a b => a.length + b.length
+
+/-- **The merge sort into several hits is the merge sort merging the hits**, where the single hits
+are distinct. -/
+theorem sortMany_eq : ∀ l : List IndexEntry, HitsOk l → sortMany l = sortHits l
+  | [], _ => by simp [sortMany, sortHits]
+  | [x], _ => by simp [sortMany, sortHits]
+  | x :: y :: l, h => by
+    have := length_splitHalves (x :: y :: l)
+    have hp := singles_splitHalves (x :: y :: l)
+    have hn := hp.nodup_iff.mpr h.1
+    have h1 : HitsOk (splitHalves (x :: y :: l)).1 :=
+      ⟨List.Nodup.of_append_left hn, fun e he ↦ h.2 e (mem_splitHalves (.inl he))⟩
+    have h2 : HitsOk (splitHalves (x :: y :: l)).2 :=
+      ⟨List.Nodup.of_append_right hn, fun e he ↦ h.2 e (mem_splitHalves (.inr he))⟩
+    rw [sortMany, sortHits, sortMany_eq _ h1, sortMany_eq _ h2]
+    refine mergeMany_eq _ _ ⟨?_, ?_⟩
+    · rw [singles_append]
+      exact nodup_of_subperm ((singles_sortHits_subperm _).append (singles_sortHits_subperm _)) hn
+    · intro e he
+      rcases List.mem_append.mp he with he | he
+      · exact noneFree_sortHits _ h1.2 e he
+      · exact noneFree_sortHits _ h2.2 e he
+termination_by l => l.length
+decreasing_by
+  all_goals simp only [List.length_cons] at this ⊢; omega
+
+/-- **The fast index of distinct inputs is the index built in one go** of their pairs. -/
+theorem fastIndex_eq (L : List Bytes) (H : Bytes → Digest) (hL : L.Nodup) :
+    fastIndex (L.map fun m ↦ (m, H m, m.length)) = buildIndex (L.map fun m ↦ (m, H m)) := by
+  have he : ∀ L' : List Bytes, (L'.map fun m ↦ (m, H m, m.length)).map pairEntryOf =
+      pairEntries (L'.map fun m ↦ (m, H m)) := by
+    intro L'
+    induction L' with
+    | nil => rfl
+    | cons m L ih => simp only [List.map_cons, pairEntries, pairEntryOf, hitKey, ← ih]
+  have hs : ∀ L' : List Bytes, singles (pairEntries (L'.map fun m ↦ (m, H m))) = L' := by
+    intro L'
+    induction L' with
+    | nil => rfl
+    | cons m L ih =>
+      simp only [List.map_cons, pairEntries, singles_cons, singleOf, List.singleton_append, ih]
+  have hn : ∀ L' : List Bytes, ∀ e ∈ pairEntries (L'.map fun m ↦ (m, H m)), e.2 ≠ .none := by
+    intro L'
+    induction L' with
+    | nil => simp [pairEntries]
+    | cons m L ih =>
+      simp only [List.map_cons, pairEntries, List.mem_cons, forall_eq_or_imp]
+      exact ⟨by simp, ih⟩
+  have hok : HitsOk (pairEntries (L.map fun m ↦ (m, H m))) := ⟨by rw [hs]; exact hL, hn L⟩
+  unfold fastIndex buildIndex
+  simp only [he, sortMany_eq _ hok]
+
+end Index
+
 end
 
 end Recursion.Record
