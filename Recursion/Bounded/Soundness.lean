@@ -21,9 +21,9 @@ hypotheses on Keccak at `G` for its four games (`KeccakAsHardAsRandomFor G c`):
 * `aggregationSoundness_of_correct`: at `c ≥ 16`, for a guest whose seed takes at most `2^21`
   evaluations, under the range hypotheses, at most
   `((time + 2^55 · proofs + 2^12 · size) / c + 2^25 · proofs + 2 · size) · 2^-124`;
-* `aggregationFigures_of_correct`: an adversary of `c · 2^60` steps, at `c = 16` and at
-  `c = 2^10`, for `40`, `273` and `1,300` proofs and outputs of size at most `2^45`, `2^48` and
-  `2^50`: at `c = 16` at most `2^-63`, `2^-63` and `2^-62`, at `c = 2^10` at most `2^-63`.
+* `aggregationFigures_of_correct`: an adversary of `2^12 · 2^60` steps at `c = 2^12`, for `40`,
+  `273` and `1,300` proofs and outputs of size at most `2^45`, `2^48` and `2^50`: at most `2^-63`
+  in each of the three.
 
 The definitions for a general guest:
 
@@ -133,43 +133,30 @@ theorem line_le_pow {c V Y k : ℕ} (hk : k ≤ 124) (hY : Y ≤ 2 ^ k)
   gcongr
 
 /-- **The figures for a correct guest**: for a correct salted guest `G` whose seed takes at most
-`2^21` evaluations, under the hypotheses on Keccak at `G` at the call prices `16` and `2^10`, an
-adversary of at most `2^100` bits running `c · 2^60` steps, which affords `2^60` calls, passes the
-event at `c = 16` with at most `40` proofs and an output of size at most `2^45` with probability at
-most `2^-63`, with `273` proofs and `2^48` at most `2^-63`, with `1,300` proofs and `2^50` at most
-`2^-62`; at `c = 2^10` with at most `2^-63` in each of the three. -/
+`2^21` evaluations, under the hypotheses on Keccak at `G` at the call price `2^12`, an adversary of
+at most `2^100` bits running `2^12 · 2^60` steps, which affords `2^60` calls, passes the event with
+at most `40` proofs and an output of size at most `2^45` with probability at most `2^-63`, and
+likewise with `273` proofs and `2^48`, and with `1,300` proofs and `2^50`. -/
 theorem aggregationFigures_of_correct (G : SaltedGuest) (hG : G.Correct)
     (hSeed : seedEvaluations G ≤ 2 ^ 21)
-    (hKeccak : ∀ c ∈ [16, 2 ^ 10], KeccakAsHardAsRandomFor G c (collisionGameFor G) ∧
-      KeccakAsHardAsRandomFor G c (proofChallengeGameFor G) ∧
-      KeccakAsHardAsRandomFor G c (batchingGameFor G) ∧
-      KeccakAsHardAsRandomFor G c (membershipGameFor G))
+    (hCollision : KeccakAsHardAsRandomFor G (2 ^ 12) (collisionGameFor G))
+    (hProof : KeccakAsHardAsRandomFor G (2 ^ 12) (proofChallengeGameFor G))
+    (hBatching : KeccakAsHardAsRandomFor G (2 ^ 12) (batchingGameFor G))
+    (hMembership : KeccakAsHardAsRandomFor G (2 ^ 12) (membershipGameFor G))
     (A : OracleProgram) (hBits : A.bits ≤ 2 ^ 100) :
-    Pr[salt | ∃ output ∈ A.outputFor G 16 keccakF salt (16 * 2 ^ 60),
+    Pr[salt | ∃ output ∈ A.outputFor G (2 ^ 12) keccakF salt (2 ^ 12 * 2 ^ 60),
         RootAcceptedFor G salt output ∧ AwareFor G salt output ∧
         proofCountFor G salt output ≤ (40 : ℕ) ∧ output.size ≤ 2 ^ 45 ∧
         ¬ WitnessesExtractedFor G salt output] ≤ 2⁻¹ ^ 63 ∧
-    Pr[salt | ∃ output ∈ A.outputFor G 16 keccakF salt (16 * 2 ^ 60),
+    Pr[salt | ∃ output ∈ A.outputFor G (2 ^ 12) keccakF salt (2 ^ 12 * 2 ^ 60),
         RootAcceptedFor G salt output ∧ AwareFor G salt output ∧
         proofCountFor G salt output ≤ (273 : ℕ) ∧ output.size ≤ 2 ^ 48 ∧
         ¬ WitnessesExtractedFor G salt output] ≤ 2⁻¹ ^ 63 ∧
-    Pr[salt | ∃ output ∈ A.outputFor G 16 keccakF salt (16 * 2 ^ 60),
-        RootAcceptedFor G salt output ∧ AwareFor G salt output ∧
-        proofCountFor G salt output ≤ (1300 : ℕ) ∧ output.size ≤ 2 ^ 50 ∧
-        ¬ WitnessesExtractedFor G salt output] ≤ 2⁻¹ ^ 62 ∧
-    Pr[salt | ∃ output ∈ A.outputFor G (2 ^ 10) keccakF salt (2 ^ 10 * 2 ^ 60),
-        RootAcceptedFor G salt output ∧ AwareFor G salt output ∧
-        proofCountFor G salt output ≤ (40 : ℕ) ∧ output.size ≤ 2 ^ 45 ∧
-        ¬ WitnessesExtractedFor G salt output] ≤ 2⁻¹ ^ 63 ∧
-    Pr[salt | ∃ output ∈ A.outputFor G (2 ^ 10) keccakF salt (2 ^ 10 * 2 ^ 60),
-        RootAcceptedFor G salt output ∧ AwareFor G salt output ∧
-        proofCountFor G salt output ≤ (273 : ℕ) ∧ output.size ≤ 2 ^ 48 ∧
-        ¬ WitnessesExtractedFor G salt output] ≤ 2⁻¹ ^ 63 ∧
-    Pr[salt | ∃ output ∈ A.outputFor G (2 ^ 10) keccakF salt (2 ^ 10 * 2 ^ 60),
+    Pr[salt | ∃ output ∈ A.outputFor G (2 ^ 12) keccakF salt (2 ^ 12 * 2 ^ 60),
         RootAcceptedFor G salt output ∧ AwareFor G salt output ∧
         proofCountFor G salt output ≤ (1300 : ℕ) ∧ output.size ≤ 2 ^ 50 ∧
         ¬ WitnessesExtractedFor G salt output] ≤ 2⁻¹ ^ 63 := by
-  have line : ∀ (c proofs size k : ℕ), c ∈ [16, 2 ^ 10] → 16 ≤ c →
+  have line : ∀ (c proofs size k : ℕ), c = 2 ^ 12 → 16 ≤ c →
       (c * 2 ^ 60 + 2 ^ 55 * proofs + 2 ^ 12 * size) / c + 2 ^ 25 * proofs + 2 * size ≤ 2 ^ 100 →
       proofs ≤ 2 ^ 15 → k ≤ 124 → 2 ^ 25 * proofs + 2 * size ≤ 2 ^ k →
       c * 2 ^ 60 + 2 ^ 55 * proofs + 2 ^ 12 * size ≤ c * (2 ^ k - (2 ^ 25 * proofs + 2 * size)) →
@@ -177,8 +164,12 @@ theorem aggregationFigures_of_correct (G : SaltedGuest) (hG : G.Correct)
         RootAcceptedFor G salt output ∧ AwareFor G salt output ∧
         proofCountFor G salt output ≤ proofs ∧ output.size ≤ size ∧
         ¬ WitnessesExtractedFor G salt output] ≤ 2⁻¹ ^ (124 - k) := by
-    intro c proofs size k hmem hc hW hP hk hY hV
-    obtain ⟨h1, h2, h3, h4⟩ := hKeccak c hmem
+    intro c proofs size k hprice hc hW hP hk hY hV
+    have h1 : KeccakAsHardAsRandomFor G c (collisionGameFor G) := by rw [hprice]; exact hCollision
+    have h2 : KeccakAsHardAsRandomFor G c (proofChallengeGameFor G) := by rw [hprice]; exact hProof
+    have h3 : KeccakAsHardAsRandomFor G c (batchingGameFor G) := by rw [hprice]; exact hBatching
+    have h4 : KeccakAsHardAsRandomFor G c (membershipGameFor G) := by
+      rw [hprice]; exact hMembership
     refine (aggregationSoundness_of_correct G hG hSeed c hc h1 h2 h3 h4 A (c * 2 ^ 60) proofs size
       hW hBits hP).trans ?_
     have e : (((c * 2 ^ 60 : ℕ) : ℝ≥0∞) + 2 ^ 55 * proofs + 2 ^ 12 * size) / c +
@@ -188,18 +179,12 @@ theorem aggregationFigures_of_correct (G : SaltedGuest) (hG : G.Correct)
       simp only [Nat.cast_add, Nat.cast_mul, Nat.cast_pow, Nat.cast_ofNat, add_assoc]
     rw [e]
     exact line_le_pow hk hY hV
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
-  · exact line 16 40 (2 ^ 45) 61 (by simp) le_rfl (by norm_num) (by norm_num) (by norm_num)
-      (by norm_num) (by norm_num)
-  · exact line 16 273 (2 ^ 48) 61 (by simp) le_rfl (by norm_num) (by norm_num) (by norm_num)
-      (by norm_num) (by norm_num)
-  · exact line 16 1300 (2 ^ 50) 62 (by simp) le_rfl (by norm_num) (by norm_num) (by norm_num)
-      (by norm_num) (by norm_num)
-  · exact line (2 ^ 10) 40 (2 ^ 45) 61 (by simp) (by norm_num) (by norm_num) (by norm_num)
+  refine ⟨?_, ?_, ?_⟩
+  · exact line (2 ^ 12) 40 (2 ^ 45) 61 rfl (by norm_num) (by norm_num) (by norm_num)
       (by norm_num) (by norm_num) (by norm_num)
-  · exact line (2 ^ 10) 273 (2 ^ 48) 61 (by simp) (by norm_num) (by norm_num) (by norm_num)
+  · exact line (2 ^ 12) 273 (2 ^ 48) 61 rfl (by norm_num) (by norm_num) (by norm_num)
       (by norm_num) (by norm_num) (by norm_num)
-  · exact line (2 ^ 10) 1300 (2 ^ 50) 61 (by simp) (by norm_num) (by norm_num) (by norm_num)
+  · exact line (2 ^ 12) 1300 (2 ^ 50) 61 rfl (by norm_num) (by norm_num) (by norm_num)
       (by norm_num) (by norm_num) (by norm_num)
 
 end Recursion.Bounded

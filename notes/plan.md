@@ -19,7 +19,7 @@ Decisions taken:
 
 ## State
 
-- The end theorem is proved for the salted guest, without a hypothesis about it, at every `c ≥ 16`, with its exact form at every `c ≥ 1` (`aggregationSoundnessExact`) and figures at `c = 16` and `c = 2^10` (`aggregationFigures`). They are the theorems for a general correct guest (`Recursion/Bounded/Soundness.lean`) at the salted guest.
+- The end theorem is proved for the salted guest, without a hypothesis about it, at every `c ≥ 16`, with its exact form at every `c ≥ 1` (`aggregationSoundnessExact`) and figures at `c = 2^12` (`aggregationFigures`). They are the theorems for a general correct guest (`Recursion/Bounded/Soundness.lean`) at the salted guest.
 - The salted guest is written and proved correct in the fork (`mitschabaude-bot/leanVM`, branch `zks/salted`, pinned here): `End.saltedGuest_correct` states the clauses of `SaltedGuest.Correct`, and `saltedGuest_correct` (`Recursion/GuestCorrect.lean`) is `SaltedGuest.Correct` for it. The salted hashing, the node relation, the verifier with a second public digest and the bit length of a program are the fork's definitions.
 - leanDA's `Statement/LeanDa.lean` declares a second `Fintype K` (`LeanDa.instFintypeK`), in scope wherever the salted hashing is. `RecursionStatement/Events.lean` gives leanVM's `instFintypeK` priority, so that the files that import it stay on leanVM's instance; a lemma of leanDA's stated with its own instance is used through `Nat.card` (`Recursion/Aggregation.lean`).
 - Awareness against a random permutation is proved for the list of the messages whose keyed chains the adversary asked for after the salt (`chainAwarenessTheorems`), without stored data, from preset edges and with stored bits.

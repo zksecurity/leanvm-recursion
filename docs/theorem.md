@@ -111,14 +111,14 @@ Under the range hypotheses, $(2^{12} + 1) \cdot c \cdot \text{work} \le 2^{14} \
 
 ## Where the four bits go
 
-The line to compare with is `(time / c) * 2⁻¹ ^ 128`, what `time / c` evaluations achieve as attempts with uniformly random challenges against one proof. In the exact bound the adversary's time enters through `4 * work`, and its part of `work` is about $\frac{c + 18}{c + 1} \cdot \frac{2c + 1}{c + 1} \cdot \frac{\text{time}}{c}$. The coefficient of `time / c` is therefore about $4 \cdot \frac{c + 18}{c + 1} \cdot \frac{2c + 1}{c + 1}$: 15.5 at `c = 16` and 8.1 at `c = 2 ^ 10`, below $2^4$ for every `c ≥ 16`.
+The line to compare with is `(time / c) * 2⁻¹ ^ 128`, what `time / c` evaluations achieve as attempts with uniformly random challenges against one proof. In the exact bound the adversary's time enters through `4 * work`, and its part of `work` is about $\frac{c + 18}{c + 1} \cdot \frac{2c + 1}{c + 1} \cdot \frac{\text{time}}{c}$. The coefficient of `time / c` is therefore about $4 \cdot \frac{c + 18}{c + 1} \cdot \frac{2c + 1}{c + 1}$: 15.5 at `c = 16` and 8.0 at `c = 2 ^ 12`, below $2^4$ for every `c ≥ 16`.
 
 | Factor | Bits | Source |
 |---|---|---|
 | 2 | 1 | the hypotheses |
 | 2 | 1 | the bound against a random permutation with stored data |
 | $\frac{2c + 1}{c + 1}$ | below 1 | the split of the reduction's time into calls and checking |
-| $\frac{c + 18}{c + 1}$ | at most 1 for `c ≥ 16`, 0.02 at `c = 2 ^ 10` | the reduction passes on each call at 17 steps |
+| $\frac{c + 18}{c + 1}$ | at most 1 for `c ≥ 16`, 0.006 at `c = 2 ^ 12` | the reduction passes on each call at 17 steps |
 
 The last two are slack of the proof, not of the protocol. The extractor's steps are divided by `c` like the adversary's, and the evaluations of checking count in full, so the bound does not fall below $((2^{55} \cdot \text{proofs} + 2^{12} \cdot \text{size}) / c + 2^{25} \cdot \text{proofs} + 2 \cdot \text{size}) \cdot 2^{-124}$.
 
@@ -134,12 +134,12 @@ The theorem has no hypothesis about the aggregation program. The salted guest is
 
 ## The figures
 
-`aggregationFigures` evaluates the bound at `c = 16` and at `c = 2 ^ 10`, for an adversary of at most $2^{100}$ bits that can afford $2^{60}$ evaluations, `time = c * 2 ^ 60`:
+`aggregationFigures` evaluates the bound at `c = 2 ^ 12`, under the four hypotheses at that price, for an adversary of at most $2^{100}$ bits that can afford $2^{60}$ evaluations, `time = 2 ^ 12 * 2 ^ 60`:
 
-| Proofs at most | Output size at most | Bound at `c = 16` | Bound at `c = 2 ^ 10` |
-|---|---|---|---|
-| 40 | $2^{45}$ | $2^{-63}$ | $2^{-63}$ |
-| 273 | $2^{48}$ | $2^{-63}$ | $2^{-63}$ |
-| 1,300 | $2^{50}$ | $2^{-62}$ | $2^{-63}$ |
+| Proofs at most | Output size at most | Bound |
+|---|---|---|
+| 40 | $2^{45}$ | $2^{-63}$ |
+| 273 | $2^{48}$ | $2^{-63}$ |
+| 1,300 | $2^{50}$ | $2^{-63}$ |
 
-At $2^{60}$ evaluations the single-proof line is $2^{-68}$. At `c = 16` and 1,300 proofs the extractor's term $2^{55} \cdot \text{proofs} / c$ exceeds the adversary's $2^{60}$ evaluations; in the other rows it does not.
+At $2^{60}$ evaluations the single-proof line is $2^{-68}$. In every row the extractor's term $2^{55} \cdot \text{proofs} / c$ is below the adversary's $2^{60}$ evaluations, at most $2^{54}$.
