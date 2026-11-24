@@ -140,7 +140,18 @@ Both sides charge `c` steps for a permutation. A program against Keccak-f can al
 
 What remains assumed is the comparison alone: that Keccak-f is not much easier than an average permutation in these four games.
 
+### Diagonalization attacks
+
 One point deserves care, and it is visible in the definition of `proofChallengeGame`. leanVM proves Keccak evaluations inside its own proofs, so the definition of a bad challenge itself evaluates Keccak-f. That definition is the same fixed one on both sides of the comparison: the permutation `f` replaces Keccak-f in the hashing and in the challenges, not there. So the hypothesis about this game also asserts that the Keccak-f inside the definition of a bad challenge gives a program no help against the Keccak-f that computes the challenges. A random permutation has no relation to it, which is why the bounds against a random permutation do not see this point.
+
+This is where the known attacks on Fiat–Shamir with a concrete hash function would show. In a *diagonalization* attack the statement that is proved computes its own challenge, so the prover can prepare a false claim that passes at exactly this challenge ([KRS25](https://eprint.iacr.org/2025/118), [Fen26](https://eprint.iacr.org/2026/1838)). Such an attack on leanVM would be a program that wins the proof-challenge game against Keccak-f, where it has no counterpart against a random permutation. The hypothesis about this game says that there is none. The two published attacks do not carry over as they are:
+
+- **[KRS25] needs computation that is not committed.** Its circuit takes the committed data and computes the commitment and from it the challenge, and this computation is not itself committed. leanVM commits to the whole execution before the challenges that check it. Every challenge is hashed from the roots of all earlier commitments, and the definition of a bad challenge reads Keccak-f only at states computed from the data committed before the challenge. An execution that computes its own challenge would therefore have to contain the hash of its own Merkle root, a cycle in the hash. Both facts are proved, for leanVM's verifier with one public input ([evidence](docs/evidence.md#the-keccak-f-inside-doom)).
+- **[Fen26] needs a statement that the adversary generates with a program**, with the transcript prepared before the statement is bound. Here the program is fixed: it is the aggregation program, and its bytecode enters the seed that starts every transcript.
+
+The sharing of one permutation between the challenges and the definition of a bad challenge is also not harmful by itself. In the model where the permutation is two independent random halves and the definition may read both, as leanVM's proof of Keccak-f in two halves does, the game is proved hard.
+
+These are reasons why the known attacks fail here. They do not prove that no other attack exists, which is what the hypothesis assumes.
 
 ## Awareness
 
