@@ -15,10 +15,10 @@ import all LeanVM.Protocol.Extraction.Fast.SortedMap
 /-!
 # The record reader
 
-The reader computes the list read off a record (`recordList`, `RecursionStatement/Salted/Record.lean`)
-and the index of the list, from the key's state and the record. It reads the capacity of a state as
-one number (`capKey`, eight limbs), so that a comparison of two capacities is one comparison of
-numbers.
+The reader computes the list read off a record (`recordList`,
+`RecursionStatement/Salted/Record.lean`) and the index of the list, from the key's state and the
+record. It reads the capacity of a state as one number (`capKey`, eight limbs), so that a comparison
+of two capacities is one comparison of numbers.
 
 * `callEntries record`: for each forward call, its answer's capacity, its input's capacity, its
   input and its answer;
@@ -162,7 +162,8 @@ input is `st` at the parent `0`, and the answer of the table's entry `j` at the 
 
 /-- **The padding's lanes** after a message of whole lanes, to the end of a block of `j` more
 lanes: the first byte `1`, zeros, the last byte `0x80`. -/
-@[expose] def padLanes (j : ℕ) : List UInt64 := 1 :: List.replicate (j - 2) 0 ++ [0x8000000000000000]
+@[expose] def padLanes (j : ℕ) : List UInt64 :=
+  1 :: List.replicate (j - 2) 0 ++ [0x8000000000000000]
 
 /-- **The input a chain spells**, read off its lanes, with its length: a chain of `17`, `51` or
 `68` lanes (one, three or four blocks) spells the bytes of its first `8`, `48` or `64` lanes, if its

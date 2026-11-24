@@ -133,8 +133,8 @@ def seedUnder (G : SaltedGuest) (f : Permutation) (salt : Salt) : Digest :=
 /-- **The rest of an oracle program's run with its calls recorded** against the permutation `f`,
 from the value a round ends with, the steps so far and the record so far: as `continueRun`, each
 call put in front of the record with the permutation's answer to it. The record holds each query as
-a state; a call whose query is not the encoding of its state (a lane written as a number of `64` bits
-or more, which the query's decoding reads modulo `2^64`) ends the run without a result. -/
+a state; a call whose query is not the encoding of its state (a lane written as a number of `64`
+bits or more, which the query's decoding reads modulo `2^64`) ends the run without a result. -/
 noncomputable def OracleProgram.continueRecorded (P : OracleProgram) (callPrice : ℕ)
     (f : Permutation) (fuel : ℕ) :
     ℕ → MachineValue × ℕ × PermutationTranscript → Option (MachineValue × ℕ × PermutationTranscript)

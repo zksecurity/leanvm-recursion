@@ -34,8 +34,9 @@ digests.
 **The preparation's run** on the seed and the adversary's raw output: the output normalized; the
 key's two blocks from the zero state (the key's state); from the key's state the two claim lists of
 the root statement; from the zero state the root statement's preimage, which holds the claim lists'
-digests; then the continuation on the prepared root. Every round costs a block's XOR and the loop's bookkeeping, and every call one step
-for each captured value and the call's price; no step computes Keccak-f[1600]. Its price is its
+digests; then the continuation on the prepared root. Every round costs a block's XOR and the loop's
+bookkeeping, and every call one step for each captured value and the call's price; no step computes
+Keccak-f[1600]. Its price is its
 steps besides the calls' charges (`preparationPrice`) and the number of its calls, one a block
 hashed (`preparationCalls`).
 

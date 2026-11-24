@@ -126,8 +126,8 @@ def treeRecords (o : TreeOutput) (tree : List TreeNode) : Records :=
 
 /-- **An index of the list `L` under the answers `H`** of at most `2^D − 2` entries: a sorted map of
 one level, keyed by a digest's four words and a length below `2^64`, that answers as the list's
-index at the lengths a Merkle inversion of the verifier reads, a node's `64` bytes and a leaf's `384`
-or `512`. -/
+index at the lengths a Merkle inversion of the verifier reads, a node's `64` bytes and a leaf's
+`384` or `512`. -/
 def IsListIndex (H : Bytes → Option Digest) (L : List Bytes) (D : ℕ)
     (idx : Extraction.Fast.SortedMap (List UInt64 × ℕ) Extraction.Fast.Hits) : Prop :=
   idx.levels.length ≤ 1 ∧ (∀ l ∈ idx.levels, l.entries.size + 2 ≤ 2 ^ D) ∧

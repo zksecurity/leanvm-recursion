@@ -31,7 +31,8 @@ by the gap between the errors of batching and membership and `2^-177` (`bounds_s
 
 **The rounding** (`exact_le_line`): at `16 ≤ c`, `1 ≤ proofs`, at most `2^21` evaluations of the
 seed and within the range hypothesis, the exact bound is at most
-`((4 · time + 2^51 · proofs + 2^12 · size) / c + 2^15 · time / c^2 + 2^25 · proofs + size) · 2^-124`.
+`((4 · time + 2^51 · proofs + 2^12 · size) / c + 2^15 · time / c^2 + 2^25 · proofs + size) ·
+2^-124`.
 The coefficients come from `work_mul_le_of`, whose four inequalities, of the adversary's time, of
 the recorded calls, of the terms in `proofs` and of the terms in `size`, `aggregationWork_mul_le`
 checks at these numbers. A recorded call, at most `time / (c + 1)` of them, costs the reduction

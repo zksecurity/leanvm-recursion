@@ -18,7 +18,7 @@ They are proved in three steps, each pinned in `Recursion/IdealTheorems.lean` wi
 
 ## Awareness against a random permutation
 
-This is evidence beside the theorem, not part of its proof. In the experiment of the proof-challenge game, the list is read off the adversary's queries instead of being taken from its output (`RecursionStatement/Salted/Awareness.lean`, pinned as `chainAwarenessTheorems`).
+This is evidence beside the theorem, not part of its proof. In the experiment of the proof-challenge game, the list is read off the adversary's queries instead of being taken from its output (`RecursionStatement/Salted/Awareness.lean`, pinned as `chainAwarenessTheorems`). The theorem's event reads its list off the record of the adversary's calls by a related rule (`recordList`, [the games](games.md#awareness)): chains of at most four forward calls back to the state after the key, at the lengths the inversions read. No theorem relates the two lists.
 
 - *A chain.* A transcript of queries holds a chain for a byte string $m$ when some of its forward queries, in order, absorb the blocks of $m$'s padding from the zero state, each query's input having the capacity of the state before it.
 - *The list.* Under the seed $\sigma$, the list is the strings $x$ whose keyed input $\sigma \,\|\, 0^{240} \,\|\, x$ has a chain (`chainList`). With stored data, the transcript is the second stage's, after the salt.
@@ -45,7 +45,7 @@ Two published attacks break the Fiat–Shamir transform for every concrete hash 
 - **Keccak-f is one fixed permutation.** The theorems above are about a uniformly random permutation. An average over permutations does not bound the advantage at one particular permutation. The hypotheses assume that at Keccak-f it is at most twice the average.
 - **The doom is fixed.** The hypothesis on the proof-challenge game also covers the relation between the Keccak-f inside doom and the permutation that computes the challenges, which the random-permutation model does not see.
 - **The price of a call.** No lower bound on what Keccak-f costs to compute on the machine is proved. An upper bound is: a program computes it within 13,196 steps (`keccakFProgram_computes`, `keccakFProgram_price`, `Recursion/KeccakPrice/Price.lean`). Read as a statement about all computations, the theorem at a price `c` assumes that Keccak-f is not computed in fewer than `c` steps ([README](../README.md#the-assumptions-about-keccak)).
-- **Awareness** is an assumption about provers. It is proved against a random permutation for the records of one game and the list read off queries, not for the extracted tree and the list an adversary outputs.
+- **Awareness** is an assumption about provers. It is proved against a random permutation for the records of one game and the list `chainList` reads off queries, not for the extracted tree and the list `recordList` reads off the record.
 
 ## References
 

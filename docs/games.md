@@ -86,11 +86,13 @@ A point of care: leanVM proves Keccak evaluations inside its proofs, so whether 
 
 ## Awareness
 
-Awareness is not a game. It is a condition in the theorem's event (`Aware`, `RecursionStatement/Salted/Event.lean`): at every node of the extracted tree,
+Awareness is not a game. It is a condition in the theorem's event (`Aware`, `RecursionStatement/Salted/Event.lean`), at the list read off the record of the adversary's calls (`recordList`, `RecursionStatement/Salted/Record.lean`): at every node of the extracted tree,
 
 - the verifier accepts the node's proof also when the hash answers only listed inputs; and
 - at every level at which an unsupported codeword passes the queries, the list holds the level's committed word completely.
 
-The second clause asks more than that the opened paths are listed. With an honest prover that lists only what it opens, the later rounds' codeword has too few listed columns that agree with it, so it is unsupported, and it passes. A prover that lists every input it hashes is aware, since every committed word is then complete.
+The second clause asks more than that the opened paths are listed. With an honest prover that hashes only what it opens, the later rounds' codeword has too few listed columns that agree with it, so it is unsupported, and it passes. A prover that asks for the permutation on every input it hashes is aware, since every committed word is then complete in the list.
 
-Awareness is an assumption about provers, not about Keccak: any adversary can break it by listing nothing. Against a random permutation, a prover that lists the keyed inputs it hashed after the salt is aware except with small probability ([evidence](evidence.md#awareness-against-a-random-permutation)).
+The list is a fixed function of the record. Of the record's forward calls it keeps one for each capacity of an answer, the first, and from each it follows the chain of at most four forward calls back to the state after the seed's key, each call's input the state before it with a block absorbed; the bytes the chain absorbs, read as an input of 64, 384 or 512 bytes, the lengths the Merkle inversions read, are the listed input. Order of the calls does not matter.
+
+Awareness is an assumption about provers, not about Keccak: an adversary breaks it by computing Keccak-f on the machine instead of asking, which leaves no chain in the record. Against a random permutation, a prover whose list is read off the chains of its queries after the salt is aware except with small probability ([evidence](evidence.md#awareness-against-a-random-permutation)).

@@ -17,9 +17,9 @@ public import LeanVM.Protocol.Extraction.Fast.Lookup
 The tree extractor program of `Recursion/ErasureTree/` computes, for a seed, a depth and a
 prepared output (`preparedOutput`: the root statement and proof, the key's state, an index of the
 list and the root statement's digest), the distinct nodes of the salted tree (`saltedTree`). It
-walks the tree with a table of the nodes met so far. At a node it computes the statement's digest under the seed
-(at the root, the prepared output holds it), runs a **node extractor** on the seed, the digest, the
-index and the proof, and, on the execution it returns, the guest's decoder.
+walks the tree with a table of the nodes met so far. At a node it computes the statement's digest
+under the seed (at the root, the prepared output holds it), runs a **node extractor** on the seed,
+the digest, the index and the proof, and, on the execution it returns, the guest's decoder.
 
 **The node extractor** (`NodeExtractor`) is a program of the cost machine with a price. It extracts
 for a salted guest `G` (`NodeExtractor.Extracts`) when, on the seed, a statement digest `d`, an
@@ -46,8 +46,9 @@ claims, its batching hints of at most `log₂ |bytecode|` rounds, and its decode
 
 **The budget** (`saltedTreeBudget G X B C depth nodes D size`), for a tree of at most `nodes`
 distinct nodes, the depth `depth`, an index of at most `2^D` entries and a root statement and proof
-of size `size`: the walk, which keeps the keys of the nodes met in a sorted set. The root is decoded first and is not looked up,
-so the set holds only nodes below the root, of statements and proofs of size at most a child's
+of size `size`: the walk, which keeps the keys of the nodes met in a sorted set. The root is decoded
+first and is not looked up, so the set holds only nodes below the root, of statements and proofs of
+size at most a child's
 (`childKeySize`). A visit costs the node's key, its lookup and its insertion and the bookkeeping
 (`visitPrice`); the root's decoding (`rootDecodingPrice`: the node extractor at the output's size,
 the decoder's bound `B`) is paid once, and every other node entered, at most `nodes − 1` of them,

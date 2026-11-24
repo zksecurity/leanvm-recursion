@@ -19,34 +19,36 @@ theorem aggregationSoundness (c : ℕ) (hc : 16 ≤ c)
     (hBatching : KeccakAsHardAsRandom c batchingGame)
     (hMembership : KeccakAsHardAsRandom c membershipGame)
     (A : OracleProgram) (time proofs size : ℕ)
-    (hWork : (time + 2 ^ 51 * proofs + 2 ^ 12 * size) / c + 2 ^ 25 * proofs + 2 * size ≤ 2 ^ 100)
+    (hWork : (4 * time + 2 ^ 51 * proofs + 2 ^ 12 * size) / c + 2 ^ 15 * time / c ^ 2 +
+      2 ^ 25 * proofs + size ≤ 2 ^ 100)
     (hBits : A.bits ≤ 2 ^ 100) :
     Pr[salt | ∃ output ∈ A.output c keccakF salt time,
         RootAccepted salt output ∧ Aware salt output ∧
         proofCount salt output ≤ proofs ∧ output.size ≤ size ∧
         ¬ WitnessesExtracted salt output] ≤
-      ((time + 2 ^ 51 * proofs + 2 ^ 12 * size) / c + 2 ^ 25 * proofs + 2 * size) * 2⁻¹ ^ 124
+      ((4 * time + 2 ^ 51 * proofs + 2 ^ 12 * size) / c + 2 ^ 15 * time / c ^ 2 +
+        2 ^ 25 * proofs + size) * 2⁻¹ ^ 124
 ```
 
-In words: a program that is fixed before the salt is drawn cannot, except with small probability, output a root proof that verifies, together with the list of hash inputs its proofs rely on, such that the extractor fails to find a valid signature for every claim of the root.
+In words: a program that is fixed before the salt is drawn cannot, except with small probability, output a root proof that verifies, having asked for Keccak-f on the hash inputs its proofs rely on, such that the extractor fails to find a valid signature for every claim of the root.
 
 - **The adversary** `A` is any program of at most $2^{100}$ bits. It receives the salt and runs for at most `time` steps. It may ask for Keccak-f at any state, forwards or backwards.
 - **`c` is the cost of one Keccak-f permutation**, in steps. The adversary is charged `c` steps for each permutation it asks for, so it can afford `time / c` of them. The theorem holds for every `c` from 16 on. A program is proved to compute Keccak-f on the same machine within 13,196 steps (`keccakFProgram_price`), so `c` should not be chosen above that. The figures below use `c = 2 ^ 12`.
-- **Its output** is a root statement, a root proof, a list of hash inputs and a data-availability root. `size` bounds the output's size.
+- **Its output** is a root statement, a root proof and a data-availability root. `size` bounds the output's size. The run also gives the record of the adversary's calls to Keccak-f, and the list of hash inputs is read off it.
 - **The extractor** is a fixed program. From the output it computes a tree of proofs with a witness for each. `proofs` bounds the number of proofs in that tree.
-- **The event** is that the root proof is accepted (`RootAccepted`), the list covers the hash inputs the tree's proofs rely on (`Aware`), and the extracted tree lacks a signature that verifies for some claim of the root, or the data behind its data-availability root (`¬ WitnessesExtracted`).
-- **The bound** is a number of Keccak evaluations times $2^{-124}$. The adversary's time counts as `time / c` evaluations. The extractor's steps count the same way: about $2^{51}$ steps for each proof in the tree and $2^{12}$ for each unit of the output's size, divided by `c`. The evaluations of checking a win count in full: about $2^{25}$ for each proof and two for each unit of size.
+- **The event** is that the root proof is accepted (`RootAccepted`), the list read off the record covers the hash inputs the tree's proofs rely on (`Aware`), and the extracted tree lacks a signature that verifies for some claim of the root, or the data behind its data-availability root (`¬ WitnessesExtracted`).
+- **The bound** is a number of Keccak evaluations times $2^{-124}$. The adversary's time counts as `4 * time / c` evaluations, which include the six evaluations of checking that each of its calls adds. Reading the list off the record costs at most 48,030 steps a call, which count like the adversary's steps, so `2 ^ 15 * time / c ^ 2`. The extractor's steps count the same way: about $2^{51}$ steps for each proof in the tree and $2^{12}$ for each unit of the output's size, divided by `c`. The evaluations of checking a win count in full: about $2^{25}$ for each proof and one for each unit of size.
 - **The four hypotheses about Keccak** say, one game each, that Keccak-f is no easier to beat than a random permutation. They are explained [below](#the-assumptions-about-keccak).
 - **The aggregation program** is leanVM's, with the salt. The theorem is about this one program, which is proved correct. It is explained [below](#the-salted-aggregation-program).
 - **The two range hypotheses** keep the statement to one line. `aggregationSoundnessExact` is the same theorem with every term of the bound written out, for any number of proofs and every `c` from 1 on.
 
-Proved figures at `c = 2 ^ 12`, for an adversary that can afford $2^{60}$ Keccak evaluations (`time = 2 ^ 12 * 2 ^ 60`):
+Proved figures at `c = 2 ^ 12`, for an adversary that can afford $2^{60}$ Keccak evaluations (`time = 2 ^ 12 * 2 ^ 60`), from the exact bound:
 
 | Proofs in the tree | About as many signatures | Output size at most | Bound |
 |---|---|---|---|
-| 40 | 30,000 | $2^{45}$ | $2^{-63}$ |
-| 273 | | $2^{48}$ | $2^{-63}$ |
-| 1,300 | 900,000 | $2^{50}$ | $2^{-63}$ |
+| 40 | 30,000 | $2^{45}$ | $2^{-61}$ |
+| 273 | | $2^{48}$ | $2^{-61}$ |
+| 1,300 | 900,000 | $2^{50}$ | $2^{-61}$ |
 
 ## Why recursion needs its own theory
 
@@ -54,7 +56,7 @@ Soundness proofs for hash-based proof systems usually model the hash as a random
 
 Recursion breaks this. A recursive proof proves the statement "the verifier accepted a child proof", and the verifier inside the proof is a leanVM program that computes Keccak. It has no oracle to call, so the statement is about the actual Keccak function, and there is no query log to read.
 
-So the adversary gives one more output: the list of the hash inputs its proofs rely on. The extractor reads only that list, the proofs and Keccak's values.
+So the extractor reads the hash inputs off the record of the adversary's calls for Keccak-f: the chains of forward calls that hash a Merkle leaf or node under the seed. It reads only that list, the proofs and Keccak's values.
 
 ## Why a salt
 
@@ -155,19 +157,22 @@ These are reasons why the known attacks fail here. They do not prove that no oth
 
 ## Awareness
 
-The extractor learns what a Merkle root commits to only from the adversary's list. `Aware` is the condition that the list is sufficient: at every proof of the tree, every hash input the verifier relies on when it accepts is in the list, and the list holds enough of each committed word.
+The extractor learns what a Merkle root commits to only from the list read off the record. `Aware` is the condition that the list is sufficient: at every proof of the tree, every hash input the verifier relies on when it accepts is in the list, and the list holds enough of each committed word.
 
-Awareness is an assumption about provers, not about Keccak: a prover knows what it hashed and can write it down. No experiment can refute it, since any adversary can break it on purpose by listing nothing. The theorem therefore bounds the event for adversaries that are aware.
+The list is a fixed function of the record (`recordList`). Of the forward calls it keeps one for each capacity of an answer, follows from each the chain of at most four calls back to the state after the seed's key, and reads the absorbed bytes as an input of 64, 384 or 512 bytes, the lengths of a Merkle node and of a leaf. The order of the calls does not matter.
 
-For a random permutation, a prover that lists the hash inputs it asked for after the salt was drawn is aware, except with small probability. That is proved in Lean, also for provers with stored data ([evidence](docs/evidence.md)).
+Awareness is an assumption about provers, not about Keccak: a prover that asks for Keccak-f on every input it hashes is aware. No experiment can refute it, since any adversary can break it on purpose by computing Keccak-f itself, which leaves no chain in the record. The theorem therefore bounds the event for adversaries that are aware.
+
+For a random permutation, a prover whose list is read off the chains of its queries after the salt was drawn is aware, except with small probability. That is proved in Lean, also for provers with stored data, for a list read off chains from the zero state ([evidence](docs/evidence.md)); it is not proved for the list the theorem reads.
 
 ## Reading the bound
 
-The bound counts Keccak evaluations. The line to compare with is `(time / c) * 2⁻¹ ^ 128`: what `time / c` attempts with random challenges achieve against a single proof. The theorem's bound differs from it in three ways.
+The bound counts Keccak evaluations. The line to compare with is `(time / c) * 2⁻¹ ^ 128`: what `time / c` attempts with random challenges achieve against a single proof. The theorem's bound differs from it in four ways.
 
-- **Four bits on the adversary's evaluations.** One bit is the factor 2 of the hypotheses. One bit is the price of allowing data computed in advance. One bit comes from counting a program's calls and the checking of its win separately. Up to one bit comes from how the proof runs the adversary inside a larger program that passes on each of its calls at 17 steps; this last part shrinks as `c` grows. The last two are slack of the proof and not of the protocol.
+- **Three bits on the adversary's evaluations.** One bit is the factor 2 of the hypotheses. One bit is the price of allowing data computed in advance. One bit comes from counting a program's calls and the checking of its win separately, which is slack of the proof and not of the protocol.
+- **About four bits for the record, at `c = 2 ^ 12`.** The reduction passes on and records each call at 33 steps. Checking a win hashes the listed input each recorded call ends, six evaluations, and the reader takes at most $350 D + 13{,}380$ steps a call at an index of $D$ levels, 34,380 at $2^{60}$ calls. With the call itself that is 15.4 times `time / c`. The rounded line counts it as `4 * time / c + 2 ^ 15 * time / c ^ 2`.
 - **The extractor's steps, divided by `c`.** The extractor's work is part of the program that plays the games, so it counts like the adversary's. Extracting one proof costs at most $2^{51}$ steps, and reading the witness out of the extracted execution at most $2^{51}$. At `c = 2 ^ 12` that is the weight of about $2^{40}$ evaluations a proof.
-- **The reduction's own evaluations, in full.** Checking that the extracted data wins a game hashes it, and the extractor asks for Keccak-f where it hashes the adversary's list and the root statement. Each such evaluation counts in full: about $2^{25}$ for each proof and two for each unit of size.
+- **The reduction's own evaluations, in full.** Checking that the extracted data wins a game hashes it, and the extractor asks for Keccak-f where it hashes the root statement. Each such evaluation counts in full: about $2^{25}$ for each proof and one for each unit of size. Each game's check counts only its own records, so the list's hashes count once in a game.
 
 ## The extractor
 
@@ -175,7 +180,7 @@ leanVM's own extractor finds the committed data by list decoding, which is prove
 
 - It is proved correct for one proof: if the verifier accepts and the extractor finds no valid execution, then a hash input is missing from the list, two listed inputs collide, or a group of challenges is bad.
 - It is a program of leanVM's cost machine with a proved running time: at most $2^{51}$ steps for one proof, most of it in the verifier's phases before the opening, the backward pass and the run of the extracted execution.
-- It asks for Keccak-f where it hashes the adversary's list and the root statement, as the adversary does, and finds a listed input by its digest in an index that it builds with one sort.
+- It reads the list off the record of the adversary's calls and its digests off the calls' answers, and finds a listed input by its digest in an index that it builds with one sort, at $210 D + 60$ steps a call for an index of $D$ levels. It asks for Keccak-f where it hashes the root statement.
 - Every execution it returns has at most $2^{30}$ steps.
 - Over a tree it looks each node up among the nodes met so far in a sorted map, so a tree of `proofs` distinct nodes costs at most `proofs` times one node.
 
@@ -224,7 +229,7 @@ Statements and proofs are kept apart, as in leanVM's formalization. `RecursionSt
 | `RecursionStatement/AggregationSoundness.lean` | The names the theorem shows, at the salted guest, and `KeccakAsHardAsRandom`. |
 | `RecursionStatement/Salted/OracleProgram.lean`, `Comparison.lean` | Programs that may ask for the permutation, what a game is, the four games and the advantage. |
 | `RecursionStatement/Salted/Games.lean` | The games' checks. |
-| `RecursionStatement/Salted/Event.lean` | The adversary's output, the extracted tree and the event. |
+| `RecursionStatement/Salted/Event.lean`, `Record.lean` | The adversary's output, the list read off the record, the extracted tree and the event. |
 | `RecursionStatement/Salted/TreeProgram.lean`, `Recursion/GuestCorrect.lean` | What a correct guest is, the salted guest's correctness and the tree extractor's running time. |
 | `RecursionStatement/Salted/Tree.lean` | The tree. |
 | `RecursionStatement/SecondDigest/` | The verifier with a second public input as the extractor sees it. |

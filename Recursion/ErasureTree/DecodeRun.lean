@@ -23,9 +23,10 @@ public import Recursion.Extractor.StepCap
   under the seed's answers;
 * **`decodeAt_runs`**: in the tree extractor's program, for a knowledge-sound guest whose decoder
   decodes within `B` (on the extracted executions, of at most `2^30` steps) and a node extractor
-  that extracts for it, the decoding at the statement's digest under the seed on a statement, a proof and an index of
-  the list returns the node's decoding under the seed (`nodeDecodingAt`), within the node extractor's
-  price, `B` and `25`; within its accepted price where the deferring verifier accepts the proof;
+  that extracts for it, the decoding at the statement's digest under the seed on a statement, a
+  proof and an index of the list returns the node's decoding under the seed (`nodeDecodingAt`),
+  within the node extractor's price, `B` and `25`; within its accepted price where the deferring
+  verifier accepts the proof;
 * **`decodeBody_runs`**: a node's decoding, the statement's digest and the decoding at it, within
   the digest's price and `15` more.
 -/
@@ -105,7 +106,8 @@ seed, within the node extractor's price and the decoder's bound `B`, and `25`; w
 price where the deferring verifier accepts `π` for the statement's digest. -/
 theorem decodeAt_runs (hKS : G.KnowledgeSound) {B C : ℕ} (hdec : G.DecodesWithin B C)
     (hX : X.Extracts G) (seed : Digest) (L : List Bytes) {D : ℕ}
-    {idx : SortedMap (List UInt64 × ℕ) Hits} (hidx : IsListIndex (keyedAnswers G.program seed) L D idx)
+    {idx : SortedMap (List UInt64 × ℕ) Hits}
+    (hidx : IsListIndex (keyedAnswers G.program seed) L D idx)
     (s : NodeStatement) (π : Proof) :
     ∃ c, RunsBody (treeProgramOf G X) decodeAtIdx
         [encodeValue seed, encodeValue (saltedStatementDigest seed s),
@@ -179,7 +181,8 @@ the node extractor's price and the decoder's bound `B`, and `40`; within the acc
 the deferring verifier accepts `π` for the statement's digest. -/
 theorem decodeBody_runs (hKS : G.KnowledgeSound) {B C : ℕ} (hdec : G.DecodesWithin B C)
     (hX : X.Extracts G) (seed : Digest) (L : List Bytes) {D : ℕ}
-    {idx : SortedMap (List UInt64 × ℕ) Hits} (hidx : IsListIndex (keyedAnswers G.program seed) L D idx)
+    {idx : SortedMap (List UInt64 × ℕ) Hits}
+    (hidx : IsListIndex (keyedAnswers G.program seed) L D idx)
     (s : NodeStatement) (π : Proof) :
     ∃ c, RunsBody (treeProgramOf G X) decodeIdx
         [encodeValue seed, encodeValue (keyState seed),

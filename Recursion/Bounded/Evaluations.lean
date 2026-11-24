@@ -42,7 +42,8 @@ def phasesWeight (phases : List (List Opening)) : ℕ :=
   (phases.map fun phase ↦ openingsWeight phase + 1).sum
 
 /-- The weight of collision records. -/
-def collisionsWeight (records : List CollisionRecord) : ℕ := (records.map CollisionRecord.weight).sum
+def collisionsWeight (records : List CollisionRecord) : ℕ :=
+  (records.map CollisionRecord.weight).sum
 
 /-- The weight of statements and proofs. -/
 def pairsWeight (pairs : List (NodeStatement × Proof)) : ℕ :=
@@ -70,7 +71,8 @@ theorem proofWeight_eq (proof : Proof) : proofWeight proof = 12674 + phasesWeigh
   rfl
 
 theorem batchingRecord_weight_eq (record : BatchingRecord) :
-    record.weight = childrenWeight record.children + 2 * record.hints.sumcheckMessages.length + 16 :=
+    record.weight =
+      childrenWeight record.children + 2 * record.hints.sumcheckMessages.length + 16 :=
   rfl
 
 theorem records_weight_eq (records : Records) : records.weight = partsWeight records + 1 := by

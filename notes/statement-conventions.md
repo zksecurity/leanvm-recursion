@@ -35,13 +35,15 @@ theorem aggregationSoundness (c : ℕ) (hc : 16 ≤ c)
     (hBatching : KeccakAsHardAsRandom c batchingGame)
     (hMembership : KeccakAsHardAsRandom c membershipGame)
     (A : OracleProgram) (time proofs size : ℕ)
-    (hWork : (time + 2 ^ 51 * proofs + 2 ^ 12 * size) / c + 2 ^ 25 * proofs + 2 * size ≤ 2 ^ 100)
+    (hWork : (4 * time + 2 ^ 51 * proofs + 2 ^ 12 * size) / c + 2 ^ 15 * time / c ^ 2 +
+      2 ^ 25 * proofs + size ≤ 2 ^ 100)
     (hBits : A.bits ≤ 2 ^ 100) :
     Pr[salt | ∃ output ∈ A.output c keccakF salt time,
         RootAccepted salt output ∧ Aware salt output ∧
         proofCount salt output ≤ proofs ∧ output.size ≤ size ∧
         ¬ WitnessesExtracted salt output] ≤
-      ((time + 2 ^ 51 * proofs + 2 ^ 12 * size) / c + 2 ^ 25 * proofs + 2 * size) * 2⁻¹ ^ 124
+      ((4 * time + 2 ^ 51 * proofs + 2 ^ 12 * size) / c + 2 ^ 15 * time / c ^ 2 +
+        2 ^ 25 * proofs + size) * 2⁻¹ ^ 124
 ```
 
 with `game.advantage` the advantage for a general guest at the salted guest, `game.advantageFor saltedGuest`, and a game a structure with its own output and its own count of evaluations:
@@ -68,7 +70,7 @@ The model of computation:
 
 - An oracle program is a program of leanVM's cost machine that may ask for the permutation at a state, forward or backward: its run returns a result, or a query with a continuation that is applied to the answer. A call costs `c` steps, the price of a call, and one step for each value its continuation captures; with the next round's price of at least one step, a program of `time` steps makes at most `time / (c + 1)` calls. Nothing is assumed or proved about what computing Keccak-f costs on the machine; who reads the theorem at `c` as a statement about all computations assumes that Keccak-f is not computed in fewer than `c` steps.
 - The same programs run in both worlds, with the same two resources, `time` and `bits`, and the same `c`. In the real world the permutation is Keccak-f, in the ideal world a uniformly random `f`. Stored data needs no mention: on both sides the supremum over programs is taken knowing the permutation.
-- The adversary lists the hash inputs its proofs rely on in its output, and `Aware` says the list covers them. The list is not the log of the program's calls: the extractor's work grows with what is listed, and a program need not list the calls of a search.
+- The adversary outputs no list. Its output is a root statement, a root proof and a DA root; `size` bounds only that output. The run records each call with its answer, and the list of hash inputs is a fixed function of the record (`recordList`): chains of forward calls back to the key's state, read generously, without regard to the order of the calls. `Aware` is the condition at that list; the rest of the event is unchanged. The record has at most `time / (c + 1)` calls, so reading the list costs terms in `time`, counted by the number of calls.
 
 What is proved inside the theorem and not assumed: the bound on each game's average advantage (through the adversary against a random permutation with stored bits and a number of queries in the game on whole records, `LocalGame.idealAdvantage`, and its bounds `2 * birthday + storedData` for collisions and `2 * (queries * share + 7 * birthday) + storedData` for a challenge game at the proved bound on its share of bad challenges), the extraction time and the checking work as closed formulas, and the exact bound `4 * work * (2⁻¹ ^ 128 + 2⁻¹ ^ 177) + 88 * birthday work + 8 * storedData (A.bits + extractorBits) work`, at every `c ≥ 1`, of which the theorem's bound is the rounding under the range hypotheses.
 
@@ -76,10 +78,10 @@ What is proved inside the theorem and not assumed: the bound on each game's aver
 - `WitnessesExtracted`: the extractor's output holds a valid signature for every signature claim of the root statement, and the data matrix behind its data-availability root.
 - The guest is the salted guest (`saltedGuest`), proved correct (`saltedGuest_correct`), so the statement has no guest parameter and no hypothesis about the guest. The names it shows are the definitions for a general guest (named with `For`, the guest an argument) at the salted guest, in `RecursionStatement/AggregationSoundness.lean`. The library's definitions and lemmas stay generic in the guest; the end theorems are the theorems for a general correct guest (`Recursion/Bounded/Soundness.lean`) at the salted guest.
 
-- The conclusion's weights: `work` (`aggregationWork c time proofs size`) is the reduction's time `T` divided by `c + 1`, a bound on its calls, and by `c`, a bound on the evaluations of checking its records. The reduction forwards each of the adversary's calls at `17` steps, so the adversary's time enters `T` at `(c + 18) / (c + 1)`; the extraction time enters once, at `decoderBound + 2^51 - 2^47` steps a proof (the decoder's bound, the extraction of one proof and the visits of its children) and at most `5156` a unit of size; the records' evaluations (`2^25` a proof and `3` a unit of size), the seed's and the preparation's calls (a `12`th of the size and `7`) enter at `c` steps each. The coefficient of `time / c` in the exact bound is about `4 * (c + 18) / (c + 1) * (2c + 1) / (c + 1)`, below `2^4` for `c ≥ 16`, so the line has `2^-124`.
+- The conclusion's weights: `work` (`aggregationWork c time proofs size`) is the reduction's time `T` divided by `c + 1`, a bound on its calls, and by `c`, a bound on the evaluations of checking its records. The reduction forwards and records each of the adversary's calls at `33` steps, so the adversary's time enters `T` at `(c + 34) / (c + 1)`; the record reader enters at `readCallPrice D = 350 D + 13380` steps a recorded call at an index of `D` levels; the extraction time enters once, at `decoderBound + 2^51 - 2^47` steps a proof (the decoder's bound, the extraction of one proof and the visits of its children) and `4289` a unit of size; a game's check counts `6` evaluations a recorded call for the list's keyed hashes in the collision and proof games, and the other records' evaluations (`2^25` a proof and `1` a unit of size), the seed's and the preparation's calls (a `12`th of the size and `7`) enter at `c` steps each. Each game's check counts only its own records. The line has `4 * time / c` and `2^15 * time / c^2` for the adversary's calls and the record, and `2^-124`; the figures come from the exact bound.
 - `SaltedGuest.Correct`, proved for the salted guest: the guest is knowledge sound; on valid executions of at most `2^30` steps (the most an extracted execution has) its decoder runs within `2^51` steps; a decoding's statement and its children's have at most `2^20` signature claims; its batching hints have at most `log₂ |bytecode|` rounds; and its decoder program has at most `2^64` bits. What else the theorem needs of a decoding follows from the node relation.
 
-The numerals that follow from proofs and may change: the coefficients `2^51`, `2^12`, `2^25` and `2` and the exponent `124`, which the rounding sets; the least `c`, `16`; the threshold `2^100`; the bounds in `SaltedGuest.Correct`.
+The numerals that follow from proofs and may change: the coefficients `4`, `2^51`, `2^12`, `2^15`, `2^25` and `1` and the exponent `124`, which the rounding sets; the least `c`, `16`; the threshold `2^100`; the bounds in `SaltedGuest.Correct`.
 
 ## Names
 

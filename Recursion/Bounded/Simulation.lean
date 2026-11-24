@@ -95,11 +95,12 @@ theorem forward_continues {x w : MachineValue} {cF : ℕ} :
       rwa [List.map_append, List.map_cons, List.map_nil, answer_fixed] at this
     have hpos := runsBody_price_pos hb
     have hlen : (us.map (MachineValue.shift a)).length = us.length := List.length_map _
-    have hrec : MachineValue.constructor 1 [.constructor 0 [query, encodeValue (permutationAnswer f q)],
-        encodeValue calls] = encodeValue ((q, permutationAnswer f q) :: calls) := by
+    have hrec : MachineValue.constructor 1
+        [.constructor 0 [query, encodeValue (permutationAnswer f q)], encodeValue calls] =
+          encodeValue ((q, permutationAnswer f q) :: calls) := by
       rw [encode_record_cons, hc]
-    have hlet : Runs R [.closure (fn + a) (us.map (MachineValue.shift a)), x, query, encodeValue calls,
-        encodeValue (permutationAnswer f q)]
+    have hlet : Runs R [.closure (fn + a) (us.map (MachineValue.shift a)), x, query,
+        encodeValue calls, encodeValue (permutationAnswer f q)]
         (consTerm (.constructor 0 [.position 2, .position 4]) (.position 3))
         (encodeValue ((q, permutationAnswer f q) :: calls)) 9 := by
       rw [← hrec]

@@ -27,8 +27,9 @@ the guest decoder's bound `decoderBound` and `2^20` claims), at depth `proofs` a
 
 **`event_wins`**: at a call price `c` and a time with `time / (c + 1) < 2^124`, on a salt where
 the adversary's output within `time` steps against Keccak-f[1600] has an accepted root, is aware,
-its tree has at most `proofs < 2^92` distinct nodes, its size is at most `size` and the extracted witnesses are not valid, one of
-the four games is won against Keccak-f[1600] by the checked output, within
+its tree has at most `proofs < 2^92` distinct nodes, its size is at most `size` and the extracted
+witnesses are not valid, one of the four games is won against Keccak-f[1600] by the checked output,
+within
 `reductionTime G c time proofs size` steps, of the reduction at that game's part of the records.
 The adversary's run records at most `time / (c + 1)` calls, each answered with the permutation's
 value (`RecContinues.calls_le`, `RecContinues.answers`). The reduction forwards the run
@@ -64,8 +65,8 @@ reduction at the preparation's program, the record reader, the aggregation tree 
 depth `proofs` and the part. -/
 noncomputable abbrev aggregationReduction (G : SaltedGuest) (A : OracleProgram)
     (proofs part : ℕ) : OracleProgram :=
-  oracleReductionProgram A Prepare.preparationProgram Record.readerProgram (aggregationTree G).program
-    proofs part
+  oracleReductionProgram A Prepare.preparationProgram Record.readerProgram
+    (aggregationTree G).program proofs part
 
 /-- **The reduction's time** for the guest `G` at `callPrice` steps a call, with at most
 `calls = time / (callPrice + 1)` recorded calls: `(callPrice + 34) / (callPrice + 1)` steps a step

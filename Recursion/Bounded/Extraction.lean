@@ -182,8 +182,8 @@ theorem extraction_le (G : SaltedGuest) {proofs size D : ℕ} (r : Recursion.Era
   have hc := nodeConstDeep_le
   generalize hVd : visitPrice proofs (childKeySize G (nodeExtractorOf G acceptedProofSize) (2 ^ 20))
     (limbCount proofs) = v at hv
-  generalize hCd : childDecodingPrice G (nodeExtractorOf G acceptedProofSize) decoderBound (2 ^ 20) D
-    = c at hch
+  generalize hCd :
+    childDecodingPrice G (nodeExtractorOf G acceptedProofSize) decoderBound (2 ^ 20) D = c at hch
   have hB : decoderBound = 2 ^ 51 := rfl
   rw [hB] at hch
   have hm : (16 * v + c) * (proofs - 1) ≤

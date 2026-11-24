@@ -271,9 +271,10 @@ inductive RecContinues (P : OracleProgram) (callPrice : ℕ) (f : Permutation) :
       {calls : PermutationTranscript} {out : MachineValue × ℕ × PermutationTranscript}
       (hq : decodeValue query = some q) (hc : encodeValue q = query)
       (hb : RunsBody P function (captured ++ [encodeValue (permutationAnswer f q)]) value price)
-      (h : RecContinues P callPrice f
-        (value, steps + price + captured.length + callPrice, (q, permutationAnswer f q) :: calls) out) :
-      RecContinues P callPrice f (.constructor 1 [query, .closure function captured], steps, calls) out
+      (h : RecContinues P callPrice f (value, steps + price + captured.length + callPrice,
+        (q, permutationAnswer f q) :: calls) out) :
+      RecContinues P callPrice f
+        (.constructor 1 [query, .closure function captured], steps, calls) out
 
 theorem recContinues_of_continueRecorded (P : OracleProgram) (c : ℕ) (f : Permutation)
     (fuel : ℕ) : ∀ (rounds : ℕ) (s out : MachineValue × ℕ × PermutationTranscript),

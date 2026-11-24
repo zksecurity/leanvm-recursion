@@ -53,8 +53,8 @@ theorem hornerKey_lt : ∀ (ws : List UInt64) (acc j : ℕ), acc < 2 ^ (64 * j) 
 
 theorem hornerKey_cost (hP : Includes P Auto.Recursion.Record.hornerKey.c1136.costDeps) :
     ∀ (ws : List UInt64) (acc j : ℕ), acc < 2 ^ (64 * j) → j + ws.length ≤ 8 →
-      machineCost P Auto.Recursion.Record.hornerKey.c1136.costIdx [encodeValue ws, encodeValue acc] ≤
-        27 * ws.length + 3
+      machineCost P Auto.Recursion.Record.hornerKey.c1136.costIdx
+          [encodeValue ws, encodeValue acc] ≤ 27 * ws.length + 3
   | [], acc, j, _, _ => by rw [Auto.Recursion.Record.hornerKey.c1136.costEq_nil P hP]; simp
   | w :: ws, acc, j, h, hj => by
     rw [Auto.Recursion.Record.hornerKey.c1136.costEq_cons P hP]
@@ -145,7 +145,8 @@ theorem mem_mergeFirst {a b : List TableEntry} {z : TableEntry} (h : z ∈ merge
   rw [mergeFirst_eq] at h
   exact mem_mergeNewer h
 
-theorem length_mergeFirst_le : ∀ a b : List TableEntry, (mergeFirst a b).length ≤ a.length + b.length
+theorem length_mergeFirst_le :
+    ∀ a b : List TableEntry, (mergeFirst a b).length ≤ a.length + b.length
   | [], b => by simp [mergeFirst]
   | x :: a, [] => by simp [mergeFirst]
   | x :: a, y :: b => by
@@ -160,7 +161,8 @@ termination_by a b => a.length + b.length
 /-- **Two lists merged**: at most `45` an entry and `5`. -/
 theorem mergeFirst_cost (hP : Includes P mergeFirstC.costDeps) :
     ∀ (a b : List TableEntry), KeysWithin a → KeysWithin b →
-      machineCost P mergeFirstC.costIdx [encodeValue a, encodeValue b] ≤ 45 * (a.length + b.length) + 5
+      machineCost P mergeFirstC.costIdx [encodeValue a, encodeValue b] ≤
+        45 * (a.length + b.length) + 5
   | [], b, _, _ => by rw [mergeFirstC.costEq P hP]; simp
   | x :: a, [], _, _ => by rw [mergeFirstC.costEq P hP]; simp; omega
   | x :: a, y :: b, ha, hb => by
@@ -364,8 +366,8 @@ key of eight limbs, among `[lo, hi)` with `hi - lo < 2^D`: at most `75` a level 
 theorem searchPos_cost (hP : Includes P searchPosC.costDeps) (t : Array TableEntry) (k : ℕ)
     (ht : t.size < 2 ^ 126) (hkeys : ∀ e ∈ t.toList, limbCount e.1 ≤ 8) (hk : limbCount k ≤ 8) :
     ∀ (D lo hi : ℕ), hi - lo < 2 ^ D → lo ≤ hi → hi ≤ t.size →
-      machineCost P searchPosC.costIdx [encodeValue t, encodeValue k, encodeValue lo, encodeValue hi] ≤
-        75 * D + 15 := by
+      machineCost P searchPosC.costIdx
+          [encodeValue t, encodeValue k, encodeValue lo, encodeValue hi] ≤ 75 * D + 15 := by
   intro D
   induction D with
   | zero =>
@@ -393,7 +395,8 @@ theorem searchPos_cost (hP : Includes P searchPosC.costDeps) (t : Array TableEnt
       · simp only
         omega
       · simp only
-        have he : limbCount e.1 ≤ 8 := hkeys e (Array.mem_toList_iff.mpr (Array.mem_of_getElem? hte))
+        have he : limbCount e.1 ≤ 8 :=
+          hkeys e (Array.mem_toList_iff.mpr (Array.mem_of_getElem? hte))
         have i1 := ih ((lo + hi) / 2 + 1) hi (by omega) (by omega) hhi
         have i2 := ih lo ((lo + hi) / 2) (by omega) (by omega) (by omega)
         have hm : max (limbCount e.1) (limbCount k) ≤ 8 := max_le he hk
@@ -405,7 +408,8 @@ theorem searchPos_cost (hP : Includes P searchPosC.costDeps) (t : Array TableEnt
 theorem parentOf_cost (hP : Includes P parentOfC.costDeps) (t : Array TableEntry) (kst : ℕ)
     (e : TableEntry) (ht : t.size < 2 ^ 126) (hkeys : ∀ e ∈ t.toList, limbCount e.1 ≤ 8)
     (he : limbCount e.2.1 ≤ 8) (hkst : limbCount kst ≤ 8) {D : ℕ} (hD : t.size < 2 ^ D) :
-    machineCost P parentOfC.costIdx [encodeValue t, encodeValue kst, encodeValue e] ≤ 75 * D + 90 := by
+    machineCost P parentOfC.costIdx [encodeValue t, encodeValue kst, encodeValue e] ≤
+      75 * D + 90 := by
   rw [parentOfC.costEq P hP]
   have hm : max (limbCount e.2.1) (limbCount kst) ≤ 8 := max_le he hkst
   split_ifs
@@ -502,7 +506,8 @@ theorem chainAt_cost (hP : Includes P Auto.Recursion.Record.chainAt.c1152.costDe
 
 theorem lanesBytes_cost (hP : Includes P Auto.Recursion.Record.lanesBytes.c1154.costDeps) :
     ∀ ws : List UInt64,
-      machineCost P Auto.Recursion.Record.lanesBytes.c1154.costIdx [encodeValue ws] ≤ 82 * ws.length + 3
+      machineCost P Auto.Recursion.Record.lanesBytes.c1154.costIdx [encodeValue ws] ≤
+        82 * ws.length + 3
   | [] => by rw [Auto.Recursion.Record.lanesBytes.c1154.costEq_nil P hP]; simp
   | w :: ws => by
     rw [Auto.Recursion.Record.lanesBytes.c1154.costEq_cons P hP]
@@ -537,7 +542,8 @@ theorem chainInputFast_cost (hP : Includes P chainInputFastC.costDeps) (L : List
   rw [chainInputFastC.costEq P hP]
   have hlen := length_cost P (by includes) L (by omega)
   have hl : limbCount L.length = 1 := limbs_of_lt (by omega)
-  set k := if L.length = 17 then 8 else if L.length = 51 then 48 else if L.length = 68 then 64 else 0
+  set k := if L.length = 17 then 8 else if L.length = 51 then 48 else
+    if L.length = 68 then 64 else 0
   have hk : k ≤ 64 := by simp only [k]; split_ifs <;> omega
   have hkl : k ≤ L.length := by simp only [k]; split_ifs <;> omega
   have hlk : limbCount k = 1 := limbs_of_lt (by omega)
@@ -613,14 +619,16 @@ attribute [local instance] lexOrd
 entry and `7`. -/
 theorem mergeMany_cost (hP : Includes P mergeManyC.costDeps) :
     ∀ (a b : List IndexEntry), (∀ e ∈ a, PreKey e.1) → (∀ e ∈ b, PreKey e.1) →
-      machineCost P mergeManyC.costIdx [encodeValue a, encodeValue b] ≤ 165 * (a.length + b.length) + 7
+      machineCost P mergeManyC.costIdx [encodeValue a, encodeValue b] ≤
+        165 * (a.length + b.length) + 7
   | [], b, _, _ => by rw [mergeManyC.costEq P hP]; simp
   | x :: a, [], _, _ => by rw [mergeManyC.costEq P hP]; simp; omega
   | x :: a, y :: b, ha, hb => by
     rw [mergeManyC.costEq_cons P hP]
     simp only [List.mem_cons, forall_eq_or_imp] at ha hb
     have h1 := keyCompare_cost P (by includes) (by includes) x.1 y.1 hb.1.1
-    have i1 := mergeMany_cost hP a (y :: b) ha.2 (by simpa [List.mem_cons, forall_eq_or_imp] using hb)
+    have i1 := mergeMany_cost hP a (y :: b) ha.2
+      (by simpa [List.mem_cons, forall_eq_or_imp] using hb)
     have i2 := mergeMany_cost hP a b ha.2 hb.2
     have i3 := mergeMany_cost hP (x :: a) b (by simpa [List.mem_cons, forall_eq_or_imp] using ha)
       hb.2
@@ -671,7 +679,8 @@ theorem length_mergeMany_le : ∀ a b : List IndexEntry, (mergeMany a b).length 
     split <;> simp only [List.length_cons] <;> omega
 termination_by a b => a.length + b.length
 
-theorem keys_sortMany : ∀ (l : List IndexEntry), (∀ e ∈ l, PreKey e.1) → ∀ e ∈ sortMany l, PreKey e.1
+theorem keys_sortMany :
+    ∀ (l : List IndexEntry), (∀ e ∈ l, PreKey e.1) → ∀ e ∈ sortMany l, PreKey e.1
   | [], _ => by simp [sortMany]
   | [x], h => by simpa [sortMany] using h
   | x :: y :: l, h => by

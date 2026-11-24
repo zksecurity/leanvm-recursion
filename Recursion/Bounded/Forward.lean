@@ -291,7 +291,8 @@ theorem finish_records {T : TreeExtractor} (A : MachineProgram)
     rwa [List.map_cons, List.map_nil, hin, hvTt, Nat.zero_add] at this
   -- the writer
   have hA := treeOutput_decode ho L
-  obtain ⟨rw', cW, hrW, hcW, hdW⟩ := writer_runs (oracle_holdsWriter A E Q T.program depth part) hA hdT'
+  obtain ⟨rw', cW, hrW, hcW, hdW⟩ :=
+    writer_runs (oracle_holdsWriter A E Q T.program depth part) hA hdT'
   rw [Nat.zero_add] at hrW
   have hcW' : cW ≤ writerBudget nodes := by
     unfold writerBudget

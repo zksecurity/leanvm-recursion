@@ -15,13 +15,14 @@
 
 | Where | What |
 |---|---|
-| `RecursionStatement/Salted/OracleProgram.lean` | Permutations, oracle programs at a price of a call, their run and output. |
+| `RecursionStatement/Salted/OracleProgram.lean` | Permutations, oracle programs at a price of a call, their run, and their recorded run (`recordedRun`). |
+| `RecursionStatement/Salted/Record.lean` | The list read off the record of an adversary's calls (`recordList`). |
 | `RecursionStatement/Salted/Comparison.lean` | `Game`, the four games (`collisionGameFor`, `proofChallengeGameFor`, `batchingGameFor`, `membershipGameFor`), the checked output, `Game.advantageFor`, `𝔼[f \| …]`, `KeccakAsHardAsRandomFor`; the local games on whole records (`LocalGame`), `IdealAdversary`, `LocalGame.idealAdvantage`. |
 | `RecursionStatement/Salted/Games.lean`, `Generic.lean`, `Checks.lean` | The games' records and checks, and the counts of checking evaluations (`seedEvaluations`, `Records.evaluations`). |
-| `RecursionStatement/Salted/Event.lean` | The adversary's output, the extracted tree, `RootAcceptedFor`, `AwareFor`, `proofCountFor`, `WitnessesExtractedFor`. |
+| `RecursionStatement/Salted/Event.lean` | The adversary's output (a root output and the record), the extracted tree, `RootAcceptedFor`, `AwareFor`, `proofCountFor`, `WitnessesExtractedFor`. |
 | `RecursionStatement/Salted/Tree.lean` | The outer verifier for a salt and the tree extracted to a depth. |
-| `RecursionStatement/Salted/TreeProgram.lean`, `ExtractorCost.lean` | The node extractor, `SaltedGuest.Correct`, `extractedStepCap`, `decoderBound`, the tree extractor's budget and the prices of its parts, among them the index of the listed pairs (`listIndexPrice`). |
-| `RecursionStatement/Salted/Statement.lean`, `Program.lean` | The prepared output, the reduction and its bits (`oracleReductionBits`), its records writer and checker, `birthday`, `storedData` and the bounds against a random permutation. |
+| `RecursionStatement/Salted/TreeProgram.lean`, `ExtractorCost.lean` | The node extractor, `SaltedGuest.Correct`, `extractedStepCap`, `decoderBound`, the tree extractor's budget and the prices of its parts. |
+| `RecursionStatement/Salted/Statement.lean`, `Program.lean` | The prepared root and output, the reduction and its bits (`oracleReductionBits`), its records writer, `birthday`, `storedData` and the bounds against a random permutation. |
 | `RecursionStatement/Salted/Ideal.lean`, `Preset.lean`, `Advice.lean`, `RecursionStatement/Advice.lean` | The games against a random permutation, and the transfer to stored bits. |
 | `RecursionStatement/Salted/Awareness.lean` | Awareness against a random permutation, with the list read off chains of queries. |
 | `RecursionStatement/SecondDigest/Seeded.lean` | The verifier with a second public input as the extractor sees it. |
@@ -44,13 +45,14 @@ On the fork branch:
 
 | Where | What |
 |---|---|
-| `Recursion/Bounded/` | The end theorem's proof: the reduction (`Forward.lean`, `Simulation.lean`), its time (`Event.lean`, `Extraction.lean`) and bits (`Bits.lean`), the average (`Average.lean`, `IdealRun.lean`), the ideal bounds (`IdealBounds.lean`), the work and the assembly (`Assembly.lean`), the forms for a general correct guest (`Soundness.lean`). |
+| `Recursion/Bounded/` | The end theorem's proof: the reduction (`Forward.lean`, `Simulation.lean`), its time (`Event.lean`, `Extraction.lean`), the evaluations of a game's part (`Evaluations.lean`, `Weight.lean`) and its bits (`Bits.lean`), the average (`Average.lean`, `IdealRun.lean`), the ideal bounds (`IdealBounds.lean`), the work and the assembly (`Assembly.lean`), the forms for a general correct guest (`Soundness.lean`). |
 | `Recursion/GuestCorrect.lean` | `saltedGuest_correct`, from the fork. |
-| `Recursion/Salted/` | The salted tree and its records; the rest of an oracle program's run (`Continues.lean`); the games against a random permutation (`Ideal/`, `Preset/`, `Proof/`, `Advice.lean`); awareness at the chain reading (`Chain/`). |
+| `Recursion/Salted/` | The salted tree and its records; the rest of an oracle program's run and of its recorded run (`Continues.lean`); the games against a random permutation (`Ideal/`, `Preset/`, `Proof/`, `Advice.lean`); awareness at the chain reading (`Chain/`). |
 | `Recursion/Advice/`, `Recursion/Rpm/`, `Recursion/Rom/` | The transfer to stored bits, and the random-permutation model's logs. |
 | `Recursion/NodeExtractor/` | The verifier's phases in state-passing form, compiled and priced; the node extractor and its price; the size of an accepted proof. |
-| `Recursion/Prepare/` | The preparation as an oracle program: the sponge with a call for each block, the hashing of a list, the program, its value at Keccak-f (`preparedWith_keccakF`), its price and its calls (`preparationPrice_le`, `preparationCalls_le`). |
+| `Recursion/Prepare/` | The preparation as an oracle program: the sponge with a call for each block, the program, its value at Keccak-f (`preparedWith_keccakF`), its price and its calls (`preparationPrice_le`, `preparationCalls_le`). |
 | `Recursion/KeccakPrice/` | A program for Keccak-f[1600] on the cost machine, that it computes `keccakF1600` (`keccakFProgram_computes`) and its price, at most 13,196 steps (`keccakFProgram_price`): a ceiling for the price of a call. |
+| `Recursion/Record/` | The record reader: its definitions and compiled functions (`Read.lean`), that it reads `recordList` and its index when the record's answers are Keccak-f's (`Correct.lean`, `readRecord_eq`, `fastIndex_eq`), its prices (`Price.lean`, `readRecord_cost`) and its program (`Program.lean`). |
 | `Recursion/ErasureTree/`, `Recursion/TreeProgram/` | The salted tree extractor as a program on the prepared output, its parts and their prices. |
 | `Recursion/Extractor/`, `Recursion/Density/`, `Recursion/SecondDigest/` | The extractor's statement about one proof, its step cap, and the shares of bad challenges for the verifier with a second public input. |
 | `Recursion/Decoder/`, `Recursion/ErasureCost/` | The erasure decoder's correctness, and the compiled backward pass with its prices. |
