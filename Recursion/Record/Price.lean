@@ -20,10 +20,12 @@ is one limb. For a record of `N` calls, `N + 2 ≤ 2^D`:
 * `capKey_cost`: a capacity, `280`;
 * `callEntries_cost`: the entries, `600` a call;
 * `mergeFirst_cost`, `sortFirst_cost`: the merge sort, `100` an entry a level and `10` an entry;
-* `searchTable_cost`: a binary search, `70` a level and `10`;
-* `walkLanes_cost`: a chain of at most four calls, four searches and their lanes;
+* `searchPos_cost`, `parentOf_cost`: a binary search, `70` a level and `10`, and a parent;
+* `chainAt_cost`: a chain of at most four calls, its parents read off an array;
 * `chainInputFast_cost`: the input a chain spells, read off its lanes;
-* **`readRecord_cost`**: the reader, `readCallPrice D` a call and `readFixedPrice`.
+* `sortMany_cost`: the index's merge sort, `210` an entry a level;
+* **`readRecord_cost`**: the reader, at most `readCallPrice D` steps a call of the record and
+  `readFixedPrice`.
 -/
 
 namespace Recursion.Record
@@ -248,3 +250,153 @@ theorem sortFirst_cost (hP : Includes P sortFirstC.costDeps) :
       simp only [List.length_cons, max_self]
       rw [e2]
       omega
+
+/-! ## The parents -/
+
+theorem keysWithin_table (record : PermutationTranscript) :
+    ∀ e ∈ (sortFirst (callEntries record)).toArray.toList, limbCount e.1 ≤ 8 := by
+  intro e he
+  rw [List.toList_toArray] at he
+  exact keysWithin_callEntries record e (mem_sortFirst he)
+
+/-- **A binary search** in a table of fewer than `2^62` entries with keys of eight limbs, for a key
+of eight limbs, among `[lo, hi)` with `hi - lo < 2^D`: at most `70` a level and `10`. -/
+theorem searchPos_cost (hP : Includes P searchPosC.costDeps) (t : Array TableEntry) (k : ℕ)
+    (ht : t.size < 2 ^ 62) (hkeys : ∀ e ∈ t.toList, limbCount e.1 ≤ 8) (hk : limbCount k ≤ 8) :
+    ∀ (D lo hi : ℕ), hi - lo < 2 ^ D → lo ≤ hi → hi ≤ t.size →
+      machineCost P searchPosC.costIdx [encodeValue t, encodeValue k, encodeValue lo, encodeValue hi] ≤
+        70 * D + 10 := by
+  intro D
+  induction D with
+  | zero =>
+    intro lo hi h hlo hhi
+    rw [searchPosC.costEq P hP]
+    have hl1 : limbCount lo = 1 := limbs_of_lt (by omega)
+    have hl2 : limbCount hi = 1 := limbs_of_lt (by omega)
+    rw [hl1, hl2, ite_of_false (by omega)]
+    omega
+  | succ D ih =>
+    intro lo hi h hlo hhi
+    rw [searchPosC.costEq P hP]
+    have hl1 : limbCount lo = 1 := limbs_of_lt (by omega)
+    have hl2 : limbCount hi = 1 := limbs_of_lt (by omega)
+    have hl3 : limbCount (lo + hi) = 1 := limbs_of_lt (by omega)
+    have hl4 : limbCount ((lo + hi) / 2) = 1 := limbs_of_lt (by omega)
+    have hl5 : limbCount ((lo + hi) / 2 + 1) = 1 := limbs_of_lt (by omega)
+    have hl6 : limbCount t.size = 1 := limbs_of_lt (by omega)
+    have hp : 2 ^ (D + 1) = 2 * 2 ^ D := by rw [pow_succ]; ring
+    rw [hl1, hl2, hl3, hl4, hl5, hl6]
+    by_cases hlh : lo < hi
+    · rw [ite_of_true hlh]
+      have hmid : (lo + hi) / 2 < t.size := by omega
+      rw [ite_of_true hmid]
+      rcases hte : t[(lo + hi) / 2]? with _ | e
+      · simp only
+        omega
+      · simp only
+        have he : limbCount e.1 ≤ 8 := hkeys e (Array.mem_toList_iff.mpr (Array.mem_of_getElem? hte))
+        have i1 := ih ((lo + hi) / 2 + 1) hi (by omega) (by omega) hhi
+        have i2 := ih lo ((lo + hi) / 2) (by omega) (by omega) (by omega)
+        have hm : max (limbCount e.1) (limbCount k) ≤ 8 := max_le he hk
+        split_ifs <;> omega
+    · rw [ite_of_false hlh]
+      omega
+
+/-- **A parent**: at most `70` a level of the table and `80`. -/
+theorem parentOf_cost (hP : Includes P parentOfC.costDeps) (t : Array TableEntry) (kst : ℕ)
+    (e : TableEntry) (ht : t.size < 2 ^ 62) (hkeys : ∀ e ∈ t.toList, limbCount e.1 ≤ 8)
+    (he : limbCount e.2.1 ≤ 8) (hkst : limbCount kst ≤ 8) {D : ℕ} (hD : t.size < 2 ^ D) :
+    machineCost P parentOfC.costIdx [encodeValue t, encodeValue kst, encodeValue e] ≤ 70 * D + 80 := by
+  rw [parentOfC.costEq P hP]
+  have hm : max (limbCount e.2.1) (limbCount kst) ≤ 8 := max_le he hkst
+  split_ifs
+  · omega
+  · have h1 := searchPos_cost P (by includes) t e.2.1 ht hkeys he D 0 t.size (by omega) (by omega)
+      le_rfl
+    have h2 := optionMap_cost P (by includes) (· + 1) (.closure parentOfC.lam0.costIdx [])
+      (fun a ↦ RunsApp.of_spec (parentOfC.lam0.costSpec P (by includes) a)) 30
+      (searchPos t e.2.1 0 t.size) (fun a ha ↦ by
+        rw [appCost_fn, List.nil_append, parentOfC.lam0.costEq P (by includes), List.length_nil]
+        obtain ⟨f, hf, -⟩ := searchPos_spec t e.2.1 0 t.size a ha
+        have : a < t.size := (Array.getElem?_eq_some_iff.mp hf).1
+        rw [limbs_of_lt (by omega : a < 2 ^ 64), limbs_of_lt (by omega : a + 1 < 2 ^ 64)]
+        omega)
+    omega
+
+/-! ## The chains -/
+
+theorem chainAt_length (t : Array TableEntry) (par : Array (Option ℕ)) (st : KeccakState) :
+    ∀ (n i : ℕ) (lanes : List UInt64), chainAt t par st n i = some lanes → lanes.length ≤ 17 * n
+  | 0, _, _, h => by cases h
+  | n + 1, i, lanes, h => by
+    rw [chainAt] at h
+    split at h
+    · cases h; simp [rateXorFast]
+    · split at h
+      · obtain ⟨l', hl', rfl⟩ := Option.map_eq_some_iff.mp h
+        have := chainAt_length t par st n _ l' hl'
+        simp only [List.length_append, rateXorFast, List.length_cons, List.length_nil]
+        omega
+      · cases h
+    · cases h
+
+theorem rateXorFast_cost (hP : Includes P rateXorFastC.costDeps) (s x : KeccakState) :
+    machineCost P rateXorFastC.costIdx [encodeValue s, encodeValue x] = 209 := by
+  rw [rateXorFastC.costEq P hP]
+
+/-- **Parents within a table**: every parent `j + 1` names a position `j` of the table. -/
+abbrev ParentsWithin (t : Array TableEntry) (par : Array (Option ℕ)) : Prop :=
+  ∀ v ∈ par.toList, ∀ j, v = some (j + 1) → j < t.size
+
+/-- **A chain of at most four calls**, its parents read off an array: at most `900` a call. -/
+theorem chainAt_cost (hP : Includes P Auto.Recursion.Record.chainAt.c1148.costDeps)
+    (t : Array TableEntry) (par : Array (Option ℕ)) (st : KeccakState) (ht : t.size < 2 ^ 62)
+    (hpar : par.size = t.size) (hpw : ParentsWithin t par) :
+    ∀ (n i : ℕ), n ≤ 4 → i < t.size →
+      machineCost P Auto.Recursion.Record.chainAt.c1148.costIdx
+        [encodeValue t, encodeValue par, encodeValue st, encodeValue n, encodeValue i] ≤ 900 * n + 5
+  | 0, i, _, _ => by rw [Auto.Recursion.Record.chainAt.c1148.costEq_zero P hP]
+  | n + 1, i, hn, hi => by
+    rw [Auto.Recursion.Record.chainAt.c1148.costEq_succ P hP]
+    have hl : limbCount (n + 1) = 1 := limbs_of_lt (by omega)
+    have hts : limbCount t.size = 1 := limbs_of_lt (by omega)
+    have hps : limbCount par.size = 1 := limbs_of_lt (by omega)
+    have hli : limbCount i = 1 := limbs_of_lt (by omega)
+    have hip : i < par.size := by omega
+    have hr := rateXorFast_cost P (by includes)
+    rw [hl, hts, hps, hli, ite_of_true hi, ite_of_true hip]
+    rcases hte : t[i]? with _ | e
+    · simp only; omega
+    rcases hpe : par[i]? with _ | v
+    · simp only; omega
+    rcases v with _ | v
+    · simp only; omega
+    rcases v with _ | k
+    · simp only [Nat.rec_zero]
+      rw [hr, limbs_of_lt (by norm_num : (0 : ℕ) < 2 ^ 64)]
+      omega
+    have hk : k < t.size := hpw (some (k + 1)) (Array.mem_toList_iff.mpr
+      (Array.mem_of_getElem? hpe)) k rfl
+    simp only
+    rw [limbs_of_lt (by omega : k + 1 < 2 ^ 64), limbs_of_lt (by omega : k < 2 ^ 64),
+      ite_of_true hk]
+    rcases htk : t[k]? with _ | f
+    · simp only; omega
+    simp only
+    have ih := chainAt_cost hP t par st ht hpar hpw n k (by omega) hk
+    have hm := optionMap_cost P (by includes) (· ++ rateXorFast f.2.2.2 e.2.2.1)
+      (.closure chainAtC.lam0.costIdx [encodeValue f, encodeValue e])
+      (fun a ↦ RunsApp.of_spec (chainAtC.lam0.costSpec P (by includes) f e a)) 800
+      (chainAt t par st n k) (fun a ha ↦ by
+        have hlen := chainAt_length t par st n k a ha
+        rw [appCost_fn]
+        simp only [List.cons_append, List.nil_append, List.length_cons, List.length_nil]
+        rw [chainAtC.lam0.costEq P (by includes)]
+        have := append_cost P (by includes) a (rateXorFast f.2.2.2 e.2.2.1)
+        rw [hr]
+        omega)
+    omega
+
+end
+
+end Recursion.Record
