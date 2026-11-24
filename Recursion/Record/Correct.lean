@@ -228,26 +228,6 @@ theorem mergeFirst_eq : ∀ a b : List TableEntry, mergeFirst a b = mergeNewer a
         Nat.compare_eq_gt.mpr h, mergeFirst_eq (x :: a) b]
 termination_by a b => a.length + b.length
 
-theorem searchTable_eq (t : Array TableEntry) (k : ℕ) :
-    ∀ lo hi : ℕ, searchTable t k lo hi = searchIn t k lo hi := by
-  intro lo hi
-  induction h : hi - lo using Nat.strong_induction_on generalizing lo hi with
-  | _ n ih =>
-    rw [searchTable, searchIn]
-    by_cases hlh : lo < hi
-    · simp only [hlh, ↓reduceIte]
-      rcases ht : t[(lo + hi) / 2]? with _ | e
-      · rfl
-      · dsimp only
-        rcases Nat.lt_trichotomy e.1 k with hk | hk | hk
-        · simp only [hk, ↓reduceIte, Nat.compare_eq_lt.mpr hk]
-          exact ih _ (by omega) _ _ rfl
-        · simp [hk]
-        · simp only [show ¬ e.1 < k by omega, show e.1 ≠ k by omega, ↓reduceIte,
-            Nat.compare_eq_gt.mpr hk]
-          exact ih _ (by omega) _ _ rfl
-    · simp only [hlh, ↓reduceIte]
-
 theorem ascending_sortFirst : ∀ l : List TableEntry, Ascending (sortFirst l)
   | [] => by simp [sortFirst, Ascending]
   | [e] => by simp [sortFirst, Ascending]
@@ -372,32 +352,119 @@ theorem sortFirst_callEntries (record : PermutationTranscript) :
 
 /-! ## The chains -/
 
-theorem searchIn_table (record : PermutationTranscript) (k : ℕ) :
-    let t := (sortFirst (callEntries record)).toArray
-    searchTable t k 0 t.size =
+theorem searchPos_spec (t : Array TableEntry) (k : ℕ) : ∀ lo hi j : ℕ,
+    searchPos t k lo hi = some j → ∃ e, t[j]? = some e ∧ e.1 = k := by
+  intro lo hi
+  induction h : hi - lo using Nat.strong_induction_on generalizing lo hi with
+  | _ n ih =>
+    intro j hj
+    rw [searchPos] at hj
+    by_cases hlh : lo < hi
+    · simp only [hlh, ↓reduceIte] at hj
+      rcases ht : t[(lo + hi) / 2]? with _ | e
+      · rw [ht] at hj; cases hj
+      · rw [ht] at hj
+        dsimp only at hj
+        split at hj
+        · exact ih _ (by omega) _ _ rfl j hj
+        · split at hj
+          · next hk => cases hj; exact ⟨e, ht, hk⟩
+          · exact ih _ (by omega) _ _ rfl j hj
+    · simp [hlh] at hj
+
+theorem searchPos_none (t : Array TableEntry) (k : ℕ) : ∀ lo hi : ℕ,
+    searchPos t k lo hi = none → searchIn t k lo hi = none := by
+  intro lo hi
+  induction h : hi - lo using Nat.strong_induction_on generalizing lo hi with
+  | _ n ih =>
+    intro hn
+    rw [searchPos] at hn
+    rw [searchIn]
+    by_cases hlh : lo < hi
+    · simp only [hlh, ↓reduceIte] at hn ⊢
+      rcases ht : t[(lo + hi) / 2]? with _ | e
+      · rfl
+      · rw [ht] at hn
+        dsimp only at hn ⊢
+        rcases Nat.lt_trichotomy e.1 k with hk | hk | hk
+        · simp only [hk, ↓reduceIte, Nat.compare_eq_lt.mpr hk] at hn ⊢
+          exact ih _ (by omega) _ _ rfl hn
+        · simp [hk] at hn
+        · simp only [show ¬ e.1 < k by omega, show e.1 ≠ k by omega, ↓reduceIte,
+            Nat.compare_eq_gt.mpr hk] at hn ⊢
+          exact ih _ (by omega) _ _ rfl hn
+    · simp only [hlh, ↓reduceIte]
+
+/-- **The table of a record's entries.** -/
+abbrev tableOf (record : PermutationTranscript) : List TableEntry := sortFirst (callEntries record)
+
+theorem lookup_tableOf (record : PermutationTranscript) (k : ℕ) :
+    lookup (tableOf record) k =
       ((forwardCalls record).find? fun c ↦ capacityKey c.2 = k).map fun c ↦ (entryOf c).2 := by
-  intro t
-  rw [searchTable_eq, searchIn_eq t (by simpa [t] using ascending_sortFirst _)]
-  simp only [t]
   rw [lookup_sortFirst, callEntries_eq, lookup_map_entryOf]
 
-/-- **The reader's walk is the chain**: in the table of the record's entries, from the key's state
-of capacity `kst`, the walk to the input `x` at its capacity is `chainLanes`. -/
-theorem walkLanes_eq (record : PermutationTranscript) (st : KeccakState) :
-    ∀ (n : ℕ) (x : KeccakState),
-      walkLanes (sortFirst (callEntries record)).toArray (capacityKey st) st n (capacityKey x) x =
-        chainLanes (forwardCalls record) st n x
-  | 0, _ => rfl
-  | n + 1, x => by
-    rw [walkLanes, chainLanes]
-    split
-    · rw [rateXorFast_eq]
-    · rw [searchIn_table]
-      cases (forwardCalls record).find? fun c ↦ capacityKey c.2 = capacityKey x with
-      | none => rfl
-      | some c =>
-        simp only [Option.map_some, Option.bind_some, entryOf]
-        rw [walkLanes_eq record st n c.1, rateXorFast_eq]
+/-- **An entry of the table at a position has the lookup of its key.** -/
+theorem lookup_of_getElem {l : List TableEntry} (hl : Ascending l) {j : ℕ} {e : TableEntry}
+    (he : l[j]? = some e) : lookup l e.1 = some e.2 := by
+  induction l generalizing j with
+  | nil => simp at he
+  | cons x l ih =>
+    rcases j with _ | j
+    · simp only [List.getElem?_cons_zero, Option.some.injEq] at he
+      subst he
+      exact lookup_cons_self _ _
+    · simp only [List.getElem?_cons_succ] at he
+      have hx : x.1 < e.1 := lt_of_ascending hl (List.mem_of_getElem? he)
+      rw [lookup_cons_ne _ (by omega)]
+      exact ih (List.Pairwise.of_cons hl) he
+
+/-- **The reader's chain is the chain**: at the table's entry at a position, with the parents of the
+table's entries, the chain from the key's state to the entry's input is `chainLanes`. -/
+theorem chainAt_eq (record : PermutationTranscript) (st : KeccakState) :
+    let l := tableOf record
+    let t := l.toArray
+    let par := (l.map (parentOf t (capacityKey st))).toArray
+    ∀ (n i : ℕ) (e : TableEntry), l[i]? = some e →
+      chainAt t par st n i = chainLanes (forwardCalls record) st n e.2.2.1 := by
+  intro l t par n
+  have hasc : Ascending l := ascending_sortFirst _
+  induction n with
+  | zero => intro i e _; rfl
+  | succ n ih =>
+    intro i e he
+    have hte : t[i]? = some e := by simpa [t] using he
+    have hpe : par[i]? = some (parentOf t (capacityKey st) e) := by
+      simp [par, he]
+    rw [chainAt, hte, hpe, chainLanes]
+    have hek : e.2.1 = capacityKey e.2.2.1 := by
+      obtain ⟨c, -, hc⟩ : ∃ c ∈ answerTable (forwardCalls record), entryOf c = e := by
+        have hmem := List.mem_of_getElem? he
+        rw [show l = tableOf record from rfl, tableOf, sortFirst_callEntries] at hmem
+        exact List.mem_map.mp hmem
+      rw [← hc]; rfl
+    unfold parentOf
+    by_cases hk : capacityKey e.2.2.1 = capacityKey st
+    · simp only [hek, hk, ↓reduceIte, rateXorFast_eq]
+    · simp only [hek, hk, ↓reduceIte]
+      rcases hs : searchPos t (capacityKey e.2.2.1) 0 t.size with _ | j
+      · have hn := searchPos_none t _ 0 t.size hs
+        rw [searchIn_eq t (by simpa [t] using hasc)] at hn
+        simp only [t] at hn
+        rw [lookup_tableOf] at hn
+        have hf := Option.map_eq_none_iff.mp hn
+        simp [hf]
+      · obtain ⟨f, hf, hfk⟩ := searchPos_spec t _ 0 t.size j hs
+        have hfl : l[j]? = some f := by simpa [t] using hf
+        have hlk := lookup_of_getElem hasc hfl
+        rw [hfk, lookup_tableOf] at hlk
+        obtain ⟨c, hc, hcf⟩ := Option.map_eq_some_iff.mp hlk
+        simp only [Option.map_some, hf]
+        rw [ih j f hfl, hc]
+        simp only [Option.bind_some]
+        have hc2 : capacityKey c.2 = capacityKey e.2.2.1 := by simpa using List.find?_some hc
+        have : f = entryOf c := Prod.ext (by simp [entryOf, hc2, hfk]) hcf.symm
+        subst this
+        simp [entryOf, rateXorFast_eq]
 
 /-! ## The input a chain spells -/
 
@@ -481,7 +548,7 @@ theorem chainInput_eq_some {lanes : List UInt64} {m : Bytes} :
   simp only [Bool.or_eq_true, beq_iff_eq, or_assoc]
 
 /-- **The input a chain spells, read off its lanes, is `chainInput`'s.** -/
-theorem chainInputFast_eq (L : List UInt64) : chainInputFast L = chainInput L := by
+theorem chainInputFast_eq (L : List UInt64) : (chainInputFast L).map Prod.fst = chainInput L := by
   -- `chainInput` gives an input only at `17`, `51` or `68` lanes
   have hshape : ∀ m, chainInput L = some m →
       (L.length = 17 ∧ m.length = 64) ∨ (L.length = 51 ∧ m.length = 384) ∨
@@ -494,20 +561,22 @@ theorem chainInputFast_eq (L : List UInt64) : chainInputFast L = chainInput L :=
   -- at `n` lanes, of which `k` the message's
   have hcase : ∀ (k q r : ℕ), L.length = 17 * (q + 1) → k = 17 * q + r →
       (r = 8 ∨ r = 14 ∨ r = 13) → (8 * k = 64 ∨ 8 * k = 384 ∨ 8 * k = 512) →
-      (if L.drop k == padLanes (L.length - k) then some (lanesBytes (L.take k)) else none) =
-        chainInput L := by
+      Option.map Prod.fst (if L.drop k == padLanes (L.length - k) then
+        some (lanesBytes (L.take k), 8 * k) else none) = chainInput L := by
     intro k q r hn hk hr hk8
     have hlk : (L.take k).length = 17 * q + r := by rw [List.length_take]; omega
     have hj : L.length - k = 17 - r := by omega
     split
     · next h =>
       rw [beq_iff_eq] at h
+      simp only [Option.map_some]
       symm
       refine chainInput_eq_some.mpr ⟨?_, ?_⟩
       · rw [keccakPadded_lanes _ hlk hr, ← hj, ← h, List.take_append_drop]
       · rw [length_lanesBytes, hlk]
         omega
     · next h =>
+      simp only [Option.map_none]
       symm
       rcases hm : chainInput L with _ | m
       · rfl
@@ -537,41 +606,118 @@ theorem chainInputFast_eq (L : List UInt64) : chainInputFast L = chainInput L :=
   by_cases h68 : L.length = 68
   · have := hcase 64 3 13 (by omega) rfl (by omega) (by omega)
     simpa [h68] using this
-  simp only [h17, h51, h68, ↓reduceIte]
+  simp only [h17, h51, h68, ↓reduceIte, Option.map_none]
   rcases hm : chainInput L with _ | m
   · rfl
   · rcases hshape m hm with ⟨h, -⟩ | ⟨h, -⟩ | ⟨h, -⟩ <;> contradiction
 
+theorem ite_of_true {α : Type} {c : Prop} [Decidable c] (h : c) (a b : α) :
+    (if c then a else b) = a := by simp [h]
+
+theorem ite_of_false {α : Type} {c : Prop} [Decidable c] (h : ¬ c) (a b : α) :
+    (if c then a else b) = b := by simp [h]
+
+/-- **The length the reader gives with an input is the input's.** -/
+theorem chainInputFast_length {L : List UInt64} {p : Bytes × ℕ} (h : chainInputFast L = some p) :
+    p.2 = p.1.length := by
+  unfold chainInputFast at h
+  dsimp only at h
+  have key : ∀ k, k ≤ L.length → ∀ j, (if (L.drop k == padLanes j) = true then
+      some (lanesBytes (L.take k), 8 * k) else none) = some p → p.2 = p.1.length := by
+    intro k hk j hs
+    by_cases hb : (L.drop k == padLanes j) = true
+    · rw [ite_of_true hb, Option.some.injEq] at hs
+      subst hs
+      rw [length_lanesBytes, List.length_take]
+      simp only
+      omega
+    · rw [ite_of_false hb] at hs
+      cases hs
+  by_cases h17 : L.length = 17
+  · rw [ite_of_true h17, ite_of_false (by decide)] at h
+    exact key 8 (by omega) _ h
+  by_cases h51 : L.length = 51
+  · rw [ite_of_false h17, ite_of_true h51, ite_of_false (by decide)] at h
+    exact key 48 (by omega) _ h
+  by_cases h68 : L.length = 68
+  · rw [ite_of_false h17, ite_of_false h51, ite_of_true h68, ite_of_false (by decide)] at h
+    exact key 64 (by omega) _ h
+  rw [ite_of_false h17, ite_of_false h51, ite_of_false h68, ite_of_true rfl] at h
+  cases h
+
+theorem chainInputFast_eq_some {L : List UInt64} {p : Bytes × ℕ} (h : chainInputFast L = some p) :
+    chainInput L = some p.1 ∧ p.2 = p.1.length := by
+  refine ⟨?_, chainInputFast_length h⟩
+  rw [← chainInputFast_eq, h]
+  rfl
+
+theorem chainInputFast_eq_none {L : List UInt64} (h : chainInputFast L = none) :
+    chainInput L = none := by
+  rw [← chainInputFast_eq, h]
+  rfl
+
 /-! ## The reading -/
 
-theorem readEntry_entryOf (record : PermutationTranscript) (st : KeccakState)
-    (c : KeccakState × KeccakState) :
-    readEntry (sortFirst (callEntries record)).toArray (capKey st) st (entryOf c) =
-      ((chainLanes (forwardCalls record) st 4 c.1).bind chainInput).map
-        fun m ↦ (m, digestOf c.2) := by
-  simp only [readEntry, entryOf, capKey_eq, walkLanes_eq, chainInputFast_eq]
+/-- **The triple read off a call** of the answer table: the input its chain spells, the digest of
+its answer, the input's length. -/
+@[expose] def tripleOf (calls : List (KeccakState × KeccakState)) (st : KeccakState)
+    (c : KeccakState × KeccakState) : Option (Bytes × Digest × ℕ) :=
+  ((chainLanes calls st 4 c.1).bind chainInput).map fun m ↦ (m, digestOf c.2, m.length)
 
-/-- **The pairs read off a record**: for each call of the answer table, the input its chain
-spells with the digest of the call's answer. -/
-theorem readPairs_eq_map (st : KeccakState) (record : PermutationTranscript) :
-    readPairs st record = (answerTable (forwardCalls record)).filterMap fun c ↦
-      ((chainLanes (forwardCalls record) st 4 c.1).bind chainInput).map
-        fun m ↦ (m, digestOf c.2) := by
-  unfold readPairs
-  dsimp only
-  generalize ht : (sortFirst (callEntries record)).toArray = t
-  rw [sortFirst_callEntries, List.filterMap_map]
-  refine congrArg (List.filterMap · _) (funext fun c ↦ ?_)
-  rw [Function.comp_apply, ← ht, readEntry_entryOf]
+theorem readFrom_eq (record : PermutationTranscript) (st : KeccakState) :
+    let l := tableOf record
+    let t := l.toArray
+    let par := (l.map (parentOf t (capacityKey st))).toArray
+    ∀ i, i ≤ l.length → readFrom t par st i (l.drop i) =
+      (l.drop i).filterMap fun e ↦ tripleOf (forwardCalls record) st (e.2.2.1, e.2.2.2) := by
+  intro l t par i hi
+  induction h : l.length - i using Nat.strong_induction_on generalizing i with
+  | _ n ih =>
+    rcases hd : l.drop i with _ | ⟨e, rest⟩
+    · rfl
+    · have he : l[i]? = some e := by
+        rw [← List.head?_drop, hd]; rfl
+      have hrest : l.drop (i + 1) = rest := by
+        rw [← List.drop_drop, hd]; rfl
+      have hlt : i < l.length := by
+        rcases List.getElem?_eq_some_iff.mp he with ⟨hlt, -⟩; exact hlt
+      rw [readFrom, List.filterMap_cons, chainAt_eq record st 4 i e he, tripleOf, ← hrest,
+        ih _ (by omega) (i + 1) (by omega) rfl]
+      rcases hX : (chainLanes (forwardCalls record) st 4 e.2.2.1).bind chainInputFast with _ | m
+      · have : (chainLanes (forwardCalls record) st 4 e.2.2.1).bind chainInput = none := by
+          rcases hc : chainLanes (forwardCalls record) st 4 e.2.2.1 with _ | lanes
+          · rfl
+          · rw [hc, Option.bind_some] at hX
+            simpa using chainInputFast_eq_none hX
+        simp [this]
+      · obtain ⟨lanes, hl, hm⟩ := Option.bind_eq_some_iff.mp hX
+        obtain ⟨h1, h2⟩ := chainInputFast_eq_some hm
+        simp only [hl, Option.bind_some, h1, Option.map_some, h2]
 
-/-- **The pairs' inputs are the list read off the record.** -/
-theorem readPairs_fst (seed : Digest) (record : PermutationTranscript) :
-    (readPairs (keyStateUnder seed) record).map (·.1) = recordList seed record := by
-  rw [readPairs_eq_map, List.map_filterMap]
+/-- **The triples read off a record**: for each call of the answer table, the input its chain
+spells with the digest of the call's answer and the input's length. -/
+theorem readTriples_eq_map (st : KeccakState) (record : PermutationTranscript) :
+    readTriples st record =
+      (answerTable (forwardCalls record)).filterMap (tripleOf (forwardCalls record) st) := by
+  have h := readFrom_eq record st 0 (Nat.zero_le _)
+  simp only [List.drop_zero] at h
+  have hr : readTriples st record = readFrom (tableOf record).toArray
+      ((tableOf record).map (parentOf (tableOf record).toArray (capacityKey st))).toArray st 0
+      (tableOf record) := by
+    unfold readTriples
+    rw [capKey_eq]
+  rw [hr, h, tableOf, sortFirst_callEntries, List.filterMap_map]
+  exact congrArg (List.filterMap · _) (funext fun c ↦ by
+    simp only [Function.comp_apply, entryOf, Prod.mk.eta])
+
+/-- **The inputs read off a record are the list read off it.** -/
+theorem readTriples_fst (seed : Digest) (record : PermutationTranscript) :
+    (readTriples (keyStateUnder seed) record).map (·.1) = recordList seed record := by
+  rw [readTriples_eq_map, List.map_filterMap]
   unfold recordList
   dsimp only
   refine congrArg (List.filterMap · _) (funext fun c ↦ ?_)
-  simp only [Option.map_map, Function.comp_def, Option.map_id']
+  simp only [tripleOf, Option.map_map, Function.comp_def, Option.map_id']
 
 /-! ## The digests -/
 
@@ -726,35 +872,6 @@ theorem length_of_mem_recordList {seed : Digest} {record : PermutationTranscript
   obtain ⟨lanes, -, hm⟩ := Option.bind_eq_some_iff.mp hc
   exact (chainInput_eq_some.mp hm).2
 
-/-- **Where the record's forward calls are answered by Keccak-f[1600], the pairs are the list's
-inputs with their keyed digests.** -/
-theorem readPairs_eq (seed : Digest) (record : PermutationTranscript)
-    (hcalls : ∀ c ∈ forwardCalls record, c.2 = keccakF1600 c.1) :
-    readPairs (keyStateUnder seed) record =
-      (recordList seed record).map fun m ↦ (m, keyedHash seed m) := by
-  rw [readPairs_eq_map, recordList, List.map_filterMap]
-  apply List.filterMap_congr
-  intro c hc
-  rcases hX : (chainLanes (forwardCalls record) (keyStateUnder seed) 4 c.1).bind chainInput with
-    _ | m
-  · rfl
-  · obtain ⟨lanes, hl, hm⟩ := Option.bind_eq_some_iff.mp hX
-    have hd := chain_digest hcalls seed hl hm
-    rw [← hcalls c (mem_answerTable hc)] at hd
-    simp only [Option.map_some, hd]
-
-/-- **Where the record's forward calls are answered by Keccak-f[1600], the index the reader builds
-is the index of the list under the keyed hash.** -/
-theorem buildIndex_readPairs (prog : LeanIsaProgram) (seed : Digest)
-    (record : PermutationTranscript)
-    (hcalls : ∀ c ∈ forwardCalls record, c.2 = keccakF1600 c.1) :
-    ErasureCost.buildIndex (readPairs (keyStateUnder seed) record) =
-      keyedIndexOf (ivInput prog) seed (recordList seed record) := by
-  rw [readPairs_eq seed record hcalls, keyedIndexOf,
-    keyedEvaluationsOf_eq_map (readLength_ivInput prog), List.filter_eq_self.mpr]
-  · simp only [keyedDigest_eq]
-  · intro m hm
-    simpa using length_of_mem_recordList hm
 
 end
 
